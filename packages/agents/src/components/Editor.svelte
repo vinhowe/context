@@ -1,33 +1,50 @@
 <script lang="ts">
   import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
-  import { EditorState } from "@codemirror/state";
+  import { EditorState, type Extension } from "@codemirror/state";
   import { drawSelection, EditorView, keymap, placeholder as placeholderText } from "@codemirror/view";
+  import {
+    createLinkPasteHandler,
+    createMarkdownExtensions,
+    indentItem,
+    insertNewlineContinueMarkup,
+    outdentItem,
+  } from "@context/editor";
   import { getCM, Vim, vim } from "@replit/codemirror-vim";
   import { onMount } from "svelte";
 
-  import { cn } from "../lib/utils";
-  import { editorKeyAction } from "../keys/editorKeys";
+  import { editorKeyAction, type EditorKeyAction } from "../keys/editorKeys";
   import { nav, type EditorControls } from "../keys/nav.svelte";
   import { draftAt, plain, type Text as Shown } from "../lib/copy";
+  import { clipboardImageFile } from "../lib/editorHelpers";
+  import { getLinkMeta } from "../lib/linkMeta";
+  import { cn } from "../lib/utils";
   import "../lib/vimHooks";
 
   /**
-   * A CodeMirror editor with real vim. It owns every key typed in it; the app sees only the ones
-   * it hands back: Escape in idle normal mode (leave) and Cmd+Enter / Ctrl+Enter (submit).
+   * A CodeMirror editor with real vim and optional markdown live preview + KaTeX + link previews.
+   * It owns every key typed in it; the app sees only the ones it hands back: Escape in idle normal
+   * mode (leave) and Cmd+Enter / Ctrl+Enter (submit).
    */
   const {
     initial = "",
     placeholder = "",
     singleLine = false,
+    markdown: markdownProp,
     composer = false,
     onChange,
     onSubmit,
     onAlternateSubmit,
+    onPasteImage,
+    onLeave,
+    extraExtensions,
+    onViewReady,
     onready,
   }: {
     initial?: string;
     placeholder?: Shown;
     singleLine?: boolean;
+    /** Enable markdown live preview, KaTeX math, list indent, and link previews (defaults to `!singleLine`). */
+    markdown?: boolean | undefined;
     /** Registers as the editor `i` goes to. */
     composer?: boolean;
     onChange?: (text: string) => void;
@@ -35,6 +52,14 @@
     onSubmit: (text: string) => boolean | Promise<boolean>;
     /** Optional alternate submit action (Cmd+Shift+Enter / Ctrl+Shift+Enter). */
     onAlternateSubmit?: ((text: string) => boolean | Promise<boolean>) | undefined;
+    /** Intercept pasted or dropped image files before default handling. */
+    onPasteImage?: ((file: File) => void | Promise<void>) | undefined;
+    /** Custom Escape-in-idle-normal handler (defaults to `nav.leaveEditor()`). */
+    onLeave?: (() => void) | undefined;
+    /** Additional CodeMirror extensions (e.g., commit-title styling or mention watchers). */
+    extraExtensions?: readonly Extension[] | undefined;
+    /** Called once the underlying CodeMirror EditorView is mounted. */
+    onViewReady?: ((view: EditorView) => void) | undefined;
     onready?: (controls: EditorControls) => void;
   } = $props();
 
@@ -42,6 +67,8 @@
   let view: EditorView | undefined;
   let focused = false;
   let mode = "normal";
+
+  const useMarkdown = () => markdownProp ?? !singleLine;
 
   function vimState() {
     return view ? getCM(view)?.state.vim : undefined;
@@ -61,8 +88,8 @@
     );
   }
 
-  /** The editor now: it can be destroyed while a submit is awaited. */
   const live = (): EditorView | undefined => view;
+  const insertMode = () => vimState()?.insertMode === true;
 
   async function submit(alternate = false) {
     const before = live();
@@ -82,12 +109,22 @@
     view.focus();
     const cm = getCM(view);
     if (!cm) return;
-    // A mouse selection leaves vim in visual mode, and a half-typed command leaves it pending;
-    // from either, `i` would start a text object instead of inserting.
     for (let tries = 0; tries < 3 && !cm.state.vim?.insertMode && !idleNormal(); tries++) {
       Vim.handleKey(cm, "<Esc>", "user");
     }
     if (!cm.state.vim?.insertMode) Vim.handleKey(cm, "i", "user");
+  }
+
+  function setText(next: string): void {
+    if (!view) return;
+    const doc = view.state.doc.toString();
+    if (doc === next) return;
+    const end = insertMode() ? next.length : Math.max(0, next.length - 1);
+    view.dispatch({ changes: { from: 0, to: doc.length, insert: next }, selection: { anchor: end } });
+  }
+
+  function getText(): string {
+    return view?.state.doc.toString() ?? "";
   }
 
   function setFocused(now: boolean) {
@@ -100,11 +137,27 @@
     }
   }
 
-  const insertMode = () => vimState()?.insertMode === true;
+  function insertNewline(editorView: EditorView, shiftKey: boolean): void {
+    if (!shiftKey && useMarkdown() && insertNewlineContinueMarkup(editorView)) return;
+    editorView.dispatch(editorView.state.replaceSelection("\n"), { scrollIntoView: true });
+  }
+
+  function handleTab(editorView: EditorView, shiftKey: boolean): void {
+    if (!useMarkdown()) return;
+    (shiftKey ? outdentItem : indentItem)(editorView);
+  }
+
+  function runKeyAction(action: EditorKeyAction, event: KeyboardEvent): void {
+    if (!view) return;
+    if (action === "leave") (onLeave ?? (() => nav.leaveEditor()))();
+    else if (action === "newline") insertNewline(view, event.shiftKey);
+    else if (action === "consume" && event.key === "Tab") handleTab(view, event.shiftKey);
+    else if (action === "submit") void submit(false);
+    else if (action === "submitAlternate") void submit(true);
+  }
 
   // Capture runs before CodeMirror's own handlers on the content element.
   function onKeydown(event: KeyboardEvent) {
-    // Not vim's `:` and `/` prompts, and not a key that belongs to an input method.
     if (event.target !== view?.contentDOM) return;
     const action = editorKeyAction(
       {
@@ -129,37 +182,59 @@
     if (action === "pass") return;
     event.preventDefault();
     event.stopPropagation();
-    if (action === "leave") nav.leaveEditor();
-    else if (action === "newline") view.dispatch(view.state.replaceSelection("\n"), { scrollIntoView: true });
-    else if (action === "submit") void submit(false);
-    else if (action === "submitAlternate") void submit(true);
+    runKeyAction(action, event);
+  }
+
+  function buildExtensions(): Extension[] {
+    const md = useMarkdown();
+    const { fetchLinkTitle, fetchLinkIcon } = getLinkMeta();
+    const pasteLink = md ? createLinkPasteHandler(fetchLinkTitle) : undefined;
+    const handlePaste = (event: ClipboardEvent, editorView: EditorView): boolean => {
+      if (onPasteImage) {
+        const file = clipboardImageFile(event.clipboardData);
+        if (file) {
+          event.preventDefault();
+          void onPasteImage(file);
+          return true;
+        }
+      }
+      return pasteLink ? pasteLink(event, editorView) : false;
+    };
+    const handleDrop = (event: DragEvent): boolean => {
+      if (!onPasteImage) return false;
+      const file = clipboardImageFile(event.dataTransfer);
+      if (!file) return false;
+      event.preventDefault();
+      void onPasteImage(file);
+      return true;
+    };
+    return [
+      vim(),
+      history(),
+      drawSelection(),
+      keymap.of([...defaultKeymap, ...historyKeymap]),
+      placeholderText(plain(placeholder)),
+      EditorView.lineWrapping,
+      EditorView.contentAttributes.of({ "aria-label": plain(placeholder) }),
+      EditorView.domEventHandlers({ paste: handlePaste, drop: handleDrop }),
+      ...(md ? [createMarkdownExtensions({ fetchLinkIcon, math: true })] : []),
+      EditorView.updateListener.of((update) => {
+        if (update.docChanged) onChange?.(update.state.doc.toString());
+      }),
+      ...(extraExtensions ?? []),
+    ];
   }
 
   onMount(() => {
     view = new EditorView({
       parent: host,
-      state: EditorState.create({
-        doc: initial,
-        extensions: [
-          vim(),
-          history(),
-          drawSelection(),
-          keymap.of([...defaultKeymap, ...historyKeymap]),
-          placeholderText(plain(placeholder)),
-          EditorView.lineWrapping,
-          EditorView.contentAttributes.of({ "aria-label": plain(placeholder) }),
-          EditorView.updateListener.of((update) => {
-            if (update.docChanged) onChange?.(update.state.doc.toString());
-          }),
-        ],
-      }),
+      state: EditorState.create({ doc: initial, extensions: buildExtensions() }),
     });
     const cm = getCM(view);
     cm?.on("vim-mode-change", (event: { mode: string; subMode?: string }) => {
       mode = event.subMode ? `${event.mode} ${event.subMode}` : event.mode;
       if (focused) nav.editorMode = mode;
     });
-    // Focus anywhere in the editor counts, vim's `:` and `/` prompts included.
     const onFocusIn = () => setFocused(true);
     const onFocusOut = (event: FocusEvent) =>
       setFocused(event.relatedTarget instanceof Node && host.contains(event.relatedTarget));
@@ -167,7 +242,8 @@
     host.addEventListener("focusin", onFocusIn);
     host.addEventListener("focusout", onFocusOut);
     const unregister = composer ? nav.registerComposer({ enter }) : undefined;
-    onready?.({ enter, submitNow: (alternate?: boolean) => void submit(alternate) });
+    onViewReady?.(view);
+    onready?.({ enter, submitNow: (alternate?: boolean) => void submit(alternate), setText, getText });
     return () => {
       unregister?.();
       host.removeEventListener("keydown", onKeydown, true);
@@ -218,13 +294,11 @@
   .editor.draft-placeholder :global(.cm-placeholder) {
     font-family: var(--font-draft);
   }
-  /* Insert mode's thin caret is CodeMirror's drawn cursor, black by default: use the theme. */
   .editor :global(.cm-cursor),
   .editor :global(.cm-dropCursor) {
     border-left: 1.5px solid var(--color-foreground);
     margin-left: -0.75px;
   }
-  /* The block cursor only while the editor has the keyboard; elsewhere it would invite typing. */
   .editor:focus-within :global(.cm-fat-cursor) {
     background: var(--color-primary) !important;
     color: var(--color-primary-foreground) !important;

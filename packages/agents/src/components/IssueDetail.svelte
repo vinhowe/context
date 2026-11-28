@@ -13,6 +13,7 @@
   import IssueActions from "./IssueActions.svelte";
   import IssueNotes from "./IssueNotes.svelte";
   import IssueProvenance from "./IssueProvenance.svelte";
+  import Markdown from "./Markdown.svelte";
 
   const {
     issue,
@@ -179,7 +180,7 @@
       <IssueActions {issue} {onSpawn} {onApprove} {onReject} {onPark} {onBlock} {onEdit} {onNote} />
 
       {#if issue.body}
-        <div class="rounded-panel border bg-card p-3 whitespace-pre-wrap text-foreground">{issue.body}</div>
+        <Markdown source={issue.body} class="rounded-panel border bg-card p-3 text-xs" />
       {/if}
 
       <IssueProvenance {issue} {verifyStatus} {onRestartToUpdate} />

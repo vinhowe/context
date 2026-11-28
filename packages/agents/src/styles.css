@@ -1,3 +1,5 @@
+@import "katex/dist/katex.min.css";
+
 @theme {
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
 }
@@ -41,6 +43,18 @@
   }
   .prose a {
     @apply underline decoration-muted-foreground/50 underline-offset-2 hover:decoration-foreground;
+  }
+  .prose a .link-icon {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-right: 0.25em;
+    vertical-align: -0.15em;
+    border-radius: 2px;
+  }
+  .prose .katex-display {
+    margin: 0.5em 0;
+    overflow-x: auto;
   }
   .prose code {
     @apply bg-muted px-1 py-px font-mono text-[0.75rem];

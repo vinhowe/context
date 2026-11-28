@@ -382,6 +382,9 @@ importers:
       '@context/dev-review':
         specifier: workspace:*
         version: link:../../packages/dev-review
+      '@context/editor':
+        specifier: workspace:*
+        version: link:../../packages/editor
       '@context/issues':
         specifier: workspace:*
         version: link:../../packages/issues
@@ -415,6 +418,9 @@ importers:
       effect:
         specifier: 4.1.6
         version: 4.1.6
+      katex:
+        specifier: ^0.16.22
+        version: 0.16.47
       marked:
         specifier: ^18.3.0
         version: 18.3.0
@@ -425,12 +431,6 @@ importers:
       '@codemirror/commands':
         specifier: ^6.7.1
         version: 6.11.0
-      '@codemirror/lang-markdown':
-        specifier: ^6.5.2
-        version: 6.5.2
-      '@codemirror/language':
-        specifier: ^6.13.1
-        version: 6.13.1
       '@codemirror/state':
         specifier: ^6.5.0
         version: 6.7.1
@@ -440,12 +440,6 @@ importers:
       '@context/hub':
         specifier: workspace:*
         version: link:../../hub
-      '@lezer/common':
-        specifier: ^1.5.3
-        version: 1.5.3
-      '@lezer/highlight':
-        specifier: ^1.2.5
-        version: 1.2.5
       '@lucide/svelte':
         specifier: ^1.81.0
         version: 1.81.0(svelte@5.59.2(@typescript-eslint/types@8.74.0))
@@ -552,6 +546,9 @@ importers:
       '@context/dev-review':
         specifier: workspace:*
         version: link:../dev-review
+      '@context/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@context/issues':
         specifier: workspace:*
         version: link:../issues
@@ -582,6 +579,9 @@ importers:
       effect:
         specifier: 4.1.6
         version: 4.1.6
+      katex:
+        specifier: ^0.16.22
+        version: 0.16.47
       marked:
         specifier: ^18.3.0
         version: 18.3.0
@@ -696,6 +696,37 @@ importers:
       vite:
         specifier: ^8.4.0
         version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+
+  packages/editor:
+    dependencies:
+      '@codemirror/lang-markdown':
+        specifier: ^6.5.2
+        version: 6.5.2
+      '@codemirror/language':
+        specifier: ^6.13.1
+        version: 6.13.1
+      '@codemirror/state':
+        specifier: ^6.5.0
+        version: 6.7.1
+      '@codemirror/view':
+        specifier: ^6.36.1
+        version: 6.43.9
+      '@lezer/common':
+        specifier: ^1.5.3
+        version: 1.5.3
+      '@lezer/highlight':
+        specifier: ^1.2.5
+        version: 1.2.5
+      katex:
+        specifier: ^0.16.22
+        version: 0.16.47
+    devDependencies:
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/issues:
     devDependencies:
@@ -2908,6 +2939,10 @@ packages:
     resolution: {integrity: sha512-H+y0Jo/T1RZ9qPP4Eh1pkcQcLRglraJaSLoyOtHxu6AapkjWVCy2Sit1QQ4x3Dng8qDlSsZEet7g5Pq06MvTgw==}
     engines: {node: '>=20'}
 
+  commander@8.3.0:
+    resolution: {integrity: sha512-OkTL9umf+He2DZkUq8f8J9of7yL6RJKI24dVITBmNfZBmri9zYZQrKkuXiKhyfPSu8tUhnVBB1iKXevvnlR4Ww==}
+    engines: {node: '>= 12'}
+
   content-disposition@1.1.0:
     resolution: {integrity: sha512-5jRCH9Z/+DRP7rkvY83B+yGIGX96OYdJmzngqnw2SBSxqCFPd0w2km3s5iawpGX8krnwSGmF0FW5Nhr0Hfai3g==}
     engines: {node: '>=18'}
@@ -3394,6 +3429,10 @@ packages:
   json5@2.2.3:
     resolution: {integrity: sha512-XmOWe7eyHYH14cLdVPoyg+GOH3rYX++KpzrylJwSW98t3Nk+U8XOl8FWKOgwtzdb8lXGf6zYwDUzeHMWfxasyg==}
     engines: {node: '>=6'}
+    hasBin: true
+
+  katex@0.16.47:
+    resolution: {integrity: sha512-Eeo8Ys1doU1z+x8AZsPpQu+p/QcZBI5PeOo7QGQdy2x2m0MU/hYagBbGOmXwr5KVbEfVuWv9LpnQWeehogurjg==}
     hasBin: true
 
   keyv@5.6.0:
@@ -6032,6 +6071,8 @@ snapshots:
 
   commander@14.0.3: {}
 
+  commander@8.3.0: {}
+
   content-disposition@1.1.0: {}
 
   content-type@1.0.5: {}
@@ -6538,6 +6579,10 @@ snapshots:
   json-stable-stringify-without-jsonify@1.0.1: {}
 
   json5@2.2.3: {}
+
+  katex@0.16.47:
+    dependencies:
+      commander: 8.3.0
 
   keyv@5.6.0:
     dependencies:
