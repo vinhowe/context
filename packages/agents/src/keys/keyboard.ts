@@ -40,6 +40,9 @@ function take(event: KeyboardEvent) {
   event.stopPropagation();
 }
 
+const hasPending = () => nav.pending.count !== "" || nav.pending.keys.length > 0;
+const isIdleEscape = (name: string) => name === "<Esc>" && !nav.confirm && !nav.help && !nav.held && !hasPending();
+
 function handleKey(event: KeyboardEvent) {
   if (!fresh(event)) return;
   const name = keyName(event);
@@ -50,6 +53,11 @@ function handleKey(event: KeyboardEvent) {
   }
   const bindings = nav.region === null ? [] : bindingsFor(nav.region, nav.hasGlobal("exit"));
   if (browserKeeps(name, bindings) || copies(name)) return;
+  // When nothing in vim nav needs cancelling, let view-level Escape handlers (drawer, compact detail) run.
+  if (isIdleEscape(name)) {
+    nav.message = null;
+    return;
+  }
   take(event);
   if (!promptTakes(name, event.repeat)) sequence(name, bindings, event.repeat);
 }

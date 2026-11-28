@@ -81,6 +81,7 @@
 
   function openEntry(entry: SidebarThreadEntry) {
     route.openThread(entry.environmentId, entry.thread.id);
+    layout.closeDrawer();
   }
 
   function openById(id: string) {
@@ -194,9 +195,23 @@
 </script>
 
 {#if layout.sidebarVisible}
+  {#if layout.sidebarOverlay}
+    <button
+      type="button"
+      tabindex={-1}
+      aria-label="Close sidebar"
+      data-sidebar-backdrop
+      class="absolute inset-0 z-40 bg-background/60 backdrop-blur-[1px]"
+      onclick={() => layout.closeDrawer()}
+    ></button>
+  {/if}
   <nav
-    class="flex min-h-0 flex-col border-r bg-sidebar text-sidebar-foreground"
+    class={cn(
+      "flex min-h-0 flex-col border-r bg-sidebar text-sidebar-foreground",
+      layout.sidebarOverlay && "absolute inset-y-0 left-0 z-40 w-[min(17rem,85vw)] shadow-xl",
+    )}
     data-sidebar
+    data-sidebar-overlay={layout.sidebarOverlay ? "" : undefined}
     data-active={active || undefined}
     onpointerdown={() => nav.focus("sidebar")}
   >

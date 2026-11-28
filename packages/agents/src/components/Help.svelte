@@ -49,7 +49,7 @@
   <div
     class="max-h-[85vh] w-[min(56rem,94vw)] overflow-auto rounded-popover border bg-popover text-popover-foreground shadow-xl"
   >
-    <header class="flex h-10 items-center gap-3 border-b px-4">
+    <header class="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-1.5">
       <span class="text-xs font-semibold"><Text text={copy("agents.help.title")} /></span>
       <span class="flex items-center gap-1.5 text-muted-foreground">
         <Text text={copy("agents.help.counts")} /><Kbd>5j</Kbd>

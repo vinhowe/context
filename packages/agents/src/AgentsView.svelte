@@ -20,7 +20,7 @@
   import { seedDefaultSshPeers } from "./lib/defaultPeers";
   import { formatIssueDraft, issuesStore, type BuildInfo, type Issue, type IssueThreadRef } from "./lib/issues.svelte";
   import { mainRegionForView } from "./lib/layout";
-  import { layout, startLayoutKeys } from "./lib/layout.svelte";
+  import { layout, observeLayoutSizes, startLayoutKeys } from "./lib/layout.svelte";
   import { setLinkMeta } from "./lib/linkMeta";
   import { connectionPhase, environmentId, machines } from "./lib/machines";
   import { mruStore } from "./lib/mru.svelte";
@@ -164,6 +164,7 @@
   });
 
   function handleSpawnIssue(issue: Issue): void {
+    layout.closeDrawer();
     spawningIssue = issue;
     draftSeed = null;
     route.openNew();
@@ -171,6 +172,7 @@
   }
 
   function handleOpenIssueThread(ref: IssueThreadRef): void {
+    layout.closeDrawer();
     route.openThread(ref.environmentId as EnvironmentId, ref.threadId as ThreadId);
     nav.focus("transcript");
   }
@@ -184,6 +186,7 @@
   }
 
   function handleSwitchTarget(target: SwitchTarget): void {
+    layout.closeDrawer();
     spawningIssue = null;
     draftSeed = null;
     if (target.kind === "thread") {
@@ -200,6 +203,7 @@
   }
 
   let root: HTMLDivElement;
+  let mainEl: HTMLElement;
 
   $effect(() => {
     if (currentSwitchKey) mruStore.record(currentSwitchKey);
@@ -209,9 +213,22 @@
     if (embedded) root.focus({ preventScroll: true });
     return cleanup;
   });
-  $effect(() => startLayoutKeys(() => layout.toggleSidebar()));
+  $effect(() => observeLayoutSizes(root, mainEl));
+  $effect(() =>
+    startLayoutKeys({
+      onToggleSidebar: () => layout.toggleSidebar(),
+      onEscapeDrawer: () => {
+        if (!layout.sidebarOverlay || nav.picker || nav.help || nav.confirm || mruStore.mode !== "closed") {
+          return false;
+        }
+        layout.closeDrawer();
+        return true;
+      },
+    }),
+  );
   $effect(() => {
-    if (!layout.sidebarVisible && nav.region === "sidebar") {
+    if (layout.sidebarOverlay) nav.focus("sidebar");
+    else if (!layout.sidebarVisible && nav.region === "sidebar") {
       nav.focus(mainRegionForView(route.current.view));
     }
   });
@@ -224,6 +241,7 @@
   $effect(() => startSshPrompts());
   $effect(() =>
     nav.registerGlobal("newThread", () => {
+      layout.closeDrawer();
       spawningIssue = null;
       draftSeed = null;
       route.openNew();
@@ -232,12 +250,14 @@
   );
   $effect(() =>
     nav.registerGlobal("goIssues", () => {
+      layout.closeDrawer();
       route.openIssues(issuesStore.verify.length > 0 ? "verify" : "ready");
       nav.focus("issues");
     }),
   );
   $effect(() =>
     nav.registerGlobal("goVerify", () => {
+      layout.closeDrawer();
       route.openIssues("verify");
       nav.focus("issues");
     }),
@@ -254,11 +274,12 @@
   )}
   tabindex="-1"
   data-app-root
+  data-narrow={layout.narrow ? "" : undefined}
   data-sidebar-collapsed={layout.sidebarDocked ? undefined : ""}
   bind:this={root}
 >
   <Sidebar localId={id} {phase} {onExit} />
-  <main class="flex min-h-0 min-w-0 flex-col">
+  <main class="@container flex min-h-0 min-w-0 flex-col" bind:this={mainEl}>
     {#if route.current.view === "issues"}
       <IssuesView
         tab={route.current.tab}

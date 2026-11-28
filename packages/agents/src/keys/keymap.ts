@@ -45,6 +45,7 @@ interface RegionActions {
     | "pickMachine";
   readonly issues:
     | "openIssue"
+    | "backToList"
     | "spawnIssue"
     | "approveIssue"
     | "rejectIssue"
@@ -137,6 +138,7 @@ export const BINDINGS: readonly Binding[] = [
   ...bind("e", "pickMachine", ["form"]),
 
   ...bind("<CR> l", "openIssue", ["issues"]),
+  ...bind("h", "backToList", ["issues"]),
   ...bind("s", "spawnIssue", ["issues"]),
   ...bind("a", "approveIssue", ["issues"]),
   ...bind("r", "rejectIssue", ["issues"]),

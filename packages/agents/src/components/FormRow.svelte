@@ -28,7 +28,7 @@
 
 <button
   class={cn(
-    "grid h-9 w-full grid-cols-[6rem_minmax(0,1fr)_auto] items-center gap-3 border-l-2 border-transparent pr-3 pl-3 text-left hover:bg-muted/40",
+    "grid h-9 w-full grid-cols-[5rem_minmax(0,1fr)_auto] items-center gap-2 border-l-2 border-transparent pr-3 pl-3 text-left hover:bg-muted/40 sm:grid-cols-[6rem_minmax(0,1fr)_auto] sm:gap-3",
     !first && "border-t border-t-border",
     cursor && "bg-muted/60",
     cursor && (active ? "border-l-primary" : "border-l-muted-foreground/40"),

@@ -19,7 +19,10 @@
     type IssueTab,
     type IssueThreadRef,
   } from "../lib/issues.svelte";
+  import { layout, startEscapeListener } from "../lib/layout.svelte";
+  import { mruStore } from "../lib/mru.svelte";
   import { route } from "../lib/route.svelte";
+  import { cn } from "../lib/utils";
   import { groupVerifyIssues, verifyBucketFor, visibleVerifyIssues } from "../lib/verify-groups";
   import IssueDetail from "./IssueDetail.svelte";
   import IssueList from "./IssueList.svelte";
@@ -51,6 +54,11 @@
   let appFilter = $state<IssueAppId | null>(null);
   let stagedOverride = $state<boolean | null>(null);
   let notDeployedExpanded = $state(false);
+  let detailOpen = $state(false);
+
+  const compact = $derived(layout.issuesCompact);
+  const showList = $derived(!compact || !detailOpen);
+  const showDetail = $derived(!compact || detailOpen);
 
   const tabRows = $derived(tab === "copy" ? [] : issuesStore.issuesForTab(tab));
   const appCounts = $derived(countIssuesByApp(tabRows));
@@ -74,6 +82,7 @@
   );
 
   function switchTab(next: IssueTab, focusId?: string): void {
+    detailOpen = Boolean(focusId);
     route.openIssues(next, focusId);
     if (focusId) nav.place("issues", focusId);
   }
@@ -102,6 +111,15 @@
       else if (bucket === "not_deployed") notDeployedExpanded = true;
     }
     nav.point("issues", id);
+    if (compact) detailOpen = true;
+  }
+
+  function handleOpenAction(): void {
+    if (compact && !detailOpen) {
+      if (selectedIssue || selectedCopy) detailOpen = true;
+      return;
+    }
+    openSelected(selectedIssue);
   }
 
   function openSelected(issue: Issue | null): void {
@@ -168,6 +186,19 @@
     if (id) route.rememberIssue(id);
   });
 
+  const detailDismissable = (): boolean =>
+    promptMode === null &&
+    !nav.picker &&
+    !nav.help &&
+    !nav.confirm &&
+    mruStore.mode === "closed" &&
+    !layout.sidebarOverlay;
+
+  $effect(() => {
+    if (!compact) detailOpen = false;
+    else if (detailOpen) return startEscapeListener(detailDismissable, () => (detailOpen = false));
+  });
+
   $effect(() =>
     nav.register("issues", {
       ids: () => ids,
@@ -175,7 +206,10 @@
         if (listEl) reveal(listEl, id);
       },
       actions: {
-        openIssue: () => openSelected(selectedIssue),
+        openIssue: handleOpenAction,
+        backToList: () => {
+          if (compact && detailOpen) detailOpen = false;
+        },
         spawnIssue: () => {
           if (selectedIssue) onSpawn(selectedIssue);
         },
@@ -215,7 +249,10 @@
   {appCounts}
   tabTotal={tabRows.length}
   onSelectTab={(next: IssueTab) => switchTab(next)}
-  onSelectApp={(next: IssueAppId | null) => (appFilter = next)}
+  onSelectApp={(next: IssueAppId | null) => {
+    appFilter = next;
+    detailOpen = false;
+  }}
   onNew={() => openNewPrompt(false)}
 />
 
@@ -236,40 +273,47 @@
 {/if}
 
 <div
-  class="grid min-h-0 flex-1 grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]"
+  class={cn("grid min-h-0 flex-1", compact ? "grid-cols-1" : "grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]")}
   role="group"
   aria-label="Issues"
+  data-issues-layout={compact ? (detailOpen ? "detail" : "list") : "split"}
   data-active={active || undefined}
   onpointerdown={() => nav.focus("issues")}
 >
-  <IssueList
-    {tab}
-    {issueRows}
-    {copyRows}
-    {cursor}
-    {active}
-    {verifyGroups}
-    {verifyExpanded}
-    onToggleVerifyBucket={toggleVerifyBucket}
-    {onRestartToUpdate}
-    onListEl={(el: HTMLElement | undefined) => {
-      listEl = el;
-    }}
-    onOpen={openSelected}
-  />
-  <IssueDetail
-    issue={selectedIssue}
-    copyItem={selectedCopy}
-    {onSpawn}
-    {onOpenThread}
-    onSelectIssue={selectIssueById}
-    onApprove={(i: Issue) => void approveIssueOrCopy(i, null)}
-    onReject={(i: Issue) => openPrompt({ kind: "reject", issueId: i.id, title: i.title })}
-    onPark={(i: Issue) => void parkIssue(i)}
-    onBlock={(i: Issue) => openIssueBlockersPicker(i)}
-    onEdit={(i: Issue) => openEditPrompt(i)}
-    onNote={(i: Issue) => openPrompt({ kind: "note", issueId: i.id, title: i.title })}
-    onApproveCopy={(c: CopyDecision) => void approveIssueOrCopy(null, c)}
-    {onRestartToUpdate}
-  />
+  {#if showList}
+    <IssueList
+      {tab}
+      {issueRows}
+      {copyRows}
+      {cursor}
+      {active}
+      showBorder={!compact}
+      {verifyGroups}
+      {verifyExpanded}
+      onToggleVerifyBucket={toggleVerifyBucket}
+      {onRestartToUpdate}
+      onListEl={(el: HTMLElement | undefined) => (listEl = el)}
+      onSelectRow={() => (detailOpen = compact)}
+      onOpen={openSelected}
+    />
+  {/if}
+  {#if showDetail}
+    <IssueDetail
+      issue={selectedIssue}
+      copyItem={selectedCopy}
+      showBack={compact}
+      onBack={() => (detailOpen = false)}
+      {onSpawn}
+      {onOpenThread}
+      onSelectIssue={selectIssueById}
+      onApprove={(i: Issue) => void approveIssueOrCopy(i, null)}
+      onReject={(i: Issue) => openPrompt({ kind: "reject", issueId: i.id, title: i.title })}
+      onPark={(i: Issue) => void parkIssue(i)}
+      onBlock={(i: Issue) => openIssueBlockersPicker(i)}
+      onEdit={(i: Issue) => openEditPrompt(i)}
+      onNote={(i: Issue) => openPrompt({ kind: "note", issueId: i.id, title: i.title })}
+      onApproveCopy={(c: CopyDecision) => void approveIssueOrCopy(null, c)}
+      {onRestartToUpdate}
+    />
+  {/if}
 </div>

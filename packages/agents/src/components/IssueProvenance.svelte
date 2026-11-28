@@ -83,7 +83,9 @@
 {/if}
 
 {#if filedContext}
-  <div class="rounded-panel border bg-card px-3 py-2 font-mono text-[0.6875rem] text-muted-foreground">
+  <div
+    class="min-w-0 rounded-panel border bg-card px-3 py-2 font-mono text-[0.6875rem] break-all text-muted-foreground"
+  >
     {#if Boolean(filedContext.commit) || Boolean(filedContext.branch)}
       <div class="mb-1 flex flex-wrap items-center gap-2 font-sans text-[0.6875rem]">
         {#if filedContext.commit}

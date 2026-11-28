@@ -23,7 +23,7 @@
   } from "../lib/t3";
   import type { RunId } from "@t3tools/contracts";
   import { machines } from "../lib/machines";
-  import { copy, isCopy } from "../lib/copy";
+  import { copy, isCopy, plain } from "../lib/copy";
   import { route } from "../lib/route.svelte";
   import Archive from "@lucide/svelte/icons/archive";
   import ArchiveRestore from "@lucide/svelte/icons/archive-restore";
@@ -184,61 +184,79 @@
   }
 </script>
 
-<MainTopbar class="gap-2.5">
-  <StatusDot status={shellThread?.status ?? "idle"} />
-  <h1 class="truncate text-xs font-semibold">
-    {#if title !== undefined}{title}{:else}<Text text={copy("agents.thread.untitled")} />{/if}
-  </h1>
-  {#if shellThread?.modelSelection.model}
-    <Badge variant="outline">{shellThread.modelSelection.model}</Badge>
-  {/if}
-  {#if shellThread?.branch}
-    <Badge
-      variant="outline"
-      title={shellThread.worktreePath ?? undefined}
-      data-worktree-badge={shellThread.worktreePath ? "" : undefined}
-    >
-      <GitBranch class="size-3" />{shellThread.branch}
-    </Badge>
-  {/if}
-  {#if remote}
-    <Badge variant="secondary" title={remote.address ?? undefined} data-machine-badge>
-      <Text text={copy("agents.thread.on_machine", { machine: remote.label })} />
-    </Badge>
-  {/if}
-  <span class="flex-1"></span>
-  {#if runId !== null}
-    <Button
-      variant="destructive"
-      size="sm"
-      tabindex={-1}
-      data-action="stop"
-      onclick={() => interrupt(environmentId, threadId, runId)}
-    >
-      <Square /><Text text={copy("agents.thread.stop")} />
-      <Kbd class="bg-destructive/15 text-destructive">Ctrl+C</Kbd>
-    </Button>
-  {/if}
-  {#if archived}
-    <Button variant="ghost" size="sm" tabindex={-1} onclick={unarchive}>
-      <ArchiveRestore /><Text text={copy("agents.thread.unarchive")} />
-    </Button>
-  {:else}
-    <Button variant="ghost" size="sm" tabindex={-1} onclick={archive}>
-      <Archive /><Text text={copy("agents.thread.archive")} />
-    </Button>
-  {/if}
+<MainTopbar class="gap-2">
+  <div class="flex min-w-0 flex-1 items-center gap-2">
+    <StatusDot status={shellThread?.status ?? "idle"} />
+    <h1 class="min-w-0 truncate text-xs font-semibold">
+      {#if title !== undefined}{title}{:else}<Text text={copy("agents.thread.untitled")} />{/if}
+    </h1>
+    {#if shellThread?.modelSelection.model}
+      <Badge variant="outline" class="hidden max-w-36 truncate @[34rem]:inline-flex">
+        {shellThread.modelSelection.model}
+      </Badge>
+    {/if}
+    {#if shellThread?.branch}
+      <Badge
+        variant="outline"
+        class="hidden max-w-36 truncate @[38rem]:inline-flex"
+        title={shellThread.worktreePath ?? undefined}
+        data-worktree-badge={shellThread.worktreePath ? "" : undefined}
+      >
+        <GitBranch class="size-3 shrink-0" />
+        <span class="truncate">{shellThread.branch}</span>
+      </Badge>
+    {/if}
+    {#if remote}
+      <Badge
+        variant="secondary"
+        class="hidden max-w-32 truncate @[34rem]:inline-flex"
+        title={remote.address ?? undefined}
+        data-machine-badge
+      >
+        <Text text={copy("agents.thread.on_machine", { machine: remote.label })} />
+      </Badge>
+    {/if}
+  </div>
+  <div data-no-drag class="flex shrink-0 items-center gap-1">
+    {#if runId !== null}
+      <Button
+        variant="destructive"
+        size="sm"
+        tabindex={-1}
+        data-action="stop"
+        onclick={() => interrupt(environmentId, threadId, runId)}
+      >
+        <Square /><Text text={copy("agents.thread.stop")} />
+        <Kbd class="hidden bg-destructive/15 text-destructive @[34rem]:inline-flex">Ctrl+C</Kbd>
+      </Button>
+    {/if}
+    {#if archived}
+      <Button
+        variant="ghost"
+        size="sm"
+        tabindex={-1}
+        title={plain(copy("agents.thread.unarchive"))}
+        onclick={unarchive}
+      >
+        <ArchiveRestore /><span class="hidden @[28rem]:inline"><Text text={copy("agents.thread.unarchive")} /></span>
+      </Button>
+    {:else}
+      <Button variant="ghost" size="sm" tabindex={-1} title={plain(copy("agents.thread.archive"))} onclick={archive}>
+        <Archive /><span class="hidden @[28rem]:inline"><Text text={copy("agents.thread.archive")} /></span>
+      </Button>
+    {/if}
+  </div>
 </MainTopbar>
 
 <div
-  class="flex min-h-0 flex-1 flex-col overflow-y-auto"
+  class="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
   role="log"
   data-active={active || undefined}
   bind:this={scroller}
   onscroll={onScroll}
   onpointerdown={() => nav.focus("transcript")}
 >
-  <div class="mx-auto flex w-full max-w-3xl flex-col gap-3 px-6 py-5">
+  <div class="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-3 px-4 py-4 sm:px-6 sm:py-5">
     {#if detail.status === "empty" || detail.status === "synchronizing"}
       {#if items.length === 0}<p class="text-muted-foreground"><Text text={copy("agents.loading")} /></p>{/if}
     {/if}
@@ -249,7 +267,7 @@
     {#each items as entry (entry.sourceItemId)}
       <div
         class={cn(
-          "relative flex flex-col before:absolute before:inset-y-0 before:-left-3 before:w-0.5",
+          "relative flex min-w-0 flex-col before:absolute before:inset-y-0 before:-left-3 before:w-0.5",
           entry.sourceItemId === cursor && (active ? "before:bg-primary" : "before:bg-muted-foreground/30"),
         )}
         role="article"
