@@ -20,6 +20,7 @@
       later: boolean;
       blockedBy?: string[];
       image?: PromptImage;
+      keepOpen?: boolean;
     }) => Promise<void> | void;
     onCancel: () => void;
   } = $props();
@@ -27,6 +28,7 @@
   let title = $state("");
   let body = $state("");
   let later = $state(false);
+  let createMore = $state(false);
   let blockedBySelected = $state(false);
   let image = $state<PromptImage | null>(null);
   let boxes = $state<NormBox[]>([]);
@@ -98,20 +100,39 @@
     }
   }
 
-  async function submit(): Promise<void> {
+  function resetForNext(): void {
+    title = "";
+    body = "";
+    image = null;
+    boxes = [];
+    inputEl?.focus();
+  }
+
+  function currentBlockerIds(): string[] | undefined {
+    return mode.kind === "new" && blockedBySelected && mode.blocker ? [mode.blocker.id] : undefined;
+  }
+
+  function buildPayload(baked: PromptImage | undefined, stayOpen: boolean) {
+    const blockedBy = currentBlockerIds();
+    return {
+      title: title.trim(),
+      body: body.trim(),
+      later,
+      ...(blockedBy ? { blockedBy } : {}),
+      ...(baked ? { image: baked } : {}),
+      ...(stayOpen ? { keepOpen: true } : {}),
+    };
+  }
+
+  async function submit(keepOpen = false): Promise<void> {
     if (!title.trim() || saving) return;
+    const stayOpen = mode.kind === "new" && (keepOpen || createMore);
     saving = true;
     try {
       const baked = image ? await renderAnnotatedShot(image, boxes, shotMode) : undefined;
-      const blockedBy = mode.kind === "new" && blockedBySelected && mode.blocker ? [mode.blocker.id] : undefined;
-      await onSubmit({
-        title: title.trim(),
-        body: body.trim(),
-        later,
-        ...(blockedBy ? { blockedBy } : {}),
-        ...(baked ? { image: baked } : {}),
-      });
-      nav.leaveEditor();
+      await onSubmit(buildPayload(baked, stayOpen));
+      if (stayOpen) resetForNext();
+      else nav.leaveEditor();
     } finally {
       saving = false;
     }
@@ -148,7 +169,7 @@
       cancel();
     } else if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
-      void submit();
+      void submit(event.shiftKey);
     } else if (event.key === "Tab") {
       cycleTab(event);
     }
@@ -170,7 +191,9 @@
   <div class="mb-2 flex items-center justify-between gap-2">
     <span class="font-medium text-foreground">{heading}</span>
     <span class="flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
-      <Kbd>Tab</Kbd> move <Kbd>⌘V</Kbd> image <Kbd>⌘Enter</Kbd> submit <Kbd>Esc</Kbd> cancel
+      <Kbd>Tab</Kbd> move <Kbd>⌘V</Kbd> image <Kbd>⌘Enter</Kbd> submit
+      {#if mode.kind === "new"}<Kbd>⌘⇧Enter</Kbd> + another{/if}
+      <Kbd>Esc</Kbd> cancel
     </span>
   </div>
   <div class="flex flex-col gap-2">
@@ -206,6 +229,10 @@
     <div class="flex items-center justify-end gap-2">
       {#if mode.kind === "new"}
         <div class="mr-auto flex flex-wrap items-center gap-3 text-muted-foreground">
+          <label class="flex cursor-pointer items-center gap-1.5 select-none">
+            <input type="checkbox" bind:checked={createMore} class="accent-primary" />
+            <span>Create more</span>
+          </label>
           <label class="flex cursor-pointer items-center gap-1.5 select-none">
             <input type="checkbox" bind:checked={later} class="accent-primary" />
             <span>Park for later</span>

@@ -196,10 +196,11 @@
     later: boolean;
     blockedBy?: string[];
     image?: PromptImage;
+    keepOpen?: boolean;
   }): Promise<void> {
     const mode = promptMode;
-    promptMode = null;
     if (!mode) return;
+    if (!payload.keepOpen) promptMode = null;
     const attachment = payload.image ? await issuesStore.uploadAsset(payload.image.bytes, payload.image.ext) : null;
     if (mode.kind === "new") {
       await createFromPrompt(payload, attachment);
