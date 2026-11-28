@@ -573,6 +573,14 @@ template = "Asked to approve {kind}"
 status = "draft"
 template = "exit {code}"
 
+[entries."agents.item.image_loading"]
+status = "draft"
+template = "Loading image…"
+
+[entries."agents.item.image_unavailable"]
+status = "draft"
+template = "Image unavailable"
+
 [entries."agents.item.loading_output"]
 status = "draft"
 template = "Loading output…"

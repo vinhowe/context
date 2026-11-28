@@ -3,11 +3,17 @@
  * machine list). When an upstream merge renames or reshapes something, the breakage lands in
  * these two files rather than across components.
  */
+import {
+  assetUrlStateFromResult,
+  createAssetEnvironmentAtoms,
+  type AssetUrlState,
+} from "@t3tools/client-runtime/state/assets";
 import { createFilesystemEnvironmentAtoms } from "@t3tools/client-runtime/state/filesystem";
 import { createOrchestrationEnvironmentAtoms } from "@t3tools/client-runtime/state/orchestration";
 import { turnItemDetailRevision, turnItemNeedsDetailFetch } from "@t3tools/client-runtime/work-log/item-detail";
 import { createEnvironmentRpcCommand, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { createServerEnvironmentAtoms } from "@t3tools/client-runtime/state/server";
+import { createEnvironmentSessionAtoms } from "@t3tools/client-runtime/state/session";
 import { createEnvironmentShellAtoms } from "@t3tools/client-runtime/state/shell";
 import { derivePendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
 import {
@@ -21,6 +27,8 @@ import {
   ORCHESTRATION_V2_WS_METHODS,
   ProjectId,
   WS_METHODS,
+  type AssetResource,
+  type ChatAttachment,
   type EnvironmentId,
   type FilesystemBrowseEntry,
   type ModelSelection,
@@ -47,6 +55,9 @@ export {
   type PendingUserInputDraftAnswer,
 } from "@t3tools/client-runtime/state/pending-user-input";
 export type {
+  AssetResource,
+  AssetUrlState,
+  ChatAttachment,
   EnvironmentId,
   OrchestrationProjectShell as Project,
   OrchestrationV2ProjectedTurnItem as TranscriptItem,
@@ -57,7 +68,9 @@ export type {
 
 const shell = createEnvironmentShellAtoms(runtime);
 const threads = createEnvironmentThreadStateAtoms(runtime);
-const orchestration = createOrchestrationEnvironmentAtoms(runtime);
+const orchestration = createOrchestrationEnvironmentAtoms(runtime, { shellState: shell.stateValueAtom });
+const session = createEnvironmentSessionAtoms(runtime);
+const assets = createAssetEnvironmentAtoms(runtime);
 const NO_CONFIG = Atom.make<ServerConfig | null>(null);
 const server = createServerEnvironmentAtoms(runtime, { initialConfigValueAtom: () => NO_CONFIG });
 const filesystem = createFilesystemEnvironmentAtoms(runtime);
@@ -73,6 +86,13 @@ const ensureScratch = createEnvironmentRpcCommand(runtime, {
   label: "lite:ensure-scratch",
   tag: WS_METHODS.projectsEnsureScratch,
 });
+
+/** Mints and resolves a signed asset URL on `id`'s T3 server (works locally and over SSH). Reactive. */
+export function assetUrlState(id: EnvironmentId, resource: AssetResource): AssetUrlState {
+  const result = read(assets.createUrl({ environmentId: id, input: { resource } }));
+  const conn = Option.getOrUndefined(read(session.preparedConnectionValueAtom(id)));
+  return assetUrlStateFromResult(result, conn?.httpBaseUrl ?? null);
+}
 
 /**
  * The full item, for a collapsible block the reader opened whose output the snapshot left out.

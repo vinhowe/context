@@ -64,6 +64,15 @@
   .prose hr {
     @apply my-4;
   }
+  .prose .md-img {
+    @apply my-2 block max-h-[28rem] max-w-full cursor-zoom-in rounded-panel border bg-card object-contain;
+  }
+  .prose .md-img-loading {
+    @apply my-1 inline-flex animate-pulse items-center gap-1.5 rounded-control border bg-muted/40 px-2 py-1 text-xs text-muted-foreground;
+  }
+  .prose .md-img-fallback {
+    @apply my-1 inline-flex items-center gap-1.5 rounded-control border bg-muted/40 px-2 py-1 text-xs text-muted-foreground;
+  }
 
   .drag-region > * {
     -webkit-app-region: initial;

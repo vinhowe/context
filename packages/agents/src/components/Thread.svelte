@@ -39,7 +39,12 @@
   const projection = $derived(Option.getOrUndefined(detail.data));
   /** Named in the header when the thread runs somewhere other than this app's own machine. */
   const remote = $derived(machines().find((machine) => machine.id === environmentId && machine.kind !== "local"));
-  const shellThread = $derived(shellView(environmentId).threads.find((t) => t.id === threadId));
+  const shell = $derived(shellView(environmentId));
+  const shellThread = $derived(shell.threads.find((t) => t.id === threadId));
+  const project = $derived(shellThread ? shell.projects.find((p) => p.id === shellThread.projectId) : undefined);
+  const workspaceRoot = $derived(
+    shellThread?.worktreePath ?? projection?.thread.worktreePath ?? project?.workspaceRoot ?? null,
+  );
   const title = $derived(shellThread?.title ?? projection?.thread.title);
   const items = $derived(projection?.visibleTurnItems ?? []);
   const ids = $derived(items.map((entry) => entry.sourceItemId as string));
@@ -208,6 +213,7 @@
           item={entry.item}
           {environmentId}
           {threadId}
+          {workspaceRoot}
           expanded={expanded.has(entry.sourceItemId)}
           onToggle={(open: boolean) => toggle(entry.sourceItemId, open)}
         />
