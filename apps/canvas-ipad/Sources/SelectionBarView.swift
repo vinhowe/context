@@ -257,7 +257,7 @@ struct SelectionBarView: View {
         .font(.body.weight(.medium))
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
-    .accessibilityLabel("Toggle connector arrows")
+    .accessibilityLabel("Cycle connector arrows")
   }
 
   @ViewBuilder

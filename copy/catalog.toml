@@ -238,15 +238,15 @@ template = "Elbow Connector Tool"
 
 [entries."action.toggle_eraser_mode"]
 status = "draft"
-template = "Toggle Pixel / Stroke Eraser"
+template = "Switch Eraser Mode"
 
 [entries."action.eraser_pixel"]
 status = "draft"
-template = "Eraser: Pixel Split Mode"
+template = "Pixel eraser"
 
 [entries."action.eraser_stroke"]
 status = "draft"
-template = "Eraser: Whole Stroke Mode"
+template = "Stroke eraser"
 
 [entries."action.pen_preset_1"]
 status = "draft"
@@ -310,7 +310,7 @@ template = "Ungroup Selection"
 
 [entries."action.cycle_connector_caps"]
 status = "draft"
-template = "Toggle Connector Arrows"
+template = "Cycle Connector Arrows"
 
 [entries."action.bring_forward"]
 status = "approved"
@@ -322,11 +322,11 @@ template = "Send to Back"
 
 [entries."action.toggle_card_chrome"]
 status = "draft"
-template = "Convert Card / Loose Text"
+template = "Card frame"
 
 [entries."action.toggle_vim_mode"]
-status = "approved"
-template = "Toggle Vim Mode"
+status = "draft"
+template = "Vim mode"
 
 [entries."action.undo"]
 status = "approved"
@@ -1170,8 +1170,8 @@ status = "draft"
 template = "Renamed to “{title}”"
 
 [entries."agents.sidebar.toggle"]
-status = "approved"
-template = "Toggle sidebar"
+status = "draft"
+template = "Show or hide sidebar"
 
 [entries."agents.sidebar.collapse"]
 status = "approved"

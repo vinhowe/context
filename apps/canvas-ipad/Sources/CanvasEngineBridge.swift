@@ -29,6 +29,7 @@ struct CanvasActionDescriptor: Codable, Identifiable, Equatable, Sendable {
   let shortcut: String?
   let enabled: Bool
   let disabled_reason_copy_id: String?
+  let checked: Bool?
   let ui_key_input: String?
   let ui_key_mods: UInt8
 }
@@ -661,7 +662,7 @@ final class CanvasEngineBridge {
 
   private func syncAfterAction(id: String) {
     hydratePrefsFromRust()
-    if id.hasPrefix("pen.") || id.hasPrefix("eraser.") {
+    if id.hasPrefix("pen.") || id.hasPrefix("eraser.") || id == "editor.toggle_vim_mode" {
       scheduleSavePrefs()
     }
   }

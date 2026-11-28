@@ -72,7 +72,7 @@
   <Button title="Thicker connector" class="px-1.5" onclick={() => p.onAdjustConnectorWidth(1)}>
     <Plus class="size-3.5" />
   </Button>
-  <Button data-connector-caps title="Toggle connector arrows" class="px-1.5" onclick={p.onCycleConnectorCaps}>
+  <Button data-connector-caps title="Cycle connector arrows" class="px-1.5" onclick={p.onCycleConnectorCaps}>
     {#if p.connectorStyle.start_cap === "arrow" && p.connectorStyle.end_cap === "arrow"}
       <ArrowLeftRight class="size-3.5" />
     {:else if p.connectorStyle.end_cap === "arrow"}
