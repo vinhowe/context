@@ -16,6 +16,7 @@
   } from "@lucide/svelte";
   import Button from "#lib/components/ui/button/Button.svelte";
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
+  import ShortcutHint from "#lib/components/ui/kbd/ShortcutHint.svelte";
   import Separator from "#lib/components/ui/separator/Separator.svelte";
   import type { ToolMode } from "#lib/input";
   import type { SyncStatus } from "#lib/sync";
@@ -77,11 +78,11 @@
     <Separator />
     <Button
       title="Command Palette ({isApple ? '⌘K' : 'Ctrl+K'})"
-      class="gap-1.5 text-muted-foreground hover:text-foreground"
+      class="gap-2 pl-2 pr-1 text-muted-foreground hover:text-foreground"
       onclick={onOpenPalette}
     >
       <Search class="size-3.5" />
-      <kbd class="font-mono text-[10px]">{isApple ? "⌘K" : "Ctrl+K"}</kbd>
+      <ShortcutHint shortcut={isApple ? "⌘K" : "Ctrl+K"} />
     </Button>
   </FloatingBar>
 

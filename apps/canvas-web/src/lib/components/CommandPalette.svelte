@@ -2,6 +2,8 @@
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { Search } from "@lucide/svelte";
   import { tick } from "svelte";
+  import Kbd from "#lib/components/ui/kbd/Kbd.svelte";
+  import ShortcutHint from "#lib/components/ui/kbd/ShortcutHint.svelte";
   import type { ActionDescriptor } from "#lib/wasm/bridge";
 
   interface Props {
@@ -84,9 +86,7 @@
           placeholder={placeholderCopy.text}
           class="h-full w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
         />
-        <kbd class="rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-          Esc
-        </kbd>
+        <Kbd>Esc</Kbd>
       </div>
 
       <div class="max-h-72 overflow-y-auto pt-1" role="listbox">
@@ -126,11 +126,7 @@
               <span class="flex shrink-0 items-center gap-2">
                 <span class="text-[11px] text-muted-foreground">{item.category}</span>
                 {#if item.shortcut}
-                  <kbd
-                    class="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
-                  >
-                    {item.shortcut}
-                  </kbd>
+                  <ShortcutHint shortcut={item.shortcut} />
                 {/if}
               </span>
             </button>

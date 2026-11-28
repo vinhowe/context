@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ShortcutHint from "#lib/components/ui/kbd/ShortcutHint.svelte";
   import type { CanvasContextMenuState } from "#lib/wasm/bridge";
 
   interface Props {
@@ -66,7 +67,7 @@
         >
           <span class="font-medium">{item.fallback_title}</span>
           {#if item.shortcut}
-            <kbd class="font-mono text-[11px] opacity-60">{item.shortcut}</kbd>
+            <ShortcutHint shortcut={item.shortcut} />
           {/if}
         </button>
       {/each}
