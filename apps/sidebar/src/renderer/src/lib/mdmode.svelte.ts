@@ -1,16 +1,13 @@
 // How text is edited: live preview (markdown styled as an entry shows it, its markup hidden away
-// from the cursor; mdlive.ts) or plain (the text as typed, no styling: code-like editing). `:plain`
-// switches, in the : line or while editing, every editor at once. A way of seeing on this device,
-// not a fact about anything, so it's kept here (localStorage), never in the log; the mode line
-// says "plain" while it's on and you're writing.
-import { insertNewlineContinueMarkup, markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { syntaxHighlighting } from "@codemirror/language";
-import { Compartment, Prec, type Extension } from "@codemirror/state";
-import { keymap, ViewPlugin, type EditorView } from "@codemirror/view";
-import { indentItem, outdentItem } from "./listindent";
+// from the cursor; @context/editor) or plain (the text as typed, no styling: code-like editing).
+// `:plain` switches, in the : line or while editing, every editor at once. A way of seeing on this
+// device, not a fact about anything, so it's kept here (localStorage), never in the log; the mode
+// line says "plain" while it's on and you're writing.
+import { createMarkdownExtensions } from "@context/editor";
+import { Compartment, type Extension } from "@codemirror/state";
+import { ViewPlugin, type EditorView } from "@codemirror/view";
 import { Vim } from "@replit/codemirror-vim";
-import { livePreview } from "./mdlive";
-import { highlight, theme } from "./mdstyle";
+import { renderMarkdown } from "./md";
 import { flash } from "./ui.svelte";
 import { used } from "./usage";
 
@@ -29,23 +26,17 @@ export const editing = $state({ plain: load() });
 const mode = new Compartment();
 const views: EditorView[] = [];
 
-/** ↵ in a list carries it on (the next bullet or number), and ⇥ / ⇧⇥ move an item in and out
- *  (listindent.ts), as in Obsidian. */
-const lists = Prec.high(
-  keymap.of([
-    { key: "Enter", run: insertNewlineContinueMarkup },
-    { key: "Tab", run: indentItem },
-    { key: "Shift-Tab", run: outdentItem },
-  ]),
-);
+function resolveImageUrl(address: string): string | undefined {
+  if (/^asset:[a-f0-9]{64}\.[a-z0-9]{1,8}$/.test(address)) return `asset://${address.slice("asset:".length)}`;
+  return /^https?:\/\//.test(address) ? address : undefined;
+}
 
-const live: Extension = [
-  markdown({ base: markdownLanguage, completeHTMLTags: false, addKeymap: false }),
-  syntaxHighlighting(highlight),
-  livePreview,
-  lists,
-  theme,
-];
+const live: Extension = createMarkdownExtensions({
+  renderHtml: renderMarkdown,
+  resolveImageUrl,
+  fetchLinkIcon: (url) => window.sidebar.linkIcon(url),
+  math: true,
+});
 
 const of = (plain: boolean): Extension => (plain ? [] : live);
 
