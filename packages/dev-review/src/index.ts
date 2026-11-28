@@ -14,5 +14,6 @@ export {
   type ReviewPinInput,
   type ReviewSnapshot,
   type ReviewTransport,
+  type ReviewVideoSource,
 } from "./transport.ts";
 export type { CopyCatalog, CopyEntry, CopyStatus } from "./toml.js";

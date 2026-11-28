@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { assetMimeType, isVideoAssetExt } from "@context/issues/core";
   import ShotCanvas from "./ShotCanvas.svelte";
   import type { NormBox, ShotMode } from "./shot-annotate.ts";
   import type { ReviewImageInput } from "./transport.ts";
+  import VideoShotPreview from "./VideoShotPreview.svelte";
 
   interface Props {
     image: ReviewImageInput;
@@ -18,9 +20,10 @@
   let previewUrl = $state<string | null>(null);
   let expanded = $state(false);
   let lightboxEl: HTMLDivElement | undefined = $state();
+  const isVideo = $derived(isVideoAssetExt(image.ext));
 
   $effect(() => {
-    const mime = `image/${image.ext === "jpg" ? "jpeg" : image.ext}`;
+    const mime = assetMimeType(image.ext);
     const url = URL.createObjectURL(new Blob([new Uint8Array(image.bytes)], { type: mime }));
     previewUrl = url;
     return () => URL.revokeObjectURL(url);
@@ -53,7 +56,9 @@
   }
 </script>
 
-{#if previewUrl}
+{#if previewUrl && isVideo}
+  <VideoShotPreview {previewUrl} video={image} {maxHeightPx} {onRemove} />
+{:else if previewUrl}
   <div class="dr-shot-card">
     <ShotCanvas {previewUrl} {boxes} {mode} {maxHeightPx} onAddBox={addBox} />
     <div class="dr-shot-bar">
@@ -84,7 +89,7 @@
   </div>
 {/if}
 
-{#if expanded && previewUrl}
+{#if expanded && previewUrl && !isVideo}
   <div
     bind:this={lightboxEl}
     data-dev-overlay="true"

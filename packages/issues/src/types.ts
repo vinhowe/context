@@ -16,6 +16,26 @@ export const ISSUE_ASSET_NAME = /^[a-f0-9]{64}\.[a-z0-9]{1,8}$/;
 export const ISSUE_ASSET_SHA = /^[a-f0-9]{64}$/;
 export const ISSUE_ASSET_EXT = /^[a-z0-9]{1,8}$/;
 
+export const VIDEO_ASSET_EXTS: ReadonlySet<string> = new Set(["webm", "mp4", "mov", "m4v", "ogv"]);
+
+export const isVideoAssetExt = (ext: string): boolean => VIDEO_ASSET_EXTS.has(ext.toLowerCase());
+
+const ASSET_MIME_TYPES: Partial<Record<string, string>> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  svg: "image/svg+xml",
+  webm: "video/webm",
+  mp4: "video/mp4",
+  m4v: "video/mp4",
+  mov: "video/quicktime",
+  ogv: "video/ogg",
+};
+
+export const assetMimeType = (ext: string): string => ASSET_MIME_TYPES[ext.toLowerCase()] ?? "application/octet-stream";
+
 export interface IssueViewport {
   w: number;
   h: number;

@@ -9,8 +9,18 @@ import {
   type ReviewImageInput,
   type ReviewTransport,
 } from "./transport.ts";
+import {
+  acquireBrowserDisplayStream,
+  describeCaptureError,
+  hasDisplayMediaApi,
+  startAreaVideoRecording,
+  supportsVideoRecording,
+  type ActiveAreaRecorder,
+} from "./video-recorder.ts";
 
 export type { FeedbackIntent } from "./transport.ts";
+
+type CaptureMode = "screenshot" | "video";
 
 export type PillAnchor = "bottom-right" | "bottom-left" | "top-right" | "top-left";
 
@@ -36,6 +46,10 @@ interface PinOptions {
 class DevFeedbackStore {
   inspecting = $state(false);
   regionCapturing = $state(false);
+  captureMode = $state<CaptureMode>("screenshot");
+  recordingRect = $state<ReviewCaptureRect | null>(null);
+  recordingElapsedMs = $state(0);
+  captureError = $state<string | null>(null);
   drawerOpen = $state(false);
   pendingShot = $state<ReviewImageInput | null>(null);
   pendingBoxes = $state<NormBox[]>([]);
@@ -44,6 +58,8 @@ class DevFeedbackStore {
   hovered = $state<InspectedTarget | null>(null);
   feedbackLabel = $state("pnpm issue ready");
   private transport: ReviewTransport = createHttpReviewTransport();
+  private recorder: ActiveAreaRecorder | null = null;
+  private errorTimer: ReturnType<typeof setTimeout> | null = null;
   private app: string | undefined = undefined;
   private branch: string | undefined = undefined;
   private commit: string | undefined = undefined;
@@ -57,6 +73,16 @@ class DevFeedbackStore {
     return typeof this.transport.captureScreenshot === "function";
   }
 
+  get canCaptureVideo(): boolean {
+    return (
+      supportsVideoRecording() && (typeof this.transport.acquireVideoStream === "function" || hasDisplayMediaApi())
+    );
+  }
+
+  get isRecording(): boolean {
+    return this.recordingRect !== null;
+  }
+
   get canOpenTracker(): boolean {
     return typeof this.transport.openTracker === "function";
   }
@@ -65,9 +91,105 @@ class DevFeedbackStore {
     this.transport.openTracker?.(issueId);
   }
 
+  clearCaptureError(): void {
+    this.captureError = null;
+    if (this.errorTimer) {
+      clearTimeout(this.errorTimer);
+      this.errorTimer = null;
+    }
+  }
+
+  private showCaptureError(message: string): void {
+    this.clearCaptureError();
+    this.captureError = message;
+    this.errorTimer = setTimeout(() => {
+      this.captureError = null;
+      this.errorTimer = null;
+    }, 5000);
+  }
+
+  startRegionCapture(mode: CaptureMode = "screenshot"): void {
+    this.cancelAreaVideo();
+    this.stopInspect();
+    this.clearCaptureError();
+    this.captureMode = mode === "video" && this.canCaptureVideo ? "video" : "screenshot";
+    this.regionCapturing = true;
+  }
+
+  setCaptureMode(mode: CaptureMode): void {
+    if (mode === "video" && !this.canCaptureVideo) return;
+    this.captureMode = mode;
+  }
+
+  async startAreaVideo(rect: ReviewCaptureRect): Promise<void> {
+    this.regionCapturing = false;
+    this.clearCaptureError();
+    if (!this.canCaptureVideo) {
+      this.captureMode = "screenshot";
+      this.showCaptureError("Video capture is not supported in this browser");
+      return;
+    }
+    try {
+      const source = this.transport.acquireVideoStream
+        ? await this.transport.acquireVideoStream()
+        : await acquireBrowserDisplayStream();
+      if (!source) {
+        this.captureMode = "screenshot";
+        this.showCaptureError("Could not start area video capture");
+        return;
+      }
+      this.recordingRect = rect;
+      this.recordingElapsedMs = 0;
+      this.recorder = await startAreaVideoRecording({
+        source,
+        rect,
+        onTick: (ms) => {
+          this.recordingElapsedMs = ms;
+        },
+        onAutoStop: (clip) => {
+          this.finishVideoSession(clip);
+        },
+      });
+    } catch (err: unknown) {
+      this.resetVideoState();
+      this.showCaptureError(describeCaptureError(err));
+    }
+  }
+
+  async stopAreaVideo(): Promise<void> {
+    const active = this.recorder;
+    if (!active) return;
+    this.recorder = null;
+    const clip = await active.stop();
+    this.finishVideoSession(clip);
+  }
+
+  cancelAreaVideo(): void {
+    const active = this.recorder;
+    this.resetVideoState();
+    active?.cancel();
+  }
+
+  private resetVideoState(): void {
+    this.recorder = null;
+    this.recordingRect = null;
+    this.recordingElapsedMs = 0;
+    this.captureMode = "screenshot";
+  }
+
+  private finishVideoSession(clip: ReviewImageInput | null): void {
+    this.resetVideoState();
+    if (!clip) return;
+    this.pendingBoxes = [];
+    this.pendingShot = clip;
+    this.drawerOpen = true;
+  }
+
   async openQuickIssue(autoShot = true): Promise<void> {
+    this.cancelAreaVideo();
     this.stopInspect();
     this.regionCapturing = false;
+    this.captureMode = "screenshot";
     this.pendingBoxes = [];
     if (autoShot && this.canCapture && !this.drawerOpen) {
       this.pendingShot = await this.captureScreenshot();
@@ -78,6 +200,7 @@ class DevFeedbackStore {
   async openQuickWithHighlight(box: NormBox): Promise<void> {
     this.stopInspect();
     this.regionCapturing = false;
+    this.captureMode = "screenshot";
     this.pendingBoxes = [box];
     if (this.canCapture) this.pendingShot = await this.captureScreenshot();
     this.drawerOpen = true;

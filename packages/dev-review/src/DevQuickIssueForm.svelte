@@ -112,6 +112,19 @@
         {image ? "Retake" : "Shot"}
       </button>
     {/if}
+    {#if devFeedback.canCaptureVideo}
+      <button
+        type="button"
+        class="dr-chip"
+        title="Record a short cropped video of an area"
+        onclick={() => {
+          devFeedback.drawerOpen = false;
+          devFeedback.startRegionCapture("video");
+        }}
+      >
+        Video
+      </button>
+    {/if}
     <button
       type="button"
       aria-pressed={later}

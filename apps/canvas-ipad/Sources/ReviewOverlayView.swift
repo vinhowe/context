@@ -58,6 +58,7 @@ struct ReviewFloatingTrigger: View {
       Divider().frame(height: 18)
 
       Button {
+        review.pendingAttachmentExt = "png"
         review.pendingScreenshot = review.captureKeyWindowPNG()
         review.autoAttachPendingShot = true
         review.isSheetOpen = true
@@ -120,6 +121,15 @@ private struct ReviewDrawerSheet: View {
 
   private var activeImageData: Data? {
     customImageData ?? (attachScreenshot ? review.pendingScreenshot : nil)
+  }
+
+  private var activeAttachmentExt: String {
+    if customImageData != nil { return customImageExt }
+    return review.pendingAttachmentExt
+  }
+
+  private var isActiveVideo: Bool {
+    ["mp4", "webm", "mov", "m4v"].contains(activeAttachmentExt.lowercased())
   }
 
   private var hasDraftTitle: Bool {
@@ -305,18 +315,34 @@ private struct ReviewDrawerSheet: View {
 
         HStack(spacing: 10) {
           if review.pendingScreenshot != nil {
+            let pendingIsVideo = review.pendingAttachmentExt.lowercased() == "mp4"
             Button {
               customImageData = nil
               attachScreenshot.toggle()
             } label: {
               Label(
-                attachScreenshot ? "Canvas Shot Attached" : "Attach Canvas Shot",
-                systemImage: attachScreenshot ? "checkmark.circle.fill" : "camera.viewfinder"
+                attachScreenshot
+                  ? (pendingIsVideo ? "Area Video Attached" : "Canvas Shot Attached")
+                  : (pendingIsVideo ? "Attach Area Video" : "Attach Canvas Shot"),
+                systemImage: attachScreenshot
+                  ? "checkmark.circle.fill"
+                  : (pendingIsVideo ? "video.fill" : "camera.viewfinder")
               )
               .font(.system(size: 13, weight: .medium))
             }
             .buttonStyle(.bordered)
           }
+
+          Button {
+            review.isSheetOpen = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+              review.startRegionCapture(videoMode: true)
+            }
+          } label: {
+            Label("Video", systemImage: "video")
+              .font(.system(size: 13, weight: .medium))
+          }
+          .buttonStyle(.bordered)
 
           if UIPasteboard.general.hasImages {
             Button {
@@ -351,24 +377,29 @@ private struct ReviewDrawerSheet: View {
           }
         }
 
-        if let data = activeImageData, let uiImg = UIImage(data: data) {
-          VStack(alignment: .leading, spacing: 6) {
-            Image(uiImage: uiImg)
-              .resizable()
-              .scaledToFit()
-              .frame(maxHeight: 160)
-              .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            Button {
-              review.pendingScreenshot = data
-              review.isSheetOpen = false
-              DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                review.isCapturingRegion = true
+        if let data = activeImageData {
+          if isActiveVideo {
+            IssueVideoPreviewCard(data: data)
+          } else if let uiImg = UIImage(data: data) {
+            VStack(alignment: .leading, spacing: 6) {
+              Image(uiImage: uiImg)
+                .resizable()
+                .scaledToFit()
+                .frame(maxHeight: 160)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+              Button {
+                review.pendingAttachmentExt = "png"
+                review.pendingScreenshot = data
+                review.isSheetOpen = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                  review.isCapturingRegion = true
+                }
+              } label: {
+                Label("Highlight / Crop Region", systemImage: "viewfinder")
+                  .font(.subheadline.weight(.medium))
               }
-            } label: {
-              Label("Highlight / Crop Region", systemImage: "viewfinder")
-                .font(.subheadline.weight(.medium))
+              .buttonStyle(.bordered)
             }
-            .buttonStyle(.bordered)
           }
         }
       }
@@ -397,7 +428,8 @@ private struct ReviewDrawerSheet: View {
                       .foregroundStyle(.secondary)
                   }
                   if !issue.attachments.isEmpty {
-                    Label("\(issue.attachments.count)", systemImage: "photo")
+                    let hasVideo = issue.attachments.contains { ["mp4", "webm", "mov", "m4v"].contains($0.ext.lowercased()) }
+                    Label("\(issue.attachments.count)", systemImage: hasVideo ? "video" : "photo")
                       .font(.system(size: 11))
                       .foregroundStyle(.secondary)
                   }
@@ -508,13 +540,14 @@ private struct ReviewDrawerSheet: View {
       hasSubmitted = true
     }
     let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-    let resolvedTitle = cleanTitle.isEmpty && activeImageData != nil ? "Visual issue (canvas screenshot)" : cleanTitle
+    let fallbackTitle = isActiveVideo ? "Visual issue (area video)" : "Visual issue (canvas screenshot)"
+    let resolvedTitle = cleanTitle.isEmpty && activeImageData != nil ? fallbackTitle : cleanTitle
     review.createIssue(
       title: resolvedTitle,
       intent: intent,
       later: later,
       imageData: activeImageData,
-      imageExt: customImageData != nil ? customImageExt : "png",
+      imageExt: activeAttachmentExt,
       viewport: viewportSize
     )
     title = ""

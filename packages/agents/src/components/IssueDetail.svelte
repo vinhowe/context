@@ -5,6 +5,7 @@
   import FileText from "@lucide/svelte/icons/file-text";
   import Link2 from "@lucide/svelte/icons/link-2";
 
+  import { isVideoAssetExt, type IssueAttachment } from "@context/issues/core";
   import { nav } from "../keys/nav.svelte";
   import { Button } from "../lib/components/ui/button";
   import { Kbd } from "../lib/components/ui/kbd";
@@ -13,6 +14,7 @@
   import { cn } from "../lib/utils";
   import ImageLightbox, { type LightboxItem } from "./ImageLightbox.svelte";
   import IssueActions from "./IssueActions.svelte";
+  import IssueAttachmentCard from "./IssueAttachmentCard.svelte";
   import IssueNotes from "./IssueNotes.svelte";
   import IssueProvenance from "./IssueProvenance.svelte";
   import Markdown from "./Markdown.svelte";
@@ -55,14 +57,20 @@
   const problems = $derived(issue ? issuesStore.upstreamFor(issue.id) : []);
   const dependents = $derived(issue ? issuesStore.dependentsOf(issue.id) : []);
   const verifyStatus = $derived(issue?.status === "verify" ? issuesStore.verifyStatusFor(issue.id) : null);
+  const imageAttachments = $derived((issue?.attachments ?? []).filter((att) => !isVideoAssetExt(att.ext)));
   const lightboxItems = $derived<LightboxItem[]>(
-    (issue?.attachments ?? []).map((att) => ({
+    imageAttachments.map((att) => ({
       src: issuesStore.assetUrl(att),
       label: `${att.sha.slice(0, 8)}.${att.ext}`,
       caption: att.caption,
     })),
   );
   let lightboxIndex = $state<number | null>(null);
+
+  function openImageLightbox(att: IssueAttachment): void {
+    const idx = imageAttachments.findIndex((item) => item.sha === att.sha && item.ext === att.ext);
+    if (idx >= 0) lightboxIndex = idx;
+  }
 
   $effect(() => {
     if (issue?.id !== undefined || issue === null) lightboxIndex = null;
@@ -218,23 +226,12 @@
               Attachments ({issue.attachments.length})
             </h3>
             <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {#each issue.attachments as att, idx (`${att.sha}.${att.ext}`)}
-                <button
-                  type="button"
-                  tabindex={-1}
-                  class="cursor-zoom-in overflow-hidden rounded-panel border bg-card text-left transition hover:border-primary"
-                  onclick={() => (lightboxIndex = idx)}
-                >
-                  <img
-                    src={issuesStore.assetUrl(att)}
-                    alt={att.caption ?? `${att.sha.slice(0, 8)}.${att.ext}`}
-                    class="max-h-56 w-full bg-muted/30 object-contain"
-                    loading="lazy"
-                  />
-                  {#if att.caption}
-                    <div class="border-t px-2.5 py-1 text-[0.6875rem] text-muted-foreground">{att.caption}</div>
-                  {/if}
-                </button>
+              {#each issue.attachments as att (`${att.sha}.${att.ext}`)}
+                <IssueAttachmentCard
+                  attachment={att}
+                  src={issuesStore.assetUrl(att)}
+                  onOpenImage={() => openImageLightbox(att)}
+                />
               {/each}
             </div>
           </section>

@@ -12,7 +12,8 @@
     "./vite": "./src/vite.ts"
   },
   "scripts": {
-    "typecheck": "svelte-check --tsconfig ./tsconfig.json"
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "node --test src/*.test.ts"
   },
   "dependencies": {
     "@context/issues": "workspace:*"
