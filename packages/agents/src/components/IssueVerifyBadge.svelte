@@ -4,6 +4,7 @@
   import Clock from "@lucide/svelte/icons/clock";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
 
+  import { cn } from "../lib/utils";
   import {
     verifyStatusLabel,
     verifyStatusTitle,
@@ -20,6 +21,17 @@
     status: VerifyBuildStatus | null;
     onRestartToUpdate?: (() => void) | undefined;
   } = $props();
+
+  const pillBase =
+    "inline-flex h-5 shrink-0 items-center gap-1 rounded-control border border-transparent px-1.5 text-[0.6875rem] leading-none font-medium";
+  const pillTone = {
+    live: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+    stagedAction:
+      "cursor-pointer border-amber-500/40 bg-amber-500/15 text-amber-700 transition hover:bg-amber-500/25 disabled:opacity-60 dark:text-amber-300",
+    staged: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+    notDeployed: "border-amber-500/30 bg-muted/60 text-muted-foreground",
+    unknown: "bg-muted/60 text-muted-foreground",
+  } as const;
 
   let restarting = $state(false);
   const multiTargets = $derived(status?.targets && status.targets.length > 1 ? status.targets : null);
@@ -42,10 +54,7 @@
       {@const title = verifyTargetTitle(target, status.fixSha)}
       {@const targetCanRestart = Boolean(onRestartToUpdate) && target.state === "staged" && target.app === "sidebar"}
       {#if target.state === "live"}
-        <span
-          {title}
-          class="inline-flex items-center gap-1 rounded-sm bg-emerald-500/15 px-1.5 py-0.5 text-[0.6875rem] font-medium text-emerald-700 dark:text-emerald-400"
-        >
+        <span {title} class={cn(pillBase, pillTone.live)}>
           <CheckCircle2 class="size-3 shrink-0" />
           <span>{appLabel}: {stateLabel}</span>
         </span>
@@ -56,32 +65,23 @@
           disabled={restarting}
           {title}
           onclick={handleRestart}
-          class="inline-flex cursor-pointer items-center gap-1 rounded-sm border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[0.6875rem] font-medium text-amber-700 transition hover:bg-amber-500/25 disabled:opacity-60 dark:text-amber-300"
+          class={cn(pillBase, pillTone.stagedAction)}
         >
           <RefreshCw class="size-3 shrink-0 {restarting ? 'animate-spin' : ''}" />
           <span>{appLabel}: {restarting ? "Restarting" : stateLabel}</span>
         </button>
       {:else if target.state === "staged"}
-        <span
-          {title}
-          class="inline-flex items-center gap-1 rounded-sm bg-amber-500/15 px-1.5 py-0.5 text-[0.6875rem] font-medium text-amber-700 dark:text-amber-300"
-        >
+        <span {title} class={cn(pillBase, pillTone.staged)}>
           <RefreshCw class="size-3 shrink-0" />
           <span>{appLabel}: {stateLabel}</span>
         </span>
       {:else if target.state === "not_deployed"}
-        <span
-          {title}
-          class="inline-flex items-center gap-1 rounded-sm border border-amber-500/30 bg-muted/60 px-1.5 py-0.5 text-[0.6875rem] font-medium text-muted-foreground"
-        >
+        <span {title} class={cn(pillBase, pillTone.notDeployed)}>
           <Clock class="size-3 shrink-0 text-amber-600 dark:text-amber-400" />
           <span>{appLabel}: {stateLabel}</span>
         </span>
       {:else}
-        <span
-          {title}
-          class="inline-flex items-center gap-1 rounded-sm bg-muted/60 px-1.5 py-0.5 text-[0.6875rem] font-medium text-muted-foreground"
-        >
+        <span {title} class={cn(pillBase, pillTone.unknown)}>
           <CircleDashed class="size-3 shrink-0" />
           <span>{appLabel}: {stateLabel}</span>
         </span>
@@ -92,10 +92,7 @@
   {@const label = verifyStatusLabel(status.state)}
   {@const title = verifyStatusTitle(status)}
   {#if status.state === "live"}
-    <span
-      {title}
-      class="inline-flex items-center gap-1 rounded-sm bg-emerald-500/15 px-1.5 py-0.5 text-[0.6875rem] font-medium text-emerald-700 dark:text-emerald-400"
-    >
+    <span {title} class={cn(pillBase, pillTone.live)}>
       <CheckCircle2 class="size-3 shrink-0" />
       <span>{label}</span>
     </span>
@@ -106,24 +103,18 @@
       disabled={restarting}
       {title}
       onclick={handleRestart}
-      class="inline-flex cursor-pointer items-center gap-1 rounded-sm border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[0.6875rem] font-medium text-amber-700 transition hover:bg-amber-500/25 disabled:opacity-60 dark:text-amber-300"
+      class={cn(pillBase, pillTone.stagedAction)}
     >
       <RefreshCw class="size-3 shrink-0 {restarting ? 'animate-spin' : ''}" />
       <span>{restarting ? "Restarting" : label}</span>
     </button>
   {:else if status.state === "staged"}
-    <span
-      {title}
-      class="inline-flex items-center gap-1 rounded-sm bg-amber-500/15 px-1.5 py-0.5 text-[0.6875rem] font-medium text-amber-700 dark:text-amber-300"
-    >
+    <span {title} class={cn(pillBase, pillTone.staged)}>
       <RefreshCw class="size-3 shrink-0" />
       <span>{label}</span>
     </span>
   {:else}
-    <span
-      {title}
-      class="inline-flex items-center gap-1 rounded-sm border border-amber-500/30 bg-muted/60 px-1.5 py-0.5 text-[0.6875rem] font-medium text-muted-foreground"
-    >
+    <span {title} class={cn(pillBase, pillTone.notDeployed)}>
       <Clock class="size-3 shrink-0 text-amber-600 dark:text-amber-400" />
       <span>{label}</span>
     </span>

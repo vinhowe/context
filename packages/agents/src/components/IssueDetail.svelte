@@ -7,6 +7,7 @@
   import type { IssueAttachment } from "@context/issues/core";
 
   import { nav } from "../keys/nav.svelte";
+  import { Badge } from "../lib/components/ui/badge";
   import { Kbd } from "../lib/components/ui/kbd";
   import { copy } from "../lib/copy";
   import { issueStatusLabel } from "../lib/issues-helpers";
@@ -60,6 +61,17 @@
   const dependents = $derived(issue ? issuesStore.dependentsOf(issue.id) : []);
   const verifyStatus = $derived(issue?.status === "verify" ? issuesStore.verifyStatusFor(issue.id) : null);
 
+  let scrollEl: HTMLElement | undefined = $state();
+  const activeItemKey = $derived(copyItem ? `copy:${copyItem.copyId}` : issue ? `issue:${issue.id}` : null);
+  let lastItemKey: string | null = null;
+  $effect(() => {
+    if (activeItemKey === lastItemKey) return;
+    lastItemKey = activeItemKey;
+    if (scrollEl) scrollEl.scrollTop = 0;
+  });
+
+  const metaBadge = "px-1.5 text-[0.6875rem] leading-none";
+
   function shortTime(iso: string): string {
     return iso.slice(0, 16).replace("T", " ");
   }
@@ -88,20 +100,29 @@
       </button>
     </div>
   {/if}
-  <div class="min-h-0 min-w-0 flex-1 overflow-y-auto px-(--issues-px) py-3 text-xs @[47.5rem]:py-4">
+  <div
+    bind:this={scrollEl}
+    class="min-h-0 min-w-0 flex-1 overflow-y-auto px-(--issues-px) py-3 text-xs @[47.5rem]:py-4"
+  >
     {#if copyItem}
       <IssueCopyDetail {copyItem} {onApproveCopy} />
     {:else if issue}
       <div class="mx-auto flex min-w-0 max-w-2xl flex-col gap-4">
         <div class="flex min-w-0 flex-col gap-1.5">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class={cn("rounded px-1.5 py-0.5 text-[0.6875rem] font-medium uppercase", statusTone(issue.status))}>
+          <div class="flex min-h-5 flex-wrap items-center gap-2" data-issue-meta>
+            <Badge variant="secondary" class={cn(metaBadge, "uppercase", statusTone(issue.status))}>
               {issueStatusLabel(issue.status)}
-            </span>
+            </Badge>
             <span class="font-mono text-muted-foreground">{issue.id}</span>
-            {#if issue.app}<span class="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">{issue.app}</span>{/if}
+            {#if issue.app}
+              <Badge variant="secondary" class={cn(metaBadge, "bg-muted font-normal text-muted-foreground")}>
+                {issue.app}
+              </Badge>
+            {/if}
             {#each issue.tags as tag (tag)}
-              <span class="rounded border px-1.5 py-0.5 text-muted-foreground">{tag}</span>
+              <Badge variant="outline" class={cn(metaBadge, "bg-transparent font-normal text-muted-foreground")}>
+                {tag}
+              </Badge>
             {/each}
             <span class="ml-auto text-muted-foreground">{issue.createdBy} {shortTime(issue.updatedAt)}</span>
           </div>
