@@ -1,5 +1,4 @@
 import GameController
-import PhotosUI
 import SwiftUI
 import UIKit
 
@@ -15,6 +14,8 @@ struct ReviewFloatingTrigger: View {
   let viewportSize: CGSize
   var compact: Bool = false
 
+  private let draftGold = Color(red: 251.0 / 255.0, green: 191.0 / 255.0, blue: 36.0 / 255.0)
+
   var body: some View {
     FloatingBar {
       Button {
@@ -24,7 +25,7 @@ struct ReviewFloatingTrigger: View {
           Image(systemName: "viewfinder")
             .font(.body.weight(.medium))
           if !compact {
-            Text("Capture")
+            Text(review.hasDraftContent && !review.isSheetOpen ? "Add Shot" : "Capture")
               .font(.subheadline.weight(.medium))
           }
         }
@@ -58,15 +59,16 @@ struct ReviewFloatingTrigger: View {
       Divider().frame(height: 18)
 
       Button {
-        review.pendingAttachmentExt = "png"
-        review.pendingScreenshot = review.captureKeyWindowPNG()
-        review.autoAttachPendingShot = true
-        review.isSheetOpen = true
+        review.openIssueSheet()
       } label: {
         HStack(spacing: 5) {
           Image(systemName: "bubble.left.and.exclamationmark.bubble.right")
             .font(.body.weight(.medium))
-          if review.ipadOpenCount > 0 {
+          if review.hasDraftContent && !review.isSheetOpen {
+            Circle()
+              .fill(draftGold)
+              .frame(width: 6, height: 6)
+          } else if review.ipadOpenCount > 0 {
             Text("\(review.ipadOpenCount)")
               .font(.footnote.weight(.semibold).monospacedDigit())
           }
@@ -106,39 +108,9 @@ private struct ReviewDrawerSheet: View {
   let viewportSize: CGSize
 
   @State private var tab: DrawerTab = .issues
-  @State private var title: String = ""
-  @State private var intent: FeedbackIntent = .change
-  @State private var later: Bool = false
-  @State private var createMore: Bool = false
-  @State private var queuedCount: Int = 0
-  @State private var attachScreenshot: Bool = false
-  @State private var customImageData: Data?
-  @State private var customImageExt: String = "png"
-  @State private var pickedPhoto: PhotosPickerItem?
   @State private var filterToIpadOnly: Bool = true
   @State private var hasSubmitted: Bool = false
   @FocusState private var isTitleFocused: Bool
-
-  private var activeImageData: Data? {
-    customImageData ?? (attachScreenshot ? review.pendingScreenshot : nil)
-  }
-
-  private var activeAttachmentExt: String {
-    if customImageData != nil { return customImageExt }
-    return review.pendingAttachmentExt
-  }
-
-  private var isActiveVideo: Bool {
-    ["mp4", "webm", "mov", "m4v"].contains(activeAttachmentExt.lowercased())
-  }
-
-  private var hasDraftTitle: Bool {
-    !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-  }
-
-  private var canSubmitIssue: Bool {
-    hasDraftTitle || activeImageData != nil
-  }
 
   private var visibleIssues: [ProjectedIssue] {
     review.openIssues.filter { !filterToIpadOnly || $0.app == "canvas-ipad" }
@@ -167,12 +139,12 @@ private struct ReviewDrawerSheet: View {
           syncTab
         }
       }
-      .navigationTitle(tab == .issues && canSubmitIssue ? "New Issue" : "Context Review")
+      .navigationTitle(tab == .issues && review.canSubmitDraft ? "New Issue" : "Context Review")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          if tab == .issues && canSubmitIssue {
-            Button("Cancel", role: .cancel) {
+          if tab == .issues && review.canSubmitDraft {
+            Button("Close") {
               dismiss()
             }
           } else {
@@ -185,8 +157,8 @@ private struct ReviewDrawerSheet: View {
           }
         }
         ToolbarItem(placement: .confirmationAction) {
-          if tab == .issues && canSubmitIssue {
-            Button(later ? "Park Idea" : "File Issue") {
+          if tab == .issues && review.canSubmitDraft {
+            Button(review.draftLater ? "Park Idea" : "File Issue") {
               submitIssue()
             }
             .fontWeight(.semibold)
@@ -200,7 +172,7 @@ private struct ReviewDrawerSheet: View {
         }
       }
       .background {
-        if tab == .issues && canSubmitIssue {
+        if tab == .issues && review.canSubmitDraft {
           Group {
             Button("") {
               submitIssue()
@@ -223,27 +195,12 @@ private struct ReviewDrawerSheet: View {
         }
       }
     }
-    .interactiveDismissDisabled(tab == .issues && hasDraftTitle)
+    .interactiveDismissDisabled(tab == .issues && review.hasDraftContent)
     .presentationDetents([.large])
     .onAppear {
       hasSubmitted = false
-      queuedCount = 0
-      if review.autoAttachPendingShot && review.pendingScreenshot != nil {
-        attachScreenshot = true
-        review.autoAttachPendingShot = false
-      }
       if tab == .issues && GCKeyboard.coalesced != nil {
         isTitleFocused = true
-      }
-    }
-    .onChange(of: pickedPhoto) { _, item in
-      guard let item else { return }
-      Task {
-        if let data = try? await item.loadTransferable(type: Data.self) {
-          customImageData = data
-          customImageExt = "jpg"
-          attachScreenshot = false
-        }
       }
     }
   }
@@ -259,12 +216,12 @@ private struct ReviewDrawerSheet: View {
 
   private var issuesTab: some View {
     List {
-      Section("New Issue or Idea") {
-        TextField("Describe a bug or future idea...", text: $title, axis: .vertical)
+      Section {
+        TextField("Describe a bug or future idea...", text: Bindable(review).draftTitle, axis: .vertical)
           .lineLimit(2...5)
           .focused($isTitleFocused)
           .onKeyPress(phases: .down) { press in
-            guard isSubmitIssueKeyPress(press), canSubmitIssue else { return .ignored }
+            guard isSubmitIssueKeyPress(press), review.canSubmitDraft else { return .ignored }
             submitIssue(keepOpen: press.modifiers.contains(.shift))
             return .handled
           }
@@ -273,38 +230,40 @@ private struct ReviewDrawerSheet: View {
           HStack(spacing: 6) {
             ForEach(FeedbackIntent.allCases, id: \.self) { item in
               Button {
-                intent = item
+                review.draftIntent = item
               } label: {
                 Text(item.label)
-                  .font(.system(size: 13, weight: intent == item ? .semibold : .regular))
+                  .font(.system(size: 13, weight: review.draftIntent == item ? .semibold : .regular))
                   .padding(.horizontal, 10)
                   .padding(.vertical, 6)
                   .background(
-                    intent == item ? Color.primary : Color.primary.opacity(0.08),
+                    review.draftIntent == item ? Color.primary : Color.primary.opacity(0.08),
                     in: RoundedRectangle(cornerRadius: 6, style: .continuous)
                   )
-                  .foregroundStyle(intent == item ? Color(uiColor: .systemBackground) : Color.primary)
+                  .foregroundStyle(review.draftIntent == item ? Color(uiColor: .systemBackground) : Color.primary)
               }
               .buttonStyle(.plain)
             }
           }
         }
 
-        Toggle("Create more", isOn: $createMore)
+        ReviewAttachmentsSection(isTitleFocused: isTitleFocused)
+
+        Toggle("Create more", isOn: Bindable(review).draftCreateMore)
           .font(.system(size: 14))
 
-        Toggle("Park for later (excluded from agent ready queue)", isOn: $later)
+        Toggle("Park for later (excluded from agent ready queue)", isOn: Bindable(review).draftLater)
           .font(.system(size: 14))
 
-        if GCKeyboard.coalesced != nil || queuedCount > 0 {
+        if GCKeyboard.coalesced != nil || review.draftQueuedCount > 0 {
           HStack(spacing: 12) {
             if GCKeyboard.coalesced != nil {
               Text("⌘↵ File")
               Text("⌘⇧↵ File and create another")
             }
             Spacer()
-            if queuedCount > 0 {
-              Text("Queued \(queuedCount)")
+            if review.draftQueuedCount > 0 {
+              Text("Queued \(review.draftQueuedCount)")
                 .fontWeight(.medium)
                 .foregroundStyle(.primary)
             }
@@ -312,94 +271,22 @@ private struct ReviewDrawerSheet: View {
           .font(.caption)
           .foregroundStyle(.secondary)
         }
-
+      } header: {
         HStack(spacing: 10) {
-          if review.pendingScreenshot != nil {
-            let pendingIsVideo = review.pendingAttachmentExt.lowercased() == "mp4"
-            Button {
-              customImageData = nil
-              attachScreenshot.toggle()
-            } label: {
-              Label(
-                attachScreenshot
-                  ? (pendingIsVideo ? "Area Video Attached" : "Canvas Shot Attached")
-                  : (pendingIsVideo ? "Attach Area Video" : "Attach Canvas Shot"),
-                systemImage: attachScreenshot
-                  ? "checkmark.circle.fill"
-                  : (pendingIsVideo ? "video.fill" : "camera.viewfinder")
-              )
-              .font(.system(size: 13, weight: .medium))
-            }
-            .buttonStyle(.bordered)
+          Text("New Issue or Idea")
+          Spacer()
+          if !review.pendingAttachments.isEmpty {
+            Text("\(review.pendingAttachments.count) attached")
+              .font(.caption.weight(.semibold).monospacedDigit())
+              .foregroundStyle(.primary)
+              .textCase(nil)
           }
-
-          Button {
-            review.isSheetOpen = false
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-              review.startRegionCapture(videoMode: true)
+          if review.hasDraftContent {
+            Button("Clear", role: .destructive) {
+              review.resetDraft()
             }
-          } label: {
-            Label("Video", systemImage: "video")
-              .font(.system(size: 13, weight: .medium))
-          }
-          .buttonStyle(.bordered)
-
-          if UIPasteboard.general.hasImages {
-            Button {
-              if let img = UIPasteboard.general.image, let png = img.pngData() {
-                customImageData = png
-                customImageExt = "png"
-                attachScreenshot = false
-              }
-            } label: {
-              Label("Paste", systemImage: "doc.on.clipboard")
-                .font(.system(size: 13, weight: .medium))
-            }
-            .buttonStyle(.bordered)
-          }
-
-          PhotosPicker(selection: $pickedPhoto, matching: .images) {
-            Label("Photo", systemImage: "photo")
-              .font(.system(size: 13, weight: .medium))
-          }
-          .buttonStyle(.bordered)
-
-          if activeImageData != nil {
-            Spacer()
-            Button(role: .destructive) {
-              customImageData = nil
-              attachScreenshot = false
-              pickedPhoto = nil
-            } label: {
-              Image(systemName: "xmark.circle.fill")
-            }
-            .buttonStyle(.plain)
-          }
-        }
-
-        if let data = activeImageData {
-          if isActiveVideo {
-            IssueVideoPreviewCard(data: data)
-          } else if let uiImg = UIImage(data: data) {
-            VStack(alignment: .leading, spacing: 6) {
-              Image(uiImage: uiImg)
-                .resizable()
-                .scaledToFit()
-                .frame(maxHeight: 160)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-              Button {
-                review.pendingAttachmentExt = "png"
-                review.pendingScreenshot = data
-                review.isSheetOpen = false
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                  review.isCapturingRegion = true
-                }
-              } label: {
-                Label("Highlight / Crop Region", systemImage: "viewfinder")
-                  .font(.subheadline.weight(.medium))
-              }
-              .buttonStyle(.bordered)
-            }
+            .font(.caption.weight(.medium))
+            .textCase(nil)
           }
         }
       }
@@ -428,8 +315,8 @@ private struct ReviewDrawerSheet: View {
                       .foregroundStyle(.secondary)
                   }
                   if !issue.attachments.isEmpty {
-                    let hasVideo = issue.attachments.contains { ["mp4", "webm", "mov", "m4v"].contains($0.ext.lowercased()) }
-                    Label("\(issue.attachments.count)", systemImage: hasVideo ? "video" : "photo")
+                    let hasVideo = issue.attachments.contains { ReviewAttachmentFormatting.isVideoExt($0.ext) }
+                    Label("\(issue.attachments.count) attached", systemImage: hasVideo ? "video" : "photo")
                       .font(.system(size: 11))
                       .foregroundStyle(.secondary)
                   }
@@ -471,7 +358,8 @@ private struct ReviewDrawerSheet: View {
           let entry = review.entry(id: id)
           Button {
             review.isSheetOpen = false
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            Task { @MainActor in
+              try? await Task.sleep(for: .milliseconds(150))
               review.selectedCopyId = id
             }
           } label: {
@@ -534,34 +422,18 @@ private struct ReviewDrawerSheet: View {
   }
 
   private func submitIssue(keepOpen: Bool = false) {
-    let stayOpen = keepOpen || createMore
-    guard canSubmitIssue, stayOpen || !hasSubmitted else { return }
+    let stayOpen = keepOpen || review.draftCreateMore
+    guard review.canSubmitDraft, stayOpen || !hasSubmitted else { return }
     if !stayOpen {
       hasSubmitted = true
     }
-    let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-    let fallbackTitle = isActiveVideo ? "Visual issue (area video)" : "Visual issue (canvas screenshot)"
-    let resolvedTitle = cleanTitle.isEmpty && activeImageData != nil ? fallbackTitle : cleanTitle
-    review.createIssue(
-      title: resolvedTitle,
-      intent: intent,
-      later: later,
-      imageData: activeImageData,
-      imageExt: activeAttachmentExt,
-      viewport: viewportSize
-    )
-    title = ""
-    attachScreenshot = false
-    customImageData = nil
-    pickedPhoto = nil
+    review.submitDraft(viewport: viewportSize, keepOpen: stayOpen)
     if stayOpen {
-      queuedCount += 1
       isTitleFocused = true
-      DispatchQueue.main.async {
+      Task { @MainActor in
         isTitleFocused = true
       }
     } else {
-      later = false
       dismiss()
     }
   }
