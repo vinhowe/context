@@ -2,7 +2,7 @@
 // the rest of the line.
 import { titleOf, type Entry, type Id } from "$shared/model";
 import { popOut } from "./popout";
-import { openAgentForSelected, openAgents } from "./agents.svelte";
+import { openAgentForSelected, openAgents, openIssues, openVerify } from "./agents.svelte";
 import { renaming } from "$shared/titles";
 import type { Feature } from "$shared/features";
 import { exactMatch } from "$shared/fuzzy";
@@ -164,6 +164,8 @@ const COMMANDS: Command[] = [
   { f: "pane.popout", names: ["window"], run: () => popOut() },
   { f: "agents.view", names: ["agents"], run: () => openAgents() },
   { f: "agents.link", names: ["agent"], run: () => openAgentForSelected() },
+  { f: "agents.issues", names: ["issues"], run: () => openIssues() },
+  { f: "agents.verify", names: ["verify"], run: () => openVerify() },
   {
     f: "thread.notes",
     names: ["notes"],

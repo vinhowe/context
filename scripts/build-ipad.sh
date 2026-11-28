@@ -16,7 +16,11 @@ if [[ "$MODE" != "sim" && "$MODE" != "device" ]]; then
 fi
 
 echo "[build-ipad] Syncing crates + apps/canvas-ipad to photon:~/${REMOTE_DIR}..."
-ssh -o BatchMode=yes photon "mkdir -p ~/${REMOTE_DIR}/apps/canvas-server ~/${REMOTE_DIR}/apps/canvas-ipad ~/${REMOTE_DIR}/crates"
+ssh -o BatchMode=yes photon "mkdir -p ~/${REMOTE_DIR}/apps/canvas-server ~/${REMOTE_DIR}/apps/canvas-ipad ~/${REMOTE_DIR}/crates ~/${REMOTE_DIR}/copy"
+
+rsync -az \
+  "${REPO_ROOT}/copy/catalog.toml" \
+  "photon:${REMOTE_DIR}/copy/catalog.toml"
 
 rsync -az --delete \
   --exclude 'target/' \

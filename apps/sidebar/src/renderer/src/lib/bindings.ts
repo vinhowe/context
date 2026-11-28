@@ -4,7 +4,7 @@ import { endRange, splitOff, startRange } from "./threadof";
 import { popOut } from "./popout";
 import { foldSection, jumpSection } from "./sectionkeys";
 import { writeSelected } from "./writewindow";
-import { openAgentForSelected, openAgents } from "./agents.svelte";
+import { openAgentForSelected, openAgents, openIssues, openVerify } from "./agents.svelte";
 import type { Feature } from "$shared/features";
 import type { Stance } from "$shared/model";
 import { capture, deleteSelected, openAsset, setSelectedStance, undoRedo, yank } from "./changes";
@@ -136,6 +136,8 @@ const BINDINGS: Bindings = {
   gw: on("write.window", writeSelected),
   ga: on("agents.view", openAgents),
   gA: on("agents.link", openAgentForSelected),
+  gi: on("agents.issues", () => openIssues()),
+  gv: on("agents.verify", openVerify),
   ...stanceKeys,
   "0": on("stance.clear", () => setSelectedStance(null)),
   c: on("plan.commit", () => void putOnToday()),
@@ -207,10 +209,15 @@ const seq = new KeySeq(
   },
 );
 
-/** Keys typed into an editor or an input are theirs. */
+/** Keys typed into an editor, input, or dev-review overlay are theirs. */
 function typing(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
-  return !!target.closest(".cm-editor") || target.tagName === "INPUT" || target.tagName === "TEXTAREA";
+  return (
+    !!target.closest(".cm-editor") ||
+    !!target.closest("[data-dev-overlay]") ||
+    target.tagName === "INPUT" ||
+    target.tagName === "TEXTAREA"
+  );
 }
 
 /** An editor is open but lost the keyboard (taken some other way than leaving it): give it back,

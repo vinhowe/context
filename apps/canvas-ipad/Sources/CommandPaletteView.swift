@@ -121,7 +121,7 @@ struct CommandPaletteView: View {
       execute(item)
     } label: {
       HStack(spacing: 10) {
-        CopyText(id: item.copy_id, fallback: item.fallback_title, status: .draft, reviewMode: false)
+        CopyText(id: item.copy_id, fallback: item.fallback_title)
           .font(.system(size: 14, weight: .medium))
           .lineLimit(1)
 

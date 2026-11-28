@@ -1,0 +1,460 @@
+import PhotosUI
+import SwiftUI
+import UIKit
+
+/// Compact bottom-right trigger for Copy Review Mode & the offline-first Issues / Feedback drawer.
+struct ReviewFloatingTrigger: View {
+  @Environment(ReviewStore.self) private var review
+  let viewportSize: CGSize
+
+  var body: some View {
+    FloatingBar {
+      Button {
+        review.reviewMode.toggle()
+      } label: {
+        HStack(spacing: 5) {
+          Image(systemName: review.reviewMode ? "checkmark.circle.fill" : "textformat.abc.dottedunderline")
+            .font(.system(size: 14, weight: .medium))
+          if review.reviewMode {
+            Text("Review")
+              .font(.system(size: 12, weight: .semibold))
+          }
+        }
+      }
+      .buttonStyle(ConcentricBarButtonStyle(active: review.reviewMode))
+      .accessibilityLabel("Toggle Copy Review Mode")
+
+      Divider().frame(height: 18)
+
+      Button {
+        review.pendingScreenshot = review.captureKeyWindowPNG()
+        review.isSheetOpen = true
+      } label: {
+        HStack(spacing: 5) {
+          Image(systemName: "bubble.left.and.exclamationmark.bubble.right")
+            .font(.system(size: 14, weight: .medium))
+          if review.ipadOpenCount > 0 {
+            Text("\(review.ipadOpenCount)")
+              .font(.system(size: 12, weight: .semibold).monospacedDigit())
+          }
+        }
+      }
+      .buttonStyle(ConcentricBarButtonStyle(active: review.isSheetOpen))
+      .accessibilityLabel("Open Issues and Feedback")
+    }
+    .sheet(isPresented: Bindable(review).isSheetOpen) {
+      ReviewDrawerSheet(viewportSize: viewportSize)
+        .environment(review)
+    }
+    .sheet(
+      isPresented: Binding(
+        get: { review.selectedCopyId != nil },
+        set: { if !$0 { review.selectedCopyId = nil } }
+      )
+    ) {
+      if let copyId = review.selectedCopyId {
+        CopyReviewSheet(copyId: copyId, viewportSize: viewportSize)
+          .environment(review)
+      }
+    }
+  }
+}
+
+private enum DrawerTab: String, CaseIterable {
+  case issues = "Issues"
+  case copy = "Copy"
+  case sync = "Sync"
+}
+
+private struct ReviewDrawerSheet: View {
+  @Environment(ReviewStore.self) private var review
+  @Environment(\.dismiss) private var dismiss
+
+  let viewportSize: CGSize
+
+  @State private var tab: DrawerTab = .issues
+  @State private var title: String = ""
+  @State private var intent: FeedbackIntent = .change
+  @State private var later: Bool = false
+  @State private var attachScreenshot: Bool = false
+  @State private var customImageData: Data?
+  @State private var customImageExt: String = "png"
+  @State private var pickedPhoto: PhotosPickerItem?
+  @State private var filterToIpadOnly: Bool = true
+
+  private var activeImageData: Data? {
+    customImageData ?? (attachScreenshot ? review.pendingScreenshot : nil)
+  }
+
+  private var visibleIssues: [ProjectedIssue] {
+    review.openIssues.filter { !filterToIpadOnly || $0.app == "canvas-ipad" }
+  }
+
+  var body: some View {
+    NavigationStack {
+      VStack(spacing: 0) {
+        Picker("Section", selection: $tab) {
+          ForEach(DrawerTab.allCases, id: \.self) { t in
+            Text(t.rawValue).tag(t)
+          }
+        }
+        .pickerStyle(.segmented)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+
+        Divider()
+
+        switch tab {
+        case .issues:
+          issuesTab
+        case .copy:
+          copyTab
+        case .sync:
+          syncTab
+        }
+      }
+      .navigationTitle("Context Review")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .topBarLeading) {
+          Button {
+            Task { await review.sync() }
+          } label: {
+            Label(review.syncState.label, systemImage: syncIcon)
+              .font(.system(size: 13, weight: .medium))
+          }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+          Button("Done") { dismiss() }
+        }
+      }
+    }
+    .presentationDetents([.medium, .large])
+    .onChange(of: pickedPhoto) { _, item in
+      guard let item else { return }
+      Task {
+        if let data = try? await item.loadTransferable(type: Data.self) {
+          customImageData = data
+          customImageExt = "jpg"
+          attachScreenshot = false
+        }
+      }
+    }
+  }
+
+  private var syncIcon: String {
+    switch review.syncState {
+    case .idle: "checkmark.icloud"
+    case .syncing: "arrow.triangle.2.circlepath.icloud"
+    case .offline: "icloud.slash"
+    case .error: "exclamationmark.icloud"
+    }
+  }
+
+  private var issuesTab: some View {
+    List {
+      Section("New Issue or Idea") {
+        TextField("Describe a bug or future idea...", text: $title, axis: .vertical)
+          .lineLimit(2...5)
+
+        ScrollView(.horizontal, showsIndicators: false) {
+          HStack(spacing: 6) {
+            ForEach(FeedbackIntent.allCases, id: \.self) { item in
+              Button {
+                intent = item
+              } label: {
+                Text(item.label)
+                  .font(.system(size: 13, weight: intent == item ? .semibold : .regular))
+                  .padding(.horizontal, 10)
+                  .padding(.vertical, 6)
+                  .background(
+                    intent == item ? Color.primary : Color.primary.opacity(0.08),
+                    in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                  )
+                  .foregroundStyle(intent == item ? Color(uiColor: .systemBackground) : Color.primary)
+              }
+              .buttonStyle(.plain)
+            }
+          }
+        }
+
+        Toggle("Park for later (excluded from agent ready queue)", isOn: $later)
+          .font(.system(size: 14))
+
+        HStack(spacing: 10) {
+          if review.pendingScreenshot != nil {
+            Button {
+              customImageData = nil
+              attachScreenshot.toggle()
+            } label: {
+              Label(
+                attachScreenshot ? "Canvas Shot Attached" : "Attach Canvas Shot",
+                systemImage: attachScreenshot ? "checkmark.circle.fill" : "camera.viewfinder"
+              )
+              .font(.system(size: 13, weight: .medium))
+            }
+            .buttonStyle(.bordered)
+          }
+
+          if UIPasteboard.general.hasImages {
+            Button {
+              if let img = UIPasteboard.general.image, let png = img.pngData() {
+                customImageData = png
+                customImageExt = "png"
+                attachScreenshot = false
+              }
+            } label: {
+              Label("Paste", systemImage: "doc.on.clipboard")
+                .font(.system(size: 13, weight: .medium))
+            }
+            .buttonStyle(.bordered)
+          }
+
+          PhotosPicker(selection: $pickedPhoto, matching: .images) {
+            Label("Photo", systemImage: "photo")
+              .font(.system(size: 13, weight: .medium))
+          }
+          .buttonStyle(.bordered)
+
+          if activeImageData != nil {
+            Spacer()
+            Button(role: .destructive) {
+              customImageData = nil
+              attachScreenshot = false
+              pickedPhoto = nil
+            } label: {
+              Image(systemName: "xmark.circle.fill")
+            }
+            .buttonStyle(.plain)
+          }
+        }
+
+        if let data = activeImageData, let uiImg = UIImage(data: data) {
+          Image(uiImage: uiImg)
+            .resizable()
+            .scaledToFit()
+            .frame(maxHeight: 140)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+
+        Button {
+          submitIssue()
+        } label: {
+          Text(later ? "Park Idea" : "File Issue")
+            .font(.system(size: 15, weight: .semibold))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+      }
+
+      Section {
+        Toggle("Only canvas-ipad issues", isOn: $filterToIpadOnly)
+          .font(.system(size: 13))
+
+        if visibleIssues.isEmpty {
+          Text("No active issues.")
+            .foregroundStyle(.secondary)
+            .font(.system(size: 14))
+        } else {
+          ForEach(visibleIssues) { issue in
+            HStack(alignment: .top, spacing: 10) {
+              VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                  Text(issue.status.rawValue.uppercased())
+                    .font(.system(size: 10, weight: .semibold).monospaced())
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 4))
+                  if let app = issue.app {
+                    Text(app)
+                      .font(.system(size: 11))
+                      .foregroundStyle(.secondary)
+                  }
+                  if !issue.attachments.isEmpty {
+                    Label("\(issue.attachments.count)", systemImage: "photo")
+                      .font(.system(size: 11))
+                      .foregroundStyle(.secondary)
+                  }
+                }
+                Text(issue.title)
+                  .font(.system(size: 14))
+                if let note = issue.reopenNote {
+                  Text("Reopened: \(note)")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.orange)
+                }
+              }
+              Spacer()
+              Button(role: .destructive) {
+                review.dismissIssue(id: issue.id)
+              } label: {
+                Image(systemName: "xmark")
+                  .font(.system(size: 12, weight: .semibold))
+                  .foregroundStyle(.secondary)
+              }
+              .buttonStyle(.plain)
+            }
+            .padding(.vertical, 2)
+          }
+        }
+      } header: {
+        Text("Queue (\(visibleIssues.count))")
+      }
+    }
+  }
+
+  private var copyTab: some View {
+    List {
+      Section {
+        Toggle("Inline Copy Review Mode (tap UI labels to edit)", isOn: Bindable(review).reviewMode)
+      }
+      Section("Canvas Copy Catalog (\(review.canvasCopyIds.count))") {
+        ForEach(review.canvasCopyIds, id: \.self) { id in
+          let entry = review.entry(id: id)
+          Button {
+            review.isSheetOpen = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+              review.selectedCopyId = id
+            }
+          } label: {
+            HStack {
+              VStack(alignment: .leading, spacing: 3) {
+                Text(id)
+                  .font(.system(size: 11).monospaced())
+                  .foregroundStyle(.secondary)
+                Text(entry?.template ?? id)
+                  .font(
+                    (entry?.status ?? .draft) == .approved
+                      ? .custom("DMSans-Regular", size: 15)
+                      : .custom("ComicRelief-Regular", size: 14)
+                  )
+                  .foregroundStyle(.primary)
+              }
+              Spacer()
+              Text((entry?.status ?? .draft).rawValue)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle((entry?.status ?? .draft) == .approved ? .green : .orange)
+            }
+          }
+          .buttonStyle(.plain)
+        }
+      }
+    }
+  }
+
+  private var syncTab: some View {
+    Form {
+      Section("note-hub Endpoint") {
+        TextField("https://neutron.tailnet.ts.net:9430", text: Bindable(review).hubURL)
+          .textInputAutocapitalization(.never)
+          .autocorrectionDisabled()
+          .font(.system(size: 14).monospaced())
+        HStack {
+          Text("Status")
+          Spacer()
+          Text(review.syncState.label)
+            .foregroundStyle(.secondary)
+        }
+        if let at = review.lastSyncAt {
+          HStack {
+            Text("Last synced")
+            Spacer()
+            Text(at, style: .time)
+              .foregroundStyle(.secondary)
+          }
+        }
+        Button("Sync Now") {
+          Task { await review.sync() }
+        }
+      }
+      Section("How it works") {
+        Text("Issues, screenshots, and copy approvals save offline on this iPad first and sync to note-hub on neutron over Tailscale.")
+          .font(.system(size: 13))
+          .foregroundStyle(.secondary)
+      }
+    }
+  }
+
+  private func submitIssue() {
+    review.createIssue(
+      title: title,
+      intent: intent,
+      later: later,
+      imageData: activeImageData,
+      imageExt: customImageData != nil ? customImageExt : "png",
+      viewport: viewportSize
+    )
+    title = ""
+    later = false
+    attachScreenshot = false
+    customImageData = nil
+    pickedPhoto = nil
+  }
+}
+
+private struct CopyReviewSheet: View {
+  @Environment(ReviewStore.self) private var review
+  @Environment(\.dismiss) private var dismiss
+
+  let copyId: String
+  let viewportSize: CGSize
+
+  @State private var draftTemplate: String = ""
+  @State private var issueNote: String = ""
+
+  var body: some View {
+    NavigationStack {
+      Form {
+        Section("Copy Provenance") {
+          Text("copy:\(copyId)")
+            .font(.system(size: 12).monospaced())
+            .foregroundStyle(.secondary)
+          TextField("Label text", text: $draftTemplate)
+          HStack(spacing: 10) {
+            Button("Save Draft") {
+              review.saveCopy(id: copyId, status: .draft, template: draftTemplate)
+              dismiss()
+            }
+            .buttonStyle(.bordered)
+
+            Button("Approve Copy") {
+              review.saveCopy(id: copyId, status: .approved, template: draftTemplate)
+              dismiss()
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.green)
+          }
+        }
+
+        Section("Pin Issue on This Control") {
+          TextField("Optional bug or change note...", text: $issueNote, axis: .vertical)
+            .lineLimit(2...4)
+          Button("Pin Issue") {
+            review.createIssue(
+              title: issueNote,
+              intent: .change,
+              later: false,
+              copyId: copyId,
+              viewport: viewportSize
+            )
+            dismiss()
+          }
+          .disabled(issueNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+      }
+      .navigationTitle("Review Copy")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .topBarTrailing) {
+          Button("Close") { dismiss() }
+        }
+      }
+      .onAppear {
+        draftTemplate = review.entry(id: copyId)?.template ?? copyId
+      }
+    }
+    .presentationDetents([.medium])
+  }
+}

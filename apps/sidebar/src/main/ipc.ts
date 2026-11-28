@@ -56,6 +56,13 @@ export function registerReviewIpc(review: ReviewSync): void {
   answer("review:create", (input) => review.createPin(input));
   answer("review:dismiss", (id) => review.dismissPin(id));
   answer("review:copy", (update) => review.saveCopy(update));
+  ipcMain.handle("review:capture", async (e, rect?: { x: number; y: number; width: number; height: number }) => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (!win || win.isDestroyed()) return null;
+    const img = rect ? await win.webContents.capturePage(rect) : await win.webContents.capturePage();
+    if (img.isEmpty()) return null;
+    return { bytes: new Uint8Array(img.toPNG()), ext: "png" };
+  });
 }
 
 /** A window with a private thread on its page is out of any screenshot or screen share; otherwise

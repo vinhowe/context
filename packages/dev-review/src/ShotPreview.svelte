@@ -1,0 +1,203 @@
+<script lang="ts">
+  import ShotCanvas from "./ShotCanvas.svelte";
+  import type { NormBox, ShotMode } from "./shot-annotate.ts";
+  import type { ReviewImageInput } from "./transport.ts";
+
+  interface Props {
+    image: ReviewImageInput;
+    boxes: readonly NormBox[];
+    mode: ShotMode;
+    maxHeightPx?: number | undefined;
+    onBoxesChange: (next: NormBox[]) => void;
+    onModeChange: (next: ShotMode) => void;
+    onRemove: () => void;
+  }
+
+  const { image, boxes, mode, maxHeightPx = 124, onBoxesChange, onModeChange, onRemove }: Props = $props();
+
+  let previewUrl = $state<string | null>(null);
+  let expanded = $state(false);
+  let lightboxEl: HTMLDivElement | undefined = $state();
+
+  $effect(() => {
+    const mime = `image/${image.ext === "jpg" ? "jpeg" : image.ext}`;
+    const url = URL.createObjectURL(new Blob([new Uint8Array(image.bytes)], { type: mime }));
+    previewUrl = url;
+    return () => URL.revokeObjectURL(url);
+  });
+
+  $effect(() => {
+    if (expanded) queueMicrotask(() => lightboxEl?.focus());
+  });
+
+  function addBox(box: NormBox): void {
+    onBoxesChange([...boxes, box]);
+  }
+
+  function undoBox(): void {
+    if (boxes.length > 0) onBoxesChange(boxes.slice(0, -1));
+  }
+
+  function onLightboxKey(e: KeyboardEvent): void {
+    if (e.key === "Escape" || e.key === "Enter") {
+      e.preventDefault();
+      e.stopPropagation();
+      expanded = false;
+    } else if (e.key === "z" || e.key === "Backspace") {
+      e.preventDefault();
+      undoBox();
+    } else if (e.key === "c") {
+      e.preventDefault();
+      onModeChange(mode === "highlight" ? "crop" : "highlight");
+    }
+  }
+</script>
+
+{#if previewUrl}
+  <div class="dr-shot-card">
+    <ShotCanvas {previewUrl} {boxes} {mode} {maxHeightPx} onAddBox={addBox} />
+    <div class="dr-shot-bar">
+      {#if boxes.length === 0}
+        <span class="dr-shot-hint">Drag on image to highlight</span>
+      {:else}
+        <button
+          type="button"
+          class="dr-sbtn {mode === 'highlight' ? 'dr-sbtn-on' : ''}"
+          onclick={() => onModeChange("highlight")}
+        >
+          Highlight
+        </button>
+        <button
+          type="button"
+          class="dr-sbtn {mode === 'crop' ? 'dr-sbtn-on' : ''}"
+          onclick={() => onModeChange("crop")}
+        >
+          Crop
+        </button>
+        <button type="button" class="dr-sbtn" onclick={undoBox}>Undo</button>
+        <button type="button" class="dr-sbtn" onclick={() => onBoxesChange([])}>Clear</button>
+      {/if}
+      <span class="dr-shot-spacer"></span>
+      <button type="button" class="dr-sbtn" onclick={() => (expanded = true)}>Expand</button>
+      <button type="button" class="dr-sbtn dr-sbtn-rm" aria-label="Remove screenshot" onclick={onRemove}>×</button>
+    </div>
+  </div>
+{/if}
+
+{#if expanded && previewUrl}
+  <div
+    bind:this={lightboxEl}
+    data-dev-overlay="true"
+    data-form-dialog="true"
+    role="dialog"
+    tabindex="-1"
+    aria-label="Highlight screenshot region"
+    class="dr-lightbox"
+    onkeydown={onLightboxKey}
+  >
+    <div class="dr-lb-card">
+      <div class="dr-lb-head">
+        <span>Drag to highlight a subset ({boxes.length} {boxes.length === 1 ? "box" : "boxes"})</span>
+        <div class="dr-lb-tools">
+          <button
+            type="button"
+            class="dr-sbtn {mode === 'highlight' ? 'dr-sbtn-on' : ''}"
+            onclick={() => onModeChange("highlight")}
+          >
+            Highlight
+          </button>
+          <button
+            type="button"
+            class="dr-sbtn {mode === 'crop' ? 'dr-sbtn-on' : ''}"
+            onclick={() => onModeChange("crop")}
+          >
+            Crop (c)
+          </button>
+          {#if boxes.length > 0}
+            <button type="button" class="dr-sbtn" onclick={undoBox}>Undo (z)</button>
+            <button type="button" class="dr-sbtn" onclick={() => onBoxesChange([])}>Clear</button>
+          {/if}
+          <button type="button" class="dr-sbtn dr-sbtn-done" onclick={() => (expanded = false)}>Done (Enter)</button>
+        </div>
+      </div>
+      <ShotCanvas {previewUrl} {boxes} {mode} maxHeightPx={Math.round(window.innerHeight * 0.72)} onAddBox={addBox} />
+    </div>
+  </div>
+{/if}
+
+<style>
+  .dr-shot-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    border-radius: 7px;
+    border: 1px solid #27272a;
+    background: #141416;
+    padding: 4px;
+  }
+  .dr-shot-bar,
+  .dr-lb-head,
+  .dr-lb-tools {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .dr-shot-hint {
+    font-size: 10px;
+    color: #a1a1aa;
+    padding-left: 4px;
+  }
+  .dr-shot-spacer {
+    flex: 1;
+  }
+  .dr-sbtn {
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 4px;
+    border: 1px solid #3f3f46;
+    background: transparent;
+    color: #d4d4d8;
+    font-size: 10px;
+    cursor: pointer;
+  }
+  .dr-sbtn:hover {
+    background: #27272a;
+  }
+  .dr-sbtn-on,
+  .dr-sbtn-done {
+    background: #f4f4f5;
+    color: #09090b;
+    border-color: #f4f4f5;
+    font-weight: 600;
+  }
+  .dr-sbtn-rm:hover {
+    color: #f87171;
+  }
+  .dr-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: grid;
+    place-items: center;
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(4px);
+    padding: 24px;
+    outline: none;
+  }
+  .dr-lb-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: min(92vw, 1100px);
+    border-radius: 12px;
+    border: 1px solid #3f3f46;
+    background: #09090b;
+    padding: 12px;
+    color: #f4f4f5;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+  }
+  .dr-lb-head {
+    justify-content: space-between;
+    font-size: 12px;
+  }
+</style>

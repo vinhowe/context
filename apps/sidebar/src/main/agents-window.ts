@@ -14,6 +14,7 @@ const KEEP_MS = 500;
 
 interface Kept {
   bounds?: Rectangle;
+  pinned?: boolean;
 }
 
 const surfaceColor = () => (nativeTheme.shouldUseDarkColors ? "#171717" : "#fafafa");
@@ -21,12 +22,14 @@ const surfaceColor = () => (nativeTheme.shouldUseDarkColors ? "#171717" : "#fafa
 function isAgentsOpenTarget(value: unknown): value is AgentsOpenTarget {
   if (typeof value !== "object" || value === null || !("kind" in value)) return false;
   const kind = value.kind;
-  return kind === "focus" || kind === "thread" || kind === "draft";
+  return kind === "focus" || kind === "thread" || kind === "draft" || kind === "issues";
 }
 
 export class AgentsWindow {
   private win: BrowserWindow | null = null;
   private bounds: Rectangle | undefined;
+  /** Stay above other apps when defocused so live Agents/Issues don't vanish behind them (⌘⇧P toggles). */
+  private pinned = true;
   private pending: AgentsOpenTarget | null = null;
   private quitting = false;
   private keepTimer: ReturnType<typeof setTimeout> | undefined;
@@ -71,6 +74,7 @@ export class AgentsWindow {
 
   private raise(win: BrowserWindow): void {
     if (win.isDestroyed()) return;
+    win.setAlwaysOnTop(this.pinned, "floating");
     win.show();
     win.focus();
   }
@@ -84,10 +88,12 @@ export class AgentsWindow {
       title: "Agents",
       backgroundColor: surfaceColor(),
       show: false,
+      alwaysOnTop: this.pinned,
       titleBarStyle: "hiddenInset",
       trafficLightPosition: { x: 14, y: 18 },
       webPreferences: { preload: this.o.preload, sandbox: false },
     });
+    if (this.pinned) win.setAlwaysOnTop(true, "floating");
     nativeTheme.on("updated", () => {
       if (!win.isDestroyed()) win.setBackgroundColor(surfaceColor());
     });
@@ -107,6 +113,14 @@ export class AgentsWindow {
   }
 
   private watch(win: BrowserWindow): void {
+    win.webContents.on("before-input-event", (e, input) => {
+      if (input.type === "keyDown" && input.meta && input.shift && !input.alt && input.key.toLowerCase() === "p") {
+        e.preventDefault();
+        this.pinned = !this.pinned;
+        win.setAlwaysOnTop(this.pinned, "floating");
+        this.keepSoon();
+      }
+    });
     win.on("close", (e) => {
       if (this.quitting) return;
       e.preventDefault();
@@ -122,6 +136,7 @@ export class AgentsWindow {
     try {
       const kept = JSON.parse(readFileSync(this.file, "utf8")) as Kept;
       if (kept.bounds) this.bounds = kept.bounds;
+      if (typeof kept.pinned === "boolean") this.pinned = kept.pinned;
     } catch {
       // First launch.
     }
@@ -134,7 +149,7 @@ export class AgentsWindow {
       if (!win) return;
       this.bounds = win.getBounds();
       try {
-        writeAtomic(this.file, JSON.stringify({ bounds: this.bounds }));
+        writeAtomic(this.file, JSON.stringify({ bounds: this.bounds, pinned: this.pinned }));
       } catch (e) {
         console.warn("[agents] couldn't keep the agents window bounds", e);
       }

@@ -118,6 +118,13 @@ export interface ReviewPinCreate {
   image?: { bytes: Uint8Array; ext: string; caption?: string };
 }
 
+interface ReviewCaptureRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface ReviewLoadResult {
   pins: ReviewPin[];
   copy: Record<string, ReviewCopyEntry>;
@@ -146,6 +153,7 @@ export interface Requests {
   "review:create": { args: [input: ReviewPinCreate]; result: ReviewPin | null };
   "review:dismiss": { args: [id: string]; result: boolean };
   "review:copy": { args: [update: ReviewCopyUpdate]; result: ReviewCopyEntry | null };
+  "review:capture": { args: [rect?: ReviewCaptureRect]; result: { bytes: Uint8Array; ext: string } | null };
 }
 
 /** Renderer tells main. */
@@ -199,7 +207,12 @@ export type WriteTabTo = { entry: Id } | { step: 1 | -1 } | { index: number };
 export type AgentsOpenTarget =
   | { kind: "focus" }
   | { kind: "thread"; environmentId: string; threadId: string }
-  | { kind: "draft"; entryId: Id; title: string; text: string };
+  | { kind: "draft"; entryId: Id; title: string; text: string }
+  | {
+      kind: "issues";
+      tab?: "verify" | "ready" | "active" | "later" | "copy" | "all";
+      issueId?: string;
+    };
 
 /** Main tells the renderer. */
 export interface Pushes {

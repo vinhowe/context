@@ -1,9 +1,11 @@
 import type { InspectedTarget } from "./inspect";
+import type { NormBox } from "./shot-annotate.ts";
 import type { CopyEntry } from "./toml.js";
 import {
   createHttpReviewTransport,
   type FeedbackIntent,
   type FeedbackPin,
+  type ReviewCaptureRect,
   type ReviewImageInput,
   type ReviewTransport,
 } from "./transport.ts";
@@ -32,7 +34,10 @@ interface PinOptions {
 
 class DevFeedbackStore {
   inspecting = $state(false);
+  regionCapturing = $state(false);
   drawerOpen = $state(false);
+  pendingShot = $state<ReviewImageInput | null>(null);
+  pendingBoxes = $state<NormBox[]>([]);
   pins = $state<FeedbackPin[]>([]);
   selected = $state<InspectedTarget | null>(null);
   hovered = $state<InspectedTarget | null>(null);
@@ -44,6 +49,49 @@ class DevFeedbackStore {
 
   get openPins(): FeedbackPin[] {
     return this.pins.filter((p) => p.status === "open" || p.status === "later" || p.status === "in_progress");
+  }
+
+  get canCapture(): boolean {
+    return typeof this.transport.captureScreenshot === "function";
+  }
+
+  get canOpenTracker(): boolean {
+    return typeof this.transport.openTracker === "function";
+  }
+
+  openTracker(issueId?: string): void {
+    this.transport.openTracker?.(issueId);
+  }
+
+  async openQuickIssue(autoShot = true): Promise<void> {
+    this.stopInspect();
+    this.regionCapturing = false;
+    this.pendingBoxes = [];
+    if (autoShot && this.canCapture && !this.drawerOpen) {
+      this.pendingShot = await this.captureScreenshot();
+    }
+    this.drawerOpen = true;
+  }
+
+  async openQuickWithHighlight(box: NormBox): Promise<void> {
+    this.stopInspect();
+    this.regionCapturing = false;
+    this.pendingBoxes = [box];
+    if (this.canCapture) this.pendingShot = await this.captureScreenshot();
+    this.drawerOpen = true;
+  }
+
+  async captureScreenshot(rect?: ReviewCaptureRect): Promise<ReviewImageInput | null> {
+    if (!this.canCapture) return null;
+    const overlays = [...document.querySelectorAll<HTMLElement>("[data-dev-overlay]")];
+    const prev = overlays.map((el) => el.style.visibility);
+    for (const el of overlays) el.style.visibility = "hidden";
+    try {
+      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+      return (await this.transport.captureScreenshot?.(rect)) ?? null;
+    } finally {
+      for (const [i, el] of overlays.entries()) el.style.visibility = prev[i] ?? "";
+    }
   }
 
   configure(config: FeedbackConfig): void {

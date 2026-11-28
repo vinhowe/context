@@ -55,6 +55,13 @@ export interface IssueNote {
   commit?: string;
 }
 
+/** Loose link to an agent thread in `@context/agents` (T3 environmentId + threadId). */
+export interface IssueThreadRef {
+  environmentId: string;
+  threadId: string;
+  at?: string;
+}
+
 interface IssueOpBase {
   opId: string;
   at: string;
@@ -87,6 +94,7 @@ export interface UpdateIssueOp extends IssueOpBase {
   removeTags?: string[];
   context?: IssueContext;
   claim?: { branch?: string; worktree?: string } | null;
+  thread?: IssueThreadRef;
   note?: string;
   commit?: string;
 }
@@ -162,6 +170,7 @@ export interface Issue {
   createdBy: string;
   device: string;
   claimedBy?: IssueClaim;
+  threads?: IssueThreadRef[];
   verifiedAt?: string;
   reopenedAt?: string;
   reopenNote?: string;

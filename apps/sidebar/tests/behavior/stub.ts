@@ -190,6 +190,14 @@ function installContentApi(): void {
   };
 }
 
+const reviewStubApi = () => ({
+  reviewLoad: () => Promise.resolve({ pins: [], copy: {} }),
+  reviewCreate: () => Promise.resolve(null),
+  reviewDismiss: () => Promise.resolve(true),
+  reviewCopy: () => Promise.resolve(null),
+  reviewCapture: () => Promise.resolve(null),
+});
+
 function installWindowApi(): void {
   const test = window.__test;
   let status: SidebarStatus = { pinned: true, side: "right", native: true, trusted: true };
@@ -233,10 +241,7 @@ function installWindowApi(): void {
     status: () => Promise.resolve(status),
     onStatus: test.on("wm:changed"),
     debug: () => Promise.resolve({ status: { ok: true } }),
-    reviewLoad: () => Promise.resolve({ pins: [], copy: {} }),
-    reviewCreate: () => Promise.resolve(null),
-    reviewDismiss: () => Promise.resolve(true),
-    reviewCopy: () => Promise.resolve(null),
+    ...reviewStubApi(),
     report: tell("report"),
     // How long a frame took depends on the machine running the test, not on the sidebar.
     reportStall: () => undefined,

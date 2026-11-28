@@ -9,6 +9,7 @@ import { defineConfig } from "vite";
 // The T3 server this UI talks to. Its API and socket are proxied so the page and the server share
 // an origin, which is what the server's cookie session expects.
 const server = process.env.T3_SERVER_URL ?? "http://127.0.0.1:13773";
+const issuesHub = process.env.NOTE_HUB_URL ?? "http://127.0.0.1:9330";
 
 // Where browsers reach this dev server, when that is not the page's own origin: the desktop app
 // shows the page under its t3code-dev:// scheme, so hot reload must be told the real address.
@@ -44,13 +45,16 @@ export default defineConfig({
           },
         }
       : {}),
-    proxy: Object.fromEntries(
-      DEV_PROXIED_PATH_PREFIXES.map((prefix) => [
-        prefix,
-        // As T3's own web app does at the pinned tag: keep the client's Host, since cookie origin
-        // checks and DPoP proofs compare against it.
-        { target: server, changeOrigin: false, ws: prefix === "/ws" || prefix === "/api" },
-      ]),
-    ),
+    proxy: {
+      ...Object.fromEntries(
+        DEV_PROXIED_PATH_PREFIXES.map((prefix) => [
+          prefix,
+          // As T3's own web app does at the pinned tag: keep the client's Host, since cookie origin
+          // checks and DPoP proofs compare against it.
+          { target: server, changeOrigin: false, ws: prefix === "/ws" || prefix === "/api" },
+        ]),
+      ),
+      "/issues": { target: issuesHub, changeOrigin: true },
+    },
   },
 });

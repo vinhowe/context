@@ -7,6 +7,7 @@ import type {
   IssueAttachment,
   IssueOp,
   IssueStatus,
+  IssueThreadRef,
   LinkIssueOp,
   UnlinkIssueOp,
   UpdateIssueOp,
@@ -83,6 +84,25 @@ function applyTagPatch(issue: Issue, op: UpdateIssueOp): void {
   }
 }
 
+function appendThread(
+  existing: readonly IssueThreadRef[] | undefined,
+  ref: IssueThreadRef,
+  at: string,
+): IssueThreadRef[] {
+  const list = [...(existing ?? [])];
+  const next: IssueThreadRef = { environmentId: ref.environmentId, threadId: ref.threadId, at: ref.at ?? at };
+  const idx = list.findIndex((t) => t.environmentId === next.environmentId && t.threadId === next.threadId);
+  if (idx >= 0) list.splice(idx, 1);
+  list.push(next);
+  return list;
+}
+
+function applyClaimAndThread(issue: Issue, op: UpdateIssueOp): void {
+  if (op.claim === null) delete issue.claimedBy;
+  else if (op.claim) issue.claimedBy = { actor: op.actor, device: op.device, at: op.at, ...op.claim };
+  if (op.thread) issue.threads = appendThread(issue.threads, op.thread, op.at);
+}
+
 function applyUpdate(issue: Issue, op: UpdateIssueOp): void {
   if (op.title !== undefined) issue.title = op.title;
   if (op.body !== undefined) issue.body = op.body;
@@ -90,8 +110,7 @@ function applyUpdate(issue: Issue, op: UpdateIssueOp): void {
   applyTagPatch(issue, op);
   if (op.context) issue.context = { ...issue.context, ...op.context };
   if (op.status !== undefined) applyStatusTransition(issue, op.status, op);
-  if (op.claim === null) delete issue.claimedBy;
-  else if (op.claim) issue.claimedBy = { actor: op.actor, device: op.device, at: op.at, ...op.claim };
+  applyClaimAndThread(issue, op);
   if (op.note) {
     issue.notes.push({ at: op.at, actor: op.actor, text: op.note, ...(op.commit ? { commit: op.commit } : {}) });
   }

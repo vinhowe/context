@@ -42,7 +42,8 @@ struct FloatingBar<Content: View>: View {
 
 private struct BarButton: View {
   let systemImage: String
-  let label: String
+  let copyId: String
+  let fallback: String
   var active = false
   var disabled = false
   let action: () -> Void
@@ -52,7 +53,7 @@ private struct BarButton: View {
       HStack(spacing: 6) {
         Image(systemName: systemImage)
           .font(.system(size: 14, weight: .medium))
-        CopyText(id: label, fallback: label, status: .draft, reviewMode: false)
+        CopyText(id: copyId, fallback: fallback)
       }
     }
     .buttonStyle(ConcentricBarButtonStyle(active: active))
@@ -64,7 +65,9 @@ private struct BarButton: View {
 /// Pure native SwiftUI shell over the headless Rust core (`crates/canvas-ffi`) and 120Hz Metal canvas.
 @main
 struct CanvasIPadApp: App {
+  @Environment(\.scenePhase) private var scenePhase
   @State private var bridge = CanvasEngineBridge(boardId: "home")
+  @State private var review = ReviewStore()
 
   var body: some Scene {
     WindowGroup {
@@ -135,7 +138,7 @@ struct CanvasIPadApp: App {
           VStack(spacing: 8) {
             HStack {
               FloatingBar {
-                CopyText(id: "app.title", fallback: "Canvas", status: .draft, reviewMode: false)
+                CopyText(id: "app.title", fallback: "Canvas")
                   .fontWeight(.semibold)
                   .padding(.horizontal, 12)
                   .frame(height: 36)
@@ -179,7 +182,8 @@ struct CanvasIPadApp: App {
               FloatingBar {
                 BarButton(
                   systemImage: "hand.raised",
-                  label: "Pan",
+                  copyId: "toolbar.tool_select",
+                  fallback: "Pan",
                   active: bridge.toolMode == .select
                 ) {
                   bridge.setToolMode(.select)
@@ -187,7 +191,8 @@ struct CanvasIPadApp: App {
 
                 BarButton(
                   systemImage: "pencil.tip",
-                  label: "Ink",
+                  copyId: "toolbar.tool_ink",
+                  fallback: "Ink",
                   active: bridge.toolMode == .ink
                 ) {
                   bridge.setToolMode(.ink)
@@ -195,7 +200,8 @@ struct CanvasIPadApp: App {
 
                 BarButton(
                   systemImage: "eraser",
-                  label: "Erase",
+                  copyId: "toolbar.tool_eraser",
+                  fallback: "Erase",
                   active: bridge.toolMode == .eraser
                 ) {
                   bridge.setToolMode(.eraser)
@@ -203,7 +209,7 @@ struct CanvasIPadApp: App {
 
                 Divider().frame(height: 18)
 
-                BarButton(systemImage: "plus", label: "New Card") {
+                BarButton(systemImage: "plus", copyId: "toolbar.add_card", fallback: "New Card") {
                   bridge.runAction(
                     id: "board.create_card",
                     viewportW: geo.size.width,
@@ -211,12 +217,22 @@ struct CanvasIPadApp: App {
                   )
                 }
 
-                BarButton(systemImage: "arrow.uturn.backward", label: "Undo", disabled: !bridge.canUndo) {
+                BarButton(
+                  systemImage: "arrow.uturn.backward",
+                  copyId: "toolbar.undo",
+                  fallback: "Undo",
+                  disabled: !bridge.canUndo
+                ) {
                   bridge.undo()
                 }
                 .keyboardShortcut("z", modifiers: .command)
 
-                BarButton(systemImage: "arrow.uturn.forward", label: "Redo", disabled: !bridge.canRedo) {
+                BarButton(
+                  systemImage: "arrow.uturn.forward",
+                  copyId: "toolbar.redo",
+                  fallback: "Redo",
+                  disabled: !bridge.canRedo
+                ) {
                   bridge.redo()
                 }
                 .keyboardShortcut("z", modifiers: [.command, .shift])
@@ -251,23 +267,27 @@ struct CanvasIPadApp: App {
               }
               Spacer()
 
-              #if DEBUG
-                FloatingBar {
-                  HStack(spacing: 8) {
-                    if bridge.isIdle {
-                      Text("idle")
-                        .foregroundStyle(.secondary)
-                    } else {
-                      Text("\(bridge.fps) fps")
-                      Text(String(format: "%.2f ms", bridge.rustPrepMs))
-                        .foregroundStyle(.secondary)
+              HStack(spacing: 8) {
+                #if DEBUG
+                  FloatingBar {
+                    HStack(spacing: 8) {
+                      if bridge.isIdle {
+                        Text("idle")
+                          .foregroundStyle(.secondary)
+                      } else {
+                        Text("\(bridge.fps) fps")
+                        Text(String(format: "%.2f ms", bridge.rustPrepMs))
+                          .foregroundStyle(.secondary)
+                      }
                     }
+                    .font(.system(size: 12, weight: .medium).monospacedDigit())
+                    .padding(.horizontal, 10)
+                    .frame(height: 36)
                   }
-                  .font(.system(size: 12, weight: .medium).monospacedDigit())
-                  .padding(.horizontal, 10)
-                  .frame(height: 36)
-                }
-              #endif
+                #endif
+
+                ReviewFloatingTrigger(viewportSize: geo.size)
+              }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
@@ -276,6 +296,15 @@ struct CanvasIPadApp: App {
           if bridge.isPaletteOpen {
             CommandPaletteView(bridge: bridge, viewportSize: geo.size)
           }
+        }
+      }
+      .environment(review)
+      .task {
+        await review.sync()
+      }
+      .onChange(of: scenePhase) { _, phase in
+        if phase == .active {
+          Task { await review.sync() }
         }
       }
     }

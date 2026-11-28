@@ -14,6 +14,7 @@ import {
   type IssueLinkKind,
   type IssueOp,
   type IssueStatus,
+  type IssueThreadRef,
   type IssueViewport,
   type LinkIssueOp,
   type NoteIssueOp,
@@ -133,6 +134,15 @@ function parseClaimPatch(v: unknown): { branch?: string; worktree?: string } | n
   return compact({ branch: nonEmptyStr(v.branch, 128), worktree: nonEmptyStr(v.worktree, 256) });
 }
 
+function parseThreadRef(v: unknown): IssueThreadRef | undefined {
+  if (!isRecord(v)) return undefined;
+  const environmentId = nonEmptyStr(v.environmentId, 128);
+  const threadId = nonEmptyStr(v.threadId, 128);
+  if (!environmentId || !threadId) return undefined;
+  const at = nonEmptyStr(v.at, 64);
+  return at ? { environmentId, threadId, at } : { environmentId, threadId };
+}
+
 function parseUpdate(
   base: NonNullable<ReturnType<typeof parseBase>>,
   r: Record<string, unknown>,
@@ -148,6 +158,7 @@ function parseUpdate(
     removeTags: optStringList(r.removeTags),
     context: parseContext(r.context),
     claim: parseClaimPatch(r.claim),
+    thread: parseThreadRef(r.thread),
     note: nonEmptyStr(r.note, 4096),
     commit: nonEmptyStr(r.commit, 64),
   });

@@ -1,6 +1,8 @@
 export { default as Copy } from "./Copy.svelte";
 export { copyText, createCopyStore, getCopyStore, setCopyStore, type CopyReviewAdapter } from "./copy-store.svelte";
 export { default as DevOverlay } from "./DevOverlay.svelte";
+export { default as ShotPreview } from "./ShotPreview.svelte";
+export { renderAnnotatedShot, type NormBox, type ShotMode } from "./shot-annotate.ts";
 export {
   createHttpReviewTransport,
   readPastedImage,

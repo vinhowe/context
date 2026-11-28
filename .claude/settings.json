@@ -13,6 +13,8 @@
       "Bash(pnpm test:behavior)",
       "Bash(pnpm issue)",
       "Bash(pnpm issue *)",
+      "Bash(pnpm shot)",
+      "Bash(pnpm shot *)",
       "Bash(pnpm --filter * test)",
       "Bash(pnpm --filter * typecheck)",
       "Bash(npx vitest run *)",

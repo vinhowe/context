@@ -14,6 +14,8 @@
     offset?: PillOffset | undefined;
     wrapperClass?: string | undefined;
     onToggleInspect: () => void;
+    onRegionCapture: () => void;
+    onQuickIssue: () => void;
     onToggleDrawer: () => void;
     onCopyPrompt: () => void;
   }
@@ -29,6 +31,8 @@
     offset,
     wrapperClass = "",
     onToggleInspect,
+    onRegionCapture,
+    onQuickIssue,
     onToggleDrawer,
     onCopyPrompt,
   }: Props = $props();
@@ -37,7 +41,6 @@
   const storageKey = $derived(`context-dev-review:pill-pos:${app ?? "default"}`);
 
   let pillEl: HTMLDivElement | undefined = $state();
-  let expanded = $state(false);
   let customPos = $state<PillCoords | null>(null);
   let drag: { startX: number; startY: number; dx: number; dy: number; moved: boolean } | null = null;
 
@@ -56,12 +59,12 @@
     customPos = clampPillCoords(pillEl, e.clientX - drag.dx, e.clientY - drag.dy);
   }
 
-  function finishDrag(toggleOnClick: boolean): void {
+  function finishDrag(onClick?: () => void): void {
     if (!drag) return;
     const wasDrag = drag.moved;
     drag = null;
     if (wasDrag) savePillCoords(storageKey, customPos);
-    else if (toggleOnClick) expanded = !expanded;
+    else onClick?.();
   }
 
   function resetPos(): void {
@@ -78,105 +81,77 @@
     return () => window.removeEventListener("resize", onResize);
   });
 
-  const isOpen = $derived(expanded || inspecting);
   const posStyle = $derived(buildPillStyle(customPos, anchor, offset));
 </script>
 
 <div bind:this={pillEl} data-dev-overlay="true" class="dr-pill {wrapperClass}" style={posStyle}>
-  {#if !isOpen}
+  {#if !inspecting}
     <button
       type="button"
-      aria-label="Open dev review tools (drag to move, double-click to reset)"
-      title="Dev review (click to open, drag to move, Alt+Shift+I to inspect)"
+      aria-label="New issue with screenshot (Alt+Shift+N)"
+      title="New issue + screenshot (Alt+Shift+N, drag pill to move)"
       class="dr-orb"
       onpointerdown={startDrag}
       onpointermove={moveDrag}
-      onpointerup={() => finishDrag(true)}
-      onpointercancel={() => finishDrag(false)}
+      onpointerup={() => finishDrag(onQuickIssue)}
+      onpointercancel={() => finishDrag()}
       ondblclick={resetPos}
     >
-      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5">
-        <circle cx="8" cy="8" r="5" />
-        <path d="M8 1v2.5M8 12.5V15M1 8h2.5M12.5 8H15" stroke-linecap="round" />
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6">
+        <path d="M8 3v10M3 8h10" stroke-linecap="round" />
       </svg>
       {#if openPinCount > 0}
         <span class="dr-orb-badge">{openPinCount}</span>
       {/if}
     </button>
-  {:else}
     <button
       type="button"
-      aria-label="Drag dev review toolbar (double-click to reset)"
-      title="Drag to move (double-click to reset)"
-      class="dr-grip"
+      aria-label="Drag to highlight screenshot region (Alt+Shift+S)"
+      title="Highlight region (Alt+Shift+S)"
+      class="dr-orb"
       onpointerdown={startDrag}
       onpointermove={moveDrag}
-      onpointerup={() => finishDrag(false)}
-      onpointercancel={() => finishDrag(false)}
+      onpointerup={() => finishDrag(onRegionCapture)}
+      onpointercancel={() => finishDrag()}
       ondblclick={resetPos}
     >
-      <svg viewBox="0 0 8 14" width="8" height="14" fill="currentColor">
-        <circle cx="2" cy="3" r="1.1" />
-        <circle cx="6" cy="3" r="1.1" />
-        <circle cx="2" cy="7" r="1.1" />
-        <circle cx="6" cy="7" r="1.1" />
-        <circle cx="2" cy="11" r="1.1" />
-        <circle cx="6" cy="11" r="1.1" />
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5">
+        <rect x="2.5" y="2.5" width="11" height="11" rx="2" stroke-dasharray="2.5 2" />
       </svg>
     </button>
-
     <button
       type="button"
-      aria-pressed={inspecting}
-      title="Toggle dev inspect (Alt+Shift+I)"
-      class="dr-pill-btn {inspecting ? 'dr-pill-active' : ''}"
-      onclick={onToggleInspect}
+      aria-label="Inspect element or copy (Alt+Shift+I)"
+      title="Inspect element or copy (Alt+Shift+I, drag to highlight)"
+      class="dr-orb"
+      onpointerdown={startDrag}
+      onpointermove={moveDrag}
+      onpointerup={() => finishDrag(onToggleInspect)}
+      onpointercancel={() => finishDrag()}
+      ondblclick={resetPos}
     >
       <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5">
         <circle cx="8" cy="8" r="5" />
         <path d="M8 1v2.5M8 12.5V15M1 8h2.5M12.5 8H15" stroke-linecap="round" />
       </svg>
-      <span>{inspecting ? "Inspecting" : "Inspect"}</span>
-      {#if draftCount > 0}
-        <span class="dr-count">{draftCount}</span>
-      {/if}
     </button>
-
+  {:else}
     <button
       type="button"
-      title="Open agent feedback queue ({feedbackFileLabel})"
-      class="dr-pill-btn"
-      onclick={onToggleDrawer}
+      aria-pressed={inspecting}
+      title="Exit inspect (Esc or Alt+Shift+I)"
+      class="dr-pill-btn dr-pill-active"
+      onclick={onToggleInspect}
     >
-      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5">
-        <path d="M2.5 3.5h11v7.5H6l-3.5 2.5V3.5z" stroke-linejoin="round" />
-      </svg>
+      <span>Inspecting</span>
+      {#if draftCount > 0}<span class="dr-count">{draftCount}</span>{/if}
+    </button>
+    <button type="button" title="Open issues drawer ({feedbackFileLabel})" class="dr-pill-btn" onclick={onToggleDrawer}>
       <span class="dr-num">{openPinCount}</span>
     </button>
-
     {#if openPinCount > 0}
-      <button
-        type="button"
-        title="Copy structured feedback prompt for agent"
-        class="dr-pill-btn dr-pill-copy"
-        onclick={onCopyPrompt}
-      >
-        <span>{copiedPrompt ? "Copied" : "Copy prompt"}</span>
-      </button>
-    {/if}
-
-    {#if !inspecting}
-      <button
-        type="button"
-        aria-label="Collapse dev review toolbar"
-        class="dr-collapse"
-        onclick={() => {
-          expanded = false;
-        }}
-      >
-        <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6">
-          <path d="M4 4l8 8M12 4l-8 8" stroke-linecap="round" />
-        </svg>
+      <button type="button" title="Copy prompt for agent" class="dr-pill-btn dr-pill-copy" onclick={onCopyPrompt}>
+        <span>{copiedPrompt ? "Copied" : "Copy"}</span>
       </button>
     {/if}
   {/if}
@@ -188,7 +163,7 @@
     z-index: 9993;
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
     padding: 3px;
     border-radius: 9999px;
     border: 1px solid #3f3f46;
@@ -217,7 +192,8 @@
     cursor: pointer;
     touch-action: none;
   }
-  .dr-orb:hover {
+  .dr-orb:hover,
+  .dr-pill-btn:hover {
     background: #27272a;
   }
   .dr-orb-badge {
@@ -236,39 +212,12 @@
     text-align: center;
     font-variant-numeric: tabular-nums;
   }
-  .dr-grip,
-  .dr-collapse {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 28px;
-    padding: 0;
-    border: none;
-    border-radius: 9999px;
-    background: transparent;
-    color: #71717a;
-    touch-action: none;
-  }
-  .dr-grip {
-    cursor: grab;
-  }
-  .dr-grip:active {
-    cursor: grabbing;
-  }
-  .dr-collapse {
-    cursor: pointer;
-  }
-  .dr-grip:hover,
-  .dr-collapse:hover {
-    color: #e4e4e7;
-  }
   .dr-pill-btn {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     height: 28px;
-    padding: 0 10px;
+    padding: 0 9px;
     border-radius: 9999px;
     border: none;
     background: transparent;
@@ -276,9 +225,6 @@
     font-size: 12px;
     font-weight: 500;
     cursor: pointer;
-  }
-  .dr-pill-btn:hover {
-    background: #27272a;
   }
   .dr-pill-active {
     background: #fbbf24;
@@ -290,9 +236,6 @@
   .dr-pill-copy {
     background: #27272a;
     color: #f4f4f5;
-  }
-  .dr-pill-copy:hover {
-    background: #3f3f46;
   }
   .dr-count {
     border-radius: 9999px;

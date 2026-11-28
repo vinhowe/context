@@ -145,14 +145,14 @@ struct ToolConfigBar: View {
       Button {
         bridge.setEraserMode(.vectorSplit)
       } label: {
-        CopyText(id: "eraser.mode_pixel", fallback: "Pixel", status: .draft, reviewMode: false)
+        CopyText(id: "eraser.mode_pixel", fallback: "Pixel")
       }
       .buttonStyle(ConcentricBarButtonStyle(active: bridge.eraserMode == .vectorSplit))
 
       Button {
         bridge.setEraserMode(.wholeStroke)
       } label: {
-        CopyText(id: "eraser.mode_stroke", fallback: "Stroke", status: .draft, reviewMode: false)
+        CopyText(id: "eraser.mode_stroke", fallback: "Stroke")
       }
       .buttonStyle(ConcentricBarButtonStyle(active: bridge.eraserMode == .wholeStroke))
     }

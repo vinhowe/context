@@ -42,9 +42,9 @@ export interface EditorControls extends EditorHandle {
 type GlobalHandler = (count: number) => void;
 
 /** Regions in screen order, for H and L. */
-const ORDER: readonly Region[] = ["sidebar", "form", "transcript", "requests"];
+const ORDER: readonly Region[] = ["sidebar", "issues", "form", "transcript", "requests"];
 /** Where the keyboard goes when the region it was in leaves the screen. */
-const FALLBACK: readonly Region[] = ["transcript", "form", "sidebar", "requests"];
+const FALLBACK: readonly Region[] = ["transcript", "issues", "form", "sidebar", "requests"];
 
 export class Nav {
   #requested = $state<Region>("transcript");
@@ -53,6 +53,7 @@ export class Nav {
     transcript: Cursor.END,
     requests: Cursor.START,
     form: Cursor.START,
+    issues: Cursor.START,
   });
   readonly #regions = new SvelteMap<Region, RegionSpec>();
   readonly #globals = new SvelteMap<GlobalAction, GlobalHandler>();
@@ -327,6 +328,14 @@ const LIST_ACTIONS: readonly string[] = ["down", "up", "top", "bottom"] satisfie
 const isListAction = (action: Action): action is ListAction => LIST_ACTIONS.includes(action);
 
 /** Global actions a component answers while it's on screen (registerGlobal). */
-const REGISTERED = ["threadNext", "threadPrevious", "newThread", "stop", "exit"] as const satisfies GlobalAction[];
+const REGISTERED = [
+  "threadNext",
+  "threadPrevious",
+  "newThread",
+  "goIssues",
+  "goVerify",
+  "stop",
+  "exit",
+] as const satisfies GlobalAction[];
 const isRegistered = (action: Action): action is (typeof REGISTERED)[number] =>
   (REGISTERED as readonly string[]).includes(action);
