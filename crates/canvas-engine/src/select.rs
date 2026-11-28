@@ -1862,14 +1862,18 @@ pub fn mutate_selected_card_style(engine: &mut CanvasEngine, mut f: impl FnMut(&
                 f(style);
                 let text = engine.sync.text.get_text(text_key);
                 let laid = canvas_layout::layout_card_styled(&text, next.bounds.width, style);
+                let min_h = match style.chrome {
+                    CardChrome::Card => 130.0,
+                    CardChrome::Loose => 24.0,
+                };
                 match style.sizing {
                     TextSizing::AutoWidth => {
                         next.bounds.width = laid.size_width;
-                        next.bounds.height = laid.size_height;
+                        next.bounds.height = laid.size_height.max(min_h);
                     }
                     TextSizing::AutoHeight => {
                         next.bounds.width = next.bounds.width.max(laid.size_width);
-                        next.bounds.height = laid.size_height;
+                        next.bounds.height = laid.size_height.max(min_h);
                     }
                     TextSizing::Fixed => {}
                 }

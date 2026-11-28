@@ -123,7 +123,7 @@ struct CardLayoutOverlay: View {
     .rotationEffect(.radians(card.rotation_rad), anchor: .center)
     .offset(x: card.screen_x, y: card.screen_y)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(card.layout.spoken_text)
+    .accessibilityLabel(card.layout.spoken_text.isEmpty ? "Empty card" : card.layout.spoken_text)
   }
 
   private func runFont(_ run: CanvasLayoutRun, voice: String, zoom: Double) -> Font {

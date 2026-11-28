@@ -840,6 +840,8 @@ final class CanvasEngineBridge {
     if let h = handle {
       _ = canvas_create_card_centered(h, viewportW, viewportH)
     }
+    refreshSelectionOverlay()
+    refreshEditSession()
     flushSyncOutbox()
     onNeedsRedraw?()
   }

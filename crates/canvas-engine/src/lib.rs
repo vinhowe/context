@@ -1978,4 +1978,43 @@ mod tests {
             Some(false)
         );
     }
+
+    #[test]
+    fn create_card_action_starts_blank_in_edit_mode() {
+        let mut engine = CanvasEngine::new(BoardId("blank-new-card".to_owned()));
+        let vp = Vec2::new(1280.0, 800.0);
+
+        assert_eq!(
+            engine.run_action(ActionId::CreateCard, vp),
+            ActionEffect::Handled
+        );
+        let session = engine.active_edit_session().unwrap();
+        assert_eq!(session.text, "");
+        assert_eq!(session.caret_utf16, 0);
+        assert!((session.screen_width - 300.0).abs() < 1e-4);
+        assert!((session.screen_height - 150.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn blank_card_stays_visible_styled_and_reeditable_after_exit() {
+        let mut engine = CanvasEngine::new(BoardId("blank-card-rest".to_owned()));
+        let vp = Vec2::new(1280.0, 800.0);
+        let _ = engine.run_action(ActionId::CreateCard, vp);
+
+        engine.end_editing();
+        let cards = engine.visible_rendered_cards(vp);
+        assert_eq!(cards.len(), 1);
+        assert!(cards[0].layout.runs.is_empty());
+        assert!((cards[0].screen_width - 300.0).abs() < 1e-4);
+        assert!((cards[0].screen_height - 150.0).abs() < 1e-4);
+
+        engine.set_selection_font(canvas_schema::TextFont::Sans);
+        let styled = engine.visible_rendered_cards(vp);
+        assert!(styled[0].screen_height >= 130.0);
+
+        let cx = styled[0].screen_x + styled[0].screen_width * 0.5;
+        let cy = styled[0].screen_y + styled[0].screen_height * 0.5;
+        let reopened = engine.begin_editing_at(Vec2::new(cx, cy)).unwrap();
+        assert_eq!(reopened.text, "");
+    }
 }
