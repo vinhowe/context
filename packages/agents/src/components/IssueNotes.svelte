@@ -1,6 +1,7 @@
 <script lang="ts">
   import Bot from "@lucide/svelte/icons/bot";
   import FileText from "@lucide/svelte/icons/file-text";
+  import GitCommitHorizontal from "@lucide/svelte/icons/git-commit-horizontal";
 
   import { nav } from "../keys/nav.svelte";
   import type { Issue } from "../lib/issues.svelte";
@@ -51,7 +52,18 @@
           {:else}
             <span class="font-medium text-foreground">{note.actor}</span>
           {/if}
-          {#if note.commit}<code class="font-mono">{note.commit.slice(0, 7)}</code>{/if}
+          {#if note.commit}
+            <button
+              type="button"
+              tabindex={-1}
+              class="inline-flex items-center gap-1 rounded-sm border border-transparent px-1 py-0.5 font-mono text-[0.625rem] text-muted-foreground transition hover:border-border hover:bg-muted/60 hover:text-foreground"
+              title={`Copy commit SHA: ${note.commit}`}
+              onclick={() => copyProvenance(note.commit ?? "", "commit SHA")}
+            >
+              <GitCommitHorizontal class="size-2.5" />
+              <span>{note.commit.slice(0, 7)}</span>
+            </button>
+          {/if}
           {#if note.transcript}
             <button
               type="button"

@@ -54,6 +54,14 @@ function pushGraphLines(lines: string[], issue: Issue, issues: ReadonlyMap<strin
   if (issue.from) lines.push(`discovered-from: ${issue.from}`);
 }
 
+function pushVerifiedLine(lines: string[], issue: Issue): void {
+  if (!issue.verifiedAt) return;
+  const commit = issue.verifiedCommit ? ` (${issue.verifiedCommit})` : "";
+  const rounds = issue.verifications?.length ?? 0;
+  const count = rounds > 1 ? ` [round ${rounds}]` : "";
+  lines.push(`verified: ${issue.verifiedAt}${commit}${count}`);
+}
+
 function pushStatusMeta(lines: string[], issue: Issue, issues: ReadonlyMap<string, Issue>): void {
   if (issue.claimedBy) {
     const loc = [issue.claimedBy.branch, issue.claimedBy.worktree].filter(Boolean).join(" ");
@@ -61,6 +69,7 @@ function pushStatusMeta(lines: string[], issue: Issue, issues: ReadonlyMap<strin
     if (issue.claimedBy.session) lines.push(`  session: ${issue.claimedBy.session}`);
     if (issue.claimedBy.transcript) lines.push(`  transcript: ${issue.claimedBy.transcript}`);
   }
+  pushVerifiedLine(lines, issue);
   if (issue.reopenedAt) {
     lines.push(`reopened: ${issue.reopenedAt}${issue.reopenNote ? ` — ${issue.reopenNote}` : ""}`);
   }

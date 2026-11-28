@@ -12,6 +12,7 @@
   import ImageLightbox, { type LightboxItem } from "./ImageLightbox.svelte";
   import IssueActions from "./IssueActions.svelte";
   import IssueNotes from "./IssueNotes.svelte";
+  import IssueProvenance from "./IssueProvenance.svelte";
 
   const {
     issue,
@@ -178,22 +179,7 @@
         <div class="rounded-panel border bg-card p-3 whitespace-pre-wrap text-foreground">{issue.body}</div>
       {/if}
 
-      {#if issue.context}
-        <div class="rounded-panel border bg-card px-3 py-2 font-mono text-[0.6875rem] text-muted-foreground">
-          {#if issue.context.svelteLoc}<div>loc: {issue.context.svelteLoc}</div>{/if}
-          {#if issue.context.copyId}<div>copy: {issue.context.copyId}</div>{/if}
-          {#if issue.context.selector}<div>selector: {issue.context.selector}</div>{/if}
-          {#if issue.context.text}<div>text: {issue.context.text}</div>{/if}
-          {#if issue.context.url}<div>url: {issue.context.url}</div>{/if}
-          {#if Boolean(issue.context.device) || Boolean(issue.context.viewport)}
-            <div>
-              {issue.context.device ?? ""}{issue.context.viewport
-                ? ` ${String(issue.context.viewport.w)}x${String(issue.context.viewport.h)}`
-                : ""}
-            </div>
-          {/if}
-        </div>
-      {/if}
+      <IssueProvenance {issue} />
 
       {#if issue.attachments.length > 0}
         <section class="flex flex-col gap-2">

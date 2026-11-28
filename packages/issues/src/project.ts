@@ -8,6 +8,7 @@ import type {
   IssueOp,
   IssueStatus,
   IssueThreadRef,
+  IssueVerification,
   LinkIssueOp,
   UnlinkIssueOp,
   UpdateIssueOp,
@@ -56,11 +57,25 @@ function applyCreate(issues: Map<string, Issue>, op: CreateIssueOp): void {
   issues.set(op.issueId, issue);
 }
 
+function recordVerification(issue: Issue, op: UpdateIssueOp): void {
+  issue.verifiedAt = op.at;
+  if (op.commit) issue.verifiedCommit = op.commit;
+  else delete issue.verifiedCommit;
+  const entry: IssueVerification = {
+    at: op.at,
+    actor: op.actor,
+    ...(op.commit ? { commit: op.commit } : {}),
+    ...(op.note ? { note: op.note } : {}),
+    ...provenanceOf(op),
+  };
+  issue.verifications = [...(issue.verifications ?? []), entry];
+}
+
 function applyStatusTransition(issue: Issue, next: IssueStatus, op: UpdateIssueOp): void {
   const prev = issue.status;
   issue.status = next;
   if (next === "verify") {
-    issue.verifiedAt = op.at;
+    recordVerification(issue, op);
     delete issue.reopenedAt;
     delete issue.reopenNote;
   } else if (next === "closed") {

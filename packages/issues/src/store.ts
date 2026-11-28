@@ -58,6 +58,38 @@ export function currentGitBranch(cwd = process.cwd()): string | undefined {
   }
 }
 
+const HEX_COMMIT = /^[0-9a-f]{7,40}$/i;
+
+/** Current HEAD full commit SHA for `cwd`, or undefined outside git. */
+export function currentGitCommit(cwd = process.cwd()): string | undefined {
+  try {
+    const sha = execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    return HEX_COMMIT.test(sha) ? sha : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Resolve symbolic git refs (e.g. `HEAD`, `HEAD~1`) to a full SHA; preserve explicit hex SHAs verbatim. */
+export function resolveGitCommit(ref: string, cwd = process.cwd()): string {
+  const clean = ref.trim();
+  if (!clean || HEX_COMMIT.test(clean)) return clean;
+  try {
+    const sha = execFileSync("git", ["rev-parse", "--verify", `${clean}^{commit}`], {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    return HEX_COMMIT.test(sha) ? sha : clean;
+  } catch {
+    return clean;
+  }
+}
+
 /** Append-only JSONL issue operation log, shared across worktrees and served by note-hub. */
 export class IssueStore {
   readonly dir: string;

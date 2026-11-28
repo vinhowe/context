@@ -14,7 +14,15 @@ import {
   wouldCreateCycle,
   type IssueFilter,
 } from "./graph.ts";
-import { currentGitBranch, defaultDevice, newIssueId, newOpId, resolveGitCommonDir, type IssueStore } from "./store.ts";
+import {
+  currentGitBranch,
+  defaultDevice,
+  newIssueId,
+  newOpId,
+  resolveGitCommit,
+  resolveGitCommonDir,
+  type IssueStore,
+} from "./store.ts";
 import { ISSUE_STATUSES, type CreateIssueOp, type Issue, type IssueStatus } from "./types.ts";
 
 export interface CliEnv {
@@ -171,11 +179,16 @@ export function cmdAdd(env: CliEnv, args: ParsedArgs): number {
   return 0;
 }
 
+function commitFlag(args: ParsedArgs, cwd: string): string | undefined {
+  const raw = flagOne(args, "commit");
+  return raw ? resolveGitCommit(raw, cwd) : undefined;
+}
+
 export function cmdTransition(env: CliEnv, args: ParsedArgs, status: IssueStatus, kind: string): number {
   const issue = requireIssue(env, env.store.project(), args.positional[0]);
   if (!issue) return 1;
   const note = flagOne(args, "note");
-  const commit = flagOne(args, "commit");
+  const commit = commitFlag(args, env.cwd);
   const caption = flagOne(args, "caption");
   const files = flagAll(args, "attach");
   const branch = flagOne(args, "branch") ?? currentGitBranch(env.cwd);
@@ -242,7 +255,7 @@ export function cmdNote(env: CliEnv, args: ParsedArgs): number {
     env.err('usage: issue note <id> "<text>" [--commit SHA]');
     return 1;
   }
-  const commit = flagOne(args, "commit");
+  const commit = commitFlag(args, env.cwd);
   env.store.append([{ ...baseOp(issue.id, args), type: "note", text, ...(commit ? { commit } : {}) }]);
   env.out(`${issue.id} noted`);
   return 0;
