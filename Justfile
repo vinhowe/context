@@ -69,9 +69,9 @@ deploy-ipad:
 deploy-share-dev:
     bash ops/deploy-share-dev.sh
 
-restart-canvas-dev:
+restart-context-dev:
     cargo build -p canvas-server
-    systemctl --user restart canvas-server-dev.service
+    systemctl --user restart context-server-dev.service
 
 redeploy-overlay:
     bash scripts/redeploy.sh

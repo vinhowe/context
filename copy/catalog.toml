@@ -6,7 +6,7 @@
 
 [entries."app.title"]
 status = "draft"
-template = "Canvas"
+template = "Context"
 
 [entries."toolbar.zoom_label"]
 status = "draft"

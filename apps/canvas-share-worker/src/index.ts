@@ -180,7 +180,7 @@ async function handleDocument(request: Request, url: URL, env: WorkerEnv, nowSec
   const token = readShareCookie(request.headers.get("Cookie"));
   const claims = await verifyActiveClaims(token, env, nowSecs);
   if (!claims) {
-    return unauthorizedPage("Open a valid Canvas share link to view or collaborate on this board.", token !== null);
+    return unauthorizedPage("Open a valid Context share link to view or collaborate on this board.", token !== null);
   }
   const assetUrl = new URL("/index.html", url.origin);
   const assetResp = await env.ASSETS.fetch(new Request(assetUrl, { method: "GET" }));

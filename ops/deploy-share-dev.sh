@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Deploy the fail-closed dev share Worker with fresh release WASM + canvas-web build.
+# Deploy the fail-closed Context dev share Worker with fresh release WASM + web build.
 # Asymmetric Ed25519: derives ONLY the public key from CANVAS_SHARE_SIGNING_KEY (private seed never leaves Neutron).
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ENV_FILE="${CANVAS_DEV_ENV_FILE:-$HOME/.config/canvas/dev.env}"
+ENV_FILE="${CONTEXT_DEV_ENV_FILE:-$HOME/.config/context/dev.env}"
 
 if [[ ! -f "$ENV_FILE" ]]; then
-  echo "Missing $ENV_FILE (copy ops/canvas-server-dev.env.example and generate secrets)." >&2
+  echo "Missing $ENV_FILE (copy ops/context-server-dev.env.example and generate secrets)." >&2
   exit 1
 fi
 

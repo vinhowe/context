@@ -17,7 +17,7 @@ const ED25519_PUBKEY_LEN = 32;
 const ED25519_SIG_LEN = 64;
 const MAX_CLOCK_SKEW_SECS = 300;
 const MAX_NICKNAME_LEN = 48;
-export const SHARE_COOKIE_NAME = "__Host-canvas_share";
+export const SHARE_COOKIE_NAME = "__Host-context_share";
 
 // ASN.1 PKCS#8 DER prefix for a raw 32-byte Ed25519 private seed (used by test helper only).
 const ED25519_PKCS8_PREFIX = new Uint8Array([

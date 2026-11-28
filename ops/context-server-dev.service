@@ -1,11 +1,11 @@
 [Unit]
-Description=Context Canvas Dev Sync Server (owner 4511 + fail-closed guest 4513)
+Description=Context Dev Server (owner 4511 + fail-closed guest 4513)
 After=network-online.target
 
 [Service]
 Type=simple
 WorkingDirectory=%h/dev/note-agent
-EnvironmentFile=%h/.config/canvas/dev.env
+EnvironmentFile=%h/.config/context/dev.env
 ExecStart=%h/dev/note-agent/target/debug/canvas-server
 Restart=on-failure
 RestartSec=2
