@@ -97,15 +97,17 @@
         {:else}
           {#each results as item, idx (item.id)}
             {@const highlighted = idx === selectedIndex}
-            {@const isToggle = item.checked !== null && item.checked !== undefined}
-            {@const isChecked = item.checked === true}
+            {@const check = item.check ?? null}
+            {@const role =
+              check?.kind === "checkbox" ? "menuitemcheckbox" : check?.kind === "radio" ? "menuitemradio" : "menuitem"}
             <button
               type="button"
-              role={isToggle ? "menuitemcheckbox" : "menuitem"}
-              aria-checked={isToggle ? isChecked : undefined}
+              {role}
+              aria-checked={check ? check.checked : undefined}
               aria-disabled={!item.enabled}
               data-palette-action={item.id}
-              data-checked={isToggle ? String(isChecked) : undefined}
+              data-check-kind={check?.kind}
+              data-checked={check ? String(check.checked) : undefined}
               class="flex h-8 w-full items-center justify-between gap-2 rounded-md px-2.5 text-left text-xs transition-colors {highlighted
                 ? 'bg-muted text-foreground'
                 : 'text-foreground/90 hover:bg-muted/60'} {!item.enabled
@@ -117,17 +119,25 @@
               onclick={() => execute(item)}
             >
               <span class="flex min-w-0 items-center gap-2 truncate">
-                {#if isToggle}
+                {#if check?.kind === "checkbox"}
                   <span
                     aria-hidden="true"
-                    data-palette-checkbox={isChecked ? "checked" : "unchecked"}
-                    class="flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border transition-colors {isChecked
+                    data-palette-checkbox={check.checked ? "checked" : "unchecked"}
+                    class="flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border transition-colors {check.checked
                       ? 'border-foreground bg-foreground text-background'
                       : 'border-foreground/30 bg-transparent'}"
                   >
-                    {#if isChecked}
+                    {#if check.checked}
                       <Check class="size-2.5" strokeWidth={2.75} />
                     {/if}
+                  </span>
+                {:else if check?.kind === "radio" && check.checked}
+                  <span
+                    aria-hidden="true"
+                    data-palette-radio-check="active"
+                    class="flex shrink-0 items-center justify-center text-foreground"
+                  >
+                    <Check class="size-3.5" strokeWidth={2.25} />
                   </span>
                 {/if}
                 <span class="truncate font-medium">
