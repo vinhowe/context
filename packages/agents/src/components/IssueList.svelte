@@ -120,12 +120,20 @@
         {#each verifyGroups.live as item (item.id)}
           <IssueListRow {item} {cursor} {active} showVerifyDot={false} onSelect={onSelectRow} {onOpen} />
         {/each}
-      {:else}
+      {:else if verifyGroups.pending.length === 0}
         <p class="border-b px-(--issues-px) py-3 text-xs text-muted-foreground">
           Nothing live to verify in this build.
         </p>
       {/if}
     </div>
+
+    {#if verifyGroups.pending.length > 0}
+      <div data-verify-section="pending">
+        {#each verifyGroups.pending as item (item.id)}
+          <IssueListRow {item} {cursor} {active} showVerifyDot={false} onSelect={onSelectRow} {onOpen} />
+        {/each}
+      </div>
+    {/if}
 
     {#if verifyGroups.unchecked.length > 0}
       <div data-verify-section="unchecked">

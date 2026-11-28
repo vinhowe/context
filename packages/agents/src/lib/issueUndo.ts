@@ -10,6 +10,7 @@ export type IssueUndoAction =
       readonly kind: "status";
       readonly issueId: string;
       readonly previousStatus: IssueStatus;
+      readonly verifiedCommit?: string | undefined;
       readonly label: string;
     }
   | {
@@ -34,7 +35,7 @@ export type IssueUndoAction =
 
 export interface IssueUndoStore {
   readonly byId: ReadonlyMap<string, Pick<Issue, "blockedBy">>;
-  setStatus(id: string, status: IssueStatus): Promise<void>;
+  setStatus(id: string, status: IssueStatus, options?: { note?: string; commit?: string }): Promise<void>;
   edit(id: string, patch: { title?: string; body?: string; app?: string | null }): Promise<void>;
   toggleBlocker(id: string, blockerId: string): Promise<"added" | "removed" | "cycle">;
   saveCopy(copyId: string, status: CopyStatus): Promise<void>;
@@ -91,10 +92,23 @@ export function isUndoShortcut(event: UndoKeyInput): boolean {
   return (event.metaKey && !event.ctrlKey) || (event.ctrlKey && !event.metaKey);
 }
 
+async function undoBlocker(
+  entry: Extract<IssueUndoAction, { readonly kind: "blocker" }>,
+  store: IssueUndoStore,
+): Promise<void> {
+  const hasBlocker = store.byId.get(entry.issueId)?.blockedBy.includes(entry.blockerId) ?? false;
+  const needsToggle = (entry.action === "remove" && hasBlocker) || (entry.action === "add" && !hasBlocker);
+  if (needsToggle) await store.toggleBlocker(entry.issueId, entry.blockerId);
+}
+
 /** Apply an inverse undo entry against the issues store and report status-line feedback. */
 export async function applyIssueUndo(entry: IssueUndoAction, store: IssueUndoStore): Promise<IssueUndoResult> {
   if (entry.kind === "status") {
-    await store.setStatus(entry.issueId, entry.previousStatus);
+    await store.setStatus(
+      entry.issueId,
+      entry.previousStatus,
+      entry.verifiedCommit ? { commit: entry.verifiedCommit } : undefined,
+    );
     return { message: `Undid ${entry.label}`, focusIssueId: entry.issueId };
   }
   if (entry.kind === "edit") {
@@ -102,10 +116,7 @@ export async function applyIssueUndo(entry: IssueUndoAction, store: IssueUndoSto
     return { message: `Undid ${entry.label}`, focusIssueId: entry.issueId };
   }
   if (entry.kind === "blocker") {
-    const current = store.byId.get(entry.issueId);
-    const hasBlocker = current?.blockedBy.includes(entry.blockerId) ?? false;
-    const needsToggle = (entry.action === "remove" && hasBlocker) || (entry.action === "add" && !hasBlocker);
-    if (needsToggle) await store.toggleBlocker(entry.issueId, entry.blockerId);
+    await undoBlocker(entry, store);
     return { message: `Undid ${entry.label}`, focusIssueId: entry.issueId };
   }
   await store.saveCopy(entry.copyId, entry.previousStatus);

@@ -1,3 +1,4 @@
+import { projectIssues, type IssueOp } from "@context/issues/core";
 import { describe, expect, it } from "vitest";
 
 import { applyIssueUndo, IssueUndoStack, isUndoShortcut, type IssueUndoStore, type UndoKeyInput } from "./issueUndo";
@@ -19,8 +20,8 @@ function createFakeStore(initialBlockers: Record<string, string[]> = {}) {
   );
   const store: IssueUndoStore = {
     byId,
-    setStatus: (id, status) => {
-      calls.push(`status:${id}:${status}`);
+    setStatus: (id, status, options) => {
+      calls.push(`status:${id}:${status}${options?.commit ? `:${options.commit}` : ""}`);
       return Promise.resolve();
     },
     edit: (id, patch) => {
@@ -133,5 +134,73 @@ describe("applyIssueUndo", () => {
       "blocker:i-1:added:i-blk",
       "copy:agents.foo:draft",
     ]);
+  });
+
+  it("preserves verifiedCommit when undoing a closed or rejected verify issue", async () => {
+    const ops: IssueOp[] = [
+      {
+        opId: "op-1",
+        at: "2026-11-28T00:00:00Z",
+        actor: "vin",
+        device: "photon",
+        issueId: "i-1",
+        type: "create",
+        title: "Verify me",
+        app: "agents",
+      },
+      {
+        opId: "op-2",
+        at: "2026-11-28T00:01:00Z",
+        actor: "agent",
+        device: "photon",
+        issueId: "i-1",
+        type: "update",
+        status: "verify",
+        commit: "aaaaaaa",
+      },
+      {
+        opId: "op-3",
+        at: "2026-11-28T00:02:00Z",
+        actor: "vin",
+        device: "agents-ui",
+        issueId: "i-1",
+        type: "update",
+        status: "closed",
+      },
+    ];
+    const { store, calls } = createFakeStore();
+    const realStore: IssueUndoStore = {
+      ...store,
+      setStatus: (id, status, options) => {
+        ops.push({
+          opId: "op-4",
+          at: "2026-11-28T00:03:00Z",
+          actor: "vin",
+          device: "agents-ui",
+          issueId: id,
+          type: "update",
+          status,
+          ...(options?.commit ? { commit: options.commit } : {}),
+        });
+        return store.setStatus(id, status, options);
+      },
+    };
+
+    await applyIssueUndo(
+      {
+        kind: "status",
+        issueId: "i-1",
+        previousStatus: "verify",
+        verifiedCommit: "aaaaaaa",
+        label: "closing i-1",
+      },
+      realStore,
+    );
+
+    expect(calls).toEqual(["status:i-1:verify:aaaaaaa"]);
+    const restored = projectIssues(ops).get("i-1");
+    expect(restored?.status).toBe("verify");
+    expect(restored?.verifiedCommit).toBe("aaaaaaa");
+    expect(restored?.verifications?.at(-1)?.commit).toBe("aaaaaaa");
   });
 });

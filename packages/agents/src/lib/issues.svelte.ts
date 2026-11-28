@@ -34,15 +34,7 @@ import {
   type CreateIssueInput,
   type IssueTab,
 } from "./issues-helpers";
-import { fetchVerifyStatuses, type BuildInfo, type VerifyBuildStatus } from "./verify-status";
-import {
-  createVerifyStatusCache,
-  recordVerifyStatuses,
-  resolveVerifyStatuses,
-  withVerifyBuildInfo,
-  withVerifyDeploymentsEvent,
-  type VerifyStatusCacheState,
-} from "./verify-status-cache";
+import { fetchVerifyStatuses, pruneStaleVerifyStatuses, type BuildInfo, type VerifyBuildStatus } from "./verify-status";
 
 type IssuesConnection = "idle" | "connecting" | "live" | "offline";
 
@@ -50,10 +42,12 @@ class IssuesClient {
   ops = $state<IssueOp[]>([]);
   connection = $state<IssuesConnection>("idle");
   baseUrl = $state("");
+  verifyStatuses = $state<Record<string, VerifyBuildStatus>>({});
   buildCommit: string | undefined = defaultBuildCommit();
 
-  #verifyCache = $state<VerifyStatusCacheState>(createVerifyStatusCache());
   #buildInfo: BuildInfo | null = null;
+  #verifyEpoch = 0;
+  #syncedVerifyEpoch = -1;
   #verifyTimer: ReturnType<typeof setTimeout> | null = null;
   #cursor = 0;
   #seen = new SvelteSet<string>();
@@ -64,7 +58,6 @@ class IssuesClient {
   readonly byId = $derived(projectIssues(this.ops));
   readonly copyDecisions = $derived(projectCopy(this.ops));
   readonly verify = $derived(verifyQueue(this.byId));
-  readonly verifyStatuses = $derived(resolveVerifyStatuses(this.verify, this.#verifyCache));
   readonly ready = $derived(readyIssues(this.byId));
   readonly active = $derived(listIssues(this.byId, { status: "in_progress" }));
   readonly blocked = $derived(blockedIssues(this.byId));
@@ -99,8 +92,9 @@ class IssuesClient {
   }
 
   setBuildInfo(info: BuildInfo | null): void {
+    const changed = info?.runningSha !== this.#buildInfo?.runningSha || info?.stagedSha !== this.#buildInfo?.stagedSha;
     this.#buildInfo = info;
-    this.#verifyCache = withVerifyBuildInfo(this.#verifyCache, info);
+    if (changed) this.#bumpVerifyEpoch();
     if (info?.runningSha) this.buildCommit = info.runningSha;
     this.#scheduleVerifyRefresh();
   }
@@ -120,6 +114,7 @@ class IssuesClient {
     source.addEventListener("open", () => {
       if (this.#source !== source) return;
       this.connection = "live";
+      this.#bumpVerifyEpoch();
       this.#scheduleVerifyRefresh();
     });
     source.addEventListener("ops", (event: MessageEvent<string>) => {
@@ -130,8 +125,8 @@ class IssuesClient {
       this.connection = "live";
       this.#scheduleVerifyRefresh();
     });
-    source.addEventListener("deployments", (event: MessageEvent<string>) => {
-      this.#verifyCache = withVerifyDeploymentsEvent(this.#verifyCache, event.data);
+    source.addEventListener("deployments", () => {
+      this.#bumpVerifyEpoch();
       this.#scheduleVerifyRefresh();
     });
     source.addEventListener("error", () => {
@@ -171,13 +166,21 @@ class IssuesClient {
     return op.issueId;
   }
 
-  async setStatus(id: string, status: IssueStatus, note?: string): Promise<void> {
-    const clean = note?.trim();
-    await this.#emit({ ...this.#opBase(), issueId: id, type: "update", status, ...(clean ? { note: clean } : {}) });
+  async setStatus(id: string, status: IssueStatus, options?: { note?: string; commit?: string }): Promise<void> {
+    const cleanNote = options?.note?.trim();
+    const cleanCommit = options?.commit?.trim();
+    await this.#emit({
+      ...this.#opBase(),
+      issueId: id,
+      type: "update",
+      status,
+      ...(cleanNote ? { note: cleanNote } : {}),
+      ...(cleanCommit ? { commit: cleanCommit } : {}),
+    });
   }
 
   async reject(id: string, note: string): Promise<AffectedDependents> {
-    await this.setStatus(id, "open", note);
+    await this.setStatus(id, "open", { note });
     return affectedDependents(id, this.byId);
   }
 
@@ -249,6 +252,14 @@ class IssuesClient {
     }
   }
 
+  #bumpVerifyEpoch(): void {
+    this.#verifyEpoch += 1;
+    if (this.verify.length === 0) {
+      this.verifyStatuses = {};
+      this.#syncedVerifyEpoch = this.#verifyEpoch;
+    }
+  }
+
   #scheduleVerifyRefresh(): void {
     if (this.#verifyTimer) clearTimeout(this.#verifyTimer);
     this.#verifyTimer = setTimeout(() => {
@@ -260,9 +271,14 @@ class IssuesClient {
   async #refreshVerifyStatuses(): Promise<void> {
     if (typeof fetch === "undefined" || this.verify.length === 0) return;
     const reqBuildInfo = this.#buildInfo;
-    const snapshot = await fetchVerifyStatuses(this.baseUrl, reqBuildInfo);
-    if (snapshot && this.#buildInfo === reqBuildInfo) {
-      this.#verifyCache = recordVerifyStatuses(this.#verifyCache, this.byId, snapshot);
+    const epoch = this.#verifyEpoch;
+    const next = await fetchVerifyStatuses(this.baseUrl, reqBuildInfo);
+    if (!next || this.#buildInfo !== reqBuildInfo || this.#verifyEpoch !== epoch) return;
+    if (epoch !== this.#syncedVerifyEpoch) {
+      this.#syncedVerifyEpoch = epoch;
+      this.verifyStatuses = next;
+    } else {
+      this.verifyStatuses = { ...this.verifyStatuses, ...next };
     }
   }
 
@@ -273,7 +289,10 @@ class IssuesClient {
       this.#seen.add(op.opId);
       fresh.push(op);
     }
-    if (fresh.length > 0) this.ops = [...this.ops, ...fresh];
+    if (fresh.length === 0) return;
+    const pruned = pruneStaleVerifyStatuses(this.verifyStatuses, fresh);
+    if (pruned) this.verifyStatuses = pruned;
+    this.ops = [...this.ops, ...fresh];
   }
 
   async #emit(op: IssueOp): Promise<void> {

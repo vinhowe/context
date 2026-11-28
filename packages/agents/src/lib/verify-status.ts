@@ -1,5 +1,5 @@
 // Client helpers for note-hub's `/issues/verify-status` git-ancestry endpoint.
-import { deploymentsSignature, type VerifyStatusesSnapshot } from "./verify-status-cache";
+import type { IssueOp } from "@context/issues/core";
 
 export type VerifyBuildState = "live" | "staged" | "not_deployed" | "unknown";
 
@@ -156,20 +156,20 @@ function buildVerifyStatusUrl(baseUrl: string, buildInfo: BuildInfo | null): str
   return `${baseUrl}/issues/verify-status${qs ? `?${qs}` : ""}`;
 }
 
-function parseStatusesResponse(data: unknown): VerifyStatusesSnapshot | null {
+function parseStatusesResponse(data: unknown): Record<string, VerifyBuildStatus> | null {
   if (!isRecord(data) || !isRecord(data.statuses)) return null;
-  const statuses: Record<string, VerifyBuildStatus> = {};
+  const out: Record<string, VerifyBuildStatus> = {};
   for (const [id, item] of Object.entries(data.statuses)) {
     const parsed = parseStatus(item);
-    if (parsed) statuses[id] = parsed;
+    if (parsed) out[id] = parsed;
   }
-  return { statuses, deploymentSignature: deploymentsSignature(data.deployments) };
+  return out;
 }
 
 export async function fetchVerifyStatuses(
   baseUrl: string,
   buildInfo: BuildInfo | null,
-): Promise<VerifyStatusesSnapshot | null> {
+): Promise<Record<string, VerifyBuildStatus> | null> {
   try {
     const res = await fetch(buildVerifyStatusUrl(baseUrl, buildInfo));
     if (!res.ok) return null;
@@ -177,4 +177,31 @@ export async function fetchVerifyStatuses(
   } catch {
     return null;
   }
+}
+
+function isVerifyStatusStale(op: Extract<IssueOp, { type: "update" }>, cached: VerifyBuildStatus): boolean {
+  if (op.app !== undefined) return true;
+  if (op.status !== "verify" || !op.commit || !cached.fixSha) return false;
+  return op.commit.toLowerCase() !== cached.fixSha.toLowerCase();
+}
+
+/** Drop cached verify statuses invalidated by an issue's app change or a new verified commit. */
+export function pruneStaleVerifyStatuses(
+  statuses: Readonly<Record<string, VerifyBuildStatus>>,
+  ops: readonly IssueOp[],
+): Record<string, VerifyBuildStatus> | null {
+  let stale: Set<string> | null = null;
+  for (const op of ops) {
+    if (op.type !== "update") continue;
+    const cached = statuses[op.issueId];
+    if (!cached || !isVerifyStatusStale(op, cached)) continue;
+    stale ??= new Set();
+    stale.add(op.issueId);
+  }
+  if (!stale) return null;
+  const next: Record<string, VerifyBuildStatus> = {};
+  for (const [id, status] of Object.entries(statuses)) {
+    if (!stale.has(id)) next[id] = status;
+  }
+  return next;
 }
