@@ -76,25 +76,23 @@ struct CanvasTopBarView: View {
         Button {
           bridge.isPaletteOpen = true
         } label: {
-          HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass")
-              .font(.body.weight(.medium))
-            if bridge.hasHardwareKeyboard && !isCompactSync {
-              Text("⌘K")
-                .font(.footnote.weight(.medium).monospaced())
-                .foregroundStyle(.secondary)
-            }
-          }
+          Image(systemName: "magnifyingglass")
+            .font(.body.weight(.medium))
         }
         .buttonStyle(
           ConcentricBarButtonStyle(
             active: bridge.isPaletteOpen,
-            horizontalPadding: bridge.hasHardwareKeyboard && !isCompactSync ? 10 : 0,
+            horizontalPadding: 0,
             minWidth: 36
           )
         )
         .accessibilityLabel("Command Palette")
-        .help("Command Palette (⌘K)")
+        .canvasHoverTooltip(
+          id: "topbar.palette",
+          label: "Command Palette",
+          shortcut: "⌘K",
+          placement: .bottomLeading
+        )
 
         Divider().frame(height: 18)
 
@@ -137,7 +135,13 @@ struct CanvasTopBarView: View {
         .opacity(bridge.canUndo ? 1.0 : 0.38)
         .keyboardShortcut("z", modifiers: .command)
         .accessibilityLabel("Undo")
-        .help("Undo (⌘Z)")
+        .canvasHoverTooltip(
+          id: "topbar.undo",
+          label: "Undo",
+          shortcut: "⌘Z",
+          placement: .bottom,
+          enabled: bridge.canUndo
+        )
 
         Button {
           bridge.redo()
@@ -150,7 +154,13 @@ struct CanvasTopBarView: View {
         .opacity(bridge.canRedo ? 1.0 : 0.38)
         .keyboardShortcut("z", modifiers: [.command, .shift])
         .accessibilityLabel("Redo")
-        .help("Redo (⇧⌘Z)")
+        .canvasHoverTooltip(
+          id: "topbar.redo",
+          label: "Redo",
+          shortcut: "⇧⌘Z",
+          placement: .bottom,
+          enabled: bridge.canRedo
+        )
 
         Divider().frame(height: 18)
 
@@ -167,7 +177,12 @@ struct CanvasTopBarView: View {
         .buttonStyle(.plain)
         .keyboardShortcut("0", modifiers: .command)
         .accessibilityLabel("Zoom \(bridge.zoomPercent) percent, tap to reset")
-        .help("Reset zoom to 100% (⌘0)")
+        .canvasHoverTooltip(
+          id: "topbar.zoom",
+          label: "Reset zoom",
+          shortcut: "⌘0",
+          placement: .bottomTrailing
+        )
       }
       .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
         onMeasureTrailing?(width)
@@ -182,36 +197,30 @@ private struct DockToolButton: View {
   let systemImage: String
   let copyId: String
   let fallback: String
-  let shortcutHint: String?
-  let tooltip: String
+  let shortcut: String
+  let tooltipPlacement: CanvasTooltipPlacement
   var active = false
-  var showKeyHint = false
+  var tooltipEnabled = true
   let action: () -> Void
 
   private var showCopyLabel: Bool {
     review?.reviewMode ?? false
   }
 
+  private var resolvedLabel: String {
+    review?.entry(id: copyId)?.template ?? fallback
+  }
+
   var body: some View {
     Button(action: action) {
-      ZStack(alignment: .bottomTrailing) {
-        HStack(spacing: 6) {
-          Image(systemName: systemImage)
-            .font(.body.weight(.medium))
-          if showCopyLabel {
-            CopyText(id: copyId, fallback: fallback, textStyle: .subheadline)
-          }
-        }
-        .frame(minWidth: showCopyLabel ? 0 : 40, minHeight: 36)
-
-        if showKeyHint, !showCopyLabel, let hint = shortcutHint {
-          Text(hint)
-            .font(.system(size: 9, weight: .medium))
-            .opacity(0.55)
-            .padding(.trailing, 3)
-            .padding(.bottom, 2)
+      HStack(spacing: 6) {
+        Image(systemName: systemImage)
+          .font(.body.weight(.medium))
+        if showCopyLabel {
+          CopyText(id: copyId, fallback: fallback, textStyle: .subheadline)
         }
       }
+      .frame(minWidth: showCopyLabel ? 0 : 40, minHeight: 36)
     }
     .buttonStyle(
       ConcentricBarButtonStyle(
@@ -220,9 +229,15 @@ private struct DockToolButton: View {
         minWidth: 40
       )
     )
-    .accessibilityLabel(fallback)
+    .accessibilityLabel(resolvedLabel)
     .accessibilityIdentifier("copy:\(copyId)")
-    .help(tooltip)
+    .canvasHoverTooltip(
+      id: copyId,
+      label: resolvedLabel,
+      shortcut: shortcut,
+      placement: tooltipPlacement,
+      enabled: tooltipEnabled && !showCopyLabel
+    )
   }
 }
 
@@ -231,8 +246,7 @@ private struct DockToolSpec: Identifiable {
   let mode: CanvasToolMode
   let systemImage: String
   let fallback: String
-  let shortcutHint: String?
-  let tooltip: String
+  let shortcut: String
 }
 
 /// Dockable floating tool dock supporting all four screen edges with automatic orientation flip,
@@ -245,14 +259,14 @@ struct CanvasToolDockView: View {
   @GestureState private var isGestureActive = false
 
   private static let toolSpecs: [DockToolSpec] = [
-    DockToolSpec(id: "toolbar.tool_select", mode: .select, systemImage: "cursorarrow", fallback: "Select", shortcutHint: "V", tooltip: "Select (V)"),
-    DockToolSpec(id: "toolbar.tool_lasso", mode: .lasso, systemImage: "lasso", fallback: "Lasso", shortcutHint: "L", tooltip: "Lasso (L)"),
-    DockToolSpec(id: "toolbar.tool_hand", mode: .hand, systemImage: "hand.raised", fallback: "Hand", shortcutHint: "H", tooltip: "Hand / Pan (H)"),
-    DockToolSpec(id: "toolbar.tool_text", mode: .text, systemImage: "textformat", fallback: "Text", shortcutHint: "T", tooltip: "Text (T)"),
-    DockToolSpec(id: "toolbar.tool_section", mode: .section, systemImage: "rectangle.dashed", fallback: "Section", shortcutHint: nil, tooltip: "Section (Shift+S)"),
-    DockToolSpec(id: "toolbar.tool_connector", mode: .connector, systemImage: "arrow.turn.down.right", fallback: "Connect", shortcutHint: "A", tooltip: "Connector (A)"),
-    DockToolSpec(id: "toolbar.tool_ink", mode: .ink, systemImage: "pencil.tip", fallback: "Ink", shortcutHint: "P", tooltip: "Ink (P)"),
-    DockToolSpec(id: "toolbar.tool_eraser", mode: .eraser, systemImage: "eraser", fallback: "Erase", shortcutHint: "E", tooltip: "Erase (E)"),
+    DockToolSpec(id: "toolbar.tool_select", mode: .select, systemImage: "cursorarrow", fallback: "Select", shortcut: "V"),
+    DockToolSpec(id: "toolbar.tool_lasso", mode: .lasso, systemImage: "lasso", fallback: "Lasso", shortcut: "L"),
+    DockToolSpec(id: "toolbar.tool_hand", mode: .hand, systemImage: "hand.raised", fallback: "Hand", shortcut: "H"),
+    DockToolSpec(id: "toolbar.tool_text", mode: .text, systemImage: "textformat", fallback: "Text", shortcut: "T"),
+    DockToolSpec(id: "toolbar.tool_section", mode: .section, systemImage: "rectangle.dashed", fallback: "Section", shortcut: "⇧S"),
+    DockToolSpec(id: "toolbar.tool_connector", mode: .connector, systemImage: "arrow.turn.down.right", fallback: "Connect", shortcut: "A"),
+    DockToolSpec(id: "toolbar.tool_ink", mode: .ink, systemImage: "pencil.tip", fallback: "Ink", shortcut: "P"),
+    DockToolSpec(id: "toolbar.tool_eraser", mode: .eraser, systemImage: "eraser", fallback: "Erase", shortcut: "E"),
   ]
 
   private var isVertical: Bool {
@@ -287,7 +301,7 @@ struct CanvasToolDockView: View {
     let layout = isVertical
       ? AnyLayout(VStackLayout(spacing: 4))
       : AnyLayout(HStackLayout(spacing: 4))
-    let showKeys = bridge.hasHardwareKeyboard
+    let tooltipSide = dock.edge.tooltipPlacement
 
     return layout {
       ForEach(Self.toolSpecs) { spec in
@@ -295,10 +309,10 @@ struct CanvasToolDockView: View {
           systemImage: spec.systemImage,
           copyId: spec.id,
           fallback: spec.fallback,
-          shortcutHint: spec.shortcutHint,
-          tooltip: spec.tooltip,
+          shortcut: spec.shortcut,
+          tooltipPlacement: tooltipSide,
           active: bridge.toolMode == spec.mode,
-          showKeyHint: showKeys
+          tooltipEnabled: !dock.isDragging
         ) {
           guard !dock.isTapSuppressed() else { return }
           bridge.setToolMode(spec.mode)
@@ -316,9 +330,9 @@ struct CanvasToolDockView: View {
         systemImage: "plus",
         copyId: "toolbar.add_card",
         fallback: "New Card",
-        shortcutHint: "S",
-        tooltip: "New Card (S)",
-        showKeyHint: showKeys
+        shortcut: "S",
+        tooltipPlacement: tooltipSide,
+        tooltipEnabled: !dock.isDragging
       ) {
         guard !dock.isTapSuppressed() else { return }
         bridge.runAction(

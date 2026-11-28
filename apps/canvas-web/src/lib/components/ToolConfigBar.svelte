@@ -2,6 +2,7 @@
   import { Copy } from "@context/dev-review";
   import { Plus } from "@lucide/svelte";
   import { hexToOklch, oklchToCss } from "#lib/color";
+  import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import Button from "#lib/components/ui/button/Button.svelte";
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import Separator from "#lib/components/ui/separator/Separator.svelte";
@@ -84,19 +85,21 @@
       </div>
     {/if}
 
-    <FloatingBar class="no-scrollbar max-w-full overflow-x-auto touch-pan-x">
+    <FloatingBar class="no-scrollbar max-w-full overflow-x-auto touch-pan-x md:overflow-visible">
       {#each prefs.pen_presets as width, idx (idx)}
         {@const active = prefs.active_pen_preset === idx}
         {@const diameter = Math.max(4, Math.min(16, width * 1.15 + 2.5))}
-        <Button
-          variant={active ? "default" : "ghost"}
-          aria-pressed={active}
-          title="Pen preset {idx + 1}: {width.toFixed(1)} px (click again to edit)"
-          class="w-7 px-0"
-          onclick={() => handlePenPresetClick(idx)}
-        >
-          <span class="block rounded-full bg-current" style:width="{diameter}px" style:height="{diameter}px"></span>
-        </Button>
+        <CanvasTooltip label="Pen {width.toFixed(1)} px" side="top">
+          <Button
+            variant={active ? "default" : "ghost"}
+            aria-pressed={active}
+            aria-label="Pen preset {idx + 1}: {width.toFixed(1)} px"
+            class="w-7 px-0"
+            onclick={() => handlePenPresetClick(idx)}
+          >
+            <span class="block rounded-full bg-current" style:width="{diameter}px" style:height="{diameter}px"></span>
+          </Button>
+        </CanvasTooltip>
       {/each}
 
       <Separator />
@@ -119,14 +122,15 @@
         </button>
       {/each}
 
-      <label
-        class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-foreground transition-colors hover:bg-muted"
-        title="Add custom color"
-      >
-        <Plus class="size-3.5" />
-        <span class="sr-only"><Copy id="tool.add_color" /></span>
-        <input type="color" value="#6355e8" class="sr-only" onchange={handleColorInput} />
-      </label>
+      <CanvasTooltip copyId="tool.add_color" side="top" align="end">
+        <label
+          class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-foreground transition-colors hover:bg-muted"
+        >
+          <Plus class="size-3.5" />
+          <span class="sr-only"><Copy id="tool.add_color" /></span>
+          <input type="color" value="#6355e8" class="sr-only" onchange={handleColorInput} />
+        </label>
+      </CanvasTooltip>
     </FloatingBar>
   </div>
 {:else if toolMode === "eraser"}
@@ -153,23 +157,25 @@
       </div>
     {/if}
 
-    <FloatingBar class="no-scrollbar max-w-full overflow-x-auto touch-pan-x">
+    <FloatingBar class="no-scrollbar max-w-full overflow-x-auto touch-pan-x md:overflow-visible">
       {#each prefs.eraser_presets as radius, idx (idx)}
         {@const active = prefs.active_eraser_preset === idx}
         {@const diameter = Math.max(7, Math.min(18, radius * 0.28 + 5))}
-        <Button
-          variant={active ? "default" : "ghost"}
-          aria-pressed={active}
-          title="Eraser preset {idx + 1}: {Math.round(radius)} px (click again to edit)"
-          class="w-7 px-0"
-          onclick={() => handleEraserPresetClick(idx)}
-        >
-          <span
-            class="block rounded-full border-[1.5px] border-current"
-            style:width="{diameter}px"
-            style:height="{diameter}px"
-          ></span>
-        </Button>
+        <CanvasTooltip label="Eraser {Math.round(radius)} px" side="top">
+          <Button
+            variant={active ? "default" : "ghost"}
+            aria-pressed={active}
+            aria-label="Eraser preset {idx + 1}: {Math.round(radius)} px"
+            class="w-7 px-0"
+            onclick={() => handleEraserPresetClick(idx)}
+          >
+            <span
+              class="block rounded-full border-[1.5px] border-current"
+              style:width="{diameter}px"
+              style:height="{diameter}px"
+            ></span>
+          </Button>
+        </CanvasTooltip>
       {/each}
 
       <Separator />

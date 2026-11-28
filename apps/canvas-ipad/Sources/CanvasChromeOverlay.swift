@@ -16,6 +16,7 @@ struct CanvasChromeOverlay: View {
   @State private var topLeadingWidth: CGFloat = 210
   @State private var topTrailingWidth: CGFloat = 170
   @State private var suppressTapsUntil: Date = .distantPast
+  @State private var tooltipCoordinator = CanvasTooltipCoordinator()
 
   private var isWideBottomRow: Bool {
     viewportSize.width >= 760
@@ -64,6 +65,7 @@ struct CanvasChromeOverlay: View {
     }
     .frame(width: viewportSize.width, height: viewportSize.height)
     .coordinateSpace(name: ToolbarDockGeometry.coordinateSpaceName)
+    .environment(tooltipCoordinator)
     .sensoryFeedback(.selection, trigger: previewEdge)
     .sensoryFeedback(.impact(weight: .light), trigger: dockEdge)
   }
@@ -180,6 +182,7 @@ struct CanvasChromeOverlay: View {
         dragStartCenter = start
       }
       if !isDragging {
+        tooltipCoordinator.dismiss()
         isDragging = true
       }
       let nextCenter = ToolbarDockGeometry.clampDragCenter(
