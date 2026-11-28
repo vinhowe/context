@@ -1,12 +1,36 @@
+import type { Issue } from "@context/issues/core";
 import { describe, expect, it } from "vitest";
 
-import { isIssueBlocked, tabForIssue, tabForStatus } from "./issues-helpers";
+import { blockedIssues, ISSUE_TABS, isIssueBlocked, TAB_LABELS, tabForIssue, tabForStatus } from "./issues-helpers";
+
+function makeIssue(overrides: Partial<Issue> & { id: string }): Issue {
+  return {
+    title: `Issue ${overrides.id}`,
+    status: "open",
+    tags: [],
+    blockedBy: [],
+    attachments: [],
+    notes: [],
+    createdAt: "2026-11-28T00:00:00Z",
+    updatedAt: "2026-11-28T00:00:00Z",
+    createdBy: "vin",
+    device: "agents-ui",
+    ...overrides,
+  };
+}
+
+describe("ISSUE_TABS", () => {
+  it("lists blocked between active and later with a label", () => {
+    expect(ISSUE_TABS).toEqual(["verify", "ready", "active", "blocked", "later", "copy", "all"]);
+    expect(TAB_LABELS.blocked).toBe("Blocked");
+  });
+});
 
 describe("tabForStatus", () => {
-  it("routes open unblocked issues to ready and blocked open issues to all", () => {
+  it("routes open unblocked issues to ready and blocked open issues to blocked", () => {
     expect(tabForStatus("open")).toBe("ready");
     expect(tabForStatus("open", false)).toBe("ready");
-    expect(tabForStatus("open", true)).toBe("all");
+    expect(tabForStatus("open", true)).toBe("blocked");
   });
 
   it("routes each other status to its corresponding tab", () => {
@@ -31,15 +55,15 @@ describe("tabForIssue", () => {
     expect(tabForIssue({ status: "open", blockedBy: ["i-1", "i-2"] }, byId)).toBe("ready");
   });
 
-  it("routes a blocked open issue to all when a blocker is open, in_progress, or later", () => {
+  it("routes a blocked open issue to blocked when a blocker is open, in_progress, or later", () => {
     const byId = new Map([
       ["i-open", { status: "open" as const }],
       ["i-wip", { status: "in_progress" as const }],
       ["i-later", { status: "later" as const }],
     ]);
-    expect(tabForIssue({ status: "open", blockedBy: ["i-open"] }, byId)).toBe("all");
-    expect(tabForIssue({ status: "open", blockedBy: ["i-wip"] }, byId)).toBe("all");
-    expect(tabForIssue({ status: "open", blockedBy: ["i-later"] }, byId)).toBe("all");
+    expect(tabForIssue({ status: "open", blockedBy: ["i-open"] }, byId)).toBe("blocked");
+    expect(tabForIssue({ status: "open", blockedBy: ["i-wip"] }, byId)).toBe("blocked");
+    expect(tabForIssue({ status: "open", blockedBy: ["i-later"] }, byId)).toBe("blocked");
   });
 
   it("respects non-open statuses regardless of blockers", () => {
@@ -47,5 +71,25 @@ describe("tabForIssue", () => {
     expect(tabForIssue({ status: "verify", blockedBy: ["i-open"] }, byId)).toBe("verify");
     expect(tabForIssue({ status: "in_progress", blockedBy: ["i-open"] }, byId)).toBe("active");
     expect(tabForIssue({ status: "later", blockedBy: ["i-open"] }, byId)).toBe("later");
+  });
+});
+
+describe("blockedIssues", () => {
+  it("returns only open issues with at least one non-unblocking blocker, sorted by createdAt", () => {
+    const byId = new Map<string, Issue>([
+      ["i-blocker", makeIssue({ id: "i-blocker", status: "open", createdAt: "2026-11-28T01:00:00Z" })],
+      ["i-done", makeIssue({ id: "i-done", status: "closed", createdAt: "2026-11-28T01:00:00Z" })],
+      [
+        "i-blocked-2",
+        makeIssue({ id: "i-blocked-2", status: "open", blockedBy: ["i-blocker"], createdAt: "2026-11-28T03:00:00Z" }),
+      ],
+      [
+        "i-blocked-1",
+        makeIssue({ id: "i-blocked-1", status: "open", blockedBy: ["i-blocker"], createdAt: "2026-11-28T02:00:00Z" }),
+      ],
+      ["i-unblocked", makeIssue({ id: "i-unblocked", status: "open", blockedBy: ["i-done"] })],
+      ["i-wip-blocked", makeIssue({ id: "i-wip-blocked", status: "in_progress", blockedBy: ["i-blocker"] })],
+    ]);
+    expect(blockedIssues(byId).map((i) => i.id)).toEqual(["i-blocked-1", "i-blocked-2"]);
   });
 });

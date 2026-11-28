@@ -21,6 +21,7 @@ import {
 } from "@context/issues/core";
 import { SvelteSet } from "svelte/reactivity";
 import {
+  blockedIssues,
   buildCreateIssueOp,
   defaultBuildCommit,
   formatIssueDraft,
@@ -57,6 +58,7 @@ class IssuesClient {
   readonly verify = $derived(verifyQueue(this.byId));
   readonly ready = $derived(readyIssues(this.byId));
   readonly active = $derived(listIssues(this.byId, { status: "in_progress" }));
+  readonly blocked = $derived(blockedIssues(this.byId));
   readonly later = $derived(listIssues(this.byId, { status: "later" }));
   readonly all = $derived(listIssues(this.byId, undefined, true));
   readonly copyList = $derived([...this.copyDecisions.values()].toSorted((a, b) => b.at.localeCompare(a.at)));
@@ -65,6 +67,7 @@ class IssuesClient {
     if (tab === "verify") return this.verify;
     if (tab === "ready") return this.ready;
     if (tab === "active") return this.active;
+    if (tab === "blocked") return this.blocked;
     if (tab === "later") return this.later;
     return this.all;
   }

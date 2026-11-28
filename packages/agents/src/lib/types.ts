@@ -11,6 +11,6 @@ export interface AgentDraftSeed {
 }
 
 export interface AgentIssuesTarget {
-  readonly tab?: "verify" | "ready" | "active" | "later" | "copy" | "all" | undefined;
+  readonly tab?: "verify" | "ready" | "active" | "blocked" | "later" | "copy" | "all" | undefined;
   readonly issueId?: string | undefined;
 }

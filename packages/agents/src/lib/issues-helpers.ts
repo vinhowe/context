@@ -11,8 +11,8 @@ import {
 
 import type { IssueAppId } from "./issueApps";
 
-export type IssueTab = "verify" | "ready" | "active" | "later" | "copy" | "all";
-export const ISSUE_TABS: readonly IssueTab[] = ["verify", "ready", "active", "later", "copy", "all"];
+export type IssueTab = "verify" | "ready" | "active" | "blocked" | "later" | "copy" | "all";
+export const ISSUE_TABS: readonly IssueTab[] = ["verify", "ready", "active", "blocked", "later", "copy", "all"];
 
 export type IssuePromptMode =
   | {
@@ -46,6 +46,7 @@ export const TAB_LABELS: Record<IssueTab, string> = {
   verify: "Verify",
   ready: "Ready",
   active: "Active",
+  blocked: "Blocked",
   later: "Later",
   copy: "Copy",
   all: "All",
@@ -61,11 +62,19 @@ export function isIssueBlocked(
   });
 }
 
+export function blockedIssues(byId: ReadonlyMap<string, Issue>): Issue[] {
+  const out: Issue[] = [];
+  for (const issue of byId.values()) {
+    if (issue.status === "open" && isIssueBlocked(issue, byId)) out.push(issue);
+  }
+  return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+}
+
 export function tabForStatus(status: Issue["status"], blocked = false): IssueTab {
   if (status === "verify") return "verify";
   if (status === "in_progress") return "active";
   if (status === "later") return "later";
-  if (status === "open" && !blocked) return "ready";
+  if (status === "open") return blocked ? "blocked" : "ready";
   return "all";
 }
 
