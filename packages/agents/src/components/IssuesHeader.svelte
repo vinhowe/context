@@ -35,7 +35,11 @@
   const appFilterKeys = ["{", "}"] as const;
 </script>
 
-<MainTopbar class="justify-between">
+<MainTopbar
+  class="justify-between"
+  leadingPadding="pl-[calc(var(--issues-px)-0.5rem)]"
+  trailingPadding="pr-(--issues-px)"
+>
   <div data-no-drag class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
     {#each ISSUE_TABS as item (item)}
       {@const count = issuesStore.countForTab(item)}
@@ -95,7 +99,7 @@
     aria-label="Filter by sub-service"
     title={appFilterTooltip}
     data-app-filter-bar="true"
-    class="flex shrink-0 flex-wrap items-center gap-1 border-b bg-muted/20 px-3 py-1 sm:px-4"
+    class="flex shrink-0 flex-wrap items-center gap-1 border-b bg-muted/20 py-1 pr-(--issues-px) pl-[calc(var(--issues-px)-0.5rem)]"
   >
     <button
       type="button"

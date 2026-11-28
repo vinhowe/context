@@ -74,13 +74,13 @@
 
 <div class="flex min-h-0 min-w-0 flex-1 flex-col">
   {#if showBack && onBack}
-    <div class="flex shrink-0 items-center justify-between gap-2 border-b bg-muted/20 px-3 py-1.5">
+    <div class="flex shrink-0 items-center justify-between gap-2 border-b bg-muted/20 px-(--issues-px) py-1.5">
       <button
         type="button"
         tabindex={-1}
         data-action="issues-back"
         onclick={onBack}
-        class="inline-flex items-center gap-1.5 rounded-control px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition hover:bg-accent hover:text-foreground"
+        class="-ml-1.5 inline-flex items-center gap-1.5 rounded-control px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition hover:bg-accent hover:text-foreground"
       >
         <ArrowLeft class="size-3.5 shrink-0" />
         <span><Text text={copy("agents.issues.back_to_list")} /></span>
@@ -88,7 +88,7 @@
       </button>
     </div>
   {/if}
-  <div class="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-3 text-xs sm:px-5 sm:py-4">
+  <div class="min-h-0 min-w-0 flex-1 overflow-y-auto px-(--issues-px) py-3 text-xs @[47.5rem]:py-4">
     {#if copyItem}
       <IssueCopyDetail {copyItem} {onApproveCopy} />
     {:else if issue}
@@ -232,7 +232,7 @@
         <IssueNotes notes={issue.notes} />
       </div>
     {:else}
-      <div class="grid h-full place-items-center px-6 text-muted-foreground">
+      <div class="grid h-full place-items-center text-center text-muted-foreground">
         <p class="flex flex-wrap items-center justify-center gap-1.5">
           <span>Press</span>
           <Kbd>n</Kbd> <span>to create an issue, or switch tabs with</span>

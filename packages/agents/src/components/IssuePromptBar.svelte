@@ -232,7 +232,7 @@
 
 <form
   bind:this={formEl}
-  class="min-w-0 border-b bg-card px-3 py-2.5 text-xs sm:px-4 sm:py-3"
+  class="min-w-0 border-b bg-card px-(--issues-px) py-2.5 text-xs @[47.5rem]:py-3"
   data-form-dialog="true"
   aria-label={heading}
   onsubmit={(e) => {

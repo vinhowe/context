@@ -7,17 +7,22 @@
 
   const {
     class: className = "",
+    leadingPadding,
+    trailingPadding,
     children,
   }: {
     class?: string;
+    leadingPadding?: string;
+    trailingPadding?: string;
     children?: Snippet;
   } = $props();
 </script>
 
 <header
   class={cn(
-    "drag-region flex h-(--topbar-height) shrink-0 items-center gap-2 border-b pr-3 sm:pr-4",
-    layout.mainHasLeadingChrome ? "topbar-leading-inset" : "pl-3 sm:pl-4",
+    "drag-region flex h-(--topbar-height) shrink-0 items-center gap-2 border-b",
+    trailingPadding ?? "pr-3 sm:pr-4",
+    layout.mainHasLeadingChrome ? "topbar-leading-inset" : (leadingPadding ?? "pl-3 sm:pl-4"),
     className,
   )}
 >

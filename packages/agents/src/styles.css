@@ -153,3 +153,29 @@
 .drag-region [data-no-drag] {
   -webkit-app-region: no-drag;
 }
+
+/*
+ * Unified horizontal content gutter (optical keyline) for the Issue Tracker.
+ * Design rationale & precedent:
+ * - Linear & GitHub Issues (shared optical keyline): topbar tabs, app filter bar,
+ *   list rows, verify section headers, compact back bar, detail pane, and prompt bar
+ *   align to one horizontal keyline rather than ad-hoc per-component padding.
+ * - Apple HIG & Material 3 (layout margins / master-detail continuity): compact
+ *   single-pane navigation (< 760px) uses a single 16px (1rem) margin across list and
+ *   detail so navigating List <-> Detail never shifts horizontally; interactive hover
+ *   pills and 2px focus borders bleed outward so text stays locked to the keyline.
+ * - 4px spatial grid: 16px (1rem) at compact/standard widths, stepping uniformly to
+ *   20px (1.25rem) at wide container widths (>= 64rem) via @container so every band
+ *   moves together and cannot drift out of sync.
+ */
+.issues-surface {
+  --issues-px: 1rem;
+}
+:root:not([data-titlebar="mac"]) .issues-surface {
+  --titlebar-leading-inset: calc(var(--issues-px) - 0.375rem);
+}
+@container (min-width: 64rem) {
+  .issues-surface {
+    --issues-px: 1.25rem;
+  }
+}

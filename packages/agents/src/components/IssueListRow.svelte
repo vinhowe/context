@@ -41,7 +41,7 @@
   }}
   ondblclick={() => onOpen(item)}
   class={cn(
-    "flex w-full min-w-0 flex-col items-stretch gap-0.5 border-b border-l-2 border-l-transparent px-3 py-2 text-left text-xs hover:bg-accent/50",
+    "flex w-full min-w-0 flex-col items-stretch gap-0.5 border-b border-l-2 border-l-transparent py-2 pr-(--issues-px) pl-[calc(var(--issues-px)-2px)] text-left text-xs hover:bg-accent/50",
     muted && "opacity-75 hover:opacity-100",
     item.id === cursor &&
       (active ? "border-l-primary bg-accent/80 opacity-100" : "border-l-muted-foreground/40 bg-accent/40 opacity-100"),
