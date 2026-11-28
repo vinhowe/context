@@ -16,6 +16,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, relative, resolve } from "node:path";
+import { runSizeHook } from "./check-size-hook.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OXLINT = join(ROOT, "node_modules/.bin/oxlint");
@@ -318,33 +319,27 @@ async function check(mode: Mode, args: string[]): Promise<Problem[]> {
   return (await worseThanFormattedHead(ratchet(before, found), found)).sort(byPlace);
 }
 
-function report(found: Problem[], mode: Mode): void {
+function formatProblems(found: readonly Problem[], mode: Mode): string {
   const lead =
     mode === "all"
       ? `${found.length} over the limits:`
       : `${found.length} new or worse than HEAD (split it up rather than raise the limit):`;
-  console.error([lead, ...found.map((p) => `  ${p.file}:${p.line}  ${p.rule}  ${p.message}`)].join("\n"));
+  return [lead, ...found.map((p) => `  ${p.file}:${p.line}  ${p.rule}  ${p.message}`)].join("\n");
 }
 
-/** As a Claude Code hook: the event arrives as JSON on stdin; exit 2 hands stderr to the agent.
- *  "edit" (PostToolUse on Write/Edit) checks the file just written; "stop" checks everything
- *  changed, once per stop (a second stop in a row goes through, so it can never loop). */
-async function hook(kind: string): Promise<number> {
-  const input = JSON.parse(readFileSync(0, "utf8") || "{}") as {
-    tool_input?: { file_path?: string };
-    stop_hook_active?: boolean;
-  };
-  if (kind === "stop" && input.stop_hook_active) return 0;
-  const file = input.tool_input?.file_path;
-  const found = kind === "edit" ? (file ? await check("files", [file]) : []) : await check("files", []);
-  if (!found.length) return 0;
-  report(found, "files");
-  return 2;
+function report(found: readonly Problem[], mode: Mode): void {
+  console.error(formatProblems(found, mode));
 }
 
 async function main(argv: string[]): Promise<number> {
   const hookArg = argv.find((a) => a.startsWith("--hook="));
-  if (hookArg) return hook(hookArg.slice("--hook=".length));
+  if (hookArg) {
+    return runSizeHook(
+      hookArg.slice("--hook=".length),
+      (args) => check("files", args),
+      (found) => formatProblems(found, "files"),
+    );
+  }
   const mode: Mode = argv.includes("--all") ? "all" : argv.includes("--staged") ? "staged" : "files";
   const found = await check(
     mode,

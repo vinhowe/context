@@ -1,0 +1,34 @@
+{
+  "issues-context": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "bash ../scripts/agent-feedback-context.sh",
+        "timeout": 5
+      }
+    ]
+  },
+  "copy-catalog-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ../scripts/guard-copy-catalog.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "size-ratchet": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "NODE_COMPILE_CACHE=../node_modules/.cache/node-compile node ../scripts/check-size.ts --hook=stop",
+        "timeout": 20
+      }
+    ]
+  }
+}
