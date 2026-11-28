@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowLeftRight, ArrowRight, Minus, Plus } from "@lucide/svelte";
+  import { ArrowLeftRight, ArrowRight, Minus, Plus, Tag } from "@lucide/svelte";
   import { type OklchColor, oklchToCss } from "#lib/color";
   import Button from "#lib/components/ui/button/Button.svelte";
   import Separator from "#lib/components/ui/separator/Separator.svelte";
@@ -14,6 +14,7 @@
     onSetConnectorColor: (l: number, c: number, h: number) => void;
     onAdjustConnectorWidth: (delta: number) => void;
     onCycleConnectorCaps: () => void;
+    onEditConnectorLabel: () => void;
   }
 
   const p: Props = $props();
@@ -80,5 +81,8 @@
     {:else}
       <Minus class="size-3.5" />
     {/if}
+  </Button>
+  <Button data-connector-edit-label title="Edit connector label" class="px-1.5" onclick={p.onEditConnectorLabel}>
+    <Tag class="size-3.5" />
   </Button>
 {/if}

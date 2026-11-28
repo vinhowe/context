@@ -170,6 +170,16 @@ export interface VisibleSection {
   is_selected: boolean;
 }
 
+export interface VisibleConnector {
+  node_id: string;
+  label: string | null;
+  mid_x: number;
+  mid_y: number;
+  color: OklchColor;
+  zoom: number;
+  is_selected: boolean;
+}
+
 export interface ContextAction {
   id: string;
   copy_id: string;

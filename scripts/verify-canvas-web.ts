@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { verifySlice3B, waitForCanvasBoot } from "./verify-canvas-3b.ts";
+import { verifySlice3C } from "./verify-canvas-3c.ts";
 
 interface CdpSession {
   send: (method: string, params?: Record<string, unknown>) => Promise<Record<string, unknown>>;
@@ -259,6 +260,7 @@ async function runVerification(cdp: CdpSession): Promise<void> {
   const { liveMathWidgets, report } = await verifyLivePreviewAndOverlap(cdp);
   const selectReport = await verifySelectAndLooseText(cdp);
   const slice3b = await verifySlice3B(cdp);
+  const slice3c = await verifySlice3C(cdp);
   const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
   if (typeof shot.data === "string") {
     writeFileSync(SHOT_PATH, Buffer.from(shot.data, "base64"));
@@ -285,6 +287,7 @@ async function runVerification(cdp: CdpSession): Promise<void> {
       liveMathWidgets,
       ...selectReport,
       ...slice3b,
+      ...slice3c,
       vimFlow,
       cardRuns: report.runCount,
       overlaps: report.overlaps.length,

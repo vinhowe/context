@@ -11,6 +11,7 @@ import {
   type SelectionOverlayView,
   type SemanticTree,
   type ToolPrefsSnapshot,
+  type VisibleConnector,
   type VisibleSection,
 } from "#lib/wasm/types";
 
@@ -33,6 +34,7 @@ export type {
   TextFont,
   TextSpliceInput,
   ToolPrefsSnapshot,
+  VisibleConnector,
   VisibleSection,
 } from "#lib/wasm/types";
 export { EMPTY_SELECTION_OVERLAY } from "#lib/wasm/types";
@@ -91,6 +93,8 @@ export interface CanvasBridge {
   readRemotePeers(): PeerCursor[];
   readVisibleCards(viewportW: number, viewportH: number): RenderedCard[];
   readVisibleSections(viewportW: number, viewportH: number): VisibleSection[];
+  readVisibleConnectors(viewportW: number, viewportH: number): VisibleConnector[];
+  hitTestConnectorAt(screenX: number, screenY: number): string | null;
   readSelectionOverlay(): SelectionOverlayView;
   prepareContextMenuAt(screenX: number, screenY: number, isApple: boolean): ContextAction[];
   readActiveEditSession(): EditSessionView | null;
@@ -151,6 +155,9 @@ export async function createCanvasBridge(boardId: string): Promise<CanvasBridge>
       parseJson<RenderedCard[]>(canvas.visibleCardsJson(viewportW, viewportH), []),
     readVisibleSections: (viewportW, viewportH) =>
       parseJson<VisibleSection[]>(canvas.visibleSectionsJson(viewportW, viewportH), []),
+    readVisibleConnectors: (viewportW, viewportH) =>
+      parseJson<VisibleConnector[]>(canvas.visibleConnectorsJson(viewportW, viewportH), []),
+    hitTestConnectorAt: (screenX, screenY) => canvas.hitTestConnectorAt(screenX, screenY) ?? null,
     readSelectionOverlay: () => parseJson<SelectionOverlayView>(canvas.selectionOverlayJson(), EMPTY_SELECTION_OVERLAY),
     prepareContextMenuAt: (screenX, screenY, isApple) =>
       parseJson<ContextAction[]>(canvas.prepareContextMenuAtJson(screenX, screenY, isApple), []),

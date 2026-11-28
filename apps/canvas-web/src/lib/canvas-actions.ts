@@ -1,12 +1,14 @@
-import type { RawKeyEvent } from "#lib/input";
+import type { RawKeyEvent, ToolMode } from "#lib/input";
 import { saveUserPrefs } from "#lib/prefs-sync";
 import type { SyncStatus } from "#lib/sync";
 import type {
   CanvasBridge,
+  EditSessionView,
   EraserMode,
   TextAlign,
   TextFont,
   ToolPrefsSnapshot,
+  VisibleConnector,
   VisibleSection,
 } from "#lib/wasm/bridge";
 
@@ -45,6 +47,7 @@ export interface KeyActionCallbacks {
   getBridge: () => CanvasBridge | null;
   isReadOnly?: () => boolean;
   togglePalette: () => void;
+  onEditConnectorLabel: () => void;
   setSpacePanning: (active: boolean) => void;
   syncUiSlice: () => void;
   markDirty: () => void;
@@ -69,6 +72,11 @@ export function createKeyHandlers(cb: KeyActionCallbacks): {
       }
       if (out.effect === "export_trace") {
         downloadFlightTrace(bridge);
+        return true;
+      }
+      if (out.effect === "edit_connector_label") {
+        cb.syncUiSlice();
+        cb.onEditConnectorLabel();
         return true;
       }
       if (out.space_pan !== null) {
@@ -99,12 +107,59 @@ export function createKeyHandlers(cb: KeyActionCallbacks): {
   };
 }
 
-/** Find a visible Section whose screen-space header pill contains `(sx, sy)`. */
-export function findSectionHeaderAt(sections: VisibleSection[], sx: number, sy: number): VisibleSection | undefined {
+function findSectionHeaderAt(sections: VisibleSection[], sx: number, sy: number): VisibleSection | undefined {
   return sections.find(
     (s) =>
       sx >= s.header_x && sx <= s.header_x + s.header_width && sy >= s.header_y && sy <= s.header_y + s.header_height,
   );
+}
+
+function findConnectorLabelAt(connectors: VisibleConnector[], sx: number, sy: number): VisibleConnector | undefined {
+  return connectors.find((c) => {
+    if (!c.label) return false;
+    const hw = Math.max(28, c.label.length * 4 + 14);
+    return Math.abs(sx - c.mid_x) <= hw && Math.abs(sy - c.mid_y) <= 14;
+  });
+}
+
+export interface DblClickArgs {
+  e: MouseEvent;
+  canvasEl: HTMLCanvasElement;
+  bridge: CanvasBridge;
+  readOnly: boolean;
+  toolMode: ToolMode;
+  visibleSections: VisibleSection[];
+  visibleConnectors: VisibleConnector[];
+  onEditSection: (nodeId: string) => void;
+  onEditConnector: (nodeId: string) => void;
+  onEditSession: (session: EditSessionView) => void;
+  refreshProjection: () => void;
+}
+
+/** Resolve double-click editing target (Section header -> Connector label -> Card/Group drill-in). */
+export function runCanvasDoubleClick(args: DblClickArgs): void {
+  if (args.readOnly || args.toolMode !== "select") return;
+  const rect = args.canvasEl.getBoundingClientRect();
+  const sx = args.e.clientX - rect.left;
+  const sy = args.e.clientY - rect.top;
+  const hitSection = findSectionHeaderAt(args.visibleSections, sx, sy);
+  if (hitSection) {
+    args.onEditSection(hitSection.node_id);
+    return;
+  }
+  const hitLabel = findConnectorLabelAt(args.visibleConnectors, sx, sy);
+  if (hitLabel) {
+    args.onEditConnector(hitLabel.node_id);
+    return;
+  }
+  const hitConnectorId = args.bridge.hitTestConnectorAt(sx, sy);
+  if (hitConnectorId) {
+    args.onEditConnector(hitConnectorId);
+    return;
+  }
+  const session = args.bridge.beginEditingAt(sx, sy);
+  if (session) args.onEditSession(session);
+  args.refreshProjection();
 }
 
 export interface RunActionContext {
@@ -113,6 +168,7 @@ export interface RunActionContext {
   viewportH: number;
   getPrefs: () => ToolPrefsSnapshot;
   togglePalette: () => void;
+  onEditConnectorLabel: () => void;
   syncUiSlice: () => void;
   markDirty: () => void;
 }
@@ -130,6 +186,11 @@ export function executeCanvasAction(actionId: string, ctx: RunActionContext): vo
   }
   const prevVim = ctx.getPrefs().vim_mode;
   ctx.syncUiSlice();
+  if (effect === "edit_connector_label") {
+    ctx.onEditConnectorLabel();
+    ctx.markDirty();
+    return;
+  }
   const nextPrefs = ctx.getPrefs();
   if (nextPrefs.vim_mode !== prevVim || actionId.startsWith("eraser.") || actionId.startsWith("pen.")) {
     saveUserPrefs(nextPrefs);
@@ -159,6 +220,7 @@ export interface SelectionStyleActions {
   setConnectorColor: (l: number, c: number, h: number) => void;
   adjustConnectorWidth: (delta: number) => void;
   cycleConnectorCaps: () => void;
+  setConnectorLabel: (nodeId: string, label: string) => void;
 }
 
 /** Bind tool-preference mutations through a single persistence & redraw callback. */
@@ -190,5 +252,41 @@ export function createSelectionStyleActions(
     setConnectorColor: (l, ch, h) => mutate((c) => c.setSelectionConnectorColor(l, ch, h)),
     adjustConnectorWidth: (d) => mutate((c) => c.adjustSelectionConnectorWidth(d)),
     cycleConnectorCaps: () => mutate((c) => c.cycleSelectionConnectorCaps()),
+    setConnectorLabel: (id, label) => mutate((c) => c.setConnectorLabel(id, label)),
+  };
+}
+
+export interface CanvasProjectionSlice {
+  remotePeers: ReturnType<CanvasBridge["readRemotePeers"]>;
+  visibleCards: ReturnType<CanvasBridge["readVisibleCards"]>;
+  visibleSections: VisibleSection[];
+  visibleConnectors: VisibleConnector[];
+  selectionOverlay: ReturnType<CanvasBridge["readSelectionOverlay"]>;
+  editSession: EditSessionView | null;
+}
+
+/** Snapshot all screen-projected overlays from the WASM bridge in one call. */
+export function readCanvasProjection(bridge: CanvasBridge, el: HTMLCanvasElement): CanvasProjectionSlice {
+  const w = el.clientWidth;
+  const h = el.clientHeight;
+  return {
+    remotePeers: bridge.readRemotePeers(),
+    visibleCards: bridge.readVisibleCards(w, h),
+    visibleSections: bridge.readVisibleSections(w, h),
+    visibleConnectors: bridge.readVisibleConnectors(w, h),
+    selectionOverlay: bridge.readSelectionOverlay(),
+    editSession: bridge.readActiveEditSession(),
+  };
+}
+
+/** Read current camera zoom, node count, and undo/redo flags into HUD state. */
+export function readHudState(bridge: CanvasBridge, prev: CanvasHudState): CanvasHudState {
+  const c = bridge.canvas;
+  return {
+    ...prev,
+    zoomPercent: Math.round(c.cameraZoom() * 100),
+    nodeCount: c.nodeCount(),
+    canUndo: c.canUndo(),
+    canRedo: c.canRedo(),
   };
 }

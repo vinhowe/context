@@ -7,16 +7,12 @@
     createSelectionStyleActions,
     DEFAULT_HUD_STATE,
     executeCanvasAction,
-    findSectionHeaderAt,
+    readCanvasProjection,
+    readHudState,
+    runCanvasDoubleClick,
   } from "#lib/canvas-actions";
-  import {
-    bootCanvasSession,
-    buildInputController,
-    createCanvasRafLoop,
-    parseToolMode,
-    renderCanvasFrame,
-    resolveCanvasCursor,
-  } from "#lib/canvas-helpers";
+  import { parseToolMode, resolveCanvasCursor } from "#lib/canvas-helpers";
+  import { mountCanvasRuntime } from "#lib/canvas-runtime";
   import CanvasChrome from "#lib/components/CanvasChrome.svelte";
   import CanvasViewportLayers from "#lib/components/CanvasViewportLayers.svelte";
   import type { SurfaceRenderer } from "#lib/gpu/types";
@@ -37,6 +33,7 @@
     type SemanticNode,
     type TextSpliceInput,
     type ToolPrefsSnapshot,
+    type VisibleConnector,
     type VisibleSection,
   } from "#lib/wasm/bridge";
 
@@ -52,6 +49,8 @@
   let visibleCards = $state<RenderedCard[]>([]);
   let visibleSections = $state<VisibleSection[]>([]);
   let editingSectionId = $state<string | null>(null);
+  let visibleConnectors = $state<VisibleConnector[]>([]);
+  let editingConnectorId = $state<string | null>(null);
   let selectionOverlay = $state<SelectionOverlayView>(EMPTY_SELECTION_OVERLAY);
   let editSession = $state<EditSessionView | null>(null);
   let semanticNodes = $state<SemanticNode[]>([]);
@@ -75,29 +74,24 @@
 
   function refreshOverlayProjection(): void {
     if (!bridge || !canvasEl) return;
-    remotePeers = bridge.readRemotePeers();
-    visibleCards = bridge.readVisibleCards(canvasEl.clientWidth, canvasEl.clientHeight);
-    visibleSections = bridge.readVisibleSections(canvasEl.clientWidth, canvasEl.clientHeight);
-    selectionOverlay = bridge.readSelectionOverlay();
-    editSession = bridge.readActiveEditSession();
+    ({ remotePeers, visibleCards, visibleSections, visibleConnectors, selectionOverlay, editSession } =
+      readCanvasProjection(bridge, canvasEl));
   }
 
   function syncUiSlice(): void {
     if (!bridge) return;
-    const c = bridge.canvas;
-    const mode = parseToolMode(c.toolMode());
+    const mode = parseToolMode(bridge.canvas.toolMode());
     if (mode) toolMode = mode;
-    hud = {
-      ...hud,
-      zoomPercent: Math.round(c.cameraZoom() * 100),
-      nodeCount: c.nodeCount(),
-      canUndo: c.canUndo(),
-      canRedo: c.canRedo(),
-    };
+    hud = readHudState(bridge, hud);
     toolPrefs = bridge.readToolPrefs();
     refreshOverlayProjection();
     semanticNodes = bridge.readSemanticTree().reading_order;
     syncTransport?.flushOutbox();
+  }
+
+  function openSelectedConnectorLabel(): void {
+    const id = selectionOverlay.selected_ids[0];
+    if (id) editingConnectorId = id;
   }
 
   function runAction(actionId: string): void {
@@ -109,6 +103,7 @@
       viewportH: canvasEl.clientHeight,
       getPrefs: () => toolPrefs,
       togglePalette: () => (paletteOpen = !paletteOpen),
+      onEditConnectorLabel: openSelectedConnectorLabel,
       syncUiSlice,
       markDirty,
     });
@@ -136,18 +131,20 @@
   });
 
   function handleCanvasDblClick(e: MouseEvent): void {
-    if (bootSession.readOnly || !bridge || !canvasEl || toolMode !== "select") return;
-    const rect = canvasEl.getBoundingClientRect();
-    const sx = e.clientX - rect.left;
-    const sy = e.clientY - rect.top;
-    const hitSection = findSectionHeaderAt(visibleSections, sx, sy);
-    if (hitSection) {
-      editingSectionId = hitSection.node_id;
-      return;
-    }
-    const session = bridge.beginEditingAt(sx, sy);
-    if (session) editSession = session;
-    refreshOverlayProjection();
+    if (!bridge || !canvasEl) return;
+    runCanvasDoubleClick({
+      e,
+      canvasEl,
+      bridge,
+      readOnly: bootSession.readOnly,
+      toolMode,
+      visibleSections,
+      visibleConnectors,
+      onEditSection: (id) => (editingSectionId = id),
+      onEditConnector: (id) => (editingConnectorId = id),
+      onEditSession: (s) => (editSession = s),
+      refreshProjection: refreshOverlayProjection,
+    });
   }
 
   function handleCanvasContextMenu(e: MouseEvent): void {
@@ -172,35 +169,49 @@
     commitAndDirty();
   }
 
-  function stepFrame(el: HTMLCanvasElement, dtSecs: number, isDark: boolean): void {
-    if (!bridge) return;
-    const step = bridge.canvas.stepPresence(dtSecs);
-    if ((step & 1) !== 0) remotePeers = bridge.readRemotePeers();
-    if ((step & 2) !== 0) dirty = true;
-    if (!dirty || !renderer) return;
-    dirty = false;
-    const hideReticle = spacePanning || isDrawingInk || paletteOpen || editSession !== null;
-    renderCanvasFrame({ el, bridge, renderer, isDark, hoverPos, toolMode, toolPrefs, hideReticle });
-  }
+  const isEditingAny = $derived(editSession !== null || editingSectionId !== null || editingConnectorId !== null);
 
   const keyHandlers = createKeyHandlers({
     getBridge: () => bridge,
     isReadOnly: () => bootSession.readOnly,
     togglePalette: () => (paletteOpen = !paletteOpen),
+    onEditConnectorLabel: openSelectedConnectorLabel,
     setSpacePanning: (active) => (spacePanning = active),
     syncUiSlice,
     markDirty,
   });
 
-  function attachInput(el: HTMLCanvasElement): ReturnType<typeof buildInputController> {
-    const input = buildInputController(el, {
+  onMount(() => {
+    if (!canvasEl) return;
+    isApple = /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    return mountCanvasRuntime(canvasEl, {
       getBridge: () => bridge,
+      getRenderer: () => renderer,
       getSync: () => syncTransport,
       getToolMode: () => toolMode,
       getSpacePanning: () => spacePanning,
       setSpacePanning: (active) => (spacePanning = active),
+      getHoverPos: () => hoverPos,
       setHoverPos: (pos) => (hoverPos = pos),
+      getHideReticle: () => spacePanning || isDrawingInk || paletteOpen || isEditingAny,
       setDrawingInk: (drawing) => (isDrawingInk = drawing),
+      getDirty: () => dirty,
+      setDirty: (d) => (dirty = d),
+      getToolPrefs: () => toolPrefs,
+      onSessionResolved: (boot) => (bootSession = boot),
+      onStatusChange: (syncStatus, syncPending) => (hud = { ...hud, syncStatus, syncPending }),
+      onAuthError: (reason) => (bootSession = { ...bootSession, guestError: reason }),
+      onPeers: (peers) => (remotePeers = peers),
+      onSessionReady: (session) => {
+        ({ bridge, renderer, sync: syncTransport } = session);
+        commitAndDirty();
+      },
+      onDisposeSession: () => {
+        syncTransport?.dispose();
+        renderer?.dispose();
+        bridge?.dispose();
+        syncTransport = renderer = bridge = null;
+      },
       onDismissMenu: () => (contextMenu = null),
       onKeyDown: keyHandlers.onKeyDown,
       onKeyUp: keyHandlers.onKeyUp,
@@ -211,51 +222,7 @@
       },
       onOverlayChanged: refreshOverlayProjection,
       onCommitUi: commitAndDirty,
-      markDirty,
     });
-    input.attach();
-    return input;
-  }
-
-  function startBoot(el: HTMLCanvasElement, signal: AbortSignal, startLoop: () => void): void {
-    void bootCanvasSession({
-      el,
-      toolMode,
-      signal,
-      onSessionResolved: (boot) => (bootSession = boot),
-      onStatusChange: (syncStatus, syncPending) => (hud = { ...hud, syncStatus, syncPending }),
-      onRemoteUpdate: commitAndDirty,
-      onAuthError: (reason) => (bootSession = { ...bootSession, guestError: reason }),
-    }).then((session) => {
-      if (!session) return;
-      ({ bridge, renderer, sync: syncTransport } = session);
-      commitAndDirty();
-      startLoop();
-    });
-  }
-
-  onMount(() => {
-    if (!canvasEl) return;
-    const el = canvasEl;
-    isApple = /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    const abort = new AbortController();
-    const input = attachInput(el);
-    const loop = createCanvasRafLoop({
-      signal: abort.signal,
-      input,
-      onDirty: markDirty,
-      onStep: (dtSecs, isDark) => stepFrame(el, dtSecs, isDark),
-    });
-    startBoot(el, abort.signal, loop.start);
-    return () => {
-      abort.abort();
-      loop.stop();
-      input.detach();
-      syncTransport?.dispose();
-      renderer?.dispose();
-      bridge?.dispose();
-      syncTransport = renderer = bridge = null;
-    };
   });
 
   const canvasCursor = $derived(resolveCanvasCursor(spacePanning, toolMode, selectionOverlay.hover_cursor));
@@ -273,6 +240,8 @@
     readOnly={bootSession.readOnly}
     {visibleSections}
     {editingSectionId}
+    {visibleConnectors}
+    {editingConnectorId}
     {visibleCards}
     {selectionOverlay}
     {editSession}
@@ -280,10 +249,17 @@
     vimMode={toolPrefs.vim_mode}
     layoutMath={(latex: string, display: boolean) => bridge?.layoutMath(latex, display) ?? null}
     onCommitSectionTitle={(id: string, title: string) => {
+      if (editingSectionId !== id) return;
       editingSectionId = null;
       styleActions.setSectionTitle(id, title);
     }}
     onCancelSectionEdit={() => (editingSectionId = null)}
+    onCommitConnectorLabel={(id: string, label: string) => {
+      if (editingConnectorId !== id) return;
+      editingConnectorId = null;
+      styleActions.setConnectorLabel(id, label);
+    }}
+    onCancelConnectorEdit={() => (editingConnectorId = null)}
     onSplice={handleEditorSplice}
     onCloseEditor={closeEditor}
   />
@@ -292,7 +268,7 @@
     {toolMode}
     {toolPrefs}
     {selectionOverlay}
-    isEditing={editSession !== null}
+    isEditing={isEditingAny}
     editingTextStyle={editSession?.style ?? null}
     {contextMenu}
     {isApple}

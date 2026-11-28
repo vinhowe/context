@@ -1,6 +1,7 @@
 <script lang="ts">
   import CardEditorOverlay from "#lib/components/CardEditorOverlay.svelte";
   import CardLayer from "#lib/components/CardLayer.svelte";
+  import ConnectorLabelLayer from "#lib/components/ConnectorLabelLayer.svelte";
   import PeerCursors from "#lib/components/PeerCursors.svelte";
   import SectionLayer from "#lib/components/SectionLayer.svelte";
   import SelectionLayer from "#lib/components/SelectionLayer.svelte";
@@ -11,6 +12,7 @@
     RenderedCard,
     SelectionOverlayView,
     TextSpliceInput,
+    VisibleConnector,
     VisibleSection,
   } from "#lib/wasm/bridge";
 
@@ -18,6 +20,8 @@
     readOnly: boolean;
     visibleSections: VisibleSection[];
     editingSectionId: string | null;
+    visibleConnectors: VisibleConnector[];
+    editingConnectorId: string | null;
     visibleCards: RenderedCard[];
     selectionOverlay: SelectionOverlayView;
     editSession: EditSessionView | null;
@@ -26,6 +30,8 @@
     layoutMath: (latex: string, display: boolean) => MathLayout | null;
     onCommitSectionTitle: (nodeId: string, title: string) => void;
     onCancelSectionEdit: () => void;
+    onCommitConnectorLabel: (nodeId: string, label: string) => void;
+    onCancelConnectorEdit: () => void;
     onSplice: (splice: TextSpliceInput) => void;
     onCloseEditor: () => void;
   }
@@ -38,6 +44,12 @@
   editingSectionId={p.editingSectionId}
   onCommitTitle={p.onCommitSectionTitle}
   onCancelEdit={p.onCancelSectionEdit}
+/>
+<ConnectorLabelLayer
+  connectors={p.visibleConnectors}
+  editingConnectorId={p.editingConnectorId}
+  onCommitLabel={p.onCommitConnectorLabel}
+  onCancelEdit={p.onCancelConnectorEdit}
 />
 <CardLayer cards={p.visibleCards} />
 {#if !p.readOnly}
