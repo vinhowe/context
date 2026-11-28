@@ -261,10 +261,10 @@
   const canvasCursor = $derived(resolveCanvasCursor(spacePanning, toolMode, selectionOverlay.hover_cursor));
 </script>
 
-<main class="relative h-screen w-screen overflow-hidden bg-background text-foreground">
+<main class="relative h-dvh w-dvw overflow-hidden bg-background text-foreground select-none">
   <canvas
     bind:this={canvasEl}
-    class="block h-full w-full touch-none"
+    class="block h-full w-full touch-none select-none [-webkit-touch-callout:none] [-webkit-user-select:none]"
     style:cursor={canvasCursor}
     ondblclick={handleCanvasDblClick}
     oncontextmenu={handleCanvasContextMenu}

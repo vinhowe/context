@@ -2,6 +2,7 @@
   import { Copy } from "@context/dev-review";
   import type { CanvasHudState, PrefsActions, SelectionStyleActions } from "#lib/canvas-actions";
   import CanvasContextMenu from "#lib/components/CanvasContextMenu.svelte";
+  import CanvasToolButtons from "#lib/components/CanvasToolButtons.svelte";
   import CanvasToolbar from "#lib/components/CanvasToolbar.svelte";
   import CommandPalette from "#lib/components/CommandPalette.svelte";
   import SelectionBar from "#lib/components/SelectionBar.svelte";
@@ -43,12 +44,21 @@
   }
 
   const p: Props = $props();
+
+  const showSelectionBar = $derived(
+    !p.bootSession.readOnly &&
+      (p.selectionOverlay.selected_ids.length > 0 ||
+        (p.editingTextStyle ?? p.selectionOverlay.active_text_style) !== null),
+  );
 </script>
 
-<header class="pointer-events-none fixed inset-x-0 top-4 z-20 flex flex-col gap-2 px-4">
+<header
+  class="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-20 flex flex-col gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] md:top-[max(1rem,env(safe-area-inset-top))] md:pl-[max(1rem,env(safe-area-inset-left))] md:pr-[max(1rem,env(safe-area-inset-right))]"
+>
   <CanvasToolbar
     toolMode={p.toolMode}
     isApple={p.isApple}
+    zoomPercent={p.hud.zoomPercent}
     canUndo={p.hud.canUndo}
     canRedo={p.hud.canRedo}
     syncStatus={p.hud.syncStatus}
@@ -61,7 +71,7 @@
   />
 
   {#if !p.bootSession.readOnly && (p.toolMode === "ink" || p.toolMode === "eraser")}
-    <div class="flex justify-end">
+    <div class="flex justify-center md:justify-end">
       <ToolConfigBar
         toolMode={p.toolMode}
         prefs={p.toolPrefs}
@@ -77,7 +87,9 @@
   {/if}
 </header>
 
-<div class="pointer-events-none fixed bottom-4 left-4 z-20">
+<div
+  class="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-20 hidden md:block"
+>
   <FloatingBar>
     <Button
       title="Reset zoom to 100%"
@@ -89,29 +101,37 @@
   </FloatingBar>
 </div>
 
-{#if !p.bootSession.readOnly && (p.selectionOverlay.selected_ids.length > 0 || (p.editingTextStyle ?? p.selectionOverlay.active_text_style) !== null)}
-  <SelectionBar
-    hasSelection={p.selectionOverlay.selected_ids.length > 0}
-    isEditing={p.isEditing}
-    canGroup={p.selectionOverlay.can_group}
-    canUngroup={p.selectionOverlay.can_ungroup}
-    textStyle={p.editingTextStyle ?? p.selectionOverlay.active_text_style}
-    inkStyle={p.isEditing ? null : p.selectionOverlay.active_ink_style}
-    sectionStyle={p.isEditing ? null : p.selectionOverlay.active_section_style}
-    connectorStyle={p.isEditing ? null : p.selectionOverlay.active_connector_style}
-    colorPresets={p.toolPrefs.color_presets}
-    styleActions={p.styleActions}
-    onRunAction={p.onRunAction}
-  />
-{:else if p.hud.nodeCount === 0}
-  <div
-    class="pointer-events-none fixed inset-x-0 bottom-5 z-10 flex justify-center px-4 text-center text-xs text-muted-foreground"
-  >
-    <div class="inline-flex h-7 items-center rounded-full border border-border bg-surface/90 px-3">
-      <Copy id="empty.board_hint" />
+<div
+  class="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex flex-col items-center gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:pl-[max(1rem,env(safe-area-inset-left))] md:pr-[max(1rem,env(safe-area-inset-right))]"
+>
+  {#if showSelectionBar}
+    <SelectionBar
+      hasSelection={p.selectionOverlay.selected_ids.length > 0}
+      isEditing={p.isEditing}
+      canGroup={p.selectionOverlay.can_group}
+      canUngroup={p.selectionOverlay.can_ungroup}
+      textStyle={p.editingTextStyle ?? p.selectionOverlay.active_text_style}
+      inkStyle={p.isEditing ? null : p.selectionOverlay.active_ink_style}
+      sectionStyle={p.isEditing ? null : p.selectionOverlay.active_section_style}
+      connectorStyle={p.isEditing ? null : p.selectionOverlay.active_connector_style}
+      colorPresets={p.toolPrefs.color_presets}
+      styleActions={p.styleActions}
+      onRunAction={p.onRunAction}
+    />
+  {:else if p.hud.nodeCount === 0}
+    <div class="hidden max-w-full justify-center text-center text-xs text-muted-foreground md:flex">
+      <div class="inline-flex min-h-7 items-center rounded-full border border-border bg-surface/90 px-3 py-1">
+        <Copy id="empty.board_hint" />
+      </div>
     </div>
-  </div>
-{/if}
+  {/if}
+
+  {#if !p.bootSession.readOnly && !p.isEditing}
+    <FloatingBar data-mobile-tool-dock class="no-scrollbar max-w-full gap-0.5 overflow-x-auto touch-pan-x md:hidden">
+      <CanvasToolButtons toolMode={p.toolMode} compact onRunAction={p.onRunAction} />
+    </FloatingBar>
+  {/if}
+</div>
 
 {#if !p.bootSession.readOnly}
   <CanvasContextMenu menu={p.contextMenu} onRun={p.onRunAction} onClose={p.onCloseContextMenu} />

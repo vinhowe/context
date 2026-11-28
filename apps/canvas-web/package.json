@@ -10,7 +10,8 @@
     "dev": "vite dev --port 5175",
     "build": "vite build",
     "preview": "vite preview --port 5175",
-    "typecheck": "svelte-check --tsconfig ./tsconfig.json"
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "node --test src/lib/*.test.ts"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.0",

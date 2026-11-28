@@ -1,22 +1,7 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
-  import {
-    CornerDownRight,
-    Download,
-    Eraser,
-    Eye,
-    Hand,
-    Lasso,
-    MousePointer2,
-    PenTool,
-    Plus,
-    Redo2,
-    Search,
-    Share2,
-    SquareDashed,
-    Type,
-    Undo2,
-  } from "@lucide/svelte";
+  import { Download, Eye, Redo2, Search, Share2, Undo2 } from "@lucide/svelte";
+  import CanvasToolButtons from "#lib/components/CanvasToolButtons.svelte";
   import Button from "#lib/components/ui/button/Button.svelte";
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import ShortcutHint from "#lib/components/ui/kbd/ShortcutHint.svelte";
@@ -27,6 +12,7 @@
   interface Props {
     toolMode: ToolMode;
     isApple: boolean;
+    zoomPercent: number;
     canUndo: boolean;
     canRedo: boolean;
     syncStatus: SyncStatus;
@@ -41,6 +27,7 @@
   const {
     toolMode,
     isApple,
+    zoomPercent,
     canUndo,
     canRedo,
     syncStatus,
@@ -66,9 +53,9 @@
   );
 </script>
 
-<div class="flex flex-wrap items-center justify-between gap-2">
+<div class="flex items-center justify-between gap-2">
   <FloatingBar>
-    <span class="inline-flex h-7 items-center gap-2 px-2.5 text-xs font-semibold">
+    <span class="inline-flex h-8 items-center gap-2 px-2 text-xs font-semibold md:h-7 md:px-2.5">
       <Copy id="app.title" />
       <span
         role="status"
@@ -81,115 +68,55 @@
     <Separator />
     <Button
       title="Command Palette ({isApple ? '⌘K' : 'Ctrl+K'})"
-      class="gap-2 pl-2 pr-1 text-muted-foreground hover:text-foreground"
+      class="size-8 gap-2 p-0 text-muted-foreground hover:text-foreground md:h-7 md:w-auto md:pl-2 md:pr-1"
       onclick={onOpenPalette}
     >
-      <Search class="size-3.5" />
-      <ShortcutHint shortcut={isApple ? "⌘K" : "Ctrl+K"} />
+      <Search class="size-4 md:size-3.5" />
+      <ShortcutHint shortcut={isApple ? "⌘K" : "Ctrl+K"} class="hidden md:inline-flex" />
     </Button>
   </FloatingBar>
 
-  <FloatingBar class="max-w-full overflow-x-auto">
+  <!-- Compact mobile top-right quick bar (zoom, undo/redo, share) so 375px screens never wrap or clip -->
+  <FloatingBar class="md:hidden">
+    <Button
+      title="Reset zoom to 100%"
+      class="h-8 min-w-11 px-1.5 tabular-nums text-muted-foreground hover:text-foreground"
+      onclick={() => onRunAction("view.zoom_reset")}
+    >
+      <Copy id="toolbar.zoom_label" params={{ percent: zoomPercent }} />
+    </Button>
+    {#if readOnly}
+      <Separator />
+      <span class="inline-flex h-8 items-center gap-1.5 px-2 text-xs font-medium text-muted-foreground">
+        <Eye class="size-3.5" />
+        <Copy id="toolbar.view_only" />
+      </span>
+    {:else}
+      <Separator />
+      <Button disabled={!canUndo} title="Undo" class="size-8 p-0" onclick={() => onRunAction("edit.undo")}>
+        <Undo2 class="size-4" />
+      </Button>
+      <Button disabled={!canRedo} title="Redo" class="size-8 p-0" onclick={() => onRunAction("edit.redo")}>
+        <Redo2 class="size-4" />
+      </Button>
+      {#if !isGuest}
+        <Button variant="outline" title="Share board" class="size-8 p-0" onclick={onOpenShare}>
+          <Share2 class="size-4" />
+          <span class="sr-only"><Copy id="toolbar.share" /></span>
+        </Button>
+      {/if}
+    {/if}
+  </FloatingBar>
+
+  <!-- Full labeled desktop toolbar (md+) -->
+  <FloatingBar class="no-scrollbar hidden max-w-full overflow-x-auto touch-pan-x md:inline-flex">
     {#if readOnly}
       <span class="inline-flex h-7 items-center gap-1.5 px-2.5 text-xs font-medium text-muted-foreground">
         <Eye class="size-3.5" />
         <Copy id="toolbar.view_only" />
       </span>
     {:else}
-      <Button
-        variant={toolMode === "select" ? "default" : "ghost"}
-        aria-pressed={toolMode === "select"}
-        title="Select (V)"
-        class="px-2"
-        onclick={() => onRunAction("tool.select")}
-      >
-        <MousePointer2 class="size-3.5" />
-        <Copy id="toolbar.tool_select" />
-      </Button>
-
-      <Button
-        variant={toolMode === "lasso" ? "default" : "ghost"}
-        aria-pressed={toolMode === "lasso"}
-        title="Lasso (L)"
-        class="px-2"
-        onclick={() => onRunAction("tool.lasso")}
-      >
-        <Lasso class="size-3.5" />
-        <Copy id="toolbar.tool_lasso" />
-      </Button>
-
-      <Button
-        variant={toolMode === "hand" ? "default" : "ghost"}
-        aria-pressed={toolMode === "hand"}
-        title="Hand / Pan (H)"
-        class="px-2"
-        onclick={() => onRunAction("tool.hand")}
-      >
-        <Hand class="size-3.5" />
-        <Copy id="toolbar.tool_hand" />
-      </Button>
-
-      <Button
-        variant={toolMode === "text" ? "default" : "ghost"}
-        aria-pressed={toolMode === "text"}
-        title="Text (T)"
-        class="px-2"
-        onclick={() => onRunAction("tool.text")}
-      >
-        <Type class="size-3.5" />
-        <Copy id="toolbar.tool_text" />
-      </Button>
-
-      <Button
-        variant={toolMode === "section" ? "default" : "ghost"}
-        aria-pressed={toolMode === "section"}
-        title="Section (Shift+S)"
-        class="px-2"
-        onclick={() => onRunAction("tool.section")}
-      >
-        <SquareDashed class="size-3.5" />
-        <Copy id="toolbar.tool_section" />
-      </Button>
-
-      <Button
-        variant={toolMode === "connector" ? "default" : "ghost"}
-        aria-pressed={toolMode === "connector"}
-        title="Connector (A)"
-        class="px-2"
-        onclick={() => onRunAction("tool.connector")}
-      >
-        <CornerDownRight class="size-3.5" />
-        <Copy id="toolbar.tool_connector" />
-      </Button>
-
-      <Button
-        variant={toolMode === "ink" ? "default" : "ghost"}
-        aria-pressed={toolMode === "ink"}
-        title="Ink (P)"
-        class="px-2"
-        onclick={() => onRunAction("tool.ink")}
-      >
-        <PenTool class="size-3.5" />
-        <Copy id="toolbar.tool_ink" />
-      </Button>
-
-      <Button
-        variant={toolMode === "eraser" ? "default" : "ghost"}
-        aria-pressed={toolMode === "eraser"}
-        title="Erase (E)"
-        class="px-2"
-        onclick={() => onRunAction("tool.eraser")}
-      >
-        <Eraser class="size-3.5" />
-        <Copy id="toolbar.tool_eraser" />
-      </Button>
-
-      <Separator />
-
-      <Button title="New Card (S)" class="px-2" onclick={() => onRunAction("board.create_card")}>
-        <Plus class="size-3.5" />
-        <Copy id="toolbar.add_card" />
-      </Button>
+      <CanvasToolButtons {toolMode} {onRunAction} />
 
       <Button disabled={!canUndo} title="Undo" size="icon" onclick={() => onRunAction("edit.undo")}>
         <Undo2 class="size-3.5" />

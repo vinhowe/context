@@ -60,10 +60,10 @@
 <div
   data-selection-bar
   data-text-inspector={p.textStyle ? "" : undefined}
-  class="pointer-events-none fixed inset-x-0 bottom-4 z-20 flex justify-center px-4"
+  class="pointer-events-none flex max-w-full justify-center"
   onmousedown={preventFocusLoss}
 >
-  <FloatingBar class="max-w-full overflow-x-auto">
+  <FloatingBar class="no-scrollbar max-w-full overflow-x-auto touch-pan-x">
     {#if p.textStyle}
       {#each FONTS as f (f.id)}
         <Button
