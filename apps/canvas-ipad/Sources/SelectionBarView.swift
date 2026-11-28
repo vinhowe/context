@@ -4,6 +4,7 @@ import SwiftUI
 /// Shows typography controls for cards/loose text, color/width for ink, and universal Duplicate/Z-order/Delete for any selection.
 struct SelectionBarView: View {
   let hasSelection: Bool
+  let selectedCount: Int
   let isEditing: Bool
   let canGroup: Bool
   let canUngroup: Bool
@@ -22,6 +23,7 @@ struct SelectionBarView: View {
   let onSetConnectorColor: (OklchColor) -> Void
   let onAdjustConnectorWidth: (Float) -> Void
   let onCycleConnectorCaps: () -> Void
+  let onEditConnectorLabel: () -> Void
   let onRunAction: (String) -> Void
 
   private let voices: [(id: String, label: String)] = [
@@ -69,7 +71,13 @@ struct SelectionBarView: View {
       }
 
       if !isEditing && hasSelection {
-        if textStyle != nil || inkStyle != nil || sectionStyle != nil || connectorStyle != nil {
+        if selectedCount >= 2 {
+          if textStyle != nil || inkStyle != nil || sectionStyle != nil || connectorStyle != nil {
+            Divider().frame(height: 18)
+          }
+          SelectionAlignControlsView(selectedCount: selectedCount, onRunAction: onRunAction)
+        }
+        if textStyle != nil || inkStyle != nil || sectionStyle != nil || connectorStyle != nil || selectedCount >= 2 {
           Divider().frame(height: 18)
         }
         universalActionsSection
@@ -258,6 +266,15 @@ struct SelectionBarView: View {
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
     .accessibilityLabel("Toggle connector arrows")
+
+    Button {
+      onEditConnectorLabel()
+    } label: {
+      Image(systemName: "tag")
+        .font(.body.weight(.medium))
+    }
+    .buttonStyle(ConcentricBarButtonStyle(active: false))
+    .accessibilityLabel("Edit Connector Label")
   }
 
   @ViewBuilder

@@ -93,6 +93,17 @@ struct CanvasVisibleSection: Codable, Equatable, Identifiable, Sendable {
   var id: String { node_id }
 }
 
+struct CanvasVisibleConnector: Codable, Equatable, Identifiable, Sendable {
+  let node_id: String
+  let label: String?
+  let mid_x: Double
+  let mid_y: Double
+  let color: OklchColor
+  let zoom: Double
+  let is_selected: Bool
+  var id: String { node_id }
+}
+
 struct CanvasContextAction: Codable, Equatable, Identifiable, Sendable {
   let id: String
   let copy_id: String
