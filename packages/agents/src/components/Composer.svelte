@@ -94,7 +94,7 @@
 </script>
 
 <div class="shrink-0 border-t" data-composer>
-  <div class="mx-auto flex w-full max-w-3xl flex-col gap-1.5 px-6 py-3">
+  <div class="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-1.5 px-4 py-2.5 sm:px-6 sm:py-3">
     {#if error}<p class="text-destructive">{error}</p>{/if}
     <Editor
       onready={(controls: EditorControls) => (editor = controls)}
@@ -109,7 +109,7 @@
       <span class="flex items-center gap-1 text-[0.6875rem] text-muted-foreground">
         <Kbd>Enter</Kbd><Text text={copy("agents.composer.newline_hint")} />
       </span>
-      <div class="flex items-center gap-1.5">
+      <div class="flex flex-wrap items-center gap-1.5">
         {#if alternate}
           <Button
             variant="outline"
@@ -119,9 +119,11 @@
             disabled={busy || disabled || empty}
             onclick={() => editor?.submitNow(true)}
           >
-            {#if alternate.kind === "queue"}<ListPlus />{:else}<CornerUpRight />{/if}<Text
-              text={alternate.label}
-            /><Kbd>Cmd+Shift+Enter</Kbd>
+            {#if alternate.kind === "queue"}<ListPlus />{:else}<CornerUpRight />{/if}<Text text={alternate.label} /><Kbd
+              class="hidden @[32rem]:inline-flex"
+            >
+              Cmd+Shift+Enter
+            </Kbd>
           </Button>
         {/if}
         <Button
@@ -134,15 +136,15 @@
           {#if busy}<LoaderCircle class="animate-spin" /><Text
               text={copy("agents.composer.sending")}
             />{:else if sendKind === "queue"}<ListPlus /><Text text={primaryLabel} /><Kbd
-              class="bg-primary-foreground/15 text-primary-foreground"
+              class="hidden bg-primary-foreground/15 text-primary-foreground @[32rem]:inline-flex"
             >
               Cmd+Enter
             </Kbd>{:else if sendKind === "steer"}<CornerUpRight /><Text text={primaryLabel} /><Kbd
-              class="bg-primary-foreground/15 text-primary-foreground"
+              class="hidden bg-primary-foreground/15 text-primary-foreground @[32rem]:inline-flex"
             >
               Cmd+Enter
             </Kbd>{:else}<CornerDownLeft /><Text text={primaryLabel} /><Kbd
-              class="bg-primary-foreground/15 text-primary-foreground"
+              class="hidden bg-primary-foreground/15 text-primary-foreground @[32rem]:inline-flex"
             >
               Cmd+Enter
             </Kbd>{/if}

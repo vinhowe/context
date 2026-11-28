@@ -22,11 +22,13 @@
     copyRows,
     cursor,
     active,
+    showBorder = true,
     verifyGroups = null,
     verifyExpanded = { staged: false, notDeployed: false },
     onToggleVerifyBucket,
     onRestartToUpdate,
     onListEl,
+    onSelectRow,
     onOpen,
   }: {
     tab: IssueTab;
@@ -34,11 +36,13 @@
     copyRows: readonly CopyDecision[];
     cursor: string | null;
     active: boolean;
+    showBorder?: boolean | undefined;
     verifyGroups?: VerifyGroups | null | undefined;
     verifyExpanded?: VerifyBucketExpanded | undefined;
     onToggleVerifyBucket?: ((bucket: "staged" | "notDeployed") => void) | undefined;
     onRestartToUpdate?: (() => void) | undefined;
     onListEl: (el: HTMLElement | undefined) => void;
+    onSelectRow?: (() => void) | undefined;
     onOpen: (issue: Issue) => void;
   } = $props();
 
@@ -61,7 +65,7 @@
   }
 </script>
 
-<div class="min-h-0 overflow-y-auto border-r" bind:this={listEl}>
+<div class={cn("min-h-0 min-w-0 overflow-y-auto", showBorder && "border-r")} bind:this={listEl}>
   {#if tab === "copy"}
     {#each copyRows as item (item.copyId)}
       {@const key = `copy:${item.copyId}`}
@@ -70,13 +74,16 @@
         data-nav-id={key}
         data-cursor={key === cursor || undefined}
         tabindex={-1}
-        onclick={() => nav.point("issues", key)}
+        onclick={() => {
+          nav.point("issues", key);
+          onSelectRow?.();
+        }}
         class={cn(
-          "flex w-full flex-col gap-0.5 border-b border-l-2 border-l-transparent px-3 py-2 text-left text-xs hover:bg-accent/50",
+          "flex w-full min-w-0 flex-col items-stretch gap-0.5 border-b border-l-2 border-l-transparent px-3 py-2 text-left text-xs hover:bg-accent/50",
           key === cursor && (active ? "border-l-primary bg-accent/80" : "border-l-muted-foreground/40 bg-accent/40"),
         )}
       >
-        <div class="flex items-center gap-1.5">
+        <div class="flex w-full min-w-0 items-center gap-1.5">
           <span class="truncate font-mono text-[0.6875rem] text-muted-foreground">{item.copyId}</span>
           <span
             class={cn(
@@ -89,7 +96,7 @@
             {item.status}
           </span>
         </div>
-        <span class="truncate text-foreground">{item.template ?? "(variants)"}</span>
+        <span class="w-full truncate text-foreground">{item.template ?? "(variants)"}</span>
       </button>
     {:else}
       <p class="px-3 py-4 text-xs text-muted-foreground">No copy decisions yet.</p>
@@ -105,7 +112,7 @@
           <span class="ml-auto font-mono text-muted-foreground tabular-nums">{verifyGroups.live.length}</span>
         </div>
         {#each verifyGroups.live as item (item.id)}
-          <IssueListRow {item} {cursor} {active} showVerifyDot={false} {onOpen} />
+          <IssueListRow {item} {cursor} {active} showVerifyDot={false} onSelect={onSelectRow} {onOpen} />
         {/each}
       {:else}
         <p class="border-b px-3 py-3 text-xs text-muted-foreground">Nothing live to verify in this build.</p>
@@ -142,7 +149,7 @@
         </div>
         {#if verifyExpanded.staged}
           {#each verifyGroups.staged as item (item.id)}
-            <IssueListRow {item} {cursor} {active} muted showVerifyDot={false} {onOpen} />
+            <IssueListRow {item} {cursor} {active} muted showVerifyDot={false} onSelect={onSelectRow} {onOpen} />
           {/each}
         {/if}
       </div>
@@ -164,14 +171,14 @@
         </button>
         {#if verifyExpanded.notDeployed}
           {#each verifyGroups.notDeployed as item (item.id)}
-            <IssueListRow {item} {cursor} {active} muted showVerifyDot={false} {onOpen} />
+            <IssueListRow {item} {cursor} {active} muted showVerifyDot={false} onSelect={onSelectRow} {onOpen} />
           {/each}
         {/if}
       </div>
     {/if}
   {:else}
     {#each issueRows as item (item.id)}
-      <IssueListRow {item} {cursor} {active} {onOpen} />
+      <IssueListRow {item} {cursor} {active} onSelect={onSelectRow} {onOpen} />
     {:else}
       <p class="px-3 py-4 text-xs text-muted-foreground">Nothing in {TAB_LABELS[tab].toLowerCase()}.</p>
     {/each}

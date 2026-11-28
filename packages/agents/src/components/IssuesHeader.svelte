@@ -10,6 +10,7 @@
   import { cn } from "../lib/utils";
   import { groupVerifyIssues, verifyTabTooltip } from "../lib/verify-groups";
   import AppIcon from "./AppIcon.svelte";
+  import MainTopbar from "./MainTopbar.svelte";
 
   const {
     tab,
@@ -32,8 +33,8 @@
   const verifyTooltip = $derived(verifyTabTooltip(groupVerifyIssues(issuesStore.verify, issuesStore.verifyStatuses)));
 </script>
 
-<header class="drag-region flex h-(--topbar-height) shrink-0 items-center justify-between gap-2 border-b px-4">
-  <div data-no-drag class="flex min-w-0 items-center gap-1 overflow-x-auto">
+<MainTopbar class="justify-between">
+  <div data-no-drag class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
     {#each ISSUE_TABS as item (item)}
       {@const count = issuesStore.countForTab(item)}
       <button
@@ -81,17 +82,17 @@
       {#if issuesStore.connection !== "live"}{issuesStore.connection}{/if}
     </span>
     <Button variant="outline" size="sm" tabindex={-1} onclick={onNew}>
-      <Plus /> New <Kbd>n</Kbd>
+      <Plus /> New <Kbd class="hidden @[32rem]:inline-flex">n</Kbd>
     </Button>
   </div>
-</header>
+</MainTopbar>
 
 {#if tab !== "copy"}
   <div
     role="toolbar"
     aria-label="Filter by sub-service"
     data-app-filter-bar="true"
-    class="flex shrink-0 items-center gap-1 overflow-x-auto border-b bg-muted/20 px-4 py-1"
+    class="flex shrink-0 flex-wrap items-center gap-1 border-b bg-muted/20 px-3 py-1 sm:px-4"
   >
     <button
       type="button"

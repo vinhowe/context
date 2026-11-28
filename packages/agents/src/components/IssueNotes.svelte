@@ -88,7 +88,7 @@
           {/if}
           <span class="ml-auto">{shortTime(note.at)}</span>
         </div>
-        <p class="whitespace-pre-wrap text-foreground">{note.text}</p>
+        <p class="wrap-break-word whitespace-pre-wrap text-foreground">{note.text}</p>
       </div>
     {/each}
   </section>

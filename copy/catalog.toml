@@ -709,6 +709,10 @@ status = "draft"
 streaming = "Thinking…"
 done = "Thinking"
 
+[entries."agents.issues.back_to_list"]
+status = "draft"
+template = "Back to list"
+
 [entries."agents.keys.activate"]
 status = "draft"
 template = "Choose the option, or write the answer"
@@ -852,6 +856,10 @@ template = "Up"
 [entries."agents.keys.approveIssue"]
 status = "draft"
 template = "Approve and close issue (or approve copy)"
+
+[entries."agents.keys.backToList"]
+status = "draft"
+template = "Back to issue list"
 
 [entries."agents.keys.blockIssue"]
 status = "draft"
@@ -1140,6 +1148,18 @@ template = "Rename thread"
 [entries."agents.sidebar.renamed"]
 status = "draft"
 template = "Renamed to “{title}”"
+
+[entries."agents.sidebar.toggle"]
+status = "draft"
+template = "Toggle sidebar"
+
+[entries."agents.sidebar.collapse"]
+status = "draft"
+template = "Hide sidebar (⌘B)"
+
+[entries."agents.sidebar.expand"]
+status = "draft"
+template = "Show sidebar (⌘B)"
 
 [entries."agents.ssh.connect_failed"]
 status = "draft"
