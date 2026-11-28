@@ -43,10 +43,10 @@ body {
   font-family: var(--font-sans);
 }
 
-/* Prose font (Source Serif Pro, x-height matched to DM Sans in @context/ui-theme). */
+/* Prose font (Source Serif Pro, x-height matched to DM Sans's 0.504 in @context/ui-theme). */
 @utility font-body {
   font-family: var(--font-prose);
-  font-size-adjust: 0.517;
+  font-size-adjust: 0.504;
 }
 
 /* Input placeholder styled as draft copy (metric-matched Comic Relief) when its catalog entry is still draft. */

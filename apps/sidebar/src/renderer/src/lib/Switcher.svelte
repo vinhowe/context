@@ -193,7 +193,7 @@
       {onkeydown}
       placeholder={picker.prompt ? copyPlainRef(picker.prompt) : ""}
       spellcheck="false"
-      class="border-b border-border bg-transparent px-2 py-1.5 text-xs/relaxed text-foreground outline-none placeholder:text-muted-foreground {draftPlaceholder(
+      class="border-b border-border bg-transparent px-2 py-1.5 text-[13px]/relaxed text-foreground outline-none placeholder:text-muted-foreground {draftPlaceholder(
         picker.prompt?.copy,
       )}"
     />

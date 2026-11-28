@@ -51,7 +51,7 @@
   bind:this={ui.root}
   tabindex="-1"
   style:padding-top={ui.inset ? `${String(ui.inset)}px` : undefined}
-  class="relative flex h-screen min-w-0 flex-col bg-sidebar text-xs/relaxed text-sidebar-foreground outline-none select-none
+  class="relative flex h-screen min-w-0 flex-col bg-sidebar text-[13px]/relaxed text-sidebar-foreground outline-none select-none
   {ui.status?.side === 'left' ? 'border-r' : 'border-l'} border-sidebar-border"
 >
   <!-- The panes (panes.svelte.ts), the one with the keyboard among them: stacked in the strip, or

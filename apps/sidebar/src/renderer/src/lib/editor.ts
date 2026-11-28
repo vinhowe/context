@@ -83,7 +83,7 @@ function defineEx(): void {
 }
 
 const theme = EditorView.theme({
-  "&": { color: "var(--color-foreground)", backgroundColor: "transparent", fontSize: "12px" },
+  "&": { color: "var(--color-foreground)", backgroundColor: "transparent", fontSize: "13px" },
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": { lineHeight: "1.625", overflow: "auto" },
   ".cm-content": { padding: "0", caretColor: "var(--color-foreground)" },
@@ -109,7 +109,7 @@ const theme = EditorView.theme({
     background: "color-mix(in oklab, var(--color-ring) 35%, transparent) !important",
   },
   // vim's own ex/command panel, styled to sit in the column
-  ".cm-panels": { backgroundColor: "transparent", color: "var(--color-muted-foreground)", fontSize: "12px" },
+  ".cm-panels": { backgroundColor: "transparent", color: "var(--color-muted-foreground)", fontSize: "13px" },
   ".cm-panels-bottom": { borderTop: "1px solid var(--color-border)" },
   ".cm-vim-panel input": { color: "var(--color-foreground)", fontFamily: "inherit" },
 });
@@ -211,7 +211,7 @@ export interface EditorOptions {
 
 /** What's typed: what you write in the prose font (DM Sans-matched Source Serif); a command or a filter, DM Sans. */
 const bodyFont = EditorView.theme({
-  ".cm-scroller": { fontFamily: "var(--font-prose)", fontSizeAdjust: "0.517" },
+  ".cm-scroller": { fontFamily: "var(--font-prose)", fontSizeAdjust: "0.504" },
 });
 const plainFont = EditorView.theme({ ".cm-scroller": { fontFamily: "var(--font-sans)" } });
 

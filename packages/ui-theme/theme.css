@@ -75,10 +75,10 @@
   --radius-xl: var(--radius-popover);
 }
 
-/* Serif prose x-height matched to DM Sans (0.517) so inline prose & sans chrome read as one size. */
+/* Serif prose x-height matched to DM Sans Variable's measured ex-height (0.504) so prose & sans read as one size. */
 @utility font-prose {
   font-family: var(--font-prose);
-  font-size-adjust: 0.517;
+  font-size-adjust: 0.504;
 }
 
 .copy-draft {
