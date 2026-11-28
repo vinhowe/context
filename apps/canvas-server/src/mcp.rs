@@ -1,4 +1,5 @@
-use crate::share::constant_time_eq;
+use crate::share::{constant_time_eq, is_valid_board_id};
+use crate::store::BoardListFilter;
 use crate::{AppEnv, AppState};
 use axum::Json;
 use axum::extract::State;
@@ -94,7 +95,7 @@ async fn handle_tool_call(id: Value, params: &Value, state: &Arc<AppState>) -> J
 
     let result = match name {
         "canvas_list_boards" => {
-            let boards = state.hub.list_boards().await;
+            let boards = state.hub.list_boards(&BoardListFilter::default()).await;
             Ok(json!({ "boards": boards }))
         }
         "canvas_get_semantic_tree" => call_semantic_tree(&args, state).await,
@@ -125,13 +126,23 @@ async fn handle_tool_call(id: Value, params: &Value, state: &Arc<AppState>) -> J
     }
 }
 
+async fn resolve_mcp_board_id(args: &Value, state: &AppState) -> Result<BoardId, String> {
+    let raw = args
+        .get("board_id")
+        .and_then(Value::as_str)
+        .unwrap_or(state.default_board_id.0.as_str());
+    if !is_valid_board_id(raw) {
+        return Err("invalid board_id".to_owned());
+    }
+    let board_id = BoardId(raw.to_owned());
+    if state.hub.is_deleted(&board_id).await {
+        return Err("board deleted".to_owned());
+    }
+    Ok(board_id)
+}
+
 async fn call_semantic_tree(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let board_id = BoardId(
-        args.get("board_id")
-            .and_then(Value::as_str)
-            .unwrap_or("home")
-            .to_owned(),
-    );
+    let board_id = resolve_mcp_board_id(args, state).await?;
     let (server_seq, tree) = state.hub.semantic_tree(&board_id).await;
     Ok(json!({
         "board_id": board_id.0,
@@ -142,12 +153,7 @@ async fn call_semantic_tree(args: &Value, state: &Arc<AppState>) -> Result<Value
 }
 
 async fn call_dispatch_command(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let board_id = BoardId(
-        args.get("board_id")
-            .and_then(Value::as_str)
-            .unwrap_or("home")
-            .to_owned(),
-    );
+    let board_id = resolve_mcp_board_id(args, state).await?;
     let cmd_val = args
         .get("command")
         .ok_or_else(|| "missing `command` argument".to_owned())?;
@@ -162,12 +168,7 @@ async fn call_dispatch_command(args: &Value, state: &Arc<AppState>) -> Result<Va
 }
 
 async fn call_edit_card_text(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let board_id = BoardId(
-        args.get("board_id")
-            .and_then(Value::as_str)
-            .unwrap_or("home")
-            .to_owned(),
-    );
+    let board_id = resolve_mcp_board_id(args, state).await?;
     let node_id = args
         .get("node_id")
         .and_then(Value::as_str)
@@ -212,12 +213,7 @@ async fn call_edit_card_text(args: &Value, state: &Arc<AppState>) -> Result<Valu
 }
 
 async fn call_undo_agent_turn(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let board_id = BoardId(
-        args.get("board_id")
-            .and_then(Value::as_str)
-            .unwrap_or("home")
-            .to_owned(),
-    );
+    let board_id = resolve_mcp_board_id(args, state).await?;
     let turn = args
         .get("agent_turn")
         .and_then(Value::as_str)

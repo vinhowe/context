@@ -12,6 +12,7 @@ use axum::response::{IntoResponse, Response};
 use canvas_schema::{BoardId, ClientId, SyncClientMsg, SyncServerMsg};
 use canvas_sync::PushOutcome;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::{broadcast, mpsc};
@@ -21,6 +22,7 @@ const DIRECT_CHANNEL_CAPACITY: usize = 64;
 const PING_INTERVAL_SECS: u64 = 30;
 const CLOSE_CODE_EXPIRED: u16 = 4001;
 const CLOSE_CODE_REVOKED: u16 = 4003;
+const CLOSE_CODE_BOARD_DELETED: u16 = 4004;
 
 /// Per-connection authorization & lifecycle policy (owner vs Cloudflare Worker guest).
 #[derive(Debug, Clone)]
@@ -207,13 +209,21 @@ impl SocketSession {
         self.room.broadcast_presence().await;
     }
 
-    fn matches_revoke(&self, event: &RevokeEvent) -> bool {
-        if !self.policy.is_guest {
-            return false;
-        }
+    fn revoke_close_frame(&self, event: &RevokeEvent) -> Option<(u16, &'static str)> {
         match event {
-            RevokeEvent::Jti(jti) => self.policy.share_jti.as_deref() == Some(jti.as_str()),
-            RevokeEvent::Board(board_id) => board_id == &self.board_id,
+            RevokeEvent::BoardDeleted(board_id) if board_id == &self.board_id => {
+                Some((CLOSE_CODE_BOARD_DELETED, "board deleted"))
+            }
+            RevokeEvent::Jti(jti)
+                if self.policy.is_guest
+                    && self.policy.share_jti.as_deref() == Some(jti.as_str()) =>
+            {
+                Some((CLOSE_CODE_REVOKED, "share link revoked"))
+            }
+            RevokeEvent::Board(board_id) if self.policy.is_guest && board_id == &self.board_id => {
+                Some((CLOSE_CODE_REVOKED, "share link revoked"))
+            }
+            _ => None,
         }
     }
 
@@ -305,8 +315,14 @@ pub async fn board_ws_handler(
     Path(board_id): Path<String>,
     ws: WebSocketUpgrade,
     State(state): State<Arc<AppState>>,
-) -> impl IntoResponse {
+) -> Response {
+    if !is_valid_board_id(&board_id) {
+        return (StatusCode::BAD_REQUEST, "invalid board_id").into_response();
+    }
     let board = BoardId(board_id);
+    if state.hub.is_deleted(&board).await {
+        return (StatusCode::NOT_FOUND, "board deleted").into_response();
+    }
     ws.on_upgrade(move |socket| handle_socket(socket, board, state, SocketPolicy::owner()))
 }
 
@@ -328,6 +344,9 @@ pub async fn guest_ws_handler(
         Err(status) => return status.into_response(),
     };
     let board = BoardId(board_id);
+    if state.hub.is_deleted(&board).await || !state.store.board_exists(&board) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
     ws.on_upgrade(move |socket| handle_socket(socket, board, state, policy))
 }
 
@@ -337,9 +356,13 @@ async fn handle_socket(
     state: Arc<AppState>,
     policy: SocketPolicy,
 ) {
-    let room = state.hub.room(&board_id).await;
-    let mut bcast_rx = room.tx.subscribe();
     let mut revoke_rx = state.hub.subscribe_revocations();
+    let room = state.hub.room(&board_id).await;
+    if state.hub.is_deleted(&board_id).await || room.deleted.load(Ordering::Acquire) {
+        send_close_frame(&mut socket, CLOSE_CODE_BOARD_DELETED, "board deleted").await;
+        return;
+    }
+    let mut bcast_rx = room.tx.subscribe();
     let (direct_tx, mut direct_rx) = mpsc::channel::<String>(DIRECT_CHANNEL_CAPACITY);
     let mut ping_interval = tokio::time::interval(Duration::from_secs(PING_INTERVAL_SECS));
     ping_interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
@@ -450,11 +473,14 @@ async fn handle_revoke(
     res: Result<RevokeEvent, RecvError>,
 ) -> bool {
     match res {
-        Ok(event) if session.matches_revoke(&event) => {
-            send_close_frame(socket, CLOSE_CODE_REVOKED, "share link revoked").await;
-            false
+        Ok(event) => {
+            if let Some((code, reason)) = session.revoke_close_frame(&event) {
+                send_close_frame(socket, code, reason).await;
+                return false;
+            }
+            true
         }
-        Ok(_) | Err(RecvError::Lagged(_)) => true,
+        Err(RecvError::Lagged(_)) => true,
         Err(RecvError::Closed) => false,
     }
 }

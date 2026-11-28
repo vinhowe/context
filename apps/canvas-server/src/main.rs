@@ -2,6 +2,7 @@
 //! Enforces strict Dev/Prod data isolation via `CANVAS_ENV`, WAL-mode `SQLite` persistence,
 //! live WebSocket board sync + presence, and a Streamable HTTP MCP endpoint for AI peers.
 
+mod api;
 mod hub;
 mod mcp;
 mod share;
@@ -10,7 +11,7 @@ mod ws;
 
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use axum::routing::{get, post};
+use axum::routing::{get, patch, post};
 use axum::{Json, Router};
 use canvas_schema::{BoardId, ToolPreferences};
 use hub::BoardHub;
@@ -19,7 +20,7 @@ use share::{MIN_SECRET_LEN, ShareConfig};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
-use store::{BoardStore, BoardSummary};
+use store::{BoardListFilter, BoardStore};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -56,11 +57,6 @@ struct HealthResponse {
     data_dir: String,
     active_peers: usize,
     boards: usize,
-}
-
-#[derive(Debug, Serialize)]
-struct BoardsResponse {
-    boards: Vec<BoardSummary>,
 }
 
 fn env_non_empty(key: &str) -> Option<String> {
@@ -124,7 +120,11 @@ fn load_config() -> Result<ServerConfig, String> {
 }
 
 async fn health(State(state): State<Arc<AppState>>) -> Json<HealthResponse> {
-    let boards = state.hub.list_boards().await.len();
+    let boards = state
+        .hub
+        .list_boards(&BoardListFilter::default())
+        .await
+        .len();
     let active_peers = state.hub.active_peer_count().await;
     Json(HealthResponse {
         ok: true,
@@ -134,11 +134,6 @@ async fn health(State(state): State<Arc<AppState>>) -> Json<HealthResponse> {
         active_peers,
         boards,
     })
-}
-
-async fn list_boards(State(state): State<Arc<AppState>>) -> Json<BoardsResponse> {
-    let boards = state.hub.list_boards().await;
-    Json(BoardsResponse { boards })
 }
 
 fn resolve_prefs_user(headers: &HeaderMap) -> Option<String> {
@@ -184,11 +179,29 @@ async fn put_user_prefs(
     (StatusCode::OK, Json(prefs))
 }
 
-/// Owner-only router (Tailscale loopback): full board/prefs/share/MCP APIs.
+/// Owner-only router (Tailscale loopback): full workspace, board, folder, search, prefs, share, and MCP APIs.
 pub fn build_router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/health", get(health))
-        .route("/api/boards", get(list_boards))
+        .route(
+            "/api/boards",
+            get(api::list_boards_handler).post(api::create_board_handler),
+        )
+        .route(
+            "/api/boards/{id}",
+            get(api::get_board_handler)
+                .patch(api::update_board_handler)
+                .delete(api::delete_board_handler),
+        )
+        .route(
+            "/api/folders",
+            get(api::list_folders_handler).post(api::create_folder_handler),
+        )
+        .route(
+            "/api/folders/{id}",
+            patch(api::update_folder_handler).delete(api::delete_folder_handler),
+        )
+        .route("/api/search", get(api::search_handler))
         .route("/api/prefs", get(get_user_prefs).put(put_user_prefs))
         .route(
             "/api/share",
@@ -215,7 +228,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let store = Arc::new(BoardStore::open(&db_path)?);
     let hub = BoardHub::new(Arc::clone(&store));
     let default_board_id = BoardId("home".to_owned());
-    let _ = hub.room(&default_board_id).await;
+    hub.bootstrap_default_board(&default_board_id).await?;
 
     let http_client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(8))
@@ -557,19 +570,461 @@ mod tests {
             let _ = axum::serve(listener, build_guest_router(state)).await;
         });
 
-        for path in ["/health", "/mcp", "/api/boards", "/api/prefs", "/api/share"] {
-            let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
-            let req =
-                format!("GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
-            stream.write_all(req.as_bytes()).await.unwrap();
-            let mut buf = Vec::new();
-            stream.read_to_end(&mut buf).await.unwrap();
-            let resp = String::from_utf8_lossy(&buf);
-            assert!(
-                resp.starts_with("HTTP/1.1 404"),
-                "expected 404 on guest router for {path}, got: {resp}"
-            );
+        for path in [
+            "/health",
+            "/mcp",
+            "/api/boards",
+            "/api/boards/",
+            "/api/boards/home",
+            "/api/folders",
+            "/api/folders/",
+            "/api/folders/f1",
+            "/api/search",
+            "/api/search/",
+            "/api/search?q=test",
+            "/api/prefs",
+            "/api/share",
+        ] {
+            for method in ["GET", "POST", "PATCH", "DELETE"] {
+                let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+                let req = format!(
+                    "{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+                );
+                stream.write_all(req.as_bytes()).await.unwrap();
+                let mut buf = Vec::new();
+                stream.read_to_end(&mut buf).await.unwrap();
+                let resp = String::from_utf8_lossy(&buf);
+                assert!(
+                    resp.starts_with("HTTP/1.1 404"),
+                    "expected 404 on guest router for {method} {path}, got: {resp}"
+                );
+            }
         }
+
+        server_task.abort();
+    }
+
+    fn make_test_state(with_signing_key: bool) -> Arc<AppState> {
+        let store = Arc::new(BoardStore::open_in_memory().unwrap());
+        let hub = BoardHub::new(Arc::clone(&store));
+        Arc::new(AppState {
+            config: ServerConfig {
+                env: AppEnv::Dev,
+                addr: SocketAddr::from(([127, 0, 0, 1], 0)),
+                guest_addr: None,
+                origin_secret: Some("origin-secret-at-least-32-bytes-long!".to_owned()),
+                data_dir: PathBuf::from(".local/test"),
+                agent_token: None,
+                share: ShareConfig {
+                    share_origin: "https://share.example.test".to_owned(),
+                    active_kid: "k1".to_owned(),
+                    signing_key_b64: with_signing_key
+                        .then(|| "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8".to_owned()),
+                    kv_account_id: None,
+                    kv_namespace_id: None,
+                    kv_api_token: None,
+                },
+            },
+            default_board_id: BoardId("home".to_owned()),
+            store,
+            hub,
+            http_client: reqwest::Client::new(),
+        })
+    }
+
+    async fn spawn_owner(state: Arc<AppState>) -> (SocketAddr, tokio::task::JoinHandle<()>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let handle = tokio::spawn(async move {
+            let _ = axum::serve(listener, build_router(state)).await;
+        });
+        (addr, handle)
+    }
+
+    async fn call_json(
+        client: &reqwest::Client,
+        method: reqwest::Method,
+        url: &str,
+        body: Option<serde_json::Value>,
+    ) -> (StatusCode, serde_json::Value) {
+        let mut req = client.request(method, url);
+        if let Some(payload) = body {
+            req = req
+                .header("content-type", "application/json")
+                .body(serde_json::to_vec(&payload).unwrap());
+        }
+        let resp = req.send().await.unwrap();
+        let status = resp.status();
+        let bytes = resp.bytes().await.unwrap();
+        let val = serde_json::from_slice(&bytes).unwrap();
+        (status, val)
+    }
+
+    #[tokio::test]
+    async fn folder_crud_and_cycle_rejection_http_roundtrip() {
+        let state = make_test_state(false);
+        let (addr, server_task) = spawn_owner(state).await;
+        let base = format!("http://{addr}");
+        let client = reqwest::Client::new();
+
+        let (st, f1) = call_json(
+            &client,
+            reqwest::Method::POST,
+            &format!("{base}/api/folders"),
+            Some(serde_json::json!({ "id": "f1", "name": "Work", "sort_order": 1 })),
+        )
+        .await;
+        assert_eq!(st, StatusCode::CREATED);
+        assert_eq!(f1["folder"]["id"], "f1");
+
+        let (st, f2) = call_json(
+            &client,
+            reqwest::Method::POST,
+            &format!("{base}/api/folders"),
+            Some(serde_json::json!({ "id": "f2", "name": "Sub", "parent_folder_id": "f1" })),
+        )
+        .await;
+        assert_eq!(st, StatusCode::CREATED);
+        assert_eq!(f2["folder"]["parent_folder_id"], "f1");
+
+        let (st, _) = call_json(
+            &client,
+            reqwest::Method::PATCH,
+            &format!("{base}/api/folders/f1"),
+            Some(serde_json::json!({ "parent_folder_id": "f2" })),
+        )
+        .await;
+        assert_eq!(st, StatusCode::BAD_REQUEST);
+
+        let (st, list) = call_json(
+            &client,
+            reqwest::Method::GET,
+            &format!("{base}/api/folders"),
+            None,
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(list["folders"].as_array().unwrap().len(), 2);
+
+        let (st, _) = call_json(
+            &client,
+            reqwest::Method::DELETE,
+            &format!("{base}/api/folders/f1"),
+            None,
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK);
+        server_task.abort();
+    }
+
+    #[tokio::test]
+    async fn board_crud_move_and_null_parent_http_roundtrip() {
+        let state = make_test_state(false);
+        let (addr, server_task) = spawn_owner(state).await;
+        let base = format!("http://{addr}");
+        let client = reqwest::Client::new();
+
+        let _ = call_json(
+            &client,
+            reqwest::Method::POST,
+            &format!("{base}/api/folders"),
+            Some(serde_json::json!({ "id": "f2", "name": "Sub" })),
+        )
+        .await;
+        let (st, b) = call_json(
+            &client,
+            reqwest::Method::POST,
+            &format!("{base}/api/boards"),
+            Some(serde_json::json!({
+                "id": "b1", "title": "Spec", "parent_folder_id": "f2", "tags": ["m1"]
+            })),
+        )
+        .await;
+        assert_eq!(st, StatusCode::CREATED);
+        assert_eq!(b["board"]["parent_folder_id"], "f2");
+
+        let (st, _) = call_json(
+            &client,
+            reqwest::Method::POST,
+            &format!("{base}/api/boards"),
+            Some(serde_json::json!({ "id": "b1", "title": "Dup" })),
+        )
+        .await;
+        assert_eq!(st, StatusCode::CONFLICT);
+        let (st, _) = call_json(
+            &client,
+            reqwest::Method::POST,
+            &format!("{base}/api/boards"),
+            Some(serde_json::json!({ "title": "Bad", "parent_folder_id": "missing" })),
+        )
+        .await;
+        assert_eq!(st, StatusCode::NOT_FOUND);
+
+        let (st, patched) = call_json(
+            &client,
+            reqwest::Method::PATCH,
+            &format!("{base}/api/boards/b1"),
+            Some(serde_json::json!({ "title": "Spec v2" })),
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(patched["board"]["parent_folder_id"], "f2");
+
+        let (st, unfiled) = call_json(
+            &client,
+            reqwest::Method::PATCH,
+            &format!("{base}/api/boards/b1"),
+            Some(serde_json::json!({ "parent_folder_id": null })),
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(
+            unfiled["board"]["parent_folder_id"],
+            serde_json::Value::Null
+        );
+        server_task.abort();
+    }
+
+    async fn seed_physics_card(hub: &BoardHub, board_id: &str) {
+        let node = Node {
+            id: NodeId("c1".to_owned()),
+            parent: None,
+            bounds: Rect::new(0.0, 0.0, 200.0, 120.0),
+            rotation_rad: 0.0,
+            z_order: "a0".to_owned(),
+            kind: NodeKind::Card {
+                text_key: "k1".to_owned(),
+                fill: Oklch::new(0.9, 0.02, 0.0, 1.0),
+                style: canvas_schema::CardStyle::default(),
+            },
+            extra: BTreeMap::new(),
+        };
+        let bid = BoardId(board_id.to_owned());
+        hub.dispatch_agent_command(
+            &bid,
+            &Command::CreateNode {
+                node,
+                agent_turn: None,
+            },
+        )
+        .await
+        .unwrap();
+        hub.edit_agent_card_text(
+            &bid,
+            "c1",
+            &canvas_sync::Utf16Splice {
+                utf16_start: 0,
+                utf16_delete_len: 0,
+                insert_text: "Hamiltonian energy conservation".to_owned(),
+            },
+            None,
+        )
+        .await
+        .unwrap();
+        hub.refresh_fts(&bid).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn fts5_indexes_commits_snapshots_and_search_http_roundtrip() {
+        let state = make_test_state(false);
+        state
+            .hub
+            .bootstrap_default_board(&state.default_board_id)
+            .await
+            .unwrap();
+        let (addr, server_task) = spawn_owner(Arc::clone(&state)).await;
+        let base = format!("http://{addr}");
+        let client = reqwest::Client::new();
+
+        let (st, created) = call_json(
+            &client,
+            reqwest::Method::POST,
+            &format!("{base}/api/boards"),
+            Some(serde_json::json!({ "title": "Physics Notes", "tags": ["relativity"] })),
+        )
+        .await;
+        assert_eq!(st, StatusCode::CREATED);
+        let board_id = created["board"]["id"].as_str().unwrap().to_owned();
+        seed_physics_card(&state.hub, &board_id).await;
+
+        let (st, res) = call_json(
+            &client,
+            reqwest::Method::GET,
+            &format!("{base}/api/search?q=Hamiltonian"),
+            None,
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(res["results"][0]["board_id"], board_id);
+
+        let (st, _) = call_json(
+            &client,
+            reqwest::Method::GET,
+            &format!("{base}/api/search?q=%24E%3Dmc%5E2%24"),
+            None,
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK);
+
+        let _ = call_json(
+            &client,
+            reqwest::Method::PATCH,
+            &format!("{base}/api/boards/{board_id}"),
+            Some(serde_json::json!({ "archived": true })),
+        )
+        .await;
+        let (_, active) = call_json(
+            &client,
+            reqwest::Method::GET,
+            &format!("{base}/api/search?q=Hamiltonian"),
+            None,
+        )
+        .await;
+        assert!(active["results"].as_array().unwrap().is_empty());
+        let (_, all) = call_json(
+            &client,
+            reqwest::Method::GET,
+            &format!("{base}/api/search?q=Hamiltonian&include_archived=true"),
+            None,
+        )
+        .await;
+        assert_eq!(all["results"].as_array().unwrap().len(), 1);
+        server_task.abort();
+    }
+
+    async fn connect_owner_ws(addr: SocketAddr, board: &str) -> tokio::net::TcpStream {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let mut ws_stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+        let req = format!(
+            "GET /ws/board/{board} HTTP/1.1\r\n\
+             Host: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\
+             Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n"
+        );
+        ws_stream.write_all(req.as_bytes()).await.unwrap();
+        let mut hdr_buf = [0_u8; 512];
+        let n = ws_stream.read(&mut hdr_buf).await.unwrap();
+        let hdr_text = String::from_utf8_lossy(hdr_buf.get(..n).unwrap_or_default());
+        assert!(hdr_text.starts_with("HTTP/1.1 101"));
+        ws_stream
+    }
+
+    #[tokio::test]
+    async fn delete_board_evicts_ws_revokes_shares_and_blocks_resurrection() {
+        use tokio::io::AsyncReadExt;
+        let state = make_test_state(true);
+        let (addr, server_task) = spawn_owner(Arc::clone(&state)).await;
+        let base = format!("http://{addr}");
+        let client = reqwest::Client::new();
+
+        let (st, _) = call_json(
+            &client,
+            reqwest::Method::POST,
+            &format!("{base}/api/boards"),
+            Some(serde_json::json!({ "id": "b-del", "title": "Ephemeral" })),
+        )
+        .await;
+        assert_eq!(st, StatusCode::CREATED);
+        let (_, share_res) = call_json(
+            &client,
+            reqwest::Method::POST,
+            &format!("{base}/api/share"),
+            Some(serde_json::json!({ "board_id": "b-del", "role": "view" })),
+        )
+        .await;
+        let jti = share_res["jti"].as_str().unwrap().to_owned();
+        let mut ws_stream = connect_owner_ws(addr, "b-del").await;
+
+        let (st, del_body) = call_json(
+            &client,
+            reqwest::Method::DELETE,
+            &format!("{base}/api/boards/b-del"),
+            None,
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(del_body["ok"], true);
+        assert!(state.store.is_share_revoked(&jti));
+
+        let mut frame_buf = [0_u8; 64];
+        let fn_len = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            ws_stream.read(&mut frame_buf),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert!(fn_len >= 4);
+        assert_eq!(frame_buf[0], 0x88);
+        assert_eq!(u16::from_be_bytes([frame_buf[2], frame_buf[3]]), 4004);
+
+        let reconnect = client
+            .get(format!("{base}/ws/board/b-del"))
+            .header("upgrade", "websocket")
+            .header("connection", "Upgrade")
+            .header("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==")
+            .header("sec-websocket-version", "13")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(reconnect.status(), StatusCode::NOT_FOUND);
+        assert!(
+            state
+                .hub
+                .undo_agent_turn(&BoardId("b-del".to_owned()), &AgentTurnId("t1".to_owned()))
+                .await
+                .is_err()
+        );
+        assert!(!state.store.board_exists(&BoardId("b-del".to_owned())));
+        server_task.abort();
+    }
+
+    #[tokio::test]
+    async fn guest_ws_accepts_existing_board_and_rejects_missing_board() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let state = make_test_state(false);
+        state
+            .hub
+            .bootstrap_default_board(&state.default_board_id)
+            .await
+            .unwrap();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server_task = tokio::spawn(async move {
+            let _ = axum::serve(listener, build_guest_router(state)).await;
+        });
+
+        let send_guest_ws = |board: &str| {
+            let req = format!(
+                "GET /ws/board/{board} HTTP/1.1\r\n\
+                 Host: localhost\r\n\
+                 Upgrade: websocket\r\n\
+                 Connection: Upgrade\r\n\
+                 Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\
+                 Sec-WebSocket-Version: 13\r\n\
+                 x-canvas-origin-secret: origin-secret-at-least-32-bytes-long!\r\n\
+                 x-canvas-guest: 1\r\n\
+                 x-canvas-board-id: {board}\r\n\
+                 x-canvas-role: view\r\n\
+                 x-canvas-share-exp: 4102444800\r\n\
+                 x-canvas-share-jti: jti_guest_ok\r\n\r\n"
+            );
+            async move {
+                let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+                stream.write_all(req.as_bytes()).await.unwrap();
+                let mut buf = [0_u8; 512];
+                let n = stream.read(&mut buf).await.unwrap();
+                String::from_utf8_lossy(buf.get(..n).unwrap_or_default()).into_owned()
+            }
+        };
+
+        let ok_resp = send_guest_ws("home").await;
+        assert!(ok_resp.starts_with("HTTP/1.1 101"), "got: {ok_resp}");
+
+        let missing_resp = send_guest_ws("nonexistent").await;
+        assert!(
+            missing_resp.starts_with("HTTP/1.1 404"),
+            "got: {missing_resp}"
+        );
 
         server_task.abort();
     }
