@@ -3,7 +3,7 @@ import type { Issue } from "@context/issues/core";
 import type { IssueAppId } from "./issueApps";
 import type { VerifyBuildState, VerifyBuildStatus } from "./verify-status";
 
-export type VerifyBucket = "live" | "unchecked" | "staged" | "not_deployed";
+export type VerifyBucket = "live" | "pending" | "unchecked" | "staged" | "not_deployed";
 export type VerifyCollapsibleBucket = "staged" | "notDeployed";
 
 export const VERIFY_STAGED_HEADER_ID = "verify:staged";
@@ -16,7 +16,9 @@ export function verifyBucketForNavId(id: string | null): VerifyCollapsibleBucket
 }
 
 export interface VerifyGroups {
+  readonly all: readonly Issue[];
   readonly live: readonly Issue[];
+  readonly pending: readonly Issue[];
   readonly unchecked: readonly Issue[];
   readonly staged: readonly Issue[];
   readonly notDeployed: readonly Issue[];
@@ -52,6 +54,7 @@ export function verifyBucketFor(
   status: VerifyBuildStatus | null | undefined,
   appFilter?: IssueAppId | null,
 ): VerifyBucket {
+  if (!status) return "pending";
   const state = verifyStateForFilter(status, appFilter);
   if (state === "live") return "live";
   if (state === "staged") return "staged";
@@ -65,17 +68,19 @@ export function groupVerifyIssues(
   appFilter?: IssueAppId | null,
 ): VerifyGroups {
   const live: Issue[] = [];
+  const pending: Issue[] = [];
   const unchecked: Issue[] = [];
   const staged: Issue[] = [];
   const notDeployed: Issue[] = [];
   for (const issue of issues) {
     const bucket = verifyBucketFor(statuses[issue.id], appFilter);
     if (bucket === "live") live.push(issue);
+    else if (bucket === "pending") pending.push(issue);
     else if (bucket === "staged") staged.push(issue);
     else if (bucket === "not_deployed") notDeployed.push(issue);
     else unchecked.push(issue);
   }
-  return { live, unchecked, staged, notDeployed };
+  return { all: issues, live, pending, unchecked, staged, notDeployed };
 }
 
 export function hasNonLiveVerify(groups: VerifyGroups): boolean {
@@ -103,7 +108,8 @@ export function hasRestartableStaged(
 }
 
 export function visibleVerifyIssues(groups: VerifyGroups, expanded: VerifyBucketExpanded): Issue[] {
-  const out: Issue[] = [...groups.live, ...groups.unchecked];
+  if (!hasNonLiveVerify(groups)) return [...groups.all];
+  const out: Issue[] = [...groups.live, ...groups.pending, ...groups.unchecked];
   if (expanded.staged) out.push(...groups.staged);
   if (expanded.notDeployed) out.push(...groups.notDeployed);
   return out;
@@ -111,10 +117,12 @@ export function visibleVerifyIssues(groups: VerifyGroups, expanded: VerifyBucket
 
 /** Navigable row ids in screen order for the Verify tab, including collapsible section headers. */
 export function visibleVerifyNavIds(groups: VerifyGroups, expanded: VerifyBucketExpanded): string[] {
-  if (!hasNonLiveVerify(groups)) {
-    return [...groups.live, ...groups.unchecked].map((issue) => issue.id);
-  }
-  const ids: string[] = [...groups.live.map((issue) => issue.id), ...groups.unchecked.map((issue) => issue.id)];
+  if (!hasNonLiveVerify(groups)) return groups.all.map((issue) => issue.id);
+  const ids: string[] = [
+    ...groups.live.map((issue) => issue.id),
+    ...groups.pending.map((issue) => issue.id),
+    ...groups.unchecked.map((issue) => issue.id),
+  ];
   if (groups.staged.length > 0) {
     ids.push(VERIFY_STAGED_HEADER_ID);
     if (expanded.staged) ids.push(...groups.staged.map((issue) => issue.id));

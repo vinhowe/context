@@ -51,6 +51,17 @@ export function issuesNavIds(
   return visibleRows.map((i) => i.id);
 }
 
+function pushStatusUndo(issue: Pick<Issue, "id" | "status" | "verifiedCommit">, label: string): void {
+  const verifiedCommit = issue.status === "verify" ? issue.verifiedCommit : undefined;
+  issueUndoStack.push({
+    kind: "status",
+    issueId: issue.id,
+    previousStatus: issue.status,
+    ...(verifiedCommit ? { verifiedCommit } : {}),
+    label,
+  });
+}
+
 export async function approveIssueOrCopy(issue: Issue | null, copyItem: CopyDecision | null): Promise<void> {
   if (copyItem) {
     const previousStatus = copyItem.status;
@@ -69,30 +80,25 @@ export async function approveIssueOrCopy(issue: Issue | null, copyItem: CopyDeci
   if (!issue) return;
   const previousStatus = issue.status;
   await issuesStore.setStatus(issue.id, "closed");
-  if (previousStatus !== "closed") {
-    issueUndoStack.push({ kind: "status", issueId: issue.id, previousStatus, label: `closing ${issue.id}` });
-  }
+  if (previousStatus !== "closed") pushStatusUndo(issue, `closing ${issue.id}`);
   nav.message = `Closed ${issue.id}`;
 }
 
 export async function parkIssue(issue: Issue | null): Promise<void> {
   if (!issue) return;
-  const previousStatus = issue.status;
   const next = await issuesStore.toggleLater(issue.id);
   if (!next) return;
   const label = next === "later" ? `parking ${issue.id}` : `promoting ${issue.id}`;
-  issueUndoStack.push({ kind: "status", issueId: issue.id, previousStatus, label });
+  pushStatusUndo(issue, label);
   nav.message = next === "later" ? `Parked ${issue.id} for later` : `Promoted ${issue.id} to open`;
 }
 
 export function confirmDismissIssue(issue: Issue | null): void {
   if (!issue) return;
   nav.ask(`Dismiss ${issue.id} (${issue.title})? y/n`, () => {
-    const previousStatus = issuesStore.byId.get(issue.id)?.status ?? issue.status;
+    const previous = issuesStore.byId.get(issue.id) ?? issue;
     void issuesStore.setStatus(issue.id, "dismissed").then(() => {
-      if (previousStatus !== "dismissed") {
-        issueUndoStack.push({ kind: "status", issueId: issue.id, previousStatus, label: `dismissing ${issue.id}` });
-      }
+      if (previous.status !== "dismissed") pushStatusUndo(previous, `dismissing ${issue.id}`);
       nav.message = `Dismissed ${issue.id}`;
     });
   });
@@ -129,11 +135,9 @@ async function applyEditPrompt(
 }
 
 async function applyRejectPrompt(issueId: string, note: string): Promise<void> {
-  const previousStatus = issuesStore.byId.get(issueId)?.status;
+  const previous = issuesStore.byId.get(issueId);
   const affected = await issuesStore.reject(issueId, note);
-  if (previousStatus && previousStatus !== "open") {
-    issueUndoStack.push({ kind: "status", issueId, previousStatus, label: `reopening ${issueId}` });
-  }
+  if (previous && previous.status !== "open") pushStatusUndo(previous, `reopening ${issueId}`);
   const warnCount = affected.stale.length + affected.closed.length;
   nav.message =
     warnCount > 0 ? `Reopened ${issueId} (${String(warnCount)} downstream affected)` : `Reopened ${issueId}`;
