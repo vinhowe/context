@@ -1,3 +1,4 @@
+import { extractMathPlaceholders, restoreMathPlaceholders } from "@context/editor";
 import { classifyMarkdownImageSource, markdownImageSourceFragment } from "@t3tools/client-runtime/markdown-images";
 import DOMPurify from "dompurify";
 import { Marked, type Token } from "marked";
@@ -141,7 +142,9 @@ export function renderMarkdown(source: string, options?: RenderMarkdownOptions):
       image: (token) => renderMarkdownImage(token, options),
     },
   });
-  const html = parser.parse(source, { async: false });
+  const { text: withoutMath, tokens } = extractMathPlaceholders(source);
+  const parsed = parser.parse(withoutMath, { async: false });
+  const html = restoreMathPlaceholders(parsed, tokens);
   // Outside a browser (the tests) there's no DOM to sanitize with; the renderer above still holds.
   return DOMPurify.isSupported ? DOMPurify.sanitize(html, KEEP) : html;
 }

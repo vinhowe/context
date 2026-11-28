@@ -37,6 +37,10 @@ export interface EditorHandle {
 export interface EditorControls extends EditorHandle {
   /** Submit what is written, as the Send button does. Pass `true` for the alternate submit action. */
   submitNow(alternate?: boolean): void;
+  /** Replace the editor's document text. */
+  setText(next: string): void;
+  /** Read the editor's current document text. */
+  getText(): string;
 }
 
 type GlobalHandler = (count: number) => void;

@@ -99,6 +99,8 @@
     onCaptureScreenshot={() => window.sidebar.reviewCapture()}
     onThreadCreated={handleThreadCreated}
     onRestartToUpdate={() => window.sidebar.restartToUpdate()}
+    fetchLinkTitle={(url) => window.sidebar.linkTitle(url)}
+    fetchLinkIcon={(url) => window.sidebar.linkIcon(url)}
   />
   <UpdateBubble bottom={98} right={16} />
   <DevOverlay app="agents" transport={reviewTransport} anchor="bottom-right" offset={{ x: 16, y: 56 }} />

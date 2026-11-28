@@ -1,13 +1,13 @@
-// How markdown looks while it's being edited (live preview, mdlive.ts): the same as an entry's
-// row shows it (the .prose-entry rules in app.css), so starting to edit barely changes how an
-// entry looks. Markup the cursor is near shows, quieter than the text; the rest is hidden.
+// How markdown looks while being edited in live preview: mirrors rendered prose styling so
+// starting to edit barely changes how text looks. Markup the cursor is near shows, quieter than
+// the text; the rest is hidden.
 import { HighlightStyle } from "@codemirror/language";
 import { EditorView, WidgetType } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 
 const MONO = 'ui-monospace, "SF Mono", Menlo, monospace';
 const MUTED = "var(--color-muted-foreground)";
-/** An indent guide's colour: faint, as Obsidian's are (app.css draws the same in rows). */
+/** An indent guide's colour: faint, as Obsidian's are. */
 const GUIDE = "color-mix(in oklab, var(--color-muted-foreground) 30%, transparent)";
 const UNDERLINE = {
   textDecoration: "underline",
@@ -16,7 +16,7 @@ const UNDERLINE = {
 };
 
 /** The text's own styles, from the syntax tree's tags (on lines being edited too). */
-export const highlight = HighlightStyle.define([
+export const markdownHighlight = HighlightStyle.define([
   { tag: tags.heading, fontWeight: "600" },
   { tag: tags.strong, fontWeight: "bold" },
   { tag: tags.emphasis, fontStyle: "italic" },
@@ -28,8 +28,8 @@ export const highlight = HighlightStyle.define([
   { tag: [tags.processingInstruction, tags.labelName, tags.string, tags.contentSeparator, tags.atom], color: MUTED },
 ]);
 
-/** Classes the live preview puts on lines and spans (mdlive.ts). */
-export const theme = EditorView.theme({
+/** Classes the live preview puts on lines, spans, and widgets. */
+export const markdownTheme = EditorView.theme({
   ".cm-md-code": {
     backgroundColor: "var(--color-muted)",
     borderRadius: "var(--radius-sm)",
@@ -58,9 +58,7 @@ export const theme = EditorView.theme({
   ".cm-line.cm-md-hr": {
     background: "linear-gradient(var(--color-border), var(--color-border)) center / 100% 1px no-repeat",
   },
-  // A nested item's line, set in by its depth (mdlive.ts), and still hanging under a bullet; a
-  // faint guide down from each bullet above it, as Obsidian draws them (the line's background, so
-  // they join from line to line and never get in the text's way).
+  // A nested item's line, set in by its depth, with faint indent guides down from parent bullets.
   ".cm-line.cm-md-nest": {
     paddingLeft: "calc(var(--md-level) * 1.6em)",
     backgroundImage: `repeating-linear-gradient(to right, ${GUIDE} 0 1px, transparent 1px 1.6em)`,
@@ -81,7 +79,6 @@ export const theme = EditorView.theme({
     backgroundColor: MUTED,
   },
   ".cm-md-check": { margin: "0 4px 0 0", verticalAlign: "-1px" },
-  // A picture in the text (mdimage.ts), as the row shows it.
   ".cm-md-picture": {
     display: "inline-block",
     maxWidth: "100%",
@@ -92,11 +89,27 @@ export const theme = EditorView.theme({
     objectFit: "contain",
     verticalAlign: "top",
   },
-  // HTML's lines, rendered (mdhtml.ts): a block of their own inside the line.
   ".cm-md-html": { display: "inline-block", width: "100%", verticalAlign: "top" },
+  ".cm-md-math": { display: "inline-block", verticalAlign: "baseline" },
+  ".cm-md-math-block": {
+    display: "inline-block",
+    width: "100%",
+    textAlign: "center",
+    padding: "0.25em 0",
+    overflowX: "auto",
+    verticalAlign: "top",
+  },
+  ".cm-md-favicon": {
+    display: "inline-block",
+    width: "13px",
+    height: "13px",
+    marginRight: "4px",
+    verticalAlign: "-2px",
+    borderRadius: "2px",
+  },
 });
 
-/** A list item's - or *, drawn as the row's disc (no character: a dot made of CSS). */
+/** A list item's - or *, drawn as a disc (no character: a dot made of CSS). */
 export class Bullet extends WidgetType {
   override eq(): boolean {
     return true;
@@ -108,10 +121,12 @@ export class Bullet extends WidgetType {
   }
 }
 
-/** A task's [ ] or [x], as the row's checkbox (shown, not clicked: the text says what it is). */
+/** A task's [ ] or [x], drawn as a read-only checkbox. */
 export class Check extends WidgetType {
-  constructor(readonly checked: boolean) {
+  readonly checked: boolean;
+  constructor(checked: boolean) {
     super();
+    this.checked = checked;
   }
   override eq(other: Check): boolean {
     return other.checked === this.checked;

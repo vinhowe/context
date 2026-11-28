@@ -74,4 +74,12 @@ describe("renderMarkdown", () => {
     expect(html).not.toMatch(/<img/);
     expect(html).toMatch(/Image unavailable: shot/);
   });
+
+  it("renders inline and display KaTeX math without mangling underscores or currency", () => {
+    const html = renderMarkdown("Inline $a_1 + b_2$ and price $5 and $10.\n\n$$\\frac{1}{2}$$");
+    expect(html).toContain("katex");
+    expect(html).toContain("katex-display");
+    expect(html).not.toContain("<em>");
+    expect(html).toContain("$5 and $10");
+  });
 });

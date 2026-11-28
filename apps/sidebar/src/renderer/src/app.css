@@ -3,6 +3,7 @@
 @import "shadcn-svelte/tailwind.css";
 @import "@context/ui-theme";
 @import "@context/agents/styles";
+@import "katex/dist/katex.min.css";
 @source "../../../../../packages/dev-review/src";
 @source "../../../../../packages/agents/src";
 
@@ -181,6 +182,10 @@ body {
 .prose-entry input[type="checkbox"] {
   margin: 0 4px 0 0;
   vertical-align: -1px;
+}
+.prose-entry .katex-display {
+  margin: 0.35em 0;
+  overflow-x: auto;
 }
 
 /* Scrollbars stay out of the way until hovered; the column is narrow and keyboard-driven. */

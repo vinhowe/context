@@ -18,6 +18,7 @@
   import { copy, useCopyStore, type CopyStore } from "./lib/copy";
   import { seedDefaultSshPeers } from "./lib/defaultPeers";
   import { formatIssueDraft, issuesStore, type BuildInfo, type Issue, type IssueThreadRef } from "./lib/issues.svelte";
+  import { setLinkMeta } from "./lib/linkMeta";
   import { connectionPhase, environmentId, machines } from "./lib/machines";
   import { mruStore } from "./lib/mru.svelte";
   import { route, setHashRouting } from "./lib/route.svelte";
@@ -49,6 +50,8 @@
     onThreadCreated,
     onRestartToUpdate,
     onExit,
+    fetchLinkTitle,
+    fetchLinkIcon,
   }: {
     embedded?: boolean | undefined;
     copyStore?: CopyStore | undefined;
@@ -63,10 +66,13 @@
     onThreadCreated?: ((environmentId: EnvironmentId, threadId: ThreadId) => void) | undefined;
     onRestartToUpdate?: (() => void) | undefined;
     onExit?: (() => void) | undefined;
+    fetchLinkTitle?: ((url: string) => Promise<string | null>) | undefined;
+    fetchLinkIcon?: ((url: string) => Promise<string | null>) | undefined;
   } = $props();
 
   untrack(() => {
     setCopyStore(useCopyStore(externalCopyStore));
+    setLinkMeta({ fetchLinkTitle, fetchLinkIcon });
     setHashRouting(!embedded);
   });
 
@@ -100,6 +106,13 @@
     useCopyStore(externalCopyStore);
     return () => {
       useCopyStore();
+    };
+  });
+
+  $effect(() => {
+    setLinkMeta({ fetchLinkTitle, fetchLinkIcon });
+    return () => {
+      setLinkMeta({});
     };
   });
 

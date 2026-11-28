@@ -10,7 +10,7 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import { writeComposer } from "./writewindow";
   import { keepBoxChoices, keepBoxText } from "./drafts";
-  import { onListItem } from "./listindent";
+  import { onListItem } from "@context/editor";
   import type { Feature } from "$shared/features";
   import { titleOf, type Stance } from "$shared/model";
   import { choicesOf, compose, openBox, placeOf, removeDest, submitComposer, switchBox } from "./compose.svelte";

@@ -39,6 +39,8 @@ export interface AgentsViewProps {
   onThreadCreated?: ((environmentId: string, threadId: string) => void) | undefined;
   onRestartToUpdate?: (() => void) | undefined;
   onExit?: (() => void) | undefined;
+  fetchLinkTitle?: ((url: string) => Promise<string | null>) | undefined;
+  fetchLinkIcon?: ((url: string) => Promise<string | null>) | undefined;
 }
 
 export const AgentsView: Component<AgentsViewProps>;

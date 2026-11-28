@@ -1,9 +1,8 @@
-// Tab and ⇧Tab on a list item, as in Obsidian: in, or out, by its marker's width ("- " is 2, "1. "
-// is 3), which is how far markdown wants an item moved to sit under the one above. Every list line
-// the selection touches moves; off a list, Tab isn't this one's (the entry box's ⇥ is the stance
-// preview's, Composer.svelte).
-import type { EditorState, SelectionRange } from "@codemirror/state";
-import type { EditorView } from "@codemirror/view";
+// Tab and Shift-Tab on a list item, as in Obsidian: indent or outdent by the marker's width
+// ("- " is 2, "1. " is 3), plus Enter to continue lists/blockquotes.
+import { insertNewlineContinueMarkup } from "@codemirror/lang-markdown";
+import { Prec, type EditorState, type Extension, type SelectionRange } from "@codemirror/state";
+import { keymap, type EditorView } from "@codemirror/view";
 
 /** A list item's start: its indent, then its marker and the space after it. */
 const ITEM = /^(\s*)([-*+]|\d+[.)])(\s+)/;
@@ -43,3 +42,14 @@ function shift(view: EditorView, out: boolean): boolean {
 
 export const indentItem = (view: EditorView): boolean => shift(view, false);
 export const outdentItem = (view: EditorView): boolean => shift(view, true);
+
+/** Enter continues lists, and Tab / Shift-Tab move list items in and out. */
+export const markdownListKeymap: Extension = Prec.high(
+  keymap.of([
+    { key: "Enter", run: insertNewlineContinueMarkup },
+    { key: "Tab", run: indentItem },
+    { key: "Shift-Tab", run: outdentItem },
+  ]),
+);
+
+export { insertNewlineContinueMarkup };

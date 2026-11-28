@@ -28,6 +28,7 @@
     "@codemirror/state": "^6.5.0",
     "@codemirror/view": "^6.36.1",
     "@context/dev-review": "workspace:*",
+    "@context/editor": "workspace:*",
     "@context/issues": "workspace:*",
     "@context/ui-theme": "workspace:*",
     "@effect/platform-node": "4.1.6",
@@ -38,6 +39,7 @@
     "@t3tools/ssh": "link:../../vendor/t3code/packages/ssh",
     "dompurify": "^3.5.0",
     "effect": "4.1.6",
+    "katex": "^0.16.22",
     "marked": "^18.3.0",
     "svelte": "^5.59.2"
   },

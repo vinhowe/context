@@ -2,6 +2,7 @@
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
 
   import { copy, plain } from "../lib/copy";
+  import { applyLinkIcons } from "../lib/linkMeta";
   import { extractMarkdownWorkspaceImages, renderMarkdown, type ResolvedMarkdownImage } from "../lib/markdown";
   import { assetUrlState, type EnvironmentId, type ThreadId } from "../lib/t3";
   import { cn } from "../lib/utils";
@@ -16,8 +17,8 @@
     class: className = "",
   }: {
     source: string;
-    environmentId: EnvironmentId;
-    threadId: ThreadId;
+    environmentId?: EnvironmentId | undefined;
+    threadId?: ThreadId | undefined;
     workspaceRoot?: string | null | undefined;
     streaming?: boolean | undefined;
     class?: string | undefined;
@@ -27,9 +28,12 @@
   let container: HTMLElement | undefined = $state();
   let lightbox = $state<{ readonly items: readonly LightboxItem[]; readonly index: number } | null>(null);
 
-  const workspaceImages = $derived(extractMarkdownWorkspaceImages(source, workspaceRoot));
+  const workspaceImages = $derived(
+    environmentId && threadId ? extractMarkdownWorkspaceImages(source, workspaceRoot) : [],
+  );
   const resolvedImages = $derived.by(() => {
     const entries = new SvelteMap<string, ResolvedMarkdownImage>();
+    if (!environmentId || !threadId) return entries;
     for (const img of workspaceImages) {
       const resource = img.relative
         ? ({ _tag: "media-file", threadId, path: img.path, hostOnly: true } as const)
@@ -65,6 +69,12 @@
     };
     el.addEventListener("error", onError, true);
     return () => el.removeEventListener("error", onError, true);
+  });
+
+  $effect(() => {
+    const el = container;
+    if (!el || !html) return;
+    applyLinkIcons(el);
   });
 
   function handleClick(event: MouseEvent): void {

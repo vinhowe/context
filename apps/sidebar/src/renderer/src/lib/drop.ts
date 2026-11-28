@@ -3,7 +3,7 @@
 // (it puts the text where it's dropped). Nothing dropped ever navigates the window away; main
 // refuses that too.
 import type { EditorView } from "@codemirror/view";
-import { linksIn } from "./links";
+import { linksIn } from "@context/editor";
 import { titleLater } from "./linktitle";
 import { focusComposer, ui } from "./ui.svelte";
 import { used } from "./usage";
