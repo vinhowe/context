@@ -270,6 +270,18 @@ export async function unarchiveThread(id: EnvironmentId, threadId: ThreadId) {
   registry.refresh(orchestration.archivedShellSnapshot({ environmentId: id, input: {} }));
 }
 
+export async function renameThread(id: EnvironmentId, threadId: ThreadId, title: string) {
+  const trimmed = title.trim();
+  if (!trimmed) return;
+  await dispatch(id, { type: "thread.metadata.update", commandId: newCommandId(), threadId, title: trimmed });
+  registry.refresh(orchestration.archivedShellSnapshot({ environmentId: id, input: {} }));
+}
+
+export async function deleteThread(id: EnvironmentId, threadId: ThreadId) {
+  await dispatch(id, { type: "thread.delete", commandId: newCommandId(), threadId });
+  registry.refresh(orchestration.archivedShellSnapshot({ environmentId: id, input: {} }));
+}
+
 export async function startThread(
   id: EnvironmentId,
   input: {

@@ -29,7 +29,7 @@ export type GlobalAction =
 
 /** Actions a region implements itself. */
 interface RegionActions {
-  readonly sidebar: "open" | "preview" | "archive" | "unarchive";
+  readonly sidebar: "open" | "preview" | "rename" | "archive" | "unarchive";
   readonly transcript:
     "toggle" | "expandAll" | "collapseAll" | "yank" | "halfPageDown" | "halfPageUp" | "lineDown" | "lineUp";
   readonly requests: "activate";
@@ -111,6 +111,7 @@ export const BINDINGS: readonly Binding[] = [
 
   ...bind("<CR> l", "open", ["sidebar"]),
   ...bind("o", "preview", ["sidebar"]),
+  ...bind("r", "rename", ["sidebar"]),
   ...bind("dd", "archive", ["sidebar"]),
   ...bind("u", "unarchive", ["sidebar"]),
 
