@@ -9,6 +9,16 @@ struct ToolConfigBar: View {
   @State private var draftColor = Color(red: 0.42, green: 0.32, blue: 0.92)
 
   var body: some View {
+    ViewThatFits(in: .horizontal) {
+      barContent
+      ScrollView(.horizontal, showsIndicators: false) {
+        barContent
+      }
+    }
+  }
+
+  @ViewBuilder
+  private var barContent: some View {
     if bridge.toolMode == .ink {
       inkConfigBar
     } else if bridge.toolMode == .eraser {

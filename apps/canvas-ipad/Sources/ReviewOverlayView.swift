@@ -13,6 +13,7 @@ private func isSubmitIssueKeyPress(_ press: KeyPress) -> Bool {
 struct ReviewFloatingTrigger: View {
   @Environment(ReviewStore.self) private var review
   let viewportSize: CGSize
+  var compact: Bool = false
 
   var body: some View {
     FloatingBar {
@@ -22,11 +23,19 @@ struct ReviewFloatingTrigger: View {
         HStack(spacing: 5) {
           Image(systemName: "viewfinder")
             .font(.body.weight(.medium))
-          Text("Capture")
-            .font(.subheadline.weight(.medium))
+          if !compact {
+            Text("Capture")
+              .font(.subheadline.weight(.medium))
+          }
         }
       }
-      .buttonStyle(ConcentricBarButtonStyle(active: review.isCapturingRegion))
+      .buttonStyle(
+        ConcentricBarButtonStyle(
+          active: review.isCapturingRegion,
+          horizontalPadding: compact ? 0 : 12,
+          minWidth: 36
+        )
+      )
       .accessibilityLabel("Tap or drag to capture issue region")
 
       Divider().frame(height: 18)
