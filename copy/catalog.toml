@@ -402,7 +402,7 @@ template = "Queue"
 
 [entries."agents.composer.running"]
 status = "draft"
-template = "Steer the active run, or queue for after"
+template = "Queue a message for after this run, or steer now"
 
 [entries."agents.composer.send"]
 status = "draft"
@@ -597,7 +597,11 @@ template = "Queue for after the running turn"
 
 [entries."agents.help.editor_send"]
 status = "draft"
-template = "Send or steer (insert mode, or normal mode with nothing pending)"
+template = "Send, or queue while running (insert mode, or normal mode with nothing pending)"
+
+[entries."agents.help.editor_steer"]
+status = "draft"
+template = "Steer the running turn"
 
 [entries."agents.help.editor_vim"]
 status = "draft"

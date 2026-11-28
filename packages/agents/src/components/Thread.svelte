@@ -252,13 +252,14 @@
 <Composer
   draftKey={threadId}
   placeholder={copy(runId === null ? "agents.composer.message" : "agents.composer.running")}
-  sendLabel={runId === null ? undefined : copy("agents.composer.steer")}
-  sendKind={runId === null ? "send" : "steer"}
-  onSend={(text: string) => sendMessage(environmentId, threadId, text, runId === null ? "start" : "steer")}
+  sendLabel={runId === null ? undefined : copy("agents.composer.queue_action")}
+  sendKind={runId === null ? "send" : "queue"}
+  onSend={(text: string) => sendMessage(environmentId, threadId, text, runId === null ? "start" : "queue")}
   alternate={runId === null
     ? undefined
     : {
-        label: copy("agents.composer.queue_action"),
-        onSend: (text: string) => sendMessage(environmentId, threadId, text, "queue"),
+        label: copy("agents.composer.steer"),
+        kind: "steer",
+        onSend: (text: string) => sendMessage(environmentId, threadId, text, "steer"),
       }}
 />

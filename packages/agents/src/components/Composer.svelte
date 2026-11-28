@@ -35,8 +35,14 @@
     placeholder: Shown;
     onSend: (text: string) => Promise<unknown>;
     sendLabel?: Shown | undefined;
-    sendKind?: "send" | "steer" | undefined;
-    alternate?: { readonly label: Shown; readonly onSend: (text: string) => Promise<unknown> } | undefined;
+    sendKind?: "send" | "queue" | "steer" | undefined;
+    alternate?:
+      | {
+          readonly label: Shown;
+          readonly kind?: "queue" | "steer" | undefined;
+          readonly onSend: (text: string) => Promise<unknown>;
+        }
+      | undefined;
     disabled?: boolean | undefined;
     initialText?: string | undefined;
   } = $props();
@@ -109,11 +115,13 @@
             variant="outline"
             size="sm"
             tabindex={-1}
-            data-action="queue"
+            data-action={alternate.kind ?? "steer"}
             disabled={busy || disabled || empty}
             onclick={() => editor?.submitNow(true)}
           >
-            <ListPlus /><Text text={alternate.label} /><Kbd>Cmd+Shift+Enter</Kbd>
+            {#if alternate.kind === "queue"}<ListPlus />{:else}<CornerUpRight />{/if}<Text
+              text={alternate.label}
+            /><Kbd>Cmd+Shift+Enter</Kbd>
           </Button>
         {/if}
         <Button
@@ -125,7 +133,11 @@
         >
           {#if busy}<LoaderCircle class="animate-spin" /><Text
               text={copy("agents.composer.sending")}
-            />{:else if sendKind === "steer"}<CornerUpRight /><Text text={primaryLabel} /><Kbd
+            />{:else if sendKind === "queue"}<ListPlus /><Text text={primaryLabel} /><Kbd
+              class="bg-primary-foreground/15 text-primary-foreground"
+            >
+              Cmd+Enter
+            </Kbd>{:else if sendKind === "steer"}<CornerUpRight /><Text text={primaryLabel} /><Kbd
               class="bg-primary-foreground/15 text-primary-foreground"
             >
               Cmd+Enter
