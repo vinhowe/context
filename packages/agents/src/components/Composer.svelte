@@ -1,9 +1,6 @@
 <script lang="ts" module>
   import { SvelteSet } from "svelte/reactivity";
 
-  /** Unsent text per thread, kept while the page is open so switching threads loses nothing. */
-  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- plain storage: nothing reads it reactively
-  const drafts = new Map<string, string>();
   /** Threads with a send in flight; outlives the component, so a remount cannot send twice. */
   const sending = new SvelteSet<string>();
 </script>
@@ -19,6 +16,7 @@
   import { Button } from "../lib/components/ui/button";
   import { Kbd } from "../lib/components/ui/kbd";
   import { copy, type Text as Shown } from "../lib/copy";
+  import { deleteComposerDraft, getComposerDraft, setComposerDraft } from "../lib/drafts";
   import type { EditorControls } from "../keys/nav.svelte";
   import Editor from "./Editor.svelte";
   import Text from "./Text.svelte";
@@ -44,12 +42,13 @@
   } = $props();
 
   const startText = untrack(() => {
+    const saved = getComposerDraft(draftKey);
+    if (saved) return saved;
     if (initialText !== undefined) {
-      if (initialText.trim()) drafts.set(draftKey, initialText);
-      else drafts.delete(draftKey);
+      setComposerDraft(draftKey, initialText);
       return initialText;
     }
-    return drafts.get(draftKey) ?? "";
+    return "";
   });
 
   let editor: EditorControls | undefined;
@@ -69,10 +68,10 @@
     try {
       await runner(message);
       // Keep anything typed after submitting, even if this composer is gone by now.
-      const draft = drafts.get(key) ?? "";
+      const draft = getComposerDraft(key);
       const rest = draft.startsWith(text) ? draft.slice(text.length) : draft;
-      if (rest.trim() === "") drafts.delete(key);
-      else drafts.set(key, rest);
+      if (rest.trim() === "") deleteComposerDraft(key);
+      else setComposerDraft(key, rest);
       return true;
     } catch (cause) {
       error = cause instanceof Error ? cause.message : String(cause);
@@ -84,8 +83,7 @@
 
   function change(text: string) {
     empty = text.trim() === "";
-    if (empty) drafts.delete(draftKey);
-    else drafts.set(draftKey, text);
+    setComposerDraft(draftKey, text);
   }
 </script>
 

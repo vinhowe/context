@@ -1,18 +1,27 @@
 <script lang="ts">
   import { renderAnnotatedShot, ShotPreview, type NormBox, type ShotMode } from "@context/dev-review";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { Button } from "../lib/components/ui/button";
   import { Kbd } from "../lib/components/ui/kbd";
+  import { hasIssuePromptContent, type IssuePromptDraft } from "../lib/drafts";
   import { readClipboardImage, type IssuePromptMode, type PromptImage } from "../lib/issues-helpers";
   import { nav } from "../keys/nav.svelte";
 
   const {
     mode,
+    initialDraft = null,
+    autoFocus = true,
+    focusSeq = 0,
+    onDraftChange,
     onCapture,
     onSubmit,
     onCancel,
   }: {
     mode: IssuePromptMode;
+    initialDraft?: IssuePromptDraft | null | undefined;
+    autoFocus?: boolean | undefined;
+    focusSeq?: number | undefined;
+    onDraftChange?: ((draft: IssuePromptDraft) => void) | undefined;
     onCapture?: (() => Promise<PromptImage | null>) | undefined;
     onSubmit: (payload: {
       title: string;
@@ -25,19 +34,23 @@
     onCancel: () => void;
   } = $props();
 
-  let title = $state("");
-  let body = $state("");
-  let later = $state(false);
-  let createMore = $state(false);
-  let blockedBySelected = $state(false);
-  let image = $state<PromptImage | null>(null);
-  let boxes = $state<NormBox[]>([]);
-  let shotMode = $state<ShotMode>("highlight");
+  const seeded = untrack(() => initialDraft);
+  let title = $state(seeded?.title ?? "");
+  let body = $state(seeded?.body ?? "");
+  let later = $state(seeded?.later ?? false);
+  let createMore = $state(seeded?.createMore ?? false);
+  let blockedBySelected = $state(seeded?.blockedBySelected ?? false);
+  let image = $state<PromptImage | null>(seeded?.image ?? null);
+  let boxes = $state<NormBox[]>(seeded ? [...seeded.boxes] : []);
+  let shotMode = $state<ShotMode>(seeded?.shotMode ?? "highlight");
   let saving = $state(false);
   let formEl: HTMLFormElement | undefined = $state();
   let inputEl: HTMLInputElement | undefined = $state();
+  let lastMode = untrack(() => (seeded ? mode : null));
 
   $effect(() => {
+    if (mode === lastMode) return;
+    lastMode = mode;
     if (mode.kind === "new") {
       title = "";
       body = "";
@@ -59,9 +72,29 @@
     shotMode = "highlight";
   });
 
-  onMount(() => {
-    inputEl?.focus();
+  $effect(() => {
+    onDraftChange?.({
+      mode,
+      title,
+      body,
+      later,
+      createMore,
+      blockedBySelected,
+      image,
+      boxes,
+      shotMode,
+    });
   });
+
+  $effect(() => {
+    if (focusSeq > 0) inputEl?.focus();
+  });
+
+  onMount(() => {
+    if (autoFocus) inputEl?.focus();
+  });
+
+  const dirty = $derived(hasIssuePromptContent({ title, body, image }));
 
   const heading = $derived(
     mode.kind === "new"
@@ -166,7 +199,8 @@
   function onKey(event: KeyboardEvent): void {
     if (event.key === "Escape") {
       event.preventDefault();
-      cancel();
+      if (dirty) nav.leaveEditor();
+      else cancel();
     } else if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
       void submit(event.shiftKey);
@@ -193,7 +227,8 @@
     <span class="flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
       <Kbd>Tab</Kbd> move <Kbd>⌘V</Kbd> image <Kbd>⌘Enter</Kbd> submit
       {#if mode.kind === "new"}<Kbd>⌘⇧Enter</Kbd> + another{/if}
-      <Kbd>Esc</Kbd> cancel
+      <Kbd>Esc</Kbd>
+      {dirty ? "leave" : "cancel"}
     </span>
   </div>
   <div class="flex flex-col gap-2">
@@ -250,7 +285,7 @@
           {image ? "Retake shot" : "Shot"}
         </Button>
       {/if}
-      <Button variant="ghost" size="sm" type="button" onclick={cancel}>Cancel</Button>
+      <Button variant="ghost" size="sm" type="button" onclick={cancel}>{dirty ? "Discard" : "Cancel"}</Button>
       <Button variant="default" size="sm" type="submit" disabled={saving || !title.trim()}>
         {mode.kind === "reject"
           ? "Reopen"
