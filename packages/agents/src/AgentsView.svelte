@@ -57,7 +57,8 @@
 
   /** An issue currently being spawned into a NewThread; cleared once the thread is created. */
   let spawningIssue = $state<Issue | null>(null);
-  const activeDraft = $derived<AgentDraftSeed | null>(spawningIssue ? formatIssueDraft(spawningIssue) : initialDraft);
+  let draftSeed = $state<AgentDraftSeed | null>(null);
+  const activeDraft = $derived<AgentDraftSeed | null>(spawningIssue ? formatIssueDraft(spawningIssue) : draftSeed);
 
   /** The open thread's machine; saved machines register a moment after this app's own. */
   const threadMachine = $derived(route.current.view === "thread" ? (route.current.environmentId ?? id) : null);
@@ -83,7 +84,10 @@
     return () => setHashRouting(true);
   });
 
-  $effect(() => issuesStore.connect(issuesUrl));
+  $effect(() => {
+    if (embedded && !issuesUrl) return;
+    return issuesStore.connect(issuesUrl);
+  });
 
   $effect(() => {
     if (id === null || defaultSshPeers.length === 0) return;
@@ -97,14 +101,17 @@
     untrack(() => {
       if (issues) {
         spawningIssue = null;
+        draftSeed = null;
         const defaultTab = issues.tab ?? (issuesStore.verify.length > 0 ? "verify" : "ready");
         route.openIssues(defaultTab, issues.issueId);
         nav.focus("issues");
       } else if (thread) {
         spawningIssue = null;
+        draftSeed = null;
         route.openThread(thread.environmentId, thread.threadId);
       } else if (draft) {
         spawningIssue = null;
+        draftSeed = draft;
         route.openNew();
         nav.focus("form");
       }
@@ -113,6 +120,7 @@
 
   function handleSpawnIssue(issue: Issue): void {
     spawningIssue = issue;
+    draftSeed = null;
     route.openNew();
     nav.focus("form");
   }
@@ -125,6 +133,7 @@
   function handleThreadCreated(envId: EnvironmentId, threadId: ThreadId): void {
     const linked = spawningIssue;
     spawningIssue = null;
+    draftSeed = null;
     if (linked) void issuesStore.linkThread(linked.id, { environmentId: envId, threadId });
     onThreadCreated?.(envId, threadId);
   }
@@ -140,6 +149,7 @@
   $effect(() =>
     nav.registerGlobal("newThread", () => {
       spawningIssue = null;
+      draftSeed = null;
       route.openNew();
       nav.focus("form");
     }),
@@ -169,36 +179,34 @@
   data-app-root
   bind:this={root}
 >
-  {#if id === null}
-    <main class="col-span-2 grid place-items-center text-muted-foreground">
-      <Text text={copy("agents.app.looking")} />
-    </main>
-  {:else}
-    <Sidebar localId={id} {phase} {onExit} />
-    <main class="flex min-h-0 min-w-0 flex-col">
-      {#if route.current.view === "issues"}
-        <IssuesView
-          tab={route.current.tab}
-          initialIssueId={route.current.issueId}
-          onSpawn={handleSpawnIssue}
-          onOpenThread={handleOpenIssueThread}
-          onCapture={onCaptureScreenshot}
-        />
-      {:else if route.current.view === "thread" && threadMachine !== null}
-        {#if threadMachineKnown}
-          {#key `${threadMachine}/${route.current.threadId}`}
-            <Thread environmentId={threadMachine} threadId={route.current.threadId} />
-          {/key}
-        {:else}
-          <p class="grid flex-1 place-items-center text-muted-foreground">
-            <Text text={copy(gaveUp ? "agents.app.machine_gone" : "agents.app.machine_waiting")} />
-          </p>
-        {/if}
+  <Sidebar localId={id} {phase} {onExit} />
+  <main class="flex min-h-0 min-w-0 flex-col">
+    {#if route.current.view === "issues"}
+      <IssuesView
+        tab={route.current.tab}
+        initialIssueId={route.current.issueId}
+        onSpawn={handleSpawnIssue}
+        onOpenThread={handleOpenIssueThread}
+        onCapture={onCaptureScreenshot}
+      />
+    {:else if id === null}
+      <p class="grid flex-1 place-items-center text-muted-foreground">
+        <Text text={copy("agents.app.looking")} />
+      </p>
+    {:else if route.current.view === "thread" && threadMachine !== null}
+      {#if threadMachineKnown}
+        {#key `${threadMachine}/${route.current.threadId}`}
+          <Thread environmentId={threadMachine} threadId={route.current.threadId} />
+        {/key}
       {:else}
-        <NewThread localId={id} initialDraft={activeDraft} onThreadCreated={handleThreadCreated} />
+        <p class="grid flex-1 place-items-center text-muted-foreground">
+          <Text text={copy(gaveUp ? "agents.app.machine_gone" : "agents.app.machine_waiting")} />
+        </p>
       {/if}
-    </main>
-  {/if}
+    {:else}
+      <NewThread localId={id} initialDraft={activeDraft} onThreadCreated={handleThreadCreated} />
+    {/if}
+  </main>
   <StatusLine />
 </div>
 {#if nav.help}<Help />{/if}

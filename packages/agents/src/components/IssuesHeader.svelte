@@ -20,7 +20,7 @@
 </script>
 
 <header class="drag-region flex h-(--topbar-height) shrink-0 items-center justify-between gap-2 border-b px-4">
-  <div class="flex min-w-0 items-center gap-1 overflow-x-auto">
+  <div data-no-drag class="flex min-w-0 items-center gap-1 overflow-x-auto">
     {#each ISSUE_TABS as item (item)}
       {@const count = issuesStore.countForTab(item)}
       <button
@@ -49,7 +49,7 @@
       </button>
     {/each}
   </div>
-  <div class="flex shrink-0 items-center gap-2">
+  <div data-no-drag class="flex shrink-0 items-center gap-2">
     <span
       class="flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground"
       title={`Issues stream: ${issuesStore.connection}`}

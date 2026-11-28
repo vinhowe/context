@@ -23,7 +23,7 @@
     phase,
     onExit,
   }: {
-    localId: EnvironmentId;
+    localId: EnvironmentId | null;
     phase: string;
     onExit?: (() => void) | undefined;
   } = $props();
@@ -36,9 +36,11 @@
     readonly thread: ThreadShell;
   }
 
-  const opened = $derived(
-    route.current.view === "thread" ? key(route.current.environmentId ?? localId, route.current.threadId) : null,
-  );
+  const opened = $derived.by(() => {
+    if (route.current.view !== "thread") return null;
+    const env = route.current.environmentId ?? localId;
+    return env === null ? null : key(env, route.current.threadId);
+  });
 
   /** Each machine with its projects and their threads, most recently active first. */
   const sections = $derived(
@@ -173,10 +175,11 @@
   </header>
   <div class="flex flex-col gap-1.5 p-2">
     <Button
-      variant="outline"
+      variant={route.current.view === "new" ? "secondary" : "outline"}
       size="sm"
       class="w-full justify-between"
       tabindex={-1}
+      aria-current={route.current.view === "new" ? "page" : undefined}
       data-action="new-thread"
       onclick={() => nav.run("newThread", 1)}
     >
@@ -188,6 +191,7 @@
       size="sm"
       class="w-full justify-between"
       tabindex={-1}
+      aria-current={route.current.view === "issues" ? "page" : undefined}
       data-action="go-issues"
       onclick={() => nav.run("goIssues", 1)}
     >
@@ -262,6 +266,10 @@
           </p>
         {/each}
       </div>
+    {:else}
+      <p class="px-3 py-2 text-muted-foreground">
+        <Text text={copy("agents.loading")} />
+      </p>
     {/each}
   </div>
 </nav>

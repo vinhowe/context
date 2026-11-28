@@ -89,6 +89,7 @@ export class AgentsWindow {
       title: "Agents",
       backgroundColor: surfaceColor(),
       show: false,
+      acceptFirstMouse: true,
       alwaysOnTop: this.pinned,
       titleBarStyle: "hiddenInset",
       trafficLightPosition: { x: 14, y: 18 },

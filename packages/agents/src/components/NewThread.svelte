@@ -289,7 +289,7 @@
 </div>
 {#key initialDraft?.text ?? ""}
   <Composer
-    draftKey="new"
+    draftKey={initialDraft ? `seed:${initialDraft.entryTitle ?? "draft"}` : "new"}
     initialText={initialDraft?.text}
     placeholder={copy("agents.composer.first")}
     disabled={!projectId || !instanceId || !model}

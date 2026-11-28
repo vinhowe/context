@@ -64,6 +64,7 @@
     role="dialog"
     aria-modal="true"
     aria-label={current.caption ?? current.label}
+    tabindex={-1}
     class="fixed inset-0 z-50 flex flex-col bg-background/85 backdrop-blur-xs"
     onpointerdown={(event) => {
       if (event.target === event.currentTarget) onClose();

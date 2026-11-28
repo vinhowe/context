@@ -13,6 +13,7 @@
   const reviewTransport = createSidebarReviewTransport();
   setCopyStore(copyStore);
 
+  document.title = "Agents";
   if (navigator.userAgent.includes("Mac")) {
     document.documentElement.dataset.titlebar = "mac";
   }
@@ -20,7 +21,7 @@
   let targetThread = $state<AgentThreadRef | null>(null);
   let targetIssues = $state<AgentIssuesTarget | null>(null);
   let draftFor = $state<{ readonly entryId: Id; readonly title: string; readonly text: string } | null>(null);
-  let issuesUrl = $state("http://127.0.0.1:9330");
+  let issuesUrl = $state("");
 
   const initialDraft = $derived<AgentDraftSeed | null>(
     draftFor ? { text: draftFor.text, entryTitle: draftFor.title } : null,
@@ -43,7 +44,7 @@
   }
 
   onMount(() => {
-    void store.init();
+    void store.init().catch(() => undefined);
     void window.sidebar.storeOptions().then((opts) => {
       issuesUrl = httpBaseFromHub(opts.hub);
     });

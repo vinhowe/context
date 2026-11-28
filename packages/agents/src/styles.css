@@ -87,6 +87,8 @@
   --topbar-height: 52px;
 }
 .drag-region button,
-.drag-region a {
+.drag-region a,
+.drag-region input,
+.drag-region [data-no-drag] {
   -webkit-app-region: no-drag;
 }
