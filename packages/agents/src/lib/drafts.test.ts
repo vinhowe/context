@@ -57,16 +57,17 @@ describe("drafts persistence", () => {
     expect(getComposerDraft("thread-2")).toBe("");
   });
 
-  it("persists full issue prompt state including options, screenshot bytes, and boxes across reloads", () => {
+  it("persists full issue prompt state including app, options, screenshot bytes, and boxes across reloads", () => {
     const draft: IssuePromptDraft = {
       mode: {
         kind: "new",
         defaultLater: false,
+        defaultApp: "canvas",
         blocker: { id: "i-123456", title: "Blocker" },
         defaultBlocked: true,
       },
-      title: "Keep form state",
-      body: "Switching to a thread and back should keep this open",
+      text: "Keep form state\n\nSwitching to a thread and back should keep this open",
+      app: "canvas-ipad",
       later: true,
       createMore: true,
       blockedBySelected: true,
@@ -89,6 +90,34 @@ describe("drafts persistence", () => {
     expect(getIssuePromptDraft()).toBeNull();
   });
 
+  it("migrates legacy title+body issue drafts cleanly on reload", () => {
+    localStorage.setItem(
+      "context-agents:issue-prompt",
+      JSON.stringify({
+        mode: { kind: "edit", issueId: "i-1", title: "Old", body: "Body", app: "ipad" },
+        title: "Legacy title",
+        body: "Legacy body",
+        later: false,
+        createMore: false,
+        blockedBySelected: false,
+        image: null,
+        boxes: [],
+        shotMode: "highlight",
+      }),
+    );
+    resetDraftCachesForTest();
+    const restored = getIssuePromptDraft();
+    expect(restored?.text).toBe("Legacy title\n\nLegacy body");
+    expect(restored?.app).toBeNull();
+    expect(restored?.mode).toEqual({
+      kind: "edit",
+      issueId: "i-1",
+      title: "Old",
+      body: "Body",
+      app: "canvas-ipad",
+    });
+  });
+
   it("falls back to persisting text when an oversized image exceeds storage quota", () => {
     const storage = makeMemoryStorage();
     const originalSet = storage.setItem.bind(storage);
@@ -101,8 +130,8 @@ describe("drafts persistence", () => {
     const bigImage = { bytes: new Uint8Array(1000).fill(7), ext: "png" };
     setIssuePromptDraft({
       mode: { kind: "new", defaultLater: false },
-      title: "Big screenshot issue",
-      body: "Details still persist",
+      text: "Big screenshot issue\n\nDetails still persist",
+      app: "agents",
       later: false,
       createMore: false,
       blockedBySelected: false,
@@ -117,17 +146,14 @@ describe("drafts persistence", () => {
     // After reload, text and metadata still come back cleanly without crashing.
     resetDraftCachesForTest();
     const afterReload = getIssuePromptDraft();
-    expect(afterReload?.title).toBe("Big screenshot issue");
-    expect(afterReload?.body).toBe("Details still persist");
+    expect(afterReload?.text).toBe("Big screenshot issue\n\nDetails still persist");
+    expect(afterReload?.app).toBe("agents");
     expect(afterReload?.image).toBeNull();
   });
 
   it("detects whether an issue prompt has unsaved content", () => {
-    expect(hasIssuePromptContent({ title: "", body: "  ", image: null })).toBe(false);
-    expect(hasIssuePromptContent({ title: "x", body: "", image: null })).toBe(true);
-    expect(hasIssuePromptContent({ title: "", body: "note", image: null })).toBe(true);
-    expect(hasIssuePromptContent({ title: "", body: "", image: { bytes: new Uint8Array([1]), ext: "png" } })).toBe(
-      true,
-    );
+    expect(hasIssuePromptContent({ text: "  \n  ", image: null })).toBe(false);
+    expect(hasIssuePromptContent({ text: "x", image: null })).toBe(true);
+    expect(hasIssuePromptContent({ text: "", image: { bytes: new Uint8Array([1]), ext: "png" } })).toBe(true);
   });
 });

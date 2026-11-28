@@ -210,7 +210,7 @@ class IssuesClient {
     return exists ? "removed" : "added";
   }
 
-  async edit(id: string, patch: { title?: string; body?: string }): Promise<void> {
+  async edit(id: string, patch: { title?: string; body?: string; app?: string | null }): Promise<void> {
     const title = patch.title?.trim();
     await this.#emit({
       opId: newOpId(),
@@ -221,6 +221,7 @@ class IssuesClient {
       type: "update",
       ...(title ? { title } : {}),
       ...(patch.body !== undefined ? { body: patch.body } : {}),
+      ...(patch.app !== undefined ? { app: patch.app } : {}),
     });
   }
 

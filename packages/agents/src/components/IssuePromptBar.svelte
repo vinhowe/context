@@ -1,11 +1,35 @@
 <script lang="ts">
+  import type { EditorView } from "@codemirror/view";
   import { renderAnnotatedShot, ShotPreview, type NormBox, type ShotMode } from "@context/dev-review";
-  import { onMount, untrack } from "svelte";
-  import { Button } from "../lib/components/ui/button";
+  import { untrack } from "svelte";
+
+  import { nav, type EditorControls } from "../keys/nav.svelte";
   import { Kbd } from "../lib/components/ui/kbd";
   import { hasIssuePromptContent, type IssuePromptDraft } from "../lib/drafts";
-  import { readClipboardImage, type IssuePromptMode, type PromptImage } from "../lib/issues-helpers";
-  import { nav } from "../keys/nav.svelte";
+  import { filterAppCandidates, type ActiveAtQuery, type IssueAppId, type IssueAppSpec } from "../lib/issueApps";
+  import {
+    commitTitleExtension,
+    createAtMentionExtension,
+    initialAppForMode,
+    initialTextForMode,
+    mentionKeyAction,
+    mentionPopupCoords,
+    mentionReplacement,
+    promptHeading,
+    promptPlaceholder,
+    promptSubmitLabel,
+    resolveIssueCommit,
+  } from "../lib/issueCommit";
+  import {
+    readClipboardImage,
+    readImageFile,
+    type IssuePromptMode,
+    type IssuePromptSubmitPayload,
+    type PromptImage,
+  } from "../lib/issues-helpers";
+  import AppMentionPicker from "./AppMentionPicker.svelte";
+  import Editor from "./Editor.svelte";
+  import IssuePromptFooter from "./IssuePromptFooter.svelte";
 
   const {
     mode,
@@ -23,133 +47,132 @@
     focusSeq?: number | undefined;
     onDraftChange?: ((draft: IssuePromptDraft) => void) | undefined;
     onCapture?: (() => Promise<PromptImage | null>) | undefined;
-    onSubmit: (payload: {
-      title: string;
-      body: string;
-      later: boolean;
-      blockedBy?: string[];
-      image?: PromptImage;
-      keepOpen?: boolean;
-    }) => Promise<void> | void;
+    onSubmit: (payload: IssuePromptSubmitPayload) => Promise<void> | void;
     onCancel: () => void;
   } = $props();
 
   const seeded = untrack(() => initialDraft);
-  let title = $state(seeded?.title ?? "");
-  let body = $state(seeded?.body ?? "");
-  let later = $state(seeded?.later ?? false);
+  let text = $state(seeded?.text ?? untrack(() => initialTextForMode(mode)));
+  let app = $state<IssueAppId | null>(seeded ? seeded.app : untrack(() => initialAppForMode(mode)));
+  let later = $state(seeded?.later ?? untrack(() => (mode.kind === "new" ? mode.defaultLater : false)));
   let createMore = $state(seeded?.createMore ?? false);
-  let blockedBySelected = $state(seeded?.blockedBySelected ?? false);
+  let blockedBySelected = $state(
+    seeded?.blockedBySelected ??
+      untrack(() => (mode.kind === "new" ? Boolean(mode.blocker && mode.defaultBlocked) : false)),
+  );
   let image = $state<PromptImage | null>(seeded?.image ?? null);
   let boxes = $state<NormBox[]>(seeded ? [...seeded.boxes] : []);
   let shotMode = $state<ShotMode>(seeded?.shotMode ?? "highlight");
   let saving = $state(false);
+  let lastMode = untrack(() => mode);
+
+  let editor: EditorControls | undefined = $state();
+  let editorView: EditorView | undefined;
   let formEl: HTMLFormElement | undefined = $state();
-  let inputEl: HTMLInputElement | undefined = $state();
-  let lastMode = untrack(() => (seeded ? mode : null));
+  let editorWrapEl: HTMLDivElement | undefined = $state();
+  let mentionQuery = $state<ActiveAtQuery | null>(null);
+  let dismissedAtFrom = $state<number | null>(null);
+  let mentionIndex = $state(0);
+  let mentionPos = $state({ left: 0, top: 28 });
+
+  const isCommitMode = $derived(mode.kind === "new" || mode.kind === "edit");
+  const visibleMention = $derived(
+    isCommitMode && mentionQuery && mentionQuery.from !== dismissedAtFrom ? mentionQuery : null,
+  );
+  const mentionCandidates = $derived(visibleMention ? filterAppCandidates(visibleMention.query) : []);
+  const dirty = $derived(hasIssuePromptContent({ text, image }));
+  const heading = $derived(promptHeading(mode, blockedBySelected));
+  const placeholder = $derived(promptPlaceholder(mode));
+  const submitLabel = $derived(promptSubmitLabel(mode, later));
+  const canSubmit = $derived(!saving && resolveIssueCommit(text, isCommitMode, app).title.length > 0);
+  const commitExtensions = [commitTitleExtension, createAtMentionExtension(handleMentionQuery)];
+
+  function setShot(next: PromptImage | null): void {
+    image = next;
+    boxes = [];
+  }
 
   $effect(() => {
     if (mode === lastMode) return;
     lastMode = mode;
-    if (mode.kind === "new") {
-      title = "";
-      body = "";
-      later = mode.defaultLater;
-      blockedBySelected = Boolean(mode.blocker && mode.defaultBlocked);
-    } else if (mode.kind === "edit") {
-      title = mode.title;
-      body = mode.body;
-      later = false;
-      blockedBySelected = false;
-    } else {
-      title = "";
-      body = "";
-      later = false;
-      blockedBySelected = false;
-    }
-    image = null;
-    boxes = [];
+    text = initialTextForMode(mode);
+    app = initialAppForMode(mode);
+    later = mode.kind === "new" ? mode.defaultLater : false;
+    blockedBySelected = mode.kind === "new" ? Boolean(mode.blocker && mode.defaultBlocked) : false;
+    setShot(null);
     shotMode = "highlight";
+    mentionQuery = dismissedAtFrom = null;
+    editor?.setText(text);
+    if (autoFocus) editor?.enter();
   });
 
+  $effect(() => onDraftChange?.({ mode, text, app, later, createMore, blockedBySelected, image, boxes, shotMode }));
   $effect(() => {
-    onDraftChange?.({
-      mode,
-      title,
-      body,
-      later,
-      createMore,
-      blockedBySelected,
-      image,
-      boxes,
-      shotMode,
+    if (focusSeq > 0) editor?.enter();
+  });
+
+  function handleMentionQuery(next: ActiveAtQuery | null): void {
+    if (!next) {
+      mentionQuery = dismissedAtFrom = null;
+      return;
+    }
+    if (dismissedAtFrom !== null && next.from !== dismissedAtFrom) dismissedAtFrom = null;
+    if (next.query !== mentionQuery?.query || next.from !== mentionQuery.from) mentionIndex = 0;
+    mentionQuery = next;
+    const coords = mentionPopupCoords(editorView, editorWrapEl, next.from);
+    if (coords) mentionPos = coords;
+  }
+
+  function pickMention(spec: IssueAppSpec): void {
+    const active = visibleMention;
+    app = spec.id;
+    mentionQuery = dismissedAtFrom = null;
+    if (!editorView || !active) return;
+    const edit = mentionReplacement(editorView.state.doc.toString(), active, spec.mention);
+    editorView.dispatch({
+      changes: { from: edit.from, to: edit.to, insert: edit.insert },
+      selection: { anchor: edit.anchor },
     });
-  });
+    editorView.focus();
+  }
+
+  function handleMentionKey(event: KeyboardEvent): void {
+    if (!visibleMention || mentionCandidates.length === 0) return;
+    const action = mentionKeyAction(event);
+    if (action === "pass") return;
+    event.preventDefault();
+    event.stopPropagation();
+    const len = mentionCandidates.length;
+    if (action === "next") mentionIndex = (mentionIndex + 1) % len;
+    else if (action === "prev") mentionIndex = (mentionIndex - 1 + len) % len;
+    else if (action === "dismiss") dismissedAtFrom = visibleMention.from;
+    else {
+      const picked = mentionCandidates[mentionIndex] ?? mentionCandidates[0];
+      if (picked) pickMention(picked);
+    }
+  }
 
   $effect(() => {
-    if (focusSeq > 0) inputEl?.focus();
+    const wrap = editorWrapEl;
+    if (!wrap) return;
+    wrap.addEventListener("keydown", handleMentionKey, true);
+    return () => wrap.removeEventListener("keydown", handleMentionKey, true);
   });
 
-  onMount(() => {
-    if (autoFocus) inputEl?.focus();
-  });
-
-  const dirty = $derived(hasIssuePromptContent({ title, body, image }));
-
-  const heading = $derived(
-    mode.kind === "new"
-      ? blockedBySelected && mode.blocker
-        ? `New issue (blocked by ${mode.blocker.id})`
-        : "New issue"
-      : mode.kind === "edit"
-        ? `Edit ${mode.issueId}`
-        : mode.kind === "reject"
-          ? `Reject ${mode.issueId} (${mode.title})`
-          : `Note on ${mode.issueId}`,
-  );
-
-  const placeholder = $derived(
-    mode.kind === "reject"
-      ? "Reason for reopening (shown on downstream work)"
-      : mode.kind === "note"
-        ? "Add a note (paste image to attach)"
-        : "Short issue title (paste image to attach)",
-  );
-
-  async function handlePaste(event: ClipboardEvent): Promise<void> {
+  async function handleFormPaste(event: ClipboardEvent): Promise<void> {
+    if (event.target instanceof Element && event.target.closest(".cm-editor")) return;
     const pasted = await readClipboardImage(event);
-    if (pasted) {
-      image = pasted;
-      boxes = [];
-    }
+    if (pasted) setShot(pasted);
   }
 
-  async function handleCapture(): Promise<void> {
-    if (!onCapture) return;
-    const shot = await onCapture();
-    if (shot) {
-      image = shot;
-      boxes = [];
-    }
-  }
-
-  function resetForNext(): void {
-    title = "";
-    body = "";
-    image = null;
-    boxes = [];
-    inputEl?.focus();
-  }
-
-  function currentBlockerIds(): string[] | undefined {
-    return mode.kind === "new" && blockedBySelected && mode.blocker ? [mode.blocker.id] : undefined;
-  }
-
-  function buildPayload(baked: PromptImage | undefined, stayOpen: boolean) {
-    const blockedBy = currentBlockerIds();
+  function buildPayload(
+    resolved: { readonly title: string; readonly body: string; readonly app: IssueAppId | null },
+    baked: PromptImage | undefined,
+    stayOpen: boolean,
+  ): IssuePromptSubmitPayload {
+    const blockedBy = mode.kind === "new" && blockedBySelected && mode.blocker ? [mode.blocker.id] : undefined;
     return {
-      title: title.trim(),
-      body: body.trim(),
+      ...resolved,
       later,
       ...(blockedBy ? { blockedBy } : {}),
       ...(baked ? { image: baked } : {}),
@@ -157,57 +180,55 @@
     };
   }
 
-  async function submit(keepOpen = false): Promise<void> {
-    if (!title.trim() || saving) return;
+  async function submitText(raw: string, keepOpen: boolean): Promise<boolean> {
+    const resolved = resolveIssueCommit(raw, isCommitMode, app);
+    if (!resolved.title || saving) return false;
     const stayOpen = mode.kind === "new" && (keepOpen || createMore);
     saving = true;
     try {
       const baked = image ? await renderAnnotatedShot(image, boxes, shotMode) : undefined;
-      await onSubmit(buildPayload(baked, stayOpen));
-      if (stayOpen) resetForNext();
-      else nav.leaveEditor();
+      if (!stayOpen) nav.leaveEditor();
+      await onSubmit(buildPayload(resolved, baked, stayOpen));
+      if (stayOpen) {
+        text = "";
+        setShot(null);
+        mentionQuery = dismissedAtFrom = null;
+        editor?.setText("");
+        editor?.enter();
+      }
+      return false;
     } finally {
       saving = false;
     }
   }
 
   function cancel(): void {
-    onCancel();
     nav.leaveEditor();
+    onCancel();
   }
 
-  function cycleTab(event: KeyboardEvent): void {
-    if (!formEl) return;
-    const nodes = [
-      ...formEl.querySelectorAll<HTMLElement>(
-        "input:not([disabled]), textarea:not([disabled]), button:not([disabled])",
-      ),
-    ];
-    if (nodes.length === 0) return;
-    const idx = nodes.indexOf(document.activeElement as HTMLElement);
-    const next = event.shiftKey
-      ? idx <= 0
-        ? nodes.length - 1
-        : idx - 1
-      : idx < 0 || idx >= nodes.length - 1
-        ? 0
-        : idx + 1;
-    event.preventDefault();
-    nodes[next]?.focus();
+  function handleLeave(): void {
+    if (dirty) nav.leaveEditor();
+    else cancel();
   }
 
-  function onKey(event: KeyboardEvent): void {
+  function onFormKey(event: KeyboardEvent): void {
+    if (event.target instanceof Element && event.target.closest(".cm-editor")) return;
     if (event.key === "Escape") {
       event.preventDefault();
-      if (dirty) nav.leaveEditor();
-      else cancel();
+      handleLeave();
     } else if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
-      void submit(event.shiftKey);
-    } else if (event.key === "Tab") {
-      cycleTab(event);
+      void submitText(text, event.shiftKey);
     }
   }
+
+  $effect(() => {
+    const form = formEl;
+    if (!form) return;
+    form.addEventListener("keydown", onFormKey);
+    return () => form.removeEventListener("keydown", onFormKey);
+  });
 </script>
 
 <form
@@ -217,36 +238,50 @@
   aria-label={heading}
   onsubmit={(e) => {
     e.preventDefault();
-    void submit();
+    void submitText(text, false);
   }}
-  onkeydown={onKey}
-  onpaste={(e) => void handlePaste(e)}
+  onpaste={(e) => void handleFormPaste(e)}
 >
-  <div class="mb-2 flex items-center justify-between gap-2">
+  <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
     <span class="font-medium text-foreground">{heading}</span>
-    <span class="flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
-      <Kbd>Tab</Kbd> move <Kbd>⌘V</Kbd> image <Kbd>⌘Enter</Kbd> submit
+    <span class="flex flex-wrap items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
+      {#if isCommitMode}<Kbd>@</Kbd> app{/if}
+      <Kbd>⌘V</Kbd> image <Kbd>⌘Enter</Kbd> submit
       {#if mode.kind === "new"}<Kbd>⌘⇧Enter</Kbd> + another{/if}
       <Kbd>Esc</Kbd>
       {dirty ? "leave" : "cancel"}
     </span>
   </div>
   <div class="flex flex-col gap-2">
-    <input
-      bind:this={inputEl}
-      bind:value={title}
-      type="text"
-      {placeholder}
-      class="h-8 w-full rounded-control border bg-background px-2.5 text-xs text-foreground outline-none focus:border-primary"
-    />
-    {#if mode.kind === "new" || mode.kind === "edit"}
-      <textarea
-        bind:value={body}
-        rows="3"
-        placeholder="Optional details (paste image or ⌘Enter to submit)"
-        class="w-full resize-y rounded-control border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-primary"
-      ></textarea>
-    {/if}
+    <div class="relative" bind:this={editorWrapEl}>
+      {#key mode.kind}
+        <Editor
+          initial={text}
+          {placeholder}
+          markdown={true}
+          extraExtensions={isCommitMode ? commitExtensions : undefined}
+          onChange={(next: string) => (text = next)}
+          onSubmit={(raw: string) => submitText(raw, false)}
+          onAlternateSubmit={mode.kind === "new" ? (raw: string) => submitText(raw, true) : undefined}
+          onPasteImage={async (file: File) => setShot(await readImageFile(file))}
+          onLeave={handleLeave}
+          onViewReady={(v: EditorView) => (editorView = v)}
+          onready={(controls: EditorControls) => {
+            editor = controls;
+            if (autoFocus) controls.enter();
+          }}
+        />
+      {/key}
+      {#if visibleMention}
+        <AppMentionPicker
+          candidates={mentionCandidates}
+          index={mentionIndex}
+          position={mentionPos}
+          onHover={(next: number) => (mentionIndex = next)}
+          onSelect={pickMention}
+        />
+      {/if}
+    </div>
     {#if image}
       <ShotPreview
         {image}
@@ -255,48 +290,25 @@
         maxHeightPx={160}
         onBoxesChange={(next: NormBox[]) => (boxes = next)}
         onModeChange={(next: ShotMode) => (shotMode = next)}
-        onRemove={() => {
-          image = null;
-          boxes = [];
-        }}
+        onRemove={() => setShot(null)}
       />
     {/if}
-    <div class="flex items-center justify-end gap-2">
-      {#if mode.kind === "new"}
-        <div class="mr-auto flex flex-wrap items-center gap-3 text-muted-foreground">
-          <label class="flex cursor-pointer items-center gap-1.5 select-none">
-            <input type="checkbox" bind:checked={createMore} class="accent-primary" />
-            <span>Create more</span>
-          </label>
-          <label class="flex cursor-pointer items-center gap-1.5 select-none">
-            <input type="checkbox" bind:checked={later} class="accent-primary" />
-            <span>Park for later</span>
-          </label>
-          {#if mode.blocker}
-            <label class="flex cursor-pointer items-center gap-1.5 select-none" title={mode.blocker.title}>
-              <input type="checkbox" bind:checked={blockedBySelected} class="accent-primary" />
-              <span>Blocked by <span class="font-medium text-foreground">{mode.blocker.id}</span></span>
-            </label>
-          {/if}
-        </div>
-      {/if}
-      {#if onCapture}
-        <Button variant="outline" size="sm" type="button" onclick={() => void handleCapture()}>
-          {image ? "Retake shot" : "Shot"}
-        </Button>
-      {/if}
-      <Button variant="ghost" size="sm" type="button" onclick={cancel}>{dirty ? "Discard" : "Cancel"}</Button>
-      <Button variant="default" size="sm" type="submit" disabled={saving || !title.trim()}>
-        {mode.kind === "reject"
-          ? "Reopen"
-          : mode.kind === "note"
-            ? "Add note"
-            : mode.kind === "edit"
-              ? "Save"
-              : later
-                ? "Park"
-                : "Create"}
-      </Button>
-    </div>
+    <IssuePromptFooter
+      {mode}
+      {app}
+      {createMore}
+      {later}
+      {blockedBySelected}
+      {dirty}
+      hasImage={image !== null}
+      {canSubmit}
+      {submitLabel}
+      onAppChange={(next: IssueAppId | null) => (app = next)}
+      onCreateMoreChange={(next: boolean) => (createMore = next)}
+      onLaterChange={(next: boolean) => (later = next)}
+      onBlockedChange={(next: boolean) => (blockedBySelected = next)}
+      onCapture={onCapture ? () => void onCapture().then((shot) => shot && setShot(shot)) : undefined}
+      onCancel={cancel}
+    />
   </div>
 </form>

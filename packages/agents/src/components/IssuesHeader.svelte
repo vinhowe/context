@@ -4,18 +4,28 @@
   import { nav } from "../keys/nav.svelte";
   import { Button } from "../lib/components/ui/button";
   import { Kbd } from "../lib/components/ui/kbd";
+  import { ISSUE_APPS, type IssueAppId } from "../lib/issueApps";
   import { TAB_LABELS } from "../lib/issues-helpers";
   import { ISSUE_TABS, issuesStore, type IssueTab } from "../lib/issues.svelte";
   import { cn } from "../lib/utils";
   import { groupVerifyIssues, verifyTabTooltip } from "../lib/verify-groups";
+  import AppIcon from "./AppIcon.svelte";
 
   const {
     tab,
+    appFilter = null,
+    appCounts,
+    tabTotal = 0,
     onSelectTab,
+    onSelectApp,
     onNew,
   }: {
     tab: IssueTab;
+    appFilter?: IssueAppId | null | undefined;
+    appCounts: Record<IssueAppId, number>;
+    tabTotal?: number | undefined;
     onSelectTab: (next: IssueTab) => void;
+    onSelectApp: (next: IssueAppId | null) => void;
     onNew: () => void;
   } = $props();
 
@@ -43,7 +53,7 @@
         {#if count > 0}
           <span
             class={cn(
-              "font-mono text-[0.6875rem]",
+              "text-[0.6875rem] tabular-nums",
               item === "verify" ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground",
             )}
           >
@@ -75,3 +85,65 @@
     </Button>
   </div>
 </header>
+
+{#if tab !== "copy"}
+  <div
+    role="toolbar"
+    aria-label="Filter by sub-service"
+    data-app-filter-bar="true"
+    class="flex shrink-0 items-center gap-1 overflow-x-auto border-b bg-muted/20 px-4 py-1"
+  >
+    <button
+      type="button"
+      tabindex={-1}
+      data-app-filter="all"
+      aria-pressed={appFilter === null}
+      onclick={() => {
+        onSelectApp(null);
+        nav.focus("issues");
+      }}
+      class={cn(
+        "flex h-6 shrink-0 items-center gap-1.5 rounded-control px-2 text-xs transition",
+        appFilter === null
+          ? "bg-accent font-medium text-accent-foreground"
+          : "text-muted-foreground hover:text-foreground",
+      )}
+    >
+      <span>All</span>
+      <span class="text-[0.6875rem] text-muted-foreground tabular-nums">{tabTotal}</span>
+    </button>
+    {#each ISSUE_APPS as spec (spec.id)}
+      {@const count = appCounts[spec.id]}
+      {@const active = appFilter === spec.id}
+      <button
+        type="button"
+        tabindex={-1}
+        data-app-filter={spec.id}
+        aria-pressed={active}
+        onclick={() => {
+          onSelectApp(active ? null : spec.id);
+          nav.focus("issues");
+        }}
+        class={cn(
+          "flex h-6 shrink-0 items-center gap-1.5 rounded-control px-2 text-xs transition",
+          active
+            ? "bg-accent font-medium text-accent-foreground"
+            : count > 0
+              ? "text-muted-foreground hover:text-foreground"
+              : "text-muted-foreground/55 hover:text-muted-foreground",
+        )}
+      >
+        <AppIcon id={spec.id} class="size-3 shrink-0" />
+        <span>{spec.label}</span>
+        <span
+          class={cn(
+            "text-[0.6875rem] tabular-nums",
+            active ? "text-accent-foreground/80" : count > 0 ? "text-muted-foreground" : "text-muted-foreground/50",
+          )}
+        >
+          {count}
+        </span>
+      </button>
+    {/each}
+  </div>
+{/if}

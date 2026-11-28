@@ -129,7 +129,8 @@ function applyClaimAndThread(issue: Issue, op: UpdateIssueOp): void {
 function applyUpdate(issue: Issue, op: UpdateIssueOp): void {
   if (op.title !== undefined) issue.title = op.title;
   if (op.body !== undefined) issue.body = op.body;
-  if (op.app !== undefined) issue.app = op.app;
+  if (op.app === null) delete issue.app;
+  else if (op.app !== undefined) issue.app = op.app;
   applyTagPatch(issue, op);
   if (op.context) issue.context = { ...issue.context, ...op.context };
   if (op.status !== undefined) applyStatusTransition(issue, op.status, op);

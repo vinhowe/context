@@ -105,7 +105,7 @@ export interface UpdateIssueOp extends IssueOpBase {
   title?: string;
   body?: string;
   status?: IssueStatus;
-  app?: string;
+  app?: string | null;
   addTags?: string[];
   removeTags?: string[];
   context?: IssueContext;

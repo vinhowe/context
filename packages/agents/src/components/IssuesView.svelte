@@ -2,7 +2,14 @@
   import { nav } from "../keys/nav.svelte";
   import { reveal } from "../keys/reveal";
   import { getIssuePromptDraft, setIssuePromptDraft, type IssuePromptDraft } from "../lib/drafts";
-  import { tabForIssue, type IssuePromptMode, type PromptImage } from "../lib/issues-helpers";
+  import { countIssuesByApp, issueAppOf, type IssueAppId } from "../lib/issueApps";
+  import { approveIssueOrCopy, confirmDismissIssue, parkIssue, submitIssuePrompt } from "../lib/issues-actions";
+  import {
+    tabForIssue,
+    type IssuePromptMode,
+    type IssuePromptSubmitPayload,
+    type PromptImage,
+  } from "../lib/issues-helpers";
   import { openIssueBlockersPicker, openIssueFilterPicker } from "../lib/issues-pickers";
   import {
     ISSUE_TABS,
@@ -15,9 +22,9 @@
   import { route } from "../lib/route.svelte";
   import { groupVerifyIssues, verifyBucketFor, visibleVerifyIssues } from "../lib/verify-groups";
   import IssueDetail from "./IssueDetail.svelte";
-  import IssuesHeader from "./IssuesHeader.svelte";
   import IssueList from "./IssueList.svelte";
   import IssuePromptBar from "./IssuePromptBar.svelte";
+  import IssuesHeader from "./IssuesHeader.svelte";
 
   const {
     tab,
@@ -41,10 +48,13 @@
   let promptAutoFocus = $state(false);
   let promptFocusSeq = $state(0);
   let listEl: HTMLElement | undefined = $state();
+  let appFilter = $state<IssueAppId | null>(null);
   let stagedOverride = $state<boolean | null>(null);
   let notDeployedExpanded = $state(false);
 
-  const issueRows = $derived(tab === "copy" ? [] : issuesStore.issuesForTab(tab));
+  const tabRows = $derived(tab === "copy" ? [] : issuesStore.issuesForTab(tab));
+  const appCounts = $derived(countIssuesByApp(tabRows));
+  const issueRows = $derived(appFilter ? tabRows.filter((i) => issueAppOf(i) === appFilter) : tabRows);
   const verifyGroups = $derived(tab === "verify" ? groupVerifyIssues(issueRows, issuesStore.verifyStatuses) : null);
   const verifyExpanded = $derived({
     staged: stagedOverride ?? (verifyGroups !== null && verifyGroups.live.length === 0),
@@ -82,7 +92,8 @@
   function selectIssueById(id: string): void {
     const target = issuesStore.byId.get(id);
     if (!target) return;
-    if (tab === "copy" || !issueRows.some((i) => i.id === id)) {
+    if (appFilter && issueAppOf(target) !== appFilter) appFilter = null;
+    if (tab === "copy" || !tabRows.some((i) => i.id === id)) {
       route.openIssues(tabForIssue(target, issuesStore.byId), id);
     }
     if (target.status === "verify") {
@@ -99,57 +110,21 @@
     else if (issue) nav.message = "No linked thread yet — press s to spawn one";
   }
 
-  async function approveSelected(issue: Issue | null, copyItem: CopyDecision | null): Promise<void> {
-    if (copyItem) {
-      await issuesStore.saveCopy(copyItem.copyId, "approved");
-      nav.message = `Approved copy ${copyItem.copyId}`;
-      return;
-    }
-    if (!issue) return;
-    await issuesStore.setStatus(issue.id, "closed");
-    nav.message = `Closed ${issue.id}`;
-  }
-
-  async function parkSelected(issue: Issue | null): Promise<void> {
-    if (!issue) return;
-    const next = await issuesStore.toggleLater(issue.id);
-    if (next) nav.message = next === "later" ? `Parked ${issue.id} for later` : `Promoted ${issue.id} to open`;
-  }
-
-  function confirmDismiss(issue: Issue | null): void {
-    if (!issue) return;
-    nav.ask(`Dismiss ${issue.id} (${issue.title})? y/n`, () => {
-      void issuesStore.setStatus(issue.id, "dismissed").then(() => {
-        nav.message = `Dismissed ${issue.id}`;
-      });
-    });
-  }
-
-  async function applyExistingPrompt(
-    mode: Exclude<IssuePromptMode, { readonly kind: "new" }>,
-    payload: { title: string; body: string },
-  ): Promise<void> {
-    if (mode.kind === "edit") {
-      await issuesStore.edit(mode.issueId, { title: payload.title, body: payload.body });
-      nav.message = `Updated ${mode.issueId}`;
-    } else if (mode.kind === "reject") {
-      const affected = await issuesStore.reject(mode.issueId, payload.title);
-      const warnCount = affected.stale.length + affected.closed.length;
-      nav.message =
-        warnCount > 0
-          ? `Reopened ${mode.issueId} (${String(warnCount)} downstream affected)`
-          : `Reopened ${mode.issueId}`;
-    } else {
-      await issuesStore.addNote(mode.issueId, payload.title);
-      nav.message = `Added note to ${mode.issueId}`;
-    }
-  }
-
   function openPrompt(mode: IssuePromptMode): void {
     restoredDraft = null;
     promptAutoFocus = true;
     promptMode = mode;
     promptFocusSeq += 1;
+  }
+
+  function openEditPrompt(issue: Issue): void {
+    openPrompt({
+      kind: "edit",
+      issueId: issue.id,
+      title: issue.title,
+      body: issue.body ?? "",
+      app: issueAppOf(issue),
+    });
   }
 
   function closePrompt(): void {
@@ -167,45 +142,16 @@
     openPrompt({
       kind: "new",
       defaultLater: tab === "later",
+      ...(appFilter ? { defaultApp: appFilter } : {}),
       ...(blocker ? { blocker, defaultBlocked } : {}),
     });
   }
 
-  async function createFromPrompt(
-    payload: { title: string; body: string; later: boolean; blockedBy?: string[] },
-    attachment: Awaited<ReturnType<typeof issuesStore.uploadAsset>>,
-  ): Promise<void> {
-    const id = await issuesStore.create({
-      title: payload.title,
-      ...(payload.body ? { body: payload.body } : {}),
-      status: payload.later ? "later" : "open",
-      ...(payload.blockedBy?.length ? { blockedBy: payload.blockedBy } : {}),
-      ...(attachment ? { attachments: [attachment] } : {}),
-    });
-    if (!id) return;
-    const blocker = payload.blockedBy?.[0];
-    nav.message = blocker ? `Created ${id} (blocked by ${blocker})` : `Created ${id}`;
-    selectIssueById(id);
-  }
-
-  async function handlePromptSubmit(payload: {
-    title: string;
-    body: string;
-    later: boolean;
-    blockedBy?: string[];
-    image?: PromptImage;
-    keepOpen?: boolean;
-  }): Promise<void> {
+  async function handlePromptSubmit(payload: IssuePromptSubmitPayload): Promise<void> {
     const mode = promptMode;
     if (!mode) return;
     if (!payload.keepOpen) closePrompt();
-    const attachment = payload.image ? await issuesStore.uploadAsset(payload.image.bytes, payload.image.ext) : null;
-    if (mode.kind === "new") {
-      await createFromPrompt(payload, attachment);
-      return;
-    }
-    await applyExistingPrompt(mode, payload);
-    if (attachment) await issuesStore.attach(mode.issueId, attachment);
+    await submitIssuePrompt(mode, payload, selectIssueById);
   }
 
   let placedInitial: string | null = null;
@@ -233,37 +179,45 @@
         spawnIssue: () => {
           if (selectedIssue) onSpawn(selectedIssue);
         },
-        approveIssue: () => void approveSelected(selectedIssue, selectedCopy),
+        approveIssue: () => void approveIssueOrCopy(selectedIssue, selectedCopy),
         rejectIssue: () => {
           if (selectedIssue) openPrompt({ kind: "reject", issueId: selectedIssue.id, title: selectedIssue.title });
         },
-        parkIssue: () => void parkSelected(selectedIssue),
+        parkIssue: () => void parkIssue(selectedIssue),
         blockIssue: () => openIssueBlockersPicker(selectedIssue),
         newIssue: () => openNewPrompt(false),
         newBlockedIssue: () => openNewPrompt(true),
         editIssue: () => {
-          if (selectedIssue) {
-            openPrompt({
-              kind: "edit",
-              issueId: selectedIssue.id,
-              title: selectedIssue.title,
-              body: selectedIssue.body ?? "",
-            });
-          }
+          if (selectedIssue) openEditPrompt(selectedIssue);
         },
         noteIssue: () => {
           if (selectedIssue) openPrompt({ kind: "note", issueId: selectedIssue.id, title: selectedIssue.title });
         },
-        filterIssues: () => openIssueFilterPicker(switchTab, selectIssueById),
+        filterIssues: () =>
+          openIssueFilterPicker({
+            onTab: switchTab,
+            onIssue: selectIssueById,
+            onApp: (next) => (appFilter = next),
+            currentApp: appFilter,
+            tabRows,
+          }),
         tabNext: () => stepTab(1),
         tabPrev: () => stepTab(-1),
-        dismissIssue: () => confirmDismiss(selectedIssue),
+        dismissIssue: () => confirmDismissIssue(selectedIssue),
       },
     }),
   );
 </script>
 
-<IssuesHeader {tab} onSelectTab={(next: IssueTab) => switchTab(next)} onNew={() => openNewPrompt(false)} />
+<IssuesHeader
+  {tab}
+  {appFilter}
+  {appCounts}
+  tabTotal={tabRows.length}
+  onSelectTab={(next: IssueTab) => switchTab(next)}
+  onSelectApp={(next: IssueAppId | null) => (appFilter = next)}
+  onNew={() => openNewPrompt(false)}
+/>
 
 {#if promptMode}
   <IssuePromptBar
@@ -309,13 +263,13 @@
     {onSpawn}
     {onOpenThread}
     onSelectIssue={selectIssueById}
-    onApprove={(i: Issue) => void approveSelected(i, null)}
+    onApprove={(i: Issue) => void approveIssueOrCopy(i, null)}
     onReject={(i: Issue) => openPrompt({ kind: "reject", issueId: i.id, title: i.title })}
-    onPark={(i: Issue) => void parkSelected(i)}
+    onPark={(i: Issue) => void parkIssue(i)}
     onBlock={(i: Issue) => openIssueBlockersPicker(i)}
-    onEdit={(i: Issue) => openPrompt({ kind: "edit", issueId: i.id, title: i.title, body: i.body ?? "" })}
+    onEdit={(i: Issue) => openEditPrompt(i)}
     onNote={(i: Issue) => openPrompt({ kind: "note", issueId: i.id, title: i.title })}
-    onApproveCopy={(c: CopyDecision) => void approveSelected(null, c)}
+    onApproveCopy={(c: CopyDecision) => void approveIssueOrCopy(null, c)}
     {onRestartToUpdate}
   />
 </div>
