@@ -167,7 +167,7 @@ describe("issueRefReplacement & formatIssueRefTooltip", () => {
       status: "in_progress",
       app: "agents",
     });
-    expect(tip).toBe("#i-fc7c52 — Hash issue refs (in progress, agents)");
+    expect(tip).toBe("#i-fc7c52 — Hash issue refs (Active, agents)");
     expect(tip).not.toContain("·");
     expect(formatIssueRefTooltip("i-deadbe")).toBe("#i-deadbe");
   });

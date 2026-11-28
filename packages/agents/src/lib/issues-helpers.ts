@@ -7,6 +7,7 @@ import {
   type Issue,
   type IssueAttachment,
   type IssueOp,
+  type IssueStatus,
 } from "@context/issues/core";
 
 import { issueAppOf, type IssueAppId } from "./issueApps";
@@ -77,6 +78,20 @@ export const TAB_LABELS: Record<IssueTab, string> = {
   copy: "Copy",
   all: "All",
 };
+
+const ISSUE_STATUS_LABELS: Record<IssueStatus, string> = {
+  open: "Open",
+  in_progress: "Active",
+  verify: "Verify",
+  later: "Later",
+  closed: "Closed",
+  dismissed: "Dismissed",
+};
+
+/** Canonical user-facing wording for an issue status across badges, rows, tooltips, and pickers. */
+export function issueStatusLabel(status: IssueStatus): string {
+  return ISSUE_STATUS_LABELS[status];
+}
 
 export function isIssueBlocked(
   issue: Pick<Issue, "blockedBy">,

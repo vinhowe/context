@@ -85,7 +85,7 @@
           onSelectRow?.();
         }}
         class={cn(
-          "flex w-full min-w-0 flex-col items-stretch gap-0.5 border-b border-l-2 border-l-transparent px-3 py-2 text-left text-xs hover:bg-accent/50",
+          "flex w-full min-w-0 flex-col items-stretch gap-0.5 border-b border-l-2 border-l-transparent py-2 pr-(--issues-px) pl-[calc(var(--issues-px)-2px)] text-left text-xs hover:bg-accent/50",
           key === cursor && (active ? "border-l-primary bg-accent/80" : "border-l-muted-foreground/40 bg-accent/40"),
         )}
       >
@@ -105,13 +105,13 @@
         <span class="w-full truncate text-foreground">{item.template ?? "(variants)"}</span>
       </button>
     {:else}
-      <p class="px-3 py-4 text-xs text-muted-foreground">No copy decisions yet.</p>
+      <p class="px-(--issues-px) py-4 text-xs text-muted-foreground">No copy decisions yet.</p>
     {/each}
   {:else if grouped && verifyGroups}
     <div data-verify-section="live">
       {#if verifyGroups.live.length > 0}
         <div
-          class="flex items-center gap-1.5 border-b bg-muted/25 px-3 py-1.5 text-[0.6875rem] font-medium text-emerald-700 dark:text-emerald-400"
+          class="flex items-center gap-1.5 border-b bg-muted/25 px-(--issues-px) py-1.5 text-[0.6875rem] font-medium text-emerald-700 dark:text-emerald-400"
         >
           <CheckCircle2 class="size-3 shrink-0" />
           <span>Live in this build</span>
@@ -121,14 +121,16 @@
           <IssueListRow {item} {cursor} {active} showVerifyDot={false} onSelect={onSelectRow} {onOpen} />
         {/each}
       {:else}
-        <p class="border-b px-3 py-3 text-xs text-muted-foreground">Nothing live to verify in this build.</p>
+        <p class="border-b px-(--issues-px) py-3 text-xs text-muted-foreground">
+          Nothing live to verify in this build.
+        </p>
       {/if}
     </div>
 
     {#if verifyGroups.unchecked.length > 0}
       <div data-verify-section="unchecked">
         <div
-          class="flex items-center gap-1.5 border-b bg-muted/25 px-3 py-1.5 text-[0.6875rem] font-medium text-muted-foreground"
+          class="flex items-center gap-1.5 border-b bg-muted/25 px-(--issues-px) py-1.5 text-[0.6875rem] font-medium text-muted-foreground"
         >
           <CircleDashed class="size-3 shrink-0" />
           <span>Unchecked</span>
@@ -146,7 +148,7 @@
           data-nav-id={VERIFY_STAGED_HEADER_ID}
           data-cursor={VERIFY_STAGED_HEADER_ID === cursor || undefined}
           class={cn(
-            "flex items-center gap-1 border-b border-l-2 border-l-transparent bg-amber-500/10 pr-2",
+            "flex items-center gap-1 border-b border-l-2 border-l-transparent bg-amber-500/10 pr-(--issues-px)",
             VERIFY_STAGED_HEADER_ID === cursor &&
               (active ? "border-l-primary bg-accent/80" : "border-l-muted-foreground/40 bg-accent/40"),
           )}
@@ -159,7 +161,10 @@
               nav.point("issues", VERIFY_STAGED_HEADER_ID);
               onToggleVerifyBucket?.("staged");
             }}
-            class="flex min-w-0 flex-1 items-center gap-1.5 px-3 py-1.5 text-left text-[0.6875rem] font-medium text-amber-700 hover:bg-amber-500/10 dark:text-amber-300"
+            class={cn(
+              "flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pl-[calc(var(--issues-px)-2px)] text-left text-[0.6875rem] font-medium text-amber-700 hover:bg-amber-500/10 dark:text-amber-300",
+              canRestartStaged ? "pr-1.5" : "pr-0",
+            )}
           >
             <ChevronRight class={cn("size-3 shrink-0 transition-transform", verifyExpanded.staged && "rotate-90")} />
             <RefreshCw class="size-3 shrink-0" />
@@ -201,7 +206,7 @@
             onToggleVerifyBucket?.("notDeployed");
           }}
           class={cn(
-            "flex w-full items-center gap-1.5 border-b border-l-2 border-l-transparent bg-muted/35 px-3 py-1.5 text-left text-[0.6875rem] font-medium text-muted-foreground hover:bg-muted/60",
+            "flex w-full items-center gap-1.5 border-b border-l-2 border-l-transparent bg-muted/35 py-1.5 pr-(--issues-px) pl-[calc(var(--issues-px)-2px)] text-left text-[0.6875rem] font-medium text-muted-foreground hover:bg-muted/60",
             VERIFY_NOT_DEPLOYED_HEADER_ID === cursor &&
               (active ? "border-l-primary bg-accent/80 text-foreground" : "border-l-muted-foreground/40 bg-accent/40"),
           )}
@@ -222,7 +227,7 @@
     {#each issueRows as item (item.id)}
       <IssueListRow {item} {cursor} {active} onSelect={onSelectRow} {onOpen} />
     {:else}
-      <p class="px-3 py-4 text-xs text-muted-foreground">Nothing in {TAB_LABELS[tab].toLowerCase()}.</p>
+      <p class="px-(--issues-px) py-4 text-xs text-muted-foreground">Nothing in {TAB_LABELS[tab].toLowerCase()}.</p>
     {/each}
   {/if}
 </div>

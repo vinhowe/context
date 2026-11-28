@@ -3,7 +3,7 @@ import type { Issue, IssueStatus } from "@context/issues/core";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 
 import { fuzzyMatch } from "../keys/fuzzy";
-import { isIssueBlocked, tabForIssue, type IssueTab } from "./issues-helpers";
+import { isIssueBlocked, issueStatusLabel, tabForIssue, type IssueTab } from "./issues-helpers";
 import type { Machine } from "./machines";
 import type { Route } from "./route.svelte";
 import type { ShellView, ThreadShell } from "./t3";
@@ -155,10 +155,6 @@ export function buildIssueTargets(byId: ReadonlyMap<string, Issue>): IssueTarget
     (a, b) =>
       issueRankKey(a) - issueRankKey(b) || b.updatedAt.localeCompare(a.updatedAt) || a.issueId.localeCompare(b.issueId),
   );
-}
-
-export function issueStatusLabel(status: IssueStatus): string {
-  return status === "in_progress" ? "active" : status;
 }
 
 export function issueStatusTone(status: IssueStatus): string {

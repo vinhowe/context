@@ -11,13 +11,8 @@
 
   import { Kbd } from "../lib/components/ui/kbd";
   import { copy } from "../lib/copy";
-  import {
-    highlightRuns,
-    issueStatusLabel,
-    issueStatusTone,
-    type QuickAction,
-    type SwitchTarget,
-  } from "../lib/switcher";
+  import { issueStatusLabel } from "../lib/issues-helpers";
+  import { highlightRuns, issueStatusTone, type QuickAction, type SwitchTarget } from "../lib/switcher";
   import { cn } from "../lib/utils";
   import StatusDot from "./StatusDot.svelte";
   import Text from "./Text.svelte";

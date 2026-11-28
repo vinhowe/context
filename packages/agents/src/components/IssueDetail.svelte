@@ -9,6 +9,7 @@
   import { nav } from "../keys/nav.svelte";
   import { Kbd } from "../lib/components/ui/kbd";
   import { copy } from "../lib/copy";
+  import { issueStatusLabel } from "../lib/issues-helpers";
   import { issuesStore, type CopyDecision, type Issue, type IssueThreadRef } from "../lib/issues.svelte";
   import { cn } from "../lib/utils";
   import IssueActions from "./IssueActions.svelte";
@@ -73,13 +74,13 @@
 
 <div class="flex min-h-0 min-w-0 flex-1 flex-col">
   {#if showBack && onBack}
-    <div class="flex shrink-0 items-center justify-between gap-2 border-b bg-muted/20 px-3 py-1.5">
+    <div class="flex shrink-0 items-center justify-between gap-2 border-b bg-muted/20 px-(--issues-px) py-1.5">
       <button
         type="button"
         tabindex={-1}
         data-action="issues-back"
         onclick={onBack}
-        class="inline-flex items-center gap-1.5 rounded-control px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition hover:bg-accent hover:text-foreground"
+        class="-ml-1.5 inline-flex items-center gap-1.5 rounded-control px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition hover:bg-accent hover:text-foreground"
       >
         <ArrowLeft class="size-3.5 shrink-0" />
         <span><Text text={copy("agents.issues.back_to_list")} /></span>
@@ -87,7 +88,7 @@
       </button>
     </div>
   {/if}
-  <div class="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-3 text-xs sm:px-5 sm:py-4">
+  <div class="min-h-0 min-w-0 flex-1 overflow-y-auto px-(--issues-px) py-3 text-xs @[47.5rem]:py-4">
     {#if copyItem}
       <IssueCopyDetail {copyItem} {onApproveCopy} />
     {:else if issue}
@@ -95,7 +96,7 @@
         <div class="flex min-w-0 flex-col gap-1.5">
           <div class="flex flex-wrap items-center gap-2">
             <span class={cn("rounded px-1.5 py-0.5 text-[0.6875rem] font-medium uppercase", statusTone(issue.status))}>
-              {issue.status.replace("_", " ")}
+              {issueStatusLabel(issue.status)}
             </span>
             <span class="font-mono text-muted-foreground">{issue.id}</span>
             {#if issue.app}<span class="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">{issue.app}</span>{/if}
@@ -146,7 +147,7 @@
                   class="text-left wrap-break-word underline-offset-2 hover:underline"
                   onclick={() => onSelectIssue(p.blockerId)}
                 >
-                  {p.blockerId} ({p.status}): {p.title}{p.reopenNote ? ` — ${p.reopenNote}` : ""}
+                  {p.blockerId} ({issueStatusLabel(p.status)}): {p.title}{p.reopenNote ? ` — ${p.reopenNote}` : ""}
                 </button>
               {/each}
             </div>
@@ -208,7 +209,7 @@
                 <span class="shrink-0 font-mono text-foreground">{blockerId}</span>
                 {#if blocker}
                   <span class="truncate text-foreground">{blocker.title}</span>
-                  <span class="ml-auto shrink-0 text-muted-foreground">{blocker.status}</span>
+                  <span class="ml-auto shrink-0 text-muted-foreground">{issueStatusLabel(blocker.status)}</span>
                 {/if}
               </button>
             {/each}
@@ -222,7 +223,7 @@
                 <span class="shrink-0 text-muted-foreground">blocks</span>
                 <span class="shrink-0 font-mono text-foreground">{dep.id}</span>
                 <span class="truncate text-foreground">{dep.title}</span>
-                <span class="ml-auto shrink-0 text-muted-foreground">{dep.status}</span>
+                <span class="ml-auto shrink-0 text-muted-foreground">{issueStatusLabel(dep.status)}</span>
               </button>
             {/each}
           </section>
@@ -231,7 +232,7 @@
         <IssueNotes notes={issue.notes} />
       </div>
     {:else}
-      <div class="grid h-full place-items-center px-6 text-muted-foreground">
+      <div class="grid h-full place-items-center text-center text-muted-foreground">
         <p class="flex flex-wrap items-center justify-center gap-1.5">
           <span>Press</span>
           <Kbd>n</Kbd> <span>to create an issue, or switch tabs with</span>

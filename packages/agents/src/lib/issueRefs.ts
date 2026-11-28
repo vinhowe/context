@@ -9,6 +9,7 @@ import type { Issue, IssueStatus } from "@context/issues/core";
 
 import { fuzzyMatch } from "../keys/fuzzy";
 import type { TextEdit } from "./issueAttachments";
+import { issueStatusLabel } from "./issues-helpers";
 
 const ISSUE_REF_TOKEN_RE = /#(i-[a-z0-9]{6})/gi;
 const ACTIVE_HASH_RE = /#([^\s#]*)$/;
@@ -232,7 +233,7 @@ export function buildIssueRefCandidates(
 /** Format a clean, dot-free hover tooltip for an issue reference chip. */
 export function formatIssueRefTooltip(id: string, issue?: IssueRefMeta): string {
   if (!issue) return `#${id}`;
-  const status = issue.status.replace("_", " ");
+  const status = issueStatusLabel(issue.status);
   const meta = issue.app ? `${status}, ${issue.app}` : status;
   return `#${issue.id} — ${issue.title} (${meta})`;
 }

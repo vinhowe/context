@@ -195,36 +195,28 @@
   });
   $effect(() => startIssueUndoShortcut(canHandleShortcut, runUndo));
 
+  const openIssuePrompt = (kind: "reject" | "note", target: Issue | null): void => {
+    if (target) openPrompt({ kind, issueId: target.id, title: target.title });
+  };
+
   $effect(() =>
     nav.register("issues", {
       ids: () => ids,
-      reveal: (id) => {
-        if (listEl) reveal(listEl, id);
-      },
+      reveal: (id) => listEl && reveal(listEl, id),
       actions: {
         openIssue: handleOpenAction,
-        toggleSection: () => {
-          if (focusedVerifyBucket) toggleVerifyBucket(focusedVerifyBucket);
-        },
+        toggleSection: () => focusedVerifyBucket && toggleVerifyBucket(focusedVerifyBucket),
         restartBuild: () => triggerVerifyRestart(verifyGroups, appFilter, onRestartToUpdate),
         backToList: handleBackAction,
-        spawnIssue: () => {
-          if (selectedIssue) onSpawn(selectedIssue);
-        },
+        spawnIssue: () => selectedIssue && onSpawn(selectedIssue),
         approveIssue: () => void approveIssueOrCopy(selectedIssue, selectedCopy),
-        rejectIssue: () => {
-          if (selectedIssue) openPrompt({ kind: "reject", issueId: selectedIssue.id, title: selectedIssue.title });
-        },
+        rejectIssue: () => openIssuePrompt("reject", selectedIssue),
         parkIssue: () => void parkIssue(selectedIssue),
         blockIssue: () => openIssueBlockersPicker(selectedIssue),
         newIssue: () => openNewPrompt(false),
         newBlockedIssue: () => openNewPrompt(true),
-        editIssue: () => {
-          if (selectedIssue) openPrompt(editPromptModeFor(selectedIssue));
-        },
-        noteIssue: () => {
-          if (selectedIssue) openPrompt({ kind: "note", issueId: selectedIssue.id, title: selectedIssue.title });
-        },
+        editIssue: () => selectedIssue && openPrompt(editPromptModeFor(selectedIssue)),
+        noteIssue: () => openIssuePrompt("note", selectedIssue),
         filterIssues: () =>
           openIssueFilterPicker({
             onTab: switchTab,
@@ -244,82 +236,84 @@
   );
 </script>
 
-<IssuesHeader
-  {tab}
-  {appFilter}
-  {appCounts}
-  tabTotal={tabRows.length}
-  onSelectTab={(next: IssueTab) => switchTab(next)}
-  onSelectApp={(next: IssueAppId | null) => {
-    appFilter = next;
-    detailOpen = false;
-  }}
-  onNew={() => openNewPrompt(false)}
-/>
-
-{#if promptMode}
-  <IssuePromptBar
-    mode={promptMode}
-    initialDraft={restoredDraft}
-    autoFocus={promptAutoFocus}
-    focusSeq={promptFocusSeq}
-    onDraftChange={(draft: IssuePromptDraft) => {
-      restoredDraft = draft;
-      setIssuePromptDraft(draft);
+<div class="issues-surface flex min-h-0 min-w-0 flex-1 flex-col" data-issues-surface>
+  <IssuesHeader
+    {tab}
+    {appFilter}
+    {appCounts}
+    tabTotal={tabRows.length}
+    onSelectTab={(next: IssueTab) => switchTab(next)}
+    onSelectApp={(next: IssueAppId | null) => {
+      appFilter = next;
+      detailOpen = false;
     }}
-    {onCapture}
-    onCiteReady={(fn: ((att: Issue["attachments"][number]) => void) | undefined) => {
-      citeIntoPrompt = fn;
-    }}
-    onSubmit={handlePromptSubmit}
-    onCancel={closePrompt}
+    onNew={() => openNewPrompt(false)}
   />
-{/if}
 
-<div
-  class={cn("grid min-h-0 flex-1", compact ? "grid-cols-1" : "grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]")}
-  role="group"
-  aria-label="Issues"
-  data-issues-layout={compact ? (detailOpen ? "detail" : "list") : "split"}
-  data-active={active || undefined}
-  onpointerdown={() => nav.focus("issues")}
->
-  {#if showList}
-    <IssueList
-      {tab}
-      {issueRows}
-      {copyRows}
-      {cursor}
-      {active}
-      showBorder={!compact}
-      {appFilter}
-      {verifyGroups}
-      {verifyExpanded}
-      onToggleVerifyBucket={toggleVerifyBucket}
-      {onRestartToUpdate}
-      onListEl={(el: HTMLElement | undefined) => (listEl = el)}
-      onSelectRow={() => (detailOpen = compact)}
-      onOpen={(i: Issue) => openIssueLinkedThread(i, onOpenThread)}
+  {#if promptMode}
+    <IssuePromptBar
+      mode={promptMode}
+      initialDraft={restoredDraft}
+      autoFocus={promptAutoFocus}
+      focusSeq={promptFocusSeq}
+      onDraftChange={(draft: IssuePromptDraft) => {
+        restoredDraft = draft;
+        setIssuePromptDraft(draft);
+      }}
+      {onCapture}
+      onCiteReady={(fn: ((att: Issue["attachments"][number]) => void) | undefined) => {
+        citeIntoPrompt = fn;
+      }}
+      onSubmit={handlePromptSubmit}
+      onCancel={closePrompt}
     />
   {/if}
-  {#if showDetail}
-    <IssueDetail
-      issue={selectedIssue}
-      copyItem={selectedCopy}
-      showBack={compact}
-      onBack={() => (detailOpen = false)}
-      {onSpawn}
-      {onOpenThread}
-      onSelectIssue={selectIssueById}
-      onApprove={(i: Issue) => void approveIssueOrCopy(i, null)}
-      onReject={(i: Issue) => openPrompt({ kind: "reject", issueId: i.id, title: i.title })}
-      onPark={(i: Issue) => void parkIssue(i)}
-      onBlock={(i: Issue) => openIssueBlockersPicker(i)}
-      onEdit={(i: Issue) => openPrompt(editPromptModeFor(i))}
-      onNote={(i: Issue) => openPrompt({ kind: "note", issueId: i.id, title: i.title })}
-      onApproveCopy={(c: CopyDecision) => void approveIssueOrCopy(null, c)}
-      onCite={promptMode ? (att: Issue["attachments"][number]) => citeIntoPrompt?.(att) : undefined}
-      {onRestartToUpdate}
-    />
-  {/if}
+
+  <div
+    class={cn("grid min-h-0 flex-1", compact ? "grid-cols-1" : "grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]")}
+    role="group"
+    aria-label="Issues"
+    data-issues-layout={compact ? (detailOpen ? "detail" : "list") : "split"}
+    data-active={active || undefined}
+    onpointerdown={() => nav.focus("issues")}
+  >
+    {#if showList}
+      <IssueList
+        {tab}
+        {issueRows}
+        {copyRows}
+        {cursor}
+        {active}
+        showBorder={!compact}
+        {appFilter}
+        {verifyGroups}
+        {verifyExpanded}
+        onToggleVerifyBucket={toggleVerifyBucket}
+        {onRestartToUpdate}
+        onListEl={(el: HTMLElement | undefined) => (listEl = el)}
+        onSelectRow={() => (detailOpen = compact)}
+        onOpen={(i: Issue) => openIssueLinkedThread(i, onOpenThread)}
+      />
+    {/if}
+    {#if showDetail}
+      <IssueDetail
+        issue={selectedIssue}
+        copyItem={selectedCopy}
+        showBack={compact}
+        onBack={() => (detailOpen = false)}
+        {onSpawn}
+        {onOpenThread}
+        onSelectIssue={selectIssueById}
+        onApprove={(i: Issue) => void approveIssueOrCopy(i, null)}
+        onReject={(i: Issue) => openIssuePrompt("reject", i)}
+        onPark={(i: Issue) => void parkIssue(i)}
+        onBlock={(i: Issue) => openIssueBlockersPicker(i)}
+        onEdit={(i: Issue) => openPrompt(editPromptModeFor(i))}
+        onNote={(i: Issue) => openIssuePrompt("note", i)}
+        onApproveCopy={(c: CopyDecision) => void approveIssueOrCopy(null, c)}
+        onCite={promptMode ? (att: Issue["attachments"][number]) => citeIntoPrompt?.(att) : undefined}
+        {onRestartToUpdate}
+      />
+    {/if}
+  </div>
 </div>

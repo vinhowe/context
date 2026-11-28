@@ -1,4 +1,5 @@
 // Client helpers for note-hub's `/issues/verify-status` git-ancestry endpoint.
+import { deploymentsSignature, type VerifyStatusesSnapshot } from "./verify-status-cache";
 
 export type VerifyBuildState = "live" | "staged" | "not_deployed" | "unknown";
 
@@ -155,20 +156,20 @@ function buildVerifyStatusUrl(baseUrl: string, buildInfo: BuildInfo | null): str
   return `${baseUrl}/issues/verify-status${qs ? `?${qs}` : ""}`;
 }
 
-function parseStatusesResponse(data: unknown): Record<string, VerifyBuildStatus> | null {
+function parseStatusesResponse(data: unknown): VerifyStatusesSnapshot | null {
   if (!isRecord(data) || !isRecord(data.statuses)) return null;
-  const out: Record<string, VerifyBuildStatus> = {};
+  const statuses: Record<string, VerifyBuildStatus> = {};
   for (const [id, item] of Object.entries(data.statuses)) {
     const parsed = parseStatus(item);
-    if (parsed) out[id] = parsed;
+    if (parsed) statuses[id] = parsed;
   }
-  return out;
+  return { statuses, deploymentSignature: deploymentsSignature(data.deployments) };
 }
 
 export async function fetchVerifyStatuses(
   baseUrl: string,
   buildInfo: BuildInfo | null,
-): Promise<Record<string, VerifyBuildStatus> | null> {
+): Promise<VerifyStatusesSnapshot | null> {
   try {
     const res = await fetch(buildVerifyStatusUrl(baseUrl, buildInfo));
     if (!res.ok) return null;
