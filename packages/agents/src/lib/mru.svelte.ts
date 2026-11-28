@@ -55,6 +55,7 @@ export class MruSwitcherStore {
   mode = $state<SwitcherMode>("closed");
   mruItems = $state<readonly SwitchTarget[]>([]);
   mruIndex = $state(0);
+  mruPending = $state("");
 
   constructor(storage: StorageLike | null = defaultStorage()) {
     this.#storage = storage;
@@ -88,11 +89,33 @@ export class MruSwitcherStore {
       nav.help = false;
       this.mruItems = items;
       this.mruIndex = items.length > 1 ? (delta > 0 ? 1 : items.length - 1) : 0;
+      this.mruPending = "";
       this.mode = "mru";
       return;
     }
+    this.moveMru(delta, true);
+  }
+
+  moveMru(delta: number, wrap = false): void {
+    if (this.mode !== "mru") return;
     const count = this.mruItems.length;
-    if (count > 0) this.mruIndex = (this.mruIndex + delta + count) % count;
+    if (count === 0) return;
+    this.mruIndex = wrap
+      ? (((this.mruIndex + delta) % count) + count) % count
+      : Math.max(0, Math.min(count - 1, this.mruIndex + delta));
+  }
+
+  jumpMru(target: "top" | "bottom" | number): void {
+    if (this.mode !== "mru") return;
+    const count = this.mruItems.length;
+    if (count === 0) return;
+    if (target === "top") this.mruIndex = 0;
+    else if (target === "bottom") this.mruIndex = count - 1;
+    else this.mruIndex = Math.max(0, Math.min(count - 1, target));
+  }
+
+  setMruPending(text: string): void {
+    this.mruPending = text;
   }
 
   hoverMru(index: number): void {
@@ -112,6 +135,7 @@ export class MruSwitcherStore {
     this.mode = "closed";
     this.mruItems = [];
     this.mruIndex = 0;
+    this.mruPending = "";
   }
 }
 

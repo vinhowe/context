@@ -1,8 +1,5 @@
 <script lang="ts">
-  import ArrowDown from "@lucide/svelte/icons/arrow-down";
-  import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
-  import CornerDownLeft from "@lucide/svelte/icons/corner-down-left";
   import ListChecks from "@lucide/svelte/icons/list-checks";
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
@@ -14,6 +11,13 @@
   import { copy, plain, type CopyRef } from "../lib/copy";
   import { mruStore } from "../lib/mru.svelte";
   import {
+    deletePrevWord,
+    describeQuickPending,
+    stepQuickVim,
+    type QuickVimMode,
+    type QuickVimOutcome,
+  } from "../lib/quickVim";
+  import {
     highlightRuns,
     initialQuickIndex,
     rankQuickItems,
@@ -23,6 +27,7 @@
     type SwitchTarget,
   } from "../lib/switcher";
   import { cn } from "../lib/utils";
+  import QuickSwitcherFooter from "./QuickSwitcherFooter.svelte";
   import SwitcherRow from "./SwitcherRow.svelte";
   import Text from "./Text.svelte";
 
@@ -39,6 +44,10 @@
   } = $props();
 
   let query = $state("");
+  let vimMode = $state<QuickVimMode>("insert");
+  let pendingCount = $state("");
+  let pendingG = $state(false);
+  let dialogEl: HTMLElement | undefined = $state();
   let inputEl: HTMLInputElement | undefined = $state();
   let listEl: HTMLElement | undefined = $state();
 
@@ -69,17 +78,10 @@
     },
   ]);
 
-  const rows = $derived(
-    rankQuickItems({
-      targets,
-      actions,
-      mruKeys: mruStore.entries,
-      query,
-    }),
-  );
-
+  const rows = $derived(rankQuickItems({ targets, actions, mruKeys: mruStore.entries, query }));
   const grouped = $derived(query.trim() === "");
   let selected = $derived(initialQuickIndex(rows, query, currentKey));
+  const pendingText = $derived(describeQuickPending({ mode: vimMode, selected, count: pendingCount, pendingG }));
 
   const SECTION_COPY: Record<QuickSection, CopyRef> = {
     recent: copy("agents.switcher.section_recent"),
@@ -93,11 +95,6 @@
     nav.leaveEditor();
   }
 
-  function step(delta: number): void {
-    if (rows.length === 0) return;
-    selected = (selected + delta + rows.length) % rows.length;
-  }
-
   function choose(index: number): void {
     const entry = rows[index];
     if (!entry) return;
@@ -107,41 +104,68 @@
     nav.leaveEditor();
   }
 
-  function stepFromKey(event: KeyboardEvent): number {
-    if (event.key === "ArrowDown") return 1;
-    if (event.key === "ArrowUp") return -1;
-    if (event.ctrlKey) {
-      const key = event.key.toLowerCase();
-      return key === "n" ? 1 : key === "p" ? -1 : 0;
-    }
-    if (event.key === "Tab" && !event.metaKey) return event.shiftKey ? -1 : 1;
-    return 0;
+  function focusInput(caret: "start" | "end"): void {
+    vimMode = "insert";
+    pendingCount = "";
+    pendingG = false;
+    void tick().then(() => {
+      if (!inputEl) return;
+      inputEl.focus();
+      const pos = caret === "start" ? 0 : inputEl.value.length;
+      inputEl.setSelectionRange(pos, pos);
+    });
   }
 
-  function onKeyDown(event: KeyboardEvent): void {
-    if (event.isComposing) return;
-    if (event.key === "Escape" || (event.ctrlKey && event.key.toLowerCase() === "c")) {
-      event.preventDefault();
-      event.stopPropagation();
-      close();
+  function blurToDialog(): void {
+    inputEl?.blur();
+    dialogEl?.focus({ preventScroll: true });
+  }
+
+  function applyOutcome(outcome: QuickVimOutcome): void {
+    if (outcome.kind === "close") return close();
+    if (outcome.kind === "choose") return choose(outcome.index);
+    if (outcome.kind === "pass") return;
+    selected = outcome.state.selected;
+    vimMode = outcome.state.mode;
+    pendingCount = outcome.state.count;
+    pendingG = outcome.state.pendingG;
+    if (outcome.kind === "focusInput") focusInput(outcome.caret);
+    else if (outcome.kind === "clearQuery") {
+      query = "";
+      if (outcome.focus) focusInput("end");
+      else blurToDialog();
+    } else if (outcome.kind === "deleteWord") query = deletePrevWord(query);
+    else if (outcome.state.mode === "normal" && document.activeElement === inputEl) blurToDialog();
+  }
+
+  function onWindowKeyDown(event: KeyboardEvent): void {
+    if (event.defaultPrevented || document.querySelector("[data-dev-shield]") !== null) return;
+    const state = { mode: vimMode, selected, count: pendingCount, pendingG };
+    const outcome = stepQuickVim(state, event, rows.length);
+    if (outcome.kind === "pass") {
+      if (
+        vimMode === "insert" &&
+        document.activeElement !== inputEl &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        inputEl?.focus();
+      }
       return;
     }
-    const delta = stepFromKey(event);
-    if (delta !== 0) {
-      event.preventDefault();
-      event.stopPropagation();
-      step(delta);
-      return;
-    }
-    if (event.key === "Enter" && !event.repeat) {
-      event.preventDefault();
-      event.stopPropagation();
-      choose(selected);
-    }
+    event.preventDefault();
+    event.stopPropagation();
+    applyOutcome(outcome);
   }
 
   onMount(() => {
     inputEl?.focus();
+  });
+
+  $effect(() => {
+    window.addEventListener("keydown", onWindowKeyDown, true);
+    return () => window.removeEventListener("keydown", onWindowKeyDown, true);
   });
 
   $effect(() => {
@@ -153,13 +177,15 @@
 </script>
 
 <div
-  class="fixed inset-0 z-50 flex justify-center bg-background/55 pt-[14vh] backdrop-blur-[1px]"
+  bind:this={dialogEl}
+  class="fixed inset-0 z-50 flex justify-center bg-background/55 pt-[14vh] backdrop-blur-[1px] outline-none"
   role="dialog"
   aria-modal="true"
   aria-label={plain(copy("agents.switcher.title"))}
   tabindex={-1}
   data-modal-dialog="true"
   data-quick-switcher
+  data-switcher-mode={vimMode}
   onpointerdown={(event) => {
     if (event.target === event.currentTarget) close();
   }}
@@ -177,8 +203,15 @@
         autocomplete="off"
         placeholder={plain(copy("agents.switcher.placeholder"))}
         aria-label={plain(copy("agents.switcher.title"))}
-        onkeydown={onKeyDown}
-        class="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground"
+        onfocus={() => {
+          vimMode = "insert";
+          pendingCount = "";
+          pendingG = false;
+        }}
+        class={cn(
+          "min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground",
+          vimMode === "normal" ? "text-muted-foreground" : "text-foreground",
+        )}
       />
       {#if query}
         <button
@@ -188,14 +221,27 @@
           class="flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
           onclick={() => {
             query = "";
-            inputEl?.focus();
+            focusInput("end");
           }}
         >
           <X class="size-3.5" />
         </button>
       {/if}
+      {#if pendingText}
+        <span data-switcher-pending class="shrink-0 text-[0.6875rem] font-medium text-foreground tabular-nums">
+          {pendingText}
+        </span>
+      {/if}
+      <span
+        data-switcher-mode-pill
+        class={cn(
+          "shrink-0 rounded-sm px-1.5 py-0.5 text-[0.625rem] font-semibold tracking-wide uppercase",
+          vimMode === "insert" ? "bg-emerald-600 text-white" : "bg-primary text-primary-foreground",
+        )}
+      >
+        <Text text={copy(vimMode === "insert" ? "agents.switcher.mode_insert" : "agents.switcher.mode_normal")} />
+      </span>
       <span class="shrink-0 text-[0.6875rem] text-muted-foreground tabular-nums">{rows.length}</span>
-      <Kbd>Esc</Kbd>
     </div>
 
     <div class="min-h-0 flex-1 overflow-y-auto py-1.5" role="listbox" bind:this={listEl}>
@@ -256,23 +302,6 @@
       {/each}
     </div>
 
-    <div class="flex h-7 shrink-0 items-center gap-3 border-t px-3.5 text-[0.625rem] text-muted-foreground">
-      <span class="flex items-center gap-1">
-        <Kbd><ArrowUp /></Kbd><Kbd><ArrowDown /></Kbd><Kbd>Tab</Kbd>
-        <Text text={copy("agents.switcher.move")} />
-      </span>
-      <span class="flex items-center gap-1">
-        <Kbd><CornerDownLeft /></Kbd>
-        <Text text={copy("agents.switcher.open")} />
-      </span>
-      <span class="flex items-center gap-1">
-        <Kbd>Esc</Kbd>
-        <Text text={copy("agents.switcher.close")} />
-      </span>
-      <span class="ml-auto flex items-center gap-1">
-        <Kbd>Ctrl+Tab</Kbd>
-        <Text text={copy("agents.mru.title")} />
-      </span>
-    </div>
+    <QuickSwitcherFooter mode={vimMode} />
   </div>
 </div>

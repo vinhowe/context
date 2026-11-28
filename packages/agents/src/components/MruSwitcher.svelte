@@ -1,6 +1,6 @@
 <script lang="ts">
   import Clock from "@lucide/svelte/icons/clock";
-  import { tick } from "svelte";
+  import { onMount, tick } from "svelte";
 
   import { nav } from "../keys/nav.svelte";
   import { Kbd } from "../lib/components/ui/kbd";
@@ -19,9 +19,11 @@
     onCommit: (target: SwitchTarget) => void;
   } = $props();
 
+  let dialogEl: HTMLElement | undefined = $state();
   let listEl: HTMLElement | undefined = $state();
   const items = $derived(mruStore.mruItems);
   const selected = $derived(mruStore.mruIndex);
+  const pending = $derived(mruStore.mruPending);
 
   function close(): void {
     mruStore.close();
@@ -35,6 +37,10 @@
     nav.leaveEditor();
   }
 
+  onMount(() => {
+    dialogEl?.focus({ preventScroll: true });
+  });
+
   $effect(() => {
     const idx = selected;
     void tick().then(() => {
@@ -44,7 +50,8 @@
 </script>
 
 <div
-  class="fixed inset-0 z-50 flex items-center justify-center bg-background/40 backdrop-blur-[1px]"
+  bind:this={dialogEl}
+  class="fixed inset-0 z-50 flex items-center justify-center bg-background/40 backdrop-blur-[1px] outline-none"
   role="dialog"
   aria-modal="true"
   aria-label={plain(copy("agents.mru.title"))}
@@ -63,7 +70,10 @@
         <Clock class="size-3.5 text-muted-foreground" />
         <Text text={copy("agents.mru.title")} />
       </span>
-      <span class="text-[0.6875rem] text-muted-foreground">
+      <span class="flex items-center gap-2 text-[0.6875rem] text-muted-foreground">
+        {#if pending}
+          <span data-mru-pending class="font-medium text-foreground tabular-nums">{pending}</span>
+        {/if}
         <Text text={copy("agents.mru.release_hint")} />
       </span>
     </div>
@@ -91,11 +101,15 @@
 
     <div class="flex h-7 shrink-0 items-center gap-3 border-t px-3.5 text-[0.625rem] text-muted-foreground">
       <span class="flex items-center gap-1">
-        <Kbd>Ctrl+Tab</Kbd><Kbd>Ctrl+Shift+Tab</Kbd>
+        <Kbd>Ctrl+J</Kbd><Kbd>Ctrl+K</Kbd><Kbd>Tab</Kbd>
         <Text text={copy("agents.mru.cycle")} />
       </span>
       <span class="flex items-center gap-1">
-        <Kbd>Esc</Kbd>
+        <Kbd>Ctrl+D</Kbd><Kbd>Ctrl+U</Kbd>
+        <Text text={copy("agents.mru.page")} />
+      </span>
+      <span class="ml-auto flex items-center gap-1">
+        <Kbd>Esc</Kbd><Kbd>Ctrl+C</Kbd>
         <Text text={copy("agents.mru.cancel")} />
       </span>
     </div>

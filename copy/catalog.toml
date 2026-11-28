@@ -2380,6 +2380,22 @@ template = "open"
 status = "draft"
 template = "close"
 
+[entries."agents.switcher.normal"]
+status = "draft"
+template = "normal"
+
+[entries."agents.switcher.search"]
+status = "draft"
+template = "search"
+
+[entries."agents.switcher.mode_insert"]
+status = "draft"
+template = "insert"
+
+[entries."agents.switcher.mode_normal"]
+status = "draft"
+template = "normal"
+
 [entries."agents.switcher.action_new_thread"]
 status = "draft"
 template = "New thread"
@@ -2403,6 +2419,10 @@ template = "Release Ctrl to switch"
 [entries."agents.mru.cycle"]
 status = "draft"
 template = "cycle"
+
+[entries."agents.mru.page"]
+status = "draft"
+template = "page"
 
 [entries."agents.mru.cancel"]
 status = "draft"
