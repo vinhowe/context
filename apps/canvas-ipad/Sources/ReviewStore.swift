@@ -32,10 +32,21 @@ final class ReviewStore {
   var isSheetOpen: Bool = false
   var isCapturingRegion: Bool = false
   var startRegionCaptureInVideoMode: Bool = false
-  var autoAttachPendingShot: Bool = false
   var selectedCopyId: String?
-  var pendingScreenshot: Data?
-  var pendingAttachmentExt: String = "png"
+
+  // Persistent issue draft state (survives sheet dismiss/reopen across multi-shot captures).
+  var draftTitle: String = ""
+  var draftIntent: FeedbackIntent = .change
+  var draftLater: Bool = false
+  var draftCreateMore: Bool = false
+  var draftQueuedCount: Int = 0
+  var pendingAttachments: [PendingReviewAttachment] = []
+  var activeAttachmentId: UUID?
+
+  // Active region/video capture session context.
+  var captureTarget: CaptureSessionTarget = .fresh
+  var regionBackdropPNG: Data?
+  var preSheetSnapshotPNG: Data?
 
   let videoRecorder = AreaVideoRecorder()
 
@@ -64,6 +75,7 @@ final class ReviewStore {
   @ObservationIgnored private var unsentAssets: [String] = []
   @ObservationIgnored private var cursor: Int = 0
   @ObservationIgnored private var syncing: Bool = false
+  @ObservationIgnored var deferredCaptureTask: Task<Void, Never>?
 
   private let deviceName: String = UIDevice.current.name.lowercased().replacingOccurrences(of: " ", with: "-")
   private let actorName: String = "vin"
@@ -125,16 +137,14 @@ final class ReviewStore {
     intent: FeedbackIntent,
     later: Bool,
     copyId: String? = nil,
-    imageData: Data? = nil,
-    imageExt: String = "png",
+    attachments encoded: [EncodedReviewAttachment] = [],
     viewport: CGSize? = nil
   ) {
     let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
     let cleanTitle = trimmed.isEmpty ? "\(intent.rawValue) this control" : trimmed
-    var attachments: [IssueAttachment]?
-    if let data = imageData, !data.isEmpty {
-      let att = storeLocalAsset(data: data, ext: imageExt)
-      attachments = [att]
+    let storedAttachments: [IssueAttachment] = encoded.compactMap { item in
+      guard !item.data.isEmpty else { return nil }
+      return storeLocalAsset(data: item.data, ext: item.ext)
     }
     let vp = viewport.map { IssueViewport(w: Int($0.width.rounded()), h: Int($0.height.rounded())) }
     let ctx = IssueContext(
@@ -156,7 +166,7 @@ final class ReviewStore {
     op.app = "canvas-ipad"
     op.tags = [intent.rawValue]
     op.context = ctx
-    op.attachments = attachments
+    op.attachments = storedAttachments.isEmpty ? nil : storedAttachments
 
     appendOps([op])
     Task { await sync() }
@@ -196,26 +206,6 @@ final class ReviewStore {
     op.app = "canvas-ipad"
     appendOps([op])
     Task { await sync() }
-  }
-
-  func startRegionCapture(videoMode: Bool = false) {
-    videoRecorder.cancel()
-    startRegionCaptureInVideoMode = videoMode
-    pendingAttachmentExt = "png"
-    pendingScreenshot = videoMode ? nil : captureKeyWindowPNG()
-    isCapturingRegion = true
-  }
-
-  func startVideoRecording(rect: CGRect) {
-    isCapturingRegion = false
-    startRegionCaptureInVideoMode = false
-    videoRecorder.start(rect: rect) { [weak self] data in
-      guard let self, let data, !data.isEmpty else { return }
-      self.pendingScreenshot = data
-      self.pendingAttachmentExt = "mp4"
-      self.autoAttachPendingShot = true
-      self.isSheetOpen = true
-    }
   }
 
   func captureKeyWindowPNG() -> Data? {

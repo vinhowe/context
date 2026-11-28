@@ -26,13 +26,13 @@ final class AreaVideoRecorder {
   @ObservationIgnored private var pixelSize: CGSize = .zero
   @ObservationIgnored private var startedAt: CFTimeInterval = 0
   @ObservationIgnored private var lastFrameAt: CFTimeInterval = 0
-  @ObservationIgnored private var onFinished: ((Data?) -> Void)?
+  @ObservationIgnored private var onFinished: ((AreaVideoResult?) -> Void)?
   @ObservationIgnored private var isStopping: Bool = false
 
   private static let maxEdgePx: CGFloat = 960
   private static let targetInterval: CFTimeInterval = 1.0 / 20.0
 
-  func start(rect: CGRect, onFinished: @escaping (Data?) -> Void) {
+  func start(rect: CGRect, onFinished: @escaping (AreaVideoResult?) -> Void) {
     cancel()
     errorMessage = nil
 
@@ -118,6 +118,7 @@ final class AreaVideoRecorder {
     let activeInput = writerInput
     let url = outputURL
     let completion = onFinished
+    let duration = max(1, elapsedSeconds)
 
     clearSessionHandles()
     isRecording = false
@@ -131,9 +132,18 @@ final class AreaVideoRecorder {
     activeInput.markAsFinished()
     Task { @MainActor in
       await activeWriter.finishWriting()
-      let data = (activeWriter.status == .completed) ? (try? Data(contentsOf: url)) : nil
+      let result: AreaVideoResult?
+      if activeWriter.status == .completed,
+        let data = try? Data(contentsOf: url),
+        !data.isEmpty
+      {
+        let thumb = await Self.generateThumbnail(for: url)
+        result = AreaVideoResult(data: data, durationSeconds: duration, thumbnailData: thumb)
+      } else {
+        result = nil
+      }
       try? FileManager.default.removeItem(at: url)
-      completion?(data?.isEmpty == false ? data : nil)
+      completion?(result)
     }
   }
 
@@ -236,6 +246,15 @@ final class AreaVideoRecorder {
       ?? scenes.first?.windows.first
   }
 
+  private static func generateThumbnail(for url: URL) async -> Data? {
+    let asset = AVURLAsset(url: url)
+    let generator = AVAssetImageGenerator(asset: asset)
+    generator.appliesPreferredTrackTransform = true
+    generator.maximumSize = CGSize(width: 240, height: 240)
+    guard let cgImage = try? await generator.image(at: .zero).image else { return nil }
+    return UIImage(cgImage: cgImage).jpegData(compressionQuality: 0.78)
+  }
+
   private static func computeOutputSize(for rect: CGRect, screenScale: CGFloat) -> CGSize {
     let scale = min(max(1.0, screenScale), 1.5)
     let rawW = rect.width * scale
@@ -287,12 +306,13 @@ struct VideoRecordingOverlayView: View {
           .buttonStyle(ConcentricBarButtonStyle(active: true))
 
           Button {
-            review.videoRecorder.cancel()
+            review.cancelVideoRecording()
           } label: {
             Text("Cancel")
               .font(.subheadline)
           }
           .buttonStyle(ConcentricBarButtonStyle(active: false))
+          .keyboardShortcut(.cancelAction)
         }
         .position(hudPos)
       }
@@ -326,6 +346,7 @@ struct VideoRecordingOverlayView: View {
 /// Compact inline preview player for recorded `.mp4` area videos inside `ReviewDrawerSheet`.
 struct IssueVideoPreviewCard: View {
   let data: Data
+  var durationSeconds: Int? = nil
 
   @State private var player: AVPlayer?
   @State private var tempURL: URL?
@@ -337,10 +358,15 @@ struct IssueVideoPreviewCard: View {
           .frame(height: 180)
           .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
       }
-      HStack(spacing: 6) {
+      HStack(spacing: 8) {
         Label("Area video", systemImage: "video.fill")
           .font(.caption.weight(.medium))
           .foregroundStyle(.red)
+        if let durationSeconds {
+          Text(ReviewAttachmentFormatting.formatDuration(durationSeconds))
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(.secondary)
+        }
         Text(ByteCountFormatter.string(fromByteCount: Int64(data.count), countStyle: .file))
           .font(.caption.monospacedDigit())
           .foregroundStyle(.secondary)
