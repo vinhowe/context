@@ -1,7 +1,7 @@
 // The time a wait buys (the user: thirty seconds' wait every five minutes on one of these sites):
-// gone through a wait, five minutes on X, YouTube, Instagram and LinkedIn, any of them, in any tab,
-// counted while one is in front (stopwatch.ts); away from all of them five minutes, what's left
-// lapses, so coming back later is another wait. Kept in chrome.storage.local, so every tab sees
+// gone through a wait, five minutes on X, YouTube, Instagram, LinkedIn and Rag, any of them, in
+// any tab, counted while one is in front (stopwatch.ts); away from all of them five minutes, what's
+// left lapses, so coming back later is another wait. Kept in chrome.storage.local, so every tab sees
 // it; the tab in front counts it down, writing it back every couple of seconds, and a tab takes
 // another's only if it's newer than its own. A site that isn't gated (gating.ts) is let through
 // whatever's left, and its time isn't counted against it.

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Context",
   "version": "0.7.0",
-  "description": "note-agent: the way off X, YouTube, Instagram, LinkedIn and Hacker News, the threads beside them in a side panel; and, for now, a page or two watched for a change.",
+  "description": "note-agent: the way off X, YouTube, Instagram, LinkedIn, Hacker News and Rag, the threads beside them in a side panel; and, for now, a page or two watched for a change.",
   "background": {
     "service_worker": "background.js",
     "type": "module"
@@ -20,7 +20,8 @@
         "*://*.instagram.com/*",
         "*://linkedin.com/*",
         "*://*.linkedin.com/*",
-        "*://news.ycombinator.com/*"
+        "*://news.ycombinator.com/*",
+        "https://rag.example.test/*"
       ],
       "js": ["content.js"],
       "run_at": "document_idle"
@@ -45,6 +46,7 @@
     "*://linkedin.com/*",
     "*://*.linkedin.com/*",
     "*://news.ycombinator.com/*",
+    "https://rag.example.test/*",
     "https://airtable.com/*"
   ],
   "options_ui": {

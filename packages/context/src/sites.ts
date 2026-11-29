@@ -6,6 +6,7 @@ const SITES: { app: string; hosts: string[] }[] = [
   { app: "Instagram", hosts: ["instagram.com"] },
   { app: "LinkedIn", hosts: ["linkedin.com"] },
   { app: "Hacker News", hosts: ["news.ycombinator.com"] },
+  { app: "Rag", hosts: ["rag.example.test"] },
 ];
 
 /** The apps watched, in order. */
