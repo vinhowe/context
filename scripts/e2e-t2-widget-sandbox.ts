@@ -1,5 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForSelector } from "./e2e-cdp.ts";
+import { waitForCondition, waitForSelector } from "./e2e-cdp.ts";
 import { dblClickCanvas, dragMouse, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
 import { createBoardApi, mcpToolCall } from "./e2e-clients.ts";
 import { assertNoBrowserErrors, getMcpSemanticTree, openBoardPage } from "./e2e-page-ops.ts";
@@ -186,6 +186,69 @@ export const TIER2_WIDGET_SANDBOX: TestCase[] = [
         const rawTree = JSON.stringify(tree);
         assertOk(!rawTree.includes("999"), "Read-only guest mutated widgetState on server");
         assertOk(rawTree.includes("locked"), "Original widget state missing on server");
+        assertNoBrowserErrors(cdp);
+      } finally {
+        await cdp.close();
+      }
+    },
+  },
+  {
+    id: "F18-T2-6",
+    tier: 2,
+    features: ["F18"],
+    title: "External MCP state_json update reaches active mounted widget without reloading iframe",
+    smoke: false,
+    run: async (ctx) => {
+      const boardId = `f18-extstate-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
+      const extHtml =
+        "<!doctype html><body><script>" +
+        "var bootId='ext-'+Math.random().toString(36).slice(2,8);" +
+        "window.widgetBridge.onStateUpdate(function(s){" +
+        "if(s&&s.externalVal&&!s.ack){" +
+        "window.widgetBridge.setState({externalVal:window.__WIDGET_STATE__.externalVal,ack:true,bootId:bootId});" +
+        "}});</script></body>";
+      await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
+        board_id: boardId,
+        command: {
+          cmd: "create_node",
+          node: makeWidgetNode("w-ext", 100, 100, { html: extHtml, stateJson: JSON.stringify({ count: 0 }) }),
+          agent_turn: null,
+        },
+      });
+      const cdp = await openBoardPage(ctx, boardId);
+      try {
+        await waitForSelector(cdp, '[data-widget-id="w-ext"]');
+        const box = (await queryBoxes(cdp, '[data-widget-id="w-ext"]'))[0];
+        if (!box) throw new Error("Missing w-ext");
+        await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
+        await waitForSelector(cdp, "iframe[sandbox]");
+        await cdp.evalJson(`(() => {
+          const el = document.querySelector("iframe[sandbox]");
+          window.__savedExtIframe = el;
+          window.__savedExtWin = el?.contentWindow ?? null;
+          window.__e2eExtReloads = 0;
+          el?.addEventListener("load", () => { window.__e2eExtReloads += 1; });
+        })()`);
+        await mcpToolCall(ctx.ownerUrl, "canvas_update_widget", {
+          board_id: boardId,
+          node_id: "w-ext",
+          state_json: JSON.stringify({ externalVal: "hello-mcp-42" }),
+        });
+        await waitForCondition(async () => {
+          const raw = JSON.stringify(await getMcpSemanticTree(ctx.ownerUrl, boardId));
+          return raw.includes("hello-mcp-42") && raw.includes("ack=true");
+        }, "Active widget received external state_json update and echoed ack");
+        const ref = await cdp.evalJson<{ sameIframe: boolean; sameWin: boolean; reloads: number }>(`(() => {
+          const el = document.querySelector("iframe[sandbox]");
+          return {
+            sameIframe: el !== null && el === window.__savedExtIframe,
+            sameWin: el !== null && el.contentWindow !== null && el.contentWindow === window.__savedExtWin,
+            reloads: Number(window.__e2eExtReloads ?? 0),
+          };
+        })()`);
+        assertOk(ref.sameIframe && ref.sameWin, "Iframe or contentWindow reloaded on external state_json update");
+        assertEqual(ref.reloads, 0, "Expected 0 iframe reloads on external state_json update");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();

@@ -41,10 +41,19 @@ function nonEmptyOr(raw: string | null | undefined, fallback: string): string {
   return trimmed.length > 0 ? trimmed : fallback;
 }
 
+/** Parse a widget `state_json` string safely at the sandbox boundary. */
+export function parseWidgetStateJson(stateJson: string): { value: unknown } | null {
+  try {
+    return { value: JSON.parse(stateJson) as unknown };
+  } catch {
+    return null;
+  }
+}
+
 function buildBootstrapScript(widgetId: string, stateJson: string): string {
   const safeId = escapeInlineJson(JSON.stringify(widgetId));
   const safeState = normalizeStateJson(stateJson);
-  return `<script>(function(){var bootFailed=false;window.__WIDGET_ID__=${safeId};window.__WIDGET_STATE__=${safeState};function post(p){try{window.parent.postMessage(p,"*");}catch(_e){}}window.widgetBridge={setState:function(s,sum){post({type:"widgetState",state:s,summary:sum});},reportSnapshot:function(u){post({type:"snapshot",dataUrl:u});},reportError:function(m){bootFailed=true;post({type:"error",message:String(m||"Widget error")});}};window.addEventListener("error",function(ev){bootFailed=true;post({type:"error",message:(ev&&ev.message)||"Widget script error"});});window.addEventListener("unhandledrejection",function(ev){bootFailed=true;var r=ev&&ev.reason;post({type:"error",message:r?String(r.message||r):"Unhandled rejection"});});window.addEventListener("message",function(ev){if(!ev||!ev.data||ev.data.type!=="captureSnapshot")return;var svg=document.querySelector("svg");if(svg&&typeof XMLSerializer!=="undefined"){var xml=new XMLSerializer().serializeToString(svg);if(xml.toLowerCase().indexOf("<script")===-1){post({type:"snapshot",dataUrl:"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(xml)});}}});window.addEventListener("DOMContentLoaded",function(){if(!bootFailed){post({type:"ready"});}});})();</script>`;
+  return `<script>(function(){var bootFailed=false;var stateListeners=[];window.__WIDGET_ID__=${safeId};window.__WIDGET_STATE__=${safeState};function post(p){try{window.parent.postMessage(p,"*");}catch(_e){}}function applyExternalState(s){window.__WIDGET_STATE__=s;for(var i=0;i<stateListeners.length;i++){try{stateListeners[i](s);}catch(_e){}}try{window.dispatchEvent(new CustomEvent("widgetStateUpdate",{detail:s}));}catch(_e){}}window.widgetBridge={setState:function(s,sum){post({type:"widgetState",state:s,summary:sum});},onStateUpdate:function(fn){if(typeof fn==="function"){stateListeners.push(fn);}},reportSnapshot:function(u){post({type:"snapshot",dataUrl:u});},reportError:function(m){bootFailed=true;post({type:"error",message:String(m||"Widget error")});}};window.addEventListener("error",function(ev){bootFailed=true;post({type:"error",message:(ev&&ev.message)||"Widget script error"});});window.addEventListener("unhandledrejection",function(ev){bootFailed=true;var r=ev&&ev.reason;post({type:"error",message:r?String(r.message||r):"Unhandled rejection"});});window.addEventListener("message",function(ev){if(!ev||!ev.data)return;if(ev.data.type==="widgetStateUpdate"&&ev.source===window.parent){applyExternalState(ev.data.state);return;}if(ev.data.type!=="captureSnapshot")return;var svg=document.querySelector("svg");if(svg&&typeof XMLSerializer!=="undefined"){var xml=new XMLSerializer().serializeToString(svg);if(xml.toLowerCase().indexOf("<script")===-1){post({type:"snapshot",dataUrl:"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(xml)});}}});window.addEventListener("DOMContentLoaded",function(){if(!bootFailed){post({type:"ready"});}});})();</script>`;
 }
 
 /** Build an offline-safe, CSP-locked HTML5 `srcdoc` document for a single sandboxed widget. */

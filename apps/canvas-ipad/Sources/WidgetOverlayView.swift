@@ -117,6 +117,7 @@ private func buildWidgetSrcdoc(widget: CanvasRenderedWidget) -> String {
   <script>
   (function(){
     var bootFailed=false;
+    var stateListeners=[];
     window.__WIDGET_ID__=\(escapeInlineJson(safeIdArray))[0];
     window.__WIDGET_STATE__=\(normalizedState);
     function post(p){
@@ -126,8 +127,15 @@ private func buildWidgetSrcdoc(widget: CanvasRenderedWidget) -> String {
         }
       }catch(_e){}
     }
+    window.__widgetApplyStateUpdate=function(s){
+      window.__WIDGET_STATE__=s;
+      for(var i=0;i<stateListeners.length;i++){try{stateListeners[i](s);}catch(_e){}}
+      try{window.dispatchEvent(new CustomEvent("widgetStateUpdate",{detail:s}));}catch(_e){}
+      try{window.postMessage({type:"widgetStateUpdate",state:s},"*");}catch(_e){}
+    };
     window.widgetBridge={
       setState:function(s,sum){post({type:"widgetState",state:s,summary:sum});},
+      onStateUpdate:function(fn){if(typeof fn==="function"){stateListeners.push(fn);}},
       reportSnapshot:function(u){post({type:"snapshot",dataUrl:u});},
       reportError:function(m){bootFailed=true;post({type:"error",message:String(m||"Widget error")});}
     };
@@ -408,6 +416,7 @@ struct PooledWidgetWebView: UIViewRepresentable {
     private weak var activeWebView: WKWebView?
     private var loadedKey: String = ""
     private var activeNodeId: String = ""
+    private var lastKnownStateJson: String = ""
     private var watchdogTask: Task<Void, Never>?
 
     init(bridge: CanvasEngineBridge) {
@@ -425,11 +434,29 @@ struct PooledWidgetWebView: UIViewRepresentable {
         self.captureSnapshot(completion: completion)
       }
       let key = "\(widget.node_id):\(resetToken):\(widget.html ?? "")"
-      guard key != loadedKey else { return }
-      loadedKey = key
-      activeNodeId = widget.node_id
-      armWatchdog(nodeId: widget.node_id)
-      webView.loadHTMLString(buildWidgetSrcdoc(widget: widget), baseURL: nil)
+      if key != loadedKey {
+        loadedKey = key
+        activeNodeId = widget.node_id
+        lastKnownStateJson = widget.state_json
+        armWatchdog(nodeId: widget.node_id)
+        webView.loadHTMLString(buildWidgetSrcdoc(widget: widget), baseURL: nil)
+        return
+      }
+      if widget.state_json != lastKnownStateJson {
+        lastKnownStateJson = widget.state_json
+        pushStateUpdate(to: webView, stateJson: widget.state_json)
+      }
+    }
+
+    private func pushStateUpdate(to webView: WKWebView, stateJson: String) {
+      guard let stateData = stateJson.data(using: .utf8),
+            (try? JSONSerialization.jsonObject(with: stateData)) != nil
+      else { return }
+      let safeState = escapeInlineJson(stateJson)
+      webView.evaluateJavaScript(
+        "window.__widgetApplyStateUpdate && window.__widgetApplyStateUpdate(\(safeState));",
+        completionHandler: nil
+      )
     }
 
     func teardown(webView: WKWebView) {
@@ -445,6 +472,7 @@ struct PooledWidgetWebView: UIViewRepresentable {
       activeWebView = nil
       loadedKey = ""
       activeNodeId = ""
+      lastKnownStateJson = ""
     }
 
     func webView(
@@ -508,6 +536,7 @@ struct PooledWidgetWebView: UIViewRepresentable {
           bridge.failWidget(nodeId: nodeId, message: "Invalid widget state payload")
           return
         }
+        lastKnownStateJson = stateJson
         let summary = (dict["summary"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
         bridge.updateWidgetState(nodeId: nodeId, stateJson: stateJson, summary: summary)
       case "snapshot":

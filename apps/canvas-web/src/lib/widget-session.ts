@@ -8,10 +8,17 @@ import {
   WIDGET_CSP,
   buildWidgetSrcdoc,
   formatWidgetStatePreview,
+  parseWidgetStateJson,
   synthesizeWidgetSnapshotDataUrl,
 } from "./widget-srcdoc.ts";
 
-export { WIDGET_CSP, buildWidgetSrcdoc, formatWidgetStatePreview, synthesizeWidgetSnapshotDataUrl };
+export {
+  WIDGET_CSP,
+  buildWidgetSrcdoc,
+  formatWidgetStatePreview,
+  parseWidgetStateJson,
+  synthesizeWidgetSnapshotDataUrl,
+};
 
 interface WidgetWatchdog {
   arm(): void;

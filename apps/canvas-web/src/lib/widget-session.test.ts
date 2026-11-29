@@ -13,6 +13,7 @@ import {
   createWidgetController,
   createWidgetWatchdog,
   formatWidgetStatePreview,
+  parseWidgetStateJson,
   synthesizeWidgetSnapshotDataUrl,
   WIDGET_CSP,
 } from "./widget-session.ts";
@@ -129,10 +130,14 @@ void describe("buildWidgetSrcdoc & synthesizeWidgetSnapshotDataUrl", () => {
     assert.ok(doc.includes(WIDGET_CSP));
     assert.ok(doc.includes("default-src 'none'"));
     assert.ok(doc.includes("window.__WIDGET_STATE__"));
+    assert.ok(doc.includes("onStateUpdate:"));
+    assert.ok(doc.includes('"widgetStateUpdate"'));
     assert.ok(doc.includes('window.addEventListener("error"'));
     assert.ok(doc.includes('window.addEventListener("unhandledrejection"'));
     assert.ok(doc.includes("\\u003c/script\\u003e"));
     assert.ok(doc.includes("Timer &lt;script&gt;"));
+    assert.deepEqual(parseWidgetStateJson('{"count":5}'), { value: { count: 5 } });
+    assert.equal(parseWidgetStateJson("{bad"), null);
   });
 
   void it("synthesizes a safe script-free SVG snapshot and formats concise state previews", () => {

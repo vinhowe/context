@@ -2,8 +2,8 @@
   import { Copy } from "@context/dev-review";
   import { Check } from "@lucide/svelte";
   import { onDestroy, untrack } from "svelte";
-  import { parseWidgetPostMessage, type VisibleWidget } from "#lib/wasm/widget-types";
-  import { buildWidgetSrcdoc, createWidgetWatchdog } from "#lib/widget-session";
+  import { parseWidgetPostMessage, type VisibleWidget, type WidgetPostMessage } from "#lib/wasm/widget-types";
+  import { buildWidgetSrcdoc, createWidgetWatchdog, parseWidgetStateJson } from "#lib/widget-session";
 
   interface Props {
     widget: VisibleWidget;
@@ -18,6 +18,8 @@
   let iframeEl: HTMLIFrameElement | undefined = $state();
   let loadedKey = "";
   let currentNodeId = "";
+  let loadedStateJson = "";
+  let lastKnownStateJson = "";
 
   const watchdog = createWidgetWatchdog(2500, () => {
     if (currentNodeId.length > 0) {
@@ -25,30 +27,61 @@
     }
   });
 
+  function pushExternalState(el: HTMLIFrameElement, stateJson: string): void {
+    const parsed = parseWidgetStateJson(stateJson);
+    if (parsed !== null) {
+      el.contentWindow?.postMessage({ type: "widgetStateUpdate", state: parsed.value }, "*");
+    }
+  }
+
+  function syncMessageState(el: HTMLIFrameElement, msg: WidgetPostMessage | null): void {
+    if (msg === null) {
+      watchdog.disarm();
+      return;
+    }
+    if (msg.type === "ready" || msg.type === "error") {
+      watchdog.disarm();
+    }
+    if (msg.type === "widgetState") {
+      lastKnownStateJson = msg.stateJson;
+      loadedStateJson = msg.stateJson;
+    } else if (msg.type === "ready" && lastKnownStateJson !== loadedStateJson) {
+      loadedStateJson = lastKnownStateJson;
+      pushExternalState(el, lastKnownStateJson);
+    }
+  }
+
   $effect(() => {
     const el = iframeEl;
     const key = `${p.widget.node_id}:${p.nonce}:${p.widget.html ?? ""}`;
-    if (!el || key === loadedKey) return;
-    loadedKey = key;
-    currentNodeId = p.widget.node_id;
-    el.srcdoc = untrack(() =>
-      buildWidgetSrcdoc({
-        html: p.widget.html ?? "",
-        stateJson: p.widget.state_json,
-        widgetId: p.widget.node_id,
-        title: p.widget.title ?? p.widget.bundle_id,
-      }),
-    );
-    watchdog.arm();
+    if (!el) return;
+    if (key !== loadedKey) {
+      loadedKey = key;
+      currentNodeId = p.widget.node_id;
+      loadedStateJson = p.widget.state_json;
+      lastKnownStateJson = p.widget.state_json;
+      el.srcdoc = untrack(() =>
+        buildWidgetSrcdoc({
+          html: p.widget.html ?? "",
+          stateJson: p.widget.state_json,
+          widgetId: p.widget.node_id,
+          title: p.widget.title ?? p.widget.bundle_id,
+        }),
+      );
+      watchdog.arm();
+      return;
+    }
+    if (p.widget.state_json !== lastKnownStateJson) {
+      lastKnownStateJson = p.widget.state_json;
+      untrack(() => pushExternalState(el, p.widget.state_json));
+    }
   });
 
   function handleWindowMessage(event: MessageEvent<unknown>): void {
-    const win = iframeEl?.contentWindow;
-    if (!win || event.source !== win || event.origin !== "null") return;
-    const msg = parseWidgetPostMessage(event.data);
-    if (msg === null || msg.type === "ready" || msg.type === "error") {
-      watchdog.disarm();
-    }
+    const el = iframeEl;
+    const win = el?.contentWindow;
+    if (!el || !win || event.source !== win || event.origin !== "null") return;
+    syncMessageState(el, parseWidgetPostMessage(event.data));
     p.onMessage(p.widget.node_id, event.data);
   }
 
