@@ -357,8 +357,8 @@ void describe("createWidgetController & blast-radius isolation", () => {
     const widgets = new Map<string, VisibleWidget>([["w-del", makeWidget({ node_id: "w-del" })]]);
     let activeId: string | null = "w-del";
     const runtimeCalls: string[] = [];
-    let observedActive: VisibleWidget | null = null;
-    let observedNonce = 0;
+    const observed = { active: null as VisibleWidget | null, nonce: 0 };
+    const getObservedActive = (): VisibleWidget | null => observed.active;
 
     const ctrl = createWidgetController({
       readVisibleWidgets: () => [...widgets.values()],
@@ -376,23 +376,23 @@ void describe("createWidgetController & blast-radius isolation", () => {
         return false;
       },
       onWidgetsUpdated: (_list, active, nonce) => {
-        observedActive = active;
-        observedNonce = nonce;
+        observed.active = active;
+        observed.nonce = nonce;
       },
       onCommitUi: () => undefined,
     });
 
     ctrl.refresh();
-    assert.equal(observedActive?.node_id, "w-del");
-    const nonceBefore = observedNonce;
+    assert.equal(getObservedActive()?.node_id, "w-del");
+    const nonceBefore = observed.nonce;
 
     // Simulate remote sync deletion of the active widget.
     widgets.delete("w-del");
     activeId = null;
     ctrl.refresh();
 
-    assert.equal(observedActive, null);
-    assert.ok(observedNonce > nonceBefore);
+    assert.equal(getObservedActive(), null);
+    assert.ok(observed.nonce > nonceBefore);
     assert.deepEqual(runtimeCalls, []);
   });
 });
