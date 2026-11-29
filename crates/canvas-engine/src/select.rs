@@ -782,8 +782,9 @@ pub fn cancel_select_gesture(engine: &mut CanvasEngine, prev: ToolState) {
         }
         ToolState::Resizing(r) => restore_originals(&mut engine.sync.view_doc, &r.originals),
         ToolState::Rotating(r) => restore_originals(&mut engine.sync.view_doc, &r.originals),
-        ToolState::DraggingConnectorEnd(st) => {
+        ToolState::DraggingConnectorEnd(mut st) => {
             if engine.sync.view_doc.nodes.contains_key(&st.node_id) {
+                sync_snapshot_links(&mut st.original, &engine.sync.view_doc.nodes);
                 engine.sync.view_doc.nodes.insert(st.node_id, st.original);
             }
         }
@@ -926,11 +927,61 @@ fn collect_selected_originals(
     map
 }
 
+pub(crate) fn sync_snapshot_links(orig: &mut Node, nodes: &BTreeMap<NodeId, Node>) {
+    let cur = nodes.get(&orig.id);
+    orig.parent = cur
+        .and_then(|node| node.parent.as_ref())
+        .filter(|pid| nodes.contains_key(*pid))
+        .cloned();
+    let cur_endpoints = cur.and_then(|node| match &node.kind {
+        NodeKind::Connector { start, end, .. } => Some((start, end)),
+        _ => None,
+    });
+    let fallback_s = Vec2::new(orig.bounds.x, orig.bounds.y);
+    let fallback_e = Vec2::new(
+        orig.bounds.x + orig.bounds.width,
+        orig.bounds.y + orig.bounds.height,
+    );
+    if let NodeKind::Connector { start, end, .. } = &mut orig.kind {
+        sync_snapshot_endpoint(start, cur_endpoints.map(|(s, _)| s), nodes, fallback_s);
+        sync_snapshot_endpoint(end, cur_endpoints.map(|(_, e)| e), nodes, fallback_e);
+    }
+}
+
+fn sync_snapshot_endpoint(
+    ep: &mut ConnectorEndpoint,
+    cur_ep: Option<&ConnectorEndpoint>,
+    nodes: &BTreeMap<NodeId, Node>,
+    fallback_pos: Vec2,
+) {
+    let ConnectorEndpoint::Bound { node_id, .. } = ep else {
+        return;
+    };
+    if nodes.contains_key(node_id) {
+        return;
+    }
+    if let Some(cur) = cur_ep
+        && cur
+            .bound_node_id()
+            .is_none_or(|tid| nodes.contains_key(tid))
+    {
+        *ep = cur.clone();
+    } else {
+        *ep = ConnectorEndpoint::Free { pos: fallback_pos };
+    }
+}
+
 fn restore_originals(doc: &mut BoardDoc, originals: &BTreeMap<NodeId, Node>) {
+    let mut restored_nodes = Vec::new();
     for (id, orig) in originals {
         if doc.nodes.contains_key(id) {
-            doc.nodes.insert(id.clone(), orig.clone());
+            let mut copy = orig.clone();
+            sync_snapshot_links(&mut copy, &doc.nodes);
+            restored_nodes.push((id.clone(), copy));
         }
+    }
+    for (id, node) in restored_nodes {
+        doc.nodes.insert(id, node);
     }
 }
 
@@ -1075,10 +1126,11 @@ fn finish_create_connector(engine: &mut CanvasEngine, cc: CreatingConnectorState
     }
 }
 
-fn commit_connector_end(engine: &mut CanvasEngine, st: DraggingConnectorEndState) {
+fn commit_connector_end(engine: &mut CanvasEngine, mut st: DraggingConnectorEndState) {
     let Some(mut cur) = engine.sync.view_doc.nodes.get(&st.node_id).cloned() else {
         return;
     };
+    sync_snapshot_links(&mut st.original, &engine.sync.view_doc.nodes);
     if let Some(route) = route_connector(&engine.sync.view_doc, &engine.sync.text, &cur) {
         cur.bounds = polyline_bounds(&route.points, 8.0);
     }

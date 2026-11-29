@@ -111,6 +111,10 @@ pub struct ActiveErase {
     pub created: BTreeSet<NodeId>,
     /// Whole-stroke targets dimmed during drag and deleted atomically on `PointerUp`.
     pub pending_removals: BTreeSet<NodeId>,
+    /// Maps each split fragment ID in `created` back to its root original stroke ID.
+    pub(crate) fragment_sources: BTreeMap<NodeId, NodeId>,
+    /// Live split fragment nodes created during `VectorSplit` so sync rebuilds preserve surviving splits.
+    pub(crate) fragment_nodes: BTreeMap<NodeId, Node>,
 }
 
 /// Ephemeral preview clones spawned when `Alt/Option+Drag` duplicates a selection.

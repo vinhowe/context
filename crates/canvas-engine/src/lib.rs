@@ -178,11 +178,54 @@ impl CanvasEngine {
                 self.sync.text.import_b64(&update_b64).unwrap_or(false)
             }
             other => {
+                let prev_seq = self.sync.last_seen_seq;
+                let rebuilt = match &other {
+                    SyncServerMsg::Snapshot { server_seq, .. } => *server_seq >= prev_seq,
+                    _ => true,
+                };
                 let changed = self.sync.receive_server_msg(other);
-                self.reconcile_tool_after_sync();
+                if changed && rebuilt {
+                    self.reconcile_tool_after_sync(true);
+                }
                 changed
             }
         }
+    }
+
+    fn reconcile_originals_map(
+        originals: &mut BTreeMap<NodeId, Node>,
+        nodes: &BTreeMap<NodeId, Node>,
+    ) -> bool {
+        originals.retain(|id, _| nodes.contains_key(id));
+        for orig in originals.values_mut() {
+            select::sync_snapshot_links(orig, nodes);
+        }
+        originals.is_empty()
+    }
+
+    fn reconcile_alt_clones(
+        ac: &mut state::AltDragClones,
+        originals: &BTreeMap<NodeId, Node>,
+        nodes: &BTreeMap<NodeId, Node>,
+        stale_clones: &mut Vec<NodeId>,
+    ) -> bool {
+        for (old_id, clone_id) in &ac.id_remap {
+            if !originals.contains_key(old_id) || !nodes.contains_key(clone_id) {
+                stale_clones.push(clone_id.clone());
+            }
+        }
+        ac.id_remap.retain(|old_id, clone_id| {
+            originals.contains_key(old_id) && nodes.contains_key(clone_id)
+        });
+        let live_clones: BTreeSet<NodeId> = ac.id_remap.values().cloned().collect();
+        ac.clones.retain(|id, _| live_clones.contains(id));
+        ac.root_ids.retain(|id| live_clones.contains(id));
+        ac.text_copies
+            .retain(|(key, _)| live_clones.iter().any(|id| id.0 == *key));
+        for clone in ac.clones.values_mut() {
+            sanitize_alt_clone_links(clone, nodes, &live_clones);
+        }
+        ac.clones.is_empty()
     }
 
     fn reconcile_dragging_state(
@@ -190,29 +233,19 @@ impl CanvasEngine {
         nodes: &BTreeMap<NodeId, Node>,
         stale_clones: &mut Vec<NodeId>,
     ) -> bool {
-        drag.originals.retain(|id, _| nodes.contains_key(id));
+        let empty = Self::reconcile_originals_map(&mut drag.originals, nodes);
         drag.pre_detached_bases
-            .retain(|id, _| nodes.contains_key(id));
-        drag.original_selection.retain(|id| nodes.contains_key(id));
-        if let Some(ac) = &mut drag.alt_clones {
-            for (old_id, clone_id) in &ac.id_remap {
-                if !drag.originals.contains_key(old_id) || !nodes.contains_key(clone_id) {
-                    stale_clones.push(clone_id.clone());
-                }
-            }
-            ac.id_remap.retain(|old_id, clone_id| {
-                drag.originals.contains_key(old_id) && nodes.contains_key(clone_id)
-            });
-            let live_clones: BTreeSet<NodeId> = ac.id_remap.values().cloned().collect();
-            ac.clones.retain(|id, _| live_clones.contains(id));
-            ac.root_ids.retain(|id| live_clones.contains(id));
-            ac.text_copies
-                .retain(|(key, _)| live_clones.iter().any(|id| id.0 == *key));
-            if ac.clones.is_empty() {
-                drag.alt_clones = None;
-            }
+            .retain(|id, _| drag.originals.contains_key(id) && nodes.contains_key(id));
+        for base in drag.pre_detached_bases.values_mut() {
+            select::sync_snapshot_links(base, nodes);
         }
-        drag.originals.is_empty()
+        drag.original_selection.retain(|id| nodes.contains_key(id));
+        if let Some(ac) = &mut drag.alt_clones
+            && Self::reconcile_alt_clones(ac, &drag.originals, nodes, stale_clones)
+        {
+            drag.alt_clones = None;
+        }
+        empty
     }
 
     fn reconcile_creating_connector(
@@ -233,7 +266,17 @@ impl CanvasEngine {
         }
     }
 
-    fn reconcile_tool_after_sync(&mut self) {
+    fn reconcile_after_patch(&mut self, ops: &[canvas_schema::NodeOp]) {
+        if let ToolState::Erasing(erase) = &mut self.tool {
+            reconcile_erasing_after_patch(erase, ops, &mut self.sync.view_doc);
+        }
+        self.reconcile_tool_after_sync(false);
+    }
+
+    fn reconcile_tool_after_sync(&mut self, view_rebuilt: bool) {
+        if view_rebuilt && let ToolState::Erasing(erase) = &mut self.tool {
+            reconcile_erasing_after_sync(erase, &mut self.sync.view_doc);
+        }
         let mut stale_clones = Vec::new();
         let reset_tool = {
             let nodes = &self.sync.view_doc.nodes;
@@ -248,14 +291,21 @@ impl CanvasEngine {
                     Self::reconcile_dragging_state(drag, nodes, &mut stale_clones)
                 }
                 ToolState::Resizing(res) => {
-                    res.originals.retain(|id, _| nodes.contains_key(id));
-                    res.originals.is_empty()
+                    Self::reconcile_originals_map(&mut res.originals, nodes)
                 }
                 ToolState::Rotating(rot) => {
-                    rot.originals.retain(|id, _| nodes.contains_key(id));
-                    rot.originals.is_empty()
+                    Self::reconcile_originals_map(&mut rot.originals, nodes)
                 }
-                ToolState::DraggingConnectorEnd(st) => !nodes.contains_key(&st.node_id),
+                ToolState::DraggingConnectorEnd(st) => {
+                    if let Some((canvas_schema::ConnectorEndpoint::Bound { node_id, .. }, _)) =
+                        &st.hover_target
+                        && !nodes.contains_key(node_id)
+                    {
+                        st.hover_target = None;
+                    }
+                    select::sync_snapshot_links(&mut st.original, nodes);
+                    !nodes.contains_key(&st.node_id)
+                }
                 ToolState::Marquee {
                     initial_selection, ..
                 }
@@ -277,7 +327,12 @@ impl CanvasEngine {
         }
         if reset_tool {
             self.tool = ToolState::Idle;
-        } else if let ToolState::Dragging(drag) = &self.tool
+        }
+        self.refresh_drag_and_selection_after_sync();
+    }
+
+    fn refresh_drag_and_selection_after_sync(&mut self) {
+        if let ToolState::Dragging(drag) = &self.tool
             && drag.current_delta.length_sq() > 1e-6
         {
             if let Some(ac) = &drag.alt_clones {
@@ -608,8 +663,9 @@ impl CanvasEngine {
         let Some(patch) = self.undo.pop_agent_turn(turn) else {
             return false;
         };
+        let ops = patch.ops.clone();
         let _ = self.sync.queue_local_patch(patch);
-        self.reconcile_tool_after_sync();
+        self.reconcile_after_patch(&ops);
         true
     }
 
@@ -759,8 +815,9 @@ impl CanvasEngine {
         let Some(patch) = self.undo.pop_undo() else {
             return false;
         };
+        let ops = patch.ops.clone();
         let _ = self.sync.queue_local_patch(patch);
-        self.reconcile_tool_after_sync();
+        self.reconcile_after_patch(&ops);
         true
     }
 
@@ -768,8 +825,9 @@ impl CanvasEngine {
         let Some(patch) = self.undo.pop_redo() else {
             return false;
         };
+        let ops = patch.ops.clone();
         let _ = self.sync.queue_local_patch(patch);
-        self.reconcile_tool_after_sync();
+        self.reconcile_after_patch(&ops);
         true
     }
 
@@ -985,6 +1043,133 @@ impl CanvasEngine {
             | ToolState::DraggingConnectorEnd(_)
             | ToolState::EditingText { .. }
             | ToolState::InteractingWidget { .. } => {}
+        }
+    }
+}
+
+fn sanitize_alt_clone_links(
+    clone: &mut Node,
+    nodes: &BTreeMap<NodeId, Node>,
+    live_clones: &BTreeSet<NodeId>,
+) {
+    if let Some(pid) = &clone.parent
+        && !nodes.contains_key(pid)
+        && !live_clones.contains(pid)
+    {
+        clone.parent = None;
+    }
+    let fallback_s = Vec2::new(clone.bounds.x, clone.bounds.y);
+    let fallback_e = Vec2::new(
+        clone.bounds.x + clone.bounds.width,
+        clone.bounds.y + clone.bounds.height,
+    );
+    if let NodeKind::Connector { start, end, .. } = &mut clone.kind {
+        detach_missing_clone_endpoint(start, nodes, live_clones, fallback_s);
+        detach_missing_clone_endpoint(end, nodes, live_clones, fallback_e);
+    }
+}
+
+fn detach_missing_clone_endpoint(
+    ep: &mut canvas_schema::ConnectorEndpoint,
+    nodes: &BTreeMap<NodeId, Node>,
+    live_clones: &BTreeSet<NodeId>,
+    fallback: Vec2,
+) {
+    if let canvas_schema::ConnectorEndpoint::Bound { node_id, .. } = ep
+        && !nodes.contains_key(node_id)
+        && !live_clones.contains(node_id)
+    {
+        *ep = canvas_schema::ConnectorEndpoint::Free { pos: fallback };
+    }
+}
+
+fn reconcile_erasing_after_sync(erase: &mut state::ActiveErase, doc: &mut BoardDoc) {
+    erase
+        .pending_removals
+        .retain(|id| doc.nodes.contains_key(id));
+    erase.originals.retain(|id, _| doc.nodes.contains_key(id));
+    for orig in erase.originals.values_mut() {
+        select::sync_snapshot_links(orig, &doc.nodes);
+    }
+    erase.created.retain(|fid| {
+        erase
+            .fragment_sources
+            .get(fid)
+            .is_some_and(|src| erase.originals.contains_key(src))
+    });
+    erase
+        .fragment_sources
+        .retain(|fid, _| erase.created.contains(fid));
+    erase
+        .fragment_nodes
+        .retain(|fid, _| erase.created.contains(fid));
+    for orig_id in erase.originals.keys() {
+        doc.nodes.remove(orig_id);
+    }
+    for (fid, frag) in &mut erase.fragment_nodes {
+        frag.parent = erase
+            .fragment_sources
+            .get(fid)
+            .and_then(|src| erase.originals.get(src))
+            .and_then(|orig| orig.parent.clone());
+        doc.nodes.insert(fid.clone(), frag.clone());
+    }
+}
+
+fn prune_erase_fragments_for(erase: &mut state::ActiveErase, orig_id: &NodeId, doc: &mut BoardDoc) {
+    let stale_frags: Vec<NodeId> = erase
+        .fragment_sources
+        .iter()
+        .filter(|(_, src)| *src == orig_id)
+        .map(|(fid, _)| fid.clone())
+        .collect();
+    for fid in stale_frags {
+        erase.created.remove(&fid);
+        erase.fragment_sources.remove(&fid);
+        erase.fragment_nodes.remove(&fid);
+        doc.nodes.remove(&fid);
+    }
+}
+
+fn reconcile_erasing_after_patch(
+    erase: &mut state::ActiveErase,
+    ops: &[canvas_schema::NodeOp],
+    doc: &mut BoardDoc,
+) {
+    for op in ops {
+        match op {
+            canvas_schema::NodeOp::Remove(id) => {
+                erase.pending_removals.remove(id);
+                if erase.originals.remove(id).is_some() {
+                    prune_erase_fragments_for(erase, id, doc);
+                }
+                if erase.created.remove(id) {
+                    erase.fragment_sources.remove(id);
+                    erase.fragment_nodes.remove(id);
+                }
+            }
+            canvas_schema::NodeOp::Upsert(node) => {
+                if erase.originals.remove(&node.id).is_some() {
+                    prune_erase_fragments_for(erase, &node.id, doc);
+                }
+            }
+        }
+    }
+    for orig in erase.originals.values_mut() {
+        if let Some(pid) = &orig.parent
+            && !doc.nodes.contains_key(pid)
+        {
+            orig.parent = None;
+        }
+    }
+    for (fid, frag) in &mut erase.fragment_nodes {
+        if let Some(pid) = &frag.parent
+            && !doc.nodes.contains_key(pid)
+        {
+            frag.parent = None;
+            if let Some(live) = doc.nodes.get_mut(fid) {
+                live.parent = None;
+            }
         }
     }
 }
@@ -3572,5 +3757,314 @@ mod tests {
         engine.selection = [locked_group].into_iter().collect();
         let _ = engine.run_action(ActionId::EnterSelection, vp);
         assert!(engine.selection.is_empty());
+    }
+
+    fn setup_g5_bound_connector(
+        engine: &mut CanvasEngine,
+        board_id: &str,
+    ) -> (NodeId, NodeId, NodeId) {
+        let card1 = engine
+            .create_card(Rect::new(40.0, 40.0, 140.0, 100.0), "Start")
+            .unwrap();
+        let card_other = engine
+            .create_card(Rect::new(340.0, 40.0, 140.0, 100.0), "Target")
+            .unwrap();
+        let conn1 = NodeId("conn-g5".to_owned());
+        engine
+            .dispatch(&Command::CreateNode {
+                node: Node {
+                    id: conn1.clone(),
+                    parent: None,
+                    bounds: Rect::new(172.0, 82.0, 176.0, 16.0),
+                    rotation_rad: 0.0,
+                    z_order: "a00099".to_owned(),
+                    kind: NodeKind::Connector {
+                        start: canvas_schema::ConnectorEndpoint::Bound {
+                            node_id: card1.clone(),
+                            anchor: Vec2::new(1.0, 0.5),
+                        },
+                        end: canvas_schema::ConnectorEndpoint::Bound {
+                            node_id: card_other.clone(),
+                            anchor: Vec2::new(0.0, 0.5),
+                        },
+                        color: Oklch::new(0.54, 0.0, 0.0, 1.0),
+                        width: 2.5,
+                        start_cap: canvas_schema::ConnectorCap::None,
+                        end_cap: canvas_schema::ConnectorCap::Arrow,
+                        label: None,
+                    },
+                    extra: BTreeMap::new(),
+                },
+                agent_turn: None,
+            })
+            .unwrap();
+        ack_pending_as_snapshot(engine, board_id, 1);
+        (card1, card_other, conn1)
+    }
+
+    fn remote_remove(engine: &mut CanvasEngine, seq: u64, id: NodeId) {
+        assert!(engine.receive_sync_msg(SyncServerMsg::Committed {
+            server_seq: seq,
+            op_id: canvas_schema::OpId {
+                client: ClientId("remote".to_owned()),
+                seq,
+            },
+            ops: vec![canvas_schema::NodeOp::Remove(id)],
+            agent_turn: None,
+        }));
+    }
+
+    #[test]
+    fn g5_dragging_connector_end_with_remote_target_delete_escapes() {
+        let mut engine = CanvasEngine::new(BoardId("g5-conn-end-esc".to_owned()));
+        let (card1, card_other, conn1) = setup_g5_bound_connector(&mut engine, "g5-conn-end-esc");
+
+        engine.selection = [conn1.clone()].into_iter().collect();
+        let handles = engine.selection_overlay().connector_handles.unwrap();
+        engine.pointer_down_unified(sample(handles.start.x, handles.start.y, 10), 0, false);
+        engine.pointer_move_unified(&[sample(150.0, 160.0, 20)], 0);
+        assert!(matches!(engine.tool, ToolState::DraggingConnectorEnd(_)));
+
+        remote_remove(&mut engine, 2, card_other);
+        assert!(matches!(engine.tool, ToolState::DraggingConnectorEnd(_)));
+        assert!(press_test_key(&mut engine, "Escape", "Escape", 0));
+        assert!(matches!(engine.tool, ToolState::Idle));
+        assert!(engine.doc().check_invariants().is_ok());
+
+        let node = engine.doc().nodes.get(&conn1).unwrap();
+        assert!(matches!(
+            &node.kind,
+            NodeKind::Connector {
+                start: canvas_schema::ConnectorEndpoint::Bound { node_id, .. },
+                end: canvas_schema::ConnectorEndpoint::Free { .. },
+                ..
+            } if *node_id == card1
+        ));
+    }
+
+    #[test]
+    fn g5_dragging_connector_end_with_remote_target_delete_commits() {
+        let mut engine = CanvasEngine::new(BoardId("g5-conn-end-up".to_owned()));
+        let (_card1, card_other, conn1) = setup_g5_bound_connector(&mut engine, "g5-conn-end-up");
+
+        engine.selection = [conn1].into_iter().collect();
+        let handles = engine.selection_overlay().connector_handles.unwrap();
+        engine.pointer_down_unified(sample(handles.start.x, handles.start.y, 10), 0, false);
+        engine.pointer_move_unified(&[sample(150.0, 160.0, 20)], 0);
+        remote_remove(&mut engine, 2, card_other);
+        engine.pointer_up_unified(sample(150.0, 160.0, 30));
+        assert!(matches!(engine.tool, ToolState::Idle));
+        assert!(engine.doc().check_invariants().is_ok());
+    }
+
+    #[test]
+    fn g5_dragging_connector_body_with_remote_target_delete_escapes_cleanly() {
+        let mut engine = CanvasEngine::new(BoardId("g5-conn-body".to_owned()));
+        let (_card1, card_other, conn1) = setup_g5_bound_connector(&mut engine, "g5-conn-body");
+
+        engine.selection = [conn1].into_iter().collect();
+        engine.pointer_down_unified(sample(260.0, 90.0, 10), 0, false);
+        engine.pointer_move_unified(&[sample(280.0, 130.0, 20)], 0);
+        assert!(matches!(engine.tool, ToolState::Dragging(_)));
+
+        remote_remove(&mut engine, 2, card_other);
+        assert!(matches!(engine.tool, ToolState::Dragging(_)));
+        assert!(press_test_key(&mut engine, "Escape", "Escape", 0));
+        assert!(matches!(engine.tool, ToolState::Idle));
+        assert!(engine.doc().check_invariants().is_ok());
+    }
+
+    fn setup_grouped_cards_g5(board_id: &str) -> (CanvasEngine, NodeId, NodeId, NodeId) {
+        let mut engine = CanvasEngine::new(BoardId(board_id.to_owned()));
+        let c1 = engine
+            .create_card(Rect::new(100.0, 100.0, 140.0, 100.0), "Child 1")
+            .unwrap();
+        let c2 = engine
+            .create_card(Rect::new(300.0, 100.0, 140.0, 100.0), "Child 2")
+            .unwrap();
+        let g1 = group_selected(&mut engine, &[c1.clone(), c2.clone()]);
+        ack_pending_as_snapshot(&mut engine, board_id, 1);
+        (engine, g1, c1, c2)
+    }
+
+    fn send_remote_ungroup_g5(
+        eng: &mut CanvasEngine,
+        seq: u64,
+        g1: &NodeId,
+        c1: &NodeId,
+        c2: &NodeId,
+    ) {
+        let mut n1 = eng.doc().nodes.get(c1).unwrap().clone();
+        let mut n2 = eng.doc().nodes.get(c2).unwrap().clone();
+        n1.parent = None;
+        n2.parent = None;
+        assert!(eng.receive_sync_msg(SyncServerMsg::Committed {
+            server_seq: seq,
+            op_id: canvas_schema::OpId {
+                client: ClientId("remote".to_owned()),
+                seq,
+            },
+            ops: vec![
+                canvas_schema::NodeOp::Remove(g1.clone()),
+                canvas_schema::NodeOp::Upsert(n1),
+                canvas_schema::NodeOp::Upsert(n2),
+            ],
+            agent_turn: None,
+        }));
+    }
+
+    #[test]
+    fn g5_child_drag_with_remote_ungroup_keeps_invariants() {
+        let vp = Vec2::new(1280.0, 720.0);
+        let (mut engine, g1, c1, c2) = setup_grouped_cards_g5("g5-ungroup-drag-esc");
+        engine.selection = [g1.clone()].into_iter().collect();
+        let _ = engine.run_action(ActionId::EnterSelection, vp);
+        engine.pointer_down_unified(sample(170.0, 150.0, 10), 0, false);
+        engine.pointer_move_unified(&[sample(200.0, 175.0, 20)], 0);
+        assert!(matches!(engine.tool, ToolState::Dragging(_)));
+        send_remote_ungroup_g5(&mut engine, 2, &g1, &c1, &c2);
+        assert!(press_test_key(&mut engine, "Escape", "Escape", 0));
+        assert_eq!(engine.doc().nodes.get(&c1).unwrap().parent, None);
+        assert!(engine.doc().check_invariants().is_ok());
+
+        let (mut engine2, g2, c3, c4) = setup_grouped_cards_g5("g5-ungroup-drag-up");
+        engine2.selection = [g2.clone()].into_iter().collect();
+        let _ = engine2.run_action(ActionId::EnterSelection, vp);
+        engine2.pointer_down_unified(sample(170.0, 150.0, 30), 0, false);
+        engine2.pointer_move_unified(&[sample(210.0, 175.0, 40)], 0);
+        send_remote_ungroup_g5(&mut engine2, 2, &g2, &c3, &c4);
+        engine2.pointer_up_unified(sample(210.0, 175.0, 50));
+        assert_eq!(engine2.doc().nodes.get(&c3).unwrap().parent, None);
+        assert!(engine2.doc().check_invariants().is_ok());
+    }
+
+    #[test]
+    fn g5_child_resize_with_remote_ungroup_keeps_invariants() {
+        let (mut engine, g1, c1, c2) = setup_grouped_cards_g5("g5-ungroup-res-esc");
+        engine.selection = [c1.clone()].into_iter().collect();
+        let se = engine
+            .selection_overlay()
+            .handles
+            .into_iter()
+            .find(|h| h.kind == ResizeHandle::Se)
+            .unwrap();
+        engine.pointer_down_unified(sample(se.x, se.y, 10), 0, false);
+        engine.pointer_move_unified(&[sample(se.x + 30.0, se.y + 20.0, 20)], 0);
+        assert!(matches!(engine.tool, ToolState::Resizing(_)));
+        send_remote_ungroup_g5(&mut engine, 2, &g1, &c1, &c2);
+        assert!(press_test_key(&mut engine, "Escape", "Escape", 0));
+        assert_eq!(engine.doc().nodes.get(&c1).unwrap().parent, None);
+        assert!(engine.doc().check_invariants().is_ok());
+
+        let (mut engine2, g2, c3, c4) = setup_grouped_cards_g5("g5-ungroup-res-up");
+        engine2.selection = [c3.clone()].into_iter().collect();
+        let se2 = engine2
+            .selection_overlay()
+            .handles
+            .into_iter()
+            .find(|h| h.kind == ResizeHandle::Se)
+            .unwrap();
+        engine2.pointer_down_unified(sample(se2.x, se2.y, 30), 0, false);
+        engine2.pointer_move_unified(&[sample(se2.x + 30.0, se2.y + 20.0, 40)], 0);
+        send_remote_ungroup_g5(&mut engine2, 2, &g2, &c3, &c4);
+        engine2.pointer_up_unified(sample(se2.x + 30.0, se2.y + 20.0, 50));
+        assert_eq!(engine2.doc().nodes.get(&c3).unwrap().parent, None);
+        assert!(engine2.doc().check_invariants().is_ok());
+    }
+
+    #[test]
+    fn g5_child_rotate_with_remote_ungroup_keeps_invariants() {
+        let (mut engine, g1, c1, c2) = setup_grouped_cards_g5("g5-ungroup-rot-esc");
+        engine.selection = [c1.clone()].into_iter().collect();
+        let rh = engine.selection_overlay().rotate_handle.unwrap();
+        engine.pointer_down_unified(sample(rh.x, rh.y, 10), 0, false);
+        engine.pointer_move_unified(&[sample(rh.x + 40.0, rh.y + 20.0, 20)], 0);
+        assert!(matches!(engine.tool, ToolState::Rotating(_)));
+        send_remote_ungroup_g5(&mut engine, 2, &g1, &c1, &c2);
+        assert!(press_test_key(&mut engine, "Escape", "Escape", 0));
+        assert_eq!(engine.doc().nodes.get(&c1).unwrap().parent, None);
+        assert!(engine.doc().check_invariants().is_ok());
+
+        let (mut engine2, g2, c3, c4) = setup_grouped_cards_g5("g5-ungroup-rot-up");
+        engine2.selection = [c3.clone()].into_iter().collect();
+        let rh2 = engine2.selection_overlay().rotate_handle.unwrap();
+        engine2.pointer_down_unified(sample(rh2.x, rh2.y, 30), 0, false);
+        engine2.pointer_move_unified(&[sample(rh2.x + 40.0, rh2.y + 20.0, 40)], 0);
+        send_remote_ungroup_g5(&mut engine2, 2, &g2, &c3, &c4);
+        engine2.pointer_up_unified(sample(rh2.x + 40.0, rh2.y + 20.0, 50));
+        assert_eq!(engine2.doc().nodes.get(&c3).unwrap().parent, None);
+        assert!(engine2.doc().check_invariants().is_ok());
+    }
+
+    fn draw_horizontal_ink(engine: &mut CanvasEngine, y: f64, base_ts: i64) {
+        engine.set_tool_mode(ToolMode::Ink);
+        engine.handle_input(&InputEvent::PointerDown(sample(0.0, y, base_ts)));
+        let pts: Vec<StylusSample> = (1..=12)
+            .map(|i| sample(f64::from(i) * 10.0, y, base_ts + i64::from(i) * 8))
+            .collect();
+        engine.handle_input(&InputEvent::PointerMove(pts));
+        engine.handle_input(&InputEvent::PointerUp(sample(120.0, y, base_ts + 110)));
+    }
+
+    #[test]
+    fn g5_erasing_vector_split_with_remote_delete_does_not_resurrect_on_cancel() {
+        let mut engine = CanvasEngine::new(BoardId("g5-erase-cancel".to_owned()));
+        draw_horizontal_ink(&mut engine, 50.0, 10);
+        let ink1 = engine.doc().nodes.keys().next().unwrap().clone();
+        draw_horizontal_ink(&mut engine, 200.0, 200);
+        let ink2 = engine
+            .doc()
+            .nodes
+            .keys()
+            .find(|id| *id != &ink1)
+            .unwrap()
+            .clone();
+        ack_pending_as_snapshot(&mut engine, "g5-erase-cancel", 1);
+
+        engine.set_tool_mode(ToolMode::Eraser);
+        engine.handle_input(&InputEvent::PointerDown(sample(60.0, 20.0, 400)));
+        engine.handle_input(&InputEvent::PointerMove(vec![sample(60.0, 80.0, 410)]));
+        assert!(matches!(engine.tool, ToolState::Erasing(_)));
+        assert!(!engine.doc().nodes.contains_key(&ink1));
+        assert!(engine.doc().nodes.len() >= 3);
+
+        remote_remove(&mut engine, 2, ink1.clone());
+        engine.handle_input(&InputEvent::PointerCancel);
+        assert!(!engine.doc().nodes.contains_key(&ink1));
+        assert!(engine.doc().nodes.contains_key(&ink2));
+        assert_eq!(engine.doc().nodes.len(), 1);
+        assert!(engine.doc().check_invariants().is_ok());
+    }
+
+    #[test]
+    fn g5_erasing_vector_split_with_remote_delete_pointer_up_preserves_survivor() {
+        let mut engine = CanvasEngine::new(BoardId("g5-erase-up".to_owned()));
+        draw_horizontal_ink(&mut engine, 50.0, 10);
+        let ink1 = engine.doc().nodes.keys().next().unwrap().clone();
+        draw_horizontal_ink(&mut engine, 200.0, 200);
+        let ink2 = engine
+            .doc()
+            .nodes
+            .keys()
+            .find(|id| *id != &ink1)
+            .unwrap()
+            .clone();
+        ack_pending_as_snapshot(&mut engine, "g5-erase-up", 1);
+
+        engine.set_tool_mode(ToolMode::Eraser);
+        engine.handle_input(&InputEvent::PointerDown(sample(60.0, 20.0, 400)));
+        engine.handle_input(&InputEvent::PointerMove(vec![
+            sample(60.0, 80.0, 410),
+            sample(60.0, 230.0, 420),
+        ]));
+        assert!(!engine.doc().nodes.contains_key(&ink1));
+        assert!(!engine.doc().nodes.contains_key(&ink2));
+
+        remote_remove(&mut engine, 2, ink1.clone());
+        engine.handle_input(&InputEvent::PointerUp(sample(60.0, 230.0, 430)));
+        assert!(!engine.doc().nodes.contains_key(&ink1));
+        assert!(!engine.doc().nodes.contains_key(&ink2));
+        assert_eq!(engine.doc().nodes.len(), 2);
+        assert!(engine.doc().check_invariants().is_ok());
     }
 }

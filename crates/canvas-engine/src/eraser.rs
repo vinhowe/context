@@ -26,6 +26,8 @@ pub fn begin_erase(world_pos: Vec2, radius_world: f64, mode: EraserMode) -> Acti
         originals: BTreeMap::new(),
         created: BTreeSet::new(),
         pending_removals: BTreeSet::new(),
+        fragment_sources: BTreeMap::new(),
+        fragment_nodes: BTreeMap::new(),
     }
 }
 
@@ -77,9 +79,19 @@ pub fn sweep_erase(
         };
 
         doc.nodes.remove(&id);
-        if !erase.created.remove(&id) {
-            erase.originals.entry(id).or_insert(node.clone());
-        }
+        let root_orig_id = if erase.created.remove(&id) {
+            erase.fragment_nodes.remove(&id);
+            erase
+                .fragment_sources
+                .remove(&id)
+                .unwrap_or_else(|| id.clone())
+        } else {
+            erase
+                .originals
+                .entry(id.clone())
+                .or_insert_with(|| node.clone());
+            id
+        };
 
         for frag in fragments {
             let new_id = alloc_id();
@@ -92,8 +104,12 @@ pub fn sweep_erase(
                 kind: NodeKind::Ink(frag),
                 extra: BTreeMap::new(),
             };
-            doc.nodes.insert(new_id.clone(), frag_node);
-            erase.created.insert(new_id);
+            doc.nodes.insert(new_id.clone(), frag_node.clone());
+            erase.created.insert(new_id.clone());
+            erase
+                .fragment_sources
+                .insert(new_id.clone(), root_orig_id.clone());
+            erase.fragment_nodes.insert(new_id, frag_node);
         }
         doc.revision = doc.revision.saturating_add(1);
     }
@@ -141,7 +157,12 @@ pub fn cancel_erase(erase: ActiveErase, doc: &mut BoardDoc) {
     for id in erase.created {
         doc.nodes.remove(&id);
     }
-    for (id, orig) in erase.originals {
+    for (id, mut orig) in erase.originals {
+        if let Some(pid) = &orig.parent
+            && !doc.nodes.contains_key(pid)
+        {
+            orig.parent = None;
+        }
         doc.nodes.insert(id, orig);
     }
 }
