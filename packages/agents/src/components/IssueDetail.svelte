@@ -109,22 +109,27 @@
     {:else if issue}
       <div class="mx-auto flex min-w-0 max-w-2xl flex-col gap-4">
         <div class="flex min-w-0 flex-col gap-1.5">
-          <div class="flex min-h-5 flex-wrap items-center gap-2" data-issue-meta>
-            <Badge variant="secondary" class={cn(metaBadge, "uppercase", statusTone(issue.status))}>
-              {issueStatusLabel(issue.status)}
-            </Badge>
-            <span class="font-mono text-muted-foreground">{issue.id}</span>
-            {#if issue.app}
-              <Badge variant="secondary" class={cn(metaBadge, "bg-muted font-normal text-muted-foreground")}>
-                {issue.app}
+          <div class="flex min-h-5 items-start justify-between gap-x-3 gap-y-1" data-issue-meta>
+            <div class="flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <Badge variant="secondary" class={cn(metaBadge, "uppercase", statusTone(issue.status))}>
+                {issueStatusLabel(issue.status)}
               </Badge>
-            {/if}
-            {#each issue.tags as tag (tag)}
-              <Badge variant="outline" class={cn(metaBadge, "bg-transparent font-normal text-muted-foreground")}>
-                {tag}
-              </Badge>
-            {/each}
-            <span class="ml-auto text-muted-foreground">{issue.createdBy} {shortTime(issue.updatedAt)}</span>
+              <span class="font-mono leading-5 text-muted-foreground">{issue.id}</span>
+              {#if issue.app}
+                <Badge variant="secondary" class={cn(metaBadge, "bg-muted font-normal text-muted-foreground")}>
+                  {issue.app}
+                </Badge>
+              {/if}
+              {#each issue.tags as tag (tag)}
+                <Badge variant="outline" class={cn(metaBadge, "bg-transparent font-normal text-muted-foreground")}>
+                  {tag}
+                </Badge>
+              {/each}
+            </div>
+            <span class="shrink-0 leading-5 whitespace-nowrap text-muted-foreground tabular-nums">
+              {issue.createdBy}
+              {shortTime(issue.updatedAt)}
+            </span>
           </div>
           <h2 class="text-sm font-semibold wrap-break-word text-foreground">{issue.title}</h2>
           {#if issue.claimedBy}
