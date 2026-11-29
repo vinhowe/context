@@ -38,7 +38,7 @@ struct SectionOverlayView: View {
       .frame(minWidth: minW, minHeight: h, maxHeight: h)
       .background(
         RoundedRectangle(cornerRadius: 6, style: .continuous)
-          .fill(Color(uiColor: .systemBackground))
+          .fill(CanvasSurfaceColors.cardSurface)
       )
       .overlay(
         RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -80,7 +80,7 @@ struct SectionOverlayView: View {
       .background(
         ZStack {
           RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .fill(Color(uiColor: .secondarySystemBackground))
+            .fill(CanvasSurfaceColors.cardSurface)
           if !isNeutral {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
               .fill(tint.opacity(0.18))

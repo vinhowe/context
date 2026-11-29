@@ -3,6 +3,8 @@ import SwiftUI
 /// Concentric native Command Palette (`Cmd+K` / `Cmd+/` or touch/Scribble search icon).
 /// Displays keyboard shortcut badges only when a physical keyboard is attached.
 struct CommandPaletteView: View {
+  @Environment(ReviewStore.self) private var review: ReviewStore?
+
   let bridge: CanvasEngineBridge
   let viewportSize: CGSize
 
@@ -12,6 +14,10 @@ struct CommandPaletteView: View {
 
   private var results: [CanvasActionDescriptor] {
     bridge.searchActions(query: query)
+  }
+
+  private var placeholderText: String {
+    review?.entry(id: "palette.placeholder")?.template ?? "Search commands..."
   }
 
   var body: some View {
@@ -28,7 +34,7 @@ struct CommandPaletteView: View {
             .font(.body.weight(.medium))
             .foregroundStyle(.secondary)
 
-          TextField("Search commands...", text: $query)
+          TextField(placeholderText, text: $query)
             .textFieldStyle(.plain)
             .font(.body)
             .focused($searchFocused)
@@ -66,8 +72,7 @@ struct CommandPaletteView: View {
         ScrollView {
           LazyVStack(spacing: 2) {
             if results.isEmpty {
-              Text("No matching commands")
-                .font(.subheadline)
+              CopyText(id: "palette.empty", fallback: "No matching commands", textStyle: .subheadline)
                 .foregroundStyle(.secondary)
                 .padding(.vertical, 24)
             } else {

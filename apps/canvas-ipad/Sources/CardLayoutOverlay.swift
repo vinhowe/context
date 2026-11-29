@@ -1,4 +1,15 @@
 import SwiftUI
+import UIKit
+
+/// Adaptive canvas surface matching Web `--color-surface`:
+/// pure white (`oklch(1 0 0)`) in light mode and elevated charcoal (`oklch(0.205 0 0)`) in dark mode.
+enum CanvasSurfaceColors {
+  static let cardSurface = Color(
+    uiColor: UIColor { traits in
+      traits.userInterfaceStyle == .dark ? UIColor(white: 0.13, alpha: 1.0) : .white
+    }
+  )
+}
 
 struct CanvasLayoutRun: Codable, Equatable, Sendable {
   let x: Double
@@ -82,7 +93,7 @@ struct CardLayoutOverlay: View {
     return ZStack(alignment: .topLeading) {
       if !isLoose {
         RoundedRectangle(cornerRadius: cornerR, style: .continuous)
-          .fill(Color(uiColor: .secondarySystemBackground))
+          .fill(CanvasSurfaceColors.cardSurface)
           .overlay(
             RoundedRectangle(cornerRadius: cornerR, style: .continuous)
               .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)

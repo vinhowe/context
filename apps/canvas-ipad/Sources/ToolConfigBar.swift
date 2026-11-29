@@ -55,8 +55,7 @@ struct ToolConfigBar: View {
             bridge.addColor(draftColor)
             showAddColor = false
           } label: {
-            Text("Add Swatch")
-              .font(.body.weight(.semibold))
+            CopyText(id: "tool.add_color", fallback: "Add color", bold: true)
               .frame(maxWidth: .infinity, minHeight: 36)
               .foregroundStyle(Color(uiColor: .systemBackground))
               .background(Color.primary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -101,8 +100,7 @@ struct ToolConfigBar: View {
     ) {
       VStack(alignment: .leading, spacing: 10) {
         HStack {
-          Text("Pen Size")
-            .font(.subheadline.weight(.semibold))
+          CopyText(id: "tool.pen_size", fallback: "Pen size", textStyle: .subheadline, bold: true)
           Spacer()
           Text(String(format: "%.1f pt", bridge.penPresets[idx]))
             .font(.subheadline.monospacedDigit())
@@ -203,8 +201,7 @@ struct ToolConfigBar: View {
     ) {
       VStack(alignment: .leading, spacing: 10) {
         HStack {
-          Text("Eraser Radius")
-            .font(.subheadline.weight(.semibold))
+          CopyText(id: "tool.eraser_radius", fallback: "Eraser size", textStyle: .subheadline, bold: true)
           Spacer()
           Text("\(Int(bridge.eraserPresets[idx].rounded())) pt")
             .font(.subheadline.monospacedDigit())
