@@ -718,7 +718,7 @@ struct MetalCanvasRepresentable: UIViewRepresentable {
 
   func updateUIView(_ uiView: CanvasMTKView, context: Context) {
     uiView.updateSemanticAccessibility(tree: bridge.semanticTree)
-    let hasModal = window?.rootViewController?.presentedViewController != nil
+    let hasModal = uiView.window?.rootViewController?.presentedViewController != nil
     if !hasModal
       && !bridge.isPaletteOpen
       && bridge.editSession == nil
