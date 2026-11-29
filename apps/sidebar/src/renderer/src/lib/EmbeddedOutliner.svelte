@@ -1,0 +1,112 @@
+<script lang="ts">
+  // Full Outliner mounted inside the Agents window (#agents): shares the same LiveStore and
+  // keyboard model as the sidebar edge strip without taking over window-level shortcuts or chores.
+  import { onMount, tick } from "svelte";
+  import type { Id } from "$shared/model";
+  import { onKeydown } from "./bindings";
+  import Composer from "./Composer.svelte";
+  import { watchDrops } from "./drop";
+  import ModeLine from "./ModeLine.svelte";
+  import Overlays from "./Overlays.svelte";
+  import Pane from "./Pane.svelte";
+  import { panes } from "./panes.svelte";
+  import { connect } from "./signals";
+  import { store } from "./store.svelte";
+  import { focusRoot, ui } from "./ui.svelte";
+  import { switchTo, view } from "./view.svelte";
+  import { sawThread } from "./viewed.svelte";
+
+  const { active, targetThread = null }: { active: boolean; targetThread?: { id: Id; seq: number } | null } = $props();
+
+  ui.inAgents = true;
+  let hostEl: HTMLDivElement | undefined = $state();
+  const multiPane = $derived(panes.list.length > 1);
+  const secret = $derived(active && panes.list.some((p) => p.view.secret));
+
+  onMount(() => {
+    const stopConnect = connect({ apart: true });
+    const stopDrops = hostEl ? watchDrops(hostEl) : undefined;
+    const onWindowBlur = () => {
+      ui.windowFocused = false;
+    };
+    const onWindowFocus = () => {
+      if (active && hostEl?.contains(document.activeElement)) ui.windowFocused = true;
+    };
+    window.addEventListener("blur", onWindowBlur);
+    window.addEventListener("focus", onWindowFocus);
+    return () => {
+      stopConnect();
+      stopDrops?.();
+      window.removeEventListener("blur", onWindowBlur);
+      window.removeEventListener("focus", onWindowFocus);
+      ui.inAgents = false;
+    };
+  });
+
+  $effect(() => {
+    window.sidebar.inPrivate(secret);
+    if (secret) document.documentElement.dataset.private = "";
+    else delete document.documentElement.dataset.private;
+  });
+
+  $effect(() => {
+    if (!active) {
+      ui.windowFocused = false;
+      return;
+    }
+    void tick().then(() => {
+      if (active) focusRoot();
+    });
+  });
+
+  let appliedSeq = 0;
+  $effect(() => {
+    if (!targetThread || !store.ready || targetThread.seq === appliedSeq) return;
+    appliedSeq = targetThread.seq;
+    switchTo(targetThread.id);
+  });
+
+  $effect.pre(() => {
+    if (view.id) sawThread(view.id);
+  });
+
+  function handleKeydown(e: KeyboardEvent): void {
+    if (!active || document.querySelector("[data-modal-dialog]") !== null) return;
+    onKeydown(e);
+  }
+
+  function handleFocusOut(e: FocusEvent): void {
+    if (!hostEl?.contains(e.relatedTarget as Node | null)) ui.windowFocused = false;
+  }
+</script>
+
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div
+  bind:this={hostEl}
+  data-embedded-surface
+  data-outliner-embedded
+  role="region"
+  aria-label="Outliner"
+  tabindex="-1"
+  class="relative flex min-h-0 flex-1 flex-col bg-background text-[13px]/relaxed text-foreground outline-none select-none"
+  onkeydown={handleKeydown}
+  onfocusin={() => {
+    ui.windowFocused = true;
+  }}
+  onfocusout={handleFocusOut}
+>
+  <div
+    bind:this={ui.root}
+    tabindex="-1"
+    class="flex min-h-0 flex-1 flex-col outline-none {multiPane ? 'w-full' : 'mx-auto w-full max-w-3xl px-2'}"
+  >
+    <div class="flex min-h-0 flex-1 {multiPane ? 'flex-row' : 'flex-col'}">
+      {#each panes.list as pane, i (pane)}
+        <Pane {pane} last={i === panes.list.length - 1} horizontal={multiPane} />
+      {/each}
+    </div>
+    <Composer />
+  </div>
+  <ModeLine />
+  <Overlays />
+</div>

@@ -30,11 +30,13 @@
   const {
     targets,
     currentKey,
+    hasOutliner = false,
     onSelectTarget,
     onSelectAction,
   }: {
     targets: readonly SwitchTarget[];
     currentKey: string | null;
+    hasOutliner?: boolean | undefined;
     onSelectTarget: (target: SwitchTarget) => void;
     onSelectAction: (action: QuickActionId) => void;
   } = $props();
@@ -72,6 +74,18 @@
       shortcut: "gv",
       keywords: "verify review queue approve",
     },
+    ...(hasOutliner
+      ? [
+          {
+            kind: "action" as const,
+            key: "action:goOutliner",
+            actionId: "goOutliner" as const,
+            title: plain(copy("agents.switcher.action_outliner")),
+            shortcut: "go",
+            keywords: "outliner notes threads glance today sidebar",
+          },
+        ]
+      : []),
   ]);
 
   const rows = $derived(rankQuickItems({ targets, actions, mruKeys: mruStore.entries, query }));

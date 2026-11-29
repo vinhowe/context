@@ -131,8 +131,12 @@ function onLoadedApart(): void {
   focusRoot();
 }
 
-function onLoaded(): void {
+function onLoaded(apart: boolean): void {
   if (poppedOut) return onLoadedApart();
+  if (apart) {
+    focusRoot();
+    return;
+  }
   keepLeftOver();
   watchReminders();
   if (!store.model.entries.size) openSwitcher({ purpose: "go" });
@@ -140,20 +144,23 @@ function onLoaded(): void {
 }
 
 /** Wire the window to main; the returned function stops the clock and usage's sending. */
-export function connect(): () => void {
+export function connect(opts?: { apart?: boolean }): () => void {
+  const apart = Boolean(opts?.apart);
   const stopUsage = startUsage();
-  window.sidebar.onSummon((t) => void onSummon(t));
-  window.sidebar.onWarm(warmUp);
   window.sidebar.onWritingOpen((ids) => (ui.writing = ids));
-  window.sidebar.onInset((px) => (ui.inset = px));
-  watchDrops();
-  window.sidebar.onCycle(onCycle);
-  window.sidebar.onYielding(onYielding);
-  watchFocus();
-  window.sidebar.onStatus((s) => (ui.status = s));
-  window.sidebar.onCaptured(onCaptured);
-  void window.sidebar.status().then((s) => (ui.status = s));
-  void store.init().then(onLoaded);
+  if (!apart) {
+    window.sidebar.onSummon((t) => void onSummon(t));
+    window.sidebar.onWarm(warmUp);
+    window.sidebar.onInset((px) => (ui.inset = px));
+    watchDrops();
+    window.sidebar.onCycle(onCycle);
+    window.sidebar.onYielding(onYielding);
+    watchFocus();
+    window.sidebar.onStatus((s) => (ui.status = s));
+    window.sidebar.onCaptured(onCaptured);
+    void window.sidebar.status().then((s) => (ui.status = s));
+  }
+  void store.init().then(() => onLoaded(apart));
   const stopClock = startClock();
   return () => {
     stopClock();

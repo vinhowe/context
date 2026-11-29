@@ -58,8 +58,12 @@ describe("parseKeys", () => {
 
 describe("the keymap", () => {
   it.each(ALL_REGION_NAMES)("has no binding in %s that is a prefix of another", (region) => {
-    for (const includeExit of [false, true]) {
-      const bindings = bindingsFor(region, includeExit);
+    for (const [includeExit, includeOutliner] of [
+      [false, false],
+      [true, false],
+      [false, true],
+    ] as const) {
+      const bindings = bindingsFor(region, includeExit, includeOutliner);
       for (const a of bindings) {
         for (const b of bindings) {
           if (a === b) continue;

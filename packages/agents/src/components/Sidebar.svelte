@@ -1,15 +1,10 @@
 <script lang="ts">
-  import ListChecks from "@lucide/svelte/icons/list-checks";
-  import Plus from "@lucide/svelte/icons/plus";
   import { SvelteSet } from "svelte/reactivity";
 
   import { nav } from "../keys/nav.svelte";
   import { reveal } from "../keys/reveal";
-  import { Button } from "../lib/components/ui/button";
-  import { Kbd } from "../lib/components/ui/kbd";
   import { copy } from "../lib/copy";
   import { machineNote } from "../lib/formItems";
-  import { issuesStore } from "../lib/issues.svelte";
   import { layout } from "../lib/layout.svelte";
   import { connectionPhase, machines } from "../lib/machines";
   import { route } from "../lib/route.svelte";
@@ -26,6 +21,7 @@
   import type { ThreadMenuActionId } from "../lib/threadContextMenu";
   import { cn } from "../lib/utils";
   import SidebarHeader from "./SidebarHeader.svelte";
+  import SidebarNavActions from "./SidebarNavActions.svelte";
   import SidebarProject from "./SidebarProject.svelte";
   import Text from "./Text.svelte";
   import ThreadContextMenu from "./ThreadContextMenu.svelte";
@@ -33,9 +29,11 @@
   /** This app's own machine, where an old link without a machine points. */
   const {
     localId,
+    hasOutliner = false,
     onExit,
   }: {
     localId: EnvironmentId | null;
+    hasOutliner?: boolean | undefined;
     onExit?: (() => void) | undefined;
   } = $props();
 
@@ -211,46 +209,13 @@
     data-sidebar
     data-sidebar-overlay={layout.sidebarOverlay ? "" : undefined}
     data-active={active || undefined}
-    onpointerdown={() => nav.focus("sidebar")}
+    onpointerdown={() => {
+      nav.focus("sidebar");
+      nav.leaveEditor();
+    }}
   >
     <SidebarHeader {onExit} />
-    <div class="flex flex-col gap-1.5 p-2">
-      <Button
-        variant={route.current.view === "new" ? "secondary" : "outline"}
-        size="sm"
-        class="w-full justify-between"
-        tabindex={-1}
-        aria-current={route.current.view === "new" ? "page" : undefined}
-        data-action="new-thread"
-        onclick={() => nav.run("newThread", 1)}
-      >
-        <span class="flex items-center gap-1.5"><Plus /><Text text={copy("agents.sidebar.new_thread")} /></span>
-        <Kbd>gn</Kbd>
-      </Button>
-      <Button
-        variant={route.current.view === "issues" ? "secondary" : "ghost"}
-        size="sm"
-        class="w-full justify-between"
-        tabindex={-1}
-        aria-current={route.current.view === "issues" ? "page" : undefined}
-        data-action="go-issues"
-        onclick={() => nav.run("goIssues", 1)}
-      >
-        <span class="flex items-center gap-1.5">
-          <ListChecks />
-          <span><Text text={copy("agents.region.issues")} /></span>
-          {#if issuesStore.verify.length > 0}
-            <span class="rounded bg-amber-500/15 px-1 font-mono text-[0.625rem] text-amber-600 dark:text-amber-400">
-              {issuesStore.verify.length}v
-            </span>
-          {/if}
-          {#if issuesStore.ready.length > 0}
-            <span class="font-mono text-[0.625rem] text-muted-foreground">{issuesStore.ready.length}</span>
-          {/if}
-        </span>
-        <Kbd>gi</Kbd>
-      </Button>
-    </div>
+    <SidebarNavActions {hasOutliner} />
     <div class="min-h-0 flex-1 overflow-y-auto pb-3" bind:this={list}>
       {#each sections as section (section.machine.id)}
         <div data-machine={section.machine.id}>

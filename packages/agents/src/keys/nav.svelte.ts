@@ -282,7 +282,7 @@ export class Nav {
   #global(action: (typeof REGISTERED)[number], count: number) {
     const handler = this.#globals.get(action);
     if (handler) handler(count);
-    else if (action !== "exit") {
+    else if (action !== "exit" && action !== "goOutliner") {
       this.message = copy(action === "stop" ? "agents.nav.nothing_running" : "agents.nav.no_threads");
     }
   }
@@ -337,6 +337,7 @@ const REGISTERED = [
   "threadPrevious",
   "newThread",
   "goIssues",
+  "goOutliner",
   "goVerify",
   "stop",
   "exit",

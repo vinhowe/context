@@ -238,6 +238,7 @@ export type WriteTabTo = { entry: Id } | { step: 1 | -1 } | { index: number };
 /** What to open inside the dedicated Agents window (main/agents-window.ts). */
 export type AgentsOpenTarget =
   | { kind: "focus" }
+  | { kind: "outliner"; threadId?: Id }
   | { kind: "thread"; environmentId: string; threadId: string }
   | { kind: "draft"; entryId: Id; title: string; text: string }
   | {

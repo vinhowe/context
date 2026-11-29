@@ -149,6 +149,7 @@ export const AREAS = {
   },
   Agents: {
     "agents.view": "ga, :agents: toggle the Agents view",
+    "agents.outliner": "go, :outliner: open the Outliner in the Agents window",
     "agents.link": "gA, :agent: open or start an agent session for the selected entry",
     "agents.issues": "gi, :issues: open the live Issues tracker in the Agents window",
     "agents.verify": "gv, :verify: open the Verify queue in the Agents window",

@@ -213,4 +213,18 @@ describe("Nav picker", () => {
     open(); // a picker replacing another cancels the first
     expect(events).toEqual(["pick send hunter2", "cancel", "cancel"]);
   });
+
+  it("dispatches registered goOutliner global action", () => {
+    const nav = new Nav();
+    let opened = 0;
+    const stop = nav.registerGlobal("goOutliner", () => {
+      opened++;
+    });
+    nav.run("goOutliner", 1);
+    expect(opened).toBe(1);
+    stop();
+    nav.run("goOutliner", 1);
+    expect(opened).toBe(1);
+    expect(nav.message).toBeNull();
+  });
 });

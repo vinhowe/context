@@ -1,4 +1,4 @@
-import type { Component } from "svelte";
+import type { Component, Snippet } from "svelte";
 import type { createCopyStore } from "@context/dev-review";
 
 export type CopyStore = ReturnType<typeof createCopyStore>;
@@ -35,6 +35,8 @@ export interface AgentsViewProps {
   initialThread?: AgentThreadRef | null | undefined;
   initialDraft?: AgentDraftSeed | null | undefined;
   initialIssues?: AgentIssuesTarget | null | undefined;
+  initialOutliner?: number | null | undefined;
+  outliner?: Snippet<[{ active: boolean }]> | undefined;
   onCaptureScreenshot?: (() => Promise<{ bytes: Uint8Array; ext: string } | null>) | undefined;
   onThreadCreated?: ((environmentId: string, threadId: string) => void) | undefined;
   onRestartToUpdate?: (() => void) | undefined;

@@ -7,6 +7,7 @@
   import type { BuildInfo } from "$shared/ipc";
   import type { Id } from "$shared/model";
   import { copyStore } from "./copy";
+  import EmbeddedOutliner from "./EmbeddedOutliner.svelte";
   import { createSidebarReviewTransport } from "./review";
   import UpdateBubble from "./UpdateBubble.svelte";
 
@@ -20,9 +21,12 @@
 
   let targetThread = $state<AgentThreadRef | null>(null);
   let targetIssues = $state<AgentIssuesTarget | null>(null);
+  let targetOutlinerSeq = $state<number | null>(null);
+  let targetOutlinerThread = $state<{ id: Id; seq: number } | null>(null);
   let draftFor = $state<{ readonly entryId: Id; readonly title: string; readonly text: string } | null>(null);
   let issuesUrl = $state("");
   let buildInfo = $state<BuildInfo | null>(null);
+  let outlinerNavSeq = 0;
 
   const initialDraft = $derived<AgentDraftSeed | null>(
     draftFor ? { text: draftFor.text, entryTitle: draftFor.title } : null,
@@ -68,18 +72,28 @@
       if (target.kind === "thread") {
         draftFor = null;
         targetIssues = null;
+        targetOutlinerSeq = null;
         targetThread = { environmentId: target.environmentId, threadId: target.threadId };
       } else if (target.kind === "draft") {
         targetThread = null;
         targetIssues = null;
+        targetOutlinerSeq = null;
         draftFor = { entryId: target.entryId, title: target.title, text: target.text };
       } else if (target.kind === "issues") {
         targetThread = null;
         draftFor = null;
+        targetOutlinerSeq = null;
         targetIssues = {
           ...(target.tab ? { tab: target.tab } : {}),
           ...(target.issueId ? { issueId: target.issueId } : {}),
         };
+      } else if (target.kind === "outliner") {
+        targetThread = null;
+        draftFor = null;
+        targetIssues = null;
+        const seq = ++outlinerNavSeq;
+        targetOutlinerSeq = seq;
+        if (target.threadId) targetOutlinerThread = { id: target.threadId, seq };
       }
     });
     window.sidebar.agentsReady();
@@ -96,12 +110,17 @@
     initialThread={targetThread}
     {initialDraft}
     initialIssues={targetIssues}
+    initialOutliner={targetOutlinerSeq}
     onCaptureScreenshot={() => window.sidebar.reviewCapture()}
     onThreadCreated={handleThreadCreated}
     onRestartToUpdate={() => window.sidebar.restartToUpdate()}
     fetchLinkTitle={(url) => window.sidebar.linkTitle(url)}
     fetchLinkIcon={(url) => window.sidebar.linkIcon(url)}
-  />
+  >
+    {#snippet outliner({ active })}
+      <EmbeddedOutliner {active} targetThread={targetOutlinerThread} />
+    {/snippet}
+  </AgentsView>
   <UpdateBubble bottom={98} right={16} />
   <DevOverlay app="agents" transport={reviewTransport} anchor="bottom-right" offset={{ x: 16, y: 56 }} />
 </div>

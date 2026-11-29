@@ -3,10 +3,17 @@ import { titleOf } from "$shared/model";
 import { copyPlain } from "./copy";
 import { outline } from "./selection.svelte";
 import { store } from "./store.svelte";
-import { flash } from "./ui.svelte";
+import { flash, ui } from "./ui.svelte";
+import { view } from "./view.svelte";
 
 export function openAgents(): void {
   window.sidebar.openAgents({ kind: "focus" });
+}
+
+export function openOutliner(): void {
+  if (ui.inAgents) return;
+  const threadId = view.current?.id;
+  window.sidebar.openAgents({ kind: "outliner", ...(threadId ? { threadId } : {}) });
 }
 
 export function openIssues(issueId?: string): void {

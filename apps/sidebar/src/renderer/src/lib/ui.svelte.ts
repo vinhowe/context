@@ -72,6 +72,8 @@ class Ui {
   /** A pane of Context's side panel (packages/context), not the sidebar: no window of its own to
    *  summon, dock or float, held in one place, and no time lines in the log. */
   bare = false;
+  /** Mounted inside the Agents window (#agents): full outliner without edge-strip window controls. */
+  inAgents = false;
   overlay = $state<Overlay | null>(null);
   editing = $state<Editing | null>(null);
   /** The open in-place editor (an entry, or the thread's notes), so it can be saved from outside. */

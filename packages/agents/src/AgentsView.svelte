@@ -3,22 +3,15 @@
   import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
   import { untrack } from "svelte";
 
-  import Help from "./components/Help.svelte";
-  import IssuesView from "./components/IssuesView.svelte";
-  import MainTopbar from "./components/MainTopbar.svelte";
-  import MruSwitcher from "./components/MruSwitcher.svelte";
-  import NewThread from "./components/NewThread.svelte";
-  import Picker from "./components/Picker.svelte";
-  import QuickSwitcher from "./components/QuickSwitcher.svelte";
+  import AgentsMain from "./components/AgentsMain.svelte";
+  import AgentsOverlays from "./components/AgentsOverlays.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import StatusLine from "./components/StatusLine.svelte";
-  import Text from "./components/Text.svelte";
-  import Thread from "./components/Thread.svelte";
   import { startKeyboard } from "./keys/keyboard";
   import { nav } from "./keys/nav.svelte";
-  import { copy, useCopyStore, type CopyStore } from "./lib/copy";
+  import { useCopyStore } from "./lib/copy";
   import { seedDefaultSshPeers } from "./lib/defaultPeers";
-  import { formatIssueDraft, issuesStore, type BuildInfo, type Issue, type IssueThreadRef } from "./lib/issues.svelte";
+  import { formatIssueDraft, issuesStore, type Issue, type IssueThreadRef } from "./lib/issues.svelte";
   import { mainRegionForView } from "./lib/layout";
   import { layout, observeLayoutSizes, startLayoutKeys } from "./lib/layout.svelte";
   import { setLinkMeta } from "./lib/linkMeta";
@@ -36,7 +29,7 @@
   } from "./lib/switcher";
   import { startSwitcherKeys } from "./lib/switcherKeys";
   import { shellView } from "./lib/t3";
-  import type { AgentDraftSeed, AgentIssuesTarget, AgentThreadRef } from "./lib/types";
+  import type { AgentDraftSeed, AgentsViewProps } from "./lib/types";
   import { cn } from "./lib/utils";
 
   const {
@@ -49,29 +42,15 @@
     initialThread = null,
     initialDraft = null,
     initialIssues = null,
+    initialOutliner = null,
+    outliner,
     onCaptureScreenshot,
     onThreadCreated,
     onRestartToUpdate,
     onExit,
     fetchLinkTitle,
     fetchLinkIcon,
-  }: {
-    embedded?: boolean | undefined;
-    copyStore?: CopyStore | undefined;
-    defaultSshPeers?: readonly string[] | undefined;
-    issuesUrl?: string | undefined;
-    buildCommit?: string | undefined;
-    buildInfo?: BuildInfo | null | undefined;
-    initialThread?: AgentThreadRef | null | undefined;
-    initialDraft?: AgentDraftSeed | null | undefined;
-    initialIssues?: AgentIssuesTarget | null | undefined;
-    onCaptureScreenshot?: (() => Promise<{ bytes: Uint8Array; ext: string } | null>) | undefined;
-    onThreadCreated?: ((environmentId: EnvironmentId, threadId: ThreadId) => void) | undefined;
-    onRestartToUpdate?: (() => void) | undefined;
-    onExit?: (() => void) | undefined;
-    fetchLinkTitle?: ((url: string) => Promise<string | null>) | undefined;
-    fetchLinkIcon?: ((url: string) => Promise<string | null>) | undefined;
-  } = $props();
+  }: AgentsViewProps = $props();
 
   untrack(() => {
     setCopyStore(useCopyStore(externalCopyStore));
@@ -81,6 +60,9 @@
 
   const id = $derived(environmentId());
   const knownMachines = $derived(machines());
+  const hasOutliner = $derived(outliner !== undefined);
+  const outlinerActive = $derived(hasOutliner && route.current.view === "outliner");
+  let outlinerMounted = $state(false);
   const currentSwitchKey = $derived(routeSwitchKey(route.current, id));
   const switchTargets = $derived.by<SwitchTarget[]>(() => {
     const shells = new Map(knownMachines.map((machine) => [machine.id, shellView(machine.id)]));
@@ -142,6 +124,7 @@
     const issues = initialIssues;
     const thread = initialThread;
     const draft = initialDraft;
+    const openOutliner = initialOutliner;
     untrack(() => {
       if (issues) {
         spawningIssue = null;
@@ -149,17 +132,30 @@
         const defaultTab = issues.tab ?? (issuesStore.verify.length > 0 ? "verify" : "ready");
         route.openIssues(defaultTab, issues.issueId);
         nav.focus("issues");
+        nav.leaveEditor();
       } else if (thread) {
         spawningIssue = null;
         draftSeed = null;
         route.openThread(thread.environmentId, thread.threadId);
+        nav.leaveEditor();
       } else if (draft) {
         spawningIssue = null;
         draftSeed = draft;
         route.openNew();
         nav.focus("form");
+        nav.leaveEditor();
+      } else if (openOutliner && outliner) {
+        spawningIssue = null;
+        draftSeed = null;
+        layout.closeDrawer();
+        route.openOutliner();
       }
     });
+  });
+
+  $effect(() => {
+    if (outlinerActive) outlinerMounted = true;
+    else if (document.activeElement?.closest("[data-embedded-surface]")) nav.leaveEditor();
   });
 
   function handleSpawnIssue(issue: Issue): void {
@@ -261,6 +257,14 @@
       nav.focus("issues");
     }),
   );
+  $effect(() =>
+    outliner
+      ? nav.registerGlobal("goOutliner", () => {
+          layout.closeDrawer();
+          route.openOutliner();
+        })
+      : undefined,
+  );
   $effect(() => (onExit ? nav.registerGlobal("exit", () => onExit()) : undefined));
 </script>
 
@@ -277,48 +281,30 @@
   data-sidebar-collapsed={layout.sidebarDocked ? undefined : ""}
   bind:this={root}
 >
-  <Sidebar localId={id} {onExit} />
+  <Sidebar localId={id} {hasOutliner} {onExit} />
   <main class="@container flex min-h-0 min-w-0 flex-col" bind:this={mainEl}>
-    {#if route.current.view === "issues"}
-      <IssuesView
-        tab={route.current.tab}
-        initialIssueId={route.current.issueId}
-        onSpawn={handleSpawnIssue}
-        onOpenThread={handleOpenIssueThread}
-        onCapture={onCaptureScreenshot}
-        {onRestartToUpdate}
-      />
-    {:else if id === null}
-      {#if layout.mainHasLeadingChrome}<MainTopbar />{/if}
-      <p class="grid flex-1 place-items-center text-muted-foreground">
-        <Text text={copy("agents.app.looking")} />
-      </p>
-    {:else if route.current.view === "thread" && threadMachine !== null}
-      {#if threadMachineKnown}
-        {#key `${threadMachine}/${route.current.threadId}`}
-          <Thread environmentId={threadMachine} threadId={route.current.threadId} />
-        {/key}
-      {:else}
-        {#if layout.mainHasLeadingChrome}<MainTopbar />{/if}
-        <p class="grid flex-1 place-items-center text-muted-foreground">
-          <Text text={copy(gaveUp ? "agents.app.machine_gone" : "agents.app.machine_waiting")} />
-        </p>
-      {/if}
-    {:else}
-      <NewThread localId={id} initialDraft={activeDraft} onThreadCreated={handleThreadCreated} />
-    {/if}
+    <AgentsMain
+      {id}
+      {outliner}
+      {outlinerMounted}
+      {outlinerActive}
+      {threadMachine}
+      {threadMachineKnown}
+      {gaveUp}
+      {activeDraft}
+      onSpawnIssue={handleSpawnIssue}
+      onOpenIssueThread={handleOpenIssueThread}
+      onThreadCreated={handleThreadCreated}
+      {onCaptureScreenshot}
+      {onRestartToUpdate}
+    />
   </main>
-  <StatusLine />
+  {#if !outlinerActive}<StatusLine />{/if}
 </div>
-{#if nav.help}<Help />{/if}
-{#if nav.picker}<Picker picker={nav.picker} />{/if}
-{#if mruStore.mode === "quick"}
-  <QuickSwitcher
-    targets={switchTargets}
-    currentKey={currentSwitchKey}
-    onSelectTarget={handleSwitchTarget}
-    onSelectAction={handleQuickAction}
-  />
-{:else if mruStore.mode === "mru"}
-  <MruSwitcher currentKey={currentSwitchKey} onCommit={handleSwitchTarget} />
-{/if}
+<AgentsOverlays
+  targets={switchTargets}
+  currentKey={currentSwitchKey}
+  {hasOutliner}
+  onSelectTarget={handleSwitchTarget}
+  onSelectAction={handleQuickAction}
+/>

@@ -881,6 +881,10 @@ template = "Jump to issue or view"
 status = "approved"
 template = "Go to issues"
 
+[entries."agents.keys.goOutliner"]
+status = "draft"
+template = "Go to outliner"
+
 [entries."agents.keys.goVerify"]
 status = "draft"
 template = "Go to verify queue"
@@ -1020,6 +1024,10 @@ template = "Threads"
 [entries."agents.region.issues"]
 status = "approved"
 template = "Issues"
+
+[entries."agents.region.outliner"]
+status = "draft"
+template = "Outliner"
 
 [entries."agents.region.transcript"]
 status = "approved"
@@ -2547,6 +2555,10 @@ template = "New thread"
 [entries."agents.switcher.action_issues"]
 status = "approved"
 template = "Issues"
+
+[entries."agents.switcher.action_outliner"]
+status = "draft"
+template = "Outliner"
 
 [entries."agents.switcher.action_verify"]
 status = "draft"

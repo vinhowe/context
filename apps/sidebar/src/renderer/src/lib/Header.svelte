@@ -136,7 +136,7 @@
         {bufferName(view.span, view.date)}
       </h1>
     {/if}
-    {#if !ui.bare && pane === panes.list[0]}
+    {#if !ui.bare && !ui.inAgents && pane === panes.list[0]}
       <button
         type="button"
         class="ml-auto shrink-0 rounded-sm p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"

@@ -126,14 +126,16 @@
       </span>
     {/if}
     {#if !saying && !ui.bare}
-      <button
-        class="hover:text-foreground"
-        title={copyPlain("sidebar.mode.dock_title")}
-        use:tally={"window.dock"}
-        onclick={() => void setLayout({ pinned: !ui.status?.pinned })}
-      >
-        <Copy id="sidebar.mode.dock" variant={ui.status?.pinned ? "docked" : "floating"} />
-      </button>
+      {#if !ui.inAgents}
+        <button
+          class="hover:text-foreground"
+          title={copyPlain("sidebar.mode.dock_title")}
+          use:tally={"window.dock"}
+          onclick={() => void setLayout({ pinned: !ui.status?.pinned })}
+        >
+          <Copy id="sidebar.mode.dock" variant={ui.status?.pinned ? "docked" : "floating"} />
+        </button>
+      {/if}
       <button title={copyPlain("sidebar.mode.help_title")} use:tally={"help"} onclick={toggleHelp}>
         <Keys keys="?" class="cursor-pointer hover:bg-accent" />
       </button>

@@ -20,6 +20,7 @@ export type GlobalAction =
   | "regionPrevious"
   | "goRequests"
   | "goIssues"
+  | "goOutliner"
   | "goVerify"
   | "insert"
   | "newThread"
@@ -167,8 +168,12 @@ export const BINDINGS: readonly Binding[] = [
 /** Extra global bindings active only when embedded inside a host app (when `onExit` is registered). */
 export const EMBEDDED_BINDINGS: readonly Binding[] = [...bind("go", "exit", "global")];
 
-export function bindingsFor(region: Region, includeExit = false): readonly Binding[] {
-  const all = includeExit ? [...BINDINGS, ...EMBEDDED_BINDINGS] : BINDINGS;
+/** Extra global bindings active when the host provides an embedded Outliner view (`outliner` snippet). */
+export const OUTLINER_BINDINGS: readonly Binding[] = [...bind("go", "goOutliner", "global")];
+
+export function bindingsFor(region: Region, includeExit = false, includeOutliner = false): readonly Binding[] {
+  const extra = includeExit ? EMBEDDED_BINDINGS : includeOutliner ? OUTLINER_BINDINGS : [];
+  const all = extra.length > 0 ? [...BINDINGS, ...extra] : BINDINGS;
   return all.filter((binding) => binding.scope === "global" || binding.scope.includes(region));
 }
 

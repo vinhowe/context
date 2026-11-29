@@ -8,6 +8,7 @@ import { ISSUE_TABS, type IssueTab } from "./issues.svelte";
  */
 export type Route =
   | { readonly view: "new" }
+  | { readonly view: "outliner" }
   | { readonly view: "issues"; readonly tab: IssueTab; readonly issueId?: string | undefined }
   | {
       readonly view: "thread";
@@ -21,6 +22,7 @@ function isIssueTab(value: string | undefined): value is IssueTab {
 }
 
 function parseRoute(hash: string): Route {
+  if (hash === "#outliner") return { view: "outliner" };
   const issuesMatch = /^#issues(?:\/([^/]+))?(?:\/([^/]+))?$/.exec(hash);
   if (issuesMatch) {
     const [, first, second] = issuesMatch;
@@ -46,6 +48,7 @@ function nonEmptyString(value: unknown): string | undefined {
 
 function parseSavedRoute(parsed: Record<string, unknown>): Route | null {
   if (parsed.view === "new") return { view: "new" };
+  if (parsed.view === "outliner") return { view: "outliner" };
   if (parsed.view === "issues") {
     const rawTab = nonEmptyString(parsed.tab);
     const tab: IssueTab = isIssueTab(rawTab) ? rawTab : "ready";
@@ -126,6 +129,13 @@ export const route = {
     if (current.view !== "issues" || current.issueId === issueId) return;
     current = { view: "issues", tab: current.tab, ...(issueId ? { issueId } : {}) };
     saveRoute(current);
+  },
+  openOutliner() {
+    current = { view: "outliner" };
+    saveRoute(current);
+    if (hashRouting && typeof window !== "undefined") {
+      window.location.hash = "outliner";
+    }
   },
   openNew() {
     current = { view: "new" };

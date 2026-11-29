@@ -35,10 +35,17 @@ function onDrop(e: DragEvent): void {
   window.sidebar.takeKeyboard();
 }
 
-export function watchDrops(): void {
-  window.addEventListener("dragover", (e) => {
-    e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
-  });
-  window.addEventListener("drop", onDrop);
+export function watchDrops(target: EventTarget = window): () => void {
+  const onDragOver = (e: Event) => {
+    const de = e as DragEvent;
+    de.preventDefault();
+    if (de.dataTransfer) de.dataTransfer.dropEffect = "copy";
+  };
+  const onDropEvent = (e: Event) => onDrop(e as DragEvent);
+  target.addEventListener("dragover", onDragOver);
+  target.addEventListener("drop", onDropEvent);
+  return () => {
+    target.removeEventListener("dragover", onDragOver);
+    target.removeEventListener("drop", onDropEvent);
+  };
 }

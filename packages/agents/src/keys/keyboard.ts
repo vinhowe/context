@@ -10,8 +10,8 @@ import { keyName } from "./notation";
 import { claims, EMPTY, step } from "./sequence";
 
 const EDITOR_SELECTOR = ".cm-editor";
-/** Where keys and focus belong to something else: an editor, modal form, inputs, or an open dev-review drawer/popover. */
-const ELSEWHERE = `${EDITOR_SELECTOR}, [data-dev-overlay]:not([data-dev-pill]), [data-form-dialog], [data-modal-dialog], input, textarea, select, [contenteditable="true"]`;
+/** Where keys and focus belong to something else: an editor, embedded surface (outliner), modal form, inputs, or an open dev-review drawer/popover. */
+const ELSEWHERE = `${EDITOR_SELECTOR}, [data-embedded-surface], [data-dev-overlay]:not([data-dev-pill]), [data-form-dialog], [data-modal-dialog], input, textarea, select, [contenteditable="true"]`;
 
 const PICKER_CTRL_KEYS = new Set(["<C-n>", "<C-p>", "<C-j>", "<C-k>", "<C-u>", "<C-c>"]);
 
@@ -51,7 +51,8 @@ function handleKey(event: KeyboardEvent) {
     pickerKey(event, name);
     return;
   }
-  const bindings = nav.region === null ? [] : bindingsFor(nav.region, nav.hasGlobal("exit"));
+  const bindings =
+    nav.region === null ? [] : bindingsFor(nav.region, nav.hasGlobal("exit"), nav.hasGlobal("goOutliner"));
   if (browserKeeps(name, bindings) || copies(name)) return;
   // When nothing in vim nav needs cancelling, let view-level Escape handlers (drawer, compact detail) run.
   if (isIdleEscape(name)) {

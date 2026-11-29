@@ -1,4 +1,7 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { Snippet } from "svelte";
+import type { CopyStore } from "./copy";
+import type { BuildInfo } from "./issues.svelte";
 
 export interface AgentThreadRef {
   readonly environmentId: EnvironmentId;
@@ -13,4 +16,24 @@ export interface AgentDraftSeed {
 export interface AgentIssuesTarget {
   readonly tab?: "verify" | "ready" | "active" | "blocked" | "later" | "copy" | "all" | undefined;
   readonly issueId?: string | undefined;
+}
+
+export interface AgentsViewProps {
+  embedded?: boolean | undefined;
+  copyStore?: CopyStore | undefined;
+  defaultSshPeers?: readonly string[] | undefined;
+  issuesUrl?: string | undefined;
+  buildCommit?: string | undefined;
+  buildInfo?: BuildInfo | null | undefined;
+  initialThread?: AgentThreadRef | null | undefined;
+  initialDraft?: AgentDraftSeed | null | undefined;
+  initialIssues?: AgentIssuesTarget | null | undefined;
+  initialOutliner?: number | null | undefined;
+  outliner?: Snippet<[{ active: boolean }]> | undefined;
+  onCaptureScreenshot?: (() => Promise<{ bytes: Uint8Array; ext: string } | null>) | undefined;
+  onThreadCreated?: ((environmentId: EnvironmentId, threadId: ThreadId) => void) | undefined;
+  onRestartToUpdate?: (() => void) | undefined;
+  onExit?: (() => void) | undefined;
+  fetchLinkTitle?: ((url: string) => Promise<string | null>) | undefined;
+  fetchLinkIcon?: ((url: string) => Promise<string | null>) | undefined;
 }
