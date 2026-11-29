@@ -1,0 +1,259 @@
+#!/usr/bin/env bash
+# Deterministic headless iPad Simulator screenshot capture on photon (Mac).
+# STRICTLY HEADLESS: uses `xcrun simctl` only — NEVER opens Simulator.app GUI,
+# and always shuts the simulator down cleanly via an EXIT/INT/TERM trap.
+#
+# Usage:
+#   scripts/shot-ipad.sh [options] <out.png>
+#
+# Options:
+#   --scene <name>        default | empty | peers | selection | palette | review (default: default)
+#   --query <text>        prefill Command Palette search query (used with --scene palette)
+#   --appearance <mode>   light | dark (default: light)
+#   --dock <edge>         bottom | top | left | right (overrides canvas.toolbarDockEdge)
+#   --skip-build          reuse existing Debug-Dev Simulator build on photon
+#   --device <udid>       explicit iPad simulator UDID on photon
+#   -h, --help            show this help message
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+REMOTE_DIR="dev/canvas-ipad-build"
+BUNDLE_ID="dev.vin.canvas.dev"
+PREFERRED_UDID="00000000-0000-0000-0000-000000000000"
+
+SCENE="default"
+QUERY=""
+APPEARANCE="light"
+DOCK=""
+SKIP_BUILD=0
+DEVICE_UDID=""
+OUT_PATH=""
+
+usage() {
+  sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --scene)
+      [[ $# -ge 2 ]] || { echo "[shot-ipad] Missing value for --scene" >&2; exit 2; }
+      SCENE="$2"
+      shift 2
+      ;;
+    --query)
+      [[ $# -ge 2 ]] || { echo "[shot-ipad] Missing value for --query" >&2; exit 2; }
+      QUERY="$2"
+      shift 2
+      ;;
+    --appearance)
+      [[ $# -ge 2 ]] || { echo "[shot-ipad] Missing value for --appearance" >&2; exit 2; }
+      APPEARANCE="$2"
+      shift 2
+      ;;
+    --dock)
+      [[ $# -ge 2 ]] || { echo "[shot-ipad] Missing value for --dock" >&2; exit 2; }
+      DOCK="$2"
+      shift 2
+      ;;
+    --skip-build)
+      SKIP_BUILD=1
+      shift
+      ;;
+    --device)
+      [[ $# -ge 2 ]] || { echo "[shot-ipad] Missing value for --device" >&2; exit 2; }
+      DEVICE_UDID="$2"
+      shift 2
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    -*)
+      echo "[shot-ipad] Unknown option: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+    *)
+      if [[ -n "$OUT_PATH" ]]; then
+        echo "[shot-ipad] Unexpected extra positional argument: $1" >&2
+        exit 2
+      fi
+      OUT_PATH="$1"
+      shift
+      ;;
+  esac
+done
+
+if [[ -z "$OUT_PATH" ]]; then
+  echo "[shot-ipad] Missing required output path <out.png>" >&2
+  usage >&2
+  exit 2
+fi
+
+case "$SCENE" in
+  default|empty|peers|selection|palette|review) ;;
+  *)
+    echo "[shot-ipad] Invalid --scene '$SCENE' (expected: default|empty|peers|selection|palette|review)" >&2
+    exit 2
+    ;;
+esac
+
+case "$APPEARANCE" in
+  light|dark) ;;
+  *)
+    echo "[shot-ipad] Invalid --appearance '$APPEARANCE' (expected: light|dark)" >&2
+    exit 2
+    ;;
+esac
+
+if [[ -n "$DOCK" ]]; then
+  case "$DOCK" in
+    bottom|top|left|right) ;;
+    *)
+      echo "[shot-ipad] Invalid --dock '$DOCK' (expected: bottom|top|left|right)" >&2
+      exit 2
+      ;;
+  esac
+fi
+
+if [[ "$SKIP_BUILD" -eq 0 ]]; then
+  echo "[shot-ipad] Building Canvas-Dev for iPad Simulator..."
+  bash "${REPO_ROOT}/scripts/build-ipad.sh" sim
+fi
+
+mkdir -p "$(dirname "$OUT_PATH")"
+REMOTE_PNG="/tmp/canvas-ipad-shot-$$-$(date +%s).png"
+
+cleanup_local() {
+  ssh -o BatchMode=yes photon "rm -f '${REMOTE_PNG}'" 2>/dev/null || true
+}
+trap cleanup_local EXIT
+
+echo "[shot-ipad] Capturing headless iPad screenshot (scene=${SCENE}, appearance=${APPEARANCE}${DOCK:+, dock=${DOCK}}${QUERY:+, query=${QUERY}})..."
+
+q() { printf '%q' "$1"; }
+
+ssh -o BatchMode=yes photon "bash -s -- $(q "$REMOTE_DIR") $(q "$BUNDLE_ID") $(q "$PREFERRED_UDID") $(q "$DEVICE_UDID") $(q "$SCENE") $(q "$QUERY") $(q "$APPEARANCE") $(q "$DOCK") $(q "$REMOTE_PNG")" <<'REMOTE_EOF'
+set -euo pipefail
+
+REMOTE_DIR="$1"
+BUNDLE_ID="$2"
+PREFERRED_UDID="$3"
+REQUESTED_UDID="$4"
+SCENE="$5"
+QUERY="$6"
+APPEARANCE="$7"
+DOCK="$8"
+REMOTE_PNG="$9"
+
+APP_PATH="$HOME/${REMOTE_DIR}/apps/canvas-ipad/Build/DerivedData/Build/Products/Debug-Dev-iphonesimulator/Canvas Dev.app"
+UDID=""
+
+cleanup_remote() {
+  local code=$?
+  if [[ -n "${UDID:-}" ]]; then
+    xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
+    xcrun simctl shutdown "$UDID" 2>/dev/null || true
+  fi
+  if [[ "$code" -ne 0 && -n "${REMOTE_PNG:-}" ]]; then
+    rm -f "$REMOTE_PNG" 2>/dev/null || true
+  fi
+}
+trap cleanup_remote EXIT INT TERM HUP
+
+if [[ ! -d "$APP_PATH" ]]; then
+  echo "[shot-ipad] ERROR: Simulator app not found at $APP_PATH" >&2
+  echo "[shot-ipad] Run without --skip-build (or run scripts/build-ipad.sh sim) first." >&2
+  exit 1
+fi
+
+if [[ -n "$REQUESTED_UDID" ]]; then
+  UDID="$REQUESTED_UDID"
+else
+  UDID="$(
+    xcrun simctl list devices available -j | python3 -c '
+import json, sys
+preferred = sys.argv[1]
+data = json.load(sys.stdin)
+devices = [
+    dev
+    for runtime, devs in data.get("devices", {}).items()
+    if "iOS" in runtime
+    for dev in devs
+    if dev.get("isAvailable", True)
+]
+for dev in devices:
+    if dev.get("udid") == preferred:
+        print(dev["udid"])
+        sys.exit(0)
+for pattern in ("iPad Pro 11-inch (M4)", "iPad Pro", "iPad"):
+    for dev in devices:
+        if pattern in dev.get("name", ""):
+            print(dev["udid"])
+            sys.exit(0)
+sys.exit(1)
+' "$PREFERRED_UDID"
+  )" || {
+    echo "[shot-ipad] ERROR: No available iPad Simulator found on photon." >&2
+    exit 1
+  }
+fi
+
+DEVICE_INFO="$(
+  xcrun simctl list devices -j | python3 -c '
+import json, sys
+uid = sys.argv[1]
+data = json.load(sys.stdin)
+for devs in data.get("devices", {}).values():
+    for dev in devs:
+        if dev.get("udid") == uid:
+            print(dev.get("state", "") + "\t" + dev.get("name", ""))
+            sys.exit(0)
+sys.exit(1)
+' "$UDID"
+)" || {
+  echo "[shot-ipad] ERROR: Simulator UDID not found on photon: $UDID" >&2
+  exit 1
+}
+
+DEVICE_STATE="${DEVICE_INFO%%$'\t'*}"
+DEVICE_NAME="${DEVICE_INFO#*$'\t'}"
+
+echo "[shot-ipad] Booting headless simulator (audio/media daemons disabled): ${DEVICE_NAME} (${UDID})..."
+if [[ "$DEVICE_STATE" != "Booted" ]]; then
+  # Disable CoreAudio/telephony/media LaunchDaemons so headless Simulator boots never disrupt
+  # Mac system audio or AirPods on photon.
+  xcrun simctl boot "$UDID" \
+    --disabledJob=com.apple.audio.systemsoundserver-simd \
+    --disabledJob=com.apple.telephonyutilities.callservicesd \
+    --disabledJob=com.apple.avconferenced \
+    --disabledJob=com.apple.mediaremoted
+fi
+xcrun simctl bootstatus "$UDID" -b >/dev/null
+
+xcrun simctl ui "$UDID" appearance "$APPEARANCE"
+xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
+xcrun simctl install "$UDID" "$APP_PATH"
+
+LAUNCH_ARGS=(-shot-scene "$SCENE" -shot-offline)
+if [[ -n "$QUERY" ]]; then
+  LAUNCH_ARGS+=(-shot-query "$QUERY")
+fi
+if [[ -n "$DOCK" ]]; then
+  LAUNCH_ARGS+=(-shot-dock "$DOCK")
+fi
+
+xcrun simctl launch "$UDID" "$BUNDLE_ID" "${LAUNCH_ARGS[@]}" >/dev/null
+
+# Allow Metal, SwiftUI overlays, and bundled fonts to settle on the first rendered frames.
+sleep 1.6
+
+xcrun simctl io "$UDID" screenshot --type=png "$REMOTE_PNG" >/dev/null
+echo "[shot-ipad] Captured screenshot; shutting down simulator..."
+REMOTE_EOF
+
+scp -o BatchMode=yes -q "photon:${REMOTE_PNG}" "$OUT_PATH"
+ssh -o BatchMode=yes photon "rm -f '${REMOTE_PNG}'" 2>/dev/null || true
+
+BYTES="$(wc -c < "$OUT_PATH" | tr -d ' ')"
+echo "[shot-ipad] Saved ${OUT_PATH} (${BYTES} bytes)"

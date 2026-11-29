@@ -4,11 +4,19 @@ import SwiftUI
 @main
 struct CanvasIPadApp: App {
   @Environment(\.scenePhase) private var scenePhase
-  @State private var bridge = CanvasEngineBridge(boardId: "home")
+  @State private var bridge: CanvasEngineBridge
   @State private var review = ReviewStore()
 
   init() {
     CanvasFonts.registerAll()
+    #if DEBUG
+      DebugShotScenario.applyDefaultsIfRequested()
+      _bridge = State(
+        initialValue: CanvasEngineBridge(boardId: "home", enableSync: !DebugShotScenario.shouldDisableSync)
+      )
+    #else
+      _bridge = State(initialValue: CanvasEngineBridge(boardId: "home"))
+    #endif
   }
 
   var body: some Scene {
@@ -110,13 +118,24 @@ struct CanvasIPadApp: App {
             VideoRecordingOverlayView()
           }
         }
+        .task(id: geo.size) {
+          #if DEBUG
+            DebugShotScenario.applyIfRequested(bridge: bridge, review: review, viewport: geo.size)
+          #endif
+        }
       }
       .environment(review)
       .task {
+        #if DEBUG
+          guard !DebugShotScenario.shouldDisableSync else { return }
+        #endif
         await review.sync()
       }
       .onChange(of: scenePhase) { _, phase in
         if phase == .active {
+          #if DEBUG
+            guard !DebugShotScenario.shouldDisableSync else { return }
+          #endif
           Task { await review.sync() }
         } else {
           bridge.clearPresence()

@@ -180,7 +180,7 @@ final class CanvasEngineBridge {
   var rustPrepMs: Double = 0.0
   var isIdle: Bool = false
 
-  init(boardId: String = "home") {
+  init(boardId: String = "home", enableSync: Bool = true) {
     self.boardId = boardId
     handle = boardId.withCString { canvas_create($0) }
     hydratePrefsFromRust()
@@ -195,11 +195,13 @@ final class CanvasEngineBridge {
         Task { @MainActor in self?.hasHardwareKeyboard = GCKeyboard.coalesced != nil }
       }
     )
-    let client = CanvasSyncClient(bridge: self)
-    syncClient = client
-    client.start()
-    Task { [weak self] in
-      await self?.loadRemotePrefs()
+    if enableSync {
+      let client = CanvasSyncClient(bridge: self)
+      syncClient = client
+      client.start()
+      Task { [weak self] in
+        await self?.loadRemotePrefs()
+      }
     }
   }
 
