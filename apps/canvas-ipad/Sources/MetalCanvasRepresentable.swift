@@ -143,36 +143,42 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     return UITargetedPreview(view: contextMenuAnchor, parameters: params)
   }
 
-  func editMenuInteraction(
+  nonisolated func editMenuInteraction(
     _ interaction: UIEditMenuInteraction,
     menuFor configuration: UIEditMenuConfiguration,
     suggestedActions: [UIMenuElement]
   ) -> UIMenu? {
-    guard !pendingEditMenuActions.isEmpty else { return nil }
-    return makeContextMenu(from: pendingEditMenuActions)
+    MainActor.assumeIsolated {
+      guard !pendingEditMenuActions.isEmpty else { return nil }
+      return makeContextMenu(from: pendingEditMenuActions)
+    }
   }
 
-  func editMenuInteraction(
+  nonisolated func editMenuInteraction(
     _ interaction: UIEditMenuInteraction,
     targetRectFor configuration: UIEditMenuConfiguration
   ) -> CGRect {
-    CGRect(
-      x: pendingEditMenuPoint.x - 12,
-      y: pendingEditMenuPoint.y - 12,
-      width: 24,
-      height: 24
-    )
+    MainActor.assumeIsolated {
+      CGRect(
+        x: pendingEditMenuPoint.x - 12,
+        y: pendingEditMenuPoint.y - 12,
+        width: 24,
+        height: 24
+      )
+    }
   }
 
-  func editMenuInteraction(
+  nonisolated func editMenuInteraction(
     _ interaction: UIEditMenuInteraction,
     willDismissMenuFor configuration: UIEditMenuConfiguration,
     animator: any UIEditMenuInteractionAnimating
   ) {
-    if let dismissedId = configuration.identifier as? String, dismissedId == activeEditMenuId {
-      activeEditMenuId = nil
-      touchEditMenuPresented = false
-      pendingEditMenuActions = []
+    MainActor.assumeIsolated {
+      if let dismissedId = configuration.identifier as? String, dismissedId == activeEditMenuId {
+        activeEditMenuId = nil
+        touchEditMenuPresented = false
+        pendingEditMenuActions = []
+      }
     }
   }
 
