@@ -2072,4 +2072,91 @@ mod tests {
         let reopened = engine.begin_editing_at(Vec2::new(cx, cy)).unwrap();
         assert_eq!(reopened.text, "");
     }
+
+    #[test]
+    fn loose_text_selection_bounds_hug_text_across_edit_shrink_and_resize() {
+        use canvas_sync::Utf16Splice;
+
+        let mut engine = CanvasEngine::new(BoardId("tight-loose-bounds".to_owned()));
+        let vp = Vec2::new(1280.0, 800.0);
+
+        // 1. Click with Text tool, type a phrase, commit -> selection box hugs tightly.
+        engine.set_tool_mode(ToolMode::Text);
+        engine.select_pointer_down(Vec2::new(100.0, 100.0), false);
+        engine.select_pointer_up(Vec2::new(100.0, 100.0));
+        let id = NodeId(engine.active_edit_session().unwrap().node_id);
+        let _ = engine.apply_text_splice(
+            &id,
+            &Utf16Splice {
+                utf16_start: 0,
+                utf16_delete_len: 0,
+                insert_text: "Hello world".to_owned(),
+            },
+            11,
+        );
+        engine.end_editing();
+
+        let (sb_long, card_long) = assert_selection_matches_card(&engine, &id, vp);
+        let max_right = card_long
+            .layout
+            .runs
+            .iter()
+            .map(|r| r.x + r.width)
+            .fold(0.0_f64, f64::max);
+        assert!((sb_long.width - (max_right + 2.0)).abs() < 1e-4);
+        assert!(sb_long.height > 20.0 && sb_long.height < 23.0);
+
+        // 2. Re-edit and shrink text to "Hi" -> selection box & persisted bounds shrink cleanly.
+        let _ = engine.begin_editing_node(&id);
+        let _ = engine.apply_text_splice(
+            &id,
+            &Utf16Splice {
+                utf16_start: 0,
+                utf16_delete_len: 11,
+                insert_text: "Hi".to_owned(),
+            },
+            2,
+        );
+        engine.end_editing();
+        let (sb_short, _) = assert_selection_matches_card(&engine, &id, vp);
+        assert!(sb_short.width < sb_long.width * 0.4);
+        assert!(sb_short.width < 24.0);
+        let persisted = engine.doc().nodes.get(&id).unwrap().bounds;
+        assert!((persisted.width - sb_short.width).abs() < 1e-4);
+        assert!((persisted.height - sb_short.height).abs() < 1e-4);
+
+        // 3. Dragged AutoHeight loose text hugs single-line height and shrinks when widened.
+        engine.set_tool_mode(ToolMode::Text);
+        engine.select_pointer_down(Vec2::new(200.0, 200.0), false);
+        engine.select_pointer_move(Vec2::new(310.0, 290.0), false);
+        engine.select_pointer_up(Vec2::new(310.0, 290.0));
+        let wrap_id = NodeId(engine.active_edit_session().unwrap().node_id);
+        let _ = engine.apply_text_splice(
+            &wrap_id,
+            &Utf16Splice {
+                utf16_start: 0,
+                utf16_delete_len: 0,
+                insert_text: "One two three four five six".to_owned(),
+            },
+            27,
+        );
+        engine.end_editing();
+        let (sb_wrapped, _) = assert_selection_matches_card(&engine, &wrap_id, vp);
+        assert!((sb_wrapped.width - 110.0).abs() < 1e-4);
+        assert!(sb_wrapped.height > sb_short.height * 1.8);
+
+        // Drag E handle wider to 500px -> lines unwrap back to 1 line and box height collapses.
+        let east = engine
+            .selection_overlay()
+            .handles
+            .into_iter()
+            .find(|h| h.kind == ResizeHandle::E)
+            .unwrap();
+        engine.select_pointer_down(Vec2::new(east.x, east.y), false);
+        engine.select_pointer_move(Vec2::new(east.x + 390.0, east.y), false);
+        engine.select_pointer_up(Vec2::new(east.x + 390.0, east.y));
+        let (sb_wide, _) = assert_selection_matches_card(&engine, &wrap_id, vp);
+        assert!((sb_wide.width - 500.0).abs() < 1e-4);
+        assert!((sb_wide.height - sb_short.height).abs() < 1e-4);
+    }
 }

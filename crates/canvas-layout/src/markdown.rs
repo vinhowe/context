@@ -7,8 +7,10 @@ use serde::{Deserialize, Serialize};
 
 const CARD_PAD_X: f64 = 16.0;
 const CARD_PAD_Y: f64 = 14.0;
-const LOOSE_PAD_X: f64 = 6.0;
-const LOOSE_PAD_Y: f64 = 4.0;
+const LOOSE_PAD_X: f64 = 2.0;
+const LOOSE_PAD_Y: f64 = 0.0;
+const PROSE_ASCENT_LEAD_EM: f64 = 0.16;
+const PROSE_DESCENT_EM: f64 = 0.38;
 
 /// Exact mapping from UTF-8 byte range in Markdown/LaTeX source to rendered local box.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -148,7 +150,7 @@ pub fn layout_card_with_math(
 const fn min_chrome_width(chrome: CardChrome) -> f64 {
     match chrome {
         CardChrome::Card => 120.0,
-        CardChrome::Loose => 24.0,
+        CardChrome::Loose => 16.0,
     }
 }
 
@@ -203,6 +205,8 @@ struct LayoutBuilder<'a> {
     cursor_x: f64,
     cursor_y: f64,
     max_content_x: f64,
+    pending_block_gap: f64,
+    has_emitted_content: bool,
     indent: f64,
     bold: bool,
     italic: bool,
@@ -235,6 +239,8 @@ impl<'a> LayoutBuilder<'a> {
             cursor_x: pad_x,
             cursor_y: pad_y,
             max_content_x: pad_x,
+            pending_block_gap: 0.0,
+            has_emitted_content: false,
             indent: 0.0,
             bold: false,
             italic: false,
@@ -282,6 +288,7 @@ impl<'a> LayoutBuilder<'a> {
             Event::HardBreak => self.flush_line(0.0),
             Event::Rule => {
                 self.flush_line(4.0);
+                self.apply_pending_block_gap();
                 let rule_w = if self.style.sizing == TextSizing::AutoWidth {
                     (self.max_content_x - self.pad_x).max(80.0)
                 } else {
@@ -294,6 +301,7 @@ impl<'a> LayoutBuilder<'a> {
                     thickness: 1.0,
                 });
                 self.cursor_y += 12.0;
+                self.has_emitted_content = true;
                 self.line.start_rule = self.rules.len();
             }
             _ => {}
@@ -330,7 +338,7 @@ impl<'a> LayoutBuilder<'a> {
         let body = self.body_size();
         let base = baseline_from_top(RunKind::Prose, body);
         let x = self.pad_x + self.indent - 12.0;
-        self.record_line_metrics(base + 2.0, body * 0.45);
+        self.record_line_metrics(base + body * PROSE_ASCENT_LEAD_EM, body * PROSE_DESCENT_EM);
         self.runs.push(LayoutRun {
             x,
             y: -base,
@@ -398,7 +406,17 @@ impl<'a> LayoutBuilder<'a> {
         )
     }
 
+    fn apply_pending_block_gap(&mut self) {
+        if self.has_emitted_content && self.pending_block_gap > 0.0 {
+            self.cursor_y += self.pending_block_gap;
+        }
+        self.pending_block_gap = 0.0;
+    }
+
     fn record_line_metrics(&mut self, ascent: f64, descent: f64) {
+        if !self.line.has_content {
+            self.apply_pending_block_gap();
+        }
         self.line.ascent = self.line.ascent.max(ascent);
         self.line.descent = self.line.descent.max(descent);
         self.line.has_content = true;
@@ -433,9 +451,11 @@ impl<'a> LayoutBuilder<'a> {
                     b.rect.y += baseline_y;
                 }
             }
-            self.cursor_y += self.line.ascent + self.line.descent + extra_gap;
-        } else if extra_gap > 0.0 && self.cursor_y > self.pad_y {
-            self.cursor_y += extra_gap;
+            self.cursor_y += self.line.ascent + self.line.descent;
+            self.has_emitted_content = true;
+            self.pending_block_gap = self.pending_block_gap.max(extra_gap);
+        } else if extra_gap > 0.0 && self.has_emitted_content {
+            self.pending_block_gap = self.pending_block_gap.max(extra_gap);
         }
         self.cursor_x = self.pad_x + self.indent;
         self.line = LineState {
@@ -535,8 +555,8 @@ impl<'a> LayoutBuilder<'a> {
         let font_size = self.current_font_size();
         let kind = self.current_run_kind();
         let base = baseline_from_top(kind, font_size);
-        let line_ascent = base + font_size * 0.16;
-        let line_descent = font_size * 0.42;
+        let line_ascent = base + font_size * PROSE_ASCENT_LEAD_EM;
+        let line_descent = font_size * PROSE_DESCENT_EM;
         let mut cursor = 0_usize;
 
         for word in text.split_inclusive(' ') {
@@ -740,14 +760,24 @@ impl<'a> LayoutBuilder<'a> {
         } else {
             Some(self.math_mls.join(" "))
         };
-        let min_w = min_chrome_width(self.style.chrome);
+        let min_w = if self.style.chrome == CardChrome::Loose
+            && self.style.sizing == TextSizing::AutoWidth
+            && self.has_emitted_content
+        {
+            self.pad_x * 2.0 + 4.0
+        } else {
+            min_chrome_width(self.style.chrome)
+        };
+        let body = self.body_size();
+        let single_line_h = baseline_from_top(RunKind::Prose, body)
+            + body * (PROSE_ASCENT_LEAD_EM + PROSE_DESCENT_EM);
         let min_h = match self.style.chrome {
             CardChrome::Card => 52.0,
-            CardChrome::Loose => (self.body_size() * 1.45 + self.pad_y * 2.0).max(24.0),
+            CardChrome::Loose => single_line_h + self.pad_y * 2.0,
         };
         let content_width = (max_x + self.pad_x).max(min_w);
         let size_width = match self.style.sizing {
-            TextSizing::AutoWidth => (self.max_content_x + self.pad_x).max(content_width),
+            TextSizing::AutoWidth => content_width,
             TextSizing::AutoHeight => max_width.max(content_width),
             TextSizing::Fixed => max_width.max(min_w),
         };

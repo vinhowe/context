@@ -506,14 +506,13 @@ pub fn pointer_up(engine: &mut CanvasEngine, screen: Vec2) {
             }
         }
         ToolState::Dragging(drag) => {
-            commit_transform_from_originals(engine, &drag.originals, false, true);
+            commit_transform_from_originals(engine, &drag.originals, None, true);
         }
         ToolState::Resizing(res) => {
-            let width_dragged = is_width_handle(res.handle);
-            commit_transform_from_originals(engine, &res.originals, width_dragged, false);
+            commit_transform_from_originals(engine, &res.originals, Some(res.handle), false);
         }
         ToolState::Rotating(rot) => {
-            commit_transform_from_originals(engine, &rot.originals, false, false);
+            commit_transform_from_originals(engine, &rot.originals, None, false);
         }
         ToolState::CreatingText {
             start_world,
@@ -665,24 +664,38 @@ fn restore_originals(doc: &mut BoardDoc, originals: &BTreeMap<NodeId, Node>) {
 fn commit_transform_from_originals(
     engine: &mut CanvasEngine,
     originals: &BTreeMap<NodeId, Node>,
-    convert_auto_width: bool,
+    resize_handle: Option<ResizeHandle>,
     check_section_reparent: bool,
 ) {
     let mut updated_nodes = Vec::new();
     let mut transforms = Vec::new();
     let mut changed = false;
     let mut needs_full_update = false;
+    let width_dragged = resize_handle.is_some_and(is_width_handle);
+    let height_dragged = resize_handle.is_some_and(is_height_handle);
 
     for (id, orig) in originals {
         let Some(cur) = engine.sync.view_doc.nodes.get(id).cloned() else {
             continue;
         };
         let mut next = cur.clone();
-        if convert_auto_width
-            && let NodeKind::Card { style, .. } = &mut next.kind
-            && style.sizing == TextSizing::AutoWidth
+        if let NodeKind::Card {
+            text_key, style, ..
+        } = &mut next.kind
         {
-            style.sizing = TextSizing::AutoHeight;
+            if width_dragged && style.sizing == TextSizing::AutoWidth {
+                style.sizing = TextSizing::AutoHeight;
+            }
+            if height_dragged
+                && style.chrome == CardChrome::Loose
+                && style.sizing != TextSizing::Fixed
+            {
+                let body = engine.sync.text.get_text(text_key);
+                let laid = canvas_layout::layout_card_styled(&body, next.bounds.width, style);
+                if next.bounds.height > laid.size_height + 1.0 {
+                    style.sizing = TextSizing::Fixed;
+                }
+            }
         }
         let kind_changed = next.kind != orig.kind;
         let moved = (next.bounds.x - orig.bounds.x).abs() > 1e-4
@@ -817,7 +830,7 @@ fn finish_create_loose_text(engine: &mut CanvasEngine, start_world: Vec2, end_wo
         )
     } else {
         (
-            Rect::new(start_world.x, start_world.y - 12.0, 32.0, 30.0),
+            Rect::new(start_world.x, start_world.y - 11.0, 16.0, 22.0),
             CardStyle::loose(TextSizing::AutoWidth),
         )
     };
@@ -878,11 +891,21 @@ fn apply_single_resize(
                 style.sizing = TextSizing::AutoHeight;
             }
             let body = text.get_text(text_key);
-            resize_card_single_rotated(
+            let b = resize_card_single_rotated(
                 (res.initial_box, orig.rotation_rad),
                 (res.handle, world, aspect_lock),
                 (&body, *style),
-            )
+            );
+            if is_height_handle(res.handle)
+                && style.chrome == CardChrome::Loose
+                && style.sizing != TextSizing::Fixed
+            {
+                let laid = canvas_layout::layout_card_styled(&body, b.width, style);
+                if b.height > laid.size_height + 1.0 {
+                    style.sizing = TextSizing::Fixed;
+                }
+            }
+            b
         }
         NodeKind::Ink(stroke) => {
             let b = resize_single_rotated(
@@ -1000,6 +1023,18 @@ const fn is_width_handle(h: ResizeHandle) -> bool {
     )
 }
 
+const fn is_height_handle(h: ResizeHandle) -> bool {
+    matches!(
+        h,
+        ResizeHandle::N
+            | ResizeHandle::S
+            | ResizeHandle::Ne
+            | ResizeHandle::Nw
+            | ResizeHandle::Se
+            | ResizeHandle::Sw
+    )
+}
+
 const fn card_min_width(style: CardStyle) -> f64 {
     match style.chrome {
         CardChrome::Card => MIN_CARD_WIDTH,
@@ -1016,8 +1051,34 @@ fn clamp_card_rect_to_layout(mut rect: Rect, text: &str, style: &CardStyle) -> R
         laid = canvas_layout::layout_card_styled(text, actual_w, style);
     }
     rect.width = actual_w;
-    rect.height = rect.height.max(laid.size_height).max(MIN_NODE_SIZE);
+    rect.height = match style.chrome {
+        CardChrome::Card => rect.height.max(laid.size_height).max(MIN_NODE_SIZE),
+        CardChrome::Loose => laid.size_height,
+    };
     rect
+}
+
+fn resize_card_vertical(
+    handle: ResizeHandle,
+    local_y: f64,
+    chrome: CardChrome,
+    bounds_and_min: (f64, f64, f64),
+) -> (f64, f64) {
+    let (mut t, mut b, actual_min_h) = bounds_and_min;
+    match handle {
+        ResizeHandle::Nw | ResizeHandle::N | ResizeHandle::Ne => {
+            t = local_y.min(b - actual_min_h);
+        }
+        ResizeHandle::Sw | ResizeHandle::S | ResizeHandle::Se => {
+            b = local_y.max(t + actual_min_h);
+        }
+        ResizeHandle::E | ResizeHandle::W => {
+            if chrome == CardChrome::Loose || b - t < actual_min_h {
+                b = t + actual_min_h;
+            }
+        }
+    }
+    (t, b)
 }
 
 fn resize_card_single_rotated(
@@ -1062,20 +1123,11 @@ fn resize_card_single_rotated(
         }
     }
 
-    let actual_min_h = laid.size_height.max(MIN_NODE_SIZE);
-    match handle {
-        ResizeHandle::Nw | ResizeHandle::N | ResizeHandle::Ne => {
-            t = local.y.min(b - actual_min_h);
-        }
-        ResizeHandle::Sw | ResizeHandle::S | ResizeHandle::Se => {
-            b = local.y.max(t + actual_min_h);
-        }
-        ResizeHandle::E | ResizeHandle::W => {
-            if b - t < actual_min_h {
-                b = t + actual_min_h;
-            }
-        }
-    }
+    let actual_min_h = match style.chrome {
+        CardChrome::Card => laid.size_height.max(MIN_NODE_SIZE),
+        CardChrome::Loose => laid.size_height,
+    };
+    (t, b) = resize_card_vertical(handle, local.y, style.chrome, (t, b, actual_min_h));
 
     if aspect_lock && orig.height > 1e-4 && is_corner_handle(handle) {
         let ratio = orig.width / orig.height;
@@ -1864,7 +1916,7 @@ pub fn mutate_selected_card_style(engine: &mut CanvasEngine, mut f: impl FnMut(&
                 let laid = canvas_layout::layout_card_styled(&text, next.bounds.width, style);
                 let min_h = match style.chrome {
                     CardChrome::Card => 130.0,
-                    CardChrome::Loose => 24.0,
+                    CardChrome::Loose => 0.0,
                 };
                 match style.sizing {
                     TextSizing::AutoWidth => {

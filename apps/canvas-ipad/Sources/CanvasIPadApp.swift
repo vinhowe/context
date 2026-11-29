@@ -33,9 +33,10 @@ struct CanvasIPadApp: App {
           if let session = bridge.editSession {
             let isLoose = session.style.chrome == "loose"
             let z = max(session.zoom, 0.01)
-            let extraW = session.style.sizing == "auto_width" ? 28.0 * z : 0.0
-            let editW = max(session.screen_width + extraW, isLoose ? 60.0 * z : 240.0 * z)
-            let editH = max(session.screen_height, isLoose ? 32.0 * z : 130.0 * z)
+            let extraW = session.style.sizing == "auto_width" ? 6.0 * z : 0.0
+            let minLooseW = max(20.0, session.style.base_font_size) * z
+            let editW = max(session.screen_width + extraW, isLoose ? minLooseW : 240.0 * z)
+            let editH = isLoose ? session.screen_height : max(session.screen_height, 130.0 * z)
             let cornerR = isLoose ? 4.0 * z : 12.0 * z
             let originX = session.use_upright_lens
               ? session.screen_x + (session.screen_width - editW) * 0.5

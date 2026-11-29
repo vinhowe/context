@@ -1,7 +1,7 @@
 use crate::CanvasEngine;
 use crate::geometry::{
-    effective_node_bounds, hit_test_leaf_node, rotated_rect_aabb, section_header_rect,
-    selectable_unit_for, world_to_node_local,
+    effective_card_size, effective_node_bounds, hit_test_leaf_node, rotated_rect_aabb,
+    section_header_rect, selectable_unit_for, world_to_node_local,
 };
 use crate::state::ToolState;
 use canvas_layout::{CardLayout, layout_card_styled};
@@ -130,29 +130,34 @@ pub fn begin_editing_node(engine: &mut CanvasEngine, node_id: &NodeId) -> Option
     active_edit_session(engine)
 }
 
-/// Exit editing cleanly; auto-deletes empty `CardChrome::Loose` nodes (Figma polish).
+/// Exit editing cleanly; auto-deletes empty `CardChrome::Loose` nodes (Figma polish)
+/// and ensures persisted bounds match the final layout tightly.
 pub fn end_editing(engine: &mut CanvasEngine) {
     let ToolState::EditingText { node_id, .. } = &engine.tool else {
         return;
     };
     let node_id = node_id.clone();
     engine.tool = ToolState::Idle;
-    let is_empty_loose = engine
+    let info = engine
         .sync
         .view_doc
         .nodes
         .get(&node_id)
         .and_then(card_text_and_style)
-        .is_some_and(|(key, style)| {
-            style.chrome == CardChrome::Loose && engine.sync.text.get_text(key).trim().is_empty()
-        });
-    if is_empty_loose {
-        let _ = engine.sync.queue_local_patch(canvas_schema::AtomicPatch {
-            ops: vec![canvas_schema::NodeOp::Remove(node_id.clone())],
-            inverse: Vec::new(),
-            agent_turn: None,
-        });
-        engine.selection.remove(&node_id);
+        .map(|(key, style)| (key.to_owned(), style));
+    if let Some((text_key, style)) = info
+        && style.chrome == CardChrome::Loose
+    {
+        if engine.sync.text.get_text(&text_key).trim().is_empty() {
+            let _ = engine.sync.queue_local_patch(canvas_schema::AtomicPatch {
+                ops: vec![canvas_schema::NodeOp::Remove(node_id.clone())],
+                inverse: Vec::new(),
+                agent_turn: None,
+            });
+            engine.selection.remove(&node_id);
+        } else {
+            fit_card_bounds_to_layout(engine, &node_id, &text_key);
+        }
     }
 }
 
@@ -248,16 +253,7 @@ pub fn visible_rendered_cards(engine: &CanvasEngine, viewport: Vec2) -> Vec<Rend
             let (text_key, style) = card_text_and_style(node)?;
             let text = engine.sync.text.get_text(text_key);
             let layout = layout_card_styled(&text, node.bounds.width, &style);
-            let world_w = if style.sizing == TextSizing::Fixed {
-                node.bounds.width
-            } else {
-                node.bounds.width.max(layout.size_width)
-            };
-            let world_h = if style.sizing == TextSizing::Fixed {
-                node.bounds.height
-            } else {
-                node.bounds.height.max(layout.size_height)
-            };
+            let (world_w, world_h) = effective_card_size(node.bounds, style, &layout);
             let eff_bounds = Rect::new(node.bounds.x, node.bounds.y, world_w, world_h);
             if !rotated_rect_aabb(eff_bounds, node.rotation_rad).intersects(view_world) {
                 return None;
@@ -363,23 +359,23 @@ fn fit_card_bounds_to_layout(engine: &mut CanvasEngine, node_id: &NodeId, text_k
     let layout = layout_card_styled(&text, existing.bounds.width, &style);
     let min_h = match style.chrome {
         CardChrome::Card => 130.0,
-        CardChrome::Loose => 24.0,
+        CardChrome::Loose => 0.0,
     };
     let needed_h = layout.size_height.max(min_h);
     let needed_w = if style.sizing == TextSizing::AutoWidth {
-        layout.size_width.max(24.0)
+        layout.size_width
     } else {
         existing.bounds.width.max(layout.size_width)
     };
     let dw = needed_w - existing.bounds.width;
     let dh = needed_h - existing.bounds.height;
-    if dw.abs() < 2.0 && dh.abs() < 3.0 {
+    if dw.abs() < 0.25 && dh.abs() < 0.25 {
         return;
     }
     let mut resized = existing.clone();
     resized.bounds.width = needed_w;
     resized.bounds.height = needed_h;
-    if style.sizing == TextSizing::AutoWidth && dw.abs() >= 2.0 {
+    if style.sizing == TextSizing::AutoWidth && dw.abs() >= 0.25 {
         match style.align {
             TextAlign::Left => {}
             TextAlign::Center => resized.bounds.x -= dw * 0.5,

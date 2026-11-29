@@ -44,8 +44,13 @@ enum CanvasFonts {
     }
   }
 
-  static func uiFont(voice: String, size: CGFloat, bold: Bool = false, italic: Bool = false) -> UIFont {
+  private static func adjustedSize(voice: String, size: CGFloat) -> CGFloat {
     let clamped = max(1.0, size)
+    return voice == "serif" ? clamped * CGFloat(CanvasCardMetrics.proseSizeAdjust) : clamped
+  }
+
+  static func uiFont(voice: String, size: CGFloat, bold: Bool = false, italic: Bool = false) -> UIFont {
+    let clamped = adjustedSize(voice: voice, size: size)
     let name = postScriptName(voice: voice, bold: bold, italic: italic)
     if let custom = UIFont(name: name, size: clamped) {
       return custom
@@ -55,7 +60,7 @@ enum CanvasFonts {
   }
 
   static func swiftUIFont(voice: String, size: CGFloat, bold: Bool = false, italic: Bool = false) -> Font {
-    let clamped = max(1.0, size)
+    let clamped = adjustedSize(voice: voice, size: size)
     let name = postScriptName(voice: voice, bold: bold, italic: italic)
     if UIFont(name: name, size: clamped) != nil {
       return .custom(name, fixedSize: clamped)
@@ -76,9 +81,9 @@ enum CanvasFonts {
 enum CanvasCardMetrics {
   static let cardPadX: Double = 16.0
   static let cardPadY: Double = 14.0
-  static let loosePadX: Double = 6.0
-  static let loosePadY: Double = 4.0
-  private static let proseSizeAdjust: Double = 0.517 / 0.475
+  static let loosePadX: Double = 2.0
+  static let loosePadY: Double = 0.0
+  static let proseSizeAdjust: Double = 0.504 / 0.475
 
   struct EditorLayout {
     let font: UIFont
@@ -114,9 +119,9 @@ enum CanvasCardMetrics {
     baselineFromTop(kind: "prose", fontSize: fontSize) + fontSize * 0.16
   }
 
-  /// Baseline-to-baseline pitch between consecutive prose lines in Rust (`ascent + 0.42 * fontSize`).
+  /// Baseline-to-baseline pitch between consecutive prose lines in Rust (`ascent + 0.38 * fontSize`).
   static func proseLinePitch(fontSize: Double) -> Double {
-    proseFirstLineAscent(fontSize: fontSize) + fontSize * 0.42
+    proseFirstLineAscent(fontSize: fontSize) + fontSize * 0.38
   }
 
   /// Compute `UITextView` font, insets, alignment, and `lineSpacing` so Line 0 and every subsequent

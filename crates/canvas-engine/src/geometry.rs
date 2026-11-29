@@ -5,8 +5,11 @@
 //! here so Card, Loose Text, Ink, Group, Section, and Connector never diverge.
 
 use crate::connector::{connector_bounds, connector_near_point, route_connector};
+use canvas_layout::CardLayout;
 use canvas_math::{Camera, Rect, Vec2};
-use canvas_schema::{ConnectorEndpoint, InkStroke, Node, NodeId, NodeKind, TextSizing};
+use canvas_schema::{
+    CardChrome, CardStyle, ConnectorEndpoint, InkStroke, Node, NodeId, NodeKind, TextSizing,
+};
 use canvas_sync::{BoardDoc, TextCrdt};
 use std::collections::BTreeSet;
 
@@ -126,6 +129,31 @@ pub fn selectable_unit_for(doc: &BoardDoc, id: &NodeId, entered_group: Option<&N
     current
 }
 
+/// Canonical effective `(width, height)` for a Card or Loose Text node given its stored `bounds`
+/// and Rust-computed `layout`. Loose text hugs its layout tightly; framed cards preserve manual
+/// height/width while expanding to fit content.
+#[must_use]
+pub fn effective_card_size(bounds: Rect, style: CardStyle, layout: &CardLayout) -> (f64, f64) {
+    match style.sizing {
+        TextSizing::Fixed => (bounds.width, bounds.height),
+        TextSizing::AutoWidth => {
+            let h = match style.chrome {
+                CardChrome::Loose => layout.size_height,
+                CardChrome::Card => bounds.height.max(layout.size_height),
+            };
+            (layout.size_width, h)
+        }
+        TextSizing::AutoHeight => {
+            let w = bounds.width.max(layout.size_width);
+            let h = match style.chrome {
+                CardChrome::Loose => layout.size_height,
+                CardChrome::Card => bounds.height.max(layout.size_height),
+            };
+            (w, h)
+        }
+    }
+}
+
 /// Effective visual world bounds of `node` (Card auto-layout, Group dynamic descendant union, Connector route AABB).
 #[must_use]
 pub fn effective_node_bounds(doc: &BoardDoc, text: &impl TextCrdt, node: &Node) -> Rect {
@@ -150,12 +178,8 @@ fn effective_node_bounds_depth(
             }
             let body = text.get_text(text_key);
             let layout = canvas_layout::layout_card_styled(&body, node.bounds.width, style);
-            Rect::new(
-                node.bounds.x,
-                node.bounds.y,
-                node.bounds.width.max(layout.size_width),
-                node.bounds.height.max(layout.size_height),
-            )
+            let (w, h) = effective_card_size(node.bounds, *style, &layout);
+            Rect::new(node.bounds.x, node.bounds.y, w, h)
         }
         NodeKind::Group => {
             let children: Vec<&Node> = doc

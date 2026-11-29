@@ -45,8 +45,8 @@ function headingStyle(
 /** Zoom-scaled CodeMirror 6 theme matching `CardLayer.svelte` typography & pure achromatic tokens. */
 export function buildLivePreviewTheme(zoom: number, style: CardStyle): Extension {
   const base = style.base_font_size || 14;
-  const padY = (style.chrome === "loose" ? 4 : 14) * zoom;
-  const padX = (style.chrome === "loose" ? 6 : 16) * zoom;
+  const padY = (style.chrome === "loose" ? 0 : 14) * zoom;
+  const padX = (style.chrome === "loose" ? 2 : 16) * zoom;
   const headFont = style.font === "serif" ? "var(--font-sans)" : cssFontForVoice(style.font);
   return EditorView.theme({
     "&": {
@@ -54,7 +54,7 @@ export function buildLivePreviewTheme(zoom: number, style: CardStyle): Extension
       color: "var(--color-foreground)",
       fontFamily: cssFontForVoice(style.font),
       fontSize: `${base * zoom}px`,
-      lineHeight: "1.45",
+      lineHeight: "1.35",
       textAlign: style.align,
     },
     "&.cm-focused": { outline: "none" },
@@ -62,7 +62,7 @@ export function buildLivePreviewTheme(zoom: number, style: CardStyle): Extension
     ".cm-content": {
       padding: `${padY}px ${padX}px`,
       caretColor: "var(--color-foreground)",
-      fontSizeAdjust: style.font === "serif" ? "0.517" : "none",
+      fontSizeAdjust: style.font === "serif" ? "0.504" : "none",
     },
     ".cm-line": { padding: "0" },
     ".cm-lp-h1": headingStyle(headFont, base * 1.5 * zoom, "1.32", "-0.025em"),

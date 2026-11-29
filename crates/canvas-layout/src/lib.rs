@@ -192,4 +192,51 @@ mod tests {
             .fold(0.0_f64, f64::max);
         assert!(wide.size_width >= max_run_right + 16.0 - 1e-6);
     }
+
+    #[test]
+    fn loose_text_bounds_hug_single_line_and_multiline_without_trailing_gap() {
+        use canvas_schema::{CardStyle, TextFont, TextSizing};
+
+        let style = CardStyle::loose(TextSizing::AutoWidth);
+        let single = layout_card_styled("Hello world", 300.0, &style);
+        let run = single.runs.first().unwrap();
+        assert!((run.x - 2.0).abs() < 1e-6);
+        assert!((single.size_width - (run.x + run.width + 2.0)).abs() < 1e-6);
+        // Single 16px line hugs typographic line height (~21.6px) with zero trailing paragraph gap.
+        assert!(single.size_height > 20.0 && single.size_height < 23.0);
+
+        // Single narrow character hugs tightly instead of padding out to 24px.
+        let narrow = layout_card_styled("i", 300.0, &style);
+        assert!(narrow.size_width < 12.0);
+
+        // Multi-line AutoWidth stacks cleanly at exact line pitch with no extra bottom gap.
+        let two_lines = layout_card_styled("Line one\nLine two", 300.0, &style);
+        assert!((two_lines.size_height - single.size_height * 2.0).abs() < 1e-4);
+
+        // Two paragraphs keep the 8px gap BETWEEN paragraphs, with zero gap after the last one.
+        let two_paras = layout_card_styled("Para 1\n\nPara 2", 300.0, &style);
+        assert!((two_paras.size_height - (single.size_height * 2.0 + 8.0)).abs() < 1e-4);
+
+        // Sketch (Comic Relief) uses its real OpenType table instead of overestimating widths.
+        let mut sketch = style;
+        sketch.font = TextFont::Sketch;
+        let comic = layout_card_styled("moonlight", 300.0, &sketch);
+        let comic_run = comic.runs.first().unwrap();
+        assert!(comic_run.width < 80.0);
+        assert!((comic.size_width - (comic_run.x + comic_run.width + 2.0)).abs() < 1e-6);
+    }
+
+    #[test]
+    fn framed_card_preserves_interior_padding_without_trailing_paragraph_gap() {
+        let single = layout_card_markdown("One line", 240.0);
+        let run = single.runs.first().unwrap();
+        assert!((run.x - 16.0).abs() < 1e-6);
+        assert!(single.size_height >= 52.0);
+
+        let multi = layout_card_markdown("# Title\n\nLine 1\n\nLine 2\n\nLine 3", 240.0);
+        let last_run = multi.runs.last().unwrap();
+        // Bottom margin below last line should reflect symmetric 14px card padding, not 14+8px.
+        let below_last = multi.size_height - (last_run.y + last_run.height);
+        assert!((14.0..20.0).contains(&below_last));
+    }
 }
