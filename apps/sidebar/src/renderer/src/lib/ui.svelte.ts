@@ -44,6 +44,8 @@ export interface NewRow {
   at: string | null;
   above: boolean;
   depth: number;
+  /** The container line (section heading or row key) this row is written inside, opened when kept. */
+  parent?: string;
   /** What's written in it so far, when it's moved (Tab / ⇧Tab) before it's kept. */
   text?: string;
   /** What # has said for it (rowchoices.ts), applied as it's kept. */

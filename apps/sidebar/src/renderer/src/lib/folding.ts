@@ -28,9 +28,17 @@ export function setOpen(key: string, open: boolean): void {
  *  elsewhere, opened. */
 export function openAsThread(key: string): void {
   const c = outline.view.current;
-  if (c && key.startsWith(`${c.id}/`) && !key.startsWith(`${c.id}/closed`))
+  if (c && !outline.found && key.startsWith(`${c.id}/`) && !key.startsWith(`${c.id}/closed`))
     outline.shut = outline.shut.filter((k) => k !== key);
   else outline.expanded = withKeys(outline.expanded, [key]);
+}
+
+/** Open the container a row is written inside (a folded section's heading, or a row's fold that
+ *  may not be a thread yet: newrow.ts). */
+export function openContainer(key: string): void {
+  const line = outline.rows.find((r) => r.key === key);
+  if (line && "heading" in line) folds.set(line.heading, false);
+  else openAsThread(key);
 }
 
 /** l: open the selected thread's fold (or a long entry, in full, or the quiet line); if it's
