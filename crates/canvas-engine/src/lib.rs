@@ -3325,4 +3325,245 @@ mod tests {
         assert!(matches!(engine.tool, ToolState::Idle));
         assert!(engine.check_invariants().is_ok());
     }
+
+    fn insert_group_with_locked_media(
+        engine: &mut CanvasEngine,
+        group_id: &str,
+        media_id: &str,
+        card_bounds: Rect,
+        media_bounds: Rect,
+    ) -> (NodeId, NodeId, NodeId) {
+        let gid = NodeId(group_id.to_owned());
+        let mid = NodeId(media_id.to_owned());
+        let cid = NodeId(format!("{group_id}-card"));
+        engine
+            .dispatch(&Command::ReplaceNodes {
+                remove: Vec::new(),
+                insert: vec![
+                    Node {
+                        id: gid.clone(),
+                        parent: None,
+                        bounds: card_bounds,
+                        rotation_rad: 0.0,
+                        z_order: "a00001".to_owned(),
+                        kind: NodeKind::Group,
+                        extra: BTreeMap::new(),
+                    },
+                    Node {
+                        id: mid.clone(),
+                        parent: Some(gid.clone()),
+                        bounds: media_bounds,
+                        rotation_rad: 0.0,
+                        z_order: "a00002".to_owned(),
+                        kind: NodeKind::Media {
+                            source: canvas_schema::MediaSource::Image {
+                                blob: canvas_schema::BlobHash("sha256:locked".to_owned()),
+                                mime: "image/png".to_owned(),
+                            },
+                            is_locked: true,
+                        },
+                        extra: BTreeMap::new(),
+                    },
+                    Node {
+                        id: cid.clone(),
+                        parent: Some(gid.clone()),
+                        bounds: card_bounds,
+                        rotation_rad: 0.0,
+                        z_order: "a00003".to_owned(),
+                        kind: NodeKind::Card {
+                            text_key: cid.0.clone(),
+                            fill: Oklch::new(0.205, 0.0, 0.0, 1.0),
+                            style: CardStyle::default(),
+                        },
+                        extra: BTreeMap::new(),
+                    },
+                ],
+                agent_turn: None,
+            })
+            .unwrap();
+        (gid, mid, cid)
+    }
+
+    #[test]
+    fn group_delete_preserves_locked_media_and_reparents_cleanly() {
+        let vp = Vec2::new(1280.0, 720.0);
+        let mut engine = CanvasEngine::new(BoardId("g3-group-del".to_owned()));
+        let (gid, mid, cid) = insert_group_with_locked_media(
+            &mut engine,
+            "g-del",
+            "m-del",
+            Rect::new(100.0, 100.0, 140.0, 130.0),
+            Rect::new(260.0, 100.0, 120.0, 80.0),
+        );
+        engine.selection = [gid.clone()].into_iter().collect();
+        let _ = engine.run_action(ActionId::DeleteSelection, vp);
+        assert!(!engine.doc().nodes.contains_key(&gid));
+        assert!(!engine.doc().nodes.contains_key(&cid));
+        assert_eq!(engine.doc().nodes.get(&mid).unwrap().parent, None);
+        assert!(engine.check_invariants().is_ok());
+
+        assert!(engine.undo());
+        assert!(engine.doc().nodes.contains_key(&gid));
+        assert_eq!(engine.doc().nodes.get(&mid).unwrap().parent, Some(gid));
+        assert!(engine.check_invariants().is_ok());
+    }
+
+    #[test]
+    fn group_cut_and_paste_preserves_locked_media() {
+        let vp = Vec2::new(1280.0, 720.0);
+        let mut engine = CanvasEngine::new(BoardId("g3-group-cut".to_owned()));
+        let (g_cut, m_cut, c_cut) = insert_group_with_locked_media(
+            &mut engine,
+            "g-cut",
+            "m-cut",
+            Rect::new(100.0, 100.0, 140.0, 130.0),
+            Rect::new(260.0, 100.0, 120.0, 80.0),
+        );
+        engine.selection = [g_cut.clone()].into_iter().collect();
+        let _ = engine.run_action(ActionId::CutSelection, vp);
+        assert!(!engine.doc().nodes.contains_key(&g_cut));
+        assert!(!engine.doc().nodes.contains_key(&c_cut));
+        assert_eq!(engine.doc().nodes.get(&m_cut).unwrap().parent, None);
+        assert!(engine.check_invariants().is_ok());
+
+        let _ = engine.run_action(ActionId::PasteSelection, vp);
+        assert_eq!(engine.doc().nodes.values().filter(|n| n.is_locked()).count(), 1);
+        assert!(engine.check_invariants().is_ok());
+    }
+
+    #[test]
+    fn section_delete_preserves_locked_media_and_undoes_cleanly() {
+        let mut engine = CanvasEngine::new(BoardId("g3-sec-del".to_owned()));
+        let vp = Vec2::new(1280.0, 720.0);
+        let sid = NodeId("sec-lock".to_owned());
+        let mid = NodeId("m-in-sec".to_owned());
+        let cid = NodeId("c-in-sec".to_owned());
+        engine
+            .dispatch(&Command::ReplaceNodes {
+                remove: Vec::new(),
+                insert: vec![
+                    Node {
+                        id: sid.clone(),
+                        parent: None,
+                        bounds: Rect::new(50.0, 50.0, 400.0, 300.0),
+                        rotation_rad: 0.0,
+                        z_order: "0a".to_owned(),
+                        kind: NodeKind::Section {
+                            title: "Locked Sec".to_owned(),
+                            fill: Oklch::new(0.62, 0.0, 0.0, 0.14),
+                        },
+                        extra: BTreeMap::new(),
+                    },
+                    Node {
+                        id: mid.clone(),
+                        parent: Some(sid.clone()),
+                        bounds: Rect::new(80.0, 80.0, 120.0, 80.0),
+                        rotation_rad: 0.0,
+                        z_order: "a00001".to_owned(),
+                        kind: NodeKind::Media {
+                            source: canvas_schema::MediaSource::Image {
+                                blob: canvas_schema::BlobHash("sha256:locked".to_owned()),
+                                mime: "image/png".to_owned(),
+                            },
+                            is_locked: true,
+                        },
+                        extra: BTreeMap::new(),
+                    },
+                    Node {
+                        id: cid.clone(),
+                        parent: Some(sid.clone()),
+                        bounds: Rect::new(220.0, 80.0, 140.0, 130.0),
+                        rotation_rad: 0.0,
+                        z_order: "a00002".to_owned(),
+                        kind: NodeKind::Card {
+                            text_key: cid.0.clone(),
+                            fill: Oklch::new(0.205, 0.0, 0.0, 1.0),
+                            style: CardStyle::default(),
+                        },
+                        extra: BTreeMap::new(),
+                    },
+                ],
+                agent_turn: None,
+            })
+            .unwrap();
+
+        engine.selection = [sid.clone()].into_iter().collect();
+        let _ = engine.run_action(ActionId::DeleteSelection, vp);
+        assert!(!engine.doc().nodes.contains_key(&sid));
+        assert!(!engine.doc().nodes.contains_key(&cid));
+        assert_eq!(engine.doc().nodes.get(&mid).unwrap().parent, None);
+        assert!(engine.check_invariants().is_ok());
+
+        assert!(engine.undo());
+        assert!(engine.doc().nodes.contains_key(&sid));
+        assert_eq!(engine.doc().nodes.get(&mid).unwrap().parent, Some(sid));
+        assert!(engine.check_invariants().is_ok());
+    }
+
+    #[test]
+    fn group_align_left_and_enter_selection_ignore_locked_media() {
+        let mut engine = CanvasEngine::new(BoardId("g3-align-enter".to_owned()));
+        let vp = Vec2::new(1280.0, 720.0);
+        let anchor_card = engine
+            .create_card(Rect::new(100.0, 100.0, 140.0, 130.0), "Anchor")
+            .unwrap();
+        let media_orig = Rect::new(650.0, 100.0, 120.0, 80.0);
+        let (gid, mid, cid) = insert_group_with_locked_media(
+            &mut engine,
+            "g-align",
+            "m-align",
+            Rect::new(650.0, 200.0, 140.0, 130.0),
+            media_orig,
+        );
+
+        engine.selection = [anchor_card, gid.clone()].into_iter().collect();
+        let _ = engine.run_action(ActionId::AlignLeft, vp);
+        assert_rect_approx(engine.doc().nodes.get(&mid).unwrap().bounds, media_orig);
+        assert!((engine.doc().nodes.get(&cid).unwrap().bounds.x - 100.0).abs() < 1e-4);
+
+        // EnterSelection selects unlocked card (skipping lower z-order locked media).
+        engine.selection = [gid].into_iter().collect();
+        let _ = engine.run_action(ActionId::EnterSelection, vp);
+        assert_eq!(engine.selection, [cid].into_iter().collect());
+
+        // EnterSelection on a Group containing ONLY locked media does not select the locked media.
+        let locked_group = NodeId("g-lock-only".to_owned());
+        let locked_media = NodeId("m-lock-only".to_owned());
+        engine
+            .dispatch(&Command::ReplaceNodes {
+                remove: Vec::new(),
+                insert: vec![
+                    Node {
+                        id: locked_group.clone(),
+                        parent: None,
+                        bounds: Rect::new(50.0, 400.0, 120.0, 80.0),
+                        rotation_rad: 0.0,
+                        z_order: "a00010".to_owned(),
+                        kind: NodeKind::Group,
+                        extra: BTreeMap::new(),
+                    },
+                    Node {
+                        id: locked_media,
+                        parent: Some(locked_group.clone()),
+                        bounds: Rect::new(50.0, 400.0, 120.0, 80.0),
+                        rotation_rad: 0.0,
+                        z_order: "a00011".to_owned(),
+                        kind: NodeKind::Media {
+                            source: canvas_schema::MediaSource::Image {
+                                blob: canvas_schema::BlobHash("sha256:locked".to_owned()),
+                                mime: "image/png".to_owned(),
+                            },
+                            is_locked: true,
+                        },
+                        extra: BTreeMap::new(),
+                    },
+                ],
+                agent_turn: None,
+            })
+            .unwrap();
+        engine.entered_group = None;
+        engine.selection = [locked_group].into_iter().collect();
+        let _ = engine.run_action(ActionId::EnterSelection, vp);
+        assert!(engine.selection.is_empty());
+    }
 }

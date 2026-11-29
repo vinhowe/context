@@ -77,11 +77,43 @@ fn validate_node(doc: &BoardDoc, node: &Node) -> Result<(), Rejection> {
     Ok(())
 }
 
-fn resolve_delete(
+fn surviving_ancestor(
+    doc: &BoardDoc,
+    start: &NodeId,
+    to_delete: &BTreeSet<NodeId>,
+) -> Option<NodeId> {
+    let mut cur = doc.nodes.get(start).and_then(|n| n.parent.as_ref());
+    for _ in 0..32 {
+        let pid = cur?;
+        if !to_delete.contains(pid) {
+            return doc.nodes.contains_key(pid).then(|| pid.clone());
+        }
+        cur = doc.nodes.get(pid).and_then(|n| n.parent.as_ref());
+    }
+    None
+}
+
+fn reparent_surviving_children(doc: &BoardDoc, to_delete: &BTreeSet<NodeId>) -> Vec<(Node, Node)> {
+    let mut out = Vec::new();
+    for (id, node) in &doc.nodes {
+        if to_delete.contains(id) {
+            continue;
+        }
+        if let Some(parent_id) = &node.parent
+            && to_delete.contains(parent_id)
+        {
+            let mut updated = node.clone();
+            updated.parent = surviving_ancestor(doc, parent_id, to_delete);
+            out.push((updated, node.clone()));
+        }
+    }
+    out
+}
+
+fn collect_delete_targets(
     doc: &BoardDoc,
     ids: &[NodeId],
-    agent_turn: Option<canvas_schema::AgentTurnId>,
-) -> Result<AtomicPatch, Rejection> {
+) -> Result<BTreeSet<NodeId>, Rejection> {
     let mut to_delete = BTreeSet::new();
     for id in ids {
         let Some(existing) = doc.nodes.get(id) else {
@@ -89,13 +121,27 @@ fn resolve_delete(
         };
         to_delete.insert(id.clone());
         if matches!(existing.kind, NodeKind::Group | NodeKind::Section { .. }) {
-            to_delete.extend(descendants_of(doc, id));
+            for desc_id in descendants_of(doc, id) {
+                if doc.nodes.get(&desc_id).is_some_and(|n| !n.is_locked()) {
+                    to_delete.insert(desc_id);
+                }
+            }
         }
     }
     prune_empty_group_ancestors(doc, &mut to_delete);
+    Ok(to_delete)
+}
+
+fn resolve_delete(
+    doc: &BoardDoc,
+    ids: &[NodeId],
+    agent_turn: Option<canvas_schema::AgentTurnId>,
+) -> Result<AtomicPatch, Rejection> {
+    let to_delete = collect_delete_targets(doc, ids)?;
 
     let mut ops = Vec::with_capacity(to_delete.len());
     let mut inverse = Vec::with_capacity(to_delete.len());
+    let reparented = reparent_surviving_children(doc, &to_delete);
 
     // Detach surviving connectors bound to any deleted target atomically so undo restores bindings.
     let mut detached_connectors = Vec::new();
@@ -103,7 +149,11 @@ fn resolve_delete(
         if to_delete.contains(cid) {
             continue;
         }
-        if let Some(detached) = detach_connector_from_deleted(doc, node, &to_delete) {
+        let base_node = reparented
+            .iter()
+            .find(|(updated, _)| &updated.id == cid)
+            .map_or(node, |(updated, _)| updated);
+        if let Some(detached) = detach_connector_from_deleted(doc, base_node, &to_delete) {
             detached_connectors.push((detached, node.clone()));
         }
     }
@@ -112,6 +162,16 @@ fn resolve_delete(
         if let Some(existing) = doc.nodes.get(id) {
             ops.push(NodeOp::Remove(id.clone()));
             inverse.push(NodeOp::Upsert(existing.clone()));
+        }
+    }
+    let detached_ids: BTreeSet<NodeId> = detached_connectors
+        .iter()
+        .map(|(n, _)| n.id.clone())
+        .collect();
+    for (updated, original) in reparented {
+        if !detached_ids.contains(&updated.id) {
+            ops.push(NodeOp::Upsert(updated));
+            inverse.push(NodeOp::Upsert(original));
         }
     }
     for (detached, original) in detached_connectors {
@@ -206,7 +266,11 @@ fn resolve_translate(
         };
         moving.insert(id.clone());
         if matches!(existing.kind, NodeKind::Group | NodeKind::Section { .. }) {
-            moving.extend(descendants_of(doc, id));
+            for desc_id in descendants_of(doc, id) {
+                if doc.nodes.get(&desc_id).is_some_and(|n| !n.is_locked()) {
+                    moving.insert(desc_id);
+                }
+            }
         }
     }
     let mut ops = Vec::with_capacity(moving.len());

@@ -69,7 +69,14 @@ fn commit_root_deltas(engine: &mut CanvasEngine, deltas: Vec<(NodeId, Vec2)>) {
             && matches!(node.kind, NodeKind::Group | NodeKind::Section { .. })
         {
             for desc in descendants_of(&engine.sync.view_doc, &root_id) {
-                if moving_ids.insert(desc.clone()) {
+                if engine
+                    .sync
+                    .view_doc
+                    .nodes
+                    .get(&desc)
+                    .is_some_and(|n| !n.is_locked())
+                    && moving_ids.insert(desc.clone())
+                {
                     per_node_delta.push((desc, delta));
                 }
             }
@@ -81,6 +88,9 @@ fn commit_root_deltas(engine: &mut CanvasEngine, deltas: Vec<(NodeId, Vec2)>) {
         let Some(orig) = engine.sync.view_doc.nodes.get(&id) else {
             continue;
         };
+        if orig.is_locked() {
+            continue;
+        }
         let mut next = orig.clone();
         detach_external_connector_endpoints(
             &engine.sync.view_doc,

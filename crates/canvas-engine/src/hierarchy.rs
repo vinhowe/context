@@ -410,7 +410,7 @@ pub fn enter_selection(engine: &mut CanvasEngine) -> ActionEffect {
                 .view_doc
                 .nodes
                 .values()
-                .filter(|n| n.parent.as_ref() == Some(&id))
+                .filter(|n| n.parent.as_ref() == Some(&id) && !n.is_locked())
                 .collect();
             kids.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
             engine.entered_group = Some(id);
