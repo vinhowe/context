@@ -420,15 +420,17 @@ final class CanvasEngineBridge {
       if activeWidget != nil, let sPtr = canvas_active_widget_session_json(h) {
         defer { canvas_free_string(sPtr) }
         let json = String(cString: sPtr)
-        if let data = json.data(using: .utf8),
-           let decoded = try? JSONDecoder().decode(CanvasRenderedWidget?.self, from: data),
-           decoded != activeWidget
-        {
-          activeWidget = decoded
-          if decoded == nil {
-            widgetSandboxResetToken &+= 1
-            isCapturingWidgetSnapshot = false
-          }
+        if let data = json.data(using: .utf8) {
+          do {
+            let decoded = try JSONDecoder().decode(CanvasRenderedWidget?.self, from: data)
+            if decoded != activeWidget {
+              activeWidget = decoded
+              if decoded == nil {
+                widgetSandboxResetToken &+= 1
+                isCapturingWidgetSnapshot = false
+              }
+            }
+          } catch {}
         }
       }
       refreshSemanticTree()
@@ -661,7 +663,7 @@ final class CanvasEngineBridge {
     guard let h = handle else { return }
     nodeId.withCString { nid in
       title.withCString { t in
-        canvas_set_section_title(h, nid, t)
+        _ = canvas_set_section_title(h, nid, t)
       }
     }
     refreshSelectionOverlay()
@@ -1141,8 +1143,7 @@ final class CanvasEngineBridge {
     defer { canvas_free_string(ptr) }
     let json = String(cString: ptr)
     guard let data = json.data(using: .utf8),
-          let decoded = try? JSONDecoder().decode(CanvasRenderedWidget?.self, from: data),
-          let session = decoded
+          let session = try? JSONDecoder().decode(CanvasRenderedWidget.self, from: data)
     else { return false }
     activeWidget = session
     widgetSandboxResetToken &+= 1
@@ -1161,8 +1162,7 @@ final class CanvasEngineBridge {
     defer { canvas_free_string(ptr) }
     let json = String(cString: ptr)
     guard let data = json.data(using: .utf8),
-          let decoded = try? JSONDecoder().decode(CanvasRenderedWidget?.self, from: data),
-          let session = decoded
+          let session = try? JSONDecoder().decode(CanvasRenderedWidget.self, from: data)
     else { return false }
     activeWidget = session
     widgetSandboxResetToken &+= 1
