@@ -3,6 +3,8 @@ import { saveUserPrefs } from "#lib/prefs-sync";
 import type { SyncStatus } from "#lib/sync";
 import type {
   CanvasBridge,
+  CardChrome,
+  ConnectorCap,
   EraserMode,
   TextAlign,
   TextFont,
@@ -151,14 +153,14 @@ export interface SelectionStyleActions {
   setFont: (font: TextFont) => void;
   setAlign: (align: TextAlign) => void;
   adjustSize: (deltaPx: number) => void;
-  toggleChrome: () => void;
+  setChrome: (chrome: CardChrome) => void;
   setInkColor: (l: number, c: number, h: number) => void;
   adjustInkWidth: (delta: number) => void;
   setSectionTitle: (nodeId: string, title: string) => void;
   setSectionFill: (l: number, c: number, h: number) => void;
   setConnectorColor: (l: number, c: number, h: number) => void;
   adjustConnectorWidth: (delta: number) => void;
-  cycleConnectorCaps: () => void;
+  setConnectorCaps: (startCap: ConnectorCap, endCap: ConnectorCap) => void;
 }
 
 /** Bind tool-preference mutations through a single persistence & redraw callback. */
@@ -182,13 +184,13 @@ export function createSelectionStyleActions(
     setFont: (f) => mutate((c) => c.setSelectionFont(f)),
     setAlign: (a) => mutate((c) => c.setSelectionAlign(a)),
     adjustSize: (d) => mutate((c) => c.adjustSelectionFontSize(d)),
-    toggleChrome: () => mutate((c) => c.toggleSelectionChrome()),
+    setChrome: (ch) => mutate((c) => c.setSelectionChrome(ch)),
     setInkColor: (l, ch, h) => mutate((c) => c.setSelectionInkColor(l, ch, h)),
     adjustInkWidth: (d) => mutate((c) => c.adjustSelectionInkWidth(d)),
     setSectionTitle: (id, title) => mutate((c) => c.setSectionTitle(id, title)),
     setSectionFill: (l, ch, h) => mutate((c) => c.setSelectionSectionFill(l, ch, h)),
     setConnectorColor: (l, ch, h) => mutate((c) => c.setSelectionConnectorColor(l, ch, h)),
     adjustConnectorWidth: (d) => mutate((c) => c.adjustSelectionConnectorWidth(d)),
-    cycleConnectorCaps: () => mutate((c) => c.cycleSelectionConnectorCaps()),
+    setConnectorCaps: (s, e) => mutate((c) => c.setSelectionConnectorCaps(s, e)),
   };
 }

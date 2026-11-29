@@ -1,9 +1,9 @@
 use crate::hierarchy::{
-    can_group_selection, can_ungroup_selection, cycle_selection_connector_caps, group_selection,
-    ungroup_selection,
+    can_group_selection, can_ungroup_selection, group_selection, ungroup_selection,
 };
-use crate::select::{
-    delete_selection, duplicate_selection, nudge_selection, reorder_selection,
+use crate::select::{delete_selection, duplicate_selection, nudge_selection, reorder_selection};
+use crate::selection_style::{
+    PropertyState, aggregate_text_style, cycle_selection_connector_caps, selected_style_target_ids,
     toggle_selected_chrome,
 };
 use crate::{CanvasEngine, ToolMode};
@@ -114,6 +114,8 @@ pub enum ActionCheckKind {
 pub struct ActionCheckState {
     pub kind: ActionCheckKind,
     pub checked: bool,
+    #[serde(default)]
+    pub mixed: bool,
 }
 
 /// Serializable descriptor returned to Web & iPad Command Palette / `UIKeyCommand` projectors.
@@ -624,7 +626,7 @@ impl ActionId {
 }
 
 fn has_selected_connector(engine: &CanvasEngine) -> bool {
-    engine.selection.iter().any(|id| {
+    selected_style_target_ids(engine).iter().any(|id| {
         engine
             .sync
             .view_doc
@@ -634,20 +636,17 @@ fn has_selected_connector(engine: &CanvasEngine) -> bool {
     })
 }
 
-fn selection_has_card_chrome(engine: &CanvasEngine) -> bool {
-    let mut saw_card = false;
-    let mut all_card = true;
-    for id in &engine.selection {
-        if let Some(node) = engine.sync.view_doc.nodes.get(id)
-            && let canvas_schema::NodeKind::Card { style, .. } = &node.kind
-        {
-            saw_card = true;
-            if style.chrome != canvas_schema::CardChrome::Card {
-                all_card = false;
-            }
-        }
+fn card_chrome_check_state(engine: &CanvasEngine) -> ActionCheckState {
+    let (checked, mixed) = match aggregate_text_style(engine).map(|s| s.chrome) {
+        Some(PropertyState::Same(canvas_schema::CardChrome::Card)) => (true, false),
+        Some(PropertyState::Mixed) => (false, true),
+        _ => (false, false),
+    };
+    ActionCheckState {
+        kind: ActionCheckKind::Checkbox,
+        checked,
+        mixed,
     }
-    saw_card && all_card
 }
 
 /// Evaluate live toggle or mutually-exclusive mode state for Command Palette actions.
@@ -657,18 +656,18 @@ pub fn action_check(engine: &CanvasEngine, id: ActionId) -> Option<ActionCheckSt
         ActionId::ToggleVimMode => Some(ActionCheckState {
             kind: ActionCheckKind::Checkbox,
             checked: engine.prefs.vim_mode,
+            mixed: false,
         }),
-        ActionId::ToggleCardChrome => Some(ActionCheckState {
-            kind: ActionCheckKind::Checkbox,
-            checked: selection_has_card_chrome(engine),
-        }),
+        ActionId::ToggleCardChrome => Some(card_chrome_check_state(engine)),
         ActionId::SetEraserModePixel => Some(ActionCheckState {
             kind: ActionCheckKind::Radio,
             checked: engine.prefs.eraser_mode == EraserMode::VectorSplit,
+            mixed: false,
         }),
         ActionId::SetEraserModeStroke => Some(ActionCheckState {
             kind: ActionCheckKind::Radio,
             checked: engine.prefs.eraser_mode == EraserMode::WholeStroke,
+            mixed: false,
         }),
         _ => None,
     }

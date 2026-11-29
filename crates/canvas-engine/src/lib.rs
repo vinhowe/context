@@ -14,14 +14,15 @@ mod keymap;
 mod presence;
 mod resolve;
 mod select;
+mod selection_style;
 mod semantic;
 mod state;
 
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{
-    AgentTurnId, BoardId, CardStyle, ClientId, ClientKind, Command, InputEvent, Node, NodeId,
-    NodeKind, Rejection, SemanticTree, StylusSample, SyncClientMsg, SyncServerMsg, TextAlign,
-    TextFont, ToolPreferences,
+    AgentTurnId, BoardId, CardChrome, CardStyle, ClientId, ClientKind, Command, ConnectorCap,
+    InputEvent, Node, NodeId, NodeKind, Rejection, SemanticTree, StylusSample, SyncClientMsg,
+    SyncServerMsg, TextAlign, TextFont, ToolPreferences,
 };
 use canvas_sync::{BoardDoc, InvariantViolation, SyncClient, UndoStack, Utf16Splice};
 use eraser::{begin_erase, cancel_erase, finalize_erase_patch, sweep_erase};
@@ -38,8 +39,11 @@ pub use keymap::{KeyOutcome, KeyPress, MOD_ALT, MOD_PRIMARY, MOD_SHIFT, SpringHo
 pub use presence::{PresenceStep, ScreenPeerPresence};
 pub use resolve::resolve_command;
 pub use select::{
-    ConnectorHandlesView, ConnectorStyleView, ContextAction, InkStyleView, ScreenBox, ScreenHandle,
-    ScreenSnapGuide, SectionStyleView, SelectionOverlayView,
+    ConnectorHandlesView, ContextAction, ScreenBox, ScreenHandle, ScreenSnapGuide,
+    SelectionOverlayView,
+};
+pub use selection_style::{
+    ConnectorStyleView, InkStyleView, PropertyState, SectionStyleView, TextStyleView,
 };
 pub use semantic::project_semantic_tree;
 pub use state::{ActiveErase, ResizeHandle, SnapGuide, ToolMode, ToolState, WetInkStroke};
@@ -221,27 +225,31 @@ impl CanvasEngine {
     }
 
     pub fn set_selection_font(&mut self, font: TextFont) {
-        select::set_selected_font(self, font);
+        selection_style::set_selected_font(self, font);
     }
 
     pub fn set_selection_align(&mut self, align: TextAlign) {
-        select::set_selected_align(self, align);
+        selection_style::set_selected_align(self, align);
     }
 
     pub fn adjust_selection_font_size(&mut self, delta_px: f64) {
-        select::adjust_selected_font_size(self, delta_px);
+        selection_style::adjust_selected_font_size(self, delta_px);
+    }
+
+    pub fn set_selection_chrome(&mut self, chrome: CardChrome) {
+        selection_style::set_selected_chrome(self, chrome);
     }
 
     pub fn toggle_selection_chrome(&mut self) {
-        select::toggle_selected_chrome(self);
+        selection_style::toggle_selected_chrome(self);
     }
 
     pub fn set_selection_ink_color(&mut self, color: Oklch) {
-        select::set_selected_ink_color(self, color);
+        selection_style::set_selected_ink_color(self, color);
     }
 
     pub fn adjust_selection_ink_width(&mut self, delta: f32) {
-        select::adjust_selected_ink_width(self, delta);
+        selection_style::adjust_selected_ink_width(self, delta);
     }
 
     pub fn set_section_title(&mut self, node_id: &NodeId, title: &str) -> bool {
@@ -249,19 +257,23 @@ impl CanvasEngine {
     }
 
     pub fn set_selection_section_fill(&mut self, color: Oklch) {
-        hierarchy::set_selection_section_fill(self, color);
+        selection_style::set_selection_section_fill(self, color);
     }
 
     pub fn set_selection_connector_color(&mut self, color: Oklch) {
-        hierarchy::set_selection_connector_color(self, color);
+        selection_style::set_selection_connector_color(self, color);
     }
 
     pub fn adjust_selection_connector_width(&mut self, delta: f32) {
-        hierarchy::adjust_selection_connector_width(self, delta);
+        selection_style::adjust_selection_connector_width(self, delta);
+    }
+
+    pub fn set_selection_connector_caps(&mut self, start_cap: ConnectorCap, end_cap: ConnectorCap) {
+        selection_style::set_selection_connector_caps(self, start_cap, end_cap);
     }
 
     pub fn cycle_selection_connector_caps(&mut self) {
-        hierarchy::cycle_selection_connector_caps(self);
+        selection_style::cycle_selection_connector_caps(self);
     }
 
     /// Project all visible `FigJam` Sections with header pill screen geometry.
@@ -1361,10 +1373,10 @@ mod tests {
         engine.adjust_selection_font_size(4.0);
         engine.toggle_selection_chrome();
         let style = engine.selection_overlay().active_text_style.unwrap();
-        assert_eq!(style.font, TextFont::Mono);
-        assert_eq!(style.align, TextAlign::Center);
-        assert!((style.base_font_size - 20.0).abs() < 1e-6);
-        assert_eq!(style.chrome, CardChrome::Card);
+        assert_eq!(style.font, PropertyState::Same(TextFont::Mono));
+        assert_eq!(style.align, PropertyState::Same(TextAlign::Center));
+        assert!((style.base_font_size.as_same().copied().unwrap() - 20.0).abs() < 1e-6);
+        assert_eq!(style.chrome, PropertyState::Same(CardChrome::Card));
     }
 
     fn assert_selection_matches_card(
@@ -1544,14 +1556,17 @@ mod tests {
         assert!(ink_menu.iter().any(|a| a.id == "edit.duplicate_selection"));
 
         let ink_style = engine.selection_overlay().active_ink_style.unwrap();
+        let initial_width = ink_style.base_width.as_same().copied().unwrap();
         engine.set_selection_ink_color(Oklch::new(0.62, 0.21, 25.0, 1.0));
         engine.adjust_selection_ink_width(3.0);
         let updated = engine.selection_overlay().active_ink_style.unwrap();
-        assert!((updated.color.h - 25.0).abs() < 1e-4);
-        assert!((updated.base_width - (ink_style.base_width + 3.0)).abs() < 1e-4);
+        assert!((updated.color.as_same().unwrap().h - 25.0).abs() < 1e-4);
+        assert!(
+            (updated.base_width.as_same().copied().unwrap() - (initial_width + 3.0)).abs() < 1e-4
+        );
         assert!(engine.undo());
         let reverted = engine.selection_overlay().active_ink_style.unwrap();
-        assert!((reverted.base_width - ink_style.base_width).abs() < 1e-4);
+        assert!((reverted.base_width.as_same().copied().unwrap() - initial_width).abs() < 1e-4);
 
         let empty_menu = engine.prepare_context_menu_at(Vec2::new(700.0, 500.0), false);
         assert!(engine.selection.is_empty());
@@ -1927,6 +1942,7 @@ mod tests {
             Some(ActionCheckState {
                 kind: ActionCheckKind::Checkbox,
                 checked: false,
+                mixed: false,
             })
         );
         assert!(
@@ -1942,6 +1958,7 @@ mod tests {
             Some(ActionCheckState {
                 kind: ActionCheckKind::Checkbox,
                 checked: true,
+                mixed: false,
             })
         );
 
@@ -1962,6 +1979,7 @@ mod tests {
             Some(ActionCheckState {
                 kind: ActionCheckKind::Radio,
                 checked,
+                mixed: false,
             })
         };
 
@@ -2021,6 +2039,7 @@ mod tests {
             Some(ActionCheckState {
                 kind: ActionCheckKind::Checkbox,
                 checked: true,
+                mixed: false,
             })
         );
 
@@ -2030,6 +2049,7 @@ mod tests {
             Some(ActionCheckState {
                 kind: ActionCheckKind::Checkbox,
                 checked: false,
+                mixed: false,
             })
         );
     }

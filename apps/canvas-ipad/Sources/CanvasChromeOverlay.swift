@@ -295,7 +295,8 @@ struct CanvasChromeOverlay: View {
       isEditing: bridge.editSession != nil,
       canGroup: bridge.selectionOverlay.can_group,
       canUngroup: bridge.selectionOverlay.can_ungroup,
-      textStyle: bridge.editSession?.style ?? bridge.selectionOverlay.active_text_style,
+      textStyle: bridge.editSession.map { CanvasTextStyle(cardStyle: $0.style) }
+        ?? bridge.selectionOverlay.active_text_style,
       inkStyle: bridge.editSession == nil ? bridge.selectionOverlay.active_ink_style : nil,
       sectionStyle: bridge.editSession == nil ? bridge.selectionOverlay.active_section_style : nil,
       connectorStyle: bridge.editSession == nil ? bridge.selectionOverlay.active_connector_style : nil,
@@ -303,13 +304,13 @@ struct CanvasChromeOverlay: View {
       onSetFont: { bridge.setSelectionFont($0) },
       onSetAlign: { bridge.setSelectionAlign($0) },
       onAdjustSize: { bridge.adjustSelectionFontSize($0) },
-      onToggleChrome: { bridge.toggleSelectionChrome() },
+      onSetChrome: { bridge.setSelectionChrome($0) },
       onSetInkColor: { bridge.setSelectionInkColor($0) },
       onAdjustInkWidth: { bridge.adjustSelectionInkWidth($0) },
       onSetSectionFill: { bridge.setSelectionSectionFill($0) },
       onSetConnectorColor: { bridge.setSelectionConnectorColor($0) },
       onAdjustConnectorWidth: { bridge.adjustSelectionConnectorWidth($0) },
-      onCycleConnectorCaps: { bridge.cycleSelectionConnectorCaps() },
+      onSetConnectorCaps: { bridge.setSelectionConnectorCaps(startCap: $0, endCap: $1) },
       onRunAction: { actionId in
         bridge.runAction(
           id: actionId,

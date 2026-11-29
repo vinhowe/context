@@ -28,6 +28,9 @@ enum CanvasActionCheckKind: String, Codable, Equatable, Sendable {
 struct CanvasActionCheckState: Codable, Equatable, Sendable {
   let kind: CanvasActionCheckKind
   let checked: Bool
+  let mixed: Bool?
+
+  var isMixed: Bool { mixed ?? false }
 }
 
 /// Mirror of Rust `canvas_engine::ActionDescriptor` returned by `canvas_search_actions_json`.
@@ -491,6 +494,15 @@ final class CanvasEngineBridge {
     onNeedsRedraw?()
   }
 
+  func setSelectionChrome(_ chrome: String) {
+    guard let h = handle else { return }
+    chrome.withCString { canvas_set_selection_chrome(h, $0) }
+    refreshSelectionOverlay()
+    refreshEditSession()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+  }
+
   func toggleSelectionChrome() {
     guard let h = handle else { return }
     canvas_toggle_selection_chrome(h)
@@ -548,6 +560,18 @@ final class CanvasEngineBridge {
   func adjustSelectionConnectorWidth(_ delta: Float) {
     guard let h = handle else { return }
     canvas_adjust_selection_connector_width(h, delta)
+    refreshSelectionOverlay()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+  }
+
+  func setSelectionConnectorCaps(startCap: String, endCap: String) {
+    guard let h = handle else { return }
+    startCap.withCString { sPtr in
+      endCap.withCString { ePtr in
+        canvas_set_selection_connector_caps(h, sPtr, ePtr)
+      }
+    }
     refreshSelectionOverlay()
     flushSyncOutbox()
     onNeedsRedraw?()

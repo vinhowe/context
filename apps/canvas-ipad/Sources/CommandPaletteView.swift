@@ -149,14 +149,19 @@ struct CommandPaletteView: View {
         if let check {
           switch check.kind {
           case .checkbox:
+            let filled = check.checked || check.isMixed
             ZStack {
               RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .fill(check.checked ? Color.primary : Color.clear)
+                .fill(filled ? Color.primary : Color.clear)
                 .overlay(
                   RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(check.checked ? 1.0 : 0.32), lineWidth: 1)
+                    .strokeBorder(Color.primary.opacity(filled ? 1.0 : 0.32), lineWidth: 1)
                 )
-              if check.checked {
+              if check.isMixed {
+                Image(systemName: "minus")
+                  .font(.system(size: 9, weight: .bold))
+                  .foregroundStyle(Color(uiColor: .systemBackground))
+              } else if check.checked {
                 Image(systemName: "checkmark")
                   .font(.system(size: 9, weight: .bold))
                   .foregroundStyle(Color(uiColor: .systemBackground))
@@ -219,6 +224,7 @@ struct CommandPaletteView: View {
     guard let check else { return "" }
     switch check.kind {
     case .checkbox:
+      if check.isMixed { return "Mixed" }
       return check.checked ? "On" : "Off"
     case .radio:
       return check.checked ? "Selected" : ""

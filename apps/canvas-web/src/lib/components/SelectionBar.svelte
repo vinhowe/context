@@ -21,14 +21,15 @@
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import Separator from "#lib/components/ui/separator/Separator.svelte";
   import { fontClassForVoice } from "#lib/live-preview-theme";
-  import type { CardStyle, ConnectorStyleView, InkStyleView, SectionStyleView, TextFont } from "#lib/wasm/bridge";
+  import { formatMixedNumber, sameOklchSwatch } from "#lib/selection-style";
+  import type { ConnectorStyleView, InkStyleView, SectionStyleView, TextFont, TextStyleView } from "#lib/wasm/bridge";
 
   interface Props {
     hasSelection: boolean;
     isEditing: boolean;
     canGroup: boolean;
     canUngroup: boolean;
-    textStyle: CardStyle | null;
+    textStyle: TextStyleView | null;
     inkStyle: InkStyleView | null;
     sectionStyle: SectionStyleView | null;
     connectorStyle: ConnectorStyleView | null;
@@ -46,10 +47,6 @@
     { id: "sketch", label: "Comic" },
     { id: "mono", label: "Mono" },
   ];
-
-  function sameColor(a: OklchColor, b: OklchColor): boolean {
-    return Math.abs(a.l - b.l) < 0.03 && Math.abs(a.c - b.c) < 0.03 && Math.abs(a.h - b.h) < 5;
-  }
 
   function preventFocusLoss(e: MouseEvent): void {
     e.preventDefault();
@@ -82,8 +79,12 @@
       <Button title="Smaller text" class="px-1.5" onclick={() => p.styleActions.adjustSize(-2)}>
         <Minus class="size-3.5" />
       </Button>
-      <span class="inline-flex h-7 min-w-8 items-center justify-center text-xs tabular-nums text-muted-foreground">
-        {Math.round(p.textStyle.base_font_size)}
+      <span
+        data-font-size-value
+        data-mixed={p.textStyle.base_font_size === null ? "" : undefined}
+        class="inline-flex h-7 min-w-8 items-center justify-center px-1 text-xs tabular-nums text-muted-foreground"
+      >
+        {formatMixedNumber(p.textStyle.base_font_size)}
       </span>
       <Button title="Larger text" class="px-1.5" onclick={() => p.styleActions.adjustSize(2)}>
         <Plus class="size-3.5" />
@@ -122,19 +123,26 @@
       <Separator />
 
       <Button
-        data-toggle-chrome
-        variant="ghost"
-        title={p.textStyle.chrome === "loose" ? "Wrap in Card" : "Convert to Loose Text"}
+        data-chrome-choice="card"
+        variant={p.textStyle.chrome === "card" ? "default" : "ghost"}
+        aria-pressed={p.textStyle.chrome === "card"}
+        title="Card frame"
         class="gap-1.5 px-2 text-xs"
-        onclick={p.styleActions.toggleChrome}
+        onclick={() => p.styleActions.setChrome("card")}
       >
-        {#if p.textStyle.chrome === "loose"}
-          <Square class="size-3.5" />
-          <span>Card</span>
-        {:else}
-          <Type class="size-3.5" />
-          <span>Loose</span>
-        {/if}
+        <Square class="size-3.5" />
+        <span>Card</span>
+      </Button>
+      <Button
+        data-chrome-choice="loose"
+        variant={p.textStyle.chrome === "loose" ? "default" : "ghost"}
+        aria-pressed={p.textStyle.chrome === "loose"}
+        title="Loose text"
+        class="gap-1.5 px-2 text-xs"
+        onclick={() => p.styleActions.setChrome("loose")}
+      >
+        <Type class="size-3.5" />
+        <span>Loose</span>
       </Button>
     {/if}
 
@@ -144,13 +152,15 @@
       {/if}
       <div class="flex items-center gap-1 px-1" data-ink-inspector>
         {#each p.colorPresets as swatch, idx (idx)}
+          {@const active = sameOklchSwatch(swatch, p.inkStyle.color)}
           <button
             type="button"
+            aria-pressed={active}
             title="Recolor selected ink"
             class="size-5 rounded-full border transition-transform hover:scale-110"
-            class:ring-2={sameColor(swatch, p.inkStyle.color)}
-            class:ring-foreground={sameColor(swatch, p.inkStyle.color)}
-            class:ring-offset-1={sameColor(swatch, p.inkStyle.color)}
+            class:ring-2={active}
+            class:ring-foreground={active}
+            class:ring-offset-1={active}
             style:background-color={oklchToCss(swatch)}
             onclick={() => p.styleActions.setInkColor(swatch.l, swatch.c, swatch.h)}
           ></button>
@@ -159,8 +169,12 @@
       <Button title="Thinner stroke" class="px-1.5" onclick={() => p.styleActions.adjustInkWidth(-1)}>
         <Minus class="size-3.5" />
       </Button>
-      <span class="inline-flex h-7 min-w-7 items-center justify-center text-xs tabular-nums text-muted-foreground">
-        {Math.round(p.inkStyle.base_width)}
+      <span
+        data-ink-width-value
+        data-mixed={p.inkStyle.base_width === null ? "" : undefined}
+        class="inline-flex h-7 min-w-7 items-center justify-center px-1 text-xs tabular-nums text-muted-foreground"
+      >
+        {formatMixedNumber(p.inkStyle.base_width)}
       </span>
       <Button title="Thicker stroke" class="px-1.5" onclick={() => p.styleActions.adjustInkWidth(1)}>
         <Plus class="size-3.5" />
@@ -175,7 +189,7 @@
       onSetSectionFill={p.styleActions.setSectionFill}
       onSetConnectorColor={p.styleActions.setConnectorColor}
       onAdjustConnectorWidth={p.styleActions.adjustConnectorWidth}
-      onCycleConnectorCaps={p.styleActions.cycleConnectorCaps}
+      onSetConnectorCaps={p.styleActions.setConnectorCaps}
     />
 
     {#if !p.isEditing && p.hasSelection}

@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { connectorCapPreset, formatMixedNumber, sameOklchSwatch } from "./selection-style.ts";
+
+void test("sameOklchSwatch returns false for mixed (null) colors", () => {
+  const red = { l: 0.62, c: 0.21, h: 25, a: 1 };
+  assert.equal(sameOklchSwatch(red, null), false);
+});
+
+void test("sameOklchSwatch matches uniform colors including achromatic hue invariance and 360 wrap", () => {
+  const blackA = { l: 0.18, c: 0, h: 0, a: 1 };
+  const blackB = { l: 0.18, c: 0, h: 220, a: 1 };
+  assert.equal(sameOklchSwatch(blackA, blackB), true);
+
+  const roseA = { l: 0.62, c: 0.2, h: 358, a: 1 };
+  const roseB = { l: 0.62, c: 0.2, h: 1, a: 0.16 };
+  assert.equal(sameOklchSwatch(roseA, roseB), true);
+
+  const blue = { l: 0.55, c: 0.18, h: 255, a: 1 };
+  assert.equal(sameOklchSwatch(roseA, blue), false);
+});
+
+void test("formatMixedNumber formats uniform rounded integers and Mixed when null", () => {
+  assert.equal(formatMixedNumber(14.4), "14");
+  assert.equal(formatMixedNumber(15.6), "16");
+  assert.equal(formatMixedNumber(null), "Mixed");
+});
+
+void test("connectorCapPreset distinguishes uniform presets and returns null when mixed", () => {
+  assert.equal(connectorCapPreset({ start_cap: "none", end_cap: "none" }), "none");
+  assert.equal(connectorCapPreset({ start_cap: "none", end_cap: "arrow" }), "end");
+  assert.equal(connectorCapPreset({ start_cap: "arrow", end_cap: "arrow" }), "both");
+  assert.equal(connectorCapPreset({ start_cap: null, end_cap: "arrow" }), null);
+  assert.equal(connectorCapPreset({ start_cap: "none", end_cap: null }), null);
+  assert.equal(connectorCapPreset({ start_cap: null, end_cap: null }), null);
+});

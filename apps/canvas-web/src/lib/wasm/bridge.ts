@@ -17,8 +17,10 @@ import {
 export type {
   ActionDescriptor,
   CanvasContextMenuState,
+  CardChrome,
   CardStyle,
   ClientKind,
+  ConnectorCap,
   ConnectorStyleView,
   EditSessionView,
   EraserMode,
@@ -33,6 +35,7 @@ export type {
   TextAlign,
   TextFont,
   TextSpliceInput,
+  TextStyleView,
   ToolPrefsSnapshot,
   VisibleSection,
 } from "#lib/wasm/types";

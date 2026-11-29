@@ -1,8 +1,8 @@
 use canvas_engine::{ActionId, CanvasEngine, KeyPress, ToolMode};
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
-    BoardId, ClientId, ClientKind, EraserMode, InputEvent, NodeId, StylusSample, SyncServerMsg,
-    TextAlign, TextFont,
+    BoardId, CardChrome, ClientId, ClientKind, ConnectorCap, EraserMode, InputEvent, NodeId,
+    StylusSample, SyncServerMsg, TextAlign, TextFont,
 };
 use canvas_sync::Utf16Splice;
 use core::ffi::{CStr, c_char};
@@ -741,6 +741,26 @@ pub extern "C" fn canvas_adjust_selection_font_size(handle: *mut CanvasHandle, d
     with_handle(handle, |eng| eng.adjust_selection_font_size(delta_px));
 }
 
+/// Set the card frame chrome (`"card" | "loose"`) uniformly across selected cards/loose text.
+///
+/// # Safety
+/// `chrome` must be null or a valid NUL-terminated UTF-8 C string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_set_selection_chrome(
+    handle: *mut CanvasHandle,
+    chrome: *const c_char,
+) {
+    if chrome.is_null() {
+        return;
+    }
+    let raw = unsafe { CStr::from_ptr(chrome) }.to_str().unwrap_or("card");
+    let parsed = match raw {
+        "loose" => CardChrome::Loose,
+        _ => CardChrome::Card,
+    };
+    with_handle(handle, |eng| eng.set_selection_chrome(parsed));
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn canvas_toggle_selection_chrome(handle: *mut CanvasHandle) {
     with_handle(handle, CanvasEngine::toggle_selection_chrome);
@@ -824,6 +844,34 @@ pub extern "C" fn canvas_set_selection_connector_color(
 #[unsafe(no_mangle)]
 pub extern "C" fn canvas_adjust_selection_connector_width(handle: *mut CanvasHandle, delta: f32) {
     with_handle(handle, |eng| eng.adjust_selection_connector_width(delta));
+}
+
+/// Set start and end connector arrowheads (`"none" | "arrow"`) uniformly across selected connectors.
+///
+/// # Safety
+/// `start_cap` and `end_cap` must be null or valid NUL-terminated UTF-8 C strings.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_set_selection_connector_caps(
+    handle: *mut CanvasHandle,
+    start_cap: *const c_char,
+    end_cap: *const c_char,
+) {
+    if start_cap.is_null() || end_cap.is_null() {
+        return;
+    }
+    let start_raw = unsafe { CStr::from_ptr(start_cap) }
+        .to_str()
+        .unwrap_or("none");
+    let end_raw = unsafe { CStr::from_ptr(end_cap) }
+        .to_str()
+        .unwrap_or("none");
+    let parse_cap = |raw: &str| match raw {
+        "arrow" => ConnectorCap::Arrow,
+        _ => ConnectorCap::None,
+    };
+    with_handle(handle, |eng| {
+        eng.set_selection_connector_caps(parse_cap(start_raw), parse_cap(end_raw));
+    });
 }
 
 #[unsafe(no_mangle)]

@@ -100,6 +100,7 @@ declare module "$canvas-wasm" {
     setSelectionFont(font: string): void;
     setSelectionAlign(align: string): void;
     adjustSelectionFontSize(deltaPx: number): void;
+    setSelectionChrome(chrome: string): void;
     toggleSelectionChrome(): void;
     setSelectionInkColor(l: number, c: number, h: number): void;
     adjustSelectionInkWidth(delta: number): void;
@@ -107,6 +108,7 @@ declare module "$canvas-wasm" {
     setSelectionSectionFill(l: number, c: number, h: number): void;
     setSelectionConnectorColor(l: number, c: number, h: number): void;
     adjustSelectionConnectorWidth(delta: number): void;
+    setSelectionConnectorCaps(startCap: string, endCap: string): void;
     cycleSelectionConnectorCaps(): void;
     prepareContextMenuAtJson(screenX: number, screenY: number, isApple: boolean): string;
     pointerDownUnified(x: number, y: number, tsMs: number, pressure: number, shift: boolean, forcePan: boolean): void;

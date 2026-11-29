@@ -16,6 +16,23 @@ struct CanvasCardStyle: Codable, Equatable, Sendable {
   )
 }
 
+/// Multi-selection aggregated typography & frame state (`nil` = mixed across selected text nodes).
+struct CanvasTextStyle: Codable, Equatable, Sendable {
+  let chrome: String?
+  let sizing: String?
+  let align: String?
+  let font: String?
+  let base_font_size: Double?
+
+  init(cardStyle: CanvasCardStyle) {
+    self.chrome = cardStyle.chrome
+    self.sizing = cardStyle.sizing
+    self.align = cardStyle.align
+    self.font = cardStyle.font
+    self.base_font_size = cardStyle.base_font_size
+  }
+}
+
 struct CanvasScreenBox: Codable, Equatable, Sendable {
   let x: Double
   let y: Double
@@ -52,8 +69,8 @@ struct CanvasSnapGuide: Codable, Equatable, Sendable {
 }
 
 struct CanvasInkStyle: Codable, Equatable, Sendable {
-  let color: OklchColor
-  let base_width: Float
+  let color: OklchColor?
+  let base_width: Float?
 }
 
 struct CanvasConnectorHandles: Codable, Equatable, Sendable {
@@ -64,16 +81,14 @@ struct CanvasConnectorHandles: Codable, Equatable, Sendable {
 }
 
 struct CanvasSectionStyle: Codable, Equatable, Sendable {
-  let node_id: String
-  let title: String
-  let fill: OklchColor
+  let fill: OklchColor?
 }
 
 struct CanvasConnectorStyle: Codable, Equatable, Sendable {
-  let color: OklchColor
-  let width: Float
-  let start_cap: String
-  let end_cap: String
+  let color: OklchColor?
+  let width: Float?
+  let start_cap: String?
+  let end_cap: String?
 }
 
 struct CanvasVisibleSection: Codable, Equatable, Identifiable, Sendable {
@@ -114,7 +129,7 @@ struct CanvasSelectionOverlay: Codable, Equatable, Sendable {
   let connector_handles: CanvasConnectorHandles?
   let connector_snap_point: CanvasScreenPoint?
   let snap_guides: [CanvasSnapGuide]
-  let active_text_style: CanvasCardStyle?
+  let active_text_style: CanvasTextStyle?
   let active_ink_style: CanvasInkStyle?
   let active_section_style: CanvasSectionStyle?
   let active_connector_style: CanvasConnectorStyle?

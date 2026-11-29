@@ -89,10 +89,13 @@ interface CardLayout {
   math_ml: string | null;
 }
 
-type CardChrome = "card" | "loose";
+export type CardChrome = "card" | "loose";
 type TextSizing = "auto_height" | "auto_width" | "fixed";
 export type TextAlign = "left" | "center" | "right";
 export type TextFont = "serif" | "sans" | "rounded" | "sketch" | "mono";
+
+/** Per-property multi-selection value: `T` when uniform across all applicable nodes, `null` when mixed. */
+export type MixedValue<T> = T | null;
 
 export interface CardStyle {
   chrome: CardChrome;
@@ -101,6 +104,14 @@ export interface CardStyle {
   font: TextFont;
   base_font_size: number;
   text_color?: OklchColor | null;
+}
+
+export interface TextStyleView {
+  chrome: MixedValue<CardChrome>;
+  sizing: MixedValue<TextSizing>;
+  align: MixedValue<TextAlign>;
+  font: MixedValue<TextFont>;
+  base_font_size: MixedValue<number>;
 }
 
 type ResizeHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
@@ -128,11 +139,11 @@ interface ScreenSnapGuide {
 }
 
 export interface InkStyleView {
-  color: OklchColor;
-  base_width: number;
+  color: MixedValue<OklchColor>;
+  base_width: MixedValue<number>;
 }
 
-type ConnectorCap = "none" | "arrow";
+export type ConnectorCap = "none" | "arrow";
 
 interface ConnectorHandlesView {
   start: { x: number; y: number };
@@ -142,16 +153,14 @@ interface ConnectorHandlesView {
 }
 
 export interface SectionStyleView {
-  node_id: string;
-  title: string;
-  fill: OklchColor;
+  fill: MixedValue<OklchColor>;
 }
 
 export interface ConnectorStyleView {
-  color: OklchColor;
-  width: number;
-  start_cap: ConnectorCap;
-  end_cap: ConnectorCap;
+  color: MixedValue<OklchColor>;
+  width: MixedValue<number>;
+  start_cap: MixedValue<ConnectorCap>;
+  end_cap: MixedValue<ConnectorCap>;
 }
 
 export interface VisibleSection {
@@ -197,7 +206,7 @@ export interface SelectionOverlayView {
   connector_handles: ConnectorHandlesView | null;
   connector_snap_point: { x: number; y: number } | null;
   snap_guides: ScreenSnapGuide[];
-  active_text_style: CardStyle | null;
+  active_text_style: TextStyleView | null;
   active_ink_style: InkStyleView | null;
   active_section_style: SectionStyleView | null;
   active_connector_style: ConnectorStyleView | null;
@@ -282,7 +291,7 @@ export interface ActionDescriptor {
   shortcut: string | null;
   enabled: boolean;
   disabled_reason_copy_id: string | null;
-  check?: { kind: "checkbox" | "radio"; checked: boolean } | null;
+  check?: { kind: "checkbox" | "radio"; checked: boolean; mixed?: boolean } | null;
 }
 
 export type ClientKind = "web" | "ipad" | "desktop" | "agent" | "guest";

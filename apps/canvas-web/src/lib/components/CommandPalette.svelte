@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
-  import { Check, Search } from "@lucide/svelte";
+  import { Check, Minus, Search } from "@lucide/svelte";
   import { tick } from "svelte";
   import Kbd from "#lib/components/ui/kbd/Kbd.svelte";
   import ShortcutHint from "#lib/components/ui/kbd/ShortcutHint.svelte";
@@ -100,14 +100,15 @@
             {@const check = item.check ?? null}
             {@const role =
               check?.kind === "checkbox" ? "menuitemcheckbox" : check?.kind === "radio" ? "menuitemradio" : "menuitem"}
+            {@const checkMixed = Boolean(check?.mixed)}
             <button
               type="button"
               {role}
-              aria-checked={check ? check.checked : undefined}
+              aria-checked={check ? (checkMixed ? "mixed" : check.checked) : undefined}
               aria-disabled={!item.enabled}
               data-palette-action={item.id}
               data-check-kind={check?.kind}
-              data-checked={check ? String(check.checked) : undefined}
+              data-checked={check ? (checkMixed ? "mixed" : String(check.checked)) : undefined}
               class="flex h-8 w-full items-center justify-between gap-2 rounded-md px-2.5 text-left text-xs transition-colors {highlighted
                 ? 'bg-muted text-foreground'
                 : 'text-foreground/90 hover:bg-muted/60'} {!item.enabled
@@ -122,12 +123,15 @@
                 {#if check?.kind === "checkbox"}
                   <span
                     aria-hidden="true"
-                    data-palette-checkbox={check.checked ? "checked" : "unchecked"}
-                    class="flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border transition-colors {check.checked
+                    data-palette-checkbox={checkMixed ? "mixed" : check.checked ? "checked" : "unchecked"}
+                    class="flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border transition-colors {check.checked ||
+                    checkMixed
                       ? 'border-foreground bg-foreground text-background'
                       : 'border-foreground/30 bg-transparent'}"
                   >
-                    {#if check.checked}
+                    {#if checkMixed}
+                      <Minus class="size-2.5" strokeWidth={2.75} />
+                    {:else if check.checked}
                       <Check class="size-2.5" strokeWidth={2.75} />
                     {/if}
                   </span>

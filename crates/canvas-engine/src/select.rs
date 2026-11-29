@@ -13,14 +13,18 @@ use crate::hierarchy::{
     apply_section_drop_reparenting, can_group_selection, can_ungroup_selection,
     finish_create_section,
 };
+use crate::selection_style::{
+    ConnectorStyleView, InkStyleView, SectionStyleView, TextStyleView, selected_connector_style,
+    selected_ink_style, selected_section_style, selected_text_style,
+};
 use crate::state::{
     CreatingConnectorState, DraggingConnectorEndState, DraggingState, ResizeHandle, ResizingState,
     RotatingState, SnapGuide, ToolMode, ToolState,
 };
-use canvas_math::{Camera, Oklch, Rect, Vec2};
+use canvas_math::{Camera, Rect, Vec2};
 use canvas_schema::{
     CardChrome, CardStyle, Command, ConnectorCap, ConnectorEndpoint, Node, NodeId, NodeKind,
-    NodeTransform, TextAlign, TextFont, TextSizing,
+    NodeTransform, TextSizing,
 };
 use canvas_sync::{BoardDoc, TextCrdt};
 use serde::Serialize;
@@ -62,13 +66,6 @@ pub struct ScreenSnapGuide {
     pub is_gap: bool,
 }
 
-/// Representative ink style projected when the selection includes one or more ink strokes.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-pub struct InkStyleView {
-    pub color: Oklch,
-    pub base_width: f32,
-}
-
 /// Screen-space start/end drag handles projected when a single `Connector` is selected.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct ConnectorHandlesView {
@@ -76,23 +73,6 @@ pub struct ConnectorHandlesView {
     pub end: Vec2,
     pub start_bound: bool,
     pub end_bound: bool,
-}
-
-/// Representative section style projected when the selection includes a `Section`.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct SectionStyleView {
-    pub node_id: String,
-    pub title: String,
-    pub fill: Oklch,
-}
-
-/// Representative connector style projected when the selection includes a `Connector`.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-pub struct ConnectorStyleView {
-    pub color: Oklch,
-    pub width: f32,
-    pub start_cap: ConnectorCap,
-    pub end_cap: ConnectorCap,
 }
 
 /// Single contextual action projected from `ActionRegistry` for selection bars & context menus.
@@ -120,7 +100,7 @@ pub struct SelectionOverlayView {
     pub connector_handles: Option<ConnectorHandlesView>,
     pub connector_snap_point: Option<Vec2>,
     pub snap_guides: Vec<ScreenSnapGuide>,
-    pub active_text_style: Option<CardStyle>,
+    pub active_text_style: Option<TextStyleView>,
     pub active_ink_style: Option<InkStyleView>,
     pub active_section_style: Option<SectionStyleView>,
     pub active_connector_style: Option<ConnectorStyleView>,
@@ -1501,7 +1481,7 @@ pub fn project_selection_overlay(engine: &CanvasEngine) -> SelectionOverlayView 
         connector_handles,
         connector_snap_point: project_connector_snap_point(engine, cam),
         snap_guides: project_snap_guides(engine, cam),
-        active_text_style: selected_card_style(engine),
+        active_text_style: selected_text_style(engine),
         active_ink_style: selected_ink_style(engine),
         active_section_style: selected_section_style(engine),
         active_connector_style: selected_connector_style(engine),
@@ -1666,89 +1646,6 @@ const fn cursor_for_handle(h: ResizeHandle) -> &'static str {
     }
 }
 
-fn selected_card_style(engine: &CanvasEngine) -> Option<CardStyle> {
-    if engine.selection.is_empty() || matches!(engine.tool, ToolState::EditingText { .. }) {
-        return None;
-    }
-    for id in &engine.selection {
-        if let Some(Node {
-            kind: NodeKind::Card { style, .. },
-            ..
-        }) = engine.sync.view_doc.nodes.get(id)
-        {
-            return Some(*style);
-        }
-    }
-    None
-}
-
-fn selected_ink_style(engine: &CanvasEngine) -> Option<InkStyleView> {
-    if engine.selection.is_empty() || matches!(engine.tool, ToolState::EditingText { .. }) {
-        return None;
-    }
-    for id in &engine.selection {
-        if let Some(Node {
-            kind: NodeKind::Ink(stroke),
-            ..
-        }) = engine.sync.view_doc.nodes.get(id)
-        {
-            return Some(InkStyleView {
-                color: stroke.color,
-                base_width: stroke.base_width,
-            });
-        }
-    }
-    None
-}
-
-fn selected_section_style(engine: &CanvasEngine) -> Option<SectionStyleView> {
-    if engine.selection.is_empty() || matches!(engine.tool, ToolState::EditingText { .. }) {
-        return None;
-    }
-    for id in &engine.selection {
-        if let Some(Node {
-            kind: NodeKind::Section { title, fill },
-            ..
-        }) = engine.sync.view_doc.nodes.get(id)
-        {
-            return Some(SectionStyleView {
-                node_id: id.0.clone(),
-                title: title.clone(),
-                fill: *fill,
-            });
-        }
-    }
-    None
-}
-
-fn selected_connector_style(engine: &CanvasEngine) -> Option<ConnectorStyleView> {
-    if engine.selection.is_empty() || matches!(engine.tool, ToolState::EditingText { .. }) {
-        return None;
-    }
-    for id in &engine.selection {
-        if let Some(Node {
-            kind:
-                NodeKind::Connector {
-                    color,
-                    width,
-                    start_cap,
-                    end_cap,
-                    ..
-                },
-            ..
-        }) = engine.sync.view_doc.nodes.get(id)
-        {
-            return Some(ConnectorStyleView {
-                color: *color,
-                width: *width,
-                start_cap: *start_cap,
-                end_cap: *end_cap,
-            });
-        }
-    }
-    None
-}
-
 /// Project contextual actions from `ActionRegistry` for the current selection (or empty canvas).
 #[must_use]
 pub fn selection_context_actions(engine: &CanvasEngine, is_apple: bool) -> Vec<ContextAction> {
@@ -1896,108 +1793,6 @@ fn rect_from_points(a: Vec2, b: Vec2) -> Rect {
         (b.x - a.x).abs(),
         (b.y - a.y).abs(),
     )
-}
-
-/// Apply a style mutation across all currently selected Card/Loose-Text nodes atomically.
-pub fn mutate_selected_card_style(engine: &mut CanvasEngine, mut f: impl FnMut(&mut CardStyle)) {
-    let mut updated = Vec::new();
-    for id in &engine.selection {
-        let Some(existing) = engine.sync.view_doc.nodes.get(id) else {
-            continue;
-        };
-        if let NodeKind::Card { .. } = &existing.kind {
-            let mut next = existing.clone();
-            if let NodeKind::Card {
-                text_key, style, ..
-            } = &mut next.kind
-            {
-                f(style);
-                let text = engine.sync.text.get_text(text_key);
-                let laid = canvas_layout::layout_card_styled(&text, next.bounds.width, style);
-                let min_h = match style.chrome {
-                    CardChrome::Card => 130.0,
-                    CardChrome::Loose => 0.0,
-                };
-                match style.sizing {
-                    TextSizing::AutoWidth => {
-                        next.bounds.width = laid.size_width;
-                        next.bounds.height = laid.size_height.max(min_h);
-                    }
-                    TextSizing::AutoHeight => {
-                        next.bounds.width = next.bounds.width.max(laid.size_width);
-                        next.bounds.height = laid.size_height.max(min_h);
-                    }
-                    TextSizing::Fixed => {}
-                }
-            }
-            updated.push(next);
-        }
-    }
-    if !updated.is_empty() {
-        let _ = engine.dispatch(&Command::UpdateNodes {
-            nodes: updated,
-            agent_turn: None,
-        });
-    }
-}
-
-pub fn toggle_selected_chrome(engine: &mut CanvasEngine) {
-    mutate_selected_card_style(engine, |style| {
-        style.chrome = match style.chrome {
-            CardChrome::Card => CardChrome::Loose,
-            CardChrome::Loose => CardChrome::Card,
-        };
-    });
-}
-
-pub fn set_selected_font(engine: &mut CanvasEngine, font: TextFont) {
-    mutate_selected_card_style(engine, |style| style.font = font);
-}
-
-pub fn set_selected_align(engine: &mut CanvasEngine, align: TextAlign) {
-    mutate_selected_card_style(engine, |style| style.align = align);
-}
-
-pub fn adjust_selected_font_size(engine: &mut CanvasEngine, delta_px: f64) {
-    mutate_selected_card_style(engine, |style| {
-        style.base_font_size = (style.base_font_size + delta_px).clamp(10.0, 128.0);
-    });
-}
-
-fn mutate_selected_ink(
-    engine: &mut CanvasEngine,
-    mut f: impl FnMut(&mut canvas_schema::InkStroke),
-) {
-    let mut updated = Vec::new();
-    for id in &engine.selection {
-        let Some(existing) = engine.sync.view_doc.nodes.get(id) else {
-            continue;
-        };
-        if matches!(existing.kind, NodeKind::Ink(_)) {
-            let mut next = existing.clone();
-            if let NodeKind::Ink(stroke) = &mut next.kind {
-                f(stroke);
-                next.bounds = crate::ink::stroke_bounds(stroke);
-            }
-            updated.push(next);
-        }
-    }
-    if !updated.is_empty() {
-        let _ = engine.dispatch(&Command::UpdateNodes {
-            nodes: updated,
-            agent_turn: None,
-        });
-    }
-}
-
-pub fn set_selected_ink_color(engine: &mut CanvasEngine, color: Oklch) {
-    mutate_selected_ink(engine, |stroke| stroke.color = color);
-}
-
-pub fn adjust_selected_ink_width(engine: &mut CanvasEngine, delta: f32) {
-    mutate_selected_ink(engine, |stroke| {
-        stroke.base_width = (stroke.base_width + delta).clamp(1.0, 24.0);
-    });
 }
 
 /// Delete all selected nodes atomically and clear selection.

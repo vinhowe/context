@@ -7,7 +7,7 @@ struct SelectionBarView: View {
   let isEditing: Bool
   let canGroup: Bool
   let canUngroup: Bool
-  let textStyle: CanvasCardStyle?
+  let textStyle: CanvasTextStyle?
   let inkStyle: CanvasInkStyle?
   let sectionStyle: CanvasSectionStyle?
   let connectorStyle: CanvasConnectorStyle?
@@ -15,13 +15,13 @@ struct SelectionBarView: View {
   let onSetFont: (String) -> Void
   let onSetAlign: (String) -> Void
   let onAdjustSize: (Double) -> Void
-  let onToggleChrome: () -> Void
+  let onSetChrome: (String) -> Void
   let onSetInkColor: (OklchColor) -> Void
   let onAdjustInkWidth: (Float) -> Void
   let onSetSectionFill: (OklchColor) -> Void
   let onSetConnectorColor: (OklchColor) -> Void
   let onAdjustConnectorWidth: (Float) -> Void
-  let onCycleConnectorCaps: () -> Void
+  let onSetConnectorCaps: (String, String) -> Void
   let onRunAction: (String) -> Void
 
   private let voices: [(id: String, label: String)] = [
@@ -78,7 +78,7 @@ struct SelectionBarView: View {
   }
 
   @ViewBuilder
-  private func textSection(style: CanvasCardStyle) -> some View {
+  private func textSection(style: CanvasTextStyle) -> some View {
     ForEach(voices, id: \.id) { voice in
       Button {
         onSetFont(voice.id)
@@ -87,6 +87,7 @@ struct SelectionBarView: View {
           .font(CanvasFonts.swiftUIFont(voice: voice.id, size: 15))
       }
       .buttonStyle(ConcentricBarButtonStyle(active: style.font == voice.id))
+      .accessibilityAddTraits(style.font == voice.id ? .isSelected : [])
     }
 
     Divider().frame(height: 18)
@@ -99,10 +100,11 @@ struct SelectionBarView: View {
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
 
-    Text("\(Int(style.base_font_size.rounded()))")
+    Text(mixedNumberLabel(style.base_font_size))
       .font(.subheadline.weight(.medium).monospacedDigit())
       .foregroundStyle(.secondary)
       .frame(minWidth: 28)
+      .padding(.horizontal, 2)
 
     Button {
       onAdjustSize(2.0)
@@ -120,17 +122,8 @@ struct SelectionBarView: View {
 
     Divider().frame(height: 18)
 
-    Button {
-      onToggleChrome()
-    } label: {
-      HStack(spacing: 5) {
-        Image(systemName: style.chrome == "loose" ? "square" : "textformat")
-          .font(.body.weight(.medium))
-        Text(style.chrome == "loose" ? "Card" : "Loose")
-          .font(.subheadline.weight(.medium))
-      }
-    }
-    .buttonStyle(ConcentricBarButtonStyle(active: false))
+    chromeButton(current: style.chrome, chrome: "card", label: "Card", icon: "square")
+    chromeButton(current: style.chrome, chrome: "loose", label: "Loose", icon: "textformat")
   }
 
   @ViewBuilder
@@ -156,10 +149,11 @@ struct SelectionBarView: View {
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
 
-    Text("\(Int(ink.base_width.rounded()))")
+    Text(mixedNumberLabel(ink.base_width.map(Double.init)))
       .font(.subheadline.weight(.medium).monospacedDigit())
       .foregroundStyle(.secondary)
       .frame(minWidth: 24)
+      .padding(.horizontal, 2)
 
     Button {
       onAdjustInkWidth(1.0)
@@ -176,7 +170,7 @@ struct SelectionBarView: View {
       ForEach(Array(colors.enumerated()), id: \.offset) { _, swatch in
         swatchButton(
           swatch: swatch,
-          isMatch: sameColor(swatch, section.fill),
+          isMatch: sameColor(swatch, section.fill, tolL: 0.04, tolC: 0.04, tolH: 8),
           accessibilityLabel: "Change section tint"
         ) {
           onSetSectionFill(swatch)
@@ -188,11 +182,12 @@ struct SelectionBarView: View {
 
   @ViewBuilder
   private func connectorSection(connector: CanvasConnectorStyle) -> some View {
+    let activeCaps = connectorCapPreset(connector)
     HStack(spacing: 4) {
       ForEach(Array(colors.enumerated()), id: \.offset) { _, swatch in
         swatchButton(
           swatch: swatch,
-          isMatch: sameColor(swatch, connector.color),
+          isMatch: sameColor(swatch, connector.color, tolL: 0.04, tolC: 0.04, tolH: 8),
           accessibilityLabel: "Recolor connector"
         ) {
           onSetConnectorColor(swatch)
@@ -209,10 +204,11 @@ struct SelectionBarView: View {
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
 
-    Text("\(Int(connector.width.rounded()))")
+    Text(mixedNumberLabel(connector.width.map(Double.init)))
       .font(.subheadline.weight(.medium).monospacedDigit())
       .foregroundStyle(.secondary)
       .frame(minWidth: 24)
+      .padding(.horizontal, 2)
 
     Button {
       onAdjustConnectorWidth(1.0)
@@ -222,18 +218,29 @@ struct SelectionBarView: View {
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
 
-    Button {
-      onCycleConnectorCaps()
-    } label: {
-      let icon =
-        connector.start_cap == "arrow" && connector.end_cap == "arrow"
-        ? "arrow.left.and.right"
-        : (connector.end_cap == "arrow" ? "arrow.right" : "minus")
-      Image(systemName: icon)
-        .font(.body.weight(.medium))
-    }
-    .buttonStyle(ConcentricBarButtonStyle(active: false))
-    .accessibilityLabel("Cycle connector arrows")
+    Divider().frame(height: 18)
+
+    connectorCapButton(
+      active: activeCaps == "none",
+      icon: "minus",
+      label: "No arrows",
+      startCap: "none",
+      endCap: "none"
+    )
+    connectorCapButton(
+      active: activeCaps == "end",
+      icon: "arrow.right",
+      label: "End arrow",
+      startCap: "none",
+      endCap: "arrow"
+    )
+    connectorCapButton(
+      active: activeCaps == "both",
+      icon: "arrow.left.and.right",
+      label: "Both arrows",
+      startCap: "arrow",
+      endCap: "arrow"
+    )
   }
 
   @ViewBuilder
@@ -321,9 +328,10 @@ struct SelectionBarView: View {
     }
     .buttonStyle(.plain)
     .accessibilityLabel(accessibilityLabel)
+    .accessibilityAddTraits(isMatch ? .isSelected : [])
   }
 
-  private func alignButton(current: String, align: String, icon: String) -> some View {
+  private func alignButton(current: String?, align: String, icon: String) -> some View {
     Button {
       onSetAlign(align)
     } label: {
@@ -331,9 +339,72 @@ struct SelectionBarView: View {
         .font(.body.weight(.medium))
     }
     .buttonStyle(ConcentricBarButtonStyle(active: current == align))
+    .accessibilityAddTraits(current == align ? .isSelected : [])
   }
 
-  private func sameColor(_ a: OklchColor, _ b: OklchColor) -> Bool {
-    abs(a.l - b.l) < 0.03 && abs(a.c - b.c) < 0.03 && abs(a.h - b.h) < 5
+  private func chromeButton(
+    current: String?,
+    chrome: String,
+    label: String,
+    icon: String
+  ) -> some View {
+    Button {
+      onSetChrome(chrome)
+    } label: {
+      HStack(spacing: 5) {
+        Image(systemName: icon)
+          .font(.body.weight(.medium))
+        Text(label)
+          .font(.subheadline.weight(.medium))
+      }
+    }
+    .buttonStyle(ConcentricBarButtonStyle(active: current == chrome))
+    .accessibilityAddTraits(current == chrome ? .isSelected : [])
+  }
+
+  private func connectorCapButton(
+    active: Bool,
+    icon: String,
+    label: String,
+    startCap: String,
+    endCap: String
+  ) -> some View {
+    Button {
+      onSetConnectorCaps(startCap, endCap)
+    } label: {
+      Image(systemName: icon)
+        .font(.body.weight(.medium))
+    }
+    .buttonStyle(ConcentricBarButtonStyle(active: active))
+    .accessibilityLabel(label)
+    .accessibilityAddTraits(active ? .isSelected : [])
+  }
+
+  private func mixedNumberLabel(_ value: Double?) -> String {
+    guard let value else { return "Mixed" }
+    return "\(Int(value.rounded()))"
+  }
+
+  private func connectorCapPreset(_ connector: CanvasConnectorStyle) -> String? {
+    guard let start = connector.start_cap, let end = connector.end_cap else { return nil }
+    if start == "arrow" && end == "arrow" { return "both" }
+    if start == "none" && end == "arrow" { return "end" }
+    if start == "none" && end == "none" { return "none" }
+    return nil
+  }
+
+  private func sameColor(
+    _ a: OklchColor,
+    _ b: OklchColor?,
+    tolL: Float = 0.03,
+    tolC: Float = 0.03,
+    tolH: Float = 5
+  ) -> Bool {
+    guard let b else { return false }
+    guard abs(a.l - b.l) < tolL && abs(a.c - b.c) < tolC else { return false }
+    if max(a.c, b.c) < 0.005 { return true }
+    let raw = abs(a.h - b.h).truncatingRemainder(dividingBy: 360)
+    let wrapped = min(raw, 360 - raw)
+    return wrapped < tolH
   }
 }

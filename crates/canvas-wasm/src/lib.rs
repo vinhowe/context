@@ -6,8 +6,8 @@ use canvas_engine::{ActionId, CanvasEngine, KeyPress, ToolMode};
 use canvas_layout::{BuiltInMathLayouter, MathLayouter};
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
-    AgentTurnId, BoardId, ClientId, ClientKind, Command, EraserMode, InputEvent, NodeId,
-    StylusSample, SyncServerMsg, TextAlign, TextFont,
+    AgentTurnId, BoardId, CardChrome, ClientId, ClientKind, Command, ConnectorCap, EraserMode,
+    InputEvent, NodeId, StylusSample, SyncServerMsg, TextAlign, TextFont,
 };
 use canvas_sync::Utf16Splice;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -652,6 +652,15 @@ impl WasmCanvas {
         self.engine.adjust_selection_font_size(delta_px);
     }
 
+    #[wasm_bindgen(js_name = setSelectionChrome)]
+    pub fn set_selection_chrome(&mut self, chrome: &str) {
+        let parsed = match chrome {
+            "loose" => CardChrome::Loose,
+            _ => CardChrome::Card,
+        };
+        self.engine.set_selection_chrome(parsed);
+    }
+
     #[wasm_bindgen(js_name = toggleSelectionChrome)]
     pub fn toggle_selection_chrome(&mut self) {
         self.engine.toggle_selection_chrome();
@@ -710,6 +719,16 @@ impl WasmCanvas {
     #[wasm_bindgen(js_name = adjustSelectionConnectorWidth)]
     pub fn adjust_selection_connector_width(&mut self, delta: f32) {
         self.engine.adjust_selection_connector_width(delta);
+    }
+
+    #[wasm_bindgen(js_name = setSelectionConnectorCaps)]
+    pub fn set_selection_connector_caps(&mut self, start_cap: &str, end_cap: &str) {
+        let parse_cap = |raw: &str| match raw {
+            "arrow" => ConnectorCap::Arrow,
+            _ => ConnectorCap::None,
+        };
+        self.engine
+            .set_selection_connector_caps(parse_cap(start_cap), parse_cap(end_cap));
     }
 
     #[wasm_bindgen(js_name = cycleSelectionConnectorCaps)]
