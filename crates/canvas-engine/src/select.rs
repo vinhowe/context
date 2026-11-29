@@ -783,7 +783,9 @@ pub fn cancel_select_gesture(engine: &mut CanvasEngine, prev: ToolState) {
         ToolState::Resizing(r) => restore_originals(&mut engine.sync.view_doc, &r.originals),
         ToolState::Rotating(r) => restore_originals(&mut engine.sync.view_doc, &r.originals),
         ToolState::DraggingConnectorEnd(st) => {
-            engine.sync.view_doc.nodes.insert(st.node_id, st.original);
+            if engine.sync.view_doc.nodes.contains_key(&st.node_id) {
+                engine.sync.view_doc.nodes.insert(st.node_id, st.original);
+            }
         }
         ToolState::Marquee {
             initial_selection, ..
@@ -926,7 +928,9 @@ fn collect_selected_originals(
 
 fn restore_originals(doc: &mut BoardDoc, originals: &BTreeMap<NodeId, Node>) {
     for (id, orig) in originals {
-        doc.nodes.insert(id.clone(), orig.clone());
+        if doc.nodes.contains_key(id) {
+            doc.nodes.insert(id.clone(), orig.clone());
+        }
     }
 }
 
@@ -1115,7 +1119,7 @@ fn finish_create_loose_text(engine: &mut CanvasEngine, start_world: Vec2, end_wo
     }
 }
 
-fn apply_drag_preview(
+pub(crate) fn apply_drag_preview(
     doc: &mut BoardDoc,
     originals: &BTreeMap<NodeId, Node>,
     detached: &BTreeMap<NodeId, Node>,
