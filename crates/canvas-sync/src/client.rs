@@ -1,5 +1,7 @@
 use crate::{BoardDoc, LoroTextCrdt, Utf16Splice};
-use canvas_schema::{AtomicPatch, BoardId, ClientId, NodeOp, OpId, SyncClientMsg, SyncServerMsg};
+use canvas_schema::{
+    AtomicPatch, BoardId, ClientId, ClientKind, NodeOp, OpId, SyncClientMsg, SyncServerMsg,
+};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 /// Local optimistic mutation waiting for server acknowledgement.
@@ -22,6 +24,7 @@ pub struct SyncClient {
     pub client_id: ClientId,
     pub display_name: String,
     pub is_agent: bool,
+    pub client_kind: ClientKind,
     pub server_doc: BoardDoc,
     pub view_doc: BoardDoc,
     pub text: LoroTextCrdt,
@@ -43,10 +46,16 @@ impl SyncClient {
         is_agent: bool,
     ) -> Self {
         let text = LoroTextCrdt::for_client(&client_id);
+        let client_kind = if is_agent {
+            ClientKind::Agent
+        } else {
+            ClientKind::Web
+        };
         Self {
             client_id,
             display_name,
             is_agent,
+            client_kind,
             server_doc: BoardDoc::new(board_id.clone()),
             view_doc: BoardDoc::new(board_id),
             text,
@@ -202,6 +211,7 @@ impl SyncClient {
             last_seen_seq: self.last_seen_seq,
             display_name: self.display_name.clone(),
             is_agent: self.is_agent,
+            client_kind: self.client_kind,
         }
     }
 

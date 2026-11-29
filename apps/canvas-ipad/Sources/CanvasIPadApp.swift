@@ -73,15 +73,19 @@ struct CanvasIPadApp: App {
               if let x = peer.screen_x, let y = peer.screen_y {
                 let accent = OklchColor(l: 0.62, c: 0.16, h: peer.hue).swiftUIColor
                 HStack(spacing: 4) {
-                  Image(systemName: peer.is_agent ? "cpu" : "cursorarrow")
+                  Image(systemName: "cursorarrow")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(accent)
-                  Text(peer.display_name)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(accent, in: Capsule())
+                  HStack(spacing: 3) {
+                    Image(systemName: peer.clientKindSymbol)
+                      .font(.system(size: 9, weight: .semibold))
+                    Text(peer.display_name)
+                      .font(.system(size: 10, weight: .medium))
+                  }
+                  .foregroundStyle(.white)
+                  .padding(.horizontal, 6)
+                  .padding(.vertical, 2)
+                  .background(accent, in: Capsule())
                 }
                 .offset(x: x, y: y)
                 .allowsHitTesting(false)

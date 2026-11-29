@@ -6,8 +6,8 @@ use canvas_engine::{ActionId, CanvasEngine, KeyPress, ToolMode};
 use canvas_layout::{BuiltInMathLayouter, MathLayouter};
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
-    AgentTurnId, BoardId, ClientId, Command, EraserMode, InputEvent, NodeId, StylusSample,
-    SyncServerMsg, TextAlign, TextFont,
+    AgentTurnId, BoardId, ClientId, ClientKind, Command, EraserMode, InputEvent, NodeId,
+    StylusSample, SyncServerMsg, TextAlign, TextFont,
 };
 use canvas_sync::Utf16Splice;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -427,9 +427,12 @@ impl WasmCanvas {
     }
 
     #[wasm_bindgen(js_name = setClientIdentity)]
-    pub fn set_client_identity(&mut self, client_id: &str, display_name: &str) {
-        self.engine
-            .set_client_identity(ClientId(client_id.to_owned()), display_name.to_owned());
+    pub fn set_client_identity(&mut self, client_id: &str, display_name: &str, client_kind: &str) {
+        self.engine.set_client_identity(
+            ClientId(client_id.to_owned()),
+            display_name.to_owned(),
+            ClientKind::parse(client_kind),
+        );
     }
 
     #[wasm_bindgen(js_name = syncConnected)]

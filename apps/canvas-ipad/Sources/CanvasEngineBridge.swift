@@ -242,11 +242,13 @@ final class CanvasEngineBridge {
 
   // MARK: - Authoritative Sync & Presence
 
-  func setClientIdentity(clientId: String, displayName: String) {
+  func setClientIdentity(clientId: String, displayName: String, clientKind: String = "ipad") {
     guard let h = handle else { return }
     clientId.withCString { cid in
       displayName.withCString { name in
-        canvas_set_client_identity(h, cid, name)
+        clientKind.withCString { kind in
+          canvas_set_client_identity(h, cid, name, kind)
+        }
       }
     }
   }

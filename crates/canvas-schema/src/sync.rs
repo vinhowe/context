@@ -13,12 +13,39 @@ pub struct OpId {
     pub seq: u64,
 }
 
+/// Client platform or actor kind rendered as a leading icon inside remote cursor pills.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ClientKind {
+    #[default]
+    Web,
+    Ipad,
+    Desktop,
+    Agent,
+    Guest,
+}
+
+impl ClientKind {
+    #[must_use]
+    pub fn parse(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "ipad" => Self::Ipad,
+            "desktop" => Self::Desktop,
+            "agent" => Self::Agent,
+            "guest" => Self::Guest,
+            _ => Self::Web,
+        }
+    }
+}
+
 /// Ephemeral presence state for a connected peer (never persisted to board storage).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PeerPresence {
     pub client_id: ClientId,
     pub display_name: String,
     pub is_agent: bool,
+    #[serde(default)]
+    pub client_kind: ClientKind,
     pub cursor: Option<Vec2>,
     pub tool: String,
     pub hue: f32,
@@ -36,6 +63,8 @@ pub enum SyncClientMsg {
         last_seen_seq: u64,
         display_name: String,
         is_agent: bool,
+        #[serde(default)]
+        client_kind: ClientKind,
     },
     PushPatch {
         op_id: OpId,

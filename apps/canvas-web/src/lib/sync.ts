@@ -67,7 +67,7 @@ export class CanvasSyncTransport {
     this.isGuest = options?.isGuest ?? false;
     const clientId = createSessionClientId();
     const label = options?.displayName?.trim() ?? (this.isGuest ? "Guest" : "Web");
-    bridge.canvas.setClientIdentity(clientId, label);
+    bridge.canvas.setClientIdentity(clientId, label, this.isGuest ? "guest" : "web");
   }
 
   start(): void {

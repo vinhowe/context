@@ -285,10 +285,13 @@ export interface ActionDescriptor {
   check?: { kind: "checkbox" | "radio"; checked: boolean } | null;
 }
 
+export type ClientKind = "web" | "ipad" | "desktop" | "agent" | "guest";
+
 export interface PeerCursor {
   client_id: string;
   display_name: string;
   is_agent: boolean;
+  client_kind?: ClientKind;
   screen_x: number | null;
   screen_y: number | null;
   tool: string;

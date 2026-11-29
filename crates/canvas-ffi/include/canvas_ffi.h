@@ -81,7 +81,12 @@ uint8_t canvas_handle_key_down(
 uint8_t canvas_handle_key_up(CanvasHandle *handle, const char *code, double now_ms);
 void canvas_free_string(char *ptr);
 
-void canvas_set_client_identity(CanvasHandle *handle, const char *client_id, const char *display_name);
+void canvas_set_client_identity(
+    CanvasHandle *handle,
+    const char *client_id,
+    const char *display_name,
+    const char *client_kind
+);
 void canvas_sync_connected(CanvasHandle *handle);
 void canvas_sync_disconnected(CanvasHandle *handle);
 char *canvas_drain_sync_outbox_json(CanvasHandle *handle);

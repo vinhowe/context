@@ -18,5 +18,5 @@ pub use node::{
 pub use prefs::{EraserMode, ToolPreferences};
 pub use semantic::{SemanticNode, SemanticRole, SemanticTree};
 pub use sync::{
-    ClientId, OpId, PeerPresence, SyncClientMsg, SyncServerMsg, deterministic_peer_hue,
+    ClientId, ClientKind, OpId, PeerPresence, SyncClientMsg, SyncServerMsg, deterministic_peer_hue,
 };
