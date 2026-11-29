@@ -30,6 +30,9 @@ export const markdownHighlight = HighlightStyle.define([
 
 /** Classes the live preview puts on lines, spans, and widgets. */
 export const markdownTheme = EditorView.theme({
+  // Mirror rendered HTML prose wrapping: CM6's default `break-spaces` counts trailing spaces at
+  // wrap boundaries against line width, causing earlier wraps than `white-space: normal`.
+  ".cm-lineWrapping": { whiteSpace: "pre-wrap", wordBreak: "normal" },
   ".cm-md-code": {
     backgroundColor: "var(--color-muted)",
     borderRadius: "var(--radius-sm)",
