@@ -40,16 +40,29 @@ function makeWidget(overrides: Partial<VisibleWidget> = {}): VisibleWidget {
 }
 
 void describe("isSafeImageDataUrl", () => {
-  void it("accepts safe PNG and SVG data URLs and rejects scripts or oversized payloads", () => {
+  void it("accepts safe raster and inline SVG data URLs and rejects XSS/script/oversized payloads", () => {
     assert.equal(isSafeImageDataUrl("data:image/png;base64,iVBORw0KGgo="), true);
+    assert.equal(isSafeImageDataUrl("data:image/jpeg;base64,/9j/4AAQSkZJRg=="), true);
+    assert.equal(isSafeImageDataUrl("data:image/webp;base64,UklGRh4AAABXRUJQ"), true);
     assert.equal(isSafeImageDataUrl("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>"), true);
-    assert.equal(isSafeImageDataUrl("data:image/svg+xml;charset=utf-8,%3Csvg/%3E"), true);
+    assert.equal(isSafeImageDataUrl("data:image/svg+xml;charset=utf-8,%3Csvg%20version%3D%221.1%22/%3E"), true);
 
     assert.equal(isSafeImageDataUrl(""), false);
     assert.equal(isSafeImageDataUrl("javascript:alert(1)"), false);
     assert.equal(isSafeImageDataUrl("https://evil.example/a.png"), false);
     assert.equal(isSafeImageDataUrl("data:text/html,<p>hi</p>"), false);
     assert.equal(isSafeImageDataUrl("data:image/svg+xml,<svg><script>alert(1)</script></svg>"), false);
+    assert.equal(
+      isSafeImageDataUrl("data:image/svg+xml;base64,PHN2Zz48c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQ+PC9zdmc+"),
+      false,
+    );
+    assert.equal(isSafeImageDataUrl("data:image/svg+xml,%3Cscript%3Ealert(1)%3C/script%3E"), false);
+    assert.equal(isSafeImageDataUrl("data:image/svg+xml,<svg onload=alert(1)/>"), false);
+    assert.equal(isSafeImageDataUrl("data:image/svg+xml;charset=utf-8,%3Csvg%20onClick%20%3D%20alert(1)%3E"), false);
+    assert.equal(
+      isSafeImageDataUrl("data:image/svg+xml,<svg><foreignObject><body>hi</body></foreignObject></svg>"),
+      false,
+    );
     assert.equal(isSafeImageDataUrl("data:image/svg+xml,<svg><a href='JAVASCRIPT:alert(1)'/></svg>"), false);
     assert.equal(isSafeImageDataUrl(`data:image/png;base64,${"A".repeat(512 * 1024 + 1)}`), false);
   });

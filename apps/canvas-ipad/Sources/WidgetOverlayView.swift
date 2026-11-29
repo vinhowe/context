@@ -12,14 +12,17 @@ private final class WidgetSnapshotImageCache {
   private var images: [String: UIImage] = [:]
 
   func image(for dataUrl: String?) -> UIImage? {
-    guard let url = dataUrl, url.hasPrefix("data:image/png;base64,"), url.utf8.count <= maxSnapshotBytes else {
+    guard let url = dataUrl, url.utf8.count <= maxSnapshotBytes, let comma = url.firstIndex(of: ",") else {
+      return nil
+    }
+    let header = url[..<comma].lowercased()
+    guard header == "data:image/png;base64" || header == "data:image/jpeg;base64" || header == "data:image/webp;base64" else {
       return nil
     }
     if let cached = images[url] {
       return cached
     }
-    let prefixLen = "data:image/png;base64,".count
-    let b64 = String(url.dropFirst(prefixLen))
+    let b64 = String(url[url.index(after: comma)...])
     guard let data = Data(base64Encoded: b64), let img = UIImage(data: data) else {
       return nil
     }
@@ -31,13 +34,51 @@ private final class WidgetSnapshotImageCache {
   }
 }
 
+private func isSafeSvgFragment(_ lower: String) -> Bool {
+  let blocked = [
+    "<script",
+    "<foreignobject",
+    "<iframe",
+    "<object",
+    "<embed",
+    "javascript:",
+    "vbscript:",
+    "data:text/html",
+    "text/html",
+  ]
+  if blocked.contains(where: { lower.contains($0) }) {
+    return false
+  }
+  return lower.range(of: "(?:^|[^a-z0-9_-])on[a-z]+\\s*=", options: .regularExpression) == nil
+}
+
 private func isSafeSnapshotDataUrl(_ url: String) -> Bool {
-  guard !url.isEmpty, url.utf8.count <= maxSnapshotBytes else { return false }
-  let isPng = url.hasPrefix("data:image/png;base64,")
-  let isSvg = url.hasPrefix("data:image/svg+xml,") || url.hasPrefix("data:image/svg+xml;")
-  guard isPng || isSvg else { return false }
-  let lower = url.lowercased()
-  return !lower.contains("<script") && !lower.contains("javascript:") && !lower.contains("text/html")
+  guard !url.isEmpty, url.utf8.count <= maxSnapshotBytes, let comma = url.firstIndex(of: ",") else {
+    return false
+  }
+  let headerLower = url[..<comma].lowercased()
+  let payload = String(url[url.index(after: comma)...])
+  guard !payload.isEmpty else { return false }
+  if headerLower == "data:image/png;base64"
+    || headerLower == "data:image/jpeg;base64"
+    || headerLower == "data:image/webp;base64"
+  {
+    return payload.unicodeScalars.allSatisfy {
+      ($0.value >= 65 && $0.value <= 90)
+        || ($0.value >= 97 && $0.value <= 122)
+        || ($0.value >= 48 && $0.value <= 57)
+        || $0 == "+"
+        || $0 == "/"
+        || $0 == "="
+    }
+  }
+  let isInlineSvg =
+    headerLower == "data:image/svg+xml"
+    || (headerLower.hasPrefix("data:image/svg+xml;") && !headerLower.contains(";base64"))
+  guard isInlineSvg else { return false }
+  let rawLower = payload.lowercased()
+  let decodedLower = (payload.removingPercentEncoding ?? payload).lowercased()
+  return isSafeSvgFragment(rawLower) && isSafeSvgFragment(decodedLower)
 }
 
 private func escapeHtml(_ raw: String) -> String {

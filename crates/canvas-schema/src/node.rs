@@ -35,19 +35,114 @@ pub struct InkPointDelta {
 
 const MAX_WIDGET_SNAPSHOT_BYTES: usize = 512 * 1024;
 
-/// Validate that a widget snapshot data URL is a safe, bounded PNG or SVG image payload.
+fn hex_nibble(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
+}
+
+fn percent_decode_lossy(input: &str) -> String {
+    let mut out = Vec::with_capacity(input.len());
+    let mut bytes = input.bytes();
+    while let Some(b) = bytes.next() {
+        if b == b'%' {
+            let mut look = bytes.clone();
+            if let (Some(h1), Some(h2)) = (look.next(), look.next())
+                && let (Some(d1), Some(d2)) = (hex_nibble(h1), hex_nibble(h2))
+            {
+                out.push((d1 << 4) | d2);
+                bytes = look;
+                continue;
+            }
+        }
+        out.push(b);
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+#[derive(Clone, Copy)]
+enum EventAttrState {
+    Boundary,
+    Word,
+    SawO,
+    InName(usize),
+    AfterSpace,
+}
+
+fn step_event_attr_state(state: EventAttrState, b: u8) -> Option<EventAttrState> {
+    let is_boundary = !b.is_ascii_alphanumeric() && b != b'_' && b != b'-';
+    match state {
+        EventAttrState::Boundary if b == b'o' => Some(EventAttrState::SawO),
+        EventAttrState::SawO if b == b'n' => Some(EventAttrState::InName(0)),
+        EventAttrState::InName(n) if b.is_ascii_lowercase() => Some(EventAttrState::InName(n + 1)),
+        EventAttrState::InName(n) if n > 0 && b == b'=' => None,
+        EventAttrState::InName(n) if n > 0 && b.is_ascii_whitespace() => {
+            Some(EventAttrState::AfterSpace)
+        }
+        EventAttrState::AfterSpace if b == b'=' => None,
+        EventAttrState::AfterSpace if b.is_ascii_whitespace() => Some(EventAttrState::AfterSpace),
+        _ if is_boundary => Some(EventAttrState::Boundary),
+        _ => Some(EventAttrState::Word),
+    }
+}
+
+fn has_event_handler_attr(lower: &str) -> bool {
+    let mut state = EventAttrState::Boundary;
+    for b in lower.bytes() {
+        let Some(next) = step_event_attr_state(state, b) else {
+            return true;
+        };
+        state = next;
+    }
+    false
+}
+
+fn is_safe_svg_fragment(lower: &str) -> bool {
+    !lower.contains("<script")
+        && !lower.contains("<foreignobject")
+        && !lower.contains("<iframe")
+        && !lower.contains("<object")
+        && !lower.contains("<embed")
+        && !lower.contains("javascript:")
+        && !lower.contains("vbscript:")
+        && !lower.contains("data:text/html")
+        && !lower.contains("text/html")
+        && !has_event_handler_attr(lower)
+}
+
+/// Validate that a widget snapshot data URL is a safe, bounded PNG/JPEG/WEBP or non-script inline SVG payload.
 #[must_use]
 pub fn is_safe_widget_snapshot_url(url: &str) -> bool {
     if url.is_empty() || url.len() > MAX_WIDGET_SNAPSHOT_BYTES {
         return false;
     }
-    let is_png = url.starts_with("data:image/png;base64,");
-    let is_svg = url.starts_with("data:image/svg+xml,") || url.starts_with("data:image/svg+xml;");
-    if !is_png && !is_svg {
+    let Some((header, payload)) = url.split_once(',') else {
+        return false;
+    };
+    if payload.is_empty() {
         return false;
     }
-    let lower = url.to_ascii_lowercase();
-    !lower.contains("<script") && !lower.contains("javascript:") && !lower.contains("text/html")
+    let header_lower = header.to_ascii_lowercase();
+    let is_safe_raster = matches!(
+        header_lower.as_str(),
+        "data:image/png;base64" | "data:image/jpeg;base64" | "data:image/webp;base64"
+    );
+    if is_safe_raster {
+        return payload
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='));
+    }
+    let is_inline_svg = header_lower == "data:image/svg+xml"
+        || (header_lower.starts_with("data:image/svg+xml;") && !header_lower.contains(";base64"));
+    if !is_inline_svg {
+        return false;
+    }
+    let raw_lower = payload.to_ascii_lowercase();
+    let decoded_lower = percent_decode_lossy(payload).to_ascii_lowercase();
+    is_safe_svg_fragment(&raw_lower) && is_safe_svg_fragment(&decoded_lower)
 }
 
 /// Vector ink stroke stored with origin + timing deltas (plus optional OCR metadata).
@@ -392,24 +487,32 @@ mod tests {
 
     #[test]
     fn widget_snapshot_url_validator_enforces_safe_schemes_and_size() {
-        assert!(is_safe_widget_snapshot_url(
-            "data:image/png;base64,iVBORw0KGgo="
-        ));
-        assert!(is_safe_widget_snapshot_url(
-            "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>"
-        ));
-        assert!(is_safe_widget_snapshot_url(
-            "data:image/svg+xml;charset=utf-8,%3Csvg/%3E"
-        ));
-        assert!(!is_safe_widget_snapshot_url(""));
-        assert!(!is_safe_widget_snapshot_url("javascript:alert(1)"));
-        assert!(!is_safe_widget_snapshot_url("data:text/html,<p>hi</p>"));
-        assert!(!is_safe_widget_snapshot_url(
-            "data:image/svg+xml,<svg><script>alert(1)</script></svg>"
-        ));
-        assert!(!is_safe_widget_snapshot_url(
-            "data:image/svg+xml,<svg><a href='JAVASCRIPT:alert(1)'/></svg>"
-        ));
+        let safe_urls = [
+            "data:image/png;base64,iVBORw0KGgo=",
+            "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+            "data:image/webp;base64,UklGRh4AAABXRUJQ",
+            "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>",
+            "data:image/svg+xml;charset=utf-8,%3Csvg%20version%3D%221.1%22/%3E",
+        ];
+        for url in safe_urls {
+            assert!(is_safe_widget_snapshot_url(url), "expected safe: {url}");
+        }
+
+        let unsafe_urls = [
+            "",
+            "javascript:alert(1)",
+            "data:text/html,<p>hi</p>",
+            "data:image/svg+xml,<svg><script>alert(1)</script></svg>",
+            "data:image/svg+xml;base64,PHN2Zz48c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQ+PC9zdmc+",
+            "data:image/svg+xml,%3Cscript%3Ealert(1)%3C/script%3E",
+            "data:image/svg+xml,<svg onload=alert(1)/>",
+            "data:image/svg+xml;charset=utf-8,%3Csvg%20onClick%20%3D%20alert(1)%3E",
+            "data:image/svg+xml,<svg><foreignObject><body>hi</body></foreignObject></svg>",
+            "data:image/svg+xml,<svg><a href='JAVASCRIPT:alert(1)'/></svg>",
+        ];
+        for url in unsafe_urls {
+            assert!(!is_safe_widget_snapshot_url(url), "expected unsafe: {url}");
+        }
         let oversized = format!("data:image/png;base64,{}", "A".repeat(512 * 1024 + 1));
         assert!(!is_safe_widget_snapshot_url(&oversized));
     }

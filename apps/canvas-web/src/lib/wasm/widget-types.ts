@@ -50,18 +50,55 @@ function asFiniteNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-/** Validate that a widget snapshot data URL is a safe, bounded PNG or SVG image payload. */
+const SAFE_RASTER_HEADERS = new Set(["data:image/png;base64", "data:image/jpeg;base64", "data:image/webp;base64"]);
+const EVENT_HANDLER_ATTR_RE = /(?:^|[^a-z0-9_-])on[a-z]+\s*=/i;
+
+function safePercentDecode(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw.replace(/%[0-9a-f]{2}/gi, (hex) => String.fromCharCode(Number.parseInt(hex.slice(1), 16)));
+  }
+}
+
+function isSafeSvgFragment(lower: string): boolean {
+  return (
+    !lower.includes("<script") &&
+    !lower.includes("<foreignobject") &&
+    !lower.includes("<iframe") &&
+    !lower.includes("<object") &&
+    !lower.includes("<embed") &&
+    !lower.includes("javascript:") &&
+    !lower.includes("vbscript:") &&
+    !lower.includes("data:text/html") &&
+    !lower.includes("text/html") &&
+    !EVENT_HANDLER_ATTR_RE.test(lower)
+  );
+}
+
+/** Validate that a widget snapshot data URL is a safe, bounded PNG/JPEG/WEBP or non-script inline SVG payload. */
 export function isSafeImageDataUrl(url: string): boolean {
   if (url.length === 0 || url.length > MAX_WIDGET_SNAPSHOT_BYTES) {
     return false;
   }
-  const isPng = url.startsWith("data:image/png;base64,");
-  const isSvg = url.startsWith("data:image/svg+xml,") || url.startsWith("data:image/svg+xml;");
-  if (!isPng && !isSvg) {
+  const comma = url.indexOf(",");
+  if (comma <= 0 || comma === url.length - 1) {
     return false;
   }
-  const lower = url.toLowerCase();
-  return !lower.includes("<script") && !lower.includes("javascript:") && !lower.includes("text/html");
+  const headerLower = url.slice(0, comma).toLowerCase();
+  const payload = url.slice(comma + 1);
+  if (SAFE_RASTER_HEADERS.has(headerLower)) {
+    return /^[A-Za-z0-9+/=]+$/.test(payload);
+  }
+  const isInlineSvg =
+    headerLower === "data:image/svg+xml" ||
+    (headerLower.startsWith("data:image/svg+xml;") && !headerLower.includes(";base64"));
+  if (!isInlineSvg) {
+    return false;
+  }
+  const rawLower = payload.toLowerCase();
+  const decodedLower = safePercentDecode(payload).toLowerCase();
+  return isSafeSvgFragment(rawLower) && isSafeSvgFragment(decodedLower);
 }
 
 function parseStateObjectJson(value: unknown): string | null {
