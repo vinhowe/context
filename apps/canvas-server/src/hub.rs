@@ -142,9 +142,9 @@ impl BoardHub {
         Ok(())
     }
 
-    /// Return `true` if `board_id` was explicitly deleted during this hub's lifetime.
+    /// Return `true` if `board_id` was explicitly deleted (in memory or persisted tombstone).
     pub async fn is_deleted(&self, board_id: &BoardId) -> bool {
-        self.deleted_boards.lock().await.contains(board_id)
+        self.deleted_boards.lock().await.contains(board_id) || self.store.is_board_deleted(board_id)
     }
 
     /// Subscribe to live share-link revocation and board-deletion events.
@@ -161,7 +161,7 @@ impl BoardHub {
     /// Retrieve or lazily load a board room from `SQLite`, ensuring a backing metadata row exists.
     pub async fn room(&self, board_id: &BoardId) -> Arc<BoardRoom> {
         let deleted = self.deleted_boards.lock().await;
-        if deleted.contains(board_id) {
+        if deleted.contains(board_id) || self.store.is_board_deleted(board_id) {
             return Arc::new(BoardRoom::new_deleted(SyncServerState::new(
                 board_id.clone(),
             )));

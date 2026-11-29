@@ -1028,4 +1028,191 @@ mod tests {
 
         server_task.abort();
     }
+
+    struct TempDirGuard(PathBuf);
+    impl Drop for TempDirGuard {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn make_disk_test_state(db_path: &std::path::Path) -> Arc<AppState> {
+        let store = Arc::new(BoardStore::open(db_path).unwrap());
+        let hub = BoardHub::new(Arc::clone(&store));
+        Arc::new(AppState {
+            config: ServerConfig {
+                env: AppEnv::Dev,
+                addr: SocketAddr::from(([127, 0, 0, 1], 0)),
+                guest_addr: None,
+                origin_secret: Some("origin-secret-at-least-32-bytes-long!".to_owned()),
+                data_dir: db_path.parent().unwrap().to_path_buf(),
+                agent_token: None,
+                share: ShareConfig {
+                    share_origin: "https://share.example.test".to_owned(),
+                    active_kid: "k1".to_owned(),
+                    signing_key_b64: None,
+                    kv_account_id: None,
+                    kv_namespace_id: None,
+                    kv_api_token: None,
+                },
+            },
+            default_board_id: BoardId("home".to_owned()),
+            store,
+            hub,
+            http_client: reqwest::Client::new(),
+        })
+    }
+
+    async fn ws_upgrade_status(
+        client: &reqwest::Client,
+        addr: SocketAddr,
+        board: &str,
+    ) -> StatusCode {
+        client
+            .get(format!("http://{addr}/ws/board/{board}"))
+            .header("upgrade", "websocket")
+            .header("connection", "Upgrade")
+            .header("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==")
+            .header("sec-websocket-version", "13")
+            .send()
+            .await
+            .unwrap()
+            .status()
+    }
+
+    #[tokio::test]
+    async fn deleted_board_tombstone_persists_across_server_restart() {
+        let dir = std::env::temp_dir().join(format!(
+            "canvas-h2-restart-{}-{}",
+            std::process::id(),
+            store::now_unix_ms()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let _guard = TempDirGuard(dir.clone());
+        let db_path = dir.join("canvas.sqlite");
+        let client = reqwest::Client::new();
+
+        let state1 = make_disk_test_state(&db_path);
+        state1
+            .hub
+            .bootstrap_default_board(&state1.default_board_id)
+            .await
+            .unwrap();
+        let (addr1, task1) = spawn_owner(Arc::clone(&state1)).await;
+        let (st, _) = call_json(
+            &client,
+            reqwest::Method::POST,
+            &format!("http://{addr1}/api/boards"),
+            Some(serde_json::json!({ "id": "b-restart-del", "title": "Doomed" })),
+        )
+        .await;
+        assert_eq!(st, StatusCode::CREATED);
+        let (st, _) = call_json(
+            &client,
+            reqwest::Method::DELETE,
+            &format!("http://{addr1}/api/boards/b-restart-del"),
+            None,
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK);
+        task1.abort();
+        drop(state1);
+
+        let state2 = make_disk_test_state(&db_path);
+        state2
+            .hub
+            .bootstrap_default_board(&state2.default_board_id)
+            .await
+            .unwrap();
+        let deleted_id = BoardId("b-restart-del".to_owned());
+        assert!(state2.hub.is_deleted(&deleted_id).await);
+        assert!(
+            state2
+                .hub
+                .room(&deleted_id)
+                .await
+                .deleted
+                .load(std::sync::atomic::Ordering::Acquire)
+        );
+        assert!(!state2.store.board_exists(&deleted_id));
+        assert!(state2.store.board_exists(&BoardId("home".to_owned())));
+
+        let (addr2, task2) = spawn_owner(Arc::clone(&state2)).await;
+        assert_eq!(
+            ws_upgrade_status(&client, addr2, "b-restart-del").await,
+            StatusCode::NOT_FOUND
+        );
+        let (st, boards_res) = call_json(
+            &client,
+            reqwest::Method::GET,
+            &format!("http://{addr2}/api/boards"),
+            None,
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK);
+        let ids: Vec<&str> = boards_res["boards"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|b| b["id"].as_str())
+            .collect();
+        assert_eq!(ids, vec!["home"]);
+
+        let (st, _) = call_json(
+            &client,
+            reqwest::Method::POST,
+            &format!("http://{addr2}/api/boards"),
+            Some(serde_json::json!({ "id": "b-restart-del", "title": "Reborn" })),
+        )
+        .await;
+        assert_eq!(st, StatusCode::CREATED);
+        assert!(!state2.hub.is_deleted(&deleted_id).await);
+        drop(connect_owner_ws(addr2, "b-restart-del").await);
+        task2.abort();
+    }
+
+    #[tokio::test]
+    async fn deleted_home_board_does_not_resurrect_across_restart() {
+        let dir = std::env::temp_dir().join(format!(
+            "canvas-h2-home-{}-{}",
+            std::process::id(),
+            store::now_unix_ms()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let _guard = TempDirGuard(dir.clone());
+        let db_path = dir.join("canvas.sqlite");
+
+        let state1 = make_disk_test_state(&db_path);
+        state1
+            .hub
+            .bootstrap_default_board(&state1.default_board_id)
+            .await
+            .unwrap();
+        assert!(
+            state1
+                .hub
+                .delete_board(&BoardId("home".to_owned()))
+                .await
+                .unwrap()
+        );
+        drop(state1);
+
+        let state2 = make_disk_test_state(&db_path);
+        state2
+            .hub
+            .bootstrap_default_board(&state2.default_board_id)
+            .await
+            .unwrap();
+        let home = BoardId("home".to_owned());
+        assert!(state2.hub.is_deleted(&home).await);
+        assert!(!state2.store.board_exists(&home));
+        assert!(
+            state2
+                .hub
+                .room(&home)
+                .await
+                .deleted
+                .load(std::sync::atomic::Ordering::Acquire)
+        );
+    }
 }

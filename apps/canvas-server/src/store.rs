@@ -196,7 +196,11 @@ CREATE TABLE IF NOT EXISTS share_links (
     revoked_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_share_links_board
-    ON share_links(board_id, revoked_at, exp);";
+    ON share_links(board_id, revoked_at, exp);
+CREATE TABLE IF NOT EXISTS deleted_boards (
+    board_id TEXT PRIMARY KEY,
+    deleted_at_ms INTEGER NOT NULL
+);";
 
 /// Return current wall-clock time in Unix milliseconds.
 #[must_use]
@@ -273,7 +277,9 @@ impl BoardStore {
         let count: i64 = tx
             .query_row("SELECT COUNT(*) FROM boards", [], |r| r.get(0))
             .map_err(|e| format!("sqlite count boards: {e}"))?;
-        if count == 0 {
+        let deleted = is_board_deleted_tx(&tx, &board_id.0)
+            .map_err(|e| format!("sqlite check tombstone: {e}"))?;
+        if count == 0 && !deleted {
             let now_i64 = to_i64_ms(now_ms);
             tx.execute(
                 "INSERT INTO boards (
@@ -302,6 +308,11 @@ impl BoardStore {
         let tx = conn
             .transaction()
             .map_err(|e| format!("sqlite tx begin: {e}"))?;
+        if is_board_deleted_tx(&tx, &board_id.0)
+            .map_err(|e| format!("sqlite check tombstone: {e}"))?
+        {
+            return Ok(());
+        }
         let inserted = tx
             .execute(
                 "INSERT OR IGNORE INTO boards (
@@ -315,6 +326,23 @@ impl BoardStore {
             upsert_board_fts_tx(&tx, &board_id.0, title, "", "")?;
         }
         tx.commit().map_err(|e| format!("sqlite tx commit: {e}"))
+    }
+
+    /// Return `true` if `board_id` has a persisted deletion tombstone in `deleted_boards`.
+    #[must_use]
+    pub fn is_board_deleted(&self, board_id: &BoardId) -> bool {
+        let Ok(conn) = self.conn.lock() else {
+            return false;
+        };
+        conn.query_row(
+            "SELECT 1 FROM deleted_boards WHERE board_id = ?1",
+            params![&board_id.0],
+            |r| r.get::<_, i64>(0),
+        )
+        .optional()
+        .ok()
+        .flatten()
+        .is_some()
     }
 
     /// Return `true` if `board_id` exists in `boards`.
@@ -399,6 +427,11 @@ impl BoardStore {
                 input.board_id.0
             )));
         }
+        tx.execute(
+            "DELETE FROM deleted_boards WHERE board_id = ?1",
+            params![&input.board_id.0],
+        )
+        .map_err(|e| StoreError::Internal(format!("sqlite clear deleted board: {e}")))?;
 
         let parent_str = input.parent_folder_id.as_ref().map(|f| f.0.as_str());
         tx.execute(
@@ -540,12 +573,21 @@ impl BoardStore {
             params![&board_id.0],
         )
         .map_err(|e| format!("sqlite delete board fts: {e}"))?;
-        let now_secs = i64::try_from(now_unix_ms() / 1000).unwrap_or(i64::MAX);
+        let now_ms = now_unix_ms();
+        let now_secs = i64::try_from(now_ms / 1000).unwrap_or(i64::MAX);
         tx.execute(
             "UPDATE share_links SET revoked_at = COALESCE(revoked_at, ?1) WHERE board_id = ?2",
             params![now_secs, &board_id.0],
         )
         .map_err(|e| format!("sqlite revoke board shares on delete: {e}"))?;
+        if removed > 0 {
+            tx.execute(
+                "INSERT INTO deleted_boards (board_id, deleted_at_ms) VALUES (?1, ?2)
+                 ON CONFLICT(board_id) DO UPDATE SET deleted_at_ms = excluded.deleted_at_ms",
+                params![&board_id.0, to_i64_ms(now_ms)],
+            )
+            .map_err(|e| format!("sqlite record deleted board: {e}"))?;
+        }
         tx.commit().map_err(|e| format!("sqlite tx commit: {e}"))?;
         Ok(removed > 0)
     }
@@ -1259,7 +1301,8 @@ fn init_schema(conn: &Connection) -> Result<(), rusqlite::Error> {
             "DROP TABLE IF EXISTS board_fts;
              DROP TABLE IF EXISTS board_ops;
              DROP TABLE IF EXISTS boards;
-             DROP TABLE IF EXISTS folders;",
+             DROP TABLE IF EXISTS folders;
+             DROP TABLE IF EXISTS deleted_boards;",
         )?;
     }
     conn.execute_batch(SCHEMA_SQL)?;
@@ -1350,6 +1393,17 @@ fn board_exists_tx(tx: &Transaction<'_>, board_id: &str) -> Result<bool, StoreEr
     .optional()
     .map(|opt| opt.is_some())
     .map_err(|e| StoreError::Internal(format!("sqlite check board: {e}")))
+}
+
+fn is_board_deleted_tx(tx: &Transaction<'_>, board_id: &str) -> Result<bool, StoreError> {
+    tx.query_row(
+        "SELECT 1 FROM deleted_boards WHERE board_id = ?1",
+        params![board_id],
+        |r| r.get::<_, i64>(0),
+    )
+    .optional()
+    .map(|opt| opt.is_some())
+    .map_err(|e| StoreError::Internal(format!("sqlite check deleted board: {e}")))
 }
 
 fn get_board_summary_tx(
