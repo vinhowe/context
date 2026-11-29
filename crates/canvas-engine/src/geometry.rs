@@ -361,7 +361,7 @@ fn hit_test_node_impl(
 
     // 2. Non-Section, non-Group content nodes (Cards, Ink, Connectors, Media, Widgets).
     for node in nodes.iter().rev() {
-        if matches!(node.kind, NodeKind::Group | NodeKind::Section { .. }) {
+        if node.is_locked() || matches!(node.kind, NodeKind::Group | NodeKind::Section { .. }) {
             continue;
         }
         if node_contains_world(doc, node, text, world, tol) {
@@ -402,7 +402,7 @@ pub fn hit_test_leaf_node(
         }
     }
     for node in nodes.iter().rev() {
-        if matches!(node.kind, NodeKind::Group | NodeKind::Section { .. }) {
+        if node.is_locked() || matches!(node.kind, NodeKind::Group | NodeKind::Section { .. }) {
             continue;
         }
         if node_contains_world(doc, node, text, world, tol) {

@@ -37,6 +37,9 @@ fn collect_selected_roots(engine: &CanvasEngine) -> Vec<RootBox> {
         let Some(node) = engine.sync.view_doc.nodes.get(id) else {
             continue;
         };
+        if node.is_locked() {
+            continue;
+        }
         let has_selected_ancestor = selected
             .iter()
             .any(|other| other != id && is_descendant_or_self(&engine.sync.view_doc, id, other));

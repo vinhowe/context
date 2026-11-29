@@ -49,9 +49,16 @@ pub(crate) fn collect_selected_subtree(
         let Some(node) = doc.nodes.get(id) else {
             continue;
         };
+        if node.is_locked() {
+            continue;
+        }
         ids.insert(id.clone());
         if matches!(node.kind, NodeKind::Group | NodeKind::Section { .. }) {
-            ids.extend(descendants_of(doc, id));
+            for did in descendants_of(doc, id) {
+                if doc.nodes.get(&did).is_some_and(|n| !n.is_locked()) {
+                    ids.insert(did);
+                }
+            }
         }
     }
     let mut map = BTreeMap::new();

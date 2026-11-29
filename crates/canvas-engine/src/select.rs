@@ -393,7 +393,9 @@ fn pointer_move_marquee(engine: &mut CanvasEngine, world: Vec2) {
     let rect = rect_from_points(start, world);
     let mut next_sel = if add { init.clone() } else { BTreeSet::new() };
     for node in engine.sync.view_doc.nodes.values() {
-        if marquee_hits_node(&engine.sync.view_doc, &engine.sync.text, node, start, rect) {
+        if !node.is_locked()
+            && marquee_hits_node(&engine.sync.view_doc, &engine.sync.text, node, start, rect)
+        {
             let unit = selectable_unit_for(
                 &engine.sync.view_doc,
                 &node.id,
@@ -434,7 +436,9 @@ fn pointer_move_lasso(engine: &mut CanvasEngine, world: Vec2) {
     let mut next_sel = if add { init } else { BTreeSet::new() };
     if poly.len() >= 3 {
         for node in engine.sync.view_doc.nodes.values() {
-            if polygon_intersects_node(&engine.sync.view_doc, &engine.sync.text, node, &poly) {
+            if !node.is_locked()
+                && polygon_intersects_node(&engine.sync.view_doc, &engine.sync.text, node, &poly)
+            {
                 let unit = selectable_unit_for(
                     &engine.sync.view_doc,
                     &node.id,
@@ -891,11 +895,24 @@ fn collect_selected_originals(
         let Some(node) = engine.sync.view_doc.nodes.get(id) else {
             continue;
         };
+        if node.is_locked() {
+            continue;
+        }
         ids.insert(id.clone());
         let expand = matches!(node.kind, NodeKind::Group)
             || (include_section_children && matches!(node.kind, NodeKind::Section { .. }));
         if expand {
-            ids.extend(descendants_of(&engine.sync.view_doc, id));
+            for did in descendants_of(&engine.sync.view_doc, id) {
+                if engine
+                    .sync
+                    .view_doc
+                    .nodes
+                    .get(&did)
+                    .is_some_and(|n| !n.is_locked())
+                {
+                    ids.insert(did);
+                }
+            }
         }
     }
     let mut map = BTreeMap::new();
@@ -2218,6 +2235,7 @@ fn selection_world_box(engine: &CanvasEngine) -> Option<(Rect, f64)> {
     if engine.selection.len() == 1
         && let Some(id) = engine.selection.iter().next()
         && let Some(node) = engine.sync.view_doc.nodes.get(id)
+        && !node.is_locked()
     {
         return Some((
             effective_node_bounds(&engine.sync.view_doc, &engine.sync.text, node),
@@ -2228,6 +2246,7 @@ fn selection_world_box(engine: &CanvasEngine) -> Option<(Rect, f64)> {
         .selection
         .iter()
         .filter_map(|id| engine.sync.view_doc.nodes.get(id))
+        .filter(|n| !n.is_locked())
         .collect();
     union_node_aabbs(&engine.sync.view_doc, nodes.into_iter(), &engine.sync.text).map(|r| (r, 0.0))
 }
@@ -2300,6 +2319,9 @@ pub fn mutate_selected_card_style(engine: &mut CanvasEngine, mut f: impl FnMut(&
         let Some(existing) = engine.sync.view_doc.nodes.get(id) else {
             continue;
         };
+        if existing.is_locked() {
+            continue;
+        }
         if let NodeKind::Card { .. } = &existing.kind {
             let mut next = existing.clone();
             if let NodeKind::Card {
@@ -2368,6 +2390,9 @@ fn mutate_selected_ink(
         let Some(existing) = engine.sync.view_doc.nodes.get(id) else {
             continue;
         };
+        if existing.is_locked() {
+            continue;
+        }
         if matches!(existing.kind, NodeKind::Ink(_)) {
             let mut next = existing.clone();
             if let NodeKind::Ink(stroke) = &mut next.kind {
@@ -2395,12 +2420,19 @@ pub fn adjust_selected_ink_width(engine: &mut CanvasEngine, delta: f32) {
     });
 }
 
-/// Delete all selected nodes atomically and clear selection.
+/// Delete all selected unlocked nodes atomically and clear selection.
 pub fn delete_selection(engine: &mut CanvasEngine) {
     let ids: Vec<NodeId> = engine
         .selection
         .iter()
-        .filter(|id| engine.sync.view_doc.nodes.contains_key(*id))
+        .filter(|id| {
+            engine
+                .sync
+                .view_doc
+                .nodes
+                .get(*id)
+                .is_some_and(|n| !n.is_locked())
+        })
         .cloned()
         .collect();
     if ids.is_empty() {
@@ -2414,12 +2446,19 @@ pub fn delete_selection(engine: &mut CanvasEngine) {
     engine.entered_group = None;
 }
 
-/// Nudge selected nodes by `(dx, dy)` in world pixels.
+/// Nudge selected unlocked nodes by `(dx, dy)` in world pixels.
 pub fn nudge_selection(engine: &mut CanvasEngine, dx: f64, dy: f64) {
     let ids: Vec<NodeId> = engine
         .selection
         .iter()
-        .filter(|id| engine.sync.view_doc.nodes.contains_key(*id))
+        .filter(|id| {
+            engine
+                .sync
+                .view_doc
+                .nodes
+                .get(*id)
+                .is_some_and(|n| !n.is_locked())
+        })
         .cloned()
         .collect();
     if ids.is_empty() {
@@ -2458,6 +2497,9 @@ pub fn reorder_selection(engine: &mut CanvasEngine, forward: bool) {
         let Some(existing) = engine.sync.view_doc.nodes.get(id) else {
             continue;
         };
+        if existing.is_locked() {
+            continue;
+        }
         let mut next = existing.clone();
         next.z_order = if forward {
             let seq = engine.next_id_seq;

@@ -40,7 +40,7 @@ fn groupable_selected_nodes(engine: &CanvasEngine) -> Vec<Node> {
         .selection
         .iter()
         .filter_map(|id| engine.sync.view_doc.nodes.get(id))
-        .filter(|node| !connector_binds_outside(node, &covered))
+        .filter(|node| !node.is_locked() && !connector_binds_outside(node, &covered))
         .cloned()
         .collect()
 }
@@ -220,7 +220,8 @@ pub fn finish_create_section(engine: &mut CanvasEngine, start_world: Vec2, end_w
 
     let mut insert = vec![section];
     for existing in engine.sync.view_doc.nodes.values() {
-        if existing.parent.is_some()
+        if existing.is_locked()
+            || existing.parent.is_some()
             || matches!(
                 existing.kind,
                 NodeKind::Section { .. } | NodeKind::Connector { .. }
@@ -490,7 +491,7 @@ pub fn cycle_sibling(engine: &mut CanvasEngine, reverse: bool) -> ActionEffect {
         .view_doc
         .nodes
         .values()
-        .filter(|n| n.parent == parent_scope)
+        .filter(|n| n.parent == parent_scope && !n.is_locked())
         .collect();
     if siblings.is_empty() {
         return ActionEffect::Ignored;

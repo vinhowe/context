@@ -894,7 +894,14 @@ fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> Acti
 fn apply_selection_action(engine: &mut CanvasEngine, id: ActionId) -> ActionEffect {
     match id {
         ActionId::SelectAll => {
-            engine.selection = engine.sync.view_doc.nodes.keys().cloned().collect();
+            engine.selection = engine
+                .sync
+                .view_doc
+                .nodes
+                .values()
+                .filter(|n| !n.is_locked())
+                .map(|n| n.id.clone())
+                .collect();
         }
         ActionId::ClearSelection => engine.selection.clear(),
         ActionId::DeleteSelection => delete_selection(engine),

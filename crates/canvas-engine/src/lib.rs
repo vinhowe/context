@@ -2826,4 +2826,123 @@ mod tests {
         assert!(press_test_key(&mut engine, "p", "KeyP", 0));
         assert_eq!(engine.tool_mode, ToolMode::Ink);
     }
+
+    fn insert_locked_media_node(engine: &mut CanvasEngine, id: &str, bounds: Rect) -> NodeId {
+        let node_id = NodeId(id.to_owned());
+        let node = Node {
+            id: node_id.clone(),
+            parent: None,
+            bounds,
+            rotation_rad: 0.0,
+            z_order: "a00099".to_owned(),
+            kind: NodeKind::Media {
+                source: canvas_schema::MediaSource::Image {
+                    blob: canvas_schema::BlobHash("sha256:locked".to_owned()),
+                    mime: "image/png".to_owned(),
+                },
+                is_locked: true,
+            },
+            extra: BTreeMap::new(),
+        };
+        engine
+            .dispatch(&Command::ReplaceNodes {
+                remove: Vec::new(),
+                insert: vec![node],
+                agent_turn: None,
+            })
+            .unwrap();
+        node_id
+    }
+
+    #[test]
+    fn locked_media_ignores_hit_test_marquee_and_lasso() {
+        let mut engine = CanvasEngine::new(BoardId("m2-select".to_owned()));
+        let locked =
+            insert_locked_media_node(&mut engine, "m-lock", Rect::new(100.0, 100.0, 120.0, 80.0));
+        let card = engine
+            .create_card(Rect::new(260.0, 100.0, 140.0, 130.0), "Unlocked")
+            .unwrap();
+
+        // Direct click & deep click ignore locked media.
+        engine.select_pointer_down(Vec2::new(150.0, 140.0), false);
+        engine.select_pointer_up(Vec2::new(150.0, 140.0));
+        assert!(engine.selection.is_empty());
+        engine.pointer_down_unified(sample(150.0, 140.0, 10), MOD_PRIMARY, false);
+        engine.pointer_up_unified(sample(150.0, 140.0, 20));
+        assert!(engine.selection.is_empty());
+
+        // Marquee across both selects only unlocked card.
+        engine.select_pointer_down(Vec2::new(50.0, 50.0), false);
+        engine.select_pointer_move(Vec2::new(450.0, 300.0), false);
+        engine.select_pointer_up(Vec2::new(450.0, 300.0));
+        assert!(!engine.selection.contains(&locked));
+        assert!(engine.selection.contains(&card));
+
+        // Lasso loop around both selects only unlocked card.
+        engine.selection.clear();
+        engine.set_tool_mode(ToolMode::Lasso);
+        engine.pointer_down_unified(sample(60.0, 60.0, 30), 0, false);
+        engine.pointer_move_unified(
+            &[
+                sample(440.0, 60.0, 40),
+                sample(440.0, 280.0, 50),
+                sample(60.0, 280.0, 60),
+            ],
+            0,
+        );
+        engine.pointer_up_unified(sample(60.0, 280.0, 70));
+        assert!(!engine.selection.contains(&locked));
+        assert!(engine.selection.contains(&card));
+
+        // SelectAll excludes locked media.
+        engine.selection.clear();
+        let _ = engine.run_action(ActionId::SelectAll, Vec2::new(1280.0, 720.0));
+        assert!(!engine.selection.contains(&locked));
+        assert!(engine.selection.contains(&card));
+    }
+
+    #[test]
+    fn locked_media_ignores_translate_resize_rotate_and_delete() {
+        let mut engine = CanvasEngine::new(BoardId("m2-mutate".to_owned()));
+        let orig = Rect::new(100.0, 100.0, 160.0, 100.0);
+        let locked = insert_locked_media_node(&mut engine, "m-lock2", orig);
+        let vp = Vec2::new(1280.0, 720.0);
+
+        // Even if selection is forced manually, transforms/nudges/delete/cut ignore locked media.
+        let card = engine
+            .create_card(Rect::new(400.0, 300.0, 140.0, 130.0), "Peer")
+            .unwrap();
+        engine.selection.insert(locked.clone());
+        assert!(engine.selection_overlay().selection_box.is_none());
+        assert!(engine.selection_overlay().handles.is_empty());
+        assert!(engine.selection_overlay().rotate_handle.is_none());
+
+        // Attempt drag, resize-corner drag, rotate-handle drag, nudge, align, delete, and cut.
+        for (sx, sy, dx, dy) in [
+            (150.0, 150.0, 80.0, 60.0),
+            (260.0, 200.0, 50.0, 50.0),
+            (180.0, 64.0, 40.0, 40.0),
+        ] {
+            engine.select_pointer_down(Vec2::new(sx, sy), false);
+            engine.select_pointer_move(Vec2::new(sx + dx, sy + dy), false);
+            engine.select_pointer_up(Vec2::new(sx + dx, sy + dy));
+        }
+
+        engine.selection.insert(locked.clone());
+        engine.selection.insert(card);
+        let _ = engine.run_action(ActionId::AlignLeft, vp);
+        engine.selection.clear();
+        engine.selection.insert(locked.clone());
+        let _ = engine.run_action(ActionId::NudgeRightFast, vp);
+        let _ = engine.run_action(ActionId::DeleteSelection, vp);
+        let _ = engine.run_action(ActionId::CutSelection, vp);
+
+        let after = engine
+            .doc()
+            .nodes
+            .get(&locked)
+            .expect("locked media deleted");
+        assert_rect_approx(after.bounds, orig);
+        assert!(after.rotation_rad.abs() < 1e-9);
+    }
 }

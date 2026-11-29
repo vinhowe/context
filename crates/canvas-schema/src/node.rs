@@ -390,6 +390,18 @@ pub struct Node {
 }
 
 impl Node {
+    /// Return `true` if this node is locked against interactive selection, transforms, and deletion.
+    #[must_use]
+    pub const fn is_locked(&self) -> bool {
+        matches!(
+            self.kind,
+            NodeKind::Media {
+                is_locked: true,
+                ..
+            }
+        )
+    }
+
     /// Validate that bounds, rotation, and any variant-specific coordinates are finite.
     #[must_use]
     pub fn has_valid_geometry(&self) -> bool {
