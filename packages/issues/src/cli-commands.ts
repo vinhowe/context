@@ -3,6 +3,7 @@ import { basename, resolve } from "node:path";
 import { detectActor } from "./actor.ts";
 import { applyCopyDecisionsToCatalog } from "./apply-copy.ts";
 import { flagAll, flagOne, hasFlag, type ParsedArgs } from "./cli-args.ts";
+import { resolveNoteArg, resolveTextFlag, type TextSourceEnv } from "./cli-text.ts";
 import { formatIssueDetail, formatIssueLine, formatRejectImpact } from "./format.ts";
 import { syncIssuesWithGit } from "./git-sync.ts";
 import {
@@ -26,11 +27,9 @@ import {
 } from "./store.ts";
 import { ISSUE_STATUSES, type CreateIssueOp, type Issue, type IssueContext, type IssueStatus } from "./types.ts";
 
-export interface CliEnv {
+export interface CliEnv extends TextSourceEnv {
   store: IssueStore;
-  cwd: string;
   out: (text: string) => void;
-  err: (text: string) => void;
 }
 
 function baseOp(issueId: string, args: ParsedArgs) {
@@ -144,7 +143,7 @@ function buildCreateOp(
   env: CliEnv,
   args: ParsedArgs,
   id: string,
-  links: { blockedBy: string[]; parent?: string; from?: string },
+  meta: { blockedBy: string[]; parent?: string; from?: string; body?: string },
 ): CreateIssueOp {
   const op: CreateIssueOp = {
     ...baseOp(id, args),
@@ -152,17 +151,16 @@ function buildCreateOp(
     title: args.positional.join(" ").trim(),
     status: hasFlag(args, "later") ? "later" : "open",
   };
-  const body = flagOne(args, "body");
   const app = flagOne(args, "app");
   const tags = flagAll(args, "tag");
   const context = buildCreateContext(args, env.cwd);
   const attachments = flagAll(args, "attach").map((p) => env.store.assets.storeFile(p));
-  if (body) op.body = body;
+  if (meta.body) op.body = meta.body;
   if (app) op.app = app;
   if (tags.length) op.tags = tags;
-  if (links.blockedBy.length) op.blockedBy = links.blockedBy;
-  if (links.parent) op.parent = links.parent;
-  if (links.from) op.from = links.from;
+  if (meta.blockedBy.length) op.blockedBy = meta.blockedBy;
+  if (meta.parent) op.parent = meta.parent;
+  if (meta.from) op.from = meta.from;
   if (context) op.context = context;
   if (attachments.length) op.attachments = attachments;
   return op;
@@ -174,6 +172,8 @@ export function cmdAdd(env: CliEnv, args: ParsedArgs): number {
     env.err('usage: issue add "<title>" [--app X] [--later] [--blocked-by ID]');
     return 1;
   }
+  const bodyRes = resolveTextFlag(env, args, "body");
+  if (!bodyRes.ok) return 1;
   const issues = env.store.project();
   const blockedBy = resolveOptionalIds(env, issues, flagAll(args, "blocked-by"));
   const parent = resolveOptionalOne(env, issues, flagOne(args, "parent"));
@@ -181,8 +181,13 @@ export function cmdAdd(env: CliEnv, args: ParsedArgs): number {
   if (!blockedBy || parent === null || from === null) return 1;
 
   const id = newIssueId();
-  const links = { blockedBy, ...(parent ? { parent } : {}), ...(from ? { from } : {}) };
-  env.store.append([buildCreateOp(env, args, id, links)]);
+  const meta = {
+    blockedBy,
+    ...(parent ? { parent } : {}),
+    ...(from ? { from } : {}),
+    ...(bodyRes.value ? { body: bodyRes.value } : {}),
+  };
+  env.store.append([buildCreateOp(env, args, id, meta)]);
   env.out(hasFlag(args, "json") ? JSON.stringify(env.store.project().get(id), null, 2) : `${id}  ${title}`);
   return 0;
 }
@@ -192,16 +197,25 @@ function commitFlag(args: ParsedArgs, cwd: string): string | undefined {
   return raw ? resolveGitCommit(raw, cwd) : undefined;
 }
 
+function buildClaim(args: ParsedArgs, cwd: string, status: IssueStatus) {
+  if (status !== "in_progress") return undefined;
+  const branch = flagOne(args, "branch") ?? currentGitBranch(cwd);
+  return { ...(branch ? { branch } : {}), worktree: basename(cwd) };
+}
+
+function transitionSummary(env: CliEnv, id: string, status: IssueStatus, kind: string): string {
+  return kind === "reject" ? formatRejectImpact(id, affectedDependents(id, env.store.project())) : `${id} -> ${status}`;
+}
+
 export function cmdTransition(env: CliEnv, args: ParsedArgs, status: IssueStatus, kind: string): number {
   const issue = requireIssue(env, env.store.project(), args.positional[0]);
   if (!issue) return 1;
-  const note = flagOne(args, "note");
+  const noteRes = resolveTextFlag(env, args, "note");
+  if (!noteRes.ok) return 1;
   const commit = commitFlag(args, env.cwd);
   const caption = flagOne(args, "caption");
-  const files = flagAll(args, "attach");
-  const branch = flagOne(args, "branch") ?? currentGitBranch(env.cwd);
-  const claim = status === "in_progress" ? { ...(branch ? { branch } : {}), worktree: basename(env.cwd) } : undefined;
-  const attachOps = files.map((file) => ({
+  const claim = buildClaim(args, env.cwd, status);
+  const attachOps = flagAll(args, "attach").map((file) => ({
     ...baseOp(issue.id, args),
     type: "attach" as const,
     attachment: env.store.assets.storeFile(file, caption),
@@ -213,15 +227,12 @@ export function cmdTransition(env: CliEnv, args: ParsedArgs, status: IssueStatus
       type: "update",
       status,
       ...(claim ? { claim } : {}),
-      ...(note ? { note } : {}),
+      ...(noteRes.value ? { note: noteRes.value } : {}),
       ...(commit ? { commit } : {}),
     },
   ]);
-  const msg =
-    kind === "reject"
-      ? formatRejectImpact(issue.id, affectedDependents(issue.id, env.store.project()))
-      : `${issue.id} -> ${status}${attachOps.length ? ` (+${String(attachOps.length)} attached)` : ""}`;
-  env.out(msg);
+  const suffix = kind !== "reject" && attachOps.length ? ` (+${String(attachOps.length)} attached)` : "";
+  env.out(`${transitionSummary(env, issue.id, status, kind)}${suffix}`);
   return 0;
 }
 
@@ -258,13 +269,14 @@ export function cmdAttach(env: CliEnv, args: ParsedArgs): number {
 export function cmdNote(env: CliEnv, args: ParsedArgs): number {
   const issue = requireIssue(env, env.store.project(), args.positional[0]);
   if (!issue) return 1;
-  const text = args.positional.slice(1).join(" ").trim();
-  if (!text) {
-    env.err('usage: issue note <id> "<text>" [--commit SHA]');
+  const textRes = resolveNoteArg(env, args);
+  if (!textRes.ok) return 1;
+  if (!textRes.value) {
+    env.err('usage: issue note <id> "<text>" | - | --note-file <path> [--commit SHA]');
     return 1;
   }
   const commit = commitFlag(args, env.cwd);
-  env.store.append([{ ...baseOp(issue.id, args), type: "note", text, ...(commit ? { commit } : {}) }]);
+  env.store.append([{ ...baseOp(issue.id, args), type: "note", text: textRes.value, ...(commit ? { commit } : {}) }]);
   env.out(`${issue.id} noted`);
   return 0;
 }
