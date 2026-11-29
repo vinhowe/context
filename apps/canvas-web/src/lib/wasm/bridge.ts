@@ -148,6 +148,7 @@ function sliceF32(memory: WebAssembly.Memory, ptr: number, count: number): Float
 function buildFrameView(canvas: WasmCanvas, memory: WebAssembly.Memory, query: FrameQuery): FrameView {
   // prepareFrame may grow WASM linear memory and detach any earlier ArrayBuffer, so read
   // `memory.buffer` only after preparation finishes (inside sliceF32).
+  canvas.setThemeDark(query.isDark);
   canvas.prepareFrame(query.viewportW, query.viewportH);
   return {
     originX: canvas.cameraOriginX(),
@@ -159,7 +160,7 @@ function buildFrameView(canvas: WasmCanvas, memory: WebAssembly.Memory, query: F
     isDark: query.isDark,
     rects: sliceF32(memory, canvas.rectDataPtr(), canvas.rectFloatCount()),
     inkSegments: sliceF32(memory, canvas.inkDataPtr(), canvas.inkFloatCount()),
-    inkBatches: sliceF32(memory, canvas.inkBatchDataPtr(), canvas.inkBatchFloatCount()),
+    drawOps: sliceF32(memory, canvas.drawOpDataPtr(), canvas.drawOpFloatCount()),
     reticle: query.reticle,
   };
 }

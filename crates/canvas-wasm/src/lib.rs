@@ -298,17 +298,29 @@ impl WasmCanvas {
         self.engine.scratch().ink_floats().len()
     }
 
-    /// Byte offset into WASM linear memory for z-ordered ink draw batches (`8 x f32` per batch).
-    #[wasm_bindgen(js_name = inkBatchDataPtr)]
-    #[must_use]
-    pub fn ink_batch_data_ptr(&self) -> usize {
-        self.engine.scratch().ink_batches().as_ptr() as usize
+    /// Update active canvas color scheme (`true` = dark, `false` = light).
+    #[wasm_bindgen(js_name = setThemeDark)]
+    pub fn set_theme_dark(&mut self, is_dark: bool) {
+        self.engine.set_theme_dark(is_dark);
     }
 
-    #[wasm_bindgen(js_name = inkBatchFloatCount)]
+    /// Register raw TrueType/OpenType font bytes into the engine's shared font registry.
+    #[wasm_bindgen(js_name = registerFont)]
+    pub fn register_font(&mut self, key: &str, bytes: &[u8]) -> bool {
+        self.engine.register_font(key.to_owned(), bytes.to_vec())
+    }
+
+    /// Byte offset into WASM linear memory for unified z-ordered GPU draw commands (`8 x f32` per op).
+    #[wasm_bindgen(js_name = drawOpDataPtr)]
     #[must_use]
-    pub fn ink_batch_float_count(&self) -> usize {
-        self.engine.scratch().ink_batches().len()
+    pub fn draw_op_data_ptr(&self) -> usize {
+        self.engine.scratch().draw_ops().as_ptr() as usize
+    }
+
+    #[wasm_bindgen(js_name = drawOpFloatCount)]
+    #[must_use]
+    pub fn draw_op_float_count(&self) -> usize {
+        self.engine.scratch().draw_ops().len()
     }
 
     #[wasm_bindgen(js_name = cameraOriginX)]

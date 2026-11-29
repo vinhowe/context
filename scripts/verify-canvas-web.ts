@@ -297,7 +297,10 @@ async function main(): Promise<void> {
     CHROME_BIN,
     [
       "--headless=new",
-      "--disable-gpu",
+      "--enable-unsafe-webgpu",
+      "--use-gl=angle",
+      "--use-angle=swiftshader",
+      "--enable-features=Vulkan",
       "--no-sandbox",
       "--force-dark-mode",
       "--window-size=1024,720",

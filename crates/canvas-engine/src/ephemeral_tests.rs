@@ -1,5 +1,5 @@
 use crate::connector::route_connector_in_scene;
-use crate::{CanvasEngine, INK_FLOATS_PER_BATCH, INK_FLOATS_PER_SEGMENT, ToolMode};
+use crate::{CanvasEngine, DRAW_OP_FLOATS, DRAW_OP_INK, INK_FLOATS_PER_SEGMENT, ToolMode};
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
     BoardId, ClientId, Command, ConnectorCap, ConnectorEndpoint, DraftRectKind, EphemeralDraft,
@@ -279,9 +279,9 @@ fn pose_extraction_covers_creation_drafts_and_whole_stroke_erasing() {
     });
     let frame = viewer.prepare_frame(Vec2::new(800.0, 600.0));
     let has_dimmed_batch = frame
-        .ink_batches
-        .chunks_exact(INK_FLOATS_PER_BATCH)
-        .any(|b| b[2] < 0.35);
+        .draw_ops
+        .chunks_exact(DRAW_OP_FLOATS)
+        .any(|b| (b[0] - DRAW_OP_INK).abs() < 0.5 && b[3] < 0.35);
     assert!(has_dimmed_batch, "remote whole-stroke erase should dim ink");
 }
 

@@ -1,4 +1,5 @@
 import type {
+  BoardMetaState,
   BoardSessionCallbacks,
   BoardSessionDeps,
   BoardSessionHooks,
@@ -8,6 +9,7 @@ import type {
   SessionSync,
   SwitchBoardOptions,
 } from "./board-session-types.ts";
+import { EMPTY_BOARD_META } from "./board-session-types.ts";
 import {
   listenPopState,
   pickFallbackBoard,
@@ -18,10 +20,12 @@ import {
 import type { ResolvedBootSession } from "./guest.ts";
 
 export {
+  type BoardMetaState,
   type BoardSessionCallbacks,
   type BoardSessionDeps,
   type BoardSessionHooks,
   type BoardSessionManager,
+  EMPTY_BOARD_META,
   listenPopState,
   pickFallbackBoard,
   readBoardIdFromUrl,
@@ -58,6 +62,20 @@ class BoardSessionController<
     return this.activeBoardId;
   }
 
+  private async initRenderer(el: HTMLCanvasElement): Promise<TRenderer | null> {
+    try {
+      const renderer = await this.deps.createRenderer(el);
+      if (this.isDisposed()) {
+        renderer.dispose();
+        return null;
+      }
+      return renderer;
+    } catch (err) {
+      if (!this.isDisposed()) this.hooks.onRendererError?.(err instanceof Error ? err.message : String(err));
+      return null;
+    }
+  }
+
   async start(el: HTMLCanvasElement): Promise<boolean> {
     const resolved = await this.deps.resolveSession();
     if (this.isDisposed()) return false;
@@ -67,11 +85,8 @@ class BoardSessionController<
     this.deps.setGuestMode(resolved.isGuest);
     if (resolved.guestError) return false;
 
-    const renderer = await this.deps.createRenderer(el);
-    if (this.isDisposed()) {
-      renderer.dispose();
-      return false;
-    }
+    const renderer = await this.initRenderer(el);
+    if (!renderer) return false;
     this.renderer = renderer;
     this.publishResources();
 

@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { BoardSessionManager } from "#lib/board-session";
-  import type { BoardSummary, FolderSummary } from "#lib/boards-api";
+  import { type BoardMetaState, type BoardSessionManager, EMPTY_BOARD_META } from "#lib/board-session";
   import {
     applyCardTextSplice,
     type CanvasHudState,
@@ -58,12 +57,7 @@
   let widgetView = $state<WidgetViewState>(EMPTY_WIDGET_VIEW);
   let bootSession = $state<ResolvedBootSession>(DEFAULT_BOOT_SESSION);
   let shareOpen = $state(false);
-  let meta = $state<{ boards: BoardSummary[]; folders: FolderSummary[]; title: string; deletedNotice: string | null }>({
-    boards: [],
-    folders: [],
-    title: "Home",
-    deletedNotice: null,
-  });
+  let meta = $state<BoardMetaState>(EMPTY_BOARD_META);
 
   let bridge: CanvasBridge | null = null;
   let renderer: SurfaceRenderer | null = null;
@@ -223,6 +217,7 @@
       onMetadataChanged: (m) => (meta = { ...meta, boards: m.boards, folders: m.folders, title: m.currentTitle }),
       onStatusChange: (syncStatus, syncPending) => (hud = { ...hud, syncStatus, syncPending }),
       onBoardDeletedNotice: (title) => (meta = { ...meta, deletedNotice: title }),
+      onRendererError: (msg) => (meta = { ...meta, gpuError: msg }),
       onPeers: (remotePeers) => (view = { ...view, remotePeers }),
       onSessionManagerReady: (mgr) => (sessionManager = mgr),
       onResetOverlays: resetOverlays,
@@ -282,6 +277,7 @@
   />
   <CanvasChrome
     {bootSession}
+    gpuError={meta.gpuError}
     {toolMode}
     {toolPrefs}
     selectionOverlay={view.selectionOverlay}

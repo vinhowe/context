@@ -19,8 +19,8 @@ typedef struct CanvasFrameView {
   size_t rect_float_len;
   const float *ink_ptr;
   size_t ink_float_len;
-  const float *ink_batch_ptr;
-  size_t ink_batch_float_len;
+  const float *draw_op_ptr;
+  size_t draw_op_float_len;
   size_t node_count;
   uint8_t tool_mode;
   uint8_t eraser_mode;
@@ -39,6 +39,13 @@ void canvas_destroy(CanvasHandle *handle);
 
 void canvas_set_tool_mode(CanvasHandle *handle, uint8_t mode);
 void canvas_set_primary_input_coarse(CanvasHandle *handle, bool coarse);
+void canvas_set_theme_dark(CanvasHandle *handle, bool is_dark);
+bool canvas_register_font(
+    CanvasHandle *handle,
+    const char *key,
+    const uint8_t *bytes_ptr,
+    size_t bytes_len
+);
 uint8_t canvas_toggle_eraser(CanvasHandle *handle);
 uint8_t canvas_toggle_previous_tool(CanvasHandle *handle);
 

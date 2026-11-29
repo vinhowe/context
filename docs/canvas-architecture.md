@@ -149,20 +149,22 @@ Because Rust owns the scene graph, exact screen-space bounding boxes, Markdown/L
 
 ## 8. Next Up: Slice 5 & Slice 6 Design Contract
 
-### Slice 5 — Unified GPU Canvas Rendering (Resting Text, Math & Media)
+### Slice 5 — Unified GPU Canvas Rendering (Full Figma Viewport, Slug Vector Text/Math & Media)
 
-1. **Phase 0 — Unified Z-Ordered `GpuFrame` `DrawOp` Contract (Blocking Foundation):**
-   - Replace separate per-kind render lists with a single z-ordered `DrawOp` stream emitted by `canvas-engine::prepare_frame`: `SectionSurface`, `CardSurface`, `ImageQuad`, `GlyphRun`, `InkRibbon`, `ConnectorStroke`, and `OverlayStroke`.
-   - Allows ink written *over* cards, cards stacked over sections, and images/PDFs under annotations to interleave in exact scene `z_order` inside one WebGPU / Metal render pass while staying within the ≤ 2.0ms `prepare_frame` budget.
-2. **Track 5A — Shared Rust GPU Glyph Atlas (Parallel after Phase 0):**
-   - Rasterize & pack positioned glyph bitmaps (plus high-DPI scale variants) in Rust (`swash` / shelf packer) with dirty-rect atlas uploads to a single `R8Unorm` / `RGBA8Unorm` texture in WebGPU and Metal.
-   - Retire resting HTML/SwiftUI card layers (`CardLayer.svelte`, `CardLayoutOverlay.swift`) so all resting cards and loose text render directly on the GPU canvas; retain Focus-Swap native editors (`CodeMirror` / `UITextView`) strictly for the single actively edited node.
-3. **Track 5B — `parley` + `RaTeX` Shaping & Native Math (Parallel after Phase 0):**
-   - Swap approximate character metrics in `canvas-layout` for real `parley` font shaping (bundling the 5 curated canvas fonts for deterministic Rust metrics) and `RaTeX` box-layout behind the `MathLayouter` trait.
-   - Emit both prose and LaTeX math glyphs into the shared GPU Glyph Atlas + rule/radical vector ops, preserving exact source UTF-16 byte-offset ↔ glyph-box hit-testing for Focus-Swap caret placement and zero-drift Web↔iPad rendering.
-4. **Track 5C — Images, PDFs & `sha256` Blob Store (Parallel after Phase 0):**
-   - Implement `NodeKind::Media { source: MediaSource::Image | PdfPage, blob_hash, natural_size, is_locked }` backed by an offline-first content-addressed `sha256` blob store on `canvas-server` + local client cache with delayed ref-count GC.
-   - Render via resolution-aware `TextureProvider` into `DrawOp::ImageQuad`, supporting Web drag-and-drop/paste and iPad Photos/Files import, with first-class `is_locked` background pinning for PDF annotation workflows.
+1. **Phase 0 — Unified Z-Ordered `GpuFrame` `DrawOp` Contract & WebGPU-Only Foundation (Landed on `main`):**
+   - Replaced separate per-kind render lists with a single z-ordered `DrawOp` stream (`DRAW_OP_FLOATS = 8`: `[kind, start, count, opacity, min_x, min_y, max_x, max_y]`) emitted by `canvas-engine::prepare_frame`: `DRAW_OP_RECT (0)`, `DRAW_OP_INK (1)`, `DRAW_OP_GLYPH (2)`, `DRAW_OP_IMAGE (3)`.
+   - Interleaves framed resting `Card` surfaces (`CardChrome::Card`), `Section` surfaces, `Ink`, `Connector` strokes, and future `Glyph`/`Image` quads in exact scene `z_order` inside one WebGPU / Metal render pass (`set_theme_dark(bool)`).
+   - Shared font assets live once in `/assets/fonts/` and register at boot via `register_font(key, bytes)` (`FontRegistry` in `canvas-engine`, HTTP-cached on Web, `Bundle.main` on iPad, disk on Rust server/tests).
+   - Web backend is **WebGPU-only** (`canvas2d-renderer.ts` removed; unsupported browsers render a clean notice; headless E2E runs on real SwiftShader WebGPU via `--enable-unsafe-webgpu --use-gl=angle --use-angle=swiftshader --enable-features=Vulkan`).
+2. **Track A — GPU Text, Math & Full Figma Viewport (`parley` + `RaTeX` + Slug GPU Vector Curve Shaders — Parallel after Phase 0):**
+   - **Full Figma Viewport Boundary:** ALL viewport visuals render in the single GPU framebuffer — cards, loose text, LaTeX math, section surfaces & headers, connector strokes & labels, selection boxes/handles/snap guides, and peer cursors (zero 1-frame lag at 120fps). Only app chrome, active Focus-Swap editors (`CardEditorOverlay`/`UITextView`, inline section/connector rename, single active `WidgetSandbox`), and invisible ARIA/VoiceOver stay outside the GPU pass.
+   - **Text Shaping & Math Engine:** `parley 0.13` (`default-features = false, features = ["std"]`, pulling `fontique` + `skrifa` + `harfrust`) for deterministic prose layout across the 5 bundled voices, plus `ratex-layout` + `ratex-parser` + bundled Computer Modern `.ttf` math fonts in `assets/fonts/` behind `MathLayouter` (wrapped in `catch_unwind`, keeping `BuiltInMathLayouter`'s `spoken_label` + `math_ml` for VoiceOver/ARIA and malformed-LaTeX fallback).
+   - **Slug GPU Vector Curve Shaders:** Extract exact quadratic Bézier glyph outlines (from `skrifa` + `RaTeX` stretchy SVG `PathCommand`s), pack into horizontal/vertical acceleration bands, and evaluate exact winding numbers in unified WGSL (WebGPU) & MSL (Metal) shaders (`DRAW_OP_GLYPH`). Infinitely sharp at every zoom level with zero raster atlas churn.
+   - **Retire Resting DOM/SwiftUI Viewport Overlays:** Remove resting rendering from `CardLayer.svelte`, `CardLayoutOverlay.swift`, `SectionLayer.svelte`, `SectionOverlayView.swift`, `ConnectorLabelLayer.svelte`, `ConnectorLabelOverlayView.swift`, `SelectionLayer.svelte`, `SelectionOverlayView.swift`, `PeerCursors.svelte`, and `PeerCursorsOverlay.swift`, exposing lightweight engine geometry query hooks for E2E.
+3. **Track B — Images, PDFs & `sha256` Blob Store (`DRAW_OP_IMAGE` — Parallel after Phase 0):**
+   - **Content-Addressed Blob Store:** `canvas-server` stores original image/PDF bytes once keyed by `sha256` (`/api/blobs`, `/api/blobs/:hash`, 25 MB/blob cap, delayed ref-count GC, board-scoped guest read-only blob access).
+   - **`DRAW_OP_IMAGE` Textured Quad Pipeline:** Unified WGSL & Metal textured quad shader supporting both `Media` nodes (`Image` + zoom-sharp on-demand `PdfPage` rasterization via `PDFKit` on iPad / lazy `pdf.js` on Web) AND unactivated `Widget` cached PNG snapshots in exact z-order.
+   - **Import & Background Pinning UX:** Web drag-and-drop/paste and iPad Photos/Files/Drag&Drop; multi-page PDFs import as a neat vertical column (page-range prompt when > 10 pages), unlocked by default, with a 1-click Lock/Unlock toggle (`⌘⇧L`, `SelectionBar`, context menu) so users can annotate on top of pinned PDFs effortlessly.
 
 ### Slice 6 — AI Visual Loop, 10k-Stroke Scale & Production Hardening
 

@@ -37,6 +37,7 @@ export interface CanvasRuntimeHost {
   onMetadataChanged: (meta: { boards: BoardSummary[]; folders: FolderSummary[]; currentTitle: string }) => void;
   onStatusChange: (status: SyncStatus, pending: number) => void;
   onBoardDeletedNotice: (fallbackTitle: string) => void;
+  onRendererError?: (message: string) => void;
   onPeers: (peers: PeerCursor[]) => void;
   onSessionManagerReady: (mgr: BoardSessionManager | null) => void;
   onResetOverlays: () => void;
@@ -108,6 +109,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
     onStatusChange: host.onStatusChange,
     onRemoteUpdate: host.onCommitUi,
     onBoardDeletedNotice: host.onBoardDeletedNotice,
+    ...(host.onRendererError ? { onRendererError: host.onRendererError } : {}),
     resetOverlays: host.onResetOverlays,
     resetInput: () => input.resetForBoardSwitch(),
   });

@@ -63,6 +63,7 @@ export interface BoardSessionHooks<
   onStatusChange: (status: SyncStatus, pending: number) => void;
   onRemoteUpdate: () => void;
   onBoardDeletedNotice: (fallbackTitle: string) => void;
+  onRendererError?: (message: string) => void;
   resetOverlays: () => void;
   resetInput: () => void;
 }
@@ -71,6 +72,22 @@ export interface SwitchBoardOptions {
   updateHistory?: boolean;
   replaceHistory?: boolean;
 }
+
+export interface BoardMetaState {
+  boards: BoardSummary[];
+  folders: FolderSummary[];
+  title: string;
+  deletedNotice: string | null;
+  gpuError: string | null;
+}
+
+export const EMPTY_BOARD_META: BoardMetaState = {
+  boards: [],
+  folders: [],
+  title: "Home",
+  deletedNotice: null,
+  gpuError: null,
+};
 
 export interface BoardSessionManager {
   start: (el: HTMLCanvasElement) => Promise<boolean>;

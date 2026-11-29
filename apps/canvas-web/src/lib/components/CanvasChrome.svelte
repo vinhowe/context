@@ -26,6 +26,7 @@
 
   interface Props {
     bootSession: ResolvedBootSession;
+    gpuError?: string | null;
     toolMode: ToolMode;
     toolPrefs: ToolPrefsSnapshot;
     selectionOverlay: SelectionOverlayView;
@@ -184,7 +185,7 @@
   <ShareDialog open={p.shareOpen} boardId={p.bootSession.boardId} onClose={() => p.onToggleShare(false)} />
 {/if}
 
-{#if p.bootSession.guestError}
+{#if p.bootSession.guestError ?? p.gpuError}
   <div class="fixed inset-0 z-50 flex items-center justify-center bg-background/90 px-4 backdrop-blur-sm">
     <div
       role="alertdialog"
@@ -192,10 +193,22 @@
       class="w-full max-w-sm rounded-[calc(var(--radius-control)+var(--inset-panel))] border border-border bg-surface p-3 shadow-xl"
     >
       <h1 class="text-sm font-semibold text-foreground">
-        <Copy id={p.bootSession.guestError === "expired" ? "guest.expired_title" : "guest.revoked_title"} />
+        <Copy
+          id={p.bootSession.guestError
+            ? p.bootSession.guestError === "expired"
+              ? "guest.expired_title"
+              : "guest.revoked_title"
+            : "gpu.unsupported_title"}
+        />
       </h1>
       <p class="mt-1.5 text-xs text-muted-foreground">
-        <Copy id={p.bootSession.guestError === "expired" ? "guest.expired_body" : "guest.revoked_body"} />
+        <Copy
+          id={p.bootSession.guestError
+            ? p.bootSession.guestError === "expired"
+              ? "guest.expired_body"
+              : "guest.revoked_body"
+            : "gpu.unsupported_body"}
+        />
       </p>
     </div>
   </div>

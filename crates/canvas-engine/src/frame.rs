@@ -8,27 +8,36 @@ use crate::presence::PeerTracker;
 use crate::scene::EffectiveScene;
 use crate::state::{CreatingConnectorState, ToolState};
 use canvas_math::{Camera, LinearRgb, Oklch, Rect, Vec2};
-use canvas_schema::{ConnectorCap, DraftRectKind, InkStroke, Node, NodeKind};
+use canvas_schema::{CardChrome, ConnectorCap, DraftRectKind, InkStroke, Node, NodeId, NodeKind};
 use canvas_sync::{BoardDoc, TextCrdt};
 
 /// Stride in `f32` elements for each 48-byte aligned GPU rect instance (`3 x vec4<f32>`).
 pub const RECT_FLOATS_PER_INSTANCE: usize = 12;
 /// Stride in `f32` elements for each 48-byte aligned GPU ink capsule instance (`3 x vec4<f32>`).
 pub const INK_FLOATS_PER_SEGMENT: usize = 12;
-/// Stride in `f32` elements for each GPU ink draw batch:
-/// `[start_seg, seg_count, opacity, min_x, min_y, max_x, max_y, 0.0]`.
-pub const INK_FLOATS_PER_BATCH: usize = 8;
+/// Stride in `f32` elements for each unified z-ordered GPU draw command:
+/// `[kind, start, count, opacity, min_x, min_y, max_x, max_y]`.
+pub const DRAW_OP_FLOATS: usize = 8;
+
+/// `draw_ops[i * 8]` tag for rounded-rect instances in `rect_floats[start..start+count]`.
+pub const DRAW_OP_RECT: f32 = 0.0;
+/// `draw_ops[i * 8]` tag for SDF ink/connector capsules in `ink_floats[start..start+count]`.
+pub const DRAW_OP_INK: f32 = 1.0;
+/// `draw_ops[i * 8]` tag reserved for Slice 5 Track A (Slug GPU vector curve glyphs).
+pub const DRAW_OP_GLYPH: f32 = 2.0;
+/// `draw_ops[i * 8]` tag reserved for Slice 5 Track B (textured image/PDF/snapshot quads).
+pub const DRAW_OP_IMAGE: f32 = 3.0;
 
 const DIMMED_ERASE_OPACITY: f32 = 0.24;
 const MAX_ISOLATED_PASSES: usize = 8;
 
-/// Borrowed view over pre-allocated, aligned GPU instance & batch buffers (zero per-frame allocs).
+/// Borrowed view over pre-allocated, aligned GPU instance & unified z-ordered draw-op buffers.
 #[derive(Debug)]
 pub struct GpuFrame<'a> {
     pub zoom: f32,
     pub rect_floats: &'a [f32],
     pub ink_floats: &'a [f32],
-    pub ink_batches: &'a [f32],
+    pub draw_ops: &'a [f32],
 }
 
 impl GpuFrame<'_> {
@@ -43,8 +52,8 @@ impl GpuFrame<'_> {
     }
 
     #[must_use]
-    pub fn ink_batch_count(&self) -> usize {
-        self.ink_batches.len() / INK_FLOATS_PER_BATCH
+    pub fn draw_op_count(&self) -> usize {
+        self.draw_ops.len() / DRAW_OP_FLOATS
     }
 }
 
@@ -53,7 +62,7 @@ impl GpuFrame<'_> {
 pub struct FrameScratch {
     rect_floats: Vec<f32>,
     ink_floats: Vec<f32>,
-    ink_batches: Vec<f32>,
+    draw_ops: Vec<f32>,
     remote_ink_scratch: Vec<canvas_schema::InkPointDelta>,
 }
 
@@ -80,6 +89,8 @@ struct PackCtx<'a, T: TextCrdt> {
     text: &'a T,
     camera: Camera,
     viewport: Vec2,
+    is_dark: bool,
+    editing_id: Option<&'a NodeId>,
 }
 
 /// Borrowed scene inputs for one zero-allocation GPU frame pack.
@@ -92,6 +103,7 @@ pub struct FrameInput<'a, T: TextCrdt> {
     pub camera: Camera,
     pub viewport: Vec2,
     pub active_color: Oklch,
+    pub is_dark: bool,
 }
 
 impl FrameScratch {
@@ -105,10 +117,11 @@ impl FrameScratch {
             camera,
             viewport,
             active_color,
+            is_dark,
         } = *input;
         self.rect_floats.clear();
         self.ink_floats.clear();
-        self.ink_batches.clear();
+        self.draw_ops.clear();
 
         let zoom = Camera::clamped_zoom(camera.zoom);
         let view_world = Rect::new(
@@ -117,11 +130,17 @@ impl FrameScratch {
             (viewport.x / zoom).max(0.0),
             (viewport.y / zoom).max(0.0),
         );
+        let editing_id = match tool {
+            ToolState::EditingText { node_id, .. } => Some(node_id),
+            _ => None,
+        };
         let ctx = PackCtx {
             scene: EffectiveScene::live(doc, tool, peers),
             text,
             camera,
             viewport,
+            is_dark,
+            editing_id,
         };
 
         let mut visible: Vec<&Node> = doc
@@ -171,7 +190,7 @@ impl FrameScratch {
             zoom: zoom as f32,
             rect_floats: &self.rect_floats,
             ink_floats: &self.ink_floats,
-            ink_batches: &self.ink_batches,
+            draw_ops: &self.draw_ops,
         }
     }
 
@@ -268,8 +287,8 @@ impl FrameScratch {
             max_x: viewport.x as f32,
             max_y: viewport.y as f32,
         };
-        push_ink_batch(
-            &mut self.ink_batches,
+        push_ink_op(
+            &mut self.draw_ops,
             (start_seg, seg_count),
             opacity,
             bounds,
@@ -304,12 +323,14 @@ impl FrameScratch {
                     DraftRectKind::Text => 6.0,
                 };
                 let fill = Oklch::new(0.62, 0.16, peer_hue, 0.14);
-                push_rect(
+                push_rect_op(
+                    &mut self.draw_ops,
                     &mut self.rect_floats,
                     *bounds,
                     0.0,
                     fill,
                     radius,
+                    1.5,
                     ctx.camera,
                 );
             }
@@ -381,8 +402,8 @@ impl FrameScratch {
         let world_bounds = crate::connector::polyline_bounds(&route.points, f64::from(width) * 3.0);
         let pad = f64::from(width) * Camera::clamped_zoom(ctx.camera.zoom) + 8.0;
         let bounds = project_screen_bounds(world_bounds, ctx.camera, ctx.viewport, pad);
-        push_ink_batch(
-            &mut self.ink_batches,
+        push_ink_op(
+            &mut self.draw_ops,
             (start_seg, seg_count),
             opacity,
             bounds,
@@ -423,8 +444,8 @@ impl FrameScratch {
         let pad = f64::from(stroke.base_width) * Camera::clamped_zoom(ctx.camera.zoom) + 6.0;
         let eff_bounds = ctx.scene.node_bounds_raw(node);
         let bounds = project_screen_bounds(eff_bounds, ctx.camera, ctx.viewport, pad);
-        push_ink_batch(
-            &mut self.ink_batches,
+        push_ink_op(
+            &mut self.draw_ops,
             (start_seg, seg_count),
             opacity,
             bounds,
@@ -460,35 +481,61 @@ impl FrameScratch {
             }
             NodeKind::Section { fill, .. } => {
                 let tinted = Oklch::new(fill.l, fill.c, fill.h, fill.a.clamp(0.06, 0.28));
-                push_rect(
+                push_rect_op(
+                    &mut self.draw_ops,
                     &mut self.rect_floats,
                     raw_bounds,
                     0.0,
                     tinted,
                     14.0,
+                    1.5,
                     ctx.camera,
                 );
             }
-            NodeKind::Card { .. } | NodeKind::Group => {}
+            NodeKind::Card { style, .. } => {
+                if style.chrome == CardChrome::Card && ctx.editing_id != Some(&node.id) {
+                    let eff = ctx.scene.effective_node_bounds(ctx.text, node);
+                    let fill = surface_oklch(ctx.is_dark);
+                    push_rect_op(
+                        &mut self.draw_ops,
+                        &mut self.rect_floats,
+                        eff,
+                        rot,
+                        fill,
+                        12.0,
+                        1.0,
+                        ctx.camera,
+                    );
+                }
+            }
+            NodeKind::Group => {}
             NodeKind::Media { .. } => {
-                let fill = Oklch::new(0.85, 0.01, 240.0, 1.0);
-                push_rect(
+                let fill = if ctx.is_dark {
+                    Oklch::new(0.24, 0.0, 0.0, 1.0)
+                } else {
+                    Oklch::new(0.92, 0.0, 0.0, 1.0)
+                };
+                push_rect_op(
+                    &mut self.draw_ops,
                     &mut self.rect_floats,
                     raw_bounds,
                     rot,
                     fill,
                     12.0,
+                    1.0,
                     ctx.camera,
                 );
             }
             NodeKind::Widget { .. } => {
-                let fill = Oklch::new(0.205, 0.0, 0.0, 1.0);
-                push_rect(
+                let fill = surface_oklch(ctx.is_dark);
+                push_rect_op(
+                    &mut self.draw_ops,
                     &mut self.rect_floats,
                     raw_bounds,
                     rot,
                     fill,
                     12.0,
+                    1.0,
                     ctx.camera,
                 );
             }
@@ -506,8 +553,16 @@ impl FrameScratch {
     }
 
     #[must_use]
-    pub fn ink_batches(&self) -> &[f32] {
-        &self.ink_batches
+    pub fn draw_ops(&self) -> &[f32] {
+        &self.draw_ops
+    }
+}
+
+fn surface_oklch(is_dark: bool) -> Oklch {
+    if is_dark {
+        Oklch::new(0.205, 0.0, 0.0, 1.0)
+    } else {
+        Oklch::new(1.0, 0.0, 0.0, 1.0)
     }
 }
 
@@ -532,8 +587,8 @@ fn project_screen_bounds(world: Rect, camera: Camera, viewport: Vec2, pad: f64) 
 }
 
 #[allow(clippy::cast_precision_loss)]
-fn push_ink_batch(
-    batches: &mut Vec<f32>,
+fn push_ink_op(
+    draw_ops: &mut Vec<f32>,
     span: (usize, usize),
     opacity: f32,
     bounds: ScreenRect,
@@ -545,8 +600,9 @@ fn push_ink_batch(
     }
     let is_opaque = opacity >= 0.999;
 
-    if let Some([_, count, last_op, bmin_x, bmin_y, bmax_x, bmax_y, _]) =
-        batches.last_chunk_mut::<INK_FLOATS_PER_BATCH>()
+    if let Some([kind, _, count, last_op, bmin_x, bmin_y, bmax_x, bmax_y]) =
+        draw_ops.last_chunk_mut::<DRAW_OP_FLOATS>()
+        && (*kind - DRAW_OP_INK).abs() < 0.5
     {
         let last_opaque = *last_op >= 0.999;
         let same_translucent = !is_opaque && (*last_op - opacity).abs() < 0.005;
@@ -572,7 +628,8 @@ fn push_ink_batch(
     if !is_opaque {
         *isolated_passes = isolated_passes.saturating_add(1);
     }
-    batches.extend_from_slice(&[
+    draw_ops.extend_from_slice(&[
+        DRAW_OP_INK,
         start_seg as f32,
         seg_count as f32,
         opacity,
@@ -580,19 +637,25 @@ fn push_ink_batch(
         bounds.min_y,
         bounds.max_x,
         bounds.max_y,
-        0.0,
     ]);
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::too_many_arguments)]
-fn push_rect(
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::too_many_arguments
+)]
+fn push_rect_op(
+    draw_ops: &mut Vec<f32>,
     out: &mut Vec<f32>,
     bounds: Rect,
     rotation_rad: f64,
     fill: Oklch,
     corner_radius: f32,
+    stroke_width: f32,
     camera: Camera,
 ) {
+    let start_idx = out.len() / RECT_FLOATS_PER_INSTANCE;
     let origin = camera.world_to_camera_f32(Vec2::new(bounds.x, bounds.y));
     let color = fill.to_linear_srgb();
     out.extend_from_slice(&[
@@ -606,7 +669,14 @@ fn push_rect(
         color.a,
         corner_radius,
         rotation_rad as f32,
-        1.5,
+        stroke_width,
         0.0,
     ]);
+    if let Some([kind, _, count, ..]) = draw_ops.last_chunk_mut::<DRAW_OP_FLOATS>()
+        && (*kind - DRAW_OP_RECT).abs() < 0.5
+    {
+        *count += 1.0;
+        return;
+    }
+    draw_ops.extend_from_slice(&[DRAW_OP_RECT, start_idx as f32, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0]);
 }

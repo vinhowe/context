@@ -14,6 +14,7 @@ mod ephemeral_spring;
 #[cfg(test)]
 mod ephemeral_tests;
 mod eraser;
+mod fonts;
 mod frame;
 mod geometry;
 mod hierarchy;
@@ -42,8 +43,10 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 pub use actions::{ActionCheckKind, ActionCheckState, ActionDescriptor, ActionEffect, ActionId};
 pub use editing::{EditSessionView, RenderedCard, VisibleConnector, VisibleSection};
+pub use fonts::FontRegistry;
 pub use frame::{
-    FrameScratch, GpuFrame, INK_FLOATS_PER_BATCH, INK_FLOATS_PER_SEGMENT, RECT_FLOATS_PER_INSTANCE,
+    DRAW_OP_FLOATS, DRAW_OP_GLYPH, DRAW_OP_IMAGE, DRAW_OP_INK, DRAW_OP_RECT, FrameScratch,
+    GpuFrame, INK_FLOATS_PER_SEGMENT, RECT_FLOATS_PER_INSTANCE,
 };
 pub use keymap::{KeyOutcome, KeyPress, MOD_ALT, MOD_PRIMARY, MOD_SHIFT, SpringHold};
 pub use presence::{PresenceStep, ScreenPeerPresence};
@@ -90,6 +93,8 @@ pub struct CanvasEngine {
     next_gesture_id: u64,
     active_gesture_id: Option<u64>,
     flight_recorder: VecDeque<InputEvent>,
+    is_dark: bool,
+    fonts: FontRegistry,
     scratch: FrameScratch,
 }
 
@@ -135,8 +140,26 @@ impl CanvasEngine {
             next_gesture_id: 1,
             active_gesture_id: None,
             flight_recorder: VecDeque::with_capacity(MAX_FLIGHT_RECORDER_EVENTS),
+            is_dark: true,
+            fonts: FontRegistry::default(),
             scratch: FrameScratch::default(),
         }
+    }
+
+    /// Update active canvas color scheme so GPU card/widget surfaces match host light/dark mode.
+    pub fn set_theme_dark(&mut self, is_dark: bool) {
+        self.is_dark = is_dark;
+    }
+
+    /// Register raw TrueType/OpenType font bytes into the engine's shared font registry.
+    pub fn register_font(&mut self, key: String, bytes: Vec<u8>) -> bool {
+        self.fonts.register(key, bytes)
+    }
+
+    /// Borrow registered font assets (used by `canvas-layout` shaping and GPU vector glyph packing).
+    #[must_use]
+    pub fn fonts(&self) -> &FontRegistry {
+        &self.fonts
     }
 
     /// Borrow the current optimistic board document (`SyncClient::view_doc`).
@@ -1011,6 +1034,7 @@ impl CanvasEngine {
             camera: self.camera,
             viewport,
             active_color: self.prefs.active_color(),
+            is_dark: self.is_dark,
         })
     }
 
@@ -1394,7 +1418,7 @@ mod tests {
         let cards = engine.visible_rendered_cards(Vec2::new(1280.0, 720.0));
         assert_eq!(cards.len(), 1);
         let frame = engine.prepare_frame(Vec2::new(1280.0, 720.0));
-        assert_eq!(frame.rect_count(), 0);
+        assert_eq!(frame.rect_count(), 1);
     }
 
     #[test]
@@ -1471,8 +1495,9 @@ mod tests {
         assert_eq!(engine.doc().nodes.len(), 1);
         let preview = engine.prepare_frame(Vec2::new(800.0, 600.0));
         assert!((preview.ink_floats[7] - 1.0).abs() < 0.01);
-        assert_eq!(preview.ink_batch_count(), 1);
-        assert!(preview.ink_batches[2] < 0.35);
+        assert_eq!(preview.draw_op_count(), 1);
+        assert!((preview.draw_ops[0] - DRAW_OP_INK).abs() < 0.01);
+        assert!(preview.draw_ops[3] < 0.35);
 
         engine.handle_input(&InputEvent::PointerUp(sample(60.0, 50.0, 210)));
         assert!(engine.doc().nodes.is_empty());
@@ -1494,10 +1519,41 @@ mod tests {
         engine.handle_input(&InputEvent::PointerDown(sample(50.0, 200.0, 300)));
 
         let frame = engine.prepare_frame(Vec2::new(800.0, 600.0));
-        assert_eq!(frame.ink_batch_count(), 3);
-        assert!((frame.ink_batches[2] - 1.0).abs() < 0.01);
-        assert!(frame.ink_batches[INK_FLOATS_PER_BATCH + 2] < 0.35);
-        assert!((frame.ink_batches[INK_FLOATS_PER_BATCH * 2 + 2] - 1.0).abs() < 0.01);
+        assert_eq!(frame.draw_op_count(), 3);
+        assert!((frame.draw_ops[3] - 1.0).abs() < 0.01);
+        assert!(frame.draw_ops[DRAW_OP_FLOATS + 3] < 0.35);
+        assert!((frame.draw_ops[DRAW_OP_FLOATS * 2 + 3] - 1.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn draw_ops_interleave_cards_and_ink_in_exact_z_order_and_respect_theme() {
+        let mut engine = CanvasEngine::new(BoardId("z-interleave".to_owned()));
+        let _c1 = engine
+            .create_card(Rect::new(40.0, 40.0, 220.0, 120.0), "Bottom Card")
+            .unwrap();
+        engine.set_tool_mode(ToolMode::Ink);
+        engine.handle_input(&InputEvent::PointerDown(sample(60.0, 60.0, 10)));
+        engine.handle_input(&InputEvent::PointerMove(vec![sample(180.0, 120.0, 20)]));
+        engine.handle_input(&InputEvent::PointerUp(sample(180.0, 120.0, 30)));
+        let _c2 = engine
+            .create_card(Rect::new(120.0, 80.0, 220.0, 120.0), "Top Card")
+            .unwrap();
+
+        engine.set_theme_dark(false);
+        let frame = engine.prepare_frame(Vec2::new(800.0, 600.0));
+        let kinds: Vec<f32> = frame
+            .draw_ops
+            .chunks_exact(DRAW_OP_FLOATS)
+            .map(|c| c[0])
+            .collect();
+        assert_eq!(kinds, vec![DRAW_OP_RECT, DRAW_OP_INK, DRAW_OP_RECT]);
+        assert_eq!(frame.rect_count(), 2);
+        // Light mode card surface is bright white (linear RGB ~ 1.0).
+        assert!(frame.rect_floats[4] > 0.95);
+
+        assert!(engine.register_font("sans-regular".to_owned(), vec![1, 2, 3, 4]));
+        assert!(!engine.register_font("sans-regular".to_owned(), vec![1, 2, 3, 4]));
+        assert_eq!(engine.fonts().count(), 1);
     }
 
     #[test]

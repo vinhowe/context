@@ -83,21 +83,9 @@ struct CardLayoutOverlay: View {
 
   private func renderedCardView(_ card: CanvasRenderedCard) -> some View {
     let z = max(card.zoom, 0.01)
-    let isLoose = card.style.chrome == "loose"
     let cardW = max(0.0, max(card.screen_width, card.layout.size_width * z))
     let cardH = max(0.0, max(card.screen_height, card.layout.size_height * z))
-    let cornerR = isLoose ? 0.0 : 12.0 * z
     return ZStack(alignment: .topLeading) {
-      if !isLoose {
-        RoundedRectangle(cornerRadius: cornerR, style: .continuous)
-          .fill(CanvasSurfaceColors.cardSurface)
-          .overlay(
-            RoundedRectangle(cornerRadius: cornerR, style: .continuous)
-              .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
-          )
-          .shadow(color: .black.opacity(0.08), radius: 4 * z, y: 1 * z)
-      }
-
       ForEach(Array(card.layout.pills.enumerated()), id: \.offset) { _, pill in
         RoundedRectangle(cornerRadius: 4 * z, style: .continuous)
           .fill(pill.is_error ? Color.red.opacity(0.12) : Color.primary.opacity(0.08))

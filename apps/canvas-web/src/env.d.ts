@@ -24,6 +24,8 @@ declare module "$canvas-wasm" {
     setToolMode(mode: string): void;
     toolMode(): string;
     setPrimaryInputCoarse(coarse: boolean): void;
+    setThemeDark(isDark: boolean): void;
+    registerFont(key: string, bytes: Uint8Array): boolean;
     toggleEraser(): string;
     togglePreviousTool(): string;
     selectPenPreset(index: number): void;
@@ -56,8 +58,8 @@ declare module "$canvas-wasm" {
     rectFloatCount(): number;
     inkDataPtr(): number;
     inkFloatCount(): number;
-    inkBatchDataPtr(): number;
-    inkBatchFloatCount(): number;
+    drawOpDataPtr(): number;
+    drawOpFloatCount(): number;
     cameraOriginX(): number;
     cameraOriginY(): number;
     cameraZoom(): number;

@@ -32,7 +32,11 @@ private enum BlendMode {
 }
 
 private let floatsPerInstance = 12
-private let floatsPerInkBatch = 8
+private let floatsPerDrawOp = 8
+private let drawOpRect = 0
+private let drawOpInk = 1
+private let drawOpGlyph = 2
+private let drawOpImage = 3
 private let idlePauseDelaySec: CFTimeInterval = 0.22
 
 /// Demand-driven 120Hz Metal renderer consuming Rust's aligned GPU buffers directly.
@@ -126,8 +130,9 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     let bounds = view.bounds
     guard bounds.width > 0, bounds.height > 0 else { return }
 
+    let isDark = view.traitCollection.userInterfaceStyle == .dark
     let t0 = CACurrentMediaTime()
-    let frame = bridge.prepareFrame(viewportW: bounds.width, viewportH: bounds.height)
+    let frame = bridge.prepareFrame(viewportW: bounds.width, viewportH: bounds.height, isDark: isDark)
     let prepMs = (CACurrentMediaTime() - t0) * 1000.0
     recordFrameMetrics(now: t0, prepMs: prepMs)
 
@@ -140,7 +145,6 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
       return
     }
 
-    let isDark = view.traitCollection.userInterfaceStyle == .dark
     var uniforms = CameraUniforms(
       origin: SIMD2<Float>(Float(frame.origin_x), Float(frame.origin_y)),
       viewport: SIMD2<Float>(Float(bounds.width), Float(bounds.height)),
@@ -154,8 +158,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     enc.setFragmentBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
     enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
 
-    encodeRects(enc: enc, uniforms: &uniforms, frame: frame)
-    encodeInkBatches(
+    encodeDrawOps(
       cmdBuf: cmdBuf,
       drawableTex: drawable.texture,
       enc: &enc,
@@ -177,37 +180,22 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     }
   }
 
-  private func encodeRects(
-    enc: MTLRenderCommandEncoder,
-    uniforms: inout CameraUniforms,
-    frame: CanvasFrameView
-  ) {
+  private func uploadRectBuffer(frame: CanvasFrameView) -> MTLBuffer? {
     let rectCount = Int(frame.rect_float_len) / floatsPerInstance
-    guard rectCount > 0, let ptr = frame.rect_ptr else { return }
+    guard rectCount > 0, let ptr = frame.rect_ptr else { return nil }
     let bytes = Int(frame.rect_float_len) * MemoryLayout<Float>.stride
-    guard let buf = ensureBuffer(&rectBuffer, bytes: bytes) else { return }
+    guard let buf = ensureBuffer(&rectBuffer, bytes: bytes) else { return nil }
     memcpy(buf.contents(), ptr, bytes)
-    enc.setRenderPipelineState(rectPipeline)
-    enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
-    enc.setVertexBuffer(buf, offset: 0, index: 1)
-    enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: rectCount)
+    return buf
   }
 
-  private func encodeInkBatches(
-    cmdBuf: MTLCommandBuffer,
-    drawableTex: MTLTexture,
-    enc: inout MTLRenderCommandEncoder,
-    uniforms: inout CameraUniforms,
-    frame: CanvasFrameView
-  ) {
+  private func uploadInkBuffer(frame: CanvasFrameView) -> (buf: MTLBuffer, baseSegs: Int, predSegs: Int)? {
     let baseInkFloats = Int(frame.ink_float_len)
     let predFloats = predictedInkFloats.count
     let totalInkFloats = baseInkFloats + predFloats
-    let totalInkSegs = totalInkFloats / floatsPerInstance
-    guard totalInkSegs > 0 else { return }
-
+    guard totalInkFloats / floatsPerInstance > 0 else { return nil }
     let totalBytes = totalInkFloats * MemoryLayout<Float>.stride
-    guard let buf = ensureBuffer(&inkBuffer, bytes: totalBytes) else { return }
+    guard let buf = ensureBuffer(&inkBuffer, bytes: totalBytes) else { return nil }
     let baseBytes = baseInkFloats * MemoryLayout<Float>.stride
     if baseInkFloats > 0, let ptr = frame.ink_ptr {
       memcpy(buf.contents(), ptr, baseBytes)
@@ -219,58 +207,85 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
         }
       }
     }
+    return (buf, baseInkFloats / floatsPerInstance, predFloats / floatsPerInstance)
+  }
 
-    let batchCount = Int(frame.ink_batch_float_len) / floatsPerInkBatch
-    if batchCount > 0, let bPtr = frame.ink_batch_ptr {
-      for b in 0..<batchCount {
-        let base = b * floatsPerInkBatch
-        let startSeg = Int(bPtr[base])
-        let segCount = Int(bPtr[base + 1])
-        let opacity = bPtr[base + 2]
-        guard segCount > 0 else { continue }
+  private func encodeDrawOps(
+    cmdBuf: MTLCommandBuffer,
+    drawableTex: MTLTexture,
+    enc: inout MTLRenderCommandEncoder,
+    uniforms: inout CameraUniforms,
+    frame: CanvasFrameView
+  ) {
+    let uploadedRectBuf = uploadRectBuffer(frame: frame)
+    let uploadedInk = uploadInkBuffer(frame: frame)
 
-        if opacity >= 0.999 {
-          enc.setRenderPipelineState(inkPipeline)
+    let opCount = Int(frame.draw_op_float_len) / floatsPerDrawOp
+    if opCount > 0, let opPtr = frame.draw_op_ptr {
+      for opIdx in 0..<opCount {
+        let base = opIdx * floatsPerDrawOp
+        let kind = Int(opPtr[base].rounded())
+        let start = Int(opPtr[base + 1].rounded())
+        let count = Int(opPtr[base + 2].rounded())
+        let opacity = opPtr[base + 3]
+        guard count > 0 else { continue }
+
+        if kind == drawOpRect, let rBuf = uploadedRectBuf {
+          enc.setRenderPipelineState(rectPipeline)
           enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
-          enc.setVertexBuffer(buf, offset: 0, index: 1)
+          enc.setFragmentBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
+          enc.setVertexBuffer(rBuf, offset: 0, index: 1)
           enc.drawPrimitives(
             type: .triangle,
             vertexStart: 0,
             vertexCount: 6,
-            instanceCount: segCount,
-            baseInstance: startSeg
+            instanceCount: count,
+            baseInstance: start
           )
-        } else {
-          let minPt = SIMD2<Float>(bPtr[base + 3], bPtr[base + 4])
-          let maxPt = SIMD2<Float>(bPtr[base + 5], bPtr[base + 6])
-          encodeIsolatedInkBatch(
-            cmdBuf: cmdBuf,
-            drawableTex: drawableTex,
-            enc: &enc,
-            uniforms: &uniforms,
-            inkBuf: buf,
-            startSeg: startSeg,
-            segCount: segCount,
-            opacity: opacity,
-            minPt: minPt,
-            maxPt: maxPt
-          )
+        } else if kind == drawOpInk, let iBuf = uploadedInk?.buf {
+          if opacity >= 0.999 {
+            enc.setRenderPipelineState(inkPipeline)
+            enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
+            enc.setVertexBuffer(iBuf, offset: 0, index: 1)
+            enc.drawPrimitives(
+              type: .triangle,
+              vertexStart: 0,
+              vertexCount: 6,
+              instanceCount: count,
+              baseInstance: start
+            )
+          } else {
+            let minPt = SIMD2<Float>(opPtr[base + 4], opPtr[base + 5])
+            let maxPt = SIMD2<Float>(opPtr[base + 6], opPtr[base + 7])
+            encodeIsolatedInkBatch(
+              cmdBuf: cmdBuf,
+              drawableTex: drawableTex,
+              enc: &enc,
+              uniforms: &uniforms,
+              inkBuf: iBuf,
+              startSeg: start,
+              segCount: count,
+              opacity: opacity,
+              minPt: minPt,
+              maxPt: maxPt
+            )
+          }
+        } else if kind == drawOpGlyph || kind == drawOpImage {
+          // Reserved Phase 0 slots for Slice 5 Track A (Slug vector glyphs) and Track B (image/PDF quads).
         }
       }
     }
 
-    let predSegs = predFloats / floatsPerInstance
-    if predSegs > 0 {
-      let baseSegs = baseInkFloats / floatsPerInstance
+    if let ink = uploadedInk, ink.predSegs > 0 {
       enc.setRenderPipelineState(inkPipeline)
       enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
-      enc.setVertexBuffer(buf, offset: 0, index: 1)
+      enc.setVertexBuffer(ink.buf, offset: 0, index: 1)
       enc.drawPrimitives(
         type: .triangle,
         vertexStart: 0,
         vertexCount: 6,
-        instanceCount: predSegs,
-        baseInstance: baseSegs
+        instanceCount: ink.predSegs,
+        baseInstance: ink.baseSegs
       )
     }
   }

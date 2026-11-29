@@ -165,7 +165,10 @@ export async function launchChromeSession(opts: PageLaunchOpts & { url: string }
   const userDataDir = mkdtempSync(`${tmpdir()}/canvas-e2e-chrome-`);
   const args = [
     "--headless=new",
-    "--disable-gpu",
+    "--enable-unsafe-webgpu",
+    "--use-gl=angle",
+    "--use-angle=swiftshader",
+    "--enable-features=Vulkan",
     "--no-sandbox",
     "--no-first-run",
     "--no-default-browser-check",

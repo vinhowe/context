@@ -2833,3 +2833,13 @@ template = "Handwriting"
 [entries."ocr.pending"]
 status = "draft"
 template = "Recognizing handwriting"
+
+# === Slice 5: Unified GPU Canvas ===
+
+[entries."gpu.unsupported_title"]
+status = "draft"
+template = "WebGPU required"
+
+[entries."gpu.unsupported_body"]
+status = "draft"
+template = "This canvas requires a browser with WebGPU enabled (Chrome, Edge, Safari 26+, or Firefox)."

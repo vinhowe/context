@@ -1,3 +1,4 @@
+import { DRAW_OP_FLOATS, DRAW_OP_INK } from "./types";
 import type { GpuBufferLike, GpuDeviceLike, GpuPipelineLike } from "./webgpu-types";
 
 export const USAGE_UNIFORM = 0x0040;
@@ -76,4 +77,53 @@ export class DynamicStorageBuffer {
       ],
     });
   }
+}
+
+export interface DecodedDrawOp {
+  kind: number;
+  start: number;
+  count: number;
+  opacity: number;
+}
+
+/** Decode one 8-float `DrawOp` record from Rust's unified draw-op stream. */
+export function decodeDrawOp(ops: Float32Array, offset: number): DecodedDrawOp {
+  return {
+    kind: Math.round(ops[offset] ?? -1),
+    start: Math.round(ops[offset + 1] ?? 0),
+    count: Math.round(ops[offset + 2] ?? 0),
+    opacity: ops[offset + 3] ?? 1,
+  };
+}
+
+function f32At(buf: Float32Array, index: number, fallback = 0): number {
+  return buf[index] ?? fallback;
+}
+
+/** Pack translucent ink bounds from `drawOps` into a flat scratch buffer for offscreen compositing. */
+export function packCompositeEntries(
+  ops: Float32Array,
+  viewportW: number,
+  viewportH: number,
+  scratch: Float32Array<ArrayBuffer>,
+): { scratch: Float32Array<ArrayBuffer>; count: number } {
+  let buf = scratch;
+  let count = 0;
+  for (let i = 0; i + DRAW_OP_FLOATS <= ops.length; i += DRAW_OP_FLOATS) {
+    if (Math.round(f32At(ops, i, -1)) !== DRAW_OP_INK) continue;
+    const opacity = f32At(ops, i + 3, 1);
+    if (opacity >= 0.999) continue;
+    const off = count * 8;
+    if (off + 8 > buf.length) {
+      const next = new Float32Array(Math.max(off + 8, buf.length * 2));
+      next.set(buf);
+      buf = next;
+    }
+    buf.set(
+      [f32At(ops, i + 4), f32At(ops, i + 5), f32At(ops, i + 6), f32At(ops, i + 7), viewportW, viewportH, opacity, 0],
+      off,
+    );
+    count++;
+  }
+  return { scratch: buf, count };
 }

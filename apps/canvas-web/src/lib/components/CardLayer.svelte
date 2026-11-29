@@ -29,7 +29,7 @@
         data-card-id={card.node_id}
         data-card-chrome={card.style.chrome}
         data-card-font={card.style.font}
-        class="absolute top-0 left-0 origin-center {isLoose ? '' : 'border border-border bg-surface shadow-sm'}"
+        class="absolute top-0 left-0 origin-center"
         style:width="{Math.max(card.screen_width, card.layout.size_width * z)}px"
         style:height="{Math.max(card.screen_height, card.layout.size_height * z)}px"
         style:border-radius="{isLoose ? 0 : 12 * z}px"

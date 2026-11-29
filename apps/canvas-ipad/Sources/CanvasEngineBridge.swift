@@ -287,6 +287,7 @@ final class CanvasEngineBridge {
   init(boardId: String = "home", autoStartSync: Bool = true) {
     self.boardId = boardId
     handle = boardId.withCString { canvas_create($0) }
+    registerBundledFonts()
     setPrimaryInputCoarse(Self.detectPrimaryInputCoarse())
     hydratePrefsFromRust()
     let nc = NotificationCenter.default
@@ -303,6 +304,22 @@ final class CanvasEngineBridge {
     syncClient = CanvasSyncClient(bridge: self)
     if autoStartSync {
       startSync()
+    }
+  }
+
+  func registerBundledFonts() {
+    guard let h = handle else { return }
+    let urls = Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? []
+    for url in urls {
+      guard let data = try? Data(contentsOf: url), !data.isEmpty else { continue }
+      let key = url.deletingPathExtension().lastPathComponent
+      key.withCString { keyPtr in
+        data.withUnsafeBytes { raw in
+          if let base = raw.bindMemory(to: UInt8.self).baseAddress {
+            _ = canvas_register_font(h, keyPtr, base, data.count)
+          }
+        }
+      }
     }
   }
 
@@ -1389,7 +1406,7 @@ final class CanvasEngineBridge {
     }
   }
 
-  func prepareFrame(viewportW: Double, viewportH: Double) -> CanvasFrameView {
+  func prepareFrame(viewportW: Double, viewportH: Double, isDark: Bool = true) -> CanvasFrameView {
     guard let h = handle else {
       return CanvasFrameView(
         origin_x: 0,
@@ -1399,8 +1416,8 @@ final class CanvasEngineBridge {
         rect_float_len: 0,
         ink_ptr: nil,
         ink_float_len: 0,
-        ink_batch_ptr: nil,
-        ink_batch_float_len: 0,
+        draw_op_ptr: nil,
+        draw_op_float_len: 0,
         node_count: 0,
         tool_mode: 0,
         eraser_mode: 0,
@@ -1414,6 +1431,7 @@ final class CanvasEngineBridge {
         can_redo: false
       )
     }
+    canvas_set_theme_dark(h, isDark)
     let now = CACurrentMediaTime()
     let dt = min(max(now - lastPresenceStepTime, 0.0), 0.1)
     lastPresenceStepTime = now

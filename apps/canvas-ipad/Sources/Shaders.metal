@@ -160,14 +160,16 @@ static inline float sd_round_box(float2 p, float2 b, float r) {
   return length(max(q, float2(0.0f))) + min(max(q.x, q.y), 0.0f) - r;
 }
 
-fragment float4 rect_fs(RectVsOut in [[stage_in]]) {
+fragment float4 rect_fs(RectVsOut in [[stage_in]], constant CameraUniforms &cam [[buffer(0)]]) {
   float d = sd_round_box(in.local_pt, in.half_size_pt, in.radius_pt);
   float aa = 1.0f;
   float fill_cov = 1.0f - smoothstep(-aa, aa, d);
   float border_cov = fill_cov * smoothstep(-in.stroke_pt - aa, -in.stroke_pt + aa, d);
 
   float3 fill_srgb = linear_to_srgb(in.color.rgb);
-  float3 border_srgb = min(fill_srgb * 1.18f + 0.08f, float3(1.0f));
+  float3 border_srgb = cam.is_dark > 0.5f
+    ? min(fill_srgb * 1.18f + 0.08f, float3(1.0f))
+    : max(fill_srgb * 0.86f, float3(0.0f));
   float out_a = clamp(max(in.color.a * fill_cov, border_cov * 0.85f), 0.0f, 1.0f);
   if (out_a < 0.002f) {
     discard_fragment();

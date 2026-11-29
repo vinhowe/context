@@ -186,7 +186,11 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   let border_cov = (1.0 - smoothstep(-aa, aa, d)) * smoothstep(-in.stroke_px - aa, -in.stroke_px + aa, d);
 
   let fill_srgb = linear_to_srgb(in.color.rgb);
-  let border_srgb = min(fill_srgb * 1.18 + 0.08, vec3<f32>(1.0));
+  let border_srgb = select(
+    max(fill_srgb * 0.86, vec3<f32>(0.0)),
+    min(fill_srgb * 1.18 + 0.08, vec3<f32>(1.0)),
+    cam.is_dark > 0.5,
+  );
   let fill_a = in.color.a * fill_cov;
   let out_a = clamp(max(fill_a, border_cov * 0.85), 0.0, 1.0);
   if (out_a < 0.002) {

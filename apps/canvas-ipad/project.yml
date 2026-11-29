@@ -19,7 +19,7 @@ targets:
     platform: iOS
     sources:
       - path: Sources
-      - path: Resources/Fonts
+      - path: ../../assets/fonts
         buildPhase: resources
       - path: ../../copy/catalog.toml
         buildPhase: resources

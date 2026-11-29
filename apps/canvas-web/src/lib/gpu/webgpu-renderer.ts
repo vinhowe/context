@@ -1,9 +1,19 @@
 import { COMPOSITE_WGSL, RETICLE_WGSL } from "./reticle-shader";
 import { GRID_WGSL, INK_WGSL, RECT_WGSL } from "./shaders";
-import { type FrameView, INK_FLOATS_PER_BATCH, RECT_FLOATS_PER_INSTANCE, type SurfaceRenderer } from "./types";
+import {
+  DRAW_OP_FLOATS,
+  DRAW_OP_GLYPH,
+  DRAW_OP_IMAGE,
+  DRAW_OP_INK,
+  DRAW_OP_RECT,
+  type FrameView,
+  type SurfaceRenderer,
+} from "./types";
 import {
   createPipeline,
+  decodeDrawOp,
   DynamicStorageBuffer,
+  packCompositeEntries,
   TEX_USAGE_RENDER_TARGET,
   TEX_USAGE_SAMPLED,
   USAGE_COPY_DST,
@@ -96,14 +106,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     pass.setBindGroup(0, this.gridBindGroup);
     pass.draw(3);
 
-    const rectCount = Math.floor(frame.rects.length / RECT_FLOATS_PER_INSTANCE);
-    if (rectCount > 0) {
-      pass.setPipeline(this.rectPipeline);
-      pass.setBindGroup(0, this.rectStore.bindGroup);
-      pass.draw(6, rectCount);
-    }
-
-    pass = this.encodeInkBatches(encoder, mainView, pass, frame.inkBatches);
+    pass = this.encodeDrawOps(encoder, mainView, pass, frame.drawOps);
 
     if (frame.reticle) {
       pass.setPipeline(this.reticlePipeline);
@@ -152,38 +155,26 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   }
 
   private uploadCompositeEntries(frame: FrameView): boolean {
-    const batches = frame.inkBatches;
-    let compIdx = 0;
-    for (let i = 0; i + INK_FLOATS_PER_BATCH <= batches.length; i += INK_FLOATS_PER_BATCH) {
-      const opacity = batches[i + 2] ?? 1;
-      if (opacity >= 0.999) continue;
-      const needed = (compIdx + 1) * 8;
-      if (needed > this.compositeScratch.length) {
-        const next = new Float32Array(this.compositeScratch.length * 2);
-        next.set(this.compositeScratch);
-        this.compositeScratch = next;
-        this.compositeBuf.destroy();
-        this.compositeBuf = this.device.createBuffer({
-          size: this.compositeScratch.byteLength,
-          usage: USAGE_STORAGE | USAGE_COPY_DST,
-        });
-        this.compositeBindGroup = null;
-      }
-      const off = compIdx * 8;
-      this.compositeScratch[off] = batches[i + 3] ?? 0;
-      this.compositeScratch[off + 1] = batches[i + 4] ?? 0;
-      this.compositeScratch[off + 2] = batches[i + 5] ?? 0;
-      this.compositeScratch[off + 3] = batches[i + 6] ?? 0;
-      this.compositeScratch[off + 4] = frame.viewportW;
-      this.compositeScratch[off + 5] = frame.viewportH;
-      this.compositeScratch[off + 6] = opacity;
-      this.compositeScratch[off + 7] = 0;
-      compIdx++;
+    const prevLen = this.compositeScratch.length;
+    const { scratch, count } = packCompositeEntries(
+      frame.drawOps,
+      frame.viewportW,
+      frame.viewportH,
+      this.compositeScratch,
+    );
+    this.compositeScratch = scratch;
+    if (scratch.length > prevLen) {
+      this.compositeBuf.destroy();
+      this.compositeBuf = this.device.createBuffer({
+        size: scratch.byteLength,
+        usage: USAGE_STORAGE | USAGE_COPY_DST,
+      });
+      this.compositeBindGroup = null;
     }
-    if (compIdx > 0) {
-      this.device.queue.writeBuffer(this.compositeBuf, 0, this.compositeScratch.subarray(0, compIdx * 8));
+    if (count > 0) {
+      this.device.queue.writeBuffer(this.compositeBuf, 0, scratch.subarray(0, count * 8));
     }
-    return compIdx > 0;
+    return count > 0;
   }
 
   private ensureScratch(pixelW: number, pixelH: number): void {
@@ -220,57 +211,78 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     });
   }
 
-  private encodeInkBatches(
+  private encodeIsolatedInk(
+    encoder: GpuCommandEncoderLike,
+    mainView: unknown,
+    pass: GpuPassLike,
+    range: { start: number; count: number; compIdx: number },
+  ): GpuPassLike {
+    if (!this.scratchView || !this.compositeBindGroup) return pass;
+    pass.end();
+    const scratchPass = encoder.beginRenderPass({
+      colorAttachments: [
+        {
+          view: this.scratchView,
+          loadOp: "clear",
+          storeOp: "store",
+          clearValue: { r: 0, g: 0, b: 0, a: 0 },
+        },
+      ],
+    });
+    scratchPass.setPipeline(this.inkPipeline);
+    scratchPass.setBindGroup(0, this.inkStore.bindGroup);
+    scratchPass.draw(6, range.count, 0, range.start);
+    scratchPass.end();
+
+    const resumed = this.beginMainPass(encoder, mainView, "load");
+    resumed.setPipeline(this.compositePipeline);
+    resumed.setBindGroup(0, this.compositeBindGroup);
+    resumed.draw(6, 1, 0, range.compIdx);
+    return resumed;
+  }
+
+  private encodeDrawOps(
     encoder: GpuCommandEncoderLike,
     mainView: unknown,
     initialPass: GpuPassLike,
-    batches: Float32Array,
+    ops: Float32Array,
   ): GpuPassLike {
     let pass = initialPass;
     let compIdx = 0;
-    for (let i = 0; i + INK_FLOATS_PER_BATCH <= batches.length; i += INK_FLOATS_PER_BATCH) {
-      const startSeg = Math.round(batches[i] ?? 0);
-      const segCount = Math.round(batches[i + 1] ?? 0);
-      const opacity = batches[i + 2] ?? 1;
-      if (segCount <= 0) continue;
-
-      if (opacity >= 0.999) {
-        pass.setPipeline(this.inkPipeline);
-        pass.setBindGroup(0, this.inkStore.bindGroup);
-        pass.draw(6, segCount, 0, startSeg);
-        continue;
+    for (let i = 0; i + DRAW_OP_FLOATS <= ops.length; i += DRAW_OP_FLOATS) {
+      const op = decodeDrawOp(ops, i);
+      if (op.count <= 0) continue;
+      if (op.kind === DRAW_OP_RECT) {
+        pass.setPipeline(this.rectPipeline);
+        pass.setBindGroup(0, this.rectStore.bindGroup);
+        pass.draw(6, op.count, 0, op.start);
+      } else if (op.kind === DRAW_OP_INK) {
+        pass = this.encodeInkOp(encoder, mainView, pass, { ...op, compIdx });
+        if (op.opacity < 0.999) compIdx++;
+      } else if (op.kind === DRAW_OP_GLYPH || op.kind === DRAW_OP_IMAGE) {
+        // Reserved Phase 0 slots for Slice 5 Track A (Slug vector glyphs) and Track B (image/PDF quads).
       }
-
-      const idx = compIdx++;
-      if (!this.scratchView || !this.compositeBindGroup) continue;
-      pass.end();
-
-      const scratchPass = encoder.beginRenderPass({
-        colorAttachments: [
-          {
-            view: this.scratchView,
-            loadOp: "clear",
-            storeOp: "store",
-            clearValue: { r: 0, g: 0, b: 0, a: 0 },
-          },
-        ],
-      });
-      scratchPass.setPipeline(this.inkPipeline);
-      scratchPass.setBindGroup(0, this.inkStore.bindGroup);
-      scratchPass.draw(6, segCount, 0, startSeg);
-      scratchPass.end();
-
-      pass = this.beginMainPass(encoder, mainView, "load");
-      pass.setPipeline(this.compositePipeline);
-      pass.setBindGroup(0, this.compositeBindGroup);
-      pass.draw(6, 1, 0, idx);
     }
+    return pass;
+  }
+
+  private encodeInkOp(
+    encoder: GpuCommandEncoderLike,
+    mainView: unknown,
+    pass: GpuPassLike,
+    op: { start: number; count: number; opacity: number; compIdx: number },
+  ): GpuPassLike {
+    if (op.opacity < 0.999) {
+      return this.encodeIsolatedInk(encoder, mainView, pass, op);
+    }
+    pass.setPipeline(this.inkPipeline);
+    pass.setBindGroup(0, this.inkStore.bindGroup);
+    pass.draw(6, op.count, 0, op.start);
     return pass;
   }
 }
 
-/** Attempt to initialize WebGPU on the canvas; returns `null` if unavailable. */
-export async function tryCreateWebGpuRenderer(canvas: HTMLCanvasElement): Promise<SurfaceRenderer | null> {
+async function tryCreateWebGpuRenderer(canvas: HTMLCanvasElement): Promise<SurfaceRenderer | null> {
   const gpu = (navigator as unknown as { gpu?: GpuRuntime }).gpu;
   if (!gpu) return null;
   try {
@@ -283,7 +295,16 @@ export async function tryCreateWebGpuRenderer(canvas: HTMLCanvasElement): Promis
     ctx.configure({ device, format, alphaMode: "opaque" });
     return new WebGpuSurfaceRenderer(canvas, ctx, device, format);
   } catch (err: unknown) {
-    console.warn("[canvas-web] WebGPU init failed, using Canvas 2D fallback:", err);
+    console.warn("[canvas-web] WebGPU init failed:", err);
     return null;
   }
+}
+
+/** Initialize the required WebGPU renderer, throwing a clear error if WebGPU is unavailable. */
+export async function createWebGpuRenderer(canvas: HTMLCanvasElement): Promise<SurfaceRenderer> {
+  const renderer = await tryCreateWebGpuRenderer(canvas);
+  if (!renderer) {
+    throw new Error("WebGPU is required to render this canvas. Please use a WebGPU-enabled browser.");
+  }
+  return renderer;
 }

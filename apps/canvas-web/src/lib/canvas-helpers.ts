@@ -1,9 +1,8 @@
 import type { BoardSessionDeps } from "#lib/board-session";
 import { createBoard, listBoards, listFolders } from "#lib/boards-api";
 import { oklchToLinearRgba } from "#lib/color";
-import { createCanvas2dRenderer } from "#lib/gpu/canvas2d-renderer";
 import type { HoverReticle, SurfaceRenderer } from "#lib/gpu/types";
-import { tryCreateWebGpuRenderer } from "#lib/gpu/webgpu-renderer";
+import { createWebGpuRenderer } from "#lib/gpu/webgpu-renderer";
 import { resolveBootSession } from "#lib/guest";
 import { CanvasInputController, type PointerDownArgs, type RawKeyEvent, type ToolMode } from "#lib/input";
 import { loadUserPrefsJson, setGuestSessionMode } from "#lib/prefs-sync";
@@ -196,7 +195,7 @@ export function createBrowserBoardDeps(): BoardSessionDeps<CanvasBridge, Surface
   return {
     resolveSession: resolveBootSession,
     setGuestMode: setGuestSessionMode,
-    createRenderer: async (el) => (await tryCreateWebGpuRenderer(el)) ?? createCanvas2dRenderer(el),
+    createRenderer: (el) => createWebGpuRenderer(el),
     createBridge: async (boardId) => {
       const bridge = await createCanvasBridge(boardId);
       bridge.canvas.setPrimaryInputCoarse(isCoarsePrimaryPointer());

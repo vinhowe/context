@@ -29,8 +29,8 @@ pub struct CanvasFrameView {
     pub rect_float_len: usize,
     pub ink_ptr: *const f32,
     pub ink_float_len: usize,
-    pub ink_batch_ptr: *const f32,
-    pub ink_batch_float_len: usize,
+    pub draw_op_ptr: *const f32,
+    pub draw_op_float_len: usize,
     pub node_count: usize,
     pub tool_mode: u8,
     pub eraser_mode: u8,
@@ -54,8 +54,8 @@ impl CanvasFrameView {
             rect_float_len: 0,
             ink_ptr: ptr::null(),
             ink_float_len: 0,
-            ink_batch_ptr: ptr::null(),
-            ink_batch_float_len: 0,
+            draw_op_ptr: ptr::null(),
+            draw_op_float_len: 0,
             node_count: 0,
             tool_mode: 0,
             eraser_mode: 0,
@@ -145,6 +145,37 @@ pub extern "C" fn canvas_set_primary_input_coarse(handle: *mut CanvasHandle, coa
             InputModality::Fine
         });
     });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_set_theme_dark(handle: *mut CanvasHandle, is_dark: bool) {
+    with_handle(handle, |eng| {
+        eng.set_theme_dark(is_dark);
+    });
+}
+
+/// Register raw TrueType/OpenType font bytes into the engine's shared font registry.
+///
+/// # Safety
+/// `handle` must be null or valid; `key` must be null or NUL-terminated UTF-8;
+/// `bytes_ptr` must be valid for `bytes_len` bytes when non-null and `bytes_len > 0`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_register_font(
+    handle: *mut CanvasHandle,
+    key: *const c_char,
+    bytes_ptr: *const u8,
+    bytes_len: usize,
+) -> bool {
+    if key.is_null() || bytes_ptr.is_null() || bytes_len == 0 {
+        return false;
+    }
+    with_handle(handle, |eng| {
+        let key_str = unsafe { CStr::from_ptr(key) }
+            .to_string_lossy()
+            .into_owned();
+        let bytes = unsafe { core::slice::from_raw_parts(bytes_ptr, bytes_len) }.to_vec();
+        eng.register_font(key_str, bytes)
+    })
 }
 
 #[unsafe(no_mangle)]
@@ -1051,7 +1082,7 @@ pub unsafe extern "C" fn canvas_prepare_frame(
     }
     catch_unwind(AssertUnwindSafe(|| {
         let h = unsafe { &mut *handle };
-        let (rect_ptr, rect_float_len, ink_ptr, ink_float_len, ink_batch_ptr, ink_batch_float_len) = {
+        let (rect_ptr, rect_float_len, ink_ptr, ink_float_len, draw_op_ptr, draw_op_float_len) = {
             let frame = h.engine.prepare_frame(Vec2::new(viewport_w, viewport_h));
             let r_ptr = if frame.rect_floats.is_empty() {
                 ptr::null()
@@ -1063,18 +1094,18 @@ pub unsafe extern "C" fn canvas_prepare_frame(
             } else {
                 frame.ink_floats.as_ptr()
             };
-            let b_ptr = if frame.ink_batches.is_empty() {
+            let op_ptr = if frame.draw_ops.is_empty() {
                 ptr::null()
             } else {
-                frame.ink_batches.as_ptr()
+                frame.draw_ops.as_ptr()
             };
             (
                 r_ptr,
                 frame.rect_floats.len(),
                 i_ptr,
                 frame.ink_floats.len(),
-                b_ptr,
-                frame.ink_batches.len(),
+                op_ptr,
+                frame.draw_ops.len(),
             )
         };
         let active_col = h.engine.prefs.active_color().to_linear_srgb();
@@ -1086,8 +1117,8 @@ pub unsafe extern "C" fn canvas_prepare_frame(
             rect_float_len,
             ink_ptr,
             ink_float_len,
-            ink_batch_ptr,
-            ink_batch_float_len,
+            draw_op_ptr,
+            draw_op_float_len,
             node_count: h.engine.doc().nodes.len(),
             tool_mode: h.engine.tool_mode.to_u8(),
             eraser_mode: h.engine.prefs.eraser_mode.to_u8(),
