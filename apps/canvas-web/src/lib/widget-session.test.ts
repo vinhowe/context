@@ -239,6 +239,7 @@ function makeWidgetHarness(
     commits,
     runtimeCalls,
     observed,
+    getObservedActive: (): VisibleWidget | null => observed.active,
     getActiveId: () => activeId,
     setActiveId: (id: string | null) => {
       activeId = id;
@@ -275,13 +276,13 @@ void describe("createWidgetController & blast-radius isolation", () => {
     assert.equal(h.ctrl.activateAt(100, 100), true);
     const nonceBefore = h.observed.nonce;
     assert.equal(h.ctrl.handleSandboxMessage("w-bad", { type: "snapshot", dataUrl: "javascript:alert(1)" }), false);
-    assert.equal(h.observed.active, null);
+    assert.equal(h.getObservedActive(), null);
     assert.equal(h.widgets.get("w-bad")?.error_message, "Malformed widget message payload");
     assert.ok(h.observed.nonce > nonceBefore);
 
     // 2. Subsequent healthy widget still activates cleanly in the pooled sandbox.
     assert.equal(h.ctrl.activateAt(600, 100), true);
-    assert.equal(h.observed.active?.node_id, "w-good");
+    assert.equal(h.getObservedActive()?.node_id, "w-good");
 
     // 3. Watchdog timeout isolates hung widget cleanly.
     await new Promise<void>((resolve) => {
@@ -292,7 +293,7 @@ void describe("createWidgetController & blast-radius isolation", () => {
       wd.arm();
       assert.equal(wd.isArmed(), true);
     });
-    assert.equal(h.observed.active, null);
+    assert.equal(h.getObservedActive(), null);
     assert.equal(h.widgets.get("w-good")?.error_message, "Widget timed out before becoming ready");
   });
 
@@ -324,7 +325,7 @@ void describe("createWidgetController & blast-radius isolation", () => {
     h.setActiveId("w-del");
 
     h.ctrl.refresh();
-    assert.equal(h.observed.active?.node_id, "w-del");
+    assert.equal(h.getObservedActive()?.node_id, "w-del");
     const nonceBefore = h.observed.nonce;
 
     // Simulate remote sync deletion of the active widget.
@@ -332,7 +333,7 @@ void describe("createWidgetController & blast-radius isolation", () => {
     h.setActiveId(null);
     h.ctrl.refresh();
 
-    assert.equal(h.observed.active, null);
+    assert.equal(h.getObservedActive(), null);
     assert.ok(h.observed.nonce > nonceBefore);
     assert.deepEqual(h.runtimeCalls, []);
   });
@@ -354,7 +355,7 @@ void describe("createWidgetController & blast-radius isolation", () => {
     const nonceBeforeSwitch = h.observed.nonce;
 
     assert.equal(h.ctrl.activateAt(550, 150), true);
-    assert.equal(h.observed.active?.node_id, "w2");
+    assert.equal(h.getObservedActive()?.node_id, "w2");
     assert.ok(h.observed.nonce > nonceBeforeSwitch);
     const w1Commit = h.commits.find((c) => c.nodeId === "w1");
     assert.ok(w1Commit !== undefined);
