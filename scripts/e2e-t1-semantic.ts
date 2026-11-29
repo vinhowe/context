@@ -158,7 +158,7 @@ export const TIER1_SEMANTIC: TestCase[] = [
       });
       const cdp = await openBoardPage(ctx, boardId);
       try {
-        await mcpToolCall(ctx.ownerUrl, "canvas_update_widget_state", {
+        await mcpToolCall(ctx.ownerUrl, "canvas_update_widget", {
           board_id: boardId,
           node_id: "w-live",
           state_json: JSON.stringify({ status: "Healthy99" }),

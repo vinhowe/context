@@ -168,7 +168,7 @@ export const TIER1_WIDGETS_API: TestCase[] = [
         board_id: boardId,
         command: { cmd: "create_node", node: makeWidgetNode("mcp-w-2", 80, 80, { title: "Timer" }), agent_turn: null },
       });
-      const upd = await mcpToolCall(ctx.ownerUrl, "canvas_update_widget_state", {
+      const upd = await mcpToolCall(ctx.ownerUrl, "canvas_update_widget", {
         board_id: boardId,
         node_id: "mcp-w-2",
         state_json: JSON.stringify({ elapsedSec: 42 }),
