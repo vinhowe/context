@@ -92,6 +92,7 @@ void canvas_sync_disconnected(CanvasHandle *handle);
 char *canvas_drain_sync_outbox_json(CanvasHandle *handle);
 bool canvas_receive_sync_msg_json(CanvasHandle *handle, const char *msg_json);
 void canvas_queue_presence(CanvasHandle *handle, double screen_x, double screen_y, bool visible);
+/* Bitmask: 1 = cursors_moved, 2 = scene_moved (3 = both). */
 uint8_t canvas_step_presence(CanvasHandle *handle, double dt_secs);
 char *canvas_remote_peers_screen_json(CanvasHandle *handle);
 

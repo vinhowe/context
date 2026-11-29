@@ -136,20 +136,25 @@ impl SyncClient {
         self.buffered.clear();
     }
 
-    /// Queue an ephemeral presence update (cursor, active tool, and optional live wet ink) if connected.
+    /// Queue an ephemeral presence update (cursor, active tool, and optional ephemeral scene overlay) if connected.
     pub fn queue_presence(
         &mut self,
         cursor: Option<canvas_math::Vec2>,
         tool: String,
-        wet_ink: Option<canvas_schema::InkStroke>,
+        ephemeral: Option<canvas_schema::EphemeralScene>,
     ) {
-        if self.connected {
-            self.outbox.push_back(SyncClientMsg::Presence {
-                cursor,
-                tool,
-                wet_ink,
-            });
+        if !self.connected {
+            return;
         }
+        if matches!(self.outbox.back(), Some(SyncClientMsg::Presence { .. })) {
+            let _ = self.outbox.pop_back();
+        }
+        self.outbox.push_back(SyncClientMsg::Presence {
+            cursor,
+            tool,
+            wet_ink: None,
+            ephemeral,
+        });
     }
 
     /// Apply an incoming server message in exact `server_seq` order, rebasing remaining pending ops

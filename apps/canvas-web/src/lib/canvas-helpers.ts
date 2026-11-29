@@ -63,7 +63,7 @@ function buildPointerCallbacks(b: InputBindings) {
     onPointerCancel: () => {
       b.setDrawingInk(false);
       b.getBridge()?.canvas.pointerCancel();
-      b.getSync()?.flushOutbox();
+      b.getSync()?.sendPresence(0, 0, false, true);
       b.onOverlayChanged();
       b.markDirty();
     },

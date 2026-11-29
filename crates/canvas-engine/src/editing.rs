@@ -1,7 +1,7 @@
 use crate::CanvasEngine;
 use crate::geometry::{
     effective_card_size, effective_node_bounds, hit_test_leaf_node, rotated_rect_aabb,
-    section_header_rect, selectable_unit_for, world_to_node_local,
+    selectable_unit_for, world_to_node_local,
 };
 use crate::state::ToolState;
 use canvas_layout::{CardLayout, layout_card_styled};
@@ -234,6 +234,7 @@ pub fn visible_rendered_cards(engine: &CanvasEngine, viewport: Vec2) -> Vec<Rend
         (viewport.x / z).max(0.0),
         (viewport.y / z).max(0.0),
     );
+    let scene = engine.effective_scene();
     let editing_id = match &engine.tool {
         ToolState::EditingText { node_id, .. } => Some(node_id),
         _ => None,
@@ -251,11 +252,13 @@ pub fn visible_rendered_cards(engine: &CanvasEngine, viewport: Vec2) -> Vec<Rend
         .into_iter()
         .filter_map(|node| {
             let (text_key, style) = card_text_and_style(node)?;
+            let raw_bounds = scene.node_bounds_raw(node);
+            let rot = scene.node_rotation(node);
             let text = engine.sync.text.get_text(text_key);
-            let layout = layout_card_styled(&text, node.bounds.width, &style);
-            let (world_w, world_h) = effective_card_size(node.bounds, style, &layout);
-            let eff_bounds = Rect::new(node.bounds.x, node.bounds.y, world_w, world_h);
-            if !rotated_rect_aabb(eff_bounds, node.rotation_rad).intersects(view_world) {
+            let layout = layout_card_styled(&text, raw_bounds.width, &style);
+            let (world_w, world_h) = effective_card_size(raw_bounds, style, &layout);
+            let eff_bounds = Rect::new(raw_bounds.x, raw_bounds.y, world_w, world_h);
+            if !rotated_rect_aabb(eff_bounds, rot).intersects(view_world) {
                 return None;
             }
             let top_left = engine
@@ -267,7 +270,7 @@ pub fn visible_rendered_cards(engine: &CanvasEngine, viewport: Vec2) -> Vec<Rend
                 screen_y: top_left.y,
                 screen_width: world_w * z,
                 screen_height: world_h * z,
-                rotation_rad: node.rotation_rad,
+                rotation_rad: rot,
                 zoom: z,
                 is_editing: editing_id == Some(&node.id),
                 style,
@@ -287,6 +290,7 @@ pub fn visible_sections(engine: &CanvasEngine, viewport: Vec2) -> Vec<VisibleSec
         (viewport.x / z).max(0.0),
         (viewport.y / z).max(0.0),
     );
+    let scene = engine.effective_scene();
     let mut sections: Vec<&Node> = engine
         .sync
         .view_doc
@@ -302,13 +306,12 @@ pub fn visible_sections(engine: &CanvasEngine, viewport: Vec2) -> Vec<VisibleSec
             let NodeKind::Section { title, fill } = &node.kind else {
                 return None;
             };
-            let hdr = section_header_rect(node);
-            if !node.bounds.intersects(view_world) && !hdr.intersects(view_world) {
+            let bounds = scene.node_bounds_raw(node);
+            let hdr = scene.section_header_rect(node);
+            if !bounds.intersects(view_world) && !hdr.intersects(view_world) {
                 return None;
             }
-            let tl = engine
-                .camera
-                .world_to_screen(Vec2::new(node.bounds.x, node.bounds.y));
+            let tl = engine.camera.world_to_screen(Vec2::new(bounds.x, bounds.y));
             let htl = engine.camera.world_to_screen(Vec2::new(hdr.x, hdr.y));
             Some(VisibleSection {
                 node_id: node.id.0.clone(),
@@ -320,8 +323,8 @@ pub fn visible_sections(engine: &CanvasEngine, viewport: Vec2) -> Vec<VisibleSec
                 header_height: hdr.height * z,
                 screen_x: tl.x,
                 screen_y: tl.y,
-                screen_width: node.bounds.width * z,
-                screen_height: node.bounds.height * z,
+                screen_width: bounds.width * z,
+                screen_height: bounds.height * z,
                 zoom: z,
                 is_selected: engine.selection.contains(&node.id),
             })

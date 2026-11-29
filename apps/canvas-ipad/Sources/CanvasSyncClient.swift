@@ -178,6 +178,7 @@ final class CanvasSyncClient {
     bridge?.syncDisconnected()
     bridge?.syncStatus = .offline
     bridge?.remotePeers = []
+    bridge?.onNeedsRedraw?()
     guard !isStopped else { return }
     let delay = backoffSec
     backoffSec = min(backoffSec * 2.0, 8.0)

@@ -1,14 +1,15 @@
 use crate::connector::{
-    ConnectorRoute, ResolvedEndpoint, connector_bounds, connector_cap_segments, resolve_endpoint,
-    route_between, route_connector,
+    ConnectorRoute, ResolvedEndpoint, connector_cap_segments, resolve_endpoint_in_scene,
+    route_between, route_connector_in_scene,
 };
+use crate::ephemeral::ResolvedDraft;
 use crate::ink::{InkSlice, pack_ink_segments};
 use crate::presence::PeerTracker;
+use crate::scene::EffectiveScene;
 use crate::state::{CreatingConnectorState, ToolState};
 use canvas_math::{Camera, LinearRgb, Oklch, Rect, Vec2};
-use canvas_schema::{ConnectorCap, InkStroke, Node, NodeId, NodeKind};
+use canvas_schema::{ConnectorCap, DraftRectKind, InkStroke, Node, NodeKind};
 use canvas_sync::{BoardDoc, TextCrdt};
-use std::collections::BTreeSet;
 
 /// Stride in `f32` elements for each 48-byte aligned GPU rect instance (`3 x vec4<f32>`).
 pub const RECT_FLOATS_PER_INSTANCE: usize = 12;
@@ -75,9 +76,8 @@ impl ScreenRect {
 
 #[derive(Debug)]
 struct PackCtx<'a, T: TextCrdt> {
-    doc: &'a BoardDoc,
+    scene: EffectiveScene<'a>,
     text: &'a T,
-    pending_removals: Option<&'a BTreeSet<NodeId>>,
     camera: Camera,
     viewport: Vec2,
 }
@@ -118,9 +118,8 @@ impl FrameScratch {
             (viewport.y / zoom).max(0.0),
         );
         let ctx = PackCtx {
-            doc,
+            scene: EffectiveScene::live(doc, tool, peers),
             text,
-            pending_removals: pending_removal_set(tool),
             camera,
             viewport,
         };
@@ -128,7 +127,11 @@ impl FrameScratch {
         let mut visible: Vec<&Node> = doc
             .nodes
             .values()
-            .filter(|n| node_visible_bounds(doc, text, n).intersects(view_world))
+            .filter(|n| {
+                ctx.scene
+                    .node_visible_bounds(text, n)
+                    .intersects(view_world)
+            })
             .collect();
         visible.sort_by(|a, b| {
             let a_sec = usize::from(!matches!(a.kind, NodeKind::Section { .. }));
@@ -144,14 +147,8 @@ impl FrameScratch {
             self.pack_node(node, &ctx, &mut isolated_passes);
         }
 
-        for (remote_stroke, revealed_f) in peers.remote_wet_strokes() {
-            self.pack_ephemeral_stroke(
-                remote_stroke,
-                revealed_f,
-                camera,
-                viewport,
-                &mut isolated_passes,
-            );
+        for (peer_hue, draft) in peers.remote_drafts() {
+            self.pack_remote_draft(peer_hue, &draft, &ctx, &mut isolated_passes);
         }
 
         if let ToolState::DrawingInk(wet) = tool {
@@ -259,6 +256,7 @@ impl FrameScratch {
                 color,
                 base_width,
                 points,
+                transform: None,
             },
             camera,
             &mut self.ink_floats,
@@ -279,6 +277,57 @@ impl FrameScratch {
         );
     }
 
+    fn pack_remote_draft<T: TextCrdt>(
+        &mut self,
+        peer_hue: f32,
+        draft: &ResolvedDraft<'_>,
+        ctx: &PackCtx<'_, T>,
+        isolated_passes: &mut usize,
+    ) {
+        match draft {
+            ResolvedDraft::WetInk { stroke, revealed } => {
+                self.pack_ephemeral_stroke(
+                    stroke,
+                    *revealed,
+                    ctx.camera,
+                    ctx.viewport,
+                    isolated_passes,
+                );
+            }
+            ResolvedDraft::RectPreview { bounds, rect_kind } => {
+                if bounds.width < 1.0 && bounds.height < 1.0 {
+                    return;
+                }
+                let radius = match rect_kind {
+                    DraftRectKind::Section => 14.0,
+                    DraftRectKind::Card => 12.0,
+                    DraftRectKind::Text => 6.0,
+                };
+                let fill = Oklch::new(0.62, 0.16, peer_hue, 0.14);
+                push_rect(
+                    &mut self.rect_floats,
+                    *bounds,
+                    0.0,
+                    fill,
+                    radius,
+                    ctx.camera,
+                );
+            }
+            ResolvedDraft::ConnectorPreview { start, end } => {
+                let r_start = resolve_endpoint_in_scene(&ctx.scene, ctx.text, start, Vec2::ZERO);
+                let r_end = resolve_endpoint_in_scene(&ctx.scene, ctx.text, end, r_start.pos);
+                let route = route_between(r_start, r_end);
+                let preview_color = Oklch::new(0.62, 0.18, peer_hue, 0.8);
+                self.pack_connector_route(
+                    &route,
+                    (preview_color, 2.5, ConnectorCap::None, ConnectorCap::Arrow),
+                    ctx,
+                    isolated_passes,
+                );
+            }
+        }
+    }
+
     fn pack_creating_connector<T: TextCrdt>(
         &mut self,
         cc: &CreatingConnectorState,
@@ -286,9 +335,9 @@ impl FrameScratch {
         color: Oklch,
         isolated_passes: &mut usize,
     ) {
-        let r_start = resolve_endpoint(ctx.doc, ctx.text, &cc.start, cc.current_world);
+        let r_start = resolve_endpoint_in_scene(&ctx.scene, ctx.text, &cc.start, cc.current_world);
         let r_end = match &cc.hover_target {
-            Some((ep, _)) => resolve_endpoint(ctx.doc, ctx.text, ep, cc.current_world),
+            Some((ep, _)) => resolve_endpoint_in_scene(&ctx.scene, ctx.text, ep, cc.current_world),
             None => ResolvedEndpoint {
                 pos: cc.current_world,
                 normal: None,
@@ -350,9 +399,7 @@ impl FrameScratch {
     ) {
         let start_seg = self.ink_floats.len() / INK_FLOATS_PER_SEGMENT;
         let mut color = stroke.color.to_linear_srgb();
-        let is_dimmed = ctx
-            .pending_removals
-            .is_some_and(|set| set.contains(&node.id));
+        let is_dimmed = ctx.scene.is_dimmed(&node.id);
         let opacity = if is_dimmed {
             color.a * DIMMED_ERASE_OPACITY
         } else {
@@ -367,13 +414,15 @@ impl FrameScratch {
                 color,
                 base_width: stroke.base_width,
                 points: &stroke.points,
+                transform: ctx.scene.ink_transform(&node.id),
             },
             ctx.camera,
             &mut self.ink_floats,
         );
         let seg_count = self.ink_floats.len() / INK_FLOATS_PER_SEGMENT - start_seg;
         let pad = f64::from(stroke.base_width) * Camera::clamped_zoom(ctx.camera.zoom) + 6.0;
-        let bounds = project_screen_bounds(node.bounds, ctx.camera, ctx.viewport, pad);
+        let eff_bounds = ctx.scene.node_bounds_raw(node);
+        let bounds = project_screen_bounds(eff_bounds, ctx.camera, ctx.viewport, pad);
         push_ink_batch(
             &mut self.ink_batches,
             (start_seg, seg_count),
@@ -389,6 +438,8 @@ impl FrameScratch {
         ctx: &PackCtx<'_, T>,
         isolated_passes: &mut usize,
     ) {
+        let raw_bounds = ctx.scene.node_bounds_raw(node);
+        let rot = ctx.scene.node_rotation(node);
         match &node.kind {
             NodeKind::Ink(stroke) => self.pack_ink_node(node, stroke, ctx, isolated_passes),
             NodeKind::Connector {
@@ -398,7 +449,7 @@ impl FrameScratch {
                 end_cap,
                 ..
             } => {
-                if let Some(route) = route_connector(ctx.doc, ctx.text, node) {
+                if let Some(route) = route_connector_in_scene(&ctx.scene, ctx.text, node) {
                     self.pack_connector_route(
                         &route,
                         (*color, *width, *start_cap, *end_cap),
@@ -411,7 +462,7 @@ impl FrameScratch {
                 let tinted = Oklch::new(fill.l, fill.c, fill.h, fill.a.clamp(0.06, 0.28));
                 push_rect(
                     &mut self.rect_floats,
-                    node.bounds,
+                    raw_bounds,
                     0.0,
                     tinted,
                     14.0,
@@ -423,8 +474,8 @@ impl FrameScratch {
                 let fill = Oklch::new(0.85, 0.01, 240.0, 1.0);
                 push_rect(
                     &mut self.rect_floats,
-                    node.bounds,
-                    node.rotation_rad,
+                    raw_bounds,
+                    rot,
                     fill,
                     12.0,
                     ctx.camera,
@@ -434,8 +485,8 @@ impl FrameScratch {
                 let fill = Oklch::new(0.25, 0.02, 260.0, 1.0);
                 push_rect(
                     &mut self.rect_floats,
-                    node.bounds,
-                    node.rotation_rad,
+                    raw_bounds,
+                    rot,
                     fill,
                     12.0,
                     ctx.camera,
@@ -460,28 +511,12 @@ impl FrameScratch {
     }
 }
 
-fn node_visible_bounds<T: TextCrdt>(doc: &BoardDoc, text: &T, node: &Node) -> Rect {
-    match &node.kind {
-        NodeKind::Connector { .. } => connector_bounds(doc, text, node),
-        _ => node.bounds,
-    }
-}
-
 fn emit_capsule(seg: (Vec2, Vec2), c: LinearRgb, radius: f32, camera: Camera, out: &mut Vec<f32>) {
     let p0 = camera.world_to_camera_f32(seg.0);
     let p1 = camera.world_to_camera_f32(seg.1);
     out.extend_from_slice(&[
         p0.x, p0.y, p1.x, p1.y, c.r, c.g, c.b, c.a, radius, radius, 0.0, 0.0,
     ]);
-}
-
-fn pending_removal_set(tool: &ToolState) -> Option<&BTreeSet<NodeId>> {
-    match tool {
-        ToolState::Erasing(erase) if !erase.pending_removals.is_empty() => {
-            Some(&erase.pending_removals)
-        }
-        _ => None,
-    }
 }
 
 #[allow(clippy::cast_possible_truncation)]

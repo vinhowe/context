@@ -74,12 +74,17 @@
     dirty = true;
   };
 
+  function refreshSceneOverlays(el: HTMLCanvasElement): void {
+    if (!bridge) return;
+    visibleCards = bridge.readVisibleCards(el.clientWidth, el.clientHeight);
+    visibleSections = bridge.readVisibleSections(el.clientWidth, el.clientHeight);
+    selectionOverlay = bridge.readSelectionOverlay();
+  }
+
   function refreshOverlayProjection(): void {
     if (!bridge || !canvasEl) return;
     remotePeers = bridge.readRemotePeers();
-    visibleCards = bridge.readVisibleCards(canvasEl.clientWidth, canvasEl.clientHeight);
-    visibleSections = bridge.readVisibleSections(canvasEl.clientWidth, canvasEl.clientHeight);
-    selectionOverlay = bridge.readSelectionOverlay();
+    refreshSceneOverlays(canvasEl);
     editSession = bridge.readActiveEditSession();
   }
 
@@ -177,7 +182,10 @@
     if (!bridge) return;
     const step = bridge.canvas.stepPresence(dtSecs);
     if ((step & 1) !== 0) remotePeers = bridge.readRemotePeers();
-    if ((step & 2) !== 0) dirty = true;
+    if ((step & 2) !== 0) {
+      refreshSceneOverlays(el);
+      dirty = true;
+    }
     if (!dirty || !renderer) return;
     dirty = false;
     const hideReticle = spacePanning || isDrawingInk || paletteOpen || editSession !== null;

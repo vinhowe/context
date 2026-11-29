@@ -2,6 +2,7 @@ use crate::CanvasEngine;
 use crate::actions::{ActionId, context_action_for};
 use crate::connector::{
     nearest_anchor_at, polyline_bounds, resolve_endpoint, route_between, route_connector,
+    route_connector_in_scene,
 };
 pub(crate) use crate::geometry::{
     descendants_of, direct_group_parent, effective_node_bounds, effective_node_rotation,
@@ -1578,6 +1579,7 @@ struct ToolOverlayPreviews {
 }
 
 fn project_hover_box(engine: &CanvasEngine, cam: Camera, z: f64) -> Option<ScreenBox> {
+    let scene = engine.effective_scene();
     engine
         .hovered_node
         .as_ref()
@@ -1585,14 +1587,14 @@ fn project_hover_box(engine: &CanvasEngine, cam: Camera, z: f64) -> Option<Scree
         .and_then(|id| engine.sync.view_doc.nodes.get(id))
         .filter(|n| !matches!(n.kind, NodeKind::Connector { .. }))
         .map(|node| {
-            let eff = effective_node_bounds(&engine.sync.view_doc, &engine.sync.text, node);
+            let eff = scene.effective_node_bounds(&engine.sync.text, node);
             let tl = cam.world_to_screen(Vec2::new(eff.x, eff.y));
             ScreenBox {
                 x: tl.x,
                 y: tl.y,
                 width: eff.width * z,
                 height: eff.height * z,
-                rotation_rad: effective_node_rotation(node),
+                rotation_rad: scene.node_rotation(node),
             }
         })
 }
@@ -1749,12 +1751,11 @@ fn single_selected_connector_handles(
     if engine.selection.len() != 1 || matches!(engine.tool, ToolState::EditingText { .. }) {
         return None;
     }
+    let scene = engine.effective_scene();
     let id = engine.selection.iter().next()?;
     let node = engine.sync.view_doc.nodes.get(id)?;
-    let NodeKind::Connector { start, end, .. } = &node.kind else {
-        return None;
-    };
-    let route = route_connector(&engine.sync.view_doc, &engine.sync.text, node)?;
+    let (start, end) = scene.connector_endpoints(node)?;
+    let route = route_connector_in_scene(&scene, &engine.sync.text, node)?;
     Some((
         id.clone(),
         ConnectorHandlesView {
@@ -1960,13 +1961,14 @@ fn selection_world_box(engine: &CanvasEngine) -> Option<(Rect, f64)> {
     if engine.selection.is_empty() || matches!(engine.tool, ToolState::EditingText { .. }) {
         return None;
     }
+    let scene = engine.effective_scene();
     if engine.selection.len() == 1
         && let Some(id) = engine.selection.iter().next()
         && let Some(node) = engine.sync.view_doc.nodes.get(id)
     {
         return Some((
-            effective_node_bounds(&engine.sync.view_doc, &engine.sync.text, node),
-            effective_node_rotation(node),
+            scene.effective_node_bounds(&engine.sync.text, node),
+            scene.node_rotation(node),
         ));
     }
     let nodes: Vec<&Node> = engine
@@ -1974,7 +1976,9 @@ fn selection_world_box(engine: &CanvasEngine) -> Option<(Rect, f64)> {
         .iter()
         .filter_map(|id| engine.sync.view_doc.nodes.get(id))
         .collect();
-    union_node_aabbs(&engine.sync.view_doc, nodes.into_iter(), &engine.sync.text).map(|r| (r, 0.0))
+    scene
+        .union_node_aabbs(nodes.into_iter(), &engine.sync.text)
+        .map(|r| (r, 0.0))
 }
 
 fn compute_screen_handles(cam: Camera, b: Rect, rot: f64) -> Vec<ScreenHandle> {

@@ -331,6 +331,10 @@ final class CanvasEngineBridge {
     flushSyncOutbox()
   }
 
+  func resetPresenceStepClock() {
+    lastPresenceStepTime = CACurrentMediaTime()
+  }
+
   func clearPresence(force: Bool = false) {
     emitPresence(x: 0, y: 0, visible: false, force: force)
   }
@@ -887,10 +891,8 @@ final class CanvasEngineBridge {
     if let h = handle {
       canvas_pointer_cancel(h)
     }
-    lastPresencePos = nil
-    lastPresenceTool = nil
+    clearPresence(force: true)
     refreshSelectionOverlay()
-    flushSyncOutbox()
     onNeedsRedraw?()
   }
 
@@ -945,6 +947,10 @@ final class CanvasEngineBridge {
         can_redo: false
       )
     }
+    let now = CACurrentMediaTime()
+    let dt = min(max(now - lastPresenceStepTime, 0.0), 0.1)
+    lastPresenceStepTime = now
+    let step = canvas_step_presence(h, dt)
     let view = canvas_prepare_frame(h, viewportW, viewportH)
     let nextZoom = Int((view.zoom * 100.0).rounded())
     if nextZoom != zoomPercent { zoomPercent = nextZoom }
@@ -969,14 +975,10 @@ final class CanvasEngineBridge {
     refreshRenderedSections(viewportW: viewportW, viewportH: viewportH)
     refreshSelectionOverlay()
     refreshEditSession()
-    let now = CACurrentMediaTime()
-    let dt = min(max(now - lastPresenceStepTime, 0.0), 0.1)
-    lastPresenceStepTime = now
-    let step = canvas_step_presence(h, dt)
     if (step & 1) != 0 {
       refreshRemotePeers()
     }
-    if step != 0 {
+    if (step & 1) != 0 || (step & 2) != 0 {
       onNeedsRedraw?()
     }
     return view

@@ -5,6 +5,12 @@
 mod actions;
 mod connector;
 mod editing;
+mod ephemeral;
+mod ephemeral_draft;
+mod ephemeral_peer;
+mod ephemeral_spring;
+#[cfg(test)]
+mod ephemeral_tests;
 mod eraser;
 mod frame;
 mod geometry;
@@ -13,6 +19,7 @@ mod ink;
 mod keymap;
 mod presence;
 mod resolve;
+mod scene;
 mod select;
 mod selection_style;
 mod semantic;
@@ -71,6 +78,8 @@ pub struct CanvasEngine {
     peers: PeerTracker,
     action_mru: Vec<ActionId>,
     next_id_seq: u64,
+    next_gesture_id: u64,
+    active_gesture_id: Option<u64>,
     flight_recorder: VecDeque<InputEvent>,
     scratch: FrameScratch,
 }
@@ -111,6 +120,8 @@ impl CanvasEngine {
             peers: PeerTracker::default(),
             action_mru: Vec::with_capacity(MAX_ACTION_MRU),
             next_id_seq: 1,
+            next_gesture_id: 1,
+            active_gesture_id: None,
             flight_recorder: VecDeque::with_capacity(MAX_FLIGHT_RECORDER_EVENTS),
             scratch: FrameScratch::default(),
         }
@@ -120,6 +131,10 @@ impl CanvasEngine {
     #[must_use]
     pub const fn doc(&self) -> &BoardDoc {
         &self.sync.view_doc
+    }
+
+    pub(crate) const fn effective_scene(&self) -> scene::EffectiveScene<'_> {
+        scene::EffectiveScene::live(&self.sync.view_doc, &self.tool, &self.peers)
     }
 
     /// Update client identity before opening a sync connection so generated node/op IDs are unique.
@@ -151,12 +166,33 @@ impl CanvasEngine {
         self.sync.drain_outbox()
     }
 
-    /// Apply an incoming server sync message, preserving any active Focus-Swap caret on text merges.
+    /// Apply an incoming server sync message, preserving any active Focus-Swap caret on text merges
+    /// and handing off remote ephemeral gestures cleanly when their durable `Committed` patch arrives.
     pub fn receive_sync_msg(&mut self, msg: SyncServerMsg) -> bool {
         match msg {
             SyncServerMsg::PeerPresence { peers } => {
-                self.peers.apply_peers(peers, &self.sync.client_id);
+                self.peers
+                    .apply_peers(peers, &self.sync.client_id, Some(&self.sync.view_doc));
                 true
+            }
+            SyncServerMsg::Committed {
+                server_seq,
+                op_id,
+                ops,
+                agent_turn,
+            } => {
+                let remote_peer =
+                    (op_id.client != self.sync.client_id).then(|| op_id.client.clone());
+                let changed = self.sync.receive_server_msg(SyncServerMsg::Committed {
+                    server_seq,
+                    op_id,
+                    ops,
+                    agent_turn,
+                });
+                if changed && let Some(cid) = remote_peer {
+                    self.peers.on_peer_committed(&cid);
+                }
+                changed
             }
             SyncServerMsg::TextUpdate { update_b64, .. } => {
                 if let ToolState::EditingText {
@@ -225,6 +261,7 @@ impl CanvasEngine {
 
     /// Pointer up in `Select` (`V`) or `Text` (`T`) mode (commits drag/resize/rotate/text atomically).
     pub fn select_pointer_up(&mut self, screen: Vec2) {
+        self.active_gesture_id = None;
         select::pointer_up(self, screen);
     }
 
@@ -375,6 +412,7 @@ impl CanvasEngine {
 
     /// Unified pointer up routing across all active tool states.
     pub fn pointer_up_unified(&mut self, sample: StylusSample) {
+        self.active_gesture_id = None;
         match &self.tool {
             ToolState::Panning { .. } => {
                 self.tool = ToolState::Idle;
@@ -437,24 +475,25 @@ impl CanvasEngine {
         self.peers.step(dt_secs)
     }
 
-    /// Queue an ephemeral presence update (cursor + active wet ink if drawing) from screen coords.
+    /// Queue an ephemeral presence update (cursor + active ephemeral scene overlay) from screen coords.
     pub fn queue_presence_screen(&mut self, screen_pos: Option<Vec2>) {
         let cursor_world = screen_pos
             .filter(|p| p.is_finite())
             .map(|p| self.camera.screen_to_world(p));
         let tool = self.tool_mode.as_str();
-        let wet_ink = match &self.tool {
-            ToolState::DrawingInk(wet) => Some(canvas_schema::InkStroke {
-                origin: wet.origin,
-                created_at_ms: wet.created_at_ms,
-                color: wet.color,
-                base_width: wet.base_width,
-                points: wet.points.clone(),
-            }),
-            _ => None,
+        let ephemeral = if ephemeral::tool_has_ephemeral(&self.tool) {
+            let gid = *self.active_gesture_id.get_or_insert_with(|| {
+                let id = self.next_gesture_id;
+                self.next_gesture_id = self.next_gesture_id.saturating_add(1);
+                id
+            });
+            ephemeral::extract_ephemeral_scene(&self.sync.view_doc, &self.tool, gid)
+        } else {
+            self.active_gesture_id = None;
+            None
         };
         self.sync
-            .queue_presence(cursor_world, tool.to_owned(), wet_ink);
+            .queue_presence(cursor_world, tool.to_owned(), ephemeral);
     }
 
     /// Remote peers with smoothed cursors projected into screen space for thin UI overlays.
@@ -703,10 +742,15 @@ impl CanvasEngine {
 
     fn cancel_active_tool(&mut self) {
         let prev = core::mem::take(&mut self.tool);
+        let had_ephemeral = ephemeral::tool_has_ephemeral(&prev);
+        self.active_gesture_id = None;
         match prev {
             ToolState::Erasing(erase) => cancel_erase(erase, &mut self.sync.view_doc),
-            ToolState::DrawingInk(_) => self.queue_presence_screen(None),
+            ToolState::DrawingInk(_) => {}
             other => select::cancel_select_gesture(self, other),
+        }
+        if had_ephemeral {
+            self.queue_presence_screen(None);
         }
     }
 
@@ -803,6 +847,7 @@ impl CanvasEngine {
     }
 
     fn on_pointer_up(&mut self, sample: StylusSample) {
+        self.active_gesture_id = None;
         let prev = core::mem::take(&mut self.tool);
         match prev {
             ToolState::DrawingInk(mut wet) => {
@@ -1180,6 +1225,7 @@ mod tests {
                     cursor,
                     tool,
                     wet_ink,
+                    ephemeral,
                 } => Some(canvas_schema::PeerPresence {
                     client_id: engine.sync.client_id.clone(),
                     display_name: engine.sync.display_name.clone(),
@@ -1189,6 +1235,7 @@ mod tests {
                     tool,
                     hue: 200.0,
                     wet_ink,
+                    ephemeral,
                 }),
                 _ => None,
             })
@@ -1222,7 +1269,10 @@ mod tests {
         drawer.queue_presence_screen(Some(Vec2::new(55.0, 45.0)));
 
         let wet_msg = extract_presence(&mut drawer);
-        assert!(wet_msg.wet_ink.is_some());
+        assert!(matches!(
+            wet_msg.ephemeral.as_ref().and_then(|e| e.draft.as_ref()),
+            Some(canvas_schema::EphemeralDraft::WetInk { .. })
+        ));
 
         let _ = viewer.receive_sync_msg(SyncServerMsg::PeerPresence {
             peers: vec![wet_msg],
@@ -1240,7 +1290,7 @@ mod tests {
 
         drawer.handle_input(&InputEvent::PointerCancel);
         let clear_msg = extract_presence(&mut drawer);
-        assert!(clear_msg.wet_ink.is_none());
+        assert!(clear_msg.ephemeral.is_none());
         let _ = viewer.receive_sync_msg(SyncServerMsg::PeerPresence {
             peers: vec![clear_msg],
         });

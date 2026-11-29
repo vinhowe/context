@@ -108,6 +108,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     lastActivityTime = CACurrentMediaTime()
     if let view = mtkView, view.isPaused {
       view.isPaused = false
+      bridge.resetPresenceStepClock()
       fpsWindowStart = 0
       fpsFrameCount = 0
       prepAccumMs = 0

@@ -68,6 +68,13 @@ struct HelloArgs {
     client_kind: ClientKind,
 }
 
+struct PresenceUpdate {
+    cursor: Option<canvas_math::Vec2>,
+    tool: String,
+    wet_ink: Option<canvas_schema::InkStroke>,
+    ephemeral: Option<canvas_schema::EphemeralScene>,
+}
+
 struct SocketSession {
     board_id: BoardId,
     state: Arc<AppState>,
@@ -122,8 +129,15 @@ impl SocketSession {
                 cursor,
                 tool,
                 wet_ink,
+                ephemeral,
             } => {
-                self.on_presence(cursor, tool, wet_ink).await;
+                self.on_presence(PresenceUpdate {
+                    cursor,
+                    tool,
+                    wet_ink,
+                    ephemeral,
+                })
+                .await;
             }
             SyncClientMsg::TextUpdate {
                 update_b64,
@@ -196,7 +210,7 @@ impl SocketSession {
             .await
         {
             PushOutcome::Broadcast(_) => {
-                self.clear_peer_wet_ink().await;
+                self.clear_peer_ephemeral().await;
             }
             PushOutcome::IdempotentAck(reply) | PushOutcome::Rejected(reply) => {
                 send_direct(&self.direct_tx, &reply).await;
@@ -204,43 +218,39 @@ impl SocketSession {
         }
     }
 
-    async fn clear_peer_wet_ink(&self) {
+    async fn clear_peer_ephemeral(&self) {
         let Some(cid) = self.client_id.as_ref() else {
             return;
         };
         let cleared = {
             let mut peers = self.room.peers.lock().await;
-            peers
-                .get_mut(cid)
-                .and_then(|entry| entry.wet_ink.take())
-                .is_some()
+            peers.get_mut(cid).is_some_and(|entry| {
+                let had_wet = entry.wet_ink.take().is_some();
+                let had_eph = entry.ephemeral.take().is_some();
+                had_wet || had_eph
+            })
         };
         if cleared {
             self.room.broadcast_presence().await;
         }
     }
 
-    async fn on_presence(
-        &self,
-        cursor: Option<canvas_math::Vec2>,
-        tool: String,
-        wet_ink: Option<canvas_schema::InkStroke>,
-    ) {
+    async fn on_presence(&self, update: PresenceUpdate) {
         let Some(cid) = self.client_id.as_ref() else {
             return;
         };
-        let allowed_wet_ink = if self.policy.can_write { wet_ink } else { None };
-        let allowed_tool = if self.policy.can_write {
-            tool
+        let (allowed_wet_ink, allowed_ephemeral, allowed_tool) = if self.policy.can_write {
+            (update.wet_ink, update.ephemeral, update.tool)
         } else {
-            "select".to_owned()
+            (None, None, "select".to_owned())
         };
         {
             let mut peers = self.room.peers.lock().await;
             if let Some(entry) = peers.get_mut(cid) {
-                entry.cursor = cursor;
+                entry.cursor = update.cursor;
                 entry.tool = allowed_tool;
                 entry.wet_ink = allowed_wet_ink;
+                entry.ephemeral = allowed_ephemeral;
             }
         }
         self.room.broadcast_presence().await;

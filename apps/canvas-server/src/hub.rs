@@ -335,6 +335,7 @@ impl BoardHub {
             tool: "select".to_owned(),
             hue,
             wet_ink: None,
+            ephemeral: None,
         };
         room.peers.lock().await.insert(reg.client_id, presence);
         room.broadcast_presence().await;

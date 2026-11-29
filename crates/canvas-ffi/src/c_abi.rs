@@ -546,6 +546,7 @@ pub extern "C" fn canvas_queue_presence(
     with_handle(handle, |eng| eng.queue_presence_screen(pos));
 }
 
+/// Advance remote cursor & ephemeral scene springs (`bit 1 = cursors_moved`, `bit 2 = scene_moved`).
 #[unsafe(no_mangle)]
 pub extern "C" fn canvas_step_presence(handle: *mut CanvasHandle, dt_secs: f64) -> u8 {
     with_handle(handle, |eng| eng.step_presence(dt_secs).to_bits())

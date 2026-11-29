@@ -1,0 +1,258 @@
+//! Single choke-point scene resolver layering smoothed remote peer ephemeral overlays on top of
+//! the durable `BoardDoc`, while guaranteeing local active manipulations always take precedence.
+
+use crate::connector::connector_bounds_in_scene;
+use crate::ephemeral::ResolvedPose;
+use crate::geometry::{
+    SECTION_HEADER_GAP, SECTION_HEADER_HEIGHT, effective_card_size, rotated_rect_aabb,
+};
+use crate::presence::PeerTracker;
+use crate::state::ToolState;
+use canvas_math::Rect;
+use canvas_schema::{ConnectorEndpoint, InkLiveTransform, Node, NodeId, NodeKind, TextSizing};
+use canvas_sync::{BoardDoc, TextCrdt};
+
+const MAX_HIERARCHY_DEPTH: usize = 32;
+
+/// True if the local user is currently manipulating or editing `id` so local `view_doc` must win.
+#[must_use]
+pub fn is_locally_authoritative(tool: &ToolState, id: &NodeId) -> bool {
+    match tool {
+        ToolState::Dragging(d) => d.originals.contains_key(id),
+        ToolState::Resizing(r) => r.originals.contains_key(id),
+        ToolState::Rotating(r) => r.originals.contains_key(id),
+        ToolState::DraggingConnectorEnd(st) => &st.node_id == id,
+        ToolState::EditingText { node_id, .. } => node_id == id,
+        ToolState::Erasing(e) => e.originals.contains_key(id) || e.pending_removals.contains(id),
+        ToolState::Idle
+        | ToolState::Panning { .. }
+        | ToolState::DrawingInk(_)
+        | ToolState::Marquee { .. }
+        | ToolState::Lasso { .. }
+        | ToolState::CreatingText { .. }
+        | ToolState::CreatingCard { .. }
+        | ToolState::CreatingSection { .. }
+        | ToolState::CreatingConnector(_)
+        | ToolState::InteractingWidget { .. } => false,
+    }
+}
+
+/// Read-only unified view of the canvas combining durable `BoardDoc` with smoothed remote overlays.
+#[derive(Debug, Clone, Copy)]
+pub struct EffectiveScene<'a> {
+    pub doc: &'a BoardDoc,
+    pub tool: Option<&'a ToolState>,
+    pub peers: Option<&'a PeerTracker>,
+}
+
+impl<'a> EffectiveScene<'a> {
+    #[must_use]
+    pub const fn durable(doc: &'a BoardDoc) -> Self {
+        Self {
+            doc,
+            tool: None,
+            peers: None,
+        }
+    }
+
+    #[must_use]
+    pub const fn live(doc: &'a BoardDoc, tool: &'a ToolState, peers: &'a PeerTracker) -> Self {
+        Self {
+            doc,
+            tool: Some(tool),
+            peers: Some(peers),
+        }
+    }
+
+    #[must_use]
+    pub fn remote_pose(&self, id: &NodeId) -> Option<ResolvedPose> {
+        let peers = self.peers?;
+        if self.tool.is_some_and(|t| is_locally_authoritative(t, id)) {
+            return None;
+        }
+        peers.active_pose(id)
+    }
+
+    #[must_use]
+    pub fn node_bounds_raw(&self, node: &Node) -> Rect {
+        self.remote_pose(&node.id)
+            .map_or(node.bounds, |pose| pose.bounds)
+    }
+
+    #[must_use]
+    pub fn node_rotation(&self, node: &Node) -> f64 {
+        match node.kind {
+            NodeKind::Ink(_)
+            | NodeKind::Group
+            | NodeKind::Section { .. }
+            | NodeKind::Connector { .. } => 0.0,
+            NodeKind::Card { .. } | NodeKind::Media { .. } | NodeKind::Widget { .. } => self
+                .remote_pose(&node.id)
+                .map_or(node.rotation_rad, |pose| pose.rotation_rad),
+        }
+    }
+
+    #[must_use]
+    pub fn ink_transform(&self, id: &NodeId) -> Option<InkLiveTransform> {
+        self.remote_pose(id).and_then(|pose| pose.ink_transform)
+    }
+
+    #[must_use]
+    pub fn connector_endpoints(
+        &self,
+        node: &Node,
+    ) -> Option<(ConnectorEndpoint, ConnectorEndpoint)> {
+        if let Some(pose) = self.remote_pose(&node.id)
+            && let Some(eps) = pose.connector_endpoints
+        {
+            return Some(eps);
+        }
+        match &node.kind {
+            NodeKind::Connector { start, end, .. } => Some((start.clone(), end.clone())),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub fn is_dimmed(&self, id: &NodeId) -> bool {
+        let local_dimmed = matches!(
+            self.tool,
+            Some(ToolState::Erasing(erase)) if erase.pending_removals.contains(id)
+        );
+        if local_dimmed {
+            return true;
+        }
+        if self.tool.is_some_and(|t| is_locally_authoritative(t, id)) {
+            return false;
+        }
+        self.peers.is_some_and(|peers| peers.is_dimmed(id))
+    }
+
+    #[must_use]
+    pub fn section_header_rect(&self, node: &Node) -> Rect {
+        let bounds = self.node_bounds_raw(node);
+        let title_len = match &node.kind {
+            NodeKind::Section { title, .. } => title.chars().count().clamp(6, 36),
+            _ => 7,
+        };
+        #[allow(clippy::cast_precision_loss)]
+        let est_w = (title_len as f64 * 8.2 + 24.0).min(bounds.width.max(120.0));
+        Rect::new(
+            bounds.x,
+            bounds.y - SECTION_HEADER_HEIGHT - SECTION_HEADER_GAP,
+            est_w,
+            SECTION_HEADER_HEIGHT,
+        )
+    }
+
+    #[must_use]
+    pub fn effective_node_bounds(&self, text: &impl TextCrdt, node: &Node) -> Rect {
+        self.effective_node_bounds_depth(text, node, 0)
+    }
+
+    #[must_use]
+    pub fn node_world_aabb(&self, text: &impl TextCrdt, node: &Node) -> Rect {
+        rotated_rect_aabb(
+            self.effective_node_bounds(text, node),
+            self.node_rotation(node),
+        )
+    }
+
+    #[must_use]
+    pub fn union_node_aabbs<'b>(
+        &self,
+        nodes: impl Iterator<Item = &'b Node>,
+        text: &impl TextCrdt,
+    ) -> Option<Rect> {
+        let mut min_x = f64::INFINITY;
+        let mut min_y = f64::INFINITY;
+        let mut max_x = f64::NEG_INFINITY;
+        let mut max_y = f64::NEG_INFINITY;
+        let mut any = false;
+        for node in nodes {
+            let r = self.node_world_aabb(text, node);
+            min_x = min_x.min(r.x);
+            min_y = min_y.min(r.y);
+            max_x = max_x.max(r.x + r.width);
+            max_y = max_y.max(r.y + r.height);
+            any = true;
+        }
+        any.then(|| {
+            Rect::new(
+                min_x,
+                min_y,
+                (max_x - min_x).max(1.0),
+                (max_y - min_y).max(1.0),
+            )
+        })
+    }
+
+    #[must_use]
+    pub fn node_visible_bounds(&self, text: &impl TextCrdt, node: &Node) -> Rect {
+        match &node.kind {
+            NodeKind::Connector { .. } => connector_bounds_in_scene(self, text, node),
+            _ => rotated_rect_aabb(self.node_bounds_raw(node), self.node_rotation(node)),
+        }
+    }
+
+    fn effective_node_bounds_depth(&self, text: &impl TextCrdt, node: &Node, depth: usize) -> Rect {
+        let raw = self.node_bounds_raw(node);
+        if depth >= MAX_HIERARCHY_DEPTH {
+            return raw;
+        }
+        match &node.kind {
+            NodeKind::Card {
+                text_key, style, ..
+            } => {
+                if style.sizing == TextSizing::Fixed {
+                    return raw;
+                }
+                let body = text.get_text(text_key);
+                let layout = canvas_layout::layout_card_styled(&body, raw.width, style);
+                let (w, h) = effective_card_size(raw, *style, &layout);
+                Rect::new(raw.x, raw.y, w, h)
+            }
+            NodeKind::Group => self.group_bounds(text, node, raw, depth),
+            NodeKind::Connector { .. } => connector_bounds_in_scene(self, text, node),
+            NodeKind::Ink(_)
+            | NodeKind::Section { .. }
+            | NodeKind::Media { .. }
+            | NodeKind::Widget { .. } => raw,
+        }
+    }
+
+    fn group_bounds(
+        &self,
+        text: &impl TextCrdt,
+        node: &Node,
+        fallback: Rect,
+        depth: usize,
+    ) -> Rect {
+        let mut min_x = f64::INFINITY;
+        let mut min_y = f64::INFINITY;
+        let mut max_x = f64::NEG_INFINITY;
+        let mut max_y = f64::NEG_INFINITY;
+        let mut any = false;
+        for child in self.doc.nodes.values() {
+            if child.parent.as_ref() != Some(&node.id) {
+                continue;
+            }
+            let b = self.effective_node_bounds_depth(text, child, depth + 1);
+            let r = rotated_rect_aabb(b, self.node_rotation(child));
+            min_x = min_x.min(r.x);
+            min_y = min_y.min(r.y);
+            max_x = max_x.max(r.x + r.width);
+            max_y = max_y.max(r.y + r.height);
+            any = true;
+        }
+        if !any {
+            return fallback;
+        }
+        Rect::new(
+            min_x,
+            min_y,
+            (max_x - min_x).max(1.0),
+            (max_y - min_y).max(1.0),
+        )
+    }
+}

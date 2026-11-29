@@ -481,7 +481,7 @@ impl WasmCanvas {
         self.engine.queue_presence_screen(pos);
     }
 
-    /// Advance remote cursor springs and smooth wet-ink playout (`bit 1 = cursors`, `bit 2 = wet ink`).
+    /// Advance remote cursor & ephemeral scene springs (`bit 1 = cursors_moved`, `bit 2 = scene_moved`).
     #[wasm_bindgen(js_name = stepPresence)]
     pub fn step_presence(&mut self, dt_secs: f64) -> u8 {
         self.engine.step_presence(dt_secs).to_bits()
