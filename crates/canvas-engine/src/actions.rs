@@ -838,8 +838,9 @@ fn create_centered_card(engine: &mut CanvasEngine, viewport: Vec2) {
         300.0,
         150.0,
     );
-    let starter = format!("# Card {}\n\nWrite Markdown or $E = mc^2$", count + 1);
-    if let Ok(id) = engine.create_card(bounds, &starter) {
+    if let Ok(id) = engine.create_card(bounds, "") {
+        engine.selection.clear();
+        engine.selection.insert(id.clone());
         let _ = engine.begin_editing_node(&id);
     }
 }

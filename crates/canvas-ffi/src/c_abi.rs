@@ -299,13 +299,19 @@ pub extern "C" fn canvas_create_card_centered(
             .camera
             .screen_to_world(Vec2::new(viewport_w * 0.5, viewport_h * 0.5));
         let bounds = Rect::new(
-            center.x - 120.0 + stagger,
-            center.y - 65.0 + stagger,
-            240.0,
-            130.0,
+            center.x - 150.0 + stagger,
+            center.y - 75.0 + stagger,
+            300.0,
+            150.0,
         );
-        eng.create_card(bounds, &format!("Card {}", count + 1))
-            .is_ok()
+        if let Ok(id) = eng.create_card(bounds, "") {
+            eng.selection.clear();
+            eng.selection.insert(id.clone());
+            let _ = eng.begin_editing_node(&id);
+            true
+        } else {
+            false
+        }
     })
 }
 
