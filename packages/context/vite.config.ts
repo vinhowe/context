@@ -1,7 +1,9 @@
 // Builds the extension into dist/, which IS the unpacked extension you load in Chrome: the MV3
-// service worker and content script (src/background.ts, src/content.ts) as plain scripts at fixed
-// names, since manifest.json (in public/, copied as is) refers to them. They share no code, so each
-// builds to one self-contained file. build.txt says when it was built (background.ts reloads on it).
+// service worker and content scripts (src/background.ts, src/content.ts, src/watch.ts) as scripts
+// at fixed names, since manifest.json (in public/, copied as is) refers to them. A content script
+// can't import (it isn't a module), so each is built on its own (CONTEXT_SCRIPT names it: `pnpm
+// build` runs all three), carrying its own copy of whatever it shares with the pages; the rest are
+// built together. build.txt says when it was built (background.ts reloads on it).
 import { devReviewPlugin } from "@context/dev-review/vite";
 import { defineConfig, type Plugin } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
@@ -40,6 +42,29 @@ const ownScope: Plugin = {
   },
 };
 
+/** The content script this build is of, if it's one. */
+const script = process.env.CONTEXT_SCRIPT;
+
+const pages = {
+  outDir: "dist",
+  rolldownOptions: {
+    input: {
+      background: here("src/background.ts"),
+      panel: here("panel.html"),
+      pane: here("pane.html"),
+    },
+    output: {
+      entryFileNames: (c: { name: string }) => (c.name === "background" ? "[name].js" : "assets/[name]-[hash].js"),
+    },
+  },
+};
+
+const contentScript = (name: string) => ({
+  outDir: "dist",
+  emptyOutDir: false,
+  rolldownOptions: { input: { [name]: here(`src/${name}.ts`) }, output: { entryFileNames: "[name].js" } },
+});
+
 export default defineConfig({
   plugins: [
     base64,
@@ -55,19 +80,5 @@ export default defineConfig({
       $lib: here("../../apps/sidebar/src/renderer/src/lib"),
     },
   },
-  build: {
-    outDir: "dist",
-    rolldownOptions: {
-      input: {
-        background: here("src/background.ts"),
-        content: here("src/content.ts"),
-        watch: here("src/watch.ts"),
-        panel: here("panel.html"),
-        pane: here("pane.html"),
-      },
-      output: {
-        entryFileNames: (c) => (c.name === "panel" || c.name === "pane" ? "assets/[name]-[hash].js" : "[name].js"),
-      },
-    },
-  },
+  build: script ? contentScript(script) : pages,
 });

@@ -4,6 +4,6 @@
 # up within a minute: the service worker watches build.txt and reloads itself (fresh.ts).
 set -e
 cd "$(dirname "$0")/../packages/context"
-pnpm exec vite build
+pnpm build
 rsync -az --delete dist/ photon:dev/context/
 echo "shipped -> photon:~/dev/context"
