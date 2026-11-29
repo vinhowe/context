@@ -3,7 +3,13 @@ import { basename, resolve } from "node:path";
 import { detectActor } from "./actor.ts";
 import { applyCopyDecisionsToCatalog } from "./apply-copy.ts";
 import { flagAll, flagOne, hasFlag, type ParsedArgs } from "./cli-args.ts";
-import { resolveNoteArg, resolveTextFlag, type TextSourceEnv } from "./cli-text.ts";
+import {
+  missingUiProofWarning,
+  resolveAttachmentInputs,
+  resolveNoteArg,
+  resolveTextFlag,
+  type TextSourceEnv,
+} from "./cli-text.ts";
 import { formatIssueDetail, formatIssueLine, formatRejectImpact } from "./format.ts";
 import { syncIssuesWithGit } from "./git-sync.ts";
 import {
@@ -213,9 +219,8 @@ export function cmdTransition(env: CliEnv, args: ParsedArgs, status: IssueStatus
   const noteRes = resolveTextFlag(env, args, "note");
   if (!noteRes.ok) return 1;
   const commit = commitFlag(args, env.cwd);
-  const caption = flagOne(args, "caption");
   const claim = buildClaim(args, env.cwd, status);
-  const attachOps = flagAll(args, "attach").map((file) => ({
+  const attachOps = resolveAttachmentInputs(args).map(({ file, caption }) => ({
     ...baseOp(issue.id, args),
     type: "attach" as const,
     attachment: env.store.assets.storeFile(file, caption),
@@ -233,6 +238,10 @@ export function cmdTransition(env: CliEnv, args: ParsedArgs, status: IssueStatus
   ]);
   const suffix = kind !== "reject" && attachOps.length ? ` (+${String(attachOps.length)} attached)` : "";
   env.out(`${transitionSummary(env, issue.id, status, kind)}${suffix}`);
+  if (status === "verify") {
+    const warn = missingUiProofWarning(issue.app, issue.attachments.length + attachOps.length, issue.id);
+    if (warn) env.err(warn);
+  }
   return 0;
 }
 

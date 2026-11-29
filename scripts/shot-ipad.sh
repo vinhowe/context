@@ -5,9 +5,11 @@
 #
 # Usage:
 #   scripts/shot-ipad.sh [options] <out.png>
+#   scripts/shot-ipad.sh [options] --batch <scene>:<out.png> [--batch <scene>:<out.png> ...]
 #
 # Options:
 #   --scene <name>        default | empty | peers | selection | palette | review (default: default)
+#   --batch <s:out.png>   capture multiple scenes in a single simulator boot (repeatable)
 #   --query <text>        prefill Command Palette search query (used with --scene palette)
 #   --appearance <mode>   light | dark (default: light)
 #   --dock <edge>         bottom | top | left | right (overrides canvas.toolbarDockEdge)
@@ -28,9 +30,10 @@ DOCK=""
 SKIP_BUILD=0
 DEVICE_UDID=""
 OUT_PATH=""
+BATCH_SPECS=()
 
 usage() {
-  sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 while [[ $# -gt 0 ]]; do
@@ -38,6 +41,11 @@ while [[ $# -gt 0 ]]; do
     --scene)
       [[ $# -ge 2 ]] || { echo "[shot-ipad] Missing value for --scene" >&2; exit 2; }
       SCENE="$2"
+      shift 2
+      ;;
+    --batch)
+      [[ $# -ge 2 ]] || { echo "[shot-ipad] Missing value for --batch (expected scene:out.png)" >&2; exit 2; }
+      BATCH_SPECS+=("$2")
       shift 2
       ;;
     --query)
@@ -84,19 +92,37 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ -z "$OUT_PATH" ]]; then
-  echo "[shot-ipad] Missing required output path <out.png>" >&2
-  usage >&2
+if [[ ${#BATCH_SPECS[@]} -eq 0 ]]; then
+  if [[ -z "$OUT_PATH" ]]; then
+    echo "[shot-ipad] Missing required output path <out.png> (or --batch scene:out.png)" >&2
+    usage >&2
+    exit 2
+  fi
+  BATCH_SPECS=("${SCENE}:${OUT_PATH}")
+elif [[ -n "$OUT_PATH" ]]; then
+  echo "[shot-ipad] Cannot combine positional <out.png> with --batch" >&2
   exit 2
 fi
 
-case "$SCENE" in
-  default|empty|peers|selection|palette|review) ;;
-  *)
-    echo "[shot-ipad] Invalid --scene '$SCENE' (expected: default|empty|peers|selection|palette|review)" >&2
+SCENES=()
+OUT_PATHS=()
+for spec in "${BATCH_SPECS[@]}"; do
+  s="${spec%%:*}"
+  p="${spec#*:}"
+  if [[ "$s" == "$spec" || -z "$s" || -z "$p" ]]; then
+    echo "[shot-ipad] Invalid --batch spec '$spec' (expected scene:out.png)" >&2
     exit 2
-    ;;
-esac
+  fi
+  case "$s" in
+    default|empty|peers|selection|palette|review) ;;
+    *)
+      echo "[shot-ipad] Invalid scene '$s' (expected: default|empty|peers|selection|palette|review)" >&2
+      exit 2
+      ;;
+  esac
+  SCENES+=("$s")
+  OUT_PATHS+=("$p")
+done
 
 case "$APPEARANCE" in
   light|dark) ;;
@@ -121,30 +147,33 @@ if [[ "$SKIP_BUILD" -eq 0 ]]; then
   bash "${REPO_ROOT}/scripts/build-ipad.sh" sim
 fi
 
-mkdir -p "$(dirname "$OUT_PATH")"
-REMOTE_PNG="/tmp/canvas-ipad-shot-$$-$(date +%s).png"
+for p in "${OUT_PATHS[@]}"; do
+  mkdir -p "$(dirname "$p")"
+done
+REMOTE_DIR_TMP="/tmp/canvas-ipad-shots-$$-$(date +%s)"
 
 cleanup_local() {
-  ssh -o BatchMode=yes photon "rm -f '${REMOTE_PNG}'" 2>/dev/null || true
+  ssh -o BatchMode=yes photon "rm -rf '${REMOTE_DIR_TMP}'" 2>/dev/null || true
 }
 trap cleanup_local EXIT
 
-echo "[shot-ipad] Capturing headless iPad screenshot (scene=${SCENE}, appearance=${APPEARANCE}${DOCK:+, dock=${DOCK}}${QUERY:+, query=${QUERY}})..."
+SCENES_CSV="$(IFS=,; echo "${SCENES[*]}")"
+echo "[shot-ipad] Capturing ${#SCENES[@]} headless iPad screenshot(s) (scenes=${SCENES_CSV}, appearance=${APPEARANCE}${DOCK:+, dock=${DOCK}}${QUERY:+, query=${QUERY}})..."
 
 q() { printf '%q' "$1"; }
 
-ssh -o BatchMode=yes photon "bash -s -- $(q "$REMOTE_DIR") $(q "$BUNDLE_ID") $(q "$PREFERRED_UDID") $(q "$DEVICE_UDID") $(q "$SCENE") $(q "$QUERY") $(q "$APPEARANCE") $(q "$DOCK") $(q "$REMOTE_PNG")" <<'REMOTE_EOF'
+ssh -o BatchMode=yes photon "bash -s -- $(q "$REMOTE_DIR") $(q "$BUNDLE_ID") $(q "$PREFERRED_UDID") $(q "$DEVICE_UDID") $(q "$SCENES_CSV") $(q "$QUERY") $(q "$APPEARANCE") $(q "$DOCK") $(q "$REMOTE_DIR_TMP")" <<'REMOTE_EOF'
 set -euo pipefail
 
 REMOTE_DIR="$1"
 BUNDLE_ID="$2"
 PREFERRED_UDID="$3"
 REQUESTED_UDID="$4"
-SCENE="$5"
+SCENES_CSV="$5"
 QUERY="$6"
 APPEARANCE="$7"
 DOCK="$8"
-REMOTE_PNG="$9"
+REMOTE_DIR_TMP="$9"
 
 APP_PATH="$HOME/${REMOTE_DIR}/apps/canvas-ipad/Build/DerivedData/Build/Products/Debug-Dev-iphonesimulator/Canvas Dev.app"
 UDID=""
@@ -155,11 +184,12 @@ cleanup_remote() {
     xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
     xcrun simctl shutdown "$UDID" 2>/dev/null || true
   fi
-  if [[ "$code" -ne 0 && -n "${REMOTE_PNG:-}" ]]; then
-    rm -f "$REMOTE_PNG" 2>/dev/null || true
+  if [[ "$code" -ne 0 && -n "${REMOTE_DIR_TMP:-}" ]]; then
+    rm -rf "$REMOTE_DIR_TMP" 2>/dev/null || true
   fi
 }
 trap cleanup_remote EXIT INT TERM HUP
+mkdir -p "$REMOTE_DIR_TMP"
 
 if [[ ! -d "$APP_PATH" ]]; then
   echo "[shot-ipad] ERROR: Simulator app not found at $APP_PATH" >&2
@@ -235,25 +265,30 @@ xcrun simctl ui "$UDID" appearance "$APPEARANCE"
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
 xcrun simctl install "$UDID" "$APP_PATH"
 
-LAUNCH_ARGS=(-shot-scene "$SCENE" -shot-offline)
-if [[ -n "$QUERY" ]]; then
-  LAUNCH_ARGS+=(-shot-query "$QUERY")
-fi
-if [[ -n "$DOCK" ]]; then
-  LAUNCH_ARGS+=(-shot-dock "$DOCK")
-fi
-
-xcrun simctl launch "$UDID" "$BUNDLE_ID" "${LAUNCH_ARGS[@]}" >/dev/null
-
-# Allow Metal, SwiftUI overlays, and bundled fonts to settle on the first rendered frames.
-sleep 1.6
-
-xcrun simctl io "$UDID" screenshot --type=png "$REMOTE_PNG" >/dev/null
-echo "[shot-ipad] Captured screenshot; shutting down simulator..."
+IFS=',' read -r -a SCENE_LIST <<< "$SCENES_CSV"
+for i in "${!SCENE_LIST[@]}"; do
+  S="${SCENE_LIST[$i]}"
+  xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
+  LAUNCH_ARGS=(-shot-scene "$S" -shot-offline)
+  if [[ -n "$QUERY" ]]; then
+    LAUNCH_ARGS+=(-shot-query "$QUERY")
+  fi
+  if [[ -n "$DOCK" ]]; then
+    LAUNCH_ARGS+=(-shot-dock "$DOCK")
+  fi
+  xcrun simctl launch "$UDID" "$BUNDLE_ID" "${LAUNCH_ARGS[@]}" >/dev/null
+  # Allow Metal, SwiftUI overlays, and bundled fonts to settle on the first rendered frames.
+  sleep 1.6
+  xcrun simctl io "$UDID" screenshot --type=png "${REMOTE_DIR_TMP}/shot-${i}.png" >/dev/null
+  echo "[shot-ipad] Captured scene=${S}"
+done
+echo "[shot-ipad] Shutting down simulator..."
 REMOTE_EOF
 
-scp -o BatchMode=yes -q "photon:${REMOTE_PNG}" "$OUT_PATH"
-ssh -o BatchMode=yes photon "rm -f '${REMOTE_PNG}'" 2>/dev/null || true
-
-BYTES="$(wc -c < "$OUT_PATH" | tr -d ' ')"
-echo "[shot-ipad] Saved ${OUT_PATH} (${BYTES} bytes)"
+for i in "${!OUT_PATHS[@]}"; do
+  OUT_P="${OUT_PATHS[$i]}"
+  scp -o BatchMode=yes -q "photon:${REMOTE_DIR_TMP}/shot-${i}.png" "$OUT_P"
+  BYTES="$(wc -c < "$OUT_P" | tr -d ' ')"
+  echo "[shot-ipad] Saved ${OUT_P} (${BYTES} bytes)"
+done
+ssh -o BatchMode=yes photon "rm -rf '${REMOTE_DIR_TMP}'" 2>/dev/null || true
