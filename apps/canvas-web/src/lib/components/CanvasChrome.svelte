@@ -104,12 +104,6 @@
       styleActions={p.styleActions}
       onRunAction={p.onRunAction}
     />
-  {:else if !showToolConfig && p.hud.nodeCount === 0}
-    <div class="hidden max-w-full justify-center text-center text-xs text-muted-foreground md:flex">
-      <div class="inline-flex min-h-7 items-center rounded-full border border-border bg-surface/90 px-3 py-1">
-        <Copy id="empty.board_hint" />
-      </div>
-    </div>
   {/if}
 
   {#if !p.bootSession.readOnly}

@@ -172,10 +172,6 @@ webgpu = "WebGPU"
 fallback = "Canvas 2D"
 booting = "Starting renderer..."
 
-[entries."empty.board_hint"]
-status = "draft"
-template = "V to select, H or Space+drag to pan, T for text, S for card, P to ink, E to erase."
-
 [entries."eraser.mode_pixel"]
 status = "approved"
 template = "Pixel"

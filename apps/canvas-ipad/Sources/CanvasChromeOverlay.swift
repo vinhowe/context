@@ -121,32 +121,10 @@ struct CanvasChromeOverlay: View {
       if showSelectionBar {
         selectionBar
           .padding(contextualInsets)
-      } else if !showToolConfig && bridge.nodeCount == 0 {
-        emptyBoardHint
-          .padding(contextualInsets)
       }
 
       bottomUtilityRow
     }
-  }
-
-  private var emptyBoardHint: some View {
-    CopyText(
-      id: "empty.board_hint",
-      fallback: "V to select, H or Space+drag to pan, T for text, S for card, P to ink, E to erase.",
-      textStyle: .caption
-    )
-    .foregroundStyle(.secondary)
-    .multilineTextAlignment(.center)
-    .padding(.horizontal, 12)
-    .padding(.vertical, 6)
-    .background(CanvasSurfaceColors.cardSurface.opacity(0.92), in: Capsule())
-    .overlay(
-      Capsule()
-        .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
-    )
-    .padding(.horizontal, 16)
-    .allowsHitTesting(review?.reviewMode ?? false)
   }
 
   @ViewBuilder
