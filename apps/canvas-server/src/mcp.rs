@@ -157,7 +157,7 @@ async fn resolve_existing_mcp_board_id(args: &Value, state: &AppState) -> Result
 }
 
 async fn call_semantic_tree(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let board_id = resolve_mcp_board_id(args, state).await?;
+    let board_id = resolve_existing_mcp_board_id(args, state).await?;
     let (server_seq, tree) = state.hub.semantic_tree(&board_id).await;
     Ok(json!({
         "board_id": board_id.0,
@@ -183,7 +183,7 @@ async fn call_dispatch_command(args: &Value, state: &Arc<AppState>) -> Result<Va
 }
 
 async fn call_edit_card_text(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let board_id = resolve_mcp_board_id(args, state).await?;
+    let board_id = resolve_existing_mcp_board_id(args, state).await?;
     let node_id = args
         .get("node_id")
         .and_then(Value::as_str)
@@ -228,7 +228,7 @@ async fn call_edit_card_text(args: &Value, state: &Arc<AppState>) -> Result<Valu
 }
 
 async fn call_undo_agent_turn(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let board_id = resolve_mcp_board_id(args, state).await?;
+    let board_id = resolve_existing_mcp_board_id(args, state).await?;
     let turn = args
         .get("agent_turn")
         .and_then(Value::as_str)
@@ -969,40 +969,57 @@ mod tests {
         let missing_board = BoardId(missing_id.to_owned());
         assert!(!state.store.board_exists(&missing_board));
 
-        let upd = call_tool(
-            &state,
-            "canvas_update_widget",
-            json!({
-                "board_id": missing_id,
-                "node_id": "w-missing",
-                "title": "Phantom"
-            }),
-        )
-        .await;
-        assert_eq!(upd["isError"], json!(true));
-        assert_eq!(upd["content"][0]["text"], json!("board not found"));
+        let cases = [
+            (
+                "canvas_get_semantic_tree",
+                json!({ "board_id": missing_id }),
+            ),
+            (
+                "canvas_edit_card_text",
+                json!({
+                    "board_id": missing_id,
+                    "node_id": "card-missing",
+                    "insert_text": "Phantom edit"
+                }),
+            ),
+            (
+                "canvas_undo_agent_turn",
+                json!({
+                    "board_id": missing_id,
+                    "agent_turn": "turn-missing"
+                }),
+            ),
+            (
+                "canvas_update_widget",
+                json!({
+                    "board_id": missing_id,
+                    "node_id": "w-missing",
+                    "title": "Phantom"
+                }),
+            ),
+            (
+                "canvas_get_widget_snapshot",
+                json!({ "board_id": missing_id }),
+            ),
+            (
+                "canvas_write_ink_ocr",
+                json!({
+                    "board_id": missing_id,
+                    "node_id": "ink-missing",
+                    "ocr_text": "Phantom OCR"
+                }),
+            ),
+        ];
 
-        let snap = call_tool(
-            &state,
-            "canvas_get_widget_snapshot",
-            json!({ "board_id": missing_id }),
-        )
-        .await;
-        assert_eq!(snap["isError"], json!(true));
-        assert_eq!(snap["content"][0]["text"], json!("board not found"));
-
-        let ocr = call_tool(
-            &state,
-            "canvas_write_ink_ocr",
-            json!({
-                "board_id": missing_id,
-                "node_id": "ink-missing",
-                "ocr_text": "Phantom OCR"
-            }),
-        )
-        .await;
-        assert_eq!(ocr["isError"], json!(true));
-        assert_eq!(ocr["content"][0]["text"], json!("board not found"));
+        for (tool, args) in cases {
+            let res = call_tool(&state, tool, args).await;
+            assert_eq!(res["isError"], json!(true), "expected error for {tool}");
+            assert_eq!(
+                res["content"][0]["text"],
+                json!("board not found"),
+                "expected board not found for {tool}"
+            );
+        }
 
         assert!(!state.store.board_exists(&missing_board));
         assert!(
