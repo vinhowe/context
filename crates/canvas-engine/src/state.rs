@@ -146,6 +146,7 @@ pub struct ResizingState {
     pub initial_box: Rect,
     pub group_rotation: f64,
     pub originals: BTreeMap<NodeId, Node>,
+    pub last_preview: Option<(Vec2, bool, bool)>,
 }
 
 /// Active rotation gesture around `pivot_world` (supports 15-degree `Shift` snapping).
@@ -172,6 +173,7 @@ pub struct DraggingConnectorEndState {
     pub is_start: bool,
     pub original: Node,
     pub hover_target: Option<(ConnectorEndpoint, Vec2)>,
+    pub current_endpoint: Option<ConnectorEndpoint>,
 }
 
 /// Exhaustive interaction state machine (zero boolean soup).

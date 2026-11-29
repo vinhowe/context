@@ -321,19 +321,7 @@ pub fn pointer_move(engine: &mut CanvasEngine, screen: Vec2, mods: u8) {
         ToolState::Marquee { .. } => pointer_move_marquee(engine, world),
         ToolState::Lasso { .. } => pointer_move_lasso(engine, world),
         ToolState::Dragging(_) => pointer_move_drag(engine, world, mods),
-        ToolState::Resizing(res) => {
-            let state = res.clone();
-            apply_resize_preview(
-                &mut engine.sync.view_doc,
-                &engine.sync.text,
-                &state,
-                world,
-                ResizeFlags {
-                    aspect_lock: shift,
-                    from_center: alt,
-                },
-            );
-        }
+        ToolState::Resizing(_) => pointer_move_resize(engine, world, shift, alt),
         ToolState::Rotating(rot) => pointer_move_rotate(engine, &rot.clone(), world, shift),
         ToolState::CreatingText { start_world, .. } => {
             engine.tool = ToolState::CreatingText {
@@ -451,6 +439,26 @@ fn pointer_move_lasso(engine: &mut CanvasEngine, world: Vec2) {
     engine.selection = next_sel;
 }
 
+fn pointer_move_resize(engine: &mut CanvasEngine, world: Vec2, shift: bool, alt: bool) {
+    let state = {
+        let ToolState::Resizing(res) = &mut engine.tool else {
+            return;
+        };
+        res.last_preview = Some((world, shift, alt));
+        res.clone()
+    };
+    apply_resize_preview(
+        &mut engine.sync.view_doc,
+        &engine.sync.text,
+        &state,
+        world,
+        ResizeFlags {
+            aspect_lock: shift,
+            from_center: alt,
+        },
+    );
+}
+
 fn pointer_move_rotate(engine: &mut CanvasEngine, rot: &RotatingState, world: Vec2, shift: bool) {
     let angle = (world.y - rot.pivot_world.y).atan2(world.x - rot.pivot_world.x);
     let mut delta = angle - rot.start_angle;
@@ -506,13 +514,14 @@ fn pointer_move_connector_end(engine: &mut CanvasEngine, world: Vec2) {
         && let NodeKind::Connector { start, end, .. } = &mut node.kind
     {
         if is_start {
-            *start = next_ep;
+            *start = next_ep.clone();
         } else {
-            *end = next_ep;
+            *end = next_ep.clone();
         }
     }
     if let ToolState::DraggingConnectorEnd(st) = &mut engine.tool {
         st.hover_target = snapped;
+        st.current_endpoint = Some(next_ep);
     }
 }
 
@@ -523,9 +532,9 @@ enum AxisLock {
 }
 
 #[derive(Debug, Clone, Copy)]
-struct ResizeFlags {
-    aspect_lock: bool,
-    from_center: bool,
+pub(crate) struct ResizeFlags {
+    pub(crate) aspect_lock: bool,
+    pub(crate) from_center: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -859,6 +868,7 @@ fn begin_resize(
         initial_box,
         group_rotation,
         originals,
+        last_preview: None,
     });
 }
 
@@ -886,6 +896,7 @@ fn begin_drag_connector_end(engine: &mut CanvasEngine, node_id: &NodeId, is_star
         is_start,
         original: orig,
         hover_target: None,
+        current_endpoint: None,
     }));
 }
 
@@ -1191,7 +1202,7 @@ pub(crate) fn apply_drag_preview(
     }
 }
 
-fn apply_resize_preview(
+pub(crate) fn apply_resize_preview(
     doc: &mut BoardDoc,
     text: &impl TextCrdt,
     res: &ResizingState,
@@ -1650,7 +1661,7 @@ const fn is_corner_handle(h: ResizeHandle) -> bool {
     )
 }
 
-fn apply_rotate_preview(
+pub(crate) fn apply_rotate_preview(
     doc: &mut BoardDoc,
     text: &impl TextCrdt,
     originals: &BTreeMap<NodeId, Node>,

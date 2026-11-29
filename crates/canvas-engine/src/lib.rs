@@ -208,22 +208,33 @@ impl CanvasEngine {
         originals: &BTreeMap<NodeId, Node>,
         nodes: &BTreeMap<NodeId, Node>,
         stale_clones: &mut Vec<NodeId>,
+        view_rebuilt: bool,
     ) -> bool {
         for (old_id, clone_id) in &ac.id_remap {
-            if !originals.contains_key(old_id) || !nodes.contains_key(clone_id) {
+            let keep =
+                originals.contains_key(old_id) && (view_rebuilt || nodes.contains_key(clone_id));
+            if !keep {
                 stale_clones.push(clone_id.clone());
             }
         }
         ac.id_remap.retain(|old_id, clone_id| {
-            originals.contains_key(old_id) && nodes.contains_key(clone_id)
+            originals.contains_key(old_id) && (view_rebuilt || nodes.contains_key(clone_id))
         });
         let live_clones: BTreeSet<NodeId> = ac.id_remap.values().cloned().collect();
         ac.clones.retain(|id, _| live_clones.contains(id));
         ac.root_ids.retain(|id| live_clones.contains(id));
         ac.text_copies
             .retain(|(key, _)| live_clones.iter().any(|id| id.0 == *key));
-        for clone in ac.clones.values_mut() {
-            sanitize_alt_clone_links(clone, nodes, &live_clones);
+        for (old_id, clone_id) in &ac.id_remap {
+            if let Some(clone) = ac.clones.get_mut(clone_id) {
+                if let Some(orig) = originals.get(old_id) {
+                    clone.parent = orig
+                        .parent
+                        .as_ref()
+                        .map(|pid| ac.id_remap.get(pid).cloned().unwrap_or_else(|| pid.clone()));
+                }
+                sanitize_alt_clone_links(clone, nodes, &live_clones);
+            }
         }
         ac.clones.is_empty()
     }
@@ -232,6 +243,7 @@ impl CanvasEngine {
         drag: &mut state::DraggingState,
         nodes: &BTreeMap<NodeId, Node>,
         stale_clones: &mut Vec<NodeId>,
+        view_rebuilt: bool,
     ) -> bool {
         let empty = Self::reconcile_originals_map(&mut drag.originals, nodes);
         drag.pre_detached_bases
@@ -241,11 +253,34 @@ impl CanvasEngine {
         }
         drag.original_selection.retain(|id| nodes.contains_key(id));
         if let Some(ac) = &mut drag.alt_clones
-            && Self::reconcile_alt_clones(ac, &drag.originals, nodes, stale_clones)
+            && Self::reconcile_alt_clones(ac, &drag.originals, nodes, stale_clones, view_rebuilt)
         {
             drag.alt_clones = None;
         }
         empty
+    }
+
+    fn reconcile_dragging_connector_end(
+        st: &mut state::DraggingConnectorEndState,
+        nodes: &BTreeMap<NodeId, Node>,
+    ) -> bool {
+        let hover_pos = st.hover_target.as_ref().map(|(_, wp)| *wp);
+        if let Some((canvas_schema::ConnectorEndpoint::Bound { node_id, .. }, _)) = &st.hover_target
+            && !nodes.contains_key(node_id)
+        {
+            st.hover_target = None;
+        }
+        if let Some(canvas_schema::ConnectorEndpoint::Bound { node_id, .. }) = &st.current_endpoint
+            && !nodes.contains_key(node_id)
+        {
+            let fallback =
+                hover_pos.unwrap_or_else(|| Vec2::new(st.original.bounds.x, st.original.bounds.y));
+            st.current_endpoint = Some(canvas_schema::ConnectorEndpoint::Free { pos: fallback });
+        }
+        select::sync_snapshot_links(&mut st.original, nodes);
+        !nodes
+            .get(&st.node_id)
+            .is_some_and(|n| matches!(n.kind, NodeKind::Connector { .. }))
     }
 
     fn reconcile_creating_connector(
@@ -288,7 +323,7 @@ impl CanvasEngine {
                     .get(node_id)
                     .is_some_and(|n| matches!(n.kind, NodeKind::Card { .. })),
                 ToolState::Dragging(drag) => {
-                    Self::reconcile_dragging_state(drag, nodes, &mut stale_clones)
+                    Self::reconcile_dragging_state(drag, nodes, &mut stale_clones, view_rebuilt)
                 }
                 ToolState::Resizing(res) => {
                     Self::reconcile_originals_map(&mut res.originals, nodes)
@@ -297,14 +332,7 @@ impl CanvasEngine {
                     Self::reconcile_originals_map(&mut rot.originals, nodes)
                 }
                 ToolState::DraggingConnectorEnd(st) => {
-                    if let Some((canvas_schema::ConnectorEndpoint::Bound { node_id, .. }, _)) =
-                        &st.hover_target
-                        && !nodes.contains_key(node_id)
-                    {
-                        st.hover_target = None;
-                    }
-                    select::sync_snapshot_links(&mut st.original, nodes);
-                    !nodes.contains_key(&st.node_id)
+                    Self::reconcile_dragging_connector_end(st, nodes)
                 }
                 ToolState::Marquee {
                     initial_selection, ..
@@ -331,26 +359,59 @@ impl CanvasEngine {
         self.refresh_drag_and_selection_after_sync();
     }
 
-    fn refresh_drag_and_selection_after_sync(&mut self) {
-        if let ToolState::Dragging(drag) = &self.tool
-            && drag.current_delta.length_sq() > 1e-6
-        {
-            if let Some(ac) = &drag.alt_clones {
-                select::apply_drag_preview(
-                    &mut self.sync.view_doc,
-                    &ac.clones,
-                    &BTreeMap::new(),
-                    drag.current_delta,
-                );
-            } else {
-                select::apply_drag_preview(
-                    &mut self.sync.view_doc,
-                    &drag.originals,
-                    &drag.pre_detached_bases,
-                    drag.current_delta,
-                );
+    fn reapply_active_gesture_preview(&mut self) {
+        match &self.tool {
+            ToolState::Dragging(drag) => {
+                if let Some(ac) = &drag.alt_clones {
+                    select::apply_drag_preview(
+                        &mut self.sync.view_doc,
+                        &ac.clones,
+                        &BTreeMap::new(),
+                        drag.current_delta,
+                    );
+                } else if drag.current_delta.length_sq() > 1e-6 {
+                    select::apply_drag_preview(
+                        &mut self.sync.view_doc,
+                        &drag.originals,
+                        &drag.pre_detached_bases,
+                        drag.current_delta,
+                    );
+                }
             }
+            ToolState::Resizing(res) => {
+                if let Some((world, aspect_lock, from_center)) = res.last_preview {
+                    select::apply_resize_preview(
+                        &mut self.sync.view_doc,
+                        &self.sync.text,
+                        res,
+                        world,
+                        select::ResizeFlags {
+                            aspect_lock,
+                            from_center,
+                        },
+                    );
+                }
+            }
+            ToolState::Rotating(rot) => {
+                if rot.delta_rad.abs() > 1e-6 {
+                    select::apply_rotate_preview(
+                        &mut self.sync.view_doc,
+                        &self.sync.text,
+                        &rot.originals,
+                        rot.pivot_world,
+                        rot.delta_rad,
+                    );
+                }
+            }
+            ToolState::DraggingConnectorEnd(st) => {
+                reapply_connector_end_preview(&mut self.sync.view_doc, st);
+            }
+            _ => {}
         }
+    }
+
+    fn refresh_drag_and_selection_after_sync(&mut self) {
+        self.reapply_active_gesture_preview();
         let nodes = &self.sync.view_doc.nodes;
         self.selection.retain(|id| nodes.contains_key(id));
         if self
@@ -1043,6 +1104,33 @@ impl CanvasEngine {
             | ToolState::DraggingConnectorEnd(_)
             | ToolState::EditingText { .. }
             | ToolState::InteractingWidget { .. } => {}
+        }
+    }
+}
+
+fn reapply_connector_end_preview(doc: &mut BoardDoc, st: &state::DraggingConnectorEndState) {
+    let Some(ep) = &st.current_endpoint else {
+        return;
+    };
+    let safe_ep = match ep {
+        canvas_schema::ConnectorEndpoint::Bound { node_id, .. }
+            if !doc.nodes.contains_key(node_id) =>
+        {
+            let pos = st.hover_target.as_ref().map_or_else(
+                || Vec2::new(st.original.bounds.x, st.original.bounds.y),
+                |(_, wp)| *wp,
+            );
+            canvas_schema::ConnectorEndpoint::Free { pos }
+        }
+        other => other.clone(),
+    };
+    if let Some(node) = doc.nodes.get_mut(&st.node_id)
+        && let NodeKind::Connector { start, end, .. } = &mut node.kind
+    {
+        if st.is_start {
+            *start = safe_ep;
+        } else {
+            *end = safe_ep;
         }
     }
 }
@@ -4066,5 +4154,202 @@ mod tests {
         assert!(!engine.doc().nodes.contains_key(&ink2));
         assert_eq!(engine.doc().nodes.len(), 2);
         assert!(engine.doc().check_invariants().is_ok());
+    }
+
+    fn send_unrelated_remote_card(engine: &mut CanvasEngine, seq: u64, id: &str) -> NodeId {
+        let remote_id = NodeId(id.to_owned());
+        let node = Node {
+            id: remote_id.clone(),
+            parent: None,
+            bounds: Rect::new(
+                800.0 + f64::from(u32::try_from(seq).unwrap_or(0)) * 20.0,
+                600.0,
+                120.0,
+                80.0,
+            ),
+            rotation_rad: 0.0,
+            z_order: format!("z{seq:05}"),
+            kind: NodeKind::Card {
+                text_key: remote_id.0.clone(),
+                fill: Oklch::new(0.205, 0.0, 0.0, 1.0),
+                style: CardStyle::default(),
+            },
+            extra: BTreeMap::new(),
+        };
+        assert!(engine.receive_sync_msg(SyncServerMsg::Committed {
+            server_seq: seq,
+            op_id: canvas_schema::OpId {
+                client: ClientId("remote".to_owned()),
+                seq,
+            },
+            ops: vec![canvas_schema::NodeOp::Upsert(node)],
+            agent_turn: None,
+        }));
+        remote_id
+    }
+
+    fn assert_alt_clone_active(engine: &CanvasEngine, clone_id: &NodeId) {
+        assert!(matches!(
+            &engine.tool,
+            ToolState::Dragging(d) if d.alt_clones.is_some()
+        ));
+        assert_eq!(engine.selection, [clone_id.clone()].into_iter().collect());
+    }
+
+    #[test]
+    fn g6_alt_drag_survives_unrelated_sync_commit_and_clones_on_up() {
+        let mut engine = CanvasEngine::new(BoardId("g6-alt-up".to_owned()));
+        let orig_bounds = Rect::new(100.0, 100.0, 140.0, 100.0);
+        let orig_id = engine.create_card(orig_bounds, "Keep Me").unwrap();
+        ack_pending_as_snapshot(&mut engine, "g6-alt-up", 1);
+
+        engine.selection = [orig_id.clone()].into_iter().collect();
+        engine.pointer_down_unified(sample(170.0, 150.0, 10), 0, false);
+        engine.pointer_move_unified(&[sample(170.0, 150.0, 15)], MOD_ALT);
+        let clone_id = engine.selection.iter().next().unwrap().clone();
+        assert_ne!(clone_id, orig_id);
+
+        let remote_id = send_unrelated_remote_card(&mut engine, 2, "remote-zero");
+        assert_alt_clone_active(&engine, &clone_id);
+
+        engine.pointer_move_unified(&[sample(270.0, 210.0, 20)], MOD_ALT);
+        let remote_id2 = send_unrelated_remote_card(&mut engine, 3, "remote-moved");
+        assert_alt_clone_active(&engine, &clone_id);
+
+        engine.pointer_up_unified(sample(270.0, 210.0, 30));
+        assert!(matches!(engine.tool, ToolState::Idle));
+        assert_eq!(engine.selection, [clone_id.clone()].into_iter().collect());
+        assert_eq!(engine.doc().nodes.len(), 4);
+        assert!(engine.doc().nodes.contains_key(&remote_id));
+        assert!(engine.doc().nodes.contains_key(&remote_id2));
+        assert_rect_approx(
+            engine.doc().nodes.get(&orig_id).unwrap().bounds,
+            orig_bounds,
+        );
+        assert_rect_approx(
+            engine.doc().nodes.get(&clone_id).unwrap().bounds,
+            Rect::new(200.0, 160.0, 140.0, 100.0),
+        );
+        assert_eq!(engine.sync.text.get_text(&clone_id.0), "Keep Me");
+        assert!(engine.doc().check_invariants().is_ok());
+    }
+
+    #[test]
+    fn g6_alt_drag_survives_unrelated_sync_commit_and_restores_selection_on_escape() {
+        let mut engine = CanvasEngine::new(BoardId("g6-alt-esc".to_owned()));
+        let orig_bounds = Rect::new(100.0, 100.0, 140.0, 100.0);
+        let orig_id = engine.create_card(orig_bounds, "Esc Me").unwrap();
+        ack_pending_as_snapshot(&mut engine, "g6-alt-esc", 1);
+
+        engine.selection = [orig_id.clone()].into_iter().collect();
+        engine.pointer_down_unified(sample(170.0, 150.0, 10), 0, false);
+        engine.pointer_move_unified(&[sample(250.0, 190.0, 20)], MOD_ALT);
+        let clone_id = engine.selection.iter().next().unwrap().clone();
+        assert_ne!(clone_id, orig_id);
+
+        let remote_id = send_unrelated_remote_card(&mut engine, 2, "remote-esc");
+        assert_alt_clone_active(&engine, &clone_id);
+        assert!(press_test_key(&mut engine, "Escape", "Escape", 0));
+
+        assert!(matches!(engine.tool, ToolState::Idle));
+        assert_eq!(engine.selection, [orig_id.clone()].into_iter().collect());
+        assert!(!engine.doc().nodes.contains_key(&clone_id));
+        assert!(engine.doc().nodes.contains_key(&remote_id));
+        assert_eq!(engine.doc().nodes.len(), 2);
+        assert_rect_approx(
+            engine.doc().nodes.get(&orig_id).unwrap().bounds,
+            orig_bounds,
+        );
+        assert!(engine.doc().check_invariants().is_ok());
+    }
+
+    fn verify_g6_resize_survives_sync() {
+        let mut eng = CanvasEngine::new(BoardId("g6-res".to_owned()));
+        let card = eng
+            .create_card(Rect::new(100.0, 100.0, 140.0, 100.0), "Resize")
+            .unwrap();
+        ack_pending_as_snapshot(&mut eng, "g6-res", 1);
+        eng.selection = [card.clone()].into_iter().collect();
+        let se = eng
+            .selection_overlay()
+            .handles
+            .into_iter()
+            .find(|h| h.kind == ResizeHandle::Se)
+            .unwrap();
+        eng.pointer_down_unified(sample(se.x, se.y, 10), 0, false);
+        eng.pointer_move_unified(&[sample(se.x + 40.0, se.y + 30.0, 20)], 0);
+        assert!(matches!(eng.tool, ToolState::Resizing(_)));
+        let _ = send_unrelated_remote_card(&mut eng, 2, "remote-res");
+        assert!(matches!(eng.tool, ToolState::Resizing(_)));
+        eng.pointer_up_unified(sample(se.x + 40.0, se.y + 30.0, 30));
+        let resized = eng.doc().nodes.get(&card).unwrap().bounds;
+        assert!((resized.width - 180.0).abs() < 1e-4);
+        assert!((resized.height - 130.0).abs() < 1e-4);
+        assert!(eng.doc().check_invariants().is_ok());
+    }
+
+    fn verify_g6_rotate_survives_sync() {
+        let mut eng = CanvasEngine::new(BoardId("g6-rot".to_owned()));
+        let card = eng
+            .create_card(Rect::new(100.0, 100.0, 140.0, 100.0), "Rotate")
+            .unwrap();
+        ack_pending_as_snapshot(&mut eng, "g6-rot", 1);
+        eng.selection = [card.clone()].into_iter().collect();
+        let rh = eng.selection_overlay().rotate_handle.unwrap();
+        eng.pointer_down_unified(sample(rh.x, rh.y, 10), 0, false);
+        eng.pointer_move_unified(&[sample(rh.x + 60.0, rh.y + 40.0, 20)], 0);
+        assert!(matches!(eng.tool, ToolState::Rotating(_)));
+        let _ = send_unrelated_remote_card(&mut eng, 2, "remote-rot");
+        assert!(matches!(eng.tool, ToolState::Rotating(_)));
+        eng.pointer_up_unified(sample(rh.x + 60.0, rh.y + 40.0, 30));
+        assert!(eng.doc().nodes.get(&card).unwrap().rotation_rad.abs() > 0.1);
+        assert!(eng.doc().check_invariants().is_ok());
+    }
+
+    fn verify_g6_connector_end_survives_sync() {
+        let mut eng = CanvasEngine::new(BoardId("g6-conn".to_owned()));
+        let (_card1, _card_other, conn1) = setup_g5_bound_connector(&mut eng, "g6-conn");
+        let card3 = eng
+            .create_card(Rect::new(40.0, 260.0, 140.0, 100.0), "Rebind")
+            .unwrap();
+        ack_pending_as_snapshot(&mut eng, "g6-conn", 2);
+
+        eng.selection = [conn1.clone()].into_iter().collect();
+        let handles = eng.selection_overlay().connector_handles.unwrap();
+        eng.pointer_down_unified(sample(handles.start.x, handles.start.y, 10), 0, false);
+        eng.pointer_move_unified(&[sample(20.0, 210.0, 20)], 0);
+        let _ = send_unrelated_remote_card(&mut eng, 3, "remote-conn-1");
+        assert!(matches!(eng.tool, ToolState::DraggingConnectorEnd(_)));
+        eng.pointer_up_unified(sample(20.0, 210.0, 30));
+        assert!(matches!(
+            &eng.doc().nodes.get(&conn1).unwrap().kind,
+            NodeKind::Connector {
+                start: canvas_schema::ConnectorEndpoint::Free { .. },
+                ..
+            }
+        ));
+
+        let handles2 = eng.selection_overlay().connector_handles.unwrap();
+        eng.pointer_down_unified(sample(handles2.end.x, handles2.end.y, 40), 0, false);
+        eng.pointer_move_unified(&[sample(40.0, 310.0, 50)], 0);
+        let _ = send_unrelated_remote_card(&mut eng, 4, "remote-conn-2");
+        assert!(matches!(eng.tool, ToolState::DraggingConnectorEnd(_)));
+        eng.pointer_up_unified(sample(40.0, 310.0, 60));
+        assert!(matches!(
+            &eng.doc().nodes.get(&conn1).unwrap().kind,
+            NodeKind::Connector {
+                start: canvas_schema::ConnectorEndpoint::Free { .. },
+                end: canvas_schema::ConnectorEndpoint::Bound { node_id, .. },
+                ..
+            } if *node_id == card3
+        ));
+        assert!(eng.doc().check_invariants().is_ok());
+    }
+
+    #[test]
+    fn g6_resize_rotate_and_connector_end_survive_unrelated_sync_commit_on_up() {
+        verify_g6_resize_survives_sync();
+        verify_g6_rotate_survives_sync();
+        verify_g6_connector_end_survives_sync();
     }
 }
