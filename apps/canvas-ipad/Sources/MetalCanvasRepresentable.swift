@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// Custom demand-driven 120Hz `MTKView` forwarding unified pointer gestures straight into Rust,
-/// with 240Hz Apple Pencil coalescing/prediction, simultaneous 2-finger pan/pinch,
+/// with 240Hz Apple Pencil coalescing/prediction, simultaneous 2-finger touch/trackpad pan/pinch,
 /// right-click `UIContextMenuInteraction`, and non-blocking touch long-press `UIEditMenuInteraction`.
 @MainActor
 final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInteractionDelegate,
@@ -16,6 +16,8 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   private static let selectionCornerInnerHitPt: Double = 12.0
   private static let selectionEdgeOuterHitPt: Double = 14.0
   private static let selectionEdgeInnerHitPt: Double = 6.0
+  private static let scrollWheelZoomGain: Double = 0.0045
+  private static let maxScrollZoomStepPt: Double = 220.0
 
   let bridge: CanvasEngineBridge
   var renderer: MetalCanvasRenderer?
@@ -37,10 +39,14 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   private var sampleScratch: [Double] = []
   private var lastPanPoint: CGPoint = .zero
   private var lastPanTouchCount = 0
+  private var lastTrackpadScrollTranslation: CGPoint = .zero
   private var lastPinchScale: CGFloat = 1.0
   private var panActive = false
+  private var trackpadScrollActive = false
   private var pinchActive = false
+  private var pinchStartedWithTrackpad = false
   private var panRecognizer: UIPanGestureRecognizer?
+  private var trackpadScrollRecognizer: UIPanGestureRecognizer?
 
   init(bridge: CanvasEngineBridge) {
     self.bridge = bridge
@@ -63,6 +69,17 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     pan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
     panRecognizer = pan
     addGestureRecognizer(pan)
+
+    let trackpadScroll = UIPanGestureRecognizer(
+      target: self,
+      action: #selector(handleTrackpadScroll(_:))
+    )
+    trackpadScroll.delegate = self
+    trackpadScroll.cancelsTouchesInView = false
+    trackpadScroll.allowedTouchTypes = []
+    trackpadScroll.allowedScrollTypesMask = .all
+    trackpadScrollRecognizer = trackpadScroll
+    addGestureRecognizer(trackpadScroll)
 
     let pinch = UIPinchGestureRecognizer(target: self, action: #selector(handlePinch(_:)))
     pinch.delegate = self
@@ -95,7 +112,8 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   }
 
   private func syncInteractionState() {
-    renderer?.isActivelyInteracting = (activePointerTouch != nil) || panActive || pinchActive
+    renderer?.isActivelyInteracting =
+      (activePointerTouch != nil) || panActive || trackpadScrollActive || pinchActive
   }
 
   // MARK: - Native iPadOS Menus (Trackpad Right-Click Context Menu & Non-Blocking Touch Long-Press)
@@ -108,7 +126,9 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     // never cancels active touches or drags. Trackpad/mouse secondary clicks (and Control-clicks)
     // arrive with no active primary touch and open the full native context menu immediately.
     pruneEndedTrackedTouches(event: nil)
-    guard activePointerTouch == nil, trackedTouches.isEmpty, !panActive, !pinchActive else {
+    guard activePointerTouch == nil, trackedTouches.isEmpty, !panActive, !trackpadScrollActive,
+      !pinchActive
+    else {
       return nil
     }
     dismissTouchEditMenu()
@@ -236,6 +256,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       active.phase != .cancelled,
       !pointerMovedBeyondSlop,
       !panActive,
+      !trackpadScrollActive,
       !pinchActive,
       bridge.toolMode == .select,
       bridge.editSession == nil
@@ -372,6 +393,11 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       dismissTouchEditMenu()
       lastHoverPoint = nil
       trackedTouches.removeAll()
+      panActive = false
+      trackpadScrollActive = false
+      pinchActive = false
+      pinchStartedWithTrackpad = false
+      lastTrackpadScrollTranslation = .zero
       cancelActivePointer()
     } else if !bridge.isPaletteOpen {
       becomeFirstResponder()
@@ -678,6 +704,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       && bridge.toolMode == .select
       && bridge.editSession == nil
       && !panActive
+      && !trackpadScrollActive
       && !pinchActive
       && !hitTransformHandle
 
@@ -792,7 +819,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     }
   }
 
-  // MARK: - Simultaneous 2-Finger Pan + Pinch Gestures
+  // MARK: - Simultaneous 2-Finger Touch Pan, Trackpad Scroll & Pinch Gestures
 
   @objc private func handlePan(_ recognizer: UIPanGestureRecognizer) {
     let touches = recognizer.numberOfTouches
@@ -815,6 +842,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       }
       bridge.pan(dx: pt.x - lastPanPoint.x, dy: pt.y - lastPanPoint.y)
       lastPanPoint = pt
+      renderer?.markActive()
     default:
       panActive = false
       lastPanTouchCount = 0
@@ -822,18 +850,71 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     }
   }
 
-  @objc private func handlePinch(_ recognizer: UIPinchGestureRecognizer) {
-    guard recognizer.numberOfTouches >= 2 else {
-      if recognizer.state != .changed {
-        pinchActive = false
-        syncInteractionState()
-      }
-      lastPinchScale = recognizer.scale
-      return
-    }
-    let mid = recognizer.location(in: self)
+  @objc private func handleTrackpadScroll(_ recognizer: UIPanGestureRecognizer) {
     switch recognizer.state {
     case .began:
+      trackpadScrollActive = true
+      cancelPendingLongPress()
+      dismissTouchEditMenu()
+      syncInteractionState()
+      if activePointerTouch?.type != .pencil { cancelActivePointer() }
+      lastTrackpadScrollTranslation = .zero
+      applyTrackpadScrollDelta(from: recognizer)
+      renderer?.markActive()
+    case .changed:
+      applyTrackpadScrollDelta(from: recognizer)
+      renderer?.markActive()
+    case .ended:
+      applyTrackpadScrollDelta(from: recognizer)
+      trackpadScrollActive = false
+      lastTrackpadScrollTranslation = .zero
+      syncInteractionState()
+      renderer?.markActive()
+    default:
+      trackpadScrollActive = false
+      lastTrackpadScrollTranslation = .zero
+      syncInteractionState()
+    }
+  }
+
+  private func applyTrackpadScrollDelta(from recognizer: UIPanGestureRecognizer) {
+    let translation = recognizer.translation(in: self)
+    let dx = Double(translation.x - lastTrackpadScrollTranslation.x)
+    let dy = Double(translation.y - lastTrackpadScrollTranslation.y)
+    lastTrackpadScrollTranslation = translation
+    guard dx != 0 || dy != 0 else { return }
+
+    let mods = recognizer.modifierFlags
+    if mods.contains(.command) || mods.contains(.control) || mods.contains(.alternate) {
+      let primaryDelta = abs(dy) >= abs(dx) ? dy : dx
+      let clamped = max(-Self.maxScrollZoomStepPt, min(Self.maxScrollZoomStepPt, primaryDelta))
+      let factor = exp(clamped * Self.scrollWheelZoomGain)
+      let rawAnchor = recognizer.location(in: self)
+      let anchor =
+        rawAnchor.x.isFinite && rawAnchor.y.isFinite
+        ? rawAnchor
+        : CGPoint(x: bounds.midX, y: bounds.midY)
+      bridge.zoom(anchorX: Double(anchor.x), anchorY: Double(anchor.y), factor: factor)
+      return
+    }
+
+    if mods.contains(.shift) && abs(dx) < 0.001 {
+      bridge.pan(dx: dy, dy: 0)
+    } else {
+      bridge.pan(dx: dx, dy: dy)
+    }
+  }
+
+  @objc private func handlePinch(_ recognizer: UIPinchGestureRecognizer) {
+    let touches = recognizer.numberOfTouches
+    switch recognizer.state {
+    case .began:
+      // Direct touchscreen pinch reports >= 2 touches; physical trackpad 2-finger pinch reports 0.
+      guard touches == 0 || touches >= 2 else {
+        lastPinchScale = recognizer.scale
+        return
+      }
+      pinchStartedWithTrackpad = (touches == 0)
       pinchActive = true
       cancelPendingLongPress()
       dismissTouchEditMenu()
@@ -842,11 +923,22 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       lastPinchScale = recognizer.scale
       renderer?.markActive()
     case .changed:
+      guard pinchStartedWithTrackpad || touches >= 2 else {
+        lastPinchScale = recognizer.scale
+        return
+      }
+      let rawAnchor = recognizer.location(in: self)
+      let mid =
+        rawAnchor.x.isFinite && rawAnchor.y.isFinite
+        ? rawAnchor
+        : CGPoint(x: bounds.midX, y: bounds.midY)
       let factor = Double(recognizer.scale / max(lastPinchScale, 0.001))
       lastPinchScale = recognizer.scale
-      bridge.zoom(anchorX: mid.x, anchorY: mid.y, factor: factor)
+      bridge.zoom(anchorX: Double(mid.x), anchorY: Double(mid.y), factor: factor)
+      renderer?.markActive()
     default:
       pinchActive = false
+      pinchStartedWithTrackpad = false
       syncInteractionState()
     }
   }
