@@ -12,14 +12,13 @@
     "context-issue": "./src/cli.ts"
   },
   "scripts": {
-    "cli": "tsx src/cli.ts",
+    "cli": "node src/cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "devDependencies": {
-    "@types/node": "^22.10.0",
-    "tsx": "^4.19.2",
-    "typescript": "^5.7.2",
-    "vitest": "^2.1.8"
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

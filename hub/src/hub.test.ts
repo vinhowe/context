@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
-import { createHub, type Hub, type HubEvent, type HubMessage } from "./hub.js";
+import { createHub, type Hub, type HubEvent, type HubMessage } from "./hub.ts";
 
 const dirs: string[] = [];
 const hubs: Hub[] = [];

@@ -7,9 +7,9 @@
 // is asked again after a week.
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
-import { fromWeb, youTube, type Fetcher } from "./pagefetch.js";
-import { metaOfPage } from "./pagemeta.js";
-import type { AssetStore } from "./store.js";
+import { fromWeb, youTube, type Fetcher } from "./pagefetch.ts";
+import { metaOfPage } from "./pagemeta.ts";
+import type { AssetStore } from "./store.ts";
 
 export interface Preview {
   url: string;
@@ -53,12 +53,14 @@ export class Previews {
   private readonly byUrl = new Map<string, Preview>();
   private readonly icons = new Map<string, Promise<string | undefined>>();
   private readonly asking = new Map<string, Promise<Preview>>();
+  private readonly file: string;
+  private readonly assets: AssetStore;
+  private readonly get: Fetcher;
 
-  constructor(
-    private readonly file: string,
-    private readonly assets: AssetStore,
-    private readonly get: Fetcher = fromWeb,
-  ) {
+  constructor(file: string, assets: AssetStore, get: Fetcher = fromWeb) {
+    this.file = file;
+    this.assets = assets;
+    this.get = get;
     if (!existsSync(file)) return;
     for (const line of readFileSync(file, "utf8").split("\n")) {
       try {

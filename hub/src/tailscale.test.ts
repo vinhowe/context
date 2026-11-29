@@ -3,13 +3,13 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { createHub, type Hub } from "./hub.js";
+import { createHub, type Hub } from "./hub.ts";
 import {
   normalizeOpDevice,
   resolveDeploymentDevice,
   type TailscaleRequestLike,
   TailscaleResolver,
-} from "./tailscale.js";
+} from "./tailscale.ts";
 
 const dirs: string[] = [];
 const servers: Server[] = [];

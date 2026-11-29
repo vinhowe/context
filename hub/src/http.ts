@@ -3,12 +3,12 @@
 import { createReadStream, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { IssueStore } from "@context/issues";
-import type { DeploymentTracker } from "./deployments.js";
-import { handleIssuesHttp } from "./issues.js";
-import { ASSET_NAME, olderEnvelope } from "./protocol.js";
-import type { Previews, Said } from "./previews.js";
-import type { AssetStore, EventStore } from "./store.js";
-import type { TailscaleResolver } from "./tailscale.js";
+import type { DeploymentTracker } from "./deployments.ts";
+import { handleIssuesHttp } from "./issues.ts";
+import { ASSET_NAME, olderEnvelope } from "./protocol.ts";
+import type { Previews, Said } from "./previews.ts";
+import type { AssetStore, EventStore } from "./store.ts";
+import type { TailscaleResolver } from "./tailscale.ts";
 
 export const MAX_BODY = 50 * 1024 * 1024;
 const TYPES: Partial<Record<string, string>> = {

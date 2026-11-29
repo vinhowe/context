@@ -16,15 +16,15 @@
     "@fontsource/barlow-semi-condensed": "^5.3.0",
     "@fontsource/crimson-pro": "^5.3.0",
     "@fontsource/fraunces": "^5.3.0",
-    "@sveltejs/vite-plugin-svelte": "^7.3.2",
-    "@tailwindcss/vite": "^4.3.5",
+    "@sveltejs/vite-plugin-svelte": "catalog:",
+    "@tailwindcss/vite": "catalog:",
     "@types/chrome": "^0.3.4",
-    "@types/node": "^26.6.11",
+    "@types/node": "catalog:",
     "@webgpu/types": "^0.1.74",
-    "svelte": "^5.59.2",
-    "svelte-check": "^4.7.8",
-    "typescript": "^6.0.3",
-    "vite": "^8.4.0",
-    "vitest": "^5.1.2"
+    "svelte": "catalog:",
+    "svelte-check": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
   }
 }

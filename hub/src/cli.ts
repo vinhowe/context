@@ -6,8 +6,8 @@
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "./sqlite.js";
-import { EventStore } from "./store.js";
+import { DatabaseSync } from "./sqlite.ts";
+import { EventStore } from "./store.ts";
 
 const dir = process.env.HUB_DIR ?? join(homedir(), ".local/share/note-hub");
 const [command, arg] = process.argv.slice(2);

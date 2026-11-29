@@ -25,8 +25,6 @@ interface DevReviewVitePlugin {
 interface DevReviewPluginOptions {
   /** Optional override for the shared `@context/issues` store directory (default: `<git-common-dir>/issues`). */
   issuesDir?: string;
-  /** Legacy alias kept for existing configs; ignored when `issuesDir` is set. */
-  feedbackPath?: string;
   /** Optional `copy/catalog.toml` path to enable live Copy Provenance editing. */
   catalogPath?: string;
   /** Virtual module ID for the parsed copy catalog (default: `virtual:copy-catalog`). */

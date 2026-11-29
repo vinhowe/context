@@ -114,7 +114,7 @@ final class ReviewStore {
 
   var canvasCopyIds: [String] {
     catalog.keys
-      .filter { !$0.hasPrefix("sidebar.") && !$0.hasPrefix("lite.") && !$0.hasPrefix("agents.") }
+      .filter { !$0.hasPrefix("sidebar.") && !$0.hasPrefix("agents.") }
       .sorted { a, b in
         let da = (catalog[a]?.status ?? .draft) == .draft
         let db = (catalog[b]?.status ?? .draft) == .draft

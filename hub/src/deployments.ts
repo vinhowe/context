@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { resolveGitCommonDir, type Issue } from "@context/issues";
-import { resolveDeploymentDevice, type TailscalePeer } from "./tailscale.js";
+import { resolveDeploymentDevice, type TailscalePeer } from "./tailscale.ts";
 import {
   deriveTargetApps,
   normalizeDeploymentApp,
@@ -11,7 +11,7 @@ import {
   pickPrimaryTarget,
   readCommitApps,
   type VerifyBuildState,
-} from "./verify-targets.js";
+} from "./verify-targets.ts";
 
 export type { VerifyBuildState };
 
