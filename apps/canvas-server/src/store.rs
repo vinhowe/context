@@ -916,6 +916,11 @@ impl BoardStore {
         let tx = conn
             .transaction()
             .map_err(|e| format!("sqlite tx begin: {e}"))?;
+        if is_board_deleted_tx(&tx, &state.doc.id.0)
+            .map_err(|e| format!("sqlite check tombstone: {e}"))?
+        {
+            return Ok(());
+        }
         tx.execute(
             "INSERT INTO boards (
                 board_id, title, parent_folder_id, tags_json, archived,
@@ -975,6 +980,11 @@ impl BoardStore {
         let tx = conn
             .transaction()
             .map_err(|e| format!("sqlite tx begin: {e}"))?;
+        if is_board_deleted_tx(&tx, &state.doc.id.0)
+            .map_err(|e| format!("sqlite check tombstone: {e}"))?
+        {
+            return Ok(());
+        }
         tx.execute(
             "INSERT INTO boards (
                 board_id, title, parent_folder_id, tags_json, archived,
@@ -2035,5 +2045,61 @@ mod tests {
             .unwrap();
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].board_id, "b_sec");
+    }
+
+    #[test]
+    fn persist_commit_and_text_snapshot_never_resurrect_deleted_board() {
+        let store = BoardStore::open_in_memory().unwrap();
+        let board_id = BoardId("b_tombstone".to_owned());
+        seed_board(&store, &board_id.0, "Ephemeral", None, vec![]);
+
+        let mut state = SyncServerState::new(board_id.clone());
+        let patch = canvas_engine::resolve_command(
+            &state.doc,
+            &Command::CreateNode {
+                node: make_card("c1", "k1"),
+                agent_turn: None,
+            },
+        )
+        .unwrap();
+        let _ = state.handle_push(
+            OpId {
+                client: ClientId("c".to_owned()),
+                seq: 1,
+            },
+            patch,
+        );
+        let entry = state.op_log().last().unwrap().clone();
+        let _ = state.apply_agent_text_splice(
+            "k1",
+            &Utf16Splice {
+                utf16_start: 0,
+                utf16_delete_len: 0,
+                insert_text: "Secret deleted note".to_owned(),
+            },
+            None,
+        );
+
+        assert!(store.delete_board(&board_id).unwrap());
+        assert!(store.is_board_deleted(&board_id));
+
+        store.persist_commit(&state, &entry).unwrap();
+        store.persist_text_snapshot(&state).unwrap();
+
+        assert!(!store.board_exists(&board_id));
+        assert!(
+            store
+                .list_persisted_boards(&BoardListFilter {
+                    include_archived: true,
+                    ..Default::default()
+                })
+                .is_empty()
+        );
+        assert!(
+            store
+                .search_boards("Secret", true, &FolderFilter::All, 10)
+                .unwrap()
+                .is_empty()
+        );
     }
 }
