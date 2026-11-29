@@ -184,9 +184,25 @@ final class CanvasEngineBridge {
   var rustPrepMs: Double = 0.0
   var isIdle: Bool = false
 
+  /// Derive whether the primary input modality is touch (coarse) from platform capabilities,
+  /// so Mac Catalyst and "Designed for iPad" builds on macOS get desktop outer-corner rotation
+  /// while native iPadOS/iOS show the floating bottom rotate button.
+  static func detectPrimaryInputCoarse() -> Bool {
+    #if targetEnvironment(macCatalyst) || os(macOS)
+      return false
+    #else
+      if ProcessInfo.processInfo.isiOSAppOnMac {
+        return false
+      }
+      let idiom = UIDevice.current.userInterfaceIdiom
+      return idiom == .pad || idiom == .phone
+    #endif
+  }
+
   init(boardId: String = "home", enableSync: Bool = true) {
     self.boardId = boardId
     handle = boardId.withCString { canvas_create($0) }
+    setPrimaryInputCoarse(Self.detectPrimaryInputCoarse())
     hydratePrefsFromRust()
     let nc = NotificationCenter.default
     kbObservers.append(
@@ -737,6 +753,12 @@ final class CanvasEngineBridge {
   }
 
   // MARK: - Tool & Preference Controls
+
+  func setPrimaryInputCoarse(_ coarse: Bool) {
+    guard let h = handle else { return }
+    canvas_set_primary_input_coarse(h, coarse)
+    refreshSelectionOverlay()
+  }
 
   func setToolMode(_ mode: CanvasToolMode) {
     if editSession != nil {

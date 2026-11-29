@@ -2,7 +2,7 @@
 //! Exposes direct numeric hot-path methods and zero-copy linear-memory buffer pointers,
 //! with outer-boundary `catch_unwind` containment.
 
-use canvas_engine::{ActionId, CanvasEngine, KeyPress, ToolMode};
+use canvas_engine::{ActionId, CanvasEngine, InputModality, KeyPress, ToolMode};
 use canvas_layout::{BuiltInMathLayouter, MathLayouter};
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
@@ -52,6 +52,15 @@ impl WasmCanvas {
     #[must_use]
     pub fn tool_mode(&self) -> String {
         self.engine.tool_mode.as_str().to_owned()
+    }
+
+    #[wasm_bindgen(js_name = setPrimaryInputCoarse)]
+    pub fn set_primary_input_coarse(&mut self, coarse: bool) {
+        self.engine.set_input_modality(if coarse {
+            InputModality::Coarse
+        } else {
+            InputModality::Fine
+        });
     }
 
     #[wasm_bindgen(js_name = toggleEraser)]

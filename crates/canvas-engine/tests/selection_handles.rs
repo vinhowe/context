@@ -5,10 +5,10 @@
     clippy::float_cmp
 )]
 
-use canvas_engine::{CanvasEngine, ResizeHandle, ToolMode, ToolState};
+use canvas_engine::{CanvasEngine, InputModality, ResizeHandle, ToolMode, ToolState};
 use canvas_math::{Rect, Vec2};
 use canvas_schema::{BoardId, Command, NodeKind, TextSizing};
-use core::f64::consts::{FRAC_PI_2, FRAC_PI_4};
+use core::f64::consts::{FRAC_PI_2, FRAC_PI_4, PI, TAU};
 
 fn create_fixed_card(
     engine: &mut CanvasEngine,
@@ -64,8 +64,9 @@ fn selection_overlay_projects_only_four_corner_handles() {
     let mut engine = CanvasEngine::new(BoardId("corner-only-handles".to_owned()));
     let _id = create_fixed_card(&mut engine, Rect::new(100.0, 100.0, 240.0, 140.0), 0.0);
 
-    let overlay = engine.selection_overlay();
-    let kinds: Vec<ResizeHandle> = overlay.handles.iter().map(|h| h.kind).collect();
+    // Fine pointer (default): 4 corner handles and no floating rotate knob.
+    let fine_overlay = engine.selection_overlay();
+    let kinds: Vec<ResizeHandle> = fine_overlay.handles.iter().map(|h| h.kind).collect();
     assert_eq!(
         kinds,
         vec![
@@ -75,7 +76,14 @@ fn selection_overlay_projects_only_four_corner_handles() {
             ResizeHandle::Sw,
         ]
     );
-    assert!(overlay.rotate_handle.is_some());
+    assert!(fine_overlay.rotate_handle.is_none());
+
+    // Coarse pointer (touch-primary): floating rotate button appears below the bottom edge midpoint.
+    engine.set_input_modality(InputModality::Coarse);
+    let coarse_overlay = engine.selection_overlay();
+    let rh = coarse_overlay.rotate_handle.unwrap();
+    assert!((rh.x - 220.0).abs() < 1e-4);
+    assert!(rh.y > 240.0 + 20.0 && rh.y < 240.0 + 44.0);
 }
 
 #[test]
@@ -213,4 +221,112 @@ fn small_node_preserves_draggable_interior_while_edges_remain_grabbable() {
         ToolState::Resizing(ref st) if st.handle == ResizeHandle::E
     ));
     engine.select_pointer_up(east_outer);
+}
+
+fn assert_corner_rotate_hit(engine: &mut CanvasEngine, pt: Vec2, expected_cursor: &str) {
+    engine.update_hover_screen(pt);
+    assert_eq!(engine.selection_overlay().hover_cursor, expected_cursor);
+    engine.select_pointer_down(pt, false);
+    assert!(matches!(engine.tool, ToolState::Rotating(_)));
+    assert_eq!(engine.selection_overlay().hover_cursor, expected_cursor);
+    engine.select_pointer_up(pt);
+}
+
+#[test]
+fn outer_corner_rotate_zones_work_on_all_four_corners_without_stealing_resize() {
+    let mut engine = CanvasEngine::new(BoardId("outer-corner-rotate".to_owned()));
+    let b = Rect::new(200.0, 200.0, 240.0, 140.0);
+    let id = create_fixed_card(&mut engine, b, 0.0);
+
+    // Fine pointer: no floating rotate knob above or below the box.
+    assert!(engine.selection_overlay().rotate_handle.is_none());
+
+    // Clicking where the old top rotate handle sat does not start rotating.
+    engine.update_hover_screen(Vec2::new(b.x + b.width * 0.5, b.y - 36.0));
+    assert_eq!(engine.selection_overlay().hover_cursor, "default");
+
+    // Clicking directly on the NW corner resizes (never stolen by rotate).
+    let nw_corner = Vec2::new(b.x, b.y);
+    engine.update_hover_screen(nw_corner);
+    assert_eq!(engine.selection_overlay().hover_cursor, "nwse-resize");
+    engine.select_pointer_down(nw_corner, false);
+    assert!(matches!(
+        engine.tool,
+        ToolState::Resizing(ref st) if st.handle == ResizeHandle::Nw
+    ));
+    engine.select_pointer_up(nw_corner);
+
+    // All 4 outer-corner rotate zones return angle-matched rotate cursors and enter Rotating.
+    let cases = [
+        (Vec2::new(b.x - 15.0, b.y - 15.0), "rotate-0"),
+        (Vec2::new(b.x + b.width + 15.0, b.y - 15.0), "rotate-90"),
+        (
+            Vec2::new(b.x + b.width + 15.0, b.y + b.height + 15.0),
+            "rotate-180",
+        ),
+        (Vec2::new(b.x - 15.0, b.y + b.height + 15.0), "rotate-270"),
+    ];
+    for (pt, expected_cursor) in cases {
+        assert_corner_rotate_hit(&mut engine, pt, expected_cursor);
+    }
+
+    // Dragging the NE outer corner rotates the card 90 deg clockwise around its center pivot.
+    let pivot = Vec2::new(b.x + b.width * 0.5, b.y + b.height * 0.5);
+    let grab = Vec2::new(b.x + b.width + 16.0, b.y - 16.0);
+    engine.select_pointer_down(grab, false);
+    let v = grab - pivot;
+    let target = Vec2::new(pivot.x - v.y, pivot.y + v.x);
+    engine.select_pointer_move(target, false);
+    assert_eq!(engine.selection_overlay().hover_cursor, "rotate-180");
+    engine.select_pointer_up(target);
+
+    let after = engine.doc().nodes.get(&id).unwrap();
+    assert!((after.rotation_rad - FRAC_PI_2).abs() < 0.02);
+}
+
+#[test]
+fn rotated_node_outer_corner_rotate_cursors_and_coarse_bottom_handle_follow_angle() {
+    let mut engine = CanvasEngine::new(BoardId("rotated-adaptive-rotate".to_owned()));
+    let b = Rect::new(200.0, 200.0, 220.0, 120.0);
+    let id = create_fixed_card(&mut engine, b, FRAC_PI_4);
+
+    // At 45 deg clockwise, outer NW corner reports rotate-45 and outer SE reports rotate-225.
+    let nw_outer = rotated_local_to_screen(b, FRAC_PI_4, Vec2::new(-16.0, -16.0));
+    engine.update_hover_screen(nw_outer);
+    assert_eq!(engine.selection_overlay().hover_cursor, "rotate-45");
+    engine.select_pointer_down(nw_outer, false);
+    assert!(matches!(engine.tool, ToolState::Rotating(_)));
+    engine.select_pointer_up(nw_outer);
+
+    let se_outer =
+        rotated_local_to_screen(b, FRAC_PI_4, Vec2::new(b.width + 16.0, b.height + 16.0));
+    engine.update_hover_screen(se_outer);
+    assert_eq!(engine.selection_overlay().hover_cursor, "rotate-225");
+
+    // Switching to Coarse modality projects the floating rotate knob along rotated local +Y (below box).
+    engine.set_input_modality(InputModality::Coarse);
+    let rh = engine.selection_overlay().rotate_handle.unwrap();
+    let expected_rh =
+        rotated_local_to_screen(b, FRAC_PI_4, Vec2::new(b.width * 0.5, b.height + 32.0));
+    assert!((rh.x - expected_rh.x).abs() < 1e-3);
+    assert!((rh.y - expected_rh.y).abs() < 1e-3);
+
+    // Dragging the bottom touch rotate knob rotates cleanly around the node center.
+    let pivot = Vec2::new(b.x + b.width * 0.5, b.y + b.height * 0.5);
+    engine.select_pointer_down(rh, false);
+    assert!(matches!(engine.tool, ToolState::Rotating(_)));
+    assert_eq!(engine.selection_overlay().hover_cursor, "grabbing");
+    let v = rh - pivot;
+    let target = Vec2::new(pivot.x - v.y, pivot.y + v.x);
+    engine.select_pointer_move(target, false);
+    engine.select_pointer_up(target);
+
+    let rotated = engine.doc().nodes.get(&id).unwrap();
+    let expected = FRAC_PI_4 + FRAC_PI_2;
+    let angle_diff = ((rotated.rotation_rad - expected + PI).rem_euclid(TAU)) - PI;
+    assert!(angle_diff.abs() < 0.02);
+
+    // Switching back to Fine removes the floating knob immediately.
+    engine.set_input_modality(InputModality::Fine);
+    assert!(engine.selection_overlay().rotate_handle.is_none());
 }

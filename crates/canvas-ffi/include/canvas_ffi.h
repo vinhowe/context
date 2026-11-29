@@ -38,6 +38,7 @@ CanvasHandle *canvas_create(const char *board_id);
 void canvas_destroy(CanvasHandle *handle);
 
 void canvas_set_tool_mode(CanvasHandle *handle, uint8_t mode);
+void canvas_set_primary_input_coarse(CanvasHandle *handle, bool coarse);
 uint8_t canvas_toggle_eraser(CanvasHandle *handle);
 uint8_t canvas_toggle_previous_tool(CanvasHandle *handle);
 

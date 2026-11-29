@@ -204,13 +204,13 @@ fn pose_extraction_covers_rotate_and_connector_end() {
     let (mut server, mut actor, mut viewer) = setup_pair("extract-rotate-conn");
     let (card_id, _, conn_id) = seed_card_ink_connector(&mut server, &mut actor, &mut viewer);
 
-    // 1. Rotating the card (rotate handle at 200, 64)
+    // 1. Rotating the card via NE outer-corner rotate zone (card at 100..300 x 100..220)
     actor.set_tool_mode(ToolMode::Select);
     actor.selection.clear();
     actor.selection.insert(card_id);
-    actor.select_pointer_down(Vec2::new(200.0, 64.0), false);
-    actor.select_pointer_move(Vec2::new(260.0, 160.0), false);
-    actor.queue_presence_screen(Some(Vec2::new(260.0, 160.0)));
+    actor.select_pointer_down(Vec2::new(315.0, 85.0), false);
+    actor.select_pointer_move(Vec2::new(340.0, 220.0), false);
+    actor.queue_presence_screen(Some(Vec2::new(340.0, 220.0)));
     let rot_pose = &take_presence(&mut actor).ephemeral.unwrap().poses[0];
     assert!(rot_pose.rotation_rad.abs() > 0.2);
     actor.handle_input(&InputEvent::PointerCancel);

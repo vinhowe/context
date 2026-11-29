@@ -5,6 +5,7 @@ import { tryCreateWebGpuRenderer } from "#lib/gpu/webgpu-renderer";
 import { type GuestAuthError, type ResolvedBootSession, resolveBootSession } from "#lib/guest";
 import { CanvasInputController, type PointerDownArgs, type RawKeyEvent, type ToolMode } from "#lib/input";
 import { loadUserPrefsJson, setGuestSessionMode } from "#lib/prefs-sync";
+import { formatCanvasCursor, isCoarsePrimaryPointer, observePrimaryInputCoarse } from "#lib/selection-overlay";
 import { CanvasSyncTransport, type SyncStatus } from "#lib/sync";
 import { type CanvasBridge, createCanvasBridge, DEFAULT_TOOL_PREFS, type ToolPrefsSnapshot } from "#lib/wasm/bridge";
 
@@ -148,7 +149,7 @@ export function parseToolMode(raw: string): ToolMode | null {
 /** Map active tool & Rust-projected selection hover cursor to a CSS cursor value. */
 export function resolveCanvasCursor(spacePanning: boolean, toolMode: ToolMode, hoverCursor: string): string {
   if (!spacePanning && (toolMode === "ink" || toolMode === "eraser")) return "none";
-  return hoverCursor || "default";
+  return formatCanvasCursor(hoverCursor);
 }
 
 interface RenderFrameArgs {
@@ -215,6 +216,12 @@ export async function bootCanvasSession(opts: BootOptions): Promise<BootedSessio
     return null;
   }
   if (savedPrefs) bridge.canvas.applyToolPrefsJson(savedPrefs);
+  bridge.canvas.setPrimaryInputCoarse(isCoarsePrimaryPointer());
+  const stopPointerModality = observePrimaryInputCoarse((coarse) => {
+    bridge.canvas.setPrimaryInputCoarse(coarse);
+    opts.onRemoteUpdate();
+  });
+  opts.signal.addEventListener("abort", stopPointerModality, { once: true });
   const renderer = gpuRenderer ?? createCanvas2dRenderer(opts.el);
   bridge.canvas.setToolMode(boot.readOnly ? "hand" : opts.toolMode);
   const sync = new CanvasSyncTransport(

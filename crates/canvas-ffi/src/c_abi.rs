@@ -1,4 +1,4 @@
-use canvas_engine::{ActionId, CanvasEngine, KeyPress, ToolMode};
+use canvas_engine::{ActionId, CanvasEngine, InputModality, KeyPress, ToolMode};
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
     BoardId, ClientId, ClientKind, ConnectorCap, EraserMode, InputEvent, NodeId, StylusSample,
@@ -131,6 +131,17 @@ pub unsafe extern "C" fn canvas_destroy(handle: *mut CanvasHandle) {
 pub extern "C" fn canvas_set_tool_mode(handle: *mut CanvasHandle, mode: u8) {
     with_handle(handle, |eng| {
         eng.set_tool_mode(ToolMode::from_u8(mode));
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_set_primary_input_coarse(handle: *mut CanvasHandle, coarse: bool) {
+    with_handle(handle, |eng| {
+        eng.set_input_modality(if coarse {
+            InputModality::Coarse
+        } else {
+            InputModality::Fine
+        });
     });
 }
 

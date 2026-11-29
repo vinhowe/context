@@ -53,7 +53,9 @@ pub use selection_style::{
     ConnectorStyleView, InkStyleView, PropertyState, SectionStyleView, TextStyleView,
 };
 pub use semantic::project_semantic_tree;
-pub use state::{ActiveErase, ResizeHandle, SnapGuide, ToolMode, ToolState, WetInkStroke};
+pub use state::{
+    ActiveErase, InputModality, ResizeHandle, SnapGuide, ToolMode, ToolState, WetInkStroke,
+};
 
 const MAX_FLIGHT_RECORDER_EVENTS: usize = 2_048;
 const MAX_ACTION_MRU: usize = 32;
@@ -71,6 +73,7 @@ pub struct CanvasEngine {
     pub(crate) hovered_node: Option<NodeId>,
     pub(crate) hover_screen: Option<Vec2>,
     pub(crate) hover_mods: u8,
+    pub(crate) input_modality: InputModality,
     pub prefs: ToolPreferences,
     pub undo: UndoStack,
     pub(crate) space_pan_active: bool,
@@ -113,6 +116,7 @@ impl CanvasEngine {
             hovered_node: None,
             hover_screen: None,
             hover_mods: 0,
+            input_modality: InputModality::default(),
             prefs: ToolPreferences::default(),
             undo: UndoStack::default(),
             space_pan_active: false,
@@ -265,10 +269,21 @@ impl CanvasEngine {
         select::pointer_up(self, screen);
     }
 
-    /// Project selection box, 4 corner resize handles, rotation handle, hover outline, marquee, & snap guides.
+    /// Project selection box, 4 corner resize handles, adaptive rotation handle, hover outline, marquee, & snap guides.
     #[must_use]
     pub fn selection_overlay(&self) -> SelectionOverlayView {
         select::project_selection_overlay(self)
+    }
+
+    /// Current primary pointing modality reported by the host platform.
+    #[must_use]
+    pub const fn input_modality(&self) -> InputModality {
+        self.input_modality
+    }
+
+    /// Update the host platform's primary pointing modality (`Fine` = mouse/trackpad, `Coarse` = touch).
+    pub fn set_input_modality(&mut self, modality: InputModality) {
+        self.input_modality = modality;
     }
 
     pub fn set_selection_font(&mut self, font: TextFont) {
@@ -1593,6 +1608,7 @@ mod tests {
             .unwrap();
 
         engine.set_tool_mode(ToolMode::Select);
+        engine.set_input_modality(InputModality::Coarse);
         engine.selection.insert(ink_id.clone());
         engine.selection.insert(card_id.clone());
 

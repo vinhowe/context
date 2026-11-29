@@ -21,8 +21,8 @@ use crate::selection_style::{
     selected_ink_style, selected_section_style, selected_text_style,
 };
 use crate::state::{
-    CreatingConnectorState, DraggingConnectorEndState, DraggingState, ResizeHandle, ResizingState,
-    RotatingState, SnapGuide, ToolMode, ToolState,
+    CreatingConnectorState, DraggingConnectorEndState, DraggingState, InputModality, ResizeHandle,
+    ResizingState, RotatingState, SnapGuide, ToolMode, ToolState,
 };
 use canvas_math::{Camera, Rect, Vec2};
 use canvas_schema::{
@@ -33,12 +33,16 @@ use canvas_sync::{BoardDoc, TextCrdt};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
-const HANDLE_HIT_PX: f64 = 16.0;
+const CONNECTOR_HANDLE_HIT_PX: f64 = 16.0;
+const CORNER_HIT_FINE_PX: f64 = 10.0;
+const CORNER_HIT_COARSE_PX: f64 = 14.0;
 const CORNER_INNER_HIT_PX: f64 = 12.0;
+const CORNER_ROTATE_OUTER_PX: f64 = 26.0;
+const CORNER_ROTATE_OVERLAP_PX: f64 = 8.0;
 const EDGE_OUTER_HIT_PX: f64 = 10.0;
 const EDGE_INNER_HIT_PX: f64 = 6.0;
 const ROTATE_HIT_PX: f64 = 22.0;
-const ROTATE_OFFSET_PX: f64 = 36.0;
+const ROTATE_OFFSET_PX: f64 = 32.0;
 const SNAP_THRESHOLD_PX: f64 = 6.0;
 const MIN_NODE_SIZE: f64 = 24.0;
 const MIN_CARD_WIDTH: f64 = 120.0;
@@ -235,7 +239,7 @@ fn pointer_down_connector(engine: &mut CanvasEngine, world: Vec2) {
 
 fn try_begin_handle_gesture(engine: &mut CanvasEngine, screen: Vec2, world: Vec2) -> bool {
     if let Some((cid, handles)) = single_selected_connector_handles(engine) {
-        let r2 = HANDLE_HIT_PX * HANDLE_HIT_PX;
+        let r2 = CONNECTOR_HANDLE_HIT_PX * CONNECTOR_HANDLE_HIT_PX;
         if (screen - handles.start).length_sq() <= r2 {
             begin_drag_connector_end(engine, &cid, true);
             return true;
@@ -249,12 +253,26 @@ fn try_begin_handle_gesture(engine: &mut CanvasEngine, screen: Vec2, world: Vec2
     if let Some((box_world, rot)) = selection_world_box(engine)
         && !is_single_connector_selected(engine)
     {
-        if show_rotate_handle(engine) && hit_rotate_handle(engine.camera, box_world, rot, screen) {
-            begin_rotate(engine, box_world, world);
+        if show_touch_rotate_handle(engine)
+            && hit_rotate_handle(engine.camera, box_world, rot, screen)
+        {
+            begin_rotate(engine, box_world, world, None);
             return true;
         }
-        if let Some(handle) = hit_resize_handle(engine.camera, box_world, rot, screen) {
+        if let Some(handle) = hit_resize_handle(
+            engine.camera,
+            (box_world, rot),
+            screen,
+            engine.input_modality,
+        ) {
             begin_resize(engine, handle, box_world, rot, world);
+            return true;
+        }
+        if can_rotate_selection(engine)
+            && let Some(corner) = hit_corner_rotate(engine.camera, box_world, rot, screen)
+        {
+            let cursor_base = rotate_corner_base_rad(corner) + rot;
+            begin_rotate(engine, box_world, world, Some(cursor_base));
             return true;
         }
     }
@@ -692,7 +710,12 @@ fn begin_resize(
     });
 }
 
-fn begin_rotate(engine: &mut CanvasEngine, box_world: Rect, start_world: Vec2) {
+fn begin_rotate(
+    engine: &mut CanvasEngine,
+    box_world: Rect,
+    start_world: Vec2,
+    cursor_base_rad: Option<f64>,
+) {
     let originals = collect_selected_originals(engine, false);
     if originals.is_empty() {
         return;
@@ -703,6 +726,7 @@ fn begin_rotate(engine: &mut CanvasEngine, box_world: Rect, start_world: Vec2) {
         pivot_world: pivot,
         start_angle,
         delta_rad: 0.0,
+        cursor_base_rad,
         originals,
     });
 }
@@ -1683,7 +1707,8 @@ pub fn project_selection_overlay(engine: &CanvasEngine) -> SelectionOverlayView 
             rotation_rad: rot,
         };
         let hs = compute_screen_handles(cam, box_world, rot);
-        let rh = show_rotate_handle(engine).then(|| compute_rotate_handle(cam, box_world, rot));
+        let rh =
+            show_touch_rotate_handle(engine).then(|| compute_rotate_handle(cam, box_world, rot));
         (Some(sbox), hs, rh)
     } else {
         (None, Vec::new(), None)
@@ -1779,7 +1804,7 @@ fn is_single_connector_selected(engine: &CanvasEngine) -> bool {
         })
 }
 
-fn show_rotate_handle(engine: &CanvasEngine) -> bool {
+fn can_rotate_selection(engine: &CanvasEngine) -> bool {
     !(engine.selection.len() == 1
         && engine.selection.iter().next().is_some_and(|id| {
             engine
@@ -1789,6 +1814,10 @@ fn show_rotate_handle(engine: &CanvasEngine) -> bool {
                 .get(id)
                 .is_some_and(|n| matches!(n.kind, NodeKind::Section { .. }))
         }))
+}
+
+fn show_touch_rotate_handle(engine: &CanvasEngine) -> bool {
+    engine.input_modality == InputModality::Coarse && can_rotate_selection(engine)
 }
 
 fn project_snap_guides(engine: &CanvasEngine, cam: Camera) -> Vec<ScreenSnapGuide> {
@@ -1817,53 +1846,143 @@ fn resolve_hover_cursor(
     rotate_handle: Option<Vec2>,
     connector_handles: Option<ConnectorHandlesView>,
 ) -> &'static str {
-    if matches!(
-        engine.tool,
-        ToolState::Panning { .. } | ToolState::Rotating(_)
-    ) {
-        return "grabbing";
-    }
-    if let ToolState::Resizing(res) = &engine.tool {
-        return cursor_for_handle(res.handle, res.group_rotation);
-    }
-    if engine.space_pan_active || engine.tool_mode == ToolMode::Hand {
-        return "grab";
-    }
-    if engine.tool_mode == ToolMode::Text {
-        return "text";
-    }
-    if matches!(
-        engine.tool_mode,
-        ToolMode::Card | ToolMode::Lasso | ToolMode::Section | ToolMode::Connector
-    ) {
-        return "crosshair";
-    }
-    if matches!(
-        engine.tool,
-        ToolState::Dragging(_) | ToolState::DraggingConnectorEnd(_)
-    ) {
-        return "move";
+    if let Some(active) = active_tool_cursor(engine) {
+        return active;
     }
     if let Some(pos) = engine.hover_screen
         && engine.tool_mode == ToolMode::Select
         && (engine.hover_mods & MOD_PRIMARY) == 0
     {
-        if let Some(ch) = connector_handles {
-            let r2 = HANDLE_HIT_PX * HANDLE_HIT_PX;
-            if (pos - ch.start).length_sq() <= r2 || (pos - ch.end).length_sq() <= r2 {
-                return "grab";
-            }
-        }
-        if rotate_handle.is_some_and(|rh| (pos - rh).length_sq() <= ROTATE_HIT_PX * ROTATE_HIT_PX) {
+        return resolve_select_hover_cursor(
+            engine,
+            pos,
+            selection_world,
+            rotate_handle,
+            connector_handles,
+        );
+    }
+    "default"
+}
+
+fn active_tool_cursor(engine: &CanvasEngine) -> Option<&'static str> {
+    if matches!(engine.tool, ToolState::Panning { .. }) {
+        return Some("grabbing");
+    }
+    if let ToolState::Rotating(rot) = &engine.tool {
+        return Some(rot.cursor_base_rad.map_or("grabbing", |base| {
+            rotate_cursor_for_angle(base + rot.delta_rad)
+        }));
+    }
+    if let ToolState::Resizing(res) = &engine.tool {
+        return Some(cursor_for_handle(res.handle, res.group_rotation));
+    }
+    if engine.space_pan_active || engine.tool_mode == ToolMode::Hand {
+        return Some("grab");
+    }
+    if engine.tool_mode == ToolMode::Text {
+        return Some("text");
+    }
+    if matches!(
+        engine.tool_mode,
+        ToolMode::Card | ToolMode::Lasso | ToolMode::Section | ToolMode::Connector
+    ) {
+        return Some("crosshair");
+    }
+    if matches!(
+        engine.tool,
+        ToolState::Dragging(_) | ToolState::DraggingConnectorEnd(_)
+    ) {
+        return Some("move");
+    }
+    None
+}
+
+fn resolve_select_hover_cursor(
+    engine: &CanvasEngine,
+    pos: Vec2,
+    selection_world: Option<(Rect, f64)>,
+    rotate_handle: Option<Vec2>,
+    connector_handles: Option<ConnectorHandlesView>,
+) -> &'static str {
+    if let Some(ch) = connector_handles {
+        let r2 = CONNECTOR_HANDLE_HIT_PX * CONNECTOR_HANDLE_HIT_PX;
+        if (pos - ch.start).length_sq() <= r2 || (pos - ch.end).length_sq() <= r2 {
             return "grab";
         }
-        if let Some((box_world, rot)) = selection_world
-            && let Some(kind) = hit_resize_handle(engine.camera, box_world, rot, pos)
+    }
+    if rotate_handle.is_some_and(|rh| (pos - rh).length_sq() <= ROTATE_HIT_PX * ROTATE_HIT_PX) {
+        return "grab";
+    }
+    if let Some((box_world, rot)) = selection_world {
+        if let Some(kind) =
+            hit_resize_handle(engine.camera, (box_world, rot), pos, engine.input_modality)
         {
             return cursor_for_handle(kind, rot);
         }
+        if can_rotate_selection(engine)
+            && let Some(corner) = hit_corner_rotate(engine.camera, box_world, rot, pos)
+        {
+            return rotate_cursor_for_angle(rotate_corner_base_rad(corner) + rot);
+        }
     }
     "default"
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RotateCorner {
+    Nw,
+    Ne,
+    Se,
+    Sw,
+}
+
+const ROTATE_CURSORS: [&str; 24] = [
+    "rotate-0",
+    "rotate-15",
+    "rotate-30",
+    "rotate-45",
+    "rotate-60",
+    "rotate-75",
+    "rotate-90",
+    "rotate-105",
+    "rotate-120",
+    "rotate-135",
+    "rotate-150",
+    "rotate-165",
+    "rotate-180",
+    "rotate-195",
+    "rotate-210",
+    "rotate-225",
+    "rotate-240",
+    "rotate-255",
+    "rotate-270",
+    "rotate-285",
+    "rotate-300",
+    "rotate-315",
+    "rotate-330",
+    "rotate-345",
+];
+
+const fn rotate_corner_base_rad(corner: RotateCorner) -> f64 {
+    use core::f64::consts::{FRAC_PI_2, PI};
+    match corner {
+        RotateCorner::Nw => 0.0,
+        RotateCorner::Ne => FRAC_PI_2,
+        RotateCorner::Se => PI,
+        RotateCorner::Sw => 3.0 * FRAC_PI_2,
+    }
+}
+
+fn rotate_cursor_for_angle(angle_rad: f64) -> &'static str {
+    let rad = if angle_rad.is_finite() {
+        angle_rad
+    } else {
+        0.0
+    };
+    let deg = rad.to_degrees().rem_euclid(360.0);
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let idx = ((deg / 15.0).round() as usize) % ROTATE_CURSORS.len();
+    ROTATE_CURSORS.get(idx).copied().unwrap_or("rotate-0")
 }
 
 fn cursor_for_handle(h: ResizeHandle, rotation_rad: f64) -> &'static str {
@@ -2004,22 +2123,36 @@ fn compute_screen_handles(cam: Camera, b: Rect, rot: f64) -> Vec<ScreenHandle> {
 }
 
 fn compute_rotate_handle(cam: Camera, b: Rect, rot: f64) -> Vec2 {
-    let top_mid = node_local_to_world(Vec2::new(b.width * 0.5, 0.0), b, rot);
-    let up_world = rotate_vec(Vec2::new(0.0, -1.0), rot);
+    let bottom_mid = node_local_to_world(Vec2::new(b.width * 0.5, b.height), b, rot);
+    let down_world = rotate_vec(Vec2::new(0.0, 1.0), rot);
     let offset_world = ROTATE_OFFSET_PX / Camera::clamped_zoom(cam.zoom);
-    cam.world_to_screen(top_mid + up_world.scale(offset_world))
+    cam.world_to_screen(bottom_mid + down_world.scale(offset_world))
 }
 
-fn hit_resize_handle(cam: Camera, b: Rect, rot: f64, screen: Vec2) -> Option<ResizeHandle> {
+const fn corner_hit_radius(modality: InputModality) -> f64 {
+    match modality {
+        InputModality::Fine => CORNER_HIT_FINE_PX,
+        InputModality::Coarse => CORNER_HIT_COARSE_PX,
+    }
+}
+
+fn hit_resize_handle(
+    cam: Camera,
+    box_pose: (Rect, f64),
+    screen: Vec2,
+    modality: InputModality,
+) -> Option<ResizeHandle> {
+    let (b, rot) = box_pose;
     let z = Camera::clamped_zoom(cam.zoom);
     let w = b.width * z;
     let h = b.height * z;
     let local = world_to_node_local(cam.screen_to_world(screen), b, rot).scale(z);
-    hit_corner_handle_local(local, w, h).or_else(|| hit_edge_handle_local(local, w, h))
+    hit_corner_handle_local(local, w, h, corner_hit_radius(modality))
+        .or_else(|| hit_edge_handle_local(local, w, h))
 }
 
-fn hit_corner_handle_local(local: Vec2, w: f64, h: f64) -> Option<ResizeHandle> {
-    let r2 = HANDLE_HIT_PX * HANDLE_HIT_PX;
+fn hit_corner_handle_local(local: Vec2, w: f64, h: f64, radius: f64) -> Option<ResizeHandle> {
+    let r2 = radius * radius;
     let inner_x = CORNER_INNER_HIT_PX.min(w * 0.25);
     let inner_y = CORNER_INNER_HIT_PX.min(h * 0.25);
     let corners = [
@@ -2042,6 +2175,42 @@ fn hit_corner_handle_local(local: Vec2, w: f64, h: f64) -> Option<ResizeHandle> 
         }
     }
     best.map(|(_, kind)| kind)
+}
+
+fn hit_corner_rotate(cam: Camera, b: Rect, rot: f64, screen: Vec2) -> Option<RotateCorner> {
+    let z = Camera::clamped_zoom(cam.zoom);
+    let w = b.width * z;
+    let h = b.height * z;
+    let local = world_to_node_local(cam.screen_to_world(screen), b, rot).scale(z);
+    hit_corner_rotate_local(local, w, h)
+}
+
+fn hit_corner_rotate_local(local: Vec2, w: f64, h: f64) -> Option<RotateCorner> {
+    let overlap_x = CORNER_ROTATE_OVERLAP_PX.min(w * 0.25);
+    let overlap_y = CORNER_ROTATE_OVERLAP_PX.min(h * 0.25);
+    let corners = [
+        (RotateCorner::Nw, 0.0, 0.0, -1.0, -1.0),
+        (RotateCorner::Ne, w, 0.0, 1.0, -1.0),
+        (RotateCorner::Se, w, h, 1.0, 1.0),
+        (RotateCorner::Sw, 0.0, h, -1.0, 1.0),
+    ];
+    let mut best: Option<(f64, RotateCorner)> = None;
+    for (corner, cx, cy, out_x, out_y) in corners {
+        let ox = (local.x - cx) * out_x;
+        let oy = (local.y - cy) * out_y;
+        let in_outer_box = (ox > 0.0 || oy > 0.0)
+            && ox >= -overlap_x
+            && ox <= CORNER_ROTATE_OUTER_PX
+            && oy >= -overlap_y
+            && oy <= CORNER_ROTATE_OUTER_PX;
+        if in_outer_box {
+            let d2 = ox * ox + oy * oy;
+            if best.is_none_or(|(bd2, _)| d2 < bd2) {
+                best = Some((d2, corner));
+            }
+        }
+    }
+    best.map(|(_, corner)| corner)
 }
 
 fn hit_edge_handle_local(local: Vec2, w: f64, h: f64) -> Option<ResizeHandle> {

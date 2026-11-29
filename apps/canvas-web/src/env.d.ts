@@ -23,6 +23,7 @@ declare module "$canvas-wasm" {
     free(): void;
     setToolMode(mode: string): void;
     toolMode(): string;
+    setPrimaryInputCoarse(coarse: boolean): void;
     toggleEraser(): string;
     togglePreviousTool(): string;
     selectPenPreset(index: number): void;

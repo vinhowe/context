@@ -184,17 +184,6 @@ struct SelectionOverlayView: View {
           .rotationEffect(.radians(sb.rotation_rad), anchor: .center)
           .offset(x: sb.x, y: sb.y)
 
-        if let nw = overlay.handles.first(where: { $0.kind == "nw" }),
-          let ne = overlay.handles.first(where: { $0.kind == "ne" }),
-          let rot = overlay.rotate_handle
-        {
-          Path { p in
-            p.move(to: CGPoint(x: (nw.x + ne.x) * 0.5, y: (nw.y + ne.y) * 0.5))
-            p.addLine(to: CGPoint(x: rot.x, y: rot.y))
-          }
-          .stroke(Color.primary.opacity(0.6), lineWidth: 1)
-        }
-
         ForEach(overlay.handles) { h in
           RoundedRectangle(cornerRadius: 2.5, style: .continuous)
             .fill(CanvasSurfaceColors.cardSurface)
@@ -210,14 +199,14 @@ struct SelectionOverlayView: View {
         if let rot = overlay.rotate_handle {
           ZStack {
             Circle()
-              .fill(Color(uiColor: .systemBackground))
-              .overlay(Circle().strokeBorder(Color.primary, lineWidth: 1.5))
-              .shadow(color: .black.opacity(0.14), radius: 3, y: 1)
+              .fill(CanvasSurfaceColors.cardSurface)
+              .overlay(Circle().strokeBorder(Color.primary.opacity(0.24), lineWidth: 1))
+              .shadow(color: .black.opacity(0.14), radius: 4, y: 1.5)
             Image(systemName: "arrow.clockwise")
-              .font(.system(size: 10, weight: .semibold))
+              .font(.system(size: 13, weight: .semibold))
               .foregroundStyle(Color.primary)
           }
-          .frame(width: 22, height: 22)
+          .frame(width: 30, height: 30)
           .position(x: rot.x, y: rot.y)
         }
       }

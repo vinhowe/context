@@ -13,7 +13,10 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   private static let touchLongPressDelayNs: UInt64 = 550_000_000
   private static let touchLongPressMoveSlopPt: Double = 10.0
   private static let transformHandleHitRadiusPt: Double = 20.0
+  private static let rotateHandleHitRadiusPt: Double = 24.0
   private static let selectionCornerInnerHitPt: Double = 12.0
+  private static let selectionCornerRotateOuterPt: Double = 28.0
+  private static let selectionCornerRotateOverlapPt: Double = 8.0
   private static let selectionEdgeOuterHitPt: Double = 14.0
   private static let selectionEdgeInnerHitPt: Double = 6.0
   private static let scrollWheelZoomGain: Double = 0.0045
@@ -290,7 +293,9 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     let px = Double(pt.x)
     let py = Double(pt.y)
     let radius = Self.transformHandleHitRadiusPt
-    if let rot = overlay.rotate_handle, hypot(px - rot.x, py - rot.y) <= radius {
+    if let rot = overlay.rotate_handle,
+      hypot(px - rot.x, py - rot.y) <= Self.rotateHandleHitRadiusPt
+    {
       return true
     }
     if let conn = overlay.connector_handles {
@@ -328,10 +333,20 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       (sb.width, sb.height, -1, -1),
       (0, sb.height, 1, -1),
     ]
+    let rotateOverlapX = min(Self.selectionCornerRotateOverlapPt, sb.width * 0.25)
+    let rotateOverlapY = min(Self.selectionCornerRotateOverlapPt, sb.height * 0.25)
     for (cx0, cy0, sx, sy) in corners {
       let cdx = lx - cx0
       let cdy = ly - cy0
       if hypot(cdx, cdy) <= radius && cdx * sx <= cornerInnerX && cdy * sy <= cornerInnerY {
+        return true
+      }
+      let ox = cdx * -sx
+      let oy = cdy * -sy
+      if (ox > 0 || oy > 0)
+        && ox >= -rotateOverlapX && ox <= Self.selectionCornerRotateOuterPt
+        && oy >= -rotateOverlapY && oy <= Self.selectionCornerRotateOuterPt
+      {
         return true
       }
     }

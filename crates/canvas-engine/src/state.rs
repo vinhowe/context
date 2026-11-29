@@ -3,6 +3,19 @@ use canvas_schema::{ConnectorEndpoint, EraserMode, InkPointDelta, Node, NodeId};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Primary pointing modality reported by the host platform (e.g. CSS `pointer: coarse`,
+/// iPadOS/iOS vs macOS/Mac Catalyst). Drives touch-specific selection affordances such as the
+/// floating bottom rotate button while keeping outer-corner rotate zones available everywhere.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InputModality {
+    /// Fine pointer (mouse/trackpad) is primary: outer-corner rotate zones only.
+    #[default]
+    Fine,
+    /// Coarse pointer (touch) is primary: show the unlined floating bottom rotate button.
+    Coarse,
+}
+
 /// Active high-level tool selected in the toolbar.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -142,6 +155,7 @@ pub struct RotatingState {
     pub pivot_world: Vec2,
     pub start_angle: f64,
     pub delta_rad: f64,
+    pub cursor_base_rad: Option<f64>,
     pub originals: BTreeMap<NodeId, Node>,
 }
 
