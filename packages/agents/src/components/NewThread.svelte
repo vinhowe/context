@@ -38,6 +38,7 @@
     type WorkspaceMode,
   } from "../lib/worktreeForm";
   import Composer from "./Composer.svelte";
+  import MainTopbar from "./MainTopbar.svelte";
   import NewThreadRows from "./NewThreadRows.svelte";
   import Text from "./Text.svelte";
 
@@ -288,9 +289,9 @@
   }
 </script>
 
-<header class="drag-region flex h-(--topbar-height) shrink-0 items-center gap-2.5 border-b px-4">
-  <h1 class="text-xs font-semibold"><Text text={copy("agents.region.form")} /></h1>
-</header>
+<MainTopbar class="gap-2.5">
+  <h1 class="truncate text-xs font-semibold"><Text text={copy("agents.region.form")} /></h1>
+</MainTopbar>
 <div
   class="flex min-h-0 flex-1 flex-col justify-end overflow-y-auto"
   role="group"

@@ -2,12 +2,14 @@
 //! Exposes direct numeric hot-path methods and zero-copy linear-memory buffer pointers,
 //! with outer-boundary `catch_unwind` containment.
 
-use canvas_engine::{ActionId, CanvasEngine, InkOcrResult, KeyPress, ToolMode, WidgetCreateSpec};
+use canvas_engine::{
+    ActionId, CanvasEngine, InkOcrResult, InputModality, KeyPress, ToolMode, WidgetCreateSpec,
+};
 use canvas_layout::{BuiltInMathLayouter, MathLayouter};
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{
-    AgentTurnId, BoardId, ClientId, Command, EraserMode, InputEvent, NodeId, StylusSample,
-    SyncServerMsg, TextAlign, TextFont,
+    AgentTurnId, BoardId, ClientId, ClientKind, Command, ConnectorCap, EraserMode, InputEvent,
+    NodeId, StylusSample, SyncServerMsg, TextAlign, TextFont,
 };
 use canvas_sync::Utf16Splice;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -39,6 +41,7 @@ impl WasmCanvas {
             "eraser" => ToolMode::Eraser,
             "hand" => ToolMode::Hand,
             "text" => ToolMode::Text,
+            "card" => ToolMode::Card,
             "lasso" => ToolMode::Lasso,
             "section" => ToolMode::Section,
             "connector" => ToolMode::Connector,
@@ -51,6 +54,15 @@ impl WasmCanvas {
     #[must_use]
     pub fn tool_mode(&self) -> String {
         self.engine.tool_mode.as_str().to_owned()
+    }
+
+    #[wasm_bindgen(js_name = setPrimaryInputCoarse)]
+    pub fn set_primary_input_coarse(&mut self, coarse: bool) {
+        self.engine.set_input_modality(if coarse {
+            InputModality::Coarse
+        } else {
+            InputModality::Fine
+        });
     }
 
     #[wasm_bindgen(js_name = toggleEraser)]
@@ -427,9 +439,12 @@ impl WasmCanvas {
     }
 
     #[wasm_bindgen(js_name = setClientIdentity)]
-    pub fn set_client_identity(&mut self, client_id: &str, display_name: &str) {
-        self.engine
-            .set_client_identity(ClientId(client_id.to_owned()), display_name.to_owned());
+    pub fn set_client_identity(&mut self, client_id: &str, display_name: &str, client_kind: &str) {
+        self.engine.set_client_identity(
+            ClientId(client_id.to_owned()),
+            display_name.to_owned(),
+            ClientKind::parse(client_kind),
+        );
     }
 
     #[wasm_bindgen(js_name = syncConnected)]
@@ -477,7 +492,7 @@ impl WasmCanvas {
         self.engine.queue_presence_screen(pos);
     }
 
-    /// Advance remote cursor springs and smooth wet-ink playout (`bit 1 = cursors`, `bit 2 = wet ink`).
+    /// Advance remote cursor & ephemeral scene springs (`bit 1 = cursors_moved`, `bit 2 = scene_moved`).
     #[wasm_bindgen(js_name = stepPresence)]
     pub fn step_presence(&mut self, dt_secs: f64) -> u8 {
         self.engine.step_presence(dt_secs).to_bits()
@@ -649,11 +664,6 @@ impl WasmCanvas {
         self.engine.adjust_selection_font_size(delta_px);
     }
 
-    #[wasm_bindgen(js_name = toggleSelectionChrome)]
-    pub fn toggle_selection_chrome(&mut self) {
-        self.engine.toggle_selection_chrome();
-    }
-
     #[wasm_bindgen(js_name = setSelectionInkColor)]
     pub fn set_selection_ink_color(&mut self, l: f32, c: f32, h: f32) {
         self.engine
@@ -707,6 +717,16 @@ impl WasmCanvas {
     #[wasm_bindgen(js_name = adjustSelectionConnectorWidth)]
     pub fn adjust_selection_connector_width(&mut self, delta: f32) {
         self.engine.adjust_selection_connector_width(delta);
+    }
+
+    #[wasm_bindgen(js_name = setSelectionConnectorCaps)]
+    pub fn set_selection_connector_caps(&mut self, start_cap: &str, end_cap: &str) {
+        let parse_cap = |raw: &str| match raw {
+            "arrow" => ConnectorCap::Arrow,
+            _ => ConnectorCap::None,
+        };
+        self.engine
+            .set_selection_connector_caps(parse_cap(start_cap), parse_cap(end_cap));
     }
 
     #[wasm_bindgen(js_name = cycleSelectionConnectorCaps)]
@@ -813,9 +833,9 @@ impl WasmCanvas {
     }
 
     #[wasm_bindgen(js_name = pointerHoverUnified)]
-    pub fn pointer_hover_unified(&mut self, screen_x: f64, screen_y: f64) {
+    pub fn pointer_hover_unified(&mut self, screen_x: f64, screen_y: f64, mods: u8) {
         self.engine
-            .pointer_hover_unified(Vec2::new(screen_x, screen_y));
+            .pointer_hover_unified_mods(Vec2::new(screen_x, screen_y), mods);
     }
 
     /// Return all visible AI widgets projected into screen coordinates as JSON.

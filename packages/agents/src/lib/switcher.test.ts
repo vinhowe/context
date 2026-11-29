@@ -173,7 +173,7 @@ describe("switcher catalog", () => {
       ["i-verify", "verify"],
       ["i-wip", "active"],
       ["i-open", "ready"],
-      ["i-blocked", "all"],
+      ["i-blocked", "blocked"],
       ["i-later", "later"],
       ["i-closed", "all"],
     ]);

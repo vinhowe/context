@@ -20,7 +20,7 @@ enum ReviewSyncState: Equatable, Sendable {
   }
 }
 
-/// Offline-first SwiftUI store synced with `note-hub` (`/issues/ops` and `/issues/assets/<sha>.<ext>`).
+/// Offline-first SwiftUI store synced with `context-hub` (`/issues/ops` and `/issues/assets/<sha>.<ext>`).
 /// Keeps local `ops.jsonl` + content-addressed images in Application Support so capture works offline.
 @MainActor
 @Observable
@@ -31,9 +31,28 @@ final class ReviewStore {
   var reviewMode: Bool = false
   var isSheetOpen: Bool = false
   var isCapturingRegion: Bool = false
-  var autoAttachPendingShot: Bool = false
+  var startRegionCaptureInVideoMode: Bool = false
   var selectedCopyId: String?
-  var pendingScreenshot: Data?
+
+  // Persistent issue draft state (survives sheet dismiss/reopen across multi-shot captures).
+  var draftTitle: String = ""
+  var draftIntent: FeedbackIntent = .change
+  var draftLater: Bool = false
+  var draftCreateMore: Bool = false
+  var draftQueuedCount: Int = 0
+  var pendingAttachments: [PendingReviewAttachment] = []
+  var activeAttachmentId: UUID?
+
+  // Active region/video capture session context.
+  var captureTarget: CaptureSessionTarget = .fresh
+  var regionBackdropPNG: Data?
+  var preSheetSnapshotPNG: Data?
+
+  let videoRecorder = AreaVideoRecorder()
+
+  var isRecordingVideo: Bool {
+    videoRecorder.isRecording
+  }
 
   private(set) var issues: [ProjectedIssue] = []
   private(set) var catalog: [String: CopyEntry] = [:]
@@ -56,6 +75,7 @@ final class ReviewStore {
   @ObservationIgnored private var unsentAssets: [String] = []
   @ObservationIgnored private var cursor: Int = 0
   @ObservationIgnored private var syncing: Bool = false
+  @ObservationIgnored var deferredCaptureTask: Task<Void, Never>?
 
   private let deviceName: String = UIDevice.current.name.lowercased().replacingOccurrences(of: " ", with: "-")
   private let actorName: String = "vin"
@@ -94,7 +114,7 @@ final class ReviewStore {
 
   var canvasCopyIds: [String] {
     catalog.keys
-      .filter { !$0.hasPrefix("sidebar.") && !$0.hasPrefix("lite.") && !$0.hasPrefix("agents.") }
+      .filter { !$0.hasPrefix("sidebar.") && !$0.hasPrefix("agents.") }
       .sorted { a, b in
         let da = (catalog[a]?.status ?? .draft) == .draft
         let db = (catalog[b]?.status ?? .draft) == .draft
@@ -131,16 +151,14 @@ final class ReviewStore {
     intent: FeedbackIntent,
     later: Bool,
     copyId: String? = nil,
-    imageData: Data? = nil,
-    imageExt: String = "png",
+    attachments encoded: [EncodedReviewAttachment] = [],
     viewport: CGSize? = nil
   ) {
     let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
     let cleanTitle = trimmed.isEmpty ? "\(intent.rawValue) this control" : trimmed
-    var attachments: [IssueAttachment]?
-    if let data = imageData, !data.isEmpty {
-      let att = storeLocalAsset(data: data, ext: imageExt)
-      attachments = [att]
+    let storedAttachments: [IssueAttachment] = encoded.compactMap { item in
+      guard !item.data.isEmpty else { return nil }
+      return storeLocalAsset(data: item.data, ext: item.ext)
     }
     let vp = viewport.map { IssueViewport(w: Int($0.width.rounded()), h: Int($0.height.rounded())) }
     let ctx = IssueContext(
@@ -162,7 +180,7 @@ final class ReviewStore {
     op.app = "canvas-ipad"
     op.tags = [intent.rawValue]
     op.context = ctx
-    op.attachments = attachments
+    op.attachments = storedAttachments.isEmpty ? nil : storedAttachments
 
     appendOps([op])
     Task { await sync() }
@@ -204,11 +222,6 @@ final class ReviewStore {
     Task { await sync() }
   }
 
-  func startRegionCapture() {
-    pendingScreenshot = captureKeyWindowPNG()
-    isCapturingRegion = true
-  }
-
   func captureKeyWindowPNG() -> Data? {
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
     guard let window = scenes.first(where: { $0.activationState == .foregroundActive })?.keyWindow
@@ -221,7 +234,7 @@ final class ReviewStore {
     return image.pngData()
   }
 
-  // MARK: - Sync with note-hub (/issues/ops & /issues/assets)
+  // MARK: - Sync with context-hub (/issues/ops & /issues/assets)
 
   func sync() async {
     let trimmedBase = hubURL.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
@@ -285,7 +298,7 @@ final class ReviewStore {
       var putReq = URLRequest(url: url)
       putReq.httpMethod = "PUT"
       putReq.httpBody = bytes
-      putReq.timeoutInterval = 20
+      putReq.timeoutInterval = 60
       let (_, putResp) = try await URLSession.shared.data(for: putReq)
       let code = (putResp as? HTTPURLResponse)?.statusCode ?? 500
       if code != 200 && code != 201 {

@@ -3,7 +3,7 @@ import type { Issue, IssueStatus } from "@context/issues/core";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 
 import { fuzzyMatch } from "../keys/fuzzy";
-import { isIssueBlocked, tabForIssue, type IssueTab } from "./issues-helpers";
+import { isIssueBlocked, issueStatusLabel, tabForIssue, type IssueTab } from "./issues-helpers";
 import type { Machine } from "./machines";
 import type { Route } from "./route.svelte";
 import type { ShellView, ThreadShell } from "./t3";
@@ -157,10 +157,6 @@ export function buildIssueTargets(byId: ReadonlyMap<string, Issue>): IssueTarget
   );
 }
 
-export function issueStatusLabel(status: IssueStatus): string {
-  return status === "in_progress" ? "active" : status;
-}
-
 export function issueStatusTone(status: IssueStatus): string {
   if (status === "verify") return "bg-amber-500/15 text-amber-600 dark:text-amber-400";
   if (status === "in_progress") return "bg-sky-500/15 text-sky-600 dark:text-sky-400";
@@ -231,7 +227,14 @@ function browseQuickItems(input: QuickRankInput): RankedQuickItem[] {
 
 function searchMetadata(item: QuickItem): string {
   if (item.kind === "issue") {
-    return [item.issueId, item.title, item.status, issueStatusLabel(item.status), item.app ?? ""].join(" ");
+    return [
+      item.issueId,
+      item.title,
+      item.status,
+      issueStatusLabel(item.status),
+      item.blocked ? "blocked" : "",
+      item.app ?? "",
+    ].join(" ");
   }
   if (item.kind === "thread") {
     return [item.title, item.projectTitle, item.machineLabel ?? "", item.status].join(" ");

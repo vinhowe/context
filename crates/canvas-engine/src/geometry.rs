@@ -5,8 +5,11 @@
 //! here so Card, Loose Text, Ink, Group, Section, and Connector never diverge.
 
 use crate::connector::{connector_bounds, connector_near_point, route_connector};
+use canvas_layout::CardLayout;
 use canvas_math::{Camera, Rect, Vec2};
-use canvas_schema::{ConnectorEndpoint, InkStroke, Node, NodeId, NodeKind, TextSizing};
+use canvas_schema::{
+    CardChrome, CardStyle, ConnectorEndpoint, InkStroke, Node, NodeId, NodeKind, TextSizing,
+};
 use canvas_sync::{BoardDoc, TextCrdt};
 use std::collections::BTreeSet;
 
@@ -103,6 +106,16 @@ pub fn is_descendant_or_self(doc: &BoardDoc, candidate: &NodeId, ancestor: &Node
     false
 }
 
+/// Return the direct parent `NodeId` if `id` is directly owned by a `NodeKind::Group`.
+#[must_use]
+pub fn direct_group_parent(doc: &BoardDoc, id: &NodeId) -> Option<NodeId> {
+    let parent_id = doc.nodes.get(id)?.parent.as_ref()?;
+    doc.nodes
+        .get(parent_id)
+        .is_some_and(|p| matches!(p.kind, NodeKind::Group))
+        .then(|| parent_id.clone())
+}
+
 /// Walk up `NodeKind::Group` parents until hitting `entered_group` or a non-Group parent (e.g. Section / root).
 #[must_use]
 pub fn selectable_unit_for(doc: &BoardDoc, id: &NodeId, entered_group: Option<&NodeId>) -> NodeId {
@@ -124,6 +137,31 @@ pub fn selectable_unit_for(doc: &BoardDoc, id: &NodeId, entered_group: Option<&N
         current = parent_id.clone();
     }
     current
+}
+
+/// Canonical effective `(width, height)` for a Card or Loose Text node given its stored `bounds`
+/// and Rust-computed `layout`. Loose text hugs its layout tightly; framed cards preserve manual
+/// height/width while expanding to fit content.
+#[must_use]
+pub fn effective_card_size(bounds: Rect, style: CardStyle, layout: &CardLayout) -> (f64, f64) {
+    match style.sizing {
+        TextSizing::Fixed => (bounds.width, bounds.height),
+        TextSizing::AutoWidth => {
+            let h = match style.chrome {
+                CardChrome::Loose => layout.size_height,
+                CardChrome::Card => bounds.height.max(layout.size_height),
+            };
+            (layout.size_width, h)
+        }
+        TextSizing::AutoHeight => {
+            let w = bounds.width.max(layout.size_width);
+            let h = match style.chrome {
+                CardChrome::Loose => layout.size_height,
+                CardChrome::Card => bounds.height.max(layout.size_height),
+            };
+            (w, h)
+        }
+    }
 }
 
 /// Effective visual world bounds of `node` (Card auto-layout, Group dynamic descendant union, Connector route AABB).
@@ -150,12 +188,8 @@ fn effective_node_bounds_depth(
             }
             let body = text.get_text(text_key);
             let layout = canvas_layout::layout_card_styled(&body, node.bounds.width, style);
-            Rect::new(
-                node.bounds.x,
-                node.bounds.y,
-                node.bounds.width.max(layout.size_width),
-                node.bounds.height.max(layout.size_height),
-            )
+            let (w, h) = effective_card_size(node.bounds, *style, &layout);
+            Rect::new(node.bounds.x, node.bounds.y, w, h)
         }
         NodeKind::Group => {
             let children: Vec<&Node> = doc
@@ -299,29 +333,10 @@ pub fn point_near_rect_border(bounds: Rect, world: Vec2, band: f64) -> bool {
     !in_strict_inner
 }
 
-/// Hit-test top-most selectable node under `world`:
-/// 1) Section title pills, 2) Content nodes (resolved to outer `Group` unless drilled in),
+/// Hit-test the top-most directly selectable target under `world` bypassing all `NodeKind::Group` wrappers:
+/// 1) Section title pills, 2) Content nodes (Cards, Ink, Connectors, Media, Widgets),
 /// 3) Section border edges, or Section interior only when the Section is empty (Figma rule so
 ///    dragging empty space inside a populated Section starts a marquee selection).
-#[derive(Clone, Copy)]
-enum HitMode<'a> {
-    Scoped(Option<&'a NodeId>),
-    Deep,
-}
-
-#[must_use]
-pub fn hit_test_node(
-    doc: &BoardDoc,
-    text: &impl TextCrdt,
-    world: Vec2,
-    zoom: f64,
-    entered_group: Option<&NodeId>,
-) -> Option<NodeId> {
-    hit_test_node_impl(doc, text, world, zoom, HitMode::Scoped(entered_group))
-}
-
-/// Hit-test the exact leaf node under `world` ignoring group aggregation (`⌘/Ctrl+Click` deep-select),
-/// while still keeping populated Section interiors marquee-able.
 #[must_use]
 pub fn hit_test_deep_node(
     doc: &BoardDoc,
@@ -329,33 +344,16 @@ pub fn hit_test_deep_node(
     world: Vec2,
     zoom: f64,
 ) -> Option<NodeId> {
-    hit_test_node_impl(doc, text, world, zoom, HitMode::Deep)
-}
-
-fn hit_test_node_impl(
-    doc: &BoardDoc,
-    text: &impl TextCrdt,
-    world: Vec2,
-    zoom: f64,
-    mode: HitMode<'_>,
-) -> Option<NodeId> {
     let tol = 7.0 / Camera::clamped_zoom(zoom);
     let mut nodes: Vec<&Node> = doc.nodes.values().collect();
     nodes.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
-
-    let resolve_hit = |id: &NodeId| -> NodeId {
-        match mode {
-            HitMode::Deep => id.clone(),
-            HitMode::Scoped(entered_group) => selectable_unit_for(doc, id, entered_group),
-        }
-    };
 
     // 1. Section headers take priority so users can always grab/rename a Section cleanly.
     for node in nodes.iter().rev() {
         if matches!(node.kind, NodeKind::Section { .. })
             && section_header_rect(node).contains_point(world)
         {
-            return Some(resolve_hit(&node.id));
+            return Some(node.id.clone());
         }
     }
 
@@ -365,7 +363,7 @@ fn hit_test_node_impl(
             continue;
         }
         if node_contains_world(doc, node, text, world, tol) {
-            return Some(resolve_hit(&node.id));
+            return Some(node.id.clone());
         }
     }
 
@@ -376,10 +374,26 @@ fn hit_test_node_impl(
             && (point_near_rect_border(node.bounds, world, border_band)
                 || (!section_has_children(doc, &node.id) && node.bounds.contains_point(world)))
         {
-            return Some(resolve_hit(&node.id));
+            return Some(node.id.clone());
         }
     }
     None
+}
+
+/// Hit-test top-most selectable node under `world`:
+/// 1) Section title pills, 2) Content nodes (resolved to outer `Group` unless drilled in),
+/// 3) Section border edges, or Section interior only when the Section is empty (Figma rule so
+///    dragging empty space inside a populated Section starts a marquee selection).
+#[must_use]
+pub fn hit_test_node(
+    doc: &BoardDoc,
+    text: &impl TextCrdt,
+    world: Vec2,
+    zoom: f64,
+    entered_group: Option<&NodeId>,
+) -> Option<NodeId> {
+    hit_test_deep_node(doc, text, world, zoom)
+        .map(|id| selectable_unit_for(doc, &id, entered_group))
 }
 
 /// Hit-test the exact leaf node under `world` ignoring group aggregation (used for double-click drill-in / card edit).

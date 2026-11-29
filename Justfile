@@ -39,12 +39,6 @@ test:
     pnpm test
 
 # Dev loops
-dev-server:
-    pnpm server
-
-dev-overlay:
-    pnpm overlay
-
 dev-canvas-web:
     pnpm --filter @context/canvas-web dev
 
@@ -79,9 +73,6 @@ canvas-dev-use target="status" *flags="":
 
 canvas-dev-status:
     bash scripts/canvas-dev-use.sh status
-
-redeploy-overlay:
-    bash scripts/redeploy.sh
 
 redeploy-sidebar:
     bash scripts/redeploy-sidebar.sh

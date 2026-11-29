@@ -12,7 +12,9 @@
     "./vite": "./src/vite.ts"
   },
   "scripts": {
-    "typecheck": "svelte-check --tsconfig ./tsconfig.json"
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "node --test src/*.test.ts",
+    "test:all": "node --test src/*.test.ts"
   },
   "dependencies": {
     "@context/issues": "workspace:*"
@@ -22,10 +24,10 @@
     "vite": ">=5.0.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
-    "svelte": "^5.59.2",
-    "svelte-check": "^4.7.8",
-    "typescript": "^6.0.3",
-    "vite": "^8.4.0"
+    "@types/node": "catalog:",
+    "svelte": "catalog:",
+    "svelte-check": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
   }
 }

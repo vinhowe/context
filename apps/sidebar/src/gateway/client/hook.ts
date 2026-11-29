@@ -1,8 +1,7 @@
 // The thread hook for Claude Code: every message you send is time in a thread (UserPromptSubmit:
 // answer.ts says how). Run on any other event (a machine set up when Claude waiting on you was
-// said too: dropped 2026-10-21), it does nothing. Run by Node as TypeScript: `node
-// --experimental-strip-types hook.ts`, the hook's input as JSON on stdin, the answer as JSON on
-// stdout (nothing: let it through).
+// said too: dropped 2026-10-21), it does nothing. Run by Node as TypeScript: `node hook.ts`,
+// the hook's input as JSON on stdin, the answer as JSON on stdout (nothing: let it through).
 import { answer } from "./answer.ts";
 import { isRecord } from "./common.ts";
 

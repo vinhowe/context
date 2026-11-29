@@ -25,14 +25,14 @@ final class BoardSessionController {
   var emptyOfflineNotice: String?
   var isRecovering = false
 
-  init(api: WorkspaceAPIClient = WorkspaceAPIClient()) {
+  init(api: WorkspaceAPIClient = WorkspaceAPIClient(), autoStartSync: Bool = true) {
     self.api = api
     let saved = UserDefaults.standard.string(forKey: Self.activeBoardDefaultsKey)?
       .trimmingCharacters(in: .whitespacesAndNewlines)
     let initialId = (saved?.isEmpty == false ? saved! : "home")
     self.activeBoardId = initialId
 
-    let initialBridge = CanvasEngineBridge(boardId: initialId, autoStartSync: true)
+    let initialBridge = CanvasEngineBridge(boardId: initialId, autoStartSync: autoStartSync)
     self.bridge = initialBridge
     initialBridge.onBoardDeleted = { [weak self] deletedId in
       self?.handleDeletedBoard(deletedId)

@@ -10,6 +10,7 @@
   import { cn } from "../lib/utils";
   import { groupVerifyIssues, verifyTabTooltip } from "../lib/verify-groups";
   import AppIcon from "./AppIcon.svelte";
+  import MainTopbar from "./MainTopbar.svelte";
 
   const {
     tab,
@@ -30,10 +31,16 @@
   } = $props();
 
   const verifyTooltip = $derived(verifyTabTooltip(groupVerifyIssues(issuesStore.verify, issuesStore.verifyStatuses)));
+  const appFilterTooltip = "Filter by app ({ / } to switch)";
+  const appFilterKeys = ["{", "}"] as const;
 </script>
 
-<header class="drag-region flex h-(--topbar-height) shrink-0 items-center justify-between gap-2 border-b px-4">
-  <div data-no-drag class="flex min-w-0 items-center gap-1 overflow-x-auto">
+<MainTopbar
+  class="justify-between"
+  leadingPadding="pl-[calc(var(--issues-px)-0.5rem)]"
+  trailingPadding="pr-(--issues-px)"
+>
+  <div data-no-drag class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
     {#each ISSUE_TABS as item (item)}
       {@const count = issuesStore.countForTab(item)}
       <button
@@ -64,34 +71,19 @@
     {/each}
   </div>
   <div data-no-drag class="flex shrink-0 items-center gap-2">
-    <span
-      class="flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground"
-      title={`Issues stream: ${issuesStore.connection}`}
-    >
-      <span
-        class={cn(
-          "size-1.5 rounded-full",
-          issuesStore.connection === "live"
-            ? "bg-emerald-500"
-            : issuesStore.connection === "offline"
-              ? "bg-amber-500"
-              : "animate-pulse bg-muted-foreground",
-        )}
-      ></span>
-      {#if issuesStore.connection !== "live"}{issuesStore.connection}{/if}
-    </span>
     <Button variant="outline" size="sm" tabindex={-1} onclick={onNew}>
-      <Plus /> New <Kbd>n</Kbd>
+      <Plus /> New <Kbd class="hidden @[32rem]:inline-flex">n</Kbd>
     </Button>
   </div>
-</header>
+</MainTopbar>
 
 {#if tab !== "copy"}
   <div
     role="toolbar"
     aria-label="Filter by sub-service"
+    title={appFilterTooltip}
     data-app-filter-bar="true"
-    class="flex shrink-0 items-center gap-1 overflow-x-auto border-b bg-muted/20 px-4 py-1"
+    class="flex shrink-0 flex-wrap items-center gap-1 border-b bg-muted/20 py-1 pr-(--issues-px) pl-[calc(var(--issues-px)-0.5rem)]"
   >
     <button
       type="button"
@@ -145,5 +137,11 @@
         </span>
       </button>
     {/each}
+    <span
+      class="ml-auto hidden items-center gap-1 text-[0.625rem] text-muted-foreground @[28rem]:inline-flex"
+      title={appFilterTooltip}
+    >
+      {#each appFilterKeys as key (key)}<Kbd>{key}</Kbd>{/each}
+    </span>
   </div>
 {/if}

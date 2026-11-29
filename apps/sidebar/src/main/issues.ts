@@ -1,6 +1,6 @@
 // Offline-first issue & copy-review store for Electron main (`photon`):
 // keeps a local @context/issues store in `place.data/issues/` and syncs ops + image attachments
-// to note-hub's `/issues/*` doorway whenever `hub` is configured and reachable.
+// to context-hub's `/issues/*` doorway whenever `hub` is configured and reachable.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -140,11 +140,21 @@ export class ReviewSync {
     return image.caption ? { sha, ext, caption: image.caption } : { sha, ext };
   }
 
+  private storeImages(input: ReviewPinCreate): IssueAttachment[] {
+    const raw = input.images && input.images.length > 0 ? input.images : input.image ? [input.image] : [];
+    const attachments: IssueAttachment[] = [];
+    for (const img of raw) {
+      const att = this.storeImage(img);
+      if (att) attachments.push(att);
+    }
+    return attachments;
+  }
+
   createPin(input: ReviewPinCreate): ReviewPin | null {
     const id = newIssueId();
     const intent = INTENTS.has(input.intent) ? input.intent : "note";
     const title = input.note.trim() || `${intent} this control`;
-    const attachment = this.storeImage(input.image);
+    const attachments = this.storeImages(input);
     const context = buildContext(input, this.buildCommit);
     const op: CreateIssueOp = {
       opId: newOpId(),
@@ -158,7 +168,7 @@ export class ReviewSync {
       ...(input.app ? { app: input.app } : {}),
       tags: [intent],
       ...(context ? { context } : {}),
-      ...(attachment ? { attachments: [attachment] } : {}),
+      ...(attachments.length > 0 ? { attachments } : {}),
     };
     this.store.append([op]);
     void this.sync();

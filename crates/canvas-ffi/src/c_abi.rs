@@ -1,8 +1,10 @@
-use canvas_engine::{ActionId, CanvasEngine, InkOcrResult, KeyPress, ToolMode, WidgetCreateSpec};
+use canvas_engine::{
+    ActionId, CanvasEngine, InkOcrResult, InputModality, KeyPress, ToolMode, WidgetCreateSpec,
+};
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{
-    BoardId, ClientId, EraserMode, InputEvent, NodeId, StylusSample, SyncServerMsg, TextAlign,
-    TextFont,
+    BoardId, ClientId, ClientKind, ConnectorCap, EraserMode, InputEvent, NodeId, StylusSample,
+    SyncServerMsg, TextAlign, TextFont,
 };
 use canvas_sync::Utf16Splice;
 use core::ffi::{CStr, c_char};
@@ -131,6 +133,17 @@ pub unsafe extern "C" fn canvas_destroy(handle: *mut CanvasHandle) {
 pub extern "C" fn canvas_set_tool_mode(handle: *mut CanvasHandle, mode: u8) {
     with_handle(handle, |eng| {
         eng.set_tool_mode(ToolMode::from_u8(mode));
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_set_primary_input_coarse(handle: *mut CanvasHandle, coarse: bool) {
+    with_handle(handle, |eng| {
+        eng.set_input_modality(if coarse {
+            InputModality::Coarse
+        } else {
+            InputModality::Fine
+        });
     });
 }
 
@@ -299,13 +312,19 @@ pub extern "C" fn canvas_create_card_centered(
             .camera
             .screen_to_world(Vec2::new(viewport_w * 0.5, viewport_h * 0.5));
         let bounds = Rect::new(
-            center.x - 120.0 + stagger,
-            center.y - 65.0 + stagger,
-            240.0,
-            130.0,
+            center.x - 150.0 + stagger,
+            center.y - 75.0 + stagger,
+            300.0,
+            150.0,
         );
-        eng.create_card(bounds, &format!("Card {}", count + 1))
-            .is_ok()
+        if let Ok(id) = eng.create_card(bounds, "") {
+            eng.selection.clear();
+            eng.selection.insert(id.clone());
+            let _ = eng.begin_editing_node(&id);
+            true
+        } else {
+            false
+        }
     })
 }
 
@@ -455,12 +474,13 @@ pub unsafe extern "C" fn canvas_free_string(ptr: *mut c_char) {
 /// Set the client identity used for globally unique node/op IDs and sync `Hello`.
 ///
 /// # Safety
-/// `client_id` and `display_name` must be null or valid NUL-terminated UTF-8 C strings.
+/// `client_id`, `display_name`, and `client_kind` must be null or valid NUL-terminated UTF-8 C strings.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn canvas_set_client_identity(
     handle: *mut CanvasHandle,
     client_id: *const c_char,
     display_name: *const c_char,
+    client_kind: *const c_char,
 ) {
     let cid = if client_id.is_null() {
         "ipad".to_owned()
@@ -476,8 +496,14 @@ pub unsafe extern "C" fn canvas_set_client_identity(
             .to_string_lossy()
             .into_owned()
     };
+    let kind = if client_kind.is_null() {
+        ClientKind::Ipad
+    } else {
+        let raw = unsafe { CStr::from_ptr(client_kind) }.to_string_lossy();
+        ClientKind::parse(&raw)
+    };
     with_handle(handle, |eng| {
-        eng.set_client_identity(ClientId(cid), name);
+        eng.set_client_identity(ClientId(cid), name, kind);
     });
 }
 
@@ -534,6 +560,7 @@ pub extern "C" fn canvas_queue_presence(
     with_handle(handle, |eng| eng.queue_presence_screen(pos));
 }
 
+/// Advance remote cursor & ephemeral scene springs (`bit 1 = cursors_moved`, `bit 2 = scene_moved`).
 #[unsafe(no_mangle)]
 pub extern "C" fn canvas_step_presence(handle: *mut CanvasHandle, dt_secs: f64) -> u8 {
     with_handle(handle, |eng| eng.step_presence(dt_secs).to_bits())
@@ -730,11 +757,6 @@ pub extern "C" fn canvas_adjust_selection_font_size(handle: *mut CanvasHandle, d
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn canvas_toggle_selection_chrome(handle: *mut CanvasHandle) {
-    with_handle(handle, CanvasEngine::toggle_selection_chrome);
-}
-
-#[unsafe(no_mangle)]
 pub extern "C" fn canvas_set_selection_ink_color(
     handle: *mut CanvasHandle,
     l: f32,
@@ -812,6 +834,34 @@ pub extern "C" fn canvas_set_selection_connector_color(
 #[unsafe(no_mangle)]
 pub extern "C" fn canvas_adjust_selection_connector_width(handle: *mut CanvasHandle, delta: f32) {
     with_handle(handle, |eng| eng.adjust_selection_connector_width(delta));
+}
+
+/// Set start and end connector arrowheads (`"none" | "arrow"`) uniformly across selected connectors.
+///
+/// # Safety
+/// `start_cap` and `end_cap` must be null or valid NUL-terminated UTF-8 C strings.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_set_selection_connector_caps(
+    handle: *mut CanvasHandle,
+    start_cap: *const c_char,
+    end_cap: *const c_char,
+) {
+    if start_cap.is_null() || end_cap.is_null() {
+        return;
+    }
+    let start_raw = unsafe { CStr::from_ptr(start_cap) }
+        .to_str()
+        .unwrap_or("none");
+    let end_raw = unsafe { CStr::from_ptr(end_cap) }
+        .to_str()
+        .unwrap_or("none");
+    let parse_cap = |raw: &str| match raw {
+        "arrow" => ConnectorCap::Arrow,
+        _ => ConnectorCap::None,
+    };
+    with_handle(handle, |eng| {
+        eng.set_selection_connector_caps(parse_cap(start_raw), parse_cap(end_raw));
+    });
 }
 
 #[unsafe(no_mangle)]
@@ -948,9 +998,10 @@ pub extern "C" fn canvas_pointer_hover_unified(
     handle: *mut CanvasHandle,
     screen_x: f64,
     screen_y: f64,
+    mods: u8,
 ) {
     with_handle(handle, |eng| {
-        eng.pointer_hover_unified(Vec2::new(screen_x, screen_y));
+        eng.pointer_hover_unified_mods(Vec2::new(screen_x, screen_y), mods);
     });
 }
 

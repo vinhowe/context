@@ -7,12 +7,38 @@ import {
   type Issue,
   type IssueAttachment,
   type IssueOp,
+  type IssueStatus,
 } from "@context/issues/core";
 
-import type { IssueAppId } from "./issueApps";
+import { issueAppOf, type IssueAppId } from "./issueApps";
+import { extractAssetRefs } from "./issueAttachments";
+import { extractIssueRefs } from "./issueRefs";
 
-export type IssueTab = "verify" | "ready" | "active" | "later" | "copy" | "all";
-export const ISSUE_TABS: readonly IssueTab[] = ["verify", "ready", "active", "later", "copy", "all"];
+export type IssueTab = "verify" | "ready" | "active" | "blocked" | "later" | "copy" | "all";
+export const ISSUE_TABS: readonly IssueTab[] = ["verify", "ready", "active", "blocked", "later", "copy", "all"];
+
+export function stepIssueTab(tab: IssueTab, delta: number): IssueTab {
+  const idx = ISSUE_TABS.indexOf(tab);
+  return ISSUE_TABS[(idx + delta + ISSUE_TABS.length) % ISSUE_TABS.length] ?? tab;
+}
+
+export function editPromptModeFor(issue: Issue): IssuePromptMode {
+  return { kind: "edit", issueId: issue.id, title: issue.title, body: issue.body ?? "", app: issueAppOf(issue) };
+}
+
+export function newPromptModeFor(
+  tab: IssueTab,
+  appFilter: IssueAppId | null,
+  selected: Issue | null,
+  defaultBlocked: boolean,
+): IssuePromptMode {
+  return {
+    kind: "new",
+    defaultLater: tab === "later",
+    ...(appFilter ? { defaultApp: appFilter } : {}),
+    ...(selected ? { blocker: { id: selected.id, title: selected.title }, defaultBlocked } : {}),
+  };
+}
 
 export type IssuePromptMode =
   | {
@@ -39,6 +65,7 @@ export interface IssuePromptSubmitPayload {
   readonly later: boolean;
   readonly blockedBy?: string[];
   readonly image?: PromptImage;
+  readonly attachments?: readonly IssueAttachment[];
   readonly keepOpen?: boolean;
 }
 
@@ -46,10 +73,25 @@ export const TAB_LABELS: Record<IssueTab, string> = {
   verify: "Verify",
   ready: "Ready",
   active: "Active",
+  blocked: "Blocked",
   later: "Later",
   copy: "Copy",
   all: "All",
 };
+
+const ISSUE_STATUS_LABELS: Record<IssueStatus, string> = {
+  open: "Open",
+  in_progress: "Active",
+  verify: "Verify",
+  later: "Later",
+  closed: "Closed",
+  dismissed: "Dismissed",
+};
+
+/** Canonical user-facing wording for an issue status across badges, rows, tooltips, and pickers. */
+export function issueStatusLabel(status: IssueStatus): string {
+  return ISSUE_STATUS_LABELS[status];
+}
 
 export function isIssueBlocked(
   issue: Pick<Issue, "blockedBy">,
@@ -61,11 +103,19 @@ export function isIssueBlocked(
   });
 }
 
+export function blockedIssues(byId: ReadonlyMap<string, Issue>): Issue[] {
+  const out: Issue[] = [];
+  for (const issue of byId.values()) {
+    if (issue.status === "open" && isIssueBlocked(issue, byId)) out.push(issue);
+  }
+  return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+}
+
 export function tabForStatus(status: Issue["status"], blocked = false): IssueTab {
   if (status === "verify") return "verify";
   if (status === "in_progress") return "active";
   if (status === "later") return "later";
-  if (status === "open" && !blocked) return "ready";
+  if (status === "open") return blocked ? "blocked" : "ready";
   return "all";
 }
 
@@ -178,7 +228,56 @@ export function parseStreamOps(raw: string): { ops: IssueOp[]; cursor: number } 
   }
 }
 
-export function formatIssueDraft(issue: Issue): { readonly text: string; readonly entryTitle: string } {
+function extraReferencedAssets(issue: Issue): IssueAttachment[] {
+  const owned = new Set(issue.attachments.map((a) => attachmentName(a).toLowerCase()));
+  const sources = [issue.body, issue.reopenNote, ...issue.notes.map((n) => n.text)].filter(
+    (s): s is string => typeof s === "string" && s.includes("asset:"),
+  );
+  const extra: IssueAttachment[] = [];
+  for (const src of sources) {
+    for (const ref of extractAssetRefs(src)) {
+      const key = attachmentName(ref).toLowerCase();
+      if (owned.has(key)) continue;
+      owned.add(key);
+      extra.push(ref);
+    }
+  }
+  return extra;
+}
+
+function formatAssetLines(issue: Issue): string[] {
+  const out: string[] = [];
+  if (issue.attachments.length > 0) {
+    out.push("", `Attachments: ${issue.attachments.map((a) => `.git/issues/assets/${attachmentName(a)}`).join(", ")}`);
+  }
+  const cited = extraReferencedAssets(issue);
+  if (cited.length > 0) {
+    out.push("", `Referenced assets: ${cited.map((a) => `.git/issues/assets/${attachmentName(a)}`).join(", ")}`);
+  }
+  return out;
+}
+
+function formatReferencedIssueLines(issue: Issue, byId?: ReadonlyMap<string, Pick<Issue, "id" | "title">>): string[] {
+  const sources = [issue.title, issue.body, issue.reopenNote, ...issue.notes.map((n) => n.text)].filter(
+    (s): s is string => typeof s === "string" && s.includes("#"),
+  );
+  const seen = new Set<string>([issue.id.toLowerCase()]);
+  const refs: string[] = [];
+  for (const src of sources) {
+    for (const id of extractIssueRefs(src)) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const found = byId?.get(id);
+      refs.push(found ? `${id} (${found.title})` : id);
+    }
+  }
+  return refs.length > 0 ? ["", `Referenced issues: ${refs.join(", ")}`] : [];
+}
+
+export function formatIssueDraft(
+  issue: Issue,
+  byId?: ReadonlyMap<string, Pick<Issue, "id" | "title">>,
+): { readonly text: string; readonly entryTitle: string } {
   const lines = [`Work on issue ${issue.id}: ${issue.title}`];
   if (issue.body) lines.push("", issue.body);
   const ctx = issue.context;
@@ -193,12 +292,8 @@ export function formatIssueDraft(issue: Issue): { readonly text: string; readonl
   ];
   const meta = metaPairs.filter((entry): entry is [string, string] => Boolean(entry[1])).map(([k, v]) => `${k}: ${v}`);
   if (meta.length > 0) lines.push("", ...meta);
-  if (issue.attachments.length > 0) {
-    lines.push(
-      "",
-      `Attachments: ${issue.attachments.map((a) => `.git/issues/assets/${attachmentName(a)}`).join(", ")}`,
-    );
-  }
+  lines.push(...formatAssetLines(issue));
+  lines.push(...formatReferencedIssueLines(issue, byId));
   lines.push(
     "",
     `Run \`pnpm issue claim ${issue.id}\` when starting. When finished, commit cleanly (never push), attach evidence (e.g. for UI fixes, snap an after screenshot with \`pnpm shot agents --hash ... --out /tmp/after.png\`), run \`pnpm issue done ${issue.id} --note "..." --commit <sha> --attach /tmp/after.png --caption "after"\`, and for desktop fixes (\`sidebar\`/\`agents\`/\`dev-review\`) run \`bash scripts/redeploy-sidebar.sh\` (without \`--now\`) to stage the update.`,

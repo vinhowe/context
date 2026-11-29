@@ -20,7 +20,7 @@ const KEY_ACTIONS: Readonly<Record<string, OverlayAction>> = {
   s: "region",
 };
 
-function isEditableTarget(target: EventTarget | null): boolean {
+export function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
   const tag = target.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;

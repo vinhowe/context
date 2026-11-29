@@ -58,6 +58,10 @@
 
   const p: Props = $props();
 
+  const showToolConfig = $derived(
+    !p.bootSession.readOnly && !p.isEditing && (p.toolMode === "ink" || p.toolMode === "eraser"),
+  );
+
   const showSelectionBar = $derived(
     !p.bootSession.readOnly &&
       (p.selectionOverlay.selected_ids.length > 0 ||
@@ -69,7 +73,6 @@
   class="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-20 flex flex-col gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] md:top-[max(1rem,env(safe-area-inset-top))] md:pl-[max(1rem,env(safe-area-inset-left))] md:pr-[max(1rem,env(safe-area-inset-right))]"
 >
   <CanvasToolbar
-    toolMode={p.toolMode}
     isApple={p.isApple}
     zoomPercent={p.hud.zoomPercent}
     canUndo={p.hud.canUndo}
@@ -84,7 +87,6 @@
     onOpenShare={() => p.onToggleShare(true)}
     onRunAction={p.onRunAction}
   />
-
   {#if p.boardDeletedNotice}
     <div class="pointer-events-auto flex justify-center">
       <div
@@ -104,41 +106,25 @@
       </div>
     </div>
   {/if}
-
-  {#if !p.bootSession.readOnly && (p.toolMode === "ink" || p.toolMode === "eraser")}
-    <div class="flex justify-center md:justify-end">
-      <ToolConfigBar
-        toolMode={p.toolMode}
-        prefs={p.toolPrefs}
-        onSelectPenPreset={p.prefsActions.selectPenPreset}
-        onSetPenPresetWidth={p.prefsActions.setPenPresetWidth}
-        onSelectEraserPreset={p.prefsActions.selectEraserPreset}
-        onSetEraserPresetRadius={p.prefsActions.setEraserPresetRadius}
-        onSetEraserMode={p.prefsActions.setEraserMode}
-        onSelectColor={p.prefsActions.selectColor}
-        onAddColorOklch={p.prefsActions.addColorOklch}
-      />
-    </div>
-  {/if}
 </header>
 
 <div
-  class="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-20 hidden md:block"
+  class="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex flex-col items-center gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:pl-[max(1rem,env(safe-area-inset-left))] md:pr-[max(1rem,env(safe-area-inset-right))]"
 >
-  <FloatingBar>
-    <Button
-      title="Reset zoom to 100%"
-      class="w-14 px-0 tabular-nums text-muted-foreground hover:text-foreground"
-      onclick={() => p.onRunAction("view.zoom_reset")}
-    >
-      <Copy id="toolbar.zoom_label" params={{ percent: p.hud.zoomPercent }} />
-    </Button>
-  </FloatingBar>
-</div>
+  {#if showToolConfig}
+    <ToolConfigBar
+      toolMode={p.toolMode}
+      prefs={p.toolPrefs}
+      onSelectPenPreset={p.prefsActions.selectPenPreset}
+      onSetPenPresetWidth={p.prefsActions.setPenPresetWidth}
+      onSelectEraserPreset={p.prefsActions.selectEraserPreset}
+      onSetEraserPresetRadius={p.prefsActions.setEraserPresetRadius}
+      onSetEraserMode={p.prefsActions.setEraserMode}
+      onSelectColor={p.prefsActions.selectColor}
+      onAddColorOklch={p.prefsActions.addColorOklch}
+    />
+  {/if}
 
-<div
-  class="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex flex-col items-center gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:pl-[max(6rem,calc(env(safe-area-inset-left)+5rem))] md:pr-[max(8rem,calc(env(safe-area-inset-right)+7rem))]"
->
   {#if showSelectionBar}
     <SelectionBar
       hasSelection={p.selectionOverlay.selected_ids.length > 0}
@@ -155,17 +141,16 @@
       onEditConnectorLabel={() => p.onRunAction("connector.edit_label")}
       onRunAction={p.onRunAction}
     />
-  {:else if p.hud.nodeCount === 0}
-    <div class="hidden max-w-full justify-center text-center text-xs text-muted-foreground md:flex">
-      <div class="inline-flex min-h-7 items-center rounded-full border border-border bg-surface/90 px-3 py-1">
-        <Copy id="empty.board_hint" />
-      </div>
-    </div>
   {/if}
 
-  {#if !p.bootSession.readOnly && !p.isEditing}
-    <FloatingBar data-mobile-tool-dock class="no-scrollbar max-w-full gap-0.5 overflow-x-auto touch-pan-x md:hidden">
-      <CanvasToolButtons toolMode={p.toolMode} compact onRunAction={p.onRunAction} />
+  {#if !p.bootSession.readOnly}
+    <FloatingBar
+      data-tool-dock
+      class="no-scrollbar max-w-full gap-0.5 overflow-x-auto touch-pan-x md:gap-1 md:overflow-visible {p.isEditing
+        ? 'hidden md:inline-flex'
+        : ''}"
+    >
+      <CanvasToolButtons toolMode={p.toolMode} onRunAction={p.onRunAction} />
     </FloatingBar>
   {/if}
 </div>

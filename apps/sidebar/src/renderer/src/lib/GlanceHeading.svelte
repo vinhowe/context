@@ -8,6 +8,7 @@
   import type { Section } from "./outline";
   import { toggleSection } from "./sectionkeys";
   import { tally } from "./tally";
+  import { bulletMark } from "./rowmark";
   import Bullet from "./Bullet.svelte";
   import LineMark from "./LineMark.svelte";
 
@@ -39,7 +40,7 @@
       toggleSection(heading);
     }}
   >
-    <Bullet plain folded={folded && said.count > 0} mark={selected ? (focused ? "focused" : "selected") : undefined} />
+    <Bullet plain folded={folded && said.count > 0} mark={bulletMark(selected, focused)} />
     <span class="min-w-0 flex-1 font-plain break-words">{said.name}</span>
   </button>
 </LineMark>

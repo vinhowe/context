@@ -7,6 +7,7 @@ mod hub;
 mod mcp;
 mod share;
 mod store;
+mod tailscale;
 mod ws;
 
 use axum::extract::State;
@@ -21,6 +22,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
 use store::{BoardListFilter, BoardStore};
+use tailscale::TailscaleResolver;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -47,6 +49,7 @@ pub struct AppState {
     pub store: Arc<BoardStore>,
     pub hub: BoardHub,
     pub http_client: reqwest::Client,
+    pub tailscale: TailscaleResolver,
 }
 
 #[derive(Debug, Serialize)]
@@ -239,6 +242,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         store,
         hub,
         http_client,
+        tailscale: TailscaleResolver::new(),
     });
     let owner_app = build_router(Arc::clone(&state));
     let owner_listener = tokio::net::TcpListener::bind(config.addr).await?;
@@ -249,18 +253,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         db_path.display()
     );
 
+    let owner_service = owner_app.into_make_service_with_connect_info::<SocketAddr>();
     if let Some(guest_addr) = config.guest_addr {
         let guest_app = build_guest_router(Arc::clone(&state));
         let guest_listener = tokio::net::TcpListener::bind(guest_addr).await?;
         println!("[canvas-server] guest_ws=http://{guest_addr} (fail-closed tunnel origin)");
         let (owner_res, guest_res) = tokio::join!(
-            axum::serve(owner_listener, owner_app),
+            axum::serve(owner_listener, owner_service),
             axum::serve(guest_listener, guest_app),
         );
         owner_res?;
         guest_res?;
     } else {
-        axum::serve(owner_listener, owner_app).await?;
+        axum::serve(owner_listener, owner_service).await?;
     }
     Ok(())
 }
@@ -488,6 +493,7 @@ mod tests {
             store: Arc::clone(&store),
             hub,
             http_client: reqwest::Client::new(),
+            tailscale: TailscaleResolver::with_config(PathBuf::from("/nonexistent.sock"), None),
         });
 
         let (status, Json(created)) = share::create_share_handler(
@@ -562,6 +568,7 @@ mod tests {
             store,
             hub,
             http_client: reqwest::Client::new(),
+            tailscale: TailscaleResolver::with_config(PathBuf::from("/nonexistent.sock"), None),
         });
 
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -629,6 +636,7 @@ mod tests {
             store,
             hub,
             http_client: reqwest::Client::new(),
+            tailscale: TailscaleResolver::with_config(PathBuf::from("/nonexistent.sock"), None),
         })
     }
 
@@ -636,7 +644,11 @@ mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let handle = tokio::spawn(async move {
-            let _ = axum::serve(listener, build_router(state)).await;
+            let _ = axum::serve(
+                listener,
+                build_router(state).into_make_service_with_connect_info::<SocketAddr>(),
+            )
+            .await;
         });
         (addr, handle)
     }
@@ -1060,6 +1072,7 @@ mod tests {
             store,
             hub,
             http_client: reqwest::Client::new(),
+            tailscale: TailscaleResolver::with_config(PathBuf::from("/nonexistent.sock"), None),
         })
     }
 

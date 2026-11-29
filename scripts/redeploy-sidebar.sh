@@ -38,11 +38,13 @@ rsync -az --delete --exclude node_modules --exclude dist \
   vendor/t3code/oxlint-plugin-t3code/package.json vendor/t3code/scripts/package.json \
   "$REMOTE":dev/note-agent/ )
 ( cd "$ROOT" && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json copy/catalog.toml scripts/cdp.ts \
-  server/package.json hub/package.json hub/src/protocol.ts packages/*/package.json apps/*/package.json "$REMOTE":dev/note-agent/ )
+  hub/package.json hub/src/protocol.ts packages/*/package.json apps/*/package.json "$REMOTE":dev/note-agent/ )
 
 UPDATE_JSON="$(node -e 'console.log(JSON.stringify({ sha: process.argv[1], ...(process.argv[2] ? { commit: process.argv[2] } : {}), subject: process.argv[3], builtAt: process.argv[4] }))' "$SHA" "$COMMIT" "$SUBJECT" "$BUILT_AT")"
 
-ssh "$REMOTE" "UPDATE_JSON=$(printf %q "$UPDATE_JSON") NOW=$NOW bash -lc 'set -e
+UPDATE_B64="$(printf '%s' "$UPDATE_JSON" | base64 | tr -d '\n')"
+
+ssh "$REMOTE" "env UPDATE_B64=$UPDATE_B64 NOW=$NOW bash -lc 'set -e
   cd ~/dev/note-agent
   pnpm -C vendor/t3code install --frozen-lockfile --prefer-offline --filter @t3tools/client-runtime... --filter @t3tools/ssh... >/tmp/pnpm-t3-install.log 2>&1 && echo T3_INSTALL_OK || { tail -20 /tmp/pnpm-t3-install.log; exit 1; }
   pnpm install --frozen-lockfile --prefer-offline --filter @context/sidebar... >/tmp/pnpm-install.log 2>&1 && echo INSTALL_OK || { tail -20 /tmp/pnpm-install.log; exit 1; }
@@ -56,7 +58,7 @@ ssh "$REMOTE" "UPDATE_JSON=$(printf %q "$UPDATE_JSON") NOW=$NOW bash -lc 'set -e
   rm -rf out.staging src/renderer/out.staging
   pnpm exec electron-vite build --outDir \"\$PWD/out.staging\" >/tmp/build-sidebar.log 2>&1 && echo BUILD_OK || { tail -25 /tmp/build-sidebar.log; exit 1; }
   test -f out.staging/main/index.js && test -f out.staging/preload/index.mjs && test -f out.staging/renderer/index.html || { echo BUILD_INCOMPLETE; ls -la out.staging; exit 1; }
-  printf \"%s\n\" \"\$UPDATE_JSON\" > out.staging/update.json
+  printf \"%s\" \"\$UPDATE_B64\" | base64 -d > out.staging/update.json && printf \"\n\" >> out.staging/update.json
   rm -rf out.next && mv out.staging out.next
   bash context-app.sh >/tmp/context-app.log 2>&1 && tail -1 /tmp/context-app.log || { echo CONTEXT_APP_FAILED; tail -5 /tmp/context-app.log; }
   PL=~/Library/LaunchAgents/com.vinhowe.note-sidebar.plist
@@ -68,7 +70,7 @@ ssh "$REMOTE" "UPDATE_JSON=$(printf %q "$UPDATE_JSON") NOW=$NOW bash -lc 'set -e
     touch /tmp/note-sidebar-restarting
     launchctl kickstart -k gui/\$(id -u)/com.vinhowe.note-sidebar
     for i in \$(seq 1 30); do curl -s localhost:9334/json >/dev/null && break; sleep 0.5; done; sleep 1
-    node --experimental-strip-types --no-warnings ../../scripts/cdp.ts 9334 shot /tmp/sidebar-shot.png 2>&1 || true
+    node ../../scripts/cdp.ts 9334 shot /tmp/sidebar-shot.png 2>&1 || true
     echo ===LOG===; tail -12 /tmp/sidebar.log
   else
     echo UPDATE_STAGED

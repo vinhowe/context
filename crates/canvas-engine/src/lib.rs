@@ -7,6 +7,12 @@ mod align;
 mod clipboard;
 mod connector;
 mod editing;
+mod ephemeral;
+mod ephemeral_draft;
+mod ephemeral_peer;
+mod ephemeral_spring;
+#[cfg(test)]
+mod ephemeral_tests;
 mod eraser;
 mod frame;
 mod geometry;
@@ -15,16 +21,18 @@ mod ink;
 mod keymap;
 mod presence;
 mod resolve;
+mod scene;
 mod select;
+mod selection_style;
 mod semantic;
 mod state;
 mod widget;
 
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{
-    AgentTurnId, BoardId, CardStyle, ClientId, Command, InputEvent, Node, NodeId, NodeKind,
-    Rejection, SemanticTree, StylusSample, SyncClientMsg, SyncServerMsg, TextAlign, TextFont,
-    ToolPreferences,
+    AgentTurnId, BoardId, CardStyle, ClientId, ClientKind, Command, ConnectorCap, InputEvent, Node,
+    NodeId, NodeKind, Rejection, SemanticTree, StylusSample, SyncClientMsg, SyncServerMsg,
+    TextAlign, TextFont, ToolPreferences,
 };
 use canvas_sync::{BoardDoc, InvariantViolation, SyncClient, UndoStack, Utf16Splice};
 use eraser::{begin_erase, cancel_erase, finalize_erase_patch, sweep_erase};
@@ -32,7 +40,7 @@ use ink::{begin_wet_stroke, finalize_wet_stroke, push_wet_sample};
 use presence::PeerTracker;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-pub use actions::{ActionDescriptor, ActionEffect, ActionId};
+pub use actions::{ActionCheckKind, ActionCheckState, ActionDescriptor, ActionEffect, ActionId};
 pub use editing::{EditSessionView, RenderedCard, VisibleConnector, VisibleSection};
 pub use frame::{
     FrameScratch, GpuFrame, INK_FLOATS_PER_BATCH, INK_FLOATS_PER_SEGMENT, RECT_FLOATS_PER_INSTANCE,
@@ -41,11 +49,16 @@ pub use keymap::{KeyOutcome, KeyPress, MOD_ALT, MOD_PRIMARY, MOD_SHIFT, SpringHo
 pub use presence::{PresenceStep, ScreenPeerPresence};
 pub use resolve::resolve_command;
 pub use select::{
-    ConnectorHandlesView, ConnectorStyleView, ContextAction, InkStyleView, ScreenBox, ScreenHandle,
-    ScreenSnapGuide, SectionStyleView, SelectionOverlayView,
+    ConnectorHandlesView, ContextAction, ScreenBox, ScreenHandle, ScreenSnapGuide,
+    SelectionOverlayView,
+};
+pub use selection_style::{
+    ConnectorStyleView, InkStyleView, PropertyState, SectionStyleView, TextStyleView,
 };
 pub use semantic::project_semantic_tree;
-pub use state::{ActiveErase, ResizeHandle, SnapGuide, ToolMode, ToolState, WetInkStroke};
+pub use state::{
+    ActiveErase, InputModality, ResizeHandle, SnapGuide, ToolMode, ToolState, WetInkStroke,
+};
 pub use widget::{InkOcrResult, PendingOcrStroke, VisibleWidget, WidgetCreateSpec};
 
 const MAX_FLIGHT_RECORDER_EVENTS: usize = 2_048;
@@ -63,6 +76,8 @@ pub struct CanvasEngine {
     pub(crate) entered_group: Option<NodeId>,
     pub(crate) hovered_node: Option<NodeId>,
     pub(crate) hover_screen: Option<Vec2>,
+    pub(crate) hover_mods: u8,
+    pub(crate) input_modality: InputModality,
     pub prefs: ToolPreferences,
     pub undo: UndoStack,
     pub(crate) space_pan_active: bool,
@@ -72,6 +87,8 @@ pub struct CanvasEngine {
     peers: PeerTracker,
     action_mru: Vec<ActionId>,
     next_id_seq: u64,
+    next_gesture_id: u64,
+    active_gesture_id: Option<u64>,
     flight_recorder: VecDeque<InputEvent>,
     scratch: FrameScratch,
 }
@@ -104,6 +121,8 @@ impl CanvasEngine {
             entered_group: None,
             hovered_node: None,
             hover_screen: None,
+            hover_mods: 0,
+            input_modality: InputModality::default(),
             prefs: ToolPreferences::default(),
             undo: UndoStack::default(),
             space_pan_active: false,
@@ -113,6 +132,8 @@ impl CanvasEngine {
             peers: PeerTracker::default(),
             action_mru: Vec::with_capacity(MAX_ACTION_MRU),
             next_id_seq: 1,
+            next_gesture_id: 1,
+            active_gesture_id: None,
             flight_recorder: VecDeque::with_capacity(MAX_FLIGHT_RECORDER_EVENTS),
             scratch: FrameScratch::default(),
         }
@@ -124,11 +145,21 @@ impl CanvasEngine {
         &self.sync.view_doc
     }
 
+    pub(crate) const fn effective_scene(&self) -> scene::EffectiveScene<'_> {
+        scene::EffectiveScene::live(&self.sync.view_doc, &self.tool, &self.peers)
+    }
+
     /// Update client identity before opening a sync connection so generated node/op IDs are unique.
-    pub fn set_client_identity(&mut self, client_id: ClientId, display_name: String) {
+    pub fn set_client_identity(
+        &mut self,
+        client_id: ClientId,
+        display_name: String,
+        client_kind: ClientKind,
+    ) {
         self.sync.text.set_client_id(&client_id);
         self.sync.client_id = client_id;
         self.sync.display_name = display_name;
+        self.sync.client_kind = client_kind;
     }
 
     /// Notify the sync engine that the WebSocket transport connected (queues `Hello` + pending ops).
@@ -147,12 +178,36 @@ impl CanvasEngine {
         self.sync.drain_outbox()
     }
 
-    /// Apply an incoming server sync message, preserving any active Focus-Swap caret on text merges.
+    /// Apply an incoming server sync message, preserving any active Focus-Swap caret on text merges
+    /// and handing off remote ephemeral gestures cleanly when their durable `Committed` patch arrives.
     pub fn receive_sync_msg(&mut self, msg: SyncServerMsg) -> bool {
         match msg {
             SyncServerMsg::PeerPresence { peers } => {
-                self.peers.apply_peers(peers, &self.sync.client_id);
+                self.peers
+                    .apply_peers(peers, &self.sync.client_id, Some(&self.sync.view_doc));
                 true
+            }
+            SyncServerMsg::Committed {
+                server_seq,
+                op_id,
+                ops,
+                agent_turn,
+            } => {
+                let remote_peer =
+                    (op_id.client != self.sync.client_id).then(|| op_id.client.clone());
+                let changed = self.sync.receive_server_msg(SyncServerMsg::Committed {
+                    server_seq,
+                    op_id,
+                    ops,
+                    agent_turn,
+                });
+                if changed {
+                    if let Some(cid) = remote_peer {
+                        self.peers.on_peer_committed(&cid);
+                    }
+                    self.reconcile_tool_after_sync(true);
+                }
+                changed
             }
             SyncServerMsg::TextUpdate { update_b64, .. } => {
                 if let ToolState::EditingText {
@@ -447,52 +502,68 @@ impl CanvasEngine {
 
     /// Update pointer hover hit-test for selection handles & loose-text outlines.
     pub fn update_hover_screen(&mut self, screen: Vec2) {
-        select::update_hover(self, screen);
+        select::update_hover(self, screen, 0);
     }
 
     /// Pointer down in `Select` (`V`) or `Text` (`T`) mode with optional `Shift` modifier.
     pub fn select_pointer_down(&mut self, screen: Vec2, shift: bool) {
-        select::pointer_down(self, screen, if shift { MOD_SHIFT } else { 0 });
+        let mods = if shift { MOD_SHIFT } else { 0 };
+        select::pointer_down(self, screen, mods);
+    }
+
+    /// Pointer down in `Select` / `Text` / `Lasso` / `Section` / `Connector` mode with full modifier bitmask
+    /// (`MOD_PRIMARY` = deep-select, `MOD_SHIFT` = additive/toggle, `MOD_ALT` = alternate).
+    pub fn select_pointer_down_mods(&mut self, screen: Vec2, mods: u8) {
+        select::pointer_down(self, screen, mods);
     }
 
     /// Pointer move in `Select` (`V`) or `Text` (`T`) mode with optional `Shift` modifier.
     pub fn select_pointer_move(&mut self, screen: Vec2, shift: bool) {
-        select::pointer_move(self, screen, if shift { MOD_SHIFT } else { 0 });
+        let mods = if shift { MOD_SHIFT } else { 0 };
+        select::pointer_move(self, screen, mods);
     }
 
     /// Pointer up in `Select` (`V`) or `Text` (`T`) mode (commits drag/resize/rotate/text atomically).
     pub fn select_pointer_up(&mut self, screen: Vec2) {
+        self.active_gesture_id = None;
         select::pointer_up(self, screen);
     }
 
-    /// Project selection box, 8 resize handles, rotation handle, hover outline, marquee, & snap guides.
+    /// Project selection box, 4 corner resize handles, adaptive rotation handle, hover outline, marquee, & snap guides.
     #[must_use]
     pub fn selection_overlay(&self) -> SelectionOverlayView {
         select::project_selection_overlay(self)
     }
 
+    /// Current primary pointing modality reported by the host platform.
+    #[must_use]
+    pub const fn input_modality(&self) -> InputModality {
+        self.input_modality
+    }
+
+    /// Update the host platform's primary pointing modality (`Fine` = mouse/trackpad, `Coarse` = touch).
+    pub fn set_input_modality(&mut self, modality: InputModality) {
+        self.input_modality = modality;
+    }
+
     pub fn set_selection_font(&mut self, font: TextFont) {
-        select::set_selected_font(self, font);
+        selection_style::set_selected_font(self, font);
     }
 
     pub fn set_selection_align(&mut self, align: TextAlign) {
-        select::set_selected_align(self, align);
+        selection_style::set_selected_align(self, align);
     }
 
     pub fn adjust_selection_font_size(&mut self, delta_px: f64) {
-        select::adjust_selected_font_size(self, delta_px);
-    }
-
-    pub fn toggle_selection_chrome(&mut self) {
-        select::toggle_selected_chrome(self);
+        selection_style::adjust_selected_font_size(self, delta_px);
     }
 
     pub fn set_selection_ink_color(&mut self, color: Oklch) {
-        select::set_selected_ink_color(self, color);
+        selection_style::set_selected_ink_color(self, color);
     }
 
     pub fn adjust_selection_ink_width(&mut self, delta: f32) {
-        select::adjust_selected_ink_width(self, delta);
+        selection_style::adjust_selected_ink_width(self, delta);
     }
 
     pub fn set_section_title(&mut self, node_id: &NodeId, title: &str) -> bool {
@@ -500,19 +571,23 @@ impl CanvasEngine {
     }
 
     pub fn set_selection_section_fill(&mut self, color: Oklch) {
-        hierarchy::set_selection_section_fill(self, color);
+        selection_style::set_selection_section_fill(self, color);
     }
 
     pub fn set_selection_connector_color(&mut self, color: Oklch) {
-        hierarchy::set_selection_connector_color(self, color);
+        selection_style::set_selection_connector_color(self, color);
     }
 
     pub fn adjust_selection_connector_width(&mut self, delta: f32) {
-        hierarchy::adjust_selection_connector_width(self, delta);
+        selection_style::adjust_selection_connector_width(self, delta);
+    }
+
+    pub fn set_selection_connector_caps(&mut self, start_cap: ConnectorCap, end_cap: ConnectorCap) {
+        selection_style::set_selection_connector_caps(self, start_cap, end_cap);
     }
 
     pub fn cycle_selection_connector_caps(&mut self) {
-        hierarchy::cycle_selection_connector_caps(self);
+        selection_style::cycle_selection_connector_caps(self);
     }
 
     /// Project all visible `FigJam` Sections with header pill screen geometry.
@@ -558,7 +633,8 @@ impl CanvasEngine {
         select::prepare_context_menu_at(self, screen, is_apple)
     }
 
-    /// Unified pointer down routing across all tools (`Hand`/`Space`/middle-pan, `Select`, `Text`, `Lasso`, `Section`, `Connector`, `Ink`, `Eraser`).
+    /// Unified pointer down routing across all tools (`Hand`/`Space`/middle-pan, `Select`, `Text`, `Card`, `Lasso`, `Section`, `Connector`, `Ink`, `Eraser`)
+    /// with full modifier bitmask (`MOD_PRIMARY`, `MOD_SHIFT`, `MOD_ALT`).
     pub fn pointer_down_unified(&mut self, sample: StylusSample, mods: u8, force_pan: bool) {
         if !sample.screen.is_finite() {
             return;
@@ -578,6 +654,7 @@ impl CanvasEngine {
         match self.tool_mode {
             ToolMode::Select
             | ToolMode::Text
+            | ToolMode::Card
             | ToolMode::Lasso
             | ToolMode::Section
             | ToolMode::Connector => select::pointer_down(self, sample.screen, mods),
@@ -586,7 +663,7 @@ impl CanvasEngine {
         }
     }
 
-    /// Unified pointer move routing across all active tool states.
+    /// Unified pointer move routing across all active tool states with full modifier bitmask.
     pub fn pointer_move_unified(&mut self, samples: &[StylusSample], mods: u8) {
         if samples.is_empty() {
             return;
@@ -614,6 +691,7 @@ impl CanvasEngine {
             | ToolState::Resizing(_)
             | ToolState::Rotating(_)
             | ToolState::CreatingText { .. }
+            | ToolState::CreatingCard { .. }
             | ToolState::CreatingSection { .. }
             | ToolState::CreatingConnector(_)
             | ToolState::DraggingConnectorEnd(_) => {
@@ -625,7 +703,7 @@ impl CanvasEngine {
             | ToolState::EditingText { .. }
             | ToolState::InteractingWidget { .. } => {
                 if let Some(last) = samples.last() {
-                    select::update_hover(self, last.screen);
+                    select::update_hover(self, last.screen, mods);
                 }
             }
         }
@@ -633,6 +711,7 @@ impl CanvasEngine {
 
     /// Unified pointer up routing across all active tool states.
     pub fn pointer_up_unified(&mut self, sample: StylusSample) {
+        self.active_gesture_id = None;
         match &self.tool {
             ToolState::Panning { .. } => {
                 self.tool = ToolState::Idle;
@@ -646,6 +725,7 @@ impl CanvasEngine {
             | ToolState::Resizing(_)
             | ToolState::Rotating(_)
             | ToolState::CreatingText { .. }
+            | ToolState::CreatingCard { .. }
             | ToolState::CreatingSection { .. }
             | ToolState::CreatingConnector(_)
             | ToolState::DraggingConnectorEnd(_) => {
@@ -659,7 +739,12 @@ impl CanvasEngine {
 
     /// Unified hover routing when no pointer button/touch is pressed.
     pub fn pointer_hover_unified(&mut self, screen: Vec2) {
-        select::update_hover(self, screen);
+        select::update_hover(self, screen, 0);
+    }
+
+    /// Unified hover routing with modifier bitmask (`MOD_PRIMARY` highlights deepest leaf inside Groups).
+    pub fn pointer_hover_unified_mods(&mut self, screen: Vec2, mods: u8) {
+        select::update_hover(self, screen, mods);
     }
 
     /// Borrow the active Focus-Swap editing geometry + text + preserved caret, if editing.
@@ -689,28 +774,25 @@ impl CanvasEngine {
         self.peers.step(dt_secs)
     }
 
-    /// Queue an ephemeral presence update (cursor + active wet ink if drawing) from screen coords.
+    /// Queue an ephemeral presence update (cursor + active ephemeral scene overlay) from screen coords.
     pub fn queue_presence_screen(&mut self, screen_pos: Option<Vec2>) {
         let cursor_world = screen_pos
             .filter(|p| p.is_finite())
             .map(|p| self.camera.screen_to_world(p));
         let tool = self.tool_mode.as_str();
-        let wet_ink = match &self.tool {
-            ToolState::DrawingInk(wet) => Some(canvas_schema::InkStroke {
-                origin: wet.origin,
-                created_at_ms: wet.created_at_ms,
-                color: wet.color,
-                base_width: wet.base_width,
-                points: wet.points.clone(),
-                ocr_text: None,
-                ocr_confidence: None,
-                ocr_lang: None,
-                ocr_updated_at_ms: None,
-            }),
-            _ => None,
+        let ephemeral = if ephemeral::tool_has_ephemeral(&self.tool) {
+            let gid = *self.active_gesture_id.get_or_insert_with(|| {
+                let id = self.next_gesture_id;
+                self.next_gesture_id = self.next_gesture_id.saturating_add(1);
+                id
+            });
+            ephemeral::extract_ephemeral_scene(&self.sync.view_doc, &self.tool, gid)
+        } else {
+            self.active_gesture_id = None;
+            None
         };
         self.sync
-            .queue_presence(cursor_world, tool.to_owned(), wet_ink);
+            .queue_presence(cursor_world, tool.to_owned(), ephemeral);
     }
 
     /// Remote peers with smoothed cursors projected into screen space for thin UI overlays.
@@ -965,10 +1047,15 @@ impl CanvasEngine {
 
     fn cancel_active_tool(&mut self) {
         let prev = core::mem::take(&mut self.tool);
+        let had_ephemeral = ephemeral::tool_has_ephemeral(&prev);
+        self.active_gesture_id = None;
         match prev {
             ToolState::Erasing(erase) => cancel_erase(erase, &mut self.sync.view_doc),
-            ToolState::DrawingInk(_) => self.queue_presence_screen(None),
+            ToolState::DrawingInk(_) => {}
             other => select::cancel_select_gesture(self, other),
+        }
+        if had_ephemeral {
+            self.queue_presence_screen(None);
         }
     }
 
@@ -1018,6 +1105,7 @@ impl CanvasEngine {
             ToolMode::Select
             | ToolMode::Hand
             | ToolMode::Text
+            | ToolMode::Card
             | ToolMode::Lasso
             | ToolMode::Section
             | ToolMode::Connector => {}
@@ -1054,6 +1142,7 @@ impl CanvasEngine {
             | ToolState::Resizing(_)
             | ToolState::Rotating(_)
             | ToolState::CreatingText { .. }
+            | ToolState::CreatingCard { .. }
             | ToolState::CreatingSection { .. }
             | ToolState::CreatingConnector(_)
             | ToolState::DraggingConnectorEnd(_)
@@ -1063,6 +1152,7 @@ impl CanvasEngine {
     }
 
     fn on_pointer_up(&mut self, sample: StylusSample) {
+        self.active_gesture_id = None;
         let prev = core::mem::take(&mut self.tool);
         match prev {
             ToolState::DrawingInk(mut wet) => {
@@ -1099,6 +1189,7 @@ impl CanvasEngine {
             | ToolState::Resizing(_)
             | ToolState::Rotating(_)
             | ToolState::CreatingText { .. }
+            | ToolState::CreatingCard { .. }
             | ToolState::CreatingSection { .. }
             | ToolState::CreatingConnector(_)
             | ToolState::DraggingConnectorEnd(_)
@@ -1593,14 +1684,17 @@ mod tests {
                     cursor,
                     tool,
                     wet_ink,
+                    ephemeral,
                 } => Some(canvas_schema::PeerPresence {
                     client_id: engine.sync.client_id.clone(),
                     display_name: engine.sync.display_name.clone(),
                     is_agent: false,
+                    client_kind: engine.sync.client_kind,
                     cursor,
                     tool,
                     hue: 200.0,
-                    wet_ink,
+                    wet_ink: wet_ink.map(|b| *b),
+                    ephemeral: ephemeral.map(|b| *b),
                 }),
                 _ => None,
             })
@@ -1634,7 +1728,10 @@ mod tests {
         drawer.queue_presence_screen(Some(Vec2::new(55.0, 45.0)));
 
         let wet_msg = extract_presence(&mut drawer);
-        assert!(wet_msg.wet_ink.is_some());
+        assert!(matches!(
+            wet_msg.ephemeral.as_ref().and_then(|e| e.draft.as_ref()),
+            Some(canvas_schema::EphemeralDraft::WetInk { .. })
+        ));
 
         let _ = viewer.receive_sync_msg(SyncServerMsg::PeerPresence {
             peers: vec![wet_msg],
@@ -1652,7 +1749,7 @@ mod tests {
 
         drawer.handle_input(&InputEvent::PointerCancel);
         let clear_msg = extract_presence(&mut drawer);
-        assert!(clear_msg.wet_ink.is_none());
+        assert!(clear_msg.ephemeral.is_none());
         let _ = viewer.receive_sync_msg(SyncServerMsg::PeerPresence {
             peers: vec![clear_msg],
         });
@@ -1804,16 +1901,59 @@ mod tests {
         engine.end_editing();
         assert_eq!(engine.doc().nodes.len(), 1);
 
-        // 3. Font voice, align, size, and Card <-> Loose toggle work through selection APIs.
+        // 3. Font voice, align, and size work through selection APIs.
         engine.set_selection_font(TextFont::Mono);
         engine.set_selection_align(TextAlign::Center);
         engine.adjust_selection_font_size(4.0);
-        engine.toggle_selection_chrome();
         let style = engine.selection_overlay().active_text_style.unwrap();
-        assert_eq!(style.font, TextFont::Mono);
-        assert_eq!(style.align, TextAlign::Center);
-        assert!((style.base_font_size - 20.0).abs() < 1e-6);
-        assert_eq!(style.chrome, CardChrome::Card);
+        assert_eq!(style.font, PropertyState::Same(TextFont::Mono));
+        assert_eq!(style.align, PropertyState::Same(TextAlign::Center));
+        assert!((style.base_font_size.as_same().copied().unwrap() - 20.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn text_tool_clicks_existing_loose_text_into_edit_mode_without_hijacking_cards() {
+        use canvas_schema::CardChrome;
+        use canvas_sync::Utf16Splice;
+
+        let mut engine = CanvasEngine::new(BoardId("text-tool-click-existing".to_owned()));
+        // Create a loose text node and commit non-empty text.
+        engine.set_tool_mode(ToolMode::Text);
+        engine.select_pointer_down(Vec2::new(100.0, 100.0), false);
+        engine.select_pointer_up(Vec2::new(100.0, 100.0));
+        let loose_id = NodeId(engine.active_edit_session().unwrap().node_id);
+        let _ = engine.apply_text_splice(
+            &loose_id,
+            &Utf16Splice {
+                utf16_start: 0,
+                utf16_delete_len: 0,
+                insert_text: "Label".to_owned(),
+            },
+            5,
+        );
+        engine.end_editing();
+
+        // Clicking existing loose text with Text tool reopens it in edit mode and returns to Select.
+        let b = engine.doc().nodes.get(&loose_id).unwrap().bounds;
+        let hit = Vec2::new(b.x + b.width * 0.5, b.y + b.height * 0.5);
+        engine.set_tool_mode(ToolMode::Text);
+        engine.select_pointer_down(hit, false);
+        engine.select_pointer_up(hit);
+        let reopened = engine.active_edit_session().unwrap();
+        assert_eq!(reopened.node_id, loose_id.0);
+        assert_eq!(engine.tool_mode, ToolMode::Select);
+        engine.end_editing();
+
+        // Clicking a framed card with Text tool does not treat it as loose text.
+        let card_id = engine
+            .create_card(Rect::new(300.0, 100.0, 200.0, 140.0), "Framed")
+            .unwrap();
+        engine.set_tool_mode(ToolMode::Text);
+        engine.select_pointer_down(Vec2::new(360.0, 150.0), false);
+        engine.select_pointer_up(Vec2::new(360.0, 150.0));
+        let created = engine.active_edit_session().unwrap();
+        assert_ne!(created.node_id, card_id.0);
+        assert_eq!(created.style.chrome, CardChrome::Loose);
     }
 
     fn assert_selection_matches_card(
@@ -1912,6 +2052,7 @@ mod tests {
             .unwrap();
 
         engine.set_tool_mode(ToolMode::Select);
+        engine.set_input_modality(InputModality::Coarse);
         engine.selection.insert(ink_id.clone());
         engine.selection.insert(card_id.clone());
 
@@ -1993,18 +2134,21 @@ mod tests {
         assert!(ink_menu.iter().any(|a| a.id == "edit.duplicate_selection"));
 
         let ink_style = engine.selection_overlay().active_ink_style.unwrap();
+        let initial_width = ink_style.base_width.as_same().copied().unwrap();
         engine.set_selection_ink_color(Oklch::new(0.62, 0.21, 25.0, 1.0));
         engine.adjust_selection_ink_width(3.0);
         let updated = engine.selection_overlay().active_ink_style.unwrap();
-        assert!((updated.color.h - 25.0).abs() < 1e-4);
-        assert!((updated.base_width - (ink_style.base_width + 3.0)).abs() < 1e-4);
+        assert!((updated.color.as_same().unwrap().h - 25.0).abs() < 1e-4);
+        assert!(
+            (updated.base_width.as_same().copied().unwrap() - (initial_width + 3.0)).abs() < 1e-4
+        );
         assert!(engine.undo());
         let reverted = engine.selection_overlay().active_ink_style.unwrap();
-        assert!((reverted.base_width - ink_style.base_width).abs() < 1e-4);
+        assert!((reverted.base_width.as_same().copied().unwrap() - initial_width).abs() < 1e-4);
 
         let empty_menu = engine.prepare_context_menu_at(Vec2::new(700.0, 500.0), false);
         assert!(engine.selection.is_empty());
-        assert!(empty_menu.iter().any(|a| a.id == "board.create_card"));
+        assert!(empty_menu.iter().any(|a| a.id == "tool.card"));
     }
 
     #[test]
@@ -2357,10 +2501,10 @@ mod tests {
         let (mut engine, group_id, a, b) = setup_grouped_cards();
         engine.selection.clear();
 
-        // Cmd/Ctrl+Click inside collapsed group selects leaf Card A directly without entering group.
+        // Cmd/Ctrl+Click inside collapsed group deep-selects leaf Card A and enters its direct group parent (Figma behavior).
         engine.pointer_down_unified(sample(120.0, 110.0, 150), MOD_PRIMARY, false);
         engine.pointer_up_unified(sample(120.0, 110.0, 160));
-        assert_eq!(engine.entered_group, None);
+        assert_eq!(engine.entered_group, Some(group_id.clone()));
         assert_eq!(engine.selection.len(), 1);
         assert!(engine.selection.contains(&a));
         assert!(!engine.selection.contains(&group_id));
@@ -2471,6 +2615,7 @@ mod tests {
         assert!((asp.width / asp.height - 2.0).abs() < 0.02);
 
         // Shift+Rotate snaps delta to 15-degree increments (pi / 12).
+        engine.set_input_modality(InputModality::Coarse);
         let overlay = engine.selection_overlay();
         let rh = overlay.rotate_handle.unwrap();
         let sb = overlay.selection_box.unwrap();
@@ -2665,12 +2810,14 @@ mod tests {
         let s1_x = engine.doc().nodes.get(&s1).unwrap().bounds.x;
         let _ = engine.run_action(ActionId::DuplicateSelection, vp);
         let s2 = engine.selection.iter().next().unwrap().clone();
-        let s2_x = engine.doc().nodes.get(&s2).unwrap().bounds.x;
+        let s2_bounds = engine.doc().nodes.get(&s2).unwrap().bounds;
+        let s2_x = s2_bounds.x;
+        let s2_cy = s2_bounds.y + s2_bounds.height * 0.5;
         assert!((s2_x - (s1_x + 50.0)).abs() < 1e-4);
 
-        engine.pointer_down_unified(sample(s2_x + 20.0, 320.0, 10), MOD_ALT, false);
-        engine.pointer_move_unified(&[sample(s2_x + 120.0, 320.0, 20)], MOD_ALT);
-        engine.pointer_up_unified(sample(s2_x + 120.0, 320.0, 30));
+        engine.pointer_down_unified(sample(s2_x + 20.0, s2_cy, 10), MOD_ALT, false);
+        engine.pointer_move_unified(&[sample(s2_x + 120.0, s2_cy, 20)], MOD_ALT);
+        engine.pointer_up_unified(sample(s2_x + 120.0, s2_cy, 30));
         let s3 = engine.selection.iter().next().unwrap().clone();
         let s3_x = engine.doc().nodes.get(&s3).unwrap().bounds.x;
         let _ = engine.run_action(ActionId::DuplicateSelection, vp);
@@ -2821,15 +2968,22 @@ mod tests {
         delta: Vec2,
         mods: u8,
     ) -> Rect {
-        let handle = engine
-            .selection_overlay()
-            .handles
-            .into_iter()
-            .find(|h| h.kind == kind)
-            .unwrap();
-        engine.pointer_down_unified(sample(handle.x, handle.y, 10), mods, false);
-        engine.pointer_move_unified(&[sample(handle.x + delta.x, handle.y + delta.y, 20)], mods);
-        engine.pointer_up_unified(sample(handle.x + delta.x, handle.y + delta.y, 30));
+        let ov = engine.selection_overlay();
+        let (hx, hy) = if let Some(h) = ov.handles.into_iter().find(|h| h.kind == kind) {
+            (h.x, h.y)
+        } else {
+            let b = ov.selection_box.unwrap();
+            match kind {
+                ResizeHandle::N => (b.x + b.width * 0.5, b.y),
+                ResizeHandle::S => (b.x + b.width * 0.5, b.y + b.height),
+                ResizeHandle::E => (b.x + b.width, b.y + b.height * 0.5),
+                ResizeHandle::W => (b.x, b.y + b.height * 0.5),
+                _ => panic!("missing corner handle {kind:?}"),
+            }
+        };
+        engine.pointer_down_unified(sample(hx, hy, 10), mods, false);
+        engine.pointer_move_unified(&[sample(hx + delta.x, hy + delta.y, 20)], mods);
+        engine.pointer_up_unified(sample(hx + delta.x, hy + delta.y, 30));
         let id = engine.selection.iter().next().unwrap();
         engine.doc().nodes.get(id).unwrap().bounds
     }
@@ -3065,17 +3219,21 @@ mod tests {
             .create_card(Rect::new(100.0, 100.0, 300.0, 150.0), initial)
             .unwrap();
         let utf16_len = initial.encode_utf16().count();
+        let tall = "L1\n\nL2\n\nL3\n\nL4\n\nL5\n\nL6\n\nL7\n\nL8\n\nL9\n\nL10";
         assert!(engine.apply_text_splice(
             &card,
             &Utf16Splice {
                 utf16_start: 0,
                 utf16_delete_len: utf16_len,
-                insert_text: "AspectRotate".to_owned(),
+                insert_text: tall.to_owned(),
             },
-            "AspectRotate".len(),
+            tall.len(),
         ));
         let post_edit = engine.doc().nodes.get(&card).unwrap().bounds;
-        assert!((post_edit.height - 130.0).abs() < 1e-4);
+        assert!(
+            post_edit.height > 150.0,
+            "expected multi-line splice to grow framed card height above 150, got {post_edit:?}"
+        );
         let post_ratio = post_edit.width / post_edit.height;
 
         engine.selection.insert(card);
@@ -4064,6 +4222,7 @@ mod tests {
     fn g5_child_rotate_with_remote_ungroup_keeps_invariants() {
         let (mut engine, g1, c1, c2) = setup_grouped_cards_g5("g5-ungroup-rot-esc");
         engine.selection = [c1.clone()].into_iter().collect();
+        engine.set_input_modality(InputModality::Coarse);
         let rh = engine.selection_overlay().rotate_handle.unwrap();
         engine.pointer_down_unified(sample(rh.x, rh.y, 10), 0, false);
         engine.pointer_move_unified(&[sample(rh.x + 40.0, rh.y + 20.0, 20)], 0);
@@ -4075,6 +4234,7 @@ mod tests {
 
         let (mut engine2, g2, c3, c4) = setup_grouped_cards_g5("g5-ungroup-rot-up");
         engine2.selection = [c3.clone()].into_iter().collect();
+        engine2.set_input_modality(InputModality::Coarse);
         let rh2 = engine2.selection_overlay().rotate_handle.unwrap();
         engine2.pointer_down_unified(sample(rh2.x, rh2.y, 30), 0, false);
         engine2.pointer_move_unified(&[sample(rh2.x + 40.0, rh2.y + 20.0, 40)], 0);
@@ -4295,6 +4455,7 @@ mod tests {
             .unwrap();
         ack_pending_as_snapshot(&mut eng, "g6-rot", 1);
         eng.selection = [card.clone()].into_iter().collect();
+        eng.set_input_modality(InputModality::Coarse);
         let rh = eng.selection_overlay().rotate_handle.unwrap();
         eng.pointer_down_unified(sample(rh.x, rh.y, 10), 0, false);
         eng.pointer_move_unified(&[sample(rh.x + 60.0, rh.y + 40.0, 20)], 0);
@@ -4351,5 +4512,332 @@ mod tests {
         verify_g6_resize_survives_sync();
         verify_g6_rotate_survives_sync();
         verify_g6_connector_end_survives_sync();
+    }
+
+    fn find_action(engine: &CanvasEngine, query: &str, id: &str) -> ActionDescriptor {
+        engine
+            .search_actions(query, true)
+            .into_iter()
+            .find(|a| a.id == id)
+            .unwrap()
+    }
+
+    #[test]
+    fn command_palette_toggle_actions_report_live_checked_state() {
+        let mut engine = CanvasEngine::new(BoardId("palette-toggles".to_owned()));
+        let vp = Vec2::new(1280.0, 800.0);
+
+        let vim_before = find_action(&engine, "vim", "editor.toggle_vim_mode");
+        assert_eq!(vim_before.fallback_title, "Vim mode");
+        assert_eq!(
+            vim_before.check,
+            Some(ActionCheckState {
+                kind: ActionCheckKind::Checkbox,
+                checked: false,
+                mixed: false,
+            })
+        );
+        assert!(
+            engine
+                .search_actions("toggle", true)
+                .iter()
+                .any(|a| a.id == "editor.toggle_vim_mode")
+        );
+
+        let _ = engine.run_action(ActionId::ToggleVimMode, vp);
+        assert_eq!(
+            find_action(&engine, "vim", "editor.toggle_vim_mode").check,
+            Some(ActionCheckState {
+                kind: ActionCheckKind::Checkbox,
+                checked: true,
+                mixed: false,
+            })
+        );
+
+        // One-shot and multi-way cycle actions carry no check indicator.
+        assert_eq!(find_action(&engine, "undo", "edit.undo").check, None);
+        assert_eq!(
+            find_action(&engine, "eraser", "eraser.toggle_mode").check,
+            None
+        );
+    }
+
+    #[test]
+    fn command_palette_radio_actions_are_mutually_exclusive() {
+        let mut engine = CanvasEngine::new(BoardId("palette-radio".to_owned()));
+        let vp = Vec2::new(1280.0, 800.0);
+
+        let radio = |checked| {
+            Some(ActionCheckState {
+                kind: ActionCheckKind::Radio,
+                checked,
+                mixed: false,
+            })
+        };
+
+        assert_eq!(
+            find_action(&engine, "eraser", "eraser.mode_pixel").check,
+            radio(true)
+        );
+        assert_eq!(
+            find_action(&engine, "eraser", "eraser.mode_stroke").check,
+            radio(false)
+        );
+
+        let _ = engine.run_action(ActionId::SetEraserModeStroke, vp);
+        assert_eq!(
+            find_action(&engine, "eraser", "eraser.mode_pixel").check,
+            radio(false)
+        );
+        assert_eq!(
+            find_action(&engine, "eraser", "eraser.mode_stroke").check,
+            radio(true)
+        );
+
+        let _ = engine.run_action(ActionId::ToggleEraserMode, vp);
+        assert_eq!(
+            find_action(&engine, "eraser", "eraser.mode_pixel").check,
+            radio(true)
+        );
+        assert_eq!(
+            find_action(&engine, "eraser", "eraser.mode_stroke").check,
+            radio(false)
+        );
+    }
+
+    #[test]
+    fn command_palette_clean_wording_and_separate_text_card_tools() {
+        for meta in actions::ALL_ACTIONS {
+            assert!(
+                !meta.fallback_title.contains("Toggle "),
+                "action {} still uses 'Toggle ' wording: {}",
+                meta.key,
+                meta.fallback_title
+            );
+            assert_ne!(meta.key, "editor.toggle_card_chrome");
+            assert_ne!(meta.key, "board.create_card");
+        }
+
+        let mut engine = CanvasEngine::new(BoardId("palette-tools".to_owned()));
+        let vp = Vec2::new(1280.0, 800.0);
+        let card_action = find_action(&engine, "card", "tool.card");
+        assert_eq!(card_action.fallback_title, "Card Tool");
+        assert_eq!(card_action.shortcut.as_deref(), Some("S"));
+
+        // S -> Card tool, T -> Text tool, Shift+S -> Section tool
+        let _ = engine.handle_key_down(
+            &KeyPress {
+                key: "s",
+                code: "KeyS",
+                mods: 0,
+                now_ms: 10,
+            },
+            vp,
+        );
+        assert_eq!(engine.tool_mode, ToolMode::Card);
+        assert_eq!(engine.selection_overlay().hover_cursor, "crosshair");
+
+        let _ = engine.handle_key_down(
+            &KeyPress {
+                key: "t",
+                code: "KeyT",
+                mods: 0,
+                now_ms: 20,
+            },
+            vp,
+        );
+        assert_eq!(engine.tool_mode, ToolMode::Text);
+        assert_eq!(engine.selection_overlay().hover_cursor, "text");
+
+        let _ = engine.handle_key_down(
+            &KeyPress {
+                key: "S",
+                code: "KeyS",
+                mods: keymap::MOD_SHIFT,
+                now_ms: 30,
+            },
+            vp,
+        );
+        assert_eq!(engine.tool_mode, ToolMode::Section);
+    }
+
+    fn assert_session_rect(session: &EditSessionView, expected: Rect) {
+        assert!((session.screen_x - expected.x).abs() < 1e-4);
+        assert!((session.screen_y - expected.y).abs() < 1e-4);
+        assert!((session.screen_width - expected.width).abs() < 1e-4);
+        assert!((session.screen_height - expected.height).abs() < 1e-4);
+    }
+
+    #[test]
+    fn card_tool_click_places_blank_300x150_card_in_edit_mode() {
+        use canvas_schema::{CardChrome, TextSizing};
+
+        let mut engine = CanvasEngine::new(BoardId("blank-card-click".to_owned()));
+        let vp = Vec2::new(1280.0, 800.0);
+
+        assert_eq!(
+            engine.run_action(ActionId::ToolCard, vp),
+            ActionEffect::Handled
+        );
+        assert_eq!(engine.tool_mode, ToolMode::Card);
+
+        engine.pointer_down_unified(sample(400.0, 300.0, 10), 0, false);
+        assert!(engine.selection_overlay().creating_card.is_none());
+        engine.pointer_up_unified(sample(402.0, 301.0, 20));
+
+        assert_eq!(engine.tool_mode, ToolMode::Select);
+        let session = engine.active_edit_session().unwrap();
+        assert_eq!((session.text.as_str(), session.caret_utf16), ("", 0));
+        assert_eq!(
+            (session.style.chrome, session.style.sizing),
+            (CardChrome::Card, TextSizing::AutoHeight)
+        );
+        assert_session_rect(&session, Rect::new(250.0, 225.0, 300.0, 150.0));
+    }
+
+    #[test]
+    fn blank_card_stays_visible_styled_and_reeditable_after_exit() {
+        let mut engine = CanvasEngine::new(BoardId("blank-card-rest".to_owned()));
+        let vp = Vec2::new(1280.0, 800.0);
+        engine.set_tool_mode(ToolMode::Card);
+        engine.pointer_down_unified(sample(400.0, 300.0, 10), 0, false);
+        engine.pointer_up_unified(sample(400.0, 300.0, 20));
+
+        // Leaving an empty framed card does NOT auto-delete it.
+        engine.end_editing();
+        let cards = engine.visible_rendered_cards(vp);
+        assert_eq!(cards.len(), 1);
+        assert!(cards[0].layout.runs.is_empty());
+        assert!((cards[0].screen_width - 300.0).abs() < 1e-4);
+        assert!((cards[0].screen_height - 150.0).abs() < 1e-4);
+
+        engine.set_selection_font(canvas_schema::TextFont::Sans);
+        let styled = engine.visible_rendered_cards(vp);
+        assert!(styled[0].screen_height >= 130.0);
+
+        let cx = styled[0].screen_x + styled[0].screen_width * 0.5;
+        let cy = styled[0].screen_y + styled[0].screen_height * 0.5;
+        let reopened = engine.begin_editing_at(Vec2::new(cx, cy)).unwrap();
+        assert_eq!(reopened.text, "");
+    }
+
+    #[test]
+    fn card_tool_drag_previews_and_places_custom_sized_card() {
+        use canvas_schema::CardChrome;
+
+        let mut engine = CanvasEngine::new(BoardId("blank-card-drag".to_owned()));
+        engine.set_tool_mode(ToolMode::Card);
+
+        engine.pointer_down_unified(sample(100.0, 120.0, 10), 0, false);
+        engine.pointer_move_unified(&[sample(520.0, 360.0, 20)], 0);
+        let preview = engine.selection_overlay().creating_card.unwrap();
+        assert!((preview.x - 100.0).abs() < 1e-4);
+        assert!((preview.y - 120.0).abs() < 1e-4);
+        assert!((preview.width - 420.0).abs() < 1e-4);
+        assert!((preview.height - 240.0).abs() < 1e-4);
+
+        engine.pointer_up_unified(sample(520.0, 360.0, 30));
+        assert_eq!(engine.tool_mode, ToolMode::Select);
+        assert!(engine.selection_overlay().creating_card.is_none());
+
+        let session = engine.active_edit_session().unwrap();
+        assert_eq!(session.style.chrome, CardChrome::Card);
+        assert!((session.screen_width - 420.0).abs() < 1e-4);
+        assert!((session.screen_height - 240.0).abs() < 1e-4);
+
+        // Short drag (>= 6px) clamps to min 160x130.
+        engine.end_editing();
+        engine.set_tool_mode(ToolMode::Card);
+        engine.pointer_down_unified(sample(600.0, 100.0, 40), 0, false);
+        engine.pointer_move_unified(&[sample(640.0, 130.0, 50)], 0);
+        engine.pointer_up_unified(sample(640.0, 130.0, 60));
+        let clamped = engine.active_edit_session().unwrap();
+        assert!((clamped.screen_width - 160.0).abs() < 1e-4);
+        assert!((clamped.screen_height - 130.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn loose_text_selection_bounds_hug_text_across_edit_shrink_and_resize() {
+        use canvas_sync::Utf16Splice;
+
+        let mut engine = CanvasEngine::new(BoardId("tight-loose-bounds".to_owned()));
+        let vp = Vec2::new(1280.0, 800.0);
+
+        // 1. Click with Text tool, type a phrase, commit -> selection box hugs tightly.
+        engine.set_tool_mode(ToolMode::Text);
+        engine.select_pointer_down(Vec2::new(100.0, 100.0), false);
+        engine.select_pointer_up(Vec2::new(100.0, 100.0));
+        let id = NodeId(engine.active_edit_session().unwrap().node_id);
+        let _ = engine.apply_text_splice(
+            &id,
+            &Utf16Splice {
+                utf16_start: 0,
+                utf16_delete_len: 0,
+                insert_text: "Hello world".to_owned(),
+            },
+            11,
+        );
+        engine.end_editing();
+
+        let (sb_long, card_long) = assert_selection_matches_card(&engine, &id, vp);
+        let max_right = card_long
+            .layout
+            .runs
+            .iter()
+            .map(|r| r.x + r.width)
+            .fold(0.0_f64, f64::max);
+        assert!((sb_long.width - (max_right + 2.0)).abs() < 1e-4);
+        assert!(sb_long.height > 20.0 && sb_long.height < 23.0);
+
+        // 2. Re-edit and shrink text to "Hi" -> selection box & persisted bounds shrink cleanly.
+        let _ = engine.begin_editing_node(&id);
+        let _ = engine.apply_text_splice(
+            &id,
+            &Utf16Splice {
+                utf16_start: 0,
+                utf16_delete_len: 11,
+                insert_text: "Hi".to_owned(),
+            },
+            2,
+        );
+        engine.end_editing();
+        let (sb_short, _) = assert_selection_matches_card(&engine, &id, vp);
+        assert!(sb_short.width < sb_long.width * 0.4);
+        assert!(sb_short.width < 24.0);
+        let persisted = engine.doc().nodes.get(&id).unwrap().bounds;
+        assert!((persisted.width - sb_short.width).abs() < 1e-4);
+        assert!((persisted.height - sb_short.height).abs() < 1e-4);
+
+        // 3. Dragged AutoHeight loose text hugs single-line height and shrinks when widened.
+        engine.set_tool_mode(ToolMode::Text);
+        engine.select_pointer_down(Vec2::new(200.0, 200.0), false);
+        engine.select_pointer_move(Vec2::new(310.0, 290.0), false);
+        engine.select_pointer_up(Vec2::new(310.0, 290.0));
+        let wrap_id = NodeId(engine.active_edit_session().unwrap().node_id);
+        let _ = engine.apply_text_splice(
+            &wrap_id,
+            &Utf16Splice {
+                utf16_start: 0,
+                utf16_delete_len: 0,
+                insert_text: "One two three four five six".to_owned(),
+            },
+            27,
+        );
+        engine.end_editing();
+        let (sb_wrapped, _) = assert_selection_matches_card(&engine, &wrap_id, vp);
+        assert!((sb_wrapped.width - 110.0).abs() < 1e-4);
+        assert!(sb_wrapped.height > sb_short.height * 1.8);
+
+        // Drag East border (no visible middle E handle) wider to 500px -> lines unwrap back to 1 line and box height collapses.
+        let east_edge = Vec2::new(
+            sb_wrapped.x + sb_wrapped.width,
+            sb_wrapped.y + sb_wrapped.height * 0.5,
+        );
+        engine.select_pointer_down(east_edge, false);
+        engine.select_pointer_move(Vec2::new(east_edge.x + 390.0, east_edge.y), false);
+        engine.select_pointer_up(Vec2::new(east_edge.x + 390.0, east_edge.y));
+        let (sb_wide, _) = assert_selection_matches_card(&engine, &wrap_id, vp);
+        assert!((sb_wide.width - 500.0).abs() < 1e-4);
+        assert!((sb_wide.height - sb_short.height).abs() < 1e-4);
     }
 }

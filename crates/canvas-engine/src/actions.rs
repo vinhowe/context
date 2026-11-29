@@ -1,15 +1,13 @@
 use crate::align::{AlignAxis, DistributeAxis, align_selection, distribute_selection};
 use crate::clipboard::{copy_selection, cut_selection, paste_clipboard};
 use crate::hierarchy::{
-    can_group_selection, can_ungroup_selection, cycle_selection_connector_caps, cycle_sibling,
-    enter_selection, escape_context, group_selection, ungroup_selection,
+    can_group_selection, can_ungroup_selection, cycle_sibling, enter_selection, escape_context,
+    group_selection, ungroup_selection,
 };
-use crate::select::{
-    delete_selection, duplicate_selection, nudge_selection, reorder_selection,
-    toggle_selected_chrome,
-};
+use crate::select::{delete_selection, duplicate_selection, nudge_selection, reorder_selection};
+use crate::selection_style::{cycle_selection_connector_caps, selected_style_target_ids};
 use crate::{CanvasEngine, ToolMode, ToolState};
-use canvas_math::{Rect, Vec2};
+use canvas_math::Vec2;
 use canvas_schema::EraserMode;
 use serde::Serialize;
 
@@ -20,6 +18,7 @@ pub enum ActionId {
     ToolSelect,
     ToolHand,
     ToolText,
+    ToolCard,
     ToolInk,
     ToolEraser,
     ToolLasso,
@@ -32,7 +31,6 @@ pub enum ActionId {
     SelectEraserPreset(u8),
     ToolSizeDecrease,
     ToolSizeIncrease,
-    CreateCard,
     SelectAll,
     ClearSelection,
     DeleteSelection,
@@ -62,7 +60,6 @@ pub enum ActionId {
     NudgeDownFast,
     BringForward,
     SendBackward,
-    ToggleCardChrome,
     EditSelectedCard,
     EnterSelection,
     EscapeContext,
@@ -120,6 +117,25 @@ pub enum ActionAvailability {
     Hidden,
 }
 
+/// Semantic indicator kind for stateful Command Palette actions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ActionCheckKind {
+    /// Independent boolean toggle (renders as an inline checkbox).
+    Checkbox,
+    /// Mutually exclusive 1-of-N mode (renders as an active-only borderless checkmark).
+    Radio,
+}
+
+/// Live state for stateful Command Palette actions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct ActionCheckState {
+    pub kind: ActionCheckKind,
+    pub checked: bool,
+    #[serde(default)]
+    pub mixed: bool,
+}
+
 /// Serializable descriptor returned to Web & iPad Command Palette / `UIKeyCommand` projectors.
 #[derive(Debug, Clone, Serialize)]
 pub struct ActionDescriptor {
@@ -130,6 +146,8 @@ pub struct ActionDescriptor {
     pub shortcut: Option<String>,
     pub enabled: bool,
     pub disabled_reason_copy_id: Option<String>,
+    /// Live state for stateful Command Palette items (`None` for one-shot commands & cycles).
+    pub check: Option<ActionCheckState>,
     /// For modifier-chord actions: single-char key for iPadOS `UIKeyCommand`.
     pub ui_key_input: Option<String>,
     /// Bitmask for `UIKeyCommand`: `1 = Mod(⌘)`, `2 = Shift`, `4 = Alt`.
@@ -180,6 +198,17 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         category: "Tools",
         keywords: &["text", "type", "label", "loose", "typography"],
         default_chord: Some("T"),
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::ToolCard,
+        key: "tool.card",
+        copy_id: "action.tool_card",
+        fallback_title: "Card Tool",
+        category: "Tools",
+        keywords: &["card", "sticky", "note", "box", "add", "create"],
+        default_chord: Some("S"),
         ui_key_input: None,
         ui_key_mods: 0,
     },
@@ -242,10 +271,10 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         id: ActionId::ToggleEraserMode,
         key: "eraser.toggle_mode",
         copy_id: "action.toggle_eraser_mode",
-        fallback_title: "Toggle Pixel / Stroke Eraser",
+        fallback_title: "Switch Eraser Mode",
         category: "Eraser",
         keywords: &[
-            "eraser", "pixel", "vector", "split", "whole", "object", "stroke",
+            "toggle", "switch", "eraser", "pixel", "vector", "split", "whole", "object", "stroke",
         ],
         default_chord: Some("Shift+E"),
         ui_key_input: None,
@@ -255,9 +284,17 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         id: ActionId::SetEraserModePixel,
         key: "eraser.mode_pixel",
         copy_id: "action.eraser_pixel",
-        fallback_title: "Eraser: Pixel Split Mode",
+        fallback_title: "Pixel eraser",
         category: "Eraser",
-        keywords: &["vector", "split", "precision", "partial", "pixel"],
+        keywords: &[
+            "eraser",
+            "vector",
+            "split",
+            "precision",
+            "partial",
+            "pixel",
+            "mode",
+        ],
         default_chord: None,
         ui_key_input: None,
         ui_key_mods: 0,
@@ -266,9 +303,17 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         id: ActionId::SetEraserModeStroke,
         key: "eraser.mode_stroke",
         copy_id: "action.eraser_stroke",
-        fallback_title: "Eraser: Whole Stroke Mode",
+        fallback_title: "Stroke eraser",
         category: "Eraser",
-        keywords: &["whole", "object", "continuous", "stroke", "full"],
+        keywords: &[
+            "eraser",
+            "whole",
+            "object",
+            "continuous",
+            "stroke",
+            "full",
+            "mode",
+        ],
         default_chord: None,
         ui_key_input: None,
         ui_key_mods: 0,
@@ -360,17 +405,6 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
             "larger", "thicker", "bigger", "grow", "width", "radius", "bracket",
         ],
         default_chord: Some("]"),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::CreateCard,
-        key: "board.create_card",
-        copy_id: "action.create_card",
-        fallback_title: "New Card",
-        category: "Board",
-        keywords: &["sticky", "note", "card", "add", "create", "box"],
-        default_chord: Some("S"),
         ui_key_input: None,
         ui_key_mods: 0,
     },
@@ -565,9 +599,17 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         id: ActionId::CycleConnectorCaps,
         key: "connector.cycle_caps",
         copy_id: "action.cycle_connector_caps",
-        fallback_title: "Toggle Connector Arrows",
+        fallback_title: "Cycle Connector Arrows",
         category: "Arrange",
-        keywords: &["arrow", "arrowhead", "connector", "cap", "direction"],
+        keywords: &[
+            "cycle",
+            "toggle",
+            "arrow",
+            "arrowhead",
+            "connector",
+            "cap",
+            "direction",
+        ],
         default_chord: None,
         ui_key_input: None,
         ui_key_mods: 0,
@@ -604,17 +646,6 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         default_chord: Some("Mod+["),
         ui_key_input: Some("["),
         ui_key_mods: 1,
-    },
-    ActionMeta {
-        id: ActionId::ToggleCardChrome,
-        key: "editor.toggle_card_chrome",
-        copy_id: "action.toggle_card_chrome",
-        fallback_title: "Convert Card / Loose Text",
-        category: "Editor",
-        keywords: &["card", "loose", "text", "borderless", "convert", "chrome"],
-        default_chord: None,
-        ui_key_input: None,
-        ui_key_mods: 0,
     },
     ActionMeta {
         id: ActionId::Undo,
@@ -675,9 +706,11 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         id: ActionId::ToggleVimMode,
         key: "editor.toggle_vim_mode",
         copy_id: "action.toggle_vim_mode",
-        fallback_title: "Toggle Vim Mode",
+        fallback_title: "Vim mode",
         category: "Editor",
-        keywords: &["vim", "modal", "normal", "insert", "keybinds", "keyboard"],
+        keywords: &[
+            "toggle", "vim", "modal", "normal", "insert", "keybinds", "keyboard",
+        ],
         default_chord: None,
         ui_key_input: None,
         ui_key_mods: 0,
@@ -729,7 +762,7 @@ impl ActionId {
 }
 
 fn has_selected_connector(engine: &CanvasEngine) -> bool {
-    engine.selection.iter().any(|id| {
+    selected_style_target_ids(engine).iter().any(|id| {
         engine
             .sync
             .view_doc
@@ -749,6 +782,29 @@ fn is_single_selected_connector(engine: &CanvasEngine) -> bool {
                 .get(id)
                 .is_some_and(|n| matches!(n.kind, canvas_schema::NodeKind::Connector { .. }))
         })
+}
+
+/// Evaluate live toggle or mutually-exclusive mode state for Command Palette actions.
+#[must_use]
+pub fn action_check(engine: &CanvasEngine, id: ActionId) -> Option<ActionCheckState> {
+    match id {
+        ActionId::ToggleVimMode => Some(ActionCheckState {
+            kind: ActionCheckKind::Checkbox,
+            checked: engine.prefs.vim_mode,
+            mixed: false,
+        }),
+        ActionId::SetEraserModePixel => Some(ActionCheckState {
+            kind: ActionCheckKind::Radio,
+            checked: engine.prefs.eraser_mode == EraserMode::VectorSplit,
+            mixed: false,
+        }),
+        ActionId::SetEraserModeStroke => Some(ActionCheckState {
+            kind: ActionCheckKind::Radio,
+            checked: engine.prefs.eraser_mode == EraserMode::WholeStroke,
+            mixed: false,
+        }),
+        _ => None,
+    }
 }
 
 /// Evaluate whether an action is enabled, dimmed (discoverable), or hidden in current state.
@@ -822,7 +878,6 @@ fn selection_action_availability(engine: &CanvasEngine, id: ActionId) -> ActionA
         | ActionId::BringForward
         | ActionId::SendBackward
         | ActionId::ClearSelection
-        | ActionId::ToggleCardChrome
             if engine.selection.is_empty() =>
         {
             ActionAvailability::Disabled("action.reason_requires_selection")
@@ -848,6 +903,7 @@ fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> Acti
         ActionId::ToolSelect => engine.set_tool_mode(ToolMode::Select),
         ActionId::ToolHand => engine.set_tool_mode(ToolMode::Hand),
         ActionId::ToolText => engine.set_tool_mode(ToolMode::Text),
+        ActionId::ToolCard => engine.set_tool_mode(ToolMode::Card),
         ActionId::ToolInk => engine.set_tool_mode(ToolMode::Ink),
         ActionId::ToolEraser => engine.set_tool_mode(ToolMode::Eraser),
         ActionId::ToolLasso => engine.set_tool_mode(ToolMode::Lasso),
@@ -871,7 +927,6 @@ fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> Acti
         }
         ActionId::ToolSizeDecrease => adjust_active_tool_size(engine, -1.0),
         ActionId::ToolSizeIncrease => adjust_active_tool_size(engine, 1.0),
-        ActionId::CreateCard => create_centered_card(engine, viewport),
         ActionId::Undo => {
             let _ = engine.undo();
         }
@@ -931,7 +986,6 @@ fn apply_selection_action(engine: &mut CanvasEngine, id: ActionId) -> ActionEffe
         ActionId::NudgeDownFast => nudge_selection(engine, 0.0, 10.0),
         ActionId::BringForward => reorder_selection(engine, true),
         ActionId::SendBackward => reorder_selection(engine, false),
-        ActionId::ToggleCardChrome => toggle_selected_chrome(engine),
         ActionId::EditSelectedCard | ActionId::EnterSelection => return enter_selection(engine),
         ActionId::EscapeContext => return escape_context(engine),
         ActionId::SelectNextSibling => return cycle_sibling(engine, false),
@@ -956,28 +1010,10 @@ fn adjust_active_tool_size(engine: &mut CanvasEngine, dir: f32) {
         ToolMode::Select
         | ToolMode::Hand
         | ToolMode::Text
+        | ToolMode::Card
         | ToolMode::Lasso
         | ToolMode::Section
         | ToolMode::Connector => {}
-    }
-}
-
-fn create_centered_card(engine: &mut CanvasEngine, viewport: Vec2) {
-    let count = engine.doc().nodes.len();
-    #[allow(clippy::cast_precision_loss)]
-    let stagger = ((count % 5) as f64) * 24.0;
-    let center = engine
-        .camera
-        .screen_to_world(Vec2::new(viewport.x * 0.5, viewport.y * 0.5));
-    let bounds = Rect::new(
-        center.x - 150.0 + stagger,
-        center.y - 75.0 + stagger,
-        300.0,
-        150.0,
-    );
-    let starter = format!("# Card {}\n\nWrite Markdown or $E = mc^2$", count + 1);
-    if let Ok(id) = engine.create_card(bounds, &starter) {
-        let _ = engine.begin_editing_node(&id);
     }
 }
 
@@ -1023,6 +1059,7 @@ pub fn search_actions(engine: &CanvasEngine, query: &str, is_apple: bool) -> Vec
                 shortcut,
                 enabled,
                 disabled_reason_copy_id: disabled_reason,
+                check: action_check(engine, meta.id),
                 ui_key_input: meta.ui_key_input.map(str::to_owned),
                 ui_key_mods: meta.ui_key_mods,
             },

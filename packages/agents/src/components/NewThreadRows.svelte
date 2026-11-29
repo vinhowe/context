@@ -26,7 +26,7 @@
   } = $props();
 </script>
 
-<div class="mx-auto flex w-full max-w-3xl flex-col gap-3 px-6 py-5">
+<div class="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-3 px-4 py-4 sm:px-6 sm:py-5">
   {#if entryTitle}
     <div class="flex items-center gap-2 rounded-control border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
       <Link2 class="size-3.5 shrink-0" />

@@ -1,6 +1,8 @@
 use crate::state::WetInkStroke;
 use canvas_math::{Camera, LinearRgb, Oklch, Rect, Vec2};
-use canvas_schema::{InkPointDelta, InkStroke, Node, NodeId, NodeKind, StylusSample};
+use canvas_schema::{
+    InkLiveTransform, InkPointDelta, InkStroke, Node, NodeId, NodeKind, StylusSample,
+};
 use std::collections::BTreeMap;
 
 /// Borrowed view over either a committed or wet ink stroke for GPU packing.
@@ -10,6 +12,7 @@ pub struct InkSlice<'a> {
     pub color: LinearRgb,
     pub base_width: f32,
     pub points: &'a [InkPointDelta],
+    pub transform: Option<InkLiveTransform>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -134,13 +137,17 @@ pub fn pack_ink_segments(stroke: InkSlice<'_>, camera: Camera, out: &mut Vec<f32
     let Some(first) = stroke.points.first() else {
         return;
     };
-    let mut prev_pos = Vec2::new(
+    let apply_xf = |p: Vec2| match stroke.transform {
+        Some(xf) => xf.transform_point(p),
+        None => p,
+    };
+    let mut raw_pos = Vec2::new(
         stroke.origin.x + f64::from(first.dx),
         stroke.origin.y + f64::from(first.dy),
     );
     let mut smooth_p = clamp_pressure(first.pressure);
     let start = WorldSample {
-        pos: prev_pos,
+        pos: apply_xf(raw_pos),
         radius: radius_for(stroke.base_width, smooth_p),
     };
 
@@ -152,10 +159,10 @@ pub fn pack_ink_segments(stroke: InkSlice<'_>, camera: Camera, out: &mut Vec<f32
     let mut samples = Vec::with_capacity(stroke.points.len());
     samples.push(start);
     for pt in stroke.points.iter().skip(1) {
-        prev_pos = Vec2::new(prev_pos.x + f64::from(pt.dx), prev_pos.y + f64::from(pt.dy));
+        raw_pos = Vec2::new(raw_pos.x + f64::from(pt.dx), raw_pos.y + f64::from(pt.dy));
         smooth_p = smooth_p * 0.65 + clamp_pressure(pt.pressure) * 0.35;
         samples.push(WorldSample {
-            pos: prev_pos,
+            pos: apply_xf(raw_pos),
             radius: radius_for(stroke.base_width, smooth_p),
         });
     }

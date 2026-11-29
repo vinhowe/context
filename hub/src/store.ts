@@ -3,8 +3,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { isEvent, type HubEvent } from "./protocol.js";
-import { DatabaseSync, type Db } from "./sqlite.js";
+import { isEvent, type HubEvent } from "./protocol.ts";
+import { DatabaseSync, type Db } from "./sqlite.ts";
 
 const SCHEMA = `
 create table if not exists meta (key text primary key, value text not null);
@@ -116,7 +116,10 @@ export class EventStore {
 }
 
 export class AssetStore {
-  constructor(readonly dir: string) {
+  readonly dir: string;
+
+  constructor(dir: string) {
+    this.dir = dir;
     mkdirSync(dir, { recursive: true });
   }
 

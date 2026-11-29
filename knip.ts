@@ -8,7 +8,7 @@ const config: KnipConfig = {
     "**/components/ui/**",
     "apps/sidebar/src/renderer/src/lib/utils.ts",
   ],
-  ignoreBinaries: ["codex", "wrangler"], // CLIs installed out-of-band or run via dlx
+  ignoreBinaries: ["wrangler"], // CLIs installed out-of-band or run via dlx
   workspaces: {
     ".": {
       // Run by path: by hand, from hooks, and on photon (cdp.ts).
@@ -21,10 +21,6 @@ const config: KnipConfig = {
     "apps/canvas-web": {
       // Built by `just build-wasm` (gitignored); typed in src/env.d.ts so JS-only worktrees stay green.
       ignoreUnresolved: [/^\$canvas-wasm$/],
-    },
-    server: {
-      // mcp-bridge.ts is spawned per Codex run.
-      entry: ["src/mcp-bridge.ts"],
     },
     "apps/sidebar": {
       // The long-log check, run by path (tests/perf/check.ts says how); the hook the threads

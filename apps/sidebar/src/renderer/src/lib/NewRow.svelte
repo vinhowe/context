@@ -7,21 +7,31 @@
   import type { VimMode } from "./editor";
   import { INDENT } from "./indent";
   import { besideNew, keepNew, leaveNew, shiftNew } from "./newrow";
+  import { bulletMark } from "./rowmark";
+  import { rowTint } from "./stance";
   import { ui, type NewRow } from "./ui.svelte";
   import Bullet from "./Bullet.svelte";
   import Editor from "./Editor.svelte";
   import RowChips from "./RowChips.svelte";
 
-  const { row, onmode }: { row: NewRow; onmode: (m: VimMode) => void } = $props();
+  const { row, focused, onmode }: { row: NewRow; focused: boolean; onmode: (m: VimMode) => void } = $props();
   /** Where it is, as it opened (once it's kept or left, the row being written is gone). */
   const placed: NewRow = untrack(() => $state.snapshot(row));
   /** Kept (j/k past it goes on from it, if something was written). */
   let kept = false;
+  const stance = $derived(ui.editing?.kind === "new" ? (ui.editing.choices?.stance ?? null) : null);
+  const tint = $derived(rowTint(stance, true, focused));
 </script>
 
-<div data-new-row class="flex items-baseline rounded-sm py-0.5 pr-1.5 pl-0.5">
+<!-- (data-entry: so the behavior record sees it selected, like any row.) -->
+<div
+  data-new-row
+  data-entry="new"
+  data-selected="true"
+  class="flex items-baseline rounded-sm py-0.5 pr-1.5 pl-0.5 {tint}"
+>
   <div class="flex min-w-0 flex-1 gap-1" style:padding-left="{placed.depth * INDENT}px">
-    <Bullet folded={false} mark="focused" />
+    <Bullet folded={false} mark={bulletMark(true, focused)} />
     <div class="min-w-0 flex-1">
       <Editor
         bind:this={ui.editor}

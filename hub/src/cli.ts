@@ -1,4 +1,4 @@
-// pnpm -C hub cli <command>, on the hub's directory (HUB_DIR, default ~/.local/share/note-hub):
+// pnpm -C hub cli <command>, on the hub's directory (HUB_DIR, default ~/.local/share/context-hub):
 //   seed <events.jsonl>   start an empty hub's log from a file of events, in its order (the
 //                         translated log, apps/sidebar/docs/vocabulary.md); refuses a hub with any
 //   copy <dir>            a copy of the log, consistent while the hub runs, as a new hub in <dir>
@@ -6,10 +6,10 @@
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "./sqlite.js";
-import { EventStore } from "./store.js";
+import { DatabaseSync } from "./sqlite.ts";
+import { EventStore } from "./store.ts";
 
-const dir = process.env.HUB_DIR ?? join(homedir(), ".local/share/note-hub");
+const dir = process.env.HUB_DIR ?? join(homedir(), ".local/share/context-hub");
 const [command, arg] = process.argv.slice(2);
 const say = (line: string) => console.log(`[hub] ${line}`);
 

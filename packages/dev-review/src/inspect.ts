@@ -126,3 +126,25 @@ function describeElement(el: HTMLElement, r = el.getBoundingClientRect()): Inspe
     rect: { x: r.left, y: r.top, width: r.width, height: r.height },
   };
 }
+
+/** Place the inspector popover near the inspected rect without clipping off the viewport. */
+export function computePopoverPosition(rect: BoxRect, hasCopy: boolean): { x: number; y: number } {
+  const margin = 8;
+  const width = Math.min(360, window.innerWidth - margin * 2);
+  const approxHeight = hasCopy ? 410 : 250;
+  const maxX = Math.max(margin, window.innerWidth - width - margin);
+  const maxY = Math.max(margin, window.innerHeight - approxHeight - margin);
+  const preferBelow = rect.y + rect.height + 10;
+  const y = preferBelow <= maxY ? preferBelow : Math.max(margin, rect.y - approxHeight - 10);
+  const x = Math.min(maxX, Math.max(margin, rect.x));
+  return { x, y };
+}
+
+/** Expand an element bounding box by `pad` pixels clamped to the viewport, or undefined if tiny. */
+export function paddedCaptureRect(rect: BoxRect, pad = 24): BoxRect | undefined {
+  const x = Math.max(0, Math.floor(rect.x - pad));
+  const y = Math.max(0, Math.floor(rect.y - pad));
+  const width = Math.min(window.innerWidth - x, Math.ceil(rect.width + pad * 2));
+  const height = Math.min(window.innerHeight - y, Math.ceil(rect.height + pad * 2));
+  return width > 16 && height > 16 ? { x, y, width, height } : undefined;
+}

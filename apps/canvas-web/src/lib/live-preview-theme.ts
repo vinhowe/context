@@ -1,5 +1,6 @@
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
+import { TARGET_X_HEIGHT } from "#lib/selection-style";
 import type { CardStyle, TextFont } from "#lib/wasm/bridge";
 
 /** Tailwind font utility class matching each curated `TextFont` voice. */
@@ -39,14 +40,14 @@ function headingStyle(
   lineHeight: string,
   letterSpacing: string,
 ): Record<string, string> {
-  return { fontFamily, fontSize: `${px}px`, fontWeight: "600", letterSpacing, lineHeight, fontSizeAdjust: "none" };
+  return { fontFamily, fontSize: `${px}px`, fontWeight: "600", letterSpacing, lineHeight };
 }
 
 /** Zoom-scaled CodeMirror 6 theme matching `CardLayer.svelte` typography & pure achromatic tokens. */
 export function buildLivePreviewTheme(zoom: number, style: CardStyle): Extension {
   const base = style.base_font_size || 14;
-  const padY = (style.chrome === "loose" ? 4 : 14) * zoom;
-  const padX = (style.chrome === "loose" ? 6 : 16) * zoom;
+  const padY = (style.chrome === "loose" ? 0 : 14) * zoom;
+  const padX = (style.chrome === "loose" ? 2 : 16) * zoom;
   const headFont = style.font === "serif" ? "var(--font-sans)" : cssFontForVoice(style.font);
   return EditorView.theme({
     "&": {
@@ -54,7 +55,8 @@ export function buildLivePreviewTheme(zoom: number, style: CardStyle): Extension
       color: "var(--color-foreground)",
       fontFamily: cssFontForVoice(style.font),
       fontSize: `${base * zoom}px`,
-      lineHeight: "1.45",
+      fontSizeAdjust: String(TARGET_X_HEIGHT),
+      lineHeight: "1.4",
       textAlign: style.align,
     },
     "&.cm-focused": { outline: "none" },
@@ -62,18 +64,16 @@ export function buildLivePreviewTheme(zoom: number, style: CardStyle): Extension
     ".cm-content": {
       padding: `${padY}px ${padX}px`,
       caretColor: "var(--color-foreground)",
-      fontSizeAdjust: style.font === "serif" ? "0.517" : "none",
     },
     ".cm-line": { padding: "0" },
-    ".cm-lp-h1": headingStyle(headFont, base * 1.5 * zoom, "1.32", "-0.025em"),
-    ".cm-lp-h2": headingStyle(headFont, base * 1.25 * zoom, "1.35", "-0.025em"),
-    ".cm-lp-h3": headingStyle(headFont, base * 1.07 * zoom, "1.35", "-0.02em"),
+    ".cm-lp-h1": headingStyle(headFont, base * 1.5 * zoom, "1.4", "-0.025em"),
+    ".cm-lp-h2": headingStyle(headFont, base * 1.25 * zoom, "1.4", "-0.025em"),
+    ".cm-lp-h3": headingStyle(headFont, base * 1.08 * zoom, "1.4", "-0.02em"),
     ".cm-lp-syntax": { opacity: "0.42", fontFamily: "var(--font-mono)", fontSize: "0.85em" },
     ".cm-lp-bullet": { opacity: "0.65" },
     ".cm-lp-code": {
       fontFamily: "var(--font-mono)",
       fontSize: "0.88em",
-      fontSizeAdjust: "none",
       backgroundColor: "var(--color-muted)",
       borderRadius: `${4 * zoom}px`,
       padding: `0 ${4 * zoom}px`,
@@ -81,7 +81,6 @@ export function buildLivePreviewTheme(zoom: number, style: CardStyle): Extension
     ".cm-lp-math-src": {
       fontFamily: "var(--font-mono)",
       fontSize: "0.88em",
-      fontSizeAdjust: "none",
       color: "var(--color-muted-foreground)",
     },
   });

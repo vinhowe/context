@@ -72,9 +72,9 @@ export default defineConfig(
     rules: { "@typescript-eslint/no-confusing-void-expression": "off" },
   },
   {
-    // The sidebar's shared code also runs in Node as it is (the perf kit, the gateway's tools:
-    // --experimental-strip-types), which can only strip types: no parameter properties.
-    files: ["apps/sidebar/src/shared/**/*.ts"],
+    // Code that runs directly in Node via native type stripping (hub, issues CLI, scripts, and the
+    // sidebar's shared code used by the perf kit and gateway): no parameter properties.
+    files: ["apps/sidebar/src/shared/**/*.ts", "hub/src/**/*.ts", "packages/issues/src/**/*.ts", "scripts/*.ts"],
     rules: { "@typescript-eslint/parameter-properties": "error" },
   },
   {

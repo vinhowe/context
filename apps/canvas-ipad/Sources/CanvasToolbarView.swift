@@ -1,0 +1,453 @@
+import SwiftUI
+
+/// Tactile press feedback + opaque hit region for iPad touch & Apple Pencil.
+struct ConcentricBarButtonStyle: ButtonStyle {
+  let active: Bool
+  var horizontalPadding: CGFloat = 12
+  var minWidth: CGFloat = 0
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .padding(.horizontal, horizontalPadding)
+      .frame(minWidth: minWidth, minHeight: 36)
+      .foregroundStyle(active ? Color(uiColor: .systemBackground) : Color.primary)
+      .background(
+        active
+          ? Color.primary
+          : (configuration.isPressed ? Color.primary.opacity(0.12) : Color.clear),
+        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+      )
+      .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+      .opacity(configuration.isPressed && active ? 0.85 : 1.0)
+  }
+}
+
+/// Concentric floating bar scaled for iPad touch targets (44pt cross-axis):
+/// uniform 4pt inset around 36pt controls (`R_inner = 8pt` -> `R_outer = 12pt`).
+struct FloatingBar<Content: View>: View {
+  var axis: Axis = .horizontal
+  @ViewBuilder let content: Content
+
+  var body: some View {
+    let layout = axis == .vertical
+      ? AnyLayout(VStackLayout(spacing: 4))
+      : AnyLayout(HStackLayout(spacing: 4))
+    layout {
+      content
+    }
+    .padding(4)
+    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    .overlay(
+      RoundedRectangle(cornerRadius: 12, style: .continuous)
+        .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
+    )
+    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+  }
+}
+
+/// Slim split top bar: brand/search/sync on top-left, undo/redo/zoom on top-right.
+/// Stays compact and overflow-free across landscape, portrait, and Split View widths.
+struct CanvasTopBarView: View {
+  @Environment(ReviewStore.self) private var review: ReviewStore?
+  @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
+
+  let bridge: CanvasEngineBridge
+  let session: BoardSessionController
+  let viewportWidth: CGFloat
+  var isTopDocked: Bool = false
+  var onMeasureLeading: ((CGFloat) -> Void)? = nil
+  var onMeasureTrailing: ((CGFloat) -> Void)? = nil
+
+  private var isNarrow: Bool {
+    viewportWidth < 560
+  }
+
+  private var isCompactSync: Bool {
+    isNarrow || (isTopDocked && viewportWidth < 960)
+  }
+
+  private var syncVariant: String {
+    bridge.syncStatus == .online ? "online" : "offline"
+  }
+
+  private var syncFallback: String {
+    bridge.syncStatus == .online ? "Synced" : "Offline — queued locally"
+  }
+
+  private var resolvedSyncLabel: String {
+    review?.entry(id: "status.sync")?.variants?[syncVariant] ?? syncFallback
+  }
+
+  var body: some View {
+    HStack(spacing: 8) {
+      FloatingBar {
+        CopyText(id: "app.title", fallback: "Context", bold: true, opticalCapTrim: true)
+          .padding(.horizontal, isNarrow ? 8 : 12)
+          .frame(height: 36)
+
+        Divider().frame(height: 18)
+
+        Button {
+          tooltipCoordinator?.dismiss()
+          session.isBoardSwitcherOpen = true
+        } label: {
+          HStack(spacing: 6) {
+            Image(systemName: "square.stack")
+              .font(.body.weight(.medium))
+            if !isNarrow {
+              Text(session.currentBoardTitle)
+                .font(.subheadline.weight(.medium))
+                .opticalCapTrim(textStyle: .subheadline, weight: .medium)
+                .lineLimit(1)
+                .frame(maxWidth: 140, alignment: .leading)
+            }
+          }
+        }
+        .buttonStyle(
+          ConcentricBarButtonStyle(
+            active: session.isBoardSwitcherOpen,
+            horizontalPadding: isNarrow ? 0 : 10,
+            minWidth: 36
+          )
+        )
+        .accessibilityLabel(review?.entry(id: "boards.switcher_button")?.template ?? "Boards")
+        .canvasHoverTooltip(
+          id: "topbar.boards",
+          label: session.currentBoardTitle,
+          placement: .bottomLeading
+        )
+
+        Divider().frame(height: 18)
+
+        Button {
+          tooltipCoordinator?.dismiss()
+          bridge.isPaletteOpen = true
+        } label: {
+          Image(systemName: "magnifyingglass")
+            .font(.body.weight(.medium))
+        }
+        .buttonStyle(
+          ConcentricBarButtonStyle(
+            active: bridge.isPaletteOpen,
+            horizontalPadding: 0,
+            minWidth: 36
+          )
+        )
+        .accessibilityLabel("Command Palette")
+        .canvasHoverTooltip(
+          id: "topbar.palette",
+          label: "Command Palette",
+          shortcut: "⌘K",
+          placement: .bottomLeading
+        )
+
+        Divider().frame(height: 18)
+
+        HStack(spacing: 6) {
+          Circle()
+            .fill(bridge.syncStatus == .online ? Color.green : Color.secondary.opacity(0.4))
+            .frame(width: 7, height: 7)
+          if !isCompactSync {
+            CopyText(
+              id: "status.sync",
+              fallback: syncFallback,
+              variant: syncVariant,
+              textStyle: .subheadline,
+              opticalCapTrim: true
+            )
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+          }
+          if !bridge.remotePeers.isEmpty {
+            Text("+\(bridge.remotePeers.count)")
+              .font(.caption.weight(.medium).monospacedDigit())
+              .opticalCapTrim(textStyle: .caption1, weight: .medium)
+              .padding(.horizontal, 6)
+              .padding(.vertical, 2)
+              .background(Color.primary.opacity(0.08), in: Capsule())
+          }
+        }
+        .padding(.horizontal, isCompactSync ? 8 : 10)
+        .frame(height: 36)
+        .accessibilityLabel(resolvedSyncLabel)
+      }
+      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+        onMeasureLeading?(width)
+      }
+
+      Spacer(minLength: 8)
+
+      FloatingBar {
+        Button {
+          tooltipCoordinator?.dismiss()
+          bridge.undo()
+        } label: {
+          Image(systemName: "arrow.uturn.backward")
+            .font(.body.weight(.medium))
+        }
+        .buttonStyle(ConcentricBarButtonStyle(active: false, horizontalPadding: 0, minWidth: 36))
+        .disabled(!bridge.canUndo)
+        .opacity(bridge.canUndo ? 1.0 : 0.38)
+        .keyboardShortcut("z", modifiers: .command)
+        .accessibilityLabel("Undo")
+        .canvasHoverTooltip(
+          id: "topbar.undo",
+          label: "Undo",
+          shortcut: "⌘Z",
+          placement: .bottom,
+          enabled: bridge.canUndo
+        )
+
+        Button {
+          tooltipCoordinator?.dismiss()
+          bridge.redo()
+        } label: {
+          Image(systemName: "arrow.uturn.forward")
+            .font(.body.weight(.medium))
+        }
+        .buttonStyle(ConcentricBarButtonStyle(active: false, horizontalPadding: 0, minWidth: 36))
+        .disabled(!bridge.canRedo)
+        .opacity(bridge.canRedo ? 1.0 : 0.38)
+        .keyboardShortcut("z", modifiers: [.command, .shift])
+        .accessibilityLabel("Redo")
+        .canvasHoverTooltip(
+          id: "topbar.redo",
+          label: "Redo",
+          shortcut: "⇧⌘Z",
+          placement: .bottom,
+          enabled: bridge.canRedo
+        )
+
+        Divider().frame(height: 18)
+
+        Button {
+          tooltipCoordinator?.dismiss()
+          bridge.resetCamera()
+        } label: {
+          CopyText(
+            id: "toolbar.zoom_label",
+            fallback: "\(bridge.zoomPercent)%",
+            params: ["percent": "\(bridge.zoomPercent)"],
+            textStyle: .subheadline,
+            monospacedDigits: true,
+            opticalCapTrim: true
+          )
+          .foregroundStyle(.secondary)
+          .frame(minWidth: 56, minHeight: 36)
+          .padding(.horizontal, 6)
+          .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut("0", modifiers: .command)
+        .accessibilityLabel("Zoom \(bridge.zoomPercent) percent, tap to reset")
+        .canvasHoverTooltip(
+          id: "topbar.zoom",
+          label: "Reset zoom",
+          shortcut: "⌘0",
+          placement: .bottomTrailing
+        )
+      }
+      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+        onMeasureTrailing?(width)
+      }
+    }
+  }
+}
+
+private struct DockToolButton: View {
+  @Environment(ReviewStore.self) private var review: ReviewStore?
+  @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
+
+  let systemImage: String
+  let copyId: String
+  let fallback: String
+  let shortcut: String
+  let tooltipPlacement: CanvasTooltipPlacement
+  var active = false
+  var tooltipEnabled = true
+  let action: () -> Void
+
+  private var showCopyLabel: Bool {
+    review?.reviewMode ?? false
+  }
+
+  private var resolvedLabel: String {
+    review?.entry(id: copyId)?.template ?? fallback
+  }
+
+  var body: some View {
+    Button {
+      tooltipCoordinator?.dismiss()
+      action()
+    } label: {
+      HStack(spacing: 6) {
+        Image(systemName: systemImage)
+          .font(.body.weight(.medium))
+        if showCopyLabel {
+          CopyText(id: copyId, fallback: fallback, textStyle: .subheadline, opticalCapTrim: true)
+        }
+      }
+      .frame(minWidth: showCopyLabel ? 0 : 40, minHeight: 36)
+    }
+    .buttonStyle(
+      ConcentricBarButtonStyle(
+        active: active,
+        horizontalPadding: showCopyLabel ? 10 : 0,
+        minWidth: 40
+      )
+    )
+    .accessibilityLabel(resolvedLabel)
+    .accessibilityIdentifier("copy:\(copyId)")
+    .canvasHoverTooltip(
+      id: copyId,
+      label: resolvedLabel,
+      shortcut: shortcut,
+      placement: tooltipPlacement,
+      enabled: tooltipEnabled && !showCopyLabel
+    )
+  }
+}
+
+private struct DockToolSpec: Identifiable {
+  let id: String
+  let mode: CanvasToolMode
+  let systemImage: String
+  let fallback: String
+  let shortcut: String
+}
+
+/// Dockable floating tool dock supporting all four screen edges with automatic orientation flip,
+/// touch/Pencil-friendly hit targets, and axis-aware scroll fallback for narrow Split View widths.
+struct CanvasToolDockView: View {
+  let bridge: CanvasEngineBridge
+  let viewportSize: CGSize
+  let dock: DockInteraction
+
+  @GestureState private var isGestureActive = false
+  @State private var measuredHorizontalToolsWidth: CGFloat = 356
+  @State private var measuredVerticalToolsHeight: CGFloat = 356
+
+  private static let toolSpecs: [DockToolSpec] = [
+    DockToolSpec(id: "toolbar.tool_select", mode: .select, systemImage: "cursorarrow", fallback: "Select", shortcut: "V"),
+    DockToolSpec(id: "toolbar.tool_lasso", mode: .lasso, systemImage: "lasso", fallback: "Lasso", shortcut: "L"),
+    DockToolSpec(id: "toolbar.tool_hand", mode: .hand, systemImage: "hand.raised", fallback: "Hand", shortcut: "H"),
+    DockToolSpec(id: "toolbar.tool_text", mode: .text, systemImage: "textformat", fallback: "Text", shortcut: "T"),
+    DockToolSpec(id: "toolbar.tool_card", mode: .card, systemImage: "note.text", fallback: "Card", shortcut: "S"),
+    DockToolSpec(id: "toolbar.tool_section", mode: .section, systemImage: "rectangle.dashed", fallback: "Section", shortcut: "⇧S"),
+    DockToolSpec(id: "toolbar.tool_connector", mode: .connector, systemImage: "arrow.turn.down.right", fallback: "Connect", shortcut: "A"),
+    DockToolSpec(id: "toolbar.tool_ink", mode: .ink, systemImage: "pencil.tip", fallback: "Ink", shortcut: "P"),
+    DockToolSpec(id: "toolbar.tool_eraser", mode: .eraser, systemImage: "eraser", fallback: "Erase", shortcut: "E"),
+  ]
+
+  private var isVertical: Bool {
+    dock.edge.isVertical
+  }
+
+  private var maxToolsSpan: CGFloat {
+    let maxSpan = ToolbarDockGeometry.maxDockSpan(for: dock.edge, in: viewportSize)
+    // 8pt FloatingBar padding + 18pt DockGrabHandle + 4pt stack spacing
+    let chromeOverhead: CGFloat = 30
+    let axisMax = isVertical ? maxSpan.height : maxSpan.width
+    return max(80, axisMax - chromeOverhead)
+  }
+
+  private var needsScroll: Bool {
+    let measured = isVertical ? measuredVerticalToolsHeight : measuredHorizontalToolsWidth
+    return measured > maxToolsSpan + 0.5
+  }
+
+  var body: some View {
+    FloatingBar(axis: dock.edge.axis) {
+      DockGrabHandle(
+        edge: dock.edge,
+        isDragging: dock.isDragging,
+        onSelectEdge: { dock.onEvent(.selectEdge($0)) }
+      )
+      .gesture(dockDragGesture(minimumDistance: 4))
+
+      toolsContainer
+        .simultaneousGesture(
+          dockDragGesture(minimumDistance: 14),
+          isEnabled: !needsScroll || dock.isDragging
+        )
+    }
+    .onChange(of: isGestureActive) { _, active in
+      if !active && dock.isDragging {
+        dock.onEvent(.cancelled)
+      }
+    }
+  }
+
+  @ViewBuilder
+  private var toolsContainer: some View {
+    if needsScroll {
+      if isVertical {
+        ScrollView(.vertical, showsIndicators: false) {
+          toolsContent
+        }
+        .frame(height: maxToolsSpan)
+        .fixedSize(horizontal: true, vertical: false)
+      } else {
+        ScrollView(.horizontal, showsIndicators: false) {
+          toolsContent
+        }
+        .frame(width: maxToolsSpan)
+        .fixedSize(horizontal: false, vertical: true)
+      }
+    } else {
+      toolsContent
+    }
+  }
+
+  private var toolsContent: some View {
+    let layout = isVertical
+      ? AnyLayout(VStackLayout(spacing: 4))
+      : AnyLayout(HStackLayout(spacing: 4))
+    let tooltipSide = dock.edge.tooltipPlacement
+
+    return layout {
+      ForEach(Self.toolSpecs) { spec in
+        DockToolButton(
+          systemImage: spec.systemImage,
+          copyId: spec.id,
+          fallback: spec.fallback,
+          shortcut: spec.shortcut,
+          tooltipPlacement: tooltipSide,
+          active: bridge.toolMode == spec.mode,
+          tooltipEnabled: !dock.isDragging
+        ) {
+          guard !dock.isTapSuppressed() else { return }
+          bridge.setToolMode(spec.mode)
+        }
+      }
+    }
+    .fixedSize()
+    .onGeometryChange(for: CGSize.self) { $0.size } action: { newSize in
+      guard newSize.width > 10, newSize.height > 10 else { return }
+      if isVertical {
+        guard newSize.height >= newSize.width else { return }
+        measuredVerticalToolsHeight = newSize.height
+      } else {
+        guard newSize.width >= newSize.height else { return }
+        measuredHorizontalToolsWidth = newSize.width
+      }
+    }
+  }
+
+  private func dockDragGesture(minimumDistance: CGFloat) -> some Gesture {
+    DragGesture(
+      minimumDistance: minimumDistance,
+      coordinateSpace: .named(ToolbarDockGeometry.coordinateSpaceName)
+    )
+    .updating($isGestureActive) { _, active, _ in
+      active = true
+    }
+    .onChanged { value in
+      dock.onEvent(.changed(value))
+    }
+    .onEnded { value in
+      dock.onEvent(.ended(value))
+    }
+  }
+}

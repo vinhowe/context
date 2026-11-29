@@ -6,7 +6,6 @@
   import { tick, untrack } from "svelte";
   import { Copy } from "@context/dev-review";
   import { pinOf } from "$shared/pins";
-  import { copyPlain } from "./copy";
   import { cancelEdit, handoff, hasNeighbor, keepEditing, saveEdit } from "./edit";
   import type { VimMode } from "./editor";
   import { arrivalKey, isPinSection, isRow, type Line, type Row } from "./outline";
@@ -35,12 +34,24 @@
   import NewRow from "./NewRow.svelte";
   import { openNew } from "./newrow";
   import { shiftEditing } from "./nesting";
+  import { isLineSelected } from "./rowmark";
 
   const pane = thisPane();
   const { view, outline, inview } = pane;
   const sized = inview.sized;
   /** This pane has the keyboard: its selection shows as the one keys act on, and it edits. */
   const here = $derived(hasKeys(pane));
+  /** This pane has keyboard focus (no overlay, composer unfocused, window focused). */
+  const focused = $derived(here && ui.windowFocused && !ui.composerFocused && !ui.overlay);
+  /** A new row is open in this pane (o / O): it holds the active highlight, not the line it opened from. */
+  const writingNew = $derived(here && ui.editing?.kind === "new");
+  const lineSelected = (key: string, range?: ReadonlySet<string>): boolean =>
+    isLineSelected(key, { selKey: outline.selLine?.key, writingNew, range });
+  function selectLine(key: string): void {
+    if (ui.editing) ui.editor?.commit(); // clicking away from an open editor saves it
+    outline.selectedKey = key;
+    focusRoot();
+  }
   /** How far in a row sits: at glance, a level under its section's heading. */
   const depthOf = (row: Row): number => row.depth + (view.atGlance && isGlance(row.section) ? 1 : 0);
 
@@ -123,7 +134,6 @@
       doc={store.model.get(ui.editing.id)?.text ?? ""}
       insert={ui.editing.insert}
       cursor={ui.editing.cursor}
-      placeholder={copyPlain("sidebar.outline.caption_placeholder")}
       onsave={save}
       oncancel={cancelEdit}
       onpin={pinEditing}
@@ -138,7 +148,7 @@
 {/snippet}
 
 {#snippet newRow()}
-  {#if ui.editing?.kind === "new"}{#key ui.editing}<NewRow row={ui.editing} onmode={setMode} />{/key}{/if}
+  {#if ui.editing?.kind === "new"}{#key ui.editing}<NewRow row={ui.editing} {focused} onmode={setMode} />{/key}{/if}
 {/snippet}
 
 {#snippet block(line: Line, i: number)}
@@ -154,12 +164,9 @@
         heading={line.heading}
         folded={line.folded !== undefined}
         said={line.said}
-        selected={line.key === outline.selLine?.key}
-        focused={here && ui.windowFocused && !ui.composerFocused && !ui.overlay}
-        onselect={() => {
-          outline.selectedKey = line.key;
-          focusRoot();
-        }}
+        selected={lineSelected(line.key)}
+        {focused}
+        onselect={() => selectLine(line.key)}
       />
     </div>
   {:else if "heading" in line}
@@ -167,13 +174,10 @@
       <SectionHeading
         heading={line.heading}
         folded={line.folded}
-        selected={line.key === outline.selLine?.key}
-        focused={here && ui.windowFocused && !ui.composerFocused && !ui.overlay}
+        selected={lineSelected(line.key)}
+        {focused}
         top={i === 0}
-        onselect={() => {
-          outline.selectedKey = line.key;
-          focusRoot();
-        }}
+        onselect={() => selectLine(line.key)}
       />
     </div>
   {:else}
@@ -182,12 +186,9 @@
         count={line.quiet}
         words={line.words}
         expanded={line.expanded}
-        selected={line.key === outline.selLine?.key}
-        focused={here && ui.windowFocused && !ui.composerFocused && !ui.overlay}
-        onselect={() => {
-          outline.selectedKey = line.key;
-          focusRoot();
-        }}
+        selected={lineSelected(line.key)}
+        {focused}
+        onselect={() => selectLine(line.key)}
         ontoggle={() => setOpen(line.key, !line.expanded)}
       />
     </div>
@@ -215,13 +216,9 @@
       inAreas={row.inAreas}
       mirror={row.mirror}
       today={view.today}
-      selected={row.key === outline.selLine?.key || outline.range.has(row.key)}
-      focused={here && ui.windowFocused && !ui.composerFocused && !ui.overlay}
-      onselect={() => {
-        if (ui.editing) ui.editor?.commit(); // clicking away from an open editor saves it
-        outline.selectedKey = row.key;
-        focusRoot();
-      }}
+      selected={lineSelected(row.key, outline.range)}
+      {focused}
+      onselect={() => selectLine(row.key)}
       ontoggle={() => setOpen(row.key, !row.expanded)}
       onjump={switchTo}
       editor={here && ui.editing?.kind === "entry" && ui.editing.key === row.key ? entryEditor : undefined}

@@ -1,11 +1,11 @@
 # Context
 
-Three systems share this repo (directory `note-agent`, workspace scope `@context/*`): the note
-agent (`server/`, `apps/overlay/`), the threads & agents system (`apps/sidebar/`,
-`hub/`, `packages/agents/`, upstream T3 read-only in `vendor/t3code`, see `apps/sidebar/DESIGN.md`
-and `packages/agents/README.md`), and the infinite canvas (`crates/*`, `apps/canvas-{web,ipad,server}`,
-`packages/dev-review`, `packages/ui-theme`, `copy/catalog.toml`, see `docs/canvas-architecture.md`).
-Read the design doc for whatever you touch before changing it.
+Two systems share this repo (directory `note-agent`, workspace scope `@context/*`): the threads &
+agents system (`apps/sidebar/`, `hub/`, `packages/agents/`, `packages/context/`, upstream T3
+read-only in `vendor/t3code`, see `apps/sidebar/DESIGN.md` and `packages/agents/README.md`), and
+the infinite canvas (`crates/*`, `apps/canvas-{web,ipad,server}`, `packages/dev-review`,
+`packages/ui-theme`, `copy/catalog.toml`, see `docs/canvas-architecture.md`). Read the design doc
+for whatever you touch before changing it.
 
 ## How we work
 
@@ -51,19 +51,26 @@ an issue, flip it to `status = "approved"` via the confirmation hook).
 
 ## Commands
 
-- `pnpm check`: types, lint, format, knip, size and tests, in parallel.
+- `pnpm check`: types, lint, format, knip, size and tests, in parallel (Vitest packages use `--since-last-run` so unchanged suites finish in ~0.2s and previously failed tests always re-run; pass `pnpm check --all` or `pnpm test:all` to force a full test run, or `-- --no-since-last-run <file>` when targeting an unchanged test file).
 - `just check-rust` / `just build-wasm` / `just check-pr`: Rust fmt + panic-free clippy + tests,
   WASM build, and full Canvas PR gate.
 - `scripts/build-ipad.sh [sim|device]`: build and deploy the Swift/Metal iPad canvas app.
+- `scripts/shot-ipad.sh [--scene default|empty|peers|selection|palette|review] [--query <text>] [--appearance light|dark] [--dock bottom|top|left|right] [--skip-build] [--device <udid>] <out.png>`:
+  capture deterministic before/after iPad screenshots on `photon` via strictly headless
+  `xcrun simctl` (never `open -a Simulator`; boots with `--disabledJob` for the four
+  audio/telephony/media LaunchDaemons so Mac system audio/AirPods on `photon` are never disrupted;
+  always auto-shuts down on `EXIT` trap; disables live sync so shots never mutate the live board on
+  `neutron`). Build once with `scripts/build-ipad.sh sim`, then pass `--skip-build` for fast
+  multi-scene captures.
 - `pnpm test:behavior`: the sidebar's ~600-step behavior record (~15s, ~19s when the renderer
   changed; `--against <ref>` for a live side-by-side).
 - `pnpm -C apps/sidebar test:perf`: the sidebar's speed with a year (and more) of history, keydown
   to frame for every common key (~2 min; on photon set `CHROME` to the Chrome app's binary).
 - `pnpm usage`: which sidebar features get used and which never do (reads photon over ssh, read
   only; run on purpose, never a hook).
-- `pnpm format`; `scripts/redeploy-sidebar.sh` stages a desktop update into `out.next` on photon (non-disruptive — shows a **Restart to update** pill; only pass `--now` to force-restart when explicitly asked); `scripts/redeploy.sh` deploys the legacy overlay.
+- `pnpm format`; `scripts/redeploy-sidebar.sh` stages a desktop update into `out.next` on photon (non-disruptive — shows a **Restart to update** pill; only pass `--now` to force-restart when explicitly asked).
 - `T3_SERVER_URL=<server> pnpm -C packages/agents dev`: Agents client dev server against a T3 server.
-- On photon, `node --experimental-strip-types scripts/cdp.ts <port> …` drives a renderer.
+- On photon, `node scripts/cdp.ts <port> …` drives a renderer.
 
 ## Issues
 
@@ -71,5 +78,6 @@ Shared across all worktrees (`packages/issues`, `.git/issues/ops.jsonl`; `pnpm i
 
 - **Orient & claim:** `pnpm issue ready [--app X]`, `show <id>` (includes local screenshot paths), and `claim <id>` before starting so parallel worktrees don't collide.
 - **File discoveries & blockers:** log side bugs or follow-ups without derailing the current task via `pnpm issue add "<title>" [--app X] [--later] [--blocked-by ID] [--from ID]`, and wire prerequisites with `block <id> <blocker-id>`.
-- **Finish into `verify` with proof:** make one clean commit per issue (never push unless asked), then run `pnpm issue verify <id> --commit <sha> --note "..." [--attach <file> --caption "after"]` (or alias `done`; `--commit HEAD` resolves to the current commit SHA and is recorded per verification round so reopen bounces keep full history and the UI can check whether the fix is live in the running build). For UI fixes, snap an after screenshot with `pnpm shot agents --hash ... --out /tmp/after.png` and attach it; for desktop `sidebar`/`agents`/`dev-review` fixes, run `bash scripts/redeploy-sidebar.sh` — never `--now` unless asked — to stage the update so the user's **Restart to update** pill appears; for non-UI fixes, summarize verification in `--note`; only `close` when the user explicitly asks.
+- **Finish into `verify` with proof:** make one clean commit per issue (never push unless asked), then run `pnpm issue verify <id> --commit HEAD --note - [--attach <file> --caption "after"] <<'EOF'` (or alias `done`; `--commit HEAD` resolves to the current commit SHA and is recorded per verification round so reopen bounces keep full history and the UI can check whether the fix is live in the running build). For UI fixes, snap an after screenshot with `pnpm shot agents --hash ... --out /tmp/after.png` and attach it; for desktop `sidebar`/`agents`/`dev-review` fixes, run `bash scripts/redeploy-sidebar.sh` — never `--now` unless asked — to stage the update so the user's **Restart to update** pill appears; only `close` when the user explicitly asks.
+- **Write scannable Markdown notes (never a one-line wall of text):** issue bodies and notes render as Markdown (`--note -`, `--body -`, and `note <id> -` read stdin; `--note-file` / `--body-file` read a file). Pipe multi-line verification notes via heredoc (`<<'EOF'`) with a 1-sentence outcome followed by 2–4 short bullets (what changed, how to verify, any caveats) — skip long file lists or raw test output dumps unless something failed.
 - **Respect upstream warnings & copy guardrails:** if `show`/`ready` flags `WARN: upstream reopened`, inspect that blocker before building further on it; never record `copy` approvals or run `apply-copy` unless asked.

@@ -82,4 +82,55 @@ describe("renderMarkdown", () => {
     expect(html).not.toContain("<em>");
     expect(html).toContain("$5 and $10");
   });
+
+  it("resolves issue asset:<sha>.<ext> citations to clickable lightbox images and falls back safely", () => {
+    const sha = "a".repeat(64);
+    const md = `Still misaligned in ![after](asset:${sha}.png)`;
+    const resolved = renderMarkdown(md, {
+      resolveAssetUrl: (addr) => `http://127.0.0.1:9330/issues/assets/${addr.slice("asset:".length)}`,
+    });
+    expect(resolved).toMatch(
+      new RegExp(`<img src="http://127\\.0\\.0\\.1:9330/issues/assets/${sha}\\.png" alt="after"`),
+    );
+    expect(resolved).toMatch(new RegExp(`data-lightbox-src="http://127\\.0\\.0\\.1:9330/issues/assets/${sha}\\.png"`));
+
+    const relative = renderMarkdown(md, {
+      resolveAssetUrl: (addr) => `/issues/assets/${addr.slice("asset:".length)}`,
+    });
+    expect(relative).toMatch(new RegExp(`<img src="/issues/assets/${sha}\\.png" alt="after"`));
+
+    const unsafe = renderMarkdown(md, {
+      resolveAssetUrl: () => "javascript:alert(1)",
+    });
+    expect(unsafe).not.toMatch(/<img/);
+    expect(unsafe).toMatch(/Image unavailable: after/);
+
+    const missing = renderMarkdown(md);
+    expect(missing).not.toMatch(/<img/);
+    expect(missing).toMatch(/Image unavailable: after/);
+  });
+
+  it("renders #i-xxxxxx issue references as clickable chips while skipping code and links", () => {
+    const md = [
+      "Depends on #i-fc7c52 and (#i-deadbe).",
+      "Literal `#i-fc7c52`, [link #i-fc7c52](https://example.com), and https://example.com/#i-fc7c52.",
+      "```",
+      "#i-fc7c52",
+      "```",
+    ].join("\n\n");
+    const html = renderMarkdown(md, {
+      resolveIssue: (id) =>
+        id === "i-fc7c52"
+          ? { id: "i-fc7c52", title: 'Hash <refs> "test"', status: "in_progress", app: "agents" }
+          : undefined,
+    });
+    expect(html).toContain('data-issue-ref="i-fc7c52"');
+    expect(html).toContain('data-issue-status="in_progress"');
+    expect(html).toContain('<span class="md-issue-ref-title">Hash &#60;refs&#62; &#34;test&#34;</span>');
+    expect(html).toContain('data-issue-ref="i-deadbe"');
+    expect(html).toContain('data-issue-status="unknown"');
+    // Only the two prose references should become buttons; code/link/URL copies remain plain text
+    expect(html.match(/class="md-issue-ref"/g)).toHaveLength(2);
+    expect(html).toContain("<code>#i-fc7c52</code>");
+  });
 });

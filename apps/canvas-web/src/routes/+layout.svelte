@@ -8,24 +8,20 @@
   const { children }: { children: Snippet } = $props();
   const reviewTransport = createCanvasReviewTransport();
   const buildCommit = canvasBuildCommit();
-  let showDevOverlay = $state(false);
 
   setCopyStore(copyStore);
   onMount(() => {
     if (buildCommit) reportCanvasDeployment(buildCommit);
-    if (!import.meta.env.DEV) return;
-    const mq = window.matchMedia("(min-width: 768px)");
-    const sync = (): void => {
-      showDevOverlay = mq.matches;
-    };
-    sync();
-    mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
   });
 </script>
 
 {@render children()}
 
-{#if import.meta.env.DEV && showDevOverlay}
-  <DevOverlay app="canvas" commit={buildCommit} transport={reviewTransport} />
+{#if import.meta.env.DEV}
+  <DevOverlay
+    app="canvas"
+    commit={buildCommit}
+    transport={reviewTransport}
+    class="max-md:[&:not([data-custom-pos])]:!top-[3.875rem] max-md:[&:not([data-custom-pos])]:!right-3 max-md:[&:not([data-custom-pos])]:!bottom-auto"
+  />
 {/if}

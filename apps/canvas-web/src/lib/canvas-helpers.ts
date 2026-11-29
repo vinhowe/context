@@ -7,6 +7,7 @@ import { tryCreateWebGpuRenderer } from "#lib/gpu/webgpu-renderer";
 import { resolveBootSession } from "#lib/guest";
 import { CanvasInputController, type PointerDownArgs, type RawKeyEvent, type ToolMode } from "#lib/input";
 import { loadUserPrefsJson, setGuestSessionMode } from "#lib/prefs-sync";
+import { formatCanvasCursor, isCoarsePrimaryPointer, observePrimaryInputCoarse } from "#lib/selection-overlay";
 import { CanvasSyncTransport } from "#lib/sync";
 import {
   type CanvasBridge,
@@ -39,9 +40,8 @@ function updateMoveSideEffects(b: InputBindings, packed: Float64Array): void {
   const x = packed[packed.length - 4];
   const y = packed[packed.length - 3];
   if (x === undefined || y === undefined) return;
-  const mode = b.getToolMode();
-  if (mode === "eraser") b.setHoverPos({ x, y });
-  if (mode === "ink") b.getSync()?.sendPresence(x, y, true);
+  if (b.getToolMode() === "eraser") b.setHoverPos({ x, y });
+  b.getSync()?.sendPresence(x, y, true);
 }
 
 function buildPointerCallbacks(b: InputBindings) {
@@ -53,7 +53,7 @@ function buildPointerCallbacks(b: InputBindings) {
       b.setDrawingInk(drawing);
       if (mode === "eraser") b.setHoverPos({ x: ev.x, y: ev.y });
       b.getBridge()?.canvas.pointerDownUnified(ev.x, ev.y, ev.ts, ev.pressure, ev.mods, ev.forcePan);
-      if (drawing) b.getSync()?.sendPresence(ev.x, ev.y, true, true);
+      b.getSync()?.sendPresence(ev.x, ev.y, true, true);
       b.onOverlayChanged();
       b.markDirty();
     },
@@ -67,12 +67,13 @@ function buildPointerCallbacks(b: InputBindings) {
       b.setDrawingInk(false);
       b.setHoverPos({ x, y });
       b.getBridge()?.canvas.pointerUpUnified(x, y, ts, p);
+      b.getSync()?.sendPresence(x, y, true, true);
       b.onCommitUi();
     },
     onPointerCancel: () => {
       b.setDrawingInk(false);
       b.getBridge()?.canvas.pointerCancel();
-      b.getSync()?.flushOutbox();
+      b.getSync()?.sendPresence(0, 0, false, true);
       b.onOverlayChanged();
       b.markDirty();
     },
@@ -101,10 +102,10 @@ export function buildInputController(el: HTMLCanvasElement, b: InputBindings): C
         b.markDirty();
       }
     },
-    onHover: (x, y) => {
+    onHover: (x, y, mods) => {
       b.setHoverPos({ x, y });
       b.getSync()?.sendPresence(x, y, true);
-      b.getBridge()?.canvas.pointerHoverUnified(x, y);
+      b.getBridge()?.canvas.pointerHoverUnified(x, y, mods);
       b.onOverlayChanged();
       const mode = b.getToolMode();
       if (mode === "ink" || mode === "eraser") b.markDirty();
@@ -142,6 +143,7 @@ const VALID_TOOL_MODES = new Set<ToolMode>([
   "select",
   "hand",
   "text",
+  "card",
   "ink",
   "eraser",
   "lasso",
@@ -157,7 +159,7 @@ export function parseToolMode(raw: string): ToolMode | null {
 /** Map active tool & Rust-projected selection hover cursor to a CSS cursor value. */
 export function resolveCanvasCursor(spacePanning: boolean, toolMode: ToolMode, hoverCursor: string): string {
   if (!spacePanning && (toolMode === "ink" || toolMode === "eraser")) return "none";
-  return hoverCursor || "default";
+  return formatCanvasCursor(hoverCursor);
 }
 
 interface RenderFrameArgs {
@@ -195,13 +197,25 @@ export function createBrowserBoardDeps(): BoardSessionDeps<CanvasBridge, Surface
     resolveSession: resolveBootSession,
     setGuestMode: setGuestSessionMode,
     createRenderer: async (el) => (await tryCreateWebGpuRenderer(el)) ?? createCanvas2dRenderer(el),
-    createBridge: createCanvasBridge,
+    createBridge: async (boardId) => {
+      const bridge = await createCanvasBridge(boardId);
+      bridge.canvas.setPrimaryInputCoarse(isCoarsePrimaryPointer());
+      return bridge;
+    },
     loadPrefs: loadUserPrefsJson,
     createSync: (bridge, boardId, callbacks, opts) => new CanvasSyncTransport(bridge, boardId, callbacks, opts),
     listBoards,
     listFolders,
     createBoard: (input) => createBoard(input ?? {}),
   };
+}
+
+/** Observe primary pointer modality changes (mouse/trackpad vs touch) and forward to the active bridge. */
+export function watchPrimaryPointerModality(getBridge: () => CanvasBridge | null, onChange: () => void): () => void {
+  return observePrimaryInputCoarse((coarse) => {
+    getBridge()?.canvas.setPrimaryInputCoarse(coarse);
+    onChange();
+  });
 }
 
 interface StepFrameArgs {
@@ -216,6 +230,7 @@ interface StepFrameArgs {
   toolPrefs: ToolPrefsSnapshot;
   hideReticle: boolean;
   onPeers: (peers: PeerCursor[]) => void;
+  onOverlayChanged?: (() => void) | undefined;
 }
 
 /** Step presence interpolation and render one dirty canvas frame; returns remaining dirty & active-presence flags. */
@@ -223,6 +238,7 @@ export function stepCanvasFrame(args: StepFrameArgs): { dirty: boolean; presence
   if (!args.bridge) return { dirty: args.dirty, presenceActive: false };
   const step = args.bridge.canvas.stepPresence(args.dtSecs);
   if ((step & 1) !== 0) args.onPeers(args.bridge.readRemotePeers());
+  if ((step & 2) !== 0) args.onOverlayChanged?.();
   let dirty = args.dirty || (step & 2) !== 0;
   if (!dirty || !args.renderer) return { dirty, presenceActive: step !== 0 };
   dirty = false;

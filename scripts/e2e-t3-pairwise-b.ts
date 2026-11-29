@@ -167,7 +167,7 @@ export const TIER3_PAIRWISE_B: TestCase[] = [
         await selectBoxCenter(cdp, card);
         await waitForSelector(cdp, "[data-selection-bar]");
         const bar = (await queryBoxes(cdp, "[data-selection-bar]"))[0];
-        const dock = (await queryBoxes(cdp, "[data-mobile-tool-dock]"))[0];
+        const dock = (await queryBoxes(cdp, "[data-tool-dock]"))[0];
         assertOk(bar !== undefined && dock !== undefined && !rectsOverlap(bar, dock, 0), "Mobile bar/dock overlap");
         const aria = await queryAriaNodes(cdp);
         assertOk(

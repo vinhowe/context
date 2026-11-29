@@ -106,6 +106,12 @@ export interface ReviewPin {
   attachmentCount?: number;
 }
 
+export interface ReviewPinImage {
+  bytes: Uint8Array;
+  ext: string;
+  caption?: string;
+}
+
 export interface ReviewPinCreate {
   app?: string;
   branch?: string;
@@ -117,7 +123,8 @@ export interface ReviewPinCreate {
   svelteLoc?: string | null;
   selector?: string;
   text?: string;
-  image?: { bytes: Uint8Array; ext: string; caption?: string };
+  image?: ReviewPinImage;
+  images?: ReviewPinImage[];
 }
 
 interface ReviewCaptureRect {
@@ -235,7 +242,7 @@ export type AgentsOpenTarget =
   | { kind: "draft"; entryId: Id; title: string; text: string }
   | {
       kind: "issues";
-      tab?: "verify" | "ready" | "active" | "later" | "copy" | "all";
+      tab?: "verify" | "ready" | "active" | "blocked" | "later" | "copy" | "all";
       issueId?: string;
     };
 

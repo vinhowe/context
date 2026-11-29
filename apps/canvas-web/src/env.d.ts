@@ -23,6 +23,7 @@ declare module "$canvas-wasm" {
     free(): void;
     setToolMode(mode: string): void;
     toolMode(): string;
+    setPrimaryInputCoarse(coarse: boolean): void;
     toggleEraser(): string;
     togglePreviousTool(): string;
     selectPenPreset(index: number): void;
@@ -68,7 +69,7 @@ declare module "$canvas-wasm" {
     handleKeyDown(key: string, code: string, mods: number, nowMs: number): string;
     handleKeyUp(code: string, nowMs: number): string;
     setKeybindOverride(actionId: string, chord: string): void;
-    setClientIdentity(clientId: string, displayName: string): void;
+    setClientIdentity(clientId: string, displayName: string, clientKind: string): void;
     syncConnected(): void;
     syncDisconnected(): void;
     drainSyncOutboxJson(): string;
@@ -101,13 +102,13 @@ declare module "$canvas-wasm" {
     setSelectionFont(font: string): void;
     setSelectionAlign(align: string): void;
     adjustSelectionFontSize(deltaPx: number): void;
-    toggleSelectionChrome(): void;
     setSelectionInkColor(l: number, c: number, h: number): void;
     adjustSelectionInkWidth(delta: number): void;
     setSectionTitle(nodeId: string, title: string): void;
     setSelectionSectionFill(l: number, c: number, h: number): void;
     setSelectionConnectorColor(l: number, c: number, h: number): void;
     adjustSelectionConnectorWidth(delta: number): void;
+    setSelectionConnectorCaps(startCap: string, endCap: string): void;
     cycleSelectionConnectorCaps(): void;
     setConnectorLabel(nodeId: string, label: string): boolean;
     hitTestConnectorAt(screenX: number, screenY: number): string | undefined;
@@ -115,7 +116,7 @@ declare module "$canvas-wasm" {
     pointerDownUnified(x: number, y: number, tsMs: number, pressure: number, mods: number, forcePan: boolean): void;
     pointerMoveUnifiedBatch(packed: Float64Array, mods: number): void;
     pointerUpUnified(x: number, y: number, tsMs: number, pressure: number): void;
-    pointerHoverUnified(screenX: number, screenY: number): void;
+    pointerHoverUnified(screenX: number, screenY: number, mods: number): void;
     visibleWidgetsJson(viewportW: number, viewportH: number): string;
     activeWidgetSessionJson(): string;
     beginWidgetInteraction(nodeId: string): string;

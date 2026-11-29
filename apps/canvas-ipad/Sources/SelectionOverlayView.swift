@@ -16,6 +16,21 @@ struct CanvasCardStyle: Codable, Equatable, Sendable {
   )
 }
 
+/// Multi-selection aggregated typography state (`nil` = mixed across selected text nodes).
+struct CanvasTextStyle: Codable, Equatable, Sendable {
+  let sizing: String?
+  let align: String?
+  let font: String?
+  let base_font_size: Double?
+
+  init(cardStyle: CanvasCardStyle) {
+    self.sizing = cardStyle.sizing
+    self.align = cardStyle.align
+    self.font = cardStyle.font
+    self.base_font_size = cardStyle.base_font_size
+  }
+}
+
 struct CanvasScreenBox: Codable, Equatable, Sendable {
   let x: Double
   let y: Double
@@ -52,8 +67,8 @@ struct CanvasSnapGuide: Codable, Equatable, Sendable {
 }
 
 struct CanvasInkStyle: Codable, Equatable, Sendable {
-  let color: OklchColor
-  let base_width: Float
+  let color: OklchColor?
+  let base_width: Float?
 }
 
 struct CanvasConnectorHandles: Codable, Equatable, Sendable {
@@ -64,16 +79,14 @@ struct CanvasConnectorHandles: Codable, Equatable, Sendable {
 }
 
 struct CanvasSectionStyle: Codable, Equatable, Sendable {
-  let node_id: String
-  let title: String
-  let fill: OklchColor
+  let fill: OklchColor?
 }
 
 struct CanvasConnectorStyle: Codable, Equatable, Sendable {
-  let color: OklchColor
-  let width: Float
-  let start_cap: String
-  let end_cap: String
+  let color: OklchColor?
+  let width: Float?
+  let start_cap: String?
+  let end_cap: String?
 }
 
 struct CanvasVisibleSection: Codable, Equatable, Identifiable, Sendable {
@@ -121,11 +134,12 @@ struct CanvasSelectionOverlay: Codable, Equatable, Sendable {
   let marquee: CanvasScreenRect?
   let lasso_polygon: [CanvasScreenPoint]
   let creating_text: CanvasScreenRect?
+  let creating_card: CanvasScreenRect?
   let creating_section: CanvasScreenRect?
   let connector_handles: CanvasConnectorHandles?
   let connector_snap_point: CanvasScreenPoint?
   let snap_guides: [CanvasSnapGuide]
-  let active_text_style: CanvasCardStyle?
+  let active_text_style: CanvasTextStyle?
   let active_ink_style: CanvasInkStyle?
   let active_section_style: CanvasSectionStyle?
   let active_connector_style: CanvasConnectorStyle?
@@ -143,6 +157,7 @@ struct CanvasSelectionOverlay: Codable, Equatable, Sendable {
     marquee: nil,
     lasso_polygon: [],
     creating_text: nil,
+    creating_card: nil,
     creating_section: nil,
     connector_handles: nil,
     connector_snap_point: nil,
@@ -158,17 +173,17 @@ struct CanvasSelectionOverlay: Codable, Equatable, Sendable {
   )
 }
 
-/// Renders Rust-projected selection outlines, 8 resize handles, rotate knob, marquee, and smart snap guides.
+/// Renders Rust-projected selection outlines, 4 corner resize handles, rotate knob, marquee, and smart snap guides.
 struct SelectionOverlayView: View {
   let overlay: CanvasSelectionOverlay
   let isEditing: Bool
 
   var body: some View {
-    ZStack(alignment: .topLeading) {
+    CanvasViewportOverlay {
       if !isEditing, let hb = overlay.hover_box {
-        Rectangle()
+        RoundedRectangle(cornerRadius: 2, style: .continuous)
           .strokeBorder(Color.primary.opacity(0.32), lineWidth: 1)
-          .frame(width: hb.width, height: hb.height)
+          .frame(width: max(0, hb.width), height: max(0, hb.height))
           .rotationEffect(.radians(hb.rotation_rad), anchor: .center)
           .offset(x: hb.x, y: hb.y)
       }
@@ -176,42 +191,33 @@ struct SelectionOverlayView: View {
       if !isEditing, let sb = overlay.selection_box {
         Rectangle()
           .strokeBorder(Color.primary.opacity(0.85), lineWidth: 1.5)
-          .frame(width: sb.width, height: sb.height)
+          .frame(width: max(0, sb.width), height: max(0, sb.height))
           .rotationEffect(.radians(sb.rotation_rad), anchor: .center)
           .offset(x: sb.x, y: sb.y)
 
-        if let nHandle = overlay.handles.first(where: { $0.kind == "n" }),
-          let rot = overlay.rotate_handle
-        {
-          Path { p in
-            p.move(to: CGPoint(x: nHandle.x, y: nHandle.y))
-            p.addLine(to: CGPoint(x: rot.x, y: rot.y))
-          }
-          .stroke(Color.primary.opacity(0.6), lineWidth: 1)
-        }
-
         ForEach(overlay.handles) { h in
           RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-            .fill(Color(uiColor: .systemBackground))
+            .fill(CanvasSurfaceColors.cardSurface)
             .overlay(
               RoundedRectangle(cornerRadius: 2.5, style: .continuous)
                 .strokeBorder(Color.primary, lineWidth: 1.5)
             )
             .frame(width: 11, height: 11)
+            .rotationEffect(.radians(sb.rotation_rad))
             .position(x: h.x, y: h.y)
         }
 
         if let rot = overlay.rotate_handle {
           ZStack {
             Circle()
-              .fill(Color(uiColor: .systemBackground))
-              .overlay(Circle().strokeBorder(Color.primary, lineWidth: 1.5))
-              .shadow(color: .black.opacity(0.14), radius: 3, y: 1)
+              .fill(CanvasSurfaceColors.cardSurface)
+              .overlay(Circle().strokeBorder(Color.primary.opacity(0.24), lineWidth: 1))
+              .shadow(color: .black.opacity(0.14), radius: 4, y: 1.5)
             Image(systemName: "arrow.clockwise")
-              .font(.system(size: 10, weight: .semibold))
+              .font(.system(size: 13, weight: .semibold))
               .foregroundStyle(Color.primary)
           }
-          .frame(width: 22, height: 22)
+          .frame(width: 30, height: 30)
           .position(x: rot.x, y: rot.y)
         }
       }
@@ -220,7 +226,7 @@ struct SelectionOverlayView: View {
         Rectangle()
           .fill(Color.primary.opacity(0.08))
           .overlay(Rectangle().strokeBorder(Color.primary.opacity(0.6), lineWidth: 1))
-          .frame(width: mq.width, height: mq.height)
+          .frame(width: max(0, mq.width), height: max(0, mq.height))
           .offset(x: mq.x, y: mq.y)
       }
 
@@ -232,8 +238,20 @@ struct SelectionOverlayView: View {
               .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
               .foregroundStyle(Color.primary.opacity(0.55))
           )
-          .frame(width: ct.width, height: ct.height)
+          .frame(width: max(0, ct.width), height: max(0, ct.height))
           .offset(x: ct.x, y: ct.y)
+      }
+
+      if let cc = overlay.creating_card {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+          .fill(CanvasSurfaceColors.cardSurface.opacity(0.65))
+          .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+              .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 3]))
+              .foregroundStyle(Color.primary.opacity(0.6))
+          )
+          .frame(width: max(0, cc.width), height: max(0, cc.height))
+          .offset(x: cc.x, y: cc.y)
       }
 
       if let cs = overlay.creating_section {
@@ -244,7 +262,7 @@ struct SelectionOverlayView: View {
               .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 3]))
               .foregroundStyle(Color.primary.opacity(0.6))
           )
-          .frame(width: cs.width, height: cs.height)
+          .frame(width: max(0, cs.width), height: max(0, cs.height))
           .offset(x: cs.x, y: cs.y)
       }
 
@@ -299,9 +317,6 @@ struct SelectionOverlayView: View {
         }
       }
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .ignoresSafeArea()
-    .allowsHitTesting(false)
   }
 
   private func connectorHandleView(point: CanvasScreenPoint, bound: Bool) -> some View {

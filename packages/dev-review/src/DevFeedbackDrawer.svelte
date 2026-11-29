@@ -62,7 +62,7 @@
               <span class="dr-item-loc">{pin.svelteLoc ?? pin.selector}</span>
             {/if}
             {#if pin.attachmentCount}
-              <span class="dr-item-loc">[{pin.attachmentCount} img]</span>
+              <span class="dr-item-loc">[{pin.attachmentCount} attached]</span>
             {/if}
             <p class="dr-note">{pin.note}</p>
           </div>

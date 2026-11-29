@@ -9,51 +9,51 @@ status = "draft"
 template = "Context"
 
 [entries."toolbar.zoom_label"]
-status = "draft"
+status = "approved"
 template = "{percent}%"
 
-[entries."toolbar.add_card"]
-status = "draft"
-template = "New Card"
-
 [entries."toolbar.tool_select"]
-status = "draft"
+status = "approved"
 template = "Select"
 
 [entries."toolbar.tool_hand"]
-status = "draft"
+status = "approved"
 template = "Hand"
 
 [entries."toolbar.tool_text"]
-status = "draft"
+status = "approved"
 template = "Text"
 
-[entries."toolbar.tool_ink"]
+[entries."toolbar.tool_card"]
 status = "draft"
+template = "Card"
+
+[entries."toolbar.tool_ink"]
+status = "approved"
 template = "Ink"
 
 [entries."toolbar.tool_eraser"]
-status = "draft"
+status = "approved"
 template = "Erase"
 
 [entries."toolbar.tool_lasso"]
-status = "draft"
+status = "approved"
 template = "Lasso"
 
 [entries."toolbar.tool_section"]
-status = "draft"
+status = "approved"
 template = "Section"
 
 [entries."toolbar.tool_connector"]
-status = "draft"
+status = "approved"
 template = "Connect"
 
 [entries."toolbar.undo"]
-status = "draft"
+status = "approved"
 template = "Undo"
 
 [entries."toolbar.redo"]
-status = "draft"
+status = "approved"
 template = "Redo"
 
 [entries."toolbar.export_trace"]
@@ -61,15 +61,15 @@ status = "draft"
 template = "Trace"
 
 [entries."toolbar.share"]
-status = "draft"
+status = "approved"
 template = "Share"
 
 [entries."toolbar.view_only"]
-status = "draft"
+status = "approved"
 template = "View only"
 
 [entries."share.title"]
-status = "draft"
+status = "approved"
 template = "Share board"
 
 [entries."share.subtitle"]
@@ -77,19 +77,19 @@ status = "draft"
 template = "Create an expiring link with access scoped to this board."
 
 [entries."share.role_label"]
-status = "draft"
+status = "approved"
 template = "Access"
 
 [entries."share.role_view"]
-status = "draft"
+status = "approved"
 template = "Can view"
 
 [entries."share.role_edit"]
-status = "draft"
+status = "approved"
 template = "Can edit"
 
 [entries."share.ttl_label"]
-status = "draft"
+status = "approved"
 template = "Expires after"
 
 [entries."share.nickname_label"]
@@ -101,19 +101,19 @@ status = "draft"
 template = "Optional label, e.g. Alex"
 
 [entries."share.create_copy"]
-status = "draft"
+status = "approved"
 template = "Create and copy link"
 
 [entries."share.creating"]
-status = "draft"
+status = "approved"
 template = "Creating..."
 
 [entries."share.copied"]
-status = "draft"
+status = "approved"
 template = "Link copied to clipboard"
 
 [entries."share.active_links"]
-status = "draft"
+status = "approved"
 template = "Active links"
 
 [entries."share.no_links"]
@@ -121,15 +121,15 @@ status = "draft"
 template = "No active share links for this board."
 
 [entries."share.revoke"]
-status = "draft"
+status = "approved"
 template = "Revoke"
 
 [entries."share.revoke_all"]
-status = "draft"
+status = "approved"
 template = "Revoke all"
 
 [entries."share.copy"]
-status = "draft"
+status = "approved"
 template = "Copy"
 
 [entries."share.untitled"]
@@ -172,64 +172,64 @@ webgpu = "WebGPU"
 fallback = "Canvas 2D"
 booting = "Starting renderer..."
 
-[entries."empty.board_hint"]
-status = "draft"
-template = "V to select, H or Space+drag to pan, T for text, S for card, P to ink, E to erase."
-
 [entries."eraser.mode_pixel"]
-status = "draft"
+status = "approved"
 template = "Pixel"
 
 [entries."eraser.mode_stroke"]
-status = "draft"
+status = "approved"
 template = "Stroke"
 
 [entries."tool.pen_size"]
-status = "draft"
+status = "approved"
 template = "Pen size"
 
 [entries."tool.eraser_radius"]
-status = "draft"
+status = "approved"
 template = "Eraser size"
 
 [entries."tool.add_color"]
-status = "draft"
+status = "approved"
 template = "Add color"
 
 [entries."palette.placeholder"]
-status = "draft"
+status = "approved"
 template = "Search commands..."
 
 [entries."palette.empty"]
-status = "draft"
+status = "approved"
 template = "No matching commands"
 
 [entries."action.tool_select"]
-status = "draft"
+status = "approved"
 template = "Select Tool"
 
 [entries."action.tool_hand"]
-status = "draft"
+status = "approved"
 template = "Hand / Pan Tool"
 
 [entries."action.tool_text"]
 status = "draft"
 template = "Loose Text Tool"
 
-[entries."action.tool_ink"]
+[entries."action.tool_card"]
 status = "draft"
+template = "Card Tool"
+
+[entries."action.tool_ink"]
+status = "approved"
 template = "Ink Pen Tool"
 
 [entries."action.tool_eraser"]
-status = "draft"
+status = "approved"
 template = "Eraser Tool"
 
 [entries."action.tool_lasso"]
-status = "draft"
+status = "approved"
 template = "Lasso Select Tool"
 
 [entries."action.tool_section"]
-status = "draft"
+status = "approved"
 template = "Section Tool"
 
 [entries."action.tool_connector"]
@@ -238,15 +238,15 @@ template = "Elbow Connector Tool"
 
 [entries."action.toggle_eraser_mode"]
 status = "draft"
-template = "Toggle Pixel / Stroke Eraser"
+template = "Switch Eraser Mode"
 
 [entries."action.eraser_pixel"]
 status = "draft"
-template = "Eraser: Pixel Split Mode"
+template = "Pixel eraser"
 
 [entries."action.eraser_stroke"]
 status = "draft"
-template = "Eraser: Whole Stroke Mode"
+template = "Stroke eraser"
 
 [entries."action.pen_preset_1"]
 status = "draft"
@@ -280,76 +280,68 @@ template = "Decrease Pen / Eraser Size"
 status = "draft"
 template = "Increase Pen / Eraser Size"
 
-[entries."action.create_card"]
-status = "draft"
-template = "New Card"
-
 [entries."action.select_all"]
-status = "draft"
+status = "approved"
 template = "Select All"
 
 [entries."action.clear_selection"]
-status = "draft"
+status = "approved"
 template = "Clear Selection"
 
 [entries."action.delete_selection"]
-status = "draft"
+status = "approved"
 template = "Delete Selected"
 
 [entries."action.duplicate_selection"]
-status = "draft"
+status = "approved"
 template = "Duplicate Selected"
 
 [entries."action.group_selection"]
-status = "draft"
+status = "approved"
 template = "Group Selection"
 
 [entries."action.ungroup_selection"]
-status = "draft"
+status = "approved"
 template = "Ungroup Selection"
 
 [entries."action.cycle_connector_caps"]
 status = "draft"
-template = "Toggle Connector Arrows"
+template = "Cycle Connector Arrows"
 
 [entries."action.bring_forward"]
-status = "draft"
+status = "approved"
 template = "Bring to Front"
 
 [entries."action.send_backward"]
-status = "draft"
+status = "approved"
 template = "Send to Back"
-
-[entries."action.toggle_card_chrome"]
-status = "draft"
-template = "Convert Card / Loose Text"
 
 [entries."action.toggle_vim_mode"]
 status = "draft"
-template = "Toggle Vim Mode"
+template = "Vim mode"
 
 [entries."action.undo"]
-status = "draft"
+status = "approved"
 template = "Undo"
 
 [entries."action.redo"]
-status = "draft"
+status = "approved"
 template = "Redo"
 
 [entries."action.zoom_reset"]
-status = "draft"
+status = "approved"
 template = "Zoom to 100%"
 
 [entries."action.zoom_in"]
-status = "draft"
+status = "approved"
 template = "Zoom In"
 
 [entries."action.zoom_out"]
-status = "draft"
+status = "approved"
 template = "Zoom Out"
 
 [entries."action.command_palette"]
-status = "draft"
+status = "approved"
 template = "Command Palette"
 
 [entries."action.export_trace"]
@@ -357,11 +349,11 @@ status = "draft"
 template = "Export Flight Trace"
 
 [entries."action.reason_nothing_to_undo"]
-status = "draft"
+status = "approved"
 template = "Nothing to undo"
 
 [entries."action.reason_nothing_to_redo"]
-status = "draft"
+status = "approved"
 template = "Nothing to redo"
 
 [entries."action.reason_requires_draw_tool"]
@@ -377,15 +369,15 @@ status = "draft"
 template = "Select a group to ungroup"
 
 [entries."agents.access.ask_commands"]
-status = "draft"
+status = "approved"
 template = "Ask before commands"
 
 [entries."agents.access.ask_everything"]
-status = "draft"
+status = "approved"
 template = "Ask before everything"
 
 [entries."agents.access.full"]
-status = "draft"
+status = "approved"
 template = "Full access"
 
 [entries."agents.app.looking"]
@@ -401,27 +393,27 @@ status = "draft"
 template = "Waiting for this thread's machine…"
 
 [entries."agents.app.title"]
-status = "draft"
+status = "approved"
 template = "Agents"
 
 [entries."agents.branch.current"]
-status = "draft"
+status = "approved"
 template = "current"
 
 [entries."agents.branch.default"]
-status = "draft"
+status = "approved"
 template = "default"
 
 [entries."agents.branch.default_current"]
-status = "draft"
+status = "approved"
 template = "default, current"
 
 [entries."agents.branch.remote"]
-status = "draft"
+status = "approved"
 template = "remote"
 
 [entries."agents.branch.worktree"]
-status = "draft"
+status = "approved"
 template = "worktree"
 
 [entries."agents.composer.first"]
@@ -433,7 +425,7 @@ status = "draft"
 template = "Message the agent"
 
 [entries."agents.composer.newline_hint"]
-status = "draft"
+status = "approved"
 template = "newline"
 
 [entries."agents.composer.queue"]
@@ -441,7 +433,7 @@ status = "draft"
 template = "Queue a message for after this run"
 
 [entries."agents.composer.queue_action"]
-status = "draft"
+status = "approved"
 template = "Queue"
 
 [entries."agents.composer.running"]
@@ -449,15 +441,15 @@ status = "draft"
 template = "Queue a message for after this run, or steer now"
 
 [entries."agents.composer.send"]
-status = "draft"
+status = "approved"
 template = "Send"
 
 [entries."agents.composer.sending"]
-status = "draft"
+status = "approved"
 template = "Sending"
 
 [entries."agents.composer.steer"]
-status = "draft"
+status = "approved"
 template = "Steer"
 
 [entries."agents.folders.add"]
@@ -489,7 +481,7 @@ status = "draft"
 template = "parent folder"
 
 [entries."agents.folders.project"]
-status = "draft"
+status = "approved"
 template = "project"
 
 [entries."agents.folders.restores"]
@@ -497,7 +489,7 @@ status = "draft"
 template = "archived project: restores it"
 
 [entries."agents.form.access"]
-status = "draft"
+status = "approved"
 template = "Access"
 
 [entries."agents.form.add_failed"]
@@ -509,11 +501,11 @@ status = "draft"
 template = "Add a project folder…"
 
 [entries."agents.form.add_project_title"]
-status = "draft"
+status = "approved"
 template = "Add project"
 
 [entries."agents.form.branch"]
-status = "draft"
+status = "approved"
 template = "Base branch"
 
 [entries."agents.form.connect_ssh"]
@@ -521,7 +513,7 @@ status = "draft"
 template = "Connect over SSH…"
 
 [entries."agents.form.connect_ssh_title"]
-status = "draft"
+status = "approved"
 template = "Connect over SSH"
 
 [entries."agents.form.connecting"]
@@ -529,7 +521,7 @@ status = "draft"
 template = "Connecting to {host}…"
 
 [entries."agents.form.default_model"]
-status = "draft"
+status = "approved"
 template = "default"
 
 [entries."agents.form.hint_add"]
@@ -545,15 +537,15 @@ status = "draft"
 template = "write the first message"
 
 [entries."agents.form.machine"]
-status = "draft"
+status = "approved"
 template = "Machine"
 
 [entries."agents.form.model"]
-status = "draft"
+status = "approved"
 template = "Model"
 
 [entries."agents.form.model_count"]
-status = "draft"
+status = "approved"
 template = "{count} models"
 
 [entries."agents.form.no_options"]
@@ -568,7 +560,7 @@ model = "No model options yet"
 access = "No access options yet"
 
 [entries."agents.form.no_project"]
-status = "draft"
+status = "approved"
 template = "No project"
 
 [entries."agents.form.no_providers"]
@@ -580,7 +572,7 @@ status = "draft"
 template = "Pick a project, a provider and a model first."
 
 [entries."agents.form.project"]
-status = "draft"
+status = "approved"
 template = "Project"
 
 [entries."agents.form.project_added"]
@@ -592,7 +584,7 @@ status = "draft"
 template = "Project {title}"
 
 [entries."agents.form.provider"]
-status = "draft"
+status = "approved"
 template = "Provider"
 
 [entries."agents.form.setting_up"]
@@ -600,11 +592,11 @@ status = "draft"
 template = "setting up T3 over SSH"
 
 [entries."agents.form.ssh_config"]
-status = "draft"
+status = "approved"
 template = "~/.ssh/config"
 
 [entries."agents.form.workspace"]
-status = "draft"
+status = "approved"
 template = "Workspace"
 
 [entries."agents.help.any_list"]
@@ -616,7 +608,7 @@ status = "draft"
 template = "closes"
 
 [entries."agents.help.composer"]
-status = "draft"
+status = "approved"
 template = "Composer"
 
 [entries."agents.help.counts"]
@@ -652,15 +644,15 @@ status = "draft"
 template = "Everything else is vim: motions, operators, text objects, registers, undo"
 
 [entries."agents.help.everywhere"]
-status = "draft"
+status = "approved"
 template = "Everywhere"
 
 [entries."agents.help.title"]
-status = "draft"
+status = "approved"
 template = "Keys"
 
 [entries."agents.item.asked"]
-status = "draft"
+status = "approved"
 template = "Asked:"
 
 [entries."agents.item.asked_approval"]
@@ -668,19 +660,19 @@ status = "draft"
 template = "Asked to approve {kind}"
 
 [entries."agents.item.exit"]
-status = "draft"
+status = "approved"
 template = "exit {code}"
 
 [entries."agents.item.image_loading"]
-status = "draft"
+status = "approved"
 template = "Loading image…"
 
 [entries."agents.item.image_unavailable"]
-status = "draft"
+status = "approved"
 template = "Image unavailable"
 
 [entries."agents.item.loading_output"]
-status = "draft"
+status = "approved"
 template = "Loading output…"
 
 [entries."agents.item.no_diff"]
@@ -688,7 +680,7 @@ status = "draft"
 template = "No diff in this snapshot"
 
 [entries."agents.item.no_output"]
-status = "draft"
+status = "approved"
 template = "No output"
 
 [entries."agents.item.omitted"]
@@ -696,18 +688,22 @@ status = "draft"
 template = "(text not loaded)"
 
 [entries."agents.item.plan"]
-status = "draft"
+status = "approved"
 template = "Plan"
 
 [entries."agents.item.running"]
-status = "draft"
+status = "approved"
 template = "running"
 
 [entries."agents.item.thinking"]
-status = "draft"
+status = "approved"
 [entries."agents.item.thinking".variants]
 streaming = "Thinking…"
 done = "Thinking"
+
+[entries."agents.issues.back_to_list"]
+status = "approved"
+template = "Back to list"
 
 [entries."agents.keys.activate"]
 status = "draft"
@@ -734,7 +730,7 @@ status = "draft"
 template = "Collapse every item"
 
 [entries."agents.keys.down"]
-status = "draft"
+status = "approved"
 template = "Down"
 
 [entries."agents.keys.expandAll"]
@@ -770,7 +766,7 @@ status = "draft"
 template = "Scroll a line up"
 
 [entries."agents.keys.newThread"]
-status = "draft"
+status = "approved"
 template = "New thread"
 
 [entries."agents.keys.open"]
@@ -818,7 +814,7 @@ status = "draft"
 template = "Previous region"
 
 [entries."agents.keys.rename"]
-status = "draft"
+status = "approved"
 template = "Rename thread"
 
 [entries."agents.keys.stop"]
@@ -838,7 +834,7 @@ status = "draft"
 template = "Expand or collapse the item"
 
 [entries."agents.keys.top"]
-status = "draft"
+status = "approved"
 template = "First"
 
 [entries."agents.keys.unarchive"]
@@ -846,19 +842,31 @@ status = "draft"
 template = "Restore the archived thread"
 
 [entries."agents.keys.up"]
-status = "draft"
+status = "approved"
 template = "Up"
+
+[entries."agents.keys.appNext"]
+status = "draft"
+template = "Next app filter"
+
+[entries."agents.keys.appPrev"]
+status = "draft"
+template = "Previous app filter"
 
 [entries."agents.keys.approveIssue"]
 status = "draft"
 template = "Approve and close issue (or approve copy)"
+
+[entries."agents.keys.backToList"]
+status = "draft"
+template = "Back to issue list"
 
 [entries."agents.keys.blockIssue"]
 status = "draft"
 template = "Add or remove blocker"
 
 [entries."agents.keys.dismissIssue"]
-status = "draft"
+status = "approved"
 template = "Dismiss issue"
 
 [entries."agents.keys.editIssue"]
@@ -870,7 +878,7 @@ status = "draft"
 template = "Jump to issue or view"
 
 [entries."agents.keys.goIssues"]
-status = "draft"
+status = "approved"
 template = "Go to issues"
 
 [entries."agents.keys.goVerify"]
@@ -878,7 +886,7 @@ status = "draft"
 template = "Go to verify queue"
 
 [entries."agents.keys.newIssue"]
-status = "draft"
+status = "approved"
 template = "New issue"
 
 [entries."agents.keys.newBlockedIssue"]
@@ -891,7 +899,15 @@ template = "Add a note to the issue"
 
 [entries."agents.keys.openIssue"]
 status = "draft"
-template = "Open linked thread"
+template = "Open linked thread or toggle section"
+
+[entries."agents.keys.toggleSection"]
+status = "draft"
+template = "Expand or collapse verify section"
+
+[entries."agents.keys.restartBuild"]
+status = "draft"
+template = "Restart app to test staged update"
 
 [entries."agents.keys.parkIssue"]
 status = "draft"
@@ -913,12 +929,16 @@ template = "Next issues tab"
 status = "draft"
 template = "Previous issues tab"
 
+[entries."agents.keys.undoIssue"]
+status = "draft"
+template = "Undo last issue action"
+
 [entries."agents.keys.yank"]
 status = "draft"
 template = "Copy the item's text"
 
 [entries."agents.loading"]
-status = "draft"
+status = "approved"
 template = "Loading…"
 
 [entries."agents.machine.this_machine"]
@@ -926,7 +946,7 @@ status = "draft"
 template = "this machine"
 
 [entries."agents.nav.cancelled"]
-status = "draft"
+status = "approved"
 template = "Cancelled"
 
 [entries."agents.nav.editor_closed"]
@@ -942,11 +962,11 @@ status = "draft"
 template = "No composer here"
 
 [entries."agents.nav.no_requests"]
-status = "draft"
+status = "approved"
 template = "No pending requests"
 
 [entries."agents.nav.no_threads"]
-status = "draft"
+status = "approved"
 template = "No threads"
 
 [entries."agents.nav.nothing_running"]
@@ -954,15 +974,15 @@ status = "draft"
 template = "Nothing is running"
 
 [entries."agents.picker.clear"]
-status = "draft"
+status = "approved"
 template = "clear"
 
 [entries."agents.picker.close"]
-status = "draft"
+status = "approved"
 template = "close"
 
 [entries."agents.picker.complete"]
-status = "draft"
+status = "approved"
 template = "complete"
 
 [entries."agents.picker.no_match"]
@@ -974,35 +994,35 @@ status = "draft"
 template = "open folder or add"
 
 [entries."agents.picker.or"]
-status = "draft"
+status = "approved"
 template = "or"
 
 [entries."agents.picker.pick"]
-status = "draft"
+status = "approved"
 template = "pick"
 
 [entries."agents.picker.type_to_filter"]
-status = "draft"
+status = "approved"
 template = "type to filter"
 
 [entries."agents.region.form"]
-status = "draft"
+status = "approved"
 template = "New thread"
 
 [entries."agents.region.requests"]
-status = "draft"
+status = "approved"
 template = "Requests"
 
 [entries."agents.region.sidebar"]
-status = "draft"
+status = "approved"
 template = "Threads"
 
 [entries."agents.region.issues"]
-status = "draft"
+status = "approved"
 template = "Issues"
 
 [entries."agents.region.transcript"]
-status = "draft"
+status = "approved"
 template = "Transcript"
 
 [entries."agents.requests.answer_all"]
@@ -1018,19 +1038,19 @@ status = "draft"
 template = "Approval needed for {kind}"
 
 [entries."agents.requests.approve"]
-status = "draft"
+status = "approved"
 template = "Approve"
 
 [entries."agents.requests.decline"]
-status = "draft"
+status = "approved"
 template = "Decline"
 
 [entries."agents.requests.question"]
-status = "draft"
+status = "approved"
 template = "Question"
 
 [entries."agents.requests.send"]
-status = "draft"
+status = "approved"
 template = "Send answers"
 
 [entries."agents.requests.write_answer"]
@@ -1050,7 +1070,7 @@ status = "draft"
 template = "Archived “{title}”"
 
 [entries."agents.sidebar.archived_section"]
-status = "draft"
+status = "approved"
 template = "Archived"
 
 [entries."agents.sidebar.unarchive"]
@@ -1067,10 +1087,18 @@ template = "Restored “{title}”"
 
 [entries."agents.sidebar.connection"]
 status = "draft"
-template = "Connection: {phase}"
+template = "Hub: {hub}, Issues: {issues}"
+
+[entries."agents.sidebar.connection_issues_offline"]
+status = "draft"
+template = "issues offline"
+
+[entries."agents.sidebar.connection_issues_connecting"]
+status = "draft"
+template = "issues connecting"
 
 [entries."agents.sidebar.new_thread"]
-status = "draft"
+status = "approved"
 template = "New thread"
 
 [entries."agents.sidebar.no_projects"]
@@ -1082,11 +1110,11 @@ status = "approved"
 template = "No threads"
 
 [entries."agents.sidebar.copied_branch"]
-status = "draft"
+status = "approved"
 template = "Copied branch"
 
 [entries."agents.sidebar.copied_id"]
-status = "draft"
+status = "approved"
 template = "Copied thread ID"
 
 [entries."agents.sidebar.delete_failed"]
@@ -1098,35 +1126,35 @@ status = "draft"
 template = "Deleted “{title}”"
 
 [entries."agents.sidebar.menu_archive"]
-status = "draft"
+status = "approved"
 template = "Archive"
 
 [entries."agents.sidebar.menu_copy_branch"]
-status = "draft"
+status = "approved"
 template = "Copy branch"
 
 [entries."agents.sidebar.menu_copy_id"]
-status = "draft"
+status = "approved"
 template = "Copy thread ID"
 
 [entries."agents.sidebar.menu_delete"]
-status = "draft"
+status = "approved"
 template = "Delete"
 
 [entries."agents.sidebar.menu_delete_confirm"]
-status = "draft"
+status = "approved"
 template = "Confirm delete"
 
 [entries."agents.sidebar.menu_label"]
-status = "draft"
+status = "approved"
 template = "Thread actions"
 
 [entries."agents.sidebar.menu_rename"]
-status = "draft"
+status = "approved"
 template = "Rename"
 
 [entries."agents.sidebar.menu_restore"]
-status = "draft"
+status = "approved"
 template = "Restore"
 
 [entries."agents.sidebar.rename_failed"]
@@ -1134,12 +1162,24 @@ status = "draft"
 template = "Rename failed: {error}"
 
 [entries."agents.sidebar.rename_label"]
-status = "draft"
+status = "approved"
 template = "Rename thread"
 
 [entries."agents.sidebar.renamed"]
 status = "draft"
 template = "Renamed to “{title}”"
+
+[entries."agents.sidebar.toggle"]
+status = "draft"
+template = "Show or hide sidebar"
+
+[entries."agents.sidebar.collapse"]
+status = "approved"
+template = "Hide sidebar (⌘B)"
+
+[entries."agents.sidebar.expand"]
+status = "approved"
+template = "Show sidebar (⌘B)"
 
 [entries."agents.ssh.connect_failed"]
 status = "draft"
@@ -1178,7 +1218,7 @@ status = "draft"
 template = "SSH machines need the desktop app"
 
 [entries."agents.ssh.password"]
-status = "draft"
+status = "approved"
 template = "Password"
 
 [entries."agents.ssh.prompt_title"]
@@ -1194,11 +1234,11 @@ status = "draft"
 template = "Type a host from ~/.ssh/config, or user@host:port"
 
 [entries."agents.status.keys"]
-status = "draft"
+status = "approved"
 template = "keys"
 
 [entries."agents.status.mode"]
-status = "draft"
+status = "approved"
 [entries."agents.status.mode".variants]
 nav = "nav"
 pick = "pick"
@@ -1208,11 +1248,11 @@ status = "draft"
 template = "Request waiting"
 
 [entries."agents.thread.archive"]
-status = "draft"
+status = "approved"
 template = "Archive"
 
 [entries."agents.thread.cancel_queued"]
-status = "draft"
+status = "approved"
 template = "Cancel"
 
 [entries."agents.thread.cancel_queued_failed"]
@@ -1220,11 +1260,11 @@ status = "draft"
 template = "Could not cancel queued message: {error}"
 
 [entries."agents.thread.unarchive"]
-status = "draft"
+status = "approved"
 template = "Unarchive"
 
 [entries."agents.thread.copied"]
-status = "draft"
+status = "approved"
 template = "Copied"
 
 [entries."agents.thread.copy_failed"]
@@ -1240,7 +1280,7 @@ status = "draft"
 template = "on {machine}"
 
 [entries."agents.thread.queued_header"]
-status = "draft"
+status = "approved"
 template = "Queued ({count})"
 
 [entries."agents.thread.steer_failed"]
@@ -1252,7 +1292,7 @@ status = "draft"
 template = "Steer now"
 
 [entries."agents.thread.stop"]
-status = "draft"
+status = "approved"
 template = "Stop"
 
 [entries."agents.thread.stop_failed"]
@@ -1260,23 +1300,23 @@ status = "draft"
 template = "Stop failed: {error}"
 
 [entries."agents.thread.stopped"]
-status = "draft"
+status = "approved"
 template = "Stopped"
 
 [entries."agents.thread.stopping"]
-status = "draft"
+status = "approved"
 template = "Stopping…"
 
 [entries."agents.thread.untitled"]
-status = "draft"
+status = "approved"
 template = "Thread"
 
 [entries."agents.workspace.local"]
-status = "draft"
+status = "approved"
 template = "Current checkout"
 
 [entries."agents.workspace.worktree"]
-status = "draft"
+status = "approved"
 template = "New worktree"
 
 [entries."agents.workspace.worktree_detail"]
@@ -1321,7 +1361,7 @@ status = "draft"
 template = "l / h to open and fold"
 
 [entries."sidebar.composer.clear_stance_title"]
-status = "draft"
+status = "approved"
 template = "Clear stance"
 
 [entries."sidebar.composer.filter_preview"]
@@ -1335,7 +1375,7 @@ status = "draft"
 template = "thread or stance"
 
 [entries."sidebar.composer.no_thread"]
-status = "draft"
+status = "approved"
 template = "no thread"
 
 [entries."sidebar.composer.off_today_title"]
@@ -1357,7 +1397,7 @@ status = "draft"
 template = "Write an entry…"
 
 [entries."sidebar.composer.remove_dest_title"]
-status = "draft"
+status = "approved"
 template = "Remove"
 
 [entries."sidebar.composer.stance_chip"]
@@ -1421,7 +1461,7 @@ status = "draft"
 template = "write"
 
 [entries."sidebar.entry.edited"]
-status = "draft"
+status = "approved"
 template = "edited"
 
 [entries."sidebar.entry.in_thread_title"]
@@ -1431,7 +1471,7 @@ filed = "Filed in {title}"
 pinned = "Pinned in {title}"
 
 [entries."sidebar.entry.more_lines"]
-status = "draft"
+status = "approved"
 [entries."sidebar.entry.more_lines".variants]
 many = "{count} more lines"
 one = "{count} more line"
@@ -1451,7 +1491,7 @@ status = "draft"
 template = "Pinned overall, above any one thread"
 
 [entries."sidebar.entry.show_less"]
-status = "draft"
+status = "approved"
 template = "show less"
 
 [entries."sidebar.entry.via"]
@@ -1463,7 +1503,7 @@ status = "draft"
 template = "Clear the filter"
 
 [entries."sidebar.filter.count"]
-status = "draft"
+status = "approved"
 template = "{shown} of {total}"
 
 [entries."sidebar.filter.edit_title"]
@@ -1489,7 +1529,7 @@ status = "draft"
 template = "in"
 
 [entries."sidebar.header.pins_count"]
-status = "draft"
+status = "approved"
 [entries."sidebar.header.pins_count".variants]
 many = "{count} pins"
 many_due = "{count} pins, {due} due"
@@ -1497,7 +1537,7 @@ one = "{count} pin"
 one_due = "{count} pin, {due} due"
 
 [entries."sidebar.header.private"]
-status = "draft"
+status = "approved"
 template = "private"
 
 [entries."sidebar.header.private_title"]
@@ -1527,43 +1567,43 @@ status = "draft"
 template = "In your order (J K move an entry), not as written: :bytime puts it back"
 
 [entries."sidebar.help.close"]
-status = "draft"
+status = "approved"
 template = "Esc to close"
 
 [entries."sidebar.help.group.anywhere"]
-status = "draft"
+status = "approved"
 template = "Anywhere"
 
 [entries."sidebar.help.group.editing"]
-status = "draft"
+status = "approved"
 template = "Editing (vim)"
 
 [entries."sidebar.help.group.entries"]
-status = "draft"
+status = "approved"
 template = "Entries"
 
 [entries."sidebar.help.group.filter"]
-status = "draft"
+status = "approved"
 template = "Filter"
 
 [entries."sidebar.help.group.outline"]
-status = "draft"
+status = "approved"
 template = "Outline"
 
 [entries."sidebar.help.group.pins"]
-status = "draft"
+status = "approved"
 template = "Pins"
 
 [entries."sidebar.help.group.threads"]
-status = "draft"
+status = "approved"
 template = "Threads"
 
 [entries."sidebar.help.group.today"]
-status = "draft"
+status = "approved"
 template = "Today"
 
 [entries."sidebar.help.group.window"]
-status = "draft"
+status = "approved"
 template = "Window"
 
 [entries."sidebar.help.item.anywhere_capture"]
@@ -1927,19 +1967,19 @@ status = "draft"
 template = "No keys match “{query}”"
 
 [entries."sidebar.help.search_placeholder"]
-status = "draft"
+status = "approved"
 template = "Search keys…"
 
 [entries."sidebar.link_picker.link"]
-status = "draft"
+status = "approved"
 template = "link"
 
 [entries."sidebar.link_picker.no_matches"]
-status = "draft"
+status = "approved"
 template = "No matches"
 
 [entries."sidebar.mention.clear_stance"]
-status = "draft"
+status = "approved"
 template = "Clear stance"
 
 [entries."sidebar.mention.new_thread"]
@@ -1947,7 +1987,7 @@ status = "draft"
 template = "New thread “{name}”"
 
 [entries."sidebar.mention.remove"]
-status = "draft"
+status = "approved"
 template = "remove"
 
 [entries."sidebar.mention.set_stance"]
@@ -1985,7 +2025,7 @@ status = "draft"
 template = "Grant Accessibility to Electron to keep windows clear"
 
 [entries."sidebar.mode.badge"]
-status = "draft"
+status = "approved"
 [entries."sidebar.mode.badge".variants]
 command = "CMD"
 cycle = "SWITCH"
@@ -2000,7 +2040,7 @@ visual = "VISUAL"
 write = "WRITE"
 
 [entries."sidebar.mode.dock"]
-status = "draft"
+status = "approved"
 [entries."sidebar.mode.dock".variants]
 docked = "docked"
 floating = "floating"
@@ -2010,11 +2050,11 @@ status = "draft"
 template = "Dock to the side or float (Option-P)"
 
 [entries."sidebar.mode.help_title"]
-status = "draft"
+status = "approved"
 template = "Keys (?)"
 
 [entries."sidebar.mode.loading"]
-status = "draft"
+status = "approved"
 template = "Loading"
 
 [entries."sidebar.mode.loading_title"]
@@ -2022,7 +2062,7 @@ status = "draft"
 template = "The log is being opened (the first time, from the hub)"
 
 [entries."sidebar.mode.plain"]
-status = "draft"
+status = "approved"
 template = "plain"
 
 [entries."sidebar.mode.plain_title"]
@@ -2053,12 +2093,8 @@ template = "{check} check, {name} name, {leave} leave"
 status = "draft"
 template = "Which of these are names?"
 
-[entries."sidebar.outline.caption_placeholder"]
-status = "draft"
-template = "Caption…"
-
 [entries."sidebar.outline.empty"]
-status = "draft"
+status = "approved"
 template = "Empty"
 
 [entries."sidebar.outline.go_in"]
@@ -2146,11 +2182,11 @@ status = "draft"
 template = "Up to…"
 
 [entries."sidebar.pin.badge"]
-status = "draft"
+status = "approved"
 template = "pinned"
 
 [entries."sidebar.pinned_strip.heading"]
-status = "draft"
+status = "approved"
 template = "Pinned"
 
 [entries."sidebar.pinned_strip.item_title"]
@@ -2166,7 +2202,7 @@ status = "draft"
 template = "Every pin (g')"
 
 [entries."sidebar.quiet.closed"]
-status = "draft"
+status = "approved"
 template = "{count} closed"
 
 [entries."sidebar.quiet.closed_title"]
@@ -2192,75 +2228,75 @@ status = "draft"
 template = "The day after"
 
 [entries."sidebar.section.areas"]
-status = "draft"
+status = "approved"
 template = "By area"
 
 [entries."sidebar.section.due"]
-status = "draft"
+status = "approved"
 template = "Due"
 
 [entries."sidebar.section.finished"]
-status = "draft"
+status = "approved"
 template = "Finished threads"
 
 [entries."sidebar.section.links"]
-status = "draft"
+status = "approved"
 template = "Linked from"
 
 [entries."sidebar.section.log"]
-status = "draft"
+status = "approved"
 template = "Log"
 
 [entries."sidebar.section.month"]
-status = "draft"
+status = "approved"
 template = "This month"
 
 [entries."sidebar.section.next"]
-status = "draft"
+status = "approved"
 template = "Tomorrow"
 
 [entries."sidebar.section.nostance"]
-status = "draft"
+status = "approved"
 template = "No stance"
 
 [entries."sidebar.section.overall"]
-status = "draft"
+status = "approved"
 template = "Overall"
 
 [entries."sidebar.section.recent"]
-status = "draft"
+status = "approved"
 template = "Recent"
 
 [entries."sidebar.section.stance1"]
-status = "draft"
+status = "approved"
 template = "Stance 1"
 
 [entries."sidebar.section.stance2"]
-status = "draft"
+status = "approved"
 template = "Stance 2"
 
 [entries."sidebar.section.stance3"]
-status = "draft"
+status = "approved"
 template = "Stance 3"
 
 [entries."sidebar.section.stance4"]
-status = "draft"
+status = "approved"
 template = "Stance 4"
 
 [entries."sidebar.section.stance5"]
-status = "draft"
+status = "approved"
 template = "Stance 5"
 
 [entries."sidebar.section.today"]
-status = "draft"
+status = "approved"
 template = "Today"
 
 [entries."sidebar.section.unfiled"]
-status = "draft"
+status = "approved"
 template = "No thread"
 
 [entries."sidebar.section.week"]
-status = "draft"
+status = "approved"
 template = "This week"
 
 [entries."sidebar.section_chip.title"]
@@ -2292,7 +2328,7 @@ both = "Your {first} and {second} here"
 one = "Your {range} here"
 
 [entries."sidebar.switcher.current"]
-status = "draft"
+status = "approved"
 template = "current"
 
 [entries."sidebar.switcher.cycle_prefix"]
@@ -2308,15 +2344,15 @@ status = "draft"
 template = "No threads yet. Type a name to create one."
 
 [entries."sidebar.switcher.entries_title"]
-status = "draft"
+status = "approved"
 template = "entries"
 
 [entries."sidebar.switcher.no_thread"]
-status = "draft"
+status = "approved"
 template = "No thread"
 
 [entries."sidebar.switcher.remove"]
-status = "draft"
+status = "approved"
 template = "remove"
 
 [entries."sidebar.sync.connecting"]
@@ -2347,19 +2383,19 @@ status = "draft"
 template = "The notes in a window of their own (:notes)"
 
 [entries."sidebar.view.glance"]
-status = "draft"
+status = "approved"
 template = "Glance"
 
 [entries."sidebar.view.log"]
-status = "draft"
+status = "approved"
 template = "Log"
 
 [entries."sidebar.view.pins"]
-status = "draft"
+status = "approved"
 template = "Pins"
 
 [entries."sidebar.view.threads"]
-status = "draft"
+status = "approved"
 template = "Threads"
 
 [entries."sidebar.view.title"]
@@ -2367,7 +2403,7 @@ status = "draft"
 template = "A view, not a thread"
 
 [entries."sidebar.writing.close_title"]
-status = "draft"
+status = "approved"
 template = "Close (⌘W)"
 
 [entries."sidebar.writing.conflict"]
@@ -2387,11 +2423,11 @@ status = "draft"
 template = "in no thread"
 
 [entries."sidebar.writing.placeholder"]
-status = "draft"
+status = "approved"
 template = "Write…"
 
 [entries."sidebar.writing.save_status"]
-status = "draft"
+status = "approved"
 [entries."sidebar.writing.save_status".variants]
 dirty = "not saved yet"
 saved = "saved"
@@ -2401,15 +2437,15 @@ status = "draft"
 template = "Take that"
 
 [entries."sidebar.writing.untitled"]
-status = "draft"
+status = "approved"
 template = "Untitled"
 
 [entries."sidebar.writing.window_title"]
-status = "draft"
+status = "approved"
 template = "Writing"
 
 [entries."sidebar.writing_mark.badge"]
-status = "draft"
+status = "approved"
 template = "writing"
 
 [entries."sidebar.writing_mark.title"]
@@ -2421,11 +2457,11 @@ status = "draft"
 template = "Back to outline"
 
 [entries."agents.form.linked_entry"]
-status = "draft"
+status = "approved"
 template = "Linked entry"
 
 [entries."sidebar.agent.chip"]
-status = "draft"
+status = "approved"
 template = "agent"
 
 [entries."sidebar.agent.no_entry"]
@@ -2437,11 +2473,11 @@ status = "draft"
 template = "Open linked agent session (gA)"
 
 [entries."sidebar.mode.agents_title"]
-status = "draft"
+status = "approved"
 template = "Agents (ga)"
 
 [entries."agents.switcher.title"]
-status = "draft"
+status = "approved"
 template = "Quick switch"
 
 [entries."agents.switcher.placeholder"]
@@ -2449,23 +2485,23 @@ status = "draft"
 template = "Jump to issue, thread, or action…"
 
 [entries."agents.switcher.section_recent"]
-status = "draft"
+status = "approved"
 template = "Recent"
 
 [entries."agents.switcher.section_issues"]
-status = "draft"
+status = "approved"
 template = "Issues"
 
 [entries."agents.switcher.section_threads"]
-status = "draft"
+status = "approved"
 template = "Threads"
 
 [entries."agents.switcher.section_actions"]
-status = "draft"
+status = "approved"
 template = "Actions"
 
 [entries."agents.switcher.current"]
-status = "draft"
+status = "approved"
 template = "Current"
 
 [entries."agents.switcher.no_match"]
@@ -2477,39 +2513,39 @@ status = "draft"
 template = "No issues or threads yet"
 
 [entries."agents.switcher.move"]
-status = "draft"
+status = "approved"
 template = "move"
 
 [entries."agents.switcher.open"]
-status = "draft"
+status = "approved"
 template = "open"
 
 [entries."agents.switcher.close"]
-status = "draft"
+status = "approved"
 template = "close"
 
 [entries."agents.switcher.normal"]
-status = "draft"
+status = "approved"
 template = "normal"
 
 [entries."agents.switcher.search"]
-status = "draft"
+status = "approved"
 template = "search"
 
 [entries."agents.switcher.mode_insert"]
-status = "draft"
+status = "approved"
 template = "insert"
 
 [entries."agents.switcher.mode_normal"]
-status = "draft"
+status = "approved"
 template = "normal"
 
 [entries."agents.switcher.action_new_thread"]
-status = "draft"
+status = "approved"
 template = "New thread"
 
 [entries."agents.switcher.action_issues"]
-status = "draft"
+status = "approved"
 template = "Issues"
 
 [entries."agents.switcher.action_verify"]
@@ -2517,7 +2553,7 @@ status = "draft"
 template = "Verify queue"
 
 [entries."agents.mru.title"]
-status = "draft"
+status = "approved"
 template = "Recent"
 
 [entries."agents.mru.release_hint"]
@@ -2525,15 +2561,15 @@ status = "draft"
 template = "Release Ctrl to switch"
 
 [entries."agents.mru.cycle"]
-status = "draft"
+status = "approved"
 template = "cycle"
 
 [entries."agents.mru.page"]
-status = "draft"
+status = "approved"
 template = "page"
 
 [entries."agents.mru.cancel"]
-status = "draft"
+status = "approved"
 template = "cancel"
 
 # === Track 2: Multi-Board ===

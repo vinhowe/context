@@ -13,11 +13,25 @@ enum CanvasToolMode: UInt8, Sendable {
   case lasso = 5
   case section = 6
   case connector = 7
+  case card = 8
 }
 
 enum CanvasEraserMode: UInt8, Sendable {
   case vectorSplit = 0
   case wholeStroke = 1
+}
+
+enum CanvasActionCheckKind: String, Codable, Equatable, Sendable {
+  case checkbox
+  case radio
+}
+
+struct CanvasActionCheckState: Codable, Equatable, Sendable {
+  let kind: CanvasActionCheckKind
+  let checked: Bool
+  let mixed: Bool?
+
+  var isMixed: Bool { mixed ?? false }
 }
 
 /// Mirror of Rust `canvas_engine::ActionDescriptor` returned by `canvas_search_actions_json`.
@@ -29,6 +43,7 @@ struct CanvasActionDescriptor: Codable, Identifiable, Equatable, Sendable {
   let shortcut: String?
   let enabled: Bool
   let disabled_reason_copy_id: String?
+  let check: CanvasActionCheckState?
   let ui_key_input: String?
   let ui_key_mods: UInt8
 }
@@ -214,6 +229,10 @@ final class CanvasEngineBridge {
   @ObservationIgnored var captureActiveWidgetSnapshot: (@MainActor (@escaping @MainActor @Sendable (String?) -> Void) -> Void)?
   @ObservationIgnored var captureWidgetSnapshotOwnerId: ObjectIdentifier?
   @ObservationIgnored private(set) var isCapturingWidgetSnapshot = false
+  @ObservationIgnored private var lastPresencePos: CGPoint?
+  @ObservationIgnored private var lastPresenceTool: CanvasToolMode?
+  private static let presenceThrottleSec: CFTimeInterval = 0.033
+  private static let presenceDeadbandPt: Double = 2.0
   let boardId: String
 
   var toolMode: CanvasToolMode = .select
@@ -250,9 +269,25 @@ final class CanvasEngineBridge {
   var rustPrepMs: Double = 0.0
   var isIdle: Bool = false
 
+  /// Derive whether the primary input modality is touch (coarse) from platform capabilities,
+  /// so Mac Catalyst and "Designed for iPad" builds on macOS get desktop outer-corner rotation
+  /// while native iPadOS/iOS show the floating bottom rotate button.
+  static func detectPrimaryInputCoarse() -> Bool {
+    #if targetEnvironment(macCatalyst) || os(macOS)
+      return false
+    #else
+      if ProcessInfo.processInfo.isiOSAppOnMac {
+        return false
+      }
+      let idiom = UIDevice.current.userInterfaceIdiom
+      return idiom == .pad || idiom == .phone
+    #endif
+  }
+
   init(boardId: String = "home", autoStartSync: Bool = true) {
     self.boardId = boardId
     handle = boardId.withCString { canvas_create($0) }
+    setPrimaryInputCoarse(Self.detectPrimaryInputCoarse())
     hydratePrefsFromRust()
     let nc = NotificationCenter.default
     kbObservers.append(
@@ -381,11 +416,13 @@ final class CanvasEngineBridge {
 
   // MARK: - Authoritative Sync & Presence
 
-  func setClientIdentity(clientId: String, displayName: String) {
+  func setClientIdentity(clientId: String, displayName: String, clientKind: String = "ipad") {
     guard let h = handle else { return }
     clientId.withCString { cid in
       displayName.withCString { name in
-        canvas_set_client_identity(h, cid, name)
+        clientKind.withCString { kind in
+          canvas_set_client_identity(h, cid, name, kind)
+        }
       }
     }
   }
@@ -395,6 +432,8 @@ final class CanvasEngineBridge {
   }
 
   func syncDisconnected() {
+    lastPresencePos = nil
+    lastPresenceTool = nil
     if let h = handle { canvas_sync_disconnected(h) }
   }
 
@@ -452,6 +491,42 @@ final class CanvasEngineBridge {
 
   func flushSyncOutbox() {
     syncClient?.flushOutbox()
+  }
+
+  func emitPresence(x: Double, y: Double, visible: Bool, force: Bool = false) {
+    guard let h = handle else { return }
+    let now = CACurrentMediaTime()
+    if visible {
+      let toolChanged = lastPresenceTool != toolMode
+      if !force && !toolChanged {
+        if now - lastPresenceSendTime < Self.presenceThrottleSec { return }
+        if let prev = lastPresencePos, hypot(x - prev.x, y - prev.y) < Self.presenceDeadbandPt {
+          return
+        }
+      }
+      lastPresencePos = CGPoint(x: x, y: y)
+      lastPresenceTool = toolMode
+    } else {
+      if !force && lastPresencePos == nil { return }
+      lastPresencePos = nil
+      lastPresenceTool = nil
+    }
+    lastPresenceSendTime = now
+    canvas_queue_presence(h, x, y, visible)
+    flushSyncOutbox()
+  }
+
+  func resetPresenceStepClock() {
+    lastPresenceStepTime = CACurrentMediaTime()
+  }
+
+  func clearPresence(force: Bool = false) {
+    emitPresence(x: 0, y: 0, visible: false, force: force)
+  }
+
+  private func reemitPresenceForToolChange() {
+    guard let pos = lastPresencePos, lastPresenceTool != toolMode else { return }
+    emitPresence(x: pos.x, y: pos.y, visible: true, force: true)
   }
 
   // MARK: - Focus-Swap Native Editing & Portable Card Layout
@@ -633,15 +708,6 @@ final class CanvasEngineBridge {
     onNeedsRedraw?()
   }
 
-  func toggleSelectionChrome() {
-    guard let h = handle else { return }
-    canvas_toggle_selection_chrome(h)
-    refreshSelectionOverlay()
-    refreshEditSession()
-    flushSyncOutbox()
-    onNeedsRedraw?()
-  }
-
   func setSelectionInkColor(_ color: OklchColor) {
     guard let h = handle else { return }
     canvas_set_selection_ink_color(h, color.l, color.c, color.h)
@@ -661,7 +727,7 @@ final class CanvasEngineBridge {
   func setSectionTitle(nodeId: String, title: String) {
     editingSectionId = nil
     guard let h = handle else { return }
-    nodeId.withCString { nid in
+    _ = nodeId.withCString { nid in
       title.withCString { t in
         _ = canvas_set_section_title(h, nid, t)
       }
@@ -690,6 +756,18 @@ final class CanvasEngineBridge {
   func adjustSelectionConnectorWidth(_ delta: Float) {
     guard let h = handle else { return }
     canvas_adjust_selection_connector_width(h, delta)
+    refreshSelectionOverlay()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+  }
+
+  func setSelectionConnectorCaps(startCap: String, endCap: String) {
+    guard let h = handle else { return }
+    startCap.withCString { sPtr in
+      endCap.withCString { ePtr in
+        canvas_set_selection_connector_caps(h, sPtr, ePtr)
+      }
+    }
     refreshSelectionOverlay()
     flushSyncOutbox()
     onNeedsRedraw?()
@@ -729,10 +807,15 @@ final class CanvasEngineBridge {
     return (try? JSONDecoder().decode([CanvasContextAction].self, from: data)) ?? []
   }
 
-  func pointerHoverUnified(x: Double, y: Double) {
+  func pointerHoverUnified(x: Double, y: Double, mods: UInt8 = 0, force: Bool = false) {
     guard let h = handle else { return }
-    canvas_pointer_hover_unified(h, x, y)
+    canvas_pointer_hover_unified(h, x, y, mods)
+    emitPresence(x: x, y: y, visible: true, force: force)
     refreshSelectionOverlay()
+  }
+
+  func pointerHoverEnded() {
+    clearPresence()
   }
 
   func pointerDownUnified(
@@ -745,11 +828,7 @@ final class CanvasEngineBridge {
   ) {
     guard let h = handle else { return }
     canvas_pointer_down_unified(h, x, y, tsMs, pressure, mods, forcePan)
-    if !forcePan && !isSpacePanning && toolMode == .ink {
-      canvas_queue_presence(h, x, y, true)
-      lastPresenceSendTime = CACurrentMediaTime()
-      flushSyncOutbox()
-    }
+    emitPresence(x: x, y: y, visible: true, force: true)
     refreshSelectionOverlay()
     refreshEditSession()
     onNeedsRedraw?()
@@ -762,16 +841,9 @@ final class CanvasEngineBridge {
         canvas_pointer_move_unified_batch(h, base, buf.count, mods)
       }
     }
-    if toolMode == .ink {
-      let now = CACurrentMediaTime()
-      if now - lastPresenceSendTime >= 0.033 {
-        lastPresenceSendTime = now
-        let lastX = packed[packed.count - 4]
-        let lastY = packed[packed.count - 3]
-        canvas_queue_presence(h, lastX, lastY, true)
-        flushSyncOutbox()
-      }
-    }
+    let lastX = packed[packed.count - 4]
+    let lastY = packed[packed.count - 3]
+    emitPresence(x: lastX, y: lastY, visible: true)
     refreshSelectionOverlay()
     onNeedsRedraw?()
   }
@@ -779,6 +851,7 @@ final class CanvasEngineBridge {
   func pointerUpUnified(x: Double, y: Double, tsMs: Double, pressure: Float) {
     guard let h = handle else { return }
     canvas_pointer_up_unified(h, x, y, tsMs, pressure)
+    emitPresence(x: x, y: y, visible: true, force: true)
     refreshSelectionOverlay()
     refreshEditSession()
     refreshSemanticTree()
@@ -795,6 +868,12 @@ final class CanvasEngineBridge {
 
   // MARK: - Unified Action Registry & Hardware Keymap
 
+  /// Desktop/Web-only actions with no native iPad counterpart (no CodeMirror Vim mode or Web file download).
+  private static let unsupportedIPadActions: Set<String> = [
+    "dev.export_trace",
+    "editor.toggle_vim_mode",
+  ]
+
   func searchActions(query: String) -> [CanvasActionDescriptor] {
     guard let h = handle else { return [] }
     let rawPtr = query.withCString { canvas_search_actions_json(h, $0, true) }
@@ -802,11 +881,12 @@ final class CanvasEngineBridge {
     defer { canvas_free_string(ptr) }
     let json = String(cString: ptr)
     guard let data = json.data(using: .utf8) else { return [] }
-    return (try? JSONDecoder().decode([CanvasActionDescriptor].self, from: data)) ?? []
+    let decoded = (try? JSONDecoder().decode([CanvasActionDescriptor].self, from: data)) ?? []
+    return decoded.filter { !Self.unsupportedIPadActions.contains($0.id) }
   }
 
   func runAction(id: String, viewportW: Double, viewportH: Double) {
-    guard let h = handle else { return }
+    guard let h = handle, !Self.unsupportedIPadActions.contains(id) else { return }
     let effect = id.withCString { canvas_run_action(h, $0, viewportW, viewportH) }
     if effect == 2 {
       isPaletteOpen.toggle()
@@ -838,6 +918,7 @@ final class CanvasEngineBridge {
     viewportH: Double
   ) -> Bool {
     guard let h = handle else { return false }
+    let prevPrefsJson = readToolPrefsJson()
     let result: UInt8 = key.withCString { keyPtr in
       code.withCString { codePtr in
         canvas_handle_key_down(h, keyPtr, codePtr, mods, nowMs, viewportW, viewportH)
@@ -857,6 +938,10 @@ final class CanvasEngineBridge {
       onNeedsRedraw?()
       return true
     case 1, 3:
+      if readToolPrefsJson() != prevPrefsJson {
+        hydratePrefsFromRust()
+        scheduleSavePrefs()
+      }
       refreshSelectionOverlay()
       refreshEditSession()
       refreshSemanticTree()
@@ -886,12 +971,18 @@ final class CanvasEngineBridge {
 
   private func syncAfterAction(id: String) {
     hydratePrefsFromRust()
-    if id.hasPrefix("pen.") || id.hasPrefix("eraser.") {
+    if id.hasPrefix("pen.") || id.hasPrefix("eraser.") || id == "editor.toggle_vim_mode" {
       scheduleSavePrefs()
     }
   }
 
   // MARK: - Tool & Preference Controls
+
+  func setPrimaryInputCoarse(_ coarse: Bool) {
+    guard let h = handle else { return }
+    canvas_set_primary_input_coarse(h, coarse)
+    refreshSelectionOverlay()
+  }
 
   func setToolMode(_ mode: CanvasToolMode) {
     if editSession != nil {
@@ -901,6 +992,7 @@ final class CanvasEngineBridge {
     if let h = handle {
       canvas_set_tool_mode(h, mode.rawValue)
     }
+    reemitPresenceForToolChange()
     refreshSelectionOverlay()
     onNeedsRedraw?()
   }
@@ -910,6 +1002,7 @@ final class CanvasEngineBridge {
       let raw = canvas_toggle_eraser(h)
       if let next = CanvasToolMode(rawValue: raw) {
         toolMode = next
+        reemitPresenceForToolChange()
       }
     }
     onNeedsRedraw?()
@@ -920,6 +1013,7 @@ final class CanvasEngineBridge {
       let raw = canvas_toggle_previous_tool(h)
       if let next = CanvasToolMode(rawValue: raw) {
         toolMode = next
+        reemitPresenceForToolChange()
       }
     }
     onNeedsRedraw?()
@@ -1013,14 +1107,9 @@ final class CanvasEngineBridge {
   }
 
   func pointerDown(x: Double, y: Double, tsMs: Double, pressure: Float) {
-    if let h = handle {
-      canvas_pointer_down(h, x, y, tsMs, pressure)
-      if toolMode == .ink {
-        canvas_queue_presence(h, x, y, true)
-        lastPresenceSendTime = CACurrentMediaTime()
-        flushSyncOutbox()
-      }
-    }
+    guard let h = handle else { return }
+    canvas_pointer_down(h, x, y, tsMs, pressure)
+    emitPresence(x: x, y: y, visible: true, force: true)
     onNeedsRedraw?()
   }
 
@@ -1031,23 +1120,16 @@ final class CanvasEngineBridge {
         canvas_pointer_move_batch(h, base, buf.count)
       }
     }
-    if toolMode == .ink {
-      let now = CACurrentMediaTime()
-      if now - lastPresenceSendTime >= 0.033 {
-        lastPresenceSendTime = now
-        let lastX = packed[packed.count - 4]
-        let lastY = packed[packed.count - 3]
-        canvas_queue_presence(h, lastX, lastY, true)
-        flushSyncOutbox()
-      }
-    }
+    let lastX = packed[packed.count - 4]
+    let lastY = packed[packed.count - 3]
+    emitPresence(x: lastX, y: lastY, visible: true)
     onNeedsRedraw?()
   }
 
   func pointerUp(x: Double, y: Double, tsMs: Double, pressure: Float) {
-    if let h = handle {
-      canvas_pointer_up(h, x, y, tsMs, pressure)
-    }
+    guard let h = handle else { return }
+    canvas_pointer_up(h, x, y, tsMs, pressure)
+    emitPresence(x: x, y: y, visible: true, force: true)
     refreshSemanticTree()
     scheduleOcrIfNeeded()
     flushSyncOutbox()
@@ -1058,7 +1140,8 @@ final class CanvasEngineBridge {
     if let h = handle {
       canvas_pointer_cancel(h)
     }
-    flushSyncOutbox()
+    clearPresence(force: true)
+    refreshSelectionOverlay()
     onNeedsRedraw?()
   }
 
@@ -1066,6 +1149,8 @@ final class CanvasEngineBridge {
     if let h = handle {
       _ = canvas_create_card_centered(h, viewportW, viewportH)
     }
+    refreshSelectionOverlay()
+    refreshEditSession()
     flushSyncOutbox()
     onNeedsRedraw?()
   }
@@ -1329,6 +1414,10 @@ final class CanvasEngineBridge {
         can_redo: false
       )
     }
+    let now = CACurrentMediaTime()
+    let dt = min(max(now - lastPresenceStepTime, 0.0), 0.1)
+    lastPresenceStepTime = now
+    let step = canvas_step_presence(h, dt)
     let view = canvas_prepare_frame(h, viewportW, viewportH)
     lastCameraOriginX = view.origin_x
     lastCameraOriginY = view.origin_y
@@ -1339,6 +1428,7 @@ final class CanvasEngineBridge {
     if nextNodes != nodeCount { nodeCount = nextNodes }
     if let nextTool = CanvasToolMode(rawValue: view.tool_mode), nextTool != toolMode {
       toolMode = nextTool
+      reemitPresenceForToolChange()
     }
     if let nextEraser = CanvasEraserMode(rawValue: view.eraser_mode), nextEraser != eraserMode {
       eraserMode = nextEraser
@@ -1365,7 +1455,7 @@ final class CanvasEngineBridge {
     if (step & 1) != 0 {
       refreshRemotePeers()
     }
-    if step != 0 {
+    if (step & 1) != 0 || (step & 2) != 0 {
       onNeedsRedraw?()
     }
     return view

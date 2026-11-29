@@ -83,18 +83,49 @@
   --radius-xl: var(--radius-popover);
 }
 
-/* Serif prose x-height matched to DM Sans Variable's measured ex-height (0.504) so prose & sans read as one size. */
+/* Perceptually normalize all 5 typography voices to a canonical 0.52 x-height
+ * (matching Rust `canvas_layout::TARGET_X_HEIGHT` and iPad `CanvasFonts`). */
+@utility font-sans {
+  font-family: var(--font-sans);
+  font-size-adjust: 0.52;
+}
+
 @utility font-prose {
   font-family: var(--font-prose);
-  font-size-adjust: 0.504;
+  font-size-adjust: 0.52;
+}
+
+@utility font-mono {
+  font-family: var(--font-mono);
+  font-size-adjust: 0.52;
 }
 
 @utility font-rounded {
   font-family: var(--font-rounded);
+  font-size-adjust: 0.52;
 }
 
 @utility font-sketch {
   font-family: var(--font-sketch);
+  font-size-adjust: 0.52;
+}
+
+/* Optical cap-height / alphabetic-baseline trim for single-line UI chrome
+ * (buttons, toolbar labels, tooltips, badges, keycaps). Strips font half-leading
+ * and descender slack so flex/block centering aligns visible letterforms
+ * [baseline .. capHeight] dead-center with adjacent icons and status dots.
+ *
+ * `text-box-trim` is non-inherited and does not cross flex/grid item boundaries,
+ * so propagate it to immediate non-SVG children (`> :not(svg)`). Direct bare text
+ * inside flex containers becomes an anonymous flex item that CSS cannot target —
+ * wrap raw text in `<span>` inside flex controls. Never apply to multi-line prose,
+ * editors, or `overflow: hidden` elements without descender clearance. */
+@utility ui-trim {
+  text-box: trim-both cap alphabetic;
+
+  & > :not(svg) {
+    text-box: trim-both cap alphabetic;
+  }
 }
 
 .copy-draft {

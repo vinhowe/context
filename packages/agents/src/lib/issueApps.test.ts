@@ -8,6 +8,7 @@ import {
   ISSUE_APPS,
   issueAppOf,
   normalizeIssueApp,
+  stepIssueApp,
   stripLeadingAppPrefix,
 } from "./issueApps";
 
@@ -21,6 +22,7 @@ describe("normalizeIssueApp", () => {
     expect(normalizeIssueApp("ipad")).toBe("canvas-ipad");
     expect(normalizeIssueApp("canvas-ipad")).toBe("canvas-ipad");
     expect(normalizeIssueApp("hub")).toBe("hub");
+    expect(normalizeIssueApp("context-hub")).toBe("hub");
     expect(normalizeIssueApp("note-hub")).toBe("hub");
     expect(normalizeIssueApp("  @IPAD  ")).toBe("canvas-ipad");
     expect(normalizeIssueApp("@Canvas-Web")).toBe("canvas");
@@ -132,5 +134,13 @@ describe("filterAppCandidates & countIssuesByApp", () => {
       "canvas-ipad": 1,
       hub: 0,
     });
+  });
+
+  it("steps through All and canonical apps with wrap-around", () => {
+    expect(stepIssueApp(null, 1)).toBe("agents");
+    expect(stepIssueApp("agents", 1)).toBe("sidebar");
+    expect(stepIssueApp("hub", 1)).toBeNull();
+    expect(stepIssueApp(null, -1)).toBe("hub");
+    expect(stepIssueApp("agents", -1)).toBeNull();
   });
 });

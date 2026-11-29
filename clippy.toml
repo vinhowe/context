@@ -1,4 +1,4 @@
-# Panic-free & complexity guardrails mirroring AGENTS.md
+# Panic-free & complexity guardrails mirroring CLAUDE.md
 cognitive-complexity-threshold = 12
 too-many-lines-threshold = 85
 too-many-arguments-threshold = 5

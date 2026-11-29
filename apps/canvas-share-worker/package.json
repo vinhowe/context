@@ -6,6 +6,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --test src/*.test.ts",
+    "test:all": "node --test src/*.test.ts",
     "types": "wrangler types",
     "deploy": "wrangler deploy",
     "deploy:dry": "wrangler deploy --dry-run"

@@ -1,5 +1,7 @@
-use crate::{AgentTurnId, AtomicPatch, BoardId, InkStroke, Node, NodeOp};
-use canvas_math::Vec2;
+use crate::{
+    AgentTurnId, AtomicPatch, BoardId, ConnectorEndpoint, InkStroke, Node, NodeId, NodeOp,
+};
+use canvas_math::{Rect, Vec2};
 use serde::{Deserialize, Serialize};
 
 /// Globally unique identifier for a connected client session (Web, iPad, or AI peer).
@@ -13,17 +15,162 @@ pub struct OpId {
     pub seq: u64,
 }
 
+/// Client platform or actor kind rendered as a leading icon inside remote cursor pills.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ClientKind {
+    #[default]
+    Web,
+    Ipad,
+    Desktop,
+    Agent,
+    Guest,
+}
+
+impl ClientKind {
+    #[must_use]
+    pub fn parse(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "ipad" => Self::Ipad,
+            "desktop" => Self::Desktop,
+            "agent" => Self::Agent,
+            "guest" => Self::Guest,
+            _ => Self::Web,
+        }
+    }
+}
+
+/// Compact rigid/affine transform delta applied to an existing committed `InkStroke`
+/// during remote drags, resizes, or rotations (avoids re-serializing raw point arrays at 30Hz).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct InkLiveTransform {
+    pub dx: f64,
+    pub dy: f64,
+    pub pivot: Vec2,
+    pub d_rot: f64,
+    pub scale_x: f64,
+    pub scale_y: f64,
+}
+
+impl InkLiveTransform {
+    pub const IDENTITY: Self = Self {
+        dx: 0.0,
+        dy: 0.0,
+        pivot: Vec2::ZERO,
+        d_rot: 0.0,
+        scale_x: 1.0,
+        scale_y: 1.0,
+    };
+
+    /// Transform a world-space ink vertex by scaling around `pivot`, rotating by `d_rot`, and translating by `(dx, dy)`.
+    #[must_use]
+    pub fn transform_point(self, point: Vec2) -> Vec2 {
+        let rel = Vec2::new(
+            (point.x - self.pivot.x) * self.scale_x,
+            (point.y - self.pivot.y) * self.scale_y,
+        );
+        let rotated = if self.d_rot.abs() < 1e-9 {
+            rel
+        } else {
+            let (sin, cos) = self.d_rot.sin_cos();
+            Vec2::new(rel.x * cos - rel.y * sin, rel.x * sin + rel.y * cos)
+        };
+        Vec2::new(
+            self.pivot.x + rotated.x + self.dx,
+            self.pivot.y + rotated.y + self.dy,
+        )
+    }
+
+    #[must_use]
+    pub fn is_finite(self) -> bool {
+        self.dx.is_finite()
+            && self.dy.is_finite()
+            && self.pivot.is_finite()
+            && self.d_rot.is_finite()
+            && self.scale_x.is_finite()
+            && self.scale_y.is_finite()
+            && self.scale_x > 1e-4
+            && self.scale_y > 1e-4
+    }
+}
+
+/// Compact per-node geometric override emitted during in-flight manipulations.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LiveNodePose {
+    pub node_id: NodeId,
+    pub bounds: Rect,
+    pub rotation_rad: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ink_transform: Option<InkLiveTransform>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connector_endpoints: Option<(ConnectorEndpoint, ConnectorEndpoint)>,
+}
+
+/// Kind of rectangular rubber-band creation preview being dragged by a remote peer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DraftRectKind {
+    Card,
+    Text,
+    Section,
+}
+
+/// Unified in-flight creation preview rendered ephemerally on remote peers until commit or cancel.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum EphemeralDraft {
+    WetInk {
+        stroke: InkStroke,
+    },
+    RectPreview {
+        bounds: Rect,
+        rect_kind: DraftRectKind,
+    },
+    ConnectorPreview {
+        start: ConnectorEndpoint,
+        end: ConnectorEndpoint,
+    },
+}
+
+/// Unified ephemeral peer overlay carried on ~30Hz presence messages (never persisted to storage).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct EphemeralScene {
+    /// Monotonic per-client gesture token for atomic commit handoff.
+    #[serde(default)]
+    pub gesture_id: u64,
+    /// Compact geometric overrides for nodes being dragged, resized, rotated, or rebound.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub poses: Vec<LiveNodePose>,
+    /// Optional in-flight creation preview (wet ink, card/text/section rubber-band, or connector).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draft: Option<EphemeralDraft>,
+    /// Whole-stroke eraser targets currently dimmed while the peer drags the stroke eraser.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dimmed: Vec<NodeId>,
+}
+
+impl EphemeralScene {
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.poses.is_empty() && self.draft.is_none() && self.dimmed.is_empty()
+    }
+}
+
 /// Ephemeral presence state for a connected peer (never persisted to board storage).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PeerPresence {
     pub client_id: ClientId,
     pub display_name: String,
     pub is_agent: bool,
+    #[serde(default)]
+    pub client_kind: ClientKind,
     pub cursor: Option<Vec2>,
     pub tool: String,
     pub hue: f32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wet_ink: Option<InkStroke>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ephemeral: Option<EphemeralScene>,
 }
 
 /// Messages sent from a client (Web, iPad, or AI peer) to the authoritative sync server.
@@ -36,6 +183,8 @@ pub enum SyncClientMsg {
         last_seen_seq: u64,
         display_name: String,
         is_agent: bool,
+        #[serde(default)]
+        client_kind: ClientKind,
     },
     PushPatch {
         op_id: OpId,
@@ -45,7 +194,9 @@ pub enum SyncClientMsg {
         cursor: Option<Vec2>,
         tool: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        wet_ink: Option<InkStroke>,
+        wet_ink: Option<Box<InkStroke>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ephemeral: Option<Box<EphemeralScene>>,
     },
     /// Live binary `Loro` CRDT text delta (base64-encoded) for concurrent card editing.
     TextUpdate {

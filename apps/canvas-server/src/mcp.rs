@@ -588,6 +588,10 @@ mod tests {
             store,
             hub,
             http_client: reqwest::Client::new(),
+            tailscale: crate::tailscale::TailscaleResolver::with_config(
+                PathBuf::from("/nonexistent.sock"),
+                None,
+            ),
         })
     }
 

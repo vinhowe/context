@@ -13,7 +13,7 @@
 <kbd
   data-slot="kbd"
   class={cn(
-    "pointer-events-none inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-sm border border-border bg-muted/75 px-1.5 font-sans text-[11px] leading-none font-medium text-muted-foreground shadow-[0_1px_0_var(--color-border)] select-none [&_svg:not([class*='size-'])]:size-3",
+    "ui-trim pointer-events-none inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-sm border border-border bg-muted/75 px-1.5 font-sans text-[11px] leading-none font-medium text-muted-foreground shadow-[0_1px_0_var(--color-border)] select-none [&_svg:not([class*='size-'])]:size-3",
     className,
   )}
   {...rest}

@@ -48,7 +48,7 @@ export const TIER3_PAIRWISE_C: TestCase[] = [
         await selectBoxCenter(cdp, c1);
         await waitForSelector(cdp, "[data-selection-bar]");
         const bar = (await queryBoxes(cdp, "[data-selection-bar]"))[0];
-        const dock = (await queryBoxes(cdp, "[data-mobile-tool-dock]"))[0];
+        const dock = (await queryBoxes(cdp, "[data-tool-dock]"))[0];
         assertOk(
           bar !== undefined && dock !== undefined && !rectsOverlap(bar, dock, 0),
           "Mobile SelectionBar overlaps dock after pinch",
@@ -146,15 +146,23 @@ export const TIER3_PAIRWISE_C: TestCase[] = [
           swText.includes("ArchiveFolder") && swText.includes("ArchBoard"),
           "Board Switcher missing moved board",
         );
+        await cdp.evalJson(`document.querySelector('[data-board-switcher] input')?.blur()`);
         await pressKey(cdp, "j", "KeyJ");
         await pressKey(cdp, "k", "KeyK");
         await cdp.evalJson(`document.querySelector('[data-board-item="${b1}"]')?.click()`);
+        await waitForCondition(
+          async () =>
+            await cdp.evalJson<boolean>(
+              `window.location.search.includes(${JSON.stringify(b1)}) && document.querySelectorAll("[data-card-id]").length === 0`,
+            ),
+          "Switched to empty ArchBoard",
+        );
         await waitForCanvasBoot(cdp);
         await createCardViaToolbar(cdp, "FolderMoveSearchKey");
         await openPalette(cdp, "FolderMoveSearchKey");
         await waitForCondition(async () => {
           const opts = await cdp.evalJson<string>(
-            `[...document.querySelectorAll('[role="option"]')].map((e) => e.textContent ?? "").join(" | ")`,
+            `[...document.querySelectorAll('[data-palette-item]')].map((e) => e.textContent ?? "").join(" | ")`,
           );
           return opts.includes("FolderMoveSearchKey") || opts.includes("ArchBoard");
         }, "Cmd+K FTS5 surfaced FolderMoveSearchKey");

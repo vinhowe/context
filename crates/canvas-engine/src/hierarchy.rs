@@ -8,7 +8,7 @@ use crate::geometry::{
 };
 use crate::state::{ToolMode, ToolState};
 use canvas_math::{Camera, Oklch, Rect, Vec2};
-use canvas_schema::{Command, ConnectorCap, Node, NodeId, NodeKind};
+use canvas_schema::{Command, Node, NodeId, NodeKind};
 use std::collections::{BTreeMap, BTreeSet};
 
 const DEFAULT_SECTION_W: f64 = 420.0;
@@ -285,87 +285,6 @@ pub fn set_section_title(engine: &mut CanvasEngine, node_id: &NodeId, title: &st
         .is_ok()
 }
 
-/// Recolor selected Sections atomically (preserving gentle `FigJam` translucent tint alpha).
-pub fn set_selection_section_fill(engine: &mut CanvasEngine, color: Oklch) {
-    let fill = Oklch::new(color.l, color.c, color.h, 0.16);
-    let mut updated = Vec::new();
-    for id in &engine.selection {
-        if let Some(existing) = engine.sync.view_doc.nodes.get(id)
-            && matches!(existing.kind, NodeKind::Section { .. })
-        {
-            let mut next = existing.clone();
-            if let NodeKind::Section {
-                fill: ref mut f, ..
-            } = next.kind
-            {
-                *f = fill;
-            }
-            updated.push(next);
-        }
-    }
-    if !updated.is_empty() {
-        let _ = engine.dispatch(&Command::UpdateNodes {
-            nodes: updated,
-            agent_turn: None,
-        });
-    }
-}
-
-/// Recolor selected Connectors atomically.
-pub fn set_selection_connector_color(engine: &mut CanvasEngine, color: Oklch) {
-    mutate_selected_connectors(engine, |c, _, _, _| *c = color);
-}
-
-/// Adjust stroke width across selected Connectors (`1..=12`).
-pub fn adjust_selection_connector_width(engine: &mut CanvasEngine, delta: f32) {
-    mutate_selected_connectors(engine, |_, w, _, _| *w = (*w + delta).clamp(1.0, 12.0));
-}
-
-/// Cycle arrowheads on selected Connectors: `EndArrow -> BothArrows -> None -> EndArrow`.
-pub fn cycle_selection_connector_caps(engine: &mut CanvasEngine) {
-    mutate_selected_connectors(engine, |_, _, s_cap, e_cap| {
-        let (ns, ne) = match (*s_cap, *e_cap) {
-            (ConnectorCap::None, ConnectorCap::Arrow) => (ConnectorCap::Arrow, ConnectorCap::Arrow),
-            (ConnectorCap::Arrow, ConnectorCap::Arrow) => (ConnectorCap::None, ConnectorCap::None),
-            _ => (ConnectorCap::None, ConnectorCap::Arrow),
-        };
-        *s_cap = ns;
-        *e_cap = ne;
-    });
-}
-
-fn mutate_selected_connectors(
-    engine: &mut CanvasEngine,
-    mut f: impl FnMut(&mut Oklch, &mut f32, &mut ConnectorCap, &mut ConnectorCap),
-) {
-    let mut updated = Vec::new();
-    for id in &engine.selection {
-        let Some(existing) = engine.sync.view_doc.nodes.get(id) else {
-            continue;
-        };
-        if matches!(existing.kind, NodeKind::Connector { .. }) {
-            let mut next = existing.clone();
-            if let NodeKind::Connector {
-                color,
-                width,
-                start_cap,
-                end_cap,
-                ..
-            } = &mut next.kind
-            {
-                f(color, width, start_cap, end_cap);
-            }
-            updated.push(next);
-        }
-    }
-    if !updated.is_empty() {
-        let _ = engine.dispatch(&Command::UpdateNodes {
-            nodes: updated,
-            agent_turn: None,
-        });
-    }
-}
-
 /// Set or clear a Connector's mid-line label atomically.
 pub fn set_connector_label(engine: &mut CanvasEngine, node_id: &NodeId, label: &str) -> bool {
     let Some(existing) = engine.sync.view_doc.nodes.get(node_id).cloned() else {
@@ -518,7 +437,6 @@ pub fn cycle_sibling(engine: &mut CanvasEngine, reverse: bool) -> ActionEffect {
         ActionEffect::Ignored
     }
 }
-
 /// Evaluate `FigJam` drag-in / drag-out Section auto-reparenting for dragged top-level nodes.
 /// Mutates `node.parent` in-place on `nodes` for any dragged root whose center entered or left a Section.
 pub fn apply_section_drop_reparenting(

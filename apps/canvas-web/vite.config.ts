@@ -11,7 +11,7 @@ import { defineConfig } from "vite";
 const here = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(here, "../..");
 const CANVAS_SERVER = process.env.CANVAS_SERVER_URL ?? "http://127.0.0.1:4511";
-const ISSUES_HUB = process.env.NOTE_HUB_URL ?? "http://127.0.0.1:9330";
+const ISSUES_HUB = process.env.CONTEXT_HUB_URL ?? process.env.NOTE_HUB_URL ?? "http://127.0.0.1:9330";
 const buildCommit = (() => {
   try {
     return execFileSync("git", ["rev-parse", "HEAD"], {

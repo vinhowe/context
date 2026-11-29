@@ -1,4 +1,5 @@
 // Canvas2D spotlight-highlight and crop baking for attached screenshots (zero dependencies).
+import { isVideoAssetExt } from "@context/issues/core";
 import type { ReviewImageInput } from "./transport.ts";
 
 /** Normalized 0..1 box relative to the image's natural dimensions. */
@@ -117,7 +118,7 @@ export async function renderAnnotatedShot(
   boxes: readonly NormBox[],
   mode: ShotMode,
 ): Promise<ReviewImageInput> {
-  if (boxes.length === 0) return source;
+  if (boxes.length === 0 || isVideoAssetExt(source.ext)) return source;
   const img = await loadImage(source);
   const w = img.naturalWidth;
   const h = img.naturalHeight;

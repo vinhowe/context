@@ -5,9 +5,21 @@
 // - Unified pointer forwarding (getCoalescedEvents) straight into Rust's tool router
 // - Delegates keyboard chords & spring-loaded holds to the central Rust Keymap
 
+import {
+  encodeKeyMods,
+  encodePointerMods,
+  isAppleControlClick,
+  isApplePlatform,
+  isDeepSelectModifierKey,
+  isDiscreteMouseWheel,
+  isTypingTarget,
+  normalizeWheelDelta,
+  packPointerMoveSamples,
+  shouldIgnoreKeyDown,
+} from "#lib/pointer-modifiers";
 import { MultiTouchTracker } from "#lib/touch-gesture";
 
-export type ToolMode = "select" | "hand" | "text" | "ink" | "eraser" | "lasso" | "section" | "connector";
+export type ToolMode = "select" | "hand" | "text" | "card" | "ink" | "eraser" | "lasso" | "section" | "connector";
 
 export interface RawKeyEvent {
   key: string;
@@ -35,7 +47,7 @@ interface InputCallbacks {
   onPointerUp: (x: number, y: number, ts: number, pressure: number) => void;
   onPointerCancel: () => void;
   onResetModifiers: () => void;
-  onHover: (x: number, y: number) => void;
+  onHover: (x: number, y: number, mods: number) => void;
   onHoverEnd: () => void;
   onScheduleFrame?: (() => void) | undefined;
 }
@@ -51,39 +63,9 @@ const MOUSE_WHEEL_STEP_GAIN = 0.0028;
 const ZOOM_SPRING_TAU_MS = 52;
 const MIN_LOG_ZOOM_EPS = 0.0005;
 
-function normalizeWheelDelta(e: WheelEvent): { dx: number; dy: number } {
-  const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
-  return { dx: e.deltaX * scale, dy: e.deltaY * scale };
-}
-
-function isDiscreteMouseWheel(e: WheelEvent, dy: number): boolean {
-  return e.deltaMode !== 0 || (Math.abs(dy) >= 48 && Number.isInteger(dy));
-}
-
-function isTypingTarget(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
-  );
-}
-
-function isUiTabTarget(e: KeyboardEvent): boolean {
-  if (e.code !== "Tab" || !(e.target instanceof HTMLElement)) return false;
-  return e.target.tagName === "BUTTON" || e.target.closest('[role="dialog"], [role="menu"]') !== null;
-}
-
-function shouldIgnoreKeyDown(e: KeyboardEvent, mods: number): boolean {
-  const isPaletteToggle = (mods & 1) !== 0 && (e.key.toLowerCase() === "k" || e.key === "/");
-  if ((isTypingTarget(e.target) && !isPaletteToggle) || isUiTabTarget(e)) return true;
-  return e.repeat && (mods & 1) === 0 && e.code !== "BracketLeft" && e.code !== "BracketRight";
-}
-
-function encodeMods(e: KeyboardEvent | PointerEvent): number {
-  return (e.metaKey || e.ctrlKey ? 1 : 0) | (e.shiftKey ? 2 : 0) | (e.altKey ? 4 : 0);
-}
-
 /** Thin platform gesture adapter routing all pointer gestures straight to Rust. */
 export class CanvasInputController {
+  private readonly isApple = isApplePlatform(navigator.userAgent);
   private pendingPanX = 0;
   private pendingPanY = 0;
   private pendingDirectLogZoom = 0;
@@ -91,6 +73,7 @@ export class CanvasInputController {
   private zoomAnchorX = 0;
   private zoomAnchorY = 0;
   private activePointerId: number | null = null;
+  private lastHover: { x: number; y: number } | null = null;
   private touch = new MultiTouchTracker();
   private lastGestureScale = 1;
   private lastTickMs = 0;
@@ -114,7 +97,14 @@ export class CanvasInputController {
     this.canvas.addEventListener("pointermove", (e) => this.handlePointerMove(e), { signal });
     this.canvas.addEventListener("pointerup", (e) => this.handlePointerUp(e), { signal });
     this.canvas.addEventListener("pointercancel", (e) => this.handlePointerCancel(e), { signal });
-    this.canvas.addEventListener("pointerleave", () => this.cb.onHoverEnd(), { signal });
+    this.canvas.addEventListener(
+      "pointerleave",
+      () => {
+        this.lastHover = null;
+        this.cb.onHoverEnd();
+      },
+      { signal },
+    );
     this.canvas.addEventListener("touchstart", (e) => this.handleTouchStart(e), nonPassive);
     this.canvas.addEventListener("touchmove", (e) => e.preventDefault(), nonPassive);
     this.canvas.addEventListener("gesturestart", (e) => this.handleGestureStart(e as SafariGestureEvent), nonPassive);
@@ -251,7 +241,7 @@ export class CanvasInputController {
       y: pt.y,
       ts: e.timeStamp,
       pressure: e.pressure,
-      mods: encodeMods(e),
+      mods: encodePointerMods(e, this.isApple),
       forcePan: e.button === 1,
     });
   }
@@ -263,13 +253,14 @@ export class CanvasInputController {
       const outcome = this.touch.pointerDown(e.pointerId, pt.x, pt.y);
       if (outcome === "enter_multi") {
         this.cancelActivePointer();
+        this.lastHover = null;
         this.cb.onHoverEnd();
       } else if (outcome === "single" && this.activePointerId === null) {
         this.startSinglePointer(e, pt);
       }
       return;
     }
-    if (e.button !== 0 && e.button !== 1) return;
+    if ((e.button !== 0 && e.button !== 1) || isAppleControlClick(e, this.isApple)) return;
     this.capturePointer(e.pointerId);
     this.startSinglePointer(e, pt);
   }
@@ -295,26 +286,15 @@ export class CanvasInputController {
     const pt = this.canvasPoint(e.clientX, e.clientY);
     if (e.pointerType === "touch" && this.handleTouchMove(e, pt)) return;
     if (this.activePointerId !== e.pointerId) {
-      if (e.pointerType !== "touch") this.cb.onHover(pt.x, pt.y);
+      if (e.pointerType !== "touch") {
+        this.lastHover = pt;
+        this.cb.onHover(pt.x, pt.y, encodePointerMods(e, this.isApple));
+      }
       return;
     }
-    const events = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
-    const list = events.length > 0 ? events : [e];
-    const needed = list.length * 4;
-    if (this.sampleScratch.length < needed) {
-      this.sampleScratch = new Float64Array(needed * 2);
-    }
-    const rect = this.canvas.getBoundingClientRect();
-    for (let i = 0; i < list.length; i++) {
-      const ev = list[i];
-      if (!ev) continue;
-      const base = i * 4;
-      this.sampleScratch[base] = ev.clientX - rect.left;
-      this.sampleScratch[base + 1] = ev.clientY - rect.top;
-      this.sampleScratch[base + 2] = ev.timeStamp;
-      this.sampleScratch[base + 3] = ev.pressure;
-    }
-    this.cb.onPointerMoveBatch(this.sampleScratch.subarray(0, needed), encodeMods(e));
+    const { scratch, packed } = packPointerMoveSamples(e, this.canvas.getBoundingClientRect(), this.sampleScratch);
+    this.sampleScratch = scratch;
+    this.cb.onPointerMoveBatch(packed, encodePointerMods(e, this.isApple));
   }
 
   private handlePointerUp(e: PointerEvent): void {
@@ -332,10 +312,18 @@ export class CanvasInputController {
     this.cancelActivePointer();
   }
 
+  private refreshHoverForModifier(e: KeyboardEvent): void {
+    if (this.activePointerId !== null || !this.lastHover) return;
+    if (isDeepSelectModifierKey(e.key, this.isApple)) {
+      this.cb.onHover(this.lastHover.x, this.lastHover.y, encodePointerMods(e, this.isApple));
+    }
+  }
+
   private handleKeyDown(e: KeyboardEvent): void {
     if (e.defaultPrevented) return;
-    const mods = encodeMods(e);
+    const mods = encodeKeyMods(e);
     if (shouldIgnoreKeyDown(e, mods)) return;
+    if (!e.repeat) this.refreshHoverForModifier(e);
     if (this.cb.onKeyDown({ key: e.key, code: e.code, mods, nowMs: e.timeStamp })) {
       e.preventDefault();
     }
@@ -343,12 +331,14 @@ export class CanvasInputController {
 
   private handleKeyUp(e: KeyboardEvent): void {
     if (isTypingTarget(e.target)) return;
+    this.refreshHoverForModifier(e);
     this.cb.onKeyUp(e.code, e.timeStamp);
   }
 
   private resetModifiers(): void {
     this.touch.reset();
     this.cancelActivePointer();
+    if (this.lastHover) this.cb.onHover(this.lastHover.x, this.lastHover.y, 0);
     this.cb.onResetModifiers();
   }
 }

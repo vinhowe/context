@@ -1,4 +1,4 @@
-// Reactive browser-safe issue & copy store synced in real time over note-hub SSE (/issues/stream).
+// Reactive browser-safe issue & copy store synced in real time over context-hub SSE (/issues/stream).
 import {
   affectedDependents,
   attachmentName,
@@ -21,6 +21,7 @@ import {
 } from "@context/issues/core";
 import { SvelteSet } from "svelte/reactivity";
 import {
+  blockedIssues,
   buildCreateIssueOp,
   defaultBuildCommit,
   formatIssueDraft,
@@ -33,9 +34,8 @@ import {
   type CreateIssueInput,
   type IssueTab,
 } from "./issues-helpers";
-import { fetchVerifyStatuses, type BuildInfo, type VerifyBuildStatus } from "./verify-status";
-
-type IssuesConnection = "idle" | "connecting" | "live" | "offline";
+import type { IssuesConnection } from "./connectionStatus";
+import { fetchVerifyStatuses, pruneStaleVerifyStatuses, type BuildInfo, type VerifyBuildStatus } from "./verify-status";
 
 class IssuesClient {
   ops = $state<IssueOp[]>([]);
@@ -45,6 +45,8 @@ class IssuesClient {
   buildCommit: string | undefined = defaultBuildCommit();
 
   #buildInfo: BuildInfo | null = null;
+  #verifyEpoch = 0;
+  #syncedVerifyEpoch = -1;
   #verifyTimer: ReturnType<typeof setTimeout> | null = null;
   #cursor = 0;
   #seen = new SvelteSet<string>();
@@ -57,6 +59,7 @@ class IssuesClient {
   readonly verify = $derived(verifyQueue(this.byId));
   readonly ready = $derived(readyIssues(this.byId));
   readonly active = $derived(listIssues(this.byId, { status: "in_progress" }));
+  readonly blocked = $derived(blockedIssues(this.byId));
   readonly later = $derived(listIssues(this.byId, { status: "later" }));
   readonly all = $derived(listIssues(this.byId, undefined, true));
   readonly copyList = $derived([...this.copyDecisions.values()].toSorted((a, b) => b.at.localeCompare(a.at)));
@@ -65,6 +68,7 @@ class IssuesClient {
     if (tab === "verify") return this.verify;
     if (tab === "ready") return this.ready;
     if (tab === "active") return this.active;
+    if (tab === "blocked") return this.blocked;
     if (tab === "later") return this.later;
     return this.all;
   }
@@ -87,7 +91,9 @@ class IssuesClient {
   }
 
   setBuildInfo(info: BuildInfo | null): void {
+    const changed = info?.runningSha !== this.#buildInfo?.runningSha || info?.stagedSha !== this.#buildInfo?.stagedSha;
     this.#buildInfo = info;
+    if (changed) this.#bumpVerifyEpoch();
     if (info?.runningSha) this.buildCommit = info.runningSha;
     this.#scheduleVerifyRefresh();
   }
@@ -107,6 +113,7 @@ class IssuesClient {
     source.addEventListener("open", () => {
       if (this.#source !== source) return;
       this.connection = "live";
+      this.#bumpVerifyEpoch();
       this.#scheduleVerifyRefresh();
     });
     source.addEventListener("ops", (event: MessageEvent<string>) => {
@@ -118,6 +125,7 @@ class IssuesClient {
       this.#scheduleVerifyRefresh();
     });
     source.addEventListener("deployments", () => {
+      this.#bumpVerifyEpoch();
       this.#scheduleVerifyRefresh();
     });
     source.addEventListener("error", () => {
@@ -147,15 +155,7 @@ class IssuesClient {
   }
 
   async attach(id: string, attachment: IssueAttachment): Promise<void> {
-    await this.#emit({
-      opId: newOpId(),
-      at: nowIso(),
-      actor: this.#actor,
-      device: this.#device,
-      issueId: id,
-      type: "attach",
-      attachment,
-    });
+    await this.#emit({ ...this.#opBase(), issueId: id, type: "attach", attachment });
   }
 
   async create(input: CreateIssueInput): Promise<string | null> {
@@ -165,22 +165,21 @@ class IssuesClient {
     return op.issueId;
   }
 
-  async setStatus(id: string, status: IssueStatus, note?: string): Promise<void> {
-    const clean = note?.trim();
+  async setStatus(id: string, status: IssueStatus, options?: { note?: string; commit?: string }): Promise<void> {
+    const cleanNote = options?.note?.trim();
+    const cleanCommit = options?.commit?.trim();
     await this.#emit({
-      opId: newOpId(),
-      at: nowIso(),
-      actor: this.#actor,
-      device: this.#device,
+      ...this.#opBase(),
       issueId: id,
       type: "update",
       status,
-      ...(clean ? { note: clean } : {}),
+      ...(cleanNote ? { note: cleanNote } : {}),
+      ...(cleanCommit ? { commit: cleanCommit } : {}),
     });
   }
 
   async reject(id: string, note: string): Promise<AffectedDependents> {
-    await this.setStatus(id, "open", note);
+    await this.setStatus(id, "open", { note });
     return affectedDependents(id, this.byId);
   }
 
@@ -198,10 +197,7 @@ class IssuesClient {
     const exists = issue.blockedBy.includes(blockerId);
     if (!exists && wouldCreateCycle(this.byId, id, blockerId)) return "cycle";
     await this.#emit({
-      opId: newOpId(),
-      at: nowIso(),
-      actor: this.#actor,
-      device: this.#device,
+      ...this.#opBase(),
       issueId: id,
       type: exists ? "unlink" : "link",
       kind: "blockedBy",
@@ -213,10 +209,7 @@ class IssuesClient {
   async edit(id: string, patch: { title?: string; body?: string; app?: string | null }): Promise<void> {
     const title = patch.title?.trim();
     await this.#emit({
-      opId: newOpId(),
-      at: nowIso(),
-      actor: this.#actor,
-      device: this.#device,
+      ...this.#opBase(),
       issueId: id,
       type: "update",
       ...(title ? { title } : {}),
@@ -228,40 +221,25 @@ class IssuesClient {
   async addNote(id: string, text: string): Promise<void> {
     const clean = text.trim();
     if (!clean) return;
-    await this.#emit({
-      opId: newOpId(),
-      at: nowIso(),
-      actor: this.#actor,
-      device: this.#device,
-      issueId: id,
-      type: "note",
-      text: clean,
-    });
+    await this.#emit({ ...this.#opBase(), issueId: id, type: "note", text: clean });
   }
 
   async linkThread(id: string, thread: IssueThreadRef): Promise<void> {
-    await this.#emit({
-      opId: newOpId(),
-      at: nowIso(),
-      actor: this.#actor,
-      device: this.#device,
-      issueId: id,
-      type: "update",
-      thread,
-    });
+    await this.#emit({ ...this.#opBase(), issueId: id, type: "update", thread });
   }
 
   async saveCopy(copyId: string, status: CopyStatus, template?: string): Promise<void> {
     await this.#emit({
-      opId: newOpId(),
-      at: nowIso(),
-      actor: this.#actor,
-      device: this.#device,
+      ...this.#opBase(),
       type: "copy",
       copyId,
       status,
       ...(template !== undefined ? { template } : {}),
     });
+  }
+
+  #opBase() {
+    return { opId: newOpId(), at: nowIso(), actor: this.#actor, device: this.#device };
   }
 
   #closeStream(): void {
@@ -270,6 +248,14 @@ class IssuesClient {
     if (this.#verifyTimer) {
       clearTimeout(this.#verifyTimer);
       this.#verifyTimer = null;
+    }
+  }
+
+  #bumpVerifyEpoch(): void {
+    this.#verifyEpoch += 1;
+    if (this.verify.length === 0) {
+      this.verifyStatuses = {};
+      this.#syncedVerifyEpoch = this.#verifyEpoch;
     }
   }
 
@@ -283,8 +269,16 @@ class IssuesClient {
 
   async #refreshVerifyStatuses(): Promise<void> {
     if (typeof fetch === "undefined" || this.verify.length === 0) return;
-    const next = await fetchVerifyStatuses(this.baseUrl, this.#buildInfo);
-    if (next) this.verifyStatuses = next;
+    const reqBuildInfo = this.#buildInfo;
+    const epoch = this.#verifyEpoch;
+    const next = await fetchVerifyStatuses(this.baseUrl, reqBuildInfo);
+    if (!next || this.#buildInfo !== reqBuildInfo || this.#verifyEpoch !== epoch) return;
+    if (epoch !== this.#syncedVerifyEpoch) {
+      this.#syncedVerifyEpoch = epoch;
+      this.verifyStatuses = next;
+    } else {
+      this.verifyStatuses = { ...this.verifyStatuses, ...next };
+    }
   }
 
   #mergeOps(incoming: readonly IssueOp[]): void {
@@ -294,11 +288,15 @@ class IssuesClient {
       this.#seen.add(op.opId);
       fresh.push(op);
     }
-    if (fresh.length > 0) this.ops = [...this.ops, ...fresh];
+    if (fresh.length === 0) return;
+    const pruned = pruneStaleVerifyStatuses(this.verifyStatuses, fresh);
+    if (pruned) this.verifyStatuses = pruned;
+    this.ops = [...this.ops, ...fresh];
   }
 
   async #emit(op: IssueOp): Promise<void> {
     this.#mergeOps([op]);
+    if (op.type === "update" && (op.status === "verify" || op.app !== undefined)) this.#scheduleVerifyRefresh();
     try {
       const res = await fetch(`${this.baseUrl}/issues/ops`, {
         method: "POST",

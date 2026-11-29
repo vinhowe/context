@@ -3,6 +3,19 @@ use canvas_schema::{ConnectorEndpoint, EraserMode, InkPointDelta, Node, NodeId};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Primary pointing modality reported by the host platform (e.g. CSS `pointer: coarse`,
+/// iPadOS/iOS vs macOS/Mac Catalyst). Drives touch-specific selection affordances such as the
+/// floating bottom rotate button while keeping outer-corner rotate zones available everywhere.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InputModality {
+    /// Fine pointer (mouse/trackpad) is primary: outer-corner rotate zones only.
+    #[default]
+    Fine,
+    /// Coarse pointer (touch) is primary: show the unlined floating bottom rotate button.
+    Coarse,
+}
+
 /// Active high-level tool selected in the toolbar.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -16,6 +29,7 @@ pub enum ToolMode {
     Lasso,
     Section,
     Connector,
+    Card,
 }
 
 impl ToolMode {
@@ -30,6 +44,7 @@ impl ToolMode {
             Self::Lasso => 5,
             Self::Section => 6,
             Self::Connector => 7,
+            Self::Card => 8,
         }
     }
 
@@ -43,6 +58,7 @@ impl ToolMode {
             5 => Self::Lasso,
             6 => Self::Section,
             7 => Self::Connector,
+            8 => Self::Card,
             _ => Self::Select,
         }
     }
@@ -58,6 +74,7 @@ impl ToolMode {
             Self::Lasso => "lasso",
             Self::Section => "section",
             Self::Connector => "connector",
+            Self::Card => "card",
         }
     }
 }
@@ -155,6 +172,7 @@ pub struct RotatingState {
     pub pivot_world: Vec2,
     pub start_angle: f64,
     pub delta_rad: f64,
+    pub cursor_base_rad: Option<f64>,
     pub originals: BTreeMap<NodeId, Node>,
 }
 
@@ -190,17 +208,23 @@ pub enum ToolState {
         start_world: Vec2,
         current_world: Vec2,
         additive: bool,
+        deep: bool,
         initial_selection: BTreeSet<NodeId>,
     },
     Lasso {
         polygon_world: Vec<Vec2>,
         additive: bool,
+        deep: bool,
         initial_selection: BTreeSet<NodeId>,
     },
     Dragging(DraggingState),
     Resizing(ResizingState),
     Rotating(RotatingState),
     CreatingText {
+        start_world: Vec2,
+        current_world: Vec2,
+    },
+    CreatingCard {
         start_world: Vec2,
         current_world: Vec2,
     },

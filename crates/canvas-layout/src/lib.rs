@@ -10,6 +10,10 @@ pub use markdown::{
     layout_card_styled, layout_card_styled_with_math, layout_card_with_math,
 };
 pub use math::{BuiltInMathLayouter, MathLayout, MathLayouter, MathRule, MathRun};
+pub use metrics::{
+    TARGET_X_HEIGHT, baseline_from_top, baseline_from_top_for_font, optical_font_size,
+    resolve_run_voice, voice_cap_height, voice_scale, voice_vertical_metrics, voice_x_height,
+};
 
 /// Convenience alias kept for callers expecting plain-text layout.
 #[must_use]
@@ -191,5 +195,165 @@ mod tests {
             .map(|r| r.x + r.width)
             .fold(0.0_f64, f64::max);
         assert!(wide.size_width >= max_run_right + 16.0 - 1e-6);
+    }
+
+    #[test]
+    fn loose_text_bounds_hug_single_line_and_multiline_without_trailing_gap() {
+        use canvas_schema::{CardStyle, TextFont, TextSizing};
+
+        let style = CardStyle::loose(TextSizing::AutoWidth);
+        let single = layout_card_styled("Hello world", 300.0, &style);
+        let run = single.runs.first().unwrap();
+        assert!((run.x - 2.0).abs() < 1e-6);
+        assert!((single.size_width - (run.x + run.width + 2.0)).abs() < 1e-6);
+        // Single 16px line hugs typographic line height (~21.6px) with zero trailing paragraph gap.
+        assert!(single.size_height > 20.0 && single.size_height < 23.0);
+
+        // Single narrow character hugs tightly instead of padding out to 24px.
+        let narrow = layout_card_styled("i", 300.0, &style);
+        assert!(narrow.size_width < 12.0);
+
+        // Multi-line AutoWidth stacks cleanly at exact line pitch with no extra bottom gap.
+        let two_lines = layout_card_styled("Line one\nLine two", 300.0, &style);
+        assert!((two_lines.size_height - single.size_height * 2.0).abs() < 1e-4);
+
+        // Two paragraphs keep the 8px gap BETWEEN paragraphs, with zero gap after the last one.
+        let two_paras = layout_card_styled("Para 1\n\nPara 2", 300.0, &style);
+        assert!((two_paras.size_height - (single.size_height * 2.0 + 8.0)).abs() < 1e-4);
+
+        // Sketch (Comic Relief) uses its real OpenType table instead of overestimating widths.
+        let mut sketch = style;
+        sketch.font = TextFont::Sketch;
+        let comic = layout_card_styled("moonlight", 300.0, &sketch);
+        let comic_run = comic.runs.first().unwrap();
+        assert!(comic_run.width < 80.0);
+        assert!((comic.size_width - (comic_run.x + comic_run.width + 2.0)).abs() < 1e-6);
+    }
+
+    #[test]
+    fn framed_card_preserves_interior_padding_without_trailing_paragraph_gap() {
+        let single = layout_card_markdown("One line", 240.0);
+        let run = single.runs.first().unwrap();
+        assert!((run.x - 16.0).abs() < 1e-6);
+        assert!(single.size_height >= 52.0);
+
+        let multi = layout_card_markdown("# Title\n\nLine 1\n\nLine 2\n\nLine 3", 240.0);
+        let last_run = multi.runs.last().unwrap();
+        // Bottom margin below last line should reflect symmetric 14px card padding, not 14+8px.
+        let below_last = multi.size_height - (last_run.y + last_run.height);
+        assert!((14.0..20.0).contains(&below_last));
+    }
+
+    fn run_baseline(
+        layout: &CardLayout,
+        kind: RunKind,
+        text: &str,
+        voice: canvas_schema::TextFont,
+    ) -> f64 {
+        let run = layout
+            .runs
+            .iter()
+            .find(|r| r.kind == kind && r.text == text)
+            .unwrap();
+        run.y + metrics::baseline_from_top_for_font(run.kind, voice, run.font_size)
+    }
+
+    #[test]
+    fn mixed_prose_code_math_and_headings_share_exact_baselines_across_all_five_voices() {
+        use canvas_schema::{CardStyle, TextFont, TextSizing};
+
+        let voices = [
+            TextFont::Sans,
+            TextFont::Serif,
+            TextFont::Mono,
+            TextFont::Sketch,
+            TextFont::Rounded,
+        ];
+
+        for voice in voices {
+            let mut style = CardStyle::loose(TextSizing::AutoWidth);
+            style.font = voice;
+            style.base_font_size = 18.0;
+
+            let md = "# Title `fn` $x$\n\nBody `code` $E = mc^2$ end";
+            let layout = layout_card_styled(md, 600.0, &style);
+
+            // Heading line: heading text, inline code, and inline math share one baseline.
+            let title_y = run_baseline(&layout, RunKind::Heading, "Title", voice);
+            let fn_code_y = run_baseline(&layout, RunKind::Code, "fn", voice);
+            let math_x_y = run_baseline(&layout, RunKind::Math, "x", voice);
+            assert!((title_y - fn_code_y).abs() < 1e-4, "{voice:?}");
+            assert!((title_y - math_x_y).abs() < 1e-4, "{voice:?}");
+
+            // Body line: prose, inline code, inline math, and trailing prose share one baseline.
+            let body_y = run_baseline(&layout, RunKind::Prose, "Body", voice);
+            let code_y = run_baseline(&layout, RunKind::Code, "code", voice);
+            let energy_y = run_baseline(&layout, RunKind::Math, "E", voice);
+            let tail_y = run_baseline(&layout, RunKind::Prose, "end", voice);
+            assert!((body_y - code_y).abs() < 1e-4, "{voice:?}");
+            assert!((body_y - energy_y).abs() < 1e-4, "{voice:?}");
+            assert!((body_y - tail_y).abs() < 1e-4, "{voice:?}");
+
+            // Multi-line pitch is an exact voice-invariant 1.4em so edit & at-rest never drift.
+            let multi = layout_card_styled("Line one\nLine two", 600.0, &style);
+            let first_line = multi.runs.first().unwrap();
+            let second_line = multi.runs.get(1).unwrap();
+            assert!(
+                ((second_line.y - first_line.y) - style.base_font_size * 1.4).abs() < 1e-4,
+                "{voice:?}"
+            );
+        }
+    }
+
+    fn assert_voice_normalized(voice: canvas_schema::TextFont) {
+        let x_h = voice_x_height(voice);
+        let cap_h = voice_cap_height(voice);
+        let scale = voice_scale(voice);
+        let (asc, desc) = voice_vertical_metrics(voice);
+
+        // Every voice resolves to identical effective x-height 0.52.
+        assert!((scale * x_h - TARGET_X_HEIGHT).abs() < 1e-12, "{voice:?}");
+        assert!(
+            (optical_font_size(voice, 16.0) * x_h - 16.0 * TARGET_X_HEIGHT).abs() < 1e-12,
+            "{voice:?}"
+        );
+        // Cap height sits above x-height and normalizes into a tight visual band.
+        assert!(cap_h > x_h, "{voice:?}");
+        let norm_cap = cap_h * scale;
+        assert!((0.68..0.75).contains(&norm_cap), "{voice:?}: {norm_cap}");
+        // Scaled natural line height stays strictly below 1.40em so every voice has positive headroom.
+        let scaled_natural_lh = (asc + desc) * scale;
+        assert!(
+            scaled_natural_lh < 1.40,
+            "{voice:?}: scaled natural line height {scaled_natural_lh} >= 1.40"
+        );
+    }
+
+    #[test]
+    fn all_five_voices_normalize_to_052_x_height_within_line_pitch() {
+        use canvas_schema::TextFont;
+
+        assert!((TARGET_X_HEIGHT - 0.52).abs() < 1e-12);
+        for voice in [
+            TextFont::Sans,
+            TextFont::Serif,
+            TextFont::Mono,
+            TextFont::Sketch,
+            TextFont::Rounded,
+        ] {
+            assert_voice_normalized(voice);
+        }
+    }
+
+    #[test]
+    fn voice_scales_order_monotonically_from_serif_down_to_rounded() {
+        use canvas_schema::TextFont;
+
+        // Smaller native x-heights scale up (> 1.0); taller native x-heights scale down (< 1.0).
+        assert!(voice_scale(TextFont::Serif) > voice_scale(TextFont::Sans));
+        assert!(voice_scale(TextFont::Sans) > voice_scale(TextFont::Mono));
+        assert!(voice_scale(TextFont::Mono) > 1.0);
+        assert!(voice_scale(TextFont::Sketch) < 1.0);
+        assert!(voice_scale(TextFont::Rounded) < voice_scale(TextFont::Sketch));
     }
 }

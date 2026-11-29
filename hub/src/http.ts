@@ -3,11 +3,12 @@
 import { createReadStream, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { IssueStore } from "@context/issues";
-import type { DeploymentTracker } from "./deployments.js";
-import { handleIssuesHttp } from "./issues.js";
-import { ASSET_NAME, olderEnvelope } from "./protocol.js";
-import type { Previews, Said } from "./previews.js";
-import type { AssetStore, EventStore } from "./store.js";
+import type { DeploymentTracker } from "./deployments.ts";
+import { handleIssuesHttp } from "./issues.ts";
+import { ASSET_NAME, olderEnvelope } from "./protocol.ts";
+import type { Previews, Said } from "./previews.ts";
+import type { AssetStore, EventStore } from "./store.ts";
+import type { TailscaleResolver } from "./tailscale.ts";
 
 export const MAX_BODY = 50 * 1024 * 1024;
 const TYPES: Partial<Record<string, string>> = {
@@ -32,6 +33,8 @@ export interface HttpContext {
   devices: () => string[];
   /** Link previews (previews.ts). */
   previews: Previews;
+  /** Tailscale LocalAPI WhoIs resolver (tailscale.ts). */
+  tailscale?: TailscaleResolver;
 }
 
 function json(res: ServerResponse, code: number, body: unknown): void {
@@ -145,7 +148,15 @@ const ROUTES: Partial<Record<string, Route>> = {
 
 async function handle(ctx: HttpContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = new URL(req.url ?? "/", "http://hub");
-  if (await handleIssuesHttp({ store: ctx.issues, deployments: ctx.deployments }, req, res, () => body(req))) return;
+  if (
+    await handleIssuesHttp(
+      { store: ctx.issues, deployments: ctx.deployments, ...(ctx.tailscale ? { tailscale: ctx.tailscale } : {}) },
+      req,
+      res,
+      () => body(req),
+    )
+  )
+    return;
   if (url.pathname.startsWith("/assets/")) {
     const name = url.pathname.slice("/assets/".length);
     if (!ASSET_NAME.test(name)) {

@@ -6,12 +6,41 @@ struct ScreenPeerPresence: Codable, Identifiable, Equatable, Sendable {
   let client_id: String
   let display_name: String
   let is_agent: Bool
+  let client_kind: String
   let screen_x: Double?
   let screen_y: Double?
   let tool: String
   let hue: Float
 
   var id: String { client_id }
+
+  var clientKindSymbol: String {
+    switch client_kind {
+    case "ipad": return "ipad"
+    case "desktop": return "laptopcomputer"
+    case "agent": return "cpu"
+    case "guest": return "person"
+    default: return "globe"
+    }
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case client_id, display_name, is_agent, client_kind, screen_x, screen_y, tool, hue
+  }
+
+  init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    client_id = try container.decode(String.self, forKey: .client_id)
+    display_name = try container.decode(String.self, forKey: .display_name)
+    is_agent = try container.decode(Bool.self, forKey: .is_agent)
+    client_kind =
+      try container.decodeIfPresent(String.self, forKey: .client_kind)
+      ?? (is_agent ? "agent" : "web")
+    screen_x = try container.decodeIfPresent(Double.self, forKey: .screen_x)
+    screen_y = try container.decodeIfPresent(Double.self, forKey: .screen_y)
+    tool = try container.decode(String.self, forKey: .tool)
+    hue = try container.decode(Float.self, forKey: .hue)
+  }
 }
 
 enum CanvasSyncStatus: Equatable, Sendable {
@@ -76,7 +105,11 @@ final class CanvasSyncClient {
     self.bridge = bridge
     self.onBoardDeleted = onBoardDeleted
     let clientId = "ipad-\(UUID().uuidString.prefix(12).lowercased())"
-    bridge.setClientIdentity(clientId: clientId, displayName: UIDevice.current.name)
+    bridge.setClientIdentity(
+      clientId: clientId,
+      displayName: UIDevice.current.name,
+      clientKind: "ipad"
+    )
 
     let delegate = WebSocketSessionDelegate(
       onCloseCode: { [weak self] taskId, code in
@@ -271,6 +304,8 @@ final class CanvasSyncClient {
     bridge?.syncDisconnected()
     bridge?.syncStatus = .offline
     bridge?.remotePeers = []
+    bridge?.onNeedsRedraw?()
+    guard !isStopped else { return }
     let delay = backoffSec
     backoffSec = min(backoffSec * 2.0, 8.0)
     reconnectTask?.cancel()

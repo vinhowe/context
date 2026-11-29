@@ -94,24 +94,38 @@ export async function createCardViaToolbar(cdp: CdpSession, text?: string): Prom
   const before = (await queryBoxes(cdp, "[data-card-id]")).length;
   const clicked = await cdp.evalJson<boolean>(
     `(() => {
-      const btn = document.querySelector('[title^="New Card"]');
+      const btn = document.querySelector('[data-tool-button="card"]');
       if (!btn) return false;
       btn.click();
       return true;
     })()`,
   );
-  assertOk(clicked, "New Card button not found");
+  assertOk(clicked, "Card tool button not found");
+  const target = await cdp.evalJson<{ x: number; y: number }>(
+    `(() => {
+      const off = (${before} % 5) * 24;
+      const x = Math.max(40, Math.min(window.innerWidth - 40, Math.round(window.innerWidth * 0.5) + off));
+      const y = Math.max(90, Math.min(window.innerHeight - 140, Math.round(window.innerHeight * 0.5) + off));
+      return { x, y };
+    })()`,
+  );
+  await clickAt(cdp, target.x, target.y);
   const outcome = await waitForCardOrEditor(cdp, before + 1);
   if (outcome === "editor") {
+    if (text !== undefined) {
+      await waitForSelector(cdp, "[data-card-editor] .cm-content");
+      await insertText(cdp, text);
+    }
     await pressKey(cdp, "Escape", "Escape");
     await delay(150);
   }
   await waitForCardCount(cdp, before + 1);
+  await pressKey(cdp, "v", "KeyV");
   await delay(100);
   const boxes = await queryBoxes(cdp, "[data-card-id]");
   const last = boxes[boxes.length - 1];
   if (!last) throw new Error("Newly created card box missing");
-  if (text !== undefined) {
+  if (text !== undefined && outcome !== "editor") {
     await editCardAtBox(cdp, last, text);
     const updated = await queryBoxes(cdp, "[data-card-id]");
     return updated[updated.length - 1] ?? last;
@@ -190,7 +204,9 @@ export async function drawInkOnCanvas(cdp: CdpSession, points: readonly { x: num
 }
 
 export async function readZoomPercent(cdp: CdpSession): Promise<number> {
-  const text = await cdp.evalJson<string>(`document.querySelector('[title="Reset zoom to 100%"]')?.textContent ?? ""`);
+  const text = await cdp.evalJson<string>(
+    `document.querySelector('[aria-label="Reset zoom to 100%"]')?.textContent ?? ""`,
+  );
   const m = /(\d+)%/.exec(text);
   return m?.[1] ? Number(m[1]) : 0;
 }

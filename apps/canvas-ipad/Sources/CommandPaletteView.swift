@@ -76,7 +76,7 @@ struct CommandPaletteView: View {
   }
 
   private func copy(_ id: String, fallback: String) -> String {
-    review?.text(id: id, fallback: fallback) ?? fallback
+    review?.entry(id: id)?.template ?? fallback
   }
 
   var body: some View {
@@ -119,6 +119,7 @@ struct CommandPaletteView: View {
           } label: {
             Text(bridge.hasHardwareKeyboard ? "Esc" : "Done")
               .font(.footnote.weight(.medium))
+              .opticalCapTrim(textStyle: .footnote, weight: .medium)
               .foregroundStyle(.secondary)
               .padding(.horizontal, 8)
               .frame(height: 28)
@@ -219,16 +220,22 @@ struct CommandPaletteView: View {
       .padding(.top, 84)
       .padding(.horizontal, 20)
     }
+    .frame(width: viewportSize.width, height: viewportSize.height)
     .onKeyPress(phases: .down) { press in
       handleRootKeyPress(press)
     }
     .onAppear {
-      query = ""
+      #if DEBUG
+        query = DebugShotScenario.paletteQuery ?? ""
+        searchFocused = !DebugShotScenario.isActive
+      #else
+        query = ""
+        searchFocused = true
+      #endif
       selectedIndex = 0
       contentHits = []
       isSearchingContent = false
       listFocused = false
-      searchFocused = true
       Task {
         await session.refreshWorkspaceMetadata()
       }
@@ -260,30 +267,64 @@ struct CommandPaletteView: View {
   }
 
   private func actionRow(item: CanvasActionDescriptor, highlighted: Bool) -> some View {
-    Button {
+    let check = item.check
+    return Button {
       executeAction(item)
     } label: {
       HStack(spacing: 10) {
-        CopyText(id: item.copy_id, fallback: item.fallback_title)
+        if let check {
+          switch check.kind {
+          case .checkbox:
+            let filled = check.checked || check.isMixed
+            ZStack {
+              RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(filled ? Color.primary : Color.clear)
+                .overlay(
+                  RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(filled ? 1.0 : 0.32), lineWidth: 1)
+                )
+              if check.isMixed {
+                Image(systemName: "minus")
+                  .font(.system(size: 9, weight: .bold))
+                  .foregroundStyle(Color(uiColor: .systemBackground))
+              } else if check.checked {
+                Image(systemName: "checkmark")
+                  .font(.system(size: 9, weight: .bold))
+                  .foregroundStyle(Color(uiColor: .systemBackground))
+              }
+            }
+            .frame(width: 15, height: 15)
+            .accessibilityHidden(true)
+
+          case .radio:
+            if check.checked {
+              Image(systemName: "checkmark")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color.primary)
+                .accessibilityHidden(true)
+            }
+          }
+        }
+
+        CopyText(id: item.copy_id, fallback: item.fallback_title, opticalCapTrim: true)
           .fontWeight(.medium)
           .lineLimit(1)
 
-        Spacer()
+        if !item.enabled, let reasonCopyId = item.disabled_reason_copy_id {
+          CopyText(id: reasonCopyId, fallback: "", textStyle: .caption, opticalCapTrim: true)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+        }
+
+        Spacer(minLength: 8)
 
         Text(item.category)
           .font(.footnote)
+          .opticalCapTrim(textStyle: .footnote)
           .foregroundStyle(.secondary)
 
-        if bridge.hasHardwareKeyboard, let shortcut = item.shortcut {
-          Text(shortcut)
-            .font(.footnote.weight(.medium).monospaced())
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 3)
-            .background(
-              Color.primary.opacity(0.08),
-              in: RoundedRectangle(cornerRadius: 5, style: .continuous)
-            )
+        if bridge.hasHardwareKeyboard, let shortcut = item.shortcut, !shortcut.isEmpty {
+          ShortcutKeycapsView(shortcut: shortcut)
         }
       }
       .padding(.horizontal, 10)
@@ -297,6 +338,24 @@ struct CommandPaletteView: View {
     }
     .buttonStyle(.plain)
     .disabled(!item.enabled)
+    .onHover { hovering in
+      if hovering {
+        selectedIndex = idx
+      }
+    }
+    .accessibilityValue(accessibilityValue(for: check))
+    .accessibilityAddTraits(check?.kind == .radio && check?.checked == true ? .isSelected : [])
+  }
+
+  private func accessibilityValue(for check: CanvasActionCheckState?) -> String {
+    guard let check else { return "" }
+    switch check.kind {
+    case .checkbox:
+      if check.isMixed { return "Mixed" }
+      return check.checked ? "On" : "Off"
+    case .radio:
+      return check.checked ? "Selected" : ""
+    }
   }
 
   private func boardRow(board: BoardSummary, highlighted: Bool) -> some View {

@@ -2,6 +2,7 @@
   import { Copy } from "@context/dev-review";
   import { Plus } from "@lucide/svelte";
   import { hexToOklch, oklchToCss } from "#lib/color";
+  import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import Button from "#lib/components/ui/button/Button.svelte";
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import Separator from "#lib/components/ui/separator/Separator.svelte";
@@ -61,20 +62,44 @@
 </script>
 
 {#if toolMode === "ink"}
-  <div class="pointer-events-auto flex max-w-full flex-col items-center gap-2 md:items-end">
-    <FloatingBar class="no-scrollbar max-w-full overflow-x-auto touch-pan-x">
+  <div data-tool-config-bar class="pointer-events-auto flex max-w-full flex-col items-center gap-2">
+    {#if editingPenSlot !== null}
+      {@const slot = editingPenSlot}
+      {@const val = prefs.pen_presets[slot] ?? 4}
+      <div
+        class="flex w-52 flex-col gap-2 rounded-[var(--radius-panel)] border border-border bg-surface/95 p-3 shadow-sm backdrop-blur-md"
+      >
+        <div class="flex items-baseline justify-between text-xs">
+          <span class="font-medium"><Copy id="tool.pen_size" /></span>
+          <span class="tabular-nums text-muted-foreground">{val.toFixed(1)} px</span>
+        </div>
+        <input
+          type="range"
+          min="1"
+          max="24"
+          step="0.5"
+          value={val}
+          class="w-full accent-foreground"
+          oninput={(e) => onSetPenPresetWidth(slot, Number(e.currentTarget.value))}
+        />
+      </div>
+    {/if}
+
+    <FloatingBar class="no-scrollbar max-w-full overflow-x-auto touch-pan-x md:overflow-visible">
       {#each prefs.pen_presets as width, idx (idx)}
         {@const active = prefs.active_pen_preset === idx}
         {@const diameter = Math.max(4, Math.min(16, width * 1.15 + 2.5))}
-        <Button
-          variant={active ? "default" : "ghost"}
-          aria-pressed={active}
-          title="Pen preset {idx + 1}: {width.toFixed(1)} px (click again to edit)"
-          class="w-7 px-0"
-          onclick={() => handlePenPresetClick(idx)}
-        >
-          <span class="block rounded-full bg-current" style:width="{diameter}px" style:height="{diameter}px"></span>
-        </Button>
+        <CanvasTooltip label="Pen {width.toFixed(1)} px" side="top">
+          <Button
+            variant={active ? "default" : "ghost"}
+            aria-pressed={active}
+            aria-label="Pen preset {idx + 1}: {width.toFixed(1)} px"
+            class="w-7 px-0"
+            onclick={() => handlePenPresetClick(idx)}
+          >
+            <span class="block rounded-full bg-current" style:width="{diameter}px" style:height="{diameter}px"></span>
+          </Button>
+        </CanvasTooltip>
       {/each}
 
       <Separator />
@@ -97,57 +122,60 @@
         </button>
       {/each}
 
-      <label
-        class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-foreground transition-colors hover:bg-muted"
-        title="Add custom color"
-      >
-        <Plus class="size-3.5" />
-        <span class="sr-only"><Copy id="tool.add_color" /></span>
-        <input type="color" value="#6355e8" class="sr-only" onchange={handleColorInput} />
-      </label>
+      <CanvasTooltip copyId="tool.add_color" side="top" align="end">
+        <label
+          class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-foreground transition-colors hover:bg-muted"
+        >
+          <Plus class="size-3.5" />
+          <span class="sr-only"><Copy id="tool.add_color" /></span>
+          <input type="color" value="#6355e8" class="sr-only" onchange={handleColorInput} />
+        </label>
+      </CanvasTooltip>
     </FloatingBar>
-
-    {#if editingPenSlot !== null}
-      {@const slot = editingPenSlot}
-      {@const val = prefs.pen_presets[slot] ?? 4}
+  </div>
+{:else if toolMode === "eraser"}
+  <div data-tool-config-bar class="pointer-events-auto flex max-w-full flex-col items-center gap-2">
+    {#if editingEraserSlot !== null}
+      {@const slot = editingEraserSlot}
+      {@const val = prefs.eraser_presets[slot] ?? 16}
       <div
         class="flex w-52 flex-col gap-2 rounded-[var(--radius-panel)] border border-border bg-surface/95 p-3 shadow-sm backdrop-blur-md"
       >
-        <div class="flex items-center justify-between text-xs">
-          <span class="font-medium"><Copy id="tool.pen_size" /></span>
-          <span class="tabular-nums text-muted-foreground">{val.toFixed(1)} px</span>
+        <div class="flex items-baseline justify-between text-xs">
+          <span class="font-medium"><Copy id="tool.eraser_radius" /></span>
+          <span class="tabular-nums text-muted-foreground">{Math.round(val)} px</span>
         </div>
         <input
           type="range"
-          min="1"
-          max="24"
-          step="0.5"
+          min="4"
+          max="64"
+          step="1"
           value={val}
           class="w-full accent-foreground"
-          oninput={(e) => onSetPenPresetWidth(slot, Number(e.currentTarget.value))}
+          oninput={(e) => onSetEraserPresetRadius(slot, Number(e.currentTarget.value))}
         />
       </div>
     {/if}
-  </div>
-{:else if toolMode === "eraser"}
-  <div class="pointer-events-auto flex max-w-full flex-col items-center gap-2 md:items-end">
-    <FloatingBar class="no-scrollbar max-w-full overflow-x-auto touch-pan-x">
+
+    <FloatingBar class="no-scrollbar max-w-full overflow-x-auto touch-pan-x md:overflow-visible">
       {#each prefs.eraser_presets as radius, idx (idx)}
         {@const active = prefs.active_eraser_preset === idx}
         {@const diameter = Math.max(7, Math.min(18, radius * 0.28 + 5))}
-        <Button
-          variant={active ? "default" : "ghost"}
-          aria-pressed={active}
-          title="Eraser preset {idx + 1}: {Math.round(radius)} px (click again to edit)"
-          class="w-7 px-0"
-          onclick={() => handleEraserPresetClick(idx)}
-        >
-          <span
-            class="block rounded-full border-[1.5px] border-current"
-            style:width="{diameter}px"
-            style:height="{diameter}px"
-          ></span>
-        </Button>
+        <CanvasTooltip label="Eraser {Math.round(radius)} px" side="top">
+          <Button
+            variant={active ? "default" : "ghost"}
+            aria-pressed={active}
+            aria-label="Eraser preset {idx + 1}: {Math.round(radius)} px"
+            class="w-7 px-0"
+            onclick={() => handleEraserPresetClick(idx)}
+          >
+            <span
+              class="block rounded-full border-[1.5px] border-current"
+              style:width="{diameter}px"
+              style:height="{diameter}px"
+            ></span>
+          </Button>
+        </CanvasTooltip>
       {/each}
 
       <Separator />
@@ -168,27 +196,5 @@
         <Copy id="eraser.mode_stroke" />
       </Button>
     </FloatingBar>
-
-    {#if editingEraserSlot !== null}
-      {@const slot = editingEraserSlot}
-      {@const val = prefs.eraser_presets[slot] ?? 16}
-      <div
-        class="flex w-52 flex-col gap-2 rounded-[var(--radius-panel)] border border-border bg-surface/95 p-3 shadow-sm backdrop-blur-md"
-      >
-        <div class="flex items-center justify-between text-xs">
-          <span class="font-medium"><Copy id="tool.eraser_radius" /></span>
-          <span class="tabular-nums text-muted-foreground">{Math.round(val)} px</span>
-        </div>
-        <input
-          type="range"
-          min="4"
-          max="64"
-          step="1"
-          value={val}
-          class="w-full accent-foreground"
-          oninput={(e) => onSetEraserPresetRadius(slot, Number(e.currentTarget.value))}
-        />
-      </div>
-    {/if}
   </div>
 {/if}

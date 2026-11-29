@@ -3,6 +3,9 @@ import { classifyMarkdownImageSource, markdownImageSourceFragment } from "@t3too
 import DOMPurify from "dompurify";
 import { Marked, type Token } from "marked";
 
+import { ASSET_URI_RE } from "./issueAttachments";
+import { formatIssueRefTooltip, type IssueRefMeta } from "./issueRefs";
+
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
 /** Web and mail links, and relative ones; any other scheme (`javascript:`, `data:`) stays text. */
@@ -10,6 +13,8 @@ const linkable = (href: string) => !/^\s*[a-z][a-z0-9+.-]*:/i.test(href) || /^\s
 
 /** Direct image URIs allowed without server signing (never `javascript:` or `data:image/svg+xml`). */
 const SAFE_DIRECT_IMAGE = /^(?:https?:\/\/|blob:|data:image\/(?:png|jpe?g|gif|webp|avif);base64,)/i;
+/** Safe resolved targets for content-addressed `asset:<sha>.<ext>` citations. */
+const SAFE_ASSET_IMAGE = /^(?:https?:\/\/|\/issues\/assets\/|blob:)/i;
 
 export interface WorkspaceImageRef {
   readonly key: string;
@@ -23,6 +28,8 @@ export type ResolvedMarkdownImage =
 export interface RenderMarkdownOptions {
   readonly workspaceRoot?: string | null | undefined;
   readonly resolveImage?: ((key: string) => ResolvedMarkdownImage | undefined) | undefined;
+  readonly resolveAssetUrl?: ((address: string) => string | undefined) | undefined;
+  readonly resolveIssue?: ((id: string) => IssueRefMeta | undefined) | undefined;
   readonly isFailedUrl?: ((url: string) => boolean) | undefined;
   readonly labels?: { readonly loading: string; readonly unavailable: string } | undefined;
 }
@@ -89,7 +96,17 @@ function renderWorkspaceImage(
   return renderImgTag(url, token.text, token.title);
 }
 
+function renderAssetImage(token: ImageToken, options: RenderMarkdownOptions): string {
+  const labels = options.labels ?? DEFAULT_LABELS;
+  const resolved = options.resolveAssetUrl?.(token.href);
+  if (!resolved || !SAFE_ASSET_IMAGE.test(resolved) || options.isFailedUrl?.(resolved)) {
+    return unavailableSpan(token.text, token.href, labels.unavailable);
+  }
+  return renderImgTag(resolved, token.text, token.title);
+}
+
 function renderMarkdownImage(token: ImageToken, options: RenderMarkdownOptions = {}): string {
+  if (ASSET_URI_RE.test(token.href.trim())) return renderAssetImage(token, options);
   const source = classifyMarkdownImageSource(token.href, options.workspaceRoot);
   if (source._tag === "Direct") return renderDirectImage(token, source.uri, options);
   if (source._tag === "WorkspaceFile") return renderWorkspaceImage(token, source, options);
@@ -122,9 +139,82 @@ export function extractMarkdownWorkspaceImages(
   return [...found.values()];
 }
 
+const SKIP_REF_TAGS = new Set(["code", "pre", "a", "button", "script", "style"]);
+const HTML_TAG_RE = /<(\/?)([a-z][a-z0-9]*)\b[^>]*>/gi;
+const TEXT_ISSUE_REF_RE = /#(i-[a-z0-9]{6})/gi;
+const INVALID_REF_BEFORE = /[a-z0-9_/#:=&]/i;
+const INVALID_REF_AFTER = /[a-z0-9_-]/i;
+
+function renderIssueRefChip(id: string, resolveIssue?: (id: string) => IssueRefMeta | undefined): string {
+  const issue = resolveIssue?.(id);
+  const status = issue?.status ?? "unknown";
+  const safeId = escapeHtml(id);
+  const safeTip = escapeHtml(formatIssueRefTooltip(id, issue));
+  const titleHtml = issue ? `<span class="md-issue-ref-title">${escapeHtml(issue.title)}</span>` : "";
+  return `<button type="button" class="md-issue-ref" data-issue-ref="${safeId}" data-issue-status="${escapeHtml(status)}" title="${safeTip}"><span class="md-issue-ref-dot" aria-hidden="true"></span><span class="md-issue-ref-id">#${safeId}</span>${titleHtml}</button>`;
+}
+
+function validTextRefBoundary(segment: string, start: number, end: number): boolean {
+  const prev = start > 0 ? segment.charAt(start - 1) : "";
+  const next = end < segment.length ? segment.charAt(end) : "";
+  return !(prev && INVALID_REF_BEFORE.test(prev)) && !(next && INVALID_REF_AFTER.test(next));
+}
+
+function replaceIssueRefsInText(segment: string, resolveIssue?: (id: string) => IssueRefMeta | undefined): string {
+  if (!/#i-/i.test(segment)) return segment;
+  let out = "";
+  let cursor = 0;
+  for (const match of segment.matchAll(TEXT_ISSUE_REF_RE)) {
+    const start = match.index;
+    const end = start + match[0].length;
+    if (!validTextRefBoundary(segment, start, end)) continue;
+    const id = (match[1] ?? "").toLowerCase();
+    out += segment.slice(cursor, start) + renderIssueRefChip(id, resolveIssue);
+    cursor = end;
+  }
+  return cursor === 0 ? segment : out + segment.slice(cursor);
+}
+
+function nextSkipDepth(depth: number, tag: string, name: string, closing: boolean): number {
+  if (!SKIP_REF_TAGS.has(name) || tag.endsWith("/>")) return depth;
+  return closing ? Math.max(0, depth - 1) : depth + 1;
+}
+
+function linkifyIssueRefsHtml(html: string, resolveIssue?: (id: string) => IssueRefMeta | undefined): string {
+  if (!/#i-/i.test(html)) return html;
+  let out = "";
+  let cursor = 0;
+  let skipDepth = 0;
+  for (const match of html.matchAll(HTML_TAG_RE)) {
+    const start = match.index;
+    const tag = match[0];
+    if (start > cursor) {
+      const text = html.slice(cursor, start);
+      out += skipDepth === 0 ? replaceIssueRefsInText(text, resolveIssue) : text;
+    }
+    skipDepth = nextSkipDepth(skipDepth, tag, (match[2] ?? "").toLowerCase(), match[1] === "/");
+    out += tag;
+    cursor = start + tag.length;
+  }
+  if (cursor < html.length) {
+    const tail = html.slice(cursor);
+    out += skipDepth === 0 ? replaceIssueRefsInText(tail, resolveIssue) : tail;
+  }
+  return out;
+}
+
 // A second layer, as the sidebar has (md.ts). DOMPurify drops target="_blank" and custom attrs unless kept.
 const KEEP = {
-  ADD_ATTR: ["target", "loading", "decoding", "data-lightbox-src", "data-lightbox-alt", "role"],
+  ADD_ATTR: [
+    "target",
+    "loading",
+    "decoding",
+    "data-lightbox-src",
+    "data-lightbox-alt",
+    "data-issue-ref",
+    "data-issue-status",
+    "role",
+  ],
 };
 
 /**
@@ -144,7 +234,8 @@ export function renderMarkdown(source: string, options?: RenderMarkdownOptions):
   });
   const { text: withoutMath, tokens } = extractMathPlaceholders(source);
   const parsed = parser.parse(withoutMath, { async: false });
-  const html = restoreMathPlaceholders(parsed, tokens);
+  const withMath = restoreMathPlaceholders(parsed, tokens);
+  const html = linkifyIssueRefsHtml(withMath, options?.resolveIssue);
   // Outside a browser (the tests) there's no DOM to sanitize with; the renderer above still holds.
   return DOMPurify.isSupported ? DOMPurify.sanitize(html, KEEP) : html;
 }

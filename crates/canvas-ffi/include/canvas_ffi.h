@@ -38,6 +38,7 @@ CanvasHandle *canvas_create(const char *board_id);
 void canvas_destroy(CanvasHandle *handle);
 
 void canvas_set_tool_mode(CanvasHandle *handle, uint8_t mode);
+void canvas_set_primary_input_coarse(CanvasHandle *handle, bool coarse);
 uint8_t canvas_toggle_eraser(CanvasHandle *handle);
 uint8_t canvas_toggle_previous_tool(CanvasHandle *handle);
 
@@ -81,12 +82,18 @@ uint8_t canvas_handle_key_down(
 uint8_t canvas_handle_key_up(CanvasHandle *handle, const char *code, double now_ms);
 void canvas_free_string(char *ptr);
 
-void canvas_set_client_identity(CanvasHandle *handle, const char *client_id, const char *display_name);
+void canvas_set_client_identity(
+    CanvasHandle *handle,
+    const char *client_id,
+    const char *display_name,
+    const char *client_kind
+);
 void canvas_sync_connected(CanvasHandle *handle);
 void canvas_sync_disconnected(CanvasHandle *handle);
 char *canvas_drain_sync_outbox_json(CanvasHandle *handle);
 bool canvas_receive_sync_msg_json(CanvasHandle *handle, const char *msg_json);
 void canvas_queue_presence(CanvasHandle *handle, double screen_x, double screen_y, bool visible);
+/* Bitmask: 1 = cursors_moved, 2 = scene_moved (3 = both). */
 uint8_t canvas_step_presence(CanvasHandle *handle, double dt_secs);
 char *canvas_remote_peers_screen_json(CanvasHandle *handle);
 
@@ -111,7 +118,6 @@ char *canvas_selection_overlay_json(CanvasHandle *handle);
 void canvas_set_selection_font(CanvasHandle *handle, const char *font);
 void canvas_set_selection_align(CanvasHandle *handle, const char *align);
 void canvas_adjust_selection_font_size(CanvasHandle *handle, double delta_px);
-void canvas_toggle_selection_chrome(CanvasHandle *handle);
 void canvas_set_selection_ink_color(CanvasHandle *handle, float l, float c, float h);
 void canvas_adjust_selection_ink_width(CanvasHandle *handle, float delta);
 char *canvas_visible_sections_json(CanvasHandle *handle, double viewport_w, double viewport_h);
@@ -119,6 +125,11 @@ bool canvas_set_section_title(CanvasHandle *handle, const char *node_id, const c
 void canvas_set_selection_section_fill(CanvasHandle *handle, float l, float c, float h);
 void canvas_set_selection_connector_color(CanvasHandle *handle, float l, float c, float h);
 void canvas_adjust_selection_connector_width(CanvasHandle *handle, float delta);
+void canvas_set_selection_connector_caps(
+    CanvasHandle *handle,
+    const char *start_cap,
+    const char *end_cap
+);
 void canvas_cycle_selection_connector_caps(CanvasHandle *handle);
 char *canvas_visible_connectors_json(CanvasHandle *handle, double viewport_w, double viewport_h);
 bool canvas_set_connector_label(CanvasHandle *handle, const char *node_id, const char *label);
@@ -151,7 +162,12 @@ void canvas_pointer_up_unified(
     double ts_ms,
     float pressure
 );
-void canvas_pointer_hover_unified(CanvasHandle *handle, double screen_x, double screen_y);
+void canvas_pointer_hover_unified(
+    CanvasHandle *handle,
+    double screen_x,
+    double screen_y,
+    uint8_t mods
+);
 char *canvas_tool_prefs_json(CanvasHandle *handle);
 bool canvas_apply_tool_prefs_json(CanvasHandle *handle, const char *prefs_json);
 

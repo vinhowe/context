@@ -4,11 +4,10 @@ function entryElement(container: HTMLElement, id: string): HTMLElement | null {
 }
 
 /**
- * Scrolls the least that shows the entry. An entry taller than the pane shows its top, so moving
- * onto a long reply starts at its beginning.
+ * Scrolls the least that shows `element` synchronously without smooth-scroll animation.
+ * An element taller than the pane shows its top, so moving onto a long reply starts at its beginning.
  */
-export function reveal(scroller: HTMLElement, id: string, margin = 8) {
-  const element = entryElement(scroller, id);
+export function revealElement(scroller: HTMLElement, element: HTMLElement | null, margin = 8): void {
   if (!element) return;
   const pane = scroller.getBoundingClientRect();
   const box = element.getBoundingClientRect();
@@ -16,6 +15,14 @@ export function reveal(scroller: HTMLElement, id: string, margin = 8) {
   const bottom = box.bottom - pane.bottom + margin;
   if (top < 0 || box.height + 2 * margin > pane.height) scroller.scrollTop += top;
   else if (bottom > 0) scroller.scrollTop += bottom;
+}
+
+/**
+ * Scrolls the least that shows the entry. An entry taller than the pane shows its top, so moving
+ * onto a long reply starts at its beginning.
+ */
+export function reveal(scroller: HTMLElement, id: string, margin = 8) {
+  revealElement(scroller, entryElement(scroller, id), margin);
 }
 
 /** The entry under the middle of the pane, for moving the cursor after a scroll. */

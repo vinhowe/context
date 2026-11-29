@@ -5,29 +5,24 @@
 //   GET  /issues/stream?after=N      Server-Sent Events live stream (POST + fs.watch)
 //   PUT|GET|HEAD /issues/assets/<sha>.<ext>   isolated attachment blobs
 // Completely separate from hub.db (personal notes) and personal AssetStore.
-import { createReadStream, statSync, watch, type FSWatcher } from "node:fs";
+import { watch, type FSWatcher } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { ISSUE_ASSET_NAME, type IssueStore } from "@context/issues";
-import type { DeploymentRecord, DeploymentTracker, ViewerBuildHint } from "./deployments.js";
+import { assetMimeType, ISSUE_ASSET_NAME, type IssueStore } from "@context/issues";
+import type { DeploymentRecord, DeploymentTracker, ViewerBuildHint } from "./deployments.ts";
+import { serveFileWithRange } from "./range.ts";
+import { normalizeOpDevice, type TailscaleResolver } from "./tailscale.ts";
 
 export interface IssuesHttpContext {
   store: IssueStore;
   deployments: DeploymentTracker;
+  tailscale?: TailscaleResolver;
 }
-
-const ASSET_TYPES: Partial<Record<string, string>> = {
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  gif: "image/gif",
-  webp: "image/webp",
-  svg: "image/svg+xml",
-};
 
 const CORS_HEADERS: Record<string, string> = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET, POST, PUT, HEAD, OPTIONS",
-  "access-control-allow-headers": "content-type",
+  "access-control-allow-headers": "content-type, range",
+  "access-control-expose-headers": "content-range, accept-ranges, content-length",
 };
 
 const WATCH_DEBOUNCE_MS = 30;
@@ -154,20 +149,17 @@ function sendJson(res: ServerResponse, code: number, payload: unknown): void {
   res.end(JSON.stringify(payload));
 }
 
-function serveIssueAsset(store: IssueStore, name: string, method: string, res: ServerResponse): void {
+function serveIssueAsset(store: IssueStore, name: string, req: IncomingMessage, res: ServerResponse): void {
   if (!store.assets.has(name)) {
     sendJson(res, 404, { error: "no such asset" });
     return;
   }
-  const path = store.assets.path(name);
   const ext = name.slice(name.lastIndexOf(".") + 1);
-  res.writeHead(200, {
-    ...CORS_HEADERS,
-    "content-type": ASSET_TYPES[ext] ?? "application/octet-stream",
-    "content-length": statSync(path).size,
+  serveFileWithRange(req, res, {
+    path: store.assets.path(name),
+    contentType: assetMimeType(ext),
+    headers: CORS_HEADERS,
   });
-  if (method === "HEAD") return void res.end();
-  createReadStream(path).pipe(res);
 }
 
 async function handleIssueAsset(
@@ -187,21 +179,28 @@ async function handleIssueAsset(
     return;
   }
   if (req.method === "GET" || req.method === "HEAD") {
-    serveIssueAsset(store, name, req.method, res);
+    serveIssueAsset(store, name, req, res);
     return;
   }
   sendJson(res, 405, { error: "method" });
 }
 
-async function postOps(store: IssueStore, res: ServerResponse, readBody: () => Promise<Buffer>): Promise<void> {
+async function postOps(
+  ctx: IssuesHttpContext,
+  req: IncomingMessage,
+  res: ServerResponse,
+  readBody: () => Promise<Buffer>,
+): Promise<void> {
   const parsed: unknown = JSON.parse((await readBody()).toString("utf8"));
   const ops = typeof parsed === "object" && parsed !== null && "ops" in parsed ? parsed.ops : undefined;
   if (!Array.isArray(ops)) {
     sendJson(res, 400, { error: "expected { ops: [...] }" });
     return;
   }
-  const { fresh, accepted, cursor } = store.append(ops);
-  if (fresh.length > 0) streamFor(store).notify();
+  const peer = ctx.tailscale ? await ctx.tailscale.resolveRequest(req) : null;
+  const normalized = peer ? ops.map((op) => normalizeOpDevice(op, peer)) : ops;
+  const { fresh, accepted, cursor } = ctx.store.append(normalized);
+  if (fresh.length > 0) streamFor(ctx.store).notify();
   sendJson(res, 200, { accepted, cursor });
 }
 
@@ -237,11 +236,13 @@ function viewerHintFromUrl(url: URL): ViewerBuildHint | undefined {
 
 async function postDeployment(
   ctx: IssuesHttpContext,
+  req: IncomingMessage,
   res: ServerResponse,
   readBody: () => Promise<Buffer>,
 ): Promise<void> {
   const parsed: unknown = JSON.parse((await readBody()).toString("utf8"));
-  const deployment = ctx.deployments.upsert(parsed);
+  const peer = ctx.tailscale ? await ctx.tailscale.resolveRequest(req) : null;
+  const deployment = ctx.deployments.upsert(parsed, peer);
   if (!deployment) {
     sendJson(res, 400, { error: "expected { app, runningSha, stagedSha?, device? }" });
     return;
@@ -267,11 +268,11 @@ async function dispatchIssuesRoute(
   const url = new URL(req.url ?? "/", "http://hub");
   const key = `${req.method ?? "GET"} ${url.pathname}`;
   if (key === "GET /issues/ops") getOps(ctx.store, url, res);
-  else if (key === "POST /issues/ops") await postOps(ctx.store, res, readBody);
+  else if (key === "POST /issues/ops") await postOps(ctx, req, res, readBody);
   else if (key === "GET /issues/state") getState(ctx.store, res);
   else if (key === "GET /issues/stream") getStream(ctx.store, url, req, res);
   else if (key === "GET /issues/deployments") sendJson(res, 200, { deployments: ctx.deployments.list() });
-  else if (key === "POST /issues/deployments") await postDeployment(ctx, res, readBody);
+  else if (key === "POST /issues/deployments") await postDeployment(ctx, req, res, readBody);
   else if (key === "GET /issues/verify-status") getVerifyStatus(ctx, url, res);
   else sendJson(res, 404, { error: "not found" });
 }

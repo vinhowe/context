@@ -6,6 +6,7 @@ import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "..");
 const COMPILE_CACHE = join(ROOT, "node_modules/.cache/node-compile");
+const ALL_TESTS = process.argv.includes("--all");
 // Note: in pnpm 12, `-s` means `--sequential`, NOT `--silent`. Use `--loglevel=silent` + `--parallel`
 // so read-only workspace checks (`typecheck`, `test`) run concurrently instead of one-by-one.
 const TASKS: [name: string, command: string, args: string[]][] = [
@@ -15,7 +16,7 @@ const TASKS: [name: string, command: string, args: string[]][] = [
   ["format", "pnpm", ["--loglevel=silent", "format:check"]],
   ["knip", "pnpm", ["--loglevel=silent", "knip"]],
   ["size", "node", ["scripts/check-size.ts"]],
-  ["tests", "pnpm", ["--loglevel=silent", "-r", "--parallel", "test"]],
+  ["tests", "pnpm", ["--loglevel=silent", "-r", "--parallel", ALL_TESTS ? "test:all" : "test"]],
 ];
 
 interface Result {

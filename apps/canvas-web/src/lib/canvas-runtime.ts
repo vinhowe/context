@@ -1,6 +1,11 @@
 import { type BoardSessionManager, createBoardSessionManager } from "#lib/board-session";
 import type { BoardSummary, FolderSummary } from "#lib/boards-api";
-import { buildInputController, createBrowserBoardDeps, stepCanvasFrame } from "#lib/canvas-helpers";
+import {
+  buildInputController,
+  createBrowserBoardDeps,
+  stepCanvasFrame,
+  watchPrimaryPointerModality,
+} from "#lib/canvas-helpers";
 import { createCanvasRafLoop } from "#lib/canvas-loop";
 import type { SurfaceRenderer } from "#lib/gpu/types";
 import type { ResolvedBootSession } from "#lib/guest";
@@ -61,6 +66,7 @@ function stepHostFrame(
     toolPrefs: host.getToolPrefs(),
     hideReticle: host.getHideReticle(),
     onPeers: host.onPeers,
+    onOverlayChanged: host.onOverlayChanged,
   });
   host.setDirty(res.dirty);
   return host.getRenderer() !== null && (res.dirty || res.presenceActive);
@@ -91,6 +97,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
     markDirty,
     onScheduleFrame: () => loop?.schedule(),
   });
+  const stopModality = watchPrimaryPointerModality(host.getBridge, host.onCommitUi);
   input.attach();
   const mgr = createBoardSessionManager(createBrowserBoardDeps(), {
     getToolMode: host.getToolMode,
@@ -117,6 +124,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
   });
   return () => {
     abort.abort();
+    stopModality();
     loop.stop();
     input.detach();
     mgr.destroy();

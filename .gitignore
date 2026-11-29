@@ -18,10 +18,6 @@ apps/canvas-ipad/Build/
 *.tsbuildinfo
 # Vite writes these next to a config while loading it; never source
 *.timestamp-*.mjs
-/apps/overlay/release/
-
-# Local runtime state (run records, note baselines) — never commit
-/server/.data/
 
 # Logs
 *.log

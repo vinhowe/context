@@ -21,7 +21,7 @@ const SPEC_BY_ID: Record<IssueAppId, IssueAppSpec> = {
   sidebar: { id: "sidebar", label: "Sidebar", mention: "@sidebar", aliases: ["sidebar", "sidebar-writing"] },
   canvas: { id: "canvas", label: "Canvas", mention: "@canvas", aliases: ["canvas", "canvas-web"] },
   "canvas-ipad": { id: "canvas-ipad", label: "iPad", mention: "@ipad", aliases: ["ipad", "canvas-ipad"] },
-  hub: { id: "hub", label: "Hub", mention: "@hub", aliases: ["hub", "note-hub"] },
+  hub: { id: "hub", label: "Hub", mention: "@hub", aliases: ["hub", "context-hub", "note-hub"] },
 };
 
 export const ISSUE_APPS: readonly IssueAppSpec[] = ISSUE_APP_IDS.map((id) => SPEC_BY_ID[id]);
@@ -174,4 +174,14 @@ export function countIssuesByApp(issues: readonly Pick<Issue, "app" | "tags">[])
     if (app) counts[app] += 1;
   }
   return counts;
+}
+
+const APP_FILTER_STOPS: readonly (IssueAppId | null)[] = [null, ...ISSUE_APP_IDS];
+
+/** Step backward or forward through the App filter bar (`All` -> canonical apps -> wrap). */
+export function stepIssueApp(current: IssueAppId | null, delta: number): IssueAppId | null {
+  const idx = APP_FILTER_STOPS.indexOf(current);
+  const start = idx < 0 ? 0 : idx;
+  const len = APP_FILTER_STOPS.length;
+  return APP_FILTER_STOPS[(((start + delta) % len) + len) % len] ?? null;
 }

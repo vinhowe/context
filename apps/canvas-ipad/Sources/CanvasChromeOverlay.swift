@@ -1,0 +1,368 @@
+import SwiftUI
+
+/// Complete floating chrome overlay: top bar, contextual tool/selection bars, utility pills,
+/// and the live magnetic edge-snapping `CanvasToolDockView`.
+struct CanvasChromeOverlay: View {
+  @Environment(ReviewStore.self) private var review: ReviewStore?
+
+  let bridge: CanvasEngineBridge
+  let session: BoardSessionController
+  let viewportSize: CGSize
+
+  @AppStorage("canvas.toolbarDockEdge") private var dockEdge: ToolbarDockEdge = .bottom
+  @State private var isDragging = false
+  @State private var liveDragEdge: ToolbarDockEdge?
+  @State private var rubberBandAnchor: CGPoint?
+  @State private var dragRubberOffset: CGSize = .zero
+  @State private var hasSwitchedEdgeInDrag = false
+  @State private var measuredHorizontalSize = CGSize(width: 431, height: 44)
+  @State private var measuredVerticalSize = CGSize(width: 48, height: 395)
+  @State private var topLeadingWidth: CGFloat = 210
+  @State private var topTrailingWidth: CGFloat = 170
+  @State private var suppressTapsUntil: Date = .distantPast
+  @State private var tooltipCoordinator = CanvasTooltipCoordinator()
+
+  private var activeEdge: ToolbarDockEdge {
+    liveDragEdge ?? dockEdge
+  }
+
+  private var hasValidViewport: Bool {
+    viewportSize.width > 0 && viewportSize.height > 0
+  }
+
+  private var isWideBottomRow: Bool {
+    viewportSize.width >= 760
+  }
+
+  private var topFitsInline: Bool {
+    ToolbarDockGeometry.topDockFitsInline(
+      viewportWidth: viewportSize.width,
+      dockWidth: measuredHorizontalSize.width,
+      leadingBarWidth: topLeadingWidth,
+      trailingBarWidth: topTrailingWidth
+    )
+  }
+
+  private func cachedDockSize(for edge: ToolbarDockEdge) -> CGSize {
+    let raw = edge.isVertical ? measuredVerticalSize : measuredHorizontalSize
+    let maxSpan = ToolbarDockGeometry.maxDockSpan(for: edge, in: viewportSize)
+    return CGSize(width: min(raw.width, maxSpan.width), height: min(raw.height, maxSpan.height))
+  }
+
+  private func restCenter(for edge: ToolbarDockEdge) -> CGPoint {
+    ToolbarDockGeometry.restCenter(
+      for: edge,
+      dockSize: cachedDockSize(for: edge),
+      viewport: viewportSize,
+      topFitsInline: topFitsInline
+    )
+  }
+
+  var body: some View {
+    ZStack {
+      if hasValidViewport {
+        staticChromeLayer
+
+        dockLayer
+
+        CanvasHoverTooltipOverlay(viewportSize: viewportSize)
+      }
+    }
+    .frame(width: viewportSize.width, height: viewportSize.height)
+    .coordinateSpace(name: ToolbarDockGeometry.coordinateSpaceName)
+    .environment(tooltipCoordinator)
+    .sensoryFeedback(.selection, trigger: activeEdge)
+  }
+
+  private var staticChromeLayer: some View {
+    VStack(spacing: 8) {
+      CanvasTopBarView(
+        bridge: bridge,
+        session: session,
+        viewportWidth: viewportSize.width,
+        isTopDocked: activeEdge == .top,
+        onMeasureLeading: { width in
+          if isDragging {
+            withAnimation(.interactiveSpring(response: 0.26, dampingFraction: 0.86)) {
+              topLeadingWidth = width
+            }
+          } else {
+            topLeadingWidth = width
+          }
+        },
+        onMeasureTrailing: { width in
+          if isDragging {
+            withAnimation(.interactiveSpring(response: 0.26, dampingFraction: 0.86)) {
+              topTrailingWidth = width
+            }
+          } else {
+            topTrailingWidth = width
+          }
+        }
+      )
+      .padding(.horizontal, 16)
+      .padding(.top, 12)
+
+      if let noticeTitle = session.deletedNotice {
+        HStack(spacing: 8) {
+          Image(systemName: "info.circle")
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(.secondary)
+          CopyText(
+            id: "boards.deleted_notice",
+            fallback: "Active board was deleted. Switched to {title}.",
+            params: ["title": noticeTitle],
+            textStyle: .subheadline
+          )
+          .lineLimit(2)
+          Button {
+            session.deletedNotice = nil
+          } label: {
+            Image(systemName: "xmark")
+              .font(.caption.weight(.semibold))
+              .foregroundStyle(.secondary)
+              .frame(width: 24, height: 24)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+          RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+        .padding(.horizontal, 16)
+      }
+
+      Spacer(minLength: 0)
+
+      bottomChromeStack
+        .padding(.bottom, 12)
+    }
+    .frame(width: viewportSize.width, height: viewportSize.height)
+  }
+
+  private var bottomChromeStack: some View {
+    let contextualInsets = ToolbarDockGeometry.contextualBarPadding(for: activeEdge)
+    let showToolConfig = bridge.editSession == nil && (bridge.toolMode == .ink || bridge.toolMode == .eraser)
+    let showSelectionBar = !bridge.selectionOverlay.selected_ids.isEmpty || bridge.editSession != nil
+    return VStack(spacing: 8) {
+      if showToolConfig {
+        ToolConfigBar(bridge: bridge)
+          .padding(contextualInsets)
+      }
+
+      if showSelectionBar {
+        selectionBar
+          .padding(contextualInsets)
+      }
+
+      bottomUtilityRow
+    }
+    .frame(maxWidth: viewportSize.width)
+  }
+
+  @ViewBuilder
+  private var bottomUtilityRow: some View {
+    if isWideBottomRow {
+      ZStack {
+        #if DEBUG
+          HStack {
+            debugPerfPill
+            Spacer()
+          }
+        #endif
+
+        Color.clear
+          .frame(height: 44)
+          .allowsHitTesting(false)
+
+        HStack {
+          Spacer()
+          ReviewFloatingTrigger(viewportSize: viewportSize, compact: viewportSize.width < 980)
+        }
+      }
+      .padding(.horizontal, 16)
+    } else {
+      VStack(spacing: 8) {
+        HStack {
+          Spacer()
+          ReviewFloatingTrigger(viewportSize: viewportSize, compact: true)
+        }
+        if activeEdge == .bottom {
+          Color.clear
+            .frame(height: 44)
+            .allowsHitTesting(false)
+        }
+      }
+      .padding(.horizontal, 12)
+    }
+  }
+
+  private var dockLayer: some View {
+    CanvasToolDockView(
+      bridge: bridge,
+      viewportSize: viewportSize,
+      dock: DockInteraction(
+        edge: activeEdge,
+        isDragging: isDragging,
+        isTapSuppressed: { Date() < suppressTapsUntil },
+        onEvent: { handleDockEvent($0) }
+      )
+    )
+    .onGeometryChange(for: CGSize.self) { $0.size } action: { newSize in
+      guard hasValidViewport, !isDragging, newSize.width > 20, newSize.height > 20 else { return }
+      if activeEdge.isVertical {
+        guard newSize.width < 100 else { return }
+        measuredVerticalSize = newSize
+      } else {
+        guard newSize.height < 100 else { return }
+        measuredHorizontalSize = newSize
+      }
+    }
+    .scaleEffect(isDragging ? 1.025 : 1.0)
+    .shadow(
+      color: .black.opacity(isDragging ? 0.16 : 0),
+      radius: isDragging ? 14 : 0,
+      y: isDragging ? 6 : 0
+    )
+    .animation(.spring(response: 0.22, dampingFraction: 0.84), value: isDragging)
+    .offset(dragRubberOffset)
+    .position(restCenter(for: activeEdge))
+  }
+
+  private func handleDockEvent(_ event: DockDragEvent) {
+    switch event {
+    case .changed(let value):
+      if !isDragging {
+        tooltipCoordinator.dismiss()
+        isDragging = true
+        liveDragEdge = dockEdge
+        rubberBandAnchor = value.startLocation
+        hasSwitchedEdgeInDrag = false
+      }
+
+      let currentEdge = activeEdge
+      let travel = hypot(value.translation.width, value.translation.height)
+      let canSwitch = hasSwitchedEdgeInDrag || travel >= ToolbarDockGeometry.minimumSwitchTravel
+      let nextEdge = canSwitch
+        ? ToolbarDockGeometry.liveSnapEdge(
+          for: value.location,
+          currentEdge: currentEdge,
+          in: viewportSize
+        )
+        : currentEdge
+
+      if nextEdge != currentEdge {
+        hasSwitchedEdgeInDrag = true
+        rubberBandAnchor = value.location
+        withAnimation(.interactiveSpring(response: 0.30, dampingFraction: 0.84)) {
+          liveDragEdge = nextEdge
+          dragRubberOffset = .zero
+        }
+      } else {
+        let anchor = rubberBandAnchor ?? value.startLocation
+        let delta = CGSize(
+          width: value.location.x - anchor.x,
+          height: value.location.y - anchor.y
+        )
+        let targetOffset = ToolbarDockGeometry.rubberBandOffset(for: delta, dockedAt: currentEdge)
+        withAnimation(.interactiveSpring(response: 0.12, dampingFraction: 0.88)) {
+          dragRubberOffset = targetOffset
+        }
+      }
+
+    case .ended(let value):
+      let target = ToolbarDockGeometry.releaseEdge(
+        for: value.location,
+        velocity: value.velocity,
+        currentEdge: activeEdge,
+        in: viewportSize
+      )
+      suppressTapsUntil = Date().addingTimeInterval(0.15)
+      finishDrag(snappingTo: target)
+
+    case .cancelled:
+      finishDrag(snappingTo: dockEdge)
+
+    case .selectEdge(let edge):
+      tooltipCoordinator.dismiss()
+      finishDrag(snappingTo: edge)
+    }
+  }
+
+  private func finishDrag(snappingTo edge: ToolbarDockEdge) {
+    rubberBandAnchor = nil
+    hasSwitchedEdgeInDrag = false
+    withAnimation(.interactiveSpring(response: 0.30, dampingFraction: 0.84)) {
+      dockEdge = edge
+      liveDragEdge = nil
+      dragRubberOffset = .zero
+      isDragging = false
+    }
+  }
+
+  private var selectionBar: some View {
+    let inlineEditing =
+      bridge.editSession != nil || bridge.editingSectionId != nil || bridge.editingConnectorId != nil
+    return SelectionBarView(
+      hasSelection: !bridge.selectionOverlay.selected_ids.isEmpty,
+      selectedCount: bridge.selectionOverlay.selected_ids.count,
+      isEditing: inlineEditing,
+      canGroup: bridge.selectionOverlay.can_group,
+      canUngroup: bridge.selectionOverlay.can_ungroup,
+      textStyle: bridge.editSession.map { CanvasTextStyle(cardStyle: $0.style) }
+        ?? bridge.selectionOverlay.active_text_style,
+      inkStyle: inlineEditing ? nil : bridge.selectionOverlay.active_ink_style,
+      sectionStyle: inlineEditing ? nil : bridge.selectionOverlay.active_section_style,
+      connectorStyle: inlineEditing ? nil : bridge.selectionOverlay.active_connector_style,
+      colors: bridge.colors,
+      onSetFont: { bridge.setSelectionFont($0) },
+      onSetAlign: { bridge.setSelectionAlign($0) },
+      onAdjustSize: { bridge.adjustSelectionFontSize($0) },
+      onSetInkColor: { bridge.setSelectionInkColor($0) },
+      onAdjustInkWidth: { bridge.adjustSelectionInkWidth($0) },
+      onSetSectionFill: { bridge.setSelectionSectionFill($0) },
+      onSetConnectorColor: { bridge.setSelectionConnectorColor($0) },
+      onAdjustConnectorWidth: { bridge.adjustSelectionConnectorWidth($0) },
+      onSetConnectorCaps: { bridge.setSelectionConnectorCaps(startCap: $0, endCap: $1) },
+      onEditConnectorLabel: {
+        bridge.runAction(
+          id: "connector.edit_label",
+          viewportW: viewportSize.width,
+          viewportH: viewportSize.height
+        )
+      },
+      onRunAction: { actionId in
+        bridge.runAction(
+          id: actionId,
+          viewportW: viewportSize.width,
+          viewportH: viewportSize.height
+        )
+      }
+    )
+  }
+
+  #if DEBUG
+    private var debugPerfPill: some View {
+      FloatingBar {
+        HStack(spacing: 8) {
+          if bridge.isIdle {
+            Text("idle")
+              .foregroundStyle(.secondary)
+          } else {
+            Text("\(bridge.fps) fps")
+            Text(String(format: "%.2f ms", bridge.rustPrepMs))
+              .foregroundStyle(.secondary)
+          }
+        }
+        .font(.footnote.weight(.medium).monospacedDigit())
+        .padding(.horizontal, 10)
+        .frame(height: 36)
+      }
+    }
+  #endif
+}

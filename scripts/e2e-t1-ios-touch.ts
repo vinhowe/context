@@ -20,14 +20,14 @@ export const TIER1_IOS_TOUCH: TestCase[] = [
     run: async (ctx) => {
       const cdp = await openBoardPage(ctx, `f14-fit-${Date.now()}`, { width: 390, height: 844, dpr: 3, mobile: true });
       try {
-        await waitForSelector(cdp, "[data-mobile-tool-dock]");
+        await waitForSelector(cdp, "[data-tool-dock]");
         const metrics = await cdp.evalJson<{ scrollW: number; innerW: number; scrollY: number }>(`({
           scrollW: document.documentElement.scrollWidth,
           innerW: window.innerWidth,
           scrollY: window.scrollY,
         })`);
         assertOk(metrics.scrollW <= metrics.innerW, `Horizontal overflow: ${metrics.scrollW} > ${metrics.innerW}`);
-        const dock = (await queryBoxes(cdp, "[data-mobile-tool-dock]"))[0];
+        const dock = (await queryBoxes(cdp, "[data-tool-dock]"))[0];
         assertOk(
           dock !== undefined && dock.left >= 0 && dock.right <= 390 && dock.bottom <= 844,
           "Mobile dock clipped",
@@ -147,7 +147,7 @@ export const TIER1_IOS_TOUCH: TestCase[] = [
         await selectBoxCenter(cdp, card);
         await waitForSelector(cdp, "[data-selection-bar]");
         const bar = (await queryBoxes(cdp, "[data-selection-bar]"))[0];
-        const dock = (await queryBoxes(cdp, "[data-mobile-tool-dock]"))[0];
+        const dock = (await queryBoxes(cdp, "[data-tool-dock]"))[0];
         if (!bar || !dock) throw new Error("Missing SelectionBar or mobile dock");
         assertOk(
           !rectsOverlap(bar, dock, 0),

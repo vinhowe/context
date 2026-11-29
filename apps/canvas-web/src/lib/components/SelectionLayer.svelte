@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { RotateCw } from "@lucide/svelte";
   import type { SelectionOverlayView } from "#lib/wasm/bridge";
 
   interface Props {
@@ -7,13 +8,6 @@
   }
 
   const { overlay, editing }: Props = $props();
-
-  const rotateStem = $derived.by(() => {
-    const n = overlay.handles.find((h) => h.kind === "n");
-    const r = overlay.rotate_handle;
-    if (!n || !r) return null;
-    return { x1: n.x, y1: n.y, x2: r.x, y2: r.y };
-  });
 
   const lassoPoints = $derived(
     overlay.lasso_polygon.length >= 2 ? overlay.lasso_polygon.map((pt) => `${pt.x},${pt.y}`).join(" ") : "",
@@ -43,20 +37,6 @@
       style:transform="translate3d({sb.x}px, {sb.y}px, 0) rotate({sb.rotation_rad}rad)"
     ></div>
 
-    {#if rotateStem}
-      <svg class="fixed inset-0 h-full w-full overflow-visible">
-        <line
-          x1={rotateStem.x1}
-          y1={rotateStem.y1}
-          x2={rotateStem.x2}
-          y2={rotateStem.y2}
-          stroke="currentColor"
-          stroke-width="1"
-          class="text-foreground/60"
-        />
-      </svg>
-    {/if}
-
     {#each overlay.handles as handle (handle.kind)}
       <div
         data-selection-handle={handle.kind}
@@ -68,9 +48,11 @@
     {#if overlay.rotate_handle}
       <div
         data-selection-rotate
-        class="absolute top-0 left-0 size-4 rounded-full border-[1.5px] border-foreground bg-surface shadow-xs"
+        class="absolute top-0 left-0 flex size-7 items-center justify-center rounded-full border border-foreground/25 bg-surface text-foreground shadow-sm"
         style:transform="translate3d({overlay.rotate_handle.x}px, {overlay.rotate_handle.y}px, 0) translate(-50%, -50%)"
-      ></div>
+      >
+        <RotateCw class="size-3.5" strokeWidth={2} />
+      </div>
     {/if}
   {/if}
 
@@ -95,6 +77,18 @@
       style:top="{ct.y}px"
       style:width="{ct.width}px"
       style:height="{ct.height}px"
+    ></div>
+  {/if}
+
+  {#if overlay.creating_card}
+    {@const cc = overlay.creating_card}
+    <div
+      data-creating-card-box
+      class="absolute top-0 left-0 rounded-[10px] border border-dashed border-foreground/60 bg-surface/65 shadow-xs"
+      style:left="{cc.x}px"
+      style:top="{cc.y}px"
+      style:width="{cc.width}px"
+      style:height="{cc.height}px"
     ></div>
   {/if}
 

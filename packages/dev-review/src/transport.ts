@@ -25,6 +25,14 @@ export interface ReviewImageInput {
   bytes: Uint8Array;
   ext: string;
   caption?: string | undefined;
+  /** Optional clip length in milliseconds for short area video attachments. */
+  durationMs?: number | undefined;
+}
+
+export interface ReviewVideoSource {
+  stream: MediaStream;
+  /** When false, the stream is shared/cached by the host and must not be stopped by the recorder. */
+  owned?: boolean | undefined;
 }
 
 export interface ReviewPinInput {
@@ -39,6 +47,7 @@ export interface ReviewPinInput {
   selector?: string | undefined;
   text?: string | undefined;
   image?: ReviewImageInput | undefined;
+  images?: readonly ReviewImageInput[] | undefined;
 }
 
 export interface ReviewSnapshot {
@@ -66,13 +75,17 @@ export interface ReviewTransport {
     meta?: { app?: string | undefined; branch?: string | undefined },
   ): Promise<CopyEntry | null>;
   captureScreenshot?(rect?: ReviewCaptureRect): Promise<ReviewImageInput | null>;
+  acquireVideoStream?(): Promise<ReviewVideoSource | null>;
   openTracker?(issueId?: string): void;
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
-  let binary = "";
-  for (const b of bytes) binary += String.fromCharCode(b);
-  return btoa(binary);
+  const CHUNK = 0x8000;
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    parts.push(String.fromCharCode(...bytes.subarray(i, i + CHUNK)));
+  }
+  return btoa(parts.join(""));
 }
 
 /** Keep Tab / Shift+Tab cycling inside a popover or dialog container. */
@@ -90,19 +103,26 @@ export function cycleContainerTab(e: KeyboardEvent, container: HTMLElement | nul
   nodes[next]?.focus();
 }
 
-/** Extract the first pasted image file from a ClipboardEvent, if any. */
-export async function readPastedImage(event: ClipboardEvent): Promise<ReviewImageInput | null> {
+/** Extract all pasted image files from a ClipboardEvent, in order. */
+export async function readPastedImages(event: ClipboardEvent): Promise<ReviewImageInput[]> {
   const items = event.clipboardData?.items;
-  if (!items) return null;
+  if (!items) return [];
+  const out: ReviewImageInput[] = [];
   for (const item of items) {
     if (!item.type.startsWith("image/")) continue;
     const file = item.getAsFile();
     if (!file) continue;
     const rawExt = item.type.slice("image/".length).toLowerCase().replace("jpeg", "jpg").replace("svg+xml", "svg");
     const ext = /^[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : "png";
-    return { bytes: new Uint8Array(await file.arrayBuffer()), ext };
+    out.push({ bytes: new Uint8Array(await file.arrayBuffer()), ext });
   }
-  return null;
+  return out;
+}
+
+/** Extract the first pasted image file from a ClipboardEvent, if any. */
+export async function readPastedImage(event: ClipboardEvent): Promise<ReviewImageInput | null> {
+  const images = await readPastedImages(event);
+  return images[0] ?? null;
 }
 
 const nonEmptyString = (v: unknown): string | undefined => (typeof v === "string" && v.length > 0 ? v : undefined);
@@ -130,19 +150,23 @@ async function httpLoad(feedbackEndpoint: string): Promise<ReviewSnapshot> {
   };
 }
 
+function serializePinImage(img: ReviewImageInput): { base64: string; ext: string; caption?: string } {
+  return {
+    base64: bytesToBase64(img.bytes),
+    ext: img.ext,
+    ...(img.caption ? { caption: img.caption } : {}),
+  };
+}
+
 async function httpCreatePin(feedbackEndpoint: string, input: ReviewPinInput): Promise<FeedbackPin | null> {
   if (!feedbackEndpoint) return null;
-  const image = input.image
-    ? {
-        base64: bytesToBase64(input.image.bytes),
-        ext: input.image.ext,
-        ...(input.image.caption ? { caption: input.image.caption } : {}),
-      }
-    : undefined;
+  const { image, images, ...rest } = input;
+  const rawImages = images && images.length > 0 ? images : image ? [image] : [];
+  const serialized = rawImages.map(serializePinImage);
   const res = await fetch(feedbackEndpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ ...input, ...(image ? { image } : {}) }),
+    body: JSON.stringify({ ...rest, ...(serialized.length > 0 ? { images: serialized } : {}) }),
   });
   if (!res.ok) return null;
   const data = (await res.json()) as { pin?: FeedbackPin };

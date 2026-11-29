@@ -45,6 +45,9 @@ interface RegionActions {
     | "pickMachine";
   readonly issues:
     | "openIssue"
+    | "toggleSection"
+    | "restartBuild"
+    | "backToList"
     | "spawnIssue"
     | "approveIssue"
     | "rejectIssue"
@@ -57,7 +60,10 @@ interface RegionActions {
     | "filterIssues"
     | "tabNext"
     | "tabPrev"
-    | "dismissIssue";
+    | "appNext"
+    | "appPrev"
+    | "dismissIssue"
+    | "undoIssue";
 }
 
 export type RegionAction = RegionActions[Region];
@@ -137,6 +143,9 @@ export const BINDINGS: readonly Binding[] = [
   ...bind("e", "pickMachine", ["form"]),
 
   ...bind("<CR> l", "openIssue", ["issues"]),
+  ...bind("o <Space> za", "toggleSection", ["issues"]),
+  ...bind("R", "restartBuild", ["issues"]),
+  ...bind("h", "backToList", ["issues"]),
   ...bind("s", "spawnIssue", ["issues"]),
   ...bind("a", "approveIssue", ["issues"]),
   ...bind("r", "rejectIssue", ["issues"]),
@@ -149,7 +158,10 @@ export const BINDINGS: readonly Binding[] = [
   ...bind("f /", "filterIssues", ["issues"]),
   ...bind("]", "tabNext", ["issues"]),
   ...bind("[", "tabPrev", ["issues"]),
+  ...bind("}", "appNext", ["issues"]),
+  ...bind("{", "appPrev", ["issues"]),
   ...bind("dd", "dismissIssue", ["issues"]),
+  ...bind("u", "undoIssue", ["issues"]),
 ];
 
 /** Extra global bindings active only when embedded inside a host app (when `onExit` is registered). */

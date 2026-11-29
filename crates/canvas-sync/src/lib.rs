@@ -13,6 +13,7 @@ use canvas_schema::{AtomicPatch, BoardId, ConnectorEndpoint, Node, NodeId, NodeK
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub use canvas_schema::ClientKind;
 pub use client::{PendingOp, SyncClient};
 pub use crdt::{LoroTextCrdt, PlainTextCrdt, TextCrdt, Utf16Splice};
 pub use server::{CommittedOp, PushOutcome, SyncServerState};

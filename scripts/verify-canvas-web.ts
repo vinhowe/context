@@ -127,22 +127,12 @@ async function verifyLivePreviewAndOverlap(cdp: CdpSession): Promise<{
   report: OverlapReport;
 }> {
   const clicked = await cdp.evalJson<boolean>(
-    `(() => { const b = [...document.querySelectorAll("button")].find((x) => x.textContent?.includes("New Card")); b?.click(); return Boolean(b); })()`,
+    `(() => { const b = document.querySelector('[data-tool-button="card"]'); b?.click(); return Boolean(b); })()`,
   );
-  if (!clicked) throw new Error("New Card button not found");
-  await waitForSelector(cdp, "[data-card-id], [data-card-editor]");
-  if (await cdp.evalJson<boolean>(`Boolean(document.querySelector("[data-card-editor]"))`)) {
-    await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" });
-    await waitForSelector(cdp, "[data-card-id]");
-  }
-  await delay(200);
-
-  const center = await cdp.evalJson<{ x: number; y: number }>(
-    `(() => { const r = document.querySelector("[data-card-id]").getBoundingClientRect(); return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5 }; })()`,
-  );
-  await cdp.evalJson(
-    `document.querySelector("canvas").dispatchEvent(new MouseEvent("dblclick", { bubbles: true, clientX: ${center.x}, clientY: ${center.y} }))`,
-  );
+  if (!clicked) throw new Error("Card tool button not found");
+  await delay(100);
+  await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 480, y: 320, button: "left", clickCount: 1 });
+  await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 480, y: 320, button: "left", clickCount: 1 });
   await waitForSelector(cdp, "[data-card-editor] .cm-content");
 
   await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "a", code: "KeyA", modifiers: 2 });
@@ -225,7 +215,7 @@ async function verifySelectAndLooseText(cdp: CdpSession): Promise<{ handles: num
   });
   await waitForSelector(cdp, "[data-selection-box]");
   const handles = await cdp.evalJson<number>(`document.querySelectorAll("[data-selection-handle]").length`);
-  if (handles !== 8) throw new Error(`Expected 8 resize handles, got ${handles}`);
+  if (handles !== 4) throw new Error(`Expected 4 corner resize handles, got ${handles}`);
 
   await waitForSelector(cdp, '[data-selection-bar] [data-selection-action="delete"]');
 

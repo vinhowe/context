@@ -1,7 +1,7 @@
 use crate::CanvasEngine;
 use crate::connector::{connector_bounds, connector_midpoint, route_connector};
 use crate::geometry::{
-    effective_node_bounds, hit_test_leaf_node, rotated_rect_aabb, section_header_rect,
+    effective_card_size, effective_node_bounds, hit_test_leaf_node, rotated_rect_aabb,
     selectable_unit_for, world_to_node_local,
 };
 use crate::state::ToolState;
@@ -143,29 +143,34 @@ pub fn begin_editing_node(engine: &mut CanvasEngine, node_id: &NodeId) -> Option
     active_edit_session(engine)
 }
 
-/// Exit editing cleanly; auto-deletes empty `CardChrome::Loose` nodes (Figma polish).
+/// Exit editing cleanly; auto-deletes empty `CardChrome::Loose` nodes (Figma polish)
+/// and ensures persisted bounds match the final layout tightly.
 pub fn end_editing(engine: &mut CanvasEngine) {
     let ToolState::EditingText { node_id, .. } = &engine.tool else {
         return;
     };
     let node_id = node_id.clone();
     engine.tool = ToolState::Idle;
-    let is_empty_loose = engine
+    let info = engine
         .sync
         .view_doc
         .nodes
         .get(&node_id)
         .and_then(card_text_and_style)
-        .is_some_and(|(key, style)| {
-            style.chrome == CardChrome::Loose && engine.sync.text.get_text(key).trim().is_empty()
-        });
-    if is_empty_loose {
-        let _ = engine.sync.queue_local_patch(canvas_schema::AtomicPatch {
-            ops: vec![canvas_schema::NodeOp::Remove(node_id.clone())],
-            inverse: Vec::new(),
-            agent_turn: None,
-        });
-        engine.selection.remove(&node_id);
+        .map(|(key, style)| (key.to_owned(), style));
+    if let Some((text_key, style)) = info
+        && style.chrome == CardChrome::Loose
+    {
+        if engine.sync.text.get_text(&text_key).trim().is_empty() {
+            let _ = engine.sync.queue_local_patch(canvas_schema::AtomicPatch {
+                ops: vec![canvas_schema::NodeOp::Remove(node_id.clone())],
+                inverse: Vec::new(),
+                agent_turn: None,
+            });
+            engine.selection.remove(&node_id);
+        } else {
+            fit_card_bounds_to_layout(engine, &node_id, &text_key);
+        }
     }
 }
 
@@ -242,6 +247,7 @@ pub fn visible_rendered_cards(engine: &CanvasEngine, viewport: Vec2) -> Vec<Rend
         (viewport.x / z).max(0.0),
         (viewport.y / z).max(0.0),
     );
+    let scene = engine.effective_scene();
     let editing_id = match &engine.tool {
         ToolState::EditingText { node_id, .. } => Some(node_id),
         _ => None,
@@ -259,20 +265,13 @@ pub fn visible_rendered_cards(engine: &CanvasEngine, viewport: Vec2) -> Vec<Rend
         .into_iter()
         .filter_map(|node| {
             let (text_key, style) = card_text_and_style(node)?;
+            let raw_bounds = scene.node_bounds_raw(node);
+            let rot = scene.node_rotation(node);
             let text = engine.sync.text.get_text(text_key);
-            let layout = layout_card_styled(&text, node.bounds.width, &style);
-            let world_w = if style.sizing == TextSizing::Fixed {
-                node.bounds.width
-            } else {
-                node.bounds.width.max(layout.size_width)
-            };
-            let world_h = if style.sizing == TextSizing::Fixed {
-                node.bounds.height
-            } else {
-                node.bounds.height.max(layout.size_height)
-            };
-            let eff_bounds = Rect::new(node.bounds.x, node.bounds.y, world_w, world_h);
-            if !rotated_rect_aabb(eff_bounds, node.rotation_rad).intersects(view_world) {
+            let layout = layout_card_styled(&text, raw_bounds.width, &style);
+            let (world_w, world_h) = effective_card_size(raw_bounds, style, &layout);
+            let eff_bounds = Rect::new(raw_bounds.x, raw_bounds.y, world_w, world_h);
+            if !rotated_rect_aabb(eff_bounds, rot).intersects(view_world) {
                 return None;
             }
             let top_left = engine
@@ -284,7 +283,7 @@ pub fn visible_rendered_cards(engine: &CanvasEngine, viewport: Vec2) -> Vec<Rend
                 screen_y: top_left.y,
                 screen_width: world_w * z,
                 screen_height: world_h * z,
-                rotation_rad: node.rotation_rad,
+                rotation_rad: rot,
                 zoom: z,
                 is_editing: editing_id == Some(&node.id),
                 style,
@@ -304,6 +303,7 @@ pub fn visible_sections(engine: &CanvasEngine, viewport: Vec2) -> Vec<VisibleSec
         (viewport.x / z).max(0.0),
         (viewport.y / z).max(0.0),
     );
+    let scene = engine.effective_scene();
     let mut sections: Vec<&Node> = engine
         .sync
         .view_doc
@@ -319,13 +319,12 @@ pub fn visible_sections(engine: &CanvasEngine, viewport: Vec2) -> Vec<VisibleSec
             let NodeKind::Section { title, fill } = &node.kind else {
                 return None;
             };
-            let hdr = section_header_rect(node);
-            if !node.bounds.intersects(view_world) && !hdr.intersects(view_world) {
+            let bounds = scene.node_bounds_raw(node);
+            let hdr = scene.section_header_rect(node);
+            if !bounds.intersects(view_world) && !hdr.intersects(view_world) {
                 return None;
             }
-            let tl = engine
-                .camera
-                .world_to_screen(Vec2::new(node.bounds.x, node.bounds.y));
+            let tl = engine.camera.world_to_screen(Vec2::new(bounds.x, bounds.y));
             let htl = engine.camera.world_to_screen(Vec2::new(hdr.x, hdr.y));
             Some(VisibleSection {
                 node_id: node.id.0.clone(),
@@ -337,8 +336,8 @@ pub fn visible_sections(engine: &CanvasEngine, viewport: Vec2) -> Vec<VisibleSec
                 header_height: hdr.height * z,
                 screen_x: tl.x,
                 screen_y: tl.y,
-                screen_width: node.bounds.width * z,
-                screen_height: node.bounds.height * z,
+                screen_width: bounds.width * z,
+                screen_height: bounds.height * z,
                 zoom: z,
                 is_selected: engine.selection.contains(&node.id),
             })
@@ -419,25 +418,24 @@ fn fit_card_bounds_to_layout(engine: &mut CanvasEngine, node_id: &NodeId, text_k
     }
     let text = engine.sync.text.get_text(text_key);
     let layout = layout_card_styled(&text, existing.bounds.width, &style);
-    let min_h = match style.chrome {
-        CardChrome::Card => 130.0,
-        CardChrome::Loose => 24.0,
+    let needed_h = match style.chrome {
+        CardChrome::Card => existing.bounds.height.max(layout.size_height).max(130.0),
+        CardChrome::Loose => layout.size_height,
     };
-    let needed_h = layout.size_height.max(min_h);
     let needed_w = if style.sizing == TextSizing::AutoWidth {
-        layout.size_width.max(24.0)
+        layout.size_width
     } else {
         existing.bounds.width.max(layout.size_width)
     };
     let dw = needed_w - existing.bounds.width;
     let dh = needed_h - existing.bounds.height;
-    if dw.abs() < 2.0 && dh.abs() < 3.0 {
+    if dw.abs() < 0.25 && dh.abs() < 0.25 {
         return;
     }
     let mut resized = existing.clone();
     resized.bounds.width = needed_w;
     resized.bounds.height = needed_h;
-    if style.sizing == TextSizing::AutoWidth && dw.abs() >= 2.0 {
+    if style.sizing == TextSizing::AutoWidth && dw.abs() >= 0.25 {
         match style.align {
             TextAlign::Left => {}
             TextAlign::Center => resized.bounds.x -= dw * 0.5,

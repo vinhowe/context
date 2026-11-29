@@ -73,7 +73,7 @@ export const TIER4_SCENARIOS_B: TestCase[] = [
           await openPalette(cdp, query);
           await waitForCondition(async () => {
             const opts = await cdp.evalJson<string>(
-              `[...document.querySelectorAll('[role="option"]')].map((e) => e.textContent ?? "").join(" | ")`,
+              `[...document.querySelectorAll('[data-palette-item]')].map((e) => e.textContent ?? "").join(" | ")`,
             );
             return opts.includes(query) || opts.includes(`StressBoard-${idx}`);
           }, `Palette surfaced ${query}`);

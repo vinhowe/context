@@ -6,12 +6,10 @@
     Group,
     Minus,
     Plus,
-    Square,
     TextAlignCenter,
     TextAlignEnd,
     TextAlignStart,
     Trash,
-    Type,
     Ungroup,
   } from "@lucide/svelte";
   import type { SelectionStyleActions } from "#lib/canvas-actions";
@@ -22,7 +20,10 @@
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import Separator from "#lib/components/ui/separator/Separator.svelte";
   import { fontClassForVoice } from "#lib/live-preview-theme";
-  import type { CardStyle, ConnectorStyleView, InkStyleView, SectionStyleView, TextFont } from "#lib/wasm/bridge";
+  import { capCenteredBaselinePx, FONT_VOICE_OPTIONS, formatMixedNumber, sameOklchSwatch } from "#lib/selection-style";
+  import type { ConnectorStyleView, InkStyleView, SectionStyleView, TextStyleView } from "#lib/wasm/bridge";
+
+  const VOICE_PILL_BASELINE_PX = capCenteredBaselinePx(28, 12);
 
   interface Props {
     hasSelection: boolean;
@@ -30,7 +31,7 @@
     isEditing: boolean;
     canGroup: boolean;
     canUngroup: boolean;
-    textStyle: CardStyle | null;
+    textStyle: TextStyleView | null;
     inkStyle: InkStyleView | null;
     sectionStyle: SectionStyleView | null;
     connectorStyle: ConnectorStyleView | null;
@@ -41,18 +42,6 @@
   }
 
   const p: Props = $props();
-
-  const FONTS: { id: TextFont; label: string }[] = [
-    { id: "serif", label: "Serif" },
-    { id: "sans", label: "Sans" },
-    { id: "rounded", label: "Allo" },
-    { id: "sketch", label: "Comic" },
-    { id: "mono", label: "Mono" },
-  ];
-
-  function sameColor(a: OklchColor, b: OklchColor): boolean {
-    return Math.abs(a.l - b.l) < 0.03 && Math.abs(a.c - b.c) < 0.03 && Math.abs(a.h - b.h) < 5;
-  }
 
   function preventFocusLoss(e: MouseEvent): void {
     e.preventDefault();
@@ -68,82 +57,65 @@
 >
   <FloatingBar class="max-w-full flex-wrap justify-center">
     {#if p.textStyle}
-      <div class="flex items-center gap-0.5">
-        {#each FONTS as f (f.id)}
-          <Button
-            data-font-choice={f.id}
-            variant={p.textStyle.font === f.id ? "default" : "ghost"}
-            aria-pressed={p.textStyle.font === f.id}
-            class="px-2 text-xs {fontClassForVoice(f.id)}"
-            onclick={() => p.styleActions.setFont(f.id)}
-          >
-            {f.label}
-          </Button>
-        {/each}
-      </div>
+      {#each FONT_VOICE_OPTIONS as f (f.id)}
+        <Button
+          data-font-choice={f.id}
+          variant={p.textStyle.font === f.id ? "default" : "ghost"}
+          aria-pressed={p.textStyle.font === f.id}
+          class="px-2 text-xs font-sans"
+          onclick={() => p.styleActions.setFont(f.id)}
+        >
+          <span class="inline-flex h-7 items-baseline">
+            <span aria-hidden="true" class="w-0 shrink-0" style:height="{VOICE_PILL_BASELINE_PX}px"></span>
+            <span class="leading-none {fontClassForVoice(f.id)}">{f.label}</span>
+          </span>
+        </Button>
+      {/each}
 
       <Separator class="hidden md:block" />
 
-      <div class="flex items-center gap-0.5">
-        <Button title="Smaller text" class="px-1.5" onclick={() => p.styleActions.adjustSize(-2)}>
-          <Minus class="size-3.5" />
-        </Button>
-        <span class="inline-flex h-7 min-w-8 items-center justify-center text-xs tabular-nums text-muted-foreground">
-          {Math.round(p.textStyle.base_font_size)}
-        </span>
-        <Button title="Larger text" class="px-1.5" onclick={() => p.styleActions.adjustSize(2)}>
-          <Plus class="size-3.5" />
-        </Button>
-      </div>
-
-      <Separator class="hidden md:block" />
-
-      <div class="flex items-center gap-0.5">
-        <Button
-          variant={p.textStyle.align === "left" ? "default" : "ghost"}
-          aria-pressed={p.textStyle.align === "left"}
-          title="Align left"
-          class="px-1.5"
-          onclick={() => p.styleActions.setAlign("left")}
-        >
-          <TextAlignStart class="size-3.5" />
-        </Button>
-        <Button
-          variant={p.textStyle.align === "center" ? "default" : "ghost"}
-          aria-pressed={p.textStyle.align === "center"}
-          title="Align center"
-          class="px-1.5"
-          onclick={() => p.styleActions.setAlign("center")}
-        >
-          <TextAlignCenter class="size-3.5" />
-        </Button>
-        <Button
-          variant={p.textStyle.align === "right" ? "default" : "ghost"}
-          aria-pressed={p.textStyle.align === "right"}
-          title="Align right"
-          class="px-1.5"
-          onclick={() => p.styleActions.setAlign("right")}
-        >
-          <TextAlignEnd class="size-3.5" />
-        </Button>
-      </div>
+      <Button title="Smaller text" class="px-1.5" onclick={() => p.styleActions.adjustSize(-2)}>
+        <Minus class="size-3.5" />
+      </Button>
+      <span
+        data-font-size-value
+        data-mixed={p.textStyle.base_font_size === null ? "" : undefined}
+        class="ui-trim inline-flex h-7 min-w-8 items-center justify-center px-1 text-xs tabular-nums text-muted-foreground"
+      >
+        <span>{formatMixedNumber(p.textStyle.base_font_size)}</span>
+      </span>
+      <Button title="Larger text" class="px-1.5" onclick={() => p.styleActions.adjustSize(2)}>
+        <Plus class="size-3.5" />
+      </Button>
 
       <Separator class="hidden md:block" />
 
       <Button
-        data-toggle-chrome
-        variant="ghost"
-        title={p.textStyle.chrome === "loose" ? "Wrap in Card" : "Convert to Loose Text"}
-        class="gap-1.5 px-2 text-xs"
-        onclick={p.styleActions.toggleChrome}
+        variant={p.textStyle.align === "left" ? "default" : "ghost"}
+        aria-pressed={p.textStyle.align === "left"}
+        title="Align left"
+        class="px-1.5"
+        onclick={() => p.styleActions.setAlign("left")}
       >
-        {#if p.textStyle.chrome === "loose"}
-          <Square class="size-3.5" />
-          <span>Card</span>
-        {:else}
-          <Type class="size-3.5" />
-          <span>Loose</span>
-        {/if}
+        <TextAlignStart class="size-3.5" />
+      </Button>
+      <Button
+        variant={p.textStyle.align === "center" ? "default" : "ghost"}
+        aria-pressed={p.textStyle.align === "center"}
+        title="Align center"
+        class="px-1.5"
+        onclick={() => p.styleActions.setAlign("center")}
+      >
+        <TextAlignCenter class="size-3.5" />
+      </Button>
+      <Button
+        variant={p.textStyle.align === "right" ? "default" : "ghost"}
+        aria-pressed={p.textStyle.align === "right"}
+        title="Align right"
+        class="px-1.5"
+        onclick={() => p.styleActions.setAlign("right")}
+      >
+        <TextAlignEnd class="size-3.5" />
       </Button>
     {/if}
 
@@ -153,29 +125,33 @@
       {/if}
       <div class="flex items-center gap-1 px-1" data-ink-inspector>
         {#each p.colorPresets as swatch, idx (idx)}
+          {@const active = sameOklchSwatch(swatch, p.inkStyle.color)}
           <button
             type="button"
+            aria-pressed={active}
             title="Recolor selected ink"
             class="size-5 rounded-full border transition-transform hover:scale-110"
-            class:ring-2={sameColor(swatch, p.inkStyle.color)}
-            class:ring-foreground={sameColor(swatch, p.inkStyle.color)}
-            class:ring-offset-1={sameColor(swatch, p.inkStyle.color)}
+            class:ring-2={active}
+            class:ring-foreground={active}
+            class:ring-offset-1={active}
             style:background-color={oklchToCss(swatch)}
             onclick={() => p.styleActions.setInkColor(swatch.l, swatch.c, swatch.h)}
           ></button>
         {/each}
       </div>
-      <div class="flex items-center gap-0.5">
-        <Button title="Thinner stroke" class="px-1.5" onclick={() => p.styleActions.adjustInkWidth(-1)}>
-          <Minus class="size-3.5" />
-        </Button>
-        <span class="inline-flex h-7 min-w-7 items-center justify-center text-xs tabular-nums text-muted-foreground">
-          {Math.round(p.inkStyle.base_width)}
-        </span>
-        <Button title="Thicker stroke" class="px-1.5" onclick={() => p.styleActions.adjustInkWidth(1)}>
-          <Plus class="size-3.5" />
-        </Button>
-      </div>
+      <Button title="Thinner stroke" class="px-1.5" onclick={() => p.styleActions.adjustInkWidth(-1)}>
+        <Minus class="size-3.5" />
+      </Button>
+      <span
+        data-ink-width-value
+        data-mixed={p.inkStyle.base_width === null ? "" : undefined}
+        class="ui-trim inline-flex h-7 min-w-7 items-center justify-center px-1 text-xs tabular-nums text-muted-foreground"
+      >
+        <span>{formatMixedNumber(p.inkStyle.base_width)}</span>
+      </span>
+      <Button title="Thicker stroke" class="px-1.5" onclick={() => p.styleActions.adjustInkWidth(1)}>
+        <Plus class="size-3.5" />
+      </Button>
     {/if}
 
     <SelectionStyleSwatches
@@ -186,7 +162,7 @@
       onSetSectionFill={p.styleActions.setSectionFill}
       onSetConnectorColor={p.styleActions.setConnectorColor}
       onAdjustConnectorWidth={p.styleActions.adjustConnectorWidth}
-      onCycleConnectorCaps={p.styleActions.cycleConnectorCaps}
+      onSetConnectorCaps={p.styleActions.setConnectorCaps}
       onEditConnectorLabel={p.onEditConnectorLabel}
     />
 

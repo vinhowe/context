@@ -5,6 +5,8 @@
   import { Copy } from "@context/dev-review";
   import { copyPlain } from "./copy";
   import { QUIET_DAYS } from "./recency";
+  import { bulletMark } from "./rowmark";
+  import { rowTint } from "./stance";
   import { tally } from "./tally";
   import Bullet from "./Bullet.svelte";
 
@@ -32,11 +34,7 @@
 <div
   data-entry="quiet"
   data-selected={selected || undefined}
-  class="relative rounded-sm py-0.5 pr-1.5 pl-0.5 text-muted-foreground {selected
-    ? focused
-      ? 'bg-muted'
-      : 'bg-muted/50'
-    : ''}"
+  class="relative rounded-sm py-0.5 pr-1.5 pl-0.5 text-muted-foreground {rowTint(undefined, selected, focused)}"
 >
   <button
     class="flex w-full items-center gap-1 text-left hover:text-foreground"
@@ -49,7 +47,7 @@
       ontoggle();
     }}
   >
-    <Bullet folded={!expanded} mark={selected ? (focused ? "focused" : "selected") : undefined} />
+    <Bullet folded={!expanded} mark={bulletMark(selected, focused)} />
     {#if words === "closed"}
       <Copy id="sidebar.quiet.closed" params={{ count }} />
     {:else if words}

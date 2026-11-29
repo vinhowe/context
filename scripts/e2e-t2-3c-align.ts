@@ -24,7 +24,7 @@ export const TIER2_3C_ALIGN: TestCase[] = [
         await selectBoxCenter(cdp, c1);
         await openPalette(cdp, "Align Left");
         const disabled = await cdp.evalJson<string | null>(
-          `document.querySelector('[role="option"][aria-selected="true"]')?.getAttribute("aria-disabled") ?? null`,
+          `document.querySelector('[data-palette-item][data-palette-highlighted="true"]')?.getAttribute("aria-disabled") ?? null`,
         );
         assertEqual(disabled, "true", "Align Left must be disabled for 1 node");
         await pressKey(cdp, "Escape", "Escape");
@@ -55,7 +55,7 @@ export const TIER2_3C_ALIGN: TestCase[] = [
         await selectBoxCenter(cdp, boxes[1], CDP_MOD.SHIFT);
         await openPalette(cdp, "Distribute");
         const disabled = await cdp.evalJson<string | null>(
-          `document.querySelector('[role="option"][aria-selected="true"]')?.getAttribute("aria-disabled") ?? null`,
+          `document.querySelector('[data-palette-item][data-palette-highlighted="true"]')?.getAttribute("aria-disabled") ?? null`,
         );
         assertEqual(disabled, "true", "Distribute must be disabled for 2 nodes");
         await pressKey(cdp, "Escape", "Escape");
@@ -128,7 +128,8 @@ export const TIER2_3C_ALIGN: TestCase[] = [
         await cdp.evalJson(`document.querySelector('[data-selection-action="align_left"]')?.click()`);
         await delay(100);
         await clickAt(cdp, 40, 140);
-        await selectBoxCenter(cdp, (await queryBoxes(cdp, "[data-card-id]"))[0] ?? c1);
+        const firstCard = (await queryBoxes(cdp, "[data-card-id]"))[0] ?? c1;
+        await clickAt(cdp, firstCard.left + 40, firstCard.top + 20);
         await waitForSelector(cdp, '[data-selection-action="ungroup"]');
         assertNoBrowserErrors(cdp);
       } finally {

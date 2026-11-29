@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
-  import { FileSearch, Layers, Search } from "@lucide/svelte";
+  import { Check, FileSearch, Layers, Minus, Search } from "@lucide/svelte";
   import { tick } from "svelte";
   import { type BoardSearchHit, type BoardSummary, searchWorkspace } from "#lib/boards-api";
   import Kbd from "#lib/components/ui/kbd/Kbd.svelte";
@@ -147,10 +147,10 @@
           placeholder={placeholderCopy.text}
           class="h-full w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
         />
-        <Kbd>Esc</Kbd>
+        <Kbd><span>Esc</span></Kbd>
       </div>
 
-      <div class="max-h-72 overflow-y-auto pt-1" role="listbox">
+      <div class="max-h-72 overflow-y-auto pt-1" role="menu">
         {#if items.length === 0}
           <div class="px-3 py-6 text-center text-xs text-muted-foreground">
             <Copy id={searching ? "search.searching" : isGuest ? "palette.empty" : "search.empty"} />
@@ -159,11 +159,20 @@
           {#each items as item, idx (item.key)}
             {@const highlighted = idx === selectedIndex}
             {@const disabled = item.kind === "action" && !item.action.enabled}
+            {@const check = item.kind === "action" ? (item.action.check ?? null) : null}
+            {@const role =
+              check?.kind === "checkbox" ? "menuitemcheckbox" : check?.kind === "radio" ? "menuitemradio" : "menuitem"}
+            {@const checkMixed = Boolean(check?.mixed)}
             <button
               type="button"
-              role="option"
-              aria-selected={highlighted}
+              {role}
+              aria-checked={check ? (checkMixed ? "mixed" : check.checked) : undefined}
               aria-disabled={disabled}
+              data-palette-item=""
+              data-palette-highlighted={highlighted ? "true" : undefined}
+              data-palette-action={item.kind === "action" ? item.action.id : undefined}
+              data-check-kind={check?.kind}
+              data-checked={check ? (checkMixed ? "mixed" : String(check.checked)) : undefined}
               class="flex min-h-8 w-full items-center justify-between gap-2 rounded-md px-2.5 py-1 text-left text-xs transition-colors {highlighted
                 ? 'bg-muted text-foreground'
                 : 'text-foreground/90 hover:bg-muted/60'} {disabled
@@ -175,6 +184,30 @@
             >
               {#if item.kind === "action"}
                 <span class="flex min-w-0 items-center gap-2 truncate">
+                  {#if check?.kind === "checkbox"}
+                    <span
+                      aria-hidden="true"
+                      data-palette-checkbox={checkMixed ? "mixed" : check.checked ? "checked" : "unchecked"}
+                      class="flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border transition-colors {check.checked ||
+                      checkMixed
+                        ? 'border-foreground bg-foreground text-background'
+                        : 'border-foreground/30 bg-transparent'}"
+                    >
+                      {#if checkMixed}
+                        <Minus class="size-2.5" strokeWidth={2.75} />
+                      {:else if check.checked}
+                        <Check class="size-2.5" strokeWidth={2.75} />
+                      {/if}
+                    </span>
+                  {:else if check?.kind === "radio" && check.checked}
+                    <span
+                      aria-hidden="true"
+                      data-palette-radio-check="active"
+                      class="flex shrink-0 items-center justify-center text-foreground"
+                    >
+                      <Check class="size-3.5" strokeWidth={2.25} />
+                    </span>
+                  {/if}
                   <span class="truncate font-medium"><Copy id={item.action.copy_id} /></span>
                   {#if !item.action.enabled && item.action.disabled_reason_copy_id}
                     <span class="truncate text-[11px] text-muted-foreground">
@@ -183,7 +216,7 @@
                   {/if}
                 </span>
                 <span class="flex shrink-0 items-center gap-2">
-                  <span class="text-[11px] text-muted-foreground">{item.action.category}</span>
+                  <span class="ui-trim text-[11px] text-muted-foreground">{item.action.category}</span>
                   {#if item.action.shortcut}
                     <ShortcutHint shortcut={item.action.shortcut} />
                   {/if}

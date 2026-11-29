@@ -23,7 +23,7 @@ export const TIER1_CMD_PALETTE: TestCase[] = [
       try {
         await openPalette(cdp);
         const hasFocus = await cdp.evalJson<boolean>(
-          `document.activeElement?.tagName === "INPUT" && Boolean(document.querySelector('[role="dialog"][aria-label="Command Palette"] [role="listbox"]'))`,
+          `document.activeElement?.tagName === "INPUT" && Boolean(document.querySelector('[role="dialog"][aria-label="Command Palette"] [role="menu"]'))`,
         );
         assertOk(hasFocus, "Command Palette input not focused or listbox missing");
         await pressKey(cdp, "Escape", "Escape");
@@ -48,12 +48,12 @@ export const TIER1_CMD_PALETTE: TestCase[] = [
           async () =>
             (
               await cdp.evalJson<string>(
-                `document.querySelector('[role="dialog"][aria-label="Command Palette"] [role="option"][aria-selected="true"]')?.textContent ?? ""`,
+                `document.querySelector('[role="dialog"][aria-label="Command Palette"] [data-palette-item][data-palette-highlighted="true"]')?.textContent ?? ""`,
               )
             )
               .toLowerCase()
-              .includes("toggle vim mode"),
-          "Toggle Vim Mode selected in Command Palette",
+              .includes("vim mode"),
+          "Vim Mode selected in Command Palette",
         );
         await pressKey(cdp, "Enter", "Enter");
         await waitForCondition(
@@ -125,7 +125,7 @@ export const TIER1_CMD_PALETTE: TestCase[] = [
         await openPalette(cdp, "NebulaSearchBeacon");
         await waitForCondition(async () => {
           const options = await cdp.evalJson<string>(
-            `[...document.querySelectorAll('[role="option"]')].map((e) => e.textContent ?? "").join(" | ")`,
+            `[...document.querySelectorAll('[data-palette-item]')].map((e) => e.textContent ?? "").join(" | ")`,
           );
           return options.includes("NebulaSearchBeacon") || options.includes("FtsBoard");
         }, "FTS5 option NebulaSearchBeacon/FtsBoard appeared in Command Palette");
@@ -151,7 +151,7 @@ export const TIER1_CMD_PALETTE: TestCase[] = [
         await pressKey(cdp, "ArrowDown", "ArrowDown");
         await pressKey(cdp, "j", "KeyJ", CDP_MOD.NONE);
         const selected = await cdp.evalJson<number>(
-          `document.querySelectorAll('[role="option"][aria-selected="true"]').length`,
+          `document.querySelectorAll('[data-palette-item][data-palette-highlighted="true"]').length`,
         );
         assertEqual(selected, 1, "Expected exactly 1 selected option");
         await pressKey(cdp, "Escape", "Escape");

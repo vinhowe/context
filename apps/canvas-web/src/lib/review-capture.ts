@@ -3,6 +3,7 @@ import {
   type ReviewCaptureRect,
   type ReviewImageInput,
   type ReviewTransport,
+  type ReviewVideoSource,
 } from "@context/dev-review";
 
 interface CachedTabStream {
@@ -19,7 +20,7 @@ function clearCachedCapture(): void {
   cachedCapture = null;
 }
 
-async function ensureTabStream(): Promise<CachedTabStream | null> {
+async function requestTabStream(): Promise<CachedTabStream | null> {
   const existing = cachedCapture;
   if (existing?.stream.getVideoTracks().some((t) => t.readyState === "live")) {
     return existing;
@@ -27,30 +28,47 @@ async function ensureTabStream(): Promise<CachedTabStream | null> {
   clearCachedCapture();
   const mediaDevices = navigator.mediaDevices as MediaDevices | undefined;
   if (!mediaDevices || typeof mediaDevices.getDisplayMedia !== "function") return null;
+  const opts = {
+    video: { displaySurface: "browser" },
+    audio: false,
+    preferCurrentTab: true,
+    selfBrowserSurface: "include",
+  } as DisplayMediaStreamOptions;
+  const stream = await mediaDevices.getDisplayMedia(opts);
+  const track = stream.getVideoTracks()[0];
+  if (!track) {
+    for (const t of stream.getTracks()) t.stop();
+    return null;
+  }
+  track.addEventListener("ended", clearCachedCapture, { once: true });
+  const video = document.createElement("video");
+  video.muted = true;
+  video.playsInline = true;
+  video.srcObject = stream;
+  await video.play();
+  cachedCapture = { stream, video };
+  return cachedCapture;
+}
+
+async function ensureTabStream(): Promise<CachedTabStream | null> {
   try {
-    const opts = {
-      video: { displaySurface: "browser" },
-      audio: false,
-      preferCurrentTab: true,
-      selfBrowserSurface: "include",
-    } as DisplayMediaStreamOptions;
-    const stream = await mediaDevices.getDisplayMedia(opts);
-    const track = stream.getVideoTracks()[0];
-    if (!track) {
-      for (const t of stream.getTracks()) t.stop();
-      return null;
-    }
-    track.addEventListener("ended", clearCachedCapture, { once: true });
-    const video = document.createElement("video");
-    video.muted = true;
-    video.playsInline = true;
-    video.srcObject = stream;
-    await video.play();
-    cachedCapture = { stream, video };
-    return cachedCapture;
+    return await requestTabStream();
   } catch {
     return null;
   }
+}
+
+async function acquireCanvasVideoStream(): Promise<ReviewVideoSource | null> {
+  const mediaDevices = navigator.mediaDevices as MediaDevices | undefined;
+  if (mediaDevices && typeof mediaDevices.getDisplayMedia === "function") {
+    const live = await requestTabStream();
+    return live ? { stream: live.stream, owned: false } : null;
+  }
+  const el = document.querySelector("canvas");
+  if (el instanceof HTMLCanvasElement && el.width > 0 && el.height > 0 && typeof el.captureStream === "function") {
+    return { stream: el.captureStream(24), owned: true };
+  }
+  return null;
 }
 
 function canvasToPng(canvas: HTMLCanvasElement): Promise<ReviewImageInput | null> {
@@ -111,7 +129,7 @@ export function canvasBuildCommit(): string | undefined {
   return typeof __BUILD_COMMIT__ === "string" && __BUILD_COMMIT__.length > 0 ? __BUILD_COMMIT__ : undefined;
 }
 
-/** Report the running Canvas Web build SHA to note-hub (best-effort, fails silently if unreachable). */
+/** Report the running Canvas Web build SHA to context-hub (best-effort, fails silently if unreachable). */
 export function reportCanvasDeployment(commit: string): void {
   const clean = commit.trim();
   if (!clean) return;
@@ -128,6 +146,7 @@ export function createCanvasReviewTransport(): ReviewTransport {
   return {
     ...base,
     captureScreenshot: captureBrowserTab,
+    acquireVideoStream: acquireCanvasVideoStream,
     openTracker: openIssuesTracker,
   };
 }

@@ -1,34 +1,146 @@
 /**
  * Action helpers for `IssuesView`: issue approval/parking/dismissal and prompt submission.
  */
+import type { IssueAttachment } from "@context/issues/core";
+
 import { nav } from "../keys/nav.svelte";
+import type { IssueAppId } from "./issueApps";
 import type { IssuePromptMode, IssuePromptSubmitPayload } from "./issues-helpers";
-import { issuesStore, type CopyDecision, type Issue } from "./issues.svelte";
+import { issuesStore, type CopyDecision, type Issue, type IssueTab, type IssueThreadRef } from "./issues.svelte";
+import { applyIssueUndo, issueUndoStack } from "./issueUndo";
+import { layout } from "./layout.svelte";
+import { mruStore } from "./mru.svelte";
+import {
+  hasRestartableStaged,
+  visibleVerifyNavIds,
+  type VerifyBucketExpanded,
+  type VerifyGroups,
+} from "./verify-groups";
+
+export function isIssuesViewIdle(promptOpen: boolean): boolean {
+  return (
+    !promptOpen && !nav.picker && !nav.help && !nav.confirm && mruStore.mode === "closed" && !layout.sidebarOverlay
+  );
+}
+
+export function openIssueLinkedThread(issue: Issue | null, onOpenThread: (ref: IssueThreadRef) => void): void {
+  const latest = issue?.threads?.at(-1);
+  if (latest) onOpenThread(latest);
+  else if (issue) nav.message = "No linked thread yet — press s to spawn one";
+}
+
+export function triggerVerifyRestart(
+  verifyGroups: VerifyGroups | null,
+  appFilter: IssueAppId | null,
+  onRestartToUpdate: (() => void) | undefined,
+): void {
+  if (!verifyGroups || !onRestartToUpdate) return;
+  if (!hasRestartableStaged(verifyGroups.staged, issuesStore.verifyStatuses, appFilter)) return;
+  nav.message = "Restarting to apply staged update…";
+  onRestartToUpdate();
+}
+
+export function issuesNavIds(
+  tab: IssueTab,
+  copyRows: readonly CopyDecision[],
+  visibleRows: readonly Issue[],
+  verify: { readonly groups: VerifyGroups | null; readonly expanded: VerifyBucketExpanded },
+): string[] {
+  if (tab === "copy") return copyRows.map((c) => `copy:${c.copyId}`);
+  if (verify.groups) return visibleVerifyNavIds(verify.groups, verify.expanded);
+  return visibleRows.map((i) => i.id);
+}
+
+function pushStatusUndo(issue: Pick<Issue, "id" | "status" | "verifiedCommit">, label: string): void {
+  const verifiedCommit = issue.status === "verify" ? issue.verifiedCommit : undefined;
+  issueUndoStack.push({
+    kind: "status",
+    issueId: issue.id,
+    previousStatus: issue.status,
+    ...(verifiedCommit ? { verifiedCommit } : {}),
+    label,
+  });
+}
 
 export async function approveIssueOrCopy(issue: Issue | null, copyItem: CopyDecision | null): Promise<void> {
   if (copyItem) {
+    const previousStatus = copyItem.status;
     await issuesStore.saveCopy(copyItem.copyId, "approved");
+    if (previousStatus !== "approved") {
+      issueUndoStack.push({
+        kind: "copy",
+        copyId: copyItem.copyId,
+        previousStatus,
+        label: `approving copy ${copyItem.copyId}`,
+      });
+    }
     nav.message = `Approved copy ${copyItem.copyId}`;
     return;
   }
   if (!issue) return;
+  const previousStatus = issue.status;
   await issuesStore.setStatus(issue.id, "closed");
+  if (previousStatus !== "closed") pushStatusUndo(issue, `closing ${issue.id}`);
   nav.message = `Closed ${issue.id}`;
 }
 
 export async function parkIssue(issue: Issue | null): Promise<void> {
   if (!issue) return;
   const next = await issuesStore.toggleLater(issue.id);
-  if (next) nav.message = next === "later" ? `Parked ${issue.id} for later` : `Promoted ${issue.id} to open`;
+  if (!next) return;
+  const label = next === "later" ? `parking ${issue.id}` : `promoting ${issue.id}`;
+  pushStatusUndo(issue, label);
+  nav.message = next === "later" ? `Parked ${issue.id} for later` : `Promoted ${issue.id} to open`;
 }
 
 export function confirmDismissIssue(issue: Issue | null): void {
   if (!issue) return;
   nav.ask(`Dismiss ${issue.id} (${issue.title})? y/n`, () => {
+    const previous = issuesStore.byId.get(issue.id) ?? issue;
     void issuesStore.setStatus(issue.id, "dismissed").then(() => {
+      if (previous.status !== "dismissed") pushStatusUndo(previous, `dismissing ${issue.id}`);
       nav.message = `Dismissed ${issue.id}`;
     });
   });
+}
+
+export async function undoLastIssueAction(
+  onFocusIssue: (id: string) => void,
+  onFocusCopy: (copyId: string) => void,
+): Promise<void> {
+  const entry = issueUndoStack.pop();
+  if (!entry) {
+    nav.message = "Nothing to undo";
+    return;
+  }
+  const result = await applyIssueUndo(entry, issuesStore);
+  if (result.focusIssueId) onFocusIssue(result.focusIssueId);
+  else if (result.focusCopyId) onFocusCopy(result.focusCopyId);
+  nav.message = result.message;
+}
+
+async function applyEditPrompt(
+  mode: Extract<IssuePromptMode, { readonly kind: "edit" }>,
+  payload: Pick<IssuePromptSubmitPayload, "title" | "body" | "app">,
+): Promise<void> {
+  const current = issuesStore.byId.get(mode.issueId);
+  const previous = {
+    title: current?.title ?? mode.title,
+    body: current?.body ?? mode.body,
+    app: current?.app ?? mode.app ?? null,
+  };
+  await issuesStore.edit(mode.issueId, { title: payload.title, body: payload.body, app: payload.app });
+  issueUndoStack.push({ kind: "edit", issueId: mode.issueId, previous, label: `editing ${mode.issueId}` });
+  nav.message = `Updated ${mode.issueId}`;
+}
+
+async function applyRejectPrompt(issueId: string, note: string): Promise<void> {
+  const previous = issuesStore.byId.get(issueId);
+  const affected = await issuesStore.reject(issueId, note);
+  if (previous && previous.status !== "open") pushStatusUndo(previous, `reopening ${issueId}`);
+  const warnCount = affected.stale.length + affected.closed.length;
+  nav.message =
+    warnCount > 0 ? `Reopened ${issueId} (${String(warnCount)} downstream affected)` : `Reopened ${issueId}`;
 }
 
 async function applyExistingPrompt(
@@ -36,24 +148,33 @@ async function applyExistingPrompt(
   payload: Pick<IssuePromptSubmitPayload, "title" | "body" | "app">,
 ): Promise<void> {
   if (mode.kind === "edit") {
-    await issuesStore.edit(mode.issueId, { title: payload.title, body: payload.body, app: payload.app });
-    nav.message = `Updated ${mode.issueId}`;
+    await applyEditPrompt(mode, payload);
   } else if (mode.kind === "reject") {
-    const affected = await issuesStore.reject(mode.issueId, payload.title);
-    const warnCount = affected.stale.length + affected.closed.length;
-    nav.message =
-      warnCount > 0
-        ? `Reopened ${mode.issueId} (${String(warnCount)} downstream affected)`
-        : `Reopened ${mode.issueId}`;
+    await applyRejectPrompt(mode.issueId, payload.title);
   } else {
     await issuesStore.addNote(mode.issueId, payload.title);
     nav.message = `Added note to ${mode.issueId}`;
   }
 }
 
+async function collectSubmitAttachments(payload: IssuePromptSubmitPayload): Promise<IssueAttachment[]> {
+  const list: IssueAttachment[] = [...(payload.attachments ?? [])];
+  if (payload.image) {
+    const uploaded = await issuesStore.uploadAsset(payload.image.bytes, payload.image.ext);
+    if (uploaded) list.push(uploaded);
+  }
+  const seen = new Set<string>();
+  return list.filter((att) => {
+    const key = `${att.sha}.${att.ext}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 async function createNewIssue(
   payload: IssuePromptSubmitPayload,
-  attachment: Awaited<ReturnType<typeof issuesStore.uploadAsset>>,
+  attachments: readonly IssueAttachment[],
   onCreated: (id: string) => void,
 ): Promise<void> {
   const id = await issuesStore.create({
@@ -62,7 +183,7 @@ async function createNewIssue(
     ...(payload.app ? { app: payload.app } : {}),
     status: payload.later ? "later" : "open",
     ...(payload.blockedBy?.length ? { blockedBy: payload.blockedBy } : {}),
-    ...(attachment ? { attachments: [attachment] } : {}),
+    ...(attachments.length > 0 ? { attachments: [...attachments] } : {}),
   });
   if (!id) return;
   const blocker = payload.blockedBy?.[0];
@@ -75,11 +196,11 @@ export async function submitIssuePrompt(
   payload: IssuePromptSubmitPayload,
   onCreated: (id: string) => void,
 ): Promise<void> {
-  const attachment = payload.image ? await issuesStore.uploadAsset(payload.image.bytes, payload.image.ext) : null;
+  const attachments = await collectSubmitAttachments(payload);
   if (mode.kind === "new") {
-    await createNewIssue(payload, attachment, onCreated);
+    await createNewIssue(payload, attachments, onCreated);
     return;
   }
   await applyExistingPrompt(mode, payload);
-  if (attachment) await issuesStore.attach(mode.issueId, attachment);
+  for (const att of attachments) await issuesStore.attach(mode.issueId, att);
 }

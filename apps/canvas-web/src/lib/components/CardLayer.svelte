@@ -14,8 +14,8 @@
       return `${cls} tracking-tight text-foreground`;
     }
     if (kind === "code") return "font-mono text-foreground";
-    if (kind === "math") return "font-serif text-foreground";
     if (kind === "math_fallback") return "font-mono text-destructive";
+    if (kind === "math") return "font-prose text-foreground";
     return `${fontClassForVoice(voice)} text-foreground`;
   }
 </script>

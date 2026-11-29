@@ -9,6 +9,17 @@ struct ToolConfigBar: View {
   @State private var draftColor = Color(red: 0.42, green: 0.32, blue: 0.92)
 
   var body: some View {
+    ViewThatFits(in: .horizontal) {
+      barContent
+      ScrollView(.horizontal, showsIndicators: false) {
+        barContent
+      }
+      .fixedSize(horizontal: false, vertical: true)
+    }
+  }
+
+  @ViewBuilder
+  private var barContent: some View {
     if bridge.toolMode == .ink {
       inkConfigBar
     } else if bridge.toolMode == .eraser {
@@ -45,8 +56,7 @@ struct ToolConfigBar: View {
             bridge.addColor(draftColor)
             showAddColor = false
           } label: {
-            Text("Add Swatch")
-              .font(.body.weight(.semibold))
+            CopyText(id: "tool.add_color", fallback: "Add color", bold: true, opticalCapTrim: true)
               .frame(maxWidth: .infinity, minHeight: 36)
               .foregroundStyle(Color(uiColor: .systemBackground))
               .background(Color.primary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -90,9 +100,8 @@ struct ToolConfigBar: View {
       )
     ) {
       VStack(alignment: .leading, spacing: 10) {
-        HStack {
-          Text("Pen Size")
-            .font(.subheadline.weight(.semibold))
+        HStack(alignment: .firstTextBaseline) {
+          CopyText(id: "tool.pen_size", fallback: "Pen size", textStyle: .subheadline, bold: true)
           Spacer()
           Text(String(format: "%.1f pt", bridge.penPresets[idx]))
             .font(.subheadline.monospacedDigit())
@@ -145,14 +154,14 @@ struct ToolConfigBar: View {
       Button {
         bridge.setEraserMode(.vectorSplit)
       } label: {
-        CopyText(id: "eraser.mode_pixel", fallback: "Pixel")
+        CopyText(id: "eraser.mode_pixel", fallback: "Pixel", opticalCapTrim: true)
       }
       .buttonStyle(ConcentricBarButtonStyle(active: bridge.eraserMode == .vectorSplit))
 
       Button {
         bridge.setEraserMode(.wholeStroke)
       } label: {
-        CopyText(id: "eraser.mode_stroke", fallback: "Stroke")
+        CopyText(id: "eraser.mode_stroke", fallback: "Stroke", opticalCapTrim: true)
       }
       .buttonStyle(ConcentricBarButtonStyle(active: bridge.eraserMode == .wholeStroke))
     }
@@ -192,9 +201,8 @@ struct ToolConfigBar: View {
       )
     ) {
       VStack(alignment: .leading, spacing: 10) {
-        HStack {
-          Text("Eraser Radius")
-            .font(.subheadline.weight(.semibold))
+        HStack(alignment: .firstTextBaseline) {
+          CopyText(id: "tool.eraser_radius", fallback: "Eraser size", textStyle: .subheadline, bold: true)
           Spacer()
           Text("\(Int(bridge.eraserPresets[idx].rounded())) pt")
             .font(.subheadline.monospacedDigit())

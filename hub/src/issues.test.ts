@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { IssueStore } from "@context/issues";
 import { afterEach, describe, expect, it } from "vitest";
-import { createHub, type Hub } from "./hub.js";
+import { createHub, type Hub } from "./hub.ts";
 
 const dirs: string[] = [];
 const hubs: Hub[] = [];
@@ -87,6 +87,34 @@ describe("hub /issues/* doorway", () => {
 
     // Not leaked into personal /assets/ store.
     expect((await fetch(`${base}/assets/${sha}.png`, { method: "HEAD" })).status).toBe(404);
+  });
+
+  it("serves video issue attachments with video MIME types and HTTP Range 206 support", async () => {
+    const { base } = await startHub();
+    const bytes = Buffer.from("0123456789abcdef");
+    const sha = createHash("sha256").update(bytes).digest("hex");
+
+    expect((await fetch(`${base}/issues/assets/${sha}.webm`, { method: "PUT", body: bytes })).status).toBe(201);
+
+    const full = await fetch(`${base}/issues/assets/${sha}.webm`);
+    expect(full.status).toBe(200);
+    expect(full.headers.get("content-type")).toBe("video/webm");
+    expect(full.headers.get("accept-ranges")).toBe("bytes");
+
+    const partial = await fetch(`${base}/issues/assets/${sha}.webm`, { headers: { range: "bytes=4-9" } });
+    expect(partial.status).toBe(206);
+    expect(partial.headers.get("content-range")).toBe("bytes 4-9/16");
+    expect(partial.headers.get("content-length")).toBe("6");
+    expect(await partial.text()).toBe("456789");
+
+    const suffix = await fetch(`${base}/issues/assets/${sha}.webm`, { headers: { range: "bytes=-4" } });
+    expect(suffix.status).toBe(206);
+    expect(suffix.headers.get("content-range")).toBe("bytes 12-15/16");
+    expect(await suffix.text()).toBe("cdef");
+
+    const oob = await fetch(`${base}/issues/assets/${sha}.webm`, { headers: { range: "bytes=99-120" } });
+    expect(oob.status).toBe(416);
+    expect(oob.headers.get("content-range")).toBe("bytes */16");
   });
 
   it("syncs human copy approval ops alongside issues in /issues/state", async () => {

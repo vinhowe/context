@@ -79,6 +79,18 @@ function pushStatusMeta(lines: string[], issue: Issue, issues: ReadonlyMap<strin
   }
 }
 
+function pushNotes(lines: string[], notes: Issue["notes"]): void {
+  if (!notes.length) return;
+  lines.push("notes:");
+  for (const n of notes) {
+    const [first = "", ...rest] = n.text.split("\n");
+    lines.push(`  - ${n.at.slice(0, 16)} ${n.actor}${n.commit ? ` (${n.commit})` : ""}: ${first}`);
+    for (const line of rest) lines.push(`    ${line}`);
+    if (n.session) lines.push(`    session: ${n.session}`);
+    if (n.transcript) lines.push(`    transcript: ${n.transcript}`);
+  }
+}
+
 function pushAttachmentsAndNotes(lines: string[], issue: Issue, assetPath: (name: string) => string): void {
   if (issue.attachments.length) {
     lines.push("attachments:");
@@ -86,14 +98,7 @@ function pushAttachmentsAndNotes(lines: string[], issue: Issue, assetPath: (name
       lines.push(`  - ${assetPath(attachmentName(a))}${a.caption ? ` — ${a.caption}` : ""}`);
     }
   }
-  if (issue.notes.length) {
-    lines.push("notes:");
-    for (const n of issue.notes) {
-      lines.push(`  - ${n.at.slice(0, 16)} ${n.actor}${n.commit ? ` (${n.commit})` : ""}: ${n.text}`);
-      if (n.session) lines.push(`    session: ${n.session}`);
-      if (n.transcript) lines.push(`    transcript: ${n.transcript}`);
-    }
-  }
+  pushNotes(lines, issue.notes);
 }
 
 /** Detailed multi-line card for `show <id>`, including local asset paths for screenshots. */

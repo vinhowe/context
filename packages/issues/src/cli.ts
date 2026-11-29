@@ -22,19 +22,22 @@ const HELP = `Usage: pnpm issue <command> [args]
   list [--status S] [--app X] [--tag T] [--all] [--json] List issues (default: active)
   vq | verify-queue [--app X] [--json]                   Topologically ordered verify queue
   show <id> [--json]                                     Full issue detail & image paths
-  add "<title>" [--body ...] [--app X] [--tag T]...      Create an issue (--later parks ideas)
+  add "<title>" [--body <text|->] [--body-file <path>] [--app X] [--tag T]...
+                                                         Create an issue (--later parks ideas)
                 [--later] [--blocked-by ID]... [--parent ID] [--from ID] [--commit SHA] [--attach FILE]...
-  claim <id> [--branch B] [--note "..."]                 Mark in_progress for this worktree
-  verify | done <id> [--note "..."] [--commit SHA] [--attach FILE]... [--caption "..."]
+  claim <id> [--branch B] [--note <text|->] [--note-file <path>]
+                                                         Mark in_progress for this worktree
+  verify | done <id> [--note <text|->] [--note-file <path>] [--commit SHA] [--attach FILE]... [--caption "..."]
                                                          Agent default: mark ready to verify with proof
-  reject <id> [--note "..."]                             Fail verification (verify -> open)
-  close <id> [--note "..."] [--commit SHA]               Mark closed (verified / user-approved)
-  dismiss <id> [--note "..."]                            Mark dismissed (won't-do)
-  reopen <id> [--note "..."]                             Move closed/dismissed/later -> open
+  reject <id> [--note <text|->] [--note-file <path>]      Fail verification (verify -> open)
+  close <id> [--note <text|->] [--note-file <path>] [--commit SHA]
+                                                         Mark closed (verified / user-approved)
+  dismiss <id> [--note <text|->] [--note-file <path>]    Mark dismissed (won't-do)
+  reopen <id> [--note <text|->] [--note-file <path>]     Move closed/dismissed/later -> open
   promote <id>                                           Move later -> open
   block <id> <blocker-id>                                Add blocked-by dependency
   unblock <id> <blocker-id>                              Remove blocked-by dependency
-  note <id> "<text>" [--commit SHA]                      Append a note
+  note <id> <text|-> | --note-file <path> [--commit SHA] Append a Markdown note
   attach <id> <file> [--caption "..."]                   Attach an image file
   apply-copy [catalog.toml]                              Apply remote copy approvals to catalog
   sync [--pull] [--push]                                 Snapshot ops.jsonl to refs/heads/issues`;
@@ -82,6 +85,12 @@ export interface RunCliOptions {
   dir?: string;
   out?: (s: string) => void;
   err?: (s: string) => void;
+  stdin?: string | (() => string);
+}
+
+function stdinReader(stdin?: string | (() => string)): (() => string) | undefined {
+  if (stdin === undefined) return undefined;
+  return typeof stdin === "function" ? stdin : () => stdin;
 }
 
 export function runCli(argv: readonly string[], opts: RunCliOptions = {}): number {
@@ -90,11 +99,16 @@ export function runCli(argv: readonly string[], opts: RunCliOptions = {}): numbe
   const args = parseArgs(rest);
   const out = opts.out ?? ((s: string) => console.log(s));
   const err = opts.err ?? ((s: string) => console.error(s));
+  const readStdin = stdinReader(opts.stdin);
   if (wantsHelp(cmd, args)) {
     out(HELP);
     return 0;
   }
-  return dispatch({ store: new IssueStore(opts.dir ?? resolveIssuesDir(cwd)), cwd, out, err }, cmd, args);
+  return dispatch(
+    { store: new IssueStore(opts.dir ?? resolveIssuesDir(cwd)), cwd, out, err, ...(readStdin ? { readStdin } : {}) },
+    cmd,
+    args,
+  );
 }
 
 const scriptPath = process.argv[1] ?? "";

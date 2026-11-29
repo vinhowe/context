@@ -16,65 +16,17 @@ struct CanvasEditSession: Codable, Equatable, Sendable {
   let style: CanvasCardStyle
 }
 
-struct CanvasLayoutRun: Codable, Equatable, Sendable {
-  let x: Double
-  let y: Double
-  let width: Double
-  let height: Double
-  let font_size: Double
-  let bold: Bool
-  let italic: Bool
-  let kind: String
-  let text: String
-}
-
-struct CanvasLayoutRule: Codable, Equatable, Sendable {
-  let x: Double
-  let y: Double
-  let width: Double
-  let thickness: Double
-}
-
-struct CanvasLayoutPillRect: Codable, Equatable, Sendable {
-  let x: Double
-  let y: Double
-  let width: Double
-  let height: Double
-}
-
-struct CanvasLayoutPill: Codable, Equatable, Sendable {
-  let rect: CanvasLayoutPillRect
-  let is_error: Bool
-}
-
-struct CanvasCardLayout: Codable, Equatable, Sendable {
-  let size_width: Double
-  let size_height: Double
-  let runs: [CanvasLayoutRun]
-  let rules: [CanvasLayoutRule]
-  let pills: [CanvasLayoutPill]
-  let spoken_text: String
-}
-
-struct CanvasRenderedCard: Codable, Identifiable, Equatable, Sendable {
-  let node_id: String
-  let screen_x: Double
-  let screen_y: Double
-  let screen_width: Double
-  let screen_height: Double
-  let rotation_rad: Double
-  let zoom: Double
-  let is_editing: Bool
-  let style: CanvasCardStyle
-  let layout: CanvasCardLayout
-
-  var id: String { node_id }
-}
-
 /// Native `UITextView` subclass adding Figma-style hardware keyboard exit (`Escape`, `⌘Return`, `Ctrl+Return`)
 /// while preserving Apple Pencil Scribble, iPadOS loupe, IME composition, and system spellcheck.
 final class CanvasCardTextView: UITextView {
   var onFinishEditing: (() -> Void)?
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    if !isScrollEnabled && contentOffset != .zero {
+      contentOffset = .zero
+    }
+  }
 
   override var keyCommands: [UIKeyCommand]? {
     let base = super.keyCommands ?? []
@@ -136,34 +88,96 @@ struct NativeCardTextView: UIViewRepresentable {
     Coordinator(parent: self)
   }
 
-  private func applyStyle(to tv: UITextView, style: CanvasCardStyle, zoom: Double) {
-    let base = style.base_font_size > 0 ? style.base_font_size : 14.0
-    let fontSize = CGFloat(max(11.0, min(72.0, base * zoom)))
-    tv.font = CanvasFonts.uiFont(voice: style.font, size: fontSize)
-    tv.textAlignment = switch style.align {
-    case "center": .center
-    case "right": .right
-    default: .left
+  func sizeThatFits(
+    _ proposal: ProposedViewSize,
+    uiView: CanvasCardTextView,
+    context: Context
+  ) -> CGSize? {
+    CGSize(width: proposal.width ?? 0, height: proposal.height ?? 0)
+  }
+
+  private func configureGeometry(for tv: CanvasCardTextView, style: CanvasCardStyle, insets: UIEdgeInsets) {
+    let isFixed = style.sizing == "fixed"
+    if tv.isScrollEnabled != isFixed {
+      tv.isScrollEnabled = isFixed
     }
-    let z = CGFloat(max(zoom, 0.2))
-    if style.chrome == "loose" {
-      tv.textContainerInset = UIEdgeInsets(top: 4 * z, left: 6 * z, bottom: 4 * z, right: 6 * z)
+    if !isFixed && tv.contentOffset != .zero {
+      tv.contentOffset = .zero
+    }
+    tv.clipsToBounds = isFixed
+    tv.textContainerInset = insets
+  }
+
+  private func setContent(
+    on tv: CanvasCardTextView,
+    text: String,
+    caretUtf16: Int,
+    layout: CanvasCardMetrics.EditorLayout
+  ) {
+    let attrs = CanvasCardMetrics.typingAttributes(for: layout)
+    if text.isEmpty {
+      tv.text = ""
+      tv.font = layout.font
+      tv.textColor = .label
+      tv.textAlignment = layout.alignment
     } else {
-      tv.textContainerInset = UIEdgeInsets(top: 14 * z, left: 12 * z, bottom: 14 * z, right: 12 * z)
+      tv.attributedText = NSAttributedString(string: text, attributes: attrs)
     }
+    let caret = min(caretUtf16, (text as NSString).length)
+    tv.selectedRange = NSRange(location: caret, length: 0)
+    tv.typingAttributes = attrs
+  }
+
+  private func restyleExistingText(on tv: CanvasCardTextView, layout: CanvasCardMetrics.EditorLayout) {
+    let attrs = CanvasCardMetrics.typingAttributes(for: layout)
+    if tv.textStorage.length == 0 {
+      tv.font = layout.font
+      tv.textColor = .label
+      tv.textAlignment = layout.alignment
+      tv.typingAttributes = attrs
+      return
+    }
+    guard tv.markedTextRange == nil else {
+      tv.typingAttributes = attrs
+      return
+    }
+    let savedRange = tv.selectedRange
+    let fullRange = NSRange(location: 0, length: tv.textStorage.length)
+    tv.textStorage.beginEditing()
+    tv.textStorage.addAttributes(attrs, range: fullRange)
+    tv.textStorage.endEditing()
+    let maxLoc = tv.textStorage.length
+    let loc = min(savedRange.location, maxLoc)
+    tv.selectedRange = NSRange(location: loc, length: min(savedRange.length, maxLoc - loc))
+    tv.typingAttributes = attrs
+  }
+
+  func reapplyTypingAttributes(to tv: UITextView) {
+    let layout = CanvasCardMetrics.editorLayout(style: session.style, zoom: session.zoom)
+    tv.font = layout.font
+    tv.textColor = .label
+    tv.textAlignment = layout.alignment
+    tv.typingAttributes = CanvasCardMetrics.typingAttributes(for: layout)
   }
 
   func makeUIView(context: Context) -> CanvasCardTextView {
     let tv = CanvasCardTextView()
     tv.delegate = context.coordinator
     tv.backgroundColor = .clear
+    tv.contentInsetAdjustmentBehavior = .never
+    tv.showsVerticalScrollIndicator = false
+    tv.showsHorizontalScrollIndicator = false
+    tv.bounces = false
     tv.textContainer.lineFragmentPadding = 0
-    applyStyle(to: tv, style: session.style, zoom: session.zoom)
-    tv.text = session.text
-    let caret = min(session.caret_utf16, (session.text as NSString).length)
-    tv.selectedRange = NSRange(location: caret, length: 0)
+
+    let layout = CanvasCardMetrics.editorLayout(style: session.style, zoom: session.zoom)
+    configureGeometry(for: tv, style: session.style, insets: layout.insets)
+    setContent(on: tv, text: session.text, caretUtf16: session.caret_utf16, layout: layout)
+
     context.coordinator.lastSyncedText = session.text
     context.coordinator.nodeId = session.node_id
+    context.coordinator.lastStyle = session.style
+    context.coordinator.lastZoom = session.zoom
     tv.onFinishEditing = { [weak tv, weak coordinator = context.coordinator] in
       guard let tv, let coordinator else { return }
       coordinator.finishEditing(tv)
@@ -178,21 +192,27 @@ struct NativeCardTextView: UIViewRepresentable {
       guard let tv, let coordinator else { return }
       coordinator.finishEditing(tv)
     }
-    applyStyle(to: tv, style: session.style, zoom: session.zoom)
-    if context.coordinator.nodeId != session.node_id {
+
+    let styleChanged =
+      context.coordinator.lastStyle != session.style
+      || abs(context.coordinator.lastZoom - session.zoom) > 0.0005
+    let nodeChanged = context.coordinator.nodeId != session.node_id
+    let remoteTextChanged = tv.markedTextRange == nil && context.coordinator.lastSyncedText != session.text
+
+    guard styleChanged || nodeChanged || remoteTextChanged else { return }
+
+    let layout = CanvasCardMetrics.editorLayout(style: session.style, zoom: session.zoom)
+    configureGeometry(for: tv, style: session.style, insets: layout.insets)
+    context.coordinator.lastStyle = session.style
+    context.coordinator.lastZoom = session.zoom
+
+    if nodeChanged || remoteTextChanged {
       context.coordinator.nodeId = session.node_id
-      context.coordinator.isClosing = false
+      if nodeChanged { context.coordinator.isClosing = false }
       context.coordinator.lastSyncedText = session.text
-      tv.text = session.text
-      let caret = min(session.caret_utf16, (session.text as NSString).length)
-      tv.selectedRange = NSRange(location: caret, length: 0)
-      return
-    }
-    if tv.markedTextRange == nil && context.coordinator.lastSyncedText != session.text {
-      context.coordinator.lastSyncedText = session.text
-      tv.text = session.text
-      let caret = min(session.caret_utf16, (session.text as NSString).length)
-      tv.selectedRange = NSRange(location: caret, length: 0)
+      setContent(on: tv, text: session.text, caretUtf16: session.caret_utf16, layout: layout)
+    } else if styleChanged {
+      restyleExistingText(on: tv, layout: layout)
     }
   }
 
@@ -201,6 +221,8 @@ struct NativeCardTextView: UIViewRepresentable {
     var parent: NativeCardTextView
     var lastSyncedText = ""
     var nodeId = ""
+    var lastStyle: CanvasCardStyle?
+    var lastZoom: Double = 0
     var isClosing = false
 
     init(parent: NativeCardTextView) {
@@ -242,6 +264,9 @@ struct NativeCardTextView: UIViewRepresentable {
     }
 
     func textViewDidChange(_ textView: UITextView) {
+      if (textView.text ?? "").isEmpty && textView.markedTextRange == nil {
+        parent.reapplyTypingAttributes(to: textView)
+      }
       syncTextIfNeeded(textView, force: false)
     }
 
@@ -251,78 +276,5 @@ struct NativeCardTextView: UIViewRepresentable {
       syncTextIfNeeded(textView, force: true)
       parent.onClose()
     }
-  }
-}
-
-/// Renders Rust's deterministic portable Markdown + LaTeX layout at rest (zero UIKit layout backflow).
-struct CardLayoutOverlay: View {
-  let cards: [CanvasRenderedCard]
-
-  var body: some View {
-    ZStack(alignment: .topLeading) {
-      ForEach(cards) { card in
-        if !card.is_editing {
-          let z = max(card.zoom, 0.01)
-          let isLoose = card.style.chrome == "loose"
-          let cardW = max(card.screen_width, card.layout.size_width * z)
-          let cardH = max(card.screen_height, card.layout.size_height * z)
-          let cornerR = isLoose ? 0.0 : 12.0 * z
-          ZStack(alignment: .topLeading) {
-            if !isLoose {
-              RoundedRectangle(cornerRadius: cornerR, style: .continuous)
-                .fill(Color(uiColor: .secondarySystemBackground))
-                .overlay(
-                  RoundedRectangle(cornerRadius: cornerR, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
-                )
-                .shadow(color: .black.opacity(0.08), radius: 4 * z, y: 1 * z)
-            }
-
-            ForEach(Array(card.layout.pills.enumerated()), id: \.offset) { _, pill in
-              RoundedRectangle(cornerRadius: 4 * z, style: .continuous)
-                .fill(pill.is_error ? Color.red.opacity(0.12) : Color.primary.opacity(0.08))
-                .frame(width: pill.rect.width * z, height: pill.rect.height * z)
-                .offset(x: pill.rect.x * z, y: pill.rect.y * z)
-            }
-
-            ForEach(Array(card.layout.rules.enumerated()), id: \.offset) { _, rule in
-              Rectangle()
-                .fill(Color.primary.opacity(0.8))
-                .frame(width: rule.width * z, height: max(1.0, rule.thickness * z))
-                .offset(x: rule.x * z, y: rule.y * z)
-            }
-
-            ForEach(Array(card.layout.runs.enumerated()), id: \.offset) { _, run in
-              Text(run.text)
-                .font(runFont(run, voice: card.style.font, zoom: z))
-                .foregroundStyle(run.kind == "math_fallback" ? Color.red : Color.primary)
-                .fixedSize()
-                .offset(x: run.x * z, y: run.y * z)
-            }
-          }
-          .frame(width: cardW, height: cardH, alignment: .topLeading)
-          .rotationEffect(.radians(card.rotation_rad), anchor: .center)
-          .offset(x: card.screen_x, y: card.screen_y)
-        }
-      }
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .ignoresSafeArea()
-    .allowsHitTesting(false)
-    .accessibilityHidden(true)
-  }
-
-  private func runFont(_ run: CanvasLayoutRun, voice: String, zoom: Double) -> Font {
-    let resolvedVoice: String = switch run.kind {
-    case "code", "math_fallback": "mono"
-    case "heading": voice == "serif" ? "sans" : voice
-    default: voice
-    }
-    return CanvasFonts.swiftUIFont(
-      voice: resolvedVoice,
-      size: CGFloat(max(1.0, run.font_size * zoom)),
-      bold: run.bold,
-      italic: run.italic
-    )
   }
 }

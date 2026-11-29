@@ -168,13 +168,15 @@ export const TIER1_3C_TRANSFORM: TestCase[] = [
         const r1 = resized.width / resized.height;
         assertOk(Math.abs(r1 - r0) < 0.08, `Aspect ratio drifted: ${r0.toFixed(2)} -> ${r1.toFixed(2)}`);
 
-        const rot = (await queryBoxes(cdp, "[data-selection-rotate]"))[0];
-        if (!rot) throw new Error("Missing rotate handle");
+        const se2 = (await queryBoxes(cdp, '[data-selection-handle="se"]'))[0];
+        if (!se2) throw new Error("Missing SE handle for corner rotation");
+        const rotStartX = se2.left + se2.width * 0.5 + 12;
+        const rotStartY = se2.top + se2.height * 0.5 + 12;
         await dragMouse(
           cdp,
           [
-            { x: rot.left + rot.width * 0.5, y: rot.top + rot.height * 0.5 },
-            { x: rot.left + 40, y: rot.top + 35 },
+            { x: rotStartX, y: rotStartY },
+            { x: rotStartX + 45, y: rotStartY - 85 },
           ],
           CDP_MOD.SHIFT,
         );
@@ -182,6 +184,7 @@ export const TIER1_3C_TRANSFORM: TestCase[] = [
         const m = /rotate\(([-\d.]+)rad\)/.exec(tfm);
         const deg = m?.[1] ? (Number(m[1]) * 180) / Math.PI : 0;
         const mod15 = Math.abs(deg % 15);
+        assertOk(Math.abs(deg) >= 14, `Expected non-zero corner rotation, got ${deg.toFixed(2)}deg`);
         assertOk(mod15 < 0.5 || Math.abs(mod15 - 15) < 0.5, `Expected 15deg snap, got ${deg.toFixed(2)}deg`);
         assertNoBrowserErrors(cdp);
       } finally {

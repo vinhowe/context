@@ -93,6 +93,33 @@
   .prose .md-img-fallback {
     @apply my-1 inline-flex items-center gap-1.5 rounded-control border bg-muted/40 px-2 py-1 text-xs text-muted-foreground;
   }
+  .prose .md-issue-ref {
+    @apply inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-sm border bg-muted/60 px-1.5 py-px align-baseline text-[0.75rem] leading-[1.35] text-foreground no-underline transition-colors hover:bg-accent;
+  }
+  .prose .md-issue-ref-dot {
+    @apply size-1.5 shrink-0 rounded-full bg-muted-foreground;
+  }
+  .prose .md-issue-ref[data-issue-status="in_progress"] .md-issue-ref-dot {
+    background-color: oklch(0.62 0.16 235);
+  }
+  .prose .md-issue-ref[data-issue-status="verify"] .md-issue-ref-dot {
+    background-color: oklch(0.72 0.16 75);
+  }
+  .prose .md-issue-ref[data-issue-status="closed"] .md-issue-ref-dot {
+    background-color: oklch(0.64 0.16 155);
+  }
+  .prose .md-issue-ref[data-issue-status="open"] .md-issue-ref-dot {
+    background-color: var(--color-foreground);
+  }
+  .prose .md-issue-ref[data-issue-status="unknown"] {
+    @apply opacity-75;
+  }
+  .prose .md-issue-ref-id {
+    @apply shrink-0 font-medium text-muted-foreground;
+  }
+  .prose .md-issue-ref-title {
+    @apply max-w-52 truncate font-medium text-foreground;
+  }
 
   .drag-region > * {
     -webkit-app-region: initial;
@@ -111,13 +138,44 @@
 /* Top bars: the desktop app on macOS places its traffic lights for a 52px bar. */
 :root {
   --topbar-height: 2.5rem;
+  --titlebar-leading-inset: 0.75rem;
 }
 :root[data-titlebar="mac"] {
   --topbar-height: 52px;
+  --titlebar-leading-inset: 5.5rem;
+}
+.topbar-leading-inset {
+  padding-left: var(--desktop-window-controls-inset, var(--titlebar-leading-inset));
 }
 .drag-region button,
 .drag-region a,
 .drag-region input,
 .drag-region [data-no-drag] {
   -webkit-app-region: no-drag;
+}
+
+/*
+ * Unified horizontal content gutter (optical keyline) for the Issue Tracker.
+ * Design rationale & precedent:
+ * - Linear & GitHub Issues (shared optical keyline): topbar tabs, app filter bar,
+ *   list rows, verify section headers, compact back bar, detail pane, and prompt bar
+ *   align to one horizontal keyline rather than ad-hoc per-component padding.
+ * - Apple HIG & Material 3 (layout margins / master-detail continuity): compact
+ *   single-pane navigation (< 760px) uses a single 16px (1rem) margin across list and
+ *   detail so navigating List <-> Detail never shifts horizontally; interactive hover
+ *   pills and 2px focus borders bleed outward so text stays locked to the keyline.
+ * - 4px spatial grid: 16px (1rem) at compact/standard widths, stepping uniformly to
+ *   20px (1.25rem) at wide container widths (>= 64rem) via @container so every band
+ *   moves together and cannot drift out of sync.
+ */
+.issues-surface {
+  --issues-px: 1rem;
+}
+:root:not([data-titlebar="mac"]) .issues-surface {
+  --titlebar-leading-inset: calc(var(--issues-px) - 0.375rem);
+}
+@container (min-width: 64rem) {
+  .issues-surface {
+    --issues-px: 1.25rem;
+  }
 }

@@ -2,6 +2,9 @@
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
 
   import { copy, plain } from "../lib/copy";
+  import { issueAssetUrl } from "../lib/issueAttachments";
+  import { openIssueRef } from "../lib/issueNav";
+  import { issuesStore } from "../lib/issues.svelte";
   import { applyLinkIcons } from "../lib/linkMeta";
   import { extractMarkdownWorkspaceImages, renderMarkdown, type ResolvedMarkdownImage } from "../lib/markdown";
   import { assetUrlState, type EnvironmentId, type ThreadId } from "../lib/t3";
@@ -48,10 +51,14 @@
     unavailable: plain(copy("agents.item.image_unavailable")),
   });
 
+  const assetBaseUrl = $derived(issuesStore.baseUrl);
+  const issuesById = $derived(issuesStore.byId);
   const html = $derived(
     renderMarkdown(source, {
       workspaceRoot,
       resolveImage: (key) => resolvedImages.get(key),
+      resolveAssetUrl: (address) => issueAssetUrl(address, assetBaseUrl),
+      resolveIssue: (id) => issuesById.get(id),
       isFailedUrl: (url) => failedUrls.has(url),
       labels,
     }),
@@ -77,7 +84,18 @@
     applyLinkIcons(el);
   });
 
+  function clickedIssueRef(target: EventTarget | null): string | null {
+    if (!(target instanceof Element)) return null;
+    return target.closest<HTMLElement>("[data-issue-ref]")?.getAttribute("data-issue-ref") ?? null;
+  }
+
   function handleClick(event: MouseEvent): void {
+    const refId = clickedIssueRef(event.target);
+    if (refId) {
+      event.preventDefault();
+      openIssueRef(refId);
+      return;
+    }
     const target = event.target;
     if (!(target instanceof HTMLImageElement) || target.closest("a")) return;
     const src = target.getAttribute("data-lightbox-src") ?? target.currentSrc;

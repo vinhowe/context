@@ -1,25 +1,32 @@
 <script lang="ts">
-  import type { EditorView } from "@codemirror/view";
-  import { renderAnnotatedShot, ShotPreview, type NormBox, type ShotMode } from "@context/dev-review";
-  import { untrack } from "svelte";
+  import { ShotPreview, type NormBox, type ShotMode } from "@context/dev-review";
+  import type { IssueAttachment } from "@context/issues/core";
+  import { onDestroy, untrack } from "svelte";
 
-  import { nav, type EditorControls } from "../keys/nav.svelte";
+  import { nav } from "../keys/nav.svelte";
   import { Kbd } from "../lib/components/ui/kbd";
   import { hasIssuePromptContent, type IssuePromptDraft } from "../lib/drafts";
-  import { filterAppCandidates, type ActiveAtQuery, type IssueAppId, type IssueAppSpec } from "../lib/issueApps";
+  import type { IssueAppId } from "../lib/issueApps";
+  import { promptChipAttachments } from "../lib/issueAttachments";
   import {
-    commitTitleExtension,
-    createAtMentionExtension,
     initialAppForMode,
     initialTextForMode,
-    mentionKeyAction,
-    mentionPopupCoords,
-    mentionReplacement,
     promptHeading,
     promptPlaceholder,
     promptSubmitLabel,
     resolveIssueCommit,
   } from "../lib/issueCommit";
+  import {
+    appendPastedShot,
+    buildLocalPreviewMap,
+    prepareSubmitPayload,
+    promptIssueId,
+    revokePreviewUrls,
+    toDraftAttachments,
+    type ActiveShotState,
+    type PromptEditorHandle,
+    type TrackedPendingAttachment,
+  } from "../lib/issuePromptHelpers";
   import {
     readClipboardImage,
     readImageFile,
@@ -27,8 +34,9 @@
     type IssuePromptSubmitPayload,
     type PromptImage,
   } from "../lib/issues-helpers";
-  import AppMentionPicker from "./AppMentionPicker.svelte";
-  import Editor from "./Editor.svelte";
+  import { issuesStore } from "../lib/issues.svelte";
+  import AttachmentCiteStrip from "./AttachmentCiteStrip.svelte";
+  import IssuePromptEditor from "./IssuePromptEditor.svelte";
   import IssuePromptFooter from "./IssuePromptFooter.svelte";
 
   const {
@@ -38,6 +46,7 @@
     focusSeq = 0,
     onDraftChange,
     onCapture,
+    onCiteReady,
     onSubmit,
     onCancel,
   }: {
@@ -47,6 +56,7 @@
     focusSeq?: number | undefined;
     onDraftChange?: ((draft: IssuePromptDraft) => void) | undefined;
     onCapture?: (() => Promise<PromptImage | null>) | undefined;
+    onCiteReady?: ((insert: ((att: IssueAttachment) => void) | undefined) => void) | undefined;
     onSubmit: (payload: IssuePromptSubmitPayload) => Promise<void> | void;
     onCancel: () => void;
   } = $props();
@@ -57,39 +67,79 @@
   let later = $state(seeded?.later ?? untrack(() => (mode.kind === "new" ? mode.defaultLater : false)));
   let createMore = $state(seeded?.createMore ?? false);
   let blockedBySelected = $state(
-    seeded?.blockedBySelected ??
-      untrack(() => (mode.kind === "new" ? Boolean(mode.blocker && mode.defaultBlocked) : false)),
+    seeded?.blockedBySelected ?? untrack(() => mode.kind === "new" && Boolean(mode.blocker && mode.defaultBlocked)),
+  );
+  let pendingAttachments = $state<TrackedPendingAttachment[]>(
+    (seeded?.attachments ?? []).map((att) => ({ ...att, uploaded: true })),
   );
   let image = $state<PromptImage | null>(seeded?.image ?? null);
+  let activeShotKey = $state<{ readonly sha: string; readonly ext: string } | null>(null);
   let boxes = $state<NormBox[]>(seeded ? [...seeded.boxes] : []);
   let shotMode = $state<ShotMode>(seeded?.shotMode ?? "highlight");
   let saving = $state(false);
   let lastMode = untrack(() => mode);
-
-  let editor: EditorControls | undefined = $state();
-  let editorView: EditorView | undefined;
+  let editorHandle: PromptEditorHandle | undefined;
   let formEl: HTMLFormElement | undefined = $state();
-  let editorWrapEl: HTMLDivElement | undefined = $state();
-  let mentionQuery = $state<ActiveAtQuery | null>(null);
-  let dismissedAtFrom = $state<number | null>(null);
-  let mentionIndex = $state(0);
-  let mentionPos = $state({ left: 0, top: 28 });
 
   const isCommitMode = $derived(mode.kind === "new" || mode.kind === "edit");
-  const visibleMention = $derived(
-    isCommitMode && mentionQuery && mentionQuery.from !== dismissedAtFrom ? mentionQuery : null,
-  );
-  const mentionCandidates = $derived(visibleMention ? filterAppCandidates(visibleMention.query) : []);
-  const dirty = $derived(hasIssuePromptContent({ text, image }));
+  const currentIssueId = $derived(promptIssueId(mode));
+  const chipAttachments = $derived(promptChipAttachments(currentIssueId, issuesStore.byId, pendingAttachments));
+  const localPreviewMap = $derived(buildLocalPreviewMap(pendingAttachments));
+  const dirty = $derived(hasIssuePromptContent({ text, image, attachments: pendingAttachments }));
   const heading = $derived(promptHeading(mode, blockedBySelected));
   const placeholder = $derived(promptPlaceholder(mode));
   const submitLabel = $derived(promptSubmitLabel(mode, later));
   const canSubmit = $derived(!saving && resolveIssueCommit(text, isCommitMode, app).title.length > 0);
-  const commitExtensions = [commitTitleExtension, createAtMentionExtension(handleMentionQuery)];
 
-  function setShot(next: PromptImage | null): void {
-    image = next;
-    boxes = [];
+  function resetDraftImages(): void {
+    revokePreviewUrls(pendingAttachments);
+    pendingAttachments = [];
+    [image, activeShotKey, boxes] = [null, null, []];
+  }
+
+  const currentActiveShot = (): ActiveShotState | null =>
+    image && activeShotKey ? { image, sha: activeShotKey.sha, ext: activeShotKey.ext, boxes, shotMode } : null;
+
+  const citeAttachment = (att: {
+    readonly sha: string;
+    readonly ext: string;
+    readonly caption?: string | undefined;
+  }): void => editorHandle?.insertCitation(att);
+
+  async function addPastedImage(img: PromptImage): Promise<void> {
+    const res = await appendPastedShot(text, pendingAttachments, currentActiveShot(), img);
+    pendingAttachments = [...res.pending];
+    if (res.text !== text) {
+      text = res.text;
+      editorHandle?.setText(res.text);
+    }
+    [image, activeShotKey, boxes] = [img, { sha: res.entry.sha, ext: res.entry.ext }, []];
+    citeAttachment(res.entry);
+  }
+
+  function removePending(name: string): void {
+    const victim = pendingAttachments.find((p) => `${p.sha}.${p.ext}` === name);
+    if (victim) revokePreviewUrls([victim]);
+    pendingAttachments = pendingAttachments.filter((p) => `${p.sha}.${p.ext}` !== name);
+    if (activeShotKey && `${activeShotKey.sha}.${activeShotKey.ext}` === name) {
+      [image, activeShotKey, boxes] = [null, null, []];
+    }
+  }
+
+  function removeActiveShot(): void {
+    if (activeShotKey) removePending(`${activeShotKey.sha}.${activeShotKey.ext}`);
+    else [image, boxes] = [null, []];
+  }
+
+  function handleFormKey(event: KeyboardEvent): void {
+    if (event.target instanceof Element && event.target.closest(".cm-editor")) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      handleLeave();
+    } else if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      void submitText(text, event.shiftKey);
+    }
   }
 
   $effect(() => {
@@ -99,103 +149,63 @@
     app = initialAppForMode(mode);
     later = mode.kind === "new" ? mode.defaultLater : false;
     blockedBySelected = mode.kind === "new" ? Boolean(mode.blocker && mode.defaultBlocked) : false;
-    setShot(null);
+    resetDraftImages();
     shotMode = "highlight";
-    mentionQuery = dismissedAtFrom = null;
-    editor?.setText(text);
-    if (autoFocus) editor?.enter();
+    editorHandle?.clearPopups();
+    editorHandle?.setText(text);
+    if (autoFocus) editorHandle?.enter();
   });
-
-  $effect(() => onDraftChange?.({ mode, text, app, later, createMore, blockedBySelected, image, boxes, shotMode }));
-  $effect(() => {
-    if (focusSeq > 0) editor?.enter();
-  });
-
-  function handleMentionQuery(next: ActiveAtQuery | null): void {
-    if (!next) {
-      mentionQuery = dismissedAtFrom = null;
-      return;
-    }
-    if (dismissedAtFrom !== null && next.from !== dismissedAtFrom) dismissedAtFrom = null;
-    if (next.query !== mentionQuery?.query || next.from !== mentionQuery.from) mentionIndex = 0;
-    mentionQuery = next;
-    const coords = mentionPopupCoords(editorView, editorWrapEl, next.from);
-    if (coords) mentionPos = coords;
-  }
-
-  function pickMention(spec: IssueAppSpec): void {
-    const active = visibleMention;
-    app = spec.id;
-    mentionQuery = dismissedAtFrom = null;
-    if (!editorView || !active) return;
-    const edit = mentionReplacement(editorView.state.doc.toString(), active, spec.mention);
-    editorView.dispatch({
-      changes: { from: edit.from, to: edit.to, insert: edit.insert },
-      selection: { anchor: edit.anchor },
-    });
-    editorView.focus();
-  }
-
-  function handleMentionKey(event: KeyboardEvent): void {
-    if (!visibleMention || mentionCandidates.length === 0) return;
-    const action = mentionKeyAction(event);
-    if (action === "pass") return;
-    event.preventDefault();
-    event.stopPropagation();
-    const len = mentionCandidates.length;
-    if (action === "next") mentionIndex = (mentionIndex + 1) % len;
-    else if (action === "prev") mentionIndex = (mentionIndex - 1 + len) % len;
-    else if (action === "dismiss") dismissedAtFrom = visibleMention.from;
-    else {
-      const picked = mentionCandidates[mentionIndex] ?? mentionCandidates[0];
-      if (picked) pickMention(picked);
-    }
-  }
 
   $effect(() => {
-    const wrap = editorWrapEl;
-    if (!wrap) return;
-    wrap.addEventListener("keydown", handleMentionKey, true);
-    return () => wrap.removeEventListener("keydown", handleMentionKey, true);
+    const attachments = toDraftAttachments(pendingAttachments);
+    onDraftChange?.({ mode, text, app, later, createMore, blockedBySelected, image, attachments, boxes, shotMode });
   });
+  $effect(() => {
+    if (focusSeq > 0) editorHandle?.enter();
+  });
+  $effect(() => {
+    onCiteReady?.(citeAttachment);
+    return () => onCiteReady?.(undefined);
+  });
+  onDestroy(() => revokePreviewUrls(pendingAttachments));
 
   async function handleFormPaste(event: ClipboardEvent): Promise<void> {
     if (event.target instanceof Element && event.target.closest(".cm-editor")) return;
     const pasted = await readClipboardImage(event);
-    if (pasted) setShot(pasted);
+    if (pasted) await addPastedImage(pasted);
   }
 
-  function buildPayload(
-    resolved: { readonly title: string; readonly body: string; readonly app: IssueAppId | null },
-    baked: PromptImage | undefined,
-    stayOpen: boolean,
-  ): IssuePromptSubmitPayload {
-    const blockedBy = mode.kind === "new" && blockedBySelected && mode.blocker ? [mode.blocker.id] : undefined;
-    return {
-      ...resolved,
-      later,
-      ...(blockedBy ? { blockedBy } : {}),
-      ...(baked ? { image: baked } : {}),
-      ...(stayOpen ? { keepOpen: true } : {}),
-    };
+  function clearStayOpenDraft(): void {
+    text = "";
+    resetDraftImages();
+    editorHandle?.clearPopups();
+    editorHandle?.setText("");
+    editorHandle?.enter();
+  }
+
+  function legacyShotForSubmit() {
+    return image && !activeShotKey ? { image, boxes, shotMode } : null;
   }
 
   async function submitText(raw: string, keepOpen: boolean): Promise<boolean> {
-    const resolved = resolveIssueCommit(raw, isCommitMode, app);
-    if (!resolved.title || saving) return false;
+    if (saving || !resolveIssueCommit(raw, isCommitMode, app).title) return false;
     const stayOpen = mode.kind === "new" && (keepOpen || createMore);
     saving = true;
     try {
-      const baked = image ? await renderAnnotatedShot(image, boxes, shotMode) : undefined;
+      const payload = await prepareSubmitPayload({
+        mode,
+        raw,
+        app,
+        later,
+        blockedBySelected,
+        stayOpen,
+        pending: pendingAttachments,
+        activeShot: currentActiveShot(),
+        legacyImage: legacyShotForSubmit(),
+      });
       if (!stayOpen) nav.leaveEditor();
-      await onSubmit(buildPayload(resolved, baked, stayOpen));
-      if (stayOpen) {
-        text = "";
-        setShot(null);
-        mentionQuery = dismissedAtFrom = null;
-        editor?.setText("");
-        editor?.enter();
-      }
+      await onSubmit(payload);
+      if (stayOpen) clearStayOpenDraft();
       return false;
     } finally {
       saving = false;
@@ -212,28 +222,17 @@
     else cancel();
   }
 
-  function onFormKey(event: KeyboardEvent): void {
-    if (event.target instanceof Element && event.target.closest(".cm-editor")) return;
-    if (event.key === "Escape") {
-      event.preventDefault();
-      handleLeave();
-    } else if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-      event.preventDefault();
-      void submitText(text, event.shiftKey);
-    }
-  }
-
   $effect(() => {
     const form = formEl;
     if (!form) return;
-    form.addEventListener("keydown", onFormKey);
-    return () => form.removeEventListener("keydown", onFormKey);
+    form.addEventListener("keydown", handleFormKey);
+    return () => form.removeEventListener("keydown", handleFormKey);
   });
 </script>
 
 <form
   bind:this={formEl}
-  class="border-b bg-card px-4 py-3 text-xs"
+  class="min-w-0 border-b bg-card px-(--issues-px) py-2.5 text-xs @[47.5rem]:py-3"
   data-form-dialog="true"
   aria-label={heading}
   onsubmit={(e) => {
@@ -246,42 +245,38 @@
     <span class="font-medium text-foreground">{heading}</span>
     <span class="flex flex-wrap items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
       {#if isCommitMode}<Kbd>@</Kbd> app{/if}
-      <Kbd>⌘V</Kbd> image <Kbd>⌘Enter</Kbd> submit
+      <Kbd>#</Kbd> issue <Kbd>![</Kbd> cite <Kbd>⌘V</Kbd> image <Kbd>⌘Enter</Kbd> submit
       {#if mode.kind === "new"}<Kbd>⌘⇧Enter</Kbd> + another{/if}
       <Kbd>Esc</Kbd>
       {dirty ? "leave" : "cancel"}
     </span>
   </div>
   <div class="flex flex-col gap-2">
-    <div class="relative" bind:this={editorWrapEl}>
-      {#key mode.kind}
-        <Editor
-          initial={text}
-          {placeholder}
-          markdown={true}
-          extraExtensions={isCommitMode ? commitExtensions : undefined}
-          onChange={(next: string) => (text = next)}
-          onSubmit={(raw: string) => submitText(raw, false)}
-          onAlternateSubmit={mode.kind === "new" ? (raw: string) => submitText(raw, true) : undefined}
-          onPasteImage={async (file: File) => setShot(await readImageFile(file))}
-          onLeave={handleLeave}
-          onViewReady={(v: EditorView) => (editorView = v)}
-          onready={(controls: EditorControls) => {
-            editor = controls;
-            if (autoFocus) controls.enter();
-          }}
-        />
-      {/key}
-      {#if visibleMention}
-        <AppMentionPicker
-          candidates={mentionCandidates}
-          index={mentionIndex}
-          position={mentionPos}
-          onHover={(next: number) => (mentionIndex = next)}
-          onSelect={pickMention}
-        />
-      {/if}
-    </div>
+    <IssuePromptEditor
+      modeKey={mode.kind}
+      commitMode={isCommitMode}
+      {currentIssueId}
+      {text}
+      {placeholder}
+      {autoFocus}
+      {pendingAttachments}
+      {localPreviewMap}
+      onChange={(next: string) => (text = next)}
+      onAppPicked={(next: IssueAppId) => (app = next)}
+      onSubmit={(raw: string) => submitText(raw, false)}
+      onAlternateSubmit={mode.kind === "new" ? (raw: string) => submitText(raw, true) : undefined}
+      onPasteImage={async (file: File) => addPastedImage(await readImageFile(file))}
+      onLeave={handleLeave}
+      onReady={(handle: PromptEditorHandle) => {
+        editorHandle = handle;
+      }}
+    />
+    <AttachmentCiteStrip
+      chips={chipAttachments}
+      baseUrl={issuesStore.baseUrl}
+      onCite={citeAttachment}
+      onRemovePending={removePending}
+    />
     {#if image}
       <ShotPreview
         {image}
@@ -290,7 +285,7 @@
         maxHeightPx={160}
         onBoxesChange={(next: NormBox[]) => (boxes = next)}
         onModeChange={(next: ShotMode) => (shotMode = next)}
-        onRemove={() => setShot(null)}
+        onRemove={removeActiveShot}
       />
     {/if}
     <IssuePromptFooter
@@ -307,7 +302,7 @@
       onCreateMoreChange={(next: boolean) => (createMore = next)}
       onLaterChange={(next: boolean) => (later = next)}
       onBlockedChange={(next: boolean) => (blockedBySelected = next)}
-      onCapture={onCapture ? () => void onCapture().then((shot) => shot && setShot(shot)) : undefined}
+      onCapture={onCapture ? () => void onCapture().then((shot) => shot && addPastedImage(shot)) : undefined}
       onCancel={cancel}
     />
   </div>

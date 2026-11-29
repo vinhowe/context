@@ -141,7 +141,7 @@ export const TIER1_3C_HIERARCHY: TestCase[] = [
     title: "Repeated Enter drills nested groups and Esc unwinds level by level",
     smoke: false,
     run: async (ctx) => {
-      const cdp = await openBoardPage(ctx, `f10-nested-${Date.now()}`);
+      const cdp = await openBoardPage(ctx, `f10-nested-${Date.now()}`, { width: 1024, height: 720 });
       try {
         const c1 = await createCardViaToolbar(cdp, "N1");
         await dragMouse(cdp, [
@@ -162,13 +162,14 @@ export const TIER1_3C_HIERARCHY: TestCase[] = [
         await clickAt(cdp, 40, 140);
         const c3Raw = await createCardViaToolbar(cdp, "N3");
         await dragMouse(cdp, [
-          { x: c3Raw.left + c3Raw.width * 0.5, y: c3Raw.top + c3Raw.height * 0.5 },
-          { x: c3Raw.left + c3Raw.width * 0.5, y: c3Raw.top + c3Raw.height * 0.5 + 140 },
+          { x: c3Raw.left + c3Raw.width * 0.5, y: c3Raw.top + 30 },
+          { x: c3Raw.left + c3Raw.width * 0.5, y: c3Raw.top + 170 },
         ]);
         const c3 = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => b.top - a.top)[0];
         if (!c3) throw new Error("Missing moved N3");
         await selectBoxCenter(cdp, boxes[0]);
-        await selectBoxCenter(cdp, c3, CDP_MOD.SHIFT);
+        await clickAt(cdp, c3.left + c3.width * 0.5, c3.top + 20, CDP_MOD.SHIFT);
+        await delay(80);
         await cdp.evalJson(`document.querySelector('[data-selection-action="group"]')?.click()`);
         await delay(80);
         await pressKey(cdp, "Enter", "Enter");

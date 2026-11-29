@@ -25,14 +25,15 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
 import { IssueStore } from "@context/issues";
-import { DeploymentTracker } from "./deployments.js";
-import { handler, MAX_BODY, type HttpContext } from "./http.js";
-import type { Fetcher } from "./pagefetch.js";
-import { Previews } from "./previews.js";
-import { parseClientMessage, type HubEvent, type HubMessage } from "./protocol.js";
-import { AssetStore, EventStore } from "./store.js";
+import { DeploymentTracker } from "./deployments.ts";
+import { handler, MAX_BODY, type HttpContext } from "./http.ts";
+import type { Fetcher } from "./pagefetch.ts";
+import { Previews } from "./previews.ts";
+import { parseClientMessage, type HubEvent, type HubMessage } from "./protocol.ts";
+import { AssetStore, EventStore } from "./store.ts";
+import { TailscaleResolver } from "./tailscale.ts";
 
-export type { HubEvent, HubMessage } from "./protocol.js";
+export type { HubEvent, HubMessage } from "./protocol.ts";
 
 export interface HubOptions {
   dir: string;
@@ -45,6 +46,8 @@ export interface HubOptions {
   log?: (line: string) => void;
   /** How link previews reach the web (tests stand one in). */
   fetch?: Fetcher;
+  /** Tailscale WhoIs resolver override (tests inject a mock UDS resolver). */
+  tailscale?: TailscaleResolver;
 }
 
 export interface Hub {
@@ -69,11 +72,13 @@ function send(ws: WebSocket, msg: HubMessage): void {
 /** The WebSocket side: catch-up on hello, live relay, acks. */
 class Relay {
   readonly peers = new Map<WebSocket, Peer>();
+  private readonly events: EventStore;
+  private readonly say: (line: string) => void;
 
-  constructor(
-    private readonly events: EventStore,
-    private readonly say: (line: string) => void,
-  ) {}
+  constructor(events: EventStore, say: (line: string) => void) {
+    this.events = events;
+    this.say = say;
+  }
 
   /** Store what's new and tell every caught-up device. Returns the ids taken. */
   accept(incoming: unknown[], from: string): string[] {
@@ -144,11 +149,13 @@ export async function createHub(opts: HubOptions): Promise<Hub> {
   const assets = new AssetStore(join(opts.dir, "assets"));
   const issues = new IssueStore(opts.issuesDir ?? join(opts.dir, "issues"));
   const deployments = new DeploymentTracker(issues.dir, opts.gitDir);
+  const tailscale = opts.tailscale ?? new TailscaleResolver();
   const ctx: HttpContext = {
     events,
     assets,
     issues,
     deployments,
+    tailscale,
     previews: new Previews(join(opts.dir, "previews.jsonl"), assets, opts.fetch),
     accept: (incoming, from) => relay.accept(incoming, from),
     devices: () => [...relay.peers.values()].flatMap((p) => (p.device ? [p.device] : [])),

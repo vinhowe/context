@@ -28,6 +28,11 @@
     if (!row) group.rows.push((row = { action: binding.action, keys: [], help: helpFor(binding) }));
     row.keys.push(binding.keys.join(""));
   }
+  const everywhereGroup = groups.find((candidate) => candidate.name.copy === "agents.help.everywhere");
+  everywhereGroup?.rows.push({ keys: ["Cmd+B", "Ctrl+B"], help: copy("agents.sidebar.toggle") });
+  const issuesGroup = groups.find((candidate) => candidate.name.copy === "agents.region.issues");
+  const undoRow = issuesGroup?.rows.find((candidate) => candidate.action === "undoIssue");
+  undoRow?.keys.push("Cmd+Z", "Ctrl+Z");
 
   const EDITOR_ROWS: readonly Row[] = [
     { keys: ["Esc"], help: copy("agents.help.editor_normal") },
@@ -47,7 +52,7 @@
   <div
     class="max-h-[85vh] w-[min(56rem,94vw)] overflow-auto rounded-popover border bg-popover text-popover-foreground shadow-xl"
   >
-    <header class="flex h-10 items-center gap-3 border-b px-4">
+    <header class="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-1.5">
       <span class="text-xs font-semibold"><Text text={copy("agents.help.title")} /></span>
       <span class="flex items-center gap-1.5 text-muted-foreground">
         <Text text={copy("agents.help.counts")} /><Kbd>5j</Kbd>

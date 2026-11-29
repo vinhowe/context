@@ -162,7 +162,7 @@ export const TIER4_SCENARIOS_A: TestCase[] = [
       const boardId = `s2-ios-${Date.now()}`;
       const cdp = await openBoardPage(ctx, boardId, { width: 390, height: 844, dpr: 3, mobile: true });
       try {
-        await waitForSelector(cdp, "[data-mobile-tool-dock]");
+        await waitForSelector(cdp, "[data-tool-dock]");
         await pressKey(cdp, "p", "KeyP");
         await dispatchTouch(cdp, "touchStart", [{ id: 1, x: 90, y: 260 }]);
         await dispatchTouch(cdp, "touchMove", [{ id: 1, x: 160, y: 290 }]);
@@ -182,7 +182,7 @@ export const TIER4_SCENARIOS_A: TestCase[] = [
         await selectBoxCenter(cdp, card);
         await waitForSelector(cdp, "[data-selection-bar]");
         const bar = (await queryBoxes(cdp, "[data-selection-bar]"))[0];
-        const dock = (await queryBoxes(cdp, "[data-mobile-tool-dock]"))[0];
+        const dock = (await queryBoxes(cdp, "[data-tool-dock]"))[0];
         assertOk(
           bar !== undefined && dock !== undefined && !rectsOverlap(bar, dock, 0),
           "Mobile SelectionBar overlaps dock",
@@ -216,10 +216,10 @@ export const TIER4_SCENARIOS_A: TestCase[] = [
     run: async (ctx) => {
       const cdp = await openBoardPage(ctx, `s3-kbd-${Date.now()}`, { width: 1024, height: 720 });
       try {
-        await openPalette(cdp, "New Card");
+        await openPalette(cdp, "Card Tool");
         await pressKey(cdp, "Enter", "Enter");
         await delay(100);
-        await pressKey(cdp, "Enter", "Enter");
+        await clickAt(cdp, 500, 340);
         await waitForSelector(cdp, "[data-card-editor]");
         await insertText(cdp, "# Keyboard Flow");
         await pressKey(cdp, "Escape", "Escape");

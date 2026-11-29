@@ -27,7 +27,7 @@ async function check(url: string, token: string): Promise<void> {
 /** The hook's command for each event it runs on, and what it matches there. */
 function entries(): Record<string, { matcher?: string; command: string }> {
   // Node by its full path: the desktop app's hooks don't get a login shell's PATH.
-  const node = `"${process.execPath}" --experimental-strip-types --no-warnings "${join(DIR, "hook.ts")}"`;
+  const node = `"${process.execPath}" "${join(DIR, "hook.ts")}"`;
   return { UserPromptSubmit: { command: node } };
 }
 
@@ -80,7 +80,7 @@ function addHook(): string {
 const [url] = process.argv.slice(2);
 const token = process.env.THREAD_TOKEN?.trim();
 if (!url || !token) {
-  console.error("usage: THREAD_TOKEN=… node --experimental-strip-types setup.ts <gateway url>");
+  console.error("usage: THREAD_TOKEN=… node setup.ts <gateway url>");
   process.exit(1);
 }
 await check(url, token);

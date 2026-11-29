@@ -1,7 +1,6 @@
 # sidebar (desktop prototype)
 
-A docked, vim-first threads sidebar. Separate from `apps/overlay` (own name, data, launchd label,
-CDP port) so both run side by side. For why it's shaped this way, read [DESIGN.md](DESIGN.md) first.
+A docked, vim-first threads sidebar. For why it's shaped this way, read [DESIGN.md](DESIGN.md) first.
 
 ## Model
 
@@ -55,7 +54,7 @@ projection of the log (`src/shared/model.ts`), which main and the renderer each 
 ## Sync
 
 Every device keeps its own full log and syncs it through the hub on neutron (`hub/`, systemd
-unit `ops/note-hub.service`, `ws://neutron:9330/sync`).
+unit `ops/context-hub.service`, `ws://neutron:9330/sync`).
 
 - This device's events are pushed until the hub acknowledges them, by the renderer's store
   (`src/shared/livestore/hubsync.ts`); the ones still waiting stay in the store and survive
@@ -128,7 +127,7 @@ The log is an outline. Threads inside the one you're viewing are folds you can o
 | `⌃w s` (`⌃w v`) | split the pane you're in, as vim does: the same below it, you in the new one. Each pane is a thread, or a day's, week's or month's thread, and each is fully live, with its own selection, folds and scroll; the keys act on the one with the keyboard, and the others stay as they were |
 | `⌃w j` `⌃w k` (`⌃j` `⌃k`) | into the pane below or above (wide, `⌃w h` `⌃w l`, `⌃h` `⌃l`: left or right; `⌃w w` / `⌃w W`: round), or click in one; `⌃w p` back to the one you were in last, `⌃w t` / `⌃w b` the first and the last. As in vim, every `⌃w` command works with ⌃ still held (`⌃w ⌃w`, `⌃w ⌃p`) |
 | `⌃w c` (`⌃w q`) / `⌃w o` | close the pane you're in / keep only the one you're in |
-| ⌥-click | on a line of the interface's copy (the Comic Relief words): a note to keep it as it is or change its words; drawn in sans once said, and kept for the code (`copy.json`) |
+| ⌃⇧I | toggle `@context/dev-review` inspect mode: click any draft UI copy (Comic Relief words) to approve or reword it in `copy/catalog.toml`, or pin an issue into `@context/issues` |
 | `⌃w T` (`:window`) | the pane you're in, in a window of its own: a plain window beside the sidebar, on the same log, at the thread it showed (a pane among others goes from the sidebar) |
 | `gt` | the threads view: the threads by attention (Recent) and by structure (By area), then entries in no thread (also `:threads`, or "N in no thread"). Over the day you were on, so `c` plans for it; `gt` or `q` goes back. |
 | `}` / `{` | at Today, collapsed glance (and in the threads and pins views): the next section's heading, or back to this section's (again: the one before's). Under the title, a summary line names each section and how much is in it; a click goes there |
@@ -206,7 +205,7 @@ pnpm --filter @context/sidebar test   # model tests (vitest)
 
 On photon:
 
-- `node --experimental-strip-types scripts/cdp.ts 9334 shot|eval|keys|type …`, from
+- `node scripts/cdp.ts 9334 shot|eval|keys|type …`, from
   `~/dev/note-agent`, drives the renderer.
 - The app runs under launchd (`com.vinhowe.note-sidebar`), so macOS attributes permissions to the
   app rather than to ssh.

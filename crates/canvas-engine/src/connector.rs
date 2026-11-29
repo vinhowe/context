@@ -5,6 +5,7 @@ use crate::geometry::{
     effective_node_bounds, effective_node_rotation, node_local_to_world, rotate_vec,
     rotated_rect_aabb, seg_dist_sq,
 };
+use crate::scene::EffectiveScene;
 use canvas_math::{Camera, Rect, Vec2};
 use canvas_schema::{ConnectorCap, ConnectorEndpoint, Node, NodeId, NodeKind};
 use canvas_sync::{BoardDoc, TextCrdt};
@@ -37,10 +38,11 @@ pub struct ConnectorRoute {
     pub end_dir: Vec2,
 }
 
-/// Resolve a `ConnectorEndpoint` into world coordinates using effective bounds & rotation.
+/// Resolve a `ConnectorEndpoint` into world coordinates through `EffectiveScene`
+/// (incorporating smoothed remote peer poses when live).
 #[must_use]
-pub fn resolve_endpoint(
-    doc: &BoardDoc,
+pub fn resolve_endpoint_in_scene(
+    scene: &EffectiveScene<'_>,
     text: &impl TextCrdt,
     ep: &ConnectorEndpoint,
     fallback: Vec2,
@@ -52,15 +54,15 @@ pub fn resolve_endpoint(
             target_rect: None,
         },
         ConnectorEndpoint::Bound { node_id, anchor } => {
-            let Some(target) = doc.nodes.get(node_id) else {
+            let Some(target) = scene.doc.nodes.get(node_id) else {
                 return ResolvedEndpoint {
                     pos: fallback,
                     normal: None,
                     target_rect: None,
                 };
             };
-            let bounds = effective_node_bounds(doc, text, target);
-            let rot = effective_node_rotation(target);
+            let bounds = scene.effective_node_bounds(text, target);
+            let rot = scene.node_rotation(target);
             let ax = anchor.x.clamp(0.0, 1.0);
             let ay = anchor.y.clamp(0.0, 1.0);
             let local = Vec2::new(ax * bounds.width, ay * bounds.height);
@@ -74,6 +76,17 @@ pub fn resolve_endpoint(
             }
         }
     }
+}
+
+/// Resolve a `ConnectorEndpoint` into world coordinates using effective bounds & rotation.
+#[must_use]
+pub fn resolve_endpoint(
+    doc: &BoardDoc,
+    text: &impl TextCrdt,
+    ep: &ConnectorEndpoint,
+    fallback: Vec2,
+) -> ResolvedEndpoint {
+    resolve_endpoint_in_scene(&EffectiveScene::durable(doc), text, ep, fallback)
 }
 
 /// Resolve a bound endpoint using only stored `Node.bounds` (used by `resolve.rs` without `TextCrdt`).
@@ -93,6 +106,23 @@ pub fn resolve_endpoint_static(doc: &BoardDoc, ep: &ConnectorEndpoint, fallback:
     }
 }
 
+/// Deterministically route a `NodeKind::Connector` through `EffectiveScene` so attached
+/// connectors automatically re-route live as remote peers move connected nodes or endpoints.
+#[must_use]
+pub fn route_connector_in_scene(
+    scene: &EffectiveScene<'_>,
+    text: &impl TextCrdt,
+    node: &Node,
+) -> Option<ConnectorRoute> {
+    let (start, end) = scene.connector_endpoints(node)?;
+    let raw = scene.node_bounds_raw(node);
+    let fb_s = Vec2::new(raw.x, raw.y);
+    let fb_e = Vec2::new(raw.x + raw.width, raw.y + raw.height);
+    let r_start = resolve_endpoint_in_scene(scene, text, &start, fb_s);
+    let r_end = resolve_endpoint_in_scene(scene, text, &end, fb_e);
+    Some(route_between(r_start, r_end))
+}
+
 /// Deterministically route a `NodeKind::Connector` into orthogonal `FigJam` elbow segments.
 #[must_use]
 pub fn route_connector(
@@ -100,17 +130,7 @@ pub fn route_connector(
     text: &impl TextCrdt,
     node: &Node,
 ) -> Option<ConnectorRoute> {
-    let NodeKind::Connector { start, end, .. } = &node.kind else {
-        return None;
-    };
-    let fb_s = Vec2::new(node.bounds.x, node.bounds.y);
-    let fb_e = Vec2::new(
-        node.bounds.x + node.bounds.width,
-        node.bounds.y + node.bounds.height,
-    );
-    let r_start = resolve_endpoint(doc, text, start, fb_s);
-    let r_end = resolve_endpoint(doc, text, end, fb_e);
-    Some(route_between(r_start, r_end))
+    route_connector_in_scene(&EffectiveScene::durable(doc), text, node)
 }
 
 /// Pure deterministic elbow router between two resolved endpoints (shared by committed & live preview connectors).
@@ -156,17 +176,27 @@ pub fn route_between(start: ResolvedEndpoint, end: ResolvedEndpoint) -> Connecto
     }
 }
 
-/// Tight world AABB of a routed connector padded by its stroke width.
+/// Tight world AABB of a routed connector evaluated through `EffectiveScene`.
 #[must_use]
-pub fn connector_bounds(doc: &BoardDoc, text: &impl TextCrdt, node: &Node) -> Rect {
+pub fn connector_bounds_in_scene(
+    scene: &EffectiveScene<'_>,
+    text: &impl TextCrdt,
+    node: &Node,
+) -> Rect {
     let pad = match &node.kind {
         NodeKind::Connector { width, .. } => f64::from(width.max(4.0)) * 2.5,
         _ => 6.0,
     };
-    let Some(route) = route_connector(doc, text, node) else {
-        return node.bounds;
+    let Some(route) = route_connector_in_scene(scene, text, node) else {
+        return scene.node_bounds_raw(node);
     };
     polyline_bounds(&route.points, pad)
+}
+
+/// Tight world AABB of a routed connector padded by its stroke width.
+#[must_use]
+pub fn connector_bounds(doc: &BoardDoc, text: &impl TextCrdt, node: &Node) -> Rect {
+    connector_bounds_in_scene(&EffectiveScene::durable(doc), text, node)
 }
 
 /// Compute tight AABB around a polyline padded by `pad`.

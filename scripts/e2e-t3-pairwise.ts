@@ -81,7 +81,7 @@ export const TIER3_PAIRWISE_A: TestCase[] = [
         await delay(150);
         await openPalette(cdp, "gRPC");
         await delay(200);
-        const text = await cdp.evalJson<string>(`document.querySelector('[role="listbox"]')?.textContent ?? ""`);
+        const text = await cdp.evalJson<string>(`document.querySelector('[role="menu"]')?.textContent ?? ""`);
         assertOk(text.includes("gRPC") || text.includes("ConnSearchSrc"), "FTS5 Cmd+K missed connector label");
         assertNoBrowserErrors(cdp);
       } finally {

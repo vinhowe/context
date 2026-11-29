@@ -254,7 +254,7 @@ export function createLivePreviewExtensions(config: LivePreviewConfig): Extensio
     vimCompartment.of(config.vimMode ? vim({ status: false }) : []),
     history(),
     keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
-    EditorView.lineWrapping,
+    ...(config.style.sizing === "auto_width" ? [] : [EditorView.lineWrapping]),
     liveField,
     buildLivePreviewTheme(config.zoom, config.style),
   ];
