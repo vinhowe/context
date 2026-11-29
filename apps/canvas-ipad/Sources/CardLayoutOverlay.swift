@@ -1,4 +1,15 @@
 import SwiftUI
+import UIKit
+
+/// Adaptive canvas surface matching Web `--color-surface`:
+/// pure white (`oklch(1 0 0)`) in light mode and elevated charcoal (`oklch(0.205 0 0)`) in dark mode.
+enum CanvasSurfaceColors {
+  static let cardSurface = Color(
+    uiColor: UIColor { traits in
+      traits.userInterfaceStyle == .dark ? UIColor(white: 0.13, alpha: 1.0) : .white
+    }
+  )
+}
 
 struct CanvasLayoutRun: Codable, Equatable, Sendable {
   let x: Double
@@ -82,7 +93,7 @@ struct CardLayoutOverlay: View {
     return ZStack(alignment: .topLeading) {
       if !isLoose {
         RoundedRectangle(cornerRadius: cornerR, style: .continuous)
-          .fill(Color(uiColor: .secondarySystemBackground))
+          .fill(CanvasSurfaceColors.cardSurface)
           .overlay(
             RoundedRectangle(cornerRadius: cornerR, style: .continuous)
               .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
@@ -93,6 +104,12 @@ struct CardLayoutOverlay: View {
       ForEach(Array(card.layout.pills.enumerated()), id: \.offset) { _, pill in
         RoundedRectangle(cornerRadius: 4 * z, style: .continuous)
           .fill(pill.is_error ? Color.red.opacity(0.12) : Color.primary.opacity(0.08))
+          .overlay {
+            if pill.is_error {
+              RoundedRectangle(cornerRadius: 4 * z, style: .continuous)
+                .strokeBorder(Color.red.opacity(0.40), lineWidth: 1)
+            }
+          }
           .frame(width: pill.rect.width * z, height: pill.rect.height * z)
           .offset(x: pill.rect.x * z, y: pill.rect.y * z)
       }

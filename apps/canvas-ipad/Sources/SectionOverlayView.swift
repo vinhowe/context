@@ -4,6 +4,8 @@ import SwiftUI
 struct SectionOverlayView: View {
   let bridge: CanvasEngineBridge
   @State private var draftTitle: String = ""
+  @State private var titleSelection: TextSelection?
+  @State private var cancelledEdit: Bool = false
   @FocusState private var isTitleFocused: Bool
 
   var body: some View {
@@ -31,14 +33,14 @@ struct SectionOverlayView: View {
     let fontSize = CGFloat(max(10.0, 12.0 * sec.zoom))
     let minW = CGFloat(max(110.0, sec.header_width))
     let h = CGFloat(sec.header_height)
-    return TextField("Section", text: $draftTitle)
+    return TextField("Section", text: $draftTitle, selection: $titleSelection)
       .font(.system(size: fontSize, weight: .medium))
       .focused($isTitleFocused)
       .padding(.horizontal, 8)
       .frame(minWidth: minW, minHeight: h, maxHeight: h)
       .background(
         RoundedRectangle(cornerRadius: 6, style: .continuous)
-          .fill(Color(uiColor: .systemBackground))
+          .fill(CanvasSurfaceColors.cardSurface)
       )
       .overlay(
         RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -47,12 +49,25 @@ struct SectionOverlayView: View {
       .onSubmit {
         bridge.setSectionTitle(nodeId: sec.node_id, title: draftTitle)
       }
+      .onKeyPress(.escape) {
+        cancelledEdit = true
+        draftTitle = sec.title
+        bridge.editingSectionId = nil
+        isTitleFocused = false
+        return .handled
+      }
       .onAppear {
+        cancelledEdit = false
         draftTitle = sec.title
         isTitleFocused = true
+        Task { @MainActor in
+          if !draftTitle.isEmpty {
+            titleSelection = TextSelection(range: draftTitle.startIndex..<draftTitle.endIndex)
+          }
+        }
       }
       .onChange(of: isTitleFocused) { _, focused in
-        if !focused && bridge.editingSectionId == sec.node_id {
+        if !focused && !cancelledEdit && bridge.editingSectionId == sec.node_id {
           bridge.setSectionTitle(nodeId: sec.node_id, title: draftTitle)
         }
       }
@@ -80,7 +95,7 @@ struct SectionOverlayView: View {
       .background(
         ZStack {
           RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .fill(Color(uiColor: .secondarySystemBackground))
+            .fill(CanvasSurfaceColors.cardSurface)
           if !isNeutral {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
               .fill(tint.opacity(0.18))

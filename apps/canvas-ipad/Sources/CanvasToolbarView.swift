@@ -49,6 +49,7 @@ struct FloatingBar<Content: View>: View {
 /// Slim split top bar: brand/search/sync on top-left, undo/redo/zoom on top-right.
 /// Stays compact and overflow-free across landscape, portrait, and Split View widths.
 struct CanvasTopBarView: View {
+  @Environment(ReviewStore.self) private var review: ReviewStore?
   @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
 
   let bridge: CanvasEngineBridge
@@ -65,11 +66,22 @@ struct CanvasTopBarView: View {
     isNarrow || (isTopDocked && viewportWidth < 960)
   }
 
+  private var syncVariant: String {
+    bridge.syncStatus == .online ? "online" : "offline"
+  }
+
+  private var syncFallback: String {
+    bridge.syncStatus == .online ? "Synced" : "Offline — queued locally"
+  }
+
+  private var resolvedSyncLabel: String {
+    review?.entry(id: "status.sync")?.variants?[syncVariant] ?? syncFallback
+  }
+
   var body: some View {
     HStack(spacing: 8) {
       FloatingBar {
-        CopyText(id: "app.title", fallback: "Canvas")
-          .fontWeight(.semibold)
+        CopyText(id: "app.title", fallback: "Context", bold: true)
           .padding(.horizontal, isNarrow ? 8 : 12)
           .frame(height: 36)
 
@@ -104,9 +116,14 @@ struct CanvasTopBarView: View {
             .fill(bridge.syncStatus == .online ? Color.green : Color.secondary.opacity(0.4))
             .frame(width: 7, height: 7)
           if !isCompactSync {
-            Text(bridge.syncStatus == .online ? "Synced" : "Offline")
-              .font(.subheadline)
-              .foregroundStyle(.secondary)
+            CopyText(
+              id: "status.sync",
+              fallback: syncFallback,
+              variant: syncVariant,
+              textStyle: .subheadline
+            )
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
           }
           if !bridge.remotePeers.isEmpty {
             Text("+\(bridge.remotePeers.count)")
@@ -118,7 +135,7 @@ struct CanvasTopBarView: View {
         }
         .padding(.horizontal, isCompactSync ? 8 : 10)
         .frame(height: 36)
-        .accessibilityLabel(bridge.syncStatus == .online ? "Synced" : "Offline")
+        .accessibilityLabel(resolvedSyncLabel)
       }
       .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
         onMeasureLeading?(width)
@@ -173,12 +190,17 @@ struct CanvasTopBarView: View {
           tooltipCoordinator?.dismiss()
           bridge.resetCamera()
         } label: {
-          Text("\(bridge.zoomPercent)%")
-            .font(.subheadline.weight(.medium).monospacedDigit())
-            .foregroundStyle(.secondary)
-            .frame(minWidth: 56, minHeight: 36)
-            .padding(.horizontal, 6)
-            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+          CopyText(
+            id: "toolbar.zoom_label",
+            fallback: "\(bridge.zoomPercent)%",
+            params: ["percent": "\(bridge.zoomPercent)"],
+            textStyle: .subheadline,
+            monospacedDigits: true
+          )
+          .foregroundStyle(.secondary)
+          .frame(minWidth: 56, minHeight: 36)
+          .padding(.horizontal, 6)
+          .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
         .keyboardShortcut("0", modifiers: .command)

@@ -180,12 +180,17 @@ final class CanvasTooltipCoordinator {
   }
 }
 
-private enum TooltipShortcutParser {
-  private static let appleMods: Set<Character> = ["⌘", "⇧", "⌥"]
+enum ShortcutKeyParser {
+  private static let appleMods: Set<Character> = ["⌘", "⇧", "⌥", "⌃"]
 
   static func tokens(for shortcut: String) -> [String] {
+    let trimmed = shortcut.trimmingCharacters(in: .whitespaces)
+    guard !trimmed.isEmpty else { return [] }
+    if trimmed.contains("+"), !trimmed.hasSuffix("+") {
+      return trimmed.split(separator: "+").map { String($0).trimmingCharacters(in: .whitespaces) }
+    }
     var result: [String] = []
-    var rest = Substring(shortcut.trimmingCharacters(in: .whitespaces))
+    var rest = Substring(trimmed)
     while let first = rest.first, appleMods.contains(first) {
       result.append(String(first))
       rest = rest.dropFirst()
@@ -194,6 +199,56 @@ private enum TooltipShortcutParser {
       result.append(String(rest))
     }
     return result
+  }
+}
+
+/// Shared segmented SF Symbol keycaps for hover tooltips and the Command Palette.
+struct ShortcutKeycapsView: View {
+  let shortcut: String
+  var foreground: Color = .secondary
+  var fill: Color = Color.primary.opacity(0.08)
+  var border: Color = Color.primary.opacity(0.14)
+
+  var body: some View {
+    HStack(spacing: 2) {
+      ForEach(Array(ShortcutKeyParser.tokens(for: shortcut).enumerated()), id: \.offset) { _, token in
+        keycap(for: token)
+      }
+    }
+  }
+
+  @ViewBuilder
+  private func keycap(for token: String) -> some View {
+    Group {
+      switch token {
+      case "⌘":
+        Image(systemName: "command")
+          .font(.system(size: 9, weight: .semibold))
+      case "⇧":
+        Image(systemName: "shift")
+          .font(.system(size: 9, weight: .semibold))
+      case "⌥":
+        Image(systemName: "option")
+          .font(.system(size: 9, weight: .semibold))
+      case "⌃":
+        Image(systemName: "control")
+          .font(.system(size: 9, weight: .semibold))
+      case "⌫":
+        Image(systemName: "delete.left")
+          .font(.system(size: 9, weight: .semibold))
+      default:
+        Text(token)
+          .font(.system(size: 10, weight: .semibold))
+      }
+    }
+    .foregroundStyle(foreground)
+    .padding(.horizontal, 4)
+    .frame(minWidth: 18, minHeight: 18)
+    .background(fill, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+    .overlay(
+      RoundedRectangle(cornerRadius: 4, style: .continuous)
+        .strokeBorder(border, lineWidth: 0.5)
+    )
   }
 }
 
@@ -237,11 +292,12 @@ private struct CanvasHoverTooltipPill: View {
         .lineLimit(1)
 
       if let shortcut, !shortcut.isEmpty {
-        HStack(spacing: 2) {
-          ForEach(Array(TooltipShortcutParser.tokens(for: shortcut).enumerated()), id: \.offset) { _, token in
-            keycap(for: token)
-          }
-        }
+        ShortcutKeycapsView(
+          shortcut: shortcut,
+          foreground: textColor.opacity(0.95),
+          fill: keycapFill,
+          border: keycapBorder
+        )
       }
     }
     .padding(.horizontal, 8)
@@ -255,34 +311,6 @@ private struct CanvasHoverTooltipPill: View {
     .fixedSize()
     .allowsHitTesting(false)
     .accessibilityHidden(true)
-  }
-
-  @ViewBuilder
-  private func keycap(for token: String) -> some View {
-    Group {
-      switch token {
-      case "⌘":
-        Image(systemName: "command")
-          .font(.system(size: 9, weight: .semibold))
-      case "⇧":
-        Image(systemName: "shift")
-          .font(.system(size: 9, weight: .semibold))
-      case "⌥":
-        Image(systemName: "option")
-          .font(.system(size: 9, weight: .semibold))
-      default:
-        Text(token)
-          .font(.system(size: 10, weight: .semibold))
-      }
-    }
-    .foregroundStyle(textColor.opacity(0.95))
-    .padding(.horizontal, 4)
-    .frame(minWidth: 18, minHeight: 18)
-    .background(keycapFill, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-    .overlay(
-      RoundedRectangle(cornerRadius: 4, style: .continuous)
-        .strokeBorder(keycapBorder, lineWidth: 0.5)
-    )
   }
 }
 

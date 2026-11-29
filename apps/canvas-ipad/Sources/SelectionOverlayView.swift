@@ -155,7 +155,7 @@ struct SelectionOverlayView: View {
   var body: some View {
     ZStack(alignment: .topLeading) {
       if !isEditing, let hb = overlay.hover_box {
-        Rectangle()
+        RoundedRectangle(cornerRadius: 2, style: .continuous)
           .strokeBorder(Color.primary.opacity(0.32), lineWidth: 1)
           .frame(width: hb.width, height: hb.height)
           .rotationEffect(.radians(hb.rotation_rad), anchor: .center)
@@ -181,12 +181,13 @@ struct SelectionOverlayView: View {
 
         ForEach(overlay.handles) { h in
           RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-            .fill(Color(uiColor: .systemBackground))
+            .fill(CanvasSurfaceColors.cardSurface)
             .overlay(
               RoundedRectangle(cornerRadius: 2.5, style: .continuous)
                 .strokeBorder(Color.primary, lineWidth: 1.5)
             )
             .frame(width: 11, height: 11)
+            .rotationEffect(.radians(sb.rotation_rad))
             .position(x: h.x, y: h.y)
         }
 

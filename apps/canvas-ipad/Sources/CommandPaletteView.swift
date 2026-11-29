@@ -3,6 +3,8 @@ import SwiftUI
 /// Concentric native Command Palette (`Cmd+K` / `Cmd+/` or touch/Scribble search icon).
 /// Displays keyboard shortcut badges only when a physical keyboard is attached.
 struct CommandPaletteView: View {
+  @Environment(ReviewStore.self) private var review: ReviewStore?
+
   let bridge: CanvasEngineBridge
   let viewportSize: CGSize
 
@@ -12,6 +14,10 @@ struct CommandPaletteView: View {
 
   private var results: [CanvasActionDescriptor] {
     bridge.searchActions(query: query)
+  }
+
+  private var placeholderText: String {
+    review?.entry(id: "palette.placeholder")?.template ?? "Search commands..."
   }
 
   var body: some View {
@@ -28,7 +34,7 @@ struct CommandPaletteView: View {
             .font(.body.weight(.medium))
             .foregroundStyle(.secondary)
 
-          TextField("Search commands...", text: $query)
+          TextField(placeholderText, text: $query)
             .textFieldStyle(.plain)
             .font(.body)
             .focused($searchFocused)
@@ -66,13 +72,12 @@ struct CommandPaletteView: View {
         ScrollView {
           LazyVStack(spacing: 2) {
             if results.isEmpty {
-              Text("No matching commands")
-                .font(.subheadline)
+              CopyText(id: "palette.empty", fallback: "No matching commands", textStyle: .subheadline)
                 .foregroundStyle(.secondary)
                 .padding(.vertical, 24)
             } else {
               ForEach(Array(results.enumerated()), id: \.element.id) { idx, item in
-                paletteRow(item: item, highlighted: idx == selectedIndex)
+                paletteRow(item: item, idx: idx, highlighted: idx == selectedIndex)
               }
             }
           }
@@ -104,16 +109,25 @@ struct CommandPaletteView: View {
       selectedIndex = 0
     }
     .onKeyPress(.downArrow) {
-      if !results.isEmpty {
-        selectedIndex = (selectedIndex + 1) % results.count
-      }
+      moveSelection(delta: 1)
       return .handled
     }
     .onKeyPress(.upArrow) {
-      if !results.isEmpty {
-        selectedIndex = (selectedIndex - 1 + results.count) % results.count
-      }
+      moveSelection(delta: -1)
       return .handled
+    }
+    .onKeyPress(characters: CharacterSet(charactersIn: "jknpJKNP"), phases: .down) { press in
+      guard press.modifiers.contains(.control) else { return .ignored }
+      let lower = press.characters.lowercased()
+      if lower == "j" || lower == "n" {
+        moveSelection(delta: 1)
+        return .handled
+      }
+      if lower == "k" || lower == "p" {
+        moveSelection(delta: -1)
+        return .handled
+      }
+      return .ignored
     }
     .onKeyPress(.escape) {
       bridge.isPaletteOpen = false
@@ -121,7 +135,12 @@ struct CommandPaletteView: View {
     }
   }
 
-  private func paletteRow(item: CanvasActionDescriptor, highlighted: Bool) -> some View {
+  private func moveSelection(delta: Int) {
+    guard !results.isEmpty else { return }
+    selectedIndex = (selectedIndex + delta + results.count) % results.count
+  }
+
+  private func paletteRow(item: CanvasActionDescriptor, idx: Int, highlighted: Bool) -> some View {
     let check = item.check
     return Button {
       execute(item)
@@ -160,22 +179,20 @@ struct CommandPaletteView: View {
           .fontWeight(.medium)
           .lineLimit(1)
 
-        Spacer()
+        if !item.enabled, let reasonCopyId = item.disabled_reason_copy_id {
+          CopyText(id: reasonCopyId, fallback: "", textStyle: .caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+        }
+
+        Spacer(minLength: 8)
 
         Text(item.category)
           .font(.footnote)
           .foregroundStyle(.secondary)
 
-        if bridge.hasHardwareKeyboard, let shortcut = item.shortcut {
-          Text(shortcut)
-            .font(.footnote.weight(.medium).monospaced())
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 3)
-            .background(
-              Color.primary.opacity(0.08),
-              in: RoundedRectangle(cornerRadius: 5, style: .continuous)
-            )
+        if bridge.hasHardwareKeyboard, let shortcut = item.shortcut, !shortcut.isEmpty {
+          ShortcutKeycapsView(shortcut: shortcut)
         }
       }
       .padding(.horizontal, 10)
@@ -189,6 +206,11 @@ struct CommandPaletteView: View {
     }
     .buttonStyle(.plain)
     .disabled(!item.enabled)
+    .onHover { hovering in
+      if hovering {
+        selectedIndex = idx
+      }
+    }
     .accessibilityValue(accessibilityValue(for: check))
     .accessibilityAddTraits(check?.kind == .radio && check?.checked == true ? .isSelected : [])
   }

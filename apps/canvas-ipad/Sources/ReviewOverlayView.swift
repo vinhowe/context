@@ -371,7 +371,7 @@ private struct ReviewDrawerSheet: View {
                 Text(entry?.template ?? id)
                   .font(
                     (entry?.status ?? .draft) == .approved
-                      ? .custom("DMSans-Regular", size: 15)
+                      ? .custom("DMSans9pt-Regular", size: 15)
                       : .custom("ComicRelief-Regular", size: 14)
                   )
                   .foregroundStyle(.primary)
