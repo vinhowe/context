@@ -417,6 +417,20 @@ final class CanvasEngineBridge {
     guard let h = handle else { return false }
     let changed = raw.withCString { canvas_receive_sync_msg_json(h, $0) }
     if changed {
+      if activeWidget != nil, let sPtr = canvas_active_widget_session_json(h) {
+        defer { canvas_free_string(sPtr) }
+        let json = String(cString: sPtr)
+        if let data = json.data(using: .utf8),
+           let decoded = try? JSONDecoder().decode(CanvasRenderedWidget?.self, from: data),
+           decoded != activeWidget
+        {
+          activeWidget = decoded
+          if decoded == nil {
+            widgetSandboxResetToken &+= 1
+            isCapturingWidgetSnapshot = false
+          }
+        }
+      }
       refreshSemanticTree()
       scheduleOcrIfNeeded()
     }
@@ -1189,10 +1203,11 @@ final class CanvasEngineBridge {
       guard let self, !self.isDisposed, self.widgetSandboxResetToken == capturedToken else { return }
       self.isCapturingWidgetSnapshot = false
       guard self.activeWidget == nil || self.activeWidget?.node_id == active.node_id else { return }
-      if let dataUrl, !dataUrl.isEmpty {
+      let stillActive = self.activeWidget?.node_id == active.node_id
+      if stillActive, let dataUrl, !dataUrl.isEmpty {
         self.updateWidgetRuntime(nodeId: active.node_id, snapshotDataUrl: dataUrl, errorMessage: nil)
       }
-      if self.activeWidget?.node_id == active.node_id {
+      if self.activeWidget == nil || stillActive {
         self.endWidgetInteraction()
       }
     }

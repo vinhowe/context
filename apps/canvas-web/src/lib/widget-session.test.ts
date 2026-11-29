@@ -334,4 +334,47 @@ void describe("createWidgetController & blast-radius isolation", () => {
     assert.equal(widgets.get("w1")?.summary, "step=2");
     assert.equal(isSafeImageDataUrl(widgets.get("w1")?.snapshot_data_url ?? ""), true);
   });
+
+  void it("skips dead-node runtime commits when the active widget is deleted remotely", () => {
+    const widgets = new Map<string, VisibleWidget>([["w-del", makeWidget({ node_id: "w-del" })]]);
+    let activeId: string | null = "w-del";
+    const runtimeCalls: string[] = [];
+    let observedActive: VisibleWidget | null = null;
+    let observedNonce = 0;
+
+    const ctrl = createWidgetController({
+      readVisibleWidgets: () => [...widgets.values()],
+      readActiveWidgetSession: () => {
+        const w = activeId ? widgets.get(activeId) : undefined;
+        return w ? { ...w, is_interacting: true } : null;
+      },
+      beginWidgetInteractionAt: () => null,
+      endWidgetInteraction: () => {
+        activeId = null;
+      },
+      updateWidgetState: () => true,
+      updateWidgetRuntime: (commit) => {
+        runtimeCalls.push(commit.nodeId);
+        return false;
+      },
+      onWidgetsUpdated: (_list, active, nonce) => {
+        observedActive = active;
+        observedNonce = nonce;
+      },
+      onCommitUi: () => undefined,
+    });
+
+    ctrl.refresh();
+    assert.equal(observedActive?.node_id, "w-del");
+    const nonceBefore = observedNonce;
+
+    // Simulate remote sync deletion of the active widget.
+    widgets.delete("w-del");
+    activeId = null;
+    ctrl.refresh();
+
+    assert.equal(observedActive, null);
+    assert.ok(observedNonce > nonceBefore);
+    assert.deepEqual(runtimeCalls, []);
+  });
 });

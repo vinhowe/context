@@ -177,7 +177,42 @@ impl CanvasEngine {
                 }
                 self.sync.text.import_b64(&update_b64).unwrap_or(false)
             }
-            other => self.sync.receive_server_msg(other),
+            other => {
+                let changed = self.sync.receive_server_msg(other);
+                self.reconcile_tool_after_sync();
+                changed
+            }
+        }
+    }
+
+    fn reconcile_tool_after_sync(&mut self) {
+        let nodes = &self.sync.view_doc.nodes;
+        let reset_tool = match &self.tool {
+            ToolState::InteractingWidget { node_id } => !nodes
+                .get(node_id)
+                .is_some_and(|n| matches!(n.kind, NodeKind::Widget { .. })),
+            ToolState::EditingText { node_id, .. } => !nodes
+                .get(node_id)
+                .is_some_and(|n| matches!(n.kind, NodeKind::Card { .. })),
+            _ => false,
+        };
+        if reset_tool {
+            self.tool = ToolState::Idle;
+        }
+        self.selection.retain(|id| nodes.contains_key(id));
+        if self
+            .entered_group
+            .as_ref()
+            .is_some_and(|gid| !nodes.contains_key(gid))
+        {
+            self.entered_group = None;
+        }
+        if self
+            .hovered_node
+            .as_ref()
+            .is_some_and(|hid| !nodes.contains_key(hid))
+        {
+            self.hovered_node = None;
         }
     }
 
@@ -2681,5 +2716,114 @@ mod tests {
             (widened_ratio - post_ratio).abs() < 1e-3,
             "ratio drifted: {post_ratio:.4} -> {widened_ratio:.4}"
         );
+    }
+
+    fn ack_pending_as_snapshot(engine: &mut CanvasEngine, board_id: &str, server_seq: u64) {
+        engine.sync_connected();
+        let acked: Vec<_> = engine
+            .drain_sync_outbox()
+            .into_iter()
+            .filter_map(|out| match out {
+                SyncClientMsg::PushPatch { op_id, .. } => Some(op_id),
+                _ => None,
+            })
+            .collect();
+        let nodes: Vec<_> = engine.doc().nodes.values().cloned().collect();
+        assert!(engine.receive_sync_msg(SyncServerMsg::Snapshot {
+            board_id: BoardId(board_id.to_owned()),
+            server_seq,
+            nodes,
+            text_snapshot_b64: None,
+            acked_ops: acked,
+        }));
+    }
+
+    fn press_test_key(engine: &mut CanvasEngine, key: &str, code: &str, mods: u8) -> bool {
+        engine
+            .handle_key_down(
+                &KeyPress {
+                    key,
+                    code,
+                    mods,
+                    now_ms: 100,
+                },
+                Vec2::new(1280.0, 720.0),
+            )
+            .handled
+    }
+
+    #[test]
+    fn remote_delete_of_interacting_widget_resets_tool_to_idle_and_restores_shortcuts() {
+        let mut engine = CanvasEngine::new(BoardId("h3-widget".to_owned()));
+        let wid = engine
+            .create_widget(
+                Rect::new(40.0, 40.0, 260.0, 180.0),
+                WidgetCreateSpec {
+                    bundle_id: "ai.timer".to_owned(),
+                    title: Some("Timer".to_owned()),
+                    html: None,
+                    state_json: "{}".to_owned(),
+                    summary: None,
+                },
+            )
+            .unwrap();
+        let c_other = engine
+            .create_card(Rect::new(400.0, 40.0, 200.0, 130.0), "Other")
+            .unwrap();
+        assert!(engine.begin_widget_interaction(&wid).is_some());
+        ack_pending_as_snapshot(&mut engine, "h3-widget", 2);
+
+        assert!(engine.receive_sync_msg(SyncServerMsg::Committed {
+            server_seq: 3,
+            op_id: canvas_schema::OpId {
+                client: ClientId("remote-peer".to_owned()),
+                seq: 1,
+            },
+            ops: vec![canvas_schema::NodeOp::Remove(wid.clone())],
+            agent_turn: None,
+        }));
+        assert!(matches!(engine.tool, ToolState::Idle));
+        assert!(engine.active_widget_session().is_none());
+
+        engine.set_tool_mode(ToolMode::Ink);
+        assert!(press_test_key(&mut engine, "v", "KeyV", 0));
+        assert_eq!(engine.tool_mode, ToolMode::Select);
+
+        engine.selection.insert(c_other.clone());
+        assert!(press_test_key(&mut engine, "Backspace", "Backspace", 0));
+        assert!(!engine.doc().nodes.contains_key(&c_other));
+        assert!(press_test_key(&mut engine, "z", "KeyZ", MOD_PRIMARY));
+        assert!(engine.doc().nodes.contains_key(&c_other));
+    }
+
+    #[test]
+    fn remote_delete_of_edited_card_resets_tool_to_idle_via_snapshot_and_committed() {
+        let mut engine = CanvasEngine::new(BoardId("h3-edit".to_owned()));
+        let card = engine
+            .create_card(Rect::new(40.0, 40.0, 240.0, 140.0), "Editing")
+            .unwrap();
+        assert!(engine.begin_editing_node(&card).is_some());
+
+        engine.sync_connected();
+        let acked: Vec<_> = engine
+            .drain_sync_outbox()
+            .into_iter()
+            .filter_map(|out| match out {
+                SyncClientMsg::PushPatch { op_id, .. } => Some(op_id),
+                _ => None,
+            })
+            .collect();
+
+        assert!(engine.receive_sync_msg(SyncServerMsg::Snapshot {
+            board_id: BoardId("h3-edit".to_owned()),
+            server_seq: 5,
+            nodes: vec![],
+            text_snapshot_b64: None,
+            acked_ops: acked,
+        }));
+        assert!(matches!(engine.tool, ToolState::Idle));
+        assert!(engine.active_edit_session().is_none());
+        assert!(press_test_key(&mut engine, "p", "KeyP", 0));
+        assert_eq!(engine.tool_mode, ToolMode::Ink);
     }
 }
