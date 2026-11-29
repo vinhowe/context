@@ -21,7 +21,7 @@ const SPEC_BY_ID: Record<IssueAppId, IssueAppSpec> = {
   sidebar: { id: "sidebar", label: "Sidebar", mention: "@sidebar", aliases: ["sidebar", "sidebar-writing"] },
   canvas: { id: "canvas", label: "Canvas", mention: "@canvas", aliases: ["canvas", "canvas-web"] },
   "canvas-ipad": { id: "canvas-ipad", label: "iPad", mention: "@ipad", aliases: ["ipad", "canvas-ipad"] },
-  hub: { id: "hub", label: "Hub", mention: "@hub", aliases: ["hub", "note-hub"] },
+  hub: { id: "hub", label: "Hub", mention: "@hub", aliases: ["hub", "context-hub", "note-hub"] },
 };
 
 export const ISSUE_APPS: readonly IssueAppSpec[] = ISSUE_APP_IDS.map((id) => SPEC_BY_ID[id]);

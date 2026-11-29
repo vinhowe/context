@@ -54,7 +54,7 @@ projection of the log (`src/shared/model.ts`), which main and the renderer each 
 ## Sync
 
 Every device keeps its own full log and syncs it through the hub on neutron (`hub/`, systemd
-unit `ops/note-hub.service`, `ws://neutron:9330/sync`).
+unit `ops/context-hub.service`, `ws://neutron:9330/sync`).
 
 - This device's events are pushed until the hub acknowledges them, by the renderer's store
   (`src/shared/livestore/hubsync.ts`); the ones still waiting stay in the store and survive

@@ -1,4 +1,4 @@
-// Reactive browser-safe issue & copy store synced in real time over note-hub SSE (/issues/stream).
+// Reactive browser-safe issue & copy store synced in real time over context-hub SSE (/issues/stream).
 import {
   affectedDependents,
   attachmentName,

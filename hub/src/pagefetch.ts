@@ -3,7 +3,7 @@
 // never a throw.
 
 const TIMEOUT_MS = 6000;
-const UA = "Mozilla/5.0 (compatible; note-hub link previews)";
+const UA = "Mozilla/5.0 (compatible; context-hub link previews)";
 
 /** What came back: the address it ended at, its type, and up to `max` bytes of it. */
 export interface Fetched {

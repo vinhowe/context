@@ -724,7 +724,7 @@ apps/sidebar/
                           Claude Code hook it serves (standalone files Node runs as TypeScript)
 hub/src/                  the sync hub: protocol.ts (shared with the sidebar as
                           @context/hub/protocol), store.ts, http.ts, hub.ts (WebSocket relay)
-ops/note-hub.service      systemd user units on neutron
+ops/context-hub.service   systemd user units on neutron
 scripts/                  redeploy-sidebar.sh, cdp.ts (drive a renderer over CDP),
                           check-size.ts (complexity and size limits)
 ```
@@ -760,8 +760,8 @@ scripts/                  redeploy-sidebar.sh, cdp.ts (drive a renderer over CDP
 
 ## 5. Machines and dev loop
 
-- **neutron:** Linux, where you develop. It runs the hub (`systemctl --user status note-hub`;
-  data in `~/.local/share/note-hub/`). Tailscale's HTTPS puts it in front of the tailnet
+- **neutron:** Linux, where you develop. It runs the hub (`systemctl --user status context-hub`;
+  data in `~/.local/share/context-hub/`). Tailscale's HTTPS puts it in front of the tailnet
   (`tailscale serve`, 9430), for the phone.
 - **photon:** the user's macOS 26 laptop (arm64), where the app runs.
   - Data lives in `~/Library/Application Support/note-sidebar/`.

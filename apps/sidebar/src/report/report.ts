@@ -16,7 +16,7 @@ import { printEvents, printUsage } from "./print";
 import { fetchFrom, parseUsage, readEvents, readFolder, type Fetched } from "./source";
 import { summarize } from "./summary";
 
-const HUB_EVENTS = join(homedir(), ".local/share/note-hub/hub.db");
+const HUB_EVENTS = join(homedir(), ".local/share/context-hub/hub.db");
 
 function option(argv: string[], name: string): string | undefined {
   const i = argv.indexOf(name);

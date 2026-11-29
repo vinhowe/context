@@ -20,7 +20,7 @@ enum ReviewSyncState: Equatable, Sendable {
   }
 }
 
-/// Offline-first SwiftUI store synced with `note-hub` (`/issues/ops` and `/issues/assets/<sha>.<ext>`).
+/// Offline-first SwiftUI store synced with `context-hub` (`/issues/ops` and `/issues/assets/<sha>.<ext>`).
 /// Keeps local `ops.jsonl` + content-addressed images in Application Support so capture works offline.
 @MainActor
 @Observable
@@ -220,7 +220,7 @@ final class ReviewStore {
     return image.pngData()
   }
 
-  // MARK: - Sync with note-hub (/issues/ops & /issues/assets)
+  // MARK: - Sync with context-hub (/issues/ops & /issues/assets)
 
   func sync() async {
     let trimmedBase = hubURL.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))

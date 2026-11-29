@@ -22,6 +22,7 @@ describe("normalizeIssueApp", () => {
     expect(normalizeIssueApp("ipad")).toBe("canvas-ipad");
     expect(normalizeIssueApp("canvas-ipad")).toBe("canvas-ipad");
     expect(normalizeIssueApp("hub")).toBe("hub");
+    expect(normalizeIssueApp("context-hub")).toBe("hub");
     expect(normalizeIssueApp("note-hub")).toBe("hub");
     expect(normalizeIssueApp("  @IPAD  ")).toBe("canvas-ipad");
     expect(normalizeIssueApp("@Canvas-Web")).toBe("canvas");

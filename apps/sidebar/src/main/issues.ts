@@ -1,6 +1,6 @@
 // Offline-first issue & copy-review store for Electron main (`photon`):
 // keeps a local @context/issues store in `place.data/issues/` and syncs ops + image attachments
-// to note-hub's `/issues/*` doorway whenever `hub` is configured and reachable.
+// to context-hub's `/issues/*` doorway whenever `hub` is configured and reachable.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";

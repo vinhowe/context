@@ -1,4 +1,4 @@
-// Client helpers for note-hub's `/issues/verify-status` git-ancestry endpoint.
+// Client helpers for context-hub's `/issues/verify-status` git-ancestry endpoint.
 import type { IssueOp } from "@context/issues/core";
 
 export type VerifyBuildState = "live" | "staged" | "not_deployed" | "unknown";

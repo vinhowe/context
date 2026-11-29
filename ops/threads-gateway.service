@@ -1,6 +1,6 @@
 [Unit]
 Description=threads gateway: the Claude Code thread hook's way in to the hub (127.0.0.1:9432, Funnel on 10000)
-After=network-online.target note-hub.service
+After=network-online.target context-hub.service
 
 [Service]
 WorkingDirectory=/home/user/dev/note-agent/apps/sidebar

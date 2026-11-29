@@ -390,7 +390,7 @@ private struct ReviewDrawerSheet: View {
 
   private var syncTab: some View {
     Form {
-      Section("note-hub Endpoint") {
+      Section("context-hub Endpoint") {
         TextField("https://neutron.tailnet.ts.net:9430", text: Bindable(review).hubURL)
           .textInputAutocapitalization(.never)
           .autocorrectionDisabled()
@@ -414,7 +414,7 @@ private struct ReviewDrawerSheet: View {
         }
       }
       Section("How it works") {
-        Text("Issues, screenshots, and copy approvals save offline on this iPad first and sync to note-hub on neutron over Tailscale.")
+        Text("Issues, screenshots, and copy approvals save offline on this iPad first and sync to context-hub on neutron over Tailscale.")
           .font(.system(size: 13))
           .foregroundStyle(.secondary)
       }

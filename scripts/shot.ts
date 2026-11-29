@@ -161,7 +161,7 @@ async function startTargetServer(target: string, root: string): Promise<{ url: s
       ...process.env,
       PORT: String(port),
       T3_SERVER_URL: process.env.T3_SERVER_URL ?? "http://127.0.0.1:13874",
-      NOTE_HUB_URL: process.env.NOTE_HUB_URL ?? "http://127.0.0.1:9330",
+      CONTEXT_HUB_URL: process.env.CONTEXT_HUB_URL ?? process.env.NOTE_HUB_URL ?? "http://127.0.0.1:9330",
     },
   });
   const url = `http://localhost:${String(port)}/`;
