@@ -33,6 +33,7 @@
     type CanvasBridge,
     type CanvasContextMenuState,
     DEFAULT_TOOL_PREFS,
+    type TextSpliceInput,
     type ToolPrefsSnapshot,
   } from "#lib/wasm/bridge";
   import {
@@ -273,7 +274,7 @@
       styleActions.setConnectorLabel(id, label);
     }}
     onCancelConnectorEdit={() => (editingConnectorId = null)}
-    onSplice={(s) => applyCardTextSplice(bridge, bootSession.readOnly, s, commitAndDirty)}
+    onSplice={(s: TextSpliceInput) => applyCardTextSplice(bridge, bootSession.readOnly, s, commitAndDirty)}
     onCloseEditor={closeEditor}
   />
   <CanvasChrome

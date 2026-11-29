@@ -754,11 +754,131 @@ mod tests {
         assert!(tree_str.contains("Handwriting: Approve budget"));
     }
 
+    async fn seed_ink_stroke(state: &Arc<AppState>, board_id: &str, node_id: &str) {
+        state
+            .hub
+            .dispatch_agent_command(
+                &BoardId(board_id.to_owned()),
+                &Command::CreateNode {
+                    node: Node {
+                        id: NodeId(node_id.to_owned()),
+                        parent: None,
+                        bounds: Rect::new(360.0, 20.0, 120.0, 40.0),
+                        rotation_rad: 0.0,
+                        z_order: format!("z-{node_id}"),
+                        kind: NodeKind::Ink(InkStroke {
+                            origin: Vec2::new(360.0, 20.0),
+                            created_at_ms: 100,
+                            color: Oklch::new(0.2, 0.0, 0.0, 1.0),
+                            base_width: 3.0,
+                            points: vec![InkPointDelta {
+                                dx: 0.0,
+                                dy: 0.0,
+                                dt_ms: 0,
+                                pressure: 0.6,
+                                tilt_x: 0.0,
+                                tilt_y: 0.0,
+                            }],
+                            ocr_text: None,
+                            ocr_confidence: None,
+                            ocr_lang: None,
+                            ocr_updated_at_ms: None,
+                        }),
+                        extra: BTreeMap::new(),
+                    },
+                    agent_turn: None,
+                },
+            )
+            .await
+            .unwrap();
+    }
+
+    async fn search_api_board_ids(state: &Arc<AppState>, q: &str) -> Vec<String> {
+        use crate::api::{SearchQuery, search_handler};
+        use axum::extract::Query;
+
+        let res = search_handler(
+            Query(SearchQuery {
+                q: q.to_owned(),
+                limit: Some(10),
+                include_archived: false,
+                folder_id: None,
+            }),
+            State(Arc::clone(state)),
+        )
+        .await
+        .unwrap()
+        .0;
+        res.results.into_iter().map(|h| h.board_id).collect()
+    }
+
+    async fn assert_deleted_board_rejects_widget_and_ocr(
+        state: &Arc<AppState>,
+        board_id: &str,
+        widget_id: String,
+    ) {
+        assert!(
+            state
+                .hub
+                .delete_board(&BoardId(board_id.to_owned()))
+                .await
+                .unwrap()
+        );
+        let deleted_create = call_tool(
+            state,
+            "canvas_create_widget",
+            json!({ "board_id": board_id, "bundle_id": "ai.x" }),
+        )
+        .await;
+        assert_eq!(deleted_create["isError"], json!(true));
+        let deleted_snap = call_tool(
+            state,
+            "canvas_get_widget_snapshot",
+            json!({ "board_id": board_id }),
+        )
+        .await;
+        assert_eq!(deleted_snap["isError"], json!(true));
+        assert!(
+            state
+                .hub
+                .update_agent_widget(
+                    &BoardId(board_id.to_owned()),
+                    &WidgetUpdateSpec {
+                        node_id: widget_id,
+                        title: Some("Ghost".to_owned()),
+                        html: None,
+                        state_json: None,
+                        summary: None,
+                        snapshot_data_url: None,
+                        error_message: None,
+                        agent_turn: None,
+                    },
+                )
+                .await
+                .is_err()
+        );
+        assert!(
+            state
+                .hub
+                .write_ink_ocr(
+                    &BoardId(board_id.to_owned()),
+                    &[InkOcrWriteback {
+                        node_id: "ink-fts-1".to_owned(),
+                        ocr_text: "Ghost".to_owned(),
+                        ocr_confidence: Some(0.5),
+                        ocr_lang: None,
+                        ocr_updated_at_ms: None,
+                    }],
+                    None,
+                )
+                .await
+                .is_err()
+        );
+    }
+
     #[tokio::test]
     async fn mcp_widget_and_ocr_updates_index_into_fts5_and_respect_deleted_boards() {
-        use crate::api::{SearchQuery, search_handler};
         use crate::store::{CreateBoardInput, FolderFilter};
-        use axum::extract::Query;
 
         let state = test_state();
         state
@@ -809,59 +929,9 @@ mod tests {
         )
         .await;
         assert!(updated.get("isError").is_none());
+        assert_eq!(search_api_board_ids(&state, "Zeta").await, vec!["b-fts-w"]);
 
-        let api_res = search_handler(
-            Query(SearchQuery {
-                q: "Zeta".to_owned(),
-                limit: Some(10),
-                include_archived: false,
-                folder_id: None,
-            }),
-            State(Arc::clone(&state)),
-        )
-        .await
-        .unwrap()
-        .0;
-        assert_eq!(api_res.results.len(), 1);
-        assert_eq!(api_res.results[0].board_id, "b-fts-w");
-
-        state
-            .hub
-            .dispatch_agent_command(
-                &BoardId("b-fts-w".to_owned()),
-                &Command::CreateNode {
-                    node: Node {
-                        id: NodeId("ink-fts-1".to_owned()),
-                        parent: None,
-                        bounds: Rect::new(360.0, 20.0, 120.0, 40.0),
-                        rotation_rad: 0.0,
-                        z_order: "z-ink-fts".to_owned(),
-                        kind: NodeKind::Ink(InkStroke {
-                            origin: Vec2::new(360.0, 20.0),
-                            created_at_ms: 100,
-                            color: Oklch::new(0.2, 0.0, 0.0, 1.0),
-                            base_width: 3.0,
-                            points: vec![InkPointDelta {
-                                dx: 0.0,
-                                dy: 0.0,
-                                dt_ms: 0,
-                                pressure: 0.6,
-                                tilt_x: 0.0,
-                                tilt_y: 0.0,
-                            }],
-                            ocr_text: None,
-                            ocr_confidence: None,
-                            ocr_lang: None,
-                            ocr_updated_at_ms: None,
-                        }),
-                        extra: BTreeMap::new(),
-                    },
-                    agent_turn: None,
-                },
-            )
-            .await
-            .unwrap();
-
+        seed_ink_stroke(&state, "b-fts-w", "ink-fts-1").await;
         let ocr_resp = call_tool(
             &state,
             "canvas_write_ink_ocr",
@@ -876,72 +946,11 @@ mod tests {
         )
         .await;
         assert_eq!(ocr_resp["structuredContent"]["updated_count"], json!(1));
-
-        let ocr_hits = search_handler(
-            Query(SearchQuery {
-                q: "Telemetry".to_owned(),
-                limit: Some(10),
-                include_archived: false,
-                folder_id: None,
-            }),
-            State(Arc::clone(&state)),
-        )
-        .await
-        .unwrap()
-        .0;
-        assert_eq!(ocr_hits.results.len(), 1);
-        assert_eq!(ocr_hits.results[0].board_id, "b-fts-w");
-
-        assert!(state.hub.delete_board(&BoardId("b-fts-w".to_owned())).await.unwrap());
-        let deleted_create = call_tool(
-            &state,
-            "canvas_create_widget",
-            json!({ "board_id": "b-fts-w", "bundle_id": "ai.x" }),
-        )
-        .await;
-        assert_eq!(deleted_create["isError"], json!(true));
-        let deleted_snap = call_tool(
-            &state,
-            "canvas_get_widget_snapshot",
-            json!({ "board_id": "b-fts-w" }),
-        )
-        .await;
-        assert_eq!(deleted_snap["isError"], json!(true));
-        assert!(
-            state
-                .hub
-                .update_agent_widget(
-                    &BoardId("b-fts-w".to_owned()),
-                    &WidgetUpdateSpec {
-                        node_id: widget_id,
-                        title: Some("Ghost".to_owned()),
-                        html: None,
-                        state_json: None,
-                        summary: None,
-                        snapshot_data_url: None,
-                        error_message: None,
-                        agent_turn: None,
-                    },
-                )
-                .await
-                .is_err()
+        assert_eq!(
+            search_api_board_ids(&state, "Telemetry").await,
+            vec!["b-fts-w"]
         );
-        assert!(
-            state
-                .hub
-                .write_ink_ocr(
-                    &BoardId("b-fts-w".to_owned()),
-                    &[InkOcrWriteback {
-                        node_id: "ink-fts-1".to_owned(),
-                        ocr_text: "Ghost".to_owned(),
-                        ocr_confidence: Some(0.5),
-                        ocr_lang: None,
-                        ocr_updated_at_ms: None,
-                    }],
-                    None,
-                )
-                .await
-                .is_err()
-        );
+
+        assert_deleted_board_rejects_widget_and_ocr(&state, "b-fts-w", widget_id).await;
     }
 }
