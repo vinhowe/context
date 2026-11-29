@@ -90,7 +90,7 @@ export function resolveGitCommit(ref: string, cwd = process.cwd()): string {
   }
 }
 
-/** Append-only JSONL issue operation log, shared across worktrees and served by note-hub. */
+/** Append-only JSONL issue operation log, shared across worktrees and served by context-hub. */
 export class IssueStore {
   readonly dir: string;
   readonly opsPath: string;

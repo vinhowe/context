@@ -129,7 +129,7 @@ export function canvasBuildCommit(): string | undefined {
   return typeof __BUILD_COMMIT__ === "string" && __BUILD_COMMIT__.length > 0 ? __BUILD_COMMIT__ : undefined;
 }
 
-/** Report the running Canvas Web build SHA to note-hub (best-effort, fails silently if unreachable). */
+/** Report the running Canvas Web build SHA to context-hub (best-effort, fails silently if unreachable). */
 export function reportCanvasDeployment(commit: string): void {
   const clean = commit.trim();
   if (!clean) return;

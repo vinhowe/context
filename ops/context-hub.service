@@ -1,5 +1,5 @@
 [Unit]
-Description=note-hub: sync hub for the threads sidebar (WS /sync + HTTP on 9330)
+Description=context-hub: sync hub for Context (WS /sync + HTTP on 9330)
 After=network-online.target
 
 [Service]
