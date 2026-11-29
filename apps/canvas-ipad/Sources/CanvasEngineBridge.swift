@@ -1448,10 +1448,6 @@ final class CanvasEngineBridge {
     refreshSelectionOverlay()
     refreshEditSession()
     refreshSemanticTree()
-    let now = CACurrentMediaTime()
-    let dt = min(max(now - lastPresenceStepTime, 0.0), 0.1)
-    lastPresenceStepTime = now
-    let step = canvas_step_presence(h, dt)
     if (step & 1) != 0 {
       refreshRemotePeers()
     }

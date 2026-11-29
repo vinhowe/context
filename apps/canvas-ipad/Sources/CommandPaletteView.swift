@@ -152,7 +152,7 @@ struct CommandPaletteView: View {
                   sectionHeader(id: "search.section_actions", fallback: "Actions")
                   ForEach(Array(actionItems.enumerated()), id: \.element.id) { idx, item in
                     let entryId = PaletteEntry.action(item).id
-                    actionRow(item: item, highlighted: idx == clampedSelectedIndex)
+                    actionRow(item: item, index: idx, highlighted: idx == clampedSelectedIndex)
                       .id(entryId)
                   }
                 }
@@ -161,8 +161,9 @@ struct CommandPaletteView: View {
                   let baseOffset = actionItems.count
                   sectionHeader(id: "search.section_boards", fallback: "Boards")
                   ForEach(Array(boardItems.enumerated()), id: \.element.id) { idx, board in
+                    let entryIndex = baseOffset + idx
                     let entryId = PaletteEntry.board(board).id
-                    boardRow(board: board, highlighted: (baseOffset + idx) == clampedSelectedIndex)
+                    boardRow(board: board, index: entryIndex, highlighted: entryIndex == clampedSelectedIndex)
                       .id(entryId)
                   }
                 }
@@ -185,8 +186,9 @@ struct CommandPaletteView: View {
                     .padding(.vertical, 10)
                   } else {
                     ForEach(Array(contentHits.enumerated()), id: \.element.id) { idx, hit in
+                      let entryIndex = baseOffset + idx
                       let entryId = PaletteEntry.contentHit(hit).id
-                      contentHitRow(hit: hit, highlighted: (baseOffset + idx) == clampedSelectedIndex)
+                      contentHitRow(hit: hit, index: entryIndex, highlighted: entryIndex == clampedSelectedIndex)
                         .id(entryId)
                     }
                   }
@@ -266,7 +268,7 @@ struct CommandPaletteView: View {
       .padding(.bottom, 2)
   }
 
-  private func actionRow(item: CanvasActionDescriptor, highlighted: Bool) -> some View {
+  private func actionRow(item: CanvasActionDescriptor, index: Int, highlighted: Bool) -> some View {
     let check = item.check
     return Button {
       executeAction(item)
@@ -340,7 +342,7 @@ struct CommandPaletteView: View {
     .disabled(!item.enabled)
     .onHover { hovering in
       if hovering {
-        selectedIndex = idx
+        selectedIndex = index
       }
     }
     .accessibilityValue(accessibilityValue(for: check))
@@ -358,7 +360,7 @@ struct CommandPaletteView: View {
     }
   }
 
-  private func boardRow(board: BoardSummary, highlighted: Bool) -> some View {
+  private func boardRow(board: BoardSummary, index: Int, highlighted: Bool) -> some View {
     Button {
       openBoard(board.id)
     } label: {
@@ -406,9 +408,14 @@ struct CommandPaletteView: View {
       .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
     .buttonStyle(.plain)
+    .onHover { hovering in
+      if hovering {
+        selectedIndex = index
+      }
+    }
   }
 
-  private func contentHitRow(hit: BoardSearchHit, highlighted: Bool) -> some View {
+  private func contentHitRow(hit: BoardSearchHit, index: Int, highlighted: Bool) -> some View {
     Button {
       openBoard(hit.board_id)
     } label: {
@@ -447,6 +454,11 @@ struct CommandPaletteView: View {
       .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
     .buttonStyle(.plain)
+    .onHover { hovering in
+      if hovering {
+        selectedIndex = index
+      }
+    }
   }
 
   private func scheduleContentSearch(for rawQuery: String) {
