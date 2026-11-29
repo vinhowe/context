@@ -91,9 +91,14 @@ struct CommandPaletteView: View {
       .padding(.horizontal, 20)
     }
     .onAppear {
-      query = ""
+      #if DEBUG
+        query = DebugShotScenario.paletteQuery ?? ""
+        searchFocused = !DebugShotScenario.isActive
+      #else
+        query = ""
+        searchFocused = true
+      #endif
       selectedIndex = 0
-      searchFocused = true
     }
     .onChange(of: query) { _, _ in
       selectedIndex = 0

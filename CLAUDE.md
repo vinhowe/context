@@ -55,6 +55,13 @@ an issue, flip it to `status = "approved"` via the confirmation hook).
 - `just check-rust` / `just build-wasm` / `just check-pr`: Rust fmt + panic-free clippy + tests,
   WASM build, and full Canvas PR gate.
 - `scripts/build-ipad.sh [sim|device]`: build and deploy the Swift/Metal iPad canvas app.
+- `scripts/shot-ipad.sh [--scene default|empty|peers|selection|palette|review] [--query <text>] [--appearance light|dark] [--dock bottom|top|left|right] [--skip-build] [--device <udid>] <out.png>`:
+  capture deterministic before/after iPad screenshots on `photon` via strictly headless
+  `xcrun simctl` (never `open -a Simulator`; boots with `--disabledJob` for the four
+  audio/telephony/media LaunchDaemons so Mac system audio/AirPods on `photon` are never disrupted;
+  always auto-shuts down on `EXIT` trap; disables live sync so shots never mutate the live board on
+  `neutron`). Build once with `scripts/build-ipad.sh sim`, then pass `--skip-build` for fast
+  multi-scene captures.
 - `pnpm test:behavior`: the sidebar's ~600-step behavior record (~15s, ~19s when the renderer
   changed; `--against <ref>` for a live side-by-side).
 - `pnpm -C apps/sidebar test:perf`: the sidebar's speed with a year (and more) of history, keydown
