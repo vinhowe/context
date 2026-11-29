@@ -68,33 +68,7 @@ struct CanvasIPadApp: App {
             .ignoresSafeArea()
           }
 
-          ZStack(alignment: .topLeading) {
-            ForEach(bridge.remotePeers) { peer in
-              if let x = peer.screen_x, let y = peer.screen_y {
-                let accent = OklchColor(l: 0.62, c: 0.16, h: peer.hue).swiftUIColor
-                HStack(spacing: 4) {
-                  Image(systemName: "cursorarrow")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(accent)
-                  HStack(spacing: 3) {
-                    Image(systemName: peer.clientKindSymbol)
-                      .font(.system(size: 9, weight: .semibold))
-                    Text(peer.display_name)
-                      .font(.system(size: 10, weight: .medium))
-                  }
-                  .foregroundStyle(.white)
-                  .padding(.horizontal, 6)
-                  .padding(.vertical, 2)
-                  .background(accent, in: Capsule())
-                }
-                .offset(x: x, y: y)
-                .allowsHitTesting(false)
-              }
-            }
-          }
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-          .ignoresSafeArea()
-          .allowsHitTesting(false)
+          PeerCursorsOverlay(peers: bridge.remotePeers)
 
           CanvasChromeOverlay(bridge: bridge, viewportSize: geo.size)
 

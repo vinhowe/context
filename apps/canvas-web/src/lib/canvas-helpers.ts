@@ -30,9 +30,8 @@ function updateMoveSideEffects(b: InputBindings, packed: Float64Array): void {
   const x = packed[packed.length - 4];
   const y = packed[packed.length - 3];
   if (x === undefined || y === undefined) return;
-  const mode = b.getToolMode();
-  if (mode === "eraser") b.setHoverPos({ x, y });
-  if (mode === "ink") b.getSync()?.sendPresence(x, y, true);
+  if (b.getToolMode() === "eraser") b.setHoverPos({ x, y });
+  b.getSync()?.sendPresence(x, y, true);
 }
 
 function buildPointerCallbacks(b: InputBindings) {
@@ -44,7 +43,7 @@ function buildPointerCallbacks(b: InputBindings) {
       b.setDrawingInk(drawing);
       if (mode === "eraser") b.setHoverPos({ x: ev.x, y: ev.y });
       b.getBridge()?.canvas.pointerDownUnified(ev.x, ev.y, ev.ts, ev.pressure, ev.shift, ev.forcePan);
-      if (drawing) b.getSync()?.sendPresence(ev.x, ev.y, true, true);
+      b.getSync()?.sendPresence(ev.x, ev.y, true, true);
       b.onOverlayChanged();
       b.markDirty();
     },
@@ -58,6 +57,7 @@ function buildPointerCallbacks(b: InputBindings) {
       b.setDrawingInk(false);
       b.setHoverPos({ x, y });
       b.getBridge()?.canvas.pointerUpUnified(x, y, ts, p);
+      b.getSync()?.sendPresence(x, y, true, true);
       b.onCommitUi();
     },
     onPointerCancel: () => {
