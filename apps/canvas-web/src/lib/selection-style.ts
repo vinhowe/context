@@ -1,5 +1,19 @@
 import type { OklchColor } from "#lib/color";
-import type { ConnectorStyleView, MixedValue } from "#lib/wasm/types";
+import type { ConnectorStyleView, MixedValue, TextFont } from "#lib/wasm/types";
+
+export interface FontVoiceOption {
+  id: TextFont;
+  label: string;
+}
+
+/** Curated 5-voice typography selector order (most-used first). */
+export const FONT_VOICE_OPTIONS: readonly FontVoiceOption[] = [
+  { id: "sans", label: "Sans" },
+  { id: "serif", label: "Serif" },
+  { id: "mono", label: "Mono" },
+  { id: "sketch", label: "Comic" },
+  { id: "rounded", label: "Rounded" },
+];
 
 export type ConnectorCapPreset = "none" | "end" | "both";
 

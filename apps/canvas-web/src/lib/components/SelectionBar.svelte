@@ -19,8 +19,8 @@
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import Separator from "#lib/components/ui/separator/Separator.svelte";
   import { fontClassForVoice } from "#lib/live-preview-theme";
-  import { formatMixedNumber, sameOklchSwatch } from "#lib/selection-style";
-  import type { ConnectorStyleView, InkStyleView, SectionStyleView, TextFont, TextStyleView } from "#lib/wasm/bridge";
+  import { FONT_VOICE_OPTIONS, formatMixedNumber, sameOklchSwatch } from "#lib/selection-style";
+  import type { ConnectorStyleView, InkStyleView, SectionStyleView, TextStyleView } from "#lib/wasm/bridge";
 
   interface Props {
     hasSelection: boolean;
@@ -38,14 +38,6 @@
 
   const p: Props = $props();
 
-  const FONTS: { id: TextFont; label: string }[] = [
-    { id: "serif", label: "Serif" },
-    { id: "sans", label: "Sans" },
-    { id: "rounded", label: "Allo" },
-    { id: "sketch", label: "Comic" },
-    { id: "mono", label: "Mono" },
-  ];
-
   function preventFocusLoss(e: MouseEvent): void {
     e.preventDefault();
   }
@@ -60,7 +52,7 @@
 >
   <FloatingBar class="no-scrollbar max-w-full overflow-x-auto touch-pan-x">
     {#if p.textStyle}
-      {#each FONTS as f (f.id)}
+      {#each FONT_VOICE_OPTIONS as f (f.id)}
         <Button
           data-font-choice={f.id}
           variant={p.textStyle.font === f.id ? "default" : "ghost"}

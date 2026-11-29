@@ -24,11 +24,11 @@ struct SelectionBarView: View {
   let onRunAction: (String) -> Void
 
   private let voices: [(id: String, label: String)] = [
-    ("serif", "Serif"),
     ("sans", "Sans"),
-    ("rounded", "Allo"),
-    ("sketch", "Comic"),
+    ("serif", "Serif"),
     ("mono", "Mono"),
+    ("sketch", "Comic"),
+    ("rounded", "Rounded"),
   ]
 
   var body: some View {

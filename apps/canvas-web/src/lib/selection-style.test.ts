@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { connectorCapPreset, formatMixedNumber, sameOklchSwatch } from "./selection-style.ts";
+import { connectorCapPreset, FONT_VOICE_OPTIONS, formatMixedNumber, sameOklchSwatch } from "./selection-style.ts";
+
+void test("FONT_VOICE_OPTIONS uses frequency order with Rounded label", () => {
+  assert.deepEqual(FONT_VOICE_OPTIONS, [
+    { id: "sans", label: "Sans" },
+    { id: "serif", label: "Serif" },
+    { id: "mono", label: "Mono" },
+    { id: "sketch", label: "Comic" },
+    { id: "rounded", label: "Rounded" },
+  ]);
+});
 
 void test("sameOklchSwatch returns false for mixed (null) colors", () => {
   const red = { l: 0.62, c: 0.21, h: 25, a: 1 };
