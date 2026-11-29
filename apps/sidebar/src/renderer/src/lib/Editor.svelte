@@ -20,7 +20,6 @@
   const {
     entry,
     doc,
-    placeholder = "",
     insert = "end",
     cursor,
     onsave,
@@ -38,7 +37,6 @@
     /** The entry edited (for # to file it). */
     entry?: Id;
     doc: string;
-    placeholder?: string;
     insert?: "start" | "end" | false;
     cursor?: "start" | "end" | number;
     onsave: (text: string) => void;
@@ -120,7 +118,6 @@
   onMount(() => {
     view = createEditor(el, {
       doc,
-      placeholder,
       insert,
       cursor,
       hooks: {

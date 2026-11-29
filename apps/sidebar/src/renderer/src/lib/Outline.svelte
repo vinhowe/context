@@ -6,7 +6,6 @@
   import { tick, untrack } from "svelte";
   import { Copy } from "@context/dev-review";
   import { pinOf } from "$shared/pins";
-  import { copyPlain } from "./copy";
   import { cancelEdit, handoff, hasNeighbor, keepEditing, saveEdit } from "./edit";
   import type { VimMode } from "./editor";
   import { arrivalKey, isPinSection, isRow, type Line, type Row } from "./outline";
@@ -135,7 +134,6 @@
       doc={store.model.get(ui.editing.id)?.text ?? ""}
       insert={ui.editing.insert}
       cursor={ui.editing.cursor}
-      placeholder={copyPlain("sidebar.outline.caption_placeholder")}
       onsave={save}
       oncancel={cancelEdit}
       onpin={pinEditing}

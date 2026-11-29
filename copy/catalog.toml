@@ -2093,10 +2093,6 @@ template = "{check} check, {name} name, {leave} leave"
 status = "draft"
 template = "Which of these are names?"
 
-[entries."sidebar.outline.caption_placeholder"]
-status = "approved"
-template = "Caption…"
-
 [entries."sidebar.outline.empty"]
 status = "approved"
 template = "Empty"
