@@ -179,246 +179,187 @@ void describe("buildWidgetSrcdoc & synthesizeWidgetSnapshotDataUrl", () => {
   });
 });
 
+function makeWidgetHarness(
+  initial: VisibleWidget[],
+  beginAt: (sx: number, sy: number, widgets: Map<string, VisibleWidget>) => string | null,
+) {
+  const widgets = new Map<string, VisibleWidget>(initial.map((w) => [w.node_id, w]));
+  let activeId: string | null = null;
+  const commits: WidgetRuntimeCommit[] = [];
+  const runtimeCalls: string[] = [];
+  const observed = { active: null as VisibleWidget | null, nonce: 0 };
+
+  const ctrl = createWidgetController({
+    readVisibleWidgets: () => [...widgets.values()],
+    readActiveWidgetSession: () => {
+      const w = activeId ? widgets.get(activeId) : undefined;
+      return w ? { ...w, is_interacting: true } : null;
+    },
+    beginWidgetInteractionAt: (sx, sy) => {
+      const nextId = beginAt(sx, sy, widgets);
+      if (!nextId) return null;
+      activeId = nextId;
+      for (const [id, w] of widgets) {
+        widgets.set(id, { ...w, is_interacting: id === nextId });
+      }
+      return widgets.get(nextId) ?? null;
+    },
+    endWidgetInteraction: () => {
+      const w = activeId ? widgets.get(activeId) : undefined;
+      if (w && activeId) widgets.set(activeId, { ...w, is_interacting: false });
+      activeId = null;
+    },
+    updateWidgetState: (nodeId, stateJson, summary) => {
+      const w = widgets.get(nodeId);
+      if (!w) return false;
+      widgets.set(nodeId, { ...w, state_json: stateJson, summary: summary ?? w.summary });
+      return true;
+    },
+    updateWidgetRuntime: (commit) => {
+      commits.push(commit);
+      runtimeCalls.push(commit.nodeId);
+      const w = widgets.get(commit.nodeId);
+      if (!w) return false;
+      const nextSnap = commit.snapshotDataUrl !== undefined ? commit.snapshotDataUrl : w.snapshot_data_url;
+      const rawErr = commit.errorMessage;
+      const nextErr = rawErr === undefined ? w.error_message : rawErr?.trim() ? rawErr : null;
+      widgets.set(commit.nodeId, { ...w, snapshot_data_url: nextSnap, error_message: nextErr });
+      return true;
+    },
+    onWidgetsUpdated: (_list, active, nonce) => {
+      observed.active = active;
+      observed.nonce = nonce;
+    },
+    onCommitUi: () => undefined,
+  });
+
+  return {
+    ctrl,
+    widgets,
+    commits,
+    runtimeCalls,
+    observed,
+    getActiveId: () => activeId,
+    setActiveId: (id: string | null) => {
+      activeId = id;
+    },
+  };
+}
+
 void describe("createWidgetController & blast-radius isolation", () => {
   void it("supports activate -> widgetState sync -> deactivate cached snapshot lifecycle", () => {
-    const widgets = new Map<string, VisibleWidget>([["w1", makeWidget({ node_id: "w1" })]]);
-    let activeId: string | null = null;
-    const commits: WidgetRuntimeCommit[] = [];
-    let latestNonce = 0;
+    const h = makeWidgetHarness([makeWidget({ node_id: "w1" })], (sx) => (sx < 50 ? null : "w1"));
 
-    const ctrl = createWidgetController({
-      readVisibleWidgets: () => [...widgets.values()],
-      readActiveWidgetSession: () => {
-        if (!activeId) return null;
-        const w = widgets.get(activeId);
-        return w ? { ...w, is_interacting: true } : null;
-      },
-      beginWidgetInteractionAt: (sx) => {
-        if (sx < 50) return null;
-        activeId = "w1";
-        const w = widgets.get("w1");
-        if (!w) return null;
-        const next = { ...w, is_interacting: true };
-        widgets.set("w1", next);
-        return next;
-      },
-      endWidgetInteraction: () => {
-        if (activeId) {
-          const w = widgets.get(activeId);
-          if (w) widgets.set(activeId, { ...w, is_interacting: false });
-        }
-        activeId = null;
-      },
-      updateWidgetState: (nodeId, stateJson, summary) => {
-        const w = widgets.get(nodeId);
-        if (!w) return false;
-        widgets.set(nodeId, { ...w, state_json: stateJson, summary: summary ?? w.summary });
-        return true;
-      },
-      updateWidgetRuntime: (commit) => {
-        commits.push(commit);
-        const w = widgets.get(commit.nodeId);
-        if (!w) return false;
-        widgets.set(commit.nodeId, {
-          ...w,
-          snapshot_data_url: commit.snapshotDataUrl !== undefined ? commit.snapshotDataUrl : w.snapshot_data_url,
-          error_message: commit.errorMessage !== undefined ? commit.errorMessage : w.error_message,
-        });
-        return true;
-      },
-      onWidgetsUpdated: (_list, _active, nonce) => {
-        latestNonce = nonce;
-      },
-      onCommitUi: () => undefined,
-    });
-
-    assert.equal(ctrl.activateAt(10, 10), false);
-    assert.equal(ctrl.activateAt(150, 150), true);
-    assert.equal(ctrl.handleSandboxMessage("w1", { type: "ready" }), true);
+    assert.equal(h.ctrl.activateAt(10, 10), false);
+    assert.equal(h.ctrl.activateAt(150, 150), true);
+    assert.equal(h.ctrl.handleSandboxMessage("w1", { type: "ready" }), true);
     assert.equal(
-      ctrl.handleSandboxMessage("w1", { type: "widgetState", state: { minutes: 10 }, summary: "10m left" }),
+      h.ctrl.handleSandboxMessage("w1", { type: "widgetState", state: { minutes: 10 }, summary: "10m left" }),
       true,
     );
-    assert.equal(widgets.get("w1")?.state_json, '{"minutes":10}');
+    assert.equal(h.widgets.get("w1")?.state_json, '{"minutes":10}');
 
-    ctrl.deactivate();
-    assert.equal(activeId, null);
-    assert.ok(commits.some((c) => c.nodeId === "w1" && isSafeImageDataUrl(c.snapshotDataUrl ?? "")));
-    assert.ok(latestNonce >= 2);
+    h.ctrl.deactivate();
+    assert.equal(h.getActiveId(), null);
+    assert.ok(h.commits.some((c) => c.nodeId === "w1" && isSafeImageDataUrl(c.snapshotDataUrl ?? "")));
+    assert.ok(h.observed.nonce >= 2);
   });
 
   void it("isolates crashed, malformed, and timed-out widgets without wedging the pooled sandbox", async () => {
-    const widgets = new Map<string, VisibleWidget>([
-      ["w-bad", makeWidget({ node_id: "w-bad", title: "Broken" })],
-      ["w-good", makeWidget({ node_id: "w-good", title: "Healthy" })],
-    ]);
-    let activeId: string | null = null;
-    const observed = { active: null as VisibleWidget | null, nonce: 0 };
-    const getObservedActive = (): VisibleWidget | null => observed.active;
-
-    const ctrl = createWidgetController({
-      readVisibleWidgets: () => [...widgets.values()],
-      readActiveWidgetSession: () => {
-        if (!activeId) return null;
-        const w = widgets.get(activeId);
-        return w ? { ...w, is_interacting: true } : null;
-      },
-      beginWidgetInteractionAt: (sx) => {
-        activeId = sx < 500 ? "w-bad" : "w-good";
-        const w = widgets.get(activeId);
-        if (!w) return null;
-        const next = { ...w, is_interacting: true };
-        widgets.set(activeId, next);
-        return next;
-      },
-      endWidgetInteraction: () => {
-        if (activeId) {
-          const w = widgets.get(activeId);
-          if (w) widgets.set(activeId, { ...w, is_interacting: false });
-        }
-        activeId = null;
-      },
-      updateWidgetState: () => true,
-      updateWidgetRuntime: (commit) => {
-        const w = widgets.get(commit.nodeId);
-        if (!w) return false;
-        widgets.set(commit.nodeId, {
-          ...w,
-          snapshot_data_url: commit.snapshotDataUrl !== undefined ? commit.snapshotDataUrl : w.snapshot_data_url,
-          error_message: commit.errorMessage !== undefined ? commit.errorMessage : w.error_message,
-        });
-        return true;
-      },
-      onWidgetsUpdated: (_list, active, n) => {
-        observed.active = active;
-        observed.nonce = n;
-      },
-      onCommitUi: () => undefined,
-    });
+    const h = makeWidgetHarness(
+      [makeWidget({ node_id: "w-bad", title: "Broken" }), makeWidget({ node_id: "w-good", title: "Healthy" })],
+      (sx) => (sx < 500 ? "w-bad" : "w-good"),
+    );
 
     // 1. Malformed postMessage payload isolates w-bad to fallback and resets sandbox.
-    assert.equal(ctrl.activateAt(100, 100), true);
-    const nonceBefore = observed.nonce;
-    assert.equal(ctrl.handleSandboxMessage("w-bad", { type: "snapshot", dataUrl: "javascript:alert(1)" }), false);
-    assert.equal(getObservedActive(), null);
-    assert.equal(widgets.get("w-bad")?.error_message, "Malformed widget message payload");
-    assert.ok(observed.nonce > nonceBefore);
+    assert.equal(h.ctrl.activateAt(100, 100), true);
+    const nonceBefore = h.observed.nonce;
+    assert.equal(h.ctrl.handleSandboxMessage("w-bad", { type: "snapshot", dataUrl: "javascript:alert(1)" }), false);
+    assert.equal(h.observed.active, null);
+    assert.equal(h.widgets.get("w-bad")?.error_message, "Malformed widget message payload");
+    assert.ok(h.observed.nonce > nonceBefore);
 
     // 2. Subsequent healthy widget still activates cleanly in the pooled sandbox.
-    assert.equal(ctrl.activateAt(600, 100), true);
-    assert.equal(getObservedActive()?.node_id, "w-good");
+    assert.equal(h.ctrl.activateAt(600, 100), true);
+    assert.equal(h.observed.active?.node_id, "w-good");
 
     // 3. Watchdog timeout isolates hung widget cleanly.
     await new Promise<void>((resolve) => {
       const wd = createWidgetWatchdog(15, () => {
-        ctrl.handleTimeout("w-good");
+        h.ctrl.handleTimeout("w-good");
         resolve();
       });
       wd.arm();
       assert.equal(wd.isArmed(), true);
     });
-    assert.equal(getObservedActive(), null);
-    assert.equal(widgets.get("w-good")?.error_message, "Widget timed out before becoming ready");
+    assert.equal(h.observed.active, null);
+    assert.equal(h.widgets.get("w-good")?.error_message, "Widget timed out before becoming ready");
   });
 
   void it("recovers after transient error on re-activate -> ready -> widgetState -> deactivate", () => {
-    const widgets = new Map<string, VisibleWidget>([["w1", makeWidget({ node_id: "w1" })]]);
-    let activeId: string | null = null;
-    const ctrl = createWidgetController({
-      readVisibleWidgets: () => [...widgets.values()],
-      readActiveWidgetSession: () => {
-        const w = activeId ? widgets.get(activeId) : undefined;
-        return w ? { ...w, is_interacting: true } : null;
-      },
-      beginWidgetInteractionAt: () => {
-        activeId = "w1";
-        const w = widgets.get("w1");
-        if (!w) return null;
-        const next = { ...w, is_interacting: true };
-        widgets.set("w1", next);
-        return next;
-      },
-      endWidgetInteraction: () => {
-        const w = activeId ? widgets.get(activeId) : undefined;
-        if (w && activeId) widgets.set(activeId, { ...w, is_interacting: false });
-        activeId = null;
-      },
-      updateWidgetState: (nodeId, stateJson, summary) => {
-        const w = widgets.get(nodeId);
-        if (!w) return false;
-        widgets.set(nodeId, { ...w, state_json: stateJson, summary: summary ?? w.summary });
-        return true;
-      },
-      updateWidgetRuntime: (commit) => {
-        const w = widgets.get(commit.nodeId);
-        if (!w) return false;
-        const nextSnap = commit.snapshotDataUrl !== undefined ? commit.snapshotDataUrl : w.snapshot_data_url;
-        const rawErr = commit.errorMessage;
-        const nextErr = rawErr === undefined ? w.error_message : rawErr?.trim() ? rawErr : null;
-        widgets.set(commit.nodeId, { ...w, snapshot_data_url: nextSnap, error_message: nextErr });
-        return true;
-      },
-      onWidgetsUpdated: () => undefined,
-      onCommitUi: () => undefined,
-    });
+    const h = makeWidgetHarness([makeWidget({ node_id: "w1" })], () => "w1");
 
-    assert.equal(ctrl.activateAt(150, 150), true);
-    assert.equal(ctrl.handleSandboxMessage("w1", { type: "error", message: "transient error" }), false);
-    assert.equal(widgets.get("w1")?.error_message, "transient error");
-    assert.equal(widgets.get("w1")?.snapshot_data_url, null);
+    assert.equal(h.ctrl.activateAt(150, 150), true);
+    assert.equal(h.ctrl.handleSandboxMessage("w1", { type: "error", message: "transient error" }), false);
+    assert.equal(h.widgets.get("w1")?.error_message, "transient error");
+    assert.equal(h.widgets.get("w1")?.snapshot_data_url, null);
 
-    assert.equal(ctrl.activateAt(150, 150), true);
-    assert.equal(ctrl.handleSandboxMessage("w1", { type: "ready" }), true);
-    assert.equal(widgets.get("w1")?.error_message, null);
-    assert.equal(ctrl.handleSandboxMessage("w1", { type: "widgetState", state: { step: 2 }, summary: "step=2" }), true);
+    assert.equal(h.ctrl.activateAt(150, 150), true);
+    assert.equal(h.ctrl.handleSandboxMessage("w1", { type: "ready" }), true);
+    assert.equal(h.widgets.get("w1")?.error_message, null);
+    assert.equal(
+      h.ctrl.handleSandboxMessage("w1", { type: "widgetState", state: { step: 2 }, summary: "step=2" }),
+      true,
+    );
 
-    ctrl.deactivate();
-    assert.equal(activeId, null);
-    assert.equal(widgets.get("w1")?.error_message, null);
-    assert.equal(widgets.get("w1")?.summary, "step=2");
-    assert.equal(isSafeImageDataUrl(widgets.get("w1")?.snapshot_data_url ?? ""), true);
+    h.ctrl.deactivate();
+    assert.equal(h.getActiveId(), null);
+    assert.equal(h.widgets.get("w1")?.error_message, null);
+    assert.equal(h.widgets.get("w1")?.summary, "step=2");
+    assert.equal(isSafeImageDataUrl(h.widgets.get("w1")?.snapshot_data_url ?? ""), true);
   });
 
   void it("skips dead-node runtime commits when the active widget is deleted remotely", () => {
-    const widgets = new Map<string, VisibleWidget>([["w-del", makeWidget({ node_id: "w-del" })]]);
-    let activeId: string | null = "w-del";
-    const runtimeCalls: string[] = [];
-    const observed = { active: null as VisibleWidget | null, nonce: 0 };
-    const getObservedActive = (): VisibleWidget | null => observed.active;
+    const h = makeWidgetHarness([makeWidget({ node_id: "w-del" })], () => null);
+    h.setActiveId("w-del");
 
-    const ctrl = createWidgetController({
-      readVisibleWidgets: () => [...widgets.values()],
-      readActiveWidgetSession: () => {
-        const w = activeId ? widgets.get(activeId) : undefined;
-        return w ? { ...w, is_interacting: true } : null;
-      },
-      beginWidgetInteractionAt: () => null,
-      endWidgetInteraction: () => {
-        activeId = null;
-      },
-      updateWidgetState: () => true,
-      updateWidgetRuntime: (commit) => {
-        runtimeCalls.push(commit.nodeId);
-        return false;
-      },
-      onWidgetsUpdated: (_list, active, nonce) => {
-        observed.active = active;
-        observed.nonce = nonce;
-      },
-      onCommitUi: () => undefined,
-    });
-
-    ctrl.refresh();
-    assert.equal(getObservedActive()?.node_id, "w-del");
-    const nonceBefore = observed.nonce;
+    h.ctrl.refresh();
+    assert.equal(h.observed.active?.node_id, "w-del");
+    const nonceBefore = h.observed.nonce;
 
     // Simulate remote sync deletion of the active widget.
-    widgets.delete("w-del");
-    activeId = null;
-    ctrl.refresh();
+    h.widgets.delete("w-del");
+    h.setActiveId(null);
+    h.ctrl.refresh();
 
-    assert.equal(getObservedActive(), null);
-    assert.ok(observed.nonce > nonceBefore);
-    assert.deepEqual(runtimeCalls, []);
+    assert.equal(h.observed.active, null);
+    assert.ok(h.observed.nonce > nonceBefore);
+    assert.deepEqual(h.runtimeCalls, []);
+  });
+
+  void it("commits w1 deactivation snapshot on direct switch activateAt(w1) -> activateAt(w2)", () => {
+    const h = makeWidgetHarness(
+      [
+        makeWidget({ node_id: "w1", title: "First", summary: "first-init" }),
+        makeWidget({ node_id: "w2", title: "Second", screen_x: 500 }),
+      ],
+      (sx) => (sx < 400 ? "w1" : "w2"),
+    );
+
+    assert.equal(h.ctrl.activateAt(150, 150), true);
+    assert.equal(
+      h.ctrl.handleSandboxMessage("w1", { type: "widgetState", state: { step: 7 }, summary: "step-7" }),
+      true,
+    );
+    const nonceBeforeSwitch = h.observed.nonce;
+
+    assert.equal(h.ctrl.activateAt(550, 150), true);
+    assert.equal(h.observed.active?.node_id, "w2");
+    assert.ok(h.observed.nonce > nonceBeforeSwitch);
+    const w1Commit = h.commits.find((c) => c.nodeId === "w1");
+    assert.ok(w1Commit !== undefined);
+    assert.equal(isSafeImageDataUrl(w1Commit.snapshotDataUrl ?? ""), true);
+    assert.equal(isSafeImageDataUrl(h.widgets.get("w1")?.snapshot_data_url ?? ""), true);
+    assert.equal(decodeURIComponent(h.widgets.get("w1")?.snapshot_data_url ?? "").includes("step-7"), true);
   });
 });

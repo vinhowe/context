@@ -219,9 +219,11 @@ export function createWidgetController(deps: WidgetBridgeDeps): WidgetController
       const session = deps.beginWidgetInteractionAt(screenX, screenY);
       if (session === null) return false;
       state.erroredThisTurn.delete(session.node_id);
-      state.sessionSnapshotSet = false;
-      state.lastActive = session;
-      state.sandboxNonce += 1;
+      if (state.lastActive === null || state.lastActive.node_id === session.node_id) {
+        state.sessionSnapshotSet = false;
+        state.lastActive = session;
+        state.sandboxNonce += 1;
+      }
       refreshWidgets(deps, state);
       deps.onCommitUi();
       return true;
