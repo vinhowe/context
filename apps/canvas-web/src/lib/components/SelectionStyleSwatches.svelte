@@ -26,7 +26,7 @@
 
 {#if p.sectionStyle}
   {#if p.hasPreceding}
-    <Separator />
+    <Separator class="hidden md:block" />
   {/if}
   <div class="flex items-center gap-1 px-1" data-section-inspector>
     {#each p.colorPresets as swatch, idx (idx)}
@@ -47,7 +47,7 @@
 
 {#if p.connectorStyle}
   {#if p.hasPreceding || p.sectionStyle}
-    <Separator />
+    <Separator class="hidden md:block" />
   {/if}
   <div class="flex items-center gap-1 px-1" data-connector-inspector>
     {#each p.colorPresets as swatch, idx (idx)}
@@ -64,25 +64,27 @@
       ></button>
     {/each}
   </div>
-  <Button title="Thinner connector" class="px-1.5" onclick={() => p.onAdjustConnectorWidth(-1)}>
-    <Minus class="size-3.5" />
-  </Button>
-  <span class="inline-flex h-7 min-w-7 items-center justify-center text-xs tabular-nums text-muted-foreground">
-    {Math.round(p.connectorStyle.width)}
-  </span>
-  <Button title="Thicker connector" class="px-1.5" onclick={() => p.onAdjustConnectorWidth(1)}>
-    <Plus class="size-3.5" />
-  </Button>
-  <Button data-connector-caps title="Toggle connector arrows" class="px-1.5" onclick={p.onCycleConnectorCaps}>
-    {#if p.connectorStyle.start_cap === "arrow" && p.connectorStyle.end_cap === "arrow"}
-      <ArrowLeftRight class="size-3.5" />
-    {:else if p.connectorStyle.end_cap === "arrow"}
-      <ArrowRight class="size-3.5" />
-    {:else}
+  <div class="flex items-center gap-0.5">
+    <Button title="Thinner connector" class="px-1.5" onclick={() => p.onAdjustConnectorWidth(-1)}>
       <Minus class="size-3.5" />
-    {/if}
-  </Button>
-  <Button data-connector-edit-label title="Edit connector label" class="px-1.5" onclick={p.onEditConnectorLabel}>
-    <Tag class="size-3.5" />
-  </Button>
+    </Button>
+    <span class="inline-flex h-7 min-w-7 items-center justify-center text-xs tabular-nums text-muted-foreground">
+      {Math.round(p.connectorStyle.width)}
+    </span>
+    <Button title="Thicker connector" class="px-1.5" onclick={() => p.onAdjustConnectorWidth(1)}>
+      <Plus class="size-3.5" />
+    </Button>
+    <Button data-connector-caps title="Toggle connector arrows" class="px-1.5" onclick={p.onCycleConnectorCaps}>
+      {#if p.connectorStyle.start_cap === "arrow" && p.connectorStyle.end_cap === "arrow"}
+        <ArrowLeftRight class="size-3.5" />
+      {:else if p.connectorStyle.end_cap === "arrow"}
+        <ArrowRight class="size-3.5" />
+      {:else}
+        <Minus class="size-3.5" />
+      {/if}
+    </Button>
+    <Button data-connector-edit-label title="Edit connector label" class="px-1.5" onclick={p.onEditConnectorLabel}>
+      <Tag class="size-3.5" />
+    </Button>
+  </div>
 {/if}

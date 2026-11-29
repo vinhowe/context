@@ -63,66 +63,72 @@
 <div
   data-selection-bar
   data-text-inspector={p.textStyle ? "" : undefined}
-  class="pointer-events-none flex max-w-full justify-center"
+  class="pointer-events-none flex w-full min-w-0 max-w-full justify-center"
   onmousedown={preventFocusLoss}
 >
-  <FloatingBar class="no-scrollbar max-w-full overflow-x-auto touch-pan-x">
+  <FloatingBar class="max-w-full flex-wrap justify-center">
     {#if p.textStyle}
-      {#each FONTS as f (f.id)}
-        <Button
-          data-font-choice={f.id}
-          variant={p.textStyle.font === f.id ? "default" : "ghost"}
-          aria-pressed={p.textStyle.font === f.id}
-          class="px-2 text-xs {fontClassForVoice(f.id)}"
-          onclick={() => p.styleActions.setFont(f.id)}
-        >
-          {f.label}
+      <div class="flex items-center gap-0.5">
+        {#each FONTS as f (f.id)}
+          <Button
+            data-font-choice={f.id}
+            variant={p.textStyle.font === f.id ? "default" : "ghost"}
+            aria-pressed={p.textStyle.font === f.id}
+            class="px-2 text-xs {fontClassForVoice(f.id)}"
+            onclick={() => p.styleActions.setFont(f.id)}
+          >
+            {f.label}
+          </Button>
+        {/each}
+      </div>
+
+      <Separator class="hidden md:block" />
+
+      <div class="flex items-center gap-0.5">
+        <Button title="Smaller text" class="px-1.5" onclick={() => p.styleActions.adjustSize(-2)}>
+          <Minus class="size-3.5" />
         </Button>
-      {/each}
+        <span class="inline-flex h-7 min-w-8 items-center justify-center text-xs tabular-nums text-muted-foreground">
+          {Math.round(p.textStyle.base_font_size)}
+        </span>
+        <Button title="Larger text" class="px-1.5" onclick={() => p.styleActions.adjustSize(2)}>
+          <Plus class="size-3.5" />
+        </Button>
+      </div>
 
-      <Separator />
+      <Separator class="hidden md:block" />
 
-      <Button title="Smaller text" class="px-1.5" onclick={() => p.styleActions.adjustSize(-2)}>
-        <Minus class="size-3.5" />
-      </Button>
-      <span class="inline-flex h-7 min-w-8 items-center justify-center text-xs tabular-nums text-muted-foreground">
-        {Math.round(p.textStyle.base_font_size)}
-      </span>
-      <Button title="Larger text" class="px-1.5" onclick={() => p.styleActions.adjustSize(2)}>
-        <Plus class="size-3.5" />
-      </Button>
+      <div class="flex items-center gap-0.5">
+        <Button
+          variant={p.textStyle.align === "left" ? "default" : "ghost"}
+          aria-pressed={p.textStyle.align === "left"}
+          title="Align left"
+          class="px-1.5"
+          onclick={() => p.styleActions.setAlign("left")}
+        >
+          <TextAlignStart class="size-3.5" />
+        </Button>
+        <Button
+          variant={p.textStyle.align === "center" ? "default" : "ghost"}
+          aria-pressed={p.textStyle.align === "center"}
+          title="Align center"
+          class="px-1.5"
+          onclick={() => p.styleActions.setAlign("center")}
+        >
+          <TextAlignCenter class="size-3.5" />
+        </Button>
+        <Button
+          variant={p.textStyle.align === "right" ? "default" : "ghost"}
+          aria-pressed={p.textStyle.align === "right"}
+          title="Align right"
+          class="px-1.5"
+          onclick={() => p.styleActions.setAlign("right")}
+        >
+          <TextAlignEnd class="size-3.5" />
+        </Button>
+      </div>
 
-      <Separator />
-
-      <Button
-        variant={p.textStyle.align === "left" ? "default" : "ghost"}
-        aria-pressed={p.textStyle.align === "left"}
-        title="Align left"
-        class="px-1.5"
-        onclick={() => p.styleActions.setAlign("left")}
-      >
-        <TextAlignStart class="size-3.5" />
-      </Button>
-      <Button
-        variant={p.textStyle.align === "center" ? "default" : "ghost"}
-        aria-pressed={p.textStyle.align === "center"}
-        title="Align center"
-        class="px-1.5"
-        onclick={() => p.styleActions.setAlign("center")}
-      >
-        <TextAlignCenter class="size-3.5" />
-      </Button>
-      <Button
-        variant={p.textStyle.align === "right" ? "default" : "ghost"}
-        aria-pressed={p.textStyle.align === "right"}
-        title="Align right"
-        class="px-1.5"
-        onclick={() => p.styleActions.setAlign("right")}
-      >
-        <TextAlignEnd class="size-3.5" />
-      </Button>
-
-      <Separator />
+      <Separator class="hidden md:block" />
 
       <Button
         data-toggle-chrome
@@ -143,7 +149,7 @@
 
     {#if p.inkStyle}
       {#if p.textStyle}
-        <Separator />
+        <Separator class="hidden md:block" />
       {/if}
       <div class="flex items-center gap-1 px-1" data-ink-inspector>
         {#each p.colorPresets as swatch, idx (idx)}
@@ -159,15 +165,17 @@
           ></button>
         {/each}
       </div>
-      <Button title="Thinner stroke" class="px-1.5" onclick={() => p.styleActions.adjustInkWidth(-1)}>
-        <Minus class="size-3.5" />
-      </Button>
-      <span class="inline-flex h-7 min-w-7 items-center justify-center text-xs tabular-nums text-muted-foreground">
-        {Math.round(p.inkStyle.base_width)}
-      </span>
-      <Button title="Thicker stroke" class="px-1.5" onclick={() => p.styleActions.adjustInkWidth(1)}>
-        <Plus class="size-3.5" />
-      </Button>
+      <div class="flex items-center gap-0.5">
+        <Button title="Thinner stroke" class="px-1.5" onclick={() => p.styleActions.adjustInkWidth(-1)}>
+          <Minus class="size-3.5" />
+        </Button>
+        <span class="inline-flex h-7 min-w-7 items-center justify-center text-xs tabular-nums text-muted-foreground">
+          {Math.round(p.inkStyle.base_width)}
+        </span>
+        <Button title="Thicker stroke" class="px-1.5" onclick={() => p.styleActions.adjustInkWidth(1)}>
+          <Plus class="size-3.5" />
+        </Button>
+      </div>
     {/if}
 
     <SelectionStyleSwatches
@@ -187,60 +195,62 @@
         <SelectionAlignControls selectedCount={p.selectedCount} onRunAction={p.onRunAction} />
       {/if}
       {#if p.textStyle !== null || p.inkStyle !== null || p.sectionStyle !== null || p.connectorStyle !== null || p.selectedCount >= 2}
-        <Separator />
+        <Separator class="hidden md:block" />
       {/if}
-      {#if p.canGroup}
+      <div class="flex items-center gap-0.5">
+        {#if p.canGroup}
+          <Button
+            data-selection-action="group"
+            title="Group Selection"
+            class="px-1.5"
+            onclick={() => p.onRunAction("arrange.group")}
+          >
+            <Group class="size-3.5" />
+          </Button>
+        {/if}
+        {#if p.canUngroup}
+          <Button
+            data-selection-action="ungroup"
+            title="Ungroup Selection"
+            class="px-1.5"
+            onclick={() => p.onRunAction("arrange.ungroup")}
+          >
+            <Ungroup class="size-3.5" />
+          </Button>
+        {/if}
         <Button
-          data-selection-action="group"
-          title="Group Selection"
+          data-selection-action="duplicate"
+          title="Duplicate"
           class="px-1.5"
-          onclick={() => p.onRunAction("arrange.group")}
+          onclick={() => p.onRunAction("edit.duplicate_selection")}
         >
-          <Group class="size-3.5" />
+          <CopyIcon class="size-3.5" />
         </Button>
-      {/if}
-      {#if p.canUngroup}
         <Button
-          data-selection-action="ungroup"
-          title="Ungroup Selection"
+          data-selection-action="bring_forward"
+          title="Bring to Front"
           class="px-1.5"
-          onclick={() => p.onRunAction("arrange.ungroup")}
+          onclick={() => p.onRunAction("arrange.bring_forward")}
         >
-          <Ungroup class="size-3.5" />
+          <ArrowUp class="size-3.5" />
         </Button>
-      {/if}
-      <Button
-        data-selection-action="duplicate"
-        title="Duplicate"
-        class="px-1.5"
-        onclick={() => p.onRunAction("edit.duplicate_selection")}
-      >
-        <CopyIcon class="size-3.5" />
-      </Button>
-      <Button
-        data-selection-action="bring_forward"
-        title="Bring to Front"
-        class="px-1.5"
-        onclick={() => p.onRunAction("arrange.bring_forward")}
-      >
-        <ArrowUp class="size-3.5" />
-      </Button>
-      <Button
-        data-selection-action="send_backward"
-        title="Send to Back"
-        class="px-1.5"
-        onclick={() => p.onRunAction("arrange.send_backward")}
-      >
-        <ArrowDown class="size-3.5" />
-      </Button>
-      <Button
-        data-selection-action="delete"
-        title="Delete"
-        class="px-1.5 text-red-500 hover:bg-red-500/10 hover:text-red-500"
-        onclick={() => p.onRunAction("edit.delete_selection")}
-      >
-        <Trash class="size-3.5" />
-      </Button>
+        <Button
+          data-selection-action="send_backward"
+          title="Send to Back"
+          class="px-1.5"
+          onclick={() => p.onRunAction("arrange.send_backward")}
+        >
+          <ArrowDown class="size-3.5" />
+        </Button>
+        <Button
+          data-selection-action="delete"
+          title="Delete"
+          class="px-1.5 text-red-500 hover:bg-red-500/10 hover:text-red-500"
+          onclick={() => p.onRunAction("edit.delete_selection")}
+        >
+          <Trash class="size-3.5" />
+        </Button>
+      </div>
     {/if}
   </FloatingBar>
 </div>

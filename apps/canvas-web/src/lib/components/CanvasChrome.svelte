@@ -137,7 +137,7 @@
 </div>
 
 <div
-  class="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex flex-col items-center gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:pl-[max(1rem,env(safe-area-inset-left))] md:pr-[max(1rem,env(safe-area-inset-right))]"
+  class="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex flex-col items-center gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:pl-[max(6rem,calc(env(safe-area-inset-left)+5rem))] md:pr-[max(8rem,calc(env(safe-area-inset-right)+7rem))]"
 >
   {#if showSelectionBar}
     <SelectionBar
@@ -204,7 +204,7 @@
     <div
       role="alertdialog"
       aria-modal="true"
-      class="w-full max-w-sm rounded-[var(--radius-panel)] border border-border bg-surface p-5 shadow-xl"
+      class="w-full max-w-sm rounded-[calc(var(--radius-control)+var(--inset-panel))] border border-border bg-surface p-3 shadow-xl"
     >
       <h1 class="text-sm font-semibold text-foreground">
         <Copy id={p.bootSession.guestError === "expired" ? "guest.expired_title" : "guest.revoked_title"} />

@@ -1,4 +1,4 @@
-import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { Compartment, type EditorState, type Extension, Prec, type Range, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap } from "@codemirror/view";
 import { getCM, vim } from "@replit/codemirror-vim";
@@ -253,7 +253,7 @@ export function createLivePreviewExtensions(config: LivePreviewConfig): Extensio
     closeKeys,
     vimCompartment.of(config.vimMode ? vim({ status: false }) : []),
     history(),
-    keymap.of([...defaultKeymap, ...historyKeymap]),
+    keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
     EditorView.lineWrapping,
     liveField,
     buildLivePreviewTheme(config.zoom, config.style),

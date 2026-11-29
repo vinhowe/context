@@ -43,7 +43,7 @@
 </script>
 
 {#if form.kind === "confirm_delete_board" || form.kind === "confirm_delete_folder"}
-  <div class="flex items-center justify-between gap-2 rounded-control border border-border bg-muted/60 p-2.5">
+  <div class="flex items-center justify-between gap-2 rounded-[14px] border border-border bg-muted/60 p-2">
     <span class="text-xs text-foreground">
       {#if form.kind === "confirm_delete_board"}
         <Copy id="boards.delete_confirm" params={{ title: form.board.title }} />
@@ -56,6 +56,7 @@
         <Copy id="boards.cancel" />
       </Button>
       <Button
+        data-board-delete-confirm
         variant="outline"
         disabled={busy}
         class="border-destructive/40 text-destructive hover:bg-destructive/10"
@@ -67,11 +68,12 @@
   </div>
 {:else if form.kind === "create_folder" || form.kind === "rename_folder"}
   <form
-    class="flex flex-wrap items-center gap-2 rounded-control border border-border bg-muted/40 p-2.5"
+    class="flex flex-wrap items-center gap-2 rounded-[14px] border border-border bg-muted/40 p-2"
     onsubmit={handleSubmit}
   >
     <input
       bind:this={inputEl}
+      data-folder-create-input={form.kind === "create_folder" ? "" : undefined}
       type="text"
       value={form.name}
       placeholder={form.kind === "create_folder" ? folderCreatePh.text : folderRenamePh.text}
@@ -86,10 +88,11 @@
     </Button>
   </form>
 {:else}
-  <form class="flex flex-col gap-2 rounded-control border border-border bg-muted/40 p-2.5" onsubmit={handleSubmit}>
+  <form class="flex flex-col gap-2 rounded-[14px] border border-border bg-muted/40 p-2" onsubmit={handleSubmit}>
     <div class="flex flex-wrap items-center gap-2">
       <input
         bind:this={inputEl}
+        data-board-create-input={form.kind === "create_board" ? "" : undefined}
         type="text"
         value={form.title}
         placeholder={form.kind === "create_board" ? boardCreatePh.text : boardRenamePh.text}

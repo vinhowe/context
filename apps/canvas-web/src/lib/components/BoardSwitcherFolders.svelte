@@ -22,8 +22,9 @@
   </Button>
   {#each folders as folder (folder.id)}
     {@const selected = folderFilter.kind === "folder" && folderFilter.folderId === folder.id}
-    <div class="inline-flex items-center rounded-control border border-border bg-background/60 p-0.5">
+    <div class="inline-flex items-center rounded-panel border border-border bg-background/60 p-1">
       <Button
+        data-folder-toggle={folder.id}
         variant={selected ? "default" : "ghost"}
         class="h-6 px-2"
         onclick={() => onSelectFilter({ kind: "folder", folderId: folder.id })}

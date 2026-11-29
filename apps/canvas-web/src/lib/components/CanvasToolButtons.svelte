@@ -61,8 +61,11 @@
     { mode: "eraser", actionId: "tool.eraser", copyId: "toolbar.tool_eraser", title: "Erase (E)", icon: Eraser },
   ];
 
-  const btnClass = $derived(compact ? "h-9 w-8 px-0" : "px-2");
+  const btnClass = $derived(compact ? "h-9 w-8 px-0" : "w-7 px-0 xl:w-auto xl:px-2");
+  const newCardBtnClass = $derived(compact ? "h-9 w-8 px-0" : "w-7 px-0 lg:w-auto lg:px-2");
   const iconClass = $derived(compact ? "size-4" : "size-3.5");
+  const toolLabelClass = $derived(compact ? "sr-only" : "sr-only xl:not-sr-only");
+  const newCardLabelClass = $derived(compact ? "sr-only" : "sr-only lg:not-sr-only");
 </script>
 
 {#each TOOLS as tool (tool.mode)}
@@ -75,21 +78,13 @@
     onclick={() => onRunAction(tool.actionId)}
   >
     <Icon class={iconClass} />
-    {#if compact}
-      <span class="sr-only"><Copy id={tool.copyId} /></span>
-    {:else}
-      <Copy id={tool.copyId} />
-    {/if}
+    <span class={toolLabelClass}><Copy id={tool.copyId} /></span>
   </Button>
 {/each}
 
 <Separator />
 
-<Button title="New Card (S)" class={btnClass} onclick={() => onRunAction("board.create_card")}>
+<Button title="New Card (S)" class={newCardBtnClass} onclick={() => onRunAction("board.create_card")}>
   <Plus class={iconClass} />
-  {#if compact}
-    <span class="sr-only"><Copy id="toolbar.add_card" /></span>
-  {:else}
-    <Copy id="toolbar.add_card" />
-  {/if}
+  <span class={newCardLabelClass}><Copy id="toolbar.add_card" /></span>
 </Button>

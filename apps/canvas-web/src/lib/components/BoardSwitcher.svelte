@@ -201,19 +201,20 @@
       aria-modal="true"
       aria-label="Board Switcher"
       tabindex="-1"
-      class="flex w-full max-w-2xl flex-col gap-3 rounded-[var(--radius-panel)] border border-border bg-surface/95 p-3 shadow-xl outline-none backdrop-blur-xl"
+      class="flex w-full max-w-2xl flex-col gap-3 rounded-[calc(var(--radius-control)+var(--inset-panel))] border border-border bg-surface/95 p-3 shadow-xl outline-none backdrop-blur-xl"
     >
-      <div class="flex items-start justify-between gap-2">
+      <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 class="text-sm font-semibold text-foreground"><Copy id="boards.switcher_title" /></h2>
           <p class="mt-0.5 text-xs text-muted-foreground"><Copy id="boards.switcher_subtitle" /></p>
         </div>
         <div class="flex items-center gap-1">
-          <Button variant="outline" onclick={() => (form = { kind: "create_folder", name: "" })}>
+          <Button data-folder-create variant="outline" onclick={() => (form = { kind: "create_folder", name: "" })}>
             <FolderPlus class="size-3.5" />
             <Copy id="folders.new_folder" />
           </Button>
           <Button
+            data-board-create
             variant="default"
             onclick={() =>
               (form = {
@@ -281,7 +282,7 @@
         onDeleteFolder={(folder: FolderSummary) => (form = { kind: "confirm_delete_folder", folder })}
       />
 
-      <div class="max-h-72 overflow-y-auto rounded-control border border-border bg-background/50 p-1" role="listbox">
+      <div class="max-h-72 overflow-y-auto rounded-panel border border-border bg-background/50 p-1" role="listbox">
         {#if flatRows.length === 0}
           <div class="px-3 py-6 text-center text-xs text-muted-foreground">
             <Copy id="boards.empty" />

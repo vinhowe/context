@@ -22,7 +22,7 @@
   const btnClass = "h-8 w-8 px-0 md:h-7 md:w-auto md:px-1.5";
 </script>
 
-<Separator />
+<Separator class="hidden md:block" />
 <div class="flex items-center gap-0.5" data-align-controls>
   <Button
     data-selection-action="align_left"

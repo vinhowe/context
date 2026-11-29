@@ -31,6 +31,7 @@ export interface InputBindings {
   onOverlayChanged: () => void;
   onCommitUi: () => void;
   markDirty: () => void;
+  onScheduleFrame?: (() => void) | undefined;
 }
 
 function updateMoveSideEffects(b: InputBindings, packed: Float64Array): void {
@@ -113,6 +114,7 @@ export function buildInputController(el: HTMLCanvasElement, b: InputBindings): C
       b.getSync()?.sendPresence(0, 0, false);
       b.markDirty();
     },
+    onScheduleFrame: b.onScheduleFrame,
   });
 }
 
@@ -216,51 +218,14 @@ interface StepFrameArgs {
   onPeers: (peers: PeerCursor[]) => void;
 }
 
-/** Step presence interpolation and render one dirty canvas frame; returns remaining dirty state. */
-export function stepCanvasFrame(args: StepFrameArgs): boolean {
-  if (!args.bridge) return args.dirty;
+/** Step presence interpolation and render one dirty canvas frame; returns remaining dirty & active-presence flags. */
+export function stepCanvasFrame(args: StepFrameArgs): { dirty: boolean; presenceActive: boolean } {
+  if (!args.bridge) return { dirty: args.dirty, presenceActive: false };
   const step = args.bridge.canvas.stepPresence(args.dtSecs);
   if ((step & 1) !== 0) args.onPeers(args.bridge.readRemotePeers());
   let dirty = args.dirty || (step & 2) !== 0;
-  if (!dirty || !args.renderer) return dirty;
+  if (!dirty || !args.renderer) return { dirty, presenceActive: step !== 0 };
   dirty = false;
   renderCanvasFrame({ ...args, bridge: args.bridge, renderer: args.renderer });
-  return dirty;
-}
-
-interface LoopHooks {
-  signal: AbortSignal;
-  input: CanvasInputController;
-  onDirty: () => void;
-  onStep: (dtSecs: number, isDark: boolean) => void;
-}
-
-/** Drive the canvas animation frame loop, dark-mode listener, and resize listener. */
-export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop: () => void } {
-  const mediaDark = window.matchMedia("(prefers-color-scheme: dark)");
-  const visualViewport = window.visualViewport;
-  mediaDark.addEventListener("change", hooks.onDirty);
-  window.addEventListener("resize", hooks.onDirty);
-  visualViewport?.addEventListener("resize", hooks.onDirty);
-  let rafId = 0;
-  let lastTickMs = performance.now();
-  const tick = (nowMs: number): void => {
-    if (hooks.signal.aborted) return;
-    const dtSecs = Math.min(Math.max((nowMs - lastTickMs) / 1000, 0), 0.1);
-    lastTickMs = nowMs;
-    if (hooks.input.flushFrame(nowMs)) hooks.onDirty();
-    hooks.onStep(dtSecs, mediaDark.matches);
-    rafId = requestAnimationFrame(tick);
-  };
-  return {
-    start: () => {
-      rafId = requestAnimationFrame(tick);
-    },
-    stop: () => {
-      cancelAnimationFrame(rafId);
-      mediaDark.removeEventListener("change", hooks.onDirty);
-      window.removeEventListener("resize", hooks.onDirty);
-      visualViewport?.removeEventListener("resize", hooks.onDirty);
-    },
-  };
+  return { dirty, presenceActive: step !== 0 };
 }

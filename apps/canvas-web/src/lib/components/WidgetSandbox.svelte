@@ -16,9 +16,17 @@
   const p: Props = $props();
 
   let iframeEl: HTMLIFrameElement | undefined = $state();
-  let srcdoc = $state("");
   let loadedKey = "";
   let currentNodeId = "";
+
+  const srcdoc = $derived(
+    buildWidgetSrcdoc({
+      html: p.widget.html ?? "",
+      stateJson: p.widget.state_json,
+      widgetId: p.widget.node_id,
+      title: p.widget.title ?? p.widget.bundle_id,
+    }),
+  );
 
   const watchdog = createWidgetWatchdog(2500, () => {
     if (currentNodeId.length > 0) {
@@ -31,12 +39,6 @@
     if (key === loadedKey) return;
     loadedKey = key;
     currentNodeId = p.widget.node_id;
-    srcdoc = buildWidgetSrcdoc({
-      html: p.widget.html ?? "",
-      stateJson: p.widget.state_json,
-      widgetId: p.widget.node_id,
-      title: p.widget.title ?? p.widget.bundle_id,
-    });
     watchdog.arm();
   });
 

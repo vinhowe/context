@@ -169,7 +169,7 @@
                 : 'text-foreground/90 hover:bg-muted/60'} {disabled
                 ? 'cursor-not-allowed opacity-45'
                 : 'cursor-pointer'}"
-              onmouseenter={() => (selectedIndex = idx)}
+              onpointermove={() => (selectedIndex = idx)}
               onfocus={() => (selectedIndex = idx)}
               onclick={() => executeItem(item)}
             >

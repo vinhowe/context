@@ -37,6 +37,7 @@ interface InputCallbacks {
   onResetModifiers: () => void;
   onHover: (x: number, y: number) => void;
   onHoverEnd: () => void;
+  onScheduleFrame?: (() => void) | undefined;
 }
 
 interface SafariGestureEvent extends UIEvent {
@@ -132,12 +133,14 @@ export class CanvasInputController {
 
   /** Clear active pointer, multi-touch state, modifiers, and pending pan/zoom deltas on board switch. */
   resetForBoardSwitch(): void {
-    this.pendingPanX = 0;
-    this.pendingPanY = 0;
-    this.pendingDirectLogZoom = 0;
-    this.springLogZoom = 0;
+    this.pendingPanX = this.pendingPanY = this.pendingDirectLogZoom = this.springLogZoom = 0;
     this.lastGestureScale = 1;
     this.resetModifiers();
+  }
+
+  /** True when coalesced pan or spring zoom still needs animation frames. */
+  hasPendingFrame(): boolean {
+    return !!(this.pendingPanX || this.pendingPanY || this.pendingDirectLogZoom || this.springLogZoom);
   }
 
   /** Step coalesced wheel pan + direct/spring zoom once per frame; returns true if camera moved. */
@@ -170,6 +173,7 @@ export class CanvasInputController {
       this.cb.onZoom(this.zoomAnchorX, this.zoomAnchorY, Math.exp(stepLogZoom));
       moved = true;
     }
+    if (!this.hasPendingFrame()) this.lastTickMs = 0;
     return moved;
   }
 
@@ -193,15 +197,12 @@ export class CanvasInputController {
         const clamped = Math.max(-80, Math.min(80, dy));
         this.pendingDirectLogZoom += -clamped * TRACKPAD_PINCH_GAIN;
       }
-      return;
-    }
-
-    if (e.shiftKey && dx === 0) {
-      this.pendingPanX -= dy;
-    } else {
+    } else if (e.shiftKey && dx === 0) this.pendingPanX -= dy;
+    else {
       this.pendingPanX -= dx;
       this.pendingPanY -= dy;
     }
+    this.cb.onScheduleFrame?.();
   }
 
   private handleTouchStart(e: TouchEvent): void {
@@ -226,6 +227,7 @@ export class CanvasInputController {
     this.zoomAnchorX = pt.x;
     this.zoomAnchorY = pt.y;
     this.pendingDirectLogZoom += Math.log(ratio);
+    this.cb.onScheduleFrame?.();
   }
 
   private capturePointer(pointerId: number): void {
@@ -284,6 +286,7 @@ export class CanvasInputController {
         this.zoomAnchorY = anchorY;
         this.pendingDirectLogZoom += Math.log(scale);
       }
+      this.cb.onScheduleFrame?.();
     }
     return true;
   }

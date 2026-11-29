@@ -130,7 +130,7 @@
       role="dialog"
       aria-modal="true"
       aria-label="Share board"
-      class="flex w-full max-w-md flex-col gap-3 rounded-[var(--radius-panel)] border border-border bg-surface/95 p-4 shadow-xl backdrop-blur-xl"
+      class="flex w-full max-w-md flex-col gap-3 rounded-[calc(var(--radius-control)+var(--inset-panel))] border border-border bg-surface/95 p-3 shadow-xl backdrop-blur-xl"
     >
       <div class="flex items-start justify-between gap-2">
         <div>
@@ -151,7 +151,7 @@
       <div class="flex flex-col gap-2.5">
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-medium text-muted-foreground"><Copy id="share.role_label" /></span>
-          <div class="inline-flex rounded-md border border-border bg-background p-0.5">
+          <div class="inline-flex rounded-panel border border-border bg-background p-1">
             <Button
               variant={role === "view" ? "default" : "ghost"}
               class="h-6 px-2 text-xs"
@@ -173,7 +173,7 @@
 
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-medium text-muted-foreground"><Copy id="share.ttl_label" /></span>
-          <div class="inline-flex rounded-md border border-border bg-background p-0.5">
+          <div class="inline-flex rounded-panel border border-border bg-background p-1">
             {#each TTL_PRESETS as preset (preset.secs)}
               <Button
                 variant={ttlSecs === preset.secs ? "default" : "ghost"}

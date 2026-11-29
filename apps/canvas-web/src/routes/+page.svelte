@@ -72,13 +72,15 @@
   let hoverPos: { x: number; y: number } | null = null;
   let isDrawingInk = false;
   let dirty = true;
+  let wakeLoop: () => void = () => undefined;
 
   const markDirty = (): void => {
     dirty = true;
+    wakeLoop();
   };
   const commitAndDirty = (): void => {
     syncUiSlice();
-    dirty = true;
+    markDirty();
   };
 
   const widgetCtrl = bindWidgetController({
@@ -230,10 +232,11 @@
       onCameraMoved: () => {
         if (bridge) hud = { ...hud, zoomPercent: Math.round(bridge.canvas.cameraZoom() * 100) };
         refreshOverlayProjection();
-        dirty = true;
+        markDirty();
       },
       onOverlayChanged: refreshOverlayProjection,
       onCommitUi: commitAndDirty,
+      onWakeReady: (wake) => (wakeLoop = wake),
     });
   });
 

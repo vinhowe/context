@@ -58,7 +58,7 @@
 </script>
 
 <div class="flex items-center justify-between gap-2">
-  <FloatingBar>
+  <FloatingBar class="shrink-0">
     <span class="inline-flex h-8 items-center gap-2 px-2 text-xs font-semibold md:h-7 md:px-2.5">
       <Copy id="app.title" />
       <span
@@ -80,17 +80,17 @@
       >
         <Layers class="size-4 shrink-0 md:size-3.5" />
         <span class="sr-only"><Copy id="boards.switcher_button" /></span>
-        <span class="hidden max-w-36 truncate md:inline">{currentBoardTitle}</span>
+        <span class="hidden max-w-20 truncate md:inline lg:max-w-28 xl:max-w-36">{currentBoardTitle}</span>
       </Button>
     {/if}
     <Separator />
     <Button
       title="Command Palette ({isApple ? '⌘K' : 'Ctrl+K'})"
-      class="size-8 gap-2 p-0 text-muted-foreground hover:text-foreground md:h-7 md:w-auto md:pl-2 md:pr-1"
+      class="size-8 gap-2 p-0 text-muted-foreground hover:text-foreground lg:h-7 lg:w-auto lg:pl-2 lg:pr-1"
       onclick={onOpenPalette}
     >
       <Search class="size-4 md:size-3.5" />
-      <ShortcutHint shortcut={isApple ? "⌘K" : "Ctrl+K"} class="hidden md:inline-flex" />
+      <ShortcutHint shortcut={isApple ? "⌘K" : "Ctrl+K"} class="hidden lg:inline-flex" />
     </Button>
   </FloatingBar>
 
@@ -127,7 +127,7 @@
   </FloatingBar>
 
   <!-- Full labeled desktop toolbar (md+) -->
-  <FloatingBar class="no-scrollbar hidden max-w-full overflow-x-auto touch-pan-x md:inline-flex">
+  <FloatingBar class="no-scrollbar hidden min-w-0 max-w-full overflow-x-auto touch-pan-x md:inline-flex">
     {#if readOnly}
       <span class="inline-flex h-7 items-center gap-1.5 px-2.5 text-xs font-medium text-muted-foreground">
         <Eye class="size-3.5" />
@@ -147,14 +147,14 @@
       {#if !isGuest}
         <Separator />
 
-        <Button title="Export Trace" class="px-2" onclick={() => onRunAction("dev.export_trace")}>
+        <Button title="Export Trace" class="w-7 px-0 lg:w-auto lg:px-2" onclick={() => onRunAction("dev.export_trace")}>
           <Download class="size-3.5" />
-          <Copy id="toolbar.export_trace" />
+          <span class="sr-only lg:not-sr-only"><Copy id="toolbar.export_trace" /></span>
         </Button>
 
-        <Button variant="outline" title="Share board" class="px-2" onclick={onOpenShare}>
+        <Button variant="outline" title="Share board" class="w-7 px-0 lg:w-auto lg:px-2" onclick={onOpenShare}>
           <Share2 class="size-3.5" />
-          <Copy id="toolbar.share" />
+          <span class="sr-only lg:not-sr-only"><Copy id="toolbar.share" /></span>
         </Button>
       {/if}
     {/if}

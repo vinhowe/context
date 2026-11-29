@@ -28,7 +28,13 @@
     : 'text-foreground/90 hover:bg-muted/60'}"
   onmouseenter={onHover}
 >
-  <button type="button" class="flex min-w-0 flex-1 items-center gap-2 text-left" onfocus={onHover} onclick={onOpen}>
+  <button
+    type="button"
+    data-board-item={board.id}
+    class="flex min-w-0 flex-1 items-center gap-2 text-left"
+    onfocus={onHover}
+    onclick={onOpen}
+  >
     <span class="truncate font-medium">{board.title}</span>
     {#if isCurrent}
       <span class="rounded-sm border border-border bg-surface px-1.5 py-0.5 text-[10px] font-medium">
@@ -65,6 +71,7 @@
     <Button
       size="icon"
       variant="ghost"
+      data-board-delete={board.id}
       class="text-muted-foreground hover:text-destructive"
       title="Delete board"
       onclick={onDelete}

@@ -1,11 +1,7 @@
 import { type BoardSessionManager, createBoardSessionManager } from "#lib/board-session";
 import type { BoardSummary, FolderSummary } from "#lib/boards-api";
-import {
-  buildInputController,
-  createBrowserBoardDeps,
-  createCanvasRafLoop,
-  stepCanvasFrame,
-} from "#lib/canvas-helpers";
+import { buildInputController, createBrowserBoardDeps, stepCanvasFrame } from "#lib/canvas-helpers";
+import { createCanvasRafLoop } from "#lib/canvas-loop";
 import type { SurfaceRenderer } from "#lib/gpu/types";
 import type { ResolvedBootSession } from "#lib/guest";
 import type { RawKeyEvent, ToolMode } from "#lib/input";
@@ -45,14 +41,15 @@ export interface CanvasRuntimeHost {
   onCameraMoved: () => void;
   onOverlayChanged: () => void;
   onCommitUi: () => void;
+  onWakeReady?: ((wake: () => void) => void) | undefined;
 }
 
 function stepHostFrame(
   el: HTMLCanvasElement,
   frame: { dtSecs: number; isDark: boolean },
   host: CanvasRuntimeHost,
-): void {
-  const remaining = stepCanvasFrame({
+): boolean {
+  const res = stepCanvasFrame({
     el,
     dtSecs: frame.dtSecs,
     isDark: frame.isDark,
@@ -65,13 +62,18 @@ function stepHostFrame(
     hideReticle: host.getHideReticle(),
     onPeers: host.onPeers,
   });
-  host.setDirty(remaining);
+  host.setDirty(res.dirty);
+  return host.getRenderer() !== null && (res.dirty || res.presenceActive);
 }
 
 /** Attach canvas input, RAF render loop, and multi-board session manager; returns unmount cleanup. */
 export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHost): () => void {
   const abort = new AbortController();
-  const markDirty = (): void => host.setDirty(true);
+  let loop: ReturnType<typeof createCanvasRafLoop> | null = null;
+  const markDirty = (): void => {
+    host.setDirty(true);
+    loop?.schedule();
+  };
   const input = buildInputController(el, {
     getBridge: host.getBridge,
     getSync: host.getSync,
@@ -87,6 +89,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
     onOverlayChanged: host.onOverlayChanged,
     onCommitUi: host.onCommitUi,
     markDirty,
+    onScheduleFrame: () => loop?.schedule(),
   });
   input.attach();
   const mgr = createBoardSessionManager(createBrowserBoardDeps(), {
@@ -102,12 +105,13 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
     resetInput: () => input.resetForBoardSwitch(),
   });
   host.onSessionManagerReady(mgr);
-  const loop = createCanvasRafLoop({
+  loop = createCanvasRafLoop({
     signal: abort.signal,
     input,
     onDirty: markDirty,
     onStep: (dtSecs, isDark) => stepHostFrame(el, { dtSecs, isDark }, host),
   });
+  host.onWakeReady?.(() => loop.schedule());
   void mgr.start(el).then((ok) => {
     if (ok && !abort.signal.aborted) loop.start();
   });
@@ -116,6 +120,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
     loop.stop();
     input.detach();
     mgr.destroy();
+    host.onWakeReady?.(() => undefined);
     host.onSessionManagerReady(null);
   };
 }
