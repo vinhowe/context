@@ -6,12 +6,41 @@ struct ScreenPeerPresence: Codable, Identifiable, Equatable, Sendable {
   let client_id: String
   let display_name: String
   let is_agent: Bool
+  let client_kind: String
   let screen_x: Double?
   let screen_y: Double?
   let tool: String
   let hue: Float
 
   var id: String { client_id }
+
+  var clientKindSymbol: String {
+    switch client_kind {
+    case "ipad": return "ipad"
+    case "desktop": return "laptopcomputer"
+    case "agent": return "cpu"
+    case "guest": return "person"
+    default: return "globe"
+    }
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case client_id, display_name, is_agent, client_kind, screen_x, screen_y, tool, hue
+  }
+
+  init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    client_id = try container.decode(String.self, forKey: .client_id)
+    display_name = try container.decode(String.self, forKey: .display_name)
+    is_agent = try container.decode(Bool.self, forKey: .is_agent)
+    client_kind =
+      try container.decodeIfPresent(String.self, forKey: .client_kind)
+      ?? (is_agent ? "agent" : "web")
+    screen_x = try container.decodeIfPresent(Double.self, forKey: .screen_x)
+    screen_y = try container.decodeIfPresent(Double.self, forKey: .screen_y)
+    tool = try container.decode(String.self, forKey: .tool)
+    hue = try container.decode(Float.self, forKey: .hue)
+  }
 }
 
 enum CanvasSyncStatus: Equatable, Sendable {
@@ -34,7 +63,11 @@ final class CanvasSyncClient {
   init(bridge: CanvasEngineBridge) {
     self.bridge = bridge
     let clientId = "ipad-\(UUID().uuidString.prefix(12).lowercased())"
-    bridge.setClientIdentity(clientId: clientId, displayName: UIDevice.current.name)
+    bridge.setClientIdentity(
+      clientId: clientId,
+      displayName: UIDevice.current.name,
+      clientKind: "ipad"
+    )
   }
 
   static func serverBaseString() -> String {

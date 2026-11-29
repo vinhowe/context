@@ -1,8 +1,8 @@
 use canvas_engine::{ActionId, CanvasEngine, KeyPress, ToolMode};
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
-    BoardId, ClientId, EraserMode, InputEvent, NodeId, StylusSample, SyncServerMsg, TextAlign,
-    TextFont,
+    BoardId, ClientId, ClientKind, EraserMode, InputEvent, NodeId, StylusSample, SyncServerMsg,
+    TextAlign, TextFont,
 };
 use canvas_sync::Utf16Splice;
 use core::ffi::{CStr, c_char};
@@ -460,12 +460,13 @@ pub unsafe extern "C" fn canvas_free_string(ptr: *mut c_char) {
 /// Set the client identity used for globally unique node/op IDs and sync `Hello`.
 ///
 /// # Safety
-/// `client_id` and `display_name` must be null or valid NUL-terminated UTF-8 C strings.
+/// `client_id`, `display_name`, and `client_kind` must be null or valid NUL-terminated UTF-8 C strings.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn canvas_set_client_identity(
     handle: *mut CanvasHandle,
     client_id: *const c_char,
     display_name: *const c_char,
+    client_kind: *const c_char,
 ) {
     let cid = if client_id.is_null() {
         "ipad".to_owned()
@@ -481,8 +482,14 @@ pub unsafe extern "C" fn canvas_set_client_identity(
             .to_string_lossy()
             .into_owned()
     };
+    let kind = if client_kind.is_null() {
+        ClientKind::Ipad
+    } else {
+        let raw = unsafe { CStr::from_ptr(client_kind) }.to_string_lossy();
+        ClientKind::parse(&raw)
+    };
     with_handle(handle, |eng| {
-        eng.set_client_identity(ClientId(cid), name);
+        eng.set_client_identity(ClientId(cid), name, kind);
     });
 }
 

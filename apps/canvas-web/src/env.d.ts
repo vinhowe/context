@@ -68,7 +68,7 @@ declare module "$canvas-wasm" {
     handleKeyDown(key: string, code: string, mods: number, nowMs: number): string;
     handleKeyUp(code: string, nowMs: number): string;
     setKeybindOverride(actionId: string, chord: string): void;
-    setClientIdentity(clientId: string, displayName: string): void;
+    setClientIdentity(clientId: string, displayName: string, clientKind: string): void;
     syncConnected(): void;
     syncDisconnected(): void;
     drainSyncOutboxJson(): string;

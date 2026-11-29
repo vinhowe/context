@@ -19,9 +19,9 @@ mod state;
 
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{
-    AgentTurnId, BoardId, CardStyle, ClientId, Command, InputEvent, Node, NodeId, NodeKind,
-    Rejection, SemanticTree, StylusSample, SyncClientMsg, SyncServerMsg, TextAlign, TextFont,
-    ToolPreferences,
+    AgentTurnId, BoardId, CardStyle, ClientId, ClientKind, Command, InputEvent, Node, NodeId,
+    NodeKind, Rejection, SemanticTree, StylusSample, SyncClientMsg, SyncServerMsg, TextAlign,
+    TextFont, ToolPreferences,
 };
 use canvas_sync::{BoardDoc, InvariantViolation, SyncClient, UndoStack, Utf16Splice};
 use eraser::{begin_erase, cancel_erase, finalize_erase_patch, sweep_erase};
@@ -117,10 +117,16 @@ impl CanvasEngine {
     }
 
     /// Update client identity before opening a sync connection so generated node/op IDs are unique.
-    pub fn set_client_identity(&mut self, client_id: ClientId, display_name: String) {
+    pub fn set_client_identity(
+        &mut self,
+        client_id: ClientId,
+        display_name: String,
+        client_kind: ClientKind,
+    ) {
         self.sync.text.set_client_id(&client_id);
         self.sync.client_id = client_id;
         self.sync.display_name = display_name;
+        self.sync.client_kind = client_kind;
     }
 
     /// Notify the sync engine that the WebSocket transport connected (queues `Hello` + pending ops).
@@ -1141,6 +1147,7 @@ mod tests {
                     client_id: engine.sync.client_id.clone(),
                     display_name: engine.sync.display_name.clone(),
                     is_agent: false,
+                    client_kind: engine.sync.client_kind,
                     cursor,
                     tool,
                     hue: 200.0,

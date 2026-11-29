@@ -1,7 +1,7 @@
 use crate::store::{BoardStore, BoardSummary};
 use canvas_engine::{project_semantic_tree, resolve_command};
 use canvas_schema::{
-    AgentTurnId, AtomicPatch, BoardId, ClientId, Command, NodeKind, OpId, PeerPresence,
+    AgentTurnId, AtomicPatch, BoardId, ClientId, ClientKind, Command, NodeKind, OpId, PeerPresence,
     SemanticTree, SyncServerMsg, deterministic_peer_hue,
 };
 use canvas_sync::{PushOutcome, SyncServerState, TextCrdt, Utf16Splice};
@@ -12,6 +12,15 @@ use tokio::sync::{Mutex, broadcast};
 
 const ROOM_BROADCAST_CAPACITY: usize = 256;
 const REVOKE_BROADCAST_CAPACITY: usize = 64;
+
+/// Resolved identity metadata recorded when a WebSocket peer sends `Hello`.
+#[derive(Debug, Clone)]
+pub struct PeerRegistration {
+    pub client_id: ClientId,
+    pub display_name: String,
+    pub is_agent: bool,
+    pub client_kind: ClientKind,
+}
 
 /// Instant revocation signal pushed to live guest `WebSockets`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -315,24 +324,19 @@ impl BoardHub {
     }
 
     /// Register or refresh a peer's presence entry when `Hello` arrives.
-    pub async fn register_peer(
-        &self,
-        room: &BoardRoom,
-        client_id: ClientId,
-        display_name: String,
-        is_agent: bool,
-    ) {
-        let hue = deterministic_peer_hue(&client_id);
+    pub async fn register_peer(&self, room: &BoardRoom, reg: PeerRegistration) {
+        let hue = deterministic_peer_hue(&reg.client_id);
         let presence = PeerPresence {
-            client_id: client_id.clone(),
-            display_name,
-            is_agent,
+            client_id: reg.client_id.clone(),
+            display_name: reg.display_name,
+            is_agent: reg.is_agent,
+            client_kind: reg.client_kind,
             cursor: None,
             tool: "select".to_owned(),
             hue,
             wet_ink: None,
         };
-        room.peers.lock().await.insert(client_id, presence);
+        room.peers.lock().await.insert(reg.client_id, presence);
         room.broadcast_presence().await;
     }
 

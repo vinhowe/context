@@ -1,6 +1,6 @@
 use canvas_math::{Camera, Vec2};
-use canvas_schema::{ClientId, InkStroke, PeerPresence};
-use serde::Serialize;
+use canvas_schema::{ClientId, ClientKind, InkStroke, PeerPresence};
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// Critically-damped spring angular frequency (`rad/s`): settles to 95% in ~115ms with zero overshoot.
@@ -29,11 +29,13 @@ impl PresenceStep {
 }
 
 /// Remote peer cursor projected into screen space for thin Web/iPad overlays.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ScreenPeerPresence {
     pub client_id: String,
     pub display_name: String,
     pub is_agent: bool,
+    #[serde(default)]
+    pub client_kind: ClientKind,
     pub screen_x: Option<f64>,
     pub screen_y: Option<f64>,
     pub tool: String,
@@ -130,10 +132,16 @@ impl PeerTracker {
             .values()
             .map(|entry| {
                 let projected = entry.display_pos.map(|world| camera.world_to_screen(world));
+                let client_kind = if entry.presence.is_agent {
+                    ClientKind::Agent
+                } else {
+                    entry.presence.client_kind
+                };
                 ScreenPeerPresence {
                     client_id: entry.presence.client_id.0.clone(),
                     display_name: entry.presence.display_name.clone(),
                     is_agent: entry.presence.is_agent,
+                    client_kind,
                     screen_x: projected.map(|p| p.x),
                     screen_y: projected.map(|p| p.y),
                     tool: entry.presence.tool.clone(),
@@ -252,6 +260,7 @@ mod tests {
             client_id: ClientId(id.to_owned()),
             display_name: id.to_owned(),
             is_agent: false,
+            client_kind: ClientKind::Web,
             cursor,
             tool: "ink".to_owned(),
             hue: 200.0,

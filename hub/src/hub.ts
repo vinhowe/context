@@ -31,6 +31,7 @@ import type { Fetcher } from "./pagefetch.js";
 import { Previews } from "./previews.js";
 import { parseClientMessage, type HubEvent, type HubMessage } from "./protocol.js";
 import { AssetStore, EventStore } from "./store.js";
+import { TailscaleResolver } from "./tailscale.js";
 
 export type { HubEvent, HubMessage } from "./protocol.js";
 
@@ -45,6 +46,8 @@ export interface HubOptions {
   log?: (line: string) => void;
   /** How link previews reach the web (tests stand one in). */
   fetch?: Fetcher;
+  /** Tailscale WhoIs resolver override (tests inject a mock UDS resolver). */
+  tailscale?: TailscaleResolver;
 }
 
 export interface Hub {
@@ -144,11 +147,13 @@ export async function createHub(opts: HubOptions): Promise<Hub> {
   const assets = new AssetStore(join(opts.dir, "assets"));
   const issues = new IssueStore(opts.issuesDir ?? join(opts.dir, "issues"));
   const deployments = new DeploymentTracker(issues.dir, opts.gitDir);
+  const tailscale = opts.tailscale ?? new TailscaleResolver();
   const ctx: HttpContext = {
     events,
     assets,
     issues,
     deployments,
+    tailscale,
     previews: new Previews(join(opts.dir, "previews.jsonl"), assets, opts.fetch),
     accept: (incoming, from) => relay.accept(incoming, from),
     devices: () => [...relay.peers.values()].flatMap((p) => (p.device ? [p.device] : [])),
