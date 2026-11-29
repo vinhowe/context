@@ -3,15 +3,32 @@ import SwiftUI
 import UIKit
 
 /// Custom demand-driven 120Hz `MTKView` forwarding unified pointer gestures straight into Rust,
-/// with 240Hz Apple Pencil coalescing/prediction, simultaneous 2-finger pan/pinch, and native `UIContextMenuInteraction`.
+/// with 240Hz Apple Pencil coalescing/prediction, simultaneous 2-finger pan/pinch,
+/// right-click `UIContextMenuInteraction`, and non-blocking touch long-press `UIEditMenuInteraction`.
 @MainActor
 final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInteractionDelegate,
-  UIContextMenuInteractionDelegate
+  UIContextMenuInteractionDelegate, UIEditMenuInteractionDelegate
 {
+  private static let contextMenuAnchorId = "canvas-context-anchor"
+  private static let touchLongPressDelayNs: UInt64 = 550_000_000
+  private static let touchLongPressMoveSlopPt: Double = 10.0
+  private static let transformHandleHitRadiusPt: Double = 20.0
+
   let bridge: CanvasEngineBridge
   var renderer: MetalCanvasRenderer?
 
   private var activePointerTouch: UITouch?
+  private var trackedTouches: Set<UITouch> = []
+  private var pointerGeneration: UInt64 = 0
+  private var pointerDownLocation: CGPoint = .zero
+  private var pointerMovedBeyondSlop = false
+  private var longPressTask: Task<Void, Never>?
+  private var editMenuInteraction: UIEditMenuInteraction?
+  private var activeEditMenuId: String?
+  private var touchEditMenuPresented = false
+  private var pendingEditMenuActions: [CanvasContextAction] = []
+  private var pendingEditMenuPoint: CGPoint = .zero
+  private let contextMenuAnchor = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
   private var seenApplePencil = false
   private var sampleScratch: [Double] = []
   private var lastPanPoint: CGPoint = .zero
@@ -30,6 +47,10 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     isPaused = false
     isMultipleTouchEnabled = true
     sampleScratch.reserveCapacity(128)
+
+    contextMenuAnchor.backgroundColor = .clear
+    contextMenuAnchor.isUserInteractionEnabled = false
+    addSubview(contextMenuAnchor)
 
     let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
     pan.delegate = self
@@ -58,6 +79,10 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
 
     let contextMenu = UIContextMenuInteraction(delegate: self)
     addInteraction(contextMenu)
+
+    let editMenu = UIEditMenuInteraction(delegate: self)
+    addInteraction(editMenu)
+    editMenuInteraction = editMenu
   }
 
   @available(*, unavailable)
@@ -69,32 +94,196 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     renderer?.isActivelyInteracting = (activePointerTouch != nil) || panActive || pinchActive
   }
 
-  // MARK: - Native iPadOS Context Menu (Long-Press & Magic Keyboard Secondary-Click)
+  // MARK: - Native iPadOS Menus (Trackpad Right-Click Context Menu & Non-Blocking Touch Long-Press)
 
   func contextMenuInteraction(
     _ interaction: UIContextMenuInteraction,
     configurationForMenuAtLocation location: CGPoint
   ) -> UIContextMenuConfiguration? {
-    cancelActivePointer()
+    // Reject UIContextMenuInteraction's ~150ms direct-touch preview probe so pausing on an object
+    // never cancels active touches or drags. Trackpad/mouse secondary clicks (and Control-clicks)
+    // arrive with no active primary touch and open the full native context menu immediately.
+    pruneEndedTrackedTouches(event: nil)
+    guard activePointerTouch == nil, trackedTouches.isEmpty, !panActive, !pinchActive else {
+      return nil
+    }
+    dismissTouchEditMenu()
     let actions = bridge.prepareContextMenu(atX: location.x, y: location.y)
     guard !actions.isEmpty else { return nil }
-    return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
-      guard let self else { return nil }
-      let items = actions.map { action in
-        UIAction(
-          title: action.fallback_title,
-          image: UIImage(systemName: Self.symbolName(for: action.id)),
-          attributes: action.destructive ? .destructive : []
-        ) { [weak self] _ in
-          guard let self else { return }
-          self.bridge.runAction(
-            id: action.id,
-            viewportW: self.bounds.width,
-            viewportH: self.bounds.height
-          )
-        }
+    contextMenuAnchor.center = location
+    return UIContextMenuConfiguration(
+      identifier: Self.contextMenuAnchorId as NSString,
+      previewProvider: nil
+    ) { [weak self] _ in
+      self?.makeContextMenu(from: actions)
+    }
+  }
+
+  func contextMenuInteraction(
+    _ interaction: UIContextMenuInteraction,
+    configuration: UIContextMenuConfiguration,
+    highlightPreviewForItemWithIdentifier identifier: any NSCopying
+  ) -> UITargetedPreview? {
+    contextMenuAnchorPreview()
+  }
+
+  func contextMenuInteraction(
+    _ interaction: UIContextMenuInteraction,
+    configuration: UIContextMenuConfiguration,
+    dismissalPreviewForItemWithIdentifier identifier: any NSCopying
+  ) -> UITargetedPreview? {
+    contextMenuAnchorPreview()
+  }
+
+  private func contextMenuAnchorPreview() -> UITargetedPreview? {
+    guard contextMenuAnchor.window != nil else { return nil }
+    let params = UIPreviewParameters()
+    params.backgroundColor = .clear
+    params.shadowPath = UIBezierPath()
+    return UITargetedPreview(view: contextMenuAnchor, parameters: params)
+  }
+
+  func editMenuInteraction(
+    _ interaction: UIEditMenuInteraction,
+    menuFor configuration: UIEditMenuConfiguration,
+    suggestedActions: [UIMenuElement]
+  ) -> UIMenu? {
+    guard !pendingEditMenuActions.isEmpty else { return nil }
+    return makeContextMenu(from: pendingEditMenuActions)
+  }
+
+  func editMenuInteraction(
+    _ interaction: UIEditMenuInteraction,
+    targetRectFor configuration: UIEditMenuConfiguration
+  ) -> CGRect {
+    CGRect(
+      x: pendingEditMenuPoint.x - 12,
+      y: pendingEditMenuPoint.y - 12,
+      width: 24,
+      height: 24
+    )
+  }
+
+  func editMenuInteraction(
+    _ interaction: UIEditMenuInteraction,
+    willDismissMenuFor configuration: UIEditMenuConfiguration,
+    animator: any UIEditMenuInteractionAnimating
+  ) {
+    if let dismissedId = configuration.identifier as? String, dismissedId == activeEditMenuId {
+      activeEditMenuId = nil
+      touchEditMenuPresented = false
+      pendingEditMenuActions = []
+    }
+  }
+
+  private func makeContextMenu(from actions: [CanvasContextAction]) -> UIMenu {
+    let items = actions.map { action in
+      UIAction(
+        title: action.fallback_title,
+        image: UIImage(systemName: Self.symbolName(for: action.id)),
+        attributes: action.destructive ? .destructive : []
+      ) { [weak self] _ in
+        guard let self else { return }
+        self.bridge.runAction(
+          id: action.id,
+          viewportW: self.bounds.width,
+          viewportH: self.bounds.height
+        )
       }
-      return UIMenu(title: "", children: items)
+    }
+    return UIMenu(title: "", children: items)
+  }
+
+  private func cancelPendingLongPress() {
+    longPressTask?.cancel()
+    longPressTask = nil
+  }
+
+  private func dismissTouchEditMenu() {
+    guard touchEditMenuPresented || activeEditMenuId != nil || !pendingEditMenuActions.isEmpty else {
+      return
+    }
+    activeEditMenuId = nil
+    touchEditMenuPresented = false
+    pendingEditMenuActions = []
+    editMenuInteraction?.dismissMenu()
+  }
+
+  private func scheduleTouchLongPress(generation: UInt64, origin: CGPoint) {
+    cancelPendingLongPress()
+    longPressTask = Task { @MainActor [weak self] in
+      try? await Task.sleep(nanoseconds: Self.touchLongPressDelayNs)
+      guard !Task.isCancelled, let self else { return }
+      self.presentTouchEditMenuIfStationary(generation: generation, origin: origin)
+    }
+  }
+
+  private func presentTouchEditMenuIfStationary(generation: UInt64, origin: CGPoint) {
+    guard pointerGeneration == generation,
+      let active = activePointerTouch,
+      active.type == .direct,
+      active.phase != .ended,
+      active.phase != .cancelled,
+      !pointerMovedBeyondSlop,
+      !panActive,
+      !pinchActive,
+      bridge.toolMode == .select,
+      bridge.editSession == nil
+    else { return }
+
+    let current = active.location(in: self)
+    let travel = hypot(Double(current.x - origin.x), Double(current.y - origin.y))
+    guard travel < Self.touchLongPressMoveSlopPt else {
+      pointerMovedBeyondSlop = true
+      return
+    }
+
+    let actions = bridge.prepareContextMenu(atX: origin.x, y: origin.y)
+    guard !actions.isEmpty else { return }
+
+    let menuId = "canvas-touch-menu-\(generation)"
+    activeEditMenuId = menuId
+    pendingEditMenuActions = actions
+    pendingEditMenuPoint = origin
+    touchEditMenuPresented = true
+    if !isFirstResponder && !bridge.isPaletteOpen && bridge.editSession == nil && window != nil {
+      becomeFirstResponder()
+    }
+    UIImpactFeedbackGenerator(style: .light, view: self).impactOccurred(at: origin)
+    let config = UIEditMenuConfiguration(identifier: menuId as NSString, sourcePoint: origin)
+    editMenuInteraction?.presentEditMenu(with: config)
+  }
+
+  private func isNearSelectionTransformHandle(_ pt: CGPoint) -> Bool {
+    let overlay = bridge.selectionOverlay
+    let px = Double(pt.x)
+    let py = Double(pt.y)
+    let radius = Self.transformHandleHitRadiusPt
+    if let rot = overlay.rotate_handle, hypot(px - rot.x, py - rot.y) <= radius {
+      return true
+    }
+    if let conn = overlay.connector_handles {
+      if hypot(px - conn.start.x, py - conn.start.y) <= radius
+        || hypot(px - conn.end.x, py - conn.end.y) <= radius
+      {
+        return true
+      }
+    }
+    for handle in overlay.handles where hypot(px - handle.x, py - handle.y) <= radius {
+      return true
+    }
+    return false
+  }
+
+  private func pruneEndedTrackedTouches(event: UIEvent?) {
+    trackedTouches = trackedTouches.filter { touch in
+      if touch.phase == .ended || touch.phase == .cancelled {
+        return false
+      }
+      if let all = event?.allTouches, !all.contains(touch) {
+        return false
+      }
+      return true
     }
   }
 
@@ -125,7 +314,12 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
-    if window != nil && !bridge.isPaletteOpen {
+    if window == nil {
+      cancelPendingLongPress()
+      dismissTouchEditMenu()
+      trackedTouches.removeAll()
+      cancelActivePointer()
+    } else if !bridge.isPaletteOpen {
       becomeFirstResponder()
     }
   }
@@ -255,6 +449,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
 
   @objc private func handleDoubleTap(_ recognizer: UITapGestureRecognizer) {
     guard recognizer.state == .ended, bridge.toolMode == .select else { return }
+    dismissTouchEditMenu()
     cancelActivePointer()
     let pt = recognizer.location(in: self)
     bridge.beginEditing(atX: pt.x, y: pt.y)
@@ -288,12 +483,27 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
 
   // MARK: - Unified Pointer Fast Path (Select, Text, Hand, Ink, Eraser -> Rust)
 
+  private func beginActivePointer(touch: UITouch, at pt: CGPoint, allowTouchLongPress: Bool) {
+    cancelPendingLongPress()
+    pointerGeneration &+= 1
+    activePointerTouch = touch
+    pointerDownLocation = pt
+    pointerMovedBeyondSlop = false
+    syncInteractionState()
+    if allowTouchLongPress {
+      scheduleTouchLongPress(generation: pointerGeneration, origin: pt)
+    }
+  }
+
   private func cancelActivePointer() {
+    cancelPendingLongPress()
+    pointerGeneration &+= 1
     guard activePointerTouch != nil else {
       syncInteractionState()
       return
     }
     activePointerTouch = nil
+    pointerMovedBeyondSlop = false
     renderer?.predictedInkFloats.removeAll(keepingCapacity: true)
     renderer?.hoverPoint = nil
     bridge.pointerCancel()
@@ -307,6 +517,23 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
 
   override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
     renderer?.markActive()
+    pruneEndedTrackedTouches(event: event)
+
+    // Let Control+click on a trackpad/mouse pass straight through to UIContextMenuInteraction.
+    let isControlSecondaryClick =
+      touches.count == 1
+      && touches.first?.type == .indirectPointer
+      && (event?.modifierFlags.contains(.control) ?? false)
+    if isControlSecondaryClick {
+      cancelPendingLongPress()
+      dismissTouchEditMenu()
+      super.touchesBegan(touches, with: event)
+      return
+    }
+
+    trackedTouches.formUnion(touches)
+    dismissTouchEditMenu()
+
     if let active = activePointerTouch,
       active.phase == .ended || active.phase == .cancelled
         || !(event?.allTouches?.contains(active) ?? false)
@@ -315,6 +542,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     }
     let allCount = event?.allTouches?.count ?? touches.count
     if allCount > 1 {
+      cancelPendingLongPress()
       if activePointerTouch?.type != .pencil {
         cancelActivePointer()
       }
@@ -350,9 +578,8 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       }
     } else if seenApplePencil && (bridge.toolMode == .ink || bridge.toolMode == .eraser) {
       // Palm/finger rejection while Apple Pencil is active in drawing modes: route finger as hand pan!
-      activePointerTouch = touch
-      syncInteractionState()
       let pt = touch.location(in: self)
+      beginActivePointer(touch: touch, at: pt, allowTouchLongPress: false)
       bridge.pointerDownUnified(
         x: pt.x,
         y: pt.y,
@@ -370,8 +597,17 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       return
     }
 
-    activePointerTouch = touch
-    syncInteractionState()
+    let hitTransformHandle =
+      bridge.toolMode == .select && isNearSelectionTransformHandle(pt)
+    let allowTouchLongPress =
+      touch.type == .direct
+      && bridge.toolMode == .select
+      && bridge.editSession == nil
+      && !panActive
+      && !pinchActive
+      && !hitTransformHandle
+
+    beginActivePointer(touch: touch, at: pt, allowTouchLongPress: allowTouchLongPress)
     renderer?.hoverPoint = bridge.toolMode == .eraser ? pt : nil
     bridge.pointerDownUnified(
       x: pt.x,
@@ -388,6 +624,19 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       super.touchesMoved(touches, with: event)
       return
     }
+    let currentPt = active.location(in: self)
+    if !pointerMovedBeyondSlop,
+      hypot(
+        Double(currentPt.x - pointerDownLocation.x),
+        Double(currentPt.y - pointerDownLocation.y)
+      ) >= Self.touchLongPressMoveSlopPt
+    {
+      pointerMovedBeyondSlop = true
+      cancelPendingLongPress()
+      if touchEditMenuPresented {
+        dismissTouchEditMenu()
+      }
+    }
     let coalesced = event?.coalescedTouches(for: active) ?? [active]
     sampleScratch.removeAll(keepingCapacity: true)
     for sample in coalesced {
@@ -398,7 +647,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       sampleScratch.append(Double(pressure(of: sample)))
     }
     if bridge.toolMode == .eraser {
-      renderer?.hoverPoint = active.location(in: self)
+      renderer?.hoverPoint = currentPt
     }
     let shiftHeld = event?.modifierFlags.contains(.shift) ?? false
     bridge.pointerMoveUnifiedBatch(sampleScratch, shift: shiftHeld)
@@ -406,26 +655,38 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   }
 
   override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+    trackedTouches.subtract(touches)
     guard let active = activePointerTouch, touches.contains(active) else {
       super.touchesEnded(touches, with: event)
       return
     }
+    let shouldCancelSubSlopDragForMenu = touchEditMenuPresented && !pointerMovedBeyondSlop
+    cancelPendingLongPress()
+    pointerGeneration &+= 1
     activePointerTouch = nil
+    pointerMovedBeyondSlop = false
     renderer?.predictedInkFloats.removeAll(keepingCapacity: true)
     if bridge.toolMode == .eraser {
       renderer?.hoverPoint = nil
     }
-    let pt = active.location(in: self)
-    bridge.pointerUpUnified(
-      x: pt.x,
-      y: pt.y,
-      tsMs: active.timestamp * 1000.0,
-      pressure: pressure(of: active)
-    )
+    if shouldCancelSubSlopDragForMenu && bridge.selectionOverlay.marquee == nil {
+      // Stationary long-press on an object opened the edit menu: restore any sub-slop fingertip
+      // jitter while keeping the selection and edit menu intact.
+      bridge.pointerCancel()
+    } else {
+      let pt = active.location(in: self)
+      bridge.pointerUpUnified(
+        x: pt.x,
+        y: pt.y,
+        tsMs: active.timestamp * 1000.0,
+        pressure: pressure(of: active)
+      )
+    }
     syncInteractionState()
   }
 
   override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+    trackedTouches.subtract(touches)
     guard let active = activePointerTouch, touches.contains(active) else {
       super.touchesCancelled(touches, with: event)
       return
@@ -464,6 +725,8 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     switch recognizer.state {
     case .began:
       panActive = true
+      cancelPendingLongPress()
+      dismissTouchEditMenu()
       syncInteractionState()
       if activePointerTouch?.type != .pencil { cancelActivePointer() }
       lastPanPoint = recognizer.location(in: self)
@@ -498,6 +761,8 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     switch recognizer.state {
     case .began:
       pinchActive = true
+      cancelPendingLongPress()
+      dismissTouchEditMenu()
       syncInteractionState()
       if activePointerTouch?.type != .pencil { cancelActivePointer() }
       lastPinchScale = recognizer.scale

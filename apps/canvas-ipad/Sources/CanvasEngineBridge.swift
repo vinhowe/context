@@ -882,6 +882,7 @@ final class CanvasEngineBridge {
     }
     lastPresencePos = nil
     lastPresenceTool = nil
+    refreshSelectionOverlay()
     flushSyncOutbox()
     onNeedsRedraw?()
   }
