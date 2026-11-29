@@ -96,7 +96,7 @@
       role="tooltip"
       data-canvas-tooltip
       data-side={side}
-      class="pointer-events-none absolute z-50 inline-flex items-center gap-1.5 whitespace-nowrap rounded-control bg-foreground px-2 py-1 text-xs leading-none font-medium text-background shadow-md select-none {positionClass}"
+      class="ui-trim pointer-events-none absolute z-50 inline-flex min-h-[26px] items-center gap-1.5 whitespace-nowrap rounded-control bg-foreground px-2 py-1 text-xs leading-none font-medium text-background shadow-md select-none {positionClass}"
     >
       <span aria-hidden="true" class="absolute size-1.5 rotate-45 bg-foreground {caretClass}"></span>
       {#if copyId}
@@ -108,7 +108,7 @@
         <span data-tooltip-shortcut class="inline-flex shrink-0 items-center gap-0.5">
           {#each keys as key, i (`${key}-${i}`)}
             <kbd
-              class="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-sm border border-background/20 bg-background/15 px-1 font-sans text-[10px] leading-none font-medium text-background/95 [&_svg]:size-2.5"
+              class="ui-trim inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-sm border border-background/20 bg-background/15 px-1 font-sans text-[10px] leading-none font-medium text-background/95 [&_svg]:size-2.5"
             >
               {#if key === "⌘"}
                 <Command aria-hidden="true" />
@@ -120,7 +120,7 @@
                 <Option aria-hidden="true" />
                 <span class="sr-only">Option</span>
               {:else}
-                {key}
+                <span>{key}</span>
               {/if}
             </kbd>
           {/each}

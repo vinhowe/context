@@ -180,7 +180,7 @@
                 class="h-6 px-2.5 text-xs tabular-nums"
                 onclick={() => (ttlSecs = preset.secs)}
               >
-                {preset.label}
+                <span>{preset.label}</span>
               </Button>
             {/each}
           </div>

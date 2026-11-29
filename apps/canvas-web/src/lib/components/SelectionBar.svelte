@@ -77,9 +77,9 @@
       <span
         data-font-size-value
         data-mixed={p.textStyle.base_font_size === null ? "" : undefined}
-        class="inline-flex h-7 min-w-8 items-center justify-center px-1 text-xs tabular-nums text-muted-foreground"
+        class="ui-trim inline-flex h-7 min-w-8 items-center justify-center px-1 text-xs tabular-nums text-muted-foreground"
       >
-        {formatMixedNumber(p.textStyle.base_font_size)}
+        <span>{formatMixedNumber(p.textStyle.base_font_size)}</span>
       </span>
       <Button title="Larger text" class="px-1.5" onclick={() => p.styleActions.adjustSize(2)}>
         <Plus class="size-3.5" />
@@ -142,9 +142,9 @@
       <span
         data-ink-width-value
         data-mixed={p.inkStyle.base_width === null ? "" : undefined}
-        class="inline-flex h-7 min-w-7 items-center justify-center px-1 text-xs tabular-nums text-muted-foreground"
+        class="ui-trim inline-flex h-7 min-w-7 items-center justify-center px-1 text-xs tabular-nums text-muted-foreground"
       >
-        {formatMixedNumber(p.inkStyle.base_width)}
+        <span>{formatMixedNumber(p.inkStyle.base_width)}</span>
       </span>
       <Button title="Thicker stroke" class="px-1.5" onclick={() => p.styleActions.adjustInkWidth(1)}>
         <Plus class="size-3.5" />

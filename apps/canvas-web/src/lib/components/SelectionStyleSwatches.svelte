@@ -71,9 +71,9 @@
   <span
     data-connector-width-value
     data-mixed={p.connectorStyle.width === null ? "" : undefined}
-    class="inline-flex h-7 min-w-7 items-center justify-center px-1 text-xs tabular-nums text-muted-foreground"
+    class="ui-trim inline-flex h-7 min-w-7 items-center justify-center px-1 text-xs tabular-nums text-muted-foreground"
   >
-    {formatMixedNumber(p.connectorStyle.width)}
+    <span>{formatMixedNumber(p.connectorStyle.width)}</span>
   </span>
   <Button title="Thicker connector" class="px-1.5" onclick={() => p.onAdjustConnectorWidth(1)}>
     <Plus class="size-3.5" />

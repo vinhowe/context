@@ -110,6 +110,24 @@
   font-size-adjust: 0.52;
 }
 
+/* Optical cap-height / alphabetic-baseline trim for single-line UI chrome
+ * (buttons, toolbar labels, tooltips, badges, keycaps). Strips font half-leading
+ * and descender slack so flex/block centering aligns visible letterforms
+ * [baseline .. capHeight] dead-center with adjacent icons and status dots.
+ *
+ * `text-box-trim` is non-inherited and does not cross flex/grid item boundaries,
+ * so propagate it to immediate non-SVG children (`> :not(svg)`). Direct bare text
+ * inside flex containers becomes an anonymous flex item that CSS cannot target —
+ * wrap raw text in `<span>` inside flex controls. Never apply to multi-line prose,
+ * editors, or `overflow: hidden` elements without descender clearance. */
+@utility ui-trim {
+  text-box: trim-both cap alphabetic;
+
+  & > :not(svg) {
+    text-box: trim-both cap alphabetic;
+  }
+}
+
 .copy-draft {
   font-family: var(--font-draft);
 }

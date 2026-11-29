@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import test from "node:test";
 import {
   capCenteredBaselinePx,
@@ -18,11 +20,40 @@ void test("TARGET_X_HEIGHT and capCenteredBaselinePx optically center normalized
   assert.ok(Math.abs(webBase - 18.333333) < 1e-4);
   assert.ok(Math.abs(webBase - webCap - (28 - webBase)) < 1e-12);
 
+  // Matches CSS `text-box: trim-both cap alphabetic` vertical centering inside h-7 (28px):
+  // top margin above caps == bottom margin below baseline == (28 - webCap) / 2.
+  const trimmedTopMargin = (28 - webCap) * 0.5;
+  assert.ok(Math.abs(webBase - (trimmedTopMargin + webCap)) < 1e-12);
+
   // iPad 36pt pill at 15pt nominal font: symmetric margins above caps and below baseline.
   const ipadCap = 15 * 0.7 * (0.52 / 0.504);
   const ipadBase = capCenteredBaselinePx(36, 15);
   assert.ok(Math.abs(ipadBase - 23.416667) < 1e-4);
   assert.ok(Math.abs(ipadBase - ipadCap - (36 - ipadBase)) < 1e-12);
+});
+
+void test("shared ui-theme defines canonical ui-trim utility using CSS text-box cap alphabetic trim", () => {
+  const themePath = resolve(import.meta.dirname, "../../../../packages/ui-theme/theme.css");
+  const css = readFileSync(themePath, "utf8");
+  assert.match(css, /@utility ui-trim\s*\{[\s\S]*?text-box:\s*trim-both cap alphabetic;/);
+  assert.match(css, /& > :not\(svg\)\s*\{\s*text-box:\s*trim-both cap alphabetic;/);
+});
+
+void test("optical cap-trim vertical offset matches OpenType font slack direction across all bundled voices", () => {
+  // Exact OpenType hhea/OS2 metrics (in em) mirroring iPad `CanvasFonts.opticalCapTrimOffset(for:)`:
+  // topSlack = asc - cap, bottomSlack = -desc, deltaY (+y downward) = (bottomSlack - topSlack) / 2.
+  const deltaY = (asc: number, cap: number, desc: number): number => (-desc - (asc - cap)) * 0.5;
+
+  // DM Sans: bottomSlack (0.310) > topSlack (0.292) -> caps sit high -> shift down (+0.009em).
+  assert.ok(Math.abs(deltaY(0.992, 0.7, -0.31) - 0.009) < 1e-9);
+  // Comic Relief: bottomSlack (0.3403) > topSlack (0.2959) -> shift down (~+0.0222em).
+  assert.ok(deltaY(2160 / 2048, 1554 / 2048, -697 / 2048) > 0.02);
+  // Source Serif Pro: bottomSlack (0.335) > topSlack (0.248) -> shift down (+0.0435em).
+  assert.ok(Math.abs(deltaY(0.918, 0.67, -0.335) - 0.0435) < 1e-9);
+  // IBM Plex Mono: topSlack (0.327) > bottomSlack (0.275) -> caps sit low -> shift up (-0.026em).
+  assert.ok(Math.abs(deltaY(1.025, 0.698, -0.275) - -0.026) < 1e-9);
+  // Allo Friendly: symmetric slack (0.2412 == 0.2412) -> 0 shift.
+  assert.ok(Math.abs(deltaY(1984 / 2048, 1490 / 2048, -494 / 2048)) < 1e-9);
 });
 
 void test("FONT_VOICE_OPTIONS uses frequency order with Rounded label", () => {

@@ -239,6 +239,7 @@ struct ShortcutKeycapsView: View {
       default:
         Text(token)
           .font(.system(size: 10, weight: .semibold))
+          .opticalCapTrim(systemSize: 10, weight: .semibold)
       }
     }
     .foregroundStyle(foreground)
@@ -288,6 +289,7 @@ private struct CanvasHoverTooltipPill: View {
     HStack(spacing: 6) {
       Text(label)
         .font(.caption.weight(.medium))
+        .opticalCapTrim(textStyle: .caption1, weight: .medium)
         .foregroundStyle(textColor)
         .lineLimit(1)
 
@@ -300,6 +302,7 @@ private struct CanvasHoverTooltipPill: View {
         )
       }
     }
+    .frame(minHeight: 18)
     .padding(.horizontal, 8)
     .padding(.vertical, 5)
     .background(pillFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))

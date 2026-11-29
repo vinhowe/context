@@ -86,7 +86,7 @@
           placeholder={placeholderCopy.text}
           class="h-full w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
         />
-        <Kbd>Esc</Kbd>
+        <Kbd><span>Esc</span></Kbd>
       </div>
 
       <div class="max-h-72 overflow-y-auto pt-1" role="menu">
@@ -155,7 +155,7 @@
               </span>
 
               <span class="flex shrink-0 items-center gap-2">
-                <span class="text-[11px] text-muted-foreground">{item.category}</span>
+                <span class="ui-trim text-[11px] text-muted-foreground">{item.category}</span>
                 {#if item.shortcut}
                   <ShortcutHint shortcut={item.shortcut} />
                 {/if}

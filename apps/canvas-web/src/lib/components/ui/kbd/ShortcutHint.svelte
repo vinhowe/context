@@ -32,7 +32,7 @@
         <span class="sr-only">Option</span>
       </Kbd>
     {:else}
-      <Kbd class={key.length === 1 ? "px-1" : undefined}>{key}</Kbd>
+      <Kbd class={key.length === 1 ? "px-1" : undefined}><span>{key}</span></Kbd>
     {/if}
   {/each}
 </span>

@@ -81,7 +81,7 @@ struct CanvasTopBarView: View {
   var body: some View {
     HStack(spacing: 8) {
       FloatingBar {
-        CopyText(id: "app.title", fallback: "Context", bold: true)
+        CopyText(id: "app.title", fallback: "Context", bold: true, opticalCapTrim: true)
           .padding(.horizontal, isNarrow ? 8 : 12)
           .frame(height: 36)
 
@@ -120,7 +120,8 @@ struct CanvasTopBarView: View {
               id: "status.sync",
               fallback: syncFallback,
               variant: syncVariant,
-              textStyle: .subheadline
+              textStyle: .subheadline,
+              opticalCapTrim: true
             )
             .foregroundStyle(.secondary)
             .lineLimit(1)
@@ -128,6 +129,7 @@ struct CanvasTopBarView: View {
           if !bridge.remotePeers.isEmpty {
             Text("+\(bridge.remotePeers.count)")
               .font(.caption.weight(.medium).monospacedDigit())
+              .opticalCapTrim(textStyle: .caption1, weight: .medium)
               .padding(.horizontal, 6)
               .padding(.vertical, 2)
               .background(Color.primary.opacity(0.08), in: Capsule())
@@ -195,7 +197,8 @@ struct CanvasTopBarView: View {
             fallback: "\(bridge.zoomPercent)%",
             params: ["percent": "\(bridge.zoomPercent)"],
             textStyle: .subheadline,
-            monospacedDigits: true
+            monospacedDigits: true,
+            opticalCapTrim: true
           )
           .foregroundStyle(.secondary)
           .frame(minWidth: 56, minHeight: 36)
@@ -249,7 +252,7 @@ private struct DockToolButton: View {
         Image(systemName: systemImage)
           .font(.body.weight(.medium))
         if showCopyLabel {
-          CopyText(id: copyId, fallback: fallback, textStyle: .subheadline)
+          CopyText(id: copyId, fallback: fallback, textStyle: .subheadline, opticalCapTrim: true)
         }
       }
       .frame(minWidth: showCopyLabel ? 0 : 40, minHeight: 36)

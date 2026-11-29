@@ -5,7 +5,7 @@ import { tv, type VariantProps } from "tailwind-variants";
 import { cn } from "#lib/utils";
 
 const buttonVariants = tv({
-  base: "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-control text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40",
+  base: "ui-trim inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-control text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40",
   variants: {
     variant: {
       default: "bg-primary text-primary-foreground hover:opacity-90",

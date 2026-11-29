@@ -74,6 +74,73 @@ enum CanvasFonts {
     let base = Font.system(size: clamped, weight: bold ? .semibold : .regular, design: design)
     return italic ? base.italic() : base
   }
+
+  /// Vertical offset (+y downward, in points) that centers a font's visible
+  /// `[baseline .. capHeight]` band inside its UIKit/SwiftUI line box:
+  ///   topSlack    = font.ascender - font.capHeight
+  ///   bottomSlack = -font.descender   (`UIFont.descender` is negative)
+  ///   deltaY      = (bottomSlack - topSlack) * 0.5
+  ///
+  /// Example (DM Sans): asc = +0.992em, cap = 0.700em, desc = -0.310em ->
+  /// topSlack = 0.292em, bottomSlack = 0.310em -> caps sit 0.009em high, so
+  /// shifting down by +0.009em centers `[baseline .. capHeight]` symmetrically.
+  static func opticalCapTrimOffset(for font: UIFont) -> CGFloat {
+    let topSlack = font.ascender - font.capHeight
+    let bottomSlack = -font.descender
+    return (bottomSlack - topSlack) * 0.5
+  }
+}
+
+/// SwiftUI counterpart to Web `@utility ui-trim` (`text-box: trim-both cap alphabetic`):
+/// optically centers single-line UI chrome text on `[baseline .. capHeight]` using exact
+/// `UIFont` metrics so letterforms align symmetrically inside pills and alongside icons/dots.
+/// Never apply to multi-line prose, editors, or `.firstTextBaseline`-aligned pairs.
+struct OpticalCapTrimModifier: ViewModifier {
+  let offsetY: CGFloat
+
+  init(font: UIFont) {
+    self.offsetY = CanvasFonts.opticalCapTrimOffset(for: font)
+  }
+
+  func body(content: Content) -> some View {
+    content.offset(y: offsetY)
+  }
+}
+
+private struct DynamicOpticalCapTrimModifier: ViewModifier {
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+  let textStyle: UIFont.TextStyle
+  let weight: UIFont.Weight
+
+  func body(content: Content) -> some View {
+    let _ = dynamicTypeSize
+    let base = UIFont.preferredFont(forTextStyle: textStyle)
+    let font = UIFont.systemFont(ofSize: base.pointSize, weight: weight)
+    content.offset(y: CanvasFonts.opticalCapTrimOffset(for: font))
+  }
+}
+
+extension View {
+  /// Optically center single-line chrome text using the exact metrics of a resolved `UIFont`.
+  func opticalCapTrim(font: UIFont) -> some View {
+    modifier(OpticalCapTrimModifier(font: font))
+  }
+
+  /// Optically center single-line chrome text rendered in a bundled Canvas typography voice.
+  func opticalCapTrim(voice: String, size: CGFloat, bold: Bool = false) -> some View {
+    modifier(OpticalCapTrimModifier(font: CanvasFonts.uiFont(voice: voice, size: size, bold: bold)))
+  }
+
+  /// Optically center single-line chrome text rendered in a Dynamic Type system text style.
+  func opticalCapTrim(textStyle: UIFont.TextStyle, weight: UIFont.Weight = .regular) -> some View {
+    modifier(DynamicOpticalCapTrimModifier(textStyle: textStyle, weight: weight))
+  }
+
+  /// Optically center single-line chrome text rendered in a fixed-size system font.
+  func opticalCapTrim(systemSize: CGFloat, weight: UIFont.Weight = .regular) -> some View {
+    modifier(OpticalCapTrimModifier(font: UIFont.systemFont(ofSize: systemSize, weight: weight)))
+  }
 }
 
 /// Renders a font-voice label pinned onto a shared, optically cap-centered baseline inside

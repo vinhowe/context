@@ -101,6 +101,7 @@ struct SelectionBarView: View {
 
     Text(mixedNumberLabel(style.base_font_size))
       .font(.subheadline.weight(.medium).monospacedDigit())
+      .opticalCapTrim(textStyle: .subheadline, weight: .medium)
       .foregroundStyle(.secondary)
       .frame(minWidth: 28)
       .padding(.horizontal, 2)
@@ -145,6 +146,7 @@ struct SelectionBarView: View {
 
     Text(mixedNumberLabel(ink.base_width.map(Double.init)))
       .font(.subheadline.weight(.medium).monospacedDigit())
+      .opticalCapTrim(textStyle: .subheadline, weight: .medium)
       .foregroundStyle(.secondary)
       .frame(minWidth: 24)
       .padding(.horizontal, 2)
@@ -200,6 +202,7 @@ struct SelectionBarView: View {
 
     Text(mixedNumberLabel(connector.width.map(Double.init)))
       .font(.subheadline.weight(.medium).monospacedDigit())
+      .opticalCapTrim(textStyle: .subheadline, weight: .medium)
       .foregroundStyle(.secondary)
       .frame(minWidth: 24)
       .padding(.horizontal, 2)

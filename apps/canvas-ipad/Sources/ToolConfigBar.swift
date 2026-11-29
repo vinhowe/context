@@ -56,7 +56,7 @@ struct ToolConfigBar: View {
             bridge.addColor(draftColor)
             showAddColor = false
           } label: {
-            CopyText(id: "tool.add_color", fallback: "Add color", bold: true)
+            CopyText(id: "tool.add_color", fallback: "Add color", bold: true, opticalCapTrim: true)
               .frame(maxWidth: .infinity, minHeight: 36)
               .foregroundStyle(Color(uiColor: .systemBackground))
               .background(Color.primary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -154,14 +154,14 @@ struct ToolConfigBar: View {
       Button {
         bridge.setEraserMode(.vectorSplit)
       } label: {
-        CopyText(id: "eraser.mode_pixel", fallback: "Pixel")
+        CopyText(id: "eraser.mode_pixel", fallback: "Pixel", opticalCapTrim: true)
       }
       .buttonStyle(ConcentricBarButtonStyle(active: bridge.eraserMode == .vectorSplit))
 
       Button {
         bridge.setEraserMode(.wholeStroke)
       } label: {
-        CopyText(id: "eraser.mode_stroke", fallback: "Stroke")
+        CopyText(id: "eraser.mode_stroke", fallback: "Stroke", opticalCapTrim: true)
       }
       .buttonStyle(ConcentricBarButtonStyle(active: bridge.eraserMode == .wholeStroke))
     }

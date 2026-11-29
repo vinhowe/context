@@ -51,14 +51,14 @@
 
 <div class="flex items-center justify-between gap-2">
   <FloatingBar>
-    <span class="inline-flex h-8 items-center gap-2 px-2 text-xs font-semibold md:h-7 md:px-2.5">
+    <span class="ui-trim inline-flex h-8 items-center gap-1.5 px-2.5 text-xs font-semibold md:h-7">
       <Copy id="app.title" />
       <CanvasTooltip label={syncLabel.text} side="bottom" align="start">
         <span
           role="status"
           aria-label={syncLabel.text}
           data-sync-status={syncStatus}
-          class="size-2 shrink-0 rounded-full {syncDotClass}"
+          class="size-1.5 shrink-0 rounded-full {syncDotClass}"
         ></span>
       </CanvasTooltip>
     </span>
@@ -89,7 +89,7 @@
 
     {#if readOnly}
       <span
-        class="inline-flex h-8 items-center gap-1.5 px-2 text-xs font-medium text-muted-foreground md:h-7 md:px-2.5"
+        class="ui-trim inline-flex h-8 items-center gap-1.5 px-2.5 text-xs font-medium text-muted-foreground md:h-7"
       >
         <Eye class="size-3.5" />
         <Copy id="toolbar.view_only" />

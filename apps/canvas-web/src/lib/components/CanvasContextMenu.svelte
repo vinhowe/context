@@ -65,7 +65,7 @@
             onRun(item.id);
           }}
         >
-          <span class="font-medium">{item.fallback_title}</span>
+          <span class="ui-trim font-medium">{item.fallback_title}</span>
           {#if item.shortcut}
             <ShortcutHint shortcut={item.shortcut} />
           {/if}

@@ -57,6 +57,7 @@ struct CommandPaletteView: View {
           } label: {
             Text(bridge.hasHardwareKeyboard ? "Esc" : "Done")
               .font(.footnote.weight(.medium))
+              .opticalCapTrim(textStyle: .footnote, weight: .medium)
               .foregroundStyle(.secondary)
               .padding(.horizontal, 8)
               .frame(height: 28)
@@ -181,12 +182,12 @@ struct CommandPaletteView: View {
           }
         }
 
-        CopyText(id: item.copy_id, fallback: item.fallback_title)
+        CopyText(id: item.copy_id, fallback: item.fallback_title, opticalCapTrim: true)
           .fontWeight(.medium)
           .lineLimit(1)
 
         if !item.enabled, let reasonCopyId = item.disabled_reason_copy_id {
-          CopyText(id: reasonCopyId, fallback: "", textStyle: .caption)
+          CopyText(id: reasonCopyId, fallback: "", textStyle: .caption, opticalCapTrim: true)
             .foregroundStyle(.secondary)
             .lineLimit(1)
         }
@@ -195,6 +196,7 @@ struct CommandPaletteView: View {
 
         Text(item.category)
           .font(.footnote)
+          .opticalCapTrim(textStyle: .footnote)
           .foregroundStyle(.secondary)
 
         if bridge.hasHardwareKeyboard, let shortcut = item.shortcut, !shortcut.isEmpty {
