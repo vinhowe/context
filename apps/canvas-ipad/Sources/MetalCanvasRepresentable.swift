@@ -704,6 +704,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
 
 struct MetalCanvasRepresentable: UIViewRepresentable {
   let bridge: CanvasEngineBridge
+  let semanticTree: CanvasSemanticTree
 
   func makeUIView(context: Context) -> CanvasMTKView {
     let view = CanvasMTKView(bridge: bridge)
@@ -717,7 +718,7 @@ struct MetalCanvasRepresentable: UIViewRepresentable {
   }
 
   func updateUIView(_ uiView: CanvasMTKView, context: Context) {
-    uiView.updateSemanticAccessibility(tree: bridge.semanticTree)
+    uiView.updateSemanticAccessibility(tree: semanticTree)
     let hasModal = uiView.window?.rootViewController?.presentedViewController != nil
     if !hasModal
       && !bridge.isPaletteOpen

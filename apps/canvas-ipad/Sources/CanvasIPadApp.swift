@@ -79,7 +79,7 @@ struct CanvasIPadApp: App {
         ZStack {
           if let bridge = session.bridge {
             ZStack {
-              MetalCanvasRepresentable(bridge: bridge)
+              MetalCanvasRepresentable(bridge: bridge, semanticTree: bridge.semanticTree)
                 .ignoresSafeArea()
 
               SectionOverlayView(bridge: bridge)
