@@ -320,6 +320,14 @@ impl CanvasEngine {
         let NodeKind::Ink(stroke) = &mut next.kind else {
             return false;
         };
+        if result.ocr_text.trim().is_empty()
+            && stroke
+                .ocr_text
+                .as_deref()
+                .is_some_and(|t| !t.trim().is_empty())
+        {
+            return false;
+        }
         stroke.ocr_text = Some(result.ocr_text);
         stroke.ocr_confidence = Some(result.confidence);
         stroke.ocr_lang = result.lang.filter(|s| !s.trim().is_empty());

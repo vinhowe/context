@@ -759,6 +759,14 @@ fn apply_ink_ocr_fields(
     let NodeKind::Ink(stroke) = &mut node.kind else {
         return Err(format!("node is not an ink stroke: {}", node.id.0));
     };
+    if item.ocr_text.trim().is_empty()
+        && stroke
+            .ocr_text
+            .as_deref()
+            .is_some_and(|t| !t.trim().is_empty())
+    {
+        return Ok(());
+    }
     stroke.ocr_text = Some(item.ocr_text.clone());
     stroke.ocr_confidence = item.ocr_confidence;
     stroke.ocr_lang = item.ocr_lang.as_deref().and_then(non_empty_opt);

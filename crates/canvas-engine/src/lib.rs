@@ -2588,4 +2588,98 @@ mod tests {
         );
         assert_rect_approx(b2, Rect::new(450.0, 150.0, 200.0, 200.0));
     }
+
+    #[test]
+    fn set_selection_font_mono_preserves_card_min_height_and_group_membership() {
+        let mut engine = CanvasEngine::new(BoardId("font-min-h".to_owned()));
+        let vp = Vec2::new(1200.0, 800.0);
+        let c1 = engine
+            .create_card(Rect::new(100.0, 100.0, 300.0, 150.0), "Group Leaf One")
+            .unwrap();
+        let c2 = engine
+            .create_card(Rect::new(450.0, 100.0, 300.0, 150.0), "Group Leaf Two")
+            .unwrap();
+        engine.selection.insert(c1.clone());
+        engine.selection.insert(c2);
+        let _ = engine.run_action(ActionId::GroupSelection, vp);
+        let group_id = engine.doc().nodes.get(&c1).unwrap().parent.clone().unwrap();
+
+        engine.selection.clear();
+        engine.selection.insert(c1.clone());
+        engine.set_selection_font(TextFont::Mono);
+
+        let updated = engine.doc().nodes.get(&c1).unwrap();
+        assert_eq!(updated.parent.as_ref(), Some(&group_id));
+        assert!(
+            updated.bounds.height >= 130.0 - 1e-4,
+            "expected CardChrome::Card min_h >= 130.0, got {}",
+            updated.bounds.height
+        );
+    }
+
+    #[test]
+    fn alt_resize_ew_handle_with_short_node_preserves_vertical_center() {
+        let mut engine = CanvasEngine::new(BoardId("alt-ew-short".to_owned()));
+        let media = insert_media_node(&mut engine, "m-short", Rect::new(200.0, 200.0, 120.0, 10.0));
+        let orig_cy = 205.0;
+        engine.selection.insert(media);
+        let b_e = drag_resize_handle(&mut engine, ResizeHandle::E, Vec2::new(40.0, 0.0), MOD_ALT);
+        assert!(
+            (b_e.y + b_e.height * 0.5 - orig_cy).abs() < 1e-4,
+            "E handle center Y shifted: {b_e:?}"
+        );
+        assert!(b_e.height >= 24.0 - 1e-4);
+
+        let card = engine
+            .create_card(
+                Rect::new(500.0, 200.0, 400.0, 60.0),
+                "Word1 Word2 Word3 Word4 Word5 Word6 Word7 Word8",
+            )
+            .unwrap();
+        engine.selection.clear();
+        engine.selection.insert(card);
+        let init_box = engine.selection_overlay().selection_box.unwrap();
+        let card_cy = init_box.y + init_box.height * 0.5;
+        let b_w = drag_resize_handle(&mut engine, ResizeHandle::W, Vec2::new(130.0, 0.0), MOD_ALT);
+        assert!(b_w.height > init_box.height + 10.0);
+        assert!(
+            (b_w.y + b_w.height * 0.5 - card_cy).abs() < 1e-4,
+            "W handle center Y shifted: {b_w:?}"
+        );
+    }
+
+    #[test]
+    fn shift_resize_after_apply_text_splice_preserves_post_edit_aspect_ratio() {
+        let mut engine = CanvasEngine::new(BoardId("shift-after-splice".to_owned()));
+        let initial = "# Card 1\n\nWrite Markdown or $E = mc^2$";
+        let card = engine
+            .create_card(Rect::new(100.0, 100.0, 300.0, 150.0), initial)
+            .unwrap();
+        let utf16_len = initial.encode_utf16().count();
+        assert!(engine.apply_text_splice(
+            &card,
+            &Utf16Splice {
+                utf16_start: 0,
+                utf16_delete_len: utf16_len,
+                insert_text: "AspectRotate".to_owned(),
+            },
+            "AspectRotate".len(),
+        ));
+        let post_edit = engine.doc().nodes.get(&card).unwrap().bounds;
+        assert!((post_edit.height - 130.0).abs() < 1e-4);
+        let post_ratio = post_edit.width / post_edit.height;
+
+        engine.selection.insert(card);
+        let widened = drag_resize_handle(
+            &mut engine,
+            ResizeHandle::Se,
+            Vec2::new(90.0, 20.0),
+            MOD_SHIFT,
+        );
+        let widened_ratio = widened.width / widened.height;
+        assert!(
+            (widened_ratio - post_ratio).abs() < 1e-3,
+            "ratio drifted: {post_ratio:.4} -> {widened_ratio:.4}"
+        );
+    }
 }

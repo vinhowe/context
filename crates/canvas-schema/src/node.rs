@@ -306,10 +306,8 @@ impl Node {
             NodeKind::Card { style, .. } => {
                 style.base_font_size.is_finite() && style.base_font_size > 0.0
             }
-            NodeKind::Group
-            | NodeKind::Section { .. }
-            | NodeKind::Media { .. }
-            | NodeKind::Widget { .. } => true,
+            NodeKind::Group | NodeKind::Section { .. } | NodeKind::Media { .. } => true,
+            NodeKind::Widget { .. } => self.bounds.width > 0.0 && self.bounds.height > 0.0,
             NodeKind::Connector {
                 start, end, width, ..
             } => start.is_finite() && end.is_finite() && width.is_finite() && *width > 0.0,
@@ -387,6 +385,9 @@ mod tests {
             error_message: Some("ReferenceError: boom".to_owned()),
         });
         assert!(widget.has_valid_geometry());
+        let mut zero_w_widget = widget;
+        zero_w_widget.bounds.width = 0.0;
+        assert!(!zero_w_widget.has_valid_geometry());
     }
 
     #[test]

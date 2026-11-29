@@ -1421,4 +1421,65 @@ mod tests {
         assert!(!unsafe { canvas_apply_ink_ocr_json(ptr::null_mut(), ocr_payload.as_ptr()) });
         unsafe { canvas_destroy(handle) };
     }
+
+    fn assert_null_handle_guards() {
+        unsafe { canvas_destroy(ptr::null_mut()) };
+        unsafe { canvas_free_string(ptr::null_mut()) };
+        canvas_set_tool_mode(ptr::null_mut(), 1);
+        let empty_frame = unsafe { canvas_prepare_frame(ptr::null_mut(), 800.0, 600.0) };
+        assert!(empty_frame.rect_ptr.is_null());
+        assert_eq!(empty_frame.node_count, 0);
+
+        let null_tree = canvas_semantic_tree_json(ptr::null_mut());
+        assert!(!null_tree.is_null());
+        unsafe { canvas_free_string(null_tree) };
+
+        assert!(unsafe { canvas_create_widget_json(ptr::null_mut(), ptr::null()) }.is_null());
+        assert!(!unsafe {
+            canvas_update_widget_state(ptr::null_mut(), ptr::null(), ptr::null(), ptr::null())
+        });
+        assert!(!unsafe {
+            canvas_update_widget_runtime(ptr::null_mut(), ptr::null(), ptr::null(), ptr::null())
+        });
+        assert!(!unsafe { canvas_apply_ink_ocr_json(ptr::null_mut(), ptr::null()) });
+    }
+
+    fn assert_invalid_utf8_guards(handle: *mut CanvasHandle, bad_ptr: *const c_char) {
+        assert!(unsafe { canvas_create_widget_json(handle, ptr::null()) }.is_null());
+        assert!(unsafe { canvas_create_widget_json(handle, bad_ptr) }.is_null());
+        assert!(!unsafe { canvas_update_widget_state(handle, bad_ptr, bad_ptr, bad_ptr) });
+        assert!(!unsafe { canvas_update_widget_runtime(handle, bad_ptr, bad_ptr, bad_ptr) });
+        assert!(!unsafe { canvas_apply_ink_ocr_json(handle, bad_ptr) });
+        assert!(!unsafe { canvas_receive_sync_msg_json(handle, bad_ptr) });
+        assert!(!unsafe { canvas_set_section_title(handle, bad_ptr, bad_ptr) });
+        assert!(!unsafe { canvas_set_connector_label(handle, bad_ptr, bad_ptr) });
+        assert_eq!(
+            unsafe { canvas_run_action(handle, bad_ptr, 800.0, 600.0) },
+            0
+        );
+        assert_eq!(
+            unsafe { canvas_handle_key_down(handle, bad_ptr, bad_ptr, 0, 0.0, 800.0, 600.0) },
+            0
+        );
+        assert_eq!(unsafe { canvas_handle_key_up(handle, bad_ptr, 0.0) }, 0);
+        unsafe { canvas_set_selection_font(handle, ptr::null()) };
+        unsafe { canvas_set_selection_font(handle, bad_ptr) };
+        unsafe { canvas_set_selection_align(handle, ptr::null()) };
+        unsafe { canvas_set_selection_align(handle, bad_ptr) };
+    }
+
+    #[test]
+    fn ffi_null_pointer_and_invalid_utf8_guard() {
+        assert_null_handle_guards();
+        let invalid_utf8: [u8; 3] = [0xff, 0xfe, 0x00];
+        let bad_ptr = invalid_utf8.as_ptr().cast::<c_char>();
+        let handle = unsafe { canvas_create(bad_ptr) };
+        assert!(!handle.is_null());
+        assert_invalid_utf8_guards(handle, bad_ptr);
+
+        let actions_ptr = unsafe { canvas_search_actions_json(handle, bad_ptr, false) };
+        assert!(!actions_ptr.is_null());
+        unsafe { canvas_free_string(actions_ptr) };
+        unsafe { canvas_destroy(handle) };
+    }
 }

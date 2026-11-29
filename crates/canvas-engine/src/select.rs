@@ -1360,7 +1360,7 @@ fn apply_card_aspect_lock(
         (l, r, t, b),
     );
     let locked_w = *r - *l;
-    if locked_w < prev_w - 0.5 {
+    if (locked_w - prev_w).abs() > 0.5 {
         let laid = canvas_layout::layout_card_styled(card.0, locked_w, &card.1);
         mins.0 = laid.size_width.max(min_w);
         mins.1 = laid.size_height.max(MIN_NODE_SIZE);
@@ -1432,7 +1432,11 @@ fn adjust_vertical_edges(
         }
         ResizeHandle::E | ResizeHandle::W => {
             if orig_h < min_h {
-                (0.0, min_h)
+                if from_center {
+                    (cy - min_h * 0.5, cy + min_h * 0.5)
+                } else {
+                    (0.0, min_h)
+                }
             } else {
                 (0.0, orig_h)
             }
@@ -2305,6 +2309,10 @@ pub fn mutate_selected_card_style(engine: &mut CanvasEngine, mut f: impl FnMut(&
                 f(style);
                 let text = engine.sync.text.get_text(text_key);
                 let laid = canvas_layout::layout_card_styled(&text, next.bounds.width, style);
+                let min_h = match style.chrome {
+                    CardChrome::Card => 130.0,
+                    CardChrome::Loose => 24.0,
+                };
                 match style.sizing {
                     TextSizing::AutoWidth => {
                         next.bounds.width = laid.size_width;
@@ -2312,7 +2320,7 @@ pub fn mutate_selected_card_style(engine: &mut CanvasEngine, mut f: impl FnMut(&
                     }
                     TextSizing::AutoHeight => {
                         next.bounds.width = next.bounds.width.max(laid.size_width);
-                        next.bounds.height = laid.size_height;
+                        next.bounds.height = laid.size_height.max(min_h);
                     }
                     TextSizing::Fixed => {}
                 }
