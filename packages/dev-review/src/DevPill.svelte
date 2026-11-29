@@ -1,7 +1,17 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { PillAnchor, PillOffset } from "./feedback.svelte";
-  import { buildPillStyle, clampPillCoords, loadPillCoords, type PillCoords, savePillCoords } from "./pill-position";
+  import {
+    anchorFromCoords,
+    type BoxSize,
+    buildPillStyle,
+    DEFAULT_PILL_SIZE,
+    loadPillAnchor,
+    type PillEdgeAnchor,
+    readPillSize,
+    readViewportSize,
+    savePillAnchor,
+  } from "./pill-position";
   import { overlayShortcutLabel } from "./shortcuts.ts";
 
   interface Props {
@@ -42,7 +52,9 @@
   const storageKey = $derived(`context-dev-review:pill-pos:${app ?? "default"}`);
 
   let pillEl: HTMLDivElement | undefined = $state();
-  let customPos = $state<PillCoords | null>(null);
+  let viewport = $state<BoxSize>(readViewportSize());
+  let pillSize = $state<BoxSize>(DEFAULT_PILL_SIZE);
+  let savedAnchor = $state<PillEdgeAnchor | null>(null);
   let drag: { startX: number; startY: number; dx: number; dy: number; moved: boolean } | null = null;
 
   function startDrag(e: PointerEvent): void {
@@ -58,38 +70,54 @@
     const dist = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
     if (!drag.moved && dist < DRAG_THRESHOLD) return;
     drag.moved = true;
-    customPos = clampPillCoords(pillEl, e.clientX - drag.dx, e.clientY - drag.dy);
+    viewport = readViewportSize();
+    pillSize = readPillSize(pillEl);
+    savedAnchor = anchorFromCoords({ x: e.clientX - drag.dx, y: e.clientY - drag.dy }, viewport, pillSize);
   }
 
   function finishDrag(onClick?: () => void): void {
     if (!drag) return;
     const wasDrag = drag.moved;
     drag = null;
-    if (wasDrag) savePillCoords(storageKey, customPos);
+    if (wasDrag) savePillAnchor(storageKey, savedAnchor);
     else onClick?.();
   }
 
   function resetPos(): void {
-    customPos = null;
-    savePillCoords(storageKey, null);
+    savedAnchor = null;
+    savePillAnchor(storageKey, null);
   }
 
   onMount(() => {
-    customPos = loadPillCoords(storageKey, pillEl);
-    const onResize = (): void => {
-      if (customPos) customPos = clampPillCoords(pillEl, customPos.x, customPos.y);
+    const syncLayout = (): void => {
+      viewport = readViewportSize();
+      pillSize = readPillSize(pillEl);
     };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    syncLayout();
+    savedAnchor = loadPillAnchor(storageKey, viewport, pillSize);
+    window.addEventListener("resize", syncLayout);
+    const observer = typeof ResizeObserver !== "undefined" && pillEl ? new ResizeObserver(syncLayout) : null;
+    if (pillEl) observer?.observe(pillEl);
+    return () => {
+      window.removeEventListener("resize", syncLayout);
+      observer?.disconnect();
+    };
   });
 
-  const posStyle = $derived(buildPillStyle(customPos, anchor, offset));
+  const posStyle = $derived(buildPillStyle({ saved: savedAnchor, anchor, offset, viewport, pill: pillSize }));
   const keyN = overlayShortcutLabel("N");
   const keyS = overlayShortcutLabel("S");
   const keyI = overlayShortcutLabel("I");
 </script>
 
-<div bind:this={pillEl} data-dev-overlay="true" data-dev-pill="true" class="dr-pill {wrapperClass}" style={posStyle}>
+<div
+  bind:this={pillEl}
+  data-dev-overlay="true"
+  data-dev-pill="true"
+  data-custom-pos={savedAnchor ? "true" : undefined}
+  class="dr-pill {wrapperClass}"
+  style={posStyle}
+>
   {#if !inspecting}
     <button
       type="button"
