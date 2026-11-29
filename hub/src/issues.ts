@@ -10,10 +10,12 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { assetMimeType, ISSUE_ASSET_NAME, type IssueStore } from "@context/issues";
 import type { DeploymentRecord, DeploymentTracker, ViewerBuildHint } from "./deployments.js";
 import { serveFileWithRange } from "./range.js";
+import { normalizeOpDevice, type TailscaleResolver } from "./tailscale.js";
 
 export interface IssuesHttpContext {
   store: IssueStore;
   deployments: DeploymentTracker;
+  tailscale?: TailscaleResolver;
 }
 
 const CORS_HEADERS: Record<string, string> = {
@@ -183,15 +185,22 @@ async function handleIssueAsset(
   sendJson(res, 405, { error: "method" });
 }
 
-async function postOps(store: IssueStore, res: ServerResponse, readBody: () => Promise<Buffer>): Promise<void> {
+async function postOps(
+  ctx: IssuesHttpContext,
+  req: IncomingMessage,
+  res: ServerResponse,
+  readBody: () => Promise<Buffer>,
+): Promise<void> {
   const parsed: unknown = JSON.parse((await readBody()).toString("utf8"));
   const ops = typeof parsed === "object" && parsed !== null && "ops" in parsed ? parsed.ops : undefined;
   if (!Array.isArray(ops)) {
     sendJson(res, 400, { error: "expected { ops: [...] }" });
     return;
   }
-  const { fresh, accepted, cursor } = store.append(ops);
-  if (fresh.length > 0) streamFor(store).notify();
+  const peer = ctx.tailscale ? await ctx.tailscale.resolveRequest(req) : null;
+  const normalized = peer ? ops.map((op) => normalizeOpDevice(op, peer)) : ops;
+  const { fresh, accepted, cursor } = ctx.store.append(normalized);
+  if (fresh.length > 0) streamFor(ctx.store).notify();
   sendJson(res, 200, { accepted, cursor });
 }
 
@@ -227,11 +236,13 @@ function viewerHintFromUrl(url: URL): ViewerBuildHint | undefined {
 
 async function postDeployment(
   ctx: IssuesHttpContext,
+  req: IncomingMessage,
   res: ServerResponse,
   readBody: () => Promise<Buffer>,
 ): Promise<void> {
   const parsed: unknown = JSON.parse((await readBody()).toString("utf8"));
-  const deployment = ctx.deployments.upsert(parsed);
+  const peer = ctx.tailscale ? await ctx.tailscale.resolveRequest(req) : null;
+  const deployment = ctx.deployments.upsert(parsed, peer);
   if (!deployment) {
     sendJson(res, 400, { error: "expected { app, runningSha, stagedSha?, device? }" });
     return;
@@ -257,11 +268,11 @@ async function dispatchIssuesRoute(
   const url = new URL(req.url ?? "/", "http://hub");
   const key = `${req.method ?? "GET"} ${url.pathname}`;
   if (key === "GET /issues/ops") getOps(ctx.store, url, res);
-  else if (key === "POST /issues/ops") await postOps(ctx.store, res, readBody);
+  else if (key === "POST /issues/ops") await postOps(ctx, req, res, readBody);
   else if (key === "GET /issues/state") getState(ctx.store, res);
   else if (key === "GET /issues/stream") getStream(ctx.store, url, req, res);
   else if (key === "GET /issues/deployments") sendJson(res, 200, { deployments: ctx.deployments.list() });
-  else if (key === "POST /issues/deployments") await postDeployment(ctx, res, readBody);
+  else if (key === "POST /issues/deployments") await postDeployment(ctx, req, res, readBody);
   else if (key === "GET /issues/verify-status") getVerifyStatus(ctx, url, res);
   else sendJson(res, 404, { error: "not found" });
 }

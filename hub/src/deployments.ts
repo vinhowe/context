@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { resolveGitCommonDir, type Issue } from "@context/issues";
+import { resolveDeploymentDevice, type TailscalePeer } from "./tailscale.js";
 import {
   deriveTargetApps,
   normalizeDeploymentApp,
@@ -231,9 +232,11 @@ export class DeploymentTracker {
     renameSync(tmp, this.filePath);
   }
 
-  upsert(raw: unknown): DeploymentRecord | null {
+  upsert(raw: unknown, peer?: TailscalePeer | null): DeploymentRecord | null {
     const rec = parseDeploymentInput(raw);
     if (!rec) return null;
+    const device = resolveDeploymentDevice(rec.device, peer);
+    if (device) rec.device = device;
     rec.updatedAt = new Date().toISOString();
     this.records.set(deploymentKey(rec), rec);
     this.persist();
