@@ -1,4 +1,4 @@
-import { mcpToolCall } from "./e2e-clients.ts";
+import { createBoardApi, mcpToolCall } from "./e2e-clients.ts";
 import { getMcpSemanticTree, makeCardNode } from "./e2e-page-ops.ts";
 import { connectAndHello, extractSnapshotNodeIds } from "./e2e-sync-client.ts";
 import { assertEqual, assertOk, type TestCase } from "./e2e-types.ts";
@@ -131,8 +131,10 @@ export const TIER1_WIDGETS_CORE: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       await ctx.runCargoTest("canvas-schema", "geometry");
+      const boardId = `f15-geom-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       const res = await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
-        board_id: `f15-geom-${Date.now()}`,
+        board_id: boardId,
         command: {
           cmd: "create_node",
           node: { ...makeWidgetNode("bad-geom", 0, 0), bounds: { x: 0, y: 0, width: 0, height: -5 } },

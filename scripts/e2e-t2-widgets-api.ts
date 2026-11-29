@@ -1,6 +1,6 @@
 import { waitForCondition, waitForSelector } from "./e2e-cdp.ts";
 import { clickAt, dblClickCanvas, queryBoxes } from "./e2e-cdp-input.ts";
-import { httpJson, mcpRpc, mcpToolCall } from "./e2e-clients.ts";
+import { createBoardApi, httpJson, mcpRpc, mcpToolCall } from "./e2e-clients.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -63,6 +63,7 @@ export const TIER2_WIDGETS_API: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f17-ctrl-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       const res = await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: {
@@ -82,6 +83,7 @@ export const TIER2_WIDGETS_API: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f17-int-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: { cmd: "create_node", node: makeWidgetNode("w-int", 140, 140), agent_turn: null },
@@ -146,6 +148,7 @@ export const TIER2_WIDGETS_API: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f20-nonink-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: { cmd: "create_node", node: makeCardNode("card-not-ink", 40, 40), agent_turn: null },
@@ -166,6 +169,7 @@ export const TIER2_WIDGETS_API: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f20-undo-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       const turn = `turn-${Date.now()}`;
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
@@ -209,6 +213,30 @@ export const TIER2_WIDGETS_API: TestCase[] = [
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
       });
       assertEqual(res.status, 404, "Guest server must reject /mcp with 404");
+    },
+  },
+  {
+    id: "F20-T2-6",
+    tier: 2,
+    features: ["F20"],
+    title:
+      "MCP canvas_create_widget and canvas_dispatch_command reject missing board_id without phantom board creation",
+    smoke: false,
+    run: async (ctx) => {
+      const missingId = `missing-mcp-board-${Date.now()}`;
+      const createWidgetRes = await mcpToolCall(ctx.ownerUrl, "canvas_create_widget", {
+        board_id: missingId,
+        bundle_id: "ai.phantom",
+      });
+      assertEqual(createWidgetRes.isError, true, "canvas_create_widget must reject missing board_id");
+      const dispatchRes = await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
+        board_id: missingId,
+        command: { cmd: "create_node", node: makeWidgetNode("w-phantom", 0, 0), agent_turn: null },
+      });
+      assertEqual(dispatchRes.isError, true, "canvas_dispatch_command must reject missing board_id");
+      const listRes = await httpJson(`${ctx.ownerUrl}/api/boards`);
+      assertEqual(listRes.status, 200, "GET /api/boards");
+      assertOk(!listRes.rawText.includes(missingId), `Phantom board created for ${missingId}`);
     },
   },
 ];

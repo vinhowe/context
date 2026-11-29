@@ -1,7 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForSelector } from "./e2e-cdp.ts";
 import { dblClickCanvas, dragMouse, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
-import { mcpToolCall } from "./e2e-clients.ts";
+import { createBoardApi, mcpToolCall } from "./e2e-clients.ts";
 import { assertNoBrowserErrors, getMcpSemanticTree, openBoardPage } from "./e2e-page-ops.ts";
 import { makeWidgetNode } from "./e2e-t1-widgets-core.ts";
 import { assertEqual, assertOk, type TestCase } from "./e2e-types.ts";
@@ -15,6 +15,7 @@ export const TIER2_WIDGET_SANDBOX: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f18-crash-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       const crashHtml = "<!doctype html><body><script>throw new Error('widget-boom');</script></body>";
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
@@ -52,6 +53,7 @@ export const TIER2_WIDGET_SANDBOX: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f18-timeout-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       const hangHtml = "<!doctype html><body><script>while(true){}</script></body>";
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
@@ -93,6 +95,7 @@ export const TIER2_WIDGET_SANDBOX: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f18-badmsg-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       const badMsgHtml =
         "<!doctype html><body><script>window.parent.postMessage('{\"__proto__\":{\"polluted\":true}}','*');window.parent.postMessage({type:'widgetState',state:'not-valid'},'*');</script></body>";
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
@@ -126,6 +129,7 @@ export const TIER2_WIDGET_SANDBOX: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f18-csp-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       const netHtml =
         "<!doctype html><body><script>fetch('https://example.com').then(()=>window.parent.postMessage({type:'widgetState',state:{exfil:true}},'*')).catch(()=>window.parent.postMessage({type:'widgetState',state:{blocked:true}},'*'));</script></body>";
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
@@ -155,6 +159,7 @@ export const TIER2_WIDGET_SANDBOX: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f18-guest-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       const mutateHtml =
         "<!doctype html><body><script>window.parent.postMessage({type:'widgetState',state:{locked:999}},'*');</script></body>";
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {

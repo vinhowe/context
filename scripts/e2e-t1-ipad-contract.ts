@@ -1,7 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForCondition } from "./e2e-cdp.ts";
 import { queryAriaNodes } from "./e2e-cdp-input.ts";
-import { mcpToolCall } from "./e2e-clients.ts";
+import { createBoardApi, mcpToolCall } from "./e2e-clients.ts";
 import { assertNoBrowserErrors, getMcpSemanticTree, makeCardNode, openBoardPage } from "./e2e-page-ops.ts";
 import { makeOcrInkNode, makeWidgetNode } from "./e2e-t1-widgets-core.ts";
 import { connectAndHello, extractSnapshotNodeIds } from "./e2e-sync-client.ts";
@@ -95,6 +95,7 @@ export const TIER1_IPAD_CONTRACT: TestCase[] = [
     run: async (ctx) => {
       await ctx.runCargoTest("canvas-engine", "semantic");
       const boardId = `f19-sem-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: { cmd: "create_node", node: makeCardNode("vo-1", 60, 60), agent_turn: null },

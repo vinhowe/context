@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { waitForCondition } from "./e2e-cdp.ts";
-import { mcpRpc, mcpToolCall, searchResultsApi } from "./e2e-clients.ts";
+import { createBoardApi, mcpRpc, mcpToolCall, searchResultsApi } from "./e2e-clients.ts";
 import { assertNoBrowserErrors, getMcpSemanticTree, openBoardPage } from "./e2e-page-ops.ts";
 import { makeOcrInkNode, makeWidgetNode } from "./e2e-t1-widgets-core.ts";
 import { asArray, assertEqual, assertOk, asString, isRecord, type TestCase } from "./e2e-types.ts";
@@ -136,6 +136,7 @@ export const TIER1_WIDGETS_API: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f20-create-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       const cdp = await openBoardPage(ctx, boardId);
       try {
         const res = await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
@@ -168,6 +169,7 @@ export const TIER1_WIDGETS_API: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f20-state-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: { cmd: "create_node", node: makeWidgetNode("mcp-w-2", 80, 80, { title: "Timer" }), agent_turn: null },
@@ -190,6 +192,7 @@ export const TIER1_WIDGETS_API: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f20-snap-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       const fakePng =
         "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
@@ -216,6 +219,7 @@ export const TIER1_WIDGETS_API: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f20-ocr-fts-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: {

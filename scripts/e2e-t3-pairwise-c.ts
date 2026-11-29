@@ -67,6 +67,7 @@ export const TIER3_PAIRWISE_C: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `p08-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: { cmd: "create_node", node: makeOcrInkNode("p08-ink", 40, 40), agent_turn: null },
@@ -98,6 +99,7 @@ export const TIER3_PAIRWISE_C: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `p09-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       const crashHtml = "<!doctype html><body><script>throw new Error('p09-crash');</script></body>";
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,

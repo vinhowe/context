@@ -247,25 +247,19 @@ export const TIER4_SCENARIOS_A: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `s4-loop-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       const goodHtml =
         "<!doctype html><body><script>window.parent.postMessage({type:'widgetState',state:{hits:99}},'*');</script></body>";
       const badHtml = "<!doctype html><body><script>throw new Error('s4-boom');</script></body>";
-      await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
-        board_id: boardId,
-        command: {
-          cmd: "create_node",
-          node: makeWidgetNode("s4-good", 80, 100, { html: goodHtml }),
-          agent_turn: "s4-turn",
-        },
-      });
-      await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
-        board_id: boardId,
-        command: {
-          cmd: "create_node",
-          node: makeWidgetNode("s4-bad", 420, 100, { html: badHtml }),
-          agent_turn: "s4-turn",
-        },
-      });
+      for (const [id, x, html] of [
+        ["s4-good", 80, goodHtml],
+        ["s4-bad", 420, badHtml],
+      ] as const) {
+        await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
+          board_id: boardId,
+          command: { cmd: "create_node", node: makeWidgetNode(id, x, 100, { html }), agent_turn: "s4-turn" },
+        });
+      }
       const cdp = await openBoardPage(ctx, boardId);
       try {
         await waitForSelector(cdp, '[data-widget-id="s4-good"]');
@@ -293,6 +287,7 @@ export const TIER4_SCENARIOS_A: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `s5-share-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: { cmd: "create_node", node: makeWidgetNode("s5-w", 100, 100), agent_turn: null },

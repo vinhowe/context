@@ -168,7 +168,7 @@ async fn call_semantic_tree(args: &Value, state: &Arc<AppState>) -> Result<Value
 }
 
 async fn call_dispatch_command(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let board_id = resolve_mcp_board_id(args, state).await?;
+    let board_id = resolve_existing_mcp_board_id(args, state).await?;
     let cmd_val = args
         .get("command")
         .ok_or_else(|| "missing `command` argument".to_owned())?;
@@ -246,7 +246,7 @@ async fn call_undo_agent_turn(args: &Value, state: &Arc<AppState>) -> Result<Val
 }
 
 async fn call_create_widget(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let board_id = resolve_mcp_board_id(args, state).await?;
+    let board_id = resolve_existing_mcp_board_id(args, state).await?;
     let bundle_id = args
         .get("bundle_id")
         .and_then(Value::as_str)
@@ -636,6 +636,11 @@ mod tests {
     #[tokio::test]
     async fn mcp_widget_create_update_and_snapshot_round_trip() {
         let state = test_state();
+        state
+            .hub
+            .bootstrap_default_board(&BoardId("home".to_owned()))
+            .await
+            .unwrap();
         let created = call_tool(
             &state,
             "canvas_create_widget",
@@ -973,6 +978,24 @@ mod tests {
             (
                 "canvas_get_semantic_tree",
                 json!({ "board_id": missing_id }),
+            ),
+            (
+                "canvas_dispatch_command",
+                json!({
+                    "board_id": missing_id,
+                    "command": {
+                        "cmd": "delete_nodes",
+                        "ids": ["missing-node"],
+                        "agent_turn": null
+                    }
+                }),
+            ),
+            (
+                "canvas_create_widget",
+                json!({
+                    "board_id": missing_id,
+                    "bundle_id": "ai.phantom"
+                }),
             ),
             (
                 "canvas_edit_card_text",

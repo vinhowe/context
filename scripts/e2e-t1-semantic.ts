@@ -1,6 +1,6 @@
 import { waitForCondition } from "./e2e-cdp.ts";
 import { queryAriaNodes } from "./e2e-cdp-input.ts";
-import { mcpToolCall } from "./e2e-clients.ts";
+import { createBoardApi, mcpToolCall } from "./e2e-clients.ts";
 import { assertNoBrowserErrors, getMcpSemanticTree, makeCardNode, openBoardPage } from "./e2e-page-ops.ts";
 import { makeWidgetNode } from "./e2e-t1-widgets-core.ts";
 import { assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
@@ -14,6 +14,7 @@ export const TIER1_SEMANTIC: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f16-widget-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: {
@@ -38,6 +39,7 @@ export const TIER1_SEMANTIC: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f16-ocr-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: {
@@ -77,6 +79,7 @@ export const TIER1_SEMANTIC: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f16-aria-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: {
@@ -105,6 +108,7 @@ export const TIER1_SEMANTIC: TestCase[] = [
     smoke: true,
     run: async (ctx) => {
       const boardId = `f16-order-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: { cmd: "create_node", node: makeCardNode("c-bottom", 100, 340), agent_turn: null },
@@ -148,6 +152,7 @@ export const TIER1_SEMANTIC: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f16-live-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: {

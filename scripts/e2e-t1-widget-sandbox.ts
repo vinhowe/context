@@ -1,7 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { reloadAndWaitCanvas, waitForCondition, waitForSelector } from "./e2e-cdp.ts";
 import { clickAt, dblClickCanvas, queryBoxes } from "./e2e-cdp-input.ts";
-import { mcpToolCall } from "./e2e-clients.ts";
+import { createBoardApi, mcpToolCall } from "./e2e-clients.ts";
 import { assertNoBrowserErrors, getMcpSemanticTree, openBoardPage } from "./e2e-page-ops.ts";
 import { makeWidgetNode } from "./e2e-t1-widgets-core.ts";
 import { assertEqual, assertOk, type CdpSession, type TestCase } from "./e2e-types.ts";
@@ -50,6 +50,7 @@ export const TIER1_WIDGET_SANDBOX: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f18-rest-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: {
@@ -77,6 +78,7 @@ export const TIER1_WIDGET_SANDBOX: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f18-sandbox-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: { cmd: "create_node", node: makeWidgetNode("w-act-1", 120, 120), agent_turn: null },
@@ -116,6 +118,7 @@ export const TIER1_WIDGET_SANDBOX: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f18-sync-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: {
@@ -179,6 +182,7 @@ export const TIER1_WIDGET_SANDBOX: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f18-deact-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: { cmd: "create_node", node: makeWidgetNode("w-deact-1", 160, 160), agent_turn: null },
@@ -212,6 +216,7 @@ export const TIER1_WIDGET_SANDBOX: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f18-pool-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       for (const [i, x] of [80, 400, 720].entries()) {
         await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
           board_id: boardId,

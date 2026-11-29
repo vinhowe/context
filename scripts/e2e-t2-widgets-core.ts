@@ -1,6 +1,6 @@
 import { waitForCondition } from "./e2e-cdp.ts";
 import { dragMouse, pressKey, queryAriaNodes } from "./e2e-cdp-input.ts";
-import { mcpToolCall } from "./e2e-clients.ts";
+import { createBoardApi, mcpToolCall } from "./e2e-clients.ts";
 import { assertNoBrowserErrors, getMcpSemanticTree, makeCardNode, openBoardPage } from "./e2e-page-ops.ts";
 import { makeBoundConnector, makeOcrInkNode, makeWidgetNode } from "./e2e-t1-widgets-core.ts";
 import { connectAndHello } from "./e2e-sync-client.ts";
@@ -42,8 +42,10 @@ export const TIER2_WIDGETS_CORE: TestCase[] = [
     title: "Command::CreateNode with negative or non-finite Widget dimensions is rejected",
     smoke: false,
     run: async (ctx) => {
+      const boardId = `f15-badgeom-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       const res = await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
-        board_id: `f15-badgeom-${Date.now()}`,
+        board_id: boardId,
         command: {
           cmd: "create_node",
           node: { ...makeWidgetNode("bad-w", 0, 0), bounds: { x: 0, y: 0, width: -10, height: 100 } },
@@ -92,6 +94,7 @@ export const TIER2_WIDGETS_CORE: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f15-wconn-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       const r1 = await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: { cmd: "create_node", node: makeWidgetNode("w-conn", 40, 40), agent_turn: null },
@@ -132,6 +135,7 @@ export const TIER2_WIDGETS_CORE: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f15-erase-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       const res = await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: {
@@ -167,6 +171,7 @@ export const TIER2_WIDGETS_CORE: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f16-errlbl-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: {
@@ -191,6 +196,7 @@ export const TIER2_WIDGETS_CORE: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f16-emptyocr-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: { cmd: "create_node", node: makeOcrInkNode("ink-empty", 20, 20, ""), agent_turn: null },
@@ -211,6 +217,7 @@ export const TIER2_WIDGETS_CORE: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f16-bounded-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       const huge = JSON.stringify({ items: Array.from({ length: 200 }, (_, i) => `item-${i}-${"x".repeat(50)}`) });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
@@ -237,6 +244,7 @@ export const TIER2_WIDGETS_CORE: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f16-children-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: {

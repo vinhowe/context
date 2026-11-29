@@ -13,7 +13,7 @@ import {
   rectsOverlap,
   twoFingerPan,
 } from "./e2e-cdp-input.ts";
-import { createShareLinkApi, httpJson, mcpRpc, mcpToolCall } from "./e2e-clients.ts";
+import { createBoardApi, createShareLinkApi, httpJson, mcpRpc, mcpToolCall } from "./e2e-clients.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -41,6 +41,7 @@ export const TIER3_PAIRWISE_B: TestCase[] = [
     smoke: true,
     run: async (ctx) => {
       const boardId = `p11-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       const share = await createShareLinkApi(ctx.ownerUrl, { board_id: boardId, role: "view" });
       assertEqual((await httpJson(`${ctx.guestUrl}/mcp`, { method: "POST" })).status, 404, "Guest /mcp must 404");
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
@@ -208,6 +209,7 @@ export const TIER3_PAIRWISE_B: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `p17-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: {

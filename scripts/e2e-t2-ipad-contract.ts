@@ -1,5 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { mcpToolCall } from "./e2e-clients.ts";
+import { createBoardApi, mcpToolCall } from "./e2e-clients.ts";
 import { getMcpSemanticTree } from "./e2e-page-ops.ts";
 import { makeWidgetNode } from "./e2e-t1-widgets-core.ts";
 import { connectAndHello, extractSnapshotNodeIds } from "./e2e-sync-client.ts";
@@ -14,6 +14,7 @@ export const TIER2_IPAD_CONTRACT: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f19-emptyocr-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: {
@@ -54,6 +55,7 @@ export const TIER2_IPAD_CONTRACT: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f19-zombie-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: {
@@ -129,6 +131,7 @@ export const TIER2_IPAD_CONTRACT: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `f19-nosnap-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: {

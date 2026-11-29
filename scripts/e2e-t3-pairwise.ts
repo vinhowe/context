@@ -23,6 +23,7 @@ export const TIER3_PAIRWISE_A: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `p01-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: { cmd: "create_node", node: makeWidgetNode("p01-w", 120, 120), agent_turn: null },
@@ -130,6 +131,7 @@ export const TIER3_PAIRWISE_A: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `p04-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: { cmd: "create_node", node: makeWidgetNode("p04-w", 720, 120), agent_turn: null },
@@ -221,6 +223,7 @@ export const TIER3_PAIRWISE_A: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boardId = `p06-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: {
