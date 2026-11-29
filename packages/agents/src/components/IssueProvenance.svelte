@@ -18,13 +18,30 @@
 
   const verifications = $derived(issue.verifications ?? []);
   const latestVerification = $derived(verifications.at(-1) ?? null);
+  const hasVerifyBadge = $derived(
+    Boolean(verifyStatus) &&
+      (Boolean(verifyStatus?.targets && verifyStatus.targets.length > 1) || verifyStatus?.state !== "unknown"),
+  );
+  const hasAttribution = $derived(
+    Boolean(latestVerification) || Boolean(issue.verifiedCommit) || verifications.length > 1,
+  );
   const showVerifyCard = $derived(
     Boolean(
       latestVerification && (issue.status === "verify" || Boolean(issue.verifiedCommit) || verifications.length > 1),
     ) ||
-      (issue.status === "verify" && Boolean(verifyStatus) && verifyStatus?.state !== "unknown"),
+      (issue.status === "verify" && hasVerifyBadge),
   );
   const filedContext = $derived(issue.context);
+  const filedDeviceViewport = $derived(
+    filedContext
+      ? [
+          filedContext.device,
+          filedContext.viewport ? `${String(filedContext.viewport.w)}x${String(filedContext.viewport.h)}` : null,
+        ]
+          .filter(Boolean)
+          .join(" ")
+      : "",
+  );
 
   function shortTime(iso: string): string {
     return iso.slice(0, 16).replace("T", " ");
@@ -42,41 +59,74 @@
   }
 </script>
 
+{#snippet verifyAttribution()}
+  {#if latestVerification}
+    <span class="min-w-0 leading-5 wrap-break-word">
+      Verified by <span class="font-mono text-foreground">{latestVerification.actor}</span>
+    </span>
+  {/if}
+  {#if issue.verifiedCommit}
+    <button
+      type="button"
+      tabindex={-1}
+      class="inline-flex h-5 shrink-0 items-center gap-1 rounded-control border bg-muted/50 px-1.5 font-mono text-[0.625rem] leading-none text-foreground transition hover:bg-muted"
+      title={`Copy verified commit SHA: ${issue.verifiedCommit}`}
+      onclick={() => copyValue(issue.verifiedCommit ?? "", "verified commit SHA")}
+    >
+      <GitCommitHorizontal class="size-3 shrink-0 text-muted-foreground" />
+      <span>{issue.verifiedCommit.slice(0, 7)}</span>
+    </button>
+  {/if}
+  {#if verifications.length > 1}
+    <span
+      class="inline-flex h-5 shrink-0 items-center rounded-control border border-transparent bg-muted px-1.5 text-[0.625rem] leading-none"
+    >
+      round {verifications.length}
+    </span>
+  {/if}
+{/snippet}
+
 {#if showVerifyCard}
-  <div class="flex flex-col gap-1.5 rounded-panel border bg-card px-3 py-2 text-[0.6875rem] text-muted-foreground">
-    <div class="flex min-h-5 flex-wrap items-center gap-2">
-      <IssueVerifyBadge status={verifyStatus} {onRestartToUpdate} />
-      {#if latestVerification}
-        <span>Verified by <span class="font-mono text-foreground">{latestVerification.actor}</span></span>
+  <div
+    class="flex min-w-0 flex-col gap-1.5 rounded-panel border bg-card px-3 py-2 text-[0.6875rem] text-muted-foreground"
+    data-verify-card
+  >
+    {#if hasVerifyBadge}
+      <div class="flex min-h-5 items-start justify-between gap-x-3" data-verify-header>
+        <div class="flex min-h-5 min-w-0 flex-wrap items-center gap-1.5">
+          <IssueVerifyBadge status={verifyStatus} {onRestartToUpdate} />
+        </div>
+        {#if latestVerification}
+          <span class="shrink-0 leading-5 whitespace-nowrap tabular-nums" data-verify-time>
+            {shortTime(latestVerification.at)}
+          </span>
+        {/if}
+      </div>
+      {#if hasAttribution}
+        <div class="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1" data-verify-meta>
+          {@render verifyAttribution()}
+        </div>
       {/if}
-      {#if issue.verifiedCommit}
-        <button
-          type="button"
-          tabindex={-1}
-          class="inline-flex h-5 items-center gap-1 rounded-control border bg-muted/50 px-1.5 font-mono text-[0.625rem] leading-none text-foreground transition hover:bg-muted"
-          title={`Copy verified commit SHA: ${issue.verifiedCommit}`}
-          onclick={() => copyValue(issue.verifiedCommit ?? "", "verified commit SHA")}
-        >
-          <GitCommitHorizontal class="size-3 text-muted-foreground" />
-          <span>{issue.verifiedCommit.slice(0, 7)}</span>
-        </button>
-      {/if}
-      {#if verifications.length > 1}
-        <span
-          class="inline-flex h-5 items-center rounded-control border border-transparent bg-muted px-1.5 text-[0.625rem] leading-none"
-        >
-          round {verifications.length}
-        </span>
-      {/if}
-      {#if latestVerification}
-        <span class="ml-auto">{shortTime(latestVerification.at)}</span>
-      {/if}
-    </div>
+    {:else}
+      <div class="flex min-h-5 items-start justify-between gap-x-3" data-verify-header>
+        <div class="flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-verify-meta>
+          {@render verifyAttribution()}
+        </div>
+        {#if latestVerification}
+          <span class="shrink-0 leading-5 whitespace-nowrap tabular-nums" data-verify-time>
+            {shortTime(latestVerification.at)}
+          </span>
+        {/if}
+      </div>
+    {/if}
     {#if verifications.length > 1}
-      <div class="flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-1.5 text-[0.625rem]">
-        <span>Earlier attempts:</span>
+      <div
+        class="flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-1.5 text-[0.625rem]"
+        data-verify-earlier
+      >
+        <span class="shrink-0 leading-4">Earlier attempts:</span>
         {#each verifications.slice(0, -1) as prev, idx (idx)}
-          <span class="inline-flex items-center gap-1 rounded-sm bg-muted/50 px-1.5 py-0.5 font-mono">
+          <span class="inline-flex h-4.5 items-center gap-1 rounded-sm bg-muted/50 px-1.5 font-mono leading-none">
             <span>#{idx + 1}</span>
             {#if prev.commit}<span>{prev.commit.slice(0, 7)}</span>{/if}
           </span>
@@ -88,25 +138,26 @@
 
 {#if filedContext}
   <div
-    class="min-w-0 rounded-panel border bg-card px-3 py-2 font-mono text-[0.6875rem] break-all text-muted-foreground"
+    class="flex min-w-0 flex-col gap-1 rounded-panel border bg-card px-3 py-2 font-mono text-[0.6875rem] break-all text-muted-foreground"
+    data-filed-context
   >
     {#if Boolean(filedContext.commit) || Boolean(filedContext.branch)}
-      <div class="mb-1 flex flex-wrap items-center gap-2 font-sans text-[0.6875rem]">
+      <div class="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 font-sans text-[0.6875rem]">
         {#if filedContext.commit}
           <button
             type="button"
             tabindex={-1}
-            class="inline-flex items-center gap-1 rounded-sm border bg-muted/40 px-1.5 py-0.5 font-mono text-[0.625rem] text-foreground transition hover:bg-muted"
+            class="inline-flex h-5 shrink-0 items-center gap-1 rounded-control border bg-muted/40 px-1.5 font-mono text-[0.625rem] leading-none whitespace-nowrap text-foreground transition hover:bg-muted"
             title={`Filed on commit ${filedContext.commit} (click to copy)`}
             onclick={() => copyValue(filedContext.commit ?? "", "filed commit SHA")}
           >
-            <GitCommitHorizontal class="size-3 text-muted-foreground" />
+            <GitCommitHorizontal class="size-3 shrink-0 text-muted-foreground" />
             <span>filed on {filedContext.commit.slice(0, 7)}</span>
           </button>
         {/if}
         {#if filedContext.branch}
-          <span class="inline-flex items-center gap-1 text-muted-foreground">
-            <GitBranch class="size-3" />
+          <span class="inline-flex min-w-0 items-center gap-1 break-all text-muted-foreground">
+            <GitBranch class="size-3 shrink-0" />
             <span class="font-mono">{filedContext.branch}</span>
           </span>
         {/if}
@@ -117,12 +168,6 @@
     {#if filedContext.selector}<div>selector: {filedContext.selector}</div>{/if}
     {#if filedContext.text}<div>text: {filedContext.text}</div>{/if}
     {#if filedContext.url}<div>url: {filedContext.url}</div>{/if}
-    {#if Boolean(filedContext.device) || Boolean(filedContext.viewport)}
-      <div>
-        {filedContext.device ?? ""}{filedContext.viewport
-          ? ` ${String(filedContext.viewport.w)}x${String(filedContext.viewport.h)}`
-          : ""}
-      </div>
-    {/if}
+    {#if filedDeviceViewport}<div>{filedDeviceViewport}</div>{/if}
   </div>
 {/if}

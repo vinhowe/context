@@ -24,17 +24,22 @@
 </script>
 
 <div class="mx-auto flex min-w-0 max-w-2xl flex-col gap-4">
-  <div class="flex min-h-5 flex-wrap items-center gap-2" data-issue-meta>
-    <Badge variant="secondary" class={cn(metaBadge, "uppercase", statusTone(copyItem.status))}>
-      {copyItem.status}
-    </Badge>
-    <span class="font-mono break-all text-muted-foreground">{copyItem.copyId}</span>
-    {#if copyItem.app}
-      <Badge variant="secondary" class={cn(metaBadge, "bg-muted font-normal text-muted-foreground")}>
-        {copyItem.app}
+  <div class="flex min-h-5 items-start justify-between gap-x-3 gap-y-1" data-issue-meta>
+    <div class="flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+      <Badge variant="secondary" class={cn(metaBadge, "uppercase", statusTone(copyItem.status))}>
+        {copyItem.status}
       </Badge>
-    {/if}
-    <span class="ml-auto text-muted-foreground">{copyItem.actor} {shortTime(copyItem.at)}</span>
+      <span class="font-mono leading-5 break-all text-muted-foreground">{copyItem.copyId}</span>
+      {#if copyItem.app}
+        <Badge variant="secondary" class={cn(metaBadge, "bg-muted font-normal text-muted-foreground")}>
+          {copyItem.app}
+        </Badge>
+      {/if}
+    </div>
+    <span class="shrink-0 leading-5 whitespace-nowrap text-muted-foreground tabular-nums">
+      {copyItem.actor}
+      {shortTime(copyItem.at)}
+    </span>
   </div>
   {#if copyItem.template !== undefined}
     <div class="rounded-panel border bg-card p-3 text-sm wrap-break-word text-foreground">
