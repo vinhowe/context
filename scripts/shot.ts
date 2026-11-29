@@ -12,10 +12,13 @@ interface ShotOptions {
   target: string;
   hash: string;
   keys: string[];
+  clicks: { x: number; y: number }[];
   selector: string | null;
   out: string;
   width: number;
   height: number;
+  dpr: number;
+  coarse: boolean;
   waitMs: number;
   colorScheme: "dark" | "light";
 }
@@ -24,12 +27,19 @@ interface PwPage {
   goto(url: string, opts?: { waitUntil?: string }): Promise<unknown>;
   waitForTimeout(ms: number): Promise<void>;
   keyboard: { press(key: string): Promise<void> };
+  mouse: { click(x: number, y: number): Promise<void> };
   screenshot(opts: { path: string }): Promise<unknown>;
   locator(selector: string): { first(): { screenshot(opts: { path: string }): Promise<unknown> } };
 }
 
 interface PwBrowser {
-  newPage(opts: { viewport: { width: number; height: number }; colorScheme: "dark" | "light" }): Promise<PwPage>;
+  newPage(opts: {
+    viewport: { width: number; height: number };
+    colorScheme: "dark" | "light";
+    deviceScaleFactor?: number;
+    hasTouch?: boolean;
+    isMobile?: boolean;
+  }): Promise<PwPage>;
   close(): Promise<void>;
 }
 
@@ -41,12 +51,22 @@ const USAGE = `Usage: pnpm shot <agents|canvas|http://...> [options]
 
   --hash <hash>      URL hash (e.g. "#issues/verify")
   --keys <k1,k2>     Comma-separated keys to press after load (e.g. "],n")
+  --click <x,y>      Click viewport coordinates after keys (repeatable)
   --selector <css>   Capture only the first matching element
   --out <path>       Output PNG path (default: /tmp/context-shot.png)
   --width <px>       Viewport width (default: 1280)
   --height <px>      Viewport height (default: 820)
+  --dpr <n>          Device scale factor (default: 2)
+  --coarse           Emulate coarse/touch primary pointer (mobile Web)
   --wait <ms>        Settle delay after load (default: 1800)
   --light            Use light color scheme (default: dark)`;
+
+function parseClick(raw: string): { x: number; y: number } | null {
+  const [xs, ys] = raw.split(",");
+  const x = Number(xs);
+  const y = Number(ys);
+  return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
+}
 
 const VALUE_FLAGS: Partial<Record<string, (opts: ShotOptions, val: string) => void>> = {
   "--hash": (opts, val) => {
@@ -54,6 +74,10 @@ const VALUE_FLAGS: Partial<Record<string, (opts: ShotOptions, val: string) => vo
   },
   "--keys": (opts, val) => {
     opts.keys = val.split(",").filter(Boolean);
+  },
+  "--click": (opts, val) => {
+    const pt = parseClick(val);
+    if (pt) opts.clicks.push(pt);
   },
   "--selector": (opts, val) => {
     opts.selector = val;
@@ -70,22 +94,28 @@ const VALUE_FLAGS: Partial<Record<string, (opts: ShotOptions, val: string) => vo
   "--height": (opts, val) => {
     opts.height = Number(val) || 820;
   },
+  "--dpr": (opts, val) => {
+    opts.dpr = Number(val) || 2;
+  },
   "--wait": (opts, val) => {
     opts.waitMs = Number(val) || 1800;
   },
 };
 
-function defaultShotOptions(light: boolean): ShotOptions {
+function defaultShotOptions(argv: readonly string[]): ShotOptions {
   return {
     target: "",
     hash: "",
     keys: [],
+    clicks: [],
     selector: null,
     out: "/tmp/context-shot.png",
     width: 1280,
     height: 820,
+    dpr: 2,
+    coarse: argv.includes("--coarse"),
     waitMs: 1800,
-    colorScheme: light ? "light" : "dark",
+    colorScheme: argv.includes("--light") ? "light" : "dark",
   };
 }
 
@@ -102,7 +132,7 @@ function applyShotToken(opts: ShotOptions, argv: readonly string[], index: numbe
 
 function parseShotArgs(argv: readonly string[]): ShotOptions | null {
   if (argv.includes("--help") || argv.includes("-h")) return null;
-  const opts = defaultShotOptions(argv.includes("--light"));
+  const opts = defaultShotOptions(argv);
   for (let i = 0; i < argv.length; i++) i = applyShotToken(opts, argv, i);
   return opts.target ? opts : null;
 }
@@ -188,12 +218,18 @@ async function capture(opts: ShotOptions, root: string): Promise<void> {
       const page = await browser.newPage({
         viewport: { width: opts.width, height: opts.height },
         colorScheme: opts.colorScheme,
+        deviceScaleFactor: opts.dpr,
+        ...(opts.coarse ? { hasTouch: true, isMobile: true } : {}),
       });
       const hash = opts.hash ? (opts.hash.startsWith("#") ? opts.hash : `#${opts.hash}`) : "";
       await page.goto(`${url}${hash}`, { waitUntil: "domcontentloaded" });
       await page.waitForTimeout(opts.waitMs);
       for (const key of opts.keys) {
         await page.keyboard.press(key);
+        await page.waitForTimeout(300);
+      }
+      for (const pt of opts.clicks) {
+        await page.mouse.click(pt.x, pt.y);
         await page.waitForTimeout(300);
       }
       if (opts.selector) await page.locator(opts.selector).first().screenshot({ path: opts.out });

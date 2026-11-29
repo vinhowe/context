@@ -97,4 +97,43 @@ describe("issues CLI multi-line stdin and file inputs", () => {
     expect(run(["note", id, "inline", "--note-file", "x.md"])).toBe(1);
     expect(err.at(-1)).toContain("one source only");
   });
+
+  it("pairs multiple --attach/--caption flags and warns when verifying a UI issue without screenshots", () => {
+    const dir = makeTemp("issues-cli-attach-");
+    const work = makeTemp("issues-cli-attach-work-");
+    const out: string[] = [];
+    const err: string[] = [];
+    const run = (argv: string[]) => runCli(argv, { cwd: work, dir, out: (s) => out.push(s), err: (s) => err.push(s) });
+
+    expect(run(["add", "Visual bug", "--app", "canvas", "--actor", "vin"])).toBe(0);
+    const id1 = out.at(-1)!.split(/\s+/)[0]!;
+    expect(run(["verify", id1, "--note", "Done", "--actor", "agent:1"])).toBe(0);
+    expect(err.at(-1)).toContain("WARN: UI issue");
+
+    const before = join(work, "before.png");
+    const after = join(work, "after.png");
+    writeFileSync(before, "png-before");
+    writeFileSync(after, "png-after");
+    expect(
+      run([
+        "verify",
+        id1,
+        "--note",
+        "Attached proofs",
+        "--attach",
+        before,
+        "--caption",
+        "web before",
+        "--attach",
+        after,
+        "--caption",
+        "web after",
+        "--actor",
+        "agent:1",
+      ]),
+    ).toBe(0);
+    const issue = new IssueStore(dir).project().get(id1)!;
+    expect(issue.attachments.map((a) => a.caption)).toEqual(["web before", "web after"]);
+    expect(err).toHaveLength(1);
+  });
 });

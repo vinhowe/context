@@ -70,3 +70,21 @@ export function resolveNoteArg(env: TextSourceEnv, args: ParsedArgs): TextResult
   if (!positional) return { ok: true, value: undefined };
   return positional === "-" ? readSource(env, "-", "note") : { ok: true, value: normalizeText(positional) };
 }
+
+const UI_APPS = new Set(["canvas", "canvas-ipad", "sidebar", "agents", "dev-review"]);
+
+/** Pair each `--attach <file>` with its corresponding `--caption` (or reuse a single shared caption). */
+export function resolveAttachmentInputs(args: ParsedArgs): { file: string; caption: string | undefined }[] {
+  const files = args.flags.get("attach") ?? [];
+  const captions = args.flags.get("caption") ?? [];
+  return files.map((file, i) => ({
+    file,
+    caption: captions[i] ?? (captions.length === 1 ? captions[0] : undefined),
+  }));
+}
+
+/** Return a gentle reminder when moving a UI-app issue to `verify` with zero screenshots attached. */
+export function missingUiProofWarning(app: string | undefined, totalAttachments: number, id: string): string | null {
+  if (!app || !UI_APPS.has(app) || totalAttachments > 0) return null;
+  return `WARN: UI issue ${id} (@${app}) moved to verify with no screenshots — attach before/after shots with --attach <file> --caption "before|after"`;
+}

@@ -11,6 +11,7 @@ import { placedIn } from "$shared/threadorder";
 import { parseTerm } from "$shared/when";
 import { isGlance, spotOf } from "./glance";
 import { editableFrom, editInto, handoff } from "./edit";
+import { openContainer } from "./folding";
 import { glanceSpot } from "./glancekeys";
 import { newEntryFacts, type EntryChoices } from "./actions";
 import { perform } from "./history";
@@ -72,7 +73,7 @@ function placeFor(line: Line | undefined, before: boolean): NewRow {
   if (isRow(line)) return besideRow(line, before);
   if (line && "heading" in line && view.atGlance && isDaySection(line.heading)) {
     const into = intoOf(spotOf(line.heading, view.date));
-    return { kind: "new", into, anchor: null, before: true, at: line.key, above: false, depth: 1 };
+    return { kind: "new", into, anchor: null, before: true, at: line.key, above: false, depth: 1, parent: line.key };
   }
   const at = outline.rows.at(-1)?.key ?? null;
   return { kind: "new", into: hereInto(), anchor: null, before: false, at, above: false, depth: 0 };
@@ -116,6 +117,14 @@ function factsFor(row: NewRow, entry: Id, text: string): Draft[] {
   return drafts;
 }
 
+/** The newly kept entry's row, preferring the parent it was written inside. */
+function keptRow(entry: Id, parent: string | undefined): Row | undefined {
+  const rows = outline.rows.filter((l): l is Row => isRow(l) && l.entry.id === entry);
+  if (!parent) return rows[0];
+  const section = parent.startsWith("section:") ? parent.slice("section:".length) : null;
+  return rows.find((r) => (section ? r.section === section : r.key === `${parent}/${entry}`)) ?? rows[0];
+}
+
 /** The new row kept (Esc, ⌘↵, a click away, j/k past it), and selected; `next` (⇧↵): another
  *  after it. False if nothing was written, so nothing kept. */
 export function keepNew(text: string, next: boolean): boolean {
@@ -128,10 +137,11 @@ export function keepNew(text: string, next: boolean): boolean {
     return false;
   }
   const entry = newId();
+  if (row.parent) openContainer(row.parent);
   // (Applied here as it's made, store.svelte.ts: its row is among the rows already, as they're
   // read, so it's selected in the same frame it appears in, and what follows doesn't wait.)
   void perform("new entry", factsFor(row, entry, words));
-  const kept = outline.rows.find((l) => isRow(l) && l.entry.id === entry);
+  const kept = keptRow(entry, row.parent);
   if (kept) outline.selectedKey = kept.key;
   if (next) openNew(false);
   else focusRoot();
@@ -155,21 +165,32 @@ export function leaveNew(kept: boolean, row: NewRow, dir: 1 | -1): void {
   }
 }
 
+/** The row a new row sits after (Tab indents under it). */
+function anchorRow(row: NewRow): Row | undefined {
+  if (!row.anchor || row.before) return undefined;
+  const rows = outline.rows;
+  const to = row.at === null ? rows.length : rows.findIndex((l) => l.key === row.at) + 1;
+  return rows.slice(0, to).findLast((l): l is Row => isRow(l) && l.entry.id === row.anchor && levelOf(l) === row.depth);
+}
+
 /** Tab on a row being written: under the row it follows, as its last. */
 function newIn(row: NewRow): NewRow | undefined {
-  if (!row.anchor || row.before) return undefined;
-  return { ...row, into: { thread: row.anchor }, anchor: null, depth: row.depth + 1 };
+  const under = anchorRow(row);
+  if (!under) return undefined;
+  return { ...row, into: { thread: under.entry.id }, anchor: null, depth: row.depth + 1, parent: under.key };
 }
 
 /** ⇧Tab on a row being written: out of the row it's under, right after it (and what's in it). */
 function newOut(row: NewRow): NewRow | undefined {
   const into = row.into && "thread" in row.into ? row.into.thread : null;
-  const i = outline.rows.findIndex((l) => isRow(l) && l.entry.id === into && levelOf(l) === row.depth - 1);
+  const i = row.parent
+    ? outline.rows.findIndex((l) => l.key === row.parent)
+    : outline.rows.findIndex((l) => isRow(l) && l.entry.id === into && levelOf(l) === row.depth - 1);
   const p = outline.rows[i];
   if (!isRow(p) || !p.context) return undefined;
   const at = endOf(i);
   return {
-    ...row,
+    kind: "new",
     into: { thread: p.context },
     anchor: p.entry.id,
     before: false,
