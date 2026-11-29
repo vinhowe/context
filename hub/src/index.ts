@@ -4,7 +4,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { resolveIssuesDir } from "@context/issues";
-import { createHub } from "./hub.js";
+import { createHub } from "./hub.ts";
 
 const { HUB_DIR, HUB_PORT, HUB_HOST, ISSUES_DIR } = process.env;
 const hub = await createHub({

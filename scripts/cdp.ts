@@ -1,15 +1,14 @@
-// Drive an Electron renderer over CDP: the sidebar (port 9334) or the overlay (9333). Run on
-// photon from ~/dev/note-agent (the deploy scripts ship this file). No dependencies: Node 22's
-// built-in WebSocket.
+// Drive an Electron renderer over CDP: the sidebar (port 9334). Run on photon from
+// ~/dev/note-agent (the deploy script ships this file). No dependencies: Node's built-in WebSocket.
 //
-//   node --experimental-strip-types scripts/cdp.ts <port> [--target <hash|text>] <command> …
+//   node scripts/cdp.ts <port> [--target <hash|text>] <command> …
 //     shot [out.png] [light|dark]    screenshot (optionally forcing a color scheme)
 //     eval '<js expression>'         evaluate (promises awaited), print the value as JSON
 //     keys <key> [key …]             e.g. keys Space h D Enter "<C-6>" "<D-Enter>"
 //     type '<text>'                  insert text at the focus
 //   --target picks a page by URL hash ("hud" → #hud) or substring; default: the page with no
 //   hash (the sidebar itself, not a window of its own like #write), else the first that isn't
-//   the HUD or DevTools. (Node 22.18+ strips types by default; drop the flag there.)
+//   the HUD or DevTools.
 //   keys and type mark the page as driven, so the sidebar's usage counts for the next two
 //   minutes say an agent made them (and the usage report leaves them out). While the sidebar is
 //   in a private thread (the page marks <html data-private>), shot and eval refuse: nothing of

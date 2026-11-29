@@ -9,8 +9,6 @@
   },
   "scripts": {
     "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
-    "server": "pnpm --filter @context/server dev",
-    "overlay": "pnpm --filter @context/overlay dev",
     "typecheck": "tsc -p . && pnpm -r typecheck",
     "lint": "node --max-old-space-size=6144 node_modules/eslint/bin/eslint.js . --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
     "check:size": "node scripts/check-size.ts",
@@ -29,7 +27,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@prettier/plugin-oxc": "^0.2.4",
-    "@types/node": "^26.6.11",
+    "@types/node": "catalog:",
     "eslint": "^10.15.0",
     "eslint-plugin-svelte": "^3.24.1",
     "globals": "^17.13.0",
@@ -38,7 +36,7 @@
     "oxlint": "^1.95.0",
     "prettier": "^3.10.1",
     "prettier-plugin-svelte": "^4.2.0",
-    "typescript": "^6.0.3",
+    "typescript": "catalog:",
     "typescript-eslint": "^8.74.0"
   }
 }

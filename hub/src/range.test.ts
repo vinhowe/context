@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseByteRange } from "./range.js";
+import { parseByteRange } from "./range.ts";
 
 describe("parseByteRange", () => {
   it("returns null when header is absent", () => {

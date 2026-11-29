@@ -7,16 +7,16 @@ set -eu
 url="@URL@"
 dir="${CLAUDE_THREAD_DIR:-$HOME/.claude/thread-hook}"
 
-node_ok=$(node -e 'const [a,b]=process.versions.node.split(".").map(Number);console.log(a>22||(a===22&&b>=6)?"yes":"no")' 2>/dev/null || echo no)
+node_ok=$(node -e 'const [a,b]=process.versions.node.split(".").map(Number);console.log(a>22||(a===22&&b>=18)?"yes":"no")' 2>/dev/null || echo no)
 if [ "$node_ok" != yes ]; then
-  echo "The thread hook needs Node 22.6 or later on this machine." >&2
+  echo "The thread hook needs Node 22.18 or later on this machine." >&2
   exit 1
 fi
 
 echo "Downloading the thread hook into $dir"
 mkdir -p "$dir"
 chmod 700 "$dir"
-for f in hook.ts answer.ts convo.ts unthreaded.ts choose.ts held.ts lineage.ts wait.ts prompt.ts common.ts setup.ts; do
+for f in hook.ts answer.ts convo.ts unthreaded.ts choose.ts held.ts lineage.ts prompt.ts common.ts setup.ts; do
   curl -fsSL "$url/$f" -o "$dir/$f"
 done
 
@@ -36,4 +36,4 @@ if [ -z "${THREAD_TOKEN:-}" ]; then
   stty echo </dev/tty
   echo >/dev/tty
 fi
-THREAD_TOKEN="$THREAD_TOKEN" node --experimental-strip-types --no-warnings "$dir/setup.ts" "$url"
+THREAD_TOKEN="$THREAD_TOKEN" node "$dir/setup.ts" "$url"

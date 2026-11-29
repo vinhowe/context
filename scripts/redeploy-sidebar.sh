@@ -38,7 +38,7 @@ rsync -az --delete --exclude node_modules --exclude dist \
   vendor/t3code/oxlint-plugin-t3code/package.json vendor/t3code/scripts/package.json \
   "$REMOTE":dev/note-agent/ )
 ( cd "$ROOT" && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json copy/catalog.toml scripts/cdp.ts \
-  server/package.json hub/package.json hub/src/protocol.ts packages/*/package.json apps/*/package.json "$REMOTE":dev/note-agent/ )
+  hub/package.json hub/src/protocol.ts packages/*/package.json apps/*/package.json "$REMOTE":dev/note-agent/ )
 
 UPDATE_JSON="$(node -e 'console.log(JSON.stringify({ sha: process.argv[1], ...(process.argv[2] ? { commit: process.argv[2] } : {}), subject: process.argv[3], builtAt: process.argv[4] }))' "$SHA" "$COMMIT" "$SUBJECT" "$BUILT_AT")"
 
@@ -70,7 +70,7 @@ ssh "$REMOTE" "env UPDATE_B64=$UPDATE_B64 NOW=$NOW bash -lc 'set -e
     touch /tmp/note-sidebar-restarting
     launchctl kickstart -k gui/\$(id -u)/com.vinhowe.note-sidebar
     for i in \$(seq 1 30); do curl -s localhost:9334/json >/dev/null && break; sleep 0.5; done; sleep 1
-    node --experimental-strip-types --no-warnings ../../scripts/cdp.ts 9334 shot /tmp/sidebar-shot.png 2>&1 || true
+    node ../../scripts/cdp.ts 9334 shot /tmp/sidebar-shot.png 2>&1 || true
     echo ===LOG===; tail -12 /tmp/sidebar.log
   else
     echo UPDATE_STAGED

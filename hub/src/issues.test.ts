@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { IssueStore } from "@context/issues";
 import { afterEach, describe, expect, it } from "vitest";
-import { createHub, type Hub } from "./hub.js";
+import { createHub, type Hub } from "./hub.ts";
 
 const dirs: string[] = [];
 const hubs: Hub[] = [];

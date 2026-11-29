@@ -5,7 +5,7 @@ After=network-online.target
 [Service]
 WorkingDirectory=/home/user/dev/note-agent/hub
 Environment=PATH=/home/user/.local/share/pnpm/bin:/home/user/.local/share/pnpm:/home/user/.npm-global/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/usr/bin/env pnpm exec tsx src/index.ts
+ExecStart=/usr/bin/env node src/index.ts
 Restart=on-failure
 RestartSec=2
 

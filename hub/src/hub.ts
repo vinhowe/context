@@ -25,15 +25,15 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
 import { IssueStore } from "@context/issues";
-import { DeploymentTracker } from "./deployments.js";
-import { handler, MAX_BODY, type HttpContext } from "./http.js";
-import type { Fetcher } from "./pagefetch.js";
-import { Previews } from "./previews.js";
-import { parseClientMessage, type HubEvent, type HubMessage } from "./protocol.js";
-import { AssetStore, EventStore } from "./store.js";
-import { TailscaleResolver } from "./tailscale.js";
+import { DeploymentTracker } from "./deployments.ts";
+import { handler, MAX_BODY, type HttpContext } from "./http.ts";
+import type { Fetcher } from "./pagefetch.ts";
+import { Previews } from "./previews.ts";
+import { parseClientMessage, type HubEvent, type HubMessage } from "./protocol.ts";
+import { AssetStore, EventStore } from "./store.ts";
+import { TailscaleResolver } from "./tailscale.ts";
 
-export type { HubEvent, HubMessage } from "./protocol.js";
+export type { HubEvent, HubMessage } from "./protocol.ts";
 
 export interface HubOptions {
   dir: string;
@@ -72,11 +72,13 @@ function send(ws: WebSocket, msg: HubMessage): void {
 /** The WebSocket side: catch-up on hello, live relay, acks. */
 class Relay {
   readonly peers = new Map<WebSocket, Peer>();
+  private readonly events: EventStore;
+  private readonly say: (line: string) => void;
 
-  constructor(
-    private readonly events: EventStore,
-    private readonly say: (line: string) => void,
-  ) {}
+  constructor(events: EventStore, say: (line: string) => void) {
+    this.events = events;
+    this.say = say;
+  }
 
   /** Store what's new and tell every caught-up device. Returns the ids taken. */
   accept(incoming: unknown[], from: string): string[] {

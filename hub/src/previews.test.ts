@@ -2,10 +2,10 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { Fetched, Fetcher } from "./pagefetch.js";
-import { metaOfPage } from "./pagemeta.js";
-import { Previews } from "./previews.js";
-import { AssetStore } from "./store.js";
+import type { Fetched, Fetcher } from "./pagefetch.ts";
+import { metaOfPage } from "./pagemeta.ts";
+import { Previews } from "./previews.ts";
+import { AssetStore } from "./store.ts";
 
 const PNG = Buffer.from("89504e470d0a1a0a0000", "hex");
 const PAGE = `<html><head><title>Ignored title</title>

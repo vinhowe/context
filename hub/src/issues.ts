@@ -8,9 +8,9 @@
 import { watch, type FSWatcher } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { assetMimeType, ISSUE_ASSET_NAME, type IssueStore } from "@context/issues";
-import type { DeploymentRecord, DeploymentTracker, ViewerBuildHint } from "./deployments.js";
-import { serveFileWithRange } from "./range.js";
-import { normalizeOpDevice, type TailscaleResolver } from "./tailscale.js";
+import type { DeploymentRecord, DeploymentTracker, ViewerBuildHint } from "./deployments.ts";
+import { serveFileWithRange } from "./range.ts";
+import { normalizeOpDevice, type TailscaleResolver } from "./tailscale.ts";
 
 export interface IssuesHttpContext {
   store: IssueStore;
