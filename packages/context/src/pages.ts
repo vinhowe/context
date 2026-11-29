@@ -63,11 +63,6 @@ export function keptTitle(title: string): string | null {
 /** The sites whose pages the off-ramp stands in front of. */
 const RAMPED = new Set(["x.com", "twitter.com", "youtube.com", "instagram.com", "linkedin.com"]);
 
-/** The sites let through for now: no off-ramp, no pre-flight, no side panel needed (the user let
- *  LinkedIn and X through 2026-11-17, covered them again 2026-11-21, and let X through again
- *  2026-11-24). */
-const OPEN_FOR_NOW = new Set(["x.com", "twitter.com"]);
-
 const hostOf = (href: string): string | null => {
   try {
     return new URL(href).hostname.replace(/^(www|m|mobile)\./, "");
@@ -76,13 +71,9 @@ const hostOf = (href: string): string | null => {
   }
 };
 
-/** Whether a page is let through for now (OPEN_FOR_NOW). */
-export const openForNow = (href: string): boolean => OPEN_FOR_NOW.has(hostOf(href) ?? "");
-
 /** Whether the off-ramp stands in front of a page (offramp.ts): any of X's, YouTube's, Instagram's
- *  or LinkedIn's (the user: feeds or not), but a video or a post, which has its pre-flight instead,
- *  and not on a site let through for now. */
+ *  or LinkedIn's (the user: feeds or not), but a video or a post, which has its pre-flight instead. */
 export function rampHere(href: string): boolean {
   const host = hostOf(href);
-  return host !== null && RAMPED.has(host) && !OPEN_FOR_NOW.has(host) && keptUrl(href) === null;
+  return host !== null && RAMPED.has(host) && keptUrl(href) === null;
 }

@@ -47,6 +47,10 @@
     "*://news.ycombinator.com/*",
     "https://airtable.com/*"
   ],
+  "options_ui": {
+    "page": "settings.html",
+    "open_in_tab": true
+  },
   "side_panel": {
     "default_path": "panel.html"
   },

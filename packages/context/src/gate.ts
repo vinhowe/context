@@ -1,6 +1,6 @@
-// A watched site stays covered until Context's side panel is open in its window (the user's word):
-// the threads you'd rather be in, beside the feed. The cover has a button that opens it; the
-// toolbar icon does too.
+// A gated site (gating.ts) stays covered until Context's side panel is open in its window (the
+// user's word): the threads you'd rather be in, beside the feed. The cover has a button that opens
+// it; the toolbar icon does too.
 const CSS = `:host{all:initial}
 .gate{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
 background:#fff;color:#18181b;font:500 15px/1.4 -apple-system,system-ui,sans-serif}

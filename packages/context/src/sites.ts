@@ -8,6 +8,9 @@ const SITES: { app: string; hosts: string[] }[] = [
   { app: "Hacker News", hosts: ["news.ycombinator.com"] },
 ];
 
+/** The apps watched, in order. */
+export const APPS = SITES.map((s) => s.app);
+
 /** The app a page's host is, if it's one watched. */
 export function appOf(host: string): string | undefined {
   return SITES.find((s) => s.hosts.some((h) => host === h || host.endsWith("." + h)))?.app;

@@ -56,8 +56,11 @@ describe("pages worth keeping a link to", () => {
     ]);
   });
 
-  it("the pages the off-ramp stands in front of: any of the sites', but a video or a post, or a site let through for now", () => {
+  it("the pages the off-ramp stands in front of: any of the sites', but a video or a post", () => {
     const ramped = [
+      "https://x.com/home",
+      "https://twitter.com/",
+      "https://x.com/DarioAmodei",
       "https://www.youtube.com/",
       "https://www.youtube.com/feed/subscriptions",
       "https://www.youtube.com/results?search_query=a",
@@ -65,8 +68,6 @@ describe("pages worth keeping a link to", () => {
       "https://www.linkedin.com/feed/",
     ];
     const not = [
-      "https://x.com/home",
-      "https://twitter.com/",
       "https://www.youtube.com/watch?v=a",
       "https://x.com/DarioAmodei/status/1834",
       "https://news.ycombinator.com/",

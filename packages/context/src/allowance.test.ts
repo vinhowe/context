@@ -18,7 +18,9 @@ function stubStorage(): void {
 
 describe("five minutes a wait buys", () => {
   let front = true;
+  const site = { ready: true, gated: true };
   beforeEach(() => {
+    site.gated = true;
     vi.useFakeTimers();
     stubStorage();
     front = true;
@@ -30,6 +32,7 @@ describe("five minutes a wait buys", () => {
 
   const allowance = async (): Promise<Allowance> => {
     const a = new Allowance(
+      site,
       new AbortController().signal,
       new Stopwatch(
         () => front,
@@ -73,6 +76,23 @@ describe("five minutes a wait buys", () => {
     pass(a, 4 * 60_000);
     expect(a.free()).toBe(true);
     pass(a, 60_000 + 250);
+    expect(a.free()).toBe(false);
+  });
+
+  it("lets an ungated site through, without spending any", async () => {
+    const a = await allowance();
+    site.gated = false;
+    expect(a.free()).toBe(true);
+    site.gated = true;
+    await a.grant();
+    a.tick();
+    pass(a, 3 * 60_000);
+    site.gated = false;
+    pass(a, 3 * 60_000);
+    site.gated = true;
+    pass(a, 90_000);
+    expect(a.free()).toBe(true);
+    pass(a, 30_000);
     expect(a.free()).toBe(false);
   });
 

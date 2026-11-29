@@ -7,6 +7,7 @@
 // hide, flag, favorite, reply, login) work as ever.
 import { cover, KEYS, plainKey, WAIT_MS, type Cover } from "./cover";
 import { Stopwatch } from "./stopwatch";
+import type { Gating } from "./gating";
 
 const HN = "news.ycombinator.com";
 /** HN's own buttons: acting on a story or comment, or your account, not going anywhere to read. */
@@ -124,10 +125,11 @@ class LinkFlight {
   }
 }
 
-/** On Hacker News: a pre-flight before every link followed, for as long as `every` runs and
- *  `signal` hasn't aborted. */
+/** On Hacker News: a pre-flight before every link followed (while it's gated), for as long as
+ *  `every` runs and `signal` hasn't aborted. */
 export function hnLinks(
   tell: (msg: object) => Promise<unknown>,
+  site: Gating,
   every: (ms: number, fn: () => void) => void,
   signal: AbortSignal,
 ): void {
@@ -136,7 +138,7 @@ export function hnLinks(
     flight.remove();
   });
   const hold = (e: MouseEvent): void => {
-    if (!flight.clicked(e)) return;
+    if (!site.gated || !flight.clicked(e)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
   };

@@ -52,6 +52,7 @@ const pages = {
       background: here("src/background.ts"),
       panel: here("panel.html"),
       pane: here("pane.html"),
+      settings: here("settings.html"),
     },
     output: {
       entryFileNames: (c: { name: string }) => (c.name === "background" ? "[name].js" : "assets/[name]-[hash].js"),

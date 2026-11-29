@@ -3,7 +3,8 @@
 // counted while one is in front (stopwatch.ts); away from all of them five minutes, what's left
 // lapses, so coming back later is another wait. Kept in chrome.storage.local, so every tab sees
 // it; the tab in front counts it down, writing it back every couple of seconds, and a tab takes
-// another's only if it's newer than its own.
+// another's only if it's newer than its own. A site that isn't gated (gating.ts) is let through
+// whatever's left, and its time isn't counted against it.
 import { Stopwatch } from "./stopwatch";
 
 const KEY = "allowance";
@@ -28,6 +29,12 @@ const keptOf = (v: unknown): Kept | null =>
     ? { left: v.left, at: v.at }
     : null;
 
+/** Whether the page's site is gated, once that's known (gating.ts). */
+interface Gated {
+  readonly ready: boolean;
+  readonly gated: boolean;
+}
+
 export class Allowance {
   private kept: Kept = { left: 0, at: 0 };
   private known = false;
@@ -35,6 +42,7 @@ export class Allowance {
   private written = 0;
 
   constructor(
+    private readonly site: Gated,
     signal: AbortSignal,
     private readonly front = new Stopwatch(),
   ) {
@@ -53,14 +61,19 @@ export class Allowance {
     });
   }
 
-  /** Read from storage: until then, nothing can say whether a page is let through. */
+  /** Read from storage, and the gating: until then, nothing can say whether a page is let through. */
   get ready(): boolean {
-    return this.known;
+    return this.known && this.site.ready;
+  }
+
+  /** Let through: the site isn't gated, or there's time left. */
+  free(): boolean {
+    return this.ready && (!this.site.gated || this.left());
   }
 
   /** Time left, and not lapsed. */
-  free(): boolean {
-    return this.known && this.kept.left > 0 && Date.now() - this.kept.at < AWAY_MS;
+  private left(): boolean {
+    return this.kept.left > 0 && Date.now() - this.kept.at < AWAY_MS;
   }
 
   /** Five minutes from now. */
@@ -69,12 +82,12 @@ export class Allowance {
     await this.write();
   }
 
-  /** A quarter second on: counted down while this page is in front. */
+  /** A quarter second on: counted down while this page is in front, on a gated site. */
   tick(): void {
     const counted = this.front.tick();
     const by = counted - this.counted;
     this.counted = counted;
-    if (by <= 0 || !this.free()) return;
+    if (by <= 0 || !this.ready || !this.site.gated || !this.left()) return;
     const now = Date.now();
     this.kept = { left: Math.max(0, this.kept.left - by), at: now };
     if (this.kept.left === 0 || now - this.written > WRITE_MS) void this.write();
