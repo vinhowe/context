@@ -37,6 +37,7 @@ struct SelectionBarView: View {
       ScrollView(.horizontal, showsIndicators: false) {
         barContent
       }
+      .fixedSize(horizontal: false, vertical: true)
     }
   }
 

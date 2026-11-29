@@ -9,15 +9,12 @@ struct SectionOverlayView: View {
   @FocusState private var isTitleFocused: Bool
 
   var body: some View {
-    ZStack(alignment: .topLeading) {
+    CanvasViewportOverlay(interactive: bridge.editingSectionId != nil) {
       ForEach(bridge.renderedSections) { sec in
         sectionHeader(for: sec)
           .offset(x: sec.header_x, y: sec.header_y)
       }
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .ignoresSafeArea()
-    .allowsHitTesting(bridge.editingSectionId != nil)
   }
 
   @ViewBuilder
@@ -32,7 +29,7 @@ struct SectionOverlayView: View {
   private func editingHeaderField(for sec: CanvasVisibleSection) -> some View {
     let fontSize = CGFloat(max(10.0, 12.0 * sec.zoom))
     let minW = CGFloat(max(110.0, sec.header_width))
-    let h = CGFloat(sec.header_height)
+    let h = CGFloat(max(0.0, sec.header_height))
     return TextField("Section", text: $draftTitle, selection: $titleSelection)
       .font(.system(size: fontSize, weight: .medium))
       .focused($isTitleFocused)
@@ -87,9 +84,9 @@ struct SectionOverlayView: View {
       .lineLimit(1)
       .padding(.horizontal, 8)
       .frame(
-        minWidth: CGFloat(sec.header_width),
-        minHeight: CGFloat(sec.header_height),
-        maxHeight: CGFloat(sec.header_height),
+        minWidth: CGFloat(max(0.0, sec.header_width)),
+        minHeight: CGFloat(max(0.0, sec.header_height)),
+        maxHeight: CGFloat(max(0.0, sec.header_height)),
         alignment: .leading
       )
       .background(

@@ -72,23 +72,20 @@ struct CardLayoutOverlay: View {
   let cards: [CanvasRenderedCard]
 
   var body: some View {
-    ZStack(alignment: .topLeading) {
+    CanvasViewportOverlay {
       ForEach(cards) { card in
         if !card.is_editing {
           renderedCardView(card)
         }
       }
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .ignoresSafeArea()
-    .allowsHitTesting(false)
   }
 
   private func renderedCardView(_ card: CanvasRenderedCard) -> some View {
     let z = max(card.zoom, 0.01)
     let isLoose = card.style.chrome == "loose"
-    let cardW = max(card.screen_width, card.layout.size_width * z)
-    let cardH = max(card.screen_height, card.layout.size_height * z)
+    let cardW = max(0.0, max(card.screen_width, card.layout.size_width * z))
+    let cardH = max(0.0, max(card.screen_height, card.layout.size_height * z))
     let cornerR = isLoose ? 0.0 : 12.0 * z
     return ZStack(alignment: .topLeading) {
       if !isLoose {
@@ -110,14 +107,14 @@ struct CardLayoutOverlay: View {
                 .strokeBorder(Color.red.opacity(0.40), lineWidth: 1)
             }
           }
-          .frame(width: pill.rect.width * z, height: pill.rect.height * z)
+          .frame(width: max(0.0, pill.rect.width * z), height: max(0.0, pill.rect.height * z))
           .offset(x: pill.rect.x * z, y: pill.rect.y * z)
       }
 
       ForEach(Array(card.layout.rules.enumerated()), id: \.offset) { _, rule in
         Rectangle()
           .fill(Color.primary.opacity(0.8))
-          .frame(width: rule.width * z, height: max(1.0, rule.thickness * z))
+          .frame(width: max(0.0, rule.width * z), height: max(1.0, rule.thickness * z))
           .offset(x: rule.x * z, y: rule.y * z)
       }
 

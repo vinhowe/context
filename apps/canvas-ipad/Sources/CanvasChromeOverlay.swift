@@ -106,6 +106,7 @@ struct CanvasChromeOverlay: View {
       bottomChromeStack
         .padding(.bottom, 12)
     }
+    .frame(width: viewportSize.width, height: viewportSize.height)
   }
 
   private var bottomChromeStack: some View {
@@ -125,6 +126,7 @@ struct CanvasChromeOverlay: View {
 
       bottomUtilityRow
     }
+    .frame(maxWidth: viewportSize.width)
   }
 
   @ViewBuilder

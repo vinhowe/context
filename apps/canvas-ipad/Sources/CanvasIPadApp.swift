@@ -1,5 +1,28 @@
 import SwiftUI
 
+/// Pins an unbounded canvas-space overlay (`SelectionOverlayView`, `CardLayoutOverlay`,
+/// `SectionOverlayView`, `PeerCursorsOverlay`, active card editor) strictly to the full-screen
+/// Metal viewport bounds. `Color.clear` reports the exact proposed viewport size regardless of
+/// how large any marquee, multi-select bounding box, zoomed card, or offscreen element grows,
+/// preventing canvas-space geometry from ever inflating or shifting sibling chrome in the root `ZStack`.
+struct CanvasViewportOverlay<Content: View>: View {
+  var interactive: Bool = false
+  @ViewBuilder let content: Content
+
+  var body: some View {
+    Color.clear
+      .allowsHitTesting(false)
+      .overlay(alignment: .topLeading) {
+        ZStack(alignment: .topLeading) {
+          content
+        }
+      }
+      .clipped()
+      .ignoresSafeArea()
+      .allowsHitTesting(interactive)
+  }
+}
+
 /// Pure native SwiftUI shell over the headless Rust core (`crates/canvas-ffi`) and 120Hz Metal canvas.
 @main
 struct CanvasIPadApp: App {
@@ -35,8 +58,8 @@ struct CanvasIPadApp: App {
             let z = max(session.zoom, 0.01)
             let extraW = session.style.sizing == "auto_width" ? 6.0 * z : 0.0
             let minLooseW = max(20.0, session.style.base_font_size) * z
-            let editW = max(session.screen_width + extraW, isLoose ? minLooseW : 240.0 * z)
-            let editH = isLoose ? session.screen_height : max(session.screen_height, 130.0 * z)
+            let editW = max(0.0, max(session.screen_width + extraW, isLoose ? minLooseW : 240.0 * z))
+            let editH = max(0.0, isLoose ? session.screen_height : max(session.screen_height, 130.0 * z))
             let cornerR = isLoose ? 4.0 * z : 12.0 * z
             let originX = session.use_upright_lens
               ? session.screen_x + (session.screen_width - editW) * 0.5
@@ -44,7 +67,7 @@ struct CanvasIPadApp: App {
             let originY = session.use_upright_lens
               ? session.screen_y + (session.screen_height - editH) * 0.5
               : session.screen_y
-            ZStack(alignment: .topLeading) {
+            CanvasViewportOverlay(interactive: true) {
               NativeCardTextView(
                 session: session,
                 onSplice: { nid, start, del, ins, caret in
@@ -73,8 +96,6 @@ struct CanvasIPadApp: App {
               )
               .offset(x: originX, y: originY)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .ignoresSafeArea()
           }
 
           PeerCursorsOverlay(peers: bridge.remotePeers)
@@ -93,6 +114,7 @@ struct CanvasIPadApp: App {
             VideoRecordingOverlayView()
           }
         }
+        .frame(width: geo.size.width, height: geo.size.height)
         .task(id: geo.size) {
           #if DEBUG
             DebugShotScenario.applyIfRequested(bridge: bridge, review: review, viewport: geo.size)

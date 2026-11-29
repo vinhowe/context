@@ -95,6 +95,7 @@ struct CommandPaletteView: View {
       .padding(.top, 84)
       .padding(.horizontal, 20)
     }
+    .frame(width: viewportSize.width, height: viewportSize.height)
     .onAppear {
       #if DEBUG
         query = DebugShotScenario.paletteQuery ?? ""

@@ -26,7 +26,7 @@ struct PeerCursorsOverlay: View {
   let peers: [ScreenPeerPresence]
 
   var body: some View {
-    ZStack(alignment: .topLeading) {
+    CanvasViewportOverlay {
       ForEach(peers) { peer in
         if let x = peer.screen_x, let y = peer.screen_y {
           peerCursorView(peer: peer)
@@ -34,9 +34,6 @@ struct PeerCursorsOverlay: View {
         }
       }
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .ignoresSafeArea()
-    .allowsHitTesting(false)
   }
 
   private func peerCursorView(peer: ScreenPeerPresence) -> some View {

@@ -168,11 +168,11 @@ struct SelectionOverlayView: View {
   let isEditing: Bool
 
   var body: some View {
-    ZStack(alignment: .topLeading) {
+    CanvasViewportOverlay {
       if !isEditing, let hb = overlay.hover_box {
         RoundedRectangle(cornerRadius: 2, style: .continuous)
           .strokeBorder(Color.primary.opacity(0.32), lineWidth: 1)
-          .frame(width: hb.width, height: hb.height)
+          .frame(width: max(0, hb.width), height: max(0, hb.height))
           .rotationEffect(.radians(hb.rotation_rad), anchor: .center)
           .offset(x: hb.x, y: hb.y)
       }
@@ -180,7 +180,7 @@ struct SelectionOverlayView: View {
       if !isEditing, let sb = overlay.selection_box {
         Rectangle()
           .strokeBorder(Color.primary.opacity(0.85), lineWidth: 1.5)
-          .frame(width: sb.width, height: sb.height)
+          .frame(width: max(0, sb.width), height: max(0, sb.height))
           .rotationEffect(.radians(sb.rotation_rad), anchor: .center)
           .offset(x: sb.x, y: sb.y)
 
@@ -226,7 +226,7 @@ struct SelectionOverlayView: View {
         Rectangle()
           .fill(Color.primary.opacity(0.08))
           .overlay(Rectangle().strokeBorder(Color.primary.opacity(0.6), lineWidth: 1))
-          .frame(width: mq.width, height: mq.height)
+          .frame(width: max(0, mq.width), height: max(0, mq.height))
           .offset(x: mq.x, y: mq.y)
       }
 
@@ -238,7 +238,7 @@ struct SelectionOverlayView: View {
               .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
               .foregroundStyle(Color.primary.opacity(0.55))
           )
-          .frame(width: ct.width, height: ct.height)
+          .frame(width: max(0, ct.width), height: max(0, ct.height))
           .offset(x: ct.x, y: ct.y)
       }
 
@@ -250,7 +250,7 @@ struct SelectionOverlayView: View {
               .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 3]))
               .foregroundStyle(Color.primary.opacity(0.6))
           )
-          .frame(width: cc.width, height: cc.height)
+          .frame(width: max(0, cc.width), height: max(0, cc.height))
           .offset(x: cc.x, y: cc.y)
       }
 
@@ -262,7 +262,7 @@ struct SelectionOverlayView: View {
               .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 3]))
               .foregroundStyle(Color.primary.opacity(0.6))
           )
-          .frame(width: cs.width, height: cs.height)
+          .frame(width: max(0, cs.width), height: max(0, cs.height))
           .offset(x: cs.x, y: cs.y)
       }
 
@@ -317,9 +317,6 @@ struct SelectionOverlayView: View {
         }
       }
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .ignoresSafeArea()
-    .allowsHitTesting(false)
   }
 
   private func connectorHandleView(point: CanvasScreenPoint, bound: Bool) -> some View {
