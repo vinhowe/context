@@ -13,7 +13,7 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [
     devReviewPlugin({
-      // Default: `<git-common-repo>/.local/ui-feedback.json` (shared across worktrees)
+      // Default: `<git-common-dir>/issues` (shared across worktrees via @context/issues)
       // Optional: enable live Copy Provenance editing against a TOML catalog
       // catalogPath: "copy/catalog.toml",
     }),
@@ -52,4 +52,4 @@ In your root layout, construct a store from `virtual:copy-catalog` and register 
 
 Then render copy with `<Copy id="app.title" />`, or resolve plain strings for HTML attributes (`title`, `placeholder`, `<option>`) with `copyText(getCopyStore(), "palette.placeholder").text`.
 
-The trigger renders as a compact circular button (anchored with `anchor` + `offset`, customizable via `class`, draggable anywhere with per-app persistence, double-click to reset). Click to expand or press **`Ctrl+Shift+I`** (`⌃⇧I` on macOS, outside text inputs) to toggle Inspect directly, click any element to pin structured feedback with Svelte source `file:line` provenance into the worktree-shared `.local/ui-feedback.json`, then either tell your agent _"address `.local/ui-feedback.json`"_ or click **Copy prompt**.
+The trigger renders as a compact circular button (anchored with `anchor` + `offset`, customizable via `class`, draggable anywhere with per-app persistence, double-click to reset). Click to expand or press **`Ctrl+Shift+I`** (`⌃⇧I` on macOS, outside text inputs) to toggle Inspect directly, click any element to file a structured issue with Svelte source `file:line` provenance into the worktree-shared `@context/issues` store (`.git/issues/ops.jsonl`), then inspect or claim it with `pnpm issue ready` or click **Copy prompt**.

@@ -1,11 +1,11 @@
 # Context
 
-Three systems share this repo (directory `note-agent`, workspace scope `@context/*`): the note
-agent (`server/`, `apps/overlay/`), the threads & agents system (`apps/sidebar/`,
-`hub/`, `packages/agents/`, upstream T3 read-only in `vendor/t3code`, see `apps/sidebar/DESIGN.md`
-and `packages/agents/README.md`), and the infinite canvas (`crates/*`, `apps/canvas-{web,ipad,server}`,
-`packages/dev-review`, `packages/ui-theme`, `copy/catalog.toml`, see `docs/canvas-architecture.md`).
-Read the design doc for whatever you touch before changing it.
+Two systems share this repo (directory `note-agent`, workspace scope `@context/*`): the threads &
+agents system (`apps/sidebar/`, `hub/`, `packages/agents/`, `packages/context/`, upstream T3
+read-only in `vendor/t3code`, see `apps/sidebar/DESIGN.md` and `packages/agents/README.md`), and
+the infinite canvas (`crates/*`, `apps/canvas-{web,ipad,server}`, `packages/dev-review`,
+`packages/ui-theme`, `copy/catalog.toml`, see `docs/canvas-architecture.md`). Read the design doc
+for whatever you touch before changing it.
 
 ## How we work
 
@@ -68,9 +68,9 @@ an issue, flip it to `status = "approved"` via the confirmation hook).
   to frame for every common key (~2 min; on photon set `CHROME` to the Chrome app's binary).
 - `pnpm usage`: which sidebar features get used and which never do (reads photon over ssh, read
   only; run on purpose, never a hook).
-- `pnpm format`; `scripts/redeploy-sidebar.sh` stages a desktop update into `out.next` on photon (non-disruptive — shows a **Restart to update** pill; only pass `--now` to force-restart when explicitly asked); `scripts/redeploy.sh` deploys the legacy overlay.
+- `pnpm format`; `scripts/redeploy-sidebar.sh` stages a desktop update into `out.next` on photon (non-disruptive — shows a **Restart to update** pill; only pass `--now` to force-restart when explicitly asked).
 - `T3_SERVER_URL=<server> pnpm -C packages/agents dev`: Agents client dev server against a T3 server.
-- On photon, `node --experimental-strip-types scripts/cdp.ts <port> …` drives a renderer.
+- On photon, `node scripts/cdp.ts <port> …` drives a renderer.
 
 ## Issues
 

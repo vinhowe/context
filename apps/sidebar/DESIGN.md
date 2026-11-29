@@ -8,9 +8,6 @@ Start here if you're new to this part of the repo. This document covers the thre
 [README.md](README.md) covers the mechanics: keys, files, the dev loop. This document covers why
 the system is shaped the way it is.
 
-It is a separate system from the older overlay (`apps/overlay` + `server/`). The two systems run
-side by side and share nothing at runtime.
-
 ---
 
 ## 1. What it's for
@@ -535,14 +532,10 @@ The user's principle, applied repeatedly:
   chips, and what's typed into a finder, a search, `:` or `/`, are Inter (`--font-plain`). So is what's
   generated whole, with no wording to choose: dates, times, counts. It isn't copy, so copy review
   doesn't offer it.
-- **Copy review** (the user, 2026-11-23): ⌥-click on a line of the interface's copy opens a note
-  (`copyreview.ts`, `CopyNote.svelte`) with its words, to change in place: ↵ keeps it (unchanged)
-  or says the new words. Either way it's drawn in sans at once (a changed one in its new words),
-  and main keeps what was said in `copy.json` in the app's settings folder (`main/copy.ts`), the
-  latest per line, for Claude to read and put into the code by hand. It matches a line by its
-  words exactly, so a line with a number in it is said for that number. An empty box's placeholder
-  is copy too (⌥-click the box). Only the words under the pointer count, never the nearest text
-  elsewhere. Once a kept line is in the code it says so there, `data-copy="kept"`, and stays sans.
+- **Copy review** (`copy/catalog.toml` + `@context/dev-review`): UI copy lives under `sidebar.*` in
+  the shared `copy/catalog.toml` and renders via `src/renderer/src/lib/copy.ts`. Draft entries draw
+  in Comic Relief and approved entries in sans; `⌃⇧I` (or the DevPill) toggles `@context/dev-review`
+  inspect mode to approve or reword entries and record decisions through `@context/issues`.
 - **Times** appear only where a sitting starts: a new day (in the day heading), or 30+ minutes
   after the last entry or visit. Within a sitting, order says enough. No time on a row, not even
   the selected one (it once floated over the text; the user disliked it), and no time column.
@@ -777,7 +770,7 @@ scripts/                  redeploy-sidebar.sh, cdp.ts (drive a renderer over CDP
 - **Network:** both machines are on Tailscale, as `neutron` and `photon`.
 - **Deploy:** `scripts/redeploy-sidebar.sh`. It runs rsync, a frozen pnpm install, the native
   build if needed, the bundle build, a launchd restart, then takes a screenshot.
-- **Drive the UI:** `node --experimental-strip-types scripts/cdp.ts 9334 eval|keys|type|shot …`,
+- **Drive the UI:** `node scripts/cdp.ts 9334 eval|keys|type|shot …`,
   run on photon from `~/dev/note-agent` (9333 is the overlay; `--target hud` picks its HUD).
 - **photon's login shell is fish.** Send scripts with `ssh photon bash -s <<'R' … R`.
 - **Test data:** put `export SIDEBAR_DATA=/tmp/sidebar-test` (plus `SIDEBAR_HUB` for a test hub)
