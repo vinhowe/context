@@ -146,6 +146,10 @@ final class CanvasEngineBridge {
   @ObservationIgnored private var prefsSaveTask: Task<Void, Never>?
   @ObservationIgnored private var lastPresenceStepTime: CFTimeInterval = CACurrentMediaTime()
   @ObservationIgnored private var lastPresenceSendTime: CFTimeInterval = 0
+  @ObservationIgnored private var lastPresencePos: CGPoint?
+  @ObservationIgnored private var lastPresenceTool: CanvasToolMode?
+  private static let presenceThrottleSec: CFTimeInterval = 0.033
+  private static let presenceDeadbandPt: Double = 2.0
   let boardId: String
 
   var toolMode: CanvasToolMode = .select
@@ -258,6 +262,8 @@ final class CanvasEngineBridge {
   }
 
   func syncDisconnected() {
+    lastPresencePos = nil
+    lastPresenceTool = nil
     if let h = handle { canvas_sync_disconnected(h) }
   }
 
@@ -294,6 +300,38 @@ final class CanvasEngineBridge {
 
   func flushSyncOutbox() {
     syncClient?.flushOutbox()
+  }
+
+  func emitPresence(x: Double, y: Double, visible: Bool, force: Bool = false) {
+    guard let h = handle else { return }
+    let now = CACurrentMediaTime()
+    if visible {
+      let toolChanged = lastPresenceTool != toolMode
+      if !force && !toolChanged {
+        if now - lastPresenceSendTime < Self.presenceThrottleSec { return }
+        if let prev = lastPresencePos, hypot(x - prev.x, y - prev.y) < Self.presenceDeadbandPt {
+          return
+        }
+      }
+      lastPresencePos = CGPoint(x: x, y: y)
+      lastPresenceTool = toolMode
+    } else {
+      if !force && lastPresencePos == nil { return }
+      lastPresencePos = nil
+      lastPresenceTool = nil
+    }
+    lastPresenceSendTime = now
+    canvas_queue_presence(h, x, y, visible)
+    flushSyncOutbox()
+  }
+
+  func clearPresence(force: Bool = false) {
+    emitPresence(x: 0, y: 0, visible: false, force: force)
+  }
+
+  private func reemitPresenceForToolChange() {
+    guard let pos = lastPresencePos, lastPresenceTool != toolMode else { return }
+    emitPresence(x: pos.x, y: pos.y, visible: true, force: true)
   }
 
   // MARK: - Focus-Swap Native Editing & Portable Card Layout
@@ -534,10 +572,15 @@ final class CanvasEngineBridge {
     return (try? JSONDecoder().decode([CanvasContextAction].self, from: data)) ?? []
   }
 
-  func pointerHoverUnified(x: Double, y: Double) {
+  func pointerHoverUnified(x: Double, y: Double, force: Bool = false) {
     guard let h = handle else { return }
     canvas_pointer_hover_unified(h, x, y)
+    emitPresence(x: x, y: y, visible: true, force: force)
     refreshSelectionOverlay()
+  }
+
+  func pointerHoverEnded() {
+    clearPresence()
   }
 
   func pointerDownUnified(
@@ -550,11 +593,7 @@ final class CanvasEngineBridge {
   ) {
     guard let h = handle else { return }
     canvas_pointer_down_unified(h, x, y, tsMs, pressure, shift, forcePan)
-    if !forcePan && !isSpacePanning && toolMode == .ink {
-      canvas_queue_presence(h, x, y, true)
-      lastPresenceSendTime = CACurrentMediaTime()
-      flushSyncOutbox()
-    }
+    emitPresence(x: x, y: y, visible: true, force: true)
     refreshSelectionOverlay()
     refreshEditSession()
     onNeedsRedraw?()
@@ -567,16 +606,9 @@ final class CanvasEngineBridge {
         canvas_pointer_move_unified_batch(h, base, buf.count, shift)
       }
     }
-    if toolMode == .ink {
-      let now = CACurrentMediaTime()
-      if now - lastPresenceSendTime >= 0.033 {
-        lastPresenceSendTime = now
-        let lastX = packed[packed.count - 4]
-        let lastY = packed[packed.count - 3]
-        canvas_queue_presence(h, lastX, lastY, true)
-        flushSyncOutbox()
-      }
-    }
+    let lastX = packed[packed.count - 4]
+    let lastY = packed[packed.count - 3]
+    emitPresence(x: lastX, y: lastY, visible: true)
     refreshSelectionOverlay()
     onNeedsRedraw?()
   }
@@ -584,9 +616,9 @@ final class CanvasEngineBridge {
   func pointerUpUnified(x: Double, y: Double, tsMs: Double, pressure: Float) {
     guard let h = handle else { return }
     canvas_pointer_up_unified(h, x, y, tsMs, pressure)
+    emitPresence(x: x, y: y, visible: true, force: true)
     refreshSelectionOverlay()
     refreshEditSession()
-    flushSyncOutbox()
     onNeedsRedraw?()
   }
 
@@ -689,6 +721,7 @@ final class CanvasEngineBridge {
     if let h = handle {
       canvas_set_tool_mode(h, mode.rawValue)
     }
+    reemitPresenceForToolChange()
     refreshSelectionOverlay()
     onNeedsRedraw?()
   }
@@ -698,6 +731,7 @@ final class CanvasEngineBridge {
       let raw = canvas_toggle_eraser(h)
       if let next = CanvasToolMode(rawValue: raw) {
         toolMode = next
+        reemitPresenceForToolChange()
       }
     }
     onNeedsRedraw?()
@@ -708,6 +742,7 @@ final class CanvasEngineBridge {
       let raw = canvas_toggle_previous_tool(h)
       if let next = CanvasToolMode(rawValue: raw) {
         toolMode = next
+        reemitPresenceForToolChange()
       }
     }
     onNeedsRedraw?()
@@ -801,14 +836,9 @@ final class CanvasEngineBridge {
   }
 
   func pointerDown(x: Double, y: Double, tsMs: Double, pressure: Float) {
-    if let h = handle {
-      canvas_pointer_down(h, x, y, tsMs, pressure)
-      if toolMode == .ink {
-        canvas_queue_presence(h, x, y, true)
-        lastPresenceSendTime = CACurrentMediaTime()
-        flushSyncOutbox()
-      }
-    }
+    guard let h = handle else { return }
+    canvas_pointer_down(h, x, y, tsMs, pressure)
+    emitPresence(x: x, y: y, visible: true, force: true)
     onNeedsRedraw?()
   }
 
@@ -819,24 +849,16 @@ final class CanvasEngineBridge {
         canvas_pointer_move_batch(h, base, buf.count)
       }
     }
-    if toolMode == .ink {
-      let now = CACurrentMediaTime()
-      if now - lastPresenceSendTime >= 0.033 {
-        lastPresenceSendTime = now
-        let lastX = packed[packed.count - 4]
-        let lastY = packed[packed.count - 3]
-        canvas_queue_presence(h, lastX, lastY, true)
-        flushSyncOutbox()
-      }
-    }
+    let lastX = packed[packed.count - 4]
+    let lastY = packed[packed.count - 3]
+    emitPresence(x: lastX, y: lastY, visible: true)
     onNeedsRedraw?()
   }
 
   func pointerUp(x: Double, y: Double, tsMs: Double, pressure: Float) {
-    if let h = handle {
-      canvas_pointer_up(h, x, y, tsMs, pressure)
-    }
-    flushSyncOutbox()
+    guard let h = handle else { return }
+    canvas_pointer_up(h, x, y, tsMs, pressure)
+    emitPresence(x: x, y: y, visible: true, force: true)
     onNeedsRedraw?()
   }
 
@@ -844,6 +866,8 @@ final class CanvasEngineBridge {
     if let h = handle {
       canvas_pointer_cancel(h)
     }
+    lastPresencePos = nil
+    lastPresenceTool = nil
     flushSyncOutbox()
     onNeedsRedraw?()
   }
@@ -906,6 +930,7 @@ final class CanvasEngineBridge {
     if nextNodes != nodeCount { nodeCount = nextNodes }
     if let nextTool = CanvasToolMode(rawValue: view.tool_mode), nextTool != toolMode {
       toolMode = nextTool
+      reemitPresenceForToolChange()
     }
     if let nextEraser = CanvasEraserMode(rawValue: view.eraser_mode), nextEraser != eraserMode {
       eraserMode = nextEraser
