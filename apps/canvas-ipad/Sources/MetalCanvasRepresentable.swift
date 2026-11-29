@@ -266,7 +266,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     switch recognizer.state {
     case .began, .changed:
       let pt = recognizer.location(in: self)
-      bridge.pointerHoverUnified(x: pt.x, y: pt.y)
+      bridge.pointerHoverUnified(x: pt.x, y: pt.y, force: recognizer.state == .began)
       if bridge.toolMode == .ink || bridge.toolMode == .eraser {
         if activePointerTouch == nil || bridge.toolMode == .eraser {
           renderer?.hoverPoint = pt
@@ -277,6 +277,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       renderer?.markActive()
     case .ended, .cancelled:
       if activePointerTouch == nil {
+        bridge.pointerHoverEnded()
         renderer?.hoverPoint = nil
         renderer?.markActive()
       }

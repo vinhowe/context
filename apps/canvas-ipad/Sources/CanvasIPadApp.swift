@@ -118,6 +118,8 @@ struct CanvasIPadApp: App {
       .onChange(of: scenePhase) { _, phase in
         if phase == .active {
           Task { await review.sync() }
+        } else {
+          bridge.clearPresence()
         }
       }
     }
