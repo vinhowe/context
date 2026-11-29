@@ -87,6 +87,9 @@ const theme = EditorView.theme({
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": { lineHeight: "1.625", overflow: "auto" },
   ".cm-content": { padding: "0", caretColor: "var(--color-foreground)" },
+  // Match `.prose-entry` wrapping: CM6's default `break-spaces` counts a word's trailing space at
+  // the wrap edge against the line width, reflowing prose earlier than `white-space: normal`.
+  ".cm-lineWrapping": { whiteSpace: "pre-wrap", wordBreak: "normal" },
   ".cm-line": { padding: "0" },
   // (A placeholder is the interface's copy, in its font, whatever's typed: app.css.)
   ".cm-placeholder": {
