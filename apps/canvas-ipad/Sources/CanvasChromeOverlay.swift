@@ -3,6 +3,8 @@ import SwiftUI
 /// Complete floating chrome overlay: top bar, contextual tool/selection bars, utility pills,
 /// and the live magnetic edge-snapping `CanvasToolDockView`.
 struct CanvasChromeOverlay: View {
+  @Environment(ReviewStore.self) private var review: ReviewStore?
+
   let bridge: CanvasEngineBridge
   let viewportSize: CGSize
 
@@ -108,19 +110,43 @@ struct CanvasChromeOverlay: View {
 
   private var bottomChromeStack: some View {
     let contextualInsets = ToolbarDockGeometry.contextualBarPadding(for: activeEdge)
+    let showToolConfig = bridge.editSession == nil && (bridge.toolMode == .ink || bridge.toolMode == .eraser)
+    let showSelectionBar = !bridge.selectionOverlay.selected_ids.isEmpty || bridge.editSession != nil
     return VStack(spacing: 8) {
-      if bridge.toolMode == .ink || bridge.toolMode == .eraser {
+      if showToolConfig {
         ToolConfigBar(bridge: bridge)
           .padding(contextualInsets)
       }
 
-      if !bridge.selectionOverlay.selected_ids.isEmpty || bridge.editSession != nil {
+      if showSelectionBar {
         selectionBar
+          .padding(contextualInsets)
+      } else if !showToolConfig && bridge.nodeCount == 0 {
+        emptyBoardHint
           .padding(contextualInsets)
       }
 
       bottomUtilityRow
     }
+  }
+
+  private var emptyBoardHint: some View {
+    CopyText(
+      id: "empty.board_hint",
+      fallback: "V to select, H or Space+drag to pan, T for text, S for card, P to ink, E to erase.",
+      textStyle: .caption
+    )
+    .foregroundStyle(.secondary)
+    .multilineTextAlignment(.center)
+    .padding(.horizontal, 12)
+    .padding(.vertical, 6)
+    .background(CanvasSurfaceColors.cardSurface.opacity(0.92), in: Capsule())
+    .overlay(
+      Capsule()
+        .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
+    )
+    .padding(.horizontal, 16)
+    .allowsHitTesting(review?.reviewMode ?? false)
   }
 
   @ViewBuilder

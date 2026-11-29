@@ -104,6 +104,12 @@ struct CardLayoutOverlay: View {
       ForEach(Array(card.layout.pills.enumerated()), id: \.offset) { _, pill in
         RoundedRectangle(cornerRadius: 4 * z, style: .continuous)
           .fill(pill.is_error ? Color.red.opacity(0.12) : Color.primary.opacity(0.08))
+          .overlay {
+            if pill.is_error {
+              RoundedRectangle(cornerRadius: 4 * z, style: .continuous)
+                .strokeBorder(Color.red.opacity(0.40), lineWidth: 1)
+            }
+          }
           .frame(width: pill.rect.width * z, height: pill.rect.height * z)
           .offset(x: pill.rect.x * z, y: pill.rect.y * z)
       }

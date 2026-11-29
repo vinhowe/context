@@ -135,23 +135,15 @@ struct SelectionBarView: View {
 
   @ViewBuilder
   private func inkSection(ink: CanvasInkStyle) -> some View {
-    HStack(spacing: 6) {
+    HStack(spacing: 4) {
       ForEach(Array(colors.enumerated()), id: \.offset) { _, swatch in
-        let isMatch = sameColor(swatch, ink.color)
-        Button {
+        swatchButton(
+          swatch: swatch,
+          isMatch: sameColor(swatch, ink.color),
+          accessibilityLabel: "Recolor ink"
+        ) {
           onSetInkColor(swatch)
-        } label: {
-          Circle()
-            .fill(swatch.swiftUIColor)
-            .frame(width: 22, height: 22)
-            .overlay(
-              Circle()
-                .strokeBorder(Color.primary.opacity(isMatch ? 0.9 : 0.18), lineWidth: isMatch ? 2 : 1)
-            )
-            .padding(4)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Recolor ink")
       }
     }
     .padding(.horizontal, 4)
@@ -180,23 +172,15 @@ struct SelectionBarView: View {
 
   @ViewBuilder
   private func sectionFillSection(section: CanvasSectionStyle) -> some View {
-    HStack(spacing: 6) {
+    HStack(spacing: 4) {
       ForEach(Array(colors.enumerated()), id: \.offset) { _, swatch in
-        let isMatch = sameColor(swatch, section.fill)
-        Button {
+        swatchButton(
+          swatch: swatch,
+          isMatch: sameColor(swatch, section.fill),
+          accessibilityLabel: "Change section tint"
+        ) {
           onSetSectionFill(swatch)
-        } label: {
-          Circle()
-            .fill(swatch.swiftUIColor)
-            .frame(width: 22, height: 22)
-            .overlay(
-              Circle()
-                .strokeBorder(Color.primary.opacity(isMatch ? 0.9 : 0.18), lineWidth: isMatch ? 2 : 1)
-            )
-            .padding(4)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Change section tint")
       }
     }
     .padding(.horizontal, 4)
@@ -204,23 +188,15 @@ struct SelectionBarView: View {
 
   @ViewBuilder
   private func connectorSection(connector: CanvasConnectorStyle) -> some View {
-    HStack(spacing: 6) {
+    HStack(spacing: 4) {
       ForEach(Array(colors.enumerated()), id: \.offset) { _, swatch in
-        let isMatch = sameColor(swatch, connector.color)
-        Button {
+        swatchButton(
+          swatch: swatch,
+          isMatch: sameColor(swatch, connector.color),
+          accessibilityLabel: "Recolor connector"
+        ) {
           onSetConnectorColor(swatch)
-        } label: {
-          Circle()
-            .fill(swatch.swiftUIColor)
-            .frame(width: 22, height: 22)
-            .overlay(
-              Circle()
-                .strokeBorder(Color.primary.opacity(isMatch ? 0.9 : 0.18), lineWidth: isMatch ? 2 : 1)
-            )
-            .padding(4)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Recolor connector")
       }
     }
     .padding(.horizontal, 4)
@@ -320,6 +296,31 @@ struct SelectionBarView: View {
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
     .accessibilityLabel("Delete")
+  }
+
+  private func swatchButton(
+    swatch: OklchColor,
+    isMatch: Bool,
+    accessibilityLabel: String,
+    action: @escaping () -> Void
+  ) -> some View {
+    Button(action: action) {
+      ZStack {
+        if isMatch {
+          Circle()
+            .strokeBorder(Color.primary, lineWidth: 2)
+            .frame(width: 26, height: 26)
+        }
+        Circle()
+          .fill(swatch.swiftUIColor)
+          .overlay(Circle().strokeBorder(Color.primary.opacity(0.18), lineWidth: 0.75))
+          .frame(width: 19, height: 19)
+      }
+      .frame(width: 32, height: 32)
+      .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(accessibilityLabel)
   }
 
   private func alignButton(current: String, align: String, icon: String) -> some View {

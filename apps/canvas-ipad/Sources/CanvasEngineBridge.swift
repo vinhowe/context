@@ -517,7 +517,7 @@ final class CanvasEngineBridge {
   func setSectionTitle(nodeId: String, title: String) {
     editingSectionId = nil
     guard let h = handle else { return }
-    nodeId.withCString { nid in
+    _ = nodeId.withCString { nid in
       title.withCString { t in
         canvas_set_section_title(h, nid, t)
       }
@@ -630,6 +630,12 @@ final class CanvasEngineBridge {
 
   // MARK: - Unified Action Registry & Hardware Keymap
 
+  /// Desktop/Web-only actions with no native iPad counterpart (no CodeMirror Vim mode or Web file download).
+  private static let unsupportedIPadActions: Set<String> = [
+    "dev.export_trace",
+    "editor.toggle_vim_mode",
+  ]
+
   func searchActions(query: String) -> [CanvasActionDescriptor] {
     guard let h = handle else { return [] }
     let rawPtr = query.withCString { canvas_search_actions_json(h, $0, true) }
@@ -637,11 +643,12 @@ final class CanvasEngineBridge {
     defer { canvas_free_string(ptr) }
     let json = String(cString: ptr)
     guard let data = json.data(using: .utf8) else { return [] }
-    return (try? JSONDecoder().decode([CanvasActionDescriptor].self, from: data)) ?? []
+    let decoded = (try? JSONDecoder().decode([CanvasActionDescriptor].self, from: data)) ?? []
+    return decoded.filter { !Self.unsupportedIPadActions.contains($0.id) }
   }
 
   func runAction(id: String, viewportW: Double, viewportH: Double) {
-    guard let h = handle else { return }
+    guard let h = handle, !Self.unsupportedIPadActions.contains(id) else { return }
     let effect = id.withCString { canvas_run_action(h, $0, viewportW, viewportH) }
     if effect == 2 {
       isPaletteOpen.toggle()
@@ -665,6 +672,7 @@ final class CanvasEngineBridge {
     viewportH: Double
   ) -> Bool {
     guard let h = handle else { return false }
+    let prevPrefsJson = readToolPrefsJson()
     let result: UInt8 = key.withCString { keyPtr in
       code.withCString { codePtr in
         canvas_handle_key_down(h, keyPtr, codePtr, mods, nowMs, viewportW, viewportH)
@@ -679,6 +687,10 @@ final class CanvasEngineBridge {
       onNeedsRedraw?()
       return true
     case 1, 3:
+      if readToolPrefsJson() != prevPrefsJson {
+        hydratePrefsFromRust()
+        scheduleSavePrefs()
+      }
       refreshSelectionOverlay()
       refreshEditSession()
       flushSyncOutbox()
