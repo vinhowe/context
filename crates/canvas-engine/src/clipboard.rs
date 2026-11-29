@@ -220,7 +220,9 @@ pub fn paste_clipboard(engine: &mut CanvasEngine) -> ActionEffect {
             .as_ref()
             .and_then(|p| id_remap.get(p).cloned())
             .or_else(|| {
-                if payload.root_ids.contains(&orig.id) {
+                if payload.root_ids.contains(&orig.id)
+                    && !matches!(copy.kind, NodeKind::Section { .. })
+                {
                     paste_parent.clone()
                 } else {
                     None

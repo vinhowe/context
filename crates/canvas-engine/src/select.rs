@@ -2443,7 +2443,13 @@ pub fn delete_selection(engine: &mut CanvasEngine) {
         agent_turn: None,
     });
     engine.selection.clear();
-    engine.entered_group = None;
+    if engine
+        .entered_group
+        .as_ref()
+        .is_some_and(|gid| !engine.sync.view_doc.nodes.contains_key(gid))
+    {
+        engine.entered_group = None;
+    }
 }
 
 /// Nudge selected unlocked nodes by `(dx, dy)` in world pixels.

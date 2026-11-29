@@ -2945,4 +2945,133 @@ mod tests {
         assert_rect_approx(after.bounds, orig);
         assert!(after.rotation_rad.abs() < 1e-9);
     }
+
+    #[test]
+    fn pasting_section_while_inside_entered_group_keeps_section_unparented() {
+        let mut engine = CanvasEngine::new(BoardId("m3-paste-section".to_owned()));
+        let vp = Vec2::new(1280.0, 720.0);
+
+        let g1 = engine
+            .create_card(Rect::new(40.0, 40.0, 140.0, 130.0), "G1")
+            .unwrap();
+        let g2 = engine
+            .create_card(Rect::new(200.0, 40.0, 140.0, 130.0), "G2")
+            .unwrap();
+        engine.selection = [g1.clone(), g2].into_iter().collect();
+        let _ = engine.run_action(ActionId::GroupSelection, vp);
+        let group_id = engine.doc().nodes.get(&g1).unwrap().parent.clone().unwrap();
+
+        let sec_id = NodeId("sec-orig".to_owned());
+        let sec_child = NodeId("sec-child".to_owned());
+        engine
+            .dispatch(&Command::ReplaceNodes {
+                remove: Vec::new(),
+                insert: vec![
+                    Node {
+                        id: sec_id.clone(),
+                        parent: None,
+                        bounds: Rect::new(500.0, 40.0, 320.0, 220.0),
+                        rotation_rad: 0.0,
+                        z_order: "0a".to_owned(),
+                        kind: NodeKind::Section {
+                            title: "Copied Section".to_owned(),
+                            fill: Oklch::new(0.62, 0.0, 0.0, 0.14),
+                        },
+                        extra: BTreeMap::new(),
+                    },
+                    Node {
+                        id: sec_child.clone(),
+                        parent: Some(sec_id.clone()),
+                        bounds: Rect::new(520.0, 70.0, 140.0, 130.0),
+                        rotation_rad: 0.0,
+                        z_order: "a10".to_owned(),
+                        kind: NodeKind::Card {
+                            text_key: sec_child.0.clone(),
+                            fill: Oklch::new(0.2, 0.0, 0.0, 1.0),
+                            style: CardStyle::default(),
+                        },
+                        extra: BTreeMap::new(),
+                    },
+                ],
+                agent_turn: None,
+            })
+            .unwrap();
+
+        engine.selection = [sec_id.clone()].into_iter().collect();
+        let _ = engine.run_action(ActionId::CopySelection, vp);
+        engine.selection = [group_id.clone()].into_iter().collect();
+        let _ = engine.run_action(ActionId::EnterSelection, vp);
+        assert_eq!(engine.entered_group.as_ref(), Some(&group_id));
+
+        let _ = engine.run_action(ActionId::PasteSelection, vp);
+        let pasted_sec = engine
+            .doc()
+            .nodes
+            .values()
+            .find(|n| n.id != sec_id && matches!(n.kind, NodeKind::Section { .. }))
+            .expect("pasted section missing");
+        assert_eq!(pasted_sec.parent, None);
+        let pasted_child = engine
+            .doc()
+            .nodes
+            .values()
+            .find(|n| n.parent.as_ref() == Some(&pasted_sec.id))
+            .expect("pasted section child missing");
+        assert_eq!(pasted_child.parent.as_ref(), Some(&pasted_sec.id));
+        assert!(engine.check_invariants().is_ok());
+    }
+
+    fn group_selected(engine: &mut CanvasEngine, ids: &[NodeId]) -> NodeId {
+        let vp = Vec2::new(1280.0, 720.0);
+        engine.selection = ids.iter().cloned().collect();
+        let _ = engine.run_action(ActionId::GroupSelection, vp);
+        engine
+            .doc()
+            .nodes
+            .get(&ids[0])
+            .unwrap()
+            .parent
+            .clone()
+            .unwrap()
+    }
+
+    #[test]
+    fn deleting_or_cutting_last_child_prunes_empty_group_ancestors_and_resets_entered_group() {
+        let mut engine = CanvasEngine::new(BoardId("m3-prune-groups".to_owned()));
+        let vp = Vec2::new(1280.0, 720.0);
+
+        let c1 = engine
+            .create_card(Rect::new(40.0, 40.0, 140.0, 130.0), "C1")
+            .unwrap();
+        let c2 = engine
+            .create_card(Rect::new(200.0, 40.0, 140.0, 130.0), "C2")
+            .unwrap();
+        let inner_group = group_selected(&mut engine, &[c1.clone(), c2.clone()]);
+
+        let c3 = engine
+            .create_card(Rect::new(400.0, 40.0, 140.0, 130.0), "C3")
+            .unwrap();
+        let outer_group = group_selected(&mut engine, &[inner_group.clone(), c3.clone()]);
+
+        engine.entered_group = Some(inner_group.clone());
+        engine.selection = [c1].into_iter().collect();
+        let _ = engine.run_action(ActionId::DeleteSelection, vp);
+        assert!(engine.doc().nodes.contains_key(&inner_group));
+        assert_eq!(engine.entered_group.as_ref(), Some(&inner_group));
+
+        engine.selection = [c2].into_iter().collect();
+        let _ = engine.run_action(ActionId::CutSelection, vp);
+        assert!(!engine.doc().nodes.contains_key(&inner_group));
+        assert!(engine.doc().nodes.contains_key(&outer_group));
+        assert_eq!(engine.entered_group, None);
+
+        engine.selection = [c3.clone()].into_iter().collect();
+        let _ = engine.run_action(ActionId::DeleteSelection, vp);
+        assert!(engine.doc().nodes.is_empty());
+
+        assert!(engine.undo());
+        assert!(engine.doc().nodes.contains_key(&outer_group));
+        assert!(engine.doc().nodes.contains_key(&c3));
+        assert!(engine.check_invariants().is_ok());
+    }
 }

@@ -92,6 +92,7 @@ fn resolve_delete(
             to_delete.extend(descendants_of(doc, id));
         }
     }
+    prune_empty_group_ancestors(doc, &mut to_delete);
 
     let mut ops = Vec::with_capacity(to_delete.len());
     let mut inverse = Vec::with_capacity(to_delete.len());
@@ -123,6 +124,34 @@ fn resolve_delete(
         inverse,
         agent_turn,
     })
+}
+
+fn prune_empty_group_ancestors(doc: &BoardDoc, to_delete: &mut BTreeSet<NodeId>) {
+    let mut frontier: Vec<NodeId> = to_delete
+        .iter()
+        .filter_map(|id| doc.nodes.get(id).and_then(|n| n.parent.clone()))
+        .collect();
+    while let Some(cand_id) = frontier.pop() {
+        if to_delete.contains(&cand_id) {
+            continue;
+        }
+        let Some(cand) = doc.nodes.get(&cand_id) else {
+            continue;
+        };
+        if !matches!(cand.kind, NodeKind::Group) {
+            continue;
+        }
+        let has_surviving_child = doc
+            .nodes
+            .values()
+            .any(|n| n.parent.as_ref() == Some(&cand_id) && !to_delete.contains(&n.id));
+        if !has_surviving_child {
+            to_delete.insert(cand_id);
+            if let Some(parent) = &cand.parent {
+                frontier.push(parent.clone());
+            }
+        }
+    }
 }
 
 fn detach_connector_from_deleted(
