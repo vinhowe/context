@@ -24,7 +24,8 @@
   import { rowClick } from "./rowclick";
   import { track } from "./track";
   import { Badge } from "$lib/components/ui/badge";
-  import { pinBorder, STANCE_TONE, stanceRow } from "./stance";
+  import { bulletMark } from "./rowmark";
+  import { pinBorder, rowTint, STANCE_TONE } from "./stance";
   import { tally } from "./tally";
   import { used } from "./usage";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
@@ -158,7 +159,7 @@
   /** In the log, the entry the pinned strip holds up: the strip's card is the strong one, so this
    *  row is plain (no stance tint) and says it's pinned (a pin's own row, `term`, keeps its tint). */
   const original = $derived(!!pinned && !term);
-  const tint = $derived(stance ? stanceRow(stance, selected) : selected ? (focused ? "bg-muted" : "bg-muted/50") : "");
+  const tint = $derived(rowTint(stance, selected, focused));
   const hasAgent = $derived.by(() => {
     track(rev);
     return store.model.agents.has(entry.id);
@@ -259,7 +260,7 @@
     <Bullet
       plain={nameLed}
       folded={threadRow && !expanded && entry.members.size > 0}
-      mark={selected ? (focused ? "focused" : "selected") : undefined}
+      mark={bulletMark(selected, focused)}
       ontoggle={threadRow ? ontoggle : undefined}
     />
     <div class="min-w-0 flex-1">

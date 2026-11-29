@@ -107,3 +107,7 @@ S(
   // (A second at a time: the hub is tried again each second, hubsync.ts.)
   ...Array.from({ length: 8 }, () => ({ clock: 1000 })),
 );
+
+// ---- Highlight while opening a new row (O) and restoring on empty Esc Esc.
+S("O: new row above is active/selected, previous row not highlighted", k("O"));
+S("Esc Esc with nothing written: highlight returns to previous row", k("Escape", "Escape"));

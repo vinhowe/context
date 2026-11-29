@@ -21,7 +21,14 @@ const ROW: Record<Stance, [rest: string, selected: string]> = {
 };
 
 /** A row's background by its stance: light at rest, stronger when selected. */
-export const stanceRow = (s: Stance, selected: boolean): string => ROW[s][selected ? 1 : 0];
+const stanceRow = (s: Stance, selected: boolean): string => ROW[s][selected ? 1 : 0];
+
+/** A row's background: its stance's tint when it has one, else the plain selection highlight. */
+export function rowTint(stance: Stance | null | undefined, selected: boolean, focused: boolean): string {
+  if (stance) return stanceRow(stance, selected);
+  if (!selected) return "";
+  return focused ? "bg-muted" : "bg-muted/50";
+}
 
 /** A pin's icon in its stance's color (the pinned strip's cards: not a tint, so a pin doesn't
  *  read as one more row). */

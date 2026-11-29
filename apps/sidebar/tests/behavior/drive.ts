@@ -98,6 +98,8 @@ async function open(o: DriveOptions, errors: string[]): Promise<{ page: Page; cl
   });
   await serve(page, o.root);
   await page.goto("http://sidebar.test/");
+  // Code-split main.ts mounts App asynchronously; wait for the outline to mount before settling.
+  await page.waitForSelector("main");
   // Dev-review's floating pill sits over the composer chips at 340px and isn't part of sidebar behavior.
   await page.addStyleTag({ content: "[data-dev-overlay] { display: none !important; }" });
   await settle(page, 500);
