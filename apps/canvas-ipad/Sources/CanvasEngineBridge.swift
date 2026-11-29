@@ -598,9 +598,9 @@ final class CanvasEngineBridge {
     return (try? JSONDecoder().decode([CanvasContextAction].self, from: data)) ?? []
   }
 
-  func pointerHoverUnified(x: Double, y: Double, force: Bool = false) {
+  func pointerHoverUnified(x: Double, y: Double, mods: UInt8 = 0, force: Bool = false) {
     guard let h = handle else { return }
-    canvas_pointer_hover_unified(h, x, y)
+    canvas_pointer_hover_unified(h, x, y, mods)
     emitPresence(x: x, y: y, visible: true, force: force)
     refreshSelectionOverlay()
   }
@@ -614,22 +614,22 @@ final class CanvasEngineBridge {
     y: Double,
     tsMs: Double,
     pressure: Float,
-    shift: Bool = false,
+    mods: UInt8 = 0,
     forcePan: Bool = false
   ) {
     guard let h = handle else { return }
-    canvas_pointer_down_unified(h, x, y, tsMs, pressure, shift, forcePan)
+    canvas_pointer_down_unified(h, x, y, tsMs, pressure, mods, forcePan)
     emitPresence(x: x, y: y, visible: true, force: true)
     refreshSelectionOverlay()
     refreshEditSession()
     onNeedsRedraw?()
   }
 
-  func pointerMoveUnifiedBatch(_ packed: [Double], shift: Bool = false) {
+  func pointerMoveUnifiedBatch(_ packed: [Double], mods: UInt8 = 0) {
     guard let h = handle, packed.count >= 4 else { return }
     packed.withUnsafeBufferPointer { buf in
       if let base = buf.baseAddress {
-        canvas_pointer_move_unified_batch(h, base, buf.count, shift)
+        canvas_pointer_move_unified_batch(h, base, buf.count, mods)
       }
     }
     let lastX = packed[packed.count - 4]

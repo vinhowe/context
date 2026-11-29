@@ -106,6 +106,16 @@ pub fn is_descendant_or_self(doc: &BoardDoc, candidate: &NodeId, ancestor: &Node
     false
 }
 
+/// Return the direct parent `NodeId` if `id` is directly owned by a `NodeKind::Group`.
+#[must_use]
+pub fn direct_group_parent(doc: &BoardDoc, id: &NodeId) -> Option<NodeId> {
+    let parent_id = doc.nodes.get(id)?.parent.as_ref()?;
+    doc.nodes
+        .get(parent_id)
+        .is_some_and(|p| matches!(p.kind, NodeKind::Group))
+        .then(|| parent_id.clone())
+}
+
 /// Walk up `NodeKind::Group` parents until hitting `entered_group` or a non-Group parent (e.g. Section / root).
 #[must_use]
 pub fn selectable_unit_for(doc: &BoardDoc, id: &NodeId, entered_group: Option<&NodeId>) -> NodeId {
@@ -323,6 +333,53 @@ pub fn point_near_rect_border(bounds: Rect, world: Vec2, band: f64) -> bool {
     !in_strict_inner
 }
 
+/// Hit-test the top-most directly selectable target under `world` bypassing all `NodeKind::Group` wrappers:
+/// 1) Section title pills, 2) Content nodes (Cards, Ink, Connectors, Media, Widgets),
+/// 3) Section border edges, or Section interior only when the Section is empty (Figma rule so
+///    dragging empty space inside a populated Section starts a marquee selection).
+#[must_use]
+pub fn hit_test_deep_node(
+    doc: &BoardDoc,
+    text: &impl TextCrdt,
+    world: Vec2,
+    zoom: f64,
+) -> Option<NodeId> {
+    let tol = 7.0 / Camera::clamped_zoom(zoom);
+    let mut nodes: Vec<&Node> = doc.nodes.values().collect();
+    nodes.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
+
+    // 1. Section headers take priority so users can always grab/rename a Section cleanly.
+    for node in nodes.iter().rev() {
+        if matches!(node.kind, NodeKind::Section { .. })
+            && section_header_rect(node).contains_point(world)
+        {
+            return Some(node.id.clone());
+        }
+    }
+
+    // 2. Non-Section, non-Group content nodes (Cards, Ink, Connectors, Media, Widgets).
+    for node in nodes.iter().rev() {
+        if matches!(node.kind, NodeKind::Group | NodeKind::Section { .. }) {
+            continue;
+        }
+        if node_contains_world(doc, node, text, world, tol) {
+            return Some(node.id.clone());
+        }
+    }
+
+    // 3. Section border edges always hit; empty Section interior hits so empty sections are easy to select.
+    let border_band = (8.0 / Camera::clamped_zoom(zoom)).max(tol);
+    for node in nodes.iter().rev() {
+        if matches!(node.kind, NodeKind::Section { .. })
+            && (point_near_rect_border(node.bounds, world, border_band)
+                || (!section_has_children(doc, &node.id) && node.bounds.contains_point(world)))
+        {
+            return Some(node.id.clone());
+        }
+    }
+    None
+}
+
 /// Hit-test top-most selectable node under `world`:
 /// 1) Section title pills, 2) Content nodes (resolved to outer `Group` unless drilled in),
 /// 3) Section border edges, or Section interior only when the Section is empty (Figma rule so
@@ -335,40 +392,8 @@ pub fn hit_test_node(
     zoom: f64,
     entered_group: Option<&NodeId>,
 ) -> Option<NodeId> {
-    let tol = 7.0 / Camera::clamped_zoom(zoom);
-    let mut nodes: Vec<&Node> = doc.nodes.values().collect();
-    nodes.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
-
-    // 1. Section headers take priority so users can always grab/rename a Section cleanly.
-    for node in nodes.iter().rev() {
-        if matches!(node.kind, NodeKind::Section { .. })
-            && section_header_rect(node).contains_point(world)
-        {
-            return Some(selectable_unit_for(doc, &node.id, entered_group));
-        }
-    }
-
-    // 2. Non-Section, non-Group content nodes (Cards, Ink, Connectors, Media, Widgets).
-    for node in nodes.iter().rev() {
-        if matches!(node.kind, NodeKind::Group | NodeKind::Section { .. }) {
-            continue;
-        }
-        if node_contains_world(doc, node, text, world, tol) {
-            return Some(selectable_unit_for(doc, &node.id, entered_group));
-        }
-    }
-
-    // 3. Section border edges always hit; empty Section interior hits so empty sections are easy to select.
-    let border_band = (8.0 / Camera::clamped_zoom(zoom)).max(tol);
-    for node in nodes.iter().rev() {
-        if matches!(node.kind, NodeKind::Section { .. })
-            && (point_near_rect_border(node.bounds, world, border_band)
-                || (!section_has_children(doc, &node.id) && node.bounds.contains_point(world)))
-        {
-            return Some(selectable_unit_for(doc, &node.id, entered_group));
-        }
-    }
-    None
+    hit_test_deep_node(doc, text, world, zoom)
+        .map(|id| selectable_unit_for(doc, &id, entered_group))
 }
 
 /// Hit-test the exact leaf node under `world` ignoring group aggregation (used for double-click drill-in / card edit).

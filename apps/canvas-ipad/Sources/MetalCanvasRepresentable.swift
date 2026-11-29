@@ -33,6 +33,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   private var pendingEditMenuPoint: CGPoint = .zero
   private let contextMenuAnchor = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
   private var seenApplePencil = false
+  private var lastHoverPoint: CGPoint?
   private var sampleScratch: [Double] = []
   private var lastPanPoint: CGPoint = .zero
   private var lastPanTouchCount = 0
@@ -370,6 +371,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     if window == nil {
       cancelPendingLongPress()
       dismissTouchEditMenu()
+      lastHoverPoint = nil
       trackedTouches.removeAll()
       cancelActivePointer()
     } else if !bridge.isPaletteOpen {
@@ -412,10 +414,30 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     bridge.runAction(id: actionId, viewportW: bounds.width, viewportH: bounds.height)
   }
 
+  private static func pointerMods(from flags: UIKeyModifierFlags?) -> UInt8 {
+    guard let flags else { return 0 }
+    var mods: UInt8 = 0
+    if flags.contains(.command) { mods |= 1 }
+    if flags.contains(.shift) { mods |= 2 }
+    if flags.contains(.alternate) { mods |= 4 }
+    return mods
+  }
+
+  private func refreshHoverIfCommandKey(_ uiKey: UIKey, pressed: Bool) {
+    guard activePointerTouch == nil, let pt = lastHoverPoint else { return }
+    guard uiKey.keyCode == .keyboardLeftGUI || uiKey.keyCode == .keyboardRightGUI else { return }
+    let flags =
+      pressed
+      ? uiKey.modifierFlags.union(.command)
+      : uiKey.modifierFlags.subtracting(.command)
+    bridge.pointerHoverUnified(x: pt.x, y: pt.y, mods: Self.pointerMods(from: flags))
+  }
+
   override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
     var handledAny = false
     for press in presses {
       guard let uiKey = press.key else { continue }
+      refreshHoverIfCommandKey(uiKey, pressed: true)
       var mods: UInt8 = 0
       if uiKey.modifierFlags.contains(.command) || uiKey.modifierFlags.contains(.control) {
         mods |= 1
@@ -444,6 +466,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     var handledAny = false
     for press in presses {
       guard let uiKey = press.key else { continue }
+      refreshHoverIfCommandKey(uiKey, pressed: false)
       if bridge.handleKeyUp(code: Self.physicalCode(for: uiKey), nowMs: press.timestamp * 1000.0) {
         handledAny = true
       }
@@ -514,7 +537,9 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     switch recognizer.state {
     case .began, .changed:
       let pt = recognizer.location(in: self)
-      bridge.pointerHoverUnified(x: pt.x, y: pt.y, force: recognizer.state == .began)
+      lastHoverPoint = pt
+      let mods = Self.pointerMods(from: recognizer.modifierFlags)
+      bridge.pointerHoverUnified(x: pt.x, y: pt.y, mods: mods, force: recognizer.state == .began)
       if bridge.toolMode == .ink || bridge.toolMode == .eraser {
         if activePointerTouch == nil || bridge.toolMode == .eraser {
           renderer?.hoverPoint = pt
@@ -524,6 +549,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       }
       renderer?.markActive()
     case .ended, .cancelled:
+      lastHoverPoint = nil
       if activePointerTouch == nil {
         bridge.pointerHoverEnded()
         renderer?.hoverPoint = nil
@@ -622,7 +648,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       becomeFirstResponder()
     }
 
-    let shiftHeld = event?.modifierFlags.contains(.shift) ?? false
+    let mods = Self.pointerMods(from: event?.modifierFlags)
 
     if touch.type == .pencil {
       seenApplePencil = true
@@ -638,7 +664,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
         y: pt.y,
         tsMs: touch.timestamp * 1000.0,
         pressure: pressure(of: touch),
-        shift: shiftHeld,
+        mods: mods,
         forcePan: true
       )
       return
@@ -651,7 +677,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     }
 
     let hitTransformHandle =
-      bridge.toolMode == .select && isNearSelectionTransformHandle(pt)
+      bridge.toolMode == .select && (mods & 1) == 0 && isNearSelectionTransformHandle(pt)
     let allowTouchLongPress =
       touch.type == .direct
       && bridge.toolMode == .select
@@ -667,7 +693,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       y: pt.y,
       tsMs: touch.timestamp * 1000.0,
       pressure: pressure(of: touch),
-      shift: shiftHeld,
+      mods: mods,
       forcePan: false
     )
   }
@@ -702,8 +728,8 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     if bridge.toolMode == .eraser {
       renderer?.hoverPoint = currentPt
     }
-    let shiftHeld = event?.modifierFlags.contains(.shift) ?? false
-    bridge.pointerMoveUnifiedBatch(sampleScratch, shift: shiftHeld)
+    let mods = Self.pointerMods(from: event?.modifierFlags)
+    bridge.pointerMoveUnifiedBatch(sampleScratch, mods: mods)
     updatePredictedTip(from: active, event: event)
   }
 

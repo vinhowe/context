@@ -762,15 +762,15 @@ impl WasmCanvas {
         y: f64,
         ts_ms: f64,
         pressure: f32,
-        shift: bool,
+        mods: u8,
         force_pan: bool,
     ) {
         self.engine
-            .pointer_down_unified(make_sample(x, y, ts_ms, pressure), shift, force_pan);
+            .pointer_down_unified_mods(make_sample(x, y, ts_ms, pressure), mods, force_pan);
     }
 
     #[wasm_bindgen(js_name = pointerMoveUnifiedBatch)]
-    pub fn pointer_move_unified_batch(&mut self, packed: &[f64], shift: bool) {
+    pub fn pointer_move_unified_batch(&mut self, packed: &[f64], mods: u8) {
         let mut samples = Vec::with_capacity(packed.len() / 4);
         for chunk in packed.chunks_exact(4) {
             if let [x, y, ts_ms, pressure] = *chunk {
@@ -779,7 +779,7 @@ impl WasmCanvas {
             }
         }
         if !samples.is_empty() {
-            self.engine.pointer_move_unified(&samples, shift);
+            self.engine.pointer_move_unified_mods(&samples, mods);
         }
     }
 
@@ -790,9 +790,9 @@ impl WasmCanvas {
     }
 
     #[wasm_bindgen(js_name = pointerHoverUnified)]
-    pub fn pointer_hover_unified(&mut self, screen_x: f64, screen_y: f64) {
+    pub fn pointer_hover_unified(&mut self, screen_x: f64, screen_y: f64, mods: u8) {
         self.engine
-            .pointer_hover_unified(Vec2::new(screen_x, screen_y));
+            .pointer_hover_unified_mods(Vec2::new(screen_x, screen_y), mods);
     }
 }
 

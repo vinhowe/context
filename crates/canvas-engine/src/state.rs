@@ -172,11 +172,13 @@ pub enum ToolState {
         start_world: Vec2,
         current_world: Vec2,
         additive: bool,
+        deep: bool,
         initial_selection: BTreeSet<NodeId>,
     },
     Lasso {
         polygon_world: Vec<Vec2>,
         additive: bool,
+        deep: bool,
         initial_selection: BTreeSet<NodeId>,
     },
     Dragging(DraggingState),

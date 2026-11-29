@@ -111,10 +111,10 @@ declare module "$canvas-wasm" {
     setSelectionConnectorCaps(startCap: string, endCap: string): void;
     cycleSelectionConnectorCaps(): void;
     prepareContextMenuAtJson(screenX: number, screenY: number, isApple: boolean): string;
-    pointerDownUnified(x: number, y: number, tsMs: number, pressure: number, shift: boolean, forcePan: boolean): void;
-    pointerMoveUnifiedBatch(packed: Float64Array, shift: boolean): void;
+    pointerDownUnified(x: number, y: number, tsMs: number, pressure: number, mods: number, forcePan: boolean): void;
+    pointerMoveUnifiedBatch(packed: Float64Array, mods: number): void;
     pointerUpUnified(x: number, y: number, tsMs: number, pressure: number): void;
-    pointerHoverUnified(screenX: number, screenY: number): void;
+    pointerHoverUnified(screenX: number, screenY: number, mods: number): void;
   }
 
   export default function init(): Promise<InitOutput>;

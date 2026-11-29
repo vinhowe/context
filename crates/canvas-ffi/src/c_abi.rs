@@ -902,11 +902,11 @@ pub extern "C" fn canvas_pointer_down_unified(
     y: f64,
     ts_ms: f64,
     pressure: f32,
-    shift: bool,
+    mods: u8,
     force_pan: bool,
 ) {
     with_handle(handle, |eng| {
-        eng.pointer_down_unified(make_sample(x, y, ts_ms, pressure), shift, force_pan);
+        eng.pointer_down_unified_mods(make_sample(x, y, ts_ms, pressure), mods, force_pan);
     });
 }
 
@@ -919,7 +919,7 @@ pub unsafe extern "C" fn canvas_pointer_move_unified_batch(
     handle: *mut CanvasHandle,
     packed_xy_ts_p: *const f64,
     len: usize,
-    shift: bool,
+    mods: u8,
 ) {
     if packed_xy_ts_p.is_null() || len < 4 {
         return;
@@ -934,7 +934,7 @@ pub unsafe extern "C" fn canvas_pointer_move_unified_batch(
             }
         }
         if !samples.is_empty() {
-            eng.pointer_move_unified(&samples, shift);
+            eng.pointer_move_unified_mods(&samples, mods);
         }
     });
 }
@@ -957,9 +957,10 @@ pub extern "C" fn canvas_pointer_hover_unified(
     handle: *mut CanvasHandle,
     screen_x: f64,
     screen_y: f64,
+    mods: u8,
 ) {
     with_handle(handle, |eng| {
-        eng.pointer_hover_unified(Vec2::new(screen_x, screen_y));
+        eng.pointer_hover_unified_mods(Vec2::new(screen_x, screen_y), mods);
     });
 }
 

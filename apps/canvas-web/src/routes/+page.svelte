@@ -22,6 +22,7 @@
   import type { SurfaceRenderer } from "#lib/gpu/types";
   import { DEFAULT_BOOT_SESSION, isActionAllowedInReadOnly, type ResolvedBootSession } from "#lib/guest";
   import type { ToolMode } from "#lib/input";
+  import { isApplePlatform } from "#lib/pointer-modifiers";
   import { saveUserPrefs } from "#lib/prefs-sync";
   import type { CanvasSyncTransport } from "#lib/sync";
   import {
@@ -237,7 +238,7 @@
   onMount(() => {
     if (!canvasEl) return;
     const el = canvasEl;
-    isApple = /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    isApple = isApplePlatform(navigator.userAgent);
     const abort = new AbortController();
     const input = attachInput(el);
     const loop = createCanvasRafLoop({

@@ -143,14 +143,14 @@ void canvas_pointer_down_unified(
     double y,
     double ts_ms,
     float pressure,
-    bool shift,
+    uint8_t mods,
     bool force_pan
 );
 void canvas_pointer_move_unified_batch(
     CanvasHandle *handle,
     const double *packed_xy_ts_p,
     size_t len,
-    bool shift
+    uint8_t mods
 );
 void canvas_pointer_up_unified(
     CanvasHandle *handle,
@@ -159,7 +159,12 @@ void canvas_pointer_up_unified(
     double ts_ms,
     float pressure
 );
-void canvas_pointer_hover_unified(CanvasHandle *handle, double screen_x, double screen_y);
+void canvas_pointer_hover_unified(
+    CanvasHandle *handle,
+    double screen_x,
+    double screen_y,
+    uint8_t mods
+);
 char *canvas_tool_prefs_json(CanvasHandle *handle);
 bool canvas_apply_tool_prefs_json(CanvasHandle *handle, const char *prefs_json);
 

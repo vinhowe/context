@@ -4,15 +4,17 @@ use crate::connector::{
     nearest_anchor_at, polyline_bounds, resolve_endpoint, route_between, route_connector,
 };
 pub(crate) use crate::geometry::{
-    descendants_of, effective_node_bounds, effective_node_rotation, hit_test_node,
-    node_local_to_world, node_world_aabb, polygon_intersects_node, rect_center, rotate_node_around,
-    rotate_vec, scale_ink_in_bounds, section_header_rect, selectable_unit_for, translate_node,
-    union_node_aabbs, world_to_node_local,
+    descendants_of, direct_group_parent, effective_node_bounds, effective_node_rotation,
+    hit_test_deep_node, hit_test_node, is_descendant_or_self, node_local_to_world, node_world_aabb,
+    polygon_intersects_node, rect_center, rotate_node_around, rotate_vec, scale_ink_in_bounds,
+    section_header_rect, selectable_unit_for, translate_node, union_node_aabbs,
+    world_to_node_local,
 };
 use crate::hierarchy::{
     apply_section_drop_reparenting, can_group_selection, can_ungroup_selection,
     finish_create_section,
 };
+use crate::keymap::{MOD_PRIMARY, MOD_SHIFT};
 use crate::selection_style::{
     ConnectorStyleView, InkStyleView, SectionStyleView, TextStyleView, selected_connector_style,
     selected_ink_style, selected_section_style, selected_text_style,
@@ -114,27 +116,38 @@ pub struct SelectionOverlayView {
 }
 
 /// Update hovered node & cursor hint when moving pointer in `Select`, `Text`, `Lasso`, `Section`, or `Connector` mode.
-pub fn update_hover(engine: &mut CanvasEngine, screen: Vec2) {
+pub fn update_hover(engine: &mut CanvasEngine, screen: Vec2, mods: u8) {
     if !screen.is_finite() || !matches!(engine.tool, ToolState::Idle) {
         return;
     }
     engine.hover_screen = Some(screen);
+    engine.hover_mods = mods;
     if engine.tool_mode == ToolMode::Select {
         let world = engine.camera.screen_to_world(screen);
-        engine.hovered_node = hit_test_node(
-            &engine.sync.view_doc,
-            &engine.sync.text,
-            world,
-            engine.camera.zoom,
-            engine.entered_group.as_ref(),
-        );
+        let deep = (mods & MOD_PRIMARY) != 0;
+        engine.hovered_node = if deep {
+            hit_test_deep_node(
+                &engine.sync.view_doc,
+                &engine.sync.text,
+                world,
+                engine.camera.zoom,
+            )
+        } else {
+            hit_test_node(
+                &engine.sync.view_doc,
+                &engine.sync.text,
+                world,
+                engine.camera.zoom,
+                engine.entered_group.as_ref(),
+            )
+        };
     } else {
         engine.hovered_node = None;
     }
 }
 
 /// Handle pointer down in `Select` (`V`), `Text` (`T`), `Lasso` (`L`), `Section` (`⇧S`), or `Connector` (`A`) mode.
-pub fn pointer_down(engine: &mut CanvasEngine, screen: Vec2, shift: bool) {
+pub fn pointer_down(engine: &mut CanvasEngine, screen: Vec2, mods: u8) {
     if !screen.is_finite() {
         return;
     }
@@ -142,6 +155,8 @@ pub fn pointer_down(engine: &mut CanvasEngine, screen: Vec2, shift: bool) {
         engine.end_editing();
     }
     let world = engine.camera.screen_to_world(screen);
+    let shift = (mods & MOD_SHIFT) != 0;
+    let deep = (mods & MOD_PRIMARY) != 0;
 
     match engine.tool_mode {
         ToolMode::Text => {
@@ -152,7 +167,7 @@ pub fn pointer_down(engine: &mut CanvasEngine, screen: Vec2, shift: bool) {
                 current_world: world,
             };
         }
-        ToolMode::Lasso => pointer_down_lasso(engine, world, shift),
+        ToolMode::Lasso => pointer_down_lasso(engine, world, shift, deep),
         ToolMode::Section => {
             engine.selection.clear();
             engine.entered_group = None;
@@ -162,12 +177,12 @@ pub fn pointer_down(engine: &mut CanvasEngine, screen: Vec2, shift: bool) {
             };
         }
         ToolMode::Connector => pointer_down_connector(engine, world),
-        ToolMode::Select => pointer_down_select(engine, screen, world, shift),
+        ToolMode::Select => pointer_down_select(engine, screen, world, mods),
         ToolMode::Ink | ToolMode::Eraser | ToolMode::Hand => {}
     }
 }
 
-fn pointer_down_lasso(engine: &mut CanvasEngine, world: Vec2, shift: bool) {
+fn pointer_down_lasso(engine: &mut CanvasEngine, world: Vec2, shift: bool, deep: bool) {
     let initial_selection = if shift {
         engine.selection.clone()
     } else {
@@ -177,6 +192,7 @@ fn pointer_down_lasso(engine: &mut CanvasEngine, world: Vec2, shift: bool) {
     engine.tool = ToolState::Lasso {
         polygon_world: vec![world],
         additive: shift,
+        deep,
         initial_selection,
     };
 }
@@ -202,47 +218,91 @@ fn pointer_down_connector(engine: &mut CanvasEngine, world: Vec2) {
     });
 }
 
-fn pointer_down_select(engine: &mut CanvasEngine, screen: Vec2, world: Vec2, shift: bool) {
-    // 1. Check single-connector endpoint handles first.
+fn try_begin_handle_gesture(engine: &mut CanvasEngine, screen: Vec2, world: Vec2) -> bool {
     if let Some((cid, handles)) = single_selected_connector_handles(engine) {
         let r2 = HANDLE_HIT_PX * HANDLE_HIT_PX;
         if (screen - handles.start).length_sq() <= r2 {
             begin_drag_connector_end(engine, &cid, true);
-            return;
+            return true;
         }
         if (screen - handles.end).length_sq() <= r2 {
             begin_drag_connector_end(engine, &cid, false);
-            return;
+            return true;
         }
     }
 
-    // 2. Check active selection handles (rotate + 4 corners + 4 draggable edges) before node hit-testing.
     if let Some((box_world, rot)) = selection_world_box(engine)
         && !is_single_connector_selected(engine)
     {
         if show_rotate_handle(engine) && hit_rotate_handle(engine.camera, box_world, rot, screen) {
             begin_rotate(engine, box_world, world);
-            return;
+            return true;
         }
         if let Some(handle) = hit_resize_handle(engine.camera, box_world, rot, screen) {
             begin_resize(engine, handle, box_world, rot, world);
-            return;
+            return true;
         }
     }
+    false
+}
 
-    // 3. Hit-test top-most selectable node (respecting Group drill-in).
-    if let Some(hit_id) = hit_test_node(
+fn toggle_selection_member(doc: &BoardDoc, selection: &mut BTreeSet<NodeId>, hit_id: &NodeId) {
+    if selection.remove(hit_id) {
+        return;
+    }
+    selection.retain(|existing| {
+        !is_descendant_or_self(doc, hit_id, existing)
+            && !is_descendant_or_self(doc, existing, hit_id)
+    });
+    selection.insert(hit_id.clone());
+}
+
+fn pointer_down_select(engine: &mut CanvasEngine, screen: Vec2, world: Vec2, mods: u8) {
+    let shift = (mods & MOD_SHIFT) != 0;
+    let deep = (mods & MOD_PRIMARY) != 0;
+
+    // 1. Check active selection/connector handles unless deep-selecting (`⌘`/`Ctrl`) through a group.
+    if !deep && try_begin_handle_gesture(engine, screen, world) {
+        return;
+    }
+
+    // 2. Hit-test top-most target: `deep` selects the deepest leaf directly; regular click
+    //    resolves via `entered_group` while keeping already-selected deep leaves draggable.
+    if let Some(leaf_id) = hit_test_deep_node(
         &engine.sync.view_doc,
         &engine.sync.text,
         world,
         engine.camera.zoom,
-        engine.entered_group.as_ref(),
     ) {
+        let hit_id = if deep || (!shift && engine.selection.contains(&leaf_id)) {
+            leaf_id
+        } else {
+            selectable_unit_for(
+                &engine.sync.view_doc,
+                &leaf_id,
+                engine.entered_group.as_ref(),
+            )
+        };
         if shift {
-            if !engine.selection.remove(&hit_id) {
-                engine.selection.insert(hit_id);
+            toggle_selection_member(&engine.sync.view_doc, &mut engine.selection, &hit_id);
+            if deep {
+                engine.entered_group = direct_group_parent(&engine.sync.view_doc, &hit_id);
             }
             return;
+        }
+        if deep {
+            engine.entered_group = direct_group_parent(&engine.sync.view_doc, &hit_id);
+        } else if let Some(ref entered) = engine.entered_group
+            && engine
+                .sync
+                .view_doc
+                .nodes
+                .get(&hit_id)
+                .and_then(|n| n.parent.as_ref())
+                != Some(entered)
+            && !engine.selection.contains(&hit_id)
+        {
+            engine.entered_group = None;
         }
         if !engine.selection.contains(&hit_id) {
             engine.selection.clear();
@@ -252,7 +312,7 @@ fn pointer_down_select(engine: &mut CanvasEngine, screen: Vec2, world: Vec2, shi
         return;
     }
 
-    // 4. Empty canvas click/drag -> exit group drill-in & start marquee selection.
+    // 3. Empty canvas click/drag -> exit group drill-in & start marquee selection.
     engine.entered_group = None;
     let initial_selection = if shift {
         engine.selection.clone()
@@ -264,16 +324,18 @@ fn pointer_down_select(engine: &mut CanvasEngine, screen: Vec2, world: Vec2, shi
         start_world: world,
         current_world: world,
         additive: shift,
+        deep,
         initial_selection,
     };
 }
 
 /// Handle pointer move for selection, lasso, transforms, section creation, and connectors.
-pub fn pointer_move(engine: &mut CanvasEngine, screen: Vec2, shift: bool) {
+pub fn pointer_move(engine: &mut CanvasEngine, screen: Vec2, mods: u8) {
     if !screen.is_finite() {
         return;
     }
     let world = engine.camera.screen_to_world(screen);
+    let shift = (mods & MOD_SHIFT) != 0;
     match &engine.tool {
         ToolState::Marquee { .. } => pointer_move_marquee(engine, world),
         ToolState::Lasso { .. } => pointer_move_lasso(engine, world),
@@ -315,7 +377,7 @@ pub fn pointer_move(engine: &mut CanvasEngine, screen: Vec2, shift: bool) {
         }
         ToolState::CreatingConnector(_) => pointer_move_creating_connector(engine, world),
         ToolState::DraggingConnectorEnd(_) => pointer_move_connector_end(engine, world),
-        _ => update_hover(engine, screen),
+        _ => update_hover(engine, screen, mods),
     }
 }
 
@@ -349,22 +411,27 @@ fn pointer_move_marquee(engine: &mut CanvasEngine, world: Vec2) {
     let ToolState::Marquee {
         start_world,
         additive,
+        deep,
         initial_selection,
         ..
     } = &engine.tool
     else {
         return;
     };
-    let (start, add, init) = (*start_world, *additive, initial_selection.clone());
+    let (start, add, is_deep, init) = (*start_world, *additive, *deep, initial_selection.clone());
     let rect = rect_from_points(start, world);
     let mut next_sel = if add { init.clone() } else { BTreeSet::new() };
     for node in engine.sync.view_doc.nodes.values() {
         if marquee_hits_node(&engine.sync.view_doc, &engine.sync.text, node, start, rect) {
-            let unit = selectable_unit_for(
-                &engine.sync.view_doc,
-                &node.id,
-                engine.entered_group.as_ref(),
-            );
+            let unit = if is_deep {
+                node.id.clone()
+            } else {
+                selectable_unit_for(
+                    &engine.sync.view_doc,
+                    &node.id,
+                    engine.entered_group.as_ref(),
+                )
+            };
             next_sel.insert(unit);
         }
     }
@@ -373,6 +440,7 @@ fn pointer_move_marquee(engine: &mut CanvasEngine, world: Vec2) {
         start_world: start,
         current_world: world,
         additive: add,
+        deep: is_deep,
         initial_selection: init,
     };
 }
@@ -380,10 +448,11 @@ fn pointer_move_marquee(engine: &mut CanvasEngine, world: Vec2) {
 fn pointer_move_lasso(engine: &mut CanvasEngine, world: Vec2) {
     let min_step = (4.0 / Camera::clamped_zoom(engine.camera.zoom)).max(0.5);
     let min_step_sq = min_step * min_step;
-    let (poly, add, init) = {
+    let (poly, add, is_deep, init) = {
         let ToolState::Lasso {
             polygon_world,
             additive,
+            deep,
             initial_selection,
         } = &mut engine.tool
         else {
@@ -395,17 +464,26 @@ fn pointer_move_lasso(engine: &mut CanvasEngine, world: Vec2) {
         {
             polygon_world.push(world);
         }
-        (polygon_world.clone(), *additive, initial_selection.clone())
+        (
+            polygon_world.clone(),
+            *additive,
+            *deep,
+            initial_selection.clone(),
+        )
     };
     let mut next_sel = if add { init } else { BTreeSet::new() };
     if poly.len() >= 3 {
         for node in engine.sync.view_doc.nodes.values() {
             if polygon_intersects_node(&engine.sync.view_doc, &engine.sync.text, node, &poly) {
-                let unit = selectable_unit_for(
-                    &engine.sync.view_doc,
-                    &node.id,
-                    engine.entered_group.as_ref(),
-                );
+                let unit = if is_deep {
+                    node.id.clone()
+                } else {
+                    selectable_unit_for(
+                        &engine.sync.view_doc,
+                        &node.id,
+                        engine.entered_group.as_ref(),
+                    )
+                };
                 next_sel.insert(unit);
             }
         }
@@ -707,6 +785,10 @@ fn commit_transform_from_originals(
         }
     }
 
+    if changed {
+        append_ancestor_group_updates(engine, originals, &mut transforms, &mut updated_nodes);
+    }
+
     restore_originals(&mut engine.sync.view_doc, originals);
     if !changed {
         return;
@@ -722,6 +804,50 @@ fn commit_transform_from_originals(
             updates: transforms,
             agent_turn: None,
         });
+    }
+}
+
+fn append_ancestor_group_updates(
+    engine: &CanvasEngine,
+    originals: &BTreeMap<NodeId, Node>,
+    transforms: &mut Vec<NodeTransform>,
+    updated_nodes: &mut Vec<Node>,
+) {
+    let mut visited = BTreeSet::new();
+    for id in originals.keys() {
+        let mut cursor = engine
+            .sync
+            .view_doc
+            .nodes
+            .get(id)
+            .and_then(|n| n.parent.as_ref());
+        while let Some(pid) = cursor {
+            if !visited.insert(pid) {
+                break;
+            }
+            let Some(parent) = engine.sync.view_doc.nodes.get(pid) else {
+                break;
+            };
+            if matches!(parent.kind, NodeKind::Group) && !originals.contains_key(pid) {
+                let next_bounds =
+                    effective_node_bounds(&engine.sync.view_doc, &engine.sync.text, parent);
+                let bounds_changed = (next_bounds.x - parent.bounds.x).abs() > 1e-4
+                    || (next_bounds.y - parent.bounds.y).abs() > 1e-4
+                    || (next_bounds.width - parent.bounds.width).abs() > 1e-4
+                    || (next_bounds.height - parent.bounds.height).abs() > 1e-4;
+                if bounds_changed {
+                    let mut updated = parent.clone();
+                    updated.bounds = next_bounds;
+                    transforms.push(NodeTransform {
+                        id: updated.id.clone(),
+                        bounds: updated.bounds,
+                        rotation_rad: updated.rotation_rad,
+                    });
+                    updated_nodes.push(updated);
+                }
+            }
+            cursor = parent.parent.as_ref();
+        }
     }
 }
 
@@ -1629,6 +1755,7 @@ fn resolve_hover_cursor(
     }
     if let Some(pos) = engine.hover_screen
         && engine.tool_mode == ToolMode::Select
+        && (engine.hover_mods & MOD_PRIMARY) == 0
     {
         if let Some(ch) = connector_handles {
             let r2 = HANDLE_HIT_PX * HANDLE_HIT_PX;

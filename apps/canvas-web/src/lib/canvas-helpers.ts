@@ -42,13 +42,13 @@ function buildPointerCallbacks(b: InputBindings) {
       const drawing = !ev.forcePan && !b.getSpacePanning() && mode === "ink";
       b.setDrawingInk(drawing);
       if (mode === "eraser") b.setHoverPos({ x: ev.x, y: ev.y });
-      b.getBridge()?.canvas.pointerDownUnified(ev.x, ev.y, ev.ts, ev.pressure, ev.shift, ev.forcePan);
+      b.getBridge()?.canvas.pointerDownUnified(ev.x, ev.y, ev.ts, ev.pressure, ev.mods, ev.forcePan);
       b.getSync()?.sendPresence(ev.x, ev.y, true, true);
       b.onOverlayChanged();
       b.markDirty();
     },
-    onPointerMoveBatch: (packed: Float64Array, shift: boolean) => {
-      b.getBridge()?.canvas.pointerMoveUnifiedBatch(packed, shift);
+    onPointerMoveBatch: (packed: Float64Array, mods: number) => {
+      b.getBridge()?.canvas.pointerMoveUnifiedBatch(packed, mods);
       updateMoveSideEffects(b, packed);
       b.onOverlayChanged();
       b.markDirty();
@@ -92,10 +92,10 @@ export function buildInputController(el: HTMLCanvasElement, b: InputBindings): C
         b.markDirty();
       }
     },
-    onHover: (x, y) => {
+    onHover: (x, y, mods) => {
       b.setHoverPos({ x, y });
       b.getSync()?.sendPresence(x, y, true);
-      b.getBridge()?.canvas.pointerHoverUnified(x, y);
+      b.getBridge()?.canvas.pointerHoverUnified(x, y, mods);
       b.onOverlayChanged();
       const mode = b.getToolMode();
       if (mode === "ink" || mode === "eraser") b.markDirty();

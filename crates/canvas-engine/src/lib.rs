@@ -63,6 +63,7 @@ pub struct CanvasEngine {
     pub(crate) entered_group: Option<NodeId>,
     pub(crate) hovered_node: Option<NodeId>,
     pub(crate) hover_screen: Option<Vec2>,
+    pub(crate) hover_mods: u8,
     pub prefs: ToolPreferences,
     pub undo: UndoStack,
     pub(crate) space_pan_active: bool,
@@ -102,6 +103,7 @@ impl CanvasEngine {
             entered_group: None,
             hovered_node: None,
             hover_screen: None,
+            hover_mods: 0,
             prefs: ToolPreferences::default(),
             undo: UndoStack::default(),
             space_pan_active: false,
@@ -200,17 +202,25 @@ impl CanvasEngine {
 
     /// Update pointer hover hit-test for selection handles & loose-text outlines.
     pub fn update_hover_screen(&mut self, screen: Vec2) {
-        select::update_hover(self, screen);
+        select::update_hover(self, screen, 0);
     }
 
     /// Pointer down in `Select` (`V`) or `Text` (`T`) mode with optional `Shift` modifier.
     pub fn select_pointer_down(&mut self, screen: Vec2, shift: bool) {
-        select::pointer_down(self, screen, shift);
+        let mods = if shift { MOD_SHIFT } else { 0 };
+        select::pointer_down(self, screen, mods);
+    }
+
+    /// Pointer down in `Select` / `Text` / `Lasso` / `Section` / `Connector` mode with full modifier bitmask
+    /// (`MOD_PRIMARY` = deep-select, `MOD_SHIFT` = additive/toggle, `MOD_ALT` = alternate).
+    pub fn select_pointer_down_mods(&mut self, screen: Vec2, mods: u8) {
+        select::pointer_down(self, screen, mods);
     }
 
     /// Pointer move in `Select` (`V`) or `Text` (`T`) mode with optional `Shift` modifier.
     pub fn select_pointer_move(&mut self, screen: Vec2, shift: bool) {
-        select::pointer_move(self, screen, shift);
+        let mods = if shift { MOD_SHIFT } else { 0 };
+        select::pointer_move(self, screen, mods);
     }
 
     /// Pointer up in `Select` (`V`) or `Text` (`T`) mode (commits drag/resize/rotate/text atomically).
@@ -289,6 +299,12 @@ impl CanvasEngine {
 
     /// Unified pointer down routing across all tools (`Hand`/`Space`/middle-pan, `Select`, `Text`, `Lasso`, `Section`, `Connector`, `Ink`, `Eraser`).
     pub fn pointer_down_unified(&mut self, sample: StylusSample, shift: bool, force_pan: bool) {
+        let mods = if shift { MOD_SHIFT } else { 0 };
+        self.pointer_down_unified_mods(sample, mods, force_pan);
+    }
+
+    /// Unified pointer down routing with full modifier bitmask (`MOD_PRIMARY`, `MOD_SHIFT`, `MOD_ALT`).
+    pub fn pointer_down_unified_mods(&mut self, sample: StylusSample, mods: u8, force_pan: bool) {
         if !sample.screen.is_finite() {
             return;
         }
@@ -306,7 +322,7 @@ impl CanvasEngine {
             | ToolMode::Text
             | ToolMode::Lasso
             | ToolMode::Section
-            | ToolMode::Connector => select::pointer_down(self, sample.screen, shift),
+            | ToolMode::Connector => select::pointer_down(self, sample.screen, mods),
             ToolMode::Ink | ToolMode::Eraser => self.handle_input(&InputEvent::PointerDown(sample)),
             ToolMode::Hand => {}
         }
@@ -314,6 +330,12 @@ impl CanvasEngine {
 
     /// Unified pointer move routing across all active tool states.
     pub fn pointer_move_unified(&mut self, samples: &[StylusSample], shift: bool) {
+        let mods = if shift { MOD_SHIFT } else { 0 };
+        self.pointer_move_unified_mods(samples, mods);
+    }
+
+    /// Unified pointer move routing with full modifier bitmask (`MOD_PRIMARY`, `MOD_SHIFT`, `MOD_ALT`).
+    pub fn pointer_move_unified_mods(&mut self, samples: &[StylusSample], mods: u8) {
         if samples.is_empty() {
             return;
         }
@@ -331,7 +353,7 @@ impl CanvasEngine {
             ToolState::Lasso { .. } => {
                 for s in samples {
                     if !s.is_predicted {
-                        select::pointer_move(self, s.screen, shift);
+                        select::pointer_move(self, s.screen, mods);
                     }
                 }
             }
@@ -344,14 +366,14 @@ impl CanvasEngine {
             | ToolState::CreatingConnector(_)
             | ToolState::DraggingConnectorEnd(_) => {
                 if let Some(last) = samples.last() {
-                    select::pointer_move(self, last.screen, shift);
+                    select::pointer_move(self, last.screen, mods);
                 }
             }
             ToolState::Idle
             | ToolState::EditingText { .. }
             | ToolState::InteractingWidget { .. } => {
                 if let Some(last) = samples.last() {
-                    select::update_hover(self, last.screen);
+                    select::update_hover(self, last.screen, mods);
                 }
             }
         }
@@ -385,7 +407,12 @@ impl CanvasEngine {
 
     /// Unified hover routing when no pointer button/touch is pressed.
     pub fn pointer_hover_unified(&mut self, screen: Vec2) {
-        select::update_hover(self, screen);
+        select::update_hover(self, screen, 0);
+    }
+
+    /// Unified hover routing with modifier bitmask (`MOD_PRIMARY` highlights deepest leaf inside Groups).
+    pub fn pointer_hover_unified_mods(&mut self, screen: Vec2, mods: u8) {
+        select::update_hover(self, screen, mods);
     }
 
     /// Borrow the active Focus-Swap editing geometry + text + preserved caret, if editing.
