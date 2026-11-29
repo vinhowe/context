@@ -6,6 +6,21 @@ export interface FontVoiceOption {
   label: string;
 }
 
+/** Canonical target x-height ratio matching Rust `canvas_layout::TARGET_X_HEIGHT` and CSS `font-size-adjust: 0.52`. */
+export const TARGET_X_HEIGHT = 0.52;
+
+const SANS_X_HEIGHT = 504 / 1000;
+const SANS_CAP_HEIGHT = 700 / 1000;
+
+/**
+ * Distance from the top of a single-line control of height `containerHeightPx` to the shared
+ * alphabetic baseline so the normalized `[baseline .. capHeight]` ink band sits optically dead-center.
+ */
+export function capCenteredBaselinePx(containerHeightPx: number, nominalFontPx: number): number {
+  const normalizedCapHeight = nominalFontPx * SANS_CAP_HEIGHT * (TARGET_X_HEIGHT / SANS_X_HEIGHT);
+  return (containerHeightPx + normalizedCapHeight) * 0.5;
+}
+
 /** Curated 5-voice typography selector order (most-used first). */
 export const FONT_VOICE_OPTIONS: readonly FontVoiceOption[] = [
   { id: "sans", label: "Sans" },

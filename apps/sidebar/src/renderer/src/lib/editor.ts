@@ -212,11 +212,13 @@ export interface EditorOptions {
   oneLine?: boolean;
 }
 
-/** What's typed: what you write in the prose font (DM Sans-matched Source Serif); a command or a filter, DM Sans. */
+/** What's typed: what you write in the prose font (Source Serif normalized to 0.52 x-height); a command or a filter, DM Sans. */
 const bodyFont = EditorView.theme({
-  ".cm-scroller": { fontFamily: "var(--font-prose)", fontSizeAdjust: "0.504" },
+  ".cm-scroller": { fontFamily: "var(--font-prose)", fontSizeAdjust: "0.52" },
 });
-const plainFont = EditorView.theme({ ".cm-scroller": { fontFamily: "var(--font-sans)" } });
+const plainFont = EditorView.theme({
+  ".cm-scroller": { fontFamily: "var(--font-sans)", fontSizeAdjust: "0.52" },
+});
 
 export function createEditor(parent: HTMLElement, opts: EditorOptions): EditorView {
   defineEx();

@@ -1,5 +1,6 @@
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
+import { TARGET_X_HEIGHT } from "#lib/selection-style";
 import type { CardStyle, TextFont } from "#lib/wasm/bridge";
 
 /** Tailwind font utility class matching each curated `TextFont` voice. */
@@ -39,7 +40,7 @@ function headingStyle(
   lineHeight: string,
   letterSpacing: string,
 ): Record<string, string> {
-  return { fontFamily, fontSize: `${px}px`, fontWeight: "600", letterSpacing, lineHeight, fontSizeAdjust: "none" };
+  return { fontFamily, fontSize: `${px}px`, fontWeight: "600", letterSpacing, lineHeight };
 }
 
 /** Zoom-scaled CodeMirror 6 theme matching `CardLayer.svelte` typography & pure achromatic tokens. */
@@ -54,6 +55,7 @@ export function buildLivePreviewTheme(zoom: number, style: CardStyle): Extension
       color: "var(--color-foreground)",
       fontFamily: cssFontForVoice(style.font),
       fontSize: `${base * zoom}px`,
+      fontSizeAdjust: String(TARGET_X_HEIGHT),
       lineHeight: "1.4",
       textAlign: style.align,
     },
@@ -62,7 +64,6 @@ export function buildLivePreviewTheme(zoom: number, style: CardStyle): Extension
     ".cm-content": {
       padding: `${padY}px ${padX}px`,
       caretColor: "var(--color-foreground)",
-      fontSizeAdjust: style.font === "serif" ? "0.504" : "none",
     },
     ".cm-line": { padding: "0" },
     ".cm-lp-h1": headingStyle(headFont, base * 1.5 * zoom, "1.4", "-0.025em"),
@@ -73,7 +74,6 @@ export function buildLivePreviewTheme(zoom: number, style: CardStyle): Extension
     ".cm-lp-code": {
       fontFamily: "var(--font-mono)",
       fontSize: "0.88em",
-      fontSizeAdjust: "none",
       backgroundColor: "var(--color-muted)",
       borderRadius: `${4 * zoom}px`,
       padding: `0 ${4 * zoom}px`,
@@ -81,7 +81,6 @@ export function buildLivePreviewTheme(zoom: number, style: CardStyle): Extension
     ".cm-lp-math-src": {
       fontFamily: "var(--font-mono)",
       fontSize: "0.88em",
-      fontSizeAdjust: "none",
       color: "var(--color-muted-foreground)",
     },
   });

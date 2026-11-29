@@ -1,14 +1,16 @@
 //! Exact OpenType glyph advance widths & baseline metrics for portable card layout.
 //!
 //! Tables are extracted from the bundled fonts (`Source Serif Pro`, `DM Sans`, `Allo Friendly`,
-//! `Comic Relief`, `IBM Plex Mono`) and matched to `@context/ui-theme`'s
-//! `@utility font-prose { font-size-adjust: 0.504; }`.
+//! `Comic Relief`, `IBM Plex Mono`) and perceptually normalized to `TARGET_X_HEIGHT = 0.52`,
+//! matching `@context/ui-theme`'s `font-size-adjust: 0.52` and iPad `CanvasFonts`.
 
 use crate::markdown::RunKind;
 use canvas_schema::TextFont;
 
-/// CSS `font-size-adjust: 0.504` scale factor for Source Serif Pro (`xHeight / UPM = 0.475`).
-const PROSE_SIZE_ADJUST: f64 = 0.504 / 0.475;
+/// Canonical target x-height ratio (`sxHeight / UPM`) normalizing all 5 typography voices
+/// across Rust `canvas-layout` (including direct-on-canvas GPU text), Web CSS
+/// (`font-size-adjust: 0.52`), and iPad (`CanvasFonts`).
+pub const TARGET_X_HEIGHT: f64 = 0.52;
 
 /// DM Sans Semibold uses `tracking-tight` (`-0.025em`) in `CardLayer.svelte`.
 const HEADING_TRACKING_EM: f64 = -0.025;
@@ -90,28 +92,77 @@ pub const fn resolve_run_voice(kind: RunKind, font: TextFont) -> TextFont {
     }
 }
 
-/// Exact OpenType `(ascent_em, descent_em, size_adjust)` extracted from the bundled `.ttf` fonts.
-const fn voice_vertical_metrics(voice: TextFont) -> (f64, f64, f64) {
+/// Exact OpenType `OS/2` `sxHeight / unitsPerEm` measured from each bundled `.ttf` font.
+#[must_use]
+pub const fn voice_x_height(font: TextFont) -> f64 {
+    match font {
+        // DM Sans Variable (UPM 1000: sxHeight = 504)
+        TextFont::Sans => 504.0 / 1000.0,
+        // Source Serif Pro (UPM 1000: sxHeight = 475)
+        TextFont::Serif => 475.0 / 1000.0,
+        // IBM Plex Mono (UPM 1000: sxHeight = 516)
+        TextFont::Mono => 516.0 / 1000.0,
+        // Comic Relief (UPM 2048: sxHeight = 1105)
+        TextFont::Sketch => 1105.0 / 2048.0,
+        // Allo Friendly (UPM 2048: sxHeight = 1118)
+        TextFont::Rounded => 1118.0 / 2048.0,
+    }
+}
+
+/// Exact OpenType `OS/2` `sCapHeight / unitsPerEm` measured from each bundled `.ttf` font.
+#[must_use]
+pub const fn voice_cap_height(font: TextFont) -> f64 {
+    match font {
+        // DM Sans Variable (UPM 1000: sCapHeight = 700)
+        TextFont::Sans => 700.0 / 1000.0,
+        // Source Serif Pro (UPM 1000: sCapHeight = 670)
+        TextFont::Serif => 670.0 / 1000.0,
+        // IBM Plex Mono (UPM 1000: sCapHeight = 698)
+        TextFont::Mono => 698.0 / 1000.0,
+        // Comic Relief (UPM 2048: sCapHeight = 1554)
+        TextFont::Sketch => 1554.0 / 2048.0,
+        // Allo Friendly (UPM 2048: sCapHeight = 1490)
+        TextFont::Rounded => 1490.0 / 2048.0,
+    }
+}
+
+/// Perceptual font-size scale factor (`TARGET_X_HEIGHT / voice_x_height(font)`) matching CSS
+/// `font-size-adjust: 0.52` so every voice renders with identical visual x-height.
+#[must_use]
+pub const fn voice_scale(font: TextFont) -> f64 {
+    TARGET_X_HEIGHT / voice_x_height(font)
+}
+
+/// Effective optical font size in pixels for `font` at a nominal `nominal_px` size.
+#[must_use]
+pub const fn optical_font_size(font: TextFont, nominal_px: f64) -> f64 {
+    nominal_px * voice_scale(font)
+}
+
+/// Exact OpenType `hhea` `(ascent_em, descent_em)` extracted from the bundled `.ttf` fonts.
+#[must_use]
+pub const fn voice_vertical_metrics(voice: TextFont) -> (f64, f64) {
     match voice {
-        // Source Serif Pro (UPM 1000: hhea asc=918, desc=-335, xHeight=475 -> font-size-adjust: 0.504)
-        TextFont::Serif => (0.918, 0.335, PROSE_SIZE_ADJUST),
+        // Source Serif Pro (UPM 1000: hhea asc=918, desc=-335)
+        TextFont::Serif => (0.918, 0.335),
         // DM Sans Variable (UPM 1000: hhea asc=992, desc=-310)
-        TextFont::Sans => (0.992, 0.310, 1.0),
+        TextFont::Sans => (0.992, 0.310),
         // IBM Plex Mono (UPM 1000: hhea asc=1025, desc=-275)
-        TextFont::Mono => (1.025, 0.275, 1.0),
+        TextFont::Mono => (1.025, 0.275),
         // Comic Relief (UPM 2048: hhea asc=2160, desc=-697)
-        TextFont::Sketch => (2160.0 / 2048.0, 697.0 / 2048.0, 1.0),
+        TextFont::Sketch => (2160.0 / 2048.0, 697.0 / 2048.0),
         // Allo Friendly (UPM 2048: hhea asc=1984, desc=-494)
-        TextFont::Rounded => (1984.0 / 2048.0, 494.0 / 2048.0, 1.0),
+        TextFont::Rounded => (1984.0 / 2048.0, 494.0 / 2048.0),
     }
 }
 
 /// Distance from the CSS `top` of a `leading-none` (`line-height: 1`) span to its typographic
-/// baseline, honoring the resolved `TextFont` voice for `kind`.
+/// baseline, honoring the resolved `TextFont` voice and perceptual `TARGET_X_HEIGHT` scaling.
 #[must_use]
 pub fn baseline_from_top_for_font(kind: RunKind, font: TextFont, font_size: f64) -> f64 {
-    let (asc, desc, adjust) = voice_vertical_metrics(resolve_run_voice(kind, font));
-    let effective = font_size * adjust;
+    let voice = resolve_run_voice(kind, font);
+    let (asc, desc) = voice_vertical_metrics(voice);
+    let effective = optical_font_size(voice, font_size);
     0.5 * font_size + 0.5 * (asc - desc) * effective
 }
 
@@ -162,29 +213,29 @@ pub fn measure_text_styled(text: &str, spec: FontSpec) -> f64 {
         RunKind::Math => measure_serif(text, font_size, false, italic),
         RunKind::Heading => match font {
             TextFont::Mono => measure_mono(text, font_size),
-            TextFont::Rounded => measure_table(text, &ALLO_REG, font_size, (1.04, -0.01)),
-            TextFont::Sketch => measure_table(text, &COMIC_REG, font_size, (1.07, 0.0)),
+            TextFont::Rounded => measure_table(text, TextFont::Rounded, font_size, (1.04, -0.01)),
+            TextFont::Sketch => measure_table(text, TextFont::Sketch, font_size, (1.07, 0.0)),
             TextFont::Serif | TextFont::Sans => {
-                measure_table(text, &DM_SANS_REG, font_size, (1.04, HEADING_TRACKING_EM))
+                measure_table(text, TextFont::Sans, font_size, (1.04, HEADING_TRACKING_EM))
             }
         },
         RunKind::Prose => match font {
             TextFont::Serif => measure_serif(text, font_size, bold, italic),
             TextFont::Sans => measure_table(
                 text,
-                &DM_SANS_REG,
+                TextFont::Sans,
                 font_size,
                 (if bold { 1.04 } else { 1.0 }, 0.0),
             ),
             TextFont::Rounded => measure_table(
                 text,
-                &ALLO_REG,
+                TextFont::Rounded,
                 font_size,
                 (if bold { 1.04 } else { 1.0 }, 0.0),
             ),
             TextFont::Sketch => measure_table(
                 text,
-                &COMIC_REG,
+                TextFont::Sketch,
                 font_size,
                 (if bold { 1.07 } else { 1.0 }, 0.0),
             ),
@@ -196,16 +247,21 @@ pub fn measure_text_styled(text: &str, spec: FontSpec) -> f64 {
 fn measure_mono(text: &str, font_size: f64) -> f64 {
     // IBM Plex Mono has an exact 600/1000 UPM advance width across regular, italic, and semibold.
     let count = f64::from(u32::try_from(text.chars().count()).unwrap_or(u32::MAX));
-    count * font_size * 0.60
+    count * optical_font_size(TextFont::Mono, font_size) * 0.60
 }
 
 fn measure_serif(text: &str, font_size: f64, bold: bool, italic: bool) -> f64 {
-    let effective = font_size * PROSE_SIZE_ADJUST;
+    let effective = optical_font_size(TextFont::Serif, font_size);
     let table = serif_table(bold, italic);
     text.chars().map(|ch| table_char_em(ch, table)).sum::<f64>() * effective
 }
 
-fn measure_table(text: &str, table: &[u16; 95], font_size: f64, adjust: (f64, f64)) -> f64 {
+fn measure_table(text: &str, voice: TextFont, font_size: f64, adjust: (f64, f64)) -> f64 {
+    let table = match voice {
+        TextFont::Rounded => &ALLO_REG,
+        TextFont::Sketch => &COMIC_REG,
+        TextFont::Sans | TextFont::Serif | TextFont::Mono => &DM_SANS_REG,
+    };
     let (scale, tracking_em) = adjust;
     let mut sum = 0.0_f64;
     let mut n = 0_u32;
@@ -213,8 +269,9 @@ fn measure_table(text: &str, table: &[u16; 95], font_size: f64, adjust: (f64, f6
         sum += table_char_em(ch, table);
         n = n.saturating_add(1);
     }
-    let tracking = f64::from(n.saturating_sub(1)) * tracking_em;
-    (sum * scale + tracking).max(0.0) * font_size
+    let advances = sum * scale * optical_font_size(voice, font_size);
+    let tracking = f64::from(n.saturating_sub(1)) * tracking_em * font_size;
+    (advances + tracking).max(0.0)
 }
 
 /// Small right-side italic overhang correction (TeX italic correction) for slanted math glyphs.
@@ -231,7 +288,7 @@ pub fn math_italic_correction(text: &str, font_size: f64, italic: bool) -> f64 {
         'm' | 'n' | 'a' | 'b' | 'd' | 'g' | 'h' | 'k' | 'o' | 'p' | 'q' | 'u' => 0.06,
         _ => 0.04,
     };
-    em * font_size * PROSE_SIZE_ADJUST
+    em * optical_font_size(TextFont::Serif, font_size)
 }
 
 fn serif_table(bold: bool, italic: bool) -> &'static [u16; 95] {

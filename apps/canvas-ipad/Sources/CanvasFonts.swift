@@ -46,7 +46,7 @@ enum CanvasFonts {
 
   private static func adjustedSize(voice: String, size: CGFloat) -> CGFloat {
     let clamped = max(1.0, size)
-    return voice == "serif" ? clamped * CGFloat(CanvasCardMetrics.proseSizeAdjust) : clamped
+    return CGFloat(CanvasCardMetrics.opticalFontSize(voice: voice, nominalSize: Double(clamped)))
   }
 
   static func uiFont(voice: String, size: CGFloat, bold: Bool = false, italic: Bool = false) -> UIFont {
@@ -76,26 +76,32 @@ enum CanvasFonts {
   }
 }
 
-/// Renders a font-voice label pinned onto a canonical DM Sans 36pt baseline strut so
-/// adjacent font choices (`Sans`, `Serif`, `Mono`, `Comic`, `Rounded`) share one crisp
-/// alphabetic baseline while all button backgrounds stay aligned at 36pt.
+/// Renders a font-voice label pinned onto a shared, optically cap-centered baseline inside
+/// `barHeight` so adjacent font choices (`Sans`, `Serif`, `Mono`, `Comic`, `Rounded`) share
+/// one crisp alphabetic baseline while their normalized `[baseline .. capHeight]` band sits
+/// optically dead-center vertically.
 struct BaselineAlignedVoiceLabel: View {
   let voice: String
   let label: String
   var size: CGFloat = 15
   var barHeight: CGFloat = 36
 
+  private var targetBaselineFromTop: CGFloat {
+    let normalizedCapHeight = CGFloat(CanvasCardMetrics.canonicalCapHeight(fontSize: Double(size)))
+    return (barHeight + normalizedCapHeight) * 0.5
+  }
+
   var body: some View {
+    let targetBaseline = targetBaselineFromTop
     ZStack(alignment: Alignment(horizontal: .center, vertical: .firstTextBaseline)) {
-      Text("A")
-        .font(CanvasFonts.swiftUIFont(voice: "sans", size: size))
-        .fixedSize()
-        .hidden()
+      Color.clear
         .frame(width: 0, height: barHeight)
+        .alignmentGuide(.firstTextBaseline) { _ in targetBaseline }
         .accessibilityHidden(true)
       Text(label)
         .font(CanvasFonts.swiftUIFont(voice: voice, size: size))
     }
+    .frame(height: barHeight)
   }
 }
 
@@ -106,7 +112,8 @@ enum CanvasCardMetrics {
   static let cardPadY: Double = 14.0
   static let loosePadX: Double = 2.0
   static let loosePadY: Double = 0.0
-  static let proseSizeAdjust: Double = 0.504 / 0.475
+  /// Canonical target x-height ratio matching Rust `canvas_layout::TARGET_X_HEIGHT` and CSS `font-size-adjust: 0.52`.
+  static let targetXHeight: Double = 0.52
   static let proseLineHeightEm: Double = 1.4
   static let proseHalfLeadEm: Double = (proseLineHeightEm - 1.0) * 0.5
 
@@ -126,6 +133,43 @@ enum CanvasCardMetrics {
     return min(128.0, max(10.0, raw))
   }
 
+  /// Exact OpenType `OS/2` `sxHeight / UPM` matching Rust `canvas_layout::voice_x_height`.
+  static func voiceXHeight(voice: String) -> Double {
+    switch voice {
+    case "sans": 504.0 / 1000.0
+    case "mono": 516.0 / 1000.0
+    case "sketch": 1105.0 / 2048.0
+    case "rounded": 1118.0 / 2048.0
+    default: 475.0 / 1000.0
+    }
+  }
+
+  /// Exact OpenType `OS/2` `sCapHeight / UPM` matching Rust `canvas_layout::voice_cap_height`.
+  static func voiceCapHeight(voice: String) -> Double {
+    switch voice {
+    case "sans": 700.0 / 1000.0
+    case "mono": 698.0 / 1000.0
+    case "sketch": 1554.0 / 2048.0
+    case "rounded": 1490.0 / 2048.0
+    default: 670.0 / 1000.0
+    }
+  }
+
+  /// Perceptual font-size scale factor (`targetXHeight / voiceXHeight(voice)`).
+  static func voiceScale(voice: String) -> Double {
+    targetXHeight / voiceXHeight(voice: voice)
+  }
+
+  /// Effective optical font size matching Rust `canvas_layout::optical_font_size`.
+  static func opticalFontSize(voice: String, nominalSize: Double) -> Double {
+    nominalSize * voiceScale(voice: voice)
+  }
+
+  /// Normalized DM Sans cap height at `targetXHeight = 0.52` for optical cap-centering in bar controls.
+  static func canonicalCapHeight(fontSize: Double) -> Double {
+    opticalFontSize(voice: "sans", nominalSize: fontSize) * voiceCapHeight(voice: "sans")
+  }
+
   /// Resolved font voice matching Rust `canvas_layout::metrics::resolve_run_voice`.
   static func resolveRunVoice(kind: String, voice: String) -> String {
     switch kind {
@@ -137,17 +181,17 @@ enum CanvasCardMetrics {
   }
 
   /// Distance from the top of a Rust `LayoutRun` (CSS `leading-none` box) to its typographic baseline,
-  /// honoring the exact OpenType vertical metrics of the resolved font voice.
+  /// honoring the exact OpenType vertical metrics and `targetXHeight = 0.52` scaling of the resolved voice.
   static func baselineFromTop(kind: String, voice: String, fontSize: Double) -> Double {
     let resolved = resolveRunVoice(kind: kind, voice: voice)
-    let (asc, desc, adjust): (Double, Double, Double) = switch resolved {
-    case "sans": (0.992, 0.310, 1.0)
-    case "mono": (1.025, 0.275, 1.0)
-    case "sketch": (2160.0 / 2048.0, 697.0 / 2048.0, 1.0)
-    case "rounded": (1984.0 / 2048.0, 494.0 / 2048.0, 1.0)
-    default: (0.918, 0.335, proseSizeAdjust)
+    let (asc, desc): (Double, Double) = switch resolved {
+    case "sans": (0.992, 0.310)
+    case "mono": (1.025, 0.275)
+    case "sketch": (2160.0 / 2048.0, 697.0 / 2048.0)
+    case "rounded": (1984.0 / 2048.0, 494.0 / 2048.0)
+    default: (0.918, 0.335)
     }
-    let effective = fontSize * adjust
+    let effective = opticalFontSize(voice: resolved, nominalSize: fontSize)
     return 0.5 * fontSize + 0.5 * (asc - desc) * effective
   }
 

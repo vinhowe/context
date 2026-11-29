@@ -1,6 +1,29 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { connectorCapPreset, FONT_VOICE_OPTIONS, formatMixedNumber, sameOklchSwatch } from "./selection-style.ts";
+import {
+  capCenteredBaselinePx,
+  connectorCapPreset,
+  FONT_VOICE_OPTIONS,
+  formatMixedNumber,
+  sameOklchSwatch,
+  TARGET_X_HEIGHT,
+} from "./selection-style.ts";
+
+void test("TARGET_X_HEIGHT and capCenteredBaselinePx optically center normalized caps", () => {
+  assert.equal(TARGET_X_HEIGHT, 0.52);
+
+  // Web 28px pill at 12px nominal font: normalized cap height = 12 * 0.7 * (0.52 / 0.504) ≈ 8.667px.
+  const webCap = 12 * 0.7 * (0.52 / 0.504);
+  const webBase = capCenteredBaselinePx(28, 12);
+  assert.ok(Math.abs(webBase - 18.333333) < 1e-4);
+  assert.ok(Math.abs(webBase - webCap - (28 - webBase)) < 1e-12);
+
+  // iPad 36pt pill at 15pt nominal font: symmetric margins above caps and below baseline.
+  const ipadCap = 15 * 0.7 * (0.52 / 0.504);
+  const ipadBase = capCenteredBaselinePx(36, 15);
+  assert.ok(Math.abs(ipadBase - 23.416667) < 1e-4);
+  assert.ok(Math.abs(ipadBase - ipadCap - (36 - ipadBase)) < 1e-12);
+});
 
 void test("FONT_VOICE_OPTIONS uses frequency order with Rounded label", () => {
   assert.deepEqual(FONT_VOICE_OPTIONS, [

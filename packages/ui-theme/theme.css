@@ -83,18 +83,31 @@
   --radius-xl: var(--radius-popover);
 }
 
-/* Serif prose x-height matched to DM Sans Variable's measured ex-height (0.504) so prose & sans read as one size. */
+/* Perceptually normalize all 5 typography voices to a canonical 0.52 x-height
+ * (matching Rust `canvas_layout::TARGET_X_HEIGHT` and iPad `CanvasFonts`). */
+@utility font-sans {
+  font-family: var(--font-sans);
+  font-size-adjust: 0.52;
+}
+
 @utility font-prose {
   font-family: var(--font-prose);
-  font-size-adjust: 0.504;
+  font-size-adjust: 0.52;
+}
+
+@utility font-mono {
+  font-family: var(--font-mono);
+  font-size-adjust: 0.52;
 }
 
 @utility font-rounded {
   font-family: var(--font-rounded);
+  font-size-adjust: 0.52;
 }
 
 @utility font-sketch {
   font-family: var(--font-sketch);
+  font-size-adjust: 0.52;
 }
 
 .copy-draft {

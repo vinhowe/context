@@ -19,8 +19,10 @@
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import Separator from "#lib/components/ui/separator/Separator.svelte";
   import { fontClassForVoice } from "#lib/live-preview-theme";
-  import { FONT_VOICE_OPTIONS, formatMixedNumber, sameOklchSwatch } from "#lib/selection-style";
+  import { capCenteredBaselinePx, FONT_VOICE_OPTIONS, formatMixedNumber, sameOklchSwatch } from "#lib/selection-style";
   import type { ConnectorStyleView, InkStyleView, SectionStyleView, TextStyleView } from "#lib/wasm/bridge";
+
+  const VOICE_PILL_BASELINE_PX = capCenteredBaselinePx(28, 12);
 
   interface Props {
     hasSelection: boolean;
@@ -60,7 +62,8 @@
           class="px-2 text-xs font-sans"
           onclick={() => p.styleActions.setFont(f.id)}
         >
-          <span class="block h-7 leading-7 font-sans">
+          <span class="inline-flex h-7 items-baseline">
+            <span aria-hidden="true" class="w-0 shrink-0" style:height="{VOICE_PILL_BASELINE_PX}px"></span>
             <span class="leading-none {fontClassForVoice(f.id)}">{f.label}</span>
           </span>
         </Button>
