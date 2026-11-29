@@ -61,19 +61,42 @@ function safePercentDecode(raw: string): string {
   }
 }
 
+const BLOCKED_SVG_TOKENS = [
+  "<script",
+  "<foreignobject",
+  "<iframe",
+  "<object",
+  "<embed",
+  "<use",
+  "<set",
+  "<animate",
+  "&#",
+  "javascript:",
+  "vbscript:",
+  "data:text/html",
+  "text/html",
+];
+
 function isSafeSvgFragment(lower: string): boolean {
-  return (
-    !lower.includes("<script") &&
-    !lower.includes("<foreignobject") &&
-    !lower.includes("<iframe") &&
-    !lower.includes("<object") &&
-    !lower.includes("<embed") &&
-    !lower.includes("javascript:") &&
-    !lower.includes("vbscript:") &&
-    !lower.includes("data:text/html") &&
-    !lower.includes("text/html") &&
-    !EVENT_HANDLER_ATTR_RE.test(lower)
-  );
+  return !BLOCKED_SVG_TOKENS.some((token) => lower.includes(token)) && !EVENT_HANDLER_ATTR_RE.test(lower);
+}
+
+function isSafeInlineSvgHeader(headerLower: string): boolean {
+  const parts = headerLower.split(";").map((part) => part.trim());
+  if (parts[0] !== "data:image/svg+xml") return false;
+  return parts.slice(1).every((param) => !param.includes("base64") && (param === "charset=utf-8" || param === "utf8"));
+}
+
+function hasSafeSvgPayload(payload: string): boolean {
+  if (!isSafeSvgFragment(payload.toLowerCase())) return false;
+  let cur = payload;
+  for (let pass = 0; pass < 3; pass += 1) {
+    const next = safePercentDecode(cur);
+    if (next === cur) break;
+    if (!isSafeSvgFragment(next.toLowerCase())) return false;
+    cur = next;
+  }
+  return true;
 }
 
 /** Validate that a widget snapshot data URL is a safe, bounded PNG/JPEG/WEBP or non-script inline SVG payload. */
@@ -90,15 +113,7 @@ export function isSafeImageDataUrl(url: string): boolean {
   if (SAFE_RASTER_HEADERS.has(headerLower)) {
     return /^[A-Za-z0-9+/=]+$/.test(payload);
   }
-  const isInlineSvg =
-    headerLower === "data:image/svg+xml" ||
-    (headerLower.startsWith("data:image/svg+xml;") && !headerLower.includes(";base64"));
-  if (!isInlineSvg) {
-    return false;
-  }
-  const rawLower = payload.toLowerCase();
-  const decodedLower = safePercentDecode(payload).toLowerCase();
-  return isSafeSvgFragment(rawLower) && isSafeSvgFragment(decodedLower);
+  return isSafeInlineSvgHeader(headerLower) && hasSafeSvgPayload(payload);
 }
 
 function parseStateObjectJson(value: unknown): string | null {

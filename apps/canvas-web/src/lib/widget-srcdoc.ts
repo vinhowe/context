@@ -90,17 +90,26 @@ export function formatWidgetStatePreview(stateJson: string): string {
   return pairs.join(", ").slice(0, 80);
 }
 
+function escapeSvgText(raw: string): string {
+  return raw
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;");
+}
+
 /** Synthesize a deterministic, script-free SVG data-URL snapshot when a widget deactivates. */
 export function synthesizeWidgetSnapshotDataUrl(opts: {
   title: string;
   summary?: string | null | undefined;
   stateJson: string;
 }): string {
-  const safeTitle = escapeHtml(nonEmptyOr(opts.title, "Widget").slice(0, 42));
+  const safeTitle = escapeSvgText(nonEmptyOr(opts.title, "Widget").slice(0, 42));
   const summaryTrimmed = opts.summary?.trim() ?? "";
   const preview = formatWidgetStatePreview(opts.stateJson);
   const subtitleRaw = summaryTrimmed.length > 0 ? summaryTrimmed : preview.length > 0 ? preview : "Interactive widget";
-  const safeSub = escapeHtml(subtitleRaw.slice(0, 56));
+  const safeSub = escapeSvgText(subtitleRaw.slice(0, 56));
   const svg =
     '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" viewBox="0 0 320 200">' +
     '<rect x="1" y="1" width="318" height="198" rx="12" fill="#fafafa" stroke="#e4e4e7"/>' +

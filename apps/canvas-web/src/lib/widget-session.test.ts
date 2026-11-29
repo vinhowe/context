@@ -47,6 +47,10 @@ void describe("isSafeImageDataUrl", () => {
     assert.equal(isSafeImageDataUrl("data:image/webp;base64,UklGRh4AAABXRUJQ"), true);
     assert.equal(isSafeImageDataUrl("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>"), true);
     assert.equal(isSafeImageDataUrl("data:image/svg+xml;charset=utf-8,%3Csvg%20version%3D%221.1%22/%3E"), true);
+    assert.equal(
+      isSafeImageDataUrl("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22/%3E"),
+      true,
+    );
 
     assert.equal(isSafeImageDataUrl(""), false);
     assert.equal(isSafeImageDataUrl("javascript:alert(1)"), false);
@@ -57,7 +61,14 @@ void describe("isSafeImageDataUrl", () => {
       isSafeImageDataUrl("data:image/svg+xml;base64,PHN2Zz48c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQ+PC9zdmc+"),
       false,
     );
+    assert.equal(
+      isSafeImageDataUrl("data:image/svg+xml;charset=utf-8; base64,PHN2Zz48c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQ+PC9zdmc+"),
+      false,
+    );
+    assert.equal(isSafeImageDataUrl("data:image/svg+xml; base64,PHN2Zz4="), false);
+    assert.equal(isSafeImageDataUrl("data:image/svg+xml;charset=utf-8;base64 ,PHN2Zz4="), false);
     assert.equal(isSafeImageDataUrl("data:image/svg+xml,%3Cscript%3Ealert(1)%3C/script%3E"), false);
+    assert.equal(isSafeImageDataUrl("data:image/svg+xml,%253Cscript%253Ealert(1)%253C/script%253E"), false);
     assert.equal(isSafeImageDataUrl("data:image/svg+xml,<svg onload=alert(1)/>"), false);
     assert.equal(isSafeImageDataUrl("data:image/svg+xml;charset=utf-8,%3Csvg%20onClick%20%3D%20alert(1)%3E"), false);
     assert.equal(
@@ -65,6 +76,21 @@ void describe("isSafeImageDataUrl", () => {
       false,
     );
     assert.equal(isSafeImageDataUrl("data:image/svg+xml,<svg><a href='JAVASCRIPT:alert(1)'/></svg>"), false);
+    assert.equal(isSafeImageDataUrl("data:image/svg+xml,<svg><a href='&#x6a;avascript:alert(1)'/></svg>"), false);
+    assert.equal(
+      isSafeImageDataUrl("data:image/svg+xml,<svg><use href='data:image/svg+xml;base64,PHN2Zz4='/></svg>"),
+      false,
+    );
+    assert.equal(
+      isSafeImageDataUrl("data:image/svg+xml,<svg><rect><set attributeName='onmouseover' to='alert(1)'/></rect></svg>"),
+      false,
+    );
+    assert.equal(
+      isSafeImageDataUrl(
+        "data:image/svg+xml,<svg><rect><animate attributeName='href' to='javascript:alert(1)'/></rect></svg>",
+      ),
+      false,
+    );
     assert.equal(isSafeImageDataUrl(`data:image/png;base64,${"A".repeat(512 * 1024 + 1)}`), false);
   });
 });
@@ -144,8 +170,8 @@ void describe("buildWidgetSrcdoc & synthesizeWidgetSnapshotDataUrl", () => {
     assert.equal(formatWidgetStatePreview('{"a":1,"b":"hi","c":true,"d":4}'), "a=1, b=hi, c=true");
     assert.equal(formatWidgetStatePreview("{bad"), "");
     const url = synthesizeWidgetSnapshotDataUrl({
-      title: "Poll <1>",
-      summary: null,
+      title: "Alice's Poll <1>",
+      summary: "Bob's summary",
       stateJson: '{"votes":4}',
     });
     assert.equal(isSafeImageDataUrl(url), true);

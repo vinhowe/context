@@ -106,11 +106,23 @@ fn is_safe_svg_fragment(lower: &str) -> bool {
         && !lower.contains("<iframe")
         && !lower.contains("<object")
         && !lower.contains("<embed")
+        && !lower.contains("<use")
+        && !lower.contains("<set")
+        && !lower.contains("<animate")
+        && !lower.contains("&#")
         && !lower.contains("javascript:")
         && !lower.contains("vbscript:")
         && !lower.contains("data:text/html")
         && !lower.contains("text/html")
         && !has_event_handler_attr(lower)
+}
+
+fn is_safe_inline_svg_header(header_lower: &str) -> bool {
+    let mut parts = header_lower
+        .split(';')
+        .map(|part| part.trim_matches(|c: char| c.is_ascii_whitespace()));
+    parts.next() == Some("data:image/svg+xml")
+        && parts.all(|param| !param.contains("base64") && matches!(param, "charset=utf-8" | "utf8"))
 }
 
 /// Validate that a widget snapshot data URL is a safe, bounded PNG/JPEG/WEBP or non-script inline SVG payload.
@@ -135,14 +147,24 @@ pub fn is_safe_widget_snapshot_url(url: &str) -> bool {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='));
     }
-    let is_inline_svg = header_lower == "data:image/svg+xml"
-        || (header_lower.starts_with("data:image/svg+xml;") && !header_lower.contains(";base64"));
-    if !is_inline_svg {
+    if !is_safe_inline_svg_header(&header_lower) {
         return false;
     }
-    let raw_lower = payload.to_ascii_lowercase();
-    let decoded_lower = percent_decode_lossy(payload).to_ascii_lowercase();
-    is_safe_svg_fragment(&raw_lower) && is_safe_svg_fragment(&decoded_lower)
+    if !is_safe_svg_fragment(&payload.to_ascii_lowercase()) {
+        return false;
+    }
+    let mut cur = payload.to_owned();
+    for _ in 0..3 {
+        let next = percent_decode_lossy(&cur);
+        if next == cur {
+            break;
+        }
+        if !is_safe_svg_fragment(&next.to_ascii_lowercase()) {
+            return false;
+        }
+        cur = next;
+    }
+    true
 }
 
 /// Vector ink stroke stored with origin + timing deltas (plus optional OCR metadata).
@@ -505,6 +527,7 @@ mod tests {
             "data:image/webp;base64,UklGRh4AAABXRUJQ",
             "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>",
             "data:image/svg+xml;charset=utf-8,%3Csvg%20version%3D%221.1%22/%3E",
+            "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22/%3E",
         ];
         for url in safe_urls {
             assert!(is_safe_widget_snapshot_url(url), "expected safe: {url}");
@@ -516,11 +539,19 @@ mod tests {
             "data:text/html,<p>hi</p>",
             "data:image/svg+xml,<svg><script>alert(1)</script></svg>",
             "data:image/svg+xml;base64,PHN2Zz48c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQ+PC9zdmc+",
+            "data:image/svg+xml;charset=utf-8; base64,PHN2Zz48c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQ+PC9zdmc+",
+            "data:image/svg+xml; base64,PHN2Zz4=",
+            "data:image/svg+xml;charset=utf-8;base64 ,PHN2Zz4=",
             "data:image/svg+xml,%3Cscript%3Ealert(1)%3C/script%3E",
+            "data:image/svg+xml,%253Cscript%253Ealert(1)%253C/script%253E",
             "data:image/svg+xml,<svg onload=alert(1)/>",
             "data:image/svg+xml;charset=utf-8,%3Csvg%20onClick%20%3D%20alert(1)%3E",
             "data:image/svg+xml,<svg><foreignObject><body>hi</body></foreignObject></svg>",
             "data:image/svg+xml,<svg><a href='JAVASCRIPT:alert(1)'/></svg>",
+            "data:image/svg+xml,<svg><a href='&#x6a;avascript:alert(1)'/></svg>",
+            "data:image/svg+xml,<svg><use href='data:image/svg+xml;base64,PHN2Zz4='/></svg>",
+            "data:image/svg+xml,<svg><rect><set attributeName='onmouseover' to='alert(1)'/></rect></svg>",
+            "data:image/svg+xml,<svg><rect><animate attributeName='href' to='javascript:alert(1)'/></rect></svg>",
         ];
         for url in unsafe_urls {
             assert!(!is_safe_widget_snapshot_url(url), "expected unsafe: {url}");
