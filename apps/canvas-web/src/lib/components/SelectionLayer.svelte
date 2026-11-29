@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { computeRotateStem } from "#lib/selection-overlay";
   import type { SelectionOverlayView } from "#lib/wasm/bridge";
 
   interface Props {
@@ -8,12 +9,7 @@
 
   const { overlay, editing }: Props = $props();
 
-  const rotateStem = $derived.by(() => {
-    const n = overlay.handles.find((h) => h.kind === "n");
-    const r = overlay.rotate_handle;
-    if (!n || !r) return null;
-    return { x1: n.x, y1: n.y, x2: r.x, y2: r.y };
-  });
+  const rotateStem = $derived(computeRotateStem(overlay.handles, overlay.rotate_handle));
 
   const lassoPoints = $derived(
     overlay.lasso_polygon.length >= 2 ? overlay.lasso_polygon.map((pt) => `${pt.x},${pt.y}`).join(" ") : "",

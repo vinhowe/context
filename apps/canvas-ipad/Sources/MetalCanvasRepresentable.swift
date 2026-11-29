@@ -13,6 +13,9 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   private static let touchLongPressDelayNs: UInt64 = 550_000_000
   private static let touchLongPressMoveSlopPt: Double = 10.0
   private static let transformHandleHitRadiusPt: Double = 20.0
+  private static let selectionCornerInnerHitPt: Double = 12.0
+  private static let selectionEdgeOuterHitPt: Double = 14.0
+  private static let selectionEdgeInnerHitPt: Double = 6.0
 
   let bridge: CanvasEngineBridge
   var renderer: MetalCanvasRenderer?
@@ -275,10 +278,54 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
         return true
       }
     }
+    if let sb = overlay.selection_box, overlay.connector_handles == nil {
+      return isNearSelectionBoxBorder(sb, px: px, py: py)
+    }
     for handle in overlay.handles where hypot(px - handle.x, py - handle.y) <= radius {
       return true
     }
     return false
+  }
+
+  private func isNearSelectionBoxBorder(_ sb: CanvasScreenBox, px: Double, py: Double) -> Bool {
+    let cx = sb.x + sb.width * 0.5
+    let cy = sb.y + sb.height * 0.5
+    let dx = px - cx
+    let dy = py - cy
+    let cosR = cos(-sb.rotation_rad)
+    let sinR = sin(-sb.rotation_rad)
+    let lx = dx * cosR - dy * sinR + sb.width * 0.5
+    let ly = dx * sinR + dy * cosR + sb.height * 0.5
+
+    let cornerInnerX = min(Self.selectionCornerInnerHitPt, sb.width * 0.25)
+    let cornerInnerY = min(Self.selectionCornerInnerHitPt, sb.height * 0.25)
+    let radius = Self.transformHandleHitRadiusPt
+    let corners: [(Double, Double, Double, Double)] = [
+      (0, 0, 1, 1),
+      (sb.width, 0, -1, 1),
+      (sb.width, sb.height, -1, -1),
+      (0, sb.height, 1, -1),
+    ]
+    for (cx0, cy0, sx, sy) in corners {
+      let cdx = lx - cx0
+      let cdy = ly - cy0
+      if hypot(cdx, cdy) <= radius && cdx * sx <= cornerInnerX && cdy * sy <= cornerInnerY {
+        return true
+      }
+    }
+
+    let edgeInnerX = min(Self.selectionEdgeInnerHitPt, sb.width * 0.25)
+    let edgeInnerY = min(Self.selectionEdgeInnerHitPt, sb.height * 0.25)
+    let outer = Self.selectionEdgeOuterHitPt
+    let onVerticalEdge =
+      ly >= 0 && ly <= sb.height
+      && ((lx >= -outer && lx <= edgeInnerX)
+        || (lx >= sb.width - edgeInnerX && lx <= sb.width + outer))
+    let onHorizontalEdge =
+      lx >= 0 && lx <= sb.width
+      && ((ly >= -outer && ly <= edgeInnerY)
+        || (ly >= sb.height - edgeInnerY && ly <= sb.height + outer))
+    return onVerticalEdge || onHorizontalEdge
   }
 
   private func pruneEndedTrackedTouches(event: UIEvent?) {

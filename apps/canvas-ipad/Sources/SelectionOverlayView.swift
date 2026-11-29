@@ -162,7 +162,7 @@ struct CanvasSelectionOverlay: Codable, Equatable, Sendable {
   )
 }
 
-/// Renders Rust-projected selection outlines, 8 resize handles, rotate knob, marquee, and smart snap guides.
+/// Renders Rust-projected selection outlines, 4 corner resize handles, rotate knob, marquee, and smart snap guides.
 struct SelectionOverlayView: View {
   let overlay: CanvasSelectionOverlay
   let isEditing: Bool
@@ -184,11 +184,12 @@ struct SelectionOverlayView: View {
           .rotationEffect(.radians(sb.rotation_rad), anchor: .center)
           .offset(x: sb.x, y: sb.y)
 
-        if let nHandle = overlay.handles.first(where: { $0.kind == "n" }),
+        if let nw = overlay.handles.first(where: { $0.kind == "nw" }),
+          let ne = overlay.handles.first(where: { $0.kind == "ne" }),
           let rot = overlay.rotate_handle
         {
           Path { p in
-            p.move(to: CGPoint(x: nHandle.x, y: nHandle.y))
+            p.move(to: CGPoint(x: (nw.x + ne.x) * 0.5, y: (nw.y + ne.y) * 0.5))
             p.addLine(to: CGPoint(x: rot.x, y: rot.y))
           }
           .stroke(Color.primary.opacity(0.6), lineWidth: 1)

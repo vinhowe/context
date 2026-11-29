@@ -218,7 +218,7 @@ impl CanvasEngine {
         select::pointer_up(self, screen);
     }
 
-    /// Project selection box, 8 resize handles, rotation handle, hover outline, marquee, & snap guides.
+    /// Project selection box, 4 corner resize handles, rotation handle, hover outline, marquee, & snap guides.
     #[must_use]
     pub fn selection_overlay(&self) -> SelectionOverlayView {
         select::project_selection_overlay(self)
@@ -2165,16 +2165,14 @@ mod tests {
         assert!((sb_wrapped.width - 110.0).abs() < 1e-4);
         assert!(sb_wrapped.height > sb_short.height * 1.8);
 
-        // Drag E handle wider to 500px -> lines unwrap back to 1 line and box height collapses.
-        let east = engine
-            .selection_overlay()
-            .handles
-            .into_iter()
-            .find(|h| h.kind == ResizeHandle::E)
-            .unwrap();
-        engine.select_pointer_down(Vec2::new(east.x, east.y), false);
-        engine.select_pointer_move(Vec2::new(east.x + 390.0, east.y), false);
-        engine.select_pointer_up(Vec2::new(east.x + 390.0, east.y));
+        // Drag East border (no visible middle E handle) wider to 500px -> lines unwrap back to 1 line and box height collapses.
+        let east_edge = Vec2::new(
+            sb_wrapped.x + sb_wrapped.width,
+            sb_wrapped.y + sb_wrapped.height * 0.5,
+        );
+        engine.select_pointer_down(east_edge, false);
+        engine.select_pointer_move(Vec2::new(east_edge.x + 390.0, east_edge.y), false);
+        engine.select_pointer_up(Vec2::new(east_edge.x + 390.0, east_edge.y));
         let (sb_wide, _) = assert_selection_matches_card(&engine, &wrap_id, vp);
         assert!((sb_wide.width - 500.0).abs() < 1e-4);
         assert!((sb_wide.height - sb_short.height).abs() < 1e-4);
