@@ -1,5 +1,5 @@
 use crate::math::{BuiltInMathLayouter, MathLayouter};
-use crate::metrics::{FontSpec, baseline_from_top, measure_text, measure_text_styled};
+use crate::metrics::{FontSpec, baseline_from_top_for_font, measure_text, measure_text_styled};
 use canvas_math::Rect;
 use canvas_schema::{CardChrome, CardStyle, TextAlign, TextSizing};
 use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag, TagEnd};
@@ -9,8 +9,11 @@ const CARD_PAD_X: f64 = 16.0;
 const CARD_PAD_Y: f64 = 14.0;
 const LOOSE_PAD_X: f64 = 2.0;
 const LOOSE_PAD_Y: f64 = 0.0;
-const PROSE_ASCENT_LEAD_EM: f64 = 0.16;
-const PROSE_DESCENT_EM: f64 = 0.38;
+/// CSS `line-height: 1.4` shared across Rust layout, Web `CodeMirror`, and iPad `UITextView`
+/// so every voice (including Comic Relief's 1.395em natural line height) gets non-negative
+/// half-leading and identical baselines across edit and at-rest states.
+const PROSE_LINE_HEIGHT_EM: f64 = 1.4;
+const PROSE_HALF_LEAD_EM: f64 = (PROSE_LINE_HEIGHT_EM - 1.0) * 0.5;
 
 /// Exact mapping from UTF-8 byte range in Markdown/LaTeX source to rendered local box.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -336,9 +339,11 @@ impl<'a> LayoutBuilder<'a> {
 
     fn emit_list_bullet(&mut self) {
         let body = self.body_size();
-        let base = baseline_from_top(RunKind::Prose, body);
+        let base = baseline_from_top_for_font(RunKind::Prose, self.style.font, body);
+        let line_ascent = base + body * PROSE_HALF_LEAD_EM;
+        let line_descent = body * PROSE_LINE_HEIGHT_EM - line_ascent;
         let x = self.pad_x + self.indent - 12.0;
-        self.record_line_metrics(base + body * PROSE_ASCENT_LEAD_EM, body * PROSE_DESCENT_EM);
+        self.record_line_metrics(line_ascent, line_descent);
         self.runs.push(LayoutRun {
             x,
             y: -base,
@@ -508,7 +513,7 @@ impl<'a> LayoutBuilder<'a> {
         self.wrap_if_needed(space_w + width);
         self.consume_pending_space(0.0);
 
-        let base = baseline_from_top(RunKind::Code, font_size);
+        let base = baseline_from_top_for_font(RunKind::Code, self.style.font, font_size);
         let pill_top = -(base + 2.0);
         let pill_h = font_size + 5.0;
         let rect = Rect::new(self.cursor_x, pill_top, width, pill_h);
@@ -554,9 +559,9 @@ impl<'a> LayoutBuilder<'a> {
     fn emit_plain_words(&mut self, text: &str, base_offset: usize) {
         let font_size = self.current_font_size();
         let kind = self.current_run_kind();
-        let base = baseline_from_top(kind, font_size);
-        let line_ascent = base + font_size * PROSE_ASCENT_LEAD_EM;
-        let line_descent = font_size * PROSE_DESCENT_EM;
+        let base = baseline_from_top_for_font(kind, self.style.font, font_size);
+        let line_ascent = base + font_size * PROSE_HALF_LEAD_EM;
+        let line_descent = font_size * PROSE_LINE_HEIGHT_EM - line_ascent;
         let mut cursor = 0_usize;
 
         for word in text.split_inclusive(' ') {
@@ -769,8 +774,7 @@ impl<'a> LayoutBuilder<'a> {
             min_chrome_width(self.style.chrome)
         };
         let body = self.body_size();
-        let single_line_h = baseline_from_top(RunKind::Prose, body)
-            + body * (PROSE_ASCENT_LEAD_EM + PROSE_DESCENT_EM);
+        let single_line_h = body * PROSE_LINE_HEIGHT_EM;
         let min_h = match self.style.chrome {
             CardChrome::Card => 52.0,
             CardChrome::Loose => single_line_h + self.pad_y * 2.0,

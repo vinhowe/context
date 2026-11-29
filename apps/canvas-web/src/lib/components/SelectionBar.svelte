@@ -57,10 +57,12 @@
           data-font-choice={f.id}
           variant={p.textStyle.font === f.id ? "default" : "ghost"}
           aria-pressed={p.textStyle.font === f.id}
-          class="px-2 text-xs {fontClassForVoice(f.id)}"
+          class="px-2 text-xs font-sans"
           onclick={() => p.styleActions.setFont(f.id)}
         >
-          {f.label}
+          <span class="block h-7 leading-7 font-sans">
+            <span class="leading-none {fontClassForVoice(f.id)}">{f.label}</span>
+          </span>
         </Button>
       {/each}
 

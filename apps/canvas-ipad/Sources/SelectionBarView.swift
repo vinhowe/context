@@ -83,8 +83,7 @@ struct SelectionBarView: View {
       Button {
         onSetFont(voice.id)
       } label: {
-        Text(voice.label)
-          .font(CanvasFonts.swiftUIFont(voice: voice.id, size: 15))
+        BaselineAlignedVoiceLabel(voice: voice.id, label: voice.label)
       }
       .buttonStyle(ConcentricBarButtonStyle(active: style.font == voice.id))
       .accessibilityAddTraits(style.font == voice.id ? .isSelected : [])

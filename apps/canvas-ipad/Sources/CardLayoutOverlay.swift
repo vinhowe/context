@@ -120,7 +120,12 @@ struct CardLayoutOverlay: View {
 
       ForEach(Array(card.layout.runs.enumerated()), id: \.offset) { _, run in
         let baselineY =
-          (run.y + CanvasCardMetrics.baselineFromTop(kind: run.kind, fontSize: run.font_size)) * z
+          (run.y
+            + CanvasCardMetrics.baselineFromTop(
+              kind: run.kind,
+              voice: card.style.font,
+              fontSize: run.font_size
+            )) * z
         Color.clear
           .frame(width: 0, height: 0)
           .overlay(
@@ -141,11 +146,7 @@ struct CardLayoutOverlay: View {
   }
 
   private func runFont(_ run: CanvasLayoutRun, voice: String, zoom: Double) -> Font {
-    let resolvedVoice: String = switch run.kind {
-    case "code", "math_fallback": "mono"
-    case "heading": voice == "serif" ? "sans" : voice
-    default: voice
-    }
+    let resolvedVoice = CanvasCardMetrics.resolveRunVoice(kind: run.kind, voice: voice)
     return CanvasFonts.swiftUIFont(
       voice: resolvedVoice,
       size: CGFloat(max(1.0, run.font_size * zoom)),

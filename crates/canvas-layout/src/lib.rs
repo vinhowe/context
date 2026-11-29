@@ -239,4 +239,65 @@ mod tests {
         let below_last = multi.size_height - (last_run.y + last_run.height);
         assert!((14.0..20.0).contains(&below_last));
     }
+
+    fn run_baseline(
+        layout: &CardLayout,
+        kind: RunKind,
+        text: &str,
+        voice: canvas_schema::TextFont,
+    ) -> f64 {
+        let run = layout
+            .runs
+            .iter()
+            .find(|r| r.kind == kind && r.text == text)
+            .unwrap();
+        run.y + metrics::baseline_from_top_for_font(run.kind, voice, run.font_size)
+    }
+
+    #[test]
+    fn mixed_prose_code_math_and_headings_share_exact_baselines_across_all_five_voices() {
+        use canvas_schema::{CardStyle, TextFont, TextSizing};
+
+        let voices = [
+            TextFont::Sans,
+            TextFont::Serif,
+            TextFont::Mono,
+            TextFont::Sketch,
+            TextFont::Rounded,
+        ];
+
+        for voice in voices {
+            let mut style = CardStyle::loose(TextSizing::AutoWidth);
+            style.font = voice;
+            style.base_font_size = 18.0;
+
+            let md = "# Title `fn` $x$\n\nBody `code` $E = mc^2$ end";
+            let layout = layout_card_styled(md, 600.0, &style);
+
+            // Heading line: heading text, inline code, and inline math share one baseline.
+            let title_y = run_baseline(&layout, RunKind::Heading, "Title", voice);
+            let fn_code_y = run_baseline(&layout, RunKind::Code, "fn", voice);
+            let math_x_y = run_baseline(&layout, RunKind::Math, "x", voice);
+            assert!((title_y - fn_code_y).abs() < 1e-4, "{voice:?}");
+            assert!((title_y - math_x_y).abs() < 1e-4, "{voice:?}");
+
+            // Body line: prose, inline code, inline math, and trailing prose share one baseline.
+            let body_y = run_baseline(&layout, RunKind::Prose, "Body", voice);
+            let code_y = run_baseline(&layout, RunKind::Code, "code", voice);
+            let energy_y = run_baseline(&layout, RunKind::Math, "E", voice);
+            let tail_y = run_baseline(&layout, RunKind::Prose, "end", voice);
+            assert!((body_y - code_y).abs() < 1e-4, "{voice:?}");
+            assert!((body_y - energy_y).abs() < 1e-4, "{voice:?}");
+            assert!((body_y - tail_y).abs() < 1e-4, "{voice:?}");
+
+            // Multi-line pitch is an exact voice-invariant 1.4em so edit & at-rest never drift.
+            let multi = layout_card_styled("Line one\nLine two", 600.0, &style);
+            let first_line = multi.runs.first().unwrap();
+            let second_line = multi.runs.get(1).unwrap();
+            assert!(
+                ((second_line.y - first_line.y) - style.base_font_size * 1.4).abs() < 1e-4,
+                "{voice:?}"
+            );
+        }
+    }
 }

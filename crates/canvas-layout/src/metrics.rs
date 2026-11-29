@@ -76,19 +76,50 @@ const COMIC_REG: [u16; 95] = [
     274, 777, 523, 526, 535, 520, 480, 487, 471, 520, 486, 684, 590, 521, 538, 366, 421, 366, 598,
 ];
 
-/// Distance from the CSS `top` of a `leading-none` (`line-height: 1`) span to its typographic baseline.
+/// Resolved font voice actually rendered for a `(RunKind, TextFont)` pair across Web & iPad.
+#[must_use]
+pub const fn resolve_run_voice(kind: RunKind, font: TextFont) -> TextFont {
+    match kind {
+        RunKind::Code | RunKind::MathFallback => TextFont::Mono,
+        RunKind::Math => TextFont::Serif,
+        RunKind::Heading => match font {
+            TextFont::Serif => TextFont::Sans,
+            other => other,
+        },
+        RunKind::Prose => font,
+    }
+}
+
+/// Exact OpenType `(ascent_em, descent_em, size_adjust)` extracted from the bundled `.ttf` fonts.
+const fn voice_vertical_metrics(voice: TextFont) -> (f64, f64, f64) {
+    match voice {
+        // Source Serif Pro (UPM 1000: hhea asc=918, desc=-335, xHeight=475 -> font-size-adjust: 0.504)
+        TextFont::Serif => (0.918, 0.335, PROSE_SIZE_ADJUST),
+        // DM Sans Variable (UPM 1000: hhea asc=992, desc=-310)
+        TextFont::Sans => (0.992, 0.310, 1.0),
+        // IBM Plex Mono (UPM 1000: hhea asc=1025, desc=-275)
+        TextFont::Mono => (1.025, 0.275, 1.0),
+        // Comic Relief (UPM 2048: hhea asc=2160, desc=-697)
+        TextFont::Sketch => (2160.0 / 2048.0, 697.0 / 2048.0, 1.0),
+        // Allo Friendly (UPM 2048: hhea asc=1984, desc=-494)
+        TextFont::Rounded => (1984.0 / 2048.0, 494.0 / 2048.0, 1.0),
+    }
+}
+
+/// Distance from the CSS `top` of a `leading-none` (`line-height: 1`) span to its typographic
+/// baseline, honoring the resolved `TextFont` voice for `kind`.
+#[must_use]
+pub fn baseline_from_top_for_font(kind: RunKind, font: TextFont, font_size: f64) -> f64 {
+    let (asc, desc, adjust) = voice_vertical_metrics(resolve_run_voice(kind, font));
+    let effective = font_size * adjust;
+    0.5 * font_size + 0.5 * (asc - desc) * effective
+}
+
+/// Distance from the CSS `top` of a `leading-none` (`line-height: 1`) span to its typographic
+/// baseline for default serif prose (`Code`/`Math`/`MathFallback` always use their fixed voice).
 #[must_use]
 pub fn baseline_from_top(kind: RunKind, font_size: f64) -> f64 {
-    match kind {
-        RunKind::Prose | RunKind::Math => {
-            // CSS half-leading for line-height: 1 with Source Serif Pro (asc=0.918, desc=0.335)
-            // scaled by `font-size-adjust: 0.517` (`PROSE_SIZE_ADJUST`).
-            let effective = font_size * PROSE_SIZE_ADJUST;
-            0.5 * font_size + 0.5 * (0.918 - 0.335) * effective
-        }
-        RunKind::Heading => 0.5 * font_size + 0.5 * (0.92 - 0.26) * font_size,
-        RunKind::Code | RunKind::MathFallback => 0.5 * font_size + 0.5 * (0.90 - 0.25) * font_size,
-    }
+    baseline_from_top_for_font(kind, TextFont::Serif, font_size)
 }
 
 /// Styled font parameters for text width measurement.

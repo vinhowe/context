@@ -100,7 +100,7 @@ struct ToolConfigBar: View {
       )
     ) {
       VStack(alignment: .leading, spacing: 10) {
-        HStack {
+        HStack(alignment: .firstTextBaseline) {
           CopyText(id: "tool.pen_size", fallback: "Pen size", textStyle: .subheadline, bold: true)
           Spacer()
           Text(String(format: "%.1f pt", bridge.penPresets[idx]))
@@ -201,7 +201,7 @@ struct ToolConfigBar: View {
       )
     ) {
       VStack(alignment: .leading, spacing: 10) {
-        HStack {
+        HStack(alignment: .firstTextBaseline) {
           CopyText(id: "tool.eraser_radius", fallback: "Eraser size", textStyle: .subheadline, bold: true)
           Spacer()
           Text("\(Int(bridge.eraserPresets[idx].rounded())) pt")

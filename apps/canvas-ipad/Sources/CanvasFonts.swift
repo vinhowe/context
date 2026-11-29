@@ -76,6 +76,29 @@ enum CanvasFonts {
   }
 }
 
+/// Renders a font-voice label pinned onto a canonical DM Sans 36pt baseline strut so
+/// adjacent font choices (`Sans`, `Serif`, `Mono`, `Comic`, `Rounded`) share one crisp
+/// alphabetic baseline while all button backgrounds stay aligned at 36pt.
+struct BaselineAlignedVoiceLabel: View {
+  let voice: String
+  let label: String
+  var size: CGFloat = 15
+  var barHeight: CGFloat = 36
+
+  var body: some View {
+    ZStack(alignment: Alignment(horizontal: .center, vertical: .firstTextBaseline)) {
+      Text("A")
+        .font(CanvasFonts.swiftUIFont(voice: "sans", size: size))
+        .fixedSize()
+        .hidden()
+        .frame(width: 0, height: barHeight)
+        .accessibilityHidden(true)
+      Text(label)
+        .font(CanvasFonts.swiftUIFont(voice: voice, size: size))
+    }
+  }
+}
+
 /// Canonical card typography metrics mirroring Rust `crates/canvas-layout` (`markdown.rs` & `metrics.rs`)
 /// so `NativeCardTextView` (editing) and `CardLayoutOverlay` (at rest) share the exact same glyph baselines.
 enum CanvasCardMetrics {
@@ -84,6 +107,8 @@ enum CanvasCardMetrics {
   static let loosePadX: Double = 2.0
   static let loosePadY: Double = 0.0
   static let proseSizeAdjust: Double = 0.504 / 0.475
+  static let proseLineHeightEm: Double = 1.4
+  static let proseHalfLeadEm: Double = (proseLineHeightEm - 1.0) * 0.5
 
   struct EditorLayout {
     let font: UIFont
@@ -101,27 +126,39 @@ enum CanvasCardMetrics {
     return min(128.0, max(10.0, raw))
   }
 
-  /// Distance from the top of a Rust `LayoutRun` (CSS `leading-none` box) to its typographic baseline.
-  static func baselineFromTop(kind: String, fontSize: Double) -> Double {
+  /// Resolved font voice matching Rust `canvas_layout::metrics::resolve_run_voice`.
+  static func resolveRunVoice(kind: String, voice: String) -> String {
     switch kind {
-    case "heading":
-      return 0.5 * fontSize + 0.5 * (0.92 - 0.26) * fontSize
-    case "code", "math_fallback":
-      return 0.5 * fontSize + 0.5 * (0.90 - 0.25) * fontSize
-    default:
-      let effective = fontSize * proseSizeAdjust
-      return 0.5 * fontSize + 0.5 * (0.918 - 0.335) * effective
+    case "code", "math_fallback": "mono"
+    case "math": "serif"
+    case "heading": voice == "serif" ? "sans" : voice
+    default: voice
     }
   }
 
-  /// First-line baseline distance below `padY` in Rust prose layout (`baseline_from_top + 0.16 * fontSize`).
-  static func proseFirstLineAscent(fontSize: Double) -> Double {
-    baselineFromTop(kind: "prose", fontSize: fontSize) + fontSize * 0.16
+  /// Distance from the top of a Rust `LayoutRun` (CSS `leading-none` box) to its typographic baseline,
+  /// honoring the exact OpenType vertical metrics of the resolved font voice.
+  static func baselineFromTop(kind: String, voice: String, fontSize: Double) -> Double {
+    let resolved = resolveRunVoice(kind: kind, voice: voice)
+    let (asc, desc, adjust): (Double, Double, Double) = switch resolved {
+    case "sans": (0.992, 0.310, 1.0)
+    case "mono": (1.025, 0.275, 1.0)
+    case "sketch": (2160.0 / 2048.0, 697.0 / 2048.0, 1.0)
+    case "rounded": (1984.0 / 2048.0, 494.0 / 2048.0, 1.0)
+    default: (0.918, 0.335, proseSizeAdjust)
+    }
+    let effective = fontSize * adjust
+    return 0.5 * fontSize + 0.5 * (asc - desc) * effective
   }
 
-  /// Baseline-to-baseline pitch between consecutive prose lines in Rust (`ascent + 0.38 * fontSize`).
+  /// First-line baseline distance below `padY` in Rust prose layout (`baseline_from_top + 0.20 * fontSize`).
+  static func proseFirstLineAscent(voice: String, fontSize: Double) -> Double {
+    baselineFromTop(kind: "prose", voice: voice, fontSize: fontSize) + fontSize * proseHalfLeadEm
+  }
+
+  /// Baseline-to-baseline pitch between consecutive prose lines in Rust (`1.40 * fontSize`).
   static func proseLinePitch(fontSize: Double) -> Double {
-    proseFirstLineAscent(fontSize: fontSize) + fontSize * 0.38
+    fontSize * proseLineHeightEm
   }
 
   /// Compute `UITextView` font, insets, alignment, and `lineSpacing` so Line 0 and every subsequent
@@ -132,7 +169,7 @@ enum CanvasCardMetrics {
     let scaledSize = CGFloat(max(1.0, base * z))
     let font = CanvasFonts.uiFont(voice: style.font, size: scaledSize)
     let pad = padding(chrome: style.chrome)
-    let targetBaseline0 = CGFloat((pad.y + proseFirstLineAscent(fontSize: base)) * z)
+    let targetBaseline0 = CGFloat((pad.y + proseFirstLineAscent(voice: style.font, fontSize: base)) * z)
     let insetTop = targetBaseline0 - font.ascender
     let rustPitch = CGFloat(proseLinePitch(fontSize: base) * z)
     let lineSpacing = max(0, rustPitch - font.lineHeight)

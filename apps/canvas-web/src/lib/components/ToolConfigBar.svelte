@@ -69,7 +69,7 @@
       <div
         class="flex w-52 flex-col gap-2 rounded-[var(--radius-panel)] border border-border bg-surface/95 p-3 shadow-sm backdrop-blur-md"
       >
-        <div class="flex items-center justify-between text-xs">
+        <div class="flex items-baseline justify-between text-xs">
           <span class="font-medium"><Copy id="tool.pen_size" /></span>
           <span class="tabular-nums text-muted-foreground">{val.toFixed(1)} px</span>
         </div>
@@ -141,7 +141,7 @@
       <div
         class="flex w-52 flex-col gap-2 rounded-[var(--radius-panel)] border border-border bg-surface/95 p-3 shadow-sm backdrop-blur-md"
       >
-        <div class="flex items-center justify-between text-xs">
+        <div class="flex items-baseline justify-between text-xs">
           <span class="font-medium"><Copy id="tool.eraser_radius" /></span>
           <span class="tabular-nums text-muted-foreground">{Math.round(val)} px</span>
         </div>
