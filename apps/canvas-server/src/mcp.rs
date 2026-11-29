@@ -148,6 +148,14 @@ async fn resolve_mcp_board_id(args: &Value, state: &AppState) -> Result<BoardId,
     Ok(board_id)
 }
 
+async fn resolve_existing_mcp_board_id(args: &Value, state: &AppState) -> Result<BoardId, String> {
+    let board_id = resolve_mcp_board_id(args, state).await?;
+    if !state.store.board_exists(&board_id) {
+        return Err("board not found".to_owned());
+    }
+    Ok(board_id)
+}
+
 async fn call_semantic_tree(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
     let board_id = resolve_mcp_board_id(args, state).await?;
     let (server_seq, tree) = state.hub.semantic_tree(&board_id).await;
@@ -285,7 +293,7 @@ async fn call_create_widget(args: &Value, state: &Arc<AppState>) -> Result<Value
 }
 
 async fn call_update_widget(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let board_id = resolve_mcp_board_id(args, state).await?;
+    let board_id = resolve_existing_mcp_board_id(args, state).await?;
     let node_id = args
         .get("node_id")
         .and_then(Value::as_str)
@@ -311,7 +319,7 @@ async fn call_update_widget(args: &Value, state: &Arc<AppState>) -> Result<Value
 }
 
 async fn call_get_widget_snapshot(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let board_id = resolve_mcp_board_id(args, state).await?;
+    let board_id = resolve_existing_mcp_board_id(args, state).await?;
     let target_id = args
         .get("node_id")
         .and_then(Value::as_str)
@@ -331,7 +339,7 @@ async fn call_get_widget_snapshot(args: &Value, state: &Arc<AppState>) -> Result
 }
 
 async fn call_write_ink_ocr(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let board_id = resolve_mcp_board_id(args, state).await?;
+    let board_id = resolve_existing_mcp_board_id(args, state).await?;
     let agent_turn = parse_agent_turn(args);
     let updates: Vec<InkOcrWriteback> = if let Some(arr) = args.get("updates") {
         serde_json::from_value(arr.clone()).map_err(|e| format!("invalid `updates`: {e}"))?
@@ -952,5 +960,61 @@ mod tests {
         );
 
         assert_deleted_board_rejects_widget_and_ocr(&state, "b-fts-w", widget_id).await;
+    }
+
+    #[tokio::test]
+    async fn mcp_existing_node_tools_fail_closed_without_phantom_board_creation() {
+        let state = test_state();
+        let missing_id = "missing-board-xyz";
+        let missing_board = BoardId(missing_id.to_owned());
+        assert!(!state.store.board_exists(&missing_board));
+
+        let upd = call_tool(
+            &state,
+            "canvas_update_widget",
+            json!({
+                "board_id": missing_id,
+                "node_id": "w-missing",
+                "title": "Phantom"
+            }),
+        )
+        .await;
+        assert_eq!(upd["isError"], json!(true));
+        assert_eq!(upd["content"][0]["text"], json!("board not found"));
+
+        let snap = call_tool(
+            &state,
+            "canvas_get_widget_snapshot",
+            json!({ "board_id": missing_id }),
+        )
+        .await;
+        assert_eq!(snap["isError"], json!(true));
+        assert_eq!(snap["content"][0]["text"], json!("board not found"));
+
+        let ocr = call_tool(
+            &state,
+            "canvas_write_ink_ocr",
+            json!({
+                "board_id": missing_id,
+                "node_id": "ink-missing",
+                "ocr_text": "Phantom OCR"
+            }),
+        )
+        .await;
+        assert_eq!(ocr["isError"], json!(true));
+        assert_eq!(ocr["content"][0]["text"], json!("board not found"));
+
+        assert!(!state.store.board_exists(&missing_board));
+        assert!(
+            state
+                .store
+                .list_persisted_boards(&BoardListFilter::default())
+                .is_empty()
+        );
+        assert!(
+            search_api_board_ids(&state, "missing-board-xyz")
+                .await
+                .is_empty()
+        );
     }
 }
