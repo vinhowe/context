@@ -4,7 +4,42 @@ import { clickAt, dblClickCanvas, queryBoxes } from "./e2e-cdp-input.ts";
 import { mcpToolCall } from "./e2e-clients.ts";
 import { assertNoBrowserErrors, getMcpSemanticTree, openBoardPage } from "./e2e-page-ops.ts";
 import { makeWidgetNode } from "./e2e-t1-widgets-core.ts";
-import { assertEqual, assertOk, type TestCase } from "./e2e-types.ts";
+import { assertEqual, assertOk, type CdpSession, type TestCase } from "./e2e-types.ts";
+
+const COUNTER_SYNC_HTML =
+  "<!doctype html><body>" +
+  '<button id="step" type="button" style="position:fixed;inset:0;width:100%;height:100%">Step</button>' +
+  "<script>" +
+  "var bootId='b'+Math.random().toString(36).slice(2,10);" +
+  "var count=0;" +
+  "window.widgetBridge.setState({syncedVal:777,count:count,bootId:bootId});" +
+  "document.getElementById('step').addEventListener('click',function(){" +
+  "count+=1;window.widgetBridge.setState({count:count,bootId:bootId,syncedVal:777});" +
+  "});" +
+  "</script></body>";
+
+async function assertIframeSurvivesStep(
+  cdp: CdpSession,
+  ownerUrl: string,
+  boardId: string,
+  opts: { x: number; y: number; expectedCount: number; expectedBootId: string },
+): Promise<void> {
+  await clickAt(cdp, opts.x, opts.y);
+  await waitForCondition(async () => {
+    const raw = JSON.stringify(await getMcpSemanticTree(ownerUrl, boardId));
+    return raw.includes(`count=${opts.expectedCount}`) && raw.includes(opts.expectedBootId);
+  }, `Widget state count=${opts.expectedCount} with preserved bootId ${opts.expectedBootId}`);
+  const ref = await cdp.evalJson<{ sameIframe: boolean; sameWin: boolean; reloads: number }>(`(() => {
+    const el = document.querySelector("iframe[sandbox]");
+    return {
+      sameIframe: el !== null && el === window.__savedWidgetIframe,
+      sameWin: el !== null && el.contentWindow !== null && el.contentWindow === window.__savedWidgetWin,
+      reloads: Number(window.__e2eIframeReloads ?? 0),
+    };
+  })()`);
+  assertOk(ref.sameIframe && ref.sameWin, `Iframe or contentWindow changed on count=${opts.expectedCount}`);
+  assertEqual(ref.reloads, 0, `Expected 0 iframe reloads on count=${opts.expectedCount}`);
+}
 
 export const TIER1_WIDGET_SANDBOX: TestCase[] = [
   {
@@ -77,15 +112,17 @@ export const TIER1_WIDGET_SANDBOX: TestCase[] = [
     id: "F18-T1-3",
     tier: 1,
     features: ["F18"],
-    title: "Widget postMessage widgetState syncs to host, server, and persists across reload",
+    title: "Widget postMessage widgetState syncs to host, server, and persists across reload without iframe reload",
     smoke: false,
     run: async (ctx) => {
       const boardId = `f18-sync-${Date.now()}`;
-      const html =
-        "<!doctype html><body><script>window.parent.postMessage({type:'widgetState',state:{syncedVal:777}},'*');</script></body>";
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
-        command: { cmd: "create_node", node: makeWidgetNode("w-sync-1", 120, 120, { html }), agent_turn: null },
+        command: {
+          cmd: "create_node",
+          node: makeWidgetNode("w-sync-1", 120, 120, { html: COUNTER_SYNC_HTML }),
+          agent_turn: null,
+        },
       });
       const cdp = await openBoardPage(ctx, boardId);
       try {
@@ -93,13 +130,41 @@ export const TIER1_WIDGET_SANDBOX: TestCase[] = [
         const box = (await queryBoxes(cdp, '[data-widget-id="w-sync-1"]'))[0];
         if (!box) throw new Error("Missing widget box");
         await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
-        await waitForCondition(
-          async () => JSON.stringify(await getMcpSemanticTree(ctx.ownerUrl, boardId)).includes("777"),
-          "Widget postMessage state synced to server before reload",
-        );
+        await waitForSelector(cdp, "iframe[sandbox]");
+        let bootId = "";
+        await waitForCondition(async () => {
+          const raw = JSON.stringify(await getMcpSemanticTree(ctx.ownerUrl, boardId));
+          const match = /bootId=(b[a-z0-9]+)/.exec(raw);
+          if (raw.includes("777") && raw.includes("count=0") && match?.[1]) {
+            bootId = match[1];
+            return true;
+          }
+          return false;
+        }, "Widget postMessage state synced to server before interaction");
+        await cdp.evalJson(`(() => {
+          const el = document.querySelector("iframe[sandbox]");
+          window.__savedWidgetIframe = el;
+          window.__savedWidgetWin = el?.contentWindow ?? null;
+          window.__e2eIframeReloads = 0;
+          el?.addEventListener("load", () => { window.__e2eIframeReloads += 1; });
+        })()`);
+        const stepX = box.left + box.width * 0.3;
+        const stepY = box.top + box.height * 0.5;
+        await assertIframeSurvivesStep(cdp, ctx.ownerUrl, boardId, {
+          x: stepX,
+          y: stepY,
+          expectedCount: 1,
+          expectedBootId: bootId,
+        });
+        await assertIframeSurvivesStep(cdp, ctx.ownerUrl, boardId, {
+          x: stepX,
+          y: stepY,
+          expectedCount: 2,
+          expectedBootId: bootId,
+        });
         await reloadAndWaitCanvas(cdp);
-        const tree = await getMcpSemanticTree(ctx.ownerUrl, boardId);
-        assertOk(JSON.stringify(tree).includes("777"), "Widget postMessage state did not persist across reload");
+        const treeRaw = JSON.stringify(await getMcpSemanticTree(ctx.ownerUrl, boardId));
+        assertOk(treeRaw.includes("777") && treeRaw.includes("count=2"), "Widget state did not persist across reload");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();

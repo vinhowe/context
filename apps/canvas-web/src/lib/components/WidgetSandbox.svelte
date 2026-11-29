@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
   import { Check } from "@lucide/svelte";
-  import { onDestroy } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { parseWidgetPostMessage, type VisibleWidget } from "#lib/wasm/widget-types";
   import { buildWidgetSrcdoc, createWidgetWatchdog } from "#lib/widget-session";
 
@@ -19,15 +19,6 @@
   let loadedKey = "";
   let currentNodeId = "";
 
-  const srcdoc = $derived(
-    buildWidgetSrcdoc({
-      html: p.widget.html ?? "",
-      stateJson: p.widget.state_json,
-      widgetId: p.widget.node_id,
-      title: p.widget.title ?? p.widget.bundle_id,
-    }),
-  );
-
   const watchdog = createWidgetWatchdog(2500, () => {
     if (currentNodeId.length > 0) {
       p.onTimeout(currentNodeId);
@@ -35,10 +26,19 @@
   });
 
   $effect(() => {
+    const el = iframeEl;
     const key = `${p.widget.node_id}:${p.nonce}:${p.widget.html ?? ""}`;
-    if (key === loadedKey) return;
+    if (!el || key === loadedKey) return;
     loadedKey = key;
     currentNodeId = p.widget.node_id;
+    el.srcdoc = untrack(() =>
+      buildWidgetSrcdoc({
+        html: p.widget.html ?? "",
+        stateJson: p.widget.state_json,
+        widgetId: p.widget.node_id,
+        title: p.widget.title ?? p.widget.bundle_id,
+      }),
+    );
     watchdog.arm();
   });
 
@@ -72,7 +72,6 @@
     title={p.widget.title ?? p.widget.bundle_id}
     sandbox="allow-scripts"
     referrerpolicy="no-referrer"
-    {srcdoc}
     class="block h-full w-full border-0 bg-surface"
   ></iframe>
 
