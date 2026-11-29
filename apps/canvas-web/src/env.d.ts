@@ -100,8 +100,6 @@ declare module "$canvas-wasm" {
     setSelectionFont(font: string): void;
     setSelectionAlign(align: string): void;
     adjustSelectionFontSize(deltaPx: number): void;
-    setSelectionChrome(chrome: string): void;
-    toggleSelectionChrome(): void;
     setSelectionInkColor(l: number, c: number, h: number): void;
     adjustSelectionInkWidth(delta: number): void;
     setSectionTitle(nodeId: string, title: string): void;

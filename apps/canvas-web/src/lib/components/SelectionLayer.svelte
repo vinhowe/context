@@ -94,6 +94,18 @@
     ></div>
   {/if}
 
+  {#if overlay.creating_card}
+    {@const cc = overlay.creating_card}
+    <div
+      data-creating-card-box
+      class="absolute top-0 left-0 rounded-[10px] border border-dashed border-foreground/60 bg-surface/65 shadow-xs"
+      style:left="{cc.x}px"
+      style:top="{cc.y}px"
+      style:width="{cc.width}px"
+      style:height="{cc.height}px"
+    ></div>
+  {/if}
+
   {#if overlay.creating_section}
     {@const cs = overlay.creating_section}
     <div

@@ -109,10 +109,9 @@ fn oklch_eq(a: Oklch, b: Oklch) -> bool {
     delta.min(360.0 - delta) < HUE_EPS_DEG
 }
 
-/// Aggregated typography & frame state projected when the selection includes one or more cards/loose text nodes.
+/// Aggregated typography state projected when the selection includes one or more cards/loose text nodes.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct TextStyleView {
-    pub chrome: PropertyState<CardChrome>,
     pub sizing: PropertyState<TextSizing>,
     pub align: PropertyState<TextAlign>,
     pub font: PropertyState<TextFont>,
@@ -166,7 +165,6 @@ pub(crate) fn selected_style_target_ids(engine: &CanvasEngine) -> BTreeSet<NodeI
 
 #[must_use]
 pub(crate) fn aggregate_text_style(engine: &CanvasEngine) -> Option<TextStyleView> {
-    let mut chrome = PropertyFold::new();
     let mut sizing = PropertyFold::new();
     let mut align = PropertyFold::new();
     let mut font = PropertyFold::new();
@@ -176,7 +174,6 @@ pub(crate) fn aggregate_text_style(engine: &CanvasEngine) -> Option<TextStyleVie
         if let Some(node) = engine.sync.view_doc.nodes.get(&id)
             && let NodeKind::Card { style, .. } = &node.kind
         {
-            chrome.push_eq(style.chrome);
             sizing.push_eq(style.sizing);
             align.push_eq(style.align);
             font.push_eq(style.font);
@@ -185,7 +182,6 @@ pub(crate) fn aggregate_text_style(engine: &CanvasEngine) -> Option<TextStyleVie
     }
 
     Some(TextStyleView {
-        chrome: chrome.finish()?,
         sizing: sizing.finish()?,
         align: align.finish()?,
         font: font.finish()?,
@@ -295,7 +291,7 @@ pub fn mutate_selected_card_style(engine: &mut CanvasEngine, mut f: impl FnMut(&
                 let text = engine.sync.text.get_text(text_key);
                 let laid = canvas_layout::layout_card_styled(&text, next.bounds.width, style);
                 let min_h = match style.chrome {
-                    CardChrome::Card => 130.0,
+                    CardChrome::Card => next.bounds.height.max(130.0),
                     CardChrome::Loose => 0.0,
                 };
                 match style.sizing {
@@ -319,21 +315,6 @@ pub fn mutate_selected_card_style(engine: &mut CanvasEngine, mut f: impl FnMut(&
             agent_turn: None,
         });
     }
-}
-
-pub fn set_selected_chrome(engine: &mut CanvasEngine, chrome: CardChrome) {
-    mutate_selected_card_style(engine, |style| style.chrome = chrome);
-}
-
-/// Toggle Card/Loose chrome uniformly: if every selected card is `Card`, switch all to `Loose`;
-/// if all are `Loose` or mixed, unify all to `Card` in one atomic undoable command.
-pub fn toggle_selected_chrome(engine: &mut CanvasEngine) {
-    let target = match aggregate_text_style(engine).map(|s| s.chrome) {
-        Some(PropertyState::Same(CardChrome::Card)) => CardChrome::Loose,
-        Some(PropertyState::Same(CardChrome::Loose) | PropertyState::Mixed) => CardChrome::Card,
-        None => return,
-    };
-    set_selected_chrome(engine, target);
 }
 
 pub fn set_selected_font(engine: &mut CanvasEngine, font: TextFont) {

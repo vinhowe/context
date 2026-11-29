@@ -20,9 +20,9 @@ mod state;
 
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{
-    AgentTurnId, BoardId, CardChrome, CardStyle, ClientId, ClientKind, Command, ConnectorCap,
-    InputEvent, Node, NodeId, NodeKind, Rejection, SemanticTree, StylusSample, SyncClientMsg,
-    SyncServerMsg, TextAlign, TextFont, ToolPreferences,
+    AgentTurnId, BoardId, CardStyle, ClientId, ClientKind, Command, ConnectorCap, InputEvent, Node,
+    NodeId, NodeKind, Rejection, SemanticTree, StylusSample, SyncClientMsg, SyncServerMsg,
+    TextAlign, TextFont, ToolPreferences,
 };
 use canvas_sync::{BoardDoc, InvariantViolation, SyncClient, UndoStack, Utf16Splice};
 use eraser::{begin_erase, cancel_erase, finalize_erase_patch, sweep_erase};
@@ -246,14 +246,6 @@ impl CanvasEngine {
         selection_style::adjust_selected_font_size(self, delta_px);
     }
 
-    pub fn set_selection_chrome(&mut self, chrome: CardChrome) {
-        selection_style::set_selected_chrome(self, chrome);
-    }
-
-    pub fn toggle_selection_chrome(&mut self) {
-        selection_style::toggle_selected_chrome(self);
-    }
-
     pub fn set_selection_ink_color(&mut self, color: Oklch) {
         selection_style::set_selected_ink_color(self, color);
     }
@@ -320,6 +312,7 @@ impl CanvasEngine {
         match self.tool_mode {
             ToolMode::Select
             | ToolMode::Text
+            | ToolMode::Card
             | ToolMode::Lasso
             | ToolMode::Section
             | ToolMode::Connector => select::pointer_down(self, sample.screen, mods),
@@ -362,6 +355,7 @@ impl CanvasEngine {
             | ToolState::Resizing(_)
             | ToolState::Rotating(_)
             | ToolState::CreatingText { .. }
+            | ToolState::CreatingCard { .. }
             | ToolState::CreatingSection { .. }
             | ToolState::CreatingConnector(_)
             | ToolState::DraggingConnectorEnd(_) => {
@@ -394,6 +388,7 @@ impl CanvasEngine {
             | ToolState::Resizing(_)
             | ToolState::Rotating(_)
             | ToolState::CreatingText { .. }
+            | ToolState::CreatingCard { .. }
             | ToolState::CreatingSection { .. }
             | ToolState::CreatingConnector(_)
             | ToolState::DraggingConnectorEnd(_) => {
@@ -761,6 +756,7 @@ impl CanvasEngine {
             ToolMode::Select
             | ToolMode::Hand
             | ToolMode::Text
+            | ToolMode::Card
             | ToolMode::Lasso
             | ToolMode::Section
             | ToolMode::Connector => {}
@@ -797,6 +793,7 @@ impl CanvasEngine {
             | ToolState::Resizing(_)
             | ToolState::Rotating(_)
             | ToolState::CreatingText { .. }
+            | ToolState::CreatingCard { .. }
             | ToolState::CreatingSection { .. }
             | ToolState::CreatingConnector(_)
             | ToolState::DraggingConnectorEnd(_)
@@ -842,6 +839,7 @@ impl CanvasEngine {
             | ToolState::Resizing(_)
             | ToolState::Rotating(_)
             | ToolState::CreatingText { .. }
+            | ToolState::CreatingCard { .. }
             | ToolState::CreatingSection { .. }
             | ToolState::CreatingConnector(_)
             | ToolState::DraggingConnectorEnd(_)
@@ -1394,16 +1392,59 @@ mod tests {
         engine.end_editing();
         assert_eq!(engine.doc().nodes.len(), 1);
 
-        // 3. Font voice, align, size, and Card <-> Loose toggle work through selection APIs.
+        // 3. Font voice, align, and size work through selection APIs.
         engine.set_selection_font(TextFont::Mono);
         engine.set_selection_align(TextAlign::Center);
         engine.adjust_selection_font_size(4.0);
-        engine.toggle_selection_chrome();
         let style = engine.selection_overlay().active_text_style.unwrap();
         assert_eq!(style.font, PropertyState::Same(TextFont::Mono));
         assert_eq!(style.align, PropertyState::Same(TextAlign::Center));
         assert!((style.base_font_size.as_same().copied().unwrap() - 20.0).abs() < 1e-6);
-        assert_eq!(style.chrome, PropertyState::Same(CardChrome::Card));
+    }
+
+    #[test]
+    fn text_tool_clicks_existing_loose_text_into_edit_mode_without_hijacking_cards() {
+        use canvas_schema::CardChrome;
+        use canvas_sync::Utf16Splice;
+
+        let mut engine = CanvasEngine::new(BoardId("text-tool-click-existing".to_owned()));
+        // Create a loose text node and commit non-empty text.
+        engine.set_tool_mode(ToolMode::Text);
+        engine.select_pointer_down(Vec2::new(100.0, 100.0), false);
+        engine.select_pointer_up(Vec2::new(100.0, 100.0));
+        let loose_id = NodeId(engine.active_edit_session().unwrap().node_id);
+        let _ = engine.apply_text_splice(
+            &loose_id,
+            &Utf16Splice {
+                utf16_start: 0,
+                utf16_delete_len: 0,
+                insert_text: "Label".to_owned(),
+            },
+            5,
+        );
+        engine.end_editing();
+
+        // Clicking existing loose text with Text tool reopens it in edit mode and returns to Select.
+        let b = engine.doc().nodes.get(&loose_id).unwrap().bounds;
+        let hit = Vec2::new(b.x + b.width * 0.5, b.y + b.height * 0.5);
+        engine.set_tool_mode(ToolMode::Text);
+        engine.select_pointer_down(hit, false);
+        engine.select_pointer_up(hit);
+        let reopened = engine.active_edit_session().unwrap();
+        assert_eq!(reopened.node_id, loose_id.0);
+        assert_eq!(engine.tool_mode, ToolMode::Select);
+        engine.end_editing();
+
+        // Clicking a framed card with Text tool does not treat it as loose text.
+        let card_id = engine
+            .create_card(Rect::new(300.0, 100.0, 200.0, 140.0), "Framed")
+            .unwrap();
+        engine.set_tool_mode(ToolMode::Text);
+        engine.select_pointer_down(Vec2::new(360.0, 150.0), false);
+        engine.select_pointer_up(Vec2::new(360.0, 150.0));
+        let created = engine.active_edit_session().unwrap();
+        assert_ne!(created.node_id, card_id.0);
+        assert_eq!(created.style.chrome, CardChrome::Loose);
     }
 
     fn assert_selection_matches_card(
@@ -1597,7 +1638,7 @@ mod tests {
 
         let empty_menu = engine.prepare_context_menu_at(Vec2::new(700.0, 500.0), false);
         assert!(engine.selection.is_empty());
-        assert!(empty_menu.iter().any(|a| a.id == "board.create_card"));
+        assert!(empty_menu.iter().any(|a| a.id == "tool.card"));
     }
 
     #[test]
@@ -2041,7 +2082,7 @@ mod tests {
     }
 
     #[test]
-    fn command_palette_card_frame_checked_state_and_clean_wording() {
+    fn command_palette_clean_wording_and_separate_text_card_tools() {
         for meta in actions::ALL_ACTIONS {
             assert!(
                 !meta.fallback_title.contains("Toggle "),
@@ -2049,60 +2090,96 @@ mod tests {
                 meta.key,
                 meta.fallback_title
             );
+            assert_ne!(meta.key, "editor.toggle_card_chrome");
+            assert_ne!(meta.key, "board.create_card");
         }
 
-        let mut engine = CanvasEngine::new(BoardId("palette-card-frame".to_owned()));
+        let mut engine = CanvasEngine::new(BoardId("palette-tools".to_owned()));
         let vp = Vec2::new(1280.0, 800.0);
-        let card_id = engine
-            .create_card(Rect::new(40.0, 40.0, 220.0, 120.0), "Hello")
-            .unwrap();
-        engine.selection.clear();
-        engine.selection.insert(card_id);
+        let card_action = find_action(&engine, "card", "tool.card");
+        assert_eq!(card_action.fallback_title, "Card Tool");
+        assert_eq!(card_action.shortcut.as_deref(), Some("S"));
 
-        let frame_before = find_action(&engine, "card frame", "editor.toggle_card_chrome");
-        assert_eq!(frame_before.fallback_title, "Card frame");
-        assert_eq!(
-            frame_before.check,
-            Some(ActionCheckState {
-                kind: ActionCheckKind::Checkbox,
-                checked: true,
-                mixed: false,
-            })
+        // S -> Card tool, T -> Text tool, Shift+S -> Section tool
+        let _ = engine.handle_key_down(
+            &KeyPress {
+                key: "s",
+                code: "KeyS",
+                mods: 0,
+                now_ms: 10,
+            },
+            vp,
         );
+        assert_eq!(engine.tool_mode, ToolMode::Card);
+        assert_eq!(engine.selection_overlay().hover_cursor, "crosshair");
 
-        let _ = engine.run_action(ActionId::ToggleCardChrome, vp);
-        assert_eq!(
-            find_action(&engine, "card frame", "editor.toggle_card_chrome").check,
-            Some(ActionCheckState {
-                kind: ActionCheckKind::Checkbox,
-                checked: false,
-                mixed: false,
-            })
+        let _ = engine.handle_key_down(
+            &KeyPress {
+                key: "t",
+                code: "KeyT",
+                mods: 0,
+                now_ms: 20,
+            },
+            vp,
         );
+        assert_eq!(engine.tool_mode, ToolMode::Text);
+        assert_eq!(engine.selection_overlay().hover_cursor, "text");
+
+        let _ = engine.handle_key_down(
+            &KeyPress {
+                key: "S",
+                code: "KeyS",
+                mods: keymap::MOD_SHIFT,
+                now_ms: 30,
+            },
+            vp,
+        );
+        assert_eq!(engine.tool_mode, ToolMode::Section);
+    }
+
+    fn assert_session_rect(session: &EditSessionView, expected: Rect) {
+        assert!((session.screen_x - expected.x).abs() < 1e-4);
+        assert!((session.screen_y - expected.y).abs() < 1e-4);
+        assert!((session.screen_width - expected.width).abs() < 1e-4);
+        assert!((session.screen_height - expected.height).abs() < 1e-4);
     }
 
     #[test]
-    fn create_card_action_starts_blank_in_edit_mode() {
-        let mut engine = CanvasEngine::new(BoardId("blank-new-card".to_owned()));
+    fn card_tool_click_places_blank_300x150_card_in_edit_mode() {
+        use canvas_schema::{CardChrome, TextSizing};
+
+        let mut engine = CanvasEngine::new(BoardId("blank-card-click".to_owned()));
         let vp = Vec2::new(1280.0, 800.0);
 
         assert_eq!(
-            engine.run_action(ActionId::CreateCard, vp),
+            engine.run_action(ActionId::ToolCard, vp),
             ActionEffect::Handled
         );
+        assert_eq!(engine.tool_mode, ToolMode::Card);
+
+        engine.pointer_down_unified(sample(400.0, 300.0, 10), false, false);
+        assert!(engine.selection_overlay().creating_card.is_none());
+        engine.pointer_up_unified(sample(402.0, 301.0, 20));
+
+        assert_eq!(engine.tool_mode, ToolMode::Select);
         let session = engine.active_edit_session().unwrap();
-        assert_eq!(session.text, "");
-        assert_eq!(session.caret_utf16, 0);
-        assert!((session.screen_width - 300.0).abs() < 1e-4);
-        assert!((session.screen_height - 150.0).abs() < 1e-4);
+        assert_eq!((session.text.as_str(), session.caret_utf16), ("", 0));
+        assert_eq!(
+            (session.style.chrome, session.style.sizing),
+            (CardChrome::Card, TextSizing::AutoHeight)
+        );
+        assert_session_rect(&session, Rect::new(250.0, 225.0, 300.0, 150.0));
     }
 
     #[test]
     fn blank_card_stays_visible_styled_and_reeditable_after_exit() {
         let mut engine = CanvasEngine::new(BoardId("blank-card-rest".to_owned()));
         let vp = Vec2::new(1280.0, 800.0);
-        let _ = engine.run_action(ActionId::CreateCard, vp);
+        engine.set_tool_mode(ToolMode::Card);
+        engine.pointer_down_unified(sample(400.0, 300.0, 10), false, false);
+        engine.pointer_up_unified(sample(400.0, 300.0, 20));
 
+        // Leaving an empty framed card does NOT auto-delete it.
         engine.end_editing();
         let cards = engine.visible_rendered_cards(vp);
         assert_eq!(cards.len(), 1);
@@ -2118,6 +2195,41 @@ mod tests {
         let cy = styled[0].screen_y + styled[0].screen_height * 0.5;
         let reopened = engine.begin_editing_at(Vec2::new(cx, cy)).unwrap();
         assert_eq!(reopened.text, "");
+    }
+
+    #[test]
+    fn card_tool_drag_previews_and_places_custom_sized_card() {
+        use canvas_schema::CardChrome;
+
+        let mut engine = CanvasEngine::new(BoardId("blank-card-drag".to_owned()));
+        engine.set_tool_mode(ToolMode::Card);
+
+        engine.pointer_down_unified(sample(100.0, 120.0, 10), false, false);
+        engine.pointer_move_unified(&[sample(520.0, 360.0, 20)], false);
+        let preview = engine.selection_overlay().creating_card.unwrap();
+        assert!((preview.x - 100.0).abs() < 1e-4);
+        assert!((preview.y - 120.0).abs() < 1e-4);
+        assert!((preview.width - 420.0).abs() < 1e-4);
+        assert!((preview.height - 240.0).abs() < 1e-4);
+
+        engine.pointer_up_unified(sample(520.0, 360.0, 30));
+        assert_eq!(engine.tool_mode, ToolMode::Select);
+        assert!(engine.selection_overlay().creating_card.is_none());
+
+        let session = engine.active_edit_session().unwrap();
+        assert_eq!(session.style.chrome, CardChrome::Card);
+        assert!((session.screen_width - 420.0).abs() < 1e-4);
+        assert!((session.screen_height - 240.0).abs() < 1e-4);
+
+        // Short drag (>= 6px) clamps to min 160x130.
+        engine.end_editing();
+        engine.set_tool_mode(ToolMode::Card);
+        engine.pointer_down_unified(sample(600.0, 100.0, 40), false, false);
+        engine.pointer_move_unified(&[sample(640.0, 130.0, 50)], false);
+        engine.pointer_up_unified(sample(640.0, 130.0, 60));
+        let clamped = engine.active_edit_session().unwrap();
+        assert!((clamped.screen_width - 160.0).abs() < 1e-4);
+        assert!((clamped.screen_height - 130.0).abs() < 1e-4);
     }
 
     #[test]

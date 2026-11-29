@@ -6,8 +6,8 @@ use canvas_engine::{ActionId, CanvasEngine, KeyPress, ToolMode};
 use canvas_layout::{BuiltInMathLayouter, MathLayouter};
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
-    AgentTurnId, BoardId, CardChrome, ClientId, ClientKind, Command, ConnectorCap, EraserMode,
-    InputEvent, NodeId, StylusSample, SyncServerMsg, TextAlign, TextFont,
+    AgentTurnId, BoardId, ClientId, ClientKind, Command, ConnectorCap, EraserMode, InputEvent,
+    NodeId, StylusSample, SyncServerMsg, TextAlign, TextFont,
 };
 use canvas_sync::Utf16Splice;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -39,6 +39,7 @@ impl WasmCanvas {
             "eraser" => ToolMode::Eraser,
             "hand" => ToolMode::Hand,
             "text" => ToolMode::Text,
+            "card" => ToolMode::Card,
             "lasso" => ToolMode::Lasso,
             "section" => ToolMode::Section,
             "connector" => ToolMode::Connector,
@@ -650,20 +651,6 @@ impl WasmCanvas {
     #[wasm_bindgen(js_name = adjustSelectionFontSize)]
     pub fn adjust_selection_font_size(&mut self, delta_px: f64) {
         self.engine.adjust_selection_font_size(delta_px);
-    }
-
-    #[wasm_bindgen(js_name = setSelectionChrome)]
-    pub fn set_selection_chrome(&mut self, chrome: &str) {
-        let parsed = match chrome {
-            "loose" => CardChrome::Loose,
-            _ => CardChrome::Card,
-        };
-        self.engine.set_selection_chrome(parsed);
-    }
-
-    #[wasm_bindgen(js_name = toggleSelectionChrome)]
-    pub fn toggle_selection_chrome(&mut self) {
-        self.engine.toggle_selection_chrome();
     }
 
     #[wasm_bindgen(js_name = setSelectionInkColor)]

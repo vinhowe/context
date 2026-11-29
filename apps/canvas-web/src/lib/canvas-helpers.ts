@@ -132,6 +132,7 @@ const VALID_TOOL_MODES = new Set<ToolMode>([
   "select",
   "hand",
   "text",
+  "card",
   "ink",
   "eraser",
   "lasso",

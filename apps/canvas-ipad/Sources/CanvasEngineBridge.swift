@@ -13,6 +13,7 @@ enum CanvasToolMode: UInt8, Sendable {
   case lasso = 5
   case section = 6
   case connector = 7
+  case card = 8
 }
 
 enum CanvasEraserMode: UInt8, Sendable {
@@ -488,24 +489,6 @@ final class CanvasEngineBridge {
   func adjustSelectionFontSize(_ deltaPx: Double) {
     guard let h = handle else { return }
     canvas_adjust_selection_font_size(h, deltaPx)
-    refreshSelectionOverlay()
-    refreshEditSession()
-    flushSyncOutbox()
-    onNeedsRedraw?()
-  }
-
-  func setSelectionChrome(_ chrome: String) {
-    guard let h = handle else { return }
-    chrome.withCString { canvas_set_selection_chrome(h, $0) }
-    refreshSelectionOverlay()
-    refreshEditSession()
-    flushSyncOutbox()
-    onNeedsRedraw?()
-  }
-
-  func toggleSelectionChrome() {
-    guard let h = handle else { return }
-    canvas_toggle_selection_chrome(h)
     refreshSelectionOverlay()
     refreshEditSession()
     flushSyncOutbox()

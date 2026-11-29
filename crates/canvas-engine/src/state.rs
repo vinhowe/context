@@ -16,6 +16,7 @@ pub enum ToolMode {
     Lasso,
     Section,
     Connector,
+    Card,
 }
 
 impl ToolMode {
@@ -30,6 +31,7 @@ impl ToolMode {
             Self::Lasso => 5,
             Self::Section => 6,
             Self::Connector => 7,
+            Self::Card => 8,
         }
     }
 
@@ -43,6 +45,7 @@ impl ToolMode {
             5 => Self::Lasso,
             6 => Self::Section,
             7 => Self::Connector,
+            8 => Self::Card,
             _ => Self::Select,
         }
     }
@@ -58,6 +61,7 @@ impl ToolMode {
             Self::Lasso => "lasso",
             Self::Section => "section",
             Self::Connector => "connector",
+            Self::Card => "card",
         }
     }
 }
@@ -185,6 +189,10 @@ pub enum ToolState {
     Resizing(ResizingState),
     Rotating(RotatingState),
     CreatingText {
+        start_world: Vec2,
+        current_world: Vec2,
+    },
+    CreatingCard {
         start_world: Vec2,
         current_world: Vec2,
     },

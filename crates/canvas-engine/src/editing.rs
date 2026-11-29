@@ -357,11 +357,10 @@ fn fit_card_bounds_to_layout(engine: &mut CanvasEngine, node_id: &NodeId, text_k
     }
     let text = engine.sync.text.get_text(text_key);
     let layout = layout_card_styled(&text, existing.bounds.width, &style);
-    let min_h = match style.chrome {
-        CardChrome::Card => 130.0,
-        CardChrome::Loose => 0.0,
+    let needed_h = match style.chrome {
+        CardChrome::Card => existing.bounds.height.max(layout.size_height).max(130.0),
+        CardChrome::Loose => layout.size_height,
     };
-    let needed_h = layout.size_height.max(min_h);
     let needed_w = if style.sizing == TextSizing::AutoWidth {
         layout.size_width
     } else {

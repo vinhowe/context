@@ -351,8 +351,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     case "arrange.bring_forward", "edit.bring_forward": return "square.2.layers.3d.top.filled"
     case "arrange.send_backward", "edit.send_backward": return "square.2.layers.3d.bottom.filled"
     case "edit.edit_selected_card": return "pencil"
-    case "editor.toggle_card_chrome", "edit.toggle_card_chrome": return "square.dashed"
-    case "board.create_card": return "plus.rectangle"
+    case "tool.card": return "note.text"
     case "tool.section": return "rectangle.dashed"
     case "edit.select_all": return "checkmark.square"
     case "edit.undo": return "arrow.uturn.backward"
@@ -640,7 +639,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       if bridge.editSession != nil {
         bridge.endEditing()
       }
-      if bridge.toolMode == .text {
+      if bridge.toolMode == .text || bridge.toolMode == .card {
         bridge.setToolMode(.select)
       }
     }
@@ -671,10 +670,6 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     }
 
     let pt = touch.location(in: self)
-    // Figma Text (`T`) tool: single tap on an existing card/text enters editing immediately.
-    if bridge.toolMode == .text && bridge.beginEditing(atX: pt.x, y: pt.y) {
-      return
-    }
 
     let hitTransformHandle =
       bridge.toolMode == .select && (mods & 1) == 0 && isNearSelectionTransformHandle(pt)

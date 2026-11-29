@@ -289,14 +289,15 @@ struct CanvasToolDockView: View {
   let dock: DockInteraction
 
   @GestureState private var isGestureActive = false
-  @State private var measuredHorizontalToolsWidth: CGFloat = 401
-  @State private var measuredVerticalToolsHeight: CGFloat = 365
+  @State private var measuredHorizontalToolsWidth: CGFloat = 356
+  @State private var measuredVerticalToolsHeight: CGFloat = 356
 
   private static let toolSpecs: [DockToolSpec] = [
     DockToolSpec(id: "toolbar.tool_select", mode: .select, systemImage: "cursorarrow", fallback: "Select", shortcut: "V"),
     DockToolSpec(id: "toolbar.tool_lasso", mode: .lasso, systemImage: "lasso", fallback: "Lasso", shortcut: "L"),
     DockToolSpec(id: "toolbar.tool_hand", mode: .hand, systemImage: "hand.raised", fallback: "Hand", shortcut: "H"),
     DockToolSpec(id: "toolbar.tool_text", mode: .text, systemImage: "textformat", fallback: "Text", shortcut: "T"),
+    DockToolSpec(id: "toolbar.tool_card", mode: .card, systemImage: "note.text", fallback: "Card", shortcut: "S"),
     DockToolSpec(id: "toolbar.tool_section", mode: .section, systemImage: "rectangle.dashed", fallback: "Section", shortcut: "⇧S"),
     DockToolSpec(id: "toolbar.tool_connector", mode: .connector, systemImage: "arrow.turn.down.right", fallback: "Connect", shortcut: "A"),
     DockToolSpec(id: "toolbar.tool_ink", mode: .ink, systemImage: "pencil.tip", fallback: "Ink", shortcut: "P"),
@@ -383,29 +384,6 @@ struct CanvasToolDockView: View {
           guard !dock.isTapSuppressed() else { return }
           bridge.setToolMode(spec.mode)
         }
-      }
-
-      Rectangle()
-        .fill(Color.primary.opacity(0.14))
-        .frame(width: isVertical ? 18 : 1, height: isVertical ? 1 : 18)
-        .padding(.horizontal, isVertical ? 0 : 2)
-        .padding(.vertical, isVertical ? 2 : 0)
-        .accessibilityHidden(true)
-
-      DockToolButton(
-        systemImage: "plus",
-        copyId: "toolbar.add_card",
-        fallback: "New Card",
-        shortcut: "S",
-        tooltipPlacement: tooltipSide,
-        tooltipEnabled: !dock.isDragging
-      ) {
-        guard !dock.isTapSuppressed() else { return }
-        bridge.runAction(
-          id: "board.create_card",
-          viewportW: viewportSize.width,
-          viewportH: viewportSize.height
-        )
       }
     }
     .fixedSize()

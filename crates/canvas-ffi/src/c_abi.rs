@@ -1,8 +1,8 @@
 use canvas_engine::{ActionId, CanvasEngine, KeyPress, ToolMode};
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
-    BoardId, CardChrome, ClientId, ClientKind, ConnectorCap, EraserMode, InputEvent, NodeId,
-    StylusSample, SyncServerMsg, TextAlign, TextFont,
+    BoardId, ClientId, ClientKind, ConnectorCap, EraserMode, InputEvent, NodeId, StylusSample,
+    SyncServerMsg, TextAlign, TextFont,
 };
 use canvas_sync::Utf16Splice;
 use core::ffi::{CStr, c_char};
@@ -739,31 +739,6 @@ pub unsafe extern "C" fn canvas_set_selection_align(
 #[unsafe(no_mangle)]
 pub extern "C" fn canvas_adjust_selection_font_size(handle: *mut CanvasHandle, delta_px: f64) {
     with_handle(handle, |eng| eng.adjust_selection_font_size(delta_px));
-}
-
-/// Set the card frame chrome (`"card" | "loose"`) uniformly across selected cards/loose text.
-///
-/// # Safety
-/// `chrome` must be null or a valid NUL-terminated UTF-8 C string.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn canvas_set_selection_chrome(
-    handle: *mut CanvasHandle,
-    chrome: *const c_char,
-) {
-    if chrome.is_null() {
-        return;
-    }
-    let raw = unsafe { CStr::from_ptr(chrome) }.to_str().unwrap_or("card");
-    let parsed = match raw {
-        "loose" => CardChrome::Loose,
-        _ => CardChrome::Card,
-    };
-    with_handle(handle, |eng| eng.set_selection_chrome(parsed));
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn canvas_toggle_selection_chrome(handle: *mut CanvasHandle) {
-    with_handle(handle, CanvasEngine::toggle_selection_chrome);
 }
 
 #[unsafe(no_mangle)]

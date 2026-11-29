@@ -2,12 +2,9 @@ use crate::hierarchy::{
     can_group_selection, can_ungroup_selection, group_selection, ungroup_selection,
 };
 use crate::select::{delete_selection, duplicate_selection, nudge_selection, reorder_selection};
-use crate::selection_style::{
-    PropertyState, aggregate_text_style, cycle_selection_connector_caps, selected_style_target_ids,
-    toggle_selected_chrome,
-};
+use crate::selection_style::{cycle_selection_connector_caps, selected_style_target_ids};
 use crate::{CanvasEngine, ToolMode};
-use canvas_math::{Rect, Vec2};
+use canvas_math::Vec2;
 use canvas_schema::EraserMode;
 use serde::Serialize;
 
@@ -18,6 +15,7 @@ pub enum ActionId {
     ToolSelect,
     ToolHand,
     ToolText,
+    ToolCard,
     ToolInk,
     ToolEraser,
     ToolLasso,
@@ -30,7 +28,6 @@ pub enum ActionId {
     SelectEraserPreset(u8),
     ToolSizeDecrease,
     ToolSizeIncrease,
-    CreateCard,
     SelectAll,
     ClearSelection,
     DeleteSelection,
@@ -48,7 +45,6 @@ pub enum ActionId {
     NudgeDownFast,
     BringForward,
     SendBackward,
-    ToggleCardChrome,
     EditSelectedCard,
     Undo,
     Redo,
@@ -180,6 +176,17 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         category: "Tools",
         keywords: &["text", "type", "label", "loose", "typography"],
         default_chord: Some("T"),
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
+        id: ActionId::ToolCard,
+        key: "tool.card",
+        copy_id: "action.tool_card",
+        fallback_title: "Card Tool",
+        category: "Tools",
+        keywords: &["card", "sticky", "note", "box", "add", "create"],
+        default_chord: Some("S"),
         ui_key_input: None,
         ui_key_mods: 0,
     },
@@ -380,17 +387,6 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         ui_key_mods: 0,
     },
     ActionMeta {
-        id: ActionId::CreateCard,
-        key: "board.create_card",
-        copy_id: "action.create_card",
-        fallback_title: "New Card",
-        category: "Board",
-        keywords: &["sticky", "note", "card", "add", "create", "box"],
-        default_chord: Some("S"),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
         id: ActionId::SelectAll,
         key: "edit.select_all",
         copy_id: "action.select_all",
@@ -496,27 +492,6 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         default_chord: Some("Mod+["),
         ui_key_input: Some("["),
         ui_key_mods: 1,
-    },
-    ActionMeta {
-        id: ActionId::ToggleCardChrome,
-        key: "editor.toggle_card_chrome",
-        copy_id: "action.toggle_card_chrome",
-        fallback_title: "Card frame",
-        category: "Editor",
-        keywords: &[
-            "toggle",
-            "card",
-            "border",
-            "frame",
-            "chrome",
-            "loose",
-            "text",
-            "borderless",
-            "convert",
-        ],
-        default_chord: None,
-        ui_key_input: None,
-        ui_key_mods: 0,
     },
     ActionMeta {
         id: ActionId::Undo,
@@ -636,19 +611,6 @@ fn has_selected_connector(engine: &CanvasEngine) -> bool {
     })
 }
 
-fn card_chrome_check_state(engine: &CanvasEngine) -> ActionCheckState {
-    let (checked, mixed) = match aggregate_text_style(engine).map(|s| s.chrome) {
-        Some(PropertyState::Same(canvas_schema::CardChrome::Card)) => (true, false),
-        Some(PropertyState::Mixed) => (false, true),
-        _ => (false, false),
-    };
-    ActionCheckState {
-        kind: ActionCheckKind::Checkbox,
-        checked,
-        mixed,
-    }
-}
-
 /// Evaluate live toggle or mutually-exclusive mode state for Command Palette actions.
 #[must_use]
 pub fn action_check(engine: &CanvasEngine, id: ActionId) -> Option<ActionCheckState> {
@@ -658,7 +620,6 @@ pub fn action_check(engine: &CanvasEngine, id: ActionId) -> Option<ActionCheckSt
             checked: engine.prefs.vim_mode,
             mixed: false,
         }),
-        ActionId::ToggleCardChrome => Some(card_chrome_check_state(engine)),
         ActionId::SetEraserModePixel => Some(ActionCheckState {
             kind: ActionCheckKind::Radio,
             checked: engine.prefs.eraser_mode == EraserMode::VectorSplit,
@@ -708,7 +669,6 @@ pub fn action_availability(engine: &CanvasEngine, id: ActionId) -> ActionAvailab
         | ActionId::BringForward
         | ActionId::SendBackward
         | ActionId::ClearSelection
-        | ActionId::ToggleCardChrome
             if engine.selection.is_empty() =>
         {
             ActionAvailability::Disabled("action.reason_requires_selection")
@@ -734,6 +694,7 @@ fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> Acti
         ActionId::ToolSelect => engine.set_tool_mode(ToolMode::Select),
         ActionId::ToolHand => engine.set_tool_mode(ToolMode::Hand),
         ActionId::ToolText => engine.set_tool_mode(ToolMode::Text),
+        ActionId::ToolCard => engine.set_tool_mode(ToolMode::Card),
         ActionId::ToolInk => engine.set_tool_mode(ToolMode::Ink),
         ActionId::ToolEraser => engine.set_tool_mode(ToolMode::Eraser),
         ActionId::ToolLasso => engine.set_tool_mode(ToolMode::Lasso),
@@ -757,7 +718,6 @@ fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> Acti
         }
         ActionId::ToolSizeDecrease => adjust_active_tool_size(engine, -1.0),
         ActionId::ToolSizeIncrease => adjust_active_tool_size(engine, 1.0),
-        ActionId::CreateCard => create_centered_card(engine, viewport),
         ActionId::SelectAll => {
             engine.selection = engine.sync.view_doc.nodes.keys().cloned().collect();
         }
@@ -777,7 +737,6 @@ fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> Acti
         ActionId::NudgeDownFast => nudge_selection(engine, 0.0, 10.0),
         ActionId::BringForward => reorder_selection(engine, true),
         ActionId::SendBackward => reorder_selection(engine, false),
-        ActionId::ToggleCardChrome => toggle_selected_chrome(engine),
         ActionId::EditSelectedCard => {
             if engine.selection.len() == 1
                 && let Some(id) = engine.selection.iter().next().cloned()
@@ -818,29 +777,10 @@ fn adjust_active_tool_size(engine: &mut CanvasEngine, dir: f32) {
         ToolMode::Select
         | ToolMode::Hand
         | ToolMode::Text
+        | ToolMode::Card
         | ToolMode::Lasso
         | ToolMode::Section
         | ToolMode::Connector => {}
-    }
-}
-
-fn create_centered_card(engine: &mut CanvasEngine, viewport: Vec2) {
-    let count = engine.doc().nodes.len();
-    #[allow(clippy::cast_precision_loss)]
-    let stagger = ((count % 5) as f64) * 24.0;
-    let center = engine
-        .camera
-        .screen_to_world(Vec2::new(viewport.x * 0.5, viewport.y * 0.5));
-    let bounds = Rect::new(
-        center.x - 150.0 + stagger,
-        center.y - 75.0 + stagger,
-        300.0,
-        150.0,
-    );
-    if let Ok(id) = engine.create_card(bounds, "") {
-        engine.selection.clear();
-        engine.selection.insert(id.clone());
-        let _ = engine.begin_editing_node(&id);
     }
 }
 

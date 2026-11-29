@@ -3,7 +3,6 @@ import { saveUserPrefs } from "#lib/prefs-sync";
 import type { SyncStatus } from "#lib/sync";
 import type {
   CanvasBridge,
-  CardChrome,
   ConnectorCap,
   EraserMode,
   TextAlign,
@@ -153,7 +152,6 @@ export interface SelectionStyleActions {
   setFont: (font: TextFont) => void;
   setAlign: (align: TextAlign) => void;
   adjustSize: (deltaPx: number) => void;
-  setChrome: (chrome: CardChrome) => void;
   setInkColor: (l: number, c: number, h: number) => void;
   adjustInkWidth: (delta: number) => void;
   setSectionTitle: (nodeId: string, title: string) => void;
@@ -184,7 +182,6 @@ export function createSelectionStyleActions(
     setFont: (f) => mutate((c) => c.setSelectionFont(f)),
     setAlign: (a) => mutate((c) => c.setSelectionAlign(a)),
     adjustSize: (d) => mutate((c) => c.adjustSelectionFontSize(d)),
-    setChrome: (ch) => mutate((c) => c.setSelectionChrome(ch)),
     setInkColor: (l, ch, h) => mutate((c) => c.setSelectionInkColor(l, ch, h)),
     adjustInkWidth: (d) => mutate((c) => c.adjustSelectionInkWidth(d)),
     setSectionTitle: (id, title) => mutate((c) => c.setSectionTitle(id, title)),

@@ -116,8 +116,6 @@ char *canvas_selection_overlay_json(CanvasHandle *handle);
 void canvas_set_selection_font(CanvasHandle *handle, const char *font);
 void canvas_set_selection_align(CanvasHandle *handle, const char *align);
 void canvas_adjust_selection_font_size(CanvasHandle *handle, double delta_px);
-void canvas_set_selection_chrome(CanvasHandle *handle, const char *chrome);
-void canvas_toggle_selection_chrome(CanvasHandle *handle);
 void canvas_set_selection_ink_color(CanvasHandle *handle, float l, float c, float h);
 void canvas_adjust_selection_ink_width(CanvasHandle *handle, float delta);
 char *canvas_visible_sections_json(CanvasHandle *handle, double viewport_w, double viewport_h);

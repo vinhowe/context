@@ -42,6 +42,11 @@ const SNAP_THRESHOLD_PX: f64 = 6.0;
 const MIN_NODE_SIZE: f64 = 24.0;
 const MIN_CARD_WIDTH: f64 = 120.0;
 const MIN_SECTION_SIZE: f64 = 120.0;
+const DEFAULT_CARD_W: f64 = 300.0;
+const DEFAULT_CARD_H: f64 = 150.0;
+const MIN_DRAG_CARD_W: f64 = 160.0;
+const MIN_DRAG_CARD_H: f64 = 130.0;
+const CARD_DRAG_THRESHOLD_PX: f64 = 6.0;
 
 /// Screen-space oriented bounding box for selection & hover outlines.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -101,6 +106,7 @@ pub struct SelectionOverlayView {
     pub marquee: Option<Rect>,
     pub lasso_polygon: Vec<Vec2>,
     pub creating_text: Option<Rect>,
+    pub creating_card: Option<Rect>,
     pub creating_section: Option<Rect>,
     pub connector_handles: Option<ConnectorHandlesView>,
     pub connector_snap_point: Option<Vec2>,
@@ -163,6 +169,14 @@ pub fn pointer_down(engine: &mut CanvasEngine, screen: Vec2, mods: u8) {
             engine.selection.clear();
             engine.entered_group = None;
             engine.tool = ToolState::CreatingText {
+                start_world: world,
+                current_world: world,
+            };
+        }
+        ToolMode::Card => {
+            engine.selection.clear();
+            engine.entered_group = None;
+            engine.tool = ToolState::CreatingCard {
                 start_world: world,
                 current_world: world,
             };
@@ -365,6 +379,12 @@ pub fn pointer_move(engine: &mut CanvasEngine, screen: Vec2, mods: u8) {
         ToolState::Rotating(rot) => pointer_move_rotate(engine, &rot.clone(), world, shift),
         ToolState::CreatingText { start_world, .. } => {
             engine.tool = ToolState::CreatingText {
+                start_world: *start_world,
+                current_world: world,
+            };
+        }
+        ToolState::CreatingCard { start_world, .. } => {
+            engine.tool = ToolState::CreatingCard {
                 start_world: *start_world,
                 current_world: world,
             };
@@ -581,6 +601,13 @@ pub fn pointer_up(engine: &mut CanvasEngine, screen: Vec2) {
         } => {
             let end_world = resolve_end_world(engine.camera, screen, current_world);
             finish_create_loose_text(engine, start_world, end_world);
+        }
+        ToolState::CreatingCard {
+            start_world,
+            current_world,
+        } => {
+            let end_world = resolve_end_world(engine.camera, screen, current_world);
+            finish_create_card(engine, start_world, end_world);
         }
         ToolState::CreatingSection {
             start_world,
@@ -931,6 +958,27 @@ fn commit_connector_end(engine: &mut CanvasEngine, st: DraggingConnectorEndState
 fn finish_create_loose_text(engine: &mut CanvasEngine, start_world: Vec2, end_world: Vec2) {
     let z = Camera::clamped_zoom(engine.camera.zoom);
     let drag_px = (end_world.x - start_world.x).abs() * z;
+    if drag_px < 20.0
+        && let Some(hit_id) = hit_test_node(
+            &engine.sync.view_doc,
+            &engine.sync.text,
+            start_world,
+            engine.camera.zoom,
+            engine.entered_group.as_ref(),
+        )
+        && engine.sync.view_doc.nodes.get(&hit_id).is_some_and(|n| {
+            matches!(
+                n.kind,
+                NodeKind::Card { style, .. } if style.chrome == CardChrome::Loose
+            )
+        })
+    {
+        let screen = engine.camera.world_to_screen(start_world);
+        engine.set_tool_mode(ToolMode::Select);
+        if engine.begin_editing_at(screen).is_some() {
+            return;
+        }
+    }
     let (bounds, style) = if drag_px >= 20.0 {
         let r = rect_from_points(start_world, end_world);
         (
@@ -945,6 +993,33 @@ fn finish_create_loose_text(engine: &mut CanvasEngine, start_world: Vec2, end_wo
     };
     engine.set_tool_mode(ToolMode::Select);
     if let Ok(id) = engine.create_styled_card(bounds, "", style) {
+        engine.selection.clear();
+        engine.selection.insert(id.clone());
+        let _ = engine.begin_editing_node(&id);
+    }
+}
+
+fn finish_create_card(engine: &mut CanvasEngine, start_world: Vec2, end_world: Vec2) {
+    let z = Camera::clamped_zoom(engine.camera.zoom);
+    let drag_px = (end_world.x - start_world.x).hypot(end_world.y - start_world.y) * z;
+    let bounds = if drag_px >= CARD_DRAG_THRESHOLD_PX {
+        let r = rect_from_points(start_world, end_world);
+        Rect::new(
+            r.x,
+            r.y,
+            r.width.max(MIN_DRAG_CARD_W),
+            r.height.max(MIN_DRAG_CARD_H),
+        )
+    } else {
+        Rect::new(
+            start_world.x - DEFAULT_CARD_W * 0.5,
+            start_world.y - DEFAULT_CARD_H * 0.5,
+            DEFAULT_CARD_W,
+            DEFAULT_CARD_H,
+        )
+    };
+    engine.set_tool_mode(ToolMode::Select);
+    if let Ok(id) = engine.create_styled_card(bounds, "", CardStyle::default()) {
         engine.selection.clear();
         engine.selection.insert(id.clone());
         let _ = engine.begin_editing_node(&id);
@@ -1498,6 +1573,7 @@ struct ToolOverlayPreviews {
     marquee: Option<Rect>,
     lasso_polygon: Vec<Vec2>,
     creating_text: Option<Rect>,
+    creating_card: Option<Rect>,
     creating_section: Option<Rect>,
 }
 
@@ -1550,6 +1626,18 @@ fn project_tool_previews(engine: &CanvasEngine, cam: Camera, z: f64) -> ToolOver
         }
         _ => None,
     };
+    let creating_card = match &engine.tool {
+        ToolState::CreatingCard {
+            start_world,
+            current_world,
+        } => {
+            let drag_px =
+                (current_world.x - start_world.x).hypot(current_world.y - start_world.y) * z;
+            (drag_px >= CARD_DRAG_THRESHOLD_PX)
+                .then(|| world_rect_to_screen(cam, rect_from_points(*start_world, *current_world)))
+        }
+        _ => None,
+    };
     let creating_section = match &engine.tool {
         ToolState::CreatingSection {
             start_world,
@@ -1564,6 +1652,7 @@ fn project_tool_previews(engine: &CanvasEngine, cam: Camera, z: f64) -> ToolOver
         marquee,
         lasso_polygon,
         creating_text,
+        creating_card,
         creating_section,
     }
 }
@@ -1611,6 +1700,7 @@ pub fn project_selection_overlay(engine: &CanvasEngine) -> SelectionOverlayView 
         marquee: previews.marquee,
         lasso_polygon: previews.lasso_polygon,
         creating_text: previews.creating_text,
+        creating_card: previews.creating_card,
         creating_section: previews.creating_section,
         connector_handles,
         connector_snap_point: project_connector_snap_point(engine, cam),
@@ -1743,7 +1833,7 @@ fn resolve_hover_cursor(
     }
     if matches!(
         engine.tool_mode,
-        ToolMode::Lasso | ToolMode::Section | ToolMode::Connector
+        ToolMode::Card | ToolMode::Lasso | ToolMode::Section | ToolMode::Connector
     ) {
         return "crosshair";
     }
@@ -1806,7 +1896,7 @@ pub fn selection_context_actions(engine: &CanvasEngine, is_apple: bool) -> Vec<C
     let mut out = Vec::new();
     let specs: &[(ActionId, bool)] = if engine.selection.is_empty() {
         &[
-            (ActionId::CreateCard, false),
+            (ActionId::ToolCard, false),
             (ActionId::ToolSection, false),
             (ActionId::SelectAll, false),
             (ActionId::Undo, false),
@@ -1816,7 +1906,6 @@ pub fn selection_context_actions(engine: &CanvasEngine, is_apple: bool) -> Vec<C
     } else {
         &[
             (ActionId::EditSelectedCard, false),
-            (ActionId::ToggleCardChrome, false),
             (ActionId::GroupSelection, false),
             (ActionId::UngroupSelection, false),
             (ActionId::CycleConnectorCaps, false),

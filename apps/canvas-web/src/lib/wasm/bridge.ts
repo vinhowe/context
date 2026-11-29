@@ -17,7 +17,6 @@ import {
 export type {
   ActionDescriptor,
   CanvasContextMenuState,
-  CardChrome,
   CardStyle,
   ClientKind,
   ConnectorCap,

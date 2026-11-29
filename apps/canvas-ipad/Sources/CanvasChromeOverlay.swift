@@ -282,7 +282,6 @@ struct CanvasChromeOverlay: View {
       onSetFont: { bridge.setSelectionFont($0) },
       onSetAlign: { bridge.setSelectionAlign($0) },
       onAdjustSize: { bridge.adjustSelectionFontSize($0) },
-      onSetChrome: { bridge.setSelectionChrome($0) },
       onSetInkColor: { bridge.setSelectionInkColor($0) },
       onAdjustInkWidth: { bridge.adjustSelectionInkWidth($0) },
       onSetSectionFill: { bridge.setSelectionSectionFill($0) },

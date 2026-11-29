@@ -15,7 +15,6 @@ struct SelectionBarView: View {
   let onSetFont: (String) -> Void
   let onSetAlign: (String) -> Void
   let onAdjustSize: (Double) -> Void
-  let onSetChrome: (String) -> Void
   let onSetInkColor: (OklchColor) -> Void
   let onAdjustInkWidth: (Float) -> Void
   let onSetSectionFill: (OklchColor) -> Void
@@ -119,11 +118,6 @@ struct SelectionBarView: View {
     alignButton(current: style.align, align: "left", icon: "text.alignleft")
     alignButton(current: style.align, align: "center", icon: "text.aligncenter")
     alignButton(current: style.align, align: "right", icon: "text.alignright")
-
-    Divider().frame(height: 18)
-
-    chromeButton(current: style.chrome, chrome: "card", label: "Card", icon: "square")
-    chromeButton(current: style.chrome, chrome: "loose", label: "Loose", icon: "textformat")
   }
 
   @ViewBuilder
@@ -340,26 +334,6 @@ struct SelectionBarView: View {
     }
     .buttonStyle(ConcentricBarButtonStyle(active: current == align))
     .accessibilityAddTraits(current == align ? .isSelected : [])
-  }
-
-  private func chromeButton(
-    current: String?,
-    chrome: String,
-    label: String,
-    icon: String
-  ) -> some View {
-    Button {
-      onSetChrome(chrome)
-    } label: {
-      HStack(spacing: 5) {
-        Image(systemName: icon)
-          .font(.body.weight(.medium))
-        Text(label)
-          .font(.subheadline.weight(.medium))
-      }
-    }
-    .buttonStyle(ConcentricBarButtonStyle(active: current == chrome))
-    .accessibilityAddTraits(current == chrome ? .isSelected : [])
   }
 
   private func connectorCapButton(

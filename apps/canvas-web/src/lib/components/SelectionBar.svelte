@@ -6,12 +6,10 @@
     Group,
     Minus,
     Plus,
-    Square,
     TextAlignCenter,
     TextAlignEnd,
     TextAlignStart,
     Trash,
-    Type,
     Ungroup,
   } from "@lucide/svelte";
   import type { SelectionStyleActions } from "#lib/canvas-actions";
@@ -118,31 +116,6 @@
         onclick={() => p.styleActions.setAlign("right")}
       >
         <TextAlignEnd class="size-3.5" />
-      </Button>
-
-      <Separator />
-
-      <Button
-        data-chrome-choice="card"
-        variant={p.textStyle.chrome === "card" ? "default" : "ghost"}
-        aria-pressed={p.textStyle.chrome === "card"}
-        title="Card frame"
-        class="gap-1.5 px-2 text-xs"
-        onclick={() => p.styleActions.setChrome("card")}
-      >
-        <Square class="size-3.5" />
-        <span>Card</span>
-      </Button>
-      <Button
-        data-chrome-choice="loose"
-        variant={p.textStyle.chrome === "loose" ? "default" : "ghost"}
-        aria-pressed={p.textStyle.chrome === "loose"}
-        title="Loose text"
-        class="gap-1.5 px-2 text-xs"
-        onclick={() => p.styleActions.setChrome("loose")}
-      >
-        <Type class="size-3.5" />
-        <span>Loose</span>
       </Button>
     {/if}
 

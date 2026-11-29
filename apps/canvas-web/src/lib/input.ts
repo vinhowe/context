@@ -18,7 +18,7 @@ import {
 } from "#lib/pointer-modifiers";
 import { MultiTouchTracker } from "#lib/touch-gesture";
 
-export type ToolMode = "select" | "hand" | "text" | "ink" | "eraser" | "lasso" | "section" | "connector";
+export type ToolMode = "select" | "hand" | "text" | "card" | "ink" | "eraser" | "lasso" | "section" | "connector";
 
 export interface RawKeyEvent {
   key: string;

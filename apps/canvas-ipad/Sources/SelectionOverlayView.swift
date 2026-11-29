@@ -16,16 +16,14 @@ struct CanvasCardStyle: Codable, Equatable, Sendable {
   )
 }
 
-/// Multi-selection aggregated typography & frame state (`nil` = mixed across selected text nodes).
+/// Multi-selection aggregated typography state (`nil` = mixed across selected text nodes).
 struct CanvasTextStyle: Codable, Equatable, Sendable {
-  let chrome: String?
   let sizing: String?
   let align: String?
   let font: String?
   let base_font_size: Double?
 
   init(cardStyle: CanvasCardStyle) {
-    self.chrome = cardStyle.chrome
     self.sizing = cardStyle.sizing
     self.align = cardStyle.align
     self.font = cardStyle.font
@@ -125,6 +123,7 @@ struct CanvasSelectionOverlay: Codable, Equatable, Sendable {
   let marquee: CanvasScreenRect?
   let lasso_polygon: [CanvasScreenPoint]
   let creating_text: CanvasScreenRect?
+  let creating_card: CanvasScreenRect?
   let creating_section: CanvasScreenRect?
   let connector_handles: CanvasConnectorHandles?
   let connector_snap_point: CanvasScreenPoint?
@@ -147,6 +146,7 @@ struct CanvasSelectionOverlay: Codable, Equatable, Sendable {
     marquee: nil,
     lasso_polygon: [],
     creating_text: nil,
+    creating_card: nil,
     creating_section: nil,
     connector_handles: nil,
     connector_snap_point: nil,
@@ -240,6 +240,18 @@ struct SelectionOverlayView: View {
           )
           .frame(width: ct.width, height: ct.height)
           .offset(x: ct.x, y: ct.y)
+      }
+
+      if let cc = overlay.creating_card {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+          .fill(CanvasSurfaceColors.cardSurface.opacity(0.65))
+          .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+              .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 3]))
+              .foregroundStyle(Color.primary.opacity(0.6))
+          )
+          .frame(width: cc.width, height: cc.height)
+          .offset(x: cc.x, y: cc.y)
       }
 
       if let cs = overlay.creating_section {

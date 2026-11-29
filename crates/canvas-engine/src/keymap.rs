@@ -268,7 +268,7 @@ fn resolve_single_key(mode: ToolMode, key: &str) -> Option<ActionId> {
         "e" => Some(ActionId::ToolEraser),
         "l" => Some(ActionId::ToolLasso),
         "a" | "x" => Some(ActionId::ToolConnector),
-        "s" => Some(ActionId::CreateCard),
+        "s" => Some(ActionId::ToolCard),
         "=" | "+" => Some(ActionId::ZoomIn),
         "-" => Some(ActionId::ZoomOut),
         "[" if sized => Some(ActionId::ToolSizeDecrease),
@@ -287,6 +287,7 @@ const fn preset_for_tool(mode: ToolMode, slot: u8) -> Option<ActionId> {
         ToolMode::Select
         | ToolMode::Hand
         | ToolMode::Text
+        | ToolMode::Card
         | ToolMode::Lasso
         | ToolMode::Section
         | ToolMode::Connector => None,

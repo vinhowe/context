@@ -89,7 +89,7 @@ interface CardLayout {
   math_ml: string | null;
 }
 
-export type CardChrome = "card" | "loose";
+type CardChrome = "card" | "loose";
 type TextSizing = "auto_height" | "auto_width" | "fixed";
 export type TextAlign = "left" | "center" | "right";
 export type TextFont = "serif" | "sans" | "rounded" | "sketch" | "mono";
@@ -107,7 +107,6 @@ export interface CardStyle {
 }
 
 export interface TextStyleView {
-  chrome: MixedValue<CardChrome>;
   sizing: MixedValue<TextSizing>;
   align: MixedValue<TextAlign>;
   font: MixedValue<TextFont>;
@@ -202,6 +201,7 @@ export interface SelectionOverlayView {
   marquee: { x: number; y: number; width: number; height: number } | null;
   lasso_polygon: { x: number; y: number }[];
   creating_text: { x: number; y: number; width: number; height: number } | null;
+  creating_card: { x: number; y: number; width: number; height: number } | null;
   creating_section: { x: number; y: number; width: number; height: number } | null;
   connector_handles: ConnectorHandlesView | null;
   connector_snap_point: { x: number; y: number } | null;
@@ -225,6 +225,7 @@ export const EMPTY_SELECTION_OVERLAY: SelectionOverlayView = {
   marquee: null,
   lasso_polygon: [],
   creating_text: null,
+  creating_card: null,
   creating_section: null,
   connector_handles: null,
   connector_snap_point: null,

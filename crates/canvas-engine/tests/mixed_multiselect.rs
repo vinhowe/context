@@ -5,13 +5,11 @@
     clippy::float_cmp
 )]
 
-use canvas_engine::{
-    ActionCheckKind, ActionCheckState, ActionId, CanvasEngine, PropertyState, ToolMode,
-};
+use canvas_engine::{ActionId, CanvasEngine, PropertyState, ToolMode};
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
-    BoardId, CardChrome, Command, ConnectorCap, ConnectorEndpoint, InkPointDelta, InkStroke, Node,
-    NodeId, NodeKind, StylusSample, TextAlign, TextFont,
+    BoardId, Command, ConnectorCap, ConnectorEndpoint, InkPointDelta, InkStroke, Node, NodeId,
+    NodeKind, StylusSample, TextAlign, TextFont,
 };
 use std::collections::BTreeMap;
 
@@ -134,7 +132,6 @@ fn setup_heterogeneous_cards() -> (CanvasEngine, NodeId, NodeId) {
     engine.set_selection_font(TextFont::Mono);
     engine.set_selection_align(TextAlign::Right);
     engine.adjust_selection_font_size(6.0);
-    engine.set_selection_chrome(CardChrome::Loose);
     engine.selection.insert(c1.clone());
     (engine, c1, c2)
 }
@@ -154,7 +151,6 @@ fn single_and_homogeneous_text_selection_report_same() {
     let single = engine.selection_overlay().active_text_style.unwrap();
     assert_eq!(single.font, PropertyState::Same(TextFont::Serif));
     assert_eq!(single.align, PropertyState::Same(TextAlign::Left));
-    assert_eq!(single.chrome, PropertyState::Same(CardChrome::Card));
     assert_eq!(single.base_font_size, PropertyState::Same(14.0));
 
     engine.selection.insert(c2);
@@ -170,7 +166,6 @@ fn heterogeneous_text_selection_projects_mixed_and_null_json() {
     let mixed = engine.selection_overlay().active_text_style.unwrap();
     assert_eq!(mixed.font, PropertyState::Mixed);
     assert_eq!(mixed.align, PropertyState::Mixed);
-    assert_eq!(mixed.chrome, PropertyState::Mixed);
     assert_eq!(mixed.base_font_size, PropertyState::Mixed);
     assert!(!mixed.sizing.is_mixed());
 
@@ -178,7 +173,6 @@ fn heterogeneous_text_selection_projects_mixed_and_null_json() {
     let text_json = &json["active_text_style"];
     assert!(text_json["font"].is_null());
     assert!(text_json["align"].is_null());
-    assert!(text_json["chrome"].is_null());
     assert!(text_json["base_font_size"].is_null());
     assert_eq!(text_json["sizing"], "auto_height");
 }
@@ -186,20 +180,6 @@ fn heterogeneous_text_selection_projects_mixed_and_null_json() {
 #[test]
 fn applying_text_style_while_mixed_unifies_atomically_with_single_undo() {
     let (mut engine, _, _) = setup_heterogeneous_cards();
-
-    let card_frame = engine
-        .search_actions("card frame", true)
-        .into_iter()
-        .find(|a| a.id == "editor.toggle_card_chrome")
-        .unwrap();
-    assert_eq!(
-        card_frame.check,
-        Some(ActionCheckState {
-            kind: ActionCheckKind::Checkbox,
-            checked: false,
-            mixed: true,
-        })
-    );
 
     engine.set_selection_font(TextFont::Sans);
     let after_font = engine.selection_overlay().active_text_style.unwrap();
@@ -211,15 +191,10 @@ fn applying_text_style_while_mixed_unifies_atomically_with_single_undo() {
         PropertyState::Mixed
     );
 
-    let _ = engine.run_action(ActionId::ToggleCardChrome, Vec2::new(1200.0, 800.0));
+    engine.set_selection_align(TextAlign::Center);
     assert_eq!(
-        engine.selection_overlay().active_text_style.unwrap().chrome,
-        PropertyState::Same(CardChrome::Card)
-    );
-    engine.set_selection_chrome(CardChrome::Loose);
-    assert_eq!(
-        engine.selection_overlay().active_text_style.unwrap().chrome,
-        PropertyState::Same(CardChrome::Loose)
+        engine.selection_overlay().active_text_style.unwrap().align,
+        PropertyState::Same(TextAlign::Center)
     );
 }
 
