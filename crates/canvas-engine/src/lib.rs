@@ -226,8 +226,7 @@ impl CanvasEngine {
                 pos: cc.current_world,
             };
         }
-        if let Some((canvas_schema::ConnectorEndpoint::Bound { node_id, .. }, _)) =
-            &cc.hover_target
+        if let Some((canvas_schema::ConnectorEndpoint::Bound { node_id, .. }, _)) = &cc.hover_target
             && !nodes.contains_key(node_id)
         {
             cc.hover_target = None;
@@ -3427,7 +3426,15 @@ mod tests {
         assert!(engine.check_invariants().is_ok());
 
         let _ = engine.run_action(ActionId::PasteSelection, vp);
-        assert_eq!(engine.doc().nodes.values().filter(|n| n.is_locked()).count(), 1);
+        assert_eq!(
+            engine
+                .doc()
+                .nodes
+                .values()
+                .filter(|n| n.is_locked())
+                .count(),
+            1
+        );
         assert!(engine.check_invariants().is_ok());
     }
 

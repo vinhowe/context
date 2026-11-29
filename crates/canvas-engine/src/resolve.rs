@@ -110,10 +110,7 @@ fn reparent_surviving_children(doc: &BoardDoc, to_delete: &BTreeSet<NodeId>) -> 
     out
 }
 
-fn collect_delete_targets(
-    doc: &BoardDoc,
-    ids: &[NodeId],
-) -> Result<BTreeSet<NodeId>, Rejection> {
+fn collect_delete_targets(doc: &BoardDoc, ids: &[NodeId]) -> Result<BTreeSet<NodeId>, Rejection> {
     let mut to_delete = BTreeSet::new();
     for id in ids {
         let Some(existing) = doc.nodes.get(id) else {
