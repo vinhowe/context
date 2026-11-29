@@ -9,7 +9,8 @@
   "scripts": {
     "start": "node src/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --since-last-run",
+    "test:all": "vitest run",
     "cli": "node src/cli.ts"
   },
   "dependencies": {

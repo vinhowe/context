@@ -51,7 +51,7 @@ an issue, flip it to `status = "approved"` via the confirmation hook).
 
 ## Commands
 
-- `pnpm check`: types, lint, format, knip, size and tests, in parallel.
+- `pnpm check`: types, lint, format, knip, size and tests, in parallel (Vitest packages use `--since-last-run` so unchanged suites finish in ~0.2s and previously failed tests always re-run; pass `pnpm check --all` or `pnpm test:all` to force a full test run, or `-- --no-since-last-run <file>` when targeting an unchanged test file).
 - `just check-rust` / `just build-wasm` / `just check-pr`: Rust fmt + panic-free clippy + tests,
   WASM build, and full Canvas PR gate.
 - `scripts/build-ipad.sh [sim|device]`: build and deploy the Swift/Metal iPad canvas app.

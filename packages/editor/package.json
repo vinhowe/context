@@ -9,7 +9,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --since-last-run",
+    "test:all": "vitest run"
   },
   "dependencies": {
     "@codemirror/lang-markdown": "^6.5.2",

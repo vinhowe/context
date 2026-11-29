@@ -19,7 +19,8 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run --since-last-run",
+    "test:all": "vitest run"
   },
   "dependencies": {
     "@codemirror/commands": "catalog:",
