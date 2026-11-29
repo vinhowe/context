@@ -70,10 +70,14 @@ export const TIER1_3C_CLIPBOARD: TestCase[] = [
         const b0 = await createCardViaToolbar(cdp, "Src");
         await dragMouse(cdp, [
           { x: b0.left + b0.width * 0.5, y: b0.top + b0.height * 0.5 },
-          { x: b0.left + b0.width * 0.5 - 200, y: b0.top + b0.height * 0.5 },
+          { x: b0.left + b0.width * 0.5 - 240, y: b0.top + b0.height * 0.5 },
         ]);
-        await createCardViaToolbar(cdp, "Dst");
-        const cards = await queryBoxes(cdp, "[data-card-id]");
+        const b1 = await createCardViaToolbar(cdp, "Dst");
+        await dragMouse(cdp, [
+          { x: b1.left + b1.width * 0.5, y: b1.top + b1.height * 0.5 },
+          { x: b1.left + b1.width * 0.5 + 160, y: b1.top + b1.height * 0.5 },
+        ]);
+        const cards = (await queryBoxes(cdp, "[data-card-id]")).sort((x, y) => x.left - y.left);
         const a = cards[0];
         const b = cards[1];
         if (!a || !b) throw new Error("Missing pair");
@@ -114,10 +118,14 @@ export const TIER1_3C_CLIPBOARD: TestCase[] = [
         const b0 = await createCardViaToolbar(cdp, "ExtA");
         await dragMouse(cdp, [
           { x: b0.left + b0.width * 0.5, y: b0.top + b0.height * 0.5 },
-          { x: b0.left + b0.width * 0.5 - 200, y: b0.top + b0.height * 0.5 },
+          { x: b0.left + b0.width * 0.5 - 240, y: b0.top + b0.height * 0.5 },
         ]);
-        await createCardViaToolbar(cdp, "ExtB");
-        const cards = await queryBoxes(cdp, "[data-card-id]");
+        const b1 = await createCardViaToolbar(cdp, "ExtB");
+        await dragMouse(cdp, [
+          { x: b1.left + b1.width * 0.5, y: b1.top + b1.height * 0.5 },
+          { x: b1.left + b1.width * 0.5 + 160, y: b1.top + b1.height * 0.5 },
+        ]);
+        const cards = (await queryBoxes(cdp, "[data-card-id]")).sort((x, y) => x.left - y.left);
         const a = cards[0];
         const b = cards[1];
         if (!a || !b) throw new Error("Missing pair");

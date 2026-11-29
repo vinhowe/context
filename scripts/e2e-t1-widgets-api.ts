@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { waitForCondition } from "./e2e-cdp.ts";
-import { httpJson, mcpRpc, mcpToolCall } from "./e2e-clients.ts";
+import { mcpRpc, mcpToolCall, searchResultsApi } from "./e2e-clients.ts";
 import { assertNoBrowserErrors, getMcpSemanticTree, openBoardPage } from "./e2e-page-ops.ts";
 import { makeOcrInkNode, makeWidgetNode } from "./e2e-t1-widgets-core.ts";
 import { asArray, assertEqual, assertOk, asString, isRecord, type TestCase } from "./e2e-types.ts";
@@ -24,10 +24,14 @@ export const TIER1_WIDGETS_API: TestCase[] = [
       const out = await runWasmInChrome<{ outbox: string; sem: string }>(
         ctx,
         `const w = ${JSON.stringify(makeWidgetNode("wasm-w-1", 40, 40, { title: "WasmWidget" }))};
+         canvas.syncConnected();
          canvas.dispatchJson(JSON.stringify({ cmd: "create_node", node: w, agent_turn: null }));
          return { outbox: canvas.drainSyncOutboxJson(), sem: canvas.semanticTreeJson() };`,
       );
-      assertOk(out.outbox.includes("wasm-w-1"), "WASM widget mutation did not emit sync patch");
+      assertOk(
+        out.outbox.includes("push_patch") && out.outbox.includes("wasm-w-1"),
+        "WASM widget mutation did not emit sync patch",
+      );
       assertOk(out.sem.includes("WasmWidget"), "WASM semanticTreeJson missing widget title");
     },
   },
@@ -240,8 +244,11 @@ export const TIER1_WIDGETS_API: TestCase[] = [
         ocr_text: "TelemetryBeaconOCR",
       });
       assertEqual(ocr.isError, false, "MCP OCR writeback failed");
-      const search = await httpJson(`${ctx.ownerUrl}/api/search?q=TelemetryBeaconOCR`);
-      assertOk(JSON.stringify(search.body).includes("TelemetryBeaconOCR"), "OCR writeback not indexed by FTS5");
+      const results = await searchResultsApi(ctx.ownerUrl, "TelemetryBeaconOCR");
+      assertOk(
+        results.some((r) => r.board_id === boardId && JSON.stringify(r).includes("TelemetryBeaconOCR")),
+        "OCR writeback not indexed by FTS5 results",
+      );
     },
   },
 ];

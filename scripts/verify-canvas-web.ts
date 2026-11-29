@@ -130,7 +130,11 @@ async function verifyLivePreviewAndOverlap(cdp: CdpSession): Promise<{
     `(() => { const b = [...document.querySelectorAll("button")].find((x) => x.textContent?.includes("New Card")); b?.click(); return Boolean(b); })()`,
   );
   if (!clicked) throw new Error("New Card button not found");
-  await waitForSelector(cdp, "[data-card-id]");
+  await waitForSelector(cdp, "[data-card-id], [data-card-editor]");
+  if (await cdp.evalJson<boolean>(`Boolean(document.querySelector("[data-card-editor]"))`)) {
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" });
+    await waitForSelector(cdp, "[data-card-id]");
+  }
   await delay(200);
 
   const center = await cdp.evalJson<{ x: number; y: number }>(

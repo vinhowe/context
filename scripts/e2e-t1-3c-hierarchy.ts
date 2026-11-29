@@ -146,17 +146,27 @@ export const TIER1_3C_HIERARCHY: TestCase[] = [
         const c1 = await createCardViaToolbar(cdp, "N1");
         await dragMouse(cdp, [
           { x: c1.left + c1.width * 0.5, y: c1.top + c1.height * 0.5 },
-          { x: c1.left + c1.width * 0.5 - 180, y: c1.top + c1.height * 0.5 },
+          { x: c1.left + c1.width * 0.5 - 200, y: c1.top + c1.height * 0.5 },
         ]);
-        await createCardViaToolbar(cdp, "N2");
-        const boxes = await queryBoxes(cdp, "[data-card-id]");
+        const c2 = await createCardViaToolbar(cdp, "N2");
+        await dragMouse(cdp, [
+          { x: c2.left + c2.width * 0.5, y: c2.top + c2.height * 0.5 },
+          { x: c2.left + c2.width * 0.5 + 180, y: c2.top + c2.height * 0.5 },
+        ]);
+        const boxes = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => a.left - b.left);
         if (!boxes[0] || !boxes[1]) throw new Error("Expected 2 cards");
         await selectBoxCenter(cdp, boxes[0]);
         await selectBoxCenter(cdp, boxes[1], CDP_MOD.SHIFT);
         await cdp.evalJson(`document.querySelector('[data-selection-action="group"]')?.click()`);
         await delay(80);
         await clickAt(cdp, 40, 140);
-        const c3 = await createCardViaToolbar(cdp, "N3");
+        const c3Raw = await createCardViaToolbar(cdp, "N3");
+        await dragMouse(cdp, [
+          { x: c3Raw.left + c3Raw.width * 0.5, y: c3Raw.top + c3Raw.height * 0.5 },
+          { x: c3Raw.left + c3Raw.width * 0.5, y: c3Raw.top + c3Raw.height * 0.5 + 140 },
+        ]);
+        const c3 = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => b.top - a.top)[0];
+        if (!c3) throw new Error("Missing moved N3");
         await selectBoxCenter(cdp, boxes[0]);
         await selectBoxCenter(cdp, c3, CDP_MOD.SHIFT);
         await cdp.evalJson(`document.querySelector('[data-selection-action="group"]')?.click()`);
@@ -166,8 +176,22 @@ export const TIER1_3C_HIERARCHY: TestCase[] = [
         const leaf = await readSelectionInfo(cdp);
         assertOk(leaf.box !== null && leaf.box.width < c3.width + 20, "Two Enters did not reach leaf");
         await pressKey(cdp, "Escape", "Escape");
+        const innerSel = await readSelectionInfo(cdp);
+        assertOk(
+          innerSel.count === 1 &&
+            innerSel.box !== null &&
+            innerSel.box.width > c3.width + 40 &&
+            innerSel.box.height < c3.height + 60,
+          "1st Esc did not exit to inner group",
+        );
         await pressKey(cdp, "Escape", "Escape");
-        assertEqual((await readSelectionInfo(cdp)).count, 0, "Esc unwind failed");
+        const outerSel = await readSelectionInfo(cdp);
+        assertOk(
+          outerSel.count === 1 && outerSel.box !== null && outerSel.box.height > c3.height + 120,
+          `2nd Esc did not exit to outer group: outerSel=${JSON.stringify(outerSel)} innerSel=${JSON.stringify(innerSel)} c3=${JSON.stringify(c3)}`,
+        );
+        await pressKey(cdp, "Escape", "Escape");
+        assertEqual((await readSelectionInfo(cdp)).count, 0, "3rd Esc did not clear selection");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();

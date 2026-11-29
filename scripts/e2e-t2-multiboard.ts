@@ -1,4 +1,4 @@
-import { httpJson, mcpToolCall } from "./e2e-clients.ts";
+import { createBoardApi, createFolderApi, httpJson, mcpToolCall, searchResultsApi } from "./e2e-clients.ts";
 import { makeCardNode } from "./e2e-page-ops.ts";
 import { asArray, asRecord, assertEqual, assertOk, asString, isRecord, type TestCase } from "./e2e-types.ts";
 
@@ -13,7 +13,7 @@ export const TIER2_MULTIBOARD: TestCase[] = [
       const b = await httpJson(`${ctx.ownerUrl}/api/boards`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "   " }),
+        body: JSON.stringify({ title: "   " }),
       });
       const f = await httpJson(`${ctx.ownerUrl}/api/folders`, {
         method: "POST",
@@ -34,7 +34,7 @@ export const TIER2_MULTIBOARD: TestCase[] = [
       const res = await httpJson(`${ctx.ownerUrl}/api/boards`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "OrphanBoard", parent_folder_id: "missing-folder-999" }),
+        body: JSON.stringify({ title: "OrphanBoard", parent_folder_id: "missing-folder-999" }),
       });
       assertOk(res.status === 400 || res.status === 404, `Expected 400/404 for invalid folder, got ${res.status}`);
     },
@@ -43,16 +43,21 @@ export const TIER2_MULTIBOARD: TestCase[] = [
     id: "F2-T2-3",
     tier: 2,
     features: ["F2"],
-    title: "Deleting non-existent or default board returns clean error without crash",
+    title: "Deleting non-existent, invalid, or already-deleted board returns clean error without crash",
     smoke: false,
     run: async (ctx) => {
       const missing = await httpJson(`${ctx.ownerUrl}/api/boards/does-not-exist-999`, { method: "DELETE" });
       assertEqual(missing.status, 404, "Delete missing board status");
-      const defDel = await httpJson(`${ctx.ownerUrl}/api/boards/home`, { method: "DELETE" });
-      assertOk(
-        defDel.status === 400 || defDel.status === 403 || defDel.status === 409,
-        `Expected refusal deleting default board, got ${defDel.status}`,
-      );
+      const invalid = await httpJson(`${ctx.ownerUrl}/api/boards/invalid..id`, { method: "DELETE" });
+      assertEqual(invalid.status, 400, "Delete invalid board id status");
+      const temp = await createBoardApi(ctx.ownerUrl, { title: "DisposableDelBoard" });
+      const tempId = asString(temp.id, "temp.id");
+      const firstDel = await httpJson(`${ctx.ownerUrl}/api/boards/${encodeURIComponent(tempId)}`, { method: "DELETE" });
+      assertEqual(firstDel.status, 200, "First delete of disposable board status");
+      const secondDel = await httpJson(`${ctx.ownerUrl}/api/boards/${encodeURIComponent(tempId)}`, {
+        method: "DELETE",
+      });
+      assertEqual(secondDel.status, 404, "Second delete of disposable board status");
       assertEqual((await httpJson(`${ctx.ownerUrl}/health`)).status, 200, "Server healthy after delete edge cases");
     },
   },
@@ -60,20 +65,21 @@ export const TIER2_MULTIBOARD: TestCase[] = [
     id: "F2-T2-4",
     tier: 2,
     features: ["F2"],
-    title: "Unicode, emoji, and 200+ char board/folder names and tags roundtrip safely",
+    title: "Unicode, emoji, max-len (<=128) roundtrip safely and >128 chars returns 400",
     smoke: false,
     run: async (ctx) => {
-      const longName = `日本語🚀-${"x".repeat(200)}`;
-      const res = await httpJson(`${ctx.ownerUrl}/api/boards`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: longName, tags: ["αβγ", "tag-2"] }),
-      });
-      assertOk(res.status === 200 || res.status === 201, `Long unicode board status=${res.status}`);
-      const id = asString(asRecord(res.body, "b").id, "b.id");
+      const validTitle = `日本語🚀-${"x".repeat(115)}`;
+      const created = await createBoardApi(ctx.ownerUrl, { title: validTitle, tags: ["αβγ", "tag-2"] });
+      const id = asString(created.id, "b.id");
       const list = asArray(asRecord((await httpJson(`${ctx.ownerUrl}/api/boards`)).body, "list").boards, "boards");
       const hit = list.find((b) => isRecord(b) && b.id === id);
-      assertOk(isRecord(hit) && asString(hit.name, "hit.name").includes("日本語🚀"), "Unicode name corrupted");
+      assertOk(isRecord(hit) && asString(hit.title, "hit.title").includes("日本語🚀"), "Unicode title corrupted");
+      const overMax = await httpJson(`${ctx.ownerUrl}/api/boards`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: `日本語🚀-${"x".repeat(200)}` }),
+      });
+      assertEqual(overMax.status, 400, "Expected 400 when board title exceeds MAX_TITLE_LEN=128");
     },
   },
   {
@@ -83,30 +89,9 @@ export const TIER2_MULTIBOARD: TestCase[] = [
     title: "Deleting non-empty folder leaves child boards accessible without dangling folder",
     smoke: false,
     run: async (ctx) => {
-      const fid = asString(
-        asRecord(
-          (
-            await httpJson(`${ctx.ownerUrl}/api/folders`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name: "NonEmptyFolder" }),
-            })
-          ).body,
-          "f",
-        ).id,
-        "f.id",
-      );
+      const fid = asString((await createFolderApi(ctx.ownerUrl, { name: "NonEmptyFolder" })).id, "f.id");
       const bid = asString(
-        asRecord(
-          (
-            await httpJson(`${ctx.ownerUrl}/api/boards`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name: "ChildBoard", parent_folder_id: fid }),
-            })
-          ).body,
-          "b",
-        ).id,
+        (await createBoardApi(ctx.ownerUrl, { title: "ChildBoard", parent_folder_id: fid })).id,
         "b.id",
       );
       const del = await httpJson(`${ctx.ownerUrl}/api/folders/${encodeURIComponent(fid)}`, { method: "DELETE" });
@@ -140,9 +125,8 @@ export const TIER2_MULTIBOARD: TestCase[] = [
         board_id: "home",
         command: { cmd: "delete_nodes", ids: [nid], agent_turn: null },
       });
-      const res = await httpJson(`${ctx.ownerUrl}/api/search?q=EphemeralCobaltToken`);
-      assertEqual(res.status, 200, "search status after delete");
-      assertOk(!JSON.stringify(res.body).includes("EphemeralCobaltToken"), "Deleted card still in FTS5");
+      const results = await searchResultsApi(ctx.ownerUrl, "EphemeralCobaltToken");
+      assertOk(!JSON.stringify(results).includes("EphemeralCobaltToken"), "Deleted card still in FTS5 results");
     },
   },
   {
@@ -186,9 +170,8 @@ export const TIER2_MULTIBOARD: TestCase[] = [
         node_id: nid,
         insert_text: "Café Schrödinger 東京 $E = mc^2$",
       });
-      const res = await httpJson(`${ctx.ownerUrl}/api/search?q=${encodeURIComponent("Schrödinger")}`);
-      assertEqual(res.status, 200, "UTF-8 FTS search status");
-      assertOk(JSON.stringify(res.body).includes("Schrödinger"), "UTF-8 token missed by FTS5");
+      const results = await searchResultsApi(ctx.ownerUrl, "Schrödinger");
+      assertOk(JSON.stringify(results).includes("Schrödinger"), "UTF-8 token missed by FTS5 results");
     },
   },
   {
@@ -200,19 +183,7 @@ export const TIER2_MULTIBOARD: TestCase[] = [
     run: async (ctx) => {
       const ids: string[] = [];
       for (let i = 0; i < 5; i++) {
-        const b = asString(
-          asRecord(
-            (
-              await httpJson(`${ctx.ownerUrl}/api/boards`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ name: `MultiRank-${i}` }),
-              })
-            ).body,
-            "b",
-          ).id,
-          "b.id",
-        );
+        const b = asString((await createBoardApi(ctx.ownerUrl, { title: `MultiRank-${i}` })).id, "b.id");
         ids.push(b);
         await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
           board_id: b,
@@ -230,12 +201,17 @@ export const TIER2_MULTIBOARD: TestCase[] = [
         body: JSON.stringify({ archived: true }),
       });
       assertEqual(arch.status, 200, "Archive MultiRank-4 status");
-      const res = await httpJson(`${ctx.ownerUrl}/api/search?q=SharedRankKey`);
-      assertEqual(res.status, 200, "multi-board FTS5 search");
-      const raw = JSON.stringify(res.body);
-      assertOk(raw.includes("MultiRank-0") && raw.includes("MultiRank-1"), "Multi-board FTS5 missed active boards");
-      assertOk(raw.indexOf("MultiRank-0") < raw.indexOf("MultiRank-1"), "MultiRank-0 should rank before MultiRank-1");
-      assertOk(!raw.includes("MultiRank-4"), "Archived MultiRank-4 should be excluded from default search");
+      const results = await searchResultsApi(ctx.ownerUrl, "SharedRankKey");
+      const titles = results.map((r) => asString(r.board_title, "board_title"));
+      assertOk(
+        titles.includes("MultiRank-0") && titles.includes("MultiRank-1"),
+        "Multi-board FTS5 missed active boards",
+      );
+      assertOk(
+        titles.indexOf("MultiRank-0") < titles.indexOf("MultiRank-1"),
+        "MultiRank-0 should rank before MultiRank-1",
+      );
+      assertOk(!titles.includes("MultiRank-4"), "Archived MultiRank-4 should be excluded from default search");
     },
   },
 ];

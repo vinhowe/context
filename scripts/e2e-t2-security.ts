@@ -1,4 +1,5 @@
 import {
+  createBoardApi,
   createShareLinkApi,
   httpJson,
   invokeShareWorker,
@@ -85,6 +86,7 @@ export const TIER2_SECURITY: TestCase[] = [
     smoke: true,
     run: async (ctx) => {
       const boardId = `f4-ro-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: "F4 ReadOnly Board" });
       const share = await createShareLinkApi(ctx.ownerUrl, { board_id: boardId, role: "view" });
       const { client } = await connectAndHello({
         baseUrl: ctx.guestUrl,

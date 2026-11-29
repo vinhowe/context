@@ -1,9 +1,9 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e-cdp.ts";
 import { dblClickCanvas, insertText, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
-import { httpJson } from "./e2e-clients.ts";
+import { createBoardApi, createFolderApi } from "./e2e-clients.ts";
 import { assertNoBrowserErrors, createCardViaToolbar, openBoardPage } from "./e2e-page-ops.ts";
-import { asRecord, assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
+import { assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
 
 export const TIER2_BOARD_SWITCHER: TestCase[] = [
   {
@@ -14,13 +14,9 @@ export const TIER2_BOARD_SWITCHER: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const ids: string[] = [];
-      for (const name of ["RapidA", "RapidB", "RapidC"]) {
-        const res = await httpJson(`${ctx.ownerUrl}/api/boards`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name }),
-        });
-        ids.push(asString(asRecord(res.body, "b").id, "b.id"));
+      for (const title of ["RapidA", "RapidB", "RapidC"]) {
+        const board = await createBoardApi(ctx.ownerUrl, { title });
+        ids.push(asString(board.id, "b.id"));
       }
       const cdp = await openBoardPage(ctx, ids[0] ?? "home");
       try {
@@ -46,19 +42,7 @@ export const TIER2_BOARD_SWITCHER: TestCase[] = [
     title: "Switching boards while CardEditorOverlay is open cleans up editor cleanly",
     smoke: false,
     run: async (ctx) => {
-      const b2 = asString(
-        asRecord(
-          (
-            await httpJson(`${ctx.ownerUrl}/api/boards`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name: "SwitchWhileEdit" }),
-            })
-          ).body,
-          "b",
-        ).id,
-        "b.id",
-      );
+      const b2 = asString((await createBoardApi(ctx.ownerUrl, { title: "SwitchWhileEdit" })).id, "b.id");
       const cdp = await openBoardPage(ctx, "home");
       try {
         const card = await createCardViaToolbar(cdp);
@@ -104,24 +88,14 @@ export const TIER2_BOARD_SWITCHER: TestCase[] = [
     title: "Deleting currently open board falls back cleanly to home without WS errors",
     smoke: false,
     run: async (ctx) => {
-      const bid = asString(
-        asRecord(
-          (
-            await httpJson(`${ctx.ownerUrl}/api/boards`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name: "DeleteActiveBoard" }),
-            })
-          ).body,
-          "b",
-        ).id,
-        "b.id",
-      );
+      const bid = asString((await createBoardApi(ctx.ownerUrl, { title: "DeleteActiveBoard" })).id, "b.id");
       const cdp = await openBoardPage(ctx, bid);
       try {
         await cdp.evalJson(`document.querySelector('[data-board-switcher-trigger]')?.click()`);
         await waitForSelector(cdp, `[data-board-delete="${bid}"]`);
         await cdp.evalJson(`document.querySelector('[data-board-delete="${bid}"]')?.click()`);
+        await waitForSelector(cdp, "[data-board-delete-confirm]");
+        await cdp.evalJson(`document.querySelector('[data-board-delete-confirm]')?.click()`);
         await waitForCanvasBoot(cdp);
         assertOk(
           await cdp.evalJson<boolean>(
@@ -142,12 +116,7 @@ export const TIER2_BOARD_SWITCHER: TestCase[] = [
     title: "Empty folder expand/collapse and empty filter state render cleanly",
     smoke: false,
     run: async (ctx) => {
-      const fRes = await httpJson(`${ctx.ownerUrl}/api/folders`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "EmptyUI Folder" }),
-      });
-      assertOk(fRes.status === 200 || fRes.status === 201, `Create EmptyUI Folder status=${fRes.status}`);
+      await createFolderApi(ctx.ownerUrl, { name: "EmptyUI Folder" });
       const cdp = await openBoardPage(ctx, "home");
       try {
         await cdp.evalJson(`document.querySelector('[data-board-switcher-trigger]')?.click()`);

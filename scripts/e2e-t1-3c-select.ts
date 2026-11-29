@@ -16,10 +16,14 @@ async function createGroupedPair(ctx: Parameters<TestCase["run"]>[0], boardId: s
   await pressKey(cdp, "v", "KeyV");
   await dragMouse(cdp, [
     { x: c1.left + c1.width * 0.5, y: c1.top + c1.height * 0.5 },
-    { x: c1.left + c1.width * 0.5 - 160, y: c1.top + c1.height * 0.5 },
+    { x: c1.left + c1.width * 0.5 - 200, y: c1.top + c1.height * 0.5 },
   ]);
-  await createCardViaToolbar(cdp, "Group Leaf Two");
-  const boxes = await queryBoxes(cdp, "[data-card-id]");
+  const c2 = await createCardViaToolbar(cdp, "Group Leaf Two");
+  await dragMouse(cdp, [
+    { x: c2.left + c2.width * 0.5, y: c2.top + c2.height * 0.5 },
+    { x: c2.left + c2.width * 0.5 + 180, y: c2.top + c2.height * 0.5 },
+  ]);
+  const boxes = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => a.left - b.left);
   const b0 = boxes[0];
   const b1 = boxes[1];
   if (!b0 || !b1) throw new Error("Expected 2 cards to group");
@@ -45,10 +49,14 @@ export const TIER1_3C_SELECT: TestCase[] = [
         const c1 = await createCardViaToolbar(cdp, "Card A");
         await dragMouse(cdp, [
           { x: c1.left + c1.width * 0.5, y: c1.top + c1.height * 0.5 },
-          { x: c1.left + c1.width * 0.5 - 180, y: c1.top + c1.height * 0.5 },
+          { x: c1.left + c1.width * 0.5 - 200, y: c1.top + c1.height * 0.5 },
         ]);
-        await createCardViaToolbar(cdp, "Card B");
-        const boxes = await queryBoxes(cdp, "[data-card-id]");
+        const c2 = await createCardViaToolbar(cdp, "Card B");
+        await dragMouse(cdp, [
+          { x: c2.left + c2.width * 0.5, y: c2.top + c2.height * 0.5 },
+          { x: c2.left + c2.width * 0.5 + 180, y: c2.top + c2.height * 0.5 },
+        ]);
+        const boxes = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => a.left - b.left);
         const b0 = boxes[0];
         const b1 = boxes[1];
         if (!b0 || !b1) throw new Error("Expected 2 cards");

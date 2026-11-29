@@ -113,6 +113,8 @@ export async function createCardViaToolbar(cdp: CdpSession, text?: string): Prom
   if (!last) throw new Error("Newly created card box missing");
   if (text !== undefined) {
     await editCardAtBox(cdp, last, text);
+    const updated = await queryBoxes(cdp, "[data-card-id]");
+    return updated[updated.length - 1] ?? last;
   }
   return last;
 }
@@ -173,6 +175,8 @@ export async function readSelectionInfo(cdp: CdpSession): Promise<{ count: numbe
 export async function openPalette(cdp: CdpSession, query?: string): Promise<void> {
   await pressKey(cdp, "k", "KeyK", CDP_MOD.CTRL);
   await waitForSelector(cdp, '[role="dialog"][aria-label="Command Palette"] input');
+  await cdp.evalJson(`document.querySelector('[role="dialog"][aria-label="Command Palette"] input')?.focus()`);
+  await delay(50);
   if (query) {
     await insertText(cdp, query);
     await delay(120);

@@ -9,9 +9,13 @@ async function makeBoundPair(ctx: Parameters<TestCase["run"]>[0], boardId: strin
   const c0 = await createCardViaToolbar(cdp, "EndA");
   await dragMouse(cdp, [
     { x: c0.left + c0.width * 0.5, y: c0.top + c0.height * 0.5 },
-    { x: c0.left + c0.width * 0.5 - 220, y: c0.top + c0.height * 0.5 },
+    { x: c0.left + c0.width * 0.5 - 260, y: c0.top + c0.height * 0.5 },
   ]);
-  await createCardViaToolbar(cdp, "EndB");
+  const c1 = await createCardViaToolbar(cdp, "EndB");
+  await dragMouse(cdp, [
+    { x: c1.left + c1.width * 0.5, y: c1.top + c1.height * 0.5 },
+    { x: c1.left + c1.width * 0.5 + 220, y: c1.top + c1.height * 0.5 },
+  ]);
   const cards = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => a.left - b.left);
   const a = cards[0];
   const b = cards[1];

@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { reloadAndWaitCanvas, waitForCondition, waitForSelector } from "./e2e-cdp.ts";
-import { clickAt, queryBoxes } from "./e2e-cdp-input.ts";
+import { clickAt, dblClickCanvas, queryBoxes } from "./e2e-cdp-input.ts";
 import { mcpToolCall } from "./e2e-clients.ts";
 import { assertNoBrowserErrors, getMcpSemanticTree, openBoardPage } from "./e2e-page-ops.ts";
 import { makeWidgetNode } from "./e2e-t1-widgets-core.ts";
@@ -51,7 +51,7 @@ export const TIER1_WIDGET_SANDBOX: TestCase[] = [
         await waitForSelector(cdp, '[data-widget-id="w-act-1"]');
         const box = (await queryBoxes(cdp, '[data-widget-id="w-act-1"]'))[0];
         if (!box) throw new Error("Missing widget box");
-        await clickAt(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
+        await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
         await waitForSelector(cdp, "iframe[sandbox]");
         const attrs = await cdp.evalJson<{ count: number; sandbox: string; srcdoc: string }>(`(() => {
           const els = [...document.querySelectorAll("iframe")];
@@ -92,7 +92,7 @@ export const TIER1_WIDGET_SANDBOX: TestCase[] = [
         await waitForSelector(cdp, '[data-widget-id="w-sync-1"]');
         const box = (await queryBoxes(cdp, '[data-widget-id="w-sync-1"]'))[0];
         if (!box) throw new Error("Missing widget box");
-        await clickAt(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
+        await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
         await waitForCondition(
           async () => JSON.stringify(await getMcpSemanticTree(ctx.ownerUrl, boardId)).includes("777"),
           "Widget postMessage state synced to server before reload",
@@ -123,7 +123,7 @@ export const TIER1_WIDGET_SANDBOX: TestCase[] = [
         await waitForSelector(cdp, '[data-widget-id="w-deact-1"]');
         const box = (await queryBoxes(cdp, '[data-widget-id="w-deact-1"]'))[0];
         if (!box) throw new Error("Missing widget box");
-        await clickAt(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
+        await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
         await waitForSelector(cdp, "iframe[sandbox]");
         await clickAt(cdp, 40, 140);
         await delay(200);
@@ -163,7 +163,7 @@ export const TIER1_WIDGET_SANDBOX: TestCase[] = [
           await waitForSelector(cdp, `[data-widget-id="w-pool-${i}"]`);
           const box = (await queryBoxes(cdp, `[data-widget-id="w-pool-${i}"]`))[0];
           if (!box) throw new Error(`Missing w-pool-${i}`);
-          await clickAt(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
+          await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
           await delay(100);
           const count = await cdp.evalJson<number>(`document.querySelectorAll("iframe").length`);
           assertOk(count <= 1, `Pool limit violated: ${count} iframes mounted`);

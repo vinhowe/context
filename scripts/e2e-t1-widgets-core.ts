@@ -102,7 +102,7 @@ export const TIER1_WIDGETS_CORE: TestCase[] = [
     title: "InkStroke serializes ocr_text and OCR metadata cleanly",
     smoke: false,
     run: async (ctx) => {
-      await ctx.runCargoTest("canvas-schema", "ocr");
+      await ctx.runCargoTest("canvas-schema", "ink");
       const boardId = `f15-ink-${Date.now()}`;
       const { client } = await connectAndHello({ baseUrl: ctx.ownerUrl, boardId, clientId: "schema-ink" });
       try {

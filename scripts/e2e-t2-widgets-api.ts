@@ -1,5 +1,5 @@
 import { waitForCondition, waitForSelector } from "./e2e-cdp.ts";
-import { clickAt, queryBoxes } from "./e2e-cdp-input.ts";
+import { clickAt, dblClickCanvas, queryBoxes } from "./e2e-cdp-input.ts";
 import { httpJson, mcpRpc, mcpToolCall } from "./e2e-clients.ts";
 import {
   assertNoBrowserErrors,
@@ -91,7 +91,7 @@ export const TIER2_WIDGETS_API: TestCase[] = [
         await waitForSelector(cdp, '[data-widget-id="w-int"]');
         const box = (await queryBoxes(cdp, '[data-widget-id="w-int"]'))[0];
         if (!box) throw new Error("Missing w-int box");
-        await clickAt(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
+        await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
         await waitForSelector(cdp, "iframe[sandbox]");
         await clickAt(cdp, 40, 140);
         await waitForCondition(

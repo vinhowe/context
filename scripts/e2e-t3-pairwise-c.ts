@@ -9,7 +9,7 @@ import {
   rectsOverlap,
   twoFingerPinch,
 } from "./e2e-cdp-input.ts";
-import { httpJson, mcpToolCall } from "./e2e-clients.ts";
+import { createBoardApi, createFolderApi, httpJson, mcpToolCall, searchResultsApi } from "./e2e-clients.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -18,42 +18,12 @@ import {
   selectBoxCenter,
 } from "./e2e-page-ops.ts";
 import { makeOcrInkNode, makeWidgetNode } from "./e2e-t1-widgets-core.ts";
-import { asRecord, assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
+import { assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
 
 async function setupMovedFolderBoard(ownerUrl: string): Promise<string> {
-  const f1Res = await httpJson(`${ownerUrl}/api/folders`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: "WorkFolder" }),
-  });
-  assertOk(f1Res.status === 200 || f1Res.status === 201, `Create WorkFolder status=${f1Res.status}`);
-  const f1 = asString(asRecord(f1Res.body, "f1").id, "f1.id");
-  const f2 = asString(
-    asRecord(
-      (
-        await httpJson(`${ownerUrl}/api/folders`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: "ArchiveFolder" }),
-        })
-      ).body,
-      "f2",
-    ).id,
-    "f2.id",
-  );
-  const b1 = asString(
-    asRecord(
-      (
-        await httpJson(`${ownerUrl}/api/boards`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: "ArchBoard", parent_folder_id: f1 }),
-        })
-      ).body,
-      "b",
-    ).id,
-    "b.id",
-  );
+  const f1 = asString((await createFolderApi(ownerUrl, { name: "WorkFolder" })).id, "f1.id");
+  const f2 = asString((await createFolderApi(ownerUrl, { name: "ArchiveFolder" })).id, "f2.id");
+  const b1 = asString((await createBoardApi(ownerUrl, { title: "ArchBoard", parent_folder_id: f1 })).id, "b.id");
   const mv = await httpJson(`${ownerUrl}/api/boards/${encodeURIComponent(b1)}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -112,8 +82,8 @@ export const TIER3_PAIRWISE_C: TestCase[] = [
           async () => (await queryAriaNodes(cdp)).some((a) => a.label.includes("QuarterlyRoadmapOCR")),
           "OCR writeback reflected in Web ARIA",
         );
-        const fts = await httpJson(`${ctx.ownerUrl}/api/search?q=QuarterlyRoadmapOCR`);
-        assertOk(JSON.stringify(fts.body).includes("QuarterlyRoadmapOCR"), "OCR missing in FTS5");
+        const fts = await searchResultsApi(ctx.ownerUrl, "QuarterlyRoadmapOCR");
+        assertOk(JSON.stringify(fts).includes("QuarterlyRoadmapOCR"), "OCR missing in FTS5 results");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();

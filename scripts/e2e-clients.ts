@@ -41,6 +41,48 @@ export async function httpJson(url: string, init?: RequestInit): Promise<HttpJso
   return { status: res.status, headers: res.headers, body, rawText };
 }
 
+export async function createBoardApi(
+  ownerUrl: string,
+  payload: { id?: string; title: string; parent_folder_id?: string | null; tags?: string[] },
+): Promise<Record<string, unknown>> {
+  const res = await httpJson(`${ownerUrl}/api/boards`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (res.status !== 200 && res.status !== 201) {
+    throw new Error(`POST /api/boards returned ${res.status}: ${res.rawText}`);
+  }
+  return asRecord(asRecord(res.body, "CreateBoardResponse").board, "board");
+}
+
+export async function createFolderApi(
+  ownerUrl: string,
+  payload: { id?: string; name: string; parent_folder_id?: string | null; sort_order?: number },
+): Promise<Record<string, unknown>> {
+  const res = await httpJson(`${ownerUrl}/api/folders`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (res.status !== 200 && res.status !== 201) {
+    throw new Error(`POST /api/folders returned ${res.status}: ${res.rawText}`);
+  }
+  return asRecord(asRecord(res.body, "CreateFolderResponse").folder, "folder");
+}
+
+export async function searchResultsApi(ownerUrl: string, q: string): Promise<Record<string, unknown>[]> {
+  const res = await httpJson(`${ownerUrl}/api/search?q=${encodeURIComponent(q)}`);
+  if (res.status !== 200) {
+    throw new Error(`GET /api/search returned ${res.status}: ${res.rawText}`);
+  }
+  const rec = asRecord(res.body, "SearchResponse");
+  if (asString(rec.query, "search.query") !== q) {
+    throw new Error(`GET /api/search query mismatch: expected=${q} actual=${String(rec.query)}`);
+  }
+  return asArray(rec.results, "results").map((item) => asRecord(item, "BoardSearchHit"));
+}
+
 export async function mcpRpc(
   baseUrl: string,
   method: string,

@@ -1,6 +1,6 @@
-import { httpJson, mcpToolCall } from "./e2e-clients.ts";
+import { createBoardApi, mcpToolCall, searchResultsApi } from "./e2e-clients.ts";
 import { makeCardNode } from "./e2e-page-ops.ts";
-import { assertEqual, assertOk, type TestCase } from "./e2e-types.ts";
+import { assertOk, type TestCase } from "./e2e-types.ts";
 
 export const TIER1_FTS5: TestCase[] = [
   {
@@ -20,10 +20,11 @@ export const TIER1_FTS5: TestCase[] = [
         node_id: nodeId,
         insert_text: "Quantum Topology Primer",
       });
-      const search = await httpJson(`${ctx.ownerUrl}/api/search?q=Quantum`);
-      assertEqual(search.status, 200, "GET /api/search status");
-      const raw = JSON.stringify(search.body);
-      assertOk(raw.includes("Quantum") && raw.includes("home"), "Expected Quantum hit in FTS5 search");
+      const results = await searchResultsApi(ctx.ownerUrl, "Quantum");
+      assertOk(
+        results.some((r) => r.board_id === "home" && JSON.stringify(r).includes("Quantum")),
+        "Expected Quantum hit on home in FTS5 search results",
+      );
     },
   },
   {
@@ -50,10 +51,10 @@ export const TIER1_FTS5: TestCase[] = [
         utf16_delete_len: 15,
         insert_text: "UniqueZetaTerm",
       });
-      const oldRes = await httpJson(`${ctx.ownerUrl}/api/search?q=UniqueAlphaTerm`);
-      const newRes = await httpJson(`${ctx.ownerUrl}/api/search?q=UniqueZetaTerm`);
-      assertOk(!JSON.stringify(oldRes.body).includes("UniqueAlphaTerm"), "Old term still present in FTS5");
-      assertOk(JSON.stringify(newRes.body).includes("UniqueZetaTerm"), "New term missing from FTS5");
+      const oldResults = await searchResultsApi(ctx.ownerUrl, "UniqueAlphaTerm");
+      const newResults = await searchResultsApi(ctx.ownerUrl, "UniqueZetaTerm");
+      assertOk(!JSON.stringify(oldResults).includes("UniqueAlphaTerm"), "Old term still present in FTS5 results");
+      assertOk(JSON.stringify(newResults).includes("UniqueZetaTerm"), "New term missing from FTS5 results");
     },
   },
   {
@@ -78,9 +79,8 @@ export const TIER1_FTS5: TestCase[] = [
           agent_turn: null,
         },
       });
-      const search = await httpJson(`${ctx.ownerUrl}/api/search?q=Microkernel`);
-      assertEqual(search.status, 200, "GET /api/search section");
-      assertOk(JSON.stringify(search.body).includes("Microkernel"), "Section title missing from FTS5");
+      const results = await searchResultsApi(ctx.ownerUrl, "Microkernel");
+      assertOk(JSON.stringify(results).includes("Microkernel"), "Section title missing from FTS5 results");
     },
   },
   {
@@ -90,15 +90,17 @@ export const TIER1_FTS5: TestCase[] = [
     title: "FTS5 matches board name and tags",
     smoke: false,
     run: async (ctx) => {
-      await httpJson(`${ctx.ownerUrl}/api/boards`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "Observability Telemetry", tags: ["prometheus", "grafana"] }),
-      });
-      const byName = await httpJson(`${ctx.ownerUrl}/api/search?q=Observability`);
-      const byTag = await httpJson(`${ctx.ownerUrl}/api/search?q=prometheus`);
-      assertOk(JSON.stringify(byName.body).includes("Observability"), "Board name missing from FTS5");
-      assertOk(JSON.stringify(byTag.body).includes("Observability"), "Board tag missing from FTS5");
+      await createBoardApi(ctx.ownerUrl, { title: "Observability Telemetry", tags: ["prometheus", "grafana"] });
+      const byName = await searchResultsApi(ctx.ownerUrl, "Observability");
+      const byTag = await searchResultsApi(ctx.ownerUrl, "prometheus");
+      assertOk(
+        byName.some((r) => r.board_title === "Observability Telemetry"),
+        "Board title missing from FTS5 results",
+      );
+      assertOk(
+        byTag.some((r) => r.board_title === "Observability Telemetry"),
+        "Board tag missing from FTS5 results",
+      );
     },
   },
   {
@@ -118,9 +120,8 @@ export const TIER1_FTS5: TestCase[] = [
         node_id: nodeId,
         insert_text: "Isomorphism Invariant",
       });
-      const res = await httpJson(`${ctx.ownerUrl}/api/search?q=Isomorph`);
-      assertEqual(res.status, 200, "GET /api/search prefix status");
-      assertOk(JSON.stringify(res.body).includes("Isomorphism"), "Prefix search missed Isomorphism");
+      const results = await searchResultsApi(ctx.ownerUrl, "Isomorph");
+      assertOk(JSON.stringify(results).includes("Isomorphism"), "Prefix search missed Isomorphism in results");
     },
   },
 ];

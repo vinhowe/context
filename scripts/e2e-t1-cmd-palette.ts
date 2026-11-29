@@ -1,7 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e-cdp.ts";
 import { CDP_MOD, dblClickCanvas, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
-import { httpJson, mcpToolCall } from "./e2e-clients.ts";
+import { createBoardApi, mcpToolCall } from "./e2e-clients.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -9,7 +9,7 @@ import {
   openBoardPage,
   openPalette,
 } from "./e2e-page-ops.ts";
-import { asRecord, assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
+import { assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
 
 export const TIER1_CMD_PALETTE: TestCase[] = [
   {
@@ -44,9 +44,25 @@ export const TIER1_CMD_PALETTE: TestCase[] = [
       try {
         const box = await createCardViaToolbar(cdp, "Vim Action Test");
         await openPalette(cdp, "vim");
+        await waitForCondition(
+          async () =>
+            (
+              await cdp.evalJson<string>(
+                `document.querySelector('[role="dialog"][aria-label="Command Palette"] [role="option"][aria-selected="true"]')?.textContent ?? ""`,
+              )
+            )
+              .toLowerCase()
+              .includes("toggle vim mode"),
+          "Toggle Vim Mode selected in Command Palette",
+        );
         await pressKey(cdp, "Enter", "Enter");
-        await delay(120);
+        await waitForCondition(
+          async () =>
+            await cdp.evalJson<boolean>(`!document.querySelector('[role="dialog"][aria-label="Command Palette"]')`),
+          "Command Palette closed after toggling Vim Mode",
+        );
         await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
+        await waitForSelector(cdp, "[data-card-editor]");
         await waitForSelector(cdp, "[data-vim-mode]");
         const mode = await cdp.evalJson<string>(`document.querySelector("[data-vim-mode]")?.dataset.vimMode ?? ""`);
         assertEqual(mode, "normal", "Expected Vim normal mode after toggling via palette");
@@ -68,11 +84,7 @@ export const TIER1_CMD_PALETTE: TestCase[] = [
     title: "Cmd+K lists matching boards and Enter switches directly",
     smoke: false,
     run: async (ctx) => {
-      await httpJson(`${ctx.ownerUrl}/api/boards`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "PaletteJumpTarget" }),
-      });
+      await createBoardApi(ctx.ownerUrl, { title: "PaletteJumpTarget" });
       const cdp = await openBoardPage(ctx, "home");
       try {
         await openPalette(cdp, "PaletteJumpTarget");
@@ -97,19 +109,7 @@ export const TIER1_CMD_PALETTE: TestCase[] = [
     title: "Cmd+K surfaces cross-board FTS5 content results and navigates on Enter",
     smoke: false,
     run: async (ctx) => {
-      const bid = asString(
-        asRecord(
-          (
-            await httpJson(`${ctx.ownerUrl}/api/boards`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name: "FtsBoard" }),
-            })
-          ).body,
-          "b",
-        ).id,
-        "b.id",
-      );
+      const bid = asString((await createBoardApi(ctx.ownerUrl, { title: "FtsBoard" })).id, "b.id");
       const nid = `fts-jump-${Date.now()}`;
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: bid,

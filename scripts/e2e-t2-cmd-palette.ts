@@ -1,7 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForCondition, waitForSelector } from "./e2e-cdp.ts";
 import { dblClickCanvas, insertText, pressKey } from "./e2e-cdp-input.ts";
-import { httpJson, mcpToolCall } from "./e2e-clients.ts";
+import { createBoardApi, mcpToolCall } from "./e2e-clients.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -9,7 +9,7 @@ import {
   openBoardPage,
   openPalette,
 } from "./e2e-page-ops.ts";
-import { asRecord, assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
+import { assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
 
 export const TIER2_CMD_PALETTE: TestCase[] = [
   {
@@ -67,13 +67,7 @@ export const TIER2_CMD_PALETTE: TestCase[] = [
     title: "Read-only guest filters Command Palette actions and omits private FTS5 results",
     smoke: false,
     run: async (ctx) => {
-      const privRes = await httpJson(`${ctx.ownerUrl}/api/boards`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "PrivateVaultBoard" }),
-      });
-      assertOk(privRes.status === 200 || privRes.status === 201, `Create PrivateVaultBoard status=${privRes.status}`);
-      const privId = asString(asRecord(privRes.body, "privBoard").id, "privBoard.id");
+      const privId = asString((await createBoardApi(ctx.ownerUrl, { title: "PrivateVaultBoard" })).id, "privBoard.id");
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: privId,
         command: { cmd: "create_node", node: makeCardNode("pv-1", 60, 60), agent_turn: null },
@@ -140,13 +134,7 @@ export const TIER2_CMD_PALETTE: TestCase[] = [
     title: "Rapid typing in Cmd+K avoids out-of-order stale FTS5 search overwrite",
     smoke: false,
     run: async (ctx) => {
-      const bRes = await httpJson(`${ctx.ownerUrl}/api/boards`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "StaleSearchBoard" }),
-      });
-      assertOk(bRes.status === 200 || bRes.status === 201, `Create StaleSearchBoard status=${bRes.status}`);
-      const bid = asString(asRecord(bRes.body, "b").id, "b.id");
+      const bid = asString((await createBoardApi(ctx.ownerUrl, { title: "StaleSearchBoard" })).id, "b.id");
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: bid,
         command: { cmd: "create_node", node: makeCardNode("stale-1", 60, 60), agent_turn: null },

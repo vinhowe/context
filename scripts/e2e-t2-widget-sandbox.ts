@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForSelector } from "./e2e-cdp.ts";
-import { clickAt, dragMouse, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
+import { dblClickCanvas, dragMouse, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
 import { mcpToolCall } from "./e2e-clients.ts";
 import { assertNoBrowserErrors, getMcpSemanticTree, openBoardPage } from "./e2e-page-ops.ts";
 import { makeWidgetNode } from "./e2e-t1-widgets-core.ts";
@@ -29,7 +29,7 @@ export const TIER2_WIDGET_SANDBOX: TestCase[] = [
         await waitForSelector(cdp, '[data-widget-id="w-crash"]');
         const box = (await queryBoxes(cdp, '[data-widget-id="w-crash"]'))[0];
         if (!box) throw new Error("Missing w-crash");
-        await clickAt(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
+        await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
         await waitForSelector(cdp, '[data-widget-id="w-crash"][data-widget-error], [data-widget-fallback="w-crash"]');
         await dragMouse(cdp, [
           { x: box.left + 20, y: box.top + 20 },
@@ -71,13 +71,13 @@ export const TIER2_WIDGET_SANDBOX: TestCase[] = [
         const hangBox = (await queryBoxes(cdp, '[data-widget-id="w-hang"]'))[0];
         const okBox = (await queryBoxes(cdp, '[data-widget-id="w-ok"]'))[0];
         if (!hangBox || !okBox) throw new Error("Missing widgets");
-        await clickAt(cdp, hangBox.left + hangBox.width * 0.5, hangBox.top + hangBox.height * 0.5);
+        await dblClickCanvas(cdp, hangBox.left + hangBox.width * 0.5, hangBox.top + hangBox.height * 0.5);
         await waitForSelector(
           cdp,
           '[data-widget-id="w-hang"][data-widget-error], [data-widget-fallback="w-hang"]',
           12_000,
         );
-        await clickAt(cdp, okBox.left + okBox.width * 0.5, okBox.top + okBox.height * 0.5);
+        await dblClickCanvas(cdp, okBox.left + okBox.width * 0.5, okBox.top + okBox.height * 0.5);
         await waitForSelector(cdp, "iframe[sandbox]");
         assertNoBrowserErrors(cdp);
       } finally {
@@ -108,7 +108,7 @@ export const TIER2_WIDGET_SANDBOX: TestCase[] = [
         await waitForSelector(cdp, '[data-widget-id="w-badmsg"]');
         const box = (await queryBoxes(cdp, '[data-widget-id="w-badmsg"]'))[0];
         if (!box) throw new Error("Missing w-badmsg");
-        await clickAt(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
+        await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
         await delay(250);
         const polluted = await cdp.evalJson<boolean>(`Boolean(({}).polluted)`);
         assertEqual(polluted, false, "Prototype pollution occurred from widget postMessage");
@@ -137,7 +137,7 @@ export const TIER2_WIDGET_SANDBOX: TestCase[] = [
         await waitForSelector(cdp, '[data-widget-id="w-csp"]');
         const box = (await queryBoxes(cdp, '[data-widget-id="w-csp"]'))[0];
         if (!box) throw new Error("Missing w-csp");
-        await clickAt(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
+        await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
         await delay(300);
         const tree = await getMcpSemanticTree(ctx.ownerUrl, boardId);
         assertOk(!JSON.stringify(tree).includes("exfil"), "External fetch succeeded despite CSP");
@@ -170,7 +170,7 @@ export const TIER2_WIDGET_SANDBOX: TestCase[] = [
         await waitForSelector(cdp, '[data-widget-id="w-ro"]');
         const box = (await queryBoxes(cdp, '[data-widget-id="w-ro"]'))[0];
         if (!box) throw new Error("Missing w-ro");
-        await clickAt(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
+        await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
         await delay(150);
         assertEqual(
           await cdp.evalJson<number>(`document.querySelectorAll("iframe").length`),

@@ -8,12 +8,12 @@ async function createThreeSpreadCards(cdp: Parameters<typeof createCardViaToolba
   const c1 = await createCardViaToolbar(cdp, "AlignA");
   await dragMouse(cdp, [
     { x: c1.left + c1.width * 0.5, y: c1.top + c1.height * 0.5 },
-    { x: c1.left + c1.width * 0.5 - 240, y: c1.top + c1.height * 0.5 - 60 },
+    { x: c1.left + c1.width * 0.5 - 360, y: c1.top + c1.height * 0.5 - 180 },
   ]);
   const c2 = await createCardViaToolbar(cdp, "AlignB");
   await dragMouse(cdp, [
     { x: c2.left + c2.width * 0.5, y: c2.top + c2.height * 0.5 },
-    { x: c2.left + c2.width * 0.5 + 40, y: c2.top + c2.height * 0.5 + 50 },
+    { x: c2.left + c2.width * 0.5 + 360, y: c2.top + c2.height * 0.5 + 160 },
   ]);
   await createCardViaToolbar(cdp, "AlignC");
   const boxes = await queryBoxes(cdp, "[data-card-id]");
@@ -34,8 +34,8 @@ export const TIER1_3C_ALIGN: TestCase[] = [
         const boxes = await createThreeSpreadCards(cdp);
         await clickAt(cdp, 40, 140);
         for (const [idx, b] of boxes.entries()) await selectBoxCenter(cdp, b, idx === 0 ? 0 : CDP_MOD.SHIFT);
-        await waitForSelector(cdp, '[data-selection-action="align.left"]');
-        await cdp.evalJson(`document.querySelector('[data-selection-action="align.left"]')?.click()`);
+        await waitForSelector(cdp, '[data-selection-action="align_left"]');
+        await cdp.evalJson(`document.querySelector('[data-selection-action="align_left"]')?.click()`);
         await delay(120);
         const aligned = await queryBoxes(cdp, "[data-card-id]");
         const xs = aligned.map((b) => b.left);
@@ -58,8 +58,8 @@ export const TIER1_3C_ALIGN: TestCase[] = [
         const boxes = await createThreeSpreadCards(cdp);
         await clickAt(cdp, 40, 140);
         for (const [idx, b] of boxes.entries()) await selectBoxCenter(cdp, b, idx === 0 ? 0 : CDP_MOD.SHIFT);
-        await waitForSelector(cdp, '[data-selection-action="align.top"]');
-        await cdp.evalJson(`document.querySelector('[data-selection-action="align.top"]')?.click()`);
+        await waitForSelector(cdp, '[data-selection-action="align_top"]');
+        await cdp.evalJson(`document.querySelector('[data-selection-action="align_top"]')?.click()`);
         await delay(120);
         const aligned = await queryBoxes(cdp, "[data-card-id]");
         const ys = aligned.map((b) => b.top);
@@ -82,8 +82,8 @@ export const TIER1_3C_ALIGN: TestCase[] = [
         const boxes = await createThreeSpreadCards(cdp);
         await clickAt(cdp, 40, 140);
         for (const [idx, b] of boxes.entries()) await selectBoxCenter(cdp, b, idx === 0 ? 0 : CDP_MOD.SHIFT);
-        await waitForSelector(cdp, '[data-selection-action="distribute.horizontal"]');
-        await cdp.evalJson(`document.querySelector('[data-selection-action="distribute.horizontal"]')?.click()`);
+        await waitForSelector(cdp, '[data-selection-action="distribute_horizontal"]');
+        await cdp.evalJson(`document.querySelector('[data-selection-action="distribute_horizontal"]')?.click()`);
         await delay(120);
         const sorted = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => a.left - b.left);
         const s0 = sorted[0];
@@ -111,8 +111,8 @@ export const TIER1_3C_ALIGN: TestCase[] = [
         const boxes = await createThreeSpreadCards(cdp);
         await clickAt(cdp, 40, 140);
         for (const [idx, b] of boxes.entries()) await selectBoxCenter(cdp, b, idx === 0 ? 0 : CDP_MOD.SHIFT);
-        await waitForSelector(cdp, '[data-selection-action="distribute.vertical"]');
-        await cdp.evalJson(`document.querySelector('[data-selection-action="distribute.vertical"]')?.click()`);
+        await waitForSelector(cdp, '[data-selection-action="distribute_vertical"]');
+        await cdp.evalJson(`document.querySelector('[data-selection-action="distribute_vertical"]')?.click()`);
         await delay(120);
         const sorted = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => a.top - b.top);
         const s0 = sorted[0];

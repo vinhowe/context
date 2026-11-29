@@ -1,9 +1,9 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForCanvasBoot, waitForSelector } from "./e2e-cdp.ts";
+import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e-cdp.ts";
 import { insertText, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
-import { httpJson } from "./e2e-clients.ts";
+import { createBoardApi, httpJson } from "./e2e-clients.ts";
 import { assertNoBrowserErrors, createCardViaToolbar, openBoardPage, openPalette } from "./e2e-page-ops.ts";
-import { asRecord, assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
+import { assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
 
 export const TIER1_MULTIBOARD_UI: TestCase[] = [
   {
@@ -45,10 +45,19 @@ export const TIER1_MULTIBOARD_UI: TestCase[] = [
         await cdp.evalJson<boolean>(
           `Boolean(document.querySelector('[data-board-switcher-trigger]')?.click() ?? true)`,
         );
-        await waitForSelector(cdp, "[data-board-create-input], [data-board-create]");
+        await waitForSelector(cdp, "[data-board-create]");
         await cdp.evalJson(`document.querySelector("[data-board-create]")?.click()`);
+        await waitForSelector(cdp, "[data-board-create-input]");
+        await cdp.evalJson(`document.querySelector("[data-board-create-input]")?.focus()`);
         await insertText(cdp, `UI Board ${Date.now()}`);
-        await pressKey(cdp, "Enter", "Enter");
+        await cdp.evalJson(`document.querySelector('[data-board-switcher] form button[type="submit"]')?.click()`);
+        await waitForCondition(
+          async () =>
+            await cdp.evalJson<boolean>(
+              `!document.querySelector("[data-board-switcher]") && window.location.search.includes("board=") && !window.location.search.includes("board=home")`,
+            ),
+          "Switched to newly created board",
+        );
         await waitForCanvasBoot(cdp);
         const cards = await queryBoxes(cdp, "[data-card-id]");
         assertEqual(cards.length, 0, "New board should start with 0 cards");
@@ -70,11 +79,14 @@ export const TIER1_MULTIBOARD_UI: TestCase[] = [
         await cdp.evalJson(`document.querySelector('[data-board-switcher-trigger]')?.click()`);
         await waitForSelector(cdp, "[data-folder-create]");
         await cdp.evalJson(`document.querySelector("[data-folder-create]")?.click()`);
+        await waitForSelector(cdp, "[data-folder-create-input]");
+        await cdp.evalJson(`document.querySelector("[data-folder-create-input]")?.focus()`);
         await insertText(cdp, "UI Folder");
-        await pressKey(cdp, "Enter", "Enter");
-        await delay(150);
-        const folders = await httpJson(`${ctx.ownerUrl}/api/folders`);
-        assertOk(JSON.stringify(folders.body).includes("UI Folder"), "Folder created in UI not persisted");
+        await cdp.evalJson(`document.querySelector('[data-board-switcher] form button[type="submit"]')?.click()`);
+        await waitForCondition(async () => {
+          const folders = await httpJson(`${ctx.ownerUrl}/api/folders`);
+          return JSON.stringify(folders.body).includes("UI Folder");
+        }, "Folder created in UI persisted");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();
@@ -88,11 +100,7 @@ export const TIER1_MULTIBOARD_UI: TestCase[] = [
     title: "Board Switcher supports Vim j/k and Arrow navigation + Enter/Esc",
     smoke: false,
     run: async (ctx) => {
-      await httpJson(`${ctx.ownerUrl}/api/boards`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "VimNavTarget" }),
-      });
+      await createBoardApi(ctx.ownerUrl, { title: "VimNavTarget" });
       const cdp = await openBoardPage(ctx, "home");
       try {
         await cdp.evalJson(`document.querySelector('[data-board-switcher-trigger]')?.click()`);
@@ -117,24 +125,8 @@ export const TIER1_MULTIBOARD_UI: TestCase[] = [
     title: "Board switch cleanly tears down WASM/WS session with zero node bleed",
     smoke: false,
     run: async (ctx) => {
-      const b1 = asString(
-        asRecord(
-          (
-            await httpJson(`${ctx.ownerUrl}/api/boards`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name: "BoardAlpha" }),
-            })
-          ).body,
-          "b1",
-        ).id,
-        "b1.id",
-      );
-      await httpJson(`${ctx.ownerUrl}/api/boards`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "BoardBeta" }),
-      });
+      const b1 = asString((await createBoardApi(ctx.ownerUrl, { title: "BoardAlpha" })).id, "b1.id");
+      await createBoardApi(ctx.ownerUrl, { title: "BoardBeta" });
       const cdp = await openBoardPage(ctx, b1);
       try {
         await createCardViaToolbar(cdp, "Alpha Only Card");

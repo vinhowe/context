@@ -1,7 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e-cdp.ts";
 import { CDP_MOD, clickAt, dblClickCanvas, dragMouse, insertText, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
-import { createShareLinkApi, httpJson, mcpToolCall } from "./e2e-clients.ts";
+import { createBoardApi, createShareLinkApi, httpJson, mcpToolCall } from "./e2e-clients.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -12,7 +12,7 @@ import {
   selectBoxCenter,
 } from "./e2e-page-ops.ts";
 import { makeWidgetNode } from "./e2e-t1-widgets-core.ts";
-import { asRecord, assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
+import { assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
 
 export const TIER3_PAIRWISE_A: TestCase[] = [
   {
@@ -55,27 +55,19 @@ export const TIER3_PAIRWISE_A: TestCase[] = [
     title: "Connector Labels x FTS5 x Cmd+K Search",
     smoke: false,
     run: async (ctx) => {
-      const b1 = asString(
-        asRecord(
-          (
-            await httpJson(`${ctx.ownerUrl}/api/boards`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name: "ConnSearchSrc" }),
-            })
-          ).body,
-          "b",
-        ).id,
-        "b.id",
-      );
+      const b1 = asString((await createBoardApi(ctx.ownerUrl, { title: "ConnSearchSrc" })).id, "b.id");
       const cdp = await openBoardPage(ctx, b1);
       try {
         const c0 = await createCardViaToolbar(cdp, "SvcA");
         await dragMouse(cdp, [
-          { x: c0.left + 20, y: c0.top + 20 },
-          { x: c0.left - 180, y: c0.top + 20 },
+          { x: c0.left + c0.width * 0.5, y: c0.top + c0.height * 0.5 },
+          { x: c0.left + c0.width * 0.5 - 260, y: c0.top + c0.height * 0.5 },
         ]);
-        await createCardViaToolbar(cdp, "SvcB");
+        const c1 = await createCardViaToolbar(cdp, "SvcB");
+        await dragMouse(cdp, [
+          { x: c1.left + c1.width * 0.5, y: c1.top + c1.height * 0.5 },
+          { x: c1.left + c1.width * 0.5 + 220, y: c1.top + c1.height * 0.5 },
+        ]);
         const cards = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => a.left - b.left);
         if (!cards[0] || !cards[1]) throw new Error("Missing pair");
         await pressKey(cdp, "a", "KeyA");
@@ -103,24 +95,8 @@ export const TIER3_PAIRWISE_A: TestCase[] = [
     title: "Board Switch x Active Widget Sandbox teardown",
     smoke: false,
     run: async (ctx) => {
-      const b1 = asString(
-        asRecord(
-          (
-            await httpJson(`${ctx.ownerUrl}/api/boards`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name: "WidgetBoard1" }),
-            })
-          ).body,
-          "b1",
-        ).id,
-        "b1.id",
-      );
-      await httpJson(`${ctx.ownerUrl}/api/boards`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "WidgetBoard2" }),
-      });
+      const b1 = asString((await createBoardApi(ctx.ownerUrl, { title: "WidgetBoard1" })).id, "b1.id");
+      await createBoardApi(ctx.ownerUrl, { title: "WidgetBoard2" });
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: b1,
         command: { cmd: "create_node", node: makeWidgetNode("p03-w", 120, 120), agent_turn: null },
@@ -130,7 +106,7 @@ export const TIER3_PAIRWISE_A: TestCase[] = [
         await waitForSelector(cdp, '[data-widget-id="p03-w"]');
         const box = (await queryBoxes(cdp, '[data-widget-id="p03-w"]'))[0];
         if (!box) throw new Error("Missing widget");
-        await clickAt(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
+        await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
         await waitForSelector(cdp, "iframe[sandbox]");
         await openPalette(cdp, "WidgetBoard2");
         await pressKey(cdp, "Enter", "Enter");
@@ -156,7 +132,7 @@ export const TIER3_PAIRWISE_A: TestCase[] = [
       const boardId = `p04-${Date.now()}`;
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
-        command: { cmd: "create_node", node: makeWidgetNode("p04-w", 380, 120), agent_turn: null },
+        command: { cmd: "create_node", node: makeWidgetNode("p04-w", 720, 120), agent_turn: null },
       });
       const cdp = await openBoardPage(ctx, boardId);
       try {
@@ -190,9 +166,9 @@ export const TIER3_PAIRWISE_A: TestCase[] = [
       const cdp = await openBoardPage(ctx, `p05-${Date.now()}`);
       try {
         for (const [label, dx] of [
-          ["H1", -200],
-          ["H2", -100],
-          ["H3", 120],
+          ["H1", -340],
+          ["H2", 0],
+          ["H3", 340],
         ] as const) {
           const c = await createCardViaToolbar(cdp, label);
           await dragMouse(
@@ -207,8 +183,8 @@ export const TIER3_PAIRWISE_A: TestCase[] = [
           assertOk(moved !== undefined && Math.abs(moved.top - c.top) < 4, `Shift-drag Y drifted for ${label}`);
         }
         await pressKey(cdp, "a", "KeyA", CDP_MOD.CTRL);
-        await waitForSelector(cdp, '[data-selection-action="distribute.horizontal"]');
-        await cdp.evalJson(`document.querySelector('[data-selection-action="distribute.horizontal"]')?.click()`);
+        await waitForSelector(cdp, '[data-selection-action="distribute_horizontal"]');
+        await cdp.evalJson(`document.querySelector('[data-selection-action="distribute_horizontal"]')?.click()`);
         await cdp.evalJson(`document.querySelector('[data-selection-action="group"]')?.click()`);
         await waitForSelector(cdp, '[data-selection-action="ungroup"]');
         const grpW = (await readSelectionInfo(cdp)).box?.width ?? 0;

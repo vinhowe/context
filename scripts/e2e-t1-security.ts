@@ -1,4 +1,5 @@
 import {
+  createBoardApi,
   createShareLinkApi,
   httpJson,
   invokeShareWorker,
@@ -48,6 +49,7 @@ export const TIER1_SECURITY: TestCase[] = [
     smoke: true,
     run: async (ctx) => {
       const boardId = `f4-view-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: "F4 View Board" });
       const share = await createShareLinkApi(ctx.ownerUrl, { board_id: boardId, role: "view", nickname: "Viewer" });
       const { client, snapshot } = await connectAndHello({
         baseUrl: ctx.guestUrl,
@@ -164,6 +166,7 @@ export const TIER1_SECURITY: TestCase[] = [
     smoke: true,
     run: async (ctx) => {
       const boardId = `f4-revoke-${Date.now()}`;
+      await createBoardApi(ctx.ownerUrl, { id: boardId, title: "F4 Revoke Board" });
       const share = await createShareLinkApi(ctx.ownerUrl, { board_id: boardId, role: "view" });
       const { client } = await connectAndHello({
         baseUrl: ctx.guestUrl,

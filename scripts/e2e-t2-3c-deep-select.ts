@@ -14,9 +14,13 @@ async function createGroupedPair(cdp: CdpSession, labelA: string, labelB: string
   const c1 = await createCardViaToolbar(cdp, labelA);
   await dragMouse(cdp, [
     { x: c1.left + c1.width * 0.5, y: c1.top + c1.height * 0.5 },
-    { x: c1.left + c1.width * 0.5 - 180, y: c1.top + c1.height * 0.5 },
+    { x: c1.left + c1.width * 0.5 - 200, y: c1.top + c1.height * 0.5 },
   ]);
-  await createCardViaToolbar(cdp, labelB);
+  const c2 = await createCardViaToolbar(cdp, labelB);
+  await dragMouse(cdp, [
+    { x: c2.left + c2.width * 0.5, y: c2.top + c2.height * 0.5 },
+    { x: c2.left + c2.width * 0.5 + 180, y: c2.top + c2.height * 0.5 },
+  ]);
   const boxes = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => a.left - b.left);
   if (!boxes[0] || !boxes[1]) throw new Error("Missing 2 cards");
   await selectBoxCenter(cdp, boxes[0]);
@@ -132,9 +136,13 @@ export const TIER2_3C_DEEP_SELECT: TestCase[] = [
         const cA = await createCardViaToolbar(cdp, "ConnA");
         await dragMouse(cdp, [
           { x: cA.left + cA.width * 0.5, y: cA.top + cA.height * 0.5 },
-          { x: cA.left + cA.width * 0.5 - 220, y: cA.top + cA.height * 0.5 },
+          { x: cA.left + cA.width * 0.5 - 260, y: cA.top + cA.height * 0.5 },
         ]);
-        await createCardViaToolbar(cdp, "ConnB");
+        const cB = await createCardViaToolbar(cdp, "ConnB");
+        await dragMouse(cdp, [
+          { x: cB.left + cB.width * 0.5, y: cB.top + cB.height * 0.5 },
+          { x: cB.left + cB.width * 0.5 + 220, y: cB.top + cB.height * 0.5 },
+        ]);
         const cards = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => a.left - b.left);
         const left = cards[0];
         const right = cards[1];

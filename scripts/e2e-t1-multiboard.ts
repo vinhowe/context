@@ -1,4 +1,4 @@
-import { httpJson } from "./e2e-clients.ts";
+import { createBoardApi, createFolderApi, httpJson } from "./e2e-clients.ts";
 import { asArray, asBoolean, asRecord, assertEqual, assertOk, asString, isRecord, type TestCase } from "./e2e-types.ts";
 
 export const TIER1_MULTIBOARD: TestCase[] = [
@@ -29,14 +29,8 @@ export const TIER1_MULTIBOARD: TestCase[] = [
     title: "Create folder via POST /api/folders and list it",
     smoke: false,
     run: async (ctx) => {
-      const created = await httpJson(`${ctx.ownerUrl}/api/folders`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "Engineering" }),
-      });
-      assertOk(created.status === 200 || created.status === 201, `POST /api/folders status=${created.status}`);
-      const folder = asRecord(created.body, "folder");
-      const folderId = asString(folder.id ?? asRecord(folder.folder ?? {}, "folder").id, "folder.id");
+      const folder = await createFolderApi(ctx.ownerUrl, { name: "Engineering" });
+      const folderId = asString(folder.id, "folder.id");
       assertOk(folderId.length > 0, "Expected non-empty folder id");
 
       const listRes = await httpJson(`${ctx.ownerUrl}/api/folders`);
@@ -55,21 +49,15 @@ export const TIER1_MULTIBOARD: TestCase[] = [
     title: "Create board with parent_folder_id and tags persists across restart",
     smoke: false,
     run: async (ctx) => {
-      const fRes = await httpJson(`${ctx.ownerUrl}/api/folders`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "Product" }),
-      });
-      assertOk(fRes.status === 200 || fRes.status === 201, "create folder");
-      const folderId = asString(asRecord(fRes.body, "folder").id, "folder.id");
+      const folder = await createFolderApi(ctx.ownerUrl, { name: "Product" });
+      const folderId = asString(folder.id, "folder.id");
 
-      const bRes = await httpJson(`${ctx.ownerUrl}/api/boards`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "Roadmap Q4", parent_folder_id: folderId, tags: ["design", "q4"] }),
+      const board = await createBoardApi(ctx.ownerUrl, {
+        title: "Roadmap Q4",
+        parent_folder_id: folderId,
+        tags: ["design", "q4"],
       });
-      assertOk(bRes.status === 200 || bRes.status === 201, `POST /api/boards status=${bRes.status}`);
-      const boardId = asString(asRecord(bRes.body, "board").id, "board.id");
+      const boardId = asString(board.id, "board.id");
 
       await ctx.restartServer();
       const listRes = await httpJson(`${ctx.ownerUrl}/api/boards`);
@@ -85,21 +73,17 @@ export const TIER1_MULTIBOARD: TestCase[] = [
     title: "Rename board and update tags via PATCH /api/boards/:id",
     smoke: false,
     run: async (ctx) => {
-      const created = await httpJson(`${ctx.ownerUrl}/api/boards`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "Draft Spec", tags: ["v1"] }),
-      });
-      const boardId = asString(asRecord(created.body, "board").id, "board.id");
+      const created = await createBoardApi(ctx.ownerUrl, { title: "Draft Spec", tags: ["v1"] });
+      const boardId = asString(created.id, "board.id");
       const patched = await httpJson(`${ctx.ownerUrl}/api/boards/${encodeURIComponent(boardId)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "Final Spec", tags: ["v2", "ship"] }),
+        body: JSON.stringify({ title: "Final Spec", tags: ["v2", "ship"] }),
       });
       assertEqual(patched.status, 200, "PATCH /api/boards/:id status");
       const boards = asArray(asRecord((await httpJson(`${ctx.ownerUrl}/api/boards`)).body, "b").boards, "boards");
       const hit = boards.find((b) => isRecord(b) && b.id === boardId);
-      assertOk(isRecord(hit) && hit.name === "Final Spec", "Board rename not reflected");
+      assertOk(isRecord(hit) && hit.title === "Final Spec", "Board rename not reflected");
     },
   },
   {
@@ -109,45 +93,9 @@ export const TIER1_MULTIBOARD: TestCase[] = [
     title: "Move board between folders and back to root",
     smoke: false,
     run: async (ctx) => {
-      const f1 = asString(
-        asRecord(
-          (
-            await httpJson(`${ctx.ownerUrl}/api/folders`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name: "FolderA" }),
-            })
-          ).body,
-          "f1",
-        ).id,
-        "f1.id",
-      );
-      const f2 = asString(
-        asRecord(
-          (
-            await httpJson(`${ctx.ownerUrl}/api/folders`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name: "FolderB" }),
-            })
-          ).body,
-          "f2",
-        ).id,
-        "f2.id",
-      );
-      const bid = asString(
-        asRecord(
-          (
-            await httpJson(`${ctx.ownerUrl}/api/boards`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name: "Movable", parent_folder_id: f1 }),
-            })
-          ).body,
-          "b",
-        ).id,
-        "b.id",
-      );
+      const f1 = asString((await createFolderApi(ctx.ownerUrl, { name: "FolderA" })).id, "f1.id");
+      const f2 = asString((await createFolderApi(ctx.ownerUrl, { name: "FolderB" })).id, "f2.id");
+      const bid = asString((await createBoardApi(ctx.ownerUrl, { title: "Movable", parent_folder_id: f1 })).id, "b.id");
 
       const move2 = await httpJson(`${ctx.ownerUrl}/api/boards/${encodeURIComponent(bid)}`, {
         method: "PATCH",
@@ -170,30 +118,9 @@ export const TIER1_MULTIBOARD: TestCase[] = [
     title: "Archive and delete board plus rename and delete folder",
     smoke: false,
     run: async (ctx) => {
-      const fid = asString(
-        asRecord(
-          (
-            await httpJson(`${ctx.ownerUrl}/api/folders`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name: "TempFolder" }),
-            })
-          ).body,
-          "f",
-        ).id,
-        "f.id",
-      );
+      const fid = asString((await createFolderApi(ctx.ownerUrl, { name: "TempFolder" })).id, "f.id");
       const bid = asString(
-        asRecord(
-          (
-            await httpJson(`${ctx.ownerUrl}/api/boards`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name: "TempBoard", parent_folder_id: fid }),
-            })
-          ).body,
-          "b",
-        ).id,
+        (await createBoardApi(ctx.ownerUrl, { title: "TempBoard", parent_folder_id: fid })).id,
         "b.id",
       );
 

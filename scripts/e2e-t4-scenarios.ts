@@ -5,6 +5,7 @@ import {
   CDP_MOD,
   checkCardRunsNoOverlap,
   clickAt,
+  dblClickCanvas,
   dispatchTouch,
   dragMouse,
   insertText,
@@ -15,7 +16,14 @@ import {
   twoFingerPan,
   twoFingerPinch,
 } from "./e2e-cdp-input.ts";
-import { createShareLinkApi, httpJson, mcpToolCall, revokeShareLinkApi } from "./e2e-clients.ts";
+import {
+  createBoardApi,
+  createFolderApi,
+  createShareLinkApi,
+  httpJson,
+  mcpToolCall,
+  revokeShareLinkApi,
+} from "./e2e-clients.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -28,7 +36,7 @@ import {
 } from "./e2e-page-ops.ts";
 import { makeWidgetNode } from "./e2e-t1-widgets-core.ts";
 import { connectAndHello, makeGuestHeaders } from "./e2e-sync-client.ts";
-import { asRecord, assertEqual, assertOk, asString, type TestCase, type TestContext } from "./e2e-types.ts";
+import { assertEqual, assertOk, asString, type CdpSession, type TestCase, type TestContext } from "./e2e-types.ts";
 
 async function runS5GuestSession(ctx: TestContext, boardId: string): Promise<void> {
   const guestSession = await openGuestBoardPage(ctx, boardId, { guestRole: "view" });
@@ -70,6 +78,37 @@ async function runS5GuestSession(ctx: TestContext, boardId: string): Promise<voi
   }
 }
 
+async function duplicateAndSeparateSelected(cdp: CdpSession): Promise<void> {
+  const beforeIds = await cdp.evalJson<string[]>(
+    `[...document.querySelectorAll("[data-card-id]")].map((el) => el.getAttribute("data-card-id") ?? "")`,
+  );
+  await pressKey(cdp, "d", "KeyD", CDP_MOD.CTRL);
+  await delay(150);
+  const afterDup = await queryBoxes(cdp, "[data-card-id]");
+  assertEqual(afterDup.length, 3, `Expected 3 cards after Ctrl+D duplicate in S1, got ${afterDup.length}`);
+  const dupRect = await cdp.evalJson<{ left: number; top: number; width: number; height: number } | null>(
+    `(() => {
+      const before = new Set(${JSON.stringify(beforeIds)});
+      const el = [...document.querySelectorAll("[data-card-id]")].find((n) => !before.has(n.getAttribute("data-card-id") ?? ""));
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { left: r.left, top: r.top, width: r.width, height: r.height };
+    })()`,
+  );
+  if (!dupRect) throw new Error("Missing duplicate card rect");
+  const dupX = dupRect.left + dupRect.width / 2;
+  const dupY = dupRect.top + dupRect.height / 2;
+  await dragMouse(
+    cdp,
+    [
+      { x: dupX, y: dupY },
+      { x: dupX, y: dupY + 220 },
+    ],
+    CDP_MOD.CTRL,
+  );
+  await delay(120);
+}
+
 export const TIER4_SCENARIOS_A: TestCase[] = [
   {
     id: "S1",
@@ -78,30 +117,9 @@ export const TIER4_SCENARIOS_A: TestCase[] = [
     title: "Desktop 1440x900 Multi-Board Architecture Workshop",
     smoke: false,
     run: async (ctx) => {
-      const fid = asString(
-        asRecord(
-          (
-            await httpJson(`${ctx.ownerUrl}/api/folders`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name: "Systems" }),
-            })
-          ).body,
-          "f",
-        ).id,
-        "f.id",
-      );
+      const fid = asString((await createFolderApi(ctx.ownerUrl, { name: "Systems" })).id, "f.id");
       const bid = asString(
-        asRecord(
-          (
-            await httpJson(`${ctx.ownerUrl}/api/boards`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name: "Service Map", parent_folder_id: fid }),
-            })
-          ).body,
-          "b",
-        ).id,
+        (await createBoardApi(ctx.ownerUrl, { title: "Service Map", parent_folder_id: fid })).id,
         "b.id",
       );
       const cdp = await openBoardPage(ctx, bid, { width: 1440, height: 900 });
@@ -109,25 +127,24 @@ export const TIER4_SCENARIOS_A: TestCase[] = [
         const c1 = await createCardViaToolbar(cdp, "# Gateway\n\n$O(n \\log n)$");
         await dragMouse(cdp, [
           { x: c1.left + 20, y: c1.top + 20 },
-          { x: c1.left - 240, y: c1.top + 20 },
+          { x: c1.left - 280, y: c1.top + 20 },
         ]);
         await createCardViaToolbar(cdp, "# SyncEngine\n\nLoro CRDT");
         const cards = await queryBoxes(cdp, "[data-card-id]");
         if (!cards[0] || !cards[1]) throw new Error("Missing cards");
         await selectBoxCenter(cdp, cards[0]);
         await selectBoxCenter(cdp, cards[1], CDP_MOD.SHIFT);
-        await waitForSelector(cdp, '[data-selection-action="align.top"]');
-        await cdp.evalJson(`document.querySelector('[data-selection-action="align.top"]')?.click()`);
+        await waitForSelector(cdp, '[data-selection-action="align_top"]');
+        await cdp.evalJson(`document.querySelector('[data-selection-action="align_top"]')?.click()`);
         await cdp.evalJson(`document.querySelector('[data-selection-action="group"]')?.click()`);
         await delay(120);
         await clickAt(cdp, 40, 140);
         await selectBoxCenter(cdp, cards[0], CDP_MOD.CTRL);
         await cdp.evalJson(`document.querySelector('[data-font-choice="mono"]')?.click()`);
-        await pressKey(cdp, "d", "KeyD", CDP_MOD.CTRL);
-        await delay(150);
+        await duplicateAndSeparateSelected(cdp);
         await reloadAndWaitCanvas(cdp);
         const dom = await checkCardRunsNoOverlap(cdp);
-        assertEqual(dom.overlaps.length, 0, "Glyph overlaps in S1");
+        assertEqual(dom.overlaps.length, 0, `Glyph overlaps in S1: ${dom.overlaps.join("; ")}`);
         ctx.savedScreenshots.push(await captureScreenshot(cdp, join(ctx.screenshotsDir, "s1-workshop-1440x900.png")));
         assertNoBrowserErrors(cdp);
       } finally {
@@ -254,7 +271,7 @@ export const TIER4_SCENARIOS_A: TestCase[] = [
         await waitForSelector(cdp, '[data-widget-id="s4-good"]');
         const gBox = (await queryBoxes(cdp, '[data-widget-id="s4-good"]'))[0];
         if (!gBox) throw new Error("Missing s4-good");
-        await clickAt(cdp, gBox.left + 20, gBox.top + 20);
+        await dblClickCanvas(cdp, gBox.left + 20, gBox.top + 20);
         await waitForSelector(cdp, "iframe[sandbox]");
         await delay(200);
         const tree = await getMcpSemanticTree(ctx.ownerUrl, boardId);

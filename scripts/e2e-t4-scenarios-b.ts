@@ -2,11 +2,14 @@ import { setTimeout as delay } from "node:timers/promises";
 import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e-cdp.ts";
 import { CDP_MOD, clickAt, dragMouse, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
 import {
+  createBoardApi,
+  createFolderApi,
   httpJson,
   invokeShareWorker,
   makeWorkerEnv,
   mcpToolCall,
   mintSignedShareToken,
+  searchResultsApi,
   SHARE_COOKIE_NAME,
 } from "./e2e-clients.ts";
 import {
@@ -20,16 +23,10 @@ import {
 } from "./e2e-page-ops.ts";
 import { makeWidgetNode } from "./e2e-t1-widgets-core.ts";
 import { connectAndHello, extractSnapshotNodeIds } from "./e2e-sync-client.ts";
-import { asRecord, assertEqual, assertOk, asString, type TestCase, type TestContext } from "./e2e-types.ts";
+import { assertEqual, assertOk, asString, type TestCase, type TestContext } from "./e2e-types.ts";
 
 async function seedStressBoard(ctx: TestContext, idx: number): Promise<string> {
-  const res = await httpJson(`${ctx.ownerUrl}/api/boards`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: `StressBoard-${idx}` }),
-  });
-  assertOk(res.status === 200 || res.status === 201, `Create StressBoard-${idx} status=${res.status}`);
-  const bid = asString(asRecord(res.body, "b").id, "b.id");
+  const bid = asString((await createBoardApi(ctx.ownerUrl, { title: `StressBoard-${idx}` })).id, "b.id");
   await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
     board_id: bid,
     command: {
@@ -59,9 +56,11 @@ export const TIER4_SCENARIOS_B: TestCase[] = [
     smoke: false,
     run: async (ctx) => {
       const boards = await Promise.all([0, 1, 2, 3].map((i) => seedStressBoard(ctx, i)));
-      const fts = await httpJson(`${ctx.ownerUrl}/api/search?q=StressBeacon2`);
-      assertEqual(fts.status, 200, "S6 FTS5 search status");
-      assertOk(JSON.stringify(fts.body).includes("StressBoard-2"), "FTS5 missed StressBeacon2 -> StressBoard-2");
+      const fts = await searchResultsApi(ctx.ownerUrl, "StressBeacon2");
+      assertOk(
+        fts.some((r) => r.board_title === "StressBoard-2"),
+        "FTS5 missed StressBeacon2 -> StressBoard-2",
+      );
       const cdp = await openBoardPage(ctx, boards[0] ?? "home");
       try {
         let prevIdx = 0;
@@ -159,30 +158,9 @@ export const TIER4_SCENARIOS_B: TestCase[] = [
     title: "Folder Hierarchy + Multi-Board + Connector Label + OCR Search Roundtrip",
     smoke: false,
     run: async (ctx) => {
-      const fid = asString(
-        asRecord(
-          (
-            await httpJson(`${ctx.ownerUrl}/api/folders`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name: "S8Folder" }),
-            })
-          ).body,
-          "f",
-        ).id,
-        "f.id",
-      );
+      const fid = asString((await createFolderApi(ctx.ownerUrl, { name: "S8Folder" })).id, "f.id");
       const bid = asString(
-        asRecord(
-          (
-            await httpJson(`${ctx.ownerUrl}/api/boards`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name: "S8Board", parent_folder_id: fid }),
-            })
-          ).body,
-          "b",
-        ).id,
+        (await createBoardApi(ctx.ownerUrl, { title: "S8Board", parent_folder_id: fid })).id,
         "b.id",
       );
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
@@ -212,8 +190,11 @@ export const TIER4_SCENARIOS_B: TestCase[] = [
         node_id: "s8-ink",
         ocr_text: "S8RoundtripKeyword",
       });
-      const search = await httpJson(`${ctx.ownerUrl}/api/search?q=S8RoundtripKeyword`);
-      assertOk(JSON.stringify(search.body).includes(bid), "S8 OCR keyword search missed board");
+      const search = await searchResultsApi(ctx.ownerUrl, "S8RoundtripKeyword");
+      assertOk(
+        search.some((r) => r.board_id === bid),
+        "S8 OCR keyword search missed board",
+      );
     },
   },
   {
@@ -228,7 +209,7 @@ export const TIER4_SCENARIOS_B: TestCase[] = [
         const c1 = await createCardViaToolbar(cdp, "MarathonA");
         await dragMouse(cdp, [
           { x: c1.left + 20, y: c1.top + 20 },
-          { x: c1.left - 200, y: c1.top + 20 },
+          { x: c1.left - 280, y: c1.top + 20 },
         ]);
         await createCardViaToolbar(cdp, "MarathonB");
         const boxes = await queryBoxes(cdp, "[data-card-id]");

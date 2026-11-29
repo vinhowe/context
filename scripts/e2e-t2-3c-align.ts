@@ -86,8 +86,8 @@ export const TIER2_3C_ALIGN: TestCase[] = [
         ]);
         await waitForSelector(cdp, "[data-section-id]");
         await pressKey(cdp, "a", "KeyA", CDP_MOD.CTRL);
-        await waitForSelector(cdp, '[data-selection-action="align.left"]');
-        await cdp.evalJson(`document.querySelector('[data-selection-action="align.left"]')?.click()`);
+        await waitForSelector(cdp, '[data-selection-action="align_left"]');
+        await cdp.evalJson(`document.querySelector('[data-selection-action="align_left"]')?.click()`);
         await waitForCondition(async () => {
           const cAfter = (await queryBoxes(cdp, "[data-card-id]"))[0];
           const sAfter = (await queryBoxes(cdp, "[data-section-id]"))[0];
@@ -124,8 +124,8 @@ export const TIER2_3C_ALIGN: TestCase[] = [
         const c3 = await createCardViaToolbar(cdp, "ExternalAnchor");
         await selectBoxCenter(cdp, boxes[0]);
         await selectBoxCenter(cdp, c3, CDP_MOD.SHIFT);
-        await waitForSelector(cdp, '[data-selection-action="align.left"]');
-        await cdp.evalJson(`document.querySelector('[data-selection-action="align.left"]')?.click()`);
+        await waitForSelector(cdp, '[data-selection-action="align_left"]');
+        await cdp.evalJson(`document.querySelector('[data-selection-action="align_left"]')?.click()`);
         await delay(100);
         await clickAt(cdp, 40, 140);
         await selectBoxCenter(cdp, (await queryBoxes(cdp, "[data-card-id]"))[0] ?? c1);
@@ -147,8 +147,8 @@ export const TIER2_3C_ALIGN: TestCase[] = [
       try {
         for (let i = 0; i < 3; i++) await createCardViaToolbar(cdp, `Stack${i}`);
         await pressKey(cdp, "a", "KeyA", CDP_MOD.CTRL);
-        await waitForSelector(cdp, '[data-selection-action="distribute.horizontal"]');
-        await cdp.evalJson(`document.querySelector('[data-selection-action="distribute.horizontal"]')?.click()`);
+        await waitForSelector(cdp, '[data-selection-action="distribute_horizontal"]');
+        await cdp.evalJson(`document.querySelector('[data-selection-action="distribute_horizontal"]')?.click()`);
         await delay(100);
         const after = await queryBoxes(cdp, "[data-card-id]");
         assertOk(
