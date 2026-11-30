@@ -36,13 +36,8 @@
       : 'text-muted-foreground'}"
   >
     <div class="flex min-w-0 flex-1 items-start gap-1" style:padding-left="{depth * INDENT}px">
-      <span
-        class="flex h-4 w-3 shrink-0 items-center justify-center {selected
-          ? 'text-foreground/55'
-          : 'text-muted-foreground/70'}"
-        aria-hidden="true"
-      >
-        <Repeat2 class="relative -top-[0.5px] size-3" strokeWidth={1.75} />
+      <span class="flex h-4 w-3 shrink-0 items-center justify-center" aria-hidden="true">
+        <Repeat2 class="relative -top-[0.5px] size-3" strokeWidth={2.35} />
       </span>
       <div class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1 gap-y-0.5">
         {#each threads as t, i (t.id)}
