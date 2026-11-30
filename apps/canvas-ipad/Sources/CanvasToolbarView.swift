@@ -22,6 +22,32 @@ struct ConcentricBarButtonStyle: ButtonStyle {
   }
 }
 
+/// Hugs its child's natural width while clamping the maximum width to `maxWidth`
+/// (true CSS `max-width` semantics without SwiftUI `.frame(maxWidth:)`'s greedy expansion).
+struct ClampedWidthLayout: Layout {
+  let maxWidth: CGFloat
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    guard let child = subviews.first else { return .zero }
+    let cappedWidth = proposal.width.map { min($0, maxWidth) } ?? maxWidth
+    return child.sizeThatFits(ProposedViewSize(width: cappedWidth, height: proposal.height))
+  }
+
+  func placeSubviews(
+    in bounds: CGRect,
+    proposal: ProposedViewSize,
+    subviews: Subviews,
+    cache: inout ()
+  ) {
+    guard let child = subviews.first else { return }
+    child.place(
+      at: CGPoint(x: bounds.minX, y: bounds.midY),
+      anchor: .leading,
+      proposal: ProposedViewSize(width: bounds.width, height: bounds.height)
+    )
+  }
+}
+
 /// Concentric floating bar scaled for iPad touch targets (44pt cross-axis):
 /// uniform 4pt inset around 36pt controls (`R_inner = 8pt` -> `R_outer = 12pt`).
 struct FloatingBar<Content: View>: View {
@@ -96,11 +122,13 @@ struct CanvasTopBarView: View {
             Image(systemName: "square.stack")
               .font(.body.weight(.medium))
             if !isNarrow {
-              Text(session.currentBoardTitle)
-                .font(.subheadline.weight(.medium))
-                .opticalCapTrim(textStyle: .subheadline, weight: .medium)
-                .lineLimit(1)
-                .frame(maxWidth: 140, alignment: .leading)
+              ClampedWidthLayout(maxWidth: 140) {
+                Text(session.currentBoardTitle)
+                  .font(.subheadline.weight(.medium))
+                  .opticalCapTrim(textStyle: .subheadline, weight: .medium)
+                  .lineLimit(1)
+                  .truncationMode(.tail)
+              }
             }
           }
         }
