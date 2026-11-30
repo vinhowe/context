@@ -519,6 +519,13 @@ impl WasmCanvas {
             .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
     }
 
+    /// Deterministic structural fingerprint of the semantic tree (unchanged by raw ink strokes or camera).
+    #[must_use]
+    #[wasm_bindgen(js_name = semanticHash)]
+    pub fn semantic_hash(&self) -> u64 {
+        self.engine.semantic_structure_hash()
+    }
+
     /// Fuzzy-search all context-appropriate actions for the Command Palette as JSON.
     ///
     /// # Errors

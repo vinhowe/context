@@ -54,6 +54,16 @@ void describe("CANVAS_Z layer hierarchy", () => {
       );
     }
   });
+
+  void it("projects semantic ARIA nodes with proper HTML roles instead of generic <article> wrappers", () => {
+    const chrome = readFileSync(join(COMPONENTS_DIR, "CanvasChrome.svelte"), "utf8");
+    assert.match(chrome, /class="sr-only"\s+role="application"/);
+    assert.doesNotMatch(chrome, /<article\b/, "CanvasChrome must not wrap every canvas primitive in <article>");
+    assert.match(chrome, /<section\s+data-semantic-node\s+data-semantic-role="section"/);
+    assert.match(chrome, /<figure\s+data-semantic-node\s+data-semantic-role="media"/);
+    assert.match(chrome, /<p\s+data-semantic-node\s+data-semantic-role="card"/);
+    assert.match(chrome, /<p\s+data-semantic-node\s+data-semantic-role="ink_stroke"/);
+  });
 });
 
 void describe("M2b-1 resting overlay retirement & Focus-Swap alignment", () => {

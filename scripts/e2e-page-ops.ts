@@ -199,15 +199,17 @@ export async function readZoomPercent(cdp: CdpSession): Promise<number> {
 export async function getMcpSemanticTree(
   ownerUrl: string,
   boardId: string,
-): Promise<{ serverSeq: number; nodeCount: number; nodes: Record<string, unknown>[] }> {
+): Promise<{ serverSeq: number; nodeCount: number; rawInkStrokeCount: number; nodes: Record<string, unknown>[] }> {
   const res = await mcpToolCall(ownerUrl, "canvas_get_semantic_tree", { board_id: boardId });
   assertOk(!res.isError && res.structured !== null, `MCP semantic tree failed: ${res.text}`);
   const st = asRecord(res.structured, "semanticTreePayload");
   const tree = asRecord(st.semantic_tree, "semantic_tree");
   const order = asArray(tree.reading_order, "reading_order").map((item) => asRecord(item, "SemanticNode"));
+  const rawInk = typeof tree.raw_ink_stroke_count === "number" ? tree.raw_ink_stroke_count : 0;
   return {
     serverSeq: asNumber(st.server_seq, "server_seq"),
     nodeCount: asNumber(st.node_count, "node_count"),
+    rawInkStrokeCount: rawInk,
     nodes: order,
   };
 }

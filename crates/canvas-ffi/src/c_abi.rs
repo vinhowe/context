@@ -1345,6 +1345,12 @@ pub extern "C" fn canvas_semantic_tree_json(handle: *mut CanvasHandle) -> *mut c
     CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
 }
 
+/// Deterministic fingerprint of the semantic tree (including quantized camera when non-empty).
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_semantic_hash(handle: *mut CanvasHandle) -> u64 {
+    with_handle(handle, |eng| eng.semantic_tree_hash())
+}
+
 /// Return all visible AI widgets projected to screen coordinates as JSON; caller frees with `canvas_free_string`.
 #[unsafe(no_mangle)]
 pub extern "C" fn canvas_visible_widgets_json(
@@ -1994,6 +2000,38 @@ mod tests {
 
         // Null handle safety.
         assert!(!unsafe { canvas_apply_ink_ocr_json(ptr::null_mut(), ocr_payload.as_ptr()) });
+        unsafe { canvas_destroy(handle) };
+    }
+
+    #[test]
+    fn ffi_semantic_hash_ignores_raw_ink_and_tracks_ocr() {
+        assert_eq!(canvas_semantic_hash(ptr::null_mut()), 0);
+        let board = CString::new("ffi-sem-hash").unwrap();
+        let handle = unsafe { canvas_create(board.as_ptr()) };
+        assert_eq!(canvas_semantic_hash(handle), 0);
+
+        canvas_set_tool_mode(handle, 1);
+        canvas_pointer_down(handle, 10.0, 10.0, 100.0, 0.5);
+        let move_pts = [30.0, 15.0, 110.0, 0.6];
+        unsafe { canvas_pointer_move_batch(handle, move_pts.as_ptr(), move_pts.len()) };
+        canvas_pointer_up(handle, 50.0, 20.0, 120.0, 0.5);
+        assert_eq!(canvas_semantic_hash(handle), 0);
+
+        let pending_ptr = canvas_pending_ocr_strokes_json(handle);
+        let pending_json = unsafe { CStr::from_ptr(pending_ptr) }
+            .to_str()
+            .unwrap()
+            .to_owned();
+        unsafe { canvas_free_string(pending_ptr) };
+        let strokes: Vec<serde_json::Value> = serde_json::from_str(&pending_json).unwrap();
+        let ink_id = strokes[0]["node_id"].as_str().unwrap();
+
+        let ocr_payload = CString::new(format!(
+            r#"{{"node_id":"{ink_id}","ocr_text":"Note","confidence":0.9,"lang":"en-US","updated_at_ms":200}}"#
+        ))
+        .unwrap();
+        assert!(unsafe { canvas_apply_ink_ocr_json(handle, ocr_payload.as_ptr()) });
+        assert_ne!(canvas_semantic_hash(handle), 0);
         unsafe { canvas_destroy(handle) };
     }
 

@@ -1170,6 +1170,14 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   }
 
   func updateSemanticAccessibility(tree: CanvasSemanticTree) {
+    if tree.reading_order.isEmpty {
+      guard !cachedA11yElements.isEmpty || !lastA11yStructureKey.isEmpty else { return }
+      lastA11yStructureKey = ""
+      lastA11yGeometryKey = ""
+      cachedA11yElements = []
+      UIAccessibility.post(notification: .layoutChanged, argument: nil)
+      return
+    }
     let structureKey = tree.reading_order
       .map { "\($0.id):\($0.role):\($0.label)" }
       .joined(separator: "|")

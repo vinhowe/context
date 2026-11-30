@@ -215,7 +215,7 @@ export function rectsOverlap(a: RectBox, b: RectBox, tolerance = 1): boolean {
 
 export async function queryAriaNodes(cdp: CdpSession): Promise<{ label: string; headingLevel: string | null }[]> {
   const raw: unknown = await cdp.evalJson(
-    `[...document.querySelectorAll('.sr-only[role="application"] article')].map((el) => ({
+    `[...document.querySelectorAll('.sr-only[role="application"] [data-semantic-node]')].map((el) => ({
       label: el.getAttribute("aria-label") ?? "",
       headingLevel: el.querySelector('[role="heading"]')?.getAttribute("aria-level") ?? null,
     }))`,

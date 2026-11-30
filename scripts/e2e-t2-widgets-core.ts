@@ -26,9 +26,10 @@ export const TIER2_WIDGETS_CORE: TestCase[] = [
         });
         await client.waitForMsg((m) => m.type === "committed");
         const tree = await getMcpSemanticTree(ctx.ownerUrl, boardId);
+        assertEqual(tree.rawInkStrokeCount, 1, "Legacy raw InkStroke should be counted in raw_ink_stroke_count");
         assertOk(
-          tree.nodes.some((n) => n.id === "leg-ink"),
-          "Legacy InkStroke missing from SemanticTree",
+          !tree.nodes.some((n) => n.id === "leg-ink"),
+          "Un-OCR'd legacy InkStroke must not flood SemanticTree reading_order",
         );
       } finally {
         client.close();
@@ -192,7 +193,8 @@ export const TIER2_WIDGETS_CORE: TestCase[] = [
     id: "F16-T2-2",
     tier: 2,
     features: ["F16"],
-    title: "InkStroke with empty ocr_text falls back to Ink stroke label",
+    title:
+      "InkStroke with empty ocr_text is omitted from SemanticTree reading_order and counted in raw_ink_stroke_count",
     smoke: false,
     run: async (ctx) => {
       const boardId = `f16-emptyocr-${Date.now()}`;
@@ -202,10 +204,10 @@ export const TIER2_WIDGETS_CORE: TestCase[] = [
         command: { cmd: "create_node", node: makeOcrInkNode("ink-empty", 20, 20, ""), agent_turn: null },
       });
       const tree = await getMcpSemanticTree(ctx.ownerUrl, boardId);
-      const hit = tree.nodes.find((n) => n.id === "ink-empty");
+      assertEqual(tree.rawInkStrokeCount, 1, "Empty-OCR ink stroke should be counted in raw_ink_stroke_count");
       assertOk(
-        hit !== undefined && asString(hit.label, "ink.label").toLowerCase().includes("ink"),
-        "Empty OCR fallback label broken",
+        !tree.nodes.some((n) => n.id === "ink-empty"),
+        "Empty-OCR ink stroke must not be emitted into SemanticTree reading_order",
       );
     },
   },

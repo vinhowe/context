@@ -111,7 +111,11 @@
 
   function syncUiSlice(): void {
     if (!bridge || !canvasEl) return;
-    ({ toolMode, hud, toolPrefs, view } = readSyncUiSlice(bridge, canvasEl, hud, toolMode));
+    ({ toolMode, hud, toolPrefs, view } = readSyncUiSlice(bridge, canvasEl, {
+      hud,
+      toolMode,
+      semanticNodes: view.semanticNodes,
+    }));
     widgetCtrl.refresh();
     syncTransport?.flushOutbox();
   }

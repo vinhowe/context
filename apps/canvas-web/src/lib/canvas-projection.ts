@@ -85,14 +85,13 @@ export function syncInlineEdit(
 export function readSyncUiSlice(
   bridge: CanvasBridge,
   canvasEl: HTMLCanvasElement,
-  prevHud: CanvasHudState,
-  prevToolMode: ToolMode,
+  prev: { hud: CanvasHudState; toolMode: ToolMode; semanticNodes: SemanticNode[] },
 ): { toolMode: ToolMode; hud: CanvasHudState; toolPrefs: ToolPrefsSnapshot; view: CanvasOverlaySnapshot } {
   return {
-    toolMode: parseToolMode(bridge.canvas.toolMode()) ?? prevToolMode,
-    hud: readHudSlice(bridge, prevHud),
+    toolMode: parseToolMode(bridge.canvas.toolMode()) ?? prev.toolMode,
+    hud: readHudSlice(bridge, prev.hud),
     toolPrefs: bridge.readToolPrefs(),
-    view: readOverlaySnapshot(bridge, canvasEl, bridge.readSemanticTree().reading_order),
+    view: readOverlaySnapshot(bridge, canvasEl, bridge.readSemanticNodesIfChanged(prev.semanticNodes)),
   };
 }
 

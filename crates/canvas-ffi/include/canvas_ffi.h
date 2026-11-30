@@ -206,6 +206,7 @@ char *canvas_image_assets_json(CanvasHandle *handle);
 char *canvas_inspect_viewport_json(CanvasHandle *handle);
 
 char *canvas_semantic_tree_json(CanvasHandle *handle);
+uint64_t canvas_semantic_hash(CanvasHandle *handle);
 char *canvas_visible_widgets_json(CanvasHandle *handle, double viewport_w, double viewport_h);
 char *canvas_active_widget_session_json(CanvasHandle *handle);
 char *canvas_begin_widget_interaction(CanvasHandle *handle, const char *node_id);

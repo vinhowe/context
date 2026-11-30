@@ -22,6 +22,7 @@ import {
   type MathLayout,
   type PeerCursor,
   type SelectionOverlayView,
+  type SemanticNode,
   type SemanticTree,
   type ToolPrefsSnapshot,
   type VisibleConnector,
@@ -60,6 +61,7 @@ export interface CanvasBridge {
   readonly canvas: WasmCanvas;
   readFrameView(query: FrameQuery): FrameView;
   readSemanticTree(): SemanticTree;
+  readSemanticNodesIfChanged(prev: SemanticNode[]): SemanticNode[];
   readToolPrefs(): ToolPrefsSnapshot;
   readRemotePeers(): PeerCursor[];
   inspectViewport(dpr?: number): CanvasViewportInspection;
@@ -111,6 +113,20 @@ export function createFrameViewReader(
   return (query) => buildFrameView(canvas, memory, query, assetCache);
 }
 
+function createSemanticMethods(canvas: WasmCanvas) {
+  let lastSemanticHash: bigint | null = null;
+  return {
+    readSemanticTree: () => parseJson<SemanticTree>(canvas.semanticTreeJson(), { reading_order: [] }),
+    readSemanticNodesIfChanged: (prev: SemanticNode[]) => {
+      const hash = canvas.semanticHash();
+      if (hash === lastSemanticHash) return prev;
+      lastSemanticHash = hash;
+      if (hash === 0n) return prev.length === 0 ? prev : [];
+      return parseJson<SemanticTree>(canvas.semanticTreeJson(), { reading_order: [] }).reading_order;
+    },
+  };
+}
+
 /** Initialize the Rust `canvas-wasm` module and construct a zero-copy board bridge. */
 export async function createCanvasBridge(boardId: string, opts?: BridgeOptions): Promise<CanvasBridge> {
   const wasm = await initCanvasWasm();
@@ -134,8 +150,8 @@ export async function createCanvasBridge(boardId: string, opts?: BridgeOptions):
   return {
     canvas,
     ...buildWidgetMethods(canvas),
+    ...createSemanticMethods(canvas),
     readFrameView,
-    readSemanticTree: () => parseJson<SemanticTree>(canvas.semanticTreeJson(), { reading_order: [] }),
     readToolPrefs: () => parseJson<ToolPrefsSnapshot>(canvas.toolPrefsJson(), DEFAULT_TOOL_PREFS),
     readRemotePeers: () => parseJson<PeerCursor[]>(canvas.remotePeersScreenJson(), []),
     inspectViewport: (dpr) => readViewportInspection(canvas, assetCache, dpr),
