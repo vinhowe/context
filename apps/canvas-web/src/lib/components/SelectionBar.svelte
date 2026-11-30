@@ -14,6 +14,7 @@
   } from "@lucide/svelte";
   import type { SelectionStyleActions } from "#lib/canvas-actions";
   import { type OklchColor, oklchToCss } from "#lib/color";
+  import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import SelectionAlignControls from "#lib/components/SelectionAlignControls.svelte";
   import SelectionStyleSwatches from "#lib/components/SelectionStyleSwatches.svelte";
   import SelectionTextControls from "#lib/components/SelectionTextControls.svelte";
@@ -25,6 +26,7 @@
   import type { ContextAction } from "#lib/wasm/types";
 
   interface Props {
+    isApple?: boolean;
     hasSelection: boolean;
     selectedCount: number;
     isEditing: boolean;
@@ -52,6 +54,7 @@
   const isMediaLocked = $derived(p.activeMediaLock === true);
   const lockCopyId = $derived(isMediaLocked ? "action.unlock_selection" : "action.lock_selection");
   const lockLabel = $derived(copyText(copyStore, lockCopyId).text);
+  const apple = $derived(Boolean(p.isApple));
 
   function preventFocusLoss(e: MouseEvent): void {
     e.preventDefault();
@@ -84,22 +87,26 @@
       <div class="flex shrink-0 items-center gap-1 px-1" data-ink-inspector>
         {#each p.colorPresets as swatch, idx (idx)}
           {@const active = sameOklchSwatch(swatch, p.inkStyle.color)}
-          <button
-            type="button"
-            aria-pressed={active}
-            title="Recolor selected ink"
-            class="size-5 shrink-0 rounded-full border transition-transform hover:scale-110"
-            class:ring-2={active}
-            class:ring-foreground={active}
-            class:ring-offset-1={active}
-            style:background-color={oklchToCss(swatch)}
-            onclick={() => p.styleActions.setInkColor(swatch.l, swatch.c, swatch.h)}
-          ></button>
+          <CanvasTooltip label="Recolor selected ink" side="top">
+            <button
+              type="button"
+              aria-pressed={active}
+              aria-label="Recolor selected ink"
+              class="size-5 shrink-0 rounded-full border transition-transform hover:scale-110"
+              class:ring-2={active}
+              class:ring-foreground={active}
+              class:ring-offset-1={active}
+              style:background-color={oklchToCss(swatch)}
+              onclick={() => p.styleActions.setInkColor(swatch.l, swatch.c, swatch.h)}
+            ></button>
+          </CanvasTooltip>
         {/each}
       </div>
-      <Button title="Thinner stroke" class="px-1.5" onclick={() => p.styleActions.adjustInkWidth(-1)}>
-        <Minus class="size-3.5" />
-      </Button>
+      <CanvasTooltip label="Thinner stroke" side="top">
+        <Button aria-label="Thinner stroke" class="px-1.5" onclick={() => p.styleActions.adjustInkWidth(-1)}>
+          <Minus class="size-3.5" />
+        </Button>
+      </CanvasTooltip>
       <span
         data-ink-width-value
         data-mixed={p.inkStyle.base_width === null ? "" : undefined}
@@ -107,9 +114,11 @@
       >
         <span>{formatMixedNumber(p.inkStyle.base_width)}</span>
       </span>
-      <Button title="Thicker stroke" class="px-1.5" onclick={() => p.styleActions.adjustInkWidth(1)}>
-        <Plus class="size-3.5" />
-      </Button>
+      <CanvasTooltip label="Thicker stroke" side="top">
+        <Button aria-label="Thicker stroke" class="px-1.5" onclick={() => p.styleActions.adjustInkWidth(1)}>
+          <Plus class="size-3.5" />
+        </Button>
+      </CanvasTooltip>
     {/if}
 
     <SelectionStyleSwatches
@@ -137,78 +146,107 @@
       {/if}
       <div class="flex shrink-0 items-center gap-0.5">
         {#if canToggleLock}
-          <Button
-            data-selection-action="toggle_lock"
-            variant={isMediaLocked ? "default" : "ghost"}
-            aria-pressed={p.activeMediaLock === null ? "mixed" : isMediaLocked}
-            title={lockLabel}
-            aria-label={lockLabel}
-            class="px-1.5"
-            onclick={() => p.onRunAction("arrange.toggle_lock")}
-          >
-            {#if isMediaLocked}
-              <LockOpen class="size-3.5" />
-            {:else}
-              <Lock class="size-3.5" />
-            {/if}
-          </Button>
+          <CanvasTooltip label={lockLabel} shortcut={apple ? "⇧⌘L" : "Ctrl+Shift+L"} side="top">
+            <Button
+              data-selection-action="toggle_lock"
+              variant={isMediaLocked ? "default" : "ghost"}
+              aria-pressed={p.activeMediaLock === null ? "mixed" : isMediaLocked}
+              aria-label={lockLabel}
+              class="px-1.5"
+              onclick={() => p.onRunAction("arrange.toggle_lock")}
+            >
+              {#if isMediaLocked}
+                <LockOpen class="size-3.5" />
+              {:else}
+                <Lock class="size-3.5" />
+              {/if}
+            </Button>
+          </CanvasTooltip>
         {/if}
         {#if p.canGroup}
-          <Button
-            data-selection-action="group"
-            title="Group Selection"
-            class="px-1.5"
-            onclick={() => p.onRunAction("arrange.group")}
-          >
-            <Group class="size-3.5" />
-          </Button>
+          <CanvasTooltip label="Group Selection" shortcut={apple ? "⌘G" : "Ctrl+G"} side="top">
+            <Button
+              data-selection-action="group"
+              aria-label="Group Selection"
+              class="px-1.5"
+              onclick={() => p.onRunAction("arrange.group")}
+            >
+              <Group class="size-3.5" />
+            </Button>
+          </CanvasTooltip>
         {/if}
         {#if p.canUngroup}
-          <Button
-            data-selection-action="ungroup"
-            title="Ungroup Selection"
-            class="px-1.5"
-            onclick={() => p.onRunAction("arrange.ungroup")}
-          >
-            <Ungroup class="size-3.5" />
-          </Button>
+          <CanvasTooltip label="Ungroup Selection" shortcut={apple ? "⇧⌘G" : "Ctrl+Shift+G"} side="top">
+            <Button
+              data-selection-action="ungroup"
+              aria-label="Ungroup Selection"
+              class="px-1.5"
+              onclick={() => p.onRunAction("arrange.ungroup")}
+            >
+              <Ungroup class="size-3.5" />
+            </Button>
+          </CanvasTooltip>
         {/if}
-        <Button
-          data-selection-action="duplicate"
-          title="Duplicate"
+        <CanvasTooltip label="Duplicate" shortcut={apple ? "⌘D" : "Ctrl+D"} side="top" disabled={!hasUnlockedSelection}>
+          <Button
+            data-selection-action="duplicate"
+            aria-label="Duplicate"
+            disabled={!hasUnlockedSelection}
+            class="px-1.5"
+            onclick={() => p.onRunAction("edit.duplicate_selection")}
+          >
+            <CopyIcon class="size-3.5" />
+          </Button>
+        </CanvasTooltip>
+        <CanvasTooltip
+          label="Bring to Front"
+          shortcut={apple ? "⌘]" : "Ctrl+]"}
+          side="top"
           disabled={!hasUnlockedSelection}
-          class="px-1.5"
-          onclick={() => p.onRunAction("edit.duplicate_selection")}
         >
-          <CopyIcon class="size-3.5" />
-        </Button>
-        <Button
-          data-selection-action="bring_forward"
-          title="Bring to Front"
+          <Button
+            data-selection-action="bring_forward"
+            aria-label="Bring to Front"
+            disabled={!hasUnlockedSelection}
+            class="px-1.5"
+            onclick={() => p.onRunAction("arrange.bring_forward")}
+          >
+            <ArrowUp class="size-3.5" />
+          </Button>
+        </CanvasTooltip>
+        <CanvasTooltip
+          label="Send to Back"
+          shortcut={apple ? "⌘[" : "Ctrl+["}
+          side="top"
           disabled={!hasUnlockedSelection}
-          class="px-1.5"
-          onclick={() => p.onRunAction("arrange.bring_forward")}
         >
-          <ArrowUp class="size-3.5" />
-        </Button>
-        <Button
-          data-selection-action="send_backward"
-          title="Send to Back"
+          <Button
+            data-selection-action="send_backward"
+            aria-label="Send to Back"
+            disabled={!hasUnlockedSelection}
+            class="px-1.5"
+            onclick={() => p.onRunAction("arrange.send_backward")}
+          >
+            <ArrowDown class="size-3.5" />
+          </Button>
+        </CanvasTooltip>
+        <CanvasTooltip
+          label="Delete"
+          shortcut={apple ? "⌫" : "Del"}
+          side="top"
+          align="end"
           disabled={!hasUnlockedSelection}
-          class="px-1.5"
-          onclick={() => p.onRunAction("arrange.send_backward")}
         >
-          <ArrowDown class="size-3.5" />
-        </Button>
-        <Button
-          data-selection-action="delete"
-          title="Delete"
-          disabled={!hasUnlockedSelection}
-          class="px-1.5 text-red-500 hover:bg-red-500/10 hover:text-red-500"
-          onclick={() => p.onRunAction("edit.delete_selection")}
-        >
-          <Trash class="size-3.5" />
-        </Button>
+          <Button
+            data-selection-action="delete"
+            aria-label="Delete"
+            disabled={!hasUnlockedSelection}
+            class="px-1.5 text-red-500 hover:bg-red-500/10 hover:text-red-500"
+            onclick={() => p.onRunAction("edit.delete_selection")}
+          >
+            <Trash class="size-3.5" />
+          </Button>
+        </CanvasTooltip>
       </div>
     {/if}
   </FloatingBar>

@@ -67,3 +67,30 @@ void describe("Global Vim mode indicator in Canvas chrome (i-da6ee5)", () => {
     }
   });
 });
+
+void describe("Canvas floating chrome tooltip coverage (i-d304b3)", () => {
+  void it("portals CanvasTooltip to document.body with fixed positioning so overflow-x-auto bars never clip it", () => {
+    const { source } = compileSvelte("CanvasTooltip.svelte", "client");
+    assert.match(source, /use:portal/);
+    assert.match(source, /document\.body\.appendChild/);
+    assert.match(source, /\bfixed\b[^"]*?\bz-50\b/);
+    assert.match(source, /computeTooltipPlacement/);
+  });
+
+  void it("wires SelectionBar and floating chrome bars to CanvasTooltip without native title attributes", () => {
+    const files = [
+      "CanvasToolbar.svelte",
+      "ToolConfigBar.svelte",
+      "SelectionBar.svelte",
+      "SelectionTextControls.svelte",
+      "SelectionTextSizeControl.svelte",
+      "SelectionAlignControls.svelte",
+      "SelectionStyleSwatches.svelte",
+    ];
+    for (const file of files) {
+      const { source } = compileSvelte(file, "client");
+      assert.match(source, /<CanvasTooltip\b/, `${file} must render CanvasTooltip`);
+      assert.doesNotMatch(source, /\btitle=/, `${file} must use CanvasTooltip instead of native title attributes`);
+    }
+  });
+});

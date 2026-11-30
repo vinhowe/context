@@ -66,9 +66,11 @@
 </script>
 
 <div bind:this={containerEl} class="relative inline-flex shrink-0 items-center gap-0.5">
-  <Button title="Smaller text" class="px-1.5" onclick={() => p.onAdjustSize(-2)}>
-    <Minus class="size-3.5" />
-  </Button>
+  <CanvasTooltip label="Smaller text" side="top">
+    <Button aria-label="Smaller text" class="px-1.5" onclick={() => p.onAdjustSize(-2)}>
+      <Minus class="size-3.5" />
+    </Button>
+  </CanvasTooltip>
 
   <CanvasTooltip copyId="text_size.presets_label" side="top" disabled={open}>
     <Button
@@ -88,9 +90,11 @@
     </Button>
   </CanvasTooltip>
 
-  <Button title="Larger text" class="px-1.5" onclick={() => p.onAdjustSize(2)}>
-    <Plus class="size-3.5" />
-  </Button>
+  <CanvasTooltip label="Larger text" side="top">
+    <Button aria-label="Larger text" class="px-1.5" onclick={() => p.onAdjustSize(2)}>
+      <Plus class="size-3.5" />
+    </Button>
+  </CanvasTooltip>
 
   {#if open && menuPos}
     <!-- Concentric popover: p-1 (4px) + rounded-control (6px) rows -> rounded-panel (10px) -->

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { type TooltipClock, TooltipGroupController } from "./canvas-tooltip-state.ts";
+import { computeTooltipPlacement, type TooltipClock, TooltipGroupController } from "./canvas-tooltip-state.ts";
 import { parseShortcutKeys } from "./shortcut-keys.ts";
 
 function createFakeClock() {
@@ -110,4 +110,43 @@ void test("parseShortcutKeys splits Apple modifier symbols and plus chords", () 
   assert.deepEqual(parseShortcutKeys("⇧S"), ["⇧", "S"]);
   assert.deepEqual(parseShortcutKeys("⇧⌘Z"), ["⇧", "⌘", "Z"]);
   assert.deepEqual(parseShortcutKeys("Ctrl+Shift+Z"), ["Ctrl", "Shift", "Z"]);
+});
+
+void test("computeTooltipPlacement centers fixed tooltip above trigger and clamps near viewport edges", () => {
+  const centered = computeTooltipPlacement({
+    anchor: { left: 400, right: 428, top: 600, bottom: 628, width: 28 },
+    tooltipWidth: 100,
+    viewportWidth: 1024,
+    viewportHeight: 768,
+    side: "top",
+    align: "center",
+  });
+  assert.equal(centered.left, 364);
+  assert.equal(centered.bottom, 176);
+  assert.equal(centered.top, null);
+  assert.equal(centered.caretLeft, 50);
+
+  const clampedLeft = computeTooltipPlacement({
+    anchor: { left: 10, right: 38, top: 20, bottom: 48, width: 28 },
+    tooltipWidth: 120,
+    viewportWidth: 400,
+    viewportHeight: 768,
+    side: "bottom",
+    align: "center",
+  });
+  assert.equal(clampedLeft.left, 8);
+  assert.equal(clampedLeft.top, 56);
+  assert.equal(clampedLeft.bottom, null);
+  assert.equal(clampedLeft.caretLeft, 16);
+
+  const clampedRight = computeTooltipPlacement({
+    anchor: { left: 364, right: 392, top: 600, bottom: 628, width: 28 },
+    tooltipWidth: 120,
+    viewportWidth: 400,
+    viewportHeight: 768,
+    side: "top",
+    align: "center",
+  });
+  assert.equal(clampedRight.left, 272);
+  assert.equal(clampedRight.caretLeft, 106);
 });

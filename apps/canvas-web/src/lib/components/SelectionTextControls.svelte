@@ -25,18 +25,21 @@
 </script>
 
 {#each FONT_VOICE_OPTIONS as f (f.id)}
-  <Button
-    data-font-choice={f.id}
-    variant={p.textStyle.font === f.id ? "default" : "ghost"}
-    aria-pressed={p.textStyle.font === f.id}
-    class="px-2 text-xs font-sans"
-    onclick={() => p.onSetFont(f.id)}
-  >
-    <span class="inline-flex h-7 items-baseline">
-      <span aria-hidden="true" class="w-0 shrink-0" style:height="{VOICE_PILL_BASELINE_PX}px"></span>
-      <span class="leading-none {fontClassForVoice(f.id)}">{f.label}</span>
-    </span>
-  </Button>
+  <CanvasTooltip label="{f.label} font" side="top">
+    <Button
+      data-font-choice={f.id}
+      variant={p.textStyle.font === f.id ? "default" : "ghost"}
+      aria-pressed={p.textStyle.font === f.id}
+      aria-label="{f.label} font"
+      class="px-2 text-xs font-sans"
+      onclick={() => p.onSetFont(f.id)}
+    >
+      <span class="inline-flex h-7 items-baseline">
+        <span aria-hidden="true" class="w-0 shrink-0" style:height="{VOICE_PILL_BASELINE_PX}px"></span>
+        <span class="leading-none {fontClassForVoice(f.id)}">{f.label}</span>
+      </span>
+    </Button>
+  </CanvasTooltip>
 {/each}
 
 <Separator />
@@ -49,33 +52,39 @@
 
 <Separator />
 
-<Button
-  variant={p.textStyle.align === "left" ? "default" : "ghost"}
-  aria-pressed={p.textStyle.align === "left"}
-  title="Align left"
-  class="px-1.5"
-  onclick={() => p.onSetAlign("left")}
->
-  <TextAlignStart class="size-3.5" />
-</Button>
-<Button
-  variant={p.textStyle.align === "center" ? "default" : "ghost"}
-  aria-pressed={p.textStyle.align === "center"}
-  title="Align center"
-  class="px-1.5"
-  onclick={() => p.onSetAlign("center")}
->
-  <TextAlignCenter class="size-3.5" />
-</Button>
-<Button
-  variant={p.textStyle.align === "right" ? "default" : "ghost"}
-  aria-pressed={p.textStyle.align === "right"}
-  title="Align right"
-  class="px-1.5"
-  onclick={() => p.onSetAlign("right")}
->
-  <TextAlignEnd class="size-3.5" />
-</Button>
+<CanvasTooltip label="Align left" side="top">
+  <Button
+    variant={p.textStyle.align === "left" ? "default" : "ghost"}
+    aria-pressed={p.textStyle.align === "left"}
+    aria-label="Align left"
+    class="px-1.5"
+    onclick={() => p.onSetAlign("left")}
+  >
+    <TextAlignStart class="size-3.5" />
+  </Button>
+</CanvasTooltip>
+<CanvasTooltip label="Align center" side="top">
+  <Button
+    variant={p.textStyle.align === "center" ? "default" : "ghost"}
+    aria-pressed={p.textStyle.align === "center"}
+    aria-label="Align center"
+    class="px-1.5"
+    onclick={() => p.onSetAlign("center")}
+  >
+    <TextAlignCenter class="size-3.5" />
+  </Button>
+</CanvasTooltip>
+<CanvasTooltip label="Align right" side="top">
+  <Button
+    variant={p.textStyle.align === "right" ? "default" : "ghost"}
+    aria-pressed={p.textStyle.align === "right"}
+    aria-label="Align right"
+    class="px-1.5"
+    onclick={() => p.onSetAlign("right")}
+  >
+    <TextAlignEnd class="size-3.5" />
+  </Button>
+</CanvasTooltip>
 
 <Separator />
 

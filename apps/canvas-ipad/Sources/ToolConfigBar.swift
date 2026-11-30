@@ -2,6 +2,9 @@ import SwiftUI
 
 /// Concentric contextual tool configuration bar (GoodNotes-style 3 size presets, custom OKLCH palette, eraser mode).
 struct ToolConfigBar: View {
+  @Environment(ReviewStore.self) private var review: ReviewStore?
+  @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
+
   let bridge: CanvasEngineBridge
   @State private var editingPenSlot: Int?
   @State private var editingEraserSlot: Int?
@@ -40,6 +43,7 @@ struct ToolConfigBar: View {
       }
 
       Button {
+        tooltipCoordinator?.dismiss()
         showAddColor = true
       } label: {
         Image(systemName: "plus")
@@ -48,6 +52,13 @@ struct ToolConfigBar: View {
           .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
       }
       .buttonStyle(NativeTapButtonStyle())
+      .accessibilityLabel(review?.entry(id: "tool.add_color")?.template ?? "Add color")
+      .canvasHoverTooltip(
+        id: "tool_config.add_color",
+        label: review?.entry(id: "tool.add_color")?.template ?? "Add color",
+        placement: .top,
+        enabled: !showAddColor
+      )
       .popover(isPresented: $showAddColor) {
         VStack(spacing: 12) {
           ColorPicker("New ink color", selection: $draftColor, supportsOpacity: false)
@@ -74,6 +85,7 @@ struct ToolConfigBar: View {
     let width = bridge.penPresets[idx]
     let dotDiameter = CGFloat(max(5, min(20, width * 1.45 + 3)))
     return Button {
+      tooltipCoordinator?.dismiss()
       if active {
         editingPenSlot = idx
       } else {
@@ -93,6 +105,13 @@ struct ToolConfigBar: View {
       .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
     .buttonStyle(NativeTapButtonStyle())
+    .accessibilityLabel(String(format: "Pen %.1f pt", width))
+    .canvasHoverTooltip(
+      id: "tool_config.pen.\(idx)",
+      label: String(format: "Pen %.1f pt", width),
+      placement: .top,
+      enabled: editingPenSlot == nil
+    )
     .popover(
       isPresented: Binding(
         get: { editingPenSlot == idx },
@@ -124,6 +143,7 @@ struct ToolConfigBar: View {
   private func colorSwatchButton(idx: Int, oklch: OklchColor) -> some View {
     let active = bridge.activeColorIndex == idx
     return Button {
+      tooltipCoordinator?.dismiss()
       bridge.selectColor(idx)
     } label: {
       ZStack {
@@ -141,6 +161,12 @@ struct ToolConfigBar: View {
       .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
     .buttonStyle(NativeTapButtonStyle())
+    .accessibilityLabel("Ink color \(idx + 1)")
+    .canvasHoverTooltip(
+      id: "tool_config.color.\(idx)",
+      label: "Ink color \(idx + 1)",
+      placement: .top
+    )
   }
 
   private var eraserConfigBar: some View {
@@ -152,18 +178,30 @@ struct ToolConfigBar: View {
       Divider().frame(height: 18)
 
       Button {
+        tooltipCoordinator?.dismiss()
         bridge.setEraserMode(.vectorSplit)
       } label: {
         CopyText(id: "eraser.mode_pixel", fallback: "Pixel", opticalCapTrim: true)
       }
       .buttonStyle(ConcentricBarButtonStyle(active: bridge.eraserMode == .vectorSplit))
+      .canvasHoverTooltip(
+        id: "tool_config.eraser.pixel",
+        label: "Erase parts of strokes",
+        placement: .top
+      )
 
       Button {
+        tooltipCoordinator?.dismiss()
         bridge.setEraserMode(.wholeStroke)
       } label: {
         CopyText(id: "eraser.mode_stroke", fallback: "Stroke", opticalCapTrim: true)
       }
       .buttonStyle(ConcentricBarButtonStyle(active: bridge.eraserMode == .wholeStroke))
+      .canvasHoverTooltip(
+        id: "tool_config.eraser.stroke",
+        label: "Erase whole strokes",
+        placement: .top
+      )
     }
   }
 
@@ -172,6 +210,7 @@ struct ToolConfigBar: View {
     let radius = bridge.eraserPresets[idx]
     let ringDiameter = CGFloat(max(8, min(24, radius * 0.42 + 6)))
     return Button {
+      tooltipCoordinator?.dismiss()
       if active {
         editingEraserSlot = idx
       } else {
@@ -194,6 +233,13 @@ struct ToolConfigBar: View {
       .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
     .buttonStyle(NativeTapButtonStyle())
+    .accessibilityLabel("Eraser \(Int(radius.rounded())) pt")
+    .canvasHoverTooltip(
+      id: "tool_config.eraser.\(idx)",
+      label: "Eraser \(Int(radius.rounded())) pt",
+      placement: .top,
+      enabled: editingEraserSlot == nil
+    )
     .popover(
       isPresented: Binding(
         get: { editingEraserSlot == idx },

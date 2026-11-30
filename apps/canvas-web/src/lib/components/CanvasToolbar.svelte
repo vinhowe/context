@@ -72,17 +72,18 @@
     </span>
     {#if !isGuest}
       <Separator />
-      <Button
-        data-board-switcher-trigger
-        title={currentBoardTitle}
-        aria-label="Switch board"
-        class="size-7 min-w-0 p-0 text-muted-foreground hover:text-foreground md:h-7 md:w-auto md:gap-1.5 md:px-2"
-        onclick={onOpenBoardSwitcher}
-      >
-        <Layers class="size-3.5 shrink-0" />
-        <span class="sr-only"><Copy id="boards.switcher_button" /></span>
-        <span class="hidden min-w-0 max-w-20 truncate md:inline lg:max-w-28 xl:max-w-36">{currentBoardTitle}</span>
-      </Button>
+      <CanvasTooltip label={currentBoardTitle} side="bottom" align="start">
+        <Button
+          data-board-switcher-trigger
+          aria-label="Switch board: {currentBoardTitle}"
+          class="size-7 min-w-0 p-0 text-muted-foreground hover:text-foreground md:h-7 md:w-auto md:gap-1.5 md:px-2"
+          onclick={onOpenBoardSwitcher}
+        >
+          <Layers class="size-3.5 shrink-0" />
+          <span class="sr-only"><Copy id="boards.switcher_button" /></span>
+          <span class="hidden min-w-0 max-w-20 truncate md:inline lg:max-w-28 xl:max-w-36">{currentBoardTitle}</span>
+        </Button>
+      </CanvasTooltip>
     {/if}
     <Separator />
     <CanvasTooltip label="Command Palette" shortcut={isApple ? "⌘K" : "Ctrl+K"} side="bottom" align="start">

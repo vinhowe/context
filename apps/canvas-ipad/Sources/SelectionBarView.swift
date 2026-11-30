@@ -4,6 +4,7 @@ import SwiftUI
 /// Shows typography controls for cards/loose text, color/width for ink, and universal Duplicate/Z-order/Delete for any selection.
 struct SelectionBarView: View {
   @Environment(ReviewStore.self) private var review: ReviewStore?
+  @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
 
   let hasSelection: Bool
   let selectedCount: Int
@@ -111,7 +112,11 @@ struct SelectionBarView: View {
           if textStyle != nil || inkStyle != nil || sectionStyle != nil || connectorStyle != nil {
             Divider().frame(height: 18)
           }
-          SelectionAlignControlsView(selectedCount: selectedCount, onRunAction: onRunAction)
+          SelectionAlignControlsView(
+            selectedCount: selectedCount,
+            isEnabled: hasUnlockedSelection,
+            onRunAction: onRunAction
+          )
             .disabled(!hasUnlockedSelection)
             .opacity(hasUnlockedSelection ? 1.0 : 0.38)
         }
@@ -127,6 +132,7 @@ struct SelectionBarView: View {
   private func textSection(style: CanvasTextStyle) -> some View {
     ForEach(voices, id: \.id) { voice in
       Button {
+        tooltipCoordinator?.dismiss()
         onSetFont(voice.id)
       } label: {
         BaselineAlignedVoiceLabel(voice: voice.id, label: voice.label)
@@ -136,11 +142,17 @@ struct SelectionBarView: View {
       .accessibilityAddTraits(style.font == voice.id ? .isSelected : [])
       .accessibilityRemoveTraits(style.font == voice.id ? [] : .isSelected)
       .accessibilityIdentifier("selection-font-\(voice.id)")
+      .canvasHoverTooltip(
+        id: "selection.font.\(voice.id)",
+        label: "\(voice.label) font",
+        placement: .top
+      )
     }
 
     Divider().frame(height: 18)
 
     Button {
+      tooltipCoordinator?.dismiss()
       onAdjustSize(-2.0)
     } label: {
       Image(systemName: "minus")
@@ -149,10 +161,16 @@ struct SelectionBarView: View {
     .buttonStyle(ConcentricBarButtonStyle(active: false))
     .accessibilityLabel("Decrease font size")
     .accessibilityIdentifier("selection-font-size-minus")
+    .canvasHoverTooltip(
+      id: "selection.text_size.minus",
+      label: "Smaller text",
+      placement: .top
+    )
 
     textSizePresetMenu(size: style.base_font_size)
 
     Button {
+      tooltipCoordinator?.dismiss()
       onAdjustSize(2.0)
     } label: {
       Image(systemName: "plus")
@@ -161,6 +179,11 @@ struct SelectionBarView: View {
     .buttonStyle(ConcentricBarButtonStyle(active: false))
     .accessibilityLabel("Increase font size")
     .accessibilityIdentifier("selection-font-size-plus")
+    .canvasHoverTooltip(
+      id: "selection.text_size.plus",
+      label: "Larger text",
+      placement: .top
+    )
 
     Divider().frame(height: 18)
 
@@ -210,6 +233,7 @@ struct SelectionBarView: View {
     .padding(.horizontal, 4)
 
     Button {
+      tooltipCoordinator?.dismiss()
       onAdjustInkWidth(-1.0)
     } label: {
       Image(systemName: "minus")
@@ -218,6 +242,11 @@ struct SelectionBarView: View {
     .buttonStyle(ConcentricBarButtonStyle(active: false))
     .accessibilityLabel("Decrease stroke width")
     .accessibilityIdentifier("selection-ink-width-minus")
+    .canvasHoverTooltip(
+      id: "selection.ink_width.minus",
+      label: "Thinner stroke",
+      placement: .top
+    )
 
     Text(mixedNumberLabel(ink.base_width.map(Double.init)))
       .font(.subheadline.weight(.medium).monospacedDigit())
@@ -229,6 +258,7 @@ struct SelectionBarView: View {
       .padding(.horizontal, 2)
 
     Button {
+      tooltipCoordinator?.dismiss()
       onAdjustInkWidth(1.0)
     } label: {
       Image(systemName: "plus")
@@ -237,6 +267,11 @@ struct SelectionBarView: View {
     .buttonStyle(ConcentricBarButtonStyle(active: false))
     .accessibilityLabel("Increase stroke width")
     .accessibilityIdentifier("selection-ink-width-plus")
+    .canvasHoverTooltip(
+      id: "selection.ink_width.plus",
+      label: "Thicker stroke",
+      placement: .top
+    )
   }
 
   @ViewBuilder
@@ -274,6 +309,7 @@ struct SelectionBarView: View {
     .padding(.horizontal, 4)
 
     Button {
+      tooltipCoordinator?.dismiss()
       onAdjustConnectorWidth(-1.0)
     } label: {
       Image(systemName: "minus")
@@ -282,6 +318,11 @@ struct SelectionBarView: View {
     .buttonStyle(ConcentricBarButtonStyle(active: false))
     .accessibilityLabel("Decrease connector width")
     .accessibilityIdentifier("selection-connector-width-minus")
+    .canvasHoverTooltip(
+      id: "selection.connector_width.minus",
+      label: "Thinner connector",
+      placement: .top
+    )
 
     Text(mixedNumberLabel(connector.width.map(Double.init)))
       .font(.subheadline.weight(.medium).monospacedDigit())
@@ -293,6 +334,7 @@ struct SelectionBarView: View {
       .padding(.horizontal, 2)
 
     Button {
+      tooltipCoordinator?.dismiss()
       onAdjustConnectorWidth(1.0)
     } label: {
       Image(systemName: "plus")
@@ -301,6 +343,11 @@ struct SelectionBarView: View {
     .buttonStyle(ConcentricBarButtonStyle(active: false))
     .accessibilityLabel("Increase connector width")
     .accessibilityIdentifier("selection-connector-width-plus")
+    .canvasHoverTooltip(
+      id: "selection.connector_width.plus",
+      label: "Thicker connector",
+      placement: .top
+    )
 
     Divider().frame(height: 18)
 
@@ -330,6 +377,7 @@ struct SelectionBarView: View {
     )
 
     Button {
+      tooltipCoordinator?.dismiss()
       onEditConnectorLabel()
     } label: {
       Image(systemName: "tag")
@@ -338,26 +386,40 @@ struct SelectionBarView: View {
     .buttonStyle(ConcentricBarButtonStyle(active: false))
     .accessibilityLabel("Edit Connector Label")
     .accessibilityIdentifier("selection-edit-connector-label")
+    .canvasHoverTooltip(
+      id: "selection.connector.edit_label",
+      label: "Edit connector label",
+      placement: .top
+    )
   }
 
   @ViewBuilder
   private var universalActionsSection: some View {
     if hasMediaSelection {
       let isAllLocked = activeMediaLock == true
+      let lockLabel = isAllLocked ? "Unlock" : "Lock"
       Button {
+        tooltipCoordinator?.dismiss()
         onRunAction("arrange.toggle_lock")
       } label: {
         Image(systemName: isAllLocked ? "lock.open" : "lock")
           .font(.body.weight(.medium))
       }
       .buttonStyle(ConcentricBarButtonStyle(active: isAllLocked))
-      .accessibilityLabel(isAllLocked ? "Unlock" : "Lock")
+      .accessibilityLabel(lockLabel)
       .accessibilityValue(isAllLocked ? "Locked" : "Unlocked")
       .accessibilityIdentifier("selection-toggle-lock")
+      .canvasHoverTooltip(
+        id: "selection.toggle_lock",
+        label: lockLabel,
+        shortcut: "⇧⌘L",
+        placement: .top
+      )
     }
 
     if canGroup {
       Button {
+        tooltipCoordinator?.dismiss()
         onRunAction("arrange.group")
       } label: {
         Image(systemName: "square.on.square.dashed")
@@ -366,10 +428,17 @@ struct SelectionBarView: View {
       .buttonStyle(ConcentricBarButtonStyle(active: false))
       .accessibilityLabel("Group Selection")
       .accessibilityIdentifier("selection-group")
+      .canvasHoverTooltip(
+        id: "selection.group",
+        label: "Group Selection",
+        shortcut: "⌘G",
+        placement: .top
+      )
     }
 
     if canUngroup {
       Button {
+        tooltipCoordinator?.dismiss()
         onRunAction("arrange.ungroup")
       } label: {
         Image(systemName: "rectangle.on.rectangle.slash")
@@ -378,9 +447,16 @@ struct SelectionBarView: View {
       .buttonStyle(ConcentricBarButtonStyle(active: false))
       .accessibilityLabel("Ungroup Selection")
       .accessibilityIdentifier("selection-ungroup")
+      .canvasHoverTooltip(
+        id: "selection.ungroup",
+        label: "Ungroup Selection",
+        shortcut: "⇧⌘G",
+        placement: .top
+      )
     }
 
     Button {
+      tooltipCoordinator?.dismiss()
       onRunAction("edit.duplicate_selection")
     } label: {
       Image(systemName: "plus.square.on.square")
@@ -391,8 +467,16 @@ struct SelectionBarView: View {
     .opacity(hasUnlockedSelection ? 1.0 : 0.38)
     .accessibilityLabel("Duplicate")
     .accessibilityIdentifier("selection-duplicate")
+    .canvasHoverTooltip(
+      id: "selection.duplicate",
+      label: "Duplicate",
+      shortcut: "⌘D",
+      placement: .top,
+      enabled: hasUnlockedSelection
+    )
 
     Button {
+      tooltipCoordinator?.dismiss()
       onRunAction("arrange.bring_forward")
     } label: {
       Image(systemName: "square.2.layers.3d.top.filled")
@@ -403,8 +487,16 @@ struct SelectionBarView: View {
     .opacity(hasUnlockedSelection ? 1.0 : 0.38)
     .accessibilityLabel("Bring to Front")
     .accessibilityIdentifier("selection-bring-forward")
+    .canvasHoverTooltip(
+      id: "selection.bring_forward",
+      label: "Bring to Front",
+      shortcut: "⌘]",
+      placement: .top,
+      enabled: hasUnlockedSelection
+    )
 
     Button {
+      tooltipCoordinator?.dismiss()
       onRunAction("arrange.send_backward")
     } label: {
       Image(systemName: "square.2.layers.3d.bottom.filled")
@@ -415,8 +507,16 @@ struct SelectionBarView: View {
     .opacity(hasUnlockedSelection ? 1.0 : 0.38)
     .accessibilityLabel("Send to Back")
     .accessibilityIdentifier("selection-send-backward")
+    .canvasHoverTooltip(
+      id: "selection.send_backward",
+      label: "Send to Back",
+      shortcut: "⌘[",
+      placement: .top,
+      enabled: hasUnlockedSelection
+    )
 
     Button {
+      tooltipCoordinator?.dismiss()
       onRunAction("edit.delete_selection")
     } label: {
       Image(systemName: "trash")
@@ -428,6 +528,13 @@ struct SelectionBarView: View {
     .opacity(hasUnlockedSelection ? 1.0 : 0.38)
     .accessibilityLabel("Delete")
     .accessibilityIdentifier("selection-delete")
+    .canvasHoverTooltip(
+      id: "selection.delete",
+      label: "Delete",
+      shortcut: "⌫",
+      placement: .top,
+      enabled: hasUnlockedSelection
+    )
   }
 
   private func swatchButton(
@@ -437,7 +544,10 @@ struct SelectionBarView: View {
     identifier: String,
     action: @escaping () -> Void
   ) -> some View {
-    Button(action: action) {
+    Button {
+      tooltipCoordinator?.dismiss()
+      action()
+    } label: {
       ZStack {
         if isMatch {
           Circle()
@@ -457,6 +567,11 @@ struct SelectionBarView: View {
     .accessibilityAddTraits(isMatch ? .isSelected : [])
     .accessibilityRemoveTraits(isMatch ? [] : .isSelected)
     .accessibilityIdentifier(identifier)
+    .canvasHoverTooltip(
+      id: "selection.\(identifier)",
+      label: accessibilityLabel,
+      placement: .top
+    )
   }
 
   private func textSizePresetMenu(size: Double?) -> some View {
@@ -498,6 +613,7 @@ struct SelectionBarView: View {
 
   private func alignButton(current: String?, align: String, icon: String) -> some View {
     Button {
+      tooltipCoordinator?.dismiss()
       onSetAlign(align)
     } label: {
       Image(systemName: icon)
@@ -508,6 +624,11 @@ struct SelectionBarView: View {
     .accessibilityAddTraits(current == align ? .isSelected : [])
     .accessibilityRemoveTraits(current == align ? [] : .isSelected)
     .accessibilityIdentifier("selection-align-\(align)")
+    .canvasHoverTooltip(
+      id: "selection.align.\(align)",
+      label: "Align \(align)",
+      placement: .top
+    )
   }
 
   private func sizingButton(
@@ -546,6 +667,7 @@ struct SelectionBarView: View {
     endCap: String
   ) -> some View {
     Button {
+      tooltipCoordinator?.dismiss()
       onSetConnectorCaps(startCap, endCap)
     } label: {
       Image(systemName: icon)
@@ -556,6 +678,11 @@ struct SelectionBarView: View {
     .accessibilityAddTraits(active ? .isSelected : [])
     .accessibilityRemoveTraits(active ? [] : .isSelected)
     .accessibilityIdentifier(identifier)
+    .canvasHoverTooltip(
+      id: "selection.\(identifier)",
+      label: label,
+      placement: .top
+    )
   }
 
   private func mixedNumberLabel(_ value: Double?) -> String {
