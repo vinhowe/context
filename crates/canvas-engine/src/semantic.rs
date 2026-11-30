@@ -269,12 +269,12 @@ fn hash_node_kind(
             match source {
                 MediaSource::Image { blob, mime } => {
                     hasher.int(1);
-                    hasher.bytes(blob.as_bytes());
+                    hasher.bytes(blob.0.as_bytes());
                     hasher.bytes(mime.as_bytes());
                 }
                 MediaSource::PdfPage { blob, page_index } => {
                     hasher.int(2);
-                    hasher.bytes(blob.as_bytes());
+                    hasher.bytes(blob.0.as_bytes());
                     hasher.int(u64::from(*page_index));
                 }
             }

@@ -16,7 +16,9 @@ use std::sync::Mutex;
 
 const MAX_HIERARCHY_DEPTH: usize = 32;
 
-/// True if the local user is currently manipulating or editing `id` so local `view_doc` must win.
+/// True if the local user is currently transforming or erasing `id` spatially so local `view_doc`
+/// must win over remote ephemeral poses. Text editing (`ToolState::EditingText`) mutates only the
+/// `Loro` text CRDT, never the node's spatial pose, so remote peer moves keep flowing through.
 #[must_use]
 pub fn is_locally_authoritative(tool: &ToolState, id: &NodeId) -> bool {
     match tool {
@@ -24,13 +26,13 @@ pub fn is_locally_authoritative(tool: &ToolState, id: &NodeId) -> bool {
         ToolState::Resizing(r) => r.originals.contains_key(id),
         ToolState::Rotating(r) => r.originals.contains_key(id),
         ToolState::DraggingConnectorEnd(st) => &st.node_id == id,
-        ToolState::EditingText { node_id, .. } => node_id == id,
         ToolState::Erasing(e) => e.originals.contains_key(id) || e.pending_removals.contains(id),
         ToolState::Idle
         | ToolState::Panning { .. }
         | ToolState::DrawingInk(_)
         | ToolState::Marquee { .. }
         | ToolState::Lasso { .. }
+        | ToolState::EditingText { .. }
         | ToolState::CreatingText { .. }
         | ToolState::CreatingCard { .. }
         | ToolState::CreatingSection { .. }

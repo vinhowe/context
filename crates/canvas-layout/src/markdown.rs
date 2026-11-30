@@ -226,7 +226,7 @@ pub fn layout_card_styled_with_context(
     ctx.refresh_parley_ready();
     let parser = Parser::new_ext(
         markdown,
-        Options::ENABLE_STRIKETHROUGH | Options::ENABLE_MATH,
+        Options::ENABLE_STRIKETHROUGH | Options::ENABLE_MATH | Options::ENABLE_TASKLISTS,
     );
 
     for (event, range) in parser.into_offset_iter() {
@@ -241,10 +241,29 @@ struct InlineStyleFlags {
     italic: bool,
 }
 
+#[derive(Clone, Copy)]
+enum ListKind {
+    Unordered,
+    Ordered { next_index: u64 },
+}
+
+#[derive(Clone, Copy)]
+struct ListLevel {
+    kind: ListKind,
+    parent_indent: f64,
+}
+
+struct PendingItemMarker {
+    text: String,
+    parent_indent: f64,
+    indent: f64,
+}
+
 #[derive(Default)]
 struct LineState {
     pending_space: bool,
     has_content: bool,
+    has_body_content: bool,
     ascent: f64,
     descent: f64,
     start_run: usize,
@@ -287,6 +306,8 @@ struct LayoutBuilder<'a> {
     pending_block_gap: f64,
     has_emitted_content: bool,
     indent: f64,
+    list_stack: Vec<ListLevel>,
+    pending_item_marker: Option<PendingItemMarker>,
     inline_flags: InlineStyleFlags,
     heading: Option<u8>,
     first_heading: Option<u8>,
@@ -294,7 +315,6 @@ struct LayoutBuilder<'a> {
     pending_text: String,
     pending_frags: Vec<TextFrag>,
     pending_pieces: Vec<InlinePiece>,
-    pending_bullet: bool,
     runs: Vec<LayoutRun>,
     rules: Vec<LayoutRule>,
     pills: Vec<LayoutPill>,
@@ -334,6 +354,8 @@ impl<'a> LayoutBuilder<'a> {
             pending_block_gap: 0.0,
             has_emitted_content: false,
             indent: 0.0,
+            list_stack: Vec::new(),
+            pending_item_marker: None,
             inline_flags: InlineStyleFlags::default(),
             heading: None,
             first_heading: None,
@@ -341,7 +363,6 @@ impl<'a> LayoutBuilder<'a> {
             pending_text: String::new(),
             pending_frags: Vec::new(),
             pending_pieces: Vec::new(),
-            pending_bullet: false,
             runs: Vec::new(),
             rules: Vec::new(),
             pills: Vec::new(),
@@ -416,6 +437,19 @@ impl<'a> LayoutBuilder<'a> {
                 }
             }
             Event::HardBreak => self.flush_active_block(0.0),
+            Event::TaskListMarker(checked) => {
+                let marker = if *checked { "[x]" } else { "[ ]" };
+                if let Some(pending) = &mut self.pending_item_marker {
+                    marker.clone_into(&mut pending.text);
+                } else {
+                    self.emit_plain_words(marker, byte_start, byte_end);
+                    if self.use_parley {
+                        self.push_parley_space(byte_end, byte_end);
+                    } else {
+                        self.emit_space();
+                    }
+                }
+            }
             Event::Rule => {
                 self.flush_active_block(4.0);
                 self.apply_pending_block_gap();
@@ -448,9 +482,38 @@ impl<'a> LayoutBuilder<'a> {
         self.emit_text_with_math(&text, &frags);
     }
 
+    fn flush_open_block_line(&mut self, gap: f64) {
+        if self.use_parley {
+            if !self.pending_pieces.is_empty() || self.pending_item_marker.is_some() {
+                self.flush_parley_block(gap);
+            }
+        } else {
+            self.ensure_item_marker_emitted();
+            if self.line.has_content {
+                self.flush_line(gap);
+            }
+        }
+    }
+
     fn on_start(&mut self, tag: &Tag<'_>) {
         match tag {
+            Tag::Paragraph => {
+                if self.use_parley {
+                    if !self.pending_pieces.is_empty() {
+                        self.flush_parley_block(8.0);
+                    }
+                } else if self.line.has_content {
+                    self.flush_line(8.0);
+                }
+            }
             Tag::Heading { level, .. } => {
+                if self.use_parley {
+                    if !self.pending_pieces.is_empty() {
+                        self.flush_parley_block(8.0);
+                    }
+                } else if self.line.has_content {
+                    self.flush_line(8.0);
+                }
                 let lvl = heading_num(*level);
                 self.heading = Some(lvl);
                 if self.first_heading.is_none() {
@@ -458,41 +521,107 @@ impl<'a> LayoutBuilder<'a> {
                 }
                 self.inline_flags.bold = true;
             }
+            Tag::BlockQuote(_) | Tag::CodeBlock(_) => {
+                if self.use_parley {
+                    if !self.pending_pieces.is_empty() {
+                        self.flush_parley_block(6.0);
+                    }
+                } else if self.line.has_content {
+                    self.flush_line(6.0);
+                }
+            }
             Tag::Strong => self.inline_flags.bold = true,
             Tag::Emphasis => self.inline_flags.italic = true,
-            Tag::List(_) => self.indent += 16.0,
+            Tag::List(start_num) => {
+                self.flush_open_block_line(3.0);
+                let (kind, step) = match start_num {
+                    Some(start) => (ListKind::Ordered { next_index: *start }, 24.0),
+                    None => (ListKind::Unordered, 16.0),
+                };
+                let parent_indent = self.indent;
+                self.list_stack.push(ListLevel {
+                    kind,
+                    parent_indent,
+                });
+                self.indent += step;
+                self.cursor_x = self.pad_x + self.indent;
+            }
             Tag::Item => {
-                if self.use_parley {
-                    self.pending_bullet = true;
-                } else {
-                    self.emit_list_bullet();
-                }
+                self.flush_open_block_line(3.0);
+                let (marker_text, parent_indent) = match self.list_stack.last_mut() {
+                    Some(level) => {
+                        let text = match &mut level.kind {
+                            ListKind::Unordered => "•".to_owned(),
+                            ListKind::Ordered { next_index } => {
+                                let current = *next_index;
+                                *next_index = current.saturating_add(1);
+                                format!("{current}.")
+                            }
+                        };
+                        (text, level.parent_indent)
+                    }
+                    None => ("•".to_owned(), (self.indent - 16.0).max(0.0)),
+                };
+                self.pending_item_marker = Some(PendingItemMarker {
+                    text: marker_text,
+                    parent_indent,
+                    indent: self.indent,
+                });
             }
             _ => {}
         }
     }
 
-    fn emit_list_bullet(&mut self) {
+    fn ensure_item_marker_emitted(&mut self) {
+        if let Some(marker) = self.pending_item_marker.take() {
+            self.emit_item_marker(marker);
+        }
+    }
+
+    fn emit_item_marker(&mut self, marker: PendingItemMarker) {
+        if self.line.has_content {
+            self.flush_line(3.0);
+        }
         let body = self.body_size();
         let base = baseline_from_top_for_font(RunKind::Prose, self.style.font, body);
         let line_ascent = base + body * PROSE_HALF_LEAD_EM;
         let line_descent = body * PROSE_LINE_HEIGHT_EM - line_ascent;
-        let x = self.pad_x + self.indent - 12.0;
+        let marker_w = if marker.text == "•" {
+            8.0
+        } else {
+            measure_text_styled(
+                &marker.text,
+                FontSpec {
+                    kind: RunKind::Prose,
+                    font: self.style.font,
+                    font_size: body,
+                    bold: false,
+                    italic: false,
+                },
+            )
+        };
+        let gap = 4.0;
+        let x = if marker.text == "•" {
+            self.pad_x + marker.indent - 12.0
+        } else {
+            let preferred = self.pad_x + marker.indent - marker_w - gap;
+            preferred.max(self.pad_x + marker.parent_indent)
+        };
         self.record_line_metrics(line_ascent, line_descent);
         self.runs.push(LayoutRun {
             x,
             y: -base,
-            width: 8.0,
+            width: marker_w,
             height: body,
             font_size: body,
             bold: false,
             italic: false,
             kind: RunKind::Prose,
-            text: "•".to_owned(),
+            text: marker.text,
             byte_start: 0,
             byte_end: 0,
         });
-        self.cursor_x = self.pad_x + self.indent;
+        self.cursor_x = (x + marker_w + gap).max(self.pad_x + marker.indent);
         self.line.pending_space = false;
     }
 
@@ -504,11 +633,17 @@ impl<'a> LayoutBuilder<'a> {
                 self.inline_flags.bold = false;
             }
             TagEnd::Paragraph => self.flush_active_block(8.0),
+            TagEnd::BlockQuote(_) | TagEnd::CodeBlock => self.flush_active_block(6.0),
             TagEnd::Strong => self.inline_flags.bold = false,
             TagEnd::Emphasis => self.inline_flags.italic = false,
             TagEnd::List(_) => {
-                self.indent = (self.indent - 16.0).max(0.0);
                 self.flush_active_block(4.0);
+                if let Some(level) = self.list_stack.pop() {
+                    self.indent = level.parent_indent;
+                } else {
+                    self.indent = (self.indent - 16.0).max(0.0);
+                }
+                self.cursor_x = self.pad_x + self.indent;
             }
             TagEnd::Item => self.flush_active_block(3.0),
             _ => {}
@@ -566,6 +701,7 @@ impl<'a> LayoutBuilder<'a> {
         if self.use_parley {
             self.flush_parley_block(extra_gap);
         } else {
+            self.ensure_item_marker_emitted();
             self.flush_line(extra_gap);
         }
     }
@@ -586,8 +722,8 @@ impl<'a> LayoutBuilder<'a> {
 
     fn flush_parley_block(&mut self, extra_gap: f64) {
         let pieces = core::mem::take(&mut self.pending_pieces);
-        let has_bullet = core::mem::take(&mut self.pending_bullet);
-        if pieces.is_empty() && !has_bullet {
+        let marker = self.pending_item_marker.take();
+        if pieces.is_empty() && marker.is_none() {
             if extra_gap > 0.0 && self.has_emitted_content {
                 self.pending_block_gap = self.pending_block_gap.max(extra_gap);
             }
@@ -598,10 +734,12 @@ impl<'a> LayoutBuilder<'a> {
             style: self.style,
             base_font_size: self.body_size(),
             pad_x: self.pad_x,
-            indent: self.indent,
+            indent: marker.as_ref().map_or(self.indent, |m| m.indent),
             inner_w: self.inner_w,
             cursor_y: self.cursor_y,
-            has_bullet,
+            marker: marker
+                .as_ref()
+                .map(|m| (m.text.as_str(), m.parent_indent)),
         };
         let pill_start_idx = self.pills.len();
         let res = if let Some(shaper) = self.shaper.as_deref_mut() {
@@ -700,6 +838,7 @@ impl<'a> LayoutBuilder<'a> {
         self.line = LineState {
             pending_space: false,
             has_content: false,
+            has_body_content: false,
             ascent: 0.0,
             descent: 0.0,
             start_run: self.runs.len(),
@@ -827,6 +966,7 @@ impl<'a> LayoutBuilder<'a> {
     }
 
     fn emit_inline_code(&mut self, code: &str, byte_start: usize, byte_end: usize) {
+        self.ensure_item_marker_emitted();
         let font_size = (self.current_font_size() * 0.88).max(11.0);
         if self.use_parley {
             self.pending_pieces.push(InlinePiece::InlineCode {
@@ -852,6 +992,7 @@ impl<'a> LayoutBuilder<'a> {
         let pill_h = font_size + 5.0;
         let rect = Rect::new(self.cursor_x, pill_top, width, pill_h);
         self.record_line_metrics(base + 3.0, (pill_h - base).max(font_size * 0.35));
+        self.line.has_body_content = true;
         self.pills.push(LayoutPill {
             rect,
             is_error: false,
@@ -931,67 +1072,81 @@ impl<'a> LayoutBuilder<'a> {
         let base = baseline_from_top_for_font(kind, self.style.font, font_size);
         let line_ascent = base + font_size * PROSE_HALF_LEAD_EM;
         let line_descent = font_size * PROSE_LINE_HEIGHT_EM - line_ascent;
-        let mut cursor = 0_usize;
         let is_one_to_one = end_offset.saturating_sub(base_offset) == text.len();
+        let mut line_offset = 0_usize;
+        let trimmed_trailing_nl = text.strip_suffix('\n').unwrap_or(text);
 
-        for word in text.split_inclusive(' ') {
-            let trimmed = word.trim_end_matches(' ');
-            let trailing_space = word.len() > trimmed.len();
-            if !trimmed.is_empty() {
-                let width = measure_text_styled(
-                    trimmed,
-                    FontSpec {
-                        kind,
-                        font: self.style.font,
-                        font_size,
-                        bold: self.inline_flags.bold,
-                        italic: self.inline_flags.italic,
-                    },
-                );
-                let space_w = if self.line.pending_space {
-                    self.current_space_width()
-                } else {
-                    0.0
-                };
-                self.wrap_if_needed(space_w + width);
-                let had_space = self.line.pending_space;
-                let word_x = if had_space {
-                    self.cursor_x + self.current_space_width()
-                } else {
-                    self.cursor_x
-                };
-                let (b_start, b_end) = if is_one_to_one {
-                    let s = base_offset.saturating_add(cursor);
-                    (s, s.saturating_add(trimmed.len()))
-                } else {
-                    map_non_one_to_one_slice(
-                        self.source,
-                        (base_offset, end_offset),
-                        text.len(),
-                        (cursor, cursor.saturating_add(trimmed.len())),
-                    )
-                };
-                self.push_or_coalesce_word(
-                    trimmed,
-                    (word_x, width, font_size),
-                    (b_start, b_end),
-                    (kind, base, had_space),
-                );
-                self.record_line_metrics(line_ascent, line_descent);
-                self.glyph_boxes.push(SourceGlyphBox {
-                    byte_start: b_start,
-                    byte_end: b_end,
-                    rect: Rect::new(word_x, -base, width, font_size * 1.25),
-                    is_rtl: false,
-                });
-                self.spoken_parts.push(trimmed.to_owned());
-                self.cursor_x = word_x + width;
-                self.line.pending_space = false;
+        for (line_idx, raw_line) in trimmed_trailing_nl.split('\n').enumerate() {
+            if line_idx > 0 {
+                self.flush_line(0.0);
             }
-            if trailing_space {
-                self.emit_space();
+            let mut cursor = 0_usize;
+            for word in raw_line.split_inclusive(' ') {
+                let trimmed = word.trim_end_matches(' ');
+                let trailing_space = word.len() > trimmed.len();
+                if !trimmed.is_empty() {
+                    self.ensure_item_marker_emitted();
+                    let width = measure_text_styled(
+                        trimmed,
+                        FontSpec {
+                            kind,
+                            font: self.style.font,
+                            font_size,
+                            bold: self.inline_flags.bold,
+                            italic: self.inline_flags.italic,
+                        },
+                    );
+                    let space_w = if self.line.pending_space {
+                        self.current_space_width()
+                    } else {
+                        0.0
+                    };
+                    self.wrap_if_needed(space_w + width);
+                    let had_space = self.line.pending_space;
+                    let word_x = if had_space {
+                        self.cursor_x + self.current_space_width()
+                    } else {
+                        self.cursor_x
+                    };
+                    let rel_start = line_offset.saturating_add(cursor);
+                    let rel_end = rel_start.saturating_add(trimmed.len());
+                    let (b_start, b_end) = if is_one_to_one {
+                        (
+                            base_offset.saturating_add(rel_start),
+                            base_offset.saturating_add(rel_end),
+                        )
+                    } else {
+                        map_non_one_to_one_slice(
+                            self.source,
+                            (base_offset, end_offset),
+                            text.len(),
+                            (rel_start, rel_end),
+                        )
+                    };
+                    self.push_or_coalesce_word(
+                        trimmed,
+                        (word_x, width, font_size),
+                        (b_start, b_end),
+                        (kind, base, had_space),
+                    );
+                    self.record_line_metrics(line_ascent, line_descent);
+                    self.line.has_body_content = true;
+                    self.glyph_boxes.push(SourceGlyphBox {
+                        byte_start: b_start,
+                        byte_end: b_end,
+                        rect: Rect::new(word_x, -base, width, font_size * 1.25),
+                        is_rtl: false,
+                    });
+                    self.spoken_parts.push(trimmed.to_owned());
+                    self.cursor_x = word_x + width;
+                    self.line.pending_space = false;
+                }
+                if trailing_space {
+                    self.emit_space();
+                }
+                cursor = cursor.saturating_add(word.len());
             }
-            cursor = cursor.saturating_add(word.len());
+            line_offset = line_offset.saturating_add(raw_line.len()).saturating_add(1);
         }
     }
 
@@ -1053,6 +1208,7 @@ impl<'a> LayoutBuilder<'a> {
         if display {
             self.flush_active_block(6.0);
         } else {
+            self.ensure_item_marker_emitted();
             let space_w = if self.line.pending_space {
                 self.current_space_width() + 1.5
             } else {
@@ -1077,6 +1233,7 @@ impl<'a> LayoutBuilder<'a> {
         self.push_laid_math(laid, origin_x, (byte_start, byte_end));
         let descent = (laid_height - laid_baseline).max(self.body_size() * 0.35);
         self.record_line_metrics(laid_baseline + 2.0, descent);
+        self.line.has_body_content = true;
         if display {
             self.max_content_x = self.max_content_x.max(origin_x + laid_width);
             self.flush_line(8.0);
@@ -1207,7 +1364,7 @@ impl<'a> LayoutBuilder<'a> {
             return;
         }
         let right_edge = self.pad_x + self.inner_w;
-        if self.line.has_content && self.cursor_x + next_w > right_edge {
+        if self.line.has_body_content && self.cursor_x + next_w > right_edge {
             self.flush_line(0.0);
         }
     }

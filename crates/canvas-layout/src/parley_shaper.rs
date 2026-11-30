@@ -263,14 +263,15 @@ pub struct ShapedOutput<'a> {
 
 /// Context for shaping a single Markdown paragraph/heading/item block.
 #[derive(Debug, Clone, Copy)]
-pub struct BlockShapeParams {
+pub struct BlockShapeParams<'a> {
     pub style: CardStyle,
     pub base_font_size: f64,
     pub pad_x: f64,
     pub indent: f64,
     pub inner_w: f64,
     pub cursor_y: f64,
-    pub has_bullet: bool,
+    /// Optional list item marker `(text, parent_indent)`.
+    pub marker: Option<(&'a str, f64)>,
 }
 
 /// Result of shaping one paragraph/heading/item block.
@@ -653,10 +654,10 @@ impl ParleyShaper {
         &mut self,
         source: &str,
         pieces: &[InlinePiece],
-        params: BlockShapeParams,
+        params: BlockShapeParams<'_>,
         out: &mut ShapedOutput<'_>,
     ) -> BlockShapeResult {
-        if pieces.is_empty() && !params.has_bullet {
+        if pieces.is_empty() && params.marker.is_none() {
             return BlockShapeResult {
                 next_y: params.cursor_y,
                 max_right_x: params.pad_x + params.indent,
@@ -677,26 +678,26 @@ impl ParleyShaper {
 
         if parley_text.is_empty() {
             let mut max_right = params.pad_x + params.indent;
-            if params.has_bullet {
+            if let Some((marker_text, parent_indent)) = params.marker {
                 let base = baseline_from_top_for_font(
                     RunKind::Prose,
                     params.style.font,
                     params.base_font_size,
                 );
                 let line_ascent = base + params.base_font_size * PROSE_HALF_LEAD_EM;
-                let bullet_x = params.pad_x + params.indent - 12.0;
-                self.emit_bullet(
-                    (bullet_x, params.cursor_y + line_ascent),
-                    params.style.font,
-                    params.base_font_size,
+                let right_x = self.emit_list_marker(
+                    marker_text,
+                    (params.pad_x, params.indent, parent_indent),
+                    params.cursor_y + line_ascent,
+                    (params.style.font, params.base_font_size),
                     out,
                 );
-                max_right = max_right.max(bullet_x + 8.0);
+                max_right = max_right.max(right_x);
             }
             return BlockShapeResult {
                 next_y: params.cursor_y + params.base_font_size * PROSE_LINE_HEIGHT_EM,
                 max_right_x: max_right,
-                emitted_content: params.has_bullet,
+                emitted_content: params.marker.is_some(),
                 needed_fallback_scripts: inline_needed,
             };
         }
@@ -887,7 +888,7 @@ impl ParleyShaper {
     fn build_parley_layout(
         &mut self,
         input: &PreparedBuildInput<'_>,
-        params: BlockShapeParams,
+        params: BlockShapeParams<'_>,
     ) -> parley::Layout<u32> {
         let def_voice = resolve_run_voice(input.default_kind, params.style.font);
         let def_family = voice_font_family(def_voice, &self.extra_fallback_families);
@@ -937,42 +938,63 @@ impl ParleyShaper {
         layout
     }
 
-    fn emit_bullet(
+    fn emit_list_marker(
         &mut self,
-        pos: (f64, f64),
-        voice: TextFont,
-        body_size: f64,
+        marker_text: &str,
+        geom: (f64, f64, f64),
+        baseline_y: f64,
+        font_spec: (TextFont, f64),
         out: &mut ShapedOutput<'_>,
-    ) {
-        let (x, baseline_y) = pos;
+    ) -> f64 {
+        let (pad_x, indent, parent_indent) = geom;
+        let (voice, body_size) = font_spec;
         let base = baseline_from_top_for_font(RunKind::Prose, voice, body_size);
+        let spec = FontSpec {
+            kind: RunKind::Prose,
+            font: voice,
+            font_size: body_size,
+            bold: false,
+            italic: false,
+        };
+        let shaped = self.shape_inline_fragment_with_blobs(
+            marker_text,
+            spec,
+            (0.0, baseline_y),
+            out.glyph_blobs,
+        );
+        let marker_w = if marker_text == "•" {
+            8.0
+        } else {
+            shaped
+                .as_ref()
+                .map_or_else(|| crate::metrics::measure_text_styled(marker_text, spec), |(w, _)| *w)
+        };
+        let gap = 4.0;
+        let x = if marker_text == "•" {
+            pad_x + indent - 12.0
+        } else {
+            (pad_x + indent - marker_w - gap).max(pad_x + parent_indent)
+        };
         out.runs.push(LayoutRun {
             x,
             y: baseline_y - base,
-            width: 8.0,
+            width: marker_w,
             height: body_size,
             font_size: body_size,
             bold: false,
             italic: false,
             kind: RunKind::Prose,
-            text: "•".to_owned(),
+            text: marker_text.to_owned(),
             byte_start: 0,
             byte_end: 0,
         });
-        if let Some((_, glyphs)) = self.shape_inline_fragment_with_blobs(
-            "•",
-            FontSpec {
-                kind: RunKind::Prose,
-                font: voice,
-                font_size: body_size,
-                bold: false,
-                italic: false,
-            },
-            (x, baseline_y),
-            out.glyph_blobs,
-        ) {
-            out.shaped_glyphs.extend(glyphs);
+        if let Some((_, glyphs)) = shaped {
+            for mut g in glyphs {
+                g.x += x;
+                out.shaped_glyphs.push(g);
+            }
         }
+        x + marker_w
     }
 }
 
@@ -1120,7 +1142,7 @@ struct ParleyEmitInput<'a> {
     parley_text: &'a str,
     spans: &'a [SpanRecord],
     inline_boxes: &'a [InlineBoxRecord],
-    params: BlockShapeParams,
+    params: BlockShapeParams<'a>,
 }
 
 struct EmitTarget<'a, 'b> {
@@ -1149,12 +1171,14 @@ fn emit_parley_lines(
         let metrics = line.metrics();
         let line_baseline_y = para_top + f64::from(metrics.baseline);
 
-        if line_idx == 0 && params.has_bullet {
-            let bullet_x = origin_x - 12.0;
-            shaper.emit_bullet(
-                (bullet_x, line_baseline_y),
-                params.style.font,
-                params.base_font_size,
+        if line_idx == 0
+            && let Some((marker_text, parent_indent)) = params.marker
+        {
+            shaper.emit_list_marker(
+                marker_text,
+                (params.pad_x, params.indent, parent_indent),
+                line_baseline_y,
+                (params.style.font, params.base_font_size),
                 target.out,
             );
             emitted_content = true;
