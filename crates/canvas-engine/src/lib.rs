@@ -1050,6 +1050,18 @@ impl CanvasEngine {
         semantic::project_semantic_tree(&self.sync.view_doc, &self.sync.text, Some(self.camera))
     }
 
+    /// Deterministic structural fingerprint of the semantic tree (camera-independent, for Web ARIA).
+    #[must_use]
+    pub fn semantic_structure_hash(&self) -> u64 {
+        semantic::semantic_tree_hash(&self.sync.view_doc, &self.sync.text, None)
+    }
+
+    /// Deterministic fingerprint of the semantic tree including quantized camera (for iPad `VoiceOver` rects).
+    #[must_use]
+    pub fn semantic_tree_hash(&self) -> u64 {
+        semantic::semantic_tree_hash(&self.sync.view_doc, &self.sync.text, Some(self.camera))
+    }
+
     /// Assert all board invariants hold.
     ///
     /// # Errors

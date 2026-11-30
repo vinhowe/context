@@ -66,6 +66,7 @@ declare module "$canvas-wasm" {
     dispatchJson(commandJson: string): void;
     exportFlightTraceJson(): string;
     semanticTreeJson(): string;
+    semanticHash(): bigint;
     searchActionsJson(query: string, isApple: boolean): string;
     runAction(actionId: string, viewportW: number, viewportH: number): string;
     handleKeyDown(key: string, code: string, mods: number, nowMs: number): string;

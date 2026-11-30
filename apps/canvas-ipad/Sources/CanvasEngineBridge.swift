@@ -223,6 +223,7 @@ final class CanvasEngineBridge {
   @ObservationIgnored private let ocrService = VisionOCRService()
   @ObservationIgnored private var ocrTask: Task<Void, Never>?
   @ObservationIgnored private var lastPendingOcrIds: [String] = []
+  @ObservationIgnored private var lastSemanticHash: UInt64? = nil
   @ObservationIgnored private var lastCameraOriginX: Double = 0
   @ObservationIgnored private var lastCameraOriginY: Double = 0
   @ObservationIgnored private var lastCameraZoom: Double = 1.0
@@ -382,6 +383,7 @@ final class CanvasEngineBridge {
     renderedConnectors = []
     renderedWidgets = []
     activeWidget = nil
+    lastSemanticHash = nil
     semanticTree = CanvasSemanticTree(reading_order: [])
     widgetSandboxResetToken &+= 1
     remotePeers = []
@@ -1195,7 +1197,25 @@ final class CanvasEngineBridge {
   // MARK: - Slice 4 Semantic Tree, Sandboxed Widgets & Background Vision OCR
 
   func refreshSemanticTree() {
-    guard !isDisposed, let h = handle, let ptr = canvas_semantic_tree_json(h) else {
+    guard !isDisposed, let h = handle else {
+      lastSemanticHash = nil
+      if !semanticTree.reading_order.isEmpty {
+        semanticTree = CanvasSemanticTree(reading_order: [])
+      }
+      return
+    }
+    let hash = canvas_semantic_hash(h)
+    if hash == lastSemanticHash {
+      return
+    }
+    lastSemanticHash = hash
+    if hash == 0 {
+      if !semanticTree.reading_order.isEmpty {
+        semanticTree = CanvasSemanticTree(reading_order: [])
+      }
+      return
+    }
+    guard let ptr = canvas_semantic_tree_json(h) else {
       if !semanticTree.reading_order.isEmpty {
         semanticTree = CanvasSemanticTree(reading_order: [])
       }

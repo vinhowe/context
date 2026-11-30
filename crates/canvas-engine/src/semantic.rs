@@ -19,16 +19,63 @@ struct NodeMeta {
     markdown_source: Option<String>,
 }
 
-/// Project the canonical Semantic Tree in spatial reading order, populating nested `children`
-/// for Groups/Sections and graph `source_id`/`target_id` edges for Elbow Connectors.
+/// Whether a scene-graph node carries semantic document content worth projecting
+/// to ARIA/VoiceOver and AI MCP inspection.
+///
+/// Raw un-OCR'd ink strokes are low-level drawing primitives, not semantic document
+/// units; only strokes with recognized handwriting (`ocr_text`) enter the semantic tree.
 #[must_use]
-pub fn project_semantic_tree(
+pub fn is_semantic_leaf(node: &Node) -> bool {
+    match &node.kind {
+        NodeKind::Ink(stroke) => stroke
+            .ocr_text
+            .as_deref()
+            .is_some_and(|t| !t.trim().is_empty()),
+        _ => true,
+    }
+}
+
+type SemanticChildrenMap = BTreeMap<NodeId, Vec<(f64, f64, NodeId)>>;
+
+struct FnvHasher(u64);
+
+impl FnvHasher {
+    const OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
+    const PRIME: u64 = 0x0100_0000_01b3;
+
+    const fn new() -> Self {
+        Self(Self::OFFSET_BASIS)
+    }
+
+    fn bytes(&mut self, data: &[u8]) {
+        for &b in data {
+            self.0 ^= u64::from(b);
+            self.0 = self.0.wrapping_mul(Self::PRIME);
+        }
+        self.0 ^= 0xff;
+        self.0 = self.0.wrapping_mul(Self::PRIME);
+    }
+
+    fn int(&mut self, value: u64) {
+        self.bytes(&value.to_le_bytes());
+    }
+
+    fn float(&mut self, value: f64) {
+        self.int(if value == 0.0 { 0 } else { value.to_bits() });
+    }
+}
+
+fn collect_semantic_children(
     doc: &BoardDoc,
     text: &impl TextCrdt,
-    camera: Option<Camera>,
-) -> SemanticTree {
-    let mut children_map: BTreeMap<NodeId, Vec<(f64, f64, NodeId)>> = BTreeMap::new();
+) -> (SemanticChildrenMap, usize) {
+    let mut children_map: SemanticChildrenMap = BTreeMap::new();
+    let mut raw_ink_stroke_count = 0usize;
     for node in doc.nodes.values() {
+        if !is_semantic_leaf(node) {
+            raw_ink_stroke_count += 1;
+            continue;
+        }
         if let Some(parent_id) = &node.parent {
             let eff = effective_node_bounds(doc, text, node);
             children_map.entry(parent_id.clone()).or_default().push((
@@ -41,10 +88,38 @@ pub fn project_semantic_tree(
     for kids in children_map.values_mut() {
         kids.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
     }
+    (children_map, raw_ink_stroke_count)
+}
+
+fn is_projected_node(node: &Node, children_map: &SemanticChildrenMap) -> bool {
+    if !is_semantic_leaf(node) {
+        return false;
+    }
+    if matches!(node.kind, NodeKind::Group) {
+        return children_map
+            .get(&node.id)
+            .is_some_and(|kids| !kids.is_empty());
+    }
+    true
+}
+
+/// Project the canonical Semantic Tree in spatial reading order, populating nested `children`
+/// for Groups/Sections and graph `source_id`/`target_id` edges for Elbow Connectors.
+///
+/// Raw un-OCR'd ink strokes (and ink-only groups) are omitted from `reading_order` and
+/// summarized via `raw_ink_stroke_count`.
+#[must_use]
+pub fn project_semantic_tree(
+    doc: &BoardDoc,
+    text: &impl TextCrdt,
+    camera: Option<Camera>,
+) -> SemanticTree {
+    let (children_map, raw_ink_stroke_count) = collect_semantic_children(doc, text);
 
     let mut nodes: Vec<SemanticNode> = doc
         .nodes
         .values()
+        .filter(|n| is_projected_node(n, &children_map))
         .map(|n| {
             let kids = children_map
                 .get(&n.id)
@@ -63,6 +138,127 @@ pub fn project_semantic_tree(
 
     SemanticTree {
         reading_order: nodes,
+        raw_ink_stroke_count,
+    }
+}
+
+/// Fast deterministic 64-bit FNV-1a fingerprint of the projected semantic tree.
+///
+/// Unchanged when raw un-OCR'd ink strokes are drawn, moved, or erased, so clients
+/// can skip WASM/FFI JSON serialization and ARIA/VoiceOver diffing during ink strokes.
+/// When `camera` is `Some` and at least one semantic node exists, quantized camera
+/// state is mixed in so iPad `VoiceOver` frames track pan/zoom without churn on empty
+/// or raw-ink-only boards.
+#[must_use]
+pub fn semantic_tree_hash(
+    doc: &BoardDoc,
+    text: &impl TextCrdt,
+    camera: Option<Camera>,
+) -> u64 {
+    let (children_map, _) = collect_semantic_children(doc, text);
+    let mut hasher = FnvHasher::new();
+    let mut semantic_count = 0u64;
+
+    for n in doc.nodes.values() {
+        if !is_projected_node(n, &children_map) {
+            continue;
+        }
+        semantic_count += 1;
+        hasher.bytes(n.id.0.as_bytes());
+        if let Some(p) = &n.parent {
+            hasher.bytes(p.0.as_bytes());
+        } else {
+            hasher.int(0);
+        }
+        hasher.float(n.bounds.x);
+        hasher.float(n.bounds.y);
+        hasher.float(n.bounds.width);
+        hasher.float(n.bounds.height);
+        hash_node_kind(&mut hasher, text, n, &children_map);
+    }
+
+    if semantic_count == 0 {
+        return 0;
+    }
+
+    if let Some(cam) = camera {
+        hasher.float(cam.origin.x.round());
+        hasher.float(cam.origin.y.round());
+        hasher.float((Camera::clamped_zoom(cam.zoom) * 1000.0).round());
+    }
+    hasher.int(semantic_count);
+    hasher.0
+}
+
+fn hash_node_kind(
+    hasher: &mut FnvHasher,
+    text: &impl TextCrdt,
+    n: &Node,
+    children_map: &SemanticChildrenMap,
+) {
+    match &n.kind {
+        NodeKind::Card {
+            text_key, style, ..
+        } => {
+            hasher.int(1);
+            hasher.bytes(text.get_text(text_key).as_bytes());
+            hasher.float(style.base_font_size);
+        }
+        NodeKind::Ink(stroke) => {
+            hasher.int(2);
+            if let Some(t) = stroke.ocr_text.as_deref() {
+                hasher.bytes(t.trim().as_bytes());
+            }
+        }
+        NodeKind::Group => {
+            hasher.int(3);
+            let count = children_map.get(&n.id).map_or(0, Vec::len);
+            hasher.int(count as u64);
+        }
+        NodeKind::Section { title, .. } => {
+            hasher.int(4);
+            hasher.bytes(title.as_bytes());
+            let count = children_map.get(&n.id).map_or(0, Vec::len);
+            hasher.int(count as u64);
+        }
+        NodeKind::Connector {
+            start, end, label, ..
+        } => {
+            hasher.int(5);
+            if let Some(id) = start.bound_node_id() {
+                hasher.bytes(id.0.as_bytes());
+            }
+            if let Some(id) = end.bound_node_id() {
+                hasher.bytes(id.0.as_bytes());
+            }
+            if let Some(l) = label.as_deref() {
+                hasher.bytes(l.as_bytes());
+            }
+        }
+        NodeKind::Media { .. } => {
+            hasher.int(6);
+        }
+        NodeKind::Widget {
+            bundle_id,
+            state_json,
+            title,
+            summary,
+            error_message,
+            ..
+        } => {
+            hasher.int(7);
+            hasher.bytes(bundle_id.as_bytes());
+            hasher.bytes(state_json.as_bytes());
+            if let Some(t) = title.as_deref() {
+                hasher.bytes(t.as_bytes());
+            }
+            if let Some(s) = summary.as_deref() {
+                hasher.bytes(s.as_bytes());
+            }
+            if let Some(e) = error_message.as_deref() {
+                hasher.bytes(e.as_bytes());
+            }
+        }
     }
 }
 
@@ -296,24 +492,79 @@ mod tests {
         doc.nodes
             .insert(NodeId("ink-raw".to_owned()), ink_node("ink-raw", None));
         doc.nodes.insert(
+            NodeId("ink-blank".to_owned()),
+            ink_node("ink-blank", Some("   ")),
+        );
+        doc.nodes.insert(
             NodeId("ink-ocr".to_owned()),
             ink_node("ink-ocr", Some("  Q4 roadmap  ")),
         );
 
         let tree = project_semantic_tree(&doc, &text, None);
+        assert_eq!(tree.raw_ink_stroke_count, 2);
         let labels: BTreeMap<String, String> = tree
             .reading_order
             .into_iter()
             .map(|n| (n.id.0, n.label))
             .collect();
-        assert_eq!(
-            labels.get("ink-raw").map(String::as_str),
-            Some("Ink stroke")
-        );
+        assert!(!labels.contains_key("ink-raw"));
+        assert!(!labels.contains_key("ink-blank"));
         assert_eq!(
             labels.get("ink-ocr").map(String::as_str),
             Some("Handwriting: Q4 roadmap")
         );
+    }
+
+    #[test]
+    fn omits_raw_ink_only_groups_and_keeps_semantic_hash_stable_across_raw_ink() {
+        let mut doc = BoardDoc::new(BoardId("sem-hash".to_owned()));
+        let text = PlainTextCrdt::default();
+        let cam = Camera::default();
+
+        assert_eq!(semantic_tree_hash(&doc, &text, None), 0);
+        assert_eq!(semantic_tree_hash(&doc, &text, Some(cam)), 0);
+
+        // Adding raw ink strokes and a raw-ink-only group must NOT enter reading_order or change hash.
+        let mut grp = node_with_kind("grp-ink", NodeKind::Group);
+        grp.bounds = Rect::new(0.0, 0.0, 100.0, 100.0);
+        doc.nodes.insert(NodeId("grp-ink".to_owned()), grp);
+        let mut raw_child = ink_node("ink-1", None);
+        raw_child.parent = Some(NodeId("grp-ink".to_owned()));
+        doc.nodes.insert(NodeId("ink-1".to_owned()), raw_child);
+
+        let tree = project_semantic_tree(&doc, &text, None);
+        assert!(tree.reading_order.is_empty());
+        assert_eq!(tree.raw_ink_stroke_count, 1);
+        assert_eq!(semantic_tree_hash(&doc, &text, None), 0);
+
+        // Adding a semantic Section changes the hash; adding more raw ink does NOT.
+        doc.nodes.insert(
+            NodeId("sec-1".to_owned()),
+            node_with_kind(
+                "sec-1",
+                NodeKind::Section {
+                    title: "Architecture".to_owned(),
+                    fill: Oklch::new(0.2, 0.0, 0.0, 0.1),
+                },
+            ),
+        );
+        let h_before = semantic_tree_hash(&doc, &text, None);
+        assert_ne!(h_before, 0);
+
+        doc.nodes
+            .insert(NodeId("ink-2".to_owned()), ink_node("ink-2", None));
+        assert_eq!(semantic_tree_hash(&doc, &text, None), h_before);
+
+        // Writing OCR text onto ink-2 DOES change the semantic hash and adds it to reading_order.
+        doc.nodes.insert(
+            NodeId("ink-2".to_owned()),
+            ink_node("ink-2", Some("Recognized note")),
+        );
+        let h_after = semantic_tree_hash(&doc, &text, None);
+        assert_ne!(h_after, h_before);
+        let tree_after = project_semantic_tree(&doc, &text, None);
+        assert_eq!(tree_after.reading_order.len(), 2);
+        assert_eq!(tree_after.raw_ink_stroke_count, 1);
     }
 
     #[test]

@@ -217,22 +217,34 @@
 
 <div class="sr-only" role="application" aria-label="Infinite canvas">
   {#each p.semanticNodes as node (node.id)}
-    {#if node.role === "widget"}
-      <article role="region" aria-roledescription="widget" aria-label={node.label}>
-        <div>{node.label}</div>
-      </article>
+    {#if node.role === "section"}
+      <section data-semantic-node data-semantic-role="section" aria-label={node.label}>
+        <div role="heading" aria-level={node.heading_level ?? 2}>{node.label}</div>
+      </section>
+    {:else if node.role === "widget"}
+      <div
+        data-semantic-node
+        data-semantic-role="widget"
+        role="region"
+        aria-roledescription="widget"
+        aria-label={node.label}
+      >
+        {node.label}
+      </div>
+    {:else if node.role === "media"}
+      <figure data-semantic-node data-semantic-role="media" aria-label={node.label}>
+        <figcaption>{node.label}</figcaption>
+      </figure>
     {:else if node.role === "ink_stroke"}
-      <article data-semantic-role="ink_stroke" aria-label={node.label}>
-        <div>{node.label}</div>
-      </article>
+      <p data-semantic-node data-semantic-role="ink_stroke" aria-label={node.label}>{node.label}</p>
+    {:else if node.heading_level}
+      <div data-semantic-node data-semantic-role={node.role} aria-label={node.label}>
+        <div role="heading" aria-level={node.heading_level}>{node.label}</div>
+      </div>
+    {:else if node.role === "card"}
+      <p data-semantic-node data-semantic-role="card" aria-label={node.label}>{node.label}</p>
     {:else}
-      <article aria-label={node.label}>
-        {#if node.heading_level}
-          <div role="heading" aria-level={node.heading_level}>{node.label}</div>
-        {:else}
-          <div>{node.label}</div>
-        {/if}
-      </article>
+      <div data-semantic-node data-semantic-role={node.role} aria-label={node.label}>{node.label}</div>
     {/if}
   {/each}
 </div>

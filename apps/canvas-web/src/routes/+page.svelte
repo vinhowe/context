@@ -109,7 +109,7 @@
     if (mode) toolMode = mode;
     hud = readHudSlice(bridge, hud);
     toolPrefs = bridge.readToolPrefs();
-    view = readOverlaySnapshot(bridge, canvasEl, bridge.readSemanticTree().reading_order);
+    view = readOverlaySnapshot(bridge, canvasEl, bridge.readSemanticNodesIfChanged(view.semanticNodes));
     widgetCtrl.refresh();
     syncTransport?.flushOutbox();
   }

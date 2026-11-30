@@ -34,7 +34,11 @@ export const TIER2_IOS_TOUCH: TestCase[] = [
         await dispatchTouch(cdp, "touchEnd", []);
         await delay(150);
         const tree = await getMcpSemanticTree(ctx.ownerUrl, boardId);
-        assertEqual(tree.nodeCount, 0, "Interrupted 1-finger ink stroke must cancel with 0 committed nodes");
+        assertEqual(
+          tree.nodeCount + tree.rawInkStrokeCount,
+          0,
+          "Interrupted 1-finger ink stroke must cancel with 0 committed nodes",
+        );
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();
@@ -65,7 +69,7 @@ export const TIER2_IOS_TOUCH: TestCase[] = [
         await dispatchTouch(cdp, "touchEnd", []);
         await delay(150);
         const tree = await getMcpSemanticTree(ctx.ownerUrl, boardId);
-        assertEqual(tree.nodeCount, 0, "2->1->0 lift latch must not draw stray ink stroke");
+        assertEqual(tree.nodeCount + tree.rawInkStrokeCount, 0, "2->1->0 lift latch must not draw stray ink stroke");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();

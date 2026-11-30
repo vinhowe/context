@@ -279,6 +279,7 @@ export interface EditSessionView {
 
 export interface SemanticTree {
   reading_order: SemanticNode[];
+  raw_ink_stroke_count?: number;
 }
 
 export type EraserMode = "vector_split" | "whole_stroke";

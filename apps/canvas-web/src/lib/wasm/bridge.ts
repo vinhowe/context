@@ -9,6 +9,7 @@ import {
   type PeerCursor,
   type RenderedCard,
   type SelectionOverlayView,
+  type SemanticNode,
   type SemanticTree,
   type ToolPrefsSnapshot,
   type VisibleConnector,
@@ -98,6 +99,7 @@ export interface CanvasBridge {
   readonly canvas: WasmCanvas;
   readFrameView(query: FrameQuery): FrameView;
   readSemanticTree(): SemanticTree;
+  readSemanticNodesIfChanged(prev: SemanticNode[]): SemanticNode[];
   readToolPrefs(): ToolPrefsSnapshot;
   readRemotePeers(): PeerCursor[];
   readVisibleCards(viewportW: number, viewportH: number): RenderedCard[];
@@ -200,12 +202,20 @@ export async function createCanvasBridge(boardId: string): Promise<CanvasBridge>
   const wasm = await initCanvasWasm();
   const { WasmCanvas: WasmCanvasCtor } = await import("$canvas-wasm");
   const canvas = new WasmCanvasCtor(boardId);
+  let lastSemanticHash: bigint | null = null;
 
   return {
     canvas,
     ...buildWidgetMethods(canvas),
     readFrameView: (query) => buildFrameView(canvas, wasm.memory, query),
     readSemanticTree: () => parseJson<SemanticTree>(canvas.semanticTreeJson(), { reading_order: [] }),
+    readSemanticNodesIfChanged: (prev) => {
+      const hash = canvas.semanticHash();
+      if (hash === lastSemanticHash) return prev;
+      lastSemanticHash = hash;
+      if (hash === 0n) return prev.length === 0 ? prev : [];
+      return parseJson<SemanticTree>(canvas.semanticTreeJson(), { reading_order: [] }).reading_order;
+    },
     readToolPrefs: () => parseJson<ToolPrefsSnapshot>(canvas.toolPrefsJson(), DEFAULT_TOOL_PREFS),
     readRemotePeers: () => parseJson<PeerCursor[]>(canvas.remotePeersScreenJson(), []),
     readVisibleCards: (viewportW, viewportH) =>

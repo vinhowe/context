@@ -39,8 +39,17 @@ pub struct SemanticNode {
     pub markdown_source: Option<String>,
 }
 
+#[allow(clippy::trivially_copy_pass_by_ref)]
+const fn is_zero(v: &usize) -> bool {
+    *v == 0
+}
+
 /// Full semantic projection in spatial reading order.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SemanticTree {
     pub reading_order: Vec<SemanticNode>,
+    /// Count of raw (un-OCR'd) ink strokes omitted from `reading_order` so dense
+    /// handwriting boards don't flood ARIA/VoiceOver or AI MCP payloads.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub raw_ink_stroke_count: usize,
 }
