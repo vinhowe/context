@@ -1,3 +1,5 @@
+import { getCanvasHostConfig } from "../host-config.ts";
+
 export type MediaMime = "image/png" | "image/jpeg" | "image/webp" | "application/pdf";
 
 export const MAX_BLOB_BYTES = 25 * 1024 * 1024;
@@ -162,7 +164,7 @@ function resolveBlobCacheConfig(options: BlobCacheOptions) {
     fetchImpl: options.fetchImpl ?? globalThis.fetch.bind(globalThis),
     idb,
     createBitmapImpl: createBitmap,
-    baseUrl: options.baseUrl ?? "",
+    baseUrl: options.baseUrl ?? getCanvasHostConfig().apiBaseUrl,
     maxMemBytes: Math.max(1, options.maxMemoryBytes ?? DEFAULT_MAX_MEMORY_BYTES),
     maxMemEntries: Math.max(1, options.maxMemoryEntries ?? DEFAULT_MAX_MEMORY_ENTRIES),
   };

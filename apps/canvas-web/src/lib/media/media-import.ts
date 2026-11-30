@@ -20,6 +20,7 @@ export interface AttachMediaDropPasteOptions {
   getBridge: () => CanvasBridge | null;
   isReadOnly: () => boolean;
   isGuest: () => boolean;
+  isActive?: (() => boolean) | undefined;
   blobCache: BlobCache;
   pdfRasterizer: PdfRasterizer;
   onCommitted: () => void;
@@ -308,7 +309,7 @@ export function attachMediaDropPaste(el: HTMLCanvasElement, opts: AttachMediaDro
   window.addEventListener(
     "paste",
     (e) => {
-      if (opts.isReadOnly()) return;
+      if ((opts.isActive && !opts.isActive()) || opts.isReadOnly()) return;
       const active = typeof document !== "undefined" ? document.activeElement : null;
       if (isEditableTarget(e.target) || isEditableTarget(active)) return;
       const files = extractClipboardFiles(e.clipboardData);

@@ -16,6 +16,10 @@ export function openOutliner(): void {
   window.sidebar.openAgents({ kind: "outliner", ...(threadId ? { threadId } : {}) });
 }
 
+export function openCanvas(boardId?: string): void {
+  window.sidebar.openAgents({ kind: "canvas", ...(boardId ? { boardId } : {}) });
+}
+
 export function openIssues(issueId?: string): void {
   window.sidebar.openAgents({ kind: "issues", ...(issueId ? { issueId } : {}) });
 }

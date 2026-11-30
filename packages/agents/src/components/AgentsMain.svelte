@@ -19,6 +19,9 @@
     outliner,
     outlinerMounted,
     outlinerActive,
+    canvas,
+    canvasMounted = false,
+    canvasActive = false,
     threadMachine,
     threadMachineKnown,
     gaveUp,
@@ -33,6 +36,9 @@
     outliner?: Snippet<[{ active: boolean }]> | undefined;
     outlinerMounted: boolean;
     outlinerActive: boolean;
+    canvas?: Snippet<[{ active: boolean }]> | undefined;
+    canvasMounted?: boolean | undefined;
+    canvasActive?: boolean | undefined;
     threadMachine: EnvironmentId | null;
     threadMachineKnown: boolean;
     gaveUp: boolean;
@@ -55,7 +61,17 @@
     {@render outliner({ active: outlinerActive })}
   </div>
 {/if}
-{#if !outlinerActive}
+{#if canvas && canvasMounted}
+  <div class={cn("flex min-h-0 flex-1 flex-col", !canvasActive && "hidden")}>
+    <MainTopbar>
+      <span class="truncate text-xs font-semibold tracking-tight">
+        <Text text={copy("agents.region.canvas")} />
+      </span>
+    </MainTopbar>
+    {@render canvas({ active: canvasActive })}
+  </div>
+{/if}
+{#if !outlinerActive && !canvasActive}
   {#if route.current.view === "issues"}
     <IssuesView
       tab={route.current.tab}

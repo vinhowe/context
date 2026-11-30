@@ -51,6 +51,7 @@ export interface CanvasRuntimeHost {
   onCameraMoved: () => void;
   onOverlayChanged: () => void;
   onCommitUi: () => void;
+  isActive?: (() => boolean) | undefined;
   onWakeReady?: ((wake: () => void) => void) | undefined;
 }
 
@@ -98,6 +99,7 @@ function createRuntimeInput(
     onOverlayChanged: host.onOverlayChanged,
     onCommitUi: host.onCommitUi,
     markDirty,
+    isActive: host.isActive,
     onScheduleFrame: schedule,
   });
 }
@@ -182,6 +184,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
     getBridge: host.getBridge,
     isReadOnly: () => currentBoot.readOnly,
     isGuest: () => currentBoot.isGuest,
+    isActive: host.isActive,
     blobCache,
     pdfRasterizer,
     onCommitted: () => {
@@ -198,6 +201,8 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
   host.onSessionManagerReady(mgr);
   loop = createCanvasRafLoop({
     signal: abort.signal,
+    targetEl: el,
+    isActive: host.isActive,
     input,
     onDirty: markDirty,
     onStep: (dtSecs, isDark) => stepHostFrame(el, { dtSecs, isDark }, host),

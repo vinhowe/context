@@ -1,3 +1,4 @@
+import { canvasFallbackFontUrl } from "#lib/host-config";
 import { fontKeyFromFilename } from "#lib/wasm/font-manifest";
 
 export const FALLBACK_SCRIPT_CJK = 1 << 0;
@@ -63,7 +64,7 @@ function getOrCreateTargetSet(map: WeakMap<FallbackFontTarget, Set<string>>, tar
 
 async function fetchFallbackBytes(file: string, fetchFn: typeof fetch): Promise<Uint8Array | null> {
   try {
-    const res = await fetchFn(`/assets/fallback-fonts/${encodeURIComponent(file)}`);
+    const res = await fetchFn(canvasFallbackFontUrl(file));
     if (!res.ok) return null;
     const buf = await res.arrayBuffer();
     if (buf.byteLength === 0) return null;

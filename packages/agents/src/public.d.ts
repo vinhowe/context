@@ -36,7 +36,9 @@ export interface AgentsViewProps {
   initialDraft?: AgentDraftSeed | null | undefined;
   initialIssues?: AgentIssuesTarget | null | undefined;
   initialOutliner?: number | null | undefined;
+  initialCanvas?: number | null | undefined;
   outliner?: Snippet<[{ active: boolean }]> | undefined;
+  canvas?: Snippet<[{ active: boolean }]> | undefined;
   onCaptureScreenshot?: (() => Promise<{ bytes: Uint8Array; ext: string } | null>) | undefined;
   onThreadCreated?: ((environmentId: string, threadId: string) => void) | undefined;
   onRestartToUpdate?: (() => void) | undefined;

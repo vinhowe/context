@@ -3,6 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/public.d.ts",
+      "svelte": "./src/lib/CanvasApp.svelte",
+      "default": "./src/lib/CanvasApp.svelte"
+    },
+    "./host": "./src/lib/host-config.ts"
+  },
   "imports": {
     "#lib/*": "./src/lib/*"
   },

@@ -1,3 +1,6 @@
+import { readBoardIdFromUrl } from "./board-session-url.ts";
+import { canvasApiUrl, getCanvasHostConfig } from "./host-config.ts";
+
 export type ShareRole = "view" | "edit";
 export type GuestAuthError = "expired" | "revoked";
 
@@ -90,9 +93,16 @@ function parseGuestSession(raw: unknown): GuestSession | null {
 
 /** Resolve owner vs guest session, pinning boardId and readOnly mode before WASM boot. */
 export async function resolveBootSession(): Promise<ResolvedBootSession> {
-  const fallbackBoard = new URLSearchParams(window.location.search).get("board") ?? "home";
+  const host = getCanvasHostConfig();
+  const fallbackBoard = readBoardIdFromUrl();
+  if (!host.syncUrl) {
+    return { boardId: fallbackBoard, isGuest: false, readOnly: false, nickname: null, guestError: null };
+  }
   try {
-    const res = await fetch("/api/session", { cache: "no-store", headers: { Accept: "application/json" } });
+    const res = await fetch(canvasApiUrl("/api/session"), {
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
     if (res.ok) {
       const session = parseGuestSession(await res.json());
       if (session) {
@@ -121,7 +131,7 @@ export function isActionAllowedInReadOnly(actionId: string): boolean {
 
 /** Fetch active share links for `boardId` from the owner server. */
 export async function listShareLinks(boardId: string): Promise<ListSharesResponse> {
-  const res = await fetch(`/api/share?board_id=${encodeURIComponent(boardId)}`, {
+  const res = await fetch(canvasApiUrl(`/api/share?board_id=${encodeURIComponent(boardId)}`), {
     cache: "no-store",
     headers: { Accept: "application/json" },
   });
@@ -133,7 +143,7 @@ export async function listShareLinks(boardId: string): Promise<ListSharesRespons
 
 /** Mint a new expiring HMAC share link on the owner server. */
 export async function createShareLink(req: CreateShareRequest): Promise<CreateShareResponse> {
-  const res = await fetch("/api/share", {
+  const res = await fetch(canvasApiUrl("/api/share"), {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(req),
@@ -147,7 +157,7 @@ export async function createShareLink(req: CreateShareRequest): Promise<CreateSh
 
 /** Revoke either a single link (`jti`) or all links for a board (`revoke_all`). */
 export async function revokeShareLink(body: { jti?: string; board_id?: string; revoke_all?: boolean }): Promise<void> {
-  const res = await fetch("/api/share/revoke", {
+  const res = await fetch(canvasApiUrl("/api/share/revoke"), {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(body),

@@ -1,3 +1,4 @@
+import { canvasApiUrl, getCanvasHostConfig } from "./host-config.ts";
 import { deleteCachedSnapshot, loadCachedSnapshot, saveCachedSnapshot } from "./snapshot-cache.ts";
 import type { CanvasBridge } from "#lib/wasm/bridge";
 
@@ -31,12 +32,12 @@ function isCanv1Payload(bytes: Uint8Array): boolean {
   return bytes.byteLength >= 9 && bytes[0] === 0x43 && bytes[1] === 0x41 && bytes[2] === 0x4e && bytes[3] === 0x56;
 }
 
-/** Resolve HTTP `/api/snapshot/{id}` URL respecting owner `?server=` override or same-origin. */
+/** Resolve HTTP `/api/snapshot/{id}` URL respecting host `apiBaseUrl`, owner `?server=` override, or same-origin. */
 export function buildSnapshotUrl(boardId: string, isGuest: boolean): string {
   const encoded = encodeURIComponent(boardId);
-  if (!isGuest) {
-    const params = new URLSearchParams(window.location.search);
-    const override = params.get("server");
+  if (!isGuest && !getCanvasHostConfig().apiBaseUrl) {
+    const search = typeof window !== "undefined" ? window.location.search : "";
+    const override = new URLSearchParams(search).get("server");
     if (override) {
       const httpBase = override
         .replace(/\/+$/, "")
@@ -45,7 +46,7 @@ export function buildSnapshotUrl(boardId: string, isGuest: boolean): string {
       return `${httpBase}/api/snapshot/${encoded}`;
     }
   }
-  return `/api/snapshot/${encoded}`;
+  return canvasApiUrl(`/api/snapshot/${encoded}`);
 }
 
 export interface HydrateSnapshotArgs {

@@ -51,8 +51,8 @@ void describe("CANVAS_Z layer hierarchy", () => {
       assert.ok(source.includes(`style:z-index={CANVAS_Z.${key}}`), `${file} binds style:z-index={CANVAS_Z.${key}}`);
       assert.doesNotMatch(
         source,
-        /\bfixed\b[^"]*?\bz-(?:\d+|\[\d+\])/,
-        `${file} must not hardcode Tailwind z-* on its fixed viewport layer`,
+        /\b(?:fixed|absolute)\b[^"]*?\bz-(?:\d+|\[\d+\])/,
+        `${file} must not hardcode Tailwind z-* on its viewport layer`,
       );
     }
   });

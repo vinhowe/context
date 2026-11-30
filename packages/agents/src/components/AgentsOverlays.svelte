@@ -11,12 +11,14 @@
     targets,
     currentKey,
     hasOutliner,
+    hasCanvas = false,
     onSelectTarget,
     onSelectAction,
   }: {
     targets: readonly SwitchTarget[];
     currentKey: string | null;
     hasOutliner: boolean;
+    hasCanvas?: boolean | undefined;
     onSelectTarget: (target: SwitchTarget) => void;
     onSelectAction: (action: QuickActionId) => void;
   } = $props();
@@ -25,7 +27,7 @@
 {#if nav.help}<Help />{/if}
 {#if nav.picker}<Picker picker={nav.picker} />{/if}
 {#if mruStore.mode === "quick"}
-  <QuickSwitcher {targets} {currentKey} {hasOutliner} {onSelectTarget} {onSelectAction} />
+  <QuickSwitcher {targets} {currentKey} {hasOutliner} {hasCanvas} {onSelectTarget} {onSelectAction} />
 {:else if mruStore.mode === "mru"}
   <MruSwitcher {currentKey} onCommit={onSelectTarget} />
 {/if}

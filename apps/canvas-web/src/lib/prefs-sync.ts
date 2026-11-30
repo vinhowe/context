@@ -1,4 +1,5 @@
 import type { ToolPrefsSnapshot } from "#lib/wasm/bridge";
+import { canvasApiUrl } from "./host-config.ts";
 
 const OWNER_KEY = "canvas:user-prefs";
 const GUEST_KEY = "canvas:guest-prefs";
@@ -38,7 +39,7 @@ export async function loadUserPrefsJson(): Promise<string | null> {
     return readLocalPrefs(GUEST_KEY);
   }
   try {
-    const res = await fetch("/api/prefs", { headers: { Accept: "application/json" } });
+    const res = await fetch(canvasApiUrl("/api/prefs"), { headers: { Accept: "application/json" } });
     if (res.ok) {
       const text = await res.text();
       writeLocalPrefs(OWNER_KEY, text);
@@ -58,7 +59,7 @@ export function saveUserPrefs(prefs: ToolPrefsSnapshot): void {
     return;
   }
   writeLocalPrefs(OWNER_KEY, raw);
-  void fetch("/api/prefs", {
+  void fetch(canvasApiUrl("/api/prefs"), {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: raw,

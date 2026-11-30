@@ -1,3 +1,5 @@
+import { canvasApiUrl } from "./host-config.ts";
+
 export interface BoardSummary {
   id: string;
   title: string;
@@ -207,7 +209,7 @@ async function requestJson(url: string, init?: RequestInit): Promise<unknown> {
   const headers: Record<string, string> = init?.body
     ? { Accept: "application/json", "Content-Type": "application/json" }
     : { Accept: "application/json" };
-  const res = await fetch(url, { cache: "no-store", ...init, headers });
+  const res = await fetch(canvasApiUrl(url), { cache: "no-store", ...init, headers });
   if (!res.ok) {
     throw new ApiRequestError(res.status, await readErrorMessage(res));
   }

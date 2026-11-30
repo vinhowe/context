@@ -73,7 +73,7 @@ export function isPlainEscape(event: SidebarKeyInput): boolean {
 }
 
 /** Main-pane nav region to focus when the sidebar closes while holding keyboard focus. */
-export function mainRegionForView(view: "new" | "thread" | "issues" | "outliner"): Region {
+export function mainRegionForView(view: "new" | "thread" | "issues" | "outliner" | "canvas"): Region {
   if (view === "issues") return "issues";
   if (view === "thread") return "transcript";
   return "form";

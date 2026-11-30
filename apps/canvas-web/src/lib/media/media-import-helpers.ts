@@ -1,3 +1,4 @@
+import { canvasApiUrl } from "../host-config.ts";
 import type { CanvasBridge } from "../wasm/bridge.ts";
 import { type BlobCache, computeSha256Hex, type MediaMime } from "./blob-cache.ts";
 import type { MediaNoticeId } from "./media-import-ui.ts";
@@ -212,7 +213,7 @@ function noticeForUploadStatus(status: number): MediaNoticeId {
 
 async function postMediaBlob(fetchImpl: typeof fetch, bytes: Uint8Array, mime: MediaMime): Promise<Response | null> {
   try {
-    return await fetchImpl("/api/blobs", {
+    return await fetchImpl(canvasApiUrl("/api/blobs"), {
       method: "POST",
       headers: { "Content-Type": mime },
       body: new Uint8Array(bytes),

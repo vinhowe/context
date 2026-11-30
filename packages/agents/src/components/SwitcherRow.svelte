@@ -6,7 +6,9 @@
   import CirclePlay from "@lucide/svelte/icons/circle-play";
   import Clock from "@lucide/svelte/icons/clock";
   import ListChecks from "@lucide/svelte/icons/list-checks";
+  import ListTree from "@lucide/svelte/icons/list-tree";
   import MessageSquare from "@lucide/svelte/icons/message-square";
+  import PenTool from "@lucide/svelte/icons/pen-tool";
   import Plus from "@lucide/svelte/icons/plus";
 
   import { Kbd } from "../lib/components/ui/kbd";
@@ -36,6 +38,10 @@
       <Plus class="size-3.5" />
     {:else if target.actionId === "goVerify"}
       <CircleCheck class="size-3.5" />
+    {:else if target.actionId === "goOutliner"}
+      <ListTree class="size-3.5" />
+    {:else if target.actionId === "goCanvas"}
+      <PenTool class="size-3.5" />
     {:else}
       <ListChecks class="size-3.5" />
     {/if}

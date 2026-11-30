@@ -30,7 +30,7 @@ void describe("Canvas tight-viewport chrome invariants (i-92bb7a)", () => {
 
   void it("bounds CanvasContextMenu and modal dialogs within tight viewport heights", () => {
     const menu = compileSvelte("CanvasContextMenu.svelte", "client").source;
-    assert.match(menu, /max-h-\[calc\(100dvh-16px\)\]/);
+    assert.match(menu, /max-h-\[calc\(100%-16px\)\]/);
     assert.match(menu, /overflow-y-auto/);
 
     for (const file of ["CommandPalette.svelte", "BoardSwitcher.svelte", "ShareDialog.svelte"]) {

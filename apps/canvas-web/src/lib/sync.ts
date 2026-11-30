@@ -7,6 +7,7 @@ import {
   type SnapshotCacheAdapter,
 } from "./sync-hydrate.ts";
 import type { CanvasBridge } from "#lib/wasm/bridge";
+import { canvasApiUrl, canvasWsUrl } from "./host-config.ts";
 
 export type SyncStatus = "idle" | "online" | "syncing" | "offline";
 
@@ -41,16 +42,7 @@ function createSessionClientId(): string {
 }
 
 function buildSocketUrl(boardId: string, isGuest: boolean): string {
-  if (!isGuest) {
-    const params = new URLSearchParams(window.location.search);
-    const override = params.get("server");
-    if (override) {
-      const base = override.replace(/\/+$/, "");
-      return `${base}/ws/board/${encodeURIComponent(boardId)}`;
-    }
-  }
-  const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-  return `${proto}//${window.location.host}/ws/board/${encodeURIComponent(boardId)}`;
+  return canvasWsUrl(boardId, isGuest);
 }
 
 function resolveDisplayName(options: SyncTransportOptions | undefined, isGuest: boolean): string {
@@ -253,7 +245,7 @@ export class CanvasSyncTransport {
 
   private async probeGuestAuthBeforeReconnect(): Promise<void> {
     try {
-      const res = await fetch("/api/session", { cache: "no-store" });
+      const res = await fetch(canvasApiUrl("/api/session"), { cache: "no-store" });
       if (res.status === 401 || res.status === 403) {
         this.disposed = true;
         this.callbacks.onAuthError?.("revoked");

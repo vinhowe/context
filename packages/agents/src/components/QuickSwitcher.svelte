@@ -31,12 +31,14 @@
     targets,
     currentKey,
     hasOutliner = false,
+    hasCanvas = false,
     onSelectTarget,
     onSelectAction,
   }: {
     targets: readonly SwitchTarget[];
     currentKey: string | null;
     hasOutliner?: boolean | undefined;
+    hasCanvas?: boolean | undefined;
     onSelectTarget: (target: SwitchTarget) => void;
     onSelectAction: (action: QuickActionId) => void;
   } = $props();
@@ -49,42 +51,31 @@
   let inputEl: HTMLInputElement | undefined = $state();
   let listEl: HTMLElement | undefined = $state();
 
+  const makeAction = (actionId: QuickActionId, titleId: string, shortcut: string, keywords: string): QuickAction => ({
+    kind: "action",
+    key: `action:${actionId}`,
+    actionId,
+    title: plain(copy(titleId)),
+    shortcut,
+    keywords,
+  });
+
   const actions = $derived<readonly QuickAction[]>([
-    {
-      kind: "action",
-      key: "action:newThread",
-      actionId: "newThread",
-      title: plain(copy("agents.switcher.action_new_thread")),
-      shortcut: "gn",
-      keywords: "new start thread agent compose",
-    },
-    {
-      kind: "action",
-      key: "action:goIssues",
-      actionId: "goIssues",
-      title: plain(copy("agents.switcher.action_issues")),
-      shortcut: "gi",
-      keywords: "issues backlog ready list",
-    },
-    {
-      kind: "action",
-      key: "action:goVerify",
-      actionId: "goVerify",
-      title: plain(copy("agents.switcher.action_verify")),
-      shortcut: "gv",
-      keywords: "verify review queue approve",
-    },
+    makeAction("newThread", "agents.switcher.action_new_thread", "gn", "new start thread agent compose"),
+    makeAction("goIssues", "agents.switcher.action_issues", "gi", "issues backlog ready list"),
+    makeAction("goVerify", "agents.switcher.action_verify", "gv", "verify review queue approve"),
     ...(hasOutliner
       ? [
-          {
-            kind: "action" as const,
-            key: "action:goOutliner",
-            actionId: "goOutliner" as const,
-            title: plain(copy("agents.switcher.action_outliner")),
-            shortcut: "go",
-            keywords: "outliner notes threads glance today sidebar",
-          },
+          makeAction(
+            "goOutliner",
+            "agents.switcher.action_outliner",
+            "go",
+            "outliner notes threads glance today sidebar",
+          ),
         ]
+      : []),
+    ...(hasCanvas
+      ? [makeAction("goCanvas", "agents.switcher.action_canvas", "gc", "canvas board whiteboard draw sketch")]
       : []),
   ]);
 

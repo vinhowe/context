@@ -390,6 +390,9 @@ importers:
       '@context/agents':
         specifier: workspace:*
         version: link:../../packages/agents
+      '@context/canvas-web':
+        specifier: workspace:*
+        version: link:../canvas-web
       '@context/dev-review':
         specifier: workspace:*
         version: link:../../packages/dev-review

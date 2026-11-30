@@ -1,12 +1,15 @@
 <script lang="ts">
-  // Dedicated Agents window (#agents, main/agents-window.ts): mounts @context/agents on the
-  // same Electron process and LiveStore as the Sidebar strip, with local t3@0.1.13 + neutron SSH.
+  // Dedicated Context window (#agents, main/agents-window.ts): mounts @context/agents on the
+  // same Electron process and LiveStore as the Sidebar strip, with local t3@0.1.13 + neutron SSH,
+  // embedded Outliner, and embedded native Canvas tab.
   import { onMount } from "svelte";
   import { DevOverlay, setCopyStore } from "@context/dev-review";
   import { AgentsView, type AgentDraftSeed, type AgentIssuesTarget, type AgentThreadRef } from "@context/agents";
+  import type { CanvasHostConfig } from "@context/canvas-web/host";
   import type { BuildInfo } from "$shared/ipc";
   import type { Id } from "$shared/model";
   import { copyStore } from "./copy";
+  import EmbeddedCanvas from "./EmbeddedCanvas.svelte";
   import EmbeddedOutliner from "./EmbeddedOutliner.svelte";
   import { createSidebarReviewTransport } from "./review";
   import UpdateBubble from "./UpdateBubble.svelte";
@@ -14,7 +17,7 @@
   const reviewTransport = createSidebarReviewTransport();
   setCopyStore(copyStore);
 
-  document.title = "Agents";
+  document.title = "Context";
   if (navigator.userAgent.includes("Mac")) {
     document.documentElement.dataset.titlebar = "mac";
   }
@@ -23,14 +26,29 @@
   let targetIssues = $state<AgentIssuesTarget | null>(null);
   let targetOutlinerSeq = $state<number | null>(null);
   let targetOutlinerThread = $state<{ id: Id; seq: number } | null>(null);
+  let targetCanvasSeq = $state<number | null>(null);
+  let targetCanvasBoardId = $state<string | undefined>(undefined);
   let draftFor = $state<{ readonly entryId: Id; readonly title: string; readonly text: string } | null>(null);
   let issuesUrl = $state("");
+  let canvasServer = $state<string | null>(null);
+  let storeReady = $state(false);
   let buildInfo = $state<BuildInfo | null>(null);
   let outlinerNavSeq = 0;
+  let canvasNavSeq = 0;
 
   const initialDraft = $derived<AgentDraftSeed | null>(
     draftFor ? { text: draftFor.text, entryTitle: draftFor.title } : null,
   );
+
+  const canvasHostConfig = $derived<CanvasHostConfig>({
+    apiBaseUrl: "/canvas-proxy",
+    ...(canvasServer ? { wsBaseUrl: canvasServer.replace(/^http/i, "ws") } : {}),
+    fontsBaseUrl: "/assets/fonts",
+    fallbackFontsBaseUrl: "/assets/fallback-fonts",
+    syncUrl: false,
+    ...(targetCanvasBoardId ? { initialBoardId: targetCanvasBoardId } : {}),
+    embedded: true,
+  });
 
   function httpBaseFromHub(hub: string | null): string {
     if (!hub) return "http://127.0.0.1:9330";
@@ -57,6 +75,8 @@
   onMount(() => {
     void window.sidebar.storeOptions().then((opts) => {
       issuesUrl = httpBaseFromHub(opts.hub);
+      canvasServer = opts.canvasServer ?? null;
+      storeReady = true;
     });
     void window.sidebar.buildInfo().then((info) => {
       buildInfo = info;
@@ -73,16 +93,19 @@
         draftFor = null;
         targetIssues = null;
         targetOutlinerSeq = null;
+        targetCanvasSeq = null;
         targetThread = { environmentId: target.environmentId, threadId: target.threadId };
       } else if (target.kind === "draft") {
         targetThread = null;
         targetIssues = null;
         targetOutlinerSeq = null;
+        targetCanvasSeq = null;
         draftFor = { entryId: target.entryId, title: target.title, text: target.text };
       } else if (target.kind === "issues") {
         targetThread = null;
         draftFor = null;
         targetOutlinerSeq = null;
+        targetCanvasSeq = null;
         targetIssues = {
           ...(target.tab ? { tab: target.tab } : {}),
           ...(target.issueId ? { issueId: target.issueId } : {}),
@@ -91,9 +114,17 @@
         targetThread = null;
         draftFor = null;
         targetIssues = null;
+        targetCanvasSeq = null;
         const seq = ++outlinerNavSeq;
         targetOutlinerSeq = seq;
         if (target.threadId) targetOutlinerThread = { id: target.threadId, seq };
+      } else if (target.kind === "canvas") {
+        targetThread = null;
+        draftFor = null;
+        targetIssues = null;
+        targetOutlinerSeq = null;
+        if (target.boardId) targetCanvasBoardId = target.boardId;
+        targetCanvasSeq = ++canvasNavSeq;
       }
     });
     window.sidebar.agentsReady();
@@ -111,6 +142,7 @@
     {initialDraft}
     initialIssues={targetIssues}
     initialOutliner={targetOutlinerSeq}
+    initialCanvas={targetCanvasSeq}
     onCaptureScreenshot={() => window.sidebar.reviewCapture()}
     onThreadCreated={handleThreadCreated}
     onRestartToUpdate={() => window.sidebar.restartToUpdate()}
@@ -119,6 +151,11 @@
   >
     {#snippet outliner({ active })}
       <EmbeddedOutliner {active} targetThread={targetOutlinerThread} />
+    {/snippet}
+    {#snippet canvas({ active })}
+      {#if storeReady}
+        <EmbeddedCanvas {active} hostConfig={canvasHostConfig} />
+      {/if}
     {/snippet}
   </AgentsView>
   <UpdateBubble bottom={98} right={16} />

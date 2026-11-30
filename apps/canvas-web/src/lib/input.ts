@@ -49,6 +49,7 @@ interface InputCallbacks {
   onResetModifiers: () => void;
   onHover: (x: number, y: number, mods: number) => void;
   onHoverEnd: () => void;
+  isActive?: (() => boolean) | undefined;
   onScheduleFrame?: (() => void) | undefined;
 }
 
@@ -319,18 +320,21 @@ export class CanvasInputController {
     }
   }
 
+  private isKeyBlocked(): boolean {
+    if (this.cb.isActive && !this.cb.isActive()) return true;
+    return typeof document !== "undefined" && document.querySelector("[data-modal-dialog], [data-dev-shield]") !== null;
+  }
+
   private handleKeyDown(e: KeyboardEvent): void {
-    if (e.defaultPrevented) return;
+    if (this.isKeyBlocked() || e.defaultPrevented) return;
     const mods = encodeKeyMods(e);
     if (shouldIgnoreKeyDown(e, mods)) return;
     if (!e.repeat) this.refreshHoverForModifier(e);
-    if (this.cb.onKeyDown({ key: e.key, code: e.code, mods, nowMs: e.timeStamp })) {
-      e.preventDefault();
-    }
+    if (this.cb.onKeyDown({ key: e.key, code: e.code, mods, nowMs: e.timeStamp })) e.preventDefault();
   }
 
   private handleKeyUp(e: KeyboardEvent): void {
-    if (isTypingTarget(e.target)) return;
+    if (this.isKeyBlocked() || isTypingTarget(e.target)) return;
     this.refreshHoverForModifier(e);
     this.cb.onKeyUp(e.code, e.timeStamp);
   }

@@ -227,4 +227,18 @@ describe("Nav picker", () => {
     expect(opened).toBe(1);
     expect(nav.message).toBeNull();
   });
+
+  it("dispatches registered goCanvas global action", () => {
+    const nav = new Nav();
+    let opened = 0;
+    const stop = nav.registerGlobal("goCanvas", () => {
+      opened++;
+    });
+    nav.run("goCanvas", 1);
+    expect(opened).toBe(1);
+    stop();
+    nav.run("goCanvas", 1);
+    expect(opened).toBe(1);
+    expect(nav.message).toBeNull();
+  });
 });

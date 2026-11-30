@@ -25,7 +25,7 @@
   aria-live="polite"
   aria-atomic="true"
   data-vim-mode={mode}
-  class="pointer-events-none select-none md:fixed md:bottom-[max(1.25rem,env(safe-area-inset-bottom))] md:left-[max(1rem,env(safe-area-inset-left))] md:z-20 [@media(max-height:520px)]:md:bottom-[max(0.625rem,env(safe-area-inset-bottom))]"
+  class="pointer-events-none select-none md:absolute md:bottom-[max(1.25rem,env(safe-area-inset-bottom))] md:left-[max(1rem,env(safe-area-inset-left))] md:z-20 [@media(max-height:520px)]:md:bottom-[max(0.625rem,env(safe-area-inset-bottom))]"
 >
   <FloatingBar class="pointer-events-none">
     <span

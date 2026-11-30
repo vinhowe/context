@@ -15,11 +15,44 @@ export function pageUrl(): string {
   return process.env.ELECTRON_RENDERER_URL ?? "app://sidebar/index.html";
 }
 
-/** app://sidebar/<path>: the renderer's build in `here`'s ../renderer, and nothing outside it. */
-export function servePages(here: string): void {
+const CANVAS_PROXY_PREFIX = "/canvas-proxy";
+
+/** Map `/canvas-proxy/api/...` or `/canvas-proxy/health` to the upstream Canvas server URL. */
+export function canvasProxyTarget(pathname: string, search: string, canvasServer: string): string | null {
+  if (!pathname.startsWith(`${CANVAS_PROXY_PREFIX}/`)) return null;
+  const proxiedPath = pathname.slice(CANVAS_PROXY_PREFIX.length);
+  if (proxiedPath !== "/health" && !proxiedPath.startsWith("/api/")) return null;
+  const base = canvasServer.trim().replace(/\/+$/, "");
+  if (!base) return null;
+  return `${base}${proxiedPath}${search}`;
+}
+
+async function proxyCanvasRequest(req: Request, target: string): Promise<Response> {
+  const headers = new Headers(req.headers);
+  headers.delete("host");
+  headers.delete("origin");
+  headers.delete("referer");
+  const hasBody = req.method !== "GET" && req.method !== "HEAD";
+  const body = hasBody ? Buffer.from(await req.arrayBuffer()) : undefined;
+  return net.fetch(target, {
+    method: req.method,
+    headers,
+    ...(body !== undefined ? { body } : {}),
+  });
+}
+
+/** app://sidebar/<path>: the renderer's build in `here`'s ../renderer, plus `/canvas-proxy/*` forwarding. */
+export function servePages(here: string, canvasServer = ""): void {
   const root = resolve(here, "../renderer");
   protocol.handle("app", (req) => {
-    const file = resolve(join(root, decodeURIComponent(new URL(req.url).pathname)));
+    const url = new URL(req.url);
+    if (url.pathname.startsWith(`${CANVAS_PROXY_PREFIX}/`)) {
+      if (!canvasServer.trim()) return new Response("Canvas server not configured", { status: 503 });
+      const target = canvasProxyTarget(url.pathname, url.search, canvasServer);
+      if (!target) return new Response("not here", { status: 404 });
+      return proxyCanvasRequest(req, target);
+    }
+    const file = resolve(join(root, decodeURIComponent(url.pathname)));
     if (relative(root, file).startsWith("..")) return new Response("not here", { status: 404 });
     return net.fetch(pathToFileURL(file).toString());
   });

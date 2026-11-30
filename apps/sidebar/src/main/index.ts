@@ -46,6 +46,8 @@ const AGENTS_WARM_DELAY_MS = 1500;
 // Own name ⇒ own userData dir and single-instance lock, independent of the overlay.
 startReached("modules");
 app.setName("note-sidebar");
+// Enable HTML-in-Canvas (CanvasDrawElement) on Electron 45 (on by default in Electron 46).
+app.commandLine.appendSwitch("enable-blink-features", "CanvasDrawElement");
 initDiagnostics();
 
 protocol.registerSchemesAsPrivileged([
@@ -206,7 +208,7 @@ function start(): void {
     return bytes ? new Response(new Uint8Array(bytes)) : new Response("no such picture", { status: 404 });
   });
 
-  servePages(here);
+  servePages(here, place.canvasServer);
   let cycle: Cycle | null = null;
   const sidebar = new SidebarWindow({
     prefs: new PrefsStore(app.getPath("userData")),

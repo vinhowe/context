@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { StoreOptions } from "$shared/ipc";
 
 const HUB = "ws://neutron:9330/sync";
+const CANVAS_SERVER = "https://canvas-dev.example.test";
 
 export interface Place {
   /** A test's data dir (SIDEBAR_DATA). */
@@ -15,12 +16,28 @@ export interface Place {
   usage: string;
   /** "" for none. */
   hub: string;
+  /** Canvas HTTP origin ("" for none). */
+  canvasServer: string;
 }
 
 export function placeOf(dirs: { userData: string; logs: string }, env = process.env): Place {
   const test = env.SIDEBAR_DATA;
-  if (test) return { test: true, data: test, usage: join(test, "usage"), hub: env.SIDEBAR_HUB ?? "" };
-  return { test: false, data: dirs.userData, usage: join(dirs.logs, "usage"), hub: env.SIDEBAR_HUB ?? HUB };
+  if (test) {
+    return {
+      test: true,
+      data: test,
+      usage: join(test, "usage"),
+      hub: env.SIDEBAR_HUB ?? "",
+      canvasServer: env.CANVAS_SERVER_URL ?? "",
+    };
+  }
+  return {
+    test: false,
+    data: dirs.userData,
+    usage: join(dirs.logs, "usage"),
+    hub: env.SIDEBAR_HUB ?? HUB,
+    canvasServer: env.CANVAS_SERVER_URL ?? CANVAS_SERVER,
+  };
 }
 
 /** This device's name: the store's client, and what its facts say they came from. */
@@ -29,5 +46,11 @@ export const deviceName = (): string => hostname().replace(/\.local$/, "");
 /** Where the renderer's store keeps the log, and the hub it syncs with (docs/livestore.md). The
  *  real store is named "prod" (from when there were two hubs): the page's storage is under it. */
 export function storeOptions(device: string, place: Place): StoreOptions {
-  return { device, store: place.test ? "test" : "prod", hub: place.hub || null, storage: "opfs" };
+  return {
+    device,
+    store: place.test ? "test" : "prod",
+    hub: place.hub || null,
+    canvasServer: place.canvasServer || null,
+    storage: "opfs",
+  };
 }

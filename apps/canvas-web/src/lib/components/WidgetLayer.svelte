@@ -16,7 +16,7 @@
   const p: Props = $props();
 </script>
 
-<div class="pointer-events-none fixed inset-0 overflow-hidden" style:z-index={CANVAS_Z.widgets}>
+<div class="pointer-events-none absolute inset-0 overflow-hidden" style:z-index={CANVAS_Z.widgets}>
   {#each p.widgets as widget (widget.node_id)}
     {@const isActive = !p.readOnly && p.activeWidget?.node_id === widget.node_id && widget.is_interacting}
     {#if isActive}

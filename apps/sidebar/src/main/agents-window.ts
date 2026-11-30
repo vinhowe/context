@@ -22,7 +22,14 @@ const surfaceColor = () => (nativeTheme.shouldUseDarkColors ? "#171717" : "#fafa
 function isAgentsOpenTarget(value: unknown): value is AgentsOpenTarget {
   if (typeof value !== "object" || value === null || !("kind" in value)) return false;
   const kind = value.kind;
-  return kind === "focus" || kind === "outliner" || kind === "thread" || kind === "draft" || kind === "issues";
+  return (
+    kind === "focus" ||
+    kind === "outliner" ||
+    kind === "canvas" ||
+    kind === "thread" ||
+    kind === "draft" ||
+    kind === "issues"
+  );
 }
 
 export class AgentsWindow {
@@ -165,7 +172,7 @@ export class AgentsWindow {
       ...(this.bounds ?? { width: WIDTH, height: HEIGHT }),
       minWidth: 680,
       minHeight: 420,
-      title: "Agents",
+      title: "Context",
       backgroundColor: surfaceColor(),
       show: false,
       acceptFirstMouse: true,

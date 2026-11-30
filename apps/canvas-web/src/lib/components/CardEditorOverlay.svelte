@@ -156,7 +156,7 @@
   bind:this={hostEl}
   data-card-editor={session.node_id}
   data-card-chrome={session.style.chrome}
-  class="fixed top-0 left-0 {isLoose
+  class="absolute top-0 left-0 {isLoose
     ? 'ring-1 ring-inset ring-foreground/30 bg-transparent'
     : 'outline-1 -outline-offset-1 outline-foreground/35 bg-surface shadow-lg ring-2 ring-foreground/10'}"
   style={boxStyle}

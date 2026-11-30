@@ -52,7 +52,7 @@
 </script>
 
 {#if editingConnector}
-  <div class="pointer-events-none fixed inset-0 overflow-hidden" style:z-index={CANVAS_Z.connectorLabels}>
+  <div class="pointer-events-none absolute inset-0 overflow-hidden" style:z-index={CANVAS_Z.connectorLabels}>
     {#key editingConnector.node_id}
       {@const z = editingConnector.zoom}
       <div

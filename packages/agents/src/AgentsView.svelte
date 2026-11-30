@@ -11,6 +11,7 @@
   import { nav } from "./keys/nav.svelte";
   import { useCopyStore } from "./lib/copy";
   import { seedDefaultSshPeers } from "./lib/defaultPeers";
+  import { applyInitialTarget } from "./lib/initialTarget";
   import { formatIssueDraft, issuesStore, type Issue, type IssueThreadRef } from "./lib/issues.svelte";
   import { mainRegionForView } from "./lib/layout";
   import { layout, observeLayoutSizes, startLayoutKeys } from "./lib/layout.svelte";
@@ -43,7 +44,9 @@
     initialDraft = null,
     initialIssues = null,
     initialOutliner = null,
+    initialCanvas = null,
     outliner,
+    canvas,
     onCaptureScreenshot,
     onThreadCreated,
     onRestartToUpdate,
@@ -63,6 +66,9 @@
   const hasOutliner = $derived(outliner !== undefined);
   const outlinerActive = $derived(hasOutliner && route.current.view === "outliner");
   let outlinerMounted = $state(false);
+  const hasCanvas = $derived(canvas !== undefined);
+  const canvasActive = $derived(hasCanvas && route.current.view === "canvas");
+  let canvasMounted = $state(false);
   const currentSwitchKey = $derived(routeSwitchKey(route.current, id));
   const switchTargets = $derived.by<SwitchTarget[]>(() => {
     const shells = new Map(knownMachines.map((machine) => [machine.id, shellView(machine.id)]));
@@ -121,41 +127,26 @@
   });
 
   $effect(() => {
-    const issues = initialIssues;
-    const thread = initialThread;
-    const draft = initialDraft;
-    const openOutliner = initialOutliner;
-    untrack(() => {
-      if (issues) {
-        spawningIssue = null;
-        draftSeed = null;
-        const defaultTab = issues.tab ?? (issuesStore.verify.length > 0 ? "verify" : "ready");
-        route.openIssues(defaultTab, issues.issueId);
-        nav.focus("issues");
-        nav.leaveEditor();
-      } else if (thread) {
-        spawningIssue = null;
-        draftSeed = null;
-        route.openThread(thread.environmentId, thread.threadId);
-        nav.leaveEditor();
-      } else if (draft) {
-        spawningIssue = null;
-        draftSeed = draft;
-        route.openNew();
-        nav.focus("form");
-        nav.leaveEditor();
-      } else if (openOutliner && outliner) {
-        spawningIssue = null;
-        draftSeed = null;
-        layout.closeDrawer();
-        route.openOutliner();
-      }
-    });
+    const target = {
+      issues: initialIssues,
+      thread: initialThread,
+      draft: initialDraft,
+      openOutliner: initialOutliner,
+      openCanvas: initialCanvas,
+      hasOutliner: outliner !== undefined,
+      hasCanvas: canvas !== undefined,
+      clearSpawning: () => (spawningIssue = null),
+      setDraftSeed: (seed: AgentDraftSeed | null) => (draftSeed = seed),
+    };
+    untrack(() => applyInitialTarget(target));
   });
 
   $effect(() => {
     if (outlinerActive) outlinerMounted = true;
-    else if (document.activeElement?.closest("[data-embedded-surface]")) nav.leaveEditor();
+    if (canvasActive) canvasMounted = true;
+    if (!outlinerActive && !canvasActive && document.activeElement?.closest("[data-embedded-surface]")) {
+      nav.leaveEditor();
+    }
   });
 
   function handleSpawnIssue(issue: Issue): void {
@@ -265,6 +256,14 @@
         })
       : undefined,
   );
+  $effect(() =>
+    canvas
+      ? nav.registerGlobal("goCanvas", () => {
+          layout.closeDrawer();
+          route.openCanvas();
+        })
+      : undefined,
+  );
   $effect(() => (onExit ? nav.registerGlobal("exit", () => onExit()) : undefined));
 </script>
 
@@ -281,13 +280,16 @@
   data-sidebar-collapsed={layout.sidebarDocked ? undefined : ""}
   bind:this={root}
 >
-  <Sidebar localId={id} {hasOutliner} {onExit} />
+  <Sidebar localId={id} {hasOutliner} {hasCanvas} {onExit} />
   <main class="@container flex min-h-0 min-w-0 flex-col" bind:this={mainEl}>
     <AgentsMain
       {id}
       {outliner}
       {outlinerMounted}
       {outlinerActive}
+      {canvas}
+      {canvasMounted}
+      {canvasActive}
       {threadMachine}
       {threadMachineKnown}
       {gaveUp}
@@ -299,12 +301,13 @@
       {onRestartToUpdate}
     />
   </main>
-  {#if !outlinerActive}<StatusLine />{/if}
+  {#if !outlinerActive && !canvasActive}<StatusLine />{/if}
 </div>
 <AgentsOverlays
   targets={switchTargets}
   currentKey={currentSwitchKey}
   {hasOutliner}
+  {hasCanvas}
   onSelectTarget={handleSwitchTarget}
   onSelectAction={handleQuickAction}
 />

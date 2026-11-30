@@ -21,6 +21,7 @@ export type GlobalAction =
   | "goRequests"
   | "goIssues"
   | "goOutliner"
+  | "goCanvas"
   | "goVerify"
   | "insert"
   | "newThread"
@@ -171,8 +172,19 @@ export const EMBEDDED_BINDINGS: readonly Binding[] = [...bind("go", "exit", "glo
 /** Extra global bindings active when the host provides an embedded Outliner view (`outliner` snippet). */
 export const OUTLINER_BINDINGS: readonly Binding[] = [...bind("go", "goOutliner", "global")];
 
-export function bindingsFor(region: Region, includeExit = false, includeOutliner = false): readonly Binding[] {
-  const extra = includeExit ? EMBEDDED_BINDINGS : includeOutliner ? OUTLINER_BINDINGS : [];
+/** Extra global bindings active when the host provides an embedded Canvas view (`canvas` snippet). */
+export const CANVAS_BINDINGS: readonly Binding[] = [...bind("gc", "goCanvas", "global")];
+
+export function bindingsFor(
+  region: Region,
+  includeExit = false,
+  includeOutliner = false,
+  includeCanvas = false,
+): readonly Binding[] {
+  const extra: Binding[] = [];
+  if (includeExit) extra.push(...EMBEDDED_BINDINGS);
+  else if (includeOutliner) extra.push(...OUTLINER_BINDINGS);
+  if (includeCanvas) extra.push(...CANVAS_BINDINGS);
   const all = extra.length > 0 ? [...BINDINGS, ...extra] : BINDINGS;
   return all.filter((binding) => binding.scope === "global" || binding.scope.includes(region));
 }

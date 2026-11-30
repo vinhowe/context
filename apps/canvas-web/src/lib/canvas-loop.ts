@@ -1,5 +1,7 @@
 interface LoopHooks {
   signal: AbortSignal;
+  targetEl?: Element | undefined;
+  isActive?: (() => boolean) | undefined;
   input: {
     flushFrame: (nowMs: number) => boolean;
     hasPendingFrame: () => boolean;
@@ -15,10 +17,11 @@ export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop
   let rafId = 0;
   let started = false;
   let lastTickMs = 0;
-  const canArm = (): boolean => started && !hooks.signal.aborted && rafId === 0;
+  const active = (): boolean => (hooks.isActive ? hooks.isActive() : true);
+  const canArm = (): boolean => started && !hooks.signal.aborted && rafId === 0 && active();
   const tick = (nowMs: number): void => {
     rafId = 0;
-    if (!started || hooks.signal.aborted) return;
+    if (!started || hooks.signal.aborted || !active()) return;
     const dtSecs = lastTickMs > 0 ? Math.min(Math.max((nowMs - lastTickMs) / 1000, 0), 0.1) : 0;
     lastTickMs = nowMs;
     if (hooks.input.flushFrame(nowMs)) hooks.onDirty();
@@ -34,6 +37,9 @@ export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop
     hooks.onDirty();
     schedule();
   };
+  const resizeObserver =
+    hooks.targetEl && typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => wake()) : null;
+  if (resizeObserver && hooks.targetEl) resizeObserver.observe(hooks.targetEl);
   mediaDark.addEventListener("change", wake);
   window.addEventListener("resize", wake);
   visualViewport?.addEventListener("resize", wake);
@@ -46,6 +52,7 @@ export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop
       started = false;
       if (rafId !== 0) cancelAnimationFrame(rafId);
       rafId = 0;
+      resizeObserver?.disconnect();
       mediaDark.removeEventListener("change", wake);
       window.removeEventListener("resize", wake);
       visualViewport?.removeEventListener("resize", wake);

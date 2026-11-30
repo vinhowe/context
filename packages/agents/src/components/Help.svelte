@@ -1,6 +1,14 @@
 <script lang="ts">
   import { Kbd } from "../lib/components/ui/kbd";
-  import { BINDINGS, EMBEDDED_BINDINGS, OUTLINER_BINDINGS, helpFor, regionLabel, type Binding } from "../keys/keymap";
+  import {
+    BINDINGS,
+    CANVAS_BINDINGS,
+    EMBEDDED_BINDINGS,
+    OUTLINER_BINDINGS,
+    helpFor,
+    regionLabel,
+    type Binding,
+  } from "../keys/keymap";
   import { nav } from "../keys/nav.svelte";
   import { copy, plain, type CopyRef } from "../lib/copy";
   import Text from "./Text.svelte";
@@ -18,11 +26,11 @@
   };
 
   /** The keymap grouped for reading: one row per action, its keys side by side. */
-  const allBindings = nav.hasGlobal("exit")
-    ? [...BINDINGS, ...EMBEDDED_BINDINGS]
-    : nav.hasGlobal("goOutliner")
-      ? [...BINDINGS, ...OUTLINER_BINDINGS]
-      : BINDINGS;
+  const allBindings: readonly Binding[] = [
+    ...BINDINGS,
+    ...(nav.hasGlobal("exit") ? EMBEDDED_BINDINGS : nav.hasGlobal("goOutliner") ? OUTLINER_BINDINGS : []),
+    ...(nav.hasGlobal("goCanvas") ? CANVAS_BINDINGS : []),
+  ];
   const groups: { readonly name: CopyRef; readonly rows: Row[] }[] = [];
   for (const binding of allBindings) {
     const name = groupOf(binding);

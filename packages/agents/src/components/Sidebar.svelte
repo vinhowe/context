@@ -30,10 +30,12 @@
   const {
     localId,
     hasOutliner = false,
+    hasCanvas = false,
     onExit,
   }: {
     localId: EnvironmentId | null;
     hasOutliner?: boolean | undefined;
+    hasCanvas?: boolean | undefined;
     onExit?: (() => void) | undefined;
   } = $props();
 
@@ -215,7 +217,7 @@
     }}
   >
     <SidebarHeader {onExit} />
-    <SidebarNavActions {hasOutliner} />
+    <SidebarNavActions {hasOutliner} {hasCanvas} />
     <div class="min-h-0 flex-1 overflow-y-auto pb-3" bind:this={list}>
       {#each sections as section (section.machine.id)}
         <div data-machine={section.machine.id}>

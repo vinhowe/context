@@ -28,7 +28,7 @@
 </script>
 
 <div
-  class="pointer-events-none fixed inset-x-0 flex justify-center px-4"
+  class="pointer-events-none absolute inset-x-0 flex justify-center px-4"
   style:bottom={bottomStyle}
   style:z-index={CANVAS_Z.toast}
   aria-live="polite"

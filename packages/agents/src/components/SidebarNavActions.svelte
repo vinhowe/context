@@ -1,6 +1,7 @@
 <script lang="ts">
   import ListChecks from "@lucide/svelte/icons/list-checks";
   import ListTree from "@lucide/svelte/icons/list-tree";
+  import PenTool from "@lucide/svelte/icons/pen-tool";
   import Plus from "@lucide/svelte/icons/plus";
 
   import { nav } from "../keys/nav.svelte";
@@ -11,7 +12,13 @@
   import { route } from "../lib/route.svelte";
   import Text from "./Text.svelte";
 
-  const { hasOutliner = false }: { hasOutliner?: boolean | undefined } = $props();
+  const {
+    hasOutliner = false,
+    hasCanvas = false,
+  }: {
+    hasOutliner?: boolean | undefined;
+    hasCanvas?: boolean | undefined;
+  } = $props();
 </script>
 
 <div class="flex flex-col gap-1.5 p-2">
@@ -65,6 +72,23 @@
         <span><Text text={copy("agents.region.outliner")} /></span>
       </span>
       <Kbd>go</Kbd>
+    </Button>
+  {/if}
+  {#if hasCanvas}
+    <Button
+      variant={route.current.view === "canvas" ? "secondary" : "ghost"}
+      size="sm"
+      class="w-full justify-between"
+      tabindex={-1}
+      aria-current={route.current.view === "canvas" ? "page" : undefined}
+      data-action="go-canvas"
+      onclick={() => nav.run("goCanvas", 1)}
+    >
+      <span class="flex items-center gap-1.5">
+        <PenTool />
+        <span><Text text={copy("agents.region.canvas")} /></span>
+      </span>
+      <Kbd>gc</Kbd>
     </Button>
   {/if}
 </div>

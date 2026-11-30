@@ -10,14 +10,17 @@
 
   const { menu, onRun, onClose }: Props = $props();
 
+  let backdropEl: HTMLDivElement | undefined = $state();
   const MENU_W = 216;
 
   function clampedPos(m: CanvasContextMenuState): { left: number; top: number } {
-    const maxW = Math.min(MENU_W, Math.max(120, window.innerWidth - 16));
-    const maxH = Math.max(120, window.innerHeight - 16);
+    const hostW = backdropEl && backdropEl.clientWidth > 0 ? backdropEl.clientWidth : window.innerWidth;
+    const hostH = backdropEl && backdropEl.clientHeight > 0 ? backdropEl.clientHeight : window.innerHeight;
+    const maxW = Math.min(MENU_W, Math.max(120, hostW - 16));
+    const maxH = Math.max(120, hostH - 16);
     const estH = Math.min(m.actions.length * 32 + 12, maxH);
-    const maxL = Math.max(8, window.innerWidth - maxW - 8);
-    const maxT = Math.max(8, window.innerHeight - estH - 8);
+    const maxL = Math.max(8, hostW - maxW - 8);
+    const maxT = Math.max(8, hostH - estH - 8);
     return {
       left: Math.min(Math.max(8, m.x), maxL),
       top: Math.min(Math.max(8, m.y), maxT),
@@ -38,7 +41,8 @@
   {@const pos = clampedPos(menu)}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
-    class="fixed inset-0 z-30"
+    bind:this={backdropEl}
+    class="absolute inset-0 z-30"
     onpointerdown={onClose}
     oncontextmenu={(e) => {
       e.preventDefault();
@@ -49,7 +53,7 @@
       data-canvas-context-menu
       role="menu"
       tabindex="-1"
-      class="fixed max-h-[calc(100dvh-16px)] w-[216px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-border bg-surface/95 p-1 shadow-lg backdrop-blur-md"
+      class="absolute max-h-[calc(100%-16px)] w-[216px] max-w-[calc(100%-16px)] overflow-y-auto rounded-xl border border-border bg-surface/95 p-1 shadow-lg backdrop-blur-md"
       style:left="{pos.left}px"
       style:top="{pos.top}px"
       onpointerdown={(e) => e.stopPropagation()}

@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@context/agents": "workspace:*",
+    "@context/canvas-web": "workspace:*",
     "@context/dev-review": "workspace:*",
     "@context/editor": "workspace:*",
     "@context/issues": "workspace:*",

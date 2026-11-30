@@ -6,6 +6,7 @@
 @import "katex/dist/katex.min.css";
 @source "../../../../../packages/dev-review/src";
 @source "../../../../../packages/agents/src";
+@source "../../../../canvas-web/src";
 
 @layer base {
   * {
@@ -206,4 +207,13 @@ body {
 }
 .scroll-quiet:hover::-webkit-scrollbar-thumb {
   background: var(--color-border);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

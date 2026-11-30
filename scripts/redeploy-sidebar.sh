@@ -17,6 +17,11 @@ BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 rsync -az --delete --exclude node_modules --exclude out --exclude out.next --exclude out.staging --exclude out.prev --exclude native/build \
   "$ROOT/apps/sidebar/" "$REMOTE":dev/note-agent/apps/sidebar/
+rsync -az --delete --exclude node_modules --exclude build --exclude .svelte-kit --exclude test-results --exclude .playwright-cli \
+  "$ROOT/apps/canvas-web/" "$REMOTE":dev/note-agent/apps/canvas-web/
+( cd "$ROOT" && rsync -azR --delete \
+  crates/canvas-wasm/pkg assets/fonts assets/fallback-fonts \
+  "$REMOTE":dev/note-agent/ )
 rsync -az --delete --exclude node_modules --exclude dist \
   "$ROOT/packages/dev-review/" "$REMOTE":dev/note-agent/packages/dev-review/
 rsync -az --delete --exclude node_modules --exclude dist \

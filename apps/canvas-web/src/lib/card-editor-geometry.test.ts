@@ -70,14 +70,14 @@ void describe("CardEditorOverlay live pose tracking", () => {
     assert.ok(lens.includes("transform:translate3d(320px,170px,0) translate(-50%,-50%);"));
   });
 
-  void it("wires CardEditorOverlay.svelte to editorMountKey and editorBoxStyle with fixed top-0 left-0", () => {
+  void it("wires CardEditorOverlay.svelte to editorMountKey and editorBoxStyle with absolute top-0 left-0", () => {
     const filename = resolve(import.meta.dirname, "components", "CardEditorOverlay.svelte");
     const source = readFileSync(filename, "utf8");
     const compiled = compile(source, { filename, generate: "client", dev: false }).js.code;
 
     assert.ok(source.includes("editorMountKey(session)"));
     assert.ok(source.includes("editorBoxStyle(session)"));
-    assert.ok(source.includes("fixed top-0 left-0"));
+    assert.ok(source.includes("absolute top-0 left-0"));
     assert.ok(compiled.includes("editorMountKey("));
     assert.ok(compiled.includes("editorBoxStyle("));
 

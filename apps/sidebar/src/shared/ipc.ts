@@ -39,6 +39,8 @@ export interface StoreOptions {
   store: string;
   /** The hub's websocket ("ws://host:port/sync"); null: none, the log stays here. */
   hub: string | null;
+  /** The Canvas HTTP origin (e.g. "https://canvas-dev.example.test"); null: disabled. */
+  canvasServer?: string | null;
   /** Kept in the page's own storage (OPFS, shared by its windows), or in memory only (a test). */
   storage: "opfs" | "memory";
 }
@@ -235,10 +237,11 @@ export interface WriteTabs {
 /** Which tab to bring to the front: an entry's, one a step along, or one by place (-1: the last). */
 export type WriteTabTo = { entry: Id } | { step: 1 | -1 } | { index: number };
 
-/** What to open inside the dedicated Agents window (main/agents-window.ts). */
+/** What to open inside the dedicated Context window (main/agents-window.ts). */
 export type AgentsOpenTarget =
   | { kind: "focus" }
   | { kind: "outliner"; threadId?: Id }
+  | { kind: "canvas"; boardId?: string }
   | { kind: "thread"; environmentId: string; threadId: string }
   | { kind: "draft"; entryId: Id; title: string; text: string }
   | {

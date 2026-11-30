@@ -279,4 +279,18 @@ describe("AgentsWindow pre-warm and readiness lifecycle", () => {
     expect(win.restoreCount).toBe(1);
     expect(win.focusCount).toBe(2);
   });
+
+  it("titles the BrowserWindow Context and forwards canvas navigation targets", () => {
+    makeAgents();
+    ipcBus.emit("agents:open", {}, { kind: "canvas", boardId: "brd_demo" });
+    const win = FakeBrowserWindow.instances[0];
+    expect(win).toBeDefined();
+    if (!win) return;
+    expect(win.options.title).toBe("Context");
+
+    ipcBus.emit("agents:ready", { sender: win.webContents });
+    expect(win.webContents.sent).toEqual([
+      { channel: "agents:navigate", payload: { kind: "canvas", boardId: "brd_demo" } },
+    ]);
+  });
 });

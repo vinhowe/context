@@ -8,6 +8,7 @@
     "paths": {
       "$lib/*": ["./src/renderer/src/lib/*"],
       "$shared/*": ["./src/shared/*"],
+      "$canvas-wasm": ["../../crates/canvas-wasm/pkg/canvas_wasm.js"],
       "effect": ["./node_modules/effect/dist/index.d.ts"],
       "effect/*": ["./node_modules/effect/dist/*"]
     },

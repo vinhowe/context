@@ -1,16 +1,44 @@
 import type { BoardSummary } from "./boards-api.ts";
+import { getCanvasHostConfig } from "./host-config.ts";
 
-/** Read `?board=<id>` from query string, defaulting to `"home"`. */
+const LAST_BOARD_STORAGE_KEY = "canvas:last-board-id";
+
+function readStoredBoardId(): string | null {
+  try {
+    const val = window.localStorage.getItem(LAST_BOARD_STORAGE_KEY)?.trim() ?? "";
+    return val !== "" ? val : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredBoardId(boardId: string): void {
+  try {
+    window.localStorage.setItem(LAST_BOARD_STORAGE_KEY, boardId);
+  } catch {
+    // Ignore storage quota or private-mode restrictions.
+  }
+}
+
+/** Read `?board=<id>` from query string (or stored board ID when embedded), defaulting to `"home"`. */
 export function readBoardIdFromUrl(search?: string): string {
+  const host = getCanvasHostConfig();
+  if (!host.syncUrl && search === undefined) {
+    return readStoredBoardId() ?? host.initialBoardId;
+  }
   const raw = search ?? (typeof window !== "undefined" ? window.location.search : "");
   const val = new URLSearchParams(raw).get("board")?.trim();
-  if (!val) return "home";
+  if (!val) return host.initialBoardId;
   return val;
 }
 
-/** Update `?board=<id>` in browser history while preserving existing query parameters. */
+/** Update `?board=<id>` in browser history (or localStorage when `syncUrl` is false). */
 export function writeBoardIdToUrl(boardId: string, replace = false): void {
   if (typeof window === "undefined") return;
+  if (!getCanvasHostConfig().syncUrl) {
+    writeStoredBoardId(boardId);
+    return;
+  }
   const url = new URL(window.location.href);
   if (!replace && url.searchParams.get("board") === boardId) return;
   url.searchParams.set("board", boardId);
@@ -18,9 +46,9 @@ export function writeBoardIdToUrl(boardId: string, replace = false): void {
   else window.history.pushState(null, "", url);
 }
 
-/** Listen for browser `popstate` events and emit the target `?board=` id. */
+/** Listen for browser `popstate` events and emit the target `?board=` id (no-op when `syncUrl` is false). */
 export function listenPopState(onBoardChange: (boardId: string) => void): () => void {
-  if (typeof window === "undefined") return () => undefined;
+  if (typeof window === "undefined" || !getCanvasHostConfig().syncUrl) return () => undefined;
   const handler = (): void => onBoardChange(readBoardIdFromUrl(window.location.search));
   window.addEventListener("popstate", handler);
   return () => window.removeEventListener("popstate", handler);

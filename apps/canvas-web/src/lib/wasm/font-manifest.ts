@@ -1,3 +1,5 @@
+import { canvasFontUrl } from "../host-config.ts";
+
 /** Sorted manifest of all 34 bundled `.ttf` fonts (14 voice + 20 KaTeX math) under `/assets/fonts/`. */
 export const BUNDLED_FONT_FILES = [
   "Allo-Oblique.ttf",
@@ -65,7 +67,7 @@ export function fontKeyFromFilename(filename: string): string {
 
 async function fetchOneFont(file: string, fetchFn: typeof fetch): Promise<BundledFontAsset | null> {
   try {
-    const res = await fetchFn(`/assets/fonts/${encodeURIComponent(file)}`);
+    const res = await fetchFn(canvasFontUrl(file));
     if (!res.ok) return null;
     const buf = await res.arrayBuffer();
     if (buf.byteLength === 0) return null;

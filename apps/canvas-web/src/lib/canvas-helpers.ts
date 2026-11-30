@@ -32,6 +32,7 @@ export interface InputBindings {
   onOverlayChanged: () => void;
   onCommitUi: () => void;
   markDirty: () => void;
+  isActive?: (() => boolean) | undefined;
   onScheduleFrame?: (() => void) | undefined;
 }
 
@@ -115,6 +116,7 @@ export function buildInputController(el: HTMLCanvasElement, b: InputBindings): C
       b.getSync()?.sendPresence(0, 0, false);
       b.markDirty();
     },
+    isActive: b.isActive,
     onScheduleFrame: b.onScheduleFrame,
   });
 }
