@@ -281,6 +281,7 @@
     {toolMode}
     {toolPrefs}
     selectionOverlay={view.selectionOverlay}
+    remotePeers={view.remotePeers}
     isEditing={isEditingAny}
     editingTextStyle={view.editSession?.style ?? null}
     {contextMenu}

@@ -2855,3 +2855,33 @@ template = "WebGPU required"
 [entries."gpu.unsupported_body"]
 status = "draft"
 template = "This canvas requires a browser with WebGPU enabled (Chrome, Edge, Safari 26+, or Firefox)."
+
+# === Top-bar Presence ===
+
+[entries."presence.in_doc_heading"]
+status = "draft"
+template = "In this board"
+
+[entries."presence.kind_ipad"]
+status = "draft"
+template = "iPad"
+
+[entries."presence.kind_desktop"]
+status = "draft"
+template = "Desktop"
+
+[entries."presence.kind_agent"]
+status = "draft"
+template = "Agent"
+
+[entries."presence.kind_guest"]
+status = "draft"
+template = "Guest"
+
+[entries."presence.kind_web"]
+status = "draft"
+template = "Web"
+
+[entries."presence.more_peers"]
+status = "draft"
+template = "{count} more"

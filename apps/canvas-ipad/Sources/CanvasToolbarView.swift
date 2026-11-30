@@ -187,14 +187,6 @@ struct CanvasTopBarView: View {
             .foregroundStyle(.secondary)
             .lineLimit(1)
           }
-          if !bridge.remotePeers.isEmpty {
-            Text("+\(bridge.remotePeers.count)")
-              .font(.caption.weight(.medium).monospacedDigit())
-              .opticalCapTrim(textStyle: .caption1, weight: .medium)
-              .padding(.horizontal, 6)
-              .padding(.vertical, 2)
-              .background(Color.primary.opacity(0.08), in: Capsule())
-          }
         }
         .padding(.horizontal, isCompactSync ? 8 : 10)
         .frame(height: 36)
@@ -207,6 +199,11 @@ struct CanvasTopBarView: View {
       Spacer(minLength: 8)
 
       FloatingBar {
+        if !bridge.remotePeers.isEmpty {
+          PresenceAvatarsView(peers: bridge.remotePeers, compact: isNarrow)
+          Divider().frame(height: 18)
+        }
+
         Button {
           tooltipCoordinator?.dismiss()
           bridge.undo()

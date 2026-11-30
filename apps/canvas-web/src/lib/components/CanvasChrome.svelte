@@ -19,6 +19,7 @@
     ActionDescriptor,
     CanvasContextMenuState,
     CardStyle,
+    PeerCursor,
     SelectionOverlayView,
     SemanticNode,
     ToolPrefsSnapshot,
@@ -30,6 +31,7 @@
     toolMode: ToolMode;
     toolPrefs: ToolPrefsSnapshot;
     selectionOverlay: SelectionOverlayView;
+    remotePeers: PeerCursor[];
     isEditing: boolean;
     editingTextStyle: CardStyle | null;
     contextMenu: CanvasContextMenuState | null;
@@ -80,6 +82,7 @@
     canRedo={p.hud.canRedo}
     syncStatus={p.hud.syncStatus}
     syncPending={p.hud.syncPending}
+    remotePeers={p.remotePeers}
     isGuest={p.bootSession.isGuest}
     readOnly={p.bootSession.readOnly}
     currentBoardTitle={p.currentBoardTitle}

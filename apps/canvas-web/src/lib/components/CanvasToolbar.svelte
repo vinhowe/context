@@ -2,10 +2,12 @@
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { Download, Eye, Layers, Redo2, Search, Share2, Undo2 } from "@lucide/svelte";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
+  import PresenceAvatars from "#lib/components/PresenceAvatars.svelte";
   import Button from "#lib/components/ui/button/Button.svelte";
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import Separator from "#lib/components/ui/separator/Separator.svelte";
   import type { SyncStatus } from "#lib/sync";
+  import type { PeerCursor } from "#lib/wasm/bridge";
 
   interface Props {
     isApple: boolean;
@@ -14,6 +16,7 @@
     canRedo: boolean;
     syncStatus: SyncStatus;
     syncPending: number;
+    remotePeers: PeerCursor[];
     isGuest: boolean;
     readOnly: boolean;
     currentBoardTitle: string;
@@ -30,6 +33,7 @@
     canRedo,
     syncStatus,
     syncPending,
+    remotePeers,
     isGuest,
     readOnly,
     currentBoardTitle,
@@ -53,7 +57,7 @@
   );
 </script>
 
-<div class="flex items-center justify-between gap-2">
+<div class="flex flex-wrap items-center justify-between gap-2">
   <FloatingBar class="shrink-0">
     <span class="ui-trim inline-flex h-8 items-center gap-1.5 px-2.5 text-xs font-semibold md:h-7">
       <Copy id="app.title" />
@@ -92,7 +96,12 @@
     </CanvasTooltip>
   </FloatingBar>
 
-  <FloatingBar>
+  <FloatingBar class="ml-auto">
+    {#if remotePeers.length > 0}
+      <PresenceAvatars peers={remotePeers} />
+      <Separator />
+    {/if}
+
     <CanvasTooltip label="Reset zoom" shortcut={isApple ? "⌘0" : "Ctrl+0"} side="bottom">
       <Button
         aria-label="Reset zoom to 100%"
