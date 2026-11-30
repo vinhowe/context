@@ -75,6 +75,14 @@ struct CommandPaletteView: View {
     return allEntries[clampedSelectedIndex].id
   }
 
+  private var paletteTopPadding: CGFloat {
+    viewportSize.height < 520 ? 16 : min(84, viewportSize.height * 0.12)
+  }
+
+  private var listMaxHeight: CGFloat {
+    max(120, min(360, viewportSize.height - paletteTopPadding - 76))
+  }
+
   private func copy(_ id: String, fallback: String) -> String {
     review?.entry(id: id)?.template ?? fallback
   }
@@ -202,7 +210,7 @@ struct CommandPaletteView: View {
           .onKeyPress(phases: .down) { press in
             handleListKeyPress(press)
           }
-          .frame(maxHeight: 360)
+          .frame(maxHeight: listMaxHeight)
           .onChange(of: highlightedEntryId) { _, nextId in
             if let nextId {
               withAnimation(.easeOut(duration: 0.1)) {
@@ -219,8 +227,9 @@ struct CommandPaletteView: View {
           .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
       )
       .shadow(color: .black.opacity(0.16), radius: 18, y: 8)
-      .padding(.top, 84)
-      .padding(.horizontal, 20)
+      .padding(.top, paletteTopPadding)
+      .padding(.bottom, 16)
+      .padding(.horizontal, viewportSize.width < 440 ? 12 : 20)
     }
     .frame(width: viewportSize.width, height: viewportSize.height)
     .onKeyPress(phases: .down) { press in

@@ -86,7 +86,7 @@
 
 <div
   data-presence-cluster
-  class="inline-flex h-8 items-center px-1 md:h-7"
+  class="inline-flex h-7 items-center px-1"
   role="group"
   aria-label={copyText(copyStore, "presence.in_doc_heading").text}
 >

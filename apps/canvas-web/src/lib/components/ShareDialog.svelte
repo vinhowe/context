@@ -120,7 +120,7 @@
 {#if open}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
-    class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-foreground/15 px-4 pt-[max(2.5rem,12vh,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-[2px]"
+    class="fixed inset-0 z-50 flex items-start justify-center overflow-hidden bg-foreground/15 px-3 pt-[max(1rem,min(2.5rem,8dvh),env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-[2px] sm:px-4"
     onpointerdown={(e) => {
       if (e.target === e.currentTarget) onClose();
     }}
@@ -130,7 +130,7 @@
       role="dialog"
       aria-modal="true"
       aria-label="Share board"
-      class="flex w-full max-w-md flex-col gap-3 rounded-[calc(var(--radius-control)+var(--inset-panel))] border border-border bg-surface/95 p-3 shadow-xl backdrop-blur-xl"
+      class="flex max-h-full w-full max-w-md flex-col gap-3 overflow-y-auto rounded-[calc(var(--radius-control)+var(--inset-panel))] border border-border bg-surface/95 p-3 shadow-xl backdrop-blur-xl"
     >
       <div class="flex items-start justify-between gap-2">
         <div>
@@ -149,7 +149,7 @@
       {/if}
 
       <div class="flex flex-col gap-2.5">
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="text-xs font-medium text-muted-foreground"><Copy id="share.role_label" /></span>
           <div class="inline-flex rounded-panel border border-border bg-background p-1">
             <Button
@@ -171,7 +171,7 @@
           </div>
         </div>
 
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="text-xs font-medium text-muted-foreground"><Copy id="share.ttl_label" /></span>
           <div class="inline-flex rounded-panel border border-border bg-background p-1">
             {#each TTL_PRESETS as preset (preset.secs)}

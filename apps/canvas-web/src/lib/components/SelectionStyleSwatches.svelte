@@ -26,16 +26,16 @@
 
 {#if p.sectionStyle}
   {#if p.hasPreceding}
-    <Separator class="hidden md:block" />
+    <Separator />
   {/if}
-  <div class="flex items-center gap-1 px-1" data-section-inspector>
+  <div class="flex shrink-0 items-center gap-1 px-1" data-section-inspector>
     {#each p.colorPresets as swatch, idx (idx)}
       {@const active = sameOklchSwatch(swatch, p.sectionStyle.fill, SWATCH_TOL)}
       <button
         type="button"
         aria-pressed={active}
         title="Change section tint"
-        class="size-5 rounded-full border transition-transform hover:scale-110"
+        class="size-5 shrink-0 rounded-full border transition-transform hover:scale-110"
         class:ring-2={active}
         class:ring-foreground={active}
         class:ring-offset-1={active}
@@ -48,16 +48,16 @@
 
 {#if p.connectorStyle}
   {#if p.hasPreceding || p.sectionStyle}
-    <Separator class="hidden md:block" />
+    <Separator />
   {/if}
-  <div class="flex items-center gap-1 px-1" data-connector-inspector>
+  <div class="flex shrink-0 items-center gap-1 px-1" data-connector-inspector>
     {#each p.colorPresets as swatch, idx (idx)}
       {@const active = sameOklchSwatch(swatch, p.connectorStyle.color, SWATCH_TOL)}
       <button
         type="button"
         aria-pressed={active}
         title="Recolor connector"
-        class="size-5 rounded-full border transition-transform hover:scale-110"
+        class="size-5 shrink-0 rounded-full border transition-transform hover:scale-110"
         class:ring-2={active}
         class:ring-foreground={active}
         class:ring-offset-1={active}
@@ -72,7 +72,7 @@
   <span
     data-connector-width-value
     data-mixed={p.connectorStyle.width === null ? "" : undefined}
-    class="ui-trim inline-flex h-7 min-w-7 items-center justify-center px-1 text-xs tabular-nums text-muted-foreground"
+    class="ui-trim inline-flex h-7 min-w-7 shrink-0 items-center justify-center px-1 text-xs tabular-nums text-muted-foreground"
   >
     <span>{formatMixedNumber(p.connectorStyle.width)}</span>
   </span>
