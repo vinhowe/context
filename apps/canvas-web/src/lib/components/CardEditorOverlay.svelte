@@ -158,7 +158,7 @@
   {#if vimMode}
     <span
       data-vim-mode={vimSubMode}
-      class="pointer-events-none absolute right-2 bottom-1.5 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-muted-foreground select-none"
+      class="pointer-events-none absolute bottom-full -left-px mb-1.5 whitespace-nowrap rounded border border-border/60 bg-muted px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium uppercase tracking-wider text-muted-foreground shadow-xs select-none"
     >
       {vimSubMode.replace("-", " ")}
     </span>
