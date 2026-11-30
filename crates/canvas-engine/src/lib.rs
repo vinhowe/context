@@ -27,13 +27,16 @@ mod keymap;
 mod layout_cache;
 mod pack_media;
 mod pack_viewport;
+mod png_encode;
 mod presence;
+mod raster;
 mod resolve;
 mod scene;
 mod select;
 mod selection_style;
 mod semantic;
 mod slug;
+mod spatial;
 mod state;
 mod widget;
 
@@ -73,6 +76,9 @@ pub use pack_media::{
     IMAGE_FLAG_BORDER, IMAGE_FLAG_LOCKED, MAX_PREFETCH_OFFSCREEN_MEDIA, MediaAssetStatus,
 };
 pub use presence::{PresenceStep, ScreenPeerPresence};
+pub use raster::{
+    MAX_RENDER_HEIGHT, MAX_RENDER_WIDTH, RenderOptions, compute_fit_camera, render_frame_to_png,
+};
 pub use resolve::resolve_command;
 pub use select::{
     ConnectorHandlesView, ContextAction, ScreenBox, ScreenHandle, ScreenSnapGuide,

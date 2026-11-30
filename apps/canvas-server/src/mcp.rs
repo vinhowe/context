@@ -96,23 +96,11 @@ async fn handle_tool_call(id: Value, params: &Value, state: &Arc<AppState>) -> J
         .cloned()
         .unwrap_or_else(|| json!({}));
 
-    let result = match name {
-        "canvas_list_boards" => {
-            let boards = state.hub.list_boards(&BoardListFilter::default()).await;
-            Ok(json!({ "boards": boards }))
-        }
-        "canvas_get_semantic_tree" => call_semantic_tree(&args, state).await,
-        "canvas_dispatch_command" => call_dispatch_command(&args, state).await,
-        "canvas_edit_card_text" => call_edit_card_text(&args, state).await,
-        "canvas_undo_agent_turn" => call_undo_agent_turn(&args, state).await,
-        "canvas_create_widget" => call_create_widget(&args, state).await,
-        "canvas_update_widget" => call_update_widget(&args, state).await,
-        "canvas_get_widget_snapshot" => call_get_widget_snapshot(&args, state).await,
-        "canvas_write_ink_ocr" => call_write_ink_ocr(&args, state).await,
-        _ => Err(format!("unknown tool: {name}")),
-    };
+    if name == "canvas_render_viewport" {
+        return render_viewport_response(id, &args, state).await;
+    }
 
-    match result {
+    match dispatch_json_tool(name, &args, state).await {
         Ok(payload) => ok_response(
             id,
             json!({
@@ -130,6 +118,28 @@ async fn handle_tool_call(id: Value, params: &Value, state: &Arc<AppState>) -> J
                 "content": [{ "type": "text", "text": message }]
             }),
         ),
+    }
+}
+
+async fn dispatch_json_tool(
+    name: &str,
+    args: &Value,
+    state: &Arc<AppState>,
+) -> Result<Value, String> {
+    match name {
+        "canvas_list_boards" => {
+            let boards = state.hub.list_boards(&BoardListFilter::default()).await;
+            Ok(json!({ "boards": boards }))
+        }
+        "canvas_get_semantic_tree" => call_semantic_tree(args, state).await,
+        "canvas_dispatch_command" => call_dispatch_command(args, state).await,
+        "canvas_edit_card_text" => call_edit_card_text(args, state).await,
+        "canvas_undo_agent_turn" => call_undo_agent_turn(args, state).await,
+        "canvas_create_widget" => call_create_widget(args, state).await,
+        "canvas_update_widget" => call_update_widget(args, state).await,
+        "canvas_get_widget_snapshot" => call_get_widget_snapshot(args, state).await,
+        "canvas_write_ink_ocr" => call_write_ink_ocr(args, state).await,
+        _ => Err(format!("unknown tool: {name}")),
     }
 }
 
@@ -165,6 +175,76 @@ async fn call_semantic_tree(args: &Value, state: &Arc<AppState>) -> Result<Value
         "node_count": tree.reading_order.len(),
         "semantic_tree": tree
     }))
+}
+
+async fn render_viewport_response(
+    id: Value,
+    args: &Value,
+    state: &Arc<AppState>,
+) -> JsonRpcResponse {
+    match call_render_viewport(args, state).await {
+        Ok(rendered) => {
+            let meta_val = serde_json::to_value(&rendered.meta).unwrap_or_else(|_| json!({}));
+            ok_response(
+                id,
+                json!({
+                    "content": [
+                        {
+                            "type": "image",
+                            "data": rendered.png_base64,
+                            "mimeType": "image/png"
+                        },
+                        {
+                            "type": "text",
+                            "text": serde_json::to_string_pretty(&meta_val).unwrap_or_default()
+                        }
+                    ],
+                    "structuredContent": meta_val
+                }),
+            )
+        }
+        Err(message) => ok_response(
+            id,
+            json!({
+                "isError": true,
+                "content": [{ "type": "text", "text": message }]
+            }),
+        ),
+    }
+}
+
+async fn call_render_viewport(
+    args: &Value,
+    state: &Arc<AppState>,
+) -> Result<crate::render::RenderedViewport, String> {
+    let board_id = resolve_existing_mcp_board_id(args, state).await?;
+    let defaults = crate::render::ViewportRenderRequest::default();
+    let width = args
+        .get("width")
+        .and_then(Value::as_u64)
+        .and_then(|v| u32::try_from(v).ok())
+        .unwrap_or(defaults.width);
+    let height = args
+        .get("height")
+        .and_then(Value::as_u64)
+        .and_then(|v| u32::try_from(v).ok())
+        .unwrap_or(defaults.height);
+    let req = crate::render::ViewportRenderRequest {
+        width,
+        height,
+        camera_x: args.get("camera_x").and_then(Value::as_f64),
+        camera_y: args.get("camera_y").and_then(Value::as_f64),
+        zoom: args.get("zoom").and_then(Value::as_f64),
+        is_dark: args
+            .get("is_dark")
+            .and_then(Value::as_bool)
+            .unwrap_or(defaults.is_dark),
+        show_grid: args
+            .get("show_grid")
+            .and_then(Value::as_bool)
+            .unwrap_or(defaults.show_grid),
+    };
+    crate::render::render_board_viewport(state, &board_id, req).await
 }
 
 async fn call_dispatch_command(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
@@ -529,6 +609,23 @@ fn widget_ocr_tool_definitions() -> Vec<Value> {
                 }
             }
         }),
+        json!({
+            "name": "canvas_render_viewport",
+            "description": "Render the board viewport headlessly in pure Rust (cards, Slug vector typography/math, ink, connectors, sections) and return a base64 PNG image + viewport metadata for visual AI inspection without Chromium.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "board_id": { "type": "string", "default": "home" },
+                    "width": { "type": "integer", "default": 1280, "minimum": 64, "maximum": 1920 },
+                    "height": { "type": "integer", "default": 800, "minimum": 64, "maximum": 1440 },
+                    "camera_x": { "type": "number" },
+                    "camera_y": { "type": "number" },
+                    "zoom": { "type": "number" },
+                    "is_dark": { "type": "boolean", "default": false },
+                    "show_grid": { "type": "boolean", "default": true }
+                }
+            }
+        }),
     ]
 }
 
@@ -637,6 +734,7 @@ mod tests {
         assert!(tool_names.contains(&"canvas_update_widget"));
         assert!(tool_names.contains(&"canvas_get_widget_snapshot"));
         assert!(tool_names.contains(&"canvas_write_ink_ocr"));
+        assert!(tool_names.contains(&"canvas_render_viewport"));
     }
 
     #[tokio::test]
@@ -1032,11 +1130,11 @@ mod tests {
             ),
             (
                 "canvas_write_ink_ocr",
-                json!({
-                    "board_id": missing_id,
-                    "node_id": "ink-missing",
-                    "ocr_text": "Phantom OCR"
-                }),
+                json!({ "board_id": missing_id, "node_id": "ink-missing", "ocr_text": "Phantom OCR" }),
+            ),
+            (
+                "canvas_render_viewport",
+                json!({ "board_id": missing_id, "width": 320, "height": 200 }),
             ),
         ];
 
@@ -1062,5 +1160,81 @@ mod tests {
                 .await
                 .is_empty()
         );
+    }
+
+    #[tokio::test]
+    async fn mcp_render_viewport_returns_valid_png_with_cards_and_ink() {
+        use base64::Engine as _;
+        let state = test_state();
+        let _ = state
+            .hub
+            .bootstrap_default_board(&BoardId("home".to_owned()))
+            .await;
+        seed_ink_stroke(&state, "home", "ink-render-1").await;
+        state
+            .hub
+            .dispatch_agent_command(
+                &BoardId("home".to_owned()),
+                &Command::CreateNode {
+                    node: Node {
+                        id: NodeId("card-render-1".to_owned()),
+                        parent: None,
+                        bounds: Rect::new(40.0, 40.0, 280.0, 140.0),
+                        rotation_rad: 0.0,
+                        z_order: "a0".to_owned(),
+                        kind: NodeKind::Card {
+                            text_key: "card:render1".to_owned(),
+                            fill: Oklch::new(0.99, 0.0, 0.0, 1.0),
+                            style: canvas_schema::CardStyle::default(),
+                        },
+                        extra: BTreeMap::new(),
+                    },
+                    agent_turn: None,
+                },
+            )
+            .await
+            .unwrap();
+        let _ = call_tool(
+            &state,
+            "canvas_edit_card_text",
+            json!({
+                "board_id": "home",
+                "node_id": "card-render-1",
+                "utf16_start": 0,
+                "utf16_delete_len": 0,
+                "insert_text": "# Slice 6B\nHeadless GPU-parity PNG"
+            }),
+        )
+        .await;
+
+        let res = call_tool(
+            &state,
+            "canvas_render_viewport",
+            json!({
+                "board_id": "home",
+                "width": 640,
+                "height": 400,
+                "is_dark": false
+            }),
+        )
+        .await;
+        assert_eq!(res["content"][0]["type"], json!("image"));
+        assert_eq!(res["content"][0]["mimeType"], json!("image/png"));
+        let b64 = res["content"][0]["data"].as_str().unwrap();
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(b64)
+            .unwrap();
+        assert!(bytes.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]));
+        assert_eq!(
+            u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]),
+            640
+        );
+        assert_eq!(
+            u32::from_be_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]),
+            400
+        );
+        assert_eq!(res["structuredContent"]["node_count"], json!(2));
+        assert!(res["structuredContent"]["draw_ops"].as_u64().unwrap() >= 2);
+        let _ = std::fs::write("/tmp/slice6b-preview.png", &bytes);
     }
 }

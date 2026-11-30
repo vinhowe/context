@@ -316,9 +316,11 @@ impl SyncClient {
     }
 
     fn rebuild_view(&mut self) {
+        let prev_rev = self.view_doc.revision;
         self.view_doc = self.server_doc.clone();
         for item in &self.pending {
             let _ = self.view_doc.apply_ops_sanitized(&item.patch.ops);
         }
+        self.view_doc.revision = self.view_doc.revision.max(prev_rev).saturating_add(1);
     }
 }

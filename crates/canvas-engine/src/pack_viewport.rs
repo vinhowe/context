@@ -22,6 +22,7 @@ use crate::select::{
     FrameSelectionChrome, ScreenBox, SelectionChromeInput, project_frame_selection_chrome,
 };
 use crate::slug::{CachedSlugGlyph, SlugGlyphCache, SlugGlyphKey, coords_hash};
+use crate::spatial::InkTessCache;
 use crate::state::{InputModality, ToolMode, ToolState};
 use canvas_layout::{
     CardLayout, FontBlobMap, RunKind, baseline_from_top_for_font, needed_scripts_in_parley_layout,
@@ -426,6 +427,7 @@ pub(crate) struct FrameBuffers {
     pub inline_cache: InlineTextCache,
     pub charmap_cache: FontCharmapCache,
     pub fast_glyph_cache: FastGlyphCache,
+    pub ink_cache: InkTessCache,
     pub needed_fallback_scripts: u32,
 }
 

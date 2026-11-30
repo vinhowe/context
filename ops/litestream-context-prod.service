@@ -1,0 +1,17 @@
+[Unit]
+Description=Litestream WAL Replication for Context Prod SQLite
+After=network-online.target context-server-prod.service
+PartOf=context-server-prod.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/dev/note-agent
+EnvironmentFile=%h/.config/context/prod.env
+ExecStart=%h/.local/bin/litestream replicate -config %h/dev/note-agent/ops/litestream-context-prod.yml
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=default.target

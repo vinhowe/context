@@ -5,7 +5,7 @@ use crate::connector::{
 use crate::ephemeral::ResolvedDraft;
 use crate::fonts::FontRegistry;
 use crate::geometry::{effective_card_size, layout_card_cached, rotated_rect_aabb};
-use crate::ink::{InkSlice, pack_ink_segments};
+use crate::ink::{InkLodTier, InkSlice, emit_cached_ink_segments, pack_ink_segments};
 use crate::layout_cache::{LayoutRuntime, PerFrameTextMemo};
 use crate::pack_media::{
     ImageAssetDedup, MAX_PREFETCH_OFFSCREEN_MEDIA, MediaAssetStatus, finalize_image_assets_epoch,
@@ -17,6 +17,7 @@ use crate::pack_viewport::{
 use crate::presence::PeerTracker;
 use crate::scene::EffectiveScene;
 use crate::slug::SlugGlyphCache;
+use crate::spatial::{InkTessCache, SpatialIndex};
 use crate::state::{CreatingConnectorState, InputModality, ToolMode, ToolState};
 use canvas_math::{Camera, LinearRgb, Oklch, Rect, Vec2};
 use canvas_schema::{ConnectorCap, DraftRectKind, InkStroke, Node, NodeId, NodeKind, TextSizing};
@@ -342,6 +343,10 @@ pub struct FrameScratch {
     inline_cache: InlineTextCache,
     charmap_cache: FontCharmapCache,
     fast_glyph_cache: FastGlyphCache,
+    ink_cache: InkTessCache,
+    spatial_index: SpatialIndex,
+    visible_ranks_scratch: Vec<u32>,
+    live_override_scratch: Vec<NodeId>,
     needed_fallback_scripts: u32,
 }
 
@@ -431,6 +436,7 @@ impl FrameScratch {
             inline_cache: core::mem::take(&mut self.inline_cache),
             charmap_cache: core::mem::take(&mut self.charmap_cache),
             fast_glyph_cache: core::mem::take(&mut self.fast_glyph_cache),
+            ink_cache: core::mem::take(&mut self.ink_cache),
             needed_fallback_scripts: 0,
         }
     }
@@ -447,7 +453,25 @@ impl FrameScratch {
         self.inline_cache = bufs.inline_cache;
         self.charmap_cache = bufs.charmap_cache;
         self.fast_glyph_cache = bufs.fast_glyph_cache;
+        self.ink_cache = bufs.ink_cache;
         self.needed_fallback_scripts = bufs.needed_fallback_scripts;
+    }
+
+    fn prepare_spatial_candidates(
+        &mut self,
+        doc: &BoardDoc,
+        peers: &PeerTracker,
+        view_world: Rect,
+    ) {
+        self.spatial_index.sync(doc);
+        self.ink_cache.sync_doc(doc);
+        self.live_override_scratch.clear();
+        peers.for_each_active_pose_id(|id| self.live_override_scratch.push(id.clone()));
+        self.spatial_index.query_visible_ranks(
+            view_world,
+            &self.live_override_scratch,
+            &mut self.visible_ranks_scratch,
+        );
     }
 
     #[allow(clippy::cast_possible_truncation)]
@@ -474,8 +498,13 @@ impl FrameScratch {
             }
             None => EffectiveScene::live(input.doc, input.tool, input.peers),
         };
-        let (visible, offscreen_media) =
-            collect_frame_nodes(&scene, &memo_text, input.doc, view_world);
+        self.prepare_spatial_candidates(input.doc, input.peers, view_world);
+        let (visible, offscreen_media) = collect_frame_nodes(
+            &self.spatial_index,
+            &self.visible_ranks_scratch,
+            &scene,
+            (&memo_text, input.doc, view_world),
+        );
 
         let mut bufs = self.take_buffers();
         let env = PackEnv {
@@ -532,84 +561,91 @@ impl FrameScratch {
 }
 
 fn collect_frame_nodes<'a, T: TextCrdt>(
+    spatial: &SpatialIndex,
+    candidate_ranks: &[u32],
+    scene: &EffectiveScene<'_>,
+    ctx: (&PerFrameTextMemo<'_, T>, &'a BoardDoc, Rect),
+) -> (Vec<VisibleNode<'a>>, Vec<&'a Node>) {
+    let (memo_text, doc, view_world) = ctx;
+    let mut visible: Vec<VisibleNode<'a>> = Vec::with_capacity(candidate_ranks.len());
+    for &rank in candidate_ranks {
+        let Some(id) = spatial.node_id_at(rank) else {
+            continue;
+        };
+        let Some(node) = doc.nodes.get(id) else {
+            continue;
+        };
+        if let Some(vis) = evaluate_visible_node(node, scene, memo_text, view_world) {
+            visible.push(vis);
+        }
+    }
+    let mut offscreen_media: Vec<&'a Node> = Vec::new();
+    for &rank in spatial.media_ranks() {
+        if offscreen_media.len() >= MAX_PREFETCH_OFFSCREEN_MEDIA {
+            break;
+        }
+        let Some(id) = spatial.node_id_at(rank) else {
+            continue;
+        };
+        let Some(node) = doc.nodes.get(id) else {
+            continue;
+        };
+        if let NodeKind::Media { source, .. } = &node.kind
+            && source.is_valid()
+            && node.has_valid_geometry()
+            && !scene
+                .node_visible_bounds(memo_text, node)
+                .intersects(view_world)
+        {
+            offscreen_media.push(node);
+        }
+    }
+    (visible, offscreen_media)
+}
+
+fn evaluate_visible_node<'a, T: TextCrdt>(
+    node: &'a Node,
     scene: &EffectiveScene<'_>,
     memo_text: &PerFrameTextMemo<'_, T>,
-    doc: &'a BoardDoc,
     view_world: Rect,
-) -> (Vec<VisibleNode<'a>>, Vec<&'a Node>) {
-    let mut offscreen_media: Vec<&'a Node> = Vec::new();
-    let mut visible: Vec<VisibleNode<'a>> = doc
-        .nodes
-        .values()
-        .filter_map(|node| {
-            let rot = scene.node_rotation(node);
-            match &node.kind {
-                NodeKind::Section { .. } => {
-                    let hit = scene.node_bounds_raw(node).intersects(view_world)
-                        || scene.section_header_rect(node).intersects(view_world);
-                    hit.then_some(VisibleNode {
-                        node,
-                        card_layout: None,
-                    })
-                }
-                NodeKind::Card {
-                    text_key, style, ..
-                } => {
-                    let raw = scene.node_bounds_raw(node);
-                    let body = memo_text.get_text(text_key);
-                    let laid = layout_card_cached(&body, raw.width, style, scene.layout);
-                    let eff = if style.sizing == TextSizing::Fixed {
-                        raw
-                    } else {
-                        let (w, h) = effective_card_size(raw, *style, &laid);
-                        Rect::new(raw.x, raw.y, w, h)
-                    };
-                    rotated_rect_aabb(eff, rot)
-                        .intersects(view_world)
-                        .then_some(VisibleNode {
-                            node,
-                            card_layout: Some((laid, eff)),
-                        })
-                }
-                NodeKind::Media { source, .. } => {
-                    if scene
-                        .node_visible_bounds(memo_text, node)
-                        .intersects(view_world)
-                    {
-                        Some(VisibleNode {
-                            node,
-                            card_layout: None,
-                        })
-                    } else {
-                        if source.is_valid() && node.has_valid_geometry() {
-                            offscreen_media.push(node);
-                        }
-                        None
-                    }
-                }
-                _ => scene
-                    .node_visible_bounds(memo_text, node)
-                    .intersects(view_world)
-                    .then_some(VisibleNode {
-                        node,
-                        card_layout: None,
-                    }),
-            }
-        })
-        .collect();
-    visible.sort_by(|a, b| {
-        let a_sec = usize::from(!matches!(a.node.kind, NodeKind::Section { .. }));
-        let b_sec = usize::from(!matches!(b.node.kind, NodeKind::Section { .. }));
-        a_sec
-            .cmp(&b_sec)
-            .then_with(|| a.node.z_order.cmp(&b.node.z_order))
-            .then_with(|| a.node.id.0.cmp(&b.node.id.0))
-    });
-    if offscreen_media.len() > 1 {
-        offscreen_media.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
+) -> Option<VisibleNode<'a>> {
+    let rot = scene.node_rotation(node);
+    match &node.kind {
+        NodeKind::Section { .. } => {
+            let hit = scene.node_bounds_raw(node).intersects(view_world)
+                || scene.section_header_rect(node).intersects(view_world);
+            hit.then_some(VisibleNode {
+                node,
+                card_layout: None,
+            })
+        }
+        NodeKind::Card {
+            text_key, style, ..
+        } => {
+            let raw = scene.node_bounds_raw(node);
+            let body = memo_text.get_text(text_key);
+            let laid = layout_card_cached(&body, raw.width, style, scene.layout);
+            let eff = if style.sizing == TextSizing::Fixed {
+                raw
+            } else {
+                let (w, h) = effective_card_size(raw, *style, &laid);
+                Rect::new(raw.x, raw.y, w, h)
+            };
+            rotated_rect_aabb(eff, rot)
+                .intersects(view_world)
+                .then_some(VisibleNode {
+                    node,
+                    card_layout: Some((laid, eff)),
+                })
+        }
+        _ => scene
+            .node_visible_bounds(memo_text, node)
+            .intersects(view_world)
+            .then_some(VisibleNode {
+                node,
+                card_layout: None,
+            }),
     }
-    offscreen_media.truncate(MAX_PREFETCH_OFFSCREEN_MEDIA);
-    (visible, offscreen_media)
 }
 
 #[allow(
@@ -854,17 +890,23 @@ pub(crate) fn pack_ink_node(
     if opacity < 0.999 {
         color.a = 1.0;
     }
-    pack_ink_segments(
-        InkSlice {
-            origin: stroke.origin,
-            color,
-            base_width: stroke.base_width,
-            points: &stroke.points,
-            transform: scene.ink_transform(&node.id),
-        },
-        camera,
-        &mut bufs.ink_floats,
-    );
+    if let Some(transform) = scene.ink_transform(&node.id) {
+        pack_ink_segments(
+            InkSlice {
+                origin: stroke.origin,
+                color,
+                base_width: stroke.base_width,
+                points: &stroke.points,
+                transform: Some(transform),
+            },
+            camera,
+            &mut bufs.ink_floats,
+        );
+    } else {
+        let lod = InkLodTier::from_zoom(camera.zoom);
+        let segs = bufs.ink_cache.get_or_tessellate(&node.id, stroke, lod);
+        emit_cached_ink_segments(segs, color, camera, &mut bufs.ink_floats);
+    }
     let seg_count = bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT - start_seg;
     let pad = f64::from(stroke.base_width) * Camera::clamped_zoom(camera.zoom) + 6.0;
     let eff_bounds = scene.node_bounds_raw(node);

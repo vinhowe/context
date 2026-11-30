@@ -135,6 +135,15 @@ impl PeerTracker {
             .find_map(|entry| entry.scene.pose(node_id))
     }
 
+    /// Visit every `NodeId` currently carrying a smoothed remote ephemeral pose.
+    pub fn for_each_active_pose_id(&self, mut f: impl FnMut(&NodeId)) {
+        for entry in self.peers.values() {
+            for id in entry.scene.pose_ids() {
+                f(id);
+            }
+        }
+    }
+
     /// True if any connected peer is currently dimming `node_id` via whole-stroke eraser.
     #[must_use]
     pub fn is_dimmed(&self, node_id: &NodeId) -> bool {

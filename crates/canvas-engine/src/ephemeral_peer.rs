@@ -205,6 +205,10 @@ impl SmoothedPeerScene {
         self.poses.get(id).map(SmoothedPose::resolved)
     }
 
+    pub fn pose_ids(&self) -> impl Iterator<Item = &NodeId> {
+        self.poses.keys()
+    }
+
     #[must_use]
     pub fn draft(&self) -> Option<ResolvedDraft<'_>> {
         self.draft.as_ref().map(SmoothedDraft::resolved)

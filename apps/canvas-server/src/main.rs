@@ -6,6 +6,7 @@ mod api;
 mod blobs;
 mod hub;
 mod mcp;
+mod render;
 mod share;
 mod store;
 mod tailscale;
@@ -100,6 +101,12 @@ fn load_config() -> Result<ServerConfig, String> {
             AppEnv::Dev => ".local/canvas-dev".to_owned(),
         }),
     );
+    if env == AppEnv::Prod && data_dir.to_string_lossy().contains("canvas-dev") {
+        return Err(
+            "CANVAS_ENV=prod refuses to share a canvas-dev data directory; set CANVAS_DATA_DIR"
+                .to_owned(),
+        );
+    }
     let agent_token = env_non_empty("CANVAS_AGENT_TOKEN");
     let default_share_origin = match env {
         AppEnv::Prod => "https://share.example.test",

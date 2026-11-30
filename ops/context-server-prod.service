@@ -1,0 +1,17 @@
+[Unit]
+Description=Context Prod Server (owner 4510 + fail-closed guest 4512)
+After=network-online.target
+Wants=litestream-context-prod.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/dev/note-agent
+EnvironmentFile=%h/.config/context/prod.env
+ExecStart=%h/dev/note-agent/target/release/canvas-server
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=default.target

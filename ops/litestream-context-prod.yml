@@ -1,0 +1,18 @@
+# Litestream continuous WAL replication for Context Prod SQLite (`canvas.sqlite`).
+# Environment variables are supplied via ~/.config/context/prod.env.
+
+dbs:
+  - path: ${CANVAS_DATA_DIR}/canvas.sqlite
+    meta-path: ${CANVAS_DATA_DIR}/.canvas.sqlite-litestream
+    monitor-interval: 1s
+    checkpoint-interval: 1m
+    replicas:
+      - url: ${LITESTREAM_REPLICA_URL}
+        endpoint: ${LITESTREAM_ENDPOINT}
+        region: auto
+        access-key-id: ${LITESTREAM_ACCESS_KEY_ID}
+        secret-access-key: ${LITESTREAM_SECRET_ACCESS_KEY}
+        sync-interval: 1s
+        retention: 168h
+        snapshot-interval: 24h
+        validation-interval: 12h
