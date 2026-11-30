@@ -66,10 +66,14 @@ an issue, flip it to `status = "approved"` via the confirmation hook).
   always auto-shuts down on `EXIT` trap; disables live sync so shots never mutate the live board on
   `neutron`). Build once with `scripts/build-ipad.sh sim`, then pass `--skip-build` for fast
   multi-scene captures.
-- `scripts/test-ipad.sh [--unit-only] [--ui-only] [--skip-build] [--device <udid>]`:
+- `scripts/test-ipad.sh [--unit-only] [--ui-only] [--only <Target/Class/method>] [--skip-build] [--force-build] [--keep-sim] [--fresh-sim] [--device <udid>]`:
   sync and run `CanvasIPadTests` (FFI/Metal unit tests) and `CanvasIPadUITests` (XCUITest) on
-  `photon` via strictly headless `xcrun simctl` (with the same four `--disabledJob` audio/media
-  flags, `-shot-offline` test-host flag, and `EXIT` shutdown trap).
+  `photon` via strictly headless `xcrun simctl` (auto-skips unchanged Rust/`xcodegen` steps,
+  supports repeatable `--only` test filters and `--keep-sim` warm-simulator reuse under
+  `photon-ipad-lock.sh`, prints inline `.xcresult` failure diagnostics on non-zero exit, uses the
+  same four `--disabledJob` audio/media flags, `-shot-offline`, and shuts down on `EXIT` unless
+  `--keep-sim` passes). Run interactive remote-Mac (`photon`/`muon`) debug loops flat (top-level or
+  1-hop) rather than behind deeply nested subagents that cannot prompt for `BypassSandbox`.
 - `pnpm test:behavior`: the sidebar's ~600-step behavior record (~15s, ~19s when the renderer
   changed; `--against <ref>` for a live side-by-side).
 - `pnpm -C apps/sidebar test:perf`: the sidebar's speed with a year (and more) of history, keydown

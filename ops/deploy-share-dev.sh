@@ -25,7 +25,7 @@ echo "[deploy-share-dev] Building release WASM and canvas-web static bundle..."
 (cd "$ROOT_DIR" && just build-wasm-release && pnpm --filter @context/canvas-web build)
 
 echo "[deploy-share-dev] Deploying Worker canvas-share-dev..."
-(cd "$ROOT_DIR/apps/canvas-share-worker" && pnpm dlx wrangler deploy)
+(cd "$ROOT_DIR/apps/canvas-share-worker" && pnpm dlx --allow-build=esbuild,workerd wrangler deploy)
 
 echo "[deploy-share-dev] Syncing ORIGIN_SHARED_SECRET and Ed25519 public verify key..."
 SHARE_VERIFY_KEYS_JSON="$(
@@ -41,7 +41,7 @@ SHARE_VERIFY_KEYS_JSON="$(
     process.stdout.write(JSON.stringify({ [kid]: pubB64 }));
   ' "$KID" "$CANVAS_SHARE_SIGNING_KEY"
 )"
-printf '%s' "$CANVAS_ORIGIN_SECRET" | (cd "$ROOT_DIR/apps/canvas-share-worker" && pnpm dlx wrangler secret put ORIGIN_SHARED_SECRET)
-printf '%s' "$SHARE_VERIFY_KEYS_JSON" | (cd "$ROOT_DIR/apps/canvas-share-worker" && pnpm dlx wrangler secret put SHARE_VERIFY_KEYS_JSON)
+printf '%s' "$CANVAS_ORIGIN_SECRET" | (cd "$ROOT_DIR/apps/canvas-share-worker" && pnpm dlx --allow-build=esbuild,workerd wrangler secret put ORIGIN_SHARED_SECRET)
+printf '%s' "$SHARE_VERIFY_KEYS_JSON" | (cd "$ROOT_DIR/apps/canvas-share-worker" && pnpm dlx --allow-build=esbuild,workerd wrangler secret put SHARE_VERIFY_KEYS_JSON)
 
 echo "[deploy-share-dev] Done. Private signing seed never left Neutron."
