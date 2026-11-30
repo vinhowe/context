@@ -5,11 +5,12 @@
   import {
     createLinkPasteHandler,
     createMarkdownExtensions,
+    createVimExtension,
     indentItem,
     insertNewlineContinueMarkup,
     outdentItem,
   } from "@context/editor";
-  import { getCM, Vim, vim } from "@replit/codemirror-vim";
+  import { getCM, Vim } from "@replit/codemirror-vim";
   import { onMount } from "svelte";
 
   import { editorKeyAction, type EditorKeyAction } from "../keys/editorKeys";
@@ -212,7 +213,7 @@
       return true;
     };
     return [
-      vim(),
+      createVimExtension(),
       history(),
       drawSelection(),
       keymap.of([...defaultKeymap, ...historyKeymap]),

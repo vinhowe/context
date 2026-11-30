@@ -19,6 +19,7 @@
     "@codemirror/view": "catalog:",
     "@lezer/common": "^1.5.3",
     "@lezer/highlight": "^1.2.5",
+    "@replit/codemirror-vim": "catalog:",
     "katex": "catalog:"
   },
   "devDependencies": {

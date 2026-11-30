@@ -19,6 +19,7 @@
     "@codemirror/state": "catalog:",
     "@codemirror/view": "catalog:",
     "@context/dev-review": "workspace:*",
+    "@context/editor": "workspace:*",
     "@context/ui-theme": "workspace:*",
     "@lucide/svelte": "catalog:",
     "@replit/codemirror-vim": "catalog:",

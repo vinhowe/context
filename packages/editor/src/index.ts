@@ -21,6 +21,7 @@ import {
 } from "./math";
 import { livePreview, type LivePreviewOptions } from "./mdlive";
 import { Bullet, Check, markdownHighlight, markdownTheme } from "./mdstyle";
+import { createVimExtension, isAtVisualBoundary, type VimExtensionOptions } from "./vim";
 
 export interface MarkdownExtensionOptions extends LivePreviewOptions {
   /** Include Enter/Tab/Shift-Tab markdown list keymap (default `true`). */
@@ -43,10 +44,12 @@ export {
   Check,
   createLinkIconApplicator,
   createLinkPasteHandler,
+  createVimExtension,
   extractMathPlaceholders,
   findMathSpans,
   indentItem,
   insertNewlineContinueMarkup,
+  isAtVisualBoundary,
   linksIn,
   linkText,
   livePreview,
@@ -63,4 +66,5 @@ export {
   type LivePreviewOptions,
   type MathPlaceholder,
   type MathSpan,
+  type VimExtensionOptions,
 };

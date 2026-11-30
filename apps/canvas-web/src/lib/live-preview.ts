@@ -1,7 +1,8 @@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { Compartment, type EditorState, type Extension, Prec, type Range, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap } from "@codemirror/view";
-import { getCM, vim } from "@replit/codemirror-vim";
+import { createVimExtension } from "@context/editor";
+import { getCM } from "@replit/codemirror-vim";
 import { findMathSpans, type LayoutMathFn, LiveMathWidget, type MathSpan } from "#lib/live-preview-math";
 import { buildLivePreviewTheme } from "#lib/live-preview-theme";
 import type { CardStyle } from "#lib/wasm/bridge";
@@ -204,7 +205,7 @@ export function readVimSubMode(view: EditorView): VimSubMode {
 /** Toggle `@replit/codemirror-vim` live inside an already-mounted card editor. */
 export function reconfigureVimMode(view: EditorView, enabled: boolean): void {
   view.dispatch({
-    effects: vimCompartment.reconfigure(enabled ? vim({ status: false }) : []),
+    effects: vimCompartment.reconfigure(enabled ? createVimExtension({ status: false }) : []),
   });
 }
 
@@ -251,7 +252,7 @@ export function createLivePreviewExtensions(config: LivePreviewConfig): Extensio
 
   return [
     closeKeys,
-    vimCompartment.of(config.vimMode ? vim({ status: false }) : []),
+    vimCompartment.of(config.vimMode ? createVimExtension({ status: false }) : []),
     history(),
     keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
     ...(config.style.sizing === "auto_width" ? [] : [EditorView.lineWrapping]),

@@ -9,7 +9,8 @@
 import { EditorState, Prec, type Extension } from "@codemirror/state";
 import { EditorView, keymap, placeholder as placeholderExt } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
-import { vim, getCM, Vim, type vimState as VimState } from "@replit/codemirror-vim";
+import { createVimExtension, isAtVisualBoundary } from "@context/editor";
+import { getCM, Vim, type vimState as VimState } from "@replit/codemirror-vim";
 import { dropImage, pasteImage } from "./imagepaste";
 import { pasteLink } from "./linktitle";
 import { markdownEditing } from "./mdmode.svelte";
@@ -47,11 +48,6 @@ function defineEx(): void {
   if (exReady) return;
   exReady = true;
   const hooksOf = (cm: object) => hooksByCm.get(cm);
-  // j and k move by the line as it's shown: a long entry wraps, and each wrapped row is a step.
-  for (const mode of ["normal", "visual"]) {
-    Vim.map("j", "gj", mode);
-    Vim.map("k", "gk", mode);
-  }
   Vim.defineEx("write", "w", (cm: object) => hooksOf(cm)?.submit?.());
   Vim.defineEx("wq", "wq", (cm: object) => {
     hooksOf(cm)?.submit?.();
@@ -148,15 +144,13 @@ function leaveOnEscape(hooks: EditorHooks): Extension {
 
 const BOUNDARY_KEYS: Record<string, 1 | -1> = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 };
 
-/** Which way a key would leave the text: j/k (↓/↑) on the last/first line, in vim normal mode
- *  with nothing pending. 0 when it stays inside. */
+/** Which way a key would leave the text: j/k (↓/↑) on the last/first shown line, in vim normal
+ *  mode with nothing pending. 0 when it stays inside (including between wrapped rows). */
 function boundaryDir(view: EditorView, e: KeyboardEvent): 1 | -1 | 0 {
   if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return 0;
   const dir = BOUNDARY_KEYS[e.key] ?? 0;
   if (!dir || !vimIdle(view)) return 0;
-  const { doc, selection } = view.state;
-  const line = doc.lineAt(selection.main.head).number;
-  return (dir > 0 ? line >= doc.lines : line <= 1) ? dir : 0;
+  return isAtVisualBoundary(view, dir) ? dir : 0;
 }
 
 /** j/k (↓/↑) at the edge of the text hand off to the neighboring entry. Listens in the capture
@@ -228,7 +222,7 @@ export function createEditor(parent: HTMLElement, opts: EditorOptions): EditorVi
     state: EditorState.create({
       doc: opts.doc ?? "",
       extensions: [
-        vim({ status: false }),
+        createVimExtension({ status: false }),
         leaveOnEscape(hooks),
         appKeys(hooks),
         history(),

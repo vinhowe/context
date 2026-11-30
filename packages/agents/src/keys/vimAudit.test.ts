@@ -236,4 +236,19 @@ describe("vim-readiness audit: focus hygiene", () => {
     }
     expect(violations).toEqual([]);
   });
+
+  it("routes every CodeMirror Vim consumer through @context/editor with zero duplicated j/k mappings", () => {
+    const repoRoot = resolve(SRC_DIR, "../../..");
+    const consumers = [
+      "apps/canvas-web/src/lib/live-preview.ts",
+      "apps/sidebar/src/renderer/src/lib/editor.ts",
+      "packages/agents/src/components/Editor.svelte",
+    ];
+    for (const rel of consumers) {
+      const src = readSource(resolve(repoRoot, rel));
+      expect(src, `${rel} should use createVimExtension from @context/editor`).toContain("createVimExtension");
+      expect(src, `${rel} should not call raw vim(...) directly`).not.toMatch(/\bvim\s*\(/);
+      expect(src, `${rel} should not duplicate Vim.map j/k bindings`).not.toMatch(/Vim\.map\(\s*["'][jk]["']/);
+    }
+  });
 });
