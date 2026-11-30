@@ -178,7 +178,7 @@ pub fn layout_card_styled_with_math(
     let mut ctx = LayoutBuilder::new(inner_w, pad_x, pad_y, *style, math);
     let parser = Parser::new_ext(
         markdown,
-        Options::ENABLE_STRIKETHROUGH | Options::ENABLE_MATH,
+        Options::ENABLE_STRIKETHROUGH | Options::ENABLE_MATH | Options::ENABLE_TASKLISTS,
     );
 
     for (event, range) in parser.into_offset_iter() {
@@ -187,10 +187,29 @@ pub fn layout_card_styled_with_math(
     ctx.finish(effective_max_w)
 }
 
+#[derive(Clone, Copy)]
+enum ListKind {
+    Unordered,
+    Ordered { next_index: u64 },
+}
+
+#[derive(Clone, Copy)]
+struct ListLevel {
+    kind: ListKind,
+    parent_indent: f64,
+}
+
+struct PendingItemMarker {
+    text: String,
+    parent_indent: f64,
+    indent: f64,
+}
+
 #[derive(Default)]
 struct LineState {
     pending_space: bool,
     has_content: bool,
+    has_body_content: bool,
     ascent: f64,
     descent: f64,
     start_run: usize,
@@ -211,6 +230,8 @@ struct LayoutBuilder<'a> {
     pending_block_gap: f64,
     has_emitted_content: bool,
     indent: f64,
+    list_stack: Vec<ListLevel>,
+    pending_item_marker: Option<PendingItemMarker>,
     bold: bool,
     italic: bool,
     heading: Option<u8>,
@@ -245,6 +266,8 @@ impl<'a> LayoutBuilder<'a> {
             pending_block_gap: 0.0,
             has_emitted_content: false,
             indent: 0.0,
+            list_stack: Vec::new(),
+            pending_item_marker: None,
             bold: false,
             italic: false,
             heading: None,
@@ -283,13 +306,27 @@ impl<'a> LayoutBuilder<'a> {
             Event::Code(code) => self.emit_inline_code(code.as_ref(), byte_start, byte_end),
             Event::SoftBreak => {
                 if self.style.sizing == TextSizing::AutoWidth {
+                    self.ensure_item_marker_emitted();
                     self.flush_line(0.0);
                 } else {
                     self.emit_space();
                 }
             }
-            Event::HardBreak => self.flush_line(0.0),
+            Event::HardBreak => {
+                self.ensure_item_marker_emitted();
+                self.flush_line(0.0);
+            }
+            Event::TaskListMarker(checked) => {
+                let marker = if *checked { "[x]" } else { "[ ]" };
+                if let Some(pending) = &mut self.pending_item_marker {
+                    marker.clone_into(&mut pending.text);
+                } else {
+                    self.emit_plain_words(marker, byte_start);
+                    self.emit_space();
+                }
+            }
             Event::Rule => {
+                self.ensure_item_marker_emitted();
                 self.flush_line(4.0);
                 self.apply_pending_block_gap();
                 let rule_w = if self.style.sizing == TextSizing::AutoWidth {
@@ -317,9 +354,24 @@ impl<'a> LayoutBuilder<'a> {
         }
     }
 
+    fn flush_open_block_line(&mut self, gap: f64) {
+        self.ensure_item_marker_emitted();
+        if self.line.has_content {
+            self.flush_line(gap);
+        }
+    }
+
     fn on_start(&mut self, tag: &Tag<'_>) {
         match tag {
+            Tag::Paragraph => {
+                if self.line.has_content {
+                    self.flush_line(8.0);
+                }
+            }
             Tag::Heading { level, .. } => {
+                if self.line.has_content {
+                    self.flush_line(8.0);
+                }
                 let lvl = heading_num(*level);
                 self.heading = Some(lvl);
                 if self.first_heading.is_none() {
@@ -327,37 +379,103 @@ impl<'a> LayoutBuilder<'a> {
                 }
                 self.bold = true;
             }
+            Tag::BlockQuote(_) | Tag::CodeBlock(_) => {
+                if self.line.has_content {
+                    self.flush_line(6.0);
+                }
+            }
             Tag::Strong => self.bold = true,
             Tag::Emphasis => self.italic = true,
-            Tag::List(_) => self.indent += 16.0,
+            Tag::List(start_num) => {
+                self.flush_open_block_line(3.0);
+                let (kind, step) = match start_num {
+                    Some(start) => (ListKind::Ordered { next_index: *start }, 24.0),
+                    None => (ListKind::Unordered, 16.0),
+                };
+                let parent_indent = self.indent;
+                self.list_stack.push(ListLevel {
+                    kind,
+                    parent_indent,
+                });
+                self.indent += step;
+                self.cursor_x = self.pad_x + self.indent;
+            }
             Tag::Item => {
-                self.emit_list_bullet();
+                self.flush_open_block_line(3.0);
+                let (marker_text, parent_indent) = match self.list_stack.last_mut() {
+                    Some(level) => {
+                        let text = match &mut level.kind {
+                            ListKind::Unordered => "•".to_owned(),
+                            ListKind::Ordered { next_index } => {
+                                let current = *next_index;
+                                *next_index = current.saturating_add(1);
+                                format!("{current}.")
+                            }
+                        };
+                        (text, level.parent_indent)
+                    }
+                    None => ("•".to_owned(), (self.indent - 16.0).max(0.0)),
+                };
+                self.pending_item_marker = Some(PendingItemMarker {
+                    text: marker_text,
+                    parent_indent,
+                    indent: self.indent,
+                });
             }
             _ => {}
         }
     }
 
-    fn emit_list_bullet(&mut self) {
+    fn ensure_item_marker_emitted(&mut self) {
+        if let Some(marker) = self.pending_item_marker.take() {
+            self.emit_item_marker(marker);
+        }
+    }
+
+    fn emit_item_marker(&mut self, marker: PendingItemMarker) {
+        if self.line.has_content {
+            self.flush_line(3.0);
+        }
         let body = self.body_size();
         let base = baseline_from_top_for_font(RunKind::Prose, self.style.font, body);
         let line_ascent = base + body * PROSE_HALF_LEAD_EM;
         let line_descent = body * PROSE_LINE_HEIGHT_EM - line_ascent;
-        let x = self.pad_x + self.indent - 12.0;
+        let marker_w = if marker.text == "•" {
+            8.0
+        } else {
+            measure_text_styled(
+                &marker.text,
+                FontSpec {
+                    kind: RunKind::Prose,
+                    font: self.style.font,
+                    font_size: body,
+                    bold: false,
+                    italic: false,
+                },
+            )
+        };
+        let gap = 4.0;
+        let x = if marker.text == "•" {
+            self.pad_x + marker.indent - 12.0
+        } else {
+            let preferred = self.pad_x + marker.indent - marker_w - gap;
+            preferred.max(self.pad_x + marker.parent_indent)
+        };
         self.record_line_metrics(line_ascent, line_descent);
         self.runs.push(LayoutRun {
             x,
             y: -base,
-            width: 8.0,
+            width: marker_w,
             height: body,
             font_size: body,
             bold: false,
             italic: false,
             kind: RunKind::Prose,
-            text: "•".to_owned(),
+            text: marker.text,
             byte_start: 0,
             byte_end: 0,
         });
-        self.cursor_x = self.pad_x + self.indent;
+        self.cursor_x = (x + marker_w + gap).max(self.pad_x + marker.indent);
         self.line.pending_space = false;
     }
 
@@ -369,13 +487,23 @@ impl<'a> LayoutBuilder<'a> {
                 self.bold = false;
             }
             TagEnd::Paragraph => self.flush_line(8.0),
+            TagEnd::BlockQuote(_) | TagEnd::CodeBlock => self.flush_line(6.0),
             TagEnd::Strong => self.bold = false,
             TagEnd::Emphasis => self.italic = false,
             TagEnd::List(_) => {
-                self.indent = (self.indent - 16.0).max(0.0);
+                self.ensure_item_marker_emitted();
                 self.flush_line(4.0);
+                if let Some(level) = self.list_stack.pop() {
+                    self.indent = level.parent_indent;
+                } else {
+                    self.indent = (self.indent - 16.0).max(0.0);
+                }
+                self.cursor_x = self.pad_x + self.indent;
             }
-            TagEnd::Item => self.flush_line(3.0),
+            TagEnd::Item => {
+                self.ensure_item_marker_emitted();
+                self.flush_line(3.0);
+            }
             _ => {}
         }
     }
@@ -466,6 +594,7 @@ impl<'a> LayoutBuilder<'a> {
         self.line = LineState {
             pending_space: false,
             has_content: false,
+            has_body_content: false,
             ascent: 0.0,
             descent: 0.0,
             start_run: self.runs.len(),
@@ -502,6 +631,7 @@ impl<'a> LayoutBuilder<'a> {
     }
 
     fn emit_inline_code(&mut self, code: &str, byte_start: usize, byte_end: usize) {
+        self.ensure_item_marker_emitted();
         let font_size = (self.current_font_size() * 0.88).max(11.0);
         let text_w = measure_text(code, RunKind::Code, font_size, false, false);
         let width = text_w + 10.0;
@@ -518,6 +648,7 @@ impl<'a> LayoutBuilder<'a> {
         let pill_h = font_size + 5.0;
         let rect = Rect::new(self.cursor_x, pill_top, width, pill_h);
         self.record_line_metrics(base + 3.0, (pill_h - base).max(font_size * 0.35));
+        self.line.has_body_content = true;
         self.pills.push(LayoutPill {
             rect,
             is_error: false,
@@ -562,56 +693,68 @@ impl<'a> LayoutBuilder<'a> {
         let base = baseline_from_top_for_font(kind, self.style.font, font_size);
         let line_ascent = base + font_size * PROSE_HALF_LEAD_EM;
         let line_descent = font_size * PROSE_LINE_HEIGHT_EM - line_ascent;
-        let mut cursor = 0_usize;
+        let mut line_offset = 0_usize;
+        let trimmed_trailing_nl = text.strip_suffix('\n').unwrap_or(text);
 
-        for word in text.split_inclusive(' ') {
-            let trimmed = word.trim_end_matches(' ');
-            let trailing_space = word.len() > trimmed.len();
-            if !trimmed.is_empty() {
-                let width = measure_text_styled(
-                    trimmed,
-                    FontSpec {
-                        kind,
-                        font: self.style.font,
-                        font_size,
-                        bold: self.bold,
-                        italic: self.italic,
-                    },
-                );
-                let space_w = if self.line.pending_space {
-                    self.current_space_width()
-                } else {
-                    0.0
-                };
-                self.wrap_if_needed(space_w + width);
-                let had_space = self.line.pending_space;
-                let word_x = if had_space {
-                    self.cursor_x + self.current_space_width()
-                } else {
-                    self.cursor_x
-                };
-                let b_start = base_offset.saturating_add(cursor);
-                let b_end = b_start.saturating_add(trimmed.len());
-                self.push_or_coalesce_word(
-                    trimmed,
-                    (word_x, width, font_size),
-                    (b_start, b_end),
-                    (kind, base, had_space),
-                );
-                self.record_line_metrics(line_ascent, line_descent);
-                self.glyph_boxes.push(SourceGlyphBox {
-                    byte_start: b_start,
-                    byte_end: b_end,
-                    rect: Rect::new(word_x, -base, width, font_size * 1.25),
-                });
-                self.spoken_parts.push(trimmed.to_owned());
-                self.cursor_x = word_x + width;
-                self.line.pending_space = false;
+        for (line_idx, raw_line) in trimmed_trailing_nl.split('\n').enumerate() {
+            if line_idx > 0 {
+                self.flush_line(0.0);
             }
-            if trailing_space {
-                self.emit_space();
+            let mut cursor = 0_usize;
+            for word in raw_line.split_inclusive(' ') {
+                let trimmed = word.trim_end_matches(' ');
+                let trailing_space = word.len() > trimmed.len();
+                if !trimmed.is_empty() {
+                    self.ensure_item_marker_emitted();
+                    let width = measure_text_styled(
+                        trimmed,
+                        FontSpec {
+                            kind,
+                            font: self.style.font,
+                            font_size,
+                            bold: self.bold,
+                            italic: self.italic,
+                        },
+                    );
+                    let space_w = if self.line.pending_space {
+                        self.current_space_width()
+                    } else {
+                        0.0
+                    };
+                    self.wrap_if_needed(space_w + width);
+                    let had_space = self.line.pending_space;
+                    let word_x = if had_space {
+                        self.cursor_x + self.current_space_width()
+                    } else {
+                        self.cursor_x
+                    };
+                    let b_start = base_offset
+                        .saturating_add(line_offset)
+                        .saturating_add(cursor);
+                    let b_end = b_start.saturating_add(trimmed.len());
+                    self.push_or_coalesce_word(
+                        trimmed,
+                        (word_x, width, font_size),
+                        (b_start, b_end),
+                        (kind, base, had_space),
+                    );
+                    self.record_line_metrics(line_ascent, line_descent);
+                    self.line.has_body_content = true;
+                    self.glyph_boxes.push(SourceGlyphBox {
+                        byte_start: b_start,
+                        byte_end: b_end,
+                        rect: Rect::new(word_x, -base, width, font_size * 1.25),
+                    });
+                    self.spoken_parts.push(trimmed.to_owned());
+                    self.cursor_x = word_x + width;
+                    self.line.pending_space = false;
+                }
+                if trailing_space {
+                    self.emit_space();
+                }
+                cursor = cursor.saturating_add(word.len());
             }
-            cursor = cursor.saturating_add(word.len());
+            line_offset = line_offset.saturating_add(raw_line.len()).saturating_add(1);
         }
     }
 
@@ -660,6 +803,7 @@ impl<'a> LayoutBuilder<'a> {
 
     fn emit_math(&mut self, latex: &str, display: bool, byte_start: usize, byte_end: usize) {
         let laid = self.math.layout_math(latex, display);
+        self.ensure_item_marker_emitted();
         if display {
             self.flush_line(6.0);
         } else {
@@ -726,6 +870,7 @@ impl<'a> LayoutBuilder<'a> {
         self.math_mls.push(laid.math_ml);
         let descent = (laid.height - laid.baseline).max(self.body_size() * 0.35);
         self.record_line_metrics(laid.baseline + 2.0, descent);
+        self.line.has_body_content = true;
         if display {
             self.max_content_x = self.max_content_x.max(origin_x + laid.width);
             self.flush_line(8.0);
@@ -739,13 +884,14 @@ impl<'a> LayoutBuilder<'a> {
             return;
         }
         let right_edge = self.pad_x + self.inner_w;
-        if self.line.has_content && self.cursor_x + next_w > right_edge {
+        if self.line.has_body_content && self.cursor_x + next_w > right_edge {
             self.flush_line(0.0);
         }
     }
 
     fn finish(mut self, max_width: f64) -> CardLayout {
         self.flush_pending_text();
+        self.ensure_item_marker_emitted();
         self.flush_line(0.0);
         let max_y = self
             .runs
