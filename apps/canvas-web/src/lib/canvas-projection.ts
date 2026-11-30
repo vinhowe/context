@@ -1,5 +1,6 @@
-import type { CanvasHudState } from "#lib/canvas-actions";
+import { type CanvasHudState, createPrefsActions, createSelectionStyleActions } from "#lib/canvas-actions";
 import type { ToolMode } from "#lib/input";
+import { saveUserPrefs } from "#lib/prefs-sync";
 import {
   type CanvasBridge,
   type CanvasContextMenuState,
@@ -9,9 +10,11 @@ import {
   type RenderedCard,
   type SelectionOverlayView,
   type SemanticNode,
+  type ToolPrefsSnapshot,
   type VisibleConnector,
   type VisibleSection,
 } from "#lib/wasm/bridge";
+import type { WidgetLayerActions } from "#lib/widget-session";
 
 /** Find a visible Section whose screen-space header pill contains `(sx, sy)`. */
 function findSectionHeaderAt(sections: VisibleSection[], sx: number, sy: number): VisibleSection | undefined {
@@ -134,4 +137,45 @@ export function buildContextMenuState(
   const rect = canvasEl.getBoundingClientRect();
   const actions = bridge.prepareContextMenuAt(e.clientX - rect.left, e.clientY - rect.top, isApple);
   return actions.length > 0 ? { x: e.clientX, y: e.clientY, actions } : null;
+}
+
+/** Build `WidgetLayerActions` adapter around a widget controller. */
+export function buildWidgetActions(ctrl: {
+  handleSandboxMessage: (id: string, raw: unknown) => boolean;
+  handleTimeout: (id: string) => void;
+  deactivate: () => void;
+}): WidgetLayerActions {
+  return {
+    onMessage: (id, raw) => ctrl.handleSandboxMessage(id, raw),
+    onTimeout: (id) => ctrl.handleTimeout(id),
+    onDone: () => ctrl.deactivate(),
+  };
+}
+
+/** Create preferences and selection-style action handlers for the canvas page. */
+export function createPagePrefsAndStyle(opts: {
+  getBridge: () => CanvasBridge | null;
+  isReadOnly: () => boolean;
+  setToolPrefs: (prefs: ToolPrefsSnapshot) => void;
+  syncUiSlice: () => void;
+  markDirty: () => void;
+}) {
+  return {
+    prefsActions: createPrefsActions((fn) => {
+      const b = opts.getBridge();
+      if (!b) return;
+      fn(b.canvas);
+      const prefs = b.readToolPrefs();
+      opts.setToolPrefs(prefs);
+      saveUserPrefs(prefs);
+      opts.markDirty();
+    }),
+    styleActions: createSelectionStyleActions((fn) => {
+      const b = opts.getBridge();
+      if (!b || opts.isReadOnly()) return;
+      fn(b.canvas);
+      opts.syncUiSlice();
+      opts.markDirty();
+    }),
+  };
 }

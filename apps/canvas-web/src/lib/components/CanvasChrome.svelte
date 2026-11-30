@@ -11,10 +11,12 @@
   import SelectionBar from "#lib/components/SelectionBar.svelte";
   import ShareDialog from "#lib/components/ShareDialog.svelte";
   import ToolConfigBar from "#lib/components/ToolConfigBar.svelte";
+  import VimModeBadge from "#lib/components/VimModeBadge.svelte";
   import Button from "#lib/components/ui/button/Button.svelte";
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import type { ResolvedBootSession } from "#lib/guest";
   import type { ToolMode } from "#lib/input";
+  import type { VimSubMode } from "#lib/live-preview";
   import type {
     ActionDescriptor,
     CanvasContextMenuState,
@@ -34,6 +36,7 @@
     remotePeers: PeerCursor[];
     isEditing: boolean;
     editingTextStyle: CardStyle | null;
+    vimSubMode?: VimSubMode | null | undefined;
     contextMenu: CanvasContextMenuState | null;
     isApple: boolean;
     hud: CanvasHudState;
@@ -129,6 +132,10 @@
       onSelectColor={p.prefsActions.selectColor}
       onAddColorOklch={p.prefsActions.addColorOklch}
     />
+  {/if}
+
+  {#if p.vimSubMode}
+    <VimModeBadge mode={p.vimSubMode} />
   {/if}
 
   {#if showSelectionBar}

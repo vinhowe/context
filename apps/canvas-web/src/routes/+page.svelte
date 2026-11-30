@@ -5,8 +5,6 @@
     applyCardTextSplice,
     type CanvasHudState,
     createKeyHandlers,
-    createPrefsActions,
-    createSelectionStyleActions,
     DEFAULT_HUD_STATE,
     executeCanvasAction,
     filterPaletteActions,
@@ -14,7 +12,9 @@
   import { parseToolMode, resolveCanvasCursor } from "#lib/canvas-helpers";
   import {
     buildContextMenuState,
+    buildWidgetActions,
     type CanvasOverlaySnapshot,
+    createPagePrefsAndStyle,
     EMPTY_OVERLAY_SNAPSHOT,
     readHudSlice,
     readOverlaySnapshot,
@@ -26,7 +26,7 @@
   import type { SurfaceRenderer } from "#lib/gpu/types";
   import { DEFAULT_BOOT_SESSION, isActionAllowedInReadOnly, type ResolvedBootSession } from "#lib/guest";
   import type { ToolMode } from "#lib/input";
-  import { saveUserPrefs } from "#lib/prefs-sync";
+  import type { VimSubMode } from "#lib/live-preview";
   import type { CanvasSyncTransport } from "#lib/sync";
   import {
     type CanvasBridge,
@@ -35,12 +35,7 @@
     type TextSpliceInput,
     type ToolPrefsSnapshot,
   } from "#lib/wasm/bridge";
-  import {
-    bindWidgetController,
-    EMPTY_WIDGET_VIEW,
-    type WidgetLayerActions,
-    type WidgetViewState,
-  } from "#lib/widget-session";
+  import { bindWidgetController, EMPTY_WIDGET_VIEW, type WidgetViewState } from "#lib/widget-session";
 
   let canvasEl: HTMLCanvasElement | undefined = $state();
   let toolMode = $state<ToolMode>("select");
@@ -53,6 +48,7 @@
   let hud = $state<CanvasHudState>(DEFAULT_HUD_STATE);
   let editingSectionId = $state<string | null>(null);
   let editingConnectorId = $state<string | null>(null);
+  let vimSubMode = $state<VimSubMode | null>(null);
   let view = $state<CanvasOverlaySnapshot>(EMPTY_OVERLAY_SNAPSHOT);
   let widgetView = $state<WidgetViewState>(EMPTY_WIDGET_VIEW);
   let bootSession = $state<ResolvedBootSession>(DEFAULT_BOOT_SESSION);
@@ -83,16 +79,12 @@
     onViewChange: (next) => (widgetView = next),
     onCommitUi: commitAndDirty,
   });
-  const widgetActions: WidgetLayerActions = {
-    onMessage: (id, raw) => widgetCtrl.handleSandboxMessage(id, raw),
-    onTimeout: (id) => widgetCtrl.handleTimeout(id),
-    onDone: () => widgetCtrl.deactivate(),
-  };
+  const widgetActions = buildWidgetActions(widgetCtrl);
 
   function resetOverlays(): void {
     widgetCtrl.reset();
     widgetView = EMPTY_WIDGET_VIEW;
-    editingSectionId = editingConnectorId = contextMenu = hoverPos = null;
+    editingSectionId = editingConnectorId = contextMenu = hoverPos = vimSubMode = null;
     paletteOpen = switcherOpen = shareOpen = isDrawingInk = spacePanning = false;
     view = EMPTY_OVERLAY_SNAPSHOT;
   }
@@ -134,18 +126,12 @@
     });
   }
 
-  const prefsActions = createPrefsActions((fn) => {
-    if (!bridge) return;
-    fn(bridge.canvas);
-    toolPrefs = bridge.readToolPrefs();
-    saveUserPrefs(toolPrefs);
-    markDirty();
-  });
-  const styleActions = createSelectionStyleActions((fn) => {
-    if (!bridge || bootSession.readOnly) return;
-    fn(bridge.canvas);
-    syncUiSlice();
-    markDirty();
+  const { prefsActions, styleActions } = createPagePrefsAndStyle({
+    getBridge: () => bridge,
+    isReadOnly: () => bootSession.readOnly,
+    setToolPrefs: (p) => (toolPrefs = p),
+    syncUiSlice,
+    markDirty,
   });
 
   function handleCanvasDblClick(e: MouseEvent): void {
@@ -173,12 +159,27 @@
     refreshOverlayProjection();
   }
 
+  function commitInlineEdit(kind: "section" | "connector", id: string, value: string): void {
+    if (kind === "section" && editingSectionId === id) {
+      editingSectionId = null;
+      styleActions.setSectionTitle(id, value);
+    } else if (kind === "connector" && editingConnectorId === id) {
+      editingConnectorId = null;
+      styleActions.setConnectorLabel(id, value);
+    }
+  }
+
   function closeEditor(): void {
     if (!bridge || !view.editSession) return;
     bridge.canvas.endEditing();
+    vimSubMode = null;
     view = { ...view, editSession: null };
     commitAndDirty();
   }
+
+  const activeVimSubMode = $derived<VimSubMode | null>(
+    toolPrefs.vim_mode && view.editSession !== null ? (vimSubMode ?? "normal") : null,
+  );
 
   const isEditingAny = $derived(
     view.editSession !== null || editingSectionId !== null || editingConnectorId !== null || widgetView.active !== null,
@@ -259,18 +260,11 @@
     editSession={view.editSession}
     remotePeers={view.remotePeers}
     vimMode={toolPrefs.vim_mode}
+    onVimSubModeChange={(mode: VimSubMode | null) => (vimSubMode = mode)}
     layoutMath={(latex: string, display: boolean) => bridge?.layoutMath(latex, display) ?? null}
-    onCommitSectionTitle={(id: string, title: string) => {
-      if (editingSectionId !== id) return;
-      editingSectionId = null;
-      styleActions.setSectionTitle(id, title);
-    }}
+    onCommitSectionTitle={(id: string, title: string) => commitInlineEdit("section", id, title)}
     onCancelSectionEdit={() => (editingSectionId = null)}
-    onCommitConnectorLabel={(id: string, label: string) => {
-      if (editingConnectorId !== id) return;
-      editingConnectorId = null;
-      styleActions.setConnectorLabel(id, label);
-    }}
+    onCommitConnectorLabel={(id: string, label: string) => commitInlineEdit("connector", id, label)}
     onCancelConnectorEdit={() => (editingConnectorId = null)}
     onSplice={(s: TextSpliceInput) => applyCardTextSplice(bridge, bootSession.readOnly, s, commitAndDirty)}
     onCloseEditor={closeEditor}
@@ -284,6 +278,7 @@
     remotePeers={view.remotePeers}
     isEditing={isEditingAny}
     editingTextStyle={view.editSession?.style ?? null}
+    vimSubMode={activeVimSubMode}
     {contextMenu}
     {isApple}
     {hud}

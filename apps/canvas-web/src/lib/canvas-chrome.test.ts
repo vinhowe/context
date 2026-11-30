@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { compile } from "svelte/compiler";
 
 const COMPONENTS_DIR = join(dirname(fileURLToPath(import.meta.url)), "components");
+const REPO_ROOT = resolve(COMPONENTS_DIR, "../../../../..");
 
 function compileSvelte(fileName: string, generate: "client" | "server") {
   const filename = join(COMPONENTS_DIR, fileName);
@@ -35,6 +36,34 @@ void describe("Canvas tight-viewport chrome invariants (i-92bb7a)", () => {
     for (const file of ["CommandPalette.svelte", "BoardSwitcher.svelte", "ShareDialog.svelte"]) {
       const src = compileSvelte(file, "client").source;
       assert.match(src, /max-h-full/, `${file} dialog must bound height inside tight viewports`);
+    }
+  });
+});
+
+void describe("Global Vim mode indicator in Canvas chrome (i-da6ee5)", () => {
+  void it("removes canvas-anchored data-vim-mode from CardEditorOverlay and mounts VimModeBadge in CanvasChrome", () => {
+    const editor = compileSvelte("CardEditorOverlay.svelte", "client").source;
+    assert.equal(editor.includes("data-vim-mode"), false, "CardEditorOverlay must not anchor the Vim badge on canvas");
+    assert.match(editor, /subscribeVimSubMode/);
+
+    const chrome = compileSvelte("CanvasChrome.svelte", "client").source;
+    assert.match(chrome, /<VimModeBadge\b/);
+
+    const badge = compileSvelte("VimModeBadge.svelte", "server");
+    assert.match(badge.source, /data-vim-mode=\{mode\}/);
+    assert.match(badge.source, /status\.vim_mode/);
+    assert.match(badge.source, /\bui-trim\b/);
+    assert.match(badge.source, /<FloatingBar\b/);
+  });
+
+  void it("keeps status.vim_mode catalog variants strictly draft and covers all 6 Vim sub-modes", () => {
+    const catalog = readFileSync(resolve(REPO_ROOT, "copy/catalog.toml"), "utf8");
+    const idx = catalog.indexOf('[entries."status.vim_mode"]');
+    assert.notEqual(idx, -1, "Missing copy/catalog.toml key: status.vim_mode");
+    const block = catalog.slice(idx, idx + 260);
+    assert.match(block, /status = "draft"/);
+    for (const variant of ["normal", "insert", "replace", "visual", "visual-line", "visual-block"]) {
+      assert.match(block, new RegExp(`^${variant}\\s*=`, "m"), `Missing status.vim_mode variant: ${variant}`);
     }
   });
 });

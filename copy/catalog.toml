@@ -172,6 +172,16 @@ webgpu = "WebGPU"
 fallback = "Canvas 2D"
 booting = "Starting renderer..."
 
+[entries."status.vim_mode"]
+status = "draft"
+[entries."status.vim_mode".variants]
+normal = "Normal"
+insert = "Insert"
+replace = "Replace"
+visual = "Visual"
+visual-line = "Visual Line"
+visual-block = "Visual Block"
+
 [entries."eraser.mode_pixel"]
 status = "approved"
 template = "Pixel"

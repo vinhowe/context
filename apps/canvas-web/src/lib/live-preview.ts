@@ -10,7 +10,7 @@ import type { CardStyle } from "#lib/wasm/bridge";
 /** Extension compartment for live-toggling `@replit/codemirror-vim` without remounting the editor. */
 const vimCompartment = new Compartment();
 
-export type VimSubMode = "normal" | "insert" | "visual" | "visual-line" | "visual-block";
+export type VimSubMode = "normal" | "insert" | "replace" | "visual" | "visual-line" | "visual-block";
 
 export interface LivePreviewConfig {
   layoutMath: LayoutMathFn;
@@ -191,15 +191,40 @@ function buildLiveDecorations(state: EditorState, config: LivePreviewConfig): De
   return Decoration.set(decos, true);
 }
 
-/** Read the current CodeMirror Vim sub-mode for status badges and Escape gating. */
+/** Normalize a CodeMirror Vim `vim-mode-change` event payload into a canonical `VimSubMode`. */
+export function parseVimModeEvent(event: { mode?: string; subMode?: string }): VimSubMode {
+  if (event.mode === "insert") return "insert";
+  if (event.mode === "replace") return "replace";
+  if (event.mode === "visual") {
+    if (event.subMode === "linewise") return "visual-line";
+    if (event.subMode === "blockwise") return "visual-block";
+    return "visual";
+  }
+  return "normal";
+}
+
+/** Read the current CodeMirror Vim sub-mode for global status badges and Escape gating. */
 export function readVimSubMode(view: EditorView): VimSubMode {
-  const v = getCM(view)?.state.vim;
+  const cm = getCM(view);
+  const v = cm?.state.vim;
   if (!v) return "normal";
-  if (v.insertMode) return "insert";
+  if (v.insertMode) return cm.state.overwrite || v.mode === "replace" ? "replace" : "insert";
+  if (v.mode === "replace") return "replace";
   if (v.visualBlock) return "visual-block";
   if (v.visualLine) return "visual-line";
   if (v.visualMode) return "visual";
   return "normal";
+}
+
+/** Subscribe to synchronous CodeMirror Vim mode transitions on an active editor view. */
+export function subscribeVimSubMode(view: EditorView, onChange: (mode: VimSubMode) => void): () => void {
+  const cm = getCM(view);
+  if (!cm) return () => undefined;
+  const listener = (event: { mode?: string; subMode?: string }) => {
+    onChange(parseVimModeEvent(event));
+  };
+  cm.on("vim-mode-change", listener);
+  return () => cm.off("vim-mode-change", listener);
 }
 
 /** Toggle `@replit/codemirror-vim` live inside an already-mounted card editor. */
