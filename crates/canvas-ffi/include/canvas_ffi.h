@@ -32,6 +32,16 @@ typedef struct CanvasFrameView {
   float active_color_a;
   bool can_undo;
   bool can_redo;
+  const float *glyph_ptr;
+  size_t glyph_float_len;
+  const float *slug_curve_ptr;
+  size_t slug_curve_float_len;
+  const uint32_t *slug_band_ptr;
+  size_t slug_band_u32_len;
+  uint64_t slug_epoch;
+  const float *image_quad_ptr;
+  size_t image_quad_float_len;
+  uint64_t image_assets_epoch;
 } CanvasFrameView;
 
 CanvasHandle *canvas_create(const char *board_id);
@@ -46,6 +56,8 @@ bool canvas_register_font(
     const uint8_t *bytes_ptr,
     size_t bytes_len
 );
+bool canvas_needs_redraw(const CanvasHandle *handle);
+bool canvas_take_needs_redraw(CanvasHandle *handle);
 uint8_t canvas_toggle_eraser(CanvasHandle *handle);
 uint8_t canvas_toggle_previous_tool(CanvasHandle *handle);
 
@@ -69,6 +81,7 @@ void canvas_pointer_cancel(CanvasHandle *handle);
 bool canvas_create_card_centered(CanvasHandle *handle, double viewport_w, double viewport_h);
 bool canvas_undo(CanvasHandle *handle);
 bool canvas_redo(CanvasHandle *handle);
+bool canvas_dispatch_json(CanvasHandle *handle, const char *command_json);
 
 char *canvas_search_actions_json(CanvasHandle *handle, const char *query, bool is_apple);
 uint8_t canvas_run_action(
@@ -129,6 +142,7 @@ void canvas_set_selection_ink_color(CanvasHandle *handle, float l, float c, floa
 void canvas_adjust_selection_ink_width(CanvasHandle *handle, float delta);
 char *canvas_visible_sections_json(CanvasHandle *handle, double viewport_w, double viewport_h);
 bool canvas_set_section_title(CanvasHandle *handle, const char *node_id, const char *title);
+void canvas_set_editing_section(CanvasHandle *handle, const char *node_id);
 void canvas_set_selection_section_fill(CanvasHandle *handle, float l, float c, float h);
 void canvas_set_selection_connector_color(CanvasHandle *handle, float l, float c, float h);
 void canvas_adjust_selection_connector_width(CanvasHandle *handle, float delta);
@@ -140,6 +154,7 @@ void canvas_set_selection_connector_caps(
 void canvas_cycle_selection_connector_caps(CanvasHandle *handle);
 char *canvas_visible_connectors_json(CanvasHandle *handle, double viewport_w, double viewport_h);
 bool canvas_set_connector_label(CanvasHandle *handle, const char *node_id, const char *label);
+void canvas_set_editing_connector(CanvasHandle *handle, const char *node_id);
 char *canvas_hit_test_connector_at(CanvasHandle *handle, double screen_x, double screen_y);
 char *canvas_prepare_context_menu_at_json(
     CanvasHandle *handle,
@@ -179,6 +194,16 @@ char *canvas_tool_prefs_json(CanvasHandle *handle);
 bool canvas_apply_tool_prefs_json(CanvasHandle *handle, const char *prefs_json);
 
 CanvasFrameView canvas_prepare_frame(CanvasHandle *handle, double viewport_w, double viewport_h);
+void canvas_set_dpr(CanvasHandle *handle, double dpr);
+void canvas_set_media_asset_status(
+    CanvasHandle *handle,
+    const char *sha256,
+    bool has_page_index,
+    uint32_t page_index,
+    const char *status
+);
+char *canvas_image_assets_json(CanvasHandle *handle);
+char *canvas_inspect_viewport_json(CanvasHandle *handle);
 
 char *canvas_semantic_tree_json(CanvasHandle *handle);
 char *canvas_visible_widgets_json(CanvasHandle *handle, double viewport_w, double viewport_h);
@@ -187,6 +212,7 @@ char *canvas_begin_widget_interaction(CanvasHandle *handle, const char *node_id)
 char *canvas_begin_widget_interaction_at(CanvasHandle *handle, double world_x, double world_y);
 void canvas_end_widget_interaction(CanvasHandle *handle);
 char *canvas_create_widget_json(CanvasHandle *handle, const char *spec_json);
+char *canvas_create_media_json(CanvasHandle *handle, const char *spec_json);
 bool canvas_update_widget_state(
     CanvasHandle *handle,
     const char *node_id,

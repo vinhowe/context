@@ -14,7 +14,7 @@ struct RectInstance {
   float2 origin_rel;
   float2 size;
   float4 color;
-  float4 params; // x = corner_radius, y = rotation_rad, z = stroke_width
+  float4 params; // x = corner_radius, y = rotation_rad, z = stroke_width, w = stroke_mode
 };
 
 struct InkSegment {
@@ -116,6 +116,7 @@ struct RectVsOut {
   float4 color;
   float radius_pt;
   float stroke_pt;
+  float stroke_mode [[flat]];
 };
 
 vertex RectVsOut rect_vs(
@@ -151,7 +152,16 @@ vertex RectVsOut rect_vs(
   out.half_size_pt = half_pt;
   out.color = inst.color;
   out.radius_pt = min(inst.params.x * cam.zoom, min(half_pt.x, half_pt.y));
-  out.stroke_pt = max(1.0f, inst.params.z * min(cam.zoom, 1.5f));
+  if (inst.params.z <= 0.0f) {
+    out.stroke_pt = 0.0f;
+    out.stroke_mode = 0.0f;
+  } else if (inst.params.w >= 0.5f) {
+    out.stroke_pt = max(0.5f, inst.params.z * cam.zoom);
+    out.stroke_mode = 1.0f;
+  } else {
+    out.stroke_pt = max(1.0f, inst.params.z * min(cam.zoom, 1.5f));
+    out.stroke_mode = 0.0f;
+  }
   return out;
 }
 
@@ -164,9 +174,29 @@ fragment float4 rect_fs(RectVsOut in [[stage_in]], constant CameraUniforms &cam 
   float d = sd_round_box(in.local_pt, in.half_size_pt, in.radius_pt);
   float aa = 1.0f;
   float fill_cov = 1.0f - smoothstep(-aa, aa, d);
+  float3 fill_srgb = linear_to_srgb(in.color.rgb);
+
+  // Borderless filled rect (params.z <= 0)
+  if (in.stroke_pt <= 0.0f) {
+    float out_a = clamp(in.color.a * fill_cov, 0.0f, 1.0f);
+    if (out_a < 0.002f) {
+      discard_fragment();
+    }
+    return float4(fill_srgb, out_a);
+  }
+
   float border_cov = fill_cov * smoothstep(-in.stroke_pt - aa, -in.stroke_pt + aa, d);
 
-  float3 fill_srgb = linear_to_srgb(in.color.rgb);
+  // Stroke-only hollow rect with explicit color (params.z > 0 && params.w >= 0.5)
+  if (in.stroke_mode >= 0.5f) {
+    float out_a = clamp(in.color.a * border_cov, 0.0f, 1.0f);
+    if (out_a < 0.002f) {
+      discard_fragment();
+    }
+    return float4(fill_srgb, out_a);
+  }
+
+  // Legacy filled rect + auto-derived border (params.z > 0 && params.w < 0.5)
   float3 border_srgb = cam.is_dark > 0.5f
     ? min(fill_srgb * 1.18f + 0.08f, float3(1.0f))
     : max(fill_srgb * 0.86f, float3(0.0f));

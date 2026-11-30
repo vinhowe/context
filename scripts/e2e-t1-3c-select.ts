@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForSelector } from "./e2e-cdp.ts";
-import { CDP_MOD, clickAt, dragMouse, pressKey, queryBoxes, RUST_MOD, rustModsToCdp } from "./e2e-cdp-input.ts";
+import { CDP_MOD, clickAt, dragMouse, pressKey, RUST_MOD, rustModsToCdp } from "./e2e-cdp-input.ts";
+import { queryInspectCards } from "./e2e-inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -23,7 +24,7 @@ async function createGroupedPair(ctx: Parameters<TestCase["run"]>[0], boardId: s
     { x: c2.left + c2.width * 0.5, y: c2.top + c2.height * 0.5 },
     { x: c2.left + c2.width * 0.5 + 180, y: c2.top + c2.height * 0.5 },
   ]);
-  const boxes = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => a.left - b.left);
+  const boxes = (await queryInspectCards(cdp)).sort((a, b) => a.left - b.left);
   const b0 = boxes[0];
   const b1 = boxes[1];
   if (!b0 || !b1) throw new Error("Expected 2 cards to group");
@@ -56,7 +57,7 @@ export const TIER1_3C_SELECT: TestCase[] = [
           { x: c2.left + c2.width * 0.5, y: c2.top + c2.height * 0.5 },
           { x: c2.left + c2.width * 0.5 + 180, y: c2.top + c2.height * 0.5 },
         ]);
-        const boxes = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => a.left - b.left);
+        const boxes = (await queryInspectCards(cdp)).sort((a, b) => a.left - b.left);
         const b0 = boxes[0];
         const b1 = boxes[1];
         if (!b0 || !b1) throw new Error("Expected 2 cards");
@@ -108,7 +109,7 @@ export const TIER1_3C_SELECT: TestCase[] = [
           ],
           rustModsToCdp(RUST_MOD.ALT),
         );
-        assertEqual((await queryBoxes(cdp, "[data-card-id]")).length, 2, "Alt+Drag did not duplicate card");
+        assertEqual((await queryInspectCards(cdp)).length, 2, "Alt+Drag did not duplicate card");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();
@@ -172,7 +173,7 @@ export const TIER1_3C_SELECT: TestCase[] = [
           modifiers: CDP_MOD.SHIFT,
         });
         await delay(100);
-        const moved = (await queryBoxes(cdp, "[data-card-id]"))[0];
+        const moved = (await queryInspectCards(cdp))[0];
         assertOk(moved !== undefined && Math.abs(moved.top - c1.top) < 3, "Mid-drag Shift should lock Y axis");
         assertNoBrowserErrors(cdp);
       } finally {

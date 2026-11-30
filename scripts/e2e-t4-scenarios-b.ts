@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e-cdp.ts";
-import { CDP_MOD, clickAt, dragMouse, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
+import { waitForCanvasBoot, waitForCondition } from "./e2e-cdp.ts";
+import { CDP_MOD, clickAt, dragMouse, pressKey } from "./e2e-cdp-input.ts";
 import {
   createBoardApi,
   createFolderApi,
@@ -12,6 +12,12 @@ import {
   searchResultsApi,
   SHARE_COOKIE_NAME,
 } from "./e2e-clients.ts";
+import {
+  assertZeroRestingWidgetDom,
+  queryInspectCards,
+  queryInspectWidgets,
+  waitForInspectWidget,
+} from "./e2e-inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -79,11 +85,10 @@ export const TIER4_SCENARIOS_B: TestCase[] = [
           }, `Palette surfaced ${query}`);
           await pressKey(cdp, "Enter", "Enter");
           await waitForCanvasBoot(cdp);
-          await waitForSelector(cdp, `[data-widget-id="s6-w-${idx}"]`);
-          const leaked = await cdp.evalJson<boolean>(
-            `Boolean(document.querySelector('[data-widget-id="s6-w-${prevIdx}"]'))`,
-          );
+          await waitForInspectWidget(cdp, `s6-w-${idx}`);
+          const leaked = (await queryInspectWidgets(cdp)).some((w) => w.id === `s6-w-${prevIdx}`);
           assertEqual(leaked, false, `Widget s6-w-${prevIdx} bled into StressBoard-${idx}`);
+          await assertZeroRestingWidgetDom(cdp);
           assertOk(
             (await cdp.evalJson<number>(`document.querySelectorAll("iframe").length`)) <= 1,
             "Pooled iframe limit exceeded",
@@ -212,7 +217,7 @@ export const TIER4_SCENARIOS_B: TestCase[] = [
           { x: c1.left - 280, y: c1.top + 20 },
         ]);
         await createCardViaToolbar(cdp, "MarathonB");
-        const boxes = await queryBoxes(cdp, "[data-card-id]");
+        const boxes = await queryInspectCards(cdp);
         if (!boxes[0] || !boxes[1]) throw new Error("Missing cards");
         await selectBoxCenter(cdp, boxes[0]);
         await selectBoxCenter(cdp, boxes[1], CDP_MOD.SHIFT);
@@ -226,7 +231,7 @@ export const TIER4_SCENARIOS_B: TestCase[] = [
         await pressKey(cdp, "c", "KeyC", CDP_MOD.CTRL);
         await pressKey(cdp, "v", "KeyV", CDP_MOD.CTRL);
         await delay(100);
-        assertEqual((await queryBoxes(cdp, "[data-card-id]")).length, 3, "Expected pasted leaf copy");
+        assertEqual((await queryInspectCards(cdp)).length, 3, "Expected pasted leaf copy");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();

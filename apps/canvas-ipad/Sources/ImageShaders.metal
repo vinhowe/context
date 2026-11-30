@@ -1,0 +1,230 @@
+#include <metal_stdlib>
+using namespace metal;
+
+struct CameraUniforms {
+  float2 origin;
+  float2 viewport;
+  float zoom;
+  float dpr;
+  float is_dark;
+  float _pad;
+};
+
+struct ImageQuadInstance {
+  float2 origin_rel;
+  float2 size;
+  float2 uv_min;
+  float2 uv_max;
+  float rotation_rad;
+  float corner_radius;
+  uint flags_bits;
+  uint texture_id_bits;
+  float4 tint;
+};
+
+constant uint IMAGE_STATE_MASK = 0x3u;
+constant uint IMAGE_STATE_TEXTURE = 0u;
+constant uint IMAGE_STATE_LOADING = 1u;
+constant uint IMAGE_STATE_MISSING = 2u;
+constant uint IMAGE_FLAG_LOCKED = 4u;
+constant uint IMAGE_FLAG_BORDER = 8u;
+
+static inline float img_linear_channel_to_srgb(float v) {
+  float c = clamp(v, 0.0f, 1.0f);
+  return (c <= 0.0031308f) ? (c * 12.92f) : (1.055f * pow(c, 1.0f / 2.4f) - 0.055f);
+}
+
+static inline float3 img_linear_to_srgb(float3 rgb) {
+  return float3(
+    img_linear_channel_to_srgb(rgb.r),
+    img_linear_channel_to_srgb(rgb.g),
+    img_linear_channel_to_srgb(rgb.b)
+  );
+}
+
+static inline float3 img_oklch_to_srgb(float l, float c, float h_deg) {
+  float h = h_deg * 0.01745329252f;
+  float a = c * cos(h);
+  float b = c * sin(h);
+
+  float l_ = l + 0.39633778f * a + 0.21580376f * b;
+  float m_ = l - 0.10556135f * a - 0.06385417f * b;
+  float s_ = l - 0.08948418f * a - 1.2914855f * b;
+
+  float l3 = l_ * l_ * l_;
+  float m3 = m_ * m_ * m_;
+  float s3 = s_ * s_ * s_;
+
+  float3 lin = float3(
+    4.0767417f * l3 - 3.3077116f * m3 + 0.23096994f * s3,
+    -1.268438f * l3 + 2.6097574f * m3 - 0.34131938f * s3,
+    -0.0041960863f * l3 - 0.7034186f * m3 + 1.7076147f * s3
+  );
+  return img_linear_to_srgb(lin);
+}
+
+static inline float4 img_over_premult(float4 dst, float3 src_srgb, float src_a) {
+  float inv = 1.0f - src_a;
+  return float4(src_srgb * src_a + dst.rgb * inv, src_a + dst.a * inv);
+}
+
+static inline float img_sd_round_box(float2 p, float2 b, float r) {
+  float2 q = abs(p) - b + float2(r);
+  return length(max(q, float2(0.0f))) + min(max(q.x, q.y), 0.0f) - r;
+}
+
+static inline float4 img_apply_locked_badge(
+  float4 dst,
+  float2 local_pt,
+  float2 half_pt,
+  bool dark,
+  float alpha
+) {
+  if (min(half_pt.x, half_pt.y) <= 12.0f) {
+    return dst;
+  }
+  float2 badge_center = float2(half_pt.x - 10.0f, -half_pt.y + 10.0f);
+  float dist = length(local_pt - badge_center);
+  float badge_cov = 1.0f - smoothstep(3.2f, 4.4f, dist);
+  float3 badge_rgb = img_oklch_to_srgb(dark ? 0.72f : 0.55f, 0.14f, 240.0f);
+  return img_over_premult(dst, badge_rgb, badge_cov * 0.85f * alpha);
+}
+
+static inline float4 img_eval_fallback_card(
+  uint state,
+  float2 local_pt,
+  float2 half_pt,
+  float fill_cov,
+  float border_cov,
+  bool dark,
+  float alpha
+) {
+  float3 fill_srgb = img_oklch_to_srgb(dark ? 0.25f : 0.92f, 0.0f, 0.0f);
+  float3 border_srgb = img_oklch_to_srgb(dark ? 0.36f : 0.80f, 0.0f, 0.0f);
+  float cue_cov = 0.0f;
+  float3 cue_srgb = border_srgb;
+
+  if (state == IMAGE_STATE_MISSING) {
+    fill_srgb = img_oklch_to_srgb(dark ? 0.26f : 0.93f, 0.03f, 75.0f);
+    border_srgb = img_oklch_to_srgb(dark ? 0.62f : 0.68f, 0.14f, 70.0f);
+    cue_srgb = border_srgb;
+    float stripe = abs((local_pt.x + local_pt.y) - round((local_pt.x + local_pt.y) / 14.0f) * 14.0f);
+    cue_cov = (1.0f - smoothstep(0.6f, 1.6f, stripe)) * 0.22f * fill_cov;
+  } else if (state != IMAGE_STATE_LOADING) {
+    // IMAGE_STATE_CORRUPT (3u)
+    fill_srgb = img_oklch_to_srgb(dark ? 0.26f : 0.93f, 0.035f, 25.0f);
+    border_srgb = img_oklch_to_srgb(dark ? 0.62f : 0.60f, 0.19f, 25.0f);
+    cue_srgb = border_srgb;
+    float arm = min(half_pt.x, half_pt.y) * 0.28f;
+    float in_box = step(max(abs(local_pt.x), abs(local_pt.y)), arm);
+    float d_diag = min(abs(local_pt.x - local_pt.y), abs(local_pt.x + local_pt.y));
+    cue_cov = (1.0f - smoothstep(1.0f, 2.2f, d_diag)) * in_box * 0.65f * fill_cov;
+  }
+
+  float4 out = float4(fill_srgb * (fill_cov * alpha), fill_cov * alpha);
+  out = img_over_premult(out, cue_srgb, cue_cov * alpha);
+  return img_over_premult(out, border_srgb, border_cov * 0.85f * alpha);
+}
+
+struct ImageVsOut {
+  float4 pos [[position]];
+  float2 uv;
+  float2 local_pt;
+  float2 half_size_pt;
+  float radius_pt;
+  float stroke_pt;
+  uint flags [[flat]];
+  float4 tint;
+};
+
+vertex ImageVsOut image_vs(
+  uint vid [[vertex_id]],
+  uint iid [[instance_id]],
+  constant CameraUniforms &cam [[buffer(0)]],
+  const device ImageQuadInstance *quads [[buffer(1)]]
+) {
+  constexpr float2 quad[6] = {
+    float2(0.0f, 0.0f), float2(1.0f, 0.0f), float2(0.0f, 1.0f),
+    float2(1.0f, 0.0f), float2(1.0f, 1.0f), float2(0.0f, 1.0f)
+  };
+  ImageQuadInstance inst = quads[iid];
+  float pad = 4.0f;
+  float2 size_pt = inst.size * cam.zoom;
+  float2 half_pt = size_pt * 0.5f;
+  float2 local = (quad[vid] - 0.5f) * (size_pt + float2(pad * 2.0f));
+
+  float c = cos(inst.rotation_rad);
+  float s = sin(inst.rotation_rad);
+  float2 rotated = float2(local.x * c - local.y * s, local.x * s + local.y * c);
+  float2 center_pt = (inst.origin_rel + inst.size * 0.5f) * cam.zoom;
+  float2 screen = center_pt + rotated;
+
+  float2 ndc = float2(
+    (screen.x / cam.viewport.x) * 2.0f - 1.0f,
+    1.0f - (screen.y / cam.viewport.y) * 2.0f
+  );
+
+  float2 unit_uv = local / max(size_pt, float2(0.0001f)) + 0.5f;
+
+  ImageVsOut out;
+  out.pos = float4(ndc, 0.0f, 1.0f);
+  out.uv = mix(inst.uv_min, inst.uv_max, unit_uv);
+  out.local_pt = local;
+  out.half_size_pt = half_pt;
+  out.radius_pt = min(inst.corner_radius * cam.zoom, min(half_pt.x, half_pt.y));
+  out.stroke_pt = max(1.0f, min(cam.zoom, 1.5f));
+  out.flags = inst.flags_bits;
+  out.tint = inst.tint;
+  return out;
+}
+
+fragment float4 image_fs(
+  ImageVsOut in [[stage_in]],
+  constant CameraUniforms &cam [[buffer(0)]],
+  texture2d<float> image_tex [[texture(0)]],
+  sampler image_sampler [[sampler(0)]]
+) {
+  float d = img_sd_round_box(in.local_pt, in.half_size_pt, in.radius_pt);
+  float aa = 1.0f;
+  float fill_cov = 1.0f - smoothstep(-aa, aa, d);
+  if (fill_cov < 0.002f) {
+    discard_fragment();
+  }
+  float border_cov = fill_cov * smoothstep(-in.stroke_pt - aa, -in.stroke_pt + aa, d);
+
+  uint state = in.flags & IMAGE_STATE_MASK;
+  bool dark = cam.is_dark > 0.5f;
+  float alpha_mul = clamp(in.tint.a, 0.0f, 1.0f);
+  float3 tint_srgb = img_linear_to_srgb(in.tint.rgb);
+
+  float4 out_col = float4(0.0f);
+
+  if (state == IMAGE_STATE_TEXTURE) {
+    float4 texel = image_tex.sample(image_sampler, in.uv);
+    // texel is premultiplied sRGB BGRA; tint modulates color and alpha in premultiplied space.
+    out_col = float4(texel.rgb * tint_srgb * alpha_mul, texel.a * alpha_mul) * fill_cov;
+    if ((in.flags & IMAGE_FLAG_BORDER) != 0u) {
+      float3 border_srgb = img_oklch_to_srgb(dark ? 0.34f : 0.82f, 0.0f, 0.0f);
+      out_col = img_over_premult(out_col, border_srgb, border_cov * 0.65f * alpha_mul);
+    }
+  } else {
+    out_col = img_eval_fallback_card(
+      state,
+      in.local_pt,
+      in.half_size_pt,
+      fill_cov,
+      border_cov,
+      dark,
+      alpha_mul
+    );
+  }
+
+  if ((in.flags & IMAGE_FLAG_LOCKED) != 0u) {
+    out_col = img_apply_locked_badge(out_col, in.local_pt, in.half_size_pt, dark, alpha_mul);
+  }
+
+  if (out_col.a < 0.002f) {
+    discard_fragment();
+  }
+  return out_col;
+}

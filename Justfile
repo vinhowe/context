@@ -45,13 +45,12 @@ dev-canvas-web:
 dev-canvas-server:
     cargo run -p canvas-server
 
-build-wasm:
-    RUSTFLAGS="" cargo build --target wasm32-unknown-unknown -p canvas-wasm
-    wasm-bindgen --target web --out-dir crates/canvas-wasm/pkg target/wasm32-unknown-unknown/debug/canvas_wasm.wasm
+build-wasm: build-wasm-release
 
 build-wasm-release:
     RUSTFLAGS="" cargo build --release --target wasm32-unknown-unknown -p canvas-wasm
     wasm-bindgen --target web --out-dir crates/canvas-wasm/pkg target/wasm32-unknown-unknown/release/canvas_wasm.wasm
+    if command -v wasm-opt >/dev/null 2>&1; then wasm-opt -O2 --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals crates/canvas-wasm/pkg/canvas_wasm_bg.wasm -o crates/canvas-wasm/pkg/canvas_wasm_bg.wasm; fi
 
 build-ipad-sim:
     bash scripts/build-ipad.sh sim

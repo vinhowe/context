@@ -1,5 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { CDP_MOD, dragMouse, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
+import { CDP_MOD, dragMouse, pressKey } from "./e2e-cdp-input.ts";
+import { inspectViewport, queryInspectCards } from "./e2e-inspect.ts";
 import { assertNoBrowserErrors, createCardViaToolbar, openBoardPage, selectBoxCenter } from "./e2e-page-ops.ts";
 import { assertEqual, assertOk, type TestCase } from "./e2e-types.ts";
 
@@ -41,7 +42,7 @@ export const TIER2_3C_TRANSFORM: TestCase[] = [
           clickCount: 1,
         });
         await delay(80);
-        assertEqual((await queryBoxes(cdp, "[data-card-id]")).length, 1, "Canceled Alt+Drag must not leave duplicate");
+        assertEqual((await queryInspectCards(cdp)).length, 1, "Canceled Alt+Drag must not leave duplicate");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();
@@ -59,17 +60,17 @@ export const TIER2_3C_TRANSFORM: TestCase[] = [
       try {
         const c1 = await createCardViaToolbar(cdp, "MinClamp");
         await selectBoxCenter(cdp, c1);
-        const se = (await queryBoxes(cdp, '[data-selection-handle="se"]'))[0];
+        const se = (await inspectViewport(cdp)).selection.handles.find((h) => h.kind === "se");
         if (!se) throw new Error("Missing SE handle");
         await dragMouse(
           cdp,
           [
-            { x: se.left, y: se.top },
+            { x: se.x, y: se.y },
             { x: c1.left - 200, y: c1.top - 200 },
           ],
           CDP_MOD.ALT,
         );
-        const after = (await queryBoxes(cdp, "[data-card-id]"))[0];
+        const after = (await queryInspectCards(cdp))[0];
         assertOk(after !== undefined && after.width > 20 && after.height > 20, "Inverted or collapsed card bounds");
         assertNoBrowserErrors(cdp);
       } finally {
@@ -98,7 +99,7 @@ export const TIER2_3C_TRANSFORM: TestCase[] = [
           ],
           CDP_MOD.SHIFT,
         );
-        const after = (await queryBoxes(cdp, "[data-card-id]"))[0];
+        const after = (await queryInspectCards(cdp))[0];
         assertOk(
           after !== undefined &&
             Number.isFinite(after.left) &&
@@ -122,17 +123,17 @@ export const TIER2_3C_TRANSFORM: TestCase[] = [
       try {
         const c1 = await createCardViaToolbar(cdp, "AutoHeight Layout Guard");
         await selectBoxCenter(cdp, c1);
-        const se = (await queryBoxes(cdp, '[data-selection-handle="se"]'))[0];
+        const se = (await inspectViewport(cdp)).selection.handles.find((h) => h.kind === "se");
         if (!se) throw new Error("Missing SE handle");
         await dragMouse(
           cdp,
           [
-            { x: se.left, y: se.top },
-            { x: se.left - 80, y: se.top - 40 },
+            { x: se.x, y: se.y },
+            { x: se.x - 80, y: se.y - 40 },
           ],
           CDP_MOD.SHIFT,
         );
-        const after = (await queryBoxes(cdp, "[data-card-id]"))[0];
+        const after = (await queryInspectCards(cdp))[0];
         assertOk(after !== undefined && after.width >= 60 && after.height >= 30, "Card shrank below readable bounds");
         assertNoBrowserErrors(cdp);
       } finally {
@@ -155,7 +156,7 @@ export const TIER2_3C_TRANSFORM: TestCase[] = [
           { x: c1.left + c1.width * 0.5 - 160, y: c1.top + c1.height * 0.5 },
         ]);
         await createCardViaToolbar(cdp, "Grp2");
-        const boxes = await queryBoxes(cdp, "[data-card-id]");
+        const boxes = await queryInspectCards(cdp);
         if (!boxes[0] || !boxes[1]) throw new Error("Missing 2 cards");
         await selectBoxCenter(cdp, boxes[0]);
         await selectBoxCenter(cdp, boxes[1], CDP_MOD.SHIFT);
@@ -169,18 +170,10 @@ export const TIER2_3C_TRANSFORM: TestCase[] = [
           ],
           CDP_MOD.ALT,
         );
-        assertEqual(
-          (await queryBoxes(cdp, "[data-card-id]")).length,
-          4,
-          "Alt+Drag group should duplicate both children",
-        );
+        assertEqual((await queryInspectCards(cdp)).length, 4, "Alt+Drag group should duplicate both children");
         await pressKey(cdp, "z", "KeyZ", CDP_MOD.CTRL);
         await delay(100);
-        assertEqual(
-          (await queryBoxes(cdp, "[data-card-id]")).length,
-          2,
-          "Undo should remove duplicated group atomically",
-        );
+        assertEqual((await queryInspectCards(cdp)).length, 2, "Undo should remove duplicated group atomically");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();

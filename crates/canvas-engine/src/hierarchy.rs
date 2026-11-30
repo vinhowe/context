@@ -87,7 +87,7 @@ pub fn group_selection(engine: &mut CanvasEngine) {
     };
 
     let group_id = engine.alloc_node_id("group");
-    let z_order = format!("a{:06}", engine.next_id_seq);
+    let z_order = engine.alloc_foreground_z_order();
     let group_node = Node {
         id: group_id.clone(),
         parent: common_parent,

@@ -198,6 +198,88 @@ struct CanvasInkOcrPayload: Codable, Equatable, Sendable {
   let updated_at_ms: Int64
 }
 
+enum CanvasMediaLockState: Equatable, Sendable {
+  case none
+  case unlocked
+  case locked
+  case mixed
+}
+
+enum CanvasImageAssetKind: String, Codable, Equatable, Sendable {
+  case media_image
+  case media_pdf_page
+  case widget_snapshot
+}
+
+struct CanvasImageAssetDescriptor: Codable, Equatable, Sendable {
+  let texture_id: UInt32
+  let kind: CanvasImageAssetKind
+  let sha256: String?
+  let mime: String?
+  let page_index: UInt32?
+  let data_url: String?
+  let world_width: Double
+  let world_height: Double
+  let target_px_w: UInt32
+  let target_px_h: UInt32
+}
+
+enum CanvasMediaSourceSpec: Encodable, Sendable {
+  case image(blob: String, mime: String)
+  case pdfPage(blob: String, pageIndex: UInt32)
+
+  private enum CodingKeys: String, CodingKey {
+    case kind, blob, mime, page_index
+  }
+
+  func encode(to encoder: Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    switch self {
+    case .image(let blob, let mime):
+      try container.encode("image", forKey: .kind)
+      try container.encode(blob, forKey: .blob)
+      try container.encode(mime, forKey: .mime)
+    case .pdfPage(let blob, let pageIndex):
+      try container.encode("pdf_page", forKey: .kind)
+      try container.encode(blob, forKey: .blob)
+      try container.encode(pageIndex, forKey: .page_index)
+    }
+  }
+}
+
+struct CanvasMediaCreateItem: Encodable, Sendable {
+  let source: CanvasMediaSourceSpec
+  let width: Double
+  let height: Double
+  let x: Double?
+  let y: Double?
+  let is_locked: Bool?
+
+  init(
+    source: CanvasMediaSourceSpec,
+    width: Double,
+    height: Double,
+    x: Double? = nil,
+    y: Double? = nil,
+    is_locked: Bool? = nil
+  ) {
+    self.source = source
+    self.width = width
+    self.height = height
+    self.x = x
+    self.y = y
+    self.is_locked = is_locked
+  }
+}
+
+private struct CanvasMediaCreateRequest: Encodable {
+  let items: [CanvasMediaCreateItem]
+  let screen_x: Double?
+  let screen_y: Double?
+  let gap: Double
+  let select_created: Bool
+}
+
 private func withOptionalCString<R>(_ value: String?, _ body: (UnsafePointer<CChar>?) -> R) -> R {
   if let value {
     return value.withCString { body($0) }
@@ -226,6 +308,11 @@ final class CanvasEngineBridge {
   @ObservationIgnored private var lastCameraOriginX: Double = 0
   @ObservationIgnored private var lastCameraOriginY: Double = 0
   @ObservationIgnored private var lastCameraZoom: Double = 1.0
+  @ObservationIgnored private var lastViewportW: Double = 0
+  @ObservationIgnored private var lastViewportH: Double = 0
+  @ObservationIgnored private var lastDpr: Double = 0
+  @ObservationIgnored private var cachedImageAssetsEpoch: UInt64? = nil
+  @ObservationIgnored private var cachedImageAssets: [CanvasImageAssetDescriptor] = []
   @ObservationIgnored var captureActiveWidgetSnapshot: (@MainActor (@escaping @MainActor @Sendable (String?) -> Void) -> Void)?
   @ObservationIgnored var captureWidgetSnapshotOwnerId: ObjectIdentifier?
   @ObservationIgnored private(set) var isCapturingWidgetSnapshot = false
@@ -244,11 +331,20 @@ final class CanvasEngineBridge {
   var activeWidget: CanvasRenderedWidget? = nil
   var semanticTree: CanvasSemanticTree = CanvasSemanticTree(reading_order: [])
   var widgetSandboxResetToken: Int = 0
-  var editingSectionId: String? = nil
+  private(set) var editingSectionId: String? = nil
   var renderedConnectors: [CanvasVisibleConnector] = []
-  var editingConnectorId: String? = nil
+  private(set) var editingConnectorId: String? = nil
   var selectionOverlay: CanvasSelectionOverlay = .empty
+  var mediaLockState: CanvasMediaLockState = .none
   var editSession: CanvasEditSession? = nil
+
+  var activeMediaLock: Bool? {
+    switch mediaLockState {
+    case .locked: return true
+    case .unlocked: return false
+    case .none, .mixed: return nil
+    }
+  }
   var eraserMode: CanvasEraserMode = .vectorSplit
   var penPresets: [Float] = [2.0, 4.0, 8.0]
   var activePenPreset: Int = 1
@@ -307,18 +403,40 @@ final class CanvasEngineBridge {
     }
   }
 
-  func registerBundledFonts() {
-    guard let h = handle else { return }
-    let urls = Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? []
+  @discardableResult
+  func registerFont(key: String, data: Data) -> Bool {
+    let registered = registerFontRaw(key: key, data: data)
+    if registered {
+      onNeedsRedraw?()
+    }
+    return registered
+  }
+
+  @discardableResult
+  func registerBundledFonts() -> Int {
+    guard !isDisposed, handle != nil else { return 0 }
+    let urls = (Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? [])
+      .sorted { $0.lastPathComponent < $1.lastPathComponent }
+    var registeredCount = 0
     for url in urls {
       guard let data = try? Data(contentsOf: url), !data.isEmpty else { continue }
       let key = url.deletingPathExtension().lastPathComponent
-      key.withCString { keyPtr in
-        data.withUnsafeBytes { raw in
-          if let base = raw.bindMemory(to: UInt8.self).baseAddress {
-            _ = canvas_register_font(h, keyPtr, base, data.count)
-          }
-        }
+      if registerFontRaw(key: key, data: data) {
+        registeredCount += 1
+      }
+    }
+    if registeredCount > 0 {
+      onNeedsRedraw?()
+    }
+    return registeredCount
+  }
+
+  private func registerFontRaw(key: String, data: Data) -> Bool {
+    guard !isDisposed, let h = handle, !key.isEmpty, !data.isEmpty else { return false }
+    return key.withCString { keyPtr in
+      data.withUnsafeBytes { raw -> Bool in
+        guard let base = raw.bindMemory(to: UInt8.self).baseAddress else { return false }
+        return canvas_register_font(h, keyPtr, base, data.count)
       }
     }
   }
@@ -377,6 +495,10 @@ final class CanvasEngineBridge {
     isPaletteOpen = false
     isSpacePanning = false
     selectionOverlay = .empty
+    mediaLockState = .none
+    lastDpr = 0
+    cachedImageAssetsEpoch = nil
+    cachedImageAssets = []
     renderedCards = []
     renderedSections = []
     renderedConnectors = []
@@ -548,6 +670,32 @@ final class CanvasEngineBridge {
 
   // MARK: - Focus-Swap Native Editing & Portable Card Layout
 
+  func setEditingSection(_ id: String?) {
+    editingSectionId = id
+    if !isDisposed, let h = handle {
+      withOptionalCString(id) { canvas_set_editing_section(h, $0) }
+    }
+    if id != nil, lastViewportW > 0, lastViewportH > 0 {
+      refreshRenderedSections(viewportW: lastViewportW, viewportH: lastViewportH)
+    } else if id == nil, !renderedSections.isEmpty {
+      renderedSections = []
+    }
+    onNeedsRedraw?()
+  }
+
+  func setEditingConnector(_ id: String?) {
+    editingConnectorId = id
+    if !isDisposed, let h = handle {
+      withOptionalCString(id) { canvas_set_editing_connector(h, $0) }
+    }
+    if id != nil, lastViewportW > 0, lastViewportH > 0 {
+      refreshRenderedConnectors(viewportW: lastViewportW, viewportH: lastViewportH)
+    } else if id == nil, !renderedConnectors.isEmpty {
+      renderedConnectors = []
+    }
+    onNeedsRedraw?()
+  }
+
   @discardableResult
   func beginEditing(atX x: Double, y: Double) -> Bool {
     if activeWidget != nil || isCapturingWidgetSnapshot {
@@ -555,17 +703,23 @@ final class CanvasEngineBridge {
       isCapturingWidgetSnapshot = false
       endWidgetInteraction()
     }
+    if lastViewportW > 0 && lastViewportH > 0 {
+      refreshRenderedSections(viewportW: lastViewportW, viewportH: lastViewportH)
+    }
     if let hitSection = renderedSections.first(where: { s in
       x >= s.header_x && x <= s.header_x + s.header_width
         && y >= s.header_y && y <= s.header_y + s.header_height
     }) {
-      editingSectionId = hitSection.node_id
+      setEditingSection(hitSection.node_id)
       return true
+    }
+    if editingSectionId == nil && !renderedSections.isEmpty {
+      renderedSections = []
     }
     if let h = handle, let connPtr = canvas_hit_test_connector_at(h, x, y) {
       let cid = String(cString: connPtr)
       canvas_free_string(connPtr)
-      editingConnectorId = cid
+      setEditingConnector(cid)
       return true
     }
     guard let h = handle, let ptr = canvas_begin_editing_at(h, x, y) else { return false }
@@ -657,6 +811,7 @@ final class CanvasEngineBridge {
   func refreshSelectionOverlay() {
     guard let h = handle, let ptr = canvas_selection_overlay_json(h) else {
       selectionOverlay = .empty
+      if mediaLockState != .none { mediaLockState = .none }
       return
     }
     defer { canvas_free_string(ptr) }
@@ -665,6 +820,16 @@ final class CanvasEngineBridge {
       let decoded = try? JSONDecoder().decode(CanvasSelectionOverlay.self, from: data)
     {
       if decoded != selectionOverlay { selectionOverlay = decoded }
+      let hasMediaToggle = decoded.context_actions.contains { $0.id == "arrange.toggle_lock" }
+      let nextLockState: CanvasMediaLockState
+      if !hasMediaToggle {
+        nextLockState = .none
+      } else if let locked = decoded.active_media_lock {
+        nextLockState = locked ? .locked : .unlocked
+      } else {
+        nextLockState = .mixed
+      }
+      if nextLockState != mediaLockState { mediaLockState = nextLockState }
     }
   }
 
@@ -742,9 +907,9 @@ final class CanvasEngineBridge {
   }
 
   func setSectionTitle(nodeId: String, title: String) {
-    editingSectionId = nil
+    setEditingSection(nil)
     guard let h = handle else { return }
-    _ = nodeId.withCString { nid in
+    nodeId.withCString { nid in
       title.withCString { t in
         _ = canvas_set_section_title(h, nid, t)
       }
@@ -799,7 +964,7 @@ final class CanvasEngineBridge {
   }
 
   func setConnectorLabel(nodeId: String, label: String) {
-    editingConnectorId = nil
+    setEditingConnector(nil)
     guard let h = handle else { return }
     nodeId.withCString { nid in
       label.withCString { lbl in
@@ -911,8 +1076,7 @@ final class CanvasEngineBridge {
     }
     if effect == 4 {
       refreshSelectionOverlay()
-      editingConnectorId = selectionOverlay.selected_ids.first
-      onNeedsRedraw?()
+      setEditingConnector(selectionOverlay.selected_ids.first)
       return
     }
     if effect != 0 {
@@ -951,8 +1115,7 @@ final class CanvasEngineBridge {
       return true
     case 6:
       refreshSelectionOverlay()
-      editingConnectorId = selectionOverlay.selected_ids.first
-      onNeedsRedraw?()
+      setEditingConnector(selectionOverlay.selected_ids.first)
       return true
     case 1, 3:
       if readToolPrefsJson() != prevPrefsJson {
@@ -1176,6 +1339,7 @@ final class CanvasEngineBridge {
     if let h = handle {
       _ = canvas_undo(h)
     }
+    refreshSelectionOverlay()
     refreshSemanticTree()
     scheduleOcrIfNeeded()
     flushSyncOutbox()
@@ -1186,6 +1350,7 @@ final class CanvasEngineBridge {
     if let h = handle {
       _ = canvas_redo(h)
     }
+    refreshSelectionOverlay()
     refreshSemanticTree()
     scheduleOcrIfNeeded()
     flushSyncOutbox()
@@ -1406,7 +1571,157 @@ final class CanvasEngineBridge {
     }
   }
 
-  func prepareFrame(viewportW: Double, viewportH: Double, isDark: Bool = true) -> CanvasFrameView {
+  // MARK: - Media, Image Assets, DPR & Raw Dispatch
+
+  func setDpr(_ dpr: Double) {
+    guard !isDisposed, let h = handle, dpr.isFinite, dpr > 0, dpr != lastDpr else { return }
+    lastDpr = dpr
+    canvas_set_dpr(h, dpr)
+  }
+
+  func setMediaAssetStatus(sha256: String, pageIndex: UInt32?, status: String) {
+    guard !isDisposed, let h = handle, !sha256.isEmpty else { return }
+    sha256.withCString { shaPtr in
+      status.withCString { statusPtr in
+        canvas_set_media_asset_status(
+          h,
+          shaPtr,
+          pageIndex != nil,
+          pageIndex ?? 0,
+          statusPtr
+        )
+      }
+    }
+  }
+
+  func imageAssets(forEpoch epoch: UInt64) -> [CanvasImageAssetDescriptor] {
+    guard !isDisposed, let h = handle else { return [] }
+    if cachedImageAssetsEpoch == epoch {
+      return cachedImageAssets
+    }
+    guard let ptr = canvas_image_assets_json(h) else {
+      cachedImageAssetsEpoch = epoch
+      cachedImageAssets = []
+      return []
+    }
+    defer { canvas_free_string(ptr) }
+    let json = String(cString: ptr)
+    let decoded: [CanvasImageAssetDescriptor]
+    if let data = json.data(using: .utf8),
+      let items = try? JSONDecoder().decode([CanvasImageAssetDescriptor].self, from: data)
+    {
+      decoded = items
+    } else {
+      decoded = []
+    }
+    cachedImageAssetsEpoch = epoch
+    cachedImageAssets = decoded
+    return decoded
+  }
+
+  func inspectViewportJson() -> String? {
+    guard !isDisposed, let h = handle, let ptr = canvas_inspect_viewport_json(h) else {
+      return nil
+    }
+    defer { canvas_free_string(ptr) }
+    return String(cString: ptr)
+  }
+
+  func inspectViewport() -> CanvasViewportInspection? {
+    guard let json = inspectViewportJson(),
+      let data = json.data(using: .utf8)
+    else {
+      return nil
+    }
+    return try? JSONDecoder().decode(CanvasViewportInspection.self, from: data)
+  }
+
+  @discardableResult
+  func dispatchJson(_ commandJson: String) -> Bool {
+    guard !isDisposed, let h = handle else { return false }
+    let ok = commandJson.withCString { canvas_dispatch_json(h, $0) }
+    if ok {
+      refreshSelectionOverlay()
+      refreshEditSession()
+      refreshSemanticTree()
+      flushSyncOutbox()
+      onNeedsRedraw?()
+    }
+    return ok
+  }
+
+  @discardableResult
+  func createMedia(
+    items: [CanvasMediaCreateItem],
+    screenPoint: CGPoint? = nil,
+    gap: Double = 24.0,
+    selectCreated: Bool = true
+  ) -> [String] {
+    guard !isDisposed, !items.isEmpty, let h = handle else { return [] }
+    let req = CanvasMediaCreateRequest(
+      items: items,
+      screen_x: screenPoint.map { Double($0.x) },
+      screen_y: screenPoint.map { Double($0.y) },
+      gap: gap,
+      select_created: selectCreated
+    )
+    guard let payloadData = try? JSONEncoder().encode(req),
+      let payloadJson = String(data: payloadData, encoding: .utf8)
+    else {
+      return []
+    }
+    guard let ptr = payloadJson.withCString({ canvas_create_media_json(h, $0) }) else {
+      return []
+    }
+    defer { canvas_free_string(ptr) }
+    let json = String(cString: ptr)
+    guard let data = json.data(using: .utf8),
+      let createdIds = try? JSONDecoder().decode([String].self, from: data),
+      !createdIds.isEmpty
+    else {
+      return []
+    }
+    refreshSelectionOverlay()
+    refreshEditSession()
+    refreshSemanticTree()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+    return createdIds
+  }
+
+  func screenToWorld(_ point: CGPoint) -> CGPoint {
+    let z = max(0.02, min(32.0, lastCameraZoom))
+    return CGPoint(
+      x: lastCameraOriginX + Double(point.x) / z,
+      y: lastCameraOriginY + Double(point.y) / z
+    )
+  }
+
+  func viewportCenterWorld(viewportW: Double, viewportH: Double) -> CGPoint {
+    screenToWorld(CGPoint(x: viewportW * 0.5, y: viewportH * 0.5))
+  }
+
+  var needsRedraw: Bool {
+    guard !isDisposed, let h = handle else { return false }
+    return canvas_needs_redraw(h)
+  }
+
+  @discardableResult
+  func takeNeedsRedraw() -> Bool {
+    guard !isDisposed, let h = handle else { return false }
+    return canvas_take_needs_redraw(h)
+  }
+
+  func requestRedraw() {
+    onNeedsRedraw?()
+  }
+
+  func prepareFrame(
+    viewportW: Double,
+    viewportH: Double,
+    dpr: Double? = nil,
+    isDark: Bool = true
+  ) -> CanvasFrameView {
     guard let h = handle else {
       return CanvasFrameView(
         origin_x: 0,
@@ -1428,13 +1743,28 @@ final class CanvasEngineBridge {
         active_color_b: 0.95,
         active_color_a: 1,
         can_undo: false,
-        can_redo: false
+        can_redo: false,
+        glyph_ptr: nil,
+        glyph_float_len: 0,
+        slug_curve_ptr: nil,
+        slug_curve_float_len: 0,
+        slug_band_ptr: nil,
+        slug_band_u32_len: 0,
+        slug_epoch: 0,
+        image_quad_ptr: nil,
+        image_quad_float_len: 0,
+        image_assets_epoch: 0
       )
+    }
+    if let dpr {
+      setDpr(dpr)
     }
     canvas_set_theme_dark(h, isDark)
     let now = CACurrentMediaTime()
     let dt = min(max(now - lastPresenceStepTime, 0.0), 0.1)
     lastPresenceStepTime = now
+    lastViewportW = viewportW
+    lastViewportH = viewportH
     let step = canvas_step_presence(h, dt)
     let view = canvas_prepare_frame(h, viewportW, viewportH)
     lastCameraOriginX = view.origin_x
@@ -1459,9 +1789,17 @@ final class CanvasEngineBridge {
     }
     if view.can_undo != canUndo { canUndo = view.can_undo }
     if view.can_redo != canRedo { canRedo = view.can_redo }
-    refreshRenderedCards(viewportW: viewportW, viewportH: viewportH)
-    refreshRenderedSections(viewportW: viewportW, viewportH: viewportH)
-    refreshRenderedConnectors(viewportW: viewportW, viewportH: viewportH)
+    if !renderedCards.isEmpty { renderedCards = [] }
+    if editingSectionId != nil {
+      refreshRenderedSections(viewportW: viewportW, viewportH: viewportH)
+    } else if !renderedSections.isEmpty {
+      renderedSections = []
+    }
+    if editingConnectorId != nil {
+      refreshRenderedConnectors(viewportW: viewportW, viewportH: viewportH)
+    } else if !renderedConnectors.isEmpty {
+      renderedConnectors = []
+    }
     refreshRenderedWidgets(viewportW: viewportW, viewportH: viewportH)
     refreshSelectionOverlay()
     refreshEditSession()
@@ -1469,9 +1807,78 @@ final class CanvasEngineBridge {
     if (step & 1) != 0 {
       refreshRemotePeers()
     }
-    if (step & 1) != 0 || (step & 2) != 0 {
+    let rustNeedsRedraw = canvas_take_needs_redraw(h)
+    if (step & 1) != 0 || (step & 2) != 0 || rustNeedsRedraw {
       onNeedsRedraw?()
     }
     return view
+  }
+
+  func prepareFrameSnapshot(
+    viewportW: Double,
+    viewportH: Double,
+    dpr: Double? = nil,
+    isDark: Bool = true
+  ) -> CanvasFrameSnapshot {
+    let view = prepareFrame(viewportW: viewportW, viewportH: viewportH, dpr: dpr, isDark: isDark)
+    return Self.snapshot(from: view)
+  }
+
+  func prepareSlugPass(
+    _ slugPass: MetalSlugPass,
+    viewportW: Double,
+    viewportH: Double,
+    dpr: Double? = nil,
+    isDark: Bool = true
+  ) -> CanvasFrameSnapshot {
+    let view = prepareFrame(viewportW: viewportW, viewportH: viewportH, dpr: dpr, isDark: isDark)
+    slugPass.prepareFrame(frame: view)
+    return Self.snapshot(from: view)
+  }
+
+  func prepareImagePass(
+    _ imagePass: MetalImagePass,
+    viewportW: Double,
+    viewportH: Double,
+    dpr: Double? = nil,
+    isDark: Bool = true
+  ) -> CanvasFrameSnapshot {
+    let view = prepareFrame(viewportW: viewportW, viewportH: viewportH, dpr: dpr, isDark: isDark)
+    let assets =
+      (view.image_assets_epoch > 0 || view.image_quad_float_len > 0)
+      ? imageAssets(forEpoch: view.image_assets_epoch)
+      : []
+    imagePass.prepareFrame(frame: view, assets: assets)
+    return Self.snapshot(from: view)
+  }
+
+  private static func snapshot(from view: CanvasFrameView) -> CanvasFrameSnapshot {
+    CanvasFrameSnapshot(
+      originX: view.origin_x,
+      originY: view.origin_y,
+      zoom: view.zoom,
+      drawOps: copyFloats(view.draw_op_ptr, count: view.draw_op_float_len),
+      rects: copyFloats(view.rect_ptr, count: view.rect_float_len),
+      ink: copyFloats(view.ink_ptr, count: view.ink_float_len),
+      glyphs: copyFloats(view.glyph_ptr, count: view.glyph_float_len),
+      slugCurves: copyFloats(view.slug_curve_ptr, count: view.slug_curve_float_len),
+      slugBands: copyUInt32s(view.slug_band_ptr, count: view.slug_band_u32_len),
+      slugEpoch: view.slug_epoch,
+      imageQuads: copyFloats(view.image_quad_ptr, count: view.image_quad_float_len),
+      imageAssetsEpoch: view.image_assets_epoch,
+      nodeCount: Int(view.node_count),
+      canUndo: view.can_undo,
+      canRedo: view.can_redo
+    )
+  }
+
+  private static func copyFloats(_ ptr: UnsafePointer<Float>?, count: Int) -> [Float] {
+    guard let ptr, count > 0 else { return [] }
+    return Array(UnsafeBufferPointer(start: ptr, count: count))
+  }
+
+  private static func copyUInt32s(_ ptr: UnsafePointer<UInt32>?, count: Int) -> [UInt32] {
+    guard let ptr, count > 0 else { return [] }
+    return Array(UnsafeBufferPointer(start: ptr, count: count))
   }
 }

@@ -14,6 +14,7 @@ import {
   twoFingerPan,
 } from "./e2e-cdp-input.ts";
 import { createBoardApi, createShareLinkApi, httpJson, mcpRpc, mcpToolCall } from "./e2e-clients.ts";
+import { queryInspectCards, waitForInspectSection } from "./e2e-inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -104,7 +105,7 @@ export const TIER3_PAIRWISE_B: TestCase[] = [
           { x: c1.left - 160, y: c1.top + 20 },
         ]);
         await createCardViaToolbar(cdp, "DeepK2");
-        const boxes = await queryBoxes(cdp, "[data-card-id]");
+        const boxes = await queryInspectCards(cdp);
         if (!boxes[0] || !boxes[1]) throw new Error("Missing pair");
         await selectBoxCenter(cdp, boxes[0]);
         await selectBoxCenter(cdp, boxes[1], CDP_MOD.SHIFT);
@@ -136,7 +137,7 @@ export const TIER3_PAIRWISE_B: TestCase[] = [
           { x: 460, y: 120 },
           { x: 860, y: 460 },
         ]);
-        await waitForSelector(cdp, "[data-section-id]");
+        await waitForInspectSection(cdp);
         const aria = await queryAriaNodes(cdp);
         assertOk(
           aria.some((a) => a.headingLevel === "1" && a.label.includes("Heading One")),

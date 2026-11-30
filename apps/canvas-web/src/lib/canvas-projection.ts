@@ -1,17 +1,20 @@
-import type { CanvasHudState } from "#lib/canvas-actions";
+import { type CanvasHudState, createPrefsActions, createSelectionStyleActions } from "#lib/canvas-actions";
+import { parseToolMode } from "#lib/canvas-helpers";
 import type { ToolMode } from "#lib/input";
+import { saveUserPrefs } from "#lib/prefs-sync";
 import {
   type CanvasBridge,
   type CanvasContextMenuState,
   type EditSessionView,
   EMPTY_SELECTION_OVERLAY,
   type PeerCursor,
-  type RenderedCard,
   type SelectionOverlayView,
   type SemanticNode,
+  type ToolPrefsSnapshot,
   type VisibleConnector,
   type VisibleSection,
 } from "#lib/wasm/bridge";
+import type { WidgetLayerActions } from "#lib/widget-session";
 
 /** Find a visible Section whose screen-space header pill contains `(sx, sy)`. */
 function findSectionHeaderAt(sections: VisibleSection[], sx: number, sy: number): VisibleSection | undefined {
@@ -31,7 +34,6 @@ function findConnectorLabelAt(connectors: VisibleConnector[], sx: number, sy: nu
 
 export interface CanvasOverlaySnapshot {
   remotePeers: PeerCursor[];
-  visibleCards: RenderedCard[];
   visibleSections: VisibleSection[];
   visibleConnectors: VisibleConnector[];
   selectionOverlay: SelectionOverlayView;
@@ -41,7 +43,6 @@ export interface CanvasOverlaySnapshot {
 
 export const EMPTY_OVERLAY_SNAPSHOT: CanvasOverlaySnapshot = {
   remotePeers: [],
-  visibleCards: [],
   visibleSections: [],
   visibleConnectors: [],
   selectionOverlay: EMPTY_SELECTION_OVERLAY,
@@ -59,7 +60,6 @@ export function readOverlaySnapshot(
   const h = canvasEl.clientHeight;
   return {
     remotePeers: bridge.readRemotePeers(),
-    visibleCards: bridge.readVisibleCards(w, h),
     visibleSections: bridge.readVisibleSections(w, h),
     visibleConnectors: bridge.readVisibleConnectors(w, h),
     selectionOverlay: bridge.readSelectionOverlay(),
@@ -68,8 +68,77 @@ export function readOverlaySnapshot(
   };
 }
 
+/** Sync active section/connector inline-edit target to WASM and optionally mark dirty. */
+export function syncInlineEdit(
+  bridge: CanvasBridge | null,
+  kind: "section" | "connector",
+  id: string | null,
+  markDirty?: () => void,
+): string | null {
+  if (kind === "section") bridge?.canvas.setEditingSection(id);
+  else bridge?.canvas.setEditingConnector(id);
+  markDirty?.();
+  return id;
+}
+
+/** Read full UI projection slice after canvas mutation. */
+export function readSyncUiSlice(
+  bridge: CanvasBridge,
+  canvasEl: HTMLCanvasElement,
+  prevHud: CanvasHudState,
+  prevToolMode: ToolMode,
+): { toolMode: ToolMode; hud: CanvasHudState; toolPrefs: ToolPrefsSnapshot; view: CanvasOverlaySnapshot } {
+  return {
+    toolMode: parseToolMode(bridge.canvas.toolMode()) ?? prevToolMode,
+    hud: readHudSlice(bridge, prevHud),
+    toolPrefs: bridge.readToolPrefs(),
+    view: readOverlaySnapshot(bridge, canvasEl, bridge.readSemanticTree().reading_order),
+  };
+}
+
+/** Build `WidgetLayerActions` adapter around a widget controller. */
+export function buildWidgetActions(ctrl: {
+  handleSandboxMessage: (id: string, raw: unknown) => boolean;
+  handleTimeout: (id: string) => void;
+  deactivate: () => void;
+}): WidgetLayerActions {
+  return {
+    onMessage: (id, raw) => ctrl.handleSandboxMessage(id, raw),
+    onTimeout: (id) => ctrl.handleTimeout(id),
+    onDone: () => ctrl.deactivate(),
+  };
+}
+
+/** Create preferences and selection-style action handlers for the canvas page. */
+export function createPagePrefsAndStyle(opts: {
+  getBridge: () => CanvasBridge | null;
+  isReadOnly: () => boolean;
+  setToolPrefs: (prefs: ToolPrefsSnapshot) => void;
+  syncUiSlice: () => void;
+  markDirty: () => void;
+}) {
+  return {
+    prefsActions: createPrefsActions((fn) => {
+      const b = opts.getBridge();
+      if (!b) return;
+      fn(b.canvas);
+      const prefs = b.readToolPrefs();
+      opts.setToolPrefs(prefs);
+      saveUserPrefs(prefs);
+      opts.markDirty();
+    }),
+    styleActions: createSelectionStyleActions((fn) => {
+      const b = opts.getBridge();
+      if (!b || opts.isReadOnly()) return;
+      fn(b.canvas);
+      opts.syncUiSlice();
+      opts.markDirty();
+    }),
+  };
+}
+
 /** Read updated HUD counters from the WASM canvas instance. */
-export function readHudSlice(bridge: CanvasBridge, prev: CanvasHudState): CanvasHudState {
+function readHudSlice(bridge: CanvasBridge, prev: CanvasHudState): CanvasHudState {
   const c = bridge.canvas;
   return {
     ...prev,

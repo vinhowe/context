@@ -583,6 +583,7 @@ mod tests {
                     kv_namespace_id: None,
                     kv_api_token: None,
                 },
+                blob_gc_grace_ms: crate::blobs::DEFAULT_BLOB_GC_GRACE_MS,
             },
             default_board_id: BoardId("home".to_owned()),
             store,
@@ -592,6 +593,7 @@ mod tests {
                 PathBuf::from("/nonexistent.sock"),
                 None,
             ),
+            blob_io_lock: Arc::new(tokio::sync::Mutex::new(())),
         })
     }
 

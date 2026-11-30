@@ -8,6 +8,7 @@
   import CanvasToolButtons from "#lib/components/CanvasToolButtons.svelte";
   import CanvasToolbar from "#lib/components/CanvasToolbar.svelte";
   import CommandPalette from "#lib/components/CommandPalette.svelte";
+  import PdfRangeDialog from "#lib/components/PdfRangeDialog.svelte";
   import SelectionBar from "#lib/components/SelectionBar.svelte";
   import ShareDialog from "#lib/components/ShareDialog.svelte";
   import ToolConfigBar from "#lib/components/ToolConfigBar.svelte";
@@ -15,6 +16,13 @@
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import type { ResolvedBootSession } from "#lib/guest";
   import type { ToolMode } from "#lib/input";
+  import {
+    cancelPdfRange,
+    confirmPdfRange,
+    dismissMediaNotice,
+    type MediaImportUiState,
+    subscribeMediaImportUi,
+  } from "#lib/media/media-import-ui";
   import type {
     ActionDescriptor,
     CanvasContextMenuState,
@@ -60,6 +68,15 @@
   }
 
   const p: Props = $props();
+
+  let mediaUi = $state<MediaImportUiState>({ noticeCopyId: null, pdfPrompt: null });
+
+  $effect(() => subscribeMediaImportUi((next) => (mediaUi = next)));
+  $effect(() => {
+    if (p.bootSession.readOnly && mediaUi.pdfPrompt !== null) {
+      cancelPdfRange();
+    }
+  });
 
   const showToolConfig = $derived(
     !p.bootSession.readOnly && !p.isEditing && (p.toolMode === "ink" || p.toolMode === "eraser"),
@@ -110,6 +127,20 @@
       </div>
     </div>
   {/if}
+  {#if mediaUi.noticeCopyId}
+    <div class="pointer-events-auto flex justify-center">
+      <div
+        role="status"
+        data-media-notice={mediaUi.noticeCopyId}
+        class="inline-flex items-center gap-2 rounded-panel border border-border bg-surface/95 px-3 py-1.5 text-xs text-foreground shadow-sm backdrop-blur"
+      >
+        <Copy id={mediaUi.noticeCopyId} />
+        <Button size="icon" variant="ghost" class="size-5" aria-label="Dismiss notice" onclick={dismissMediaNotice}>
+          <X class="size-3" />
+        </Button>
+      </div>
+    </div>
+  {/if}
 </header>
 
 <div
@@ -136,6 +167,8 @@
       isEditing={p.isEditing}
       canGroup={p.selectionOverlay.can_group}
       canUngroup={p.selectionOverlay.can_ungroup}
+      activeMediaLock={p.selectionOverlay.active_media_lock}
+      contextActions={p.selectionOverlay.context_actions}
       textStyle={p.editingTextStyle ?? p.selectionOverlay.active_text_style}
       inkStyle={p.isEditing ? null : p.selectionOverlay.active_ink_style}
       sectionStyle={p.isEditing ? null : p.selectionOverlay.active_section_style}
@@ -184,6 +217,10 @@
     onClose={() => p.onToggleSwitcher(false)}
   />
   <ShareDialog open={p.shareOpen} boardId={p.bootSession.boardId} onClose={() => p.onToggleShare(false)} />
+{/if}
+
+{#if !p.bootSession.readOnly}
+  <PdfRangeDialog prompt={mediaUi.pdfPrompt} onConfirm={confirmPdfRange} onCancel={cancelPdfRange} />
 {/if}
 
 {#if p.bootSession.guestError ?? p.gpuError}

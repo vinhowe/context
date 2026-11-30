@@ -1,0 +1,31 @@
+Fallback Font Assets & Licenses
+
+1. NotoEmoji-VariableFont_wght.ttf
+   - Source: /usr/share/blender/5.0/datafiles/fonts/NotoEmoji-VariableFont_wght.woff2 (decompressed via woff2_decompress)
+   - Copyright: Copyright 2013, 2022 Google Inc. All Rights Reserved.
+   - License: SIL Open Font License, Version 1.1 (http://scripts.sil.org/OFL)
+
+2. NotoSansArabic-Regular.ttf
+   - Source: /usr/share/fonts/noto/NotoSansArabic-Regular.ttf
+   - Copyright: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic)
+   - License: SIL Open Font License, Version 1.1 (https://openfontlicense.org)
+
+3. DroidSansFallbackFull.ttf
+   - Source: /usr/share/fonts/droid/DroidSansFallbackFull.ttf
+   - Copyright: Digitized data copyright Google Corporation © 2006
+   - License: Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
+
+4. NotoSansHebrew-Regular.ttf
+   - Source: /usr/share/fonts/noto/NotoSansHebrew-Regular.ttf
+   - Copyright: Copyright 2024 The Noto Project Authors (https://github.com/notofonts/hebrew)
+   - License: SIL Open Font License, Version 1.1 (http://scripts.sil.org/OFL)
+
+5. NotoSansThai-Regular.ttf
+   - Source: /usr/share/fonts/noto/NotoSansThai-Regular.ttf
+   - Copyright: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/thai)
+   - License: SIL Open Font License, Version 1.1 (http://scripts.sil.org/OFL)
+
+6. NotoSansDevanagari-Regular.ttf
+   - Source: /usr/share/fonts/noto/NotoSansDevanagari-Regular.ttf
+   - Copyright: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/devanagari)
+   - License: SIL Open Font License, Version 1.1 (http://scripts.sil.org/OFL)

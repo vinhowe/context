@@ -9,20 +9,24 @@ use crate::connector::{
     route_connector_in_scene,
 };
 pub(crate) use crate::geometry::{
-    descendants_of, direct_group_parent, effective_node_bounds, effective_node_rotation,
-    hit_test_deep_node, hit_test_node, is_descendant_or_self, node_local_to_world, node_world_aabb,
-    polygon_intersects_node, rect_center, rotate_node_around, rotate_vec, scale_ink_in_bounds,
-    section_header_rect, selectable_unit_for, translate_node, union_node_aabbs,
-    world_to_node_local,
+    LayoutHook, descendants_of, direct_group_parent, effective_node_bounds_with_layout,
+    effective_node_rotation, hit_test_context_menu_node_with_layout,
+    hit_test_deep_node_with_layout, hit_test_node_with_layout, is_descendant_or_self,
+    layout_card_cached, node_local_to_world, node_world_aabb_with_layout,
+    polygon_intersects_node_with_layout, rect_center, rotate_node_around_with_layout, rotate_vec,
+    scale_ink_in_bounds, section_header_rect, selectable_unit_for, translate_node,
+    union_node_aabbs_with_layout, world_to_node_local,
 };
 use crate::hierarchy::{
     apply_section_drop_reparenting, can_group_selection, can_ungroup_selection,
     finish_create_section,
 };
 use crate::keymap::{MOD_ALT, MOD_PRIMARY, MOD_SHIFT};
+use crate::scene::EffectiveScene;
 use crate::selection_style::{
-    ConnectorStyleView, InkStyleView, SectionStyleView, TextStyleView, selected_connector_style,
-    selected_ink_style, selected_section_style, selected_text_style,
+    ConnectorStyleView, InkStyleView, PropertyState, SectionStyleView, TextStyleView,
+    selected_connector_style, selected_ink_style, selected_media_lock, selected_section_style,
+    selected_text_style,
 };
 use crate::state::{
     AltDragClones, CreatingConnectorState, DraggingConnectorEndState, DraggingState, InputModality,
@@ -126,6 +130,7 @@ pub struct SelectionOverlayView {
     pub active_ink_style: Option<InkStyleView>,
     pub active_section_style: Option<SectionStyleView>,
     pub active_connector_style: Option<ConnectorStyleView>,
+    pub active_media_lock: Option<PropertyState<bool>>,
     pub can_group: bool,
     pub can_ungroup: bool,
     pub context_actions: Vec<ContextAction>,
@@ -141,21 +146,27 @@ pub fn update_hover(engine: &mut CanvasEngine, screen: Vec2, mods: u8) {
     engine.hover_mods = mods;
     if engine.tool_mode == ToolMode::Select {
         let world = engine.camera.screen_to_world(screen);
+        if !crate::is_bounded_world(world) {
+            engine.hovered_node = None;
+            return;
+        }
         let deep = (mods & MOD_PRIMARY) != 0;
+        let hook = Some(engine.layout_hook());
         engine.hovered_node = if deep {
-            hit_test_deep_node(
+            hit_test_deep_node_with_layout(
                 &engine.sync.view_doc,
                 &engine.sync.text,
                 world,
                 engine.camera.zoom,
+                hook,
             )
         } else {
-            hit_test_node(
+            hit_test_node_with_layout(
                 &engine.sync.view_doc,
                 &engine.sync.text,
                 world,
-                engine.camera.zoom,
-                engine.entered_group.as_ref(),
+                (engine.camera.zoom, engine.entered_group.as_ref()),
+                hook,
             )
         };
     } else {
@@ -168,13 +179,16 @@ pub fn pointer_down(engine: &mut CanvasEngine, screen: Vec2, mods: u8) {
     if !screen.is_finite() {
         return;
     }
+    let world = engine.camera.screen_to_world(screen);
+    if !crate::is_bounded_world(world) {
+        return;
+    }
     if matches!(engine.tool, ToolState::EditingText { .. }) {
         engine.end_editing();
     }
     if matches!(engine.tool, ToolState::InteractingWidget { .. }) {
         engine.end_widget_interaction();
     }
-    let world = engine.camera.screen_to_world(screen);
     let shift = (mods & MOD_SHIFT) != 0;
     let deep = (mods & MOD_PRIMARY) != 0;
 
@@ -310,11 +324,12 @@ fn pointer_down_select(engine: &mut CanvasEngine, screen: Vec2, world: Vec2, mod
 
     // 2. Hit-test top-most target: `deep` selects the deepest leaf directly; regular click
     //    resolves via `entered_group` while keeping already-selected deep leaves draggable.
-    if let Some(leaf_id) = hit_test_deep_node(
+    if let Some(leaf_id) = hit_test_deep_node_with_layout(
         &engine.sync.view_doc,
         &engine.sync.text,
         world,
         engine.camera.zoom,
+        Some(engine.layout_hook()),
     ) {
         let hit_id = if deep || (!shift && engine.selection.contains(&leaf_id)) {
             leaf_id
@@ -377,6 +392,9 @@ pub fn pointer_move(engine: &mut CanvasEngine, screen: Vec2, mods: u8) {
         return;
     }
     let world = engine.camera.screen_to_world(screen);
+    if !crate::is_bounded_world(world) {
+        return;
+    }
     let shift = (mods & MOD_SHIFT) != 0;
     let alt = (mods & MOD_ALT) != 0;
     match &engine.tool {
@@ -411,11 +429,12 @@ pub fn pointer_move(engine: &mut CanvasEngine, screen: Vec2, mods: u8) {
 
 fn marquee_hits_node(
     doc: &BoardDoc,
-    text: &impl TextCrdt,
+    text_and_layout: (&impl TextCrdt, Option<LayoutHook<'_>>),
     node: &Node,
     start: Vec2,
     rect: Rect,
 ) -> bool {
+    let (text, layout) = text_and_layout;
     match node.kind {
         NodeKind::Group => false,
         NodeKind::Section { .. } => {
@@ -431,7 +450,7 @@ fn marquee_hits_node(
                 && rect.y + rect.height < node.bounds.y + node.bounds.height;
             !strictly_inside && node.bounds.intersects(rect)
         }
-        _ => node_world_aabb(doc, node, text).intersects(rect),
+        _ => node_world_aabb_with_layout(doc, node, text, layout).intersects(rect),
     }
 }
 
@@ -448,10 +467,17 @@ fn pointer_move_marquee(engine: &mut CanvasEngine, world: Vec2) {
     };
     let (start, add, is_deep, init) = (*start_world, *additive, *deep, initial_selection.clone());
     let rect = rect_from_points(start, world);
+    let hook = Some(engine.layout_hook());
     let mut next_sel = if add { init.clone() } else { BTreeSet::new() };
     for node in engine.sync.view_doc.nodes.values() {
         if !node.is_locked()
-            && marquee_hits_node(&engine.sync.view_doc, &engine.sync.text, node, start, rect)
+            && marquee_hits_node(
+                &engine.sync.view_doc,
+                (&engine.sync.text, hook),
+                node,
+                start,
+                rect,
+            )
         {
             let unit = if is_deep {
                 node.id.clone()
@@ -503,9 +529,16 @@ fn pointer_move_lasso(engine: &mut CanvasEngine, world: Vec2) {
     };
     let mut next_sel = if add { init } else { BTreeSet::new() };
     if poly.len() >= 3 {
+        let hook = Some(engine.layout_hook());
         for node in engine.sync.view_doc.nodes.values() {
             if !node.is_locked()
-                && polygon_intersects_node(&engine.sync.view_doc, &engine.sync.text, node, &poly)
+                && polygon_intersects_node_with_layout(
+                    &engine.sync.view_doc,
+                    &engine.sync.text,
+                    node,
+                    &poly,
+                    hook,
+                )
             {
                 let unit = if is_deep {
                     node.id.clone()
@@ -531,9 +564,10 @@ fn pointer_move_resize(engine: &mut CanvasEngine, world: Vec2, shift: bool, alt:
         res.last_preview = Some((world, shift, alt));
         res.clone()
     };
+    let font_gen = engine.fonts.generation();
     apply_resize_preview(
         &mut engine.sync.view_doc,
-        &engine.sync.text,
+        (&engine.sync.text, Some((&engine.layout_runtime, font_gen))),
         &state,
         world,
         ResizeFlags {
@@ -550,9 +584,10 @@ fn pointer_move_rotate(engine: &mut CanvasEngine, rot: &RotatingState, world: Ve
         let step = core::f64::consts::FRAC_PI_6 * 0.5;
         delta = (delta / step).round() * step;
     }
+    let font_gen = engine.fonts.generation();
     apply_rotate_preview(
         &mut engine.sync.view_doc,
-        &engine.sync.text,
+        (&engine.sync.text, Some((&engine.layout_runtime, font_gen))),
         &rot.originals,
         rot.pivot_world,
         delta,
@@ -650,8 +685,7 @@ fn spawn_alt_drag_clones(
         };
         let mut copy = orig.clone();
         copy.id = new_id.clone();
-        copy.z_order = format!("a{:06}", engine.next_id_seq);
-        engine.next_id_seq = engine.next_id_seq.saturating_add(1);
+        copy.z_order = engine.alloc_foreground_z_order();
         copy.parent = orig
             .parent
             .as_ref()
@@ -863,10 +897,12 @@ pub fn pointer_up(engine: &mut CanvasEngine, screen: Vec2) {
 
 fn resolve_end_world(cam: Camera, screen: Vec2, fallback: Vec2) -> Vec2 {
     if screen.is_finite() {
-        cam.screen_to_world(screen)
-    } else {
-        fallback
+        let world = cam.screen_to_world(screen);
+        if crate::is_bounded_world(world) {
+            return world;
+        }
     }
+    fallback
 }
 
 /// Cancel an in-flight drag/resize/rotate/lasso/connector gesture cleanly and restore originals.
@@ -1093,11 +1129,12 @@ fn restore_originals(doc: &mut BoardDoc, originals: &BTreeMap<NodeId, Node>) {
 }
 
 fn apply_resize_card_sizing(
-    text: &impl canvas_sync::TextCrdt,
+    text_and_layout: (&impl canvas_sync::TextCrdt, Option<LayoutHook<'_>>),
     next: &mut Node,
     width_dragged: bool,
     height_dragged: bool,
 ) {
+    let (text, layout) = text_and_layout;
     let NodeKind::Card {
         text_key, style, ..
     } = &mut next.kind
@@ -1109,7 +1146,7 @@ fn apply_resize_card_sizing(
     }
     if height_dragged && style.chrome == CardChrome::Loose && style.sizing != TextSizing::Fixed {
         let body = text.get_text(text_key);
-        let laid = canvas_layout::layout_card_styled(&body, next.bounds.width, style);
+        let laid = layout_card_cached(&body, next.bounds.width, style, layout);
         if next.bounds.height > laid.size_height + 1.0 {
             style.sizing = TextSizing::Fixed;
         }
@@ -1135,12 +1172,18 @@ fn commit_transform_from_originals(
     let mut needs_full_update = false;
     let width_dragged = resize_handle.is_some_and(is_width_handle);
     let height_dragged = resize_handle.is_some_and(is_height_handle);
+    let hook = Some(engine.layout_hook());
 
     for (id, orig) in originals {
         let Some(mut next) = engine.sync.view_doc.nodes.get(id).cloned() else {
             continue;
         };
-        apply_resize_card_sizing(&engine.sync.text, &mut next, width_dragged, height_dragged);
+        apply_resize_card_sizing(
+            (&engine.sync.text, hook),
+            &mut next,
+            width_dragged,
+            height_dragged,
+        );
         let kind_changed = next.kind != orig.kind;
         if !(kind_changed || node_bounds_or_rotation_moved(&next, orig)) {
             continue;
@@ -1218,8 +1261,12 @@ fn append_ancestor_group_updates(
                 break;
             };
             if matches!(parent.kind, NodeKind::Group) && !originals.contains_key(pid) {
-                let next_bounds =
-                    effective_node_bounds(&engine.sync.view_doc, &engine.sync.text, parent);
+                let next_bounds = effective_node_bounds_with_layout(
+                    &engine.sync.view_doc,
+                    &engine.sync.text,
+                    parent,
+                    Some(engine.layout_hook()),
+                );
                 let bounds_changed = (next_bounds.x - parent.bounds.x).abs() > 1e-4
                     || (next_bounds.y - parent.bounds.y).abs() > 1e-4
                     || (next_bounds.width - parent.bounds.width).abs() > 1e-4
@@ -1266,7 +1313,7 @@ fn finish_create_connector(engine: &mut CanvasEngine, cc: CreatingConnectorState
     let route = route_between(r_s, r_e);
     let bounds = polyline_bounds(&route.points, 8.0);
     let id = engine.alloc_node_id("conn");
-    let z_order = format!("a{:06}", engine.next_id_seq);
+    let z_order = engine.alloc_foreground_z_order();
     let node = Node {
         id: id.clone(),
         parent: None,
@@ -1323,12 +1370,12 @@ fn finish_create_loose_text(engine: &mut CanvasEngine, start_world: Vec2, end_wo
     let z = Camera::clamped_zoom(engine.camera.zoom);
     let drag_px = (end_world.x - start_world.x).abs() * z;
     if drag_px < 20.0
-        && let Some(hit_id) = hit_test_node(
+        && let Some(hit_id) = hit_test_node_with_layout(
             &engine.sync.view_doc,
             &engine.sync.text,
             start_world,
-            engine.camera.zoom,
-            engine.entered_group.as_ref(),
+            (engine.camera.zoom, engine.entered_group.as_ref()),
+            Some(engine.layout_hook()),
         )
         && engine.sync.view_doc.nodes.get(&hit_id).is_some_and(|n| {
             matches!(
@@ -1412,7 +1459,7 @@ pub(crate) fn apply_drag_preview(
 
 pub(crate) fn apply_resize_preview(
     doc: &mut BoardDoc,
-    text: &impl TextCrdt,
+    text_and_layout: (&impl TextCrdt, Option<LayoutHook<'_>>),
     res: &ResizingState,
     world: Vec2,
     flags: ResizeFlags,
@@ -1421,19 +1468,26 @@ pub(crate) fn apply_resize_preview(
     if res.originals.len() == 1
         && let Some((id, orig)) = res.originals.iter().next()
     {
-        apply_single_resize(doc, text, (id, orig), res, (world, flags, width_dragged));
+        apply_single_resize(
+            doc,
+            text_and_layout,
+            (id, orig),
+            res,
+            (world, flags, width_dragged),
+        );
         return;
     }
-    apply_multi_resize(doc, text, res, (world, flags, width_dragged));
+    apply_multi_resize(doc, text_and_layout, res, (world, flags, width_dragged));
 }
 
 fn apply_single_resize(
     doc: &mut BoardDoc,
-    text: &impl TextCrdt,
+    text_and_layout: (&impl TextCrdt, Option<LayoutHook<'_>>),
     target: (&NodeId, &Node),
     res: &ResizingState,
     drag: (Vec2, ResizeFlags, bool),
 ) {
+    let (text, layout) = text_and_layout;
     let (id, orig) = target;
     let (world, flags, width_dragged) = drag;
     let mut next = orig.clone();
@@ -1454,13 +1508,13 @@ fn apply_single_resize(
             let b = resize_card_single_rotated(
                 (res.initial_box, orig.rotation_rad),
                 opts,
-                (&body, *style),
+                (&body, *style, layout),
             );
             if is_height_handle(res.handle)
                 && style.chrome == CardChrome::Loose
                 && style.sizing != TextSizing::Fixed
             {
-                let laid = canvas_layout::layout_card_styled(&body, b.width, style);
+                let laid = layout_card_cached(&body, b.width, style, layout);
                 if b.height > laid.size_height + 1.0 {
                     style.sizing = TextSizing::Fixed;
                 }
@@ -1493,10 +1547,11 @@ fn apply_single_resize(
 
 fn apply_multi_resize(
     doc: &mut BoardDoc,
-    text: &impl TextCrdt,
+    text_and_layout: (&impl TextCrdt, Option<LayoutHook<'_>>),
     res: &ResizingState,
     drag: (Vec2, ResizeFlags, bool),
 ) {
+    let (text, layout) = text_and_layout;
     let (world, flags, width_dragged) = drag;
     let next_group = resize_axis_aligned(res.initial_box, res.handle, world, flags);
     let sx = if res.initial_box.width > 1e-4 {
@@ -1517,7 +1572,7 @@ fn apply_multi_resize(
             doc.nodes.insert(id.clone(), next);
             continue;
         }
-        let orig_eff = effective_node_bounds(&orig_doc, text, orig);
+        let orig_eff = effective_node_bounds_with_layout(&orig_doc, text, orig, layout);
         let mut b = Rect::new(
             next_group.x + (orig_eff.x - res.initial_box.x) * sx,
             next_group.y + (orig_eff.y - res.initial_box.y) * sy,
@@ -1535,7 +1590,7 @@ fn apply_multi_resize(
                 }
                 if style.sizing != TextSizing::Fixed {
                     let body = text.get_text(text_key);
-                    b = clamp_card_rect_to_layout(b, &body, style);
+                    b = clamp_card_rect_to_layout(b, &body, style, layout);
                 }
             }
             NodeKind::Connector { start, end, .. } => {
@@ -1590,13 +1645,18 @@ const fn card_min_width(style: CardStyle) -> f64 {
     }
 }
 
-fn clamp_card_rect_to_layout(mut rect: Rect, text: &str, style: &CardStyle) -> Rect {
+fn clamp_card_rect_to_layout(
+    mut rect: Rect,
+    text: &str,
+    style: &CardStyle,
+    layout: Option<LayoutHook<'_>>,
+) -> Rect {
     let min_w = card_min_width(*style);
     let cand_w = rect.width.max(min_w);
-    let mut laid = canvas_layout::layout_card_styled(text, cand_w, style);
+    let mut laid = layout_card_cached(text, cand_w, style, layout);
     let actual_w = cand_w.max(laid.size_width);
     if actual_w > cand_w + 0.5 {
-        laid = canvas_layout::layout_card_styled(text, actual_w, style);
+        laid = layout_card_cached(text, actual_w, style, layout);
     }
     rect.width = actual_w;
     rect.height = match style.chrome {
@@ -1666,7 +1726,7 @@ fn apply_aspect_lock(
 fn apply_card_aspect_lock(
     orig: Rect,
     opts: ResizeOpts,
-    card: (&str, CardStyle),
+    card: (&str, CardStyle, Option<LayoutHook<'_>>),
     bounds: (&mut f64, &mut f64, &mut f64, &mut f64),
     mins: &mut (f64, f64),
 ) {
@@ -1682,7 +1742,7 @@ fn apply_card_aspect_lock(
     );
     let locked_w = *r - *l;
     if (locked_w - prev_w).abs() > 0.5 {
-        let laid = canvas_layout::layout_card_styled(card.0, locked_w, &card.1);
+        let laid = layout_card_cached(card.0, locked_w, &card.1, card.2);
         mins.0 = laid.size_width.max(min_w);
         mins.1 = match card.1.chrome {
             CardChrome::Card => laid.size_height.max(MIN_NODE_SIZE),
@@ -1790,10 +1850,10 @@ fn finalize_rotated_rect(
 fn resize_card_single_rotated(
     box_pose: (Rect, f64),
     opts: ResizeOpts,
-    card: (&str, CardStyle),
+    card: (&str, CardStyle, Option<LayoutHook<'_>>),
 ) -> Rect {
     let (orig, rot) = box_pose;
-    let (text, style) = card;
+    let (text, style, layout) = card;
     if style.sizing == TextSizing::Fixed {
         return resize_single_rotated(orig, rot, opts);
     }
@@ -1808,7 +1868,7 @@ fn resize_card_single_rotated(
     );
 
     let cand_w = (r - l).max(min_w);
-    let mut laid = canvas_layout::layout_card_styled(text, cand_w, &style);
+    let mut laid = layout_card_cached(text, cand_w, &style, layout);
     let actual_min_w = laid.size_width.max(min_w);
     if r - l < actual_min_w {
         if opts.flags.from_center {
@@ -1824,7 +1884,7 @@ fn resize_card_single_rotated(
             r = l + actual_min_w;
         }
         if actual_min_w > cand_w + 0.5 {
-            laid = canvas_layout::layout_card_styled(text, actual_min_w, &style);
+            laid = layout_card_cached(text, actual_min_w, &style, layout);
         }
     }
 
@@ -1855,7 +1915,7 @@ fn resize_card_single_rotated(
         apply_card_aspect_lock(
             orig,
             opts,
-            (text, style),
+            (text, style, layout),
             (&mut l, &mut r, &mut t, &mut b),
             &mut mins,
         );
@@ -1918,7 +1978,7 @@ const fn is_corner_handle(h: ResizeHandle) -> bool {
 
 pub(crate) fn apply_rotate_preview(
     doc: &mut BoardDoc,
-    text: &impl TextCrdt,
+    text_and_layout: (&impl TextCrdt, Option<LayoutHook<'_>>),
     originals: &BTreeMap<NodeId, Node>,
     pivot: Vec2,
     delta_rad: f64,
@@ -1926,7 +1986,13 @@ pub(crate) fn apply_rotate_preview(
     let orig_doc = doc.clone();
     for (id, orig) in originals {
         let mut next = orig.clone();
-        rotate_node_around(&orig_doc, &mut next, orig, text, (pivot, delta_rad));
+        rotate_node_around_with_layout(
+            &orig_doc,
+            &mut next,
+            orig,
+            text_and_layout,
+            (pivot, delta_rad),
+        );
         doc.nodes.insert(id.clone(), next);
     }
 }
@@ -1937,9 +2003,13 @@ fn compute_snap(
     raw_delta: Vec2,
     axis_lock: Option<AxisLock>,
 ) -> (Vec2, Vec<SnapGuide>) {
-    let Some(base_aabb) =
-        union_node_aabbs(&engine.sync.view_doc, originals.values(), &engine.sync.text)
-    else {
+    let hook = Some(engine.layout_hook());
+    let Some(base_aabb) = union_node_aabbs_with_layout(
+        &engine.sync.view_doc,
+        originals.values(),
+        &engine.sync.text,
+        hook,
+    ) else {
         return (raw_delta, Vec::new());
     };
     let moving = Rect::new(
@@ -1958,7 +2028,7 @@ fn compute_snap(
             !originals.contains_key(&n.id)
                 && !matches!(n.kind, NodeKind::Group | NodeKind::Connector { .. })
         })
-        .map(|n| node_world_aabb(&engine.sync.view_doc, n, &engine.sync.text))
+        .map(|n| node_world_aabb_with_layout(&engine.sync.view_doc, n, &engine.sync.text, hook))
         .collect();
 
     let (dx, x_guide) = if axis_lock == Some(AxisLock::Vertical) {
@@ -2093,29 +2163,67 @@ struct ToolOverlayPreviews {
     creating_section: Option<Rect>,
 }
 
-fn project_hover_box(engine: &CanvasEngine, cam: Camera, z: f64) -> Option<ScreenBox> {
-    let scene = engine.effective_scene();
-    engine
+/// Shared selection chrome projection consumed by both `project_selection_overlay` and `pack_viewport.rs`.
+#[derive(Debug, Clone)]
+pub(crate) struct FrameSelectionChrome {
+    pub selection_world: Option<(Rect, f64)>,
+    pub selection_box: Option<ScreenBox>,
+    pub handles: Vec<ScreenHandle>,
+    pub rotate_handle: Option<Vec2>,
+    pub hover_box: Option<ScreenBox>,
+    pub marquee: Option<Rect>,
+    pub lasso_polygon: Vec<Vec2>,
+    pub creating_text: Option<Rect>,
+    pub creating_card: Option<Rect>,
+    pub creating_section: Option<Rect>,
+    pub connector_handles: Option<ConnectorHandlesView>,
+    pub connector_snap_point: Option<Vec2>,
+    pub snap_guides: Vec<ScreenSnapGuide>,
+}
+
+#[derive(Debug)]
+pub(crate) struct SelectionChromeInput<'a, T: TextCrdt> {
+    pub scene: &'a EffectiveScene<'a>,
+    pub text: &'a T,
+    pub tool: &'a ToolState,
+    pub tool_mode: ToolMode,
+    pub input_modality: InputModality,
+    pub camera: Camera,
+    pub selection: &'a BTreeSet<NodeId>,
+    pub hovered_node: Option<&'a NodeId>,
+    pub hover_screen: Option<Vec2>,
+}
+
+fn project_hover_box_with<T: TextCrdt>(
+    input: &SelectionChromeInput<'_, T>,
+    z: f64,
+) -> Option<ScreenBox> {
+    if matches!(
+        input.tool,
+        ToolState::EditingText { .. } | ToolState::InteractingWidget { .. }
+    ) {
+        return None;
+    }
+    input
         .hovered_node
-        .as_ref()
-        .filter(|id| !engine.selection.contains(*id))
-        .and_then(|id| engine.sync.view_doc.nodes.get(id))
+        .filter(|id| !input.selection.contains(*id))
+        .and_then(|id| input.scene.doc.nodes.get(id))
         .filter(|n| !matches!(n.kind, NodeKind::Connector { .. }))
         .map(|node| {
-            let eff = scene.effective_node_bounds(&engine.sync.text, node);
-            let tl = cam.world_to_screen(Vec2::new(eff.x, eff.y));
+            let eff = input.scene.effective_node_bounds(input.text, node);
+            let tl = input.camera.world_to_screen(Vec2::new(eff.x, eff.y));
             ScreenBox {
                 x: tl.x,
                 y: tl.y,
                 width: eff.width * z,
                 height: eff.height * z,
-                rotation_rad: scene.node_rotation(node),
+                rotation_rad: input.scene.node_rotation(node),
             }
         })
 }
 
-fn project_tool_previews(engine: &CanvasEngine, cam: Camera, z: f64) -> ToolOverlayPreviews {
-    let marquee = match &engine.tool {
+fn project_tool_previews(tool: &ToolState, cam: Camera, z: f64) -> ToolOverlayPreviews {
+    let marquee = match tool {
         ToolState::Marquee {
             start_world,
             current_world,
@@ -2126,14 +2234,14 @@ fn project_tool_previews(engine: &CanvasEngine, cam: Camera, z: f64) -> ToolOver
         )),
         _ => None,
     };
-    let lasso_polygon = match &engine.tool {
+    let lasso_polygon = match tool {
         ToolState::Lasso { polygon_world, .. } => polygon_world
             .iter()
             .map(|&p| cam.world_to_screen(p))
             .collect(),
         _ => Vec::new(),
     };
-    let creating_text = match &engine.tool {
+    let creating_text = match tool {
         ToolState::CreatingText {
             start_world,
             current_world,
@@ -2143,7 +2251,7 @@ fn project_tool_previews(engine: &CanvasEngine, cam: Camera, z: f64) -> ToolOver
         }
         _ => None,
     };
-    let creating_card = match &engine.tool {
+    let creating_card = match tool {
         ToolState::CreatingCard {
             start_world,
             current_world,
@@ -2155,7 +2263,7 @@ fn project_tool_previews(engine: &CanvasEngine, cam: Camera, z: f64) -> ToolOver
         }
         _ => None,
     };
-    let creating_section = match &engine.tool {
+    let creating_section = match tool {
         ToolState::CreatingSection {
             start_world,
             current_world,
@@ -2174,16 +2282,15 @@ fn project_tool_previews(engine: &CanvasEngine, cam: Camera, z: f64) -> ToolOver
     }
 }
 
-/// Project complete selection/hover/marquee/lasso/section/connector/snap overlay state in screen coordinates.
 #[must_use]
-pub fn project_selection_overlay(engine: &CanvasEngine) -> SelectionOverlayView {
-    let cam = engine.camera;
+pub(crate) fn project_frame_selection_chrome<T: TextCrdt>(
+    input: &SelectionChromeInput<'_, T>,
+) -> FrameSelectionChrome {
+    let cam = input.camera;
     let z = Camera::clamped_zoom(cam.zoom);
-    let selected_ids: Vec<String> = engine.selection.iter().map(|id| id.0.clone()).collect();
-    let connector_handles = single_selected_connector_handles(engine).map(|(_, h)| h);
-
+    let connector_handles = single_selected_connector_handles_with(input).map(|(_, h)| h);
     let selection_world = if connector_handles.is_none() {
-        selection_world_box(engine)
+        selection_world_box_with(input)
     } else {
         None
     };
@@ -2198,35 +2305,74 @@ pub fn project_selection_overlay(engine: &CanvasEngine) -> SelectionOverlayView 
             rotation_rad: rot,
         };
         let hs = compute_screen_handles(cam, box_world, rot);
-        let rh =
-            show_touch_rotate_handle(engine).then(|| compute_rotate_handle(cam, box_world, rot));
+        let rh = (input.input_modality == InputModality::Coarse
+            && can_rotate_selection_in_doc(input.scene.doc, input.selection))
+        .then(|| compute_rotate_handle(cam, box_world, rot));
         (Some(sbox), hs, rh)
     } else {
         (None, Vec::new(), None)
     };
 
-    let previews = project_tool_previews(engine, cam, z);
-    let hover_cursor =
-        resolve_hover_cursor(engine, selection_world, rotate_handle, connector_handles);
-
-    SelectionOverlayView {
-        selected_ids,
+    let previews = project_tool_previews(input.tool, cam, z);
+    FrameSelectionChrome {
+        selection_world,
         selection_box,
         handles,
         rotate_handle,
-        hover_box: project_hover_box(engine, cam, z),
+        hover_box: project_hover_box_with(input, z),
         marquee: previews.marquee,
         lasso_polygon: previews.lasso_polygon,
         creating_text: previews.creating_text,
         creating_card: previews.creating_card,
         creating_section: previews.creating_section,
         connector_handles,
-        connector_snap_point: project_connector_snap_point(engine, cam),
-        snap_guides: project_snap_guides(engine, cam),
+        connector_snap_point: project_connector_snap_point_with(input),
+        snap_guides: project_snap_guides_with(input.tool, cam),
+    }
+}
+
+/// Project complete selection/hover/marquee/lasso/section/connector/snap overlay state in screen coordinates.
+#[must_use]
+pub fn project_selection_overlay(engine: &CanvasEngine) -> SelectionOverlayView {
+    let selected_ids: Vec<String> = engine.selection.iter().map(|id| id.0.clone()).collect();
+    let scene = engine.effective_scene();
+    let chrome = project_frame_selection_chrome(&SelectionChromeInput {
+        scene: &scene,
+        text: &engine.sync.text,
+        tool: &engine.tool,
+        tool_mode: engine.tool_mode,
+        input_modality: engine.input_modality,
+        camera: engine.camera,
+        selection: &engine.selection,
+        hovered_node: engine.hovered_node.as_ref(),
+        hover_screen: engine.hover_screen,
+    });
+    let hover_cursor = resolve_hover_cursor(
+        engine,
+        chrome.selection_world,
+        chrome.rotate_handle,
+        chrome.connector_handles,
+    );
+
+    SelectionOverlayView {
+        selected_ids,
+        selection_box: chrome.selection_box,
+        handles: chrome.handles,
+        rotate_handle: chrome.rotate_handle,
+        hover_box: chrome.hover_box,
+        marquee: chrome.marquee,
+        lasso_polygon: chrome.lasso_polygon,
+        creating_text: chrome.creating_text,
+        creating_card: chrome.creating_card,
+        creating_section: chrome.creating_section,
+        connector_handles: chrome.connector_handles,
+        connector_snap_point: chrome.connector_snap_point,
+        snap_guides: chrome.snap_guides,
         active_text_style: selected_text_style(engine),
         active_ink_style: selected_ink_style(engine),
         active_section_style: selected_section_style(engine),
         active_connector_style: selected_connector_style(engine),
+        active_media_lock: selected_media_lock(engine),
         can_group: can_group_selection(engine),
         can_ungroup: can_ungroup_selection(engine),
         context_actions: selection_context_actions(engine, false),
@@ -2234,8 +2380,11 @@ pub fn project_selection_overlay(engine: &CanvasEngine) -> SelectionOverlayView 
     }
 }
 
-fn project_connector_snap_point(engine: &CanvasEngine, cam: Camera) -> Option<Vec2> {
-    match &engine.tool {
+fn project_connector_snap_point_with<T: TextCrdt>(
+    input: &SelectionChromeInput<'_, T>,
+) -> Option<Vec2> {
+    let cam = input.camera;
+    match input.tool {
         ToolState::CreatingConnector(cc) => cc
             .hover_target
             .as_ref()
@@ -2244,48 +2393,61 @@ fn project_connector_snap_point(engine: &CanvasEngine, cam: Camera) -> Option<Ve
             .hover_target
             .as_ref()
             .map(|(_, wp)| cam.world_to_screen(*wp)),
-        ToolState::Idle if engine.tool_mode == ToolMode::Connector => {
-            let screen = engine.hover_screen?;
+        ToolState::Idle if input.tool_mode == ToolMode::Connector => {
+            let screen = input.hover_screen?;
             let world = cam.screen_to_world(screen);
+            if !crate::is_bounded_world(world) {
+                return None;
+            }
             let empty = BTreeSet::new();
-            nearest_anchor_at(
-                &engine.sync.view_doc,
-                &engine.sync.text,
-                world,
-                cam.zoom,
-                &empty,
-            )
-            .map(|(_, wp)| cam.world_to_screen(wp))
+            nearest_anchor_at(input.scene.doc, input.text, world, cam.zoom, &empty)
+                .map(|(_, wp)| cam.world_to_screen(wp))
         }
         _ => None,
     }
 }
 
-fn single_selected_connector_handles(
-    engine: &CanvasEngine,
+fn single_selected_connector_handles_with<T: TextCrdt>(
+    input: &SelectionChromeInput<'_, T>,
 ) -> Option<(NodeId, ConnectorHandlesView)> {
-    if engine.selection.len() != 1
+    if input.selection.len() != 1
         || matches!(
-            engine.tool,
+            input.tool,
             ToolState::EditingText { .. } | ToolState::InteractingWidget { .. }
         )
     {
         return None;
     }
-    let scene = engine.effective_scene();
-    let id = engine.selection.iter().next()?;
-    let node = engine.sync.view_doc.nodes.get(id)?;
-    let (start, end) = scene.connector_endpoints(node)?;
-    let route = route_connector_in_scene(&scene, &engine.sync.text, node)?;
+    let id = input.selection.iter().next()?;
+    let node = input.scene.doc.nodes.get(id)?;
+    let (start, end) = input.scene.connector_endpoints(node)?;
+    let route = route_connector_in_scene(input.scene, input.text, node)?;
     Some((
         id.clone(),
         ConnectorHandlesView {
-            start: engine.camera.world_to_screen(route.start_pos),
-            end: engine.camera.world_to_screen(route.end_pos),
+            start: input.camera.world_to_screen(route.start_pos),
+            end: input.camera.world_to_screen(route.end_pos),
             start_bound: start.bound_node_id().is_some(),
             end_bound: end.bound_node_id().is_some(),
         },
     ))
+}
+
+fn single_selected_connector_handles(
+    engine: &CanvasEngine,
+) -> Option<(NodeId, ConnectorHandlesView)> {
+    let scene = engine.effective_scene();
+    single_selected_connector_handles_with(&SelectionChromeInput {
+        scene: &scene,
+        text: &engine.sync.text,
+        tool: &engine.tool,
+        tool_mode: engine.tool_mode,
+        input_modality: engine.input_modality,
+        camera: engine.camera,
+        selection: &engine.selection,
+        hovered_node: engine.hovered_node.as_ref(),
+        hover_screen: engine.hover_screen,
+    })
 }
 
 fn is_single_connector_selected(engine: &CanvasEngine) -> bool {
@@ -2300,24 +2462,25 @@ fn is_single_connector_selected(engine: &CanvasEngine) -> bool {
         })
 }
 
-fn can_rotate_selection(engine: &CanvasEngine) -> bool {
-    !(engine.selection.len() == 1
-        && engine.selection.iter().next().is_some_and(|id| {
-            engine
-                .sync
-                .view_doc
-                .nodes
+fn can_rotate_selection_in_doc(doc: &BoardDoc, selection: &BTreeSet<NodeId>) -> bool {
+    !(selection.len() == 1
+        && selection.iter().next().is_some_and(|id| {
+            doc.nodes
                 .get(id)
                 .is_some_and(|n| matches!(n.kind, NodeKind::Section { .. }))
         }))
+}
+
+fn can_rotate_selection(engine: &CanvasEngine) -> bool {
+    can_rotate_selection_in_doc(&engine.sync.view_doc, &engine.selection)
 }
 
 fn show_touch_rotate_handle(engine: &CanvasEngine) -> bool {
     engine.input_modality == InputModality::Coarse && can_rotate_selection(engine)
 }
 
-fn project_snap_guides(engine: &CanvasEngine, cam: Camera) -> Vec<ScreenSnapGuide> {
-    let ToolState::Dragging(drag) = &engine.tool else {
+fn project_snap_guides_with(tool: &ToolState, cam: Camera) -> Vec<ScreenSnapGuide> {
+    let ToolState::Dragging(drag) = tool else {
         return Vec::new();
     };
     drag.snap_guides
@@ -2526,6 +2689,7 @@ pub fn selection_context_actions(engine: &CanvasEngine, is_apple: bool) -> Vec<C
             (ActionId::GroupSelection, false),
             (ActionId::UngroupSelection, false),
             (ActionId::CycleConnectorCaps, false),
+            (ActionId::ToggleLock, false),
             (ActionId::DuplicateSelection, false),
             (ActionId::BringForward, false),
             (ActionId::SendBackward, false),
@@ -2533,7 +2697,15 @@ pub fn selection_context_actions(engine: &CanvasEngine, is_apple: bool) -> Vec<C
         ]
     };
     for &(id, destructive) in specs {
-        if let Some(action) = context_action_for(engine, id, is_apple, destructive) {
+        if let Some(mut action) = context_action_for(engine, id, is_apple, destructive) {
+            if id == ActionId::ToggleLock {
+                let (copy_id, title) = match selected_media_lock(engine) {
+                    Some(PropertyState::Same(true)) => ("action.unlock_selection", "Unlock"),
+                    _ => ("action.lock_selection", "Lock"),
+                };
+                copy_id.clone_into(&mut action.copy_id);
+                title.clone_into(&mut action.fallback_title);
+            }
             out.push(action);
         }
     }
@@ -2554,57 +2726,78 @@ pub fn prepare_context_menu_at(
             engine.end_widget_interaction();
         }
         let world = engine.camera.screen_to_world(screen);
-        let in_selection_box = selection_world_box(engine).is_some_and(|(b, rot)| {
-            let local = world_to_node_local(world, b, rot);
-            local.x >= 0.0 && local.x <= b.width && local.y >= 0.0 && local.y <= b.height
-        });
-        if let Some(hit_id) = hit_test_node(
-            &engine.sync.view_doc,
-            &engine.sync.text,
-            world,
-            engine.camera.zoom,
-            engine.entered_group.as_ref(),
-        ) {
-            if !engine.selection.contains(&hit_id) {
-                engine.selection.clear();
-                engine.selection.insert(hit_id);
+        if crate::is_bounded_world(world) {
+            if let Some(target_id) = hit_test_context_menu_node_with_layout(
+                &engine.sync.view_doc,
+                &engine.sync.text,
+                world,
+                (engine.camera.zoom, engine.entered_group.as_ref()),
+                Some(engine.layout_hook()),
+            ) {
+                if !engine.selection.contains(&target_id) {
+                    engine.selection.clear();
+                    engine.selection.insert(target_id);
+                }
+            } else {
+                let in_selection_box = selection_world_box(engine).is_some_and(|(b, rot)| {
+                    let local = world_to_node_local(world, b, rot);
+                    local.x >= 0.0 && local.x <= b.width && local.y >= 0.0 && local.y <= b.height
+                });
+                if !in_selection_box {
+                    engine.selection.clear();
+                }
             }
-        } else if !in_selection_box {
-            engine.selection.clear();
         }
     }
     selection_context_actions(engine, is_apple)
 }
 
-fn selection_world_box(engine: &CanvasEngine) -> Option<(Rect, f64)> {
-    if engine.selection.is_empty()
+fn selection_world_box_with<T: TextCrdt>(
+    input: &SelectionChromeInput<'_, T>,
+) -> Option<(Rect, f64)> {
+    if input.selection.is_empty()
         || matches!(
-            engine.tool,
+            input.tool,
             ToolState::EditingText { .. } | ToolState::InteractingWidget { .. }
         )
     {
         return None;
     }
-    let scene = engine.effective_scene();
-    if engine.selection.len() == 1
-        && let Some(id) = engine.selection.iter().next()
-        && let Some(node) = engine.sync.view_doc.nodes.get(id)
+    if input.selection.len() == 1
+        && let Some(id) = input.selection.iter().next()
+        && let Some(node) = input.scene.doc.nodes.get(id)
         && !node.is_locked()
     {
         return Some((
-            scene.effective_node_bounds(&engine.sync.text, node),
-            scene.node_rotation(node),
+            input.scene.effective_node_bounds(input.text, node),
+            input.scene.node_rotation(node),
         ));
     }
-    let nodes: Vec<&Node> = engine
+    let nodes: Vec<&Node> = input
         .selection
         .iter()
-        .filter_map(|id| engine.sync.view_doc.nodes.get(id))
+        .filter_map(|id| input.scene.doc.nodes.get(id))
         .filter(|n| !n.is_locked())
         .collect();
-    scene
-        .union_node_aabbs(nodes.into_iter(), &engine.sync.text)
+    input
+        .scene
+        .union_node_aabbs(nodes.into_iter(), input.text)
         .map(|r| (r, 0.0))
+}
+
+fn selection_world_box(engine: &CanvasEngine) -> Option<(Rect, f64)> {
+    let scene = engine.effective_scene();
+    selection_world_box_with(&SelectionChromeInput {
+        scene: &scene,
+        text: &engine.sync.text,
+        tool: &engine.tool,
+        tool_mode: engine.tool_mode,
+        input_modality: engine.input_modality,
+        camera: engine.camera,
+        selection: &engine.selection,
+        hovered_node: engine.hovered_node.as_ref(),
+        hover_screen: engine.hover_screen,
+    })
 }
 
 fn compute_screen_handles(cam: Camera, b: Rect, rot: f64) -> Vec<ScreenHandle> {
@@ -2649,11 +2842,15 @@ fn hit_resize_handle(
     screen: Vec2,
     modality: InputModality,
 ) -> Option<ResizeHandle> {
+    let world = cam.screen_to_world(screen);
+    if !crate::is_bounded_world(world) {
+        return None;
+    }
     let (b, rot) = box_pose;
     let z = Camera::clamped_zoom(cam.zoom);
     let w = b.width * z;
     let h = b.height * z;
-    let local = world_to_node_local(cam.screen_to_world(screen), b, rot).scale(z);
+    let local = world_to_node_local(world, b, rot).scale(z);
     hit_corner_handle_local(local, w, h, corner_hit_radius(modality))
         .or_else(|| hit_edge_handle_local(local, w, h))
 }
@@ -2685,10 +2882,14 @@ fn hit_corner_handle_local(local: Vec2, w: f64, h: f64, radius: f64) -> Option<R
 }
 
 fn hit_corner_rotate(cam: Camera, b: Rect, rot: f64, screen: Vec2) -> Option<RotateCorner> {
+    let world = cam.screen_to_world(screen);
+    if !crate::is_bounded_world(world) {
+        return None;
+    }
     let z = Camera::clamped_zoom(cam.zoom);
     let w = b.width * z;
     let h = b.height * z;
-    let local = world_to_node_local(cam.screen_to_world(screen), b, rot).scale(z);
+    let local = world_to_node_local(world, b, rot).scale(z);
     hit_corner_rotate_local(local, w, h)
 }
 

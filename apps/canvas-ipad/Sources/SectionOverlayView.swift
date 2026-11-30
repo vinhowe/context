@@ -1,29 +1,32 @@
 import SwiftUI
 
-/// Renders FigJam Section header pills projected by Rust, with inline rename on double-tap.
+/// Mounts ONLY the active inline rename `TextField` when a FigJam Section header is being edited.
+/// Resting section surfaces and header pills are rendered by Metal (`DRAW_OP_RECT` + `DRAW_OP_GLYPH`).
 struct SectionOverlayView: View {
   let bridge: CanvasEngineBridge
   @State private var draftTitle: String = ""
   @State private var titleSelection: TextSelection?
   @State private var cancelledEdit: Bool = false
+  @State private var didCommitEdit: Bool = false
   @FocusState private var isTitleFocused: Bool
 
   var body: some View {
-    CanvasViewportOverlay(interactive: bridge.editingSectionId != nil) {
-      ForEach(bridge.renderedSections) { sec in
-        sectionHeader(for: sec)
-          .offset(x: sec.header_x, y: sec.header_y)
+    if let editingId = bridge.editingSectionId,
+      let sec = bridge.renderedSections.first(where: { $0.node_id == editingId })
+    {
+      CanvasViewportOverlay(interactive: true) {
+        CanvasPinnedOriginLayout(origin: CGPoint(x: sec.header_x, y: sec.header_y)) {
+          editingHeaderField(for: sec)
+            .id(sec.node_id)
+        }
       }
     }
   }
 
-  @ViewBuilder
-  private func sectionHeader(for sec: CanvasVisibleSection) -> some View {
-    if bridge.editingSectionId == sec.node_id {
-      editingHeaderField(for: sec)
-    } else {
-      displayHeaderPill(for: sec)
-    }
+  private func commitEdit(for sec: CanvasVisibleSection) {
+    guard !cancelledEdit, !didCommitEdit else { return }
+    didCommitEdit = true
+    bridge.setSectionTitle(nodeId: sec.node_id, title: draftTitle)
   }
 
   private func editingHeaderField(for sec: CanvasVisibleSection) -> some View {
@@ -43,18 +46,20 @@ struct SectionOverlayView: View {
         RoundedRectangle(cornerRadius: 6, style: .continuous)
           .strokeBorder(Color.primary, lineWidth: 1.5)
       )
+      .accessibilityIdentifier("section-title-editor")
       .onSubmit {
-        bridge.setSectionTitle(nodeId: sec.node_id, title: draftTitle)
+        commitEdit(for: sec)
       }
       .onKeyPress(.escape) {
         cancelledEdit = true
         draftTitle = sec.title
-        bridge.editingSectionId = nil
+        bridge.setEditingSection(nil)
         isTitleFocused = false
         return .handled
       }
       .onAppear {
         cancelledEdit = false
+        didCommitEdit = false
         draftTitle = sec.title
         isTitleFocused = true
         Task { @MainActor in
@@ -64,45 +69,12 @@ struct SectionOverlayView: View {
         }
       }
       .onChange(of: isTitleFocused) { _, focused in
-        if !focused && !cancelledEdit && bridge.editingSectionId == sec.node_id {
-          bridge.setSectionTitle(nodeId: sec.node_id, title: draftTitle)
+        if !focused && bridge.editingSectionId == sec.node_id {
+          commitEdit(for: sec)
         }
       }
-  }
-
-  private func displayHeaderPill(for sec: CanvasVisibleSection) -> some View {
-    let fontSize = CGFloat(max(10.0, 12.0 * sec.zoom))
-    let isNeutral = sec.fill.c < 0.01
-    let tint = sec.fill.swiftUIColor
-    let border: Color =
-      sec.is_selected
-      ? Color.primary
-      : (isNeutral ? Color.primary.opacity(0.22) : tint.opacity(0.55))
-    return Text(sec.title)
-      .font(.system(size: fontSize, weight: .medium))
-      .foregroundStyle(Color.primary)
-      .lineLimit(1)
-      .padding(.horizontal, 8)
-      .frame(
-        minWidth: CGFloat(max(0.0, sec.header_width)),
-        minHeight: CGFloat(max(0.0, sec.header_height)),
-        maxHeight: CGFloat(max(0.0, sec.header_height)),
-        alignment: .leading
-      )
-      .background(
-        ZStack {
-          RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .fill(CanvasSurfaceColors.cardSurface)
-          if !isNeutral {
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-              .fill(tint.opacity(0.18))
-          }
-        }
-      )
-      .overlay(
-        RoundedRectangle(cornerRadius: 6, style: .continuous)
-          .strokeBorder(border, lineWidth: 1)
-      )
-      .allowsHitTesting(false)
+      .onDisappear {
+        commitEdit(for: sec)
+      }
   }
 }

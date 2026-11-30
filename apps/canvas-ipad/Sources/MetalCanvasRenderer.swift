@@ -31,6 +31,12 @@ private enum BlendMode {
   case premultipliedAlpha
 }
 
+@MainActor
+private final class ImageRedrawRelay {
+  var fire: (@MainActor () -> Void)?
+  var fireStatus: (@MainActor (_ sha256: String, _ pageIndex: UInt32?, _ status: String) -> Void)?
+}
+
 private let floatsPerInstance = 12
 private let floatsPerDrawOp = 8
 private let drawOpRect = 0
@@ -53,6 +59,8 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   private let inkPipeline: MTLRenderPipelineState
   private let reticlePipeline: MTLRenderPipelineState
   private let compositePipeline: MTLRenderPipelineState
+  private let slugPass: MetalSlugPass
+  private let imagePass: MetalImagePass
 
   private var rectBuffer: MTLBuffer?
   private var inkBuffer: MTLBuffer?
@@ -66,7 +74,12 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   private var fpsFrameCount: Int = 0
   private var prepAccumMs: Double = 0
 
-  init?(mtkView: MTKView, bridge: CanvasEngineBridge) {
+  init?(
+    mtkView: MTKView,
+    bridge: CanvasEngineBridge,
+    blobCache: BlobCache = .shared,
+    pdfRasterizer: PdfRasterizer = .shared
+  ) {
     guard
       let device = mtkView.device,
       let queue = device.makeCommandQueue(),
@@ -80,6 +93,25 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     self.commandQueue = queue
 
     let pixelFormat = mtkView.colorPixelFormat
+    let redrawRelay = ImageRedrawRelay()
+    guard
+      let sPass = MetalSlugPass(device: device, library: library, pixelFormat: pixelFormat),
+      let pass = MetalImagePass(
+        device: device,
+        library: library,
+        pixelFormat: pixelFormat,
+        blobCache: blobCache,
+        pdfRasterizer: pdfRasterizer,
+        onNeedsRedraw: { redrawRelay.fire?() },
+        onAssetStatusChange: { sha256, pageIndex, status in
+          redrawRelay.fireStatus?(sha256, pageIndex, status)
+        }
+      )
+    else {
+      return nil
+    }
+    self.slugPass = sPass
+    self.imagePass = pass
     do {
       gridPipeline = try Self.makePipeline(
         device: device, library: library, vs: "grid_vs", fs: "grid_fs",
@@ -105,6 +137,12 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
       return nil
     }
     super.init()
+    redrawRelay.fire = { [weak self] in
+      self?.markActive()
+    }
+    redrawRelay.fireStatus = { [weak bridge] sha256, pageIndex, status in
+      bridge?.setMediaAssetStatus(sha256: sha256, pageIndex: pageIndex, status: status)
+    }
   }
 
   /// Wake the 120Hz display loop immediately on any touch, hover, gesture, or UI command.
@@ -117,7 +155,12 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
       fpsFrameCount = 0
       prepAccumMs = 0
       if bridge.isIdle {
-        bridge.isIdle = false
+        DispatchQueue.main.async { [weak self] in
+          guard let self, let view = self.mtkView, !view.isPaused, self.bridge.isIdle else {
+            return
+          }
+          self.bridge.isIdle = false
+        }
       }
     }
   }
@@ -132,7 +175,12 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
 
     let isDark = view.traitCollection.userInterfaceStyle == .dark
     let t0 = CACurrentMediaTime()
-    let frame = bridge.prepareFrame(viewportW: bounds.width, viewportH: bounds.height, isDark: isDark)
+    let frame = bridge.prepareFrame(
+      viewportW: bounds.width,
+      viewportH: bounds.height,
+      dpr: Double(view.contentScaleFactor),
+      isDark: isDark
+    )
     let prepMs = (CACurrentMediaTime() - t0) * 1000.0
     recordFrameMetrics(now: t0, prepMs: prepMs)
 
@@ -219,6 +267,12 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   ) {
     let uploadedRectBuf = uploadRectBuffer(frame: frame)
     let uploadedInk = uploadInkBuffer(frame: frame)
+    slugPass.prepareFrame(frame: frame)
+    let imageAssets =
+      (frame.image_assets_epoch > 0 || frame.image_quad_float_len > 0)
+      ? bridge.imageAssets(forEpoch: frame.image_assets_epoch)
+      : []
+    imagePass.prepareFrame(frame: frame, assets: imageAssets)
 
     let opCount = Int(frame.draw_op_float_len) / floatsPerDrawOp
     if opCount > 0, let opPtr = frame.draw_op_ptr {
@@ -270,8 +324,30 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
               maxPt: maxPt
             )
           }
-        } else if kind == drawOpGlyph || kind == drawOpImage {
-          // Reserved Phase 0 slots for Slice 5 Track A (Slug vector glyphs) and Track B (image/PDF quads).
+        } else if kind == drawOpGlyph {
+          withUnsafeBytes(of: uniforms) { rawUniforms in
+            if let uPtr = rawUniforms.baseAddress {
+              slugPass.encode(
+                enc: enc,
+                uniformsBytes: uPtr,
+                uniformsLength: rawUniforms.count,
+                startGlyph: start,
+                glyphCount: count
+              )
+            }
+          }
+        } else if kind == drawOpImage {
+          withUnsafeBytes(of: uniforms) { rawUniforms in
+            if let uPtr = rawUniforms.baseAddress {
+              imagePass.encode(
+                enc: enc,
+                uniformsBytes: uPtr,
+                uniformsLength: rawUniforms.count,
+                startQuad: start,
+                quadCount: count
+              )
+            }
+          }
         }
       }
     }

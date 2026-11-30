@@ -6,11 +6,13 @@ use crate::ephemeral::ResolvedPose;
 use crate::geometry::{
     SECTION_HEADER_GAP, SECTION_HEADER_HEIGHT, effective_card_size, rotated_rect_aabb,
 };
+use crate::layout_cache::LayoutRuntime;
 use crate::presence::PeerTracker;
 use crate::state::ToolState;
 use canvas_math::Rect;
 use canvas_schema::{ConnectorEndpoint, InkLiveTransform, Node, NodeId, NodeKind, TextSizing};
 use canvas_sync::{BoardDoc, TextCrdt};
+use std::sync::Mutex;
 
 const MAX_HIERARCHY_DEPTH: usize = 32;
 
@@ -43,6 +45,7 @@ pub struct EffectiveScene<'a> {
     pub doc: &'a BoardDoc,
     pub tool: Option<&'a ToolState>,
     pub peers: Option<&'a PeerTracker>,
+    pub layout: Option<(&'a Mutex<LayoutRuntime>, u64)>,
 }
 
 impl<'a> EffectiveScene<'a> {
@@ -52,6 +55,7 @@ impl<'a> EffectiveScene<'a> {
             doc,
             tool: None,
             peers: None,
+            layout: None,
         }
     }
 
@@ -61,6 +65,23 @@ impl<'a> EffectiveScene<'a> {
             doc,
             tool: Some(tool),
             peers: Some(peers),
+            layout: None,
+        }
+    }
+
+    #[must_use]
+    pub const fn live_with_layout(
+        doc: &'a BoardDoc,
+        tool: &'a ToolState,
+        peers: &'a PeerTracker,
+        runtime: &'a Mutex<LayoutRuntime>,
+        font_generation: u64,
+    ) -> Self {
+        Self {
+            doc,
+            tool: Some(tool),
+            peers: Some(peers),
+            layout: Some((runtime, font_generation)),
         }
     }
 
@@ -208,8 +229,15 @@ impl<'a> EffectiveScene<'a> {
                     return raw;
                 }
                 let body = text.get_text(text_key);
-                let layout = canvas_layout::layout_card_styled(&body, raw.width, style);
-                let (w, h) = effective_card_size(raw, *style, &layout);
+                let (w, h) = if let Some((rt, font_gen)) = self.layout
+                    && let Ok(mut guard) = rt.lock()
+                {
+                    let layout = guard.layout_card(&body, raw.width, style, font_gen);
+                    effective_card_size(raw, *style, &layout)
+                } else {
+                    let layout = canvas_layout::layout_card_styled(&body, raw.width, style);
+                    effective_card_size(raw, *style, &layout)
+                };
                 Rect::new(raw.x, raw.y, w, h)
             }
             NodeKind::Group => self.group_bounds(text, node, raw, depth),

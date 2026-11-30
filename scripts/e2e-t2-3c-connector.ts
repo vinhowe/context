@@ -1,6 +1,12 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForSelector } from "./e2e-cdp.ts";
-import { CDP_MOD, dblClickCanvas, dragMouse, insertText, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
+import { CDP_MOD, dblClickCanvas, dragMouse, insertText, pressKey } from "./e2e-cdp-input.ts";
+import {
+  inspectViewport,
+  queryInspectCards,
+  queryLabeledConnectors,
+  waitForInspectConnectorHandle,
+} from "./e2e-inspect.ts";
 import { assertNoBrowserErrors, createCardViaToolbar, openBoardPage, selectBoxCenter } from "./e2e-page-ops.ts";
 import { assertEqual, assertOk, type TestCase } from "./e2e-types.ts";
 
@@ -16,14 +22,14 @@ async function makeBoundPair(ctx: Parameters<TestCase["run"]>[0], boardId: strin
     { x: c1.left + c1.width * 0.5, y: c1.top + c1.height * 0.5 },
     { x: c1.left + c1.width * 0.5 + 220, y: c1.top + c1.height * 0.5 },
   ]);
-  const cards = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => a.left - b.left);
+  const cards = (await queryInspectCards(cdp)).sort((a, b) => a.left - b.left);
   const a = cards[0];
   const b = cards[1];
   if (!a || !b) throw new Error("Missing cards");
   await pressKey(cdp, "a", "KeyA");
   const mid = { x: (a.right + b.left) * 0.5, y: (a.top + b.top + a.height) * 0.5 };
   await dragMouse(cdp, [{ x: a.right, y: a.top + a.height * 0.5 }, mid, { x: b.left, y: b.top + b.height * 0.5 }]);
-  await waitForSelector(cdp, '[data-connector-handle="start"]');
+  await waitForInspectConnectorHandle(cdp, "start");
   await pressKey(cdp, "v", "KeyV");
   return { cdp, a, b, mid };
 }
@@ -49,7 +55,7 @@ export const TIER2_3C_CONNECTOR: TestCase[] = [
         await insertText(cdp, "   ");
         await pressKey(cdp, "Enter", "Enter");
         await delay(80);
-        assertEqual((await queryBoxes(cdp, "[data-connector-label]")).length, 0, "Empty label pill remained");
+        assertEqual((await queryLabeledConnectors(cdp)).length, 0, "Empty label pill remained");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();
@@ -70,8 +76,8 @@ export const TIER2_3C_CONNECTOR: TestCase[] = [
         await insertText(cdp, "ShortRouteLabel");
         await pressKey(cdp, "Enter", "Enter");
         await delay(80);
-        const lbl = (await queryBoxes(cdp, "[data-connector-label]"))[0];
-        assertOk(lbl !== undefined && lbl.width > 10, "Short connector label missing");
+        const lbl = (await queryLabeledConnectors(cdp))[0];
+        assertOk(lbl !== undefined && (lbl.labelWidth ?? 0) > 10, "Short connector label missing");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();
@@ -87,16 +93,14 @@ export const TIER2_3C_CONNECTOR: TestCase[] = [
     run: async (ctx) => {
       const { cdp } = await makeBoundPair(ctx, `f13-enddrag-${Date.now()}`);
       try {
-        const endH = (await queryBoxes(cdp, '[data-connector-handle="end"]'))[0];
+        const endH = (await inspectViewport(cdp)).selection.connectorHandles.find((h) => h.kind === "end");
         if (!endH) throw new Error("Missing end handle");
         await dragMouse(cdp, [
-          { x: endH.left + endH.width * 0.5, y: endH.top + endH.height * 0.5 },
-          { x: endH.left + 80, y: endH.top + 80 },
+          { x: endH.x, y: endH.y },
+          { x: endH.x + 80, y: endH.y + 80 },
         ]);
-        const startBound = await cdp.evalJson<string>(
-          `document.querySelector('[data-connector-handle="start"]')?.getAttribute("data-bound") ?? ""`,
-        );
-        assertEqual(startBound, "true", "Dragging end handle must keep start bound");
+        const startH = (await inspectViewport(cdp)).selection.connectorHandles.find((h) => h.kind === "start");
+        assertEqual(startH?.bound, true, "Dragging end handle must keep start bound");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();
@@ -120,7 +124,7 @@ export const TIER2_3C_CONNECTOR: TestCase[] = [
         await selectBoxCenter(cdp, b);
         await pressKey(cdp, "Delete", "Delete");
         await delay(100);
-        const lbl = await cdp.evalJson<string>(`document.querySelector("[data-connector-label]")?.textContent ?? ""`);
+        const lbl = (await queryLabeledConnectors(cdp))[0]?.label ?? "";
         assertOk(lbl.includes("KeepMe"), "Connector label lost on target card delete");
         assertNoBrowserErrors(cdp);
       } finally {
@@ -146,7 +150,7 @@ export const TIER2_3C_CONNECTOR: TestCase[] = [
         await pressKey(cdp, "c", "KeyC", CDP_MOD.CTRL);
         await pressKey(cdp, "v", "KeyV", CDP_MOD.CTRL);
         await delay(120);
-        assertEqual((await queryBoxes(cdp, "[data-connector-label]")).length, 2, "Pasted connector missing label");
+        assertEqual((await queryLabeledConnectors(cdp)).length, 2, "Pasted connector missing label");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();

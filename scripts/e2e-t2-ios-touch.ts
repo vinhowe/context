@@ -1,5 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { dispatchTouch, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
+import { dispatchTouch, pressKey } from "./e2e-cdp-input.ts";
+import { queryInspectCards } from "./e2e-inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -102,7 +103,7 @@ export const TIER2_IOS_TOUCH: TestCase[] = [
         ]);
         await dispatchTouch(cdp, "touchEnd", []);
         await delay(100);
-        const after = (await queryBoxes(cdp, "[data-card-id]"))[0];
+        const after = (await queryInspectCards(cdp))[0];
         assertOk(
           after !== undefined && Math.abs(after.left - before.left - 10) < 20,
           "Camera jumped on 2->1->2 re-seed",

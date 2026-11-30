@@ -1,9 +1,12 @@
 <script lang="ts">
+  import { copyText, getCopyStore } from "@context/dev-review";
   import {
     ArrowDown,
     ArrowUp,
     Copy as CopyIcon,
     Group,
+    Lock,
+    LockOpen,
     Minus,
     Plus,
     TextAlignCenter,
@@ -22,6 +25,7 @@
   import { fontClassForVoice } from "#lib/live-preview-theme";
   import { capCenteredBaselinePx, FONT_VOICE_OPTIONS, formatMixedNumber, sameOklchSwatch } from "#lib/selection-style";
   import type { ConnectorStyleView, InkStyleView, SectionStyleView, TextStyleView } from "#lib/wasm/bridge";
+  import type { ContextAction } from "#lib/wasm/types";
 
   const VOICE_PILL_BASELINE_PX = capCenteredBaselinePx(28, 12);
 
@@ -31,6 +35,8 @@
     isEditing: boolean;
     canGroup: boolean;
     canUngroup: boolean;
+    activeMediaLock: boolean | null;
+    contextActions: ContextAction[];
     textStyle: TextStyleView | null;
     inkStyle: InkStyleView | null;
     sectionStyle: SectionStyleView | null;
@@ -42,6 +48,15 @@
   }
 
   const p: Props = $props();
+
+  const copyStore = getCopyStore();
+  const canToggleLock = $derived(
+    p.activeMediaLock !== null || p.contextActions.some((a) => a.id === "arrange.toggle_lock"),
+  );
+  const hasUnlockedSelection = $derived(p.contextActions.some((a) => a.id === "edit.delete_selection"));
+  const isMediaLocked = $derived(p.activeMediaLock === true);
+  const lockCopyId = $derived(isMediaLocked ? "action.unlock_selection" : "action.lock_selection");
+  const lockLabel = $derived(copyText(copyStore, lockCopyId).text);
 
   function preventFocusLoss(e: MouseEvent): void {
     e.preventDefault();
@@ -168,12 +183,33 @@
 
     {#if !p.isEditing && p.hasSelection}
       {#if p.selectedCount >= 2}
-        <SelectionAlignControls selectedCount={p.selectedCount} onRunAction={p.onRunAction} />
+        <SelectionAlignControls
+          selectedCount={p.selectedCount}
+          disabled={!hasUnlockedSelection}
+          onRunAction={p.onRunAction}
+        />
       {/if}
       {#if p.textStyle !== null || p.inkStyle !== null || p.sectionStyle !== null || p.connectorStyle !== null || p.selectedCount >= 2}
         <Separator class="hidden md:block" />
       {/if}
       <div class="flex items-center gap-0.5">
+        {#if canToggleLock}
+          <Button
+            data-selection-action="toggle_lock"
+            variant={isMediaLocked ? "default" : "ghost"}
+            aria-pressed={p.activeMediaLock === null ? "mixed" : isMediaLocked}
+            title={lockLabel}
+            aria-label={lockLabel}
+            class="px-1.5"
+            onclick={() => p.onRunAction("arrange.toggle_lock")}
+          >
+            {#if isMediaLocked}
+              <LockOpen class="size-3.5" />
+            {:else}
+              <Lock class="size-3.5" />
+            {/if}
+          </Button>
+        {/if}
         {#if p.canGroup}
           <Button
             data-selection-action="group"
@@ -197,6 +233,7 @@
         <Button
           data-selection-action="duplicate"
           title="Duplicate"
+          disabled={!hasUnlockedSelection}
           class="px-1.5"
           onclick={() => p.onRunAction("edit.duplicate_selection")}
         >
@@ -205,6 +242,7 @@
         <Button
           data-selection-action="bring_forward"
           title="Bring to Front"
+          disabled={!hasUnlockedSelection}
           class="px-1.5"
           onclick={() => p.onRunAction("arrange.bring_forward")}
         >
@@ -213,6 +251,7 @@
         <Button
           data-selection-action="send_backward"
           title="Send to Back"
+          disabled={!hasUnlockedSelection}
           class="px-1.5"
           onclick={() => p.onRunAction("arrange.send_backward")}
         >
@@ -221,6 +260,7 @@
         <Button
           data-selection-action="delete"
           title="Delete"
+          disabled={!hasUnlockedSelection}
           class="px-1.5 text-red-500 hover:bg-red-500/10 hover:text-red-500"
           onclick={() => p.onRunAction("edit.delete_selection")}
         >

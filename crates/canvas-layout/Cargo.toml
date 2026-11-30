@@ -8,8 +8,14 @@ publish.workspace = true
 [dependencies]
 canvas-math = { workspace = true }
 canvas-schema = { workspace = true }
+parley = { workspace = true }
 pulldown-cmark = { workspace = true }
+ratex-font = { workspace = true }
+ratex-layout = { workspace = true }
+ratex-parser = { workspace = true }
+ratex-types = { workspace = true }
 serde = { workspace = true }
+skrifa = { workspace = true }
 
 [lints]
 workspace = true

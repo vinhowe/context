@@ -1,7 +1,8 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e-cdp.ts";
-import { CDP_MOD, dblClickCanvas, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
+import { CDP_MOD, dblClickCanvas, pressKey } from "./e2e-cdp-input.ts";
 import { createBoardApi, mcpToolCall } from "./e2e-clients.ts";
+import { queryInspectCards } from "./e2e-inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -131,7 +132,7 @@ export const TIER1_CMD_PALETTE: TestCase[] = [
         }, "FTS5 option NebulaSearchBeacon/FtsBoard appeared in Command Palette");
         await pressKey(cdp, "Enter", "Enter");
         await waitForCanvasBoot(cdp);
-        assertEqual((await queryBoxes(cdp, "[data-card-id]")).length, 1, "Expected card on jumped board");
+        assertEqual((await queryInspectCards(cdp)).length, 1, "Expected card on jumped board");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();

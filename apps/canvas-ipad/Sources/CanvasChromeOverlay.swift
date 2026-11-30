@@ -8,6 +8,7 @@ struct CanvasChromeOverlay: View {
   let bridge: CanvasEngineBridge
   let session: BoardSessionController
   let viewportSize: CGSize
+  var mediaImport: MediaImportCoordinator? = nil
 
   @AppStorage("canvas.toolbarDockEdge") private var dockEdge: ToolbarDockEdge = .bottom
   @State private var isDragging = false
@@ -16,9 +17,14 @@ struct CanvasChromeOverlay: View {
   @State private var dragRubberOffset: CGSize = .zero
   @State private var hasSwitchedEdgeInDrag = false
   @State private var measuredHorizontalSize = CGSize(width: 431, height: 44)
-  @State private var measuredVerticalSize = CGSize(width: 48, height: 395)
   @State private var topLeadingWidth: CGFloat = 210
   @State private var topTrailingWidth: CGFloat = 170
+  #if DEBUG
+    @State private var bottomLeadingWidth: CGFloat = 120
+  #else
+    @State private var bottomLeadingWidth: CGFloat = 0
+  #endif
+  @State private var bottomTrailingWidth: CGFloat = 220
   @State private var suppressTapsUntil: Date = .distantPast
   @State private var tooltipCoordinator = CanvasTooltipCoordinator()
 
@@ -30,8 +36,14 @@ struct CanvasChromeOverlay: View {
     viewportSize.width > 0 && viewportSize.height > 0
   }
 
-  private var isWideBottomRow: Bool {
-    viewportSize.width >= 760
+  private var bottomFitsInline: Bool {
+    guard activeEdge == .bottom else { return true }
+    return ToolbarDockGeometry.bottomDockFitsInline(
+      viewportWidth: viewportSize.width,
+      dockWidth: measuredHorizontalSize.width,
+      leadingBarWidth: bottomLeadingWidth,
+      trailingBarWidth: bottomTrailingWidth
+    )
   }
 
   private var topFitsInline: Bool {
@@ -43,19 +55,38 @@ struct CanvasChromeOverlay: View {
     )
   }
 
-  private func cachedDockSize(for edge: ToolbarDockEdge) -> CGSize {
-    let raw = edge.isVertical ? measuredVerticalSize : measuredHorizontalSize
-    let maxSpan = ToolbarDockGeometry.maxDockSpan(for: edge, in: viewportSize)
-    return CGSize(width: min(raw.width, maxSpan.width), height: min(raw.height, maxSpan.height))
+  private func dockAlignment(for edge: ToolbarDockEdge) -> Alignment {
+    switch edge {
+    case .bottom: .bottom
+    case .top: .top
+    case .left: .leading
+    case .right: .trailing
+    }
   }
 
-  private func restCenter(for edge: ToolbarDockEdge) -> CGPoint {
-    ToolbarDockGeometry.restCenter(
-      for: edge,
-      dockSize: cachedDockSize(for: edge),
-      viewport: viewportSize,
-      topFitsInline: topFitsInline
-    )
+  private func dockPadding(for edge: ToolbarDockEdge) -> EdgeInsets {
+    let edgeMargin: CGFloat = 12
+    switch edge {
+    case .bottom:
+      return EdgeInsets(top: 0, leading: edgeMargin, bottom: edgeMargin, trailing: edgeMargin)
+    case .top:
+      let topMargin = topFitsInline ? edgeMargin : ToolbarDockGeometry.topBarClearance
+      return EdgeInsets(top: topMargin, leading: edgeMargin, bottom: 0, trailing: edgeMargin)
+    case .left:
+      return EdgeInsets(
+        top: ToolbarDockGeometry.topBarClearance,
+        leading: edgeMargin,
+        bottom: ToolbarDockGeometry.bottomUtilityClearance,
+        trailing: 0
+      )
+    case .right:
+      return EdgeInsets(
+        top: ToolbarDockGeometry.topBarClearance,
+        leading: 0,
+        bottom: ToolbarDockGeometry.bottomUtilityClearance,
+        trailing: edgeMargin
+      )
+    }
   }
 
   var body: some View {
@@ -124,7 +155,9 @@ struct CanvasChromeOverlay: View {
               .frame(width: 24, height: 24)
               .contentShape(Rectangle())
           }
-          .buttonStyle(.plain)
+          .buttonStyle(NativeTapButtonStyle())
+          .accessibilityLabel("Dismiss notice")
+          .accessibilityIdentifier("chrome-deleted-notice-dismiss")
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -132,6 +165,38 @@ struct CanvasChromeOverlay: View {
         .overlay(
           RoundedRectangle(cornerRadius: 12, style: .continuous)
             .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+        .padding(.horizontal, 16)
+      }
+
+      if let errorMsg = mediaImport?.importErrorMessage {
+        HStack(spacing: 8) {
+          Image(systemName: "exclamationmark.triangle")
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(.orange)
+          Text(errorMsg)
+            .font(.subheadline)
+            .lineLimit(2)
+          Button {
+            mediaImport?.dismissError()
+          } label: {
+            Image(systemName: "xmark")
+              .font(.caption.weight(.semibold))
+              .foregroundStyle(.secondary)
+              .frame(width: 24, height: 24)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(NativeTapButtonStyle())
+          .accessibilityLabel("Dismiss import error")
+          .accessibilityIdentifier("chrome-import-error-dismiss")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+          RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(Color.orange.opacity(0.35), lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
         .padding(.horizontal, 16)
@@ -165,14 +230,39 @@ struct CanvasChromeOverlay: View {
     .frame(maxWidth: viewportSize.width)
   }
 
+  #if DEBUG
+    private var measuredDebugPerfPill: some View {
+      debugPerfPill
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+          guard width > 10, abs(bottomLeadingWidth - width) > 0.5 else { return }
+          bottomLeadingWidth = width
+        }
+    }
+  #endif
+
+  private var bottomTrailingUtilities: some View {
+    HStack(spacing: 8) {
+      if let mediaImport {
+        importMediaMenu(mediaImport)
+      }
+      ReviewFloatingTrigger(viewportSize: viewportSize, compact: viewportSize.width < 980)
+    }
+    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+      guard width > 10, abs(bottomTrailingWidth - width) > 0.5 else { return }
+      bottomTrailingWidth = width
+    }
+  }
+
   @ViewBuilder
   private var bottomUtilityRow: some View {
-    if isWideBottomRow {
+    if bottomFitsInline {
       ZStack {
         #if DEBUG
-          HStack {
-            debugPerfPill
-            Spacer()
+          if viewportSize.width >= 420 {
+            HStack {
+              measuredDebugPerfPill
+              Spacer()
+            }
           }
         #endif
 
@@ -182,15 +272,20 @@ struct CanvasChromeOverlay: View {
 
         HStack {
           Spacer()
-          ReviewFloatingTrigger(viewportSize: viewportSize, compact: viewportSize.width < 980)
+          bottomTrailingUtilities
         }
       }
       .padding(.horizontal, 16)
     } else {
       VStack(spacing: 8) {
-        HStack {
-          Spacer()
-          ReviewFloatingTrigger(viewportSize: viewportSize, compact: true)
+        HStack(spacing: 8) {
+          #if DEBUG
+            if viewportSize.width >= 420 {
+              measuredDebugPerfPill
+            }
+          #endif
+          Spacer(minLength: 8)
+          bottomTrailingUtilities
         }
         if activeEdge == .bottom {
           Color.clear
@@ -198,7 +293,7 @@ struct CanvasChromeOverlay: View {
             .allowsHitTesting(false)
         }
       }
-      .padding(.horizontal, 12)
+      .padding(.horizontal, 16)
     }
   }
 
@@ -214,14 +309,12 @@ struct CanvasChromeOverlay: View {
       )
     )
     .onGeometryChange(for: CGSize.self) { $0.size } action: { newSize in
-      guard hasValidViewport, !isDragging, newSize.width > 20, newSize.height > 20 else { return }
-      if activeEdge.isVertical {
-        guard newSize.width < 100 else { return }
-        measuredVerticalSize = newSize
-      } else {
-        guard newSize.height < 100 else { return }
-        measuredHorizontalSize = newSize
-      }
+      guard hasValidViewport, !isDragging, !activeEdge.isVertical,
+        newSize.width > 20, newSize.height > 20, newSize.height < 100,
+        abs(measuredHorizontalSize.width - newSize.width) > 0.5
+          || abs(measuredHorizontalSize.height - newSize.height) > 0.5
+      else { return }
+      measuredHorizontalSize = newSize
     }
     .scaleEffect(isDragging ? 1.025 : 1.0)
     .shadow(
@@ -229,9 +322,10 @@ struct CanvasChromeOverlay: View {
       radius: isDragging ? 14 : 0,
       y: isDragging ? 6 : 0
     )
-    .animation(.spring(response: 0.22, dampingFraction: 0.84), value: isDragging)
     .offset(dragRubberOffset)
-    .position(restCenter(for: activeEdge))
+    .animation(.spring(response: 0.22, dampingFraction: 0.84), value: isDragging)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: dockAlignment(for: activeEdge))
+    .padding(dockPadding(for: activeEdge))
   }
 
   private func handleDockEvent(_ event: DockDragEvent) {
@@ -305,15 +399,88 @@ struct CanvasChromeOverlay: View {
     }
   }
 
+  private func importMediaMenu(_ mediaImport: MediaImportCoordinator) -> some View {
+    FloatingBar {
+      Menu {
+        Button {
+          mediaImport.isPhotosPickerPresented = true
+        } label: {
+          Label {
+            CopyText(
+              id: "media.import_photos",
+              fallback: "Photos",
+              exposeAccessibilityIdentifier: false
+            )
+          } icon: {
+            Image(systemName: "photo.on.rectangle")
+          }
+        }
+        .accessibilityIdentifier("media-import-photos")
+
+        Button {
+          mediaImport.isFileImporterPresented = true
+        } label: {
+          Label {
+            CopyText(
+              id: "media.import_files",
+              fallback: "Files",
+              exposeAccessibilityIdentifier: false
+            )
+          } icon: {
+            Image(systemName: "folder")
+          }
+        }
+        .accessibilityIdentifier("media-import-files")
+      } label: {
+        HStack(spacing: 6) {
+          if mediaImport.isImporting {
+            ProgressView()
+              .controlSize(.small)
+          } else {
+            Image(systemName: "plus.rectangle.on.rectangle")
+              .font(.body.weight(.medium))
+          }
+          if review?.reviewMode == true {
+            CopyText(
+              id: "media.import_button",
+              fallback: "Import",
+              textStyle: .subheadline,
+              bold: true,
+              exposeAccessibilityIdentifier: false
+            )
+          }
+        }
+        .padding(.horizontal, 10)
+        .frame(minWidth: 36, minHeight: 36)
+        .foregroundStyle(Color.primary)
+        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+      }
+      .accessibilityLabel(review?.text(id: "media.import_button", fallback: "Import") ?? "Import")
+      .accessibilityIdentifier("media-import-menu")
+    }
+  }
+
   private var selectionBar: some View {
+    let contextualInsets = ToolbarDockGeometry.contextualBarPadding(for: activeEdge)
+    let availableBarWidth = max(120, viewportSize.width - contextualInsets.leading - contextualInsets.trailing)
     let inlineEditing =
       bridge.editSession != nil || bridge.editingSectionId != nil || bridge.editingConnectorId != nil
+    let hasMediaSelection = bridge.selectionOverlay.context_actions.contains {
+      $0.id == "arrange.toggle_lock"
+    }
+    let hasUnlockedSelection = bridge.selectionOverlay.context_actions.contains {
+      $0.id == "edit.delete_selection"
+    }
     return SelectionBarView(
       hasSelection: !bridge.selectionOverlay.selected_ids.isEmpty,
       selectedCount: bridge.selectionOverlay.selected_ids.count,
       isEditing: inlineEditing,
       canGroup: bridge.selectionOverlay.can_group,
       canUngroup: bridge.selectionOverlay.can_ungroup,
+      hasMediaSelection: hasMediaSelection,
+      activeMediaLock: bridge.activeMediaLock,
+      hasUnlockedSelection: hasUnlockedSelection,
+      maxWidth: availableBarWidth,
       textStyle: bridge.editSession.map { CanvasTextStyle(cardStyle: $0.style) }
         ?? bridge.selectionOverlay.active_text_style,
       inkStyle: inlineEditing ? nil : bridge.selectionOverlay.active_ink_style,
@@ -363,6 +530,7 @@ struct CanvasChromeOverlay: View {
         .padding(.horizontal, 10)
         .frame(height: 36)
       }
+      .accessibilityIdentifier("debug-perf-pill")
     }
   #endif
 }

@@ -1,3 +1,4 @@
+import { handleBlobProxy } from "./blobs.ts";
 import {
   buildShareCookie,
   clearShareCookie,
@@ -58,7 +59,7 @@ function isBlockedRoute(path: string): boolean {
   return BLOCKED_EXACT.has(path) || BLOCKED_PREFIXES.some((prefix) => path.startsWith(prefix));
 }
 
-function noStoreHeaders(extra?: Record<string, string>): Headers {
+export function noStoreHeaders(extra?: Record<string, string>): Headers {
   const headers = new Headers(extra);
   headers.set("Cache-Control", "no-store");
   headers.set("X-Robots-Tag", "noindex, nofollow");
@@ -97,7 +98,11 @@ async function isRevoked(env: WorkerEnv, claims: ShareClaims): Promise<boolean> 
   }
 }
 
-async function verifyActiveClaims(token: string | null, env: WorkerEnv, nowSecs: number): Promise<ShareClaims | null> {
+export async function verifyActiveClaims(
+  token: string | null,
+  env: WorkerEnv,
+  nowSecs: number,
+): Promise<ShareClaims | null> {
   if (!token || !env.SHARE_VERIFY_KEYS_JSON) return null;
   const claims = await verifyShareToken(token, env.SHARE_VERIFY_KEYS_JSON, nowSecs);
   if (!claims) return null;
@@ -159,13 +164,13 @@ function buildOriginWsHeaders(request: Request, claims: ShareClaims, env: Worker
   return headers;
 }
 
-interface RequestContext {
+export interface RequestContext {
   env: WorkerEnv;
   nowSecs: number;
   originFetch: typeof fetch;
 }
 
-function isOriginConfigured(env: WorkerEnv): boolean {
+export function isOriginConfigured(env: WorkerEnv): boolean {
   return Boolean(env.ORIGIN_HOST && env.CF_ACCESS_CLIENT_ID && env.CF_ACCESS_CLIENT_SECRET && env.ORIGIN_SHARED_SECRET);
 }
 
@@ -218,6 +223,9 @@ async function dispatchAllowedPath(request: Request, url: URL, ctx: RequestConte
   }
   if (path.startsWith("/ws/board/") && path.length > "/ws/board/".length) {
     return handleBoardWs(request, path.slice("/ws/board/".length), ctx);
+  }
+  if (path.startsWith("/api/blobs/") && path.length > "/api/blobs/".length) {
+    return handleBlobProxy(request, url, path.slice("/api/blobs/".length), ctx);
   }
   if (path === "/" || path === "/index.html") {
     return handleDocument(request, url, ctx.env, ctx.nowSecs);

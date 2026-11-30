@@ -13,40 +13,12 @@ export interface SemanticNode {
   children?: SemanticNode[];
 }
 
-export type RunKind = "prose" | "heading" | "code" | "math" | "math_fallback";
-
 export interface TextSpliceInput {
   nodeId: string;
   start: number;
   delLen: number;
   insert: string;
   nextCaret: number;
-}
-
-interface LayoutRun {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  font_size: number;
-  bold: boolean;
-  italic: boolean;
-  kind: RunKind;
-  text: string;
-  byte_start: number;
-  byte_end: number;
-}
-
-interface LayoutRule {
-  x: number;
-  y: number;
-  width: number;
-  thickness: number;
-}
-
-interface LayoutPill {
-  rect: { x: number; y: number; width: number; height: number };
-  is_error: boolean;
 }
 
 interface MathRun {
@@ -76,17 +48,6 @@ export interface MathLayout {
   spoken_label: string;
   math_ml: string;
   is_fallback: boolean;
-}
-
-interface CardLayout {
-  size_width: number;
-  size_height: number;
-  runs: LayoutRun[];
-  rules: LayoutRule[];
-  pills: LayoutPill[];
-  heading_level: number | null;
-  spoken_text: string;
-  math_ml: string | null;
 }
 
 type CardChrome = "card" | "loose";
@@ -220,6 +181,7 @@ export interface SelectionOverlayView {
   active_ink_style: InkStyleView | null;
   active_section_style: SectionStyleView | null;
   active_connector_style: ConnectorStyleView | null;
+  active_media_lock: boolean | null;
   can_group: boolean;
   can_ungroup: boolean;
   context_actions: ContextAction[];
@@ -244,24 +206,12 @@ export const EMPTY_SELECTION_OVERLAY: SelectionOverlayView = {
   active_ink_style: null,
   active_section_style: null,
   active_connector_style: null,
+  active_media_lock: null,
   can_group: false,
   can_ungroup: false,
   context_actions: [],
   hover_cursor: "default",
 };
-
-export interface RenderedCard {
-  node_id: string;
-  screen_x: number;
-  screen_y: number;
-  screen_width: number;
-  screen_height: number;
-  rotation_rad: number;
-  zoom: number;
-  is_editing: boolean;
-  style: CardStyle;
-  layout: CardLayout;
-}
 
 export interface EditSessionView {
   node_id: string;
@@ -316,4 +266,19 @@ export interface PeerCursor {
   screen_y: number | null;
   tool: string;
   hue: number;
+}
+
+type ImageAssetKind = "media_image" | "media_pdf_page" | "widget_snapshot";
+
+export interface ImageAssetDescriptor {
+  texture_id: number;
+  kind: ImageAssetKind;
+  sha256?: string | undefined;
+  mime?: string | undefined;
+  page_index?: number | undefined;
+  data_url?: string | undefined;
+  world_width: number;
+  world_height: number;
+  target_px_w: number;
+  target_px_h: number;
 }

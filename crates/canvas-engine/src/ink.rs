@@ -58,6 +58,9 @@ pub fn push_wet_sample(wet: &mut WetInkStroke, camera: Camera, sample: StylusSam
         return;
     }
     let world = camera.screen_to_world(sample.screen);
+    if !crate::is_bounded_world(world) {
+        return;
+    }
     let delta = world - wet.last_world;
     let dist_sq = delta.x * delta.x + delta.y * delta.y;
     let min_step = (0.35 / Camera::clamped_zoom(camera.zoom)).max(0.05);

@@ -42,9 +42,14 @@ function isGuestServerRoute(pathname: string): boolean {
   );
 }
 
-function forwardHttp(req: IncomingMessage, res: ServerResponse, targetBase: string): void {
+function forwardHttp(
+  req: IncomingMessage,
+  res: ServerResponse,
+  targetBase: string,
+  extraHeaders: Record<string, string> = {},
+): void {
   const target = new URL(targetBase);
-  const headers: IncomingHttpHeaders = { ...req.headers, host: target.host };
+  const headers: IncomingHttpHeaders = { ...req.headers, ...extraHeaders, host: target.host };
   const upReq = httpRequest(
     { hostname: target.hostname, port: Number(target.port), path: req.url ?? "/", method: req.method, headers },
     (upRes) => {
@@ -57,6 +62,46 @@ function forwardHttp(req: IncomingMessage, res: ServerResponse, targetBase: stri
     res.end("Bad Gateway");
   });
   req.pipe(upReq);
+}
+
+function guestHeadersFor(opts: GuestProxyOpts): Record<string, string> {
+  return makeGuestHeaders({
+    originSecret: opts.originSecret,
+    boardId: opts.boardId,
+    role: opts.role,
+    jti: opts.jti,
+    exp: opts.exp,
+    nickname: opts.nickname,
+  });
+}
+
+function handleProxyHttp(req: IncomingMessage, res: ServerResponse, opts: GuestProxyOpts, revoked: boolean): void {
+  const url = new URL(req.url ?? "/", "http://127.0.0.1");
+  if (url.pathname === "/api/session") {
+    if (revoked) sendJson(res, 401, { error: "unauthorized" });
+    else {
+      sendJson(res, 200, {
+        guest: true,
+        board_id: opts.boardId,
+        role: opts.role,
+        exp: opts.exp,
+        nickname: opts.nickname ?? "Guest",
+      });
+    }
+    return;
+  }
+  if (url.pathname.startsWith("/api/blobs/")) {
+    if (revoked) {
+      sendJson(res, 401, { error: "unauthorized" });
+      return;
+    }
+    if (url.searchParams.get("board") !== opts.boardId) {
+      sendJson(res, 403, { error: "forbidden_board" });
+      return;
+    }
+  }
+  const isGuest = isGuestServerRoute(url.pathname);
+  forwardHttp(req, res, isGuest ? opts.guestUrl : opts.webUrl, isGuest ? guestHeadersFor(opts) : {});
 }
 
 function writeUpgradeResponse(socket: Duplex, headers: IncomingHttpHeaders, head: Buffer): void {
@@ -123,21 +168,7 @@ export async function startGuestProxy(opts: GuestProxyOpts): Promise<GuestProxyH
   const sockets = new Set<Duplex>();
 
   const server = createServer((req, res) => {
-    const pathname = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
-    if (pathname === "/api/session") {
-      if (revoked) sendJson(res, 401, { error: "unauthorized" });
-      else {
-        sendJson(res, 200, {
-          guest: true,
-          board_id: opts.boardId,
-          role: opts.role,
-          exp: opts.exp,
-          nickname: opts.nickname ?? "Guest",
-        });
-      }
-      return;
-    }
-    forwardHttp(req, res, isGuestServerRoute(pathname) ? opts.guestUrl : opts.webUrl);
+    handleProxyHttp(req, res, opts, revoked);
   });
 
   server.on("connection", (sock) => {

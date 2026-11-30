@@ -74,11 +74,21 @@ impl CanvasEngine {
     #[must_use]
     pub fn visible_widgets(&self, viewport: Vec2) -> Vec<VisibleWidget> {
         let z = Camera::clamped_zoom(self.camera.zoom);
+        let vp_w = if viewport.x.is_finite() {
+            viewport.x.max(0.0)
+        } else {
+            0.0
+        };
+        let vp_h = if viewport.y.is_finite() {
+            viewport.y.max(0.0)
+        } else {
+            0.0
+        };
         let view_world = Rect::new(
             self.camera.origin.x,
             self.camera.origin.y,
-            (viewport.x / z).max(0.0),
-            (viewport.y / z).max(0.0),
+            (vp_w / z).min(f64::MAX),
+            (vp_h / z).min(f64::MAX),
         );
         let interacting_id = match &self.tool {
             ToolState::InteractingWidget { node_id } => Some(node_id),
@@ -166,7 +176,7 @@ impl CanvasEngine {
         spec: WidgetCreateSpec,
     ) -> Result<NodeId, Rejection> {
         let id = self.alloc_node_id("widget");
-        let z_order = format!("a{:06}", self.next_id_seq);
+        let z_order = self.alloc_foreground_z_order();
         let state_json = if spec.state_json.trim().is_empty() {
             default_widget_state_json()
         } else {
@@ -632,7 +642,7 @@ mod tests {
         let start = std::time::Instant::now();
         for _ in 0..50 {
             let frame = engine.prepare_frame(vp);
-            assert_eq!(frame.rect_count(), 40);
+            assert_eq!(frame.rect_count(), 240);
         }
         let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0 / 50.0;
         assert!(

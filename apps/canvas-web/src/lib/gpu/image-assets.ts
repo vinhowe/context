@@ -1,0 +1,329 @@
+import { BlobCache } from "../media/blob-cache.ts";
+import { PdfRasterizer } from "../media/pdf-rasterizer.ts";
+import { isSafeImageDataUrl } from "../wasm/widget-types.ts";
+import { IMAGE_STATE_CORRUPT, IMAGE_STATE_LOADING, IMAGE_STATE_MISSING } from "./image-shader.ts";
+import type { MediaAssetStatus, MediaRenderContext } from "./types.ts";
+import { TEX_USAGE_COPY_DST, TEX_USAGE_RENDER_TARGET, TEX_USAGE_SAMPLED } from "./webgpu-helpers.ts";
+import type { GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
+
+const MISSING_RETRY_COOLDOWN_MS = 4000;
+
+export interface ImagePassOptions {
+  blobCache?: BlobCache | undefined;
+  pdfRasterizer?: PdfRasterizer | undefined;
+  createImageBitmapImpl?: ((blob: Blob) => Promise<ImageBitmap>) | undefined;
+  resizeImageBitmapImpl?: ((bmp: ImageBitmap, width: number, height: number) => Promise<ImageBitmap>) | undefined;
+  maxCachedTextures?: number | undefined;
+  missingRetryCooldownMs?: number | undefined;
+  nowMs?: (() => number) | undefined;
+  mediaContext?: MediaRenderContext | undefined;
+}
+
+export interface TextureEntry {
+  texture: GpuTextureLike;
+  bindGroup: unknown;
+}
+
+export interface ResolvedSlot {
+  state: number;
+  bindGroup: unknown;
+}
+
+export type FailureOrLoadingState = "loading" | "missing" | "corrupt";
+
+export interface StagingBuffers {
+  buf: ArrayBuffer;
+  f32: Float32Array;
+  u32: Uint32Array;
+}
+
+export interface MediaAssetRef {
+  sha256: string;
+  pageIndex?: number | undefined;
+}
+
+export function createStagingBuffers(floatCap: number): StagingBuffers {
+  const buf = new ArrayBuffer(floatCap * 4);
+  return { buf, f32: new Float32Array(buf), u32: new Uint32Array(buf) };
+}
+
+export function ensureStagingBuffers(cur: StagingBuffers, neededFloats: number): StagingBuffers {
+  if (cur.f32.length >= neededFloats) return cur;
+  let nextFloats = cur.f32.length;
+  while (nextFloats < neededFloats) nextFloats *= 2;
+  return createStagingBuffers(nextFloats);
+}
+
+export function makeImageTextureBindGroup(
+  device: GpuDeviceLike,
+  pipeline: GpuPipelineLike,
+  sampler: unknown,
+  texture: GpuTextureLike,
+): unknown {
+  return device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(1),
+    entries: [
+      { binding: 0, resource: texture.createView() },
+      { binding: 1, resource: sampler },
+    ],
+  });
+}
+
+export function toEngineMediaStatus(status: FailureOrLoadingState | "loaded"): MediaAssetStatus {
+  if (status === "corrupt") return "error";
+  return status;
+}
+
+export class MediaStatusReporter {
+  private readonly lastByKey = new Map<string, MediaAssetStatus>();
+
+  report(ctx: MediaRenderContext, ref: MediaAssetRef | undefined, status: MediaAssetStatus): void {
+    if (!ref?.sha256 || !ctx.onAssetStatusChange) return;
+    const norm = ref.sha256.toLowerCase();
+    const key = ref.pageIndex === undefined ? norm : `${norm}:${ref.pageIndex}`;
+    if (this.lastByKey.get(key) === status) return;
+    this.lastByKey.set(key, status);
+    ctx.onAssetStatusChange(norm, ref.pageIndex, status);
+  }
+
+  clear(): void {
+    this.lastByKey.clear();
+  }
+}
+
+export async function uploadBitmapTexture(opts: {
+  device: GpuDeviceLike;
+  pipeline: GpuPipelineLike;
+  sampler: unknown;
+  bitmap: ImageBitmap;
+  maxDim: number;
+  resizeBitmapImpl: (bmp: ImageBitmap, w: number, h: number) => Promise<ImageBitmap>;
+  isDisposed: () => boolean;
+}): Promise<TextureEntry | null> {
+  let bmp = opts.bitmap;
+  if (bmp.width > opts.maxDim || bmp.height > opts.maxDim) {
+    const scale = opts.maxDim / Math.max(bmp.width, bmp.height);
+    const w = Math.max(1, Math.round(bmp.width * scale));
+    const h = Math.max(1, Math.round(bmp.height * scale));
+    const resized = await opts.resizeBitmapImpl(bmp, w, h);
+    bmp.close();
+    bmp = resized;
+  }
+  if (opts.isDisposed()) {
+    bmp.close();
+    return null;
+  }
+  const texture = opts.device.createTexture({
+    size: [bmp.width, bmp.height],
+    format: "rgba8unorm",
+    usage: TEX_USAGE_SAMPLED | TEX_USAGE_COPY_DST | TEX_USAGE_RENDER_TARGET,
+  });
+  opts.device.queue.copyExternalImageToTexture({ source: bmp }, { texture, premultipliedAlpha: true }, [
+    bmp.width,
+    bmp.height,
+  ]);
+  bmp.close();
+  return { texture, bindGroup: makeImageTextureBindGroup(opts.device, opts.pipeline, opts.sampler, texture) };
+}
+
+const DEFAULT_MAX_CACHED_TEXTURES = 128;
+const MAX_TEXTURE_DIM = 4096;
+
+function resolveBitmapFactory(options: ImagePassOptions): ((blob: Blob) => Promise<ImageBitmap>) | null {
+  if (options.createImageBitmapImpl) return options.createImageBitmapImpl;
+  return typeof globalThis.createImageBitmap === "function" ? globalThis.createImageBitmap.bind(globalThis) : null;
+}
+
+export function resolveImagePassConfig(device: GpuDeviceLike, options: ImagePassOptions) {
+  const maxDim = Math.max(1, Math.min(MAX_TEXTURE_DIM, device.limits?.maxTextureDimension2D ?? MAX_TEXTURE_DIM));
+  return {
+    maxDim,
+    maxCachedTextures: Math.max(1, options.maxCachedTextures ?? DEFAULT_MAX_CACHED_TEXTURES),
+    missingRetryCooldownMs: Math.max(0, options.missingRetryCooldownMs ?? MISSING_RETRY_COOLDOWN_MS),
+    nowMs: options.nowMs ?? (() => Date.now()),
+    ownsBlobCache: !options.blobCache,
+    ownsPdfRasterizer: !options.pdfRasterizer,
+    blobCache: options.blobCache ?? new BlobCache(),
+    pdfRasterizer: options.pdfRasterizer ?? new PdfRasterizer({ maxTextureDimension2D: maxDim }),
+    createBitmapImpl: resolveBitmapFactory(options),
+    resizeBitmapImpl: options.resizeImageBitmapImpl ?? defaultResizeBitmap,
+    mediaCtx: options.mediaContext ?? {},
+  };
+}
+
+export function hashString64(input: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ (ch + i), 0x85ebca6b) >>> 0;
+  }
+  return `${h1.toString(16).padStart(8, "0")}${h2.toString(16).padStart(8, "0")}`;
+}
+
+function safePercentDecode(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw.replace(/%[0-9a-f]{2}/gi, (hex) => String.fromCharCode(Number.parseInt(hex.slice(1), 16)));
+  }
+}
+
+export function decodeDataUrlBlob(dataUrl: string): Blob | null {
+  if (!isSafeImageDataUrl(dataUrl)) return null;
+  const comma = dataUrl.indexOf(",");
+  if (comma <= 5) return null;
+  const header = dataUrl.slice(5, comma).toLowerCase();
+  const payload = dataUrl.slice(comma + 1);
+  const semi = header.indexOf(";");
+  const mime = semi >= 0 ? header.slice(0, semi) : header;
+  try {
+    if (header.endsWith(";base64")) {
+      const binary = atob(payload);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return new Blob([bytes], { type: mime });
+    }
+    return new Blob([safePercentDecode(payload)], { type: mime });
+  } catch {
+    return null;
+  }
+}
+
+function defaultResizeBitmap(bmp: ImageBitmap, width: number, height: number): Promise<ImageBitmap> {
+  return globalThis.createImageBitmap(bmp, 0, 0, bmp.width, bmp.height, {
+    resizeWidth: width,
+    resizeHeight: height,
+    resizeQuality: "high",
+  });
+}
+
+export function stateToCode(status: FailureOrLoadingState): number {
+  if (status === "missing") return IMAGE_STATE_MISSING;
+  if (status === "corrupt") return IMAGE_STATE_CORRUPT;
+  return IMAGE_STATE_LOADING;
+}
+
+/** LRU GPU texture cache + status tracker for `ImagePass`. */
+export class ImageTextureCache {
+  readonly texByKey = new Map<string, TextureEntry>();
+  readonly statusByKey = new Map<string, FailureOrLoadingState>();
+  readonly missingAtByKey = new Map<string, number>();
+  readonly latestPdfByPage = new Map<string, string>();
+  readonly pendingPdfAssetByPage = new Map<string, string>();
+  private readonly maxCachedTextures: number;
+  private readonly missingRetryCooldownMs: number;
+
+  constructor(maxCachedTextures: number, missingRetryCooldownMs = MISSING_RETRY_COOLDOWN_MS) {
+    this.maxCachedTextures = maxCachedTextures;
+    this.missingRetryCooldownMs = Math.max(0, missingRetryCooldownMs);
+  }
+
+  readStatus(key: string, nowMs: number): FailureOrLoadingState | undefined {
+    const status = this.statusByKey.get(key);
+    if (status === "missing") {
+      const failedAt = this.missingAtByKey.get(key);
+      if (failedAt !== undefined && nowMs - failedAt >= this.missingRetryCooldownMs) {
+        this.statusByKey.delete(key);
+        this.missingAtByKey.delete(key);
+        return undefined;
+      }
+    }
+    return status;
+  }
+
+  setStatus(key: string, status: FailureOrLoadingState, nowMs = Date.now()): void {
+    this.statusByKey.set(key, status);
+    if (status === "missing") {
+      this.missingAtByKey.set(key, nowMs);
+    } else {
+      this.missingAtByKey.delete(key);
+    }
+  }
+
+  touch(key: string): TextureEntry | null {
+    const entry = this.texByKey.get(key);
+    if (!entry) return null;
+    this.texByKey.delete(key);
+    this.texByKey.set(key, entry);
+    return entry;
+  }
+
+  touchLatestPdf(pageKey: string): TextureEntry | null {
+    const prevKey = this.latestPdfByPage.get(pageKey);
+    return prevKey ? this.touch(prevKey) : null;
+  }
+
+  beginPendingPdf(pageKey: string, assetKey: string): void {
+    const prevKey = this.pendingPdfAssetByPage.get(pageKey);
+    if (prevKey && prevKey !== assetKey && this.statusByKey.get(prevKey) === "loading") {
+      this.statusByKey.delete(prevKey);
+    }
+    this.pendingPdfAssetByPage.set(pageKey, assetKey);
+    this.setStatus(assetKey, "loading");
+  }
+
+  clearPendingPdf(pageKey: string, assetKey: string): void {
+    if (this.pendingPdfAssetByPage.get(pageKey) === assetKey) {
+      this.pendingPdfAssetByPage.delete(pageKey);
+    }
+  }
+
+  isPendingPdf(pageKey: string, assetKey: string): boolean {
+    return this.pendingPdfAssetByPage.get(pageKey) === assetKey;
+  }
+
+  store(key: string, entry: TextureEntry, pdfPageKey?: string): void {
+    this.destroyCachedTexture(key);
+    const prevPdfAssetKey = pdfPageKey ? this.latestPdfByPage.get(pdfPageKey) : undefined;
+    this.texByKey.set(key, entry);
+    this.statusByKey.delete(key);
+    this.missingAtByKey.delete(key);
+    if (pdfPageKey) {
+      this.latestPdfByPage.set(pdfPageKey, key);
+      if (prevPdfAssetKey && prevPdfAssetKey !== key) this.destroyCachedTexture(prevPdfAssetKey);
+    }
+    for (const [oldKey, oldEntry] of this.texByKey) {
+      if (this.texByKey.size <= this.maxCachedTextures) break;
+      this.texByKey.delete(oldKey);
+      oldEntry.texture.destroy();
+      this.deleteLatestPdfByAsset(oldKey);
+    }
+  }
+
+  private destroyCachedTexture(key: string): void {
+    const entry = this.texByKey.get(key);
+    if (!entry) return;
+    entry.texture.destroy();
+    this.texByKey.delete(key);
+  }
+
+  private deleteLatestPdfByAsset(assetKey: string): void {
+    for (const [pageKey, latestKey] of this.latestPdfByPage) {
+      if (latestKey === assetKey) this.latestPdfByPage.delete(pageKey);
+    }
+  }
+
+  clearNonLoadingStatuses(): void {
+    for (const [key, status] of this.statusByKey) {
+      if (status !== "loading") {
+        this.statusByKey.delete(key);
+        this.missingAtByKey.delete(key);
+      }
+    }
+    for (const assetKey of this.pendingPdfAssetByPage.values()) {
+      if (this.statusByKey.get(assetKey) === "loading") this.statusByKey.delete(assetKey);
+    }
+    this.pendingPdfAssetByPage.clear();
+  }
+
+  dispose(): void {
+    for (const entry of this.texByKey.values()) entry.texture.destroy();
+    this.texByKey.clear();
+    this.statusByKey.clear();
+    this.missingAtByKey.clear();
+    this.latestPdfByPage.clear();
+    this.pendingPdfAssetByPage.clear();
+  }
+}

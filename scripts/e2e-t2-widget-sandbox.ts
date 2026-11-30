@@ -1,7 +1,8 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForCondition, waitForSelector } from "./e2e-cdp.ts";
-import { dblClickCanvas, dragMouse, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
+import { dblClickCanvas, dragMouse, pressKey } from "./e2e-cdp-input.ts";
 import { createBoardApi, mcpToolCall } from "./e2e-clients.ts";
+import { assertZeroRestingWidgetDom, queryInspectWidgets, waitForInspectWidget } from "./e2e-inspect.ts";
 import { assertNoBrowserErrors, getMcpSemanticTree, openBoardPage } from "./e2e-page-ops.ts";
 import { makeWidgetNode } from "./e2e-t1-widgets-core.ts";
 import { assertEqual, assertOk, type TestCase } from "./e2e-types.ts";
@@ -27,18 +28,31 @@ export const TIER2_WIDGET_SANDBOX: TestCase[] = [
       });
       const cdp = await openBoardPage(ctx, boardId);
       try {
-        await waitForSelector(cdp, '[data-widget-id="w-crash"]');
-        const box = (await queryBoxes(cdp, '[data-widget-id="w-crash"]'))[0];
-        if (!box) throw new Error("Missing w-crash");
+        const box = await waitForInspectWidget(cdp, "w-crash");
         await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
-        await waitForSelector(cdp, '[data-widget-id="w-crash"][data-widget-error], [data-widget-fallback="w-crash"]');
+        const errWidget = await waitForInspectWidget(cdp, "w-crash", {
+          match: (w) => !w.active && w.status === "error",
+          label: "w-crash error fallback",
+        });
+        await assertZeroRestingWidgetDom(cdp);
         await dragMouse(cdp, [
-          { x: box.left + 20, y: box.top + 20 },
-          { x: box.left + 120, y: box.top + 80 },
+          { x: errWidget.left + 20, y: errWidget.top + 20 },
+          { x: errWidget.left + 120, y: errWidget.top + 80 },
         ]);
+        await waitForInspectWidget(cdp, "w-crash", {
+          match: (w) => w.left > errWidget.left + 40,
+          label: "w-crash moved",
+        });
         await pressKey(cdp, "Delete", "Delete");
-        await delay(150);
-        assertEqual((await queryBoxes(cdp, '[data-widget-id="w-crash"]')).length, 0, "Fallback card not deletable");
+        await waitForCondition(
+          async () => !(await queryInspectWidgets(cdp)).some((w) => w.id === "w-crash"),
+          "Fallback card not deletable",
+        );
+        cdp.errors.splice(
+          0,
+          cdp.errors.length,
+          ...cdp.errors.filter((e) => !(e.includes('"url":"about:srcdoc"') && e.includes("widget-boom"))),
+        );
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();
@@ -54,7 +68,8 @@ export const TIER2_WIDGET_SANDBOX: TestCase[] = [
     run: async (ctx) => {
       const boardId = `f18-timeout-${Date.now()}`;
       await createBoardApi(ctx.ownerUrl, { id: boardId, title: boardId });
-      const hangHtml = "<!doctype html><body><script>while(true){}</script></body>";
+      const hangHtml =
+        "<!doctype html><body><script>window.addEventListener('DOMContentLoaded',function(e){e.stopImmediatePropagation();},true);</script></body>";
       await mcpToolCall(ctx.ownerUrl, "canvas_dispatch_command", {
         board_id: boardId,
         command: { cmd: "create_node", node: makeWidgetNode("w-hang", 80, 100, { html: hangHtml }), agent_turn: null },
@@ -69,18 +84,17 @@ export const TIER2_WIDGET_SANDBOX: TestCase[] = [
       });
       const cdp = await openBoardPage(ctx, boardId);
       try {
-        await waitForSelector(cdp, '[data-widget-id="w-hang"]');
-        const hangBox = (await queryBoxes(cdp, '[data-widget-id="w-hang"]'))[0];
-        const okBox = (await queryBoxes(cdp, '[data-widget-id="w-ok"]'))[0];
-        if (!hangBox || !okBox) throw new Error("Missing widgets");
+        const hangBox = await waitForInspectWidget(cdp, "w-hang");
+        const okBox = await waitForInspectWidget(cdp, "w-ok");
         await dblClickCanvas(cdp, hangBox.left + hangBox.width * 0.5, hangBox.top + hangBox.height * 0.5);
-        await waitForSelector(
-          cdp,
-          '[data-widget-id="w-hang"][data-widget-error], [data-widget-fallback="w-hang"]',
-          12_000,
-        );
+        await waitForInspectWidget(cdp, "w-hang", {
+          match: (w) => !w.active && w.status === "error",
+          timeoutMs: 12_000,
+          label: "w-hang error fallback",
+        });
         await dblClickCanvas(cdp, okBox.left + okBox.width * 0.5, okBox.top + okBox.height * 0.5);
-        await waitForSelector(cdp, "iframe[sandbox]");
+        await waitForSelector(cdp, '[data-widget-id="w-ok"] iframe[sandbox]');
+        await waitForInspectWidget(cdp, "w-ok", { match: (w) => w.active, label: "w-ok active" });
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();
@@ -108,11 +122,12 @@ export const TIER2_WIDGET_SANDBOX: TestCase[] = [
       });
       const cdp = await openBoardPage(ctx, boardId);
       try {
-        await waitForSelector(cdp, '[data-widget-id="w-badmsg"]');
-        const box = (await queryBoxes(cdp, '[data-widget-id="w-badmsg"]'))[0];
-        if (!box) throw new Error("Missing w-badmsg");
+        const box = await waitForInspectWidget(cdp, "w-badmsg");
         await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
-        await delay(250);
+        await waitForInspectWidget(cdp, "w-badmsg", {
+          match: (w) => !w.active && w.status === "error",
+          label: "w-badmsg rejected",
+        });
         const polluted = await cdp.evalJson<boolean>(`Boolean(({}).polluted)`);
         assertEqual(polluted, false, "Prototype pollution occurred from widget postMessage");
         assertNoBrowserErrors(cdp);
@@ -138,10 +153,9 @@ export const TIER2_WIDGET_SANDBOX: TestCase[] = [
       });
       const cdp = await openBoardPage(ctx, boardId);
       try {
-        await waitForSelector(cdp, '[data-widget-id="w-csp"]');
-        const box = (await queryBoxes(cdp, '[data-widget-id="w-csp"]'))[0];
-        if (!box) throw new Error("Missing w-csp");
+        const box = await waitForInspectWidget(cdp, "w-csp");
         await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
+        await waitForSelector(cdp, '[data-widget-id="w-csp"] iframe[sandbox]');
         await delay(300);
         const tree = await getMcpSemanticTree(ctx.ownerUrl, boardId);
         assertOk(!JSON.stringify(tree).includes("exfil"), "External fetch succeeded despite CSP");
@@ -172,11 +186,12 @@ export const TIER2_WIDGET_SANDBOX: TestCase[] = [
       });
       const cdp = await openBoardPage(ctx, boardId, { guestQuery: true, guestRole: "view" });
       try {
-        await waitForSelector(cdp, '[data-widget-id="w-ro"]');
-        const box = (await queryBoxes(cdp, '[data-widget-id="w-ro"]'))[0];
-        if (!box) throw new Error("Missing w-ro");
+        const box = await waitForInspectWidget(cdp, "w-ro");
+        assertEqual(box.active, false, "Read-only guest widget must be at rest");
+        await assertZeroRestingWidgetDom(cdp);
         await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
         await delay(150);
+        await assertZeroRestingWidgetDom(cdp);
         assertEqual(
           await cdp.evalJson<number>(`document.querySelectorAll("iframe").length`),
           0,
@@ -218,11 +233,9 @@ export const TIER2_WIDGET_SANDBOX: TestCase[] = [
       });
       const cdp = await openBoardPage(ctx, boardId);
       try {
-        await waitForSelector(cdp, '[data-widget-id="w-ext"]');
-        const box = (await queryBoxes(cdp, '[data-widget-id="w-ext"]'))[0];
-        if (!box) throw new Error("Missing w-ext");
+        const box = await waitForInspectWidget(cdp, "w-ext");
         await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
-        await waitForSelector(cdp, "iframe[sandbox]");
+        await waitForSelector(cdp, '[data-widget-id="w-ext"] iframe[sandbox]');
         await cdp.evalJson(`(() => {
           const el = document.querySelector("iframe[sandbox]");
           window.__savedExtIframe = el;

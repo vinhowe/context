@@ -22,6 +22,18 @@ pub struct AgentTurnId(pub String);
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct BlobHash(pub String);
 
+impl BlobHash {
+    /// Validate that the digest is a canonical 64-character lowercase hexadecimal `sha256` string.
+    #[must_use]
+    pub fn is_valid(&self) -> bool {
+        self.0.len() == 64
+            && self
+                .0
+                .bytes()
+                .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    }
+}
+
 /// Delta-encoded stylus point retaining timing & tilt for future handwriting OCR.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct InkPointDelta {
@@ -205,12 +217,41 @@ impl InkStroke {
     }
 }
 
+/// Validate that a media MIME string is a clean `type/subtype` token without whitespace or parameters.
+#[must_use]
+pub fn is_valid_media_mime(mime: &str) -> bool {
+    if mime.is_empty() || mime != mime.trim() || mime.len() > 127 {
+        return false;
+    }
+    let Some((kind, subtype)) = mime.split_once('/') else {
+        return false;
+    };
+    let valid_token = |part: &str| {
+        !part.is_empty()
+            && part
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'+'))
+    };
+    valid_token(kind) && valid_token(subtype)
+}
+
 /// Extensible media source (images now; PDF pages later with zero schema churn).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum MediaSource {
     Image { blob: BlobHash, mime: String },
     PdfPage { blob: BlobHash, page_index: u32 },
+}
+
+impl MediaSource {
+    /// Validate that the referenced blob hash (and MIME type for images) is well-formed.
+    #[must_use]
+    pub fn is_valid(&self) -> bool {
+        match self {
+            Self::Image { blob, mime } => blob.is_valid() && is_valid_media_mime(mime),
+            Self::PdfPage { blob, .. } => blob.is_valid(),
+        }
+    }
 }
 
 /// Surface chrome for text/card nodes (`Card` box vs. borderless `Loose` canvas text).
@@ -435,7 +476,10 @@ impl Node {
             NodeKind::Card { style, .. } => {
                 style.base_font_size.is_finite() && style.base_font_size > 0.0
             }
-            NodeKind::Group | NodeKind::Section { .. } | NodeKind::Media { .. } => true,
+            NodeKind::Group | NodeKind::Section { .. } => true,
+            NodeKind::Media { source, .. } => {
+                self.bounds.width > 0.0 && self.bounds.height > 0.0 && source.is_valid()
+            }
             NodeKind::Widget { .. } => self.bounds.width > 0.0 && self.bounds.height > 0.0,
             NodeKind::Connector {
                 start, end, width, ..
@@ -582,5 +626,74 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn media_blob_hash_and_mime_validation() {
+        let valid_hash = BlobHash("a".repeat(64));
+        assert!(valid_hash.is_valid());
+        for bad in [
+            String::new(),
+            "a".repeat(63),
+            "a".repeat(65),
+            "A".repeat(64),
+            "sha256:test".to_owned(),
+            format!("{}g", "a".repeat(63)),
+        ] {
+            assert!(!BlobHash(bad).is_valid());
+        }
+
+        for good_mime in ["image/png", "image/svg+xml"] {
+            assert!(is_valid_media_mime(good_mime));
+        }
+        for bad_mime in [
+            "",
+            " image/png",
+            "imagepng",
+            "image/",
+            "/png",
+            "image/png;charset=utf-8",
+        ] {
+            assert!(!is_valid_media_mime(bad_mime));
+        }
+    }
+
+    #[test]
+    fn media_geometry_validation() {
+        let valid_hash = BlobHash("a".repeat(64));
+        let valid_image = base_node(NodeKind::Media {
+            source: MediaSource::Image {
+                blob: valid_hash.clone(),
+                mime: "image/webp".to_owned(),
+            },
+            is_locked: false,
+        });
+        assert!(valid_image.has_valid_geometry());
+
+        let mut zero_w = valid_image.clone();
+        zero_w.bounds.width = 0.0;
+        assert!(!zero_w.has_valid_geometry());
+
+        let mut non_finite_rot = valid_image;
+        non_finite_rot.rotation_rad = f64::NAN;
+        assert!(!non_finite_rot.has_valid_geometry());
+
+        let valid_pdf = base_node(NodeKind::Media {
+            source: MediaSource::PdfPage {
+                blob: valid_hash,
+                page_index: 0,
+            },
+            is_locked: true,
+        });
+        assert!(valid_pdf.has_valid_geometry());
+
+        let bad_pdf = base_node(NodeKind::Media {
+            source: MediaSource::PdfPage {
+                blob: BlobHash("bad".to_owned()),
+                page_index: 2,
+            },
+            is_locked: false,
+        });
+        assert!(!bad_pdf.has_valid_geometry());
     }
 }

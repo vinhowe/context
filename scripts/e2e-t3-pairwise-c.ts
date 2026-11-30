@@ -1,4 +1,3 @@
-import { setTimeout as delay } from "node:timers/promises";
 import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e-cdp.ts";
 import {
   CDP_MOD,
@@ -10,6 +9,7 @@ import {
   twoFingerPinch,
 } from "./e2e-cdp-input.ts";
 import { createBoardApi, createFolderApi, httpJson, mcpToolCall, searchResultsApi } from "./e2e-clients.ts";
+import { assertZeroRestingWidgetDom, queryInspectWidgets, waitForInspectWidget } from "./e2e-inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -115,14 +115,15 @@ export const TIER3_PAIRWISE_C: TestCase[] = [
       });
       const cdp = await openBoardPage(ctx, boardId);
       try {
-        await waitForSelector(cdp, '[data-widget-id="p09-w1"]');
-        const b1 = (await queryBoxes(cdp, '[data-widget-id="p09-w1"]'))[0];
-        if (!b1) throw new Error("Missing p09-w1");
+        const b1 = await waitForInspectWidget(cdp, "p09-w1");
         await clickAt(cdp, b1.left + 20, b1.top + 20);
         await pressKey(cdp, "c", "KeyC", CDP_MOD.CTRL);
         await pressKey(cdp, "v", "KeyV", CDP_MOD.CTRL);
-        await delay(150);
-        assertEqual((await queryBoxes(cdp, "[data-widget-id]")).length, 3, "Failed to duplicate fallback widget");
+        await waitForCondition(
+          async () => (await queryInspectWidgets(cdp)).length === 3,
+          "Failed to duplicate fallback widget",
+        );
+        await assertZeroRestingWidgetDom(cdp);
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();
@@ -153,7 +154,14 @@ export const TIER3_PAIRWISE_C: TestCase[] = [
         await waitForCondition(
           async () =>
             await cdp.evalJson<boolean>(
-              `window.location.search.includes(${JSON.stringify(b1)}) && document.querySelectorAll("[data-card-id]").length === 0`,
+              `(() => {
+                if (!window.location.search.includes(${JSON.stringify(b1)})) return false;
+                try {
+                  return (window.__canvasInspect?.()?.cards.length ?? -1) === 0;
+                } catch {
+                  return false;
+                }
+              })()`,
             ),
           "Switched to empty ArchBoard",
         );

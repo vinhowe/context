@@ -8,10 +8,14 @@ import {
 } from "#lib/canvas-helpers";
 import { createCanvasRafLoop } from "#lib/canvas-loop";
 import type { SurfaceRenderer } from "#lib/gpu/types";
-import type { ResolvedBootSession } from "#lib/guest";
+import { DEFAULT_BOOT_SESSION, type ResolvedBootSession } from "#lib/guest";
 import type { RawKeyEvent, ToolMode } from "#lib/input";
+import { BlobCache } from "#lib/media/blob-cache";
+import { attachMediaDropPaste } from "#lib/media/media-import";
+import { resetMediaImportUi } from "#lib/media/media-import-ui";
+import { PdfRasterizer } from "#lib/media/pdf-rasterizer";
 import type { CanvasSyncTransport, SyncStatus } from "#lib/sync";
-import type { CanvasBridge, PeerCursor, ToolPrefsSnapshot } from "#lib/wasm/bridge";
+import type { CanvasBridge, CanvasViewportInspection, PeerCursor, ToolPrefsSnapshot } from "#lib/wasm/bridge";
 
 export interface CanvasRuntimeHost {
   getBridge: () => CanvasBridge | null;
@@ -73,15 +77,13 @@ function stepHostFrame(
   return host.getRenderer() !== null && (res.dirty || res.presenceActive);
 }
 
-/** Attach canvas input, RAF render loop, and multi-board session manager; returns unmount cleanup. */
-export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHost): () => void {
-  const abort = new AbortController();
-  let loop: ReturnType<typeof createCanvasRafLoop> | null = null;
-  const markDirty = (): void => {
-    host.setDirty(true);
-    loop?.schedule();
-  };
-  const input = buildInputController(el, {
+function createRuntimeInput(
+  el: HTMLCanvasElement,
+  host: CanvasRuntimeHost,
+  markDirty: () => void,
+  schedule: () => void,
+) {
+  return buildInputController(el, {
     getBridge: host.getBridge,
     getSync: host.getSync,
     getToolMode: host.getToolMode,
@@ -96,23 +98,103 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
     onOverlayChanged: host.onOverlayChanged,
     onCommitUi: host.onCommitUi,
     markDirty,
-    onScheduleFrame: () => loop?.schedule(),
+    onScheduleFrame: schedule,
   });
+}
+
+function createRuntimeSession(
+  host: CanvasRuntimeHost,
+  media: { blobCache: BlobCache; pdfRasterizer: PdfRasterizer },
+  getBoot: () => ResolvedBootSession,
+  setBoot: (boot: ResolvedBootSession) => void,
+) {
+  const syncMedia = (renderer: SurfaceRenderer | null, markDirty: () => void): void => {
+    const boot = getBoot();
+    renderer?.setMediaContext?.({
+      boardId: boot.boardId,
+      isGuest: boot.isGuest,
+      onAssetReady: markDirty,
+      onAssetStatusChange: (sha256, pageIndex, status) => {
+        host.getBridge()?.canvas.setMediaAssetStatus(sha256, pageIndex, status);
+      },
+    });
+  };
+  return (markDirty: () => void, resetInput: () => void) => {
+    const onFontsUpdated = (): void => {
+      host.onCommitUi();
+      markDirty();
+    };
+    return createBoardSessionManager(createBrowserBoardDeps(media, onFontsUpdated), {
+      getToolMode: host.getToolMode,
+      onSessionResolved: (boot) => {
+        setBoot(boot);
+        syncMedia(host.getRenderer(), markDirty);
+        host.onSessionResolved(boot);
+      },
+      onResourcesChanged: (res) => {
+        syncMedia(res.renderer, markDirty);
+        host.onResourcesChanged(res);
+      },
+      onBoardReady: host.onBoardReady,
+      onMetadataChanged: host.onMetadataChanged,
+      onStatusChange: host.onStatusChange,
+      onRemoteUpdate: host.onCommitUi,
+      onBoardDeletedNotice: host.onBoardDeletedNotice,
+      ...(host.onRendererError ? { onRendererError: host.onRendererError } : {}),
+      resetOverlays: () => {
+        resetMediaImportUi();
+        host.onResetOverlays();
+      },
+      resetInput,
+    });
+  };
+}
+
+function mountCanvasInspect(getBridge: () => CanvasBridge | null): () => void {
+  if (typeof window === "undefined") return () => undefined;
+  const inspect = (): CanvasViewportInspection => {
+    const bridge = getBridge();
+    if (!bridge) throw new Error("Canvas bridge not ready");
+    return bridge.inspectViewport(window.devicePixelRatio || 1);
+  };
+  window.__canvasInspect = inspect;
+  return () => {
+    if (window.__canvasInspect === inspect) delete window.__canvasInspect;
+  };
+}
+
+/** Attach canvas input, RAF render loop, media drop/paste, and multi-board session manager; returns unmount cleanup. */
+export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHost): () => void {
+  const abort = new AbortController();
+  const blobCache = new BlobCache();
+  const pdfRasterizer = new PdfRasterizer();
+  let currentBoot: ResolvedBootSession = DEFAULT_BOOT_SESSION;
+  let loop: ReturnType<typeof createCanvasRafLoop> | null = null;
+  const markDirty = (): void => {
+    host.setDirty(true);
+    loop?.schedule();
+  };
+  const input = createRuntimeInput(el, host, markDirty, () => loop?.schedule());
+  const detachInspect = mountCanvasInspect(host.getBridge);
   const stopModality = watchPrimaryPointerModality(host.getBridge, host.onCommitUi);
   input.attach();
-  const mgr = createBoardSessionManager(createBrowserBoardDeps(), {
-    getToolMode: host.getToolMode,
-    onSessionResolved: host.onSessionResolved,
-    onResourcesChanged: host.onResourcesChanged,
-    onBoardReady: host.onBoardReady,
-    onMetadataChanged: host.onMetadataChanged,
-    onStatusChange: host.onStatusChange,
-    onRemoteUpdate: host.onCommitUi,
-    onBoardDeletedNotice: host.onBoardDeletedNotice,
-    ...(host.onRendererError ? { onRendererError: host.onRendererError } : {}),
-    resetOverlays: host.onResetOverlays,
-    resetInput: () => input.resetForBoardSwitch(),
+  const detachMedia = attachMediaDropPaste(el, {
+    getBridge: host.getBridge,
+    isReadOnly: () => currentBoot.readOnly,
+    isGuest: () => currentBoot.isGuest,
+    blobCache,
+    pdfRasterizer,
+    onCommitted: () => {
+      host.onCommitUi();
+      markDirty();
+    },
   });
+  const mgr = createRuntimeSession(
+    host,
+    { blobCache, pdfRasterizer },
+    () => currentBoot,
+    (boot) => (currentBoot = boot),
+  )(markDirty, () => input.resetForBoardSwitch());
   host.onSessionManagerReady(mgr);
   loop = createCanvasRafLoop({
     signal: abort.signal,
@@ -126,10 +208,15 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
   });
   return () => {
     abort.abort();
+    detachInspect();
+    detachMedia();
+    resetMediaImportUi();
     stopModality();
     loop.stop();
     input.detach();
     mgr.destroy();
+    pdfRasterizer.dispose();
+    blobCache.dispose();
     host.onWakeReady?.(() => undefined);
     host.onSessionManagerReady(null);
   };

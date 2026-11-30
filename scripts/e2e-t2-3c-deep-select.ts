@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForCondition, waitForSelector } from "./e2e-cdp.ts";
-import { CDP_MOD, clickAt, dragMouse, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
+import { waitForCondition } from "./e2e-cdp.ts";
+import { CDP_MOD, clickAt, dragMouse, pressKey } from "./e2e-cdp-input.ts";
+import { queryInspectCards, waitForInspectSection } from "./e2e-inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -21,7 +22,7 @@ async function createGroupedPair(cdp: CdpSession, labelA: string, labelB: string
     { x: c2.left + c2.width * 0.5, y: c2.top + c2.height * 0.5 },
     { x: c2.left + c2.width * 0.5 + 180, y: c2.top + c2.height * 0.5 },
   ]);
-  const boxes = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => a.left - b.left);
+  const boxes = (await queryInspectCards(cdp)).sort((a, b) => a.left - b.left);
   if (!boxes[0] || !boxes[1]) throw new Error("Missing 2 cards");
   await selectBoxCenter(cdp, boxes[0]);
   await selectBoxCenter(cdp, boxes[1], CDP_MOD.SHIFT);
@@ -78,7 +79,7 @@ export const TIER2_3C_DEEP_SELECT: TestCase[] = [
           { x: 200, y: 120 },
           { x: 700, y: 480 },
         ]);
-        await waitForSelector(cdp, "[data-section-id]");
+        await waitForInspectSection(cdp);
         const card = await createCardViaToolbar(cdp, "InSection");
         await clickAt(cdp, 40, 140);
         await selectBoxCenter(cdp, card, CDP_MOD.CTRL);
@@ -143,7 +144,7 @@ export const TIER2_3C_DEEP_SELECT: TestCase[] = [
           { x: cB.left + cB.width * 0.5, y: cB.top + cB.height * 0.5 },
           { x: cB.left + cB.width * 0.5 + 220, y: cB.top + cB.height * 0.5 },
         ]);
-        const cards = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => a.left - b.left);
+        const cards = (await queryInspectCards(cdp)).sort((a, b) => a.left - b.left);
         const left = cards[0];
         const right = cards[1];
         if (!left || !right) throw new Error("Missing connector anchor cards");
@@ -161,9 +162,7 @@ export const TIER2_3C_DEEP_SELECT: TestCase[] = [
           { x: cTop.left + cTop.width * 0.5, y: cTop.top + cTop.height * 0.5 },
           { x: midX, y: midY },
         ]);
-        const updated = (await queryBoxes(cdp, "[data-card-id]")).find(
-          (b) => Math.abs(b.left + b.width * 0.5 - midX) < 30,
-        );
+        const updated = (await queryInspectCards(cdp)).find((b) => Math.abs(b.left + b.width * 0.5 - midX) < 30);
         if (!updated) throw new Error("Missing TopLeaf positioned over connector midpoint");
         await clickAt(cdp, 40, 140);
         await selectBoxCenter(cdp, updated, CDP_MOD.CTRL);
@@ -192,12 +191,9 @@ export const TIER2_3C_DEEP_SELECT: TestCase[] = [
         if (!b0) throw new Error("Missing grouped card");
         await selectBoxCenter(cdp, b0, CDP_MOD.CTRL);
         await pressKey(cdp, "Delete", "Delete");
-        await waitForCondition(async () => (await queryBoxes(cdp, "[data-card-id]")).length === 1, "Leaf deleted");
+        await waitForCondition(async () => (await queryInspectCards(cdp)).length === 1, "Leaf deleted");
         await pressKey(cdp, "z", "KeyZ", CDP_MOD.CTRL);
-        await waitForCondition(
-          async () => (await queryBoxes(cdp, "[data-card-id]")).length === 2,
-          "Undo restored leaf",
-        );
+        await waitForCondition(async () => (await queryInspectCards(cdp)).length === 2, "Undo restored leaf");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();

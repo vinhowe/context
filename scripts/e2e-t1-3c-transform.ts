@@ -1,5 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { CDP_MOD, dragMouse, queryBoxes } from "./e2e-cdp-input.ts";
+import { CDP_MOD, dragMouse } from "./e2e-cdp-input.ts";
+import { inspectViewport, queryInspectCards } from "./e2e-inspect.ts";
 import { assertNoBrowserErrors, createCardViaToolbar, openBoardPage, selectBoxCenter } from "./e2e-page-ops.ts";
 import { assertEqual, assertOk, type TestCase } from "./e2e-types.ts";
 
@@ -23,7 +24,7 @@ export const TIER1_3C_TRANSFORM: TestCase[] = [
           ],
           CDP_MOD.ALT,
         );
-        assertEqual((await queryBoxes(cdp, "[data-card-id]")).length, 2, "Expected 2 cards after Alt+Drag");
+        assertEqual((await queryInspectCards(cdp)).length, 2, "Expected 2 cards after Alt+Drag");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();
@@ -41,19 +42,19 @@ export const TIER1_3C_TRANSFORM: TestCase[] = [
       try {
         const c1 = await createCardViaToolbar(cdp, "CenterResize");
         await selectBoxCenter(cdp, c1);
-        const se = (await queryBoxes(cdp, '[data-selection-handle="se"]'))[0];
+        const se = (await inspectViewport(cdp)).selection.handles.find((h) => h.kind === "se");
         if (!se) throw new Error("Missing SE resize handle");
         const cx0 = c1.left + c1.width * 0.5;
         const cy0 = c1.top + c1.height * 0.5;
         await dragMouse(
           cdp,
           [
-            { x: se.left + se.width * 0.5, y: se.top + se.height * 0.5 },
-            { x: se.left + 40, y: se.top + 30 },
+            { x: se.x, y: se.y },
+            { x: se.x + 40, y: se.y + 30 },
           ],
           CDP_MOD.ALT,
         );
-        const after = (await queryBoxes(cdp, "[data-card-id]"))[0];
+        const after = (await queryInspectCards(cdp))[0];
         if (!after) throw new Error("Card missing after resize");
         assertOk(Math.abs(after.left + after.width * 0.5 - cx0) < 3, "Center X shifted on Alt+Resize");
         assertOk(Math.abs(after.top + after.height * 0.5 - cy0) < 3, "Center Y shifted on Alt+Resize");
@@ -97,7 +98,7 @@ export const TIER1_3C_TRANSFORM: TestCase[] = [
           modifiers: CDP_MOD.CTRL,
         });
         await delay(60);
-        const guides = (await queryBoxes(cdp, "[data-snap-guide]")).length;
+        const guides = (await inspectViewport(cdp)).selection.snapGuides.length;
         await cdp.send("Input.dispatchMouseEvent", {
           type: "mouseReleased",
           x: sx - 157,
@@ -132,7 +133,7 @@ export const TIER1_3C_TRANSFORM: TestCase[] = [
           ],
           CDP_MOD.SHIFT,
         );
-        const after = (await queryBoxes(cdp, "[data-card-id]"))[0];
+        const after = (await queryInspectCards(cdp))[0];
         if (!after) throw new Error("Card missing");
         assertOk(Math.abs(after.top - c1.top) < 2, "Shift+Drag failed to lock Y axis");
         assertNoBrowserErrors(cdp);
@@ -152,26 +153,26 @@ export const TIER1_3C_TRANSFORM: TestCase[] = [
       try {
         const c1 = await createCardViaToolbar(cdp, "AspectRotate");
         await selectBoxCenter(cdp, c1);
-        const se = (await queryBoxes(cdp, '[data-selection-handle="se"]'))[0];
+        const se = (await inspectViewport(cdp)).selection.handles.find((h) => h.kind === "se");
         if (!se) throw new Error("Missing SE handle");
         await dragMouse(
           cdp,
           [
-            { x: se.left + se.width * 0.5, y: se.top + se.height * 0.5 },
-            { x: se.left + 80, y: se.top + 10 },
+            { x: se.x, y: se.y },
+            { x: se.x + 80, y: se.y + 10 },
           ],
           CDP_MOD.SHIFT,
         );
-        const resized = (await queryBoxes(cdp, "[data-card-id]"))[0];
+        const resized = (await queryInspectCards(cdp))[0];
         if (!resized) throw new Error("Missing resized card");
         const r0 = c1.width / c1.height;
         const r1 = resized.width / resized.height;
         assertOk(Math.abs(r1 - r0) < 0.08, `Aspect ratio drifted: ${r0.toFixed(2)} -> ${r1.toFixed(2)}`);
 
-        const se2 = (await queryBoxes(cdp, '[data-selection-handle="se"]'))[0];
+        const se2 = (await inspectViewport(cdp)).selection.handles.find((h) => h.kind === "se");
         if (!se2) throw new Error("Missing SE handle for corner rotation");
-        const rotStartX = se2.left + se2.width * 0.5 + 12;
-        const rotStartY = se2.top + se2.height * 0.5 + 12;
+        const rotStartX = se2.x + 12;
+        const rotStartY = se2.y + 12;
         await dragMouse(
           cdp,
           [
@@ -180,9 +181,8 @@ export const TIER1_3C_TRANSFORM: TestCase[] = [
           ],
           CDP_MOD.SHIFT,
         );
-        const tfm = await cdp.evalJson<string>(`document.querySelector("[data-selection-box]")?.style.transform ?? ""`);
-        const m = /rotate\(([-\d.]+)rad\)/.exec(tfm);
-        const deg = m?.[1] ? (Number(m[1]) * 180) / Math.PI : 0;
+        const rotRad = (await inspectViewport(cdp)).selection.box?.rotationRad ?? 0;
+        const deg = (rotRad * 180) / Math.PI;
         const mod15 = Math.abs(deg % 15);
         assertOk(Math.abs(deg) >= 14, `Expected non-zero corner rotation, got ${deg.toFixed(2)}deg`);
         assertOk(mod15 < 0.5 || Math.abs(mod15 - 15) < 0.5, `Expected 15deg snap, got ${deg.toFixed(2)}deg`);

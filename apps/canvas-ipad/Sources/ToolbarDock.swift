@@ -145,9 +145,9 @@ enum ToolbarDockGeometry {
     )
   }
 
-  /// True when a horizontally centered top-docked toolbar fits cleanly between the
-  /// split leading/trailing pills of `CanvasTopBarView` on a single top row.
-  static func topDockFitsInline(
+  /// True when a horizontally centered dock fits cleanly between split leading and
+  /// trailing side clusters on a single row without overlapping either side.
+  static func centeredDockFitsInline(
     viewportWidth: CGFloat,
     dockWidth: CGFloat,
     leadingBarWidth: CGFloat,
@@ -158,6 +158,38 @@ enum ToolbarDockGeometry {
     let maxSide = max(leadingBarWidth, trailingBarWidth)
     let halfAvailable = viewportWidth * 0.5 - edgeMargin - maxSide - gap
     return dockWidth * 0.5 <= halfAvailable
+  }
+
+  /// True when a horizontally centered top-docked toolbar fits cleanly between the
+  /// split leading/trailing pills of `CanvasTopBarView` on a single top row.
+  static func topDockFitsInline(
+    viewportWidth: CGFloat,
+    dockWidth: CGFloat,
+    leadingBarWidth: CGFloat,
+    trailingBarWidth: CGFloat
+  ) -> Bool {
+    centeredDockFitsInline(
+      viewportWidth: viewportWidth,
+      dockWidth: dockWidth,
+      leadingBarWidth: leadingBarWidth,
+      trailingBarWidth: trailingBarWidth
+    )
+  }
+
+  /// True when a horizontally centered bottom-docked toolbar fits cleanly between the
+  /// bottom leading and trailing utility clusters on a single bottom row.
+  static func bottomDockFitsInline(
+    viewportWidth: CGFloat,
+    dockWidth: CGFloat,
+    leadingBarWidth: CGFloat,
+    trailingBarWidth: CGFloat
+  ) -> Bool {
+    centeredDockFitsInline(
+      viewportWidth: viewportWidth,
+      dockWidth: dockWidth,
+      leadingBarWidth: leadingBarWidth,
+      trailingBarWidth: trailingBarWidth
+    )
   }
 
   /// Deterministic resting center in `"canvasChrome"` coordinates for any edge and dock size.

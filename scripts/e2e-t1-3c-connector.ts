@@ -1,16 +1,15 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { reloadAndWaitCanvas, waitForSelector } from "./e2e-cdp.ts";
+import { CDP_MOD, dblClickCanvas, dragMouse, insertText, pressKey, queryAriaNodes } from "./e2e-cdp-input.ts";
 import {
-  CDP_MOD,
-  dblClickCanvas,
-  dragMouse,
-  insertText,
-  pressKey,
-  queryAriaNodes,
-  queryBoxes,
-} from "./e2e-cdp-input.ts";
+  type InspectConnectorHandle,
+  inspectViewport,
+  queryInspectCards,
+  queryLabeledConnectors,
+  waitForInspectConnectorHandle,
+} from "./e2e-inspect.ts";
 import { assertNoBrowserErrors, createCardViaToolbar, openBoardPage } from "./e2e-page-ops.ts";
-import { assertEqual, assertOk, type RectBox, type TestCase } from "./e2e-types.ts";
+import { assertEqual, assertOk, type TestCase } from "./e2e-types.ts";
 
 async function setupBoundConnector(ctx: Parameters<TestCase["run"]>[0], boardId: string) {
   const cdp = await openBoardPage(ctx, boardId);
@@ -24,7 +23,7 @@ async function setupBoundConnector(ctx: Parameters<TestCase["run"]>[0], boardId:
     { x: c1.left + c1.width * 0.5, y: c1.top + c1.height * 0.5 },
     { x: c1.left + c1.width * 0.5 + 220, y: c1.top + c1.height * 0.5 },
   ]);
-  const cards = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => a.left - b.left);
+  const cards = (await queryInspectCards(cdp)).sort((a, b) => a.left - b.left);
   const a = cards[0];
   const b = cards[1];
   if (!a || !b) throw new Error("Expected 2 cards for connector");
@@ -33,16 +32,18 @@ async function setupBoundConnector(ctx: Parameters<TestCase["run"]>[0], boardId:
   const mid = { x: (a.right + b.left) * 0.5, y: (a.top + b.top + a.height) * 0.5 };
   const end = { x: b.left, y: b.top + b.height * 0.5 };
   await dragMouse(cdp, [start, mid, end]);
-  await waitForSelector(cdp, '[data-connector-handle="start"]');
+  await waitForInspectConnectorHandle(cdp, "start");
   await pressKey(cdp, "v", "KeyV");
   return { cdp, a, b, mid };
 }
 
-async function readHandlePos(cdp: Parameters<typeof waitForSelector>[0], end: "start" | "end"): Promise<RectBox> {
-  const boxes = await queryBoxes(cdp, `[data-connector-handle="${end}"]`);
-  const box = boxes[0];
-  if (!box) throw new Error(`Missing connector handle ${end}`);
-  return box;
+async function readHandlePos(
+  cdp: Parameters<typeof waitForSelector>[0],
+  end: "start" | "end",
+): Promise<InspectConnectorHandle> {
+  const handle = (await inspectViewport(cdp)).selection.connectorHandles.find((h) => h.kind === end);
+  if (!handle) throw new Error(`Missing connector handle ${end}`);
+  return handle;
 }
 
 export const TIER1_3C_CONNECTOR: TestCase[] = [
@@ -60,7 +61,7 @@ export const TIER1_3C_CONNECTOR: TestCase[] = [
         await insertText(cdp, "HTTP -> WS");
         await pressKey(cdp, "Enter", "Enter");
         await delay(120);
-        const label = await cdp.evalJson<string>(`document.querySelector("[data-connector-label]")?.textContent ?? ""`);
+        const label = (await queryLabeledConnectors(cdp))[0]?.label ?? "";
         assertOk(label.includes("HTTP -> WS"), `Expected connector label, got "${label}"`);
         assertNoBrowserErrors(cdp);
       } finally {
@@ -104,14 +105,10 @@ export const TIER1_3C_CONNECTOR: TestCase[] = [
       const { cdp, mid } = await setupBoundConnector(ctx, `f13-detach-${Date.now()}`);
       try {
         await dragMouse(cdp, [mid, { x: mid.x, y: mid.y + 90 }]);
-        const startBound = await cdp.evalJson<string>(
-          `document.querySelector('[data-connector-handle="start"]')?.getAttribute("data-bound") ?? ""`,
-        );
-        const endBound = await cdp.evalJson<string>(
-          `document.querySelector('[data-connector-handle="end"]')?.getAttribute("data-bound") ?? ""`,
-        );
-        assertEqual(startBound, "false", "Start handle should detach to Free");
-        assertEqual(endBound, "false", "End handle should detach to Free");
+        const startH = await readHandlePos(cdp, "start");
+        const endH = await readHandlePos(cdp, "end");
+        assertEqual(startH.bound, false, "Start handle should detach to Free");
+        assertEqual(endH.bound, false, "End handle should detach to Free");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();
@@ -138,7 +135,7 @@ export const TIER1_3C_CONNECTOR: TestCase[] = [
           { x: mid.x, y: mid.y + 90 },
         ]);
         const after = await readHandlePos(cdp, "start");
-        assertOk(Math.abs(after.top - before.top) < 3, "Detached connector moved when old card moved");
+        assertOk(Math.abs(after.y - before.y) < 3, "Detached connector moved when old card moved");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();
@@ -155,22 +152,10 @@ export const TIER1_3C_CONNECTOR: TestCase[] = [
       const { cdp, mid } = await setupBoundConnector(ctx, `f13-undo-${Date.now()}`);
       try {
         await dragMouse(cdp, [mid, { x: mid.x, y: mid.y + 90 }]);
-        assertEqual(
-          await cdp.evalJson<string>(
-            `document.querySelector('[data-connector-handle="start"]')?.getAttribute("data-bound") ?? ""`,
-          ),
-          "false",
-          "Should be detached before undo",
-        );
+        assertEqual((await readHandlePos(cdp, "start")).bound, false, "Should be detached before undo");
         await pressKey(cdp, "z", "KeyZ", CDP_MOD.CTRL);
         await delay(120);
-        assertEqual(
-          await cdp.evalJson<string>(
-            `document.querySelector('[data-connector-handle="start"]')?.getAttribute("data-bound") ?? ""`,
-          ),
-          "true",
-          "Undo should restore Bound start endpoint",
-        );
+        assertEqual((await readHandlePos(cdp, "start")).bound, true, "Undo should restore Bound start endpoint");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();

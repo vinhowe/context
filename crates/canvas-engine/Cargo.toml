@@ -10,8 +10,12 @@ canvas-layout = { workspace = true }
 canvas-math = { workspace = true }
 canvas-schema = { workspace = true }
 canvas-sync = { workspace = true }
+parley = { workspace = true }
+ratex-font = { workspace = true }
+ratex-types = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+skrifa = { workspace = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }

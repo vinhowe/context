@@ -3,7 +3,8 @@
 //! with outer-boundary `catch_unwind` containment.
 
 use canvas_engine::{
-    ActionId, CanvasEngine, InkOcrResult, InputModality, KeyPress, ToolMode, WidgetCreateSpec,
+    ActionId, CanvasEngine, InkOcrResult, InputModality, KeyPress, MediaAssetStatus, ToolMode,
+    WidgetCreateSpec,
 };
 use canvas_layout::{BuiltInMathLayouter, MathLayouter};
 use canvas_math::{Camera, Oklch, Rect, Vec2};
@@ -113,9 +114,10 @@ impl WasmCanvas {
 
     #[wasm_bindgen(js_name = addColorOklch)]
     pub fn add_color_oklch(&mut self, l: f32, c: f32, h: f32) -> usize {
-        self.engine
-            .prefs
-            .add_color(Oklch::new(l.clamp(0.0, 1.0), c.max(0.0), h, 1.0))
+        let Some(clean) = sanitize_oklch(l, c, h, 1.0) else {
+            return self.engine.prefs.active_color_index;
+        };
+        self.engine.prefs.add_color(clean)
     }
 
     #[wasm_bindgen(js_name = setVimMode)]
@@ -268,8 +270,13 @@ impl WasmCanvas {
     /// Rebuild flat GPU instance buffers for the current viewport (zero heap allocs once warm).
     #[wasm_bindgen(js_name = prepareFrame)]
     pub fn prepare_frame(&mut self, viewport_w: f64, viewport_h: f64) {
-        self.last_viewport = Vec2::new(viewport_w, viewport_h);
-        let _ = self.engine.prepare_frame(self.last_viewport);
+        let vp = Vec2::new(viewport_w, viewport_h);
+        if vp.is_finite() && vp.x >= 0.0 && vp.y >= 0.0 {
+            self.last_viewport = vp;
+        }
+        let _ = catch_unwind(AssertUnwindSafe(|| {
+            let _ = self.engine.prepare_frame(vp);
+        }));
     }
 
     /// Byte offset into WASM linear memory for the 48-byte aligned rect instance `Float32Array`.
@@ -310,6 +317,32 @@ impl WasmCanvas {
         self.engine.register_font(key.to_owned(), bytes.to_vec())
     }
 
+    /// Return whether the engine has pending visual updates to redraw.
+    #[wasm_bindgen(js_name = needsRedraw)]
+    pub fn needs_redraw(&self) -> bool {
+        self.engine.needs_redraw()
+    }
+
+    /// Return and clear the engine's pending redraw flag.
+    #[wasm_bindgen(js_name = takeNeedsRedraw)]
+    pub fn take_needs_redraw(&mut self) -> bool {
+        self.engine.take_needs_redraw()
+    }
+
+    /// Current monotonically increasing font registry generation counter.
+    #[wasm_bindgen(js_name = fontGeneration)]
+    pub fn font_generation(&self) -> u64 {
+        self.engine.fonts().generation()
+    }
+
+    /// Bitmask of non-Latin / emoji script classes that hit `.notdef` during shaping
+    /// and still need lazy fallback font loading on Web.
+    #[wasm_bindgen(js_name = neededFallbackScripts)]
+    #[must_use]
+    pub fn needed_fallback_scripts(&self) -> u32 {
+        self.engine.needed_fallback_scripts()
+    }
+
     /// Byte offset into WASM linear memory for unified z-ordered GPU draw commands (`8 x f32` per op).
     #[wasm_bindgen(js_name = drawOpDataPtr)]
     #[must_use]
@@ -321,6 +354,115 @@ impl WasmCanvas {
     #[must_use]
     pub fn draw_op_float_count(&self) -> usize {
         self.engine.scratch().draw_ops().len()
+    }
+
+    /// Byte offset into WASM linear memory for 64-byte aligned Slug glyph instances (`16 x f32`).
+    #[wasm_bindgen(js_name = glyphDataPtr)]
+    #[must_use]
+    pub fn glyph_data_ptr(&self) -> usize {
+        self.engine.scratch().glyph_floats().as_ptr() as usize
+    }
+
+    #[wasm_bindgen(js_name = glyphFloatCount)]
+    #[must_use]
+    pub fn glyph_float_count(&self) -> usize {
+        self.engine.scratch().glyph_floats().len()
+    }
+
+    /// Byte offset into WASM linear memory for append-only Slug quadratic Bézier curves (`8 x f32`).
+    #[wasm_bindgen(js_name = slugCurveDataPtr)]
+    #[must_use]
+    pub fn slug_curve_data_ptr(&self) -> usize {
+        self.engine.scratch().slug_curves().as_ptr() as usize
+    }
+
+    #[wasm_bindgen(js_name = slugCurveFloatCount)]
+    #[must_use]
+    pub fn slug_curve_float_count(&self) -> usize {
+        self.engine.scratch().slug_curves().len()
+    }
+
+    /// Byte offset into WASM linear memory for append-only Slug acceleration bands (`u32` stream).
+    #[wasm_bindgen(js_name = slugBandDataPtr)]
+    #[must_use]
+    pub fn slug_band_data_ptr(&self) -> usize {
+        self.engine.scratch().slug_bands().as_ptr() as usize
+    }
+
+    #[wasm_bindgen(js_name = slugBandU32Count)]
+    #[must_use]
+    pub fn slug_band_u32_count(&self) -> usize {
+        self.engine.scratch().slug_bands().len()
+    }
+
+    #[wasm_bindgen(js_name = slugEpoch)]
+    #[must_use]
+    pub fn slug_epoch(&self) -> u64 {
+        self.engine.scratch().slug_epoch()
+    }
+
+    /// Byte offset into WASM linear memory for 64-byte aligned textured image quads (`16 x f32`).
+    #[wasm_bindgen(js_name = imageQuadDataPtr)]
+    #[must_use]
+    pub fn image_quad_data_ptr(&self) -> usize {
+        self.engine.scratch().image_quad_floats().as_ptr() as usize
+    }
+
+    #[wasm_bindgen(js_name = imageQuadFloatCount)]
+    #[must_use]
+    pub fn image_quad_float_count(&self) -> usize {
+        self.engine.scratch().image_quad_floats().len()
+    }
+
+    #[wasm_bindgen(js_name = imageAssetsEpoch)]
+    #[must_use]
+    pub fn image_assets_epoch(&self) -> u64 {
+        self.engine.scratch().image_assets_epoch()
+    }
+
+    /// Return the current frame's `ImageAssetDescriptor[]` table as JSON.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails or a panic is contained.
+    #[wasm_bindgen(js_name = imageAssetsJson)]
+    pub fn image_assets_json(&self) -> Result<String, JsValue> {
+        catch_unwind(AssertUnwindSafe(|| {
+            serde_json::to_string(self.engine.scratch().image_assets())
+                .map_err(|e| format!("serialize error: {e}"))
+        }))
+        .unwrap_or_else(|_| Err("internal image assets panic contained".to_owned()))
+        .map_err(|msg| JsValue::from_str(&msg))
+    }
+
+    /// Update active host device pixel ratio (used by `inspectViewportJson`).
+    #[wasm_bindgen(js_name = setDpr)]
+    pub fn set_dpr(&mut self, dpr: f64) {
+        self.engine.set_dpr(dpr);
+    }
+
+    /// Report client-side media blob / PDF page resolution status (`"loading" | "loaded" | "missing" | "error"`).
+    #[wasm_bindgen(js_name = setMediaAssetStatus)]
+    pub fn set_media_asset_status(&mut self, sha256: &str, page_index: Option<u32>, status: &str) {
+        let _ = catch_unwind(AssertUnwindSafe(|| {
+            if let Some(parsed) = MediaAssetStatus::parse(status) {
+                self.engine
+                    .set_media_asset_status(sha256, page_index, parsed);
+            }
+        }));
+    }
+
+    /// Project typed screen-space viewport inspection JSON (`CanvasViewportInspection`).
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails or a panic is contained.
+    #[wasm_bindgen(js_name = inspectViewportJson)]
+    pub fn inspect_viewport_json(&self) -> Result<String, JsValue> {
+        catch_unwind(AssertUnwindSafe(|| {
+            serde_json::to_string(&self.engine.inspect_viewport())
+                .map_err(|e| format!("serialize error: {e}"))
+        }))
+        .unwrap_or_else(|_| Err("internal inspect panic contained".to_owned()))
+        .map_err(|msg| JsValue::from_str(&msg))
     }
 
     #[wasm_bindgen(js_name = cameraOriginX)]
@@ -678,8 +820,9 @@ impl WasmCanvas {
 
     #[wasm_bindgen(js_name = setSelectionInkColor)]
     pub fn set_selection_ink_color(&mut self, l: f32, c: f32, h: f32) {
-        self.engine
-            .set_selection_ink_color(Oklch::new(l.clamp(0.0, 1.0), c.max(0.0), h, 1.0));
+        if let Some(clean) = sanitize_oklch(l, c, h, 1.0) {
+            self.engine.set_selection_ink_color(clean);
+        }
     }
 
     #[wasm_bindgen(js_name = adjustSelectionInkWidth)]
@@ -710,20 +853,23 @@ impl WasmCanvas {
             .set_section_title(&NodeId(node_id.to_owned()), title)
     }
 
+    #[wasm_bindgen(js_name = setEditingSection)]
+    pub fn set_editing_section(&mut self, node_id: Option<String>) {
+        self.engine.set_editing_section(node_id.map(NodeId));
+    }
+
     #[wasm_bindgen(js_name = setSelectionSectionFill)]
     pub fn set_selection_section_fill(&mut self, l: f32, c: f32, h: f32) {
-        self.engine
-            .set_selection_section_fill(Oklch::new(l.clamp(0.0, 1.0), c.max(0.0), h, 0.16));
+        if let Some(clean) = sanitize_oklch(l, c, h, 0.16) {
+            self.engine.set_selection_section_fill(clean);
+        }
     }
 
     #[wasm_bindgen(js_name = setSelectionConnectorColor)]
     pub fn set_selection_connector_color(&mut self, l: f32, c: f32, h: f32) {
-        self.engine.set_selection_connector_color(Oklch::new(
-            l.clamp(0.0, 1.0),
-            c.max(0.0),
-            h,
-            1.0,
-        ));
+        if let Some(clean) = sanitize_oklch(l, c, h, 1.0) {
+            self.engine.set_selection_connector_color(clean);
+        }
     }
 
     #[wasm_bindgen(js_name = adjustSelectionConnectorWidth)]
@@ -773,6 +919,11 @@ impl WasmCanvas {
                 .set_connector_label(&NodeId(node_id.to_owned()), label)
         }))
         .unwrap_or(false)
+    }
+
+    #[wasm_bindgen(js_name = setEditingConnector)]
+    pub fn set_editing_connector(&mut self, node_id: Option<String>) {
+        self.engine.set_editing_connector(node_id.map(NodeId));
     }
 
     #[must_use]
@@ -1103,6 +1254,18 @@ fn resolve_widget_bounds(
     ))
 }
 
+fn sanitize_oklch(l: f32, c: f32, h: f32, a: f32) -> Option<Oklch> {
+    if !(l.is_finite() && c.is_finite() && h.is_finite() && a.is_finite()) {
+        return None;
+    }
+    Some(Oklch::new(
+        l.clamp(0.0, 1.0),
+        c.clamp(0.0, 1.0),
+        h.rem_euclid(360.0),
+        a.clamp(0.0, 1.0),
+    ))
+}
+
 #[allow(clippy::cast_possible_truncation)]
 fn make_sample(x: f64, y: f64, ts_ms: f64, pressure: f32) -> StylusSample {
     StylusSample {
@@ -1162,5 +1325,245 @@ mod tests {
             999.0,
         ));
         assert!(wasm.engine.pending_ocr_strokes().is_empty());
+    }
+
+    #[test]
+    fn wasm_gpu_abi_buffer_counts_and_epochs() {
+        let mut wasm = WasmCanvas::new("wasm-abi".to_owned());
+        wasm.prepare_frame(1440.0, 900.0);
+        assert_eq!(wasm.glyph_float_count(), 0);
+        assert_eq!(wasm.slug_curve_float_count(), 0);
+        assert_eq!(wasm.slug_band_u32_count(), 0);
+        assert_eq!(wasm.slug_epoch(), 0);
+        assert_eq!(wasm.image_quad_float_count(), 0);
+        assert_eq!(wasm.image_assets_epoch(), 0);
+        assert_eq!(wasm.image_assets_json().unwrap(), "[]");
+    }
+
+    #[test]
+    fn wasm_needs_redraw_and_font_generation_hooks() {
+        let mut wasm = WasmCanvas::new("wasm-redraw".to_owned());
+        assert_eq!(wasm.font_generation(), 0);
+        let font_path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../assets/fonts/dm-sans-latin-wght-normal.ttf");
+        let bytes = std::fs::read(&font_path).expect("bundled dm-sans font must exist");
+        assert!(wasm.register_font("dm-sans-latin-wght-normal", &bytes));
+        assert!(wasm.font_generation() >= 1);
+        assert!(wasm.needs_redraw());
+        wasm.prepare_frame(1440.0, 900.0);
+        assert!(wasm.needs_redraw());
+        assert!(wasm.take_needs_redraw());
+        assert!(!wasm.needs_redraw());
+    }
+
+    #[test]
+    fn wasm_gpu_abi_ptrs_and_inspect_viewport_json() {
+        let mut wasm = WasmCanvas::new("wasm-inspect".to_owned());
+        wasm.set_dpr(2.0);
+        wasm.prepare_frame(1440.0, 900.0);
+        let ptrs = [
+            wasm.glyph_data_ptr(),
+            wasm.slug_curve_data_ptr(),
+            wasm.slug_band_data_ptr(),
+            wasm.image_quad_data_ptr(),
+        ];
+        assert!(ptrs.iter().all(|&p| p != 0));
+
+        let inspected: serde_json::Value =
+            serde_json::from_str(&wasm.inspect_viewport_json().unwrap()).unwrap();
+        assert_eq!(inspected["viewport"]["width"], 1440.0);
+        assert_eq!(inspected["viewport"]["height"], 900.0);
+        assert_eq!(inspected["viewport"]["dpr"], 2.0);
+        assert_eq!(inspected["fontGeneration"], 0);
+    }
+
+    #[test]
+    fn wasm_m4b_editing_redraw_and_media_status_hooks() {
+        let mut wasm = WasmCanvas::new("wasm-m4b".to_owned());
+        let sha = "a".repeat(64);
+        let cmd = format!(
+            r#"{{"cmd":"replace_nodes","remove":[],"insert":[{{"id":"sec-1","parent":null,"bounds":{{"x":0,"y":0,"width":400,"height":300}},"rotation_rad":0,"z_order":"0a","kind":{{"type":"section","title":"S","fill":{{"l":0.6,"c":0.1,"h":200,"a":0.15}}}}}},{{"id":"m-1","parent":null,"bounds":{{"x":20,"y":20,"width":200,"height":150}},"rotation_rad":0,"z_order":"a1","kind":{{"type":"media","source":{{"kind":"image","blob":"{sha}","mime":"image/png"}},"is_locked":false}}}}],"agent_turn":null}}"#
+        );
+        assert!(wasm.dispatch_json(&cmd).is_ok());
+
+        let _ = wasm.take_needs_redraw();
+        wasm.set_editing_section(Some("sec-1".to_owned()));
+        assert!(wasm.take_needs_redraw());
+        wasm.set_editing_section(Some("sec-1".to_owned()));
+        assert!(!wasm.needs_redraw());
+        wasm.set_editing_connector(Some("conn-1".to_owned()));
+        assert!(wasm.take_needs_redraw());
+
+        wasm.set_media_asset_status(&sha, None, "loaded");
+        assert!(!wasm.needs_redraw());
+        wasm.prepare_frame(1280.0, 800.0);
+        let insp: serde_json::Value =
+            serde_json::from_str(&wasm.inspect_viewport_json().unwrap()).unwrap();
+        assert_eq!(insp["sections"][0]["isEditing"], true);
+        assert_eq!(insp["media"][0]["status"], "loaded");
+    }
+
+    #[test]
+    fn wasm_prepare_frame_sanitizes_negative_and_nan_viewports() {
+        let mut wasm = WasmCanvas::new("wasm-vp-guard".to_owned());
+        wasm.prepare_frame(1024.0, 768.0);
+        wasm.set_tool_mode("ink");
+        wasm.pointer_down(10.0, 10.0, 100.0, 0.6);
+        wasm.pointer_move_batch(&[40.0, 30.0, 110.0, 0.7]);
+        wasm.pointer_up(80.0, 50.0, 120.0, 0.5);
+
+        wasm.prepare_frame(-10.0, 600.0);
+        wasm.prepare_frame(f64::NAN, 600.0);
+
+        let inspected: serde_json::Value =
+            serde_json::from_str(&wasm.inspect_viewport_json().unwrap()).unwrap();
+        assert_eq!(inspected["viewport"]["width"], 1024.0);
+        assert_eq!(inspected["viewport"]["height"], 768.0);
+        assert_eq!(wasm.last_viewport, Vec2::new(1024.0, 768.0));
+    }
+
+    #[test]
+    fn wasm_non_finite_oklch_and_camera_guards_keep_outputs_finite() {
+        let mut wasm = WasmCanvas::new("wasm-nonfinite".to_owned());
+        let initial_len = wasm.engine.prefs.color_presets.len();
+        let idx = wasm.add_color_oklch(f32::NAN, f32::INFINITY, f32::NAN);
+        assert_eq!(idx, 0);
+        assert_eq!(wasm.engine.prefs.color_presets.len(), initial_len);
+
+        wasm.set_tool_mode("ink");
+        wasm.pointer_down(20.0, 20.0, 100.0, 0.6);
+        wasm.pointer_move_batch(&[60.0, 40.0, 110.0, 0.7]);
+        wasm.pointer_up(90.0, 60.0, 120.0, 0.5);
+        wasm.set_tool_mode("select");
+        wasm.select_pointer_down(20.0, 20.0, false);
+        wasm.select_pointer_up(20.0, 20.0);
+
+        wasm.set_selection_ink_color(f32::NAN, 0.2, 20.0);
+        wasm.set_selection_section_fill(0.5, f32::INFINITY, 20.0);
+        wasm.set_selection_connector_color(0.5, 0.2, f32::NEG_INFINITY);
+
+        let active = wasm.engine.prefs.active_color();
+        assert!(active.l.is_finite() && active.c.is_finite() && active.h.is_finite());
+
+        let prefs_json = wasm.tool_prefs_json().unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(&prefs_json).unwrap();
+        assert!(parsed["color_presets"].is_array());
+
+        let _ = wasm.run_action("view.zoom_in", f64::NAN, 800.0);
+        let _ = wasm.run_action("view.zoom_out", -10.0, f64::INFINITY);
+        let _ = wasm.run_action("view.zoom_in", f64::MAX, f64::MAX);
+        wasm.prepare_frame(1280.0, 800.0);
+        assert!(
+            wasm.engine
+                .scratch()
+                .rect_floats()
+                .iter()
+                .all(|v| v.is_finite())
+        );
+        assert!(
+            wasm.engine
+                .scratch()
+                .ink_floats()
+                .iter()
+                .all(|v| v.is_finite())
+        );
+        assert!(
+            wasm.engine
+                .scratch()
+                .draw_ops()
+                .iter()
+                .all(|v| v.is_finite())
+        );
+
+        let inspected: serde_json::Value =
+            serde_json::from_str(&wasm.inspect_viewport_json().unwrap()).unwrap();
+        assert!(inspected["camera"]["x"].is_f64());
+        assert!(inspected["camera"]["y"].is_f64());
+        assert!(inspected["camera"]["zoom"].is_f64());
+    }
+
+    #[test]
+    fn wasm_regression_extreme_oklch_and_wet_max_viewport() {
+        let mut wasm = WasmCanvas::new("wasm-reg-oklch".to_owned());
+
+        let idx = wasm.add_color_oklch(-10.0, 1e30, 1e38);
+        assert_eq!(idx, wasm.engine.prefs.active_color_index);
+        let active_rgb = wasm.engine.prefs.active_color().to_linear_srgb();
+        assert!(active_rgb.r.is_finite() && active_rgb.g.is_finite() && active_rgb.b.is_finite());
+
+        wasm.set_tool_mode("ink");
+        wasm.pointer_down(40.0, 40.0, 10.0, 0.6);
+        wasm.pointer_move_batch(&[100.0, 80.0, 20.0, 0.7]);
+        wasm.pointer_up(140.0, 110.0, 30.0, 0.5);
+        wasm.set_tool_mode("select");
+        wasm.select_pointer_down(40.0, 40.0, false);
+        wasm.select_pointer_up(40.0, 40.0);
+        wasm.set_selection_ink_color(0.5, 1e30, 1e38);
+
+        wasm.set_tool_mode("ink");
+        wasm.pointer_down(50.0, 50.0, 40.0, 0.6);
+        wasm.prepare_frame(f64::MAX, f64::MAX);
+        assert!(!wasm.engine.scratch().draw_ops().is_empty());
+        assert!(
+            wasm.engine
+                .scratch()
+                .draw_ops()
+                .iter()
+                .all(|v| v.is_finite())
+        );
+        assert!(
+            wasm.engine
+                .scratch()
+                .ink_floats()
+                .iter()
+                .all(|v| v.is_finite())
+        );
+    }
+
+    #[test]
+    fn wasm_regression_ink_half_zoom_and_extreme_camera_bounds() {
+        let mut wasm = WasmCanvas::new("wasm-reg-cam".to_owned());
+
+        wasm.engine.camera.zoom = 0.5;
+        wasm.set_tool_mode("ink");
+        wasm.pointer_down(1e308, 1e308, 60.0, 0.5);
+        wasm.prepare_frame(1280.0, 800.0);
+        assert!(
+            wasm.engine
+                .scratch()
+                .ink_floats()
+                .iter()
+                .all(|v| v.is_finite())
+        );
+
+        let card_id = wasm
+            .engine
+            .create_card(Rect::new(0.0, 0.0, 200.0, 120.0), "Card")
+            .unwrap();
+        wasm.engine.selection.clear();
+        wasm.engine.selection.insert(card_id);
+        for _ in 0..5 {
+            let _ = wasm.run_action("view.zoom_in", f64::MAX, f64::MAX);
+        }
+        wasm.prepare_frame(1280.0, 800.0);
+        let inspected: serde_json::Value =
+            serde_json::from_str(&wasm.inspect_viewport_json().unwrap()).unwrap();
+        assert!(inspected["camera"]["x"].is_f64());
+        assert!(inspected["selection"]["box"]["left"].is_f64());
+        assert_eq!(
+            inspected["selection"]["handles"].as_array().unwrap().len(),
+            4
+        );
+
+        wasm.pan(1e307, 0.0);
+        wasm.prepare_frame(f64::MAX, f64::MAX);
+        assert!(!wasm.engine.scratch().rect_floats().is_empty());
+        assert!(
+            wasm.engine
+                .scratch()
+                .rect_floats()
+                .iter()
+                .all(|v| v.is_finite())
+        );
     }
 }

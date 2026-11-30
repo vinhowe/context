@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForCondition, waitForSelector } from "./e2e-cdp.ts";
-import { CDP_MOD, clickAt, dragMouse, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
+import { CDP_MOD, clickAt, dragMouse, pressKey } from "./e2e-cdp-input.ts";
+import { queryInspectCards, queryInspectSections, waitForInspectSection } from "./e2e-inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -49,7 +50,7 @@ export const TIER2_3C_ALIGN: TestCase[] = [
           { x: c1.left + c1.width * 0.5 - 160, y: c1.top + c1.height * 0.5 },
         ]);
         await createCardViaToolbar(cdp, "TwoB");
-        const boxes = await queryBoxes(cdp, "[data-card-id]");
+        const boxes = await queryInspectCards(cdp);
         if (!boxes[0] || !boxes[1]) throw new Error("Missing 2 cards");
         await selectBoxCenter(cdp, boxes[0]);
         await selectBoxCenter(cdp, boxes[1], CDP_MOD.SHIFT);
@@ -84,13 +85,13 @@ export const TIER2_3C_ALIGN: TestCase[] = [
           { x: 480, y: 150 },
           { x: 740, y: 360 },
         ]);
-        await waitForSelector(cdp, "[data-section-id]");
+        await waitForInspectSection(cdp);
         await pressKey(cdp, "a", "KeyA", CDP_MOD.CTRL);
         await waitForSelector(cdp, '[data-selection-action="align_left"]');
         await cdp.evalJson(`document.querySelector('[data-selection-action="align_left"]')?.click()`);
         await waitForCondition(async () => {
-          const cAfter = (await queryBoxes(cdp, "[data-card-id]"))[0];
-          const sAfter = (await queryBoxes(cdp, "[data-section-id]"))[0];
+          const cAfter = (await queryInspectCards(cdp))[0];
+          const sAfter = (await queryInspectSections(cdp))[0];
           return cAfter !== undefined && sAfter !== undefined && Math.abs(cAfter.left - sAfter.left) <= 3;
         }, "Card and Section aligned on left edge");
         assertNoBrowserErrors(cdp);
@@ -114,7 +115,7 @@ export const TIER2_3C_ALIGN: TestCase[] = [
           { x: c1.left + c1.width * 0.5 - 180, y: c1.top + c1.height * 0.5 },
         ]);
         await createCardViaToolbar(cdp, "GB");
-        const boxes = await queryBoxes(cdp, "[data-card-id]");
+        const boxes = await queryInspectCards(cdp);
         if (!boxes[0] || !boxes[1]) throw new Error("Missing group cards");
         await selectBoxCenter(cdp, boxes[0]);
         await selectBoxCenter(cdp, boxes[1], CDP_MOD.SHIFT);
@@ -128,7 +129,7 @@ export const TIER2_3C_ALIGN: TestCase[] = [
         await cdp.evalJson(`document.querySelector('[data-selection-action="align_left"]')?.click()`);
         await delay(100);
         await clickAt(cdp, 40, 140);
-        const firstCard = (await queryBoxes(cdp, "[data-card-id]"))[0] ?? c1;
+        const firstCard = (await queryInspectCards(cdp))[0] ?? c1;
         await clickAt(cdp, firstCard.left + 40, firstCard.top + 20);
         await waitForSelector(cdp, '[data-selection-action="ungroup"]');
         assertNoBrowserErrors(cdp);
@@ -151,7 +152,7 @@ export const TIER2_3C_ALIGN: TestCase[] = [
         await waitForSelector(cdp, '[data-selection-action="distribute_horizontal"]');
         await cdp.evalJson(`document.querySelector('[data-selection-action="distribute_horizontal"]')?.click()`);
         await delay(100);
-        const after = await queryBoxes(cdp, "[data-card-id]");
+        const after = await queryInspectCards(cdp);
         assertOk(
           after.every((b) => Number.isFinite(b.left) && b.width > 10),
           "Corrupted bounds after distribute",

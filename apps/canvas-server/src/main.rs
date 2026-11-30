@@ -3,6 +3,7 @@
 //! live WebSocket board sync + presence, and a Streamable HTTP MCP endpoint for AI peers.
 
 mod api;
+mod blobs;
 mod hub;
 mod mcp;
 mod share;
@@ -10,7 +11,7 @@ mod store;
 mod tailscale;
 mod ws;
 
-use axum::extract::State;
+use axum::extract::{DefaultBodyLimit, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, patch, post};
 use axum::{Json, Router};
@@ -40,6 +41,7 @@ pub struct ServerConfig {
     pub data_dir: PathBuf,
     pub agent_token: Option<String>,
     pub share: ShareConfig,
+    pub blob_gc_grace_ms: u64,
 }
 
 #[derive(Debug)]
@@ -50,6 +52,7 @@ pub struct AppState {
     pub hub: BoardHub,
     pub http_client: reqwest::Client,
     pub tailscale: TailscaleResolver,
+    pub blob_io_lock: Arc<tokio::sync::Mutex<()>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -111,6 +114,9 @@ fn load_config() -> Result<ServerConfig, String> {
         kv_namespace_id: env_non_empty("CANVAS_CF_KV_NAMESPACE_ID"),
         kv_api_token: env_non_empty("CANVAS_CF_KV_TOKEN"),
     };
+    let blob_gc_grace_ms = env_non_empty("CANVAS_BLOB_GC_GRACE_MS")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(blobs::DEFAULT_BLOB_GC_GRACE_MS);
     Ok(ServerConfig {
         env,
         addr: SocketAddr::from(([127, 0, 0, 1], port)),
@@ -119,6 +125,7 @@ fn load_config() -> Result<ServerConfig, String> {
         data_dir,
         agent_token,
         share,
+        blob_gc_grace_ms,
     })
 }
 
@@ -211,16 +218,44 @@ pub fn build_router(state: Arc<AppState>) -> Router {
             get(share::list_shares_handler).post(share::create_share_handler),
         )
         .route("/api/share/revoke", post(share::revoke_share_handler))
+        .route(
+            "/api/blobs",
+            post(blobs::upload_blob_handler).layer(DefaultBodyLimit::disable()),
+        )
+        .route("/api/blobs/{hash}", get(blobs::get_owner_blob_handler))
         .route("/ws/board/{id}", get(ws::board_ws_handler))
         .route("/mcp", post(mcp::mcp_handler))
         .with_state(state)
 }
 
-/// Fail-closed guest router (Cloudflare Tunnel loopback): ONLY authenticated board `WebSockets`.
+/// Fail-closed guest router (Cloudflare Tunnel loopback): authenticated board `WebSockets` and read-only board-scoped blobs.
 pub fn build_guest_router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/ws/board/{id}", get(ws::guest_ws_handler))
+        .route("/api/blobs/{hash}", get(blobs::get_guest_blob_handler))
         .with_state(state)
+}
+
+fn spawn_blob_gc_task(state: Arc<AppState>) {
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(std::time::Duration::from_secs(3600));
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        interval.tick().await;
+        loop {
+            interval.tick().await;
+            if let Err(err) = blobs::run_blob_gc_once(
+                &state.store,
+                &state.config.data_dir,
+                &state.blob_io_lock,
+                state.config.blob_gc_grace_ms,
+                store::now_unix_ms(),
+            )
+            .await
+            {
+                eprintln!("[canvas-server] blob gc error: {err}");
+            }
+        }
+    });
 }
 
 #[tokio::main]
@@ -243,7 +278,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         hub,
         http_client,
         tailscale: TailscaleResolver::new(),
+        blob_io_lock: Arc::new(tokio::sync::Mutex::new(())),
     });
+    spawn_blob_gc_task(Arc::clone(&state));
     let owner_app = build_router(Arc::clone(&state));
     let owner_listener = tokio::net::TcpListener::bind(config.addr).await?;
     println!(
@@ -488,12 +525,14 @@ mod tests {
                     kv_namespace_id: None,
                     kv_api_token: None,
                 },
+                blob_gc_grace_ms: blobs::DEFAULT_BLOB_GC_GRACE_MS,
             },
             default_board_id: BoardId("home".to_owned()),
             store: Arc::clone(&store),
             hub,
             http_client: reqwest::Client::new(),
             tailscale: TailscaleResolver::with_config(PathBuf::from("/nonexistent.sock"), None),
+            blob_io_lock: Arc::new(tokio::sync::Mutex::new(())),
         });
 
         let (status, Json(created)) = share::create_share_handler(
@@ -563,12 +602,14 @@ mod tests {
                     kv_namespace_id: None,
                     kv_api_token: None,
                 },
+                blob_gc_grace_ms: blobs::DEFAULT_BLOB_GC_GRACE_MS,
             },
             default_board_id: BoardId("home".to_owned()),
             store,
             hub,
             http_client: reqwest::Client::new(),
             tailscale: TailscaleResolver::with_config(PathBuf::from("/nonexistent.sock"), None),
+            blob_io_lock: Arc::new(tokio::sync::Mutex::new(())),
         });
 
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -591,6 +632,8 @@ mod tests {
             "/api/search?q=test",
             "/api/prefs",
             "/api/share",
+            "/api/blobs",
+            "/api/blobs/",
         ] {
             for method in ["GET", "POST", "PATCH", "DELETE"] {
                 let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
@@ -606,6 +649,21 @@ mod tests {
                     "expected 404 on guest router for {method} {path}, got: {resp}"
                 );
             }
+        }
+        for method in ["POST", "PATCH", "DELETE"] {
+            let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+            let req = format!(
+                "{method} /api/blobs/{} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+                "a".repeat(64)
+            );
+            stream.write_all(req.as_bytes()).await.unwrap();
+            let mut buf = Vec::new();
+            stream.read_to_end(&mut buf).await.unwrap();
+            let resp = String::from_utf8_lossy(&buf);
+            assert!(
+                resp.starts_with("HTTP/1.1 405"),
+                "expected 405 on guest router for {method} /api/blobs/{{hash}}, got: {resp}"
+            );
         }
 
         server_task.abort();
@@ -631,12 +689,14 @@ mod tests {
                     kv_namespace_id: None,
                     kv_api_token: None,
                 },
+                blob_gc_grace_ms: blobs::DEFAULT_BLOB_GC_GRACE_MS,
             },
             default_board_id: BoardId("home".to_owned()),
             store,
             hub,
             http_client: reqwest::Client::new(),
             tailscale: TailscaleResolver::with_config(PathBuf::from("/nonexistent.sock"), None),
+            blob_io_lock: Arc::new(tokio::sync::Mutex::new(())),
         })
     }
 
@@ -1067,12 +1127,14 @@ mod tests {
                     kv_namespace_id: None,
                     kv_api_token: None,
                 },
+                blob_gc_grace_ms: blobs::DEFAULT_BLOB_GC_GRACE_MS,
             },
             default_board_id: BoardId("home".to_owned()),
             store,
             hub,
             http_client: reqwest::Client::new(),
             tailscale: TailscaleResolver::with_config(PathBuf::from("/nonexistent.sock"), None),
+            blob_io_lock: Arc::new(tokio::sync::Mutex::new(())),
         })
     }
 

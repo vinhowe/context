@@ -1,10 +1,10 @@
+import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 
-/// Pins an unbounded canvas-space overlay (`SelectionOverlayView`, `CardLayoutOverlay`,
-/// `SectionOverlayView`, `PeerCursorsOverlay`, active card editor) strictly to the full-screen
-/// Metal viewport bounds. `Color.clear` reports the exact proposed viewport size regardless of
-/// how large any marquee, multi-select bounding box, zoomed card, or offscreen element grows,
-/// preventing canvas-space geometry from ever inflating or shifting sibling chrome in the root `ZStack`.
+/// Pins an unbounded canvas-space overlay (`SectionOverlayView`, `ConnectorLabelOverlayView`,
+/// active card editor) strictly to the full-screen Metal viewport bounds so empty transparent regions
+/// pass touches through to `CanvasMTKView` while active editors receive hits across their full bounds.
 struct CanvasViewportOverlay<Content: View>: View {
   var interactive: Bool = false
   @ViewBuilder let content: Content
@@ -12,14 +12,37 @@ struct CanvasViewportOverlay<Content: View>: View {
   var body: some View {
     Color.clear
       .allowsHitTesting(false)
+      .ignoresSafeArea()
       .overlay(alignment: .topLeading) {
         ZStack(alignment: .topLeading) {
           content
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       }
       .clipped()
-      .ignoresSafeArea()
       .allowsHitTesting(interactive)
+  }
+}
+
+/// Places a single dynamically sized child at its exact top-leading viewport coordinate without
+/// using `.offset(...)`, preserving layout/hit-test bounds inside `CanvasViewportOverlay`.
+struct CanvasPinnedOriginLayout: Layout {
+  let origin: CGPoint
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    proposal.replacingUnspecifiedDimensions()
+  }
+
+  func placeSubviews(
+    in bounds: CGRect,
+    proposal: ProposedViewSize,
+    subviews: Subviews,
+    cache: inout ()
+  ) {
+    let target = CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y)
+    for subview in subviews {
+      subview.place(at: target, anchor: .topLeading, proposal: .unspecified)
+    }
   }
 }
 
@@ -29,6 +52,7 @@ struct CanvasIPadApp: App {
   @Environment(\.scenePhase) private var scenePhase
   @State private var session: BoardSessionController
   @State private var review = ReviewStore()
+  @State private var mediaImport = MediaImportCoordinator()
 
   init() {
     CanvasFonts.registerAll()
@@ -48,25 +72,38 @@ struct CanvasIPadApp: App {
         ZStack {
           if let bridge = session.bridge {
             ZStack {
-              MetalCanvasRepresentable(bridge: bridge, semanticTree: bridge.semanticTree)
+              MetalCanvasRepresentable(
+                bridge: bridge,
+                semanticTree: bridge.semanticTree,
+                onDropProviders: { providers, pt in
+                  mediaImport.bridge = bridge
+                  mediaImport.handleDrop(
+                    providers: providers,
+                    screenPoint: pt,
+                    viewportSize: geo.size,
+                    review: review
+                  )
+                }
+              )
                 .ignoresSafeArea()
 
               SectionOverlayView(bridge: bridge)
               ConnectorLabelOverlayView(bridge: bridge)
-              CardLayoutOverlay(cards: bridge.renderedCards)
               WidgetOverlayView(bridge: bridge)
-              SelectionOverlayView(
-                overlay: bridge.selectionOverlay,
-                isEditing: bridge.editSession != nil || bridge.activeWidget != nil
-              )
 
               if let editSession = bridge.editSession {
                 let isLoose = editSession.style.chrome == "loose"
+                let isFixed = editSession.style.sizing == "fixed"
+                let isAutoWidth = editSession.style.sizing == "auto_width"
                 let z = max(editSession.zoom, 0.01)
-                let extraW = editSession.style.sizing == "auto_width" ? 6.0 * z : 0.0
-                let minLooseW = max(20.0, editSession.style.base_font_size) * z
-                let editW = max(0.0, max(editSession.screen_width + extraW, isLoose ? minLooseW : 240.0 * z))
-                let editH = max(0.0, isLoose ? editSession.screen_height : max(editSession.screen_height, 130.0 * z))
+                let extraW = isAutoWidth ? 6.0 * z : 0.0
+                let nonLooseMinW = isFixed ? editSession.screen_width : 120.0 * z
+                let minW = isLoose ? max(16.0, editSession.style.base_font_size) * z : nonLooseMinW
+                let minH = (isLoose || isFixed) ? editSession.screen_height : 120.0 * z
+                let baseW = max(0.0, max(editSession.screen_width + extraW, minW))
+                let baseH = max(0.0, max(editSession.screen_height, minH))
+                let editW = editSession.use_upright_lens ? max(baseW, 280.0) : baseW
+                let editH = editSession.use_upright_lens ? max(baseH, 44.0) : baseH
                 let cornerR = isLoose ? 4.0 * z : 12.0 * z
                 let originX = editSession.use_upright_lens
                   ? editSession.screen_x + (editSession.screen_width - editW) * 0.5
@@ -101,13 +138,20 @@ struct CanvasIPadApp: App {
                       )
                       .shadow(color: isLoose ? .clear : .black.opacity(0.18), radius: 12, y: 4)
                   )
-                  .offset(x: originX, y: originY)
+                  .rotationEffect(
+                    .radians(editSession.use_upright_lens ? 0 : editSession.rotation_rad),
+                    anchor: .center
+                  )
+                  .position(x: originX + editW * 0.5, y: originY + editH * 0.5)
                 }
               }
 
-              PeerCursorsOverlay(peers: bridge.remotePeers)
-
-              CanvasChromeOverlay(bridge: bridge, session: session, viewportSize: geo.size)
+              CanvasChromeOverlay(
+                bridge: bridge,
+                session: session,
+                viewportSize: geo.size,
+                mediaImport: mediaImport
+              )
             }
             .id("\(bridge.boardId)-\(session.boardEpoch)")
           } else {
@@ -128,17 +172,55 @@ struct CanvasIPadApp: App {
         }
         .frame(width: geo.size.width, height: geo.size.height)
         .task(id: geo.size) {
+          mediaImport.lastViewportSize = geo.size
+          mediaImport.bridge = session.bridge
           #if DEBUG
             if let bridge = session.bridge {
-              DebugShotScenario.applyIfRequested(bridge: bridge, review: review, viewport: geo.size)
+              await DebugShotScenario.applyIfRequested(bridge: bridge, review: review, viewport: geo.size)
             }
           #endif
+        }
+        .onChange(of: session.boardEpoch) { _, _ in
+          mediaImport.bridge = session.bridge
         }
       }
       .environment(review)
       .sheet(isPresented: $session.isBoardSwitcherOpen) {
         BoardSwitcherView(session: session)
           .environment(review)
+      }
+      .photosPicker(
+        isPresented: $mediaImport.isPhotosPickerPresented,
+        selection: $mediaImport.selectedPhotoItems,
+        maxSelectionCount: 10,
+        matching: .images
+      )
+      .onChange(of: mediaImport.selectedPhotoItems) { _, items in
+        mediaImport.bridge = session.bridge
+        mediaImport.handlePickedPhotos(
+          items,
+          viewportSize: mediaImport.lastViewportSize,
+          review: review
+        )
+      }
+      .fileImporter(
+        isPresented: $mediaImport.isFileImporterPresented,
+        allowedContentTypes: [.image, .pdf],
+        allowsMultipleSelection: true
+      ) { result in
+        mediaImport.bridge = session.bridge
+        mediaImport.handleFileImport(
+          result,
+          viewportSize: mediaImport.lastViewportSize,
+          review: review
+        )
+      }
+      .sheet(item: $mediaImport.pdfRangePrompt) { prompt in
+        PdfRangePromptSheet(prompt: prompt) { pages in
+          mediaImport.bridge = session.bridge
+          mediaImport.confirmPdfRange(prompt: prompt, pageIndices: pages, review: review)
+        }
+        .environment(review)
       }
       .task {
         #if DEBUG

@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForSelector } from "./e2e-cdp.ts";
 import { queryBoxes, rectsOverlap, twoFingerPan, twoFingerPinch } from "./e2e-cdp-input.ts";
+import { queryInspectCards } from "./e2e-inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -50,7 +51,7 @@ export const TIER1_IOS_TOUCH: TestCase[] = [
         const before = await createCardViaToolbar(cdp, "Touch Pan Card");
         await twoFingerPan(cdp, 80, 60);
         await delay(120);
-        const after = (await queryBoxes(cdp, "[data-card-id]"))[0];
+        const after = (await queryInspectCards(cdp))[0];
         if (!after) throw new Error("Card missing after 2-finger pan");
         const dx = after.left - before.left;
         const dy = after.top - before.top;
@@ -120,7 +121,7 @@ export const TIER1_IOS_TOUCH: TestCase[] = [
         await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
         await delay(120);
         const z1 = await readZoomPercent(cdp);
-        const after = (await queryBoxes(cdp, "[data-card-id]"))[0];
+        const after = (await queryInspectCards(cdp))[0];
         assertOk(z1 > z0, `Expected zoom increase during pan+pinch (${z0} -> ${z1})`);
         assertOk(after !== undefined && after.top !== before.top, "Expected card Y shift during pan+pinch");
         assertNoBrowserErrors(cdp);

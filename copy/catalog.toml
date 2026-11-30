@@ -2893,3 +2893,81 @@ template = "Web"
 [entries."presence.more_peers"]
 status = "draft"
 template = "{count} more"
+
+[entries."action.toggle_lock"]
+status = "draft"
+template = "Lock / Unlock"
+
+[entries."action.lock_selection"]
+status = "draft"
+template = "Lock"
+
+[entries."action.unlock_selection"]
+status = "draft"
+template = "Unlock"
+
+[entries."action.unlock_all_media"]
+status = "draft"
+template = "Unlock All Media"
+
+[entries."action.reason_requires_media"]
+status = "draft"
+template = "Select an image or PDF"
+
+[entries."action.reason_locked"]
+status = "draft"
+template = "Selection is locked"
+
+# === Slice 5: Media & PDF ===
+
+[entries."media.pdf_range_title"]
+status = "draft"
+template = "Select PDF pages"
+
+[entries."media.pdf_range_body"]
+status = "draft"
+template = "This PDF has {count} pages. Choose a page range to import."
+
+[entries."media.pdf_range_label"]
+status = "draft"
+template = "Page range"
+
+[entries."media.pdf_range_placeholder"]
+status = "draft"
+template = "e.g. 1-10 or 1-5, 8"
+
+[entries."media.pdf_range_confirm"]
+status = "draft"
+template = "Import"
+
+[entries."media.pdf_range_cancel"]
+status = "draft"
+template = "Cancel"
+
+[entries."media.pdf_range_invalid"]
+status = "draft"
+template = "Enter a valid page range between 1 and {count}"
+
+[entries."media.import_unsupported"]
+status = "draft"
+template = "Unsupported file type. Choose PNG, JPEG, WebP, or PDF."
+
+[entries."media.import_too_large"]
+status = "draft"
+template = "File exceeds the 25 MB upload limit."
+
+[entries."media.import_failed"]
+status = "draft"
+template = "Could not import media. Please try again."
+
+[entries."media.import_button"]
+status = "draft"
+template = "Import"
+
+[entries."media.import_photos"]
+status = "draft"
+template = "Photos"
+
+[entries."media.import_files"]
+status = "draft"
+template = "Files"

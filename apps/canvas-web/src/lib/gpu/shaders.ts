@@ -121,7 +121,7 @@ struct RectInstance {
   origin_rel: vec2<f32>,
   size: vec2<f32>,
   color: vec4<f32>,
-  params: vec4<f32>, // x = corner_radius, y = rotation_rad, z = stroke_width
+  params: vec4<f32>, // x = corner_radius, y = rotation_rad, z = stroke_width, w = stroke_mode
 };
 
 @group(0) @binding(0) var<uniform> cam: CameraUniforms;
@@ -134,6 +134,7 @@ struct VsOut {
   @location(2) color: vec4<f32>,
   @location(3) radius_px: f32,
   @location(4) stroke_px: f32,
+  @location(5) @interpolate(flat) stroke_mode: f32,
 };
 
 @vertex
@@ -169,7 +170,15 @@ fn vs_main(
   out.half_size_px = half_px;
   out.color = inst.color;
   out.radius_px = min(inst.params.x * cam.zoom, min(half_px.x, half_px.y));
-  out.stroke_px = max(1.0, inst.params.z * min(cam.zoom, 1.5));
+  let is_hollow = inst.params.z > 0.0 && inst.params.w >= 0.5;
+  out.stroke_mode = select(0.0, 1.0, is_hollow);
+  if (inst.params.z <= 0.0) {
+    out.stroke_px = 0.0;
+  } else if (is_hollow) {
+    out.stroke_px = max(0.5, inst.params.z * cam.zoom);
+  } else {
+    out.stroke_px = max(1.0, inst.params.z * min(cam.zoom, 1.5));
+  }
   return out;
 }
 
@@ -183,9 +192,25 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   let d = sd_round_box(in.local_px, in.half_size_px, in.radius_px);
   let aa = 1.0;
   let fill_cov = 1.0 - smoothstep(-aa, aa, d);
-  let border_cov = (1.0 - smoothstep(-aa, aa, d)) * smoothstep(-in.stroke_px - aa, -in.stroke_px + aa, d);
-
   let fill_srgb = linear_to_srgb(in.color.rgb);
+
+  if (in.stroke_px <= 0.0) {
+    let out_a = clamp(in.color.a * fill_cov, 0.0, 1.0);
+    if (out_a < 0.002) {
+      discard;
+    }
+    return vec4<f32>(fill_srgb, out_a);
+  }
+
+  let border_cov = fill_cov * smoothstep(-in.stroke_px - aa, -in.stroke_px + aa, d);
+  if (in.stroke_mode >= 0.5) {
+    let out_a = clamp(in.color.a * border_cov, 0.0, 1.0);
+    if (out_a < 0.002) {
+      discard;
+    }
+    return vec4<f32>(fill_srgb, out_a);
+  }
+
   let border_srgb = select(
     max(fill_srgb * 0.86, vec3<f32>(0.0)),
     min(fill_srgb * 1.18 + 0.08, vec3<f32>(1.0)),

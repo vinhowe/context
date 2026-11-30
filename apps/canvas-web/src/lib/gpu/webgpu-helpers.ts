@@ -1,9 +1,17 @@
-import { DRAW_OP_FLOATS, DRAW_OP_INK } from "./types";
-import type { GpuBufferLike, GpuDeviceLike, GpuPipelineLike } from "./webgpu-types";
+import { DRAW_OP_FLOATS, DRAW_OP_INK, type FrameView } from "./types.ts";
+import type {
+  GpuBufferLike,
+  GpuCommandEncoderLike,
+  GpuDeviceLike,
+  GpuPassLike,
+  GpuPipelineLike,
+  GpuTextureLike,
+} from "./webgpu-types.ts";
 
 export const USAGE_UNIFORM = 0x0040;
-export const USAGE_STORAGE = 0x0080;
+const USAGE_STORAGE = 0x0080;
 export const USAGE_COPY_DST = 0x0008;
+export const TEX_USAGE_COPY_DST = 0x0002;
 export const TEX_USAGE_SAMPLED = 0x0004;
 export const TEX_USAGE_RENDER_TARGET = 0x0010;
 
@@ -37,13 +45,14 @@ export function createPipeline(device: GpuDeviceLike, code: string, format: stri
 export class DynamicStorageBuffer {
   buffer: GpuBufferLike;
   bindGroup: unknown;
+  private readonly device: GpuDeviceLike;
+  private readonly pipeline: GpuPipelineLike;
+  private readonly uniformBuf: GpuBufferLike;
 
-  constructor(
-    private device: GpuDeviceLike,
-    private pipeline: GpuPipelineLike,
-    private uniformBuf: GpuBufferLike,
-    initialBytes = 4096,
-  ) {
+  constructor(device: GpuDeviceLike, pipeline: GpuPipelineLike, uniformBuf: GpuBufferLike, initialBytes = 4096) {
+    this.device = device;
+    this.pipeline = pipeline;
+    this.uniformBuf = uniformBuf;
     this.buffer = this.alloc(initialBytes);
     this.bindGroup = this.makeBindGroup();
   }
@@ -101,7 +110,7 @@ function f32At(buf: Float32Array, index: number, fallback = 0): number {
 }
 
 /** Pack translucent ink bounds from `drawOps` into a flat scratch buffer for offscreen compositing. */
-export function packCompositeEntries(
+function packCompositeEntries(
   ops: Float32Array,
   viewportW: number,
   viewportH: number,
@@ -126,4 +135,138 @@ export function packCompositeEntries(
     count++;
   }
   return { scratch: buf, count };
+}
+
+/** Write camera and reticle uniforms to GPU uniform buffers without allocation. */
+export function writeFrameUniforms(
+  device: GpuDeviceLike,
+  bufs: {
+    uniformBuf: GpuBufferLike;
+    reticleBuf: GpuBufferLike;
+    uniformScratch: Float32Array;
+    reticleScratch: Float32Array;
+  },
+  frame: FrameView,
+): void {
+  bufs.uniformScratch[0] = frame.originX;
+  bufs.uniformScratch[1] = frame.originY;
+  bufs.uniformScratch[2] = frame.viewportW;
+  bufs.uniformScratch[3] = frame.viewportH;
+  bufs.uniformScratch[4] = frame.zoom;
+  bufs.uniformScratch[5] = frame.dpr;
+  bufs.uniformScratch[6] = frame.isDark ? 1 : 0;
+  bufs.uniformScratch[7] = 0;
+  device.queue.writeBuffer(bufs.uniformBuf, 0, bufs.uniformScratch);
+  if (frame.reticle) {
+    bufs.reticleScratch[0] = frame.reticle.x;
+    bufs.reticleScratch[1] = frame.reticle.y;
+    bufs.reticleScratch[2] = frame.reticle.radius;
+    bufs.reticleScratch[3] = frame.reticle.kind === "pen" ? 1 : 2;
+    bufs.reticleScratch[4] = frame.reticle.r;
+    bufs.reticleScratch[5] = frame.reticle.g;
+    bufs.reticleScratch[6] = frame.reticle.b;
+    bufs.reticleScratch[7] = frame.reticle.a;
+    device.queue.writeBuffer(bufs.reticleBuf, 0, bufs.reticleScratch);
+  }
+}
+
+export function beginColorPass(encoder: GpuCommandEncoderLike, view: unknown, loadOp: "clear" | "load"): GpuPassLike {
+  return encoder.beginRenderPass({
+    colorAttachments: [{ view, loadOp, storeOp: "store", clearValue: { r: 0.02, g: 0.02, b: 0.03, a: 1 } }],
+  });
+}
+
+/** Offscreen scratch-target compositing helper for translucent `DRAW_OP_INK` strokes. */
+export class InkCompositePass {
+  private readonly device: GpuDeviceLike;
+  private readonly format: string;
+  private compositeBuf: GpuBufferLike;
+  private compositeScratch = new Float32Array(8 * 16);
+  private compositePipeline: GpuPipelineLike;
+  private sampler: unknown;
+  private scratchTexture: GpuTextureLike | null = null;
+  private scratchView: unknown = null;
+  private compositeBindGroup: unknown = null;
+
+  constructor(device: GpuDeviceLike, format: string, compositeWgsl: string) {
+    this.device = device;
+    this.format = format;
+    this.compositeBuf = device.createBuffer({
+      size: this.compositeScratch.byteLength,
+      usage: USAGE_STORAGE | USAGE_COPY_DST,
+    });
+    this.sampler = device.createSampler({ magFilter: "nearest", minFilter: "nearest" });
+    this.compositePipeline = createPipeline(device, compositeWgsl, format, "premult");
+  }
+
+  prepare(frame: FrameView, pixelW: number, pixelH: number): void {
+    const prevLen = this.compositeScratch.length;
+    const { scratch, count } = packCompositeEntries(
+      frame.drawOps,
+      frame.viewportW,
+      frame.viewportH,
+      this.compositeScratch,
+    );
+    this.compositeScratch = scratch;
+    if (scratch.length > prevLen) {
+      this.compositeBuf.destroy();
+      this.compositeBuf = this.device.createBuffer({ size: scratch.byteLength, usage: USAGE_STORAGE | USAGE_COPY_DST });
+      this.compositeBindGroup = null;
+    }
+    if (count > 0) {
+      this.device.queue.writeBuffer(this.compositeBuf, 0, scratch.subarray(0, count * 8));
+      this.ensureScratch(pixelW, pixelH);
+    }
+  }
+
+  encodeIsolated(
+    encoder: GpuCommandEncoderLike,
+    mainView: unknown,
+    pass: GpuPassLike,
+    ink: { pipeline: GpuPipelineLike; bindGroup: unknown; start: number; count: number; compIdx: number },
+  ): GpuPassLike {
+    if (!this.scratchView || !this.compositeBindGroup) return pass;
+    pass.end();
+    const scratchPass = encoder.beginRenderPass({
+      colorAttachments: [
+        { view: this.scratchView, loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 0 } },
+      ],
+    });
+    scratchPass.setPipeline(ink.pipeline);
+    scratchPass.setBindGroup(0, ink.bindGroup);
+    scratchPass.draw(6, ink.count, 0, ink.start);
+    scratchPass.end();
+
+    const resumed = beginColorPass(encoder, mainView, "load");
+    resumed.setPipeline(this.compositePipeline);
+    resumed.setBindGroup(0, this.compositeBindGroup);
+    resumed.draw(6, 1, 0, ink.compIdx);
+    return resumed;
+  }
+
+  dispose(): void {
+    this.compositeBuf.destroy();
+    this.scratchTexture?.destroy();
+  }
+
+  private ensureScratch(pixelW: number, pixelH: number): void {
+    if (this.scratchTexture?.width === pixelW && this.scratchTexture.height === pixelH && this.compositeBindGroup) {
+      return;
+    }
+    this.scratchTexture?.destroy();
+    this.scratchTexture = this.device.createTexture({
+      size: [pixelW, pixelH],
+      format: this.format,
+      usage: TEX_USAGE_RENDER_TARGET | TEX_USAGE_SAMPLED,
+    });
+    this.scratchView = this.scratchTexture.createView();
+    this.compositeBindGroup = this.device.createBindGroup({
+      layout: this.compositePipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: this.compositeBuf } },
+        { binding: 1, resource: this.scratchView },
+        { binding: 2, resource: this.sampler },
+      ],
+    });
+  }
 }

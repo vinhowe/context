@@ -1,8 +1,9 @@
 use crate::{PushOutcome, SyncClient, SyncServerState, TextCrdt, UndoStack};
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
-    AgentTurnId, AtomicPatch, BoardId, ClientId, ConnectorCap, ConnectorEndpoint, InkPointDelta,
-    InkStroke, Node, NodeId, NodeKind, NodeOp, SyncClientMsg, SyncServerMsg,
+    AgentTurnId, AtomicPatch, BlobHash, BoardId, ClientId, ConnectorCap, ConnectorEndpoint,
+    InkPointDelta, InkStroke, MediaSource, Node, NodeId, NodeKind, NodeOp, SyncClientMsg,
+    SyncServerMsg,
 };
 use std::collections::BTreeMap;
 
@@ -229,6 +230,45 @@ impl SimPeer {
         }
     }
 
+    fn make_media(&mut self, rng: &mut Rng, parent: Option<NodeId>) -> Node {
+        let id = self.alloc_id();
+        let x = f64::from(u32::try_from(rng.next_u64() % 800).unwrap_or(0));
+        let y = f64::from(u32::try_from(rng.next_u64() % 800).unwrap_or(0));
+        let h0 = rng.next_u64();
+        let h1 = rng.next_u64();
+        let h2 = rng.next_u64();
+        let h3 = rng.next_u64();
+        let blob = BlobHash(format!("{h0:016x}{h1:016x}{h2:016x}{h3:016x}"));
+        let source = if rng.range(2) == 0 {
+            let mimes = ["image/png", "image/jpeg", "image/webp"];
+            let mime = mimes
+                .get(rng.range(mimes.len()))
+                .copied()
+                .unwrap_or("image/png");
+            MediaSource::Image {
+                blob,
+                mime: mime.to_owned(),
+            }
+        } else {
+            MediaSource::PdfPage {
+                blob,
+                page_index: u32::try_from(rng.range(16)).unwrap_or(0),
+            }
+        };
+        Node {
+            id,
+            parent,
+            bounds: Rect::new(x, y, 240.0, 180.0),
+            rotation_rad: 0.0,
+            z_order: format!("a{:06}", self.local_node_seq),
+            kind: NodeKind::Media {
+                source,
+                is_locked: rng.range(2) == 0,
+            },
+            extra: BTreeMap::new(),
+        }
+    }
+
     fn submit(&mut self, patch: AtomicPatch, record_undo: bool) {
         if record_undo {
             self.undo.record(&patch);
@@ -259,12 +299,13 @@ fn edit_create(peer: &mut SimPeer, ids: &[NodeId], rng: &mut Rng, turn_counter: 
     } else {
         None
     };
-    let node = match rng.range(7) {
+    let node = match rng.range(8) {
         0 => peer.make_group_or_section(rng, false),
         1 => peer.make_group_or_section(rng, true),
         2 => peer.make_connector(rng, ids),
         3 => peer.make_ink(rng, parent),
         4 => peer.make_widget(rng, parent),
+        5 => peer.make_media(rng, parent),
         _ => peer.make_card(rng, parent),
     };
     let id = node.id.clone();
@@ -418,16 +459,46 @@ fn edit_widget_or_ocr(peer: &mut SimPeer, ids: &[NodeId], rng: &mut Rng) {
     );
 }
 
+fn edit_media_lock(peer: &mut SimPeer, rng: &mut Rng) {
+    let media_ids: Vec<NodeId> = peer
+        .client
+        .view_doc
+        .nodes
+        .values()
+        .filter(|n| matches!(n.kind, NodeKind::Media { .. }))
+        .map(|n| n.id.clone())
+        .collect();
+    let Some(id) = media_ids.get(rng.range(media_ids.len())).cloned() else {
+        return;
+    };
+    let Some(orig) = peer.client.view_doc.nodes.get(&id).cloned() else {
+        return;
+    };
+    let mut updated = orig.clone();
+    if let NodeKind::Media { is_locked, .. } = &mut updated.kind {
+        *is_locked = !*is_locked;
+    }
+    peer.submit(
+        AtomicPatch {
+            ops: vec![NodeOp::Upsert(updated)],
+            inverse: vec![NodeOp::Upsert(orig)],
+            agent_turn: None,
+        },
+        true,
+    );
+}
+
 fn apply_random_edit(peer: &mut SimPeer, rng: &mut Rng, turn_counter: &mut u64) {
     let ids: Vec<NodeId> = peer.client.view_doc.nodes.keys().cloned().collect();
-    match rng.range(10) {
+    match rng.range(11) {
         0 | 1 => edit_create(peer, &ids, rng, turn_counter),
         2 if !ids.is_empty() => edit_translate(peer, &ids, rng),
         3 if !ids.is_empty() => edit_delete(peer, &ids, rng),
         4 if ids.len() >= 2 => edit_reparent(peer, &ids, rng),
         5 | 6 => edit_text(peer, &ids, rng),
         7 if !ids.is_empty() => edit_widget_or_ocr(peer, &ids, rng),
-        8 => {
+        8 if !ids.is_empty() => edit_media_lock(peer, rng),
+        9 => {
             if let Some(patch) = peer.undo.pop_undo() {
                 peer.last_created_unacked = None;
                 peer.submit(patch, false);

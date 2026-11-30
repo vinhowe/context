@@ -126,22 +126,31 @@
 
   const isLoose = $derived(session.style.chrome === "loose");
 
-  const boxStyle = $derived.by(() => {
-    const z = session.zoom;
-    const radius = isLoose ? 4 * z : 12 * z;
-    const isAutoWidth = session.style.sizing === "auto_width";
-    const minW = isLoose ? Math.max(16, session.style.base_font_size) * z : 220 * z;
-    const minH = isLoose ? session.screen_height : 120 * z;
-    const width = Math.max(session.screen_width, minW);
-    const height = Math.max(session.screen_height, minH);
-    const widthDecl = isAutoWidth ? `width:max-content;min-width:${width}px;` : `width:${width}px;`;
-    if (session.use_upright_lens) {
-      const lensW = Math.max(width, 280);
-      const lensWidthDecl = isAutoWidth ? `width:max-content;min-width:${lensW}px;` : `width:${lensW}px;`;
-      return `left:${session.screen_x + session.screen_width * 0.5}px;top:${session.screen_y + session.screen_height * 0.5}px;${lensWidthDecl}min-height:${Math.max(height, 44)}px;border-radius:${radius}px;transform:translate(-50%,-50%);`;
+  function computeDimDecls(isAutoWidth: boolean, isFixed: boolean, width: number, height: number): string {
+    const wDecl = isAutoWidth ? `width:max-content;min-width:${width}px;` : `width:${width}px;`;
+    const hDecl = isFixed ? `height:${height}px;max-height:${height}px;` : `min-height:${height}px;`;
+    return `${wDecl}${hDecl}`;
+  }
+
+  function computeOverlayBoxStyle(edit: EditSessionView, loose: boolean): string {
+    const z = edit.zoom;
+    const radius = loose ? 4 * z : 12 * z;
+    const isAutoWidth = edit.style.sizing === "auto_width";
+    const isFixed = edit.style.sizing === "fixed";
+    const nonLooseMinW = isFixed ? edit.screen_width : 120 * z;
+    const minW = loose ? Math.max(16, edit.style.base_font_size) * z : nonLooseMinW;
+    const minH = loose || isFixed ? edit.screen_height : 120 * z;
+    const width = Math.max(edit.screen_width, minW);
+    const height = Math.max(edit.screen_height, minH);
+    if (edit.use_upright_lens) {
+      const dims = computeDimDecls(isAutoWidth, isFixed, Math.max(width, 280), Math.max(height, 44));
+      return `left:${edit.screen_x + edit.screen_width * 0.5}px;top:${edit.screen_y + edit.screen_height * 0.5}px;${dims}border-radius:${radius}px;transform:translate(-50%,-50%);`;
     }
-    return `left:${session.screen_x}px;top:${session.screen_y}px;${widthDecl}min-height:${height}px;border-radius:${radius}px;`;
-  });
+    const rotDecl = Math.abs(edit.rotation_rad) > 1e-4 ? `transform:rotate(${edit.rotation_rad}rad);` : "";
+    return `left:${edit.screen_x}px;top:${edit.screen_y}px;${computeDimDecls(isAutoWidth, isFixed, width, height)}border-radius:${radius}px;${rotDecl}`;
+  }
+
+  const boxStyle = $derived(computeOverlayBoxStyle(session, isLoose));
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -150,8 +159,8 @@
   data-card-editor={session.node_id}
   data-card-chrome={session.style.chrome}
   class="fixed {isLoose
-    ? 'border border-foreground/30 bg-transparent'
-    : 'border border-foreground/35 bg-surface shadow-lg ring-2 ring-foreground/10'}"
+    ? 'ring-1 ring-inset ring-foreground/30 bg-transparent'
+    : 'outline-1 -outline-offset-1 outline-foreground/35 bg-surface shadow-lg ring-2 ring-foreground/10'}"
   style={boxStyle}
   style:z-index={CANVAS_Z.cardEditor}
   onmousedown={handleHostMouseDown}
@@ -160,7 +169,7 @@
   {#if vimMode}
     <span
       data-vim-mode={vimSubMode}
-      class="pointer-events-none absolute bottom-full -left-px mb-1.5 whitespace-nowrap rounded border border-border/60 bg-muted px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium uppercase tracking-wider text-muted-foreground shadow-xs select-none"
+      class="pointer-events-none absolute bottom-full left-0 mb-1.5 whitespace-nowrap rounded border border-border/60 bg-muted px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium uppercase tracking-wider text-muted-foreground shadow-xs select-none"
     >
       {vimSubMode.replace("-", " ")}
     </span>

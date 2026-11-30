@@ -1,7 +1,8 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e-cdp.ts";
-import { CDP_MOD, clickAt, dblClickCanvas, dragMouse, insertText, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
+import { CDP_MOD, clickAt, dblClickCanvas, dragMouse, insertText, pressKey } from "./e2e-cdp-input.ts";
 import { createBoardApi, createShareLinkApi, httpJson, mcpToolCall } from "./e2e-clients.ts";
+import { assertZeroRestingWidgetDom, queryInspectCards, waitForInspectWidget, widgetBox } from "./e2e-inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -35,9 +36,8 @@ export const TIER3_PAIRWISE_A: TestCase[] = [
         await cdp.evalJson(`document.querySelector('[data-selection-action="group"]')?.click()`);
         await delay(100);
         await clickAt(cdp, 40, 140);
-        const wBox = (await queryBoxes(cdp, '[data-widget-id="p01-w"]'))[0];
-        if (!wBox) throw new Error("Missing widget");
-        await selectBoxCenter(cdp, wBox, CDP_MOD.CTRL);
+        const wBox = await waitForInspectWidget(cdp, "p01-w");
+        await selectBoxCenter(cdp, widgetBox(wBox), CDP_MOD.CTRL);
         const sel = await readSelectionInfo(cdp);
         assertOk(
           sel.box !== null && sel.box.width < wBox.width + 20 && card.width > 0,
@@ -69,7 +69,7 @@ export const TIER3_PAIRWISE_A: TestCase[] = [
           { x: c1.left + c1.width * 0.5, y: c1.top + c1.height * 0.5 },
           { x: c1.left + c1.width * 0.5 + 220, y: c1.top + c1.height * 0.5 },
         ]);
-        const cards = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => a.left - b.left);
+        const cards = (await queryInspectCards(cdp)).sort((a, b) => a.left - b.left);
         if (!cards[0] || !cards[1]) throw new Error("Missing pair");
         await pressKey(cdp, "a", "KeyA");
         const mid = { x: (cards[0].right + cards[1].left) * 0.5, y: cards[0].top + cards[0].height * 0.5 };
@@ -104,14 +104,13 @@ export const TIER3_PAIRWISE_A: TestCase[] = [
       });
       const cdp = await openBoardPage(ctx, b1);
       try {
-        await waitForSelector(cdp, '[data-widget-id="p03-w"]');
-        const box = (await queryBoxes(cdp, '[data-widget-id="p03-w"]'))[0];
-        if (!box) throw new Error("Missing widget");
+        const box = await waitForInspectWidget(cdp, "p03-w");
         await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
-        await waitForSelector(cdp, "iframe[sandbox]");
+        await waitForSelector(cdp, '[data-widget-id="p03-w"] iframe[sandbox]');
         await openPalette(cdp, "WidgetBoard2");
         await pressKey(cdp, "Enter", "Enter");
         await waitForCanvasBoot(cdp);
+        await assertZeroRestingWidgetDom(cdp);
         assertEqual(
           await cdp.evalJson<number>(`document.querySelectorAll("iframe").length`),
           0,
@@ -139,8 +138,7 @@ export const TIER3_PAIRWISE_A: TestCase[] = [
       const cdp = await openBoardPage(ctx, boardId);
       try {
         const card = await createCardViaToolbar(cdp, "BoundCard");
-        const wBox = (await queryBoxes(cdp, '[data-widget-id="p04-w"]'))[0];
-        if (!wBox) throw new Error("Missing widget");
+        const wBox = await waitForInspectWidget(cdp, "p04-w");
         await pressKey(cdp, "a", "KeyA");
         await dragMouse(cdp, [
           { x: card.right, y: card.top + 30 },
@@ -181,7 +179,7 @@ export const TIER3_PAIRWISE_A: TestCase[] = [
             ],
             CDP_MOD.SHIFT,
           );
-          const moved = (await queryBoxes(cdp, "[data-card-id]")).at(-1);
+          const moved = (await queryInspectCards(cdp)).at(-1);
           assertOk(moved !== undefined && Math.abs(moved.top - c.top) < 4, `Shift-drag Y drifted for ${label}`);
         }
         await pressKey(cdp, "a", "KeyA", CDP_MOD.CTRL);
@@ -235,7 +233,9 @@ export const TIER3_PAIRWISE_A: TestCase[] = [
       await createShareLinkApi(ctx.ownerUrl, { board_id: boardId, role: "view" });
       const cdp = await openBoardPage(ctx, boardId, { guestQuery: true });
       try {
-        await waitForSelector(cdp, '[data-widget-id="p06-w"]');
+        const widget = await waitForInspectWidget(cdp, "p06-w");
+        assertEqual(widget.active, false, "Guest view renders at-rest widget");
+        await assertZeroRestingWidgetDom(cdp);
         assertEqual((await httpJson(`${ctx.guestUrl}/api/boards`)).status, 404, "Guest port blocked");
         assertEqual(
           await cdp.evalJson<number>(`document.querySelectorAll("iframe").length`),

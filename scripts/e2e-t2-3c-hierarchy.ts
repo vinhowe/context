@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForSelector } from "./e2e-cdp.ts";
 import { CDP_MOD, clickAt, dragMouse, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
+import { queryInspectCards } from "./e2e-inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -27,7 +28,7 @@ export const TIER2_3C_HIERARCHY: TestCase[] = [
           { x: c1.left + c1.width * 0.5 - 160, y: c1.top + c1.height * 0.5 },
         ]);
         await createCardViaToolbar(cdp, "WrapB");
-        const boxes = await queryBoxes(cdp, "[data-card-id]");
+        const boxes = await queryInspectCards(cdp);
         if (!boxes[0]) throw new Error("Missing card");
         await selectBoxCenter(cdp, boxes[0]);
         const s0 = await readSelectionInfo(cdp);
@@ -77,7 +78,7 @@ export const TIER2_3C_HIERARCHY: TestCase[] = [
           { x: c1.left + c1.width * 0.5 - 180, y: c1.top + c1.height * 0.5 },
         ]);
         await createCardViaToolbar(cdp, "M2");
-        const boxes = await queryBoxes(cdp, "[data-card-id]");
+        const boxes = await queryInspectCards(cdp);
         if (!boxes[0] || !boxes[1]) throw new Error("Missing 2 cards");
         await selectBoxCenter(cdp, boxes[0]);
         await selectBoxCenter(cdp, boxes[1], CDP_MOD.SHIFT);
@@ -142,7 +143,7 @@ export const TIER2_3C_HIERARCHY: TestCase[] = [
           { x: c1.left + c1.width * 0.5 - 160, y: c1.top + c1.height * 0.5 },
         ]);
         await createCardViaToolbar(cdp, "Sibling");
-        const boxes = await queryBoxes(cdp, "[data-card-id]");
+        const boxes = await queryInspectCards(cdp);
         if (!boxes[0]) throw new Error("Missing card");
         await selectBoxCenter(cdp, boxes[0]);
         await pressKey(cdp, "Enter", "Enter");

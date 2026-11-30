@@ -91,8 +91,8 @@ final class BoardSessionController {
     isBoardSwitcherOpen = false
     if let current = bridge {
       current.isPaletteOpen = false
-      current.editingSectionId = nil
-      current.editingConnectorId = nil
+      current.setEditingSection(nil)
+      current.setEditingConnector(nil)
       if commitActiveEdit && current.editSession != nil {
         current.endEditing()
       }

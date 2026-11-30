@@ -15,7 +15,7 @@ export function peerAvatarColor(hue: number): string {
 
 /** Extract a single crisp uppercase initial for a peer avatar bubble, or null if none exists. */
 export function peerInitial(displayName: string): string | null {
-  const match = displayName.trim().match(/[\p{L}\p{N}]/u);
+  const match = /[\p{L}\p{N}]/u.exec(displayName.trim());
   return match ? match[0].toUpperCase() : null;
 }
 

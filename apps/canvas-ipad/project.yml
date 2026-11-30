@@ -21,6 +21,8 @@ targets:
       - path: Sources
       - path: ../../assets/fonts
         buildPhase: resources
+      - path: ../../assets/fallback-fonts/NotoEmoji-VariableFont_wght.ttf
+        buildPhase: resources
       - path: ../../copy/catalog.toml
         buildPhase: resources
     info:
@@ -30,6 +32,7 @@ targets:
     settings:
       base:
         BUILD_COMMIT: ""
+        PRODUCT_MODULE_NAME: CanvasIPad
         TARGETED_DEVICE_FAMILY: "2"
         SWIFT_VERSION: "6.0"
         DEVELOPMENT_TEAM: YOUR_TEAM_ID
@@ -63,13 +66,66 @@ targets:
           PRODUCT_BUNDLE_IDENTIFIER: dev.vin.canvas
           PRODUCT_NAME: "Canvas"
 
+  CanvasIPadTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests/CanvasIPadTests
+    dependencies:
+      - target: CanvasIPad
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "2"
+        SWIFT_VERSION: "6.0"
+        DEVELOPMENT_TEAM: YOUR_TEAM_ID
+        CODE_SIGN_STYLE: Automatic
+        HEADER_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(PROJECT_DIR)/../../crates/canvas-ffi/include"
+        GENERATE_INFOPLIST_FILE: YES
+        BUNDLE_LOADER: "$(TEST_HOST)"
+      configs:
+        Debug-Dev:
+          TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Canvas Dev.app/Canvas Dev"
+        Release-Dev:
+          TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Canvas Dev.app/Canvas Dev"
+        Debug-Prod:
+          TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Canvas.app/Canvas"
+        Release-Prod:
+          TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Canvas.app/Canvas"
+
+  CanvasIPadUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Tests/CanvasIPadUITests
+    dependencies:
+      - target: CanvasIPad
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "2"
+        SWIFT_VERSION: "6.0"
+        DEVELOPMENT_TEAM: YOUR_TEAM_ID
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: CanvasIPad
+
 schemes:
   Canvas-Dev:
     build:
       targets:
         CanvasIPad: all
+        CanvasIPadTests: [test]
+        CanvasIPadUITests: [test]
     run:
       config: Debug-Dev
+    test:
+      config: Debug-Dev
+      commandLineArguments:
+        "-shot-offline": true
+      targets:
+        - name: CanvasIPadTests
+        - name: CanvasIPadUITests
   Canvas-Prod:
     build:
       targets:

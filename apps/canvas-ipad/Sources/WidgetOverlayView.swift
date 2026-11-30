@@ -6,34 +6,6 @@ private let widgetCsp =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none';"
 private let maxSnapshotBytes = 512 * 1024
 
-@MainActor
-private final class WidgetSnapshotImageCache {
-  static let shared = WidgetSnapshotImageCache()
-  private var images: [String: UIImage] = [:]
-
-  func image(for dataUrl: String?) -> UIImage? {
-    guard let url = dataUrl, url.utf8.count <= maxSnapshotBytes, let comma = url.firstIndex(of: ",") else {
-      return nil
-    }
-    let header = url[..<comma].lowercased()
-    guard header == "data:image/png;base64" || header == "data:image/jpeg;base64" || header == "data:image/webp;base64" else {
-      return nil
-    }
-    if let cached = images[url] {
-      return cached
-    }
-    let b64 = String(url[url.index(after: comma)...])
-    guard let data = Data(base64Encoded: b64), let img = UIImage(data: data) else {
-      return nil
-    }
-    if images.count >= 64 {
-      images.removeAll(keepingCapacity: true)
-    }
-    images[url] = img
-    return img
-  }
-}
-
 private func hexNibble(_ byte: UInt8) -> UInt8? {
   switch byte {
   case 0x30...0x39: return byte - 0x30
@@ -231,74 +203,24 @@ private extension String {
   }
 }
 
-private func summarizeWidgetState(_ stateJson: String) -> String {
-  guard let data = stateJson.data(using: .utf8),
-        let obj = try? JSONSerialization.jsonObject(with: data)
-  else {
-    return ""
-  }
-  if let str = obj as? String {
-    return String(str.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
-  }
-  guard let dict = obj as? [String: Any], !dict.isEmpty else { return "" }
-  var parts: [String] = []
-  for key in dict.keys.sorted().prefix(3) {
-    let val = dict[key]
-    if let s = val as? String {
-      parts.append("\(key)=\(s)")
-    } else if let n = val as? NSNumber {
-      parts.append("\(key)=\(n)")
-    } else {
-      parts.append(key)
-    }
-  }
-  return String(parts.joined(separator: ", ").prefix(80))
-}
-
-/// Renders at-rest widget previews/snapshots/§7.3 fallbacks and mounts the single pooled `WKWebView` when active.
+/// Mounts only the single active pooled `WKWebView` when interacting with a widget; resting snapshots render on Metal.
 struct WidgetOverlayView: View {
   let bridge: CanvasEngineBridge
 
   var body: some View {
     ZStack(alignment: .topLeading) {
-      ForEach(bridge.renderedWidgets) { widget in
-        let isActive = bridge.activeWidget?.node_id == widget.node_id && widget.is_interacting
+      if let widget = bridge.activeWidget, widget.is_interacting {
         let z = max(widget.zoom, 0.01)
         let cornerR = 12.0 * z
-
-        Group {
-          if isActive {
-            activeWidgetFrame(widget: widget, cornerRadius: cornerR)
-          } else if let error = widget.error_message, !error.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            fallbackCard(widget: widget, error: error, cornerRadius: cornerR)
-              .allowsHitTesting(false)
-              .accessibilityHidden(true)
-          } else if let snapImg = WidgetSnapshotImageCache.shared.image(for: widget.snapshot_data_url) {
-            Image(uiImage: snapImg)
-              .resizable()
-              .aspectRatio(contentMode: .fit)
-              .frame(width: widget.screen_width, height: widget.screen_height)
-              .background(Color(uiColor: .secondarySystemBackground))
-              .clipShape(RoundedRectangle(cornerRadius: cornerR, style: .continuous))
-              .overlay(
-                RoundedRectangle(cornerRadius: cornerR, style: .continuous)
-                  .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
-              )
-              .allowsHitTesting(false)
-              .accessibilityHidden(true)
-          } else {
-            declarativePreviewCard(widget: widget, cornerRadius: cornerR)
-              .allowsHitTesting(false)
-              .accessibilityHidden(true)
-          }
-        }
-        .frame(width: widget.screen_width, height: widget.screen_height, alignment: .topLeading)
-        .rotationEffect(.radians(widget.rotation_rad), anchor: .center)
-        .offset(x: widget.screen_x, y: widget.screen_y)
+        activeWidgetFrame(widget: widget, cornerRadius: cornerR)
+          .frame(width: widget.screen_width, height: widget.screen_height, alignment: .topLeading)
+          .rotationEffect(.radians(widget.rotation_rad), anchor: .center)
+          .offset(x: widget.screen_x, y: widget.screen_y)
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .ignoresSafeArea()
+    .allowsHitTesting(bridge.activeWidget?.is_interacting == true)
   }
 
   private func activeWidgetFrame(widget: CanvasRenderedWidget, cornerRadius: Double) -> some View {
@@ -328,82 +250,9 @@ struct WidgetOverlayView: View {
         .background(.ultraThinMaterial, in: Capsule())
         .overlay(Capsule().strokeBorder(Color.primary.opacity(0.18), lineWidth: 1))
       }
-      .buttonStyle(.plain)
+      .buttonStyle(NativeTapButtonStyle())
       .padding(8)
     }
-  }
-
-  private func fallbackCard(widget: CanvasRenderedWidget, error: String, cornerRadius: Double) -> some View {
-    VStack(alignment: .leading, spacing: 8) {
-      HStack(spacing: 6) {
-        Image(systemName: "exclamationmark.triangle")
-          .font(.subheadline.weight(.semibold))
-          .foregroundStyle(.red)
-        Text(widget.title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty ?? widget.bundle_id)
-          .font(.subheadline.weight(.semibold))
-          .foregroundStyle(Color.primary)
-          .lineLimit(1)
-      }
-      Text(error)
-        .font(.footnote)
-        .foregroundStyle(.secondary)
-        .lineLimit(3)
-      Spacer(minLength: 0)
-      CopyText(id: "widget.fallback_title", fallback: "Widget unavailable", textStyle: .caption)
-        .foregroundStyle(.secondary)
-    }
-    .padding(12)
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .background(
-      RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        .fill(Color(uiColor: .secondarySystemBackground))
-    )
-    .overlay(
-      RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        .strokeBorder(Color.red.opacity(0.45), lineWidth: 1)
-    )
-  }
-
-  private func declarativePreviewCard(widget: CanvasRenderedWidget, cornerRadius: Double) -> some View {
-    let previewText = widget.summary?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-      ?? summarizeWidgetState(widget.state_json).nilIfEmpty
-    return VStack(alignment: .leading, spacing: 8) {
-      HStack(spacing: 6) {
-        Image(systemName: "square.grid.2x2")
-          .font(.subheadline)
-          .foregroundStyle(.secondary)
-        Text(widget.title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty ?? widget.bundle_id)
-          .font(.subheadline.weight(.medium))
-          .foregroundStyle(Color.primary)
-          .lineLimit(1)
-        Spacer(minLength: 4)
-        CopyText(id: "widget.preview_badge", fallback: "Widget", textStyle: .caption2)
-          .foregroundStyle(.secondary)
-          .padding(.horizontal, 6)
-          .padding(.vertical, 2)
-          .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-      }
-      Spacer(minLength: 0)
-      if let previewText {
-        Text(previewText)
-          .font(.footnote.monospaced())
-          .foregroundStyle(.secondary)
-          .lineLimit(3)
-      } else {
-        CopyText(id: "widget.empty_state", fallback: "Double-tap to interact", textStyle: .footnote)
-          .foregroundStyle(.secondary)
-      }
-    }
-    .padding(12)
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .background(
-      RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        .fill(Color(uiColor: .secondarySystemBackground))
-    )
-    .overlay(
-      RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
-    )
   }
 }
 

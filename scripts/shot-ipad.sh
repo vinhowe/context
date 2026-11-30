@@ -8,11 +8,12 @@
 #   scripts/shot-ipad.sh [options] --batch <scene>:<out.png> [--batch <scene>:<out.png> ...]
 #
 # Options:
-#   --scene <name>        default | empty | peers | selection | palette | review (default: default)
+#   --scene <name>        default | empty | peers | selection | palette | review | editing | slug-math | media-lock | media-pdf (default: default)
 #   --batch <s:out.png>   capture multiple scenes in a single simulator boot (repeatable)
 #   --query <text>        prefill Command Palette search query (used with --scene palette)
 #   --appearance <mode>   light | dark (default: light)
 #   --dock <edge>         bottom | top | left | right (overrides canvas.toolbarDockEdge)
+#   --wait <secs>         post-launch settle sleep in seconds (default: $SHOT_SETTLE_SECS or 4.0)
 #   --skip-build          reuse existing Debug-Dev Simulator build on photon
 #   --device <udid>       explicit iPad simulator UDID on photon
 #   -h, --help            show this help message
@@ -27,13 +28,14 @@ SCENE="default"
 QUERY=""
 APPEARANCE="light"
 DOCK=""
+SETTLE_SECS="${SHOT_SETTLE_SECS:-4.0}"
 SKIP_BUILD=0
 DEVICE_UDID=""
 OUT_PATH=""
 BATCH_SPECS=()
 
 usage() {
-  sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 while [[ $# -gt 0 ]]; do
@@ -61,6 +63,11 @@ while [[ $# -gt 0 ]]; do
     --dock)
       [[ $# -ge 2 ]] || { echo "[shot-ipad] Missing value for --dock" >&2; exit 2; }
       DOCK="$2"
+      shift 2
+      ;;
+    --wait)
+      [[ $# -ge 2 ]] || { echo "[shot-ipad] Missing value for --wait" >&2; exit 2; }
+      SETTLE_SECS="$2"
       shift 2
       ;;
     --skip-build)
@@ -114,9 +121,9 @@ for spec in "${BATCH_SPECS[@]}"; do
     exit 2
   fi
   case "$s" in
-    default|empty|peers|selection|palette|review) ;;
+    default|empty|peers|selection|palette|review|editing|slug-math|media-lock|media-pdf) ;;
     *)
-      echo "[shot-ipad] Invalid scene '$s' (expected: default|empty|peers|selection|palette|review)" >&2
+      echo "[shot-ipad] Invalid scene '$s' (expected: default|empty|peers|selection|palette|review|editing|slug-math|media-lock|media-pdf)" >&2
       exit 2
       ;;
   esac
@@ -142,6 +149,23 @@ if [[ -n "$DOCK" ]]; then
   esac
 fi
 
+if ! awk -v s="$SETTLE_SECS" 'BEGIN { if (s ~ /^([0-9]+(\.[0-9]+)?|\.[0-9]+)$/ && (s + 0) > 0) exit 0; exit 1 }'; then
+  echo "[shot-ipad] Invalid --wait / SHOT_SETTLE_SECS '$SETTLE_SECS' (expected positive number)" >&2
+  exit 2
+fi
+
+# Serialize all photon iPad operations across concurrent agents/worktrees.
+# shellcheck source=scripts/lib/photon-ipad-lock.sh
+source "${REPO_ROOT}/scripts/lib/photon-ipad-lock.sh"
+REMOTE_DIR_TMP="/tmp/canvas-ipad-shots-$$-$(date +%s)"
+
+cleanup_local() {
+  ssh -o BatchMode=yes photon "rm -rf '${REMOTE_DIR_TMP}'" 2>/dev/null || true
+  photon_ipad_release_lock
+}
+trap cleanup_local EXIT INT TERM HUP
+photon_ipad_acquire_lock "shot-ipad:${SCENES[*]}"
+
 if [[ "$SKIP_BUILD" -eq 0 ]]; then
   echo "[shot-ipad] Building Canvas-Dev for iPad Simulator..."
   bash "${REPO_ROOT}/scripts/build-ipad.sh" sim
@@ -150,19 +174,13 @@ fi
 for p in "${OUT_PATHS[@]}"; do
   mkdir -p "$(dirname "$p")"
 done
-REMOTE_DIR_TMP="/tmp/canvas-ipad-shots-$$-$(date +%s)"
-
-cleanup_local() {
-  ssh -o BatchMode=yes photon "rm -rf '${REMOTE_DIR_TMP}'" 2>/dev/null || true
-}
-trap cleanup_local EXIT
 
 SCENES_CSV="$(IFS=,; echo "${SCENES[*]}")"
-echo "[shot-ipad] Capturing ${#SCENES[@]} headless iPad screenshot(s) (scenes=${SCENES_CSV}, appearance=${APPEARANCE}${DOCK:+, dock=${DOCK}}${QUERY:+, query=${QUERY}})..."
+echo "[shot-ipad] Capturing ${#SCENES[@]} headless iPad screenshot(s) (scenes=${SCENES_CSV}, appearance=${APPEARANCE}${DOCK:+, dock=${DOCK}}${QUERY:+, query=${QUERY}}, wait=${SETTLE_SECS}s)..."
 
 q() { printf '%q' "$1"; }
 
-ssh -o BatchMode=yes photon "bash -s -- $(q "$REMOTE_DIR") $(q "$BUNDLE_ID") $(q "$PREFERRED_UDID") $(q "$DEVICE_UDID") $(q "$SCENES_CSV") $(q "$QUERY") $(q "$APPEARANCE") $(q "$DOCK") $(q "$REMOTE_DIR_TMP")" <<'REMOTE_EOF'
+ssh -o BatchMode=yes photon "bash -s -- $(q "$REMOTE_DIR") $(q "$BUNDLE_ID") $(q "$PREFERRED_UDID") $(q "$DEVICE_UDID") $(q "$SCENES_CSV") $(q "$QUERY") $(q "$APPEARANCE") $(q "$DOCK") $(q "$REMOTE_DIR_TMP") $(q "$SETTLE_SECS")" <<'REMOTE_EOF'
 set -euo pipefail
 
 REMOTE_DIR="$1"
@@ -174,6 +192,7 @@ QUERY="$6"
 APPEARANCE="$7"
 DOCK="$8"
 REMOTE_DIR_TMP="$9"
+SETTLE_SECS="${10}"
 
 APP_PATH="$HOME/${REMOTE_DIR}/apps/canvas-ipad/Build/DerivedData/Build/Products/Debug-Dev-iphonesimulator/Canvas Dev.app"
 UDID=""
@@ -251,6 +270,8 @@ DEVICE_NAME="${DEVICE_INFO#*$'\t'}"
 
 echo "[shot-ipad] Booting headless simulator (audio/media daemons disabled): ${DEVICE_NAME} (${UDID})..."
 if [[ "$DEVICE_STATE" != "Booted" ]]; then
+  # Enforce <= 1 booted simulator on photon before booting our target.
+  xcrun simctl shutdown all 2>/dev/null || true
   # Disable CoreAudio/telephony/media LaunchDaemons so headless Simulator boots never disrupt
   # Mac system audio or AirPods on photon.
   xcrun simctl boot "$UDID" \
@@ -278,7 +299,7 @@ for i in "${!SCENE_LIST[@]}"; do
   fi
   xcrun simctl launch "$UDID" "$BUNDLE_ID" "${LAUNCH_ARGS[@]}" >/dev/null
   # Allow Metal, SwiftUI overlays, and bundled fonts to settle on the first rendered frames.
-  sleep 1.6
+  sleep "$SETTLE_SECS"
   xcrun simctl io "$UDID" screenshot --type=png "${REMOTE_DIR_TMP}/shot-${i}.png" >/dev/null
   echo "[shot-ipad] Captured scene=${S}"
 done

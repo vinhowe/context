@@ -143,6 +143,7 @@ struct CanvasSelectionOverlay: Codable, Equatable, Sendable {
   let active_ink_style: CanvasInkStyle?
   let active_section_style: CanvasSectionStyle?
   let active_connector_style: CanvasConnectorStyle?
+  let active_media_lock: Bool?
   let can_group: Bool
   let can_ungroup: Bool
   let context_actions: [CanvasContextAction]
@@ -166,164 +167,10 @@ struct CanvasSelectionOverlay: Codable, Equatable, Sendable {
     active_ink_style: nil,
     active_section_style: nil,
     active_connector_style: nil,
+    active_media_lock: nil,
     can_group: false,
     can_ungroup: false,
     context_actions: [],
     hover_cursor: "default"
   )
-}
-
-/// Renders Rust-projected selection outlines, 4 corner resize handles, rotate knob, marquee, and smart snap guides.
-struct SelectionOverlayView: View {
-  let overlay: CanvasSelectionOverlay
-  let isEditing: Bool
-
-  var body: some View {
-    CanvasViewportOverlay {
-      if !isEditing, let hb = overlay.hover_box {
-        RoundedRectangle(cornerRadius: 2, style: .continuous)
-          .strokeBorder(Color.primary.opacity(0.32), lineWidth: 1)
-          .frame(width: max(0, hb.width), height: max(0, hb.height))
-          .rotationEffect(.radians(hb.rotation_rad), anchor: .center)
-          .offset(x: hb.x, y: hb.y)
-      }
-
-      if !isEditing, let sb = overlay.selection_box {
-        Rectangle()
-          .strokeBorder(Color.primary.opacity(0.85), lineWidth: 1.5)
-          .frame(width: max(0, sb.width), height: max(0, sb.height))
-          .rotationEffect(.radians(sb.rotation_rad), anchor: .center)
-          .offset(x: sb.x, y: sb.y)
-
-        ForEach(overlay.handles) { h in
-          RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-            .fill(CanvasSurfaceColors.cardSurface)
-            .overlay(
-              RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                .strokeBorder(Color.primary, lineWidth: 1.5)
-            )
-            .frame(width: 11, height: 11)
-            .rotationEffect(.radians(sb.rotation_rad))
-            .position(x: h.x, y: h.y)
-        }
-
-        if let rot = overlay.rotate_handle {
-          ZStack {
-            Circle()
-              .fill(CanvasSurfaceColors.cardSurface)
-              .overlay(Circle().strokeBorder(Color.primary.opacity(0.24), lineWidth: 1))
-              .shadow(color: .black.opacity(0.14), radius: 4, y: 1.5)
-            Image(systemName: "arrow.clockwise")
-              .font(.system(size: 13, weight: .semibold))
-              .foregroundStyle(Color.primary)
-          }
-          .frame(width: 30, height: 30)
-          .position(x: rot.x, y: rot.y)
-        }
-      }
-
-      if let mq = overlay.marquee {
-        Rectangle()
-          .fill(Color.primary.opacity(0.08))
-          .overlay(Rectangle().strokeBorder(Color.primary.opacity(0.6), lineWidth: 1))
-          .frame(width: max(0, mq.width), height: max(0, mq.height))
-          .offset(x: mq.x, y: mq.y)
-      }
-
-      if let ct = overlay.creating_text {
-        Rectangle()
-          .fill(Color.primary.opacity(0.04))
-          .overlay(
-            Rectangle()
-              .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-              .foregroundStyle(Color.primary.opacity(0.55))
-          )
-          .frame(width: max(0, ct.width), height: max(0, ct.height))
-          .offset(x: ct.x, y: ct.y)
-      }
-
-      if let cc = overlay.creating_card {
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
-          .fill(CanvasSurfaceColors.cardSurface.opacity(0.65))
-          .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-              .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 3]))
-              .foregroundStyle(Color.primary.opacity(0.6))
-          )
-          .frame(width: max(0, cc.width), height: max(0, cc.height))
-          .offset(x: cc.x, y: cc.y)
-      }
-
-      if let cs = overlay.creating_section {
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
-          .fill(Color.primary.opacity(0.06))
-          .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-              .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 3]))
-              .foregroundStyle(Color.primary.opacity(0.6))
-          )
-          .frame(width: max(0, cs.width), height: max(0, cs.height))
-          .offset(x: cs.x, y: cs.y)
-      }
-
-      if overlay.lasso_polygon.count >= 2 {
-        Path { p in
-          if let first = overlay.lasso_polygon.first {
-            p.move(to: CGPoint(x: first.x, y: first.y))
-            for pt in overlay.lasso_polygon.dropFirst() {
-              p.addLine(to: CGPoint(x: pt.x, y: pt.y))
-            }
-            p.closeSubpath()
-          }
-        }
-        .fill(Color.primary.opacity(0.06))
-        .overlay(
-          Path { p in
-            if let first = overlay.lasso_polygon.first {
-              p.move(to: CGPoint(x: first.x, y: first.y))
-              for pt in overlay.lasso_polygon.dropFirst() {
-                p.addLine(to: CGPoint(x: pt.x, y: pt.y))
-              }
-              p.closeSubpath()
-            }
-          }
-          .stroke(Color.primary.opacity(0.75), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-        )
-      }
-
-      if !isEditing, let ch = overlay.connector_handles {
-        connectorHandleView(point: ch.start, bound: ch.start_bound)
-        connectorHandleView(point: ch.end, bound: ch.end_bound)
-      }
-
-      if let sp = overlay.connector_snap_point {
-        Circle()
-          .fill(Color.blue.opacity(0.25))
-          .overlay(Circle().strokeBorder(Color.blue, lineWidth: 2))
-          .frame(width: 14, height: 14)
-          .position(x: sp.x, y: sp.y)
-      }
-
-      if !overlay.snap_guides.isEmpty {
-        Canvas { ctx, _ in
-          for g in overlay.snap_guides {
-            var p = Path()
-            p.move(to: CGPoint(x: g.x1, y: g.y1))
-            p.addLine(to: CGPoint(x: g.x2, y: g.y2))
-            let color = g.is_gap ? Color.red.opacity(0.85) : Color.blue.opacity(0.85)
-            let style = g.is_gap ? StrokeStyle(lineWidth: 1, dash: [4, 3]) : StrokeStyle(lineWidth: 1)
-            ctx.stroke(p, with: .color(color), style: style)
-          }
-        }
-      }
-    }
-  }
-
-  private func connectorHandleView(point: CanvasScreenPoint, bound: Bool) -> some View {
-    Circle()
-      .fill(bound ? Color.primary : Color(uiColor: .systemBackground))
-      .overlay(Circle().strokeBorder(Color.primary, lineWidth: 1.5))
-      .frame(width: 13, height: 13)
-      .position(x: point.x, y: point.y)
-  }
 }

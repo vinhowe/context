@@ -16,8 +16,14 @@ if [[ "$MODE" != "sim" && "$MODE" != "device" ]]; then
   exit 1
 fi
 
-echo "[build-ipad] Syncing crates + assets/fonts + apps/canvas-ipad to photon:~/${REMOTE_DIR}..."
-ssh -o BatchMode=yes photon "mkdir -p ~/${REMOTE_DIR}/apps/canvas-server ~/${REMOTE_DIR}/apps/canvas-ipad ~/${REMOTE_DIR}/crates ~/${REMOTE_DIR}/copy ~/${REMOTE_DIR}/assets/fonts"
+# Serialize all photon iPad operations across concurrent agents/worktrees.
+# shellcheck source=scripts/lib/photon-ipad-lock.sh
+source "${REPO_ROOT}/scripts/lib/photon-ipad-lock.sh"
+trap 'photon_ipad_release_lock' EXIT INT TERM HUP
+photon_ipad_acquire_lock "build-ipad:${MODE}"
+
+echo "[build-ipad] Syncing crates + assets/fonts + vector NotoEmoji + apps/canvas-ipad to photon:~/${REMOTE_DIR}..."
+ssh -o BatchMode=yes photon "mkdir -p ~/${REMOTE_DIR}/apps/canvas-server ~/${REMOTE_DIR}/apps/canvas-ipad ~/${REMOTE_DIR}/crates ~/${REMOTE_DIR}/copy ~/${REMOTE_DIR}/assets/fonts ~/${REMOTE_DIR}/assets/fallback-fonts"
 
 rsync -az \
   "${REPO_ROOT}/copy/catalog.toml" \
@@ -26,6 +32,12 @@ rsync -az \
 rsync -az --delete \
   "${REPO_ROOT}/assets/fonts/" \
   "photon:${REMOTE_DIR}/assets/fonts/"
+
+rsync -az --delete \
+  --include='NotoEmoji-VariableFont_wght.ttf' \
+  --exclude='*' \
+  "${REPO_ROOT}/assets/fallback-fonts/" \
+  "photon:${REMOTE_DIR}/assets/fallback-fonts/"
 
 rsync -az --delete \
   --exclude 'target/' \

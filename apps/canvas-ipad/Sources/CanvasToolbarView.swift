@@ -1,12 +1,120 @@
 import SwiftUI
+import UIKit
+
+/// UIKit `UIButton`-backed tap & press overlay so SwiftUI chrome buttons hit-test at full bounds
+/// and fire `.touchUpInside` directly through UIKit's `UIControl` target-action pipeline
+/// regardless of whether `_UIHostingView` attaches `UIKitResponderGestureRecognizer`.
+struct ConcentricTapControl: UIViewRepresentable {
+  let isEnabled: Bool
+  let onPressedChanged: @MainActor (Bool) -> Void
+  let onTap: @MainActor () -> Void
+
+  func makeCoordinator() -> Coordinator {
+    Coordinator(onPressedChanged: onPressedChanged, onTap: onTap)
+  }
+
+  func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIButton, context: Context) -> CGSize? {
+    proposal.replacingUnspecifiedDimensions()
+  }
+
+  func makeUIView(context: Context) -> UIButton {
+    let button = UIButton(type: .custom)
+    button.backgroundColor = .clear
+    button.isOpaque = false
+    button.isAccessibilityElement = false
+    button.accessibilityElementsHidden = true
+    button.isExclusiveTouch = false
+    button.isEnabled = isEnabled
+    button.isUserInteractionEnabled = isEnabled
+
+    let coordinator = context.coordinator
+    button.addTarget(
+      coordinator,
+      action: #selector(Coordinator.handleTouchDown),
+      for: [.touchDown, .touchDragEnter]
+    )
+    button.addTarget(
+      coordinator,
+      action: #selector(Coordinator.handleTouchCancel),
+      for: [.touchDragExit, .touchCancel, .touchUpOutside]
+    )
+    button.addTarget(
+      coordinator,
+      action: #selector(Coordinator.handleTouchUpInside),
+      for: .touchUpInside
+    )
+    return button
+  }
+
+  func updateUIView(_ uiView: UIButton, context: Context) {
+    context.coordinator.onPressedChanged = onPressedChanged
+    context.coordinator.onTap = onTap
+    if uiView.isEnabled != isEnabled {
+      uiView.isEnabled = isEnabled
+    }
+    if uiView.isUserInteractionEnabled != isEnabled {
+      uiView.isUserInteractionEnabled = isEnabled
+    }
+  }
+
+  @MainActor
+  final class Coordinator: NSObject {
+    var onPressedChanged: @MainActor (Bool) -> Void
+    var onTap: @MainActor () -> Void
+
+    init(
+      onPressedChanged: @escaping @MainActor (Bool) -> Void,
+      onTap: @escaping @MainActor () -> Void
+    ) {
+      self.onPressedChanged = onPressedChanged
+      self.onTap = onTap
+    }
+
+    @objc func handleTouchDown() {
+      onPressedChanged(true)
+    }
+
+    @objc func handleTouchCancel() {
+      onPressedChanged(false)
+    }
+
+    @objc func handleTouchUpInside() {
+      onPressedChanged(false)
+      onTap()
+    }
+  }
+}
 
 /// Tactile press feedback + opaque hit region for iPad touch & Apple Pencil.
-struct ConcentricBarButtonStyle: ButtonStyle {
+struct ConcentricBarButtonStyle: PrimitiveButtonStyle {
   let active: Bool
   var horizontalPadding: CGFloat = 12
   var minWidth: CGFloat = 0
 
   func makeBody(configuration: Configuration) -> some View {
+    ConcentricBarButtonBody(
+      configuration: configuration,
+      active: active,
+      horizontalPadding: horizontalPadding,
+      minWidth: minWidth
+    )
+  }
+}
+
+private struct ConcentricBarButtonBody: View {
+  let configuration: PrimitiveButtonStyle.Configuration
+  let active: Bool
+  let horizontalPadding: CGFloat
+  let minWidth: CGFloat
+
+  @Environment(\.isEnabled) private var isEnabled
+  @State private var isPressed = false
+
+  private var showPressed: Bool {
+    isEnabled && isPressed
+  }
+
+  var body: some View {
     configuration.label
       .padding(.horizontal, horizontalPadding)
       .frame(minWidth: minWidth, minHeight: 36)
@@ -14,11 +122,58 @@ struct ConcentricBarButtonStyle: ButtonStyle {
       .background(
         active
           ? Color.primary
-          : (configuration.isPressed ? Color.primary.opacity(0.12) : Color.clear),
+          : (showPressed ? Color.primary.opacity(0.12) : Color.clear),
         in: RoundedRectangle(cornerRadius: 8, style: .continuous)
       )
+      .overlay {
+        ConcentricTapControl(
+          isEnabled: isEnabled,
+          onPressedChanged: { isPressed = $0 },
+          onTap: { configuration.trigger() }
+        )
+      }
       .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-      .opacity(configuration.isPressed && active ? 0.85 : 1.0)
+      .opacity(showPressed && active ? 0.85 : 1.0)
+      .onChange(of: isEnabled) { _, enabled in
+        if !enabled && isPressed {
+          isPressed = false
+        }
+      }
+  }
+}
+
+/// Lightweight `PrimitiveButtonStyle` backed by `ConcentricTapControl` for `.plain`-styled chrome controls.
+struct NativeTapButtonStyle: PrimitiveButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    NativeTapButtonBody(configuration: configuration)
+  }
+}
+
+private struct NativeTapButtonBody: View {
+  let configuration: PrimitiveButtonStyle.Configuration
+
+  @Environment(\.isEnabled) private var isEnabled
+  @State private var isPressed = false
+
+  private var showPressed: Bool {
+    isEnabled && isPressed
+  }
+
+  var body: some View {
+    configuration.label
+      .opacity(showPressed ? 0.65 : 1.0)
+      .overlay {
+        ConcentricTapControl(
+          isEnabled: isEnabled,
+          onPressedChanged: { isPressed = $0 },
+          onTap: { configuration.trigger() }
+        )
+      }
+      .onChange(of: isEnabled) { _, enabled in
+        if !enabled && isPressed {
+          isPressed = false
+        }
+      }
   }
 }
 
@@ -66,8 +221,8 @@ struct FloatingBar<Content: View>: View {
     .overlay(
       RoundedRectangle(cornerRadius: 12, style: .continuous)
         .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
+        .allowsHitTesting(false)
     )
-    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
   }
 }
@@ -140,6 +295,7 @@ struct CanvasTopBarView: View {
           )
         )
         .accessibilityLabel(review?.entry(id: "boards.switcher_button")?.template ?? "Boards")
+        .accessibilityIdentifier("topbar-boards")
         .canvasHoverTooltip(
           id: "topbar.boards",
           label: session.currentBoardTitle,
@@ -163,6 +319,7 @@ struct CanvasTopBarView: View {
           )
         )
         .accessibilityLabel("Command Palette")
+        .accessibilityIdentifier("topbar-palette")
         .canvasHoverTooltip(
           id: "topbar.palette",
           label: "Command Palette",
@@ -182,7 +339,8 @@ struct CanvasTopBarView: View {
               fallback: syncFallback,
               variant: syncVariant,
               textStyle: .subheadline,
-              opticalCapTrim: true
+              opticalCapTrim: true,
+              exposeAccessibilityIdentifier: false
             )
             .foregroundStyle(.secondary)
             .lineLimit(1)
@@ -191,6 +349,7 @@ struct CanvasTopBarView: View {
         .padding(.horizontal, isCompactSync ? 8 : 10)
         .frame(height: 36)
         .accessibilityLabel(resolvedSyncLabel)
+        .accessibilityIdentifier("topbar-sync-status")
       }
       .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
         onMeasureLeading?(width)
@@ -216,6 +375,7 @@ struct CanvasTopBarView: View {
         .opacity(bridge.canUndo ? 1.0 : 0.38)
         .keyboardShortcut("z", modifiers: .command)
         .accessibilityLabel("Undo")
+        .accessibilityIdentifier("topbar-undo")
         .canvasHoverTooltip(
           id: "topbar.undo",
           label: "Undo",
@@ -236,6 +396,7 @@ struct CanvasTopBarView: View {
         .opacity(bridge.canRedo ? 1.0 : 0.38)
         .keyboardShortcut("z", modifiers: [.command, .shift])
         .accessibilityLabel("Redo")
+        .accessibilityIdentifier("topbar-redo")
         .canvasHoverTooltip(
           id: "topbar.redo",
           label: "Redo",
@@ -256,16 +417,18 @@ struct CanvasTopBarView: View {
             params: ["percent": "\(bridge.zoomPercent)"],
             textStyle: .subheadline,
             monospacedDigits: true,
-            opticalCapTrim: true
+            opticalCapTrim: true,
+            exposeAccessibilityIdentifier: false
           )
           .foregroundStyle(.secondary)
           .frame(minWidth: 56, minHeight: 36)
           .padding(.horizontal, 6)
           .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(NativeTapButtonStyle())
         .keyboardShortcut("0", modifiers: .command)
         .accessibilityLabel("Zoom \(bridge.zoomPercent) percent, tap to reset")
+        .accessibilityIdentifier("topbar-zoom")
         .canvasHoverTooltip(
           id: "topbar.zoom",
           label: "Reset zoom",
@@ -306,14 +469,24 @@ private struct DockToolButton: View {
       tooltipCoordinator?.dismiss()
       action()
     } label: {
-      HStack(spacing: 6) {
+      if showCopyLabel {
+        HStack(spacing: 6) {
+          Image(systemName: systemImage)
+            .font(.body.weight(.medium))
+          CopyText(
+            id: copyId,
+            fallback: fallback,
+            textStyle: .subheadline,
+            opticalCapTrim: true,
+            exposeAccessibilityIdentifier: false
+          )
+          .lineLimit(1)
+          .fixedSize(horizontal: true, vertical: false)
+        }
+      } else {
         Image(systemName: systemImage)
           .font(.body.weight(.medium))
-        if showCopyLabel {
-          CopyText(id: copyId, fallback: fallback, textStyle: .subheadline, opticalCapTrim: true)
-        }
       }
-      .frame(minWidth: showCopyLabel ? 0 : 40, minHeight: 36)
     }
     .buttonStyle(
       ConcentricBarButtonStyle(
@@ -323,6 +496,8 @@ private struct DockToolButton: View {
       )
     )
     .accessibilityLabel(resolvedLabel)
+    .accessibilityAddTraits(active ? .isSelected : [])
+    .accessibilityRemoveTraits(active ? [] : .isSelected)
     .accessibilityIdentifier("copy:\(copyId)")
     .canvasHoverTooltip(
       id: copyId,
@@ -350,7 +525,7 @@ struct CanvasToolDockView: View {
   let dock: DockInteraction
 
   @GestureState private var isGestureActive = false
-  @State private var measuredHorizontalToolsWidth: CGFloat = 356
+  @State private var measuredHorizontalToolsWidth: CGFloat = 392
   @State private var measuredVerticalToolsHeight: CGFloat = 356
 
   private static let toolSpecs: [DockToolSpec] = [
@@ -392,10 +567,6 @@ struct CanvasToolDockView: View {
       .gesture(dockDragGesture(minimumDistance: 4))
 
       toolsContainer
-        .simultaneousGesture(
-          dockDragGesture(minimumDistance: 14),
-          isEnabled: !needsScroll || dock.isDragging
-        )
     }
     .onChange(of: isGestureActive) { _, active in
       if !active && dock.isDragging {
@@ -407,19 +578,16 @@ struct CanvasToolDockView: View {
   @ViewBuilder
   private var toolsContainer: some View {
     if needsScroll {
-      if isVertical {
-        ScrollView(.vertical, showsIndicators: false) {
-          toolsContent
-        }
-        .frame(height: maxToolsSpan)
-        .fixedSize(horizontal: true, vertical: false)
-      } else {
-        ScrollView(.horizontal, showsIndicators: false) {
-          toolsContent
-        }
-        .frame(width: maxToolsSpan)
-        .fixedSize(horizontal: false, vertical: true)
+      ScrollView(isVertical ? .vertical : .horizontal, showsIndicators: false) {
+        toolsContent
       }
+      .id(isVertical)
+      .scrollBounceBehavior(.basedOnSize)
+      .frame(
+        width: isVertical ? nil : maxToolsSpan,
+        height: isVertical ? maxToolsSpan : nil
+      )
+      .fixedSize(horizontal: isVertical, vertical: !isVertical)
     } else {
       toolsContent
     }
@@ -447,7 +615,6 @@ struct CanvasToolDockView: View {
         }
       }
     }
-    .fixedSize()
     .onGeometryChange(for: CGSize.self) { $0.size } action: { newSize in
       guard newSize.width > 10, newSize.height > 10 else { return }
       if isVertical {

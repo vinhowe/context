@@ -1,4 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
+import { queryInspectCards, waitForInspectConnectorLabel } from "./e2e-inspect.ts";
 import type { CdpLike } from "./verify-canvas-3b.ts";
 
 export interface Slice3CReport {
@@ -22,9 +23,7 @@ async function verifyAlignTop(cdp: CdpLike): Promise<number> {
   await waitForSelector(cdp, "[data-align-controls]");
   await cdp.evalJson(`document.querySelector('[data-selection-action="align_top"]')?.click()`);
   await delay(150);
-  const tops = await cdp.evalJson<number[]>(
-    `[...document.querySelectorAll("[data-card-id]")].map((el) => el.getBoundingClientRect().top)`,
-  );
+  const tops = (await queryInspectCards(cdp)).map((c) => c.top);
   if (tops.length < 2) throw new Error(`Expected >= 2 cards for align check, found ${tops.length}`);
   const delta = Math.max(...tops) - Math.min(...tops);
   if (delta > 4) throw new Error(`Expected align_top to align card tops within 4px, got delta=${delta}`);
@@ -32,23 +31,21 @@ async function verifyAlignTop(cdp: CdpLike): Promise<number> {
 }
 
 async function verifyClipboardPaste(cdp: CdpLike): Promise<number> {
-  const before = await cdp.evalJson<number>(`document.querySelectorAll("[data-card-id]").length`);
+  const before = (await queryInspectCards(cdp)).length;
   await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "c", code: "KeyC", modifiers: 2 });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "c", code: "KeyC", modifiers: 2 });
   await delay(100);
   await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "v", code: "KeyV", modifiers: 2 });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "v", code: "KeyV", modifiers: 2 });
   await delay(180);
-  const after = await cdp.evalJson<number>(`document.querySelectorAll("[data-card-id]").length`);
+  const after = (await queryInspectCards(cdp)).length;
   const delta = after - before;
   if (delta < 1) throw new Error(`Expected Ctrl+C/V to paste at least 1 card, before=${before} after=${after}`);
   return delta;
 }
 
 async function verifyConnectorLabel(cdp: CdpLike): Promise<string> {
-  const boxes = await cdp.evalJson<{ left: number; right: number; top: number; bottom: number }[]>(
-    `[...document.querySelectorAll("[data-card-id]")].map((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; })`,
-  );
+  const boxes = await queryInspectCards(cdp);
   const a = boxes[0];
   const b = boxes[1];
   if (!a || !b) throw new Error("Need 2 cards to create labeled connector");
@@ -76,7 +73,7 @@ async function verifyConnectorLabel(cdp: CdpLike): Promise<string> {
   await waitForSelector(cdp, "[data-connector-label-input]");
   await cdp.send("Input.insertText", { text: "RPC" });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter" });
-  await waitForSelector(cdp, '[data-connector-label="RPC"]');
+  await waitForInspectConnectorLabel(cdp, "RPC");
   return "RPC";
 }
 

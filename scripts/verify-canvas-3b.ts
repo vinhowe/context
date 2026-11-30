@@ -1,4 +1,14 @@
 import { setTimeout as delay } from "node:timers/promises";
+import {
+  inspectViewport,
+  queryInspectCards,
+  queryInspectSections,
+  sectionHeaderBox,
+  selectionCount,
+  waitForInspectConnectorHandle,
+  waitForInspectSection,
+  waitForInspectSelectionBox,
+} from "./e2e-inspect.ts";
 
 export interface CdpLike {
   send: (method: string, params?: Record<string, unknown>) => Promise<Record<string, unknown>>;
@@ -75,12 +85,11 @@ async function verifySection(cdp: CdpLike): Promise<string> {
     { x: 740, y: 280 },
     { x: 940, y: 460 },
   ]);
-  await waitFor(cdp, "[data-section-id]");
+  const sec = await waitForInspectSection(cdp);
   await waitFor(cdp, "[data-section-inspector]");
 
-  const hdr = await cdp.evalJson<{ x: number; y: number }>(
-    `(() => { const r = document.querySelector("[data-section-id]").getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height * 0.5 }; })()`,
-  );
+  const pill = sectionHeaderBox(sec);
+  const hdr = { x: pill.left + 20, y: pill.top + pill.height * 0.5 };
   await cdp.evalJson(
     `document.querySelector("canvas").dispatchEvent(new MouseEvent("dblclick", { bubbles: true, clientX: ${hdr.x}, clientY: ${hdr.y} }))`,
   );
@@ -89,17 +98,13 @@ async function verifySection(cdp: CdpLike): Promise<string> {
   await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter" });
   await delay(150);
 
-  const title = await cdp.evalJson<string>(
-    `document.querySelector("[data-section-id]")?.getAttribute("data-section-title") ?? ""`,
-  );
+  const title = (await queryInspectSections(cdp))[0]?.title ?? "";
   if (title !== "Architecture") throw new Error(`Expected renamed section "Architecture", got "${title}"`);
   return title;
 }
 
 async function verifyConnector(cdp: CdpLike): Promise<{ start: boolean; end: boolean }> {
-  const boxes = await cdp.evalJson<{ left: number; right: number; top: number; bottom: number }[]>(
-    `[...document.querySelectorAll("[data-card-id]")].map((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; })`,
-  );
+  const boxes = await queryInspectCards(cdp);
   const a = boxes[0];
   const b = boxes[1];
   if (!a || !b) throw new Error(`Need at least 2 cards for connector verification, found ${boxes.length}`);
@@ -111,31 +116,25 @@ async function verifyConnector(cdp: CdpLike): Promise<{ start: boolean; end: boo
   const startPt = { x: a.left, y: (a.top + a.bottom) * 0.5 };
   const endPt = { x: b.right, y: (b.top + b.bottom) * 0.5 };
   await mouseDrag(cdp, [startPt, { x: (startPt.x + endPt.x) * 0.5, y: (startPt.y + endPt.y) * 0.5 }, endPt]);
-  await waitFor(cdp, '[data-connector-handle="start"]');
+  await waitForInspectConnectorHandle(cdp, "start");
   await waitFor(cdp, "[data-connector-inspector]");
 
-  const start = await cdp.evalJson<boolean>(
-    `document.querySelector('[data-connector-handle="start"]')?.getAttribute("data-bound") === "true"`,
-  );
-  const end = await cdp.evalJson<boolean>(
-    `document.querySelector('[data-connector-handle="end"]')?.getAttribute("data-bound") === "true"`,
-  );
+  const handles = (await inspectViewport(cdp)).selection.connectorHandles;
+  const start = handles.find((h) => h.kind === "start")?.bound === true;
+  const end = handles.find((h) => h.kind === "end")?.bound === true;
   if (!start || !end) throw new Error(`Expected both connector ends bound, got start=${start} end=${end}`);
   return { start, end };
 }
 
 async function verifyLassoAndGroup(cdp: CdpLike): Promise<{ count: number; grouped: boolean }> {
-  const union = await cdp.evalJson<{ minX: number; minY: number; maxX: number; maxY: number }>(
-    `(() => {
-      const rs = [...document.querySelectorAll("[data-card-id]")].map((el) => el.getBoundingClientRect());
-      return {
-        minX: Math.min(...rs.map((r) => r.left)) - 18,
-        minY: Math.min(...rs.map((r) => r.top)) - 18,
-        maxX: Math.max(...rs.map((r) => r.right)) + 18,
-        maxY: Math.max(...rs.map((r) => r.bottom)) + 18,
-      };
-    })()`,
-  );
+  const rs = await queryInspectCards(cdp);
+  if (rs.length === 0) throw new Error("Need cards for lasso verification");
+  const union = {
+    minX: Math.min(...rs.map((r) => r.left)) - 18,
+    minY: Math.min(...rs.map((r) => r.top)) - 18,
+    maxX: Math.max(...rs.map((r) => r.right)) + 18,
+    maxY: Math.max(...rs.map((r) => r.bottom)) + 18,
+  };
   await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "l", code: "KeyL", text: "l" });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "l", code: "KeyL" });
   await delay(80);
@@ -146,10 +145,8 @@ async function verifyLassoAndGroup(cdp: CdpLike): Promise<{ count: number; group
     { x: union.minX, y: union.maxY },
     { x: union.minX, y: union.minY },
   ]);
-  await waitFor(cdp, "[data-selection-box]");
-  const count = await cdp.evalJson<number>(
-    `Number(document.querySelector("[data-selection-box]")?.getAttribute("data-selected-count") ?? "0")`,
-  );
+  const sel = await waitForInspectSelectionBox(cdp);
+  const count = selectionCount(sel);
   if (count < 2) throw new Error(`Expected lasso to select >= 2 nodes, got ${count}`);
 
   await waitFor(cdp, '[data-selection-action="group"]');

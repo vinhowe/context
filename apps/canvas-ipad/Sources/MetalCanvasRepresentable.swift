@@ -1,13 +1,14 @@
 import MetalKit
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// Custom demand-driven 120Hz `MTKView` forwarding unified pointer gestures straight into Rust,
 /// with 240Hz Apple Pencil coalescing/prediction, simultaneous 2-finger touch/trackpad pan/pinch,
 /// right-click `UIContextMenuInteraction`, and non-blocking touch long-press `UIEditMenuInteraction`.
 @MainActor
 final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInteractionDelegate,
-  UIContextMenuInteractionDelegate, UIEditMenuInteractionDelegate
+  UIContextMenuInteractionDelegate, UIEditMenuInteractionDelegate, UIDropInteractionDelegate
 {
   private static let contextMenuAnchorId = "canvas-context-anchor"
   private static let touchLongPressDelayNs: UInt64 = 550_000_000
@@ -24,6 +25,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
 
   let bridge: CanvasEngineBridge
   var renderer: MetalCanvasRenderer?
+  var onDropProviders: (([NSItemProvider], CGPoint) -> Void)?
 
   private var activePointerTouch: UITouch?
   private var trackedTouches: Set<UITouch> = []
@@ -57,6 +59,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   init(bridge: CanvasEngineBridge) {
     self.bridge = bridge
     super.init(frame: .zero, device: MTLCreateSystemDefaultDevice())
+    accessibilityIdentifier = "canvas-viewport"
     colorPixelFormat = .bgra8Unorm
     preferredFramesPerSecond = 120
     enableSetNeedsDisplay = false
@@ -110,6 +113,9 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     let editMenu = UIEditMenuInteraction(delegate: self)
     addInteraction(editMenu)
     editMenuInteraction = editMenu
+
+    let dropInteraction = UIDropInteraction(delegate: self)
+    addInteraction(dropInteraction)
   }
 
   @available(*, unavailable)
@@ -212,11 +218,47 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     }
   }
 
+  // MARK: - Drag & Drop (`UIDropInteractionDelegate`)
+
+  nonisolated func dropInteraction(
+    _ interaction: UIDropInteraction,
+    canHandle session: any UIDropSession
+  ) -> Bool {
+    nonisolated(unsafe) let dropSession = session
+    return MainActor.assumeIsolated {
+      dropSession.hasItemsConforming(toTypeIdentifiers: [
+        UTType.image.identifier,
+        UTType.pdf.identifier,
+      ])
+    }
+  }
+
+  nonisolated func dropInteraction(
+    _ interaction: UIDropInteraction,
+    sessionDidUpdate session: any UIDropSession
+  ) -> UIDropProposal {
+    MainActor.assumeIsolated {
+      UIDropProposal(operation: .copy)
+    }
+  }
+
+  nonisolated func dropInteraction(
+    _ interaction: UIDropInteraction,
+    performDrop session: any UIDropSession
+  ) {
+    nonisolated(unsafe) let dropSession = session
+    MainActor.assumeIsolated {
+      let providers = dropSession.items.map(\.itemProvider)
+      let loc = dropSession.location(in: self)
+      onDropProviders?(providers, loc)
+    }
+  }
+
   private func makeContextMenu(from actions: [CanvasContextAction]) -> UIMenu {
     let items = actions.map { action in
       UIAction(
         title: action.fallback_title,
-        image: UIImage(systemName: Self.symbolName(for: action.id)),
+        image: UIImage(systemName: Self.symbolName(for: action)),
         attributes: action.destructive ? .destructive : []
       ) { [weak self] _ in
         guard let self else { return }
@@ -283,7 +325,16 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     pendingEditMenuActions = actions
     pendingEditMenuPoint = origin
     touchEditMenuPresented = true
-    if !isFirstResponder && !bridge.isPaletteOpen && bridge.editSession == nil && window != nil {
+    let hasModal = window?.rootViewController?.presentedViewController != nil
+    if !isFirstResponder
+      && !hasModal
+      && !bridge.isPaletteOpen
+      && bridge.editSession == nil
+      && bridge.editingSectionId == nil
+      && bridge.editingConnectorId == nil
+      && bridge.activeWidget == nil
+      && window != nil
+    {
       becomeFirstResponder()
     }
     UIImpactFeedbackGenerator(style: .light, view: self).impactOccurred(at: origin)
@@ -380,12 +431,21 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     }
   }
 
+  private static func symbolName(for action: CanvasContextAction) -> String {
+    if action.id == "arrange.toggle_lock" {
+      return action.copy_id == "action.unlock_selection" ? "lock.open" : "lock"
+    }
+    return symbolName(for: action.id)
+  }
+
   private static func symbolName(for actionId: String) -> String {
     switch actionId {
     case "edit.delete_selection": return "trash"
     case "edit.duplicate_selection": return "plus.square.on.square"
     case "arrange.group": return "square.on.square.dashed"
     case "arrange.ungroup": return "rectangle.on.rectangle.slash"
+    case "arrange.toggle_lock": return "lock"
+    case "arrange.unlock_all_media": return "lock.open"
     case "connector.cycle_caps": return "arrow.left.and.right"
     case "connector.edit_label": return "tag"
     case "arrange.bring_forward", "edit.bring_forward": return "square.2.layers.3d.top.filled"
@@ -419,15 +479,19 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       lastTrackpadScrollTranslation = .zero
       cancelActivePointer()
     } else {
-      let hasModal = window?.rootViewController?.presentedViewController != nil
-      if !hasModal
-        && !bridge.isPaletteOpen
-        && bridge.editSession == nil
-        && bridge.editingSectionId == nil
-        && bridge.editingConnectorId == nil
-        && bridge.activeWidget == nil
-      {
-        becomeFirstResponder()
+      DispatchQueue.main.async { [weak self] in
+        guard let self, let window = self.window else { return }
+        let hasModal = window.rootViewController?.presentedViewController != nil
+        if !hasModal
+          && !self.bridge.isPaletteOpen
+          && self.bridge.editSession == nil
+          && self.bridge.editingSectionId == nil
+          && self.bridge.editingConnectorId == nil
+          && self.bridge.activeWidget == nil
+          && !self.isFirstResponder
+        {
+          self.becomeFirstResponder()
+        }
       }
     }
   }
@@ -737,9 +801,22 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
 
     // Clicking/tapping anywhere outside an active editor commits text cleanly (Figma semantics).
     if bridge.editSession != nil || bridge.editingSectionId != nil || bridge.editingConnectorId != nil {
+      let hadSection = bridge.editingSectionId != nil
+      let hadConnector = bridge.editingConnectorId != nil
       window?.endEditing(true)
       if bridge.editSession != nil {
         bridge.endEditing()
+      }
+      if hadSection || hadConnector {
+        DispatchQueue.main.async { [weak self] in
+          guard let self else { return }
+          if hadSection && self.bridge.editingSectionId != nil {
+            self.bridge.setEditingSection(nil)
+          }
+          if hadConnector && self.bridge.editingConnectorId != nil {
+            self.bridge.setEditingConnector(nil)
+          }
+        }
       }
       if bridge.toolMode == .text || bridge.toolMode == .card {
         bridge.setToolMode(.select)
@@ -885,7 +962,8 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     renderer.predictedInkFloats.removeAll(keepingCapacity: true)
     guard bridge.toolMode == .ink, active.type == .pencil || !seenApplePencil else { return }
     guard let predicted = event?.predictedTouches(for: active), !predicted.isEmpty else { return }
-    let frame = bridge.prepareFrame(viewportW: bounds.width, viewportH: bounds.height)
+    let isDark = traitCollection.userInterfaceStyle == .dark
+    let frame = bridge.prepareFrame(viewportW: bounds.width, viewportH: bounds.height, isDark: isDark)
     let zoom = max(Float(frame.zoom), 0.02)
     let r = max(frame.active_pen_width * 0.42, 0.8)
     var prev = active.location(in: self)
@@ -1107,6 +1185,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
 
     cachedA11yElements = tree.reading_order.map { node in
       let element = UIAccessibilityElement(accessibilityContainer: self)
+      element.accessibilityIdentifier = "semantic-\(node.role)-\(node.id)"
       element.accessibilityLabel = node.label
       element.accessibilityFrameInContainerSpace = CGRect(
         x: node.screen_rect.x,
@@ -1152,12 +1231,14 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
 struct MetalCanvasRepresentable: UIViewRepresentable {
   let bridge: CanvasEngineBridge
   let semanticTree: CanvasSemanticTree
+  var onDropProviders: (([NSItemProvider], CGPoint) -> Void)? = nil
 
   func makeUIView(context: Context) -> CanvasMTKView {
     let view = CanvasMTKView(bridge: bridge)
     let renderer = MetalCanvasRenderer(mtkView: view, bridge: bridge)
     view.renderer = renderer
     view.delegate = renderer
+    view.onDropProviders = onDropProviders
     bridge.onNeedsRedraw = { [weak renderer] in
       renderer?.markActive()
     }
@@ -1165,18 +1246,22 @@ struct MetalCanvasRepresentable: UIViewRepresentable {
   }
 
   func updateUIView(_ uiView: CanvasMTKView, context: Context) {
+    uiView.onDropProviders = onDropProviders
     uiView.updateSemanticAccessibility(tree: semanticTree)
-    let hasModal = uiView.window?.rootViewController?.presentedViewController != nil
-    if !hasModal
-      && !bridge.isPaletteOpen
-      && bridge.editSession == nil
-      && bridge.editingSectionId == nil
-      && bridge.editingConnectorId == nil
-      && bridge.activeWidget == nil
-      && uiView.window != nil
-      && !uiView.isFirstResponder
-    {
-      uiView.becomeFirstResponder()
+    DispatchQueue.main.async { [weak uiView, weak bridge] in
+      guard let uiView, let bridge else { return }
+      let hasModal = uiView.window?.rootViewController?.presentedViewController != nil
+      if !hasModal
+        && !bridge.isPaletteOpen
+        && bridge.editSession == nil
+        && bridge.editingSectionId == nil
+        && bridge.editingConnectorId == nil
+        && bridge.activeWidget == nil
+        && uiView.window != nil
+        && !uiView.isFirstResponder
+      {
+        uiView.becomeFirstResponder()
+      }
     }
   }
 

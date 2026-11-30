@@ -5,10 +5,12 @@ use crate::hierarchy::{
     group_selection, ungroup_selection,
 };
 use crate::select::{delete_selection, duplicate_selection, nudge_selection, reorder_selection};
-use crate::selection_style::{cycle_selection_connector_caps, selected_style_target_ids};
+use crate::selection_style::{
+    PropertyState, cycle_selection_connector_caps, selected_media_lock, selected_style_target_ids,
+};
 use crate::{CanvasEngine, ToolMode, ToolState};
 use canvas_math::Vec2;
-use canvas_schema::EraserMode;
+use canvas_schema::{Command, EraserMode, Node, NodeId, NodeKind};
 use serde::Serialize;
 
 /// Canonical, exhaustive enum of user-invocable canvas actions (single source of truth
@@ -60,6 +62,8 @@ pub enum ActionId {
     NudgeDownFast,
     BringForward,
     SendBackward,
+    ToggleLock,
+    UnlockAllMedia,
     EditSelectedCard,
     EnterSelection,
     EscapeContext,
@@ -648,6 +652,36 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         ui_key_mods: 1,
     },
     ActionMeta {
+        id: ActionId::ToggleLock,
+        key: "arrange.toggle_lock",
+        copy_id: "action.toggle_lock",
+        fallback_title: "Lock / Unlock",
+        category: "Arrange",
+        keywords: &[
+            "lock",
+            "unlock",
+            "pin",
+            "freeze",
+            "background",
+            "media",
+            "pdf",
+        ],
+        default_chord: Some("Mod+Shift+L"),
+        ui_key_input: Some("l"),
+        ui_key_mods: 3,
+    },
+    ActionMeta {
+        id: ActionId::UnlockAllMedia,
+        key: "arrange.unlock_all_media",
+        copy_id: "action.unlock_all_media",
+        fallback_title: "Unlock All Media",
+        category: "Arrange",
+        keywords: &["unlock", "all", "media", "pdf", "unpin"],
+        default_chord: None,
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
         id: ActionId::Undo,
         key: "edit.undo",
         copy_id: "action.undo",
@@ -784,6 +818,17 @@ fn is_single_selected_connector(engine: &CanvasEngine) -> bool {
         })
 }
 
+fn has_unlocked_selection(engine: &CanvasEngine) -> bool {
+    engine.selection.iter().any(|id| {
+        engine
+            .sync
+            .view_doc
+            .nodes
+            .get(id)
+            .is_some_and(|n| !n.is_locked())
+    })
+}
+
 /// Evaluate live toggle or mutually-exclusive mode state for Command Palette actions.
 #[must_use]
 pub fn action_check(engine: &CanvasEngine, id: ActionId) -> Option<ActionCheckState> {
@@ -802,6 +847,11 @@ pub fn action_check(engine: &CanvasEngine, id: ActionId) -> Option<ActionCheckSt
             kind: ActionCheckKind::Radio,
             checked: engine.prefs.eraser_mode == EraserMode::WholeStroke,
             mixed: false,
+        }),
+        ActionId::ToggleLock => selected_media_lock(engine).map(|state| ActionCheckState {
+            kind: ActionCheckKind::Checkbox,
+            checked: matches!(state, PropertyState::Same(true)),
+            mixed: state.is_mixed(),
         }),
         _ => None,
     }
@@ -871,15 +921,41 @@ fn selection_action_availability(engine: &CanvasEngine, id: ActionId) -> ActionA
         {
             ActionAvailability::Disabled("action.reason_requires_selection")
         }
+        _ => lock_and_selection_availability(engine, id),
+    }
+}
+
+fn lock_and_selection_availability(engine: &CanvasEngine, id: ActionId) -> ActionAvailability {
+    match id {
+        ActionId::ToggleLock if selected_media_lock(engine).is_none() => {
+            ActionAvailability::Disabled("action.reason_requires_media")
+        }
+        ActionId::UnlockAllMedia if !engine.sync.view_doc.nodes.values().any(Node::is_locked) => {
+            ActionAvailability::Hidden
+        }
         ActionId::DeleteSelection
         | ActionId::DuplicateSelection
         | ActionId::CopySelection
         | ActionId::CutSelection
         | ActionId::BringForward
         | ActionId::SendBackward
-        | ActionId::ClearSelection
-            if engine.selection.is_empty() =>
-        {
+        | ActionId::NudgeLeft
+        | ActionId::NudgeRight
+        | ActionId::NudgeUp
+        | ActionId::NudgeDown
+        | ActionId::NudgeLeftFast
+        | ActionId::NudgeRightFast
+        | ActionId::NudgeUpFast
+        | ActionId::NudgeDownFast => {
+            if engine.selection.is_empty() {
+                ActionAvailability::Disabled("action.reason_requires_selection")
+            } else if !has_unlocked_selection(engine) {
+                ActionAvailability::Disabled("action.reason_locked")
+            } else {
+                ActionAvailability::Enabled
+            }
+        }
+        ActionId::ClearSelection if engine.selection.is_empty() => {
             ActionAvailability::Disabled("action.reason_requires_selection")
         }
         _ => ActionAvailability::Enabled,
@@ -986,6 +1062,8 @@ fn apply_selection_action(engine: &mut CanvasEngine, id: ActionId) -> ActionEffe
         ActionId::NudgeDownFast => nudge_selection(engine, 0.0, 10.0),
         ActionId::BringForward => reorder_selection(engine, true),
         ActionId::SendBackward => reorder_selection(engine, false),
+        ActionId::ToggleLock => toggle_selection_lock(engine),
+        ActionId::UnlockAllMedia => unlock_all_media(engine),
         ActionId::EditSelectedCard | ActionId::EnterSelection => return enter_selection(engine),
         ActionId::EscapeContext => return escape_context(engine),
         ActionId::SelectNextSibling => return cycle_sibling(engine, false),
@@ -993,6 +1071,65 @@ fn apply_selection_action(engine: &mut CanvasEngine, id: ActionId) -> ActionEffe
         _ => return ActionEffect::Ignored,
     }
     ActionEffect::Handled
+}
+
+fn toggle_selection_lock(engine: &mut CanvasEngine) {
+    let Some(state) = selected_media_lock(engine) else {
+        return;
+    };
+    let next_locked = !matches!(state, PropertyState::Same(true));
+    let mut updated = Vec::new();
+    for id in selected_style_target_ids(engine) {
+        let Some(existing) = engine.sync.view_doc.nodes.get(&id) else {
+            continue;
+        };
+        if matches!(existing.kind, NodeKind::Media { .. }) {
+            let mut next = existing.clone();
+            if let NodeKind::Media { is_locked, .. } = &mut next.kind {
+                *is_locked = next_locked;
+            }
+            updated.push(next);
+        }
+    }
+    if !updated.is_empty() {
+        let _ = engine.dispatch(&Command::UpdateNodes {
+            nodes: updated,
+            agent_turn: None,
+        });
+    }
+}
+
+fn unlock_all_media(engine: &mut CanvasEngine) {
+    let mut updated = Vec::new();
+    let mut unlocked_ids: Vec<NodeId> = Vec::new();
+    for node in engine.sync.view_doc.nodes.values() {
+        if let NodeKind::Media {
+            is_locked: true, ..
+        } = &node.kind
+        {
+            let mut next = node.clone();
+            if let NodeKind::Media { is_locked, .. } = &mut next.kind {
+                *is_locked = false;
+            }
+            unlocked_ids.push(next.id.clone());
+            updated.push(next);
+        }
+    }
+    if updated.is_empty() {
+        return;
+    }
+    if engine
+        .dispatch(&Command::UpdateNodes {
+            nodes: updated,
+            agent_turn: None,
+        })
+        .is_ok()
+    {
+        engine.selection.clear();
+        for id in unlocked_ids {
+            engine.selection.insert(id);
+        }
+    }
 }
 
 fn adjust_active_tool_size(engine: &mut CanvasEngine, dir: f32) {
@@ -1018,8 +1155,19 @@ fn adjust_active_tool_size(engine: &mut CanvasEngine, dir: f32) {
 }
 
 fn zoom_center(engine: &mut CanvasEngine, viewport: Vec2, factor: f64) {
+    if !viewport.is_finite()
+        || viewport.x < 0.0
+        || viewport.y < 0.0
+        || viewport.x > crate::MAX_CAMERA_ORIGIN
+        || viewport.y > crate::MAX_CAMERA_ORIGIN
+    {
+        return;
+    }
     let anchor = Vec2::new(viewport.x * 0.5, viewport.y * 0.5);
-    engine.camera = engine.camera.zoom_around(anchor, factor);
+    let next = engine.camera.zoom_around(anchor, factor);
+    if crate::is_safe_camera(next) {
+        engine.camera = next;
+    }
 }
 
 /// Fuzzy-search & rank all non-hidden actions by query match, availability, and MRU recency.

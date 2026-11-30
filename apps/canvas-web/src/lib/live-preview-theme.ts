@@ -49,6 +49,7 @@ export function buildLivePreviewTheme(zoom: number, style: CardStyle): Extension
   const padY = (style.chrome === "loose" ? 0 : 14) * zoom;
   const padX = (style.chrome === "loose" ? 2 : 16) * zoom;
   const headFont = style.font === "serif" ? "var(--font-sans)" : cssFontForVoice(style.font);
+  const isFixed = style.sizing === "fixed";
   return EditorView.theme({
     "&": {
       backgroundColor: "transparent",
@@ -58,9 +59,13 @@ export function buildLivePreviewTheme(zoom: number, style: CardStyle): Extension
       fontSizeAdjust: String(TARGET_X_HEIGHT),
       lineHeight: "1.4",
       textAlign: style.align,
+      ...(isFixed ? { height: "100%", maxHeight: "100%" } : {}),
     },
     "&.cm-focused": { outline: "none" },
-    ".cm-scroller": { overflow: "visible", fontFamily: "inherit" },
+    ".cm-scroller": {
+      ...(isFixed ? { overflowX: "hidden", overflowY: "auto" } : { overflow: "visible" }),
+      fontFamily: "inherit",
+    },
     ".cm-content": {
       padding: `${padY}px ${padX}px`,
       caretColor: "var(--color-foreground)",

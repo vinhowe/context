@@ -311,6 +311,9 @@ fn resolve_transform(
         }
         next.bounds = u.bounds;
         next.rotation_rad = u.rotation_rad;
+        if !next.has_valid_geometry() {
+            return Err(Rejection::NonFiniteGeometry);
+        }
         ops.push(NodeOp::Upsert(next));
         inverse.push(NodeOp::Upsert(existing.clone()));
     }

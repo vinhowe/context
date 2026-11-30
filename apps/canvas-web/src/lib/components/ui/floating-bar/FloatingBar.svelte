@@ -1,13 +1,13 @@
 <script lang="ts">
-import type { Snippet } from "svelte";
-import type { HTMLAttributes } from "svelte/elements";
-import { cn } from "#lib/utils";
+  import type { Snippet } from "svelte";
+  import type { HTMLAttributes } from "svelte/elements";
+  import { cn } from "#lib/utils";
 
-type FloatingBarProps = HTMLAttributes<HTMLDivElement> & {
-  children?: Snippet;
-};
+  type FloatingBarProps = HTMLAttributes<HTMLDivElement> & {
+    children?: Snippet;
+  };
 
-const { class: className, children, ...rest }: FloatingBarProps = $props();
+  const { class: className, children, ...rest }: FloatingBarProps = $props();
 </script>
 
 <!-- Concentric container: uniform 4px inset (p-1) + R_outer = R_inner (6px) + 4px = 10px -->

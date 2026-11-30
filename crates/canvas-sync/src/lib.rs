@@ -35,6 +35,7 @@ pub enum InvariantViolation {
     NonFiniteConnectorGeometry(NodeId),
     InvalidInkGeometry(NodeId),
     InvalidCardStyle(NodeId),
+    InvalidMedia(NodeId),
     InvalidWidgetSnapshot(NodeId),
     DanglingParent {
         node: NodeId,
@@ -123,6 +124,9 @@ impl BoardDoc {
                 }
                 NodeKind::Connector { .. } if !node.has_valid_geometry() => {
                     return Err(InvariantViolation::NonFiniteConnectorGeometry(id.clone()));
+                }
+                NodeKind::Media { .. } if !node.has_valid_geometry() => {
+                    return Err(InvariantViolation::InvalidMedia(id.clone()));
                 }
                 NodeKind::Widget {
                     snapshot_data_url: Some(url),
@@ -439,5 +443,68 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn detects_invalid_media_and_sanitizes_invalid_media_upserts() {
+        use canvas_schema::{BlobHash, MediaSource};
+
+        let valid_hash = BlobHash("0123456789abcdef".repeat(4));
+        let make_media = |blob: BlobHash, mime: &str, width: f64| Node {
+            id: NodeId("m1".to_owned()),
+            parent: None,
+            bounds: Rect::new(10.0, 20.0, width, 120.0),
+            rotation_rad: 0.0,
+            z_order: "a0".to_owned(),
+            kind: NodeKind::Media {
+                source: MediaSource::Image {
+                    blob,
+                    mime: mime.to_owned(),
+                },
+                is_locked: false,
+            },
+            extra: BTreeMap::new(),
+        };
+
+        let mut doc = BoardDoc::new(BoardId("b-media".to_owned()));
+        doc.nodes.insert(
+            NodeId("m1".to_owned()),
+            make_media(BlobHash("sha256:bad".to_owned()), "image/png", 100.0),
+        );
+        assert!(matches!(
+            doc.check_invariants(),
+            Err(InvariantViolation::InvalidMedia(_))
+        ));
+
+        doc.nodes.insert(
+            NodeId("m1".to_owned()),
+            make_media(valid_hash.clone(), "", 100.0),
+        );
+        assert!(matches!(
+            doc.check_invariants(),
+            Err(InvariantViolation::InvalidMedia(_))
+        ));
+
+        doc.nodes.insert(
+            NodeId("m1".to_owned()),
+            make_media(valid_hash.clone(), "image/png", 0.0),
+        );
+        assert!(matches!(
+            doc.check_invariants(),
+            Err(InvariantViolation::InvalidMedia(_))
+        ));
+
+        let mut sanitized = BoardDoc::new(BoardId("b-media-2".to_owned()));
+        let _ = sanitized.apply_ops_sanitized(&[
+            NodeOp::Upsert(make_media(
+                BlobHash("not-hex".to_owned()),
+                "image/png",
+                80.0,
+            )),
+            NodeOp::Upsert(make_media(valid_hash, "image/png", 80.0)),
+        ]);
+        let stored = sanitized.nodes.get(&NodeId("m1".to_owned())).unwrap();
+        assert!(stored.has_valid_geometry());
+        assert!(sanitized.check_invariants().is_ok());
     }
 }

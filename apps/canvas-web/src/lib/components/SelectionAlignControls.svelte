@@ -14,6 +14,7 @@
 
   interface Props {
     selectedCount: number;
+    disabled?: boolean;
     onRunAction: (actionId: string) => void;
   }
 
@@ -27,6 +28,7 @@
   <Button
     data-selection-action="align_left"
     title="Align Left"
+    disabled={Boolean(p.disabled)}
     class={btnClass}
     onclick={() => p.onRunAction("arrange.align_left")}
   >
@@ -35,6 +37,7 @@
   <Button
     data-selection-action="align_center"
     title="Align Horizontal Centers"
+    disabled={Boolean(p.disabled)}
     class={btnClass}
     onclick={() => p.onRunAction("arrange.align_center")}
   >
@@ -43,6 +46,7 @@
   <Button
     data-selection-action="align_right"
     title="Align Right"
+    disabled={Boolean(p.disabled)}
     class={btnClass}
     onclick={() => p.onRunAction("arrange.align_right")}
   >
@@ -51,6 +55,7 @@
   <Button
     data-selection-action="align_top"
     title="Align Top"
+    disabled={Boolean(p.disabled)}
     class={btnClass}
     onclick={() => p.onRunAction("arrange.align_top")}
   >
@@ -59,6 +64,7 @@
   <Button
     data-selection-action="align_middle"
     title="Align Vertical Centers"
+    disabled={Boolean(p.disabled)}
     class={btnClass}
     onclick={() => p.onRunAction("arrange.align_middle")}
   >
@@ -67,6 +73,7 @@
   <Button
     data-selection-action="align_bottom"
     title="Align Bottom"
+    disabled={Boolean(p.disabled)}
     class={btnClass}
     onclick={() => p.onRunAction("arrange.align_bottom")}
   >
@@ -75,7 +82,7 @@
   <Button
     data-selection-action="distribute_horizontal"
     title="Distribute Horizontally"
-    disabled={p.selectedCount < 3}
+    disabled={Boolean(p.disabled) || p.selectedCount < 3}
     class={btnClass}
     onclick={() => p.onRunAction("arrange.distribute_horizontal")}
   >
@@ -84,7 +91,7 @@
   <Button
     data-selection-action="distribute_vertical"
     title="Distribute Vertically"
-    disabled={p.selectedCount < 3}
+    disabled={Boolean(p.disabled) || p.selectedCount < 3}
     class={btnClass}
     onclick={() => p.onRunAction("arrange.distribute_vertical")}
   >

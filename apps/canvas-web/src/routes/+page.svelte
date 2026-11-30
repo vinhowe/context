@@ -5,20 +5,21 @@
     applyCardTextSplice,
     type CanvasHudState,
     createKeyHandlers,
-    createPrefsActions,
-    createSelectionStyleActions,
     DEFAULT_HUD_STATE,
     executeCanvasAction,
     filterPaletteActions,
   } from "#lib/canvas-actions";
-  import { parseToolMode, resolveCanvasCursor } from "#lib/canvas-helpers";
+  import { resolveCanvasCursor } from "#lib/canvas-helpers";
   import {
     buildContextMenuState,
+    buildWidgetActions,
     type CanvasOverlaySnapshot,
+    createPagePrefsAndStyle,
     EMPTY_OVERLAY_SNAPSHOT,
-    readHudSlice,
     readOverlaySnapshot,
+    readSyncUiSlice,
     runCanvasDoubleClick,
+    syncInlineEdit,
   } from "#lib/canvas-projection";
   import { mountCanvasRuntime } from "#lib/canvas-runtime";
   import CanvasChrome from "#lib/components/CanvasChrome.svelte";
@@ -26,7 +27,6 @@
   import type { SurfaceRenderer } from "#lib/gpu/types";
   import { DEFAULT_BOOT_SESSION, isActionAllowedInReadOnly, type ResolvedBootSession } from "#lib/guest";
   import type { ToolMode } from "#lib/input";
-  import { saveUserPrefs } from "#lib/prefs-sync";
   import type { CanvasSyncTransport } from "#lib/sync";
   import {
     type CanvasBridge,
@@ -35,12 +35,7 @@
     type TextSpliceInput,
     type ToolPrefsSnapshot,
   } from "#lib/wasm/bridge";
-  import {
-    bindWidgetController,
-    EMPTY_WIDGET_VIEW,
-    type WidgetLayerActions,
-    type WidgetViewState,
-  } from "#lib/widget-session";
+  import { bindWidgetController, EMPTY_WIDGET_VIEW, type WidgetViewState } from "#lib/widget-session";
 
   let canvasEl: HTMLCanvasElement | undefined = $state();
   let toolMode = $state<ToolMode>("select");
@@ -83,16 +78,27 @@
     onViewChange: (next) => (widgetView = next),
     onCommitUi: commitAndDirty,
   });
-  const widgetActions: WidgetLayerActions = {
-    onMessage: (id, raw) => widgetCtrl.handleSandboxMessage(id, raw),
-    onTimeout: (id) => widgetCtrl.handleTimeout(id),
-    onDone: () => widgetCtrl.deactivate(),
-  };
+  const widgetActions = buildWidgetActions(widgetCtrl);
+
+  function setInlineEdit(kind: "section" | "connector", id: string | null, dirty = true): void {
+    const next = syncInlineEdit(bridge, kind, id, dirty ? markDirty : undefined);
+    if (kind === "section") editingSectionId = next;
+    else editingConnectorId = next;
+  }
+
+  function commitInlineEdit(kind: "section" | "connector", id: string, value: string): void {
+    if ((kind === "section" ? editingSectionId : editingConnectorId) !== id) return;
+    setInlineEdit(kind, null);
+    if (kind === "section") styleActions.setSectionTitle(id, value);
+    else styleActions.setConnectorLabel(id, value);
+  }
 
   function resetOverlays(): void {
     widgetCtrl.reset();
     widgetView = EMPTY_WIDGET_VIEW;
-    editingSectionId = editingConnectorId = contextMenu = hoverPos = null;
+    setInlineEdit("section", null, false);
+    setInlineEdit("connector", null, false);
+    contextMenu = hoverPos = null;
     paletteOpen = switcherOpen = shareOpen = isDrawingInk = spacePanning = false;
     view = EMPTY_OVERLAY_SNAPSHOT;
   }
@@ -105,18 +111,14 @@
 
   function syncUiSlice(): void {
     if (!bridge || !canvasEl) return;
-    const mode = parseToolMode(bridge.canvas.toolMode());
-    if (mode) toolMode = mode;
-    hud = readHudSlice(bridge, hud);
-    toolPrefs = bridge.readToolPrefs();
-    view = readOverlaySnapshot(bridge, canvasEl, bridge.readSemanticTree().reading_order);
+    ({ toolMode, hud, toolPrefs, view } = readSyncUiSlice(bridge, canvasEl, hud, toolMode));
     widgetCtrl.refresh();
     syncTransport?.flushOutbox();
   }
 
   function openSelectedConnectorLabel(): void {
     const id = view.selectionOverlay.selected_ids[0];
-    if (id) editingConnectorId = id;
+    if (id) setInlineEdit("connector", id);
   }
 
   function runAction(actionId: string): void {
@@ -134,18 +136,12 @@
     });
   }
 
-  const prefsActions = createPrefsActions((fn) => {
-    if (!bridge) return;
-    fn(bridge.canvas);
-    toolPrefs = bridge.readToolPrefs();
-    saveUserPrefs(toolPrefs);
-    markDirty();
-  });
-  const styleActions = createSelectionStyleActions((fn) => {
-    if (!bridge || bootSession.readOnly) return;
-    fn(bridge.canvas);
-    syncUiSlice();
-    markDirty();
+  const { prefsActions, styleActions } = createPagePrefsAndStyle({
+    getBridge: () => bridge,
+    isReadOnly: () => bootSession.readOnly,
+    setToolPrefs: (p) => (toolPrefs = p),
+    syncUiSlice,
+    markDirty,
   });
 
   function handleCanvasDblClick(e: MouseEvent): void {
@@ -158,8 +154,8 @@
       toolMode,
       visibleSections: view.visibleSections,
       visibleConnectors: view.visibleConnectors,
-      onEditSection: (id) => (editingSectionId = id),
-      onEditConnector: (id) => (editingConnectorId = id),
+      onEditSection: (id) => setInlineEdit("section", id),
+      onEditConnector: (id) => setInlineEdit("connector", id),
       onActivateWidget: (sx, sy) => widgetCtrl.activateAt(sx, sy),
       onEditSession: (s) => (view = { ...view, editSession: s }),
       refreshProjection: refreshOverlayProjection,
@@ -252,26 +248,15 @@
     {editingSectionId}
     visibleConnectors={view.visibleConnectors}
     {editingConnectorId}
-    visibleCards={view.visibleCards}
     {widgetView}
     {widgetActions}
-    selectionOverlay={view.selectionOverlay}
     editSession={view.editSession}
-    remotePeers={view.remotePeers}
     vimMode={toolPrefs.vim_mode}
     layoutMath={(latex: string, display: boolean) => bridge?.layoutMath(latex, display) ?? null}
-    onCommitSectionTitle={(id: string, title: string) => {
-      if (editingSectionId !== id) return;
-      editingSectionId = null;
-      styleActions.setSectionTitle(id, title);
-    }}
-    onCancelSectionEdit={() => (editingSectionId = null)}
-    onCommitConnectorLabel={(id: string, label: string) => {
-      if (editingConnectorId !== id) return;
-      editingConnectorId = null;
-      styleActions.setConnectorLabel(id, label);
-    }}
-    onCancelConnectorEdit={() => (editingConnectorId = null)}
+    onCommitSectionTitle={(id: string, title: string) => commitInlineEdit("section", id, title)}
+    onCancelSectionEdit={() => setInlineEdit("section", null)}
+    onCommitConnectorLabel={(id: string, label: string) => commitInlineEdit("connector", id, label)}
+    onCancelConnectorEdit={() => setInlineEdit("connector", null)}
     onSplice={(s: TextSpliceInput) => applyCardTextSplice(bridge, bootSession.readOnly, s, commitAndDirty)}
     onCloseEditor={closeEditor}
   />

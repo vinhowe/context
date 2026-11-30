@@ -1,7 +1,7 @@
-import { setTimeout as delay } from "node:timers/promises";
 import { reloadAndWaitCanvas, waitForCondition, waitForSelector } from "./e2e-cdp.ts";
-import { clickAt, dblClickCanvas, queryBoxes } from "./e2e-cdp-input.ts";
+import { clickAt, dblClickCanvas } from "./e2e-cdp-input.ts";
 import { createBoardApi, mcpToolCall } from "./e2e-clients.ts";
+import { assertZeroRestingWidgetDom, waitForInspectWidget } from "./e2e-inspect.ts";
 import { assertNoBrowserErrors, getMcpSemanticTree, openBoardPage } from "./e2e-page-ops.ts";
 import { makeWidgetNode } from "./e2e-t1-widgets-core.ts";
 import { assertEqual, assertOk, type CdpSession, type TestCase } from "./e2e-types.ts";
@@ -61,7 +61,9 @@ export const TIER1_WIDGET_SANDBOX: TestCase[] = [
       });
       const cdp = await openBoardPage(ctx, boardId);
       try {
-        await waitForSelector(cdp, '[data-widget-id="w-rest-1"]');
+        const widget = await waitForInspectWidget(cdp, "w-rest-1");
+        assertEqual(widget.active, false, "Expected resting widget before activation");
+        await assertZeroRestingWidgetDom(cdp);
         const iframes = await cdp.evalJson<number>(`document.querySelectorAll("iframe").length`);
         assertEqual(iframes, 0, "Expected 0 iframes mounted before widget activation");
         assertNoBrowserErrors(cdp);
@@ -85,11 +87,16 @@ export const TIER1_WIDGET_SANDBOX: TestCase[] = [
       });
       const cdp = await openBoardPage(ctx, boardId);
       try {
-        await waitForSelector(cdp, '[data-widget-id="w-act-1"]');
-        const box = (await queryBoxes(cdp, '[data-widget-id="w-act-1"]'))[0];
-        if (!box) throw new Error("Missing widget box");
+        const box = await waitForInspectWidget(cdp, "w-act-1");
+        assertEqual(box.active, false, "Expected resting widget before activation");
+        await assertZeroRestingWidgetDom(cdp);
         await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
-        await waitForSelector(cdp, "iframe[sandbox]");
+        await waitForSelector(cdp, '[data-widget-id="w-act-1"] iframe[sandbox]');
+        const active = await waitForInspectWidget(cdp, "w-act-1", {
+          match: (w) => w.active,
+          label: "w-act-1 active",
+        });
+        assertEqual(active.active, true, "Expected w-act-1 active after double-click");
         const attrs = await cdp.evalJson<{ count: number; sandbox: string; srcdoc: string }>(`(() => {
           const els = [...document.querySelectorAll("iframe")];
           const el = els[0];
@@ -129,11 +136,9 @@ export const TIER1_WIDGET_SANDBOX: TestCase[] = [
       });
       const cdp = await openBoardPage(ctx, boardId);
       try {
-        await waitForSelector(cdp, '[data-widget-id="w-sync-1"]');
-        const box = (await queryBoxes(cdp, '[data-widget-id="w-sync-1"]'))[0];
-        if (!box) throw new Error("Missing widget box");
+        const box = await waitForInspectWidget(cdp, "w-sync-1");
         await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
-        await waitForSelector(cdp, "iframe[sandbox]");
+        await waitForSelector(cdp, '[data-widget-id="w-sync-1"] iframe[sandbox]');
         let bootId = "";
         await waitForCondition(async () => {
           const raw = JSON.stringify(await getMcpSemanticTree(ctx.ownerUrl, boardId));
@@ -189,19 +194,19 @@ export const TIER1_WIDGET_SANDBOX: TestCase[] = [
       });
       const cdp = await openBoardPage(ctx, boardId);
       try {
-        await waitForSelector(cdp, '[data-widget-id="w-deact-1"]');
-        const box = (await queryBoxes(cdp, '[data-widget-id="w-deact-1"]'))[0];
-        if (!box) throw new Error("Missing widget box");
+        const box = await waitForInspectWidget(cdp, "w-deact-1");
         await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
-        await waitForSelector(cdp, "iframe[sandbox]");
+        await waitForSelector(cdp, '[data-widget-id="w-deact-1"] iframe[sandbox]');
         await clickAt(cdp, 40, 140);
-        await delay(200);
+        const deactivated = await waitForInspectWidget(cdp, "w-deact-1", {
+          match: (w) => !w.active && w.hasSnapshot,
+          label: "w-deact-1 snapshot",
+        });
+        await assertZeroRestingWidgetDom(cdp);
         const iframes = await cdp.evalJson<number>(`document.querySelectorAll("iframe").length`);
         assertEqual(iframes, 0, "Expected iframe unmounted after deactivation");
-        const hasPreview = await cdp.evalJson<boolean>(
-          `Boolean(document.querySelector('[data-widget-id="w-deact-1"] img, [data-widget-id="w-deact-1"] [data-widget-snapshot]'))`,
-        );
-        assertOk(hasPreview, "Expected cached preview snapshot after deactivation");
+        assertEqual(deactivated.status, "snapshot", "Expected snapshot status after deactivation");
+        assertOk(deactivated.hasSnapshot, "Expected cached preview snapshot after deactivation");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();
@@ -230,11 +235,9 @@ export const TIER1_WIDGET_SANDBOX: TestCase[] = [
       const cdp = await openBoardPage(ctx, boardId);
       try {
         for (let i = 0; i < 3; i++) {
-          await waitForSelector(cdp, `[data-widget-id="w-pool-${i}"]`);
-          const box = (await queryBoxes(cdp, `[data-widget-id="w-pool-${i}"]`))[0];
-          if (!box) throw new Error(`Missing w-pool-${i}`);
+          const box = await waitForInspectWidget(cdp, `w-pool-${i}`);
           await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
-          await delay(100);
+          await waitForSelector(cdp, `[data-widget-id="w-pool-${i}"] iframe[sandbox]`);
           const count = await cdp.evalJson<number>(`document.querySelectorAll("iframe").length`);
           assertOk(count <= 1, `Pool limit violated: ${count} iframes mounted`);
         }

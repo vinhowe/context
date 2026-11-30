@@ -100,6 +100,7 @@ struct CommandPaletteView: View {
           .textFieldStyle(.plain)
           .font(.body)
           .focused($searchFocused)
+          .accessibilityIdentifier("palette-search-input")
           .onSubmit {
             runSelected()
           }
@@ -112,6 +113,8 @@ struct CommandPaletteView: View {
                 .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Clear search")
+            .accessibilityIdentifier("palette-search-clear")
           }
 
           Button {
@@ -129,6 +132,8 @@ struct CommandPaletteView: View {
               )
           }
           .buttonStyle(.plain)
+          .accessibilityLabel("Close Command Palette")
+          .accessibilityIdentifier("palette-close")
         }
         .padding(.horizontal, 12)
         .frame(height: 46)
@@ -308,12 +313,23 @@ struct CommandPaletteView: View {
           }
         }
 
-        CopyText(id: item.copy_id, fallback: item.fallback_title, opticalCapTrim: true)
+        CopyText(
+          id: item.copy_id,
+          fallback: item.fallback_title,
+          opticalCapTrim: true,
+          exposeAccessibilityIdentifier: false
+        )
           .fontWeight(.medium)
           .lineLimit(1)
 
         if !item.enabled, let reasonCopyId = item.disabled_reason_copy_id {
-          CopyText(id: reasonCopyId, fallback: "", textStyle: .caption, opticalCapTrim: true)
+          CopyText(
+            id: reasonCopyId,
+            fallback: "",
+            textStyle: .caption,
+            opticalCapTrim: true,
+            exposeAccessibilityIdentifier: false
+          )
             .foregroundStyle(.secondary)
             .lineLimit(1)
         }
@@ -347,6 +363,7 @@ struct CommandPaletteView: View {
     }
     .accessibilityValue(accessibilityValue(for: check))
     .accessibilityAddTraits(check?.kind == .radio && check?.checked == true ? .isSelected : [])
+    .accessibilityIdentifier("palette-action-\(item.id)")
   }
 
   private func accessibilityValue(for check: CanvasActionCheckState?) -> String {
@@ -384,14 +401,24 @@ struct CommandPaletteView: View {
         Spacer()
 
         if board.id == session.activeBoardId {
-          CopyText(id: "boards.current_badge", fallback: "Current", textStyle: .caption)
+          CopyText(
+            id: "boards.current_badge",
+            fallback: "Current",
+            textStyle: .caption,
+            exposeAccessibilityIdentifier: false
+          )
             .fontWeight(.semibold)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .foregroundStyle(Color(uiColor: .systemBackground))
             .background(Color.primary, in: Capsule())
         } else {
-          CopyText(id: "search.board_badge", fallback: "Board", textStyle: .caption)
+          CopyText(
+            id: "search.board_badge",
+            fallback: "Board",
+            textStyle: .caption,
+            exposeAccessibilityIdentifier: false
+          )
             .foregroundStyle(.secondary)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
@@ -413,6 +440,7 @@ struct CommandPaletteView: View {
         selectedIndex = index
       }
     }
+    .accessibilityIdentifier("palette-board-\(board.id)")
   }
 
   private func contentHitRow(hit: BoardSearchHit, index: Int, highlighted: Bool) -> some View {
@@ -438,7 +466,12 @@ struct CommandPaletteView: View {
 
         Spacer()
 
-        CopyText(id: "search.hit_badge", fallback: "Content", textStyle: .caption)
+        CopyText(
+          id: "search.hit_badge",
+          fallback: "Content",
+          textStyle: .caption,
+          exposeAccessibilityIdentifier: false
+        )
           .foregroundStyle(.secondary)
           .padding(.horizontal, 6)
           .padding(.vertical, 2)
@@ -459,6 +492,7 @@ struct CommandPaletteView: View {
         selectedIndex = index
       }
     }
+    .accessibilityIdentifier("palette-hit-\(hit.board_id)")
   }
 
   private func scheduleContentSearch(for rawQuery: String) {

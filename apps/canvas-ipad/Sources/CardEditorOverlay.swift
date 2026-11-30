@@ -20,6 +20,20 @@ struct CanvasEditSession: Codable, Equatable, Sendable {
 /// while preserving Apple Pencil Scribble, iPadOS loupe, IME composition, and system spellcheck.
 final class CanvasCardTextView: UITextView {
   var onFinishEditing: (() -> Void)?
+  var shouldAutoFocus = false
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    if window != nil && shouldAutoFocus && !isFirstResponder {
+      DispatchQueue.main.async { [weak self] in
+        guard let self, self.window != nil, self.shouldAutoFocus, !self.isFirstResponder else {
+          return
+        }
+        self.shouldAutoFocus = false
+        self.becomeFirstResponder()
+      }
+    }
+  }
 
   override func layoutSubviews() {
     super.layoutSubviews()
@@ -163,6 +177,8 @@ struct NativeCardTextView: UIViewRepresentable {
   func makeUIView(context: Context) -> CanvasCardTextView {
     let tv = CanvasCardTextView()
     tv.delegate = context.coordinator
+    tv.accessibilityIdentifier = "canvas-card-text-editor"
+    tv.shouldAutoFocus = true
     tv.backgroundColor = .clear
     tv.contentInsetAdjustmentBehavior = .never
     tv.showsVerticalScrollIndicator = false
@@ -182,7 +198,13 @@ struct NativeCardTextView: UIViewRepresentable {
       guard let tv, let coordinator else { return }
       coordinator.finishEditing(tv)
     }
-    DispatchQueue.main.async { tv.becomeFirstResponder() }
+    DispatchQueue.main.async { [weak tv, weak coordinator = context.coordinator] in
+      guard let tv, let coordinator,
+        tv.window != nil, !coordinator.isClosing, tv.shouldAutoFocus, !tv.isFirstResponder
+      else { return }
+      tv.shouldAutoFocus = false
+      tv.becomeFirstResponder()
+    }
     return tv
   }
 
@@ -208,9 +230,21 @@ struct NativeCardTextView: UIViewRepresentable {
 
     if nodeChanged || remoteTextChanged {
       context.coordinator.nodeId = session.node_id
-      if nodeChanged { context.coordinator.isClosing = false }
+      if nodeChanged {
+        context.coordinator.isClosing = false
+        tv.shouldAutoFocus = true
+      }
       context.coordinator.lastSyncedText = session.text
       setContent(on: tv, text: session.text, caretUtf16: session.caret_utf16, layout: layout)
+      if nodeChanged && tv.window != nil && !context.coordinator.isClosing && !tv.isFirstResponder {
+        DispatchQueue.main.async { [weak tv, weak coordinator = context.coordinator] in
+          guard let tv, let coordinator,
+            tv.window != nil, !coordinator.isClosing, tv.shouldAutoFocus, !tv.isFirstResponder
+          else { return }
+          tv.shouldAutoFocus = false
+          tv.becomeFirstResponder()
+        }
+      }
     } else if styleChanged {
       restyleExistingText(on: tv, layout: layout)
     }

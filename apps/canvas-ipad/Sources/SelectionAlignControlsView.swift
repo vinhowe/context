@@ -24,6 +24,7 @@ struct SelectionAlignControlsView: View {
       .disabled(selectedCount < 3)
       .opacity(selectedCount < 3 ? 0.38 : 1.0)
       .accessibilityLabel("Distribute Horizontally")
+      .accessibilityIdentifier("selection-arrange-distribute-horizontal")
 
       Button {
         onRunAction("arrange.distribute_vertical")
@@ -35,6 +36,7 @@ struct SelectionAlignControlsView: View {
       .disabled(selectedCount < 3)
       .opacity(selectedCount < 3 ? 0.38 : 1.0)
       .accessibilityLabel("Distribute Vertically")
+      .accessibilityIdentifier("selection-arrange-distribute-vertical")
     }
   }
 
@@ -47,5 +49,8 @@ struct SelectionAlignControlsView: View {
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
     .accessibilityLabel(label)
+    .accessibilityIdentifier(
+      "selection-arrange-\(action.replacingOccurrences(of: "arrange.", with: "").replacingOccurrences(of: "_", with: "-"))"
+    )
   }
 }

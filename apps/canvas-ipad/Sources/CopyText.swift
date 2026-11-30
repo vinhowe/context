@@ -17,6 +17,7 @@ struct CopyText: View {
   var bold: Bool = false
   var monospacedDigits: Bool = false
   var opticalCapTrim: Bool = false
+  var exposeAccessibilityIdentifier: Bool = true
 
   private var resolvedEntry: CopyEntry? {
     review?.entry(id: id)
@@ -83,7 +84,7 @@ struct CopyText: View {
       .font(resolvedFont)
       .offset(y: opticalCapTrim ? CanvasFonts.opticalCapTrimOffset(for: resolvedUIFont) : 0)
       .underline(inReviewMode && status == .draft, pattern: .dot, color: .orange)
-      .accessibilityIdentifier("copy:\(id)")
+      .modifier(OptionalAccessibilityIdentifier(identifier: exposeAccessibilityIdentifier ? "copy:\(id)" : nil))
       .highPriorityGesture(
         TapGesture().onEnded {
           review?.selectedCopyId = id
@@ -123,6 +124,18 @@ struct CopyText: View {
     case .caption: 12
     case .caption2: 11
     @unknown default: 17
+    }
+  }
+}
+
+private struct OptionalAccessibilityIdentifier: ViewModifier {
+  let identifier: String?
+
+  func body(content: Content) -> some View {
+    if let identifier {
+      content.accessibilityIdentifier(identifier)
+    } else {
+      content
     }
   }
 }

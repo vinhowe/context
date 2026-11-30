@@ -47,7 +47,7 @@ struct ToolConfigBar: View {
           .frame(width: 36, height: 36)
           .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
       }
-      .buttonStyle(.plain)
+      .buttonStyle(NativeTapButtonStyle())
       .popover(isPresented: $showAddColor) {
         VStack(spacing: 12) {
           ColorPicker("New ink color", selection: $draftColor, supportsOpacity: false)
@@ -61,7 +61,7 @@ struct ToolConfigBar: View {
               .foregroundStyle(Color(uiColor: .systemBackground))
               .background(Color.primary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
           }
-          .buttonStyle(.plain)
+          .buttonStyle(NativeTapButtonStyle())
         }
         .padding(16)
         .frame(width: 240)
@@ -92,7 +92,7 @@ struct ToolConfigBar: View {
       )
       .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
-    .buttonStyle(.plain)
+    .buttonStyle(NativeTapButtonStyle())
     .popover(
       isPresented: Binding(
         get: { editingPenSlot == idx },
@@ -140,7 +140,7 @@ struct ToolConfigBar: View {
       .frame(width: 36, height: 36)
       .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
-    .buttonStyle(.plain)
+    .buttonStyle(NativeTapButtonStyle())
   }
 
   private var eraserConfigBar: some View {
@@ -193,7 +193,7 @@ struct ToolConfigBar: View {
       )
       .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
-    .buttonStyle(.plain)
+    .buttonStyle(NativeTapButtonStyle())
     .popover(
       isPresented: Binding(
         get: { editingEraserSlot == idx },

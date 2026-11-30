@@ -20,15 +20,34 @@ export interface GpuTextureLike {
 }
 
 export interface GpuDeviceLike {
+  readonly limits?: {
+    readonly maxTextureDimension2D?: number;
+  };
   queue: {
     writeBuffer: (buffer: GpuBufferLike, offset: number, data: ArrayBufferView | ArrayBuffer) => void;
+    writeTexture: (
+      dest: { texture: GpuTextureLike },
+      data: ArrayBufferView | ArrayBuffer,
+      dataLayout: { bytesPerRow: number; rowsPerImage?: number },
+      size: [number, number],
+    ) => void;
+    copyExternalImageToTexture: (
+      source: { source: ImageBitmap },
+      dest: { texture: GpuTextureLike; premultipliedAlpha?: boolean },
+      copySize: [number, number],
+    ) => void;
     submit: (commands: unknown[]) => void;
   };
   createShaderModule: (desc: { code: string }) => unknown;
   createRenderPipeline: (desc: unknown) => GpuPipelineLike;
   createBuffer: (desc: { size: number; usage: number }) => GpuBufferLike;
   createTexture: (desc: { size: [number, number]; format: string; usage: number }) => GpuTextureLike;
-  createSampler: (desc: { magFilter: string; minFilter: string }) => unknown;
+  createSampler: (desc: {
+    magFilter: string;
+    minFilter: string;
+    addressModeU?: string;
+    addressModeV?: string;
+  }) => unknown;
   createBindGroup: (desc: unknown) => unknown;
   createCommandEncoder: () => GpuCommandEncoderLike;
   destroy: () => void;

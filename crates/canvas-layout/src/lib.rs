@@ -4,16 +4,30 @@
 mod markdown;
 mod math;
 mod metrics;
+mod parley_shaper;
+mod ratex_adapter;
 
 pub use markdown::{
     CardLayout, LayoutPill, LayoutRule, LayoutRun, RunKind, SourceGlyphBox, layout_card_markdown,
-    layout_card_styled, layout_card_styled_with_math, layout_card_with_math,
+    layout_card_styled, layout_card_styled_with_context, layout_card_styled_with_math,
+    layout_card_with_math,
 };
-pub use math::{BuiltInMathLayouter, MathLayout, MathLayouter, MathRule, MathRun};
+pub use math::{
+    BuiltInMathLayouter, MathGlyphItem, MathLayout, MathLayouter, MathPathItem, MathRectItem,
+    MathRule, MathRun, MathStrokeSegment,
+};
 pub use metrics::{
     TARGET_X_HEIGHT, baseline_from_top, baseline_from_top_for_font, optical_font_size,
     resolve_run_voice, voice_cap_height, voice_scale, voice_vertical_metrics, voice_x_height,
 };
+pub use parley_shaper::{
+    FALLBACK_SCRIPT_ARABIC, FALLBACK_SCRIPT_CJK, FALLBACK_SCRIPT_DEVANAGARI, FALLBACK_SCRIPT_EMOJI,
+    FALLBACK_SCRIPT_HEBREW, FALLBACK_SCRIPT_OTHER_NON_LATIN, FALLBACK_SCRIPT_THAI, FontBlobMap,
+    ParleyShaper, ShapedGlyph, detect_font_script_mask, is_math_font_key, native_fallback_blobs,
+    needed_scripts_in_parley_layout, register_fallback_blob_into, script_mask_for_char,
+    strip_ttf_suffix, voice_family_name, voice_font_override,
+};
+pub use ratex_adapter::RatexMathLayouter;
 
 /// Convenience alias kept for callers expecting plain-text layout.
 #[must_use]
@@ -144,7 +158,7 @@ mod tests {
     #[test]
     fn supports_multiline_display_blocks_aligned_equations_cases_and_matrices() {
         let md = "$$\n\\begin{aligned}\na &= b + c \\\\\nx + y &= z\n\\end{aligned}\n$$\n\n$$\nE = mc^2 \\\\\nF = ma\n$$\n\n$$\n\\begin{cases}\nx & \\text{if } x \\ge 0 \\\\\n-x & \\text{otherwise}\n\\end{cases}\n$$";
-        let layout = layout_card_markdown(md, 380.0);
+        let layout = layout_card_with_math(md, 380.0, &BuiltInMathLayouter);
 
         // Zero fallback error pills across all three multiline display blocks.
         assert!(!layout.pills.iter().any(|p| p.is_error));
@@ -355,5 +369,713 @@ mod tests {
         assert!(voice_scale(TextFont::Mono) > 1.0);
         assert!(voice_scale(TextFont::Sketch) < 1.0);
         assert!(voice_scale(TextFont::Rounded) < voice_scale(TextFont::Sketch));
+    }
+
+    fn load_bundled_parley_shaper() -> ParleyShaper {
+        let mut shaper = ParleyShaper::new();
+        let fonts_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("assets")
+            .join("fonts");
+        let mut entries: Vec<_> = std::fs::read_dir(&fonts_dir)
+            .unwrap()
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .filter(|p| {
+                p.extension()
+                    .and_then(|s| s.to_str())
+                    .is_some_and(|e| e.eq_ignore_ascii_case("ttf"))
+            })
+            .collect();
+        entries.sort();
+        assert_eq!(entries.len(), 34, "expected 14 voice + 20 KaTeX .ttf fonts");
+        for path in entries {
+            let stem = path.file_stem().and_then(|s| s.to_str()).unwrap();
+            let bytes = std::fs::read(&path).unwrap();
+            let blob = parley::fontique::Blob::from(bytes);
+            let registered = shaper.register_voice_blob(stem, blob);
+            assert_eq!(registered, !is_math_font_key(stem), "{stem}");
+        }
+        shaper
+    }
+
+    #[test]
+    fn parley_shaper_loads_all_five_voices_and_shapes_markdown_with_focus_swap_bounds() {
+        use canvas_schema::{CardStyle, TextFont, TextSizing};
+
+        let mut shaper = load_bundled_parley_shaper();
+        let voices = [
+            TextFont::Sans,
+            TextFont::Serif,
+            TextFont::Mono,
+            TextFont::Sketch,
+            TextFont::Rounded,
+        ];
+
+        for voice in voices {
+            assert!(shaper.has_voice(voice), "missing voice {voice:?}");
+            let mut style = CardStyle::loose(TextSizing::AutoHeight);
+            style.font = voice;
+            style.base_font_size = 16.0;
+
+            let md = "# Heading\n\nBody **bold** *italic* `code` and $E = mc^2$ wrapping across lines cleanly.";
+            let laid = layout_card_styled_with_context(
+                md,
+                220.0,
+                &style,
+                Some(&mut shaper),
+                &RatexMathLayouter,
+            );
+            assert!(!laid.shaped_glyphs.is_empty(), "{voice:?} shaped glyphs");
+            assert!(
+                laid.shaped_glyphs.iter().all(|g| g.glyph_id > 0),
+                "{voice:?} must not emit .notdef glyphs for ASCII"
+            );
+            assert!(!laid.math_glyphs.is_empty(), "{voice:?} math glyphs");
+            assert!(laid.size_height > 60.0, "{voice:?} wrapped height");
+            assert!(
+                laid.runs
+                    .iter()
+                    .any(|r| r.kind == RunKind::Code && r.text == "code")
+            );
+
+            // Multi-line pitch matches 1.4em nominal (Focus-Swap zero-jump).
+            let multi = layout_card_styled_with_context(
+                "Line one\nLine two",
+                300.0,
+                &CardStyle {
+                    sizing: TextSizing::AutoWidth,
+                    ..style
+                },
+                Some(&mut shaper),
+                &RatexMathLayouter,
+            );
+            let l1 = multi.runs.first().unwrap();
+            let l2 = multi.runs.get(1).unwrap();
+            assert!(
+                ((l2.y - l1.y) - style.base_font_size * 1.4).abs() < 0.05,
+                "{voice:?} line pitch drift: {} vs {}",
+                l2.y - l1.y,
+                style.base_font_size * 1.4
+            );
+
+            // Caret hit-test maps into shaped words.
+            let target = "Line two";
+            let b = multi
+                .glyph_boxes
+                .iter()
+                .find(|gb| "Line one\nLine two".get(gb.byte_start..gb.byte_end) == Some("two"))
+                .unwrap();
+            let caret = multi.hit_test_utf16("Line one\nLine two", b.rect.x + 1.0, b.rect.y + 4.0);
+            assert_eq!(caret, target.len() + "Line one\n".len() - 3);
+        }
+    }
+
+    #[test]
+    fn ratex_adapter_handles_complex_latex_paths_and_math_alphas() {
+        let layouter = RatexMathLayouter;
+
+        let quad = layouter.layout_math(r"\frac{-b \pm \sqrt{b^2 - 4ac}}{2a}", true);
+        assert!(!quad.is_fallback && !quad.glyphs.is_empty() && quad.rules.len() >= 2);
+        assert!(quad.spoken_label.contains("fraction") && quad.math_ml.contains("<mfrac>"));
+
+        let tall_sqrt = layouter.layout_math(
+            r"\sqrt{\begin{pmatrix} a \\ b \\ c \\ d \\ e \end{pmatrix}}",
+            true,
+        );
+        assert!(!tall_sqrt.is_fallback && !tall_sqrt.paths.is_empty());
+
+        let mat = layouter.layout_math(
+            r"\int_0^\infty \begin{pmatrix} a & b \\ c & d \\ e & f \end{pmatrix} dx",
+            true,
+        );
+        assert!(!mat.is_fallback && !mat.glyphs.is_empty() && !mat.paths.is_empty());
+
+        let alpha = layouter.layout_math("\u{1D400} \u{1D538}", false);
+        assert!(!alpha.is_fallback);
+        assert!(
+            alpha
+                .glyphs
+                .iter()
+                .any(|g| g.char_code == 0x1D400 && g.mapped_char == 'A')
+        );
+        assert!(
+            alpha
+                .glyphs
+                .iter()
+                .any(|g| g.char_code == 0x1D538 && g.mapped_char == 'A')
+        );
+    }
+
+    #[test]
+    fn ratex_adapter_handles_open_strokes_rects_and_malformed_fallback() {
+        let layouter = RatexMathLayouter;
+
+        let open_paths =
+            layouter.layout_math(r"\oiint \angl{45} \cancel{x} \colorbox{yellow}{y}", true);
+        assert!(!open_paths.is_fallback);
+        assert!(!open_paths.strokes.is_empty());
+        assert!(!open_paths.rects.is_empty());
+
+        let malformed = layouter.layout_math(r"\frac{x", false);
+        assert!(malformed.is_fallback && malformed.runs.len() == 1);
+        let empty = layouter.layout_math("   ", false);
+        assert!(empty.is_fallback);
+    }
+
+    fn assert_glyph_boxes_hit_test(laid: &CardLayout, markdown: &str, label: &str) {
+        assert!(
+            laid.glyph_boxes
+                .iter()
+                .all(|gb| gb.byte_start < gb.byte_end),
+            "{label} emitted zero-length SourceGlyphBox"
+        );
+        for gb in &laid.glyph_boxes {
+            let cx = gb.rect.x + gb.rect.width * 0.5;
+            let cy = gb.rect.y + gb.rect.height * 0.5;
+            let hit = laid.hit_test_utf16(markdown, cx, cy);
+            let u16_s = markdown
+                .get(..gb.byte_start)
+                .map_or(0, |s| s.encode_utf16().count());
+            let u16_e = markdown
+                .get(..gb.byte_end)
+                .map_or(u16_s, |s| s.encode_utf16().count());
+            assert!(
+                (u16_s..=u16_e).contains(&hit),
+                "{label} hit {hit} outside [{u16_s}, {u16_e}] for {:?}",
+                markdown.get(gb.byte_start..gb.byte_end)
+            );
+        }
+    }
+
+    #[test]
+    fn parley_shaper_scopes_multiline_soft_breaks_across_all_five_voices() {
+        use canvas_schema::{CardStyle, TextFont, TextSizing};
+
+        let mut shaper = load_bundled_parley_shaper();
+        let voices = [
+            TextFont::Sans,
+            TextFont::Serif,
+            TextFont::Mono,
+            TextFont::Sketch,
+            TextFont::Rounded,
+        ];
+        let multiline = "First line wraps cleanly\nSecond line continues here\nThird line finishes";
+        for voice in voices {
+            let style = CardStyle {
+                font: voice,
+                sizing: TextSizing::AutoHeight,
+                ..CardStyle::default()
+            };
+            let laid = layout_card_styled_with_context(
+                multiline,
+                130.0,
+                &style,
+                Some(&mut shaper),
+                &RatexMathLayouter,
+            );
+            assert_eq!(
+                laid.spoken_text,
+                "First line wraps cleanly Second line continues here Third line finishes",
+                "{voice:?}"
+            );
+            assert_glyph_boxes_hit_test(&laid, multiline, &format!("{voice:?}"));
+        }
+    }
+
+    #[test]
+    fn parley_shaper_scopes_strikethrough_and_mixed_unicode_without_duplication() {
+        use canvas_schema::{CardStyle, TextSizing};
+
+        let mut shaper = load_bundled_parley_shaper();
+        let struck = "Hello ~~struck~~ world";
+        let struck_laid = layout_card_styled_with_context(
+            struck,
+            300.0,
+            &CardStyle::default(),
+            Some(&mut shaper),
+            &RatexMathLayouter,
+        );
+        assert_eq!(struck_laid.spoken_text, "Hello struck world");
+        let run_texts: Vec<&str> = struck_laid.runs.iter().map(|r| r.text.as_str()).collect();
+        assert_eq!(run_texts, vec!["Hello ", "struck", " world"]);
+        assert_glyph_boxes_hit_test(&struck_laid, struck, "struck");
+
+        let mixed = "Alpha café\nBeta 🚀 gamma\nDelta 你好";
+        let mixed_laid = layout_card_styled_with_context(
+            mixed,
+            120.0,
+            &CardStyle {
+                sizing: TextSizing::AutoHeight,
+                ..CardStyle::default()
+            },
+            Some(&mut shaper),
+            &RatexMathLayouter,
+        );
+        assert_eq!(
+            mixed_laid.spoken_text,
+            "Alpha café Beta 🚀 gamma Delta 你好"
+        );
+        assert_glyph_boxes_hit_test(&mixed_laid, mixed, "mixed");
+    }
+
+    #[test]
+    fn ratex_rejected_commands_emit_error_fallback_pill_and_glyphs() {
+        use canvas_schema::CardStyle;
+
+        let layouter = RatexMathLayouter;
+        let mut shaper = load_bundled_parley_shaper();
+
+        for bad in [r"\boguscommand", r"\unknowncmd{x}", r"\left(", r"\frac{x"] {
+            let laid = layouter.layout_math(bad, false);
+            assert!(laid.is_fallback, "{bad} must set is_fallback=true");
+            assert_eq!(laid.runs.len(), 1, "{bad} must emit fallback mono run");
+            assert!(laid.runs.first().is_some_and(|r| r.is_mono));
+            assert!(!laid.spoken_label.is_empty());
+            assert!(!laid.math_ml.is_empty());
+
+            let scaled = layouter.layout_math_sized(bad, false, 28.0);
+            assert!(scaled.is_fallback);
+            assert!(scaled.width > laid.width && scaled.height > laid.height);
+
+            let card_md = format!("Inline ${bad}$ and display:\n\n$${bad}$$");
+            let card = layout_card_styled_with_context(
+                &card_md,
+                320.0,
+                &CardStyle::default(),
+                Some(&mut shaper),
+                &layouter,
+            );
+            assert!(card.pills.iter().filter(|p| p.is_error).count() >= 2);
+            assert!(
+                card.runs
+                    .iter()
+                    .filter(|r| r.kind == RunKind::MathFallback)
+                    .count()
+                    >= 2
+            );
+            assert!(
+                !card.shaped_glyphs.is_empty(),
+                "{bad} must emit pill glyphs"
+            );
+        }
+    }
+
+    #[test]
+    fn non_finite_font_sizes_and_max_widths_produce_finite_layouts() {
+        use canvas_schema::CardStyle;
+
+        let layouter = RatexMathLayouter;
+        let mut shaper = load_bundled_parley_shaper();
+
+        for bad_size in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let math = layouter.layout_math_sized(r"\frac{a}{b}", false, bad_size);
+            assert!(math.width.is_finite() && math.height.is_finite() && math.baseline.is_finite());
+            let style = CardStyle {
+                base_font_size: bad_size,
+                ..CardStyle::default()
+            };
+            let card = layout_card_styled_with_context(
+                "Hello $x^2$",
+                bad_size,
+                &style,
+                Some(&mut shaper),
+                &layouter,
+            );
+            assert!(card.size_width.is_finite() && card.size_height.is_finite());
+            assert!(
+                card.runs
+                    .iter()
+                    .all(|r| r.x.is_finite() && r.y.is_finite() && r.width.is_finite())
+            );
+        }
+    }
+
+    #[test]
+    fn ratex_maps_representative_smp_math_alphanumerics_to_bmp_katex_glyphs() {
+        let layouter = RatexMathLayouter;
+        let samples = [
+            0x1D4D0_u32, // Bold Script A
+            0x1D6A8_u32, // Bold Greek Alpha
+            0x1D6C2_u32, // Bold Greek alpha
+            0x1D6FC_u32, // Italic Greek alpha
+            0x1D7D8_u32, // Double-struck 0
+        ];
+        for cp in samples {
+            let ch = char::from_u32(cp).unwrap();
+            let laid = layouter.layout_math(&ch.to_string(), false);
+            assert!(!laid.is_fallback, "U+{cp:X} fell back");
+            assert!(
+                laid.glyphs
+                    .iter()
+                    .any(|g| g.char_code == cp && u32::from(g.mapped_char) < 0x1D400),
+                "U+{cp:X} remained unmapped: {:?}",
+                laid.glyphs
+            );
+        }
+    }
+
+    fn assert_disjoint_glyph_boxes(laid: &CardLayout, source: &str) {
+        assert!(laid.size_width.is_finite() && laid.size_height.is_finite());
+        assert!(laid.runs.iter().all(|r| {
+            r.x.is_finite() && r.y.is_finite() && r.width.is_finite() && r.height.is_finite()
+        }));
+        assert!(laid.glyph_boxes.iter().all(|gb| {
+            gb.rect.x.is_finite()
+                && gb.rect.y.is_finite()
+                && gb.rect.width.is_finite()
+                && gb.rect.height.is_finite()
+        }));
+        for (i, a) in laid.glyph_boxes.iter().enumerate() {
+            assert!(
+                a.byte_start < a.byte_end,
+                "invalid box range {}..{}",
+                a.byte_start,
+                a.byte_end
+            );
+            assert!(source.get(a.byte_start..a.byte_end).is_some());
+            for b in laid.glyph_boxes.iter().skip(i + 1) {
+                assert!(
+                    a.byte_end <= b.byte_start || b.byte_end <= a.byte_start,
+                    "overlapping SourceGlyphBox ranges: {:?} and {:?}",
+                    a.byte_start..a.byte_end,
+                    b.byte_start..b.byte_end
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn parley_shaper_rtl_prose_emits_disjoint_word_boxes_and_non_duplicated_spoken_text() {
+        use canvas_schema::{CardStyle, TextSizing};
+        use std::collections::HashSet;
+
+        let mut shaper = load_bundled_parley_shaper();
+        let rtl = "مرحبا بكم في عالم الرياضيات";
+        let expected_words: Vec<&str> = rtl.split_whitespace().collect();
+
+        for (width, sizing) in [
+            (180.0, TextSizing::AutoHeight),
+            (360.0, TextSizing::AutoHeight),
+            (360.0, TextSizing::AutoWidth),
+        ] {
+            let style = CardStyle {
+                sizing,
+                ..CardStyle::default()
+            };
+            let laid = layout_card_styled_with_context(
+                rtl,
+                width,
+                &style,
+                Some(&mut shaper),
+                &RatexMathLayouter,
+            );
+            assert_eq!(laid.glyph_boxes.len(), expected_words.len());
+            assert_disjoint_glyph_boxes(&laid, rtl);
+
+            let spoken_words: Vec<&str> = laid.spoken_text.split_whitespace().collect();
+            let unique_words: HashSet<&str> = spoken_words.iter().copied().collect();
+            assert_eq!(
+                spoken_words.len(),
+                unique_words.len(),
+                "duplicated words in spoken_text: {:?}",
+                laid.spoken_text
+            );
+            assert_eq!(laid.spoken_text, rtl);
+            assert_glyph_boxes_hit_test(&laid, rtl, "rtl");
+        }
+    }
+
+    #[test]
+    fn parley_shaper_rtl_word_edges_hit_test_logical_end_on_left_and_start_on_right() {
+        use canvas_schema::{CardStyle, TextFont, TextSizing};
+
+        let mut shaper = load_bundled_parley_shaper();
+        let rtl = "مرحبا بكم في عالم الرياضيات";
+        let voices = [
+            TextFont::Sans,
+            TextFont::Serif,
+            TextFont::Mono,
+            TextFont::Sketch,
+            TextFont::Rounded,
+        ];
+
+        for voice in voices {
+            let style = CardStyle {
+                font: voice,
+                sizing: TextSizing::AutoHeight,
+                ..CardStyle::default()
+            };
+            let laid = layout_card_styled_with_context(
+                rtl,
+                360.0,
+                &style,
+                Some(&mut shaper),
+                &RatexMathLayouter,
+            );
+            let target = "الرياضيات";
+            let gb = laid
+                .glyph_boxes
+                .iter()
+                .find(|b| rtl.get(b.byte_start..b.byte_end) == Some(target))
+                .unwrap();
+            assert!(gb.is_rtl, "{voice:?} expected is_rtl=true for {target}");
+
+            let u16_s = rtl
+                .get(..gb.byte_start)
+                .map_or(0, |s| s.encode_utf16().count());
+            let u16_e = rtl
+                .get(..gb.byte_end)
+                .map_or(u16_s, |s| s.encode_utf16().count());
+            assert_eq!((u16_s, u16_e), (18, 27));
+
+            let cy = gb.rect.y + gb.rect.height * 0.5;
+            let left_hit = laid.hit_test_utf16(rtl, gb.rect.x + 0.5, cy);
+            let right_hit = laid.hit_test_utf16(rtl, gb.rect.x + gb.rect.width - 0.5, cy);
+            assert!(
+                left_hit > right_hit,
+                "{voice:?}: RTL left_hit={left_hit} should be > right_hit={right_hit}"
+            );
+            assert!(
+                (26..=27).contains(&left_hit),
+                "{voice:?}: expected left_hit near 27, got {left_hit}"
+            );
+            assert!(
+                (18..=19).contains(&right_hit),
+                "{voice:?}: expected right_hit near 18, got {right_hit}"
+            );
+        }
+
+        // Mixed BiDi: RTL words get is_rtl=true and LTR words get is_rtl=false.
+        let mixed_bidi = "مرحبا world عالم";
+        let mixed_laid = layout_card_styled_with_context(
+            mixed_bidi,
+            360.0,
+            &CardStyle::default(),
+            Some(&mut shaper),
+            &RatexMathLayouter,
+        );
+        let world_box = mixed_laid
+            .glyph_boxes
+            .iter()
+            .find(|b| mixed_bidi.get(b.byte_start..b.byte_end) == Some("world"))
+            .unwrap();
+        assert!(!world_box.is_rtl);
+        let w_cy = world_box.rect.y + world_box.rect.height * 0.5;
+        assert!(
+            mixed_laid.hit_test_utf16(mixed_bidi, world_box.rect.x + 0.5, w_cy)
+                < mixed_laid.hit_test_utf16(
+                    mixed_bidi,
+                    world_box.rect.x + world_box.rect.width - 0.5,
+                    w_cy,
+                )
+        );
+    }
+
+    fn assert_escaped_voice_cases(
+        shaper: &mut ParleyShaper,
+        voice: canvas_schema::TextFont,
+        width: f64,
+    ) {
+        use canvas_schema::{CardStyle, TextSizing};
+
+        let escaped_rtl = r"\* \& \_ مرحبا بكم";
+        let escaped_amp = r"foo \& bar";
+        let entity_amp = "foo &amp; bar";
+        let tight_escaped_rtl = r"\*\&\_مرحبا";
+        let currency_escaped_rtl = r"\$5 \* مرحبا";
+        let style = CardStyle {
+            font: voice,
+            sizing: TextSizing::AutoHeight,
+            ..CardStyle::default()
+        };
+
+        let rtl_laid = layout_card_styled_with_context(
+            escaped_rtl,
+            width,
+            &style,
+            Some(shaper),
+            &RatexMathLayouter,
+        );
+        assert_disjoint_glyph_boxes(&rtl_laid, escaped_rtl);
+        assert_eq!(rtl_laid.spoken_text, "* & _ مرحبا بكم", "{voice:?}");
+        let rtl_slices: Vec<&str> = rtl_laid
+            .glyph_boxes
+            .iter()
+            .filter_map(|gb| escaped_rtl.get(gb.byte_start..gb.byte_end))
+            .collect();
+        assert!(
+            rtl_slices.contains(&"مرحبا") && rtl_slices.contains(&"بكم"),
+            "{voice:?} width={width}: missing Arabic slices in {rtl_slices:?}"
+        );
+        assert_glyph_boxes_hit_test(&rtl_laid, escaped_rtl, &format!("{voice:?}"));
+
+        for extra in [tight_escaped_rtl, currency_escaped_rtl] {
+            let extra_laid = layout_card_styled_with_context(
+                extra,
+                width,
+                &style,
+                Some(shaper),
+                &RatexMathLayouter,
+            );
+            assert_disjoint_glyph_boxes(&extra_laid, extra);
+            assert_glyph_boxes_hit_test(&extra_laid, extra, &format!("{voice:?}"));
+        }
+
+        let amp_laid = layout_card_styled_with_context(
+            escaped_amp,
+            width,
+            &style,
+            Some(shaper),
+            &RatexMathLayouter,
+        );
+        assert_disjoint_glyph_boxes(&amp_laid, escaped_amp);
+        assert_eq!(amp_laid.spoken_text, "foo & bar", "{voice:?}");
+        let amp_slices: Vec<&str> = amp_laid
+            .glyph_boxes
+            .iter()
+            .filter_map(|gb| escaped_amp.get(gb.byte_start..gb.byte_end))
+            .collect();
+        assert_eq!(amp_slices, vec!["foo", "&", "bar"], "{voice:?}");
+
+        let ent_laid = layout_card_styled_with_context(
+            entity_amp,
+            width,
+            &style,
+            Some(shaper),
+            &RatexMathLayouter,
+        );
+        assert_disjoint_glyph_boxes(&ent_laid, entity_amp);
+        let ent_slices: Vec<&str> = ent_laid
+            .glyph_boxes
+            .iter()
+            .filter_map(|gb| entity_amp.get(gb.byte_start..gb.byte_end))
+            .collect();
+        assert_eq!(ent_slices, vec!["foo", "&amp;", "bar"], "{voice:?}");
+    }
+
+    #[test]
+    fn parley_shaper_escaped_markdown_preserves_utf8_and_exact_slices() {
+        use canvas_schema::TextFont;
+
+        let mut shaper = load_bundled_parley_shaper();
+        let voices = [
+            TextFont::Sans,
+            TextFont::Serif,
+            TextFont::Mono,
+            TextFont::Sketch,
+            TextFont::Rounded,
+        ];
+        for voice in voices {
+            for width in [130.0, 360.0] {
+                assert_escaped_voice_cases(&mut shaper, voice, width);
+            }
+        }
+
+        let escaped_rtl = r"\* \& \_ مرحبا بكم";
+        let fallback_laid = layout_card_markdown(escaped_rtl, 130.0);
+        assert_disjoint_glyph_boxes(&fallback_laid, escaped_rtl);
+        let fallback_slices: Vec<&str> = fallback_laid
+            .glyph_boxes
+            .iter()
+            .filter_map(|gb| escaped_rtl.get(gb.byte_start..gb.byte_end))
+            .collect();
+        assert!(fallback_slices.contains(&"مرحبا") && fallback_slices.contains(&"بكم"));
+    }
+
+    #[test]
+    fn parley_shaper_center_and_right_alignment_shift_runs_and_glyphs_rightward() {
+        use canvas_schema::{CardStyle, TextAlign, TextSizing};
+
+        let mut shaper = load_bundled_parley_shaper();
+        let layout_for = |shaper: &mut ParleyShaper, align: TextAlign| {
+            let style = CardStyle {
+                align,
+                sizing: TextSizing::AutoHeight,
+                ..CardStyle::default()
+            };
+            layout_card_styled_with_context(
+                "AlignMe",
+                300.0,
+                &style,
+                Some(shaper),
+                &RatexMathLayouter,
+            )
+        };
+
+        let left = layout_for(&mut shaper, TextAlign::Left);
+        let center = layout_for(&mut shaper, TextAlign::Center);
+        let right = layout_for(&mut shaper, TextAlign::Right);
+
+        let left_run = left.runs.first().unwrap();
+        let center_run = center.runs.first().unwrap();
+        let right_run = right.runs.first().unwrap();
+
+        assert!(
+            center_run.x > left_run.x + 20.0,
+            "center run x ({}) did not shift right vs left ({})",
+            center_run.x,
+            left_run.x
+        );
+        assert!(
+            right_run.x > center_run.x + 20.0,
+            "right run x ({}) did not shift right vs center ({})",
+            right_run.x,
+            center_run.x
+        );
+
+        let left_glyph_x = left.shaped_glyphs.first().unwrap().x;
+        let center_glyph_x = center.shaped_glyphs.first().unwrap().x;
+        let right_glyph_x = right.shaped_glyphs.first().unwrap().x;
+
+        assert!(center_glyph_x > left_glyph_x + 20.0);
+        assert!(right_glyph_x > center_glyph_x + 20.0);
+    }
+
+    #[test]
+    fn escaped_dollar_signs_stay_prose_while_escaped_backslash_before_dollar_enters_math() {
+        use canvas_schema::CardStyle;
+
+        let mut shaper = load_bundled_parley_shaper();
+        let currency = r"Cost is \$100 and \$200";
+        for laid in [
+            layout_card_markdown(currency, 360.0),
+            layout_card_styled_with_context(
+                currency,
+                360.0,
+                &CardStyle::default(),
+                Some(&mut shaper),
+                &RatexMathLayouter,
+            ),
+        ] {
+            assert!(
+                !laid
+                    .runs
+                    .iter()
+                    .any(|r| matches!(r.kind, RunKind::Math | RunKind::MathFallback)),
+                "escaped currency should not trigger math mode: {:?}",
+                laid.runs
+            );
+            assert_eq!(laid.spoken_text, "Cost is $100 and $200");
+        }
+
+        let math_after_backslash = r"\\$x^2$";
+        for laid in [
+            layout_card_markdown(math_after_backslash, 360.0),
+            layout_card_styled_with_context(
+                math_after_backslash,
+                360.0,
+                &CardStyle::default(),
+                Some(&mut shaper),
+                &RatexMathLayouter,
+            ),
+        ] {
+            assert!(
+                laid.runs.iter().any(|r| r.kind == RunKind::Math),
+                "unescaped $ after escaped backslash should still parse math: {:?}",
+                laid.runs
+            );
+        }
     }
 }

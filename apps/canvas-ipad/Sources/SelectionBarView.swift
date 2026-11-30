@@ -8,6 +8,10 @@ struct SelectionBarView: View {
   let isEditing: Bool
   let canGroup: Bool
   let canUngroup: Bool
+  var hasMediaSelection: Bool = false
+  var activeMediaLock: Bool? = nil
+  var hasUnlockedSelection: Bool = true
+  var maxWidth: CGFloat? = nil
   let textStyle: CanvasTextStyle?
   let inkStyle: CanvasInkStyle?
   let sectionStyle: CanvasSectionStyle?
@@ -25,6 +29,8 @@ struct SelectionBarView: View {
   let onEditConnectorLabel: () -> Void
   let onRunAction: (String) -> Void
 
+  @State private var measuredContentWidth: CGFloat = 0
+
   private let voices: [(id: String, label: String)] = [
     ("sans", "Sans"),
     ("serif", "Serif"),
@@ -33,13 +39,30 @@ struct SelectionBarView: View {
     ("rounded", "Rounded"),
   ]
 
-  var body: some View {
-    ViewThatFits(in: .horizontal) {
-      barContent
-      ScrollView(.horizontal, showsIndicators: false) {
-        barContent
+  private var needsScroll: Bool {
+    guard let maxWidth else { return false }
+    return measuredContentWidth > maxWidth + 0.5
+  }
+
+  private var measuredBarContent: some View {
+    barContent
+      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+        guard width > 10, abs(measuredContentWidth - width) > 0.5 else { return }
+        measuredContentWidth = width
       }
+  }
+
+  @ViewBuilder
+  var body: some View {
+    if needsScroll {
+      ScrollView(.horizontal, showsIndicators: false) {
+        measuredBarContent
+      }
+      .scrollBounceBehavior(.basedOnSize)
       .fixedSize(horizontal: false, vertical: true)
+      .frame(maxWidth: maxWidth)
+    } else {
+      measuredBarContent
     }
   }
 
@@ -76,6 +99,8 @@ struct SelectionBarView: View {
             Divider().frame(height: 18)
           }
           SelectionAlignControlsView(selectedCount: selectedCount, onRunAction: onRunAction)
+            .disabled(!hasUnlockedSelection)
+            .opacity(hasUnlockedSelection ? 1.0 : 0.38)
         }
         if textStyle != nil || inkStyle != nil || sectionStyle != nil || connectorStyle != nil || selectedCount >= 2 {
           Divider().frame(height: 18)
@@ -94,7 +119,10 @@ struct SelectionBarView: View {
         BaselineAlignedVoiceLabel(voice: voice.id, label: voice.label)
       }
       .buttonStyle(ConcentricBarButtonStyle(active: style.font == voice.id))
+      .accessibilityLabel(voice.label)
       .accessibilityAddTraits(style.font == voice.id ? .isSelected : [])
+      .accessibilityRemoveTraits(style.font == voice.id ? [] : .isSelected)
+      .accessibilityIdentifier("selection-font-\(voice.id)")
     }
 
     Divider().frame(height: 18)
@@ -106,13 +134,18 @@ struct SelectionBarView: View {
         .font(.body.weight(.medium))
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
+    .accessibilityLabel("Decrease font size")
+    .accessibilityIdentifier("selection-font-size-minus")
 
     Text(mixedNumberLabel(style.base_font_size))
       .font(.subheadline.weight(.medium).monospacedDigit())
       .opticalCapTrim(textStyle: .subheadline, weight: .medium)
       .foregroundStyle(.secondary)
+      .lineLimit(1)
+      .fixedSize(horizontal: true, vertical: false)
       .frame(minWidth: 28)
       .padding(.horizontal, 2)
+      .accessibilityIdentifier("selection-font-size-value")
 
     Button {
       onAdjustSize(2.0)
@@ -121,6 +154,8 @@ struct SelectionBarView: View {
         .font(.body.weight(.medium))
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
+    .accessibilityLabel("Increase font size")
+    .accessibilityIdentifier("selection-font-size-plus")
 
     Divider().frame(height: 18)
 
@@ -132,11 +167,12 @@ struct SelectionBarView: View {
   @ViewBuilder
   private func inkSection(ink: CanvasInkStyle) -> some View {
     HStack(spacing: 4) {
-      ForEach(Array(colors.enumerated()), id: \.offset) { _, swatch in
+      ForEach(Array(colors.enumerated()), id: \.offset) { idx, swatch in
         swatchButton(
           swatch: swatch,
           isMatch: sameColor(swatch, ink.color),
-          accessibilityLabel: "Recolor ink"
+          accessibilityLabel: "Recolor ink",
+          identifier: "selection-ink-color-\(idx)"
         ) {
           onSetInkColor(swatch)
         }
@@ -151,11 +187,15 @@ struct SelectionBarView: View {
         .font(.body.weight(.medium))
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
+    .accessibilityLabel("Decrease stroke width")
+    .accessibilityIdentifier("selection-ink-width-minus")
 
     Text(mixedNumberLabel(ink.base_width.map(Double.init)))
       .font(.subheadline.weight(.medium).monospacedDigit())
       .opticalCapTrim(textStyle: .subheadline, weight: .medium)
       .foregroundStyle(.secondary)
+      .lineLimit(1)
+      .fixedSize(horizontal: true, vertical: false)
       .frame(minWidth: 24)
       .padding(.horizontal, 2)
 
@@ -166,16 +206,19 @@ struct SelectionBarView: View {
         .font(.body.weight(.medium))
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
+    .accessibilityLabel("Increase stroke width")
+    .accessibilityIdentifier("selection-ink-width-plus")
   }
 
   @ViewBuilder
   private func sectionFillSection(section: CanvasSectionStyle) -> some View {
     HStack(spacing: 4) {
-      ForEach(Array(colors.enumerated()), id: \.offset) { _, swatch in
+      ForEach(Array(colors.enumerated()), id: \.offset) { idx, swatch in
         swatchButton(
           swatch: swatch,
           isMatch: sameColor(swatch, section.fill, tolL: 0.04, tolC: 0.04, tolH: 8),
-          accessibilityLabel: "Change section tint"
+          accessibilityLabel: "Change section tint",
+          identifier: "selection-section-color-\(idx)"
         ) {
           onSetSectionFill(swatch)
         }
@@ -188,11 +231,12 @@ struct SelectionBarView: View {
   private func connectorSection(connector: CanvasConnectorStyle) -> some View {
     let activeCaps = connectorCapPreset(connector)
     HStack(spacing: 4) {
-      ForEach(Array(colors.enumerated()), id: \.offset) { _, swatch in
+      ForEach(Array(colors.enumerated()), id: \.offset) { idx, swatch in
         swatchButton(
           swatch: swatch,
           isMatch: sameColor(swatch, connector.color, tolL: 0.04, tolC: 0.04, tolH: 8),
-          accessibilityLabel: "Recolor connector"
+          accessibilityLabel: "Recolor connector",
+          identifier: "selection-connector-color-\(idx)"
         ) {
           onSetConnectorColor(swatch)
         }
@@ -207,11 +251,15 @@ struct SelectionBarView: View {
         .font(.body.weight(.medium))
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
+    .accessibilityLabel("Decrease connector width")
+    .accessibilityIdentifier("selection-connector-width-minus")
 
     Text(mixedNumberLabel(connector.width.map(Double.init)))
       .font(.subheadline.weight(.medium).monospacedDigit())
       .opticalCapTrim(textStyle: .subheadline, weight: .medium)
       .foregroundStyle(.secondary)
+      .lineLimit(1)
+      .fixedSize(horizontal: true, vertical: false)
       .frame(minWidth: 24)
       .padding(.horizontal, 2)
 
@@ -222,6 +270,8 @@ struct SelectionBarView: View {
         .font(.body.weight(.medium))
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
+    .accessibilityLabel("Increase connector width")
+    .accessibilityIdentifier("selection-connector-width-plus")
 
     Divider().frame(height: 18)
 
@@ -229,6 +279,7 @@ struct SelectionBarView: View {
       active: activeCaps == "none",
       icon: "minus",
       label: "No arrows",
+      identifier: "selection-connector-caps-none",
       startCap: "none",
       endCap: "none"
     )
@@ -236,6 +287,7 @@ struct SelectionBarView: View {
       active: activeCaps == "end",
       icon: "arrow.right",
       label: "End arrow",
+      identifier: "selection-connector-caps-end",
       startCap: "none",
       endCap: "arrow"
     )
@@ -243,6 +295,7 @@ struct SelectionBarView: View {
       active: activeCaps == "both",
       icon: "arrow.left.and.right",
       label: "Both arrows",
+      identifier: "selection-connector-caps-both",
       startCap: "arrow",
       endCap: "arrow"
     )
@@ -255,10 +308,25 @@ struct SelectionBarView: View {
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
     .accessibilityLabel("Edit Connector Label")
+    .accessibilityIdentifier("selection-edit-connector-label")
   }
 
   @ViewBuilder
   private var universalActionsSection: some View {
+    if hasMediaSelection {
+      let isAllLocked = activeMediaLock == true
+      Button {
+        onRunAction("arrange.toggle_lock")
+      } label: {
+        Image(systemName: isAllLocked ? "lock.open" : "lock")
+          .font(.body.weight(.medium))
+      }
+      .buttonStyle(ConcentricBarButtonStyle(active: isAllLocked))
+      .accessibilityLabel(isAllLocked ? "Unlock" : "Lock")
+      .accessibilityValue(isAllLocked ? "Locked" : "Unlocked")
+      .accessibilityIdentifier("selection-toggle-lock")
+    }
+
     if canGroup {
       Button {
         onRunAction("arrange.group")
@@ -268,6 +336,7 @@ struct SelectionBarView: View {
       }
       .buttonStyle(ConcentricBarButtonStyle(active: false))
       .accessibilityLabel("Group Selection")
+      .accessibilityIdentifier("selection-group")
     }
 
     if canUngroup {
@@ -279,6 +348,7 @@ struct SelectionBarView: View {
       }
       .buttonStyle(ConcentricBarButtonStyle(active: false))
       .accessibilityLabel("Ungroup Selection")
+      .accessibilityIdentifier("selection-ungroup")
     }
 
     Button {
@@ -288,7 +358,10 @@ struct SelectionBarView: View {
         .font(.body.weight(.medium))
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
+    .disabled(!hasUnlockedSelection)
+    .opacity(hasUnlockedSelection ? 1.0 : 0.38)
     .accessibilityLabel("Duplicate")
+    .accessibilityIdentifier("selection-duplicate")
 
     Button {
       onRunAction("arrange.bring_forward")
@@ -297,7 +370,10 @@ struct SelectionBarView: View {
         .font(.body.weight(.medium))
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
+    .disabled(!hasUnlockedSelection)
+    .opacity(hasUnlockedSelection ? 1.0 : 0.38)
     .accessibilityLabel("Bring to Front")
+    .accessibilityIdentifier("selection-bring-forward")
 
     Button {
       onRunAction("arrange.send_backward")
@@ -306,7 +382,10 @@ struct SelectionBarView: View {
         .font(.body.weight(.medium))
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
+    .disabled(!hasUnlockedSelection)
+    .opacity(hasUnlockedSelection ? 1.0 : 0.38)
     .accessibilityLabel("Send to Back")
+    .accessibilityIdentifier("selection-send-backward")
 
     Button {
       onRunAction("edit.delete_selection")
@@ -316,13 +395,17 @@ struct SelectionBarView: View {
         .foregroundStyle(.red)
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
+    .disabled(!hasUnlockedSelection)
+    .opacity(hasUnlockedSelection ? 1.0 : 0.38)
     .accessibilityLabel("Delete")
+    .accessibilityIdentifier("selection-delete")
   }
 
   private func swatchButton(
     swatch: OklchColor,
     isMatch: Bool,
     accessibilityLabel: String,
+    identifier: String,
     action: @escaping () -> Void
   ) -> some View {
     Button(action: action) {
@@ -340,9 +423,11 @@ struct SelectionBarView: View {
       .frame(width: 32, height: 32)
       .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
-    .buttonStyle(.plain)
+    .buttonStyle(NativeTapButtonStyle())
     .accessibilityLabel(accessibilityLabel)
     .accessibilityAddTraits(isMatch ? .isSelected : [])
+    .accessibilityRemoveTraits(isMatch ? [] : .isSelected)
+    .accessibilityIdentifier(identifier)
   }
 
   private func alignButton(current: String?, align: String, icon: String) -> some View {
@@ -353,13 +438,17 @@ struct SelectionBarView: View {
         .font(.body.weight(.medium))
     }
     .buttonStyle(ConcentricBarButtonStyle(active: current == align))
+    .accessibilityLabel("Align \(align)")
     .accessibilityAddTraits(current == align ? .isSelected : [])
+    .accessibilityRemoveTraits(current == align ? [] : .isSelected)
+    .accessibilityIdentifier("selection-align-\(align)")
   }
 
   private func connectorCapButton(
     active: Bool,
     icon: String,
     label: String,
+    identifier: String,
     startCap: String,
     endCap: String
   ) -> some View {
@@ -372,6 +461,8 @@ struct SelectionBarView: View {
     .buttonStyle(ConcentricBarButtonStyle(active: active))
     .accessibilityLabel(label)
     .accessibilityAddTraits(active ? .isSelected : [])
+    .accessibilityRemoveTraits(active ? [] : .isSelected)
+    .accessibilityIdentifier(identifier)
   }
 
   private func mixedNumberLabel(_ value: Double?) -> String {

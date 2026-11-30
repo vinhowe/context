@@ -94,7 +94,15 @@ impl ToolPreferences {
         self.color_presets
             .get(self.active_color_index)
             .copied()
-            .unwrap_or(Oklch::new(0.62, 0.19, 255.0, 1.0))
+            .filter(|c| c.l.is_finite() && c.c.is_finite() && c.h.is_finite() && c.a.is_finite())
+            .map_or(Oklch::new(0.62, 0.19, 255.0, 1.0), |c| {
+                Oklch::new(
+                    c.l.clamp(0.0, 1.0),
+                    c.c.clamp(0.0, 1.0),
+                    c.h.rem_euclid(360.0),
+                    c.a.clamp(0.0, 1.0),
+                )
+            })
     }
 
     pub fn select_pen_preset(&mut self, index: u8) {
@@ -130,7 +138,20 @@ impl ToolPreferences {
     }
 
     pub fn add_color(&mut self, color: Oklch) -> usize {
-        self.color_presets.push(color);
+        if !(color.l.is_finite()
+            && color.c.is_finite()
+            && color.h.is_finite()
+            && color.a.is_finite())
+        {
+            return self.active_color_index;
+        }
+        let clean = Oklch::new(
+            color.l.clamp(0.0, 1.0),
+            color.c.clamp(0.0, 1.0),
+            color.h.rem_euclid(360.0),
+            color.a.clamp(0.0, 1.0),
+        );
+        self.color_presets.push(clean);
         let idx = self.color_presets.len().saturating_sub(1);
         self.active_color_index = idx;
         idx

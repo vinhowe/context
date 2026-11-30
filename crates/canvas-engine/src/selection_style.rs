@@ -274,6 +274,23 @@ pub fn selected_connector_style(engine: &CanvasEngine) -> Option<ConnectorStyleV
     aggregate_connector_style(engine)
 }
 
+/// Aggregated lock state projected when the selection targets one or more `Media` nodes.
+#[must_use]
+pub fn selected_media_lock(engine: &CanvasEngine) -> Option<PropertyState<bool>> {
+    if engine.selection.is_empty() || matches!(engine.tool, ToolState::EditingText { .. }) {
+        return None;
+    }
+    let mut locked = PropertyFold::new();
+    for id in selected_style_target_ids(engine) {
+        if let Some(node) = engine.sync.view_doc.nodes.get(&id)
+            && let NodeKind::Media { is_locked, .. } = &node.kind
+        {
+            locked.push_eq(*is_locked);
+        }
+    }
+    locked.finish()
+}
+
 /// Apply a style mutation across all currently targeted Card/Loose-Text nodes atomically.
 pub fn mutate_selected_card_style(engine: &mut CanvasEngine, mut f: impl FnMut(&mut CardStyle)) {
     let mut updated = Vec::new();
@@ -289,7 +306,7 @@ pub fn mutate_selected_card_style(engine: &mut CanvasEngine, mut f: impl FnMut(&
             {
                 f(style);
                 let text = engine.sync.text.get_text(text_key);
-                let laid = canvas_layout::layout_card_styled(&text, next.bounds.width, style);
+                let laid = engine.layout_card(&text, next.bounds.width, style);
                 let min_h = match style.chrome {
                     CardChrome::Card => next.bounds.height.max(130.0),
                     CardChrome::Loose => 0.0,
@@ -325,7 +342,22 @@ pub fn set_selected_align(engine: &mut CanvasEngine, align: TextAlign) {
     mutate_selected_card_style(engine, |style| style.align = align);
 }
 
+fn sanitize_oklch(color: Oklch) -> Option<Oklch> {
+    if !(color.l.is_finite() && color.c.is_finite() && color.h.is_finite() && color.a.is_finite()) {
+        return None;
+    }
+    Some(Oklch::new(
+        color.l.clamp(0.0, 1.0),
+        color.c.clamp(0.0, 1.0),
+        color.h.rem_euclid(360.0),
+        color.a.clamp(0.0, 1.0),
+    ))
+}
+
 pub fn adjust_selected_font_size(engine: &mut CanvasEngine, delta_px: f64) {
+    if !delta_px.is_finite() {
+        return;
+    }
     mutate_selected_card_style(engine, |style| {
         style.base_font_size = (style.base_font_size + delta_px).clamp(10.0, 128.0);
     });
@@ -355,10 +387,16 @@ fn mutate_selected_ink(engine: &mut CanvasEngine, mut f: impl FnMut(&mut InkStro
 }
 
 pub fn set_selected_ink_color(engine: &mut CanvasEngine, color: Oklch) {
-    mutate_selected_ink(engine, |stroke| stroke.color = color);
+    let Some(clean) = sanitize_oklch(color) else {
+        return;
+    };
+    mutate_selected_ink(engine, |stroke| stroke.color = clean);
 }
 
 pub fn adjust_selected_ink_width(engine: &mut CanvasEngine, delta: f32) {
+    if !delta.is_finite() {
+        return;
+    }
     mutate_selected_ink(engine, |stroke| {
         stroke.base_width = (stroke.base_width + delta).clamp(1.0, 24.0);
     });
@@ -366,7 +404,10 @@ pub fn adjust_selected_ink_width(engine: &mut CanvasEngine, delta: f32) {
 
 /// Recolor targeted Sections atomically (preserving gentle `FigJam` translucent tint alpha).
 pub fn set_selection_section_fill(engine: &mut CanvasEngine, color: Oklch) {
-    let fill = Oklch::new(color.l, color.c, color.h, 0.16);
+    let Some(clean) = sanitize_oklch(color) else {
+        return;
+    };
+    let fill = Oklch::new(clean.l, clean.c, clean.h, 0.16);
     let mut updated = Vec::new();
     for id in selected_style_target_ids(engine) {
         if let Some(existing) = engine.sync.view_doc.nodes.get(&id)
@@ -392,11 +433,17 @@ pub fn set_selection_section_fill(engine: &mut CanvasEngine, color: Oklch) {
 
 /// Recolor targeted Connectors atomically.
 pub fn set_selection_connector_color(engine: &mut CanvasEngine, color: Oklch) {
-    mutate_selected_connectors(engine, |c, _, _, _| *c = color);
+    let Some(clean) = sanitize_oklch(color) else {
+        return;
+    };
+    mutate_selected_connectors(engine, |c, _, _, _| *c = clean);
 }
 
 /// Adjust stroke width across targeted Connectors (`1..=12`).
 pub fn adjust_selection_connector_width(engine: &mut CanvasEngine, delta: f32) {
+    if !delta.is_finite() {
+        return;
+    }
     mutate_selected_connectors(engine, |_, w, _, _| *w = (*w + delta).clamp(1.0, 12.0));
 }
 

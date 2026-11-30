@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForSelector } from "./e2e-cdp.ts";
-import { CDP_MOD, clickAt, dragMouse, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
+import { CDP_MOD, clickAt, dragMouse, pressKey } from "./e2e-cdp-input.ts";
+import { queryInspectCards } from "./e2e-inspect.ts";
 import { assertNoBrowserErrors, createCardViaToolbar, openBoardPage, selectBoxCenter } from "./e2e-page-ops.ts";
 import { assertEqual, assertOk, type RectBox, type TestCase } from "./e2e-types.ts";
 
@@ -16,7 +17,7 @@ async function createThreeSpreadCards(cdp: Parameters<typeof createCardViaToolba
     { x: c2.left + c2.width * 0.5 + 360, y: c2.top + c2.height * 0.5 + 160 },
   ]);
   await createCardViaToolbar(cdp, "AlignC");
-  const boxes = await queryBoxes(cdp, "[data-card-id]");
+  const boxes = await queryInspectCards(cdp);
   if (boxes.length < 3) throw new Error("Expected 3 spread cards");
   return boxes;
 }
@@ -37,7 +38,7 @@ export const TIER1_3C_ALIGN: TestCase[] = [
         await waitForSelector(cdp, '[data-selection-action="align_left"]');
         await cdp.evalJson(`document.querySelector('[data-selection-action="align_left"]')?.click()`);
         await delay(120);
-        const aligned = await queryBoxes(cdp, "[data-card-id]");
+        const aligned = await queryInspectCards(cdp);
         const xs = aligned.map((b) => b.left);
         assertOk(Math.max(...xs) - Math.min(...xs) < 2, `Align left failed: ${xs.join(",")}`);
         assertNoBrowserErrors(cdp);
@@ -61,7 +62,7 @@ export const TIER1_3C_ALIGN: TestCase[] = [
         await waitForSelector(cdp, '[data-selection-action="align_top"]');
         await cdp.evalJson(`document.querySelector('[data-selection-action="align_top"]')?.click()`);
         await delay(120);
-        const aligned = await queryBoxes(cdp, "[data-card-id]");
+        const aligned = await queryInspectCards(cdp);
         const ys = aligned.map((b) => b.top);
         assertOk(Math.max(...ys) - Math.min(...ys) < 2, `Align top failed: ${ys.join(",")}`);
         assertNoBrowserErrors(cdp);
@@ -85,7 +86,7 @@ export const TIER1_3C_ALIGN: TestCase[] = [
         await waitForSelector(cdp, '[data-selection-action="distribute_horizontal"]');
         await cdp.evalJson(`document.querySelector('[data-selection-action="distribute_horizontal"]')?.click()`);
         await delay(120);
-        const sorted = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => a.left - b.left);
+        const sorted = (await queryInspectCards(cdp)).sort((a, b) => a.left - b.left);
         const s0 = sorted[0];
         const s1 = sorted[1];
         const s2 = sorted[2];
@@ -114,7 +115,7 @@ export const TIER1_3C_ALIGN: TestCase[] = [
         await waitForSelector(cdp, '[data-selection-action="distribute_vertical"]');
         await cdp.evalJson(`document.querySelector('[data-selection-action="distribute_vertical"]')?.click()`);
         await delay(120);
-        const sorted = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => a.top - b.top);
+        const sorted = (await queryInspectCards(cdp)).sort((a, b) => a.top - b.top);
         const s0 = sorted[0];
         const s1 = sorted[1];
         const s2 = sorted[2];
@@ -149,7 +150,7 @@ export const TIER1_3C_ALIGN: TestCase[] = [
         await delay(120);
         await pressKey(cdp, "z", "KeyZ", CDP_MOD.CTRL);
         await delay(120);
-        const afterXs = (await queryBoxes(cdp, "[data-card-id]")).map((b) => Math.round(b.left)).join(",");
+        const afterXs = (await queryInspectCards(cdp)).map((b) => Math.round(b.left)).join(",");
         assertEqual(afterXs, beforeXs, "Ctrl+Z did not restore pre-align positions atomically");
         assertNoBrowserErrors(cdp);
       } finally {

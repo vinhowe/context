@@ -19,13 +19,18 @@ mod frame;
 mod geometry;
 mod hierarchy;
 mod ink;
+mod inspect;
 mod keymap;
+mod layout_cache;
+mod pack_media;
+mod pack_viewport;
 mod presence;
 mod resolve;
 mod scene;
 mod select;
 mod selection_style;
 mod semantic;
+mod slug;
 mod state;
 mod widget;
 
@@ -39,16 +44,30 @@ use canvas_sync::{BoardDoc, InvariantViolation, SyncClient, UndoStack, Utf16Spli
 use eraser::{begin_erase, cancel_erase, finalize_erase_patch, sweep_erase};
 use ink::{begin_wet_stroke, finalize_wet_stroke, push_wet_sample};
 use presence::PeerTracker;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+use std::sync::{Arc, Mutex};
 
 pub use actions::{ActionCheckKind, ActionCheckState, ActionDescriptor, ActionEffect, ActionId};
 pub use editing::{EditSessionView, RenderedCard, VisibleConnector, VisibleSection};
 pub use fonts::FontRegistry;
 pub use frame::{
     DRAW_OP_FLOATS, DRAW_OP_GLYPH, DRAW_OP_IMAGE, DRAW_OP_INK, DRAW_OP_RECT, FrameScratch,
-    GpuFrame, INK_FLOATS_PER_SEGMENT, RECT_FLOATS_PER_INSTANCE,
+    GLYPH_FLOATS_PER_INSTANCE, GlyphInstance, GpuFrame, IMAGE_FLOATS_PER_QUAD,
+    INK_FLOATS_PER_SEGMENT, ImageAssetDescriptor, ImageAssetKind, ImageQuadInstance,
+    RECT_FLOATS_PER_INSTANCE, SLUG_FLOATS_PER_CURVE, SlugBand, SlugCurve, pack_u23_bits,
+};
+pub use inspect::{
+    CameraInspection, CanvasViewportInspection, CardInspection, CardRunInspection,
+    ConnectorHandleInspection, ConnectorInspection, MediaInspection, PeerInspection,
+    PointHandleInspection, PointInspection, RectInspection, SectionInspection,
+    SelectionBoxInspection, SelectionInspection, SnapGuideInspection, ViewportInspection,
+    WidgetInspection,
 };
 pub use keymap::{KeyOutcome, KeyPress, MOD_ALT, MOD_PRIMARY, MOD_SHIFT, SpringHold};
+pub use layout_cache::{CardLayoutCache, DEFAULT_LAYOUT_CACHE_CAPACITY, LayoutCacheKey};
+pub use pack_media::{
+    IMAGE_FLAG_BORDER, IMAGE_FLAG_LOCKED, MAX_PREFETCH_OFFSCREEN_MEDIA, MediaAssetStatus,
+};
 pub use presence::{PresenceStep, ScreenPeerPresence};
 pub use resolve::resolve_command;
 pub use select::{
@@ -59,6 +78,10 @@ pub use selection_style::{
     ConnectorStyleView, InkStyleView, PropertyState, SectionStyleView, TextStyleView,
 };
 pub use semantic::project_semantic_tree;
+pub use slug::{
+    CachedSlugGlyph, SlugGlyphCache, SlugGlyphKey, coords_hash, extract_font_glyph_curves,
+    extract_ratex_path_curves,
+};
 pub use state::{
     ActiveErase, InputModality, ResizeHandle, SnapGuide, ToolMode, ToolState, WetInkStroke,
 };
@@ -66,6 +89,20 @@ pub use widget::{InkOcrResult, PendingOcrStroke, VisibleWidget, WidgetCreateSpec
 
 const MAX_FLIGHT_RECORDER_EVENTS: usize = 2_048;
 const MAX_ACTION_MRU: usize = 32;
+pub(crate) const MAX_CAMERA_ORIGIN: f64 = 1e15;
+pub(crate) const MAX_WORLD_COORD: f64 = 1e15;
+
+pub(crate) fn is_bounded_world(world: Vec2) -> bool {
+    world.is_finite() && world.x.abs() <= MAX_WORLD_COORD && world.y.abs() <= MAX_WORLD_COORD
+}
+
+pub(crate) fn is_safe_camera(cam: Camera) -> bool {
+    cam.origin.is_finite()
+        && cam.zoom.is_finite()
+        && cam.zoom > 0.0
+        && cam.origin.x.abs() <= MAX_CAMERA_ORIGIN
+        && cam.origin.y.abs() <= MAX_CAMERA_ORIGIN
+}
 
 /// Headless, deterministic canvas session owning truth, sync state, camera, undo, and GPU scratch buffers.
 #[derive(Debug)]
@@ -94,7 +131,16 @@ pub struct CanvasEngine {
     active_gesture_id: Option<u64>,
     flight_recorder: VecDeque<InputEvent>,
     is_dark: bool,
+    viewport: Vec2,
+    dpr: f64,
+    editing_section: Option<NodeId>,
+    editing_connector: Option<NodeId>,
     fonts: FontRegistry,
+    loaded_fallback_scripts: u32,
+    layout_runtime: Mutex<layout_cache::LayoutRuntime>,
+    slug_cache: slug::SlugGlyphCache,
+    media_statuses: HashMap<(String, Option<u32>), MediaAssetStatus>,
+    needs_redraw: bool,
     scratch: FrameScratch,
 }
 
@@ -141,7 +187,16 @@ impl CanvasEngine {
             active_gesture_id: None,
             flight_recorder: VecDeque::with_capacity(MAX_FLIGHT_RECORDER_EVENTS),
             is_dark: true,
+            viewport: Vec2::new(1280.0, 800.0),
+            dpr: 1.0,
+            editing_section: None,
+            editing_connector: None,
             fonts: FontRegistry::default(),
+            loaded_fallback_scripts: 0,
+            layout_runtime: Mutex::new(layout_cache::LayoutRuntime::default()),
+            slug_cache: slug::SlugGlyphCache::new(),
+            media_statuses: HashMap::new(),
+            needs_redraw: false,
             scratch: FrameScratch::default(),
         }
     }
@@ -151,9 +206,157 @@ impl CanvasEngine {
         self.is_dark = is_dark;
     }
 
+    /// Update active host device pixel ratio (used by `inspect_viewport`).
+    pub fn set_dpr(&mut self, dpr: f64) {
+        if dpr.is_finite() && dpr > 0.0 {
+            self.dpr = dpr;
+        }
+    }
+
+    #[must_use]
+    pub const fn dpr(&self) -> f64 {
+        self.dpr
+    }
+
+    #[must_use]
+    pub const fn viewport(&self) -> Vec2 {
+        self.viewport
+    }
+
+    /// Record whether a `Section` title is currently being edited inline in the host shell.
+    pub fn set_editing_section(&mut self, id: Option<NodeId>) {
+        if self.editing_section != id {
+            self.editing_section = id;
+            self.needs_redraw = true;
+        }
+    }
+
+    /// Record whether a `Connector` label is currently being edited inline in the host shell.
+    pub fn set_editing_connector(&mut self, id: Option<NodeId>) {
+        if self.editing_connector != id {
+            self.editing_connector = id;
+            self.needs_redraw = true;
+        }
+    }
+
+    /// Update client-reported media texture status without triggering an infinite redraw loop.
+    pub fn set_media_asset_status(
+        &mut self,
+        sha256: &str,
+        page_index: Option<u32>,
+        status: MediaAssetStatus,
+    ) {
+        if sha256.is_empty() {
+            return;
+        }
+        self.media_statuses
+            .insert((sha256.to_ascii_lowercase(), page_index), status);
+    }
+
+    /// Project typed screen-space viewport inspection state for E2E & debug hooks.
+    #[must_use]
+    pub fn inspect_viewport(&self) -> CanvasViewportInspection {
+        inspect::inspect_viewport_with(self, self.viewport, self.dpr)
+    }
+
+    /// Project typed screen-space viewport inspection state for explicit `(viewport, dpr)`.
+    #[must_use]
+    pub fn inspect_viewport_with(&self, viewport: Vec2, dpr: f64) -> CanvasViewportInspection {
+        inspect::inspect_viewport_with(self, viewport, dpr)
+    }
+
     /// Register raw TrueType/OpenType font bytes into the engine's shared font registry.
+    ///
+    /// Bumps `font_generation`, syncs voice fonts into `parley::FontContext`, clears `CardLayoutCache`,
+    /// resets `SlugGlyphCache` + `FrameScratch` Slug buffers only when an existing key's bytes are
+    /// replaced, and marks `needs_redraw = true`.
+    #[allow(clippy::needless_pass_by_value)]
     pub fn register_font(&mut self, key: String, bytes: Vec<u8>) -> bool {
-        self.fonts.register(key, bytes)
+        let outcome = self.fonts.register_detailed(&key, bytes);
+        if !outcome.changed {
+            return false;
+        }
+        if !outcome.is_math_font {
+            if outcome.replaced_existing {
+                self.loaded_fallback_scripts =
+                    self.fonts.iter_voice_blobs().fold(0_u32, |acc, (_, b)| {
+                        acc | canvas_layout::detect_font_script_mask(b.data())
+                    });
+            } else if let Some(blob) = &outcome.blob {
+                self.loaded_fallback_scripts |= canvas_layout::detect_font_script_mask(blob.data());
+            }
+            self.scratch
+                .clear_needed_fallback_scripts(self.loaded_fallback_scripts);
+        }
+        if let Ok(rt) = self.layout_runtime.get_mut() {
+            rt.cache.clear();
+            if !outcome.is_math_font {
+                if outcome.replaced_existing {
+                    rt.shaper.rebuild_voice_blobs(self.fonts.iter_voice_blobs());
+                } else if let Some(blob) = outcome.blob {
+                    let _ = rt.shaper.register_voice_blob(&outcome.canonical_key, blob);
+                }
+            }
+        }
+        if outcome.replaced_existing {
+            self.slug_cache.clear();
+            self.scratch.reset_slug_buffers();
+        }
+        self.needs_redraw = true;
+        true
+    }
+
+    /// Bitmask of non-Latin / emoji script classes (`CJK = 1`, `ARABIC = 2`, `EMOJI = 4`,
+    /// `OTHER_NON_LATIN = 8`, `HEBREW = 16`, `THAI = 32`, `DEVANAGARI = 64`) that hit `.notdef`
+    /// during shaping and are not yet fulfilled by a registered fallback font.
+    #[must_use]
+    pub fn needed_fallback_scripts(&self) -> u32 {
+        let shaper_needed = self
+            .layout_runtime
+            .lock()
+            .map_or(0, |rt| rt.shaper.needed_fallback_scripts());
+        (self.scratch.needed_fallback_scripts() | shaper_needed) & !self.loaded_fallback_scripts
+    }
+
+    /// Load all `.ttf` font files from `dir` on disk through [`CanvasEngine::register_font`].
+    ///
+    /// # Errors
+    /// Returns an `std::io::Error` if `dir` cannot be read or any `.ttf` read fails.
+    pub fn load_fonts_from_dir(&mut self, dir: &std::path::Path) -> std::io::Result<usize> {
+        let mut paths = Vec::new();
+        for entry in std::fs::read_dir(dir)? {
+            let entry = entry?;
+            let path = entry.path();
+            if path
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("ttf"))
+            {
+                paths.push(path);
+            }
+        }
+        paths.sort();
+        let mut loaded = 0_usize;
+        for path in paths {
+            let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            let bytes = std::fs::read(&path)?;
+            let _ = self.register_font(stem.to_owned(), bytes);
+            loaded = loaded.saturating_add(1);
+        }
+        Ok(loaded)
+    }
+
+    /// True if a font registration or invalidation requested an immediate redraw.
+    #[must_use]
+    pub const fn needs_redraw(&self) -> bool {
+        self.needs_redraw
+    }
+
+    /// Return and clear the `needs_redraw` flag.
+    pub fn take_needs_redraw(&mut self) -> bool {
+        core::mem::take(&mut self.needs_redraw)
     }
 
     /// Borrow registered font assets (used by `canvas-layout` shaping and GPU vector glyph packing).
@@ -162,14 +365,102 @@ impl CanvasEngine {
         &self.fonts
     }
 
+    /// Borrow the append-only [`SlugGlyphCache`].
+    #[must_use]
+    pub const fn slug_cache(&self) -> &slug::SlugGlyphCache {
+        &self.slug_cache
+    }
+
+    /// Mutably borrow [`SlugGlyphCache`] (for M2a GPU glyph packing).
+    pub fn slug_cache_mut(&mut self) -> &mut slug::SlugGlyphCache {
+        &mut self.slug_cache
+    }
+
+    /// Split-borrow `(&mut SlugGlyphCache, &mut FrameScratch, &FontRegistry)` for M2a packing.
+    pub fn slug_pack_parts_mut(
+        &mut self,
+    ) -> (&mut slug::SlugGlyphCache, &mut FrameScratch, &FontRegistry) {
+        (&mut self.slug_cache, &mut self.scratch, &self.fonts)
+    }
+
+    /// Pack or reuse a cached font glyph in `FrameScratch` using a registered `font_blob_id`.
+    pub fn pack_slug_font_glyph(
+        &mut self,
+        font_blob_id: u64,
+        font_index: u32,
+        normalized_coords: &[i16],
+        glyph_id: u32,
+    ) -> Option<slug::CachedSlugGlyph> {
+        let blob = self.fonts.blob_by_id(font_blob_id)?;
+        self.slug_cache.get_or_insert_font_glyph(
+            &mut self.scratch,
+            blob.data(),
+            font_blob_id,
+            font_index,
+            normalized_coords,
+            glyph_id,
+        )
+    }
+
+    /// Pack or reuse a cached filled `RaTeX` path contour in `FrameScratch`.
+    pub fn pack_slug_path(
+        &mut self,
+        path_hash: u64,
+        commands: &[ratex_types::path_command::PathCommand],
+    ) -> Option<slug::CachedSlugGlyph> {
+        self.slug_cache
+            .get_or_insert_path(&mut self.scratch, path_hash, commands)
+    }
+
+    /// Return `(hits, misses, cached_entries)` from `CardLayoutCache`.
+    #[must_use]
+    pub fn layout_cache_stats(&self) -> (u64, u64, usize) {
+        if let Ok(rt) = self.layout_runtime.lock() {
+            (rt.cache.hits(), rt.cache.misses(), rt.cache.len())
+        } else {
+            (0, 0, 0)
+        }
+    }
+
+    /// Shape and cache a card layout using the engine's `parley` + `RaTeX` runtime and `CardLayoutCache`.
+    #[must_use]
+    pub fn layout_card(
+        &self,
+        text: &str,
+        width: f64,
+        style: &CardStyle,
+    ) -> Arc<canvas_layout::CardLayout> {
+        let font_gen = self.fonts.generation();
+        if let Ok(mut rt) = self.layout_runtime.lock() {
+            return rt.layout_card(text, width, style, font_gen);
+        }
+        Arc::new(canvas_layout::layout_card_styled_with_context(
+            text,
+            width,
+            style,
+            None,
+            &canvas_layout::RatexMathLayouter,
+        ))
+    }
+
     /// Borrow the current optimistic board document (`SyncClient::view_doc`).
     #[must_use]
     pub const fn doc(&self) -> &BoardDoc {
         &self.sync.view_doc
     }
 
-    pub(crate) const fn effective_scene(&self) -> scene::EffectiveScene<'_> {
-        scene::EffectiveScene::live(&self.sync.view_doc, &self.tool, &self.peers)
+    pub(crate) fn layout_hook(&self) -> (&Mutex<layout_cache::LayoutRuntime>, u64) {
+        (&self.layout_runtime, self.fonts.generation())
+    }
+
+    pub(crate) fn effective_scene(&self) -> scene::EffectiveScene<'_> {
+        scene::EffectiveScene::live_with_layout(
+            &self.sync.view_doc,
+            &self.tool,
+            &self.peers,
+            &self.layout_runtime,
+            self.fonts.generation(),
+        )
     }
 
     /// Update client identity before opening a sync connection so generated node/op IDs are unique.
@@ -458,9 +749,10 @@ impl CanvasEngine {
             }
             ToolState::Resizing(res) => {
                 if let Some((world, aspect_lock, from_center)) = res.last_preview {
+                    let hook = (&self.layout_runtime, self.fonts.generation());
                     select::apply_resize_preview(
                         &mut self.sync.view_doc,
-                        &self.sync.text,
+                        (&self.sync.text, Some(hook)),
                         res,
                         world,
                         select::ResizeFlags {
@@ -472,9 +764,10 @@ impl CanvasEngine {
             }
             ToolState::Rotating(rot) => {
                 if rot.delta_rad.abs() > 1e-6 {
+                    let hook = (&self.layout_runtime, self.fonts.generation());
                     select::apply_rotate_preview(
                         &mut self.sync.view_doc,
-                        &self.sync.text,
+                        (&self.sync.text, Some(hook)),
                         &rot.originals,
                         rot.pivot_world,
                         rot.delta_rad,
@@ -637,11 +930,15 @@ impl CanvasEngine {
             return None;
         }
         let world = self.camera.screen_to_world(screen_pos);
-        let hit = geometry::hit_test_deep_node(
+        if !is_bounded_world(world) {
+            return None;
+        }
+        let hit = geometry::hit_test_deep_node_with_layout(
             &self.sync.view_doc,
             &self.sync.text,
             world,
             self.camera.zoom,
+            Some(self.layout_hook()),
         )?;
         self.sync
             .view_doc
@@ -801,7 +1098,8 @@ impl CanvasEngine {
     pub fn queue_presence_screen(&mut self, screen_pos: Option<Vec2>) {
         let cursor_world = screen_pos
             .filter(|p| p.is_finite())
-            .map(|p| self.camera.screen_to_world(p));
+            .map(|p| self.camera.screen_to_world(p))
+            .filter(|&w| is_bounded_world(w));
         let tool = self.tool_mode.as_str();
         let ephemeral = if ephemeral::tool_has_ephemeral(&self.tool) {
             let gid = *self.active_gesture_id.get_or_insert_with(|| {
@@ -934,7 +1232,7 @@ impl CanvasEngine {
         style: CardStyle,
     ) -> Result<NodeId, Rejection> {
         let id = self.alloc_node_id("card");
-        let z_order = format!("a{:06}", self.next_id_seq);
+        let z_order = self.alloc_foreground_z_order();
         let fill = Oklch::new(0.205, 0.0, 0.0, 1.0);
         let node = Node {
             id: id.clone(),
@@ -1026,15 +1324,43 @@ impl CanvasEngine {
     /// Prepare flat 48-byte aligned camera-relative GPU buffers reusing scratch memory.
     #[must_use]
     pub fn prepare_frame(&mut self, viewport: Vec2) -> GpuFrame<'_> {
-        self.scratch.build(&frame::FrameInput {
+        let safe_vp = Vec2::new(
+            if viewport.x.is_finite() {
+                viewport.x.max(0.0)
+            } else {
+                0.0
+            },
+            if viewport.y.is_finite() {
+                viewport.y.max(0.0)
+            } else {
+                0.0
+            },
+        );
+        if viewport.is_finite() && viewport.x >= 0.0 && viewport.y >= 0.0 {
+            self.viewport = viewport;
+        }
+        let font_gen = self.fonts.generation();
+        self.scratch.build(&mut frame::FrameInput {
             doc: &self.sync.view_doc,
             text: &self.sync.text,
             tool: &self.tool,
             peers: &self.peers,
             camera: self.camera,
-            viewport,
+            viewport: safe_vp,
+            dpr: self.dpr,
             active_color: self.prefs.active_color(),
             is_dark: self.is_dark,
+            layout: Some((&self.layout_runtime, font_gen)),
+            fonts: &self.fonts,
+            slug_cache: &mut self.slug_cache,
+            media_statuses: &self.media_statuses,
+            selection: &self.selection,
+            hovered_node: self.hovered_node.as_ref(),
+            hover_screen: self.hover_screen,
+            tool_mode: self.tool_mode,
+            input_modality: self.input_modality,
+            editing_section: self.editing_section.as_ref(),
+            editing_connector: self.editing_connector.as_ref(),
         })
     }
 
@@ -1047,7 +1373,12 @@ impl CanvasEngine {
     /// Project the canonical Semantic Tree powering `VoiceOver`, ARIA, and AI MCP tools.
     #[must_use]
     pub fn semantic_tree(&self) -> SemanticTree {
-        semantic::project_semantic_tree(&self.sync.view_doc, &self.sync.text, Some(self.camera))
+        semantic::project_semantic_tree_with_runtime(
+            &self.sync.view_doc,
+            &self.sync.text,
+            Some(self.camera),
+            Some((&self.layout_runtime, self.fonts.generation())),
+        )
     }
 
     /// Assert all board invariants hold.
@@ -1069,6 +1400,23 @@ impl CanvasEngine {
         }
     }
 
+    pub(crate) fn alloc_foreground_z_order(&mut self) -> String {
+        let seq = self.next_id_seq;
+        self.next_id_seq = self.next_id_seq.saturating_add(1);
+        let cand = format!("a{seq:06}");
+        let max_z = self
+            .sync
+            .view_doc
+            .nodes
+            .values()
+            .map(|n| n.z_order.as_str())
+            .max();
+        match max_z {
+            Some(m) if m >= cand.as_str() => format!("{m}z{seq:06}"),
+            _ => cand,
+        }
+    }
+
     fn cancel_active_tool(&mut self) {
         let prev = core::mem::take(&mut self.tool);
         let had_ephemeral = ephemeral::tool_has_ephemeral(&prev);
@@ -1086,13 +1434,26 @@ impl CanvasEngine {
     fn apply_pan(&mut self, delta: Vec2) {
         if delta.is_finite() {
             let z = Camera::clamped_zoom(self.camera.zoom);
-            self.camera.origin = self.camera.origin - delta.scale(1.0 / z);
+            let next_origin = self.camera.origin - delta.scale(1.0 / z);
+            let next = Camera {
+                origin: next_origin,
+                zoom: z,
+            };
+            if is_safe_camera(next) {
+                self.camera.origin = next_origin;
+            }
         }
     }
 
     fn apply_zoom(&mut self, screen_anchor: Vec2, factor: f64) {
-        if screen_anchor.is_finite() {
-            self.camera = self.camera.zoom_around(screen_anchor, factor);
+        if screen_anchor.is_finite()
+            && screen_anchor.x.abs() <= MAX_CAMERA_ORIGIN
+            && screen_anchor.y.abs() <= MAX_CAMERA_ORIGIN
+        {
+            let next = self.camera.zoom_around(screen_anchor, factor);
+            if is_safe_camera(next) {
+                self.camera = next;
+            }
         }
     }
 
@@ -1102,6 +1463,10 @@ impl CanvasEngine {
         }
         match self.tool_mode {
             ToolMode::Ink => {
+                let world = self.camera.screen_to_world(sample.screen);
+                if !is_bounded_world(world) {
+                    return;
+                }
                 let id = self.alloc_node_id("ink");
                 let wet = begin_wet_stroke(
                     id,
@@ -1114,6 +1479,9 @@ impl CanvasEngine {
             }
             ToolMode::Eraser => {
                 let world = self.camera.screen_to_world(sample.screen);
+                if !is_bounded_world(world) {
+                    return;
+                }
                 let radius = f64::from(self.prefs.active_eraser_radius())
                     / Camera::clamped_zoom(self.camera.zoom);
                 let mut active = begin_erase(world, radius, self.prefs.eraser_mode);
@@ -1151,6 +1519,9 @@ impl CanvasEngine {
                         continue;
                     }
                     let world = self.camera.screen_to_world(sample.screen);
+                    if !is_bounded_world(world) {
+                        continue;
+                    }
                     sweep_erase(erase, &mut self.sync.view_doc, world, || {
                         let id = *seq;
                         *seq = seq.saturating_add(1);
@@ -1181,7 +1552,7 @@ impl CanvasEngine {
         match prev {
             ToolState::DrawingInk(mut wet) => {
                 push_wet_sample(&mut wet, self.camera, sample);
-                let z_order = format!("a{:06}", self.next_id_seq);
+                let z_order = self.alloc_foreground_z_order();
                 let node = finalize_wet_stroke(wet, z_order);
                 let _ = self.dispatch(&Command::CreateNode {
                     node,
@@ -1192,13 +1563,15 @@ impl CanvasEngine {
             ToolState::Erasing(mut erase) => {
                 if sample.screen.is_finite() {
                     let world = self.camera.screen_to_world(sample.screen);
-                    let client_tag = self.sync.client_id.0.clone();
-                    let seq = &mut self.next_id_seq;
-                    sweep_erase(&mut erase, &mut self.sync.view_doc, world, || {
-                        let id = *seq;
-                        *seq = seq.saturating_add(1);
-                        NodeId(format!("ink-{client_tag}-{id}"))
-                    });
+                    if is_bounded_world(world) {
+                        let client_tag = self.sync.client_id.0.clone();
+                        let seq = &mut self.next_id_seq;
+                        sweep_erase(&mut erase, &mut self.sync.view_doc, world, || {
+                            let id = *seq;
+                            *seq = seq.saturating_add(1);
+                            NodeId(format!("ink-{client_tag}-{id}"))
+                        });
+                    }
                 }
                 if let Some(patch) = finalize_erase_patch(&erase, &mut self.sync.view_doc) {
                     self.undo.record(&patch);
@@ -3001,7 +3374,10 @@ mod tests {
             z_order: "a00099".to_owned(),
             kind: NodeKind::Media {
                 source: canvas_schema::MediaSource::Image {
-                    blob: canvas_schema::BlobHash("sha256:test".to_owned()),
+                    blob: canvas_schema::BlobHash(
+                        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                            .to_owned(),
+                    ),
                     mime: "image/png".to_owned(),
                 },
                 is_locked: false,
@@ -3425,7 +3801,10 @@ mod tests {
             z_order: "a00099".to_owned(),
             kind: NodeKind::Media {
                 source: canvas_schema::MediaSource::Image {
-                    blob: canvas_schema::BlobHash("sha256:locked".to_owned()),
+                    blob: canvas_schema::BlobHash(
+                        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                            .to_owned(),
+                    ),
                     mime: "image/png".to_owned(),
                 },
                 is_locked: true,
@@ -3843,7 +4222,10 @@ mod tests {
                         z_order: "a00002".to_owned(),
                         kind: NodeKind::Media {
                             source: canvas_schema::MediaSource::Image {
-                                blob: canvas_schema::BlobHash("sha256:locked".to_owned()),
+                                blob: canvas_schema::BlobHash(
+                        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                            .to_owned(),
+                    ),
                                 mime: "image/png".to_owned(),
                             },
                             is_locked: true,
@@ -3956,7 +4338,10 @@ mod tests {
                         z_order: "a00001".to_owned(),
                         kind: NodeKind::Media {
                             source: canvas_schema::MediaSource::Image {
-                                blob: canvas_schema::BlobHash("sha256:locked".to_owned()),
+                                blob: canvas_schema::BlobHash(
+                        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                            .to_owned(),
+                    ),
                                 mime: "image/png".to_owned(),
                             },
                             is_locked: true,
@@ -4044,7 +4429,10 @@ mod tests {
                         z_order: "a00011".to_owned(),
                         kind: NodeKind::Media {
                             source: canvas_schema::MediaSource::Image {
-                                blob: canvas_schema::BlobHash("sha256:locked".to_owned()),
+                                blob: canvas_schema::BlobHash(
+                        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                            .to_owned(),
+                    ),
                                 mime: "image/png".to_owned(),
                             },
                             is_locked: true,
@@ -4895,5 +5283,998 @@ mod tests {
         let (sb_wide, _) = assert_selection_matches_card(&engine, &wrap_id, vp);
         assert!((sb_wide.width - 500.0).abs() < 1e-4);
         assert!((sb_wide.height - sb_short.height).abs() < 1e-4);
+    }
+
+    #[test]
+    fn toggle_lock_hotkey_and_undo_redo() {
+        let mut engine = CanvasEngine::new(BoardId("f0c-lock".to_owned()));
+        let vp = Vec2::new(1280.0, 800.0);
+        let mid = insert_media_node(
+            &mut engine,
+            "m-toggle",
+            Rect::new(100.0, 120.0, 200.0, 160.0),
+        );
+
+        assert!(
+            engine
+                .search_actions("unlock", false)
+                .iter()
+                .all(|a| a.id != "arrange.unlock_all_media")
+        );
+
+        engine.select_pointer_down(Vec2::new(150.0, 160.0), false);
+        engine.select_pointer_up(Vec2::new(150.0, 160.0));
+        assert_eq!(
+            engine.selection_overlay().active_media_lock,
+            Some(PropertyState::Same(false))
+        );
+
+        let lock_res = engine.handle_key_down(
+            &KeyPress {
+                key: "l",
+                code: "KeyL",
+                mods: MOD_PRIMARY | MOD_SHIFT,
+                now_ms: 10,
+            },
+            vp,
+        );
+        assert!(lock_res.handled);
+        assert_eq!(lock_res.action_id, Some("arrange.toggle_lock"));
+        assert!(engine.doc().nodes.get(&mid).unwrap().is_locked());
+        assert!(engine.selection.contains(&mid));
+        assert!(engine.selection_overlay().selection_box.is_none());
+
+        assert!(engine.undo());
+        assert!(!engine.doc().nodes.get(&mid).unwrap().is_locked());
+        assert!(engine.redo());
+        assert!(engine.doc().nodes.get(&mid).unwrap().is_locked());
+    }
+
+    #[test]
+    fn locked_media_context_menu_unlocks_and_omits_edit_actions() {
+        let mut engine = CanvasEngine::new(BoardId("f0c-ctx".to_owned()));
+        let vp = Vec2::new(1280.0, 800.0);
+        let mid =
+            insert_locked_media_node(&mut engine, "m-ctx", Rect::new(100.0, 120.0, 200.0, 160.0));
+
+        let menu = engine.prepare_context_menu_at(Vec2::new(150.0, 160.0), false);
+        assert!(engine.selection.contains(&mid));
+        assert_eq!(menu.len(), 1);
+        assert_eq!(menu[0].id, "arrange.toggle_lock");
+        assert_eq!(menu[0].fallback_title, "Unlock");
+
+        let _ = engine.run_action(ActionId::ToggleLock, vp);
+        assert!(!engine.doc().nodes.get(&mid).unwrap().is_locked());
+    }
+
+    #[test]
+    fn unlock_all_media_and_semantic_labels() {
+        let mut engine = CanvasEngine::new(BoardId("f0c-unlock-all".to_owned()));
+        let vp = Vec2::new(1280.0, 800.0);
+        let mid =
+            insert_locked_media_node(&mut engine, "m-img", Rect::new(100.0, 120.0, 200.0, 160.0));
+        let pdf_id = NodeId("m-pdf".to_owned());
+        engine
+            .dispatch(&Command::ReplaceNodes {
+                remove: Vec::new(),
+                insert: vec![Node {
+                    id: pdf_id.clone(),
+                    parent: None,
+                    bounds: Rect::new(360.0, 120.0, 180.0, 240.0),
+                    rotation_rad: 0.0,
+                    z_order: "a00100".to_owned(),
+                    kind: NodeKind::Media {
+                        source: canvas_schema::MediaSource::PdfPage {
+                            blob: canvas_schema::BlobHash("c".repeat(64)),
+                            page_index: 0,
+                        },
+                        is_locked: true,
+                    },
+                    extra: BTreeMap::new(),
+                }],
+                agent_turn: None,
+            })
+            .unwrap();
+
+        let sem = engine.semantic_tree();
+        let labels: BTreeMap<String, String> = sem
+            .reading_order
+            .into_iter()
+            .map(|n| (n.id.0, n.label))
+            .collect();
+        assert_eq!(
+            labels.get(&mid.0).map(String::as_str),
+            Some("Image (PNG) (Locked)")
+        );
+        assert_eq!(
+            labels.get(&pdf_id.0).map(String::as_str),
+            Some("PDF page 1 (Locked)")
+        );
+
+        let unlock_all = find_action(&engine, "unlock", "arrange.unlock_all_media");
+        assert!(unlock_all.enabled);
+        let _ = engine.run_action(ActionId::UnlockAllMedia, vp);
+        assert!(!engine.doc().nodes.get(&mid).unwrap().is_locked());
+        assert!(!engine.doc().nodes.get(&pdf_id).unwrap().is_locked());
+        assert!(engine.selection.contains(&mid));
+        assert!(engine.selection.contains(&pdf_id));
+    }
+
+    #[test]
+    fn prepare_frame_sanitizes_negative_and_nan_viewports_without_panic() {
+        let mut engine = CanvasEngine::new(BoardId("vp-sanitize".to_owned()));
+        let valid_vp = Vec2::new(1024.0, 768.0);
+        let _ = engine.prepare_frame(valid_vp);
+
+        // Add an Ink stroke intersecting the origin.
+        engine.set_tool_mode(ToolMode::Ink);
+        engine.pointer_down_unified(sample(0.0, 10.0, 10), 0, false);
+        engine.pointer_move_unified(&[sample(80.0, 40.0, 20)], 0);
+        engine.pointer_up_unified(sample(80.0, 40.0, 30));
+
+        // Start an active CreatingConnector preview.
+        engine.set_tool_mode(ToolMode::Connector);
+        engine.pointer_down_unified(sample(20.0, 20.0, 40), 0, false);
+        engine.pointer_move_unified(&[sample(160.0, 120.0, 50)], 0);
+        assert!(matches!(engine.tool, ToolState::CreatingConnector(_)));
+
+        let f_neg = engine.prepare_frame(Vec2::new(-10.0, 600.0));
+        assert!(f_neg.draw_op_count() > 0);
+        assert_eq!(engine.viewport(), valid_vp);
+
+        let f_nan = engine.prepare_frame(Vec2::new(f64::NAN, 600.0));
+        assert!(f_nan.draw_op_count() > 0);
+        assert_eq!(engine.viewport(), valid_vp);
+
+        let f_neg_y = engine.prepare_frame(Vec2::new(800.0, -50.0));
+        assert!(f_neg_y.draw_op_count() > 0);
+        assert_eq!(engine.viewport(), valid_vp);
+    }
+
+    #[test]
+    fn locked_media_over_empty_section_right_click_unlocks() {
+        let mut engine = CanvasEngine::new(BoardId("sec-media-ctx".to_owned()));
+        let vp = Vec2::new(1280.0, 800.0);
+
+        let sec_id = NodeId("sec-empty".to_owned());
+        let sec = Node {
+            id: sec_id.clone(),
+            parent: None,
+            bounds: Rect::new(50.0, 50.0, 400.0, 400.0),
+            rotation_rad: 0.0,
+            z_order: "00".to_owned(),
+            kind: NodeKind::Section {
+                title: "Empty Section".to_owned(),
+                fill: Oklch::new(0.62, 0.0, 0.0, 0.14),
+            },
+            extra: BTreeMap::new(),
+        };
+        engine
+            .dispatch(&Command::ReplaceNodes {
+                remove: Vec::new(),
+                insert: vec![sec],
+                agent_turn: None,
+            })
+            .unwrap();
+
+        let media_id = insert_locked_media_node(
+            &mut engine,
+            "m-over-sec",
+            Rect::new(100.0, 100.0, 200.0, 200.0),
+        );
+
+        // Right-click overlapping locked Media interior -> must select locked Media & expose Unlock.
+        let menu = engine.prepare_context_menu_at(Vec2::new(150.0, 150.0), false);
+        assert_eq!(engine.selection, BTreeSet::from([media_id.clone()]));
+        assert_eq!(menu.len(), 1);
+        assert_eq!(menu[0].id, "arrange.toggle_lock");
+        assert_eq!(menu[0].fallback_title, "Unlock");
+
+        // Right-clicking the Section's header pill still selects the Section, not the Media.
+        let header_menu = engine.prepare_context_menu_at(Vec2::new(70.0, 30.0), false);
+        assert_eq!(engine.selection, BTreeSet::from([sec_id]));
+        assert!(header_menu.iter().any(|a| a.id == "edit.delete_selection"));
+
+        // Unlock via ToggleLock works cleanly after right-clicking the Media again.
+        let _ = engine.prepare_context_menu_at(Vec2::new(150.0, 150.0), false);
+        assert_eq!(
+            engine.run_action(ActionId::ToggleLock, vp),
+            ActionEffect::Handled
+        );
+        assert!(!engine.doc().nodes.get(&media_id).unwrap().is_locked());
+    }
+
+    #[test]
+    fn transform_nodes_rejects_zero_sized_media_and_widget() {
+        let mut engine = CanvasEngine::new(BoardId("transform-valid".to_owned()));
+        let mid = insert_media_node(&mut engine, "m-zero", Rect::new(10.0, 10.0, 120.0, 80.0));
+        let wid = engine
+            .create_widget(
+                Rect::new(200.0, 10.0, 160.0, 100.0),
+                WidgetCreateSpec {
+                    bundle_id: "ai.zero".to_owned(),
+                    title: None,
+                    html: None,
+                    state_json: "{}".to_owned(),
+                    summary: None,
+                },
+            )
+            .unwrap();
+
+        let err_m = engine
+            .dispatch(&Command::TransformNodes {
+                updates: vec![canvas_schema::NodeTransform {
+                    id: mid,
+                    bounds: Rect::new(10.0, 10.0, 0.0, 80.0),
+                    rotation_rad: 0.0,
+                }],
+                agent_turn: None,
+            })
+            .unwrap_err();
+        assert_eq!(err_m, canvas_schema::Rejection::NonFiniteGeometry);
+
+        let err_w = engine
+            .dispatch(&Command::TransformNodes {
+                updates: vec![canvas_schema::NodeTransform {
+                    id: wid,
+                    bounds: Rect::new(200.0, 10.0, 160.0, 0.0),
+                    rotation_rad: 0.0,
+                }],
+                agent_turn: None,
+            })
+            .unwrap_err();
+        assert_eq!(err_w, canvas_schema::Rejection::NonFiniteGeometry);
+        assert!(engine.check_invariants().is_ok());
+    }
+
+    #[test]
+    fn nudge_locked_only_selection_is_disabled_and_ignored() {
+        let mut engine = CanvasEngine::new(BoardId("nudge-locked".to_owned()));
+        let vp = Vec2::new(1280.0, 800.0);
+        let orig = Rect::new(100.0, 120.0, 200.0, 160.0);
+        let mid = insert_locked_media_node(&mut engine, "m-nudge-lock", orig);
+
+        let _ = engine.prepare_context_menu_at(Vec2::new(150.0, 160.0), false);
+        assert_eq!(engine.selection, BTreeSet::from([mid.clone()]));
+        assert_eq!(
+            actions::action_availability(&engine, ActionId::NudgeLeft),
+            actions::ActionAvailability::Disabled("action.reason_locked")
+        );
+        assert_eq!(
+            actions::action_availability(&engine, ActionId::NudgeRightFast),
+            actions::ActionAvailability::Disabled("action.reason_locked")
+        );
+        assert_eq!(
+            engine.run_action(ActionId::NudgeLeft, vp),
+            ActionEffect::Ignored
+        );
+        assert_eq!(
+            engine.run_action(ActionId::NudgeRightFast, vp),
+            ActionEffect::Ignored
+        );
+        assert_eq!(engine.doc().nodes.get(&mid).unwrap().bounds, orig);
+    }
+
+    fn insert_section_node(
+        engine: &mut CanvasEngine,
+        id: &str,
+        bounds: Rect,
+        z_order: &str,
+    ) -> NodeId {
+        let sec_id = NodeId(id.to_owned());
+        let sec = Node {
+            id: sec_id.clone(),
+            parent: None,
+            bounds,
+            rotation_rad: 0.0,
+            z_order: z_order.to_owned(),
+            kind: NodeKind::Section {
+                title: "Section".to_owned(),
+                fill: Oklch::new(0.62, 0.0, 0.0, 0.14),
+            },
+            extra: BTreeMap::new(),
+        };
+        engine
+            .dispatch(&Command::ReplaceNodes {
+                remove: Vec::new(),
+                insert: vec![sec],
+                agent_turn: None,
+            })
+            .unwrap();
+        sec_id
+    }
+
+    fn insert_media_with(
+        engine: &mut CanvasEngine,
+        id: &str,
+        bounds: Rect,
+        z_order: &str,
+        is_locked: bool,
+    ) -> NodeId {
+        let mid = NodeId(id.to_owned());
+        let node = Node {
+            id: mid.clone(),
+            parent: None,
+            bounds,
+            rotation_rad: 0.0,
+            z_order: z_order.to_owned(),
+            kind: NodeKind::Media {
+                source: canvas_schema::MediaSource::Image {
+                    blob: canvas_schema::BlobHash("b".repeat(64)),
+                    mime: "image/png".to_owned(),
+                },
+                is_locked,
+            },
+            extra: BTreeMap::new(),
+        };
+        engine
+            .dispatch(&Command::ReplaceNodes {
+                remove: Vec::new(),
+                insert: vec![node],
+                agent_turn: None,
+            })
+            .unwrap();
+        mid
+    }
+
+    #[test]
+    fn context_menu_unlocked_card_beats_locked_media_in_both_z_orders() {
+        let mut engine = CanvasEngine::new(BoardId("ctx-card-vs-media".to_owned()));
+        let card_above = engine
+            .create_card(Rect::new(120.0, 120.0, 140.0, 90.0), "Above")
+            .unwrap();
+        let m_below = insert_media_with(
+            &mut engine,
+            "m-below",
+            Rect::new(80.0, 80.0, 260.0, 220.0),
+            "000010",
+            true,
+        );
+        // Case 1a: Card z_order > locked Media z_order.
+        let overlap_menu = engine.prepare_context_menu_at(Vec2::new(160.0, 160.0), false);
+        assert_eq!(engine.selection, BTreeSet::from([card_above]));
+        assert!(overlap_menu.iter().all(|a| a.id != "arrange.toggle_lock"));
+
+        // Exposed Media region selects locked Media and exposes Unlock.
+        let exposed_menu = engine.prepare_context_menu_at(Vec2::new(90.0, 90.0), false);
+        assert_eq!(engine.selection, BTreeSet::from([m_below]));
+        assert_eq!(exposed_menu.len(), 1);
+        assert_eq!(exposed_menu[0].id, "arrange.toggle_lock");
+        assert_eq!(exposed_menu[0].fallback_title, "Unlock");
+
+        // Case 1b: Card z_order < locked Media z_order.
+        let card_below = engine
+            .create_card(Rect::new(420.0, 120.0, 140.0, 90.0), "Below")
+            .unwrap();
+        let m_above = insert_media_with(
+            &mut engine,
+            "m-above",
+            Rect::new(380.0, 80.0, 260.0, 220.0),
+            "zzzzzz",
+            true,
+        );
+        let overlap_menu2 = engine.prepare_context_menu_at(Vec2::new(460.0, 160.0), false);
+        assert_eq!(engine.selection, BTreeSet::from([card_below]));
+        assert!(overlap_menu2.iter().all(|a| a.id != "arrange.toggle_lock"));
+
+        let exposed_menu2 = engine.prepare_context_menu_at(Vec2::new(390.0, 90.0), false);
+        assert_eq!(engine.selection, BTreeSet::from([m_above]));
+        assert_eq!(exposed_menu2.len(), 1);
+        assert_eq!(exposed_menu2[0].id, "arrange.toggle_lock");
+    }
+
+    #[test]
+    fn context_menu_section_header_and_border_beat_locked_media() {
+        let mut engine = CanvasEngine::new(BoardId("ctx-sec-edge-vs-media".to_owned()));
+        let sec_id = insert_section_node(
+            &mut engine,
+            "sec",
+            Rect::new(100.0, 100.0, 400.0, 300.0),
+            "a00010",
+        );
+        // Locked Media overlaps both the Section's header pill (above y=100) and its left/top border.
+        let mid = insert_media_with(
+            &mut engine,
+            "m-edge",
+            Rect::new(80.0, 60.0, 300.0, 250.0),
+            "zzzzzz",
+            true,
+        );
+
+        // Header pill hit -> selects Section.
+        let _ = engine.prepare_context_menu_at(Vec2::new(120.0, 82.0), false);
+        assert_eq!(engine.selection, BTreeSet::from([sec_id.clone()]));
+
+        // Section border edge hit -> selects Section.
+        let _ = engine.prepare_context_menu_at(Vec2::new(100.0, 200.0), false);
+        assert_eq!(engine.selection, BTreeSet::from([sec_id]));
+
+        // Strict interior hit on locked Media -> selects Media.
+        let interior_menu = engine.prepare_context_menu_at(Vec2::new(200.0, 200.0), false);
+        assert_eq!(engine.selection, BTreeSet::from([mid]));
+        assert_eq!(interior_menu[0].id, "arrange.toggle_lock");
+    }
+
+    #[test]
+    fn context_menu_locked_media_beats_empty_section_across_z_orders() {
+        let mut engine = CanvasEngine::new(BoardId("ctx-empty-sec-media".to_owned()));
+        let vp = Vec2::new(1280.0, 800.0);
+        let sec_id = insert_section_node(
+            &mut engine,
+            "sec-1",
+            Rect::new(50.0, 50.0, 500.0, 400.0),
+            "a00050",
+        );
+        let mid = insert_media_with(
+            &mut engine,
+            "m-sb",
+            Rect::new(120.0, 120.0, 160.0, 140.0),
+            "a00080",
+            false,
+        );
+
+        // Subcase 3a: SendBackward then ToggleLock (m.z_order < sec.z_order).
+        engine.selection = BTreeSet::from([mid.clone()]);
+        let _ = engine.run_action(ActionId::SendBackward, vp);
+        let _ = engine.run_action(ActionId::ToggleLock, vp);
+        assert!(engine.doc().nodes.get(&mid).unwrap().is_locked());
+        assert!(
+            engine.doc().nodes.get(&mid).unwrap().z_order
+                < engine.doc().nodes.get(&sec_id).unwrap().z_order
+        );
+
+        let menu = engine.prepare_context_menu_at(Vec2::new(180.0, 180.0), false);
+        assert_eq!(engine.selection, BTreeSet::from([mid.clone()]));
+        assert_eq!(menu[0].id, "arrange.toggle_lock");
+        assert_eq!(menu[0].fallback_title, "Unlock");
+        assert_eq!(
+            engine.run_action(ActionId::ToggleLock, vp),
+            ActionEffect::Handled
+        );
+        assert!(!engine.doc().nodes.get(&mid).unwrap().is_locked());
+
+        // Subcase 3b: BringForward on Section + ToggleLock on Media.
+        engine.selection = BTreeSet::from([sec_id.clone()]);
+        let _ = engine.run_action(ActionId::BringForward, vp);
+        engine.selection = BTreeSet::from([mid.clone()]);
+        let _ = engine.run_action(ActionId::ToggleLock, vp);
+        let menu_bf = engine.prepare_context_menu_at(Vec2::new(180.0, 180.0), false);
+        assert_eq!(engine.selection, BTreeSet::from([mid]));
+        assert_eq!(menu_bf[0].id, "arrange.toggle_lock");
+
+        // Away from Media inside the empty Section selects the Section.
+        let _ = engine.prepare_context_menu_at(Vec2::new(450.0, 350.0), false);
+        assert_eq!(engine.selection, BTreeSet::from([sec_id]));
+    }
+
+    #[test]
+    fn context_menu_locked_media_parented_to_section_still_selectable() {
+        let mut engine = CanvasEngine::new(BoardId("ctx-sec-parent-media".to_owned()));
+        let sec_id = insert_section_node(
+            &mut engine,
+            "sec-parent",
+            Rect::new(50.0, 50.0, 500.0, 400.0),
+            "a00050",
+        );
+        let child_mid = insert_media_with(
+            &mut engine,
+            "m-child",
+            Rect::new(320.0, 120.0, 120.0, 120.0),
+            "000001",
+            true,
+        );
+        let mut child_node = engine.doc().nodes.get(&child_mid).unwrap().clone();
+        child_node.parent = Some(sec_id);
+        engine
+            .dispatch(&Command::UpdateNodes {
+                nodes: vec![child_node],
+                agent_turn: None,
+            })
+            .unwrap();
+
+        let menu_child = engine.prepare_context_menu_at(Vec2::new(360.0, 180.0), false);
+        assert_eq!(engine.selection, BTreeSet::from([child_mid]));
+        assert_eq!(menu_child[0].id, "arrange.toggle_lock");
+    }
+
+    #[test]
+    fn context_menu_selected_section_and_multiselect_gap_prefer_locked_media() {
+        let mut engine = CanvasEngine::new(BoardId("ctx-sel-box-media".to_owned()));
+        let sec_id = insert_section_node(
+            &mut engine,
+            "sec-pop",
+            Rect::new(50.0, 50.0, 500.0, 400.0),
+            "a00010",
+        );
+        let card_in_sec = engine
+            .create_card(Rect::new(80.0, 80.0, 120.0, 80.0), "Child")
+            .unwrap();
+        let mut reparented = engine.doc().nodes.get(&card_in_sec).unwrap().clone();
+        reparented.parent = Some(sec_id.clone());
+        engine
+            .dispatch(&Command::UpdateNodes {
+                nodes: vec![reparented],
+                agent_turn: None,
+            })
+            .unwrap();
+
+        let locked_in_sec = insert_media_with(
+            &mut engine,
+            "m-in-sel-sec",
+            Rect::new(260.0, 180.0, 140.0, 120.0),
+            "a00005",
+            true,
+        );
+
+        // Select the non-empty Section so its interior is inside `selection_world_box`.
+        engine.selection = BTreeSet::from([sec_id]);
+        let menu = engine.prepare_context_menu_at(Vec2::new(320.0, 230.0), false);
+        assert_eq!(engine.selection, BTreeSet::from([locked_in_sec]));
+        assert_eq!(menu[0].id, "arrange.toggle_lock");
+        assert_eq!(menu[0].fallback_title, "Unlock");
+
+        // Multi-selection `{ c1, c2 }` with locked Media in the empty gap of their union AABB.
+        let c1 = engine
+            .create_card(Rect::new(700.0, 100.0, 100.0, 80.0), "C1")
+            .unwrap();
+        let c2 = engine
+            .create_card(Rect::new(1000.0, 300.0, 100.0, 80.0), "C2")
+            .unwrap();
+        let locked_in_gap = insert_media_with(
+            &mut engine,
+            "m-in-gap",
+            Rect::new(840.0, 180.0, 120.0, 100.0),
+            "a00006",
+            true,
+        );
+        engine.selection = BTreeSet::from([c1, c2]);
+        let gap_menu = engine.prepare_context_menu_at(Vec2::new(890.0, 220.0), false);
+        assert_eq!(engine.selection, BTreeSet::from([locked_in_gap]));
+        assert_eq!(gap_menu[0].id, "arrange.toggle_lock");
+    }
+
+    #[test]
+    fn context_menu_locked_media_overlapping_and_inside_group() {
+        let mut engine = CanvasEngine::new(BoardId("ctx-group-media".to_owned()));
+        let vp = Vec2::new(1280.0, 800.0);
+
+        // Case 5a: Group overlapping external locked Media.
+        let c1 = engine
+            .create_card(Rect::new(100.0, 100.0, 100.0, 80.0), "G1")
+            .unwrap();
+        let c2 = engine
+            .create_card(Rect::new(320.0, 100.0, 100.0, 80.0), "G2")
+            .unwrap();
+        engine.selection = BTreeSet::from([c1, c2]);
+        let _ = engine.run_action(ActionId::GroupSelection, vp);
+        let group_a = engine.selection.iter().next().unwrap().clone();
+
+        let ext_media = insert_media_with(
+            &mut engine,
+            "m-ext-grp",
+            Rect::new(220.0, 90.0, 80.0, 100.0),
+            "zzzzzz",
+            true,
+        );
+        // Right-clicking Group child selects Group.
+        let _ = engine.prepare_context_menu_at(Vec2::new(140.0, 140.0), false);
+        assert_eq!(engine.selection, BTreeSet::from([group_a]));
+
+        // Right-clicking exposed external Media selects Media directly & exposes Unlock.
+        let ext_menu = engine.prepare_context_menu_at(Vec2::new(260.0, 140.0), false);
+        assert_eq!(engine.selection, BTreeSet::from([ext_media]));
+        assert_eq!(ext_menu[0].id, "arrange.toggle_lock");
+
+        // Case 5b: Group containing unlocked Card + locked Media (`m.parent == Some(group_b)`).
+        let c3 = engine
+            .create_card(Rect::new(600.0, 100.0, 100.0, 80.0), "G3")
+            .unwrap();
+        let m_in_grp = insert_media_with(
+            &mut engine,
+            "m-in-grp",
+            Rect::new(740.0, 100.0, 120.0, 80.0),
+            "a00020",
+            false,
+        );
+        engine.selection = BTreeSet::from([c3, m_in_grp.clone()]);
+        let _ = engine.run_action(ActionId::GroupSelection, vp);
+        let group_b = engine.selection.iter().next().unwrap().clone();
+
+        // Lock m_in_grp directly via UpdateNodes.
+        let mut locked_child = engine.doc().nodes.get(&m_in_grp).unwrap().clone();
+        locked_child.kind = NodeKind::Media {
+            source: canvas_schema::MediaSource::Image {
+                blob: canvas_schema::BlobHash("b".repeat(64)),
+                mime: "image/png".to_owned(),
+            },
+            is_locked: true,
+        };
+        engine
+            .dispatch(&Command::UpdateNodes {
+                nodes: vec![locked_child],
+                agent_turn: None,
+            })
+            .unwrap();
+
+        // Right-clicking unlocked Card selects Group.
+        let _ = engine.prepare_context_menu_at(Vec2::new(640.0, 140.0), false);
+        assert_eq!(engine.selection, BTreeSet::from([group_b]));
+
+        // Right-clicking locked Media child selects Media directly & exposes Unlock.
+        let in_grp_menu = engine.prepare_context_menu_at(Vec2::new(790.0, 140.0), false);
+        assert_eq!(engine.selection, BTreeSet::from([m_in_grp]));
+        assert_eq!(in_grp_menu[0].id, "arrange.toggle_lock");
+    }
+
+    #[test]
+    fn context_menu_multiselect_empty_gap_preserves_selection() {
+        let mut engine = CanvasEngine::new(BoardId("ctx-gap-preserve".to_owned()));
+        let c1 = engine
+            .create_card(Rect::new(100.0, 100.0, 100.0, 80.0), "One")
+            .unwrap();
+        let c2 = engine
+            .create_card(Rect::new(340.0, 240.0, 100.0, 80.0), "Two")
+            .unwrap();
+        engine.selection = BTreeSet::from([c1.clone(), c2.clone()]);
+
+        let menu = engine.prepare_context_menu_at(Vec2::new(260.0, 200.0), false);
+        assert_eq!(engine.selection, BTreeSet::from([c1, c2]));
+        assert!(menu.iter().any(|a| a.id == "arrange.group"));
+        assert!(menu.iter().any(|a| a.id == "edit.duplicate_selection"));
+        assert!(menu.iter().any(|a| a.id == "edit.delete_selection"));
+    }
+
+    #[test]
+    fn camera_zoom_center_guards_non_finite_and_extreme_viewport() {
+        let mut engine = CanvasEngine::new(BoardId("cam-guard".to_owned()));
+        for bad_vp in [
+            Vec2::new(f64::NAN, 800.0),
+            Vec2::new(f64::INFINITY, -10.0),
+            Vec2::new(-10.0, 600.0),
+            Vec2::new(f64::MAX, f64::MAX),
+        ] {
+            let _ = engine.run_action(ActionId::ZoomIn, bad_vp);
+            assert!(engine.camera.origin.is_finite());
+            assert!(engine.camera.zoom.is_finite() && engine.camera.zoom > 0.0);
+            let _ = engine.run_action(ActionId::ZoomOut, bad_vp);
+            assert!(engine.camera.origin.is_finite());
+            assert!(engine.camera.zoom.is_finite() && engine.camera.zoom > 0.0);
+        }
+    }
+
+    #[test]
+    fn camera_pan_and_zoom_guard_overflow_at_min_zoom() {
+        let mut engine = CanvasEngine::new(BoardId("cam-overflow-guard".to_owned()));
+        for _ in 0..30 {
+            let _ = engine.run_action(ActionId::ZoomOut, Vec2::new(1280.0, 800.0));
+        }
+        assert!((engine.camera.zoom - Camera::MIN_ZOOM).abs() < 1e-9);
+
+        engine.handle_input(&InputEvent::Pan {
+            delta: Vec2::new(1e308, 1e308),
+        });
+        assert!(engine.camera.origin.is_finite());
+
+        engine.handle_input(&InputEvent::Zoom {
+            screen_anchor: Vec2::new(1e308, 1e308),
+            factor: 1.25,
+        });
+        assert!(engine.camera.origin.is_finite());
+        assert!(engine.camera.zoom.is_finite() && engine.camera.zoom > 0.0);
+
+        let inspected_json =
+            serde_json::to_string(&engine.inspect_viewport_with(Vec2::new(1280.0, 800.0), 1.0))
+                .unwrap();
+        let inspected: serde_json::Value = serde_json::from_str(&inspected_json).unwrap();
+        assert!(inspected["camera"]["x"].is_f64());
+        assert!(inspected["camera"]["y"].is_f64());
+        assert!(inspected["camera"]["zoom"].is_f64());
+    }
+
+    #[test]
+    fn selection_style_and_visible_projections_guard_non_finite_and_overflow() {
+        let mut engine = CanvasEngine::new(BoardId("style-vp-guard".to_owned()));
+        let card = engine
+            .create_card(Rect::new(40.0, 40.0, 140.0, 90.0), "Hi")
+            .unwrap();
+        engine.selection = BTreeSet::from([card]);
+        engine.adjust_selection_font_size(f64::NAN);
+        engine.set_selection_ink_color(Oklch::new(f32::NAN, f32::INFINITY, 0.0, 1.0));
+        engine.set_selection_section_fill(Oklch::new(0.5, f32::INFINITY, 0.0, 0.16));
+        engine.set_selection_connector_color(Oklch::new(0.5, 0.1, f32::NAN, 1.0));
+        engine.adjust_selection_ink_width(f32::NAN);
+        engine.adjust_selection_connector_width(f32::INFINITY);
+
+        assert!(
+            engine
+                .visible_rendered_cards(Vec2::new(f64::INFINITY, -5.0))
+                .is_empty()
+        );
+        assert!(
+            engine
+                .visible_sections(Vec2::new(f64::NAN, f64::INFINITY))
+                .is_empty()
+        );
+        assert!(
+            engine
+                .visible_connectors(Vec2::new(-10.0, f64::INFINITY))
+                .is_empty()
+        );
+        assert!(
+            engine
+                .visible_widgets(Vec2::new(f64::INFINITY, f64::NAN))
+                .is_empty()
+        );
+
+        let frame = engine.prepare_frame(Vec2::new(f64::MAX, f64::MAX));
+        assert!(frame.rect_floats.iter().all(|v| v.is_finite()));
+        assert!(frame.draw_ops.iter().all(|v| v.is_finite()));
+    }
+
+    #[test]
+    fn regression_extreme_oklch_chroma_and_hue_produce_finite_gpu_buffers() {
+        let mut engine = CanvasEngine::new(BoardId("reg-oklch".to_owned()));
+        let idx = engine.prefs.add_color(Oklch::new(-10.0, 1e30, 1e38, 1.0));
+        let active = engine.prefs.active_color();
+        assert_eq!(idx, engine.prefs.active_color_index);
+        assert!(active.l >= 0.0 && active.l <= 1.0);
+        assert!(active.c >= 0.0 && active.c <= 1.0);
+        assert!(active.h >= 0.0 && active.h <= 360.0);
+        let rgb = active.to_linear_srgb();
+        assert!(rgb.r.is_finite() && rgb.g.is_finite() && rgb.b.is_finite() && rgb.a.is_finite());
+
+        engine.set_tool_mode(ToolMode::Ink);
+        engine.handle_input(&InputEvent::PointerDown(StylusSample {
+            screen: Vec2::new(100.0, 100.0),
+            timestamp_ms: 1,
+            pressure: 0.5,
+            tilt_x: 0.0,
+            tilt_y: 0.0,
+            is_predicted: false,
+        }));
+        engine.handle_input(&InputEvent::PointerMove(vec![StylusSample {
+            screen: Vec2::new(180.0, 160.0),
+            timestamp_ms: 2,
+            pressure: 0.6,
+            tilt_x: 0.0,
+            tilt_y: 0.0,
+            is_predicted: false,
+        }]));
+        engine.handle_input(&InputEvent::PointerUp(StylusSample {
+            screen: Vec2::new(220.0, 190.0),
+            timestamp_ms: 3,
+            pressure: 0.5,
+            tilt_x: 0.0,
+            tilt_y: 0.0,
+            is_predicted: false,
+        }));
+
+        let ink_id = engine
+            .doc()
+            .nodes
+            .keys()
+            .next()
+            .expect("ink stroke created")
+            .clone();
+        engine.selection = BTreeSet::from([ink_id]);
+        engine.set_selection_ink_color(Oklch::new(0.5, 1e30, 1e38, 1.0));
+
+        // Also verify wet DrawingInk with extreme active color produces finite ink_floats.
+        engine.handle_input(&InputEvent::PointerDown(StylusSample {
+            screen: Vec2::new(20.0, 20.0),
+            timestamp_ms: 10,
+            pressure: 0.5,
+            tilt_x: 0.0,
+            tilt_y: 0.0,
+            is_predicted: false,
+        }));
+        let frame = engine.prepare_frame(Vec2::new(1280.0, 800.0));
+        assert!(!frame.ink_floats.is_empty());
+        assert!(frame.ink_floats.iter().all(|v| v.is_finite()));
+        assert!(frame.draw_ops.iter().all(|v| v.is_finite()));
+    }
+
+    #[test]
+    fn regression_drawing_ink_with_max_viewport_emits_finite_draw_ops() {
+        let mut engine = CanvasEngine::new(BoardId("reg-wet-max-vp".to_owned()));
+        engine.set_tool_mode(ToolMode::Ink);
+        engine.handle_input(&InputEvent::PointerDown(StylusSample {
+            screen: Vec2::new(50.0, 50.0),
+            timestamp_ms: 1,
+            pressure: 0.5,
+            tilt_x: 0.0,
+            tilt_y: 0.0,
+            is_predicted: false,
+        }));
+        assert!(matches!(engine.tool, ToolState::DrawingInk(_)));
+
+        let frame = engine.prepare_frame(Vec2::new(f64::MAX, f64::MAX));
+        assert!(!frame.draw_ops.is_empty());
+        assert!(frame.draw_ops.iter().all(|v| v.is_finite()));
+        assert!(frame.ink_floats.iter().all(|v| v.is_finite()));
+    }
+
+    #[test]
+    fn regression_ink_at_half_zoom_with_extreme_screen_coords_keeps_ink_floats_finite() {
+        let mut engine = CanvasEngine::new(BoardId("reg-ink-zoom".to_owned()));
+        engine.camera.zoom = 0.5;
+        engine.set_tool_mode(ToolMode::Ink);
+        engine.handle_input(&InputEvent::PointerDown(StylusSample {
+            screen: Vec2::new(1e308, 1e308),
+            timestamp_ms: 1,
+            pressure: 0.5,
+            tilt_x: 0.0,
+            tilt_y: 0.0,
+            is_predicted: false,
+        }));
+        let frame = engine.prepare_frame(Vec2::new(1280.0, 800.0));
+        assert!(frame.ink_floats.iter().all(|v| v.is_finite()));
+        assert!(frame.draw_ops.iter().all(|v| v.is_finite()));
+    }
+
+    fn assert_selection_json_finite(inspected: &serde_json::Value) {
+        assert!(inspected["camera"]["x"].is_f64());
+        assert!(inspected["camera"]["y"].is_f64());
+        assert!(inspected["camera"]["zoom"].is_f64());
+        assert!(inspected["selection"]["box"]["left"].is_f64());
+        assert!(inspected["selection"]["box"]["top"].is_f64());
+        let handles = inspected["selection"]["handles"]
+            .as_array()
+            .expect("selection handles");
+        assert_eq!(handles.len(), 4);
+        for h in handles {
+            assert!(h["x"].is_f64());
+            assert!(h["y"].is_f64());
+        }
+    }
+
+    #[test]
+    fn regression_extreme_zoom_in_and_pan_keep_inspect_and_rect_floats_finite() {
+        let mut engine = CanvasEngine::new(BoardId("reg-cam-bounds".to_owned()));
+        let card = engine
+            .create_card(Rect::new(0.0, 0.0, 200.0, 120.0), "Origin Card")
+            .unwrap();
+        engine.selection = BTreeSet::from([card]);
+
+        for _ in 0..5 {
+            let _ = engine.run_action(ActionId::ZoomIn, Vec2::new(f64::MAX, f64::MAX));
+        }
+        assert!(engine.camera.origin.x.abs() <= MAX_CAMERA_ORIGIN);
+        assert!(engine.camera.origin.y.abs() <= MAX_CAMERA_ORIGIN);
+
+        let inspected =
+            serde_json::to_value(engine.inspect_viewport_with(Vec2::new(1280.0, 800.0), 1.0))
+                .unwrap();
+        assert_selection_json_finite(&inspected);
+
+        engine.handle_input(&InputEvent::Pan {
+            delta: Vec2::new(1e307, 0.0),
+        });
+        assert!(engine.camera.origin.x.abs() <= MAX_CAMERA_ORIGIN);
+        let frame = engine.prepare_frame(Vec2::new(f64::MAX, f64::MAX));
+        assert!(!frame.rect_floats.is_empty());
+        assert!(frame.rect_floats.iter().all(|v| v.is_finite()));
+        assert!(frame.draw_ops.iter().all(|v| v.is_finite()));
+    }
+
+    #[test]
+    fn alloc_foreground_z_order_preserves_media_background_and_beats_brought_forward_nodes() {
+        let mut engine = CanvasEngine::new(BoardId("z-alloc".to_owned()));
+        let bg_id = NodeId("bg-media".to_owned());
+        engine
+            .dispatch(&Command::CreateNode {
+                node: Node {
+                    id: bg_id,
+                    parent: None,
+                    bounds: Rect::new(40.0, 40.0, 200.0, 200.0),
+                    rotation_rad: 0.0,
+                    z_order: "a000000z1764490123456000000".to_owned(),
+                    kind: NodeKind::Media {
+                        source: canvas_schema::MediaSource::Image {
+                            blob: canvas_schema::BlobHash("a".repeat(64)),
+                            mime: "image/png".to_owned(),
+                        },
+                        is_locked: false,
+                    },
+                    extra: BTreeMap::new(),
+                },
+                agent_turn: None,
+            })
+            .unwrap();
+
+        let fg_z = engine.alloc_foreground_z_order();
+        assert_eq!(fg_z, "a000001");
+        assert!(fg_z.as_str() > "a000000z1764490123456000000");
+
+        let high_id = NodeId("high-media".to_owned());
+        engine
+            .dispatch(&Command::CreateNode {
+                node: Node {
+                    id: high_id,
+                    parent: None,
+                    bounds: Rect::new(80.0, 80.0, 200.0, 200.0),
+                    rotation_rad: 0.0,
+                    z_order: "z1z000001".to_owned(),
+                    kind: NodeKind::Media {
+                        source: canvas_schema::MediaSource::Image {
+                            blob: canvas_schema::BlobHash("b".repeat(64)),
+                            mime: "image/png".to_owned(),
+                        },
+                        is_locked: false,
+                    },
+                    extra: BTreeMap::new(),
+                },
+                agent_turn: None,
+            })
+            .unwrap();
+
+        let above_high = engine.alloc_foreground_z_order();
+        assert!(
+            above_high.as_str() > "z1z000001",
+            "expected {above_high} > z1z000001"
+        );
+    }
+
+    #[test]
+    fn drawing_ink_after_bring_forward_emits_ink_after_image_in_draw_ops() {
+        let mut engine = CanvasEngine::new(BoardId("z-ink-after-bring-forward".to_owned()));
+        let vp = Vec2::new(1280.0, 800.0);
+        let img_id = NodeId("z-img".to_owned());
+        engine
+            .dispatch(&Command::CreateNode {
+                node: Node {
+                    id: img_id.clone(),
+                    parent: None,
+                    bounds: Rect::new(140.0, 150.0, 240.0, 180.0),
+                    rotation_rad: 0.0,
+                    z_order: "z1".to_owned(),
+                    kind: NodeKind::Media {
+                        source: canvas_schema::MediaSource::Image {
+                            blob: canvas_schema::BlobHash("c".repeat(64)),
+                            mime: "image/png".to_owned(),
+                        },
+                        is_locked: false,
+                    },
+                    extra: BTreeMap::new(),
+                },
+                agent_turn: None,
+            })
+            .unwrap();
+
+        engine.selection = BTreeSet::from([img_id.clone()]);
+        assert_eq!(
+            engine.run_action(ActionId::BringForward, vp),
+            ActionEffect::Handled
+        );
+        let brought_z = engine.doc().nodes.get(&img_id).unwrap().z_order.clone();
+        assert!(brought_z.starts_with("z1z"));
+
+        engine.selection.clear();
+        engine.set_tool_mode(ToolMode::Ink);
+        engine.handle_input(&InputEvent::PointerDown(sample(170.0, 190.0, 10)));
+        engine.handle_input(&InputEvent::PointerMove(vec![sample(240.0, 210.0, 20)]));
+        engine.handle_input(&InputEvent::PointerUp(sample(300.0, 230.0, 30)));
+
+        let frame = engine.prepare_frame(vp);
+        let ops: Vec<(f32, usize)> = frame
+            .draw_ops
+            .chunks_exact(frame::DRAW_OP_FLOATS)
+            .enumerate()
+            .map(|(idx, c)| (c[0], idx))
+            .collect();
+        let img_idx = ops
+            .iter()
+            .find(|(kind, _)| (*kind - frame::DRAW_OP_IMAGE).abs() < 0.5)
+            .map(|(_, idx)| *idx)
+            .expect("DRAW_OP_IMAGE op");
+        let ink_idx = ops
+            .iter()
+            .rfind(|(kind, _)| (*kind - frame::DRAW_OP_INK).abs() < 0.5)
+            .map(|(_, idx)| *idx)
+            .expect("DRAW_OP_INK op");
+        assert!(
+            ink_idx > img_idx,
+            "expected ink op ({ink_idx}) after image op ({img_idx}), ops={ops:?}"
+        );
     }
 }

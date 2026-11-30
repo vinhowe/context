@@ -237,6 +237,7 @@ fn resolve_primary_key(key: &str, shift: bool) -> Option<ActionId> {
         ("d", false) => Some(ActionId::DuplicateSelection),
         ("g", false) => Some(ActionId::GroupSelection),
         ("g", true) => Some(ActionId::UngroupSelection),
+        ("l", true) => Some(ActionId::ToggleLock),
         ("]", false) => Some(ActionId::BringForward),
         ("[", false) => Some(ActionId::SendBackward),
         ("0", false) => Some(ActionId::ZoomReset),

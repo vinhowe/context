@@ -1,6 +1,7 @@
 import { waitForCondition, waitForSelector } from "./e2e-cdp.ts";
-import { clickAt, dblClickCanvas, queryBoxes } from "./e2e-cdp-input.ts";
+import { clickAt, dblClickCanvas } from "./e2e-cdp-input.ts";
 import { createBoardApi, httpJson, mcpRpc, mcpToolCall } from "./e2e-clients.ts";
+import { assertZeroRestingWidgetDom, queryInspectCards, waitForInspectWidget } from "./e2e-inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -90,21 +91,21 @@ export const TIER2_WIDGETS_API: TestCase[] = [
       });
       const cdp = await openBoardPage(ctx, boardId);
       try {
-        await waitForSelector(cdp, '[data-widget-id="w-int"]');
-        const box = (await queryBoxes(cdp, '[data-widget-id="w-int"]'))[0];
-        if (!box) throw new Error("Missing w-int box");
+        const box = await waitForInspectWidget(cdp, "w-int");
+        assertEqual(box.active, false, "Expected w-int resting before activation");
+        await assertZeroRestingWidgetDom(cdp);
         await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
-        await waitForSelector(cdp, "iframe[sandbox]");
+        await waitForSelector(cdp, '[data-widget-id="w-int"] iframe[sandbox]');
+        await waitForInspectWidget(cdp, "w-int", { match: (w) => w.active, label: "w-int active" });
         await clickAt(cdp, 40, 140);
+        await waitForInspectWidget(cdp, "w-int", { match: (w) => !w.active, label: "w-int resting" });
         await waitForCondition(
           async () => (await cdp.evalJson<number>(`document.querySelectorAll("iframe").length`)) === 0,
           "Exited InteractingWidget and unmounted iframe",
         );
+        await assertZeroRestingWidgetDom(cdp);
         await createCardViaToolbar(cdp, "AfterWidget");
-        assertOk(
-          (await queryBoxes(cdp, "[data-card-id]")).length >= 1,
-          "Failed to create card after InteractingWidget",
-        );
+        assertOk((await queryInspectCards(cdp)).length >= 1, "Failed to create card after InteractingWidget");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();

@@ -1,6 +1,7 @@
 import type { BoardSessionDeps } from "#lib/board-session";
 import { createBoard, listBoards, listFolders } from "#lib/boards-api";
 import { oklchToLinearRgba } from "#lib/color";
+import type { ImagePassOptions } from "#lib/gpu/image-pass";
 import type { HoverReticle, SurfaceRenderer } from "#lib/gpu/types";
 import { createWebGpuRenderer } from "#lib/gpu/webgpu-renderer";
 import { resolveBootSession } from "#lib/guest";
@@ -191,13 +192,16 @@ function renderCanvasFrame(args: RenderFrameArgs): void {
 }
 
 /** Build browser runtime dependencies for `createBoardSessionManager`. */
-export function createBrowserBoardDeps(): BoardSessionDeps<CanvasBridge, SurfaceRenderer, CanvasSyncTransport> {
+export function createBrowserBoardDeps(
+  mediaOptions?: ImagePassOptions,
+  onFontsUpdated?: () => void,
+): BoardSessionDeps<CanvasBridge, SurfaceRenderer, CanvasSyncTransport> {
   return {
     resolveSession: resolveBootSession,
     setGuestMode: setGuestSessionMode,
-    createRenderer: (el) => createWebGpuRenderer(el),
+    createRenderer: (el) => createWebGpuRenderer(el, mediaOptions),
     createBridge: async (boardId) => {
-      const bridge = await createCanvasBridge(boardId);
+      const bridge = await createCanvasBridge(boardId, onFontsUpdated ? { onFontsUpdated } : undefined);
       bridge.canvas.setPrimaryInputCoarse(isCoarsePrimaryPointer());
       return bridge;
     },
@@ -236,9 +240,10 @@ interface StepFrameArgs {
 export function stepCanvasFrame(args: StepFrameArgs): { dirty: boolean; presenceActive: boolean } {
   if (!args.bridge) return { dirty: args.dirty, presenceActive: false };
   const step = args.bridge.canvas.stepPresence(args.dtSecs);
+  const engineRedraw = args.bridge.canvas.takeNeedsRedraw();
   if ((step & 1) !== 0) args.onPeers(args.bridge.readRemotePeers());
-  if ((step & 2) !== 0) args.onOverlayChanged?.();
-  let dirty = args.dirty || (step & 2) !== 0;
+  if ((step & 2) !== 0 || engineRedraw) args.onOverlayChanged?.();
+  let dirty = args.dirty || (step & 2) !== 0 || engineRedraw;
   if (!dirty || !args.renderer) return { dirty, presenceActive: step !== 0 };
   dirty = false;
   renderCanvasFrame({ ...args, bridge: args.bridge, renderer: args.renderer });

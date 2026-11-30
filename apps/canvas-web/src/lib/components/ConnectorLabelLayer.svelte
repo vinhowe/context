@@ -14,14 +14,11 @@
 
   const copyStore = getCopyStore();
   const placeholderCopy = $derived(copyText(copyStore, "connector.label_placeholder"));
+  const editingConnector = $derived(
+    editingConnectorId ? (connectors.find((c) => c.node_id === editingConnectorId) ?? null) : null,
+  );
 
   let draftLabel = $state("");
-
-  $effect(() => {
-    if (!editingConnectorId) return;
-    const match = connectors.find((c) => c.node_id === editingConnectorId);
-    draftLabel = match?.label ?? "";
-  });
 
   function focusAndSelect(el: HTMLInputElement, initialLabel: string): void {
     draftLabel = initialLabel;
@@ -32,10 +29,21 @@
     });
   }
 
-  function handleKeyDown(e: KeyboardEvent, nodeId: string): void {
+  function handleBlur(e: FocusEvent & { currentTarget: EventTarget & HTMLInputElement }): void {
+    const current = editingConnector;
+    if (!current) return;
+    const mountedId = e.currentTarget.parentElement?.getAttribute("data-connector-id");
+    if (mountedId === current.node_id) {
+      onCommitLabel(current.node_id, draftLabel);
+    }
+  }
+
+  function handleKeyDown(e: KeyboardEvent): void {
+    const current = editingConnector;
+    if (!current) return;
     if (e.key === "Enter") {
       e.preventDefault();
-      onCommitLabel(nodeId, draftLabel);
+      onCommitLabel(current.node_id, draftLabel);
     } else if (e.key === "Escape") {
       e.preventDefault();
       onCancelEdit();
@@ -43,39 +51,28 @@
   }
 </script>
 
-<div class="pointer-events-none fixed inset-0 overflow-hidden" style:z-index={CANVAS_Z.connectorLabels}>
-  {#each connectors as conn (conn.node_id)}
-    {@const z = conn.zoom}
-    {@const isEditing = editingConnectorId === conn.node_id}
-    {#if isEditing || (conn.label !== null && conn.label.length > 0)}
+{#if editingConnector}
+  <div class="pointer-events-none fixed inset-0 overflow-hidden" style:z-index={CANVAS_Z.connectorLabels}>
+    {#key editingConnector.node_id}
+      {@const z = editingConnector.zoom}
       <div
-        data-connector-id={conn.node_id}
-        data-connector-label={conn.label ?? ""}
+        data-connector-id={editingConnector.node_id}
+        data-connector-label={editingConnector.label ?? ""}
         class="absolute top-0 left-0 flex items-center"
-        style:transform="translate3d({conn.mid_x}px, {conn.mid_y}px, 0) translate(-50%, -50%)"
+        style:transform="translate3d({editingConnector.mid_x}px, {editingConnector.mid_y}px, 0) translate(-50%, -50%)"
       >
-        {#if isEditing}
-          <input
-            data-connector-label-input
-            type="text"
-            placeholder={placeholderCopy.text}
-            bind:value={draftLabel}
-            use:focusAndSelect={conn.label ?? ""}
-            class="pointer-events-auto h-6 min-w-[84px] rounded-[6px] border border-foreground bg-surface px-2 text-center font-sans font-medium text-foreground shadow-sm outline-none placeholder:text-muted-foreground"
-            style:font-size="{Math.max(10, 12 * z)}px"
-            onblur={() => onCommitLabel(conn.node_id, draftLabel)}
-            onkeydown={(e) => handleKeyDown(e, conn.node_id)}
-          />
-        {:else if conn.label}
-          <div
-            class="inline-flex h-6 max-w-[200px] items-center rounded-[6px] border bg-surface/95 px-2 font-sans font-medium text-foreground shadow-xs"
-            style:border-color={conn.is_selected ? "var(--color-foreground)" : "var(--color-border)"}
-            style:font-size="{Math.max(10, 12 * z)}px"
-          >
-            <span class="truncate">{conn.label}</span>
-          </div>
-        {/if}
+        <input
+          data-connector-label-input
+          type="text"
+          placeholder={placeholderCopy.text}
+          bind:value={draftLabel}
+          use:focusAndSelect={editingConnector.label ?? ""}
+          class="pointer-events-auto h-6 min-w-[84px] rounded-[6px] border border-foreground bg-surface px-2 text-center font-sans font-medium text-foreground shadow-sm outline-none placeholder:text-muted-foreground"
+          style:font-size="{Math.max(10, 12 * z)}px"
+          onblur={handleBlur}
+          onkeydown={handleKeyDown}
+        />
       </div>
-    {/if}
-  {/each}
-</div>
+    {/key}
+  </div>
+{/if}

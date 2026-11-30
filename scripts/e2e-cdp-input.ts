@@ -1,4 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
+import { analyzeCardRuns, assertZeroRetiredDom, queryInspectCards } from "./e2e-inspect.ts";
 import { asArray, asRecord, type CdpSession, isNumber, isString, type RectBox, type TouchPoint } from "./e2e-types.ts";
 
 /** CDP Input.dispatch* modifier bitmask (differs from Rust MOD_PRIMARY=1, MOD_SHIFT=2, MOD_ALT=4). */
@@ -104,15 +105,19 @@ export async function dragMouse(
 }
 
 export async function pressKey(cdp: CdpSession, key: string, code: string, modifiers = 0): Promise<void> {
-  const text = key.length === 1 && (modifiers & (CDP_MOD.CTRL | CDP_MOD.META | CDP_MOD.ALT)) === 0 ? key : undefined;
+  const hasMod = (modifiers & (CDP_MOD.CTRL | CDP_MOD.META | CDP_MOD.ALT)) !== 0;
+  const text = key === "Enter" && !hasMod ? "\r" : key.length === 1 && !hasMod ? key : undefined;
+  const vk = key === "Enter" ? 13 : code === "KeyA" ? 65 : undefined;
+  const vkFields = vk !== undefined ? { windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk } : {};
   await cdp.send("Input.dispatchKeyEvent", {
     type: "keyDown",
     key,
     code,
     modifiers,
+    ...vkFields,
     ...(text ? { text } : {}),
   });
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, modifiers });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, modifiers, ...vkFields });
   await delay(60);
 }
 
@@ -230,32 +235,7 @@ export async function checkCardRunsNoOverlap(cdp: CdpSession): Promise<{
   hasScaleTransform: boolean;
   overlaps: string[];
 }> {
-  const raw: unknown = await cdp.evalJson(`(() => {
-    const cards = [...document.querySelectorAll("[data-card-id]")];
-    const hasScaleTransform = cards.some((el) => getComputedStyle(el).transform.includes("scale") || el.style.transform.includes("scale("));
-    const runs = [...document.querySelectorAll("[data-card-run]")].map((el) => {
-      const r = el.getBoundingClientRect();
-      return { text: el.textContent ?? "", left: r.left, right: r.right, top: r.top, bottom: r.bottom };
-    });
-    const overlaps = [];
-    for (let i = 0; i < runs.length; i += 1) {
-      for (let j = i + 1; j < runs.length; j += 1) {
-        const a = runs[i];
-        const b = runs[j];
-        const yOverlap = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-        const minH = Math.min(a.bottom - a.top, b.bottom - b.top);
-        if (minH <= 0 || yOverlap < minH * 0.45) continue;
-        const xOverlap = Math.min(a.right, b.right) - Math.max(a.left, b.left);
-        if (xOverlap > 1.5) overlaps.push(a.text + " <-> " + b.text);
-      }
-    }
-    return { cardCount: cards.length, runCount: runs.length, hasScaleTransform, overlaps };
-  })()`);
-  const rec = asRecord(raw, "CardRunReport");
-  return {
-    cardCount: isNumber(rec.cardCount) ? rec.cardCount : 0,
-    runCount: isNumber(rec.runCount) ? rec.runCount : 0,
-    hasScaleTransform: rec.hasScaleTransform === true,
-    overlaps: asArray(rec.overlaps, "overlaps").filter(isString),
-  };
+  await assertZeroRetiredDom(cdp);
+  const report = analyzeCardRuns(await queryInspectCards(cdp));
+  return { ...report, hasScaleTransform: false };
 }

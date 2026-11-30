@@ -1,5 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { CDP_MOD, dragMouse, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
+import { CDP_MOD, dragMouse, pressKey } from "./e2e-cdp-input.ts";
+import { queryInspectCards } from "./e2e-inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -25,7 +26,7 @@ export const TIER1_3C_CLIPBOARD: TestCase[] = [
         await pressKey(cdp, "c", "KeyC", CDP_MOD.CTRL);
         await pressKey(cdp, "v", "KeyV", CDP_MOD.CTRL);
         await delay(100);
-        const boxes = await queryBoxes(cdp, "[data-card-id]");
+        const boxes = await queryInspectCards(cdp);
         assertEqual(boxes.length, 2, "Expected 2 cards after copy/paste");
         assertNoBrowserErrors(cdp);
       } finally {
@@ -47,10 +48,10 @@ export const TIER1_3C_CLIPBOARD: TestCase[] = [
         await selectBoxCenter(cdp, c1);
         await pressKey(cdp, "x", "KeyX", CDP_MOD.CTRL);
         await delay(100);
-        assertEqual((await queryBoxes(cdp, "[data-card-id]")).length, 0, "Card should be removed on Ctrl+X");
+        assertEqual((await queryInspectCards(cdp)).length, 0, "Card should be removed on Ctrl+X");
         await pressKey(cdp, "v", "KeyV", CDP_MOD.CTRL);
         await delay(100);
-        assertEqual((await queryBoxes(cdp, "[data-card-id]")).length, 1, "Card should return on Ctrl+V");
+        assertEqual((await queryInspectCards(cdp)).length, 1, "Card should return on Ctrl+V");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();
@@ -77,7 +78,7 @@ export const TIER1_3C_CLIPBOARD: TestCase[] = [
           { x: b1.left + b1.width * 0.5, y: b1.top + b1.height * 0.5 },
           { x: b1.left + b1.width * 0.5 + 160, y: b1.top + b1.height * 0.5 },
         ]);
-        const cards = (await queryBoxes(cdp, "[data-card-id]")).sort((x, y) => x.left - y.left);
+        const cards = (await queryInspectCards(cdp)).sort((x, y) => x.left - y.left);
         const a = cards[0];
         const b = cards[1];
         if (!a || !b) throw new Error("Missing pair");
@@ -125,7 +126,7 @@ export const TIER1_3C_CLIPBOARD: TestCase[] = [
           { x: b1.left + b1.width * 0.5, y: b1.top + b1.height * 0.5 },
           { x: b1.left + b1.width * 0.5 + 160, y: b1.top + b1.height * 0.5 },
         ]);
-        const cards = (await queryBoxes(cdp, "[data-card-id]")).sort((x, y) => x.left - y.left);
+        const cards = (await queryInspectCards(cdp)).sort((x, y) => x.left - y.left);
         const a = cards[0];
         const b = cards[1];
         if (!a || !b) throw new Error("Missing pair");
@@ -139,7 +140,7 @@ export const TIER1_3C_CLIPBOARD: TestCase[] = [
         await pressKey(cdp, "c", "KeyC", CDP_MOD.CTRL);
         await pressKey(cdp, "v", "KeyV", CDP_MOD.CTRL);
         await delay(150);
-        assertEqual((await queryBoxes(cdp, "[data-card-id]")).length, 3, "Expected pasted card");
+        assertEqual((await queryInspectCards(cdp)).length, 3, "Expected pasted card");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();
@@ -167,7 +168,7 @@ export const TIER1_3C_CLIPBOARD: TestCase[] = [
         ]);
         await pressKey(cdp, "d", "KeyD", CDP_MOD.CTRL);
         await delay(100);
-        const boxes = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => a.left - b.left);
+        const boxes = (await queryInspectCards(cdp)).sort((a, b) => a.left - b.left);
         assertEqual(boxes.length, 3, "Expected 3 cards after smart Ctrl+D");
         const second = boxes[1];
         const third = boxes[2];

@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { mkDiskTempDir } from "./disk-tmp.ts";
+import { resolveChromeBin } from "./e2e-chrome.ts";
 import { freePort } from "./e2e-harness.ts";
 import {
   asRecord,
@@ -15,21 +16,21 @@ import {
   parseJsonUnknown,
 } from "./e2e-types.ts";
 
-const CHROME_BIN = process.env.CHROME_BIN ?? "/usr/local/bin/google-chrome";
-
 function findPageWsUrl(parsed: unknown): string | null {
   if (!isArray(parsed)) return null;
   for (const item of parsed) {
-    if (isRecord(item) && item.type === "page" && isString(item.webSocketDebuggerUrl)) {
-      return item.webSocketDebuggerUrl;
-    }
+    if (isRecord(item) && item.type === "page" && isString(item.webSocketDebuggerUrl)) return item.webSocketDebuggerUrl;
   }
   return null;
 }
 
-async function waitForPageTarget(port: number): Promise<string> {
+async function waitForPageTarget(port: number, proc: ChildProcess, getStderr: () => string): Promise<string> {
   const deadline = Date.now() + 10_000;
   while (Date.now() < deadline) {
+    if (proc.exitCode !== null || proc.signalCode !== null) {
+      const tail = getStderr().trim();
+      throw new Error(`Chrome exited early (${String(proc.exitCode ?? proc.signalCode)})${tail ? `: ${tail}` : ""}`);
+    }
     try {
       const res = await fetch(`http://127.0.0.1:${port}/json/list`);
       const url = findPageWsUrl(await res.json());
@@ -39,27 +40,30 @@ async function waitForPageTarget(port: number): Promise<string> {
     }
     await delay(120);
   }
-  throw new Error(`Timed out waiting for Chrome DevTools target on port ${port}`);
+  const tail = getStderr().trim();
+  throw new Error(`Timed out waiting for Chrome DevTools target on port ${port}${tail ? ` (${tail})` : ""}`);
 }
 
-function handleCdpEvent(
-  msg: Record<string, unknown>,
-  pending: Map<number, (result: Record<string, unknown>) => void>,
-  errors: string[],
-): void {
+interface PendingCdpCall {
+  method: string;
+  settle: (err: Error | null, result?: Record<string, unknown>) => void;
+}
+
+function settleCdpResponse(msg: Record<string, unknown>, id: number, pending: Map<number, PendingCdpCall>): void {
+  const call = pending.get(id);
+  if (!call) return;
+  pending.delete(id);
+  if (isRecord(msg.error)) call.settle(new Error(`CDP ${call.method} failed: ${JSON.stringify(msg.error)}`));
+  else call.settle(null, isRecord(msg.result) ? msg.result : {});
+}
+
+function handleCdpEvent(msg: Record<string, unknown>, pending: Map<number, PendingCdpCall>, errors: string[]): void {
   if (isNumber(msg.id)) {
-    const resolve = pending.get(msg.id);
-    if (resolve) {
-      pending.delete(msg.id);
-      resolve(isRecord(msg.result) ? msg.result : {});
-    }
+    settleCdpResponse(msg, msg.id, pending);
     return;
   }
-  if (msg.method === "Runtime.exceptionThrown") {
-    errors.push(`exception: ${JSON.stringify(msg.params ?? {})}`);
-    return;
-  }
-  if (msg.method === "Runtime.consoleAPICalled" && isRecord(msg.params) && msg.params.type === "error") {
+  if (msg.method === "Runtime.exceptionThrown") errors.push(`exception: ${JSON.stringify(msg.params ?? {})}`);
+  else if (msg.method === "Runtime.consoleAPICalled" && isRecord(msg.params) && msg.params.type === "error") {
     errors.push(`console.error: ${JSON.stringify(msg.params.args ?? [])}`);
   }
 }
@@ -71,7 +75,7 @@ async function openCdpWebSocket(wsUrl: string, onCleanup: () => Promise<void>): 
     ws.addEventListener("error", () => reject(new Error("CDP WebSocket connection failed")), { once: true });
   });
   let nextId = 1;
-  const pending = new Map<number, (result: Record<string, unknown>) => void>();
+  const pending = new Map<number, PendingCdpCall>();
   const errors: string[] = [];
 
   ws.addEventListener("message", (ev) => {
@@ -86,9 +90,13 @@ async function openCdpWebSocket(wsUrl: string, onCleanup: () => Promise<void>): 
         pending.delete(id);
         reject(new Error(`CDP timeout on ${method}`));
       }, 8000);
-      pending.set(id, (result) => {
-        clearTimeout(timer);
-        resolve(result);
+      pending.set(id, {
+        method,
+        settle: (err, result) => {
+          clearTimeout(timer);
+          if (err) reject(err);
+          else resolve(result ?? {});
+        },
       });
       ws.send(JSON.stringify({ id, method, params }));
     });
@@ -120,45 +128,74 @@ async function openCdpWebSocket(wsUrl: string, onCleanup: () => Promise<void>): 
 }
 
 function signalGroup(proc: ChildProcess, sig: NodeJS.Signals): void {
-  if (proc.pid) {
-    try {
-      process.kill(-proc.pid, sig);
-      return;
-    } catch {
-      // Fallback to direct child signal if process group already exited.
-    }
+  try {
+    if (proc.pid) process.kill(-proc.pid, sig);
+    else proc.kill(sig);
+  } catch {
+    proc.kill(sig);
   }
-  proc.kill(sig);
 }
 
 function waitForExit(proc: ChildProcess, timeoutMs: number): Promise<void> {
   if (proc.exitCode !== null) return Promise.resolve();
   return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      proc.removeListener("exit", onExit);
-      resolve();
-    }, timeoutMs);
     const onExit = (): void => {
       clearTimeout(timer);
       resolve();
     };
+    const timer = setTimeout(() => {
+      proc.removeListener("exit", onExit);
+      resolve();
+    }, timeoutMs);
     proc.once("exit", onExit);
   });
 }
 
 async function stopChrome(proc: ChildProcess, cleanupUserDataDir: () => void): Promise<void> {
-  if (proc.exitCode === null) {
-    signalGroup(proc, "SIGTERM");
-    await waitForExit(proc, 400);
-  }
-  if (proc.exitCode === null) {
-    signalGroup(proc, "SIGKILL");
+  for (const sig of ["SIGTERM", "SIGKILL"] as const) {
+    if (proc.exitCode !== null) break;
+    signalGroup(proc, sig);
     await waitForExit(proc, 400);
   }
   cleanupUserDataDir();
 }
 
-export async function launchChromeSession(opts: PageLaunchOpts & { url: string }): Promise<CdpSession> {
+function captureStderrTail(proc: ChildProcess): () => string {
+  let buf = "";
+  proc.stderr?.on("data", (chunk: Buffer) => {
+    buf = (buf + chunk.toString("utf8")).slice(-2048);
+  });
+  proc.on("error", (err: Error) => {
+    buf = `${buf}\nspawn error: ${err.message}`.slice(-2048);
+  });
+  return () => buf;
+}
+
+async function configureCdpPage(
+  cdp: CdpSession,
+  opts: PageLaunchOpts & { url: string },
+  width: number,
+  height: number,
+): Promise<void> {
+  await cdp.send("Runtime.enable");
+  await cdp.send("Page.enable");
+  if (opts.mobile) {
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: opts.dpr ?? 3,
+      mobile: true,
+    });
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  }
+  const nav = await cdp.send("Page.navigate", { url: opts.url });
+  if (isString(nav.errorText) && nav.errorText.length > 0) {
+    await delay(150);
+    await cdp.send("Page.navigate", { url: opts.url });
+  }
+}
+
+async function launchChromeSessionOnce(opts: PageLaunchOpts & { url: string }): Promise<CdpSession> {
   const width = opts.width ?? 1024;
   const height = opts.height ?? 720;
   const cdpPort = await freePort();
@@ -180,31 +217,34 @@ export async function launchChromeSession(opts: PageLaunchOpts & { url: string }
     ...(opts.dark !== false ? ["--force-dark-mode"] : []),
     "about:blank",
   ];
-  const proc = spawn(CHROME_BIN, args, { stdio: "ignore", detached: true });
+  const proc = spawn(resolveChromeBin(), args, {
+    stdio: ["ignore", "ignore", "pipe"],
+    detached: true,
+    env: { ...process.env, XDG_CONFIG_HOME: userDataDir, XDG_CACHE_HOME: userDataDir },
+  });
+  const getStderr = captureStderrTail(proc);
   try {
-    const wsUrl = await waitForPageTarget(cdpPort);
+    const wsUrl = await waitForPageTarget(cdpPort, proc, getStderr);
     const cdp = await openCdpWebSocket(wsUrl, () => stopChrome(proc, cleanupUserDataDir));
-    await cdp.send("Runtime.enable");
-    await cdp.send("Page.enable");
-    if (opts.mobile) {
-      await cdp.send("Emulation.setDeviceMetricsOverride", {
-        width,
-        height,
-        deviceScaleFactor: opts.dpr ?? 3,
-        mobile: true,
-      });
-      await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
-    }
-    const nav = await cdp.send("Page.navigate", { url: opts.url });
-    if (isString(nav.errorText) && nav.errorText.length > 0) {
-      await delay(150);
-      await cdp.send("Page.navigate", { url: opts.url });
-    }
+    await configureCdpPage(cdp, opts, width, height);
     return cdp;
   } catch (err) {
     await stopChrome(proc, cleanupUserDataDir);
     throw err;
   }
+}
+
+export async function launchChromeSession(opts: PageLaunchOpts & { url: string }): Promise<CdpSession> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return await launchChromeSessionOnce(opts);
+    } catch (err) {
+      lastErr = err;
+      if (attempt === 0) await delay(150);
+    }
+  }
+  throw lastErr;
 }
 
 export async function waitForCondition(

@@ -116,7 +116,7 @@ struct PresenceAvatarsView: View {
       .frame(minHeight: 36)
       .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
-    .buttonStyle(.plain)
+    .buttonStyle(NativeTapButtonStyle())
     .accessibilityLabel(accessibilitySummary)
     .accessibilityIdentifier("topbar-presence-avatars")
     .popover(isPresented: $isPopoverPresented, arrowEdge: .top) {

@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForSelector } from "./e2e-cdp.ts";
-import { CDP_MOD, clickAt, dragMouse, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
+import { CDP_MOD, clickAt, dragMouse, pressKey } from "./e2e-cdp-input.ts";
+import { queryInspectCards } from "./e2e-inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -26,7 +27,7 @@ export const TIER1_3C_HIERARCHY: TestCase[] = [
           { x: c1.left + c1.width * 0.5 - 150, y: c1.top + c1.height * 0.5 },
         ]);
         const c2 = await createCardViaToolbar(cdp, "Child2");
-        const boxes = await queryBoxes(cdp, "[data-card-id]");
+        const boxes = await queryInspectCards(cdp);
         if (!boxes[0] || !boxes[1]) throw new Error("Expected 2 cards");
         await selectBoxCenter(cdp, boxes[0]);
         await selectBoxCenter(cdp, boxes[1], CDP_MOD.SHIFT);
@@ -76,7 +77,7 @@ export const TIER1_3C_HIERARCHY: TestCase[] = [
           { x: c1.left + c1.width * 0.5 - 150, y: c1.top + c1.height * 0.5 },
         ]);
         await createCardViaToolbar(cdp, "UnwindB");
-        const boxes = await queryBoxes(cdp, "[data-card-id]");
+        const boxes = await queryInspectCards(cdp);
         if (!boxes[0] || !boxes[1]) throw new Error("Expected 2 cards");
         await selectBoxCenter(cdp, boxes[0]);
         await selectBoxCenter(cdp, boxes[1], CDP_MOD.SHIFT);
@@ -117,7 +118,7 @@ export const TIER1_3C_HIERARCHY: TestCase[] = [
           { x: c1.left + c1.width * 0.5 - 160, y: c1.top + c1.height * 0.5 },
         ]);
         await createCardViaToolbar(cdp, "Sib2");
-        const boxes = await queryBoxes(cdp, "[data-card-id]");
+        const boxes = await queryInspectCards(cdp);
         if (!boxes[0]) throw new Error("Missing Sib1");
         await selectBoxCenter(cdp, boxes[0]);
         const s0 = await readSelectionInfo(cdp);
@@ -153,7 +154,7 @@ export const TIER1_3C_HIERARCHY: TestCase[] = [
           { x: c2.left + c2.width * 0.5, y: c2.top + c2.height * 0.5 },
           { x: c2.left + c2.width * 0.5 + 180, y: c2.top + c2.height * 0.5 },
         ]);
-        const boxes = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => a.left - b.left);
+        const boxes = (await queryInspectCards(cdp)).sort((a, b) => a.left - b.left);
         if (!boxes[0] || !boxes[1]) throw new Error("Expected 2 cards");
         await selectBoxCenter(cdp, boxes[0]);
         await selectBoxCenter(cdp, boxes[1], CDP_MOD.SHIFT);
@@ -165,7 +166,7 @@ export const TIER1_3C_HIERARCHY: TestCase[] = [
           { x: c3Raw.left + c3Raw.width * 0.5, y: c3Raw.top + 30 },
           { x: c3Raw.left + c3Raw.width * 0.5, y: c3Raw.top + 170 },
         ]);
-        const c3 = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => b.top - a.top)[0];
+        const c3 = (await queryInspectCards(cdp)).sort((a, b) => b.top - a.top)[0];
         if (!c3) throw new Error("Missing moved N3");
         await selectBoxCenter(cdp, boxes[0]);
         await clickAt(cdp, c3.left + c3.width * 0.5, c3.top + 20, CDP_MOD.SHIFT);

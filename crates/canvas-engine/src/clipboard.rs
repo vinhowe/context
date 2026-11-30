@@ -213,8 +213,7 @@ pub fn paste_clipboard(engine: &mut CanvasEngine) -> ActionEffect {
         };
         let mut copy = orig.clone();
         copy.id = new_id.clone();
-        copy.z_order = format!("a{:06}", engine.next_id_seq);
-        engine.next_id_seq = engine.next_id_seq.saturating_add(1);
+        copy.z_order = engine.alloc_foreground_z_order();
         copy.parent = orig
             .parent
             .as_ref()
@@ -301,8 +300,7 @@ pub fn duplicate_selection(engine: &mut CanvasEngine) {
         };
         let mut copy = orig.clone();
         copy.id = new_id.clone();
-        copy.z_order = format!("a{:06}", engine.next_id_seq);
-        engine.next_id_seq = engine.next_id_seq.saturating_add(1);
+        copy.z_order = engine.alloc_foreground_z_order();
         copy.parent = orig
             .parent
             .as_ref()

@@ -1,11 +1,11 @@
 use crate::CanvasEngine;
 use crate::connector::{connector_bounds, connector_midpoint, route_connector};
 use crate::geometry::{
-    effective_card_size, effective_node_bounds, hit_test_leaf_node, rotated_rect_aabb,
-    selectable_unit_for, world_to_node_local,
+    effective_card_size, hit_test_leaf_node, rotated_rect_aabb, selectable_unit_for,
+    world_to_node_local,
 };
 use crate::state::ToolState;
-use canvas_layout::{CardLayout, layout_card_styled};
+use canvas_layout::CardLayout;
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{CardChrome, CardStyle, Node, NodeId, NodeKind, TextAlign, TextSizing};
 use canvas_sync::{TextCrdt, Utf16Splice};
@@ -82,6 +82,9 @@ pub fn begin_editing_at(engine: &mut CanvasEngine, screen_pos: Vec2) -> Option<E
         return None;
     }
     let world = engine.camera.screen_to_world(screen_pos);
+    if !crate::is_bounded_world(world) {
+        return None;
+    }
     let leaf_id = hit_test_leaf_node(
         &engine.sync.view_doc,
         &engine.sync.text,
@@ -117,8 +120,10 @@ pub fn begin_editing_at(engine: &mut CanvasEngine, screen_pos: Vec2) -> Option<E
     let target = engine.sync.view_doc.nodes.get(&leaf_id)?.clone();
     let (text_key, style) = card_text_and_style(&target)?;
     let text = engine.sync.text.get_text(text_key);
-    let layout = layout_card_styled(&text, target.bounds.width, &style);
-    let eff_bounds = effective_node_bounds(&engine.sync.view_doc, &engine.sync.text, &target);
+    let layout = engine.layout_card(&text, target.bounds.width, &style);
+    let eff_bounds = engine
+        .effective_scene()
+        .effective_node_bounds(&engine.sync.text, &target);
     let local = world_to_node_local(world, eff_bounds, target.rotation_rad);
     let caret_utf16 = layout.hit_test_utf16(&text, local.x, local.y);
     engine.selection.clear();
@@ -187,7 +192,9 @@ pub fn active_edit_session(engine: &CanvasEngine) -> Option<EditSessionView> {
     let node = engine.sync.view_doc.nodes.get(node_id)?;
     let (text_key, style) = card_text_and_style(node)?;
     let text = engine.sync.text.get_text(text_key);
-    let eff = effective_node_bounds(&engine.sync.view_doc, &engine.sync.text, node);
+    let eff = engine
+        .effective_scene()
+        .effective_node_bounds(&engine.sync.text, node);
     let z = Camera::clamped_zoom(engine.camera.zoom);
     let top_left = engine.camera.world_to_screen(Vec2::new(eff.x, eff.y));
     Some(EditSessionView {
@@ -237,16 +244,30 @@ pub fn apply_text_splice(
     changed
 }
 
+fn sanitize_view_world(camera: Camera, viewport: Vec2, zoom: f64) -> Rect {
+    let vp_w = if viewport.x.is_finite() {
+        viewport.x.max(0.0)
+    } else {
+        0.0
+    };
+    let vp_h = if viewport.y.is_finite() {
+        viewport.y.max(0.0)
+    } else {
+        0.0
+    };
+    Rect::new(
+        camera.origin.x,
+        camera.origin.y,
+        (vp_w / zoom).min(f64::MAX),
+        (vp_h / zoom).min(f64::MAX),
+    )
+}
+
 /// Project all visible cards and loose text nodes with their deterministic Rust layouts.
 #[must_use]
 pub fn visible_rendered_cards(engine: &CanvasEngine, viewport: Vec2) -> Vec<RenderedCard> {
     let z = Camera::clamped_zoom(engine.camera.zoom);
-    let view_world = Rect::new(
-        engine.camera.origin.x,
-        engine.camera.origin.y,
-        (viewport.x / z).max(0.0),
-        (viewport.y / z).max(0.0),
-    );
+    let view_world = sanitize_view_world(engine.camera, viewport, z);
     let scene = engine.effective_scene();
     let editing_id = match &engine.tool {
         ToolState::EditingText { node_id, .. } => Some(node_id),
@@ -268,7 +289,7 @@ pub fn visible_rendered_cards(engine: &CanvasEngine, viewport: Vec2) -> Vec<Rend
             let raw_bounds = scene.node_bounds_raw(node);
             let rot = scene.node_rotation(node);
             let text = engine.sync.text.get_text(text_key);
-            let layout = layout_card_styled(&text, raw_bounds.width, &style);
+            let layout = engine.layout_card(&text, raw_bounds.width, &style);
             let (world_w, world_h) = effective_card_size(raw_bounds, style, &layout);
             let eff_bounds = Rect::new(raw_bounds.x, raw_bounds.y, world_w, world_h);
             if !rotated_rect_aabb(eff_bounds, rot).intersects(view_world) {
@@ -287,7 +308,7 @@ pub fn visible_rendered_cards(engine: &CanvasEngine, viewport: Vec2) -> Vec<Rend
                 zoom: z,
                 is_editing: editing_id == Some(&node.id),
                 style,
-                layout,
+                layout: (*layout).clone(),
             })
         })
         .collect()
@@ -297,12 +318,7 @@ pub fn visible_rendered_cards(engine: &CanvasEngine, viewport: Vec2) -> Vec<Rend
 #[must_use]
 pub fn visible_sections(engine: &CanvasEngine, viewport: Vec2) -> Vec<VisibleSection> {
     let z = Camera::clamped_zoom(engine.camera.zoom);
-    let view_world = Rect::new(
-        engine.camera.origin.x,
-        engine.camera.origin.y,
-        (viewport.x / z).max(0.0),
-        (viewport.y / z).max(0.0),
-    );
+    let view_world = sanitize_view_world(engine.camera, viewport, z);
     let scene = engine.effective_scene();
     let mut sections: Vec<&Node> = engine
         .sync
@@ -349,12 +365,7 @@ pub fn visible_sections(engine: &CanvasEngine, viewport: Vec2) -> Vec<VisibleSec
 #[must_use]
 pub fn visible_connectors(engine: &CanvasEngine, viewport: Vec2) -> Vec<VisibleConnector> {
     let z = Camera::clamped_zoom(engine.camera.zoom);
-    let view_world = Rect::new(
-        engine.camera.origin.x,
-        engine.camera.origin.y,
-        (viewport.x / z).max(0.0),
-        (viewport.y / z).max(0.0),
-    );
+    let view_world = sanitize_view_world(engine.camera, viewport, z);
     let mut conns: Vec<&Node> = engine
         .sync
         .view_doc
@@ -417,7 +428,7 @@ fn fit_card_bounds_to_layout(engine: &mut CanvasEngine, node_id: &NodeId, text_k
         return;
     }
     let text = engine.sync.text.get_text(text_key);
-    let layout = layout_card_styled(&text, existing.bounds.width, &style);
+    let layout = engine.layout_card(&text, existing.bounds.width, &style);
     let needed_h = match style.chrome {
         CardChrome::Card => existing.bounds.height.max(layout.size_height).max(130.0),
         CardChrome::Loose => layout.size_height,

@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForSelector } from "./e2e-cdp.ts";
-import { CDP_MOD, clickAt, dblClickCanvas, dragMouse, insertText, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
+import { CDP_MOD, clickAt, dblClickCanvas, dragMouse, insertText, pressKey } from "./e2e-cdp-input.ts";
+import { cardText, queryInspectCards } from "./e2e-inspect.ts";
 import { assertNoBrowserErrors, createCardViaToolbar, openBoardPage, selectBoxCenter } from "./e2e-page-ops.ts";
 import { assertEqual, assertOk, type TestCase } from "./e2e-types.ts";
 
@@ -18,7 +19,7 @@ export const TIER2_3C_CLIPBOARD: TestCase[] = [
         await clickAt(cdp, 40, 140);
         await pressKey(cdp, "v", "KeyV", CDP_MOD.CTRL);
         await delay(80);
-        assertEqual((await queryBoxes(cdp, "[data-card-id]")).length, 1, "Empty clipboard paste must be a no-op");
+        assertEqual((await queryInspectCards(cdp)).length, 1, "Empty clipboard paste must be a no-op");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();
@@ -39,11 +40,12 @@ export const TIER2_3C_CLIPBOARD: TestCase[] = [
         await pressKey(cdp, "c", "KeyC", CDP_MOD.CTRL);
         await pressKey(cdp, "Delete", "Delete");
         await delay(80);
-        assertEqual((await queryBoxes(cdp, "[data-card-id]")).length, 0, "Source deleted");
+        assertEqual((await queryInspectCards(cdp)).length, 0, "Source deleted");
         await pressKey(cdp, "v", "KeyV", CDP_MOD.CTRL);
         await delay(120);
-        assertEqual((await queryBoxes(cdp, "[data-card-id]")).length, 1, "Pasted card missing after source delete");
-        const txt = await cdp.evalJson<string>(`document.querySelector("[data-card-id]")?.textContent ?? ""`);
+        assertEqual((await queryInspectCards(cdp)).length, 1, "Pasted card missing after source delete");
+        const first = (await queryInspectCards(cdp))[0];
+        const txt = first ? cardText(first) : "";
         assertOk(txt.includes("SurvivingCopyText"), "Pasted card lost copied text");
         assertNoBrowserErrors(cdp);
       } finally {
@@ -65,7 +67,7 @@ export const TIER2_3C_CLIPBOARD: TestCase[] = [
         await pressKey(cdp, "c", "KeyC", CDP_MOD.CTRL);
         await pressKey(cdp, "v", "KeyV", CDP_MOD.CTRL);
         await delay(100);
-        const boxes = await queryBoxes(cdp, "[data-card-id]");
+        const boxes = await queryInspectCards(cdp);
         const pasted = boxes[1];
         if (!pasted) throw new Error("Missing pasted card");
         await dblClickCanvas(cdp, pasted.left + pasted.width * 0.5, pasted.top + pasted.height * 0.5);
@@ -74,7 +76,8 @@ export const TIER2_3C_CLIPBOARD: TestCase[] = [
         await insertText(cdp, "MutatedCopy");
         await pressKey(cdp, "Escape", "Escape");
         await delay(120);
-        const origText = await cdp.evalJson<string>(`document.querySelector("[data-card-id]")?.textContent ?? ""`);
+        const orig = (await queryInspectCards(cdp))[0];
+        const origText = orig ? cardText(orig) : "";
         assertOk(
           origText.includes("OriginalText") && !origText.includes("MutatedCopy"),
           "Editing copy mutated original card",
@@ -101,7 +104,7 @@ export const TIER2_3C_CLIPBOARD: TestCase[] = [
         await pressKey(cdp, "c", "KeyC", CDP_MOD.CTRL);
         await pressKey(cdp, "Escape", "Escape");
         await delay(80);
-        assertEqual((await queryBoxes(cdp, "[data-card-id]")).length, 1, "Editor Ctrl+C must not clone node");
+        assertEqual((await queryInspectCards(cdp)).length, 1, "Editor Ctrl+C must not clone node");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();
@@ -126,7 +129,7 @@ export const TIER2_3C_CLIPBOARD: TestCase[] = [
         ]);
         await selectBoxCenter(cdp, c1);
         await pressKey(cdp, "d", "KeyD", CDP_MOD.CTRL);
-        assertEqual((await queryBoxes(cdp, "[data-card-id]")).length, 3, "Expected 3 cards cleanly");
+        assertEqual((await queryInspectCards(cdp)).length, 3, "Expected 3 cards cleanly");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();

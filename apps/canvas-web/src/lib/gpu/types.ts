@@ -1,3 +1,5 @@
+import type { ImageAssetDescriptor } from "../wasm/types.ts";
+
 export interface HoverReticle {
   x: number;
   y: number;
@@ -7,6 +9,15 @@ export interface HoverReticle {
   g: number;
   b: number;
   a: number;
+}
+
+export type MediaAssetStatus = "loading" | "loaded" | "missing" | "error";
+
+export interface MediaRenderContext {
+  boardId?: string | undefined;
+  isGuest?: boolean | undefined;
+  onAssetReady?: (() => void) | undefined;
+  onAssetStatusChange?: ((sha256: string, pageIndex: number | undefined, status: MediaAssetStatus) => void) | undefined;
 }
 
 export interface FrameView {
@@ -20,12 +31,20 @@ export interface FrameView {
   rects: Float32Array;
   inkSegments: Float32Array;
   drawOps: Float32Array;
+  glyphs: Float32Array;
+  slugCurves: Float32Array;
+  slugBands: Uint32Array;
+  slugEpoch: bigint;
+  imageQuads: Float32Array;
+  imageAssets: readonly ImageAssetDescriptor[];
+  imageAssetsEpoch: bigint;
   reticle: HoverReticle | null;
 }
 
 export interface SurfaceRenderer {
   readonly backend: "webgpu";
   render(frame: FrameView): void;
+  setMediaContext?(ctx: MediaRenderContext): void;
   dispose(): void;
 }
 

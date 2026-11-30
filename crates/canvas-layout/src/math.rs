@@ -24,6 +24,60 @@ pub struct MathRule {
     pub thickness: f64,
 }
 
+/// Single positioned `KaTeX` glyph inside a laid-out math expression (`RaTeX`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct MathGlyphItem {
+    /// X position relative to the `MathLayout` top-left (px).
+    pub x: f64,
+    /// Baseline Y position relative to the `MathLayout` top-left (px, y-down).
+    pub y: f64,
+    pub font_size: f32,
+    /// `KaTeX` font identifier (e.g. `"Main-Regular"`, `"Math-Italic"`), or empty if fallback.
+    pub font_name: String,
+    /// Original Unicode scalar from `DisplayItem::GlyphPath::char_code`.
+    pub char_code: u32,
+    /// Mapped `.ttf` cmap char via `ratex_font::katex_ttf_glyph_char`.
+    pub mapped_char: char,
+    /// Explicit sRGB RGBA color if non-default (`Some`), or `None` to inherit theme foreground.
+    pub color_rgba: Option<[f32; 4]>,
+}
+
+/// Filled SVG-style `RaTeX` path command contour (delimiters, radical surds, arrows).
+#[derive(Debug, Clone, PartialEq)]
+pub struct MathPathItem {
+    /// Origin X relative to the `MathLayout` top-left (px).
+    pub x: f64,
+    /// Origin Y relative to the `MathLayout` top-left (px, y-down).
+    pub y: f64,
+    /// Em-to-px scale factor (`em_px`).
+    pub scale_px: f32,
+    /// Deterministic 64-bit hash of `commands` for `SlugGlyphCache`.
+    pub path_hash: u64,
+    pub commands: Vec<ratex_types::path_command::PathCommand>,
+    pub color_rgba: Option<[f32; 4]>,
+}
+
+/// Solid rectangle inside a laid-out math expression (`\colorbox`, array rules, colored bars).
+#[derive(Debug, Clone, PartialEq)]
+pub struct MathRectItem {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    pub color_rgba: Option<[f32; 4]>,
+}
+
+/// Flattened stroke segment from an open `RaTeX` path (`fill: false`, e.g. `\oiint`, `\angl`, `\cancel`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct MathStrokeSegment {
+    pub x0: f64,
+    pub y0: f64,
+    pub x1: f64,
+    pub y1: f64,
+    pub stroke_width: f32,
+    pub color_rgba: Option<[f32; 4]>,
+}
+
 /// Output of laying out one math expression (or monospace fallback pill if malformed).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MathLayout {
@@ -35,11 +89,28 @@ pub struct MathLayout {
     pub spoken_label: String,
     pub math_ml: String,
     pub is_fallback: bool,
+    #[serde(skip, default)]
+    pub glyphs: Vec<MathGlyphItem>,
+    #[serde(skip, default)]
+    pub paths: Vec<MathPathItem>,
+    #[serde(skip, default)]
+    pub rects: Vec<MathRectItem>,
+    #[serde(skip, default)]
+    pub strokes: Vec<MathStrokeSegment>,
 }
 
-/// Pluggable math layouter trait (`BuiltInMathLayouter` today; `RaTeX` backend can swap in cleanly).
+/// Pluggable math layouter trait (`BuiltInMathLayouter` / `RatexMathLayouter`).
 pub trait MathLayouter {
     fn layout_math(&self, latex: &str, display_mode: bool) -> MathLayout;
+
+    fn layout_math_sized(
+        &self,
+        latex: &str,
+        display_mode: bool,
+        _body_font_size: f64,
+    ) -> MathLayout {
+        self.layout_math(latex, display_mode)
+    }
 }
 
 /// Pure-Rust, panic-free, deterministic LaTeX AST layouter producing positioned boxes,
@@ -76,6 +147,10 @@ impl MathLayouter for BuiltInMathLayouter {
             spoken_label: spoken,
             math_ml,
             is_fallback: false,
+            glyphs: Vec::new(),
+            paths: Vec::new(),
+            rects: Vec::new(),
+            strokes: Vec::new(),
         }
     }
 }
@@ -143,7 +218,7 @@ impl BoxLayout {
     }
 }
 
-fn fallback_layout(raw: &str, font_size: f64) -> MathLayout {
+pub(crate) fn fallback_layout(raw: &str, font_size: f64) -> MathLayout {
     let mono_size = font_size * 0.88;
     let text_w = measure_text(raw, RunKind::MathFallback, mono_size, false, false);
     let width = (text_w + 12.0).max(28.0);
@@ -169,6 +244,10 @@ fn fallback_layout(raw: &str, font_size: f64) -> MathLayout {
         spoken_label: raw.to_owned(),
         math_ml: format!("<math><mtext>{}</mtext></math>", escape_xml(raw)),
         is_fallback: true,
+        glyphs: Vec::new(),
+        paths: Vec::new(),
+        rects: Vec::new(),
+        strokes: Vec::new(),
     }
 }
 

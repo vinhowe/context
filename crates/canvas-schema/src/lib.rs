@@ -13,7 +13,7 @@ pub use input::{InputEvent, StylusSample};
 pub use node::{
     AgentTurnId, BlobHash, BoardId, CardChrome, CardStyle, ConnectorCap, ConnectorEndpoint,
     FolderId, InkPointDelta, InkStroke, MediaSource, Node, NodeId, NodeKind, TextAlign, TextFont,
-    TextSizing, is_safe_widget_snapshot_url,
+    TextSizing, is_safe_widget_snapshot_url, is_valid_media_mime,
 };
 pub use prefs::{EraserMode, ToolPreferences};
 pub use semantic::{SemanticNode, SemanticRole, SemanticTree};

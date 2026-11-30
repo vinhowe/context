@@ -9,9 +9,6 @@
   import type {
     EditSessionView,
     MathLayout,
-    PeerCursor,
-    RenderedCard,
-    SelectionOverlayView,
     TextSpliceInput,
     VisibleConnector,
     VisibleSection,
@@ -24,12 +21,9 @@
     editingSectionId: string | null;
     visibleConnectors: VisibleConnector[];
     editingConnectorId: string | null;
-    visibleCards: RenderedCard[];
     widgetView: WidgetViewState;
     widgetActions: WidgetLayerActions;
-    selectionOverlay: SelectionOverlayView;
     editSession: EditSessionView | null;
-    remotePeers: PeerCursor[];
     vimMode: boolean;
     layoutMath: (latex: string, display: boolean) => MathLayout | null;
     onCommitSectionTitle: (nodeId: string, title: string) => void;
@@ -55,7 +49,7 @@
   onCommitLabel={p.onCommitConnectorLabel}
   onCancelEdit={p.onCancelConnectorEdit}
 />
-<CardLayer cards={p.visibleCards} />
+<CardLayer />
 <WidgetLayer
   widgets={p.widgetView.widgets}
   activeWidget={p.widgetView.active}
@@ -66,7 +60,7 @@
   onDone={p.widgetActions.onDone}
 />
 {#if !p.readOnly}
-  <SelectionLayer overlay={p.selectionOverlay} editing={p.editSession !== null} />
+  <SelectionLayer />
 {/if}
 {#if p.editSession}
   <CardEditorOverlay
@@ -77,4 +71,4 @@
     onClose={p.onCloseEditor}
   />
 {/if}
-<PeerCursors peers={p.remotePeers} />
+<PeerCursors />

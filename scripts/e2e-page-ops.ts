@@ -1,16 +1,15 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForCanvasBoot, waitForSelector } from "./e2e-cdp.ts";
-import { CDP_MOD, clickAt, dblClickCanvas, dragMouse, insertText, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
+import { CDP_MOD, clickAt, dblClickCanvas, dragMouse, insertText, pressKey } from "./e2e-cdp-input.ts";
 import { createShareLinkApi, mcpToolCall } from "./e2e-clients.ts";
 import { startGuestProxy } from "./e2e-guest-proxy.ts";
+import { inspectViewport, queryInspectCards, selectionCount, waitForInspectCards } from "./e2e-inspect.ts";
 import {
   asArray,
   asNumber,
   asRecord,
   assertOk,
   type CdpSession,
-  isNumber,
-  isRecord,
   type PageLaunchOpts,
   type RectBox,
   type TestContext,
@@ -81,17 +80,19 @@ export async function openBoardPage(ctx: TestContext, boardId: string, opts: Pag
 async function waitForCardOrEditor(cdp: CdpSession, minCards: number, timeoutMs = 6000): Promise<"editor" | "card"> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const state = await cdp.evalJson<"editor" | "card" | null>(
-      `document.querySelector("[data-card-editor]") ? "editor" : document.querySelectorAll("[data-card-id]").length >= ${minCards} ? "card" : null`,
+    const hasEditor = await cdp.evalJson<boolean>(`Boolean(document.querySelector("[data-card-editor]"))`);
+    if (hasEditor) return "editor";
+    const hasCards = await cdp.evalJson<boolean>(
+      `(() => { try { return (window.__canvasInspect?.()?.cards.length ?? -1) >= ${minCards}; } catch { return false; } })()`,
     );
-    if (state) return state;
+    if (hasCards) return "card";
     await delay(80);
   }
   throw new Error(`Timed out waiting for card editor or >= ${minCards} cards`);
 }
 
 export async function createCardViaToolbar(cdp: CdpSession, text?: string): Promise<RectBox> {
-  const before = (await queryBoxes(cdp, "[data-card-id]")).length;
+  const before = (await queryInspectCards(cdp)).length;
   const clicked = await cdp.evalJson<boolean>(
     `(() => {
       const btn = document.querySelector('[data-tool-button="card"]');
@@ -122,25 +123,19 @@ export async function createCardViaToolbar(cdp: CdpSession, text?: string): Prom
   await waitForCardCount(cdp, before + 1);
   await pressKey(cdp, "v", "KeyV");
   await delay(100);
-  const boxes = await queryBoxes(cdp, "[data-card-id]");
+  const boxes = await queryInspectCards(cdp);
   const last = boxes[boxes.length - 1];
   if (!last) throw new Error("Newly created card box missing");
   if (text !== undefined && outcome !== "editor") {
     await editCardAtBox(cdp, last, text);
-    const updated = await queryBoxes(cdp, "[data-card-id]");
+    const updated = await queryInspectCards(cdp);
     return updated[updated.length - 1] ?? last;
   }
   return last;
 }
 
 export async function waitForCardCount(cdp: CdpSession, minCount: number, timeoutMs = 6000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const count = (await queryBoxes(cdp, "[data-card-id]")).length;
-    if (count >= minCount) return;
-    await delay(80);
-  }
-  throw new Error(`Timed out waiting for >= ${minCount} cards`);
+  await waitForInspectCards(cdp, minCount, timeoutMs);
 }
 
 export async function editCardAtBox(cdp: CdpSession, box: RectBox, text: string): Promise<void> {
@@ -160,28 +155,18 @@ export async function selectBoxCenter(cdp: CdpSession, box: RectBox, cdpMods = 0
 }
 
 export async function readSelectionInfo(cdp: CdpSession): Promise<{ count: number; box: RectBox | null }> {
-  const raw: unknown = await cdp.evalJson(`(() => {
-    const el = document.querySelector("[data-selection-box]");
-    if (!el) return { count: 0, box: null };
-    const r = el.getBoundingClientRect();
-    return {
-      count: Number(el.getAttribute("data-selected-count") ?? "0"),
-      box: { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height },
-    };
-  })()`);
-  const rec = asRecord(raw, "selectionInfo");
-  const count = isNumber(rec.count) ? rec.count : 0;
-  const b = isRecord(rec.box) ? rec.box : null;
-  if (!b) return { count, box: null };
+  const sel = (await inspectViewport(cdp)).selection;
+  const count = selectionCount(sel);
+  if (!sel.box) return { count, box: null };
   return {
     count,
     box: {
-      left: asNumber(b.left, "sel.left"),
-      right: asNumber(b.right, "sel.right"),
-      top: asNumber(b.top, "sel.top"),
-      bottom: asNumber(b.bottom, "sel.bottom"),
-      width: asNumber(b.width, "sel.width"),
-      height: asNumber(b.height, "sel.height"),
+      left: sel.box.left,
+      right: sel.box.left + sel.box.width,
+      top: sel.box.top,
+      bottom: sel.box.top + sel.box.height,
+      width: sel.box.width,
+      height: sel.box.height,
     },
   };
 }

@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForCondition } from "./e2e-cdp.ts";
-import { CDP_MOD, clickAt, dispatchTouch, dragMouse, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
+import { CDP_MOD, clickAt, dispatchTouch, dragMouse, pressKey } from "./e2e-cdp-input.ts";
+import { queryInspectCards } from "./e2e-inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -112,7 +113,7 @@ export const TIER2_3C_SELECT: TestCase[] = [
           clickCount: 1,
         });
         await delay(100);
-        const after = (await queryBoxes(cdp, "[data-card-id]"))[0];
+        const after = (await queryInspectCards(cdp))[0];
         assertOk(after !== undefined && after.left > before.left + 80, "Middle-mouse drag failed to pan");
         assertNoBrowserErrors(cdp);
       } finally {
@@ -158,7 +159,7 @@ export const TIER2_3C_SELECT: TestCase[] = [
           { x: cA.left + cA.width * 0.5 - 160, y: cA.top + cA.height * 0.5 },
         ]);
         await createCardViaToolbar(cdp, "TouchB");
-        const boxes = (await queryBoxes(cdp, "[data-card-id]")).sort((a, b) => a.left - b.left);
+        const boxes = (await queryInspectCards(cdp)).sort((a, b) => a.left - b.left);
         const b0 = boxes[0];
         const b1 = boxes[1];
         if (!b0 || !b1) throw new Error("Missing TouchA/TouchB");

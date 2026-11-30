@@ -1,12 +1,16 @@
 //! Canonical Semantic Tree projection shared across client VoiceOver/ARIA (`CanvasEngine`)
 //! and server AI MCP (`apps/canvas-server`).
 
-use crate::geometry::effective_node_bounds;
-use canvas_layout::layout_card_styled;
+use crate::layout_cache::{LayoutRuntime, PerFrameTextMemo};
+use crate::scene::EffectiveScene;
+use canvas_layout::{RatexMathLayouter, layout_card_styled_with_context};
 use canvas_math::{Camera, Rect, Vec2};
-use canvas_schema::{Node, NodeId, NodeKind, SemanticNode, SemanticRole, SemanticTree};
+use canvas_schema::{
+    MediaSource, Node, NodeId, NodeKind, SemanticNode, SemanticRole, SemanticTree,
+};
 use canvas_sync::{BoardDoc, TextCrdt};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Mutex;
 
 struct NodeMeta {
     role: SemanticRole,
@@ -27,10 +31,28 @@ pub fn project_semantic_tree(
     text: &impl TextCrdt,
     camera: Option<Camera>,
 ) -> SemanticTree {
+    project_semantic_tree_with_runtime(doc, text, camera, None)
+}
+
+/// Project the canonical Semantic Tree reusing an optional engine [`LayoutRuntime`] & `CardLayoutCache`.
+#[must_use]
+pub fn project_semantic_tree_with_runtime(
+    doc: &BoardDoc,
+    text: &impl TextCrdt,
+    camera: Option<Camera>,
+    runtime: Option<(&Mutex<LayoutRuntime>, u64)>,
+) -> SemanticTree {
+    let memo_text = PerFrameTextMemo::with_backing(text, HashMap::new());
+    let scene = EffectiveScene {
+        doc,
+        tool: None,
+        peers: None,
+        layout: runtime,
+    };
     let mut children_map: BTreeMap<NodeId, Vec<(f64, f64, NodeId)>> = BTreeMap::new();
     for node in doc.nodes.values() {
         if let Some(parent_id) = &node.parent {
-            let eff = effective_node_bounds(doc, text, node);
+            let eff = scene.effective_node_bounds(&memo_text, node);
             children_map.entry(parent_id.clone()).or_default().push((
                 eff.y,
                 eff.x,
@@ -50,7 +72,7 @@ pub fn project_semantic_tree(
                 .get(&n.id)
                 .map(|list| list.iter().map(|(_, _, id)| id.clone()).collect())
                 .unwrap_or_default();
-            project_one_node(doc, text, n, camera, kids)
+            project_one_node(&scene, &memo_text, n, camera, kids)
         })
         .collect();
 
@@ -67,13 +89,13 @@ pub fn project_semantic_tree(
 }
 
 fn project_one_node(
-    doc: &BoardDoc,
+    scene: &EffectiveScene<'_>,
     text: &impl TextCrdt,
     n: &Node,
     camera: Option<Camera>,
     children: Vec<NodeId>,
 ) -> SemanticNode {
-    let eff = effective_node_bounds(doc, text, n);
+    let eff = scene.effective_node_bounds(text, n);
     let screen_rect = if let Some(cam) = camera {
         let top_left = cam.world_to_screen(Vec2::new(eff.x, eff.y));
         let z = Camera::clamped_zoom(cam.zoom);
@@ -81,7 +103,7 @@ fn project_one_node(
     } else {
         eff
     };
-    let meta = describe_node(text, n, children.len());
+    let meta = describe_node(scene, text, n, children.len());
     SemanticNode {
         id: n.id.clone(),
         role: meta.role,
@@ -110,13 +132,30 @@ fn simple_meta(role: SemanticRole, label: String, heading_level: Option<u8>) -> 
     }
 }
 
-fn describe_node(text: &impl TextCrdt, n: &Node, child_count: usize) -> NodeMeta {
+fn describe_node(
+    scene: &EffectiveScene<'_>,
+    text: &impl TextCrdt,
+    n: &Node,
+    child_count: usize,
+) -> NodeMeta {
     match &n.kind {
         NodeKind::Card {
             text_key, style, ..
         } => {
             let raw = text.get_text(text_key);
-            let layout = layout_card_styled(&raw, n.bounds.width, style);
+            let layout = if let Some((rt, font_gen)) = scene.layout
+                && let Ok(mut guard) = rt.lock()
+            {
+                (*guard.layout_card(&raw, n.bounds.width, style, font_gen)).clone()
+            } else {
+                layout_card_styled_with_context(
+                    &raw,
+                    n.bounds.width,
+                    style,
+                    None,
+                    &RatexMathLayouter,
+                )
+            };
             let label = if layout.spoken_text.is_empty() {
                 "Empty card".to_owned()
             } else {
@@ -157,27 +196,12 @@ fn describe_node(text: &impl TextCrdt, n: &Node, child_count: usize) -> NodeMeta
         }
         NodeKind::Connector {
             start, end, label, ..
-        } => {
-            let src = start.bound_node_id().cloned();
-            let dst = end.bound_node_id().cloned();
-            let base = match (&src, &dst) {
-                (Some(a), Some(b)) => format!("Connector from {} to {}", a.0, b.0),
-                (Some(a), None) => format!("Connector from {}", a.0),
-                (None, Some(b)) => format!("Connector to {}", b.0),
-                (None, None) => "Connector".to_owned(),
-            };
-            let text_label = label
-                .as_deref()
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .map_or(base.clone(), |t| format!("{t} ({base})"));
-            NodeMeta {
-                source_id: src,
-                target_id: dst,
-                ..simple_meta(SemanticRole::Connector, text_label, None)
-            }
-        }
-        NodeKind::Media { .. } => simple_meta(SemanticRole::Media, "Media".to_owned(), None),
+        } => describe_connector_meta(start, end, label.as_deref()),
+        NodeKind::Media { source, is_locked } => simple_meta(
+            SemanticRole::Media,
+            describe_media_label(source, *is_locked),
+            None,
+        ),
         NodeKind::Widget {
             bundle_id,
             state_json,
@@ -195,6 +219,53 @@ fn describe_node(text: &impl TextCrdt, n: &Node, child_count: usize) -> NodeMeta
             );
             simple_meta(SemanticRole::Widget, label, None)
         }
+    }
+}
+
+fn describe_connector_meta(
+    start: &canvas_schema::ConnectorEndpoint,
+    end: &canvas_schema::ConnectorEndpoint,
+    label: Option<&str>,
+) -> NodeMeta {
+    let src = start.bound_node_id().cloned();
+    let dst = end.bound_node_id().cloned();
+    let base = match (&src, &dst) {
+        (Some(a), Some(b)) => format!("Connector from {} to {}", a.0, b.0),
+        (Some(a), None) => format!("Connector from {}", a.0),
+        (None, Some(b)) => format!("Connector to {}", b.0),
+        (None, None) => "Connector".to_owned(),
+    };
+    let text_label = label
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map_or(base.clone(), |t| format!("{t} ({base})"));
+    NodeMeta {
+        source_id: src,
+        target_id: dst,
+        ..simple_meta(SemanticRole::Connector, text_label, None)
+    }
+}
+
+fn describe_media_label(source: &MediaSource, is_locked: bool) -> String {
+    let base = match source {
+        MediaSource::Image { mime, .. } => {
+            let subtype = mime
+                .split_once('/')
+                .map(|(_, sub)| sub.trim())
+                .filter(|s| !s.is_empty());
+            match subtype {
+                Some(sub) => format!("Image ({})", sub.to_ascii_uppercase()),
+                None => "Image".to_owned(),
+            }
+        }
+        MediaSource::PdfPage { page_index, .. } => {
+            format!("PDF page {}", page_index.saturating_add(1))
+        }
+    };
+    if is_locked {
+        format!("{base} (Locked)")
+    } else {
+        base
     }
 }
 

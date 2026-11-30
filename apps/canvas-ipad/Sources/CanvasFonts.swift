@@ -167,13 +167,15 @@ struct BaselineAlignedVoiceLabel: View {
         .accessibilityHidden(true)
       Text(label)
         .font(CanvasFonts.swiftUIFont(voice: voice, size: size))
+        .lineLimit(1)
+        .fixedSize(horizontal: true, vertical: false)
     }
     .frame(height: barHeight)
   }
 }
 
 /// Canonical card typography metrics mirroring Rust `crates/canvas-layout` (`markdown.rs` & `metrics.rs`)
-/// so `NativeCardTextView` (editing) and `CardLayoutOverlay` (at rest) share the exact same glyph baselines.
+/// so `NativeCardTextView` (editing) and Metal GPU rendering (at rest) share the exact same glyph baselines.
 enum CanvasCardMetrics {
   static let cardPadX: Double = 16.0
   static let cardPadY: Double = 14.0
@@ -284,10 +286,14 @@ enum CanvasCardMetrics {
     let insetTop = targetBaseline0 - font.ascender
     let rustPitch = CGFloat(proseLinePitch(fontSize: base) * z)
     let lineSpacing = max(0, rustPitch - font.lineHeight)
-    let alignment: NSTextAlignment = switch style.align {
-    case "center": .center
-    case "right": .right
-    default: .left
+    let alignment: NSTextAlignment = if style.sizing == "auto_width" {
+      .left
+    } else {
+      switch style.align {
+      case "center": .center
+      case "right": .right
+      default: .left
+      }
     }
     let insets = UIEdgeInsets(
       top: insetTop,

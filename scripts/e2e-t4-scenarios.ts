@@ -24,6 +24,7 @@ import {
   mcpToolCall,
   revokeShareLinkApi,
 } from "./e2e-clients.ts";
+import { assertZeroRestingWidgetDom, queryInspectCards, waitForInspectWidget } from "./e2e-inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -54,7 +55,9 @@ async function runS5GuestSession(ctx: TestContext, boardId: string): Promise<voi
     }),
   });
   try {
-    await waitForSelector(guestSession.cdp, '[data-widget-id="s5-w"]');
+    const widget = await waitForInspectWidget(guestSession.cdp, "s5-w");
+    assertEqual(widget.active, false, "Guest widget must be at rest");
+    await assertZeroRestingWidgetDom(guestSession.cdp);
     assertEqual(
       await guestSession.cdp.evalJson<number>(`document.querySelectorAll("iframe").length`),
       0,
@@ -79,22 +82,12 @@ async function runS5GuestSession(ctx: TestContext, boardId: string): Promise<voi
 }
 
 async function duplicateAndSeparateSelected(cdp: CdpSession): Promise<void> {
-  const beforeIds = await cdp.evalJson<string[]>(
-    `[...document.querySelectorAll("[data-card-id]")].map((el) => el.getAttribute("data-card-id") ?? "")`,
-  );
+  const beforeIds = new Set((await queryInspectCards(cdp)).map((c) => c.id));
   await pressKey(cdp, "d", "KeyD", CDP_MOD.CTRL);
   await delay(150);
-  const afterDup = await queryBoxes(cdp, "[data-card-id]");
+  const afterDup = await queryInspectCards(cdp);
   assertEqual(afterDup.length, 3, `Expected 3 cards after Ctrl+D duplicate in S1, got ${afterDup.length}`);
-  const dupRect = await cdp.evalJson<{ left: number; top: number; width: number; height: number } | null>(
-    `(() => {
-      const before = new Set(${JSON.stringify(beforeIds)});
-      const el = [...document.querySelectorAll("[data-card-id]")].find((n) => !before.has(n.getAttribute("data-card-id") ?? ""));
-      if (!el) return null;
-      const r = el.getBoundingClientRect();
-      return { left: r.left, top: r.top, width: r.width, height: r.height };
-    })()`,
-  );
+  const dupRect = afterDup.find((c) => !beforeIds.has(c.id));
   if (!dupRect) throw new Error("Missing duplicate card rect");
   const dupX = dupRect.left + dupRect.width / 2;
   const dupY = dupRect.top + dupRect.height / 2;
@@ -130,7 +123,7 @@ export const TIER4_SCENARIOS_A: TestCase[] = [
           { x: c1.left - 280, y: c1.top + 20 },
         ]);
         await createCardViaToolbar(cdp, "# SyncEngine\n\nLoro CRDT");
-        const cards = await queryBoxes(cdp, "[data-card-id]");
+        const cards = await queryInspectCards(cdp);
         if (!cards[0] || !cards[1]) throw new Error("Missing cards");
         await selectBoxCenter(cdp, cards[0]);
         await selectBoxCenter(cdp, cards[1], CDP_MOD.SHIFT);
@@ -262,11 +255,9 @@ export const TIER4_SCENARIOS_A: TestCase[] = [
       }
       const cdp = await openBoardPage(ctx, boardId);
       try {
-        await waitForSelector(cdp, '[data-widget-id="s4-good"]');
-        const gBox = (await queryBoxes(cdp, '[data-widget-id="s4-good"]'))[0];
-        if (!gBox) throw new Error("Missing s4-good");
+        const gBox = await waitForInspectWidget(cdp, "s4-good");
         await dblClickCanvas(cdp, gBox.left + 20, gBox.top + 20);
-        await waitForSelector(cdp, "iframe[sandbox]");
+        await waitForSelector(cdp, '[data-widget-id="s4-good"] iframe[sandbox]');
         await delay(200);
         const tree = await getMcpSemanticTree(ctx.ownerUrl, boardId);
         assertOk(JSON.stringify(tree).includes("99"), "MCP SemanticTree missing synced widget state");

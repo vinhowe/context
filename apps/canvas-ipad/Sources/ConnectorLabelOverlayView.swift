@@ -1,33 +1,30 @@
 import SwiftUI
 
-/// Renders FigJam Connector mid-line labels projected by Rust, with inline editing and VoiceOver support.
+/// Mounts ONLY the active inline rename `TextField` when a FigJam Connector label is being edited.
+/// Resting connector strokes and label pills are rendered by Metal (`DRAW_OP_RECT` + `DRAW_OP_GLYPH`).
 struct ConnectorLabelOverlayView: View {
   let bridge: CanvasEngineBridge
   @State private var draftLabel: String = ""
+  @State private var cancelledEdit: Bool = false
+  @State private var didCommitEdit: Bool = false
   @FocusState private var isLabelFocused: Bool
 
   var body: some View {
-    ZStack(alignment: .topLeading) {
-      ForEach(bridge.renderedConnectors) { conn in
-        let isEditing = bridge.editingConnectorId == conn.node_id
-        if isEditing || (conn.label.map { !$0.isEmpty } ?? false) {
-          connectorPill(for: conn, isEditing: isEditing)
-            .position(x: conn.mid_x, y: conn.mid_y)
-        }
+    if let editingId = bridge.editingConnectorId,
+      let conn = bridge.renderedConnectors.first(where: { $0.node_id == editingId })
+    {
+      CanvasViewportOverlay(interactive: true) {
+        editingField(for: conn)
+          .id(conn.node_id)
+          .position(x: conn.mid_x, y: conn.mid_y)
       }
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .ignoresSafeArea()
-    .allowsHitTesting(bridge.editingConnectorId != nil)
   }
 
-  @ViewBuilder
-  private func connectorPill(for conn: CanvasVisibleConnector, isEditing: Bool) -> some View {
-    if isEditing {
-      editingField(for: conn)
-    } else if let text = conn.label, !text.isEmpty {
-      displayPill(for: conn, text: text)
-    }
+  private func commitEdit(for conn: CanvasVisibleConnector) {
+    guard !cancelledEdit, !didCommitEdit else { return }
+    didCommitEdit = true
+    bridge.setConnectorLabel(nodeId: conn.node_id, label: draftLabel)
   }
 
   private func editingField(for conn: CanvasVisibleConnector) -> some View {
@@ -47,43 +44,30 @@ struct ConnectorLabelOverlayView: View {
         RoundedRectangle(cornerRadius: 6, style: .continuous)
           .strokeBorder(Color.primary, lineWidth: 1.5)
       )
+      .accessibilityIdentifier("connector-label-editor")
       .onSubmit {
-        bridge.setConnectorLabel(nodeId: conn.node_id, label: draftLabel)
+        commitEdit(for: conn)
       }
       .onKeyPress(.escape) {
-        bridge.editingConnectorId = nil
+        cancelledEdit = true
+        draftLabel = conn.label ?? ""
+        bridge.setEditingConnector(nil)
+        isLabelFocused = false
         return .handled
       }
       .onAppear {
+        cancelledEdit = false
+        didCommitEdit = false
         draftLabel = conn.label ?? ""
         isLabelFocused = true
       }
       .onChange(of: isLabelFocused) { _, focused in
         if !focused && bridge.editingConnectorId == conn.node_id {
-          bridge.setConnectorLabel(nodeId: conn.node_id, label: draftLabel)
+          commitEdit(for: conn)
         }
       }
-  }
-
-  private func displayPill(for conn: CanvasVisibleConnector, text: String) -> some View {
-    let fontSize = CGFloat(max(10.0, 12.0 * conn.zoom))
-    let border: Color = conn.is_selected ? Color.primary : Color.primary.opacity(0.22)
-    return Text(text)
-      .font(.system(size: fontSize, weight: .medium))
-      .foregroundStyle(Color.primary)
-      .lineLimit(1)
-      .padding(.horizontal, 8)
-      .frame(minHeight: 24, maxHeight: 24)
-      .background(
-        RoundedRectangle(cornerRadius: 6, style: .continuous)
-          .fill(Color(uiColor: .secondarySystemBackground))
-      )
-      .overlay(
-        RoundedRectangle(cornerRadius: 6, style: .continuous)
-          .strokeBorder(border, lineWidth: 1)
-      )
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel("Connector: \(text)")
-      .allowsHitTesting(false)
+      .onDisappear {
+        commitEdit(for: conn)
+      }
   }
 }

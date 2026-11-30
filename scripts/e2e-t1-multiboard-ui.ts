@@ -1,7 +1,8 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e-cdp.ts";
-import { insertText, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
+import { insertText, pressKey } from "./e2e-cdp-input.ts";
 import { createBoardApi, httpJson } from "./e2e-clients.ts";
+import { queryInspectCards } from "./e2e-inspect.ts";
 import { assertNoBrowserErrors, createCardViaToolbar, openBoardPage, openPalette } from "./e2e-page-ops.ts";
 import { assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
 
@@ -59,7 +60,7 @@ export const TIER1_MULTIBOARD_UI: TestCase[] = [
           "Switched to newly created board",
         );
         await waitForCanvasBoot(cdp);
-        const cards = await queryBoxes(cdp, "[data-card-id]");
+        const cards = await queryInspectCards(cdp);
         assertEqual(cards.length, 0, "New board should start with 0 cards");
         assertNoBrowserErrors(cdp);
       } finally {
@@ -130,11 +131,11 @@ export const TIER1_MULTIBOARD_UI: TestCase[] = [
       const cdp = await openBoardPage(ctx, b1);
       try {
         await createCardViaToolbar(cdp, "Alpha Only Card");
-        assertEqual((await queryBoxes(cdp, "[data-card-id]")).length, 1, "BoardAlpha card count");
+        assertEqual((await queryInspectCards(cdp)).length, 1, "BoardAlpha card count");
         await openPalette(cdp, "BoardBeta");
         await pressKey(cdp, "Enter", "Enter");
         await waitForCanvasBoot(cdp);
-        assertEqual((await queryBoxes(cdp, "[data-card-id]")).length, 0, "BoardAlpha card bled into BoardBeta");
+        assertEqual((await queryInspectCards(cdp)).length, 0, "BoardAlpha card bled into BoardBeta");
         assertNoBrowserErrors(cdp);
       } finally {
         await cdp.close();
