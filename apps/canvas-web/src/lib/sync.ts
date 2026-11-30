@@ -53,6 +53,7 @@ export class CanvasSyncTransport {
   private socket: WebSocket | null = null;
   private reconnectTimer: number | null = null;
   private backoffMs = INITIAL_BACKOFF_MS;
+  private receivedServerMsg = false;
   private lastPresenceMs = 0;
   private lastPresencePos: { x: number; y: number } | null = null;
   private disposed = false;
@@ -86,7 +87,7 @@ export class CanvasSyncTransport {
     for (const raw of messages) {
       ws.send(raw);
     }
-    this.emitStatus(true);
+    this.emitStatus(this.receivedServerMsg);
   }
 
   sendPresence(screenX: number, screenY: number, visible: boolean, force = false): void {
@@ -122,19 +123,21 @@ export class CanvasSyncTransport {
 
   private connect(): void {
     if (this.disposed) return;
+    this.receivedServerMsg = false;
     this.emitStatus(false);
     const ws = new WebSocket(buildSocketUrl(this.boardId, this.isGuest));
     this.socket = ws;
 
     ws.addEventListener("open", () => {
       if (this.disposed || this.socket !== ws) return;
-      this.backoffMs = INITIAL_BACKOFF_MS;
       this.bridge.canvas.syncConnected();
       this.flushOutbox();
     });
 
     ws.addEventListener("message", (event) => {
-      if (this.disposed || typeof event.data !== "string") return;
+      if (this.disposed || this.socket !== ws || typeof event.data !== "string") return;
+      this.receivedServerMsg = true;
+      this.backoffMs = INITIAL_BACKOFF_MS;
       const changed = this.bridge.receiveSyncMsg(event.data);
       this.flushOutbox();
       if (changed) {
@@ -143,7 +146,10 @@ export class CanvasSyncTransport {
     });
 
     ws.addEventListener("close", (event) => {
-      if (this.socket === ws) this.socket = null;
+      if (this.socket === ws) {
+        this.socket = null;
+        this.receivedServerMsg = false;
+      }
       if (this.disposed) return;
       this.bridge.canvas.syncDisconnected();
       this.emitStatus(false);

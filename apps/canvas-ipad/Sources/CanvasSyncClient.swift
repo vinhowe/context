@@ -51,15 +51,26 @@ enum CanvasSyncStatus: Equatable, Sendable {
 private final class WebSocketSessionDelegate: NSObject, URLSessionWebSocketDelegate,
   @unchecked Sendable
 {
+  private let onOpen: @Sendable (ObjectIdentifier) -> Void
   private let onCloseCode: @Sendable (ObjectIdentifier, Int) -> Void
   private let onHTTPStatus: @Sendable (ObjectIdentifier, Int) -> Void
 
   init(
+    onOpen: @escaping @Sendable (ObjectIdentifier) -> Void,
     onCloseCode: @escaping @Sendable (ObjectIdentifier, Int) -> Void,
     onHTTPStatus: @escaping @Sendable (ObjectIdentifier, Int) -> Void
   ) {
+    self.onOpen = onOpen
     self.onCloseCode = onCloseCode
     self.onHTTPStatus = onHTTPStatus
+  }
+
+  func urlSession(
+    _ session: URLSession,
+    webSocketTask: URLSessionWebSocketTask,
+    didOpenWithProtocol protocol: String?
+  ) {
+    onOpen(ObjectIdentifier(webSocketTask))
   }
 
   func urlSession(
@@ -87,22 +98,48 @@ private final class WebSocketSessionDelegate: NSObject, URLSessionWebSocketDeleg
 @MainActor
 final class CanvasSyncClient {
   private static let boardDeletedCloseCode = 4004
+  /// 64 MiB frame ceiling matching Axum/tungstenite's default so large imported boards
+  /// (>1 MB Foundation default `URLSessionWebSocketTask.maximumMessageSize`) hydrate cleanly.
+  static let defaultMaxWebSocketMessageBytes = 64 * 1024 * 1024
 
   let boardId: String
   private weak var bridge: CanvasEngineBridge?
+  private let serverBaseURLOverride: String?
+  private let maximumMessageSize: Int
+  private let initialBackoffSec: Double
+  private let maxBackoffSec: Double
   private let onBoardDeleted: (@MainActor (String) -> Void)?
   private var session: URLSession?
   private var task: URLSessionWebSocketTask?
   private var activeTaskId: ObjectIdentifier?
   private var reconnectTask: Task<Void, Never>?
   private var receiveTask: Task<Void, Never>?
-  private var backoffSec: Double = 0.5
+  private var backoffSec: Double
+  private var isSocketOpen = false
+  private var hasReceivedValidMessage = false
   private var isStopped = false
   private var didNotifyBoardDeleted = false
 
-  init(bridge: CanvasEngineBridge, onBoardDeleted: (@MainActor (String) -> Void)? = nil) {
+  private(set) var connectAttemptCount: Int = 0
+  private(set) var reconnectCount: Int = 0
+  private(set) var scheduledBackoffsSec: [Double] = []
+  private(set) var lastDisconnectError: String?
+
+  init(
+    bridge: CanvasEngineBridge,
+    serverBaseURL: String? = nil,
+    maximumMessageSize: Int = CanvasSyncClient.defaultMaxWebSocketMessageBytes,
+    initialBackoffSec: Double = 0.5,
+    maxBackoffSec: Double = 8.0,
+    onBoardDeleted: (@MainActor (String) -> Void)? = nil
+  ) {
     self.boardId = bridge.boardId
     self.bridge = bridge
+    self.serverBaseURLOverride = serverBaseURL
+    self.maximumMessageSize = max(maximumMessageSize, 1024)
+    self.initialBackoffSec = max(initialBackoffSec, 0.01)
+    self.maxBackoffSec = max(maxBackoffSec, self.initialBackoffSec)
+    self.backoffSec = self.initialBackoffSec
     self.onBoardDeleted = onBoardDeleted
     let clientId = "ipad-\(UUID().uuidString.prefix(12).lowercased())"
     bridge.setClientIdentity(
@@ -112,6 +149,11 @@ final class CanvasSyncClient {
     )
 
     let delegate = WebSocketSessionDelegate(
+      onOpen: { [weak self] taskId in
+        Task { @MainActor [weak self] in
+          self?.handleDelegateOpen(taskId: taskId)
+        }
+      },
       onCloseCode: { [weak self] taskId, code in
         Task { @MainActor [weak self] in
           self?.handleDelegateCloseCode(taskId: taskId, closeCode: code)
@@ -196,6 +238,8 @@ final class CanvasSyncClient {
 
   func stop() {
     isStopped = true
+    isSocketOpen = false
+    hasReceivedValidMessage = false
     activeTaskId = nil
     reconnectTask?.cancel()
     reconnectTask = nil
@@ -208,14 +252,30 @@ final class CanvasSyncClient {
   }
 
   func flushOutbox() {
-    guard let bridge, let ws = task else { return }
+    guard let bridge, let ws = task, isSocketOpen else { return }
     for raw in bridge.drainSyncOutbox() {
       ws.send(.string(raw)) { _ in }
     }
   }
 
+  private static func normalizeWSBase(_ raw: String) -> String {
+    let base = raw.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    if base.hasPrefix("https://") {
+      return "wss://" + base.dropFirst("https://".count)
+    }
+    if base.hasPrefix("http://") {
+      return "ws://" + base.dropFirst("http://".count)
+    }
+    return base
+  }
+
+  private static func looksLikeSyncEnvelope(_ text: String) -> Bool {
+    let head = text.prefix(64)
+    return head.contains("\"type\":") || head.contains("\"type\" :")
+  }
+
   private func socketURL(boardId: String) -> URL? {
-    let trimmed = Self.wsBaseString()
+    let trimmed = serverBaseURLOverride.map(Self.normalizeWSBase) ?? Self.wsBaseString()
     var allowed = CharacterSet.urlPathAllowed
     allowed.remove(charactersIn: "/")
     let encoded = boardId.addingPercentEncoding(withAllowedCharacters: allowed) ?? boardId
@@ -223,17 +283,18 @@ final class CanvasSyncClient {
   }
 
   private func connect() {
-    guard !isStopped, let session, let bridge, let url = socketURL(boardId: boardId) else {
+    guard !isStopped, let session, bridge != nil, let url = socketURL(boardId: boardId) else {
       return
     }
+    connectAttemptCount += 1
+    isSocketOpen = false
+    hasReceivedValidMessage = false
+
     let ws = session.webSocketTask(with: url)
+    ws.maximumMessageSize = maximumMessageSize
     task = ws
     activeTaskId = ObjectIdentifier(ws)
     ws.resume()
-    backoffSec = 0.5
-    bridge.syncConnected()
-    bridge.syncStatus = .online
-    flushOutbox()
 
     receiveTask?.cancel()
     receiveTask = Task { [weak self] in
@@ -241,22 +302,39 @@ final class CanvasSyncClient {
     }
   }
 
+  private func handleDelegateOpen(taskId: ObjectIdentifier) {
+    guard !isStopped, taskId == activeTaskId, let bridge else { return }
+    isSocketOpen = true
+    bridge.syncConnected()
+    flushOutbox()
+  }
+
   private func receiveLoop(ws: URLSessionWebSocketTask) async {
+    var disconnectError: Error?
     while !Task.isCancelled && !isStopped {
       do {
         let message = try await ws.receive()
         if case .string(let text) = message {
-          if let bridge, bridge.receiveSyncMsg(text) {
-            bridge.refreshRemotePeers()
-            bridge.onNeedsRedraw?()
+          let isSyncFrame = Self.looksLikeSyncEnvelope(text)
+          if let bridge, isSyncFrame {
+            if !hasReceivedValidMessage {
+              hasReceivedValidMessage = true
+              backoffSec = initialBackoffSec
+              bridge.syncStatus = .online
+            }
+            if bridge.receiveSyncMsg(text) {
+              bridge.refreshRemotePeers()
+              bridge.onNeedsRedraw?()
+            }
+            flushOutbox()
           }
-          flushOutbox()
         }
       } catch {
+        disconnectError = error
         break
       }
     }
-    handleDisconnect(ws: ws)
+    handleDisconnect(ws: ws, error: disconnectError)
   }
 
   private func handleDelegateCloseCode(taskId: ObjectIdentifier, closeCode: Int) {
@@ -275,6 +353,8 @@ final class CanvasSyncClient {
     guard !didNotifyBoardDeleted else { return }
     didNotifyBoardDeleted = true
     isStopped = true
+    isSocketOpen = false
+    hasReceivedValidMessage = false
     activeTaskId = nil
     reconnectTask?.cancel()
     reconnectTask = nil
@@ -292,7 +372,7 @@ final class CanvasSyncClient {
     }
   }
 
-  private func handleDisconnect(ws: URLSessionWebSocketTask) {
+  private func handleDisconnect(ws: URLSessionWebSocketTask, error: Error? = nil) {
     guard !isStopped, task === ws else { return }
     if ws.closeCode.rawValue == Self.boardDeletedCloseCode
       || (ws.response as? HTTPURLResponse)?.statusCode == 404
@@ -300,14 +380,23 @@ final class CanvasSyncClient {
       handleBoardDeletedSignal()
       return
     }
+    let wasOpen = isSocketOpen
+    isSocketOpen = false
+    hasReceivedValidMessage = false
+    activeTaskId = nil
     task = nil
-    bridge?.syncDisconnected()
+    lastDisconnectError = error?.localizedDescription
+    if wasOpen {
+      bridge?.syncDisconnected()
+    }
     bridge?.syncStatus = .offline
     bridge?.remotePeers = []
     bridge?.onNeedsRedraw?()
     guard !isStopped else { return }
     let delay = backoffSec
-    backoffSec = min(backoffSec * 2.0, 8.0)
+    backoffSec = min(backoffSec * 2.0, maxBackoffSec)
+    reconnectCount += 1
+    scheduledBackoffsSec.append(delay)
     reconnectTask?.cancel()
     reconnectTask = Task { [weak self] in
       try? await Task.sleep(for: .seconds(delay))

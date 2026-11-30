@@ -32,6 +32,14 @@ class FakeWebSocket {
     noop();
   }
 
+  emitOpen(): void {
+    for (const cb of this.listeners.get("open") ?? []) cb({});
+  }
+
+  emitMessage(data: string): void {
+    for (const cb of this.listeners.get("message") ?? []) cb({ data });
+  }
+
   emitClose(code: number): void {
     for (const cb of this.listeners.get("close") ?? []) cb({ code });
   }
@@ -61,12 +69,13 @@ afterEach(() => {
   g.WebSocket = prevWebSocket;
 });
 
-function installGlobals(scheduledTimers: number[]): void {
+function installGlobals(scheduledTimers: number[], timerCallbacks?: (() => void)[]): void {
   g.WebSocket = FakeWebSocket;
   g.window = {
     location: { protocol: "http:", host: "127.0.0.1:5175", search: "" },
-    setTimeout: (_cb: () => void, ms: number) => {
+    setTimeout: (cb: () => void, ms: number) => {
       scheduledTimers.push(ms);
+      timerCallbacks?.push(cb);
       return scheduledTimers.length;
     },
     clearTimeout: noop,
@@ -134,5 +143,40 @@ void describe("CanvasSyncTransport close code handling", () => {
     FakeWebSocket.instances[2]?.emitClose(1006);
     assert.equal(timers.length, 1);
     t3.dispose();
+  });
+
+  void it("does not flash online or reset backoff when socket opens and drops before first server message", () => {
+    const timers: number[] = [];
+    const callbacks: (() => void)[] = [];
+    installGlobals(timers, callbacks);
+    const statuses: string[] = [];
+    const transport = new CanvasSyncTransport(makeFakeBridge(), "brd_big", {
+      onStatusChange: (status) => statuses.push(status),
+      onRemoteUpdate: noop,
+    });
+    transport.start();
+
+    // 3 consecutive open -> immediate close cycles without a server message:
+    // must never emit "online" and backoff must double 500 -> 1000 -> 2000.
+    for (let i = 0; i < 3; i += 1) {
+      const ws = FakeWebSocket.instances[i];
+      assert.ok(ws);
+      ws.emitOpen();
+      ws.emitClose(1006);
+      callbacks[i]?.();
+    }
+    assert.deepEqual(timers, [500, 1000, 2000]);
+    assert.equal(statuses.includes("online"), false);
+
+    // Once a valid server message arrives, status becomes online and backoff resets to 500.
+    const healthy = FakeWebSocket.instances[3];
+    assert.ok(healthy);
+    healthy.emitOpen();
+    healthy.emitMessage(JSON.stringify({ type: "peer_presence", peers: [] }));
+    assert.equal(statuses.at(-1), "online");
+
+    healthy.emitClose(1006);
+    assert.deepEqual(timers, [500, 1000, 2000, 500]);
+    transport.dispose();
   });
 });
