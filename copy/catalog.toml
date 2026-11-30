@@ -1810,6 +1810,10 @@ template = "glance wide: the month, the week, today, tomorrow and the day after,
 status = "draft"
 template = "to where the selected entry lives; already there, into it"
 
+[entries."sidebar.help.item.pins_goto_parent"]
+status = "draft"
+template = "switch to another thread this entry is in (with it selected)"
+
 [entries."sidebar.help.item.pins_jump"]
 status = "draft"
 template = "to a pin in the strip at the top (again: the next)"
@@ -2184,6 +2188,10 @@ template = "New thread “{name}”"
 [entries."sidebar.picker.open_thread_first"]
 status = "draft"
 template = "Open a thread first"
+
+[entries."sidebar.picker.parent_prompt"]
+status = "draft"
+template = "Switch to other thread…"
 
 [entries."sidebar.picker.up_prompt"]
 status = "draft"

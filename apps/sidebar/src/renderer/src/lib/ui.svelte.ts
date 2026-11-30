@@ -18,6 +18,8 @@ export type Switch = (
   | { purpose: "in"; threads: Id[] }
   | { purpose: "file"; entry: Id }
   | { purpose: "move"; entry: Id; from: Id }
+  /** gf: switch to another thread this entry is in, with it selected. */
+  | { purpose: "parent"; entry: Id; parents: Id[] }
 ) & { query?: string };
 
 type Overlay =

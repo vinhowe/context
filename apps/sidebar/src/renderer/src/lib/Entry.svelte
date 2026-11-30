@@ -30,6 +30,7 @@
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import AreaNames from "./AreaNames.svelte";
+  import { otherParentsOf } from "./crossposts";
   import CrossPosts from "./CrossPosts.svelte";
   import PinMark from "./PinMark.svelte";
   import Details from "./Details.svelte";
@@ -88,7 +89,7 @@
     editor?: Snippet;
     onselect: () => void;
     ontoggle: () => void;
-    onjump: (thread: Id) => void;
+    onjump: (thread: Id, entry?: Id) => void;
   } = $props();
 
   /** A named thread's row: its name, in sans (namefont.ts), then its notes, prose. */
@@ -117,12 +118,7 @@
   const alsoIn = $derived.by(() => {
     track(rev);
     if (threadRow) return [];
-    return (
-      [...entry.filings.keys()]
-        // (An undone thread is deleted; a buffer is where it shows at Today, not a thread to name.)
-        .filter((t) => t !== context && store.model.get(t)?.deleted !== true && !store.model.buffers.has(t))
-        .map((t) => ({ id: t, title: titleOf(store.model.get(t)) }))
-    );
+    return otherParentsOf(store.model, entry, context).map((t) => ({ id: t.id, title: titleOf(t) }));
   });
   /** Pinned in the thread it's shown under (pinmark.ts). */
   const pinned = $derived.by(() => {
@@ -320,7 +316,7 @@
   {onclick}
   ondblclick={threadRow ? () => onjump(entry.id) : undefined}
 >
-  {#if alsoIn.length}<CrossPosts threads={alsoIn} {depth} {selected} {onjump} />{/if}
+  {#if alsoIn.length}<CrossPosts threads={alsoIn} {depth} {selected} onjump={(t) => onjump(t, entry.id)} />{/if}
   <div class={rowClass}>
     {@render rowBody()}
   </div>

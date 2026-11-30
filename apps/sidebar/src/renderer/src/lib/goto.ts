@@ -4,6 +4,7 @@
 // No thread, in the threads view. A filter's row lives in its filing's thread.
 import { tick } from "svelte";
 import type { Entry, Id } from "$shared/model";
+import { otherParentsOf } from "./crossposts";
 import { isRow, type Row } from "./outline";
 import { outline, selectEntry } from "./selection.svelte";
 import { store } from "./store.svelte";
@@ -48,7 +49,7 @@ export async function goToEntry(entry: Id): Promise<void> {
   else await toNoThread(entry);
 }
 
-async function into(thread: Id, entry: Id): Promise<void> {
+export async function into(thread: Id, entry: Id): Promise<void> {
   switchTo(thread);
   await tick();
   selectEntry(entry);
@@ -82,4 +83,25 @@ export function goUp(): void {
   if (to) switchTo(to.id);
   else if (!parents.length) leave();
   else ui.overlay = { kind: "switcher", purpose: "up", back: "root" };
+}
+
+/** gf: switch to another thread the selected entry is filed in, keeping that entry selected.
+ *  1 other parent: jump straight there (gf again bounces back). 2+: pick in Switcher. 0: flash. */
+export async function goToOtherParent(): Promise<void> {
+  const r = outline.selRow;
+  if (!r) return;
+  const others = otherParentsOf(store.model, r.entry, r.context);
+  if (others.length === 0) {
+    flash("Not cross-posted anywhere else");
+  } else if (others.length === 1 && others[0]) {
+    await into(others[0].id, r.entry.id);
+  } else {
+    ui.overlay = {
+      kind: "switcher",
+      purpose: "parent",
+      entry: r.entry.id,
+      parents: others.map((t) => t.id),
+      back: "root",
+    };
+  }
 }

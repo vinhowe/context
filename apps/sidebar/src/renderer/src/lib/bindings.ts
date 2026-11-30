@@ -19,7 +19,7 @@ import { closeAll, closeFold, openAllVisible, openFold, toggleFold } from "./fol
 import { fileSelected, moveSelected, openIn, openSwitcher } from "./pickers";
 import { moveToSpan } from "./spankeys";
 import { closePane, glance, movePane, onlyPane, panes, previousPane, splitPane } from "./panes.svelte";
-import { goToSelected, goUp } from "./goto";
+import { goToOtherParent, goToSelected, goUp } from "./goto";
 import { jumpToPin, startPin } from "./pinkeys";
 import { putOnToday, removeSelected, startDone, toggleDoneSelected } from "./daykeys";
 import { moveInThread } from "./orderkeys";
@@ -133,6 +133,7 @@ const BINDINGS: Bindings = {
   gx: on("open.image", openAsset),
   gp: on("pin.jump", () => jumpToPin()),
   gd: on("goto.entry", () => void goToSelected()),
+  gf: on("goto.parent", () => void goToOtherParent()),
   gw: on("write.window", writeSelected),
   ga: on("agents.view", openAgents),
   go: on("agents.outliner", openOutliner),

@@ -75,6 +75,7 @@
         [[":unpin"], "sidebar.help.item.pins_unpin"],
         [["gp"], "sidebar.help.item.pins_jump"],
         [["gd"], "sidebar.help.item.pins_goto"],
+        [["gf"], "sidebar.help.item.pins_goto_parent"],
         [["g'"], "sidebar.help.item.pins_all"],
         [["gt"], "sidebar.help.item.pins_threads"],
         [["gL"], "sidebar.help.item.pins_log"],
@@ -166,7 +167,22 @@
   /** In a pane of Context's side panel (ui.bare): not what's the Mac window's or Today's, nor the
    *  keys that would take the pane somewhere else. */
   const NOT_IN_A_PANE = new Set(["anywhere", "today", "window"]);
-  const GOES_ELSEWHERE = new Set(["Space", "⌃6", "-", "_", "T", "t", ":e name", "gp", "gd", "g'", "gt", "gL", "gl"]);
+  const GOES_ELSEWHERE = new Set([
+    "Space",
+    "⌃6",
+    "-",
+    "_",
+    "T",
+    "t",
+    ":e name",
+    "gp",
+    "gd",
+    "gf",
+    "g'",
+    "gt",
+    "gL",
+    "gl",
+  ]);
   const here = ui.bare
     ? groups
         .filter(([id]) => !NOT_IN_A_PANE.has(id))

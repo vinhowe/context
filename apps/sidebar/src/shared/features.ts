@@ -123,6 +123,7 @@ export const AREAS = {
     "pin.unpin": ":unpin",
     "pin.jump": "gp, or clicking a pin in the strip at the top",
     "goto.entry": "gd: to where the selected entry lives, selected there; in its own thread, into it",
+    "goto.parent": "gf: to another thread the selected entry is in, selected there",
     "fold.earlier": 'clicking a fold\'s "N earlier, ↵ to go in"',
     "pins.view": "g' (before, '), or \"+N more pinned\" in the strip",
     "threads.view": 'gt, :threads, or "N in no thread": Recent, By area and No thread',
@@ -193,6 +194,7 @@ export const FINDER_PURPOSES = {
   child: "N",
   in: "F",
   up: "_",
+  parent: "gf",
 } as const;
 const FINDER_ENDS = { pick: "picked", create: "made a new thread", cancel: "closed without picking" } as const;
 export type FinderPurpose = keyof typeof FINDER_PURPOSES;

@@ -6,6 +6,7 @@ import * as act from "./actions";
 import { moveEntryTo } from "./changes";
 import { addDest, compose } from "./compose.svelte";
 import { copyPlain, copyRef, type CopyRef } from "./copy";
+import { into } from "./goto";
 import { outline } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { closeOverlay, flash, ui, type Switch } from "./ui.svelte";
@@ -147,6 +148,8 @@ function basePicker(sw: Switch): Picker {
       return inPicker(sw.threads);
     case "up":
       return upPicker();
+    case "parent":
+      return parentPicker(sw.entry, sw.parents);
   }
 }
 
@@ -268,6 +271,20 @@ function upPicker(): Picker {
     prompt: copyRef("sidebar.picker.up_prompt"),
     choose: switchTo,
     // No create row, but ⇧↵ (or ↵ with nothing listed) still makes a thread, filed nowhere.
+    create: async (name) => {
+      await act.newThread(name);
+      created(name);
+    },
+  };
+}
+
+/** gf (2+ other parents): pick another thread `entry` is filed in, and land with it selected. */
+function parentPicker(entry: Id, parents: Id[]): Picker {
+  const allowed = new Set(parents);
+  return {
+    items: view.threads.filter((t) => allowed.has(t.id)),
+    prompt: copyRef("sidebar.picker.parent_prompt"),
+    choose: (id) => into(id, entry),
     create: async (name) => {
       await act.newThread(name);
       created(name);
