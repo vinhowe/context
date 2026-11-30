@@ -147,9 +147,7 @@
   {#if !p.bootSession.readOnly}
     <FloatingBar
       data-tool-dock
-      class="no-scrollbar max-w-full gap-0.5 overflow-x-auto touch-pan-x md:gap-1 md:overflow-visible {p.isEditing
-        ? 'hidden md:inline-flex'
-        : ''}"
+      class="no-scrollbar max-w-full gap-0.5 overflow-x-auto touch-pan-x sm:overflow-visible md:gap-1"
     >
       <CanvasToolButtons toolMode={p.toolMode} onRunAction={p.onRunAction} />
     </FloatingBar>
