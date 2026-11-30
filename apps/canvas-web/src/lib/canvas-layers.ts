@@ -16,4 +16,5 @@ export const CANVAS_Z = {
   chrome: 20,
   contextMenu: 30,
   modal: 50,
+  toast: 60,
 } as const;

@@ -68,6 +68,7 @@ declare module "$canvas-wasm" {
     semanticTreeJson(): string;
     searchActionsJson(query: string, isApple: boolean): string;
     runAction(actionId: string, viewportW: number, viewportH: number): string;
+    runActionWithSourceJson(actionId: string, source: string, viewportW: number, viewportH: number): string;
     handleKeyDown(key: string, code: string, mods: number, nowMs: number): string;
     handleKeyUp(code: string, nowMs: number): string;
     setKeybindOverride(actionId: string, chord: string): void;

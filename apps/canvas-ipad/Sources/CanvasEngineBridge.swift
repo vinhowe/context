@@ -260,6 +260,7 @@ final class CanvasEngineBridge {
   var isPaletteOpen: Bool = false
   var isSpacePanning: Bool = false
   var hasHardwareKeyboard: Bool = GCKeyboard.coalesced != nil
+  let toastController = CanvasToastController()
 
   var zoomPercent: Int = 100
   var nodeCount: Int = 0
@@ -376,6 +377,7 @@ final class CanvasEngineBridge {
     editingConnectorId = nil
     isPaletteOpen = false
     isSpacePanning = false
+    toastController.dismiss()
     selectionOverlay = .empty
     renderedCards = []
     renderedSections = []
@@ -902,20 +904,36 @@ final class CanvasEngineBridge {
     return decoded.filter { !Self.unsupportedIPadActions.contains($0.id) }
   }
 
-  func runAction(id: String, viewportW: Double, viewportH: Double) {
+  func runAction(
+    id: String,
+    viewportW: Double,
+    viewportH: Double,
+    source: CanvasInvocationSource = .toolbar
+  ) {
     guard let h = handle, !Self.unsupportedIPadActions.contains(id) else { return }
-    let effect = id.withCString { canvas_run_action(h, $0, viewportW, viewportH) }
-    if effect == 2 {
+    let rawPtr = id.withCString {
+      canvas_run_action_with_source_json(h, $0, source.rawValue, viewportW, viewportH)
+    }
+    guard let ptr = rawPtr else { return }
+    defer { canvas_free_string(ptr) }
+    let json = String(cString: ptr)
+    guard let data = json.data(using: .utf8),
+      let outcome = try? JSONDecoder().decode(CanvasActionOutcome.self, from: data)
+    else { return }
+    if let toast = outcome.toast {
+      toastController.show(toast)
+    }
+    if outcome.effect == "open_palette" {
       isPaletteOpen.toggle()
       return
     }
-    if effect == 4 {
+    if outcome.effect == "edit_connector_label" {
       refreshSelectionOverlay()
       editingConnectorId = selectionOverlay.selected_ids.first
       onNeedsRedraw?()
       return
     }
-    if effect != 0 {
+    if outcome.handled {
       syncAfterAction(id: id)
       refreshSelectionOverlay()
       refreshEditSession()
@@ -936,25 +954,35 @@ final class CanvasEngineBridge {
   ) -> Bool {
     guard let h = handle else { return false }
     let prevPrefsJson = readToolPrefsJson()
-    let result: UInt8 = key.withCString { keyPtr in
+    let rawPtr: UnsafeMutablePointer<CChar>? = key.withCString { keyPtr in
       code.withCString { codePtr in
-        canvas_handle_key_down(h, keyPtr, codePtr, mods, nowMs, viewportW, viewportH)
+        canvas_handle_key_down_json(h, keyPtr, codePtr, mods, nowMs, viewportW, viewportH)
       }
     }
-    switch result {
-    case 2:
-      isPaletteOpen.toggle()
-      return true
-    case 4:
+    guard let ptr = rawPtr else { return false }
+    defer { canvas_free_string(ptr) }
+    let json = String(cString: ptr)
+    guard let data = json.data(using: .utf8),
+      let outcome = try? JSONDecoder().decode(CanvasKeyOutcome.self, from: data)
+    else { return false }
+    if let toast = outcome.toast {
+      toastController.show(toast)
+    }
+    if outcome.space_pan == true {
       isSpacePanning = true
       onNeedsRedraw?()
       return true
-    case 6:
+    }
+    switch outcome.effect {
+    case "open_palette":
+      isPaletteOpen.toggle()
+      return true
+    case "edit_connector_label":
       refreshSelectionOverlay()
       editingConnectorId = selectionOverlay.selected_ids.first
       onNeedsRedraw?()
       return true
-    case 1, 3:
+    case "handled", "export_trace":
       if readToolPrefsJson() != prevPrefsJson {
         hydratePrefsFromRust()
         scheduleSavePrefs()
@@ -967,7 +995,7 @@ final class CanvasEngineBridge {
       onNeedsRedraw?()
       return true
     default:
-      return false
+      return outcome.toast != nil
     }
   }
 

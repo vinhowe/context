@@ -2,6 +2,9 @@
 //! zero-copy GPU draw buffer preparation, Flight Recorder, authoritative sync client,
 //! and Semantic Tree projection.
 
+mod action_toast;
+#[cfg(test)]
+mod action_toast_tests;
 mod actions;
 mod align;
 mod clipboard;
@@ -41,6 +44,7 @@ use ink::{begin_wet_stroke, finalize_wet_stroke, push_wet_sample};
 use presence::PeerTracker;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+pub use action_toast::{ActionOutcome, ActionToast, InvocationSource, ToastTone};
 pub use actions::{ActionCheckKind, ActionCheckState, ActionDescriptor, ActionEffect, ActionId};
 pub use editing::{EditSessionView, RenderedCard, VisibleConnector, VisibleSection};
 pub use fonts::FontRegistry;
@@ -844,6 +848,16 @@ impl CanvasEngine {
     /// Execute a registered action by ID through the unified engine choke point.
     pub fn run_action(&mut self, id: ActionId, viewport: Vec2) -> ActionEffect {
         actions::run_action(self, id, viewport)
+    }
+
+    /// Execute a registered action with its `InvocationSource` and structured Feedback Delta toast.
+    pub fn execute_action_with_source(
+        &mut self,
+        id: ActionId,
+        viewport: Vec2,
+        source: InvocationSource,
+    ) -> ActionOutcome {
+        actions::execute_action_with_source(self, id, viewport, source)
     }
 
     /// Resolve and execute a normalized platform key-down (Figma defaults + user overrides).

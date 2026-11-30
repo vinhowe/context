@@ -1,4 +1,5 @@
 import initCanvasWasm, { type WasmCanvas } from "$canvas-wasm";
+import type { ActionOutcome, ActionToast } from "#lib/canvas-toast-state";
 import type { FrameView, HoverReticle } from "#lib/gpu/types";
 import {
   type ActionDescriptor,
@@ -21,6 +22,7 @@ import {
   type WidgetRuntimeCommit,
 } from "#lib/wasm/widget-types";
 
+export type { ActionOutcome, ActionToast } from "#lib/canvas-toast-state";
 export type {
   ActionDescriptor,
   CanvasContextMenuState,
@@ -53,6 +55,7 @@ interface KeyOutcome {
   effect: string;
   action_id: string | null;
   space_pan: boolean | null;
+  toast?: ActionToast | null;
 }
 
 interface KeyDownInput {
@@ -87,12 +90,8 @@ export const DEFAULT_TOOL_PREFS: ToolPrefsSnapshot = {
   vim_mode: false,
 };
 
-const IGNORED_KEY: KeyOutcome = {
-  handled: false,
-  effect: "ignored",
-  action_id: null,
-  space_pan: null,
-};
+const IGNORED_ACTION: ActionOutcome = { effect: "ignored", handled: false, toast: null };
+const IGNORED_KEY: KeyOutcome = { handled: false, effect: "ignored", action_id: null, space_pan: null, toast: null };
 
 export interface CanvasBridge {
   readonly canvas: WasmCanvas;
@@ -120,6 +119,7 @@ export interface CanvasBridge {
   drainSyncOutbox(): string[];
   receiveSyncMsg(rawJson: string): boolean;
   searchActions(query: string, isApple: boolean): ActionDescriptor[];
+  runActionWithSource(actionId: string, source: string, viewportW: number, viewportH: number): ActionOutcome;
   handleKeyDown(input: KeyDownInput): KeyOutcome;
   handleKeyUp(code: string, nowMs: number): KeyOutcome;
   dispose(): void;
@@ -234,6 +234,8 @@ export async function createCanvasBridge(boardId: string): Promise<CanvasBridge>
       }
     },
     searchActions: (query, isApple) => parseJson<ActionDescriptor[]>(canvas.searchActionsJson(query, isApple), []),
+    runActionWithSource: (actionId, source, viewportW, viewportH) =>
+      parseJson<ActionOutcome>(canvas.runActionWithSourceJson(actionId, source, viewportW, viewportH), IGNORED_ACTION),
     handleKeyDown: (input) =>
       parseJson<KeyOutcome>(canvas.handleKeyDown(input.key, input.code, input.mods, input.nowMs), IGNORED_KEY),
     handleKeyUp: (code, nowMs) => parseJson<KeyOutcome>(canvas.handleKeyUp(code, nowMs), IGNORED_KEY),

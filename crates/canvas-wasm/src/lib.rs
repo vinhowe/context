@@ -3,7 +3,8 @@
 //! with outer-boundary `catch_unwind` containment.
 
 use canvas_engine::{
-    ActionId, CanvasEngine, InkOcrResult, InputModality, KeyPress, ToolMode, WidgetCreateSpec,
+    ActionId, CanvasEngine, InkOcrResult, InputModality, InvocationSource, KeyPress, ToolMode,
+    WidgetCreateSpec,
 };
 use canvas_layout::{BuiltInMathLayouter, MathLayouter};
 use canvas_math::{Camera, Oklch, Rect, Vec2};
@@ -397,6 +398,30 @@ impl WasmCanvas {
             .run_action(id, Vec2::new(viewport_w, viewport_h))
             .as_str()
             .to_owned()
+    }
+
+    /// Execute a registered action with its `InvocationSource` (`"shortcut" | "palette" | "menu" | "toolbar"`),
+    /// returning JSON `ActionOutcome` including any Feedback Delta `ActionToast`.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = runActionWithSourceJson)]
+    pub fn run_action_with_source_json(
+        &mut self,
+        action_id: &str,
+        source: &str,
+        viewport_w: f64,
+        viewport_h: f64,
+    ) -> Result<String, JsValue> {
+        let Some(id) = ActionId::from_key(action_id) else {
+            return Ok(r#"{"effect":"ignored","handled":false,"toast":null}"#.to_owned());
+        };
+        let out = self.engine.execute_action_with_source(
+            id,
+            Vec2::new(viewport_w, viewport_h),
+            InvocationSource::parse(source),
+        );
+        serde_json::to_string(&out).map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
     }
 
     /// Resolve and execute a normalized key-down event against the Rust keymap.

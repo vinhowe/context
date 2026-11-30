@@ -3,8 +3,10 @@
   import { X } from "@lucide/svelte";
   import type { BoardSummary, FolderSummary } from "#lib/boards-api";
   import type { CanvasHudState, PrefsActions, SelectionStyleActions } from "#lib/canvas-actions";
+  import type { InvocationSource } from "#lib/canvas-toast-state";
   import BoardSwitcher from "#lib/components/BoardSwitcher.svelte";
   import CanvasContextMenu from "#lib/components/CanvasContextMenu.svelte";
+  import CanvasToast from "#lib/components/CanvasToast.svelte";
   import CanvasToolButtons from "#lib/components/CanvasToolButtons.svelte";
   import CanvasToolbar from "#lib/components/CanvasToolbar.svelte";
   import CommandPalette from "#lib/components/CommandPalette.svelte";
@@ -54,12 +56,14 @@
     onDismissDeletedNotice: () => void;
     onCloseContextMenu: () => void;
     onToggleShare: (open: boolean) => void;
-    onRunAction: (actionId: string) => void;
+    onRunAction: (actionId: string, source?: InvocationSource) => void;
     prefsActions: PrefsActions;
     styleActions: SelectionStyleActions;
   }
 
   const p: Props = $props();
+
+  let bottomChromeHeight = $state(0);
 
   const showToolConfig = $derived(
     !p.bootSession.readOnly && !p.isEditing && (p.toolMode === "ink" || p.toolMode === "eraser"),
@@ -113,6 +117,7 @@
 </header>
 
 <div
+  bind:offsetHeight={bottomChromeHeight}
   class="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex flex-col items-center gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:pl-[max(1rem,env(safe-area-inset-left))] md:pr-[max(1rem,env(safe-area-inset-right))]"
 >
   {#if showToolConfig}
@@ -157,8 +162,10 @@
   {/if}
 </div>
 
+<CanvasToast bottomOffsetPx={bottomChromeHeight} />
+
 {#if !p.bootSession.readOnly}
-  <CanvasContextMenu menu={p.contextMenu} onRun={p.onRunAction} onClose={p.onCloseContextMenu} />
+  <CanvasContextMenu menu={p.contextMenu} onRun={(id) => p.onRunAction(id, "menu")} onClose={p.onCloseContextMenu} />
 {/if}
 
 <CommandPalette
@@ -167,7 +174,7 @@
   boards={p.boards}
   activeBoardId={p.bootSession.boardId}
   search={p.searchPaletteActions}
-  onRun={p.onRunAction}
+  onRun={(id) => p.onRunAction(id, "palette")}
   onSelectBoard={p.onSelectBoard}
   onClose={() => p.onTogglePalette(false)}
 />

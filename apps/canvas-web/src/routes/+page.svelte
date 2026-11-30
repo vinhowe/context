@@ -21,6 +21,7 @@
     runCanvasDoubleClick,
   } from "#lib/canvas-projection";
   import { mountCanvasRuntime } from "#lib/canvas-runtime";
+  import type { InvocationSource } from "#lib/canvas-toast-state";
   import CanvasChrome from "#lib/components/CanvasChrome.svelte";
   import CanvasViewportLayers from "#lib/components/CanvasViewportLayers.svelte";
   import type { SurfaceRenderer } from "#lib/gpu/types";
@@ -119,10 +120,10 @@
     if (id) editingConnectorId = id;
   }
 
-  function runAction(actionId: string): void {
+  function runAction(actionId: string, source: InvocationSource = "toolbar"): void {
     if (!bridge || !canvasEl || (bootSession.readOnly && !isActionAllowedInReadOnly(actionId))) return;
     contextMenu = null;
-    executeCanvasAction(actionId, {
+    const ctx = {
       bridge,
       viewportW: canvasEl.clientWidth,
       viewportH: canvasEl.clientHeight,
@@ -131,7 +132,8 @@
       onEditConnectorLabel: openSelectedConnectorLabel,
       syncUiSlice,
       markDirty,
-    });
+    };
+    executeCanvasAction(actionId, ctx, source);
   }
 
   const prefsActions = createPrefsActions((fn) => {

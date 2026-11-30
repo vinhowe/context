@@ -562,7 +562,12 @@ struct CommandPaletteView: View {
 
   private func executeAction(_ item: CanvasActionDescriptor) {
     guard item.enabled else { return }
-    bridge.runAction(id: item.id, viewportW: viewportSize.width, viewportH: viewportSize.height)
+    bridge.runAction(
+      id: item.id,
+      viewportW: viewportSize.width,
+      viewportH: viewportSize.height,
+      source: .palette
+    )
     closePalette()
   }
 

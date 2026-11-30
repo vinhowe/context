@@ -15,10 +15,11 @@ const VIEWPORT_LAYERS: readonly { file: string; key: keyof typeof CANVAS_Z }[] =
   { file: "SelectionLayer.svelte", key: "selection" },
   { file: "CardEditorOverlay.svelte", key: "cardEditor" },
   { file: "PeerCursors.svelte", key: "peerCursors" },
+  { file: "CanvasToast.svelte", key: "toast" },
 ];
 
 void describe("CANVAS_Z layer hierarchy", () => {
-  void it("stacks peer presence above resting cards and active editors, below chrome and modals", () => {
+  void it("stacks peer presence above resting cards and active editors, below chrome, modals, and toasts", () => {
     assert.ok(CANVAS_Z.sections <= CANVAS_Z.connectorLabels);
     assert.ok(CANVAS_Z.sections <= CANVAS_Z.cards);
     assert.ok(CANVAS_Z.cards < CANVAS_Z.widgets);
@@ -28,6 +29,7 @@ void describe("CANVAS_Z layer hierarchy", () => {
     assert.ok(CANVAS_Z.peerCursors < CANVAS_Z.chrome);
     assert.ok(CANVAS_Z.chrome < CANVAS_Z.contextMenu);
     assert.ok(CANVAS_Z.contextMenu < CANVAS_Z.modal);
+    assert.ok(CANVAS_Z.modal < CANVAS_Z.toast);
   });
 
   void it("wires every viewport layer component to CANVAS_Z instead of ad-hoc z-* utilities", () => {

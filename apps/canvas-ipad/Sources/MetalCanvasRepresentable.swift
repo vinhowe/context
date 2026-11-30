@@ -223,7 +223,8 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
         self.bridge.runAction(
           id: action.id,
           viewportW: self.bounds.width,
-          viewportH: self.bounds.height
+          viewportH: self.bounds.height,
+          source: .menu
         )
       }
     }
@@ -494,7 +495,12 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
 
   @objc private func handleRegistryKeyCommand(_ sender: UIKeyCommand) {
     guard let actionId = sender.propertyList as? String else { return }
-    bridge.runAction(id: actionId, viewportW: bounds.width, viewportH: bounds.height)
+    bridge.runAction(
+      id: actionId,
+      viewportW: bounds.width,
+      viewportH: bounds.height,
+      source: .shortcut
+    )
   }
 
   private static func pointerMods(from flags: UIKeyModifierFlags?) -> UInt8 {

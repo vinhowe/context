@@ -1,4 +1,5 @@
-use crate::actions::{ALL_ACTIONS, ActionEffect, ActionId, run_action};
+use crate::action_toast::{ActionToast, InvocationSource};
+use crate::actions::{ALL_ACTIONS, ActionEffect, ActionId, execute_action_with_source};
 use crate::{CanvasEngine, ToolMode, ToolState};
 use canvas_math::Vec2;
 use serde::Serialize;
@@ -33,6 +34,7 @@ pub struct KeyOutcome {
     pub effect: &'static str,
     pub action_id: Option<&'static str>,
     pub space_pan: Option<bool>,
+    pub toast: Option<ActionToast>,
 }
 
 impl KeyOutcome {
@@ -42,8 +44,45 @@ impl KeyOutcome {
             effect: "ignored",
             action_id: None,
             space_pan: None,
+            toast: None,
         }
     }
+}
+
+fn handle_editing_key_down(
+    engine: &mut CanvasEngine,
+    press: &KeyPress<'_>,
+    viewport: Vec2,
+) -> KeyOutcome {
+    if matches!(engine.tool, ToolState::InteractingWidget { .. })
+        && (press.mods & MOD_PRIMARY) == 0
+        && (press.key == "Escape" || press.code == "Escape")
+    {
+        engine.end_widget_interaction();
+        return KeyOutcome {
+            handled: true,
+            effect: ActionEffect::Handled.as_str(),
+            action_id: None,
+            space_pan: None,
+            toast: None,
+        };
+    }
+    if press.mods == 0 && (press.key == "Escape" || press.code == "Escape") {
+        let outcome = execute_action_with_source(
+            engine,
+            ActionId::EscapeContext,
+            viewport,
+            InvocationSource::Shortcut,
+        );
+        return KeyOutcome {
+            handled: outcome.handled,
+            effect: outcome.effect,
+            action_id: Some(ActionId::EscapeContext.key()),
+            space_pan: None,
+            toast: outcome.toast,
+        };
+    }
+    KeyOutcome::ignored()
 }
 
 /// Resolve and execute a normalized key-down against context-gated Figma defaults + user overrides.
@@ -52,10 +91,6 @@ pub fn handle_key_down(
     press: &KeyPress<'_>,
     viewport: Vec2,
 ) -> KeyOutcome {
-    let editing = matches!(
-        engine.tool,
-        ToolState::EditingText { .. } | ToolState::InteractingWidget { .. }
-    );
     let has_primary = (press.mods & MOD_PRIMARY) != 0;
     let has_shift = (press.mods & MOD_SHIFT) != 0;
 
@@ -66,37 +101,15 @@ pub fn handle_key_down(
             effect: ActionEffect::OpenPalette.as_str(),
             action_id: Some(ActionId::OpenCommandPalette.key()),
             space_pan: None,
+            toast: None,
         };
     }
 
-    if matches!(engine.tool, ToolState::InteractingWidget { .. })
-        && !has_primary
-        && (press.key == "Escape" || press.code == "Escape")
-    {
-        engine.end_widget_interaction();
-        return KeyOutcome {
-            handled: true,
-            effect: ActionEffect::Handled.as_str(),
-            action_id: None,
-            space_pan: None,
-        };
-    }
-
-    if editing {
-        if !has_primary
-            && !has_shift
-            && (press.mods & MOD_ALT) == 0
-            && (press.key == "Escape" || press.code == "Escape")
-        {
-            let effect = run_action(engine, ActionId::EscapeContext, viewport);
-            return KeyOutcome {
-                handled: effect != ActionEffect::Ignored,
-                effect: effect.as_str(),
-                action_id: Some(ActionId::EscapeContext.key()),
-                space_pan: None,
-            };
-        }
-        return KeyOutcome::ignored();
+    if matches!(
+        engine.tool,
+        ToolState::EditingText { .. } | ToolState::InteractingWidget { .. }
+    ) {
+        return handle_editing_key_down(engine, press, viewport);
     }
 
     // 2. Spring-loaded Space pan (hold Space to pan temporarily)
@@ -108,6 +121,7 @@ pub fn handle_key_down(
                 effect: "space_pan",
                 action_id: None,
                 space_pan: Some(true),
+                toast: None,
             };
         }
         return KeyOutcome {
@@ -115,6 +129,7 @@ pub fn handle_key_down(
             effect: "handled",
             action_id: None,
             space_pan: None,
+            toast: None,
         };
     }
 
@@ -139,12 +154,14 @@ pub fn handle_key_down(
         });
     }
 
-    let effect = run_action(engine, action_id, viewport);
+    let outcome =
+        execute_action_with_source(engine, action_id, viewport, InvocationSource::Shortcut);
     KeyOutcome {
-        handled: effect != ActionEffect::Ignored,
-        effect: effect.as_str(),
+        handled: outcome.handled,
+        effect: outcome.effect,
         action_id: Some(action_id.key()),
         space_pan: None,
+        toast: outcome.toast,
     }
 }
 
@@ -157,6 +174,7 @@ pub fn handle_key_up(engine: &mut CanvasEngine, code: &str, now_ms: i64) -> KeyO
             effect: "space_pan",
             action_id: None,
             space_pan: Some(false),
+            toast: None,
         };
     }
 
@@ -169,6 +187,7 @@ pub fn handle_key_up(engine: &mut CanvasEngine, code: &str, now_ms: i64) -> KeyO
                     effect: ActionEffect::Handled.as_str(),
                     action_id: None,
                     space_pan: None,
+                    toast: None,
                 };
             }
             return KeyOutcome::ignored();

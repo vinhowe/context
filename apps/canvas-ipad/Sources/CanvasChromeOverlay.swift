@@ -150,6 +150,9 @@ struct CanvasChromeOverlay: View {
     let showToolConfig = bridge.editSession == nil && (bridge.toolMode == .ink || bridge.toolMode == .eraser)
     let showSelectionBar = !bridge.selectionOverlay.selected_ids.isEmpty || bridge.editSession != nil
     return VStack(spacing: 8) {
+      CanvasToastOverlay(controller: bridge.toastController)
+        .padding(contextualInsets)
+
       if showToolConfig {
         ToolConfigBar(bridge: bridge)
           .padding(contextualInsets)

@@ -2885,3 +2885,29 @@ template = "Web"
 [entries."presence.more_peers"]
 status = "draft"
 template = "{count} more"
+
+# === Feedback Delta Toasts ===
+
+[entries."toast.vim_mode"]
+status = "draft"
+[entries."toast.vim_mode".variants]
+on = "Vim mode on"
+off = "Vim mode off"
+
+[entries."toast.eraser_mode"]
+status = "draft"
+[entries."toast.eraser_mode".variants]
+pixel = "Pixel eraser"
+stroke = "Stroke eraser"
+
+[entries."toast.copied"]
+status = "draft"
+template = "Copied"
+
+[entries."toast.trace_exported"]
+status = "draft"
+template = "Flight trace exported"
+
+[entries."toast.view_only"]
+status = "draft"
+template = "View-only board"
