@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Cpu, Globe, Laptop, MousePointer2, Tablet, User } from "@lucide/svelte";
+  import { CANVAS_Z } from "#lib/canvas-layers";
   import type { ClientKind, PeerCursor } from "#lib/wasm/bridge";
 
   interface Props {
@@ -14,7 +15,12 @@
   }
 </script>
 
-<div class="pointer-events-none fixed inset-0 z-10 overflow-hidden" aria-hidden="true">
+<div
+  data-peer-cursors
+  class="pointer-events-none fixed inset-0 overflow-hidden"
+  style:z-index={CANVAS_Z.peerCursors}
+  aria-hidden="true"
+>
   {#each peers as peer (peer.client_id)}
     {#if peer.screen_x !== null && peer.screen_y !== null}
       {@const kind = peerKind(peer)}

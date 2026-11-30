@@ -2,6 +2,7 @@
   import { EditorState } from "@codemirror/state";
   import { EditorView, type ViewUpdate } from "@codemirror/view";
   import { onDestroy } from "svelte";
+  import { CANVAS_Z } from "#lib/canvas-layers";
   import { createLivePreviewExtensions, readVimSubMode, reconfigureVimMode, type VimSubMode } from "#lib/live-preview";
   import type { LayoutMathFn } from "#lib/live-preview-math";
   import type { EditSessionView, TextSpliceInput } from "#lib/wasm/bridge";
@@ -148,10 +149,11 @@
   bind:this={hostEl}
   data-card-editor={session.node_id}
   data-card-chrome={session.style.chrome}
-  class="fixed z-15 {isLoose
+  class="fixed {isLoose
     ? 'border border-foreground/30 bg-transparent'
     : 'border border-foreground/35 bg-surface shadow-lg ring-2 ring-foreground/10'}"
   style={boxStyle}
+  style:z-index={CANVAS_Z.cardEditor}
   onmousedown={handleHostMouseDown}
   onfocusout={handleFocusOut}
 >

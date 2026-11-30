@@ -1,5 +1,6 @@
 <script lang="ts">
   import { RotateCw } from "@lucide/svelte";
+  import { CANVAS_Z } from "#lib/canvas-layers";
   import type { SelectionOverlayView } from "#lib/wasm/bridge";
 
   interface Props {
@@ -14,7 +15,7 @@
   );
 </script>
 
-<div class="pointer-events-none fixed inset-0 z-[8] overflow-hidden" aria-hidden="true">
+<div class="pointer-events-none fixed inset-0 overflow-hidden" style:z-index={CANVAS_Z.selection} aria-hidden="true">
   {#if !editing && overlay.hover_box}
     {@const hb = overlay.hover_box}
     <div

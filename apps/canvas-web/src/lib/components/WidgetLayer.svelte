@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
   import { Blocks, TriangleExclamationPoint } from "@lucide/svelte";
+  import { CANVAS_Z } from "#lib/canvas-layers";
   import { isSafeImageDataUrl, type VisibleWidget } from "#lib/wasm/widget-types";
   import { formatWidgetStatePreview } from "#lib/widget-session";
   import WidgetSandbox from "#lib/components/WidgetSandbox.svelte";
@@ -28,7 +29,7 @@
   }
 </script>
 
-<div class="pointer-events-none fixed inset-0 z-[6] overflow-hidden">
+<div class="pointer-events-none fixed inset-0 overflow-hidden" style:z-index={CANVAS_Z.widgets}>
   {#each p.widgets as widget (widget.node_id)}
     {@const isActive = !p.readOnly && p.activeWidget?.node_id === widget.node_id && widget.is_interacting}
     {@const radiusPx = 12 * widget.zoom}

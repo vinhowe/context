@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { CANVAS_Z } from "#lib/canvas-layers";
   import { oklchToCss } from "#lib/color";
   import type { VisibleSection } from "#lib/wasm/bridge";
 
@@ -39,7 +40,7 @@
   }
 </script>
 
-<div class="pointer-events-none fixed inset-0 z-[4] overflow-hidden">
+<div class="pointer-events-none fixed inset-0 overflow-hidden" style:z-index={CANVAS_Z.sections}>
   {#each sections as sec (sec.node_id)}
     {@const z = sec.zoom}
     {@const isNeutral = sec.fill.c < 0.01}

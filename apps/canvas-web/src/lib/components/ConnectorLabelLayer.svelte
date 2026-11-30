@@ -1,5 +1,6 @@
 <script lang="ts">
   import { copyText, getCopyStore } from "@context/dev-review";
+  import { CANVAS_Z } from "#lib/canvas-layers";
   import type { VisibleConnector } from "#lib/wasm/bridge";
 
   interface Props {
@@ -42,7 +43,7 @@
   }
 </script>
 
-<div class="pointer-events-none fixed inset-0 z-[5] overflow-hidden">
+<div class="pointer-events-none fixed inset-0 overflow-hidden" style:z-index={CANVAS_Z.connectorLabels}>
   {#each connectors as conn (conn.node_id)}
     {@const z = conn.zoom}
     {@const isEditing = editingConnectorId === conn.node_id}

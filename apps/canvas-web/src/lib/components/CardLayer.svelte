@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { CANVAS_Z } from "#lib/canvas-layers";
   import { fontClassForVoice } from "#lib/live-preview-theme";
   import type { RenderedCard, RunKind, TextFont } from "#lib/wasm/bridge";
 
@@ -20,7 +21,7 @@
   }
 </script>
 
-<div class="pointer-events-none fixed inset-0 z-[5] overflow-hidden" aria-hidden="true">
+<div class="pointer-events-none fixed inset-0 overflow-hidden" style:z-index={CANVAS_Z.cards} aria-hidden="true">
   {#each cards as card (card.node_id)}
     {#if !card.is_editing}
       {@const z = card.zoom}
