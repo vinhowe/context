@@ -1,6 +1,6 @@
 use canvas_engine::{
-    ActionId, CanvasEngine, InkOcrResult, InputModality, KeyPress, MediaAssetStatus, ToolMode,
-    WidgetCreateSpec,
+    ActionId, CanvasEngine, InkOcrResult, InputModality, InvocationSource, KeyPress,
+    MediaAssetStatus, ToolMode, WidgetCreateSpec,
 };
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{
@@ -503,6 +503,82 @@ pub unsafe extern "C" fn canvas_run_action(
         eng.run_action(id, Vec2::new(viewport_w, viewport_h))
             .to_u8()
     })
+}
+
+/// Execute a registered action with an `InvocationSource` (`0=shortcut, 1=palette, 2=menu, 3=toolbar`),
+/// returning JSON `ActionOutcome` (including optional Feedback Delta `toast`); caller frees with `canvas_free_string`.
+///
+/// # Safety
+/// `action_id` must be null or a valid NUL-terminated UTF-8 C string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_run_action_with_source_json(
+    handle: *mut CanvasHandle,
+    action_id: *const c_char,
+    source: u8,
+    viewport_w: f64,
+    viewport_h: f64,
+) -> *mut c_char {
+    let fallback = r#"{"effect":"ignored","handled":false,"toast":null}"#;
+    if action_id.is_null() {
+        return CString::new(fallback).map_or(ptr::null_mut(), CString::into_raw);
+    }
+    let key = unsafe { CStr::from_ptr(action_id) }.to_str().unwrap_or("");
+    let Some(id) = ActionId::from_key(key) else {
+        return CString::new(fallback).map_or(ptr::null_mut(), CString::into_raw);
+    };
+    let json = with_handle(handle, |eng| {
+        let out = eng.execute_action_with_source(
+            id,
+            Vec2::new(viewport_w, viewport_h),
+            InvocationSource::from_u8(source),
+        );
+        serde_json::to_string(&out).unwrap_or_else(|_| fallback.to_owned())
+    });
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
+}
+
+/// Resolve and execute a normalized hardware key-down, returning JSON `KeyOutcome`
+/// (including optional Feedback Delta `toast`); caller frees with `canvas_free_string`.
+///
+/// # Safety
+/// `key` and `code` must be null or valid NUL-terminated UTF-8 C strings.
+#[allow(clippy::too_many_arguments, clippy::cast_possible_truncation)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_handle_key_down_json(
+    handle: *mut CanvasHandle,
+    key: *const c_char,
+    code: *const c_char,
+    mods: u8,
+    now_ms: f64,
+    viewport_w: f64,
+    viewport_h: f64,
+) -> *mut c_char {
+    let fallback =
+        r#"{"handled":false,"effect":"ignored","action_id":null,"space_pan":null,"toast":null}"#;
+    let key_s = if key.is_null() {
+        ""
+    } else {
+        unsafe { CStr::from_ptr(key) }.to_str().unwrap_or("")
+    };
+    let code_s = if code.is_null() {
+        ""
+    } else {
+        unsafe { CStr::from_ptr(code) }.to_str().unwrap_or("")
+    };
+    let ts = if now_ms.is_finite() { now_ms as i64 } else { 0 };
+    let json = with_handle(handle, |eng| {
+        let out = eng.handle_key_down(
+            &KeyPress {
+                key: key_s,
+                code: code_s,
+                mods,
+                now_ms: ts,
+            },
+            Vec2::new(viewport_w, viewport_h),
+        );
+        serde_json::to_string(&out).unwrap_or_else(|_| fallback.to_owned())
+    });
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
 }
 
 /// Resolve and execute a normalized hardware key-down (`0=ignored, 1=handled, 2=open_palette, 3=export_trace, 4=space_pan_on, 6=edit_connector_label`).

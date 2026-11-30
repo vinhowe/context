@@ -1,4 +1,5 @@
 import type { WasmCanvas } from "$canvas-wasm";
+import type { ActionOutcome, ActionToast } from "#lib/canvas-toast-state";
 import type { FrameView, HoverReticle } from "#lib/gpu/types";
 import { ensureFallbackFonts } from "#lib/wasm/fallback-fonts";
 import type { CanvasViewportInspection } from "#lib/wasm/inspect-types";
@@ -15,6 +16,7 @@ export interface KeyOutcome {
   effect: string;
   action_id: string | null;
   space_pan: boolean | null;
+  toast?: ActionToast | null;
 }
 
 export interface KeyDownInput {
@@ -49,11 +51,14 @@ export const DEFAULT_TOOL_PREFS: ToolPrefsSnapshot = {
   vim_mode: false,
 };
 
+export const IGNORED_ACTION: ActionOutcome = { effect: "ignored", handled: false, toast: null };
+
 export const IGNORED_KEY: KeyOutcome = {
   handled: false,
   effect: "ignored",
   action_id: null,
   space_pan: null,
+  toast: null,
 };
 
 export function parseJson<T>(raw: string, fallback: T): T {

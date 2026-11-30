@@ -13,6 +13,7 @@ const VIEWPORT_LAYERS: readonly { file: string; key: keyof typeof CANVAS_Z }[] =
   { file: "ConnectorLabelLayer.svelte", key: "connectorLabels" },
   { file: "WidgetLayer.svelte", key: "widgets" },
   { file: "CardEditorOverlay.svelte", key: "cardEditor" },
+  { file: "CanvasToast.svelte", key: "toast" },
 ];
 
 const RETIRED_ZERO_DOM_LAYERS = ["CardLayer.svelte", "SelectionLayer.svelte", "PeerCursors.svelte"] as const;
@@ -25,7 +26,7 @@ function compileComponent(file: string, generate: "client" | "server") {
 }
 
 void describe("CANVAS_Z layer hierarchy", () => {
-  void it("stacks peer presence above resting cards and active editors, below chrome and modals", () => {
+  void it("stacks peer presence above resting cards and active editors, below chrome, modals, and toasts", () => {
     const z: Record<keyof typeof CANVAS_Z, number> = CANVAS_Z;
     assert.ok(z.sections <= z.connectorLabels);
     assert.ok(z.sections <= z.cards);
@@ -36,6 +37,7 @@ void describe("CANVAS_Z layer hierarchy", () => {
     assert.ok(z.peerCursors < z.chrome);
     assert.ok(z.chrome < z.contextMenu);
     assert.ok(z.contextMenu < z.modal);
+    assert.ok(z.modal < z.toast);
   });
 
   void it("wires every active-DOM viewport layer component to CANVAS_Z instead of ad-hoc z-* utilities", () => {

@@ -1,3 +1,4 @@
+import { type InvocationSource, showCanvasToast } from "#lib/canvas-toast-state";
 import { isActionAllowedInReadOnly } from "#lib/guest";
 import type { RawKeyEvent } from "#lib/input";
 import { saveUserPrefs } from "#lib/prefs-sync";
@@ -56,6 +57,53 @@ export interface KeyActionCallbacks {
 }
 
 const READ_ONLY_SAFE_KEYS = new Set(["Space", "Equal", "Minus", "Digit0", "KeyK", "Slash", "KeyH"]);
+const READ_ONLY_BLOCKED_BARE_CODES = new Set(["KeyP", "KeyE", "KeyT", "KeyS", "KeyA", "KeyL", "Backspace", "Delete"]);
+const READ_ONLY_BLOCKED_MOD_CODES = new Set(["KeyZ", "KeyY", "KeyV", "KeyX", "KeyD", "KeyG"]);
+
+function isBlockedReadOnlyKey(ev: RawKeyEvent): boolean {
+  if ((ev.mods & 1) !== 0) {
+    return READ_ONLY_BLOCKED_MOD_CODES.has(ev.code) || ((ev.mods & 2) !== 0 && ev.code === "KeyL");
+  }
+  return (ev.mods & 4) === 0 && READ_ONLY_BLOCKED_BARE_CODES.has(ev.code);
+}
+
+function handleReadOnlyKeyDown(ev: RawKeyEvent): boolean {
+  if (!isBlockedReadOnlyKey(ev)) return false;
+  showCanvasToast({ copy_id: "toast.view_only", fallback: "View-only board", tone: "blocked" });
+  return true;
+}
+
+function applyKeyOutcome(
+  out: ReturnType<CanvasBridge["handleKeyDown"]>,
+  bridge: CanvasBridge,
+  cb: KeyActionCallbacks,
+): boolean {
+  if (out.toast) showCanvasToast(out.toast);
+  if (out.effect === "open_palette") {
+    cb.togglePalette();
+    return true;
+  }
+  if (out.effect === "export_trace") {
+    downloadFlightTrace(bridge);
+    return true;
+  }
+  if (out.effect === "edit_connector_label") {
+    cb.syncUiSlice();
+    cb.onEditConnectorLabel();
+    return true;
+  }
+  if (out.space_pan !== null) {
+    cb.setSpacePanning(out.space_pan);
+    cb.syncUiSlice();
+    cb.markDirty();
+    return true;
+  }
+  if (out.handled) {
+    cb.syncUiSlice();
+    cb.markDirty();
+  }
+  return out.handled || Boolean(out.toast);
+}
 
 /** Route normalized key-down / key-up events through Rust's unified keymap. */
 export function createKeyHandlers(cb: KeyActionCallbacks): {
@@ -66,32 +114,10 @@ export function createKeyHandlers(cb: KeyActionCallbacks): {
     onKeyDown: (ev) => {
       const bridge = cb.getBridge();
       if (!bridge) return false;
-      if (cb.isReadOnly?.() && !READ_ONLY_SAFE_KEYS.has(ev.code)) return false;
-      const out = bridge.handleKeyDown(ev);
-      if (out.effect === "open_palette") {
-        cb.togglePalette();
-        return true;
+      if (cb.isReadOnly?.() && !READ_ONLY_SAFE_KEYS.has(ev.code)) {
+        return handleReadOnlyKeyDown(ev);
       }
-      if (out.effect === "export_trace") {
-        downloadFlightTrace(bridge);
-        return true;
-      }
-      if (out.effect === "edit_connector_label") {
-        cb.syncUiSlice();
-        cb.onEditConnectorLabel();
-        return true;
-      }
-      if (out.space_pan !== null) {
-        cb.setSpacePanning(out.space_pan);
-        cb.syncUiSlice();
-        cb.markDirty();
-        return true;
-      }
-      if (out.handled) {
-        cb.syncUiSlice();
-        cb.markDirty();
-      }
-      return out.handled;
+      return applyKeyOutcome(bridge.handleKeyDown(ev), bridge, cb);
     },
     onKeyUp: (code, nowMs) => {
       const bridge = cb.getBridge();
@@ -120,20 +146,25 @@ export interface RunActionContext {
   markDirty: () => void;
 }
 
-/** Execute a registered Rust action and persist any updated tool preferences. */
-export function executeCanvasAction(actionId: string, ctx: RunActionContext): void {
-  const effect = ctx.bridge.canvas.runAction(actionId, ctx.viewportW, ctx.viewportH);
-  if (effect === "open_palette") {
+/** Execute a registered Rust action with its invocation source and persist updated tool preferences. */
+export function executeCanvasAction(
+  actionId: string,
+  ctx: RunActionContext,
+  source: InvocationSource = "toolbar",
+): void {
+  const outcome = ctx.bridge.runActionWithSource(actionId, source, ctx.viewportW, ctx.viewportH);
+  if (outcome.toast) showCanvasToast(outcome.toast);
+  if (outcome.effect === "open_palette") {
     ctx.togglePalette();
     return;
   }
-  if (effect === "export_trace") {
+  if (outcome.effect === "export_trace") {
     downloadFlightTrace(ctx.bridge);
     return;
   }
   const prevVim = ctx.getPrefs().vim_mode;
   ctx.syncUiSlice();
-  if (effect === "edit_connector_label") {
+  if (outcome.effect === "edit_connector_label") {
     ctx.onEditConnectorLabel();
     ctx.markDirty();
     return;

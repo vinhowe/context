@@ -1,10 +1,12 @@
 import initCanvasWasm, { type WasmCanvas } from "$canvas-wasm";
+import type { ActionOutcome, ActionToast } from "#lib/canvas-toast-state";
 import type { FrameView } from "#lib/gpu/types";
 import {
   buildFrameView,
   buildWidgetMethods,
   DEFAULT_TOOL_PREFS,
   type FrameQuery,
+  IGNORED_ACTION,
   IGNORED_KEY,
   type ImageAssetsCache,
   type KeyDownInput,
@@ -30,6 +32,7 @@ import {
 } from "#lib/wasm/types";
 import { type VisibleWidget, type WidgetRuntimeCommit } from "#lib/wasm/widget-types";
 
+export type { ActionOutcome, ActionToast } from "#lib/canvas-toast-state";
 export { DEFAULT_TOOL_PREFS, type FrameQuery } from "#lib/wasm/bridge-helpers";
 export type { CanvasViewportInspection } from "#lib/wasm/inspect-types";
 export type {
@@ -85,6 +88,7 @@ export interface CanvasBridge {
   drainSyncOutbox(): string[];
   receiveSyncMsg(rawJson: string): boolean;
   searchActions(query: string, isApple: boolean): ActionDescriptor[];
+  runActionWithSource(actionId: string, source: string, viewportW: number, viewportH: number): ActionOutcome;
   handleKeyDown(input: KeyDownInput): KeyOutcome;
   handleKeyUp(code: string, nowMs: number): KeyOutcome;
   dispose(): void;
@@ -128,6 +132,18 @@ function createSemanticMethods(canvas: WasmCanvas) {
   };
 }
 
+function createActionMethods(canvas: WasmCanvas) {
+  return {
+    searchActions: (query: string, isApple: boolean) =>
+      parseJson<ActionDescriptor[]>(canvas.searchActionsJson(query, isApple), []),
+    runActionWithSource: (actionId: string, source: string, viewportW: number, viewportH: number) =>
+      parseJson<ActionOutcome>(canvas.runActionWithSourceJson(actionId, source, viewportW, viewportH), IGNORED_ACTION),
+    handleKeyDown: (input: KeyDownInput) =>
+      parseJson<KeyOutcome>(canvas.handleKeyDown(input.key, input.code, input.mods, input.nowMs), IGNORED_KEY),
+    handleKeyUp: (code: string, nowMs: number) => parseJson<KeyOutcome>(canvas.handleKeyUp(code, nowMs), IGNORED_KEY),
+  };
+}
+
 /** Initialize the Rust `canvas-wasm` module and construct a zero-copy board bridge. */
 export async function createCanvasBridge(boardId: string, opts?: BridgeOptions): Promise<CanvasBridge> {
   const wasm = await initCanvasWasm();
@@ -152,6 +168,7 @@ export async function createCanvasBridge(boardId: string, opts?: BridgeOptions):
     canvas,
     ...buildWidgetMethods(canvas),
     ...createSemanticMethods(canvas),
+    ...createActionMethods(canvas),
     readFrameView,
     readToolPrefs: () => parseJson<ToolPrefsSnapshot>(canvas.toolPrefsJson(), DEFAULT_TOOL_PREFS),
     readRemotePeers: () => parseJson<PeerCursor[]>(canvas.remotePeersScreenJson(), []),
@@ -179,10 +196,6 @@ export async function createCanvasBridge(boardId: string, opts?: BridgeOptions):
         return false;
       }
     },
-    searchActions: (query, isApple) => parseJson<ActionDescriptor[]>(canvas.searchActionsJson(query, isApple), []),
-    handleKeyDown: (input) =>
-      parseJson<KeyOutcome>(canvas.handleKeyDown(input.key, input.code, input.mods, input.nowMs), IGNORED_KEY),
-    handleKeyUp: (code, nowMs) => parseJson<KeyOutcome>(canvas.handleKeyUp(code, nowMs), IGNORED_KEY),
     dispose: () => {
       if (disposed) return;
       disposed = true;

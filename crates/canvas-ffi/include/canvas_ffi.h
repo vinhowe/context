@@ -90,7 +90,24 @@ uint8_t canvas_run_action(
     double viewport_w,
     double viewport_h
 );
+/* source: 0=shortcut, 1=palette, 2=menu, 3=toolbar */
+char *canvas_run_action_with_source_json(
+    CanvasHandle *handle,
+    const char *action_id,
+    uint8_t source,
+    double viewport_w,
+    double viewport_h
+);
 uint8_t canvas_handle_key_down(
+    CanvasHandle *handle,
+    const char *key,
+    const char *code,
+    uint8_t mods,
+    double now_ms,
+    double viewport_w,
+    double viewport_h
+);
+char *canvas_handle_key_down_json(
     CanvasHandle *handle,
     const char *key,
     const char *code,

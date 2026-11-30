@@ -1,3 +1,6 @@
+use crate::action_toast::{
+    ActionOutcome, InvocationSource, evaluate_disabled_toast, evaluate_success_toast,
+};
 use crate::align::{AlignAxis, DistributeAxis, align_selection, distribute_selection};
 use crate::clipboard::{copy_selection, cut_selection, paste_clipboard};
 use crate::hierarchy::{
@@ -962,16 +965,30 @@ fn lock_and_selection_availability(engine: &CanvasEngine, id: ActionId) -> Actio
     }
 }
 
-/// Execute an action through the unified engine choke point and record MRU recency.
-pub fn run_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> ActionEffect {
-    if !matches!(action_availability(engine, id), ActionAvailability::Enabled) {
-        return ActionEffect::Ignored;
+/// Execute an action through the unified engine choke point with an explicit `InvocationSource`,
+/// recording MRU recency and evaluating the Feedback Delta toast policy in one place.
+pub fn execute_action_with_source(
+    engine: &mut CanvasEngine,
+    id: ActionId,
+    viewport: Vec2,
+    source: InvocationSource,
+) -> ActionOutcome {
+    let availability = action_availability(engine, id);
+    if !matches!(availability, ActionAvailability::Enabled) {
+        let toast = evaluate_disabled_toast(availability, source);
+        return ActionOutcome::new(ActionEffect::Ignored, toast);
     }
     let effect = apply_action(engine, id, viewport);
     if effect != ActionEffect::Ignored && id != ActionId::OpenCommandPalette {
         engine.record_action_mru(id);
     }
-    effect
+    let toast = evaluate_success_toast(engine, id, effect, source);
+    ActionOutcome::new(effect, toast)
+}
+
+/// Execute an action through the unified engine choke point and record MRU recency.
+pub fn run_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> ActionEffect {
+    execute_action_with_source(engine, id, viewport, InvocationSource::Toolbar).effect_kind
 }
 
 fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> ActionEffect {

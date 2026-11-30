@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { Check, Copy as CopyIcon, Eye, Link2, Pencil, Trash, X } from "@lucide/svelte";
+  import { showCanvasToast } from "#lib/canvas-toast-state";
   import Button from "#lib/components/ui/button/Button.svelte";
   import {
     createShareLink,
@@ -58,6 +59,7 @@
     try {
       await navigator.clipboard.writeText(url);
       copiedJti = jti;
+      showCanvasToast({ copy_id: "share.copied", fallback: "Link copied to clipboard", tone: "neutral" });
       window.setTimeout(() => {
         if (copiedJti === jti) copiedJti = null;
       }, 2_200);
