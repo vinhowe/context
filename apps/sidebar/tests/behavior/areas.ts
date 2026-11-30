@@ -224,7 +224,7 @@ S("0: cleared", k("0"));
 S(
   "q: today's thread; on the long entry written there, 4: its stance",
   k("q"),
-  row("a long entry that goes on and on, well p^ast the width of the sidebar, so that it wraps onto rows"),
+  row("a long entry that goes on and on, well past the^ width of the sidebar, so that it wraps onto rows"),
   k("4"),
 );
 

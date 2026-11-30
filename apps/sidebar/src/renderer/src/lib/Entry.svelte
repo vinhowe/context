@@ -27,10 +27,10 @@
   import { bulletMark } from "./rowmark";
   import { pinBorder, rowTint, STANCE_TONE } from "./stance";
   import { tally } from "./tally";
-  import { used } from "./usage";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import AreaNames from "./AreaNames.svelte";
+  import CrossPosts from "./CrossPosts.svelte";
   import PinMark from "./PinMark.svelte";
   import Details from "./Details.svelte";
   import Pictures from "./Pictures.svelte";
@@ -166,7 +166,6 @@
   });
   const hasNotes = $derived(
     !!stance ||
-      alsoIn.length > 0 ||
       !!meta.via ||
       meta.edited ||
       !!pinned ||
@@ -175,6 +174,13 @@
       ui.writing.includes(entry.id) ||
       mirror.length > 0 ||
       inAreas.length > 0,
+  );
+  /** Cross-posts show above as a separate parent line, so the entry sits a level under them. */
+  const rowDepth = $derived(depth + (alsoIn.length > 0 ? 1 : 0));
+  const rowClass = $derived(
+    `group relative flex items-baseline gap-1.5 rounded-sm py-0.5 pr-1.5 pl-0.5 ${tint} ${
+      original ? pinBorder(stance) : ""
+    }`,
   );
   /** At the right: a pin's term. */
   const side = $derived(term ? [term] : []);
@@ -246,17 +252,8 @@
   {/if}
 {/snippet}
 
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div
-  data-entry={entry.id}
-  data-selected={selected || undefined}
-  class="group relative flex items-baseline gap-1.5 rounded-sm py-0.5 pr-1.5 pl-0.5 {tint} {original
-    ? pinBorder(stance)
-    : ''}"
-  {onclick}
-  ondblclick={threadRow ? () => onjump(entry.id) : undefined}
->
-  <div class="flex min-w-0 flex-1 gap-1" style:padding-left="{depth * INDENT}px">
+{#snippet rowBody()}
+  <div class="flex min-w-0 flex-1 gap-1" style:padding-left="{rowDepth * INDENT}px">
     <Bullet
       plain={nameLed}
       folded={threadRow && !expanded && entry.members.size > 0}
@@ -303,19 +300,6 @@
           {#if pinned}<PinMark {pinned} {original} />{/if}
           <AgentMark id={entry.id} />
           <WritingMark id={entry.id} />
-          {#each alsoIn as t (t.id)}
-            <Badge
-              variant="outline"
-              class="h-4 max-w-40 cursor-default rounded-sm px-1 hover:bg-muted"
-              onclick={(e: MouseEvent) => {
-                e.stopPropagation();
-                used("click.also-in", "click");
-                onjump(t.id);
-              }}
-            >
-              <span class="truncate {nameFontOf(t.id)}">{t.title}</span>
-            </Badge>
-          {/each}
           {#if meta.via}<span class="italic"><Copy id="sidebar.entry.via" params={{ actor: meta.via }} /></span>{/if}
           {#if meta.edited && !threadRow}<span><Copy id="sidebar.entry.edited" /></span>{/if}
         </div>
@@ -327,4 +311,17 @@
       <Details list={side} strong={false} />
     </span>
   {/if}
+{/snippet}
+
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<div
+  data-entry={entry.id}
+  data-selected={selected || undefined}
+  {onclick}
+  ondblclick={threadRow ? () => onjump(entry.id) : undefined}
+>
+  {#if alsoIn.length}<CrossPosts threads={alsoIn} {depth} {selected} {onjump} />{/if}
+  <div class={rowClass}>
+    {@render rowBody()}
+  </div>
 </div>
