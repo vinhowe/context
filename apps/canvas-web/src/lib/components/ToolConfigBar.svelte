@@ -106,20 +106,22 @@
 
       {#each prefs.color_presets as color, idx (idx)}
         {@const active = prefs.active_color_index === idx}
-        <button
-          type="button"
-          aria-label="Ink color {idx + 1}"
-          aria-pressed={active}
-          class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-muted"
-          onclick={() => onSelectColor(idx)}
-        >
-          <span
-            class="block size-4 rounded-full border border-foreground/20 {active
-              ? 'ring-2 ring-foreground ring-offset-1 ring-offset-surface'
-              : ''}"
-            style:background={oklchToCss(color)}
-          ></span>
-        </button>
+        <CanvasTooltip label="Ink color {idx + 1}" side="top">
+          <button
+            type="button"
+            aria-label="Ink color {idx + 1}"
+            aria-pressed={active}
+            class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-muted"
+            onclick={() => onSelectColor(idx)}
+          >
+            <span
+              class="block size-4 rounded-full border border-foreground/20 {active
+                ? 'ring-2 ring-foreground ring-offset-1 ring-offset-surface'
+                : ''}"
+              style:background={oklchToCss(color)}
+            ></span>
+          </button>
+        </CanvasTooltip>
       {/each}
 
       <CanvasTooltip copyId="tool.add_color" side="top" align="end">
@@ -180,21 +182,25 @@
 
       <Separator />
 
-      <Button
-        variant={prefs.eraser_mode === "vector_split" ? "default" : "ghost"}
-        aria-pressed={prefs.eraser_mode === "vector_split"}
-        onclick={() => onSetEraserMode("vector_split")}
-      >
-        <Copy id="eraser.mode_pixel" />
-      </Button>
+      <CanvasTooltip label="Erase parts of strokes" side="top">
+        <Button
+          variant={prefs.eraser_mode === "vector_split" ? "default" : "ghost"}
+          aria-pressed={prefs.eraser_mode === "vector_split"}
+          onclick={() => onSetEraserMode("vector_split")}
+        >
+          <Copy id="eraser.mode_pixel" />
+        </Button>
+      </CanvasTooltip>
 
-      <Button
-        variant={prefs.eraser_mode === "whole_stroke" ? "default" : "ghost"}
-        aria-pressed={prefs.eraser_mode === "whole_stroke"}
-        onclick={() => onSetEraserMode("whole_stroke")}
-      >
-        <Copy id="eraser.mode_stroke" />
-      </Button>
+      <CanvasTooltip label="Erase whole strokes" side="top" align="end">
+        <Button
+          variant={prefs.eraser_mode === "whole_stroke" ? "default" : "ghost"}
+          aria-pressed={prefs.eraser_mode === "whole_stroke"}
+          onclick={() => onSetEraserMode("whole_stroke")}
+        >
+          <Copy id="eraser.mode_stroke" />
+        </Button>
+      </CanvasTooltip>
     </FloatingBar>
   </div>
 {/if}

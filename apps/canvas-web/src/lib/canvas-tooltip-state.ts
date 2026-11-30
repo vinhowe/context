@@ -112,3 +112,56 @@ export class TooltipGroupController {
 }
 
 export const canvasTooltipGroup = new TooltipGroupController();
+
+export interface TooltipAnchorRect {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+  readonly width: number;
+}
+
+export interface TooltipPlacementResult {
+  readonly left: number;
+  readonly top: number | null;
+  readonly bottom: number | null;
+  readonly caretLeft: number;
+}
+
+const TOOLTIP_GAP = 8;
+const TOOLTIP_MARGIN = 8;
+
+/** Compute viewport-clamped `position: fixed` coordinates so tooltips escape horizontal scroll containers. */
+export function computeTooltipPlacement(args: {
+  anchor: TooltipAnchorRect;
+  tooltipWidth: number;
+  viewportWidth: number;
+  viewportHeight: number;
+  side: "top" | "bottom";
+  align: "center" | "start" | "end";
+}): TooltipPlacementResult {
+  const { anchor, tooltipWidth, viewportWidth, viewportHeight, side, align } = args;
+  const anchorCenterX = anchor.left + anchor.width / 2;
+  const idealLeft =
+    align === "start" ? anchor.left : align === "end" ? anchor.right - tooltipWidth : anchorCenterX - tooltipWidth / 2;
+  const maxLeft = Math.max(TOOLTIP_MARGIN, viewportWidth - tooltipWidth - TOOLTIP_MARGIN);
+  const left = Math.min(Math.max(TOOLTIP_MARGIN, idealLeft), maxLeft);
+  const caretLeft =
+    tooltipWidth > 0
+      ? Math.min(Math.max(8, anchorCenterX - left), Math.max(8, tooltipWidth - 8))
+      : Math.max(8, anchorCenterX - left);
+  if (side === "top") {
+    return {
+      left,
+      top: null,
+      bottom: Math.max(TOOLTIP_MARGIN, viewportHeight - anchor.top + TOOLTIP_GAP),
+      caretLeft,
+    };
+  }
+  return {
+    left,
+    top: Math.max(TOOLTIP_MARGIN, anchor.bottom + TOOLTIP_GAP),
+    bottom: null,
+    caretLeft,
+  };
+}

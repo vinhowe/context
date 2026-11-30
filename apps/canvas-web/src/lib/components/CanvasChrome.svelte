@@ -175,6 +175,7 @@
 
   {#if showSelectionBar}
     <SelectionBar
+      isApple={p.isApple}
       hasSelection={p.selectionOverlay.selected_ids.length > 0}
       selectedCount={p.selectionOverlay.selected_ids.length}
       isEditing={p.isEditing}

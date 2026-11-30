@@ -2,7 +2,7 @@
   import { Copy } from "@context/dev-review";
   import { ArrowBigUp, Command, Option } from "@lucide/svelte";
   import { onDestroy, type Snippet } from "svelte";
-  import { canvasTooltipGroup } from "#lib/canvas-tooltip-state";
+  import { canvasTooltipGroup, computeTooltipPlacement, type TooltipPlacementResult } from "#lib/canvas-tooltip-state";
   import { parseShortcutKeys } from "#lib/shortcut-keys";
 
   interface Props {
@@ -19,13 +19,45 @@
 
   const tooltipId = $props.id();
   let isOpen = $state(false);
+  let triggerEl: HTMLDivElement | undefined = $state();
+  let tooltipEl: HTMLDivElement | undefined = $state();
+  let placement = $state<TooltipPlacementResult | null>(null);
 
   const unsubscribe = canvasTooltipGroup.subscribe((activeId) => {
     isOpen = !disabled && activeId === tooltipId;
   });
 
+  function updatePlacement(): void {
+    if (!triggerEl) return;
+    const rect = triggerEl.getBoundingClientRect();
+    const tipWidth = tooltipEl?.offsetWidth ?? 0;
+    placement = computeTooltipPlacement({
+      anchor: rect,
+      tooltipWidth: tipWidth,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      side,
+      align,
+    });
+  }
+
   $effect(() => {
     if (disabled) canvasTooltipGroup.dismiss(tooltipId);
+  });
+
+  $effect(() => {
+    if (!isOpen) {
+      placement = null;
+      return;
+    }
+    updatePlacement();
+    const onDismiss = (): void => canvasTooltipGroup.dismiss(tooltipId);
+    window.addEventListener("scroll", onDismiss, { capture: true, passive: true });
+    window.addEventListener("resize", updatePlacement, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onDismiss, true);
+      window.removeEventListener("resize", updatePlacement);
+    };
   });
 
   onDestroy(() => {
@@ -35,17 +67,16 @@
 
   const keys = $derived(shortcut ? parseShortcutKeys(shortcut) : []);
 
-  const positionClass = $derived.by(() => {
-    const vertical = side === "top" ? "bottom-full mb-2" : "top-full mt-2";
-    const horizontal = align === "start" ? "left-0" : align === "end" ? "right-0" : "left-1/2 -translate-x-1/2";
-    return `${vertical} ${horizontal}`;
-  });
+  const caretVerticalClass = $derived(side === "top" ? "-bottom-[3px]" : "-top-[3px]");
 
-  const caretClass = $derived.by(() => {
-    const vertical = side === "top" ? "-bottom-[3px]" : "-top-[3px]";
-    const horizontal = align === "start" ? "left-3" : align === "end" ? "right-3" : "left-1/2 -translate-x-1/2";
-    return `${vertical} ${horizontal}`;
-  });
+  function portal(node: HTMLElement): { destroy: () => void } {
+    document.body.appendChild(node);
+    return {
+      destroy() {
+        node.remove();
+      },
+    };
+  }
 
   function handlePointerEnter(e: PointerEvent): void {
     if (disabled || e.pointerType === "touch") return;
@@ -81,6 +112,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
+  bind:this={triggerEl}
   class="relative inline-flex shrink-0"
   onpointerenter={handlePointerEnter}
   onpointerleave={handlePointerLeave}
@@ -92,13 +124,23 @@
   {@render children()}
   {#if isOpen}
     <div
+      use:portal
+      bind:this={tooltipEl}
       id={tooltipId}
       role="tooltip"
       data-canvas-tooltip
       data-side={side}
-      class="ui-trim pointer-events-none absolute z-50 inline-flex min-h-[26px] items-center gap-1.5 whitespace-nowrap rounded-control bg-foreground px-2 py-1 text-xs leading-none font-medium text-background shadow-md select-none {positionClass}"
+      style:left={placement ? `${placement.left}px` : undefined}
+      style:top={placement?.top !== null && placement?.top !== undefined ? `${placement.top}px` : undefined}
+      style:bottom={placement?.bottom !== null && placement?.bottom !== undefined ? `${placement.bottom}px` : undefined}
+      style:visibility={placement && tooltipEl ? "visible" : "hidden"}
+      class="ui-trim pointer-events-none fixed z-50 inline-flex min-h-[26px] items-center gap-1.5 whitespace-nowrap rounded-control bg-foreground px-2 py-1 text-xs leading-none font-medium text-background shadow-md select-none"
     >
-      <span aria-hidden="true" class="absolute size-1.5 rotate-45 bg-foreground {caretClass}"></span>
+      <span
+        aria-hidden="true"
+        style:left={placement ? `${placement.caretLeft}px` : "50%"}
+        class="absolute size-1.5 -translate-x-1/2 rotate-45 bg-foreground {caretVerticalClass}"
+      ></span>
       {#if copyId}
         <Copy id={copyId} />
       {:else if label}
