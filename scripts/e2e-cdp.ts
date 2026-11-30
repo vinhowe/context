@@ -1,8 +1,8 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { mkDiskTempDir } from "./disk-tmp.ts";
 import { freePort } from "./e2e-harness.ts";
 import {
   asRecord,
@@ -146,7 +146,7 @@ function waitForExit(proc: ChildProcess, timeoutMs: number): Promise<void> {
   });
 }
 
-async function stopChrome(proc: ChildProcess, userDataDir: string): Promise<void> {
+async function stopChrome(proc: ChildProcess, cleanupUserDataDir: () => void): Promise<void> {
   if (proc.exitCode === null) {
     signalGroup(proc, "SIGTERM");
     await waitForExit(proc, 400);
@@ -155,14 +155,14 @@ async function stopChrome(proc: ChildProcess, userDataDir: string): Promise<void
     signalGroup(proc, "SIGKILL");
     await waitForExit(proc, 400);
   }
-  rmSync(userDataDir, { recursive: true, force: true });
+  cleanupUserDataDir();
 }
 
 export async function launchChromeSession(opts: PageLaunchOpts & { url: string }): Promise<CdpSession> {
   const width = opts.width ?? 1024;
   const height = opts.height ?? 720;
   const cdpPort = await freePort();
-  const userDataDir = mkdtempSync(`${tmpdir()}/canvas-e2e-chrome-`);
+  const { dir: userDataDir, cleanup: cleanupUserDataDir } = mkDiskTempDir("canvas-e2e-chrome-");
   const args = [
     "--headless=new",
     "--enable-unsafe-webgpu",
@@ -183,7 +183,7 @@ export async function launchChromeSession(opts: PageLaunchOpts & { url: string }
   const proc = spawn(CHROME_BIN, args, { stdio: "ignore", detached: true });
   try {
     const wsUrl = await waitForPageTarget(cdpPort);
-    const cdp = await openCdpWebSocket(wsUrl, () => stopChrome(proc, userDataDir));
+    const cdp = await openCdpWebSocket(wsUrl, () => stopChrome(proc, cleanupUserDataDir));
     await cdp.send("Runtime.enable");
     await cdp.send("Page.enable");
     if (opts.mobile) {
@@ -202,7 +202,7 @@ export async function launchChromeSession(opts: PageLaunchOpts & { url: string }
     }
     return cdp;
   } catch (err) {
-    await stopChrome(proc, userDataDir);
+    await stopChrome(proc, cleanupUserDataDir);
     throw err;
   }
 }

@@ -1,9 +1,9 @@
 import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { createPrivateKey, createPublicKey, randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { diskTmpDir, mkDiskTempDir } from "./disk-tmp.ts";
 import { setTimeout as delay } from "node:timers/promises";
 
 export interface GeneratedSecrets {
@@ -174,7 +174,7 @@ export async function startIsolatedStack(repoRoot: string, keepArtifacts = false
   const ownerUrl = `http://127.0.0.1:${ownerPort}`;
   const guestUrl = `http://127.0.0.1:${guestPort}`;
   const webUrl = `http://127.0.0.1:${webPort}`;
-  const dataDir = mkdtempSync(join(tmpdir(), "canvas-e2e-data-"));
+  const { dir: dataDir, cleanup: cleanupDataDir } = mkDiskTempDir("canvas-e2e-data-", keepArtifacts);
   mkdirSync(dataDir, { recursive: true });
   const secrets = generateSecrets();
 
@@ -189,7 +189,7 @@ export async function startIsolatedStack(repoRoot: string, keepArtifacts = false
   } catch (err) {
     await killChild(viteProc);
     await killChild(serverProc);
-    if (!keepArtifacts) rmSync(dataDir, { recursive: true, force: true });
+    cleanupDataDir();
     throw err;
   }
 
@@ -219,7 +219,7 @@ export async function startIsolatedStack(repoRoot: string, keepArtifacts = false
     stop: async () => {
       await killChild(viteProc);
       await killChild(serverProc);
-      if (!keepArtifacts) rmSync(dataDir, { recursive: true, force: true });
+      cleanupDataDir();
     },
   };
 }
@@ -235,7 +235,7 @@ function execCargoTest(repoRoot: string, pkg: string, filter: string): Promise<v
   }
   return new Promise((resolve, reject) => {
     const args = ["test", "-p", pkg, filter];
-    const env = { ...process.env, CARGO_BUILD_JOBS: "2" };
+    const env = { ...process.env, CARGO_BUILD_JOBS: "2", TMPDIR: diskTmpDir() };
     execFile("cargo", args, { cwd: repoRoot, env, maxBuffer: 16 << 20 }, (err, stdout, stderr) => {
       if (err) {
         reject(new Error(`cargo ${args.join(" ")} failed:\n${stdout}\n${stderr}`));

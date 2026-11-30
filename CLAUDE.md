@@ -36,6 +36,10 @@ for whatever you touch before changing it.
 - **Formatting is Prettier's** (applied when committing) and `cargo fmt`'s for Rust, not anyone's taste.
 - **Fast feedback stays fast.** Edit hook ~0.1s, commit hook under a second, `pnpm check` ~8s
   (pre-push). Anything slower is opt-in, never a hook.
+- **`/tmp` on `neutron` is RAM+swap-backed `tmpfs` (7.8 GiB).** Never put Cargo builds, git
+  worktrees, Chromium profiles, or large caches in `/tmp` — pass `TMPDIR=$HOME/.cache/tmp` (and
+  use `scripts/disk-tmp.ts` in Node scripts) so only tiny artifacts (e.g. PNG screenshots) touch
+  `/tmp`.
 
 ## The user's taste
 
