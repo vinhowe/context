@@ -74,7 +74,18 @@ fn sync_all_commits(
                     ephemeral: ephemeral.map(|b| *b),
                 });
             }
-            SyncClientMsg::Hello { .. } | SyncClientMsg::TextUpdate { .. } => {}
+            SyncClientMsg::TextUpdate {
+                update_b64,
+                agent_turn,
+            } => {
+                let _ = b.receive_sync_msg(SyncServerMsg::TextUpdate {
+                    server_seq: 0,
+                    client_id: a.sync.client_id.clone(),
+                    update_b64,
+                    agent_turn,
+                });
+            }
+            SyncClientMsg::Hello { .. } => {}
         }
     }
     last_presence
@@ -613,4 +624,147 @@ fn legacy_presence_json_without_ephemeral_field_still_renders_wet_ink() {
             .ink_segment_count()
             >= 1
     );
+}
+
+fn start_peer_card_drag(
+    actor: &mut CanvasEngine,
+    viewer: &mut CanvasEngine,
+    card_id: &NodeId,
+    target_screen: Vec2,
+) {
+    actor.queue_presence_screen(Some(Vec2::new(150.0, 150.0)));
+    let init_presence = take_presence(actor);
+    let _ = viewer.receive_sync_msg(SyncServerMsg::PeerPresence {
+        peers: vec![init_presence],
+    });
+    actor.set_tool_mode(ToolMode::Select);
+    actor.selection.clear();
+    actor.selection.insert(card_id.clone());
+    actor.select_pointer_down(Vec2::new(150.0, 150.0), false);
+    actor.select_pointer_move(target_screen, false);
+    actor.queue_presence_screen(Some(target_screen));
+    let drag_presence = take_presence(actor);
+    assert_eq!(drag_presence.ephemeral.as_ref().unwrap().poses.len(), 1);
+    assert!(viewer.receive_sync_msg(SyncServerMsg::PeerPresence {
+        peers: vec![drag_presence],
+    }));
+}
+
+fn assert_edit_tracks_drag_monotonically(viewer: &mut CanvasEngine, expected_caret: usize) {
+    let mut prev_x = 100.0;
+    let mut saw_intermediate = false;
+    for _ in 0..45 {
+        let step = viewer.step_presence(1.0 / 60.0);
+        let edit = viewer.active_edit_session().unwrap();
+        assert!(edit.screen_x >= prev_x - 1e-6 && edit.screen_x <= 320.0 + 1e-6);
+        if edit.screen_x > 110.0 && edit.screen_x < 310.0 {
+            saw_intermediate = true;
+            assert!(step.scene_moved);
+        }
+        assert_eq!(edit.caret_utf16, expected_caret);
+        prev_x = edit.screen_x;
+    }
+    assert!(
+        saw_intermediate,
+        "edit session should animate across frames"
+    );
+}
+
+#[test]
+fn active_edit_session_tracks_remote_peer_live_drag_and_durable_commit() {
+    let (mut server, mut actor, mut viewer) = setup_pair("edit-tracks-peer-drag");
+    let card_id = actor
+        .create_card(Rect::new(100.0, 100.0, 200.0, 120.0), "Hello")
+        .unwrap();
+    let _ = sync_all_commits(&mut server, &mut actor, &mut viewer);
+
+    let initial = viewer.begin_editing_node(&card_id).unwrap();
+    assert!((initial.screen_x - 100.0).abs() < 1e-6);
+    assert_eq!(initial.caret_utf16, 5);
+
+    start_peer_card_drag(&mut actor, &mut viewer, &card_id, Vec2::new(370.0, 290.0));
+    assert_edit_tracks_drag_monotonically(&mut viewer, 5);
+
+    let settled = viewer.active_edit_session().unwrap();
+    let card_view = viewer.visible_rendered_cards(Vec2::new(1200.0, 900.0));
+    assert!((settled.screen_x - 320.0).abs() < 0.25);
+    assert!((settled.screen_y - 240.0).abs() < 0.25);
+    assert!((settled.screen_x - card_view[0].screen_x).abs() < 1e-6);
+
+    actor.select_pointer_up(Vec2::new(370.0, 290.0));
+    let _ = sync_all_commits(&mut server, &mut actor, &mut viewer);
+    let after_commit = viewer.active_edit_session().unwrap();
+    assert!((after_commit.screen_x - 320.0).abs() < 0.25);
+    assert!((after_commit.screen_y - 240.0).abs() < 0.25);
+    assert_eq!(after_commit.caret_utf16, 5);
+}
+
+#[test]
+fn active_edit_session_tracks_concurrent_typing_and_remote_rotation() {
+    let (mut server, mut actor, mut viewer) = setup_pair("edit-typing-and-rot");
+    let card_id = actor
+        .create_card(Rect::new(100.0, 100.0, 200.0, 120.0), "Hello")
+        .unwrap();
+    let _ = sync_all_commits(&mut server, &mut actor, &mut viewer);
+
+    let initial = viewer.begin_editing_node(&card_id).unwrap();
+    start_peer_card_drag(&mut actor, &mut viewer, &card_id, Vec2::new(370.0, 290.0));
+    for _ in 0..45 {
+        let _ = viewer.step_presence(1.0 / 60.0);
+    }
+
+    // Concurrent local typing while peer drags keeps live pose, grows height, and never snaps back on drop.
+    let extra = "\n\nLine 2\n\nLine 3\n\nLine 4\n\nLine 5\n\nLine 6";
+    let next_caret = 5 + extra.encode_utf16().count();
+    assert!(viewer.apply_text_splice(
+        &card_id,
+        &canvas_sync::Utf16Splice {
+            utf16_start: 5,
+            utf16_delete_len: 0,
+            insert_text: extra.to_owned(),
+        },
+        next_caret,
+    ));
+    let while_typing = viewer.active_edit_session().unwrap();
+    assert!((while_typing.screen_x - 320.0).abs() < 0.25);
+    assert!(while_typing.screen_height > initial.screen_height);
+
+    actor.select_pointer_up(Vec2::new(370.0, 290.0));
+    let _ = sync_all_commits(&mut server, &mut actor, &mut viewer);
+    let after_drop = viewer.active_edit_session().unwrap();
+    assert!((after_drop.screen_x - 320.0).abs() < 0.25);
+    assert_eq!(after_drop.caret_utf16, next_caret);
+
+    // Remote rotation updates `rotation_rad` and switches to upright lens live.
+    let rot_presence = PeerPresence {
+        client_id: ClientId("actor".to_owned()),
+        display_name: "Actor".to_owned(),
+        is_agent: false,
+        client_kind: canvas_schema::ClientKind::Web,
+        cursor: Some(Vec2::new(500.0, 240.0)),
+        tool: "select".to_owned(),
+        hue: 210.0,
+        wet_ink: None,
+        ephemeral: Some(EphemeralScene {
+            gesture_id: 99,
+            poses: vec![LiveNodePose {
+                node_id: card_id,
+                bounds: Rect::new(320.0, 240.0, 200.0, 120.0),
+                rotation_rad: 0.4,
+                ink_transform: None,
+                connector_endpoints: None,
+            }],
+            draft: None,
+            dimmed: Vec::new(),
+        }),
+    };
+    let _ = viewer.receive_sync_msg(SyncServerMsg::PeerPresence {
+        peers: vec![rot_presence],
+    });
+    for _ in 0..45 {
+        let _ = viewer.step_presence(1.0 / 60.0);
+    }
+    let rotated = viewer.active_edit_session().unwrap();
+    assert!((rotated.rotation_rad - 0.4).abs() < 0.02);
+    assert!(rotated.use_upright_lens);
 }

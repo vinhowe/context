@@ -3,6 +3,7 @@
   import { EditorView, type ViewUpdate } from "@codemirror/view";
   import { onDestroy } from "svelte";
   import { CANVAS_Z } from "#lib/canvas-layers";
+  import { editorBoxStyle, editorMountKey } from "#lib/card-editor-geometry";
   import { createLivePreviewExtensions, readVimSubMode, reconfigureVimMode, type VimSubMode } from "#lib/live-preview";
   import type { LayoutMathFn } from "#lib/live-preview-math";
   import type { EditSessionView, TextSpliceInput } from "#lib/wasm/bridge";
@@ -79,8 +80,7 @@
   $effect(() => {
     const host = hostEl;
     if (!host) return;
-    const s = session.style;
-    const key = `${session.node_id}:${Math.round(session.zoom * 100)}:${s.chrome}:${s.sizing}:${s.font}:${s.align}:${Math.round(s.base_font_size)}`;
+    const key = editorMountKey(session);
     if (key !== mountedKey) {
       mountedKey = key;
       mountEditor(host, session);
@@ -125,23 +125,7 @@
   }
 
   const isLoose = $derived(session.style.chrome === "loose");
-
-  const boxStyle = $derived.by(() => {
-    const z = session.zoom;
-    const radius = isLoose ? 4 * z : 12 * z;
-    const isAutoWidth = session.style.sizing === "auto_width";
-    const minW = isLoose ? Math.max(16, session.style.base_font_size) * z : 220 * z;
-    const minH = isLoose ? session.screen_height : 120 * z;
-    const width = Math.max(session.screen_width, minW);
-    const height = Math.max(session.screen_height, minH);
-    const widthDecl = isAutoWidth ? `width:max-content;min-width:${width}px;` : `width:${width}px;`;
-    if (session.use_upright_lens) {
-      const lensW = Math.max(width, 280);
-      const lensWidthDecl = isAutoWidth ? `width:max-content;min-width:${lensW}px;` : `width:${lensW}px;`;
-      return `left:${session.screen_x + session.screen_width * 0.5}px;top:${session.screen_y + session.screen_height * 0.5}px;${lensWidthDecl}min-height:${Math.max(height, 44)}px;border-radius:${radius}px;transform:translate(-50%,-50%);`;
-    }
-    return `left:${session.screen_x}px;top:${session.screen_y}px;${widthDecl}min-height:${height}px;border-radius:${radius}px;`;
-  });
+  const boxStyle = $derived(editorBoxStyle(session));
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -149,7 +133,7 @@
   bind:this={hostEl}
   data-card-editor={session.node_id}
   data-card-chrome={session.style.chrome}
-  class="fixed {isLoose
+  class="fixed top-0 left-0 {isLoose
     ? 'border border-foreground/30 bg-transparent'
     : 'border border-foreground/35 bg-surface shadow-lg ring-2 ring-foreground/10'}"
   style={boxStyle}

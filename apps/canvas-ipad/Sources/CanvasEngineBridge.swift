@@ -489,6 +489,9 @@ final class CanvasEngineBridge {
           } catch {}
         }
       }
+      if editSession != nil {
+        refreshEditSession()
+      }
       refreshSemanticTree()
       scheduleOcrIfNeeded()
     }

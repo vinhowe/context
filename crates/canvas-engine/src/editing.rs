@@ -1,8 +1,8 @@
 use crate::CanvasEngine;
 use crate::connector::{connector_bounds, connector_midpoint, route_connector};
 use crate::geometry::{
-    effective_card_size, effective_node_bounds, hit_test_leaf_node, rotated_rect_aabb,
-    selectable_unit_for, world_to_node_local,
+    effective_card_size, hit_test_leaf_node, rotated_rect_aabb, selectable_unit_for,
+    world_to_node_local,
 };
 use crate::state::ToolState;
 use canvas_layout::{CardLayout, layout_card_styled};
@@ -117,9 +117,11 @@ pub fn begin_editing_at(engine: &mut CanvasEngine, screen_pos: Vec2) -> Option<E
     let target = engine.sync.view_doc.nodes.get(&leaf_id)?.clone();
     let (text_key, style) = card_text_and_style(&target)?;
     let text = engine.sync.text.get_text(text_key);
-    let layout = layout_card_styled(&text, target.bounds.width, &style);
-    let eff_bounds = effective_node_bounds(&engine.sync.view_doc, &engine.sync.text, &target);
-    let local = world_to_node_local(world, eff_bounds, target.rotation_rad);
+    let scene = engine.effective_scene();
+    let eff_bounds = scene.effective_node_bounds(&engine.sync.text, &target);
+    let rot = scene.node_rotation(&target);
+    let layout = layout_card_styled(&text, eff_bounds.width, &style);
+    let local = world_to_node_local(world, eff_bounds, rot);
     let caret_utf16 = layout.hit_test_utf16(&text, local.x, local.y);
     engine.selection.clear();
     engine.selection.insert(target.id.clone());
@@ -187,7 +189,9 @@ pub fn active_edit_session(engine: &CanvasEngine) -> Option<EditSessionView> {
     let node = engine.sync.view_doc.nodes.get(node_id)?;
     let (text_key, style) = card_text_and_style(node)?;
     let text = engine.sync.text.get_text(text_key);
-    let eff = effective_node_bounds(&engine.sync.view_doc, &engine.sync.text, node);
+    let scene = engine.effective_scene();
+    let eff = scene.effective_node_bounds(&engine.sync.text, node);
+    let rot = scene.node_rotation(node);
     let z = Camera::clamped_zoom(engine.camera.zoom);
     let top_left = engine.camera.world_to_screen(Vec2::new(eff.x, eff.y));
     Some(EditSessionView {
@@ -196,8 +200,8 @@ pub fn active_edit_session(engine: &CanvasEngine) -> Option<EditSessionView> {
         screen_y: top_left.y,
         screen_width: eff.width * z,
         screen_height: eff.height * z,
-        rotation_rad: node.rotation_rad,
-        use_upright_lens: node.rotation_rad.abs() > UPRIGHT_LENS_THRESHOLD_RAD,
+        rotation_rad: rot,
+        use_upright_lens: rot.abs() > UPRIGHT_LENS_THRESHOLD_RAD,
         zoom: z,
         text,
         caret_utf16: *caret_utf16,
@@ -231,7 +235,7 @@ pub fn apply_text_splice(
     {
         *caret_utf16 = next_caret;
     }
-    if changed {
+    if changed && engine.peers.active_pose(node_id).is_none() {
         fit_card_bounds_to_layout(engine, node_id, &text_key);
     }
     changed
