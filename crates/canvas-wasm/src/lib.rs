@@ -9,7 +9,7 @@ use canvas_layout::{BuiltInMathLayouter, MathLayouter};
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{
     AgentTurnId, BoardId, ClientId, ClientKind, Command, ConnectorCap, EraserMode, InputEvent,
-    NodeId, StylusSample, SyncServerMsg, TextAlign, TextFont,
+    NodeId, StylusSample, SyncServerMsg, TextAlign, TextFont, TextSizing,
 };
 use canvas_sync::Utf16Splice;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -669,6 +669,17 @@ impl WasmCanvas {
             _ => TextAlign::Left,
         };
         self.engine.set_selection_align(parsed);
+    }
+
+    #[wasm_bindgen(js_name = setSelectedTextSizing)]
+    pub fn set_selected_text_sizing(&mut self, sizing: &str) {
+        let parsed = match sizing {
+            "auto_width" => TextSizing::AutoWidth,
+            "auto_height" => TextSizing::AutoHeight,
+            "fixed" => TextSizing::Fixed,
+            _ => return,
+        };
+        self.engine.set_selected_text_sizing(parsed);
     }
 
     #[wasm_bindgen(js_name = adjustSelectionFontSize)]

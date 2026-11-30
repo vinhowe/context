@@ -1,5 +1,5 @@
 use crate::CanvasEngine;
-use crate::geometry::descendants_of;
+use crate::geometry::{descendants_of, effective_card_size};
 use crate::state::ToolState;
 use canvas_math::Oklch;
 use canvas_schema::{
@@ -323,6 +323,86 @@ pub fn set_selected_font(engine: &mut CanvasEngine, font: TextFont) {
 
 pub fn set_selected_align(engine: &mut CanvasEngine, align: TextAlign) {
     mutate_selected_card_style(engine, |style| style.align = align);
+}
+
+/// Switch Figma text sizing mode (`AutoWidth` | `AutoHeight` | `Fixed`) atomically across all
+/// targeted Card/Loose-Text nodes without unexpected layout jumps:
+/// - `AutoWidth -> AutoHeight / Fixed` and `AutoHeight -> Fixed` freeze current rendered bounds.
+/// - `Fixed -> AutoHeight` preserves width and recomputes height from layout.
+/// - `* -> AutoWidth` recomputes intrinsic width and height while honoring alignment anchor.
+pub fn set_selected_text_sizing(engine: &mut CanvasEngine, sizing: TextSizing) {
+    let mut updated = Vec::new();
+    for id in selected_style_target_ids(engine) {
+        let Some(existing) = engine.sync.view_doc.nodes.get(&id) else {
+            continue;
+        };
+        let NodeKind::Card {
+            text_key, style, ..
+        } = &existing.kind
+        else {
+            continue;
+        };
+        if style.sizing == sizing {
+            continue;
+        }
+        let old_style = *style;
+        let text = engine.sync.text.get_text(text_key);
+        let prev_layout =
+            canvas_layout::layout_card_styled(&text, existing.bounds.width, &old_style);
+        let (prev_w, prev_h) = effective_card_size(existing.bounds, old_style, &prev_layout);
+
+        let mut next = existing.clone();
+        if let NodeKind::Card {
+            style: next_style, ..
+        } = &mut next.kind
+        {
+            next_style.sizing = sizing;
+            match sizing {
+                TextSizing::Fixed => {
+                    next.bounds.width = prev_w;
+                    next.bounds.height = prev_h;
+                }
+                TextSizing::AutoHeight => {
+                    let laid = canvas_layout::layout_card_styled(&text, prev_w, next_style);
+                    next.bounds.width = prev_w.max(laid.size_width);
+                    next.bounds.height = match next_style.chrome {
+                        CardChrome::Loose => laid.size_height,
+                        CardChrome::Card => {
+                            if old_style.sizing == TextSizing::AutoWidth {
+                                prev_h.max(laid.size_height)
+                            } else {
+                                laid.size_height.max(130.0)
+                            }
+                        }
+                    };
+                }
+                TextSizing::AutoWidth => {
+                    let laid = canvas_layout::layout_card_styled(&text, prev_w, next_style);
+                    let next_w = laid.size_width;
+                    let dw = next_w - prev_w;
+                    if dw.abs() >= 0.25 {
+                        match next_style.align {
+                            TextAlign::Left => {}
+                            TextAlign::Center => next.bounds.x -= dw * 0.5,
+                            TextAlign::Right => next.bounds.x -= dw,
+                        }
+                    }
+                    next.bounds.width = next_w;
+                    next.bounds.height = match next_style.chrome {
+                        CardChrome::Loose => laid.size_height,
+                        CardChrome::Card => laid.size_height.max(130.0),
+                    };
+                }
+            }
+        }
+        updated.push(next);
+    }
+    if !updated.is_empty() {
+        let _ = engine.dispatch(&Command::UpdateNodes {
+            nodes: updated,
+            agent_turn: None,
+        });
+    }
 }
 
 pub fn adjust_selected_font_size(engine: &mut CanvasEngine, delta_px: f64) {

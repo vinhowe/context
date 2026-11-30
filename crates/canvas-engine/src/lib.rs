@@ -577,6 +577,10 @@ impl CanvasEngine {
         selection_style::set_selected_align(self, align);
     }
 
+    pub fn set_selected_text_sizing(&mut self, sizing: canvas_schema::TextSizing) {
+        selection_style::set_selected_text_sizing(self, sizing);
+    }
+
     pub fn adjust_selection_font_size(&mut self, delta_px: f64) {
         selection_style::adjust_selected_font_size(self, delta_px);
     }

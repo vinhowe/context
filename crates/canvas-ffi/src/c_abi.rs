@@ -4,7 +4,7 @@ use canvas_engine::{
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{
     BoardId, ClientId, ClientKind, ConnectorCap, EraserMode, InputEvent, NodeId, StylusSample,
-    SyncServerMsg, TextAlign, TextFont,
+    SyncServerMsg, TextAlign, TextFont, TextSizing,
 };
 use canvas_sync::Utf16Splice;
 use core::ffi::{CStr, c_char};
@@ -782,6 +782,28 @@ pub unsafe extern "C" fn canvas_set_selection_align(
     with_handle(handle, |eng| eng.set_selection_align(parsed));
 }
 
+/// Set the Figma text sizing mode (`"auto_width" | "auto_height" | "fixed"`) on selected cards/loose text.
+///
+/// # Safety
+/// `sizing` must be null or a valid NUL-terminated UTF-8 C string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_set_selected_text_sizing(
+    handle: *mut CanvasHandle,
+    sizing: *const c_char,
+) {
+    if sizing.is_null() {
+        return;
+    }
+    let raw = unsafe { CStr::from_ptr(sizing) }.to_str().unwrap_or("");
+    let parsed = match raw {
+        "auto_width" => TextSizing::AutoWidth,
+        "auto_height" => TextSizing::AutoHeight,
+        "fixed" => TextSizing::Fixed,
+        _ => return,
+    };
+    with_handle(handle, |eng| eng.set_selected_text_sizing(parsed));
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn canvas_adjust_selection_font_size(handle: *mut CanvasHandle, delta_px: f64) {
     with_handle(handle, |eng| eng.adjust_selection_font_size(delta_px));
@@ -1548,6 +1570,8 @@ mod tests {
         unsafe { canvas_set_selection_font(handle, bad_ptr) };
         unsafe { canvas_set_selection_align(handle, ptr::null()) };
         unsafe { canvas_set_selection_align(handle, bad_ptr) };
+        unsafe { canvas_set_selected_text_sizing(handle, ptr::null()) };
+        unsafe { canvas_set_selected_text_sizing(handle, bad_ptr) };
     }
 
     #[test]

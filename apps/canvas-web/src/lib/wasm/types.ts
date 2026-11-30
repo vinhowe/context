@@ -90,7 +90,7 @@ interface CardLayout {
 }
 
 type CardChrome = "card" | "loose";
-type TextSizing = "auto_height" | "auto_width" | "fixed";
+export type TextSizing = "auto_height" | "auto_width" | "fixed";
 export type TextAlign = "left" | "center" | "right";
 export type TextFont = "serif" | "sans" | "rounded" | "sketch" | "mono";
 

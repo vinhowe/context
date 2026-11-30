@@ -3,6 +3,8 @@ import SwiftUI
 /// Unified floating selection bar driven by Rust's `SelectionOverlayView`.
 /// Shows typography controls for cards/loose text, color/width for ink, and universal Duplicate/Z-order/Delete for any selection.
 struct SelectionBarView: View {
+  @Environment(ReviewStore.self) private var review: ReviewStore?
+
   let hasSelection: Bool
   let selectedCount: Int
   let isEditing: Bool
@@ -15,6 +17,7 @@ struct SelectionBarView: View {
   let colors: [OklchColor]
   let onSetFont: (String) -> Void
   let onSetAlign: (String) -> Void
+  let onSetTextSizing: (String) -> Void
   let onAdjustSize: (Double) -> Void
   let onSetInkColor: (OklchColor) -> Void
   let onAdjustInkWidth: (Float) -> Void
@@ -127,6 +130,30 @@ struct SelectionBarView: View {
     alignButton(current: style.align, align: "left", icon: "text.alignleft")
     alignButton(current: style.align, align: "center", icon: "text.aligncenter")
     alignButton(current: style.align, align: "right", icon: "text.alignright")
+
+    Divider().frame(height: 18)
+
+    sizingButton(
+      current: style.sizing,
+      sizing: "auto_width",
+      icon: "arrow.left.and.right",
+      copyId: "text_sizing.auto_width",
+      fallback: "Auto width"
+    )
+    sizingButton(
+      current: style.sizing,
+      sizing: "auto_height",
+      icon: "arrow.up.and.down",
+      copyId: "text_sizing.auto_height",
+      fallback: "Auto height"
+    )
+    sizingButton(
+      current: style.sizing,
+      sizing: "fixed",
+      icon: "viewfinder",
+      copyId: "text_sizing.fixed",
+      fallback: "Fixed size"
+    )
   }
 
   @ViewBuilder
@@ -354,6 +381,31 @@ struct SelectionBarView: View {
     }
     .buttonStyle(ConcentricBarButtonStyle(active: current == align))
     .accessibilityAddTraits(current == align ? .isSelected : [])
+  }
+
+  private func sizingButton(
+    current: String?,
+    sizing: String,
+    icon: String,
+    copyId: String,
+    fallback: String
+  ) -> some View {
+    let label = review?.entry(id: copyId)?.template ?? fallback
+    let active = current == sizing
+    return Button {
+      onSetTextSizing(sizing)
+    } label: {
+      Image(systemName: icon)
+        .font(.body.weight(.medium))
+    }
+    .buttonStyle(ConcentricBarButtonStyle(active: active))
+    .accessibilityLabel(label)
+    .accessibilityAddTraits(active ? .isSelected : [])
+    .canvasHoverTooltip(
+      id: "selection.sizing.\(sizing)",
+      label: label,
+      placement: .top
+    )
   }
 
   private func connectorCapButton(

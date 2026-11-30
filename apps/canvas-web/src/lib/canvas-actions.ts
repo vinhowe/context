@@ -9,6 +9,7 @@ import type {
   EraserMode,
   TextAlign,
   TextFont,
+  TextSizing,
   TextSpliceInput,
   ToolPrefsSnapshot,
 } from "#lib/wasm/bridge";
@@ -157,6 +158,7 @@ export interface PrefsActions {
 export interface SelectionStyleActions {
   setFont: (font: TextFont) => void;
   setAlign: (align: TextAlign) => void;
+  setTextSizing: (sizing: TextSizing) => void;
   adjustSize: (deltaPx: number) => void;
   setInkColor: (l: number, c: number, h: number) => void;
   adjustInkWidth: (delta: number) => void;
@@ -188,6 +190,7 @@ export function createSelectionStyleActions(
   return {
     setFont: (f) => mutate((c) => c.setSelectionFont(f)),
     setAlign: (a) => mutate((c) => c.setSelectionAlign(a)),
+    setTextSizing: (s) => mutate((c) => c.setSelectedTextSizing(s)),
     adjustSize: (d) => mutate((c) => c.adjustSelectionFontSize(d)),
     setInkColor: (l, ch, h) => mutate((c) => c.setSelectionInkColor(l, ch, h)),
     adjustInkWidth: (d) => mutate((c) => c.adjustSelectionInkWidth(d)),

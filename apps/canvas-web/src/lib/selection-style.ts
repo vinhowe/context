@@ -1,9 +1,14 @@
 import type { OklchColor } from "#lib/color";
-import type { ConnectorStyleView, MixedValue, TextFont } from "#lib/wasm/types";
+import type { ConnectorStyleView, MixedValue, TextFont, TextSizing } from "#lib/wasm/types";
 
 export interface FontVoiceOption {
   id: TextFont;
   label: string;
+}
+
+export interface TextSizingOption {
+  id: TextSizing;
+  copyId: string;
 }
 
 /** Canonical target x-height ratio matching Rust `canvas_layout::TARGET_X_HEIGHT` and CSS `font-size-adjust: 0.52`. */
@@ -28,6 +33,13 @@ export const FONT_VOICE_OPTIONS: readonly FontVoiceOption[] = [
   { id: "mono", label: "Mono" },
   { id: "sketch", label: "Comic" },
   { id: "rounded", label: "Rounded" },
+];
+
+/** Canonical Figma text sizing mode options matching Rust `TextSizing`. */
+export const TEXT_SIZING_OPTIONS: readonly TextSizingOption[] = [
+  { id: "auto_width", copyId: "text_sizing.auto_width" },
+  { id: "auto_height", copyId: "text_sizing.auto_height" },
+  { id: "fixed", copyId: "text_sizing.fixed" },
 ];
 
 export type ConnectorCapPreset = "none" | "end" | "both";

@@ -103,6 +103,7 @@ declare module "$canvas-wasm" {
     selectionOverlayJson(): string;
     setSelectionFont(font: string): void;
     setSelectionAlign(align: string): void;
+    setSelectedTextSizing(sizing: string): void;
     adjustSelectionFontSize(deltaPx: number): void;
     setSelectionInkColor(l: number, c: number, h: number): void;
     adjustSelectionInkWidth(delta: number): void;

@@ -2885,3 +2885,17 @@ template = "Web"
 [entries."presence.more_peers"]
 status = "draft"
 template = "{count} more"
+
+# === SelectionBar Typography ===
+
+[entries."text_sizing.auto_width"]
+status = "draft"
+template = "Auto width"
+
+[entries."text_sizing.auto_height"]
+status = "draft"
+template = "Auto height"
+
+[entries."text_sizing.fixed"]
+status = "draft"
+template = "Fixed size"

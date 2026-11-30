@@ -9,6 +9,7 @@ import {
   formatMixedNumber,
   sameOklchSwatch,
   TARGET_X_HEIGHT,
+  TEXT_SIZING_OPTIONS,
 } from "./selection-style.ts";
 
 void test("TARGET_X_HEIGHT and capCenteredBaselinePx optically center normalized caps", () => {
@@ -63,6 +64,14 @@ void test("FONT_VOICE_OPTIONS uses frequency order with Rounded label", () => {
     { id: "mono", label: "Mono" },
     { id: "sketch", label: "Comic" },
     { id: "rounded", label: "Rounded" },
+  ]);
+});
+
+void test("TEXT_SIZING_OPTIONS exposes Auto width, Auto height, and Fixed modes in order", () => {
+  assert.deepEqual(TEXT_SIZING_OPTIONS, [
+    { id: "auto_width", copyId: "text_sizing.auto_width" },
+    { id: "auto_height", copyId: "text_sizing.auto_height" },
+    { id: "fixed", copyId: "text_sizing.fixed" },
   ]);
 });
 
