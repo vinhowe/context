@@ -159,6 +159,7 @@ export interface SelectionStyleActions {
   setFont: (font: TextFont) => void;
   setAlign: (align: TextAlign) => void;
   setTextSizing: (sizing: TextSizing) => void;
+  setTextSize: (sizePx: number) => void;
   adjustSize: (deltaPx: number) => void;
   setInkColor: (l: number, c: number, h: number) => void;
   adjustInkWidth: (delta: number) => void;
@@ -191,6 +192,7 @@ export function createSelectionStyleActions(
     setFont: (f) => mutate((c) => c.setSelectionFont(f)),
     setAlign: (a) => mutate((c) => c.setSelectionAlign(a)),
     setTextSizing: (s) => mutate((c) => c.setSelectedTextSizing(s)),
+    setTextSize: (px) => mutate((c) => c.setSelectedTextSize(px)),
     adjustSize: (d) => mutate((c) => c.adjustSelectionFontSize(d)),
     setInkColor: (l, ch, h) => mutate((c) => c.setSelectionInkColor(l, ch, h)),
     adjustInkWidth: (d) => mutate((c) => c.adjustSelectionInkWidth(d)),

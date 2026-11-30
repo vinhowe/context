@@ -7,8 +7,10 @@ import {
   connectorCapPreset,
   FONT_VOICE_OPTIONS,
   formatMixedNumber,
+  matchingTextSizePreset,
   sameOklchSwatch,
   TARGET_X_HEIGHT,
+  TEXT_SIZE_PRESETS,
   TEXT_SIZING_OPTIONS,
 } from "./selection-style.ts";
 
@@ -73,6 +75,40 @@ void test("TEXT_SIZING_OPTIONS exposes Auto width, Auto height, and Fixed modes 
     { id: "auto_height", copyId: "text_sizing.auto_height" },
     { id: "fixed", copyId: "text_sizing.fixed" },
   ]);
+});
+
+void test("TEXT_SIZE_PRESETS matches Rust, iPad, and copy catalog in exact 3-way parity", () => {
+  const repoRoot = resolve(import.meta.dirname, "../../../..");
+  const rustSrc = readFileSync(resolve(repoRoot, "crates/canvas-engine/src/selection_style.rs"), "utf8");
+  const swiftSrc = readFileSync(resolve(repoRoot, "apps/canvas-ipad/Sources/SelectionBarView.swift"), "utf8");
+  const catalogSrc = readFileSync(resolve(repoRoot, "copy/catalog.toml"), "utf8");
+
+  const rustMatches = [
+    ...rustSrc.matchAll(
+      /TextSizePreset\s*\{\s*id:\s*"([^"]+)",\s*copy_id:\s*"([^"]+)",\s*size_px:\s*(\d+(?:\.\d+)?),/g,
+    ),
+  ].map((m) => ({ id: m[1], copyId: m[2], sizePx: Number(m[3]) }));
+
+  const swiftMatches = [
+    ...swiftSrc.matchAll(/\("([^"]+)",\s*"(text_size\.preset_[^"]+)",\s*"[^"]+",\s*(\d+(?:\.\d+)?)\)/g),
+  ].map((m) => ({ id: m[1], copyId: m[2], sizePx: Number(m[3]) }));
+
+  assert.deepEqual(TEXT_SIZE_PRESETS, rustMatches);
+  assert.deepEqual(TEXT_SIZE_PRESETS, swiftMatches);
+
+  for (const preset of TEXT_SIZE_PRESETS) {
+    assert.ok(catalogSrc.includes(`[entries."${preset.copyId}"]`), `missing catalog entry ${preset.copyId}`);
+  }
+});
+
+void test("matchingTextSizePreset identifies active preset and returns null for mixed or custom sizes", () => {
+  assert.equal(matchingTextSizePreset(12)?.id, "caption");
+  assert.equal(matchingTextSizePreset(16.1)?.id, "body");
+  assert.equal(matchingTextSizePreset(20)?.id, "subheading");
+  assert.equal(matchingTextSizePreset(28)?.id, "heading");
+  assert.equal(matchingTextSizePreset(40)?.id, "display");
+  assert.equal(matchingTextSizePreset(14), null);
+  assert.equal(matchingTextSizePreset(null), null);
 });
 
 void test("sameOklchSwatch returns false for mixed (null) colors", () => {

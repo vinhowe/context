@@ -48,6 +48,7 @@
         onSetFont={p.styleActions.setFont}
         onSetAlign={p.styleActions.setAlign}
         onSetTextSizing={p.styleActions.setTextSizing}
+        onSetTextSize={p.styleActions.setTextSize}
         onAdjustSize={p.styleActions.adjustSize}
       />
     {/if}

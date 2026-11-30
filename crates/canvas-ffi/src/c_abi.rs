@@ -805,6 +805,11 @@ pub unsafe extern "C" fn canvas_set_selected_text_sizing(
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn canvas_set_selected_text_size(handle: *mut CanvasHandle, size_px: f64) {
+    with_handle(handle, |eng| eng.set_selected_text_size(size_px));
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn canvas_adjust_selection_font_size(handle: *mut CanvasHandle, delta_px: f64) {
     with_handle(handle, |eng| eng.adjust_selection_font_size(delta_px));
 }
@@ -1572,6 +1577,8 @@ mod tests {
         unsafe { canvas_set_selection_align(handle, bad_ptr) };
         unsafe { canvas_set_selected_text_sizing(handle, ptr::null()) };
         unsafe { canvas_set_selected_text_sizing(handle, bad_ptr) };
+        canvas_set_selected_text_size(ptr::null_mut(), 16.0);
+        canvas_set_selected_text_size(handle, f64::NAN);
     }
 
     #[test]

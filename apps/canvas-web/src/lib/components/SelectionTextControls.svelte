@@ -1,25 +1,12 @@
 <script lang="ts">
   import { copyText, getCopyStore } from "@context/dev-review";
-  import {
-    Minus,
-    MoveHorizontal,
-    MoveVertical,
-    Plus,
-    Scan,
-    TextAlignCenter,
-    TextAlignEnd,
-    TextAlignStart,
-  } from "@lucide/svelte";
+  import { MoveHorizontal, MoveVertical, Scan, TextAlignCenter, TextAlignEnd, TextAlignStart } from "@lucide/svelte";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
+  import SelectionTextSizeControl from "#lib/components/SelectionTextSizeControl.svelte";
   import Button from "#lib/components/ui/button/Button.svelte";
   import Separator from "#lib/components/ui/separator/Separator.svelte";
   import { fontClassForVoice } from "#lib/live-preview-theme";
-  import {
-    capCenteredBaselinePx,
-    FONT_VOICE_OPTIONS,
-    formatMixedNumber,
-    TEXT_SIZING_OPTIONS,
-  } from "#lib/selection-style";
+  import { capCenteredBaselinePx, FONT_VOICE_OPTIONS, TEXT_SIZING_OPTIONS } from "#lib/selection-style";
   import type { TextAlign, TextFont, TextSizing, TextStyleView } from "#lib/wasm/bridge";
 
   const VOICE_PILL_BASELINE_PX = capCenteredBaselinePx(28, 12);
@@ -29,6 +16,7 @@
     onSetFont: (font: TextFont) => void;
     onSetAlign: (align: TextAlign) => void;
     onSetTextSizing: (sizing: TextSizing) => void;
+    onSetTextSize: (sizePx: number) => void;
     onAdjustSize: (deltaPx: number) => void;
   }
 
@@ -53,19 +41,11 @@
 
 <Separator class="hidden md:block" />
 
-<Button title="Smaller text" class="px-1.5" onclick={() => p.onAdjustSize(-2)}>
-  <Minus class="size-3.5" />
-</Button>
-<span
-  data-font-size-value
-  data-mixed={p.textStyle.base_font_size === null ? "" : undefined}
-  class="ui-trim inline-flex h-7 min-w-8 items-center justify-center px-1 text-xs tabular-nums text-muted-foreground"
->
-  <span>{formatMixedNumber(p.textStyle.base_font_size)}</span>
-</span>
-<Button title="Larger text" class="px-1.5" onclick={() => p.onAdjustSize(2)}>
-  <Plus class="size-3.5" />
-</Button>
+<SelectionTextSizeControl
+  baseFontSize={p.textStyle.base_font_size}
+  onSetTextSize={p.onSetTextSize}
+  onAdjustSize={p.onAdjustSize}
+/>
 
 <Separator class="hidden md:block" />
 

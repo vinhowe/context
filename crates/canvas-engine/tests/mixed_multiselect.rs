@@ -5,7 +5,10 @@
     clippy::float_cmp
 )]
 
-use canvas_engine::{ActionId, CanvasEngine, PropertyState, ToolMode};
+use canvas_engine::{
+    ActionId, CanvasEngine, PropertyState, TEXT_FONT_SIZE_MAX_PX, TEXT_FONT_SIZE_MIN_PX,
+    TEXT_SIZE_PRESETS, ToolMode,
+};
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
     BoardId, CardChrome, CardStyle, Command, ConnectorCap, ConnectorEndpoint, InkPointDelta,
@@ -519,5 +522,66 @@ fn set_selected_text_sizing_projects_mixed_unifies_atomically_and_preserves_alig
     assert_eq!(
         engine.selection_overlay().active_text_style.unwrap().sizing,
         PropertyState::Mixed
+    );
+}
+
+#[test]
+fn text_size_presets_are_ordered_and_in_bounds() {
+    let expected = [
+        ("caption", "text_size.preset_caption", 12.0),
+        ("body", "text_size.preset_body", 16.0),
+        ("subheading", "text_size.preset_subheading", 20.0),
+        ("heading", "text_size.preset_heading", 28.0),
+        ("display", "text_size.preset_display", 40.0),
+    ];
+    assert_eq!(TEXT_SIZE_PRESETS.len(), expected.len());
+    let mut prev_size = 0.0;
+    for (preset, (id, copy_id, size_px)) in TEXT_SIZE_PRESETS.iter().zip(expected) {
+        assert_eq!(preset.id, id);
+        assert_eq!(preset.copy_id, copy_id);
+        assert_eq!(preset.size_px, size_px);
+        assert!(preset.size_px > prev_size);
+        assert!((TEXT_FONT_SIZE_MIN_PX..=TEXT_FONT_SIZE_MAX_PX).contains(&preset.size_px));
+        prev_size = preset.size_px;
+    }
+}
+
+#[test]
+fn set_selected_text_size_unifies_mixed_clamps_and_undoes() {
+    let (mut engine, c1, _) = setup_heterogeneous_cards();
+    let active_size = |eng: &CanvasEngine| {
+        eng.selection_overlay()
+            .active_text_style
+            .unwrap()
+            .base_font_size
+    };
+    assert_eq!(active_size(&engine), PropertyState::Mixed);
+
+    // Non-finite input is a safe no-op.
+    engine.set_selected_text_size(f64::NAN);
+    engine.set_selected_text_size(f64::INFINITY);
+    assert_eq!(active_size(&engine), PropertyState::Mixed);
+
+    // Selecting Heading (28) unifies mixed multi-selection atomically in one command.
+    engine.set_selected_text_size(28.0);
+    assert_eq!(active_size(&engine), PropertyState::Same(28.0));
+
+    // Re-applying same size does not pollute undo history.
+    engine.set_selected_text_size(28.0);
+    assert!(engine.undo());
+    assert_eq!(active_size(&engine), PropertyState::Mixed);
+
+    // Out-of-range sizes clamp to canonical bounds.
+    engine.selection.clear();
+    engine.selection.insert(c1);
+    engine.set_selected_text_size(2.0);
+    assert_eq!(
+        active_size(&engine),
+        PropertyState::Same(TEXT_FONT_SIZE_MIN_PX)
+    );
+    engine.set_selected_text_size(500.0);
+    assert_eq!(
+        active_size(&engine),
+        PropertyState::Same(TEXT_FONT_SIZE_MAX_PX)
     );
 }

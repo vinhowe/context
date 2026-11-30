@@ -682,6 +682,11 @@ impl WasmCanvas {
         self.engine.set_selected_text_sizing(parsed);
     }
 
+    #[wasm_bindgen(js_name = setSelectedTextSize)]
+    pub fn set_selected_text_size(&mut self, size_px: f64) {
+        self.engine.set_selected_text_size(size_px);
+    }
+
     #[wasm_bindgen(js_name = adjustSelectionFontSize)]
     pub fn adjust_selection_font_size(&mut self, delta_px: f64) {
         self.engine.adjust_selection_font_size(delta_px);

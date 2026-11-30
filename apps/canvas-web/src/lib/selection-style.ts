@@ -11,6 +11,12 @@ export interface TextSizingOption {
   copyId: string;
 }
 
+export interface TextSizePreset {
+  id: string;
+  copyId: string;
+  sizePx: number;
+}
+
 /** Canonical target x-height ratio matching Rust `canvas_layout::TARGET_X_HEIGHT` and CSS `font-size-adjust: 0.52`. */
 export const TARGET_X_HEIGHT = 0.52;
 
@@ -41,6 +47,21 @@ export const TEXT_SIZING_OPTIONS: readonly TextSizingOption[] = [
   { id: "auto_height", copyId: "text_sizing.auto_height" },
   { id: "fixed", copyId: "text_sizing.fixed" },
 ];
+
+/** Canonical text size presets matching Rust `canvas_engine::TEXT_SIZE_PRESETS`. */
+export const TEXT_SIZE_PRESETS: readonly TextSizePreset[] = [
+  { id: "caption", copyId: "text_size.preset_caption", sizePx: 12 },
+  { id: "body", copyId: "text_size.preset_body", sizePx: 16 },
+  { id: "subheading", copyId: "text_size.preset_subheading", sizePx: 20 },
+  { id: "heading", copyId: "text_size.preset_heading", sizePx: 28 },
+  { id: "display", copyId: "text_size.preset_display", sizePx: 40 },
+];
+
+/** Match a uniform selection font size to its canonical preset, or `null` when mixed/custom. */
+export function matchingTextSizePreset(size: MixedValue<number>): TextSizePreset | null {
+  if (size === null) return null;
+  return TEXT_SIZE_PRESETS.find((preset) => Math.abs(preset.sizePx - size) < 0.5) ?? null;
+}
 
 export type ConnectorCapPreset = "none" | "end" | "both";
 

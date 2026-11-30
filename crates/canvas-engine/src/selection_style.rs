@@ -13,6 +13,45 @@ use std::collections::BTreeSet;
 const FLOAT_EPS_F64: f64 = 1e-3;
 const FLOAT_EPS_F32: f32 = 1e-3;
 const HUE_EPS_DEG: f32 = 0.5;
+pub const TEXT_FONT_SIZE_MIN_PX: f64 = 10.0;
+pub const TEXT_FONT_SIZE_MAX_PX: f64 = 128.0;
+
+/// Canonical named typography size preset shared across Web and iPad `SelectionBar`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TextSizePreset {
+    pub id: &'static str,
+    pub copy_id: &'static str,
+    pub size_px: f64,
+}
+
+/// Canonical ordered text size presets (`Caption` through `Display`).
+pub const TEXT_SIZE_PRESETS: &[TextSizePreset] = &[
+    TextSizePreset {
+        id: "caption",
+        copy_id: "text_size.preset_caption",
+        size_px: 12.0,
+    },
+    TextSizePreset {
+        id: "body",
+        copy_id: "text_size.preset_body",
+        size_px: 16.0,
+    },
+    TextSizePreset {
+        id: "subheading",
+        copy_id: "text_size.preset_subheading",
+        size_px: 20.0,
+    },
+    TextSizePreset {
+        id: "heading",
+        copy_id: "text_size.preset_heading",
+        size_px: 28.0,
+    },
+    TextSizePreset {
+        id: "display",
+        copy_id: "text_size.preset_display",
+        size_px: 40.0,
+    },
+];
 
 /// Canonical per-property multi-selection state: `Same(value)` when every applicable
 /// selected node agrees, or `Mixed` when at least two applicable nodes disagree.
@@ -405,9 +444,33 @@ pub fn set_selected_text_sizing(engine: &mut CanvasEngine, sizing: TextSizing) {
     }
 }
 
+/// Set an explicit base font size (`10..=128` px) atomically across all targeted Card/Loose-Text nodes.
+pub fn set_selected_text_size(engine: &mut CanvasEngine, size_px: f64) {
+    if !size_px.is_finite() {
+        return;
+    }
+    let clamped = size_px.clamp(TEXT_FONT_SIZE_MIN_PX, TEXT_FONT_SIZE_MAX_PX);
+    let already_same = selected_style_target_ids(engine)
+        .into_iter()
+        .filter_map(|id| engine.sync.view_doc.nodes.get(&id))
+        .filter_map(|node| match &node.kind {
+            NodeKind::Card { style, .. } => Some(style.base_font_size),
+            _ => None,
+        })
+        .all(|cur| approx_eq_f64(cur, clamped));
+    if already_same {
+        return;
+    }
+    mutate_selected_card_style(engine, |style| style.base_font_size = clamped);
+}
+
 pub fn adjust_selected_font_size(engine: &mut CanvasEngine, delta_px: f64) {
+    if !delta_px.is_finite() {
+        return;
+    }
     mutate_selected_card_style(engine, |style| {
-        style.base_font_size = (style.base_font_size + delta_px).clamp(10.0, 128.0);
+        style.base_font_size =
+            (style.base_font_size + delta_px).clamp(TEXT_FONT_SIZE_MIN_PX, TEXT_FONT_SIZE_MAX_PX);
     });
 }
 

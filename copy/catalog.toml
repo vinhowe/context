@@ -2899,3 +2899,27 @@ template = "Auto height"
 [entries."text_sizing.fixed"]
 status = "draft"
 template = "Fixed size"
+
+[entries."text_size.presets_label"]
+status = "draft"
+template = "Text size"
+
+[entries."text_size.preset_caption"]
+status = "draft"
+template = "Caption"
+
+[entries."text_size.preset_body"]
+status = "draft"
+template = "Body"
+
+[entries."text_size.preset_subheading"]
+status = "draft"
+template = "Subheading"
+
+[entries."text_size.preset_heading"]
+status = "draft"
+template = "Heading"
+
+[entries."text_size.preset_display"]
+status = "draft"
+template = "Display"
