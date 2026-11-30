@@ -28,6 +28,7 @@
   import type { SurfaceRenderer } from "#lib/gpu/types";
   import { DEFAULT_BOOT_SESSION, isActionAllowedInReadOnly, type ResolvedBootSession } from "#lib/guest";
   import type { ToolMode } from "#lib/input";
+  import type { VimSubMode } from "#lib/live-preview";
   import type { CanvasSyncTransport } from "#lib/sync";
   import {
     type CanvasBridge,
@@ -49,6 +50,7 @@
   let hud = $state<CanvasHudState>(DEFAULT_HUD_STATE);
   let editingSectionId = $state<string | null>(null);
   let editingConnectorId = $state<string | null>(null);
+  let vimSubMode = $state<VimSubMode | null>(null);
   let view = $state<CanvasOverlaySnapshot>(EMPTY_OVERLAY_SNAPSHOT);
   let widgetView = $state<WidgetViewState>(EMPTY_WIDGET_VIEW);
   let bootSession = $state<ResolvedBootSession>(DEFAULT_BOOT_SESSION);
@@ -99,7 +101,7 @@
     widgetView = EMPTY_WIDGET_VIEW;
     setInlineEdit("section", null, false);
     setInlineEdit("connector", null, false);
-    contextMenu = hoverPos = null;
+    contextMenu = hoverPos = vimSubMode = null;
     paletteOpen = switcherOpen = shareOpen = isDrawingInk = spacePanning = false;
     view = EMPTY_OVERLAY_SNAPSHOT;
   }
@@ -178,9 +180,14 @@
   function closeEditor(): void {
     if (!bridge || !view.editSession) return;
     bridge.canvas.endEditing();
+    vimSubMode = null;
     view = { ...view, editSession: null };
     commitAndDirty();
   }
+
+  const activeVimSubMode = $derived<VimSubMode | null>(
+    toolPrefs.vim_mode && view.editSession !== null ? (vimSubMode ?? "normal") : null,
+  );
 
   const isEditingAny = $derived(
     view.editSession !== null || editingSectionId !== null || editingConnectorId !== null || widgetView.active !== null,
@@ -258,6 +265,7 @@
     {widgetActions}
     editSession={view.editSession}
     vimMode={toolPrefs.vim_mode}
+    onVimSubModeChange={(mode: VimSubMode | null) => (vimSubMode = mode)}
     layoutMath={(latex: string, display: boolean) => bridge?.layoutMath(latex, display) ?? null}
     onCommitSectionTitle={(id: string, title: string) => commitInlineEdit("section", id, title)}
     onCancelSectionEdit={() => setInlineEdit("section", null)}
@@ -275,6 +283,7 @@
     remotePeers={view.remotePeers}
     isEditing={isEditingAny}
     editingTextStyle={view.editSession?.style ?? null}
+    vimSubMode={activeVimSubMode}
     {contextMenu}
     {isApple}
     {hud}

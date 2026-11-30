@@ -17,13 +17,27 @@
 
   let open = $state(false);
   let containerEl = $state<HTMLDivElement | null>(null);
+  let menuPos = $state<{ left: number; bottom: number } | null>(null);
 
   const activePreset = $derived(matchingTextSizePreset(p.baseFontSize));
   const triggerLabel = $derived(copyText(copyStore, "text_size.presets_label").text);
   const formattedSize = $derived(formatMixedNumber(p.baseFontSize));
 
+  function updateMenuPos(): void {
+    const rect = containerEl?.getBoundingClientRect();
+    if (!rect) return;
+    menuPos = {
+      left: Math.min(Math.max(rect.left + rect.width / 2, 88), window.innerWidth - 88),
+      bottom: Math.max(8, window.innerHeight - rect.top + 8),
+    };
+  }
+
   $effect(() => {
-    if (!open) return;
+    if (!open) {
+      menuPos = null;
+      return;
+    }
+    updateMenuPos();
     const onPointerDown = (e: PointerEvent): void => {
       if (containerEl && e.target instanceof Node && !containerEl.contains(e.target)) {
         open = false;
@@ -37,9 +51,11 @@
     };
     window.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("resize", updateMenuPos);
     return () => {
       window.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("resize", updateMenuPos);
     };
   });
 
@@ -49,7 +65,7 @@
   }
 </script>
 
-<div bind:this={containerEl} class="relative inline-flex items-center gap-0.5">
+<div bind:this={containerEl} class="relative inline-flex shrink-0 items-center gap-0.5">
   <Button title="Smaller text" class="px-1.5" onclick={() => p.onAdjustSize(-2)}>
     <Minus class="size-3.5" />
   </Button>
@@ -76,13 +92,15 @@
     <Plus class="size-3.5" />
   </Button>
 
-  {#if open}
+  {#if open && menuPos}
     <!-- Concentric popover: p-1 (4px) + rounded-control (6px) rows -> rounded-panel (10px) -->
     <div
       role="menu"
       aria-label={triggerLabel}
       data-font-size-presets
-      class="pointer-events-auto absolute bottom-full left-1/2 z-50 mb-2 flex w-40 -translate-x-1/2 flex-col gap-0.5 rounded-panel border border-border bg-surface/95 p-1 shadow-md backdrop-blur"
+      style:left="{menuPos.left}px"
+      style:bottom="{menuPos.bottom}px"
+      class="pointer-events-auto fixed z-50 flex w-40 -translate-x-1/2 flex-col gap-0.5 rounded-panel border border-border bg-surface/95 p-1 shadow-md backdrop-blur"
     >
       {#each TEXT_SIZE_PRESETS as preset (preset.id)}
         {@const active = activePreset?.id === preset.id}

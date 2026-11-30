@@ -22,6 +22,6 @@
     app="canvas"
     commit={buildCommit}
     transport={reviewTransport}
-    class="max-md:[&:not([data-custom-pos])]:!top-[3.875rem] max-md:[&:not([data-custom-pos])]:!right-3 max-md:[&:not([data-custom-pos])]:!bottom-auto"
+    class="max-md:[&:not([data-custom-pos])]:!top-[3.625rem] max-md:[&:not([data-custom-pos])]:!right-3 max-md:[&:not([data-custom-pos])]:!bottom-auto [@media(max-height:520px)]:max-md:[&:not([data-custom-pos])]:!top-[3.25rem]"
   />
 {/if}

@@ -57,10 +57,10 @@
   );
 </script>
 
-<div class="flex flex-wrap items-center justify-between gap-2">
-  <FloatingBar class="shrink-0">
-    <span class="ui-trim inline-flex h-8 items-center gap-1.5 px-2.5 text-xs font-semibold md:h-7">
-      <Copy id="app.title" />
+<div data-canvas-toolbar class="flex min-w-0 flex-nowrap items-center justify-between gap-1.5 sm:gap-2">
+  <FloatingBar class="min-w-0 shrink gap-0.5 sm:gap-1">
+    <span class="ui-trim inline-flex h-7 items-center gap-1.5 px-1.5 text-xs font-semibold min-[440px]:px-2.5">
+      <span class="sr-only min-[440px]:not-sr-only"><Copy id="app.title" /></span>
       <CanvasTooltip label={syncLabel.text} side="bottom" align="start">
         <span
           role="status"
@@ -76,60 +76,55 @@
         data-board-switcher-trigger
         title={currentBoardTitle}
         aria-label="Switch board"
-        class="size-8 p-0 text-muted-foreground hover:text-foreground md:h-7 md:w-auto md:gap-1.5 md:px-2"
+        class="size-7 min-w-0 p-0 text-muted-foreground hover:text-foreground md:h-7 md:w-auto md:gap-1.5 md:px-2"
         onclick={onOpenBoardSwitcher}
       >
-        <Layers class="size-4 shrink-0 md:size-3.5" />
+        <Layers class="size-3.5 shrink-0" />
         <span class="sr-only"><Copy id="boards.switcher_button" /></span>
-        <span class="hidden max-w-20 truncate md:inline lg:max-w-28 xl:max-w-36">{currentBoardTitle}</span>
+        <span class="hidden min-w-0 max-w-20 truncate md:inline lg:max-w-28 xl:max-w-36">{currentBoardTitle}</span>
       </Button>
     {/if}
     <Separator />
     <CanvasTooltip label="Command Palette" shortcut={isApple ? "⌘K" : "Ctrl+K"} side="bottom" align="start">
       <Button
         aria-label="Command Palette"
-        class="size-8 p-0 text-muted-foreground hover:text-foreground md:size-7"
+        class="size-7 p-0 text-muted-foreground hover:text-foreground"
         onclick={onOpenPalette}
       >
-        <Search class="size-4 md:size-3.5" />
+        <Search class="size-3.5" />
       </Button>
     </CanvasTooltip>
   </FloatingBar>
 
-  <FloatingBar class="ml-auto">
+  <FloatingBar class="ml-auto min-w-0 shrink-0 gap-0.5 sm:gap-1">
     {#if remotePeers.length > 0}
-      <PresenceAvatars peers={remotePeers} />
-      <Separator />
+      <span class="hidden items-center gap-0.5 min-[340px]:inline-flex sm:gap-1">
+        <PresenceAvatars peers={remotePeers} />
+        <Separator />
+      </span>
     {/if}
 
     <CanvasTooltip label="Reset zoom" shortcut={isApple ? "⌘0" : "Ctrl+0"} side="bottom">
       <Button
         aria-label="Reset zoom to 100%"
-        class="h-8 min-w-11 px-1.5 tabular-nums text-muted-foreground hover:text-foreground md:h-7 md:w-14 md:px-0"
+        class="hidden h-7 min-w-10 px-1.5 tabular-nums text-muted-foreground hover:text-foreground min-[310px]:inline-flex md:w-14 md:px-0"
         onclick={() => onRunAction("view.zoom_reset")}
       >
         <Copy id="toolbar.zoom_label" params={{ percent: zoomPercent }} />
       </Button>
     </CanvasTooltip>
 
-    <Separator />
+    <Separator class="hidden min-[310px]:block" />
 
     {#if readOnly}
-      <span
-        class="ui-trim inline-flex h-8 items-center gap-1.5 px-2.5 text-xs font-medium text-muted-foreground md:h-7"
-      >
+      <span class="ui-trim inline-flex h-7 items-center gap-1.5 px-2 text-xs font-medium text-muted-foreground">
         <Eye class="size-3.5" />
         <Copy id="toolbar.view_only" />
       </span>
     {:else}
       <CanvasTooltip label="Undo" shortcut={isApple ? "⌘Z" : "Ctrl+Z"} side="bottom" disabled={!canUndo}>
-        <Button
-          disabled={!canUndo}
-          aria-label="Undo"
-          class="size-8 p-0 md:size-7"
-          onclick={() => onRunAction("edit.undo")}
-        >
-          <Undo2 class="size-4 md:size-3.5" />
+        <Button disabled={!canUndo} aria-label="Undo" class="size-7 p-0" onclick={() => onRunAction("edit.undo")}>
+          <Undo2 class="size-3.5" />
         </Button>
       </CanvasTooltip>
 
@@ -140,13 +135,8 @@
         align={isGuest ? "end" : "center"}
         disabled={!canRedo}
       >
-        <Button
-          disabled={!canRedo}
-          aria-label="Redo"
-          class="size-8 p-0 md:size-7"
-          onclick={() => onRunAction("edit.redo")}
-        >
-          <Redo2 class="size-4 md:size-3.5" />
+        <Button disabled={!canRedo} aria-label="Redo" class="size-7 p-0" onclick={() => onRunAction("edit.redo")}>
+          <Redo2 class="size-3.5" />
         </Button>
       </CanvasTooltip>
 
@@ -161,8 +151,8 @@
         </CanvasTooltip>
 
         <CanvasTooltip label="Share board" side="bottom" align="end">
-          <Button variant="outline" class="size-8 p-0 md:h-7 md:w-auto md:px-2" onclick={onOpenShare}>
-            <Share2 class="size-4 md:size-3.5" />
+          <Button variant="outline" class="size-7 p-0 md:h-7 md:w-auto md:px-2" onclick={onOpenShare}>
+            <Share2 class="size-3.5" />
             <span class="sr-only md:not-sr-only"><Copy id="toolbar.share" /></span>
           </Button>
         </CanvasTooltip>

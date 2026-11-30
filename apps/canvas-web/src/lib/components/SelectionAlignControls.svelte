@@ -20,11 +20,11 @@
 
   const p: Props = $props();
 
-  const btnClass = "h-8 w-8 px-0 md:h-7 md:w-auto md:px-1.5";
+  const btnClass = "h-7 w-7 px-0 md:w-auto md:px-1.5";
 </script>
 
-<Separator class="hidden md:block" />
-<div class="flex items-center gap-0.5" data-align-controls>
+<Separator />
+<div class="flex shrink-0 items-center gap-0.5" data-align-controls>
   <Button
     data-selection-action="align_left"
     title="Align Left"

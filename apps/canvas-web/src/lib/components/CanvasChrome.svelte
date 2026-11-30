@@ -14,10 +14,12 @@
   import SelectionBar from "#lib/components/SelectionBar.svelte";
   import ShareDialog from "#lib/components/ShareDialog.svelte";
   import ToolConfigBar from "#lib/components/ToolConfigBar.svelte";
+  import VimModeBadge from "#lib/components/VimModeBadge.svelte";
   import Button from "#lib/components/ui/button/Button.svelte";
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import type { ResolvedBootSession } from "#lib/guest";
   import type { ToolMode } from "#lib/input";
+  import type { VimSubMode } from "#lib/live-preview";
   import {
     cancelPdfRange,
     confirmPdfRange,
@@ -44,6 +46,7 @@
     remotePeers: PeerCursor[];
     isEditing: boolean;
     editingTextStyle: CardStyle | null;
+    vimSubMode?: VimSubMode | null | undefined;
     contextMenu: CanvasContextMenuState | null;
     isApple: boolean;
     hud: CanvasHudState;
@@ -93,7 +96,7 @@
 </script>
 
 <header
-  class="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-20 flex flex-col gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] md:top-[max(1rem,env(safe-area-inset-top))] md:pl-[max(1rem,env(safe-area-inset-left))] md:pr-[max(1rem,env(safe-area-inset-right))]"
+  class="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-20 flex flex-col gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] md:top-[max(1rem,env(safe-area-inset-top))] md:pl-[max(1rem,env(safe-area-inset-left))] md:pr-[max(1rem,env(safe-area-inset-right))] [@media(max-height:520px)]:top-[max(0.5rem,env(safe-area-inset-top))] [@media(max-height:520px)]:gap-1"
 >
   <CanvasToolbar
     isApple={p.isApple}
@@ -112,16 +115,18 @@
     onRunAction={p.onRunAction}
   />
   {#if p.boardDeletedNotice}
-    <div class="pointer-events-auto flex justify-center">
+    <div class="pointer-events-auto flex max-w-full justify-center">
       <div
         role="status"
-        class="inline-flex items-center gap-2 rounded-panel border border-border bg-surface/95 px-3 py-1.5 text-xs text-foreground shadow-sm backdrop-blur"
+        class="inline-flex max-w-full min-w-0 items-center gap-2 rounded-panel border border-border bg-surface/95 px-3 py-1.5 text-xs text-foreground shadow-sm backdrop-blur"
       >
-        <Copy id="boards.deleted_notice" params={{ title: p.boardDeletedNotice }} />
+        <span class="min-w-0 truncate">
+          <Copy id="boards.deleted_notice" params={{ title: p.boardDeletedNotice }} />
+        </span>
         <Button
           size="icon"
           variant="ghost"
-          class="size-5"
+          class="size-5 shrink-0"
           aria-label="Dismiss notice"
           onclick={p.onDismissDeletedNotice}
         >
@@ -148,7 +153,7 @@
 
 <div
   bind:offsetHeight={bottomChromeHeight}
-  class="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex flex-col items-center gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:pl-[max(1rem,env(safe-area-inset-left))] md:pr-[max(1rem,env(safe-area-inset-right))]"
+  class="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex flex-col items-center gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:pl-[max(1rem,env(safe-area-inset-left))] md:pr-[max(1rem,env(safe-area-inset-right))] [@media(max-height:520px)]:bottom-[max(0.5rem,env(safe-area-inset-bottom))] [@media(max-height:520px)]:gap-1.5"
 >
   {#if showToolConfig}
     <ToolConfigBar
@@ -162,6 +167,10 @@
       onSelectColor={p.prefsActions.selectColor}
       onAddColorOklch={p.prefsActions.addColorOklch}
     />
+  {/if}
+
+  {#if p.vimSubMode}
+    <VimModeBadge mode={p.vimSubMode} />
   {/if}
 
   {#if showSelectionBar}

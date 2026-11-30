@@ -67,7 +67,7 @@
       {@const slot = editingPenSlot}
       {@const val = prefs.pen_presets[slot] ?? 4}
       <div
-        class="flex w-52 flex-col gap-2 rounded-[var(--radius-panel)] border border-border bg-surface/95 p-3 shadow-sm backdrop-blur-md"
+        class="flex w-52 max-w-[calc(100vw-24px)] flex-col gap-2 rounded-[var(--radius-panel)] border border-border bg-surface/95 p-3 shadow-sm backdrop-blur-md [@media(max-height:520px)]:p-2"
       >
         <div class="flex items-baseline justify-between text-xs">
           <span class="font-medium"><Copy id="tool.pen_size" /></span>
@@ -110,7 +110,7 @@
           type="button"
           aria-label="Ink color {idx + 1}"
           aria-pressed={active}
-          class="inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-muted"
+          class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-muted"
           onclick={() => onSelectColor(idx)}
         >
           <span
@@ -124,7 +124,7 @@
 
       <CanvasTooltip copyId="tool.add_color" side="top" align="end">
         <label
-          class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-foreground transition-colors hover:bg-muted"
+          class="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-foreground transition-colors hover:bg-muted"
         >
           <Plus class="size-3.5" />
           <span class="sr-only"><Copy id="tool.add_color" /></span>
@@ -139,7 +139,7 @@
       {@const slot = editingEraserSlot}
       {@const val = prefs.eraser_presets[slot] ?? 16}
       <div
-        class="flex w-52 flex-col gap-2 rounded-[var(--radius-panel)] border border-border bg-surface/95 p-3 shadow-sm backdrop-blur-md"
+        class="flex w-52 max-w-[calc(100vw-24px)] flex-col gap-2 rounded-[var(--radius-panel)] border border-border bg-surface/95 p-3 shadow-sm backdrop-blur-md [@media(max-height:520px)]:p-2"
       >
         <div class="flex items-baseline justify-between text-xs">
           <span class="font-medium"><Copy id="tool.eraser_radius" /></span>

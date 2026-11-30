@@ -126,7 +126,7 @@
 {#if open}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
-    class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-foreground/15 px-4 pt-[max(3rem,14vh,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-[2px]"
+    class="fixed inset-0 z-50 flex items-start justify-center overflow-hidden bg-foreground/15 px-3 pt-[max(1rem,min(3.5rem,12dvh),env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-[2px] sm:px-4"
     onpointerdown={(e) => {
       if (e.target === e.currentTarget) onClose();
     }}
@@ -136,9 +136,9 @@
       role="dialog"
       aria-modal="true"
       aria-label="Command Palette"
-      class="flex w-full max-w-md flex-col overflow-hidden rounded-[var(--radius-panel)] border border-border bg-surface/95 p-1 shadow-xl backdrop-blur-xl"
+      class="flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-[var(--radius-panel)] border border-border bg-surface/95 p-1 shadow-xl backdrop-blur-xl"
     >
-      <div class="flex h-9 items-center gap-2 border-b border-border px-2.5">
+      <div class="flex h-9 shrink-0 items-center gap-2 border-b border-border px-2.5">
         <Search class="size-3.5 shrink-0 text-muted-foreground" />
         <input
           bind:this={inputEl}
@@ -150,7 +150,7 @@
         <Kbd><span>Esc</span></Kbd>
       </div>
 
-      <div class="max-h-72 overflow-y-auto pt-1" role="menu">
+      <div class="min-h-0 max-h-72 flex-1 overflow-y-auto pt-1" role="menu">
         {#if items.length === 0}
           <div class="px-3 py-6 text-center text-xs text-muted-foreground">
             <Copy id={searching ? "search.searching" : isGuest ? "palette.empty" : "search.empty"} />

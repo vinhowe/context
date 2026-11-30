@@ -6,6 +6,7 @@
   import SectionLayer from "#lib/components/SectionLayer.svelte";
   import SelectionLayer from "#lib/components/SelectionLayer.svelte";
   import WidgetLayer from "#lib/components/WidgetLayer.svelte";
+  import type { VimSubMode } from "#lib/live-preview";
   import type {
     EditSessionView,
     MathLayout,
@@ -25,6 +26,7 @@
     widgetActions: WidgetLayerActions;
     editSession: EditSessionView | null;
     vimMode: boolean;
+    onVimSubModeChange?: ((mode: VimSubMode | null) => void) | undefined;
     layoutMath: (latex: string, display: boolean) => MathLayout | null;
     onCommitSectionTitle: (nodeId: string, title: string) => void;
     onCancelSectionEdit: () => void;
@@ -67,6 +69,7 @@
     session={p.editSession}
     layoutMath={p.layoutMath}
     vimMode={p.vimMode}
+    onVimSubModeChange={p.onVimSubModeChange}
     onSplice={p.onSplice}
     onClose={p.onCloseEditor}
   />

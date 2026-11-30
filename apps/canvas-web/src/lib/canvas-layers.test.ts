@@ -133,7 +133,6 @@ void describe("M2b-1 resting overlay retirement & Focus-Swap alignment", () => {
     assert.equal(source.includes("-left-px"), false);
     assert.match(source, /ring-1 ring-inset ring-foreground\/30 bg-transparent/);
     assert.match(source, /outline-1 -outline-offset-1 outline-foreground\/35 bg-surface shadow-lg ring-2/);
-    assert.match(source, /data-vim-mode=\{vimSubMode\}[\s\S]*\bleft-0\b/);
   });
 
   void it("keeps WidgetLayer, CanvasChrome a11y tree, and CanvasViewportLayers active mounts intact", () => {

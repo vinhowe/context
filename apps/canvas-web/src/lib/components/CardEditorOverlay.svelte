@@ -4,7 +4,13 @@
   import { onDestroy } from "svelte";
   import { CANVAS_Z } from "#lib/canvas-layers";
   import { editorBoxStyle, editorMountKey } from "#lib/card-editor-geometry";
-  import { createLivePreviewExtensions, readVimSubMode, reconfigureVimMode, type VimSubMode } from "#lib/live-preview";
+  import {
+    createLivePreviewExtensions,
+    readVimSubMode,
+    reconfigureVimMode,
+    subscribeVimSubMode,
+    type VimSubMode,
+  } from "#lib/live-preview";
   import type { LayoutMathFn } from "#lib/live-preview-math";
   import type { EditSessionView, TextSpliceInput } from "#lib/wasm/bridge";
 
@@ -12,19 +18,31 @@
     session: EditSessionView;
     layoutMath: LayoutMathFn;
     vimMode: boolean;
+    onVimSubModeChange?: ((mode: VimSubMode | null) => void) | undefined;
     onSplice: (splice: TextSpliceInput) => void;
     onClose: () => void;
   }
 
-  const { session, layoutMath, vimMode, onSplice, onClose }: Props = $props();
+  const { session, layoutMath, vimMode, onVimSubModeChange, onSplice, onClose }: Props = $props();
 
   let hostEl: HTMLDivElement | undefined = $state();
-  let vimSubMode = $state<VimSubMode>("normal");
   let view: EditorView | null = null;
+  let unsubscribeVim: (() => void) | null = null;
   let mountedKey = "";
   let lastSyncedText = "";
   let lastVimMode = false;
   let applyingRemote = false;
+
+  function syncVimListener(editor: EditorView, enabled: boolean): void {
+    unsubscribeVim?.();
+    unsubscribeVim = null;
+    if (!enabled) {
+      onVimSubModeChange?.(null);
+      return;
+    }
+    unsubscribeVim = subscribeVimSubMode(editor, (mode) => onVimSubModeChange?.(mode));
+    onVimSubModeChange?.(readVimSubMode(editor));
+  }
 
   function diffRange(prev: string, next: string): { from: number; to: number; insert: string } | null {
     if (prev === next) return null;
@@ -56,6 +74,8 @@
   }
 
   function mountEditor(host: HTMLDivElement, current: EditSessionView): void {
+    unsubscribeVim?.();
+    unsubscribeVim = null;
     view?.destroy();
     lastSyncedText = current.text;
     lastVimMode = vimMode;
@@ -68,12 +88,12 @@
         ...createLivePreviewExtensions({ layoutMath, zoom: current.zoom, style: current.style, vimMode, onClose }),
         EditorView.updateListener.of((update) => {
           forwardChangesToLoro(update, nodeId);
-          if (vimMode) vimSubMode = readVimSubMode(update.view);
+          if (vimMode) onVimSubModeChange?.(readVimSubMode(update.view));
         }),
       ],
     });
     view = new EditorView({ state, parent: host });
-    if (vimMode) vimSubMode = readVimSubMode(view);
+    syncVimListener(view, vimMode);
     view.focus();
   }
 
@@ -89,7 +109,7 @@
     if (view && vimMode !== lastVimMode) {
       lastVimMode = vimMode;
       reconfigureVimMode(view, vimMode);
-      vimSubMode = vimMode ? readVimSubMode(view) : "normal";
+      syncVimListener(view, vimMode);
     }
     if (view && !view.composing && session.text !== lastSyncedText) {
       const diff = diffRange(lastSyncedText, session.text);
@@ -107,6 +127,9 @@
   });
 
   onDestroy(() => {
+    unsubscribeVim?.();
+    unsubscribeVim = null;
+    onVimSubModeChange?.(null);
     view?.destroy();
     view = null;
   });
@@ -140,13 +163,4 @@
   style:z-index={CANVAS_Z.cardEditor}
   onmousedown={handleHostMouseDown}
   onfocusout={handleFocusOut}
->
-  {#if vimMode}
-    <span
-      data-vim-mode={vimSubMode}
-      class="pointer-events-none absolute bottom-full left-0 mb-1.5 whitespace-nowrap rounded border border-border/60 bg-muted px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium uppercase tracking-wider text-muted-foreground shadow-xs select-none"
-    >
-      {vimSubMode.replace("-", " ")}
-    </span>
-  {/if}
-</div>
+></div>

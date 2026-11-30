@@ -105,8 +105,12 @@ struct CanvasChromeOverlay: View {
     .sensoryFeedback(.selection, trigger: activeEdge)
   }
 
+  private var isShortViewport: Bool {
+    viewportSize.height < 480
+  }
+
   private var staticChromeLayer: some View {
-    VStack(spacing: 8) {
+    VStack(spacing: isShortViewport ? 6 : 8) {
       CanvasTopBarView(
         bridge: bridge,
         session: session,
@@ -131,8 +135,8 @@ struct CanvasChromeOverlay: View {
           }
         }
       )
-      .padding(.horizontal, 16)
-      .padding(.top, 12)
+      .padding(.horizontal, viewportSize.width < 440 ? 12 : 16)
+      .padding(.top, isShortViewport ? 8 : 12)
 
       if let noticeTitle = session.deletedNotice {
         HStack(spacing: 8) {
@@ -205,7 +209,7 @@ struct CanvasChromeOverlay: View {
       Spacer(minLength: 0)
 
       bottomChromeStack
-        .padding(.bottom, 12)
+        .padding(.bottom, isShortViewport ? 8 : 12)
     }
     .frame(width: viewportSize.width, height: viewportSize.height)
   }

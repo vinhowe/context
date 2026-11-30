@@ -13,8 +13,10 @@
   const MENU_W = 216;
 
   function clampedPos(m: CanvasContextMenuState): { left: number; top: number } {
-    const estH = m.actions.length * 32 + 12;
-    const maxL = Math.max(8, window.innerWidth - MENU_W - 8);
+    const maxW = Math.min(MENU_W, Math.max(120, window.innerWidth - 16));
+    const maxH = Math.max(120, window.innerHeight - 16);
+    const estH = Math.min(m.actions.length * 32 + 12, maxH);
+    const maxL = Math.max(8, window.innerWidth - maxW - 8);
     const maxT = Math.max(8, window.innerHeight - estH - 8);
     return {
       left: Math.min(Math.max(8, m.x), maxL),
@@ -47,7 +49,7 @@
       data-canvas-context-menu
       role="menu"
       tabindex="-1"
-      class="fixed w-[216px] rounded-xl border border-border bg-surface/95 p-1 shadow-lg backdrop-blur-md"
+      class="fixed max-h-[calc(100dvh-16px)] w-[216px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-border bg-surface/95 p-1 shadow-lg backdrop-blur-md"
       style:left="{pos.left}px"
       style:top="{pos.top}px"
       onpointerdown={(e) => e.stopPropagation()}

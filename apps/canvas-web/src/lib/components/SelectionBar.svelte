@@ -65,7 +65,7 @@
   class="pointer-events-none flex w-full min-w-0 max-w-full justify-center"
   onmousedown={preventFocusLoss}
 >
-  <FloatingBar class="max-w-full flex-wrap justify-center">
+  <FloatingBar class="no-scrollbar max-w-full flex-nowrap overflow-x-auto touch-pan-x">
     {#if p.textStyle}
       <SelectionTextControls
         textStyle={p.textStyle}
@@ -79,16 +79,16 @@
 
     {#if p.inkStyle}
       {#if p.textStyle}
-        <Separator class="hidden md:block" />
+        <Separator />
       {/if}
-      <div class="flex items-center gap-1 px-1" data-ink-inspector>
+      <div class="flex shrink-0 items-center gap-1 px-1" data-ink-inspector>
         {#each p.colorPresets as swatch, idx (idx)}
           {@const active = sameOklchSwatch(swatch, p.inkStyle.color)}
           <button
             type="button"
             aria-pressed={active}
             title="Recolor selected ink"
-            class="size-5 rounded-full border transition-transform hover:scale-110"
+            class="size-5 shrink-0 rounded-full border transition-transform hover:scale-110"
             class:ring-2={active}
             class:ring-foreground={active}
             class:ring-offset-1={active}
@@ -103,7 +103,7 @@
       <span
         data-ink-width-value
         data-mixed={p.inkStyle.base_width === null ? "" : undefined}
-        class="ui-trim inline-flex h-7 min-w-7 items-center justify-center px-1 text-xs tabular-nums text-muted-foreground"
+        class="ui-trim inline-flex h-7 min-w-7 shrink-0 items-center justify-center px-1 text-xs tabular-nums text-muted-foreground"
       >
         <span>{formatMixedNumber(p.inkStyle.base_width)}</span>
       </span>
@@ -133,9 +133,9 @@
         />
       {/if}
       {#if p.textStyle !== null || p.inkStyle !== null || p.sectionStyle !== null || p.connectorStyle !== null || p.selectedCount >= 2}
-        <Separator class="hidden md:block" />
+        <Separator />
       {/if}
-      <div class="flex items-center gap-0.5">
+      <div class="flex shrink-0 items-center gap-0.5">
         {#if canToggleLock}
           <Button
             data-selection-action="toggle_lock"

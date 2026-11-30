@@ -39,7 +39,7 @@
   </Button>
 {/each}
 
-<Separator class="hidden md:block" />
+<Separator />
 
 <SelectionTextSizeControl
   baseFontSize={p.textStyle.base_font_size}
@@ -47,7 +47,7 @@
   onAdjustSize={p.onAdjustSize}
 />
 
-<Separator class="hidden md:block" />
+<Separator />
 
 <Button
   variant={p.textStyle.align === "left" ? "default" : "ghost"}
@@ -77,10 +77,10 @@
   <TextAlignEnd class="size-3.5" />
 </Button>
 
-<Separator class="hidden md:block" />
+<Separator />
 
 <div
-  class="inline-flex items-center gap-0.5"
+  class="inline-flex shrink-0 items-center gap-0.5"
   role="group"
   aria-label="Text sizing"
   data-text-sizing-group

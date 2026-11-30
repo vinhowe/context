@@ -61,7 +61,7 @@
       aria-pressed={toolMode === tool.mode}
       aria-label={label}
       data-tool-button={tool.mode}
-      class="h-9 w-8 px-0 md:size-9"
+      class="h-9 w-8 px-0 md:size-9 [@media(max-height:520px)]:h-8"
       onclick={() => onRunAction(tool.actionId)}
     >
       <Icon class="size-4" />

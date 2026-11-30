@@ -244,6 +244,10 @@ struct CanvasTopBarView: View {
     viewportWidth < 560
   }
 
+  private var isUltraNarrow: Bool {
+    viewportWidth < 400
+  }
+
   private var isCompactSync: Bool {
     isNarrow || (isTopDocked && viewportWidth < 960)
   }
@@ -261,13 +265,15 @@ struct CanvasTopBarView: View {
   }
 
   var body: some View {
-    HStack(spacing: 8) {
+    HStack(spacing: isUltraNarrow ? 6 : 8) {
       FloatingBar {
-        CopyText(id: "app.title", fallback: "Context", bold: true, opticalCapTrim: true)
-          .padding(.horizontal, isNarrow ? 8 : 12)
-          .frame(height: 36)
+        if !isUltraNarrow {
+          CopyText(id: "app.title", fallback: "Context", bold: true, opticalCapTrim: true)
+            .padding(.horizontal, isNarrow ? 8 : 12)
+            .frame(height: 36)
 
-        Divider().frame(height: 18)
+          Divider().frame(height: 18)
+        }
 
         Button {
           tooltipCoordinator?.dismiss()
@@ -358,7 +364,7 @@ struct CanvasTopBarView: View {
       Spacer(minLength: 8)
 
       FloatingBar {
-        if !bridge.remotePeers.isEmpty {
+        if !bridge.remotePeers.isEmpty && !isUltraNarrow {
           PresenceAvatarsView(peers: bridge.remotePeers, compact: isNarrow)
           Divider().frame(height: 18)
         }
@@ -421,8 +427,8 @@ struct CanvasTopBarView: View {
             exposeAccessibilityIdentifier: false
           )
           .foregroundStyle(.secondary)
-          .frame(minWidth: 56, minHeight: 36)
-          .padding(.horizontal, 6)
+          .frame(minWidth: isUltraNarrow ? 44 : 56, minHeight: 36)
+          .padding(.horizontal, isUltraNarrow ? 4 : 6)
           .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(NativeTapButtonStyle())

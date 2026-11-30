@@ -188,7 +188,7 @@
 {#if open}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
-    class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-foreground/15 px-4 pt-[max(2.5rem,10vh,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-[2px]"
+    class="fixed inset-0 z-50 flex items-start justify-center overflow-hidden bg-foreground/15 px-3 pt-[max(1rem,min(2.5rem,8dvh),env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-[2px] sm:px-4"
     onpointerdown={(e) => {
       if (e.target === e.currentTarget) onClose();
     }}
@@ -201,7 +201,7 @@
       aria-modal="true"
       aria-label="Board Switcher"
       tabindex="-1"
-      class="flex w-full max-w-2xl flex-col gap-3 rounded-[calc(var(--radius-control)+var(--inset-panel))] border border-border bg-surface/95 p-3 shadow-xl outline-none backdrop-blur-xl"
+      class="flex max-h-full w-full max-w-2xl flex-col gap-3 overflow-y-auto rounded-[calc(var(--radius-control)+var(--inset-panel))] border border-border bg-surface/95 p-3 shadow-xl outline-none backdrop-blur-xl"
     >
       <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
@@ -252,7 +252,7 @@
 
       <div class="flex flex-wrap items-center gap-2">
         <div
-          class="flex h-8 min-w-44 flex-1 items-center gap-2 rounded-control border border-border bg-background px-2.5"
+          class="flex h-8 min-w-32 flex-1 items-center gap-2 rounded-control border border-border bg-background px-2.5"
         >
           <Search class="size-3.5 shrink-0 text-muted-foreground" />
           <input
@@ -282,7 +282,10 @@
         onDeleteFolder={(folder: FolderSummary) => (form = { kind: "confirm_delete_folder", folder })}
       />
 
-      <div class="max-h-72 overflow-y-auto rounded-panel border border-border bg-background/50 p-1" role="listbox">
+      <div
+        class="min-h-24 max-h-72 overflow-y-auto rounded-panel border border-border bg-background/50 p-1"
+        role="listbox"
+      >
         {#if flatRows.length === 0}
           <div class="px-3 py-6 text-center text-xs text-muted-foreground">
             <Copy id="boards.empty" />
