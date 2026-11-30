@@ -174,6 +174,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     guard bounds.width > 0, bounds.height > 0 else { return }
 
     let isDark = view.traitCollection.userInterfaceStyle == .dark
+    bridge.isInteractingForFrameBudget = isActivelyInteracting
     let t0 = CACurrentMediaTime()
     let frame = bridge.prepareFrame(
       viewportW: bounds.width,

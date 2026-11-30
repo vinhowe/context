@@ -253,4 +253,72 @@ void describe("canvas-share-worker blob proxy", () => {
     assert.equal(res.headers.get("Cache-Control"), "no-store");
     assert.equal(await res.text(), "");
   });
+
+  void it("proxies GET /api/snapshot/:id with CANV1 binary, ETag 304, and strict board scoping", async () => {
+    const token = await signShareTokenFromSeed(sampleClaims(), TEST_SEED_B64);
+    const env = makeEnv();
+    const seen: { url: string; accept: string | null; inm: string | null }[] = [];
+
+    const mockFetch: typeof fetch = (input, init) => {
+      const hdrs = new Headers(init?.headers);
+      seen.push({
+        url: typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url,
+        accept: hdrs.get("Accept"),
+        inm: hdrs.get("If-None-Match"),
+      });
+      if (hdrs.get("If-None-Match") === '"seq-24"') {
+        return Promise.resolve(
+          new Response(null, { status: 304, headers: { ETag: '"seq-24"', "X-Canvas-Server-Seq": "24" } }),
+        );
+      }
+      return Promise.resolve(
+        new Response(new Uint8Array([0x43, 0x41, 0x4e, 0x56, 1, 0, 0, 0, 0]), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/vnd.canvas.snapshot+lz4",
+            ETag: '"seq-24"',
+            "X-Canvas-Server-Seq": "24",
+          },
+        }),
+      );
+    };
+
+    const ok = await handleWorkerRequest(
+      new Request("https://share.example.test/api/snapshot/board-a", {
+        headers: {
+          Cookie: `${SHARE_COOKIE_NAME}=${token}`,
+          Accept: "application/vnd.canvas.snapshot+lz4",
+        },
+      }),
+      env,
+      { nowSecs: NOW, originFetch: mockFetch },
+    );
+    assert.equal(ok.status, 200);
+    assert.equal(ok.headers.get("ETag"), '"seq-24"');
+    assert.equal(ok.headers.get("Content-Type"), "application/vnd.canvas.snapshot+lz4");
+    assert.equal((await ok.arrayBuffer()).byteLength, 9);
+
+    const hit304 = await handleWorkerRequest(
+      new Request("https://share.example.test/api/snapshot/board-a", {
+        headers: {
+          Cookie: `${SHARE_COOKIE_NAME}=${token}`,
+          Accept: "application/vnd.canvas.snapshot+lz4",
+          "If-None-Match": '"seq-24"',
+        },
+      }),
+      env,
+      { nowSecs: NOW, originFetch: mockFetch },
+    );
+    assert.equal(hit304.status, 304);
+    assert.equal(seen[1]?.inm, '"seq-24"');
+
+    const wrongBoard = await handleWorkerRequest(
+      new Request("https://share.example.test/api/snapshot/board-b", {
+        headers: { Cookie: `${SHARE_COOKIE_NAME}=${token}` },
+      }),
+      env,
+      { nowSecs: NOW, originFetch: mockFetch },
+    );
+    assert.equal(wrongBoard.status, 403);
+  });
 });

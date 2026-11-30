@@ -285,10 +285,38 @@ impl CanvasEngine {
         self.apply_non_undoable_update(next)
     }
 
+    /// Count ink strokes that have not yet received OCR results (zero allocation/JSON overhead).
+    #[must_use]
+    pub fn pending_ocr_count(&self) -> usize {
+        self.sync
+            .view_doc
+            .nodes
+            .values()
+            .filter(|node| {
+                matches!(
+                    &node.kind,
+                    NodeKind::Ink(stroke)
+                        if stroke.ocr_text.is_none()
+                            && stroke.ocr_updated_at_ms.is_none()
+                            && !stroke.points.is_empty()
+                )
+            })
+            .count()
+    }
+
     /// List all ink strokes with non-empty points that have not yet received OCR text.
     #[must_use]
     pub fn pending_ocr_strokes(&self) -> Vec<PendingOcrStroke> {
-        let mut out: Vec<PendingOcrStroke> = self
+        self.pending_ocr_strokes_limited(usize::MAX)
+    }
+
+    /// List up to `max_strokes` oldest pending ink strokes for bounded background Vision OCR chunks.
+    #[must_use]
+    pub fn pending_ocr_strokes_limited(&self, max_strokes: usize) -> Vec<PendingOcrStroke> {
+        if max_strokes == 0 {
+            return Vec::new();
+        }
+        let mut refs: Vec<(i64, &Node, &InkStroke)> = self
             .sync
             .view_doc
             .nodes
@@ -297,52 +325,76 @@ impl CanvasEngine {
                 let NodeKind::Ink(stroke) = &node.kind else {
                     return None;
                 };
-                if stroke.ocr_text.is_some() || stroke.points.is_empty() {
+                if stroke.ocr_text.is_some()
+                    || stroke.ocr_updated_at_ms.is_some()
+                    || stroke.points.is_empty()
+                {
                     return None;
                 }
-                Some(PendingOcrStroke {
-                    node_id: node.id.0.clone(),
-                    bounds: node.bounds,
-                    origin: stroke.origin,
-                    base_width: stroke.base_width,
-                    abs_points: decode_abs_points(stroke),
-                    created_at_ms: stroke.created_at_ms,
-                    ocr_updated_at_ms: stroke.ocr_updated_at_ms,
-                })
+                Some((stroke.created_at_ms, node, stroke))
             })
             .collect();
-        out.sort_by(|a, b| {
-            a.created_at_ms
-                .cmp(&b.created_at_ms)
-                .then_with(|| a.node_id.cmp(&b.node_id))
-        });
-        out
+        refs.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.id.0.cmp(&b.1.id.0)));
+        refs.truncate(max_strokes);
+        refs.into_iter()
+            .map(|(created_at_ms, node, stroke)| PendingOcrStroke {
+                node_id: node.id.0.clone(),
+                bounds: node.bounds,
+                origin: stroke.origin,
+                base_width: stroke.base_width,
+                abs_points: decode_abs_points(stroke),
+                created_at_ms,
+                ocr_updated_at_ms: stroke.ocr_updated_at_ms,
+            })
+            .collect()
     }
 
     /// Write background OCR results back onto an existing ink stroke without polluting the undo stack.
     pub fn apply_ink_ocr(&mut self, node_id: &NodeId, result: InkOcrResult) -> bool {
-        if !result.confidence.is_finite() || !(0.0..=1.0).contains(&result.confidence) {
-            return false;
+        self.apply_ink_ocr_batch(vec![(node_id.clone(), result)]) > 0
+    }
+
+    /// Write a batch of background OCR results in ONE atomic non-undoable `UpdateNodes` patch
+    /// so large boards never spam hundreds of individual WebSocket `PushPatch` frames.
+    pub fn apply_ink_ocr_batch(&mut self, items: Vec<(NodeId, InkOcrResult)>) -> usize {
+        let mut updated_nodes: Vec<Node> = Vec::new();
+        for (node_id, result) in items {
+            if !result.confidence.is_finite() || !(0.0..=1.0).contains(&result.confidence) {
+                continue;
+            }
+            let Some(mut next) = self.sync.view_doc.nodes.get(&node_id).cloned() else {
+                continue;
+            };
+            let NodeKind::Ink(stroke) = &mut next.kind else {
+                continue;
+            };
+            if result.ocr_text.trim().is_empty()
+                && stroke
+                    .ocr_text
+                    .as_deref()
+                    .is_some_and(|t| !t.trim().is_empty())
+            {
+                continue;
+            }
+            stroke.ocr_text = Some(result.ocr_text);
+            stroke.ocr_confidence = Some(result.confidence);
+            stroke.ocr_lang = result.lang.filter(|s| !s.trim().is_empty());
+            stroke.ocr_updated_at_ms = Some(result.updated_at_ms);
+            updated_nodes.push(next);
         }
-        let Some(mut next) = self.sync.view_doc.nodes.get(node_id).cloned() else {
-            return false;
-        };
-        let NodeKind::Ink(stroke) = &mut next.kind else {
-            return false;
-        };
-        if result.ocr_text.trim().is_empty()
-            && stroke
-                .ocr_text
-                .as_deref()
-                .is_some_and(|t| !t.trim().is_empty())
-        {
-            return false;
+        let count = updated_nodes.len();
+        if count == 0 {
+            return 0;
         }
-        stroke.ocr_text = Some(result.ocr_text);
-        stroke.ocr_confidence = Some(result.confidence);
-        stroke.ocr_lang = result.lang.filter(|s| !s.trim().is_empty());
-        stroke.ocr_updated_at_ms = Some(result.updated_at_ms);
-        self.apply_non_undoable_update(next)
+        let cmd = Command::UpdateNodes {
+            nodes: updated_nodes,
+            agent_turn: None,
+        };
+        let Ok(patch) = resolve_command(&self.sync.view_doc, &cmd) else {
+            return 0;
+        };
+        let _ = self.sync.queue_local_patch(patch);
+        count
     }
 
     fn apply_non_undoable_update(&mut self, node: Node) -> bool {
@@ -597,6 +649,109 @@ mod tests {
         // Undo reverts the ink stroke itself in 1 step (OCR writeback did not push an undo entry).
         assert!(engine.undo());
         assert!(engine.doc().nodes.is_empty());
+    }
+
+    #[test]
+    fn ocr_batch_applies_atomically_and_never_requeues_processed_strokes() {
+        let mut engine = CanvasEngine::new(BoardId("ocr-batch".to_owned()));
+        engine.sync.on_connected();
+        let _ = engine.drain_sync_outbox();
+        engine.set_tool_mode(ToolMode::Ink);
+        for i in 0..50 {
+            let x = f64::from(i) * 20.0;
+            let t = 1000 + i64::from(i) * 50;
+            engine.handle_input(&InputEvent::PointerDown(sample(x, 10.0, t)));
+            engine.handle_input(&InputEvent::PointerMove(vec![sample(
+                x + 8.0,
+                14.0,
+                t + 10,
+            )]));
+            engine.handle_input(&InputEvent::PointerUp(sample(x + 14.0, 16.0, t + 20)));
+        }
+        let _ = engine.drain_sync_outbox();
+
+        assert_eq!(engine.pending_ocr_count(), 50);
+        let chunk = engine.pending_ocr_strokes_limited(32);
+        assert_eq!(chunk.len(), 32);
+
+        let batch: Vec<(NodeId, InkOcrResult)> = chunk
+            .iter()
+            .enumerate()
+            .map(|(idx, s)| {
+                (
+                    NodeId(s.node_id.clone()),
+                    InkOcrResult {
+                        ocr_text: if idx == 0 {
+                            "Cluster header".to_owned()
+                        } else {
+                            String::new()
+                        },
+                        confidence: 0.9,
+                        lang: Some("en-US".to_owned()),
+                        updated_at_ms: 9999,
+                    },
+                )
+            })
+            .collect();
+        let applied = engine.apply_ink_ocr_batch(batch);
+        assert_eq!(applied, 32);
+        assert_eq!(engine.pending_ocr_count(), 18);
+
+        // Must emit ONE atomic PushPatch instead of 32 separate WS patches.
+        let outbox = engine.drain_sync_outbox();
+        assert_eq!(outbox.len(), 1);
+    }
+
+    #[test]
+    fn binary_snapshot_round_trip_preserves_seq_nodes_and_overlay_flags() {
+        let mut src = CanvasEngine::new(BoardId("bin-rt".to_owned()));
+        let mut nodes = Vec::with_capacity(64);
+        for i in 0..64 {
+            nodes.push(Node {
+                id: NodeId(format!("ink-{i}")),
+                parent: None,
+                bounds: Rect::new(f64::from(i) * 12.0, 0.0, 10.0, 10.0),
+                rotation_rad: 0.0,
+                z_order: format!("a{i:04}"),
+                kind: NodeKind::Ink(canvas_schema::InkStroke {
+                    origin: Vec2::new(f64::from(i) * 12.0, 0.0),
+                    created_at_ms: 100 + i64::from(i),
+                    color: canvas_math::Oklch::new(0.25, 0.02, 240.0, 1.0),
+                    base_width: 2.5,
+                    points: vec![canvas_schema::InkPointDelta {
+                        dx: 5.0,
+                        dy: 4.0,
+                        dt_ms: 4,
+                        pressure: 0.5,
+                        tilt_x: 0.0,
+                        tilt_y: 0.0,
+                    }],
+                    ocr_text: None,
+                    ocr_confidence: None,
+                    ocr_lang: None,
+                    ocr_updated_at_ms: None,
+                }),
+                extra: std::collections::BTreeMap::new(),
+            });
+        }
+        let msg = canvas_schema::SyncServerMsg::Snapshot {
+            board_id: BoardId("bin-rt".to_owned()),
+            server_seq: 42,
+            nodes,
+            acked_ops: Vec::new(),
+            text_snapshot_b64: None,
+        };
+        let encoded = canvas_sync::encode_snapshot_bin(&msg).unwrap();
+        assert!(src.receive_snapshot_bin(&encoded).unwrap());
+        assert_eq!(src.last_seen_seq(), 42);
+        assert_eq!(src.doc().nodes.len(), 64);
+        assert_eq!(src.frame_overlay_flags(), 0);
+
+        let re_exported = src.export_snapshot_bin().unwrap();
+        let mut dst = CanvasEngine::new(BoardId("bin-rt".to_owned()));
+        assert!(dst.receive_snapshot_bin(&re_exported).unwrap());
+        assert_eq!(dst.last_seen_seq(), 42);
+        assert_eq!(dst.doc().nodes.len(), 64);
     }
 
     #[test]

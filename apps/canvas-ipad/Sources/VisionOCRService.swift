@@ -7,6 +7,7 @@ import Vision
 actor VisionOCRService {
   private let maxRenderDim: CGFloat = 1024.0
   private let clusterGapPt: Double = 48.0
+  private let maxClusterStrokes: Int = 48
 
   func recognize(strokes: [CanvasPendingOcrStroke]) async -> [CanvasInkOcrPayload] {
     guard !strokes.isEmpty else { return [] }
@@ -69,6 +70,10 @@ actor VisionOCRService {
         grew = false
         var nextRemaining: [CanvasPendingOcrStroke] = []
         for candidate in remaining {
+          if group.count >= maxClusterStrokes {
+            nextRemaining.append(candidate)
+            continue
+          }
           let candRect = rect(for: candidate)
           let expanded = groupBounds.insetBy(dx: -clusterGapPt, dy: -clusterGapPt)
           if expanded.intersects(candRect) {

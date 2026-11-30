@@ -6,6 +6,7 @@ mod crdt;
 #[cfg(test)]
 mod dst;
 mod server;
+mod snapshot_bin;
 mod undo;
 
 use canvas_math::{Rect, Vec2};
@@ -17,6 +18,7 @@ pub use canvas_schema::ClientKind;
 pub use client::{PendingOp, SyncClient};
 pub use crdt::{LoroTextCrdt, PlainTextCrdt, TextCrdt, Utf16Splice};
 pub use server::{CommittedOp, PushOutcome, SyncServerState};
+pub use snapshot_bin::{SNAPSHOT_BIN_MIME, decode_snapshot_bin, encode_snapshot_bin};
 pub use undo::{UndoEntry, UndoStack};
 
 /// Canonical deterministic board document (`BTreeMap` guarantees deterministic iteration order).

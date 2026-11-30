@@ -1,4 +1,11 @@
 import type { GuestAuthError } from "#lib/guest";
+import {
+  DEFAULT_SNAPSHOT_CACHE,
+  hydrateBoardSnapshot,
+  persistBridgeSnapshot,
+  readBridgeLastSeenSeq,
+  type SnapshotCacheAdapter,
+} from "./sync-hydrate.ts";
 import type { CanvasBridge } from "#lib/wasm/bridge";
 
 export type SyncStatus = "idle" | "online" | "syncing" | "offline";
@@ -13,6 +20,8 @@ export interface SyncTransportCallbacks {
 export interface SyncTransportOptions {
   isGuest?: boolean;
   displayName?: string | null;
+  snapshotCache?: SnapshotCacheAdapter | undefined;
+  fetchFn?: typeof fetch | undefined;
 }
 
 const PRESENCE_THROTTLE_MS = 33;
@@ -44,14 +53,24 @@ function buildSocketUrl(boardId: string, isGuest: boolean): string {
   return `${proto}//${window.location.host}/ws/board/${encodeURIComponent(boardId)}`;
 }
 
+function resolveDisplayName(options: SyncTransportOptions | undefined, isGuest: boolean): string {
+  const trimmed = options?.displayName?.trim();
+  if (trimmed) return trimmed;
+  return isGuest ? "Guest" : "Web";
+}
+
 /** Thin browser WebSocket transport driving Rust's sans-IO `SyncClient`. */
 export class CanvasSyncTransport {
   private readonly bridge: CanvasBridge;
   private readonly boardId: string;
   private readonly callbacks: SyncTransportCallbacks;
   private readonly isGuest: boolean;
+  private readonly snapshotCache: SnapshotCacheAdapter;
+  private readonly fetchFn: typeof fetch | undefined;
   private socket: WebSocket | null = null;
   private reconnectTimer: number | null = null;
+  private persistTimer: number | null = null;
+  private lastPersistedSeq = 0n;
   private backoffMs = INITIAL_BACKOFF_MS;
   private receivedServerMsg = false;
   private lastPresenceMs = 0;
@@ -67,14 +86,57 @@ export class CanvasSyncTransport {
     this.bridge = bridge;
     this.boardId = boardId;
     this.callbacks = callbacks;
-    this.isGuest = options?.isGuest ?? false;
-    const clientId = createSessionClientId();
-    const label = options?.displayName?.trim() ?? (this.isGuest ? "Guest" : "Web");
-    bridge.canvas.setClientIdentity(clientId, label, this.isGuest ? "guest" : "web");
+    this.isGuest = Boolean(options?.isGuest);
+    this.snapshotCache = options?.snapshotCache ?? DEFAULT_SNAPSHOT_CACHE;
+    this.fetchFn = options?.fetchFn;
+    bridge.canvas.setClientIdentity(
+      createSessionClientId(),
+      resolveDisplayName(options, this.isGuest),
+      this.isGuest ? "guest" : "web",
+    );
   }
 
   start(): void {
+    const canHydrate =
+      this.fetchFn !== undefined || typeof window.fetch === "function" || typeof indexedDB !== "undefined";
+    if (!canHydrate) {
+      this.connect();
+      return;
+    }
+    void this.hydrateAndConnect();
+  }
+
+  private async hydrateAndConnect(): Promise<void> {
+    const outcome = await hydrateBoardSnapshot({
+      bridge: this.bridge,
+      boardId: this.boardId,
+      isGuest: this.isGuest,
+      isDisposed: () => this.disposed,
+      onRemoteUpdate: this.callbacks.onRemoteUpdate,
+      cache: this.snapshotCache,
+      fetchFn: this.fetchFn,
+    });
+    if (this.disposed) return;
+    if (outcome === "deleted") {
+      this.disposed = true;
+      this.callbacks.onBoardDeleted?.();
+      return;
+    }
+    this.lastPersistedSeq = readBridgeLastSeenSeq(this.bridge);
     this.connect();
+  }
+
+  private schedulePersistSnapshot(): void {
+    if (this.disposed || this.persistTimer !== null) return;
+    const seq = readBridgeLastSeenSeq(this.bridge);
+    if (seq <= 0n || seq === this.lastPersistedSeq) return;
+    this.persistTimer = window.setTimeout(() => {
+      this.persistTimer = null;
+      if (this.disposed) return;
+      void persistBridgeSnapshot(this.bridge, this.boardId, this.snapshotCache).then((saved) => {
+        if (saved > 0n) this.lastPersistedSeq = saved;
+      });
+    }, 2000);
   }
 
   flushOutbox(): void {
@@ -112,10 +174,17 @@ export class CanvasSyncTransport {
   }
 
   dispose(): void {
+    if (!this.disposed && readBridgeLastSeenSeq(this.bridge) > this.lastPersistedSeq) {
+      void persistBridgeSnapshot(this.bridge, this.boardId, this.snapshotCache);
+    }
     this.disposed = true;
     if (this.reconnectTimer !== null) {
       window.clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
+    }
+    if (this.persistTimer !== null) {
+      window.clearTimeout(this.persistTimer);
+      this.persistTimer = null;
     }
     this.socket?.close();
     this.socket = null;
@@ -142,6 +211,7 @@ export class CanvasSyncTransport {
       this.flushOutbox();
       if (changed) {
         this.callbacks.onRemoteUpdate();
+        this.schedulePersistSnapshot();
       }
     });
 
@@ -165,6 +235,7 @@ export class CanvasSyncTransport {
   private handleCloseCode(code: number): void {
     if (code === CLOSE_CODE_BOARD_DELETED) {
       this.disposed = true;
+      void this.snapshotCache.remove(this.boardId);
       this.callbacks.onBoardDeleted?.();
       return;
     }

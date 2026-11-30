@@ -98,6 +98,7 @@ private final class WebSocketSessionDelegate: NSObject, URLSessionWebSocketDeleg
 @MainActor
 final class CanvasSyncClient {
   private static let boardDeletedCloseCode = 4004
+  nonisolated static let snapshotBinMime = "application/vnd.canvas.snapshot+lz4"
   /// 64 MiB frame ceiling matching Axum/tungstenite's default so large imported boards
   /// (>1 MB Foundation default `URLSessionWebSocketTask.maximumMessageSize`) hydrate cleanly.
   static let defaultMaxWebSocketMessageBytes = 64 * 1024 * 1024
@@ -105,6 +106,8 @@ final class CanvasSyncClient {
   let boardId: String
   private weak var bridge: CanvasEngineBridge?
   private let serverBaseURLOverride: String?
+  private let snapshotCache: BoardSnapshotCache?
+  private let enableHttpSnapshotHydration: Bool
   private let maximumMessageSize: Int
   private let initialBackoffSec: Double
   private let maxBackoffSec: Double
@@ -112,9 +115,12 @@ final class CanvasSyncClient {
   private var session: URLSession?
   private var task: URLSessionWebSocketTask?
   private var activeTaskId: ObjectIdentifier?
+  private var startupTask: Task<Void, Never>?
+  private var persistTask: Task<Void, Never>?
   private var reconnectTask: Task<Void, Never>?
   private var receiveTask: Task<Void, Never>?
   private var backoffSec: Double
+  private var lastPersistedSeq: UInt64 = 0
   private var isSocketOpen = false
   private var hasReceivedValidMessage = false
   private var isStopped = false
@@ -124,10 +130,15 @@ final class CanvasSyncClient {
   private(set) var reconnectCount: Int = 0
   private(set) var scheduledBackoffsSec: [Double] = []
   private(set) var lastDisconnectError: String?
+  private(set) var diskCacheHydrationCount: Int = 0
+  private(set) var httpSnapshotFetchCount: Int = 0
+  private(set) var httpSnapshotNotModifiedCount: Int = 0
 
   init(
     bridge: CanvasEngineBridge,
     serverBaseURL: String? = nil,
+    snapshotCache: BoardSnapshotCache? = .shared,
+    enableHttpSnapshotHydration: Bool = true,
     maximumMessageSize: Int = CanvasSyncClient.defaultMaxWebSocketMessageBytes,
     initialBackoffSec: Double = 0.5,
     maxBackoffSec: Double = 8.0,
@@ -136,6 +147,8 @@ final class CanvasSyncClient {
     self.boardId = bridge.boardId
     self.bridge = bridge
     self.serverBaseURLOverride = serverBaseURL
+    self.snapshotCache = snapshotCache
+    self.enableHttpSnapshotHydration = enableHttpSnapshotHydration
     self.maximumMessageSize = max(maximumMessageSize, 1024)
     self.initialBackoffSec = max(initialBackoffSec, 0.01)
     self.maxBackoffSec = max(maxBackoffSec, self.initialBackoffSec)
@@ -233,14 +246,28 @@ final class CanvasSyncClient {
   func start() {
     guard session != nil else { return }
     isStopped = false
-    connect()
+    if snapshotCache == nil && !enableHttpSnapshotHydration {
+      connect()
+      return
+    }
+    startupTask?.cancel()
+    startupTask = Task { [weak self] in
+      await self?.hydrateThenConnect()
+    }
   }
 
   func stop() {
+    if !didNotifyBoardDeleted {
+      persistSnapshotImmediately()
+    }
     isStopped = true
     isSocketOpen = false
     hasReceivedValidMessage = false
     activeTaskId = nil
+    startupTask?.cancel()
+    startupTask = nil
+    persistTask?.cancel()
+    persistTask = nil
     reconnectTask?.cancel()
     reconnectTask = nil
     receiveTask?.cancel()
@@ -269,17 +296,123 @@ final class CanvasSyncClient {
     return base
   }
 
+  private static func normalizeHTTPBase(_ raw: String) -> String {
+    let base = raw.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    if base.hasPrefix("wss://") {
+      return "https://" + base.dropFirst("wss://".count)
+    }
+    if base.hasPrefix("ws://") {
+      return "http://" + base.dropFirst("ws://".count)
+    }
+    return base
+  }
+
   private static func looksLikeSyncEnvelope(_ text: String) -> Bool {
     let head = text.prefix(64)
     return head.contains("\"type\":") || head.contains("\"type\" :")
   }
 
-  private func socketURL(boardId: String) -> URL? {
-    let trimmed = serverBaseURLOverride.map(Self.normalizeWSBase) ?? Self.wsBaseString()
+  private func encodedBoardPathSegment(_ id: String) -> String {
     var allowed = CharacterSet.urlPathAllowed
     allowed.remove(charactersIn: "/")
-    let encoded = boardId.addingPercentEncoding(withAllowedCharacters: allowed) ?? boardId
-    return URL(string: "\(trimmed)/ws/board/\(encoded)")
+    return id.addingPercentEncoding(withAllowedCharacters: allowed) ?? id
+  }
+
+  private func socketURL(boardId: String) -> URL? {
+    let trimmed = serverBaseURLOverride.map(Self.normalizeWSBase) ?? Self.wsBaseString()
+    return URL(string: "\(trimmed)/ws/board/\(encodedBoardPathSegment(boardId))")
+  }
+
+  private func snapshotHTTPURL(boardId: String) -> URL? {
+    let trimmed = serverBaseURLOverride.map(Self.normalizeHTTPBase) ?? Self.httpBaseString()
+    return URL(string: "\(trimmed)/api/snapshot/\(encodedBoardPathSegment(boardId))")
+  }
+
+  /// Production hydration pipeline:
+  /// 1. Instant local disk cache (`BoardSnapshotCache`) off main thread (<30ms cold open, offline-ready).
+  /// 2. Conditional HTTP `GET /api/snapshot/{id}` with `CANV1` (`postcard` + `lz4_flex`) and `ETag` `304`.
+  /// 3. WebSocket delta stream sending `Hello { last_seen_seq: N }` (0-byte snapshot on WS!).
+  private func hydrateThenConnect() async {
+    guard !isStopped, !Task.isCancelled else { return }
+
+    if let cache = snapshotCache, let cached = await cache.load(boardId: boardId) {
+      guard !isStopped, !Task.isCancelled, let bridge else { return }
+      if bridge.receiveSnapshotBin(cached) {
+        diskCacheHydrationCount += 1
+        lastPersistedSeq = bridge.lastSeenSeq()
+      }
+    }
+
+    if enableHttpSnapshotHydration, let session, let url = snapshotHTTPURL(boardId: boardId) {
+      var req = URLRequest(url: url)
+      req.cachePolicy = .reloadIgnoringLocalCacheData
+      req.timeoutInterval = 8.0
+      req.setValue(Self.snapshotBinMime, forHTTPHeaderField: "Accept")
+      if let seq = bridge?.lastSeenSeq(), seq > 0 {
+        req.setValue("\"seq-\(seq)\"", forHTTPHeaderField: "If-None-Match")
+      }
+      do {
+        let (data, resp) = try await session.data(for: req)
+        guard !isStopped, !Task.isCancelled else { return }
+        if let http = resp as? HTTPURLResponse {
+          if http.statusCode == 404 {
+            let ct = http.value(forHTTPHeaderField: "Content-Type")?.lowercased() ?? ""
+            if ct.contains("application/json") {
+              handleBoardDeletedSignal()
+              return
+            }
+            // Older server without `/api/snapshot/{id}` route; fall through to WS.
+          } else if http.statusCode == 304 {
+            httpSnapshotNotModifiedCount += 1
+          } else if http.statusCode == 200, !data.isEmpty, let bridge {
+            if data.count >= 5, data[0] == 0x43, data[1] == 0x41, data[2] == 0x4E, data[3] == 0x56 {
+              if bridge.receiveSnapshotBin(data) {
+                httpSnapshotFetchCount += 1
+                lastPersistedSeq = bridge.lastSeenSeq()
+                if let cache = snapshotCache {
+                  let id = boardId
+                  Task.detached(priority: .utility) {
+                    await cache.save(boardId: id, data: data)
+                  }
+                }
+              }
+            } else if let text = String(data: data, encoding: .utf8),
+              bridge.receiveSyncMsg(text)
+            {
+              httpSnapshotFetchCount += 1
+              schedulePersistSnapshot()
+            }
+          }
+        }
+      } catch {
+        // Offline or transient HTTP failure; fall through to WS reconnect loop.
+      }
+    }
+
+    guard !isStopped, !Task.isCancelled else { return }
+    connect()
+  }
+
+  private func schedulePersistSnapshot() {
+    guard snapshotCache != nil, !isStopped else { return }
+    persistTask?.cancel()
+    persistTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(2.0))
+      guard !Task.isCancelled, let self, !self.isStopped else { return }
+      self.persistSnapshotImmediately()
+    }
+  }
+
+  private func persistSnapshotImmediately() {
+    guard let cache = snapshotCache, let bridge else { return }
+    let seq = bridge.lastSeenSeq()
+    guard seq > 0, seq != lastPersistedSeq else { return }
+    guard let bin = bridge.exportSnapshotBin() else { return }
+    lastPersistedSeq = seq
+    let id = boardId
+    Task.detached(priority: .utility) {
+      await cache.save(boardId: id, data: bin)
+    }
   }
 
   private func connect() {
@@ -325,6 +458,7 @@ final class CanvasSyncClient {
             if bridge.receiveSyncMsg(text) {
               bridge.refreshRemotePeers()
               bridge.onNeedsRedraw?()
+              schedulePersistSnapshot()
             }
             flushOutbox()
           }
@@ -356,12 +490,22 @@ final class CanvasSyncClient {
     isSocketOpen = false
     hasReceivedValidMessage = false
     activeTaskId = nil
+    startupTask?.cancel()
+    startupTask = nil
+    persistTask?.cancel()
+    persistTask = nil
     reconnectTask?.cancel()
     reconnectTask = nil
     receiveTask?.cancel()
     receiveTask = nil
     task?.cancel(with: .normalClosure, reason: nil)
     task = nil
+    if let cache = snapshotCache {
+      let id = boardId
+      Task.detached(priority: .utility) {
+        await cache.remove(boardId: id)
+      }
+    }
     bridge?.syncDisconnected()
     bridge?.syncStatus = .offline
     bridge?.remotePeers = []

@@ -1,4 +1,4 @@
-import { handleBlobProxy } from "./blobs.ts";
+import { handleBlobProxy, handleSnapshotProxy } from "./blobs.ts";
 import {
   buildShareCookie,
   clearShareCookie,
@@ -213,20 +213,21 @@ async function handleDocument(request: Request, url: URL, env: WorkerEnv, nowSec
   return new Response(assetResp.body, { status: assetResp.status, headers });
 }
 
+function stripPrefix(path: string, prefix: string): string | null {
+  return path.startsWith(prefix) && path.length > prefix.length ? path.slice(prefix.length) : null;
+}
+
 async function dispatchAllowedPath(request: Request, url: URL, ctx: RequestContext): Promise<Response> {
   const path = url.pathname;
-  if (path.startsWith("/s/") && path.length > 3) {
-    return handleShareEntry(path.slice(3), ctx.env, ctx.nowSecs);
-  }
-  if (path === "/api/session") {
-    return handleSessionApi(request, ctx.env, ctx.nowSecs);
-  }
-  if (path.startsWith("/ws/board/") && path.length > "/ws/board/".length) {
-    return handleBoardWs(request, path.slice("/ws/board/".length), ctx);
-  }
-  if (path.startsWith("/api/blobs/") && path.length > "/api/blobs/".length) {
-    return handleBlobProxy(request, url, path.slice("/api/blobs/".length), ctx);
-  }
+  const shareToken = stripPrefix(path, "/s/");
+  if (shareToken) return handleShareEntry(shareToken, ctx.env, ctx.nowSecs);
+  if (path === "/api/session") return handleSessionApi(request, ctx.env, ctx.nowSecs);
+  const wsBoard = stripPrefix(path, "/ws/board/");
+  if (wsBoard) return handleBoardWs(request, wsBoard, ctx);
+  const blobHash = stripPrefix(path, "/api/blobs/");
+  if (blobHash) return handleBlobProxy(request, url, blobHash, ctx);
+  const snapBoard = stripPrefix(path, "/api/snapshot/");
+  if (snapBoard) return handleSnapshotProxy(request, snapBoard, ctx);
   if (path === "/" || path === "/index.html") {
     return handleDocument(request, url, ctx.env, ctx.nowSecs);
   }

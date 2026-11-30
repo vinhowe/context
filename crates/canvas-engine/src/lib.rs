@@ -566,6 +566,74 @@ impl CanvasEngine {
         }
     }
 
+    /// Decode and apply a `CANV1` (`postcard` + `lz4_flex`) binary board snapshot.
+    ///
+    /// # Errors
+    /// Returns an error string if the binary snapshot header, LZ4 block, or payload is invalid.
+    pub fn receive_snapshot_bin(&mut self, bytes: &[u8]) -> Result<bool, String> {
+        let msg = canvas_sync::decode_snapshot_bin(bytes)?;
+        Ok(self.receive_sync_msg(msg))
+    }
+
+    /// Encode the authoritative synced `server_doc` at `last_seen_seq` as a `CANV1` binary snapshot
+    /// for local persistent client caching.
+    ///
+    /// # Errors
+    /// Returns an error string if binary encoding fails.
+    pub fn export_snapshot_bin(&self) -> Result<Vec<u8>, String> {
+        let msg = self.sync.export_server_snapshot_msg();
+        canvas_sync::encode_snapshot_bin(&msg)
+    }
+
+    /// Current authoritative server sequence number hydrated on this engine.
+    #[must_use]
+    pub const fn last_seen_seq(&self) -> u64 {
+        self.sync.last_seen_seq
+    }
+
+    /// Lightweight per-frame overlay presence bitmask so shells skip JSON FFI roundtrips
+    /// when no widgets, selection chrome, or card editor are active:
+    /// - bit 0 (`1`): document contains at least one widget or an active widget interaction
+    /// - bit 1 (`2`): active selection, hover, or interactive selection/creation gesture
+    /// - bit 2 (`4`): active Focus-Swap card editor session
+    #[must_use]
+    pub fn frame_overlay_flags(&self) -> u32 {
+        let mut flags = 0_u32;
+        if matches!(self.tool, ToolState::InteractingWidget { .. })
+            || self
+                .sync
+                .view_doc
+                .nodes
+                .values()
+                .any(|n| matches!(n.kind, NodeKind::Widget { .. }))
+        {
+            flags |= 1;
+        }
+        if !self.selection.is_empty()
+            || self.hovered_node.is_some()
+            || matches!(
+                self.tool,
+                ToolState::Marquee { .. }
+                    | ToolState::Lasso { .. }
+                    | ToolState::Dragging { .. }
+                    | ToolState::Resizing { .. }
+                    | ToolState::Rotating { .. }
+                    | ToolState::CreatingText { .. }
+                    | ToolState::CreatingCard { .. }
+                    | ToolState::CreatingSection { .. }
+                    | ToolState::CreatingConnector(_)
+                    | ToolState::DraggingConnectorEnd { .. }
+                    | ToolState::EditingText { .. }
+            )
+        {
+            flags |= 2;
+        }
+        if matches!(self.tool, ToolState::EditingText { .. }) {
+            flags |= 4;
+        }
+        flags
+    }
+
     fn reconcile_originals_map(
         originals: &mut BTreeMap<NodeId, Node>,
         nodes: &BTreeMap<NodeId, Node>,

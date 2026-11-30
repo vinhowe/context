@@ -1677,6 +1677,153 @@ pub unsafe extern "C" fn canvas_apply_ink_ocr_json(
     })
 }
 
+/// Count pending un-OCR'd ink strokes without JSON allocation.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_pending_ocr_count(handle: *mut CanvasHandle) -> usize {
+    with_handle(handle, |eng| eng.pending_ocr_count())
+}
+
+/// Return at most `max_strokes` pending ink strokes as JSON for bounded background Vision OCR chunks.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_pending_ocr_strokes_limited_json(
+    handle: *mut CanvasHandle,
+    max_strokes: usize,
+) -> *mut c_char {
+    let json = with_handle(handle, |eng| {
+        serde_json::to_string(&eng.pending_ocr_strokes_limited(max_strokes))
+            .unwrap_or_else(|_| "[]".to_owned())
+    });
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
+}
+
+/// Apply a JSON array of background handwriting OCR results in ONE atomic non-undoable patch.
+///
+/// # Safety
+/// `payload_json` must be null or a valid NUL-terminated UTF-8 C string.
+#[allow(clippy::cast_possible_truncation)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_apply_ink_ocr_batch_json(
+    handle: *mut CanvasHandle,
+    payload_json: *const c_char,
+) -> usize {
+    if payload_json.is_null() {
+        return 0;
+    }
+    let raw = unsafe { CStr::from_ptr(payload_json) }
+        .to_str()
+        .unwrap_or("");
+    let Ok(items) = serde_json::from_str::<Vec<serde_json::Value>>(raw) else {
+        return 0;
+    };
+    let batch: Vec<(NodeId, InkOcrResult)> = items
+        .iter()
+        .filter_map(|val| {
+            let node_id = val
+                .get("node_id")
+                .and_then(serde_json::Value::as_str)
+                .filter(|s| !s.is_empty())?;
+            let ocr_text = val.get("ocr_text").and_then(serde_json::Value::as_str)?;
+            let confidence = val
+                .get("confidence")
+                .and_then(serde_json::Value::as_f64)
+                .map_or(1.0_f32, |c| c as f32);
+            let lang = val
+                .get("lang")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned);
+            let updated_at_ms = val
+                .get("updated_at_ms")
+                .and_then(serde_json::Value::as_i64)
+                .unwrap_or(0);
+            Some((
+                NodeId(node_id.to_owned()),
+                InkOcrResult {
+                    ocr_text: ocr_text.to_owned(),
+                    confidence,
+                    lang,
+                    updated_at_ms,
+                },
+            ))
+        })
+        .collect();
+    if batch.is_empty() {
+        return 0;
+    }
+    with_handle(handle, |eng| eng.apply_ink_ocr_batch(batch))
+}
+
+/// Decode and apply a `CANV1` (`postcard` + `lz4_flex`) binary snapshot; returns `true` if view changed.
+///
+/// # Safety
+/// `ptr` must be null or point to `len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_receive_snapshot_bin(
+    handle: *mut CanvasHandle,
+    ptr: *const u8,
+    len: usize,
+) -> bool {
+    if ptr.is_null() || len == 0 {
+        return false;
+    }
+    let bytes = unsafe { core::slice::from_raw_parts(ptr, len) };
+    with_handle(handle, |eng| {
+        eng.receive_snapshot_bin(bytes).unwrap_or(false)
+    })
+}
+
+/// Export the current synced authoritative board state as a `CANV1` binary snapshot.
+/// Free the returned buffer with `canvas_free_bytes(ptr, out_len)`.
+///
+/// # Safety
+/// `out_len` must be null or a valid writable pointer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_export_snapshot_bin(
+    handle: *mut CanvasHandle,
+    out_len: *mut usize,
+) -> *mut u8 {
+    if !out_len.is_null() {
+        unsafe { *out_len = 0 };
+    }
+    let Some(bytes) = with_handle(handle, |eng| eng.export_snapshot_bin().ok()) else {
+        return ptr::null_mut();
+    };
+    if bytes.is_empty() {
+        return ptr::null_mut();
+    }
+    let mut boxed = bytes.into_boxed_slice();
+    let len = boxed.len();
+    let ptr = boxed.as_mut_ptr();
+    core::mem::forget(boxed);
+    if !out_len.is_null() {
+        unsafe { *out_len = len };
+    }
+    ptr
+}
+
+/// Free a byte buffer returned by `canvas_export_snapshot_bin`.
+///
+/// # Safety
+/// `ptr` and `len` must have come from `canvas_export_snapshot_bin` and not be freed twice.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_free_bytes(ptr: *mut u8, len: usize) {
+    if ptr.is_null() || len == 0 {
+        return;
+    }
+    let _ = unsafe { Vec::from_raw_parts(ptr, len, len) };
+}
+
+/// Current authoritative server sequence number hydrated on this engine.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_last_seen_seq(handle: *mut CanvasHandle) -> u64 {
+    with_handle(handle, |eng| eng.last_seen_seq())
+}
+
+/// Lightweight per-frame overlay presence flags (`1 = widgets`, `2 = selection`, `4 = card editor`).
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_frame_overlay_flags(handle: *mut CanvasHandle) -> u32 {
+    with_handle(handle, |eng| eng.frame_overlay_flags())
+}
+
 fn optional_cstr(ptr: *const c_char) -> Option<String> {
     if ptr.is_null() {
         None

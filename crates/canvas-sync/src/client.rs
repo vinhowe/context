@@ -281,6 +281,19 @@ impl SyncClient {
         true
     }
 
+    /// Build a `SyncServerMsg::Snapshot` representing the authoritative `server_doc` at `last_seen_seq`
+    /// plus the current `Loro` text snapshot, suitable for local client disk/IndexedDB caching.
+    #[must_use]
+    pub fn export_server_snapshot_msg(&self) -> SyncServerMsg {
+        SyncServerMsg::Snapshot {
+            board_id: self.server_doc.id.clone(),
+            server_seq: self.last_seen_seq,
+            nodes: self.server_doc.nodes.values().cloned().collect(),
+            acked_ops: Vec::new(),
+            text_snapshot_b64: self.text.export_snapshot_b64(),
+        }
+    }
+
     fn drain_buffered_commits(&mut self) -> bool {
         let mut applied = false;
         loop {

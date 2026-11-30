@@ -77,10 +77,16 @@ fi
 rustup target list --installed | grep -qx \"\$RUST_TARGET\" || rustup target add \"\$RUST_TARGET\"
 
 echo \"[build-ipad] Building libcanvas_ffi.a for \$RUST_TARGET...\"
-CARGO_BUILD_JOBS=4 cargo build -p canvas-ffi --target \"\$RUST_TARGET\"
+if [[ \"${MODE}\" == \"device\" && \"\${IPAD_RUST_PROFILE:-release}\" == \"release\" ]]; then
+  CARGO_BUILD_JOBS=4 cargo build --release -p canvas-ffi --target \"\$RUST_TARGET\"
+  RUST_LIB_PATH=\"target/\$RUST_TARGET/release/libcanvas_ffi.a\"
+else
+  CARGO_BUILD_JOBS=4 cargo build -p canvas-ffi --target \"\$RUST_TARGET\"
+  RUST_LIB_PATH=\"target/\$RUST_TARGET/debug/libcanvas_ffi.a\"
+fi
 
 mkdir -p apps/canvas-ipad/Build/lib
-cp \"target/\$RUST_TARGET/debug/libcanvas_ffi.a\" apps/canvas-ipad/Build/lib/libcanvas_ffi.a
+cp \"\$RUST_LIB_PATH\" apps/canvas-ipad/Build/lib/libcanvas_ffi.a
 
 cd apps/canvas-ipad
 echo \"[build-ipad] Running xcodegen...\"

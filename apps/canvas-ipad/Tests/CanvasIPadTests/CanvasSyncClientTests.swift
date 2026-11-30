@@ -265,6 +265,8 @@ final class CanvasSyncClientTests: XCTestCase {
     let client = CanvasSyncClient(
       bridge: bridge,
       serverBaseURL: "ws://127.0.0.1:\(port)",
+      snapshotCache: nil,
+      enableHttpSnapshotHydration: false,
       initialBackoffSec: 0.05,
       maxBackoffSec: 0.4
     )
@@ -310,6 +312,8 @@ final class CanvasSyncClientTests: XCTestCase {
     let client = CanvasSyncClient(
       bridge: bridge,
       serverBaseURL: "ws://127.0.0.1:\(port)",
+      snapshotCache: nil,
+      enableHttpSnapshotHydration: false,
       maximumMessageSize: 4096,
       initialBackoffSec: 0.05,
       maxBackoffSec: 0.4
@@ -354,6 +358,8 @@ final class CanvasSyncClientTests: XCTestCase {
     let client = CanvasSyncClient(
       bridge: bridge,
       serverBaseURL: "ws://127.0.0.1:\(port)",
+      snapshotCache: nil,
+      enableHttpSnapshotHydration: false,
       initialBackoffSec: 0.05,
       maxBackoffSec: 0.4
     )
@@ -395,6 +401,8 @@ final class CanvasSyncClientTests: XCTestCase {
     let client = CanvasSyncClient(
       bridge: bridge,
       serverBaseURL: "ws://127.0.0.1:\(port)",
+      snapshotCache: nil,
+      enableHttpSnapshotHydration: false,
       initialBackoffSec: 0.05,
       maxBackoffSec: 0.4
     )
@@ -437,6 +445,8 @@ final class CanvasSyncClientTests: XCTestCase {
     let client = CanvasSyncClient(
       bridge: bridge,
       serverBaseURL: "ws://127.0.0.1:\(port)",
+      snapshotCache: nil,
+      enableHttpSnapshotHydration: false,
       initialBackoffSec: 0.05,
       maxBackoffSec: 0.4,
       onBoardDeleted: { id in
@@ -457,5 +467,190 @@ final class CanvasSyncClientTests: XCTestCase {
     XCTAssertEqual(bridge.syncStatus, .offline)
     XCTAssertEqual(client.reconnectCount, 0, "Deleted board must never schedule reconnects")
     XCTAssertEqual(server.connectionCount, 1)
+  }
+
+  /// Production hydration contract:
+  /// 1. First cold open fetches compact `CANV1` binary snapshot over HTTP (`>5x` smaller than JSON),
+  ///    hydrates all 600 ink strokes into Rust, and persists to `BoardSnapshotCache`.
+  /// 2. Second cold open hydrates instantaneously from `BoardSnapshotCache`, sends `If-None-Match: "seq-24"`,
+  ///    receives `304 Not Modified` (0 bytes downloaded), and keeps `lastSeenSeq == 24`.
+  func testHttpCanv1HydrationAndDiskCacheWith304NotModified() async throws {
+    let boardId = "brd_http_canv1"
+    let jsonPayload = makeInkSnapshotPayload(boardId: boardId, serverSeq: 24, strokeCount: 600, pointsPerStroke: 48)
+    let seedBridge = CanvasEngineBridge(boardId: boardId, autoStartSync: false)
+    XCTAssertTrue(seedBridge.receiveSyncMsg(String(decoding: jsonPayload, as: UTF8.self)))
+    let canv1Bytes = try XCTUnwrap(seedBridge.exportSnapshotBin())
+    XCTAssertGreaterThan(jsonPayload.count, 2 * 1024 * 1024)
+    XCTAssertLessThan(
+      canv1Bytes.count * 5,
+      jsonPayload.count,
+      "CANV1 binary snapshot must be >=5x smaller than JSON"
+    )
+
+    let httpServer = LoopbackHttpSnapshotServer(canv1Bytes: canv1Bytes, etag: "\"seq-24\"", serverSeq: 24)
+    let port = try await httpServer.start()
+    defer { httpServer.stop() }
+
+    let tmpDir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("canvas-snap-cache-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: tmpDir) }
+    let cache = BoardSnapshotCache(directoryURL: tmpDir)
+
+    // Cold open #1: fetches CANV1 over HTTP and writes to disk cache.
+    let bridge1 = CanvasEngineBridge(boardId: boardId, autoStartSync: false)
+    let client1 = CanvasSyncClient(
+      bridge: bridge1,
+      serverBaseURL: "http://127.0.0.1:\(port)",
+      snapshotCache: cache,
+      enableHttpSnapshotHydration: true,
+      initialBackoffSec: 5.0,
+      maxBackoffSec: 8.0
+    )
+    client1.start()
+    let fetched1 = await waitUntil(timeoutSec: 5.0) {
+      client1.httpSnapshotFetchCount == 1
+    }
+    XCTAssertTrue(fetched1, "First open must hydrate from HTTP CANV1 snapshot")
+    XCTAssertEqual(bridge1.lastSeenSeq(), 24)
+    let snap1 = bridge1.prepareFrameSnapshot(viewportW: 1024, viewportH: 768, dpr: 2.0, isDark: false)
+    XCTAssertEqual(snap1.nodeCount, 600)
+    client1.stop()
+
+    // Wait briefly for detached cache write to land on disk.
+    let cachedOnDisk = await waitUntil(timeoutSec: 3.0) {
+      FileManager.default.fileExists(atPath: tmpDir.path)
+    }
+    XCTAssertTrue(cachedOnDisk)
+    try? await Task.sleep(for: .milliseconds(80))
+
+    // Cold open #2: hydrates instantly from disk cache and gets HTTP 304 Not Modified!
+    let bridge2 = CanvasEngineBridge(boardId: boardId, autoStartSync: false)
+    let client2 = CanvasSyncClient(
+      bridge: bridge2,
+      serverBaseURL: "http://127.0.0.1:\(port)",
+      snapshotCache: cache,
+      enableHttpSnapshotHydration: true,
+      initialBackoffSec: 5.0,
+      maxBackoffSec: 8.0
+    )
+    defer { client2.stop() }
+    client2.start()
+
+    let hit304 = await waitUntil(timeoutSec: 5.0) {
+      client2.diskCacheHydrationCount == 1 && client2.httpSnapshotNotModifiedCount == 1
+    }
+    XCTAssertTrue(hit304, "Second open must hydrate from disk cache and receive HTTP 304")
+    XCTAssertEqual(client2.httpSnapshotFetchCount, 0)
+    XCTAssertEqual(bridge2.lastSeenSeq(), 24)
+    let snap2 = bridge2.prepareFrameSnapshot(viewportW: 1024, viewportH: 768, dpr: 2.0, isDark: false)
+    XCTAssertEqual(snap2.nodeCount, 600)
+  }
+
+  /// Freeze-prevention contract: pending OCR is strictly chunked (`limit: 32`) and applied via
+  /// ONE atomic `applyInkOcrBatch` patch instead of spamming hundreds of individual WS frames.
+  func testChunkedAtomicOcrBatchingAndNoRequeue() {
+    let boardId = "brd_ocr_chunk"
+    let payload = makeInkSnapshotPayload(boardId: boardId, serverSeq: 5, strokeCount: 50, pointsPerStroke: 6)
+    let bridge = CanvasEngineBridge(boardId: boardId, autoStartSync: false)
+    bridge.syncConnected()
+    _ = bridge.drainSyncOutbox()
+    XCTAssertTrue(bridge.receiveSyncMsg(String(decoding: payload, as: UTF8.self)))
+    _ = bridge.drainSyncOutbox()
+
+    XCTAssertEqual(bridge.pendingOcrCount(), 50)
+    let chunk = bridge.pendingOcrStrokes(limit: 32)
+    XCTAssertEqual(chunk.count, 32)
+
+    let nowMs: Int64 = 1_700_000_000_500
+    let batch = chunk.enumerated().map { idx, stroke in
+      CanvasInkOcrPayload(
+        node_id: stroke.node_id,
+        ocr_text: idx == 0 ? "GoodNotes title" : "",
+        confidence: 0.92,
+        lang: "en-US",
+        updated_at_ms: nowMs
+      )
+    }
+    let applied = bridge.applyInkOcrBatch(batch)
+    XCTAssertEqual(applied, 32)
+    XCTAssertEqual(bridge.pendingOcrCount(), 18, "Processed strokes including empty companions must never re-queue")
+
+    let outbox = bridge.drainSyncOutbox()
+    XCTAssertEqual(outbox.count, 1, "Batch OCR must emit ONE atomic PushPatch instead of 32 separate patches")
+  }
+}
+
+/// Minimal in-process TCP HTTP/1.1 server serving `GET /api/snapshot/{id}` with `CANV1` + `ETag` `304`.
+private final class LoopbackHttpSnapshotServer: @unchecked Sendable {
+  private let queue = DispatchQueue(label: "dev.vin.canvas.tests.loopback-http-snap")
+  private let canv1Bytes: Data
+  private let etag: String
+  private let serverSeq: Int
+  private var listener: NWListener?
+
+  init(canv1Bytes: Data, etag: String, serverSeq: Int) {
+    self.canv1Bytes = canv1Bytes
+    self.etag = etag
+    self.serverSeq = serverSeq
+  }
+
+  func start() async throws -> UInt16 {
+    let params = NWParameters.tcp
+    params.allowLocalEndpointReuse = true
+    let listener = try NWListener(using: params, on: .any)
+    self.listener = listener
+    listener.newConnectionHandler = { [weak self] conn in
+      self?.handle(conn)
+    }
+    return try await withCheckedThrowingContinuation { continuation in
+      let flag = LockedFlag()
+      listener.stateUpdateHandler = { state in
+        switch state {
+        case .ready:
+          guard flag.trySet() else { return }
+          if let port = listener.port?.rawValue {
+            continuation.resume(returning: port)
+          }
+        case .failed(let error):
+          guard flag.trySet() else { return }
+          continuation.resume(throwing: error)
+        default:
+          break
+        }
+      }
+      listener.start(queue: queue)
+    }
+  }
+
+  func stop() {
+    listener?.cancel()
+    listener = nil
+  }
+
+  private func handle(_ conn: NWConnection) {
+    conn.start(queue: queue)
+    conn.receive(minimumIncompleteLength: 1, maximumLength: 16384) { [weak self] data, _, _, _ in
+      guard let self, let data, let req = String(data: data, encoding: .utf8) else {
+        conn.cancel()
+        return
+      }
+      let lines = req.components(separatedBy: "\r\n")
+      let firstLine = lines.first ?? ""
+      if firstLine.contains("/api/snapshot/") {
+        let inm = lines.first { $0.lowercased().hasPrefix("if-none-match:") }
+        if let inm, inm.contains(self.etag) {
+          let resp = "HTTP/1.1 304 Not Modified\r\nETag: \(self.etag)\r\nX-Canvas-Server-Seq: \(self.serverSeq)\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+          conn.send(content: Data(resp.utf8), completion: .contentProcessed { _ in conn.cancel() })
+        } else {
+          let head = "HTTP/1.1 200 OK\r\nContent-Type: \(CanvasSyncClient.snapshotBinMime)\r\nETag: \(self.etag)\r\nX-Canvas-Server-Seq: \(self.serverSeq)\r\nContent-Length: \(self.canv1Bytes.count)\r\nConnection: close\r\n\r\n"
+          var full = Data(head.utf8)
+          full.append(self.canv1Bytes)
+          conn.send(content: full, completion: .contentProcessed { _ in conn.cancel() })
+        }
+      } else {
+        let resp = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        conn.send(content: Data(resp.utf8), completion: .contentProcessed { _ in conn.cancel() })
+      }
+    }
   }
 }

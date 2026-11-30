@@ -246,7 +246,15 @@ bool canvas_update_widget_runtime(
     const char *error_message
 );
 char *canvas_pending_ocr_strokes_json(CanvasHandle *handle);
+size_t canvas_pending_ocr_count(CanvasHandle *handle);
+char *canvas_pending_ocr_strokes_limited_json(CanvasHandle *handle, size_t max_strokes);
 bool canvas_apply_ink_ocr_json(CanvasHandle *handle, const char *payload_json);
+size_t canvas_apply_ink_ocr_batch_json(CanvasHandle *handle, const char *payload_json);
+bool canvas_receive_snapshot_bin(CanvasHandle *handle, const uint8_t *ptr, size_t len);
+uint8_t *canvas_export_snapshot_bin(CanvasHandle *handle, size_t *out_len);
+void canvas_free_bytes(uint8_t *ptr, size_t len);
+uint64_t canvas_last_seen_seq(CanvasHandle *handle);
+uint32_t canvas_frame_overlay_flags(CanvasHandle *handle);
 
 #ifdef __cplusplus
 }

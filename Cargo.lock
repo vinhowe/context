@@ -310,6 +310,8 @@ dependencies = [
  "canvas-math",
  "canvas-schema",
  "loro",
+ "lz4_flex",
+ "postcard",
  "serde",
  "serde_json",
 ]

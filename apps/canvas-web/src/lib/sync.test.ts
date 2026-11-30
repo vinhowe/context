@@ -179,4 +179,73 @@ void describe("CanvasSyncTransport close code handling", () => {
     assert.deepEqual(timers, [500, 1000, 2000, 500]);
     transport.dispose();
   });
+
+  void it("hydrates CANV1 snapshot from cache + conditional HTTP 304 before opening WebSocket", async () => {
+    const timers: number[] = [];
+    installGlobals(timers);
+    const fakeCanv1 = new Uint8Array([0x43, 0x41, 0x4e, 0x56, 1, 0, 0, 0, 0]);
+    const cacheMap = new Map<string, Uint8Array>([["brd_cached", fakeCanv1]]);
+    let seq = 0n;
+    const receivedBins: Uint8Array[] = [];
+    const bridge = {
+      canvas: {
+        setClientIdentity: noop,
+        syncConnected: noop,
+        syncDisconnected: noop,
+        syncPendingCount: () => 0,
+        queuePresence: noop,
+        lastSeenSeq: () => seq,
+        receiveSnapshotBin: (bytes: Uint8Array) => {
+          receivedBins.push(bytes);
+          seq = 24n;
+          return true;
+        },
+        exportSnapshotBin: () => fakeCanv1,
+      },
+      drainSyncOutbox: () => [],
+      receiveSyncMsg: () => false,
+    } as unknown as CanvasBridge;
+
+    const seenInm: (string | null)[] = [];
+    const fetchMock: typeof fetch = (_input, init) => {
+      const hdrs = new Headers(init?.headers);
+      seenInm.push(hdrs.get("If-None-Match"));
+      return Promise.resolve(new Response(null, { status: 304, headers: { ETag: '"seq-24"' } }));
+    };
+
+    let remoteUpdates = 0;
+    const transport = new CanvasSyncTransport(
+      bridge,
+      "brd_cached",
+      {
+        onStatusChange: noop,
+        onRemoteUpdate: () => {
+          remoteUpdates += 1;
+        },
+      },
+      {
+        snapshotCache: {
+          load: (id) => Promise.resolve(cacheMap.get(id) ?? null),
+          save: (id, b) => {
+            cacheMap.set(id, b);
+            return Promise.resolve();
+          },
+          remove: (id) => {
+            cacheMap.delete(id);
+            return Promise.resolve();
+          },
+        },
+        fetchFn: fetchMock,
+      },
+    );
+
+    transport.start();
+    await new Promise((r) => setTimeout(r, 15));
+
+    assert.equal(receivedBins.length, 1);
+    assert.equal(remoteUpdates, 1);
+    assert.deepEqual(seenInm, ['"seq-24"']);
+    assert.equal(FakeWebSocket.instances.length, 1);
+    transport.dispose();
+  });
 });

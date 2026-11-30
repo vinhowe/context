@@ -667,6 +667,49 @@ impl WasmCanvas {
         .unwrap_or_else(|_| Err(JsValue::from_str("internal sync panic contained")))
     }
 
+    /// Decode and apply a `CANV1` (`postcard` + `lz4_flex`) binary board snapshot.
+    ///
+    /// # Errors
+    /// Returns a JS string error if the binary payload is malformed.
+    #[wasm_bindgen(js_name = receiveSnapshotBin)]
+    pub fn receive_snapshot_bin(&mut self, bytes: &[u8]) -> Result<bool, JsValue> {
+        catch_unwind(AssertUnwindSafe(|| {
+            self.engine
+                .receive_snapshot_bin(bytes)
+                .map_err(|e| JsValue::from_str(&e))
+        }))
+        .unwrap_or_else(|_| {
+            Err(JsValue::from_str(
+                "internal binary snapshot panic contained",
+            ))
+        })
+    }
+
+    /// Export the authoritative synced board state as a `CANV1` binary snapshot for `IndexedDB` caching.
+    ///
+    /// # Errors
+    /// Returns a JS string error if binary encoding fails.
+    #[wasm_bindgen(js_name = exportSnapshotBin)]
+    pub fn export_snapshot_bin(&self) -> Result<Vec<u8>, JsValue> {
+        catch_unwind(AssertUnwindSafe(|| {
+            self.engine
+                .export_snapshot_bin()
+                .map_err(|e| JsValue::from_str(&e))
+        }))
+        .unwrap_or_else(|_| {
+            Err(JsValue::from_str(
+                "internal snapshot export panic contained",
+            ))
+        })
+    }
+
+    /// Authoritative server sequence number hydrated on this engine.
+    #[wasm_bindgen(js_name = lastSeenSeq)]
+    #[must_use]
+    pub fn last_seen_seq(&self) -> u64 {
+        self.engine.last_seen_seq()
+    }
+
     #[wasm_bindgen(js_name = queuePresence)]
     pub fn queue_presence(&mut self, screen_x: f64, screen_y: f64, visible: bool) {
         let pos = if visible {
