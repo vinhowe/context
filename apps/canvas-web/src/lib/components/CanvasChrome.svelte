@@ -206,7 +206,11 @@
 <CanvasToast bottomOffsetPx={bottomChromeHeight} />
 
 {#if !p.bootSession.readOnly}
-  <CanvasContextMenu menu={p.contextMenu} onRun={(id) => p.onRunAction(id, "menu")} onClose={p.onCloseContextMenu} />
+  <CanvasContextMenu
+    menu={p.contextMenu}
+    onRun={(id: string) => p.onRunAction(id, "menu")}
+    onClose={p.onCloseContextMenu}
+  />
 {/if}
 
 <CommandPalette
@@ -215,7 +219,7 @@
   boards={p.boards}
   activeBoardId={p.bootSession.boardId}
   search={p.searchPaletteActions}
-  onRun={(id) => p.onRunAction(id, "palette")}
+  onRun={(id: string) => p.onRunAction(id, "palette")}
   onSelectBoard={p.onSelectBoard}
   onClose={() => p.onTogglePalette(false)}
 />

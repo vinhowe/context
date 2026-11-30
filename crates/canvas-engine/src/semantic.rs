@@ -172,11 +172,7 @@ pub fn project_semantic_tree_with_runtime(
 /// state is mixed in so iPad `VoiceOver` frames track pan/zoom without churn on empty
 /// or raw-ink-only boards.
 #[must_use]
-pub fn semantic_tree_hash(
-    doc: &BoardDoc,
-    text: &impl TextCrdt,
-    camera: Option<Camera>,
-) -> u64 {
+pub fn semantic_tree_hash(doc: &BoardDoc, text: &impl TextCrdt, camera: Option<Camera>) -> u64 {
     let scene = EffectiveScene {
         doc,
         tool: None,

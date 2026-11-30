@@ -495,25 +495,44 @@ impl<'a> LayoutBuilder<'a> {
         }
     }
 
+    fn flush_block_if_open(&mut self, gap: f64) {
+        if self.use_parley {
+            if !self.pending_pieces.is_empty() {
+                self.flush_parley_block(gap);
+            }
+        } else if self.line.has_content {
+            self.flush_line(gap);
+        }
+    }
+
+    fn start_list_item(&mut self) {
+        self.flush_open_block_line(3.0);
+        let (marker_text, parent_indent) = match self.list_stack.last_mut() {
+            Some(level) => {
+                let text = match &mut level.kind {
+                    ListKind::Unordered => "•".to_owned(),
+                    ListKind::Ordered { next_index } => {
+                        let current = *next_index;
+                        *next_index = current.saturating_add(1);
+                        format!("{current}.")
+                    }
+                };
+                (text, level.parent_indent)
+            }
+            None => ("•".to_owned(), (self.indent - 16.0).max(0.0)),
+        };
+        self.pending_item_marker = Some(PendingItemMarker {
+            text: marker_text,
+            parent_indent,
+            indent: self.indent,
+        });
+    }
+
     fn on_start(&mut self, tag: &Tag<'_>) {
         match tag {
-            Tag::Paragraph => {
-                if self.use_parley {
-                    if !self.pending_pieces.is_empty() {
-                        self.flush_parley_block(8.0);
-                    }
-                } else if self.line.has_content {
-                    self.flush_line(8.0);
-                }
-            }
+            Tag::Paragraph => self.flush_block_if_open(8.0),
             Tag::Heading { level, .. } => {
-                if self.use_parley {
-                    if !self.pending_pieces.is_empty() {
-                        self.flush_parley_block(8.0);
-                    }
-                } else if self.line.has_content {
-                    self.flush_line(8.0);
-                }
+                self.flush_block_if_open(8.0);
                 let lvl = heading_num(*level);
                 self.heading = Some(lvl);
                 if self.first_heading.is_none() {
@@ -521,15 +540,7 @@ impl<'a> LayoutBuilder<'a> {
                 }
                 self.inline_flags.bold = true;
             }
-            Tag::BlockQuote(_) | Tag::CodeBlock(_) => {
-                if self.use_parley {
-                    if !self.pending_pieces.is_empty() {
-                        self.flush_parley_block(6.0);
-                    }
-                } else if self.line.has_content {
-                    self.flush_line(6.0);
-                }
-            }
+            Tag::BlockQuote(_) | Tag::CodeBlock(_) => self.flush_block_if_open(6.0),
             Tag::Strong => self.inline_flags.bold = true,
             Tag::Emphasis => self.inline_flags.italic = true,
             Tag::List(start_num) => {
@@ -546,28 +557,7 @@ impl<'a> LayoutBuilder<'a> {
                 self.indent += step;
                 self.cursor_x = self.pad_x + self.indent;
             }
-            Tag::Item => {
-                self.flush_open_block_line(3.0);
-                let (marker_text, parent_indent) = match self.list_stack.last_mut() {
-                    Some(level) => {
-                        let text = match &mut level.kind {
-                            ListKind::Unordered => "•".to_owned(),
-                            ListKind::Ordered { next_index } => {
-                                let current = *next_index;
-                                *next_index = current.saturating_add(1);
-                                format!("{current}.")
-                            }
-                        };
-                        (text, level.parent_indent)
-                    }
-                    None => ("•".to_owned(), (self.indent - 16.0).max(0.0)),
-                };
-                self.pending_item_marker = Some(PendingItemMarker {
-                    text: marker_text,
-                    parent_indent,
-                    indent: self.indent,
-                });
-            }
+            Tag::Item => self.start_list_item(),
             _ => {}
         }
     }
@@ -737,9 +727,7 @@ impl<'a> LayoutBuilder<'a> {
             indent: marker.as_ref().map_or(self.indent, |m| m.indent),
             inner_w: self.inner_w,
             cursor_y: self.cursor_y,
-            marker: marker
-                .as_ref()
-                .map(|m| (m.text.as_str(), m.parent_indent)),
+            marker: marker.as_ref().map(|m| (m.text.as_str(), m.parent_indent)),
         };
         let pill_start_idx = self.pills.len();
         let res = if let Some(shaper) = self.shaper.as_deref_mut() {
@@ -1069,9 +1057,6 @@ impl<'a> LayoutBuilder<'a> {
             }
             return;
         }
-        let base = baseline_from_top_for_font(kind, self.style.font, font_size);
-        let line_ascent = base + font_size * PROSE_HALF_LEAD_EM;
-        let line_descent = font_size * PROSE_LINE_HEIGHT_EM - line_ascent;
         let is_one_to_one = end_offset.saturating_sub(base_offset) == text.len();
         let mut line_offset = 0_usize;
         let trimmed_trailing_nl = text.strip_suffix('\n').unwrap_or(text);
@@ -1083,34 +1068,10 @@ impl<'a> LayoutBuilder<'a> {
             let mut cursor = 0_usize;
             for word in raw_line.split_inclusive(' ') {
                 let trimmed = word.trim_end_matches(' ');
-                let trailing_space = word.len() > trimmed.len();
                 if !trimmed.is_empty() {
-                    self.ensure_item_marker_emitted();
-                    let width = measure_text_styled(
-                        trimmed,
-                        FontSpec {
-                            kind,
-                            font: self.style.font,
-                            font_size,
-                            bold: self.inline_flags.bold,
-                            italic: self.inline_flags.italic,
-                        },
-                    );
-                    let space_w = if self.line.pending_space {
-                        self.current_space_width()
-                    } else {
-                        0.0
-                    };
-                    self.wrap_if_needed(space_w + width);
-                    let had_space = self.line.pending_space;
-                    let word_x = if had_space {
-                        self.cursor_x + self.current_space_width()
-                    } else {
-                        self.cursor_x
-                    };
                     let rel_start = line_offset.saturating_add(cursor);
                     let rel_end = rel_start.saturating_add(trimmed.len());
-                    let (b_start, b_end) = if is_one_to_one {
+                    let bytes = if is_one_to_one {
                         (
                             base_offset.saturating_add(rel_start),
                             base_offset.saturating_add(rel_end),
@@ -1123,31 +1084,67 @@ impl<'a> LayoutBuilder<'a> {
                             (rel_start, rel_end),
                         )
                     };
-                    self.push_or_coalesce_word(
-                        trimmed,
-                        (word_x, width, font_size),
-                        (b_start, b_end),
-                        (kind, base, had_space),
-                    );
-                    self.record_line_metrics(line_ascent, line_descent);
-                    self.line.has_body_content = true;
-                    self.glyph_boxes.push(SourceGlyphBox {
-                        byte_start: b_start,
-                        byte_end: b_end,
-                        rect: Rect::new(word_x, -base, width, font_size * 1.25),
-                        is_rtl: false,
-                    });
-                    self.spoken_parts.push(trimmed.to_owned());
-                    self.cursor_x = word_x + width;
-                    self.line.pending_space = false;
+                    self.emit_single_plain_word(trimmed, font_size, kind, bytes);
                 }
-                if trailing_space {
+                if word.len() > trimmed.len() {
                     self.emit_space();
                 }
                 cursor = cursor.saturating_add(word.len());
             }
             line_offset = line_offset.saturating_add(raw_line.len()).saturating_add(1);
         }
+    }
+
+    fn emit_single_plain_word(
+        &mut self,
+        trimmed: &str,
+        font_size: f64,
+        kind: RunKind,
+        (b_start, b_end): (usize, usize),
+    ) {
+        self.ensure_item_marker_emitted();
+        let base = baseline_from_top_for_font(kind, self.style.font, font_size);
+        let line_ascent = base + font_size * PROSE_HALF_LEAD_EM;
+        let line_descent = font_size * PROSE_LINE_HEIGHT_EM - line_ascent;
+        let width = measure_text_styled(
+            trimmed,
+            FontSpec {
+                kind,
+                font: self.style.font,
+                font_size,
+                bold: self.inline_flags.bold,
+                italic: self.inline_flags.italic,
+            },
+        );
+        let space_w = if self.line.pending_space {
+            self.current_space_width()
+        } else {
+            0.0
+        };
+        self.wrap_if_needed(space_w + width);
+        let had_space = self.line.pending_space;
+        let word_x = if had_space {
+            self.cursor_x + self.current_space_width()
+        } else {
+            self.cursor_x
+        };
+        self.push_or_coalesce_word(
+            trimmed,
+            (word_x, width, font_size),
+            (b_start, b_end),
+            (kind, base, had_space),
+        );
+        self.record_line_metrics(line_ascent, line_descent);
+        self.line.has_body_content = true;
+        self.glyph_boxes.push(SourceGlyphBox {
+            byte_start: b_start,
+            byte_end: b_end,
+            rect: Rect::new(word_x, -base, width, font_size * 1.25),
+            is_rtl: false,
+        });
+        self.spoken_parts.push(trimmed.to_owned());
+        self.cursor_x = word_x + width;
+        self.line.pending_space = false;
     }
 
     fn push_or_coalesce_word(

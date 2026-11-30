@@ -678,20 +678,15 @@ impl ParleyShaper {
 
         if parley_text.is_empty() {
             let mut max_right = params.pad_x + params.indent;
-            if let Some((marker_text, parent_indent)) = params.marker {
+            if let Some(marker) = params.marker {
                 let base = baseline_from_top_for_font(
                     RunKind::Prose,
                     params.style.font,
                     params.base_font_size,
                 );
                 let line_ascent = base + params.base_font_size * PROSE_HALF_LEAD_EM;
-                let right_x = self.emit_list_marker(
-                    marker_text,
-                    (params.pad_x, params.indent, parent_indent),
-                    params.cursor_y + line_ascent,
-                    (params.style.font, params.base_font_size),
-                    out,
-                );
+                let right_x =
+                    self.emit_list_marker(marker, params, params.cursor_y + line_ascent, out);
                 max_right = max_right.max(right_x);
             }
             return BlockShapeResult {
@@ -940,14 +935,14 @@ impl ParleyShaper {
 
     fn emit_list_marker(
         &mut self,
-        marker_text: &str,
-        geom: (f64, f64, f64),
+        marker: (&str, f64),
+        params: BlockShapeParams<'_>,
         baseline_y: f64,
-        font_spec: (TextFont, f64),
         out: &mut ShapedOutput<'_>,
     ) -> f64 {
-        let (pad_x, indent, parent_indent) = geom;
-        let (voice, body_size) = font_spec;
+        let (marker_text, parent_indent) = marker;
+        let (pad_x, indent) = (params.pad_x, params.indent);
+        let (voice, body_size) = (params.style.font, params.base_font_size);
         let base = baseline_from_top_for_font(RunKind::Prose, voice, body_size);
         let spec = FontSpec {
             kind: RunKind::Prose,
@@ -965,9 +960,10 @@ impl ParleyShaper {
         let marker_w = if marker_text == "•" {
             8.0
         } else {
-            shaped
-                .as_ref()
-                .map_or_else(|| crate::metrics::measure_text_styled(marker_text, spec), |(w, _)| *w)
+            shaped.as_ref().map_or_else(
+                || crate::metrics::measure_text_styled(marker_text, spec),
+                |(w, _)| *w,
+            )
         };
         let gap = 4.0;
         let x = if marker_text == "•" {
@@ -1172,15 +1168,9 @@ fn emit_parley_lines(
         let line_baseline_y = para_top + f64::from(metrics.baseline);
 
         if line_idx == 0
-            && let Some((marker_text, parent_indent)) = params.marker
+            && let Some(marker) = params.marker
         {
-            shaper.emit_list_marker(
-                marker_text,
-                (params.pad_x, params.indent, parent_indent),
-                line_baseline_y,
-                (params.style.font, params.base_font_size),
-                target.out,
-            );
+            shaper.emit_list_marker(marker, params, line_baseline_y, target.out);
             emitted_content = true;
         }
 

@@ -1,5 +1,5 @@
 import initCanvasWasm, { type WasmCanvas } from "$canvas-wasm";
-import type { ActionOutcome, ActionToast } from "#lib/canvas-toast-state";
+import type { ActionOutcome } from "#lib/canvas-toast-state";
 import type { FrameView } from "#lib/gpu/types";
 import {
   buildFrameView,
