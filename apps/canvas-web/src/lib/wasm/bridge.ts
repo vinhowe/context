@@ -49,6 +49,7 @@ export type {
   SemanticNode,
   TextAlign,
   TextFont,
+  TextSizing,
   TextSpliceInput,
   TextStyleView,
   ToolPrefsSnapshot,

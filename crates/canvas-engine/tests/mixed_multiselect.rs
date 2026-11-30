@@ -5,11 +5,14 @@
     clippy::float_cmp
 )]
 
-use canvas_engine::{ActionId, CanvasEngine, PropertyState, ToolMode};
+use canvas_engine::{
+    ActionId, CanvasEngine, PropertyState, TEXT_FONT_SIZE_MAX_PX, TEXT_FONT_SIZE_MIN_PX,
+    TEXT_SIZE_PRESETS, ToolMode,
+};
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
-    BoardId, Command, ConnectorCap, ConnectorEndpoint, InkPointDelta, InkStroke, Node, NodeId,
-    NodeKind, StylusSample, TextAlign, TextFont,
+    BoardId, CardChrome, CardStyle, Command, ConnectorCap, ConnectorEndpoint, InkPointDelta,
+    InkStroke, Node, NodeId, NodeKind, StylusSample, TextAlign, TextFont, TextSizing,
 };
 use std::collections::BTreeMap;
 
@@ -386,4 +389,199 @@ fn mixed_type_selection_groups_and_sections_target_correctly() {
     let sec_overlay = engine.selection_overlay();
     assert!(sec_overlay.active_section_style.is_some());
     assert!(sec_overlay.active_text_style.is_none());
+}
+
+fn add_loose_text(
+    engine: &mut CanvasEngine,
+    bounds: Rect,
+    sizing: TextSizing,
+    align: TextAlign,
+    text: &str,
+) -> NodeId {
+    let id = engine.create_card(bounds, text).unwrap();
+    let mut node = engine.doc().nodes.get(&id).unwrap().clone();
+    if let NodeKind::Card { style, .. } = &mut node.kind {
+        *style = CardStyle {
+            chrome: CardChrome::Loose,
+            sizing,
+            align,
+            ..CardStyle::loose(sizing)
+        };
+    }
+    engine
+        .dispatch(&Command::UpdateNodes {
+            nodes: vec![node],
+            agent_turn: None,
+        })
+        .unwrap();
+    id
+}
+
+#[test]
+fn set_selected_text_sizing_transitions_bounds_cleanly_without_jumps() {
+    let mut engine = CanvasEngine::new(BoardId("sizing-transitions".to_owned()));
+    let text = "Typography and sizing modes on the infinite canvas";
+    let id = add_loose_text(
+        &mut engine,
+        Rect::new(100.0, 100.0, 80.0, 22.0),
+        TextSizing::AutoWidth,
+        TextAlign::Left,
+        text,
+    );
+    engine.selection.clear();
+    engine.selection.insert(id.clone());
+
+    let before_view = engine.visible_rendered_cards(Vec2::new(1280.0, 800.0));
+    let before_card = before_view.iter().find(|c| c.node_id == id.0).unwrap();
+    let auto_w = before_card.screen_width;
+    let auto_h = before_card.screen_height;
+    assert!(auto_w > 200.0);
+
+    // AutoWidth -> AutoHeight freezes current rendered width & height with zero jump.
+    engine.set_selected_text_sizing(TextSizing::AutoHeight);
+    let node = engine.doc().nodes.get(&id).unwrap();
+    assert!((node.bounds.width - auto_w).abs() < 0.5);
+    assert!((node.bounds.height - auto_h).abs() < 0.5);
+
+    // AutoHeight -> Fixed freezes current rendered bounds.
+    engine.set_selected_text_sizing(TextSizing::Fixed);
+    let fixed_node = engine.doc().nodes.get(&id).unwrap();
+    assert!((fixed_node.bounds.width - auto_w).abs() < 0.5);
+    assert!((fixed_node.bounds.height - auto_h).abs() < 0.5);
+
+    // Shrink Fixed width & inflate Fixed height artificially, then switch Fixed -> AutoHeight:
+    // width stays narrow, height recomputes to wrapped multi-line height (NOT stale 400px!).
+    let mut manual = fixed_node.clone();
+    manual.bounds.width = 160.0;
+    manual.bounds.height = 400.0;
+    engine
+        .dispatch(&Command::UpdateNodes {
+            nodes: vec![manual],
+            agent_turn: None,
+        })
+        .unwrap();
+    engine.set_selected_text_sizing(TextSizing::AutoHeight);
+    let wrapped = engine.doc().nodes.get(&id).unwrap();
+    assert!((wrapped.bounds.width - 160.0).abs() < 0.5);
+    assert!(wrapped.bounds.height > auto_h * 1.5);
+    assert!(wrapped.bounds.height < 250.0);
+
+    // AutoHeight -> AutoWidth expands back to intrinsic unwrapped width and single-line height.
+    engine.set_selected_text_sizing(TextSizing::AutoWidth);
+    let unwrapped = engine.doc().nodes.get(&id).unwrap();
+    assert!((unwrapped.bounds.width - auto_w).abs() < 0.5);
+    assert!((unwrapped.bounds.height - auto_h).abs() < 0.5);
+}
+
+#[test]
+fn set_selected_text_sizing_projects_mixed_unifies_atomically_and_preserves_alignment_anchor() {
+    let mut engine = CanvasEngine::new(BoardId("sizing-mixed".to_owned()));
+    let c1 = add_loose_text(
+        &mut engine,
+        Rect::new(200.0, 100.0, 140.0, 80.0),
+        TextSizing::AutoHeight,
+        TextAlign::Center,
+        "Centered headline text",
+    );
+    let c2 = add_loose_text(
+        &mut engine,
+        Rect::new(400.0, 100.0, 140.0, 80.0),
+        TextSizing::Fixed,
+        TextAlign::Left,
+        "Fixed box text",
+    );
+
+    let c1_center_before = {
+        let b = engine.doc().nodes.get(&c1).unwrap().bounds;
+        b.x + b.width * 0.5
+    };
+
+    engine.selection.clear();
+    engine.selection.insert(c1.clone());
+    engine.selection.insert(c2.clone());
+
+    let mixed = engine.selection_overlay().active_text_style.unwrap();
+    assert_eq!(mixed.sizing, PropertyState::Mixed);
+    let json = serde_json::to_value(engine.selection_overlay()).unwrap();
+    assert!(json["active_text_style"]["sizing"].is_null());
+
+    // Unify mixed selection to AutoWidth atomically; centered c1 keeps its horizontal center.
+    engine.set_selected_text_sizing(TextSizing::AutoWidth);
+    assert_eq!(
+        engine.selection_overlay().active_text_style.unwrap().sizing,
+        PropertyState::Same(TextSizing::AutoWidth)
+    );
+    let c1_center_after = {
+        let b = engine.doc().nodes.get(&c1).unwrap().bounds;
+        b.x + b.width * 0.5
+    };
+    assert!((c1_center_after - c1_center_before).abs() < 0.5);
+
+    // Single undo restores both heterogeneous sizing modes and original bounds.
+    assert!(engine.undo());
+    assert_eq!(
+        engine.selection_overlay().active_text_style.unwrap().sizing,
+        PropertyState::Mixed
+    );
+}
+
+#[test]
+fn text_size_presets_are_ordered_and_in_bounds() {
+    let expected = [
+        ("caption", "text_size.preset_caption", 12.0),
+        ("body", "text_size.preset_body", 16.0),
+        ("subheading", "text_size.preset_subheading", 20.0),
+        ("heading", "text_size.preset_heading", 28.0),
+        ("display", "text_size.preset_display", 40.0),
+    ];
+    assert_eq!(TEXT_SIZE_PRESETS.len(), expected.len());
+    let mut prev_size = 0.0;
+    for (preset, (id, copy_id, size_px)) in TEXT_SIZE_PRESETS.iter().zip(expected) {
+        assert_eq!(preset.id, id);
+        assert_eq!(preset.copy_id, copy_id);
+        assert_eq!(preset.size_px, size_px);
+        assert!(preset.size_px > prev_size);
+        assert!((TEXT_FONT_SIZE_MIN_PX..=TEXT_FONT_SIZE_MAX_PX).contains(&preset.size_px));
+        prev_size = preset.size_px;
+    }
+}
+
+#[test]
+fn set_selected_text_size_unifies_mixed_clamps_and_undoes() {
+    let (mut engine, c1, _) = setup_heterogeneous_cards();
+    let active_size = |eng: &CanvasEngine| {
+        eng.selection_overlay()
+            .active_text_style
+            .unwrap()
+            .base_font_size
+    };
+    assert_eq!(active_size(&engine), PropertyState::Mixed);
+
+    // Non-finite input is a safe no-op.
+    engine.set_selected_text_size(f64::NAN);
+    engine.set_selected_text_size(f64::INFINITY);
+    assert_eq!(active_size(&engine), PropertyState::Mixed);
+
+    // Selecting Heading (28) unifies mixed multi-selection atomically in one command.
+    engine.set_selected_text_size(28.0);
+    assert_eq!(active_size(&engine), PropertyState::Same(28.0));
+
+    // Re-applying same size does not pollute undo history.
+    engine.set_selected_text_size(28.0);
+    assert!(engine.undo());
+    assert_eq!(active_size(&engine), PropertyState::Mixed);
+
+    // Out-of-range sizes clamp to canonical bounds.
+    engine.selection.clear();
+    engine.selection.insert(c1);
+    engine.set_selected_text_size(2.0);
+    assert_eq!(
+        active_size(&engine),
+        PropertyState::Same(TEXT_FONT_SIZE_MIN_PX)
+    );
+    engine.set_selected_text_size(500.0);
+    assert_eq!(
+        active_size(&engine),
+        PropertyState::Same(TEXT_FONT_SIZE_MAX_PX)
+    );
 }

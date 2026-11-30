@@ -75,7 +75,8 @@ pub use select::{
     SelectionOverlayView,
 };
 pub use selection_style::{
-    ConnectorStyleView, InkStyleView, PropertyState, SectionStyleView, TextStyleView,
+    ConnectorStyleView, InkStyleView, PropertyState, SectionStyleView, TEXT_FONT_SIZE_MAX_PX,
+    TEXT_FONT_SIZE_MIN_PX, TEXT_SIZE_PRESETS, TextSizePreset, TextStyleView,
 };
 pub use semantic::project_semantic_tree;
 pub use slug::{
@@ -868,6 +869,14 @@ impl CanvasEngine {
 
     pub fn set_selection_align(&mut self, align: TextAlign) {
         selection_style::set_selected_align(self, align);
+    }
+
+    pub fn set_selected_text_sizing(&mut self, sizing: canvas_schema::TextSizing) {
+        selection_style::set_selected_text_sizing(self, sizing);
+    }
+
+    pub fn set_selected_text_size(&mut self, size_px: f64) {
+        selection_style::set_selected_text_size(self, size_px);
     }
 
     pub fn adjust_selection_font_size(&mut self, delta_px: f64) {

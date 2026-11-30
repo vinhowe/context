@@ -3,6 +3,8 @@ import SwiftUI
 /// Unified floating selection bar driven by Rust's `SelectionOverlayView`.
 /// Shows typography controls for cards/loose text, color/width for ink, and universal Duplicate/Z-order/Delete for any selection.
 struct SelectionBarView: View {
+  @Environment(ReviewStore.self) private var review: ReviewStore?
+
   let hasSelection: Bool
   let selectedCount: Int
   let isEditing: Bool
@@ -19,6 +21,8 @@ struct SelectionBarView: View {
   let colors: [OklchColor]
   let onSetFont: (String) -> Void
   let onSetAlign: (String) -> Void
+  let onSetTextSizing: (String) -> Void
+  let onSetTextSize: (Double) -> Void
   let onAdjustSize: (Double) -> Void
   let onSetInkColor: (OklchColor) -> Void
   let onAdjustInkWidth: (Float) -> Void
@@ -37,6 +41,15 @@ struct SelectionBarView: View {
     ("mono", "Mono"),
     ("sketch", "Comic"),
     ("rounded", "Rounded"),
+  ]
+
+  /// Canonical text size presets matching Rust `canvas_engine::TEXT_SIZE_PRESETS`.
+  private static let textSizePresets: [(id: String, copyId: String, fallback: String, sizePx: Double)] = [
+    ("caption", "text_size.preset_caption", "Caption", 12),
+    ("body", "text_size.preset_body", "Body", 16),
+    ("subheading", "text_size.preset_subheading", "Subheading", 20),
+    ("heading", "text_size.preset_heading", "Heading", 28),
+    ("display", "text_size.preset_display", "Display", 40),
   ]
 
   private var needsScroll: Bool {
@@ -137,15 +150,7 @@ struct SelectionBarView: View {
     .accessibilityLabel("Decrease font size")
     .accessibilityIdentifier("selection-font-size-minus")
 
-    Text(mixedNumberLabel(style.base_font_size))
-      .font(.subheadline.weight(.medium).monospacedDigit())
-      .opticalCapTrim(textStyle: .subheadline, weight: .medium)
-      .foregroundStyle(.secondary)
-      .lineLimit(1)
-      .fixedSize(horizontal: true, vertical: false)
-      .frame(minWidth: 28)
-      .padding(.horizontal, 2)
-      .accessibilityIdentifier("selection-font-size-value")
+    textSizePresetMenu(size: style.base_font_size)
 
     Button {
       onAdjustSize(2.0)
@@ -162,6 +167,30 @@ struct SelectionBarView: View {
     alignButton(current: style.align, align: "left", icon: "text.alignleft")
     alignButton(current: style.align, align: "center", icon: "text.aligncenter")
     alignButton(current: style.align, align: "right", icon: "text.alignright")
+
+    Divider().frame(height: 18)
+
+    sizingButton(
+      current: style.sizing,
+      sizing: "auto_width",
+      icon: "arrow.left.and.right",
+      copyId: "text_sizing.auto_width",
+      fallback: "Auto width"
+    )
+    sizingButton(
+      current: style.sizing,
+      sizing: "auto_height",
+      icon: "arrow.up.and.down",
+      copyId: "text_sizing.auto_height",
+      fallback: "Auto height"
+    )
+    sizingButton(
+      current: style.sizing,
+      sizing: "fixed",
+      icon: "viewfinder",
+      copyId: "text_sizing.fixed",
+      fallback: "Fixed size"
+    )
   }
 
   @ViewBuilder
@@ -430,6 +459,43 @@ struct SelectionBarView: View {
     .accessibilityIdentifier(identifier)
   }
 
+  private func textSizePresetMenu(size: Double?) -> some View {
+    let menuLabel = review?.entry(id: "text_size.presets_label")?.template ?? "Text size"
+    let readout = mixedNumberLabel(size)
+    return Menu {
+      ForEach(Self.textSizePresets, id: \.id) { preset in
+        let label = review?.entry(id: preset.copyId)?.template ?? preset.fallback
+        let active = size.map { abs($0 - preset.sizePx) < 0.5 } ?? false
+        Button {
+          onSetTextSize(preset.sizePx)
+        } label: {
+          if active {
+            Label("\(label) (\(Int(preset.sizePx)))", systemImage: "checkmark")
+          } else {
+            Text("\(label) (\(Int(preset.sizePx)))")
+          }
+        }
+      }
+    } label: {
+      Text(readout)
+        .font(.subheadline.weight(.medium).monospacedDigit())
+        .opticalCapTrim(textStyle: .subheadline, weight: .medium)
+        .foregroundStyle(.primary)
+        .frame(minWidth: 32, minHeight: 36)
+        .padding(.horizontal, 4)
+        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(menuLabel)
+    .accessibilityValue(readout)
+    .accessibilityIdentifier("selection-font-size-value")
+    .canvasHoverTooltip(
+      id: "selection.text_size",
+      label: menuLabel,
+      placement: .top
+    )
+  }
+
   private func alignButton(current: String?, align: String, icon: String) -> some View {
     Button {
       onSetAlign(align)
@@ -442,6 +508,33 @@ struct SelectionBarView: View {
     .accessibilityAddTraits(current == align ? .isSelected : [])
     .accessibilityRemoveTraits(current == align ? [] : .isSelected)
     .accessibilityIdentifier("selection-align-\(align)")
+  }
+
+  private func sizingButton(
+    current: String?,
+    sizing: String,
+    icon: String,
+    copyId: String,
+    fallback: String
+  ) -> some View {
+    let label = review?.entry(id: copyId)?.template ?? fallback
+    let active = current == sizing
+    return Button {
+      onSetTextSizing(sizing)
+    } label: {
+      Image(systemName: icon)
+        .font(.body.weight(.medium))
+    }
+    .buttonStyle(ConcentricBarButtonStyle(active: active))
+    .accessibilityLabel(label)
+    .accessibilityAddTraits(active ? .isSelected : [])
+    .accessibilityRemoveTraits(active ? [] : .isSelected)
+    .accessibilityIdentifier("selection-sizing-\(sizing)")
+    .canvasHoverTooltip(
+      id: "selection.sizing.\(sizing)",
+      label: label,
+      placement: .top
+    )
   }
 
   private func connectorCapButton(

@@ -886,6 +886,24 @@ final class CanvasEngineBridge {
     onNeedsRedraw?()
   }
 
+  func setSelectedTextSizing(_ sizing: String) {
+    guard let h = handle else { return }
+    sizing.withCString { canvas_set_selected_text_sizing(h, $0) }
+    refreshSelectionOverlay()
+    refreshEditSession()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+  }
+
+  func setSelectedTextSize(_ sizePx: Double) {
+    guard let h = handle else { return }
+    canvas_set_selected_text_size(h, sizePx)
+    refreshSelectionOverlay()
+    refreshEditSession()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+  }
+
   func adjustSelectionFontSize(_ deltaPx: Double) {
     guard let h = handle else { return }
     canvas_adjust_selection_font_size(h, deltaPx)

@@ -1,5 +1,5 @@
 use crate::CanvasEngine;
-use crate::geometry::descendants_of;
+use crate::geometry::{descendants_of, effective_card_size};
 use crate::state::ToolState;
 use canvas_math::Oklch;
 use canvas_schema::{
@@ -13,6 +13,45 @@ use std::collections::BTreeSet;
 const FLOAT_EPS_F64: f64 = 1e-3;
 const FLOAT_EPS_F32: f32 = 1e-3;
 const HUE_EPS_DEG: f32 = 0.5;
+pub const TEXT_FONT_SIZE_MIN_PX: f64 = 10.0;
+pub const TEXT_FONT_SIZE_MAX_PX: f64 = 128.0;
+
+/// Canonical named typography size preset shared across Web and iPad `SelectionBar`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TextSizePreset {
+    pub id: &'static str,
+    pub copy_id: &'static str,
+    pub size_px: f64,
+}
+
+/// Canonical ordered text size presets (`Caption` through `Display`).
+pub const TEXT_SIZE_PRESETS: &[TextSizePreset] = &[
+    TextSizePreset {
+        id: "caption",
+        copy_id: "text_size.preset_caption",
+        size_px: 12.0,
+    },
+    TextSizePreset {
+        id: "body",
+        copy_id: "text_size.preset_body",
+        size_px: 16.0,
+    },
+    TextSizePreset {
+        id: "subheading",
+        copy_id: "text_size.preset_subheading",
+        size_px: 20.0,
+    },
+    TextSizePreset {
+        id: "heading",
+        copy_id: "text_size.preset_heading",
+        size_px: 28.0,
+    },
+    TextSizePreset {
+        id: "display",
+        copy_id: "text_size.preset_display",
+        size_px: 40.0,
+    },
+];
 
 /// Canonical per-property multi-selection state: `Same(value)` when every applicable
 /// selected node agrees, or `Mixed` when at least two applicable nodes disagree.
@@ -354,12 +393,112 @@ fn sanitize_oklch(color: Oklch) -> Option<Oklch> {
     ))
 }
 
+/// Switch Figma text sizing mode (`AutoWidth` | `AutoHeight` | `Fixed`) atomically across all
+/// targeted Card/Loose-Text nodes without unexpected layout jumps:
+/// - `AutoWidth -> AutoHeight / Fixed` and `AutoHeight -> Fixed` freeze current rendered bounds.
+/// - `Fixed -> AutoHeight` preserves width and recomputes height from layout.
+/// - `* -> AutoWidth` recomputes intrinsic width and height while honoring alignment anchor.
+pub fn set_selected_text_sizing(engine: &mut CanvasEngine, sizing: TextSizing) {
+    let mut updated = Vec::new();
+    for id in selected_style_target_ids(engine) {
+        let Some(existing) = engine.sync.view_doc.nodes.get(&id).cloned() else {
+            continue;
+        };
+        let NodeKind::Card {
+            text_key, style, ..
+        } = &existing.kind
+        else {
+            continue;
+        };
+        if style.sizing == sizing {
+            continue;
+        }
+        let old_style = *style;
+        let text = engine.sync.text.get_text(text_key);
+        let prev_layout = engine.layout_card(&text, existing.bounds.width, &old_style);
+        let (prev_w, prev_h) = effective_card_size(existing.bounds, old_style, &prev_layout);
+
+        let mut next = existing.clone();
+        if let NodeKind::Card {
+            style: next_style, ..
+        } = &mut next.kind
+        {
+            next_style.sizing = sizing;
+            match sizing {
+                TextSizing::Fixed => {
+                    next.bounds.width = prev_w;
+                    next.bounds.height = prev_h;
+                }
+                TextSizing::AutoHeight => {
+                    let laid = engine.layout_card(&text, prev_w, next_style);
+                    next.bounds.width = prev_w.max(laid.size_width);
+                    next.bounds.height = match next_style.chrome {
+                        CardChrome::Loose => laid.size_height,
+                        CardChrome::Card => {
+                            if old_style.sizing == TextSizing::AutoWidth {
+                                prev_h.max(laid.size_height)
+                            } else {
+                                laid.size_height.max(130.0)
+                            }
+                        }
+                    };
+                }
+                TextSizing::AutoWidth => {
+                    let laid = engine.layout_card(&text, prev_w, next_style);
+                    let next_w = laid.size_width;
+                    let dw = next_w - prev_w;
+                    if dw.abs() >= 0.25 {
+                        match next_style.align {
+                            TextAlign::Left => {}
+                            TextAlign::Center => next.bounds.x -= dw * 0.5,
+                            TextAlign::Right => next.bounds.x -= dw,
+                        }
+                    }
+                    next.bounds.width = next_w;
+                    next.bounds.height = match next_style.chrome {
+                        CardChrome::Loose => laid.size_height,
+                        CardChrome::Card => laid.size_height.max(130.0),
+                    };
+                }
+            }
+        }
+        updated.push(next);
+    }
+    if !updated.is_empty() {
+        let _ = engine.dispatch(&Command::UpdateNodes {
+            nodes: updated,
+            agent_turn: None,
+        });
+    }
+}
+
+/// Set an explicit base font size (`10..=128` px) atomically across all targeted Card/Loose-Text nodes.
+pub fn set_selected_text_size(engine: &mut CanvasEngine, size_px: f64) {
+    if !size_px.is_finite() {
+        return;
+    }
+    let clamped = size_px.clamp(TEXT_FONT_SIZE_MIN_PX, TEXT_FONT_SIZE_MAX_PX);
+    let already_same = selected_style_target_ids(engine)
+        .into_iter()
+        .filter_map(|id| engine.sync.view_doc.nodes.get(&id))
+        .filter_map(|node| match &node.kind {
+            NodeKind::Card { style, .. } => Some(style.base_font_size),
+            _ => None,
+        })
+        .all(|cur| approx_eq_f64(cur, clamped));
+    if already_same {
+        return;
+    }
+    mutate_selected_card_style(engine, |style| style.base_font_size = clamped);
+}
+
 pub fn adjust_selected_font_size(engine: &mut CanvasEngine, delta_px: f64) {
     if !delta_px.is_finite() {
         return;
     }
     mutate_selected_card_style(engine, |style| {
-        style.base_font_size = (style.base_font_size + delta_px).clamp(10.0, 128.0);
+        style.base_font_size =
+            (style.base_font_size + delta_px).clamp(TEXT_FONT_SIZE_MIN_PX, TEXT_FONT_SIZE_MAX_PX);
     });
 }
 

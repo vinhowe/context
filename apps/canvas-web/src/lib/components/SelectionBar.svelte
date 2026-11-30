@@ -9,9 +9,6 @@
     LockOpen,
     Minus,
     Plus,
-    TextAlignCenter,
-    TextAlignEnd,
-    TextAlignStart,
     Trash,
     Ungroup,
   } from "@lucide/svelte";
@@ -19,15 +16,13 @@
   import { type OklchColor, oklchToCss } from "#lib/color";
   import SelectionAlignControls from "#lib/components/SelectionAlignControls.svelte";
   import SelectionStyleSwatches from "#lib/components/SelectionStyleSwatches.svelte";
+  import SelectionTextControls from "#lib/components/SelectionTextControls.svelte";
   import Button from "#lib/components/ui/button/Button.svelte";
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import Separator from "#lib/components/ui/separator/Separator.svelte";
-  import { fontClassForVoice } from "#lib/live-preview-theme";
-  import { capCenteredBaselinePx, FONT_VOICE_OPTIONS, formatMixedNumber, sameOklchSwatch } from "#lib/selection-style";
+  import { formatMixedNumber, sameOklchSwatch } from "#lib/selection-style";
   import type { ConnectorStyleView, InkStyleView, SectionStyleView, TextStyleView } from "#lib/wasm/bridge";
   import type { ContextAction } from "#lib/wasm/types";
-
-  const VOICE_PILL_BASELINE_PX = capCenteredBaselinePx(28, 12);
 
   interface Props {
     hasSelection: boolean;
@@ -72,66 +67,14 @@
 >
   <FloatingBar class="max-w-full flex-wrap justify-center">
     {#if p.textStyle}
-      {#each FONT_VOICE_OPTIONS as f (f.id)}
-        <Button
-          data-font-choice={f.id}
-          variant={p.textStyle.font === f.id ? "default" : "ghost"}
-          aria-pressed={p.textStyle.font === f.id}
-          class="px-2 text-xs font-sans"
-          onclick={() => p.styleActions.setFont(f.id)}
-        >
-          <span class="inline-flex h-7 items-baseline">
-            <span aria-hidden="true" class="w-0 shrink-0" style:height="{VOICE_PILL_BASELINE_PX}px"></span>
-            <span class="leading-none {fontClassForVoice(f.id)}">{f.label}</span>
-          </span>
-        </Button>
-      {/each}
-
-      <Separator class="hidden md:block" />
-
-      <Button title="Smaller text" class="px-1.5" onclick={() => p.styleActions.adjustSize(-2)}>
-        <Minus class="size-3.5" />
-      </Button>
-      <span
-        data-font-size-value
-        data-mixed={p.textStyle.base_font_size === null ? "" : undefined}
-        class="ui-trim inline-flex h-7 min-w-8 items-center justify-center px-1 text-xs tabular-nums text-muted-foreground"
-      >
-        <span>{formatMixedNumber(p.textStyle.base_font_size)}</span>
-      </span>
-      <Button title="Larger text" class="px-1.5" onclick={() => p.styleActions.adjustSize(2)}>
-        <Plus class="size-3.5" />
-      </Button>
-
-      <Separator class="hidden md:block" />
-
-      <Button
-        variant={p.textStyle.align === "left" ? "default" : "ghost"}
-        aria-pressed={p.textStyle.align === "left"}
-        title="Align left"
-        class="px-1.5"
-        onclick={() => p.styleActions.setAlign("left")}
-      >
-        <TextAlignStart class="size-3.5" />
-      </Button>
-      <Button
-        variant={p.textStyle.align === "center" ? "default" : "ghost"}
-        aria-pressed={p.textStyle.align === "center"}
-        title="Align center"
-        class="px-1.5"
-        onclick={() => p.styleActions.setAlign("center")}
-      >
-        <TextAlignCenter class="size-3.5" />
-      </Button>
-      <Button
-        variant={p.textStyle.align === "right" ? "default" : "ghost"}
-        aria-pressed={p.textStyle.align === "right"}
-        title="Align right"
-        class="px-1.5"
-        onclick={() => p.styleActions.setAlign("right")}
-      >
-        <TextAlignEnd class="size-3.5" />
-      </Button>
+      <SelectionTextControls
+        textStyle={p.textStyle}
+        onSetFont={p.styleActions.setFont}
+        onSetAlign={p.styleActions.setAlign}
+        onSetTextSizing={p.styleActions.setTextSizing}
+        onSetTextSize={p.styleActions.setTextSize}
+        onAdjustSize={p.styleActions.adjustSize}
+      />
     {/if}
 
     {#if p.inkStyle}

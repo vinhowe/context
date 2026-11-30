@@ -137,6 +137,8 @@ void canvas_select_pointer_up(CanvasHandle *handle, double screen_x, double scre
 char *canvas_selection_overlay_json(CanvasHandle *handle);
 void canvas_set_selection_font(CanvasHandle *handle, const char *font);
 void canvas_set_selection_align(CanvasHandle *handle, const char *align);
+void canvas_set_selected_text_sizing(CanvasHandle *handle, const char *sizing);
+void canvas_set_selected_text_size(CanvasHandle *handle, double size_px);
 void canvas_adjust_selection_font_size(CanvasHandle *handle, double delta_px);
 void canvas_set_selection_ink_color(CanvasHandle *handle, float l, float c, float h);
 void canvas_adjust_selection_ink_width(CanvasHandle *handle, float delta);
