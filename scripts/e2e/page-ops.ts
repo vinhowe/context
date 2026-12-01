@@ -207,8 +207,8 @@ export async function readSelectionInfo(cdp: CdpSession): Promise<{ count: numbe
 
 export async function openPalette(cdp: CdpSession, query?: string): Promise<void> {
   await pressKey(cdp, "k", "KeyK", CDP_MOD.CTRL);
-  await waitForSelector(cdp, '[role="dialog"][aria-label="Command Palette"] input');
-  await cdp.evalJson(`document.querySelector('[role="dialog"][aria-label="Command Palette"] input')?.focus()`);
+  await waitForSelector(cdp, 'dialog[aria-label="Command Palette"] input');
+  await cdp.evalJson(`document.querySelector('dialog[aria-label="Command Palette"] input')?.focus()`);
   await delay(50);
   if (query) {
     await insertText(cdp, query);

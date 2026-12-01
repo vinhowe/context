@@ -64,7 +64,7 @@ export const TIER4_SCENARIOS_A: Slice5TestCase[] = [
           x: 560,
           y: 420,
         });
-        await waitForSelector(cdp, '[role="dialog"]');
+        await waitForSelector(cdp, "dialog[open]");
         await pressKey(cdp, "Enter", "Enter");
         const ins = await waitForInspect(
           cdp,

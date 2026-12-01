@@ -143,7 +143,7 @@ export const TIER1_3C_ALIGN: TestCase[] = [
         await clickAt(cdp, 40, 140);
         for (const [idx, b] of boxes.entries()) await selectBoxCenter(cdp, b, idx === 0 ? 0 : CDP_MOD.SHIFT);
         await pressKey(cdp, "k", "KeyK", CDP_MOD.CTRL);
-        await waitForSelector(cdp, '[role="dialog"][aria-label="Command Palette"] input');
+        await waitForSelector(cdp, 'dialog[aria-label="Command Palette"] input');
         await cdp.send("Input.insertText", { text: "Align Left" });
         await delay(100);
         await pressKey(cdp, "Enter", "Enter");

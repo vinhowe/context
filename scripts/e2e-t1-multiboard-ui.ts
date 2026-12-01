@@ -25,7 +25,7 @@ export const TIER1_MULTIBOARD_UI: TestCase[] = [
           })()`,
         );
         assertOk(clicked, "Board Switcher trigger button not found");
-        await waitForSelector(cdp, '[data-board-switcher], [role="dialog"][aria-label*="Board"]');
+        await waitForSelector(cdp, '[data-board-switcher], dialog[aria-label*="Board"]');
         const text = await cdp.evalJson<string>(`document.body.innerText`);
         assertOk(text.toLowerCase().includes("home"), "Board Switcher did not list 'home' board");
         assertNoBrowserErrors(cdp);

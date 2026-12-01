@@ -176,8 +176,7 @@ export const TIER3_PAIRWISE_C: TestCase[] = [
         }, "Cmd+K FTS5 surfaced FolderMoveSearchKey");
         await pressKey(cdp, "Escape", "Escape");
         await waitForCondition(
-          async () =>
-            await cdp.evalJson<boolean>(`!document.querySelector('[role="dialog"][aria-label="Command Palette"]')`),
+          async () => await cdp.evalJson<boolean>(`!document.querySelector('dialog[aria-label="Command Palette"]')`),
           "Escape closes Command Palette",
         );
         assertNoBrowserErrors(cdp);

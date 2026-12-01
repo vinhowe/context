@@ -107,15 +107,15 @@ export const TIER1_F13: Slice5TestCase[] = [
           x: 400,
           y: 260,
         });
-        await waitForSelector(cdp, '[role="dialog"]');
-        const dialogText = await cdp.evalJson<string>(`document.querySelector('[role="dialog"]')?.textContent ?? ""`);
+        await waitForSelector(cdp, "dialog[open]");
+        const dialogText = await cdp.evalJson<string>(`document.querySelector('dialog[open]')?.textContent ?? ""`);
         assertOk(
           /page|range|12/i.test(dialogText),
           `PDF dialog missing page range prompt: ${dialogText.slice(0, 120)}`,
         );
         const hasInput = await cdp.evalJson<boolean>(
           `(() => {
-            const el = document.querySelector('[role="dialog"] input');
+            const el = document.querySelector('dialog[open] input');
             if (!(el instanceof HTMLInputElement)) return false;
             el.focus();
             el.select();

@@ -85,7 +85,7 @@ export const TIER2_F13: Slice5TestCase[] = [
           x: 360,
           y: 280,
         });
-        await waitForSelector(cdp, '[role="dialog"]');
+        await waitForSelector(cdp, "dialog[open]");
         await pressKey(cdp, "Escape", "Escape");
         await delay(200);
         assertEqual((await inspectViewport(cdp)).media.length, 0, "Canceled PDF still imported pages");

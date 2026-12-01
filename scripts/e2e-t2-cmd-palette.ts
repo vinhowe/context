@@ -23,7 +23,7 @@ export const TIER2_CMD_PALETTE: TestCase[] = [
       try {
         await openPalette(cdp, "zzznonexistentquery999");
         const count = await cdp.evalJson<number>(
-          `document.querySelectorAll('[role="dialog"][aria-label="Command Palette"] [data-palette-item]').length`,
+          `document.querySelectorAll('dialog[aria-label="Command Palette"] [data-palette-item]').length`,
         );
         assertEqual(count, 0, "Expected 0 matching palette options");
         await pressKey(cdp, "Escape", "Escape");
@@ -50,7 +50,7 @@ export const TIER2_CMD_PALETTE: TestCase[] = [
         await pressKey(cdp, "Enter", "Enter");
         await delay(80);
         const stillOpen = await cdp.evalJson<boolean>(
-          `Boolean(document.querySelector('[role="dialog"][aria-label="Command Palette"]'))`,
+          `Boolean(document.querySelector('dialog[aria-label="Command Palette"]'))`,
         );
         assertOk(stillOpen, "Pressing Enter on disabled action should not close palette");
         await pressKey(cdp, "Escape", "Escape");
@@ -81,7 +81,7 @@ export const TIER2_CMD_PALETTE: TestCase[] = [
       try {
         await openPalette(cdp, "Card Tool");
         const enabledNewCard = await cdp.evalJson<number>(
-          `[...document.querySelectorAll('[role="dialog"][aria-label="Command Palette"] [data-palette-item]')].filter((e) => (e.textContent ?? "").includes("Card Tool") && e.getAttribute("aria-disabled") !== "true").length`,
+          `[...document.querySelectorAll('dialog[aria-label="Command Palette"] [data-palette-item]')].filter((e) => (e.textContent ?? "").includes("Card Tool") && e.getAttribute("aria-disabled") !== "true").length`,
         );
         assertEqual(enabledNewCard, 0, "Read-only guest must not have enabled Card Tool action");
         await pressKey(cdp, "a", "KeyA", 2);
@@ -89,7 +89,7 @@ export const TIER2_CMD_PALETTE: TestCase[] = [
         await insertText(cdp, "PrivateVaultSecretToken");
         await delay(180);
         const ftsOptions = await cdp.evalJson<string>(
-          `[...document.querySelectorAll('[role="dialog"][aria-label="Command Palette"] [data-palette-item]')].map((e) => e.textContent ?? "").join(" | ")`,
+          `[...document.querySelectorAll('dialog[aria-label="Command Palette"] [data-palette-item]')].map((e) => e.textContent ?? "").join(" | ")`,
         );
         assertOk(
           !ftsOptions.includes("PrivateVaultSecretToken") && !ftsOptions.includes("PrivateVaultBoard"),
@@ -116,7 +116,7 @@ export const TIER2_CMD_PALETTE: TestCase[] = [
         await waitForSelector(cdp, "[data-card-editor] .cm-content");
         await openPalette(cdp);
         const opened = await cdp.evalJson<boolean>(
-          `Boolean(document.querySelector('[role="dialog"][aria-label="Command Palette"]'))`,
+          `Boolean(document.querySelector('dialog[aria-label="Command Palette"]'))`,
         );
         assertOk(opened, "Ctrl+K failed to open Command Palette while editing card");
         await pressKey(cdp, "Escape", "Escape");
@@ -151,7 +151,7 @@ export const TIER2_CMD_PALETTE: TestCase[] = [
           async () =>
             (
               await cdp.evalJson<string>(
-                `document.querySelector('[role="dialog"][aria-label="Command Palette"] [role="menu"]')?.textContent ?? ""`,
+                `document.querySelector('dialog[aria-label="Command Palette"] [role="menu"]')?.textContent ?? ""`,
               )
             ).includes("AlphaBeaconToken"),
           "Initial AlphaBeaconToken FTS5 result appeared",
@@ -161,14 +161,14 @@ export const TIER2_CMD_PALETTE: TestCase[] = [
           async () =>
             !(
               await cdp.evalJson<string>(
-                `document.querySelector('[role="dialog"][aria-label="Command Palette"] [role="menu"]')?.textContent ?? ""`,
+                `document.querySelector('dialog[aria-label="Command Palette"] [role="menu"]')?.textContent ?? ""`,
               )
             ).includes("AlphaBeaconToken"),
           "Refined query cleared AlphaBeaconToken result",
         );
         await delay(150);
         const text = await cdp.evalJson<string>(
-          `document.querySelector('[role="dialog"][aria-label="Command Palette"] [role="menu"]')?.textContent ?? ""`,
+          `document.querySelector('dialog[aria-label="Command Palette"] [role="menu"]')?.textContent ?? ""`,
         );
         assertOk(!text.includes("AlphaBeaconToken"), "Stale search response overwrote newer query");
         await pressKey(cdp, "Escape", "Escape");
