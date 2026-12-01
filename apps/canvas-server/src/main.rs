@@ -196,10 +196,15 @@ async fn put_user_prefs(
     (StatusCode::OK, Json(prefs))
 }
 
+async fn owner_session() -> Json<serde_json::Value> {
+    Json(serde_json::json!({ "guest": false }))
+}
+
 /// Owner-only router (Tailscale loopback): full workspace, board, folder, search, prefs, share, and MCP APIs.
 pub fn build_router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/health", get(health))
+        .route("/api/session", get(owner_session))
         .route(
             "/api/boards",
             get(api::list_boards_handler).post(api::create_board_handler),
@@ -640,6 +645,7 @@ mod tests {
             "/api/search/",
             "/api/search?q=test",
             "/api/prefs",
+            "/api/session",
             "/api/share",
             "/api/blobs",
             "/api/blobs/",
