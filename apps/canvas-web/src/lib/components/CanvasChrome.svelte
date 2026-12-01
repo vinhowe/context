@@ -1,9 +1,8 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
+  import { Button, FloatingBar } from "@context/ui";
   import { X } from "@lucide/svelte";
-  import type { BoardSummary, FolderSummary } from "#lib/boards-api";
-  import type { CanvasHudState, PrefsActions, SelectionStyleActions } from "#lib/canvas-actions";
-  import type { InvocationSource } from "#lib/canvas-toast-state";
+  import type { CanvasSessionController } from "#lib/canvas-session.svelte";
   import AgentTurnBanner from "#lib/components/AgentTurnBanner.svelte";
   import BoardSwitcher from "#lib/components/BoardSwitcher.svelte";
   import CanvasContextMenu from "#lib/components/CanvasContextMenu.svelte";
@@ -16,10 +15,6 @@
   import ShareDialog from "#lib/components/ShareDialog.svelte";
   import ToolConfigBar from "#lib/components/ToolConfigBar.svelte";
   import VimModeBadge from "#lib/components/VimModeBadge.svelte";
-  import { Button, FloatingBar } from "@context/ui";
-  import type { ResolvedBootSession } from "#lib/guest";
-  import type { ToolMode } from "#lib/input";
-  import type { VimSubMode } from "#lib/live-preview";
   import {
     cancelPdfRange,
     confirmPdfRange,
@@ -27,71 +22,31 @@
     type MediaImportUiState,
     subscribeMediaImportUi,
   } from "#lib/media/media-import-ui";
-  import type {
-    ActionDescriptor,
-    CanvasContextMenuState,
-    CardStyle,
-    PeerCursor,
-    SelectionOverlayView,
-    SemanticNode,
-    ToolPrefsSnapshot,
-  } from "#lib/wasm/bridge";
 
-  interface Props {
-    bootSession: ResolvedBootSession;
-    gpuError?: string | null;
-    toolMode: ToolMode;
-    toolPrefs: ToolPrefsSnapshot;
-    selectionOverlay: SelectionOverlayView;
-    remotePeers: PeerCursor[];
-    isEditing: boolean;
-    editingTextStyle: CardStyle | null;
-    vimSubMode?: VimSubMode | null | undefined;
-    contextMenu: CanvasContextMenuState | null;
-    isApple: boolean;
-    hud: CanvasHudState;
-    shareOpen: boolean;
-    paletteOpen: boolean;
-    switcherOpen: boolean;
-    currentBoardTitle: string;
-    boards: BoardSummary[];
-    folders: FolderSummary[];
-    boardDeletedNotice: string | null;
-    semanticNodes: SemanticNode[];
-    searchPaletteActions: (query: string) => ActionDescriptor[];
-    onTogglePalette: (open: boolean) => void;
-    onToggleSwitcher: (open: boolean) => void;
-    onSelectBoard: (boardId: string) => void;
-    onDeletedActiveBoard: (boardId: string) => void;
-    onRefreshMetadata: () => Promise<void>;
-    onDismissDeletedNotice: () => void;
-    onCloseContextMenu: () => void;
-    onToggleShare: (open: boolean) => void;
-    onRunAction: (actionId: string, source?: InvocationSource) => void;
-    prefsActions: PrefsActions;
-    styleActions: SelectionStyleActions;
-  }
-
-  const p: Props = $props();
+  const { session }: { session: CanvasSessionController } = $props();
 
   let mediaUi = $state<MediaImportUiState>({ noticeCopyId: null, pdfPrompt: null });
   let bottomChromeHeight = $state(0);
 
   $effect(() => subscribeMediaImportUi((next) => (mediaUi = next)));
   $effect(() => {
-    if (p.bootSession.readOnly && mediaUi.pdfPrompt !== null) {
+    if (session.bootSession.readOnly && mediaUi.pdfPrompt !== null) {
       cancelPdfRange();
     }
   });
 
+  const selectionOverlay = $derived(session.view.selectionOverlay);
+  const editingTextStyle = $derived(session.view.editSession?.style ?? null);
+
   const showToolConfig = $derived(
-    !p.bootSession.readOnly && !p.isEditing && (p.toolMode === "ink" || p.toolMode === "eraser"),
+    !session.bootSession.readOnly &&
+      !session.isEditingAny &&
+      (session.toolMode === "ink" || session.toolMode === "eraser"),
   );
 
   const showSelectionBar = $derived(
-    !p.bootSession.readOnly &&
-      (p.selectionOverlay.selected_ids.length > 0 ||
-        (p.editingTextStyle ?? p.selectionOverlay.active_text_style) !== null),
+    !session.bootSession.readOnly &&
+      (selectionOverlay.selected_ids.length > 0 || (editingTextStyle ?? selectionOverlay.active_text_style) !== null),
   );
 </script>
 
@@ -99,36 +54,36 @@
   class="pointer-events-none absolute inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-20 flex flex-col gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] md:top-[max(1rem,env(safe-area-inset-top))] md:pl-[max(1rem,env(safe-area-inset-left))] md:pr-[max(1rem,env(safe-area-inset-right))] [@media(max-height:520px)]:top-[max(0.5rem,env(safe-area-inset-top))] [@media(max-height:520px)]:gap-1"
 >
   <CanvasToolbar
-    isApple={p.isApple}
-    zoomPercent={p.hud.zoomPercent}
-    canUndo={p.hud.canUndo}
-    canRedo={p.hud.canRedo}
-    syncStatus={p.hud.syncStatus}
-    syncPending={p.hud.syncPending}
-    remotePeers={p.remotePeers}
-    isGuest={p.bootSession.isGuest}
-    readOnly={p.bootSession.readOnly}
-    currentBoardTitle={p.currentBoardTitle}
-    onOpenBoardSwitcher={() => p.onToggleSwitcher(true)}
-    onOpenPalette={() => p.onTogglePalette(true)}
-    onOpenShare={() => p.onToggleShare(true)}
-    onRunAction={p.onRunAction}
+    isApple={session.isApple}
+    zoomPercent={session.hud.zoomPercent}
+    canUndo={session.hud.canUndo}
+    canRedo={session.hud.canRedo}
+    syncStatus={session.hud.syncStatus}
+    syncPending={session.hud.syncPending}
+    remotePeers={session.view.remotePeers}
+    isGuest={session.bootSession.isGuest}
+    readOnly={session.bootSession.readOnly}
+    currentBoardTitle={session.meta.title}
+    onOpenBoardSwitcher={session.openSwitcher}
+    onOpenPalette={session.openPalette}
+    onOpenShare={session.openShare}
+    onRunAction={session.runAction}
   />
-  {#if p.boardDeletedNotice}
+  {#if session.meta.deletedNotice}
     <div class="pointer-events-auto flex max-w-full justify-center">
       <div
         role="status"
         class="inline-flex max-w-full min-w-0 items-center gap-2 rounded-panel border border-border bg-surface/95 px-3 py-1.5 text-xs text-foreground shadow-sm backdrop-blur"
       >
         <span class="min-w-0 truncate">
-          <Copy id="boards.deleted_notice" params={{ title: p.boardDeletedNotice }} />
+          <Copy id="boards.deleted_notice" params={{ title: session.meta.deletedNotice }} />
         </span>
         <Button
           size="icon"
           variant="ghost"
           class="size-5 shrink-0"
           aria-label="Dismiss notice"
-          onclick={p.onDismissDeletedNotice}
+          onclick={session.dismissDeletedNotice}
         >
           <X class="size-3" />
         </Button>
@@ -157,97 +112,93 @@
 >
   {#if showToolConfig}
     <ToolConfigBar
-      toolMode={p.toolMode}
-      prefs={p.toolPrefs}
-      onSelectPenPreset={p.prefsActions.selectPenPreset}
-      onSetPenPresetWidth={p.prefsActions.setPenPresetWidth}
-      onSelectEraserPreset={p.prefsActions.selectEraserPreset}
-      onSetEraserPresetRadius={p.prefsActions.setEraserPresetRadius}
-      onSetEraserMode={p.prefsActions.setEraserMode}
-      onSelectColor={p.prefsActions.selectColor}
-      onAddColorOklch={p.prefsActions.addColorOklch}
+      toolMode={session.toolMode}
+      prefs={session.toolPrefs}
+      onSelectPenPreset={session.prefsActions.selectPenPreset}
+      onSetPenPresetWidth={session.prefsActions.setPenPresetWidth}
+      onSelectEraserPreset={session.prefsActions.selectEraserPreset}
+      onSetEraserPresetRadius={session.prefsActions.setEraserPresetRadius}
+      onSetEraserMode={session.prefsActions.setEraserMode}
+      onSelectColor={session.prefsActions.selectColor}
+      onAddColorOklch={session.prefsActions.addColorOklch}
     />
   {/if}
 
-  {#if p.vimSubMode}
-    <VimModeBadge mode={p.vimSubMode} />
+  {#if session.activeVimSubMode}
+    <VimModeBadge mode={session.activeVimSubMode} />
   {/if}
 
   {#if showSelectionBar}
     <SelectionBar
-      isApple={p.isApple}
-      hasSelection={p.selectionOverlay.selected_ids.length > 0}
-      selectedCount={p.selectionOverlay.selected_ids.length}
-      isEditing={p.isEditing}
-      canGroup={p.selectionOverlay.can_group}
-      canUngroup={p.selectionOverlay.can_ungroup}
-      activeMediaLock={p.selectionOverlay.active_media_lock}
-      activeAspectLock={p.selectionOverlay.active_aspect_lock}
-      contextActions={p.selectionOverlay.context_actions}
-      textStyle={p.editingTextStyle ?? p.selectionOverlay.active_text_style}
-      inkStyle={p.isEditing ? null : p.selectionOverlay.active_ink_style}
-      sectionStyle={p.isEditing ? null : p.selectionOverlay.active_section_style}
-      connectorStyle={p.isEditing ? null : p.selectionOverlay.active_connector_style}
-      colorPresets={p.toolPrefs.color_presets}
-      styleActions={p.styleActions}
-      onEditConnectorLabel={() => p.onRunAction("connector.edit_label")}
-      onRunAction={p.onRunAction}
+      isApple={session.isApple}
+      hasSelection={selectionOverlay.selected_ids.length > 0}
+      selectedCount={selectionOverlay.selected_ids.length}
+      isEditing={session.isEditingAny}
+      canGroup={selectionOverlay.can_group}
+      canUngroup={selectionOverlay.can_ungroup}
+      activeMediaLock={selectionOverlay.active_media_lock}
+      activeAspectLock={selectionOverlay.active_aspect_lock}
+      contextActions={selectionOverlay.context_actions}
+      textStyle={editingTextStyle ?? selectionOverlay.active_text_style}
+      inkStyle={session.isEditingAny ? null : selectionOverlay.active_ink_style}
+      sectionStyle={session.isEditingAny ? null : selectionOverlay.active_section_style}
+      connectorStyle={session.isEditingAny ? null : selectionOverlay.active_connector_style}
+      colorPresets={session.toolPrefs.color_presets}
+      styleActions={session.styleActions}
+      onEditConnectorLabel={session.editConnectorLabelAction}
+      onRunAction={session.runAction}
     />
   {/if}
 
-  {#if !p.bootSession.readOnly}
+  {#if !session.bootSession.readOnly}
     <FloatingBar
       data-tool-dock
       class="no-scrollbar max-w-full gap-0.5 overflow-x-auto touch-pan-x sm:overflow-visible md:gap-1"
     >
-      <CanvasToolButtons toolMode={p.toolMode} onRunAction={p.onRunAction} />
+      <CanvasToolButtons toolMode={session.toolMode} onRunAction={session.runAction} />
     </FloatingBar>
   {/if}
 </div>
 
 <CanvasToast bottomOffsetPx={bottomChromeHeight} />
-{#if !p.bootSession.readOnly && !p.bootSession.isGuest}
+{#if !session.bootSession.readOnly && !session.bootSession.isGuest}
   <AgentTurnBanner bottomOffsetPx={bottomChromeHeight} />
 {/if}
 
-{#if !p.bootSession.readOnly}
-  <CanvasContextMenu
-    menu={p.contextMenu}
-    onRun={(id: string) => p.onRunAction(id, "menu")}
-    onClose={p.onCloseContextMenu}
-  />
+{#if !session.bootSession.readOnly}
+  <CanvasContextMenu menu={session.contextMenu} onRun={session.runMenuAction} onClose={session.closeContextMenu} />
 {/if}
 
 <CommandPalette
-  open={p.paletteOpen}
-  isGuest={p.bootSession.isGuest}
-  boards={p.boards}
-  activeBoardId={p.bootSession.boardId}
-  search={p.searchPaletteActions}
-  onRun={(id: string) => p.onRunAction(id, "palette")}
-  onSelectBoard={p.onSelectBoard}
-  onClose={() => p.onTogglePalette(false)}
+  open={session.paletteOpen}
+  isGuest={session.bootSession.isGuest}
+  boards={session.meta.boards}
+  activeBoardId={session.bootSession.boardId}
+  search={session.searchPaletteActions}
+  onRun={session.runPaletteAction}
+  onSelectBoard={session.selectBoard}
+  onClose={session.closePalette}
 />
 
-{#if !p.bootSession.isGuest}
+{#if !session.bootSession.isGuest}
   <BoardSwitcher
-    open={p.switcherOpen}
-    activeBoardId={p.bootSession.boardId}
-    boards={p.boards}
-    folders={p.folders}
-    onSelectBoard={p.onSelectBoard}
-    onDeletedActiveBoard={p.onDeletedActiveBoard}
-    onRefreshMetadata={p.onRefreshMetadata}
-    onClose={() => p.onToggleSwitcher(false)}
+    open={session.switcherOpen}
+    activeBoardId={session.bootSession.boardId}
+    boards={session.meta.boards}
+    folders={session.meta.folders}
+    onSelectBoard={session.selectBoard}
+    onDeletedActiveBoard={session.handleDeletedActiveBoard}
+    onRefreshMetadata={session.refreshMetadata}
+    onClose={session.closeSwitcher}
   />
-  <ShareDialog open={p.shareOpen} boardId={p.bootSession.boardId} onClose={() => p.onToggleShare(false)} />
+  <ShareDialog open={session.shareOpen} boardId={session.bootSession.boardId} onClose={session.closeShare} />
 {/if}
 
-{#if !p.bootSession.readOnly}
+{#if !session.bootSession.readOnly}
   <PdfRangeDialog prompt={mediaUi.pdfPrompt} onConfirm={confirmPdfRange} onCancel={cancelPdfRange} />
 {/if}
 
-{#if p.bootSession.guestError ?? p.gpuError}
+{#if session.bootSession.guestError ?? session.meta.gpuError}
   <div class="absolute inset-0 z-50 flex items-center justify-center bg-background/90 px-4 backdrop-blur-sm">
     <div
       role="alertdialog"
@@ -256,8 +207,8 @@
     >
       <h1 class="text-sm font-semibold text-foreground">
         <Copy
-          id={p.bootSession.guestError
-            ? p.bootSession.guestError === "expired"
+          id={session.bootSession.guestError
+            ? session.bootSession.guestError === "expired"
               ? "guest.expired_title"
               : "guest.revoked_title"
             : "gpu.unsupported_title"}
@@ -265,8 +216,8 @@
       </h1>
       <p class="mt-1.5 text-xs text-muted-foreground">
         <Copy
-          id={p.bootSession.guestError
-            ? p.bootSession.guestError === "expired"
+          id={session.bootSession.guestError
+            ? session.bootSession.guestError === "expired"
               ? "guest.expired_body"
               : "guest.revoked_body"
             : "gpu.unsupported_body"}
@@ -277,7 +228,7 @@
 {/if}
 
 <div class="sr-only" role="application" aria-label="Infinite canvas">
-  {#each p.semanticNodes as node (node.id)}
+  {#each session.view.semanticNodes as node (node.id)}
     {#if node.role === "section"}
       <section data-semantic-node data-semantic-role="section" aria-label={node.label}>
         <div role="heading" aria-level={node.heading_level ?? 2}>{node.label}</div>

@@ -1,14 +1,6 @@
-import {
-  type CanvasHudState,
-  createPrefsActions,
-  createSelectionStyleActions,
-  executeCanvasAction,
-} from "#lib/canvas-actions";
+import type { CanvasHudState } from "#lib/canvas-actions";
 import { parseToolMode } from "#lib/canvas-helpers";
-import type { InvocationSource } from "#lib/canvas-toast-state";
-import { isActionAllowedInReadOnly } from "#lib/guest";
 import type { ToolMode } from "#lib/input";
-import { saveUserPrefs } from "#lib/prefs-sync";
 import {
   type CanvasBridge,
   type CanvasContextMenuState,
@@ -115,34 +107,6 @@ export function buildWidgetActions(ctrl: {
   };
 }
 
-/** Create preferences and selection-style action handlers for the canvas page. */
-export function createPagePrefsAndStyle(opts: {
-  getBridge: () => CanvasBridge | null;
-  isReadOnly: () => boolean;
-  setToolPrefs: (prefs: ToolPrefsSnapshot) => void;
-  syncUiSlice: () => void;
-  markDirty: () => void;
-}) {
-  return {
-    prefsActions: createPrefsActions((fn) => {
-      const b = opts.getBridge();
-      if (!b) return;
-      fn(b.canvas);
-      const prefs = b.readToolPrefs();
-      opts.setToolPrefs(prefs);
-      saveUserPrefs(prefs);
-      opts.markDirty();
-    }),
-    styleActions: createSelectionStyleActions((fn) => {
-      const b = opts.getBridge();
-      if (!b || opts.isReadOnly()) return;
-      fn(b.canvas);
-      opts.syncUiSlice();
-      opts.markDirty();
-    }),
-  };
-}
-
 /** Read updated HUD counters from the WASM canvas instance. */
 function readHudSlice(bridge: CanvasBridge, prev: CanvasHudState): CanvasHudState {
   const c = bridge.canvas;
@@ -211,104 +175,4 @@ export function buildContextMenuState(
   const y = e.clientY - rect.top;
   const actions = bridge.prepareContextMenuAt(x, y, isApple);
   return actions.length > 0 ? { x, y, actions } : null;
-}
-
-export interface CanvasUiHandlerDeps {
-  getBridge: () => CanvasBridge | null;
-  getCanvasEl: () => HTMLCanvasElement | undefined;
-  isReadOnly: () => boolean;
-  isApple: () => boolean;
-  getToolMode: () => ToolMode;
-  getToolPrefs: () => ToolPrefsSnapshot;
-  getView: () => CanvasOverlaySnapshot;
-  setView: (next: CanvasOverlaySnapshot) => void;
-  setContextMenu: (menu: CanvasContextMenuState | null) => void;
-  setVimSubMode: (mode: null) => void;
-  togglePalette: () => void;
-  onEditSection: (id: string) => void;
-  onEditConnector: (id: string) => void;
-  onActivateWidget: (sx: number, sy: number) => boolean;
-  refreshProjection: () => void;
-  syncUiSlice: () => void;
-  markDirty: () => void;
-}
-
-function runUiAction(
-  deps: CanvasUiHandlerDeps,
-  onEditConnectorLabel: () => void,
-  actionId: string,
-  source: InvocationSource,
-): void {
-  const bridge = deps.getBridge();
-  const canvasEl = deps.getCanvasEl();
-  if (!bridge || !canvasEl || (deps.isReadOnly() && !isActionAllowedInReadOnly(actionId))) return;
-  deps.setContextMenu(null);
-  executeCanvasAction(
-    actionId,
-    {
-      bridge,
-      viewportW: canvasEl.clientWidth,
-      viewportH: canvasEl.clientHeight,
-      getPrefs: deps.getToolPrefs,
-      togglePalette: deps.togglePalette,
-      onEditConnectorLabel,
-      syncUiSlice: deps.syncUiSlice,
-      markDirty: deps.markDirty,
-    },
-    source,
-  );
-}
-
-function handleUiDblClick(deps: CanvasUiHandlerDeps, e: MouseEvent): void {
-  const bridge = deps.getBridge();
-  const canvasEl = deps.getCanvasEl();
-  if (!bridge || !canvasEl) return;
-  const w = canvasEl.clientWidth;
-  const h = canvasEl.clientHeight;
-  runCanvasDoubleClick({
-    e,
-    canvasEl,
-    bridge,
-    readOnly: deps.isReadOnly(),
-    toolMode: deps.getToolMode(),
-    visibleSections: bridge.readVisibleSections(w, h),
-    visibleConnectors: bridge.readVisibleConnectors(w, h),
-    onEditSection: deps.onEditSection,
-    onEditConnector: deps.onEditConnector,
-    onActivateWidget: deps.onActivateWidget,
-    onEditSession: (editSession) => deps.setView({ ...deps.getView(), editSession }),
-    refreshProjection: deps.refreshProjection,
-  });
-}
-
-/** Bundle CanvasApp's DOM action, double-click, context-menu, and editor-close handlers. */
-export function createCanvasUiHandlers(deps: CanvasUiHandlerDeps) {
-  const onEditConnectorLabel = (): void => {
-    const id = deps.getView().selectionOverlay.selected_ids[0];
-    if (id) deps.onEditConnector(id);
-  };
-  return {
-    onEditConnectorLabel,
-    runAction: (actionId: string, source: InvocationSource = "toolbar") =>
-      runUiAction(deps, onEditConnectorLabel, actionId, source),
-    handleDblClick: (e: MouseEvent) => handleUiDblClick(deps, e),
-    handleContextMenu: (e: MouseEvent): void => {
-      const bridge = deps.getBridge();
-      const canvasEl = deps.getCanvasEl();
-      if (deps.isReadOnly() || !bridge || !canvasEl) return;
-      e.preventDefault();
-      deps.setContextMenu(buildContextMenuState(bridge, canvasEl, e, deps.isApple()));
-      deps.refreshProjection();
-    },
-    closeEditor: (): void => {
-      const bridge = deps.getBridge();
-      const view = deps.getView();
-      if (!bridge || !view.editSession) return;
-      bridge.canvas.endEditing();
-      deps.setVimSubMode(null);
-      deps.setView({ ...view, editSession: null });
-      deps.syncUiSlice();
-      deps.markDirty();
-    },
-  };
 }
