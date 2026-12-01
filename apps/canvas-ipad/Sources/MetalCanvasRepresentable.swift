@@ -60,7 +60,11 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     self.bridge = bridge
     super.init(frame: .zero, device: MTLCreateSystemDefaultDevice())
     accessibilityIdentifier = "canvas-viewport"
-    colorPixelFormat = .bgra8Unorm
+    colorPixelFormat = .rgba16Float
+    if let metalLayer = layer as? CAMetalLayer {
+      metalLayer.colorspace = CGColorSpace(name: CGColorSpace.extendedLinearSRGB)
+      metalLayer.wantsExtendedDynamicRangeContent = true
+    }
     preferredFramesPerSecond = 120
     enableSetNeedsDisplay = false
     isPaused = false

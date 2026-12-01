@@ -23,6 +23,7 @@ final class MetalImagePass {
   }
 
   private let device: MTLDevice
+  private let isLinearTarget: Bool
   private let pipeline: MTLRenderPipelineState
   private let sampler: MTLSamplerState
   private let fallbackTexture: MTLTexture
@@ -110,6 +111,7 @@ final class MetalImagePass {
     )
 
     self.device = device
+    self.isLinearTarget = pixelFormat == .rgba16Float || pixelFormat == .rgba32Float
     self.pipeline = pipelineState
     self.sampler = samplerState
     self.fallbackTexture = fbTex
@@ -487,6 +489,7 @@ final class MetalImagePass {
     guard header == "data:image/png;base64"
       || header == "data:image/jpeg;base64"
       || header == "data:image/webp;base64"
+      || header == "data:image/avif;base64"
     else {
       snapshotFailed.insert(url)
       return (Self.stateCorrupt, nil)
@@ -503,12 +506,18 @@ final class MetalImagePass {
     return (Self.stateTexture, tex)
   }
 
-  // MARK: - Texture Upload (Top-Down Premultiplied BGRA sRGB)
+  // MARK: - Texture Upload (Extended Linear RGBA16F for HDR/Wide-Gamut, Hardware sRGB for SDR)
 
   func makeTexture(from cgImage: CGImage) -> MTLTexture? {
     let w = cgImage.width
     let h = cgImage.height
     guard w > 0, h > 0 else { return nil }
+
+    if isLinearTarget && BlobCache.isWideOrHdr(cgImage),
+      let hdrTex = makeExtendedLinearFloatTexture(from: cgImage, width: w, height: h)
+    {
+      return hdrTex
+    }
 
     let bytesPerRow = w * 4
     let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
@@ -532,8 +541,9 @@ final class MetalImagePass {
     // Identity CTM: Quartz CGBitmapContext places top of cgImage at memory row 0 (Metal uv.y = 0).
     ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: w, height: h))
 
+    let pixelFormat: MTLPixelFormat = isLinearTarget ? .bgra8Unorm_srgb : .bgra8Unorm
     let desc = MTLTextureDescriptor.texture2DDescriptor(
-      pixelFormat: .bgra8Unorm,
+      pixelFormat: pixelFormat,
       width: w,
       height: h,
       mipmapped: false
@@ -543,6 +553,49 @@ final class MetalImagePass {
     guard let texture = device.makeTexture(descriptor: desc) else {
       return nil
     }
+    texture.replace(
+      region: MTLRegionMake2D(0, 0, w, h),
+      mipmapLevel: 0,
+      withBytes: rawData,
+      bytesPerRow: bytesPerRow
+    )
+    return texture
+  }
+
+  private func makeExtendedLinearFloatTexture(from cgImage: CGImage, width w: Int, height h: Int) -> MTLTexture? {
+    guard let colorSpace = CGColorSpace(name: CGColorSpace.extendedLinearSRGB) else { return nil }
+    let bytesPerRow = w * 8
+    let bitmapInfo =
+      CGImageAlphaInfo.premultipliedLast.rawValue
+      | CGBitmapInfo.floatComponents.rawValue
+      | CGBitmapInfo.byteOrder16Little.rawValue
+    guard
+      let ctx = CGContext(
+        data: nil,
+        width: w,
+        height: h,
+        bitsPerComponent: 16,
+        bytesPerRow: bytesPerRow,
+        space: colorSpace,
+        bitmapInfo: bitmapInfo
+      ),
+      let rawData = ctx.data
+    else {
+      return nil
+    }
+
+    ctx.clear(CGRect(x: 0, y: 0, width: w, height: h))
+    ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: w, height: h))
+
+    let desc = MTLTextureDescriptor.texture2DDescriptor(
+      pixelFormat: .rgba16Float,
+      width: w,
+      height: h,
+      mipmapped: false
+    )
+    desc.storageMode = .shared
+    desc.usage = .shaderRead
+    guard let texture = device.makeTexture(descriptor: desc) else { return nil }
     texture.replace(
       region: MTLRegionMake2D(0, 0, w, h),
       mipmapLevel: 0,
@@ -660,6 +713,7 @@ final class MetalImagePass {
     if headerLower == "data:image/png;base64"
       || headerLower == "data:image/jpeg;base64"
       || headerLower == "data:image/webp;base64"
+      || headerLower == "data:image/avif;base64"
     {
       return payload.unicodeScalars.allSatisfy {
         ($0.value >= 65 && $0.value <= 90)

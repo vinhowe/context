@@ -114,6 +114,7 @@ private func isSafeSnapshotDataUrl(_ url: String) -> Bool {
   if headerLower == "data:image/png;base64"
     || headerLower == "data:image/jpeg;base64"
     || headerLower == "data:image/webp;base64"
+    || headerLower == "data:image/avif;base64"
   {
     return payload.unicodeScalars.allSatisfy {
       ($0.value >= 65 && $0.value <= 90)

@@ -193,7 +193,8 @@ struct CanvasIPadApp: App {
         isPresented: $mediaImport.isPhotosPickerPresented,
         selection: $mediaImport.selectedPhotoItems,
         maxSelectionCount: 10,
-        matching: .images
+        matching: .images,
+        preferredItemEncoding: .current
       )
       .onChange(of: mediaImport.selectedPhotoItems) { _, items in
         mediaImport.bridge = session.bridge

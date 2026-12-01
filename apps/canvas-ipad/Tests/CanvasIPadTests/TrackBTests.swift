@@ -143,6 +143,26 @@ final class TrackBTests: XCTestCase {
       BlobCache.detectMediaMime(Data([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50])),
       "image/webp"
     )
+    XCTAssertEqual(
+      BlobCache.detectMediaMime(
+        Data([0, 0, 0, 0x1C, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66, 0, 0, 0, 0])
+      ),
+      "image/avif"
+    )
+    XCTAssertEqual(
+      BlobCache.detectMediaMime(
+        Data([
+          0, 0, 0, 0x1C, 0x66, 0x74, 0x79, 0x70, 0x6D, 0x69, 0x66, 0x31,
+          0, 0, 0, 0, 0x6D, 0x69, 0x61, 0x66, 0x61, 0x76, 0x69, 0x66,
+        ])
+      ),
+      "image/avif"
+    )
+    XCTAssertNil(
+      BlobCache.detectMediaMime(
+        Data([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x6D, 0x70, 0x34, 0x32, 0, 0, 0, 0])
+      )
+    )
     XCTAssertNil(BlobCache.detectMediaMime(Data("plain text".utf8)))
 
     let cache = BlobCache(
@@ -680,5 +700,56 @@ final class TrackBTests: XCTestCase {
     bridge.refreshRenderedWidgets(viewportW: 1024, viewportH: 768)
     XCTAssertEqual(bridge.renderedWidgets.count, 1)
     XCTAssertTrue(bridge.renderedWidgets[0].is_selected)
+  }
+
+  func testMetalEdrSurfaceAndLinearImageTextureSelection() throws {
+    let bridge = CanvasEngineBridge(boardId: "test-edr-surface", autoStartSync: false)
+    defer { bridge.dispose() }
+    let view = CanvasMTKView(bridge: bridge)
+    XCTAssertEqual(view.colorPixelFormat, .rgba16Float)
+    if let metalLayer = view.layer as? CAMetalLayer {
+      XCTAssertEqual(metalLayer.colorspace?.name, CGColorSpace.extendedLinearSRGB)
+      XCTAssertTrue(metalLayer.wantsExtendedDynamicRangeContent)
+    }
+
+    guard let device = MTLCreateSystemDefaultDevice(), let library = device.makeDefaultLibrary() else {
+      throw XCTSkip("Metal unavailable in test environment")
+    }
+    let imagePass = try XCTUnwrap(
+      MetalImagePass(
+        device: device,
+        library: library,
+        pixelFormat: .rgba16Float,
+        onNeedsRedraw: {}
+      )
+    )
+    defer { imagePass.dispose() }
+
+    // 1. Plain 8-bit sRGB CGImage uploads as .bgra8Unorm_srgb for hardware linearization.
+    let sdrCg = try XCTUnwrap(BlobCache.decodeOrientedCGImage(from: makePngData(width: 16, height: 16)))
+    let sdrTex = try XCTUnwrap(imagePass.makeTexture(from: sdrCg))
+    XCTAssertEqual(sdrTex.pixelFormat, .bgra8Unorm_srgb)
+
+    // 2. 16-bit extendedLinearSRGB HDR CGImage uploads as .rgba16Float preserving > 1.0 EDR headroom.
+    let extSpace = try XCTUnwrap(CGColorSpace(name: CGColorSpace.extendedLinearSRGB))
+    let hdrInfo =
+      CGImageAlphaInfo.premultipliedLast.rawValue
+      | CGBitmapInfo.floatComponents.rawValue
+      | CGBitmapInfo.byteOrder16Little.rawValue
+    let hdrCtx = try XCTUnwrap(
+      CGContext(
+        data: nil,
+        width: 8,
+        height: 8,
+        bitsPerComponent: 16,
+        bytesPerRow: 8 * 8,
+        space: extSpace,
+        bitmapInfo: hdrInfo
+      )
+    )
+    let hdrCg = try XCTUnwrap(hdrCtx.makeImage())
+    XCTAssertTrue(BlobCache.isWideOrHdr(hdrCg))
+    let hdrTex = try XCTUnwrap(imagePass.makeTexture(from: hdrCg))
+    XCTAssertEqual(hdrTex.pixelFormat, .rgba16Float)
   }
 }

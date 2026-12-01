@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import Observation
 import PhotosUI
 import SwiftUI
@@ -409,12 +410,44 @@ final class MediaImportCoordinator {
     return CGPoint(x: w * 0.5, y: h * 0.5)
   }
 
+  private nonisolated static func transcodeJpegPreservingGainMap(
+    from rawData: Data,
+    quality: Double
+  ) -> Data? {
+    guard let src = CGImageSourceCreateWithData(rawData as CFData, nil),
+      let out = CFDataCreateMutable(nil, 0),
+      let dest = CGImageDestinationCreateWithData(out, UTType.jpeg.identifier as CFString, 1, nil)
+    else {
+      return nil
+    }
+    let options: [CFString: Any] = [
+      kCGImageDestinationLossyCompressionQuality: quality,
+      kCGImageDestinationPreserveGainMap: true,
+    ]
+    CGImageDestinationAddImageFromSource(dest, src, 0, options as CFDictionary)
+    guard CGImageDestinationFinalize(dest) else { return nil }
+    let data = out as Data
+    return data.count <= BlobCache.maxBlobBytes ? data : nil
+  }
+
+  private nonisolated static func transcodePngPreservingColor(_ cg: CGImage) -> Data? {
+    guard let out = CFDataCreateMutable(nil, 0),
+      let dest = CGImageDestinationCreateWithData(out, UTType.png.identifier as CFString, 1, nil)
+    else {
+      return nil
+    }
+    CGImageDestinationAddImage(dest, cg, nil)
+    guard CGImageDestinationFinalize(dest) else { return nil }
+    let data = out as Data
+    return data.count <= BlobCache.maxBlobBytes ? data : nil
+  }
+
   private func normalizeImageData(
     _ rawData: Data,
     review: ReviewStore?
   ) -> (data: Data, width: Double, height: Double)? {
     if let mime = BlobCache.detectMediaMime(rawData),
-      mime == "image/png" || mime == "image/jpeg" || mime == "image/webp"
+      mime == "image/png" || mime == "image/jpeg" || mime == "image/webp" || mime == "image/avif"
     {
       guard rawData.count <= BlobCache.maxBlobBytes else {
         showError(
@@ -427,7 +460,7 @@ final class MediaImportCoordinator {
       guard let cg = BlobCache.decodeOrientedCGImage(from: rawData) else {
         showError(
           id: "media.import_unsupported",
-          fallback: "Unsupported file type. Choose PNG, JPEG, WebP, or PDF.",
+          fallback: "Unsupported file type. Choose PNG, JPEG, WebP, AVIF, or PDF.",
           review: review
         )
         return nil
@@ -438,15 +471,21 @@ final class MediaImportCoordinator {
     guard let cg = BlobCache.decodeOrientedCGImage(from: rawData) else {
       showError(
         id: "media.import_unsupported",
-        fallback: "Unsupported file type. Choose PNG, JPEG, WebP, or PDF.",
+        fallback: "Unsupported file type. Choose PNG, JPEG, WebP, AVIF, or PDF.",
         review: review
       )
       return nil
     }
     let uiImage = UIImage(cgImage: cg)
     let encodedData: Data?
-    if Self.hasAlphaChannel(cg), let png = uiImage.pngData(), png.count <= BlobCache.maxBlobBytes {
+    if Self.hasAlphaChannel(cg), let png = Self.transcodePngPreservingColor(cg) {
       encodedData = png
+    } else if Self.hasAlphaChannel(cg), let png = uiImage.pngData(), png.count <= BlobCache.maxBlobBytes {
+      encodedData = png
+    } else if let hdrJpgHi = Self.transcodeJpegPreservingGainMap(from: rawData, quality: 0.90) {
+      encodedData = hdrJpgHi
+    } else if let hdrJpgLo = Self.transcodeJpegPreservingGainMap(from: rawData, quality: 0.72) {
+      encodedData = hdrJpgLo
     } else if let jpgHi = uiImage.jpegData(compressionQuality: 0.90),
       jpgHi.count <= BlobCache.maxBlobBytes
     {
