@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { VisibleWidget } from "./wasm/widget-types.ts";
-import { isWidgetLiveEligible, LIVE_WIDGET_MAX_COUNT, LiveWidgetBudget } from "./widget-live-budget.ts";
+import {
+  isWidgetLiveEligible,
+  LIVE_WIDGET_MAX_COUNT,
+  LiveWidgetBudget,
+  parseWidgetWheelMessage,
+  projectWidgetPointToCanvas,
+} from "./widget-live-budget.ts";
+import { buildWidgetSrcdoc } from "./widget-srcdoc.ts";
 
 function makeWidget(id: string, overrides?: Partial<VisibleWidget>): VisibleWidget {
   return {
@@ -75,5 +82,46 @@ void describe("LiveWidgetBudget LRU & eligibility", () => {
     );
     assert.equal(r3.liveIds.size, 0);
     assert.deepEqual(r3.evictedIds.sort(), ["w1", "w3", "w4", "w5"]);
+  });
+
+  void it("parses widgetWheel payloads strictly and projects zoomed/rotated coordinates to canvas space", () => {
+    assert.deepEqual(
+      parseWidgetWheelMessage({
+        type: "widgetWheel",
+        x: 100,
+        y: 50,
+        dx: 0,
+        dy: -12,
+        mode: 0,
+        ctrl: true,
+        meta: false,
+        shift: false,
+      }),
+      { x: 100, y: 50, dx: 0, dy: -12, mode: 0, ctrl: true, meta: false, shift: false },
+    );
+    assert.equal(parseWidgetWheelMessage({ type: "widgetWheel", x: Number.NaN, y: 0, dx: 0, dy: 0 }), null);
+    assert.equal(parseWidgetWheelMessage({ type: "ready" }), null);
+
+    // 2x zoomed unrotated widget at (100, 200): local (50, 25) -> canvas (200, 250).
+    const unrot = projectWidgetPointToCanvas(
+      { screen_x: 100, screen_y: 200, screen_width: 400, screen_height: 200, zoom: 2, rotation_rad: 0 },
+      50,
+      25,
+    );
+    assert.deepEqual(unrot, { x: 200, y: 250 });
+
+    // 90deg rotated widget centered at (150, 150) (size 100x100, zoom 1): top-center local (50, 0) -> right-center (200, 150).
+    const rot = projectWidgetPointToCanvas(
+      { screen_x: 100, screen_y: 100, screen_width: 100, screen_height: 100, zoom: 1, rotation_rad: Math.PI / 2 },
+      50,
+      0,
+    );
+    assert.ok(Math.abs(rot.x - 200) < 1e-6);
+    assert.ok(Math.abs(rot.y - 150) < 1e-6);
+
+    // Bootstrap wires bubble-phase defaultPrevented wheel arbitration after DOMContentLoaded.
+    const doc = buildWidgetSrcdoc({ html: "<div>map</div>", stateJson: "{}", widgetId: "w1" });
+    assert.ok(doc.includes("if(ev.defaultPrevented)return;"));
+    assert.ok(doc.includes("setTimeout(attachWheelFallback,0)"));
   });
 });

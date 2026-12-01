@@ -5,6 +5,7 @@
   import WidgetSandbox from "#lib/components/WidgetSandbox.svelte";
   import { isLiveAppFrameWidget, type LiveAppFrameStatus } from "#lib/live-frames";
   import type { VisibleWidget } from "#lib/wasm/widget-types";
+  import type { WidgetWheelPayload } from "#lib/widget-live-budget";
 
   interface Props {
     widgets: VisibleWidget[];
@@ -14,6 +15,7 @@
     readOnly: boolean;
     widgetsInteractive: boolean;
     widgetDrag?: WidgetDragHandlers | undefined;
+    onWidgetWheel?: ((widget: VisibleWidget, wheel: WidgetWheelPayload) => void) | undefined;
     liveFrameStatuses?: ReadonlyMap<string, LiveAppFrameStatus> | undefined;
     onUpdateWidgetState?: ((nodeId: string, stateJson: string, summary?: string | null) => void) | undefined;
     onMessage: (nodeId: string, raw: unknown) => boolean;
@@ -44,6 +46,7 @@
             {widget}
             status={p.liveFrameStatuses?.get(widget.node_id) ?? null}
             onUpdateState={(id, json, summary) => p.onUpdateWidgetState?.(id, json, summary)}
+            onWheel={p.onWidgetWheel}
             onDone={p.onDone}
           />
         {:else}
@@ -53,6 +56,7 @@
             interactive={p.widgetsInteractive}
             showDone={isActive}
             dragHandlers={p.widgetDrag}
+            onWheel={p.onWidgetWheel}
             onMessage={p.onMessage}
             onTimeout={p.onTimeout}
             onDone={p.onDone}

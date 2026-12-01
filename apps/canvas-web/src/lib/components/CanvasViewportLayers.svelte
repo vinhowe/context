@@ -68,6 +68,7 @@
   readOnly={p.readOnly}
   widgetsInteractive={p.widgetsInteractive ?? !p.readOnly}
   widgetDrag={p.widgetBindings.widgetDrag}
+  onWidgetWheel={p.widgetBindings.onWidgetWheel}
   liveFrameStatuses={p.liveFrameStatuses}
   onUpdateWidgetState={p.widgetBindings.updateWidgetState}
   onMessage={p.widgetBindings.widgetActions.onMessage}

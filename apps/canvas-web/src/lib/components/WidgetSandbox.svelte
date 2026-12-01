@@ -4,6 +4,7 @@
   import { onDestroy, untrack } from "svelte";
   import type { WidgetDragHandlers } from "#lib/canvas-widget-bindings";
   import { parseWidgetPostMessage, type VisibleWidget, type WidgetPostMessage } from "#lib/wasm/widget-types";
+  import { parseWidgetWheelMessage, type WidgetWheelPayload } from "#lib/widget-live-budget";
   import { buildWidgetSrcdoc, createWidgetWatchdog, parseWidgetStateJson } from "#lib/widget-session";
 
   interface Props {
@@ -12,6 +13,7 @@
     interactive: boolean;
     showDone: boolean;
     dragHandlers?: WidgetDragHandlers | undefined;
+    onWheel?: ((widget: VisibleWidget, wheel: WidgetWheelPayload) => void) | undefined;
     onMessage: (nodeId: string, raw: unknown) => boolean;
     onTimeout: (nodeId: string) => void;
     onDone: () => void;
@@ -164,16 +166,24 @@
     return typeof raw === "object" && raw !== null && (raw as { type?: unknown }).type === "widgetHostReady";
   }
 
+  function flushPendingSrcdoc(win: Window): void {
+    if (pendingSrcdoc === null) return;
+    const html = pendingSrcdoc;
+    pendingSrcdoc = null;
+    win.postMessage({ type: "renderWidgetSrcdoc", html }, "*");
+  }
+
   function handleWindowMessage(event: MessageEvent<unknown>): void {
     const el = iframeEl;
     const win = el?.contentWindow;
     if (!el || !win || event.source !== win || event.origin !== "null") return;
     if (useSandboxHostUrl && isHostReadyPayload(event.data)) {
-      if (pendingSrcdoc !== null) {
-        const html = pendingSrcdoc;
-        pendingSrcdoc = null;
-        win.postMessage({ type: "renderWidgetSrcdoc", html }, "*");
-      }
+      flushPendingSrcdoc(win);
+      return;
+    }
+    const wheel = parseWidgetWheelMessage(event.data);
+    if (wheel !== null) {
+      p.onWheel?.(p.widget, wheel);
       return;
     }
     syncMessageState(el, parseWidgetPostMessage(event.data));

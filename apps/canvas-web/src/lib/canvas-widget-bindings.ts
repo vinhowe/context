@@ -12,6 +12,7 @@ import {
   type WidgetLayerActions,
   type WidgetViewState,
 } from "#lib/widget-session";
+import { projectWidgetPointToCanvas, type WidgetWheelPayload } from "#lib/widget-live-budget";
 
 export interface WidgetDragHandlers {
   onDragStart: (sx: number, sy: number, e: PointerEvent) => void;
@@ -133,9 +134,34 @@ export interface CanvasWidgetBindings {
   widgetActions: WidgetLayerActions;
   widgetDrag: WidgetDragHandlers;
   widgetTap: ReturnType<typeof createSelectedWidgetTapActivator>;
+  onWidgetWheel: (widget: VisibleWidget, payload: WidgetWheelPayload) => void;
   setOverlayCanvas: (el: HTMLCanvasElement | null) => void;
   syncOverlayCanvas: (renderer: SurfaceRenderer | null) => void;
   updateWidgetState: (id: string, json: string, sum?: string | null) => void;
+}
+
+function forwardWidgetWheel(
+  canvasEl: HTMLCanvasElement | undefined,
+  widget: VisibleWidget,
+  wheel: WidgetWheelPayload,
+): void {
+  if (!canvasEl || typeof WheelEvent === "undefined") return;
+  const rect = canvasEl.getBoundingClientRect();
+  const pt = projectWidgetPointToCanvas(widget, wheel.x, wheel.y);
+  canvasEl.dispatchEvent(
+    new WheelEvent("wheel", {
+      clientX: rect.left + pt.x,
+      clientY: rect.top + pt.y,
+      deltaX: wheel.dx,
+      deltaY: wheel.dy,
+      deltaMode: wheel.mode,
+      ctrlKey: wheel.ctrl,
+      metaKey: wheel.meta,
+      shiftKey: wheel.shift,
+      bubbles: false,
+      cancelable: true,
+    }),
+  );
 }
 
 function buildBoundWidgetController(
@@ -185,6 +211,7 @@ export function createCanvasWidgetBindings(deps: CanvasWidgetBindingDeps): Canva
     widgetActions: buildWidgetActions(widgetCtrl),
     widgetDrag,
     widgetTap,
+    onWidgetWheel: (widget, wheel) => forwardWidgetWheel(deps.getCanvasEl(), widget, wheel),
     setOverlayCanvas: (el) => {
       overlayCanvas = el;
       deps.getRenderer()?.setOverlayCanvas?.(el);

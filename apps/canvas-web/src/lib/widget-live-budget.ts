@@ -72,6 +72,57 @@ function evictExcess(lru: string[], maxCount: number, activeId: string | null, e
   }
 }
 
+export interface WidgetWheelPayload {
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  mode: number;
+  ctrl: boolean;
+  meta: boolean;
+  shift: boolean;
+}
+
+function isFiniteNum(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v);
+}
+
+/** Strictly parse a forwarded `{ type: "widgetWheel", ... }` payload from a sandboxed widget iframe. */
+export function parseWidgetWheelMessage(raw: unknown): WidgetWheelPayload | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  if (r.type !== "widgetWheel") return null;
+  if (!isFiniteNum(r.x) || !isFiniteNum(r.y) || !isFiniteNum(r.dx) || !isFiniteNum(r.dy)) return null;
+  const mode = r.mode === 1 || r.mode === 2 ? r.mode : 0;
+  return {
+    x: r.x,
+    y: r.y,
+    dx: r.dx,
+    dy: r.dy,
+    mode,
+    ctrl: r.ctrl === true,
+    meta: r.meta === true,
+    shift: r.shift === true,
+  };
+}
+
+/** Map a local CSS pixel coordinate inside a scaled, possibly rotated widget iframe to canvas-relative pixels. */
+export function projectWidgetPointToCanvas(
+  widget: Pick<VisibleWidget, "screen_x" | "screen_y" | "screen_width" | "screen_height" | "zoom" | "rotation_rad">,
+  localX: number,
+  localY: number,
+): { x: number; y: number } {
+  const zoom = Math.max(0.01, widget.zoom);
+  const cx = widget.screen_x + widget.screen_width * 0.5;
+  const cy = widget.screen_y + widget.screen_height * 0.5;
+  const rx = localX * zoom - widget.screen_width * 0.5;
+  const ry = localY * zoom - widget.screen_height * 0.5;
+  if (Math.abs(widget.rotation_rad) < 1e-6) return { x: cx + rx, y: cy + ry };
+  const cos = Math.cos(widget.rotation_rad);
+  const sin = Math.sin(widget.rotation_rad);
+  return { x: cx + rx * cos - ry * sin, y: cy + rx * sin + ry * cos };
+}
+
 /** Build the HTML-in-Canvas source map for visible widgets, preferring live DOM snapshots when captured. */
 export function buildWidgetHtmlSources(
   visible: readonly VisibleWidget[],
