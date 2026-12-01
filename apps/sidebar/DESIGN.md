@@ -235,7 +235,7 @@ looked at on this device (`viewed.svelte.ts`).
   is a line j/k stop on (`headings.ts`); `}` and `{` go from heading to heading; on a heading `h`,
   `za` or ↵ fold the section to its heading and count and `l` opens it (`zf` from anywhere in it,
   `zR` opens them all), kept per device (`sections.svelte.ts`, `sectionkeys.ts`).
-- **Every live concern gets a credible plan, not a deadline** (principle 3): `>` puts something
+- **Every live concern gets a credible plan, not a deadline** (principle 3): `:defer` puts something
   off until a day, with the reason written into it as an entry (and off today's thread).
 - **One "done":** `x` is done for the day (in a day's thread) or crossed off; `:finish` resolves a
   thread for good.
@@ -278,7 +278,7 @@ looked at on this device (`viewed.svelte.ts`).
   pinned, asking in the pins view's *Due* to be renewed, rewritten and renewed (rewriting is how a
   pin consolidates; the entry keeps its versions), or unpinned. Nothing drops out by itself, and
   a finished thread's pins stop asking.
-- **The pins view** (`'`) shows every pin from every thread, grouped by stance, so it reads as a
+- **The pins view** (`g'`) shows every pin from every thread, grouped by stance, so it reads as a
   state of mind: what you're fired up about, torn on, dreading. Due ones come first, then the
   overall ones.
 - **Pins stay in view.** A thread's pins (at Today, the overall ones) sit in a strip under the
@@ -315,9 +315,9 @@ The user's principle, applied repeatedly:
 ### Event log rules
 
 - **One append-only log is the source of truth.** Everything else is rebuilt from it. On the
-  Mac the renderer's store holds it (LiveStore, in the page's storage: docs/livestore.md); main
-  keeps a JSONL copy of the hub's, for what it reads.
-- **Envelope:** every event is `{ id, type, v, at, actor, device, data }`. Ids are ULID-shaped,
+  Mac the renderer's store holds it (LiveStore, in the page's storage: docs/livestore.md).
+- **Envelope:** every event is `{ id, type, at, actor, device, data }` (Vocabulary 2 dropped `v`;
+  `hub/src/protocol.ts` rejects older envelopes containing `v`). Ids are ULID-shaped,
   and ids made within one millisecond count up.
 - **Naming:** event names are present tense (`create`, `file`, `feel`). A fact whose shape
   changes gets a new name, never a new meaning: the vocabulary is docs/vocabulary.md.
@@ -359,9 +359,7 @@ The user's principle, applied repeatedly:
   the hub received them; a device's own, not yet confirmed, follow what it has heard, and move
   after whatever comes between (a rebase). A fact made offline applies when it reaches the hub,
   not at its time; its `at` still says when it happened, for everything that reads time. Later
-  facts win: the latest focus, the latest edit. (Before, events applied by `at`, then `device`,
-  and a late one replayed the projection: `src/shared/timeline.ts`, which main still uses for its
-  copy.)
+  facts win: the latest edit wins.
 - **Screenshots travel with their entries**, stored by sha256 on the hub.
 - **Test data stays local.** With `SIDEBAR_DATA` set, sync is off unless `SIDEBAR_HUB` is set
   too.
@@ -370,7 +368,7 @@ The user's principle, applied repeatedly:
   (`SIDEBAR_DATA`, `SIDEBAR_HUB`), as the behavior record's fake hub is.
 - **Claude Code, from any machine** (`src/gateway/`): a hook (`client/hook.ts`, a
   UserPromptSubmit hook in `~/.claude/settings.json`) holds back a session's messages until it's
-  in a thread, and then says each one is time there: a `focus` from device `claude-<machine>`,
+  in a thread, and then records `task` / `back` events from device `claude-<machine>`,
   only when you weren't already in it. A message starting `#name` goes to a thread (found as the
   finder finds one but stricter, each word's start, `#"two words"` for a whole title; a name that
   finds nothing makes one, opened), `#parent/name` inside another, `#/name` inside the session's
@@ -389,10 +387,9 @@ The user's principle, applied repeatedly:
   before, or by the last `#name` that went through there (found, never made). With none, it takes
   the thread last used in its folder (or the nearest around it, short of home); otherwise it's
   held back with Recent's threads numbered, and a number sent alone chooses one.
-- **A hub names its log** (`hub.json`), on every batch it sends. The name changes only when the
-  log is started again, as the sandbox is on purpose (empty, or as a copy of prod). The sidebar's
-  store, hearing a new name, stops syncing (it's offline, as far as it shows) and never throws
-  its copy away by itself; main's copy of dev's is thrown away and taken again.
+- **A hub names its log** (stored in the hub's SQLite DB), on every batch it sends. The name changes only when the
+  log is started again. The sidebar's store, hearing a new name, stops syncing (it's offline, as far as it shows) and never throws
+  its copy away by itself.
 
 ## 3. The desktop surface
 
@@ -505,7 +502,7 @@ The user's principle, applied repeatedly:
 
 - **Components:** shadcn-svelte "mira" preset, neutral palette, following the system light/dark
   theme.
-- **Type:** compact (`text-xs/relaxed`), in a proportional font (Inter).
+- **Type:** compact (`text-xs/relaxed`), in a proportional font (DM Sans, `--font-sans`).
 - **Icons:** Lucide only, never Unicode symbols.
 - **Keys:** shown as Kbd chips.
 - **Never use the centered dot "·"** anywhere in the UI. Separate items with chips, pills,
@@ -523,13 +520,13 @@ The user's principle, applied repeatedly:
 - **Long entries** are capped with a fade and expand in place.
 - **Fonts, bundled (offline):** serif for prose, sans for names (the user, 2026-11-23). Prose,
   what the user wrote to be read as text (entries, a thread's notes, the editor), is in Source
-  Serif Pro, its x-height matched to Inter's. A name, a title said (a named thread's; a day's,
-  week's or month's), is in Inter wherever it's shown: its row (the name, then its notes in
+  Serif Pro (`--font-prose`), its x-height normalized to `0.52` via `font-size-adjust` in `@context/ui-theme`. A name, a title said (a named thread's; a day's,
+  week's or month's), is in DM Sans (`--font-sans`) wherever it's shown: its row (the name, then its notes in
   serif), the header, chips, `[[` references, the finder and the pickers (`namefont.ts`). An entry
   with no name is labelled by its first line, which is prose, so serif even in a picker: named
   and unnamed tell apart at a glance. The interface's own unreviewed copy, which the user didn't write and may change, placeholders
   included, stays in DM Sans (`--font-sans`) with a dotted amber underline (`--color-draft`, plain once approved). Key
-  chips, and what's typed into a finder, a search, `:` or `/`, are DM Sans (`--font-plain`). So is what's
+  chips, and what's typed into a finder, a search, `:` or `/`, are DM Sans (`--font-sans` via `@utility font-plain`). So is what's
   generated whole, with no wording to choose: dates, times, counts. It isn't copy, so copy review
   doesn't offer it.
 - **Copy review** (`copy/catalog.toml` + `@context/dev-review`): UI copy lives under `sidebar.*` in
@@ -769,35 +766,29 @@ scripts/                  redeploy-sidebar.sh, cdp.ts (drive a renderer over CDP
   - CDP listens on 9334.
 - **Network:** both machines are on Tailscale, as `neutron` and `photon`.
 - **Deploy:** `scripts/redeploy-sidebar.sh`. It runs rsync, a frozen pnpm install, the native
-  build if needed, the bundle build, a launchd restart, then takes a screenshot.
+  build if needed, and stages the bundle into `out.next` (showing a non-disruptive **Restart to update** pill; pass `--now` only when explicitly asked to force-restart and screenshot).
 - **Drive the UI:** `node scripts/cdp.ts 9334 eval|keys|type|shot …`,
-  run on photon from `~/dev/note-agent` (9333 is the overlay; `--target hud` picks its HUD).
+  run on photon from `~/dev/note-agent`.
 - **photon's login shell is fish.** Send scripts with `ssh photon bash -s <<'R' … R`.
 - **Test data:** put `export SIDEBAR_DATA=/tmp/sidebar-test` (plus `SIDEBAR_HUB` for a test hub)
   in photon's `~/.note-sidebar.env`. Remove it afterwards: the real data is the user's.
-- **Tests:** `npx vitest run` in `apps/sidebar` (model, undo, timeline, two-device sync against a
-  real in-process hub) and in `hub/`. Type check with `npm run typecheck` in `apps/sidebar` and
-  `npx tsc -p .` in `hub/` (or `pnpm typecheck` at the root for everything).
+- **Tests:** `npx vitest run` in `apps/sidebar` (model, undo, two-device sync against a
+  real in-process hub) and in `hub/`. Type check with `pnpm typecheck` at the root.
 - **Lint:** `pnpm lint` at the root: one strict ESLint config for the whole repo
   (`eslint.config.ts`: typescript-eslint's strict and stylistic type-checked sets, Svelte's
-  recommended set). Everything is TypeScript; only tool config files are JS.
-- **Size limits, as hooks:** `scripts/check-size.ts` (oxlint plus a line counter, ~0.1s per
-  edit): complexity 10, 60 code lines per function, depth 4, 4 parameters, 300 code lines per
-  file (400 for tests). It runs after every edit and at the end of each turn
-  (`.claude/settings.json`) and before every commit (`.githooks/pre-commit`; `pnpm install` sets
-  `core.hooksPath`). Only violations new or worse than HEAD fail (HEAD as Prettier would format
-  it), so old files never block unrelated fixes: split things up rather than raising a limit.
+  recommended set, and module-boundary rules).
+- **Size, design & invariant ratchets:** `scripts/check-size.ts` (complexity 10, 60 code lines/fn, depth 4, 4 params, 450 code lines/file, 500 for tests), `scripts/check-design.ts`, and `scripts/check-invariants.ts` run before every commit (`.githooks/pre-commit`) and in `pnpm check`.
 - **Formatting:** Prettier, applied to staged files when committing (not after every edit).
-- **Everything at once:** `pnpm check` (types, lint, format, knip, size, tests; ~8s warm) runs
+- **Everything at once:** `pnpm check` (types, lint, format, knip, size, design, invariants, tests; ~8s warm) runs
   before every push (`.githooks/pre-push`).
-- **Behavior:** `pnpm test:behavior` drives the built renderer through 419 steps in headless
-  Chrome and compares with `tests/behavior/golden.json` (~40s, run on purpose: never a hook).
+- **Behavior:** `pnpm test:behavior` drives the built renderer through ~600 steps in headless
+  Chrome and compares with `tests/behavior/golden.json` (~15s, run on purpose: never a hook).
   `--update` records an intended change; `--against <ref>` compares with another commit live.
 - **Properties:** `src/shared/properties.test.ts` (fast-check) holds the two promises that matter
   most over random histories: any arrival order converges, and undo/redo restore exactly
   (`FC_RUNS=20000` to search harder). Also: Today shows each entry in one place at most.
 - **Working conventions with this user:**
-  - Commit only when asked.
+  - Committing local work in small honest steps is the default; never push unless asked.
   - Don't take over photon's screen (fullscreen tests, keystrokes into other apps) while the user
     is on it, without asking.
   - Check real behavior on photon before calling something done.
@@ -830,7 +821,6 @@ deferral, carry-over, Also, and stepping through days).
   - Coming back from fullscreen still needs confirming with a real exit (green button, ⌃⌘F).
     When the attribute was set remotely, macOS took about 10 seconds to switch Spaces.
   - Apps that cover the screen without their own fullscreen Space aren't detected.
-- **The hub has no authentication.** It listens on all interfaces, like the overlay's server on
-  9310.
+- **The hub has no authentication.** It listens on the tailnet interface.
 - **Clock skew:** ordering uses each device's clock, so a badly skewed clock can win or lose
   "latest".

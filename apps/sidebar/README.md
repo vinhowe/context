@@ -5,9 +5,7 @@ A docked, vim-first threads sidebar. For why it's shaped this way, read [DESIGN.
 ## Model
 
 One append-only log, held by the renderer's store (LiveStore, in the page's storage, synced with
-the hub: docs/livestore.md); main keeps a copy of the hub's, `events.jsonl`, in
-`~/Library/Application Support/note-sidebar/` (`SIDEBAR_DATA` moves it). Everything else is a
-projection of the log (`src/shared/model.ts`), which main and the renderer each replay.
+the hub: docs/livestore.md). Everything else is a projection of the log (`src/shared/model.ts`).
 
 - **Events** are present tense, the vocabulary in docs/vocabulary.md.
   - Each carries `{id, type, at, actor, device, data}`, its data checked against its type's
@@ -200,7 +198,7 @@ where you file it, and a thread can be in any number of others.
 
 ```bash
 pnpm --filter @context/sidebar test   # model tests (vitest)
-./scripts/redeploy-sidebar.sh            # sync → photon, build native + bundles, relaunch, screenshot
+./scripts/redeploy-sidebar.sh            # sync → photon, build native + bundles, stage into out.next (pass --now only when asked)
 ```
 
 On photon:

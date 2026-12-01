@@ -8,7 +8,7 @@ Agents needs upstream T3's client packages, from the submodule at `vendor/t3code
 
 ```sh
 git submodule update --init vendor/t3code
-pnpm -C vendor/t3code install --filter '@t3tools/client-runtime...' --filter '@t3tools/shared...' --filter '@t3tools/contracts...'
+pnpm -C vendor/t3code install --filter '@t3tools/client-runtime...' --filter '@t3tools/shared...' --filter '@t3tools/contracts...' --filter '@t3tools/ssh...'
 pnpm install
 # terminal 1: a server from npm, the release the submodule is pinned to
 npx t3@0.1.13 serve --port 13773
@@ -75,15 +75,12 @@ The rules below remove whole classes of keyboard bugs by construction rather tha
 
 ## What it leaves out
 
-- Attachments, mentions and slash commands: the composer is plain text.
-- Worktrees: threads run in the project root.
-- Settings, diffs, terminals, PR review, file previews, the command palette and the browser pane.
+- Mentions and slash commands in the agent composer (attachments, worktrees, unified `Cmd+K` Quick Switcher, and the `@context/issues` view are built).
+- Settings, diffs, terminals, PR review, file previews, and the browser pane.
 - Cloning a repository or creating a new one as a project: Add takes a local folder.
 - T3 Connect, adding a saved remote by URL, and the offline cache. Machines cannot be renamed or forgotten from Agents yet.
 - Turn items whose text the server omits from the snapshot show `(text not loaded)`; the web app fetches those on demand.
 
 ## Checked
 
-In this repo, against `t3@0.1.13` from npm with Codex: a thread started with No project ran `hostname` and answered, in the new look. A headless browser drove the 73-check keyboard script (every region's keys, vim in the composer, help, the archive prompt, which keys reach the browser, mouse-then-key mixes, then 600 random keys checking that no text leaks into the composer and the mode matches focus) and the 23-check add-project script (Tab completion, going into folders, creating a missing folder, re-adding an existing one, a fast double Enter). Both scripts live outside the repo. Typecheck, lint, format, knip, the size ratchet and the unit tests pass for Agents.
-
-Before the move into this repo, in the T3 fork: approvals in "Ask before everything" mode, Stop during a long command, and an SSH machine (the desktop app on a Mac connected to a Linux machine, where a thread ran `hostname`). Not yet repeated here, and not yet seen on photon from this repo.
+Bundled and deployed inside Context Sidebar (`apps/sidebar`) on `photon` as well as standalone web dev. Typecheck, lint, format, knip, the size/design/invariant ratchets, and unit tests (`keys.test.ts`, `vimAudit.test.ts`, folder browser, SSH targets, copy, markdown) pass for Agents.
