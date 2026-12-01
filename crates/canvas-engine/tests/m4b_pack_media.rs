@@ -501,10 +501,13 @@ fn widget_html_in_canvas_emits_z_ordered_quad_when_enabled() -> Result<(), Strin
     assert!(!engine.html_in_canvas_enabled());
     assert_eq!(engine.prepare_frame(vp).image_quad_count(), 0);
 
-    // Enabled: emits ImageAssetKind::WidgetHtml keyed by node_id even before any interaction.
+    // Enabled: emits ImageAssetKind::WidgetHtml keyed by node_id even before any interaction,
+    // and emits an overlay Z-split boundary while readable so higher-z ink stays on top of live LRU widgets.
     engine.set_html_in_canvas_enabled(true);
     let frame = engine.prepare_frame(vp);
     assert_eq!(frame.image_quad_count(), 1);
+    assert!(frame.overlay_draw_op_start > 0);
+    assert!(frame.overlay_draw_op_start <= frame.draw_ops.len());
     let [a0] = frame.image_assets else {
         return Err(format!("expected 1 asset, got {}", frame.image_assets.len()));
     };

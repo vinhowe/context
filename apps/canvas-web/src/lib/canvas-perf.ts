@@ -77,8 +77,8 @@ export function createCameraProjectionScheduler(deps: CameraHudSchedulerDeps) {
         const bridge = deps.getBridge();
         const el = deps.getCanvasEl();
         if (bridge && el) deps.setView(patchActiveEditOverlay(bridge, el, deps.getView(), edit));
-        if (edit.hasActiveWidget) deps.refreshWidgets();
       }
+      if (edit.hasActiveWidget) deps.refreshWidgets();
       clearTimer();
       settleTimer = setTimeout(() => {
         settleTimer = null;

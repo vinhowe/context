@@ -1,13 +1,17 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Check } from "@lucide/svelte";
+  import { Check, GripHorizontal } from "@lucide/svelte";
   import { onDestroy, untrack } from "svelte";
+  import type { WidgetDragHandlers } from "#lib/canvas-widget-bindings";
   import { parseWidgetPostMessage, type VisibleWidget, type WidgetPostMessage } from "#lib/wasm/widget-types";
   import { buildWidgetSrcdoc, createWidgetWatchdog, parseWidgetStateJson } from "#lib/widget-session";
 
   interface Props {
     widget: VisibleWidget;
     nonce: number;
+    interactive: boolean;
+    showDone: boolean;
+    dragHandlers?: WidgetDragHandlers | undefined;
     onMessage: (nodeId: string, raw: unknown) => boolean;
     onTimeout: (nodeId: string) => void;
     onDone: () => void;
@@ -17,6 +21,8 @@
 
   let iframeEl: HTMLIFrameElement | undefined = $state();
   let isReady = $state(false);
+  let dragging = $state(false);
+  let dragOrigin: { pointerId: number; clientX: number; clientY: number; sx: number; sy: number } | null = null;
   let loadedKey = "";
   let currentNodeId = "";
   let loadedStateJson = "";
@@ -24,6 +30,48 @@
   let pendingSrcdoc: string | null = null;
   let hostLoadSeq = 0;
   const useSandboxHostUrl = typeof window !== "undefined" && window.location.protocol === "app:";
+
+  function onGripDown(e: PointerEvent): void {
+    if (e.button !== 0 || !p.dragHandlers) return;
+    e.stopPropagation();
+    e.preventDefault();
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic pointer capture failures.
+    }
+    const sx = p.widget.screen_x + p.widget.screen_width * 0.5;
+    const sy = p.widget.screen_y + Math.min(16, p.widget.screen_height * 0.5);
+    dragOrigin = { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, sx, sy };
+    dragging = true;
+    p.dragHandlers.onDragStart(sx, sy, e);
+  }
+
+  function onGripMove(e: PointerEvent): void {
+    if (!dragOrigin || dragOrigin.pointerId !== e.pointerId || !p.dragHandlers) return;
+    e.stopPropagation();
+    p.dragHandlers.onDragMove(
+      dragOrigin.sx + (e.clientX - dragOrigin.clientX),
+      dragOrigin.sy + (e.clientY - dragOrigin.clientY),
+      e,
+    );
+  }
+
+  function onGripUp(e: PointerEvent): void {
+    if (!dragOrigin || dragOrigin.pointerId !== e.pointerId || !p.dragHandlers) return;
+    e.stopPropagation();
+    const o = dragOrigin;
+    dragOrigin = null;
+    dragging = false;
+    p.dragHandlers.onDragEnd(o.sx + (e.clientX - o.clientX), o.sy + (e.clientY - o.clientY), e);
+  }
+
+  function onGripCancel(): void {
+    if (!dragOrigin) return;
+    dragOrigin = null;
+    dragging = false;
+    p.dragHandlers?.onDragCancel();
+  }
 
   const watchdog = createWidgetWatchdog(2500, () => {
     if (currentNodeId.length > 0) {
@@ -131,30 +179,60 @@
 
 <svelte:window onmessage={handleWindowMessage} />
 
-<div
-  class="pointer-events-auto relative h-full w-full overflow-hidden rounded-[inherit] transition-opacity duration-75 {isReady
-    ? 'border border-foreground/45 bg-surface opacity-100 shadow-md'
-    : 'bg-transparent opacity-0'}"
->
-  <iframe
-    bind:this={iframeEl}
-    data-widget-sandbox={p.widget.node_id}
-    title={p.widget.title ?? p.widget.bundle_id}
-    sandbox="allow-scripts"
-    referrerpolicy="no-referrer"
-    class="block origin-top-left border-0 bg-surface"
-    style:width="{worldWidth}px"
-    style:height="{worldHeight}px"
-    style:transform="scale({worldZoom})"
-  ></iframe>
+<div class="group relative h-full w-full rounded-[inherit] pointer-events-none">
+  {#if p.interactive && isReady}
+    <div
+      role="button"
+      tabindex="-1"
+      aria-label="Move {p.widget.title ?? p.widget.bundle_id}"
+      data-widget-grip={p.widget.node_id}
+      onpointerdown={onGripDown}
+      onpointermove={onGripMove}
+      onpointerup={onGripUp}
+      onpointercancel={onGripCancel}
+      class="pointer-events-auto absolute -top-6 left-0 inline-flex h-5 max-w-full items-center gap-1 rounded-md border border-border/80 bg-surface/90 px-1.5 text-2xs font-medium text-muted-foreground shadow-xs backdrop-blur-xs transition-opacity {dragging
+        ? 'cursor-grabbing opacity-100 text-foreground'
+        : p.widget.is_selected
+          ? 'cursor-grab opacity-95 hover:text-foreground'
+          : 'cursor-grab opacity-45 hover:opacity-100 hover:text-foreground'}"
+    >
+      <GripHorizontal class="size-3 shrink-0" />
+      <span class="truncate">{p.widget.title ?? p.widget.bundle_id}</span>
+    </div>
+  {/if}
 
-  <button
-    type="button"
-    data-widget-done
-    onclick={() => p.onDone()}
-    class="absolute top-1.5 right-1.5 z-10 inline-flex items-center gap-1 rounded-[6px] border border-border bg-surface/95 px-2 py-0.5 text-[11px] font-medium text-foreground shadow-xs hover:bg-accent"
+  <div
+    class="relative h-full w-full overflow-hidden rounded-[inherit] transition-opacity duration-75 {p.interactive &&
+    isReady
+      ? 'pointer-events-auto'
+      : 'pointer-events-none'} {isReady
+      ? p.showDone
+        ? 'border border-foreground/45 bg-surface opacity-100 shadow-md'
+        : 'bg-surface opacity-100'
+      : 'bg-transparent opacity-0'}"
   >
-    <Check class="size-3" />
-    <Copy id="widget.done" />
-  </button>
+    <iframe
+      bind:this={iframeEl}
+      data-widget-sandbox={p.widget.node_id}
+      title={p.widget.title ?? p.widget.bundle_id}
+      sandbox="allow-scripts"
+      referrerpolicy="no-referrer"
+      class="block origin-top-left border-0 bg-transparent"
+      style:width="{worldWidth}px"
+      style:height="{worldHeight}px"
+      style:transform="scale({worldZoom})"
+    ></iframe>
+
+    {#if p.showDone && isReady}
+      <button
+        type="button"
+        data-widget-done
+        onclick={() => p.onDone()}
+        class="pointer-events-auto absolute top-1.5 right-1.5 z-10 inline-flex items-center gap-1 rounded-[6px] border border-border bg-surface/95 px-2 py-0.5 text-[11px] font-medium text-foreground shadow-xs hover:bg-accent"
+      >
+        <Check class="size-3" />
+        <Copy id="widget.done" />
+      </button>
+    {/if}
+  </div>
 </div>

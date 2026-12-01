@@ -2,14 +2,23 @@ import { buildWidgetActions } from "#lib/canvas-projection";
 import { captureHtmlSnapshotDataUrl } from "#lib/gpu/html-snapshot-capture";
 import type { SurfaceRenderer } from "#lib/gpu/types";
 import type { LiveFrameCoordinator } from "#lib/live-frame-controller";
+import { encodePointerMods } from "#lib/pointer-modifiers";
 import type { CanvasBridge } from "#lib/wasm/bridge";
 import type { VisibleWidget } from "#lib/wasm/widget-types";
 import {
-  bindWidgetController,
+  createWidgetController,
   EMPTY_WIDGET_VIEW,
+  type WidgetController,
   type WidgetLayerActions,
   type WidgetViewState,
 } from "#lib/widget-session";
+
+export interface WidgetDragHandlers {
+  onDragStart: (sx: number, sy: number, e: PointerEvent) => void;
+  onDragMove: (sx: number, sy: number, e: PointerEvent) => void;
+  onDragEnd: (sx: number, sy: number, e: PointerEvent) => void;
+  onDragCancel: () => void;
+}
 
 const HANDLE_MARGIN_PX = 14;
 const TAP_SLOP_PX = 4;
@@ -34,6 +43,7 @@ function createSelectedWidgetTapActivator(opts: {
   getSelectedIds: () => readonly string[];
   getWidgetView: () => WidgetViewState;
   onActivate: (sx: number, sy: number) => boolean;
+  onCanvasPointerActive?: ((active: boolean) => void) | undefined;
 }) {
   let pending: { pointerId: number; sx: number; sy: number } | null = null;
   const toCanvasPoint = (e: PointerEvent): { sx: number; sy: number } | null => {
@@ -43,6 +53,7 @@ function createSelectedWidgetTapActivator(opts: {
   return {
     onpointerdown(e: PointerEvent): void {
       pending = null;
+      opts.onCanvasPointerActive?.(true);
       if (!opts.isSelectReady() || !isPlainPrimaryPointer(e)) return;
       const selected = opts.getSelectedIds();
       const view = opts.getWidgetView();
@@ -54,6 +65,7 @@ function createSelectedWidgetTapActivator(opts: {
       }
     },
     onpointerup(e: PointerEvent): void {
+      opts.onCanvasPointerActive?.(false);
       const tap = pending;
       pending = null;
       if (!tap || tap.pointerId !== e.pointerId) return;
@@ -61,47 +73,103 @@ function createSelectedWidgetTapActivator(opts: {
       if (pt && Math.hypot(pt.sx - tap.sx, pt.sy - tap.sy) < TAP_SLOP_PX) opts.onActivate(pt.sx, pt.sy);
     },
     onpointercancel(): void {
+      opts.onCanvasPointerActive?.(false);
       pending = null;
     },
   };
 }
 
-/** Bind widget session controller, raster capture, tap activation, and live-frame sync for `CanvasApp`. */
-export function createCanvasWidgetBindings(deps: {
+function createWidgetDragHandlers(deps: {
+  getBridge: () => CanvasBridge | null;
+  isApple: () => boolean;
+  onOverlayChanged: () => void;
+  onCommitUi: () => void;
+}): WidgetDragHandlers {
+  const moveSample = new Float64Array(4);
+  return {
+    onDragStart(sx, sy, e) {
+      deps
+        .getBridge()
+        ?.canvas.pointerDownUnified(sx, sy, e.timeStamp, e.pressure, encodePointerMods(e, deps.isApple()), false);
+      deps.onOverlayChanged();
+    },
+    onDragMove(sx, sy, e) {
+      moveSample[0] = sx;
+      moveSample[1] = sy;
+      moveSample[2] = e.timeStamp;
+      moveSample[3] = e.pressure;
+      deps.getBridge()?.canvas.pointerMoveUnifiedBatch(moveSample, encodePointerMods(e, deps.isApple()));
+      deps.onOverlayChanged();
+    },
+    onDragEnd(sx, sy, e) {
+      deps.getBridge()?.canvas.pointerUpUnified(sx, sy, e.timeStamp, e.pressure);
+      deps.onCommitUi();
+    },
+    onDragCancel() {
+      deps.getBridge()?.canvas.pointerCancel();
+      deps.onCommitUi();
+    },
+  };
+}
+
+export interface CanvasWidgetBindingDeps {
   getBridge: () => CanvasBridge | null;
   getCanvasEl: () => HTMLCanvasElement | undefined;
   getRenderer: () => SurfaceRenderer | null;
   getLiveFrames: () => LiveFrameCoordinator | null;
   isActive: () => boolean;
+  isReadOnly: () => boolean;
+  isApple: () => boolean;
   isSelectReady: () => boolean;
   getSelectedIds: () => readonly string[];
   setWidgetView: (next: WidgetViewState) => void;
+  onCanvasPointerActive?: ((active: boolean) => void) | undefined;
+  onOverlayChanged: () => void;
   onCommitUi: () => void;
-}): {
-  widgetCtrl: ReturnType<typeof bindWidgetController>;
+}
+
+export interface CanvasWidgetBindings {
+  widgetCtrl: WidgetController;
   widgetActions: WidgetLayerActions;
+  widgetDrag: WidgetDragHandlers;
   widgetTap: ReturnType<typeof createSelectedWidgetTapActivator>;
   setOverlayCanvas: (el: HTMLCanvasElement | null) => void;
   syncOverlayCanvas: (renderer: SurfaceRenderer | null) => void;
   updateWidgetState: (id: string, json: string, sum?: string | null) => void;
-} {
-  let latestView: WidgetViewState = EMPTY_WIDGET_VIEW;
-  let overlayCanvas: HTMLCanvasElement | null = null;
-  const widgetCtrl = bindWidgetController({
-    getBridge: deps.getBridge,
-    getViewport: () => {
+}
+
+function buildBoundWidgetController(
+  deps: CanvasWidgetBindingDeps,
+  onViewChange: (next: WidgetViewState) => void,
+): WidgetController {
+  return createWidgetController({
+    readVisibleWidgets: () => {
+      const b = deps.getBridge();
       const el = deps.getCanvasEl();
-      return el ? { width: el.clientWidth, height: el.clientHeight } : null;
+      return b && el ? b.readVisibleWidgets(el.clientWidth, el.clientHeight) : [];
     },
+    readActiveWidgetSession: () => deps.getBridge()?.readActiveWidgetSession() ?? null,
+    beginWidgetInteractionAt: (sx, sy) => deps.getBridge()?.beginWidgetInteractionAt(sx, sy) ?? null,
+    endWidgetInteraction: () => deps.getBridge()?.endWidgetInteraction(),
+    updateWidgetState: (id, json, summary) => deps.getBridge()?.updateWidgetState(id, json, summary) ?? false,
+    updateWidgetRuntime: (commit) => deps.getBridge()?.updateWidgetRuntime(commit) ?? false,
+    isReadOnly: deps.isReadOnly,
     captureRasterSnapshot: (req) =>
       deps.getRenderer()?.supportsHtmlInCanvas ? captureHtmlSnapshotDataUrl(req) : Promise.resolve(null),
-    onViewChange: (next) => {
-      latestView = next;
-      deps.setWidgetView(next);
-      deps.getRenderer()?.setWidgetSources?.(next.htmlSources);
-      deps.getLiveFrames()?.syncWidgets(next.widgets, next.active?.node_id ?? null, deps.isActive());
-    },
+    onWidgetsUpdated: onViewChange,
     onCommitUi: deps.onCommitUi,
+  });
+}
+
+/** Bind widget session controller, raster capture, tap activation, and live-frame sync for `CanvasApp`. */
+export function createCanvasWidgetBindings(deps: CanvasWidgetBindingDeps): CanvasWidgetBindings {
+  let latestView: WidgetViewState = EMPTY_WIDGET_VIEW;
+  let overlayCanvas: HTMLCanvasElement | null = null;
+  const widgetCtrl = buildBoundWidgetController(deps, (next) => {
+    latestView = next;
+    deps.setWidgetView(next);
+    deps.getRenderer()?.setWidgetSources?.(next.htmlSources);
+    deps.getLiveFrames()?.syncWidgets(next.widgets, next.active?.node_id ?? null, deps.isActive());
   });
   const widgetTap = createSelectedWidgetTapActivator({
     getCanvasEl: deps.getCanvasEl,
@@ -109,10 +177,13 @@ export function createCanvasWidgetBindings(deps: {
     getSelectedIds: deps.getSelectedIds,
     getWidgetView: () => latestView,
     onActivate: (sx, sy) => widgetCtrl.activateAt(sx, sy),
+    onCanvasPointerActive: deps.onCanvasPointerActive,
   });
+  const widgetDrag = createWidgetDragHandlers(deps);
   return {
     widgetCtrl,
     widgetActions: buildWidgetActions(widgetCtrl),
+    widgetDrag,
     widgetTap,
     setOverlayCanvas: (el) => {
       overlayCanvas = el;

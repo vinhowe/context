@@ -92,7 +92,8 @@ function buildBootstrapScript(widgetId: string, stateJson: string): string {
     'window.addEventListener("error",function(ev){bootFailed=true;post({type:"error",message:(ev&&ev.message)||"Widget script error"});});' +
     'window.addEventListener("unhandledrejection",function(ev){bootFailed=true;var r=ev&&ev.reason;post({type:"error",message:r?String(r.message||r):"Unhandled rejection"});});' +
     'window.addEventListener("message",function(ev){if(!ev||!ev.data)return;if(ev.data.type==="widgetStateUpdate"&&ev.source===window.parent){applyExternalState(ev.data.state);return;}if(ev.data.type!=="captureSnapshot")return;emitDomSnapshot();var svg=document.querySelector("svg");if(svg&&typeof XMLSerializer!=="undefined"){var xml=new XMLSerializer().serializeToString(svg);if(xml.toLowerCase().indexOf("<script")===-1){post({type:"snapshot",dataUrl:"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(xml)});}}});' +
-    'window.addEventListener("DOMContentLoaded",function(){if(!bootFailed){post({type:"ready"});setTimeout(emitDomSnapshot,0);}});' +
+    'function notifyReady(){if(bootFailed)return;post({type:"ready"});setTimeout(emitDomSnapshot,0);}' +
+    'window.addEventListener("DOMContentLoaded",function(){if(typeof requestAnimationFrame==="function"){requestAnimationFrame(function(){requestAnimationFrame(notifyReady);});}else{notifyReady();}});' +
     "})();</script>"
   );
 }

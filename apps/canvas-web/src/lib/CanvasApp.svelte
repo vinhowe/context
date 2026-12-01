@@ -45,13 +45,13 @@
   let toolMode = $state<ToolMode>("select");
   let toolPrefs = $state<ToolPrefsSnapshot>(DEFAULT_TOOL_PREFS);
   let spacePanning = $state(false);
+  let canvasPointerDown = $state(false);
   let paletteOpen = $state(false);
   let switcherOpen = $state(false);
   let shareOpen = $state(false);
   let isApple = $state(false);
   let contextMenu = $state<CanvasContextMenuState | null>(null);
-  let editingSectionId = $state<string | null>(null);
-  let editingConnectorId = $state<string | null>(null);
+  let inlineEdit = $state<{ kind: "section" | "connector"; id: string } | null>(null);
   let vimSubMode = $state<VimSubMode | null>(null);
   let hud = $state<CanvasHudState>(DEFAULT_HUD_STATE);
   let view = $state<CanvasOverlaySnapshot>(EMPTY_OVERLAY_SNAPSHOT);
@@ -75,39 +75,40 @@
   const togglePalette = (open?: boolean): void => {
     if (!openHostPalette(open)) paletteOpen = open ?? !paletteOpen;
   };
-  const selectBoard = (boardId: string): void => (
-    (meta = { ...meta, deletedNotice: null }),
-    void sessionManager?.switchBoard(boardId)
-  );
+  const selectBoard = (boardId: string): void => {
+    meta = { ...meta, deletedNotice: null };
+    void sessionManager?.switchBoard(boardId);
+  };
 
-  const { widgetCtrl, widgetActions, widgetTap, setOverlayCanvas, syncOverlayCanvas, updateWidgetState } =
-    createCanvasWidgetBindings({
-      getBridge: () => bridge,
-      getCanvasEl: () => canvasEl,
-      getRenderer: () => renderer,
-      getLiveFrames: () => liveFrameCoord,
-      isActive: () => active,
-      isSelectReady: () => !bootSession.readOnly && toolMode === "select",
-      getSelectedIds: () => view.selectionOverlay.selected_ids,
-      setWidgetView: (next) => (widgetView = next),
-      onCommitUi: commitAndDirty,
-    });
+  const widgetBindings = createCanvasWidgetBindings({
+    getBridge: () => bridge,
+    getCanvasEl: () => canvasEl,
+    getRenderer: () => renderer,
+    getLiveFrames: () => liveFrameCoord,
+    isActive: () => active,
+    isReadOnly: () => bootSession.readOnly,
+    isApple: () => isApple,
+    isSelectReady: () => !bootSession.readOnly && toolMode === "select",
+    getSelectedIds: () => view.selectionOverlay.selected_ids,
+    setWidgetView: (next) => (widgetView = next),
+    onCanvasPointerActive: (down) => (canvasPointerDown = down),
+    onOverlayChanged: () => (refreshOverlayProjection(), markDirty()),
+    onCommitUi: commitAndDirty,
+  });
 
   const setInlineEdit = (kind: "section" | "connector", id: string | null, dirty = true): void => {
     const next = syncInlineEdit(bridge, kind, id, dirty ? markDirty : undefined);
-    if (kind === "section") editingSectionId = next;
-    else editingConnectorId = next;
+    inlineEdit = next ? { kind, id: next } : null;
   };
   const commitInlineEdit = (kind: "section" | "connector", id: string, value: string): void => {
-    if ((kind === "section" ? editingSectionId : editingConnectorId) !== id) return;
+    if (inlineEdit?.kind !== kind || inlineEdit.id !== id) return;
     setInlineEdit(kind, null);
-    if (kind === "section") styleActions.setSectionTitle(id, value);
-    else styleActions.setConnectorLabel(id, value);
+    kind === "section" ? styleActions.setSectionTitle(id, value) : styleActions.setConnectorLabel(id, value);
   };
   const refreshOverlayProjection = (): void => {
     if (!bridge || !canvasEl) return;
     view = readOverlaySnapshot(bridge, canvasEl, view.semanticNodes);
-    widgetCtrl.refresh();
+    widgetBindings.widgetCtrl.refresh();
   };
   const syncUiSlice = (): void => {
     if (!bridge || !canvasEl) return;
@@ -116,16 +117,15 @@
       toolMode,
       semanticNodes: view.semanticNodes,
     }));
-    widgetCtrl.refresh();
+    widgetBindings.widgetCtrl.refresh();
     syncTransport?.flushOutbox();
   };
   const resetOverlays = (): void => {
-    widgetCtrl.reset();
+    widgetBindings.widgetCtrl.reset();
     widgetView = EMPTY_WIDGET_VIEW;
-    setInlineEdit("section", null, false);
-    setInlineEdit("connector", null, false);
+    if (inlineEdit) setInlineEdit(inlineEdit.kind, null, false);
     contextMenu = hoverPos = vimSubMode = null;
-    paletteOpen = switcherOpen = shareOpen = isDrawingInk = spacePanning = false;
+    paletteOpen = switcherOpen = shareOpen = isDrawingInk = spacePanning = canvasPointerDown = false;
     view = EMPTY_OVERLAY_SNAPSHOT;
   };
 
@@ -151,7 +151,7 @@
     togglePalette: () => togglePalette(),
     onEditSection: (id) => setInlineEdit("section", id),
     onEditConnector: (id) => setInlineEdit("connector", id),
-    onActivateWidget: (sx, sy) => widgetCtrl.activateAt(sx, sy),
+    onActivateWidget: (sx, sy) => widgetBindings.widgetCtrl.activateAt(sx, sy),
     refreshProjection: refreshOverlayProjection,
     syncUiSlice,
     markDirty,
@@ -160,9 +160,10 @@
   const activeVimSubMode = $derived<VimSubMode | null>(
     toolPrefs.vim_mode && view.editSession !== null ? (vimSubMode ?? "normal") : null,
   );
-  const isEditingAny = $derived(
-    view.editSession !== null || editingSectionId !== null || editingConnectorId !== null || widgetView.active !== null,
+  const widgetsInteractive = $derived(
+    !bootSession.readOnly && toolMode === "select" && !spacePanning && !canvasPointerDown,
   );
+  const isEditingAny = $derived(view.editSession !== null || inlineEdit !== null || widgetView.active !== null);
 
   const keyHandlers = createKeyHandlers({
     getBridge: () => bridge,
@@ -177,13 +178,8 @@
   $effect(() => {
     const isActive = active;
     untrack(() => {
-      if (isActive) {
-        refreshOverlayProjection();
-        markDirty();
-      } else {
-        contextMenu = null;
-        spacePanning = false;
-      }
+      if (isActive) (refreshOverlayProjection(), markDirty());
+      else ((contextMenu = null), (spacePanning = false));
       liveFrameCoord?.syncWidgets(widgetView.widgets, widgetView.active?.node_id ?? null, isActive);
     });
   });
@@ -207,7 +203,10 @@
       getToolPrefs: () => toolPrefs,
       isActive: () => active,
       onSessionResolved: (boot) => (bootSession = boot),
-      onResourcesChanged: (res) => (({ bridge, renderer, sync: syncTransport } = res), syncOverlayCanvas(renderer)),
+      onResourcesChanged: (res) => (
+        ({ bridge, renderer, sync: syncTransport } = res),
+        widgetBindings.syncOverlayCanvas(renderer)
+      ),
       onBoardReady: commitAndDirty,
       onMetadataChanged: (m) => (meta = { ...meta, boards: m.boards, folders: m.folders, title: m.currentTitle }),
       onStatusChange: (syncStatus, syncPending) => (hud = { ...hud, syncStatus, syncPending }),
@@ -224,11 +223,11 @@
       setZoomPercent: (zoomPercent) => (hud = { ...hud, zoomPercent }),
       getEditState: () => ({
         isEditingAny,
-        editingSectionId,
-        editingConnectorId,
-        hasActiveWidget: widgetView.active !== null,
+        editingSectionId: inlineEdit?.kind === "section" ? inlineEdit.id : null,
+        editingConnectorId: inlineEdit?.kind === "connector" ? inlineEdit.id : null,
+        hasActiveWidget: widgetView.active !== null || widgetView.liveIds.size > 0,
       }),
-      refreshWidgets: () => widgetCtrl.refresh(),
+      refreshWidgets: () => widgetBindings.widgetCtrl.refresh(),
       onOverlayChanged: refreshOverlayProjection,
       onCommitUi: commitAndDirty,
       onWakeReady: (wake) => (wakeLoop = wake),
@@ -251,31 +250,27 @@
     bind:this={canvasEl}
     class="block h-full w-full touch-none select-none [-webkit-touch-callout:none] [-webkit-user-select:none]"
     style:cursor={canvasCursor}
-    {...widgetTap}
+    {...widgetBindings.widgetTap}
     ondblclick={uiHandlers.handleDblClick}
     oncontextmenu={uiHandlers.handleContextMenu}
   ></canvas>
   <CanvasViewportLayers
     readOnly={bootSession.readOnly}
     visibleSections={view.visibleSections}
-    {editingSectionId}
     visibleConnectors={view.visibleConnectors}
-    {editingConnectorId}
+    {inlineEdit}
     {widgetView}
-    {widgetActions}
+    {widgetBindings}
+    {widgetsInteractive}
     {liveFrameStatuses}
-    onUpdateWidgetState={updateWidgetState}
     editSession={view.editSession}
     vimMode={toolPrefs.vim_mode}
     onVimSubModeChange={(mode: VimSubMode | null) => (vimSubMode = mode)}
     layoutMath={(latex: string, display: boolean) => bridge?.layoutMath(latex, display) ?? null}
-    onCommitSectionTitle={(id: string, title: string) => commitInlineEdit("section", id, title)}
-    onCancelSectionEdit={() => setInlineEdit("section", null)}
-    onCommitConnectorLabel={(id: string, label: string) => commitInlineEdit("connector", id, label)}
-    onCancelConnectorEdit={() => setInlineEdit("connector", null)}
+    onCommitInlineEdit={commitInlineEdit}
+    onCancelInlineEdit={(kind) => setInlineEdit(kind, null)}
     onSplice={(s: TextSpliceInput) => applyCardTextSplice(bridge, bootSession.readOnly, s, commitAndDirty)}
     onCloseEditor={uiHandlers.closeEditor}
-    onOverlayCanvas={setOverlayCanvas}
   />
   <CanvasChrome
     {bootSession}

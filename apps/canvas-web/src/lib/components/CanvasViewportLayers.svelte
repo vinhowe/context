@@ -1,5 +1,6 @@
 <script lang="ts">
   import { CANVAS_Z } from "#lib/canvas-layers";
+  import type { CanvasWidgetBindings } from "#lib/canvas-widget-bindings";
   import CardEditorOverlay from "#lib/components/CardEditorOverlay.svelte";
   import CardLayer from "#lib/components/CardLayer.svelte";
   import ConnectorLabelLayer from "#lib/components/ConnectorLabelLayer.svelte";
@@ -16,63 +17,62 @@
     VisibleConnector,
     VisibleSection,
   } from "#lib/wasm/bridge";
-  import type { WidgetLayerActions, WidgetViewState } from "#lib/widget-session";
+  import type { WidgetViewState } from "#lib/widget-session";
 
   interface Props {
     readOnly: boolean;
     visibleSections: VisibleSection[];
-    editingSectionId: string | null;
     visibleConnectors: VisibleConnector[];
-    editingConnectorId: string | null;
+    inlineEdit: { kind: "section" | "connector"; id: string } | null;
     widgetView: WidgetViewState;
-    widgetActions: WidgetLayerActions;
+    widgetBindings: CanvasWidgetBindings;
+    widgetsInteractive?: boolean | undefined;
     liveFrameStatuses?: ReadonlyMap<string, LiveAppFrameStatus> | undefined;
-    onUpdateWidgetState?: ((nodeId: string, stateJson: string, summary?: string | null) => void) | undefined;
     editSession: EditSessionView | null;
     vimMode: boolean;
     onVimSubModeChange?: ((mode: VimSubMode | null) => void) | undefined;
     layoutMath: (latex: string, display: boolean) => MathLayout | null;
-    onCommitSectionTitle: (nodeId: string, title: string) => void;
-    onCancelSectionEdit: () => void;
-    onCommitConnectorLabel: (nodeId: string, label: string) => void;
-    onCancelConnectorEdit: () => void;
+    onCommitInlineEdit: (kind: "section" | "connector", id: string, value: string) => void;
+    onCancelInlineEdit: (kind: "section" | "connector") => void;
     onSplice: (splice: TextSpliceInput) => void;
     onCloseEditor: () => void;
-    onOverlayCanvas?: ((el: HTMLCanvasElement | null) => void) | undefined;
   }
 
   const p: Props = $props();
   let overlayCanvasEl: HTMLCanvasElement | undefined = $state();
   $effect(() => {
     const el = overlayCanvasEl ?? null;
-    p.onOverlayCanvas?.(el);
-    return () => p.onOverlayCanvas?.(null);
+    p.widgetBindings.setOverlayCanvas(el);
+    return () => p.widgetBindings.setOverlayCanvas(null);
   });
 </script>
 
 <SectionLayer
   sections={p.visibleSections}
-  editingSectionId={p.editingSectionId}
-  onCommitTitle={p.onCommitSectionTitle}
-  onCancelEdit={p.onCancelSectionEdit}
+  editingSectionId={p.inlineEdit?.kind === "section" ? p.inlineEdit.id : null}
+  onCommitTitle={(id, value) => p.onCommitInlineEdit("section", id, value)}
+  onCancelEdit={() => p.onCancelInlineEdit("section")}
 />
 <ConnectorLabelLayer
   connectors={p.visibleConnectors}
-  editingConnectorId={p.editingConnectorId}
-  onCommitLabel={p.onCommitConnectorLabel}
-  onCancelEdit={p.onCancelConnectorEdit}
+  editingConnectorId={p.inlineEdit?.kind === "connector" ? p.inlineEdit.id : null}
+  onCommitLabel={(id, value) => p.onCommitInlineEdit("connector", id, value)}
+  onCancelEdit={() => p.onCancelInlineEdit("connector")}
 />
 <CardLayer />
 <WidgetLayer
   widgets={p.widgetView.widgets}
   activeWidget={p.widgetView.active}
-  sandboxNonce={p.widgetView.nonce}
+  liveIds={p.widgetView.liveIds}
+  resetNonce={p.widgetView.resetNonce}
   readOnly={p.readOnly}
+  widgetsInteractive={p.widgetsInteractive ?? !p.readOnly}
+  widgetDrag={p.widgetBindings.widgetDrag}
   liveFrameStatuses={p.liveFrameStatuses}
-  onUpdateWidgetState={p.onUpdateWidgetState}
-  onMessage={p.widgetActions.onMessage}
-  onTimeout={p.widgetActions.onTimeout}
-  onDone={p.widgetActions.onDone}
+  onUpdateWidgetState={p.widgetBindings.updateWidgetState}
+  onMessage={p.widgetBindings.widgetActions.onMessage}
+  onTimeout={p.widgetBindings.widgetActions.onTimeout}
+  onDone={p.widgetBindings.widgetActions.onDone}
 />
 <canvas
   bind:this={overlayCanvasEl}
