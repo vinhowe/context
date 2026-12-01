@@ -506,9 +506,14 @@ fn widget_html_in_canvas_emits_z_ordered_quad_when_enabled() -> Result<(), Strin
     assert_eq!(a0.kind, ImageAssetKind::WidgetHtml);
     assert_eq!(a0.node_id.as_deref(), Some(wid.0.as_str()));
 
-    // Activating interaction hides the resting GPU quad so the live Focus-Swap sandbox takes over.
+    // Activating interaction hides the resting GPU quad when only Focus-Swap DOM sandbox is active.
     assert!(engine.begin_widget_interaction(&wid).is_some());
     assert_eq!(engine.prepare_frame(vp).image_quad_count(), 0);
+
+    // When live in-canvas GPU widgets are enabled (Electron offscreen WebContents), the z-ordered
+    // GPU quad stays painted even during interaction so ink above the widget stays on top.
+    engine.set_live_widgets_in_canvas(true);
+    assert_eq!(engine.prepare_frame(vp).image_quad_count(), 1);
     Ok(())
 }
 

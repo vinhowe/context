@@ -5,7 +5,7 @@
  * forwards interactive mouse/wheel/keyboard input, captures bounded Retina snapshots for
  * iPad/Safari/offline durability, and runs live DOM design linting.
  */
-import { BrowserWindow, type NativeImage, type WebContents } from "electron";
+import { BrowserWindow, session, type NativeImage, type WebContents } from "electron";
 import type {
   CanvasLiveFrameBitmap,
   CanvasLiveFrameInput,
@@ -17,18 +17,30 @@ import {
   DESIGN_LINT_SCRIPT,
   dispatchLiveFrameInput,
   encodeBoundedNativeSnapshot,
+  ensureLockedWidgetSession,
   isAllowedElectronLiveFrameUrl,
+  isWidgetHtmlSpec,
+  parseWidgetConsoleMessage,
+  pushWidgetStateToWebContents,
+  toWidgetDataUrl,
+  WIDGET_SANDBOX_PARTITION,
 } from "./live-frames-helpers.js";
 
 export { encodeBoundedNativeSnapshot, isAllowedElectronLiveFrameUrl };
 
 const MAX_LIVE_FRAMES = 8;
-const MAX_FRAME_FPS = 30;
-const MIN_PAINT_INTERVAL_MS = Math.floor(1000 / MAX_FRAME_FPS);
+const ACTIVE_FRAME_FPS = 60;
+const RESTING_FRAME_FPS = 12;
+const ACTIVE_PAINT_INTERVAL_MS = 16;
+const RESTING_PAINT_INTERVAL_MS = 80;
 
 interface ManagedFrame {
   frameId: string;
   url: string;
+  isWidget: boolean;
+  htmlHash: string;
+  stateJson: string;
+  active: boolean;
   width: number;
   height: number;
   win: BrowserWindow;
@@ -45,15 +57,18 @@ export class LiveFrameManager {
   syncFrames(owner: WebContents, specs: readonly CanvasLiveFrameSpec[]): void {
     const wanted = new Set<string>();
     for (const raw of specs) {
-      if (!isAllowedElectronLiveFrameUrl(raw.url)) continue;
+      const isWidget = isWidgetHtmlSpec(raw);
+      if (!isWidget && !isAllowedElectronLiveFrameUrl(raw.url)) continue;
       wanted.add(raw.frameId);
-      const width = Math.max(160, Math.min(1920, Math.round(raw.width)));
-      const height = Math.max(160, Math.min(1440, Math.round(raw.height)));
+      const width = Math.max(120, Math.min(1920, Math.round(raw.width)));
+      const height = Math.max(80, Math.min(1440, Math.round(raw.height)));
+      const spec: CanvasLiveFrameSpec = { ...raw, width, height };
       const existing = this.frames.get(raw.frameId);
-      if (existing && !existing.win.isDestroyed()) {
-        this.updateExistingFrame(existing, owner, { url: raw.url, width, height, active: raw.active });
+      if (existing && !existing.win.isDestroyed() && existing.isWidget === isWidget) {
+        this.updateExistingFrame(existing, owner, spec);
       } else {
-        this.spawnFrame(owner, { frameId: raw.frameId, url: raw.url, width, height, active: raw.active });
+        if (existing) this.destroyFrame(raw.frameId, existing);
+        this.spawnFrame(owner, spec, isWidget);
       }
     }
     for (const [id, entry] of this.frames) {
@@ -122,7 +137,8 @@ export class LiveFrameManager {
     this.frames.clear();
   }
 
-  private spawnFrame(owner: WebContents, spec: CanvasLiveFrameSpec): void {
+  private spawnFrame(owner: WebContents, spec: CanvasLiveFrameSpec, isWidget: boolean): void {
+    if (isWidget) ensureLockedWidgetSession(session.fromPartition(WIDGET_SANDBOX_PARTITION));
     const win = new BrowserWindow({
       width: spec.width,
       height: spec.height,
@@ -134,12 +150,16 @@ export class LiveFrameManager {
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
-        partition: "persist:canvas-live-frames",
+        partition: isWidget ? WIDGET_SANDBOX_PARTITION : "persist:canvas-live-frames",
       },
     });
     const entry: ManagedFrame = {
       frameId: spec.frameId,
       url: spec.url,
+      isWidget,
+      htmlHash: spec.htmlHash ?? "",
+      stateJson: spec.stateJson ?? "{}",
+      active: spec.active,
       width: spec.width,
       height: spec.height,
       win,
@@ -151,7 +171,21 @@ export class LiveFrameManager {
     };
     this.frames.set(spec.frameId, entry);
     const wc = win.webContents;
-    wc.setFrameRate(spec.active ? MAX_FRAME_FPS : 12);
+    this.attachFrameListeners(entry, wc);
+    this.pushStatus(entry, "loading");
+    const targetUrl = isWidget && spec.html ? toWidgetDataUrl(spec.html) : spec.url;
+    void wc.loadURL(targetUrl).catch((err: unknown) => {
+      entry.failed = true;
+      this.pushStatus(entry, "offline", undefined, err instanceof Error ? err.message : String(err));
+    });
+  }
+
+  private attachFrameListeners(entry: ManagedFrame, wc: WebContents): void {
+    wc.setFrameRate(entry.active ? ACTIVE_FRAME_FPS : RESTING_FRAME_FPS);
+    if (entry.isWidget) {
+      wc.setWindowOpenHandler(() => ({ action: "deny" }));
+      wc.on("will-navigate", (ev) => ev.preventDefault());
+    }
     wc.on("paint", (_ev, _dirty, image) => this.handlePaint(entry, image));
     wc.on("did-start-loading", () => {
       entry.failed = false;
@@ -167,28 +201,46 @@ export class LiveFrameManager {
       this.pushStatus(entry, "offline", undefined, desc);
     });
     wc.on("console-message", (_ev, level, message) => {
+      if (entry.isWidget) {
+        const payload = parseWidgetConsoleMessage(message);
+        if (payload !== null) {
+          if (!entry.owner.isDestroyed()) {
+            entry.owner.send("canvas-frame:widget-msg", { frameId: entry.frameId, payload });
+          }
+          return;
+        }
+      }
       if (level >= 3 && entry.consoleErrors.length < 20) entry.consoleErrors.push(message);
-    });
-    this.pushStatus(entry, "loading");
-    void wc.loadURL(spec.url).catch((err: unknown) => {
-      entry.failed = true;
-      this.pushStatus(entry, "offline", undefined, err instanceof Error ? err.message : String(err));
     });
   }
 
-  private updateExistingFrame(
-    entry: ManagedFrame,
-    owner: WebContents,
-    next: { url: string; width: number; height: number; active: boolean },
-  ): void {
+  private updateWidgetFrame(entry: ManagedFrame, next: CanvasLiveFrameSpec): void {
+    const nextHash = next.htmlHash ?? "";
+    if (next.html && nextHash !== entry.htmlHash) {
+      entry.htmlHash = nextHash;
+      entry.stateJson = next.stateJson ?? entry.stateJson;
+      entry.failed = false;
+      void entry.win.webContents.loadURL(toWidgetDataUrl(next.html)).catch(() => {});
+    } else if (next.stateJson && next.stateJson !== entry.stateJson) {
+      entry.stateJson = next.stateJson;
+      pushWidgetStateToWebContents(entry.win.webContents, next.stateJson);
+    }
+  }
+
+  private updateExistingFrame(entry: ManagedFrame, owner: WebContents, next: CanvasLiveFrameSpec): void {
     entry.owner = owner;
+    entry.active = next.active;
     this.frames.delete(entry.frameId);
     this.frames.set(entry.frameId, entry);
-    entry.win.webContents.setFrameRate(next.active ? MAX_FRAME_FPS : 12);
+    entry.win.webContents.setFrameRate(next.active ? ACTIVE_FRAME_FPS : RESTING_FRAME_FPS);
     if (entry.width !== next.width || entry.height !== next.height) {
       entry.width = next.width;
       entry.height = next.height;
       entry.win.setContentSize(next.width, next.height);
+    }
+    if (entry.isWidget) {
+      this.updateWidgetFrame(entry, next);
+      return;
     }
     if (entry.url !== next.url) {
       entry.url = next.url;
@@ -205,7 +257,8 @@ export class LiveFrameManager {
   private handlePaint(entry: ManagedFrame, image: NativeImage): void {
     if (entry.failed || entry.owner.isDestroyed() || image.isEmpty()) return;
     const now = Date.now();
-    if (now - entry.lastPaintMs < MIN_PAINT_INTERVAL_MS) return;
+    const minInterval = entry.active ? ACTIVE_PAINT_INTERVAL_MS : RESTING_PAINT_INTERVAL_MS;
+    if (now - entry.lastPaintMs < minInterval) return;
     entry.lastPaintMs = now;
     const { width, height } = image.getSize();
     if (width <= 0 || height <= 0) return;

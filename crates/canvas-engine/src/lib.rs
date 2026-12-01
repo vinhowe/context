@@ -122,6 +122,7 @@ pub(crate) fn is_safe_camera(cam: Camera) -> bool {
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 struct HostRenderCaps {
     html_in_canvas: bool,
+    live_widgets_in_canvas: bool,
 }
 
 /// Headless, deterministic canvas session owning truth, sync state, camera, undo, and GPU scratch buffers.
@@ -243,6 +244,16 @@ impl CanvasEngine {
     #[must_use]
     pub const fn html_in_canvas_enabled(&self) -> bool {
         self.host_caps.html_in_canvas
+    }
+
+    /// Enable or disable in-canvas GPU compositing for live interactive `Widget` nodes (e.g. Electron offscreen WebContents).
+    pub fn set_live_widgets_in_canvas(&mut self, enabled: bool) {
+        self.host_caps.live_widgets_in_canvas = enabled;
+    }
+
+    #[must_use]
+    pub const fn live_widgets_in_canvas(&self) -> bool {
+        self.host_caps.live_widgets_in_canvas
     }
 
     #[must_use]
@@ -1240,6 +1251,7 @@ impl CanvasEngine {
             editing_section: self.editing_section.as_ref(),
             editing_connector: self.editing_connector.as_ref(),
             html_in_canvas_enabled: self.host_caps.html_in_canvas,
+            live_widgets_in_canvas: self.host_caps.live_widgets_in_canvas,
         })
     }
 

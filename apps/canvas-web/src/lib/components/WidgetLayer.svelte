@@ -1,7 +1,9 @@
 <script lang="ts">
   import { CANVAS_Z } from "#lib/canvas-layers";
   import LiveFrameOverlay from "#lib/components/LiveFrameOverlay.svelte";
+  import LiveWidgetSurface from "#lib/components/LiveWidgetSurface.svelte";
   import WidgetSandbox from "#lib/components/WidgetSandbox.svelte";
+  import { getCanvasHostConfig } from "#lib/host-config";
   import { isLiveAppFrameWidget, type LiveAppFrameStatus } from "#lib/live-frames";
   import type { VisibleWidget } from "#lib/wasm/widget-types";
 
@@ -18,6 +20,7 @@
   }
 
   const p: Props = $props();
+  const hasLiveWidgets = getCanvasHostConfig().liveFrames !== null;
 </script>
 
 <div class="pointer-events-none absolute inset-0 overflow-hidden" style:z-index={CANVAS_Z.widgets}>
@@ -40,6 +43,8 @@
             onUpdateState={(id, json, summary) => p.onUpdateWidgetState?.(id, json, summary)}
             onDone={p.onDone}
           />
+        {:else if hasLiveWidgets}
+          <LiveWidgetSurface {widget} onDone={p.onDone} />
         {:else}
           <WidgetSandbox
             {widget}

@@ -121,6 +121,9 @@
       else iframeEl.srcdoc = "";
     }
   });
+  const worldZoom = $derived(Math.max(0.01, p.widget.zoom));
+  const worldWidth = $derived(Math.max(1, p.widget.screen_width / worldZoom));
+  const worldHeight = $derived(Math.max(1, p.widget.screen_height / worldZoom));
 </script>
 
 <svelte:window onmessage={handleWindowMessage} />
@@ -134,7 +137,10 @@
     title={p.widget.title ?? p.widget.bundle_id}
     sandbox="allow-scripts"
     referrerpolicy="no-referrer"
-    class="block h-full w-full border-0 bg-surface"
+    class="block origin-top-left border-0 bg-surface"
+    style:width="{worldWidth}px"
+    style:height="{worldHeight}px"
+    style:transform="scale({worldZoom})"
   ></iframe>
 
   <button

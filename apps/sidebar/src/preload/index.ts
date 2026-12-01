@@ -99,6 +99,11 @@ const api = {
     ipcRenderer.on("canvas-frame:status", handler);
     return () => ipcRenderer.removeListener("canvas-frame:status", handler);
   },
+  onCanvasFrameWidgetMsg: (cb: (msg: Pushes["canvas-frame:widget-msg"]) => void): (() => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, msg: Pushes["canvas-frame:widget-msg"]) => cb(msg);
+    ipcRenderer.on("canvas-frame:widget-msg", handler);
+    return () => ipcRenderer.removeListener("canvas-frame:widget-msg", handler);
+  },
 };
 
 contextBridge.exposeInMainWorld("sidebar", api);

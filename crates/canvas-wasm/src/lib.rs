@@ -446,6 +446,12 @@ impl WasmCanvas {
         self.engine.set_html_in_canvas_enabled(enabled);
     }
 
+    /// Enable or disable in-canvas GPU compositing for live interactive `Widget` nodes.
+    #[wasm_bindgen(js_name = setLiveWidgetsInCanvas)]
+    pub fn set_live_widgets_in_canvas(&mut self, enabled: bool) {
+        self.engine.set_live_widgets_in_canvas(enabled);
+    }
+
     /// Report client-side media blob / PDF page resolution status (`"loading" | "loaded" | "missing" | "error"`).
     #[wasm_bindgen(js_name = setMediaAssetStatus)]
     pub fn set_media_asset_status(&mut self, sha256: &str, page_index: Option<u32>, status: &str) {

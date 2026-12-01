@@ -234,6 +234,7 @@
       onWakeReady: (wake) => (wakeLoop = wake),
       onLiveFrameStatuses: (next) => (liveFrameStatuses = next),
       onLiveFramesReady: (coord) => (liveFrameCoord = coord),
+      onWidgetMessage: widgetActions.onMessage,
       paletteBinding: {
         getActions: searchPaletteActions,
         runAction: (id) => uiHandlers.runAction(id, "palette"),

@@ -452,6 +452,7 @@ pub(crate) struct PackEnv<'a, T: TextCrdt> {
     pub editing_section: Option<&'a NodeId>,
     pub editing_connector: Option<&'a NodeId>,
     pub html_in_canvas_enabled: bool,
+    pub live_widgets_in_canvas: bool,
 }
 
 pub(crate) struct InlineLabelSpec<'a> {
@@ -1000,7 +1001,8 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             1.0,
             self.env.camera,
         );
-        if w.bundle_id != "app.frame"
+        let keep_in_canvas = w.bundle_id == "app.frame" || self.env.live_widgets_in_canvas;
+        if !keep_in_canvas
             && matches!(
                 self.env.tool,
                 ToolState::InteractingWidget { node_id } if node_id == &node.id
@@ -1058,7 +1060,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         } else {
             1.0_f32
         };
-        if self.env.html_in_canvas_enabled
+        if (self.env.html_in_canvas_enabled || self.env.live_widgets_in_canvas)
             && (w.html.map(str::trim).is_some_and(|h| !h.is_empty()) || w.bundle_id == "app.frame")
         {
             let fallback = w

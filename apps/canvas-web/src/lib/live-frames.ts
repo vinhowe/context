@@ -5,6 +5,7 @@
  */
 
 export const LIVE_APP_FRAME_BUNDLE_ID = "app.frame";
+export const LIVE_WIDGET_SANDBOX_URL = "widget://sandbox";
 
 export interface LiveAppFrameSpec {
   readonly frameId: string;
@@ -12,6 +13,10 @@ export interface LiveAppFrameSpec {
   readonly width: number;
   readonly height: number;
   readonly active: boolean;
+  /** Full sandboxed HTML document for offscreen HTML widgets (`url === "widget://sandbox"`). */
+  readonly html?: string | undefined;
+  readonly htmlHash?: string | undefined;
+  readonly stateJson?: string | undefined;
 }
 
 export interface LiveAppFrameBitmap {
@@ -67,6 +72,7 @@ export interface LiveAppFrameBridge {
   syncFrames(specs: readonly LiveAppFrameSpec[]): void;
   onFramePaint(cb: (frame: LiveAppFrameBitmap) => void): () => void;
   onFrameStatus(cb: (status: LiveAppFrameStatus) => void): () => void;
+  onWidgetMessage?: (cb: (msg: { frameId: string; payload: unknown }) => void) => () => void;
   sendInput(frameId: string, event: LiveAppFrameInputEvent): void;
   reload(frameId: string): void;
   captureSnapshot(frameId: string): Promise<string | null>;

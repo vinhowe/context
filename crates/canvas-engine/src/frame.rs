@@ -405,6 +405,7 @@ pub struct FrameInput<'a, T: TextCrdt> {
     pub editing_section: Option<&'a NodeId>,
     pub editing_connector: Option<&'a NodeId>,
     pub html_in_canvas_enabled: bool,
+    pub live_widgets_in_canvas: bool,
 }
 
 impl FrameScratch {
@@ -532,6 +533,7 @@ impl FrameScratch {
             editing_section: input.editing_section,
             editing_connector: input.editing_connector,
             html_in_canvas_enabled: input.html_in_canvas_enabled,
+            live_widgets_in_canvas: input.live_widgets_in_canvas,
         };
         crate::pack_viewport::pack_viewport_frame(
             &visible,
@@ -1258,6 +1260,7 @@ mod tests {
             editing_section: None,
             editing_connector: None,
             html_in_canvas_enabled: false,
+            live_widgets_in_canvas: false,
         };
 
         let frame1 = scratch.build(&mut input);

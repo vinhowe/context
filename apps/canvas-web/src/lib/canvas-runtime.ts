@@ -72,6 +72,7 @@ export interface CanvasRuntimeHost {
   onWakeReady?: ((wake: () => void) => void) | undefined;
   onLiveFrameStatuses?: ((statuses: ReadonlyMap<string, LiveAppFrameStatus>) => void) | undefined;
   onLiveFramesReady?: ((coord: LiveFrameCoordinator | null) => void) | undefined;
+  onWidgetMessage?: ((nodeId: string, raw: unknown) => boolean) | undefined;
   paletteBinding?:
     | {
         getActions: (query: string) => ActionDescriptor[];
@@ -168,6 +169,7 @@ function createRuntimeSession(
       },
       onResourcesChanged: (res) => {
         res.bridge?.canvas.setHtmlInCanvasEnabled(Boolean(res.renderer?.supportsHtmlInCanvas));
+        res.bridge?.canvas.setLiveWidgetsInCanvas?.(getCanvasHostConfig().liveFrames !== null);
         syncMedia(res.renderer, markDirty);
         host.onResourcesChanged(res);
       },
@@ -191,6 +193,7 @@ function mountLiveFrames(host: CanvasRuntimeHost): () => void {
   const coord = createLiveFrameCoordinator({
     getRenderer: host.getRenderer,
     updateWidgetRuntime: (commit) => host.getBridge()?.updateWidgetRuntime(commit) ?? false,
+    onWidgetMessage: host.onWidgetMessage,
     onStatusChange: (next) => host.onLiveFrameStatuses?.(next),
     onCommitUi: host.onCommitUi,
   });
@@ -289,9 +292,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
     onStep: (dtSecs, isDark) => stepHostFrame(el, { dtSecs, isDark }, host, { viewportSize: vp.size, profiler }),
   });
   host.onWakeReady?.(() => loop.schedule());
-  void mgr.start(el).then((ok) => {
-    if (ok && !abort.signal.aborted) loop.start();
-  });
+  void mgr.start(el).then((ok) => ok && !abort.signal.aborted && loop.start());
   return () => {
     abort.abort();
     cam.dispose();

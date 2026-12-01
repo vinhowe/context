@@ -51,6 +51,7 @@
     syncFrames: (specs) => window.sidebar.canvasFramesSync([...specs]),
     onFramePaint: (cb) => window.sidebar.onCanvasFramePaint(cb),
     onFrameStatus: (cb) => window.sidebar.onCanvasFrameStatus(cb),
+    onWidgetMessage: (cb) => window.sidebar.onCanvasFrameWidgetMsg(cb),
     sendInput: (frameId, event) => window.sidebar.canvasFramesInput(frameId, event),
     reload: (frameId) => window.sidebar.canvasFramesReload(frameId),
     captureSnapshot: (frameId) => window.sidebar.canvasFramesSnapshot(frameId),

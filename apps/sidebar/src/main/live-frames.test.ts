@@ -1,6 +1,13 @@
 import type { NativeImage } from "electron";
 import { describe, expect, it } from "vitest";
-import { encodeBoundedNativeSnapshot, isAllowedElectronLiveFrameUrl } from "./live-frames-helpers";
+import {
+  encodeBoundedNativeSnapshot,
+  isAllowedElectronLiveFrameUrl,
+  isWidgetHtmlSpec,
+  parseWidgetConsoleMessage,
+  toWidgetDataUrl,
+  WIDGET_SANDBOX_URL,
+} from "./live-frames-helpers";
 
 function makeFakeImage(opts: { pngSize: number; jpegScale: number; width: number; height: number }): NativeImage {
   const build = (w: number, h: number): NativeImage => {
@@ -39,5 +46,24 @@ describe("Electron LiveFrameManager helpers", () => {
     );
     expect(huge?.startsWith("data:image/jpeg;base64,")).toBe(true);
     expect(Buffer.byteLength(huge ?? "", "utf8")).toBeLessThanOrEqual(512 * 1024);
+  });
+
+  it("validates isolated HTML widget specs, data URL encoding, and bridge console messages", () => {
+    expect(
+      isWidgetHtmlSpec({
+        frameId: "w1",
+        url: WIDGET_SANDBOX_URL,
+        width: 320,
+        height: 240,
+        active: true,
+        html: "<p>Hi</p>",
+      }),
+    ).toBe(true);
+    expect(
+      isWidgetHtmlSpec({ frameId: "w1", url: "http://localhost:5175", width: 320, height: 240, active: true }),
+    ).toBe(false);
+    expect(toWidgetDataUrl("<div>ok</div>")).toBe("data:text/html;charset=utf-8,%3Cdiv%3Eok%3C%2Fdiv%3E");
+    expect(parseWidgetConsoleMessage('__CANVAS_WIDGET_MSG__{"type":"ready"}')).toEqual({ type: "ready" });
+    expect(parseWidgetConsoleMessage("regular log")).toBeNull();
   });
 });

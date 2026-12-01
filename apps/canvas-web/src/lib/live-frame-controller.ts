@@ -1,19 +1,24 @@
+import { hashString64 } from "./gpu/image-assets.ts";
+import { isHostDarkTheme } from "./gpu/html-snapshot-capture.ts";
 import type { SurfaceRenderer } from "./gpu/types.ts";
 import { getCanvasHostConfig } from "./host-config.ts";
 import {
   isLiveAppFrameWidget,
+  LIVE_WIDGET_SANDBOX_URL,
   type LiveAppFrameBridge,
   type LiveAppFrameSpec,
   type LiveAppFrameStatus,
   parseLiveFrameState,
 } from "./live-frames.ts";
 import type { VisibleWidget, WidgetRuntimeCommit } from "./wasm/widget-types.ts";
+import { buildWidgetSrcdoc } from "./widget-srcdoc.ts";
 
 const SNAPSHOT_SETTLE_MS = 1400;
 
 export interface LiveFrameCoordinatorDeps {
   getRenderer: () => SurfaceRenderer | null;
   updateWidgetRuntime: (commit: WidgetRuntimeCommit) => boolean;
+  onWidgetMessage?: ((nodeId: string, raw: unknown) => boolean) | undefined;
   onStatusChange: (statuses: ReadonlyMap<string, LiveAppFrameStatus>) => void;
   onCommitUi: () => void;
 }
@@ -24,6 +29,40 @@ export interface LiveFrameCoordinator {
   dispose(): void;
 }
 
+function buildLiveAppSpec(w: VisibleWidget, activeId: string | null): LiveAppFrameSpec | null {
+  const parsed = parseLiveFrameState(w.state_json);
+  if (!parsed) return null;
+  const z = Math.max(0.01, w.zoom);
+  const width = Math.max(160, Math.min(1920, Math.round(parsed.viewport?.width ?? w.screen_width / z)));
+  const height = Math.max(160, Math.min(1440, Math.round(parsed.viewport?.height ?? w.screen_height / z)));
+  return { frameId: w.node_id, url: parsed.url, width, height, active: activeId === w.node_id };
+}
+
+function buildLiveHtmlWidgetSpec(w: VisibleWidget, activeId: string | null, isDark: boolean): LiveAppFrameSpec | null {
+  if (w.error_message || !w.html?.trim()) return null;
+  const z = Math.max(0.01, w.zoom);
+  const width = Math.max(120, Math.min(1920, Math.round(w.screen_width / z)));
+  const height = Math.max(80, Math.min(1440, Math.round(w.screen_height / z)));
+  const htmlHash = `${isDark ? "d" : "l"}:${hashString64(w.html)}`;
+  const html = buildWidgetSrcdoc({
+    html: w.html,
+    stateJson: w.state_json,
+    widgetId: w.node_id,
+    title: w.title ?? w.bundle_id,
+    isDark,
+  });
+  return {
+    frameId: w.node_id,
+    url: LIVE_WIDGET_SANDBOX_URL,
+    width,
+    height,
+    active: activeId === w.node_id,
+    html,
+    htmlHash,
+    stateJson: w.state_json,
+  };
+}
+
 function buildLiveSpecs(
   widgets: readonly VisibleWidget[],
   activeId: string | null,
@@ -32,14 +71,11 @@ function buildLiveSpecs(
   const specs: LiveAppFrameSpec[] = [];
   const ids = new Set<string>();
   if (!tabActive) return { specs, ids };
+  const isDark = isHostDarkTheme();
   for (const w of widgets) {
-    if (!isLiveAppFrameWidget(w)) continue;
-    const parsed = parseLiveFrameState(w.state_json);
-    if (!parsed) continue;
-    const z = Math.max(0.01, w.zoom);
-    const width = Math.max(160, Math.min(1920, Math.round(parsed.viewport?.width ?? w.screen_width / z)));
-    const height = Math.max(160, Math.min(1440, Math.round(parsed.viewport?.height ?? w.screen_height / z)));
-    specs.push({ frameId: w.node_id, url: parsed.url, width, height, active: activeId === w.node_id });
+    const spec = isLiveAppFrameWidget(w) ? buildLiveAppSpec(w, activeId) : buildLiveHtmlWidgetSpec(w, activeId, isDark);
+    if (!spec) continue;
+    specs.push(spec);
     ids.add(w.node_id);
   }
   return { specs, ids };
@@ -54,7 +90,12 @@ function cancelSettleTimer(timers: Map<string, ReturnType<typeof setTimeout>>, f
 }
 
 function buildSpecSignature(specs: readonly LiveAppFrameSpec[]): string {
-  return specs.map((s) => `${s.frameId}|${s.url}|${s.width}x${s.height}|${s.active ? 1 : 0}`).join(";");
+  return specs
+    .map(
+      (s) =>
+        `${s.frameId}|${s.url}|${s.htmlHash ?? ""}|${s.stateJson ?? ""}|${s.width}x${s.height}|${s.active ? 1 : 0}`,
+    )
+    .join(";");
 }
 
 function scheduleFrameAutoSnapshot(
@@ -106,6 +147,11 @@ export function createLiveFrameCoordinator(deps: LiveFrameCoordinatorDeps): Live
     }
   });
 
+  const unsubWidgetMsg = bridge?.onWidgetMessage?.((msg) => {
+    if (disposed) return;
+    deps.onWidgetMessage?.(msg.frameId, msg.payload);
+  });
+
   return {
     syncWidgets(widgets, activeId, tabActive) {
       if (!bridge || disposed) return;
@@ -127,6 +173,7 @@ export function createLiveFrameCoordinator(deps: LiveFrameCoordinatorDeps): Live
       settleTimers.clear();
       unsubPaint?.();
       unsubStatus?.();
+      unsubWidgetMsg?.();
       bridge?.disposeAll();
     },
   };
