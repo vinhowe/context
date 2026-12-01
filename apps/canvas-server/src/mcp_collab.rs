@@ -31,6 +31,13 @@ pub struct AgentPresenceSpec {
     pub ttl_secs: Option<u64>,
 }
 
+struct AgentCursorPulse<'a> {
+    agent_id: Option<&'a str>,
+    display_name: Option<&'a str>,
+    cursor: Vec2,
+    tool: &'a str,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CritiqueSeverity {
     Info,
@@ -119,9 +126,7 @@ pub struct LiveFrameUpsertSpec {
 #[must_use]
 pub fn is_allowed_live_frame_url(raw: &str) -> bool {
     let trimmed = raw.trim();
-    if trimmed.is_empty()
-        || trimmed.len() > 2048
-        || trimmed.bytes().any(|b| b <= 0x20 || b == 0x7F)
+    if trimmed.is_empty() || trimmed.len() > 2048 || trimmed.bytes().any(|b| b <= 0x20 || b == 0x7F)
     {
         return false;
     }
@@ -324,11 +329,39 @@ impl BoardHub {
             return Err("critique `body` must not be empty".to_owned());
         }
         let room = self.room(board_id).await;
+        let (outcome, cursor_pos) = self
+            .commit_spatial_critique_in_room(board_id, &room, body, spec)
+            .await?;
+        self.pulse_agent_cursor(
+            board_id,
+            AgentCursorPulse {
+                agent_id: spec.agent_id.as_deref(),
+                display_name: Some(&spec.author),
+                cursor: cursor_pos,
+                tool: "critique",
+            },
+        )
+        .await;
+        Ok(outcome)
+    }
+
+    async fn commit_spatial_critique_in_room(
+        &self,
+        board_id: &BoardId,
+        room: &BoardRoom,
+        body: &str,
+        spec: &SpatialCritiqueSpec,
+    ) -> Result<(SpatialCritiqueOutcome, Vec2), String> {
         let op_id = self.next_agent_op_id();
         let critique_id = self.next_agent_node_id("critique");
         let text_key = critique_id.0.clone();
         let height = critique_card_height(body);
-        let formatted_md = format!("**{} ({})**\n\n{}", spec.author, spec.severity.label(), body);
+        let formatted_md = format!(
+            "**{} ({})**\n\n{}",
+            spec.author,
+            spec.severity.label(),
+            body
+        );
 
         let (outcome, seq, bounds, connector_id, text_msg, cursor_pos) = {
             let mut state = room.state.lock().await;
@@ -346,7 +379,8 @@ impl BoardHub {
                 ),
                 None => None,
             };
-            let bounds = pick_critique_bounds(&state.doc.nodes, target_node.as_ref(), spec.pos, height);
+            let bounds =
+                pick_critique_bounds(&state.doc.nodes, target_node.as_ref(), spec.pos, height);
             let (insert, conn_id) =
                 self.build_critique_nodes(&critique_id, bounds, target_node.as_ref(), spec);
             let cmd = Command::ReplaceNodes {
@@ -354,12 +388,17 @@ impl BoardHub {
                 insert,
                 agent_turn: Some(spec.agent_turn.clone()),
             };
-            let patch = resolve_command(&state.doc, &cmd).map_err(|r| format!("rejected: {r:?}"))?;
+            let patch =
+                resolve_command(&state.doc, &cmd).map_err(|r| format!("rejected: {r:?}"))?;
             let outcome = state.handle_push(op_id, patch);
             self.persist_if_broadcast(board_id, &state, &outcome);
             let text_msg = state.apply_agent_text_splice(
                 &text_key,
-                &Utf16Splice { utf16_start: 0, utf16_delete_len: 0, insert_text: formatted_md },
+                &Utf16Splice {
+                    utf16_start: 0,
+                    utf16_delete_len: 0,
+                    insert_text: formatted_md,
+                },
                 Some(spec.agent_turn.clone()),
             );
             if text_msg.is_some()
@@ -370,22 +409,30 @@ impl BoardHub {
             let focus_pos = target_node
                 .as_ref()
                 .map_or_else(|| rect_center(bounds), |t| rect_center(t.bounds));
-            (outcome, state.server_seq, bounds, conn_id, text_msg, focus_pos)
+            (
+                outcome,
+                state.server_seq,
+                bounds,
+                conn_id,
+                text_msg,
+                focus_pos,
+            )
         };
 
-        let server_seq = finish_agent_outcome(&room, outcome, seq)?;
+        let server_seq = finish_agent_outcome(room, outcome, seq)?;
         if let Some(msg) = text_msg {
             room.broadcast(&msg);
         }
-        self.pulse_agent_cursor(board_id, spec.agent_id.as_deref(), Some(&spec.author), cursor_pos, "critique")
-            .await;
-        Ok(SpatialCritiqueOutcome {
-            node_id: critique_id,
-            connector_id,
-            bounds,
-            agent_turn: spec.agent_turn.clone(),
-            server_seq,
-        })
+        Ok((
+            SpatialCritiqueOutcome {
+                node_id: critique_id,
+                connector_id,
+                bounds,
+                agent_turn: spec.agent_turn.clone(),
+                server_seq,
+            },
+            cursor_pos,
+        ))
     }
 
     fn build_critique_nodes(
@@ -423,31 +470,40 @@ impl BoardHub {
         if let Some(target) = target_node {
             let cid = self.next_agent_node_id("critique-link");
             let end = (
-                ConnectorEndpoint::Bound { node_id: target.id.clone(), anchor: Vec2::new(1.0, 0.5) },
+                ConnectorEndpoint::Bound {
+                    node_id: target.id.clone(),
+                    anchor: Vec2::new(1.0, 0.5),
+                },
                 target.bounds,
             );
-            insert.push(build_critique_connector(&cid, (critique_id, bounds), end, spec.severity));
+            insert.push(build_critique_connector(
+                &cid,
+                (critique_id, bounds),
+                end,
+                spec.severity,
+            ));
             conn_id = Some(cid);
         } else if let Some(anchor) = spec.anchor
             && anchor.is_finite()
         {
             let cid = self.next_agent_node_id("critique-link");
-            let end = (ConnectorEndpoint::Free { pos: anchor }, Rect::new(anchor.x, anchor.y, 1.0, 1.0));
-            insert.push(build_critique_connector(&cid, (critique_id, bounds), end, spec.severity));
+            let end = (
+                ConnectorEndpoint::Free { pos: anchor },
+                Rect::new(anchor.x, anchor.y, 1.0, 1.0),
+            );
+            insert.push(build_critique_connector(
+                &cid,
+                (critique_id, bounds),
+                end,
+                spec.severity,
+            ));
             conn_id = Some(cid);
         }
         (insert, conn_id)
     }
 
-    async fn pulse_agent_cursor(
-        &self,
-        board_id: &BoardId,
-        agent_id: Option<&str>,
-        display_name: Option<&str>,
-        cursor: Vec2,
-        tool: &str,
-    ) {
-        let Some(id) = agent_id else {
+    async fn pulse_agent_cursor(&self, board_id: &BoardId, pulse: AgentCursorPulse<'_>) {
+        let Some(id) = pulse.agent_id else {
             return;
         };
         let _ = self
@@ -455,9 +511,9 @@ impl BoardHub {
                 board_id,
                 &AgentPresenceSpec {
                     agent_id: id.to_owned(),
-                    display_name: display_name.map(str::to_owned),
-                    cursor: Some(cursor),
-                    tool: Some(tool.to_owned()),
+                    display_name: pulse.display_name.map(str::to_owned),
+                    cursor: Some(pulse.cursor),
+                    tool: Some(pulse.tool.to_owned()),
                     visible: true,
                     ttl_secs: None,
                 },
@@ -531,15 +587,24 @@ impl BoardHub {
                 .as_ref()
                 .and_then(|id| state.doc.nodes.get(id).cloned());
             let (node_id, cmd, bounds) = self.build_live_frame_command(existing, spec)?;
-            let patch = resolve_command(&state.doc, &cmd).map_err(|r| format!("rejected: {r:?}"))?;
+            let patch =
+                resolve_command(&state.doc, &cmd).map_err(|r| format!("rejected: {r:?}"))?;
             let outcome = state.handle_push(op_id, patch);
             self.persist_if_broadcast(board_id, &state, &outcome);
             (node_id, outcome, state.server_seq, rect_center(bounds))
         };
 
         let server_seq = finish_agent_outcome(&room, outcome, seq)?;
-        self.pulse_agent_cursor(board_id, spec.agent_id.as_deref(), None, center, "live_frame")
-            .await;
+        self.pulse_agent_cursor(
+            board_id,
+            AgentCursorPulse {
+                agent_id: spec.agent_id.as_deref(),
+                display_name: None,
+                cursor: center,
+                tool: "live_frame",
+            },
+        )
+        .await;
         Ok((node_id, server_seq))
     }
 
@@ -561,7 +626,14 @@ impl BoardHub {
             .clone()
             .unwrap_or_else(|| spec.url.trim().to_owned());
         if let Some(mut node) = existing {
-            let NodeKind::Widget { bundle_id, state_json: sj, title, summary, .. } = &mut node.kind else {
+            let NodeKind::Widget {
+                bundle_id,
+                state_json: sj,
+                title,
+                summary,
+                ..
+            } = &mut node.kind
+            else {
                 return Err(format!("node is not a widget: {}", node.id.0));
             };
             if bundle_id != LIVE_APP_FRAME_BUNDLE_ID {
@@ -577,7 +649,10 @@ impl BoardHub {
             let b = node.bounds;
             return Ok((
                 id,
-                Command::UpdateNodes { nodes: vec![node], agent_turn: spec.agent_turn.clone() },
+                Command::UpdateNodes {
+                    nodes: vec![node],
+                    agent_turn: spec.agent_turn.clone(),
+                },
                 b,
             ));
         }
@@ -604,7 +679,10 @@ impl BoardHub {
         };
         Ok((
             id,
-            Command::CreateNode { node, agent_turn: spec.agent_turn.clone() },
+            Command::CreateNode {
+                node,
+                agent_turn: spec.agent_turn.clone(),
+            },
             spec.bounds,
         ))
     }
@@ -620,12 +698,19 @@ fn build_critique_connector(
     let (end_ep, target_bounds) = end;
     let min_x = critique_bounds.x.min(target_bounds.x);
     let min_y = critique_bounds.y.min(target_bounds.y);
-    let max_x = (critique_bounds.x + critique_bounds.width).max(target_bounds.x + target_bounds.width);
-    let max_y = (critique_bounds.y + critique_bounds.height).max(target_bounds.y + target_bounds.height);
+    let max_x =
+        (critique_bounds.x + critique_bounds.width).max(target_bounds.x + target_bounds.width);
+    let max_y =
+        (critique_bounds.y + critique_bounds.height).max(target_bounds.y + target_bounds.height);
     Node {
         id: id.clone(),
         parent: None,
-        bounds: Rect::new(min_x, min_y, (max_x - min_x).max(1.0), (max_y - min_y).max(1.0)),
+        bounds: Rect::new(
+            min_x,
+            min_y,
+            (max_x - min_x).max(1.0),
+            (max_y - min_y).max(1.0),
+        ),
         rotation_rad: 0.0,
         z_order: format!("z{}", id.0),
         kind: NodeKind::Connector {
@@ -685,7 +770,10 @@ pub(crate) async fn call_set_agent_presence(
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| "default".to_owned());
     let visible = args.get("visible").and_then(Value::as_bool).unwrap_or(true);
-    let cursor = match (args.get("x").and_then(Value::as_f64), args.get("y").and_then(Value::as_f64)) {
+    let cursor = match (
+        args.get("x").and_then(Value::as_f64),
+        args.get("y").and_then(Value::as_f64),
+    ) {
         (Some(x), Some(y)) => Some(Vec2::new(x, y)),
         _ => None,
     };
@@ -718,7 +806,10 @@ pub(crate) async fn call_add_critique(
     let target_node_id = opt_str(args, "target_node_id")
         .filter(|s| !s.trim().is_empty())
         .map(NodeId);
-    let pos = match (args.get("x").and_then(Value::as_f64), args.get("y").and_then(Value::as_f64)) {
+    let pos = match (
+        args.get("x").and_then(Value::as_f64),
+        args.get("y").and_then(Value::as_f64),
+    ) {
         (Some(x), Some(y)) => Some(Vec2::new(x, y)),
         _ => None,
     };
@@ -922,6 +1013,43 @@ mod tests {
         assert!(!is_allowed_live_frame_url("https://user@example.com"));
     }
 
+    async fn seed_frame_and_critique(
+        hub: &BoardHub,
+        board: &BoardId,
+    ) -> (NodeId, SpatialCritiqueOutcome) {
+        let (frame_id, _) = hub
+            .upsert_live_frame(
+                board,
+                &LiveFrameUpsertSpec {
+                    node_id: None,
+                    url: "http://localhost:5175".to_owned(),
+                    title: Some("Local Preview".to_owned()),
+                    bounds: Rect::new(100.0, 100.0, 390.0, 844.0),
+                    agent_id: Some("critic-1".to_owned()),
+                    agent_turn: Some(AgentTurnId("turn-frame".to_owned())),
+                },
+            )
+            .await
+            .unwrap();
+        let critique = hub
+            .add_spatial_critique(
+                board,
+                &SpatialCritiqueSpec {
+                    body: "Header text overflows by 12px on 390px viewport.".to_owned(),
+                    severity: CritiqueSeverity::Warn,
+                    target_node_id: Some(frame_id.clone()),
+                    pos: None,
+                    anchor: None,
+                    author: "Design Critic".to_owned(),
+                    agent_id: Some("critic-1".to_owned()),
+                    agent_turn: AgentTurnId("turn-critique-1".to_owned()),
+                },
+            )
+            .await
+            .unwrap();
+        (frame_id, critique)
+    }
+
     #[tokio::test]
     async fn agent_presence_live_frame_and_critique_atomic_undo() {
         let db_path = temp_sqlite_path("atomic-undo");
@@ -947,55 +1075,31 @@ mod tests {
             .unwrap();
         assert_eq!(active, 1);
 
-        // 2. Upsert a Live App Frame with phone preset bounds.
-        let (frame_id, _) = hub
-            .upsert_live_frame(
-                &board,
-                &LiveFrameUpsertSpec {
-                    node_id: None,
-                    url: "http://localhost:5175".to_owned(),
-                    title: Some("Local Preview".to_owned()),
-                    bounds: Rect::new(100.0, 100.0, 390.0, 844.0),
-                    agent_id: Some("critic-1".to_owned()),
-                    agent_turn: Some(AgentTurnId("turn-frame".to_owned())),
-                },
-            )
-            .await
-            .unwrap();
-
-        // 3. Attach an anchored spatial critique to the Live App Frame under one agent_turn.
-        let critique = hub
-            .add_spatial_critique(
-                &board,
-                &SpatialCritiqueSpec {
-                    body: "Header text overflows by 12px on 390px viewport.".to_owned(),
-                    severity: CritiqueSeverity::Warn,
-                    target_node_id: Some(frame_id.clone()),
-                    pos: None,
-                    anchor: None,
-                    author: "Design Critic".to_owned(),
-                    agent_id: Some("critic-1".to_owned()),
-                    agent_turn: AgentTurnId("turn-critique-1".to_owned()),
-                },
-            )
-            .await
-            .unwrap();
-        assert!(critique.connector_id.is_some());
+        // 2-3. Upsert Live App Frame and attach an anchored spatial critique under one agent_turn.
+        let (frame_id, critique) = seed_frame_and_critique(&hub, &board).await;
+        let connector_id = critique.connector_id.as_ref().unwrap();
 
         let room = hub.room(&board).await;
         {
             let state = room.state.lock().await;
             assert!(state.doc.nodes.contains_key(&critique.node_id));
-            assert!(state.doc.nodes.contains_key(critique.connector_id.as_ref().unwrap()));
-            assert!(state.text.get_text(&critique.node_id.0).contains("Header text overflows"));
+            assert!(state.doc.nodes.contains_key(connector_id));
+            assert!(
+                state
+                    .text
+                    .get_text(&critique.node_id.0)
+                    .contains("Header text overflows")
+            );
         }
 
         // 4. 1-click undo of agent_turn removes BOTH critique card and connector atomically.
-        hub.undo_agent_turn(&board, &critique.agent_turn).await.unwrap();
+        hub.undo_agent_turn(&board, &critique.agent_turn)
+            .await
+            .unwrap();
         {
             let state = room.state.lock().await;
             assert!(!state.doc.nodes.contains_key(&critique.node_id));
-            assert!(!state.doc.nodes.contains_key(critique.connector_id.as_ref().unwrap()));
+            assert!(!state.doc.nodes.contains_key(connector_id));
             assert!(state.doc.nodes.contains_key(&frame_id));
         }
 

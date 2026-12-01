@@ -1339,8 +1339,9 @@ fn insert_live_app_frame(engine: &mut CanvasEngine, viewport: Vec2) {
         bundle_id: "app.frame".to_owned(),
         title: Some("localhost:5175".to_owned()),
         html: None,
-        state_json: "{\"url\":\"http://localhost:5175\",\"viewport\":{\"width\":390,\"height\":700}}"
-            .to_owned(),
+        state_json:
+            "{\"url\":\"http://localhost:5175\",\"viewport\":{\"width\":390,\"height\":700}}"
+                .to_owned(),
         summary: Some("http://localhost:5175".to_owned()),
     };
     if let Ok(id) = engine.create_widget(bounds, spec) {
