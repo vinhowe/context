@@ -52,7 +52,12 @@ function asFiniteNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-const SAFE_RASTER_HEADERS = new Set(["data:image/png;base64", "data:image/jpeg;base64", "data:image/webp;base64"]);
+const SAFE_RASTER_HEADERS = new Set([
+  "data:image/png;base64",
+  "data:image/jpeg;base64",
+  "data:image/webp;base64",
+  "data:image/avif;base64",
+]);
 const EVENT_HANDLER_ATTR_RE = /(?:^|[^a-z0-9_-])on[a-z]+\s*=/i;
 
 function safePercentDecode(raw: string): string {

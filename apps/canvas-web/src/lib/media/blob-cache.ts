@@ -1,6 +1,8 @@
 import { getCanvasHostConfig } from "../host-config.ts";
+import { deleteIdbBlob, openBlobDatabase, readIdbBlob, writeIdbBlob } from "./blob-idb.ts";
+import { decodeBlobImageSource, type GpuImageSource, isAvifMagic } from "./hdr-image.ts";
 
-export type MediaMime = "image/png" | "image/jpeg" | "image/webp" | "application/pdf";
+export type MediaMime = "image/png" | "image/jpeg" | "image/webp" | "image/avif" | "application/pdf";
 
 export const MAX_BLOB_BYTES = 25 * 1024 * 1024;
 
@@ -8,6 +10,9 @@ export type BlobBytesResult =
   { status: "loaded"; bytes: Uint8Array; mime: MediaMime } | { status: "missing" | "corrupt" };
 
 export type ImageBitmapResult = { status: "loaded"; bitmap: ImageBitmap } | { status: "missing" | "corrupt" };
+
+export type ImageSourceResult =
+  { status: "loaded"; source: GpuImageSource; isHdrOrWide: boolean } | { status: "missing" | "corrupt" };
 
 export interface BlobCacheOptions {
   fetchImpl?: typeof fetch | undefined;
@@ -23,16 +28,6 @@ interface MemoryEntry {
   mime: MediaMime;
 }
 
-interface StoredBlobRecord {
-  sha256: string;
-  mime: MediaMime;
-  bytes: Uint8Array;
-  updatedAtMs: number;
-}
-
-const IDB_NAME = "canvas-blob-cache";
-const IDB_VERSION = 1;
-const IDB_STORE = "blobs";
 const DEFAULT_MAX_MEMORY_BYTES = 64 * 1024 * 1024;
 const DEFAULT_MAX_MEMORY_ENTRIES = 32;
 
@@ -59,6 +54,7 @@ export function validateMediaMagic(bytes: Uint8Array): MediaMime | null {
     return "image/webp";
   }
   if (matchesBytesAt(bytes, 0, PDF_MAGIC)) return "application/pdf";
+  if (isAvifMagic(bytes)) return "image/avif";
   return null;
 }
 
@@ -72,72 +68,6 @@ export async function computeSha256Hex(bytes: Uint8Array): Promise<string> {
     hex += byte.toString(16).padStart(2, "0");
   }
   return hex;
-}
-
-function isStoredBlobRecord(raw: unknown): raw is StoredBlobRecord {
-  if (typeof raw !== "object" || raw === null) return false;
-  const rec = raw as { sha256?: unknown; bytes?: unknown };
-  return typeof rec.sha256 === "string" && rec.bytes instanceof Uint8Array;
-}
-
-function openBlobDatabase(idb: IDBFactory): Promise<IDBDatabase | null> {
-  return new Promise((resolve) => {
-    try {
-      const req = idb.open(IDB_NAME, IDB_VERSION);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains(IDB_STORE)) {
-          db.createObjectStore(IDB_STORE, { keyPath: "sha256" });
-        }
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-      req.onblocked = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
-}
-
-function readIdbBlob(db: IDBDatabase, sha256: string): Promise<StoredBlobRecord | null> {
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(IDB_STORE, "readonly");
-      const req = tx.objectStore(IDB_STORE).get(sha256);
-      req.onsuccess = () => resolve(isStoredBlobRecord(req.result) ? req.result : null);
-      req.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
-}
-
-function writeIdbBlob(db: IDBDatabase, record: StoredBlobRecord): Promise<void> {
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(IDB_STORE, "readwrite");
-      tx.objectStore(IDB_STORE).put(record);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-      tx.onabort = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
-}
-
-function deleteIdbBlob(db: IDBDatabase, sha256: string): Promise<void> {
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(IDB_STORE, "readwrite");
-      tx.objectStore(IDB_STORE).delete(sha256);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-      tx.onabort = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
 }
 
 function buildBlobUrl(baseUrl: string, sha256: string, boardId: string): string {
@@ -164,6 +94,7 @@ function resolveBlobCacheConfig(options: BlobCacheOptions) {
     fetchImpl: options.fetchImpl ?? globalThis.fetch.bind(globalThis),
     idb,
     createBitmapImpl: createBitmap,
+    hasCustomBitmapImpl: Boolean(options.createImageBitmapImpl),
     baseUrl: options.baseUrl ?? getCanvasHostConfig().apiBaseUrl,
     maxMemBytes: Math.max(1, options.maxMemoryBytes ?? DEFAULT_MAX_MEMORY_BYTES),
     maxMemEntries: Math.max(1, options.maxMemoryEntries ?? DEFAULT_MAX_MEMORY_ENTRIES),
@@ -174,6 +105,7 @@ function resolveBlobCacheConfig(options: BlobCacheOptions) {
 export class BlobCache {
   private readonly fetchImpl: typeof fetch;
   private readonly createBitmapImpl: ((blob: Blob) => Promise<ImageBitmap>) | null;
+  private readonly hasCustomBitmapImpl: boolean;
   private readonly baseUrl: string;
   private readonly maxMemBytes: number;
   private readonly maxMemEntries: number;
@@ -189,6 +121,7 @@ export class BlobCache {
     this.fetchImpl = cfg.fetchImpl;
     this.dbPromise = cfg.idb ? this.initDb(cfg.idb) : null;
     this.createBitmapImpl = cfg.createBitmapImpl;
+    this.hasCustomBitmapImpl = cfg.hasCustomBitmapImpl;
     this.baseUrl = cfg.baseUrl;
     this.maxMemBytes = cfg.maxMemBytes;
     this.maxMemEntries = cfg.maxMemEntries;
@@ -244,6 +177,30 @@ export class BlobCache {
     } catch {
       return { status: "corrupt" };
     }
+  }
+
+  /** Decode a raster image for GPU upload, preserving HDR gain maps, `cICP`, 16-bit depth, and wide gamut. */
+  async getImageSource(
+    sha256: string,
+    boardId?: string,
+    opts?: { preferHdrElement?: boolean | undefined },
+  ): Promise<ImageSourceResult> {
+    const res = await this.getBlobBytes(sha256, boardId);
+    if (res.status !== "loaded") return { status: res.status };
+    if (res.mime === "application/pdf") return { status: "corrupt" };
+    const decoded = await decodeBlobImageSource({
+      bytes: res.bytes,
+      mime: res.mime,
+      preferHdrElement: Boolean(opts?.preferHdrElement),
+      hasCustomBitmapImpl: this.hasCustomBitmapImpl,
+      createBitmapImpl: this.createBitmapImpl,
+    });
+    if (!decoded) return { status: "corrupt" };
+    if (this.disposed) {
+      decoded.source.release();
+      return { status: "missing" };
+    }
+    return { status: "loaded", source: decoded.source, isHdrOrWide: decoded.isHdrOrWide };
   }
 
   dispose(): void {

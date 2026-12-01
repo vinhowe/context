@@ -3,7 +3,6 @@ import { PdfRasterizer } from "../media/pdf-rasterizer.ts";
 import { isSafeImageDataUrl } from "../wasm/widget-types.ts";
 import { IMAGE_STATE_CORRUPT, IMAGE_STATE_LOADING, IMAGE_STATE_MISSING } from "./image-shader.ts";
 import type { MediaAssetStatus, MediaRenderContext } from "./types.ts";
-import { TEX_USAGE_COPY_DST, TEX_USAGE_RENDER_TARGET, TEX_USAGE_SAMPLED } from "./webgpu-helpers.ts";
 import type { GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
 const MISSING_RETRY_COOLDOWN_MS = 4000;
@@ -91,43 +90,8 @@ export class MediaStatusReporter {
   }
 }
 
-export async function uploadBitmapTexture(opts: {
-  device: GpuDeviceLike;
-  pipeline: GpuPipelineLike;
-  sampler: unknown;
-  bitmap: ImageBitmap;
-  maxDim: number;
-  resizeBitmapImpl: (bmp: ImageBitmap, w: number, h: number) => Promise<ImageBitmap>;
-  isDisposed: () => boolean;
-}): Promise<TextureEntry | null> {
-  let bmp = opts.bitmap;
-  if (bmp.width > opts.maxDim || bmp.height > opts.maxDim) {
-    const scale = opts.maxDim / Math.max(bmp.width, bmp.height);
-    const w = Math.max(1, Math.round(bmp.width * scale));
-    const h = Math.max(1, Math.round(bmp.height * scale));
-    const resized = await opts.resizeBitmapImpl(bmp, w, h);
-    bmp.close();
-    bmp = resized;
-  }
-  if (opts.isDisposed()) {
-    bmp.close();
-    return null;
-  }
-  const texture = opts.device.createTexture({
-    size: [bmp.width, bmp.height],
-    format: "rgba8unorm",
-    usage: TEX_USAGE_SAMPLED | TEX_USAGE_COPY_DST | TEX_USAGE_RENDER_TARGET,
-  });
-  opts.device.queue.copyExternalImageToTexture({ source: bmp }, { texture, premultipliedAlpha: true }, [
-    bmp.width,
-    bmp.height,
-  ]);
-  bmp.close();
-  return { texture, bindGroup: makeImageTextureBindGroup(opts.device, opts.pipeline, opts.sampler, texture) };
-}
-
 const DEFAULT_MAX_CACHED_TEXTURES = 128;
-const MAX_TEXTURE_DIM = 4096;
+const MAX_TEXTURE_DIM = 8192;
 
 function resolveBitmapFactory(options: ImagePassOptions): ((blob: Blob) => Promise<ImageBitmap>) | null {
   if (options.createImageBitmapImpl) return options.createImageBitmapImpl;

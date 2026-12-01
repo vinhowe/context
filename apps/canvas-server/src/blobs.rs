@@ -74,6 +74,30 @@ fn api_err(status: StatusCode, msg: impl Into<String>) -> ApiError {
     (status, Json(ApiErrorBody { error: msg.into() }))
 }
 
+fn is_avif_ftyp(header: &[u8]) -> bool {
+    if header.len() < 12 || &header[4..8] != b"ftyp" {
+        return false;
+    }
+    let box_size = u32::from_be_bytes([header[0], header[1], header[2], header[3]]) as usize;
+    if box_size < 12 {
+        return false;
+    }
+    let major = &header[8..12];
+    if major == b"avif" || major == b"avis" {
+        return true;
+    }
+    let end = box_size.min(header.len());
+    let mut off = 16;
+    while off + 4 <= end {
+        let brand = &header[off..off + 4];
+        if brand == b"avif" || brand == b"avis" {
+            return true;
+        }
+        off += 4;
+    }
+    false
+}
+
 /// Detect supported media MIME type strictly from leading magic bytes.
 #[must_use]
 pub fn detect_media_mime(header: &[u8]) -> Option<&'static str> {
@@ -96,6 +120,7 @@ pub fn detect_media_mime(header: &[u8]) -> Option<&'static str> {
             ..,
         ] => Some("image/webp"),
         [b'%', b'P', b'D', b'F', b'-', ..] => Some("application/pdf"),
+        _ if is_avif_ftyp(header) => Some("image/avif"),
         _ => None,
     }
 }
@@ -159,7 +184,7 @@ async fn create_temp_blob_file(data_dir: &StdPath) -> Result<(PathBuf, tokio::fs
     Ok((temp_path, file))
 }
 
-fn push_header_bytes(header_buf: &mut [u8; 12], header_len: &mut usize, chunk: &[u8]) -> bool {
+fn push_header_bytes(header_buf: &mut [u8; 64], header_len: &mut usize, chunk: &[u8]) -> bool {
     if *header_len >= header_buf.len() {
         return true;
     }
@@ -181,7 +206,7 @@ async fn stream_and_hash_body(
 ) -> Result<VerifiedBlob, ApiError> {
     let mut stream = body.into_data_stream();
     let mut hasher = Sha256::new();
-    let mut header_buf = [0_u8; 12];
+    let mut header_buf = [0_u8; 64];
     let mut header_len = 0_usize;
     let mut total_len = 0_usize;
 
@@ -722,6 +747,18 @@ mod tests {
             Some("image/webp")
         );
         assert_eq!(detect_media_mime(b"%PDF-1.7\n"), Some("application/pdf"));
+        assert_eq!(
+            detect_media_mime(b"\x00\x00\x00\x1cftypavif\x00\x00\x00\x00mif1avifMA1B"),
+            Some("image/avif")
+        );
+        assert_eq!(
+            detect_media_mime(b"\x00\x00\x00\x1cftypmif1\x00\x00\x00\x00miafavifMA1B"),
+            Some("image/avif")
+        );
+        assert_eq!(
+            detect_media_mime(b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom"),
+            None
+        );
 
         assert_eq!(detect_media_mime(b""), None);
         assert_eq!(detect_media_mime(b"\x89PNG"), None);

@@ -44,6 +44,7 @@ export interface HtmlInCanvasPoolDeps {
   pipeline: GpuPipelineLike;
   sampler: unknown;
   maxDim: number;
+  isLinear?: boolean | undefined;
 }
 
 /** Feature-detect Chrome 157+ / Electron 45+ WebGPU HTML-in-Canvas (`content="drawable"` + `drawElementImageToTexture`). */
@@ -214,7 +215,7 @@ export class HtmlInCanvasPool {
     slot.texture?.destroy();
     const texture = this.deps.device.createTexture({
       size: [w, h],
-      format: "rgba8unorm",
+      format: this.deps.isLinear ? "rgba8unorm-srgb" : "rgba8unorm",
       usage: TEX_USAGE_SAMPLED | TEX_USAGE_COPY_DST | TEX_USAGE_RENDER_TARGET,
     });
     slot.texture = texture;

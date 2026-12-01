@@ -152,7 +152,10 @@ pub fn is_safe_widget_snapshot_url(url: &str) -> bool {
     let header_lower = header.to_ascii_lowercase();
     let is_safe_raster = matches!(
         header_lower.as_str(),
-        "data:image/png;base64" | "data:image/jpeg;base64" | "data:image/webp;base64"
+        "data:image/png;base64"
+            | "data:image/jpeg;base64"
+            | "data:image/webp;base64"
+            | "data:image/avif;base64"
     );
     if is_safe_raster {
         return payload

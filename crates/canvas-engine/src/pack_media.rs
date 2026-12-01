@@ -95,7 +95,8 @@ pub(crate) fn is_safe_raster_snapshot_url(url: &str) -> bool {
     };
     let is_raster = header.eq_ignore_ascii_case("data:image/png;base64")
         || header.eq_ignore_ascii_case("data:image/jpeg;base64")
-        || header.eq_ignore_ascii_case("data:image/webp;base64");
+        || header.eq_ignore_ascii_case("data:image/webp;base64")
+        || header.eq_ignore_ascii_case("data:image/avif;base64");
     is_raster && is_safe_widget_snapshot_url(url)
 }
 

@@ -32,8 +32,8 @@ export interface GpuDeviceLike {
       size: [number, number],
     ) => void;
     copyExternalImageToTexture: (
-      source: { source: ImageBitmap },
-      dest: { texture: GpuTextureLike; premultipliedAlpha?: boolean },
+      source: { source: ImageBitmap | HTMLImageElement },
+      dest: { texture: GpuTextureLike; premultipliedAlpha?: boolean; colorSpace?: "srgb" | "display-p3" },
       copySize: [number, number],
     ) => void;
     drawElementImageToTexture?: (source: { source: HTMLElement }, dest: { texture: GpuTextureLike }) => void;
@@ -70,7 +70,15 @@ export interface GpuCommandEncoderLike {
   finish: () => unknown;
 }
 
+export interface GpuCanvasConfigureDesc {
+  device: GpuDeviceLike;
+  format: string;
+  alphaMode: string;
+  colorSpace?: "srgb" | "display-p3" | undefined;
+  toneMapping?: { mode: "standard" | "extended" } | undefined;
+}
+
 export interface GpuCanvasContextLike {
-  configure: (desc: { device: GpuDeviceLike; format: string; alphaMode: string }) => void;
+  configure: (desc: GpuCanvasConfigureDesc) => void;
   getCurrentTexture: () => { createView: () => unknown };
 }

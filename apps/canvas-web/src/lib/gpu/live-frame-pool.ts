@@ -23,15 +23,23 @@ export class LiveFrameTexturePool {
   private readonly pipeline: GpuPipelineLike;
   private readonly sampler: unknown;
   private readonly maxDim: number;
+  private readonly textureFormat: "bgra8unorm" | "bgra8unorm-srgb";
   private readonly entries = new Map<string, LiveFrameTextureEntry>();
   private onDirty: (() => void) | undefined;
   private disposed = false;
 
-  constructor(opts: { device: GpuDeviceLike; pipeline: GpuPipelineLike; sampler: unknown; maxDim: number }) {
+  constructor(opts: {
+    device: GpuDeviceLike;
+    pipeline: GpuPipelineLike;
+    sampler: unknown;
+    maxDim: number;
+    isLinear?: boolean | undefined;
+  }) {
     this.device = opts.device;
     this.pipeline = opts.pipeline;
     this.sampler = opts.sampler;
     this.maxDim = opts.maxDim;
+    this.textureFormat = opts.isLinear ? "bgra8unorm-srgb" : "bgra8unorm";
   }
 
   setOnDirty(cb: (() => void) | undefined): void {
@@ -90,7 +98,7 @@ export class LiveFrameTexturePool {
     height: number,
     existing: LiveFrameTextureEntry | undefined,
   ): LiveFrameTextureEntry {
-    if (existing && existing.width === width && existing.height === height) {
+    if (existing?.width === width && existing.height === height) {
       this.entries.delete(frameId);
       this.entries.set(frameId, existing);
       return existing;
@@ -98,7 +106,7 @@ export class LiveFrameTexturePool {
     existing?.texture.destroy();
     const texture = this.device.createTexture({
       size: [width, height],
-      format: "bgra8unorm",
+      format: this.textureFormat,
       usage: TEX_USAGE_SAMPLED | TEX_USAGE_COPY_DST,
     });
     const entry: LiveFrameTextureEntry = {

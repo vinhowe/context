@@ -1,6 +1,7 @@
 import { canvasApiUrl } from "../host-config.ts";
 import type { CanvasBridge } from "../wasm/bridge.ts";
 import { type BlobCache, computeSha256Hex, type MediaMime } from "./blob-cache.ts";
+import { decodeHtmlImageSource } from "./hdr-image.ts";
 import type { MediaNoticeId } from "./media-import-ui.ts";
 
 export const MAX_AUTO_PDF_PAGES = 10;
@@ -262,7 +263,26 @@ export async function uploadAndSeedMediaBlob(
   return verifyAndSeedUploadedBlob(args, response, isActive);
 }
 
-/** Decode image natural dimensions via `createImageBitmap` and always close the bitmap. */
+async function tryDecodeBitmapSize(
+  bytes: Uint8Array,
+  mime: MediaMime,
+  createBitmap: (blob: Blob) => Promise<ImageBitmap>,
+): Promise<{ width: number; height: number } | null> {
+  let bitmap: ImageBitmap | null = null;
+  try {
+    bitmap = await createBitmap(new Blob([new Uint8Array(bytes)], { type: mime }));
+    if (Number.isFinite(bitmap.width) && Number.isFinite(bitmap.height) && bitmap.width > 0 && bitmap.height > 0) {
+      return { width: bitmap.width, height: bitmap.height };
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    bitmap?.close();
+  }
+}
+
+/** Decode image natural dimensions via `createImageBitmap` (with `HTMLImageElement` fallback for HDR/AVIF). */
 export async function decodeImageNaturalSize(
   bytes: Uint8Array,
   mime: MediaMime,
@@ -271,17 +291,16 @@ export async function decodeImageNaturalSize(
   const createBitmap =
     createBitmapImpl ??
     (typeof globalThis.createImageBitmap === "function" ? globalThis.createImageBitmap.bind(globalThis) : null);
-  if (!createBitmap) return null;
-  let bitmap: ImageBitmap | null = null;
+  if (createBitmap) {
+    const size = await tryDecodeBitmapSize(bytes, mime, createBitmap);
+    if (size) return size;
+  }
+  if (createBitmapImpl) return null;
+  const html = await decodeHtmlImageSource(bytes, mime);
+  if (!html) return null;
   try {
-    bitmap = await createBitmap(new Blob([new Uint8Array(bytes)], { type: mime }));
-    if (!Number.isFinite(bitmap.width) || !Number.isFinite(bitmap.height) || bitmap.width <= 0 || bitmap.height <= 0) {
-      return null;
-    }
-    return { width: bitmap.width, height: bitmap.height };
-  } catch {
-    return null;
+    return { width: html.width, height: html.height };
   } finally {
-    bitmap?.close();
+    html.release();
   }
 }

@@ -20,11 +20,16 @@ import {
   decodeDrawOp,
   DynamicStorageBuffer,
   InkCompositePass,
-  isLinearSurfaceFormat,
   USAGE_COPY_DST,
   USAGE_UNIFORM,
   writeFrameUniforms,
 } from "./webgpu-helpers";
+import {
+  configureWebGpuSurface,
+  reconfigureSurfaceToneMapping,
+  type SurfaceColorConfig,
+  watchDisplayDynamicRange,
+} from "./webgpu-surface";
 import type {
   GpuBufferLike,
   GpuCanvasContextLike,
@@ -52,21 +57,24 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   private compositePass: InkCompositePass;
   private imagePass: ImagePass;
   private slugPass: SlugPass;
-  private readonly isLinear: boolean;
+  private surfaceConfig: SurfaceColorConfig;
+  private onSurfaceDirty: (() => void) | undefined;
+  private stopWatchingDynamicRange: () => void;
 
   constructor(
     private canvas: HTMLCanvasElement,
     private ctx: GpuCanvasContextLike,
     private device: GpuDeviceLike,
-    cfg: { format: string; options?: ImagePassOptions | undefined },
+    cfg: { surface: SurfaceColorConfig; options?: ImagePassOptions | undefined },
   ) {
-    this.isLinear = isLinearSurfaceFormat(cfg.format);
+    this.surfaceConfig = cfg.surface;
+    const format = cfg.surface.format;
     this.uniformBuf = device.createBuffer({ size: 32, usage: USAGE_UNIFORM | USAGE_COPY_DST });
     this.reticleBuf = device.createBuffer({ size: 32, usage: USAGE_UNIFORM | USAGE_COPY_DST });
-    this.gridPipeline = createPipeline(device, GRID_WGSL, cfg.format, "none");
-    this.rectPipeline = createPipeline(device, RECT_WGSL, cfg.format, "straight");
-    this.inkPipeline = createPipeline(device, INK_WGSL, cfg.format, "straight");
-    this.reticlePipeline = createPipeline(device, RETICLE_WGSL, cfg.format, "straight");
+    this.gridPipeline = createPipeline(device, GRID_WGSL, format, "none");
+    this.rectPipeline = createPipeline(device, RECT_WGSL, format, "straight");
+    this.inkPipeline = createPipeline(device, INK_WGSL, format, "straight");
+    this.reticlePipeline = createPipeline(device, RETICLE_WGSL, format, "straight");
 
     this.gridBindGroup = device.createBindGroup({
       layout: this.gridPipeline.getBindGroupLayout(0),
@@ -81,13 +89,28 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     });
     this.rectStore = new DynamicStorageBuffer(device, this.rectPipeline, this.uniformBuf);
     this.inkStore = new DynamicStorageBuffer(device, this.inkPipeline, this.uniformBuf);
-    this.compositePass = new InkCompositePass(device, cfg.format, COMPOSITE_WGSL);
-    this.imagePass = new ImagePass(device, cfg.format, this.uniformBuf, { ...cfg.options, canvas });
-    this.slugPass = new SlugPass(device, cfg.format, this.uniformBuf);
+    this.compositePass = new InkCompositePass(device, format, COMPOSITE_WGSL);
+    this.imagePass = new ImagePass(device, format, this.uniformBuf, { ...cfg.options, canvas });
+    this.slugPass = new SlugPass(device, format, this.uniformBuf);
+    this.stopWatchingDynamicRange = watchDisplayDynamicRange((hdrActive) => {
+      const next = reconfigureSurfaceToneMapping(this.ctx, this.device, this.surfaceConfig, hdrActive);
+      if (next !== this.surfaceConfig) {
+        this.surfaceConfig = next;
+        this.onSurfaceDirty?.();
+      }
+    });
   }
 
   get supportsHtmlInCanvas(): boolean {
     return this.imagePass.supportsHtmlInCanvas;
+  }
+
+  get isLinearSurface(): boolean {
+    return this.surfaceConfig.isLinear;
+  }
+
+  get isHdrSurface(): boolean {
+    return this.surfaceConfig.isLinear && this.surfaceConfig.toneMappingMode === "extended";
   }
 
   setWidgetSources(sources: ReadonlyMap<string, WidgetHtmlSource>): void {
@@ -103,6 +126,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   }
 
   setMediaContext(ctx: MediaRenderContext): void {
+    this.onSurfaceDirty = ctx.onAssetReady;
     this.imagePass.setMediaContext(ctx);
   }
 
@@ -140,6 +164,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   }
 
   dispose(): void {
+    this.stopWatchingDynamicRange();
     this.uniformBuf.destroy();
     this.reticleBuf.destroy();
     this.rectStore.destroy();
@@ -160,7 +185,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
         reticleScratch: this.reticleScratch,
       },
       frame,
-      this.isLinear,
+      this.surfaceConfig.isLinear,
     );
     this.rectStore.upload(frame.rects);
     this.inkStore.upload(frame.inkSegments);
@@ -225,9 +250,9 @@ async function tryCreateWebGpuRenderer(
     const device = await adapter.requestDevice();
     const ctx = canvas.getContext("webgpu") as unknown as GpuCanvasContextLike | null;
     if (!ctx) return null;
-    const format = gpu.getPreferredCanvasFormat();
-    ctx.configure({ device, format, alphaMode: "opaque" });
-    return new WebGpuSurfaceRenderer(canvas, ctx, device, { format, options });
+    const preferredFormat = gpu.getPreferredCanvasFormat();
+    const surface = configureWebGpuSurface(ctx, device, preferredFormat);
+    return new WebGpuSurfaceRenderer(canvas, ctx, device, { surface, options });
   } catch (err: unknown) {
     console.warn("[canvas-web] WebGPU init failed:", err);
     return null;

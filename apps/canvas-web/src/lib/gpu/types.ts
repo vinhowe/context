@@ -46,6 +46,8 @@ export interface FrameView {
 export interface SurfaceRenderer {
   readonly backend: "webgpu";
   readonly supportsHtmlInCanvas?: boolean | undefined;
+  readonly isLinearSurface?: boolean | undefined;
+  readonly isHdrSurface?: boolean | undefined;
   render(frame: FrameView): void;
   setMediaContext?(ctx: MediaRenderContext): void;
   setWidgetSources?(sources: ReadonlyMap<string, WidgetHtmlSource>): void;
