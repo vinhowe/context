@@ -166,13 +166,26 @@ actor BlobCache {
     return false
   }
 
+  nonisolated static let maxWorkingImageDim = 3072
+
+  nonisolated static func clampedImageSize(width: Int, height: Int, maxDim: Int = maxWorkingImageDim) -> (Int, Int) {
+    guard width > 0, height > 0 else { return (1, 1) }
+    let longest = max(width, height)
+    guard longest > maxDim else { return (width, height) }
+    let scale = Double(maxDim) / Double(longest)
+    return (max(1, Int((Double(width) * scale).rounded())), max(1, Int((Double(height) * scale).rounded())))
+  }
+
   private nonisolated static func orientCGImage(_ cg: CGImage, orientation: UInt32) -> CGImage? {
     let srcW = cg.width
     let srcH = cg.height
     guard srcW > 0, srcH > 0 else { return nil }
     let swapsAxes = orientation >= 5 && orientation <= 8
-    let dstW = swapsAxes ? srcH : srcW
-    let dstH = swapsAxes ? srcW : srcH
+    let rawDstW = swapsAxes ? srcH : srcW
+    let rawDstH = swapsAxes ? srcW : srcH
+    let (dstW, dstH) = clampedImageSize(width: rawDstW, height: rawDstH)
+    let drawW = swapsAxes ? dstH : dstW
+    let drawH = swapsAxes ? dstW : dstH
     let wideOrHdr = isWideOrHdr(cg)
 
     let ctx: CGContext?
@@ -233,7 +246,7 @@ actor BlobCache {
     default:
       break
     }
-    ctx.draw(cg, in: CGRect(x: 0, y: 0, width: srcW, height: srcH))
+    ctx.draw(cg, in: CGRect(x: 0, y: 0, width: drawW, height: drawH))
     return ctx.makeImage()
   }
 

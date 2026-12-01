@@ -12,6 +12,7 @@ import {
 } from "./image-assets.ts";
 import { IMAGE_WGSL } from "./image-shader.ts";
 import { LiveFrameTexturePool } from "./live-frame-pool.ts";
+import { computeMipLevelCount, createUploadPacer, GpuMipmapGenerator, MAX_MEDIA_IMAGE_DIM } from "./mipmap.ts";
 import {
   createPipeline,
   DynamicStorageBuffer,
@@ -30,10 +31,12 @@ export interface ImagePassGpuResources {
   fallbackBindGroup: unknown;
   htmlInCanvas: HtmlInCanvasPool | null;
   liveFrames: LiveFrameTexturePool;
+  mipmapGen: GpuMipmapGenerator;
   hdrReconstructor: HdrReconstructor | null;
+  paceUpload: <T>(task: () => Promise<T>) => Promise<T>;
 }
 
-/** Create `ImagePass` WebGPU pipeline, linear sampler, 1x1 fallback texture, and optional HTML-in-Canvas pool. */
+/** Create `ImagePass` WebGPU pipeline, linear trilinear sampler, 1x1 fallback texture, and optional HTML-in-Canvas pool. */
 export function createImagePassGpuResources(opts: {
   device: GpuDeviceLike;
   format: string;
@@ -47,6 +50,7 @@ export function createImagePassGpuResources(opts: {
   const sampler = device.createSampler({
     magFilter: "linear",
     minFilter: "linear",
+    mipmapFilter: "linear",
     addressModeU: "clamp-to-edge",
     addressModeV: "clamp-to-edge",
   });
@@ -63,7 +67,9 @@ export function createImagePassGpuResources(opts: {
       ? new HtmlInCanvasPool({ canvas, device, pipeline, sampler, maxDim })
       : null;
   const liveFrames = new LiveFrameTexturePool({ device, pipeline, sampler, maxDim });
-  const hdrReconstructor = isLinear ? new HdrReconstructor(device) : null;
+  const mipmapGen = new GpuMipmapGenerator(device);
+  const hdrReconstructor = isLinear ? new HdrReconstructor(device, mipmapGen) : null;
+  const paceUpload = createUploadPacer();
   return {
     pipeline,
     quadStore,
@@ -72,7 +78,9 @@ export function createImagePassGpuResources(opts: {
     fallbackBindGroup,
     htmlInCanvas,
     liveFrames,
+    mipmapGen,
     hdrReconstructor,
+    paceUpload,
   };
 }
 
@@ -245,7 +253,7 @@ async function downscaleOversizedSource(
   return source;
 }
 
-export async function uploadGpuImageTexture(opts: {
+interface UploadGpuImageOpts {
   device: GpuDeviceLike;
   pipeline: GpuPipelineLike;
   sampler: unknown;
@@ -255,9 +263,39 @@ export async function uploadGpuImageTexture(opts: {
   isDisposed: () => boolean;
   isLinear: boolean;
   isHdrOrWide: boolean;
+  mipmapGen?: GpuMipmapGenerator | null | undefined;
   hdrReconstructor?: HdrReconstructor | null | undefined;
   hdrHeadroom?: number | undefined;
-}): Promise<TextureEntry | null> {
+}
+
+async function uploadSimpleImageTexture(opts: UploadGpuImageOpts): Promise<TextureEntry | null> {
+  const effectiveMax = Math.min(opts.maxDim, MAX_MEDIA_IMAGE_DIM);
+  const src = await downscaleOversizedSource(unwrapFallbackSource(opts.source), effectiveMax, opts.resizeBitmapImpl);
+  if (opts.isDisposed()) {
+    src.release();
+    return null;
+  }
+  const w = Math.min(src.width, effectiveMax);
+  const h = Math.min(src.height, effectiveMax);
+  const format = selectUploadTextureFormat(opts.isLinear, opts.isHdrOrWide);
+  const mipLevelCount = opts.mipmapGen ? computeMipLevelCount(w, h) : 1;
+  const texture = opts.device.createTexture({
+    size: [w, h],
+    format,
+    usage: TEX_USAGE_SAMPLED | TEX_USAGE_COPY_DST | TEX_USAGE_RENDER_TARGET,
+    ...(mipLevelCount > 1 ? { mipLevelCount } : {}),
+  });
+  const extSrc = src.kind === "image" ? src.element : src.bitmap;
+  const dst = opts.isLinear
+    ? { texture, colorSpace: "srgb" as const, premultipliedAlpha: true }
+    : { texture, premultipliedAlpha: true };
+  opts.device.queue.copyExternalImageToTexture({ source: extSrc }, dst, [w, h]);
+  src.release();
+  opts.mipmapGen?.generate(texture, format, mipLevelCount);
+  return { texture, bindGroup: makeImageTextureBindGroup(opts.device, opts.pipeline, opts.sampler, texture) };
+}
+
+export async function uploadGpuImageTexture(opts: UploadGpuImageOpts): Promise<TextureEntry | null> {
   if (opts.hdrReconstructor && opts.source.kind === "gainmap") {
     return uploadReconstructedGainMap({
       ...opts,
@@ -274,23 +312,5 @@ export async function uploadGpuImageTexture(opts: {
       hdrHeadroom: opts.hdrHeadroom ?? 3.5,
     });
   }
-  const src = await downscaleOversizedSource(unwrapFallbackSource(opts.source), opts.maxDim, opts.resizeBitmapImpl);
-  if (opts.isDisposed()) {
-    src.release();
-    return null;
-  }
-  const w = Math.min(src.width, opts.maxDim);
-  const h = Math.min(src.height, opts.maxDim);
-  const texture = opts.device.createTexture({
-    size: [w, h],
-    format: selectUploadTextureFormat(opts.isLinear, opts.isHdrOrWide),
-    usage: TEX_USAGE_SAMPLED | TEX_USAGE_COPY_DST | TEX_USAGE_RENDER_TARGET,
-  });
-  opts.device.queue.copyExternalImageToTexture(
-    { source: src.kind === "image" ? src.element : src.bitmap },
-    opts.isLinear ? { texture, colorSpace: "srgb", premultipliedAlpha: true } : { texture, premultipliedAlpha: true },
-    [w, h],
-  );
-  src.release();
-  return { texture, bindGroup: makeImageTextureBindGroup(opts.device, opts.pipeline, opts.sampler, texture) };
+  return uploadSimpleImageTexture(opts);
 }

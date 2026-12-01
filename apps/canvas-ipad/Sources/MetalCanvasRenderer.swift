@@ -62,8 +62,11 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   private let slugPass: MetalSlugPass
   private let imagePass: MetalImagePass
 
-  private var rectBuffer: MTLBuffer?
-  private var inkBuffer: MTLBuffer?
+  private static let maxInFlightFrames = 3
+  private let frameSemaphore = DispatchSemaphore(value: maxInFlightFrames)
+  private var frameSlot: Int = 0
+  private var rectBuffers: [MTLBuffer?] = [nil, nil, nil]
+  private var inkBuffers: [MTLBuffer?] = [nil, nil, nil]
   private var scratchTexture: MTLTexture?
   var predictedInkFloats: [Float] = []
   var hoverPoint: CGPoint?
@@ -201,6 +204,13 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     else {
       return
     }
+    frameSemaphore.wait()
+    let slot = frameSlot
+    frameSlot = (frameSlot + 1) % Self.maxInFlightFrames
+    let sem = frameSemaphore
+    cmdBuf.addCompletedHandler { _ in
+      sem.signal()
+    }
 
     let isLinearTarget = view.colorPixelFormat == .rgba16Float || view.colorPixelFormat == .rgba32Float
     let edrHeadroom = Float(max(1.0, view.window?.screen.currentEDRHeadroom ?? 1.0))
@@ -228,7 +238,8 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
       enc: &enc,
       uniforms: &uniforms,
       frame: frame,
-      edrHeadroom: edrHeadroom
+      edrHeadroom: edrHeadroom,
+      slotIndex: slot
     )
     encodeReticleIfVisible(enc: enc, uniforms: &uniforms, frame: frame)
 
@@ -246,22 +257,22 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     }
   }
 
-  private func uploadRectBuffer(frame: CanvasFrameView) -> MTLBuffer? {
+  private func uploadRectBuffer(frame: CanvasFrameView, slot: Int) -> MTLBuffer? {
     let rectCount = Int(frame.rect_float_len) / floatsPerInstance
     guard rectCount > 0, let ptr = frame.rect_ptr else { return nil }
     let bytes = Int(frame.rect_float_len) * MemoryLayout<Float>.stride
-    guard let buf = ensureBuffer(&rectBuffer, bytes: bytes) else { return nil }
+    guard let buf = ensureBuffer(&rectBuffers[slot], bytes: bytes) else { return nil }
     memcpy(buf.contents(), ptr, bytes)
     return buf
   }
 
-  private func uploadInkBuffer(frame: CanvasFrameView) -> (buf: MTLBuffer, baseSegs: Int, predSegs: Int)? {
+  private func uploadInkBuffer(frame: CanvasFrameView, slot: Int) -> (buf: MTLBuffer, baseSegs: Int, predSegs: Int)? {
     let baseInkFloats = Int(frame.ink_float_len)
     let predFloats = predictedInkFloats.count
     let totalInkFloats = baseInkFloats + predFloats
     guard totalInkFloats / floatsPerInstance > 0 else { return nil }
     let totalBytes = totalInkFloats * MemoryLayout<Float>.stride
-    guard let buf = ensureBuffer(&inkBuffer, bytes: totalBytes) else { return nil }
+    guard let buf = ensureBuffer(&inkBuffers[slot], bytes: totalBytes) else { return nil }
     let baseBytes = baseInkFloats * MemoryLayout<Float>.stride
     if baseInkFloats > 0, let ptr = frame.ink_ptr {
       memcpy(buf.contents(), ptr, baseBytes)
@@ -282,16 +293,17 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     enc: inout MTLRenderCommandEncoder,
     uniforms: inout CameraUniforms,
     frame: CanvasFrameView,
-    edrHeadroom: Float
+    edrHeadroom: Float,
+    slotIndex: Int
   ) {
-    let uploadedRectBuf = uploadRectBuffer(frame: frame)
-    let uploadedInk = uploadInkBuffer(frame: frame)
-    slugPass.prepareFrame(frame: frame)
+    let uploadedRectBuf = uploadRectBuffer(frame: frame, slot: slotIndex)
+    let uploadedInk = uploadInkBuffer(frame: frame, slot: slotIndex)
+    slugPass.prepareFrame(frame: frame, slotIndex: slotIndex)
     let imageAssets =
       (frame.image_assets_epoch > 0 || frame.image_quad_float_len > 0)
       ? bridge.imageAssets(forEpoch: frame.image_assets_epoch)
       : []
-    imagePass.prepareFrame(frame: frame, assets: imageAssets)
+    imagePass.prepareFrame(frame: frame, assets: imageAssets, slotIndex: slotIndex)
 
     let opCount = Int(frame.draw_op_float_len) / floatsPerDrawOp
     if opCount > 0, let opPtr = frame.draw_op_ptr {

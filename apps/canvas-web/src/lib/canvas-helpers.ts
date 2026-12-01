@@ -1,3 +1,4 @@
+import type { CanvasFrameProfiler } from "#lib/canvas-perf";
 import type { BoardSessionDeps } from "#lib/board-session";
 import { createBoard, listBoards, listFolders } from "#lib/boards-api";
 import { oklchToLinearRgba } from "#lib/color";
@@ -30,6 +31,7 @@ export interface InputBindings {
   onKeyUp: (code: string, nowMs: number) => void;
   onCameraMoved: () => void;
   onOverlayChanged: () => void;
+  onHoverChanged?: (() => void) | undefined;
   onCommitUi: () => void;
   markDirty: () => void;
   isActive?: (() => boolean) | undefined;
@@ -107,7 +109,8 @@ export function buildInputController(el: HTMLCanvasElement, b: InputBindings): C
       b.setHoverPos({ x, y });
       b.getSync()?.sendPresence(x, y, true);
       b.getBridge()?.canvas.pointerHoverUnified(x, y, mods);
-      b.onOverlayChanged();
+      if (b.onHoverChanged) b.onHoverChanged();
+      else b.onOverlayChanged();
       const mode = b.getToolMode();
       if (mode === "ink" || mode === "eraser") b.markDirty();
     },
@@ -166,6 +169,8 @@ export function resolveCanvasCursor(spacePanning: boolean, toolMode: ToolMode, h
 
 interface RenderFrameArgs {
   el: HTMLCanvasElement;
+  viewportSize?: { width: number; height: number } | undefined;
+  profiler?: CanvasFrameProfiler | undefined;
   bridge: CanvasBridge;
   renderer: SurfaceRenderer;
   isDark: boolean;
@@ -176,6 +181,7 @@ interface RenderFrameArgs {
 }
 
 function renderCanvasFrame(args: RenderFrameArgs): void {
+  const tStart = performance.now();
   const reticle = computeHoverReticle({
     bridge: args.bridge,
     hoverPos: args.hoverPos,
@@ -183,14 +189,24 @@ function renderCanvasFrame(args: RenderFrameArgs): void {
     toolPrefs: args.toolPrefs,
     hidden: args.hideReticle,
   });
+  const viewportW = args.viewportSize && args.viewportSize.width > 0 ? args.viewportSize.width : args.el.clientWidth;
+  const viewportH = args.viewportSize && args.viewportSize.height > 0 ? args.viewportSize.height : args.el.clientHeight;
   const view = args.bridge.readFrameView({
-    viewportW: args.el.clientWidth,
-    viewportH: args.el.clientHeight,
+    viewportW,
+    viewportH,
     dpr: window.devicePixelRatio || 1,
     isDark: args.isDark,
     reticle,
   });
+  const tAfterWasm = performance.now();
   args.renderer.render(view);
+  const tEnd = performance.now();
+  args.profiler?.record({
+    nowMs: tEnd,
+    wasmPrepMs: tAfterWasm - tStart,
+    gpuRenderMs: tEnd - tAfterWasm,
+    cpuMs: tEnd - tStart,
+  });
 }
 
 /** Build browser runtime dependencies for `createBoardSessionManager`. */
@@ -225,6 +241,8 @@ export function watchPrimaryPointerModality(getBridge: () => CanvasBridge | null
 
 interface StepFrameArgs {
   el: HTMLCanvasElement;
+  viewportSize?: { width: number; height: number } | undefined;
+  profiler?: CanvasFrameProfiler | undefined;
   dtSecs: number;
   isDark: boolean;
   dirty: boolean;

@@ -15,7 +15,7 @@ export interface GpuBufferLike {
 export interface GpuTextureLike {
   readonly width: number;
   readonly height: number;
-  createView: () => unknown;
+  createView: (desc?: { baseMipLevel?: number; mipLevelCount?: number }) => unknown;
   destroy: () => void;
 }
 
@@ -45,10 +45,16 @@ export interface GpuDeviceLike {
   createShaderModule: (desc: { code: string }) => unknown;
   createRenderPipeline: (desc: unknown) => GpuPipelineLike;
   createBuffer: (desc: { size: number; usage: number }) => GpuBufferLike;
-  createTexture: (desc: { size: [number, number]; format: string; usage: number }) => GpuTextureLike;
+  createTexture: (desc: {
+    size: [number, number];
+    format: string;
+    usage: number;
+    mipLevelCount?: number | undefined;
+  }) => GpuTextureLike;
   createSampler: (desc: {
     magFilter: string;
     minFilter: string;
+    mipmapFilter?: string | undefined;
     addressModeU?: string;
     addressModeV?: string;
   }) => unknown;

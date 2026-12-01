@@ -1,6 +1,7 @@
 import type { GpuImageSource } from "../media/hdr-image.ts";
 import type { HdrReconstructor } from "./hdr-reconstruct.ts";
 import { makeImageTextureBindGroup, type TextureEntry } from "./image-assets.ts";
+import { MAX_MEDIA_IMAGE_DIM } from "./mipmap.ts";
 import { TEX_USAGE_COPY_DST, TEX_USAGE_RENDER_TARGET, TEX_USAGE_SAMPLED } from "./webgpu-helpers.ts";
 import type { GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
@@ -58,16 +59,17 @@ function uploadTempBitmap(
 export async function uploadReconstructedGainMap(
   opts: HdrUploadBaseOpts & { source: Extract<GpuImageSource, { kind: "gainmap" }> },
 ): Promise<TextureEntry | null> {
-  const baseRes = await downscaleBitmapIfNeeded(opts.source.base, opts.maxDim, opts.resizeBitmapImpl);
-  const gainRes = await downscaleBitmapIfNeeded(opts.source.gainMap, opts.maxDim, opts.resizeBitmapImpl);
+  const cap = Math.min(opts.maxDim, MAX_MEDIA_IMAGE_DIM);
+  const baseRes = await downscaleBitmapIfNeeded(opts.source.base, cap, opts.resizeBitmapImpl);
+  const gainRes = await downscaleBitmapIfNeeded(opts.source.gainMap, cap, opts.resizeBitmapImpl);
   if (opts.isDisposed()) {
     if (baseRes.owned) baseRes.bitmap.close();
     if (gainRes.owned) gainRes.bitmap.close();
     opts.source.release();
     return null;
   }
-  const base = uploadTempBitmap(opts.device, baseRes.bitmap, "rgba16float", opts.maxDim);
-  const gain = uploadTempBitmap(opts.device, gainRes.bitmap, "rgba8unorm", opts.maxDim);
+  const base = uploadTempBitmap(opts.device, baseRes.bitmap, "rgba16float", cap);
+  const gain = uploadTempBitmap(opts.device, gainRes.bitmap, "rgba8unorm", cap);
   try {
     const texture = opts.reconstructor.reconstructGainMap({
       baseTex: base.tex,
@@ -95,13 +97,14 @@ export async function uploadReconstructedGainMap(
 export async function uploadReconstructedCicp(
   opts: HdrUploadBaseOpts & { source: Extract<GpuImageSource, { kind: "cicp" }> },
 ): Promise<TextureEntry | null> {
-  const bmpRes = await downscaleBitmapIfNeeded(opts.source.bitmap, opts.maxDim, opts.resizeBitmapImpl);
+  const cap = Math.min(opts.maxDim, MAX_MEDIA_IMAGE_DIM);
+  const bmpRes = await downscaleBitmapIfNeeded(opts.source.bitmap, cap, opts.resizeBitmapImpl);
   if (opts.isDisposed()) {
     if (bmpRes.owned) bmpRes.bitmap.close();
     opts.source.release();
     return null;
   }
-  const raw = uploadTempBitmap(opts.device, bmpRes.bitmap, "rgba8unorm", opts.maxDim);
+  const raw = uploadTempBitmap(opts.device, bmpRes.bitmap, "rgba8unorm", cap);
   try {
     const texture = opts.reconstructor.reconstructCicp({
       rawTex: raw.tex,

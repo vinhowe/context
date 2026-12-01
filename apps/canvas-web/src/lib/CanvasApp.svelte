@@ -70,14 +70,8 @@
   let dirty = true;
   let wakeLoop: () => void = () => undefined;
 
-  const markDirty = (): void => {
-    dirty = true;
-    wakeLoop();
-  };
-  const commitAndDirty = (): void => {
-    syncUiSlice();
-    markDirty();
-  };
+  const markDirty = (): void => ((dirty = true), wakeLoop());
+  const commitAndDirty = (): void => (syncUiSlice(), markDirty());
   const togglePalette = (open?: boolean): void => {
     if (!openHostPalette(open)) paletteOpen = open ?? !paletteOpen;
   };
@@ -97,36 +91,23 @@
     onCommitUi: commitAndDirty,
   });
 
-  function setInlineEdit(kind: "section" | "connector", id: string | null, dirty = true): void {
+  const setInlineEdit = (kind: "section" | "connector", id: string | null, dirty = true): void => {
     const next = syncInlineEdit(bridge, kind, id, dirty ? markDirty : undefined);
     if (kind === "section") editingSectionId = next;
     else editingConnectorId = next;
-  }
-
-  function commitInlineEdit(kind: "section" | "connector", id: string, value: string): void {
+  };
+  const commitInlineEdit = (kind: "section" | "connector", id: string, value: string): void => {
     if ((kind === "section" ? editingSectionId : editingConnectorId) !== id) return;
     setInlineEdit(kind, null);
     if (kind === "section") styleActions.setSectionTitle(id, value);
     else styleActions.setConnectorLabel(id, value);
-  }
-
-  function resetOverlays(): void {
-    widgetCtrl.reset();
-    widgetView = EMPTY_WIDGET_VIEW;
-    setInlineEdit("section", null, false);
-    setInlineEdit("connector", null, false);
-    contextMenu = hoverPos = vimSubMode = null;
-    paletteOpen = switcherOpen = shareOpen = isDrawingInk = spacePanning = false;
-    view = EMPTY_OVERLAY_SNAPSHOT;
-  }
-
-  function refreshOverlayProjection(): void {
+  };
+  const refreshOverlayProjection = (): void => {
     if (!bridge || !canvasEl) return;
     view = readOverlaySnapshot(bridge, canvasEl, view.semanticNodes);
     widgetCtrl.refresh();
-  }
-
-  function syncUiSlice(): void {
+  };
+  const syncUiSlice = (): void => {
     if (!bridge || !canvasEl) return;
     ({ toolMode, hud, toolPrefs, view } = readSyncUiSlice(bridge, canvasEl, {
       hud,
@@ -135,7 +116,16 @@
     }));
     widgetCtrl.refresh();
     syncTransport?.flushOutbox();
-  }
+  };
+  const resetOverlays = (): void => {
+    widgetCtrl.reset();
+    widgetView = EMPTY_WIDGET_VIEW;
+    setInlineEdit("section", null, false);
+    setInlineEdit("connector", null, false);
+    contextMenu = hoverPos = vimSubMode = null;
+    paletteOpen = switcherOpen = shareOpen = isDrawingInk = spacePanning = false;
+    view = EMPTY_OVERLAY_SNAPSHOT;
+  };
 
   const { prefsActions, styleActions } = createPagePrefsAndStyle({
     getBridge: () => bridge,
@@ -227,11 +217,16 @@
       onDismissMenu: () => (contextMenu = null),
       onKeyDown: keyHandlers.onKeyDown,
       onKeyUp: keyHandlers.onKeyUp,
-      onCameraMoved: () => {
-        if (bridge) hud = { ...hud, zoomPercent: Math.round(bridge.canvas.cameraZoom() * 100) };
-        refreshOverlayProjection();
-        markDirty();
-      },
+      getView: () => view,
+      setView: (next) => (view = next),
+      setZoomPercent: (zoomPercent) => (hud = { ...hud, zoomPercent }),
+      getEditState: () => ({
+        isEditingAny,
+        editingSectionId,
+        editingConnectorId,
+        hasActiveWidget: widgetView.active !== null,
+      }),
+      refreshWidgets: () => widgetCtrl.refresh(),
       onOverlayChanged: refreshOverlayProjection,
       onCommitUi: commitAndDirty,
       onWakeReady: (wake) => (wakeLoop = wake),

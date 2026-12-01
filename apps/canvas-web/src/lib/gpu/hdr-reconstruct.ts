@@ -1,5 +1,6 @@
 import type { CicpColorInfo, GainMapMetadata } from "../media/gain-map.ts";
 import { CICP_HDR_WGSL, GAINMAP_HDR_WGSL } from "./hdr-reconstruct-shaders.ts";
+import { computeMipLevelCount, type GpuMipmapGenerator } from "./mipmap.ts";
 import {
   createPipeline,
   TEX_USAGE_RENDER_TARGET,
@@ -29,13 +30,15 @@ const CICP_UNIFORM_BYTES = 16;
 export class HdrReconstructor {
   private readonly device: GpuDeviceLike;
   private readonly sampler: unknown;
+  private readonly mipmapGen: GpuMipmapGenerator | null;
   private gainMapPipeline: GpuPipelineLike | null = null;
   private cicpPipeline: GpuPipelineLike | null = null;
   private gainMapBuf: GpuBufferLike | null = null;
   private cicpBuf: GpuBufferLike | null = null;
 
-  constructor(device: GpuDeviceLike) {
+  constructor(device: GpuDeviceLike, mipmapGen: GpuMipmapGenerator | null = null) {
     this.device = device;
+    this.mipmapGen = mipmapGen;
     this.sampler = device.createSampler({
       magFilter: "linear",
       minFilter: "linear",
@@ -137,22 +140,24 @@ export class HdrReconstructor {
     width: number,
     height: number,
   ): GpuTextureLike {
+    const mipLevelCount = this.mipmapGen ? computeMipLevelCount(width, height) : 1;
     const outTex = this.device.createTexture({
       size: [width, height],
       format: "rgba16float",
       usage: TEX_USAGE_SAMPLED | TEX_USAGE_RENDER_TARGET,
+      ...(mipLevelCount > 1 ? { mipLevelCount } : {}),
     });
+    const dstView = mipLevelCount > 1 ? outTex.createView({ baseMipLevel: 0, mipLevelCount: 1 }) : outTex.createView();
     const encoder = this.device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
-      colorAttachments: [
-        { view: outTex.createView(), loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 0 } },
-      ],
+      colorAttachments: [{ view: dstView, loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 0 } }],
     });
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, bindGroup);
     pass.draw(3);
     pass.end();
     this.device.queue.submit([encoder.finish()]);
+    this.mipmapGen?.generate(outTex, "rgba16float", mipLevelCount);
     return outTex;
   }
 }

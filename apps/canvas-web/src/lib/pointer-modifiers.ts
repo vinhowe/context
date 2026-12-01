@@ -1,3 +1,27 @@
+export type ToolMode = "select" | "hand" | "text" | "card" | "ink" | "eraser" | "lasso" | "section" | "connector";
+
+export interface RawKeyEvent {
+  key: string;
+  code: string;
+  mods: number;
+  nowMs: number;
+}
+
+export interface PointerDownArgs {
+  x: number;
+  y: number;
+  ts: number;
+  pressure: number;
+  mods: number;
+  forcePan: boolean;
+}
+
+export interface SafariGestureEvent extends UIEvent {
+  scale: number;
+  clientX: number;
+  clientY: number;
+}
+
 export const MOD_PRIMARY = 1;
 export const MOD_SHIFT = 2;
 export const MOD_ALT = 4;
@@ -69,7 +93,7 @@ export function isDiscreteMouseWheel(e: WheelEvent, dy: number): boolean {
 /** Pack coalesced pointer move samples `[x, y, ts, pressure, ...]` into a reusable scratch buffer. */
 export function packPointerMoveSamples(
   e: PointerEvent,
-  rect: DOMRect,
+  rect: { left: number; top: number },
   scratch: Float64Array<ArrayBuffer>,
 ): { scratch: Float64Array<ArrayBuffer>; packed: Float64Array<ArrayBuffer> } {
   const events = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];

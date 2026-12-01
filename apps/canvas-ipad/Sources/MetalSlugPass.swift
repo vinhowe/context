@@ -8,12 +8,14 @@ import MetalKit
 final class MetalSlugPass {
   static let floatsPerGlyph = 16
   static let floatsPerCurve = 8
+  private static let maxInFlightSlots = 3
   private static let minBufferBytes = 64
   private static let initialBufferBytes = 4096
 
   private let device: MTLDevice
   private let pipeline: MTLRenderPipelineState
-  private var glyphBuffer: MTLBuffer
+  private var glyphBuffers: [MTLBuffer]
+  private var activeGlyphSlot: Int = 0
   private var curveBuffer: MTLBuffer
   private var bandBuffer: MTLBuffer
 
@@ -48,7 +50,9 @@ final class MetalSlugPass {
 
     guard
       let pipelineState = try? device.makeRenderPipelineState(descriptor: desc),
-      let gBuf = device.makeBuffer(length: Self.initialBufferBytes, options: .storageModeShared),
+      let gBuf0 = device.makeBuffer(length: Self.initialBufferBytes, options: .storageModeShared),
+      let gBuf1 = device.makeBuffer(length: Self.initialBufferBytes, options: .storageModeShared),
+      let gBuf2 = device.makeBuffer(length: Self.initialBufferBytes, options: .storageModeShared),
       let cBuf = device.makeBuffer(length: Self.initialBufferBytes, options: .storageModeShared),
       let bBuf = device.makeBuffer(length: Self.initialBufferBytes, options: .storageModeShared)
     else {
@@ -57,12 +61,14 @@ final class MetalSlugPass {
 
     self.device = device
     self.pipeline = pipelineState
-    self.glyphBuffer = gBuf
+    self.glyphBuffers = [gBuf0, gBuf1, gBuf2]
     self.curveBuffer = cBuf
     self.bandBuffer = bBuf
   }
 
-  func prepareFrame(frame: CanvasFrameView) {
+  func prepareFrame(frame: CanvasFrameView, slotIndex: Int = 0) {
+    let slot = ((slotIndex % Self.maxInFlightSlots) + Self.maxInFlightSlots) % Self.maxInFlightSlots
+    activeGlyphSlot = slot
     let epochChanged = lastSlugEpoch != frame.slug_epoch
     if epochChanged {
       lastSlugEpoch = frame.slug_epoch
@@ -73,7 +79,7 @@ final class MetalSlugPass {
     let glyphCount = Int(frame.glyph_float_len) / Self.floatsPerGlyph
     if glyphCount > 0, let glyphPtr = frame.glyph_ptr {
       let bytes = glyphCount * Self.floatsPerGlyph * MemoryLayout<Float>.stride
-      guard let (gBuf, _) = ensureBuffer(&glyphBuffer, bytes: bytes) else {
+      guard let (gBuf, _) = ensureBuffer(&glyphBuffers[slot], bytes: bytes) else {
         preparedGlyphCount = 0
         return
       }
@@ -150,7 +156,7 @@ final class MetalSlugPass {
     enc.setRenderPipelineState(pipeline)
     enc.setVertexBytes(uniformsBytes, length: uniformsLength, index: 0)
     enc.setFragmentBytes(uniformsBytes, length: uniformsLength, index: 0)
-    enc.setVertexBuffer(glyphBuffer, offset: 0, index: 1)
+    enc.setVertexBuffer(glyphBuffers[activeGlyphSlot], offset: 0, index: 1)
     enc.setFragmentBuffer(curveBuffer, offset: 0, index: 1)
     enc.setFragmentBuffer(bandBuffer, offset: 0, index: 2)
     enc.drawPrimitives(

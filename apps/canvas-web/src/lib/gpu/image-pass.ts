@@ -285,19 +285,22 @@ export class ImagePass {
       return;
     }
     try {
-      const entry = await uploadGpuImageTexture({
-        device: this.device,
-        pipeline: this.gpu.pipeline,
-        sampler: this.gpu.sampler,
-        source,
-        maxDim: this.maxDim,
-        resizeBitmapImpl: this.cfg.resizeBitmapImpl,
-        isDisposed: () => this.disposed,
-        isLinear: this.isLinear,
-        isHdrOrWide,
-        hdrReconstructor: this.gpu.hdrReconstructor,
-        hdrHeadroom: this.hdrHeadroom,
-      });
+      const entry = await this.gpu.paceUpload(() =>
+        uploadGpuImageTexture({
+          device: this.device,
+          pipeline: this.gpu.pipeline,
+          sampler: this.gpu.sampler,
+          source,
+          maxDim: this.maxDim,
+          resizeBitmapImpl: this.cfg.resizeBitmapImpl,
+          isDisposed: () => this.disposed,
+          isLinear: this.isLinear,
+          isHdrOrWide,
+          mipmapGen: this.gpu.mipmapGen,
+          hdrReconstructor: this.gpu.hdrReconstructor,
+          hdrHeadroom: this.hdrHeadroom,
+        }),
+      );
       if (!entry) return;
       this.cache.store(key, entry, pdfPageKey);
       this.statusReporter.report(this.mediaCtx, ref, "loaded");

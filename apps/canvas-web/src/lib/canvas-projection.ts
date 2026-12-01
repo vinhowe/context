@@ -263,15 +263,16 @@ function handleUiDblClick(deps: CanvasUiHandlerDeps, e: MouseEvent): void {
   const bridge = deps.getBridge();
   const canvasEl = deps.getCanvasEl();
   if (!bridge || !canvasEl) return;
-  const view = deps.getView();
+  const w = canvasEl.clientWidth;
+  const h = canvasEl.clientHeight;
   runCanvasDoubleClick({
     e,
     canvasEl,
     bridge,
     readOnly: deps.isReadOnly(),
     toolMode: deps.getToolMode(),
-    visibleSections: view.visibleSections,
-    visibleConnectors: view.visibleConnectors,
+    visibleSections: bridge.readVisibleSections(w, h),
+    visibleConnectors: bridge.readVisibleConnectors(w, h),
     onEditSection: deps.onEditSection,
     onEditConnector: deps.onEditConnector,
     onActivateWidget: deps.onActivateWidget,

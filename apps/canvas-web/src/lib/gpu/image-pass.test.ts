@@ -258,6 +258,7 @@ void describe("ImagePass", () => {
     assert.deepEqual(gpu.samplerConfigs[0], {
       magFilter: "linear",
       minFilter: "linear",
+      mipmapFilter: "linear",
       addressModeU: "clamp-to-edge",
       addressModeV: "clamp-to-edge",
     });

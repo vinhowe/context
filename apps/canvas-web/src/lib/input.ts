@@ -5,6 +5,7 @@
 // - Unified pointer forwarding (getCoalescedEvents) straight into Rust's tool router
 // - Delegates keyboard chords & spring-loaded holds to the central Rust Keymap
 
+import { createCanvasRectCache } from "#lib/canvas-perf";
 import {
   encodeKeyMods,
   encodePointerMods,
@@ -15,27 +16,15 @@ import {
   isTypingTarget,
   normalizeWheelDelta,
   packPointerMoveSamples,
+  type PointerDownArgs,
+  type RawKeyEvent,
+  type SafariGestureEvent,
   shouldIgnoreKeyDown,
+  type ToolMode,
 } from "#lib/pointer-modifiers";
 import { MultiTouchTracker } from "#lib/touch-gesture";
 
-export type ToolMode = "select" | "hand" | "text" | "card" | "ink" | "eraser" | "lasso" | "section" | "connector";
-
-export interface RawKeyEvent {
-  key: string;
-  code: string;
-  mods: number;
-  nowMs: number;
-}
-
-export interface PointerDownArgs {
-  x: number;
-  y: number;
-  ts: number;
-  pressure: number;
-  mods: number;
-  forcePan: boolean;
-}
+export type { PointerDownArgs, RawKeyEvent, ToolMode };
 
 interface InputCallbacks {
   onPan: (dx: number, dy: number) => void;
@@ -51,12 +40,6 @@ interface InputCallbacks {
   onHoverEnd: () => void;
   isActive?: (() => boolean) | undefined;
   onScheduleFrame?: (() => void) | undefined;
-}
-
-interface SafariGestureEvent extends UIEvent {
-  scale: number;
-  clientX: number;
-  clientY: number;
 }
 
 const TRACKPAD_PINCH_GAIN = 0.0125;
@@ -80,6 +63,7 @@ export class CanvasInputController {
   private lastTickMs = 0;
   private sampleScratch = new Float64Array(64);
   private ac: AbortController | null = null;
+  private rectCache: ReturnType<typeof createCanvasRectCache> | null = null;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -92,6 +76,7 @@ export class CanvasInputController {
     this.ac = ac;
     const { signal } = ac;
     const nonPassive = { passive: false, signal };
+    this.rectCache = createCanvasRectCache(this.canvas, signal);
 
     this.canvas.addEventListener("wheel", (e) => this.handleWheel(e), nonPassive);
     this.canvas.addEventListener("pointerdown", (e) => this.handlePointerDown(e), { signal });
@@ -118,7 +103,8 @@ export class CanvasInputController {
 
   detach(): void {
     this.ac?.abort();
-    this.ac = null;
+    this.rectCache?.dispose();
+    this.ac = this.rectCache = null;
     this.touch.reset();
   }
 
@@ -169,8 +155,8 @@ export class CanvasInputController {
   }
 
   private canvasPoint(clientX: number, clientY: number): { x: number; y: number } {
-    const rect = this.canvas.getBoundingClientRect();
-    return { x: clientX - rect.left, y: clientY - rect.top };
+    const r = this.rectCache?.read() ?? this.canvas.getBoundingClientRect();
+    return { x: clientX - r.left, y: clientY - r.top };
   }
 
   private handleWheel(e: WheelEvent): void {
@@ -293,7 +279,11 @@ export class CanvasInputController {
       }
       return;
     }
-    const { scratch, packed } = packPointerMoveSamples(e, this.canvas.getBoundingClientRect(), this.sampleScratch);
+    const { scratch, packed } = packPointerMoveSamples(
+      e,
+      this.rectCache?.read() ?? this.canvas.getBoundingClientRect(),
+      this.sampleScratch,
+    );
     this.sampleScratch = scratch;
     this.cb.onPointerMoveBatch(packed, encodePointerMods(e, this.isApple));
   }

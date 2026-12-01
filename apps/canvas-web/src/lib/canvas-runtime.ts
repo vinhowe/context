@@ -7,6 +7,14 @@ import {
   watchPrimaryPointerModality,
 } from "#lib/canvas-helpers";
 import { createCanvasRafLoop } from "#lib/canvas-loop";
+import {
+  type CanvasEditState,
+  CanvasFrameProfiler,
+  createCameraProjectionScheduler,
+  mountCanvasDiagnostics,
+  observeCanvasViewportSize,
+} from "#lib/canvas-perf";
+import type { CanvasOverlaySnapshot } from "#lib/canvas-projection";
 import type { SurfaceRenderer } from "#lib/gpu/types";
 import { DEFAULT_BOOT_SESSION, type ResolvedBootSession } from "#lib/guest";
 import { getCanvasHostConfig } from "#lib/host-config";
@@ -18,13 +26,7 @@ import { attachMediaDropPaste } from "#lib/media/media-import";
 import { resetMediaImportUi } from "#lib/media/media-import-ui";
 import { PdfRasterizer } from "#lib/media/pdf-rasterizer";
 import type { CanvasSyncTransport, SyncStatus } from "#lib/sync";
-import type {
-  ActionDescriptor,
-  CanvasBridge,
-  CanvasViewportInspection,
-  PeerCursor,
-  ToolPrefsSnapshot,
-} from "#lib/wasm/bridge";
+import type { ActionDescriptor, CanvasBridge, PeerCursor, ToolPrefsSnapshot } from "#lib/wasm/bridge";
 
 export type { LiveAppFrameStatus, LiveFrameCoordinator };
 
@@ -59,7 +61,11 @@ export interface CanvasRuntimeHost {
   onDismissMenu: () => void;
   onKeyDown: (ev: RawKeyEvent) => boolean;
   onKeyUp: (code: string, nowMs: number) => void;
-  onCameraMoved: () => void;
+  getView: () => CanvasOverlaySnapshot;
+  setView: (next: CanvasOverlaySnapshot) => void;
+  setZoomPercent: (pct: number) => void;
+  getEditState: () => CanvasEditState;
+  refreshWidgets: () => void;
   onOverlayChanged: () => void;
   onCommitUi: () => void;
   isActive?: (() => boolean) | undefined;
@@ -80,9 +86,12 @@ function stepHostFrame(
   el: HTMLCanvasElement,
   frame: { dtSecs: number; isDark: boolean },
   host: CanvasRuntimeHost,
+  perf: { viewportSize: { width: number; height: number }; profiler: CanvasFrameProfiler },
 ): boolean {
   const res = stepCanvasFrame({
     el,
+    viewportSize: perf.viewportSize,
+    profiler: perf.profiler,
     dtSecs: frame.dtSecs,
     isDark: frame.isDark,
     dirty: host.getDirty(),
@@ -102,8 +111,7 @@ function stepHostFrame(
 function createRuntimeInput(
   el: HTMLCanvasElement,
   host: CanvasRuntimeHost,
-  markDirty: () => void,
-  schedule: () => void,
+  hooks: { cam: ReturnType<typeof createCameraProjectionScheduler>; markDirty: () => void; schedule: () => void },
 ) {
   return buildInputController(el, {
     getBridge: host.getBridge,
@@ -116,12 +124,16 @@ function createRuntimeInput(
     onDismissMenu: host.onDismissMenu,
     onKeyDown: host.onKeyDown,
     onKeyUp: host.onKeyUp,
-    onCameraMoved: host.onCameraMoved,
+    onCameraMoved: () => {
+      hooks.cam.onCameraMoved();
+      hooks.markDirty();
+    },
     onOverlayChanged: host.onOverlayChanged,
+    onHoverChanged: () => hooks.cam.onHoverChanged(),
     onCommitUi: host.onCommitUi,
-    markDirty,
+    markDirty: hooks.markDirty,
     isActive: host.isActive,
-    onScheduleFrame: schedule,
+    onScheduleFrame: hooks.schedule,
   });
 }
 
@@ -171,19 +183,6 @@ function createRuntimeSession(
       },
       resetInput,
     });
-  };
-}
-
-function mountCanvasInspect(getBridge: () => CanvasBridge | null): () => void {
-  if (typeof window === "undefined") return () => undefined;
-  const inspect = (): CanvasViewportInspection => {
-    const bridge = getBridge();
-    if (!bridge) throw new Error("Canvas bridge not ready");
-    return bridge.inspectViewport(window.devicePixelRatio || 1);
-  };
-  window.__canvasInspect = inspect;
-  return () => {
-    if (window.__canvasInspect === inspect) delete window.__canvasInspect;
   };
 }
 
@@ -239,23 +238,41 @@ function mountPaletteHost(host: CanvasRuntimeHost, getBoot: () => ResolvedBootSe
   return () => paletteHost.registerSource(null);
 }
 
+function createHostCameraScheduler(el: HTMLCanvasElement, host: CanvasRuntimeHost) {
+  return createCameraProjectionScheduler({
+    getBridge: host.getBridge,
+    getCanvasEl: () => el,
+    getView: host.getView,
+    setView: host.setView,
+    setZoomPercent: host.setZoomPercent,
+    getEditState: host.getEditState,
+    refreshWidgets: host.refreshWidgets,
+    refreshFullOverlay: host.onOverlayChanged,
+  });
+}
+
 /** Attach canvas input, RAF render loop, media drop/paste, and multi-board session manager; returns unmount cleanup. */
 export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHost): () => void {
   const abort = new AbortController();
   const media = { blobCache: new BlobCache(), pdfRasterizer: new PdfRasterizer() };
+  const profiler = new CanvasFrameProfiler();
+  const vp = observeCanvasViewportSize(el);
+  const cam = createHostCameraScheduler(el, host);
   let currentBoot: ResolvedBootSession = DEFAULT_BOOT_SESSION;
   let loop: ReturnType<typeof createCanvasRafLoop> | null = null;
   const markDirty = (): void => {
     host.setDirty(true);
     loop?.schedule();
   };
-  const input = createRuntimeInput(el, host, markDirty, () => loop?.schedule());
-  const stopLiveFrames = mountLiveFrames(host);
-  const stopPalette = mountPaletteHost(host, () => currentBoot);
-  const detachInspect = mountCanvasInspect(host.getBridge);
-  const stopModality = watchPrimaryPointerModality(host.getBridge, host.onCommitUi);
+  const input = createRuntimeInput(el, host, { cam, markDirty, schedule: () => loop?.schedule() });
+  const cleanups = [
+    mountLiveFrames(host),
+    mountPaletteHost(host, () => currentBoot),
+    mountCanvasDiagnostics(host.getBridge, profiler),
+    watchPrimaryPointerModality(host.getBridge, host.onCommitUi),
+    attachRuntimeMedia(el, host, media, { getBoot: () => currentBoot, markDirty }),
+  ];
   input.attach();
-  const detachMedia = attachRuntimeMedia(el, host, media, { getBoot: () => currentBoot, markDirty });
   const mgr = createRuntimeSession(
     host,
     media,
@@ -269,7 +286,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
     isActive: host.isActive,
     input,
     onDirty: markDirty,
-    onStep: (dtSecs, isDark) => stepHostFrame(el, { dtSecs, isDark }, host),
+    onStep: (dtSecs, isDark) => stepHostFrame(el, { dtSecs, isDark }, host, { viewportSize: vp.size, profiler }),
   });
   host.onWakeReady?.(() => loop.schedule());
   void mgr.start(el).then((ok) => {
@@ -277,12 +294,10 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
   });
   return () => {
     abort.abort();
-    stopPalette();
-    stopLiveFrames();
-    detachInspect();
-    detachMedia();
+    cam.dispose();
+    vp.dispose();
+    for (const stop of cleanups) stop();
     resetMediaImportUi();
-    stopModality();
     loop.stop();
     input.detach();
     mgr.destroy();
