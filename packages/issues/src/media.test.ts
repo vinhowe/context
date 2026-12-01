@@ -14,6 +14,9 @@ describe("issue asset media helpers", () => {
   it("maps image and video extensions to standard MIME types", () => {
     expect(assetMimeType("png")).toBe("image/png");
     expect(assetMimeType("jpg")).toBe("image/jpeg");
+    expect(assetMimeType("avif")).toBe("image/avif");
+    expect(assetMimeType("HEIC")).toBe("image/heic");
+    expect(assetMimeType("jxl")).toBe("image/jxl");
     expect(assetMimeType("webm")).toBe("video/webm");
     expect(assetMimeType("MP4")).toBe("video/mp4");
     expect(assetMimeType("mov")).toBe("video/quicktime");

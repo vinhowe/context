@@ -17,6 +17,11 @@ const TYPES: Partial<Record<string, string>> = {
   jpeg: "image/jpeg",
   gif: "image/gif",
   webp: "image/webp",
+  avif: "image/avif",
+  heic: "image/heic",
+  heif: "image/heif",
+  jxl: "image/jxl",
+  tiff: "image/tiff",
   ico: "image/x-icon",
   svg: "image/svg+xml",
 };
@@ -75,7 +80,7 @@ async function asset(ctx: HttpContext, req: IncomingMessage, res: ServerResponse
     return;
   }
   const path = ctx.assets.path(name);
-  const type = TYPES[name.slice(name.lastIndexOf(".") + 1)] ?? "application/octet-stream";
+  const type = TYPES[name.slice(name.lastIndexOf(".") + 1).toLowerCase()] ?? "application/octet-stream";
   res.writeHead(200, { "content-type": type, "content-length": statSync(path).size });
   if (req.method === "HEAD") return void res.end();
   createReadStream(path).pipe(res);

@@ -174,5 +174,12 @@ describe("hub", () => {
     const got = await fetch(`http://${base}/assets/${sha}.png`);
     expect(got.headers.get("content-type")).toBe("image/png");
     expect(Buffer.from(await got.arrayBuffer()).equals(bytes)).toBe(true);
+
+    const avifBytes = Buffer.from("\x00\x00\x00\x1cftypavif\x00\x00\x00\x00mif1avifMA1B", "latin1");
+    const avifSha = createHash("sha256").update(avifBytes).digest("hex");
+    expect((await fetch(`http://${base}/assets/${avifSha}.avif`, { method: "PUT", body: avifBytes })).status).toBe(201);
+    const gotAvif = await fetch(`http://${base}/assets/${avifSha}.avif`);
+    expect(gotAvif.headers.get("content-type")).toBe("image/avif");
+    expect(Buffer.from(await gotAvif.arrayBuffer()).equals(avifBytes)).toBe(true);
   });
 });

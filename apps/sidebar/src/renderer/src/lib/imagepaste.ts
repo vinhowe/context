@@ -13,6 +13,8 @@ const EXT: Partial<Record<string, string>> = {
   "image/jpeg": "jpg",
   "image/gif": "gif",
   "image/webp": "webp",
+  "image/avif": "avif",
+  "image/jxl": "jxl",
   "image/heic": "heic",
   "image/tiff": "tiff",
 };

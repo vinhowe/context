@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, globalShortcut, protocol, screen } from "electron";
 import { ASSET_NAME } from "@context/hub/protocol";
+import { assetMimeType } from "@context/issues";
 import type { Feature } from "$shared/features";
 import { Assets, httpOf } from "./assets.js";
 import { capture } from "./capture.js";
@@ -206,7 +207,9 @@ function start(): void {
     const name = new URL(req.url).hostname;
     if (!ASSET_NAME.test(name)) return new Response("bad asset", { status: 400 });
     const bytes = await assets.fetch(name);
-    return bytes ? new Response(new Uint8Array(bytes)) : new Response("no such picture", { status: 404 });
+    if (!bytes) return new Response("no such picture", { status: 404 });
+    const ext = name.slice(name.lastIndexOf(".") + 1);
+    return new Response(new Uint8Array(bytes), { headers: { "Content-Type": assetMimeType(ext) } });
   });
 
   servePages(here, place.canvasServer);
