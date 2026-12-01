@@ -31,7 +31,7 @@ pub unsafe extern "C" fn canvas_prepare_frame(
         let (image_quad_ptr, image_quad_float_len) = slice_ptr_len(frame.image_quad_floats);
         let slug_epoch = frame.slug_epoch;
         let image_assets_epoch = frame.image_assets_epoch;
-        let active_col = h.engine.prefs.active_color().to_linear_srgb();
+        let active_col = h.engine.prefs.active_color().to_extended_linear_srgb();
         CanvasFrameView {
             origin_x: h.engine.camera.origin.x,
             origin_y: h.engine.camera.origin.y,

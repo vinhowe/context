@@ -7,7 +7,7 @@ struct CameraUniforms {
   float zoom;
   float dpr;
   float is_dark;
-  float _pad;
+  float is_linear;
 };
 
 struct RectInstance {
@@ -37,7 +37,20 @@ static inline float3 linear_to_srgb(float3 rgb) {
   );
 }
 
-static inline float3 oklch_to_srgb(float l, float c, float h_deg) {
+static inline float srgb_channel_to_linear(float v) {
+  float c = clamp(v, 0.0f, 1.0f);
+  return (c <= 0.04045f) ? (c / 12.92f) : pow((c + 0.055f) / 1.055f, 2.4f);
+}
+
+static inline float3 srgb_to_linear(float3 rgb) {
+  return float3(
+    srgb_channel_to_linear(rgb.r),
+    srgb_channel_to_linear(rgb.g),
+    srgb_channel_to_linear(rgb.b)
+  );
+}
+
+static inline float3 oklch_to_linear(float l, float c, float h_deg) {
   float h = h_deg * 0.01745329252f;
   float a = c * cos(h);
   float b = c * sin(h);
@@ -50,12 +63,19 @@ static inline float3 oklch_to_srgb(float l, float c, float h_deg) {
   float m3 = m_ * m_ * m_;
   float s3 = s_ * s_ * s_;
 
-  float3 lin = float3(
+  return float3(
     4.0767417f * l3 - 3.3077116f * m3 + 0.23096994f * s3,
     -1.268438f * l3 + 2.6097574f * m3 - 0.34131938f * s3,
     -0.0041960863f * l3 - 0.7034186f * m3 + 1.7076147f * s3
   );
-  return linear_to_srgb(lin);
+}
+
+static inline float3 encode_surface_rgb(float3 lin, float is_linear) {
+  return (is_linear > 0.5f) ? lin : linear_to_srgb(lin);
+}
+
+static inline float3 oklch_to_surface(float l, float c, float h_deg, float is_linear) {
+  return encode_surface_rgb(oklch_to_linear(l, c, h_deg), is_linear);
 }
 
 // --- 1. Procedural Achromatic OKLCH Multi-Scale Dot Grid ---
@@ -104,7 +124,7 @@ fragment float4 grid_fs(GridVsOut in [[stage_in]], constant CameraUniforms &cam 
   float strength = max(cov_fine, cov_coarse);
 
   float l_out = mix(bg_l, dot_l, strength);
-  return float4(oklch_to_srgb(l_out, 0.0f, 0.0f), 1.0f);
+  return float4(oklch_to_surface(l_out, 0.0f, 0.0f, cam.is_linear), 1.0f);
 }
 
 // --- 2. Instanced SDF Rounded Rectangles ---
@@ -174,7 +194,7 @@ fragment float4 rect_fs(RectVsOut in [[stage_in]], constant CameraUniforms &cam 
   float d = sd_round_box(in.local_pt, in.half_size_pt, in.radius_pt);
   float aa = 1.0f;
   float fill_cov = 1.0f - smoothstep(-aa, aa, d);
-  float3 fill_srgb = linear_to_srgb(in.color.rgb);
+  float3 fill_col = encode_surface_rgb(in.color.rgb, cam.is_linear);
 
   // Borderless filled rect (params.z <= 0)
   if (in.stroke_pt <= 0.0f) {
@@ -182,7 +202,7 @@ fragment float4 rect_fs(RectVsOut in [[stage_in]], constant CameraUniforms &cam 
     if (out_a < 0.002f) {
       discard_fragment();
     }
-    return float4(fill_srgb, out_a);
+    return float4(fill_col, out_a);
   }
 
   float border_cov = fill_cov * smoothstep(-in.stroke_pt - aa, -in.stroke_pt + aa, d);
@@ -193,18 +213,20 @@ fragment float4 rect_fs(RectVsOut in [[stage_in]], constant CameraUniforms &cam 
     if (out_a < 0.002f) {
       discard_fragment();
     }
-    return float4(fill_srgb, out_a);
+    return float4(fill_col, out_a);
   }
 
   // Legacy filled rect + auto-derived border (params.z > 0 && params.w < 0.5)
+  float3 fill_srgb = linear_to_srgb(in.color.rgb);
   float3 border_srgb = cam.is_dark > 0.5f
     ? min(fill_srgb * 1.18f + 0.08f, float3(1.0f))
     : max(fill_srgb * 0.86f, float3(0.0f));
+  float3 border_col = (cam.is_linear > 0.5f) ? srgb_to_linear(border_srgb) : border_srgb;
   float out_a = clamp(max(in.color.a * fill_cov, border_cov * 0.85f), 0.0f, 1.0f);
   if (out_a < 0.002f) {
     discard_fragment();
   }
-  return float4(mix(fill_srgb, border_srgb, border_cov), out_a);
+  return float4(mix(fill_col, border_col, border_cov), out_a);
 }
 
 // --- 3. Instanced SDF Variable-Width Ink Capsules ---
@@ -216,6 +238,7 @@ struct InkVsOut {
   float2 b_pt;
   float2 radii_pt;
   float4 color;
+  float is_linear [[flat]];
 };
 
 vertex InkVsOut ink_vs(
@@ -251,6 +274,7 @@ vertex InkVsOut ink_vs(
   out.b_pt = b;
   out.radii_pt = float2(r0, r1);
   out.color = seg.color;
+  out.is_linear = cam.is_linear;
   return out;
 }
 
@@ -265,7 +289,7 @@ fragment float4 ink_fs(InkVsOut in [[stage_in]]) {
   if (alpha < 0.002f) {
     discard_fragment();
   }
-  return float4(linear_to_srgb(in.color.rgb), alpha);
+  return float4(encode_surface_rgb(in.color.rgb, in.is_linear), alpha);
 }
 
 // --- 4. GPU SDF Hover Reticle (Pen dot & Eraser circle) ---
@@ -284,6 +308,7 @@ struct ReticleVsOut {
   float kind;
   float4 color;
   float is_dark;
+  float is_linear [[flat]];
 };
 
 vertex ReticleVsOut reticle_vs(
@@ -310,6 +335,7 @@ vertex ReticleVsOut reticle_vs(
   out.kind = ret.kind;
   out.color = ret.color;
   out.is_dark = cam.is_dark;
+  out.is_linear = cam.is_linear;
   return out;
 }
 
@@ -317,8 +343,10 @@ fragment float4 reticle_fs(ReticleVsOut in [[stage_in]]) {
   float dist = length(in.local_pt);
   float aa = 0.85f;
   bool dark = in.is_dark > 0.5f;
-  float3 contrast = dark ? float3(0.94f) : float3(0.14f);
-  float3 halo = dark ? float3(0.08f) : float3(0.98f);
+  float3 contrast_srgb = dark ? float3(0.94f) : float3(0.14f);
+  float3 halo_srgb = dark ? float3(0.08f) : float3(0.98f);
+  float3 contrast = (in.is_linear > 0.5f) ? srgb_to_linear(contrast_srgb) : contrast_srgb;
+  float3 halo = (in.is_linear > 0.5f) ? srgb_to_linear(halo_srgb) : halo_srgb;
 
   if (in.kind < 1.5f) {
     // Pen hover dot: true-size color fill + crisp contrasting hairline ring
@@ -327,7 +355,7 @@ fragment float4 reticle_fs(ReticleVsOut in [[stage_in]]) {
     float ring_cov =
       (1.0f - smoothstep(r + 1.15f - aa, r + 1.15f + aa, dist))
       * smoothstep(r - 0.35f - aa, r - 0.35f + aa, dist);
-    float3 dot_rgb = linear_to_srgb(in.color.rgb);
+    float3 dot_rgb = encode_surface_rgb(in.color.rgb, in.is_linear);
     float out_a = max(fill_cov * 0.92f, ring_cov * 0.72f);
     if (out_a < 0.002f) {
       discard_fragment();

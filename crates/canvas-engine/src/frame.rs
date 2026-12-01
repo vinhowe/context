@@ -1007,11 +1007,11 @@ pub(crate) fn safe_linear_srgb(color: Oklch) -> LinearRgb {
     }
     Oklch::new(
         color.l.clamp(0.0, 1.0),
-        color.c.clamp(0.0, 1.0),
+        color.c.clamp(0.0, 0.5),
         color.h.rem_euclid(360.0),
         color.a.clamp(0.0, 1.0),
     )
-    .to_linear_srgb()
+    .to_extended_linear_srgb()
 }
 
 pub(crate) fn emit_capsule(

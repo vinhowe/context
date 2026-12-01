@@ -20,6 +20,7 @@ import {
   decodeDrawOp,
   DynamicStorageBuffer,
   InkCompositePass,
+  isLinearSurfaceFormat,
   USAGE_COPY_DST,
   USAGE_UNIFORM,
   writeFrameUniforms,
@@ -51,6 +52,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   private compositePass: InkCompositePass;
   private imagePass: ImagePass;
   private slugPass: SlugPass;
+  private readonly isLinear: boolean;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -58,6 +60,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     private device: GpuDeviceLike,
     cfg: { format: string; options?: ImagePassOptions | undefined },
   ) {
+    this.isLinear = isLinearSurfaceFormat(cfg.format);
     this.uniformBuf = device.createBuffer({ size: 32, usage: USAGE_UNIFORM | USAGE_COPY_DST });
     this.reticleBuf = device.createBuffer({ size: 32, usage: USAGE_UNIFORM | USAGE_COPY_DST });
     this.gridPipeline = createPipeline(device, GRID_WGSL, cfg.format, "none");
@@ -157,6 +160,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
         reticleScratch: this.reticleScratch,
       },
       frame,
+      this.isLinear,
     );
     this.rectStore.upload(frame.rects);
     this.inkStore.upload(frame.inkSegments);

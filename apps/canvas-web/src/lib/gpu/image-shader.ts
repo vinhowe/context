@@ -17,7 +17,7 @@ struct CameraUniforms {
   zoom: f32,
   dpr: f32,
   is_dark: f32,
-  _pad: f32,
+  is_linear: f32,
 };
 
 struct ImageQuadInstance {
@@ -106,31 +106,32 @@ fn eval_fallback_card(
   border_cov: f32,
   dark: bool,
   alpha: f32,
+  is_linear: f32,
 ) -> vec4<f32> {
-  var fill_srgb = oklch_to_srgb(select(0.92, 0.25, dark), 0.0, 0.0);
-  var border_srgb = oklch_to_srgb(select(0.80, 0.36, dark), 0.0, 0.0);
+  var fill_col = oklch_to_surface(select(0.92, 0.25, dark), 0.0, 0.0, is_linear);
+  var border_col = oklch_to_surface(select(0.80, 0.36, dark), 0.0, 0.0, is_linear);
   var cue_cov = 0.0;
-  var cue_srgb = border_srgb;
+  var cue_col = border_col;
 
   if (state == 2u) {
-    fill_srgb = oklch_to_srgb(select(0.93, 0.26, dark), 0.03, 75.0);
-    border_srgb = oklch_to_srgb(select(0.68, 0.62, dark), 0.14, 70.0);
-    cue_srgb = border_srgb;
+    fill_col = oklch_to_surface(select(0.93, 0.26, dark), 0.03, 75.0, is_linear);
+    border_col = oklch_to_surface(select(0.68, 0.62, dark), 0.14, 70.0, is_linear);
+    cue_col = border_col;
     let stripe = abs((local_px.x + local_px.y) - round((local_px.x + local_px.y) / 14.0) * 14.0);
     cue_cov = (1.0 - smoothstep(0.6, 1.6, stripe)) * 0.22 * fill_cov;
   } else if (state == 3u) {
-    fill_srgb = oklch_to_srgb(select(0.93, 0.26, dark), 0.035, 25.0);
-    border_srgb = oklch_to_srgb(select(0.60, 0.62, dark), 0.19, 25.0);
-    cue_srgb = border_srgb;
+    fill_col = oklch_to_surface(select(0.93, 0.26, dark), 0.035, 25.0, is_linear);
+    border_col = oklch_to_surface(select(0.60, 0.62, dark), 0.19, 25.0, is_linear);
+    cue_col = border_col;
     let arm = min(half_px.x, half_px.y) * 0.28;
     let in_box = step(max(abs(local_px.x), abs(local_px.y)), arm);
     let d_diag = min(abs(local_px.x - local_px.y), abs(local_px.x + local_px.y));
     cue_cov = (1.0 - smoothstep(1.0, 2.2, d_diag)) * in_box * 0.65 * fill_cov;
   }
 
-  var out = vec4<f32>(fill_srgb * (fill_cov * alpha), fill_cov * alpha);
-  out = over_premult(out, cue_srgb, cue_cov * alpha);
-  return over_premult(out, border_srgb, border_cov * 0.85 * alpha);
+  var out = vec4<f32>(fill_col * (fill_cov * alpha), fill_cov * alpha);
+  out = over_premult(out, cue_col, cue_cov * alpha);
+  return over_premult(out, border_col, border_cov * 0.85 * alpha);
 }
 
 fn apply_locked_badge(
@@ -139,6 +140,7 @@ fn apply_locked_badge(
   half_px: vec2<f32>,
   dark: bool,
   alpha: f32,
+  is_linear: f32,
 ) -> vec4<f32> {
   if (min(half_px.x, half_px.y) <= 12.0) {
     return dst;
@@ -146,8 +148,8 @@ fn apply_locked_badge(
   let badge_center = vec2<f32>(half_px.x - 10.0, -half_px.y + 10.0);
   let dist = length(local_px - badge_center);
   let badge_cov = 1.0 - smoothstep(3.2, 4.4, dist);
-  let badge_srgb = oklch_to_srgb(select(0.55, 0.72, dark), 0.14, 240.0);
-  return over_premult(dst, badge_srgb, badge_cov * 0.85 * alpha);
+  let badge_col = oklch_to_surface(select(0.55, 0.72, dark), 0.14, 240.0, is_linear);
+  return over_premult(dst, badge_col, badge_cov * 0.85 * alpha);
 }
 
 @fragment
@@ -165,19 +167,19 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
 
   var out = vec4<f32>(0.0);
   if (state == 0u) {
-    let tint_srgb = linear_to_srgb(in.tint.rgb);
+    let tint_col = encode_surface_rgb(in.tint.rgb, cam.is_linear);
     let mask = in.tint.a * fill_cov;
-    out = vec4<f32>(tex.rgb * tint_srgb * mask, tex.a * mask);
+    out = vec4<f32>(tex.rgb * tint_col * mask, tex.a * mask);
     if (has_border) {
-      let border_srgb = oklch_to_srgb(select(0.82, 0.34, dark), 0.0, 0.0);
-      out = over_premult(out, border_srgb, border_cov * 0.65 * in.tint.a);
+      let border_col = oklch_to_surface(select(0.82, 0.34, dark), 0.0, 0.0, cam.is_linear);
+      out = over_premult(out, border_col, border_cov * 0.65 * in.tint.a);
     }
   } else {
-    out = eval_fallback_card(state, in.local_px, in.half_size_px, fill_cov, border_cov, dark, in.tint.a);
+    out = eval_fallback_card(state, in.local_px, in.half_size_px, fill_cov, border_cov, dark, in.tint.a, cam.is_linear);
   }
 
   if (has_locked) {
-    out = apply_locked_badge(out, in.local_px, in.half_size_px, dark, in.tint.a);
+    out = apply_locked_badge(out, in.local_px, in.half_size_px, dark, in.tint.a, cam.is_linear);
   }
   if (out.a < 0.002) {
     discard;

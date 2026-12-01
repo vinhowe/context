@@ -7,7 +7,7 @@ struct CameraUniforms {
   float zoom;
   float dpr;
   float is_dark;
-  float _pad;
+  float is_linear;
 };
 
 struct ImageQuadInstance {
@@ -42,7 +42,7 @@ static inline float3 img_linear_to_srgb(float3 rgb) {
   );
 }
 
-static inline float3 img_oklch_to_srgb(float l, float c, float h_deg) {
+static inline float3 img_oklch_to_linear(float l, float c, float h_deg) {
   float h = h_deg * 0.01745329252f;
   float a = c * cos(h);
   float b = c * sin(h);
@@ -55,17 +55,24 @@ static inline float3 img_oklch_to_srgb(float l, float c, float h_deg) {
   float m3 = m_ * m_ * m_;
   float s3 = s_ * s_ * s_;
 
-  float3 lin = float3(
+  return float3(
     4.0767417f * l3 - 3.3077116f * m3 + 0.23096994f * s3,
     -1.268438f * l3 + 2.6097574f * m3 - 0.34131938f * s3,
     -0.0041960863f * l3 - 0.7034186f * m3 + 1.7076147f * s3
   );
-  return img_linear_to_srgb(lin);
 }
 
-static inline float4 img_over_premult(float4 dst, float3 src_srgb, float src_a) {
+static inline float3 img_encode_surface_rgb(float3 lin, float is_linear) {
+  return (is_linear > 0.5f) ? lin : img_linear_to_srgb(lin);
+}
+
+static inline float3 img_oklch_to_surface(float l, float c, float h_deg, float is_linear) {
+  return img_encode_surface_rgb(img_oklch_to_linear(l, c, h_deg), is_linear);
+}
+
+static inline float4 img_over_premult(float4 dst, float3 src_col, float src_a) {
   float inv = 1.0f - src_a;
-  return float4(src_srgb * src_a + dst.rgb * inv, src_a + dst.a * inv);
+  return float4(src_col * src_a + dst.rgb * inv, src_a + dst.a * inv);
 }
 
 static inline float img_sd_round_box(float2 p, float2 b, float r) {
@@ -78,7 +85,8 @@ static inline float4 img_apply_locked_badge(
   float2 local_pt,
   float2 half_pt,
   bool dark,
-  float alpha
+  float alpha,
+  float is_linear
 ) {
   if (min(half_pt.x, half_pt.y) <= 12.0f) {
     return dst;
@@ -86,7 +94,7 @@ static inline float4 img_apply_locked_badge(
   float2 badge_center = float2(half_pt.x - 10.0f, -half_pt.y + 10.0f);
   float dist = length(local_pt - badge_center);
   float badge_cov = 1.0f - smoothstep(3.2f, 4.4f, dist);
-  float3 badge_rgb = img_oklch_to_srgb(dark ? 0.72f : 0.55f, 0.14f, 240.0f);
+  float3 badge_rgb = img_oklch_to_surface(dark ? 0.72f : 0.55f, 0.14f, 240.0f, is_linear);
   return img_over_premult(dst, badge_rgb, badge_cov * 0.85f * alpha);
 }
 
@@ -97,33 +105,34 @@ static inline float4 img_eval_fallback_card(
   float fill_cov,
   float border_cov,
   bool dark,
-  float alpha
+  float alpha,
+  float is_linear
 ) {
-  float3 fill_srgb = img_oklch_to_srgb(dark ? 0.25f : 0.92f, 0.0f, 0.0f);
-  float3 border_srgb = img_oklch_to_srgb(dark ? 0.36f : 0.80f, 0.0f, 0.0f);
+  float3 fill_col = img_oklch_to_surface(dark ? 0.25f : 0.92f, 0.0f, 0.0f, is_linear);
+  float3 border_col = img_oklch_to_surface(dark ? 0.36f : 0.80f, 0.0f, 0.0f, is_linear);
   float cue_cov = 0.0f;
-  float3 cue_srgb = border_srgb;
+  float3 cue_col = border_col;
 
   if (state == IMAGE_STATE_MISSING) {
-    fill_srgb = img_oklch_to_srgb(dark ? 0.26f : 0.93f, 0.03f, 75.0f);
-    border_srgb = img_oklch_to_srgb(dark ? 0.62f : 0.68f, 0.14f, 70.0f);
-    cue_srgb = border_srgb;
+    fill_col = img_oklch_to_surface(dark ? 0.26f : 0.93f, 0.03f, 75.0f, is_linear);
+    border_col = img_oklch_to_surface(dark ? 0.62f : 0.68f, 0.14f, 70.0f, is_linear);
+    cue_col = border_col;
     float stripe = abs((local_pt.x + local_pt.y) - round((local_pt.x + local_pt.y) / 14.0f) * 14.0f);
     cue_cov = (1.0f - smoothstep(0.6f, 1.6f, stripe)) * 0.22f * fill_cov;
   } else if (state != IMAGE_STATE_LOADING) {
     // IMAGE_STATE_CORRUPT (3u)
-    fill_srgb = img_oklch_to_srgb(dark ? 0.26f : 0.93f, 0.035f, 25.0f);
-    border_srgb = img_oklch_to_srgb(dark ? 0.62f : 0.60f, 0.19f, 25.0f);
-    cue_srgb = border_srgb;
+    fill_col = img_oklch_to_surface(dark ? 0.26f : 0.93f, 0.035f, 25.0f, is_linear);
+    border_col = img_oklch_to_surface(dark ? 0.62f : 0.60f, 0.19f, 25.0f, is_linear);
+    cue_col = border_col;
     float arm = min(half_pt.x, half_pt.y) * 0.28f;
     float in_box = step(max(abs(local_pt.x), abs(local_pt.y)), arm);
     float d_diag = min(abs(local_pt.x - local_pt.y), abs(local_pt.x + local_pt.y));
     cue_cov = (1.0f - smoothstep(1.0f, 2.2f, d_diag)) * in_box * 0.65f * fill_cov;
   }
 
-  float4 out = float4(fill_srgb * (fill_cov * alpha), fill_cov * alpha);
-  out = img_over_premult(out, cue_srgb, cue_cov * alpha);
-  return img_over_premult(out, border_srgb, border_cov * 0.85f * alpha);
+  float4 out = float4(fill_col * (fill_cov * alpha), fill_cov * alpha);
+  out = img_over_premult(out, cue_col, cue_cov * alpha);
+  return img_over_premult(out, border_col, border_cov * 0.85f * alpha);
 }
 
 struct ImageVsOut {
@@ -195,17 +204,17 @@ fragment float4 image_fs(
   uint state = in.flags & IMAGE_STATE_MASK;
   bool dark = cam.is_dark > 0.5f;
   float alpha_mul = clamp(in.tint.a, 0.0f, 1.0f);
-  float3 tint_srgb = img_linear_to_srgb(in.tint.rgb);
+  float3 tint_col = img_encode_surface_rgb(in.tint.rgb, cam.is_linear);
 
   float4 out_col = float4(0.0f);
 
   if (state == IMAGE_STATE_TEXTURE) {
     float4 texel = image_tex.sample(image_sampler, in.uv);
-    // texel is premultiplied sRGB BGRA; tint modulates color and alpha in premultiplied space.
-    out_col = float4(texel.rgb * tint_srgb * alpha_mul, texel.a * alpha_mul) * fill_cov;
+    // texel is premultiplied in the target's working space (sRGB for 8-bit SDR, extended linear for 16F HDR).
+    out_col = float4(texel.rgb * tint_col * alpha_mul, texel.a * alpha_mul) * fill_cov;
     if ((in.flags & IMAGE_FLAG_BORDER) != 0u) {
-      float3 border_srgb = img_oklch_to_srgb(dark ? 0.34f : 0.82f, 0.0f, 0.0f);
-      out_col = img_over_premult(out_col, border_srgb, border_cov * 0.65f * alpha_mul);
+      float3 border_col = img_oklch_to_surface(dark ? 0.34f : 0.82f, 0.0f, 0.0f, cam.is_linear);
+      out_col = img_over_premult(out_col, border_col, border_cov * 0.65f * alpha_mul);
     }
   } else {
     out_col = img_eval_fallback_card(
@@ -215,12 +224,13 @@ fragment float4 image_fs(
       fill_cov,
       border_cov,
       dark,
-      alpha_mul
+      alpha_mul,
+      cam.is_linear
     );
   }
 
   if ((in.flags & IMAGE_FLAG_LOCKED) != 0u) {
-    out_col = img_apply_locked_badge(out_col, in.local_pt, in.half_size_pt, dark, alpha_mul);
+    out_col = img_apply_locked_badge(out_col, in.local_pt, in.half_size_pt, dark, alpha_mul, cam.is_linear);
   }
 
   if (out_col.a < 0.002f) {

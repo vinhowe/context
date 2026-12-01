@@ -1584,7 +1584,7 @@ mod tests {
 
         let idx = wasm.add_color_oklch(-10.0, 1e30, 1e38);
         assert_eq!(idx, wasm.engine.prefs.active_color_index);
-        let active_rgb = wasm.engine.prefs.active_color().to_linear_srgb();
+        let active_rgb = wasm.engine.prefs.active_color().to_extended_linear_srgb();
         assert!(active_rgb.r.is_finite() && active_rgb.g.is_finite() && active_rgb.b.is_finite());
 
         wasm.set_tool_mode("ink");

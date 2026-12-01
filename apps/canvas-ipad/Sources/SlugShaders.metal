@@ -7,7 +7,7 @@ struct SlugCameraUniforms {
   float zoom;
   float dpr;
   float is_dark;
-  float _pad;
+  float is_linear;
 };
 
 struct SlugGlyphInstance {
@@ -38,6 +38,7 @@ struct SlugVsOut {
   float2 ppe [[flat]];
   uint band_offset_bits [[flat]];
   uint band_meta_bits [[flat]];
+  float is_linear [[flat]];
 };
 
 static inline float slug_linear_channel_to_srgb(float v) {
@@ -195,6 +196,7 @@ vertex SlugVsOut slug_vs(
   out.ppe = ppe;
   out.band_offset_bits = inst.band_offset_bits;
   out.band_meta_bits = inst.band_meta_bits;
+  out.is_linear = cam.is_linear;
   return out;
 }
 
@@ -226,11 +228,17 @@ fragment float4 slug_fs(
 
   float cx = clamp(abs(xcov), 0.0f, 1.0f);
   float cy = clamp(abs(ycov), 0.0f, 1.0f);
-  float cov = clamp(max((cx + cy) * 0.5f, min(cx, cy)), 0.0f, 1.0f);
+  float raw_cov = clamp(max((cx + cy) * 0.5f, min(cx, cy)), 0.0f, 1.0f);
+  float cov = raw_cov;
+  if (in.is_linear > 0.5f) {
+    float lum = clamp(dot(max(in.color.rgb, float3(0.0f)), float3(0.2126f, 0.7152f, 0.0722f)), 0.0f, 1.0f);
+    cov = pow(raw_cov, mix(0.72f, 1.28f, lum));
+  }
 
   float out_a = clamp(in.color.a * cov, 0.0f, 1.0f);
   if (out_a < 0.002f) {
     discard_fragment();
   }
-  return float4(slug_linear_to_srgb(in.color.rgb), out_a);
+  float3 out_rgb = (in.is_linear > 0.5f) ? in.color.rgb : slug_linear_to_srgb(in.color.rgb);
+  return float4(out_rgb, out_a);
 }

@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, it } from "node:test";
+import { IMAGE_WGSL } from "./image-shader.ts";
+import { RETICLE_WGSL } from "./reticle-shader.ts";
+import { GRID_WGSL, INK_WGSL, RECT_WGSL } from "./shaders.ts";
+import { SLUG_WGSL } from "./slug-shader.ts";
+import { isLinearSurfaceFormat, writeFrameUniforms } from "./webgpu-helpers.ts";
+
+const REPO_ROOT = resolve(import.meta.dirname, "../../../../..");
+
+void describe("HDR Slice 1: unified extended linear sRGB (scRGB) color pipeline (ctx-dbb370)", () => {
+  void it("classifies floating-point swapchain formats as linear targets and writes uniform slot 7", () => {
+    assert.equal(isLinearSurfaceFormat("rgba16float"), true);
+    assert.equal(isLinearSurfaceFormat("rgba32float"), true);
+    assert.equal(isLinearSurfaceFormat("bgra8unorm"), false);
+    assert.equal(isLinearSurfaceFormat("rgba8unorm"), false);
+
+    const written: number[][] = [];
+    const mockDevice = {
+      queue: {
+        writeBuffer(_buf: unknown, _off: number, data: Float32Array) {
+          written.push([...data]);
+        },
+      },
+    } as never;
+    const bufs = {
+      uniformBuf: {} as never,
+      reticleBuf: {} as never,
+      uniformScratch: new Float32Array(8),
+      reticleScratch: new Float32Array(8),
+    };
+    const frame = {
+      originX: 10,
+      originY: 20,
+      viewportW: 800,
+      viewportH: 600,
+      zoom: 1,
+      dpr: 2,
+      isDark: true,
+      rects: new Float32Array(0),
+      inkSegments: new Float32Array(0),
+      drawOps: new Float32Array(0),
+      reticle: null,
+    } as never;
+
+    writeFrameUniforms(mockDevice, bufs, frame, false);
+    assert.equal(written.at(-1)?.[7], 0);
+    writeFrameUniforms(mockDevice, bufs, frame, true);
+    assert.equal(written.at(-1)?.[7], 1);
+  });
+
+  void it("threads cam.is_linear across all WGSL and Metal shaders with 1:1 parity", () => {
+    for (const [name, wgsl] of [
+      ["GRID_WGSL", GRID_WGSL],
+      ["RECT_WGSL", RECT_WGSL],
+      ["INK_WGSL", INK_WGSL],
+      ["IMAGE_WGSL", IMAGE_WGSL],
+      ["RETICLE_WGSL", RETICLE_WGSL],
+      ["SLUG_WGSL", SLUG_WGSL],
+    ] as const) {
+      assert.match(wgsl, /is_linear:\s*f32/, `${name} must declare is_linear in CameraUniforms`);
+      assert.match(wgsl, /encode_surface_rgb/, `${name} must route RGB through encode_surface_rgb`);
+    }
+    assert.match(SLUG_WGSL, /pow\(raw_cov,\s*mix\(0\.72,\s*1\.28,\s*lum\)\)/);
+
+    for (const metalFile of [
+      "apps/canvas-ipad/Sources/Shaders.metal",
+      "apps/canvas-ipad/Sources/ImageShaders.metal",
+      "apps/canvas-ipad/Sources/SlugShaders.metal",
+    ]) {
+      const src = readFileSync(resolve(REPO_ROOT, metalFile), "utf8");
+      assert.match(src, /float is_linear;/, `${metalFile} must declare float is_linear`);
+    }
+    const slugMetal = readFileSync(resolve(REPO_ROOT, "apps/canvas-ipad/Sources/SlugShaders.metal"), "utf8");
+    assert.match(slugMetal, /pow\(raw_cov,\s*mix\(0\.72f,\s*1\.28f,\s*lum\)\)/);
+  });
+});

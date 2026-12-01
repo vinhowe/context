@@ -137,6 +137,11 @@ function packCompositeEntries(
   return { scratch: buf, count };
 }
 
+/** True when the WebGPU swapchain format expects linear light values (scRGB / HDR float target). */
+export function isLinearSurfaceFormat(format: string): boolean {
+  return format === "rgba16float" || format === "rgba32float";
+}
+
 /** Write camera and reticle uniforms to GPU uniform buffers without allocation. */
 export function writeFrameUniforms(
   device: GpuDeviceLike,
@@ -147,6 +152,7 @@ export function writeFrameUniforms(
     reticleScratch: Float32Array;
   },
   frame: FrameView,
+  isLinear = false,
 ): void {
   bufs.uniformScratch[0] = frame.originX;
   bufs.uniformScratch[1] = frame.originY;
@@ -155,7 +161,7 @@ export function writeFrameUniforms(
   bufs.uniformScratch[4] = frame.zoom;
   bufs.uniformScratch[5] = frame.dpr;
   bufs.uniformScratch[6] = frame.isDark ? 1 : 0;
-  bufs.uniformScratch[7] = 0;
+  bufs.uniformScratch[7] = isLinear ? 1 : 0;
   device.queue.writeBuffer(bufs.uniformBuf, 0, bufs.uniformScratch);
   if (frame.reticle) {
     bufs.reticleScratch[0] = frame.reticle.x;

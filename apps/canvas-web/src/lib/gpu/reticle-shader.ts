@@ -1,4 +1,4 @@
-import { COLOR_MATH_WGSL } from "./shaders";
+import { COLOR_MATH_WGSL } from "./shaders.ts";
 
 // GPU SDF hover reticle shader matching apps/canvas-ipad/Sources/Shaders.metal (reticle_vs / reticle_fs).
 export const RETICLE_WGSL = /* wgsl */ `
@@ -10,7 +10,7 @@ struct CameraUniforms {
   zoom: f32,
   dpr: f32,
   is_dark: f32,
-  _pad: f32,
+  is_linear: f32,
 };
 
 struct ReticleUniforms {
@@ -61,8 +61,10 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   let dist = length(in.local_px);
   let aa = 0.85;
   let dark = in.is_dark > 0.5;
-  let contrast = select(vec3<f32>(0.14), vec3<f32>(0.94), dark);
-  let halo = select(vec3<f32>(0.98), vec3<f32>(0.08), dark);
+  let contrast_srgb = select(vec3<f32>(0.14), vec3<f32>(0.94), dark);
+  let halo_srgb = select(vec3<f32>(0.98), vec3<f32>(0.08), dark);
+  let contrast = select(contrast_srgb, srgb_to_linear(contrast_srgb), cam.is_linear > 0.5);
+  let halo = select(halo_srgb, srgb_to_linear(halo_srgb), cam.is_linear > 0.5);
 
   if (in.kind < 1.5) {
     let r = max(in.radius_px, 1.75);
@@ -70,7 +72,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let ring_cov =
       (1.0 - smoothstep(r + 1.15 - aa, r + 1.15 + aa, dist))
       * smoothstep(r - 0.35 - aa, r - 0.35 + aa, dist);
-    let dot_rgb = linear_to_srgb(in.color.rgb);
+    let dot_rgb = encode_surface_rgb(in.color.rgb, cam.is_linear);
     let out_a = max(fill_cov * 0.92, ring_cov * 0.72);
     if (out_a < 0.002) {
       discard;

@@ -1,5 +1,6 @@
 // WGSL shaders consuming Rust's 48-byte (12 x f32) aligned GPU buffers directly.
-// Colors are authored in perceptual OKLCH (matching app.css tokens) and sRGB-encoded for bgra8unorm.
+// Colors arrive from Rust in extended linear sRGB (scRGB) and either emit linear directly for
+// rgba16float HDR/wide-gamut targets (`cam.is_linear > 0.5`) or sRGB-encode for 8-bit SDR targets.
 
 export const COLOR_MATH_WGSL = /* wgsl */ `
 fn linear_channel_to_srgb(v: f32) -> f32 {
@@ -18,7 +19,23 @@ fn linear_to_srgb(rgb: vec3<f32>) -> vec3<f32> {
   );
 }
 
-fn oklch_to_srgb(l: f32, c: f32, h_deg: f32) -> vec3<f32> {
+fn srgb_channel_to_linear(v: f32) -> f32 {
+  let c = clamp(v, 0.0, 1.0);
+  if (c <= 0.04045) {
+    return c / 12.92;
+  }
+  return pow((c + 0.055) / 1.055, 2.4);
+}
+
+fn srgb_to_linear(rgb: vec3<f32>) -> vec3<f32> {
+  return vec3<f32>(
+    srgb_channel_to_linear(rgb.r),
+    srgb_channel_to_linear(rgb.g),
+    srgb_channel_to_linear(rgb.b),
+  );
+}
+
+fn oklch_to_linear(l: f32, c: f32, h_deg: f32) -> vec3<f32> {
   let h = h_deg * 0.01745329252;
   let a = c * cos(h);
   let b = c * sin(h);
@@ -31,12 +48,22 @@ fn oklch_to_srgb(l: f32, c: f32, h_deg: f32) -> vec3<f32> {
   let m3 = m_ * m_ * m_;
   let s3 = s_ * s_ * s_;
 
-  let lin = vec3<f32>(
+  return vec3<f32>(
     4.0767417 * l3 - 3.3077116 * m3 + 0.23096994 * s3,
     -1.268438 * l3 + 2.6097574 * m3 - 0.34131938 * s3,
     -0.0041960863 * l3 - 0.7034186 * m3 + 1.7076147 * s3,
   );
+}
+
+fn encode_surface_rgb(lin: vec3<f32>, is_linear: f32) -> vec3<f32> {
+  if (is_linear > 0.5) {
+    return lin;
+  }
   return linear_to_srgb(lin);
+}
+
+fn oklch_to_surface(l: f32, c: f32, h_deg: f32, is_linear: f32) -> vec3<f32> {
+  return encode_surface_rgb(oklch_to_linear(l, c, h_deg), is_linear);
 }
 `;
 
@@ -49,7 +76,7 @@ struct CameraUniforms {
   zoom: f32,
   dpr: f32,
   is_dark: f32,
-  _pad: f32,
+  is_linear: f32,
 };
 
 @group(0) @binding(0) var<uniform> cam: CameraUniforms;
@@ -101,7 +128,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   let strength = max(cov_fine, cov_coarse);
 
   let l_out = mix(bg_l, dot_l, strength);
-  return vec4<f32>(oklch_to_srgb(l_out, 0.0, 0.0), 1.0);
+  return vec4<f32>(oklch_to_surface(l_out, 0.0, 0.0, cam.is_linear), 1.0);
 }
 `;
 
@@ -114,7 +141,7 @@ struct CameraUniforms {
   zoom: f32,
   dpr: f32,
   is_dark: f32,
-  _pad: f32,
+  is_linear: f32,
 };
 
 struct RectInstance {
@@ -192,14 +219,14 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   let d = sd_round_box(in.local_px, in.half_size_px, in.radius_px);
   let aa = 1.0;
   let fill_cov = 1.0 - smoothstep(-aa, aa, d);
-  let fill_srgb = linear_to_srgb(in.color.rgb);
+  let fill_col = encode_surface_rgb(in.color.rgb, cam.is_linear);
 
   if (in.stroke_px <= 0.0) {
     let out_a = clamp(in.color.a * fill_cov, 0.0, 1.0);
     if (out_a < 0.002) {
       discard;
     }
-    return vec4<f32>(fill_srgb, out_a);
+    return vec4<f32>(fill_col, out_a);
   }
 
   let border_cov = fill_cov * smoothstep(-in.stroke_px - aa, -in.stroke_px + aa, d);
@@ -208,20 +235,22 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     if (out_a < 0.002) {
       discard;
     }
-    return vec4<f32>(fill_srgb, out_a);
+    return vec4<f32>(fill_col, out_a);
   }
 
+  let fill_srgb = linear_to_srgb(in.color.rgb);
   let border_srgb = select(
     max(fill_srgb * 0.86, vec3<f32>(0.0)),
     min(fill_srgb * 1.18 + 0.08, vec3<f32>(1.0)),
     cam.is_dark > 0.5,
   );
+  let border_col = select(border_srgb, srgb_to_linear(border_srgb), cam.is_linear > 0.5);
   let fill_a = in.color.a * fill_cov;
   let out_a = clamp(max(fill_a, border_cov * 0.85), 0.0, 1.0);
   if (out_a < 0.002) {
     discard;
   }
-  let rgb = mix(fill_srgb, border_srgb, border_cov);
+  let rgb = mix(fill_col, border_col, border_cov);
   return vec4<f32>(rgb, out_a);
 }
 `;
@@ -235,7 +264,7 @@ struct CameraUniforms {
   zoom: f32,
   dpr: f32,
   is_dark: f32,
-  _pad: f32,
+  is_linear: f32,
 };
 
 struct InkSegment {
@@ -304,6 +333,6 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   if (alpha < 0.002) {
     discard;
   }
-  return vec4<f32>(linear_to_srgb(in.color.rgb), alpha);
+  return vec4<f32>(encode_surface_rgb(in.color.rgb, cam.is_linear), alpha);
 }
 `;

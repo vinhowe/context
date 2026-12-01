@@ -12,7 +12,7 @@ struct CameraUniforms {
   zoom: f32,
   dpr: f32,
   is_dark: f32,
-  _pad: f32,
+  is_linear: f32,
 };
 
 struct GlyphInstance {
@@ -208,12 +208,17 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
 
   let cx = clamp(abs(xcov), 0.0, 1.0);
   let cy = clamp(abs(ycov), 0.0, 1.0);
-  let cov = clamp(max((cx + cy) * 0.5, min(cx, cy)), 0.0, 1.0);
+  let raw_cov = clamp(max((cx + cy) * 0.5, min(cx, cy)), 0.0, 1.0);
+  var cov = raw_cov;
+  if (cam.is_linear > 0.5) {
+    let lum = clamp(dot(max(in.color.rgb, vec3<f32>(0.0)), vec3<f32>(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
+    cov = pow(raw_cov, mix(0.72, 1.28, lum));
+  }
 
   let out_a = clamp(in.color.a * cov, 0.0, 1.0);
   if (out_a < 0.002) {
     discard;
   }
-  return vec4<f32>(linear_to_srgb(in.color.rgb), out_a);
+  return vec4<f32>(encode_surface_rgb(in.color.rgb, cam.is_linear), out_a);
 }
 `;

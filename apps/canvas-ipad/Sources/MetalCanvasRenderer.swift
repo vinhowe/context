@@ -7,7 +7,7 @@ private struct CameraUniforms {
   var zoom: Float
   var dpr: Float
   var isDark: Float
-  var pad: Float = 0
+  var isLinear: Float = 0
 }
 
 private struct ReticleUniforms {
@@ -194,12 +194,14 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
       return
     }
 
+    let isLinearTarget = view.colorPixelFormat == .rgba16Float || view.colorPixelFormat == .rgba32Float
     var uniforms = CameraUniforms(
       origin: SIMD2<Float>(Float(frame.origin_x), Float(frame.origin_y)),
       viewport: SIMD2<Float>(Float(bounds.width), Float(bounds.height)),
       zoom: Float(frame.zoom),
       dpr: Float(view.contentScaleFactor),
-      isDark: isDark ? 1.0 : 0.0
+      isDark: isDark ? 1.0 : 0.0,
+      isLinear: isLinearTarget ? 1.0 : 0.0
     )
 
     enc.setRenderPipelineState(gridPipeline)
