@@ -805,6 +805,8 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   }
 
   override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+    let g = (bridge.toolMode == .ink || bridge.toolMode == .eraser) ? "ink" : "drag"
+    renderer?.noteInput(timestamp: event?.timestamp ?? CACurrentMediaTime(), gesture: g)
     renderer?.markActive()
     pruneEndedTrackedTouches(event: event)
 
@@ -938,6 +940,8 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       super.touchesMoved(touches, with: event)
       return
     }
+    let g = (bridge.toolMode == .ink || bridge.toolMode == .eraser) ? "ink" : "drag"
+    renderer?.noteInput(timestamp: event?.timestamp ?? active.timestamp, gesture: g)
     let currentPt = active.location(in: self)
     if !pointerMovedBeyondSlop,
       hypot(
@@ -1068,6 +1072,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       }
       bridge.pan(dx: pt.x - lastPanPoint.x, dy: pt.y - lastPanPoint.y)
       lastPanPoint = pt
+      renderer?.noteInput(timestamp: CACurrentMediaTime(), gesture: "pan_zoom")
       renderer?.markActive()
     default:
       panActive = false
@@ -1097,6 +1102,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       applyTrackpadScrollDelta(from: recognizer)
       renderer?.markActive()
     case .changed:
+      renderer?.noteInput(timestamp: CACurrentMediaTime(), gesture: "pan_zoom")
       applyTrackpadScrollDelta(from: recognizer)
       renderer?.markActive()
     case .ended:
@@ -1166,8 +1172,10 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       syncInteractionState()
       if activePointerTouch?.type != .pencil { cancelActivePointer() }
       lastPinchScale = recognizer.scale
+      renderer?.noteInput(timestamp: CACurrentMediaTime(), gesture: "pan_zoom")
       renderer?.markActive()
     case .changed:
+      renderer?.noteInput(timestamp: CACurrentMediaTime(), gesture: "pan_zoom")
       guard pinchStartedWithTrackpad || touches >= 2 else {
         lastPinchScale = recognizer.scale
         return

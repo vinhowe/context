@@ -29,6 +29,15 @@ function toPinPayload(input: ReviewPinInput): ReviewPinCreate {
   return out;
 }
 
+function appendCanvasPerfContext(note: string): string {
+  const perf = (
+    window as Window & { __canvasPerf?: { formatIssueContext?: () => string | null } }
+  ).__canvasPerf?.formatIssueContext?.();
+  if (!perf || note.includes("[perf]")) return note;
+  const trimmed = note.trimEnd();
+  return trimmed ? `${trimmed}\n\n${perf}` : perf;
+}
+
 export function createSidebarReviewTransport(): ReviewTransport {
   return {
     async load() {
@@ -41,7 +50,7 @@ export function createSidebarReviewTransport(): ReviewTransport {
       };
     },
     createPin(input) {
-      return window.sidebar.reviewCreate(toPinPayload(input));
+      return window.sidebar.reviewCreate(toPinPayload({ ...input, note: appendCanvasPerfContext(input.note) }));
     },
     dismissPin(id) {
       return window.sidebar.reviewDismiss(id);

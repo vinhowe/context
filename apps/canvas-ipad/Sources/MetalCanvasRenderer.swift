@@ -72,21 +72,15 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   var hoverPoint: CGPoint?
   var isActivelyInteracting = false
 
-  private static let perfHistoryCapacity = 64
-  private static let perfActiveGapMaxSec: CFTimeInterval = 0.25
-  private static let perfStutterThresholdMs: Float = 16.7
   private static let perfPublishIntervalSec: CFTimeInterval = 0.12
 
+  private let perfTracker = MetalPerfTracker()
   private var lastActivityTime: CFTimeInterval = CACurrentMediaTime()
   private var lastEdrHeadroom: Float = 1.0
   private var edrSettleUntil: CFTimeInterval = 0
   private var fpsWindowStart: CFTimeInterval = 0
   private var fpsFrameCount: Int = 0
   private var prepAccumMs: Double = 0
-  private var lastFrameTimestamp: CFTimeInterval = 0
-  private var frameGapRing = [Float](repeating: 0, count: MetalCanvasRenderer.perfHistoryCapacity)
-  private var frameGapCursor: Int = 0
-  private var frameGapCount: Int = 0
   private var seenPerfResetToken: Int = 0
 
   init?(
@@ -158,6 +152,14 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     redrawRelay.fireStatus = { [weak bridge] sha256, pageIndex, status in
       bridge?.setMediaAssetStatus(sha256: sha256, pageIndex: pageIndex, status: status)
     }
+    bridge.perfIssueContextProvider = { [weak self] in
+      self?.perfTracker.formatIssueContext()
+    }
+  }
+
+  /// Record the hardware input timestamp (`UIEvent.timestamp`) and active gesture for input-to-frame latency.
+  func noteInput(timestamp: CFTimeInterval, gesture: String) {
+    perfTracker.noteInput(timestamp: timestamp, gesture: gesture)
   }
 
   /// Wake the 120Hz display loop immediately on any touch, hover, gesture, or UI command.
@@ -175,7 +177,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
       fpsWindowStart = 0
       fpsFrameCount = 0
       prepAccumMs = 0
-      lastFrameTimestamp = 0
+      perfTracker.noteWakeFromIdle()
       if bridge.isIdle {
         DispatchQueue.main.async { [weak self] in
           guard let self, let view = self.mtkView, !view.isPaused, self.bridge.isIdle else {
@@ -205,7 +207,6 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
       isDark: isDark
     )
     let prepMs = (CACurrentMediaTime() - t0) * 1000.0
-    recordFrameMetrics(now: t0, prepMs: prepMs)
 
     guard
       let descriptor = view.currentRenderPassDescriptor,
@@ -219,7 +220,12 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     let slot = frameSlot
     frameSlot = (frameSlot + 1) % Self.maxInFlightFrames
     let sem = frameSemaphore
-    cmdBuf.addCompletedHandler { _ in
+    let gpuBox = perfTracker.gpuDurationBox
+    cmdBuf.addCompletedHandler { buf in
+      let gpuSec = buf.gpuEndTime - buf.gpuStartTime
+      if gpuSec > 0 && gpuSec < 1.0 {
+        gpuBox.store(gpuSec * 1000.0)
+      }
       sem.signal()
     }
 
@@ -258,12 +264,22 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     cmdBuf.present(drawable)
     cmdBuf.commit()
 
+    let cpuEncodeMs = (CACurrentMediaTime() - t0) * 1000.0
+    recordFrameMetrics(
+      now: t0,
+      prepMs: prepMs,
+      cpuEncodeMs: cpuEncodeMs,
+      zoom: Double(frame.zoom),
+      preferredFps: view.preferredFramesPerSecond
+    )
+
     let edrSettling = t0 < edrSettleUntil
     if !isActivelyInteracting && !edrSettling && (t0 - lastActivityTime) >= idlePauseDelaySec {
       view.isPaused = true
       if bridge.isPerfHudActive {
         publishFrameGapSnapshot()
       }
+      perfTracker.flushBeaconIfReady(boardId: bridge.boardId, now: t0)
       if !bridge.isIdle { bridge.isIdle = true }
       if bridge.fps != 0 { bridge.fps = 0 }
     }
@@ -518,25 +534,27 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6)
   }
 
-  private func recordFrameMetrics(now: CFTimeInterval, prepMs: Double) {
+  private func recordFrameMetrics(
+    now: CFTimeInterval,
+    prepMs: Double,
+    cpuEncodeMs: Double,
+    zoom: Double,
+    preferredFps: Int
+  ) {
     if bridge.perfResetToken != seenPerfResetToken {
       seenPerfResetToken = bridge.perfResetToken
-      frameGapCount = 0
-      frameGapCursor = 0
-      lastFrameTimestamp = 0
+      perfTracker.reset()
       fpsWindowStart = 0
       fpsFrameCount = 0
       prepAccumMs = 0
     }
-    let dt = lastFrameTimestamp > 0 ? now - lastFrameTimestamp : 0
-    lastFrameTimestamp = now
-    let gapMs: Float =
-      (dt > 0 && dt <= Self.perfActiveGapMaxSec) ? Float(dt * 1000.0) : Float(prepMs)
-    frameGapRing[frameGapCursor] = gapMs
-    frameGapCursor = (frameGapCursor + 1) % Self.perfHistoryCapacity
-    if frameGapCount < Self.perfHistoryCapacity {
-      frameGapCount += 1
-    }
+    perfTracker.recordFrame(
+      now: now,
+      prepMs: prepMs,
+      cpuEncodeMs: cpuEncodeMs,
+      zoom: zoom,
+      preferredFps: preferredFps
+    )
 
     if fpsWindowStart == 0 {
       fpsWindowStart = now
@@ -559,21 +577,17 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   }
 
   private func publishFrameGapSnapshot() {
-    let n = frameGapCount
-    var ordered = [Float]()
-    ordered.reserveCapacity(n)
-    let start = (frameGapCursor - n + Self.perfHistoryCapacity) % Self.perfHistoryCapacity
-    var peak: Float = 0
-    var stutters = 0
-    for i in 0..<n {
-      let g = frameGapRing[(start + i) % Self.perfHistoryCapacity]
-      ordered.append(g)
-      if g > peak { peak = g }
-      if g > Self.perfStutterThresholdMs { stutters += 1 }
-    }
-    bridge.frameGapsMs = ordered
-    bridge.peakFrameMs = Double(peak)
-    bridge.stutterCount = stutters
+    let snap = perfTracker.hudSnapshot()
+    bridge.frameGapsMs = snap.samples
+    bridge.refreshHz = snap.refreshHz
+    bridge.budgetMs = snap.budgetMs
+    bridge.hitchMsPerSec = snap.hitchMsPerSec
+    bridge.worst1sHitchMsPerSec = snap.worst1sHitchMsPerSec
+    bridge.p95InputMs = snap.p95InputMs
+    bridge.lastGpuMs = snap.lastGpuMs
+    bridge.peakFrameMs = snap.peakFrameMs
+    bridge.stutterCount = snap.stutterCount
+    bridge.recentHitches = snap.recentHitches
   }
 
   private func ensureBuffer(_ slot: inout MTLBuffer?, bytes: Int) -> MTLBuffer? {

@@ -100,17 +100,34 @@ final class CanvasEngineBridge {
   var fps: Int = 120
   var rustPrepMs: Double = 0.0
   var isIdle: Bool = false
+  var refreshHz: Int = 120
+  var budgetMs: Double = 8.33
+  var hitchMsPerSec: Double = 0.0
+  var worst1sHitchMsPerSec: Double = 0.0
+  var p95InputMs: Double = 0.0
+  var lastGpuMs: Double = 0.0
   var frameGapsMs: [Float] = []
   var peakFrameMs: Double = 0.0
   var stutterCount: Int = 0
+  var recentHitches: [PerfHitchSample] = []
   @ObservationIgnored var isPerfHudActive: Bool = false
   @ObservationIgnored var perfResetToken: Int = 0
+  @ObservationIgnored var perfIssueContextProvider: (@MainActor () -> String?)?
+
+  func formatPerfIssueContext() -> String? {
+    perfIssueContextProvider?()
+  }
 
   func resetPerfMetrics() {
     perfResetToken &+= 1
     frameGapsMs = []
     peakFrameMs = 0.0
     stutterCount = 0
+    hitchMsPerSec = 0.0
+    worst1sHitchMsPerSec = 0.0
+    p95InputMs = 0.0
+    lastGpuMs = 0.0
+    recentHitches = []
   }
 
   /// Derive whether the primary input modality is touch (coarse) from platform capabilities,

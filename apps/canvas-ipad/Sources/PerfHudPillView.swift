@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Toggleable bottom-left FPS counter + live 64-frame spike sparkline HUD.
+/// Toggleable bottom-left FPS counter + live 64-frame spike sparkline HUD with Commit/GPU/Input popover.
 /// Defaults ON in Debug builds and OFF in Release; persisted in `@AppStorage("canvas.showPerfHud")`.
 struct PerfHudPillView: View {
   let bridge: CanvasEngineBridge
@@ -12,6 +12,7 @@ struct PerfHudPillView: View {
   #endif
 
   @AppStorage("canvas.showPerfHud") private var isExpanded: Bool = PerfHudPillView.defaultVisible
+  @State private var showHitchDetails: Bool = false
 
   private let graphWidth: CGFloat = 96
   private let graphHeight: CGFloat = 22
@@ -20,7 +21,6 @@ struct PerfHudPillView: View {
 
   var body: some View {
     ZStack {
-      // Hidden keyboard-shortcut trigger so Option+Shift+P works even when collapsed in Release.
       Button(action: toggleExpanded) {
         EmptyView()
       }
@@ -42,6 +42,7 @@ struct PerfHudPillView: View {
     }
     .onChange(of: isExpanded) { _, active in
       bridge.isPerfHudActive = active
+      if !active { showHitchDetails = false }
     }
   }
 
@@ -67,8 +68,18 @@ struct PerfHudPillView: View {
           .accessibilityLabel("Frame time spike graph")
           .accessibilityHint("Tap to clear spike history")
 
-        peakReadout
-          .frame(minWidth: 44, alignment: .trailing)
+        Button {
+          showHitchDetails.toggle()
+        } label: {
+          peakReadout
+            .frame(minWidth: 52, alignment: .trailing)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: $showHitchDetails, arrowEdge: .bottom) {
+          hitchPopover
+        }
+        .accessibilityLabel("Inspect slow-frame breakdown")
 
         Button {
           isExpanded = false
@@ -90,6 +101,67 @@ struct PerfHudPillView: View {
     .accessibilityIdentifier("debug-perf-pill")
   }
 
+  private var hitchPopover: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack {
+        Text("\(bridge.refreshHz)Hz · \(String(format: "%.1f", bridge.hitchMsPerSec)) ms/s")
+          .font(.footnote.weight(.semibold).monospacedDigit())
+        Spacer()
+        Button("Clear") {
+          bridge.resetPerfMetrics()
+        }
+        .font(.caption)
+      }
+
+      Text(
+        String(
+          format: "1s peak %.0fms/s · in P95 %.1fms · GPU %.1fms",
+          bridge.worst1sHitchMsPerSec,
+          bridge.p95InputMs,
+          bridge.lastGpuMs
+        )
+      )
+      .font(.caption2.monospacedDigit())
+      .foregroundStyle(.secondary)
+
+      Divider()
+
+      if bridge.recentHitches.isEmpty {
+        Text("No hitches over \(String(format: "%.1f", bridge.budgetMs))ms budget.")
+          .font(.caption)
+          .foregroundStyle(.secondary)
+      } else {
+        VStack(alignment: .leading, spacing: 6) {
+          ForEach(bridge.recentHitches) { h in
+            VStack(alignment: .leading, spacing: 2) {
+              HStack {
+                Text(h.gesture)
+                  .font(.caption.weight(.medium))
+                Spacer()
+                Text(String(format: "%.1fms", h.gap_ms))
+                  .font(.caption.weight(.semibold).monospacedDigit())
+                  .foregroundStyle(.red)
+              }
+              Text(
+                String(
+                  format: "in %.1f · cpu %.1f · rust %.1f · gpu %.1f · z%.1f",
+                  h.input_ms, h.cpu_ms, h.wasm_ms, h.gpu_ms, h.zoom
+                )
+              )
+              .font(.caption2.monospacedDigit())
+              .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 4)
+            .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+          }
+        }
+      }
+    }
+    .padding(12)
+    .frame(width: 280)
+  }
+
   private var collapsedPill: some View {
     FloatingBar {
       Button {
@@ -108,22 +180,30 @@ struct PerfHudPillView: View {
   }
 
   private var peakReadout: some View {
+    let hitchRate = bridge.hitchMsPerSec
     let peak = bridge.peakFrameMs
     let stutters = bridge.stutterCount
     return HStack(spacing: 2) {
-      Text(peak > 0 ? String(format: "%.0fms", peak) : "—")
+      if hitchRate > 0 {
+        Text(String(format: "%.0fms/s", hitchRate))
+      } else {
+        Text(peak > 0 ? String(format: "%.0fms", peak) : "—")
+      }
       if stutters > 0 {
         Text("(\(stutters)!)")
           .font(.caption2.weight(.semibold).monospacedDigit())
       }
     }
-    .foregroundStyle(stutters > 0 ? Color.red : Color.secondary)
+    .foregroundStyle((hitchRate > 10 || stutters > 0) ? Color.red : Color.secondary)
   }
 
   private var sparkline: some View {
     let samples = bridge.frameGapsMs
     let slots = graphBars
     let ceilMs = graphCeilMs
+    let budget = bridge.budgetMs
+    let redAt = budget <= 9.5 ? 14.0 : 16.7
+    let warnAt = budget <= 9.5 ? (budget + 1.5) : 10.0
     return Canvas { context, size in
       let y16 = size.height - CGFloat(16.67 / ceilMs) * size.height
       let y8 = size.height - CGFloat(8.33 / ceilMs) * size.height
@@ -157,7 +237,7 @@ struct PerfHudPillView: View {
         let h = max(1.5, min(size.height, CGFloat(ms / ceilMs) * size.height))
         let x = CGFloat(startSlot + i) * step
         let rect = CGRect(x: x, y: size.height - h, width: barW, height: h)
-        let color: Color = ms > 16.7 ? .red : (ms > 10.0 ? .orange : .green)
+        let color: Color = ms > redAt ? .red : (ms > warnAt ? .orange : .green)
         context.fill(Path(rect), with: .color(color))
       }
     }

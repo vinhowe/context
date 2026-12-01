@@ -268,7 +268,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
   const cleanups = [
     mountLiveFrames(host),
     mountPaletteHost(host, () => currentBoot),
-    mountCanvasDiagnostics(host.getBridge, profiler),
+    mountCanvasDiagnostics(host.getBridge, profiler, { el, getBoot: () => currentBoot, getToolMode: host.getToolMode }),
     watchPrimaryPointerModality(host.getBridge, host.onCommitUi),
     attachRuntimeMedia(el, host, media, { getBoot: () => currentBoot, markDirty }),
   ];

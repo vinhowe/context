@@ -5,6 +5,7 @@
   import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import { getCanvasHostConfig } from "#lib/host-config";
   import { drawPerfSparkline, isPerfHudDevEnvironment, readPerfHudEnabled, writePerfHudEnabled } from "#lib/perf-hud";
+  import type { PerfHitchRecord } from "#lib/perf-telemetry";
 
   const GRAPH_W = 112;
   const GRAPH_H = 24;
@@ -13,39 +14,51 @@
   const hostConfig = getCanvasHostConfig();
   const isDev = isPerfHudDevEnvironment({ apiBaseUrl: hostConfig.apiBaseUrl, wsBaseUrl: hostConfig.wsBaseUrl });
   let visible = $state(isDev);
-  let isIdle = $state(true);
-  let fps = $state(0);
-  let maxFrameMs = $state(0);
-  let stutterCount = $state(0);
+  let detailsOpen = $state(false);
+  let stats = $state({
+    isIdle: true,
+    fps: 0,
+    refreshHz: 60,
+    budgetMs: 16.67,
+    hitchMsPerSec: 0,
+    worst1sHitchMsPerSec: 0,
+    p95InputMs: 0,
+    maxFrameMs: 0,
+    stutterCount: 0,
+  });
+  let recentHitches = $state<PerfHitchRecord[]>([]);
   let sparkCanvas: HTMLCanvasElement | undefined = $state();
 
   function setVisible(next: boolean): boolean {
     visible = next;
+    if (!next) detailsOpen = false;
     writePerfHudEnabled(typeof window !== "undefined" ? window.localStorage : null, next);
     return next;
-  }
-
-  function resetSamples(): void {
-    window.__canvasPerf?.reset();
-    maxFrameMs = 0;
-    stutterCount = 0;
-    if (sparkCanvas) {
-      const ctx = sparkCanvas.getContext("2d");
-      if (ctx) {
-        drawPerfSparkline(ctx, {
-          width: GRAPH_W,
-          height: GRAPH_H,
-          dpr: window.devicePixelRatio || 1,
-          samples: [],
-          isDark: detectDark(),
-        });
-      }
-    }
   }
 
   function detectDark(): boolean {
     if (typeof document !== "undefined" && document.documentElement.classList.contains("dark")) return true;
     return typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  }
+
+  function drawSpark(samples: readonly number[], budget: number): void {
+    const ctx = sparkCanvas?.getContext("2d");
+    if (!ctx) return;
+    drawPerfSparkline(ctx, {
+      width: GRAPH_W,
+      height: GRAPH_H,
+      dpr: window.devicePixelRatio || 1,
+      samples,
+      isDark: detectDark(),
+      budgetMs: budget,
+    });
+  }
+
+  function resetSamples(): void {
+    window.__canvasPerf?.reset();
+    stats = { ...stats, maxFrameMs: 0, stutterCount: 0, hitchMsPerSec: 0, worst1sHitchMsPerSec: 0, p95InputMs: 0 };
+    recentHitches = [];
+    drawSpark([], stats.budgetMs);
   }
 
   onMount(() => {
@@ -75,22 +88,19 @@
     const sampleAndDraw = (): void => {
       const snap = window.__canvasPerf?.snapshot();
       if (!snap) return;
-      if (isIdle !== snap.isIdle) isIdle = snap.isIdle;
-      if (fps !== snap.fps) fps = snap.fps;
-      if (maxFrameMs !== snap.maxFrameMs) maxFrameMs = snap.maxFrameMs;
-      if (stutterCount !== snap.stutterCount) stutterCount = snap.stutterCount;
-      if (sparkCanvas) {
-        const ctx = sparkCanvas.getContext("2d");
-        if (ctx) {
-          drawPerfSparkline(ctx, {
-            width: GRAPH_W,
-            height: GRAPH_H,
-            dpr: window.devicePixelRatio || 1,
-            samples: snap.samples,
-            isDark: detectDark(),
-          });
-        }
-      }
+      stats = {
+        isIdle: snap.isIdle,
+        fps: snap.fps,
+        refreshHz: snap.refreshHz,
+        budgetMs: snap.budgetMs,
+        hitchMsPerSec: snap.hitchMsPerSec,
+        worst1sHitchMsPerSec: snap.worst1sHitchMsPerSec,
+        p95InputMs: snap.p95InputMs,
+        maxFrameMs: snap.maxFrameMs,
+        stutterCount: snap.stutterCount,
+      };
+      if (detailsOpen) recentHitches = snap.hitches.slice(0, 6);
+      drawSpark(snap.samples, snap.budgetMs);
     };
     sampleAndDraw();
     const id = window.setInterval(sampleAndDraw, POLL_MS);
@@ -101,11 +111,57 @@
 {#if visible}
   <div
     data-perf-hud
-    class="pointer-events-none absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-20 hidden sm:flex md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:left-[max(1rem,env(safe-area-inset-left))]"
+    class="pointer-events-none absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-20 hidden flex-col items-start gap-1.5 sm:flex md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:left-[max(1rem,env(safe-area-inset-left))]"
   >
+    {#if detailsOpen}
+      <div
+        data-perf-hitch-popover
+        class="pointer-events-auto w-80 rounded-panel border border-border bg-surface/95 p-2.5 text-xs tabular-nums shadow-lg backdrop-blur"
+      >
+        <div class="flex items-center justify-between gap-2 border-b border-border pb-1.5">
+          <span class="font-medium text-foreground">
+            {stats.refreshHz}Hz · {stats.hitchMsPerSec.toFixed(1)} ms/s
+            <span class="text-muted-foreground">(1s peak {stats.worst1sHitchMsPerSec.toFixed(0)})</span>
+          </span>
+          <button
+            type="button"
+            class="cursor-pointer text-2xs text-muted-foreground hover:text-foreground"
+            onclick={resetSamples}
+          >
+            Clear
+          </button>
+        </div>
+        <div class="mt-1.5 text-2xs text-muted-foreground">
+          Input P95: {stats.p95InputMs.toFixed(1)}ms · Budget: {stats.budgetMs.toFixed(1)}ms
+        </div>
+        {#if recentHitches.length === 0}
+          <p class="mt-2 text-2xs text-muted-foreground">No hitches over budget in current window.</p>
+        {:else}
+          <ul class="mt-2 flex flex-col gap-1">
+            {#each recentHitches as h (h.tsMs)}
+              <li class="flex flex-col rounded-sm bg-muted/40 px-1.5 py-1 text-2xs">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-medium text-foreground">{h.gesture}</span>
+                  <span class="font-semibold text-destructive">{h.gapMs.toFixed(1)}ms</span>
+                </div>
+                <div class="text-muted-foreground">
+                  in {h.inputMs.toFixed(1)} · wasm {h.wasmMs.toFixed(1)} · gpu {h.gpuMs.toFixed(1)} · z{h.zoom.toFixed(
+                    1,
+                  )}
+                </div>
+                {#if h.loafScript}
+                  <div class="truncate text-muted-foreground">LoAF: {h.loafScript}</div>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
+    {/if}
+
     <FloatingBar class="h-9 gap-2 px-2 py-1 text-xs tabular-nums select-none">
-      <span class="min-w-14 font-medium {isIdle ? 'text-muted-foreground' : 'text-foreground'}">
-        {isIdle ? "idle" : `${fps} fps`}
+      <span class="min-w-14 font-medium {stats.isIdle ? 'text-muted-foreground' : 'text-foreground'}">
+        {stats.isIdle ? "idle" : `${stats.fps} fps`}
       </span>
       <button
         type="button"
@@ -116,15 +172,28 @@
       >
         <canvas bind:this={sparkCanvas} width={GRAPH_W} height={GRAPH_H} class="block h-6 w-28"></canvas>
       </button>
-      <span
-        class="min-w-12 text-right font-medium {stutterCount > 0 ? 'text-destructive' : 'text-muted-foreground'}"
-        title={stutterCount > 0 ? `${stutterCount} frames > 16.7ms in window` : "Peak frame time in window"}
+      <button
+        type="button"
+        class="min-w-16 cursor-pointer rounded-sm px-1 text-right font-medium transition-colors hover:bg-muted/60 {stats.hitchMsPerSec >
+          10 || stats.stutterCount > 0
+          ? 'text-destructive'
+          : 'text-muted-foreground'}"
+        title="Click to inspect slow-frame breakdown (Commit / GPU / Input / LoAF)"
+        aria-label="Inspect frame hitch breakdown"
+        onclick={() => {
+          detailsOpen = !detailsOpen;
+          if (detailsOpen) recentHitches = window.__canvasPerf?.hitches().slice(0, 6) ?? [];
+        }}
       >
-        {maxFrameMs > 0 ? `${maxFrameMs.toFixed(0)}ms` : "—"}
-        {#if stutterCount > 0}
-          <span class="ml-0.5 text-2xs font-semibold">({stutterCount}!)</span>
+        {stats.hitchMsPerSec > 0
+          ? `${stats.hitchMsPerSec.toFixed(0)}ms/s`
+          : stats.maxFrameMs > 0
+            ? `${stats.maxFrameMs.toFixed(0)}ms`
+            : "—"}
+        {#if stats.stutterCount > 0}
+          <span class="ml-0.5 text-2xs font-semibold">({stats.stutterCount}!)</span>
         {/if}
-      </span>
+      </button>
       <Button
         size="icon"
         variant="ghost"

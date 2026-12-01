@@ -1,0 +1,314 @@
+import {
+  computeHitchMetrics,
+  formatPerfIssueContext,
+  inferDisplayRefresh,
+  type PerfBeaconPayload,
+  type PerfGesture,
+  type PerfHitchRecord,
+  percentile,
+  recentFpsFromSamples,
+  serializeTopHitches,
+  statsOf,
+} from "./perf-telemetry.ts";
+
+export interface CanvasPerfSummary {
+  frames: number;
+  refreshHz: number;
+  budgetMs: number;
+  hitchMsPerSec: number;
+  worst1sHitchMsPerSec: number;
+  p50FrameMs: number;
+  p90FrameMs: number;
+  p95FrameMs: number;
+  p99FrameMs: number;
+  maxFrameMs: number;
+  p95InputMs: number;
+  over10ms: number;
+  over16ms: number;
+  avgWasmPrepMs: number;
+  maxWasmPrepMs: number;
+  avgGpuRenderMs: number;
+  maxGpuRenderMs: number;
+  avgCpuMs: number;
+  maxCpuMs: number;
+}
+
+export interface CanvasPerfSnapshot {
+  fps: number;
+  isIdle: boolean;
+  refreshHz: number;
+  budgetMs: number;
+  hitchMsPerSec: number;
+  worst1sHitchMsPerSec: number;
+  lastFrameMs: number;
+  maxFrameMs: number;
+  lastCpuMs: number;
+  p95InputMs: number;
+  stutterCount: number;
+  samples: number[];
+  hitches: PerfHitchRecord[];
+}
+
+export interface CanvasPerfHandle {
+  summary: () => CanvasPerfSummary;
+  snapshot: (nowMs?: number) => CanvasPerfSnapshot;
+  hitches: () => PerfHitchRecord[];
+  formatIssueContext: () => string | null;
+  reset: () => void;
+}
+
+declare global {
+  interface Window {
+    __canvasPerf?: CanvasPerfHandle;
+  }
+}
+
+export interface FrameRecordInput {
+  nowMs: number;
+  wasmPrepMs: number;
+  gpuRenderMs: number;
+  cpuMs: number;
+  zoom?: number | undefined;
+}
+
+export interface BeaconMetaInput {
+  platform: string;
+  device?: string | undefined;
+  commit?: string | undefined;
+  boardId?: string | undefined;
+}
+
+const RING_CAPACITY = 120;
+const GRAPH_SAMPLES = 64;
+const HITCH_RING_CAPACITY = 20;
+const ACTIVE_GAP_MAX_MS = 250;
+const IDLE_THRESHOLD_MS = 350;
+const HITCH_TOLERANCE_MS = 1.5;
+const LOAF_OVERLAP_WINDOW_MS = 120;
+
+function sortedSlice(buf: Float64Array, n: number): number[] {
+  return Array.from(buf.subarray(0, n)).sort((a, b) => a - b);
+}
+
+function clampActiveMs(raw: number, fallback: number): number {
+  return raw > 0 && raw <= ACTIVE_GAP_MAX_MS ? raw : fallback;
+}
+
+/** Zero-allocation ring-buffer frame-phase & hitch profiler exposed as `window.__canvasPerf`. */
+export class CanvasFrameProfiler {
+  private readonly frameGaps = new Float64Array(RING_CAPACITY);
+  private readonly wasmPreps = new Float64Array(RING_CAPACITY);
+  private readonly gpuRenders = new Float64Array(RING_CAPACITY);
+  private readonly cpuTotals = new Float64Array(RING_CAPACITY);
+  private readonly inputLats = new Float64Array(RING_CAPACITY);
+  private readonly hitchLog: PerfHitchRecord[] = [];
+  private count = 0;
+  private cursor = 0;
+  private lastFrameTs = 0;
+  private pendingInputTs = 0;
+  private fastCadenceHits = 0;
+  private cachedBudgetMs = 16.67;
+  private activeGesture: PerfGesture = "other";
+  private lastLoaf: { endTsMs: number; script: string } | null = null;
+  private onFrameCallback: (() => void) | null = null;
+
+  setOnFrame(cb: (() => void) | null): void {
+    this.onFrameCallback = cb;
+  }
+
+  noteInput(eventTsMs: number, gesture: PerfGesture): void {
+    this.activeGesture = gesture;
+    if (eventTsMs > 0 && (this.pendingInputTs === 0 || eventTsMs < this.pendingInputTs)) {
+      this.pendingInputTs = eventTsMs;
+    }
+  }
+
+  noteLoaf(endTsMs: number, _durationMs: number, script: string): void {
+    this.lastLoaf = { endTsMs, script };
+    const latest = this.hitchLog[this.hitchLog.length - 1];
+    if (latest && !latest.loafScript && Math.abs(endTsMs - latest.tsMs) <= LOAF_OVERLAP_WINDOW_MS) {
+      latest.loafScript = script;
+    }
+  }
+
+  record(sample: FrameRecordInput): void {
+    const gap = this.lastFrameTs > 0 ? sample.nowMs - this.lastFrameTs : 0;
+    this.lastFrameTs = sample.nowMs;
+    const effectiveGap = clampActiveMs(gap, sample.cpuMs);
+    const inputMs = this.consumeInputLatency(sample.nowMs - sample.cpuMs);
+    const i = this.cursor;
+    this.frameGaps[i] = effectiveGap;
+    this.wasmPreps[i] = sample.wasmPrepMs;
+    this.gpuRenders[i] = sample.gpuRenderMs;
+    this.cpuTotals[i] = sample.cpuMs;
+    this.inputLats[i] = inputMs;
+    this.cursor = (i + 1) % RING_CAPACITY;
+    if (this.count < RING_CAPACITY) this.count++;
+    this.updateCadenceBudget(effectiveGap);
+    if (effectiveGap > this.cachedBudgetMs + HITCH_TOLERANCE_MS) this.pushHitch(sample, effectiveGap, inputMs);
+    this.onFrameCallback?.();
+  }
+
+  private consumeInputLatency(frameStartMs: number): number {
+    const raw = this.pendingInputTs > 0 ? frameStartMs - this.pendingInputTs : 0;
+    this.pendingInputTs = 0;
+    return clampActiveMs(raw, 0);
+  }
+
+  private updateCadenceBudget(gapMs: number): void {
+    if (gapMs >= 3.0 && gapMs <= 10.2 && ++this.fastCadenceHits >= 4) {
+      this.cachedBudgetMs = 8.33;
+    }
+  }
+
+  private pushHitch(sample: FrameRecordInput, gapMs: number, inputMs: number): void {
+    const loaf =
+      this.lastLoaf && Math.abs(sample.nowMs - this.lastLoaf.endTsMs) <= LOAF_OVERLAP_WINDOW_MS
+        ? this.lastLoaf.script
+        : undefined;
+    const rec: PerfHitchRecord = {
+      tsMs: sample.nowMs,
+      gapMs: Number(gapMs.toFixed(1)),
+      inputMs: Number(inputMs.toFixed(1)),
+      cpuMs: Number(sample.cpuMs.toFixed(1)),
+      wasmMs: Number(sample.wasmPrepMs.toFixed(1)),
+      gpuMs: Number(sample.gpuRenderMs.toFixed(1)),
+      gesture: this.activeGesture,
+      zoom: Number((sample.zoom ?? 1).toFixed(2)),
+      ...(loaf ? { loafScript: loaf } : {}),
+    };
+    this.hitchLog.push(rec);
+    if (this.hitchLog.length > HITCH_RING_CAPACITY) this.hitchLog.shift();
+  }
+
+  private chronologicalGaps(maxSamples: number): number[] {
+    const k = Math.min(this.count, maxSamples);
+    const out = new Array<number>(k);
+    const start = (this.cursor - k + RING_CAPACITY) % RING_CAPACITY;
+    for (let j = 0; j < k; j++) out[j] = this.frameGaps[(start + j) % RING_CAPACITY] ?? 0;
+    return out;
+  }
+
+  reset(): void {
+    this.count = 0;
+    this.cursor = 0;
+    this.lastFrameTs = 0;
+    this.pendingInputTs = 0;
+    this.fastCadenceHits = 0;
+    this.cachedBudgetMs = 16.67;
+    this.hitchLog.length = 0;
+    this.lastLoaf = null;
+  }
+
+  hitches(): PerfHitchRecord[] {
+    return [...this.hitchLog].reverse();
+  }
+
+  summary(): CanvasPerfSummary {
+    const n = this.count;
+    const chrono = this.chronologicalGaps(n);
+    const display = inferDisplayRefresh(chrono);
+    const hitch = computeHitchMetrics(chrono, display.budgetMs);
+    const gaps = [...chrono].sort((a, b) => a - b);
+    const inputs = sortedSlice(this.inputLats, n);
+    const wasm = statsOf(Array.from(this.wasmPreps.subarray(0, n)));
+    const gpu = statsOf(Array.from(this.gpuRenders.subarray(0, n)));
+    const cpu = statsOf(Array.from(this.cpuTotals.subarray(0, n)));
+    let over10ms = 0;
+    let over16ms = 0;
+    for (const g of gaps) {
+      if (g > 10) over10ms++;
+      if (g > 16.7) over16ms++;
+    }
+    return {
+      frames: n,
+      refreshHz: display.refreshHz,
+      budgetMs: display.budgetMs,
+      hitchMsPerSec: hitch.hitchMsPerSec,
+      worst1sHitchMsPerSec: hitch.worst1sHitchMsPerSec,
+      p50FrameMs: percentile(gaps, 0.5),
+      p90FrameMs: percentile(gaps, 0.9),
+      p95FrameMs: percentile(gaps, 0.95),
+      p99FrameMs: percentile(gaps, 0.99),
+      maxFrameMs: percentile(gaps, 1),
+      p95InputMs: percentile(inputs, 0.95),
+      over10ms,
+      over16ms,
+      avgWasmPrepMs: wasm.avg,
+      maxWasmPrepMs: wasm.max,
+      avgGpuRenderMs: gpu.avg,
+      maxGpuRenderMs: gpu.max,
+      avgCpuMs: cpu.avg,
+      maxCpuMs: cpu.max,
+    };
+  }
+
+  snapshot(nowMs = performance.now()): CanvasPerfSnapshot {
+    const samples = this.chronologicalGaps(GRAPH_SAMPLES);
+    const k = samples.length;
+    const display = inferDisplayRefresh(samples);
+    const hitch = computeHitchMetrics(samples, display.budgetMs);
+    let maxFrameMs = 0;
+    for (const g of samples) if (g > maxFrameMs) maxFrameMs = g;
+    const isIdle = k === 0 || (this.lastFrameTs > 0 && nowMs - this.lastFrameTs > IDLE_THRESHOLD_MS);
+    const lastIdx = (this.cursor - 1 + RING_CAPACITY) % RING_CAPACITY;
+    const lastCpu = k > 0 ? this.cpuTotals[lastIdx] : 0;
+    return {
+      fps: isIdle ? 0 : recentFpsFromSamples(samples),
+      isIdle,
+      refreshHz: display.refreshHz,
+      budgetMs: display.budgetMs,
+      hitchMsPerSec: hitch.hitchMsPerSec,
+      worst1sHitchMsPerSec: hitch.worst1sHitchMsPerSec,
+      lastFrameMs: Number((samples[k - 1] ?? 0).toFixed(1)),
+      maxFrameMs: Number(maxFrameMs.toFixed(1)),
+      lastCpuMs: Number((lastCpu ?? 0).toFixed(1)),
+      p95InputMs: percentile(sortedSlice(this.inputLats, this.count), 0.95),
+      stutterCount: hitch.hitchFrames,
+      samples,
+      hitches: this.hitches(),
+    };
+  }
+
+  formatIssueContext(): string | null {
+    const s = this.summary();
+    return formatPerfIssueContext({
+      refreshHz: s.refreshHz,
+      hitchMsPerSec: s.hitchMsPerSec,
+      worst1sHitchMsPerSec: s.worst1sHitchMsPerSec,
+      p95FrameMs: s.p95FrameMs,
+      p95InputMs: s.p95InputMs,
+      frames: s.frames,
+      hitches: this.hitchLog,
+    });
+  }
+
+  buildBeacon(meta: BeaconMetaInput): PerfBeaconPayload | null {
+    if (this.count < 4) return null;
+    const chrono = this.chronologicalGaps(this.count);
+    const display = inferDisplayRefresh(chrono);
+    const hitch = computeHitchMetrics(chrono, display.budgetMs);
+    const gaps = [...chrono].sort((a, b) => a - b);
+    return {
+      platform: meta.platform,
+      ...(meta.device ? { device: meta.device } : {}),
+      ...(meta.commit ? { commit: meta.commit } : {}),
+      ...(meta.boardId ? { board_id: meta.boardId } : {}),
+      refresh_hz: display.refreshHz,
+      budget_ms: display.budgetMs,
+      active_ms: hitch.activeMs,
+      frames: this.count,
+      hitch_ms_per_sec: hitch.hitchMsPerSec,
+      worst_1s_hitch_ms_per_sec: hitch.worst1sHitchMsPerSec,
+      p50_frame_ms: percentile(gaps, 0.5),
+      p95_frame_ms: percentile(gaps, 0.95),
+      p99_frame_ms: percentile(gaps, 0.99),
+      max_frame_ms: percentile(gaps, 1),
+      p95_input_ms: percentile(sortedSlice(this.inputLats, this.count), 0.95),
+      p95_cpu_ms: percentile(sortedSlice(this.cpuTotals, this.count), 0.95),
+      p95_gpu_ms: percentile(sortedSlice(this.gpuRenders, this.count), 0.95),
+      hitch_frames: hitch.hitchFrames,
+      top_hitches: serializeTopHitches(this.hitchLog),
+    };
+  }
+}

@@ -18,6 +18,7 @@ export interface PerfSparklineOptions {
   dpr: number;
   samples: readonly number[];
   isDark: boolean;
+  budgetMs?: number | undefined;
 }
 
 function isDevHost(host: string): boolean {
@@ -82,16 +83,19 @@ export function writePerfHudEnabled(storage: Pick<Storage, "setItem"> | null | u
   }
 }
 
-/** Return the frame-bar severity color for a single frame duration in milliseconds. */
-export function frameBarColor(ms: number): string {
-  if (ms > PERF_STUTTER_MS) return "oklch(0.64 0.21 25)";
-  if (ms > PERF_WARN_MS) return "oklch(0.76 0.16 75)";
+/** Return the frame-bar severity color for a single frame duration against the active display budget. */
+export function frameBarColor(ms: number, budgetMs = PERF_STUTTER_MS): string {
+  const redAt = budgetMs <= 9.5 ? 14.0 : PERF_STUTTER_MS;
+  const warnAt = budgetMs <= 9.5 ? budgetMs + 1.5 : PERF_WARN_MS;
+  if (ms > redAt) return "oklch(0.64 0.21 25)";
+  if (ms > warnAt) return "oklch(0.76 0.16 75)";
   return "oklch(0.68 0.16 150)";
 }
 
 /** Draw the 64-bar frame-time spike sparkline directly on a 2D canvas without DOM churn. */
 export function drawPerfSparkline(ctx: CanvasRenderingContext2D, opts: PerfSparklineOptions): void {
   const { width: cssW, height: cssH, dpr, samples, isDark } = opts;
+  const budgetMs = opts.budgetMs ?? PERF_STUTTER_MS;
   const bw = Math.max(1, Math.round(cssW * dpr));
   const bh = Math.max(1, Math.round(cssH * dpr));
   if (ctx.canvas.width !== bw || ctx.canvas.height !== bh) {
@@ -129,7 +133,7 @@ export function drawPerfSparkline(ctx: CanvasRenderingContext2D, opts: PerfSpark
   for (let i = 0; i < n; i++) {
     const ms = samples[samples.length - n + i] ?? 0;
     const h = Math.max(1.5, Math.min(cssH, (ms / PERF_GRAPH_CEIL_MS) * cssH));
-    ctx.fillStyle = frameBarColor(ms);
+    ctx.fillStyle = frameBarColor(ms, budgetMs);
     ctx.fillRect((startSlot + i) * step, cssH - h, barW, h);
   }
   ctx.restore();

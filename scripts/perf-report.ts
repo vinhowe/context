@@ -1,0 +1,75 @@
+#!/usr/bin/env -S node --experimental-strip-types
+/**
+ * Print commit-over-commit hitch telemetry from `canvas-server` (`/api/perf/summary`)
+ * or directly from `.local/canvas-dev/perf-telemetry.jsonl`.
+ *
+ * Usage:
+ *   node scripts/perf-report.ts [--url http://127.0.0.1:4511] [--platform web|sidebar|ipad] [--commit <sha>]
+ */
+
+interface HitchSample {
+  gap_ms: number;
+  input_ms: number;
+  cpu_ms: number;
+  wasm_ms: number;
+  gpu_ms: number;
+  gesture: string;
+  zoom: number;
+  loaf_script?: string;
+}
+
+interface GroupSummary {
+  commit: string;
+  platform: string;
+  beacons: number;
+  total_active_sec: number;
+  p50_hitch_ms_per_sec: number;
+  p95_hitch_ms_per_sec: number;
+  max_worst_1s_hitch_ms_per_sec: number;
+  p95_frame_ms: number;
+  p95_input_ms: number;
+  p95_cpu_ms: number;
+  p95_gpu_ms: number;
+  worst_hitches: HitchSample[];
+}
+
+function parseFlag(name: string): string | undefined {
+  const idx = process.argv.indexOf(name);
+  return idx >= 0 ? process.argv[idx + 1] : undefined;
+}
+
+const baseUrl = (parseFlag("--url") ?? process.env["CANVAS_SERVER_URL"] ?? "http://127.0.0.1:4511").replace(/\/$/, "");
+const params = new URLSearchParams();
+const platform = parseFlag("--platform");
+const commit = parseFlag("--commit");
+const limit = parseFlag("--limit");
+if (platform) params.set("platform", platform);
+if (commit) params.set("commit", commit);
+if (limit) params.set("limit", limit);
+
+const url = `${baseUrl}/api/perf/summary${params.size > 0 ? `?${params.toString()}` : ""}`;
+const res = await fetch(url);
+if (!res.ok) {
+  console.error(`Failed to fetch ${url}: HTTP ${res.status}`);
+  process.exit(1);
+}
+const data = (await res.json()) as { total_beacons: number; groups: GroupSummary[] };
+if (data.groups.length === 0) {
+  console.log(`No perf beacons recorded yet at ${url}.`);
+  process.exit(0);
+}
+
+console.log(`Perf telemetry (${data.total_beacons} beacons from ${baseUrl}):\n`);
+for (const g of data.groups) {
+  console.log(
+    `${g.commit.slice(0, 8)}  ${g.platform.padEnd(8)}  n=${String(g.beacons).padEnd(3)}  active=${g.total_active_sec}s  ` +
+      `hitch=${g.p50_hitch_ms_per_sec}/${g.p95_hitch_ms_per_sec} ms/s (worst1s ${g.max_worst_1s_hitch_ms_per_sec})  ` +
+      `p95=${g.p95_frame_ms}ms  in=${g.p95_input_ms}ms  cpu=${g.p95_cpu_ms}ms  gpu=${g.p95_gpu_ms}ms`,
+  );
+  for (const h of g.worst_hitches.slice(0, 3)) {
+    const loaf = h.loaf_script ? ` loaf=${h.loaf_script}` : "";
+    console.log(
+      `   ↳ ${h.gesture || "other"} ${h.gap_ms.toFixed(1)}ms (in ${h.input_ms.toFixed(1)}, cpu ${h.cpu_ms.toFixed(1)}, wasm ${h.wasm_ms.toFixed(1)}, gpu ${h.gpu_ms.toFixed(1)}, z=${h.zoom.toFixed(2)}${loaf})`,
+    );
+  }
+}

@@ -140,11 +140,19 @@ export function reportCanvasDeployment(commit: string): void {
   }).catch(() => undefined);
 }
 
-/** ReviewTransport for Canvas Web with live tab screenshot capture and Issues tracker deep-link. */
+function appendPerfTelemetry(note: string): string {
+  const perf = typeof window !== "undefined" ? window.__canvasPerf?.formatIssueContext() : null;
+  if (!perf || note.includes("[perf]")) return note;
+  const trimmed = note.trimEnd();
+  return trimmed ? `${trimmed}\n\n${perf}` : perf;
+}
+
+/** ReviewTransport for Canvas Web with live tab screenshot capture, perf context, and Issues tracker deep-link. */
 export function createCanvasReviewTransport(): ReviewTransport {
   const base = createHttpReviewTransport("/__dev/feedback", "/__copy/review");
   return {
     ...base,
+    createPin: (input) => base.createPin({ ...input, note: appendPerfTelemetry(input.note) }),
     captureScreenshot: captureBrowserTab,
     acquireVideoStream: acquireCanvasVideoStream,
     openTracker: openIssuesTracker,

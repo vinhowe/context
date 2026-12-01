@@ -11,6 +11,7 @@ import {
   readPerfHudEnabled,
   writePerfHudEnabled,
 } from "./perf-hud.ts";
+import { computeHitchMetrics, createPerfBeaconFlusher, inferDisplayRefresh } from "./perf-telemetry.ts";
 import { EMPTY_SELECTION_OVERLAY } from "./wasm/types.ts";
 
 const EMPTY_VIEW: CanvasOverlaySnapshot = {
@@ -224,5 +225,59 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
 
     assert.notEqual(frameBarColor(8), frameBarColor(12));
     assert.notEqual(frameBarColor(12), frameBarColor(22));
+    // 120Hz budget flags 15ms frames as red while 60Hz budget treats them as amber
+    assert.equal(frameBarColor(15, 8.33), frameBarColor(22, 16.67));
+    assert.notEqual(frameBarColor(15, 8.33), frameBarColor(15, 16.67));
+  });
+
+  void it("computes 120Hz hitch ratio (ms/s) and worst-1s sliding window", () => {
+    assert.equal(inferDisplayRefresh([8.3, 8.3, 8.4, 8.3, 18.0]).refreshHz, 120);
+    assert.equal(inferDisplayRefresh([16.6, 16.7, 16.6, 16.8, 30.0]).refreshHz, 60);
+
+    const hm = computeHitchMetrics([8.3, 8.3, 8.3, 28.33, 8.3, 8.3], 8.33);
+    assert.equal(hm.hitchFrames, 1);
+    assert.ok(hm.hitchMsPerSec > 200);
+    assert.ok(hm.worst1sHitchMsPerSec >= 19.9 && hm.worst1sHitchMsPerSec <= 20.1);
+  });
+
+  void it("tracks input latency, LoAF attribution, issue context & throttled beacons", () => {
+    const prof = new CanvasFrameProfiler();
+    let t = 10_000;
+    for (let i = 0; i < 60; i++) {
+      t += 8.33;
+      prof.record({ nowMs: t, wasmPrepMs: 1.4, gpuRenderMs: 1.8, cpuMs: 3.2, zoom: 1.75 });
+    }
+    t += 28.33;
+    prof.noteInput(t - 9.0, "pan_zoom");
+    prof.record({ nowMs: t, wasmPrepMs: 1.4, gpuRenderMs: 1.8, cpuMs: 3.2, zoom: 1.75 });
+    prof.noteLoaf(t + 5, 52, "wheel:input.ts (48ms)");
+
+    const hitches = prof.hitches();
+    assert.equal(hitches.length, 1);
+    const first = hitches[0]!;
+    assert.equal(first.gesture, "pan_zoom");
+    assert.ok(first.inputMs > 5);
+    assert.equal(first.loafScript, "wheel:input.ts (48ms)");
+
+    const issueLine = prof.formatIssueContext() ?? "";
+    assert.ok(issueLine.includes("120Hz"));
+    assert.ok(issueLine.includes("pan_zoom"));
+    assert.ok(issueLine.includes("wheel:input.ts"));
+
+    const beacon = prof.buildBeacon({ platform: "sidebar", commit: "deadbeef", boardId: "home" });
+    assert.ok(beacon);
+    assert.equal(beacon.refresh_hz, 120);
+    assert.equal(beacon.top_hitches.length, 1);
+
+    const sent: string[] = [];
+    const flusher = createPerfBeaconFlusher({
+      isGuest: () => false,
+      buildBeacon: () => beacon,
+      send: (_url, body) => sent.push(body),
+    });
+    assert.equal(flusher.flushNow(false), true);
+    assert.equal(sent.length, 1);
+    assert.equal(flusher.flushNow(false), false);
+    flusher.dispose();
   });
 });

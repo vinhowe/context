@@ -206,6 +206,7 @@ function renderCanvasFrame(args: RenderFrameArgs): void {
     wasmPrepMs: tAfterWasm - tStart,
     gpuRenderMs: tEnd - tAfterWasm,
     cpuMs: tEnd - tStart,
+    zoom: view.zoom,
   });
 }
 
