@@ -38,6 +38,16 @@
   let busy = $state(false);
   let copiedJti = $state<string | null>(null);
   let errorMsg = $state<string | null>(null);
+  let dialogEl: HTMLDialogElement | undefined = $state();
+
+  $effect(() => {
+    const el = dialogEl;
+    if (!open || !el) return;
+    if (!el.open) el.showModal();
+    return () => {
+      if (el.open) el.close();
+    };
+  });
 
   $effect(() => {
     if (!open) return;
@@ -111,27 +121,35 @@
     }
   }
 
-  function handleKeyDown(e: KeyboardEvent): void {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      onClose();
-    }
+  function handleCancel(e: Event): void {
+    e.preventDefault();
+    onClose();
+  }
+
+  function handleNativeClose(): void {
+    if (open) onClose();
+  }
+
+  function handleBackdropPointerDown(e: PointerEvent): void {
+    if (e.target === dialogEl) onClose();
+  }
+
+  function stopKeyPropagation(e: KeyboardEvent): void {
+    e.stopPropagation();
   }
 </script>
 
 {#if open}
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div
-    class="absolute inset-0 z-50 flex items-start justify-center overflow-hidden bg-foreground/15 px-3 pt-[max(1rem,min(2.5rem,8dvh),env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-[2px] sm:px-4"
-    onpointerdown={(e) => {
-      if (e.target === e.currentTarget) onClose();
-    }}
-    onkeydown={handleKeyDown}
+  <dialog
+    bind:this={dialogEl}
+    aria-label="Share board"
+    class="fixed inset-0 m-0 hidden h-full max-h-none w-full max-w-none items-start justify-center overflow-hidden border-0 bg-transparent px-3 pt-[max(1rem,min(2.5rem,8dvh),env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-inherit open:flex sm:px-4 backdrop:bg-foreground/15 backdrop:backdrop-blur-[2px]"
+    oncancel={handleCancel}
+    onclose={handleNativeClose}
+    onpointerdown={handleBackdropPointerDown}
+    onkeydown={stopKeyPropagation}
   >
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Share board"
       class="flex max-h-full w-full max-w-md flex-col gap-3 overflow-y-auto rounded-[calc(var(--radius-control)+var(--inset-panel))] border border-border bg-surface/95 p-3 shadow-xl backdrop-blur-xl"
     >
       <div class="flex items-start justify-between gap-2">
@@ -276,5 +294,5 @@
         {/if}
       </div>
     </div>
-  </div>
+  </dialog>
 {/if}

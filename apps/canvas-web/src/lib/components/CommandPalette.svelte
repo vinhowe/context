@@ -28,12 +28,22 @@
   let selectedIndex = $state(0);
   let searchHits = $state<BoardSearchHit[]>([]);
   let searching = $state(false);
+  let dialogEl: HTMLDialogElement | undefined = $state();
   let inputEl: HTMLInputElement | undefined = $state();
   let searchSeq = 0;
   let lastQuery = "";
 
   const actions = $derived(open ? search(query) : []);
   const items = $derived(open ? buildPaletteItems({ actions, boards, searchHits, query, isGuest }) : []);
+
+  $effect(() => {
+    const el = dialogEl;
+    if (!open || !el) return;
+    if (!el.open) el.showModal();
+    return () => {
+      if (el.open) el.close();
+    };
+  });
 
   $effect(() => {
     if (!open) {
@@ -104,13 +114,23 @@
     onClose();
   }
 
+  function handleCancel(e: Event): void {
+    e.preventDefault();
+    onClose();
+  }
+
+  function handleNativeClose(): void {
+    if (open) onClose();
+  }
+
+  function handleBackdropPointerDown(e: PointerEvent): void {
+    if (e.target === dialogEl) onClose();
+  }
+
   function handleKeyDown(e: KeyboardEvent): void {
     e.stopPropagation();
     const action = resolvePaletteKeyAction(e, document.activeElement === inputEl);
-    if (action === "close") {
-      e.preventDefault();
-      onClose();
-    } else if (action === "next") {
+    if (action === "next") {
       e.preventDefault();
       selectedIndex = stepPaletteIndex(selectedIndex, 1, items.length);
     } else if (action === "prev") {
@@ -124,18 +144,16 @@
 </script>
 
 {#if open}
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div
-    class="absolute inset-0 z-50 flex items-start justify-center overflow-hidden bg-foreground/15 px-3 pt-[max(1rem,min(3.5rem,12dvh),env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-[2px] sm:px-4"
-    onpointerdown={(e) => {
-      if (e.target === e.currentTarget) onClose();
-    }}
+  <dialog
+    bind:this={dialogEl}
+    aria-label="Command Palette"
+    class="fixed inset-0 m-0 hidden h-full max-h-none w-full max-w-none items-start justify-center overflow-hidden border-0 bg-transparent px-3 pt-[max(1rem,min(3.5rem,12dvh),env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-inherit open:flex sm:px-4 backdrop:bg-foreground/15 backdrop:backdrop-blur-[2px]"
+    oncancel={handleCancel}
+    onclose={handleNativeClose}
+    onpointerdown={handleBackdropPointerDown}
     onkeydown={handleKeyDown}
   >
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Command Palette"
       class="flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-[var(--radius-panel)] border border-border bg-surface/95 p-1 shadow-xl backdrop-blur-xl"
     >
       <div class="flex h-9 shrink-0 items-center gap-2 border-b border-border px-2.5">
@@ -249,5 +267,5 @@
         {/if}
       </div>
     </div>
-  </div>
+  </dialog>
 {/if}

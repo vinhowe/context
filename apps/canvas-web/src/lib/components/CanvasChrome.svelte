@@ -77,8 +77,22 @@
 
   let mediaUi = $state<MediaImportUiState>({ noticeCopyId: null, pdfPrompt: null });
   let bottomChromeHeight = $state(0);
+  let alertDialogEl: HTMLDialogElement | undefined = $state();
+  const fatalError = $derived(p.bootSession.guestError ?? p.gpuError);
+
+  function handleAlertCancel(e: Event): void {
+    e.preventDefault();
+  }
 
   $effect(() => subscribeMediaImportUi((next) => (mediaUi = next)));
+  $effect(() => {
+    const el = alertDialogEl;
+    if (!fatalError || !el) return;
+    if (!el.open) el.showModal();
+    return () => {
+      if (el.open) el.close();
+    };
+  });
   $effect(() => {
     if (p.bootSession.readOnly && mediaUi.pdfPrompt !== null) {
       cancelPdfRange();
@@ -248,11 +262,14 @@
   <PdfRangeDialog prompt={mediaUi.pdfPrompt} onConfirm={confirmPdfRange} onCancel={cancelPdfRange} />
 {/if}
 
-{#if p.bootSession.guestError ?? p.gpuError}
-  <div class="absolute inset-0 z-50 flex items-center justify-center bg-background/90 px-4 backdrop-blur-sm">
+{#if fatalError}
+  <dialog
+    bind:this={alertDialogEl}
+    role="alertdialog"
+    class="fixed inset-0 m-0 hidden h-full max-h-none w-full max-w-none items-center justify-center border-0 bg-transparent px-4 text-inherit open:flex backdrop:bg-background/90 backdrop:backdrop-blur-sm"
+    oncancel={handleAlertCancel}
+  >
     <div
-      role="alertdialog"
-      aria-modal="true"
       class="w-full max-w-sm rounded-[calc(var(--radius-control)+var(--inset-panel))] border border-border bg-surface p-3 shadow-xl"
     >
       <h1 class="text-sm font-semibold text-foreground">
@@ -274,7 +291,7 @@
         />
       </p>
     </div>
-  </div>
+  </dialog>
 {/if}
 
 <div class="sr-only" role="application" aria-label="Infinite canvas">
