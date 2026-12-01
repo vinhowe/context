@@ -18,9 +18,19 @@ void describe("repo-wide invariants", () => {
     assert.equal(problems[0]?.rule, "invariant/no-case-collision");
   });
 
-  void it("rejects focus-trapping primitives in packages/agents UI", () => {
-    assert.deepEqual(checkAgentsUiPrimitives(["badge", "button", "kbd"]), []);
-    const problems = checkAgentsUiPrimitives(["badge", "dialog", "select"]);
+  void it("rejects focus-trapping primitives in shared UI and packages/agents UI", () => {
+    assert.deepEqual(
+      checkAgentsUiPrimitives([
+        "Badge.svelte",
+        "Button.svelte",
+        "FloatingBar.svelte",
+        "Kbd.svelte",
+        "Separator.svelte",
+      ]),
+      [],
+    );
+    assert.deepEqual(checkAgentsUiPrimitives(["badge", "button", "kbd"], "packages/agents/src/components/ui"), []);
+    const problems = checkAgentsUiPrimitives(["Badge.svelte", "Dialog.svelte", "select"]);
     assert.deepEqual(
       problems.map((p) => p.subject),
       ["dialog", "select"],
@@ -96,8 +106,18 @@ void describe("test-hygiene and suppression invariants", () => {
     assert.equal(rules.filter((r) => r === "invariant/no-unreasoned-skip-or-timeout").length, 1);
   });
 
-  void it("does not false-positive RegExp.test() inside a loop", () => {
-    const testSrc = `for (const s of list) { assert.ok(/foo/.test(s)); }`;
+  void it("does not false-positive RegExp.test(), assertions in loops before next it(), fixed Date strings, or string literals", () => {
+    const testSrc = `
+      const fixed = new Date("2026-10-05T00:00:00Z");
+      it("first", () => {
+        for (const s of list) { assert.ok(/foo/.test(s)); }
+        assert.ok(doc.includes("setTimeout(attachWheelFallback,0)"));
+      });
+      it("second", async () => {
+        while (n < 3) { n++; }
+        await flush();
+      });
+    `;
     assert.deepEqual(lintInvariantFile("apps/canvas-web/src/lib/foo.test.ts", testSrc), []);
   });
 
@@ -125,21 +145,51 @@ void describe("test-hygiene and suppression invariants", () => {
     assert.equal(rsProblems.length, 1);
   });
 
-  void it("ratchets per-file findings while keeping always-clean rules strict", () => {
-    const oldWait = {
+  void it("ratchets per-file findings while keeping always-clean test-hygiene rules strict", () => {
+    const oldComment = {
       file: "a.test.ts",
       line: 1,
-      rule: "invariant/no-real-time-wait-in-tests" as const,
-      subject: "timer-wait",
+      rule: "invariant/no-low-value-comments" as const,
+      subject: "narration-comment",
       message: "old",
     };
-    const domEnv = {
-      file: "a.test.ts",
-      line: 2,
-      rule: "invariant/no-dom-test-env" as const,
-      subject: "jsdom",
-      message: "always",
-    };
-    assert.deepEqual(ratchetInvariants([oldWait, domEnv], [oldWait, domEnv]), [domEnv]);
+    const alwaysClean = [
+      {
+        file: "a.test.ts",
+        line: 2,
+        rule: "invariant/no-dom-test-env" as const,
+        subject: "jsdom",
+        message: "always",
+      },
+      {
+        file: "a.test.ts",
+        line: 3,
+        rule: "invariant/no-wall-clock-in-tests" as const,
+        subject: "Date.now()",
+        message: "always",
+      },
+      {
+        file: "a.test.ts",
+        line: 4,
+        rule: "invariant/no-real-time-wait-in-tests" as const,
+        subject: "timer-wait",
+        message: "always",
+      },
+      {
+        file: "a.test.ts",
+        line: 5,
+        rule: "invariant/no-polling-loop-in-tests" as const,
+        subject: "polling-loop",
+        message: "always",
+      },
+      {
+        file: "a.test.ts",
+        line: 6,
+        rule: "invariant/no-test-in-loop" as const,
+        subject: "test-in-loop",
+        message: "always",
+      },
+    ];
+    assert.deepEqual(ratchetInvariants([oldComment, ...alwaysClean], [oldComment, ...alwaysClean]), alwaysClean);
   });
 });

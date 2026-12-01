@@ -43,17 +43,18 @@ const CANVAS_2D_RE = /\.getContext\(\s*["']2d["']\s*\)/g;
 const WALL_CLOCK_RE = /\bDate\.now\(\s*\)|\bnew\s+Date\(\s*\)/g;
 const REAL_TIME_WAIT_RE = /\b(?:setTimeout|sleep)\s*\(/g;
 const RAF_WAIT_RE = /\brequestAnimationFrame\s*\(/g;
-const POLLING_LOOP_RE = /\bwhile\s*\([^)]*\)\s*\{[\s\S]{0,600}?\bawait\b/g;
+const LOOP_HEADER_RE = /\b(?:for|while)\s*\(/g;
+const WHILE_HEADER_RE = /\bwhile\s*\(/g;
+const TEST_CALL_RE = /(?<!\.)\b(?:it|test)\s*\(/;
 const SKIP_OR_ONLY_RE = /\b(?:describe|it|test)\.(skip|only)\s*\(/g;
 const HIGH_TIMEOUT_RE = /\btimeout\s*:\s*([0-9_]{5,})\b/g;
-const TEST_IN_LOOP_RE = /\b(?:for|while)\s*\([^)]*\)\s*\{[\s\S]{0,400}?(?<!\.)\b(?:it|test)\s*\(/g;
 const JS_SUPPRESSION_RE =
   /\/\/\s*(eslint-disable(?:-next-line|-line)?|oxlint-disable(?:-next-line|-line)?|@ts-(?:expect-error|ignore|nocheck))\b([^\n]*)/g;
 const RUST_ALLOW_RE = /#\[allow\(([^)]+)\)\]/g;
 const LOW_VALUE_COMMENT_RE =
   /^[ \t]*\/\/[ \t]*(?:return|increment|decrement|set|update|initialize|check if|loop through|iterate over)\s+(?:the\s+)?[a-z0-9_]+\s*\.?\s*$/gim;
 
-const ALLOWED_AGENTS_UI_PRIMITIVES = new Set(["badge", "button", "kbd"]);
+const ALLOWED_AGENTS_UI_PRIMITIVES = new Set(["badge", "button", "floatingbar", "kbd", "separator"]);
 
 function hasIgnoreComment(lines: readonly string[], line: number, rule: InvariantRule): boolean {
   const short = rule.slice("invariant/".length);
@@ -83,6 +84,45 @@ function push(ctx: LintCtx, hit: Finding): void {
 function maskComments(source: string): string {
   const blank = (m: string) => m.replace(/[^\n]/g, " ");
   return source.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/\/\/[^\n]*/g, blank);
+}
+
+function maskCommentsAndStrings(source: string): string {
+  const blank = (m: string) => {
+    if ((m.startsWith('"') || m.startsWith("'")) && m.length >= 2) {
+      return `${m[0]}${" ".repeat(m.length - 2)}${m[0]}`;
+    }
+    return m.replace(/[^\n]/g, " ");
+  };
+  return source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g, blank);
+}
+
+function findBalancedEnd(src: string, openIdx: number, open: string, close: string): number {
+  let depth = 1;
+  for (let i = openIdx + 1; i < src.length; i++) {
+    const ch = src[i];
+    if (ch === open) depth++;
+    else if (ch === close && --depth === 0) return i;
+  }
+  return -1;
+}
+
+function findLoopBodies(masked: string, headerRe: RegExp): { headerIndex: number; body: string }[] {
+  const out: { headerIndex: number; body: string }[] = [];
+  for (const m of masked.matchAll(headerRe)) {
+    const parenOpen = m.index + m[0].length - 1;
+    const parenClose = findBalancedEnd(masked, parenOpen, "(", ")");
+    if (parenClose < 0) continue;
+    let cursor = parenClose + 1;
+    while (cursor < masked.length && /\s/.test(masked[cursor] ?? "")) cursor++;
+    if (masked[cursor] === "{") {
+      const braceClose = findBalancedEnd(masked, cursor, "{", "}");
+      if (braceClose > cursor) out.push({ headerIndex: m.index, body: masked.slice(cursor + 1, braceClose) });
+    } else {
+      const stmtEnd = masked.indexOf("\n", cursor);
+      out.push({ headerIndex: m.index, body: masked.slice(cursor, stmtEnd < 0 ? masked.length : stmtEnd) });
+    }
+  }
+  return out;
 }
 
 /** Parse all `[entries."<id>"]` keys declared in `copy/catalog.toml`. */
@@ -154,17 +194,18 @@ export function checkCaseCollisions(paths: readonly string[]): InvariantProblem[
   return out;
 }
 
-/** Ensure `packages/agents/src/lib/components/ui/` keeps only non-focus-trapping primitives. */
-export function checkAgentsUiPrimitives(dirNames: readonly string[]): InvariantProblem[] {
+/** Ensure shared UI primitives dirs keep only non-focus-trapping primitives. */
+export function checkAgentsUiPrimitives(names: readonly string[], baseDir = "packages/ui/src"): InvariantProblem[] {
   const out: InvariantProblem[] = [];
-  for (const name of dirNames) {
-    if (ALLOWED_AGENTS_UI_PRIMITIVES.has(name)) continue;
+  for (const name of names) {
+    const stem = name.replace(/\.svelte$/i, "").toLowerCase();
+    if (ALLOWED_AGENTS_UI_PRIMITIVES.has(stem)) continue;
     out.push({
-      file: `packages/agents/src/lib/components/ui/${name}`,
+      file: `${baseDir}/${name}`,
       line: 1,
       rule: "invariant/agents-ui-primitives",
-      subject: name,
-      message: `Disallowed primitive \`${name}\` in packages/agents UI (focus-trapping controls break vim key ownership; allowed: badge, button, kbd).`,
+      subject: stem,
+      message: `Disallowed primitive \`${name}\` in ${baseDir} (focus-trapping controls break vim key ownership; allowed: badge, button, floatingbar, kbd, separator).`,
     });
   }
   return out;
@@ -231,40 +272,44 @@ function isTestFile(file: string): boolean {
 }
 
 function isBrowserScript(file: string): boolean {
+  // Raw node:http transport helper (not a browser test), analogous to scripts/e2e/*.ts.
+  if (file === "scripts/e2e-slice5/blob-http.ts") return false;
   return /^scripts\/(?:e2e|verify)-.*\.ts$/.test(file);
 }
 
+function lintUnitTestOnly(ctx: LintCtx, masked: string): void {
+  for (const m of ctx.source.matchAll(DOM_TEST_ENV_RE)) {
+    push(ctx, {
+      line: lineAt(ctx.starts, m.index),
+      rule: "invariant/no-dom-test-env",
+      subject: m[0],
+      message: "Avoid jsdom/happy-dom in unit tests; keep unit tests pure or use real Chromium.",
+    });
+  }
+  for (const m of masked.matchAll(WALL_CLOCK_RE)) {
+    push(ctx, {
+      line: lineAt(ctx.starts, m.index),
+      rule: "invariant/no-wall-clock-in-tests",
+      subject: m[0],
+      message: "Avoid wall-clock `Date.now()`/`new Date()` in unit tests; inject a fixed timestamp.",
+    });
+  }
+  for (const loop of findLoopBodies(masked, LOOP_HEADER_RE)) {
+    if (!TEST_CALL_RE.test(loop.body)) continue;
+    push(ctx, {
+      line: lineAt(ctx.starts, loop.headerIndex),
+      rule: "invariant/no-test-in-loop",
+      subject: "test-in-loop",
+      message: "Avoid defining `it()`/`test()` inside a loop; use `it.each` or explicit test cases.",
+    });
+  }
+}
+
 function lintTestHygiene(ctx: LintCtx): void {
-  const masked = maskComments(ctx.source);
+  const masked = maskCommentsAndStrings(ctx.source);
   const testOnly = isTestFile(ctx.file);
   if (!testOnly && !isBrowserScript(ctx.file)) return;
-
-  if (testOnly) {
-    for (const m of ctx.source.matchAll(DOM_TEST_ENV_RE)) {
-      push(ctx, {
-        line: lineAt(ctx.starts, m.index),
-        rule: "invariant/no-dom-test-env",
-        subject: m[0],
-        message: "Avoid jsdom/happy-dom in unit tests; keep unit tests pure or use real Chromium.",
-      });
-    }
-    for (const m of masked.matchAll(WALL_CLOCK_RE)) {
-      push(ctx, {
-        line: lineAt(ctx.starts, m.index),
-        rule: "invariant/no-wall-clock-in-tests",
-        subject: m[0],
-        message: "Avoid wall-clock `Date.now()`/`new Date()` in unit tests; inject a fixed timestamp.",
-      });
-    }
-    for (const m of masked.matchAll(TEST_IN_LOOP_RE)) {
-      push(ctx, {
-        line: lineAt(ctx.starts, m.index),
-        rule: "invariant/no-test-in-loop",
-        subject: "test-in-loop",
-        message: "Avoid defining `it()`/`test()` inside a loop; use `it.each` or explicit test cases.",
-      });
-    }
-  }
+  if (testOnly) lintUnitTestOnly(ctx, masked);
   for (const m of masked.matchAll(REAL_TIME_WAIT_RE)) {
     push(ctx, {
       line: lineAt(ctx.starts, m.index),
@@ -281,9 +326,10 @@ function lintTestHygiene(ctx: LintCtx): void {
       message: "Avoid `requestAnimationFrame` waits in browser tests; assert observable state instead.",
     });
   }
-  for (const m of masked.matchAll(POLLING_LOOP_RE)) {
+  for (const loop of findLoopBodies(masked, WHILE_HEADER_RE)) {
+    if (!/\bawait\b/.test(loop.body)) continue;
     push(ctx, {
-      line: lineAt(ctx.starts, m.index),
+      line: lineAt(ctx.starts, loop.headerIndex),
       rule: "invariant/no-polling-loop-in-tests",
       subject: "polling-loop",
       message: "Avoid ad-hoc `while` polling loops in tests; use an event/helper with bounded failure diagnostics.",

@@ -1,16 +1,20 @@
 // Repo-wide and ratcheted invariant checker (zero external dependencies; runs in milliseconds).
 //
 // Always-clean repo invariants:
-//   - invariant/no-case-collision       zero macOS case-insensitive path collisions
-//   - invariant/agents-ui-primitives    packages/agents UI keeps only non-focus-trapping primitives
-//   - invariant/copy-catalog-keys       every static Copy/Text/copy()/variant() key exists in copy/catalog.toml
-//   - invariant/no-dom-test-env         no jsdom/happy-dom in unit tests
-//   - invariant/no-canvas2d-in-gpu      no Canvas 2D fallback inside apps/canvas-web/src/lib/gpu/
-//   - invariant/no-per-frame-json-ffi   no *_json FFI calls inside MetalCanvasRenderer.draw(in:)
+//   - invariant/no-case-collision          zero macOS case-insensitive path collisions
+//   - invariant/agents-ui-primitives       packages/ui & packages/agents UI keep only non-focus-trapping primitives
+//   - invariant/copy-catalog-keys          every static Copy/Text/copy()/variant() key exists in copy/catalog.toml
+//   - invariant/no-dom-test-env            no jsdom/happy-dom in unit tests
+//   - invariant/no-canvas2d-in-gpu         no Canvas 2D fallback inside apps/canvas-web/src/lib/gpu/
+//   - invariant/no-per-frame-json-ffi      no *_json FFI calls inside MetalCanvasRenderer.draw(in:)
+//   - invariant/broken-doc-paths           no broken backticked repo paths in active docs
+//   - invariant/no-wall-clock-in-tests     no Date.now()/new Date() in unit tests
+//   - invariant/no-real-time-wait-in-tests no setTimeout/sleep waits in tests
+//   - invariant/no-polling-loop-in-tests   no ad-hoc while/await polling loops in tests
+//   - invariant/no-test-in-loop            no it()/test() calls inside loops
 //
 // Ratcheted per-file invariants (only new or worse vs HEAD fail):
-//   - invariant/no-wall-clock-in-tests, no-real-time-wait-in-tests, no-frame-waits-in-browser-tests,
-//     no-polling-loop-in-tests, no-unreasoned-skip-or-timeout, no-test-in-loop,
+//   - invariant/no-frame-waits-in-browser-tests, no-unreasoned-skip-or-timeout,
 //     require-suppression-reason, no-low-value-comments
 //
 // Usage:
@@ -40,6 +44,10 @@ const ALWAYS_CLEAN_RULES = new Set([
   "invariant/no-canvas2d-in-gpu",
   "invariant/no-per-frame-json-ffi",
   "invariant/broken-doc-paths",
+  "invariant/no-wall-clock-in-tests",
+  "invariant/no-real-time-wait-in-tests",
+  "invariant/no-polling-loop-in-tests",
+  "invariant/no-test-in-loop",
 ]);
 const SKIP = [
   /(^|\/)node_modules\//,
@@ -147,12 +155,17 @@ function runRepoWideChecks(mode: Mode): InvariantProblem[] {
   out.push(...checkCaseCollisions(tracked));
   out.push(...runDocPathChecks(tracked, mode));
 
-  const uiDir = join(ROOT, "packages/agents/src/lib/components/ui");
-  if (existsSync(uiDir)) {
-    const dirs = readdirSync(uiDir, { withFileTypes: true })
-      .filter((e) => e.isDirectory())
+  for (const relUiDir of [
+    "packages/ui/src",
+    "packages/agents/src/components/ui",
+    "packages/agents/src/lib/components/ui",
+  ]) {
+    const uiDir = join(ROOT, relUiDir);
+    if (!existsSync(uiDir)) continue;
+    const entries = readdirSync(uiDir, { withFileTypes: true })
+      .filter((e) => e.isDirectory() || e.name.endsWith(".svelte"))
       .map((e) => e.name);
-    out.push(...checkAgentsUiPrimitives(dirs));
+    out.push(...checkAgentsUiPrimitives(entries, relUiDir));
   }
 
   const readNow = mode === "staged" ? readIndex : readDisk;
