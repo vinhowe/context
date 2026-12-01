@@ -2,12 +2,13 @@
 // the click doesn't go yet; the page is covered with what it leads to (pages it leads off to aren't
 // ones this extension runs on, so the choice is made here). Stash (S) keeps it in Stash and you stay
 // on HN; Now (N) is thirty seconds (counted while the page is in front: stopwatch.ts), then it
-// opens, as it would have (a new tab, for ⌘-click or the middle button), kept in Scrolling; Back
-// (B, Esc) stays, keeping nothing. HN's own buttons (vote,
-// hide, flag, favorite, reply, login) work as ever.
+// opens, as it would have (a new tab, for ⌘-click or the middle button), kept in Scrolling, and
+// five minutes on the sites begin (allowance.ts: a link to HN's own pages isn't another wait);
+// Back (B, Esc) stays, keeping nothing. HN's own buttons (vote, hide, flag, favorite, reply,
+// login) work as ever. Its pages have the off-ramp too, while there's no time left.
 import { cover, KEYS, plainKey, WAIT_MS, type Cover } from "./cover";
 import { Stopwatch } from "./stopwatch";
-import type { Gating } from "./gating";
+import type { Allowance } from "./allowance";
 
 const HN = "news.ycombinator.com";
 /** HN's own buttons: acting on a story or comment, or your account, not going anywhere to read. */
@@ -52,7 +53,10 @@ class LinkFlight {
   private link: Link | null = null;
   private readonly cover: Cover;
 
-  constructor(private readonly tell: (msg: object) => Promise<unknown>) {
+  constructor(
+    private readonly tell: (msg: object) => Promise<unknown>,
+    private readonly allowed: Allowance,
+  ) {
     this.cover = cover(
       () => {
         this.stash();
@@ -107,8 +111,10 @@ class LinkFlight {
     }
     this.back();
     void this.tell({ type: "saw", url: l.url, title: l.name });
-    if (l.newTab) void this.tell({ type: "open tab", url: l.url });
-    else location.assign(l.url);
+    void this.allowed.grant().then(() => {
+      if (l.newTab) void this.tell({ type: "open tab", url: l.url });
+      else location.assign(l.url);
+    });
   }
 
   /** This copy has stopped: its cover comes off the page (else a newer copy's sits over a dead one). */
@@ -125,20 +131,20 @@ class LinkFlight {
   }
 }
 
-/** On Hacker News: a pre-flight before every link followed (while it's gated), for as long as
- *  `every` runs and `signal` hasn't aborted. */
+/** On Hacker News: a pre-flight before every link followed (while it's gated, time left or not),
+ *  for as long as `every` runs and `signal` hasn't aborted. */
 export function hnLinks(
   tell: (msg: object) => Promise<unknown>,
-  site: Gating,
+  allowed: Allowance,
   every: (ms: number, fn: () => void) => void,
   signal: AbortSignal,
 ): void {
-  const flight = new LinkFlight(tell);
+  const flight = new LinkFlight(tell, allowed);
   signal.addEventListener("abort", () => {
     flight.remove();
   });
   const hold = (e: MouseEvent): void => {
-    if (!site.gated || !flight.clicked(e)) return;
+    if (!allowed.gated || !flight.clicked(e)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
   };

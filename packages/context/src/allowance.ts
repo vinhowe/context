@@ -1,6 +1,6 @@
 // The time a wait buys (the user: thirty seconds' wait every five minutes on one of these sites):
-// gone through a wait, five minutes on X, YouTube, Instagram, LinkedIn and Rag, any of them, in
-// any tab, counted while one is in front (stopwatch.ts); away from all of them five minutes, what's
+// gone through a wait, five minutes on X, YouTube, Instagram, LinkedIn, Rag and Hacker News, any
+// of them, in any tab, counted while one is in front (stopwatch.ts); away from all of them five minutes, what's
 // left lapses, so coming back later is another wait. Kept in chrome.storage.local, so every tab sees
 // it; the tab in front counts it down, writing it back every couple of seconds, and a tab takes
 // another's only if it's newer than its own. A site that isn't gated (gating.ts) is let through
@@ -64,6 +64,11 @@ export class Allowance {
   /** Read from storage, and the gating: until then, nothing can say whether a page is let through. */
   get ready(): boolean {
     return this.known && this.site.ready;
+  }
+
+  /** Whether the page's site is gated at all. */
+  get gated(): boolean {
+    return this.site.gated;
   }
 
   /** Let through: the site isn't gated, or there's time left. */

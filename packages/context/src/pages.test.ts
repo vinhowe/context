@@ -67,13 +67,9 @@ describe("pages worth keeping a link to", () => {
       "https://www.instagram.com/natgeo/",
       "https://www.linkedin.com/feed/",
       "https://rag.example.test/",
-    ];
-    const not = [
-      "https://www.youtube.com/watch?v=a",
-      "https://x.com/DarioAmodei/status/1834",
       "https://news.ycombinator.com/",
-      "https://example.com/",
     ];
+    const not = ["https://www.youtube.com/watch?v=a", "https://x.com/DarioAmodei/status/1834", "https://example.com/"];
     expect([...ramped, ...not].map(rampHere)).toEqual([...ramped.map(() => true), ...not.map(() => false)]);
   });
 });

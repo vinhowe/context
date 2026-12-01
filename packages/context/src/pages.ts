@@ -61,7 +61,15 @@ export function keptTitle(title: string): string | null {
 }
 
 /** The sites whose pages the off-ramp stands in front of. */
-const RAMPED = new Set(["x.com", "twitter.com", "youtube.com", "instagram.com", "linkedin.com", "rag.example.test"]);
+const RAMPED = new Set([
+  "x.com",
+  "twitter.com",
+  "youtube.com",
+  "instagram.com",
+  "linkedin.com",
+  "rag.example.test",
+  "news.ycombinator.com",
+]);
 
 const hostOf = (href: string): string | null => {
   try {
@@ -72,7 +80,8 @@ const hostOf = (href: string): string | null => {
 };
 
 /** Whether the off-ramp stands in front of a page (offramp.ts): any of X's, YouTube's, Instagram's,
- *  LinkedIn's or Rag's (the user: feeds or not), but a video or a post, which has its pre-flight instead. */
+ *  LinkedIn's, Rag's or Hacker News's (the user: feeds or not), but a video or a post, which has
+ *  its pre-flight instead. */
 export function rampHere(href: string): boolean {
   const host = hostOf(href);
   return host !== null && RAMPED.has(host) && keptUrl(href) === null;

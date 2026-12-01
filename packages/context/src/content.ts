@@ -1,10 +1,10 @@
 // Runs on the watched sites (sites.ts; the manifest matches the same). On a gated site (gating.ts,
-// set on the settings page) it's all covered until Context's side panel is open (gate.ts); a video or
-// a post has a pre-flight: stash it for later, or wait thirty seconds (preflight.ts), as does every
-// link followed from Hacker News (hnlinks.ts); and the site's other pages are covered with "this
-// or that?" from the reading list, the way off it (offramp.ts). A wait, either one, buys five
-// minutes on the sites (allowance.ts). A site not gated has none of it. (Time on the sites isn't recorded: looks went with
-// vocabulary 2, apps/sidebar/docs/vocabulary.md.)
+// set on the settings page) it's all covered until Context's side panel is open (gate.ts); a video
+// or a post has a pre-flight: stash it for later, or wait thirty seconds (preflight.ts), as does
+// every link followed from Hacker News, always (hnlinks.ts); and the site's other pages are
+// covered with "this or that?" from the reading list, the way off it (offramp.ts). A wait, any of
+// them, buys five minutes on the sites (allowance.ts). A site not gated has none of it. (Time on
+// the sites isn't recorded: looks went with vocabulary 2, apps/sidebar/docs/vocabulary.md.)
 // Once the extension is reloaded or updated, a page that was already open can't reach it any more:
 // it stops, quietly (the page's next load runs the new one).
 // Built as a classic script (no imports at runtime): content scripts can't be modules.
@@ -69,13 +69,11 @@ function watch(app: string): void {
   const site = new Gating(app, link.listening.signal);
   const allowed = new Allowance(site, link.listening.signal);
   preflight(tell, allowed, every, link.listening.signal);
-  if (app === "Hacker News") hnLinks(tell, site, every, link.listening.signal);
-  else {
-    offramp({ app, allowed }, tell, every, link.listening.signal);
-    every(250, () => {
-      allowed.tick();
-    });
-  }
+  offramp({ app, allowed }, tell, every, link.listening.signal);
+  every(250, () => {
+    allowed.tick();
+  });
+  if (app === "Hacker News") hnLinks(tell, allowed, every, link.listening.signal);
   needsPanel(app, site, link);
 }
 
