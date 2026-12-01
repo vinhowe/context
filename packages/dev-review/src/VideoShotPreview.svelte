@@ -129,7 +129,7 @@
         <span>Area video preview ({sizeLabel})</span>
         <button type="button" class="dr-sbtn dr-sbtn-done" onclick={() => (expanded = false)}>Done (Esc)</button>
       </div>
-      <!-- svelte-ignore a11y_media_has_caption -->
+      <!-- svelte-ignore a11y_media_has_caption (silent area screen recording preview has no audio track) -->
       <video
         src={previewUrl}
         controls

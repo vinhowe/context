@@ -212,7 +212,7 @@
 <style>
   .dr-pill {
     position: fixed;
-    z-index: 9993;
+    z-index: 93;
     display: flex;
     align-items: center;
     gap: 2px;

@@ -143,10 +143,10 @@
       class="flex shrink-0 items-center gap-2 bg-amber-500/10 px-4 py-1.5 text-[0.6875rem] whitespace-nowrap text-amber-700 dark:text-amber-400"
     >
       <span class="min-w-0 flex-1 truncate"><Copy id="sidebar.writing.conflict" /></span>
-      <button class="rounded-sm px-1 hover:bg-amber-500/20" onclick={() => saving.resolve(true)}>
+      <button type="button" class="rounded-sm px-1 hover:bg-amber-500/20" onclick={() => saving.resolve(true)}>
         <Copy id="sidebar.writing.take_theirs" />
       </button>
-      <button class="rounded-sm px-1 hover:bg-amber-500/20" onclick={() => saving.resolve(false)}>
+      <button type="button" class="rounded-sm px-1 hover:bg-amber-500/20" onclick={() => saving.resolve(false)}>
         <Copy id="sidebar.writing.keep_mine" />
       </button>
     </div>

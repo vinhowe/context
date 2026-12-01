@@ -37,6 +37,7 @@
   class="relative rounded-sm py-0.5 pr-1.5 pl-0.5 text-muted-foreground {rowTint(undefined, selected, focused)}"
 >
   <button
+    type="button"
     class="flex w-full items-start gap-1 text-left hover:text-foreground"
     title={words
       ? copyPlain("sidebar.quiet.closed_title")

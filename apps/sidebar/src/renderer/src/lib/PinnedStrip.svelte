@@ -47,6 +47,7 @@
     </div>
     {#each lines as l (l.id)}
       <button
+        type="button"
         class="flex min-w-0 items-start gap-1.5 rounded-md bg-card px-1.5 py-1 text-left shadow-sm hover:bg-accent/60 dark:bg-white/[0.07] dark:hover:bg-white/10 {pinBorder(
           l.stance,
         )}"
@@ -77,6 +78,7 @@
     {/each}
     {#if more > 0}
       <button
+        type="button"
         class="self-start rounded-sm px-1 text-[0.625rem] text-muted-foreground hover:bg-muted hover:text-foreground"
         title={copyPlain("sidebar.pinned_strip.more_title")}
         use:tally={"pins.view"}

@@ -72,7 +72,7 @@
   const onThickStroke = (): void => p.styleActions.adjustInkWidth(1);
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
+<!-- svelte-ignore a11y_no_static_element_interactions (prevent mousedown on the floating toolbar from blurring the active canvas text editor) -->
 <div
   data-selection-bar
   data-text-inspector={p.textStyle ? "" : undefined}

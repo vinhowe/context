@@ -15,7 +15,7 @@ export const ISSUE_REF_TOKEN_RE = /#((?:ctx|i)-[a-z0-9]{6})/gi;
 export const ISSUE_REF_PREFIX_RE = /#(?:ctx|i)-/i;
 const ACTIVE_HASH_RE = /#([^\s#]*)$/;
 const WORD_CHAR_AFTER = /[a-z0-9_-]/i;
-const VALID_HASH_LEAD = /^[\s([{'"—–]$/;
+const VALID_HASH_LEAD = /^[\s([{'"\u2014\u2013]$/;
 const INVALID_SPAN_LEAD = /[a-z0-9_/#:=]/i;
 const URL_SPAN_RE = /https?:\/\/[^\s<>()[\]]+/gi;
 const FENCE_LINE_RE = /^[ \t]{0,3}(`{3,}|~{3,})/;

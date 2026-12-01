@@ -189,7 +189,8 @@ function attachInputLatencyListeners(
     if (mode === "ink" || mode === "eraser") return "ink";
     return mode === "hand" ? "pan_zoom" : "drag";
   };
-  el.addEventListener("wheel", (e) => profiler.noteInput(e.timeStamp, "pan_zoom"), { passive: true, signal });
+  const onWheel = (e: WheelEvent): void => profiler.noteInput(e.timeStamp, "pan_zoom");
+  el.addEventListener("wheel", onWheel, { passive: true, signal });
   el.addEventListener("pointerdown", (e) => profiler.noteInput(e.timeStamp, pointerGesture(e.buttons || 1)), {
     passive: true,
     signal,

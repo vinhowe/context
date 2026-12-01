@@ -39,7 +39,7 @@
 
 {#if menu && menu.actions.length > 0}
   {@const pos = clampedPos(menu)}
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <!-- svelte-ignore a11y_no_static_element_interactions (backdrop dismisses menu on pointerdown or contextmenu; Escape handled on window) -->
   <div
     bind:this={backdropEl}
     class="absolute inset-0 z-30"

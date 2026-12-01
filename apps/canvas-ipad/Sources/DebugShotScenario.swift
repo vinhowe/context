@@ -493,7 +493,7 @@
           .font: UIFont.systemFont(ofSize: 16, weight: .medium),
           .foregroundColor: UIColor(white: 0.38, alpha: 1.0),
         ]
-        NSString(string: "Page 1 — Locked PDF Surface & Ink Overlay").draw(
+        NSString(string: "Page 1: Locked PDF Surface & Ink Overlay").draw(
           at: CGPoint(x: 48, y: 94),
           withAttributes: subAttrs
         )
@@ -519,7 +519,7 @@
         ctx.beginPage()
         cg.setFillColor(UIColor.white.cgColor)
         cg.fill(pageBounds)
-        NSString(string: "Appendix — Page 2").draw(at: CGPoint(x: 48, y: 54), withAttributes: titleAttrs)
+        NSString(string: "Appendix: Page 2").draw(at: CGPoint(x: 48, y: 54), withAttributes: titleAttrs)
         cg.setFillColor(UIColor(white: 0.90, alpha: 1.0).cgColor)
         cg.fill(CGRect(x: 48, y: 120, width: 504, height: 320))
       }

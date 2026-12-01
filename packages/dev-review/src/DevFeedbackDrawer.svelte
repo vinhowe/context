@@ -85,7 +85,7 @@
     position: fixed;
     bottom: 56px;
     right: 8px;
-    z-index: 9994;
+    z-index: 94;
     width: min(380px, calc(100vw - 16px));
     padding: 12px;
     border-radius: 14px;

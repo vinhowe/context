@@ -171,7 +171,7 @@
                   class="text-left wrap-break-word underline-offset-2 hover:underline"
                   onclick={() => onSelectIssue(p.blockerId)}
                 >
-                  {p.blockerId} ({issueStatusLabel(p.status)}): {p.title}{p.reopenNote ? ` — ${p.reopenNote}` : ""}
+                  {p.blockerId} ({issueStatusLabel(p.status)}): {p.title}{p.reopenNote ? `. ${p.reopenNote}` : ""}
                 </button>
               {/each}
             </div>

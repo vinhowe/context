@@ -118,9 +118,10 @@
         class="pointer-events-auto w-80 rounded-panel border border-border bg-surface/95 p-2.5 text-xs tabular-nums shadow-lg backdrop-blur"
       >
         <div class="flex items-center justify-between gap-2 border-b border-border pb-1.5">
-          <span class="font-medium text-foreground">
-            {stats.refreshHz}Hz · {stats.hitchMsPerSec.toFixed(1)} ms/s
-            <span class="text-muted-foreground">(1s peak {stats.worst1sHitchMsPerSec.toFixed(0)})</span>
+          <span class="inline-flex items-center gap-1.5 font-medium text-foreground">
+            <span>{`${stats.refreshHz}Hz`}</span>
+            <span>{`${stats.hitchMsPerSec.toFixed(1)} ms/s`}</span>
+            <span class="text-muted-foreground">{`(1s peak ${stats.worst1sHitchMsPerSec.toFixed(0)})`}</span>
           </span>
           <button
             type="button"
@@ -130,8 +131,9 @@
             Clear
           </button>
         </div>
-        <div class="mt-1.5 text-2xs text-muted-foreground">
-          Input P95: {stats.p95InputMs.toFixed(1)}ms · Budget: {stats.budgetMs.toFixed(1)}ms
+        <div class="mt-1.5 flex items-center gap-2 text-2xs text-muted-foreground">
+          <span>{`Input P95: ${stats.p95InputMs.toFixed(1)}ms`}</span>
+          <span>{`Budget: ${stats.budgetMs.toFixed(1)}ms`}</span>
         </div>
         {#if recentHitches.length === 0}
           <p class="mt-2 text-2xs text-muted-foreground">No hitches over budget in current window.</p>
@@ -143,10 +145,11 @@
                   <span class="font-medium text-foreground">{h.gesture}</span>
                   <span class="font-semibold text-destructive">{h.gapMs.toFixed(1)}ms</span>
                 </div>
-                <div class="text-muted-foreground">
-                  in {h.inputMs.toFixed(1)} · wasm {h.wasmMs.toFixed(1)} · gpu {h.gpuMs.toFixed(1)} · z{h.zoom.toFixed(
-                    1,
-                  )}
+                <div class="flex flex-wrap items-center gap-x-2 text-muted-foreground">
+                  <span>{`in ${h.inputMs.toFixed(1)}`}</span>
+                  <span>{`wasm ${h.wasmMs.toFixed(1)}`}</span>
+                  <span>{`gpu ${h.gpuMs.toFixed(1)}`}</span>
+                  <span>{`z${h.zoom.toFixed(1)}`}</span>
                 </div>
                 {#if h.loafScript}
                   <div class="truncate text-muted-foreground">LoAF: {h.loafScript}</div>
@@ -165,7 +168,7 @@
       <button
         type="button"
         class="relative flex h-6 w-28 cursor-pointer items-end overflow-hidden rounded-sm bg-muted/50 transition-opacity hover:opacity-85"
-        title="Frame times (8.3ms / 16.7ms lines) — click to clear spikes"
+        title="Frame times (8.3ms / 16.7ms lines), click to clear spikes"
         aria-label="Reset frame-time spike graph"
         onclick={resetSamples}
       >
@@ -188,7 +191,7 @@
           ? `${stats.hitchMsPerSec.toFixed(0)}ms/s`
           : stats.maxFrameMs > 0
             ? `${stats.maxFrameMs.toFixed(0)}ms`
-            : "—"}
+            : "-"}
         {#if stats.stutterCount > 0}
           <span class="ml-0.5 text-2xs font-semibold">({stats.stutterCount}!)</span>
         {/if}
