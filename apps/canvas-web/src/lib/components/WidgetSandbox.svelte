@@ -20,6 +20,9 @@
   let currentNodeId = "";
   let loadedStateJson = "";
   let lastKnownStateJson = "";
+  let pendingSrcdoc: string | null = null;
+  let hostLoadSeq = 0;
+  const useSandboxHostUrl = typeof window !== "undefined" && window.location.protocol === "app:";
 
   const watchdog = createWidgetWatchdog(2500, () => {
     if (currentNodeId.length > 0) {
@@ -64,7 +67,7 @@
         typeof document !== "undefined" &&
         (document.documentElement.classList.contains("dark") ||
           window.matchMedia?.("(prefers-color-scheme: dark)").matches);
-      el.srcdoc = untrack(() =>
+      const docHtml = untrack(() =>
         buildWidgetSrcdoc({
           html: p.widget.html ?? "",
           stateJson: p.widget.state_json,
@@ -73,6 +76,13 @@
           isDark,
         }),
       );
+      if (useSandboxHostUrl) {
+        pendingSrcdoc = docHtml;
+        hostLoadSeq += 1;
+        el.src = `/__widget-sandbox.html?s=${hostLoadSeq}`;
+      } else {
+        el.srcdoc = docHtml;
+      }
       watchdog.arm();
       return;
     }
@@ -82,10 +92,22 @@
     }
   });
 
+  function isHostReadyPayload(raw: unknown): boolean {
+    return typeof raw === "object" && raw !== null && (raw as { type?: unknown }).type === "widgetHostReady";
+  }
+
   function handleWindowMessage(event: MessageEvent<unknown>): void {
     const el = iframeEl;
     const win = el?.contentWindow;
     if (!el || !win || event.source !== win || event.origin !== "null") return;
+    if (useSandboxHostUrl && isHostReadyPayload(event.data)) {
+      if (pendingSrcdoc !== null) {
+        const html = pendingSrcdoc;
+        pendingSrcdoc = null;
+        win.postMessage({ type: "renderWidgetSrcdoc", html }, "*");
+      }
+      return;
+    }
     syncMessageState(el, parseWidgetPostMessage(event.data));
     p.onMessage(p.widget.node_id, event.data);
   }
@@ -93,8 +115,10 @@
   onDestroy(() => {
     watchdog.disarm();
     currentNodeId = "";
+    pendingSrcdoc = null;
     if (iframeEl) {
-      iframeEl.srcdoc = "";
+      if (useSandboxHostUrl) iframeEl.src = "about:blank";
+      else iframeEl.srcdoc = "";
     }
   });
 </script>

@@ -81,12 +81,14 @@
   };
   const searchPaletteActions = (q: string) => filterPaletteActions(bridge, q, isApple, bootSession.readOnly);
 
-  const { widgetCtrl, widgetActions, updateWidgetState } = createCanvasWidgetBindings({
+  const { widgetCtrl, widgetActions, widgetTap, updateWidgetState } = createCanvasWidgetBindings({
     getBridge: () => bridge,
     getCanvasEl: () => canvasEl,
     getRenderer: () => renderer,
     getLiveFrames: () => liveFrameCoord,
     isActive: () => active,
+    isSelectReady: () => !bootSession.readOnly && toolMode === "select",
+    getSelectedIds: () => view.selectionOverlay.selected_ids,
     setWidgetView: (next) => (widgetView = next),
     onCommitUi: commitAndDirty,
   });
@@ -249,6 +251,7 @@
     bind:this={canvasEl}
     class="block h-full w-full touch-none select-none [-webkit-touch-callout:none] [-webkit-user-select:none]"
     style:cursor={canvasCursor}
+    {...widgetTap}
     ondblclick={uiHandlers.handleDblClick}
     oncontextmenu={uiHandlers.handleContextMenu}
   ></canvas>

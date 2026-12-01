@@ -16,6 +16,30 @@ export function pageUrl(): string {
 }
 
 const CANVAS_PROXY_PREFIX = "/canvas-proxy";
+export const WIDGET_SANDBOX_PATH = "/__widget-sandbox.html";
+export const WIDGET_SANDBOX_CSP =
+  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none';";
+
+const WIDGET_SANDBOX_HTML =
+  '<!doctype html><html><head><meta charset="utf-8"><script>(function(){' +
+  'window.addEventListener("message",function onInit(ev){' +
+  'if(ev.source!==window.parent||!ev.data||ev.data.type!=="renderWidgetSrcdoc"||typeof ev.data.html!=="string")return;' +
+  'window.removeEventListener("message",onInit);' +
+  "document.open();document.write(ev.data.html);document.close();" +
+  '});window.parent.postMessage({type:"widgetHostReady"},"*");' +
+  "})();</script></head><body></body></html>";
+
+/** Serve an isolated HTML shell with widget-only CSP so `sandbox="allow-scripts"` iframes do not inherit the renderer's strict CSP. */
+export function createWidgetSandboxResponse(): Response {
+  return new Response(WIDGET_SANDBOX_HTML, {
+    status: 200,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "content-security-policy": WIDGET_SANDBOX_CSP,
+      "cache-control": "no-store",
+    },
+  });
+}
 
 /** Map `/canvas-proxy/api/...` or `/canvas-proxy/health` to the upstream Canvas server URL. */
 export function canvasProxyTarget(pathname: string, search: string, canvasServer: string): string | null {
@@ -46,6 +70,9 @@ export function servePages(here: string, canvasServer = ""): void {
   const root = resolve(here, "../renderer");
   protocol.handle("app", (req) => {
     const url = new URL(req.url);
+    if (url.pathname === WIDGET_SANDBOX_PATH) {
+      return createWidgetSandboxResponse();
+    }
     if (url.pathname.startsWith(`${CANVAS_PROXY_PREFIX}/`)) {
       if (!canvasServer.trim()) return new Response("Canvas server not configured", { status: 503 });
       const target = canvasProxyTarget(url.pathname, url.search, canvasServer);

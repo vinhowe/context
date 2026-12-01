@@ -5,7 +5,19 @@ vi.mock("electron", () => ({
   protocol: { handle: vi.fn() },
 }));
 
-const { canvasProxyTarget } = await import("./pages");
+const { canvasProxyTarget, createWidgetSandboxResponse, WIDGET_SANDBOX_CSP } = await import("./pages");
+
+describe("createWidgetSandboxResponse", () => {
+  it("returns an isolated HTML shell with widget-only CSP headers", async () => {
+    const res = createWidgetSandboxResponse();
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(res.headers.get("content-security-policy")).toBe(WIDGET_SANDBOX_CSP);
+    const body = await res.text();
+    expect(body).toContain("widgetHostReady");
+    expect(body).toContain("renderWidgetSrcdoc");
+  });
+});
 
 describe("canvasProxyTarget", () => {
   it("maps /canvas-proxy/api/* and /canvas-proxy/health to the upstream Canvas server", () => {
