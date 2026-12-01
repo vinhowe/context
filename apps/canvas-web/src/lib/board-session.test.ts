@@ -20,6 +20,7 @@ const noop = (): void => undefined;
 interface MockBridge extends SessionBridge {
   boardId: string;
   appliedPrefs: string[];
+  readOnlyFlags: boolean[];
   toolModes: string[];
   disposed: boolean;
 }
@@ -49,10 +50,12 @@ function makeBridge(id: string, onDispose: (id: string) => void = noop): MockBri
   const b: MockBridge = {
     boardId: id,
     appliedPrefs: [],
+    readOnlyFlags: [],
     toolModes: [],
     disposed: false,
     canvas: {
       applyToolPrefsJson: (raw) => b.appliedPrefs.push(raw),
+      setReadOnly: (ro) => b.readOnlyFlags.push(ro),
       setToolMode: (m) => b.toolModes.push(m),
     },
     dispose: () => {

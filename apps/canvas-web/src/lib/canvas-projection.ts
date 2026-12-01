@@ -6,7 +6,6 @@ import {
 } from "#lib/canvas-actions";
 import { parseToolMode } from "#lib/canvas-helpers";
 import type { InvocationSource } from "#lib/canvas-toast-state";
-import { isActionAllowedInReadOnly } from "#lib/guest";
 import type { ToolMode } from "#lib/input";
 import { saveUserPrefs } from "#lib/prefs-sync";
 import {
@@ -22,22 +21,6 @@ import {
   type VisibleSection,
 } from "#lib/wasm/bridge";
 import type { WidgetLayerActions } from "#lib/widget-session";
-
-/** Find a visible Section whose screen-space header pill contains `(sx, sy)`. */
-function findSectionHeaderAt(sections: VisibleSection[], sx: number, sy: number): VisibleSection | undefined {
-  return sections.find(
-    (s) =>
-      sx >= s.header_x && sx <= s.header_x + s.header_width && sy >= s.header_y && sy <= s.header_y + s.header_height,
-  );
-}
-
-function findConnectorLabelAt(connectors: VisibleConnector[], sx: number, sy: number): VisibleConnector | undefined {
-  return connectors.find((c) => {
-    if (!c.label) return false;
-    const hw = Math.max(28, c.label.length * 4 + 14);
-    return Math.abs(sx - c.mid_x) <= hw && Math.abs(sy - c.mid_y) <= 14;
-  });
-}
 
 export interface CanvasOverlaySnapshot {
   remotePeers: PeerCursor[];
@@ -159,44 +142,37 @@ export interface DblClickArgs {
   e: MouseEvent;
   canvasEl: HTMLCanvasElement;
   bridge: CanvasBridge;
-  readOnly: boolean;
-  toolMode: ToolMode;
-  visibleSections: VisibleSection[];
-  visibleConnectors: VisibleConnector[];
   onEditSection: (nodeId: string) => void;
   onEditConnector: (nodeId: string) => void;
-  onActivateWidget?: (sx: number, sy: number) => boolean;
+  onActivateWidget?: (nodeId: string) => boolean;
   onEditSession: (session: EditSessionView) => void;
   refreshProjection: () => void;
 }
 
-/** Resolve double-click editing target (Section header -> Connector label -> Widget -> Connector -> Card/Group). */
+/** Resolve double-click editing target via Rust's canonical `resolve_double_click_at` priority. */
 export function runCanvasDoubleClick(args: DblClickArgs): void {
-  if (args.readOnly || args.toolMode !== "select") return;
   const rect = args.canvasEl.getBoundingClientRect();
-  const sx = args.e.clientX - rect.left;
-  const sy = args.e.clientY - rect.top;
-  const hitSection = findSectionHeaderAt(args.visibleSections, sx, sy);
-  if (hitSection) {
-    args.onEditSection(hitSection.node_id);
-    return;
+  const hit = args.bridge.resolveDoubleClickAt(args.e.clientX - rect.left, args.e.clientY - rect.top);
+  switch (hit.kind) {
+    case "edit_section":
+      args.onEditSection(hit.node_id);
+      return;
+    case "edit_connector":
+      args.onEditConnector(hit.node_id);
+      return;
+    case "activate_widget":
+      args.onActivateWidget?.(hit.node_id);
+      return;
+    case "edit_card":
+      args.onEditSession(hit.session);
+      args.refreshProjection();
+      return;
+    case "entered_group":
+      args.refreshProjection();
+      return;
+    case "none":
+      return;
   }
-  const hitLabel = findConnectorLabelAt(args.visibleConnectors, sx, sy);
-  if (hitLabel) {
-    args.onEditConnector(hitLabel.node_id);
-    return;
-  }
-  if (args.onActivateWidget?.(sx, sy)) {
-    return;
-  }
-  const hitConnectorId = args.bridge.hitTestConnectorAt(sx, sy);
-  if (hitConnectorId) {
-    args.onEditConnector(hitConnectorId);
-    return;
-  }
-  const session = args.bridge.beginEditingAt(sx, sy);
-  if (session) args.onEditSession(session);
-  args.refreshProjection();
 }
 
 /** Build context menu state at pointer location, or `null` when no actions apply. */
@@ -218,7 +194,6 @@ export interface CanvasUiHandlerDeps {
   getCanvasEl: () => HTMLCanvasElement | undefined;
   isReadOnly: () => boolean;
   isApple: () => boolean;
-  getToolMode: () => ToolMode;
   getToolPrefs: () => ToolPrefsSnapshot;
   getView: () => CanvasOverlaySnapshot;
   setView: (next: CanvasOverlaySnapshot) => void;
@@ -227,7 +202,7 @@ export interface CanvasUiHandlerDeps {
   togglePalette: () => void;
   onEditSection: (id: string) => void;
   onEditConnector: (id: string) => void;
-  onActivateWidget: (sx: number, sy: number) => boolean;
+  onActivateWidget: (nodeId: string) => boolean;
   refreshProjection: () => void;
   syncUiSlice: () => void;
   markDirty: () => void;
@@ -241,7 +216,7 @@ function runUiAction(
 ): void {
   const bridge = deps.getBridge();
   const canvasEl = deps.getCanvasEl();
-  if (!bridge || !canvasEl || (deps.isReadOnly() && !isActionAllowedInReadOnly(actionId))) return;
+  if (!bridge || !canvasEl) return;
   deps.setContextMenu(null);
   executeCanvasAction(
     actionId,
@@ -263,16 +238,10 @@ function handleUiDblClick(deps: CanvasUiHandlerDeps, e: MouseEvent): void {
   const bridge = deps.getBridge();
   const canvasEl = deps.getCanvasEl();
   if (!bridge || !canvasEl) return;
-  const w = canvasEl.clientWidth;
-  const h = canvasEl.clientHeight;
   runCanvasDoubleClick({
     e,
     canvasEl,
     bridge,
-    readOnly: deps.isReadOnly(),
-    toolMode: deps.getToolMode(),
-    visibleSections: bridge.readVisibleSections(w, h),
-    visibleConnectors: bridge.readVisibleConnectors(w, h),
     onEditSection: deps.onEditSection,
     onEditConnector: deps.onEditConnector,
     onActivateWidget: deps.onActivateWidget,

@@ -16,6 +16,7 @@ export interface KeyOutcome {
   effect: string;
   action_id: string | null;
   space_pan: boolean | null;
+  prefs_changed: boolean;
   toast?: ActionToast | null;
 }
 
@@ -51,13 +52,14 @@ export const DEFAULT_TOOL_PREFS: ToolPrefsSnapshot = {
   vim_mode: false,
 };
 
-export const IGNORED_ACTION: ActionOutcome = { effect: "ignored", handled: false, toast: null };
+export const IGNORED_ACTION: ActionOutcome = { effect: "ignored", handled: false, prefs_changed: false, toast: null };
 
 export const IGNORED_KEY: KeyOutcome = {
   handled: false,
   effect: "ignored",
   action_id: null,
   space_pan: null,
+  prefs_changed: false,
   toast: null,
 };
 

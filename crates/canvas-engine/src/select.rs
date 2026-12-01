@@ -30,7 +30,8 @@ use crate::selection_style::{
 };
 use crate::state::{
     AltDragClones, CreatingConnectorState, DraggingConnectorEndState, DraggingState, InputModality,
-    ResizeHandle, ResizingState, RotatingState, SnapGuide, ToolMode, ToolState,
+    ResizeHandle, ResizingState, RotateCorner, RotatingState, SelectionHandleHit, SnapGuide,
+    ToolMode, ToolState,
 };
 use canvas_math::{Camera, Rect, Vec2};
 use canvas_schema::{
@@ -261,46 +262,75 @@ fn pointer_down_connector(engine: &mut CanvasEngine, world: Vec2) {
     });
 }
 
-fn try_begin_handle_gesture(engine: &mut CanvasEngine, screen: Vec2, world: Vec2) -> bool {
-    if let Some((cid, handles)) = single_selected_connector_handles(engine) {
+/// Hit-test active selection transform handles at `screen` (connector endpoints, touch rotate button,
+/// rotated corner/edge resize handles, and outer-corner rotate zones).
+#[must_use]
+pub fn hit_test_selection_handle(
+    engine: &CanvasEngine,
+    screen: Vec2,
+) -> Option<SelectionHandleHit> {
+    if !screen.is_finite() {
+        return None;
+    }
+    if let Some((_, handles)) = single_selected_connector_handles(engine) {
         let r2 = CONNECTOR_HANDLE_HIT_PX * CONNECTOR_HANDLE_HIT_PX;
         if (screen - handles.start).length_sq() <= r2 {
-            begin_drag_connector_end(engine, &cid, true);
-            return true;
+            return Some(SelectionHandleHit::ConnectorStart);
         }
         if (screen - handles.end).length_sq() <= r2 {
-            begin_drag_connector_end(engine, &cid, false);
-            return true;
+            return Some(SelectionHandleHit::ConnectorEnd);
         }
     }
-
-    if let Some((box_world, rot)) = selection_world_box(engine)
-        && !is_single_connector_selected(engine)
+    let (box_world, rot) = selection_world_box(engine)?;
+    if is_single_connector_selected(engine) {
+        return None;
+    }
+    if show_touch_rotate_handle(engine) && hit_rotate_handle(engine.camera, box_world, rot, screen)
     {
-        if show_touch_rotate_handle(engine)
-            && hit_rotate_handle(engine.camera, box_world, rot, screen)
-        {
-            begin_rotate(engine, box_world, world, None);
-            return true;
-        }
-        if let Some(handle) = hit_resize_handle(
-            engine.camera,
-            (box_world, rot),
-            screen,
-            engine.input_modality,
-        ) {
-            begin_resize(engine, handle, box_world, rot, world);
-            return true;
-        }
-        if can_rotate_selection(engine)
-            && let Some(corner) = hit_corner_rotate(engine.camera, box_world, rot, screen)
-        {
-            let cursor_base = rotate_corner_base_rad(corner) + rot;
-            begin_rotate(engine, box_world, world, Some(cursor_base));
-            return true;
-        }
+        return Some(SelectionHandleHit::RotateHandle);
     }
-    false
+    if let Some(handle) = hit_resize_handle(
+        engine.camera,
+        (box_world, rot),
+        screen,
+        engine.input_modality,
+    ) {
+        return Some(SelectionHandleHit::Resize { handle });
+    }
+    if can_rotate_selection(engine)
+        && let Some(corner) = hit_corner_rotate(engine.camera, box_world, rot, screen)
+    {
+        return Some(SelectionHandleHit::CornerRotate { corner });
+    }
+    None
+}
+
+fn try_begin_handle_gesture(engine: &mut CanvasEngine, screen: Vec2, world: Vec2) -> bool {
+    let Some(hit) = hit_test_selection_handle(engine, screen) else {
+        return false;
+    };
+    if matches!(
+        hit,
+        SelectionHandleHit::ConnectorStart | SelectionHandleHit::ConnectorEnd
+    ) {
+        let Some((cid, _)) = single_selected_connector_handles(engine) else {
+            return false;
+        };
+        begin_drag_connector_end(engine, &cid, hit == SelectionHandleHit::ConnectorStart);
+        return true;
+    }
+    let Some((b, rot)) = selection_world_box(engine) else {
+        return false;
+    };
+    match hit {
+        SelectionHandleHit::RotateHandle => begin_rotate(engine, b, world, None),
+        SelectionHandleHit::Resize { handle } => begin_resize(engine, handle, b, rot, world),
+        SelectionHandleHit::CornerRotate { corner } => {
+            begin_rotate(engine, b, world, Some(rotate_corner_base_rad(corner) + rot));
+        }
+        SelectionHandleHit::ConnectorStart | SelectionHandleHit::ConnectorEnd => return false,
+    }
+    true
 }
 
 fn toggle_selection_member(doc: &BoardDoc, selection: &mut BTreeSet<NodeId>, hit_id: &NodeId) {
@@ -2363,12 +2393,7 @@ pub fn project_selection_overlay(engine: &CanvasEngine) -> SelectionOverlayView 
         hovered_node: engine.hovered_node.as_ref(),
         hover_screen: engine.hover_screen,
     });
-    let hover_cursor = resolve_hover_cursor(
-        engine,
-        chrome.selection_world,
-        chrome.rotate_handle,
-        chrome.connector_handles,
-    );
+    let hover_cursor = resolve_hover_cursor(engine, chrome.selection_world);
 
     SelectionOverlayView {
         selected_ids,
@@ -2519,8 +2544,6 @@ fn project_snap_guides_with(tool: &ToolState, cam: Camera) -> Vec<ScreenSnapGuid
 fn resolve_hover_cursor(
     engine: &CanvasEngine,
     selection_world: Option<(Rect, f64)>,
-    rotate_handle: Option<Vec2>,
-    connector_handles: Option<ConnectorHandlesView>,
 ) -> &'static str {
     if let Some(active) = active_tool_cursor(engine) {
         return active;
@@ -2529,13 +2552,7 @@ fn resolve_hover_cursor(
         && engine.tool_mode == ToolMode::Select
         && (engine.hover_mods & MOD_PRIMARY) == 0
     {
-        return resolve_select_hover_cursor(
-            engine,
-            pos,
-            selection_world,
-            rotate_handle,
-            connector_handles,
-        );
+        return resolve_select_hover_cursor(engine, pos, selection_world);
     }
     "default"
 }
@@ -2577,39 +2594,20 @@ fn resolve_select_hover_cursor(
     engine: &CanvasEngine,
     pos: Vec2,
     selection_world: Option<(Rect, f64)>,
-    rotate_handle: Option<Vec2>,
-    connector_handles: Option<ConnectorHandlesView>,
 ) -> &'static str {
-    if let Some(ch) = connector_handles {
-        let r2 = CONNECTOR_HANDLE_HIT_PX * CONNECTOR_HANDLE_HIT_PX;
-        if (pos - ch.start).length_sq() <= r2 || (pos - ch.end).length_sq() <= r2 {
-            return "grab";
+    let rot = selection_world.map_or(0.0, |(_, r)| r);
+    match hit_test_selection_handle(engine, pos) {
+        Some(
+            SelectionHandleHit::ConnectorStart
+            | SelectionHandleHit::ConnectorEnd
+            | SelectionHandleHit::RotateHandle,
+        ) => "grab",
+        Some(SelectionHandleHit::Resize { handle }) => cursor_for_handle(handle, rot),
+        Some(SelectionHandleHit::CornerRotate { corner }) => {
+            rotate_cursor_for_angle(rotate_corner_base_rad(corner) + rot)
         }
+        None => "default",
     }
-    if rotate_handle.is_some_and(|rh| (pos - rh).length_sq() <= ROTATE_HIT_PX * ROTATE_HIT_PX) {
-        return "grab";
-    }
-    if let Some((box_world, rot)) = selection_world {
-        if let Some(kind) =
-            hit_resize_handle(engine.camera, (box_world, rot), pos, engine.input_modality)
-        {
-            return cursor_for_handle(kind, rot);
-        }
-        if can_rotate_selection(engine)
-            && let Some(corner) = hit_corner_rotate(engine.camera, box_world, rot, pos)
-        {
-            return rotate_cursor_for_angle(rotate_corner_base_rad(corner) + rot);
-        }
-    }
-    "default"
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum RotateCorner {
-    Nw,
-    Ne,
-    Se,
-    Sw,
 }
 
 const ROTATE_CURSORS: [&str; 24] = [

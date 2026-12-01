@@ -1,3 +1,5 @@
+use crate::action_policy::read_only_availability;
+pub use crate::action_policy::{ActionAvailability, format_chord};
 use crate::action_toast::{
     ActionOutcome, InvocationSource, evaluate_disabled_toast, evaluate_success_toast,
 };
@@ -119,14 +121,6 @@ impl ActionEffect {
             Self::EditConnectorLabel => "edit_connector_label",
         }
     }
-}
-
-/// Availability of an action in the current `CanvasEngine` context.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ActionAvailability {
-    Enabled,
-    Disabled(&'static str),
-    Hidden,
 }
 
 /// Semantic indicator kind for stateful Command Palette actions.
@@ -934,6 +928,11 @@ pub fn action_check(engine: &CanvasEngine, id: ActionId) -> Option<ActionCheckSt
 /// Evaluate whether an action is enabled, dimmed (discoverable), or hidden in current state.
 #[must_use]
 pub fn action_availability(engine: &CanvasEngine, id: ActionId) -> ActionAvailability {
+    if engine.action_context.read_only
+        && let Some(blocked) = read_only_availability(id)
+    {
+        return blocked;
+    }
     match id {
         ActionId::Undo if !engine.undo.can_undo() => {
             ActionAvailability::Disabled("action.reason_nothing_to_undo")
@@ -1056,14 +1055,16 @@ pub fn execute_action_with_source(
     let availability = action_availability(engine, id);
     if !matches!(availability, ActionAvailability::Enabled) {
         let toast = evaluate_disabled_toast(availability, source);
-        return ActionOutcome::new(ActionEffect::Ignored, toast);
+        return ActionOutcome::new(ActionEffect::Ignored, toast, false);
     }
+    let prev_prefs = engine.prefs.clone();
     let effect = apply_action(engine, id, viewport);
+    let prefs_changed = engine.prefs != prev_prefs;
     if effect != ActionEffect::Ignored && id != ActionId::OpenCommandPalette {
         engine.record_action_mru(id);
     }
     let toast = evaluate_success_toast(engine, id, effect, source);
-    ActionOutcome::new(effect, toast)
+    ActionOutcome::new(effect, toast, prefs_changed)
 }
 
 /// Execute an action through the unified engine choke point and record MRU recency.
@@ -1396,6 +1397,9 @@ pub fn search_actions(engine: &CanvasEngine, query: &str, is_apple: bool) -> Vec
     let mut scored: Vec<(i32, usize, ActionDescriptor)> = Vec::with_capacity(ALL_ACTIONS.len());
 
     for (order, meta) in ALL_ACTIONS.iter().enumerate() {
+        if engine.action_context.read_only && !meta.id.is_allowed_in_read_only() {
+            continue;
+        }
         let avail = action_availability(engine, meta.id);
         let (enabled, disabled_reason) = match avail {
             ActionAvailability::Hidden => continue,
@@ -1510,16 +1514,4 @@ pub(crate) fn context_action_for(
         shortcut: chord.map(|c| format_chord(c, is_apple)),
         destructive,
     })
-}
-
-/// Format canonical chord strings (`Mod+Shift+Z`) for macOS/iPadOS (`⌘⇧Z`) or Linux/Win (`Ctrl+Shift+Z`).
-#[must_use]
-pub fn format_chord(chord: &str, is_apple: bool) -> String {
-    if !is_apple {
-        return chord.replace("Mod+", "Ctrl+");
-    }
-    chord
-        .replace("Mod+", "⌘")
-        .replace("Shift+", "⇧")
-        .replace("Alt+", "⌥")
 }

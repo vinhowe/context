@@ -91,6 +91,10 @@ declare module "$canvas-wasm" {
     runActionWithSourceJson(actionId: string, source: string, viewportW: number, viewportH: number): string;
     handleKeyDown(key: string, code: string, mods: number, nowMs: number): string;
     handleKeyUp(code: string, nowMs: number): string;
+    setReadOnly(readOnly: boolean): void;
+    isReadOnly(): boolean;
+    hitTestSelectionHandle(screenX: number, screenY: number): string | undefined;
+    resolveDoubleClickAtJson(screenX: number, screenY: number): string;
     setKeybindOverride(actionId: string, chord: string): void;
     setClientIdentity(clientId: string, displayName: string, clientKind: string): void;
     syncConnected(): void;

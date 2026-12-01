@@ -19,6 +19,7 @@ import type { CanvasViewportInspection } from "#lib/wasm/inspect-types";
 import {
   type ActionDescriptor,
   type ContextAction,
+  type DoubleClickOutcome,
   type EditSessionView,
   EMPTY_SELECTION_OVERLAY,
   type MathLayout,
@@ -42,6 +43,7 @@ export type {
   ClientKind,
   ConnectorCap,
   ConnectorStyleView,
+  DoubleClickOutcome,
   EditSessionView,
   EraserMode,
   InkStyleView,
@@ -84,6 +86,7 @@ export interface CanvasBridge {
   prepareContextMenuAt(screenX: number, screenY: number, isApple: boolean): ContextAction[];
   readActiveEditSession(): EditSessionView | null;
   beginEditingAt(screenX: number, screenY: number): EditSessionView | null;
+  resolveDoubleClickAt(screenX: number, screenY: number): DoubleClickOutcome;
   layoutMath(latex: string, displayMode: boolean): MathLayout | null;
   drainSyncOutbox(): string[];
   receiveSyncMsg(rawJson: string): boolean;
@@ -184,6 +187,8 @@ export async function createCanvasBridge(boardId: string, opts?: BridgeOptions):
     readActiveEditSession: () => parseJson<EditSessionView | null>(canvas.activeEditSessionJson(), null),
     beginEditingAt: (screenX, screenY) =>
       parseJson<EditSessionView | null>(canvas.beginEditingAt(screenX, screenY), null),
+    resolveDoubleClickAt: (screenX, screenY) =>
+      parseJson<DoubleClickOutcome>(canvas.resolveDoubleClickAtJson(screenX, screenY), { kind: "none" }),
     layoutMath: (latex, displayMode) => parseJson<MathLayout | null>(canvas.layoutMathJson(latex, displayMode), null),
     drainSyncOutbox: () => {
       const msgs = parseJson<unknown[]>(canvas.drainSyncOutboxJson(), []);

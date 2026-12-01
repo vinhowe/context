@@ -34,6 +34,7 @@ export interface WidgetRasterCaptureRequest {
 interface WidgetBridgeDeps {
   readVisibleWidgets: () => VisibleWidget[];
   readActiveWidgetSession: () => VisibleWidget | null;
+  beginWidgetInteraction?: (nodeId: string) => VisibleWidget | null;
   beginWidgetInteractionAt: (screenX: number, screenY: number) => VisibleWidget | null;
   endWidgetInteraction: () => void;
   updateWidgetState: (nodeId: string, stateJson: string, summary?: string | null) => boolean;
@@ -50,6 +51,7 @@ interface WidgetBridgeDeps {
 
 interface WidgetController {
   refresh(): void;
+  activateNode(nodeId: string): boolean;
   activateAt(screenX: number, screenY: number): boolean;
   deactivate(capturedSnapshot?: string | null): void;
   handleSandboxMessage(nodeId: string, raw: unknown): boolean;
@@ -226,6 +228,7 @@ export interface WidgetLayerActions {
 interface WidgetBridgeLike {
   readVisibleWidgets(viewportW: number, viewportH: number): VisibleWidget[];
   readActiveWidgetSession(): VisibleWidget | null;
+  beginWidgetInteraction(nodeId: string): VisibleWidget | null;
   beginWidgetInteractionAt(screenX: number, screenY: number): VisibleWidget | null;
   endWidgetInteraction(): void;
   updateWidgetState(nodeId: string, stateJson: string, summary?: string | null): boolean;
@@ -247,6 +250,7 @@ export function bindWidgetController(opts: {
       return b && vp ? b.readVisibleWidgets(vp.width, vp.height) : [];
     },
     readActiveWidgetSession: () => opts.getBridge()?.readActiveWidgetSession() ?? null,
+    beginWidgetInteraction: (id) => opts.getBridge()?.beginWidgetInteraction(id) ?? null,
     beginWidgetInteractionAt: (sx, sy) => opts.getBridge()?.beginWidgetInteractionAt(sx, sy) ?? null,
     endWidgetInteraction: () => opts.getBridge()?.endWidgetInteraction(),
     updateWidgetState: (id, json, summary) => opts.getBridge()?.updateWidgetState(id, json, summary) ?? false,
@@ -256,6 +260,19 @@ export function bindWidgetController(opts: {
       opts.onViewChange({ widgets, active, nonce, htmlSources }),
     onCommitUi: opts.onCommitUi,
   });
+}
+
+function finishActivateWidget(deps: WidgetBridgeDeps, state: ControllerState, session: VisibleWidget | null): boolean {
+  if (session === null) return false;
+  state.erroredThisTurn.delete(session.node_id);
+  if (state.lastActive === null || state.lastActive.node_id === session.node_id) {
+    state.sessionSnapshotSet = false;
+    state.lastActive = session;
+    state.sandboxNonce += 1;
+  }
+  refreshWidgets(deps, state);
+  deps.onCommitUi();
+  return true;
 }
 
 /** Coordinate single-sandbox widget activation, postMessage state sync, snapshots, and fault isolation. */
@@ -272,19 +289,9 @@ export function createWidgetController(deps: WidgetBridgeDeps): WidgetController
 
   return {
     refresh: () => refreshWidgets(deps, state),
-    activateAt(screenX, screenY) {
-      const session = deps.beginWidgetInteractionAt(screenX, screenY);
-      if (session === null) return false;
-      state.erroredThisTurn.delete(session.node_id);
-      if (state.lastActive === null || state.lastActive.node_id === session.node_id) {
-        state.sessionSnapshotSet = false;
-        state.lastActive = session;
-        state.sandboxNonce += 1;
-      }
-      refreshWidgets(deps, state);
-      deps.onCommitUi();
-      return true;
-    },
+    activateNode: (nodeId) => finishActivateWidget(deps, state, deps.beginWidgetInteraction?.(nodeId) ?? null),
+    activateAt: (screenX, screenY) =>
+      finishActivateWidget(deps, state, deps.beginWidgetInteractionAt(screenX, screenY)),
     deactivate(capturedSnapshot) {
       const active = state.lastActive ?? deps.readActiveWidgetSession();
       if (active !== null) commitSnapshotIfNeeded(deps, state, active, capturedSnapshot);

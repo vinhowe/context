@@ -79,7 +79,7 @@
     meta = { ...meta, deletedNotice: null };
     void sessionManager?.switchBoard(boardId);
   };
-  const searchPaletteActions = (q: string) => filterPaletteActions(bridge, q, isApple, bootSession.readOnly);
+  const searchPaletteActions = (q: string) => filterPaletteActions(bridge, q, isApple);
 
   const { widgetCtrl, widgetActions, widgetTap, updateWidgetState } = createCanvasWidgetBindings({
     getBridge: () => bridge,
@@ -142,7 +142,6 @@
     getCanvasEl: () => canvasEl,
     isReadOnly: () => bootSession.readOnly,
     isApple: () => isApple,
-    getToolMode: () => toolMode,
     getToolPrefs: () => toolPrefs,
     getView: () => view,
     setView: (next) => (view = next),
@@ -151,7 +150,7 @@
     togglePalette: () => togglePalette(),
     onEditSection: (id) => setInlineEdit("section", id),
     onEditConnector: (id) => setInlineEdit("connector", id),
-    onActivateWidget: (sx, sy) => widgetCtrl.activateAt(sx, sy),
+    onActivateWidget: (nodeId) => widgetCtrl.activateNode(nodeId),
     refreshProjection: refreshOverlayProjection,
     syncUiSlice,
     markDirty,
@@ -166,7 +165,6 @@
 
   const keyHandlers = createKeyHandlers({
     getBridge: () => bridge,
-    isReadOnly: () => bootSession.readOnly,
     togglePalette: () => togglePalette(),
     onEditConnectorLabel: uiHandlers.onEditConnectorLabel,
     setSpacePanning: (active) => (spacePanning = active),

@@ -10,6 +10,7 @@ export interface SessionRenderer {
 export interface SessionBridge {
   readonly canvas: {
     applyToolPrefsJson(raw: string): void;
+    setReadOnly(readOnly: boolean): void;
     setToolMode(mode: string): void;
   };
   dispose(): void;

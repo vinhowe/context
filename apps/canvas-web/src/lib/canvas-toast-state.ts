@@ -12,6 +12,7 @@ export interface ActionToast {
 export interface ActionOutcome {
   effect: string;
   handled: boolean;
+  prefs_changed: boolean;
   toast: ActionToast | null;
 }
 

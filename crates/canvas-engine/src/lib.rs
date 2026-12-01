@@ -2,6 +2,7 @@
 //! zero-copy GPU draw buffer preparation, Flight Recorder, authoritative sync client,
 //! and Semantic Tree projection.
 
+mod action_policy;
 mod action_toast;
 #[cfg(test)]
 mod action_toast_tests;
@@ -9,6 +10,7 @@ mod actions;
 mod align;
 mod clipboard;
 mod connector;
+mod double_click;
 mod editing;
 mod engine_reconcile;
 #[cfg(test)]
@@ -56,8 +58,10 @@ use presence::PeerTracker;
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
+pub use action_policy::ActionContext;
 pub use action_toast::{ActionOutcome, ActionToast, InvocationSource, ToastTone};
 pub use actions::{ActionCheckKind, ActionCheckState, ActionDescriptor, ActionEffect, ActionId};
+pub use double_click::DoubleClickOutcome;
 pub use editing::{EditSessionView, RenderedCard, VisibleConnector, VisibleSection};
 pub use fonts::FontRegistry;
 pub use frame::{
@@ -97,7 +101,8 @@ pub use slug::{
     extract_ratex_path_curves,
 };
 pub use state::{
-    ActiveErase, InputModality, ResizeHandle, SnapGuide, ToolMode, ToolState, WetInkStroke,
+    ActiveErase, InputModality, ResizeHandle, RotateCorner, SelectionHandleHit, SnapGuide,
+    ToolMode, ToolState, WetInkStroke,
 };
 pub use widget::{InkOcrResult, PendingOcrStroke, VisibleWidget, WidgetCreateSpec};
 
@@ -138,6 +143,7 @@ pub struct CanvasEngine {
     pub(crate) hover_screen: Option<Vec2>,
     pub(crate) hover_mods: u8,
     pub(crate) input_modality: InputModality,
+    pub action_context: ActionContext,
     pub prefs: ToolPreferences,
     pub undo: UndoStack,
     pub(crate) space_pan_active: bool,
@@ -195,6 +201,7 @@ impl CanvasEngine {
             hover_screen: None,
             hover_mods: 0,
             input_modality: InputModality::default(),
+            action_context: ActionContext::default(),
             prefs: ToolPreferences::default(),
             undo: UndoStack::default(),
             space_pan_active: false,
@@ -789,31 +796,6 @@ impl CanvasEngine {
     #[must_use]
     pub fn visible_connectors(&self, viewport: Vec2) -> Vec<VisibleConnector> {
         editing::visible_connectors(self, viewport)
-    }
-
-    /// Hit-test a connector (polyline or label pill) at `screen_pos`.
-    #[must_use]
-    pub fn hit_test_connector_at(&self, screen_pos: Vec2) -> Option<NodeId> {
-        if !screen_pos.is_finite() {
-            return None;
-        }
-        let world = self.camera.screen_to_world(screen_pos);
-        if !is_bounded_world(world) {
-            return None;
-        }
-        let hit = geometry::hit_test_deep_node_with_layout(
-            &self.sync.view_doc,
-            &self.sync.text,
-            world,
-            self.camera.zoom,
-            Some(self.layout_hook()),
-        )?;
-        self.sync
-            .view_doc
-            .nodes
-            .get(&hit)
-            .is_some_and(|n| matches!(n.kind, NodeKind::Connector { .. }))
-            .then_some(hit)
     }
 
     /// Prepare selection at `screen` and return canonical context-menu actions from `ActionRegistry`.
