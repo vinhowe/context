@@ -1,5 +1,5 @@
 import type { NativeImage, WebContents } from "electron";
-import type { CanvasLiveFrameInput } from "../shared/ipc.js";
+import type { CanvasLiveFrameInput } from "$shared/ipc";
 
 /** Forward a validated mouse, wheel, or keyboard event to an offscreen Electron `WebContents`. */
 export function dispatchLiveFrameInput(wc: WebContents, event: CanvasLiveFrameInput): void {
@@ -24,7 +24,9 @@ export function dispatchLiveFrameInput(wc: WebContents, event: CanvasLiveFrameIn
     });
     return;
   }
-  wc.sendInputEvent({ type: event.type, keyCode: event.keyCode });
+  if ("keyCode" in event) {
+    wc.sendInputEvent({ type: event.type, keyCode: event.keyCode });
+  }
 }
 
 const MAX_SNAPSHOT_BYTES = 512 * 1024;
