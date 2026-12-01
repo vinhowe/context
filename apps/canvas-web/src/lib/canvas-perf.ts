@@ -17,8 +17,19 @@ export interface CanvasPerfSummary {
   maxCpuMs: number;
 }
 
+export interface CanvasPerfSnapshot {
+  fps: number;
+  isIdle: boolean;
+  lastFrameMs: number;
+  maxFrameMs: number;
+  lastCpuMs: number;
+  stutterCount: number;
+  samples: number[];
+}
+
 export interface CanvasPerfHandle {
   summary: () => CanvasPerfSummary;
+  snapshot: (nowMs?: number) => CanvasPerfSnapshot;
   reset: () => void;
 }
 
@@ -30,6 +41,9 @@ declare global {
 
 const RING_CAPACITY = 120;
 const ACTIVE_GAP_MAX_MS = 250;
+const GRAPH_SAMPLES = 64;
+const IDLE_THRESHOLD_MS = 350;
+const STUTTER_THRESHOLD_MS = 16.7;
 
 function percentile(sorted: readonly number[], p: number): number {
   if (sorted.length === 0) return 0;
@@ -46,6 +60,24 @@ function statsOf(values: readonly number[]): { avg: number; max: number } {
     if (v > max) max = v;
   }
   return { avg: Number((sum / values.length).toFixed(2)), max: Number(max.toFixed(2)) };
+}
+
+function summarizeGapWindow(samples: readonly number[]): { maxFrameMs: number; stutterCount: number } {
+  let maxFrameMs = 0;
+  let stutterCount = 0;
+  for (const g of samples) {
+    if (g > maxFrameMs) maxFrameMs = g;
+    if (g > STUTTER_THRESHOLD_MS) stutterCount++;
+  }
+  return { maxFrameMs: Number(maxFrameMs.toFixed(1)), stutterCount };
+}
+
+function recentFpsFromSamples(samples: readonly number[]): number {
+  const win = Math.min(samples.length, 16);
+  if (win === 0) return 0;
+  let sum = 0;
+  for (let j = samples.length - win; j < samples.length; j++) sum += samples[j] ?? 0;
+  return Math.min(240, Math.round(1000 / Math.max(sum / win, 1)));
 }
 
 /** Zero-allocation ring-buffer frame-phase profiler exposed as `window.__canvasPerf`. */
@@ -103,6 +135,26 @@ export class CanvasFrameProfiler {
       maxGpuRenderMs: gpu.max,
       avgCpuMs: cpu.avg,
       maxCpuMs: cpu.max,
+    };
+  }
+
+  snapshot(nowMs = performance.now()): CanvasPerfSnapshot {
+    const k = Math.min(this.count, GRAPH_SAMPLES);
+    const samples = new Array<number>(k);
+    const start = (this.cursor - k + RING_CAPACITY) % RING_CAPACITY;
+    for (let j = 0; j < k; j++) samples[j] = this.frameGaps[(start + j) % RING_CAPACITY] ?? 0;
+    const { maxFrameMs, stutterCount } = summarizeGapWindow(samples);
+    const isIdle = k === 0 || (this.lastFrameTs > 0 && nowMs - this.lastFrameTs > IDLE_THRESHOLD_MS);
+    const lastIdx = (this.cursor - 1 + RING_CAPACITY) % RING_CAPACITY;
+    const lastCpu = k > 0 ? this.cpuTotals[lastIdx] : 0;
+    return {
+      fps: isIdle ? 0 : recentFpsFromSamples(samples),
+      isIdle,
+      lastFrameMs: Number((samples[k - 1] ?? 0).toFixed(1)),
+      maxFrameMs,
+      lastCpuMs: Number((lastCpu ?? 0).toFixed(1)),
+      stutterCount,
+      samples,
     };
   }
 }
@@ -267,7 +319,11 @@ export function mountCanvasDiagnostics(
     if (!bridge) throw new Error("Canvas bridge not ready");
     return bridge.inspectViewport(window.devicePixelRatio || 1);
   };
-  const perfHandle = { summary: () => profiler.summary(), reset: () => profiler.reset() };
+  const perfHandle: CanvasPerfHandle = {
+    summary: () => profiler.summary(),
+    snapshot: (nowMs) => profiler.snapshot(nowMs),
+    reset: () => profiler.reset(),
+  };
   window.__canvasInspect = inspect;
   window.__canvasPerf = perfHandle;
   return () => {

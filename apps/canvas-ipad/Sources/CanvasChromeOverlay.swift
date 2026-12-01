@@ -20,7 +20,7 @@ struct CanvasChromeOverlay: View {
   @State private var topLeadingWidth: CGFloat = 210
   @State private var topTrailingWidth: CGFloat = 170
   #if DEBUG
-    @State private var bottomLeadingWidth: CGFloat = 120
+    @State private var bottomLeadingWidth: CGFloat = 220
   #else
     @State private var bottomLeadingWidth: CGFloat = 0
   #endif
@@ -296,15 +296,14 @@ struct CanvasChromeOverlay: View {
     .frame(maxWidth: viewportSize.width)
   }
 
-  #if DEBUG
-    private var measuredDebugPerfPill: some View {
-      debugPerfPill
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-          guard width > 10, abs(bottomLeadingWidth - width) > 0.5 else { return }
-          bottomLeadingWidth = width
-        }
-    }
-  #endif
+  private var measuredPerfPill: some View {
+    PerfHudPillView(bridge: bridge)
+      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+        let nextWidth = width > 1 ? width : 0
+        guard abs(bottomLeadingWidth - nextWidth) > 0.5 else { return }
+        bottomLeadingWidth = nextWidth
+      }
+  }
 
   private var bottomTrailingUtilities: some View {
     HStack(spacing: 8) {
@@ -323,14 +322,12 @@ struct CanvasChromeOverlay: View {
   private var bottomUtilityRow: some View {
     if bottomFitsInline {
       ZStack {
-        #if DEBUG
-          if viewportSize.width >= 420 {
-            HStack {
-              measuredDebugPerfPill
-              Spacer()
-            }
+        if viewportSize.width >= 420 {
+          HStack {
+            measuredPerfPill
+            Spacer()
           }
-        #endif
+        }
 
         Color.clear
           .frame(height: 44)
@@ -345,11 +342,9 @@ struct CanvasChromeOverlay: View {
     } else {
       VStack(spacing: 8) {
         HStack(spacing: 8) {
-          #if DEBUG
-            if viewportSize.width >= 420 {
-              measuredDebugPerfPill
-            }
-          #endif
+          if viewportSize.width >= 420 {
+            measuredPerfPill
+          }
           Spacer(minLength: 8)
           bottomTrailingUtilities
         }
@@ -585,25 +580,4 @@ struct CanvasChromeOverlay: View {
       }
     )
   }
-
-  #if DEBUG
-    private var debugPerfPill: some View {
-      FloatingBar {
-        HStack(spacing: 8) {
-          if bridge.isIdle {
-            Text("idle")
-              .foregroundStyle(.secondary)
-          } else {
-            Text("\(bridge.fps) fps")
-            Text(String(format: "%.2f ms", bridge.rustPrepMs))
-              .foregroundStyle(.secondary)
-          }
-        }
-        .font(.footnote.weight(.medium).monospacedDigit())
-        .padding(.horizontal, 10)
-        .frame(height: 36)
-      }
-      .accessibilityIdentifier("debug-perf-pill")
-    }
-  #endif
 }

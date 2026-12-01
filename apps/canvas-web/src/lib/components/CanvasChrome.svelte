@@ -12,6 +12,7 @@
   import CanvasToolbar from "#lib/components/CanvasToolbar.svelte";
   import CommandPalette from "#lib/components/CommandPalette.svelte";
   import PdfRangeDialog from "#lib/components/PdfRangeDialog.svelte";
+  import PerfHud from "#lib/components/PerfHud.svelte";
   import SelectionBar from "#lib/components/SelectionBar.svelte";
   import ShareDialog from "#lib/components/ShareDialog.svelte";
   import ToolConfigBar from "#lib/components/ToolConfigBar.svelte";
@@ -80,9 +81,7 @@
 
   $effect(() => subscribeMediaImportUi((next) => (mediaUi = next)));
   $effect(() => {
-    if (p.bootSession.readOnly && mediaUi.pdfPrompt !== null) {
-      cancelPdfRange();
-    }
+    if (p.bootSession.readOnly && mediaUi.pdfPrompt !== null) cancelPdfRange();
   });
 
   const showToolConfig = $derived(
@@ -206,6 +205,7 @@
   {/if}
 </div>
 
+<PerfHud />
 <CanvasToast bottomOffsetPx={bottomChromeHeight} />
 {#if !p.bootSession.readOnly && !p.bootSession.isGuest}
   <AgentTurnBanner bottomOffsetPx={bottomChromeHeight} />

@@ -4,6 +4,13 @@ import { CanvasFrameProfiler, createCameraProjectionScheduler } from "./canvas-p
 import type { CanvasOverlaySnapshot } from "./canvas-projection.ts";
 import { computeMipLevelCount, GpuMipmapGenerator } from "./gpu/mipmap.ts";
 import type { GpuDeviceLike } from "./gpu/webgpu-types.ts";
+import {
+  frameBarColor,
+  isPerfHudDevEnvironment,
+  PERF_HUD_STORAGE_KEY,
+  readPerfHudEnabled,
+  writePerfHudEnabled,
+} from "./perf-hud.ts";
 import { EMPTY_SELECTION_OVERLAY } from "./wasm/types.ts";
 
 const EMPTY_VIEW: CanvasOverlaySnapshot = {
@@ -148,5 +155,58 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     assert.equal(submits, 1);
     assert.deepEqual(views[0], { baseMipLevel: 0, mipLevelCount: 1 });
     assert.deepEqual(views[1], { baseMipLevel: 1, mipLevelCount: 1 });
+  });
+
+  void it("produces chronological 64-frame spike snapshots across ring wrap-around and detects idle", () => {
+    const prof = new CanvasFrameProfiler();
+    let t = 5000;
+    // Push 130 frames (> RING_CAPACITY=120) with two stutter spikes near the tail
+    for (let i = 0; i < 130; i++) {
+      const gap = i === 125 ? 28 : i === 128 ? 19.5 : 8.3;
+      t += gap;
+      prof.record({ nowMs: t, wasmPrepMs: 1.0, gpuRenderMs: 1.5, cpuMs: 2.5 });
+    }
+    const activeSnap = prof.snapshot(t + 10);
+    assert.equal(activeSnap.isIdle, false);
+    assert.equal(activeSnap.samples.length, 64);
+    assert.equal(activeSnap.stutterCount, 2);
+    assert.equal(activeSnap.maxFrameMs, 28);
+    assert.equal(activeSnap.samples[59], 28);
+    assert.equal(activeSnap.samples[62], 19.5);
+    assert.ok(activeSnap.fps >= 70 && activeSnap.fps <= 130);
+
+    // Idle after 350ms gap preserves spike history while zeroing FPS
+    const idleSnap = prof.snapshot(t + 500);
+    assert.equal(idleSnap.isIdle, true);
+    assert.equal(idleSnap.fps, 0);
+    assert.equal(idleSnap.stutterCount, 2);
+    assert.equal(idleSnap.samples.length, 64);
+  });
+
+  void it("resolves dev defaults, localStorage overrides, and spike bar colors", () => {
+    assert.equal(isPerfHudDevEnvironment({ dev: true, hostname: "canvas.example.test" }), true);
+    assert.equal(isPerfHudDevEnvironment({ dev: false, hostname: "canvas-dev.example.test" }), true);
+    assert.equal(isPerfHudDevEnvironment({ dev: false, hostname: "localhost" }), true);
+    assert.equal(isPerfHudDevEnvironment({ dev: false, hostname: "", apiBaseUrl: "https://canvas-dev.example.test" }), true);
+    assert.equal(
+      isPerfHudDevEnvironment({ dev: false, hostname: "canvas.example.test", apiBaseUrl: "https://canvas.example.test" }),
+      false,
+    );
+
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    };
+    assert.equal(readPerfHudEnabled(storage, true), true);
+    assert.equal(readPerfHudEnabled(storage, false), false);
+    writePerfHudEnabled(storage, false);
+    assert.equal(store.get(PERF_HUD_STORAGE_KEY), "0");
+    assert.equal(readPerfHudEnabled(storage, true), false);
+    writePerfHudEnabled(storage, true);
+    assert.equal(readPerfHudEnabled(storage, false), true);
+
+    assert.notEqual(frameBarColor(8), frameBarColor(12));
+    assert.notEqual(frameBarColor(12), frameBarColor(22));
   });
 });

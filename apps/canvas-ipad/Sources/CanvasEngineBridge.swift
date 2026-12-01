@@ -100,6 +100,18 @@ final class CanvasEngineBridge {
   var fps: Int = 120
   var rustPrepMs: Double = 0.0
   var isIdle: Bool = false
+  var frameGapsMs: [Float] = []
+  var peakFrameMs: Double = 0.0
+  var stutterCount: Int = 0
+  @ObservationIgnored var isPerfHudActive: Bool = false
+  @ObservationIgnored var perfResetToken: Int = 0
+
+  func resetPerfMetrics() {
+    perfResetToken &+= 1
+    frameGapsMs = []
+    peakFrameMs = 0.0
+    stutterCount = 0
+  }
 
   /// Derive whether the primary input modality is touch (coarse) from platform capabilities,
   /// so Mac Catalyst and "Designed for iPad" builds on macOS get desktop outer-corner rotation
