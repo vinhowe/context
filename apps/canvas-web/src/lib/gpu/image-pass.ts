@@ -100,6 +100,9 @@ export class ImagePass {
   retainLiveFrames(activeIds: ReadonlySet<string>): void {
     this.gpu.liveFrames.retainOnly(activeIds);
   }
+  liveFrameStats(): { activeCount: number; videoUploads: number; bitmapUploads: number; failedUploads: number } {
+    return this.gpu.liveFrames.stats();
+  }
 
   setMediaContext(ctx: MediaRenderContext): void {
     const scopeChanged = ctx.boardId !== this.mediaCtx.boardId || ctx.isGuest !== this.mediaCtx.isGuest;

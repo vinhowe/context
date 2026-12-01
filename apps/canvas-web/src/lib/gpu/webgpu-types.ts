@@ -23,6 +23,8 @@ export interface GpuDeviceLike {
   readonly limits?: {
     readonly maxTextureDimension2D?: number;
   };
+  readonly lost?: Promise<{ reason?: string; message?: string }>;
+  addEventListener?: (type: string, listener: (ev: { error?: { message?: string } }) => void) => void;
   queue: {
     writeBuffer: (buffer: GpuBufferLike, offset: number, data: ArrayBufferView | ArrayBuffer) => void;
     writeTexture: (

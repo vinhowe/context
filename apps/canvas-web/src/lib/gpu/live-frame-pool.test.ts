@@ -15,11 +15,13 @@ import {
 import type { VisibleWidget, WidgetRuntimeCommit } from "../wasm/widget-types.ts";
 import { IMAGE_STATE_TEXTURE } from "./image-shader.ts";
 import { LiveFrameTexturePool } from "./live-frame-pool.ts";
-import type { GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
+import { beginColorPass } from "./webgpu-helpers.ts";
+import type { GpuCommandEncoderLike, GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
 function makeFakeDevice() {
   const textures: Array<GpuTextureLike & { format: string; destroyed: boolean }> = [];
   const writes: Array<{ texture: GpuTextureLike; bytesPerRow: number; size: [number, number] }> = [];
+  const copies: Array<{ source: unknown; texture: GpuTextureLike; size: [number, number] }> = [];
   const device: GpuDeviceLike = {
     limits: { maxTextureDimension2D: 4096 },
     queue: {
@@ -27,7 +29,9 @@ function makeFakeDevice() {
       writeTexture: (dest, _data, layout, size) => {
         writes.push({ texture: dest.texture, bytesPerRow: layout.bytesPerRow, size });
       },
-      copyExternalImageToTexture: () => undefined,
+      copyExternalImageToTexture: (src, dest, size) => {
+        copies.push({ source: src.source, texture: dest.texture, size });
+      },
       submit: () => undefined,
     },
     createShaderModule: () => ({}),
@@ -61,7 +65,7 @@ function makeFakeDevice() {
     destroy: () => undefined,
   };
   const pipeline: GpuPipelineLike = { getBindGroupLayout: () => ({}) };
-  return { device, pipeline, textures, writes };
+  return { device, pipeline, textures, writes, copies };
 }
 
 void describe("Live App Frame URL validation & state parsing", () => {
@@ -220,5 +224,54 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
     } finally {
       resetCanvasHostConfig();
     }
+  });
+
+  void it("uploads VideoFrames via copyExternalImageToTexture, closes them, and tracks telemetry stats", () => {
+    const { device, pipeline, textures, copies } = makeFakeDevice();
+    const pool = new LiveFrameTexturePool({ device, pipeline, sampler: {}, maxDim: 4096 });
+    let closed = 0;
+    const fakeFrame = {
+      displayWidth: 320,
+      displayHeight: 200,
+      codedWidth: 320,
+      codedHeight: 200,
+      close() {
+        closed += 1;
+      },
+    } as unknown as VideoFrame;
+
+    assert.equal(pool.uploadVideoFrame("vf1", fakeFrame, 2), true);
+    assert.equal(closed, 1);
+    assert.equal(copies.length, 1);
+    assert.equal(textures[0]?.format, "rgba8unorm");
+    assert.deepEqual(pool.stats(), { activeCount: 1, videoUploads: 1, bitmapUploads: 0, failedUploads: 0 });
+
+    // Stale VideoFrame is closed and dropped without copying.
+    assert.equal(pool.uploadVideoFrame("vf1", fakeFrame, 1), false);
+    assert.equal(closed, 2);
+    assert.equal(copies.length, 1);
+    pool.dispose();
+  });
+
+  void it("beginColorPass clears transparent overlay passes with alpha=0 and main passes with alpha=1", () => {
+    const descs: Array<Record<string, unknown>> = [];
+    const encoder: GpuCommandEncoderLike = {
+      beginRenderPass: (desc) => {
+        descs.push(desc as Record<string, unknown>);
+        return {
+          setPipeline: () => undefined,
+          setBindGroup: () => undefined,
+          draw: () => undefined,
+          end: () => undefined,
+        };
+      },
+      finish: () => ({}),
+    };
+    beginColorPass(encoder, {}, "clear");
+    beginColorPass(encoder, {}, "clear", true);
+    const mainAtt = (descs[0]?.colorAttachments as Array<{ clearValue?: { a: number } }>)[0];
+    const overlayAtt = (descs[1]?.colorAttachments as Array<{ clearValue?: { a: number } }>)[0];
+    assert.equal(mainAtt?.clearValue?.a, 1);
+    assert.deepEqual(overlayAtt?.clearValue, { r: 0, g: 0, b: 0, a: 0 });
   });
 });

@@ -44,12 +44,34 @@ export interface FrameView {
   reticle: HoverReticle | null;
 }
 
+export interface RendererDiagnostics {
+  readonly backend: "webgpu";
+  readonly surfaceFormat: string;
+  readonly isLinear: boolean;
+  readonly toneMappingMode: "extended" | "standard";
+  readonly supportsHtmlInCanvas: boolean;
+  readonly overlayConfigured: boolean;
+  readonly overlayActive: boolean;
+  readonly lastOverlaySplit: number;
+  readonly lastDrawOpCount: number;
+  readonly liveFrames: {
+    readonly activeCount: number;
+    readonly videoUploads: number;
+    readonly bitmapUploads: number;
+    readonly failedUploads: number;
+  };
+  readonly gpuErrorCount: number;
+  readonly lastGpuError: string | null;
+  readonly deviceLostReason: string | null;
+}
+
 export interface SurfaceRenderer {
   readonly backend: "webgpu";
   readonly supportsHtmlInCanvas?: boolean | undefined;
   readonly isLinearSurface?: boolean | undefined;
   readonly isHdrSurface?: boolean | undefined;
   render(frame: FrameView): void;
+  diagnostics?(): RendererDiagnostics;
   setOverlayCanvas?(canvas: HTMLCanvasElement | null): void;
   setMediaContext?(ctx: MediaRenderContext): void;
   setWidgetSources?(sources: ReadonlyMap<string, WidgetHtmlSource>): void;

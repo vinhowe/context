@@ -1,4 +1,5 @@
 import type { CanvasOverlaySnapshot } from "#lib/canvas-projection";
+import type { RendererDiagnostics, SurfaceRenderer } from "#lib/gpu/types";
 import type { ResolvedBootSession } from "#lib/guest";
 import type { ToolMode } from "#lib/input";
 import type { CanvasBridge, CanvasViewportInspection } from "#lib/wasm/bridge";
@@ -171,6 +172,13 @@ export interface CanvasDiagnosticsOptions {
   el?: HTMLCanvasElement | undefined;
   getBoot?: (() => ResolvedBootSession) | undefined;
   getToolMode?: (() => ToolMode) | undefined;
+  getRenderer?: (() => SurfaceRenderer | null) | undefined;
+}
+
+declare global {
+  interface Window {
+    __canvasGpu?: () => RendererDiagnostics | null;
+  }
 }
 
 function attachInputLatencyListeners(
@@ -219,8 +227,10 @@ export function mountCanvasDiagnostics(
     formatIssueContext: () => profiler.formatIssueContext(),
     reset: () => profiler.reset(),
   };
+  const gpuDiag = (): RendererDiagnostics | null => opts?.getRenderer?.()?.diagnostics?.() ?? null;
   window.__canvasInspect = inspect;
   window.__canvasPerf = perfHandle;
+  window.__canvasGpu = gpuDiag;
 
   if (opts?.el) attachInputLatencyListeners(opts.el, profiler, opts.getToolMode, ac.signal);
   const stopLoaf = observeLongAnimationFrames((endTs, dur, script) => profiler.noteLoaf(endTs, dur, script));
@@ -243,5 +253,6 @@ export function mountCanvasDiagnostics(
     flusher.dispose();
     if (window.__canvasInspect === inspect) delete window.__canvasInspect;
     if (window.__canvasPerf === perfHandle) delete window.__canvasPerf;
+    if (window.__canvasGpu === gpuDiag) delete window.__canvasGpu;
   };
 }

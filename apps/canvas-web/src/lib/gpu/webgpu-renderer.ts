@@ -12,6 +12,7 @@ import {
   DRAW_OP_RECT,
   type FrameView,
   type MediaRenderContext,
+  type RendererDiagnostics,
   type SurfaceRenderer,
 } from "./types";
 import {
@@ -19,21 +20,25 @@ import {
   createPipeline,
   decodeDrawOp,
   DynamicStorageBuffer,
+  type FrameUniformBuffers,
   InkCompositePass,
   USAGE_COPY_DST,
   USAGE_UNIFORM,
   writeFrameUniforms,
 } from "./webgpu-helpers";
 import {
+  attachGpuErrorTelemetry,
+  buildRendererDiagnostics,
   configureOverlaySurface,
+  type GpuErrorTracker,
   reconfigureSurfaceToneMapping,
   requestWebGpuSurface,
   resolveDisplayHdrHeadroom,
   type SurfaceColorConfig,
+  syncCanvasPixelSize,
   watchDisplayDynamicRange,
 } from "./webgpu-surface";
 import type {
-  GpuBufferLike,
   GpuCanvasContextLike,
   GpuCommandEncoderLike,
   GpuDeviceLike,
@@ -43,10 +48,7 @@ import type {
 
 class WebGpuSurfaceRenderer implements SurfaceRenderer {
   readonly backend = "webgpu" as const;
-  private uniformBuf: GpuBufferLike;
-  private reticleBuf: GpuBufferLike;
-  private uniformScratch = new Float32Array(8);
-  private reticleScratch = new Float32Array(8);
+  private uniforms: FrameUniformBuffers;
   private gridPipeline: GpuPipelineLike;
   private rectPipeline: GpuPipelineLike;
   private inkPipeline: GpuPipelineLike;
@@ -59,9 +61,12 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   private imagePass: ImagePass;
   private slugPass: SlugPass;
   private surfaceConfig: SurfaceColorConfig;
+  private gpuErrors: GpuErrorTracker;
   private overlayCanvas: HTMLCanvasElement | null = null;
   private overlayCtx: GpuCanvasContextLike | null = null;
   private overlayActive = false;
+  private lastOverlaySplit = 0;
+  private lastDrawOpCount = 0;
   private onSurfaceDirty: (() => void) | undefined;
   private stopWatchingDynamicRange: () => void;
 
@@ -72,9 +77,16 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     cfg: { surface: SurfaceColorConfig; options?: ImagePassOptions | undefined },
   ) {
     this.surfaceConfig = cfg.surface;
+    this.gpuErrors = attachGpuErrorTelemetry(device);
     const format = cfg.surface.format;
-    this.uniformBuf = device.createBuffer({ size: 32, usage: USAGE_UNIFORM | USAGE_COPY_DST });
-    this.reticleBuf = device.createBuffer({ size: 32, usage: USAGE_UNIFORM | USAGE_COPY_DST });
+    const uniformBuf = device.createBuffer({ size: 32, usage: USAGE_UNIFORM | USAGE_COPY_DST });
+    const reticleBuf = device.createBuffer({ size: 32, usage: USAGE_UNIFORM | USAGE_COPY_DST });
+    this.uniforms = {
+      uniformBuf,
+      reticleBuf,
+      uniformScratch: new Float32Array(8),
+      reticleScratch: new Float32Array(8),
+    };
     this.gridPipeline = createPipeline(device, GRID_WGSL, format, "none");
     this.rectPipeline = createPipeline(device, RECT_WGSL, format, "straight");
     this.inkPipeline = createPipeline(device, INK_WGSL, format, "straight");
@@ -82,24 +94,24 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
 
     this.gridBindGroup = device.createBindGroup({
       layout: this.gridPipeline.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: { buffer: this.uniformBuf } }],
+      entries: [{ binding: 0, resource: { buffer: uniformBuf } }],
     });
     this.reticleBindGroup = device.createBindGroup({
       layout: this.reticlePipeline.getBindGroupLayout(0),
       entries: [
-        { binding: 0, resource: { buffer: this.uniformBuf } },
-        { binding: 1, resource: { buffer: this.reticleBuf } },
+        { binding: 0, resource: { buffer: uniformBuf } },
+        { binding: 1, resource: { buffer: reticleBuf } },
       ],
     });
-    this.rectStore = new DynamicStorageBuffer(device, this.rectPipeline, this.uniformBuf);
-    this.inkStore = new DynamicStorageBuffer(device, this.inkPipeline, this.uniformBuf);
+    this.rectStore = new DynamicStorageBuffer(device, this.rectPipeline, uniformBuf);
+    this.inkStore = new DynamicStorageBuffer(device, this.inkPipeline, uniformBuf);
     this.compositePass = new InkCompositePass(device, format, COMPOSITE_WGSL);
-    this.imagePass = new ImagePass(device, format, this.uniformBuf, {
+    this.imagePass = new ImagePass(device, format, uniformBuf, {
       ...cfg.options,
       canvas,
       hdrHeadroom: resolveDisplayHdrHeadroom(cfg.surface.toneMappingMode === "extended"),
     });
-    this.slugPass = new SlugPass(device, format, this.uniformBuf);
+    this.slugPass = new SlugPass(device, format, uniformBuf);
     this.stopWatchingDynamicRange = watchDisplayDynamicRange((hdrActive) => {
       const next = reconfigureSurfaceToneMapping(this.ctx, this.device, this.surfaceConfig, hdrActive);
       if (next !== this.surfaceConfig) {
@@ -155,12 +167,11 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   render(frame: FrameView): void {
     const pixelW = Math.max(1, Math.round(frame.viewportW * frame.dpr));
     const pixelH = Math.max(1, Math.round(frame.viewportH * frame.dpr));
-    if (this.canvas.width !== pixelW || this.canvas.height !== pixelH) {
-      this.canvas.width = pixelW;
-      this.canvas.height = pixelH;
-    }
+    syncCanvasPixelSize(this.canvas, pixelW, pixelH);
 
-    this.uploadFrameUniforms(frame);
+    writeFrameUniforms(this.device, this.uniforms, frame, this.surfaceConfig.isLinear);
+    this.rectStore.upload(frame.rects);
+    this.inkStore.upload(frame.inkSegments);
     this.imagePass.prepare(frame);
     this.slugPass.prepare(frame);
     this.compositePass.prepare(frame, pixelW, pixelH);
@@ -172,6 +183,8 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
       ? Math.min(frame.drawOps.length, Math.max(0, rawSplit - (rawSplit % DRAW_OP_FLOATS)))
       : frame.drawOps.length;
     const hasOverlayOps = this.overlayCtx !== null && split < frame.drawOps.length;
+    this.lastOverlaySplit = split;
+    this.lastDrawOpCount = frame.drawOps.length;
 
     let pass = beginColorPass(encoder, mainView, "clear");
     pass.setPipeline(this.gridPipeline);
@@ -192,6 +205,17 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     this.device.queue.submit([encoder.finish()]);
   }
 
+  diagnostics(): RendererDiagnostics {
+    return buildRendererDiagnostics(this.surfaceConfig, this.gpuErrors, {
+      supportsHtmlInCanvas: this.imagePass.supportsHtmlInCanvas,
+      overlayConfigured: this.overlayCtx !== null,
+      overlayActive: this.overlayActive,
+      lastOverlaySplit: this.lastOverlaySplit,
+      lastDrawOpCount: this.lastDrawOpCount,
+      liveFrames: this.imagePass.liveFrameStats(),
+    });
+  }
+
   private encodeReticle(pass: GpuPassLike): void {
     pass.setPipeline(this.reticlePipeline);
     pass.setBindGroup(0, this.reticleBindGroup);
@@ -205,12 +229,9 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   ): void {
     if (!this.overlayCanvas || !this.overlayCtx) return;
     if (!cfg.hasOverlayOps && !this.overlayActive) return;
-    if (this.overlayCanvas.width !== cfg.pixelW || this.overlayCanvas.height !== cfg.pixelH) {
-      this.overlayCanvas.width = cfg.pixelW;
-      this.overlayCanvas.height = cfg.pixelH;
-    }
+    syncCanvasPixelSize(this.overlayCanvas, cfg.pixelW, cfg.pixelH);
     const overlayView = this.overlayCtx.getCurrentTexture().createView();
-    let pass = beginColorPass(encoder, overlayView, "clear");
+    let pass = beginColorPass(encoder, overlayView, "clear", true);
     if (cfg.hasOverlayOps) {
       pass = this.encodeDrawOps(encoder, {
         targetView: overlayView,
@@ -228,30 +249,14 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
 
   dispose(): void {
     this.stopWatchingDynamicRange();
-    this.uniformBuf.destroy();
-    this.reticleBuf.destroy();
+    this.uniforms.uniformBuf.destroy();
+    this.uniforms.reticleBuf.destroy();
     this.rectStore.destroy();
     this.inkStore.destroy();
     this.compositePass.dispose();
     this.imagePass.dispose();
     this.slugPass.dispose();
     this.device.destroy();
-  }
-
-  private uploadFrameUniforms(frame: FrameView): void {
-    writeFrameUniforms(
-      this.device,
-      {
-        uniformBuf: this.uniformBuf,
-        reticleBuf: this.reticleBuf,
-        uniformScratch: this.uniformScratch,
-        reticleScratch: this.reticleScratch,
-      },
-      frame,
-      this.surfaceConfig.isLinear,
-    );
-    this.rectStore.upload(frame.rects);
-    this.inkStore.upload(frame.inkSegments);
   }
 
   private encodeDrawOps(

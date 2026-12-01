@@ -142,3 +142,25 @@ export function createLiveFrameCoordinator(deps: LiveFrameCoordinatorDeps): Live
     },
   };
 }
+
+/** Mount a live-frame coordinator when the host exposes `onLiveFramesReady`, returning an unmount cleanup. */
+export function mountLiveFrameHost(host: {
+  getBridge: () => { updateWidgetRuntime: (commit: WidgetRuntimeCommit) => boolean } | null;
+  getRenderer: () => SurfaceRenderer | null;
+  onLiveFrameStatuses?: ((statuses: ReadonlyMap<string, LiveAppFrameStatus>) => void) | undefined;
+  onLiveFramesReady?: ((coord: LiveFrameCoordinator | null) => void) | undefined;
+  onCommitUi: () => void;
+}): () => void {
+  if (!host.onLiveFramesReady) return () => undefined;
+  const coord = createLiveFrameCoordinator({
+    getRenderer: host.getRenderer,
+    updateWidgetRuntime: (commit) => host.getBridge()?.updateWidgetRuntime(commit) ?? false,
+    onStatusChange: (next) => host.onLiveFrameStatuses?.(next),
+    onCommitUi: host.onCommitUi,
+  });
+  host.onLiveFramesReady(coord);
+  return () => {
+    coord.dispose();
+    host.onLiveFramesReady?.(null);
+  };
+}

@@ -27,6 +27,9 @@ export class LiveFrameTexturePool {
   private readonly entries = new Map<string, LiveFrameTextureEntry>();
   private onDirty: (() => void) | undefined;
   private disposed = false;
+  private videoUploads = 0;
+  private bitmapUploads = 0;
+  private failedUploads = 0;
 
   constructor(opts: { device: GpuDeviceLike; pipeline: GpuPipelineLike; sampler: unknown; maxDim: number }) {
     this.device = opts.device;
@@ -50,6 +53,7 @@ export class LiveFrameTexturePool {
     const bytes = bgra.byteLength === expectedBytes ? bgra : bgra.subarray(0, expectedBytes);
     this.device.queue.writeTexture({ texture: entry.texture }, bytes, { bytesPerRow: width * 4 }, [width, height]);
     entry.seq = seq;
+    this.bitmapUploads += 1;
     this.onDirty?.();
     return true;
   }
@@ -65,13 +69,24 @@ export class LiveFrameTexturePool {
       const entry = this.ensureTextureEntry(frameId, { width, height, format: "rgba8unorm" }, existing);
       this.device.queue.copyExternalImageToTexture({ source: videoFrame }, { texture: entry.texture }, [width, height]);
       entry.seq = seq;
+      this.videoUploads += 1;
       this.onDirty?.();
       return true;
     } catch {
+      this.failedUploads += 1;
       return false;
     } finally {
       videoFrame.close();
     }
+  }
+
+  stats(): { activeCount: number; videoUploads: number; bitmapUploads: number; failedUploads: number } {
+    return {
+      activeCount: this.entries.size,
+      videoUploads: this.videoUploads,
+      bitmapUploads: this.bitmapUploads,
+      failedUploads: this.failedUploads,
+    };
   }
 
   private isValidDims(width: number, height: number): boolean {

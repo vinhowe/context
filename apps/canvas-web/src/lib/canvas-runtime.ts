@@ -19,7 +19,7 @@ import type { SurfaceRenderer } from "#lib/gpu/types";
 import { DEFAULT_BOOT_SESSION, type ResolvedBootSession } from "#lib/guest";
 import { getCanvasHostConfig } from "#lib/host-config";
 import type { RawKeyEvent, ToolMode } from "#lib/input";
-import { createLiveFrameCoordinator, type LiveFrameCoordinator } from "#lib/live-frame-controller";
+import { type LiveFrameCoordinator, mountLiveFrameHost } from "#lib/live-frame-controller";
 import type { LiveAppFrameStatus } from "#lib/live-frames";
 import { BlobCache } from "#lib/media/blob-cache";
 import { attachMediaDropPaste } from "#lib/media/media-import";
@@ -186,21 +186,6 @@ function createRuntimeSession(
   };
 }
 
-function mountLiveFrames(host: CanvasRuntimeHost): () => void {
-  if (!host.onLiveFramesReady) return () => undefined;
-  const coord = createLiveFrameCoordinator({
-    getRenderer: host.getRenderer,
-    updateWidgetRuntime: (commit) => host.getBridge()?.updateWidgetRuntime(commit) ?? false,
-    onStatusChange: (next) => host.onLiveFrameStatuses?.(next),
-    onCommitUi: host.onCommitUi,
-  });
-  host.onLiveFramesReady(coord);
-  return () => {
-    coord.dispose();
-    host.onLiveFramesReady?.(null);
-  };
-}
-
 function attachRuntimeMedia(
   el: HTMLCanvasElement,
   host: CanvasRuntimeHost,
@@ -266,9 +251,14 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
   };
   const input = createRuntimeInput(el, host, { cam, markDirty, schedule: () => loop?.schedule() });
   const cleanups = [
-    mountLiveFrames(host),
+    mountLiveFrameHost(host),
     mountPaletteHost(host, () => currentBoot),
-    mountCanvasDiagnostics(host.getBridge, profiler, { el, getBoot: () => currentBoot, getToolMode: host.getToolMode }),
+    mountCanvasDiagnostics(host.getBridge, profiler, {
+      el,
+      getBoot: () => currentBoot,
+      getToolMode: host.getToolMode,
+      getRenderer: host.getRenderer,
+    }),
     watchPrimaryPointerModality(host.getBridge, host.onCommitUi),
     attachRuntimeMedia(el, host, media, { getBoot: () => currentBoot, markDirty }),
   ];

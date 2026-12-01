@@ -142,15 +142,17 @@ export function isLinearSurfaceFormat(format: string): boolean {
   return format === "rgba16float" || format === "rgba32float";
 }
 
+export interface FrameUniformBuffers {
+  uniformBuf: GpuBufferLike;
+  reticleBuf: GpuBufferLike;
+  uniformScratch: Float32Array;
+  reticleScratch: Float32Array;
+}
+
 /** Write camera and reticle uniforms to GPU uniform buffers without allocation. */
 export function writeFrameUniforms(
   device: GpuDeviceLike,
-  bufs: {
-    uniformBuf: GpuBufferLike;
-    reticleBuf: GpuBufferLike;
-    uniformScratch: Float32Array;
-    reticleScratch: Float32Array;
-  },
+  bufs: FrameUniformBuffers,
   frame: FrameView,
   isLinear = false,
 ): void {
@@ -176,9 +178,15 @@ export function writeFrameUniforms(
   }
 }
 
-export function beginColorPass(encoder: GpuCommandEncoderLike, view: unknown, loadOp: "clear" | "load"): GpuPassLike {
+export function beginColorPass(
+  encoder: GpuCommandEncoderLike,
+  view: unknown,
+  loadOp: "clear" | "load",
+  transparent = false,
+): GpuPassLike {
+  const clearValue = transparent ? { r: 0, g: 0, b: 0, a: 0 } : { r: 0.02, g: 0.02, b: 0.03, a: 1 };
   return encoder.beginRenderPass({
-    colorAttachments: [{ view, loadOp, storeOp: "store", clearValue: { r: 0.02, g: 0.02, b: 0.03, a: 1 } }],
+    colorAttachments: [{ view, loadOp, storeOp: "store", clearValue }],
   });
 }
 
