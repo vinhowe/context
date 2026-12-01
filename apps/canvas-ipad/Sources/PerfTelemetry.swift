@@ -142,6 +142,7 @@ final class MetalPerfTracker {
   private var refreshHz: Int = 120
   private var budgetMs: Double = 8.33
   private var hitchSeq: UInt64 = 0
+  private var lastBeaconHitchId: UInt64 = 0
   private var hitchLog: [PerfHitchSample] = []
   private var lastBeaconSentAt: CFTimeInterval = 0
   private var framesSinceLastBeacon: Int = 0
@@ -174,6 +175,7 @@ final class MetalPerfTracker {
     lastFrameTs = 0
     pendingInputTs = 0
     hitchLog.removeAll(keepingCapacity: true)
+    lastBeaconHitchId = 0
     framesSinceLastBeacon = 0
   }
 
@@ -270,18 +272,23 @@ final class MetalPerfTracker {
   }
 
   func flushBeaconIfReady(boardId: String, now: CFTimeInterval, force: Bool = false) {
-    guard framesSinceLastBeacon >= 4, count >= 4 else { return }
+    let windowFrames = min(count, framesSinceLastBeacon)
+    guard windowFrames >= 4 else { return }
     if !force && lastBeaconSentAt > 0 && (now - lastBeaconSentAt) < Self.beaconCooldownSec {
       return
     }
-    let chrono = chronologicalSlice(frameGaps, maxCount: count)
+    let chrono = chronologicalSlice(frameGaps, maxCount: windowFrames)
     let hitch = computeHitchMetrics(chrono, budgetMs: budgetMs)
     guard hitch.activeMs >= Self.minActiveMsForBeacon else { return }
 
+    let newHitches = hitchLog.filter { $0.id > lastBeaconHitchId }
+    let top = Array(newHitches.sorted { $0.gap_ms > $1.gap_ms }.prefix(5))
+    if let latestId = hitchLog.last?.id {
+      lastBeaconHitchId = latestId
+    }
     lastBeaconSentAt = now
     framesSinceLastBeacon = 0
 
-    let top = Array(hitchLog.sorted { $0.gap_ms > $1.gap_ms }.prefix(5))
     let gpuErr = gpuDurationBox.loadErrors()
     let payload = PerfBeaconPayload(
       platform: "ipad",
@@ -291,16 +298,16 @@ final class MetalPerfTracker {
       refresh_hz: refreshHz,
       budget_ms: budgetMs,
       active_ms: hitch.activeMs,
-      frames: count,
+      frames: windowFrames,
       hitch_ms_per_sec: hitch.hitchMsPerSec,
       worst_1s_hitch_ms_per_sec: hitch.worst1sMsPerSec,
-      p50_frame_ms: percentile(frameGaps, count: count, p: 0.50),
-      p95_frame_ms: percentile(frameGaps, count: count, p: 0.95),
-      p99_frame_ms: percentile(frameGaps, count: count, p: 0.99),
-      max_frame_ms: percentile(frameGaps, count: count, p: 1.0),
-      p95_input_ms: percentile(inputLats, count: count, p: 0.95),
-      p95_cpu_ms: percentile(cpuTimes, count: count, p: 0.95),
-      p95_gpu_ms: percentile(gpuTimes, count: count, p: 0.95),
+      p50_frame_ms: percentile(frameGaps, count: windowFrames, p: 0.50),
+      p95_frame_ms: percentile(frameGaps, count: windowFrames, p: 0.95),
+      p99_frame_ms: percentile(frameGaps, count: windowFrames, p: 0.99),
+      max_frame_ms: percentile(frameGaps, count: windowFrames, p: 1.0),
+      p95_input_ms: percentile(inputLats, count: windowFrames, p: 0.95),
+      p95_cpu_ms: percentile(cpuTimes, count: windowFrames, p: 0.95),
+      p95_gpu_ms: percentile(gpuTimes, count: windowFrames, p: 0.95),
       hitch_frames: hitch.hitchFrames,
       gpu_error_count: gpuErr.count,
       last_gpu_error: gpuErr.lastError,

@@ -154,6 +154,7 @@ export class ReviewSync {
     const id = newIssueId();
     const intent = INTENTS.has(input.intent) ? input.intent : "note";
     const title = input.note.trim() || `${intent} this control`;
+    const detail = input.body?.trim();
     const attachments = this.storeImages(input);
     const context = buildContext(input, this.buildCommit);
     const op: CreateIssueOp = {
@@ -164,6 +165,7 @@ export class ReviewSync {
       issueId: id,
       type: "create",
       title,
+      ...(detail ? { body: detail } : {}),
       status: input.status === "later" ? "later" : "open",
       ...(input.app ? { app: input.app } : {}),
       tags: [intent],

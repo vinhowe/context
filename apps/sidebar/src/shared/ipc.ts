@@ -120,6 +120,7 @@ export interface ReviewPinCreate {
   commit?: string;
   intent: ReviewIntent;
   note: string;
+  body?: string;
   status?: "open" | "later";
   copyId?: string | null;
   svelteLoc?: string | null;

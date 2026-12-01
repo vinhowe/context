@@ -75,6 +75,7 @@ export interface CreatePinBody {
   commit?: string;
   intent?: FeedbackIntent;
   note?: string;
+  body?: string;
   status?: "open" | "later";
   copyId?: string | null;
   svelteLoc?: string | null;
@@ -128,6 +129,11 @@ function buildPinContext(body: CreatePinBody, fallback?: PinFallbackMeta): Issue
   return Object.keys(ctx).length ? ctx : undefined;
 }
 
+function nonEmptyTrimmed(value: string | undefined): string | undefined {
+  const s = value?.trim();
+  return s && s.length > 0 ? s : undefined;
+}
+
 function buildCreatePinOp(
   id: string,
   body: CreatePinBody,
@@ -135,8 +141,8 @@ function buildCreatePinOp(
   context: IssueContext | undefined,
 ): CreateIssueOp {
   const intent: FeedbackIntent = body.intent && INTENTS.has(body.intent) ? body.intent : "note";
-  const trimmed = body.note?.trim() ?? "";
-  const title = trimmed.length > 0 ? trimmed : `${intent} this control`;
+  const title = nonEmptyTrimmed(body.note) ?? `${intent} this control`;
+  const detail = nonEmptyTrimmed(body.body);
   return {
     opId: newOpId(),
     at: new Date().toISOString(),
@@ -145,6 +151,7 @@ function buildCreatePinOp(
     issueId: id,
     type: "create",
     title,
+    ...(detail ? { body: detail } : {}),
     status: body.status === "later" ? "later" : "open",
     ...(body.app ? { app: body.app } : {}),
     tags: [intent],

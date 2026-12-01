@@ -140,10 +140,11 @@ export function reportCanvasDeployment(commit: string): void {
   }).catch(() => undefined);
 }
 
-function appendPerfTelemetry(note: string): string {
+function withPerfTelemetryBody(existing: string | undefined): string | undefined {
   const perf = typeof window !== "undefined" ? window.__canvasPerf?.formatIssueContext() : null;
-  if (!perf || note.includes("[perf]")) return note;
-  const trimmed = note.trimEnd();
+  if (!perf) return existing;
+  const trimmed = existing?.trimEnd() ?? "";
+  if (trimmed.includes("[perf]")) return existing;
   return trimmed ? `${trimmed}\n\n${perf}` : perf;
 }
 
@@ -152,7 +153,10 @@ export function createCanvasReviewTransport(): ReviewTransport {
   const base = createHttpReviewTransport("/__dev/feedback", "/__copy/review");
   return {
     ...base,
-    createPin: (input) => base.createPin({ ...input, note: appendPerfTelemetry(input.note) }),
+    createPin: (input) => {
+      const body = withPerfTelemetryBody(input.body);
+      return base.createPin({ ...input, ...(body ? { body } : {}) });
+    },
     captureScreenshot: captureBrowserTab,
     acquireVideoStream: acquireCanvasVideoStream,
     openTracker: openIssuesTracker,
