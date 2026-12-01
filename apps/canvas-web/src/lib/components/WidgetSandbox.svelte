@@ -60,12 +60,17 @@
       currentNodeId = p.widget.node_id;
       loadedStateJson = p.widget.state_json;
       lastKnownStateJson = p.widget.state_json;
+      const isDark =
+        typeof document !== "undefined" &&
+        (document.documentElement.classList.contains("dark") ||
+          window.matchMedia?.("(prefers-color-scheme: dark)").matches);
       el.srcdoc = untrack(() =>
         buildWidgetSrcdoc({
           html: p.widget.html ?? "",
           stateJson: p.widget.state_json,
           widgetId: p.widget.node_id,
           title: p.widget.title ?? p.widget.bundle_id,
+          isDark,
         }),
       );
       watchdog.arm();

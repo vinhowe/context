@@ -1,0 +1,253 @@
+import type { ImageAssetDescriptor } from "../wasm/types.ts";
+import { buildRestingWidgetSrcdoc } from "../widget-srcdoc.ts";
+import { clampWidgetCssDim, createRestingWidgetIframe } from "./html-snapshot-capture.ts";
+import { hashString64, makeImageTextureBindGroup, type ResolvedSlot } from "./image-assets.ts";
+import { IMAGE_STATE_TEXTURE } from "./image-shader.ts";
+import { TEX_USAGE_COPY_DST, TEX_USAGE_RENDER_TARGET, TEX_USAGE_SAMPLED } from "./webgpu-helpers.ts";
+import type { GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
+
+const MAX_POOLED_WIDGETS = 24;
+
+export interface WidgetHtmlSource {
+  html: string;
+  title?: string | null | undefined;
+  revisionKey: string;
+}
+
+export interface DrawableCanvasLike extends HTMLCanvasElement {
+  content?: string;
+  requestPaint?: () => void;
+  getElementImageDefaultSize?: (el: Element) => { width: number; height: number };
+}
+
+interface PaintEventLike extends Event {
+  changedElements?: Element[];
+}
+
+interface HtmlWidgetSlot {
+  nodeId: string;
+  iframe: HTMLIFrameElement;
+  srcKey: string;
+  cssW: number;
+  cssH: number;
+  ready: boolean;
+  needsUpload: boolean;
+  texture: GpuTextureLike | null;
+  bindGroup: unknown;
+  texW: number;
+  texH: number;
+}
+
+export interface HtmlInCanvasPoolDeps {
+  canvas: DrawableCanvasLike;
+  device: GpuDeviceLike;
+  pipeline: GpuPipelineLike;
+  sampler: unknown;
+  maxDim: number;
+}
+
+/** Feature-detect Chrome 157+ / Electron 45+ WebGPU HTML-in-Canvas (`content="drawable"` + `drawElementImageToTexture`). */
+export function supportsHtmlInCanvas(canvas: HTMLCanvasElement | null | undefined, device: GpuDeviceLike): boolean {
+  if (!canvas || typeof device.queue.drawElementImageToTexture !== "function") return false;
+  const drawable = canvas as DrawableCanvasLike;
+  return "content" in drawable && typeof drawable.getElementImageDefaultSize === "function";
+}
+
+function clampTexDim(value: number, maxDim: number): number {
+  if (!Number.isFinite(value) || value < 1) return 1;
+  return Math.max(1, Math.min(maxDim, Math.round(value)));
+}
+
+/** Manages pooled scriptless `<iframe drawable>` elements inside `<canvas content="drawable">` for WebGPU compositing. */
+export class HtmlInCanvasPool {
+  private readonly deps: HtmlInCanvasPoolDeps;
+  private readonly slots = new Map<string, HtmlWidgetSlot>();
+  private readonly slotByEl = new WeakMap<Element, HtmlWidgetSlot>();
+  private sources = new Map<string, WidgetHtmlSource>();
+  private onDirty: (() => void) | undefined;
+  private disposed = false;
+
+  private readonly handlePaint = (ev: Event): void => {
+    if (this.disposed) return;
+    const changed = (ev as PaintEventLike).changedElements;
+    if (Array.isArray(changed) && changed.length > 0) {
+      if (this.markChangedElements(changed)) this.onDirty?.();
+      return;
+    }
+    for (const slot of this.slots.values()) slot.needsUpload = true;
+    if (this.slots.size > 0) this.onDirty?.();
+  };
+
+  private markChangedElements(changed: Element[]): boolean {
+    let hit = false;
+    for (const el of changed) {
+      const slot = this.slotByEl.get(el);
+      if (!slot) continue;
+      slot.needsUpload = true;
+      hit = true;
+    }
+    return hit;
+  }
+
+  constructor(deps: HtmlInCanvasPoolDeps) {
+    this.deps = deps;
+    deps.canvas.setAttribute("content", "drawable");
+    deps.canvas.addEventListener("paint", this.handlePaint);
+  }
+
+  setOnDirty(cb: (() => void) | undefined): void {
+    this.onDirty = cb;
+  }
+
+  syncSources(next: ReadonlyMap<string, WidgetHtmlSource>): void {
+    if (this.disposed) return;
+    this.sources = new Map(next);
+    for (const [nodeId, slot] of this.slots) {
+      if (!this.sources.has(nodeId)) this.evictSlot(nodeId, slot);
+    }
+  }
+
+  resolve(desc: ImageAssetDescriptor, isDark: boolean): ResolvedSlot | null {
+    if (this.disposed || !desc.node_id) return null;
+    const source = this.sources.get(desc.node_id);
+    if (!source || source.html.trim().length === 0) return null;
+
+    const slot = this.ensureSlot(desc.node_id);
+    const cssW = clampWidgetCssDim(desc.world_width);
+    const cssH = clampWidgetCssDim(desc.world_height);
+    const srcKey = `${source.revisionKey}:${isDark ? "d" : "l"}:${hashString64(source.html)}`;
+    this.syncSlotDom(slot, source, { cssW, cssH, isDark, srcKey });
+
+    if (!slot.ready) return null;
+    if (!this.uploadSlotTexture(slot)) return null;
+    return slot.bindGroup ? { state: IMAGE_STATE_TEXTURE, bindGroup: slot.bindGroup } : null;
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.deps.canvas.removeEventListener("paint", this.handlePaint);
+    for (const [nodeId, slot] of this.slots) this.evictSlot(nodeId, slot);
+    this.slots.clear();
+    this.sources.clear();
+  }
+
+  private ensureSlot(nodeId: string): HtmlWidgetSlot {
+    const existing = this.slots.get(nodeId);
+    if (existing) {
+      this.slots.delete(nodeId);
+      this.slots.set(nodeId, existing);
+      return existing;
+    }
+    const iframe = createRestingWidgetIframe(nodeId);
+    const slot: HtmlWidgetSlot = {
+      nodeId,
+      iframe,
+      srcKey: "",
+      cssW: 0,
+      cssH: 0,
+      ready: false,
+      needsUpload: true,
+      texture: null,
+      bindGroup: null,
+      texW: 0,
+      texH: 0,
+    };
+    iframe.addEventListener("load", () => {
+      if (this.disposed || this.slots.get(nodeId) !== slot) return;
+      slot.ready = true;
+      slot.needsUpload = true;
+      this.deps.canvas.requestPaint?.();
+      this.onDirty?.();
+    });
+    this.deps.canvas.appendChild(iframe);
+    this.slotByEl.set(iframe, slot);
+    this.slots.set(nodeId, slot);
+    this.enforcePoolLimit();
+    return slot;
+  }
+
+  private enforcePoolLimit(): void {
+    for (const [oldId, oldSlot] of this.slots) {
+      if (this.slots.size <= MAX_POOLED_WIDGETS) break;
+      this.evictSlot(oldId, oldSlot);
+    }
+  }
+
+  private evictSlot(nodeId: string, slot: HtmlWidgetSlot): void {
+    this.slots.delete(nodeId);
+    this.slotByEl.delete(slot.iframe);
+    slot.texture?.destroy();
+    slot.texture = null;
+    slot.bindGroup = null;
+    slot.iframe.srcdoc = "";
+    slot.iframe.remove();
+  }
+
+  private syncSlotDom(
+    slot: HtmlWidgetSlot,
+    source: WidgetHtmlSource,
+    cfg: { cssW: number; cssH: number; isDark: boolean; srcKey: string },
+  ): void {
+    if (slot.cssW !== cfg.cssW || slot.cssH !== cfg.cssH) {
+      slot.cssW = cfg.cssW;
+      slot.cssH = cfg.cssH;
+      slot.iframe.style.width = `${cfg.cssW}px`;
+      slot.iframe.style.height = `${cfg.cssH}px`;
+      slot.needsUpload = true;
+    }
+    if (slot.srcKey !== cfg.srcKey) {
+      slot.srcKey = cfg.srcKey;
+      slot.ready = false;
+      slot.needsUpload = true;
+      slot.iframe.srcdoc = buildRestingWidgetSrcdoc({
+        html: source.html,
+        title: source.title,
+        isDark: cfg.isDark,
+      });
+    }
+  }
+
+  private ensureSlotTexture(slot: HtmlWidgetSlot, w: number, h: number): boolean {
+    const sizeChanged = slot.texW !== w || slot.texH !== h || slot.texture === null;
+    if (!sizeChanged) return false;
+    slot.texture?.destroy();
+    const texture = this.deps.device.createTexture({
+      size: [w, h],
+      format: "rgba8unorm",
+      usage: TEX_USAGE_SAMPLED | TEX_USAGE_COPY_DST | TEX_USAGE_RENDER_TARGET,
+    });
+    slot.texture = texture;
+    slot.bindGroup = makeImageTextureBindGroup(this.deps.device, this.deps.pipeline, this.deps.sampler, texture);
+    slot.texW = w;
+    slot.texH = h;
+    return true;
+  }
+
+  private readDefaultTexSize(iframe: HTMLIFrameElement): { w: number; h: number } | null {
+    const sizeFn = this.deps.canvas.getElementImageDefaultSize;
+    if (!sizeFn) return null;
+    try {
+      const defSize = sizeFn.call(this.deps.canvas, iframe);
+      return { w: clampTexDim(defSize.width, this.deps.maxDim), h: clampTexDim(defSize.height, this.deps.maxDim) };
+    } catch {
+      return null;
+    }
+  }
+
+  private uploadSlotTexture(slot: HtmlWidgetSlot): boolean {
+    const drawFn = this.deps.device.queue.drawElementImageToTexture;
+    const size = drawFn ? this.readDefaultTexSize(slot.iframe) : null;
+    if (!drawFn || !size) return false;
+    const resized = this.ensureSlotTexture(slot, size.w, size.h);
+    if (!resized && !slot.needsUpload) return true;
+    if (!slot.texture) return false;
+    try {
+      drawFn.call(this.deps.device.queue, { source: slot.iframe }, { texture: slot.texture });
+      slot.needsUpload = false;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}

@@ -3057,3 +3057,7 @@ template = "Flight trace exported"
 [entries."toast.view_only"]
 status = "draft"
 template = "View-only board"
+
+[entries."action.insert_widget"]
+status = "draft"
+template = "New Widget"

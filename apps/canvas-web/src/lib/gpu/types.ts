@@ -1,4 +1,5 @@
 import type { ImageAssetDescriptor } from "../wasm/types.ts";
+import type { WidgetHtmlSource } from "./html-in-canvas.ts";
 
 export interface HoverReticle {
   x: number;
@@ -43,8 +44,10 @@ export interface FrameView {
 
 export interface SurfaceRenderer {
   readonly backend: "webgpu";
+  readonly supportsHtmlInCanvas?: boolean | undefined;
   render(frame: FrameView): void;
   setMediaContext?(ctx: MediaRenderContext): void;
+  setWidgetSources?(sources: ReadonlyMap<string, WidgetHtmlSource>): void;
   dispose(): void;
 }
 

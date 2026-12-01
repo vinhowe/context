@@ -14,7 +14,7 @@ use crate::geometry::node_local_to_world;
 use crate::inspect::connector_label_pill_screen_size;
 use crate::pack_media::{
     ImageAssetDedup, MediaAssetStatus, is_safe_raster_snapshot_url, pack_media_node,
-    pack_widget_snapshot,
+    pack_widget_html, pack_widget_snapshot,
 };
 use crate::presence::PeerTracker;
 use crate::scene::EffectiveScene;
@@ -451,6 +451,7 @@ pub(crate) struct PackEnv<'a, T: TextCrdt> {
     pub editing_id: Option<&'a NodeId>,
     pub editing_section: Option<&'a NodeId>,
     pub editing_connector: Option<&'a NodeId>,
+    pub html_in_canvas_enabled: bool,
 }
 
 pub(crate) struct InlineLabelSpec<'a> {
@@ -501,6 +502,7 @@ struct InlineDraw<'a> {
 
 struct WidgetPayload<'a> {
     bundle_id: &'a str,
+    html: Option<&'a str>,
     state_json: &'a str,
     title: Option<&'a str>,
     snapshot_data_url: Option<&'a str>,
@@ -677,6 +679,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             }
             NodeKind::Widget {
                 bundle_id,
+                html,
                 state_json,
                 title,
                 snapshot_data_url,
@@ -689,6 +692,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                     (raw_bounds, rot),
                     &WidgetPayload {
                         bundle_id,
+                        html: html.as_deref(),
                         state_json,
                         title: title.as_deref(),
                         snapshot_data_url: snapshot_data_url.as_deref(),
@@ -1030,22 +1034,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             if bounds.width * zoom >= 24.0 && bounds.height * zoom >= 20.0 {
                 self.pack_widget_error_chrome((bounds, rot, pad, inner_w), title_str, err);
             }
-        } else if let Some(url) = w
-            .snapshot_data_url
-            .filter(|u| is_safe_raster_snapshot_url(u))
-        {
-            let alpha = if self.env.scene.is_dimmed(&node.id) {
-                0.24_f32
-            } else {
-                1.0_f32
-            };
-            pack_widget_snapshot(
-                (bounds, rot),
-                url,
-                alpha,
-                (self.env.camera, self.env.dpr),
-                self.bufs,
-            );
+        } else if self.pack_widget_resting_quad(node, pose, w) {
         } else if bounds.width * zoom >= 24.0 && bounds.height * zoom >= 20.0 {
             self.pack_widget_preview_chrome(
                 (bounds, rot, pad, inner_w),
@@ -1054,6 +1043,42 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 w.state_json,
             );
         }
+    }
+
+    fn pack_widget_resting_quad(
+        &mut self,
+        node: &Node,
+        pose: (Rect, f64),
+        w: &WidgetPayload<'_>,
+    ) -> bool {
+        let alpha = if self.env.scene.is_dimmed(&node.id) {
+            0.24_f32
+        } else {
+            1.0_f32
+        };
+        if self.env.html_in_canvas_enabled
+            && w.html.map(str::trim).is_some_and(|h| !h.is_empty())
+        {
+            let fallback = w
+                .snapshot_data_url
+                .filter(|u| is_safe_raster_snapshot_url(u));
+            pack_widget_html(
+                pose,
+                (&node.id.0, fallback),
+                alpha,
+                (self.env.camera, self.env.dpr),
+                self.bufs,
+            );
+            return true;
+        }
+        if let Some(url) = w
+            .snapshot_data_url
+            .filter(|u| is_safe_raster_snapshot_url(u))
+        {
+            pack_widget_snapshot(pose, url, alpha, (self.env.camera, self.env.dpr), self.bufs);
+            return true;
+        }
+        false
     }
 
     #[allow(clippy::cast_precision_loss)]

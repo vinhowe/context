@@ -1,14 +1,13 @@
 import { computeBucketTargetSize } from "../media/pdf-rasterizer.ts";
 import type { ImageAssetDescriptor } from "../wasm/types.ts";
 import { isSafeImageDataUrl } from "../wasm/widget-types.ts";
+import type { HtmlInCanvasPool, WidgetHtmlSource } from "./html-in-canvas.ts";
 import {
   createStagingBuffers,
-  decodeDataUrlBlob,
   ensureStagingBuffers,
   hashString64,
   type ImagePassOptions,
   ImageTextureCache,
-  makeImageTextureBindGroup,
   type MediaAssetRef,
   MediaStatusReporter,
   type ResolvedSlot,
@@ -18,16 +17,16 @@ import {
   toEngineMediaStatus,
   uploadBitmapTexture,
 } from "./image-assets.ts";
+import { createImagePassGpuResources, decodeWidgetSnapshotBitmap, encodeImageQuadRuns } from "./image-pass-setup.ts";
 import {
   IMAGE_FLOATS_PER_QUAD,
   IMAGE_STATE_CORRUPT,
   IMAGE_STATE_LOADING,
   IMAGE_STATE_MISSING,
   IMAGE_STATE_TEXTURE,
-  IMAGE_WGSL,
 } from "./image-shader.ts";
 import type { FrameView, MediaRenderContext } from "./types.ts";
-import { createPipeline, DynamicStorageBuffer, TEX_USAGE_COPY_DST, TEX_USAGE_SAMPLED } from "./webgpu-helpers.ts";
+import type { DynamicStorageBuffer } from "./webgpu-helpers.ts";
 import type { GpuBufferLike, GpuDeviceLike, GpuPassLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
 export type { ImagePassOptions };
@@ -49,9 +48,16 @@ export class ImagePass {
   private quadBindGroups: unknown[] = [];
   private uploadedQuadCount = 0;
   private mediaCtx: MediaRenderContext;
+  private htmlInCanvas: HtmlInCanvasPool | null = null;
+  private frameIsDark = false;
   private disposed = false;
 
-  constructor(device: GpuDeviceLike, format: string, uniformBuf: GpuBufferLike, options: ImagePassOptions = {}) {
+  constructor(
+    device: GpuDeviceLike,
+    format: string,
+    uniformBuf: GpuBufferLike,
+    options: ImagePassOptions & { canvas?: HTMLCanvasElement | undefined } = {},
+  ) {
     this.device = device;
     const cfg = resolveImagePassConfig(device, options);
     this.cfg = cfg;
@@ -59,38 +65,41 @@ export class ImagePass {
     this.cache = new ImageTextureCache(cfg.maxCachedTextures, cfg.missingRetryCooldownMs);
     this.mediaCtx = cfg.mediaCtx;
 
-    this.pipeline = createPipeline(device, IMAGE_WGSL, format, "premult");
-    this.quadStore = new DynamicStorageBuffer(device, this.pipeline, uniformBuf);
-    this.sampler = device.createSampler({
-      magFilter: "linear",
-      minFilter: "linear",
-      addressModeU: "clamp-to-edge",
-      addressModeV: "clamp-to-edge",
+    const gpu = createImagePassGpuResources({
+      device,
+      format,
+      uniformBuf,
+      maxDim: this.maxDim,
+      canvas: options.canvas,
     });
-    this.fallbackTexture = device.createTexture({
-      size: [1, 1],
-      format: "rgba8unorm",
-      usage: TEX_USAGE_SAMPLED | TEX_USAGE_COPY_DST,
-    });
-    device.queue.writeTexture(
-      { texture: this.fallbackTexture },
-      new Uint8Array([0, 0, 0, 0]),
-      { bytesPerRow: 4 },
-      [1, 1],
-    );
-    this.fallbackBindGroup = makeImageTextureBindGroup(device, this.pipeline, this.sampler, this.fallbackTexture);
+    this.pipeline = gpu.pipeline;
+    this.quadStore = gpu.quadStore;
+    this.sampler = gpu.sampler;
+    this.fallbackTexture = gpu.fallbackTexture;
+    this.fallbackBindGroup = gpu.fallbackBindGroup;
+    this.htmlInCanvas = gpu.htmlInCanvas;
+  }
+
+  get supportsHtmlInCanvas(): boolean {
+    return this.htmlInCanvas !== null;
+  }
+
+  setWidgetSources(sources: ReadonlyMap<string, WidgetHtmlSource>): void {
+    this.htmlInCanvas?.syncSources(sources);
   }
 
   setMediaContext(ctx: MediaRenderContext): void {
     const scopeChanged = ctx.boardId !== this.mediaCtx.boardId || ctx.isGuest !== this.mediaCtx.isGuest;
     const cbChanged = ctx.onAssetStatusChange !== this.mediaCtx.onAssetStatusChange;
     this.mediaCtx = ctx;
+    this.htmlInCanvas?.setOnDirty(ctx.onAssetReady);
     if (scopeChanged) this.cache.clearNonLoadingStatuses();
     if (scopeChanged || cbChanged) this.statusReporter.clear();
   }
 
   prepare(frame: FrameView): void {
     if (this.disposed) return;
+    this.frameIsDark = frame.isDark;
     const quadCount = Math.floor(frame.imageQuads.length / IMAGE_FLOATS_PER_QUAD);
     this.uploadedQuadCount = quadCount;
 
@@ -126,15 +135,7 @@ export class ImagePass {
     if (start < 0 || start >= end) return;
     pass.setPipeline(this.pipeline);
     pass.setBindGroup(0, this.quadStore.bindGroup);
-    let idx = start;
-    while (idx < end) {
-      const group = this.quadBindGroups[idx] ?? this.fallbackBindGroup;
-      let runEnd = idx + 1;
-      while (runEnd < end && (this.quadBindGroups[runEnd] ?? this.fallbackBindGroup) === group) runEnd++;
-      pass.setBindGroup(1, group);
-      pass.draw(6, runEnd - idx, 0, idx);
-      idx = runEnd;
-    }
+    encodeImageQuadRuns(pass, { start, end }, this.quadBindGroups, this.fallbackBindGroup);
   }
 
   dispose(): void {
@@ -142,6 +143,8 @@ export class ImagePass {
     this.disposed = true;
     this.quadStore.destroy();
     this.fallbackTexture.destroy();
+    this.htmlInCanvas?.dispose();
+    this.htmlInCanvas = null;
     this.cache.dispose();
     this.statusReporter.clear();
     this.slotByTexId.clear();
@@ -153,7 +156,15 @@ export class ImagePass {
   private resolveAsset(desc: ImageAssetDescriptor): ResolvedSlot {
     if (desc.kind === "media_image") return this.resolveMediaImage(desc);
     if (desc.kind === "media_pdf_page") return this.resolvePdfPage(desc);
+    if (desc.kind === "widget_html") return this.resolveWidgetHtml(desc);
     return this.resolveWidgetSnapshot(desc);
+  }
+
+  private resolveWidgetHtml(desc: ImageAssetDescriptor): ResolvedSlot {
+    const live = this.htmlInCanvas?.resolve(desc, this.frameIsDark);
+    if (live) return live;
+    if (desc.data_url && isSafeImageDataUrl(desc.data_url)) return this.resolveWidgetSnapshot(desc);
+    return { state: IMAGE_STATE_LOADING, bindGroup: this.fallbackBindGroup };
   }
 
   private resolveMediaImage(desc: ImageAssetDescriptor): ResolvedSlot {
@@ -237,16 +248,9 @@ export class ImagePass {
   }
 
   private async loadWidgetBitmap(key: string, dataUrl: string): Promise<void> {
-    const blob = decodeDataUrlBlob(dataUrl);
-    if (!blob || !this.cfg.createBitmapImpl) {
-      this.markTerminalStatus(key, "corrupt");
-      return;
-    }
-    try {
-      await this.commitBitmap({ key, bitmap: await this.cfg.createBitmapImpl(blob) });
-    } catch {
-      this.markTerminalStatus(key, "corrupt");
-    }
+    const bitmap = await decodeWidgetSnapshotBitmap(dataUrl, this.cfg.createBitmapImpl);
+    if (!bitmap) this.markTerminalStatus(key, "corrupt");
+    else await this.commitBitmap({ key, bitmap });
   }
 
   private async loadPdfPageBitmap(args: {

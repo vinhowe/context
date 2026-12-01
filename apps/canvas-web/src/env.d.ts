@@ -42,6 +42,7 @@ declare module "$canvas-wasm" {
     imageAssetsEpoch(): bigint;
     imageAssetsJson(): string;
     setDpr(dpr: number): void;
+    setHtmlInCanvasEnabled(enabled: boolean): void;
     setMediaAssetStatus(sha256: string, pageIndex: number | null | undefined, status: string): void;
     inspectViewportJson(): string;
     toggleEraser(): string;

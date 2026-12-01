@@ -249,6 +249,7 @@ pub enum ImageAssetKind {
     MediaImage,
     MediaPdfPage,
     WidgetSnapshot,
+    WidgetHtml,
 }
 
 /// Host texture descriptor referenced by `ImageQuadInstance::texture_id_bits`.
@@ -256,6 +257,8 @@ pub enum ImageAssetKind {
 pub struct ImageAssetDescriptor {
     pub texture_id: u32,
     pub kind: ImageAssetKind,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub node_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sha256: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -401,6 +404,7 @@ pub struct FrameInput<'a, T: TextCrdt> {
     pub input_modality: InputModality,
     pub editing_section: Option<&'a NodeId>,
     pub editing_connector: Option<&'a NodeId>,
+    pub html_in_canvas_enabled: bool,
 }
 
 impl FrameScratch {
@@ -527,6 +531,7 @@ impl FrameScratch {
             editing_id,
             editing_section: input.editing_section,
             editing_connector: input.editing_connector,
+            html_in_canvas_enabled: input.html_in_canvas_enabled,
         };
         crate::pack_viewport::pack_viewport_frame(
             &visible,
@@ -1252,6 +1257,7 @@ mod tests {
             input_modality: InputModality::Fine,
             editing_section: None,
             editing_connector: None,
+            html_in_canvas_enabled: false,
         };
 
         let frame1 = scratch.build(&mut input);

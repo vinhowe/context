@@ -269,11 +269,12 @@ export interface PeerCursor {
   hue: number;
 }
 
-type ImageAssetKind = "media_image" | "media_pdf_page" | "widget_snapshot";
+type ImageAssetKind = "media_image" | "media_pdf_page" | "widget_snapshot" | "widget_html";
 
 export interface ImageAssetDescriptor {
   texture_id: number;
   kind: ImageAssetKind;
+  node_id?: string | undefined;
   sha256?: string | undefined;
   mime?: string | undefined;
   page_index?: number | undefined;

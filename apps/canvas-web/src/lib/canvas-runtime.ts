@@ -134,6 +134,7 @@ function createRuntimeSession(
         host.onSessionResolved(boot);
       },
       onResourcesChanged: (res) => {
+        res.bridge?.canvas.setHtmlInCanvasEnabled(Boolean(res.renderer?.supportsHtmlInCanvas));
         syncMedia(res.renderer, markDirty);
         host.onResourcesChanged(res);
       },

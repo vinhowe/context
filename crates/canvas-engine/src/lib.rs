@@ -118,6 +118,12 @@ pub(crate) fn is_safe_camera(cam: Camera) -> bool {
         && cam.origin.y.abs() <= MAX_CAMERA_ORIGIN
 }
 
+/// Host rendering capabilities negotiated at runtime.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct HostRenderCaps {
+    html_in_canvas: bool,
+}
+
 /// Headless, deterministic canvas session owning truth, sync state, camera, undo, and GPU scratch buffers.
 #[derive(Debug)]
 pub struct CanvasEngine {
@@ -154,6 +160,7 @@ pub struct CanvasEngine {
     layout_runtime: Mutex<layout_cache::LayoutRuntime>,
     slug_cache: slug::SlugGlyphCache,
     media_statuses: HashMap<(String, Option<u32>), MediaAssetStatus>,
+    host_caps: HostRenderCaps,
     needs_redraw: bool,
     scratch: FrameScratch,
 }
@@ -210,6 +217,7 @@ impl CanvasEngine {
             layout_runtime: Mutex::new(layout_cache::LayoutRuntime::default()),
             slug_cache: slug::SlugGlyphCache::new(),
             media_statuses: HashMap::new(),
+            host_caps: HostRenderCaps::default(),
             needs_redraw: false,
             scratch: FrameScratch::default(),
         }
@@ -225,6 +233,16 @@ impl CanvasEngine {
         if dpr.is_finite() && dpr > 0.0 {
             self.dpr = dpr;
         }
+    }
+
+    /// Enable or disable host HTML-in-Canvas GPU compositing for resting `Widget` nodes.
+    pub fn set_html_in_canvas_enabled(&mut self, enabled: bool) {
+        self.host_caps.html_in_canvas = enabled;
+    }
+
+    #[must_use]
+    pub const fn html_in_canvas_enabled(&self) -> bool {
+        self.host_caps.html_in_canvas
     }
 
     #[must_use]
@@ -1221,6 +1239,7 @@ impl CanvasEngine {
             input_modality: self.input_modality,
             editing_section: self.editing_section.as_ref(),
             editing_connector: self.editing_connector.as_ref(),
+            html_in_canvas_enabled: self.host_caps.html_in_canvas,
         })
     }
 

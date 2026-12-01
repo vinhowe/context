@@ -3,8 +3,45 @@ import UIKit
 import WebKit
 
 private let widgetCsp =
-  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none';"
+  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none';"
 private let maxSnapshotBytes = 512 * 1024
+
+/// Encode a `WKWebView` snapshot `UIImage` into a validated PNG/JPEG data URL guaranteed within `maxSnapshotBytes`.
+func encodeBoundedWidgetSnapshotDataUrl(_ image: UIImage) -> String? {
+  if let png = image.pngData() {
+    let candidate = "data:image/png;base64,\(png.base64EncodedString())"
+    if isSafeSnapshotDataUrl(candidate) { return candidate }
+  }
+  for quality in [CGFloat(0.88), CGFloat(0.72)] {
+    if let jpeg = image.jpegData(compressionQuality: quality) {
+      let candidate = "data:image/jpeg;base64,\(jpeg.base64EncodedString())"
+      if isSafeSnapshotDataUrl(candidate) { return candidate }
+    }
+  }
+  let size = image.size
+  let longest = max(size.width, size.height)
+  guard longest > 0 else { return nil }
+  let format = UIGraphicsImageRendererFormat()
+  format.scale = 1.0
+  format.opaque = false
+  for maxEdge in [CGFloat(1024), CGFloat(768), CGFloat(512)] {
+    let scale = min(1.0, maxEdge / longest)
+    let target = CGSize(
+      width: max(1, floor(size.width * scale)),
+      height: max(1, floor(size.height * scale))
+    )
+    let resized = UIGraphicsImageRenderer(size: target, format: format).image { _ in
+      image.draw(in: CGRect(origin: .zero, size: target))
+    }
+    for quality in [CGFloat(0.82), CGFloat(0.62), CGFloat(0.45)] {
+      if let jpeg = resized.jpegData(compressionQuality: quality) {
+        let candidate = "data:image/jpeg;base64,\(jpeg.base64EncodedString())"
+        if isSafeSnapshotDataUrl(candidate) { return candidate }
+      }
+    }
+  }
+  return nil
+}
 
 private func hexNibble(_ byte: UInt8) -> UInt8? {
   switch byte {
@@ -185,10 +222,11 @@ private func buildWidgetSrcdoc(widget: CanvasRenderedWidget) -> String {
   <meta http-equiv="Content-Security-Policy" content="\(widgetCsp)">
   <title>\(titleText)</title>
   <style>
+  :root{color-scheme:light dark;--ctx-bg:oklch(0.985 0 0);--ctx-surface:oklch(1 0 0);--ctx-fg:oklch(0.205 0 0);--ctx-muted:oklch(0.556 0 0);--ctx-border:oklch(0.922 0 0);--ctx-accent:oklch(0.546 0.215 262.88)}
+  @media(prefers-color-scheme:dark){:root{--ctx-bg:oklch(0.145 0 0);--ctx-surface:oklch(0.205 0 0);--ctx-fg:oklch(0.985 0 0);--ctx-muted:oklch(0.708 0 0);--ctx-border:oklch(0.32 0 0);--ctx-accent:oklch(0.68 0.18 262.88)}}
   *,*::before,*::after{box-sizing:border-box}
-  html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:-apple-system,system-ui,sans-serif;background:#fff;color:#18181b}
-  .empty{display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:13px;color:#71717a}
-  @media(prefers-color-scheme:dark){html,body{background:#18181b;color:#f4f4f5}.empty{color:#a1a1aa}}
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:-apple-system,system-ui,sans-serif;background:var(--ctx-surface);color:var(--ctx-fg)}
+  .empty{display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:13px;color:var(--ctx-muted)}
   </style>
   \(script)
   </head>
@@ -401,14 +439,9 @@ struct PooledWidgetWebView: UIViewRepresentable {
         return
       }
       let config = WKSnapshotConfiguration()
+      config.afterScreenUpdates = true
       webView.takeSnapshot(with: config) { image, _ in
-        let dataUrl: String?
-        if let png = image?.pngData() {
-          let candidate = "data:image/png;base64,\(png.base64EncodedString())"
-          dataUrl = isSafeSnapshotDataUrl(candidate) ? candidate : nil
-        } else {
-          dataUrl = nil
-        }
+        let dataUrl = image.flatMap { encodeBoundedWidgetSnapshotDataUrl($0) }
         Task { @MainActor in
           completion(dataUrl)
         }

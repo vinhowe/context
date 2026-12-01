@@ -209,11 +209,13 @@ enum CanvasImageAssetKind: String, Codable, Equatable, Sendable {
   case media_image
   case media_pdf_page
   case widget_snapshot
+  case widget_html
 }
 
 struct CanvasImageAssetDescriptor: Codable, Equatable, Sendable {
   let texture_id: UInt32
   let kind: CanvasImageAssetKind
+  var node_id: String? = nil
   let sha256: String?
   let mime: String?
   let page_index: UInt32?

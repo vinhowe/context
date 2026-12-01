@@ -36,6 +36,7 @@ export interface GpuDeviceLike {
       dest: { texture: GpuTextureLike; premultipliedAlpha?: boolean },
       copySize: [number, number],
     ) => void;
+    drawElementImageToTexture?: (source: { source: HTMLElement }, dest: { texture: GpuTextureLike }) => void;
     submit: (commands: unknown[]) => void;
   };
   createShaderModule: (desc: { code: string }) => unknown;

@@ -626,4 +626,59 @@ final class TrackBTests: XCTestCase {
     XCTAssertEqual(tinyImg.width, 24.0, accuracy: 0.01)
     XCTAssertEqual(tinyImg.height, 48.0, accuracy: 0.01)
   }
+
+  func testBoundedWidgetSnapshotEncodingAndInsertWidgetAction() throws {
+    // 1. Small clean UIImage encodes directly as PNG within 512 KB.
+    let smallFormat = UIGraphicsImageRendererFormat()
+    smallFormat.scale = 2.0
+    let smallImg = UIGraphicsImageRenderer(size: CGSize(width: 120, height: 80), format: smallFormat).image { ctx in
+      UIColor.systemIndigo.setFill()
+      ctx.fill(CGRect(x: 0, y: 0, width: 120, height: 80))
+    }
+    let smallUrl = try XCTUnwrap(encodeBoundedWidgetSnapshotDataUrl(smallImg))
+    XCTAssertTrue(smallUrl.hasPrefix("data:image/png;base64,"))
+    XCTAssertLessThanOrEqual(smallUrl.utf8.count, 512 * 1024)
+
+    // 2. Huge noisy 1800x1200 image whose PNG exceeds 512 KB gracefully compresses/downscales within budget.
+    let w = 1800
+    let h = 1200
+    var pixels = [UInt8](repeating: 255, count: w * h * 4)
+    var seed: UInt64 = 0x1234_5678_9abc_def0
+    for i in stride(from: 0, to: pixels.count, by: 4) {
+      seed = seed &* 6_364_136_223_846_793_005 &+ 1
+      pixels[i] = UInt8((seed >> 32) & 0xff)
+      pixels[i + 1] = UInt8((seed >> 40) & 0xff)
+      pixels[i + 2] = UInt8((seed >> 48) & 0xff)
+    }
+    let colorSpace = CGColorSpaceCreateDeviceRGB()
+    let bitmapInfo = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue)
+    let cgImg = try XCTUnwrap(
+      pixels.withUnsafeMutableBytes { ptr in
+        CGContext(
+          data: ptr.baseAddress,
+          width: w,
+          height: h,
+          bitsPerComponent: 8,
+          bytesPerRow: w * 4,
+          space: colorSpace,
+          bitmapInfo: bitmapInfo.rawValue
+        )?.makeImage()
+      }
+    )
+    let hugeImg = UIImage(cgImage: cgImg, scale: 1.0, orientation: .up)
+    let hugeUrl = try XCTUnwrap(encodeBoundedWidgetSnapshotDataUrl(hugeImg))
+    XCTAssertTrue(
+      hugeUrl.hasPrefix("data:image/jpeg;base64,") || hugeUrl.hasPrefix("data:image/png;base64,"),
+      "Expected bounded raster data URL, got prefix \(hugeUrl.prefix(32))"
+    )
+    XCTAssertLessThanOrEqual(hugeUrl.utf8.count, 512 * 1024)
+
+    // 3. Unified Rust insert.widget action creates a selected HTML widget on iPad too.
+    let bridge = CanvasEngineBridge(boardId: "test-insert-widget", autoStartSync: false)
+    defer { bridge.dispose() }
+    let _ = bridge.runAction(id: "insert.widget", viewportW: 1024, viewportH: 768)
+    bridge.refreshRenderedWidgets(viewportW: 1024, viewportH: 768)
+    XCTAssertEqual(bridge.renderedWidgets.count, 1)
+    XCTAssertTrue(bridge.renderedWidgets[0].is_selected)
+  }
 }

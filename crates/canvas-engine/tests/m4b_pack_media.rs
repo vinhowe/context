@@ -476,6 +476,59 @@ fn unactivated_widget_png_snapshot_emits_draw_op_image_and_falls_back_on_unsafe_
 }
 
 #[test]
+fn widget_html_in_canvas_emits_z_ordered_quad_when_enabled() -> Result<(), String> {
+    let mut engine = load_engine_with_fonts("m4b-widget-html");
+    let vp = Vec2::new(1280.0, 800.0);
+    let wid = engine
+        .create_widget(
+            Rect::new(80.0, 80.0, 300.0, 200.0),
+            WidgetCreateSpec {
+                bundle_id: "live.demo".to_owned(),
+                title: Some("Live HTML".to_owned()),
+                html: Some("<div>Hello HTML-in-Canvas</div>".to_owned()),
+                state_json: "{}".to_owned(),
+                summary: None,
+            },
+        )
+        .map_err(|e| format!("{e:?}"))?;
+
+    // Disabled by default: no image quad without a raster snapshot.
+    assert!(!engine.html_in_canvas_enabled());
+    assert_eq!(engine.prepare_frame(vp).image_quad_count(), 0);
+
+    // Enabled: emits ImageAssetKind::WidgetHtml keyed by node_id even before any interaction.
+    engine.set_html_in_canvas_enabled(true);
+    let frame = engine.prepare_frame(vp);
+    assert_eq!(frame.image_quad_count(), 1);
+    let [a0] = frame.image_assets else {
+        return Err(format!("expected 1 asset, got {}", frame.image_assets.len()));
+    };
+    assert_eq!(a0.kind, ImageAssetKind::WidgetHtml);
+    assert_eq!(a0.node_id.as_deref(), Some(wid.0.as_str()));
+
+    // Activating interaction hides the resting GPU quad so the live Focus-Swap sandbox takes over.
+    assert!(engine.begin_widget_interaction(&wid).is_some());
+    assert_eq!(engine.prepare_frame(vp).image_quad_count(), 0);
+    Ok(())
+}
+
+#[test]
+fn insert_widget_action_creates_selectable_html_widget() -> Result<(), String> {
+    let mut engine = load_engine_with_fonts("m4b-insert-widget");
+    let vp = Vec2::new(1280.0, 800.0);
+    assert_eq!(ActionId::from_key("insert.widget"), Some(ActionId::InsertWidget));
+    let _ = engine.run_action(ActionId::InsertWidget, vp);
+    let widgets = engine.visible_widgets(vp);
+    assert_eq!(widgets.len(), 1);
+    let [w] = widgets.as_slice() else {
+        return Err(format!("expected 1 widget, got {}", widgets.len()));
+    };
+    assert!(w.is_selected);
+    assert!(w.html.as_deref().is_some_and(|h| h.contains("HTML Widget")));
+    Ok(())
+}
+
+#[test]
 fn isolated_fallback_cards_selectable_deletable_and_emit_gpu_label() -> Result<(), String> {
     let mut engine = load_engine_with_fonts("m4b-fallback");
     let vp = Vec2::new(1280.0, 800.0);

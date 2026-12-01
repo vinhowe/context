@@ -1,3 +1,4 @@
+import type { WidgetHtmlSource } from "./gpu/html-in-canvas.ts";
 import {
   isSafeImageDataUrl,
   parseWidgetPostMessage,
@@ -5,46 +6,29 @@ import {
   type WidgetRuntimeCommit,
 } from "./wasm/widget-types.ts";
 import {
-  WIDGET_CSP,
   buildWidgetSrcdoc,
+  createWidgetWatchdog,
   formatWidgetStatePreview,
   parseWidgetStateJson,
   synthesizeWidgetSnapshotDataUrl,
+  WIDGET_CSP,
 } from "./widget-srcdoc.ts";
 
 export {
-  WIDGET_CSP,
   buildWidgetSrcdoc,
+  createWidgetWatchdog,
   formatWidgetStatePreview,
   parseWidgetStateJson,
   synthesizeWidgetSnapshotDataUrl,
+  WIDGET_CSP,
 };
 
-interface WidgetWatchdog {
-  arm(): void;
-  disarm(): void;
-  isArmed(): boolean;
-}
-
-/** Create a timeout watchdog to isolate unresponsive or hung sandboxed widgets. */
-export function createWidgetWatchdog(timeoutMs: number, onTimeout: () => void): WidgetWatchdog {
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  return {
-    arm() {
-      if (timer !== null) clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = null;
-        onTimeout();
-      }, timeoutMs);
-    },
-    disarm() {
-      if (timer !== null) {
-        clearTimeout(timer);
-        timer = null;
-      }
-    },
-    isArmed: () => timer !== null,
-  };
+export interface WidgetRasterCaptureRequest {
+  nodeId: string;
+  html: string;
+  title?: string | null | undefined;
+  width: number;
+  height: number;
 }
 
 interface WidgetBridgeDeps {
@@ -54,7 +38,13 @@ interface WidgetBridgeDeps {
   endWidgetInteraction: () => void;
   updateWidgetState: (nodeId: string, stateJson: string, summary?: string | null) => boolean;
   updateWidgetRuntime: (commit: WidgetRuntimeCommit) => boolean;
-  onWidgetsUpdated: (visible: VisibleWidget[], active: VisibleWidget | null, nonce: number) => void;
+  captureRasterSnapshot?: ((req: WidgetRasterCaptureRequest) => Promise<string | null>) | undefined;
+  onWidgetsUpdated: (
+    visible: VisibleWidget[],
+    active: VisibleWidget | null,
+    nonce: number,
+    htmlSources: ReadonlyMap<string, WidgetHtmlSource>,
+  ) => void;
   onCommitUi: () => void;
 }
 
@@ -72,6 +62,47 @@ interface ControllerState {
   sandboxNonce: number;
   sessionSnapshotSet: boolean;
   erroredThisTurn: Set<string>;
+  domSnapshotByNodeId: Map<string, { html: string; rev: number }>;
+  domRevSeq: number;
+}
+
+function buildHtmlSources(
+  visible: VisibleWidget[],
+  domSnapshots: ReadonlyMap<string, { html: string; rev: number }>,
+): Map<string, WidgetHtmlSource> {
+  const out = new Map<string, WidgetHtmlSource>();
+  for (const w of visible) {
+    const live = domSnapshots.get(w.node_id);
+    const html = live?.html ?? w.html ?? "";
+    if (html.trim().length === 0) continue;
+    out.set(w.node_id, {
+      html,
+      title: w.title ?? w.bundle_id,
+      revisionKey: live ? `dom:${live.rev}` : `src:${w.state_json.length}`,
+    });
+  }
+  return out;
+}
+
+function triggerAsyncRasterCapture(deps: WidgetBridgeDeps, state: ControllerState, widget: VisibleWidget): boolean {
+  const htmlForCapture = state.domSnapshotByNodeId.get(widget.node_id)?.html ?? widget.html ?? "";
+  if (!deps.captureRasterSnapshot || htmlForCapture.trim().length === 0) return false;
+  const z = Math.max(0.01, widget.zoom);
+  void deps
+    .captureRasterSnapshot({
+      nodeId: widget.node_id,
+      html: htmlForCapture,
+      title: widget.title ?? widget.bundle_id,
+      width: Math.max(32, widget.screen_width / z),
+      height: Math.max(32, widget.screen_height / z),
+    })
+    .then((url) => {
+      if (url && isSafeImageDataUrl(url) && !state.erroredThisTurn.has(widget.node_id)) {
+        deps.updateWidgetRuntime({ nodeId: widget.node_id, snapshotDataUrl: url });
+        deps.onCommitUi();
+      }
+    });
+  return true;
 }
 
 function commitSnapshotIfNeeded(
@@ -85,7 +116,7 @@ function commitSnapshotIfNeeded(
     deps.updateWidgetRuntime({ nodeId: widget.node_id, snapshotDataUrl: captured });
     return;
   }
-  if (state.sessionSnapshotSet) return;
+  if (state.sessionSnapshotSet || triggerAsyncRasterCapture(deps, state, widget)) return;
   const snap = synthesizeWidgetSnapshotDataUrl({
     title: widget.title ?? widget.bundle_id,
     summary: widget.summary,
@@ -106,7 +137,7 @@ function refreshWidgets(deps: WidgetBridgeDeps, state: ControllerState): void {
     state.sandboxNonce += 1;
   }
   state.lastActive = active;
-  deps.onWidgetsUpdated(visible, active, state.sandboxNonce);
+  deps.onWidgetsUpdated(visible, active, state.sandboxNonce, buildHtmlSources(visible, state.domSnapshotByNodeId));
 }
 
 function failActiveWidget(deps: WidgetBridgeDeps, state: ControllerState, nodeId: string, message: string): void {
@@ -143,6 +174,13 @@ function handleWidgetMessage(deps: WidgetBridgeDeps, state: ControllerState, nod
     deps.onCommitUi();
     return true;
   }
+  if (msg.type === "domSnapshot") {
+    state.domRevSeq += 1;
+    state.domSnapshotByNodeId.set(nodeId, { html: msg.html, rev: state.domRevSeq });
+    refreshWidgets(deps, state);
+    deps.onCommitUi();
+    return true;
+  }
   if (msg.type === "snapshot") {
     state.sessionSnapshotSet = true;
     deps.updateWidgetRuntime({ nodeId, snapshotDataUrl: msg.dataUrl });
@@ -158,12 +196,14 @@ export interface WidgetViewState {
   widgets: VisibleWidget[];
   active: VisibleWidget | null;
   nonce: number;
+  htmlSources: ReadonlyMap<string, WidgetHtmlSource>;
 }
 
 export const EMPTY_WIDGET_VIEW: WidgetViewState = {
   widgets: [],
   active: null,
   nonce: 0,
+  htmlSources: new Map(),
 };
 
 export interface WidgetLayerActions {
@@ -185,6 +225,7 @@ interface WidgetBridgeLike {
 export function bindWidgetController(opts: {
   getBridge: () => WidgetBridgeLike | null;
   getViewport: () => { width: number; height: number } | null;
+  captureRasterSnapshot?: ((req: WidgetRasterCaptureRequest) => Promise<string | null>) | undefined;
   onViewChange: (view: WidgetViewState) => void;
   onCommitUi: () => void;
 }): WidgetController {
@@ -199,7 +240,9 @@ export function bindWidgetController(opts: {
     endWidgetInteraction: () => opts.getBridge()?.endWidgetInteraction(),
     updateWidgetState: (id, json, summary) => opts.getBridge()?.updateWidgetState(id, json, summary) ?? false,
     updateWidgetRuntime: (commit) => opts.getBridge()?.updateWidgetRuntime(commit) ?? false,
-    onWidgetsUpdated: (widgets, active, nonce) => opts.onViewChange({ widgets, active, nonce }),
+    captureRasterSnapshot: opts.captureRasterSnapshot,
+    onWidgetsUpdated: (widgets, active, nonce, htmlSources) =>
+      opts.onViewChange({ widgets, active, nonce, htmlSources }),
     onCommitUi: opts.onCommitUi,
   });
 }
@@ -211,6 +254,8 @@ export function createWidgetController(deps: WidgetBridgeDeps): WidgetController
     sandboxNonce: 0,
     sessionSnapshotSet: false,
     erroredThisTurn: new Set<string>(),
+    domSnapshotByNodeId: new Map(),
+    domRevSeq: 0,
   };
 
   return {
@@ -244,6 +289,7 @@ export function createWidgetController(deps: WidgetBridgeDeps): WidgetController
       state.lastActive = null;
       state.sessionSnapshotSet = false;
       state.erroredThisTurn.clear();
+      state.domSnapshotByNodeId.clear();
       state.sandboxNonce += 1;
     },
   };

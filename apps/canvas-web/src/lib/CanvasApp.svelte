@@ -22,6 +22,7 @@
   import { mountCanvasRuntime } from "#lib/canvas-runtime";
   import CanvasChrome from "#lib/components/CanvasChrome.svelte";
   import CanvasViewportLayers from "#lib/components/CanvasViewportLayers.svelte";
+  import { captureHtmlSnapshotDataUrl } from "#lib/gpu/html-snapshot-capture";
   import type { SurfaceRenderer } from "#lib/gpu/types";
   import { DEFAULT_BOOT_SESSION, type ResolvedBootSession } from "#lib/guest";
   import { type CanvasHostConfig, setCanvasHostConfig } from "#lib/host-config";
@@ -80,7 +81,12 @@
   const widgetCtrl = bindWidgetController({
     getBridge: () => bridge,
     getViewport: () => (canvasEl ? { width: canvasEl.clientWidth, height: canvasEl.clientHeight } : null),
-    onViewChange: (next) => (widgetView = next),
+    captureRasterSnapshot: (req) =>
+      renderer?.supportsHtmlInCanvas ? captureHtmlSnapshotDataUrl(req) : Promise.resolve(null),
+    onViewChange: (next) => {
+      widgetView = next;
+      renderer?.setWidgetSources?.(next.htmlSources);
+    },
     onCommitUi: commitAndDirty,
   });
   const widgetActions = buildWidgetActions(widgetCtrl);

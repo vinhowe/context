@@ -132,6 +132,12 @@ async function runThemeCheck(webUrl: string, serverUrl: string, isDark: boolean)
     dark: isDark,
   });
   try {
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width: VIEW_W,
+      height: VIEW_H,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
     await cdp.send("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-color-scheme", value: tag }],
     });

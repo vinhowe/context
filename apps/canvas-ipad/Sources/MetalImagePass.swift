@@ -320,7 +320,7 @@ final class MetalImagePass {
       return resolveMediaImage(asset)
     case .media_pdf_page:
       return resolvePdfPage(asset)
-    case .widget_snapshot:
+    case .widget_snapshot, .widget_html:
       return resolveWidgetSnapshot(asset)
     }
   }

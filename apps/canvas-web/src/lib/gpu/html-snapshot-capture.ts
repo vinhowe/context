@@ -1,0 +1,108 @@
+import { isSafeImageDataUrl } from "../wasm/widget-types.ts";
+import { buildRestingWidgetSrcdoc } from "../widget-srcdoc.ts";
+
+const MAX_CSS_DIM = 2048;
+const MIN_CSS_DIM = 32;
+const CAPTURE_TIMEOUT_MS = 1200;
+
+interface Drawable2dContextLike {
+  drawElementImage?: (...args: [el: Element, x: number, y: number, w?: number, h?: number]) => void;
+}
+
+export function clampWidgetCssDim(value: number): number {
+  if (!Number.isFinite(value)) return 240;
+  return Math.max(MIN_CSS_DIM, Math.min(MAX_CSS_DIM, Math.round(value)));
+}
+
+export function createRestingWidgetIframe(nodeId: string): HTMLIFrameElement {
+  const iframe = document.createElement("iframe");
+  iframe.setAttribute("drawable", "");
+  iframe.setAttribute("sandbox", "allow-same-origin");
+  iframe.setAttribute("inert", "");
+  iframe.setAttribute("aria-hidden", "true");
+  iframe.setAttribute("referrerpolicy", "no-referrer");
+  iframe.setAttribute("data-canvas-html-widget", nodeId);
+  iframe.tabIndex = -1;
+  iframe.style.cssText =
+    "position:absolute;top:0;left:0;border:0;margin:0;padding:0;pointer-events:none;background:transparent;";
+  return iframe;
+}
+
+function encodeBoundedCanvasSnapshot(canvas: HTMLCanvasElement): string | null {
+  for (const [mime, quality] of [
+    ["image/webp", 0.9] as const,
+    ["image/png", undefined] as const,
+    ["image/jpeg", 0.85] as const,
+    ["image/jpeg", 0.65] as const,
+  ]) {
+    try {
+      const url = quality === undefined ? canvas.toDataURL(mime) : canvas.toDataURL(mime, quality);
+      if (isSafeImageDataUrl(url)) return url;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+export function isHostDarkTheme(): boolean {
+  if (typeof document === "undefined") return false;
+  return (
+    document.documentElement.classList.contains("dark") ||
+    Boolean(globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches)
+  );
+}
+
+/** Rasterize a scriptless resting widget HTML snapshot via 2D HTML-in-Canvas when supported by the browser. */
+export async function captureHtmlSnapshotDataUrl(opts: {
+  html: string;
+  title?: string | null | undefined;
+  isDark?: boolean | undefined;
+  width: number;
+  height: number;
+}): Promise<string | null> {
+  if (typeof document === "undefined" || opts.html.trim().length === 0) return null;
+  const probeCanvas = document.createElement("canvas");
+  if (!("content" in probeCanvas)) return null;
+  const ctx = probeCanvas.getContext("2d") as Drawable2dContextLike | null;
+  if (!ctx || typeof ctx.drawElementImage !== "function") return null;
+
+  const cssW = clampWidgetCssDim(opts.width);
+  const cssH = clampWidgetCssDim(opts.height);
+  const scale = Math.min(2, Math.max(1, globalThis.devicePixelRatio || 1));
+  const pxW = Math.min(1024, Math.round(cssW * scale));
+  const pxH = Math.min(1024, Math.round(cssH * scale));
+  probeCanvas.width = pxW;
+  probeCanvas.height = pxH;
+  probeCanvas.setAttribute("content", "drawable");
+  probeCanvas.style.cssText = `position:fixed;left:0;top:0;width:${cssW}px;height:${cssH}px;opacity:0;pointer-events:none;z-index:-1;`;
+
+  const iframe = createRestingWidgetIframe("snapshot-capture");
+  iframe.style.width = `${cssW}px`;
+  iframe.style.height = `${cssH}px`;
+  probeCanvas.appendChild(iframe);
+  document.body.appendChild(probeCanvas);
+
+  try {
+    const isDark = opts.isDark ?? isHostDarkTheme();
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, CAPTURE_TIMEOUT_MS);
+      iframe.addEventListener(
+        "load",
+        () => {
+          clearTimeout(timer);
+          requestAnimationFrame(() => resolve());
+        },
+        { once: true },
+      );
+      iframe.srcdoc = buildRestingWidgetSrcdoc({ html: opts.html, title: opts.title, isDark });
+    });
+    ctx.drawElementImage(iframe, 0, 0, pxW, pxH);
+    return encodeBoundedCanvasSnapshot(probeCanvas);
+  } catch {
+    return null;
+  } finally {
+    iframe.srcdoc = "";
+    probeCanvas.remove();
+  }
+}

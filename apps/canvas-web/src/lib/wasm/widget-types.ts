@@ -27,9 +27,11 @@ export type WidgetPostMessage =
   | { type: "ready" }
   | { type: "widgetState"; stateJson: string; summary?: string | undefined }
   | { type: "snapshot"; dataUrl: string }
+  | { type: "domSnapshot"; html: string }
   | { type: "error"; message: string };
 
 const MAX_WIDGET_SNAPSHOT_BYTES = 512 * 1024;
+const MAX_WIDGET_DOM_SNAPSHOT_BYTES = 256 * 1024;
 const MAX_WIDGET_STATE_BYTES = 256 * 1024;
 const MAX_WIDGET_ERROR_CHARS = 240;
 
@@ -152,17 +154,28 @@ function parseErrorPostMessage(raw: Record<string, unknown>): WidgetPostMessage 
   return { type: "error", message };
 }
 
-/** Parse and validate an untrusted `postMessage` payload from a sandboxed widget iframe. */
-export function parseWidgetPostMessage(raw: unknown): WidgetPostMessage | null {
-  if (!isRecord(raw)) return null;
-  const kind = asString(raw.type);
-  if (kind === "ready") return { type: "ready" };
-  if (kind === "widgetState" || kind === "state") return parseStatePostMessage(raw);
+function parseSnapshotOrDomMessage(kind: string, raw: Record<string, unknown>): WidgetPostMessage | null {
   if (kind === "snapshot") {
     const dataUrl = asString(raw.dataUrl);
     return dataUrl !== null && isSafeImageDataUrl(dataUrl) ? { type: "snapshot", dataUrl } : null;
   }
+  if (kind === "domSnapshot") {
+    const html = asString(raw.html);
+    return html !== null && html.length > 0 && html.length <= MAX_WIDGET_DOM_SNAPSHOT_BYTES
+      ? { type: "domSnapshot", html }
+      : null;
+  }
   return kind === "error" ? parseErrorPostMessage(raw) : null;
+}
+
+/** Parse and validate an untrusted `postMessage` payload from a sandboxed widget iframe. */
+export function parseWidgetPostMessage(raw: unknown): WidgetPostMessage | null {
+  if (!isRecord(raw)) return null;
+  const kind = asString(raw.type);
+  if (kind === null) return null;
+  if (kind === "ready") return { type: "ready" };
+  if (kind === "widgetState" || kind === "state") return parseStatePostMessage(raw);
+  return parseSnapshotOrDomMessage(kind, raw);
 }
 
 interface WidgetStrings {

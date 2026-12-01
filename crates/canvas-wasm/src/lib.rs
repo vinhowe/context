@@ -440,6 +440,12 @@ impl WasmCanvas {
         self.engine.set_dpr(dpr);
     }
 
+    /// Enable or disable host HTML-in-Canvas GPU compositing for resting `Widget` nodes.
+    #[wasm_bindgen(js_name = setHtmlInCanvasEnabled)]
+    pub fn set_html_in_canvas_enabled(&mut self, enabled: bool) {
+        self.engine.set_html_in_canvas_enabled(enabled);
+    }
+
     /// Report client-side media blob / PDF page resolution status (`"loading" | "loaded" | "missing" | "error"`).
     #[wasm_bindgen(js_name = setMediaAssetStatus)]
     pub fn set_media_asset_status(&mut self, sha256: &str, page_index: Option<u32>, status: &str) {

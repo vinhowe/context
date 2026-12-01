@@ -122,6 +122,7 @@ const fn kind_tag(kind: ImageAssetKind) -> u8 {
         ImageAssetKind::MediaImage => 1,
         ImageAssetKind::MediaPdfPage => 2,
         ImageAssetKind::WidgetSnapshot => 3,
+        ImageAssetKind::WidgetHtml => 4,
     }
 }
 
@@ -145,6 +146,7 @@ fn fnv1a_opt_str(hash: &mut u64, val: Option<&str>) {
 
 struct AssetKeySpec<'a> {
     kind: ImageAssetKind,
+    node_id: Option<&'a str>,
     sha256: Option<&'a str>,
     mime: Option<&'a str>,
     page_index: Option<u32>,
@@ -158,6 +160,7 @@ struct AssetKeySpec<'a> {
 fn hash_asset_key(spec: &AssetKeySpec<'_>) -> u64 {
     let mut h = 0xcbf2_9ce4_8422_2325_u64;
     fnv1a_step(&mut h, &[kind_tag(spec.kind)]);
+    fnv1a_opt_str(&mut h, spec.node_id);
     fnv1a_opt_str(&mut h, spec.sha256.or(spec.data_url));
     match spec.page_index {
         Some(p) => {
@@ -173,6 +176,7 @@ fn hash_asset_key(spec: &AssetKeySpec<'_>) -> u64 {
 
 fn descriptor_matches_spec(desc: &ImageAssetDescriptor, spec: &AssetKeySpec<'_>) -> bool {
     desc.kind == spec.kind
+        && desc.node_id.as_deref() == spec.node_id
         && desc.sha256.as_deref() == spec.sha256
         && desc.page_index == spec.page_index
         && desc.data_url.as_deref() == spec.data_url
@@ -220,6 +224,7 @@ fn allocate_texture_id(
     image_assets.push(ImageAssetDescriptor {
         texture_id: tid,
         kind: spec.kind,
+        node_id: spec.node_id.map(str::to_owned),
         sha256: spec.sha256.map(str::to_owned),
         mime: spec.mime.map(str::to_owned),
         page_index: spec.page_index,
@@ -301,6 +306,7 @@ fn resolve_valid_media<T: TextCrdt>(
             let tid = allocate_texture_id(
                 &AssetKeySpec {
                     kind: ImageAssetKind::MediaImage,
+                    node_id: None,
                     sha256: Some(&norm_sha),
                     mime: Some(mime),
                     page_index: None,
@@ -330,6 +336,7 @@ fn resolve_valid_media<T: TextCrdt>(
             let tid = allocate_texture_id(
                 &AssetKeySpec {
                     kind: ImageAssetKind::MediaPdfPage,
+                    node_id: None,
                     sha256: Some(&norm_sha),
                     mime: None,
                     page_index: Some(*page_index),
@@ -489,10 +496,51 @@ pub(crate) fn pack_widget_snapshot(
     let tid = allocate_texture_id(
         &AssetKeySpec {
             kind: ImageAssetKind::WidgetSnapshot,
+            node_id: None,
             sha256: None,
             mime: None,
             page_index: None,
             data_url: Some(data_url),
+            world_width: bounds.width,
+            world_height: bounds.height,
+            target_px_w,
+            target_px_h,
+        },
+        &mut bufs.image_assets,
+        &mut bufs.image_dedup,
+    );
+    push_image_quad_op(bufs, camera, (bounds, rot), (IMAGE_FLAG_BORDER, tid, alpha));
+}
+
+/// Emit an unactivated `NodeKind::Widget` HTML-in-Canvas quad in exact scene `z_order`.
+pub(crate) fn pack_widget_html(
+    pose: (Rect, f64),
+    widget: (&str, Option<&str>),
+    alpha: f32,
+    view: (Camera, f64),
+    bufs: &mut FrameBuffers,
+) {
+    let (bounds, rot) = pose;
+    let (node_id, fallback_data_url) = widget;
+    let (camera, dpr) = view;
+    if !(bounds.x.is_finite()
+        && bounds.y.is_finite()
+        && bounds.width.is_finite()
+        && bounds.height.is_finite()
+        && bounds.width > 0.0
+        && bounds.height > 0.0)
+    {
+        return;
+    }
+    let (target_px_w, target_px_h) = compute_target_px(bounds, camera.zoom, dpr);
+    let tid = allocate_texture_id(
+        &AssetKeySpec {
+            kind: ImageAssetKind::WidgetHtml,
+            node_id: Some(node_id),
+            sha256: None,
+            mime: None,
+            page_index: None,
+            data_url: fallback_data_url,
             world_width: bounds.width,
             world_height: bounds.height,
             target_px_w,
@@ -562,6 +610,7 @@ pub(crate) fn pack_prefetch_media(
                 let _ = allocate_texture_id(
                     &AssetKeySpec {
                         kind: ImageAssetKind::MediaImage,
+                        node_id: None,
                         sha256: Some(&norm_sha),
                         mime: Some(mime),
                         page_index: None,
@@ -588,6 +637,7 @@ pub(crate) fn pack_prefetch_media(
                 let _ = allocate_texture_id(
                     &AssetKeySpec {
                         kind: ImageAssetKind::MediaPdfPage,
+                        node_id: None,
                         sha256: Some(&norm_sha),
                         mime: None,
                         page_index: Some(*page_index),

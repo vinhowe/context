@@ -1,0 +1,245 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { ImageAssetDescriptor } from "../wasm/types.ts";
+import { buildRestingWidgetSrcdoc, sanitizeRestingWidgetHtml, WIDGET_RESTING_CSP } from "../widget-srcdoc.ts";
+import { type DrawableCanvasLike, HtmlInCanvasPool, supportsHtmlInCanvas } from "./html-in-canvas.ts";
+import { IMAGE_STATE_TEXTURE } from "./image-shader.ts";
+import type { GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
+
+interface FakeEl {
+  tagName: string;
+  attrs: Map<string, string>;
+  listeners: Map<string, Array<(ev: Event) => void>>;
+  style: { cssText: string; width: string; height: string };
+  srcdoc: string;
+  tabIndex: number;
+  removed: boolean;
+  setAttribute(name: string, val: string): void;
+  getAttribute(name: string): string | null;
+  addEventListener(type: string, fn: (ev: Event) => void): void;
+  removeEventListener(type: string, fn: (ev: Event) => void): void;
+  dispatch(type: string, ev?: Partial<Event> & { changedElements?: Element[] }): void;
+  remove(): void;
+}
+
+function makeFakeElement(tag: string): FakeEl {
+  const attrs = new Map<string, string>();
+  const listeners = new Map<string, Array<(ev: Event) => void>>();
+  return {
+    tagName: tag.toUpperCase(),
+    attrs,
+    listeners,
+    style: { cssText: "", width: "", height: "" },
+    srcdoc: "",
+    tabIndex: 0,
+    removed: false,
+    setAttribute(name: string, val: string) {
+      attrs.set(name, val);
+    },
+    getAttribute(name: string) {
+      return attrs.get(name) ?? null;
+    },
+    addEventListener(type: string, fn: (ev: Event) => void) {
+      const list = listeners.get(type) ?? [];
+      list.push(fn);
+      listeners.set(type, list);
+    },
+    removeEventListener(type: string, fn: (ev: Event) => void) {
+      const list = listeners.get(type);
+      if (!list) return;
+      listeners.set(
+        type,
+        list.filter((f) => f !== fn),
+      );
+    },
+    dispatch(type: string, ev?: Partial<Event> & { changedElements?: Element[] }) {
+      for (const fn of listeners.get(type) ?? []) fn((ev ?? { type }) as Event);
+    },
+    remove() {
+      this.removed = true;
+    },
+  };
+}
+
+function makeFakeGpu(withDrawElement: boolean) {
+  const textures: Array<GpuTextureLike & { destroyed: boolean }> = [];
+  const drawCalls: Array<{ source: HTMLElement; texture: GpuTextureLike }> = [];
+  const device: GpuDeviceLike = {
+    limits: { maxTextureDimension2D: 4096 },
+    queue: {
+      writeBuffer: () => undefined,
+      writeTexture: () => undefined,
+      copyExternalImageToTexture: () => undefined,
+      ...(withDrawElement
+        ? {
+            drawElementImageToTexture: (src, dst) => {
+              drawCalls.push({ source: src.source, texture: dst.texture });
+            },
+          }
+        : {}),
+      submit: () => undefined,
+    },
+    createShaderModule: () => ({}),
+    createRenderPipeline: () => ({ getBindGroupLayout: () => ({}) }),
+    createBuffer: (d) => ({ size: d.size, destroy: () => undefined }),
+    createTexture: (d) => {
+      const tex = {
+        width: d.size[0],
+        height: d.size[1],
+        destroyed: false,
+        createView: () => ({ tex }),
+        destroy() {
+          this.destroyed = true;
+        },
+      };
+      textures.push(tex);
+      return tex;
+    },
+    createSampler: () => ({}),
+    createBindGroup: (desc) => ({ bindGroup: desc }),
+    createCommandEncoder: () => ({
+      beginRenderPass: () => ({
+        setPipeline: () => undefined,
+        setBindGroup: () => undefined,
+        draw: () => undefined,
+        end: () => undefined,
+      }),
+      finish: () => ({}),
+    }),
+    destroy: () => undefined,
+  };
+  const pipeline: GpuPipelineLike = { getBindGroupLayout: () => ({}) };
+  return { device, pipeline, textures, drawCalls };
+}
+
+function makeWidgetHtmlDesc(nodeId: string, w = 280, h = 180): ImageAssetDescriptor {
+  return {
+    texture_id: 7,
+    kind: "widget_html",
+    node_id: nodeId,
+    world_width: w,
+    world_height: h,
+    target_px_w: w * 2,
+    target_px_h: h * 2,
+  };
+}
+
+void describe("HTML-in-Canvas sanitization & resting srcdoc", () => {
+  void it("strips scripts, frames, meta/base tags, inline handlers, and javascript URLs", () => {
+    const dirty =
+      '<meta http-equiv="refresh" content="0;url=https://evil.test"><script>alert(1)</script>' +
+      '<div onclick="pwn()" onmouseover=pwn2()><a href="javascript:alert(2)">Link</a><iframe src="https://x"></iframe><b>Safe</b></div>';
+    const clean = sanitizeRestingWidgetHtml(dirty);
+    assert.ok(!clean.toLowerCase().includes("<script"));
+    assert.ok(!clean.toLowerCase().includes("<meta"));
+    assert.ok(!clean.toLowerCase().includes("<iframe"));
+    assert.ok(!clean.toLowerCase().includes("onclick"));
+    assert.ok(!clean.toLowerCase().includes("onmouseover"));
+    assert.ok(!clean.toLowerCase().includes("javascript:"));
+    assert.ok(clean.includes("<b>Safe</b>"));
+  });
+
+  void it("builds resting srcdoc with script-src none CSP and OKLCH light/dark tokens", () => {
+    const darkDoc = buildRestingWidgetSrcdoc({ html: "<div>Card</div>", title: "Demo", isDark: true });
+    assert.ok(darkDoc.includes(WIDGET_RESTING_CSP));
+    assert.ok(darkDoc.includes("script-src 'none'"));
+    assert.ok(darkDoc.includes('data-theme="dark"'));
+    assert.ok(darkDoc.includes("--ctx-surface"));
+
+    const lightDoc = buildRestingWidgetSrcdoc({ html: "<div>Card</div>", title: "Demo", isDark: false });
+    assert.ok(lightDoc.includes('data-theme="light"'));
+  });
+});
+
+void describe("HtmlInCanvasPool feature detection & WebGPU texture lifecycle", () => {
+  void it("detects HTML-in-Canvas only when both canvas and GPUQueue expose the API", () => {
+    const gpuOn = makeFakeGpu(true);
+    const gpuOff = makeFakeGpu(false);
+    const drawableCanvas = { content: "fallback", getElementImageDefaultSize: () => ({ width: 100, height: 100 }) };
+    const plainCanvas = {};
+
+    assert.equal(supportsHtmlInCanvas(drawableCanvas as unknown as HTMLCanvasElement, gpuOn.device), true);
+    assert.equal(supportsHtmlInCanvas(drawableCanvas as unknown as HTMLCanvasElement, gpuOff.device), false);
+    assert.equal(supportsHtmlInCanvas(plainCanvas as unknown as HTMLCanvasElement, gpuOn.device), false);
+    assert.equal(supportsHtmlInCanvas(null, gpuOn.device), false);
+  });
+
+  void it("mounts scriptless drawable iframes, uploads on load & paint, and cleans up on dispose", () => {
+    const created: FakeEl[] = [];
+    const origDoc = globalThis.document;
+    globalThis.document = {
+      createElement: (tag: string) => {
+        const el = makeFakeElement(tag);
+        created.push(el);
+        return el as unknown as HTMLElement;
+      },
+    } as unknown as Document;
+
+    try {
+      const children: FakeEl[] = [];
+      let paintRequests = 0;
+      const canvasBase = makeFakeElement("canvas");
+      const canvas = Object.assign(canvasBase, {
+        content: "fallback",
+        appendChild: (el: FakeEl) => {
+          children.push(el);
+          return el;
+        },
+        requestPaint: () => {
+          paintRequests += 1;
+        },
+        getElementImageDefaultSize: () => ({ width: 560, height: 360 }),
+      }) as unknown as DrawableCanvasLike;
+
+      const { device, pipeline, textures, drawCalls } = makeFakeGpu(true);
+      const pool = new HtmlInCanvasPool({ canvas, device, pipeline, sampler: {}, maxDim: 4096 });
+      let dirtyCount = 0;
+      pool.setOnDirty(() => {
+        dirtyCount += 1;
+      });
+      assert.equal(canvasBase.getAttribute("content"), "drawable");
+
+      pool.syncSources(new Map([["w-1", { html: "<div>Hello</div>", title: "T", revisionKey: "r1" }]]));
+      // Before iframe load completes, returns null so fallback snapshot or loading state renders cleanly.
+      assert.equal(pool.resolve(makeWidgetHtmlDesc("w-1"), false), null);
+      assert.equal(children.length, 1);
+      const iframe = children[0];
+      assert.ok(iframe);
+      assert.equal(iframe.getAttribute("drawable"), "");
+      assert.equal(iframe.getAttribute("sandbox"), "allow-same-origin");
+      assert.equal(iframe.getAttribute("inert"), "");
+
+      // Simulate iframe load -> triggers dirty & uploads via drawElementImageToTexture.
+      iframe.dispatch("load");
+      assert.equal(paintRequests, 1);
+      assert.equal(dirtyCount, 1);
+
+      const slot1 = pool.resolve(makeWidgetHtmlDesc("w-1"), false);
+      assert.ok(slot1);
+      assert.equal(slot1.state, IMAGE_STATE_TEXTURE);
+      assert.equal(drawCalls.length, 1);
+      assert.equal(textures.length, 1);
+      assert.equal(textures[0]?.width, 560);
+      assert.equal(textures[0]?.height, 360);
+
+      // Second frame with no changes reuses cached texture (zero extra GPU uploads).
+      const slot2 = pool.resolve(makeWidgetHtmlDesc("w-1"), false);
+      assert.ok(slot2);
+      assert.equal(drawCalls.length, 1);
+
+      // Paint event on canvas marks iframe dirty and re-uploads into the existing texture.
+      canvasBase.dispatch("paint", { changedElements: [iframe as unknown as Element] });
+      assert.equal(dirtyCount, 2);
+      assert.ok(pool.resolve(makeWidgetHtmlDesc("w-1"), false));
+      assert.equal(drawCalls.length, 2);
+      assert.equal(textures.length, 1);
+
+      // Dispose destroys textures and detaches iframe.
+      pool.dispose();
+      assert.equal(textures[0]?.destroyed, true);
+      assert.equal(iframe.removed, true);
+    } finally {
+      globalThis.document = origDoc;
+    }
+  });
+});

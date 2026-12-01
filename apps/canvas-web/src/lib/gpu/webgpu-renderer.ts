@@ -1,3 +1,4 @@
+import type { WidgetHtmlSource } from "./html-in-canvas";
 import { ImagePass, type ImagePassOptions } from "./image-pass";
 import { COMPOSITE_WGSL, RETICLE_WGSL } from "./reticle-shader";
 import { GRID_WGSL, INK_WGSL, RECT_WGSL } from "./shaders";
@@ -77,8 +78,16 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     this.rectStore = new DynamicStorageBuffer(device, this.rectPipeline, this.uniformBuf);
     this.inkStore = new DynamicStorageBuffer(device, this.inkPipeline, this.uniformBuf);
     this.compositePass = new InkCompositePass(device, cfg.format, COMPOSITE_WGSL);
-    this.imagePass = new ImagePass(device, cfg.format, this.uniformBuf, cfg.options);
+    this.imagePass = new ImagePass(device, cfg.format, this.uniformBuf, { ...cfg.options, canvas });
     this.slugPass = new SlugPass(device, cfg.format, this.uniformBuf);
+  }
+
+  get supportsHtmlInCanvas(): boolean {
+    return this.imagePass.supportsHtmlInCanvas;
+  }
+
+  setWidgetSources(sources: ReadonlyMap<string, WidgetHtmlSource>): void {
+    this.imagePass.setWidgetSources(sources);
   }
 
   setMediaContext(ctx: MediaRenderContext): void {

@@ -27,6 +27,10 @@ verify-canvas-web:
 verify-render-parity:
     node --experimental-strip-types scripts/verify-render-parity.ts
 
+# Live Chrome 157+ WebGPU HTML-in-Canvas widget compositing & z-order gate
+verify-html-in-canvas:
+    node --experimental-strip-types scripts/verify-html-in-canvas.ts
+
 # Auto-format workspace (TS/Svelte/JSON + Rust)
 fmt:
     pnpm format

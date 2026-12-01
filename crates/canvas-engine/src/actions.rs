@@ -11,8 +11,9 @@ use crate::select::{delete_selection, duplicate_selection, nudge_selection, reor
 use crate::selection_style::{
     PropertyState, cycle_selection_connector_caps, selected_media_lock, selected_style_target_ids,
 };
+use crate::widget::WidgetCreateSpec;
 use crate::{CanvasEngine, ToolMode, ToolState};
-use canvas_math::Vec2;
+use canvas_math::{Rect, Vec2};
 use canvas_schema::{Command, EraserMode, Node, NodeId, NodeKind};
 use serde::Serialize;
 
@@ -29,6 +30,7 @@ pub enum ActionId {
     ToolLasso,
     ToolSection,
     ToolConnector,
+    InsertWidget,
     ToggleEraserMode,
     SetEraserModePixel,
     SetEraserModeStroke,
@@ -685,6 +687,25 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         ui_key_mods: 0,
     },
     ActionMeta {
+        id: ActionId::InsertWidget,
+        key: "insert.widget",
+        copy_id: "action.insert_widget",
+        fallback_title: "New Widget",
+        category: "Insert",
+        keywords: &[
+            "widget",
+            "html",
+            "interactive",
+            "embed",
+            "component",
+            "new",
+            "create",
+        ],
+        default_chord: None,
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
         id: ActionId::Undo,
         key: "edit.undo",
         copy_id: "action.undo",
@@ -1002,6 +1023,7 @@ fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> Acti
         ActionId::ToolLasso => engine.set_tool_mode(ToolMode::Lasso),
         ActionId::ToolSection => engine.set_tool_mode(ToolMode::Section),
         ActionId::ToolConnector => engine.set_tool_mode(ToolMode::Connector),
+        ActionId::InsertWidget => insert_starter_widget(engine, viewport),
         ActionId::ToggleEraserMode => {
             engine.prefs.eraser_mode = match engine.prefs.eraser_mode {
                 EraserMode::VectorSplit => EraserMode::WholeStroke,
@@ -1146,6 +1168,68 @@ fn unlock_all_media(engine: &mut CanvasEngine) {
         for id in unlocked_ids {
             engine.selection.insert(id);
         }
+    }
+}
+
+const STARTER_WIDGET_HTML: &str = concat!(
+    "<style>",
+    ".w{display:flex;flex-direction:column;justify-content:space-between;height:100%;padding:16px;",
+    "background:var(--ctx-surface,#fff);color:var(--ctx-fg,#18181b);font-family:system-ui,-apple-system,sans-serif}",
+    ".hdr{display:flex;align-items:center;justify-content:space-between;gap:8px}",
+    ".tag{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;",
+    "color:var(--ctx-accent,#4f46e5)}",
+    ".val{font-size:44px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;margin:8px 0}",
+    ".row{display:flex;gap:8px}",
+    "button{flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--ctx-border,rgba(0,0,0,.14));",
+    "background:var(--ctx-bg,#f4f4f5);color:var(--ctx-fg,#18181b);font-size:13px;font-weight:600;cursor:pointer}",
+    "button.primary{background:var(--ctx-accent,#4f46e5);color:#fff;border-color:transparent}",
+    "</style>",
+    "<div class=\"w\">",
+    "<div class=\"hdr\"><span class=\"tag\">HTML Widget</span></div>",
+    "<div id=\"count\" class=\"val\">0</div>",
+    "<div class=\"row\"><button id=\"dec\" type=\"button\">-1</button>",
+    "<button id=\"inc\" class=\"primary\" type=\"button\">+1</button></div>",
+    "</div>",
+    "<script>(function(){",
+    "var c=Number((window.__WIDGET_STATE__&&window.__WIDGET_STATE__.count)||0);",
+    "var el=document.getElementById('count');",
+    "function render(){if(el)el.textContent=String(c);}",
+    "function commit(n){c=n;render();if(window.widgetBridge)window.widgetBridge.setState({count:c},'Count: '+c);}",
+    "if(window.widgetBridge)window.widgetBridge.onStateUpdate(function(s){c=Number((s&&s.count)||0);render();});",
+    "document.getElementById('dec').addEventListener('click',function(){commit(c-1);});",
+    "document.getElementById('inc').addEventListener('click',function(){commit(c+1);});",
+    "render();",
+    "})();</script>"
+);
+
+fn insert_starter_widget(engine: &mut CanvasEngine, viewport: Vec2) {
+    let vp_w = if viewport.x.is_finite() && viewport.x > 0.0 {
+        viewport.x
+    } else {
+        1280.0
+    };
+    let vp_h = if viewport.y.is_finite() && viewport.y > 0.0 {
+        viewport.y
+    } else {
+        800.0
+    };
+    let center = engine
+        .camera
+        .screen_to_world(Vec2::new(vp_w * 0.5, vp_h * 0.5));
+    let w = 280.0;
+    let h = 180.0;
+    let bounds = Rect::new(center.x - w * 0.5, center.y - h * 0.5, w, h);
+    let spec = WidgetCreateSpec {
+        bundle_id: "starter.counter".to_owned(),
+        title: Some("Counter Widget".to_owned()),
+        html: Some(STARTER_WIDGET_HTML.to_owned()),
+        state_json: "{\"count\":0}".to_owned(),
+        summary: Some("Count: 0".to_owned()),
+    };
+    if let Ok(id) = engine.create_widget(bounds, spec) {
+        engine.selection.clear();
+        engine.selection.insert(id);
+        engine.set_tool_mode(ToolMode::Select);
     }
 }
 
