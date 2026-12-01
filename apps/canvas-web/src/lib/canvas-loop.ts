@@ -1,12 +1,16 @@
+const IDLE_WAKE_GAP_MS = 60;
+
 interface LoopHooks {
   signal: AbortSignal;
   targetEl?: Element | undefined;
   isActive?: (() => boolean) | undefined;
+  now?: (() => number) | undefined;
   input: {
     flushFrame: (nowMs: number) => boolean;
     hasPendingFrame: () => boolean;
   };
   onDirty: () => void;
+  onWake?: (() => void) | undefined;
   onStep: (dtSecs: number, isDark: boolean) => boolean;
 }
 
@@ -14,9 +18,11 @@ interface LoopHooks {
 export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop: () => void; schedule: () => void } {
   const mediaDark = window.matchMedia("(prefers-color-scheme: dark)");
   const visualViewport = window.visualViewport;
+  const getNow = hooks.now ?? (() => performance.now());
   let rafId = 0;
   let started = false;
   let lastTickMs = 0;
+  let lastActivityMs = 0;
   const active = (): boolean => (hooks.isActive ? hooks.isActive() : true);
   const canArm = (): boolean => started && !hooks.signal.aborted && rafId === 0 && active();
   const tick = (nowMs: number): void => {
@@ -26,11 +32,16 @@ export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop
     lastTickMs = nowMs;
     if (hooks.input.flushFrame(nowMs)) hooks.onDirty();
     const keepGoing = hooks.onStep(dtSecs, mediaDark.matches);
+    lastActivityMs = getNow();
     if (canArm() && (keepGoing || hooks.input.hasPendingFrame())) rafId = requestAnimationFrame(tick);
   };
   const schedule = (): void => {
     if (!canArm()) return;
-    lastTickMs = performance.now();
+    const now = getNow();
+    if (lastActivityMs === 0 || now - lastActivityMs > IDLE_WAKE_GAP_MS) {
+      hooks.onWake?.();
+    }
+    lastTickMs = now;
     rafId = requestAnimationFrame(tick);
   };
   const wake = (): void => {

@@ -31,7 +31,7 @@ import {
   mountCanvasRuntime,
 } from "#lib/canvas-runtime";
 import type { InvocationSource } from "#lib/canvas-toast-state";
-import { createCanvasWidgetBindings } from "#lib/canvas-widget-bindings";
+import { type CanvasWidgetBindings, createCanvasWidgetBindings } from "#lib/canvas-widget-bindings";
 import type { SurfaceRenderer } from "#lib/gpu/types";
 import { DEFAULT_BOOT_SESSION, type ResolvedBootSession } from "#lib/guest";
 import { openHostPalette } from "#lib/host-config";
@@ -56,6 +56,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   toolMode = $state<ToolMode>("select");
   toolPrefs = $state<ToolPrefsSnapshot>(DEFAULT_TOOL_PREFS);
   spacePanning = $state(false);
+  canvasPointerDown = $state(false);
   paletteOpen = $state(false);
   switcherOpen = $state(false);
   shareOpen = $state(false);
@@ -85,13 +86,14 @@ export class CanvasSessionController implements CanvasRuntimeSession {
 
   readonly prefsActions: PrefsActions;
   readonly styleActions: SelectionStyleActions;
+  readonly widgetBindings: CanvasWidgetBindings;
   readonly widgetActions: WidgetLayerActions;
-  readonly widgetTap: ReturnType<typeof createCanvasWidgetBindings>["widgetTap"];
+  readonly widgetTap: CanvasWidgetBindings["widgetTap"];
   readonly updateWidgetState: (id: string, json: string, sum?: string | null) => void;
   readonly onKeyDown: (ev: RawKeyEvent) => boolean;
   readonly onKeyUp: (code: string, nowMs: number) => void;
 
-  private readonly widgetCtrl: ReturnType<typeof createCanvasWidgetBindings>["widgetCtrl"];
+  private readonly widgetCtrl: CanvasWidgetBindings["widgetCtrl"];
 
   constructor(initialActive = true) {
     this.active = initialActive;
@@ -102,13 +104,23 @@ export class CanvasSessionController implements CanvasRuntimeSession {
       getRenderer: () => this.renderer,
       getLiveFrames: () => this.liveFrameCoord,
       isActive: () => this.active,
+      isReadOnly: () => this.bootSession.readOnly,
+      isApple: () => this.isApple,
       isSelectReady: () => !this.bootSession.readOnly && this.toolMode === "select",
       getSelectedIds: () => this.view.selectionOverlay.selected_ids,
       setWidgetView: (next) => {
         this.widgetView = next;
       },
+      onCanvasPointerActive: (down) => {
+        this.canvasPointerDown = down;
+      },
+      onOverlayChanged: () => {
+        this.refreshOverlayProjection();
+        this.markDirty();
+      },
       onCommitUi: this.commitAndDirty,
     });
+    this.widgetBindings = widgetBindings;
     this.widgetCtrl = widgetBindings.widgetCtrl;
     this.widgetActions = widgetBindings.widgetActions;
     this.widgetTap = widgetBindings.widgetTap;
@@ -148,6 +160,10 @@ export class CanvasSessionController implements CanvasRuntimeSession {
     this.toolPrefs.vim_mode && this.view.editSession !== null ? (this.vimSubMode ?? "normal") : null,
   );
 
+  readonly widgetsInteractive = $derived(
+    !this.bootSession.readOnly && this.toolMode === "select" && !this.spacePanning && !this.canvasPointerDown,
+  );
+
   readonly isEditingAny = $derived(
     this.view.editSession !== null ||
       this.editingSectionId !== null ||
@@ -168,7 +184,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
       isEditingAny: this.isEditingAny,
       editingSectionId: this.editingSectionId,
       editingConnectorId: this.editingConnectorId,
-      hasActiveWidget: this.widgetView.active !== null,
+      hasActiveWidget: this.widgetView.active !== null || this.widgetView.liveIds.size > 0,
     };
   }
 
@@ -190,6 +206,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
     } else {
       this.contextMenu = null;
       this.spacePanning = false;
+      this.widgetCtrl.refresh();
     }
     this.liveFrameCoord?.syncWidgets(this.widgetView.widgets, this.widgetView.active?.node_id ?? null, isActive);
   }
@@ -242,6 +259,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
     this.shareOpen = false;
     this.isDrawingInk = false;
     this.spacePanning = false;
+    this.canvasPointerDown = false;
     this.view = EMPTY_OVERLAY_SNAPSHOT;
   };
 
@@ -386,6 +404,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
     this.bridge = res.bridge;
     this.renderer = res.renderer;
     this.syncTransport = res.sync;
+    this.widgetBindings.syncOverlayCanvas(res.renderer);
   }
 
   setMetadata(meta: { boards: BoardSummary[]; folders: FolderSummary[]; currentTitle: string }): void {

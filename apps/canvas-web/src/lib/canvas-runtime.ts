@@ -254,6 +254,26 @@ function createHostCameraScheduler(el: HTMLCanvasElement, session: CanvasRuntime
   });
 }
 
+function mountRuntimeCleanups(
+  el: HTMLCanvasElement,
+  session: CanvasRuntimeSession,
+  media: { blobCache: BlobCache; pdfRasterizer: PdfRasterizer },
+  ctx: { profiler: CanvasFrameProfiler; getBoot: () => ResolvedBootSession; markDirty: () => void },
+): (() => void)[] {
+  return [
+    mountLiveFrames(session),
+    mountPaletteHost(session, ctx.getBoot),
+    mountCanvasDiagnostics(() => session.bridge, ctx.profiler, {
+      el,
+      getBoot: ctx.getBoot,
+      getToolMode: () => session.toolMode,
+      getRenderer: () => session.renderer,
+    }),
+    watchPrimaryPointerModality(() => session.bridge, session.commitAndDirty),
+    attachRuntimeMedia(el, session, media, { getBoot: ctx.getBoot, markDirty: ctx.markDirty }),
+  ];
+}
+
 /** Attach canvas input, RAF render loop, media drop/paste, and multi-board session manager; returns unmount cleanup. */
 export function mountCanvasRuntime(el: HTMLCanvasElement, session: CanvasRuntimeSession): () => void {
   const abort = new AbortController();
@@ -268,13 +288,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, session: CanvasRuntime
     loop?.schedule();
   };
   const input = createRuntimeInput(el, session, { cam, markDirty, schedule: () => loop?.schedule() });
-  const cleanups = [
-    mountLiveFrames(session),
-    mountPaletteHost(session, () => currentBoot),
-    mountCanvasDiagnostics(() => session.bridge, profiler),
-    watchPrimaryPointerModality(() => session.bridge, session.commitAndDirty),
-    attachRuntimeMedia(el, session, media, { getBoot: () => currentBoot, markDirty }),
-  ];
+  const cleanups = mountRuntimeCleanups(el, session, media, { profiler, getBoot: () => currentBoot, markDirty });
   input.attach();
   const mgr = createRuntimeSession(
     session,
@@ -289,6 +303,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, session: CanvasRuntime
     isActive: () => session.active,
     input,
     onDirty: markDirty,
+    onWake: () => profiler.noteWakeFromIdle(),
     onStep: (dtSecs, isDark) => stepHostFrame(el, { dtSecs, isDark }, session, { viewportSize: vp.size, profiler }),
   });
   session.wakeLoop = () => loop.schedule();

@@ -2,7 +2,7 @@ name: CanvasIPad
 options:
   bundleIdPrefix: dev.vin
   deploymentTarget:
-    iOS: "18.0"
+    iOS: "26.0"
   usesTabs: false
   indentWidth: 2
   tabWidth: 2

@@ -1,7 +1,27 @@
 // The renderer's window onto main: `window.sidebar` (typed by $shared/ipc) and `window.desktopBridge`
 // (the T3 desktop bridge subset consumed by `@context/agents`).
-import { contextBridge, ipcRenderer, webFrame } from "electron";
+import { contextBridge, ipcRenderer, sharedTexture, webFrame } from "electron";
 import type { Commands, Pushes, Requests } from "../shared/ipc";
+
+const SHARED_FRAME_MSG_TYPE = "__context_canvas_shared_frame__";
+let sharedFrameListenerCount = 0;
+
+if (typeof sharedTexture?.setSharedTextureReceiver === "function") {
+  sharedTexture.setSharedTextureReceiver(async ({ importedSharedTexture }, meta: unknown) => {
+    try {
+      const m = meta as { frameId?: unknown; seq?: unknown } | undefined;
+      if (sharedFrameListenerCount <= 0 || typeof m?.frameId !== "string" || typeof m.seq !== "number") return;
+      const videoFrame = importedSharedTexture.getVideoFrame();
+      window.postMessage({ type: SHARED_FRAME_MSG_TYPE, frameId: m.frameId, seq: m.seq, videoFrame }, "*", [
+        videoFrame,
+      ]);
+    } catch {
+      // Drop transient frame import errors cleanly; `finally` releases the shared handle.
+    } finally {
+      importedSharedTexture.release();
+    }
+  });
+}
 
 if (process.platform === "darwin" && location.hash === "#agents") {
   const syncInset = () => {
@@ -98,6 +118,20 @@ const api = {
     const handler = (_e: Electron.IpcRendererEvent, status: Pushes["canvas-frame:status"]) => cb(status);
     ipcRenderer.on("canvas-frame:status", handler);
     return () => ipcRenderer.removeListener("canvas-frame:status", handler);
+  },
+  onCanvasFrameVideo: (cb: (frame: { frameId: string; videoFrame: VideoFrame; seq: number }) => void): (() => void) => {
+    sharedFrameListenerCount += 1;
+    const handler = (ev: MessageEvent<unknown>) => {
+      if (ev.source !== window || !ev.data || typeof ev.data !== "object") return;
+      const d = ev.data as { type?: unknown; frameId?: unknown; seq?: unknown; videoFrame?: unknown };
+      if (d.type !== SHARED_FRAME_MSG_TYPE || typeof d.frameId !== "string" || typeof d.seq !== "number") return;
+      if (d.videoFrame instanceof VideoFrame) cb({ frameId: d.frameId, videoFrame: d.videoFrame, seq: d.seq });
+    };
+    window.addEventListener("message", handler);
+    return () => {
+      sharedFrameListenerCount = Math.max(0, sharedFrameListenerCount - 1);
+      window.removeEventListener("message", handler);
+    };
   },
 };
 

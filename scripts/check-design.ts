@@ -57,11 +57,20 @@ function readIndex(path: string): string | null {
   }
 }
 
-function readHead(path: string): string | null {
+function readRef(ref: string, path: string): string | null {
   try {
-    return git("show", `HEAD:${path}`);
+    return git("show", `${ref}:${path}`);
   } catch {
     return null;
+  }
+}
+
+function baselineRefs(): string[] {
+  try {
+    git("rev-parse", "--verify", "-q", "MERGE_HEAD");
+    return ["HEAD", "MERGE_HEAD"];
+  } catch {
+    return ["HEAD"];
   }
 }
 
@@ -108,6 +117,7 @@ function check(mode: Mode, args: string[]): DesignProblem[] {
   if (!paths.length) return [];
   const knownTokens = collectKnownTokens(ROOT);
   const readNow = mode === "staged" ? readIndex : readDisk;
+  const refs = mode === "all" ? [] : baselineRefs();
   const found: DesignProblem[] = [];
   for (const path of paths) {
     const afterText = readNow(path);
@@ -117,9 +127,12 @@ function check(mode: Mode, args: string[]): DesignProblem[] {
       found.push(...after);
       continue;
     }
-    const beforeText = readHead(path);
-    const before = beforeText === null ? [] : lintDesignFile(path, beforeText, knownTokens);
-    found.push(...ratchetDesign(before, after));
+    let remaining = after;
+    for (const ref of refs) {
+      const beforeText = readRef(ref, path);
+      if (beforeText !== null) remaining = ratchetDesign(lintDesignFile(path, beforeText, knownTokens), remaining);
+    }
+    found.push(...remaining);
   }
   return found.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 }

@@ -133,6 +133,7 @@ export function buildFrameView(
   }
   const imageQuads = sliceF32(memory, canvas.imageQuadDataPtr(), canvas.imageQuadFloatCount());
   const imageAssetsEpoch = canvas.imageAssetsEpoch();
+  const drawOps = sliceF32(memory, canvas.drawOpDataPtr(), canvas.drawOpFloatCount());
   return {
     originX: canvas.cameraOriginX(),
     originY: canvas.cameraOriginY(),
@@ -143,7 +144,8 @@ export function buildFrameView(
     isDark: query.isDark,
     rects: sliceF32(memory, canvas.rectDataPtr(), canvas.rectFloatCount()),
     inkSegments: sliceF32(memory, canvas.inkDataPtr(), canvas.inkFloatCount()),
-    drawOps: sliceF32(memory, canvas.drawOpDataPtr(), canvas.drawOpFloatCount()),
+    drawOps,
+    overlayDrawOpStart: canvas.overlayDrawOpStart?.() ?? drawOps.length,
     glyphs: sliceF32(memory, canvas.glyphDataPtr(), canvas.glyphFloatCount()),
     slugCurves: sliceF32(memory, canvas.slugCurveDataPtr(), canvas.slugCurveFloatCount()),
     slugBands: sliceU32(memory, canvas.slugBandDataPtr(), canvas.slugBandU32Count()),

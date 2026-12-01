@@ -1,5 +1,6 @@
+import type { RendererDiagnostics } from "./types.ts";
 import { isLinearSurfaceFormat } from "./webgpu-helpers.ts";
-import type { GpuCanvasContextLike, GpuDeviceLike } from "./webgpu-types.ts";
+import type { GpuCanvasContextLike, GpuDeviceLike, GpuRuntime } from "./webgpu-types.ts";
 
 export interface SurfaceColorConfig {
   format: string;
@@ -115,6 +116,101 @@ export function configureWebGpuSurface(
     toneMappingMode: "standard",
     supportsToneMapping: false,
   };
+}
+
+export interface GpuErrorTracker {
+  gpuErrorCount: number;
+  lastGpuError: string | null;
+  deviceLostReason: string | null;
+}
+
+/** Resize a WebGPU canvas backing store only when its physical pixel dimensions actually change. */
+export function syncCanvasPixelSize(canvas: HTMLCanvasElement, pixelW: number, pixelH: number): void {
+  if (canvas.width !== pixelW || canvas.height !== pixelH) {
+    canvas.width = pixelW;
+    canvas.height = pixelH;
+  }
+}
+
+/** Build a zero-overhead on-demand diagnostics snapshot for `window.__canvasGpu()`. */
+export function buildRendererDiagnostics(
+  surface: SurfaceColorConfig,
+  errors: GpuErrorTracker,
+  state: {
+    supportsHtmlInCanvas: boolean;
+    overlayConfigured: boolean;
+    overlayActive: boolean;
+    lastOverlaySplit: number;
+    lastDrawOpCount: number;
+    liveFrames: RendererDiagnostics["liveFrames"];
+  },
+): RendererDiagnostics {
+  return {
+    backend: "webgpu",
+    surfaceFormat: surface.format,
+    isLinear: surface.isLinear,
+    toneMappingMode: surface.toneMappingMode,
+    ...state,
+    ...errors,
+  };
+}
+
+/** Attach minimal, zero-overhead `uncapturederror` + `device.lost` telemetry to a `GPUDevice`. */
+export function attachGpuErrorTelemetry(device: GpuDeviceLike): GpuErrorTracker {
+  const tracker: GpuErrorTracker = { gpuErrorCount: 0, lastGpuError: null, deviceLostReason: null };
+  device.addEventListener?.("uncapturederror", (ev) => {
+    const msg = ev.error?.message ?? "Unknown WebGPU error";
+    tracker.gpuErrorCount += 1;
+    tracker.lastGpuError = msg;
+    if (tracker.gpuErrorCount <= 10) console.error("[canvas-web] WebGPU uncapturederror:", msg);
+  });
+  void device.lost?.then((info) => {
+    if (info.reason === "destroyed") return;
+    const reason = (info.message?.length ? info.message : info.reason) ?? "lost";
+    tracker.deviceLostReason = reason;
+    console.error("[canvas-web] WebGPU device lost:", reason);
+  });
+  return tracker;
+}
+
+/** Request a WebGPU adapter, device, canvas context, and negotiated surface config. */
+export async function requestWebGpuSurface(
+  canvas: HTMLCanvasElement,
+): Promise<{ ctx: GpuCanvasContextLike; device: GpuDeviceLike; surface: SurfaceColorConfig } | null> {
+  const gpu = (navigator as unknown as { gpu?: GpuRuntime }).gpu;
+  if (!gpu) return null;
+  try {
+    const adapter = await gpu.requestAdapter();
+    if (!adapter) return null;
+    const device = await adapter.requestDevice();
+    const ctx = canvas.getContext("webgpu") as unknown as GpuCanvasContextLike | null;
+    if (!ctx) return null;
+    const surface = configureWebGpuSurface(ctx, device, gpu.getPreferredCanvasFormat());
+    return { ctx, device, surface };
+  } catch (err: unknown) {
+    console.warn("[canvas-web] WebGPU init failed:", err);
+    return null;
+  }
+}
+
+/** Configure a transparent foreground overlay WebGPU canvas matching the main swapchain's color space & format. */
+export function configureOverlaySurface(
+  ctx: GpuCanvasContextLike,
+  device: GpuDeviceLike,
+  cfg: SurfaceColorConfig,
+): boolean {
+  try {
+    ctx.configure({
+      device,
+      format: cfg.format,
+      alphaMode: "premultiplied",
+      ...(cfg.isLinear ? { colorSpace: cfg.colorSpace } : {}),
+      ...(cfg.supportsToneMapping ? { toneMapping: { mode: cfg.toneMappingMode } } : {}),
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

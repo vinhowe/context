@@ -79,6 +79,7 @@ declare module "$canvas-wasm" {
     inkFloatCount(): number;
     drawOpDataPtr(): number;
     drawOpFloatCount(): number;
+    overlayDrawOpStart?(): number;
     cameraOriginX(): number;
     cameraOriginY(): number;
     cameraZoom(): number;

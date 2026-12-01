@@ -1,111 +1,24 @@
 import type { CanvasOverlaySnapshot } from "#lib/canvas-projection";
+import type { RendererDiagnostics, SurfaceRenderer } from "#lib/gpu/types";
+import type { ResolvedBootSession } from "#lib/guest";
+import type { ToolMode } from "#lib/input";
 import type { CanvasBridge, CanvasViewportInspection } from "#lib/wasm/bridge";
+import {
+  CanvasFrameProfiler,
+  type CanvasPerfHandle,
+  type CanvasPerfSnapshot,
+  type CanvasPerfSummary,
+} from "./perf-profiler.ts";
+import {
+  createPerfBeaconFlusher,
+  detectWebPlatform,
+  observeLongAnimationFrames,
+  perfBuildCommit,
+  type PerfGesture,
+  type PerfGpuSummaryInput,
+} from "./perf-telemetry.ts";
 
-export interface CanvasPerfSummary {
-  frames: number;
-  p50FrameMs: number;
-  p90FrameMs: number;
-  p95FrameMs: number;
-  maxFrameMs: number;
-  over10ms: number;
-  over16ms: number;
-  avgWasmPrepMs: number;
-  maxWasmPrepMs: number;
-  avgGpuRenderMs: number;
-  maxGpuRenderMs: number;
-  avgCpuMs: number;
-  maxCpuMs: number;
-}
-
-export interface CanvasPerfHandle {
-  summary: () => CanvasPerfSummary;
-  reset: () => void;
-}
-
-declare global {
-  interface Window {
-    __canvasPerf?: CanvasPerfHandle;
-  }
-}
-
-const RING_CAPACITY = 120;
-const ACTIVE_GAP_MAX_MS = 250;
-
-function percentile(sorted: readonly number[], p: number): number {
-  if (sorted.length === 0) return 0;
-  const idx = Math.min(sorted.length - 1, Math.floor(sorted.length * p));
-  return Number((sorted[idx] ?? 0).toFixed(2));
-}
-
-function statsOf(values: readonly number[]): { avg: number; max: number } {
-  if (values.length === 0) return { avg: 0, max: 0 };
-  let sum = 0;
-  let max = 0;
-  for (const v of values) {
-    sum += v;
-    if (v > max) max = v;
-  }
-  return { avg: Number((sum / values.length).toFixed(2)), max: Number(max.toFixed(2)) };
-}
-
-/** Zero-allocation ring-buffer frame-phase profiler exposed as `window.__canvasPerf`. */
-export class CanvasFrameProfiler {
-  private readonly frameGaps = new Float64Array(RING_CAPACITY);
-  private readonly wasmPreps = new Float64Array(RING_CAPACITY);
-  private readonly gpuRenders = new Float64Array(RING_CAPACITY);
-  private readonly cpuTotals = new Float64Array(RING_CAPACITY);
-  private count = 0;
-  private cursor = 0;
-  private lastFrameTs = 0;
-
-  record(sample: { nowMs: number; wasmPrepMs: number; gpuRenderMs: number; cpuMs: number }): void {
-    const gap = this.lastFrameTs > 0 ? sample.nowMs - this.lastFrameTs : 0;
-    this.lastFrameTs = sample.nowMs;
-    const effectiveGap = gap > 0 && gap <= ACTIVE_GAP_MAX_MS ? gap : sample.cpuMs;
-    const i = this.cursor;
-    this.frameGaps[i] = effectiveGap;
-    this.wasmPreps[i] = sample.wasmPrepMs;
-    this.gpuRenders[i] = sample.gpuRenderMs;
-    this.cpuTotals[i] = sample.cpuMs;
-    this.cursor = (i + 1) % RING_CAPACITY;
-    if (this.count < RING_CAPACITY) this.count++;
-  }
-
-  reset(): void {
-    this.count = 0;
-    this.cursor = 0;
-    this.lastFrameTs = 0;
-  }
-
-  summary(): CanvasPerfSummary {
-    const n = this.count;
-    const gaps = Array.from(this.frameGaps.subarray(0, n)).sort((a, b) => a - b);
-    const wasm = statsOf(Array.from(this.wasmPreps.subarray(0, n)));
-    const gpu = statsOf(Array.from(this.gpuRenders.subarray(0, n)));
-    const cpu = statsOf(Array.from(this.cpuTotals.subarray(0, n)));
-    let over10ms = 0;
-    let over16ms = 0;
-    for (const g of gaps) {
-      if (g > 10) over10ms++;
-      if (g > 16.7) over16ms++;
-    }
-    return {
-      frames: n,
-      p50FrameMs: percentile(gaps, 0.5),
-      p90FrameMs: percentile(gaps, 0.9),
-      p95FrameMs: percentile(gaps, 0.95),
-      maxFrameMs: percentile(gaps, 1),
-      over10ms,
-      over16ms,
-      avgWasmPrepMs: wasm.avg,
-      maxWasmPrepMs: wasm.max,
-      avgGpuRenderMs: gpu.avg,
-      maxGpuRenderMs: gpu.max,
-      avgCpuMs: cpu.avg,
-      maxCpuMs: cpu.max,
-    };
-  }
-}
+export { CanvasFrameProfiler, type CanvasPerfHandle, type CanvasPerfSnapshot, type CanvasPerfSummary };
 
 export interface CanvasEditState {
   isEditingAny: boolean;
@@ -164,8 +77,8 @@ export function createCameraProjectionScheduler(deps: CameraHudSchedulerDeps) {
         const bridge = deps.getBridge();
         const el = deps.getCanvasEl();
         if (bridge && el) deps.setView(patchActiveEditOverlay(bridge, el, deps.getView(), edit));
-        if (edit.hasActiveWidget) deps.refreshWidgets();
       }
+      if (edit.hasActiveWidget) deps.refreshWidgets();
       clearTimer();
       settleTimer = setTimeout(() => {
         settleTimer = null;
@@ -256,22 +169,106 @@ export function patchHoverCursorOverlay(bridge: CanvasBridge, cur: CanvasOverlay
   return next.hover_cursor !== cur.selectionOverlay.hover_cursor ? { ...cur, selectionOverlay: next } : cur;
 }
 
-/** Mount `window.__canvasInspect` and `window.__canvasPerf` diagnostic handles and return cleanup. */
+export interface CanvasDiagnosticsOptions {
+  el?: HTMLCanvasElement | undefined;
+  getBoot?: (() => ResolvedBootSession) | undefined;
+  getToolMode?: (() => ToolMode) | undefined;
+  getRenderer?: (() => SurfaceRenderer | null) | undefined;
+}
+
+declare global {
+  interface Window {
+    __canvasGpu?: () => RendererDiagnostics | null;
+  }
+}
+
+function attachInputLatencyListeners(
+  el: HTMLCanvasElement,
+  profiler: CanvasFrameProfiler,
+  getToolMode: (() => ToolMode) | undefined,
+  signal: AbortSignal,
+): void {
+  const pointerGesture = (buttons: number): PerfGesture => {
+    if (buttons === 0) return "other";
+    const mode = getToolMode?.();
+    if (mode === "ink" || mode === "eraser") return "ink";
+    return mode === "hand" ? "pan_zoom" : "drag";
+  };
+  el.addEventListener("wheel", (e) => profiler.noteInput(e.timeStamp, "pan_zoom"), { passive: true, signal });
+  el.addEventListener("pointerdown", (e) => profiler.noteInput(e.timeStamp, pointerGesture(e.buttons || 1)), {
+    passive: true,
+    signal,
+  });
+  el.addEventListener(
+    "pointermove",
+    (e) => {
+      if (e.buttons !== 0) profiler.noteInput(e.timeStamp, pointerGesture(e.buttons));
+    },
+    { passive: true, signal },
+  );
+}
+
+function toGpuSummary(diag: RendererDiagnostics | null): PerfGpuSummaryInput | null {
+  if (!diag) return null;
+  return {
+    surfaceFormat: diag.surfaceFormat,
+    toneMappingMode: diag.toneMappingMode,
+    gpuErrorCount: diag.gpuErrorCount,
+    lastGpuError: diag.lastGpuError,
+    deviceLostReason: diag.deviceLostReason,
+    failedLiveUploads: diag.liveFrames.failedUploads,
+    lastUploadError: diag.liveFrames.lastUploadError,
+  };
+}
+
+/** Mount `window.__canvasInspect`, `window.__canvasPerf`, LoAF/input attribution, and idle `/api/perf` beacons. */
 export function mountCanvasDiagnostics(
   getBridge: () => CanvasBridge | null,
   profiler: CanvasFrameProfiler,
+  opts?: CanvasDiagnosticsOptions,
 ): () => void {
   if (typeof window === "undefined") return () => undefined;
+  const ac = new AbortController();
   const inspect = (): CanvasViewportInspection => {
     const bridge = getBridge();
     if (!bridge) throw new Error("Canvas bridge not ready");
     return bridge.inspectViewport(window.devicePixelRatio || 1);
   };
-  const perfHandle = { summary: () => profiler.summary(), reset: () => profiler.reset() };
+  const gpuDiag = (): RendererDiagnostics | null => opts?.getRenderer?.()?.diagnostics?.() ?? null;
+  const perfHandle: CanvasPerfHandle = {
+    summary: () => profiler.summary(),
+    snapshot: (nowMs) => profiler.snapshot(nowMs),
+    hitches: () => profiler.hitches(),
+    formatIssueContext: () => profiler.formatIssueContext(toGpuSummary(gpuDiag())),
+    reset: () => profiler.reset(),
+  };
   window.__canvasInspect = inspect;
   window.__canvasPerf = perfHandle;
+  window.__canvasGpu = gpuDiag;
+
+  if (opts?.el) attachInputLatencyListeners(opts.el, profiler, opts.getToolMode, ac.signal);
+  const stopLoaf = observeLongAnimationFrames((endTs, dur, script) => profiler.noteLoaf(endTs, dur, script));
+  const flusher = createPerfBeaconFlusher({
+    isGuest: () => opts?.getBoot?.().isGuest ?? false,
+    resetWindow: () => profiler.markBeaconFlushed(),
+    buildBeacon: () =>
+      profiler.buildBeacon({
+        platform: detectWebPlatform(),
+        commit: perfBuildCommit(),
+        boardId: opts?.getBoot?.().boardId,
+        gpu: toGpuSummary(gpuDiag()),
+      }),
+  });
+  profiler.setOnFrame(() => flusher.noteActivity());
+  window.addEventListener("pagehide", () => flusher.flushNow(true), { signal: ac.signal });
+
   return () => {
+    ac.abort();
+    stopLoaf();
+    profiler.setOnFrame(null);
+    flusher.dispose();
     if (window.__canvasInspect === inspect) delete window.__canvasInspect;
     if (window.__canvasPerf === perfHandle) delete window.__canvasPerf;
+    if (window.__canvasGpu === gpuDiag) delete window.__canvasGpu;
   };
 }

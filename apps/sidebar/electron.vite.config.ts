@@ -12,6 +12,8 @@ const catalogPath = resolve(repoRoot, "copy/catalog.toml");
 const canvasWasmEntry = resolve(repoRoot, "crates/canvas-wasm/pkg/canvas_wasm.js");
 const canvasServer = process.env.CANVAS_SERVER_URL ?? "https://canvas-dev.example.test";
 const buildCommit = (() => {
+  const fromEnv = process.env.BUILD_COMMIT?.trim();
+  if (fromEnv) return fromEnv;
   try {
     return execFileSync("git", ["rev-parse", "HEAD"], {
       cwd: repoRoot,

@@ -11,11 +11,11 @@ function cloneReviewImage(image: ReviewImageInput | undefined): ReviewPinImage |
   };
 }
 
-type PinStringKey = "app" | "branch" | "commit" | "selector" | "text";
+type PinStringKey = "app" | "branch" | "commit" | "selector" | "text" | "body";
 
 function toPinPayload(input: ReviewPinInput): ReviewPinCreate {
   const out: ReviewPinCreate = { intent: input.intent, note: input.note };
-  const textKeys: readonly PinStringKey[] = ["app", "branch", "commit", "selector", "text"];
+  const textKeys: readonly PinStringKey[] = ["app", "branch", "commit", "selector", "text", "body"];
   for (const k of textKeys) {
     const v = input[k];
     if (v) out[k] = v;
@@ -27,6 +27,16 @@ function toPinPayload(input: ReviewPinInput): ReviewPinCreate {
   const cloned = rawImages.map(cloneReviewImage).filter((img): img is ReviewPinImage => img !== undefined);
   if (cloned.length > 0) out.images = cloned;
   return out;
+}
+
+function withCanvasPerfBody(existing: string | undefined): string | undefined {
+  const perf = (
+    window as Window & { __canvasPerf?: { formatIssueContext?: () => string | null } }
+  ).__canvasPerf?.formatIssueContext?.();
+  if (!perf) return existing;
+  const trimmed = existing?.trimEnd() ?? "";
+  if (trimmed.includes("[perf]")) return existing;
+  return trimmed ? `${trimmed}\n\n${perf}` : perf;
 }
 
 export function createSidebarReviewTransport(): ReviewTransport {
@@ -41,7 +51,8 @@ export function createSidebarReviewTransport(): ReviewTransport {
       };
     },
     createPin(input) {
-      return window.sidebar.reviewCreate(toPinPayload(input));
+      const body = withCanvasPerfBody(input.body);
+      return window.sidebar.reviewCreate(toPinPayload({ ...input, ...(body ? { body } : {}) }));
     },
     dismissPin(id) {
       return window.sidebar.reviewDismiss(id);

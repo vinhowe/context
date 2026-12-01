@@ -23,6 +23,8 @@ export interface GpuDeviceLike {
   readonly limits?: {
     readonly maxTextureDimension2D?: number;
   };
+  readonly lost?: Promise<{ reason?: string; message?: string }>;
+  addEventListener?: (type: string, listener: (ev: { error?: { message?: string } }) => void) => void;
   queue: {
     writeBuffer: (buffer: GpuBufferLike, offset: number, data: ArrayBufferView | ArrayBuffer) => void;
     writeTexture: (
@@ -32,7 +34,7 @@ export interface GpuDeviceLike {
       size: [number, number],
     ) => void;
     copyExternalImageToTexture: (
-      source: { source: ImageBitmap | HTMLImageElement },
+      source: { source: ImageBitmap | HTMLImageElement | VideoFrame },
       dest: { texture: GpuTextureLike; premultipliedAlpha?: boolean; colorSpace?: "srgb" | "display-p3" },
       copySize: [number, number],
     ) => void;

@@ -50,6 +50,7 @@
   const liveFramesBridge: LiveAppFrameBridge = {
     syncFrames: (specs) => window.sidebar.canvasFramesSync([...specs]),
     onFramePaint: (cb) => window.sidebar.onCanvasFramePaint(cb),
+    onFrameVideo: (cb) => window.sidebar.onCanvasFrameVideo(cb),
     onFrameStatus: (cb) => window.sidebar.onCanvasFrameStatus(cb),
     sendInput: (frameId, event) => window.sidebar.canvasFramesInput(frameId, event),
     reload: (frameId) => window.sidebar.canvasFramesReload(frameId),

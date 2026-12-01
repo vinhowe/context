@@ -11,6 +11,7 @@
   import CanvasToolbar from "#lib/components/CanvasToolbar.svelte";
   import CommandPalette from "#lib/components/CommandPalette.svelte";
   import PdfRangeDialog from "#lib/components/PdfRangeDialog.svelte";
+  import PerfHud from "#lib/components/PerfHud.svelte";
   import SelectionBar from "#lib/components/SelectionBar.svelte";
   import ShareDialog from "#lib/components/ShareDialog.svelte";
   import ToolConfigBar from "#lib/components/ToolConfigBar.svelte";
@@ -174,6 +175,7 @@
   {/if}
 </div>
 
+<PerfHud />
 <CanvasToast bottomOffsetPx={bottomChromeHeight} />
 {#if !session.bootSession.readOnly && !session.bootSession.isGuest}
   <AgentTurnBanner bottomOffsetPx={bottomChromeHeight} />

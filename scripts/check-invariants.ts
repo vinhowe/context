@@ -65,11 +65,20 @@ function readIndex(path: string): string | null {
   }
 }
 
-function readHead(path: string): string | null {
+function readRef(ref: string, path: string): string | null {
   try {
-    return git("show", `HEAD:${path}`);
+    return git("show", `${ref}:${path}`);
   } catch {
     return null;
+  }
+}
+
+function baselineRefs(): string[] {
+  try {
+    git("rev-parse", "--verify", "-q", "MERGE_HEAD");
+    return ["HEAD", "MERGE_HEAD"];
+  } catch {
+    return ["HEAD"];
   }
 }
 
@@ -163,6 +172,7 @@ function check(mode: Mode, args: string[]): InvariantProblem[] {
   const out = runRepoWideChecks(mode);
   const paths = pathsFor(mode, args);
   const readNow = mode === "staged" ? readIndex : readDisk;
+  const refs = mode === "all" ? [] : baselineRefs();
   for (const path of paths) {
     const afterText = readNow(path);
     if (afterText === null) continue;
@@ -171,9 +181,12 @@ function check(mode: Mode, args: string[]): InvariantProblem[] {
       out.push(...after);
       continue;
     }
-    const beforeText = readHead(path);
-    const before = beforeText === null ? [] : lintInvariantFile(path, beforeText);
-    out.push(...ratchetInvariants(before, after));
+    let remaining = after;
+    for (const ref of refs) {
+      const beforeText = readRef(ref, path);
+      if (beforeText !== null) remaining = ratchetInvariants(lintInvariantFile(path, beforeText), remaining);
+    }
+    out.push(...remaining);
   }
   return out.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 }

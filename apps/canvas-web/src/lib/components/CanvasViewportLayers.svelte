@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { CANVAS_Z } from "#lib/canvas-layers";
   import type { CanvasSessionController } from "#lib/canvas-session.svelte";
   import CardEditorOverlay from "#lib/components/CardEditorOverlay.svelte";
   import ConnectorLabelLayer from "#lib/components/ConnectorLabelLayer.svelte";
@@ -6,6 +7,12 @@
   import WidgetLayer from "#lib/components/WidgetLayer.svelte";
 
   const { session }: { session: CanvasSessionController } = $props();
+  let overlayCanvasEl: HTMLCanvasElement | undefined = $state();
+  $effect(() => {
+    const el = overlayCanvasEl ?? null;
+    session.widgetBindings.setOverlayCanvas(el);
+    return () => session.widgetBindings.setOverlayCanvas(null);
+  });
 </script>
 
 <SectionLayer
@@ -23,14 +30,24 @@
 <WidgetLayer
   widgets={session.widgetView.widgets}
   activeWidget={session.widgetView.active}
-  sandboxNonce={session.widgetView.nonce}
+  liveIds={session.widgetView.liveIds}
+  resetNonce={session.widgetView.resetNonce}
   readOnly={session.bootSession.readOnly}
+  widgetsInteractive={session.widgetsInteractive}
+  widgetDrag={session.widgetBindings.widgetDrag}
+  onWidgetWheel={session.widgetBindings.onWidgetWheel}
   liveFrameStatuses={session.liveFrameStatuses}
   onUpdateWidgetState={session.updateWidgetState}
   onMessage={session.widgetActions.onMessage}
   onTimeout={session.widgetActions.onTimeout}
   onDone={session.widgetActions.onDone}
 />
+<canvas
+  bind:this={overlayCanvasEl}
+  aria-hidden="true"
+  class="pointer-events-none absolute inset-0 block h-full w-full"
+  style:z-index={CANVAS_Z.widgetOverlay}
+></canvas>
 {#if session.view.editSession}
   <CardEditorOverlay
     session={session.view.editSession}

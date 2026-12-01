@@ -69,6 +69,23 @@ function isCustomDialogAllowed(file: string): boolean {
   return file.startsWith("packages/agents/") || file.startsWith("apps/sidebar/");
 }
 
+function maskBalancedBraces(text: string): string {
+  let out = "";
+  let depth = 0;
+  for (const ch of text) {
+    if (ch === "{") {
+      depth++;
+      out += " ";
+    } else if (ch === "}" && depth > 0) {
+      depth--;
+      out += " ";
+    } else {
+      out += depth > 0 && ch !== "\n" ? " " : ch;
+    }
+  }
+  return out;
+}
+
 function lintSvelteHardcodedCopy(ctx: WebLintCtx, maskedMarkup: string): void {
   const stripped = maskedMarkup.replace(NON_COPY_TAGS_RE, (m) => m.replace(/[^\n]/g, " "));
   for (const m of stripped.matchAll(SVELTE_ATTR_COPY_RE)) {
@@ -81,9 +98,7 @@ function lintSvelteHardcodedCopy(ctx: WebLintCtx, maskedMarkup: string): void {
       message: `Move hardcoded \`${m[1] ?? "attr"}="${val.slice(0, 40)}"\` into copy/catalog.toml and read it via copy().`,
     });
   }
-  const textBetweenTags = stripped
-    .replace(/<[^>]+>/g, (m) => m.replace(/[^\n]/g, " "))
-    .replace(/\{[^}]*\}/g, (m) => m.replace(/[^\n]/g, " "));
+  const textBetweenTags = maskBalancedBraces(stripped).replace(/<[^>]+>/g, (m) => m.replace(/[^\n]/g, " "));
   for (const m of textBetweenTags.matchAll(/[^\n]+/g)) {
     const chunk = m[0];
     if (!isCatalogableCopy(chunk)) continue;

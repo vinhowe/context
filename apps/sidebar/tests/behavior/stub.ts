@@ -228,6 +228,7 @@ const NOOP_CANVAS_FRAMES = {
   canvasFramesInspect: () => Promise.resolve(null),
   onCanvasFramePaint: () => () => undefined,
   onCanvasFrameStatus: () => () => undefined,
+  onCanvasFrameVideo: () => () => undefined,
 };
 
 function installWindowApi(): void {

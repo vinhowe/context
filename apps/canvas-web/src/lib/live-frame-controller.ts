@@ -106,6 +106,16 @@ export function createLiveFrameCoordinator(deps: LiveFrameCoordinatorDeps): Live
     }
   });
 
+  const unsubVideo = bridge?.onFrameVideo?.((frame) => {
+    const renderer = deps.getRenderer();
+    if (disposed || !renderer?.uploadLiveVideoFrame) {
+      frame.videoFrame.close();
+      return;
+    }
+    renderer.uploadLiveVideoFrame(frame.frameId, frame.videoFrame, frame.seq);
+    schedule(frame.frameId);
+  });
+
   return {
     syncWidgets(widgets, activeId, tabActive) {
       if (!bridge || disposed) return;
@@ -126,8 +136,31 @@ export function createLiveFrameCoordinator(deps: LiveFrameCoordinatorDeps): Live
       for (const timer of settleTimers.values()) clearTimeout(timer);
       settleTimers.clear();
       unsubPaint?.();
+      unsubVideo?.();
       unsubStatus?.();
       bridge?.disposeAll();
     },
+  };
+}
+
+/** Mount a live-frame coordinator when the host exposes `onLiveFramesReady`, returning an unmount cleanup. */
+export function mountLiveFrameHost(host: {
+  getBridge: () => { updateWidgetRuntime: (commit: WidgetRuntimeCommit) => boolean } | null;
+  getRenderer: () => SurfaceRenderer | null;
+  onLiveFrameStatuses?: ((statuses: ReadonlyMap<string, LiveAppFrameStatus>) => void) | undefined;
+  onLiveFramesReady?: ((coord: LiveFrameCoordinator | null) => void) | undefined;
+  onCommitUi: () => void;
+}): () => void {
+  if (!host.onLiveFramesReady) return () => undefined;
+  const coord = createLiveFrameCoordinator({
+    getRenderer: host.getRenderer,
+    updateWidgetRuntime: (commit) => host.getBridge()?.updateWidgetRuntime(commit) ?? false,
+    onStatusChange: (next) => host.onLiveFrameStatuses?.(next),
+    onCommitUi: host.onCommitUi,
+  });
+  host.onLiveFramesReady(coord);
+  return () => {
+    coord.dispose();
+    host.onLiveFramesReady?.(null);
   };
 }

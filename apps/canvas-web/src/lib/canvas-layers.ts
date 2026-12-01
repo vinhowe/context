@@ -10,6 +10,7 @@ export const CANVAS_Z = {
   connectorLabels: 5,
   cards: 5,
   widgets: 6,
+  widgetOverlay: 7,
   selection: 8,
   cardEditor: 12,
   peerCursors: 16,

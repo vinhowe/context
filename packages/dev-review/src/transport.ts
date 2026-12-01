@@ -41,6 +41,7 @@ export interface ReviewPinInput {
   commit?: string | undefined;
   intent: FeedbackIntent;
   note: string;
+  body?: string | undefined;
   status?: "open" | "later" | undefined;
   copyId?: string | null | undefined;
   svelteLoc?: string | null | undefined;

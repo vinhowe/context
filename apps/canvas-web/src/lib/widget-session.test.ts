@@ -226,9 +226,9 @@ function makeWidgetHarness(
       widgets.set(commit.nodeId, { ...w, snapshot_data_url: nextSnap, error_message: nextErr });
       return true;
     },
-    onWidgetsUpdated: (_list, active, nonce) => {
-      observed.active = active;
-      observed.nonce = nonce;
+    onWidgetsUpdated: (view) => {
+      observed.active = view.active;
+      observed.nonce = view.nonce;
     },
     onCommitUi: () => undefined,
   });

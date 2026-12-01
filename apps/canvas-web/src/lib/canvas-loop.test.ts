@@ -197,4 +197,55 @@ void describe("createCanvasRafLoop", () => {
     assert.equal(dirtyCount, 3);
     assert.equal(dom.pendingCount(), 0);
   });
+
+  void it("only fires onWake after genuine idle pauses (>60ms), never between consecutive wheel pan frames", () => {
+    const dom = installFakeDom();
+    cleanup = dom.restore;
+    const abort = new AbortController();
+    let clock = 1000;
+    let wakes = 0;
+
+    const loop = createCanvasRafLoop({
+      signal: abort.signal,
+      now: () => clock,
+      input: { flushFrame: () => false, hasPendingFrame: () => false },
+      onDirty: () => undefined,
+      onWake: () => {
+        wakes += 1;
+      },
+      onStep: () => false,
+    });
+
+    // Initial start wakes once
+    loop.start();
+    assert.equal(wakes, 1);
+    clock = 1008;
+    assert.equal(dom.flushNext(clock), true);
+
+    // Consecutive 120Hz & 60Hz trackpad wheel frames (8ms and 16ms later) must NOT fire onWake
+    clock = 1016;
+    loop.schedule();
+    assert.equal(wakes, 1);
+    clock = 1017;
+    assert.equal(dom.flushNext(clock), true);
+
+    clock = 1033;
+    loop.schedule();
+    assert.equal(wakes, 1);
+    // Simulate a slow 110ms frame followed immediately (2ms later) by the next wheel tick
+    clock = 1143;
+    assert.equal(dom.flushNext(clock), true);
+    clock = 1145;
+    loop.schedule();
+    assert.equal(wakes, 1);
+    clock = 1153;
+    assert.equal(dom.flushNext(clock), true);
+
+    // Genuine 150ms idle pause MUST fire onWake so the idle gap is not counted as a hitch
+    clock = 1303;
+    loop.schedule();
+    assert.equal(wakes, 2);
+
+    loop.stop();
+  });
 });

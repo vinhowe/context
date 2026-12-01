@@ -91,11 +91,17 @@ export class ImagePass {
   uploadLiveFrame(frame: LiveAppFrameBitmap): void {
     this.gpu.liveFrames.uploadFrame(frame);
   }
+  uploadLiveVideoFrame(frameId: string, videoFrame: VideoFrame, seq: number): void {
+    this.gpu.liveFrames.uploadVideoFrame(frameId, videoFrame, seq);
+  }
   evictLiveFrame(frameId: string): void {
     this.gpu.liveFrames.evict(frameId);
   }
   retainLiveFrames(activeIds: ReadonlySet<string>): void {
     this.gpu.liveFrames.retainOnly(activeIds);
+  }
+  liveFrameStats() {
+    return this.gpu.liveFrames.stats();
   }
 
   setMediaContext(ctx: MediaRenderContext): void {

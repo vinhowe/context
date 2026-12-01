@@ -197,12 +197,10 @@ const FINGERPRINT = createHash("sha1")
   .digest("hex")
   .slice(0, 12);
 
-/** The blob each path had in HEAD. A .ts that replaced a .js/.mjs/.cjs counts as the same file,
- *  so converting to TypeScript doesn't turn old problems into new ones. */
-function headBlobs(paths: string[]): Map<string, string> {
+function refBlobs(paths: string[], ref: string): Map<string, string> {
   const alias = (p: string) => (p.endsWith(".ts") ? [".js", ".mjs", ".cjs"].map((ext) => p.replace(/\.ts$/, ext)) : []);
   const listed = new Map<string, string>();
-  for (const line of git("ls-tree", "HEAD", "--", ...paths.flatMap((p) => [p, ...alias(p)])).split("\n")) {
+  for (const line of git("ls-tree", ref, "--", ...paths.flatMap((p) => [p, ...alias(p)])).split("\n")) {
     const m = /^\S+ blob (\S+)\t(.+)$/.exec(line);
     if (m?.[1] && m[2]) listed.set(m[2], m[1]);
   }
@@ -212,6 +210,15 @@ function headBlobs(paths: string[]): Map<string, string> {
     if (blob) blobs.set(p, blob);
   }
   return blobs;
+}
+
+function hasMergeHead(): boolean {
+  try {
+    git("rev-parse", "--verify", "-q", "MERGE_HEAD");
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const cacheFile = (blob: string, path: string) => join(CACHE, `${FINGERPRINT}-${blob}${extname(path)}.json`);
@@ -284,9 +291,8 @@ function versions(paths: string[], read: (p: string) => string | null): Version[
   });
 }
 
-/** Problems now, and HEAD's problems for the same files (from the cache where it can). */
-function nowAndBefore(paths: string[], now: Version[]): [Problem[], Problem[]] {
-  const blobs = headBlobs(paths);
+function baselineForRef(paths: string[], ref: string): Problem[] {
+  const blobs = refBlobs(paths, ref);
   const before: Problem[] = [];
   const misses: Version[] = [];
   for (const [path, blob] of blobs) {
@@ -294,7 +300,7 @@ function nowAndBefore(paths: string[], now: Version[]): [Problem[], Problem[]] {
     if (hit) before.push(...hit);
     else misses.push({ path, text: git("cat-file", "blob", blob) });
   }
-  const [found = [], missed = []] = problemsOf([now, misses]);
+  const [missed = []] = misses.length ? problemsOf([misses]) : [[]];
   for (const v of misses) {
     const blob = blobs.get(v.path);
     if (blob)
@@ -304,7 +310,13 @@ function nowAndBefore(paths: string[], now: Version[]): [Problem[], Problem[]] {
         missed.filter((p) => p.file === v.path),
       );
   }
-  return [found, [...before, ...missed]];
+  return [...before, ...missed];
+}
+
+/** Problems now, and HEAD's problems for the same files (from the cache where it can). */
+function nowAndBefore(paths: string[], now: Version[]): [Problem[], Problem[]] {
+  const [found = []] = problemsOf([now]);
+  return [found, baselineForRef(paths, "HEAD")];
 }
 
 const RUSTFMT_CONFIG = join(ROOT, "rustfmt.toml");
@@ -332,7 +344,7 @@ async function worseThanFormattedHead(worse: Problem[], found: Problem[]): Promi
   if (!files.size) return worse;
   const prettier = await import("prettier");
   const formatted: Version[] = [];
-  for (const [path, blob] of headBlobs([...files])) {
+  for (const [path, blob] of refBlobs([...files], "HEAD")) {
     const raw = git("cat-file", "blob", blob);
     let text: string | null;
     if (path.endsWith(".rs")) {
@@ -362,7 +374,12 @@ async function check(mode: Mode, args: string[]): Promise<Problem[]> {
   const byPlace = (a: Problem, b: Problem) => a.file.localeCompare(b.file) || a.line - b.line;
   if (mode === "all") return (problemsOf([now])[0] ?? []).sort(byPlace);
   const [found, before] = nowAndBefore(paths, now);
-  return (await worseThanFormattedHead(ratchet(before, found), found)).sort(byPlace);
+  let worse = await worseThanFormattedHead(ratchet(before, found), found);
+  if (worse.length && hasMergeHead()) {
+    const mergeFiles = [...new Set(worse.map((p) => p.file))];
+    worse = ratchet(baselineForRef(mergeFiles, "MERGE_HEAD"), worse);
+  }
+  return worse.sort(byPlace);
 }
 
 export function formatProblems(found: readonly Problem[], mode: Mode): string {

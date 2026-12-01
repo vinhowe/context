@@ -45,6 +45,7 @@ pub(crate) struct FrameBuffers {
     pub rect_floats: Vec<f32>,
     pub ink_floats: Vec<f32>,
     pub draw_ops: Vec<f32>,
+    pub overlay_draw_op_start: Option<usize>,
     pub glyph_floats: Vec<f32>,
     pub image_quad_floats: Vec<f32>,
     pub image_assets: Vec<ImageAssetDescriptor>,

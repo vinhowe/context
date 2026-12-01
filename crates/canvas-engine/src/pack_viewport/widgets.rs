@@ -31,7 +31,11 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         pose: (Rect, f64),
         w: &WidgetPayload<'_>,
     ) {
+        const LIVE_WIDGET_MIN_ZOOM: f64 = 0.45;
+        const LIVE_WIDGET_MIN_SCREEN_W: f64 = 140.0;
+        const LIVE_WIDGET_MIN_SCREEN_H: f64 = 100.0;
         let (bounds, rot) = pose;
+        let zoom = Camera::clamped_zoom(self.env.camera.zoom);
         push_rect_op(
             &mut self.bufs.draw_ops,
             &mut self.bufs.rect_floats,
@@ -42,15 +46,30 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             1.0,
             self.env.camera,
         );
-        if w.bundle_id != "app.frame"
-            && matches!(
-                self.env.tool,
-                ToolState::InteractingWidget { node_id } if node_id == &node.id
-            )
-        {
+        let is_interacting = matches!(
+            self.env.tool,
+            ToolState::InteractingWidget { node_id } if node_id == &node.id
+        );
+        let has_error = w
+            .error_message
+            .map(str::trim)
+            .is_some_and(|s| !s.is_empty());
+        let has_html = w.html.map(str::trim).is_some_and(|h| !h.is_empty());
+        let is_live_dom_eligible = w.bundle_id != "app.frame"
+            && !has_error
+            && (is_interacting
+                || (has_html
+                    && zoom >= LIVE_WIDGET_MIN_ZOOM
+                    && bounds.width * zoom >= LIVE_WIDGET_MIN_SCREEN_W
+                    && bounds.height * zoom >= LIVE_WIDGET_MIN_SCREEN_H));
+        if w.bundle_id != "app.frame" && is_interacting {
+            // Keep resting quad beneath the live iframe for zero-flash fade-in, then emit a
+            // non-coalescing split boundary so all higher-z ops (ink, critiques, peers) render
+            // on the transparent foreground WebGPU canvas above the live iframe.
+            let _ = self.pack_widget_resting_quad(node, pose, w);
+            self.emit_overlay_split_boundary();
             return;
         }
-        let zoom = Camera::clamped_zoom(self.env.camera.zoom);
         let pad = 12.0 / zoom;
         let inner_w = (bounds.width - pad * 2.0).max(0.0);
         let title_str = w
@@ -87,6 +106,16 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 w.state_json,
             );
         }
+        if is_live_dom_eligible {
+            self.emit_overlay_split_boundary();
+        }
+    }
+
+    fn emit_overlay_split_boundary(&mut self) {
+        self.bufs
+            .draw_ops
+            .extend_from_slice(&[-1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+        self.bufs.overlay_draw_op_start = Some(self.bufs.draw_ops.len());
     }
 
     fn pack_widget_resting_quad(

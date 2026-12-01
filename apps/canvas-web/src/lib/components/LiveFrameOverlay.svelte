@@ -12,11 +12,13 @@
     parseLiveFrameState,
   } from "#lib/live-frames";
   import type { VisibleWidget } from "#lib/wasm/widget-types";
+  import type { WidgetWheelPayload } from "#lib/widget-live-budget";
 
   interface Props {
     widget: VisibleWidget;
     status: LiveAppFrameStatus | null;
     onUpdateState: (nodeId: string, stateJson: string, summary?: string | null) => void;
+    onWheel?: ((widget: VisibleWidget, wheel: WidgetWheelPayload) => void) | undefined;
     onDone: () => void;
   }
 
@@ -108,8 +110,22 @@
   }
 
   function handleWheel(e: WheelEvent): void {
-    if (!liveFrames) return;
     e.preventDefault();
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && p.onWheel) {
+      const pt = toFrameCoords(e);
+      p.onWheel(p.widget, {
+        x: pt.x,
+        y: pt.y,
+        dx: e.deltaX,
+        dy: e.deltaY,
+        mode: e.deltaMode,
+        ctrl: e.ctrlKey,
+        meta: e.metaKey,
+        shift: e.shiftKey,
+      });
+      return;
+    }
+    if (!liveFrames) return;
     const pt = toFrameCoords(e);
     liveFrames.sendInput(p.widget.node_id, {
       type: "mouseWheel",

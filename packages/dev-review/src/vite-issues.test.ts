@@ -68,4 +68,22 @@ void describe("vite-issues multi-attachment persistence", () => {
     const issue = store.project().get(pin.id);
     assert.equal(issue?.attachments.length, 1);
   });
+
+  void it("stores optional body (e.g. [perf] telemetry) on issue.body without polluting issue.title", () => {
+    const dir = mkdtempSync(join(tmpdir(), "dev-review-vite-"));
+    dirs.push(dir);
+    const store = new IssueStore(dir);
+
+    const pin = appendPinToStore(store, {
+      app: "canvas",
+      intent: "note",
+      note: "Zoom stutters over big photo",
+      body: "[perf] 120Hz | hitch 4.2ms/s | p95 9.8ms",
+    });
+
+    const issue = store.project().get(pin.id);
+    if (!issue) throw new Error("expected created issue");
+    assert.equal(issue.title, "Zoom stutters over big photo");
+    assert.equal(issue.body, "[perf] 120Hz | hitch 4.2ms/s | p95 9.8ms");
+  });
 });
