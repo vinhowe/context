@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -69,28 +69,9 @@ void describe("CANVAS_Z layer hierarchy", () => {
 });
 
 void describe("M2b-1 resting overlay retirement & Focus-Swap alignment", () => {
-  void it("retires CardLayer, SelectionLayer, and PeerCursors to zero visual DOM nodes", () => {
-    const retiredSelectors = [
-      "data-card-id",
-      "data-card-run",
-      "data-selection-box",
-      "data-selection-handle",
-      "data-selection-rotate",
-      "data-selection-marquee",
-      "data-selection-lasso",
-      "data-connector-handle",
-      "data-connector-snap-point",
-      "data-snap-guide",
-      "data-peer-cursors",
-    ];
+  void it("removes dead tombstone layers CardLayer, SelectionLayer, and PeerCursors completely", () => {
     for (const file of RETIRED_ZERO_DOM_LAYERS) {
-      const server = compileComponent(file, "server");
-      const client = compileComponent(file, "client");
-      assert.equal(server.js.includes("<"), false, `${file} SSR output must contain zero DOM elements`);
-      assert.equal(client.js.includes("<"), false, `${file} client output must contain zero DOM elements`);
-      for (const selector of retiredSelectors) {
-        assert.equal(server.source.includes(selector), false, `${file} must not contain ${selector}`);
-      }
+      assert.equal(existsSync(join(COMPONENTS_DIR, file)), false, `${file} tombstone should be deleted`);
     }
   });
 
@@ -137,9 +118,9 @@ void describe("M2b-1 resting overlay retirement & Focus-Swap alignment", () => {
 
   void it("keeps WidgetLayer, CanvasChrome a11y tree, and CanvasViewportLayers active mounts intact", () => {
     const layers = readFileSync(join(COMPONENTS_DIR, "CanvasViewportLayers.svelte"), "utf8");
-    assert.match(layers, /<CardLayer\s*\/>/);
-    assert.match(layers, /<SelectionLayer\s*\/>/);
-    assert.match(layers, /<PeerCursors\s*\/>/);
+    assert.equal(layers.includes("CardLayer"), false);
+    assert.equal(layers.includes("SelectionLayer"), false);
+    assert.equal(layers.includes("PeerCursors"), false);
     assert.match(layers, /<WidgetLayer\b/);
     assert.equal(layers.includes("visibleCards"), false);
     assert.equal(layers.includes("selectionOverlay"), false);

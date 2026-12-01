@@ -3,8 +3,8 @@
 // active single-$ math, and shows a block KaTeX preview below active/unclosed $$...$$ math.
 import type { EditorState, Range } from "@codemirror/state";
 import { Decoration } from "@codemirror/view";
-import { findMathSpans, findUnclosedDisplayMath, type MathSpan } from "./math";
-import { MathWidget } from "./mdwidgets";
+import { findMathSpans, findUnclosedDisplayMath, type MathSpan } from "./math.ts";
+import { MathWidget } from "./mdwidgets.ts";
 
 export interface TextSpan {
   readonly from: number;

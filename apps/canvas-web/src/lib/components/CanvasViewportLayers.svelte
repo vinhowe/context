@@ -1,11 +1,8 @@
 <script lang="ts">
   import type { CanvasSessionController } from "#lib/canvas-session.svelte";
   import CardEditorOverlay from "#lib/components/CardEditorOverlay.svelte";
-  import CardLayer from "#lib/components/CardLayer.svelte";
   import ConnectorLabelLayer from "#lib/components/ConnectorLabelLayer.svelte";
-  import PeerCursors from "#lib/components/PeerCursors.svelte";
   import SectionLayer from "#lib/components/SectionLayer.svelte";
-  import SelectionLayer from "#lib/components/SelectionLayer.svelte";
   import WidgetLayer from "#lib/components/WidgetLayer.svelte";
 
   const { session }: { session: CanvasSessionController } = $props();
@@ -23,7 +20,6 @@
   onCommitLabel={session.commitConnectorLabel}
   onCancelEdit={session.cancelConnectorEdit}
 />
-<CardLayer />
 <WidgetLayer
   widgets={session.widgetView.widgets}
   activeWidget={session.widgetView.active}
@@ -35,9 +31,6 @@
   onTimeout={session.widgetActions.onTimeout}
   onDone={session.widgetActions.onDone}
 />
-{#if !session.bootSession.readOnly}
-  <SelectionLayer />
-{/if}
 {#if session.view.editSession}
   <CardEditorOverlay
     session={session.view.editSession}
@@ -48,4 +41,3 @@
     onClose={session.closeEditor}
   />
 {/if}
-<PeerCursors />
