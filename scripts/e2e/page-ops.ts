@@ -1,9 +1,15 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForCanvasBoot, waitForSelector } from "./e2e-cdp.ts";
-import { CDP_MOD, clickAt, dblClickCanvas, dragMouse, insertText, pressKey } from "./e2e-cdp-input.ts";
-import { createShareLinkApi, mcpToolCall } from "./e2e-clients.ts";
-import { startGuestProxy } from "./e2e-guest-proxy.ts";
-import { inspectViewport, queryInspectCards, selectionCount, waitForInspectCards } from "./e2e-inspect.ts";
+import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./cdp.ts";
+import { CDP_MOD, clickAt, dblClickCanvas, insertText, pressKey } from "./cdp-input.ts";
+import { createShareLinkApi, mcpToolCall } from "./clients.ts";
+import { startGuestProxy } from "./guest-proxy.ts";
+import {
+  inspectViewport,
+  queryInspectCards,
+  selectionCount,
+  waitForFontsLoaded,
+  waitForInspectCards,
+} from "./inspect.ts";
 import {
   asArray,
   asNumber,
@@ -13,12 +19,26 @@ import {
   type PageLaunchOpts,
   type RectBox,
   type TestContext,
-} from "./e2e-types.ts";
+} from "./types.ts";
 
 export interface GuestBrowserSession {
   cdp: CdpSession;
+  proxyUrl: string;
   share: { url: string; jti: string; token: string; exp: number };
   setRevoked: (revoked: boolean) => void;
+}
+
+async function assertNoWebGpuAlert(cdp: CdpSession): Promise<void> {
+  const alertCount = await cdp.evalJson<number>(`document.querySelectorAll('[role="alertdialog"]').length`);
+  assertOk(alertCount === 0, `Unexpected alertdialog rendered (count=${alertCount})`);
+  assertNoBrowserErrors(cdp);
+}
+
+export async function setEmulatedTheme(cdp: CdpSession, theme: "light" | "dark"): Promise<void> {
+  await cdp.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-color-scheme", value: theme }],
+  });
+  await delay(200);
 }
 
 export async function openGuestBoardPage(
@@ -55,7 +75,8 @@ export async function openGuestBoardPage(
   };
   try {
     await waitForCanvasBoot(cdp);
-    return { cdp, share, setRevoked: proxy.setRevoked };
+    if (opts.waitForFonts) await waitForFontsLoaded(cdp, 1);
+    return { cdp, proxyUrl: proxy.url, share, setRevoked: proxy.setRevoked };
   } catch (err) {
     await cdp.close();
     throw err;
@@ -70,11 +91,24 @@ export async function openBoardPage(ctx: TestContext, boardId: string, opts: Pag
   const cdp = await ctx.openPage({ ...opts, url });
   try {
     await waitForCanvasBoot(cdp);
+    if (opts.waitForFonts) {
+      await waitForFontsLoaded(cdp, 1);
+      await assertNoWebGpuAlert(cdp);
+    }
     return cdp;
   } catch (err) {
     await cdp.close();
     throw err;
   }
+}
+
+export async function navigateBoardPage(cdp: CdpSession, url: string): Promise<void> {
+  await cdp.evalJson(`(() => { window.__e2eNavGuard = true; return true; })()`);
+  await cdp.send("Page.navigate", { url });
+  await waitForCondition(() => cdp.evalJson<boolean>(`window.__e2eNavGuard !== true`), "page navigation", 8000, 50);
+  await waitForCanvasBoot(cdp);
+  await waitForFontsLoaded(cdp, 1);
+  await assertNoWebGpuAlert(cdp);
 }
 
 async function waitForCardOrEditor(cdp: CdpSession, minCards: number, timeoutMs = 6000): Promise<"editor" | "card"> {
@@ -134,11 +168,11 @@ export async function createCardViaToolbar(cdp: CdpSession, text?: string): Prom
   return last;
 }
 
-export async function waitForCardCount(cdp: CdpSession, minCount: number, timeoutMs = 6000): Promise<void> {
+async function waitForCardCount(cdp: CdpSession, minCount: number, timeoutMs = 6000): Promise<void> {
   await waitForInspectCards(cdp, minCount, timeoutMs);
 }
 
-export async function editCardAtBox(cdp: CdpSession, box: RectBox, text: string): Promise<void> {
+async function editCardAtBox(cdp: CdpSession, box: RectBox, text: string): Promise<void> {
   await pressKey(cdp, "v", "KeyV");
   await selectBoxCenter(cdp, box);
   await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
@@ -180,12 +214,6 @@ export async function openPalette(cdp: CdpSession, query?: string): Promise<void
     await insertText(cdp, query);
     await delay(120);
   }
-}
-
-export async function drawInkOnCanvas(cdp: CdpSession, points: readonly { x: number; y: number }[]): Promise<void> {
-  await pressKey(cdp, "p", "KeyP");
-  await dragMouse(cdp, points);
-  await pressKey(cdp, "v", "KeyV");
 }
 
 export async function readZoomPercent(cdp: CdpSession): Promise<number> {

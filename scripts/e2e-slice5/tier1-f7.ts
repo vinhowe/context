@@ -1,19 +1,21 @@
+import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { clickAt, pressKey } from "../e2e-cdp-input.ts";
-import { connectAndHello } from "../e2e-sync-client.ts";
-import { assertEqual, assertOk, type CdpSession } from "../e2e-types.ts";
+import { clickAt, pressKey } from "../e2e/cdp-input.ts";
+import { assertZeroRestingDom, waitForInspect } from "../e2e/inspect.ts";
+import { connectAndHello } from "../e2e/sync-client.ts";
+import { assertEqual, assertOk, type CdpSession } from "../e2e/types.ts";
 import {
   captureAndDecode,
+  createCardOnCanvas,
   createConnectorDrag,
   createSectionDrag,
+  openSlice5Board,
   renameConnectorInline,
   renameSectionInline,
   selectRectCenter,
 } from "./canvas-ops.ts";
-import { assertZeroRestingDom, createCardOnCanvas, openSlice5Board, waitForInspect } from "./inspect.ts";
 import { assertRegionHasInk } from "./png-assert.ts";
 import { type Slice5TestCase } from "./types.ts";
-import { join } from "node:path";
 
 async function dragPreviewAndRelease(
   cdp: CdpSession,

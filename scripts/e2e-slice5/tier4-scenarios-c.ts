@@ -1,11 +1,10 @@
 import { join } from "node:path";
-import { queryBoxes } from "../e2e-cdp-input.ts";
-import { createBoardApi, createShareLinkApi } from "../e2e-clients.ts";
-import { makeGuestHeaders } from "../e2e-sync-client.ts";
-import { assertEqual, assertOk } from "../e2e-types.ts";
-import { captureAndDecode, seedNodeMcp, seedStyledCardMcp } from "./canvas-ops.ts";
-import { openSlice5GuestPage } from "./guest-blob-proxy.ts";
-import { assertZeroRestingDom, waitForInspect } from "./inspect.ts";
+import { queryBoxes } from "../e2e/cdp-input.ts";
+import { createBoardApi, createShareLinkApi } from "../e2e/clients.ts";
+import { assertZeroRestingDom, waitForInspect } from "../e2e/inspect.ts";
+import { makeGuestHeaders } from "../e2e/sync-client.ts";
+import { assertEqual, assertOk } from "../e2e/types.ts";
+import { captureAndDecode, openSlice5GuestPage, seedNodeMcp, seedStyledCardMcp } from "./canvas-ops.ts";
 import { fetchBlobApi, makeMediaNode, makeSolidPng, uploadBlobOk } from "./media-fixtures.ts";
 import { assertRegionHasInk } from "./png-assert.ts";
 import { type Slice5TestCase } from "./types.ts";

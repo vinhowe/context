@@ -1,19 +1,18 @@
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { launchChromeSession } from "./e2e-cdp.ts";
-import { startIsolatedStack } from "./e2e-harness.ts";
+import { launchChromeSession, waitForCanvasBoot, waitForSelector } from "./e2e/cdp.ts";
+import { checkCardRunsNoOverlap } from "./e2e/cdp-input.ts";
+import { startIsolatedStack } from "./e2e/harness.ts";
 import {
-  analyzeCardRuns,
-  assertZeroRetiredDom,
   type InspectCard,
   queryInspectCards,
   waitForInspectCards,
   waitForInspectSection,
   waitForInspectSelectionBox,
-} from "./e2e-inspect.ts";
-import type { CdpSession } from "./e2e-types.ts";
-import { verifySlice3B, waitForCanvasBoot } from "./verify-canvas-3b.ts";
+} from "./e2e/inspect.ts";
+import type { CdpSession } from "./e2e/types.ts";
+import { verifySlice3B } from "./verify-canvas-3b.ts";
 import { verifySlice3C } from "./verify-canvas-3c.ts";
 
 const DEFAULT_BASE_URL = "http://127.0.0.1:5175";
@@ -21,16 +20,6 @@ const SHOT_PATH = process.env.CANVAS_VERIFY_SHOT ?? "/tmp/canvas-web-verify.png"
 const BOARD_ID = `verify-${Date.now()}`;
 const SAMPLE_CARD =
   "# Card Verify\n\nWrite Markdown or $E = mc^2$ !\n\n$$\n\\begin{aligned}\na &= b + c \\\\\nx + y &= \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}\n\\end{aligned}\n$$";
-
-async function waitForSelector(cdp: CdpSession, selector: string, timeoutMs = 6000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const found = await cdp.evalJson<boolean>(`Boolean(document.querySelector(${JSON.stringify(selector)}))`);
-    if (found) return;
-    await delay(100);
-  }
-  throw new Error(`Timed out waiting for selector: ${selector}`);
-}
 
 interface OverlapReport {
   cardCount: number;
@@ -53,12 +42,6 @@ async function waitForRestingCard(
   throw new Error("Timed out waiting for resting inspected card");
 }
 
-async function checkRenderedCardDom(cdp: CdpSession): Promise<OverlapReport> {
-  await assertZeroRetiredDom(cdp);
-  const report = analyzeCardRuns(await queryInspectCards(cdp));
-  return { ...report, hasScaleTransform: false };
-}
-
 async function verifyLivePreviewAndOverlap(cdp: CdpSession): Promise<{
   liveMathWidgets: number;
   report: OverlapReport;
@@ -70,7 +53,7 @@ async function verifyLivePreviewAndOverlap(cdp: CdpSession): Promise<{
   await delay(100);
   await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 480, y: 320, button: "left", clickCount: 1 });
   await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 480, y: 320, button: "left", clickCount: 1 });
-  await waitForSelector(cdp, "[data-card-editor] .cm-content");
+  await waitForSelector(cdp, "[data-card-editor] .cm-content", 6000);
 
   await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "a", code: "KeyA", modifiers: 2 });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA", modifiers: 2 });
@@ -87,7 +70,7 @@ async function verifyLivePreviewAndOverlap(cdp: CdpSession): Promise<{
   await waitForRestingCard(cdp);
   await delay(300);
 
-  const report = await checkRenderedCardDom(cdp);
+  const report = await checkCardRunsNoOverlap(cdp);
   if (report.hasScaleTransform)
     throw new Error("CardLayer must not use CSS scale() transform (causes zoom pixelation)");
   if (report.overlaps.length > 0) throw new Error(`Detected glyph overlaps: ${report.overlaps.join(", ")}`);
@@ -201,7 +184,7 @@ async function runVerification(cdp: CdpSession): Promise<void> {
   await waitForInspectCards(cdp, 2, 8000);
   await waitForInspectSection(cdp, "Architecture", 8000);
   await delay(500);
-  const afterReload = await checkRenderedCardDom(cdp);
+  const afterReload = await checkCardRunsNoOverlap(cdp);
   if (afterReload.cardCount < 2 || afterReload.runCount < 6) {
     throw new Error(`Nodes did not persist after reload: ${JSON.stringify(afterReload)}`);
   }

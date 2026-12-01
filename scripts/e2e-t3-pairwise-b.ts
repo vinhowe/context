@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { captureScreenshot, waitForCondition, waitForSelector } from "./e2e-cdp.ts";
+import { captureScreenshot, waitForCondition, waitForSelector } from "./e2e/cdp.ts";
 import {
   CDP_MOD,
   checkCardRunsNoOverlap,
@@ -12,9 +12,9 @@ import {
   queryBoxes,
   rectsOverlap,
   twoFingerPan,
-} from "./e2e-cdp-input.ts";
-import { createBoardApi, createShareLinkApi, httpJson, mcpRpc, mcpToolCall } from "./e2e-clients.ts";
-import { queryInspectCards, waitForInspectSection } from "./e2e-inspect.ts";
+} from "./e2e/cdp-input.ts";
+import { createBoardApi, createShareLinkApi, httpJson, mcpRpc, mcpToolCall } from "./e2e/clients.ts";
+import { queryInspectCards, waitForInspectSection } from "./e2e/inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -22,16 +22,16 @@ import {
   makeCardNode,
   openBoardPage,
   selectBoxCenter,
-} from "./e2e-page-ops.ts";
+} from "./e2e/page-ops.ts";
 import { makeOcrInkNode, makeWidgetNode } from "./e2e-t1-widgets-core.ts";
-import { connectAndHello, extractSnapshotNodeIds, makeGuestHeaders } from "./e2e-sync-client.ts";
-import { assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
+import { connectAndHello, extractSnapshotNodeIds, makeGuestHeaders } from "./e2e/sync-client.ts";
+import { assertEqual, assertOk, asString, type TestCase } from "./e2e/types.ts";
 import {
   assertFfiWidgetOcrExports,
   assertModsContract,
   assertWasmWidgetOcrExports,
   runWasmInChrome,
-} from "./e2e-wasm-probe.ts";
+} from "./e2e/wasm-probe.ts";
 
 export const TIER3_PAIRWISE_B: TestCase[] = [
   {

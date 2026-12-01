@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { CDP_MOD, dragMouse, pressKey } from "./e2e-cdp-input.ts";
-import { queryInspectCards } from "./e2e-inspect.ts";
+import { CDP_MOD, dragMouse, pressKey } from "./e2e/cdp-input.ts";
+import { queryInspectCards } from "./e2e/inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -8,8 +8,8 @@ import {
   openBoardPage,
   readSelectionInfo,
   selectBoxCenter,
-} from "./e2e-page-ops.ts";
-import { assertEqual, assertOk, type TestCase } from "./e2e-types.ts";
+} from "./e2e/page-ops.ts";
+import { assertEqual, assertOk, type TestCase } from "./e2e/types.ts";
 
 export const TIER1_3C_CLIPBOARD: TestCase[] = [
   {

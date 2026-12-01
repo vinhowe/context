@@ -1,21 +1,22 @@
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { reloadAndWaitCanvas } from "../e2e-cdp.ts";
-import { dragMouse, pressKey } from "../e2e-cdp-input.ts";
-import { createBoardApi, createShareLinkApi } from "../e2e-clients.ts";
-import { makeGuestHeaders } from "../e2e-sync-client.ts";
+import { dragMouse, pressKey } from "../e2e/cdp-input.ts";
+import { reloadAndWaitCanvas } from "../e2e/cdp.ts";
+import { createBoardApi, createShareLinkApi } from "../e2e/clients.ts";
+import { assertZeroRestingDom, inspectViewport, waitForInspect } from "../e2e/inspect.ts";
+import { makeGuestHeaders } from "../e2e/sync-client.ts";
+import { assertEqual, assertOk } from "../e2e/types.ts";
 import { makeWidgetNode } from "../e2e-t1-widgets-core.ts";
-import { assertEqual, assertOk } from "../e2e-types.ts";
 import {
   captureAndDecode,
+  openSlice5Board,
+  openSlice5GuestPage,
   requireVal,
   seedNodeMcp,
   selectRectCenter,
   stepZoomToTarget,
   toggleLockHotkey,
 } from "./canvas-ops.ts";
-import { openSlice5GuestPage } from "./guest-blob-proxy.ts";
-import { assertZeroRestingDom, openSlice5Board, readInspect, waitForInspect } from "./inspect.ts";
 import {
   dispatchCanvasDropFile,
   fetchBlobApi,
@@ -89,7 +90,7 @@ export const TIER3_PAIRWISE_B: Slice5TestCase[] = [
         await stepZoomToTarget(cdp, 3.9);
         await delay(350);
         const zPage0 = requireVal(
-          (await readInspect(cdp)).media.find((m) => m.id === page0.id),
+          (await inspectViewport(cdp)).media.find((m) => m.id === page0.id),
           "zoomed page 0",
         );
         assertOk(zPage0.isLocked, "Locked PDF lost lock state");

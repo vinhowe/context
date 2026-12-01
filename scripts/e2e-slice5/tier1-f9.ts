@@ -1,17 +1,19 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForSelector } from "../e2e-cdp.ts";
-import { queryAriaNodes } from "../e2e-cdp-input.ts";
-import { createBoardApi } from "../e2e-clients.ts";
-import { assertOk } from "../e2e-types.ts";
+import { queryAriaNodes } from "../e2e/cdp-input.ts";
+import { waitForSelector } from "../e2e/cdp.ts";
+import { createBoardApi } from "../e2e/clients.ts";
+import { assertZeroRestingDom, inspectViewport, waitForInspect } from "../e2e/inspect.ts";
+import { assertOk } from "../e2e/types.ts";
 import {
+  createCardOnCanvas,
   createSectionDrag,
   makeSectionNode,
+  openSlice5Board,
   renameSectionInline,
   seedNodeMcp,
   seedStyledCardMcp,
   selectRectCenter,
 } from "./canvas-ops.ts";
-import { assertZeroRestingDom, createCardOnCanvas, openSlice5Board, readInspect, waitForInspect } from "./inspect.ts";
 import { type Slice5TestCase } from "./types.ts";
 
 export const TIER1_F9: Slice5TestCase[] = [
@@ -24,7 +26,7 @@ export const TIER1_F9: Slice5TestCase[] = [
     run: async (ctx) => {
       const cdp = await openSlice5Board(ctx, `s5-f9-t1-1-${Date.now()}`);
       try {
-        const ins = await readInspect(cdp);
+        const ins = await inspectViewport(cdp);
         assertOk(ins.viewport.width > 0 && ins.viewport.height > 0 && ins.viewport.dpr > 0, "Invalid viewport");
         assertOk(ins.camera.zoom > 0 && ins.fontGeneration > 0, "Invalid camera/fontGeneration");
         await assertZeroRestingDom(cdp);

@@ -20,7 +20,7 @@ import {
   type WebDesignRule,
 } from "./design-web-rules.ts";
 
-export type DesignRule =
+type DesignRule =
   | "design/no-important"
   | "design/no-raw-values"
   | "design/known-tokens"

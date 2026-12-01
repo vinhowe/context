@@ -1,17 +1,17 @@
-import { waitForCondition, waitForSelector } from "./e2e-cdp.ts";
-import { clickAt, dblClickCanvas } from "./e2e-cdp-input.ts";
-import { createBoardApi, httpJson, mcpRpc, mcpToolCall } from "./e2e-clients.ts";
-import { assertZeroRestingWidgetDom, queryInspectCards, waitForInspectWidget } from "./e2e-inspect.ts";
+import { waitForCondition, waitForSelector } from "./e2e/cdp.ts";
+import { clickAt, dblClickCanvas } from "./e2e/cdp-input.ts";
+import { createBoardApi, httpJson, mcpRpc, mcpToolCall } from "./e2e/clients.ts";
+import { assertZeroRestingWidgetDom, queryInspectCards, waitForInspectWidget } from "./e2e/inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
   getMcpSemanticTree,
   makeCardNode,
   openBoardPage,
-} from "./e2e-page-ops.ts";
+} from "./e2e/page-ops.ts";
 import { makeWidgetNode } from "./e2e-t1-widgets-core.ts";
-import { assertEqual, assertOk, type TestCase } from "./e2e-types.ts";
-import { assertFfiNullGuard, assertWasmWidgetOcrExports, runWasmInChrome } from "./e2e-wasm-probe.ts";
+import { assertEqual, assertOk, type TestCase } from "./e2e/types.ts";
+import { assertFfiNullGuard, assertWasmWidgetOcrExports, runWasmInChrome } from "./e2e/wasm-probe.ts";
 
 export const TIER2_WIDGETS_API: TestCase[] = [
   {

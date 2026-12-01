@@ -1,19 +1,20 @@
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForSelector } from "../e2e-cdp.ts";
-import { dblClickCanvas, dragMouse, pressKey } from "../e2e-cdp-input.ts";
-import { createBoardApi } from "../e2e-clients.ts";
+import { dblClickCanvas, dragMouse, pressKey } from "../e2e/cdp-input.ts";
+import { waitForSelector } from "../e2e/cdp.ts";
+import { createBoardApi } from "../e2e/clients.ts";
+import { assertZeroRestingDom, waitForInspect } from "../e2e/inspect.ts";
+import { assertEqual } from "../e2e/types.ts";
 import { makeWidgetNode } from "../e2e-t1-widgets-core.ts";
-import { assertEqual } from "../e2e-types.ts";
 import {
   captureAndDecode,
   clickSelectionAction,
   makeSectionNode,
+  openSlice5Board,
   requireVal,
   seedNodeMcp,
   selectRectCenter,
 } from "./canvas-ops.ts";
-import { assertZeroRestingDom, openSlice5Board, waitForInspect } from "./inspect.ts";
 import { makeMediaNode, makeSolidPng, makeValidPdf, uploadBlobOk } from "./media-fixtures.ts";
 import { assertInkOverBackground, assertRegionHasInk, assertZOrderColorDominant } from "./png-assert.ts";
 import { type Slice5TestCase } from "./types.ts";

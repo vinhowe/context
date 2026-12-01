@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { analyzeCardRuns, assertZeroRetiredDom, queryInspectCards } from "./e2e-inspect.ts";
-import { asArray, asRecord, type CdpSession, isNumber, isString, type RectBox, type TouchPoint } from "./e2e-types.ts";
+import { analyzeCardRuns, assertZeroRetiredDom, queryInspectCards } from "./inspect.ts";
+import { asArray, asRecord, type CdpSession, isNumber, isString, type RectBox, type TouchPoint } from "./types.ts";
 
 /** CDP Input.dispatch* modifier bitmask (differs from Rust MOD_PRIMARY=1, MOD_SHIFT=2, MOD_ALT=4). */
 export const CDP_MOD = {
@@ -66,7 +66,7 @@ export async function dblClickCanvas(cdp: CdpSession, x: number, y: number, modi
 }
 
 export async function dragMouse(
-  cdp: CdpSession,
+  cdp: Pick<CdpSession, "send">,
   points: readonly { x: number; y: number }[],
   modifiers = 0,
 ): Promise<void> {

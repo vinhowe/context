@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { queryInspectCards, waitForInspectConnectorLabel } from "./e2e-inspect.ts";
-import type { CdpLike } from "./verify-canvas-3b.ts";
+import { waitForSelector } from "./e2e/cdp.ts";
+import { queryInspectCards, waitForInspectConnectorLabel } from "./e2e/inspect.ts";
+import type { CdpSession } from "./e2e/types.ts";
 
 export interface Slice3CReport {
   alignedTopDeltaPx: number;
@@ -10,17 +11,8 @@ export interface Slice3CReport {
   mobileOverlaps: number;
 }
 
-async function waitForSelector(cdp: CdpLike, selector: string, timeoutMs = 5000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (await cdp.evalJson<boolean>(`Boolean(document.querySelector(${JSON.stringify(selector)}))`)) return;
-    await delay(100);
-  }
-  throw new Error(`Timed out waiting for selector: ${selector}`);
-}
-
-async function verifyAlignTop(cdp: CdpLike): Promise<number> {
-  await waitForSelector(cdp, "[data-align-controls]");
+async function verifyAlignTop(cdp: CdpSession): Promise<number> {
+  await waitForSelector(cdp, "[data-align-controls]", 5000);
   await cdp.evalJson(`document.querySelector('[data-selection-action="align_top"]')?.click()`);
   await delay(150);
   const tops = (await queryInspectCards(cdp)).map((c) => c.top);
@@ -30,7 +22,7 @@ async function verifyAlignTop(cdp: CdpLike): Promise<number> {
   return Math.round(delta * 100) / 100;
 }
 
-async function verifyClipboardPaste(cdp: CdpLike): Promise<number> {
+async function verifyClipboardPaste(cdp: CdpSession): Promise<number> {
   const before = (await queryInspectCards(cdp)).length;
   await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "c", code: "KeyC", modifiers: 2 });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "c", code: "KeyC", modifiers: 2 });
@@ -44,7 +36,7 @@ async function verifyClipboardPaste(cdp: CdpLike): Promise<number> {
   return delta;
 }
 
-async function verifyConnectorLabel(cdp: CdpLike): Promise<string> {
+async function verifyConnectorLabel(cdp: CdpSession): Promise<string> {
   const boxes = await queryInspectCards(cdp);
   const a = boxes[0];
   const b = boxes[1];
@@ -68,16 +60,16 @@ async function verifyConnectorLabel(cdp: CdpLike): Promise<string> {
     clickCount: 1,
   });
   await delay(150);
-  await waitForSelector(cdp, "[data-connector-edit-label]");
+  await waitForSelector(cdp, "[data-connector-edit-label]", 5000);
   await cdp.evalJson(`document.querySelector("[data-connector-edit-label]")?.click()`);
-  await waitForSelector(cdp, "[data-connector-label-input]");
+  await waitForSelector(cdp, "[data-connector-label-input]", 5000);
   await cdp.send("Input.insertText", { text: "RPC" });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter" });
   await waitForInspectConnectorLabel(cdp, "RPC");
   return "RPC";
 }
 
-async function verifyMobileViewport(cdp: CdpLike): Promise<{ scrollWidth: number; overlaps: number }> {
+async function verifyMobileViewport(cdp: CdpSession): Promise<{ scrollWidth: number; overlaps: number }> {
   await cdp.send("Emulation.setDeviceMetricsOverride", {
     width: 390,
     height: 844,
@@ -107,7 +99,7 @@ async function verifyMobileViewport(cdp: CdpLike): Promise<{ scrollWidth: number
 }
 
 /** Exercise Slice 3C: Multi-select align, structural clipboard copy/paste, connector label, and 390x844 mobile layout. */
-export async function verifySlice3C(cdp: CdpLike): Promise<Slice3CReport> {
+export async function verifySlice3C(cdp: CdpSession): Promise<Slice3CReport> {
   const alignedTopDeltaPx = await verifyAlignTop(cdp);
   const copiedCardCountDelta = await verifyClipboardPaste(cdp);
   const connectorLabel = await verifyConnectorLabel(cdp);

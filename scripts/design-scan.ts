@@ -1,6 +1,6 @@
 // Lightweight zero-dependency Svelte template and script scanner for design-system linting.
 
-export interface ClassChunk {
+interface ClassChunk {
   readonly text: string;
   readonly line: number;
 }

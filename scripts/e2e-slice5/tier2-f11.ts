@@ -1,13 +1,21 @@
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForSelector } from "../e2e-cdp.ts";
-import { dblClickCanvas, pressKey } from "../e2e-cdp-input.ts";
-import { createBoardApi } from "../e2e-clients.ts";
+import { dblClickCanvas, pressKey } from "../e2e/cdp-input.ts";
+import { waitForSelector } from "../e2e/cdp.ts";
+import { createBoardApi } from "../e2e/clients.ts";
+import { assertZeroRestingDom, waitForInspect } from "../e2e/inspect.ts";
+import { navigateBoardPage } from "../e2e/page-ops.ts";
+import { assertEqual } from "../e2e/types.ts";
 import { makeWidgetNode } from "../e2e-t1-widgets-core.ts";
-import { assertEqual } from "../e2e-types.ts";
-import { captureAndDecode, clickSelectionAction, requireVal, seedNodeMcp, selectRectCenter } from "./canvas-ops.ts";
-import { openSlice5GuestPage } from "./guest-blob-proxy.ts";
-import { assertZeroRestingDom, navigateSlice5Board, openSlice5Board, waitForInspect } from "./inspect.ts";
+import {
+  captureAndDecode,
+  clickSelectionAction,
+  openSlice5Board,
+  openSlice5GuestPage,
+  requireVal,
+  seedNodeMcp,
+  selectRectCenter,
+} from "./canvas-ops.ts";
 import { makeMediaNode, makeSolidPng, uploadBlobOk } from "./media-fixtures.ts";
 import { assertZOrderColorDominant } from "./png-assert.ts";
 import { type Slice5TestCase } from "./types.ts";
@@ -119,7 +127,7 @@ export const TIER2_F11: Slice5TestCase[] = [
         const w = requireVal((await waitForInspect(cdp, (i) => i.widgets.length === 1, "widget")).widgets[0], "w-nav");
         await dblClickCanvas(cdp, w.left + 30, w.top + 30);
         await waitForSelector(cdp, "iframe[data-widget-sandbox]");
-        await navigateSlice5Board(cdp, `${ctx.webUrl}/?board=${encodeURIComponent(b2)}`);
+        await navigateBoardPage(cdp, `${ctx.webUrl}/?board=${encodeURIComponent(b2)}`);
         await waitForInspect(cdp, (i) => i.widgets.length === 0, "board 2 cleared", 12_000);
         await assertZeroRestingDom(cdp);
       } finally {

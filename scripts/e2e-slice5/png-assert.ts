@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import { assertOk } from "../e2e-types.ts";
-import { decodePngBuffer, type DecodedPng } from "./png-decode.ts";
-import { type InspectRect } from "./types.ts";
+import { type InspectRect } from "../e2e/inspect.ts";
+import { assertOk } from "../e2e/types.ts";
+import { type DecodedPng, decodePngRgba } from "../lib/png-diff.ts";
 
 export type { DecodedPng };
 
@@ -18,7 +18,7 @@ export interface RegionStats {
 }
 
 export function decodePngFile(filePath: string): DecodedPng {
-  return decodePngBuffer(readFileSync(filePath));
+  return decodePngRgba(readFileSync(filePath));
 }
 
 function clampRect(png: DecodedPng, rect: InspectRect, scale = 1): { x0: number; y0: number; x1: number; y1: number } {

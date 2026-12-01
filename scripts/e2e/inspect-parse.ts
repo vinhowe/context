@@ -1,4 +1,4 @@
-import { asArray, asBoolean, asNumber, asRecord, asString, type RectBox } from "./e2e-types.ts";
+import { asArray, asBoolean, asNumber, asRecord, asString, type RectBox } from "./types.ts";
 
 export interface InspectBox extends RectBox {
   left: number;
@@ -64,11 +64,11 @@ export interface InspectConnector {
   isEditing: boolean;
 }
 
-export interface InspectSelectionBox extends InspectRect {
+interface InspectSelectionBox extends InspectRect {
   rotationRad: number;
 }
 
-export interface InspectSelectionHandle extends InspectPoint {
+interface InspectSelectionHandle extends InspectPoint {
   kind: string;
 }
 
@@ -77,7 +77,7 @@ export interface InspectConnectorHandle extends InspectPoint {
   bound?: boolean;
 }
 
-export interface InspectSnapGuide {
+interface InspectSnapGuide {
   axis: string;
   pos: number;
 }
@@ -96,7 +96,7 @@ export interface InspectSelection {
   selectedIds?: string[];
 }
 
-export interface InspectMedia extends InspectRect {
+interface InspectMedia extends InspectRect {
   id: string;
   kind: string;
   sha256: string;
@@ -112,7 +112,7 @@ export interface InspectWidget extends InspectRect {
   status: string;
 }
 
-export interface InspectPeer extends InspectPoint {
+interface InspectPeer extends InspectPoint {
   peerId: string;
   name: string;
 }
@@ -130,8 +130,9 @@ export interface CanvasViewportInspection {
   peers: InspectPeer[];
 }
 
-const optNum = (v: unknown, label: string): number | undefined => (v === undefined ? undefined : asNumber(v, label));
-const optBool = (v: unknown, label: string): boolean | undefined => (v === undefined ? undefined : asBoolean(v, label));
+const isMissing = (v: unknown): boolean => v === undefined || v === null;
+const optNum = (v: unknown, label: string): number | undefined => (isMissing(v) ? undefined : asNumber(v, label));
+const optBool = (v: unknown, label: string): boolean | undefined => (isMissing(v) ? undefined : asBoolean(v, label));
 
 function parsePoint(v: unknown, label: string): InspectPoint {
   const r = asRecord(v, label);
@@ -147,6 +148,11 @@ function parseRect(v: unknown, label: string): InspectRect {
     height: asNumber(r.height, `${label}.height`),
   };
 }
+
+const optPoint = (v: unknown, label: string): InspectPoint | undefined =>
+  isMissing(v) ? undefined : parsePoint(v, label);
+const optRect = (v: unknown, label: string): InspectRect | undefined =>
+  isMissing(v) ? undefined : parseRect(v, label);
 
 function parseRun(v: unknown): InspectCardRun {
   const r = asRecord(v, "card.run");
@@ -214,7 +220,8 @@ function parseConnector(v: unknown): InspectConnector {
   };
 }
 
-function parseSelBox(v: unknown): InspectSelectionBox {
+function parseSelBox(v: unknown): InspectSelectionBox | undefined {
+  if (isMissing(v)) return undefined;
   const r = asRecord(v, "selection.box");
   return { ...parseRect(r, "selection.box"), rotationRad: asNumber(r.rotationRad, "selection.box.rotationRad") };
 }
@@ -239,27 +246,36 @@ function parseGuide(v: unknown): InspectSnapGuide {
   return { axis: asString(r.axis, "snapGuide.axis"), pos: asNumber(r.pos, "snapGuide.pos") };
 }
 
+function parseSelectedIds(v: unknown): string[] | undefined {
+  if (isMissing(v)) return undefined;
+  return asArray(v, "selection.selectedIds").map((x) => asString(x, "selection.selectedId"));
+}
+
+function definedEntries<T extends Record<string, unknown>>(obj: T): Partial<T> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined) out[k] = v;
+  }
+  return out as Partial<T>;
+}
+
 function parseSelection(v: unknown): InspectSelection {
   const r = asRecord(v, "selection");
-  const selectedCount = optNum(r.selectedCount, "selection.selectedCount");
-  const selectedIds =
-    r.selectedIds === undefined
-      ? undefined
-      : asArray(r.selectedIds, "selection.selectedIds").map((x) => asString(x, "selection.selectedId"));
+  const optional = definedEntries({
+    box: parseSelBox(r.box),
+    rotateHandle: optPoint(r.rotateHandle, "selection.rotateHandle"),
+    hoverBox: optRect(r.hoverBox, "selection.hoverBox"),
+    marquee: optRect(r.marquee, "selection.marquee"),
+    connectorSnapPoint: optPoint(r.connectorSnapPoint, "selection.connectorSnapPoint"),
+    selectedCount: optNum(r.selectedCount, "selection.selectedCount"),
+    selectedIds: parseSelectedIds(r.selectedIds),
+  });
   return {
-    ...(r.box !== undefined ? { box: parseSelBox(r.box) } : {}),
-    handles: asArray(r.handles, "selection.handles").map(parseSelHandle),
-    ...(r.rotateHandle !== undefined ? { rotateHandle: parsePoint(r.rotateHandle, "selection.rotateHandle") } : {}),
-    ...(r.hoverBox !== undefined ? { hoverBox: parseRect(r.hoverBox, "selection.hoverBox") } : {}),
-    ...(r.marquee !== undefined ? { marquee: parseRect(r.marquee, "selection.marquee") } : {}),
-    lassoPoints: asArray(r.lassoPoints, "selection.lassoPoints").map((p) => parsePoint(p, "lassoPoint")),
-    snapGuides: asArray(r.snapGuides, "selection.snapGuides").map(parseGuide),
-    connectorHandles: asArray(r.connectorHandles, "selection.connectorHandles").map(parseConnHandle),
-    ...(r.connectorSnapPoint !== undefined
-      ? { connectorSnapPoint: parsePoint(r.connectorSnapPoint, "selection.connectorSnapPoint") }
-      : {}),
-    ...(selectedCount !== undefined ? { selectedCount } : {}),
-    ...(selectedIds !== undefined ? { selectedIds } : {}),
+    ...optional,
+    handles: asArray(r.handles ?? [], "selection.handles").map(parseSelHandle),
+    lassoPoints: asArray(r.lassoPoints ?? [], "selection.lassoPoints").map((p) => parsePoint(p, "lassoPoint")),
+    snapGuides: asArray(r.snapGuides ?? [], "selection.snapGuides").map(parseGuide),
+    connectorHandles: asArray(r.connectorHandles ?? [], "selection.connectorHandles").map(parseConnHandle),
   };
 }
 

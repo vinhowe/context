@@ -3,10 +3,10 @@ import { createPrivateKey, createPublicKey, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
-import { diskTmpDir, mkDiskTempDir } from "./disk-tmp.ts";
 import { setTimeout as delay } from "node:timers/promises";
+import { diskTmpDir, mkDiskTempDir } from "../disk-tmp.ts";
 
-export interface GeneratedSecrets {
+interface GeneratedSecrets {
   originSecret: string;
   shareSeedB64: string;
   sharePubKeyB64: string;
@@ -45,7 +45,7 @@ export function freePort(): Promise<number> {
   });
 }
 
-export function generateSecrets(): GeneratedSecrets {
+function generateSecrets(): GeneratedSecrets {
   const originSecret = randomBytes(32).toString("base64url");
   const seed = randomBytes(32);
   const shareSeedB64 = seed.toString("base64url");
@@ -114,7 +114,7 @@ function spawnCanvasServer(opts: {
   webUrl: string;
   secrets: GeneratedSecrets;
 }): ChildProcess {
-  const proc = spawn(opts.serverBin, [], {
+  return spawn(opts.serverBin, [], {
     cwd: opts.repoRoot,
     detached: true,
     stdio: "ignore",
@@ -129,7 +129,6 @@ function spawnCanvasServer(opts: {
       CANVAS_SHARE_ORIGIN: opts.webUrl,
     },
   });
-  return proc;
 }
 
 function assertPrebuiltArtifacts(repoRoot: string): string {

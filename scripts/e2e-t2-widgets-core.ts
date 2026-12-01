@@ -1,11 +1,11 @@
-import { waitForCondition } from "./e2e-cdp.ts";
-import { dragMouse, pressKey, queryAriaNodes } from "./e2e-cdp-input.ts";
-import { createBoardApi, mcpToolCall } from "./e2e-clients.ts";
-import { assertNoBrowserErrors, getMcpSemanticTree, makeCardNode, openBoardPage } from "./e2e-page-ops.ts";
+import { waitForCondition } from "./e2e/cdp.ts";
+import { dragMouse, pressKey, queryAriaNodes } from "./e2e/cdp-input.ts";
+import { createBoardApi, mcpToolCall } from "./e2e/clients.ts";
+import { assertNoBrowserErrors, getMcpSemanticTree, makeCardNode, openBoardPage } from "./e2e/page-ops.ts";
 import { makeBoundConnector, makeOcrInkNode, makeWidgetNode } from "./e2e-t1-widgets-core.ts";
-import { connectAndHello } from "./e2e-sync-client.ts";
-import { assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
-import { measurePrepareFrameMedianMs } from "./e2e-wasm-probe.ts";
+import { connectAndHello } from "./e2e/sync-client.ts";
+import { assertEqual, assertOk, asString, type TestCase } from "./e2e/types.ts";
+import { measurePrepareFrameMedianMs } from "./e2e/wasm-probe.ts";
 
 export const TIER2_WIDGETS_CORE: TestCase[] = [
   {

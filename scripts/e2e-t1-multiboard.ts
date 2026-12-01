@@ -1,5 +1,5 @@
-import { createBoardApi, createFolderApi, httpJson } from "./e2e-clients.ts";
-import { asArray, asBoolean, asRecord, assertEqual, assertOk, asString, isRecord, type TestCase } from "./e2e-types.ts";
+import { createBoardApi, createFolderApi, httpJson } from "./e2e/clients.ts";
+import { asArray, asBoolean, asRecord, assertEqual, assertOk, asString, isRecord, type TestCase } from "./e2e/types.ts";
 
 export const TIER1_MULTIBOARD: TestCase[] = [
   {

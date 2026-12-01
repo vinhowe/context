@@ -2,9 +2,9 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { mkDiskTempDir } from "./disk-tmp.ts";
-import { resolveChromeBin } from "./e2e-chrome.ts";
-import { freePort } from "./e2e-harness.ts";
+import { mkDiskTempDir } from "../disk-tmp.ts";
+import { resolveChromeBin } from "./chrome.ts";
+import { freePort } from "./harness.ts";
 import {
   asRecord,
   type CdpSession,
@@ -14,7 +14,7 @@ import {
   isString,
   type PageLaunchOpts,
   parseJsonUnknown,
-} from "./e2e-types.ts";
+} from "./types.ts";
 
 function findPageWsUrl(parsed: unknown): string | null {
   if (!isArray(parsed)) return null;
@@ -261,7 +261,11 @@ export async function waitForCondition(
   throw new Error(`Timed out waiting for condition: ${label}`);
 }
 
-export async function waitForSelector(cdp: CdpSession, selector: string, timeoutMs = 8000): Promise<void> {
+export async function waitForSelector(
+  cdp: Pick<CdpSession, "evalJson">,
+  selector: string,
+  timeoutMs = 8000,
+): Promise<void> {
   await waitForCondition(
     () => cdp.evalJson<boolean>(`Boolean(document.querySelector(${JSON.stringify(selector)}))`),
     `selector: ${selector}`,

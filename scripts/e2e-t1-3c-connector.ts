@@ -1,15 +1,15 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { reloadAndWaitCanvas, waitForSelector } from "./e2e-cdp.ts";
-import { CDP_MOD, dblClickCanvas, dragMouse, insertText, pressKey, queryAriaNodes } from "./e2e-cdp-input.ts";
+import { reloadAndWaitCanvas, waitForSelector } from "./e2e/cdp.ts";
+import { CDP_MOD, dblClickCanvas, dragMouse, insertText, pressKey, queryAriaNodes } from "./e2e/cdp-input.ts";
 import {
   type InspectConnectorHandle,
   inspectViewport,
   queryInspectCards,
   queryLabeledConnectors,
   waitForInspectConnectorHandle,
-} from "./e2e-inspect.ts";
-import { assertNoBrowserErrors, createCardViaToolbar, openBoardPage } from "./e2e-page-ops.ts";
-import { assertEqual, assertOk, type TestCase } from "./e2e-types.ts";
+} from "./e2e/inspect.ts";
+import { assertNoBrowserErrors, createCardViaToolbar, openBoardPage } from "./e2e/page-ops.ts";
+import { assertEqual, assertOk, type TestCase } from "./e2e/types.ts";
 
 async function setupBoundConnector(ctx: Parameters<TestCase["run"]>[0], boardId: string) {
   const cdp = await openBoardPage(ctx, boardId);

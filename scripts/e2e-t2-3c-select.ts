@@ -1,16 +1,16 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForCondition } from "./e2e-cdp.ts";
-import { CDP_MOD, clickAt, dispatchTouch, dragMouse, pressKey } from "./e2e-cdp-input.ts";
-import { queryInspectCards } from "./e2e-inspect.ts";
+import { waitForCondition } from "./e2e/cdp.ts";
+import { CDP_MOD, clickAt, dispatchTouch, dragMouse, pressKey } from "./e2e/cdp-input.ts";
+import { queryInspectCards } from "./e2e/inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
   openBoardPage,
   readSelectionInfo,
   selectBoxCenter,
-} from "./e2e-page-ops.ts";
-import { assertEqual, assertOk, type TestCase } from "./e2e-types.ts";
-import { assertModsContract, runWasmInChrome } from "./e2e-wasm-probe.ts";
+} from "./e2e/page-ops.ts";
+import { assertEqual, assertOk, type TestCase } from "./e2e/types.ts";
+import { assertModsContract, runWasmInChrome } from "./e2e/wasm-probe.ts";
 
 export const TIER2_3C_SELECT: TestCase[] = [
   {

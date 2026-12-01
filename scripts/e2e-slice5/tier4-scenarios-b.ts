@@ -1,28 +1,23 @@
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { reloadAndWaitCanvas, waitForSelector } from "../e2e-cdp.ts";
-import { dblClickCanvas, pressKey, queryBoxes } from "../e2e-cdp-input.ts";
-import { createBoardApi } from "../e2e-clients.ts";
-import { assertEqual, assertOk, isNumber } from "../e2e-types.ts";
-import { runWasmInChrome } from "../e2e-wasm-probe.ts";
+import { dblClickCanvas, pressKey, queryBoxes } from "../e2e/cdp-input.ts";
+import { reloadAndWaitCanvas, waitForSelector } from "../e2e/cdp.ts";
+import { createBoardApi } from "../e2e/clients.ts";
+import { assertZeroRestingDom, checkCardRunsLayout, inspectViewport, waitForInspect } from "../e2e/inspect.ts";
+import { setEmulatedTheme } from "../e2e/page-ops.ts";
+import { assertEqual, assertOk, isNumber } from "../e2e/types.ts";
+import { runWasmInChrome } from "../e2e/wasm-probe.ts";
 import {
   captureAndDecode,
   clickFontChoice,
+  createCardOnCanvas,
   findCard,
+  openSlice5Board,
   requireVal,
   seedNodeMcp,
   selectRectCenter,
   stepZoomToTarget,
 } from "./canvas-ops.ts";
-import {
-  assertZeroRestingDom,
-  checkCardRunsLayout,
-  createCardOnCanvas,
-  openSlice5Board,
-  readInspect,
-  setEmulatedTheme,
-  waitForInspect,
-} from "./inspect.ts";
 import {
   fetchBlobApi,
   makeCorruptPayload,
@@ -144,7 +139,7 @@ export const TIER4_SCENARIOS_B: Slice5TestCase[] = [
         await stepZoomToTarget(cdp, 1.0);
         await stepZoomToTarget(cdp, 3.9);
         await delay(400);
-        const zPdf = requireVal((await readInspect(cdp)).media[0], "zoomed PDF");
+        const zPdf = requireVal((await inspectViewport(cdp)).media[0], "zoomed PDF");
         const shot = join(ctx.screenshotsDir, "s5-s6-zoom400.png");
         const { png } = await captureAndDecode(cdp, shot);
         ctx.savedScreenshots.push(shot);
@@ -152,7 +147,7 @@ export const TIER4_SCENARIOS_B: Slice5TestCase[] = [
         assertOk(computeRegionSharpness(png, zPdf) > 0.2, "S6 PDF sharpness low");
         await stepZoomToTarget(cdp, 7.9);
         await delay(400);
-        const zPdf800 = requireVal((await readInspect(cdp)).media[0], "800% PDF");
+        const zPdf800 = requireVal((await inspectViewport(cdp)).media[0], "800% PDF");
         assertEqual(zPdf800.status, "loaded", "S6 800% PDF not loaded");
         await assertZeroRestingDom(cdp);
       } finally {
