@@ -21,10 +21,7 @@ export default defineConfig(
       "**/target/",
       "**/vendor/",
       "**/.claude/",
-      // Generated: stock shadcn-svelte components, and Cloudflare's runtime types.
-      // Custom-authored primitives under apps/canvas-web/src/lib/components/ui/ stay linted.
-      "apps/sidebar/src/renderer/src/lib/components/ui/",
-      "packages/agents/src/lib/components/ui/",
+      // Generated Cloudflare runtime types.
       "**/worker-configuration.d.ts",
     ],
   },

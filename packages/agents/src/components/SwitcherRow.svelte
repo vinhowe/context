@@ -15,11 +15,10 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Sparkles from "@lucide/svelte/icons/sparkles";
 
-  import { Kbd } from "../lib/components/ui/kbd";
+  import { Kbd, cn } from "@context/ui";
   import { copy } from "../lib/copy";
   import { issueStatusLabel } from "../lib/issues-helpers";
   import { highlightRuns, issueStatusTone, type QuickItem } from "../lib/switcher";
-  import { cn } from "../lib/utils";
   import StatusDot from "./StatusDot.svelte";
   import Text from "./Text.svelte";
 

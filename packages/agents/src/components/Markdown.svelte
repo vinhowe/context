@@ -8,7 +8,7 @@
   import { applyLinkIcons } from "../lib/linkMeta";
   import { extractMarkdownWorkspaceImages, renderMarkdown, type ResolvedMarkdownImage } from "../lib/markdown";
   import { assetUrlState, type EnvironmentId, type ThreadId } from "../lib/t3";
-  import { cn } from "../lib/utils";
+  import { cn } from "@context/ui";
   import ImageLightbox, { type LightboxItem } from "./ImageLightbox.svelte";
 
   const {

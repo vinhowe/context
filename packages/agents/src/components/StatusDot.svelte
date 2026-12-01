@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cn } from "../lib/utils";
+  import { cn } from "@context/ui";
 
   const { status, class: className = "" }: { status: string; class?: string } = $props();
 

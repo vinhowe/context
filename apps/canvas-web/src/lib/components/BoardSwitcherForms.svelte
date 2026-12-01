@@ -3,7 +3,7 @@
   import { tick } from "svelte";
   import { formFocusKey, type SwitcherFormState } from "#lib/board-switcher-model";
   import type { FolderSummary } from "#lib/boards-api";
-  import Button from "#lib/components/ui/button/Button.svelte";
+  import { Button } from "@context/ui";
 
   interface Props {
     form: SwitcherFormState;

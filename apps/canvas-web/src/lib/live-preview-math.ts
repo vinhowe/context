@@ -3,71 +3,6 @@ import type { MathLayout } from "#lib/wasm/bridge";
 
 export type LayoutMathFn = (latex: string, displayMode: boolean) => MathLayout | null;
 
-export interface MathSpan {
-  from: number;
-  to: number;
-  latex: string;
-  display: boolean;
-}
-
-function findInlineCodeEnd(text: string, start: number): number {
-  const close = text.indexOf("`", start + 1);
-  return close === -1 ? start + 1 : close + 1;
-}
-
-function findClosingDollar(text: string, start: number, display: boolean): number {
-  let i = start;
-  while (i < text.length) {
-    const ch = text[i];
-    if (ch === "\\") {
-      i += 2;
-      continue;
-    }
-    if (!display && ch === "\n") return -1;
-    if (ch === "$") {
-      if (display) {
-        if (text[i + 1] === "$") return i;
-      } else {
-        return i;
-      }
-    }
-    i += 1;
-  }
-  return -1;
-}
-
-/** Scan single-line `$...$` and single/multiline `$$...$$` math spans (skipping escapes & inline code). */
-export function findMathSpans(text: string): MathSpan[] {
-  const spans: MathSpan[] = [];
-  let i = 0;
-  while (i < text.length) {
-    const ch = text[i];
-    if (ch === "\\") {
-      i += 2;
-      continue;
-    }
-    if (ch === "`") {
-      i = findInlineCodeEnd(text, i);
-      continue;
-    }
-    if (ch === "$") {
-      const display = text[i + 1] === "$";
-      const delimLen = display ? 2 : 1;
-      const close = findClosingDollar(text, i + delimLen, display);
-      if (close !== -1) {
-        const latex = text.slice(i + delimLen, close);
-        if (latex.trim().length > 0) {
-          spans.push({ from: i, to: close + delimLen, latex, display });
-        }
-        i = close + delimLen;
-        continue;
-      }
-    }
-    i += 1;
-  }
-  return spans;
-}
-
 function appendMathRuns(box: HTMLElement, laid: MathLayout, zoom: number): void {
   for (const rule of laid.rules) {
     const el = document.createElement("span");
@@ -94,7 +29,7 @@ function appendMathRuns(box: HTMLElement, laid: MathLayout, zoom: number): void 
   }
 }
 
-/** Render a Rust `MathLayout` into crisp zoom-scaled DOM matching `CardLayer.svelte`. */
+/** Render a Rust `MathLayout` into crisp zoom-scaled DOM matching GPU canvas card math. */
 function renderMathDom(laid: MathLayout, zoom: number, display: boolean): HTMLElement {
   const box = document.createElement("span");
   box.className = laid.is_fallback

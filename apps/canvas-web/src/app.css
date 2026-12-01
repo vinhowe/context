@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@context/ui-theme";
+@source "../../../packages/ui/src";
 
 html,
 body {

@@ -2,7 +2,7 @@
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { Check, Copy as CopyIcon, Eye, Link2, Pencil, Trash, X } from "@lucide/svelte";
   import { showCanvasToast } from "#lib/canvas-toast-state";
-  import Button from "#lib/components/ui/button/Button.svelte";
+  import { Button } from "@context/ui";
   import {
     createShareLink,
     formatExpiryRemaining,

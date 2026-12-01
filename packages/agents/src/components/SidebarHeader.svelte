@@ -1,7 +1,7 @@
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
 
-  import { Button } from "../lib/components/ui/button";
+  import { Button } from "@context/ui";
   import { copy, plain } from "../lib/copy";
   import ConnectionDot from "./ConnectionDot.svelte";
   import SidebarToggleButton from "./SidebarToggleButton.svelte";

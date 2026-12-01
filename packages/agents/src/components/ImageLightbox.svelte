@@ -4,8 +4,7 @@
   import X from "@lucide/svelte/icons/x";
   import { onMount } from "svelte";
 
-  import { Button } from "../lib/components/ui/button";
-  import { Kbd } from "../lib/components/ui/kbd";
+  import { Button, Kbd } from "@context/ui";
 
   export interface LightboxItem {
     readonly src: string;

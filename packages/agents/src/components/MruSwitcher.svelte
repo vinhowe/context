@@ -4,7 +4,7 @@
 
   import { nav } from "../keys/nav.svelte";
   import { revealElement } from "../keys/reveal";
-  import { Kbd } from "../lib/components/ui/kbd";
+  import { Kbd } from "@context/ui";
   import { copy, plain } from "../lib/copy";
   import { mruStore } from "../lib/mru.svelte";
   import type { SwitchTarget } from "../lib/switcher";

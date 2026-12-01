@@ -2,7 +2,7 @@
   import type { Snippet } from "svelte";
 
   import { layout } from "../lib/layout.svelte";
-  import { cn } from "../lib/utils";
+  import { cn } from "@context/ui";
   import ConnectionDot from "./ConnectionDot.svelte";
   import SidebarToggleButton from "./SidebarToggleButton.svelte";
 

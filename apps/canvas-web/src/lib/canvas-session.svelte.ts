@@ -1,0 +1,414 @@
+import { type BoardMetaState, type BoardSessionManager, EMPTY_BOARD_META } from "#lib/board-session";
+import type { BoardSummary, FolderSummary } from "#lib/boards-api";
+import {
+  applyCardTextSplice,
+  type CanvasHudState,
+  createKeyHandlers,
+  createPrefsActions,
+  createSelectionStyleActions,
+  DEFAULT_HUD_STATE,
+  executeCanvasAction,
+  filterPaletteActions,
+  type PrefsActions,
+  type SelectionStyleActions,
+} from "#lib/canvas-actions";
+import { resolveCanvasCursor } from "#lib/canvas-helpers";
+import type { CanvasEditState } from "#lib/canvas-perf";
+import {
+  buildContextMenuState,
+  type CanvasOverlaySnapshot,
+  EMPTY_OVERLAY_SNAPSHOT,
+  readOverlaySnapshot,
+  readSyncUiSlice,
+  runCanvasDoubleClick,
+  syncInlineEdit,
+} from "#lib/canvas-projection";
+import {
+  type CanvasRuntimeSession,
+  EMPTY_LIVE_FRAME_STATUSES,
+  type LiveAppFrameStatus,
+  type LiveFrameCoordinator,
+  mountCanvasRuntime,
+} from "#lib/canvas-runtime";
+import type { InvocationSource } from "#lib/canvas-toast-state";
+import { createCanvasWidgetBindings } from "#lib/canvas-widget-bindings";
+import type { SurfaceRenderer } from "#lib/gpu/types";
+import { DEFAULT_BOOT_SESSION, type ResolvedBootSession } from "#lib/guest";
+import { openHostPalette } from "#lib/host-config";
+import type { RawKeyEvent, ToolMode } from "#lib/input";
+import type { VimSubMode } from "#lib/live-preview";
+import { saveUserPrefs } from "#lib/prefs-sync";
+import type { CanvasSyncTransport, SyncStatus } from "#lib/sync";
+import {
+  type ActionDescriptor,
+  type CanvasBridge,
+  type CanvasContextMenuState,
+  DEFAULT_TOOL_PREFS,
+  type MathLayout,
+  type PeerCursor,
+  type TextSpliceInput,
+  type ToolPrefsSnapshot,
+} from "#lib/wasm/bridge";
+import { EMPTY_WIDGET_VIEW, type WidgetLayerActions, type WidgetViewState } from "#lib/widget-session";
+
+/** Cohesive Svelte 5 state + action controller for an active `CanvasApp` session. */
+export class CanvasSessionController implements CanvasRuntimeSession {
+  toolMode = $state<ToolMode>("select");
+  toolPrefs = $state<ToolPrefsSnapshot>(DEFAULT_TOOL_PREFS);
+  spacePanning = $state(false);
+  paletteOpen = $state(false);
+  switcherOpen = $state(false);
+  shareOpen = $state(false);
+  isApple = $state(false);
+  contextMenu = $state<CanvasContextMenuState | null>(null);
+  editingSectionId = $state<string | null>(null);
+  editingConnectorId = $state<string | null>(null);
+  vimSubMode = $state<VimSubMode | null>(null);
+  hud = $state<CanvasHudState>(DEFAULT_HUD_STATE);
+  view = $state<CanvasOverlaySnapshot>(EMPTY_OVERLAY_SNAPSHOT);
+  widgetView = $state<WidgetViewState>(EMPTY_WIDGET_VIEW);
+  liveFrameStatuses = $state.raw<ReadonlyMap<string, LiveAppFrameStatus>>(EMPTY_LIVE_FRAME_STATUSES);
+  bootSession = $state<ResolvedBootSession>(DEFAULT_BOOT_SESSION);
+  meta = $state<BoardMetaState>(EMPTY_BOARD_META);
+  active = $state(true);
+
+  canvasEl: HTMLCanvasElement | undefined = undefined;
+  bridge: CanvasBridge | null = null;
+  renderer: SurfaceRenderer | null = null;
+  syncTransport: CanvasSyncTransport | null = null;
+  sessionManager: BoardSessionManager | null = null;
+  liveFrameCoord: LiveFrameCoordinator | null = null;
+  hoverPos: { x: number; y: number } | null = null;
+  isDrawingInk = false;
+  dirty = true;
+  wakeLoop: () => void = () => undefined;
+
+  readonly prefsActions: PrefsActions;
+  readonly styleActions: SelectionStyleActions;
+  readonly widgetActions: WidgetLayerActions;
+  readonly widgetTap: ReturnType<typeof createCanvasWidgetBindings>["widgetTap"];
+  readonly updateWidgetState: (id: string, json: string, sum?: string | null) => void;
+  readonly onKeyDown: (ev: RawKeyEvent) => boolean;
+  readonly onKeyUp: (code: string, nowMs: number) => void;
+
+  private readonly widgetCtrl: ReturnType<typeof createCanvasWidgetBindings>["widgetCtrl"];
+
+  constructor(initialActive = true) {
+    this.active = initialActive;
+
+    const widgetBindings = createCanvasWidgetBindings({
+      getBridge: () => this.bridge,
+      getCanvasEl: () => this.canvasEl,
+      getRenderer: () => this.renderer,
+      getLiveFrames: () => this.liveFrameCoord,
+      isActive: () => this.active,
+      isSelectReady: () => !this.bootSession.readOnly && this.toolMode === "select",
+      getSelectedIds: () => this.view.selectionOverlay.selected_ids,
+      setWidgetView: (next) => {
+        this.widgetView = next;
+      },
+      onCommitUi: this.commitAndDirty,
+    });
+    this.widgetCtrl = widgetBindings.widgetCtrl;
+    this.widgetActions = widgetBindings.widgetActions;
+    this.widgetTap = widgetBindings.widgetTap;
+    this.updateWidgetState = widgetBindings.updateWidgetState;
+
+    this.prefsActions = createPrefsActions((fn) => {
+      if (!this.bridge) return;
+      fn(this.bridge.canvas);
+      const prefs = this.bridge.readToolPrefs();
+      this.toolPrefs = prefs;
+      saveUserPrefs(prefs);
+      this.markDirty();
+    });
+
+    this.styleActions = createSelectionStyleActions((fn) => {
+      if (!this.bridge || this.bootSession.readOnly) return;
+      fn(this.bridge.canvas);
+      this.syncUiSlice();
+      this.markDirty();
+    });
+
+    const keyHandlers = createKeyHandlers({
+      getBridge: () => this.bridge,
+      togglePalette: () => this.togglePalette(),
+      onEditConnectorLabel: this.editSelectedConnectorLabel,
+      setSpacePanning: (on) => {
+        this.spacePanning = on;
+      },
+      syncUiSlice: this.syncUiSlice,
+      markDirty: this.markDirty,
+    });
+    this.onKeyDown = keyHandlers.onKeyDown;
+    this.onKeyUp = keyHandlers.onKeyUp;
+  }
+
+  readonly activeVimSubMode = $derived<VimSubMode | null>(
+    this.toolPrefs.vim_mode && this.view.editSession !== null ? (this.vimSubMode ?? "normal") : null,
+  );
+
+  readonly isEditingAny = $derived(
+    this.view.editSession !== null ||
+      this.editingSectionId !== null ||
+      this.editingConnectorId !== null ||
+      this.widgetView.active !== null,
+  );
+
+  readonly canvasCursor = $derived(
+    resolveCanvasCursor(this.spacePanning, this.toolMode, this.view.selectionOverlay.hover_cursor),
+  );
+
+  get hideReticle(): boolean {
+    return this.spacePanning || this.isDrawingInk || this.paletteOpen || this.switcherOpen || this.isEditingAny;
+  }
+
+  get editState(): CanvasEditState {
+    return {
+      isEditingAny: this.isEditingAny,
+      editingSectionId: this.editingSectionId,
+      editingConnectorId: this.editingConnectorId,
+      hasActiveWidget: this.widgetView.active !== null,
+    };
+  }
+
+  mount(el: HTMLCanvasElement): () => void {
+    this.canvasEl = el;
+    this.isApple = /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const unmount = mountCanvasRuntime(el, this);
+    return () => {
+      unmount();
+      if (this.canvasEl === el) this.canvasEl = undefined;
+    };
+  }
+
+  setActive(isActive: boolean): void {
+    this.active = isActive;
+    if (isActive) {
+      this.refreshOverlayProjection();
+      this.markDirty();
+    } else {
+      this.contextMenu = null;
+      this.spacePanning = false;
+    }
+    this.liveFrameCoord?.syncWidgets(this.widgetView.widgets, this.widgetView.active?.node_id ?? null, isActive);
+  }
+
+  readonly markDirty = (): void => {
+    this.dirty = true;
+    this.wakeLoop();
+  };
+
+  readonly commitAndDirty = (): void => {
+    this.syncUiSlice();
+    this.markDirty();
+  };
+
+  readonly refreshWidgets = (): void => {
+    this.widgetCtrl.refresh();
+  };
+
+  readonly refreshOverlayProjection = (): void => {
+    if (!this.bridge || !this.canvasEl) return;
+    this.view = readOverlaySnapshot(this.bridge, this.canvasEl, this.view.semanticNodes);
+    this.widgetCtrl.refresh();
+  };
+
+  readonly syncUiSlice = (): void => {
+    if (!this.bridge || !this.canvasEl) return;
+    const next = readSyncUiSlice(this.bridge, this.canvasEl, {
+      hud: this.hud,
+      toolMode: this.toolMode,
+      semanticNodes: this.view.semanticNodes,
+    });
+    this.toolMode = next.toolMode;
+    this.hud = next.hud;
+    this.toolPrefs = next.toolPrefs;
+    this.view = next.view;
+    this.widgetCtrl.refresh();
+    this.syncTransport?.flushOutbox();
+  };
+
+  readonly resetOverlays = (): void => {
+    this.widgetCtrl.reset();
+    this.widgetView = EMPTY_WIDGET_VIEW;
+    this.setInlineEdit("section", null, false);
+    this.setInlineEdit("connector", null, false);
+    this.contextMenu = null;
+    this.hoverPos = null;
+    this.vimSubMode = null;
+    this.paletteOpen = false;
+    this.switcherOpen = false;
+    this.shareOpen = false;
+    this.isDrawingInk = false;
+    this.spacePanning = false;
+    this.view = EMPTY_OVERLAY_SNAPSHOT;
+  };
+
+  readonly togglePalette = (open?: boolean): void => {
+    if (!openHostPalette(open)) this.paletteOpen = open ?? !this.paletteOpen;
+  };
+
+  readonly openPalette = (): void => this.togglePalette(true);
+  readonly closePalette = (): void => this.togglePalette(false);
+
+  readonly openSwitcher = (): void => {
+    this.switcherOpen = true;
+  };
+
+  readonly closeSwitcher = (): void => {
+    this.switcherOpen = false;
+  };
+
+  readonly openShare = (): void => {
+    this.shareOpen = true;
+  };
+
+  readonly closeShare = (): void => {
+    this.shareOpen = false;
+  };
+
+  readonly runMenuAction = (actionId: string): void => this.runAction(actionId, "menu");
+  readonly runPaletteAction = (actionId: string): void => this.runAction(actionId, "palette");
+  readonly editConnectorLabelAction = (): void => this.runAction("connector.edit_label");
+  readonly commitSectionTitle = (id: string, title: string): void => this.commitInlineEdit("section", id, title);
+  readonly cancelSectionEdit = (): void => this.setInlineEdit("section", null);
+  readonly commitConnectorLabel = (id: string, label: string): void => this.commitInlineEdit("connector", id, label);
+  readonly cancelConnectorEdit = (): void => this.setInlineEdit("connector", null);
+
+  readonly closeContextMenu = (): void => {
+    this.contextMenu = null;
+  };
+
+  readonly dismissDeletedNotice = (): void => {
+    this.meta = { ...this.meta, deletedNotice: null };
+  };
+
+  readonly selectBoard = (boardId: string): void => {
+    this.meta = { ...this.meta, deletedNotice: null };
+    void this.sessionManager?.switchBoard(boardId);
+  };
+
+  readonly handleDeletedActiveBoard = (boardId: string): void => {
+    void this.sessionManager?.handleDeletedBoard(boardId);
+  };
+
+  readonly refreshMetadata = (): Promise<void> => this.sessionManager?.refreshMetadata() ?? Promise.resolve();
+
+  readonly searchPaletteActions = (query: string): ActionDescriptor[] =>
+    filterPaletteActions(this.bridge, query, this.isApple);
+
+  readonly setInlineEdit = (kind: "section" | "connector", id: string | null, shouldMarkDirty = true): void => {
+    const next = syncInlineEdit(this.bridge, kind, id, shouldMarkDirty ? this.markDirty : undefined);
+    if (kind === "section") this.editingSectionId = next;
+    else this.editingConnectorId = next;
+  };
+
+  readonly commitInlineEdit = (kind: "section" | "connector", id: string, value: string): void => {
+    if ((kind === "section" ? this.editingSectionId : this.editingConnectorId) !== id) return;
+    this.setInlineEdit(kind, null);
+    if (kind === "section") this.styleActions.setSectionTitle(id, value);
+    else this.styleActions.setConnectorLabel(id, value);
+  };
+
+  readonly editSelectedConnectorLabel = (): void => {
+    const id = this.view.selectionOverlay.selected_ids[0];
+    if (id) this.setInlineEdit("connector", id);
+  };
+
+  readonly runAction = (actionId: string, source: InvocationSource = "toolbar"): void => {
+    if (!this.bridge || !this.canvasEl) return;
+    this.contextMenu = null;
+    executeCanvasAction(
+      actionId,
+      {
+        bridge: this.bridge,
+        viewportW: this.canvasEl.clientWidth,
+        viewportH: this.canvasEl.clientHeight,
+        getPrefs: () => this.toolPrefs,
+        togglePalette: () => this.togglePalette(),
+        onEditConnectorLabel: this.editSelectedConnectorLabel,
+        syncUiSlice: this.syncUiSlice,
+        markDirty: this.markDirty,
+      },
+      source,
+    );
+  };
+
+  readonly handleDblClick = (e: MouseEvent): void => {
+    if (!this.bridge || !this.canvasEl) return;
+    runCanvasDoubleClick({
+      e,
+      canvasEl: this.canvasEl,
+      bridge: this.bridge,
+      onEditSection: (id) => this.setInlineEdit("section", id),
+      onEditConnector: (id) => this.setInlineEdit("connector", id),
+      onActivateWidget: (nodeId) => this.widgetCtrl.activateNode(nodeId),
+      onEditSession: (editSession) => {
+        this.view = { ...this.view, editSession };
+      },
+      refreshProjection: this.refreshOverlayProjection,
+    });
+  };
+
+  readonly handleContextMenu = (e: MouseEvent): void => {
+    if (this.bootSession.readOnly || !this.bridge || !this.canvasEl) return;
+    e.preventDefault();
+    this.contextMenu = buildContextMenuState(this.bridge, this.canvasEl, e, this.isApple);
+    this.refreshOverlayProjection();
+  };
+
+  readonly closeEditor = (): void => {
+    if (!this.bridge || !this.view.editSession) return;
+    this.bridge.canvas.endEditing();
+    this.vimSubMode = null;
+    this.view = { ...this.view, editSession: null };
+    this.syncUiSlice();
+    this.markDirty();
+  };
+
+  readonly applyTextSplice = (splice: TextSpliceInput): void => {
+    applyCardTextSplice(this.bridge, this.bootSession.readOnly, splice, this.commitAndDirty);
+  };
+
+  readonly layoutMath = (latex: string, display: boolean): MathLayout | null =>
+    this.bridge?.layoutMath(latex, display) ?? null;
+
+  readonly setVimSubMode = (mode: VimSubMode | null): void => {
+    this.vimSubMode = mode;
+  };
+
+  setResources(res: {
+    bridge: CanvasBridge | null;
+    renderer: SurfaceRenderer | null;
+    sync: CanvasSyncTransport | null;
+  }): void {
+    this.bridge = res.bridge;
+    this.renderer = res.renderer;
+    this.syncTransport = res.sync;
+  }
+
+  setMetadata(meta: { boards: BoardSummary[]; folders: FolderSummary[]; currentTitle: string }): void {
+    this.meta = { ...this.meta, boards: meta.boards, folders: meta.folders, title: meta.currentTitle };
+  }
+
+  setSyncStatus(syncStatus: SyncStatus, syncPending: number): void {
+    this.hud = { ...this.hud, syncStatus, syncPending };
+  }
+
+  setZoomPercent(zoomPercent: number): void {
+    this.hud = { ...this.hud, zoomPercent };
+  }
+
+  setBoardDeletedNotice(title: string): void {
+    this.meta = { ...this.meta, deletedNotice: title };
+  }
+
+  setGpuError(message: string): void {
+    this.meta = { ...this.meta, gpuError: message };
+  }
+
+  readonly setPeers = (remotePeers: PeerCursor[]): void => {
+    this.view = { ...this.view, remotePeers };
+  };
+}

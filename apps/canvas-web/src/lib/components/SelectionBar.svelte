@@ -19,9 +19,7 @@
   import SelectionAlignControls from "#lib/components/SelectionAlignControls.svelte";
   import SelectionStyleSwatches from "#lib/components/SelectionStyleSwatches.svelte";
   import SelectionTextControls from "#lib/components/SelectionTextControls.svelte";
-  import Button from "#lib/components/ui/button/Button.svelte";
-  import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
-  import Separator from "#lib/components/ui/separator/Separator.svelte";
+  import { Button, FloatingBar, Separator } from "@context/ui";
   import { formatMixedNumber, sameOklchSwatch } from "#lib/selection-style";
   import type { ConnectorStyleView, InkStyleView, SectionStyleView, TextStyleView } from "#lib/wasm/bridge";
   import type { ContextAction } from "#lib/wasm/types";
@@ -69,6 +67,9 @@
   function preventFocusLoss(e: MouseEvent): void {
     e.preventDefault();
   }
+
+  const onThinStroke = (): void => p.styleActions.adjustInkWidth(-1);
+  const onThickStroke = (): void => p.styleActions.adjustInkWidth(1);
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -113,7 +114,7 @@
         {/each}
       </div>
       <CanvasTooltip label="Thinner stroke" side="top">
-        <Button aria-label="Thinner stroke" class="px-1.5" onclick={() => p.styleActions.adjustInkWidth(-1)}>
+        <Button variant="ghost" aria-label="Thinner stroke" class="px-1.5" onclick={onThinStroke}>
           <Minus class="size-3.5" />
         </Button>
       </CanvasTooltip>
@@ -125,7 +126,7 @@
         <span>{formatMixedNumber(p.inkStyle.base_width)}</span>
       </span>
       <CanvasTooltip label="Thicker stroke" side="top">
-        <Button aria-label="Thicker stroke" class="px-1.5" onclick={() => p.styleActions.adjustInkWidth(1)}>
+        <Button variant="ghost" aria-label="Thicker stroke" class="px-1.5" onclick={onThickStroke}>
           <Plus class="size-3.5" />
         </Button>
       </CanvasTooltip>
@@ -190,6 +191,7 @@
         {#if p.canGroup}
           <CanvasTooltip label="Group Selection" shortcut={apple ? "⌘G" : "Ctrl+G"} side="top">
             <Button
+              variant="ghost"
               data-selection-action="group"
               aria-label="Group Selection"
               class="px-1.5"
@@ -202,6 +204,7 @@
         {#if p.canUngroup}
           <CanvasTooltip label="Ungroup Selection" shortcut={apple ? "⇧⌘G" : "Ctrl+Shift+G"} side="top">
             <Button
+              variant="ghost"
               data-selection-action="ungroup"
               aria-label="Ungroup Selection"
               class="px-1.5"
@@ -213,6 +216,7 @@
         {/if}
         <CanvasTooltip label="Duplicate" shortcut={apple ? "⌘D" : "Ctrl+D"} side="top" disabled={!hasUnlockedSelection}>
           <Button
+            variant="ghost"
             data-selection-action="duplicate"
             aria-label="Duplicate"
             disabled={!hasUnlockedSelection}
@@ -229,6 +233,7 @@
           disabled={!hasUnlockedSelection}
         >
           <Button
+            variant="ghost"
             data-selection-action="bring_forward"
             aria-label="Bring to Front"
             disabled={!hasUnlockedSelection}
@@ -245,6 +250,7 @@
           disabled={!hasUnlockedSelection}
         >
           <Button
+            variant="ghost"
             data-selection-action="send_backward"
             aria-label="Send to Back"
             disabled={!hasUnlockedSelection}
@@ -262,6 +268,7 @@
           disabled={!hasUnlockedSelection}
         >
           <Button
+            variant="ghost"
             data-selection-action="delete"
             aria-label="Delete"
             disabled={!hasUnlockedSelection}

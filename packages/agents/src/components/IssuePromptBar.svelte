@@ -4,7 +4,7 @@
   import { onDestroy, untrack } from "svelte";
 
   import { nav } from "../keys/nav.svelte";
-  import { Kbd } from "../lib/components/ui/kbd";
+  import { Kbd } from "@context/ui";
   import { hasIssuePromptContent, type IssuePromptDraft } from "../lib/drafts";
   import type { IssueAppId } from "../lib/issueApps";
   import { promptChipAttachments } from "../lib/issueAttachments";

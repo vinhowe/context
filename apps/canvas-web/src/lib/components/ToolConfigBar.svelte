@@ -3,9 +3,7 @@
   import { Plus } from "@lucide/svelte";
   import { hexToOklch, oklchToCss } from "#lib/color";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
-  import Button from "#lib/components/ui/button/Button.svelte";
-  import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
-  import Separator from "#lib/components/ui/separator/Separator.svelte";
+  import { Button, FloatingBar, Separator } from "@context/ui";
   import type { ToolMode } from "#lib/input";
   import type { EraserMode, ToolPrefsSnapshot } from "#lib/wasm/bridge";
 

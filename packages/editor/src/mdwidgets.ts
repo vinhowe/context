@@ -3,8 +3,8 @@
 import type { EditorState, Range } from "@codemirror/state";
 import { Decoration, type EditorView, WidgetType } from "@codemirror/view";
 import type { SyntaxNodeRef } from "@lezer/common";
-import type { FetchLinkIcon } from "./links";
-import { renderKatex } from "./math";
+import type { FetchLinkIcon } from "./links.ts";
+import { renderKatex } from "./math.ts";
 
 class HtmlWidget extends WidgetType {
   readonly source: string;

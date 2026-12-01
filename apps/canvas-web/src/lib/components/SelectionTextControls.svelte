@@ -3,8 +3,7 @@
   import { MoveHorizontal, MoveVertical, Scan, TextAlignCenter, TextAlignEnd, TextAlignStart } from "@lucide/svelte";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import SelectionTextSizeControl from "#lib/components/SelectionTextSizeControl.svelte";
-  import Button from "#lib/components/ui/button/Button.svelte";
-  import Separator from "#lib/components/ui/separator/Separator.svelte";
+  import { Button, Separator } from "@context/ui";
   import { fontClassForVoice } from "#lib/live-preview-theme";
   import { capCenteredBaselinePx, FONT_VOICE_OPTIONS, TEXT_SIZING_OPTIONS } from "#lib/selection-style";
   import type { TextAlign, TextFont, TextSizing, TextStyleView } from "#lib/wasm/bridge";

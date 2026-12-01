@@ -5,8 +5,7 @@
   import Plus from "@lucide/svelte/icons/plus";
 
   import { nav } from "../keys/nav.svelte";
-  import { Button } from "../lib/components/ui/button";
-  import { Kbd } from "../lib/components/ui/kbd";
+  import { Button, Kbd } from "@context/ui";
   import { copy } from "../lib/copy";
   import { issuesStore } from "../lib/issues.svelte";
   import { route } from "../lib/route.svelte";

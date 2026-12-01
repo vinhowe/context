@@ -2,7 +2,7 @@
   import { computeConnectionStatus } from "../lib/connectionStatus";
   import { issuesStore } from "../lib/issues.svelte";
   import { localConnectionPhase } from "../lib/machines";
-  import { cn } from "../lib/utils";
+  import { cn } from "@context/ui";
 
   const { class: className = "" }: { class?: string } = $props();
 

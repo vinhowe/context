@@ -5,7 +5,7 @@
 
   import { copy, plain } from "../lib/copy";
   import type { SidebarProjectGroup, SidebarThreadEntry } from "../lib/sidebarSections";
-  import { cn } from "../lib/utils";
+  import { cn } from "@context/ui";
   import StatusDot from "./StatusDot.svelte";
   import Text from "./Text.svelte";
   import ThreadRenameInput from "./ThreadRenameInput.svelte";

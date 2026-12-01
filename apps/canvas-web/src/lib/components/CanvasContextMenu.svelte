@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ShortcutHint from "#lib/components/ui/kbd/ShortcutHint.svelte";
+  import ShortcutHint from "#lib/components/ShortcutHint.svelte";
   import type { CanvasContextMenuState } from "#lib/wasm/bridge";
 
   interface Props {

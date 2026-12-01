@@ -1,8 +1,8 @@
 <script lang="ts" module>
   import { type VariantProps, tv } from "tailwind-variants";
 
-  export const badgeVariants = tv({
-    base: "ui-trim h-5 gap-1 rounded-control border border-transparent px-2 py-0.5 text-[0.625rem] font-medium transition-all has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&>svg]:size-2.5! group/badge inline-flex w-fit shrink-0 items-center justify-center overflow-hidden whitespace-nowrap focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none",
+  const badgeVariants = tv({
+    base: "ui-trim h-5 gap-1 rounded-control border border-transparent px-2 py-0.5 text-3xs font-medium transition-all has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&>svg]:size-2.5 group/badge inline-flex w-fit shrink-0 items-center justify-center overflow-hidden whitespace-nowrap focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none",
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80",
@@ -20,28 +20,26 @@
     },
   });
 
-  export type BadgeVariant = VariantProps<typeof badgeVariants>["variant"];
+  type BadgeVariant = VariantProps<typeof badgeVariants>["variant"];
 </script>
 
 <script lang="ts">
-  import { cn, type WithElementRef } from "../../../utils.js";
   import type { HTMLAnchorAttributes } from "svelte/elements";
+  import { cn } from "./utils.ts";
 
-  let {
-    ref = $bindable(null),
+  const {
     href,
     class: className,
     variant = "default",
     children,
     ...restProps
-  }: WithElementRef<HTMLAnchorAttributes> & {
+  }: HTMLAnchorAttributes & {
     variant?: BadgeVariant;
   } = $props();
 </script>
 
 <svelte:element
   this={href ? "a" : "span"}
-  bind:this={ref}
   data-slot="badge"
   {href}
   class={cn(badgeVariants({ variant }), className)}

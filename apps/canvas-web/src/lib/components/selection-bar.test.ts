@@ -66,9 +66,9 @@ void describe("SelectionBar, PdfRangeDialog, CanvasChrome & copy/catalog.toml", 
     const { source, js } = compileSvelte("CanvasChrome.svelte", "client");
     assert.match(source, /subscribeMediaImportUi/);
     assert.match(source, /role="status"/);
-    assert.match(source, /activeMediaLock=\{p\.selectionOverlay\.active_media_lock\}/);
-    assert.match(source, /activeAspectLock=\{p\.selectionOverlay\.active_aspect_lock\}/);
-    assert.match(source, /contextActions=\{p\.selectionOverlay\.context_actions\}/);
+    assert.match(source, /activeMediaLock=\{selectionOverlay\.active_media_lock\}/);
+    assert.match(source, /activeAspectLock=\{selectionOverlay\.active_aspect_lock\}/);
+    assert.match(source, /contextActions=\{selectionOverlay\.context_actions\}/);
     assert.match(source, /<PdfRangeDialog\b/);
     assert.match(js, /subscribeMediaImportUi/);
   });

@@ -3,8 +3,8 @@
   import { Check, FileSearch, Layers, Minus, Search } from "@lucide/svelte";
   import { tick } from "svelte";
   import { type BoardSearchHit, type BoardSummary, searchWorkspace } from "#lib/boards-api";
-  import Kbd from "#lib/components/ui/kbd/Kbd.svelte";
-  import ShortcutHint from "#lib/components/ui/kbd/ShortcutHint.svelte";
+  import { Kbd } from "@context/ui";
+  import ShortcutHint from "#lib/components/ShortcutHint.svelte";
   import { buildPaletteItems, type PaletteItem, resolvePaletteKeyAction, stepPaletteIndex } from "#lib/palette-model";
   import type { ActionDescriptor } from "#lib/wasm/bridge";
 

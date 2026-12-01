@@ -5,7 +5,7 @@
   import X from "@lucide/svelte/icons/x";
 
   import { ISSUE_APPS, issueAppSpec, type IssueAppId } from "../lib/issueApps";
-  import { cn } from "../lib/utils";
+  import { cn } from "@context/ui";
   import AppIcon from "./AppIcon.svelte";
 
   const {

@@ -1,82 +1,43 @@
 <script lang="ts">
+  import type { CanvasSessionController } from "#lib/canvas-session.svelte";
   import CardEditorOverlay from "#lib/components/CardEditorOverlay.svelte";
-  import CardLayer from "#lib/components/CardLayer.svelte";
   import ConnectorLabelLayer from "#lib/components/ConnectorLabelLayer.svelte";
-  import PeerCursors from "#lib/components/PeerCursors.svelte";
   import SectionLayer from "#lib/components/SectionLayer.svelte";
-  import SelectionLayer from "#lib/components/SelectionLayer.svelte";
   import WidgetLayer from "#lib/components/WidgetLayer.svelte";
-  import type { LiveAppFrameStatus } from "#lib/live-frames";
-  import type { VimSubMode } from "#lib/live-preview";
-  import type {
-    EditSessionView,
-    MathLayout,
-    TextSpliceInput,
-    VisibleConnector,
-    VisibleSection,
-  } from "#lib/wasm/bridge";
-  import type { WidgetLayerActions, WidgetViewState } from "#lib/widget-session";
 
-  interface Props {
-    readOnly: boolean;
-    visibleSections: VisibleSection[];
-    editingSectionId: string | null;
-    visibleConnectors: VisibleConnector[];
-    editingConnectorId: string | null;
-    widgetView: WidgetViewState;
-    widgetActions: WidgetLayerActions;
-    liveFrameStatuses?: ReadonlyMap<string, LiveAppFrameStatus> | undefined;
-    onUpdateWidgetState?: ((nodeId: string, stateJson: string, summary?: string | null) => void) | undefined;
-    editSession: EditSessionView | null;
-    vimMode: boolean;
-    onVimSubModeChange?: ((mode: VimSubMode | null) => void) | undefined;
-    layoutMath: (latex: string, display: boolean) => MathLayout | null;
-    onCommitSectionTitle: (nodeId: string, title: string) => void;
-    onCancelSectionEdit: () => void;
-    onCommitConnectorLabel: (nodeId: string, label: string) => void;
-    onCancelConnectorEdit: () => void;
-    onSplice: (splice: TextSpliceInput) => void;
-    onCloseEditor: () => void;
-  }
-
-  const p: Props = $props();
+  const { session }: { session: CanvasSessionController } = $props();
 </script>
 
 <SectionLayer
-  sections={p.visibleSections}
-  editingSectionId={p.editingSectionId}
-  onCommitTitle={p.onCommitSectionTitle}
-  onCancelEdit={p.onCancelSectionEdit}
+  sections={session.view.visibleSections}
+  editingSectionId={session.editingSectionId}
+  onCommitTitle={session.commitSectionTitle}
+  onCancelEdit={session.cancelSectionEdit}
 />
 <ConnectorLabelLayer
-  connectors={p.visibleConnectors}
-  editingConnectorId={p.editingConnectorId}
-  onCommitLabel={p.onCommitConnectorLabel}
-  onCancelEdit={p.onCancelConnectorEdit}
+  connectors={session.view.visibleConnectors}
+  editingConnectorId={session.editingConnectorId}
+  onCommitLabel={session.commitConnectorLabel}
+  onCancelEdit={session.cancelConnectorEdit}
 />
-<CardLayer />
 <WidgetLayer
-  widgets={p.widgetView.widgets}
-  activeWidget={p.widgetView.active}
-  sandboxNonce={p.widgetView.nonce}
-  readOnly={p.readOnly}
-  liveFrameStatuses={p.liveFrameStatuses}
-  onUpdateWidgetState={p.onUpdateWidgetState}
-  onMessage={p.widgetActions.onMessage}
-  onTimeout={p.widgetActions.onTimeout}
-  onDone={p.widgetActions.onDone}
+  widgets={session.widgetView.widgets}
+  activeWidget={session.widgetView.active}
+  sandboxNonce={session.widgetView.nonce}
+  readOnly={session.bootSession.readOnly}
+  liveFrameStatuses={session.liveFrameStatuses}
+  onUpdateWidgetState={session.updateWidgetState}
+  onMessage={session.widgetActions.onMessage}
+  onTimeout={session.widgetActions.onTimeout}
+  onDone={session.widgetActions.onDone}
 />
-{#if !p.readOnly}
-  <SelectionLayer />
-{/if}
-{#if p.editSession}
+{#if session.view.editSession}
   <CardEditorOverlay
-    session={p.editSession}
-    layoutMath={p.layoutMath}
-    vimMode={p.vimMode}
-    onVimSubModeChange={p.onVimSubModeChange}
-    onSplice={p.onSplice}
-    onClose={p.onCloseEditor}
+    session={session.view.editSession}
+    layoutMath={session.layoutMath}
+    vimMode={session.toolPrefs.vim_mode}
+    onVimSubModeChange={session.setVimSubMode}
+    onSplice={session.applyTextSplice}
+    onClose={session.closeEditor}
   />
 {/if}
-<PeerCursors />

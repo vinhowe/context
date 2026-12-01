@@ -19,8 +19,7 @@
   import BoardSwitcherFolders from "#lib/components/BoardSwitcherFolders.svelte";
   import BoardSwitcherForms from "#lib/components/BoardSwitcherForms.svelte";
   import BoardSwitcherRow from "#lib/components/BoardSwitcherRow.svelte";
-  import Button from "#lib/components/ui/button/Button.svelte";
-  import Kbd from "#lib/components/ui/kbd/Kbd.svelte";
+  import { Button, Kbd } from "@context/ui";
 
   interface Props {
     open: boolean;

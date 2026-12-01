@@ -3,11 +3,6 @@
 import type { KnipConfig } from "knip";
 
 const config: KnipConfig = {
-  ignore: [
-    // Stock shadcn-svelte components: kept as generated.
-    "**/components/ui/**",
-    "apps/sidebar/src/renderer/src/lib/utils.ts",
-  ],
   ignoreBinaries: ["wrangler", "rustfmt"], // CLIs installed out-of-band or run via dlx
   workspaces: {
     ".": {

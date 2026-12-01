@@ -23,7 +23,7 @@
   import { linkIcons } from "./linkicons";
   import { rowClick } from "./rowclick";
   import { track } from "./track";
-  import { Badge } from "$lib/components/ui/badge";
+  import { Badge } from "@context/ui";
   import { bulletMark } from "./rowmark";
   import { pinBorder, rowTint, STANCE_TONE } from "./stance";
   import { tally } from "./tally";
