@@ -1,7 +1,8 @@
 // Context's settings (settings.html, the extension's options page): which of the watched sites
-// are gated (gating.ts). The page is behind a wait of its own (the user: settings that take thirty
-// seconds to reach), counted while it's in front (stopwatch.ts), and it locks again whenever it's
-// left. j and k (or the arrows) move between the sites; space or return switches one.
+// are gated (gating.ts). Gating one is at once; letting one through is behind a wait (the user:
+// blocking without waiting, unblocking takes thirty seconds), counted while the page is in front
+// (stopwatch.ts), and the page locks again whenever it's left. j and k (or the arrows) move
+// between the sites; space or return switches one.
 import { setGated, ungated } from "./gating";
 import { APPS } from "./sites";
 import { Stopwatch } from "./stopwatch";
@@ -15,10 +16,12 @@ const byId = (id: string): HTMLElement => {
 };
 
 const wait = byId("wait");
-const open = byId("open");
 const sites = byId("sites");
 
-/** A switch for each site, gated or let through. */
+let waited = new Stopwatch();
+let locked = true;
+
+/** A switch for each site, gated or let through; while it's locked, a gated one stays on. */
 async function fill(): Promise<void> {
   const through = await ungated();
   sites.replaceChildren(
@@ -27,6 +30,9 @@ async function fill(): Promise<void> {
       const box = document.createElement("input");
       box.type = "checkbox";
       box.checked = !through.includes(app);
+      box.addEventListener("click", (e) => {
+        if (locked && !box.checked) e.preventDefault();
+      });
       box.addEventListener("change", () => void setGated(app, box.checked));
       label.append(app, box);
       return label;
@@ -34,30 +40,25 @@ async function fill(): Promise<void> {
   );
 }
 
-let waited = new Stopwatch();
-
 function lock(): void {
   waited = new Stopwatch();
-  open.hidden = true;
-  wait.hidden = false;
+  locked = true;
+  document.body.classList.add("locked");
 }
 
-/** A quarter second on: the wait counted, and the settings shown once it's over. */
+/** A quarter second on: the wait counted, and switching off allowed once it's over. */
 function tick(): void {
-  if (!open.hidden) return;
+  if (!locked) return;
   const left = WAIT_MS - waited.tick();
-  if (left > 0) {
-    wait.textContent = `Settings open in ${String(Math.ceil(left / 1000))}`;
-    return;
-  }
-  wait.hidden = true;
-  open.hidden = false;
-  void fill().then(() => sites.querySelector("input")?.focus());
+  wait.textContent = `Switch off in ${String(Math.ceil(left / 1000))}`;
+  if (left > 0) return;
+  locked = false;
+  document.body.classList.remove("locked");
 }
 
 /** j and k (or the arrows) to the next or last switch; return switches it (space does already). */
 function key(e: KeyboardEvent): void {
-  if (open.hidden || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
   const boxes = [...sites.querySelectorAll("input")];
   const at = boxes.findIndex((b) => b === document.activeElement);
   const by = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 }[e.key];
@@ -71,5 +72,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") lock();
 });
 addEventListener("keydown", key);
+lock();
 setInterval(tick, 250);
 tick();
+void fill().then(() => sites.querySelector("input")?.focus());

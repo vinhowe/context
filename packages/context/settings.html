@@ -34,9 +34,6 @@
           system-ui,
           sans-serif;
       }
-      [hidden] {
-        display: none !important;
-      }
       main {
         width: 280px;
         padding: 0 16px;
@@ -92,6 +89,18 @@
       small {
         color: var(--muted);
       }
+      #wait {
+        display: none;
+        margin-top: 12px;
+        font-size: 12px;
+      }
+      .locked #wait {
+        display: block;
+      }
+      .locked input:checked {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
       small {
         display: block;
         margin-top: 12px;
@@ -101,12 +110,10 @@
   </head>
   <body>
     <main>
+      <h1>Gated</h1>
+      <div id="sites"></div>
       <div id="wait"></div>
-      <div id="open" hidden>
-        <h1>Gated</h1>
-        <div id="sites"></div>
-        <small>j, k to move, space to switch</small>
-      </div>
+      <small>j, k to move, space to switch</small>
     </main>
     <script type="module" src="./src/settings.ts"></script>
   </body>
