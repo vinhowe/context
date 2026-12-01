@@ -2,6 +2,15 @@
 // Facts (IssueOp) are stored; everything else (Issue, ready frontier, verify queue,
 // upstream-reopened warnings) is derived by projecting the log.
 
+export const ISSUE_ID_PREFIX = "ctx-";
+const LEGACY_ISSUE_ID_RE = /^i-([0-9a-f]{6})$/i;
+
+/** Canonicalize legacy `i-<hex6>` issue IDs to `ctx-<hex6>` while preserving custom IDs. */
+export function normalizeIssueId(id: string): string {
+  const match = LEGACY_ISSUE_ID_RE.exec(id);
+  return match?.[1] ? `${ISSUE_ID_PREFIX}${match[1].toLowerCase()}` : id;
+}
+
 export const ISSUE_STATUSES = ["later", "open", "in_progress", "verify", "closed", "dismissed"] as const;
 export type IssueStatus = (typeof ISSUE_STATUSES)[number];
 

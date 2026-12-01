@@ -10,6 +10,7 @@ import { projectCopy, projectIssues } from "./project.ts";
 import {
   ISSUE_ASSET_EXT,
   ISSUE_ASSET_NAME,
+  ISSUE_ID_PREFIX,
   type CopyDecision,
   type Issue,
   type IssueAttachment,
@@ -17,7 +18,7 @@ import {
 } from "./types.ts";
 import { parseIssueOp } from "./validate.ts";
 
-export const newIssueId = (): string => `i-${randomBytes(3).toString("hex")}`;
+export const newIssueId = (): string => `${ISSUE_ID_PREFIX}${randomBytes(3).toString("hex")}`;
 export const newOpId = (): string => `op-${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`;
 export const defaultDevice = (): string => hostname().replace(/\.local$/, "");
 export const defaultActor = (env: NodeJS.ProcessEnv = process.env): string => detectActor(env).actor;

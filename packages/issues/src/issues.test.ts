@@ -10,7 +10,7 @@ import { syncIssuesWithGit } from "./git-sync.ts";
 import { affectedDependents, readyIssues, upstreamProblems, verifyQueue, wouldCreateCycle } from "./graph.ts";
 import { projectIssues } from "./project.ts";
 import { IssueStore, resolveIssuesDir } from "./store.ts";
-import type { IssueOp } from "./types.ts";
+import { ISSUE_ID_PREFIX, type IssueOp } from "./types.ts";
 import { parseIssueOp } from "./validate.ts";
 
 const tempDirs: string[] = [];
@@ -202,7 +202,7 @@ describe("IssueStore, assets, CLI, and git plumbing sync across worktrees", () =
     expect(outputs.at(-1)).toContain(id);
 
     // Agent default (`done` / `verify`) moves to verify, not closed.
-    expect(run("done", id.slice(2), "--note", "Fixed width", "--commit", "deadbee")).toBe(0);
+    expect(run("done", id.slice(ISSUE_ID_PREFIX.length), "--note", "Fixed width", "--commit", "deadbee")).toBe(0);
     expect(outputs.at(-1)).toBe(`${id} -> verify`);
 
     expect(run("show", id)).toBe(0);
@@ -243,7 +243,7 @@ describe("IssueStore, assets, CLI, and git plumbing sync across worktrees", () =
 
     const store = new IssueStore(wtDir);
     store.append([
-      mkOp({ opId: "o1", at: "2026-11-26T10:00:00Z", issueId: "i-abc123", type: "create", title: "From worktree" }),
+      mkOp({ opId: "o1", at: "2026-11-26T10:00:00Z", issueId: "ctx-abc123", type: "create", title: "From worktree" }),
     ]);
 
     const res = syncIssuesWithGit({ gitCommonDir: join(repo, ".git"), store });
@@ -260,7 +260,7 @@ describe("IssueStore, assets, CLI, and git plumbing sync across worktrees", () =
     const freshStore = new IssueStore(makeTemp("issues-fresh-"));
     const pulled = syncIssuesWithGit({ gitCommonDir: join(repo, ".git"), store: freshStore });
     expect(pulled.pulled).toBe(1);
-    expect(freshStore.project().get("i-abc123")?.title).toBe("From worktree");
+    expect(freshStore.project().get("ctx-abc123")?.title).toBe("From worktree");
   });
 
   it("stores copy review decisions in the same op log and applies them to copy/catalog.toml", () => {

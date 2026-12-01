@@ -31,7 +31,7 @@ describe("hub /issues/* doorway", () => {
       at: "2026-11-26T12:00:00Z",
       actor: "vin",
       device: "photon",
-      issueId: "i-11aa22",
+      issueId: "ctx-11aa22",
       type: "create",
       title: "Sidebar clips on narrow strip",
       app: "sidebar",
@@ -62,7 +62,7 @@ describe("hub /issues/* doorway", () => {
       cursor: number;
     };
     expect(state.issues).toHaveLength(1);
-    expect(state.issues[0]?.id).toBe("i-11aa22");
+    expect(state.issues[0]?.id).toBe("ctx-11aa22");
 
     // Personal notes log stays completely empty.
     const health = (await fetch(`${base}/health`).then((r) => r.json())) as { events: number };

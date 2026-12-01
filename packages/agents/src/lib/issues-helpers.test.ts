@@ -123,11 +123,11 @@ describe("formatIssueDraft", () => {
     expect(draft.text).toContain(`Referenced assets: .git/issues/assets/${otherSha}.jpg`);
   });
 
-  it("lists referenced #i-xxxxxx issues with titles when present, excluding self", () => {
+  it("lists referenced #ctx-xxxxxx (and legacy #i-xxxxxx) issues with titles when present, excluding self", () => {
     const issue: Issue = {
-      id: "i-abc123",
-      title: "Fix chip overlap after #i-fc7c52",
-      body: "Related to #i-fc7c52, #i-abc123, and #i-99aabb.",
+      id: "ctx-abc123",
+      title: "Fix chip overlap after #ctx-fc7c52",
+      body: "Related to #ctx-fc7c52, #ctx-abc123, and #i-99aabb.",
       status: "open",
       tags: [],
       blockedBy: [],
@@ -138,10 +138,10 @@ describe("formatIssueDraft", () => {
       createdBy: "vin",
       device: "agents-ui",
     };
-    const byId = new Map([["i-fc7c52", { id: "i-fc7c52", title: "Hash issue references" }]]);
+    const byId = new Map([["ctx-fc7c52", { id: "ctx-fc7c52", title: "Hash issue references" }]]);
     const draft = formatIssueDraft(issue, byId);
-    expect(draft.text).toContain("Referenced issues: i-fc7c52 (Hash issue references), i-99aabb");
-    expect(draft.text).not.toContain("Referenced issues: i-abc123");
+    expect(draft.text).toContain("Referenced issues: ctx-fc7c52 (Hash issue references), ctx-99aabb");
+    expect(draft.text).not.toContain("Referenced issues: ctx-abc123");
   });
 });
 

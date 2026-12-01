@@ -436,7 +436,7 @@ final class ReviewStore {
 
   private static func newIssueId() -> String {
     let hex = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased().prefix(6)
-    return "i-\(hex)"
+    return "ctx-\(hex)"
   }
 
   private static func newOpId() -> String {

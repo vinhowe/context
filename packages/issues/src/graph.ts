@@ -1,6 +1,12 @@
 // Dependency graph queries over projected issues: ready frontier, topological verify queue,
 // cycle detection, and downstream impact when verification is rejected.
-import type { AffectedDependents, Issue, IssueStatus, UpstreamProblem } from "./types.ts";
+import {
+  ISSUE_ID_PREFIX,
+  type AffectedDependents,
+  type Issue,
+  type IssueStatus,
+  type UpstreamProblem,
+} from "./types.ts";
 
 /** Statuses that optimistically unblock downstream work. */
 export const isUnblocking = (status: IssueStatus): boolean =>
@@ -152,14 +158,18 @@ export function affectedDependents(issueId: string, issues: ReadonlyMap<string, 
   return { reblocked: out.reblocked.sort(byId), stale: out.stale.sort(byId), closed: out.closed.sort(byId) };
 }
 
-/** Resolve an exact ID or unambiguous prefix (with or without leading `i-`). */
+/** Resolve an exact ID or unambiguous prefix (with or without leading `ctx-` or legacy `i-`). */
 export function resolveIssueId(
   issues: ReadonlyMap<string, Issue>,
   query: string,
 ): Issue | { ambiguous: string[] } | null {
   const exact = issues.get(query);
   if (exact) return exact;
-  const bare = query.startsWith("i-") ? query : `i-${query}`;
+  const bare = query.startsWith(ISSUE_ID_PREFIX)
+    ? query
+    : query.startsWith("i-")
+      ? `${ISSUE_ID_PREFIX}${query.slice(2)}`
+      : `${ISSUE_ID_PREFIX}${query}`;
   const exactPrefixed = issues.get(bare);
   if (exactPrefixed) return exactPrefixed;
 

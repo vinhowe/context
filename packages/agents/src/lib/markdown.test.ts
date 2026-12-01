@@ -110,27 +110,27 @@ describe("renderMarkdown", () => {
     expect(missing).toMatch(/Image unavailable: after/);
   });
 
-  it("renders #i-xxxxxx issue references as clickable chips while skipping code and links", () => {
+  it("renders #ctx-xxxxxx (and legacy #i-xxxxxx) issue references as clickable chips while skipping code and links", () => {
     const md = [
-      "Depends on #i-fc7c52 and (#i-deadbe).",
-      "Literal `#i-fc7c52`, [link #i-fc7c52](https://example.com), and https://example.com/#i-fc7c52.",
+      "Depends on #ctx-fc7c52 and (#i-deadbe).",
+      "Literal `#ctx-fc7c52`, [link #ctx-fc7c52](https://example.com), and https://example.com/#ctx-fc7c52.",
       "```",
-      "#i-fc7c52",
+      "#ctx-fc7c52",
       "```",
     ].join("\n\n");
     const html = renderMarkdown(md, {
       resolveIssue: (id) =>
-        id === "i-fc7c52"
-          ? { id: "i-fc7c52", title: 'Hash <refs> "test"', status: "in_progress", app: "agents" }
+        id === "ctx-fc7c52"
+          ? { id: "ctx-fc7c52", title: 'Hash <refs> "test"', status: "in_progress", app: "agents" }
           : undefined,
     });
-    expect(html).toContain('data-issue-ref="i-fc7c52"');
+    expect(html).toContain('data-issue-ref="ctx-fc7c52"');
     expect(html).toContain('data-issue-status="in_progress"');
     expect(html).toContain('<span class="md-issue-ref-title">Hash &#60;refs&#62; &#34;test&#34;</span>');
-    expect(html).toContain('data-issue-ref="i-deadbe"');
+    expect(html).toContain('data-issue-ref="ctx-deadbe"');
     expect(html).toContain('data-issue-status="unknown"');
     // Only the two prose references should become buttons; code/link/URL copies remain plain text
     expect(html.match(/class="md-issue-ref"/g)).toHaveLength(2);
-    expect(html).toContain("<code>#i-fc7c52</code>");
+    expect(html).toContain("<code>#ctx-fc7c52</code>");
   });
 });

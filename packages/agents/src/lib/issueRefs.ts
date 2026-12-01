@@ -1,17 +1,18 @@
 /**
- * Pure helpers for GitHub-style `#i-xxxxxx` issue references:
+ * Pure helpers for GitHub-style `#ctx-xxxxxx` issue references:
  * code/URL exclusion scanning, `#` autocomplete query detection, fuzzy candidate ranking,
  * document replacement edits, popup positioning, and reference extraction.
  */
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import type { Issue, IssueStatus } from "@context/issues/core";
+import { normalizeIssueId, type Issue, type IssueStatus } from "@context/issues/core";
 
 import { fuzzyMatch } from "../keys/fuzzy";
 import type { TextEdit } from "./issueAttachments";
 import { issueStatusLabel } from "./issues-helpers";
 
-const ISSUE_REF_TOKEN_RE = /#(i-[a-z0-9]{6})/gi;
+export const ISSUE_REF_TOKEN_RE = /#((?:ctx|i)-[a-z0-9]{6})/gi;
+export const ISSUE_REF_PREFIX_RE = /#(?:ctx|i)-/i;
 const ACTIVE_HASH_RE = /#([^\s#]*)$/;
 const WORD_CHAR_AFTER = /[a-z0-9_-]/i;
 const VALID_HASH_LEAD = /^[\s([{'"—–]$/;
@@ -146,13 +147,14 @@ function validSpanBoundaries(text: string, from: number, to: number): boolean {
   return !(prev && INVALID_SPAN_LEAD.test(prev)) && !(next && WORD_CHAR_AFTER.test(next));
 }
 
-/** Find all valid `#i-xxxxxx` reference spans in `text`, excluding code spans, fenced blocks, and URLs. */
+/** Find all valid `#ctx-xxxxxx` (and legacy `#i-xxxxxx`) reference spans in `text`, excluding code spans, fenced blocks, and URLs. */
 export function findIssueRefSpans(text: string): IssueRefSpan[] {
   if (!text.includes("#")) return [];
   const excluded = findExcludedRanges(text);
   const spans: IssueRefSpan[] = [];
   for (const match of text.matchAll(ISSUE_REF_TOKEN_RE)) {
-    const id = (match[1] ?? "").toLowerCase();
+    const rawId = (match[1] ?? "").toLowerCase();
+    const id = rawId ? normalizeIssueId(rawId) : "";
     const from = match.index;
     const to = from + match[0].length;
     if (!id || insideAny(from, excluded) || !validSpanBoundaries(text, from, to)) continue;
@@ -161,7 +163,7 @@ export function findIssueRefSpans(text: string): IssueRefSpan[] {
   return spans;
 }
 
-/** Extract unique lowercase issue IDs (`i-xxxxxx`) referenced in `text`, in order of appearance. */
+/** Extract unique lowercase canonical issue IDs (`ctx-xxxxxx`) referenced in `text`, in order of appearance. */
 export function extractIssueRefs(text: string): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
@@ -184,7 +186,7 @@ const STATUS_PRIORITY: Record<IssueStatus, number> = {
 
 function scoreIssueId(issueId: string, needle: string): number | null {
   const lowerId = issueId.toLowerCase();
-  const shortId = lowerId.replace(/^i-/, "");
+  const shortId = lowerId.replace(/^(?:ctx|i)-/, "");
   if (lowerId === needle || shortId === needle) return 1000;
   if (lowerId.startsWith(needle) || shortId.startsWith(needle)) return 400 - needle.length;
   const fuzzy = fuzzyMatch(lowerId, needle);

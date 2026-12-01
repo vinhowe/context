@@ -11,6 +11,7 @@ import type { MentionKeyAction } from "./issueCommit";
 import { openIssueRef } from "./issueNav";
 import { createIssueRefLiveExtension, refreshIssueRefs } from "./issueRefLive";
 import {
+  ISSUE_REF_PREFIX_RE,
   buildIssueRefCandidates,
   createIssueRefQueryExtension,
   issueRefReplacement,
@@ -92,7 +93,7 @@ export class IssueRefController {
   syncLive(): void {
     const count = issuesStore.ops.length;
     const view = this.#opts.getView();
-    if (count >= 0 && view?.state.doc.toString().includes("#i-")) {
+    if (count >= 0 && view && ISSUE_REF_PREFIX_RE.test(view.state.doc.toString())) {
       view.dispatch({ effects: refreshIssueRefs.of(undefined) });
     }
   }

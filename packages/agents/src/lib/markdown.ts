@@ -1,10 +1,11 @@
+import { normalizeIssueId } from "@context/issues/core";
 import { extractMathPlaceholders, restoreMathPlaceholders } from "@context/editor";
 import { classifyMarkdownImageSource, markdownImageSourceFragment } from "@t3tools/client-runtime/markdown-images";
 import DOMPurify from "dompurify";
 import { Marked, type Token } from "marked";
 
 import { ASSET_URI_RE } from "./issueAttachments";
-import { formatIssueRefTooltip, type IssueRefMeta } from "./issueRefs";
+import { ISSUE_REF_PREFIX_RE, ISSUE_REF_TOKEN_RE, formatIssueRefTooltip, type IssueRefMeta } from "./issueRefs";
 
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
@@ -141,7 +142,6 @@ export function extractMarkdownWorkspaceImages(
 
 const SKIP_REF_TAGS = new Set(["code", "pre", "a", "button", "script", "style"]);
 const HTML_TAG_RE = /<(\/?)([a-z][a-z0-9]*)\b[^>]*>/gi;
-const TEXT_ISSUE_REF_RE = /#(i-[a-z0-9]{6})/gi;
 const INVALID_REF_BEFORE = /[a-z0-9_/#:=&]/i;
 const INVALID_REF_AFTER = /[a-z0-9_-]/i;
 
@@ -161,14 +161,14 @@ function validTextRefBoundary(segment: string, start: number, end: number): bool
 }
 
 function replaceIssueRefsInText(segment: string, resolveIssue?: (id: string) => IssueRefMeta | undefined): string {
-  if (!/#i-/i.test(segment)) return segment;
+  if (!ISSUE_REF_PREFIX_RE.test(segment)) return segment;
   let out = "";
   let cursor = 0;
-  for (const match of segment.matchAll(TEXT_ISSUE_REF_RE)) {
+  for (const match of segment.matchAll(ISSUE_REF_TOKEN_RE)) {
     const start = match.index;
     const end = start + match[0].length;
     if (!validTextRefBoundary(segment, start, end)) continue;
-    const id = (match[1] ?? "").toLowerCase();
+    const id = normalizeIssueId((match[1] ?? "").toLowerCase());
     out += segment.slice(cursor, start) + renderIssueRefChip(id, resolveIssue);
     cursor = end;
   }
@@ -181,7 +181,7 @@ function nextSkipDepth(depth: number, tag: string, name: string, closing: boolea
 }
 
 function linkifyIssueRefsHtml(html: string, resolveIssue?: (id: string) => IssueRefMeta | undefined): string {
-  if (!/#i-/i.test(html)) return html;
+  if (!ISSUE_REF_PREFIX_RE.test(html)) return html;
   let out = "";
   let cursor = 0;
   let skipDepth = 0;

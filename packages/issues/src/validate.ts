@@ -5,6 +5,7 @@ import {
   ISSUE_ASSET_SHA,
   ISSUE_LINK_KINDS,
   ISSUE_STATUSES,
+  normalizeIssueId,
   type AttachIssueOp,
   type CopyReviewOp,
   type CopyStatus,
@@ -93,8 +94,9 @@ function parseBase(r: Record<string, unknown>) {
   const at = nonEmptyStr(r.at, 64);
   const actor = nonEmptyStr(r.actor, 64);
   const device = nonEmptyStr(r.device, 64);
-  const issueId = nonEmptyStr(r.issueId, MAX_ID);
-  if (!opId || !at || !actor || !device || !issueId) return null;
+  const rawIssueId = nonEmptyStr(r.issueId, MAX_ID);
+  if (!opId || !at || !actor || !device || !rawIssueId) return null;
+  const issueId = normalizeIssueId(rawIssueId);
   const session = nonEmptyStr(r.session, 128);
   const transcript = nonEmptyStr(r.transcript, 1024);
   return { opId, at, actor, device, issueId, ...(session ? { session } : {}), ...(transcript ? { transcript } : {}) };
@@ -106,6 +108,11 @@ function compact<T extends Record<string, unknown>>(obj: T): DefinedProps<T> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(obj)) if (v !== undefined) out[k] = v;
   return out as DefinedProps<T>;
+}
+
+function optIssueId(v: unknown): string | undefined {
+  const s = nonEmptyStr(v, MAX_ID);
+  return s ? normalizeIssueId(s) : undefined;
 }
 
 function parseCreate(
@@ -121,9 +128,9 @@ function parseCreate(
     status,
     app: nonEmptyStr(r.app, 64),
     tags: optStringList(r.tags),
-    blockedBy: optStringList(r.blockedBy),
-    parent: nonEmptyStr(r.parent, MAX_ID),
-    from: nonEmptyStr(r.from, MAX_ID),
+    blockedBy: optStringList(r.blockedBy)?.map(normalizeIssueId),
+    parent: optIssueId(r.parent),
+    from: optIssueId(r.from),
     context: parseContext(r.context),
     attachments: parseAttachmentList(r.attachments),
   });
@@ -173,9 +180,9 @@ function parseLink(
   type: "link" | "unlink",
 ): LinkIssueOp | UnlinkIssueOp | null {
   const kind = optLinkKind(r.kind);
-  const targetId = nonEmptyStr(r.targetId, MAX_ID);
-  if (!kind || !targetId) return null;
-  return { ...base, type, kind, targetId };
+  const rawTargetId = nonEmptyStr(r.targetId, MAX_ID);
+  if (!kind || !rawTargetId) return null;
+  return { ...base, type, kind, targetId: normalizeIssueId(rawTargetId) };
 }
 
 function parseAttach(

@@ -1,6 +1,6 @@
 /**
- * CodeMirror 6 live-preview extension for `#i-xxxxxx` issue references:
- * renders untouched tokens as crisp interactive status pills, and reveals raw `#i-xxxxxx`
+ * CodeMirror 6 live-preview extension for `#ctx-xxxxxx` issue references:
+ * renders untouched tokens as crisp interactive status pills, and reveals raw `#ctx-xxxxxx`
  * whenever the cursor touches the token or the user clicks the pill.
  */
 import { StateEffect, type Extension, type Range } from "@codemirror/state";
