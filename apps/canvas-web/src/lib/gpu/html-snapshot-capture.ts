@@ -45,11 +45,11 @@ function encodeBoundedCanvasSnapshot(canvas: HTMLCanvasElement): string | null {
   return null;
 }
 
-export function isHostDarkTheme(): boolean {
+function isHostDarkTheme(): boolean {
   if (typeof document === "undefined") return false;
   return (
     document.documentElement.classList.contains("dark") ||
-    Boolean(globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches)
+    (typeof globalThis.matchMedia === "function" && globalThis.matchMedia("(prefers-color-scheme: dark)").matches)
   );
 }
 

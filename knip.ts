@@ -10,10 +10,10 @@ const config: KnipConfig = {
       // must stay reachable from these entrypoints so knip catches dead scripts and exports.
       entry: [
         "scripts/cdp.ts",
-        "scripts/check.ts",
         "scripts/check-{design,invariants,size}.ts",
         "scripts/format-staged.ts",
-        "scripts/shot.ts",
+        "scripts/perf-report.ts",
+        "scripts/seed-perf-stress-board.ts",
         "scripts/verify-{canvas-e2e,canvas-web,html-in-canvas,render-parity,slice5-e2e}.ts",
         "scripts/**/*.test.ts",
       ],

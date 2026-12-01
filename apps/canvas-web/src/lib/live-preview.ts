@@ -134,7 +134,7 @@ export function buildLiveDecorations(state: EditorState, config: LivePreviewConf
 }
 
 /** Normalize a CodeMirror Vim `vim-mode-change` event payload into a canonical `VimSubMode`. */
-export function parseVimModeEvent(event: { mode?: string; subMode?: string }): VimSubMode {
+function parseVimModeEvent(event: { mode?: string; subMode?: string }): VimSubMode {
   if (event.mode === "insert") return "insert";
   if (event.mode === "replace") return "replace";
   if (event.mode === "visual") {

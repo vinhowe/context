@@ -16,7 +16,7 @@ export function pageUrl(): string {
 }
 
 const CANVAS_PROXY_PREFIX = "/canvas-proxy";
-export const WIDGET_SANDBOX_PATH = "/__widget-sandbox.html";
+const WIDGET_SANDBOX_PATH = "/__widget-sandbox.html";
 export const WIDGET_SANDBOX_CSP =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none';";
 

@@ -14,7 +14,7 @@ export interface LiveAppFrameSpec {
   readonly active: boolean;
 }
 
-export interface LiveAppFrameVideo {
+interface LiveAppFrameVideo {
   readonly frameId: string;
   readonly videoFrame: VideoFrame;
   readonly seq: number;
@@ -94,7 +94,7 @@ export const LIVE_FRAME_VIEWPORT_PRESETS: readonly LiveAppFrameViewportPreset[] 
   { id: "desktop", label: "1280", width: 1280, height: 800 },
 ];
 
-export interface LiveAppFramePersistedLint {
+interface LiveAppFramePersistedLint {
   readonly checkedAt: string;
   readonly issueCount: number;
   readonly issues: readonly LiveAppFrameLintIssue[];

@@ -1,4 +1,4 @@
-import initCanvasWasm, { type WasmCanvas } from "$canvas-wasm";
+import initCanvasWasm, { WasmCanvas } from "$canvas-wasm";
 import type { ActionOutcome } from "#lib/canvas-toast-state";
 import type { FrameView } from "#lib/gpu/types";
 import {
@@ -33,7 +33,6 @@ import {
 } from "#lib/wasm/types";
 import { type VisibleWidget, type WidgetRuntimeCommit } from "#lib/wasm/widget-types";
 
-export type { ActionOutcome, ActionToast } from "#lib/canvas-toast-state";
 export { DEFAULT_TOOL_PREFS, type FrameQuery } from "#lib/wasm/bridge-helpers";
 export type { CanvasViewportInspection } from "#lib/wasm/inspect-types";
 export type {
@@ -43,7 +42,6 @@ export type {
   ClientKind,
   ConnectorCap,
   ConnectorStyleView,
-  DoubleClickOutcome,
   EditSessionView,
   EraserMode,
   InkStyleView,
@@ -150,8 +148,7 @@ function createActionMethods(canvas: WasmCanvas) {
 /** Initialize the Rust `canvas-wasm` module and construct a zero-copy board bridge. */
 export async function createCanvasBridge(boardId: string, opts?: BridgeOptions): Promise<CanvasBridge> {
   const wasm = await initCanvasWasm();
-  const { WasmCanvas: WasmCanvasCtor } = await import("$canvas-wasm");
-  const canvas = new WasmCanvasCtor(boardId);
+  const canvas = new WasmCanvas(boardId);
   let disposed = false;
   const assetCache: ImageAssetsCache = {
     bridgeSeq: ++nextBridgeEpochBase,

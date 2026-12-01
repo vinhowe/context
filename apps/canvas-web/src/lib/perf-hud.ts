@@ -47,10 +47,10 @@ export interface CanvasPerfHandle {
 }
 
 export const PERF_HUD_STORAGE_KEY = "canvas.showPerfHud";
-export const PERF_GRAPH_BARS = 64;
-export const PERF_WARN_MS = 10.0;
-export const PERF_STUTTER_MS = 16.7;
-export const PERF_GRAPH_CEIL_MS = 40.0;
+const PERF_GRAPH_BARS = 64;
+const PERF_WARN_MS = 10.0;
+const PERF_STUTTER_MS = 16.7;
+const PERF_GRAPH_CEIL_MS = 40.0;
 
 export interface PerfHudEnv {
   dev?: boolean | undefined;

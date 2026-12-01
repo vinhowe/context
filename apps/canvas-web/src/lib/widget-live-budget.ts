@@ -4,10 +4,10 @@ import type { VisibleWidget } from "./wasm/widget-types.ts";
 /** Hard cap on simultaneously mounted live HTML widget iframes to bound RAM & compositor layers. */
 export const LIVE_WIDGET_MAX_COUNT = 4;
 /** Minimum canvas zoom at which resting HTML widgets mount live (matches Rust Z-split threshold). */
-export const LIVE_WIDGET_MIN_ZOOM = 0.45;
+const LIVE_WIDGET_MIN_ZOOM = 0.45;
 /** Minimum physical CSS dimensions for a resting HTML widget to mount live (matches Rust). */
-export const LIVE_WIDGET_MIN_SCREEN_W = 140;
-export const LIVE_WIDGET_MIN_SCREEN_H = 100;
+const LIVE_WIDGET_MIN_SCREEN_W = 140;
+const LIVE_WIDGET_MIN_SCREEN_H = 100;
 
 export interface LiveWidgetReconcileOptions {
   readOnly: boolean;

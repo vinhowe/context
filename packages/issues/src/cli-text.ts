@@ -82,7 +82,7 @@ export function resolveAttachmentInputs(args: ParsedArgs): { file: string; capti
 }
 
 /** True when an attachment caption explicitly marks a "before"-only capture (not an "after" proof). */
-export function isBeforeOnlyCaption(caption: string | undefined): boolean {
+function isBeforeOnlyCaption(caption: string | undefined): boolean {
   if (!caption) return false;
   return /\bbefore\b/i.test(caption) && !/\bafter\b/i.test(caption);
 }

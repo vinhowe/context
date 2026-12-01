@@ -1,6 +1,6 @@
 export type InvocationSource = "shortcut" | "palette" | "menu" | "toolbar";
 
-export type ActionToastTone = "neutral" | "blocked";
+type ActionToastTone = "neutral" | "blocked";
 
 export interface ActionToast {
   copy_id: string;
@@ -129,14 +129,10 @@ export class CanvasToastController {
   }
 }
 
-export const canvasToast = new CanvasToastController();
+const canvasToast = new CanvasToastController();
 
 export function showCanvasToast(payload: ActionToastPayload, durationMs?: number): ActiveCanvasToast {
   return canvasToast.show(payload, durationMs);
-}
-
-export function dismissCanvasToast(id?: number): void {
-  canvasToast.dismiss(id);
 }
 
 export function subscribeCanvasToast(listener: ToastListener): () => void {

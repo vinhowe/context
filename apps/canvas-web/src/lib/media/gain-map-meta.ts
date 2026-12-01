@@ -1,6 +1,6 @@
 import type { MediaMime } from "./blob-cache.ts";
 
-export type Vec3Tuple = readonly [number, number, number];
+type Vec3Tuple = readonly [number, number, number];
 
 export interface GainMapMetadata {
   gainMapMin: Vec3Tuple;

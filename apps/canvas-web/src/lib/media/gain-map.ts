@@ -8,12 +8,11 @@ import {
   parseIso21496Binary,
   readU16Be,
   readU32Be,
-  type Vec3Tuple,
 } from "./gain-map-meta.ts";
 import type { GpuImageSource } from "./hdr-image.ts";
 
 export { parseCicpColor, parseGainMapXmp, parseIso21496Binary };
-export type { CicpColorInfo, GainMapMetadata, Vec3Tuple };
+export type { CicpColorInfo, GainMapMetadata };
 
 export interface ParsedJpegGainMap {
   baseBytes: Uint8Array;

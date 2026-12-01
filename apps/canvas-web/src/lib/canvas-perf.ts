@@ -3,12 +3,7 @@ import type { RendererDiagnostics, SurfaceRenderer } from "#lib/gpu/types";
 import type { ResolvedBootSession } from "#lib/guest";
 import type { ToolMode } from "#lib/input";
 import type { CanvasBridge, CanvasViewportInspection } from "#lib/wasm/bridge";
-import {
-  CanvasFrameProfiler,
-  type CanvasPerfHandle,
-  type CanvasPerfSnapshot,
-  type CanvasPerfSummary,
-} from "./perf-profiler.ts";
+import { CanvasFrameProfiler, type CanvasPerfHandle } from "./perf-profiler.ts";
 import {
   createPerfBeaconFlusher,
   detectWebPlatform,
@@ -18,7 +13,7 @@ import {
   type PerfGpuSummaryInput,
 } from "./perf-telemetry.ts";
 
-export { CanvasFrameProfiler, type CanvasPerfHandle, type CanvasPerfSnapshot, type CanvasPerfSummary };
+export { CanvasFrameProfiler };
 
 export interface CanvasEditState {
   isEditingAny: boolean;
@@ -146,7 +141,7 @@ export function createCanvasRectCache(
 }
 
 /** Read only active editing overlays during camera motion (zero unused WASM JSON round-trips). */
-export function patchActiveEditOverlay(
+function patchActiveEditOverlay(
   bridge: CanvasBridge,
   canvasEl: HTMLCanvasElement,
   cur: CanvasOverlaySnapshot,
@@ -164,7 +159,7 @@ export function patchActiveEditOverlay(
 }
 
 /** Update `selectionOverlay` on hover only when the CSS cursor actually changes. */
-export function patchHoverCursorOverlay(bridge: CanvasBridge, cur: CanvasOverlaySnapshot): CanvasOverlaySnapshot {
+function patchHoverCursorOverlay(bridge: CanvasBridge, cur: CanvasOverlaySnapshot): CanvasOverlaySnapshot {
   const next = bridge.readSelectionOverlay();
   return next.hover_cursor !== cur.selectionOverlay.hover_cursor ? { ...cur, selectionOverlay: next } : cur;
 }

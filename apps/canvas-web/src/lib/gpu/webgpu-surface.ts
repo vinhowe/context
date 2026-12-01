@@ -10,7 +10,7 @@ export interface SurfaceColorConfig {
   supportsToneMapping: boolean;
 }
 
-export interface MediaQueryListLike {
+interface MediaQueryListLike {
   readonly matches: boolean;
   addEventListener?: (type: "change", listener: () => void) => void;
   removeEventListener?: (type: "change", listener: () => void) => void;
@@ -45,7 +45,7 @@ function defaultMatchMedia(): MatchMediaFn | null {
 }
 
 /** Detect whether the current display supports HDR (`dynamic-range: high`). */
-export function isHdrDisplayActive(matchMediaImpl?: MatchMediaFn | null): boolean {
+function isHdrDisplayActive(matchMediaImpl?: MatchMediaFn | null): boolean {
   const mm = matchMediaImpl === undefined ? defaultMatchMedia() : matchMediaImpl;
   if (!mm) return false;
   try {

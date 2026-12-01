@@ -1,8 +1,7 @@
 <script lang="ts">
+  import { Button, FloatingBar } from "@context/ui";
   import { Activity, X } from "@lucide/svelte";
   import { onMount } from "svelte";
-  import Button from "#lib/components/ui/button/Button.svelte";
-  import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import { getCanvasHostConfig } from "#lib/host-config";
   import { drawPerfSparkline, isPerfHudDevEnvironment, readPerfHudEnabled, writePerfHudEnabled } from "#lib/perf-hud";
   import type { PerfHitchRecord } from "#lib/perf-telemetry";

@@ -24,7 +24,7 @@ export {
   WIDGET_CSP,
 };
 
-export interface WidgetRasterCaptureRequest {
+interface WidgetRasterCaptureRequest {
   nodeId: string;
   html: string;
   title?: string | null | undefined;
