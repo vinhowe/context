@@ -20,6 +20,7 @@ import { ShellSnapshotLoader } from "@t3tools/client-runtime/state/shell";
 import { BoundedThreadSnapshotLoader, ThreadHistoryController } from "@t3tools/client-runtime/state/threads";
 import { ManagedRelay } from "@t3tools/client-runtime/relay";
 import { TokenStore } from "@t3tools/client-runtime/authorization";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schedule from "effect/Schedule";
@@ -201,7 +202,14 @@ const layerServerSource = Layer.effect(
   }),
 );
 
-const layerPlatform = Layer.mergeAll(layerStores, layerBrowser, layerCapabilities, layerServerSource, layerHttpClient);
+const layerPlatform = Layer.mergeAll(
+  layerStores,
+  layerBrowser,
+  layerCapabilities,
+  layerServerSource,
+  layerHttpClient,
+  SecureRandom.layerWebCrypto,
+);
 
 const layerSnapshotLoader = Layer.mergeAll(
   BoundedThreadSnapshotLoader.layer,

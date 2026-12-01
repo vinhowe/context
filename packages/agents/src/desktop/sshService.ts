@@ -27,6 +27,7 @@ import { discoverSshHosts } from "@t3tools/ssh/config";
 import { SshPasswordPromptError } from "@t3tools/ssh/errors";
 import * as SshTunnel from "@t3tools/ssh/tunnel";
 import type * as Digest from "effect/crypto/Digest";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
@@ -71,6 +72,7 @@ export class AgentsSshService {
     | SshTunnel.SshEnvironmentManager
     | NodeServices.NodeServices
     | Digest.Digest
+    | SecureRandom.SecureRandom
     | HttpClient.HttpClient
     | NetService.NetService
     | SshAuth.SshPasswordPrompt,
@@ -90,6 +92,7 @@ export class AgentsSshService {
     const baseLayer = Layer.mergeAll(
       NodeServices.layer,
       NodeCrypto.layer,
+      SecureRandom.layerWebCrypto,
       FetchHttpClient.layer,
       NetService.layer,
       promptLayer,

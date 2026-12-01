@@ -49,7 +49,8 @@ export function targetPath(query: string, listing: FolderListing): string {
     return browse.filterQuery === "" ? listing.directory : joinPath(listing.directory, browse.filterQuery);
   }
   // Not listed (yet, or the folder does not exist): the server resolves `~` itself.
-  return resolveProjectPathForDispatch(query);
+  const platform = typeof navigator !== "undefined" ? navigator.platform : "Linux";
+  return resolveProjectPathForDispatch(query, null, platform);
 }
 
 /** The folder above the query's, or null at the top. From `~/` it is home's parent. */
