@@ -53,7 +53,12 @@ void describe("Global Vim mode indicator in Canvas chrome (i-da6ee5)", () => {
     assert.match(badge.source, /data-vim-mode=\{mode\}/);
     assert.match(badge.source, /status\.vim_mode/);
     assert.match(badge.source, /\bui-trim\b/);
-    assert.match(badge.source, /<FloatingBar\b/);
+    assert.equal(
+      badge.source.includes("<FloatingBar"),
+      false,
+      "VimModeBadge must render one slim box, not a nested FloatingBar",
+    );
+    assert.equal(badge.source.includes('aria-hidden="true"'), false, "VimModeBadge must not prepend a cursor icon");
   });
 
   void it("keeps status.vim_mode catalog variants strictly draft and covers all 6 Vim sub-modes", () => {
