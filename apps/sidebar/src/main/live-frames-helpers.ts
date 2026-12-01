@@ -1,5 +1,5 @@
 import type { NativeImage, WebContents } from "electron";
-import type { CanvasLiveFrameInput } from "$shared/ipc";
+import type { CanvasLiveFrameInput } from "../shared/ipc.js";
 
 /** Forward a validated mouse, wheel, or keyboard event to an offscreen Electron `WebContents`. */
 export function dispatchLiveFrameInput(wc: WebContents, event: CanvasLiveFrameInput): void {

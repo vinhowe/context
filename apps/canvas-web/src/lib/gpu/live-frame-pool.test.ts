@@ -118,7 +118,7 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
 
     // Retain only empty set destroys evicted textures.
     pool.retainOnly(new Set());
-    assert.equal(textures[0]!.destroyed, true);
+    assert.equal(textures[0].destroyed, true);
     assert.equal(pool.resolve("f1"), null);
     pool.dispose();
   });
