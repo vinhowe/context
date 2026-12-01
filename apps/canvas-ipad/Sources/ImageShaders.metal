@@ -10,6 +10,12 @@ struct CameraUniforms {
   float is_linear;
 };
 
+struct ImageEdrUniforms {
+  float source_headroom;
+  float display_headroom;
+  float2 _pad;
+};
+
 struct ImageQuadInstance {
   float2 origin_rel;
   float2 size;
@@ -187,9 +193,36 @@ vertex ImageVsOut image_vs(
   return out;
 }
 
+// Display-P3 chromaticity-preserving C1 headroom tone-mapper for extended linear sRGB (scRGB).
+// Keeps SDR tones untouched when display_headroom >= 2.0, rolls off smoothly from knee -> dst_h,
+// preserves Display P3 saturation, and prevents hard-clipping colored HDR highlights to flat white.
+static inline float3 img_tonemap_edr(float3 rgb, float src_headroom, float dst_headroom) {
+  float dst_h = max(dst_headroom, 1.0f);
+  float src_h = max(src_headroom, 1.0f);
+  if (src_h <= dst_h + 0.005f) {
+    return rgb;
+  }
+  float3 p3 = float3(
+    0.8224620f * rgb.r + 0.1775380f * rgb.g,
+    0.0331942f * rgb.r + 0.9668058f * rgb.g,
+    0.0170826f * rgb.r + 0.0723974f * rgb.g + 0.9105200f * rgb.b
+  );
+  float peak = max(p3.r, max(p3.g, p3.b));
+  float knee = mix(0.55f, 1.0f, clamp(dst_h - 1.0f, 0.0f, 1.0f));
+  if (peak <= knee) {
+    return rgb;
+  }
+  float a = max(dst_h - knee, 0.001f);
+  float b = max(src_h - knee, a + 0.001f);
+  float u = min(peak - knee, b);
+  float mapped = knee + (a * u) / (a + u * (1.0f - a / b));
+  return rgb * (mapped / peak);
+}
+
 fragment float4 image_fs(
   ImageVsOut in [[stage_in]],
   constant CameraUniforms &cam [[buffer(0)]],
+  constant ImageEdrUniforms &edr [[buffer(1)]],
   texture2d<float> image_tex [[texture(0)]],
   sampler image_sampler [[sampler(0)]]
 ) {
@@ -210,8 +243,13 @@ fragment float4 image_fs(
 
   if (state == IMAGE_STATE_TEXTURE) {
     float4 texel = image_tex.sample(image_sampler, in.uv);
-    // texel is premultiplied in the target's working space (sRGB for 8-bit SDR, extended linear for 16F HDR).
-    out_col = float4(texel.rgb * tint_col * alpha_mul, texel.a * alpha_mul) * fill_cov;
+    float3 premult_rgb = texel.rgb;
+    if (cam.is_linear > 0.5f && edr.source_headroom > edr.display_headroom + 0.005f && texel.a > 0.0005f) {
+      float3 straight = premult_rgb / texel.a;
+      premult_rgb = img_tonemap_edr(straight, edr.source_headroom, edr.display_headroom) * texel.a;
+    }
+    // premult_rgb is premultiplied in the target's working space (sRGB for 8-bit SDR, extended linear for 16F HDR).
+    out_col = float4(premult_rgb * tint_col * alpha_mul, texel.a * alpha_mul) * fill_cov;
     if ((in.flags & IMAGE_FLAG_BORDER) != 0u) {
       float3 border_col = img_oklch_to_surface(dark ? 0.34f : 0.82f, 0.0f, 0.0f, cam.is_linear);
       out_col = img_over_premult(out_col, border_col, border_cov * 0.65f * alpha_mul);

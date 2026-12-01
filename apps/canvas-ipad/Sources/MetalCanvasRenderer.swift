@@ -70,6 +70,8 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   var isActivelyInteracting = false
 
   private var lastActivityTime: CFTimeInterval = CACurrentMediaTime()
+  private var lastEdrHeadroom: Float = 1.0
+  private var edrSettleUntil: CFTimeInterval = 0
   private var fpsWindowStart: CFTimeInterval = 0
   private var fpsFrameCount: Int = 0
   private var prepAccumMs: Double = 0
@@ -147,7 +149,13 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
 
   /// Wake the 120Hz display loop immediately on any touch, hover, gesture, or UI command.
   func markActive() {
-    lastActivityTime = CACurrentMediaTime()
+    let now = CACurrentMediaTime()
+    lastActivityTime = now
+    if let screen = mtkView?.window?.screen,
+      screen.potentialEDRHeadroom > screen.currentEDRHeadroom + 0.05
+    {
+      edrSettleUntil = max(edrSettleUntil, now + 0.85)
+    }
     if let view = mtkView, view.isPaused {
       view.isPaused = false
       bridge.resetPresenceStepClock()
@@ -195,6 +203,11 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     }
 
     let isLinearTarget = view.colorPixelFormat == .rgba16Float || view.colorPixelFormat == .rgba32Float
+    let edrHeadroom = Float(max(1.0, view.window?.screen.currentEDRHeadroom ?? 1.0))
+    if abs(edrHeadroom - lastEdrHeadroom) > 0.005 {
+      lastEdrHeadroom = edrHeadroom
+      lastActivityTime = t0
+    }
     var uniforms = CameraUniforms(
       origin: SIMD2<Float>(Float(frame.origin_x), Float(frame.origin_y)),
       viewport: SIMD2<Float>(Float(bounds.width), Float(bounds.height)),
@@ -214,7 +227,8 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
       drawableTex: drawable.texture,
       enc: &enc,
       uniforms: &uniforms,
-      frame: frame
+      frame: frame,
+      edrHeadroom: edrHeadroom
     )
     encodeReticleIfVisible(enc: enc, uniforms: &uniforms, frame: frame)
 
@@ -222,7 +236,8 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     cmdBuf.present(drawable)
     cmdBuf.commit()
 
-    if !isActivelyInteracting && (t0 - lastActivityTime) >= idlePauseDelaySec {
+    let edrSettling = t0 < edrSettleUntil
+    if !isActivelyInteracting && !edrSettling && (t0 - lastActivityTime) >= idlePauseDelaySec {
       view.isPaused = true
       #if DEBUG
         if !bridge.isIdle { bridge.isIdle = true }
@@ -266,7 +281,8 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     drawableTex: MTLTexture,
     enc: inout MTLRenderCommandEncoder,
     uniforms: inout CameraUniforms,
-    frame: CanvasFrameView
+    frame: CanvasFrameView,
+    edrHeadroom: Float
   ) {
     let uploadedRectBuf = uploadRectBuffer(frame: frame)
     let uploadedInk = uploadInkBuffer(frame: frame)
@@ -347,7 +363,8 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
                 uniformsBytes: uPtr,
                 uniformsLength: rawUniforms.count,
                 startQuad: start,
-                quadCount: count
+                quadCount: count,
+                displayHeadroom: edrHeadroom
               )
             }
           }

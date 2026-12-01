@@ -55,6 +55,8 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   private var cachedA11yElements: [UIAccessibilityElement] = []
   private var lastA11yStructureKey: String = ""
   private var lastA11yGeometryKey: String = ""
+  private var brightnessObserver: NSObjectProtocol?
+  private var activeObserver: NSObjectProtocol?
 
   init(bridge: CanvasEngineBridge) {
     self.bridge = bridge
@@ -477,6 +479,14 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   override func didMoveToWindow() {
     super.didMoveToWindow()
     if window == nil {
+      if let obs = brightnessObserver {
+        NotificationCenter.default.removeObserver(obs)
+        brightnessObserver = nil
+      }
+      if let obs = activeObserver {
+        NotificationCenter.default.removeObserver(obs)
+        activeObserver = nil
+      }
       cancelPendingLongPress()
       dismissTouchEditMenu()
       lastHoverPoint = nil
@@ -488,6 +498,33 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       lastTrackpadScrollTranslation = .zero
       cancelActivePointer()
     } else {
+      if let metalLayer = layer as? CAMetalLayer {
+        metalLayer.colorspace = CGColorSpace(name: CGColorSpace.extendedLinearSRGB)
+        metalLayer.wantsExtendedDynamicRangeContent = true
+      }
+      if brightnessObserver == nil {
+        brightnessObserver = NotificationCenter.default.addObserver(
+          forName: UIScreen.brightnessDidChangeNotification,
+          object: nil,
+          queue: .main
+        ) { [weak self] _ in
+          MainActor.assumeIsolated {
+            self?.renderer?.markActive()
+          }
+        }
+      }
+      if activeObserver == nil {
+        activeObserver = NotificationCenter.default.addObserver(
+          forName: UIApplication.didBecomeActiveNotification,
+          object: nil,
+          queue: .main
+        ) { [weak self] _ in
+          MainActor.assumeIsolated {
+            self?.renderer?.markActive()
+          }
+        }
+      }
+      renderer?.markActive()
       DispatchQueue.main.async { [weak self] in
         guard let self, let window = self.window else { return }
         let hasModal = window.rootViewController?.presentedViewController != nil

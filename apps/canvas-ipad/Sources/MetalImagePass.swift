@@ -17,6 +17,12 @@ final class MetalImagePass {
   private static let maxSnapshotBytes = 512 * 1024
   private static let missingRetryCooldownSec: TimeInterval = 4.0
 
+  private struct ImageEdrUniforms {
+    var sourceHeadroom: Float
+    var displayHeadroom: Float
+    var pad: SIMD2<Float> = .zero
+  }
+
   private enum AssetStatus {
     case missing(Date)
     case corrupt
@@ -34,6 +40,7 @@ final class MetalImagePass {
 
   private var quadBuffer: MTLBuffer?
   private var resolvedTextures: [MTLTexture] = []
+  private var textureHeadrooms: [ObjectIdentifier: Float] = [:]
   private var lastReportedStatuses: [String: String] = [:]
 
   private var imageTextures: [String: MTLTexture] = [:]
@@ -232,12 +239,17 @@ final class MetalImagePass {
     }
   }
 
+  func sourceHeadroom(for texture: MTLTexture) -> Float {
+    textureHeadrooms[ObjectIdentifier(texture)] ?? 1.0
+  }
+
   func encode(
     enc: MTLRenderCommandEncoder,
     uniformsBytes: UnsafeRawPointer,
     uniformsLength: Int,
     startQuad: Int,
-    quadCount: Int
+    quadCount: Int,
+    displayHeadroom: Float = 1.0
   ) {
     guard quadCount > 0,
       startQuad >= 0,
@@ -253,41 +265,45 @@ final class MetalImagePass {
     enc.setVertexBuffer(buf, offset: 0, index: 1)
     enc.setFragmentSamplerState(sampler, index: 0)
 
+    let safeDisplayHeadroom = max(1.0, displayHeadroom)
     let endQuad = startQuad + quadCount
     var runStart = startQuad
     var runTex = resolvedTextures[startQuad]
     var runTexId = ObjectIdentifier(runTex)
 
+    func flushRun(end: Int) {
+      var edr = ImageEdrUniforms(
+        sourceHeadroom: textureHeadrooms[runTexId] ?? 1.0,
+        displayHeadroom: safeDisplayHeadroom
+      )
+      enc.setFragmentBytes(&edr, length: MemoryLayout<ImageEdrUniforms>.stride, index: 1)
+      enc.setFragmentTexture(runTex, index: 0)
+      enc.drawPrimitives(
+        type: .triangle,
+        vertexStart: 0,
+        vertexCount: 6,
+        instanceCount: end - runStart,
+        baseInstance: runStart
+      )
+    }
+
     for idx in (startQuad + 1)..<endQuad {
       let tex = resolvedTextures[idx]
       let tid = ObjectIdentifier(tex)
       if tid != runTexId {
-        enc.setFragmentTexture(runTex, index: 0)
-        enc.drawPrimitives(
-          type: .triangle,
-          vertexStart: 0,
-          vertexCount: 6,
-          instanceCount: idx - runStart,
-          baseInstance: runStart
-        )
+        flushRun(end: idx)
         runStart = idx
         runTex = tex
         runTexId = tid
       }
     }
 
-    enc.setFragmentTexture(runTex, index: 0)
-    enc.drawPrimitives(
-      type: .triangle,
-      vertexStart: 0,
-      vertexCount: 6,
-      instanceCount: endQuad - runStart,
-      baseInstance: runStart
-    )
+    flushRun(end: endQuad)
   }
 
   func dispose() {
     resolvedTextures.removeAll()
+    textureHeadrooms.removeAll()
     imageTextures.removeAll()
     imageLru.removeAll()
     imageFailedStates.removeAll()
@@ -587,6 +603,14 @@ final class MetalImagePass {
     ctx.clear(CGRect(x: 0, y: 0, width: w, height: h))
     ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: w, height: h))
 
+    let measuredPeakP3 = Self.measurePeakDisplayP3Headroom(
+      rawFloat16RGBA: rawData,
+      pixelCount: w * h
+    )
+    let rawHeadroom = max(Float(cgImage.contentHeadroom), measuredPeakP3)
+    // Ignore tiny rounding noise (~1.01) on Display P3 SDR images so SDR assets stay un-tonemapped.
+    let sourceHeadroom: Float = rawHeadroom > 1.03 ? rawHeadroom : 1.0
+
     let desc = MTLTextureDescriptor.texture2DDescriptor(
       pixelFormat: .rgba16Float,
       width: w,
@@ -602,35 +626,79 @@ final class MetalImagePass {
       withBytes: rawData,
       bytesPerRow: bytesPerRow
     )
+    textureHeadrooms[ObjectIdentifier(texture)] = sourceHeadroom
     return texture
+  }
+
+  private static func measurePeakDisplayP3Headroom(
+    rawFloat16RGBA: UnsafeMutableRawPointer,
+    pixelCount: Int
+  ) -> Float {
+    guard pixelCount > 0 else { return 1.0 }
+    let ptr = rawFloat16RGBA.assumingMemoryBound(to: Float16.self)
+    let stridePx = pixelCount > 1_000_000 ? 4 : 1
+    var peakP3: Float = 1.0
+    var px = 0
+    while px < pixelCount {
+      let base = px * 4
+      let a = Float(ptr[base + 3])
+      if a > 0.01 {
+        let invA = 1.0 / a
+        let r = Float(ptr[base]) * invA
+        let g = Float(ptr[base + 1]) * invA
+        let b = Float(ptr[base + 2]) * invA
+        let pr = 0.8224620 * r + 0.1775380 * g
+        let pg = 0.0331942 * r + 0.9668058 * g
+        let pb = 0.0170826 * r + 0.0723974 * g + 0.9105200 * b
+        let m = max(pr, max(pg, pb))
+        if m.isFinite && m > peakP3 { peakP3 = m }
+      }
+      px += stridePx
+    }
+    return min(peakP3, 64.0)
   }
 
   // MARK: - LRU & Buffer Helpers
 
   private func storeImageTexture(_ tex: MTLTexture, for key: String) {
+    if let prev = imageTextures[key], ObjectIdentifier(prev) != ObjectIdentifier(tex) {
+      textureHeadrooms.removeValue(forKey: ObjectIdentifier(prev))
+    }
     imageTextures[key] = tex
     touchLru(&imageLru, key: key)
     while imageLru.count > Self.maxCachedTextures {
       let oldest = imageLru.removeFirst()
-      imageTextures.removeValue(forKey: oldest)
+      if let evicted = imageTextures.removeValue(forKey: oldest) {
+        textureHeadrooms.removeValue(forKey: ObjectIdentifier(evicted))
+      }
     }
   }
 
   private func storePdfTexture(_ tex: MTLTexture, bucket: Int, for key: String) {
+    if let prev = pdfBuckets[key]?.texture, ObjectIdentifier(prev) != ObjectIdentifier(tex) {
+      textureHeadrooms.removeValue(forKey: ObjectIdentifier(prev))
+    }
     pdfBuckets[key] = (bucket: bucket, texture: tex)
     touchLru(&pdfLru, key: key)
     while pdfLru.count > Self.maxCachedTextures {
       let oldest = pdfLru.removeFirst()
-      pdfBuckets.removeValue(forKey: oldest)
+      if let evicted = pdfBuckets.removeValue(forKey: oldest)?.texture {
+        textureHeadrooms.removeValue(forKey: ObjectIdentifier(evicted))
+      }
     }
   }
 
   private func storeSnapshotTexture(_ tex: MTLTexture, for key: String) {
+    if let prev = snapshotTextures[key], ObjectIdentifier(prev) != ObjectIdentifier(tex) {
+      textureHeadrooms.removeValue(forKey: ObjectIdentifier(prev))
+    }
     snapshotTextures[key] = tex
     touchLru(&snapshotLru, key: key)
     while snapshotLru.count > Self.maxCachedTextures {
       let oldest = snapshotLru.removeFirst()
-      snapshotTextures.removeValue(forKey: oldest)
+      if let evicted = snapshotTextures.removeValue(forKey: oldest) {
+        textureHeadrooms.removeValue(forKey: ObjectIdentifier(evicted))
+      }
     }
   }
 

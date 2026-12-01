@@ -729,27 +729,37 @@ final class TrackBTests: XCTestCase {
     let sdrCg = try XCTUnwrap(BlobCache.decodeOrientedCGImage(from: makePngData(width: 16, height: 16)))
     let sdrTex = try XCTUnwrap(imagePass.makeTexture(from: sdrCg))
     XCTAssertEqual(sdrTex.pixelFormat, .bgra8Unorm_srgb)
+    XCTAssertEqual(imagePass.sourceHeadroom(for: sdrTex), 1.0, accuracy: 0.001)
 
-    // 2. 16-bit extendedLinearSRGB HDR CGImage uploads as .rgba16Float preserving > 1.0 EDR headroom.
+    // 2. 16-bit extendedLinearSRGB HDR CGImage uploads as .rgba16Float and measures Display P3 peak headroom.
     let extSpace = try XCTUnwrap(CGColorSpace(name: CGColorSpace.extendedLinearSRGB))
     let hdrInfo =
       CGImageAlphaInfo.premultipliedLast.rawValue
       | CGBitmapInfo.floatComponents.rawValue
       | CGBitmapInfo.byteOrder16Little.rawValue
-    let hdrCtx = try XCTUnwrap(
-      CGContext(
-        data: nil,
-        width: 8,
-        height: 8,
-        bitsPerComponent: 16,
-        bytesPerRow: 8 * 8,
-        space: extSpace,
-        bitmapInfo: hdrInfo
-      )
+    var hdrPixels = [Float16](repeating: 0, count: 8 * 8 * 4)
+    for i in stride(from: 0, to: hdrPixels.count, by: 4) {
+      hdrPixels[i] = Float16(7.8)
+      hdrPixels[i + 1] = Float16(1.8)
+      hdrPixels[i + 2] = Float16(1.7)
+      hdrPixels[i + 3] = Float16(1.0)
+    }
+    let hdrCg: CGImage = try XCTUnwrap(
+      hdrPixels.withUnsafeMutableBytes { ptr in
+        CGContext(
+          data: ptr.baseAddress,
+          width: 8,
+          height: 8,
+          bitsPerComponent: 16,
+          bytesPerRow: 8 * 8,
+          space: extSpace,
+          bitmapInfo: hdrInfo
+        )?.makeImage()
+      }
     )
-    let hdrCg = try XCTUnwrap(hdrCtx.makeImage())
     XCTAssertTrue(BlobCache.isWideOrHdr(hdrCg))
     let hdrTex = try XCTUnwrap(imagePass.makeTexture(from: hdrCg))
     XCTAssertEqual(hdrTex.pixelFormat, .rgba16Float)
+    XCTAssertGreaterThan(imagePass.sourceHeadroom(for: hdrTex), 6.0)
   }
 }
