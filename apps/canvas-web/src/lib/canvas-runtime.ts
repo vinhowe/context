@@ -25,7 +25,7 @@ import { BlobCache } from "#lib/media/blob-cache";
 import { attachMediaDropPaste } from "#lib/media/media-import";
 import { resetMediaImportUi } from "#lib/media/media-import-ui";
 import { PdfRasterizer } from "#lib/media/pdf-rasterizer";
-import type { CanvasSyncTransport, SyncStatus } from "#lib/sync";
+import type { CanvasSyncHandle, SyncStatus } from "#lib/sync";
 import type { ActionDescriptor, CanvasBridge, PeerCursor, ToolPrefsSnapshot } from "#lib/wasm/bridge";
 
 export type { LiveAppFrameStatus, LiveFrameCoordinator };
@@ -33,7 +33,7 @@ export type { LiveAppFrameStatus, LiveFrameCoordinator };
 export interface CanvasRuntimeHost {
   getBridge: () => CanvasBridge | null;
   getRenderer: () => SurfaceRenderer | null;
-  getSync: () => CanvasSyncTransport | null;
+  getSync: () => CanvasSyncHandle | null;
   getToolMode: () => ToolMode;
   getSpacePanning: () => boolean;
   setSpacePanning: (active: boolean) => void;
@@ -48,7 +48,7 @@ export interface CanvasRuntimeHost {
   onResourcesChanged: (res: {
     bridge: CanvasBridge | null;
     renderer: SurfaceRenderer | null;
-    sync: CanvasSyncTransport | null;
+    sync: CanvasSyncHandle | null;
   }) => void;
   onBoardReady: () => void;
   onMetadataChanged: (meta: { boards: BoardSummary[]; folders: FolderSummary[]; currentTitle: string }) => void;

@@ -27,7 +27,7 @@
   import type { ToolMode } from "#lib/input";
   import { createCanvasWidgetBindings } from "#lib/canvas-widget-bindings";
   import type { VimSubMode } from "#lib/live-preview";
-  import type { CanvasSyncTransport } from "#lib/sync";
+  import type { CanvasSyncHandle } from "#lib/sync";
   import {
     type CanvasBridge,
     type CanvasContextMenuState,
@@ -62,7 +62,7 @@
 
   let bridge: CanvasBridge | null = null;
   let renderer: SurfaceRenderer | null = null;
-  let syncTransport: CanvasSyncTransport | null = null;
+  let syncTransport: CanvasSyncHandle | null = null;
   let sessionManager: BoardSessionManager | null = null;
   let liveFrameCoord: LiveFrameCoordinator | null = null;
   let hoverPos: { x: number; y: number } | null = null;
