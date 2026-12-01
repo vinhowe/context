@@ -121,7 +121,7 @@ went from the log too: focus and visits, looks, breaks, estimates. What stays is
 task (the gateway's, `gateway/go.ts`, `shared/taskthreads.ts`), `F` offers first the threads its
 tasks began in (`parents.ts`), and where you are, for the gateway and a capture, is the current
 task's thread (`hereNow`). The sidebar starts at Today. The history of how tasks worked is in
-`docs/the-model.md` and `docs/working-on-the-plan.md`.
+`docs/archive/the-model.md` and `docs/archive/working-on-the-plan.md`.
 
 ### Stance (1–5)
 
@@ -242,7 +242,7 @@ looked at on this device (`viewed.svelte.ts`).
 
 ### Challenges: do this, and how it went against what you predicted
 
-- **What the cards were for** (docs/intentions.md). The phone dealt coherence entries as
+- **What the cards were for** (docs/archive/intentions.md). The phone dealt coherence entries as
   holographic cards (`cohere {entry, day, off?}`, 2026-10-28 to 11-05, kept in the log as the
   record and read by nothing now); as cards they weren't useful. What was: "try this and you'll
   feel that", and then, crucially, saying how it went against the prediction, because past you's
@@ -643,88 +643,15 @@ The user's principle, applied repeatedly:
   are history (2026-11-05): neither side writes or reads `break` or `unbreak` now.
 - **Next:** Pins due; then voice (hold the +; Whisper on neutron).
 
-## 4. Architecture map
+## 4. Subsystem Boundaries
 
-```
-apps/sidebar/
-  native/                 the Accessibility window manager (N-API, Objective-C)
-    wm.m / wm.h           its life cycle (pin, unpin and give windows back)
-    wm_observe.m          which apps and windows to watch, and reacting to them
-    wm_enforce.m          keeping windows out of the strip (shrink, or slide out)
-    axloop.m              the Accessibility thread: its run loop, queued and timed blocks
-    js.m                  values to JavaScript; work on a worker that answers with a Promise
-    ax.m, spaces.m        Accessibility helpers; "is a fullscreen Space showing?"
-    addon.m               the Node API (typed as NativeWM in src/main/wm.ts)
-  src/shared/             runs in main and the renderer (and the tests)
-    events.ts             the event vocabulary (the facts the log records)
-    model.ts              the projection: one small applier per event type
-    tasks.ts              tasks (the gateway's and the phone's); taskthreads.ts, a task's thread,
-                          and where you are now (the current task's)
-    timeline.ts           main's copy's order (by time), replay when an event arrives late
-    livestore/            the log as LiveStore holds it (docs/livestore.md): facts.ts (each
-                          fact's data, checked), schema.ts (events, the facts table), feed.ts
-                          (the table into the Model), hubsync.ts (sync over the hub's websocket)
-    plan.ts               4am days; what's waiting (put off); a day's facts before day threads
-    daythreads.ts, buffers.ts   a day's lines in its thread, done that day, challenges asked;
-                          the day's, week's and month's threads (daythreads.cases.json)
-    weeks.ts              a day's week and month, the lines under an aim, when the week asks
-    aim.ts                a commitment's aim (which entry the words become)
-    when.ts               reading what's typed after c and > (60m 15:00 afternoon, fri, oct 20)
-    undo.ts               inverseOf (one inverter per event type) / isUndoable
-    ipc.ts                the IPC contract: every channel and what crosses it
-    features.ts, usage.ts every feature by a name that keeps its meaning; usage counts, checked
-    ids.ts, fuzzy.ts, format.ts (dates in words, one Intl formatter each)
-  src/main/               Electron main
-    index.ts              startup wiring only
-    window.ts             the window: placement, pinning, hiding, fullscreen, summon/yield
-    prefs.ts, cycle.ts    per-machine prefs; ⌥Tab
-    ipc.ts                main's side of the contract
-    store.ts              EventLog: main's copy of the hub's log (JSONL + timeline), for reminders
-                          and where a capture goes; what main makes goes to the renderer to commit
-    sync.ts, sync-assets.ts  SyncClient: push/ack, pull by seq, backoff, status; screenshots
-    server.ts             where this Mac's things are kept, and the hub
-    capture.ts, diag.ts, crash-report.ts, files.ts (atomic writes), wm.ts
-    usage.ts              this device's usage counts: monthly files, a line per start
-  src/preload/index.ts    the window.sidebar API, typed by $shared/ipc
-  src/renderer/src/       Svelte 5 (runes)
-    App.svelte            layout, overlays, wiring to main
-    lib/store.svelte.ts   the store: LiveStore, the facts read into the Model; `rev` is the one
-                          reactive signal (lib/livestore.ts opens it; livestore.worker.ts syncs)
-    lib/view.svelte.ts    what's on screen vs. the thread you're in; derived lists; moving around
-    lib/outline.ts, selection.svelte.ts   rows, day/section headings; folds, selection
-    lib/inview.svelte.ts, span.ts   a long log renders only the rows in and near view
-    lib/today.ts          the threads view's sections and a day's log
-    lib/Outline, Header, Composer, MentionPicker, ModeLine, CommandLine .svelte
-    lib/compose.svelte.ts, mention.svelte.ts   the entry box and the # picker's state
-    lib/bindings.ts       normal-mode keys;  lib/commands.ts  the `:` commands, as a table
-    lib/pickers.ts        one config per finder purpose (Switcher.svelte just shows a picker)
-    lib/actions.ts        every write goes through here (undoable ones via history.perform)
-    lib/daykeys.ts, spankeys.ts   c x dd > X and :defer; wd ww wm
-    lib/panes.svelte.ts, Pane.svelte   panes as vim's windows, each its own view and outline; gl
-    lib/glance.ts, glancekeys.ts   collapsed glance, the top: its sections, headings, where keys act
-    lib/forward.ts        `view` and `outline`: the pane with the keyboard's
-    lib/filter.ts         the / filter (stance and words), the preview's other side, history
-    pins.ts (shared), lib/pinning.ts   what's pinned where and until when, what's due; P's writes
-    lib/pinkeys.ts, pinview.ts   P, :pin, :unpin, ↵ on a pin; the pins view's groups and words
-    lib/changes.ts, edit.ts   dd/D/move/stance/yank/undo/capture; editing in place
-    lib/signals.ts        what main tells the window (summon, ⌥Tab, yield, captures, status)
-    lib/ui.svelte.ts      overlay, flash, focus helpers
-    lib/usage.ts, tally.ts   counting a feature where it's used; the view and row, use:tally clicks
-    lib/Entry, AnswerLine, Editor, Help, Keys, Rich .svelte; editor.ts (CodeMirror+vim); keys.ts
-    lib/md.ts, resize.ts   markdown (kept by text); one ResizeObserver for every row
-    lib/mdmode.svelte.ts, mdlive.ts, mdstyle.ts   editing in live preview or plain (:plain);
-                          what's hidden where; how it looks (as the rows do)
-  src/report/             `pnpm usage` on neutron: the usage report (Node runs it from the source)
-  tests/perf/             `pnpm test:perf`: generated year-long logs, timed in Node and headless Chrome
-  src/gateway/            the threads gateway (find.ts, go.ts: names to threads, as facts; log.ts:
-                          its copy of the hub's log; server.ts, tokens.ts) and client/, the
-                          Claude Code hook it serves (standalone files Node runs as TypeScript)
-hub/src/                  the sync hub: protocol.ts (shared with the sidebar as
-                          @context/hub/protocol), store.ts, http.ts, hub.ts (WebSocket relay)
-ops/context-hub.service   systemd user units on neutron
-scripts/                  redeploy-sidebar.sh, cdp.ts (drive a renderer over CDP),
-                          check-size.ts (complexity and size limits)
-```
+Rather than a file-by-file inventory (use `rg` / `ls` for live paths), the sidebar splits along five boundaries:
+
+- **`native/` (Objective-C N-API addon):** macOS Accessibility window manager (`wm*.m`, `axloop.m`, `spaces.m`) keeping other apps out of the docked strip.
+- **`src/shared/`:** Pure event vocabulary (`events.ts`), projection (`model.ts`), exhaustive inverse undo (`undo.ts`), LiveStore schema + hub sync (`livestore/`), IPC contract (`ipc.ts`), and feature usage keys (`features.ts`). Platform-agnostic (no `process.platform`/`arch`).
+- **`src/main/` & `src/preload/`:** Electron main process (window docking/placement, `assets.ts`, staged `out.next` updater `update.ts`, embedded Agents window `agents-window.ts` / `agents-backend.ts`, Live App Frames host `live-frames.ts`) and typed `window.sidebar` preload bridge.
+- **`src/renderer/src/`:** Svelte 5 runes UI (`livestore.worker.ts` + `lib/store.svelte.ts`), virtualized outliner, vim keybindings, CodeMirror editing via `@context/editor`, shared `@context/ui-theme`, `@context/dev-review` copy provenance, and embedded `@context/agents` / `@context/canvas-web` surfaces.
+- **`src/gateway/` & `hub/`:** Threads gateway for remote Claude Code hooks (`src/gateway/`) and the SQLite-backed WebSocket sync hub (`hub/src/`, `ops/context-hub.service`).
 
 - **Reactivity:** model objects are mutated in place, so Svelte views derive plain values that
   read `store.rev`. Always reach the model through `store.model`, never a cached reference: it's
@@ -757,70 +684,10 @@ scripts/                  redeploy-sidebar.sh, cdp.ts (drive a renderer over CDP
 
 ## 5. Machines and dev loop
 
-- **neutron:** Linux, where you develop. It runs the hub (`systemctl --user status context-hub`;
-  data in `~/.local/share/context-hub/`). Tailscale's HTTPS puts it in front of the tailnet
-  (`tailscale serve`, 9430), for the phone.
-- **photon:** the user's macOS 26 laptop (arm64), where the app runs.
-  - Data lives in `~/Library/Application Support/note-sidebar/`.
-  - The launchd label is `com.vinhowe.note-sidebar`, and its log is `/tmp/sidebar.log`.
-  - CDP listens on 9334.
-- **Network:** both machines are on Tailscale, as `neutron` and `photon`.
-- **Deploy:** `scripts/redeploy-sidebar.sh`. It runs rsync, a frozen pnpm install, the native
-  build if needed, and stages the bundle into `out.next` (showing a non-disruptive **Restart to update** pill; pass `--now` only when explicitly asked to force-restart and screenshot).
-- **Drive the UI:** `node scripts/cdp.ts 9334 eval|keys|type|shot …`,
-  run on photon from `~/dev/note-agent`.
-- **photon's login shell is fish.** Send scripts with `ssh photon bash -s <<'R' … R`.
-- **Test data:** put `export SIDEBAR_DATA=/tmp/sidebar-test` (plus `SIDEBAR_HUB` for a test hub)
-  in photon's `~/.note-sidebar.env`. Remove it afterwards: the real data is the user's.
-- **Tests:** `npx vitest run` in `apps/sidebar` (model, undo, two-device sync against a
-  real in-process hub) and in `hub/`. Type check with `pnpm typecheck` at the root.
-- **Lint:** `pnpm lint` at the root: one strict ESLint config for the whole repo
-  (`eslint.config.ts`: typescript-eslint's strict and stylistic type-checked sets, Svelte's
-  recommended set, and module-boundary rules).
-- **Size, design & invariant ratchets:** `scripts/check-size.ts` (complexity 10, 60 code lines/fn, depth 4, 4 params, 450 code lines/file, 500 for tests), `scripts/check-design.ts`, and `scripts/check-invariants.ts` run before every commit (`.githooks/pre-commit`) and in `pnpm check`.
-- **Formatting:** Prettier, applied to staged files when committing (not after every edit).
-- **Everything at once:** `pnpm check` (types, lint, format, knip, size, design, invariants, tests; ~8s warm) runs
-  before every push (`.githooks/pre-push`).
-- **Behavior:** `pnpm test:behavior` drives the built renderer through ~600 steps in headless
-  Chrome and compares with `tests/behavior/golden.json` (~15s, run on purpose: never a hook).
-  `--update` records an intended change; `--against <ref>` compares with another commit live.
-- **Properties:** `src/shared/properties.test.ts` (fast-check) holds the two promises that matter
-  most over random histories: any arrival order converges, and undo/redo restore exactly
-  (`FC_RUNS=20000` to search harder). Also: Today shows each entry in one place at most.
-- **Working conventions with this user:**
-  - Committing local work in small honest steps is the default; never push unless asked.
-  - Don't take over photon's screen (fullscreen tests, keystrokes into other apps) while the user
-    is on it, without asking.
-  - Check real behavior on photon before calling something done.
+See root [AGENTS.md](../../AGENTS.md) for repo-wide checks (`pnpm check`), ratchets, formatting, and commit/push policy. Machine specifics:
 
-## 6. Status
-
-**Built:** capture into threads (with stance, extra threads, screen capture), the outline with
-folds and in-place editing, thread switching, `in` association, undo, the docked strip, panel
-behavior, fullscreen handling,
-sync with the hub, diagnostics, and Today (day plans with aims, limits filled by focus,
-deferral, carry-over, Also, and stepping through days).
-
-**Next, as designed:**
-- deadlines with lead time (`:due`), then recurrence and experiments (`:every tue thu`);
-- calendar for context (macOS EventKit);
-- a count of deferrals, to ask "let it go?" after the third: left out of v1 because a count that
-  undo can't put back exactly would be state you can't trust;
-- the raw queue with fading and settle;
-- re-entry that leads with why (the stance preview and filter are the first part);
-- the phone app: voice capture (§3a); habits shown here at Today (the facts are understood, not shown).
-
-**Deliberately punted:**
-- Activity tracking (website, app and phone usage measured against focus). It was discussed as
-  evidence that would sit inside focus visits, never as entries. The user wants a workflow first.
-
-**Known issues / open questions:**
-- An "An object could not be cloned" error appeared once at startup. It hasn't recurred and
-  hasn't been root-caused; it's likely a non-cloneable value crossing IPC.
-- **Fullscreen return timing:**
-  - Coming back from fullscreen still needs confirming with a real exit (green button, ⌃⌘F).
-    When the attribute was set remotely, macOS took about 10 seconds to switch Spaces.
-  - Apps that cover the screen without their own fullscreen Space aren't detected.
-- **The hub has no authentication.** It listens on the tailnet interface.
-- **Clock skew:** ordering uses each device's clock, so a badly skewed clock can win or lose
-  "latest".
+- **neutron:** Linux dev host running the sync hub (`systemctl --user status context-hub`; data in `~/.local/share/context-hub/`, exposed to phone via `tailscale serve` on 9430).
+- **photon:** macOS arm64 host (`~/Library/Application Support/note-sidebar/`, launchd `com.vinhowe.note-sidebar`, log `/tmp/sidebar.log`, CDP on port `9334`, fish login shell — send bash scripts via `ssh photon bash -s <<'R' … R`).
+- **Deploy & drive:** `scripts/redeploy-sidebar.sh` stages into `out.next` (**Restart to update** pill; `--now` only when asked). Drive renderer on photon via `node scripts/cdp.ts 9334 eval|keys|type|shot …`.
+- **Test data:** Set `export SIDEBAR_DATA=/tmp/sidebar-test` (plus `SIDEBAR_HUB` for a test hub) in photon's `~/.note-sidebar.env`, then restore real data afterwards.
+- **Sidebar-specific verification:** `pnpm test:behavior` (~600 steps in headless Chrome vs `tests/behavior/golden.json`; `--update` / `--against <ref>`) and `src/shared/properties.test.ts` (fast-check convergence & undo invariants; `FC_RUNS=20000`). Active status & open issues live in `packages/issues` (`pnpm issue ready --app sidebar`).

@@ -140,7 +140,7 @@ Because Rust owns the scene graph, exact screen-space bounding boxes, Markdown/L
 
 ## 7. Operational Meta-Principles & Panic-Free Rust
 
-1. **Build with the grain:** See [CLAUDE.md](../CLAUDE.md) for the repo-wide principles (general capabilities over special cases, exercised internal abstractions, surfacing grain conflicts early).
+1. **Build with the grain:** See [AGENTS.md](../AGENTS.md) for the repo-wide principles (general capabilities over special cases, exercised internal abstractions, surfacing grain conflicts early).
 2. **Dev/Prod Data Isolation + Greenfield Purity:** Automate prod SQLite backups (`Litestream`), keep dev/prod strictly separated, and never pollute the active engine with legacy fallbacks.
 3. **Isolate Blast Radius Per Node:** One bad LaTeX formula, crashed AI widget, or missing blob renders a selectable/deletable fallback card — never crashes the board.
 4. **5-Question Mini-Spec for Hub-Touching Features:** Before coding features touching transforms, bindings, sync, undo, Focus-Swap, or layout: _(1) schema keys, (2) concurrent sync + undo, (3) Semantic A11y/AI projection, (4) `check_invariants()` + DST coverage, (5) error fallback._
