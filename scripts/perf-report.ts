@@ -30,6 +30,9 @@ interface GroupSummary {
   p95_input_ms: number;
   p95_cpu_ms: number;
   p95_gpu_ms: number;
+  gpu_errors?: number;
+  failed_live_uploads?: number;
+  last_gpu_error?: string;
   worst_hitches: HitchSample[];
 }
 
@@ -61,11 +64,16 @@ if (data.groups.length === 0) {
 
 console.log(`Perf telemetry (${data.total_beacons} beacons from ${baseUrl}):\n`);
 for (const g of data.groups) {
+  const errTag =
+    (g.gpu_errors ?? 0) > 0 || (g.failed_live_uploads ?? 0) > 0
+      ? `  gpuErr=${g.gpu_errors ?? 0} uploadFail=${g.failed_live_uploads ?? 0}`
+      : "";
   console.log(
     `${g.commit.slice(0, 8)}  ${g.platform.padEnd(8)}  n=${String(g.beacons).padEnd(3)}  active=${g.total_active_sec}s  ` +
       `hitch=${g.p50_hitch_ms_per_sec}/${g.p95_hitch_ms_per_sec} ms/s (worst1s ${g.max_worst_1s_hitch_ms_per_sec})  ` +
-      `p95=${g.p95_frame_ms}ms  in=${g.p95_input_ms}ms  cpu=${g.p95_cpu_ms}ms  gpu=${g.p95_gpu_ms}ms`,
+      `p95=${g.p95_frame_ms}ms  in=${g.p95_input_ms}ms  cpu=${g.p95_cpu_ms}ms  gpu=${g.p95_gpu_ms}ms${errTag}`,
   );
+  if (g.last_gpu_error) console.log(`   ! lastGpuError: ${g.last_gpu_error}`);
   for (const h of g.worst_hitches.slice(0, 3)) {
     const loaf = h.loaf_script ? ` loaf=${h.loaf_script}` : "";
     console.log(

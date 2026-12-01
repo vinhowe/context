@@ -1,11 +1,13 @@
+import { formatPerfIssueContext } from "./perf-hud.ts";
 import {
   computeHitchMetrics,
-  formatPerfIssueContext,
   inferDisplayRefresh,
   type PerfBeaconPayload,
   type PerfGesture,
+  type PerfGpuSummaryInput,
   type PerfHitchRecord,
   percentile,
+  pickBeaconGpuFields,
   recentFpsFromSamples,
   serializeTopHitches,
   statsOf,
@@ -76,6 +78,7 @@ export interface BeaconMetaInput {
   device?: string | undefined;
   commit?: string | undefined;
   boardId?: string | undefined;
+  gpu?: PerfGpuSummaryInput | null | undefined;
 }
 
 const RING_CAPACITY = 120;
@@ -270,7 +273,7 @@ export class CanvasFrameProfiler {
     };
   }
 
-  formatIssueContext(): string | null {
+  formatIssueContext(gpu?: PerfGpuSummaryInput | null): string | null {
     const s = this.summary();
     return formatPerfIssueContext({
       refreshHz: s.refreshHz,
@@ -280,6 +283,7 @@ export class CanvasFrameProfiler {
       p95InputMs: s.p95InputMs,
       frames: s.frames,
       hitches: this.hitchLog,
+      gpu,
     });
   }
 
@@ -308,6 +312,7 @@ export class CanvasFrameProfiler {
       p95_cpu_ms: percentile(sortedSlice(this.cpuTotals, this.count), 0.95),
       p95_gpu_ms: percentile(sortedSlice(this.gpuRenders, this.count), 0.95),
       hitch_frames: hitch.hitchFrames,
+      ...pickBeaconGpuFields(meta.gpu),
       top_hitches: serializeTopHitches(this.hitchLog),
     };
   }

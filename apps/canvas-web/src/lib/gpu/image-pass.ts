@@ -100,7 +100,7 @@ export class ImagePass {
   retainLiveFrames(activeIds: ReadonlySet<string>): void {
     this.gpu.liveFrames.retainOnly(activeIds);
   }
-  liveFrameStats(): { activeCount: number; videoUploads: number; bitmapUploads: number; failedUploads: number } {
+  liveFrameStats() {
     return this.gpu.liveFrames.stats();
   }
 

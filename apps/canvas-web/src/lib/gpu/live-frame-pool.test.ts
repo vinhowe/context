@@ -16,6 +16,7 @@ import type { VisibleWidget, WidgetRuntimeCommit } from "../wasm/widget-types.ts
 import { IMAGE_STATE_TEXTURE } from "./image-shader.ts";
 import { LiveFrameTexturePool } from "./live-frame-pool.ts";
 import { beginColorPass } from "./webgpu-helpers.ts";
+import { attachGpuErrorTelemetry } from "./webgpu-surface.ts";
 import type { GpuCommandEncoderLike, GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
 function makeFakeDevice() {
@@ -244,13 +245,39 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
     assert.equal(closed, 1);
     assert.equal(copies.length, 1);
     assert.equal(textures[0]?.format, "rgba8unorm");
-    assert.deepEqual(pool.stats(), { activeCount: 1, videoUploads: 1, bitmapUploads: 0, failedUploads: 0 });
+    assert.deepEqual(pool.stats(), {
+      activeCount: 1,
+      videoUploads: 1,
+      bitmapUploads: 0,
+      failedUploads: 0,
+      lastUploadError: null,
+    });
 
     // Stale VideoFrame is closed and dropped without copying.
     assert.equal(pool.uploadVideoFrame("vf1", fakeFrame, 1), false);
     assert.equal(closed, 2);
     assert.equal(copies.length, 1);
+
+    // Failed copy records both failedUploads count and lastUploadError reason.
+    device.queue.copyExternalImageToTexture = () => {
+      throw new Error("detached VideoFrame");
+    };
+    assert.equal(pool.uploadVideoFrame("vf1", fakeFrame, 3), false);
+    assert.equal(pool.stats().failedUploads, 1);
+    assert.equal(pool.stats().lastUploadError, "detached VideoFrame");
     pool.dispose();
+  });
+
+  void it("attachGpuErrorTelemetry ignores intentional device.destroy() while recording genuine loss", async () => {
+    const destroyed = attachGpuErrorTelemetry({
+      lost: Promise.resolve({ reason: "destroyed", message: "Device was destroyed" }),
+    } as unknown as GpuDeviceLike);
+    const crashed = attachGpuErrorTelemetry({
+      lost: Promise.resolve({ reason: "unknown", message: "GPU reset" }),
+    } as unknown as GpuDeviceLike);
+    await Promise.resolve();
+    assert.equal(destroyed.deviceLostReason, null);
+    assert.equal(crashed.deviceLostReason, "GPU reset");
   });
 
   void it("beginColorPass clears transparent overlay passes with alpha=0 and main passes with alpha=1", () => {

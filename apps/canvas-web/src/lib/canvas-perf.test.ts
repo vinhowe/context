@@ -259,15 +259,30 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     assert.ok(first.inputMs > 5);
     assert.equal(first.loafScript, "wheel:input.ts (48ms)");
 
-    const issueLine = prof.formatIssueContext() ?? "";
+    const issueLine =
+      prof.formatIssueContext({
+        surfaceFormat: "rgba16float",
+        toneMappingMode: "extended",
+        gpuErrorCount: 1,
+        lastGpuError: "validation boom",
+      }) ?? "";
     assert.ok(issueLine.includes("120Hz"));
     assert.ok(issueLine.includes("pan_zoom"));
     assert.ok(issueLine.includes("wheel:input.ts"));
+    assert.ok(issueLine.includes("rgba16float/hdr"));
+    assert.ok(issueLine.includes("err=1"));
 
-    const beacon = prof.buildBeacon({ platform: "sidebar", commit: "deadbeef", boardId: "home" });
+    const beacon = prof.buildBeacon({
+      platform: "sidebar",
+      commit: "deadbeef",
+      boardId: "home",
+      gpu: { gpuErrorCount: 1, lastGpuError: "validation boom", failedLiveUploads: 2 },
+    });
     assert.ok(beacon);
     assert.equal(beacon.refresh_hz, 120);
     assert.equal(beacon.top_hitches.length, 1);
+    assert.equal(beacon.gpu_error_count, 1);
+    assert.equal(beacon.failed_live_uploads, 2);
 
     const sent: string[] = [];
     const flusher = createPerfBeaconFlusher({

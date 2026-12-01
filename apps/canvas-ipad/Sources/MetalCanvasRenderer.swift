@@ -222,6 +222,9 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     let sem = frameSemaphore
     let gpuBox = perfTracker.gpuDurationBox
     cmdBuf.addCompletedHandler { buf in
+      if buf.status == .error {
+        gpuBox.recordError(buf.error?.localizedDescription ?? "Metal command buffer error")
+      }
       let gpuSec = buf.gpuEndTime - buf.gpuStartTime
       if gpuSec > 0 && gpuSec < 1.0 {
         gpuBox.store(gpuSec * 1000.0)

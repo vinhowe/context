@@ -59,6 +59,7 @@ export interface RendererDiagnostics {
     readonly videoUploads: number;
     readonly bitmapUploads: number;
     readonly failedUploads: number;
+    readonly lastUploadError: string | null;
   };
   readonly gpuErrorCount: number;
   readonly lastGpuError: string | null;

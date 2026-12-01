@@ -1,3 +1,5 @@
+import type { PerfGpuSummaryInput, PerfHitchRecord } from "./perf-telemetry.ts";
+
 export const PERF_HUD_STORAGE_KEY = "canvas.showPerfHud";
 export const PERF_GRAPH_BARS = 64;
 export const PERF_WARN_MS = 10.0;
@@ -137,4 +139,49 @@ export function drawPerfSparkline(ctx: CanvasRenderingContext2D, opts: PerfSpark
     ctx.fillRect((startSlot + i) * step, cssH - h, barW, h);
   }
   ctx.restore();
+}
+
+export interface PerfTelemetryIssueInput {
+  refreshHz: number;
+  hitchMsPerSec: number;
+  worst1sHitchMsPerSec: number;
+  p95FrameMs: number;
+  p95InputMs: number;
+  frames: number;
+  hitches: readonly PerfHitchRecord[];
+  gpu?: PerfGpuSummaryInput | null | undefined;
+}
+
+function taggedCount(label: string, count: number | undefined, detail: string | null | undefined): string {
+  if (!count) return "";
+  return `${label}=${count}${detail ? `(${detail.slice(0, 50)})` : ""}`;
+}
+
+function formatGpuSummarySuffix(gpu: PerfGpuSummaryInput | null | undefined): string {
+  if (!gpu) return "";
+  const parts = [
+    gpu.surfaceFormat ? `${gpu.surfaceFormat}/${gpu.toneMappingMode === "extended" ? "hdr" : "sdr"}` : "",
+    taggedCount("err", gpu.gpuErrorCount, gpu.lastGpuError),
+    gpu.deviceLostReason ? `lost=${gpu.deviceLostReason.slice(0, 40)}` : "",
+    taggedCount("uploadFail", gpu.failedLiveUploads, gpu.lastUploadError),
+  ].filter(Boolean);
+  return parts.length > 0 ? ` | gpu: ${parts.join(" ")}` : "";
+}
+
+/** Format a compact single-line telemetry summary for `dev-review` issue auto-attachment. */
+export function formatPerfIssueContext(input: PerfTelemetryIssueInput): string | null {
+  const gpuSuffix = formatGpuSummarySuffix(input.gpu);
+  if (input.frames < 4) return gpuSuffix ? `[perf]${gpuSuffix}` : null;
+  const r1 = (n: number): number => Number(n.toFixed(1));
+  const base =
+    `[perf] ${input.refreshHz}Hz | hitch ${r1(input.hitchMsPerSec)}ms/s ` +
+    `(worst1s ${r1(input.worst1sHitchMsPerSec)}ms/s) | p95 ${r1(input.p95FrameMs)}ms | ` +
+    `inP95 ${r1(input.p95InputMs)}ms`;
+  const top = [...input.hitches].sort((a, b) => b.gapMs - a.gapMs)[0];
+  if (!top) return `${base}${gpuSuffix}`;
+  const loaf = top.loafScript ? `, loaf ${top.loafScript}` : "";
+  return (
+    `${base} | top: ${top.gesture} ${r1(top.gapMs)}ms ` +
+    `(in ${r1(top.inputMs)}, wasm ${r1(top.wasmMs)}, gpu ${r1(top.gpuMs)}${loaf})${gpuSuffix}`
+  );
 }

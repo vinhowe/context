@@ -159,13 +159,14 @@ export function buildRendererDiagnostics(
 export function attachGpuErrorTelemetry(device: GpuDeviceLike): GpuErrorTracker {
   const tracker: GpuErrorTracker = { gpuErrorCount: 0, lastGpuError: null, deviceLostReason: null };
   device.addEventListener?.("uncapturederror", (ev) => {
-    const msg = ev?.error?.message ?? "Unknown WebGPU error";
+    const msg = ev.error?.message ?? "Unknown WebGPU error";
     tracker.gpuErrorCount += 1;
     tracker.lastGpuError = msg;
     if (tracker.gpuErrorCount <= 10) console.error("[canvas-web] WebGPU uncapturederror:", msg);
   });
   void device.lost?.then((info) => {
-    const reason = info?.message || info?.reason || "lost";
+    if (info.reason === "destroyed") return;
+    const reason = (info.message?.length ? info.message : info.reason) ?? "lost";
     tracker.deviceLostReason = reason;
     console.error("[canvas-web] WebGPU device lost:", reason);
   });

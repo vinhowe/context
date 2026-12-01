@@ -69,19 +69,38 @@ struct PerfBeaconPayload: Encodable, Sendable {
   let p95_cpu_ms: Double
   let p95_gpu_ms: Double
   let hitch_frames: Int
+  let gpu_error_count: Int
+  let last_gpu_error: String?
   let top_hitches: [PerfHitchSample]
 }
 
-/// Lock-protected latest GPU execution duration written from Metal's completion thread with zero MainActor hops.
+struct GpuCompletionTelemetry: Sendable {
+  var lastGpuMs: Double = 0.0
+  var errorCount: Int = 0
+  var lastError: String? = nil
+}
+
+/// Lock-protected latest GPU execution duration & error state written from Metal's completion thread.
 final class AtomicGpuDurationBox: Sendable {
-  private let lock = OSAllocatedUnfairLock(initialState: 0.0)
+  private let lock = OSAllocatedUnfairLock(initialState: GpuCompletionTelemetry())
 
   func store(_ ms: Double) {
-    lock.withLock { $0 = ms }
+    lock.withLock { $0.lastGpuMs = ms }
+  }
+
+  func recordError(_ message: String) {
+    lock.withLock { state in
+      state.errorCount += 1
+      state.lastError = String(message.prefix(160))
+    }
   }
 
   func load() -> Double {
-    lock.withLock { $0 }
+    lock.withLock { $0.lastGpuMs }
+  }
+
+  func loadErrors() -> (count: Int, lastError: String?) {
+    lock.withLock { ($0.errorCount, $0.lastError) }
   }
 }
 
@@ -237,11 +256,17 @@ final class MetalPerfTracker {
       format: "[perf] %dHz | hitch %.1fms/s (worst1s %.1fms/s) | p95 %.1fms | inP95 %.1fms | gpuP95 %.1fms",
       refreshHz, hitch.hitchMsPerSec, hitch.worst1sMsPerSec, p95Frame, p95Input, p95Gpu
     )
-    guard let top = hitchLog.max(by: { $0.gap_ms < $1.gap_ms }) else { return base }
-    return base + String(
-      format: " | top: %@ %.1fms (in %.1f, cpu %.1f, gpu %.1f)",
-      top.gesture, top.gap_ms, top.input_ms, top.cpu_ms, top.gpu_ms
-    )
+    let gpuErr = gpuDurationBox.loadErrors()
+    let errSuffix =
+      gpuErr.count > 0
+      ? " | gpuErr=\(gpuErr.count)" + (gpuErr.lastError.map { "(\($0.prefix(60)))" } ?? "")
+      : ""
+    guard let top = hitchLog.max(by: { $0.gap_ms < $1.gap_ms }) else { return base + errSuffix }
+    return base
+      + String(
+        format: " | top: %@ %.1fms (in %.1f, cpu %.1f, gpu %.1f)",
+        top.gesture, top.gap_ms, top.input_ms, top.cpu_ms, top.gpu_ms
+      ) + errSuffix
   }
 
   func flushBeaconIfReady(boardId: String, now: CFTimeInterval, force: Bool = false) {
@@ -257,6 +282,7 @@ final class MetalPerfTracker {
     framesSinceLastBeacon = 0
 
     let top = Array(hitchLog.sorted { $0.gap_ms > $1.gap_ms }.prefix(5))
+    let gpuErr = gpuDurationBox.loadErrors()
     let payload = PerfBeaconPayload(
       platform: "ipad",
       device: deviceName,
@@ -276,6 +302,8 @@ final class MetalPerfTracker {
       p95_cpu_ms: percentile(cpuTimes, count: count, p: 0.95),
       p95_gpu_ms: percentile(gpuTimes, count: count, p: 0.95),
       hitch_frames: hitch.hitchFrames,
+      gpu_error_count: gpuErr.count,
+      last_gpu_error: gpuErr.lastError,
       top_hitches: top
     )
     guard

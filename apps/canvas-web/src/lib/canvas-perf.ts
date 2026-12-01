@@ -15,6 +15,7 @@ import {
   observeLongAnimationFrames,
   perfBuildCommit,
   type PerfGesture,
+  type PerfGpuSummaryInput,
 } from "./perf-telemetry.ts";
 
 export { CanvasFrameProfiler, type CanvasPerfHandle, type CanvasPerfSnapshot, type CanvasPerfSummary };
@@ -207,6 +208,19 @@ function attachInputLatencyListeners(
   );
 }
 
+function toGpuSummary(diag: RendererDiagnostics | null): PerfGpuSummaryInput | null {
+  if (!diag) return null;
+  return {
+    surfaceFormat: diag.surfaceFormat,
+    toneMappingMode: diag.toneMappingMode,
+    gpuErrorCount: diag.gpuErrorCount,
+    lastGpuError: diag.lastGpuError,
+    deviceLostReason: diag.deviceLostReason,
+    failedLiveUploads: diag.liveFrames.failedUploads,
+    lastUploadError: diag.liveFrames.lastUploadError,
+  };
+}
+
 /** Mount `window.__canvasInspect`, `window.__canvasPerf`, LoAF/input attribution, and idle `/api/perf` beacons. */
 export function mountCanvasDiagnostics(
   getBridge: () => CanvasBridge | null,
@@ -220,14 +234,14 @@ export function mountCanvasDiagnostics(
     if (!bridge) throw new Error("Canvas bridge not ready");
     return bridge.inspectViewport(window.devicePixelRatio || 1);
   };
+  const gpuDiag = (): RendererDiagnostics | null => opts?.getRenderer?.()?.diagnostics?.() ?? null;
   const perfHandle: CanvasPerfHandle = {
     summary: () => profiler.summary(),
     snapshot: (nowMs) => profiler.snapshot(nowMs),
     hitches: () => profiler.hitches(),
-    formatIssueContext: () => profiler.formatIssueContext(),
+    formatIssueContext: () => profiler.formatIssueContext(toGpuSummary(gpuDiag())),
     reset: () => profiler.reset(),
   };
-  const gpuDiag = (): RendererDiagnostics | null => opts?.getRenderer?.()?.diagnostics?.() ?? null;
   window.__canvasInspect = inspect;
   window.__canvasPerf = perfHandle;
   window.__canvasGpu = gpuDiag;
@@ -241,6 +255,7 @@ export function mountCanvasDiagnostics(
         platform: detectWebPlatform(),
         commit: perfBuildCommit(),
         boardId: opts?.getBoot?.().boardId,
+        gpu: toGpuSummary(gpuDiag()),
       }),
   });
   profiler.setOnFrame(() => flusher.noteActivity());

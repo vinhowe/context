@@ -30,6 +30,7 @@ export class LiveFrameTexturePool {
   private videoUploads = 0;
   private bitmapUploads = 0;
   private failedUploads = 0;
+  private lastUploadError: string | null = null;
 
   constructor(opts: { device: GpuDeviceLike; pipeline: GpuPipelineLike; sampler: unknown; maxDim: number }) {
     this.device = opts.device;
@@ -72,20 +73,28 @@ export class LiveFrameTexturePool {
       this.videoUploads += 1;
       this.onDirty?.();
       return true;
-    } catch {
+    } catch (err: unknown) {
       this.failedUploads += 1;
+      this.lastUploadError = err instanceof Error ? err.message : String(err);
       return false;
     } finally {
       videoFrame.close();
     }
   }
 
-  stats(): { activeCount: number; videoUploads: number; bitmapUploads: number; failedUploads: number } {
+  stats(): {
+    activeCount: number;
+    videoUploads: number;
+    bitmapUploads: number;
+    failedUploads: number;
+    lastUploadError: string | null;
+  } {
     return {
       activeCount: this.entries.size,
       videoUploads: this.videoUploads,
       bitmapUploads: this.bitmapUploads,
       failedUploads: this.failedUploads,
+      lastUploadError: this.lastUploadError,
     };
   }
 

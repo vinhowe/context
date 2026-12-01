@@ -77,6 +77,14 @@ pub struct PerfBeaconInput {
     #[serde(default)]
     pub hitch_frames: u32,
     #[serde(default)]
+    pub gpu_error_count: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_gpu_error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device_lost_reason: Option<String>,
+    #[serde(default)]
+    pub failed_live_uploads: u32,
+    #[serde(default)]
     pub top_hitches: Vec<PerfHitchSample>,
 }
 
@@ -115,6 +123,10 @@ pub struct PerfGroupSummary {
     pub p95_input_ms: f64,
     pub p95_cpu_ms: f64,
     pub p95_gpu_ms: f64,
+    pub gpu_errors: u32,
+    pub failed_live_uploads: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_gpu_error: Option<String>,
     pub worst_hitches: Vec<PerfHitchSample>,
 }
 
@@ -136,6 +148,14 @@ fn sanitize_beacon(mut input: PerfBeaconInput) -> Result<PerfBeaconInput, &'stat
     input.device = input.device.map(|s| clamp_str(s, 64)).filter(|s| !s.is_empty());
     input.commit = input.commit.map(|s| clamp_str(s, 40)).filter(|s| !s.is_empty());
     input.board_id = input.board_id.map(|s| clamp_str(s, 64)).filter(|s| !s.is_empty());
+    input.last_gpu_error = input
+        .last_gpu_error
+        .map(|s| clamp_str(s, 160))
+        .filter(|s| !s.is_empty());
+    input.device_lost_reason = input
+        .device_lost_reason
+        .map(|s| clamp_str(s, 80))
+        .filter(|s| !s.is_empty());
     input.top_hitches.truncate(MAX_TOP_HITCHES);
     for h in &mut input.top_hitches {
         h.gesture = clamp_str(std::mem::take(&mut h.gesture), 32);
@@ -254,6 +274,13 @@ pub fn summarize_beacons(
             worst_hitches.sort_by(|a, b| b.gap_ms.total_cmp(&a.gap_ms));
             worst_hitches.truncate(MAX_TOP_HITCHES);
 
+            let gpu_errors = items.iter().map(|b| b.gpu_error_count).max().unwrap_or(0);
+            let failed_live_uploads = items.iter().map(|b| b.failed_live_uploads).max().unwrap_or(0);
+            let last_gpu_error = items
+                .iter()
+                .rev()
+                .find_map(|b| b.last_gpu_error.clone().or_else(|| b.device_lost_reason.clone()));
+
             PerfGroupSummary {
                 commit,
                 platform,
@@ -266,6 +293,9 @@ pub fn summarize_beacons(
                 p95_input_ms: percentile_f64(&p95_inputs, 0.95),
                 p95_cpu_ms: percentile_f64(&p95_cpus, 0.95),
                 p95_gpu_ms: percentile_f64(&p95_gpus, 0.95),
+                gpu_errors,
+                failed_live_uploads,
+                last_gpu_error,
                 worst_hitches,
             }
         })
@@ -365,6 +395,10 @@ mod tests {
                 p95_cpu_ms: 1.8,
                 p95_gpu_ms: 2.4,
                 hitch_frames: 2,
+                gpu_error_count: 1,
+                last_gpu_error: Some("validation error".into()),
+                device_lost_reason: None,
+                failed_live_uploads: 0,
                 top_hitches: vec![PerfHitchSample {
                     gap_ms: 21.0,
                     input_ms: 3.5,

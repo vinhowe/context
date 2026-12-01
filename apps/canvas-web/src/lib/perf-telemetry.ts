@@ -45,6 +45,10 @@ export interface PerfBeaconPayload {
   p95_cpu_ms: number;
   p95_gpu_ms: number;
   hitch_frames: number;
+  gpu_error_count?: number | undefined;
+  last_gpu_error?: string | undefined;
+  device_lost_reason?: string | undefined;
+  failed_live_uploads?: number | undefined;
   top_hitches: {
     gap_ms: number;
     input_ms: number;
@@ -57,14 +61,14 @@ export interface PerfBeaconPayload {
   }[];
 }
 
-export interface PerfTelemetryIssueInput {
-  refreshHz: number;
-  hitchMsPerSec: number;
-  worst1sHitchMsPerSec: number;
-  p95FrameMs: number;
-  p95InputMs: number;
-  frames: number;
-  hitches: readonly PerfHitchRecord[];
+export interface PerfGpuSummaryInput {
+  surfaceFormat?: string | undefined;
+  toneMappingMode?: "extended" | "standard" | undefined;
+  gpuErrorCount?: number | undefined;
+  lastGpuError?: string | null | undefined;
+  deviceLostReason?: string | null | undefined;
+  failedLiveUploads?: number | undefined;
+  lastUploadError?: string | null | undefined;
 }
 
 const HITCH_TOLERANCE_MS = 1.5;
@@ -94,7 +98,7 @@ export function statsOf(values: readonly number[]): { avg: number; max: number }
     sum += v;
     if (v > max) max = v;
   }
-  return { avg: Number((sum / values.length).toFixed(2)), max: Number(max.toFixed(2)) };
+  return { avg: round2(sum / values.length), max: round2(max) };
 }
 
 export function recentFpsFromSamples(samples: readonly number[]): number {
@@ -174,20 +178,15 @@ export function serializeTopHitches(hitches: readonly PerfHitchRecord[]): PerfBe
     }));
 }
 
-/** Format a compact single-line telemetry summary for `dev-review` issue auto-attachment. */
-export function formatPerfIssueContext(input: PerfTelemetryIssueInput): string | null {
-  if (input.frames < 4) return null;
-  const base =
-    `[perf] ${input.refreshHz}Hz | hitch ${round1(input.hitchMsPerSec)}ms/s ` +
-    `(worst1s ${round1(input.worst1sHitchMsPerSec)}ms/s) | p95 ${round1(input.p95FrameMs)}ms | ` +
-    `inP95 ${round1(input.p95InputMs)}ms`;
-  const top = [...input.hitches].sort((a, b) => b.gapMs - a.gapMs)[0];
-  if (!top) return base;
-  const loaf = top.loafScript ? `, loaf ${top.loafScript}` : "";
-  return (
-    `${base} | top: ${top.gesture} ${round1(top.gapMs)}ms ` +
-    `(in ${round1(top.inputMs)}, wasm ${round1(top.wasmMs)}, gpu ${round1(top.gpuMs)}${loaf})`
-  );
+/** Extract optional GPU error fields for `POST /api/perf` beacons. */
+export function pickBeaconGpuFields(gpu: PerfGpuSummaryInput | null | undefined): Partial<PerfBeaconPayload> {
+  if (!gpu) return {};
+  const out: Partial<PerfBeaconPayload> = {};
+  if (gpu.gpuErrorCount) out.gpu_error_count = gpu.gpuErrorCount;
+  if (gpu.lastGpuError) out.last_gpu_error = gpu.lastGpuError;
+  if (gpu.deviceLostReason) out.device_lost_reason = gpu.deviceLostReason;
+  if (gpu.failedLiveUploads) out.failed_live_uploads = gpu.failedLiveUploads;
+  return out;
 }
 
 interface LoafScriptLike {
