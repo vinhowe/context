@@ -148,14 +148,12 @@ describe("AgentsWindow pre-warm and readiness lifecycle", () => {
   });
 
   function makeAgents() {
-    const onVisibilityChange = vi.fn();
     const agents = new AgentsWindow({
       preload: "/preload.mjs",
       page: "app://sidebar/index.html",
       dir,
-      onVisibilityChange,
     });
-    return { agents, onVisibilityChange };
+    return { agents };
   }
 
   it("pre-warms hidden unthrottled, throttles once idle, and opens immediately on gi", () => {

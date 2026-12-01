@@ -1,6 +1,5 @@
 // The writing window: entries to write at length, each in a tab down its side, as Obsidian's
-// tabs are (the renderer's writing page, lib/writing/). One window, our own frame, in the Dock
-// while it's up (the app is otherwise an accessory, with no Dock icon). `gw` (or :notes) opens an
+// tabs are (the renderer's writing page, lib/writing/). One window, our own frame. `gw` (or :notes) opens an
 // entry in a tab of it, or brings that tab up. ⌃⇥ and ⌃⇧⇥ step through the tabs, ⌘1–⌘8 go to one
 // (⌘9 the last), ⌘W closes one (the page saves it first, and an entry it was opened empty for,
 // still empty, goes), ⌘⇧T opens the last closed again. Closing the window puts it away with its
@@ -74,7 +73,6 @@ export class WritingWindows {
       dir: string;
       /** Which entries are open in a tab now (for the sidebar). */
       changed: (entries: string[]) => void;
-      onVisibilityChange?: () => void;
     },
   ) {
     this.session = new SessionStore(join(o.dir, "writing.json"), "writing", () => this.snapshot());
@@ -196,8 +194,6 @@ export class WritingWindows {
       e.preventDefault();
       win.hide();
     });
-    win.on("show", () => this.dock());
-    win.on("hide", () => this.dock());
     this.session.watchWindow(win);
   }
 
@@ -224,12 +220,6 @@ export class WritingWindows {
     if (!this.win || this.win.isDestroyed()) return;
     if (this.win.isMinimized()) this.win.restore();
     this.raise(this.win);
-  }
-
-  /** In the Dock while the window's up (its icon is context.app's own: context-app.sh). */
-  private dock(): void {
-    if (this.o.onVisibilityChange) this.o.onVisibilityChange();
-    else if (process.platform === "darwin") app.setActivationPolicy(this.isVisible() ? "regular" : "accessory");
   }
 
   private snapshot(): Kept {

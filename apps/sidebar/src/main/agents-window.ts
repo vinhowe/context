@@ -51,7 +51,6 @@ export class AgentsWindow {
       preload: string;
       page: string;
       dir: string;
-      onVisibilityChange: () => void;
     },
   ) {
     this.session = new SessionStore(join(o.dir, "agents-window.json"), "agents", () => this.snapshot());
@@ -217,10 +216,8 @@ export class AgentsWindow {
     win.on("closed", () => {
       if (this.win === win) this.resetWindow();
     });
-    win.on("show", () => this.o.onVisibilityChange());
     win.on("hide", () => {
       if (!win.isDestroyed()) win.webContents.setBackgroundThrottling(true);
-      this.o.onVisibilityChange();
     });
     this.session.watchWindow(win);
   }

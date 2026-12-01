@@ -156,24 +156,15 @@ function startCompanionWindows(
   sidebar: SidebarWindow,
   test: boolean,
 ): { writing: WritingWindows; agents: AgentsWindow } {
-  let writing: WritingWindows | null = null;
-  let agentsWin: AgentsWindow | null = null;
-  const syncDock = () => {
-    if (process.platform !== "darwin") return;
-    const anyVisible = (writing?.isVisible() ?? false) || (agentsWin?.isVisible() ?? false);
-    app.setActivationPolicy(anyVisible ? "regular" : "accessory");
-  };
   const preload = join(here, "../preload/index.mjs");
   const dir = app.getPath("userData");
-  writing = new WritingWindows({
+  const writing = new WritingWindows({
     preload,
     page: pageUrl(),
     dir,
     changed: (entries) => sidebar.push("write:open", entries),
-    onVisibilityChange: syncDock,
   });
-  const agents = new AgentsWindow({ preload, page: pageUrl(), dir, onVisibilityChange: syncDock });
-  agentsWin = agents;
+  const agents = new AgentsWindow({ preload, page: pageUrl(), dir });
   agentsBackend = new AgentsBackend({
     userData: dir,
     enabled: !test,
@@ -195,9 +186,8 @@ function watchActivate(targets: ActivateTargets): void {
 function start(): void {
   startReached("ready");
   watchMainStalls();
-  if (process.platform === "darwin") app.setActivationPolicy("accessory");
-  // Never App Napped: it's never the active app, so macOS would slow it down between uses, and
-  // the first key after a while would wait on it (a frame held back for seconds).
+  // Never App Napped: the sidebar strip can be used without activating the app, so macOS would
+  // slow it down between uses, and the first key after a while would wait on it.
   native?.noNap();
   const place = placeOf({ userData: app.getPath("userData"), logs: app.getPath("logs") });
   const device = deviceName();
