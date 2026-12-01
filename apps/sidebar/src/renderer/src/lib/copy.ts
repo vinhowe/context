@@ -1,6 +1,6 @@
 // UI copy from the repo's catalog (`copy/catalog.toml`, ids under `sidebar.`).
 // Data (thread titles, entry prose, dates, counts) is plain text; interface copy resolves here so
-// draft entries render in metric-matched Comic Relief and approved entries render in DM Sans.
+// draft entries carry a dotted amber underline (`--color-draft`) and approved entries render plain in DM Sans.
 import { copyText, createCopyStore } from "@context/dev-review";
 import { initialCatalog } from "virtual:copy-catalog";
 

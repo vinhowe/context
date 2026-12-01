@@ -527,14 +527,14 @@ The user's principle, applied repeatedly:
   week's or month's), is in Inter wherever it's shown: its row (the name, then its notes in
   serif), the header, chips, `[[` references, the finder and the pickers (`namefont.ts`). An entry
   with no name is labelled by its first line, which is prose, so serif even in a picker: named
-  and unnamed tell apart at a glance. For now, the interface's own copy, which the user didn't write and may change, placeholders
-  included, is in Comic Relief (back to Inter once the copy is the user's: `--font-sans`). Key
-  chips, and what's typed into a finder, a search, `:` or `/`, are Inter (`--font-plain`). So is what's
+  and unnamed tell apart at a glance. The interface's own unreviewed copy, which the user didn't write and may change, placeholders
+  included, stays in DM Sans (`--font-sans`) with a dotted amber underline (`--color-draft`, plain once approved). Key
+  chips, and what's typed into a finder, a search, `:` or `/`, are DM Sans (`--font-plain`). So is what's
   generated whole, with no wording to choose: dates, times, counts. It isn't copy, so copy review
   doesn't offer it.
 - **Copy review** (`copy/catalog.toml` + `@context/dev-review`): UI copy lives under `sidebar.*` in
-  the shared `copy/catalog.toml` and renders via `src/renderer/src/lib/copy.ts`. Draft entries draw
-  in Comic Relief and approved entries in sans; `⌃⇧I` (or the DevPill) toggles `@context/dev-review`
+  the shared `copy/catalog.toml` and renders via `src/renderer/src/lib/copy.ts`. Draft entries carry
+  a dotted amber underline (`--color-draft`) and approved entries render plain; `⌃⇧I` (or the DevPill) toggles `@context/dev-review`
   inspect mode to approve or reword entries and record decisions through `@context/issues`.
 - **Times** appear only where a sitting starts: a new day (in the day heading), or 30+ minutes
   after the last entry or visit. Within a sitting, order says enough. No time on a row, not even

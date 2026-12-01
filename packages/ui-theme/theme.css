@@ -13,15 +13,6 @@
 @import "@fontsource/source-serif-pro/700-italic.css";
 @import "allo-font/friendly";
 
-/* Metric-matched Comic Relief alias for AI-authored draft UI copy */
-@font-face {
-  font-family: "Comic Relief Matched";
-  src: local("Comic Relief");
-  size-adjust: 94%;
-  ascent-override: 96%;
-  descent-override: 24%;
-}
-
 :root {
   color-scheme: light dark;
 
@@ -36,7 +27,6 @@
   --font-rounded: "Allo", "DM Sans Variable", ui-sans-serif, sans-serif;
   --font-sketch: "Comic Relief", "DM Sans Variable", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-draft: "Comic Relief Matched", "Comic Relief", "DM Sans Variable", sans-serif;
 
   /* Pure achromatic OKLCH grayscale ladder (C = 0) */
   --color-background: light-dark(oklch(0.985 0 0), oklch(0.165 0 0));
@@ -147,10 +137,13 @@
 }
 
 .copy-draft {
-  font-family: var(--font-draft);
+  text-decoration: underline dotted var(--color-draft);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
 }
 
 .copy-review-target {
   text-decoration: underline wavy var(--color-draft);
+  text-decoration-thickness: 1.5px;
   text-underline-offset: 3px;
 }

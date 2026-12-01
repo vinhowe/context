@@ -296,7 +296,9 @@
     color: var(--color-muted-foreground);
   }
   .editor.draft-placeholder :global(.cm-placeholder) {
-    font-family: var(--font-draft);
+    text-decoration: underline dotted var(--color-draft);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 3px;
   }
   .editor :global(.cm-cursor),
   .editor :global(.cm-dropCursor) {

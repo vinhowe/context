@@ -1,5 +1,5 @@
 # Canonical UI Copy Provenance Catalog
-# - status = "draft"    -> rendered in metric-matched Comic Relief (AI-authored, awaiting review)
+# - status = "draft"    -> marked with a dotted amber underline in DM Sans (AI-authored, awaiting review)
 # - status = "approved" -> rendered in DM Sans (explicitly approved by the user)
 #
 # Guardrail: AI agents must never self-approve UI copy; only set status = "approved" when explicitly approved by the user (confirmed via scripts/guard-copy-catalog.sh).

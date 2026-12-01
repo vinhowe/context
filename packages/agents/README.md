@@ -41,7 +41,7 @@ Agents keeps to components that never take focus (button, badge, kbd). Ones that
 
 ## Copy
 
-Every word Agents says is an entry in `copy/catalog.toml` under `agents.*`: draft entries render in Comic Relief, approved ones in DM Sans, and data (titles, paths, model names, the agent's words) is never copy. New entries start as draft, wording taken from T3 included; approving is the user's, in `@context/dev-review`'s copy review (Inspect, bottom right), which also files pinned feedback into `@context/issues` (`.git/issues/ops.jsonl`).
+Every word Agents says is an entry in `copy/catalog.toml` under `agents.*`: draft entries carry a dotted amber underline (`--color-draft`) in DM Sans, approved ones render plain in DM Sans, and data (titles, paths, model names, the agent's words) is never copy. New entries start as draft, wording taken from T3 included; approving is the user's, in `@context/dev-review`'s copy review (Inspect, bottom right), which also files pinned feedback into `@context/issues` (`.git/issues/ops.jsonl`).
 
 ## In the desktop app
 

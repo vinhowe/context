@@ -87,11 +87,12 @@ const theme = EditorView.theme({
   // the wrap edge against the line width, reflowing prose earlier than `white-space: normal`.
   ".cm-lineWrapping": { whiteSpace: "pre-wrap", wordBreak: "normal" },
   ".cm-line": { padding: "0" },
-  // (A placeholder is the interface's copy, in its font, whatever's typed: app.css.)
+  // (A placeholder is the interface's copy, marked as draft with dotted amber underline.)
   ".cm-placeholder": {
     color: "var(--color-muted-foreground)",
-    fontFamily: "var(--font-draft)",
-    fontSizeAdjust: "none",
+    textDecoration: "underline dotted var(--color-draft)",
+    textDecorationThickness: "1.5px",
+    textUnderlineOffset: "3px",
   },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--color-foreground)", borderLeftWidth: "1.5px" },
   ".cm-fat-cursor": {

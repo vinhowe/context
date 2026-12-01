@@ -2,8 +2,9 @@ import SwiftUI
 import UIKit
 
 /// UI copy provenance wrapper mirroring Web `<Copy>` using native iPadOS Dynamic Type scaling:
-/// - `status == .draft` renders in metric-matched Comic Relief (`ComicRelief-Regular` / `ComicRelief-Bold` at 0.94x)
-/// - `status == .approved` renders in DM Sans (`DMSans9pt-Regular` / `DMSans9pt-SemiBold`)
+/// - Always renders in DM Sans (`DMSans9pt-Regular` / `DMSans9pt-SemiBold`) with identical metrics
+/// - `status == .draft` is marked with a dotted amber underline (escalating to solid in review mode)
+/// - `status == .approved` renders plain with no decoration
 /// When `review.reviewMode` is active, tapping any `CopyText` opens the inline copy approval & feedback sheet.
 struct CopyText: View {
   @Environment(ReviewStore.self) private var review: ReviewStore?
@@ -50,9 +51,6 @@ struct CopyText: View {
 
   private var resolvedFontDescriptor: (name: String, baseSize: CGFloat) {
     let baseSize = Self.basePointSize(for: textStyle)
-    if status == .draft {
-      return (bold ? "ComicRelief-Bold" : "ComicRelief-Regular", baseSize * 0.94)
-    }
     return (bold ? "DMSans9pt-SemiBold" : "DMSans9pt-Regular", baseSize)
   }
 
@@ -83,7 +81,7 @@ struct CopyText: View {
     Text(shownText)
       .font(resolvedFont)
       .offset(y: opticalCapTrim ? CanvasFonts.opticalCapTrimOffset(for: resolvedUIFont) : 0)
-      .underline(inReviewMode && status == .draft, pattern: .dot, color: .orange)
+      .underline(status == .draft, pattern: inReviewMode ? .solid : .dot, color: .orange)
       .modifier(OptionalAccessibilityIdentifier(identifier: exposeAccessibilityIdentifier ? "copy:\(id)" : nil))
       .highPriorityGesture(
         TapGesture().onEnded {

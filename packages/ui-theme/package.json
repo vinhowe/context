@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Shared Context design tokens (achromatic OKLCH grayscale, concentric geometry, DM Sans + Source Serif Pro prose + Comic Relief draft typography) for Tailwind v4 apps.",
+  "description": "Shared Context design tokens (achromatic OKLCH grayscale, concentric geometry, DM Sans + Source Serif Pro prose + dotted amber draft copy cues) for Tailwind v4 apps.",
   "exports": {
     ".": {
       "style": "./theme.css",

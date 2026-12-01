@@ -53,10 +53,11 @@ body {
   font-size-adjust: 0.52;
 }
 
-/* Input placeholder styled as draft copy (metric-matched Comic Relief) when its catalog entry is still draft. */
+/* Input placeholder styled as draft copy when its catalog entry is still draft.
+ * Blink ignores `text-decoration` on native `::placeholder`, so tint it with `--color-draft`
+ * while preserving exact DM Sans metrics. */
 .placeholder-draft::placeholder {
-  font-family: var(--font-draft);
-  font-size-adjust: none;
+  color: color-mix(in oklab, var(--color-draft) 75%, var(--color-muted-foreground));
 }
 
 .prose-entry {
