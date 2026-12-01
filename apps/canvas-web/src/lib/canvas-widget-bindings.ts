@@ -38,6 +38,18 @@ function isPlainPrimaryPointer(e: PointerEvent): boolean {
   return e.button === 0 && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey;
 }
 
+function findTapTargetWidget(
+  widgets: readonly VisibleWidget[],
+  selectedIds: readonly string[],
+  sx: number,
+  sy: number,
+): VisibleWidget | undefined {
+  const selectedId = selectedIds.length === 1 ? selectedIds[0] : null;
+  return widgets.find(
+    (w) => (Boolean(w.error_message) || w.node_id === selectedId) && isInsideWidgetInterior(w, sx, sy),
+  );
+}
+
 function createSelectedWidgetTapActivator(opts: {
   getCanvasEl: () => HTMLCanvasElement | undefined;
   isSelectReady: () => boolean;
@@ -56,12 +68,9 @@ function createSelectedWidgetTapActivator(opts: {
       pending = null;
       opts.onCanvasPointerActive?.(true);
       if (!opts.isSelectReady() || !isPlainPrimaryPointer(e)) return;
-      const selected = opts.getSelectedIds();
       const view = opts.getWidgetView();
-      if (selected.length !== 1 || view.active !== null) return;
-      const widget = view.widgets.find((w) => w.node_id === selected[0]);
-      const pt = widget ? toCanvasPoint(e) : null;
-      if (widget && pt && isInsideWidgetInterior(widget, pt.sx, pt.sy)) {
+      const pt = view.active === null ? toCanvasPoint(e) : null;
+      if (pt && findTapTargetWidget(view.widgets, opts.getSelectedIds(), pt.sx, pt.sy)) {
         pending = { pointerId: e.pointerId, sx: pt.sx, sy: pt.sy };
       }
     },

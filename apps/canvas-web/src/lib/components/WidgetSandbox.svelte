@@ -76,7 +76,7 @@
     p.dragHandlers?.onDragCancel();
   }
 
-  const watchdog = createWidgetWatchdog(2500, () => {
+  const watchdog = createWidgetWatchdog(5000, () => {
     if (currentNodeId.length > 0) {
       p.onTimeout(currentNodeId);
     }

@@ -893,3 +893,36 @@ fn offscreen_prefetch_caps_resolution_while_onscreen_keeps_full_zoom_dpr() -> Re
     }
     Ok(())
 }
+
+#[test]
+fn widget_error_chrome_collapses_to_icon_at_thumbnail_zoom() -> Result<(), String> {
+    let mut engine = load_engine_with_fonts("m4b-widget-err-lod");
+    let vp = Vec2::new(1280.0, 800.0);
+    let wid = engine
+        .create_widget(
+            Rect::new(40.0, 40.0, 320.0, 220.0),
+            WidgetCreateSpec {
+                bundle_id: "stress.test".to_owned(),
+                title: Some("Stress Widget".to_owned()),
+                html: None,
+                state_json: "{}".to_owned(),
+                summary: None,
+            },
+        )
+        .map_err(|e| format!("{e:?}"))?;
+    assert!(engine.update_widget_runtime(
+        &wid,
+        None,
+        Some("Widget timed out before becoming ready".to_owned()),
+    ));
+
+    // At 1.0x zoom (320x220px), full world-space error chrome renders text glyphs.
+    let readable = engine.prepare_frame(vp);
+    assert!(readable.glyph_count() > 10);
+
+    // At 0.2x zoom (64x44px), error chrome collapses to a single centered icon (0 overlapping glyphs).
+    engine.camera.zoom = 0.2;
+    let thumb = engine.prepare_frame(vp);
+    assert_eq!(thumb.glyph_count(), 0);
+    Ok(())
+}
