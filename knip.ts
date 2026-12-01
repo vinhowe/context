@@ -11,12 +11,25 @@ const config: KnipConfig = {
   ignoreBinaries: ["wrangler"], // CLIs installed out-of-band or run via dlx
   workspaces: {
     ".": {
-      // Run by path: by hand, from hooks, and on photon (cdp.ts).
-      entry: ["scripts/*.ts"],
+      // Real CLI/hook/test entrypoints only; helper modules under scripts/ and scripts/e2e/
+      // must stay reachable from these entrypoints so knip catches dead scripts and exports.
+      entry: [
+        "scripts/cdp.ts",
+        "scripts/check.ts",
+        "scripts/check-{design,invariants,size}.ts",
+        "scripts/format-staged.ts",
+        "scripts/shot.ts",
+        "scripts/verify-{canvas-e2e,canvas-web,html-in-canvas,render-parity,slice5-e2e}.ts",
+        "scripts/**/*.test.ts",
+      ],
       // vendor: read-only upstream submodules (any depth so .claude/worktrees/*/vendor is ignored too).
       ignore: ["**/vendor/**"],
       // Spawned by scripts/check-size.ts from node_modules/.bin.
       ignoreDependencies: ["oxlint"],
+    },
+    "packages/context": {
+      // Built separately via CONTEXT_SCRIPT=content|watch in vite.config.ts.
+      entry: ["src/content.ts", "src/watch.ts"],
     },
     "apps/canvas-web": {
       // Built by `just build-wasm` (gitignored); typed in src/env.d.ts so JS-only worktrees stay green.

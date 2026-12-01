@@ -2,7 +2,7 @@
 // plus project-specific Canvas/Agents/macOS guards). Zero external parser dependencies.
 import { buildLineStarts, lineAt } from "./design-scan.ts";
 
-export type InvariantRule =
+type InvariantRule =
   | "invariant/no-case-collision"
   | "invariant/no-dom-test-env"
   | "invariant/copy-catalog-keys"
