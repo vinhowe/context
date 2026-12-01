@@ -1,0 +1,177 @@
+// Repo-wide and ratcheted invariant checker (zero external dependencies; runs in milliseconds).
+//
+// Always-clean repo invariants:
+//   - invariant/no-case-collision       zero macOS case-insensitive path collisions
+//   - invariant/agents-ui-primitives    packages/agents UI keeps only non-focus-trapping primitives
+//   - invariant/copy-catalog-keys       every static Copy/Text/copy()/variant() key exists in copy/catalog.toml
+//   - invariant/no-dom-test-env         no jsdom/happy-dom in unit tests
+//   - invariant/no-canvas2d-in-gpu      no Canvas 2D fallback inside apps/canvas-web/src/lib/gpu/
+//   - invariant/no-per-frame-json-ffi   no *_json FFI calls inside MetalCanvasRenderer.draw(in:)
+//
+// Ratcheted per-file invariants (only new or worse vs HEAD fail):
+//   - invariant/no-wall-clock-in-tests, no-real-time-wait-in-tests, no-frame-waits-in-browser-tests,
+//     no-polling-loop-in-tests, no-unreasoned-skip-or-timeout, no-test-in-loop,
+//     require-suppression-reason, no-low-value-comments
+//
+// Usage:
+//   node scripts/check-invariants.ts [files...]  repo checks + changed working-tree files vs HEAD
+//   node scripts/check-invariants.ts --staged    repo checks + staged files vs HEAD (pre-commit hook)
+//   node scripts/check-invariants.ts --all       report every finding across the repo
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { extname, join, relative, resolve } from "node:path";
+import {
+  checkAgentsUiPrimitives,
+  checkCaseCollisions,
+  checkCopyCatalogRefs,
+  type InvariantProblem,
+  lintInvariantFile,
+  parseCatalogKeys,
+} from "./invariants-rules.ts";
+
+const ROOT = resolve(import.meta.dirname, "..");
+const EXTENSIONS = new Set([".ts", ".mts", ".cts", ".svelte", ".rs", ".swift"]);
+const ALWAYS_CLEAN_RULES = new Set([
+  "invariant/no-case-collision",
+  "invariant/agents-ui-primitives",
+  "invariant/copy-catalog-keys",
+  "invariant/no-dom-test-env",
+  "invariant/no-canvas2d-in-gpu",
+  "invariant/no-per-frame-json-ffi",
+]);
+const SKIP = [
+  /(^|\/)node_modules\//,
+  /(^|\/)(dist|out|build|release|target|vendor)\//,
+  /(^|\/)\.svelte-kit\//,
+  /(^|\/)\.claude\//,
+  /^scripts\/check-invariants\.test\.ts$/,
+  /^scripts\/invariants-rules\.ts$/,
+];
+
+const git = (...args: string[]): string =>
+  execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "ignore"] });
+
+function wanted(path: string): boolean {
+  return EXTENSIONS.has(extname(path)) && !SKIP.some((re) => re.test(path));
+}
+
+function readIndex(path: string): string | null {
+  try {
+    return git("show", `:${path}`);
+  } catch {
+    return null;
+  }
+}
+
+function readHead(path: string): string | null {
+  try {
+    return git("show", `HEAD:${path}`);
+  } catch {
+    return null;
+  }
+}
+
+const readDisk = (path: string): string | null =>
+  existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : null;
+
+/** Keep only ratcheted violations that exceed HEAD's count for `(file, rule, subject)`. */
+export function ratchetInvariants(
+  before: readonly InvariantProblem[],
+  after: readonly InvariantProblem[],
+): InvariantProblem[] {
+  const key = (p: InvariantProblem) => `${p.file}\0${p.rule}\0${p.subject}`;
+  const budget = new Map<string, number>();
+  for (const p of before) budget.set(key(p), (budget.get(key(p)) ?? 0) + 1);
+  return after.filter((p) => {
+    if (ALWAYS_CLEAN_RULES.has(p.rule)) return true;
+    const left = budget.get(key(p)) ?? 0;
+    if (left > 0) {
+      budget.set(key(p), left - 1);
+      return false;
+    }
+    return true;
+  });
+}
+
+type Mode = "all" | "staged" | "files";
+
+function changedFiles(): string[] {
+  const tracked = git("diff", "--name-only", "HEAD").split("\n");
+  const untracked = git("ls-files", "--others", "--exclude-standard").split("\n");
+  return [...tracked, ...untracked].filter(Boolean);
+}
+
+function pathsFor(mode: Mode, args: string[]): string[] {
+  const raw =
+    mode === "all"
+      ? git("ls-files").split("\n")
+      : mode === "staged"
+        ? git("diff", "--cached", "--name-only", "--diff-filter=ACMR").split("\n")
+        : args.length
+          ? args.map((a) => relative(ROOT, resolve(a)))
+          : changedFiles();
+  return raw.filter((p) => p && !p.startsWith("..") && wanted(p));
+}
+
+function runRepoWideChecks(mode: Mode): InvariantProblem[] {
+  const out: InvariantProblem[] = [];
+  const tracked = git("ls-files").split("\n").filter(Boolean);
+  out.push(...checkCaseCollisions(tracked));
+
+  const uiDir = join(ROOT, "packages/agents/src/lib/components/ui");
+  if (existsSync(uiDir)) {
+    const dirs = readdirSync(uiDir, { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name);
+    out.push(...checkAgentsUiPrimitives(dirs));
+  }
+
+  const readNow = mode === "staged" ? readIndex : readDisk;
+  const catalogText = readNow("copy/catalog.toml") ?? readDisk("copy/catalog.toml") ?? "";
+  const catalogKeys = parseCatalogKeys(catalogText);
+  const copyCandidates = tracked.filter(
+    (p) => (p.startsWith("apps/") || p.startsWith("packages/")) && (p.endsWith(".svelte") || p.endsWith(".ts")),
+  );
+  for (const path of copyCandidates) {
+    const text = (mode === "staged" ? readIndex(path) : null) ?? readDisk(path);
+    if (text !== null) out.push(...checkCopyCatalogRefs(path, text, catalogKeys));
+  }
+  return out;
+}
+
+function check(mode: Mode, args: string[]): InvariantProblem[] {
+  const out = runRepoWideChecks(mode);
+  const paths = pathsFor(mode, args);
+  const readNow = mode === "staged" ? readIndex : readDisk;
+  for (const path of paths) {
+    const afterText = readNow(path);
+    if (afterText === null) continue;
+    const after = lintInvariantFile(path, afterText);
+    if (mode === "all") {
+      out.push(...after);
+      continue;
+    }
+    const beforeText = readHead(path);
+    const before = beforeText === null ? [] : lintInvariantFile(path, beforeText);
+    out.push(...ratchetInvariants(before, after));
+  }
+  return out.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+}
+
+function formatProblems(found: readonly InvariantProblem[], mode: Mode): string {
+  const lead = mode === "all" ? `${found.length} invariant lint findings:` : `${found.length} invariant violation(s):`;
+  return [lead, ...found.map((p) => `  ${p.file}:${p.line}  ${p.rule}  ${p.message}`)].join("\n");
+}
+
+function main(argv: string[]): number {
+  const mode: Mode = argv.includes("--all") ? "all" : argv.includes("--staged") ? "staged" : "files";
+  const found = check(
+    mode,
+    argv.filter((a) => !a.startsWith("--")),
+  );
+  if (!found.length) return 0;
+  console.error(formatProblems(found, mode));
+  return 1;
+}
+
+if (process.argv[1] === import.meta.filename) process.exitCode = main(process.argv.slice(2));

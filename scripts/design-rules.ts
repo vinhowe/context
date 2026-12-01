@@ -3,20 +3,22 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import {
-  buildLineStarts,
-  extractUiPrimitiveImports,
-  lineAt,
-  maskTemplateNonMarkup,
-  scanElementClasses,
-} from "./design-scan.ts";
+  type CopyDesignProblem,
+  type CopyDesignRule,
+  lintCatalogToml,
+  lintCodeStringCenteredDot,
+  lintSvelteCopyAndTaste,
+  lintUnscopedHas,
+} from "./design-copy-rules.ts";
+import { buildLineStarts, extractUiPrimitiveImports, lineAt, scanElementClasses } from "./design-scan.ts";
 
 export type DesignRule =
   | "design/no-important"
   | "design/no-raw-values"
   | "design/known-tokens"
   | "design/layout-only-class"
-  | "design/no-centered-dot"
-  | "design/svelte-ignore-reason";
+  | "design/svelte-ignore-reason"
+  | CopyDesignRule;
 
 export interface DesignProblem {
   readonly file: string;
@@ -72,7 +74,6 @@ const CSS_VAR_DECL_RE = /(--[a-zA-Z0-9_-]+)\s*:/g;
 const CSS_VAR_REF_RE = /var\(\s*(--[a-zA-Z0-9_-]+)/g;
 const TW_VAR_SHORTHAND_RE = /(?:^|[\s:'"`])(?:[a-z0-9_-]+:)*-?[a-z]+(?:-[a-z0-9]+)*-\((--[a-zA-Z0-9_-]+)\)/g;
 const APPLY_RE = /@apply\s+([^;]+);/g;
-const CENTERED_DOT_RE = /·|&middot;|&#183;|&#x[bB]7;/g;
 const SVELTE_IGNORE_HTML_RE = /<!--\s*svelte-ignore\b([\s\S]*?)-->/g;
 const SVELTE_IGNORE_LINE_RE = /\/\/\s*svelte-ignore\b([^\n]*)/g;
 const SVELTE_IGNORE_BLOCK_RE = /\/\*\s*svelte-ignore\b([\s\S]*?)\*\//g;
@@ -251,21 +252,6 @@ function lintCssApply(ctx: FileLintCtx): void {
   }
 }
 
-function lintCenteredDot(ctx: FileLintCtx): void {
-  const masked = maskTemplateNonMarkup(ctx.source);
-  for (const m of masked.matchAll(CENTERED_DOT_RE)) {
-    const line = lineAt(ctx.starts, m.index);
-    if (isIgnored(ctx.lines, line, "design/no-centered-dot")) continue;
-    ctx.out.push({
-      file: ctx.file,
-      line,
-      rule: "design/no-centered-dot",
-      subject: "·",
-      message: "Avoid centered dot `·` in UI text; separate items with layout, chips, or commas instead.",
-    });
-  }
-}
-
 function parseSvelteIgnoreBody(body: string): { codes: string; hasReason: boolean } {
   const matched = SVELTE_IGNORE_CODES_RE.exec(body)?.[0] ?? "";
   const codes = matched
@@ -300,7 +286,27 @@ function lintSvelteIgnoreReason(ctx: FileLintCtx): void {
   }
 }
 
-/** Lint a single `.svelte` or `.css` file against all design-system rules. */
+function lintSvelteClasses(ctx: FileLintCtx): void {
+  const primitives = extractUiPrimitiveImports(ctx.source);
+  for (const site of scanElementClasses(ctx.source)) {
+    const isPrimitive = primitives.has(site.tagName);
+    for (const chunk of site.chunks) {
+      const tokenCtx: TokenLintCtx = {
+        file: ctx.file,
+        tagName: site.tagName,
+        isPrimitive,
+        line: chunk.line,
+        lines: ctx.lines,
+        out: ctx.out,
+      };
+      for (const token of chunk.text.split(/\s+/)) {
+        if (token) lintClassToken(tokenCtx, token);
+      }
+    }
+  }
+}
+
+/** Lint a `.svelte`, `.css`, `copy/catalog.toml`, or UI `.ts`/`.swift` file against design rules. */
 export function lintDesignFile(file: string, source: string, knownTokens: ReadonlySet<string>): DesignProblem[] {
   const out: DesignProblem[] = [];
   const ctx: FileLintCtx = {
@@ -311,31 +317,34 @@ export function lintDesignFile(file: string, source: string, knownTokens: Readon
     knownTokens,
     out,
   };
+  const copyCtx = {
+    file: ctx.file,
+    source: ctx.source,
+    lines: ctx.lines,
+    starts: ctx.starts,
+    isIgnored: (line: number, rule: CopyDesignRule) => isIgnored(ctx.lines, line, rule),
+    emit: (problem: CopyDesignProblem) => {
+      out.push(problem);
+    },
+  };
+  if (file === "copy/catalog.toml" || file.endsWith("/copy/catalog.toml")) {
+    lintCatalogToml(copyCtx);
+    return out;
+  }
+  if (file.endsWith(".ts") || file.endsWith(".swift")) {
+    lintCodeStringCenteredDot(copyCtx);
+    return out;
+  }
   lintTokenRefs(ctx);
   if (file.endsWith(".css")) {
     lintCssApply(ctx);
+    lintUnscopedHas(copyCtx, source, 0);
     return out;
   }
   if (!file.endsWith(".svelte")) return out;
 
-  lintCenteredDot(ctx);
+  lintSvelteCopyAndTaste(copyCtx);
   lintSvelteIgnoreReason(ctx);
-  const primitives = extractUiPrimitiveImports(source);
-  for (const site of scanElementClasses(source)) {
-    const isPrimitive = primitives.has(site.tagName);
-    for (const chunk of site.chunks) {
-      const tokenCtx: TokenLintCtx = {
-        file,
-        tagName: site.tagName,
-        isPrimitive,
-        line: chunk.line,
-        lines: ctx.lines,
-        out,
-      };
-      for (const token of chunk.text.split(/\s+/)) {
-        if (token) lintClassToken(tokenCtx, token);
-      }
-    }
-  }
+  lintSvelteClasses(ctx);
   return out;
 }

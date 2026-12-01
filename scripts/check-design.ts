@@ -1,10 +1,15 @@
-// Outtrue-inspired design-system ratchet for Svelte 5 + Tailwind v4 + @context/ui-theme:
-//   - design/no-important          no `!` important modifiers
-//   - design/no-raw-values         no hardcoded arbitrary values or raw Tailwind palette colors
-//   - design/known-tokens          no undefined `var(--...)` / `(--...)` CSS custom properties
-//   - design/layout-only-class     no visual surface/shape restyling on imported UI primitives
-//   - design/no-centered-dot       no centered dot `·` in UI template text
-//   - design/svelte-ignore-reason  require a brief reason on `svelte-ignore` comments
+// Outtrue-inspired design-system ratchet for Svelte 5 + Tailwind v4 + @context/ui-theme + copy/catalog.toml:
+//   - design/no-important           no `!` important modifiers
+//   - design/no-raw-values          no hardcoded arbitrary values or raw Tailwind palette colors
+//   - design/known-tokens           no undefined `var(--...)` / `(--...)` CSS custom properties
+//   - design/layout-only-class      no visual surface/shape restyling on imported UI primitives
+//   - design/no-centered-dot        no centered dot `·` in UI markup, copy/catalog.toml, or UI TS/Swift strings
+//   - design/no-em-dash-copy        no em dash `—` in UI copy
+//   - design/no-sparkles-icon       no cliché `Sparkles` icon
+//   - design/no-native-title-tooltip no native HTML `title` tooltips (except `<iframe title>`)
+//   - design/no-unicode-ui-symbols  Lucide icons, never Unicode UI symbol glyphs
+//   - design/no-unscoped-has        scope `:has()` to a component container class
+//   - design/svelte-ignore-reason   require a brief reason on `svelte-ignore` comments
 //
 // Usage:
 //   node scripts/check-design.ts [files...]  ratchet changed working-tree files vs HEAD
@@ -22,14 +27,23 @@ const SKIP = [
   /(^|\/)(dist|out|build|release|target|vendor)\//,
   /(^|\/)\.svelte-kit\//,
   /(^|\/)\.claude\//,
-  /\/components\/ui\//,
+  /^apps\/sidebar\/src\/renderer\/src\/lib\/components\/ui\//,
+  /^packages\/agents\/src\/lib\/components\/ui\//,
 ];
 
 const git = (...args: string[]): string =>
   execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "ignore"] });
 
+function isUiCodeFile(path: string): boolean {
+  if (path.endsWith(".test.ts") || path.endsWith(".d.ts")) return false;
+  if (path.startsWith("apps/canvas-ipad/Sources/") && path.endsWith(".swift")) return true;
+  return (path.startsWith("apps/") || path.startsWith("packages/")) && path.endsWith(".ts");
+}
+
 function wanted(path: string): boolean {
-  return EXTENSIONS.has(extname(path)) && !SKIP.some((re) => re.test(path));
+  if (SKIP.some((re) => re.test(path))) return false;
+  if (path === "copy/catalog.toml") return true;
+  return EXTENSIONS.has(extname(path)) || isUiCodeFile(path);
 }
 
 function readIndex(path: string): string | null {

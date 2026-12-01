@@ -1,0 +1,129 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { ratchetInvariants } from "./check-invariants.ts";
+import {
+  checkAgentsUiPrimitives,
+  checkCaseCollisions,
+  checkCopyCatalogRefs,
+  checkMetalPerFrameJson,
+  lintInvariantFile,
+  parseCatalogKeys,
+} from "./invariants-rules.ts";
+
+void describe("repo-wide invariants", () => {
+  void it("detects macOS case-insensitive filename collisions", () => {
+    const problems = checkCaseCollisions(["apps/sidebar/Foo.ts", "apps/sidebar/foo.ts", "apps/sidebar/bar.ts"]);
+    assert.equal(problems.length, 1);
+    assert.equal(problems[0]?.rule, "invariant/no-case-collision");
+  });
+
+  void it("rejects focus-trapping primitives in packages/agents UI", () => {
+    assert.deepEqual(checkAgentsUiPrimitives(["badge", "button", "kbd"]), []);
+    const problems = checkAgentsUiPrimitives(["badge", "dialog", "select"]);
+    assert.deepEqual(
+      problems.map((p) => p.subject),
+      ["dialog", "select"],
+    );
+  });
+
+  void it("validates static copy catalog keys against copy/catalog.toml", () => {
+    const keys = parseCatalogKeys('[entries."app.title"]\nstatus = "draft"\n[entries."agents.send"]\n');
+    const svelte = `<Copy id="app.title" /><Text id="agents.missing" />{copy("agents.send")}{variant("agents.nope", "a")}`;
+    const problems = checkCopyCatalogRefs("packages/agents/src/Foo.svelte", svelte, keys);
+    assert.deepEqual(
+      problems.map((p) => p.subject),
+      ["agents.missing", "agents.nope"],
+    );
+  });
+
+  void it("bans Canvas 2D fallback in canvas-web gpu unless explicitly justified", () => {
+    const bad = `const ctx = canvas.getContext("2d");`;
+    assert.equal(lintInvariantFile("apps/canvas-web/src/lib/gpu/fallback.ts", bad).length, 1);
+    const ok = `// invariant-ignore: no-canvas2d-in-gpu -- 1x1 probe\nconst ctx = canvas.getContext("2d");`;
+    assert.deepEqual(lintInvariantFile("apps/canvas-web/src/lib/gpu/probe.ts", ok), []);
+  });
+
+  void it("bans per-frame *_json FFI calls inside MetalCanvasRenderer.draw(in:)", () => {
+    const swift = `
+      func helper() { _ = canvas_overlay_json(ptr) }
+      func draw(in view: MTKView) {
+        let s = canvas_selection_json(ptr)
+      }
+    `;
+    const problems = checkMetalPerFrameJson("apps/canvas-ipad/Sources/MetalCanvasRenderer.swift", swift);
+    assert.equal(problems.length, 1);
+    assert.equal(problems[0]?.subject, "canvas_selection_json");
+  });
+});
+
+void describe("test-hygiene and suppression invariants", () => {
+  void it("flags wall-clock, real-time waits, polling loops, unreasoned skips, and test-in-loop", () => {
+    const testSrc = `
+      // @vitest-environment jsdom
+      const t = Date.now();
+      for (const x of items) {
+        it("case", async () => {
+          setTimeout(() => {}, 10);
+          while (pending) { await tick(); }
+        });
+      }
+      it.skip("broken", () => {});
+      // -- tracked in issue 123
+      it.skip("tracked", () => {});
+    `;
+    const rules = lintInvariantFile("apps/canvas-web/src/lib/foo.test.ts", testSrc).map((p) => p.rule);
+    assert.ok(rules.includes("invariant/no-dom-test-env"));
+    assert.ok(rules.includes("invariant/no-wall-clock-in-tests"));
+    assert.ok(rules.includes("invariant/no-real-time-wait-in-tests"));
+    assert.ok(rules.includes("invariant/no-polling-loop-in-tests"));
+    assert.ok(rules.includes("invariant/no-test-in-loop"));
+    assert.equal(rules.filter((r) => r === "invariant/no-unreasoned-skip-or-timeout").length, 1);
+  });
+
+  void it("does not false-positive RegExp.test() inside a loop", () => {
+    const testSrc = `for (const s of list) { assert.ok(/foo/.test(s)); }`;
+    assert.deepEqual(lintInvariantFile("apps/canvas-web/src/lib/foo.test.ts", testSrc), []);
+  });
+
+  void it("requires reasons on JS/TS and Rust lint suppressions", () => {
+    const ts = `
+      // eslint-disable-next-line no-console
+      console.log(1);
+      // eslint-disable-next-line no-console -- CLI reporter
+      console.log(2);
+      // @ts-ignore
+      const a = 1;
+      // @ts-expect-error -- testing invalid input
+      const b = 2;
+    `;
+    const tsProblems = lintInvariantFile("apps/canvas-web/src/lib/foo.ts", ts).filter(
+      (p) => p.rule === "invariant/require-suppression-reason",
+    );
+    assert.deepEqual(
+      tsProblems.map((p) => p.subject),
+      ["eslint-disable-next-line", "@ts-ignore"],
+    );
+
+    const rs = `#[allow(clippy::too_many_arguments)]\n#[allow(clippy::too_many_arguments, reason = "C ABI")]`;
+    const rsProblems = lintInvariantFile("crates/canvas-engine/src/foo.rs", rs);
+    assert.equal(rsProblems.length, 1);
+  });
+
+  void it("ratchets per-file findings while keeping always-clean rules strict", () => {
+    const oldWait = {
+      file: "a.test.ts",
+      line: 1,
+      rule: "invariant/no-real-time-wait-in-tests" as const,
+      subject: "timer-wait",
+      message: "old",
+    };
+    const domEnv = {
+      file: "a.test.ts",
+      line: 2,
+      rule: "invariant/no-dom-test-env" as const,
+      subject: "jsdom",
+      message: "always",
+    };
+    assert.deepEqual(ratchetInvariants([oldWait, domEnv], [oldWait, domEnv]), [domEnv]);
+  });
+});

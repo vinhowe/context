@@ -64,6 +64,7 @@ export async function captureHtmlSnapshotDataUrl(opts: {
   if (typeof document === "undefined" || opts.html.trim().length === 0) return null;
   const probeCanvas = document.createElement("canvas");
   if (!("content" in probeCanvas)) return null;
+  // invariant-ignore: no-canvas2d-in-gpu -- 1x1 offscreen feature probe for Chrome drawElementImage; not a 2D renderer fallback
   const ctx = probeCanvas.getContext("2d") as Drawable2dContextLike | null;
   if (!ctx || typeof ctx.drawElementImage !== "function") return null;
 

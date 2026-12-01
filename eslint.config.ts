@@ -71,7 +71,85 @@ export default defineConfig(
     // The Svelte parser presents `{@render snippet()}` as a void expression used as a value, so
     // this rule would fire on every snippet render.
     files: ["**/*.svelte"],
-    rules: { "@typescript-eslint/no-confusing-void-expression": "off" },
+    rules: {
+      "@typescript-eslint/no-confusing-void-expression": "off",
+      "svelte/prefer-derived-over-derived-by": "error",
+      "svelte/no-target-blank": "error",
+    },
+  },
+  {
+    // Pure shared sidebar domain modules stay platform-agnostic (inject OS/platform instead).
+    files: ["apps/sidebar/src/shared/**/*.ts"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "process",
+          property: "platform",
+          message: "Do not read process.platform in shared domain code; inject platform explicitly.",
+        },
+        {
+          object: "process",
+          property: "arch",
+          message: "Do not read process.arch in shared domain code; inject architecture explicitly.",
+        },
+      ],
+    },
+  },
+  {
+    // Sidebar renderer shares one ResizeObserver singleton (lib/resize.ts).
+    files: ["apps/sidebar/src/renderer/**/*.{ts,svelte}"],
+    ignores: ["apps/sidebar/src/renderer/src/lib/resize.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "NewExpression[callee.name='ResizeObserver']",
+          message: "Use the shared observeResize() singleton from $lib/resize instead of new ResizeObserver().",
+        },
+      ],
+    },
+  },
+  {
+    // Agents UI components only reach upstream T3 client-runtime via lib/t3.ts and lib/machines.ts.
+    files: ["packages/agents/src/components/**/*.{ts,svelte}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@t3tools/client-runtime",
+              message:
+                "Import upstream T3 client-runtime through lib/t3.ts or lib/machines.ts so breakage stays isolated.",
+            },
+            {
+              name: "@t3tools/shared",
+              message: "Keep @t3tools/shared imports inside lib/ adapters rather than UI components.",
+            },
+            {
+              name: "@t3tools/ssh",
+              message: "Keep @t3tools/ssh imports inside lib/ adapters rather than UI components.",
+            },
+          ],
+          patterns: [
+            {
+              group: ["**/apps/*/src/*", "**/apps/*/src/**"],
+              message:
+                "Do not import private app internals directly; extract shared code to a @context/* workspace package.",
+            },
+            {
+              group: ["**/packages/*/src/*", "**/packages/*/src/**"],
+              message: "Import workspace packages through their public @context/* entrypoints rather than src/ paths.",
+            },
+            {
+              group: ["**/hub/src/*", "**/hub/src/**"],
+              message: "Do not import hub internals directly outside sidebar hub integration tests.",
+            },
+          ],
+        },
+      ],
+    },
   },
   {
     // Code that runs directly in Node via native type stripping (hub, issues CLI, scripts, and the

@@ -196,6 +196,50 @@ void describe("design/svelte-ignore-reason", () => {
   });
 });
 
+void describe("design/copy-and-taste", () => {
+  void it("flags centered dots, em dashes, and Unicode symbols in copy/catalog.toml and UI code", () => {
+    const toml = `[entries."foo.bar"]\nstatus = "draft"\ntemplate = "A · B — ✓"\n`;
+    const tomlRules = lintDesignFile("copy/catalog.toml", toml, KNOWN).map((p) => p.rule);
+    assert.deepEqual(tomlRules, ["design/no-centered-dot", "design/no-em-dash-copy", "design/no-unicode-ui-symbols"]);
+
+    const ts = `export const label = "Host · ready";\nconst re = /[\\s·]/;\n`;
+    const tsProblems = lintDesignFile("apps/canvas-web/src/lib/live.ts", ts, KNOWN);
+    assert.equal(tsProblems.length, 1);
+    assert.equal(tsProblems[0]?.rule, "design/no-centered-dot");
+
+    const swift = `let s = "A · B"`;
+    const swiftProblems = lintDesignFile("apps/canvas-ipad/Sources/Foo.swift", swift, KNOWN);
+    assert.equal(swiftProblems.length, 1);
+  });
+
+  void it("flags Sparkles, native title tooltips (except iframe), Unicode glyphs, and unscoped :has()", () => {
+    const svelte = `
+      <script lang="ts">
+        import { Sparkles } from "@lucide/svelte";
+      </script>
+      <button type="button" title="Save">✓</button>
+      <iframe title="Sandbox"></iframe>
+      <Sparkles />
+      <span>⌘K</span>
+      <style>
+        :root:has(.open) { overflow: hidden; }
+        .card:has(.badge) { padding: 4px; }
+      </style>
+    `;
+    const problems = lintDesignFile("apps/canvas-web/src/Foo.svelte", svelte, KNOWN);
+    assert.deepEqual(
+      problems.map((p) => [p.rule, p.subject]),
+      [
+        ["design/no-unicode-ui-symbols", "✓"],
+        ["design/no-native-title-tooltip", "button:title"],
+        ["design/no-sparkles-icon", "Sparkles"],
+        ["design/no-sparkles-icon", "Sparkles"],
+        ["design/no-unscoped-has", ":has()"],
+      ],
+    );
+  });
+});
+
 void describe("ratchetDesign", () => {
   void it("excuses unchanged baseline violations and reports only new or increased occurrences", () => {
     const oldProblem = {
