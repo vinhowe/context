@@ -4,10 +4,17 @@
   // embedded Outliner, and embedded native Canvas tab.
   import { onMount } from "svelte";
   import { DevOverlay, setCopyStore } from "@context/dev-review";
-  import { AgentsView, type AgentDraftSeed, type AgentIssuesTarget, type AgentThreadRef } from "@context/agents";
+  import {
+    AgentsView,
+    mruStore,
+    type AgentDraftSeed,
+    type AgentIssuesTarget,
+    type AgentThreadRef,
+  } from "@context/agents";
   import type { CanvasHostConfig, LiveAppFrameBridge } from "@context/canvas-web/host";
   import type { BuildInfo } from "$shared/ipc";
   import type { Id } from "$shared/model";
+  import { createCanvasPaletteBridge } from "./canvas-palette-provider";
   import { copyStore } from "./copy";
   import EmbeddedCanvas from "./EmbeddedCanvas.svelte";
   import EmbeddedOutliner from "./EmbeddedOutliner.svelte";
@@ -51,6 +58,19 @@
     disposeAll: () => window.sidebar.canvasFramesDispose(),
   };
 
+  const canvasPalette = createCanvasPaletteBridge({
+    copyStore,
+    openQuickPalette: () => mruStore.toggleQuick(),
+    onOpenBoard: (boardId) => {
+      targetThread = null;
+      draftFor = null;
+      targetIssues = null;
+      targetOutlinerSeq = null;
+      targetCanvasBoardId = boardId;
+      targetCanvasSeq = ++canvasNavSeq;
+    },
+  });
+
   const canvasHostConfig = $derived<CanvasHostConfig>({
     apiBaseUrl: "/canvas-proxy",
     ...(canvasServer ? { wsBaseUrl: canvasServer.replace(/^http/i, "ws") } : {}),
@@ -60,6 +80,7 @@
     ...(targetCanvasBoardId ? { initialBoardId: targetCanvasBoardId } : {}),
     embedded: true,
     liveFrames: liveFramesBridge,
+    paletteHost: canvasPalette.host,
   });
 
   function httpBaseFromHub(hub: string | null): string {
@@ -155,6 +176,7 @@
     initialIssues={targetIssues}
     initialOutliner={targetOutlinerSeq}
     initialCanvas={targetCanvasSeq}
+    paletteProviders={[canvasPalette.provider]}
     onCaptureScreenshot={() => window.sidebar.reviewCapture()}
     onThreadCreated={handleThreadCreated}
     onRestartToUpdate={() => window.sidebar.restartToUpdate()}
@@ -166,7 +188,7 @@
     {/snippet}
     {#snippet canvas({ active })}
       {#if storeReady}
-        <EmbeddedCanvas {active} hostConfig={canvasHostConfig} />
+        <EmbeddedCanvas {active} hostConfig={canvasHostConfig} onActiveChange={canvasPalette.setActive} />
       {/if}
     {/snippet}
   </AgentsView>

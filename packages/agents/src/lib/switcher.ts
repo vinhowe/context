@@ -5,6 +5,17 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { fuzzyMatch } from "../keys/fuzzy";
 import { isIssueBlocked, issueStatusLabel, tabForIssue, type IssueTab } from "./issues-helpers";
 import type { Machine } from "./machines";
+import {
+  browseProviderRows,
+  highlightRuns,
+  scoreProviderEntries,
+  type ExternalQuickItem,
+  type HighlightRun,
+  type SurfacePaletteItem,
+  type SurfacePaletteProvider,
+} from "./palette-provider";
+
+export { highlightRuns, type HighlightRun };
 import type { Route } from "./route.svelte";
 import type { ShellView, ThreadShell } from "./t3";
 
@@ -45,8 +56,8 @@ export interface QuickAction {
   readonly keywords: string;
 }
 
-type QuickItem = SwitchTarget | QuickAction;
-export type QuickSection = "recent" | "issues" | "threads" | "actions";
+export type QuickItem = SwitchTarget | QuickAction | ExternalQuickItem;
+export type QuickSection = "commands" | "boards" | "recent" | "issues" | "threads" | "actions";
 
 export interface RankedQuickItem {
   readonly item: QuickItem;
@@ -60,11 +71,8 @@ export interface QuickRankInput {
   readonly actions: readonly QuickAction[];
   readonly mruKeys: readonly string[];
   readonly query: string;
-}
-
-export interface HighlightRun {
-  readonly text: string;
-  readonly hit: boolean;
+  readonly providers?: readonly SurfacePaletteProvider[] | undefined;
+  readonly asyncHits?: readonly SurfacePaletteItem[] | undefined;
 }
 
 const ISSUE_PRIORITY: Record<IssueStatus, number> = {
@@ -164,20 +172,6 @@ export function issueStatusTone(status: IssueStatus): string {
   return "bg-muted text-muted-foreground";
 }
 
-export function highlightRuns(text: string, positions: readonly number[]): HighlightRun[] {
-  if (positions.length === 0) return [{ text, hit: false }];
-  const marked = new Set(positions);
-  const out: { text: string; hit: boolean }[] = [];
-  for (let i = 0; i < text.length; i++) {
-    const ch = text.charAt(i);
-    const hit = marked.has(i);
-    const last = out.at(-1);
-    if (last?.hit === hit) last.text += ch;
-    else out.push({ text: ch, hit });
-  }
-  return out;
-}
-
 const isDoneIssue = (item: QuickItem): boolean =>
   item.kind === "issue" && (item.status === "closed" || item.status === "dismissed");
 
@@ -217,15 +211,19 @@ function browseQuickItems(input: QuickRankInput): RankedQuickItem[] {
   const recent = collectRecent(input.targets, input.mruKeys, seen);
   const openIssues = input.targets.filter((t) => t.kind === "issue" && !isDoneIssue(t));
   const threads = input.targets.filter((t) => t.kind === "thread");
+  const providerRows = input.providers?.length ? browseProviderRows(input.providers) : { commands: [], items: [] };
+  const activeSurfaceFirst = providerRows.commands.length > 0;
   return [
+    ...(activeSurfaceFirst ? [...providerRows.commands, ...providerRows.items] : []),
     ...recent,
+    ...(!activeSurfaceFirst ? providerRows.items : []),
     ...collectSection(openIssues, "issues", seen, MAX_BROWSE_ISSUES),
     ...collectSection(threads, "threads", seen, MAX_BROWSE_THREADS),
     ...input.actions.map((item): RankedQuickItem => ({ item, score: 0, positions: [], section: "actions" })),
   ];
 }
 
-function searchMetadata(item: QuickItem): string {
+function searchMetadata(item: SwitchTarget | QuickAction): string {
   if (item.kind === "issue") {
     return [
       item.issueId,
@@ -242,7 +240,7 @@ function searchMetadata(item: QuickItem): string {
   return `${item.title} ${item.keywords}`;
 }
 
-function quickItemBonus(item: QuickItem, mruRank: ReadonlyMap<string, number>): number {
+function quickItemBonus(item: SwitchTarget | QuickAction, mruRank: ReadonlyMap<string, number>): number {
   const rank = mruRank.get(item.key);
   let bonus = rank === undefined ? 0 : Math.max(0.4, 2 - rank * 0.15);
   if (isDoneIssue(item)) bonus -= 4;
@@ -250,10 +248,14 @@ function quickItemBonus(item: QuickItem, mruRank: ReadonlyMap<string, number>): 
   return bonus;
 }
 
-const sectionFor = (item: QuickItem): QuickSection =>
+const sectionFor = (item: SwitchTarget | QuickAction): QuickSection =>
   item.kind === "issue" ? "issues" : item.kind === "thread" ? "threads" : "actions";
 
-function scoreQuickItem(item: QuickItem, query: string, mruRank: ReadonlyMap<string, number>): RankedQuickItem | null {
+function scoreQuickItem(
+  item: SwitchTarget | QuickAction,
+  query: string,
+  mruRank: ReadonlyMap<string, number>,
+): RankedQuickItem | null {
   const titleMatch = fuzzyMatch(item.title, query);
   const base = titleMatch ?? fuzzyMatch(searchMetadata(item), query);
   if (!base) return null;
@@ -271,12 +273,15 @@ export function rankQuickItems(input: QuickRankInput): RankedQuickItem[] {
 
   const mruRank = new Map(input.mruKeys.map((key, idx) => [key, idx]));
   const scored: { entry: RankedQuickItem; order: number }[] = [];
-  const all: QuickItem[] = [...input.targets, ...input.actions];
+  const all: (SwitchTarget | QuickAction)[] = [...input.targets, ...input.actions];
 
   all.forEach((item, order) => {
     const match = scoreQuickItem(item, query, mruRank);
     if (match) scored.push({ entry: match, order });
   });
+  const baseOffset = all.length;
+  const external = input.providers?.length ? scoreProviderEntries(input.providers, query, input.asyncHits ?? []) : [];
+  external.forEach((entry, idx) => scored.push({ entry, order: baseOffset + idx }));
   scored.sort((a, b) => b.entry.score - a.entry.score || a.order - b.order);
   return scored.map((s) => s.entry);
 }

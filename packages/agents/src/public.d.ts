@@ -25,6 +25,47 @@ export interface AgentBuildInfo {
   readonly builtAt?: string | undefined;
 }
 
+export interface PaletteCheckState {
+  readonly kind: "checkbox" | "radio";
+  readonly checked: boolean;
+  readonly mixed?: boolean | undefined;
+}
+
+export interface SurfacePaletteCommand {
+  readonly kind: "command";
+  readonly key: string;
+  readonly title: string;
+  readonly surface: string;
+  readonly category?: string | undefined;
+  readonly shortcut?: string | undefined;
+  readonly keywords?: string | undefined;
+  readonly enabled?: boolean | undefined;
+  readonly disabledReason?: string | undefined;
+  readonly check?: PaletteCheckState | null | undefined;
+  readonly run: () => void;
+}
+
+export interface SurfacePaletteItem {
+  readonly kind: "surface_item";
+  readonly key: string;
+  readonly title: string;
+  readonly subtitle?: string | undefined;
+  readonly badge?: string | undefined;
+  readonly icon?: "board" | "match" | undefined;
+  readonly isCurrent?: boolean | undefined;
+  readonly keywords?: string | undefined;
+  readonly run: () => void;
+}
+
+export interface SurfacePaletteProvider {
+  readonly id: string;
+  readonly label: string;
+  readonly isActive: () => boolean;
+  readonly getCommands?: ((query: string) => readonly SurfacePaletteCommand[]) | undefined;
+  readonly getItems?: (() => readonly SurfacePaletteItem[]) | undefined;
+  readonly search?: ((query: string, signal: AbortSignal) => Promise<readonly SurfacePaletteItem[]>) | undefined;
+}
+
 export interface AgentsViewProps {
   embedded?: boolean | undefined;
   copyStore?: CopyStore | undefined;
@@ -39,6 +80,7 @@ export interface AgentsViewProps {
   initialCanvas?: number | null | undefined;
   outliner?: Snippet<[{ active: boolean }]> | undefined;
   canvas?: Snippet<[{ active: boolean }]> | undefined;
+  paletteProviders?: readonly SurfacePaletteProvider[] | undefined;
   onCaptureScreenshot?: (() => Promise<{ bytes: Uint8Array; ext: string } | null>) | undefined;
   onThreadCreated?: ((environmentId: string, threadId: string) => void) | undefined;
   onRestartToUpdate?: (() => void) | undefined;
@@ -46,5 +88,11 @@ export interface AgentsViewProps {
   fetchLinkTitle?: ((url: string) => Promise<string | null>) | undefined;
   fetchLinkIcon?: ((url: string) => Promise<string | null>) | undefined;
 }
+
+export const mruStore: {
+  openQuick(): void;
+  toggleQuick(): void;
+  close(): void;
+};
 
 export const AgentsView: Component<AgentsViewProps>;

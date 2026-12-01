@@ -8,6 +8,11 @@
   import { copy, plain, type CopyRef } from "../lib/copy";
   import { mruStore } from "../lib/mru.svelte";
   import {
+    scheduleProviderSearch,
+    type SurfacePaletteItem,
+    type SurfacePaletteProvider,
+  } from "../lib/palette-provider";
+  import {
     deletePrevWord,
     describeQuickPending,
     stepQuickVim,
@@ -32,6 +37,7 @@
     currentKey,
     hasOutliner = false,
     hasCanvas = false,
+    providers = [],
     onSelectTarget,
     onSelectAction,
   }: {
@@ -39,11 +45,13 @@
     currentKey: string | null;
     hasOutliner?: boolean | undefined;
     hasCanvas?: boolean | undefined;
+    providers?: readonly SurfacePaletteProvider[] | undefined;
     onSelectTarget: (target: SwitchTarget) => void;
     onSelectAction: (action: QuickActionId) => void;
   } = $props();
 
   let query = $state("");
+  let asyncHits = $state<SurfacePaletteItem[]>([]);
   let vimMode = $state<QuickVimMode>("insert");
   let pendingCount = $state("");
   let pendingG = $state(false);
@@ -79,13 +87,15 @@
       : []),
   ]);
 
-  const rows = $derived(rankQuickItems({ targets, actions, mruKeys: mruStore.entries, query }));
+  const rows = $derived(rankQuickItems({ targets, actions, mruKeys: mruStore.entries, query, providers, asyncHits }));
   const grouped = $derived(query.trim() === "");
   let lastQuery: string | null = null;
   let selected = $state(0);
   let lastPointerX = -1;
   let lastPointerY = -1;
   const pendingText = $derived(describeQuickPending({ mode: "normal", selected: 0, count: pendingCount, pendingG }));
+
+  $effect(() => scheduleProviderSearch(providers, query, (hits) => (asyncHits = hits)));
 
   $effect.pre(() => {
     const currentQuery = query;
@@ -99,6 +109,8 @@
   });
 
   const SECTION_COPY: Record<QuickSection, CopyRef> = {
+    commands: copy("agents.switcher.section_commands"),
+    boards: copy("agents.switcher.section_boards"),
     recent: copy("agents.switcher.section_recent"),
     issues: copy("agents.switcher.section_issues"),
     threads: copy("agents.switcher.section_threads"),
@@ -113,8 +125,10 @@
   function choose(index: number): void {
     const entry = rows[index];
     if (!entry) return;
+    if (entry.item.kind === "command" && entry.item.enabled === false) return;
     mruStore.close();
-    if (entry.item.kind === "action") onSelectAction(entry.item.actionId);
+    if (entry.item.kind === "command" || entry.item.kind === "surface_item") entry.item.run();
+    else if (entry.item.kind === "action") onSelectAction(entry.item.actionId);
     else onSelectTarget(entry.item);
     nav.leaveEditor();
   }
@@ -275,14 +289,19 @@
             <Text text={SECTION_COPY[entry.section]} />
           </div>
         {/if}
+        {@const disabled = entry.item.kind === "command" && entry.item.enabled === false}
         <button
           type="button"
           role="option"
           aria-selected={idx === selected}
+          aria-disabled={disabled}
           tabindex={-1}
           data-index={idx}
           data-switch-key={entry.item.key}
-          class="flex w-full items-center gap-2.5 border-l-2 border-transparent px-3.5 py-1.5 text-left text-xs hover:bg-accent/40 aria-selected:border-l-primary aria-selected:bg-accent/80 aria-selected:text-accent-foreground aria-selected:hover:bg-accent/80"
+          class={cn(
+            "flex w-full items-center gap-2.5 border-l-2 border-transparent px-3.5 py-1.5 text-left text-xs hover:bg-accent/40 aria-selected:border-l-primary aria-selected:bg-accent/80 aria-selected:text-accent-foreground aria-selected:hover:bg-accent/80",
+            disabled && "cursor-not-allowed opacity-45",
+          )}
           onpointermove={(event) => onRowPointerMove(event, idx)}
           onclick={() => choose(idx)}
         >

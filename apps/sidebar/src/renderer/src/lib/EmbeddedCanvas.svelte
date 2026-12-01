@@ -7,10 +7,17 @@
   const {
     active,
     hostConfig,
+    onActiveChange,
   }: {
     active: boolean;
     hostConfig: CanvasHostConfig;
+    onActiveChange?: ((active: boolean) => void) | undefined;
   } = $props();
+
+  $effect(() => {
+    onActiveChange?.(active);
+    return () => onActiveChange?.(false);
+  });
 
   type CanvasAppComponent = Component<{ active?: boolean | undefined; hostConfig?: CanvasHostConfig | undefined }>;
 

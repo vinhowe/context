@@ -47,6 +47,7 @@
     initialCanvas = null,
     outliner,
     canvas,
+    paletteProviders = [],
     onCaptureScreenshot,
     onThreadCreated,
     onRestartToUpdate,
@@ -308,6 +309,7 @@
   currentKey={currentSwitchKey}
   {hasOutliner}
   {hasCanvas}
+  {paletteProviders}
   onSelectTarget={handleSwitchTarget}
   onSelectAction={handleQuickAction}
 />

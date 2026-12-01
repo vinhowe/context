@@ -26,6 +26,7 @@ void describe("CanvasHostConfig", () => {
       initialBoardId: "home",
       embedded: false,
       liveFrames: null,
+      paletteHost: null,
     });
     assert.equal(canvasApiUrl("/api/boards"), "/api/boards");
     assert.equal(canvasFontUrl("Inter-Regular.ttf"), "/assets/fonts/Inter-Regular.ttf");

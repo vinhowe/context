@@ -11,6 +11,46 @@ export type {
   LiveAppFrameStatus,
 } from "./live-frames.ts";
 
+export interface CanvasPaletteAction {
+  readonly id: string;
+  readonly copy_id: string;
+  readonly category: string;
+  readonly shortcut: string | null;
+  readonly enabled: boolean;
+  readonly disabled_reason_copy_id?: string | null | undefined;
+  readonly check?: { readonly kind: "checkbox" | "radio"; readonly checked: boolean; readonly mixed?: boolean } | null;
+}
+
+export interface CanvasPaletteBoard {
+  readonly id: string;
+  readonly title: string;
+  readonly archived: boolean;
+  readonly tags: readonly string[];
+}
+
+export interface CanvasPaletteSearchHit {
+  readonly board_id: string;
+  readonly board_title: string;
+  readonly snippet?: string | null | undefined;
+}
+
+/** Live Canvas palette source exported to a host application's unified Cmd+K switcher. */
+export interface CanvasPaletteSource {
+  readonly getActions: (query: string) => readonly CanvasPaletteAction[];
+  readonly runAction: (actionId: string) => void;
+  readonly getBoards: () => readonly CanvasPaletteBoard[];
+  readonly getActiveBoardId: () => string;
+  readonly selectBoard: (boardId: string) => void;
+  readonly searchWorkspace: (query: string, signal: AbortSignal) => Promise<readonly CanvasPaletteSearchHit[]>;
+  readonly isGuest: () => boolean;
+}
+
+/** Optional host-managed unified command palette (replaces Canvas's standalone Cmd+K modal). */
+export interface CanvasPaletteHost {
+  readonly openPalette: () => void;
+  readonly registerSource: (source: CanvasPaletteSource | null) => void;
+}
+
 /** Host environment configuration for standalone `canvas-web` vs embedded Electron Context tab. */
 export interface CanvasHostConfig {
   /** URL prefix prepended before `/api/*` paths (default `""` for same-origin `/api/*`). */
@@ -29,6 +69,8 @@ export interface CanvasHostConfig {
   embedded?: boolean | undefined;
   /** Optional Electron offscreen `WebContents` bridge for live `app.frame` dev-server nodes. */
   liveFrames?: LiveAppFrameBridge | undefined;
+  /** Optional unified host command palette (e.g. Electron Context Cmd+K). */
+  paletteHost?: CanvasPaletteHost | undefined;
 }
 
 export interface ResolvedCanvasHostConfig {
@@ -40,6 +82,7 @@ export interface ResolvedCanvasHostConfig {
   readonly initialBoardId: string;
   readonly embedded: boolean;
   readonly liveFrames: LiveAppFrameBridge | null;
+  readonly paletteHost: CanvasPaletteHost | null;
 }
 
 const DEFAULT_HOST_CONFIG: ResolvedCanvasHostConfig = {
@@ -51,6 +94,7 @@ const DEFAULT_HOST_CONFIG: ResolvedCanvasHostConfig = {
   initialBoardId: "home",
   embedded: false,
   liveFrames: null,
+  paletteHost: null,
 };
 
 let currentConfig: ResolvedCanvasHostConfig = DEFAULT_HOST_CONFIG;
@@ -64,23 +108,29 @@ function cleanUrlOr(raw: string | undefined, fallback: string): string {
   return cleaned || fallback;
 }
 
+function optionalCleanUrl(raw: string | undefined): string | null {
+  const cleaned = raw ? stripTrailingSlash(raw) : "";
+  return cleaned || null;
+}
+
 /** Configure the active host endpoints and URL behavior for the mounted `<CanvasApp>`. */
 export function setCanvasHostConfig(cfg?: CanvasHostConfig): ResolvedCanvasHostConfig {
   if (!cfg) {
     currentConfig = DEFAULT_HOST_CONFIG;
     return currentConfig;
   }
-  const wsRaw = cfg.wsBaseUrl ? stripTrailingSlash(cfg.wsBaseUrl) : "";
-  const initialBoard = cfg.initialBoardId?.trim() ?? "";
+  const initialBoard = cfg.initialBoardId?.trim();
   currentConfig = {
+    ...DEFAULT_HOST_CONFIG,
     apiBaseUrl: cleanUrlOr(cfg.apiBaseUrl, ""),
-    wsBaseUrl: wsRaw || null,
+    wsBaseUrl: optionalCleanUrl(cfg.wsBaseUrl),
     fontsBaseUrl: cleanUrlOr(cfg.fontsBaseUrl, "/assets/fonts"),
     fallbackFontsBaseUrl: cleanUrlOr(cfg.fallbackFontsBaseUrl, "/assets/fallback-fonts"),
     syncUrl: cfg.syncUrl ?? true,
-    initialBoardId: initialBoard !== "" ? initialBoard : "home",
+    initialBoardId: initialBoard || "home",
     embedded: cfg.embedded ?? false,
     liveFrames: cfg.liveFrames ?? null,
+    paletteHost: cfg.paletteHost ?? null,
   };
   return currentConfig;
 }
@@ -88,6 +138,14 @@ export function setCanvasHostConfig(cfg?: CanvasHostConfig): ResolvedCanvasHostC
 /** Return the active host configuration. */
 export function getCanvasHostConfig(): ResolvedCanvasHostConfig {
   return currentConfig;
+}
+
+/** Delegate palette opening to the host's unified Cmd+K switcher if registered; returns true when handled. */
+export function openHostPalette(open?: boolean): boolean {
+  const host = currentConfig.paletteHost;
+  if (!host) return false;
+  if (open !== false) host.openPalette();
+  return true;
 }
 
 /** Reset host configuration back to standalone web defaults (used in tests). */

@@ -2534,6 +2534,14 @@ template = "Threads"
 status = "approved"
 template = "Actions"
 
+[entries."agents.switcher.section_commands"]
+status = "draft"
+template = "Commands"
+
+[entries."agents.switcher.section_boards"]
+status = "draft"
+template = "Boards"
+
 [entries."agents.switcher.current"]
 status = "approved"
 template = "Current"

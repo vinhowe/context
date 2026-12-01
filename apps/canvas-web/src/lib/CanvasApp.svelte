@@ -10,7 +10,6 @@
   } from "#lib/canvas-actions";
   import { resolveCanvasCursor } from "#lib/canvas-helpers";
   import {
-    buildWidgetActions,
     type CanvasOverlaySnapshot,
     createCanvasUiHandlers,
     createPagePrefsAndStyle,
@@ -22,11 +21,11 @@
   import { type LiveAppFrameStatus, type LiveFrameCoordinator, mountCanvasRuntime } from "#lib/canvas-runtime";
   import CanvasChrome from "#lib/components/CanvasChrome.svelte";
   import CanvasViewportLayers from "#lib/components/CanvasViewportLayers.svelte";
-  import { captureHtmlSnapshotDataUrl } from "#lib/gpu/html-snapshot-capture";
   import type { SurfaceRenderer } from "#lib/gpu/types";
   import { DEFAULT_BOOT_SESSION, type ResolvedBootSession } from "#lib/guest";
-  import { type CanvasHostConfig, setCanvasHostConfig } from "#lib/host-config";
+  import { type CanvasHostConfig, openHostPalette, setCanvasHostConfig } from "#lib/host-config";
   import type { ToolMode } from "#lib/input";
+  import { createCanvasWidgetBindings } from "#lib/canvas-widget-bindings";
   import type { VimSubMode } from "#lib/live-preview";
   import type { CanvasSyncTransport } from "#lib/sync";
   import {
@@ -36,7 +35,7 @@
     type TextSpliceInput,
     type ToolPrefsSnapshot,
   } from "#lib/wasm/bridge";
-  import { bindWidgetController, EMPTY_WIDGET_VIEW, type WidgetViewState } from "#lib/widget-session";
+  import { EMPTY_WIDGET_VIEW, type WidgetViewState } from "#lib/widget-session";
 
   const { active = true, hostConfig }: { active?: boolean | undefined; hostConfig?: CanvasHostConfig | undefined } =
     $props();
@@ -79,23 +78,24 @@
     syncUiSlice();
     markDirty();
   };
-  const updateWidgetState = (id: string, json: string, sum?: string | null): void => {
-    if (bridge?.updateWidgetState(id, json, sum ?? null)) commitAndDirty();
+  const togglePalette = (open?: boolean): void => {
+    if (!openHostPalette(open)) paletteOpen = open ?? !paletteOpen;
   };
+  const selectBoard = (boardId: string): void => {
+    meta = { ...meta, deletedNotice: null };
+    void sessionManager?.switchBoard(boardId);
+  };
+  const searchPaletteActions = (q: string) => filterPaletteActions(bridge, q, isApple, bootSession.readOnly);
 
-  const widgetCtrl = bindWidgetController({
+  const { widgetCtrl, widgetActions, updateWidgetState } = createCanvasWidgetBindings({
     getBridge: () => bridge,
-    getViewport: () => (canvasEl ? { width: canvasEl.clientWidth, height: canvasEl.clientHeight } : null),
-    captureRasterSnapshot: (req) =>
-      renderer?.supportsHtmlInCanvas ? captureHtmlSnapshotDataUrl(req) : Promise.resolve(null),
-    onViewChange: (next) => {
-      widgetView = next;
-      renderer?.setWidgetSources?.(next.htmlSources);
-      liveFrameCoord?.syncWidgets(next.widgets, next.active?.node_id ?? null, active);
-    },
+    getCanvasEl: () => canvasEl,
+    getRenderer: () => renderer,
+    getLiveFrames: () => liveFrameCoord,
+    isActive: () => active,
+    setWidgetView: (next) => (widgetView = next),
     onCommitUi: commitAndDirty,
   });
-  const widgetActions = buildWidgetActions(widgetCtrl);
 
   function setInlineEdit(kind: "section" | "connector", id: string | null, dirty = true): void {
     const next = syncInlineEdit(bridge, kind, id, dirty ? markDirty : undefined);
@@ -156,7 +156,7 @@
     setView: (next) => (view = next),
     setContextMenu: (menu) => (contextMenu = menu),
     setVimSubMode: (mode) => (vimSubMode = mode),
-    togglePalette: () => (paletteOpen = !paletteOpen),
+    togglePalette: () => togglePalette(),
     onEditSection: (id) => setInlineEdit("section", id),
     onEditConnector: (id) => setInlineEdit("connector", id),
     onActivateWidget: (sx, sy) => widgetCtrl.activateAt(sx, sy),
@@ -175,7 +175,7 @@
   const keyHandlers = createKeyHandlers({
     getBridge: () => bridge,
     isReadOnly: () => bootSession.readOnly,
-    togglePalette: () => (paletteOpen = !paletteOpen),
+    togglePalette: () => togglePalette(),
     onEditConnectorLabel: uiHandlers.onEditConnectorLabel,
     setSpacePanning: (active) => (spacePanning = active),
     syncUiSlice,
@@ -237,6 +237,12 @@
       onWakeReady: (wake) => (wakeLoop = wake),
       onLiveFrameStatuses: (next) => (liveFrameStatuses = next),
       onLiveFramesReady: (coord) => (liveFrameCoord = coord),
+      paletteBinding: {
+        getActions: searchPaletteActions,
+        runAction: (id) => uiHandlers.runAction(id, "palette"),
+        getBoards: () => meta.boards,
+        selectBoard,
+      },
     });
   });
 
@@ -293,13 +299,10 @@
     folders={meta.folders}
     boardDeletedNotice={meta.deletedNotice}
     semanticNodes={view.semanticNodes}
-    searchPaletteActions={(q: string) => filterPaletteActions(bridge, q, isApple, bootSession.readOnly)}
-    onTogglePalette={(open: boolean) => (paletteOpen = open)}
+    {searchPaletteActions}
+    onTogglePalette={togglePalette}
     onToggleSwitcher={(open: boolean) => (switcherOpen = open)}
-    onSelectBoard={(boardId: string) => {
-      meta = { ...meta, deletedNotice: null };
-      void sessionManager?.switchBoard(boardId);
-    }}
+    onSelectBoard={selectBoard}
     onDeletedActiveBoard={(boardId: string) => void sessionManager?.handleDeletedBoard(boardId)}
     onRefreshMetadata={() => sessionManager?.refreshMetadata() ?? Promise.resolve()}
     onDismissDeletedNotice={() => (meta = { ...meta, deletedNotice: null })}

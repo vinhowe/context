@@ -1,2 +1,9 @@
 export { default as AgentsView } from "./AgentsView.svelte";
-export type { AgentDraftSeed, AgentThreadRef } from "./lib/types";
+export { mruStore } from "./lib/mru.svelte";
+export type {
+  PaletteCheckState,
+  SurfacePaletteCommand,
+  SurfacePaletteItem,
+  SurfacePaletteProvider,
+} from "./lib/palette-provider";
+export type { AgentDraftSeed, AgentIssuesTarget, AgentThreadRef } from "./lib/types";

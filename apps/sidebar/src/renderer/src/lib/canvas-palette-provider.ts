@@ -1,0 +1,118 @@
+import { copyText } from "@context/dev-review";
+import type { CopyStore, SurfacePaletteCommand, SurfacePaletteItem, SurfacePaletteProvider } from "@context/agents";
+import type { CanvasPaletteHost, CanvasPaletteSource } from "@context/canvas-web/host";
+
+export interface CanvasPaletteBridgeDeps {
+  readonly copyStore: CopyStore;
+  readonly openQuickPalette: () => void;
+  readonly onOpenBoard: (boardId: string) => void;
+}
+
+export interface CanvasPaletteBridge {
+  readonly host: CanvasPaletteHost;
+  readonly provider: SurfacePaletteProvider;
+  readonly setActive: (active: boolean) => void;
+}
+
+function mapCanvasCommands(source: CanvasPaletteSource | null, copyStore: CopyStore): SurfacePaletteCommand[] {
+  if (!source) return [];
+  const out: SurfacePaletteCommand[] = [];
+  for (const action of source.getActions("")) {
+    if (action.id === "palette.open") continue;
+    const title = copyText(copyStore, action.copy_id).text;
+    const disabledReason =
+      !action.enabled && action.disabled_reason_copy_id
+        ? copyText(copyStore, action.disabled_reason_copy_id).text
+        : undefined;
+    out.push({
+      kind: "command",
+      key: `canvas:cmd:${action.id}`,
+      title,
+      surface: "Canvas",
+      category: action.category,
+      shortcut: action.shortcut ?? undefined,
+      keywords: `${action.id} ${action.category} canvas`,
+      enabled: action.enabled,
+      disabledReason,
+      check: action.check ?? null,
+      run: () => source.runAction(action.id),
+    });
+  }
+  return out;
+}
+
+function mapCanvasBoards(
+  source: CanvasPaletteSource | null,
+  copyStore: CopyStore,
+  active: boolean,
+  openBoard: (boardId: string) => void,
+): SurfacePaletteItem[] {
+  if (!source || source.isGuest()) return [];
+  const activeBoardId = source.getActiveBoardId();
+  const badge = copyText(copyStore, "search.board_badge").text;
+  return source
+    .getBoards()
+    .filter((b) => !b.archived)
+    .map((board) => ({
+      kind: "surface_item" as const,
+      key: `canvas:board:${board.id}`,
+      title: board.title,
+      badge,
+      icon: "board" as const,
+      isCurrent: active && board.id === activeBoardId,
+      keywords: `${board.id} ${board.tags.join(" ")} canvas board`,
+      run: () => openBoard(board.id),
+    }));
+}
+
+async function searchCanvasBoards(
+  source: CanvasPaletteSource | null,
+  copyStore: CopyStore,
+  query: string,
+  opts: { signal: AbortSignal; openBoard: (boardId: string) => void },
+): Promise<SurfacePaletteItem[]> {
+  if (!source || source.isGuest()) return [];
+  const hits = await source.searchWorkspace(query, opts.signal);
+  const badge = copyText(copyStore, "search.hit_badge").text;
+  return hits.map((hit) => ({
+    kind: "surface_item" as const,
+    key: `canvas:hit:${hit.board_id}`,
+    title: hit.board_title,
+    subtitle: hit.snippet ?? undefined,
+    badge,
+    icon: "match" as const,
+    keywords: `canvas board ${hit.board_id}`,
+    run: () => opts.openBoard(hit.board_id),
+  }));
+}
+
+/** Bridge `@context/canvas-web`'s live Rust actions, boards, and FTS5 search into Context's unified Cmd+K switcher. */
+export function createCanvasPaletteBridge(deps: CanvasPaletteBridgeDeps): CanvasPaletteBridge {
+  let source: CanvasPaletteSource | null = null;
+  let active = false;
+
+  const openBoard = (boardId: string): void => {
+    deps.onOpenBoard(boardId);
+    source?.selectBoard(boardId);
+  };
+
+  return {
+    host: {
+      openPalette: deps.openQuickPalette,
+      registerSource: (next) => {
+        source = next;
+      },
+    },
+    provider: {
+      id: "canvas",
+      label: "Canvas",
+      isActive: () => active && source !== null,
+      getCommands: () => mapCanvasCommands(source, deps.copyStore),
+      getItems: () => mapCanvasBoards(source, deps.copyStore, active, openBoard),
+      search: (query, signal) => searchCanvasBoards(source, deps.copyStore, query, { signal, openBoard }),
+    },
+    setActive: (next) => {
+      active = next;
+    },
+  };
+}

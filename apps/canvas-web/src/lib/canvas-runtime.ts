@@ -1,5 +1,5 @@
 import { type BoardSessionManager, createBoardSessionManager } from "#lib/board-session";
-import type { BoardSummary, FolderSummary } from "#lib/boards-api";
+import { type BoardSummary, type FolderSummary, searchWorkspace } from "#lib/boards-api";
 import {
   buildInputController,
   createBrowserBoardDeps,
@@ -9,17 +9,24 @@ import {
 import { createCanvasRafLoop } from "#lib/canvas-loop";
 import type { SurfaceRenderer } from "#lib/gpu/types";
 import { DEFAULT_BOOT_SESSION, type ResolvedBootSession } from "#lib/guest";
+import { getCanvasHostConfig } from "#lib/host-config";
 import type { RawKeyEvent, ToolMode } from "#lib/input";
 import { createLiveFrameCoordinator, type LiveFrameCoordinator } from "#lib/live-frame-controller";
 import type { LiveAppFrameStatus } from "#lib/live-frames";
 import { BlobCache } from "#lib/media/blob-cache";
-
-export type { LiveAppFrameStatus, LiveFrameCoordinator };
 import { attachMediaDropPaste } from "#lib/media/media-import";
 import { resetMediaImportUi } from "#lib/media/media-import-ui";
 import { PdfRasterizer } from "#lib/media/pdf-rasterizer";
 import type { CanvasSyncTransport, SyncStatus } from "#lib/sync";
-import type { CanvasBridge, CanvasViewportInspection, PeerCursor, ToolPrefsSnapshot } from "#lib/wasm/bridge";
+import type {
+  ActionDescriptor,
+  CanvasBridge,
+  CanvasViewportInspection,
+  PeerCursor,
+  ToolPrefsSnapshot,
+} from "#lib/wasm/bridge";
+
+export type { LiveAppFrameStatus, LiveFrameCoordinator };
 
 export interface CanvasRuntimeHost {
   getBridge: () => CanvasBridge | null;
@@ -59,6 +66,14 @@ export interface CanvasRuntimeHost {
   onWakeReady?: ((wake: () => void) => void) | undefined;
   onLiveFrameStatuses?: ((statuses: ReadonlyMap<string, LiveAppFrameStatus>) => void) | undefined;
   onLiveFramesReady?: ((coord: LiveFrameCoordinator | null) => void) | undefined;
+  paletteBinding?:
+    | {
+        getActions: (query: string) => ActionDescriptor[];
+        runAction: (actionId: string) => void;
+        getBoards: () => readonly BoardSummary[];
+        selectBoard: (boardId: string) => void;
+      }
+    | undefined;
 }
 
 function stepHostFrame(
@@ -207,6 +222,23 @@ function attachRuntimeMedia(
   });
 }
 
+function mountPaletteHost(host: CanvasRuntimeHost, getBoot: () => ResolvedBootSession): () => void {
+  const paletteHost = getCanvasHostConfig().paletteHost;
+  const binding = host.paletteBinding;
+  if (!paletteHost || !binding) return () => undefined;
+  paletteHost.registerSource({
+    getActions: binding.getActions,
+    runAction: binding.runAction,
+    getBoards: binding.getBoards,
+    getActiveBoardId: () => getBoot().boardId,
+    selectBoard: binding.selectBoard,
+    searchWorkspace: (query, signal) =>
+      searchWorkspace(query, { includeArchived: false }, signal).then((res) => res.results),
+    isGuest: () => getBoot().isGuest,
+  });
+  return () => paletteHost.registerSource(null);
+}
+
 /** Attach canvas input, RAF render loop, media drop/paste, and multi-board session manager; returns unmount cleanup. */
 export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHost): () => void {
   const abort = new AbortController();
@@ -219,6 +251,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
   };
   const input = createRuntimeInput(el, host, markDirty, () => loop?.schedule());
   const stopLiveFrames = mountLiveFrames(host);
+  const stopPalette = mountPaletteHost(host, () => currentBoot);
   const detachInspect = mountCanvasInspect(host.getBridge);
   const stopModality = watchPrimaryPointerModality(host.getBridge, host.onCommitUi);
   input.attach();
@@ -244,6 +277,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
   });
   return () => {
     abort.abort();
+    stopPalette();
     stopLiveFrames();
     detachInspect();
     detachMedia();

@@ -2,6 +2,7 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import type { Snippet } from "svelte";
 import type { CopyStore } from "./copy";
 import type { BuildInfo } from "./issues.svelte";
+import type { SurfacePaletteProvider } from "./palette-provider";
 
 export interface AgentThreadRef {
   readonly environmentId: EnvironmentId;
@@ -32,6 +33,7 @@ export interface AgentsViewProps {
   initialCanvas?: number | null | undefined;
   outliner?: Snippet<[{ active: boolean }]> | undefined;
   canvas?: Snippet<[{ active: boolean }]> | undefined;
+  paletteProviders?: readonly SurfacePaletteProvider[] | undefined;
   onCaptureScreenshot?: (() => Promise<{ bytes: Uint8Array; ext: string } | null>) | undefined;
   onThreadCreated?: ((environmentId: EnvironmentId, threadId: ThreadId) => void) | undefined;
   onRestartToUpdate?: (() => void) | undefined;
