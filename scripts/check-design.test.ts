@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
-import { ratchetDesign } from "./check-design.ts";
+import { ALWAYS_CLEAN_DESIGN_RULES, ratchetDesign } from "./check-design.ts";
 import { collectKnownTokens, lintDesignFile } from "./design-rules.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
@@ -307,5 +307,33 @@ void describe("ratchetDesign", () => {
     };
     assert.deepEqual(ratchetDesign([oldProblem], [{ ...oldProblem, line: 12 }]), []);
     assert.deepEqual(ratchetDesign([oldProblem], [oldProblem, newProblem]), [newProblem]);
+  });
+
+  void it("never excuses ALWAYS_CLEAN_DESIGN_RULES even when present in the baseline", () => {
+    const expectedAlwaysClean = [
+      "design/no-centered-dot",
+      "design/no-em-dash-copy",
+      "design/no-sparkles-icon",
+      "design/button-has-type",
+      "design/svelte-ignore-reason",
+      "design/no-important",
+      "web/no-legacy-css-prefixes",
+      "web/no-non-passive-scroll-touch",
+      "web/no-clickable-div",
+      "web/require-reduced-motion",
+      "web/no-mega-zindex",
+    ] as const;
+
+    for (const rule of expectedAlwaysClean) {
+      assert.ok(ALWAYS_CLEAN_DESIGN_RULES.has(rule), `expected ${rule} to be always-clean`);
+      const problem = { file: "a.svelte", line: 10, rule, subject: "x", message: "violation" };
+      assert.deepEqual(ratchetDesign([problem], [problem]), [problem]);
+    }
+
+    assert.ok(!ALWAYS_CLEAN_DESIGN_RULES.has("design/no-raw-values"));
+    assert.ok(!ALWAYS_CLEAN_DESIGN_RULES.has("design/no-hardcoded-copy"));
+    assert.ok(!ALWAYS_CLEAN_DESIGN_RULES.has("design/no-native-title-tooltip"));
+    assert.ok(!ALWAYS_CLEAN_DESIGN_RULES.has("design/layout-only-class"));
+    assert.ok(!ALWAYS_CLEAN_DESIGN_RULES.has("web/no-custom-dialog-div"));
   });
 });
