@@ -61,10 +61,8 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   let dist = length(in.local_px);
   let aa = 0.85;
   let dark = in.is_dark > 0.5;
-  let contrast_srgb = select(vec3<f32>(0.14), vec3<f32>(0.94), dark);
-  let halo_srgb = select(vec3<f32>(0.98), vec3<f32>(0.08), dark);
-  let contrast = select(contrast_srgb, srgb_to_linear(contrast_srgb), cam.is_linear > 0.5);
-  let halo = select(halo_srgb, srgb_to_linear(halo_srgb), cam.is_linear > 0.5);
+  let contrast = select(vec3<f32>(0.14), vec3<f32>(0.94), dark);
+  let halo = select(vec3<f32>(0.98), vec3<f32>(0.08), dark);
 
   if (in.kind < 1.5) {
     let r = max(in.radius_px, 1.75);

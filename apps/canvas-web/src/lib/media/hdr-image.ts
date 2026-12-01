@@ -1,4 +1,5 @@
 import type { MediaMime } from "./blob-cache.ts";
+import { type CicpColorInfo, decodeHdrReconstructionSource, type GainMapMetadata } from "./gain-map.ts";
 
 export interface ImageColorCapabilities {
   /** True when the image carries HDR gain maps, PQ/HLG `cICP`, 16-bit depth, AVIF, or wide-gamut ICC metadata. */
@@ -8,7 +9,24 @@ export interface ImageColorCapabilities {
 
 export type GpuImageSource =
   | { kind: "image"; element: HTMLImageElement; width: number; height: number; release: () => void }
-  | { kind: "bitmap"; bitmap: ImageBitmap; width: number; height: number; release: () => void };
+  | { kind: "bitmap"; bitmap: ImageBitmap; width: number; height: number; release: () => void }
+  | {
+      kind: "gainmap";
+      base: ImageBitmap;
+      gainMap: ImageBitmap;
+      meta: GainMapMetadata;
+      width: number;
+      height: number;
+      release: () => void;
+    }
+  | {
+      kind: "cicp";
+      bitmap: ImageBitmap;
+      cicp: CicpColorInfo;
+      width: number;
+      height: number;
+      release: () => void;
+    };
 
 const PNG_SIG_LEN = 8;
 const MAX_PNG_CHUNKS = 64;
@@ -231,7 +249,19 @@ export function wrapBitmapImageSource(bitmap: ImageBitmap): GpuImageSource {
   };
 }
 
-/** Decode verified raster bytes into a `GpuImageSource`, preferring `HTMLImageElement` for HDR/wide-gamut blobs. */
+async function tryDecodeHdrPreferred(
+  bytes: Uint8Array,
+  mime: MediaMime,
+  isHdrOrWide: boolean,
+): Promise<{ source: GpuImageSource; isHdrOrWide: boolean } | null> {
+  const hdrSrc = await decodeHdrReconstructionSource(bytes, mime);
+  if (hdrSrc) return { source: hdrSrc, isHdrOrWide: true };
+  if (!isHdrOrWide) return null;
+  const htmlSrc = await decodeHtmlImageSource(bytes, mime);
+  return htmlSrc ? { source: htmlSrc, isHdrOrWide: true } : null;
+}
+
+/** Decode verified raster bytes into a `GpuImageSource`, preserving gain-map/CICP HDR and wide gamut on float targets. */
 export async function decodeBlobImageSource(opts: {
   bytes: Uint8Array;
   mime: MediaMime;
@@ -240,9 +270,9 @@ export async function decodeBlobImageSource(opts: {
   createBitmapImpl: ((blob: Blob) => Promise<ImageBitmap>) | null;
 }): Promise<{ source: GpuImageSource; isHdrOrWide: boolean } | null> {
   const isHdrOrWide = isWideOrHdrImage(opts.bytes, opts.mime);
-  if (opts.preferHdrElement && isHdrOrWide && !opts.hasCustomBitmapImpl) {
-    const htmlSrc = await decodeHtmlImageSource(opts.bytes, opts.mime);
-    if (htmlSrc) return { source: htmlSrc, isHdrOrWide: true };
+  if (opts.preferHdrElement && !opts.hasCustomBitmapImpl) {
+    const preferred = await tryDecodeHdrPreferred(opts.bytes, opts.mime, isHdrOrWide);
+    if (preferred) return preferred;
   }
   if (!opts.createBitmapImpl) return null;
   try {

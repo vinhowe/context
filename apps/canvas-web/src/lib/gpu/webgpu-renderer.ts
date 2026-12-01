@@ -27,6 +27,7 @@ import {
 import {
   configureWebGpuSurface,
   reconfigureSurfaceToneMapping,
+  resolveDisplayHdrHeadroom,
   type SurfaceColorConfig,
   watchDisplayDynamicRange,
 } from "./webgpu-surface";
@@ -90,12 +91,17 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     this.rectStore = new DynamicStorageBuffer(device, this.rectPipeline, this.uniformBuf);
     this.inkStore = new DynamicStorageBuffer(device, this.inkPipeline, this.uniformBuf);
     this.compositePass = new InkCompositePass(device, format, COMPOSITE_WGSL);
-    this.imagePass = new ImagePass(device, format, this.uniformBuf, { ...cfg.options, canvas });
+    this.imagePass = new ImagePass(device, format, this.uniformBuf, {
+      ...cfg.options,
+      canvas,
+      hdrHeadroom: resolveDisplayHdrHeadroom(cfg.surface.toneMappingMode === "extended"),
+    });
     this.slugPass = new SlugPass(device, format, this.uniformBuf);
     this.stopWatchingDynamicRange = watchDisplayDynamicRange((hdrActive) => {
       const next = reconfigureSurfaceToneMapping(this.ctx, this.device, this.surfaceConfig, hdrActive);
       if (next !== this.surfaceConfig) {
         this.surfaceConfig = next;
+        this.imagePass.setHdrHeadroom(resolveDisplayHdrHeadroom(next.toneMappingMode === "extended"));
         this.onSurfaceDirty?.();
       }
     });

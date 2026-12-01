@@ -3,8 +3,7 @@ import { computeBucketTargetSize } from "../media/pdf-rasterizer.ts";
 import type { LiveAppFrameBitmap } from "../live-frames.ts";
 import type { ImageAssetDescriptor } from "../wasm/types.ts";
 import { isSafeImageDataUrl } from "../wasm/widget-types.ts";
-import type { HtmlInCanvasPool, WidgetHtmlSource } from "./html-in-canvas.ts";
-import type { LiveFrameTexturePool } from "./live-frame-pool.ts";
+import type { WidgetHtmlSource } from "./html-in-canvas.ts";
 import {
   createStagingBuffers,
   ensureStagingBuffers,
@@ -26,6 +25,7 @@ import {
   encodeImageQuadRuns,
   fetchAndCommitMediaImage,
   fetchAndRasterizePdfPage,
+  type ImagePassGpuResources,
   uploadGpuImageTexture,
 } from "./image-pass-setup.ts";
 import {
@@ -36,19 +36,15 @@ import {
   IMAGE_STATE_TEXTURE,
 } from "./image-shader.ts";
 import type { FrameView, MediaRenderContext } from "./types.ts";
-import { type DynamicStorageBuffer, isLinearSurfaceFormat } from "./webgpu-helpers.ts";
-import type { GpuBufferLike, GpuDeviceLike, GpuPassLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
+import { isLinearSurfaceFormat } from "./webgpu-helpers.ts";
+import type { GpuBufferLike, GpuDeviceLike, GpuPassLike } from "./webgpu-types.ts";
 
 export type { ImagePassOptions };
 
 /** WebGPU `DRAW_OP_IMAGE` pass managing texture cache, PDF zoom upgrades, and run batching. */
 export class ImagePass {
   private readonly device: GpuDeviceLike;
-  private readonly pipeline: GpuPipelineLike;
-  private readonly quadStore: DynamicStorageBuffer;
-  private readonly sampler: unknown;
-  private readonly fallbackTexture: GpuTextureLike;
-  private readonly fallbackBindGroup: unknown;
+  private readonly gpu: ImagePassGpuResources;
   private readonly maxDim: number;
   private readonly isLinear: boolean;
   private readonly cfg: ReturnType<typeof resolveImagePassConfig>;
@@ -59,8 +55,7 @@ export class ImagePass {
   private quadBindGroups: unknown[] = [];
   private uploadedQuadCount = 0;
   private mediaCtx: MediaRenderContext;
-  private htmlInCanvas: HtmlInCanvasPool | null = null;
-  private readonly liveFrames: LiveFrameTexturePool;
+  private hdrHeadroom: number;
   private frameIsDark = false;
   private disposed = false;
 
@@ -72,50 +67,43 @@ export class ImagePass {
   ) {
     this.device = device;
     this.isLinear = isLinearSurfaceFormat(format);
+    this.hdrHeadroom = options.hdrHeadroom ?? (this.isLinear ? 3.5 : 1.0);
     this.cfg = resolveImagePassConfig(device, options);
     this.maxDim = this.cfg.maxDim;
     this.cache = new ImageTextureCache(this.cfg.maxCachedTextures, this.cfg.missingRetryCooldownMs);
     this.mediaCtx = this.cfg.mediaCtx;
-    const gpu = createImagePassGpuResources({
-      device,
-      format,
-      uniformBuf,
-      maxDim: this.maxDim,
-      canvas: options.canvas,
-    });
-    ({
-      pipeline: this.pipeline,
-      quadStore: this.quadStore,
-      sampler: this.sampler,
-      fallbackTexture: this.fallbackTexture,
-      fallbackBindGroup: this.fallbackBindGroup,
-      htmlInCanvas: this.htmlInCanvas,
-      liveFrames: this.liveFrames,
-    } = gpu);
+    this.gpu = createImagePassGpuResources({ device, format, uniformBuf, maxDim: this.maxDim, canvas: options.canvas });
+  }
+
+  setHdrHeadroom(headroom: number): void {
+    const clamped = Math.max(1.0, headroom);
+    if (Math.abs(clamped - this.hdrHeadroom) < 0.05) return;
+    this.hdrHeadroom = clamped;
+    if (this.cache.evictHdrReconstructed()) this.mediaCtx.onAssetReady?.();
   }
 
   get supportsHtmlInCanvas(): boolean {
-    return this.htmlInCanvas !== null;
+    return this.gpu.htmlInCanvas !== null;
   }
   setWidgetSources(sources: ReadonlyMap<string, WidgetHtmlSource>): void {
-    this.htmlInCanvas?.syncSources(sources);
+    this.gpu.htmlInCanvas?.syncSources(sources);
   }
   uploadLiveFrame(frame: LiveAppFrameBitmap): void {
-    this.liveFrames.uploadFrame(frame);
+    this.gpu.liveFrames.uploadFrame(frame);
   }
   evictLiveFrame(frameId: string): void {
-    this.liveFrames.evict(frameId);
+    this.gpu.liveFrames.evict(frameId);
   }
   retainLiveFrames(activeIds: ReadonlySet<string>): void {
-    this.liveFrames.retainOnly(activeIds);
+    this.gpu.liveFrames.retainOnly(activeIds);
   }
 
   setMediaContext(ctx: MediaRenderContext): void {
     const scopeChanged = ctx.boardId !== this.mediaCtx.boardId || ctx.isGuest !== this.mediaCtx.isGuest;
     const cbChanged = ctx.onAssetStatusChange !== this.mediaCtx.onAssetStatusChange;
     this.mediaCtx = ctx;
-    this.htmlInCanvas?.setOnDirty(ctx.onAssetReady);
-    this.liveFrames.setOnDirty(ctx.onAssetReady);
+    this.gpu.htmlInCanvas?.setOnDirty(ctx.onAssetReady);
+    this.gpu.liveFrames.setOnDirty(ctx.onAssetReady);
     if (scopeChanged) this.cache.clearNonLoadingStatuses();
     if (scopeChanged || cbChanged) this.statusReporter.clear();
   }
@@ -140,35 +128,36 @@ export class ImagePass {
       const origFlags = this.staging.u32[base + 10] ?? 0;
       const slot = this.resolveQuadSlot(texId, origFlags);
       this.staging.u32[base + 10] = (origFlags & ~0x3) | (slot.state & 0x3);
-      this.quadBindGroups[q] = slot.state === IMAGE_STATE_TEXTURE ? slot.bindGroup : this.fallbackBindGroup;
+      this.quadBindGroups[q] = slot.state === IMAGE_STATE_TEXTURE ? slot.bindGroup : this.gpu.fallbackBindGroup;
     }
-    this.quadStore.upload(this.staging.f32.subarray(0, neededFloats));
+    this.gpu.quadStore.upload(this.staging.f32.subarray(0, neededFloats));
   }
 
   private resolveQuadSlot(texId: number, origFlags: number): ResolvedSlot {
     if (texId === 0) {
-      return { state: origFlags & 0x3 || IMAGE_STATE_CORRUPT, bindGroup: this.fallbackBindGroup };
+      return { state: origFlags & 0x3 || IMAGE_STATE_CORRUPT, bindGroup: this.gpu.fallbackBindGroup };
     }
-    return this.slotByTexId.get(texId) ?? { state: IMAGE_STATE_MISSING, bindGroup: this.fallbackBindGroup };
+    return this.slotByTexId.get(texId) ?? { state: IMAGE_STATE_MISSING, bindGroup: this.gpu.fallbackBindGroup };
   }
 
   encode(pass: GpuPassLike, start: number, count: number): void {
     if (this.disposed) return;
     const end = Math.min(this.uploadedQuadCount, start + count);
     if (start < 0 || start >= end) return;
-    pass.setPipeline(this.pipeline);
-    pass.setBindGroup(0, this.quadStore.bindGroup);
-    encodeImageQuadRuns(pass, { start, end }, this.quadBindGroups, this.fallbackBindGroup);
+    pass.setPipeline(this.gpu.pipeline);
+    pass.setBindGroup(0, this.gpu.quadStore.bindGroup);
+    encodeImageQuadRuns(pass, { start, end }, this.quadBindGroups, this.gpu.fallbackBindGroup);
   }
 
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    this.quadStore.destroy();
-    this.fallbackTexture.destroy();
-    this.htmlInCanvas?.dispose();
-    this.htmlInCanvas = null;
-    this.liveFrames.dispose();
+    this.gpu.quadStore.destroy();
+    this.gpu.fallbackTexture.destroy();
+    this.gpu.htmlInCanvas?.dispose();
+    this.gpu.htmlInCanvas = null;
+    this.gpu.liveFrames.dispose();
+    this.gpu.hdrReconstructor?.dispose();
     this.cache.dispose();
     this.statusReporter.clear();
     this.slotByTexId.clear();
@@ -185,14 +174,14 @@ export class ImagePass {
   }
 
   private resolveWidgetHtml(desc: ImageAssetDescriptor): ResolvedSlot {
-    const slot = this.liveFrames.resolve(desc.node_id) ?? this.htmlInCanvas?.resolve(desc, this.frameIsDark);
+    const slot = this.gpu.liveFrames.resolve(desc.node_id) ?? this.gpu.htmlInCanvas?.resolve(desc, this.frameIsDark);
     if (slot) return slot;
     if (desc.data_url && isSafeImageDataUrl(desc.data_url)) return this.resolveWidgetSnapshot(desc);
-    return { state: IMAGE_STATE_LOADING, bindGroup: this.fallbackBindGroup };
+    return this.fallbackSlot(IMAGE_STATE_LOADING);
   }
 
   private fallbackSlot(state: number): ResolvedSlot {
-    return { state, bindGroup: this.fallbackBindGroup };
+    return { state, bindGroup: this.gpu.fallbackBindGroup };
   }
 
   private resolveMediaImage(desc: ImageAssetDescriptor): ResolvedSlot {
@@ -251,19 +240,19 @@ export class ImagePass {
 
   private resolveWidgetSnapshot(desc: ImageAssetDescriptor): ResolvedSlot {
     const url = desc.data_url;
-    if (!url || !isSafeImageDataUrl(url)) return { state: IMAGE_STATE_CORRUPT, bindGroup: this.fallbackBindGroup };
+    if (!url || !isSafeImageDataUrl(url)) return this.fallbackSlot(IMAGE_STATE_CORRUPT);
     const key = `widget:${hashString64(url)}:${url.length}`;
     const hit = this.cache.touch(key);
     if (hit) return { state: IMAGE_STATE_TEXTURE, bindGroup: hit.bindGroup };
     const status = this.cache.statusByKey.get(key);
-    if (status) return { state: stateToCode(status), bindGroup: this.fallbackBindGroup };
+    if (status) return this.fallbackSlot(stateToCode(status));
     this.cache.statusByKey.set(key, "loading");
     void decodeWidgetSnapshotBitmap(url, this.cfg.createBitmapImpl).then((bitmap) =>
       bitmap
         ? this.commitImageSource({ key, source: wrapBitmapImageSource(bitmap), isHdrOrWide: false })
         : this.markTerminalStatus(key, "corrupt"),
     );
-    return { state: IMAGE_STATE_LOADING, bindGroup: this.fallbackBindGroup };
+    return this.fallbackSlot(IMAGE_STATE_LOADING);
   }
 
   private mediaLoaderDeps() {
@@ -298,14 +287,16 @@ export class ImagePass {
     try {
       const entry = await uploadGpuImageTexture({
         device: this.device,
-        pipeline: this.pipeline,
-        sampler: this.sampler,
+        pipeline: this.gpu.pipeline,
+        sampler: this.gpu.sampler,
         source,
         maxDim: this.maxDim,
         resizeBitmapImpl: this.cfg.resizeBitmapImpl,
         isDisposed: () => this.disposed,
         isLinear: this.isLinear,
         isHdrOrWide,
+        hdrReconstructor: this.gpu.hdrReconstructor,
+        hdrHeadroom: this.hdrHeadroom,
       });
       if (!entry) return;
       this.cache.store(key, entry, pdfPageKey);

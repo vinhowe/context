@@ -176,15 +176,15 @@ void describe("WebGPU HDR surface negotiation (ctx-47137d)", () => {
   });
 });
 
-void describe("Linear target GPU texture format selection & HDR upload (ctx-47137d)", () => {
-  void it("picks rgba16float for HDR/wide-gamut images, rgba8unorm-srgb for SDR on linear targets, and rgba8unorm on SDR targets", () => {
+void describe("Extended-sRGB target GPU texture format selection & HDR reconstruction (ctx-47137d)", () => {
+  void it("picks rgba16float for HDR/wide-gamut images and rgba8unorm for SDR on extendedSRGB & SDR targets", () => {
     assert.equal(selectUploadTextureFormat(true, true), "rgba16float");
-    assert.equal(selectUploadTextureFormat(true, false), "rgba8unorm-srgb");
+    assert.equal(selectUploadTextureFormat(true, false), "rgba8unorm");
     assert.equal(selectUploadTextureFormat(false, true), "rgba8unorm");
     assert.equal(selectUploadTextureFormat(false, false), "rgba8unorm");
   });
 
-  void it("uploads HDR media images into rgba16float and SDR media images into rgba8unorm-srgb on linear targets", async () => {
+  void it("uploads HDR media images into rgba16float and SDR media images into rgba8unorm on extendedSRGB targets", async () => {
     const { device, uniformBuf, createdTextures, copies } = makeFakeDevice();
     const shaHdr = "a".repeat(64);
     const shaSdr = "b".repeat(64);
@@ -284,24 +284,23 @@ void describe("Linear target GPU texture format selection & HDR upload (ctx-4713
     assert.equal(hdrCopy.format, "rgba16float");
     assert.equal(hdrCopy.colorSpace, "srgb");
     assert.equal(hdrCopy.premult, true);
-    assert.equal(sdrCopy.format, "rgba8unorm-srgb");
+    assert.equal(sdrCopy.format, "rgba8unorm");
     assert.equal(sdrCopy.colorSpace, "srgb");
     assert.ok(createdTextures.some((t) => t.format === "rgba16float" && t.size[0] === 320));
-    assert.ok(createdTextures.some((t) => t.format === "rgba8unorm-srgb" && t.size[0] === 120));
+    assert.ok(createdTextures.some((t) => t.format === "rgba8unorm" && t.size[0] === 120));
     pass.dispose();
   });
 
-  void it("creates bgra8unorm-srgb live frame textures on linear targets for hardware sRGB decode", () => {
+  void it("creates bgra8unorm live frame textures matching WebGPU extendedSRGB swapchain encoding", () => {
     const { device, createdTextures } = makeFakeDevice();
     const pool = new LiveFrameTexturePool({
       device,
       pipeline: { getBindGroupLayout: () => ({}) },
       sampler: {},
       maxDim: 4096,
-      isLinear: true,
     });
     pool.uploadFrame({ frameId: "f1", width: 8, height: 4, bgra: new Uint8Array(8 * 4 * 4), seq: 1 });
-    assert.equal(createdTextures[0]?.format, "bgra8unorm-srgb");
+    assert.equal(createdTextures[0]?.format, "bgra8unorm");
     pool.dispose();
   });
 });

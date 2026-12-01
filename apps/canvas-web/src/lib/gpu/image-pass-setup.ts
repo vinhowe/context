@@ -1,4 +1,6 @@
 import { type GpuImageSource, wrapBitmapImageSource } from "../media/hdr-image.ts";
+import { HdrReconstructor } from "./hdr-reconstruct.ts";
+import { clampAspectDims, uploadReconstructedCicp, uploadReconstructedGainMap } from "./hdr-upload.ts";
 import { HtmlInCanvasPool, supportsHtmlInCanvas } from "./html-in-canvas.ts";
 import {
   decodeDataUrlBlob,
@@ -28,6 +30,7 @@ export interface ImagePassGpuResources {
   fallbackBindGroup: unknown;
   htmlInCanvas: HtmlInCanvasPool | null;
   liveFrames: LiveFrameTexturePool;
+  hdrReconstructor: HdrReconstructor | null;
 }
 
 /** Create `ImagePass` WebGPU pipeline, linear sampler, 1x1 fallback texture, and optional HTML-in-Canvas pool. */
@@ -57,17 +60,20 @@ export function createImagePassGpuResources(opts: {
   const isLinear = isLinearSurfaceFormat(format);
   const htmlInCanvas =
     canvas && supportsHtmlInCanvas(canvas, device)
-      ? new HtmlInCanvasPool({
-          canvas,
-          device,
-          pipeline,
-          sampler,
-          maxDim,
-          isLinear,
-        })
+      ? new HtmlInCanvasPool({ canvas, device, pipeline, sampler, maxDim })
       : null;
-  const liveFrames = new LiveFrameTexturePool({ device, pipeline, sampler, maxDim, isLinear });
-  return { pipeline, quadStore, sampler, fallbackTexture, fallbackBindGroup, htmlInCanvas, liveFrames };
+  const liveFrames = new LiveFrameTexturePool({ device, pipeline, sampler, maxDim });
+  const hdrReconstructor = isLinear ? new HdrReconstructor(device) : null;
+  return {
+    pipeline,
+    quadStore,
+    sampler,
+    fallbackTexture,
+    fallbackBindGroup,
+    htmlInCanvas,
+    liveFrames,
+    hdrReconstructor,
+  };
 }
 
 /** Decode a safe widget snapshot data URL into an `ImageBitmap`, returning `null` on invalid or failed decode. */
@@ -197,28 +203,35 @@ export interface CommitImageSourceOpts {
   ref?: MediaAssetRef | undefined;
 }
 
-/** Choose GPU texture format matching the render target's color encoding and the image's dynamic range. */
-export function selectUploadTextureFormat(
-  isLinear: boolean,
-  isHdrOrWide: boolean,
-): "rgba16float" | "rgba8unorm-srgb" | "rgba8unorm" {
-  if (!isLinear) return "rgba8unorm";
-  return isHdrOrWide ? "rgba16float" : "rgba8unorm-srgb";
+/** Choose GPU texture format: `rgba16float` (`extendedSRGB`) for HDR/wide-gamut images, `rgba8unorm` for SDR. */
+export function selectUploadTextureFormat(isLinear: boolean, isHdrOrWide: boolean): "rgba16float" | "rgba8unorm" {
+  return isLinear && isHdrOrWide ? "rgba16float" : "rgba8unorm";
+}
+
+type SimpleImageSource = Extract<GpuImageSource, { kind: "image" | "bitmap" }>;
+
+function unwrapFallbackSource(source: GpuImageSource): SimpleImageSource {
+  if (source.kind === "gainmap") {
+    source.gainMap.close();
+    return wrapBitmapImageSource(source.base) as Extract<GpuImageSource, { kind: "bitmap" }>;
+  }
+  if (source.kind === "cicp") {
+    return wrapBitmapImageSource(source.bitmap) as Extract<GpuImageSource, { kind: "bitmap" }>;
+  }
+  return source;
 }
 
 async function downscaleOversizedSource(
-  source: GpuImageSource,
+  source: SimpleImageSource,
   maxDim: number,
   resizeBitmapImpl: (bmp: ImageBitmap, w: number, h: number) => Promise<ImageBitmap>,
-): Promise<GpuImageSource> {
+): Promise<SimpleImageSource> {
   if (source.width <= maxDim && source.height <= maxDim) return source;
-  const scale = maxDim / Math.max(source.width, source.height);
-  const w = Math.max(1, Math.round(source.width * scale));
-  const h = Math.max(1, Math.round(source.height * scale));
+  const [w, h] = clampAspectDims(source.width, source.height, maxDim);
   if (source.kind === "bitmap") {
     const resized = await resizeBitmapImpl(source.bitmap, w, h);
     source.release();
-    return wrapBitmapImageSource(resized);
+    return wrapBitmapImageSource(resized) as Extract<GpuImageSource, { kind: "bitmap" }>;
   }
   if (typeof globalThis.createImageBitmap === "function") {
     const resized = await globalThis.createImageBitmap(source.element, {
@@ -227,7 +240,7 @@ async function downscaleOversizedSource(
       resizeQuality: "high",
     });
     source.release();
-    return wrapBitmapImageSource(resized);
+    return wrapBitmapImageSource(resized) as Extract<GpuImageSource, { kind: "bitmap" }>;
   }
   return source;
 }
@@ -242,23 +255,39 @@ export async function uploadGpuImageTexture(opts: {
   isDisposed: () => boolean;
   isLinear: boolean;
   isHdrOrWide: boolean;
+  hdrReconstructor?: HdrReconstructor | null | undefined;
+  hdrHeadroom?: number | undefined;
 }): Promise<TextureEntry | null> {
-  const src = await downscaleOversizedSource(opts.source, opts.maxDim, opts.resizeBitmapImpl);
+  if (opts.hdrReconstructor && opts.source.kind === "gainmap") {
+    return uploadReconstructedGainMap({
+      ...opts,
+      reconstructor: opts.hdrReconstructor,
+      source: opts.source,
+      hdrHeadroom: opts.hdrHeadroom ?? 3.5,
+    });
+  }
+  if (opts.hdrReconstructor && opts.source.kind === "cicp") {
+    return uploadReconstructedCicp({
+      ...opts,
+      reconstructor: opts.hdrReconstructor,
+      source: opts.source,
+      hdrHeadroom: opts.hdrHeadroom ?? 3.5,
+    });
+  }
+  const src = await downscaleOversizedSource(unwrapFallbackSource(opts.source), opts.maxDim, opts.resizeBitmapImpl);
   if (opts.isDisposed()) {
     src.release();
     return null;
   }
   const w = Math.min(src.width, opts.maxDim);
   const h = Math.min(src.height, opts.maxDim);
-  const format = selectUploadTextureFormat(opts.isLinear, opts.isHdrOrWide);
   const texture = opts.device.createTexture({
     size: [w, h],
-    format,
+    format: selectUploadTextureFormat(opts.isLinear, opts.isHdrOrWide),
     usage: TEX_USAGE_SAMPLED | TEX_USAGE_COPY_DST | TEX_USAGE_RENDER_TARGET,
   });
-  const extSource = src.kind === "image" ? src.element : src.bitmap;
   opts.device.queue.copyExternalImageToTexture(
-    { source: extSource },
+    { source: src.kind === "image" ? src.element : src.bitmap },
     opts.isLinear ? { texture, colorSpace: "srgb", premultipliedAlpha: true } : { texture, premultipliedAlpha: true },
     [w, h],
   );

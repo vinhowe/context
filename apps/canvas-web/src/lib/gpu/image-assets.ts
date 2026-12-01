@@ -16,11 +16,13 @@ export interface ImagePassOptions {
   missingRetryCooldownMs?: number | undefined;
   nowMs?: (() => number) | undefined;
   mediaContext?: MediaRenderContext | undefined;
+  hdrHeadroom?: number | undefined;
 }
 
 export interface TextureEntry {
   texture: GpuTextureLike;
   bindGroup: unknown;
+  isHdrReconstructed?: boolean | undefined;
 }
 
 export interface ResolvedSlot {
@@ -280,6 +282,17 @@ export class ImageTextureCache {
       if (this.statusByKey.get(assetKey) === "loading") this.statusByKey.delete(assetKey);
     }
     this.pendingPdfAssetByPage.clear();
+  }
+
+  evictHdrReconstructed(): boolean {
+    let evicted = false;
+    for (const [key, entry] of this.texByKey) {
+      if (!entry.isHdrReconstructed) continue;
+      entry.texture.destroy();
+      this.texByKey.delete(key);
+      evicted = true;
+    }
+    return evicted;
   }
 
   dispose(): void {

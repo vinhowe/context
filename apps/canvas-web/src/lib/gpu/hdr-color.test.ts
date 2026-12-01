@@ -63,7 +63,9 @@ void describe("HDR Slice 1: unified extended linear sRGB (scRGB) color pipeline 
       assert.match(wgsl, /is_linear:\s*f32/, `${name} must declare is_linear in CameraUniforms`);
       assert.match(wgsl, /encode_surface_rgb/, `${name} must route RGB through encode_surface_rgb`);
     }
-    assert.match(SLUG_WGSL, /pow\(raw_cov,\s*mix\(0\.72,\s*1\.28,\s*lum\)\)/);
+    assert.match(GRID_WGSL, /fn linear_to_extended_srgb\(/);
+    assert.match(GRID_WGSL, /return linear_to_extended_srgb\(lin\)/);
+    assert.doesNotMatch(SLUG_WGSL, /pow\(raw_cov,\s*mix\(0\.72,\s*1\.28,\s*lum\)\)/);
 
     for (const metalFile of [
       "apps/canvas-ipad/Sources/Shaders.metal",

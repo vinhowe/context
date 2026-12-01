@@ -1,6 +1,7 @@
 // WGSL shaders consuming Rust's 48-byte (12 x f32) aligned GPU buffers directly.
-// Colors arrive from Rust in extended linear sRGB (scRGB) and either emit linear directly for
-// rgba16float HDR/wide-gamut targets (`cam.is_linear > 0.5`) or sRGB-encode for 8-bit SDR targets.
+// Colors arrive from Rust in extended linear sRGB (scRGB). WebGPU `rgba16float` + `colorSpace: "srgb"`
+// swapchains expect unclamped signed extended sRGB gamma (`extendedSRGB`, where > 1.0 drives EDR
+// headroom and < 0.0 encodes wide-gamut P3/BT.2020), while 8-bit SDR targets clamp to [0, 1] sRGB.
 
 export const COLOR_MATH_WGSL = /* wgsl */ `
 fn linear_channel_to_srgb(v: f32) -> f32 {
@@ -19,19 +20,31 @@ fn linear_to_srgb(rgb: vec3<f32>) -> vec3<f32> {
   );
 }
 
-fn srgb_channel_to_linear(v: f32) -> f32 {
-  let c = clamp(v, 0.0, 1.0);
-  if (c <= 0.04045) {
-    return c / 12.92;
-  }
-  return pow((c + 0.055) / 1.055, 2.4);
+fn linear_channel_to_extended_srgb(v: f32) -> f32 {
+  let a = abs(v);
+  let e = select(1.055 * pow(a, 1.0 / 2.4) - 0.055, a * 12.92, a <= 0.0031308);
+  return select(e, -e, v < 0.0);
 }
 
-fn srgb_to_linear(rgb: vec3<f32>) -> vec3<f32> {
+fn linear_to_extended_srgb(rgb: vec3<f32>) -> vec3<f32> {
   return vec3<f32>(
-    srgb_channel_to_linear(rgb.r),
-    srgb_channel_to_linear(rgb.g),
-    srgb_channel_to_linear(rgb.b),
+    linear_channel_to_extended_srgb(rgb.r),
+    linear_channel_to_extended_srgb(rgb.g),
+    linear_channel_to_extended_srgb(rgb.b),
+  );
+}
+
+fn extended_srgb_channel_to_linear(v: f32) -> f32 {
+  let a = abs(v);
+  let l = select(pow((a + 0.055) / 1.055, 2.4), a / 12.92, a <= 0.04045);
+  return select(l, -l, v < 0.0);
+}
+
+fn extended_srgb_to_linear(rgb: vec3<f32>) -> vec3<f32> {
+  return vec3<f32>(
+    extended_srgb_channel_to_linear(rgb.r),
+    extended_srgb_channel_to_linear(rgb.g),
+    extended_srgb_channel_to_linear(rgb.b),
   );
 }
 
@@ -57,7 +70,7 @@ fn oklch_to_linear(l: f32, c: f32, h_deg: f32) -> vec3<f32> {
 
 fn encode_surface_rgb(lin: vec3<f32>, is_linear: f32) -> vec3<f32> {
   if (is_linear > 0.5) {
-    return lin;
+    return linear_to_extended_srgb(lin);
   }
   return linear_to_srgb(lin);
 }
@@ -239,12 +252,11 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   }
 
   let fill_srgb = linear_to_srgb(in.color.rgb);
-  let border_srgb = select(
+  let border_col = select(
     max(fill_srgb * 0.86, vec3<f32>(0.0)),
     min(fill_srgb * 1.18 + 0.08, vec3<f32>(1.0)),
     cam.is_dark > 0.5,
   );
-  let border_col = select(border_srgb, srgb_to_linear(border_srgb), cam.is_linear > 0.5);
   let fill_a = in.color.a * fill_cov;
   let out_a = clamp(max(fill_a, border_cov * 0.85), 0.0, 1.0);
   if (out_a < 0.002) {

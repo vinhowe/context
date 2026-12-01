@@ -18,6 +18,25 @@ export interface MediaQueryListLike {
 export type MatchMediaFn = (query: string) => MediaQueryListLike;
 
 const HDR_MEDIA_QUERY = "(dynamic-range: high)";
+const DEFAULT_DESKTOP_HDR_HEADROOM = 3.5;
+const MAX_DESKTOP_HDR_HEADROOM = 8.0;
+
+/**
+ * Resolve target linear HDR headroom for desktop WebGPU rendering (`1.0` on SDR displays,
+ * `window.screen.highDynamicRangeHeadroom` when exposed, or a balanced 3.5× EDR headroom on HDR displays).
+ */
+export function resolveDisplayHdrHeadroom(
+  hdrActive: boolean,
+  screenOverride?: { highDynamicRangeHeadroom?: number },
+): number {
+  if (!hdrActive) return 1.0;
+  const scr = screenOverride ?? (globalThis.screen as { highDynamicRangeHeadroom?: number } | undefined);
+  const reported = scr?.highDynamicRangeHeadroom;
+  if (typeof reported === "number" && Number.isFinite(reported) && reported > 1.0) {
+    return Math.min(MAX_DESKTOP_HDR_HEADROOM, reported);
+  }
+  return DEFAULT_DESKTOP_HDR_HEADROOM;
+}
 
 function defaultMatchMedia(): MatchMediaFn | null {
   if (typeof globalThis.matchMedia !== "function") return null;
