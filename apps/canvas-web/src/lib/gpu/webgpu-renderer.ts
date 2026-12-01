@@ -1,6 +1,14 @@
 import type { LiveAppFrameBitmap } from "../live-frames";
 import type { WidgetHtmlSource } from "./html-in-canvas";
 import { ImagePass, type ImagePassOptions } from "./image-pass";
+import {
+  collectInkRun,
+  type CorePipelines,
+  createCorePipelines,
+  createGpuExecTracker,
+  encodePlannedInkRun,
+  formatSlowRenderPhase,
+} from "./ink-batch";
 import { COMPOSITE_WGSL, RETICLE_WGSL } from "./reticle-shader";
 import { GRID_WGSL, INK_WGSL, RECT_WGSL } from "./shaders";
 import { SlugPass } from "./slug-pass";
@@ -17,13 +25,9 @@ import {
 } from "./types";
 import {
   beginColorPass,
-  createPipeline,
   decodeDrawOp,
   DynamicStorageBuffer,
-  type FrameUniformBuffers,
   InkCompositePass,
-  USAGE_COPY_DST,
-  USAGE_UNIFORM,
   writeFrameUniforms,
 } from "./webgpu-helpers";
 import {
@@ -38,23 +42,11 @@ import {
   syncCanvasPixelSize,
   watchDisplayDynamicRange,
 } from "./webgpu-surface";
-import type {
-  GpuCanvasContextLike,
-  GpuCommandEncoderLike,
-  GpuDeviceLike,
-  GpuPassLike,
-  GpuPipelineLike,
-} from "./webgpu-types";
+import type { GpuCanvasContextLike, GpuCommandEncoderLike, GpuDeviceLike, GpuPassLike } from "./webgpu-types";
 
 class WebGpuSurfaceRenderer implements SurfaceRenderer {
   readonly backend = "webgpu" as const;
-  private uniforms: FrameUniformBuffers;
-  private gridPipeline: GpuPipelineLike;
-  private rectPipeline: GpuPipelineLike;
-  private inkPipeline: GpuPipelineLike;
-  private reticlePipeline: GpuPipelineLike;
-  private gridBindGroup: unknown;
-  private reticleBindGroup: unknown;
+  private core: CorePipelines;
   private rectStore: DynamicStorageBuffer;
   private inkStore: DynamicStorageBuffer;
   private compositePass: InkCompositePass;
@@ -67,6 +59,8 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   private overlayActive = false;
   private lastOverlaySplit = 0;
   private lastDrawOpCount = 0;
+  private lastSlowPhase: string | null = null;
+  private gpuExecTracker: ReturnType<typeof createGpuExecTracker>;
   private onSurfaceDirty: (() => void) | undefined;
   private stopWatchingDynamicRange: () => void;
 
@@ -78,33 +72,17 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   ) {
     this.surfaceConfig = cfg.surface;
     this.gpuErrors = attachGpuErrorTelemetry(device);
+    this.gpuExecTracker = createGpuExecTracker(device);
     const format = cfg.surface.format;
-    const uniformBuf = device.createBuffer({ size: 32, usage: USAGE_UNIFORM | USAGE_COPY_DST });
-    const reticleBuf = device.createBuffer({ size: 32, usage: USAGE_UNIFORM | USAGE_COPY_DST });
-    this.uniforms = {
-      uniformBuf,
-      reticleBuf,
-      uniformScratch: new Float32Array(8),
-      reticleScratch: new Float32Array(8),
-    };
-    this.gridPipeline = createPipeline(device, GRID_WGSL, format, "none");
-    this.rectPipeline = createPipeline(device, RECT_WGSL, format, "straight");
-    this.inkPipeline = createPipeline(device, INK_WGSL, format, "straight");
-    this.reticlePipeline = createPipeline(device, RETICLE_WGSL, format, "straight");
-
-    this.gridBindGroup = device.createBindGroup({
-      layout: this.gridPipeline.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: { buffer: uniformBuf } }],
+    this.core = createCorePipelines(device, format, {
+      grid: GRID_WGSL,
+      rect: RECT_WGSL,
+      ink: INK_WGSL,
+      reticle: RETICLE_WGSL,
     });
-    this.reticleBindGroup = device.createBindGroup({
-      layout: this.reticlePipeline.getBindGroupLayout(0),
-      entries: [
-        { binding: 0, resource: { buffer: uniformBuf } },
-        { binding: 1, resource: { buffer: reticleBuf } },
-      ],
-    });
-    this.rectStore = new DynamicStorageBuffer(device, this.rectPipeline, uniformBuf);
-    this.inkStore = new DynamicStorageBuffer(device, this.inkPipeline, uniformBuf);
+    const uniformBuf = this.core.uniforms.uniformBuf;
+    this.rectStore = new DynamicStorageBuffer(device, this.core.rectPipeline, uniformBuf);
+    this.inkStore = new DynamicStorageBuffer(device, this.core.inkPipeline, uniformBuf);
     this.compositePass = new InkCompositePass(device, format, COMPOSITE_WGSL);
     this.imagePass = new ImagePass(device, format, uniformBuf, {
       ...cfg.options,
@@ -164,19 +142,32 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     this.imagePass.setMediaContext(ctx);
   }
 
+  lastSlowRenderPhase(): string | null {
+    return this.lastSlowPhase;
+  }
+  setGpuExecCallback(cb: ((execMs: number) => void) | null): void {
+    this.gpuExecTracker.setCallback(cb);
+  }
+
   render(frame: FrameView): void {
+    const t0 = performance.now();
     const pixelW = Math.max(1, Math.round(frame.viewportW * frame.dpr));
     const pixelH = Math.max(1, Math.round(frame.viewportH * frame.dpr));
     syncCanvasPixelSize(this.canvas, pixelW, pixelH);
 
-    writeFrameUniforms(this.device, this.uniforms, frame, this.surfaceConfig.isLinear);
+    writeFrameUniforms(this.device, this.core.uniforms, frame, this.surfaceConfig.isLinear);
     this.rectStore.upload(frame.rects);
     this.inkStore.upload(frame.inkSegments);
+    const tUp = performance.now();
     this.imagePass.prepare(frame);
+    const tImg = performance.now();
     this.slugPass.prepare(frame);
+    const tSlug = performance.now();
     this.compositePass.prepare(frame, pixelW, pixelH);
+    const tComp = performance.now();
 
     const mainView = this.ctx.getCurrentTexture().createView();
+    const tAcq = performance.now();
     const encoder = this.device.createCommandEncoder();
     const rawSplit = frame.overlayDrawOpStart ?? frame.drawOps.length;
     const split = this.overlayCtx
@@ -187,8 +178,8 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     this.lastDrawOpCount = frame.drawOps.length;
 
     let pass = beginColorPass(encoder, mainView, "clear");
-    pass.setPipeline(this.gridPipeline);
-    pass.setBindGroup(0, this.gridBindGroup);
+    pass.setPipeline(this.core.gridPipeline);
+    pass.setBindGroup(0, this.core.gridBindGroup);
     pass.draw(3);
 
     const base = this.encodeDrawOps(encoder, {
@@ -202,7 +193,21 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     pass.end();
 
     this.encodeOverlayPass(encoder, frame, { pixelW, pixelH, split, hasOverlayOps, compIdx: base.compIdx });
-    this.device.queue.submit([encoder.finish()]);
+    const cmdBuf = encoder.finish();
+    const tEnc = performance.now();
+    this.device.queue.submit([cmdBuf]);
+    const tSub = performance.now();
+    this.gpuExecTracker.trackSubmit(tSub);
+    this.lastSlowPhase = formatSlowRenderPhase({
+      uploadMs: tUp - t0,
+      imageMs: tImg - tUp,
+      slugMs: tSlug - tImg,
+      compMs: tComp - tSlug,
+      acquireMs: tAcq - tComp,
+      encodeMs: tEnc - tAcq,
+      submitMs: tSub - tEnc,
+      totalMs: tSub - t0,
+    });
   }
 
   diagnostics(): RendererDiagnostics {
@@ -217,8 +222,8 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   }
 
   private encodeReticle(pass: GpuPassLike): void {
-    pass.setPipeline(this.reticlePipeline);
-    pass.setBindGroup(0, this.reticleBindGroup);
+    pass.setPipeline(this.core.reticlePipeline);
+    pass.setBindGroup(0, this.core.reticleBindGroup);
     pass.draw(6);
   }
 
@@ -249,8 +254,8 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
 
   dispose(): void {
     this.stopWatchingDynamicRange();
-    this.uniforms.uniformBuf.destroy();
-    this.uniforms.reticleBuf.destroy();
+    this.core.uniforms.uniformBuf.destroy();
+    this.core.uniforms.reticleBuf.destroy();
     this.rectStore.destroy();
     this.inkStore.destroy();
     this.compositePass.dispose();
@@ -265,16 +270,27 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   ): { pass: GpuPassLike; compIdx: number } {
     let pass = args.initialPass;
     let compIdx = args.initialCompIdx;
-    for (let i = 0; i + DRAW_OP_FLOATS <= args.ops.length; i += DRAW_OP_FLOATS) {
+    let i = 0;
+    while (i + DRAW_OP_FLOATS <= args.ops.length) {
       const op = decodeDrawOp(args.ops, i);
+      if (op.kind === DRAW_OP_INK) {
+        const run = collectInkRun(args.ops, i, compIdx);
+        pass = encodePlannedInkRun(encoder, args.targetView, pass, {
+          items: run.items,
+          inkPipeline: this.core.inkPipeline,
+          inkBindGroup: this.inkStore.bindGroup,
+          compositePass: this.compositePass,
+        });
+        compIdx = run.nextCompIdx;
+        i = run.nextOffset;
+        continue;
+      }
+      i += DRAW_OP_FLOATS;
       if (op.count <= 0) continue;
       if (op.kind === DRAW_OP_RECT) {
-        pass.setPipeline(this.rectPipeline);
+        pass.setPipeline(this.core.rectPipeline);
         pass.setBindGroup(0, this.rectStore.bindGroup);
         pass.draw(6, op.count, 0, op.start);
-      } else if (op.kind === DRAW_OP_INK) {
-        pass = this.encodeInkOp(encoder, args.targetView, pass, { ...op, compIdx });
-        if (op.opacity < 0.999) compIdx++;
       } else if (op.kind === DRAW_OP_IMAGE) {
         this.imagePass.encode(pass, op.start, op.count);
       } else if (op.kind === DRAW_OP_GLYPH) {
@@ -282,25 +298,6 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
       }
     }
     return { pass, compIdx };
-  }
-
-  private encodeInkOp(
-    encoder: GpuCommandEncoderLike,
-    mainView: unknown,
-    pass: GpuPassLike,
-    op: { start: number; count: number; opacity: number; compIdx: number },
-  ): GpuPassLike {
-    if (op.opacity < 0.999) {
-      return this.compositePass.encodeIsolated(encoder, mainView, pass, {
-        pipeline: this.inkPipeline,
-        bindGroup: this.inkStore.bindGroup,
-        ...op,
-      });
-    }
-    pass.setPipeline(this.inkPipeline);
-    pass.setBindGroup(0, this.inkStore.bindGroup);
-    pass.draw(6, op.count, 0, op.start);
-    return pass;
   }
 }
 

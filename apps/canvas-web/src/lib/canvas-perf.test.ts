@@ -249,7 +249,15 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     }
     t += 28.33;
     prof.noteInput(t - 9.0, "pan_zoom");
-    prof.record({ nowMs: t, wasmPrepMs: 1.4, gpuRenderMs: 1.8, cpuMs: 3.2, zoom: 1.75 });
+    prof.noteGpuExec(18.4);
+    prof.record({
+      nowMs: t,
+      wasmPrepMs: 1.4,
+      gpuRenderMs: 1.8,
+      cpuMs: 3.2,
+      zoom: 1.75,
+      renderPhase: "acq=15ms enc=2ms",
+    });
     prof.noteLoaf(t + 5, 52, "wheel:input.ts (48ms)");
 
     const hitches = prof.hitches();
@@ -258,6 +266,7 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     assert.equal(first.gesture, "pan_zoom");
     assert.ok(first.inputMs > 5);
     assert.equal(first.loafScript, "wheel:input.ts (48ms)");
+    assert.equal(first.renderPhase, "acq=15ms enc=2ms");
 
     const issueLine =
       prof.formatIssueContext({
@@ -283,6 +292,8 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     assert.equal(beacon.top_hitches.length, 1);
     assert.equal(beacon.gpu_error_count, 1);
     assert.equal(beacon.failed_live_uploads, 2);
+    assert.equal(beacon.p95_gpu_exec_ms, 18.4);
+    assert.equal(beacon.top_hitches[0]?.render_phase, "acq=15ms enc=2ms");
 
     const sent: string[] = [];
     const flusher = createPerfBeaconFlusher({

@@ -207,6 +207,7 @@ function renderCanvasFrame(args: RenderFrameArgs): void {
     gpuRenderMs: tEnd - tAfterWasm,
     cpuMs: tEnd - tStart,
     zoom: view.zoom,
+    renderPhase: args.renderer.lastSlowRenderPhase?.(),
   });
 }
 

@@ -32,6 +32,7 @@ export interface FrameRecordInput {
   gpuRenderMs: number;
   cpuMs: number;
   zoom?: number | undefined;
+  renderPhase?: string | null | undefined;
 }
 
 export interface BeaconMetaInput {
@@ -60,11 +61,14 @@ export class CanvasFrameProfiler {
   private readonly frameGaps = new Float64Array(RING_CAPACITY);
   private readonly wasmPreps = new Float64Array(RING_CAPACITY);
   private readonly gpuRenders = new Float64Array(RING_CAPACITY);
+  private readonly gpuExecs = new Float64Array(RING_CAPACITY);
   private readonly cpuTotals = new Float64Array(RING_CAPACITY);
   private readonly inputLats = new Float64Array(RING_CAPACITY);
   private readonly hitchLog: PerfHitchRecord[] = [];
   private count = 0;
   private cursor = 0;
+  private gpuExecCount = 0;
+  private gpuExecCursor = 0;
   private framesSinceBeacon = 0;
   private lastBeaconHitchTs = 0;
   private lastFrameTs = 0;
@@ -89,6 +93,14 @@ export class CanvasFrameProfiler {
     if (eventTsMs > 0 && (this.pendingInputTs === 0 || eventTsMs < this.pendingInputTs)) {
       this.pendingInputTs = eventTsMs;
     }
+  }
+
+  /** Record async WebGPU `queue.onSubmittedWorkDone()` completion time in ms. */
+  noteGpuExec(execMs: number): void {
+    if (!Number.isFinite(execMs) || execMs < 0 || execMs > ACTIVE_GAP_MAX_MS) return;
+    this.gpuExecs[this.gpuExecCursor] = execMs;
+    this.gpuExecCursor = (this.gpuExecCursor + 1) % RING_CAPACITY;
+    if (this.gpuExecCount < RING_CAPACITY) this.gpuExecCount++;
   }
 
   noteLoaf(endTsMs: number, _durationMs: number, script: string): void {
@@ -146,6 +158,7 @@ export class CanvasFrameProfiler {
       gesture: this.activeGesture,
       zoom: Number((sample.zoom ?? 1).toFixed(2)),
       ...(loaf ? { loafScript: loaf } : {}),
+      ...(sample.renderPhase ? { renderPhase: sample.renderPhase } : {}),
     };
     this.hitchLog.push(rec);
     if (this.hitchLog.length > HITCH_RING_CAPACITY) this.hitchLog.shift();
@@ -162,6 +175,8 @@ export class CanvasFrameProfiler {
   reset(): void {
     this.count = 0;
     this.cursor = 0;
+    this.gpuExecCount = 0;
+    this.gpuExecCursor = 0;
     this.framesSinceBeacon = 0;
     this.lastBeaconHitchTs = 0;
     this.lastFrameTs = 0;
@@ -263,9 +278,9 @@ export class CanvasFrameProfiler {
     });
   }
 
-  private recentSorted(buf: Float64Array, n: number): number[] {
+  private recentSorted(buf: Float64Array, n: number, cursor = this.cursor): number[] {
     const out = new Array<number>(n);
-    const start = (this.cursor - n + RING_CAPACITY) % RING_CAPACITY;
+    const start = (cursor - n + RING_CAPACITY) % RING_CAPACITY;
     for (let j = 0; j < n; j++) out[j] = buf[(start + j) % RING_CAPACITY] ?? 0;
     return out.sort((a, b) => a - b);
   }
@@ -296,6 +311,9 @@ export class CanvasFrameProfiler {
       p95_input_ms: percentile(this.recentSorted(this.inputLats, n), 0.95),
       p95_cpu_ms: percentile(this.recentSorted(this.cpuTotals, n), 0.95),
       p95_gpu_ms: percentile(this.recentSorted(this.gpuRenders, n), 0.95),
+      ...(this.gpuExecCount > 0
+        ? { p95_gpu_exec_ms: percentile(this.recentSorted(this.gpuExecs, this.gpuExecCount, this.gpuExecCursor), 0.95) }
+        : {}),
       hitch_frames: hitch.hitchFrames,
       ...pickBeaconGpuFields(meta.gpu),
       top_hitches: serializeTopHitches(newHitches),

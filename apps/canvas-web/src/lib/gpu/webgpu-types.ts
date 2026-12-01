@@ -43,6 +43,7 @@ export interface GpuDeviceLike {
       dest: { texture: GpuTextureLike },
     ) => void;
     submit: (commands: unknown[]) => void;
+    onSubmittedWorkDone?: () => Promise<void>;
   };
   createShaderModule: (desc: { code: string }) => unknown;
   createRenderPipeline: (desc: unknown) => GpuPipelineLike;

@@ -149,6 +149,9 @@
                     1,
                   )}
                 </div>
+                {#if h.renderPhase}
+                  <div class="truncate text-muted-foreground">GPU: {h.renderPhase}</div>
+                {/if}
                 {#if h.loafScript}
                   <div class="truncate text-muted-foreground">LoAF: {h.loafScript}</div>
                 {/if}

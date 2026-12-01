@@ -93,6 +93,10 @@ export interface DecodedDrawOp {
   start: number;
   count: number;
   opacity: number;
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
 }
 
 /** Decode one 8-float `DrawOp` record from Rust's unified draw-op stream. */
@@ -102,6 +106,10 @@ export function decodeDrawOp(ops: Float32Array, offset: number): DecodedDrawOp {
     start: Math.round(ops[offset + 1] ?? 0),
     count: Math.round(ops[offset + 2] ?? 0),
     opacity: ops[offset + 3] ?? 1,
+    minX: ops[offset + 4] ?? 0,
+    minY: ops[offset + 5] ?? 0,
+    maxX: ops[offset + 6] ?? 0,
+    maxY: ops[offset + 7] ?? 0,
   };
 }
 
@@ -120,6 +128,7 @@ function packCompositeEntries(
   let count = 0;
   for (let i = 0; i + DRAW_OP_FLOATS <= ops.length; i += DRAW_OP_FLOATS) {
     if (Math.round(f32At(ops, i, -1)) !== DRAW_OP_INK) continue;
+    if (Math.round(f32At(ops, i + 2, 0)) <= 0) continue;
     const opacity = f32At(ops, i + 3, 1);
     if (opacity >= 0.999) continue;
     const off = count * 8;
@@ -233,28 +242,35 @@ export class InkCompositePass {
     }
   }
 
-  encodeIsolated(
+  encodeIsolatedBatch(
     encoder: GpuCommandEncoderLike,
     mainView: unknown,
     pass: GpuPassLike,
-    ink: { pipeline: GpuPipelineLike; bindGroup: unknown; start: number; count: number; compIdx: number },
+    batch: {
+      pipeline: GpuPipelineLike;
+      bindGroup: unknown;
+      items: readonly { start: number; count: number }[];
+      firstCompIdx: number;
+    },
   ): GpuPassLike {
-    if (!this.scratchView || !this.compositeBindGroup) return pass;
+    if (!this.scratchView || !this.compositeBindGroup || batch.items.length === 0) return pass;
     pass.end();
     const scratchPass = encoder.beginRenderPass({
       colorAttachments: [
         { view: this.scratchView, loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 0 } },
       ],
     });
-    scratchPass.setPipeline(ink.pipeline);
-    scratchPass.setBindGroup(0, ink.bindGroup);
-    scratchPass.draw(6, ink.count, 0, ink.start);
+    scratchPass.setPipeline(batch.pipeline);
+    scratchPass.setBindGroup(0, batch.bindGroup);
+    for (const item of batch.items) {
+      scratchPass.draw(6, item.count, 0, item.start);
+    }
     scratchPass.end();
 
     const resumed = beginColorPass(encoder, mainView, "load");
     resumed.setPipeline(this.compositePipeline);
     resumed.setBindGroup(0, this.compositeBindGroup);
-    resumed.draw(6, 1, 0, ink.compIdx);
+    resumed.draw(6, batch.items.length, 0, batch.firstCompIdx);
     return resumed;
   }
 

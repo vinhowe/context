@@ -72,6 +72,8 @@ export interface SurfaceRenderer {
   readonly isLinearSurface?: boolean | undefined;
   readonly isHdrSurface?: boolean | undefined;
   render(frame: FrameView): void;
+  lastSlowRenderPhase?(): string | null;
+  setGpuExecCallback?(cb: ((execMs: number) => void) | null): void;
   diagnostics?(): RendererDiagnostics;
   setOverlayCanvas?(canvas: HTMLCanvasElement | null): void;
   setMediaContext?(ctx: MediaRenderContext): void;

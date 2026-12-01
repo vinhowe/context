@@ -140,11 +140,14 @@ function createRuntimeInput(
 function createRuntimeSession(
   host: CanvasRuntimeHost,
   media: { blobCache: BlobCache; pdfRasterizer: PdfRasterizer },
-  getBoot: () => ResolvedBootSession,
-  setBoot: (boot: ResolvedBootSession) => void,
+  session: {
+    getBoot: () => ResolvedBootSession;
+    setBoot: (boot: ResolvedBootSession) => void;
+    onGpuExec?: (execMs: number) => void;
+  },
 ) {
   const syncMedia = (renderer: SurfaceRenderer | null, markDirty: () => void): void => {
-    const boot = getBoot();
+    const boot = session.getBoot();
     renderer?.setMediaContext?.({
       boardId: boot.boardId,
       isGuest: boot.isGuest,
@@ -162,12 +165,13 @@ function createRuntimeSession(
     return createBoardSessionManager(createBrowserBoardDeps(media, onFontsUpdated), {
       getToolMode: host.getToolMode,
       onSessionResolved: (boot) => {
-        setBoot(boot);
+        session.setBoot(boot);
         syncMedia(host.getRenderer(), markDirty);
         host.onSessionResolved(boot);
       },
       onResourcesChanged: (res) => {
         res.bridge?.canvas.setHtmlInCanvasEnabled(Boolean(res.renderer?.supportsHtmlInCanvas));
+        res.renderer?.setGpuExecCallback?.(session.onGpuExec ?? null);
         syncMedia(res.renderer, markDirty);
         host.onResourcesChanged(res);
       },
@@ -263,12 +267,11 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
     attachRuntimeMedia(el, host, media, { getBoot: () => currentBoot, markDirty }),
   ];
   input.attach();
-  const mgr = createRuntimeSession(
-    host,
-    media,
-    () => currentBoot,
-    (boot) => (currentBoot = boot),
-  )(markDirty, () => input.resetForBoardSwitch());
+  const mgr = createRuntimeSession(host, media, {
+    getBoot: () => currentBoot,
+    setBoot: (boot) => (currentBoot = boot),
+    onGpuExec: (ms) => profiler.noteGpuExec(ms),
+  })(markDirty, () => input.resetForBoardSwitch());
   host.onSessionManagerReady(mgr);
   loop = createCanvasRafLoop({
     signal: abort.signal,
