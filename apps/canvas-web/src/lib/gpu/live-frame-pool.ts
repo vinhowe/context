@@ -85,6 +85,14 @@ export class LiveFrameTexturePool {
     }
   }
 
+  evict(frameId: string): void {
+    const entry = this.entries.get(frameId);
+    if (!entry) return;
+    entry.texture.destroy();
+    this.entries.delete(frameId);
+    this.onDirty?.();
+  }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;

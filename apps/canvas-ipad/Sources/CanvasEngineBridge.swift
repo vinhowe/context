@@ -4,6 +4,12 @@ import Observation
 import SwiftUI
 import UIKit
 
+struct ActiveAgentTurnState: Equatable, Sendable {
+  let turnId: String
+  var opCount: Int
+  var undoing: Bool = false
+}
+
 /// Safe Swift wrapper around the headless Rust `CanvasHandle` (`crates/canvas-ffi`).
 @MainActor
 @Observable
@@ -21,6 +27,7 @@ final class CanvasEngineBridge {
   @ObservationIgnored var lastPresenceSendTime: CFTimeInterval = 0
   @ObservationIgnored let ocrService = VisionOCRService()
   @ObservationIgnored var ocrTask: Task<Void, Never>?
+  @ObservationIgnored var agentTurnDismissTask: Task<Void, Never>?
   @ObservationIgnored var isInteractingForFrameBudget = false
   @ObservationIgnored var lastSemanticHash: UInt64? = nil
   @ObservationIgnored var lastCameraOriginX: Double = 0
@@ -56,6 +63,7 @@ final class CanvasEngineBridge {
   var mediaLockState: CanvasMediaLockState = .none
   var aspectLockState: CanvasMediaLockState = .none
   var editSession: CanvasEditSession? = nil
+  var activeAgentTurn: ActiveAgentTurnState? = nil
 
   var activeMediaLock: Bool? {
     switch mediaLockState {
@@ -210,6 +218,9 @@ final class CanvasEngineBridge {
     prefsSaveTask = nil
     ocrTask?.cancel()
     ocrTask = nil
+    agentTurnDismissTask?.cancel()
+    agentTurnDismissTask = nil
+    activeAgentTurn = nil
     captureActiveWidgetSnapshot = nil
     captureWidgetSnapshotOwnerId = nil
     isCapturingWidgetSnapshot = false

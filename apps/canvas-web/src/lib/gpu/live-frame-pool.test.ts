@@ -154,6 +154,7 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
 
     try {
       const uploaded: LiveAppFrameBitmap[] = [];
+      const evicted: string[] = [];
       const commits: WidgetRuntimeCommit[] = [];
       let lastStatuses: ReadonlyMap<string, LiveAppFrameStatus> = new Map();
       const coord = createLiveFrameCoordinator({
@@ -163,6 +164,7 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
             render: () => undefined,
             dispose: () => undefined,
             uploadLiveFrame: (f) => uploaded.push(f),
+            evictLiveFrame: (id) => evicted.push(id),
             retainLiveFrames: () => undefined,
           }) as const,
         updateWidgetRuntime: (c) => {
@@ -203,6 +205,14 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
 
       hooks.status?.({ frameId: "w-live-1", url: "http://localhost:5175", phase: "live", title: "App" });
       assert.equal(lastStatuses.get("w-live-1")?.phase, "live");
+
+      hooks.status?.({
+        frameId: "w-live-1",
+        url: "http://localhost:5175",
+        phase: "offline",
+        error: "ERR_CONNECTION_REFUSED",
+      });
+      assert.deepEqual(evicted, ["w-live-1"]);
 
       coord.dispose();
       assert.equal(disposedAll, true);

@@ -6,6 +6,7 @@ mod api;
 mod blobs;
 mod hub;
 mod mcp;
+mod mcp_collab;
 mod render;
 mod share;
 mod store;
@@ -216,6 +217,10 @@ pub fn build_router(state: Arc<AppState>) -> Router {
                 .delete(api::delete_board_handler),
         )
         .route(
+            "/api/boards/{id}/undo-agent-turn",
+            post(api::undo_agent_turn_handler),
+        )
+        .route(
             "/api/folders",
             get(api::list_folders_handler).post(api::create_folder_handler),
         )
@@ -272,6 +277,18 @@ fn spawn_blob_gc_task(state: Arc<AppState>) {
     });
 }
 
+fn spawn_agent_presence_sweeper(state: Arc<AppState>) {
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(std::time::Duration::from_secs(10));
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        interval.tick().await;
+        loop {
+            interval.tick().await;
+            let _ = state.hub.prune_expired_agent_peers().await;
+        }
+    });
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = load_config()?;
@@ -295,6 +312,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         blob_io_lock: Arc::new(tokio::sync::Mutex::new(())),
     });
     spawn_blob_gc_task(Arc::clone(&state));
+    spawn_agent_presence_sweeper(Arc::clone(&state));
     let owner_app = build_router(Arc::clone(&state));
     let owner_listener = tokio::net::TcpListener::bind(config.addr).await?;
     println!(
@@ -638,6 +656,7 @@ mod tests {
             "/api/boards",
             "/api/boards/",
             "/api/boards/home",
+            "/api/boards/home/undo-agent-turn",
             "/api/folders",
             "/api/folders/",
             "/api/folders/f1",

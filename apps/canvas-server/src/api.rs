@@ -341,6 +341,51 @@ pub async fn delete_board_handler(
     }))
 }
 
+#[derive(Debug, Deserialize)]
+pub struct UndoAgentTurnRequest {
+    pub agent_turn: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct UndoAgentTurnResponse {
+    pub board_id: String,
+    pub agent_turn: String,
+    pub server_seq: u64,
+}
+
+/// `POST /api/boards/{id}/undo-agent-turn` (owner-only 1-click undo of an AI agent turn).
+///
+/// # Errors
+/// Returns `400` on invalid input, `404` if the board or turn is missing.
+pub async fn undo_agent_turn_handler(
+    Path(id): Path<String>,
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<UndoAgentTurnRequest>,
+) -> Result<Json<UndoAgentTurnResponse>, ApiError> {
+    if !is_valid_resource_id(&id) {
+        return Err(api_err(StatusCode::BAD_REQUEST, "invalid board id"));
+    }
+    let turn_raw = req.agent_turn.trim();
+    if turn_raw.is_empty() || turn_raw.len() > 160 {
+        return Err(api_err(StatusCode::BAD_REQUEST, "invalid agent_turn"));
+    }
+    let board_id = BoardId(id.clone());
+    if !state.store.board_exists(&board_id) {
+        return Err(api_err(StatusCode::NOT_FOUND, "board not found"));
+    }
+    let turn = canvas_schema::AgentTurnId(turn_raw.to_owned());
+    let server_seq = state
+        .hub
+        .undo_agent_turn(&board_id, &turn)
+        .await
+        .map_err(|msg| api_err(StatusCode::NOT_FOUND, msg))?;
+    Ok(Json(UndoAgentTurnResponse {
+        board_id: id,
+        agent_turn: turn_raw.to_owned(),
+        server_seq,
+    }))
+}
+
 /// `GET /api/folders`
 pub async fn list_folders_handler(State(state): State<Arc<AppState>>) -> Json<FoldersResponse> {
     let folders = state.store.list_folders();

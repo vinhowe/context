@@ -3,8 +3,11 @@
   import { untrack } from "svelte";
   import { getCanvasHostConfig } from "#lib/host-config";
   import {
+    buildLiveFrameLintSummary,
+    LIVE_FRAME_VIEWPORT_PRESETS,
     type LiveAppFrameLintReport,
     type LiveAppFrameStatus,
+    type LiveAppFrameViewportPreset,
     normalizeLiveFrameUrl,
     parseLiveFrameState,
   } from "#lib/live-frames";
@@ -54,12 +57,34 @@
     p.onUpdateState(p.widget.node_id, nextJson, norm);
   }
 
+  function applyViewportPreset(preset: LiveAppFrameViewportPreset): void {
+    const cur = parseLiveFrameState(p.widget.state_json);
+    const url = cur?.url ?? normalizeLiveFrameUrl(urlInput) ?? "http://localhost:5175";
+    const nextJson = JSON.stringify({ url, viewport: { width: preset.width, height: preset.height } });
+    p.onUpdateState(p.widget.node_id, nextJson, `${url} (${preset.width}×${preset.height})`);
+  }
+
   async function runDesignLint(): Promise<void> {
     if (!liveFrames || lintLoading) return;
     lintOpen = true;
     lintLoading = true;
     try {
-      lintReport = await liveFrames.inspectDesign(p.widget.node_id);
+      const report = await liveFrames.inspectDesign(p.widget.node_id);
+      lintReport = report;
+      if (report) {
+        const cur = parseLiveFrameState(p.widget.state_json);
+        const url = cur?.url ?? urlInput;
+        const nextJson = JSON.stringify({
+          url,
+          ...(cur?.viewport ? { viewport: cur.viewport } : {}),
+          lint: {
+            checkedAt: new Date().toISOString(),
+            issueCount: report.issues.length,
+            issues: report.issues.slice(0, 12),
+          },
+        });
+        p.onUpdateState(p.widget.node_id, nextJson, buildLiveFrameLintSummary(url, report));
+      }
     } finally {
       lintLoading = false;
     }
@@ -128,6 +153,18 @@
       class="min-w-0 flex-1 rounded bg-background/80 px-1.5 py-0.5 font-mono text-xs text-foreground outline-none ring-1 ring-border focus:ring-primary"
     />
     {#if liveFrames}
+      <div class="hidden items-center gap-0.5 sm:inline-flex" role="group" aria-label="Viewport preset">
+        {#each LIVE_FRAME_VIEWPORT_PRESETS as preset (preset.id)}
+          <button
+            type="button"
+            onclick={() => applyViewportPreset(preset)}
+            class="rounded border border-border px-1 py-0.5 font-mono text-3xs text-muted-foreground hover:bg-accent hover:text-foreground"
+            aria-label="Set viewport to {preset.width} by {preset.height}"
+          >
+            {preset.label}
+          </button>
+        {/each}
+      </div>
       <button
         type="button"
         onclick={() => liveFrames.reload(p.widget.node_id)}
@@ -206,6 +243,17 @@
       >
         Showing synced Retina snapshot — open in Context Desktop (Electron) for live dev-server streaming &amp; design
         linting.
+      </div>
+    {:else if p.status?.phase === "offline" || p.status?.phase === "error"}
+      <div
+        data-live-frame-offline
+        class="absolute inset-x-3 bottom-3 flex items-center gap-2 rounded-md border border-amber-500/40 bg-surface/95 px-2.5 py-1.5 text-xs text-foreground shadow-sm backdrop-blur-sm"
+      >
+        <ShieldAlert class="size-3.5 shrink-0 text-amber-500" />
+        <span class="min-w-0 truncate">
+          {p.status.error ? `Unreachable (${p.status.error})` : "Dev server unreachable"} — showing synced snapshot. Start
+          the server or edit the URL above.
+        </span>
       </div>
     {/if}
   </div>

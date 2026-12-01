@@ -139,7 +139,7 @@ async fn dispatch_json_tool(
         "canvas_update_widget" => call_update_widget(args, state).await,
         "canvas_get_widget_snapshot" => call_get_widget_snapshot(args, state).await,
         "canvas_write_ink_ocr" => call_write_ink_ocr(args, state).await,
-        _ => Err(format!("unknown tool: {name}")),
+        other => crate::mcp_collab::dispatch_collab_tool(other, args, state).await,
     }
 }
 
@@ -158,7 +158,10 @@ async fn resolve_mcp_board_id(args: &Value, state: &AppState) -> Result<BoardId,
     Ok(board_id)
 }
 
-async fn resolve_existing_mcp_board_id(args: &Value, state: &AppState) -> Result<BoardId, String> {
+pub(crate) async fn resolve_existing_mcp_board_id(
+    args: &Value,
+    state: &AppState,
+) -> Result<BoardId, String> {
     let board_id = resolve_mcp_board_id(args, state).await?;
     if !state.store.board_exists(&board_id) {
         return Err("board not found".to_owned());
@@ -439,14 +442,14 @@ async fn call_write_ink_ocr(args: &Value, state: &Arc<AppState>) -> Result<Value
     }))
 }
 
-fn parse_agent_turn(args: &Value) -> Option<AgentTurnId> {
+pub(crate) fn parse_agent_turn(args: &Value) -> Option<AgentTurnId> {
     args.get("agent_turn")
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty())
         .map(|s| AgentTurnId(s.to_owned()))
 }
 
-fn opt_str(args: &Value, key: &str) -> Option<String> {
+pub(crate) fn opt_str(args: &Value, key: &str) -> Option<String> {
     args.get(key).and_then(Value::as_str).map(str::to_owned)
 }
 
@@ -480,6 +483,7 @@ fn parse_widget_bounds(args: &Value) -> Result<Rect, String> {
 fn tool_definitions() -> Value {
     let mut defs = core_tool_definitions();
     defs.extend(widget_ocr_tool_definitions());
+    defs.extend(crate::mcp_collab::collab_tool_definitions());
     Value::Array(defs)
 }
 

@@ -35,6 +35,7 @@ interface ManagedFrame {
   owner: WebContents;
   seq: number;
   lastPaintMs: number;
+  failed: boolean;
   consoleErrors: string[];
 }
 
@@ -70,6 +71,7 @@ export class LiveFrameManager {
   reload(frameId: string): void {
     const entry = this.frames.get(frameId);
     if (!entry || entry.win.isDestroyed()) return;
+    entry.failed = false;
     entry.consoleErrors = [];
     this.pushStatus(entry, "loading");
     entry.win.webContents.reload();
@@ -144,16 +146,24 @@ export class LiveFrameManager {
       owner,
       seq: 0,
       lastPaintMs: 0,
+      failed: false,
       consoleErrors: [],
     };
     this.frames.set(spec.frameId, entry);
     const wc = win.webContents;
     wc.setFrameRate(spec.active ? MAX_FRAME_FPS : 12);
     wc.on("paint", (_ev, _dirty, image) => this.handlePaint(entry, image));
-    wc.on("did-finish-load", () => this.pushStatus(entry, "live", wc.getTitle()));
+    wc.on("did-start-loading", () => {
+      entry.failed = false;
+    });
+    wc.on("did-finish-load", () => {
+      entry.failed = false;
+      this.pushStatus(entry, "live", wc.getTitle());
+    });
     wc.on("did-fail-load", (_ev, code, desc, ...rest) => {
       const isMain = rest[1] as boolean | undefined;
       if (!isMain || code === -3) return;
+      entry.failed = true;
       this.pushStatus(entry, "offline", undefined, desc);
     });
     wc.on("console-message", (_ev, level, message) => {
@@ -161,6 +171,7 @@ export class LiveFrameManager {
     });
     this.pushStatus(entry, "loading");
     void wc.loadURL(spec.url).catch((err: unknown) => {
+      entry.failed = true;
       this.pushStatus(entry, "offline", undefined, err instanceof Error ? err.message : String(err));
     });
   }
@@ -181,16 +192,18 @@ export class LiveFrameManager {
     }
     if (entry.url !== next.url) {
       entry.url = next.url;
+      entry.failed = false;
       entry.consoleErrors = [];
       this.pushStatus(entry, "loading");
       void entry.win.webContents.loadURL(next.url).catch((err: unknown) => {
+        entry.failed = true;
         this.pushStatus(entry, "offline", undefined, err instanceof Error ? err.message : String(err));
       });
     }
   }
 
   private handlePaint(entry: ManagedFrame, image: NativeImage): void {
-    if (entry.owner.isDestroyed() || image.isEmpty()) return;
+    if (entry.failed || entry.owner.isDestroyed() || image.isEmpty()) return;
     const now = Date.now();
     if (now - entry.lastPaintMs < MIN_PAINT_INTERVAL_MS) return;
     entry.lastPaintMs = now;

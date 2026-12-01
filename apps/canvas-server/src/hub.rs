@@ -78,6 +78,8 @@ pub enum RevokeEvent {
 pub struct BoardRoom {
     pub state: Mutex<SyncServerState>,
     pub peers: Mutex<BTreeMap<ClientId, PeerPresence>>,
+    /// Expiration unix timestamp (seconds) for ephemeral MCP AI peer cursors.
+    pub agent_peer_expiries: Mutex<BTreeMap<ClientId, u64>>,
     pub tx: broadcast::Sender<String>,
     pub deleted: AtomicBool,
 }
@@ -88,6 +90,7 @@ impl BoardRoom {
         Self {
             state: Mutex::new(state),
             peers: Mutex::new(BTreeMap::new()),
+            agent_peer_expiries: Mutex::new(BTreeMap::new()),
             tx,
             deleted: AtomicBool::new(false),
         }
@@ -117,8 +120,8 @@ impl BoardRoom {
 /// Multi-board coordinator backed by `BoardStore` (`SQLite` WAL).
 #[derive(Debug)]
 pub struct BoardHub {
-    store: Arc<BoardStore>,
-    rooms: Mutex<BTreeMap<BoardId, Arc<BoardRoom>>>,
+    pub(crate) store: Arc<BoardStore>,
+    pub(crate) rooms: Mutex<BTreeMap<BoardId, Arc<BoardRoom>>>,
     deleted_boards: Mutex<BTreeSet<BoardId>>,
     agent_op_seq: AtomicU64,
     revoke_tx: broadcast::Sender<RevokeEvent>,
@@ -625,7 +628,7 @@ impl BoardHub {
         Ok((seq, count))
     }
 
-    fn persist_if_broadcast(
+    pub(crate) fn persist_if_broadcast(
         &self,
         board_id: &BoardId,
         state: &SyncServerState,
@@ -699,7 +702,7 @@ impl BoardHub {
         }
     }
 
-    fn next_agent_op_id(&self) -> OpId {
+    pub(crate) fn next_agent_op_id(&self) -> OpId {
         let seq = self.agent_op_seq.fetch_add(1, Ordering::Relaxed);
         OpId {
             client: ClientId("mcp-agent".to_owned()),
@@ -708,7 +711,11 @@ impl BoardHub {
     }
 }
 
-fn finish_agent_outcome(room: &BoardRoom, outcome: PushOutcome, seq: u64) -> Result<u64, String> {
+pub(crate) fn finish_agent_outcome(
+    room: &BoardRoom,
+    outcome: PushOutcome,
+    seq: u64,
+) -> Result<u64, String> {
     match outcome {
         PushOutcome::Broadcast(msg) => {
             room.broadcast(&msg);

@@ -74,9 +74,40 @@ export interface LiveAppFrameBridge {
   disposeAll(): void;
 }
 
+export interface LiveAppFrameViewportPreset {
+  readonly id: "phone" | "ipad" | "desktop";
+  readonly label: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+export const LIVE_FRAME_VIEWPORT_PRESETS: readonly LiveAppFrameViewportPreset[] = [
+  { id: "phone", label: "390", width: 390, height: 844 },
+  { id: "ipad", label: "820", width: 820, height: 1180 },
+  { id: "desktop", label: "1280", width: 1280, height: 800 },
+];
+
+export interface LiveAppFramePersistedLint {
+  readonly checkedAt: string;
+  readonly issueCount: number;
+  readonly issues: readonly LiveAppFrameLintIssue[];
+}
+
 export interface LiveAppFrameState {
   url: string;
   viewport?: { width: number; height: number } | undefined;
+  lint?: LiveAppFramePersistedLint | undefined;
+}
+
+/** Build a concise human- and MCP-readable summary string for a Live App Frame after DOM linting. */
+export function buildLiveFrameLintSummary(url: string, report: LiveAppFrameLintReport): string {
+  const count = report.issues.length;
+  if (count === 0) return `${url} · design lint clean`;
+  const preview = report.issues
+    .slice(0, 2)
+    .map((i) => i.message)
+    .join("; ");
+  return `${url} · ${count} lint issue${count === 1 ? "" : "s"}: ${preview}`.slice(0, 240);
 }
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);

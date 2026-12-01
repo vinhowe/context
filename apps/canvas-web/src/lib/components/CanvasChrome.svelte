@@ -4,6 +4,7 @@
   import type { BoardSummary, FolderSummary } from "#lib/boards-api";
   import type { CanvasHudState, PrefsActions, SelectionStyleActions } from "#lib/canvas-actions";
   import type { InvocationSource } from "#lib/canvas-toast-state";
+  import AgentTurnBanner from "#lib/components/AgentTurnBanner.svelte";
   import BoardSwitcher from "#lib/components/BoardSwitcher.svelte";
   import CanvasContextMenu from "#lib/components/CanvasContextMenu.svelte";
   import CanvasToast from "#lib/components/CanvasToast.svelte";
@@ -206,6 +207,9 @@
 </div>
 
 <CanvasToast bottomOffsetPx={bottomChromeHeight} />
+{#if !p.bootSession.readOnly && !p.bootSession.isGuest}
+  <AgentTurnBanner bottomOffsetPx={bottomChromeHeight} />
+{/if}
 
 {#if !p.bootSession.readOnly}
   <CanvasContextMenu

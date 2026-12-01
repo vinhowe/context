@@ -52,6 +52,7 @@ export interface SurfaceRenderer {
   setMediaContext?(ctx: MediaRenderContext): void;
   setWidgetSources?(sources: ReadonlyMap<string, WidgetHtmlSource>): void;
   uploadLiveFrame?(frame: LiveAppFrameBitmap): void;
+  evictLiveFrame?(frameId: string): void;
   retainLiveFrames?(activeIds: ReadonlySet<string>): void;
   dispose(): void;
 }

@@ -20,6 +20,7 @@ import {
   toEngineMediaStatus,
 } from "./image-assets.ts";
 import {
+  type CommitImageSourceOpts,
   createImagePassGpuResources,
   decodeWidgetSnapshotBitmap,
   encodeImageQuadRuns,
@@ -102,6 +103,9 @@ export class ImagePass {
   uploadLiveFrame(frame: LiveAppFrameBitmap): void {
     this.liveFrames.uploadFrame(frame);
   }
+  evictLiveFrame(frameId: string): void {
+    this.liveFrames.evict(frameId);
+  }
   retainLiveFrames(activeIds: ReadonlySet<string>): void {
     this.liveFrames.retainOnly(activeIds);
   }
@@ -181,16 +185,18 @@ export class ImagePass {
   }
 
   private resolveWidgetHtml(desc: ImageAssetDescriptor): ResolvedSlot {
-    const electronFrame = this.liveFrames.resolve(desc.node_id);
-    if (electronFrame) return electronFrame;
-    const live = this.htmlInCanvas?.resolve(desc, this.frameIsDark);
-    if (live) return live;
+    const slot = this.liveFrames.resolve(desc.node_id) ?? this.htmlInCanvas?.resolve(desc, this.frameIsDark);
+    if (slot) return slot;
     if (desc.data_url && isSafeImageDataUrl(desc.data_url)) return this.resolveWidgetSnapshot(desc);
     return { state: IMAGE_STATE_LOADING, bindGroup: this.fallbackBindGroup };
   }
 
+  private fallbackSlot(state: number): ResolvedSlot {
+    return { state, bindGroup: this.fallbackBindGroup };
+  }
+
   private resolveMediaImage(desc: ImageAssetDescriptor): ResolvedSlot {
-    if (!desc.sha256) return { state: IMAGE_STATE_MISSING, bindGroup: this.fallbackBindGroup };
+    if (!desc.sha256) return this.fallbackSlot(IMAGE_STATE_MISSING);
     const ref: MediaAssetRef = { sha256: desc.sha256 };
     const key = `img:${desc.sha256}`;
     const hit = this.cache.touch(key);
@@ -201,17 +207,17 @@ export class ImagePass {
     const status = this.cache.readStatus(key, this.cfg.nowMs());
     if (status) {
       this.statusReporter.report(this.mediaCtx, ref, toEngineMediaStatus(status));
-      return { state: stateToCode(status), bindGroup: this.fallbackBindGroup };
+      return this.fallbackSlot(stateToCode(status));
     }
     this.cache.setStatus(key, "loading");
     this.statusReporter.report(this.mediaCtx, ref, "loading");
     void fetchAndCommitMediaImage(this.mediaLoaderDeps(), key, desc.sha256);
-    return { state: IMAGE_STATE_LOADING, bindGroup: this.fallbackBindGroup };
+    return this.fallbackSlot(IMAGE_STATE_LOADING);
   }
 
   private resolvePdfPage(desc: ImageAssetDescriptor): ResolvedSlot {
     if (!desc.sha256 || desc.page_index === undefined || desc.page_index < 0) {
-      return { state: IMAGE_STATE_MISSING, bindGroup: this.fallbackBindGroup };
+      return this.fallbackSlot(IMAGE_STATE_MISSING);
     }
     const ref: MediaAssetRef = { sha256: desc.sha256, pageIndex: desc.page_index };
     const bucket = computeBucketTargetSize(desc.target_px_w, desc.target_px_h, this.maxDim);
@@ -222,7 +228,6 @@ export class ImagePass {
       this.statusReporter.report(this.mediaCtx, ref, "loaded");
       return { state: IMAGE_STATE_TEXTURE, bindGroup: exact.bindGroup };
     }
-
     const curStatus = this.cache.readStatus(assetKey, this.cfg.nowMs());
     if (!curStatus) {
       this.cache.beginPendingPdf(pageKey, assetKey);
@@ -241,7 +246,7 @@ export class ImagePass {
     }
     const status = curStatus ?? "loading";
     this.statusReporter.report(this.mediaCtx, ref, toEngineMediaStatus(status));
-    return { state: stateToCode(status), bindGroup: this.fallbackBindGroup };
+    return this.fallbackSlot(stateToCode(status));
   }
 
   private resolveWidgetSnapshot(desc: ImageAssetDescriptor): ResolvedSlot {
@@ -253,14 +258,12 @@ export class ImagePass {
     const status = this.cache.statusByKey.get(key);
     if (status) return { state: stateToCode(status), bindGroup: this.fallbackBindGroup };
     this.cache.statusByKey.set(key, "loading");
-    void this.loadWidgetBitmap(key, url);
+    void decodeWidgetSnapshotBitmap(url, this.cfg.createBitmapImpl).then((bitmap) =>
+      bitmap
+        ? this.commitImageSource({ key, source: wrapBitmapImageSource(bitmap), isHdrOrWide: false })
+        : this.markTerminalStatus(key, "corrupt"),
+    );
     return { state: IMAGE_STATE_LOADING, bindGroup: this.fallbackBindGroup };
-  }
-
-  private async loadWidgetBitmap(key: string, dataUrl: string): Promise<void> {
-    const bitmap = await decodeWidgetSnapshotBitmap(dataUrl, this.cfg.createBitmapImpl);
-    if (!bitmap) this.markTerminalStatus(key, "corrupt");
-    else await this.commitImageSource({ key, source: wrapBitmapImageSource(bitmap), isHdrOrWide: false });
   }
 
   private mediaLoaderDeps() {
@@ -285,13 +288,7 @@ export class ImagePass {
     this.mediaCtx.onAssetReady?.();
   }
 
-  private async commitImageSource(opts: {
-    key: string;
-    source: GpuImageSource;
-    isHdrOrWide: boolean;
-    pdfPageKey?: string | undefined;
-    ref?: MediaAssetRef | undefined;
-  }): Promise<void> {
+  private async commitImageSource(opts: CommitImageSourceOpts): Promise<void> {
     const { key, source, isHdrOrWide, pdfPageKey, ref } = opts;
     if (this.disposed || source.width <= 0 || source.height <= 0) {
       source.release();

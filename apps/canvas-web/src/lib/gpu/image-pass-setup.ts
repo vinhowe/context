@@ -189,6 +189,14 @@ export async function fetchAndCommitMediaImage(
   await deps.onCommitSource({ key, source: wrapBitmapImageSource(res.bitmap), isHdrOrWide: false, ref });
 }
 
+export interface CommitImageSourceOpts {
+  key: string;
+  source: GpuImageSource;
+  isHdrOrWide: boolean;
+  pdfPageKey?: string | undefined;
+  ref?: MediaAssetRef | undefined;
+}
+
 /** Choose GPU texture format matching the render target's color encoding and the image's dynamic range. */
 export function selectUploadTextureFormat(
   isLinear: boolean,

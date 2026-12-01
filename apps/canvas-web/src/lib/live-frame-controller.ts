@@ -45,6 +45,38 @@ function buildLiveSpecs(
   return { specs, ids };
 }
 
+function cancelSettleTimer(timers: Map<string, ReturnType<typeof setTimeout>>, frameId: string): void {
+  const prev = timers.get(frameId);
+  if (prev !== undefined) {
+    clearTimeout(prev);
+    timers.delete(frameId);
+  }
+}
+
+function buildSpecSignature(specs: readonly LiveAppFrameSpec[]): string {
+  return specs.map((s) => `${s.frameId}|${s.url}|${s.width}x${s.height}|${s.active ? 1 : 0}`).join(";");
+}
+
+function scheduleFrameAutoSnapshot(
+  timers: Map<string, ReturnType<typeof setTimeout>>,
+  bridge: LiveAppFrameBridge | null,
+  deps: LiveFrameCoordinatorDeps,
+  ctx: { frameId: string; isDisposed: () => boolean },
+): void {
+  if (!bridge || ctx.isDisposed()) return;
+  cancelSettleTimer(timers, ctx.frameId);
+  const timer = setTimeout(() => {
+    timers.delete(ctx.frameId);
+    if (ctx.isDisposed()) return;
+    void bridge.captureSnapshot(ctx.frameId).then((dataUrl) => {
+      if (ctx.isDisposed() || !dataUrl) return;
+      deps.updateWidgetRuntime({ nodeId: ctx.frameId, snapshotDataUrl: dataUrl });
+      deps.onCommitUi();
+    });
+  }, SNAPSHOT_SETTLE_MS);
+  timers.set(ctx.frameId, timer);
+}
+
 /** Coordinates Electron offscreen `WebContents` live frames, WebGPU uploads, and durable auto-snapshots. */
 export function createLiveFrameCoordinator(deps: LiveFrameCoordinatorDeps): LiveFrameCoordinator {
   const bridge: LiveAppFrameBridge | null = getCanvasHostConfig().liveFrames;
@@ -53,40 +85,32 @@ export function createLiveFrameCoordinator(deps: LiveFrameCoordinatorDeps): Live
   let lastSpecSig = "";
   let disposed = false;
 
-  const scheduleAutoSnapshot = (frameId: string): void => {
-    if (!bridge || disposed) return;
-    const prev = settleTimers.get(frameId);
-    if (prev !== undefined) clearTimeout(prev);
-    const timer = setTimeout(() => {
-      settleTimers.delete(frameId);
-      if (disposed) return;
-      void bridge.captureSnapshot(frameId).then((dataUrl) => {
-        if (disposed || !dataUrl) return;
-        deps.updateWidgetRuntime({ nodeId: frameId, snapshotDataUrl: dataUrl });
-        deps.onCommitUi();
-      });
-    }, SNAPSHOT_SETTLE_MS);
-    settleTimers.set(frameId, timer);
-  };
+  const schedule = (frameId: string): void =>
+    scheduleFrameAutoSnapshot(settleTimers, bridge, deps, { frameId, isDisposed: () => disposed });
 
   const unsubPaint = bridge?.onFramePaint((frame) => {
     if (disposed) return;
     deps.getRenderer()?.uploadLiveFrame?.(frame);
-    scheduleAutoSnapshot(frame.frameId);
+    schedule(frame.frameId);
   });
 
   const unsubStatus = bridge?.onFrameStatus((status) => {
     if (disposed) return;
     statuses.set(status.frameId, status);
     deps.onStatusChange(new Map(statuses));
-    if (status.phase === "live") scheduleAutoSnapshot(status.frameId);
+    if (status.phase === "live") {
+      schedule(status.frameId);
+    } else if (status.phase === "offline" || status.phase === "error") {
+      cancelSettleTimer(settleTimers, status.frameId);
+      deps.getRenderer()?.evictLiveFrame?.(status.frameId);
+    }
   });
 
   return {
     syncWidgets(widgets, activeId, tabActive) {
       if (!bridge || disposed) return;
       const { specs, ids } = buildLiveSpecs(widgets, activeId, tabActive);
-      const sig = specs.map((s) => `${s.frameId}|${s.url}|${s.width}x${s.height}|${s.active ? 1 : 0}`).join(";");
+      const sig = buildSpecSignature(specs);
       if (sig === lastSpecSig) return;
       lastSpecSig = sig;
       deps.getRenderer()?.retainLiveFrames?.(ids);

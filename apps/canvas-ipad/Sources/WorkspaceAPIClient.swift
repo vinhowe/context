@@ -208,6 +208,16 @@ private struct SearchResponse: Decodable, Sendable {
   let results: [BoardSearchHit]
 }
 
+private struct UndoAgentTurnRequest: Encodable, Sendable {
+  let agent_turn: String
+}
+
+private struct UndoAgentTurnResponse: Decodable, Sendable {
+  let board_id: String
+  let agent_turn: String
+  let server_seq: UInt64
+}
+
 /// Typed `Sendable` HTTP client for `canvas-server` workspace, folder, board, and FTS5 search APIs.
 struct WorkspaceAPIClient: Sendable {
   private let session: URLSession
@@ -310,6 +320,16 @@ struct WorkspaceAPIClient: Sendable {
       method: "DELETE",
       path: "/api/folders/\(encoded)"
     )
+  }
+
+  func undoAgentTurn(boardId: String, agentTurn: String) async throws -> UInt64 {
+    let encoded = Self.encodePathSegment(boardId)
+    let resp: UndoAgentTurnResponse = try await requestJSON(
+      method: "POST",
+      path: "/api/boards/\(encoded)/undo-agent-turn",
+      body: UndoAgentTurnRequest(agent_turn: agentTurn)
+    )
+    return resp.server_seq
   }
 
   func searchWorkspace(

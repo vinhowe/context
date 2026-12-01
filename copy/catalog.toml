@@ -3085,3 +3085,15 @@ template = "New Widget"
 [entries."action.insert_live_frame"]
 status = "draft"
 template = "New Live App Frame"
+
+[entries."agent.turn_committed"]
+status = "draft"
+template = "Agent updated board ({count})"
+
+[entries."agent.turn_undo_button"]
+status = "draft"
+template = "Undo"
+
+[entries."toast.agent_turn_undone"]
+status = "draft"
+template = "Undid agent changes"

@@ -45,8 +45,61 @@ extension CanvasEngineBridge {
     let changed = raw.withCString { canvas_receive_sync_msg_json(h, $0) }
     if changed {
       afterSyncMutation(handle: h)
+      recordAgentTurnIfPresent(in: raw)
     }
     return changed
+  }
+
+  private func recordAgentTurnIfPresent(in raw: String) {
+    guard raw.contains("\"agent_turn\""),
+      let data = raw.data(using: .utf8),
+      let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+      let msgType = obj["type"] as? String,
+      msgType == "committed" || msgType == "text_update",
+      let turnId = obj["agent_turn"] as? String,
+      !turnId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    else { return }
+    let opsLen = max(1, (obj["ops"] as? [Any])?.count ?? 1)
+    let nextCount = activeAgentTurn?.turnId == turnId ? (activeAgentTurn?.opCount ?? 0) + opsLen : opsLen
+    activeAgentTurn = ActiveAgentTurnState(turnId: turnId, opCount: nextCount, undoing: false)
+    agentTurnDismissTask?.cancel()
+    agentTurnDismissTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(15))
+      guard !Task.isCancelled else { return }
+      self?.activeAgentTurn = nil
+    }
+  }
+
+  func dismissAgentTurn() {
+    agentTurnDismissTask?.cancel()
+    agentTurnDismissTask = nil
+    activeAgentTurn = nil
+  }
+
+  func undoActiveAgentTurn() {
+    guard let current = activeAgentTurn, !current.undoing else { return }
+    agentTurnDismissTask?.cancel()
+    activeAgentTurn = ActiveAgentTurnState(turnId: current.turnId, opCount: current.opCount, undoing: true)
+    let targetBoardId = boardId
+    let turnId = current.turnId
+    Task { [weak self] in
+      do {
+        _ = try await WorkspaceAPIClient().undoAgentTurn(boardId: targetBoardId, agentTurn: turnId)
+        guard let self else { return }
+        self.dismissAgentTurn()
+        self.toastController.show(
+          CanvasActionToast(
+            copy_id: "toast.agent_turn_undone",
+            variant: nil,
+            fallback: "Undid agent changes",
+            tone: .neutral
+          )
+        )
+      } catch {
+        guard let self, self.activeAgentTurn?.turnId == turnId else { return }
+        self.activeAgentTurn = ActiveAgentTurnState(turnId: turnId, opCount: current.opCount, undoing: false)
+      }
+    }
   }
 
   /// Decode and apply a `CANV1` (`postcard` + `lz4_flex`) binary board snapshot.

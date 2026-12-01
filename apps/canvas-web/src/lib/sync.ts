@@ -7,6 +7,7 @@ import {
   type SnapshotCacheAdapter,
 } from "./sync-hydrate.ts";
 import type { CanvasBridge } from "#lib/wasm/bridge";
+import { dismissAgentTurn, extractAgentTurnFromSyncMsg, notifyAgentTurnCommitted } from "./agent-turn-state.ts";
 import { canvasApiUrl, canvasWsUrl } from "./host-config.ts";
 
 export type SyncStatus = "idle" | "online" | "syncing" | "offline";
@@ -178,6 +179,7 @@ export class CanvasSyncTransport {
       window.clearTimeout(this.persistTimer);
       this.persistTimer = null;
     }
+    dismissAgentTurn();
     this.socket?.close();
     this.socket = null;
   }
@@ -200,6 +202,10 @@ export class CanvasSyncTransport {
       this.receivedServerMsg = true;
       this.backoffMs = INITIAL_BACKOFF_MS;
       const changed = this.bridge.receiveSyncMsg(event.data);
+      if (changed && !this.isGuest) {
+        const turn = extractAgentTurnFromSyncMsg(event.data);
+        if (turn) notifyAgentTurnCommitted(this.boardId, turn.turnId, turn.opCount);
+      }
       this.flushOutbox();
       if (changed) {
         this.callbacks.onRemoteUpdate();

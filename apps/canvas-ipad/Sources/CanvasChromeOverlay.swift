@@ -219,6 +219,65 @@ struct CanvasChromeOverlay: View {
     let showToolConfig = bridge.editSession == nil && (bridge.toolMode == .ink || bridge.toolMode == .eraser)
     let showSelectionBar = !bridge.selectionOverlay.selected_ids.isEmpty || bridge.editSession != nil
     return VStack(spacing: 8) {
+      if let agentTurn = bridge.activeAgentTurn {
+        HStack(spacing: 8) {
+          Image(systemName: "sparkles")
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(Color.accentColor)
+          CopyText(
+            id: "agent.turn_committed",
+            fallback: "Agent updated board (\(agentTurn.opCount))",
+            params: ["count": "\(agentTurn.opCount)"],
+            textStyle: .subheadline,
+            bold: true,
+            exposeAccessibilityIdentifier: false
+          )
+          .lineLimit(1)
+          Button {
+            bridge.undoActiveAgentTurn()
+          } label: {
+            HStack(spacing: 4) {
+              Image(systemName: "arrow.uturn.backward")
+                .font(.caption.weight(.semibold))
+              CopyText(
+                id: "agent.turn_undo_button",
+                fallback: "Undo",
+                textStyle: .footnote,
+                bold: true,
+                exposeAccessibilityIdentifier: false
+              )
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 28)
+            .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+          }
+          .buttonStyle(NativeTapButtonStyle())
+          .disabled(agentTurn.undoing)
+          .accessibilityIdentifier("agent-turn-undo")
+          Button {
+            bridge.dismissAgentTurn()
+          } label: {
+            Image(systemName: "xmark")
+              .font(.caption.weight(.semibold))
+              .foregroundStyle(.secondary)
+              .frame(width: 24, height: 24)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(NativeTapButtonStyle())
+          .accessibilityLabel("Dismiss agent update banner")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+          RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+        .padding(contextualInsets)
+        .accessibilityIdentifier("agent-turn-banner")
+      }
+
       CanvasToastOverlay(controller: bridge.toastController)
         .padding(contextualInsets)
 

@@ -121,6 +121,10 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     this.imagePass.uploadLiveFrame(frame);
   }
 
+  evictLiveFrame(frameId: string): void {
+    this.imagePass.evictLiveFrame(frameId);
+  }
+
   retainLiveFrames(activeIds: ReadonlySet<string>): void {
     this.imagePass.retainLiveFrames(activeIds);
   }
