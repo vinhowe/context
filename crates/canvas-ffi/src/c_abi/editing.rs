@@ -72,66 +72,6 @@ pub unsafe extern "C" fn canvas_apply_text_splice(
     })
 }
 
-/// Return visible cards with Rust-laid-out Markdown + LaTeX runs as JSON; caller frees with `canvas_free_string`.
-#[unsafe(no_mangle)]
-pub extern "C" fn canvas_visible_cards_json(
-    handle: *mut CanvasHandle,
-    viewport_w: f64,
-    viewport_h: f64,
-) -> *mut c_char {
-    let json = with_handle(handle, |eng| {
-        serde_json::to_string(&eng.visible_rendered_cards(Vec2::new(viewport_w, viewport_h)))
-            .unwrap_or_else(|_| "[]".to_owned())
-    });
-    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn canvas_update_hover_screen(
-    handle: *mut CanvasHandle,
-    screen_x: f64,
-    screen_y: f64,
-) {
-    with_handle(handle, |eng| {
-        eng.update_hover_screen(Vec2::new(screen_x, screen_y));
-    });
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn canvas_select_pointer_down(
-    handle: *mut CanvasHandle,
-    screen_x: f64,
-    screen_y: f64,
-    shift: bool,
-) {
-    with_handle(handle, |eng| {
-        eng.select_pointer_down(Vec2::new(screen_x, screen_y), shift);
-    });
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn canvas_select_pointer_move(
-    handle: *mut CanvasHandle,
-    screen_x: f64,
-    screen_y: f64,
-    shift: bool,
-) {
-    with_handle(handle, |eng| {
-        eng.select_pointer_move(Vec2::new(screen_x, screen_y), shift);
-    });
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn canvas_select_pointer_up(
-    handle: *mut CanvasHandle,
-    screen_x: f64,
-    screen_y: f64,
-) {
-    with_handle(handle, |eng| {
-        eng.select_pointer_up(Vec2::new(screen_x, screen_y));
-    });
-}
-
 /// Return current selection box, handles, hover outline, marquee, & snap guides as JSON; caller frees with `canvas_free_string`.
 #[unsafe(no_mangle)]
 pub extern "C" fn canvas_selection_overlay_json(handle: *mut CanvasHandle) -> *mut c_char {

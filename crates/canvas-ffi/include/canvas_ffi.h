@@ -149,12 +149,7 @@ bool canvas_apply_text_splice(
     const char *insert_text,
     size_t next_caret
 );
-char *canvas_visible_cards_json(CanvasHandle *handle, double viewport_w, double viewport_h);
 
-void canvas_update_hover_screen(CanvasHandle *handle, double screen_x, double screen_y);
-void canvas_select_pointer_down(CanvasHandle *handle, double screen_x, double screen_y, bool shift);
-void canvas_select_pointer_move(CanvasHandle *handle, double screen_x, double screen_y, bool shift);
-void canvas_select_pointer_up(CanvasHandle *handle, double screen_x, double screen_y);
 char *canvas_selection_overlay_json(CanvasHandle *handle);
 void canvas_set_selection_font(CanvasHandle *handle, const char *font);
 void canvas_set_selection_align(CanvasHandle *handle, const char *align);

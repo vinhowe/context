@@ -854,19 +854,6 @@ impl WasmCanvas {
         )
     }
 
-    /// Return all visible cards with deterministic Rust Markdown + LaTeX layout runs as JSON.
-    ///
-    /// # Errors
-    /// Returns a JS string error if serialization fails.
-    #[wasm_bindgen(js_name = visibleCardsJson)]
-    pub fn visible_cards_json(&self, viewport_w: f64, viewport_h: f64) -> Result<String, JsValue> {
-        let cards = self
-            .engine
-            .visible_rendered_cards(Vec2::new(viewport_w, viewport_h));
-        serde_json::to_string(&cards)
-            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
-    }
-
     /// Lay out a single LaTeX expression deterministically via Rust `BuiltInMathLayouter` as JSON.
     /// Used by Obsidian-style Live Preview widgets so edit-mode math matches at-rest math identically.
     ///
@@ -877,29 +864,6 @@ impl WasmCanvas {
         let laid = BuiltInMathLayouter.layout_math(latex, display_mode);
         serde_json::to_string(&laid)
             .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
-    }
-
-    #[wasm_bindgen(js_name = updateHoverScreen)]
-    pub fn update_hover_screen(&mut self, screen_x: f64, screen_y: f64) {
-        self.engine
-            .update_hover_screen(Vec2::new(screen_x, screen_y));
-    }
-
-    #[wasm_bindgen(js_name = selectPointerDown)]
-    pub fn select_pointer_down(&mut self, screen_x: f64, screen_y: f64, shift: bool) {
-        self.engine
-            .select_pointer_down(Vec2::new(screen_x, screen_y), shift);
-    }
-
-    #[wasm_bindgen(js_name = selectPointerMove)]
-    pub fn select_pointer_move(&mut self, screen_x: f64, screen_y: f64, shift: bool) {
-        self.engine
-            .select_pointer_move(Vec2::new(screen_x, screen_y), shift);
-    }
-
-    #[wasm_bindgen(js_name = selectPointerUp)]
-    pub fn select_pointer_up(&mut self, screen_x: f64, screen_y: f64) {
-        self.engine.select_pointer_up(Vec2::new(screen_x, screen_y));
     }
 
     /// Return current Rust-projected selection box, handles, hover outline, marquee, & snap guides.
@@ -1498,8 +1462,8 @@ mod tests {
         wasm.pointer_move_batch(&[60.0, 40.0, 110.0, 0.7]);
         wasm.pointer_up(90.0, 60.0, 120.0, 0.5);
         wasm.set_tool_mode("select");
-        wasm.select_pointer_down(20.0, 20.0, false);
-        wasm.select_pointer_up(20.0, 20.0);
+        wasm.pointer_down_unified(20.0, 20.0, 130.0, 0.5, 0, false);
+        wasm.pointer_up_unified(20.0, 20.0, 140.0, 0.5);
 
         wasm.set_selection_ink_color(f32::NAN, 0.2, 20.0);
         wasm.set_selection_section_fill(0.5, f32::INFINITY, 20.0);
@@ -1559,8 +1523,8 @@ mod tests {
         wasm.pointer_move_batch(&[100.0, 80.0, 20.0, 0.7]);
         wasm.pointer_up(140.0, 110.0, 30.0, 0.5);
         wasm.set_tool_mode("select");
-        wasm.select_pointer_down(40.0, 40.0, false);
-        wasm.select_pointer_up(40.0, 40.0);
+        wasm.pointer_down_unified(40.0, 40.0, 35.0, 0.5, 0, false);
+        wasm.pointer_up_unified(40.0, 40.0, 38.0, 0.5);
         wasm.set_selection_ink_color(0.5, 1e30, 1e38);
 
         wasm.set_tool_mode("ink");

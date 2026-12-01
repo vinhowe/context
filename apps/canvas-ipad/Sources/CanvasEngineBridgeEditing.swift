@@ -97,19 +97,6 @@ extension CanvasEngineBridge {
     }
   }
 
-  func refreshRenderedCards(viewportW: Double, viewportH: Double) {
-    guard let h = handle, let ptr = canvas_visible_cards_json(h, viewportW, viewportH) else {
-      if !renderedCards.isEmpty { renderedCards = [] }
-      return
-    }
-    defer { canvas_free_string(ptr) }
-    let json = String(cString: ptr)
-    if let data = json.data(using: .utf8) {
-      let decoded = (try? JSONDecoder().decode([CanvasRenderedCard].self, from: data)) ?? []
-      if decoded != renderedCards { renderedCards = decoded }
-    }
-  }
-
   func refreshRenderedSections(viewportW: Double, viewportH: Double) {
     guard let h = handle, let ptr = canvas_visible_sections_json(h, viewportW, viewportH) else {
       renderedSections = []
@@ -171,36 +158,6 @@ extension CanvasEngineBridge {
       }
       if nextAspectState != aspectLockState { aspectLockState = nextAspectState }
     }
-  }
-
-  func updateHoverScreen(x: Double, y: Double) {
-    guard let h = handle else { return }
-    canvas_update_hover_screen(h, x, y)
-    refreshSelectionOverlay()
-  }
-
-  func selectPointerDown(x: Double, y: Double, shift: Bool = false) {
-    guard let h = handle else { return }
-    canvas_select_pointer_down(h, x, y, shift)
-    refreshSelectionOverlay()
-    refreshEditSession()
-    onNeedsRedraw?()
-  }
-
-  func selectPointerMove(x: Double, y: Double, shift: Bool = false) {
-    guard let h = handle else { return }
-    canvas_select_pointer_move(h, x, y, shift)
-    refreshSelectionOverlay()
-    onNeedsRedraw?()
-  }
-
-  func selectPointerUp(x: Double, y: Double) {
-    guard let h = handle else { return }
-    canvas_select_pointer_up(h, x, y)
-    refreshSelectionOverlay()
-    refreshEditSession()
-    flushSyncOutbox()
-    onNeedsRedraw?()
   }
 
   func setSelectionFont(_ font: String) {

@@ -282,6 +282,16 @@ struct CanvasMediaCreateRequest: Encodable {
   let select_created: Bool
 }
 
+/// Adaptive canvas surface matching Web `--color-surface`:
+/// pure white (`oklch(1 0 0)`) in light mode and elevated charcoal (`oklch(0.205 0 0)`) in dark mode.
+enum CanvasSurfaceColors {
+  static let cardSurface = Color(
+    uiColor: UIColor { traits in
+      traits.userInterfaceStyle == .dark ? UIColor(white: 0.13, alpha: 1.0) : .white
+    }
+  )
+}
+
 func withOptionalCString<R>(_ value: String?, _ body: (UnsafePointer<CChar>?) -> R) -> R {
   if let value {
     return value.withCString { body($0) }
