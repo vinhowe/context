@@ -1,5 +1,51 @@
 import type { PerfGpuSummaryInput, PerfHitchRecord } from "./perf-telemetry.ts";
 
+export interface CanvasPerfSummary {
+  frames: number;
+  refreshHz: number;
+  budgetMs: number;
+  hitchMsPerSec: number;
+  worst1sHitchMsPerSec: number;
+  p50FrameMs: number;
+  p90FrameMs: number;
+  p95FrameMs: number;
+  p99FrameMs: number;
+  maxFrameMs: number;
+  p95InputMs: number;
+  over10ms: number;
+  over16ms: number;
+  avgWasmPrepMs: number;
+  maxWasmPrepMs: number;
+  avgGpuRenderMs: number;
+  maxGpuRenderMs: number;
+  avgCpuMs: number;
+  maxCpuMs: number;
+}
+
+export interface CanvasPerfSnapshot {
+  fps: number;
+  isIdle: boolean;
+  refreshHz: number;
+  budgetMs: number;
+  hitchMsPerSec: number;
+  worst1sHitchMsPerSec: number;
+  lastFrameMs: number;
+  maxFrameMs: number;
+  lastCpuMs: number;
+  p95InputMs: number;
+  stutterCount: number;
+  samples: number[];
+  hitches: PerfHitchRecord[];
+}
+
+export interface CanvasPerfHandle {
+  summary: () => CanvasPerfSummary;
+  snapshot: (nowMs?: number) => CanvasPerfSnapshot;
+  hitches: () => PerfHitchRecord[];
+  formatIssueContext: () => string | null;
+  reset: () => void;
+}
+
 export const PERF_HUD_STORAGE_KEY = "canvas.showPerfHud";
 export const PERF_GRAPH_BARS = 64;
 export const PERF_WARN_MS = 10.0;

@@ -287,12 +287,16 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     const sent: string[] = [];
     const flusher = createPerfBeaconFlusher({
       isGuest: () => false,
-      buildBeacon: () => beacon,
+      resetWindow: () => prof.markBeaconFlushed(),
+      buildBeacon: () => prof.buildBeacon({ platform: "sidebar", commit: "deadbeef", boardId: "home" }),
       send: (_url, body) => sent.push(body),
     });
     assert.equal(flusher.flushNow(false), true);
     assert.equal(sent.length, 1);
     assert.equal(flusher.flushNow(false), false);
+    // Even a forced flush after markBeaconFlushed sends nothing until >= 4 new frames arrive
+    assert.equal(flusher.flushNow(true), false);
+    assert.equal(prof.hitches().length, 1); // HUD still retains hitch history
     flusher.dispose();
   });
 

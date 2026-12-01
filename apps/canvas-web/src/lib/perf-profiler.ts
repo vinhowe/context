@@ -1,4 +1,9 @@
-import { formatPerfIssueContext } from "./perf-hud.ts";
+import {
+  type CanvasPerfHandle,
+  type CanvasPerfSnapshot,
+  type CanvasPerfSummary,
+  formatPerfIssueContext,
+} from "./perf-hud.ts";
 import {
   computeHitchMetrics,
   inferDisplayRefresh,
@@ -13,51 +18,7 @@ import {
   statsOf,
 } from "./perf-telemetry.ts";
 
-export interface CanvasPerfSummary {
-  frames: number;
-  refreshHz: number;
-  budgetMs: number;
-  hitchMsPerSec: number;
-  worst1sHitchMsPerSec: number;
-  p50FrameMs: number;
-  p90FrameMs: number;
-  p95FrameMs: number;
-  p99FrameMs: number;
-  maxFrameMs: number;
-  p95InputMs: number;
-  over10ms: number;
-  over16ms: number;
-  avgWasmPrepMs: number;
-  maxWasmPrepMs: number;
-  avgGpuRenderMs: number;
-  maxGpuRenderMs: number;
-  avgCpuMs: number;
-  maxCpuMs: number;
-}
-
-export interface CanvasPerfSnapshot {
-  fps: number;
-  isIdle: boolean;
-  refreshHz: number;
-  budgetMs: number;
-  hitchMsPerSec: number;
-  worst1sHitchMsPerSec: number;
-  lastFrameMs: number;
-  maxFrameMs: number;
-  lastCpuMs: number;
-  p95InputMs: number;
-  stutterCount: number;
-  samples: number[];
-  hitches: PerfHitchRecord[];
-}
-
-export interface CanvasPerfHandle {
-  summary: () => CanvasPerfSummary;
-  snapshot: (nowMs?: number) => CanvasPerfSnapshot;
-  hitches: () => PerfHitchRecord[];
-  formatIssueContext: () => string | null;
-  reset: () => void;
-}
+export type { CanvasPerfHandle, CanvasPerfSnapshot, CanvasPerfSummary };
 
 declare global {
   interface Window {
@@ -89,10 +50,6 @@ const IDLE_THRESHOLD_MS = 350;
 const HITCH_TOLERANCE_MS = 1.5;
 const LOAF_OVERLAP_WINDOW_MS = 120;
 
-function sortedSlice(buf: Float64Array, n: number): number[] {
-  return Array.from(buf.subarray(0, n)).sort((a, b) => a - b);
-}
-
 function clampActiveMs(raw: number, fallback: number): number {
   return raw > 0 && raw <= ACTIVE_GAP_MAX_MS ? raw : fallback;
 }
@@ -107,6 +64,8 @@ export class CanvasFrameProfiler {
   private readonly hitchLog: PerfHitchRecord[] = [];
   private count = 0;
   private cursor = 0;
+  private framesSinceBeacon = 0;
+  private lastBeaconHitchTs = 0;
   private lastFrameTs = 0;
   private pendingInputTs = 0;
   private fastCadenceHits = 0;
@@ -152,6 +111,7 @@ export class CanvasFrameProfiler {
     this.inputLats[i] = inputMs;
     this.cursor = (i + 1) % RING_CAPACITY;
     if (this.count < RING_CAPACITY) this.count++;
+    this.framesSinceBeacon++;
     this.updateCadenceBudget(effectiveGap);
     if (effectiveGap > this.cachedBudgetMs + HITCH_TOLERANCE_MS) this.pushHitch(sample, effectiveGap, inputMs);
     this.onFrameCallback?.();
@@ -200,12 +160,21 @@ export class CanvasFrameProfiler {
   reset(): void {
     this.count = 0;
     this.cursor = 0;
+    this.framesSinceBeacon = 0;
+    this.lastBeaconHitchTs = 0;
     this.lastFrameTs = 0;
     this.pendingInputTs = 0;
     this.fastCadenceHits = 0;
     this.cachedBudgetMs = 16.67;
     this.hitchLog.length = 0;
     this.lastLoaf = null;
+  }
+
+  /** Advance the beacon watermark after flushing so subsequent beacons report only new frames/hitches. */
+  markBeaconFlushed(): void {
+    this.framesSinceBeacon = 0;
+    const latest = this.hitchLog[this.hitchLog.length - 1];
+    if (latest) this.lastBeaconHitchTs = latest.tsMs;
   }
 
   hitches(): PerfHitchRecord[] {
@@ -218,7 +187,7 @@ export class CanvasFrameProfiler {
     const display = inferDisplayRefresh(chrono);
     const hitch = computeHitchMetrics(chrono, display.budgetMs);
     const gaps = [...chrono].sort((a, b) => a - b);
-    const inputs = sortedSlice(this.inputLats, n);
+    const inputs = this.recentSorted(this.inputLats, n);
     const wasm = statsOf(Array.from(this.wasmPreps.subarray(0, n)));
     const gpu = statsOf(Array.from(this.gpuRenders.subarray(0, n)));
     const cpu = statsOf(Array.from(this.cpuTotals.subarray(0, n)));
@@ -271,7 +240,7 @@ export class CanvasFrameProfiler {
       lastFrameMs: Number((samples[k - 1] ?? 0).toFixed(1)),
       maxFrameMs: Number(maxFrameMs.toFixed(1)),
       lastCpuMs: Number((lastCpu ?? 0).toFixed(1)),
-      p95InputMs: percentile(sortedSlice(this.inputLats, this.count), 0.95),
+      p95InputMs: percentile(this.recentSorted(this.inputLats, this.count), 0.95),
       stutterCount: hitch.hitchFrames,
       samples,
       hitches: this.hitches(),
@@ -292,12 +261,21 @@ export class CanvasFrameProfiler {
     });
   }
 
+  private recentSorted(buf: Float64Array, n: number): number[] {
+    const out = new Array<number>(n);
+    const start = (this.cursor - n + RING_CAPACITY) % RING_CAPACITY;
+    for (let j = 0; j < n; j++) out[j] = buf[(start + j) % RING_CAPACITY] ?? 0;
+    return out.sort((a, b) => a - b);
+  }
+
   buildBeacon(meta: BeaconMetaInput): PerfBeaconPayload | null {
-    if (this.count < 4) return null;
-    const chrono = this.chronologicalGaps(this.count);
+    const n = Math.min(this.count, this.framesSinceBeacon);
+    if (n < 4) return null;
+    const chrono = this.chronologicalGaps(n);
     const display = inferDisplayRefresh(chrono);
     const hitch = computeHitchMetrics(chrono, display.budgetMs);
     const gaps = [...chrono].sort((a, b) => a - b);
+    const newHitches = this.hitchLog.filter((h) => h.tsMs > this.lastBeaconHitchTs);
     return {
       platform: meta.platform,
       ...(meta.device ? { device: meta.device } : {}),
@@ -306,19 +284,19 @@ export class CanvasFrameProfiler {
       refresh_hz: display.refreshHz,
       budget_ms: display.budgetMs,
       active_ms: hitch.activeMs,
-      frames: this.count,
+      frames: n,
       hitch_ms_per_sec: hitch.hitchMsPerSec,
       worst_1s_hitch_ms_per_sec: hitch.worst1sHitchMsPerSec,
       p50_frame_ms: percentile(gaps, 0.5),
       p95_frame_ms: percentile(gaps, 0.95),
       p99_frame_ms: percentile(gaps, 0.99),
       max_frame_ms: percentile(gaps, 1),
-      p95_input_ms: percentile(sortedSlice(this.inputLats, this.count), 0.95),
-      p95_cpu_ms: percentile(sortedSlice(this.cpuTotals, this.count), 0.95),
-      p95_gpu_ms: percentile(sortedSlice(this.gpuRenders, this.count), 0.95),
+      p95_input_ms: percentile(this.recentSorted(this.inputLats, n), 0.95),
+      p95_cpu_ms: percentile(this.recentSorted(this.cpuTotals, n), 0.95),
+      p95_gpu_ms: percentile(this.recentSorted(this.gpuRenders, n), 0.95),
       hitch_frames: hitch.hitchFrames,
       ...pickBeaconGpuFields(meta.gpu),
-      top_hitches: serializeTopHitches(this.hitchLog),
+      top_hitches: serializeTopHitches(newHitches),
     };
   }
 }

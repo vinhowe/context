@@ -250,6 +250,7 @@ export function mountCanvasDiagnostics(
   const stopLoaf = observeLongAnimationFrames((endTs, dur, script) => profiler.noteLoaf(endTs, dur, script));
   const flusher = createPerfBeaconFlusher({
     isGuest: () => opts?.getBoot?.().isGuest ?? false,
+    resetWindow: () => profiler.markBeaconFlushed(),
     buildBeacon: () =>
       profiler.buildBeacon({
         platform: detectWebPlatform(),
