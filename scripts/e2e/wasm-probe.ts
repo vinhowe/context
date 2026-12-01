@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { assertNoBrowserErrors } from "./e2e-page-ops.ts";
-import { assertOk, isNumber, type TestContext } from "./e2e-types.ts";
+import { assertNoBrowserErrors } from "./page-ops.ts";
+import { assertOk, isNumber, type TestContext } from "./types.ts";
 
 function readRepoFile(repoRoot: string, relPath: string): string {
   return readFileSync(join(repoRoot, relPath), "utf8");

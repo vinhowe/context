@@ -1,8 +1,16 @@
 import { join } from "node:path";
-import { createBoardApi } from "../e2e-clients.ts";
-import { assertOk } from "../e2e-types.ts";
-import { captureAndDecode, findCard, requireVal, seedStyledCardMcp, stepZoomToTarget } from "./canvas-ops.ts";
-import { createCardOnCanvas, openSlice5Board, readInspect } from "./inspect.ts";
+import { createBoardApi } from "../e2e/clients.ts";
+import { inspectViewport } from "../e2e/inspect.ts";
+import { assertOk } from "../e2e/types.ts";
+import {
+  captureAndDecode,
+  createCardOnCanvas,
+  findCard,
+  openSlice5Board,
+  requireVal,
+  seedStyledCardMcp,
+  stepZoomToTarget,
+} from "./canvas-ops.ts";
 import { assertGlyphHoleWinding, assertRegionHasInk } from "./png-assert.ts";
 import { type Slice5TestCase } from "./types.ts";
 
@@ -18,7 +26,7 @@ export const TIER2_F4: Slice5TestCase[] = [
       try {
         const card = await createCardOnCanvas(cdp, { text: "B", x: 635, y: 410 });
         await stepZoomToTarget(cdp, 3.9);
-        const r = requireVal((await readInspect(cdp)).cards.find((c) => c.id === card.id)?.runs[0], "B run");
+        const r = requireVal((await inspectViewport(cdp)).cards.find((c) => c.id === card.id)?.runs[0], "B run");
         const shot = join(ctx.screenshotsDir, "f4-t2-glyph-b.png");
         const { png } = await captureAndDecode(cdp, shot);
         ctx.savedScreenshots.push(shot);
@@ -77,7 +85,7 @@ export const TIER2_F4: Slice5TestCase[] = [
       });
       const cdp = await openSlice5Board(ctx, boardId);
       try {
-        const card = findCard((await readInspect(cdp)).cards, "rot-pi");
+        const card = findCard((await inspectViewport(cdp)).cards, "rot-pi");
         assertOk(card.runs.length > 0, "Upside-down card missing runs");
         const shot = join(ctx.screenshotsDir, "f4-t2-upside-down.png");
         const { png } = await captureAndDecode(cdp, shot);
@@ -102,7 +110,7 @@ export const TIER2_F4: Slice5TestCase[] = [
         assertOk(zLow <= 0.26, `Expected <= 25% zoom, got ${zLow}`);
         const zHigh = await stepZoomToTarget(cdp, 7.9);
         assertOk(zHigh >= 7.9, `Expected >= 800% zoom, got ${zHigh}`);
-        const hi = findCard((await readInspect(cdp)).cards, c.id);
+        const hi = findCard((await inspectViewport(cdp)).cards, c.id);
         const shot = join(ctx.screenshotsDir, "f4-t2-bandscale.png");
         const { png } = await captureAndDecode(cdp, shot);
         ctx.savedScreenshots.push(shot);

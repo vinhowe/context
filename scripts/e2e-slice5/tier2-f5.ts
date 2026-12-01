@@ -1,8 +1,8 @@
-import { dragMouse, pressKey } from "../e2e-cdp-input.ts";
-import { assertOk, isNumber } from "../e2e-types.ts";
-import { runWasmInChrome } from "../e2e-wasm-probe.ts";
-import { zoomByKey } from "./canvas-ops.ts";
-import { createCardOnCanvas, editCardTextViaDblClick, openSlice5Board, readInspect } from "./inspect.ts";
+import { dragMouse, pressKey } from "../e2e/cdp-input.ts";
+import { inspectViewport } from "../e2e/inspect.ts";
+import { assertOk, isNumber } from "../e2e/types.ts";
+import { runWasmInChrome } from "../e2e/wasm-probe.ts";
+import { createCardOnCanvas, editCardTextViaDblClick, openSlice5Board, zoomByKey } from "./canvas-ops.ts";
 import { type Slice5TestCase } from "./types.ts";
 
 function buildWorstCaseSeed(): string {
@@ -87,7 +87,7 @@ export const TIER2_F5: Slice5TestCase[] = [
       try {
         await createCardOnCanvas(cdp, { text: "TinyZoom" });
         await zoomByKey(cdp, "out", 10);
-        const ins = await readInspect(cdp);
+        const ins = await inspectViewport(cdp);
         assertOk(ins.camera.zoom > 0 && Number.isFinite(ins.camera.zoom), "Zoom underflowed");
         assertOk(
           ins.cards.every((c) => Number.isFinite(c.width) && c.width > 0),
@@ -118,7 +118,7 @@ export const TIER2_F5: Slice5TestCase[] = [
           { x: 900, y: 650 },
         ]);
         await pressKey(cdp, "v", "KeyV");
-        assertOk(Number.isFinite((await readInspect(cdp)).camera.x), "Camera NaN after far pan");
+        assertOk(Number.isFinite((await inspectViewport(cdp)).camera.x), "Camera NaN after far pan");
       } finally {
         await cdp.close();
       }

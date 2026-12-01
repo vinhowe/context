@@ -1,8 +1,8 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e-cdp.ts";
-import { CDP_MOD, clickAt, dblClickCanvas, dragMouse, insertText, pressKey } from "./e2e-cdp-input.ts";
-import { createBoardApi, createShareLinkApi, httpJson, mcpToolCall } from "./e2e-clients.ts";
-import { assertZeroRestingWidgetDom, queryInspectCards, waitForInspectWidget, widgetBox } from "./e2e-inspect.ts";
+import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e/cdp.ts";
+import { CDP_MOD, clickAt, dblClickCanvas, dragMouse, insertText, pressKey } from "./e2e/cdp-input.ts";
+import { createBoardApi, createShareLinkApi, httpJson, mcpToolCall } from "./e2e/clients.ts";
+import { assertZeroRestingWidgetDom, queryInspectCards, waitForInspectWidget, widgetBox } from "./e2e/inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -11,9 +11,9 @@ import {
   openPalette,
   readSelectionInfo,
   selectBoxCenter,
-} from "./e2e-page-ops.ts";
+} from "./e2e/page-ops.ts";
 import { makeWidgetNode } from "./e2e-t1-widgets-core.ts";
-import { assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
+import { assertEqual, assertOk, asString, type TestCase } from "./e2e/types.ts";
 
 export const TIER3_PAIRWISE_A: TestCase[] = [
   {

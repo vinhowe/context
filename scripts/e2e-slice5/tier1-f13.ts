@@ -1,9 +1,9 @@
-import { waitForSelector } from "../e2e-cdp.ts";
-import { dragMouse, insertText, pressKey } from "../e2e-cdp-input.ts";
-import { createBoardApi } from "../e2e-clients.ts";
-import { assertEqual, assertOk } from "../e2e-types.ts";
-import { requireVal, seedNodeMcp, selectRectCenter, toggleLockHotkey } from "./canvas-ops.ts";
-import { assertZeroRestingDom, openSlice5Board, waitForInspect } from "./inspect.ts";
+import { dragMouse, insertText, pressKey } from "../e2e/cdp-input.ts";
+import { waitForSelector } from "../e2e/cdp.ts";
+import { createBoardApi } from "../e2e/clients.ts";
+import { assertZeroRestingDom, waitForInspect } from "../e2e/inspect.ts";
+import { assertEqual, assertOk } from "../e2e/types.ts";
+import { openSlice5Board, requireVal, seedNodeMcp, selectRectCenter, toggleLockHotkey } from "./canvas-ops.ts";
 import {
   dispatchCanvasDropFile,
   dispatchCanvasPasteFile,

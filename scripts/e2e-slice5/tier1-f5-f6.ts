@@ -1,10 +1,19 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { dragMouse, pressKey } from "../e2e-cdp-input.ts";
-import { assertEqual, assertOk, isNumber, isRecord } from "../e2e-types.ts";
-import { runWasmInChrome } from "../e2e-wasm-probe.ts";
-import { captureAndDecode, findCard, requireVal, selectRectCenter, stepZoomToTarget } from "./canvas-ops.ts";
-import { createCardOnCanvas, editCardTextViaDblClick, openSlice5Board, readInspect } from "./inspect.ts";
+import { dragMouse, pressKey } from "../e2e/cdp-input.ts";
+import { inspectViewport } from "../e2e/inspect.ts";
+import { assertEqual, assertOk, isNumber, isRecord } from "../e2e/types.ts";
+import { runWasmInChrome } from "../e2e/wasm-probe.ts";
+import {
+  captureAndDecode,
+  createCardOnCanvas,
+  editCardTextViaDblClick,
+  findCard,
+  openSlice5Board,
+  requireVal,
+  selectRectCenter,
+  stepZoomToTarget,
+} from "./canvas-ops.ts";
 import { assertRegionHasInk } from "./png-assert.ts";
 import { type Slice5TestCase } from "./types.ts";
 
@@ -96,7 +105,7 @@ export const TIER1_F5_F6: Slice5TestCase[] = [
         ]);
         await pressKey(cdp, "v", "KeyV");
         const after = requireVal(
-          (await readInspect(cdp)).cards.find((c) => c.id === card.id),
+          (await inspectViewport(cdp)).cards.find((c) => c.id === card.id),
           "panned card",
         );
         assertOk(Math.abs(after.width - card.width) <= 1.5, "Card width jittered during pan");
@@ -120,7 +129,7 @@ export const TIER1_F5_F6: Slice5TestCase[] = [
         assertOk(zLow <= 0.26, `Expected zoom <= 0.26, got ${zLow}`);
         const zHigh = await stepZoomToTarget(cdp, 7.9);
         assertOk(zHigh >= 7.9, `Expected zoom >= 7.9, got ${zHigh}`);
-        const hiCard = findCard((await readInspect(cdp)).cards, card.id);
+        const hiCard = findCard((await inspectViewport(cdp)).cards, card.id);
         assertOk(hiCard.width > card.width * 5, "Zoom in did not scale card to 800%");
         const shot = join(ctx.screenshotsDir, "f5-zoom-high.png");
         const { png } = await captureAndDecode(cdp, shot);
@@ -149,7 +158,7 @@ export const TIER1_F5_F6: Slice5TestCase[] = [
           bAfter.runs.some((r) => r.text.includes("Line6")),
           "Target B text not updated",
         );
-        const aAfter = findCard((await readInspect(cdp)).cards, a.id);
+        const aAfter = findCard((await inspectViewport(cdp)).cards, a.id);
         assertOk(Math.abs(aAfter.height - a.height) <= 0.5, "Sibling A height changed");
         assertEqual(aAfter.runs.length, a.runs.length, "Sibling A runs changed");
       } finally {
@@ -187,7 +196,7 @@ export const TIER1_F5_F6: Slice5TestCase[] = [
     run: async (ctx) => {
       const cdp = await openSlice5Board(ctx, `s5-f6-t1-2-${Date.now()}`);
       try {
-        const ins = await readInspect(cdp);
+        const ins = await inspectViewport(cdp);
         assertOk(ins.fontGeneration > 0, `Expected fontGeneration > 0, got ${ins.fontGeneration}`);
         const c = await createCardOnCanvas(cdp, { text: "Boot Font Ready $\\alpha + \\beta$" });
         const shot = join(ctx.screenshotsDir, "f6-boot-font.png");

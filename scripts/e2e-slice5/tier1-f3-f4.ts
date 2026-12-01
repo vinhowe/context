@@ -1,25 +1,20 @@
 import { join } from "node:path";
-import { reloadAndWaitCanvas, waitForSelector } from "../e2e-cdp.ts";
-import { CDP_MOD, dblClickCanvas, insertText, pressKey, queryBoxes } from "../e2e-cdp-input.ts";
-import { createBoardApi } from "../e2e-clients.ts";
-import { assertOk } from "../e2e-types.ts";
+import { CDP_MOD, dblClickCanvas, insertText, pressKey, queryBoxes } from "../e2e/cdp-input.ts";
+import { reloadAndWaitCanvas, waitForSelector } from "../e2e/cdp.ts";
+import { createBoardApi } from "../e2e/clients.ts";
+import { assertZeroRestingDom, checkCardRunsLayout, inspectViewport, waitForInspect } from "../e2e/inspect.ts";
+import { assertOk } from "../e2e/types.ts";
 import {
   captureAndDecode,
+  createCardOnCanvas,
+  editCardTextViaDblClick,
   findCard,
+  openSlice5Board,
   requireVal,
   seedStyledCardMcp,
   selectRectCenter,
   stepZoomToTarget,
 } from "./canvas-ops.ts";
-import {
-  assertZeroRestingDom,
-  checkCardRunsLayout,
-  createCardOnCanvas,
-  editCardTextViaDblClick,
-  openSlice5Board,
-  readInspect,
-  waitForInspect,
-} from "./inspect.ts";
 import { assertGlyphHoleWinding, assertRegionHasInk, sampleRegionStats } from "./png-assert.ts";
 import { type Slice5TestCase } from "./types.ts";
 
@@ -157,7 +152,7 @@ export const TIER1_F3_F4: Slice5TestCase[] = [
       try {
         const card = await createCardOnCanvas(cdp, { text: "O", x: 635, y: 410 });
         await stepZoomToTarget(cdp, 3.9);
-        const r = requireVal((await readInspect(cdp)).cards.find((c) => c.id === card.id)?.runs[0], "zoomed O run");
+        const r = requireVal((await inspectViewport(cdp)).cards.find((c) => c.id === card.id)?.runs[0], "zoomed O run");
         const shot = join(ctx.screenshotsDir, "f4-glyph-o.png");
         const { png } = await captureAndDecode(cdp, shot);
         ctx.savedScreenshots.push(shot);
@@ -197,7 +192,7 @@ export const TIER1_F3_F4: Slice5TestCase[] = [
       });
       const cdp = await openSlice5Board(ctx, boardId);
       try {
-        const card = findCard((await readInspect(cdp)).cards, "rot-c");
+        const card = findCard((await inspectViewport(cdp)).cards, "rot-c");
         assertOk(card.runs.length > 0, "Seeded rotated card has no runs");
         assertOk(Math.abs(card.rotationRad - 0.35) < 0.05, "Rotation missing in __canvasInspect");
         const shot = join(ctx.screenshotsDir, "f4-rotated.png");

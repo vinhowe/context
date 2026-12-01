@@ -60,6 +60,7 @@ export interface PageLaunchOpts {
   url?: string;
   guestQuery?: boolean;
   guestRole?: "view" | "edit";
+  waitForFonts?: boolean;
 }
 
 export interface TestContext {
@@ -78,19 +79,19 @@ export interface TestContext {
   runCargoTest: (pkg: string, filter: string) => Promise<void>;
 }
 
-export interface TestCase {
+export interface TestCase<F extends string = FeatureId> {
   id: string;
   tier: Tier;
-  features: readonly FeatureId[];
+  features: readonly F[];
   title: string;
   smoke: boolean;
   run: (ctx: TestContext) => Promise<void>;
 }
 
-export interface TestOutcome {
+export interface TestOutcome<F extends string = FeatureId> {
   id: string;
   tier: Tier;
-  features: readonly FeatureId[];
+  features: readonly F[];
   status: "passed" | "failed" | "manifest";
   ms: number;
   error?: string;
@@ -108,7 +109,7 @@ export function isNumber(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v);
 }
 
-export function isBoolean(v: unknown): v is boolean {
+function isBoolean(v: unknown): v is boolean {
   return typeof v === "boolean";
 }
 

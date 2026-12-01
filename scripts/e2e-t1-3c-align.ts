@@ -1,9 +1,9 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForSelector } from "./e2e-cdp.ts";
-import { CDP_MOD, clickAt, dragMouse, pressKey } from "./e2e-cdp-input.ts";
-import { queryInspectCards } from "./e2e-inspect.ts";
-import { assertNoBrowserErrors, createCardViaToolbar, openBoardPage, selectBoxCenter } from "./e2e-page-ops.ts";
-import { assertEqual, assertOk, type RectBox, type TestCase } from "./e2e-types.ts";
+import { waitForSelector } from "./e2e/cdp.ts";
+import { CDP_MOD, clickAt, dragMouse, pressKey } from "./e2e/cdp-input.ts";
+import { queryInspectCards } from "./e2e/inspect.ts";
+import { assertNoBrowserErrors, createCardViaToolbar, openBoardPage, selectBoxCenter } from "./e2e/page-ops.ts";
+import { assertEqual, assertOk, type RectBox, type TestCase } from "./e2e/types.ts";
 
 async function createThreeSpreadCards(cdp: Parameters<typeof createCardViaToolbar>[0]): Promise<RectBox[]> {
   const c1 = await createCardViaToolbar(cdp, "AlignA");

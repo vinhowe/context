@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { captureScreenshot, reloadAndWaitCanvas, waitForSelector } from "./e2e-cdp.ts";
+import { captureScreenshot, reloadAndWaitCanvas, waitForSelector } from "./e2e/cdp.ts";
 import {
   CDP_MOD,
   checkCardRunsNoOverlap,
@@ -15,7 +15,7 @@ import {
   rectsOverlap,
   twoFingerPan,
   twoFingerPinch,
-} from "./e2e-cdp-input.ts";
+} from "./e2e/cdp-input.ts";
 import {
   createBoardApi,
   createFolderApi,
@@ -23,8 +23,8 @@ import {
   httpJson,
   mcpToolCall,
   revokeShareLinkApi,
-} from "./e2e-clients.ts";
-import { assertZeroRestingWidgetDom, queryInspectCards, waitForInspectWidget } from "./e2e-inspect.ts";
+} from "./e2e/clients.ts";
+import { assertZeroRestingWidgetDom, queryInspectCards, waitForInspectWidget } from "./e2e/inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -34,10 +34,10 @@ import {
   openPalette,
   readZoomPercent,
   selectBoxCenter,
-} from "./e2e-page-ops.ts";
+} from "./e2e/page-ops.ts";
 import { makeWidgetNode } from "./e2e-t1-widgets-core.ts";
-import { connectAndHello, makeGuestHeaders } from "./e2e-sync-client.ts";
-import { assertEqual, assertOk, asString, type CdpSession, type TestCase, type TestContext } from "./e2e-types.ts";
+import { connectAndHello, makeGuestHeaders } from "./e2e/sync-client.ts";
+import { assertEqual, assertOk, asString, type CdpSession, type TestCase, type TestContext } from "./e2e/types.ts";
 
 async function runS5GuestSession(ctx: TestContext, boardId: string): Promise<void> {
   const guestSession = await openGuestBoardPage(ctx, boardId, { guestRole: "view" });

@@ -1,4 +1,4 @@
-import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e-cdp.ts";
+import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e/cdp.ts";
 import {
   CDP_MOD,
   clickAt,
@@ -7,18 +7,18 @@ import {
   queryBoxes,
   rectsOverlap,
   twoFingerPinch,
-} from "./e2e-cdp-input.ts";
-import { createBoardApi, createFolderApi, httpJson, mcpToolCall, searchResultsApi } from "./e2e-clients.ts";
-import { assertZeroRestingWidgetDom, queryInspectWidgets, waitForInspectWidget } from "./e2e-inspect.ts";
+} from "./e2e/cdp-input.ts";
+import { createBoardApi, createFolderApi, httpJson, mcpToolCall, searchResultsApi } from "./e2e/clients.ts";
+import { assertZeroRestingWidgetDom, queryInspectWidgets, waitForInspectWidget } from "./e2e/inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
   openBoardPage,
   openPalette,
   selectBoxCenter,
-} from "./e2e-page-ops.ts";
+} from "./e2e/page-ops.ts";
 import { makeOcrInkNode, makeWidgetNode } from "./e2e-t1-widgets-core.ts";
-import { assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
+import { assertEqual, assertOk, asString, type TestCase } from "./e2e/types.ts";
 
 async function setupMovedFolderBoard(ownerUrl: string): Promise<string> {
   const f1 = asString((await createFolderApi(ownerUrl, { name: "WorkFolder" })).id, "f1.id");

@@ -1,14 +1,14 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { dispatchTouch, pressKey } from "./e2e-cdp-input.ts";
-import { queryInspectCards } from "./e2e-inspect.ts";
+import { dispatchTouch, pressKey } from "./e2e/cdp-input.ts";
+import { queryInspectCards } from "./e2e/inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
   getMcpSemanticTree,
   openBoardPage,
   readZoomPercent,
-} from "./e2e-page-ops.ts";
-import { assertEqual, assertOk, type TestCase } from "./e2e-types.ts";
+} from "./e2e/page-ops.ts";
+import { assertEqual, assertOk, type TestCase } from "./e2e/types.ts";
 
 export const TIER2_IOS_TOUCH: TestCase[] = [
   {

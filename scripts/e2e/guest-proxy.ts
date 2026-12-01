@@ -6,7 +6,7 @@ import {
   type ServerResponse,
 } from "node:http";
 import type { Duplex } from "node:stream";
-import { makeGuestHeaders } from "./e2e-sync-client.ts";
+import { makeGuestHeaders } from "./sync-client.ts";
 
 export interface GuestProxyOpts {
   webUrl: string;
@@ -131,15 +131,7 @@ function forwardGuestWs(
 ): void {
   const { opts, sockets } = ctx;
   const guestTarget = new URL(opts.guestUrl);
-  const guestHeaders = makeGuestHeaders({
-    originSecret: opts.originSecret,
-    boardId: opts.boardId,
-    role: opts.role,
-    jti: opts.jti,
-    exp: opts.exp,
-    nickname: opts.nickname,
-  });
-  const headers: IncomingHttpHeaders = { ...req.headers, ...guestHeaders, host: guestTarget.host };
+  const headers: IncomingHttpHeaders = { ...req.headers, ...guestHeadersFor(opts), host: guestTarget.host };
   const upReq = httpRequest({
     hostname: guestTarget.hostname,
     port: Number(guestTarget.port),

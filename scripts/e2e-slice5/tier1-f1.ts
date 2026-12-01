@@ -1,20 +1,26 @@
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForSelector } from "../e2e-cdp.ts";
-import { assertEqual, assertOk, type CdpSession } from "../e2e-types.ts";
-import { captureAndDecode, clickFontChoice, findCard, selectRectCenter } from "./canvas-ops.ts";
+import { waitForSelector } from "../e2e/cdp.ts";
 import {
   assertZeroRestingDom,
   checkCardRunsLayout,
-  createCardOnCanvas,
-  editCardTextViaDblClick,
-  openSlice5Board,
-  readInspect,
+  type InspectCard,
+  inspectViewport,
   waitForFontsLoaded,
   waitForInspect,
-} from "./inspect.ts";
+} from "../e2e/inspect.ts";
+import { assertEqual, assertOk, type CdpSession } from "../e2e/types.ts";
+import {
+  captureAndDecode,
+  clickFontChoice,
+  createCardOnCanvas,
+  editCardTextViaDblClick,
+  findCard,
+  openSlice5Board,
+  selectRectCenter,
+} from "./canvas-ops.ts";
 import { assertRegionHasInk, type DecodedPng } from "./png-assert.ts";
-import { type InspectCard, type Slice5TestCase } from "./types.ts";
+import { type Slice5TestCase } from "./types.ts";
 
 function assertNonNotdefPixelDiff(png: DecodedPng, emojiCard: InspectCard, tofuCard: InspectCard): void {
   const emojiStats = assertRegionHasInk(png, emojiCard, "F1 Emoji card pixels");
@@ -156,20 +162,20 @@ export const TIER1_F1: Slice5TestCase[] = [
         await waitForSelector(cdp, '[title="Align right"]');
         await cdp.evalJson(`document.querySelector('[title="Align right"]')?.click()`);
         await delay(150);
-        const rightRun = findCard((await readInspect(cdp)).cards, card.id).runs[0];
+        const rightRun = findCard((await inspectViewport(cdp)).cards, card.id).runs[0];
         await cdp.evalJson(`document.querySelector('[title="Align left"]')?.click()`);
         await delay(150);
-        const leftRun = findCard((await readInspect(cdp)).cards, card.id).runs[0];
+        const leftRun = findCard((await inspectViewport(cdp)).cards, card.id).runs[0];
         assertOk(Boolean(rightRun && leftRun && rightRun.left > leftRun.left + 20), "Align right did not shift run");
         const baseH = leftRun ? leftRun.bottom - leftRun.top : 0;
         for (let i = 0; i < 3; i++) await cdp.evalJson(`document.querySelector('[title="Larger text"]')?.click()`);
         await delay(150);
-        const bigRun = findCard((await readInspect(cdp)).cards, card.id).runs[0];
+        const bigRun = findCard((await inspectViewport(cdp)).cards, card.id).runs[0];
         const bigH = bigRun ? bigRun.bottom - bigRun.top : 0;
         assertOk(bigH > baseH + 1, `Larger text did not grow run: ${baseH} -> ${bigH}`);
         for (let i = 0; i < 4; i++) await cdp.evalJson(`document.querySelector('[title="Smaller text"]')?.click()`);
         await delay(150);
-        const smallRun = findCard((await readInspect(cdp)).cards, card.id).runs[0];
+        const smallRun = findCard((await inspectViewport(cdp)).cards, card.id).runs[0];
         const smallH = smallRun ? smallRun.bottom - smallRun.top : 0;
         assertOk(smallH < bigH, `Smaller text did not shrink run: ${bigH} -> ${smallH}`);
         await assertZeroRestingDom(cdp);

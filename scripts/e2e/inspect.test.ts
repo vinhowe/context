@@ -6,6 +6,8 @@ import {
   assertZeroRetiredDom,
   type CanvasViewportInspection,
   cardText,
+  centerOf,
+  checkCardRunsLayout,
   connectorLabelBox,
   type InspectCard,
   type InspectCdp,
@@ -21,6 +23,7 @@ import {
   queryLabeledConnectors,
   sectionHeaderBox,
   selectionCount,
+  waitForInspect,
   waitForInspectCards,
   waitForInspectConnectorHandle,
   waitForInspectConnectorLabel,
@@ -28,7 +31,7 @@ import {
   waitForInspectSelectionBox,
   waitForInspectWidget,
   widgetBox,
-} from "./e2e-inspect.ts";
+} from "./inspect.ts";
 
 function samplePayload(): CanvasViewportInspection {
   return {
@@ -120,7 +123,7 @@ function samplePayload(): CanvasViewportInspection {
   };
 }
 
-void test("parseViewportInspection accepts full valid payload and minimal optional payload", () => {
+void test("parseViewportInspection accepts full valid payload, minimal optional payload, and null optionals", () => {
   const full = samplePayload();
   const parsed = parseViewportInspection(JSON.parse(JSON.stringify(full)) as unknown);
   assert.deepEqual(parsed, full);
@@ -132,13 +135,24 @@ void test("parseViewportInspection accepts full valid payload and minimal option
     cards: [],
     sections: [],
     connectors: [{ id: "k0", startX: 0, startY: 0, endX: 10, endY: 10, label: "", isEditing: false }],
-    selection: { handles: [], lassoPoints: [], snapGuides: [], connectorHandles: [{ kind: "end", x: 10, y: 10 }] },
+    selection: {
+      box: null,
+      hoverBox: null,
+      marquee: null,
+      rotateHandle: null,
+      connectorSnapPoint: null,
+      handles: [],
+      lassoPoints: [],
+      snapGuides: [],
+      connectorHandles: [{ kind: "end", x: 10, y: 10 }],
+    },
     media: [],
     widgets: [],
     peers: [],
   };
   const minimal = parseViewportInspection(minimalRaw);
   assert.equal(minimal.selection.box, undefined);
+  assert.equal(minimal.selection.hoverBox, undefined);
   assert.equal(minimal.selection.selectedCount, undefined);
   assert.equal(minimal.selection.connectorHandles[0]?.bound, undefined);
 });
@@ -167,7 +181,7 @@ void test("parseViewportInspection rejects malformed payloads strictly", () => {
   assert.throws(() => parseViewportInspection(badSelIds), /Expected string for selection.selectedId/);
 });
 
-void test("analyzeCardRuns detects overlaps accurately without false positives", () => {
+void test("analyzeCardRuns and checkCardRunsLayout detect overlaps accurately without false positives", () => {
   const baseCard: InspectCard = {
     id: "c1",
     left: 0,
@@ -192,6 +206,7 @@ void test("analyzeCardRuns detects overlaps accurately without false positives",
   assert.equal(clean.cardCount, 1);
   assert.equal(clean.runCount, 4);
   assert.deepEqual(clean.overlaps, []);
+  checkCardRunsLayout(baseCard);
 
   const overlapping: InspectCard = {
     ...baseCard,
@@ -203,6 +218,7 @@ void test("analyzeCardRuns detects overlaps accurately without false positives",
   const bad = analyzeCardRuns([overlapping]);
   assert.equal(bad.overlaps.length, 1);
   assert.ok(bad.overlaps[0]?.includes("c1[0,1]: Alpha <-> Beta (5.0px)"));
+  assert.throws(() => checkCardRunsLayout(overlapping), /Overlapping runs in c1/);
 
   const duplicateCard: InspectCard = { ...baseCard, id: "c2" };
   const stackedClean = analyzeCardRuns([baseCard, duplicateCard]);
@@ -217,12 +233,13 @@ void test("analyzeCardRuns detects overlaps accurately without false positives",
   assert.ok(stackedWithBad.overlaps[0]?.includes("c2[0,1]: Alpha <-> Beta (5.0px)"));
 });
 
-void test("cardText, selectionCount, sectionHeaderBox, and connectorLabelBox behave as specified", () => {
+void test("cardText, centerOf, selectionCount, sectionHeaderBox, and connectorLabelBox behave as specified", () => {
   const payload = samplePayload();
   const card = payload.cards[0];
   assert.ok(card);
   assert.equal(cardText(card), "Hello World");
   assert.equal(cardText({ ...card, runs: [] }), "");
+  assert.deepEqual(centerOf(card), { x: 210, y: 180 });
 
   const selWithCount: InspectSelection = {
     box: { left: 0, top: 0, width: 10, height: 10, rotationRad: 0 },
@@ -267,6 +284,7 @@ void test("InspectCdp query and wait helpers work against mock CDP", async () =>
   };
 
   assert.equal((await inspectViewport(mockCdp)).fontGeneration, 3);
+  assert.equal((await waitForInspect(mockCdp, (ins) => ins.fontGeneration >= 3, "fonts")).fontGeneration, 3);
   assert.equal((await queryInspectCards(mockCdp)).length, 1);
   assert.equal((await queryInspectSections(mockCdp)).length, 1);
   assert.equal((await queryInspectConnectors(mockCdp)).length, 2);
@@ -277,7 +295,7 @@ void test("InspectCdp query and wait helpers work against mock CDP", async () =>
   assert.equal((await waitForInspectConnectorLabel(mockCdp, "RPC")).id, "k1");
   assert.equal((await waitForInspectSelectionBox(mockCdp)).box?.rotationRad, 0.25);
   await assertZeroRetiredDom(mockCdp);
-  assert.ok(calls >= 11);
+  assert.ok(calls >= 12);
 
   const nullCdp: InspectCdp = { evalJson: <T>(): Promise<T> => Promise.resolve(null as T) };
   await assert.rejects(() => inspectViewport(nullCdp), /returned null\/undefined/);
@@ -302,9 +320,9 @@ void test("assertZeroRetiredDom includes creating-* selectors and all 23 retired
     .map((s) => s.trim())
     .filter(Boolean);
   assert.equal(selectorList.length, 23);
-  for (const suffix of ["creating-text-box", "creating-card-box", "creating-section-box"]) {
-    assert.ok(selectorList.includes(`[data-${suffix}]`), `Missing [data-${suffix}]`);
-  }
+  assert.ok(selectorList.includes("[data-creating-text-box]"), "Missing [data-creating-text-box]");
+  assert.ok(selectorList.includes("[data-creating-card-box]"), "Missing [data-creating-card-box]");
+  assert.ok(selectorList.includes("[data-creating-section-box]"), "Missing [data-creating-section-box]");
   const chromeAttr = ["card", "chrome"].join("-");
   assert.ok(selectorList.includes(`:not([data-card-editor])[data-${chromeAttr}]`));
 });

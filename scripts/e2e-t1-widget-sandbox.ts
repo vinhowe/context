@@ -1,10 +1,10 @@
-import { reloadAndWaitCanvas, waitForCondition, waitForSelector } from "./e2e-cdp.ts";
-import { clickAt, dblClickCanvas } from "./e2e-cdp-input.ts";
-import { createBoardApi, mcpToolCall } from "./e2e-clients.ts";
-import { assertZeroRestingWidgetDom, waitForInspectWidget } from "./e2e-inspect.ts";
-import { assertNoBrowserErrors, getMcpSemanticTree, openBoardPage } from "./e2e-page-ops.ts";
+import { reloadAndWaitCanvas, waitForCondition, waitForSelector } from "./e2e/cdp.ts";
+import { clickAt, dblClickCanvas } from "./e2e/cdp-input.ts";
+import { createBoardApi, mcpToolCall } from "./e2e/clients.ts";
+import { assertZeroRestingWidgetDom, waitForInspectWidget } from "./e2e/inspect.ts";
+import { assertNoBrowserErrors, getMcpSemanticTree, openBoardPage } from "./e2e/page-ops.ts";
 import { makeWidgetNode } from "./e2e-t1-widgets-core.ts";
-import { assertEqual, assertOk, type CdpSession, type TestCase } from "./e2e-types.ts";
+import { assertEqual, assertOk, type CdpSession, type TestCase } from "./e2e/types.ts";
 
 const COUNTER_SYNC_HTML =
   "<!doctype html><body>" +

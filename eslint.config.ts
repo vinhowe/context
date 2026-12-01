@@ -154,7 +154,7 @@ export default defineConfig(
   {
     // Code that runs directly in Node via native type stripping (hub, issues CLI, scripts, and the
     // sidebar's shared code used by the perf kit and gateway): no parameter properties.
-    files: ["apps/sidebar/src/shared/**/*.ts", "hub/src/**/*.ts", "packages/issues/src/**/*.ts", "scripts/*.ts"],
+    files: ["apps/sidebar/src/shared/**/*.ts", "hub/src/**/*.ts", "packages/issues/src/**/*.ts", "scripts/**/*.ts"],
     rules: { "@typescript-eslint/parameter-properties": "error" },
   },
   {

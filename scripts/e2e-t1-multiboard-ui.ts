@@ -1,10 +1,10 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e-cdp.ts";
-import { insertText, pressKey } from "./e2e-cdp-input.ts";
-import { createBoardApi, httpJson } from "./e2e-clients.ts";
-import { queryInspectCards } from "./e2e-inspect.ts";
-import { assertNoBrowserErrors, createCardViaToolbar, openBoardPage, openPalette } from "./e2e-page-ops.ts";
-import { assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
+import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e/cdp.ts";
+import { insertText, pressKey } from "./e2e/cdp-input.ts";
+import { createBoardApi, httpJson } from "./e2e/clients.ts";
+import { queryInspectCards } from "./e2e/inspect.ts";
+import { assertNoBrowserErrors, createCardViaToolbar, openBoardPage, openPalette } from "./e2e/page-ops.ts";
+import { assertEqual, assertOk, asString, type TestCase } from "./e2e/types.ts";
 
 export const TIER1_MULTIBOARD_UI: TestCase[] = [
   {

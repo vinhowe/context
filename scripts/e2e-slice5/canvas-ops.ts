@@ -1,12 +1,117 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { captureScreenshot, waitForSelector } from "../e2e-cdp.ts";
-import { CDP_MOD, clickAt, dblClickCanvas, dragMouse, insertText, pressKey, queryBoxes } from "../e2e-cdp-input.ts";
-import { mcpToolCall } from "../e2e-clients.ts";
-import { getMcpSemanticTree } from "../e2e-page-ops.ts";
-import { assertOk, type CdpSession } from "../e2e-types.ts";
-import { centerOf, readInspect, waitForInspect } from "./inspect.ts";
+import { captureScreenshot, reloadAndWaitCanvas, waitForCondition, waitForSelector } from "../e2e/cdp.ts";
+import { CDP_MOD, clickAt, dblClickCanvas, dragMouse, insertText, pressKey, queryBoxes } from "../e2e/cdp-input.ts";
+import { mcpToolCall } from "../e2e/clients.ts";
+import {
+  centerOf,
+  type InspectCard,
+  type InspectConnector,
+  type InspectRect,
+  type InspectSection,
+  inspectViewport,
+  waitForInspect,
+} from "../e2e/inspect.ts";
+import { type GuestBrowserSession, openBoardPage, openGuestBoardPage } from "../e2e/page-ops.ts";
+import { assertOk, type CdpSession, type PageLaunchOpts, type TestContext } from "../e2e/types.ts";
 import { type DecodedPng, decodePngFile } from "./png-assert.ts";
-import { type InspectCard, type InspectConnector, type InspectRect, type InspectSection } from "./types.ts";
+
+export function openSlice5Board(ctx: TestContext, boardId: string, opts: PageLaunchOpts = {}): Promise<CdpSession> {
+  return openBoardPage(ctx, boardId, { ...opts, waitForFonts: true });
+}
+
+export function openSlice5GuestPage(
+  ctx: TestContext,
+  boardId: string,
+  opts: PageLaunchOpts = {},
+): Promise<GuestBrowserSession> {
+  return openGuestBoardPage(ctx, boardId, { ...opts, waitForFonts: true });
+}
+
+export async function createCardOnCanvas(
+  cdp: CdpSession,
+  opts: { text?: string; tool?: "card" | "text"; x?: number; y?: number } = {},
+): Promise<InspectCard> {
+  const before = (await inspectViewport(cdp)).cards.map((c) => c.id);
+  const tool = opts.tool ?? "card";
+  const key = tool === "text" ? "t" : "s";
+  const code = tool === "text" ? "KeyT" : "KeyS";
+  await pressKey(cdp, key, code);
+  const off = (before.length % 5) * 32;
+  await clickAt(cdp, opts.x ?? 460 + off, opts.y ?? 300 + off);
+  await waitForSelector(cdp, "[data-card-editor] .cm-content", 5000);
+  if (opts.text !== undefined && opts.text.length > 0) {
+    await insertText(cdp, opts.text);
+    await delay(100);
+  }
+  await pressKey(cdp, "Escape", "Escape");
+  await pressKey(cdp, "v", "KeyV");
+  const ins = await waitForInspect(
+    cdp,
+    (cur) => cur.cards.some((c) => !before.includes(c.id)),
+    "new card in __canvasInspect",
+  );
+  const created = ins.cards.find((c) => !before.includes(c.id));
+  if (!created) throw new Error("Newly created card missing from __canvasInspect");
+  return created;
+}
+
+export async function editCardTextViaDblClick(cdp: CdpSession, card: InspectCard, text: string): Promise<InspectCard> {
+  await pressKey(cdp, "v", "KeyV");
+  await dblClickCanvas(cdp, card.left + card.width * 0.5, card.top + card.height * 0.5);
+  await waitForSelector(cdp, "[data-card-editor] .cm-content", 5000);
+  await insertText(cdp, text);
+  await pressKey(cdp, "Escape", "Escape");
+  const ins = await waitForInspect(
+    cdp,
+    (cur) => cur.cards.some((c) => c.id === card.id && !c.isEditing),
+    "card exit edit",
+  );
+  const updated = ins.cards.find((c) => c.id === card.id);
+  if (!updated) throw new Error(`Card ${card.id} disappeared after edit`);
+  return updated;
+}
+
+export async function tryCreateLooseTextAndExit(
+  cdp: CdpSession,
+  opts: { text?: string; x?: number; y?: number } = {},
+): Promise<void> {
+  await pressKey(cdp, "t", "KeyT");
+  await clickAt(cdp, opts.x ?? 460, opts.y ?? 300);
+  await waitForSelector(cdp, "[data-card-editor] .cm-content", 5000);
+  if (opts.text !== undefined && opts.text.length > 0) {
+    await insertText(cdp, opts.text);
+    await delay(100);
+  }
+  await pressKey(cdp, "Escape", "Escape");
+  await waitForCondition(
+    () => cdp.evalJson<boolean>(`document.querySelectorAll("[data-card-editor]").length === 0`),
+    "loose text editor unmount",
+    5000,
+  );
+  await pressKey(cdp, "v", "KeyV");
+}
+
+export async function reloadOfflineBlobCheck(cdp: CdpSession): Promise<{ fetchHits: number; resourceHits: number }> {
+  await cdp.send("Network.enable");
+  await cdp.send("Network.setBlockedURLs", { urls: ["*/api/blobs/*"] });
+  await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
+    source: `(() => {
+      window.__blobNetHits = 0;
+      const orig = window.fetch.bind(window);
+      window.fetch = (...args) => {
+        const u = String(typeof args[0] === "string" ? args[0] : (args[0]?.url ?? ""));
+        if (u.includes("/api/blobs/")) window.__blobNetHits += 1;
+        return orig(...args);
+      };
+    })();`,
+  });
+  await reloadAndWaitCanvas(cdp);
+  const fetchHits = await cdp.evalJson<number>(`Number(window.__blobNetHits ?? 0)`);
+  const resourceHits = await cdp.evalJson<number>(
+    `performance.getEntriesByType("resource").filter((e) => e.name.includes("/api/blobs/")).length`,
+  );
+  return { fetchHits, resourceHits };
+}
 
 export async function selectRectCenter(cdp: CdpSession, rect: InspectRect, mods = 0): Promise<void> {
   const c = centerOf(rect);
@@ -38,7 +143,7 @@ export async function toggleLockHotkey(cdp: CdpSession): Promise<void> {
 }
 
 export async function createSectionDrag(cdp: CdpSession, box: InspectRect): Promise<InspectSection> {
-  const before = (await readInspect(cdp)).sections.map((s) => s.id);
+  const before = (await inspectViewport(cdp)).sections.map((s) => s.id);
   await pressKey(cdp, "S", "KeyS", CDP_MOD.SHIFT);
   await dragMouse(cdp, [
     { x: box.left, y: box.top },
@@ -57,7 +162,7 @@ export async function createConnectorDrag(
   from: { x: number; y: number },
   to: { x: number; y: number },
 ): Promise<InspectConnector> {
-  const before = (await readInspect(cdp)).connectors.map((c) => c.id);
+  const before = (await inspectViewport(cdp)).connectors.map((c) => c.id);
   await pressKey(cdp, "a", "KeyA");
   await dragMouse(cdp, [from, { x: (from.x + to.x) * 0.5, y: (from.y + to.y) * 0.5 }, to]);
   await pressKey(cdp, "v", "KeyV");
@@ -119,7 +224,7 @@ export async function zoomByKey(cdp: CdpSession, dir: "in" | "out" | "reset", ti
   if (dir === "reset") {
     await pressKey(cdp, "0", "Digit0", CDP_MOD.CTRL);
     await delay(150);
-    return (await readInspect(cdp)).camera.zoom;
+    return (await inspectViewport(cdp)).camera.zoom;
   }
   const key = dir === "in" ? "=" : "-";
   const code = dir === "in" ? "Equal" : "Minus";
@@ -128,7 +233,7 @@ export async function zoomByKey(cdp: CdpSession, dir: "in" | "out" | "reset", ti
     await delay(90);
   }
   await delay(160);
-  return (await readInspect(cdp)).camera.zoom;
+  return (await inspectViewport(cdp)).camera.zoom;
 }
 
 export async function stepZoomToTarget(cdp: CdpSession, targetZoom: number): Promise<number> {
@@ -242,13 +347,6 @@ export function findCard(cards: readonly InspectCard[], id: string): InspectCard
   const hit = cards.find((c) => c.id === id);
   if (!hit) throw new Error(`Card ${id} not found in __canvasInspect`);
   return hit;
-}
-
-export async function getMcpTreeSafe(
-  ownerUrl: string,
-  boardId: string,
-): Promise<{ serverSeq: number; nodeCount: number; nodes: Record<string, unknown>[] }> {
-  return getMcpSemanticTree(ownerUrl, boardId);
 }
 
 export function requireVal<T>(val: T | undefined | null, label: string): T {

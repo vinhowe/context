@@ -2,11 +2,11 @@ import { createHash, randomBytes } from "node:crypto";
 import { request as httpRequest } from "node:http";
 import type { Duplex } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
-import { asRecord, isNumber, isRecord, isString, parseJsonUnknown } from "./e2e-types.ts";
+import { asRecord, isRecord, isString, parseJsonUnknown } from "./types.ts";
 
 const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
-export interface SyncMessage {
+interface SyncMessage {
   type: string;
   raw: Record<string, unknown>;
 }
@@ -226,8 +226,4 @@ export function extractSnapshotNodeIds(snapshot: Record<string, unknown>): strin
     if (isRecord(n) && isString(n.id)) ids.push(n.id);
   }
   return ids;
-}
-
-export function extractServerSeq(msg: Record<string, unknown>): number {
-  return isNumber(msg.server_seq) ? msg.server_seq : 0;
 }

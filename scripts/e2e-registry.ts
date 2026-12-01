@@ -1,3 +1,5 @@
+import { type ManifestSummary, printSuiteSummary, validateTestManifest } from "./e2e/runner.ts";
+import { ALL_FEATURES, type TestCase, type TestOutcome } from "./e2e/types.ts";
 import { TIER1_3C_ALIGN } from "./e2e-t1-3c-align.ts";
 import { TIER1_3C_CLIPBOARD } from "./e2e-t1-3c-clipboard.ts";
 import { TIER1_3C_CONNECTOR } from "./e2e-t1-3c-connector.ts";
@@ -36,7 +38,6 @@ import { TIER3_PAIRWISE_B } from "./e2e-t3-pairwise-b.ts";
 import { TIER3_PAIRWISE_C } from "./e2e-t3-pairwise-c.ts";
 import { TIER4_SCENARIOS_A } from "./e2e-t4-scenarios.ts";
 import { TIER4_SCENARIOS_B } from "./e2e-t4-scenarios-b.ts";
-import { ALL_FEATURES, type FeatureId, type TestCase, type TestOutcome, type Tier } from "./e2e-types.ts";
 
 export const ALL_TESTS: readonly TestCase[] = [
   ...TIER1_MULTIBOARD,
@@ -79,76 +80,22 @@ export const ALL_TESTS: readonly TestCase[] = [
   ...TIER4_SCENARIOS_B,
 ];
 
-function checkUniqueIds(tests: readonly TestCase[]): void {
-  const seen = new Set<string>();
-  for (const tc of tests) {
-    if (seen.has(tc.id)) throw new Error(`Duplicate test ID in manifest: ${tc.id}`);
-    seen.add(tc.id);
-  }
-}
-
-function countCoverage(tests: readonly TestCase[]): {
-  byTier: Record<Tier, number>;
-  t1ByFeat: Map<FeatureId, number>;
-  t2ByFeat: Map<FeatureId, number>;
-  smokeCount: number;
-} {
-  const byTier: Record<Tier, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
-  const t1ByFeat = new Map<FeatureId, number>();
-  const t2ByFeat = new Map<FeatureId, number>();
-  let smokeCount = 0;
-
-  for (const tc of tests) {
-    byTier[tc.tier] += 1;
-    if (tc.smoke) smokeCount += 1;
-    const target = tc.tier === 1 ? t1ByFeat : tc.tier === 2 ? t2ByFeat : null;
-    if (!target) continue;
-    for (const f of tc.features) target.set(f, (target.get(f) ?? 0) + 1);
-  }
-  return { byTier, t1ByFeat, t2ByFeat, smokeCount };
-}
-
-export function validateManifest(tests: readonly TestCase[]): {
-  total: number;
-  byTier: Record<Tier, number>;
-  smokeCount: number;
-} {
-  checkUniqueIds(tests);
-  const { byTier, t1ByFeat, t2ByFeat, smokeCount } = countCoverage(tests);
-  for (const f of ALL_FEATURES) {
-    if ((t1ByFeat.get(f) ?? 0) < 5) throw new Error(`Tier 1 coverage < 5 for ${f}`);
-    if ((t2ByFeat.get(f) ?? 0) < 5) throw new Error(`Tier 2 coverage < 5 for ${f}`);
-  }
-  if (byTier[3] < 19) throw new Error(`Tier 3 coverage < 19: ${byTier[3]}`);
-  if (byTier[4] < 10) throw new Error(`Tier 4 coverage < 10: ${byTier[4]}`);
-  return { total: tests.length, byTier, smokeCount };
+export function validateManifest(tests: readonly TestCase[]): ManifestSummary {
+  return validateTestManifest(tests, {
+    features: ALL_FEATURES,
+    minTier1: 5,
+    minTier2: 5,
+    minTier3: 19,
+    minTier4: 10,
+  });
 }
 
 export function printSummary(outcomes: readonly TestOutcome[], screenshots: readonly string[]): void {
-  console.log("\n=== E2E Summary by Tier ===");
-  for (const tier of [1, 2, 3, 4] as const) {
-    const sub = outcomes.filter((o) => o.tier === tier);
-    const p = sub.filter((o) => o.status === "passed").length;
-    const f = sub.filter((o) => o.status === "failed").length;
-    const m = sub.filter((o) => o.status === "manifest").length;
-    console.log(`Tier ${tier}: total=${sub.length} passed=${p} failed=${f} manifest=${m}`);
-  }
-  console.log("\n=== E2E Summary by Feature ===");
-  for (const feat of ALL_FEATURES) {
-    const sub = outcomes.filter((o) => o.features.includes(feat));
-    const p = sub.filter((o) => o.status === "passed").length;
-    const f = sub.filter((o) => o.status === "failed").length;
-    const m = sub.filter((o) => o.status === "manifest").length;
-    console.log(
-      `${feat.padEnd(4)} total=${String(sub.length).padEnd(3)} passed=${String(p).padEnd(3)} failed=${String(f).padEnd(3)} manifest=${m}`,
-    );
-  }
-  const manifestIds = outcomes.filter((o) => o.status === "manifest").map((o) => o.id);
-  if (manifestIds.length > 0) {
-    console.log(`\nManifest-verified (--mode=smoke unmerged): ${manifestIds.length} [${manifestIds.join(", ")}]`);
-  }
-  if (screenshots.length > 0) {
-    console.log(`\nSaved screenshots (${screenshots.length}):`);
-    for (const s of screenshots) console.log(`  ${s}`);
-  }
+  printSuiteSummary({
+    label: "E2E",
+    features: ALL_FEATURES,
+    outcomes,
+    screenshots,
+    showManifestIds: true,
+  });
 }

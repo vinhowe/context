@@ -1,5 +1,9 @@
-import { handleWorkerRequest, type WorkerEnv } from "../apps/canvas-share-worker/src/index.ts";
-import { SHARE_COOKIE_NAME, type ShareClaims, signShareTokenFromSeed } from "../apps/canvas-share-worker/src/token.ts";
+import { handleWorkerRequest, type WorkerEnv } from "../../apps/canvas-share-worker/src/index.ts";
+import {
+  SHARE_COOKIE_NAME,
+  type ShareClaims,
+  signShareTokenFromSeed,
+} from "../../apps/canvas-share-worker/src/token.ts";
 import {
   asArray,
   asBoolean,
@@ -10,7 +14,7 @@ import {
   isRecord,
   isString,
   parseJsonUnknown,
-} from "./e2e-types.ts";
+} from "./types.ts";
 
 export { SHARE_COOKIE_NAME, type ShareClaims, type WorkerEnv };
 
@@ -164,14 +168,6 @@ export async function revokeShareLinkApi(
     ok: asBoolean(rec.ok, "revoke.ok"),
     revokedCount: asNumber(rec.revoked_count, "revoke.revoked_count"),
   };
-}
-
-export async function listShareLinksApi(ownerUrl: string, boardId: string): Promise<string[]> {
-  const res = await httpJson(`${ownerUrl}/api/share?board_id=${encodeURIComponent(boardId)}`);
-  if (res.status !== 200) throw new Error(`GET /api/share returned ${res.status}`);
-  const rec = asRecord(res.body, "ListSharesResponse");
-  const links = asArray(rec.links, "links");
-  return links.map((l) => asString(asRecord(l, "link").jti, "link.jti"));
 }
 
 export function makeWorkerEnv(

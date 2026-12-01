@@ -1,9 +1,9 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e-cdp.ts";
-import { dblClickCanvas, insertText, pressKey, queryBoxes } from "./e2e-cdp-input.ts";
-import { createBoardApi, createFolderApi } from "./e2e-clients.ts";
-import { assertNoBrowserErrors, createCardViaToolbar, openBoardPage } from "./e2e-page-ops.ts";
-import { assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
+import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e/cdp.ts";
+import { dblClickCanvas, insertText, pressKey, queryBoxes } from "./e2e/cdp-input.ts";
+import { createBoardApi, createFolderApi } from "./e2e/clients.ts";
+import { assertNoBrowserErrors, createCardViaToolbar, openBoardPage } from "./e2e/page-ops.ts";
+import { assertEqual, assertOk, asString, type TestCase } from "./e2e/types.ts";
 
 export const TIER2_BOARD_SWITCHER: TestCase[] = [
   {
