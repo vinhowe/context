@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { codeLines, fileProblems, formatProblems, ratchet } from "./check-size.ts";
+import { codeLines, fileProblems, formatProblems, ratchet, wanted } from "./check-size.ts";
 
 const makeLines = (n: number): string => Array.from({ length: n }, (_, i) => `const x${i} = ${i};`).join("\n");
 
@@ -22,6 +22,50 @@ void describe("fileProblems", () => {
     assert.ok(testOver[0]);
     assert.equal(testOver[0].rule, "file-size");
     assert.equal(testOver[0].limit, 500);
+  });
+
+  void it("enforces 450/500-line caps on Rust and Swift files while ignoring comments and blanks", () => {
+    assert.equal(wanted("crates/canvas-engine/src/select.rs"), true);
+    assert.equal(wanted("crates/canvas-engine/tests/aspect_lock.rs"), true);
+    assert.equal(wanted("apps/canvas-ipad/Sources/CanvasToolbarView.swift"), true);
+    assert.equal(wanted("apps/canvas-ipad/Tests/CanvasIPadTests/TrackATests.swift"), true);
+    assert.equal(wanted("target/debug/build/foo.rs"), false);
+    assert.equal(wanted("vendor/t3code/foo.rs"), false);
+
+    const rustLines = (n: number): string =>
+      [
+        "/// Doc comment",
+        "/* block\ncomment */",
+        "",
+        ...Array.from({ length: n }, (_, i) => `let x_${i} = ${i};`),
+      ].join("\n");
+    const swiftLines = (n: number): string =>
+      ["// Swift comment", "/* block */", "", ...Array.from({ length: n }, (_, i) => `let x${i} = ${i}`)].join("\n");
+
+    assert.equal(codeLines(rustLines(450), ".rs"), 450);
+    assert.deepEqual(fileProblems("crates/canvas-engine/src/new_mod.rs", rustLines(450)), []);
+    const rustOver = fileProblems("crates/canvas-engine/src/new_mod.rs", rustLines(451));
+    assert.equal(rustOver.length, 1);
+    assert.ok(rustOver[0]);
+    assert.equal(rustOver[0].rule, "file-size");
+    assert.equal(rustOver[0].limit, 450);
+
+    assert.deepEqual(fileProblems("crates/canvas-engine/tests/new_test.rs", rustLines(500)), []);
+    assert.deepEqual(fileProblems("crates/canvas-engine/src/foo_tests.rs", rustLines(500)), []);
+    const rustTestOver = fileProblems("crates/canvas-engine/tests/new_test.rs", rustLines(501));
+    assert.equal(rustTestOver.length, 1);
+    assert.equal(rustTestOver[0]?.limit, 500);
+
+    assert.equal(codeLines(swiftLines(450), ".swift"), 450);
+    assert.deepEqual(fileProblems("apps/canvas-ipad/Sources/NewView.swift", swiftLines(450)), []);
+    const swiftOver = fileProblems("apps/canvas-ipad/Sources/NewView.swift", swiftLines(451));
+    assert.equal(swiftOver.length, 1);
+    assert.equal(swiftOver[0]?.limit, 450);
+
+    assert.deepEqual(fileProblems("apps/canvas-ipad/Tests/CanvasIPadTests/NewTests.swift", swiftLines(500)), []);
+    const swiftTestOver = fileProblems("apps/canvas-ipad/Tests/CanvasIPadTests/NewTests.swift", swiftLines(501));
+    assert.equal(swiftTestOver.length, 1);
+    assert.equal(swiftTestOver[0]?.limit, 500);
   });
 
   void it("flags arbitrary -b/-c overflow filenames in scripts/ while allowing domain names", () => {
@@ -50,6 +94,22 @@ void describe("ratchet", () => {
 
     const added = fileProblems("scripts/new-suite-b.ts", "export const a = 1;\n");
     assert.deepEqual(ratchet([], added), added);
+  });
+
+  void it("ratchets existing oversized Rust and Swift files without allowing growth", () => {
+    const rsBefore = fileProblems("crates/canvas-engine/src/select.rs", makeLines(600));
+    const rsSame = fileProblems("crates/canvas-engine/src/select.rs", makeLines(600));
+    const rsShrunk = fileProblems("crates/canvas-engine/src/select.rs", makeLines(590));
+    const rsGrown = fileProblems("crates/canvas-engine/src/select.rs", makeLines(601));
+    assert.deepEqual(ratchet(rsBefore, rsSame), []);
+    assert.deepEqual(ratchet(rsBefore, rsShrunk), []);
+    assert.deepEqual(ratchet(rsBefore, rsGrown), rsGrown);
+
+    const swiftBefore = fileProblems("apps/canvas-ipad/Sources/MetalCanvasRenderer.swift", makeLines(520));
+    const swiftSame = fileProblems("apps/canvas-ipad/Sources/MetalCanvasRenderer.swift", makeLines(520));
+    const swiftGrown = fileProblems("apps/canvas-ipad/Sources/MetalCanvasRenderer.swift", makeLines(521));
+    assert.deepEqual(ratchet(swiftBefore, swiftSame), []);
+    assert.deepEqual(ratchet(swiftBefore, swiftGrown), swiftGrown);
   });
 });
 

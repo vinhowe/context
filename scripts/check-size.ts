@@ -7,7 +7,7 @@
 //
 // Limits: oxlint for function-level rules (.oxlintrc.size.json: complexity, lines per function,
 // depth, params), and a line counter here for whole-file size (code lines only: blank and comment
-// lines don't count; .svelte counts markup too; Objective-C gets the file limit only).
+// lines don't count; .svelte counts markup too; Objective-C, Rust, and Swift get the file limit).
 //
 // It's a ratchet: only violations that are new or worse than in HEAD fail, so touching an old,
 // oversized file never blocks an unrelated fix, but nothing gets bigger or more tangled.
@@ -27,8 +27,14 @@ const OVERFLOW_NAME_RE = /^scripts\/.*-[b-z](?:\.test)?\.[mc]?[jt]s$/;
 const REMEDIATION =
   "extract a cohesive domain module, .svelte.ts state controller, or Rust core primitive — never slice into getter/setter callback bags or -b/-c overflow files";
 const LINTED = new Set([".ts", ".mts", ".cts", ".svelte", ".js", ".mjs", ".cjs"]);
-const COUNTED = new Set([...LINTED, ".m"]);
-const SKIP = [/(^|\/)node_modules\//, /(^|\/)(dist|out|build)\//, /\.d\.ts$/, /\/components\/ui\//, /\.timestamp-\d+/];
+const COUNTED = new Set([...LINTED, ".m", ".rs", ".swift"]);
+const SKIP = [
+  /(^|\/)node_modules\//,
+  /(^|\/)(dist|out|build|target|vendor)\//,
+  /\.d\.ts$/,
+  /\/components\/ui\//,
+  /\.timestamp-\d+/,
+];
 
 interface Problem {
   file: string;
@@ -44,7 +50,7 @@ interface Problem {
 const git = (...args: string[]): string =>
   execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "ignore"] });
 
-function wanted(path: string): boolean {
+export function wanted(path: string): boolean {
   return COUNTED.has(extname(path)) && !SKIP.some((re) => re.test(path));
 }
 
@@ -82,7 +88,9 @@ export function codeLines(text: string, ext: string): number {
   return n;
 }
 
-const isTest = (path: string) => /\.test\.[mc]?ts$/.test(path);
+const TEST_PATH_RE =
+  /\.test\.[mc]?ts$|(^|\/)tests\/.*\.rs$|(^|\/)tests?\.rs$|_tests?\.rs$|(^|\/)Tests\/.*\.swift$|Tests?\.swift$/;
+const isTest = (path: string) => TEST_PATH_RE.test(path);
 
 export function fileProblems(path: string, text: string): Problem[] {
   const found: Problem[] = [];
@@ -299,8 +307,25 @@ function nowAndBefore(paths: string[], now: Version[]): [Problem[], Problem[]] {
   return [found, [...before, ...missed]];
 }
 
+const RUSTFMT_CONFIG = join(ROOT, "rustfmt.toml");
+
+function formatRust(text: string): string | null {
+  try {
+    const args = existsSync(RUSTFMT_CONFIG) ? ["--config-path", RUSTFMT_CONFIG] : ["--edition", "2024"];
+    return execFileSync("rustfmt", args, {
+      cwd: ROOT,
+      input: text,
+      encoding: "utf8",
+      maxBuffer: 64 << 20,
+      stdio: ["pipe", "pipe", "ignore"],
+    });
+  } catch {
+    return null;
+  }
+}
+
 /** What still looks worse when HEAD is formatted first. Wrapping a long line adds lines without
- *  making anything bigger or more tangled, so the baseline is HEAD as Prettier would have it.
+ *  making anything bigger or more tangled, so the baseline is HEAD as Prettier/rustfmt would have it.
  *  Prettier is loaded only when something looks worse, so the usual path stays fast. */
 async function worseThanFormattedHead(worse: Problem[], found: Problem[]): Promise<Problem[]> {
   const files = new Set(worse.map((p) => p.file));
@@ -308,9 +333,15 @@ async function worseThanFormattedHead(worse: Problem[], found: Problem[]): Promi
   const prettier = await import("prettier");
   const formatted: Version[] = [];
   for (const [path, blob] of headBlobs([...files])) {
-    const file = join(ROOT, path);
-    const options = { ...(await prettier.resolveConfig(file)), filepath: file };
-    const text = await prettier.format(git("cat-file", "blob", blob), options).catch(() => null);
+    const raw = git("cat-file", "blob", blob);
+    let text: string | null;
+    if (path.endsWith(".rs")) {
+      text = formatRust(raw);
+    } else {
+      const file = join(ROOT, path);
+      const options = { ...(await prettier.resolveConfig(file)), filepath: file };
+      text = await prettier.format(raw, options).catch(() => null);
+    }
     if (text !== null) formatted.push({ path, text });
   }
   const unformattable = worse.filter((p) => !formatted.some((v) => v.path === p.file));
