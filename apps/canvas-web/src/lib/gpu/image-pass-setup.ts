@@ -1,6 +1,13 @@
 import { type DrawableCanvasLike, HtmlInCanvasPool, supportsHtmlInCanvas } from "./html-in-canvas.ts";
-import { decodeDataUrlBlob, makeImageTextureBindGroup } from "./image-assets.ts";
+import {
+  decodeDataUrlBlob,
+  type ImageTextureCache,
+  makeImageTextureBindGroup,
+  type MediaAssetRef,
+  type resolveImagePassConfig,
+} from "./image-assets.ts";
 import { IMAGE_WGSL } from "./image-shader.ts";
+import { LiveFrameTexturePool } from "./live-frame-pool.ts";
 import { createPipeline, DynamicStorageBuffer, TEX_USAGE_COPY_DST, TEX_USAGE_SAMPLED } from "./webgpu-helpers.ts";
 import type { GpuBufferLike, GpuDeviceLike, GpuPassLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
@@ -11,6 +18,7 @@ export interface ImagePassGpuResources {
   fallbackTexture: GpuTextureLike;
   fallbackBindGroup: unknown;
   htmlInCanvas: HtmlInCanvasPool | null;
+  liveFrames: LiveFrameTexturePool;
 }
 
 /** Create `ImagePass` WebGPU pipeline, linear sampler, 1x1 fallback texture, and optional HTML-in-Canvas pool. */
@@ -47,7 +55,8 @@ export function createImagePassGpuResources(opts: {
           maxDim,
         })
       : null;
-  return { pipeline, quadStore, sampler, fallbackTexture, fallbackBindGroup, htmlInCanvas };
+  const liveFrames = new LiveFrameTexturePool({ device, pipeline, sampler, maxDim });
+  return { pipeline, quadStore, sampler, fallbackTexture, fallbackBindGroup, htmlInCanvas, liveFrames };
 }
 
 /** Decode a safe widget snapshot data URL into an `ImageBitmap`, returning `null` on invalid or failed decode. */
@@ -80,4 +89,70 @@ export function encodeImageQuadRuns(
     pass.draw(6, runEnd - idx, 0, idx);
     idx = runEnd;
   }
+}
+
+export interface PdfLoadDeps {
+  cfg: ReturnType<typeof resolveImagePassConfig>;
+  cache: ImageTextureCache;
+  guestBoardParam: string | undefined;
+  isDisposed: () => boolean;
+  onCommit: (opts: { key: string; bitmap: ImageBitmap; pdfPageKey: string; ref: MediaAssetRef }) => Promise<void>;
+  onTerminal: (key: string, status: "missing" | "corrupt", ref: MediaAssetRef) => void;
+}
+
+/** Fetch PDF blob bytes and dispatch worker page rasterization into `ImagePass`. */
+export async function fetchAndRasterizePdfPage(
+  deps: PdfLoadDeps,
+  args: {
+    assetKey: string;
+    pageKey: string;
+    sha256: string;
+    pageIndex: number;
+    bucket: { width: number; height: number };
+  },
+): Promise<void> {
+  const ref: MediaAssetRef = { sha256: args.sha256, pageIndex: args.pageIndex };
+  const res = await deps.cfg.blobCache.getBlobBytes(args.sha256, deps.guestBoardParam);
+  if (deps.isDisposed() || !deps.cache.isPendingPdf(args.pageKey, args.assetKey)) return;
+  if (res.status !== "loaded" || res.mime !== "application/pdf") {
+    deps.cache.clearPendingPdf(args.pageKey, args.assetKey);
+    deps.onTerminal(args.assetKey, res.status === "loaded" ? "corrupt" : res.status, ref);
+    return;
+  }
+  deps.cfg.pdfRasterizer.requestPageBitmap({
+    key: args.pageKey,
+    bytes: res.bytes,
+    pageIndex: args.pageIndex,
+    targetPxW: args.bucket.width,
+    targetPxH: args.bucket.height,
+    onReady: (bitmap) => {
+      deps.cache.clearPendingPdf(args.pageKey, args.assetKey);
+      void deps.onCommit({ key: args.assetKey, bitmap, pdfPageKey: args.pageKey, ref });
+    },
+    onError: () => {
+      deps.cache.clearPendingPdf(args.pageKey, args.assetKey);
+      deps.onTerminal(args.assetKey, "corrupt", ref);
+    },
+  });
+}
+
+/** Fetch an image blob into an `ImageBitmap` and forward result/terminal status to `ImagePass`. */
+export async function fetchAndCommitMediaImage(
+  deps: Pick<PdfLoadDeps, "cfg" | "guestBoardParam" | "isDisposed" | "onTerminal"> & {
+    onCommit: (opts: { key: string; bitmap: ImageBitmap; ref: MediaAssetRef }) => Promise<void>;
+  },
+  key: string,
+  sha256: string,
+): Promise<void> {
+  const ref: MediaAssetRef = { sha256 };
+  const res = await deps.cfg.blobCache.getImageBitmap(sha256, deps.guestBoardParam);
+  if (deps.isDisposed()) {
+    if (res.status === "loaded") res.bitmap.close();
+    return;
+  }
+  if (res.status !== "loaded") {
+    deps.onTerminal(key, res.status, ref);
+    return;
+  }
+  await deps.onCommit({ key, bitmap: res.bitmap, ref });
 }

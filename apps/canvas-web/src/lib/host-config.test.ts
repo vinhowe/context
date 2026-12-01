@@ -25,6 +25,7 @@ void describe("CanvasHostConfig", () => {
       syncUrl: true,
       initialBoardId: "home",
       embedded: false,
+      liveFrames: null,
     });
     assert.equal(canvasApiUrl("/api/boards"), "/api/boards");
     assert.equal(canvasFontUrl("Inter-Regular.ttf"), "/assets/fonts/Inter-Regular.ttf");

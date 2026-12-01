@@ -167,6 +167,7 @@ const fn success_toast_policy(id: ActionId) -> SuccessToastPolicy {
         | ActionId::ToolSection
         | ActionId::ToolConnector
         | ActionId::InsertWidget
+        | ActionId::InsertLiveFrame
         | ActionId::SelectPenPreset(_)
         | ActionId::SelectEraserPreset(_)
         | ActionId::ToolSizeDecrease

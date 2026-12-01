@@ -81,6 +81,24 @@ const api = {
   buildInfo: () => invoke("update:build-info"),
   onUpdateChanged: on("update:changed"),
   restartToUpdate: () => tell("update:restart"),
+
+  canvasFramesSync: (specs: Commands["canvas-frame:sync"][0]) => tell("canvas-frame:sync", specs),
+  canvasFramesInput: (frameId: string, event: Commands["canvas-frame:input"][1]) =>
+    tell("canvas-frame:input", frameId, event),
+  canvasFramesReload: (frameId: string) => tell("canvas-frame:reload", frameId),
+  canvasFramesDispose: () => tell("canvas-frame:dispose"),
+  canvasFramesSnapshot: (frameId: string) => invoke("canvas-frame:snapshot", frameId),
+  canvasFramesInspect: (frameId: string) => invoke("canvas-frame:inspect", frameId),
+  onCanvasFramePaint: (cb: (frame: Pushes["canvas-frame:paint"]) => void): (() => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, frame: Pushes["canvas-frame:paint"]) => cb(frame);
+    ipcRenderer.on("canvas-frame:paint", handler);
+    return () => ipcRenderer.removeListener("canvas-frame:paint", handler);
+  },
+  onCanvasFrameStatus: (cb: (status: Pushes["canvas-frame:status"]) => void): (() => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, status: Pushes["canvas-frame:status"]) => cb(status);
+    ipcRenderer.on("canvas-frame:status", handler);
+    return () => ipcRenderer.removeListener("canvas-frame:status", handler);
+  },
 };
 
 contextBridge.exposeInMainWorld("sidebar", api);

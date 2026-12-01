@@ -1,0 +1,212 @@
+<script lang="ts">
+  import { Check, RefreshCw, ShieldAlert, Sparkles } from "@lucide/svelte";
+  import { untrack } from "svelte";
+  import { getCanvasHostConfig } from "#lib/host-config";
+  import {
+    type LiveAppFrameLintReport,
+    type LiveAppFrameStatus,
+    normalizeLiveFrameUrl,
+    parseLiveFrameState,
+  } from "#lib/live-frames";
+  import type { VisibleWidget } from "#lib/wasm/widget-types";
+
+  interface Props {
+    widget: VisibleWidget;
+    status: LiveAppFrameStatus | null;
+    onUpdateState: (nodeId: string, stateJson: string, summary?: string | null) => void;
+    onDone: () => void;
+  }
+
+  const p: Props = $props();
+  const liveFrames = getCanvasHostConfig().liveFrames;
+  const initialState = untrack(() => parseLiveFrameState(p.widget.state_json));
+
+  let urlInput = $state(initialState?.url ?? "http://localhost:5175");
+  let urlError = $state<string | null>(null);
+  let lintOpen = $state(false);
+  let lintLoading = $state(false);
+  let lintReport = $state<LiveAppFrameLintReport | null>(null);
+  let surfaceEl: HTMLDivElement | undefined = $state();
+
+  function toFrameCoords(e: MouseEvent | WheelEvent): { x: number; y: number } {
+    const rect = surfaceEl?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return { x: 0, y: 0 };
+    const z = Math.max(0.01, p.widget.zoom);
+    const frameW = p.widget.screen_width / z;
+    const frameH = p.widget.screen_height / z;
+    return {
+      x: Math.round(((e.clientX - rect.left) / rect.width) * frameW),
+      y: Math.round(((e.clientY - rect.top) / rect.height) * frameH),
+    };
+  }
+
+  function submitUrl(e: SubmitEvent): void {
+    e.preventDefault();
+    const norm = normalizeLiveFrameUrl(urlInput);
+    if (!norm) {
+      urlError = "Enter an http://localhost or https:// URL";
+      return;
+    }
+    urlError = null;
+    urlInput = norm;
+    const cur = parseLiveFrameState(p.widget.state_json);
+    const nextJson = JSON.stringify({ url: norm, ...(cur?.viewport ? { viewport: cur.viewport } : {}) });
+    p.onUpdateState(p.widget.node_id, nextJson, norm);
+  }
+
+  async function runDesignLint(): Promise<void> {
+    if (!liveFrames || lintLoading) return;
+    lintOpen = true;
+    lintLoading = true;
+    try {
+      lintReport = await liveFrames.inspectDesign(p.widget.node_id);
+    } finally {
+      lintLoading = false;
+    }
+  }
+
+  function buttonName(b: number): "left" | "middle" | "right" {
+    return b === 2 ? "right" : b === 1 ? "middle" : "left";
+  }
+
+  function handleMouse(type: "mouseDown" | "mouseUp" | "mouseMove", e: MouseEvent): void {
+    if (!liveFrames) return;
+    if (type === "mouseDown") surfaceEl?.focus({ preventScroll: true });
+    const pt = toFrameCoords(e);
+    liveFrames.sendInput(p.widget.node_id, {
+      type,
+      x: pt.x,
+      y: pt.y,
+      button: buttonName(e.button),
+      clickCount: Math.max(1, e.detail || 1),
+    });
+  }
+
+  function handleWheel(e: WheelEvent): void {
+    if (!liveFrames) return;
+    e.preventDefault();
+    const pt = toFrameCoords(e);
+    liveFrames.sendInput(p.widget.node_id, {
+      type: "mouseWheel",
+      x: pt.x,
+      y: pt.y,
+      deltaX: -Math.round(e.deltaX),
+      deltaY: -Math.round(e.deltaY),
+    });
+  }
+
+  function handleKey(type: "keyDown" | "keyUp", e: KeyboardEvent): void {
+    if (!liveFrames || e.key === "Escape") return;
+    e.stopPropagation();
+    liveFrames.sendInput(p.widget.node_id, { type, keyCode: e.key });
+    if (type === "keyDown" && e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
+      liveFrames.sendInput(p.widget.node_id, { type: "char", keyCode: e.key });
+    }
+  }
+</script>
+
+<div
+  class="pointer-events-auto relative flex h-full w-full flex-col overflow-hidden rounded-[inherit] border border-primary/60 shadow-lg"
+>
+  <form
+    onsubmit={submitUrl}
+    class="flex shrink-0 items-center gap-1.5 border-b border-border bg-surface/95 px-2 py-1 text-xs backdrop-blur-sm"
+  >
+    <span
+      class="inline-block size-2 shrink-0 rounded-full {p.status?.phase === 'live'
+        ? 'bg-emerald-500'
+        : p.status?.phase === 'offline' || p.status?.phase === 'error'
+          ? 'bg-amber-500'
+          : 'bg-muted-foreground/50'}"
+      title={p.status?.phase ?? (liveFrames ? "connecting" : "snapshot")}
+    ></span>
+    <input
+      type="text"
+      bind:value={urlInput}
+      aria-label="Live App Frame URL"
+      placeholder="http://localhost:5175"
+      class="min-w-0 flex-1 rounded bg-background/80 px-1.5 py-0.5 font-mono text-xs text-foreground outline-none ring-1 ring-border focus:ring-primary"
+    />
+    {#if liveFrames}
+      <button
+        type="button"
+        onclick={() => liveFrames.reload(p.widget.node_id)}
+        class="inline-flex items-center rounded border border-border px-1.5 py-0.5 text-foreground hover:bg-accent"
+        aria-label="Reload live frame"
+      >
+        <RefreshCw class="size-3" />
+      </button>
+      <button
+        type="button"
+        onclick={() => void runDesignLint()}
+        class="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 font-medium text-foreground hover:bg-accent"
+      >
+        <Sparkles class="size-3" />
+        <span>Lint</span>
+      </button>
+    {/if}
+    <button
+      type="button"
+      data-widget-done
+      onclick={() => p.onDone()}
+      class="inline-flex items-center gap-1 rounded border border-border bg-surface px-2 py-0.5 font-medium text-foreground hover:bg-accent"
+    >
+      <Check class="size-3" />
+      <span>Done</span>
+    </button>
+  </form>
+
+  {#if urlError}
+    <div class="bg-destructive/15 px-2 py-1 text-xs text-destructive">{urlError}</div>
+  {/if}
+
+  {#if lintOpen}
+    <div class="max-h-40 overflow-y-auto border-b border-border bg-surface/95 px-2.5 py-1.5 text-xs">
+      {#if lintLoading}
+        <span class="text-muted-foreground">Inspecting live DOM…</span>
+      {:else if lintReport}
+        <div class="mb-1 flex items-center justify-between font-medium">
+          <span>
+            {lintReport.issues.length === 0 ? "No design issues found" : `${lintReport.issues.length} design issue(s)`}
+          </span>
+          <button type="button" class="text-muted-foreground hover:text-foreground" onclick={() => (lintOpen = false)}>
+            Close
+          </button>
+        </div>
+        {#each lintReport.issues as issue, i (i)}
+          <div class="flex items-start gap-1.5 py-0.5 text-muted-foreground">
+            <ShieldAlert class="mt-0.5 size-3 shrink-0 text-amber-500" />
+            <span>{issue.message}</span>
+          </div>
+        {/each}
+      {:else}
+        <span class="text-muted-foreground">Frame is offline — showing synced snapshot.</span>
+      {/if}
+    </div>
+  {/if}
+
+  <!-- Transparent input capture surface over the live WebGPU-composited frame -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+  <div
+    bind:this={surfaceEl}
+    role="application"
+    aria-label="Interactive live app frame"
+    tabindex="0"
+    class="relative min-h-0 flex-1 outline-none {liveFrames ? 'cursor-default bg-transparent' : 'bg-surface/40'}"
+    onmousedown={(e) => handleMouse("mouseDown", e)}
+    onmouseup={(e) => handleMouse("mouseUp", e)}
+    onmousemove={(e) => handleMouse("mouseMove", e)}
+    onwheel={handleWheel}
+    onkeydown={(e) => handleKey("keyDown", e)}
+    onkeyup={(e) => handleKey("keyUp", e)}
+  >
+    {#if !liveFrames}
+      <div
+        class="absolute inset-x-3 bottom-3 rounded-md border border-border bg-surface/95 px-2.5 py-1.5 text-xs text-muted-foreground shadow-sm"
+      >
+        Showing synced Retina snapshot — open in Context Desktop (Electron) for live dev-server streaming &amp; design
+        linting.
+      </div>
+    {/if}
+  </div>
+</div>

@@ -19,7 +19,7 @@
     readSyncUiSlice,
     syncInlineEdit,
   } from "#lib/canvas-projection";
-  import { mountCanvasRuntime } from "#lib/canvas-runtime";
+  import { type LiveAppFrameStatus, type LiveFrameCoordinator, mountCanvasRuntime } from "#lib/canvas-runtime";
   import CanvasChrome from "#lib/components/CanvasChrome.svelte";
   import CanvasViewportLayers from "#lib/components/CanvasViewportLayers.svelte";
   import { captureHtmlSnapshotDataUrl } from "#lib/gpu/html-snapshot-capture";
@@ -57,6 +57,7 @@
   let hud = $state<CanvasHudState>(DEFAULT_HUD_STATE);
   let view = $state<CanvasOverlaySnapshot>(EMPTY_OVERLAY_SNAPSHOT);
   let widgetView = $state<WidgetViewState>(EMPTY_WIDGET_VIEW);
+  let liveFrameStatuses = $state<ReadonlyMap<string, LiveAppFrameStatus>>(new Map());
   let bootSession = $state<ResolvedBootSession>(DEFAULT_BOOT_SESSION);
   let meta = $state<BoardMetaState>(EMPTY_BOARD_META);
 
@@ -64,6 +65,7 @@
   let renderer: SurfaceRenderer | null = null;
   let syncTransport: CanvasSyncTransport | null = null;
   let sessionManager: BoardSessionManager | null = null;
+  let liveFrameCoord: LiveFrameCoordinator | null = null;
   let hoverPos: { x: number; y: number } | null = null;
   let isDrawingInk = false;
   let dirty = true;
@@ -77,6 +79,9 @@
     syncUiSlice();
     markDirty();
   };
+  const updateWidgetState = (id: string, json: string, sum?: string | null): void => {
+    if (bridge?.updateWidgetState(id, json, sum ?? null)) commitAndDirty();
+  };
 
   const widgetCtrl = bindWidgetController({
     getBridge: () => bridge,
@@ -86,6 +91,7 @@
     onViewChange: (next) => {
       widgetView = next;
       renderer?.setWidgetSources?.(next.htmlSources);
+      liveFrameCoord?.syncWidgets(next.widgets, next.active?.node_id ?? null, active);
     },
     onCommitUi: commitAndDirty,
   });
@@ -186,6 +192,7 @@
         contextMenu = null;
         spacePanning = false;
       }
+      liveFrameCoord?.syncWidgets(widgetView.widgets, widgetView.active?.node_id ?? null, isActive);
     });
   });
 
@@ -228,6 +235,8 @@
       onOverlayChanged: refreshOverlayProjection,
       onCommitUi: commitAndDirty,
       onWakeReady: (wake) => (wakeLoop = wake),
+      onLiveFrameStatuses: (next) => (liveFrameStatuses = next),
+      onLiveFramesReady: (coord) => (liveFrameCoord = coord),
     });
   });
 
@@ -250,6 +259,8 @@
     {editingConnectorId}
     {widgetView}
     {widgetActions}
+    {liveFrameStatuses}
+    onUpdateWidgetState={updateWidgetState}
     editSession={view.editSession}
     vimMode={toolPrefs.vim_mode}
     onVimSubModeChange={(mode: VimSubMode | null) => (vimSubMode = mode)}

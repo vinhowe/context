@@ -1,3 +1,4 @@
+import type { LiveAppFrameBitmap } from "../live-frames";
 import type { WidgetHtmlSource } from "./html-in-canvas";
 import { ImagePass, type ImagePassOptions } from "./image-pass";
 import { COMPOSITE_WGSL, RETICLE_WGSL } from "./reticle-shader";
@@ -88,6 +89,14 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
 
   setWidgetSources(sources: ReadonlyMap<string, WidgetHtmlSource>): void {
     this.imagePass.setWidgetSources(sources);
+  }
+
+  uploadLiveFrame(frame: LiveAppFrameBitmap): void {
+    this.imagePass.uploadLiveFrame(frame);
+  }
+
+  retainLiveFrames(activeIds: ReadonlySet<string>): void {
+    this.imagePass.retainLiveFrames(activeIds);
   }
 
   setMediaContext(ctx: MediaRenderContext): void {

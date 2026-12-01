@@ -1,7 +1,9 @@
 import { computeBucketTargetSize } from "../media/pdf-rasterizer.ts";
+import type { LiveAppFrameBitmap } from "../live-frames.ts";
 import type { ImageAssetDescriptor } from "../wasm/types.ts";
 import { isSafeImageDataUrl } from "../wasm/widget-types.ts";
 import type { HtmlInCanvasPool, WidgetHtmlSource } from "./html-in-canvas.ts";
+import type { LiveFrameTexturePool } from "./live-frame-pool.ts";
 import {
   createStagingBuffers,
   ensureStagingBuffers,
@@ -17,7 +19,13 @@ import {
   toEngineMediaStatus,
   uploadBitmapTexture,
 } from "./image-assets.ts";
-import { createImagePassGpuResources, decodeWidgetSnapshotBitmap, encodeImageQuadRuns } from "./image-pass-setup.ts";
+import {
+  createImagePassGpuResources,
+  decodeWidgetSnapshotBitmap,
+  encodeImageQuadRuns,
+  fetchAndCommitMediaImage,
+  fetchAndRasterizePdfPage,
+} from "./image-pass-setup.ts";
 import {
   IMAGE_FLOATS_PER_QUAD,
   IMAGE_STATE_CORRUPT,
@@ -49,6 +57,7 @@ export class ImagePass {
   private uploadedQuadCount = 0;
   private mediaCtx: MediaRenderContext;
   private htmlInCanvas: HtmlInCanvasPool | null = null;
+  private readonly liveFrames: LiveFrameTexturePool;
   private frameIsDark = false;
   private disposed = false;
 
@@ -59,12 +68,10 @@ export class ImagePass {
     options: ImagePassOptions & { canvas?: HTMLCanvasElement | undefined } = {},
   ) {
     this.device = device;
-    const cfg = resolveImagePassConfig(device, options);
-    this.cfg = cfg;
-    this.maxDim = cfg.maxDim;
-    this.cache = new ImageTextureCache(cfg.maxCachedTextures, cfg.missingRetryCooldownMs);
-    this.mediaCtx = cfg.mediaCtx;
-
+    this.cfg = resolveImagePassConfig(device, options);
+    this.maxDim = this.cfg.maxDim;
+    this.cache = new ImageTextureCache(this.cfg.maxCachedTextures, this.cfg.missingRetryCooldownMs);
+    this.mediaCtx = this.cfg.mediaCtx;
     const gpu = createImagePassGpuResources({
       device,
       format,
@@ -72,20 +79,28 @@ export class ImagePass {
       maxDim: this.maxDim,
       canvas: options.canvas,
     });
-    this.pipeline = gpu.pipeline;
-    this.quadStore = gpu.quadStore;
-    this.sampler = gpu.sampler;
-    this.fallbackTexture = gpu.fallbackTexture;
-    this.fallbackBindGroup = gpu.fallbackBindGroup;
-    this.htmlInCanvas = gpu.htmlInCanvas;
+    ({
+      pipeline: this.pipeline,
+      quadStore: this.quadStore,
+      sampler: this.sampler,
+      fallbackTexture: this.fallbackTexture,
+      fallbackBindGroup: this.fallbackBindGroup,
+      htmlInCanvas: this.htmlInCanvas,
+      liveFrames: this.liveFrames,
+    } = gpu);
   }
 
   get supportsHtmlInCanvas(): boolean {
     return this.htmlInCanvas !== null;
   }
-
   setWidgetSources(sources: ReadonlyMap<string, WidgetHtmlSource>): void {
     this.htmlInCanvas?.syncSources(sources);
+  }
+  uploadLiveFrame(frame: LiveAppFrameBitmap): void {
+    this.liveFrames.uploadFrame(frame);
+  }
+  retainLiveFrames(activeIds: ReadonlySet<string>): void {
+    this.liveFrames.retainOnly(activeIds);
   }
 
   setMediaContext(ctx: MediaRenderContext): void {
@@ -93,6 +108,7 @@ export class ImagePass {
     const cbChanged = ctx.onAssetStatusChange !== this.mediaCtx.onAssetStatusChange;
     this.mediaCtx = ctx;
     this.htmlInCanvas?.setOnDirty(ctx.onAssetReady);
+    this.liveFrames.setOnDirty(ctx.onAssetReady);
     if (scopeChanged) this.cache.clearNonLoadingStatuses();
     if (scopeChanged || cbChanged) this.statusReporter.clear();
   }
@@ -145,6 +161,7 @@ export class ImagePass {
     this.fallbackTexture.destroy();
     this.htmlInCanvas?.dispose();
     this.htmlInCanvas = null;
+    this.liveFrames.dispose();
     this.cache.dispose();
     this.statusReporter.clear();
     this.slotByTexId.clear();
@@ -161,6 +178,8 @@ export class ImagePass {
   }
 
   private resolveWidgetHtml(desc: ImageAssetDescriptor): ResolvedSlot {
+    const electronFrame = this.liveFrames.resolve(desc.node_id);
+    if (electronFrame) return electronFrame;
     const live = this.htmlInCanvas?.resolve(desc, this.frameIsDark);
     if (live) return live;
     if (desc.data_url && isSafeImageDataUrl(desc.data_url)) return this.resolveWidgetSnapshot(desc);
@@ -233,18 +252,8 @@ export class ImagePass {
     return this.mediaCtx.isGuest ? this.mediaCtx.boardId : undefined;
   }
 
-  private async loadImageBitmap(key: string, sha256: string): Promise<void> {
-    const ref: MediaAssetRef = { sha256 };
-    const res = await this.cfg.blobCache.getImageBitmap(sha256, this.guestBoardParam());
-    if (this.disposed) {
-      if (res.status === "loaded") res.bitmap.close();
-      return;
-    }
-    if (res.status !== "loaded") {
-      this.markTerminalStatus(key, res.status, ref);
-      return;
-    }
-    await this.commitBitmap({ key, bitmap: res.bitmap, ref });
+  private loadImageBitmap(key: string, sha256: string): Promise<void> {
+    return fetchAndCommitMediaImage(this.mediaLoaderDeps(), key, sha256);
   }
 
   private async loadWidgetBitmap(key: string, dataUrl: string): Promise<void> {
@@ -253,36 +262,26 @@ export class ImagePass {
     else await this.commitBitmap({ key, bitmap });
   }
 
-  private async loadPdfPageBitmap(args: {
+  private loadPdfPageBitmap(args: {
     assetKey: string;
     pageKey: string;
     sha256: string;
     pageIndex: number;
     bucket: { width: number; height: number };
   }): Promise<void> {
-    const ref: MediaAssetRef = { sha256: args.sha256, pageIndex: args.pageIndex };
-    const res = await this.cfg.blobCache.getBlobBytes(args.sha256, this.guestBoardParam());
-    if (this.disposed || !this.cache.isPendingPdf(args.pageKey, args.assetKey)) return;
-    if (res.status !== "loaded" || res.mime !== "application/pdf") {
-      this.cache.clearPendingPdf(args.pageKey, args.assetKey);
-      this.markTerminalStatus(args.assetKey, res.status === "loaded" ? "corrupt" : res.status, ref);
-      return;
-    }
-    this.cfg.pdfRasterizer.requestPageBitmap({
-      key: args.pageKey,
-      bytes: res.bytes,
-      pageIndex: args.pageIndex,
-      targetPxW: args.bucket.width,
-      targetPxH: args.bucket.height,
-      onReady: (bitmap) => {
-        this.cache.clearPendingPdf(args.pageKey, args.assetKey);
-        void this.commitBitmap({ key: args.assetKey, bitmap, pdfPageKey: args.pageKey, ref });
-      },
-      onError: () => {
-        this.cache.clearPendingPdf(args.pageKey, args.assetKey);
-        this.markTerminalStatus(args.assetKey, "corrupt", ref);
-      },
-    });
+    return fetchAndRasterizePdfPage(this.mediaLoaderDeps(), args);
+  }
+
+  private mediaLoaderDeps() {
+    return {
+      cfg: this.cfg,
+      cache: this.cache,
+      guestBoardParam: this.guestBoardParam(),
+      isDisposed: () => this.disposed,
+      onCommit: (o: { key: string; bitmap: ImageBitmap; pdfPageKey?: string; ref?: MediaAssetRef }) =>
+        this.commitBitmap(o),
+      onTerminal: (k: string, s: "missing" | "corrupt", r: MediaAssetRef) => this.markTerminalStatus(k, s, r),
+    };
   }
 
   private markTerminalStatus(key: string, status: "missing" | "corrupt", ref?: MediaAssetRef): void {

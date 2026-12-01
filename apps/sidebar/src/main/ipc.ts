@@ -7,6 +7,7 @@ import { capture } from "./capture.js";
 import { timed } from "./busy.js";
 import { report } from "./diag.js";
 import { pageTitle, type Icons } from "./links.js";
+import type { LiveFrameManager } from "./live-frames.js";
 import type { ReviewSync } from "./issues.js";
 import { summonReached } from "./latency.js";
 import { pageStall } from "./stalls.js";
@@ -48,6 +49,24 @@ function obey<K extends keyof Commands>(
 export function registerLinkIpc(icons: Icons): void {
   answer("link:title", (url) => pageTitle(url));
   answer("link:icon", (url) => icons.of(url));
+}
+
+/** Electron offscreen Live App Frames for Canvas (`main/live-frames.ts`). */
+export function registerLiveFrameIpc(frames: LiveFrameManager): void {
+  ipcMain.on("canvas-frame:sync", (e, specs: Commands["canvas-frame:sync"][0]) => {
+    if (Array.isArray(specs)) frames.syncFrames(e.sender, specs);
+  });
+  ipcMain.on("canvas-frame:input", (_e, frameId: string, event: Commands["canvas-frame:input"][1]) => {
+    if (typeof frameId === "string" && event && typeof event === "object") frames.sendInput(frameId, event);
+  });
+  ipcMain.on("canvas-frame:reload", (_e, frameId: string) => {
+    if (typeof frameId === "string") frames.reload(frameId);
+  });
+  ipcMain.on("canvas-frame:dispose", (e) => {
+    frames.disposeOwner(e.sender);
+  });
+  answer("canvas-frame:snapshot", (frameId) => frames.captureSnapshot(frameId));
+  answer("canvas-frame:inspect", (frameId) => frames.inspectDesign(frameId));
 }
 
 const OWN_PAGE_ORIGIN = /^(?:app:\/\/|https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$))/;

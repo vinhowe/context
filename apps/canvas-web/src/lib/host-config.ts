@@ -1,3 +1,16 @@
+import type { LiveAppFrameBridge } from "./live-frames.ts";
+
+export type {
+  LiveAppFrameBitmap,
+  LiveAppFrameBridge,
+  LiveAppFrameInputEvent,
+  LiveAppFrameLintIssue,
+  LiveAppFrameLintReport,
+  LiveAppFramePhase,
+  LiveAppFrameSpec,
+  LiveAppFrameStatus,
+} from "./live-frames.ts";
+
 /** Host environment configuration for standalone `canvas-web` vs embedded Electron Context tab. */
 export interface CanvasHostConfig {
   /** URL prefix prepended before `/api/*` paths (default `""` for same-origin `/api/*`). */
@@ -14,6 +27,8 @@ export interface CanvasHostConfig {
   initialBoardId?: string | undefined;
   /** True when mounted inside a host window tab (e.g. Electron Context window). */
   embedded?: boolean | undefined;
+  /** Optional Electron offscreen `WebContents` bridge for live `app.frame` dev-server nodes. */
+  liveFrames?: LiveAppFrameBridge | undefined;
 }
 
 export interface ResolvedCanvasHostConfig {
@@ -24,6 +39,7 @@ export interface ResolvedCanvasHostConfig {
   readonly syncUrl: boolean;
   readonly initialBoardId: string;
   readonly embedded: boolean;
+  readonly liveFrames: LiveAppFrameBridge | null;
 }
 
 const DEFAULT_HOST_CONFIG: ResolvedCanvasHostConfig = {
@@ -34,6 +50,7 @@ const DEFAULT_HOST_CONFIG: ResolvedCanvasHostConfig = {
   syncUrl: true,
   initialBoardId: "home",
   embedded: false,
+  liveFrames: null,
 };
 
 let currentConfig: ResolvedCanvasHostConfig = DEFAULT_HOST_CONFIG;
@@ -63,6 +80,7 @@ export function setCanvasHostConfig(cfg?: CanvasHostConfig): ResolvedCanvasHostC
     syncUrl: cfg.syncUrl ?? true,
     initialBoardId: initialBoard !== "" ? initialBoard : "home",
     embedded: cfg.embedded ?? false,
+    liveFrames: cfg.liveFrames ?? null,
   };
   return currentConfig;
 }

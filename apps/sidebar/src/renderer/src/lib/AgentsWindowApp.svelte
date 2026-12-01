@@ -5,7 +5,7 @@
   import { onMount } from "svelte";
   import { DevOverlay, setCopyStore } from "@context/dev-review";
   import { AgentsView, type AgentDraftSeed, type AgentIssuesTarget, type AgentThreadRef } from "@context/agents";
-  import type { CanvasHostConfig } from "@context/canvas-web/host";
+  import type { CanvasHostConfig, LiveAppFrameBridge } from "@context/canvas-web/host";
   import type { BuildInfo } from "$shared/ipc";
   import type { Id } from "$shared/model";
   import { copyStore } from "./copy";
@@ -40,6 +40,17 @@
     draftFor ? { text: draftFor.text, entryTitle: draftFor.title } : null,
   );
 
+  const liveFramesBridge: LiveAppFrameBridge = {
+    syncFrames: (specs) => window.sidebar.canvasFramesSync([...specs]),
+    onFramePaint: (cb) => window.sidebar.onCanvasFramePaint(cb),
+    onFrameStatus: (cb) => window.sidebar.onCanvasFrameStatus(cb),
+    sendInput: (frameId, event) => window.sidebar.canvasFramesInput(frameId, event),
+    reload: (frameId) => window.sidebar.canvasFramesReload(frameId),
+    captureSnapshot: (frameId) => window.sidebar.canvasFramesSnapshot(frameId),
+    inspectDesign: (frameId) => window.sidebar.canvasFramesInspect(frameId),
+    disposeAll: () => window.sidebar.canvasFramesDispose(),
+  };
+
   const canvasHostConfig = $derived<CanvasHostConfig>({
     apiBaseUrl: "/canvas-proxy",
     ...(canvasServer ? { wsBaseUrl: canvasServer.replace(/^http/i, "ws") } : {}),
@@ -48,6 +59,7 @@
     syncUrl: false,
     ...(targetCanvasBoardId ? { initialBoardId: targetCanvasBoardId } : {}),
     embedded: true,
+    liveFrames: liveFramesBridge,
   });
 
   function httpBaseFromHub(hub: string | null): string {

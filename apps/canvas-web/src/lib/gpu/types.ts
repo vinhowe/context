@@ -1,3 +1,4 @@
+import type { LiveAppFrameBitmap } from "../live-frames.ts";
 import type { ImageAssetDescriptor } from "../wasm/types.ts";
 import type { WidgetHtmlSource } from "./html-in-canvas.ts";
 
@@ -48,6 +49,8 @@ export interface SurfaceRenderer {
   render(frame: FrameView): void;
   setMediaContext?(ctx: MediaRenderContext): void;
   setWidgetSources?(sources: ReadonlyMap<string, WidgetHtmlSource>): void;
+  uploadLiveFrame?(frame: LiveAppFrameBitmap): void;
+  retainLiveFrames?(activeIds: ReadonlySet<string>): void;
   dispose(): void;
 }
 

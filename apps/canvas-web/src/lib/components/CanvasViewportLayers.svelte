@@ -6,6 +6,7 @@
   import SectionLayer from "#lib/components/SectionLayer.svelte";
   import SelectionLayer from "#lib/components/SelectionLayer.svelte";
   import WidgetLayer from "#lib/components/WidgetLayer.svelte";
+  import type { LiveAppFrameStatus } from "#lib/live-frames";
   import type { VimSubMode } from "#lib/live-preview";
   import type {
     EditSessionView,
@@ -24,6 +25,8 @@
     editingConnectorId: string | null;
     widgetView: WidgetViewState;
     widgetActions: WidgetLayerActions;
+    liveFrameStatuses?: ReadonlyMap<string, LiveAppFrameStatus> | undefined;
+    onUpdateWidgetState?: ((nodeId: string, stateJson: string, summary?: string | null) => void) | undefined;
     editSession: EditSessionView | null;
     vimMode: boolean;
     onVimSubModeChange?: ((mode: VimSubMode | null) => void) | undefined;
@@ -57,6 +60,8 @@
   activeWidget={p.widgetView.active}
   sandboxNonce={p.widgetView.nonce}
   readOnly={p.readOnly}
+  liveFrameStatuses={p.liveFrameStatuses}
+  onUpdateWidgetState={p.onUpdateWidgetState}
   onMessage={p.widgetActions.onMessage}
   onTimeout={p.widgetActions.onTimeout}
   onDone={p.widgetActions.onDone}

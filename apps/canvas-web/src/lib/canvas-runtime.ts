@@ -10,7 +10,11 @@ import { createCanvasRafLoop } from "#lib/canvas-loop";
 import type { SurfaceRenderer } from "#lib/gpu/types";
 import { DEFAULT_BOOT_SESSION, type ResolvedBootSession } from "#lib/guest";
 import type { RawKeyEvent, ToolMode } from "#lib/input";
+import { createLiveFrameCoordinator, type LiveFrameCoordinator } from "#lib/live-frame-controller";
+import type { LiveAppFrameStatus } from "#lib/live-frames";
 import { BlobCache } from "#lib/media/blob-cache";
+
+export type { LiveAppFrameStatus, LiveFrameCoordinator };
 import { attachMediaDropPaste } from "#lib/media/media-import";
 import { resetMediaImportUi } from "#lib/media/media-import-ui";
 import { PdfRasterizer } from "#lib/media/pdf-rasterizer";
@@ -53,6 +57,8 @@ export interface CanvasRuntimeHost {
   onCommitUi: () => void;
   isActive?: (() => boolean) | undefined;
   onWakeReady?: ((wake: () => void) => void) | undefined;
+  onLiveFrameStatuses?: ((statuses: ReadonlyMap<string, LiveAppFrameStatus>) => void) | undefined;
+  onLiveFramesReady?: ((coord: LiveFrameCoordinator | null) => void) | undefined;
 }
 
 function stepHostFrame(
@@ -166,11 +172,45 @@ function mountCanvasInspect(getBridge: () => CanvasBridge | null): () => void {
   };
 }
 
+function mountLiveFrames(host: CanvasRuntimeHost): () => void {
+  if (!host.onLiveFramesReady) return () => undefined;
+  const coord = createLiveFrameCoordinator({
+    getRenderer: host.getRenderer,
+    updateWidgetRuntime: (commit) => host.getBridge()?.updateWidgetRuntime(commit) ?? false,
+    onStatusChange: (next) => host.onLiveFrameStatuses?.(next),
+    onCommitUi: host.onCommitUi,
+  });
+  host.onLiveFramesReady(coord);
+  return () => {
+    coord.dispose();
+    host.onLiveFramesReady?.(null);
+  };
+}
+
+function attachRuntimeMedia(
+  el: HTMLCanvasElement,
+  host: CanvasRuntimeHost,
+  media: { blobCache: BlobCache; pdfRasterizer: PdfRasterizer },
+  ctx: { getBoot: () => ResolvedBootSession; markDirty: () => void },
+): () => void {
+  return attachMediaDropPaste(el, {
+    getBridge: host.getBridge,
+    isReadOnly: () => ctx.getBoot().readOnly,
+    isGuest: () => ctx.getBoot().isGuest,
+    isActive: host.isActive,
+    blobCache: media.blobCache,
+    pdfRasterizer: media.pdfRasterizer,
+    onCommitted: () => {
+      host.onCommitUi();
+      ctx.markDirty();
+    },
+  });
+}
+
 /** Attach canvas input, RAF render loop, media drop/paste, and multi-board session manager; returns unmount cleanup. */
 export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHost): () => void {
   const abort = new AbortController();
-  const blobCache = new BlobCache();
-  const pdfRasterizer = new PdfRasterizer();
+  const media = { blobCache: new BlobCache(), pdfRasterizer: new PdfRasterizer() };
   let currentBoot: ResolvedBootSession = DEFAULT_BOOT_SESSION;
   let loop: ReturnType<typeof createCanvasRafLoop> | null = null;
   const markDirty = (): void => {
@@ -178,24 +218,14 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
     loop?.schedule();
   };
   const input = createRuntimeInput(el, host, markDirty, () => loop?.schedule());
+  const stopLiveFrames = mountLiveFrames(host);
   const detachInspect = mountCanvasInspect(host.getBridge);
   const stopModality = watchPrimaryPointerModality(host.getBridge, host.onCommitUi);
   input.attach();
-  const detachMedia = attachMediaDropPaste(el, {
-    getBridge: host.getBridge,
-    isReadOnly: () => currentBoot.readOnly,
-    isGuest: () => currentBoot.isGuest,
-    isActive: host.isActive,
-    blobCache,
-    pdfRasterizer,
-    onCommitted: () => {
-      host.onCommitUi();
-      markDirty();
-    },
-  });
+  const detachMedia = attachRuntimeMedia(el, host, media, { getBoot: () => currentBoot, markDirty });
   const mgr = createRuntimeSession(
     host,
-    { blobCache, pdfRasterizer },
+    media,
     () => currentBoot,
     (boot) => (currentBoot = boot),
   )(markDirty, () => input.resetForBoardSwitch());
@@ -214,6 +244,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
   });
   return () => {
     abort.abort();
+    stopLiveFrames();
     detachInspect();
     detachMedia();
     resetMediaImportUi();
@@ -221,8 +252,8 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
     loop.stop();
     input.detach();
     mgr.destroy();
-    pdfRasterizer.dispose();
-    blobCache.dispose();
+    media.pdfRasterizer.dispose();
+    media.blobCache.dispose();
     host.onWakeReady?.(() => undefined);
     host.onSessionManagerReady(null);
   };

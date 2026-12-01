@@ -3061,3 +3061,7 @@ template = "View-only board"
 [entries."action.insert_widget"]
 status = "draft"
 template = "New Widget"
+
+[entries."action.insert_live_frame"]
+status = "draft"
+template = "New Live App Frame"

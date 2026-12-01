@@ -157,6 +157,60 @@ export interface BuildInfo {
   builtAt?: string;
 }
 
+export interface CanvasLiveFrameSpec {
+  readonly frameId: string;
+  readonly url: string;
+  readonly width: number;
+  readonly height: number;
+  readonly active: boolean;
+}
+
+export interface CanvasLiveFrameBitmap {
+  readonly frameId: string;
+  readonly width: number;
+  readonly height: number;
+  readonly bgra: Uint8Array;
+  readonly seq: number;
+}
+
+export interface CanvasLiveFrameStatus {
+  readonly frameId: string;
+  readonly url: string;
+  readonly phase: "loading" | "live" | "offline" | "error";
+  readonly title?: string;
+  readonly error?: string;
+}
+
+export type CanvasLiveFrameInput =
+  | {
+      type: "mouseDown" | "mouseUp" | "mouseMove";
+      x: number;
+      y: number;
+      button?: "left" | "middle" | "right";
+      clickCount?: number;
+    }
+  | { type: "mouseWheel"; x: number; y: number; deltaX: number; deltaY: number }
+  | { type: "keyDown" | "keyUp" | "char"; keyCode: string; modifiers?: string[] };
+
+export interface CanvasLiveFrameLintIssue {
+  readonly severity: "error" | "warn";
+  readonly kind: "overflow" | "broken-image" | "tiny-text" | "missing-label" | "console-error";
+  readonly message: string;
+  readonly selector?: string;
+}
+
+export interface CanvasLiveFrameLintReport {
+  readonly url: string;
+  readonly title: string;
+  readonly issues: readonly CanvasLiveFrameLintIssue[];
+  readonly metrics: {
+    readonly horizontalOverflowPx: number;
+    readonly brokenImages: number;
+    readonly tinyTextCount: number;
+    readonly consoleErrors: number;
+  };
+}
+
 /** Renderer asks, main answers. */
 export interface Requests {
   /** Where the store keeps the log and syncs it. */
@@ -184,6 +238,10 @@ export interface Requests {
   "update:pending": { args: []; result: PendingUpdate | null };
   /** Running and staged build commit SHAs for provenance and verify checks (main/update.ts). */
   "update:build-info": { args: []; result: BuildInfo };
+  /** Capture a bounded Retina PNG/JPEG snapshot of a live offscreen Canvas app frame. */
+  "canvas-frame:snapshot": { args: [frameId: string]; result: string | null };
+  /** Run live DOM design linting on an Electron offscreen Canvas app frame. */
+  "canvas-frame:inspect": { args: [frameId: string]; result: CanvasLiveFrameLintReport | null };
 }
 
 /** Renderer tells main. */
@@ -226,6 +284,14 @@ export interface Commands {
   "usage:record": [counts: Count[]];
   /** Apply the staged update by restarting via launchd (main/update.ts). */
   "update:restart": [];
+  /** Reconcile active offscreen live app frames on the Canvas (main/live-frames.ts). */
+  "canvas-frame:sync": [specs: CanvasLiveFrameSpec[]];
+  /** Forward interactive mouse/wheel/key input to a live offscreen Canvas app frame. */
+  "canvas-frame:input": [frameId: string, event: CanvasLiveFrameInput];
+  /** Reload a live offscreen Canvas app frame. */
+  "canvas-frame:reload": [frameId: string];
+  /** Dispose all live offscreen Canvas app frames owned by this renderer. */
+  "canvas-frame:dispose": [];
 }
 
 /** The writing window's tabs (main/writing.ts). */
@@ -275,4 +341,8 @@ export interface Pushes {
   "win:cycle": CyclePhase;
   /** Staged desktop update appeared or changed (main/update.ts). */
   "update:changed": PendingUpdate | null;
+  /** Live BGRA frame painted by an Electron offscreen Canvas app frame (main/live-frames.ts). */
+  "canvas-frame:paint": CanvasLiveFrameBitmap;
+  /** Lifecycle status change for an Electron offscreen Canvas app frame. */
+  "canvas-frame:status": CanvasLiveFrameStatus;
 }

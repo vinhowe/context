@@ -1,6 +1,8 @@
 <script lang="ts">
   import { CANVAS_Z } from "#lib/canvas-layers";
+  import LiveFrameOverlay from "#lib/components/LiveFrameOverlay.svelte";
   import WidgetSandbox from "#lib/components/WidgetSandbox.svelte";
+  import { isLiveAppFrameWidget, type LiveAppFrameStatus } from "#lib/live-frames";
   import type { VisibleWidget } from "#lib/wasm/widget-types";
 
   interface Props {
@@ -8,6 +10,8 @@
     activeWidget: VisibleWidget | null;
     sandboxNonce: number;
     readOnly: boolean;
+    liveFrameStatuses?: ReadonlyMap<string, LiveAppFrameStatus> | undefined;
+    onUpdateWidgetState?: ((nodeId: string, stateJson: string, summary?: string | null) => void) | undefined;
     onMessage: (nodeId: string, raw: unknown) => boolean;
     onTimeout: (nodeId: string) => void;
     onDone: () => void;
@@ -29,13 +33,22 @@
         style:border-radius="{radiusPx}px"
         style:transform="translate3d({widget.screen_x}px, {widget.screen_y}px, 0) rotate({widget.rotation_rad}rad)"
       >
-        <WidgetSandbox
-          {widget}
-          nonce={p.sandboxNonce}
-          onMessage={p.onMessage}
-          onTimeout={p.onTimeout}
-          onDone={p.onDone}
-        />
+        {#if isLiveAppFrameWidget(widget)}
+          <LiveFrameOverlay
+            {widget}
+            status={p.liveFrameStatuses?.get(widget.node_id) ?? null}
+            onUpdateState={(id, json, summary) => p.onUpdateWidgetState?.(id, json, summary)}
+            onDone={p.onDone}
+          />
+        {:else}
+          <WidgetSandbox
+            {widget}
+            nonce={p.sandboxNonce}
+            onMessage={p.onMessage}
+            onTimeout={p.onTimeout}
+            onDone={p.onDone}
+          />
+        {/if}
       </div>
     {/if}
   {/each}

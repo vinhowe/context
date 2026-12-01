@@ -219,6 +219,17 @@ function installReviewApi(): void {
   };
 }
 
+const NOOP_CANVAS_FRAMES = {
+  canvasFramesSync: () => undefined,
+  canvasFramesInput: () => undefined,
+  canvasFramesReload: () => undefined,
+  canvasFramesDispose: () => undefined,
+  canvasFramesSnapshot: () => Promise.resolve(null),
+  canvasFramesInspect: () => Promise.resolve(null),
+  onCanvasFramePaint: () => () => undefined,
+  onCanvasFrameStatus: () => () => undefined,
+};
+
 function installWindowApi(): void {
   const test = window.__test;
   let status: SidebarStatus = { pinned: true, side: "right", native: true, trusted: true };
@@ -278,6 +289,7 @@ function installWindowApi(): void {
     recordUsage: (counts) => {
       for (const c of structuredClone(counts)) test.usage.push(c.f);
     },
+    ...NOOP_CANVAS_FRAMES,
   };
   window.sidebar = api;
 }

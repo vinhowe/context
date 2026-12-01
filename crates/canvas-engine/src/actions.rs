@@ -31,6 +31,7 @@ pub enum ActionId {
     ToolSection,
     ToolConnector,
     InsertWidget,
+    InsertLiveFrame,
     ToggleEraserMode,
     SetEraserModePixel,
     SetEraserModeStroke,
@@ -706,6 +707,27 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         ui_key_mods: 0,
     },
     ActionMeta {
+        id: ActionId::InsertLiveFrame,
+        key: "insert.live_frame",
+        copy_id: "action.insert_live_frame",
+        fallback_title: "New Live App Frame",
+        category: "Insert",
+        keywords: &[
+            "live",
+            "app",
+            "frame",
+            "url",
+            "dev",
+            "server",
+            "localhost",
+            "preview",
+            "browser",
+        ],
+        default_chord: None,
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
         id: ActionId::Undo,
         key: "edit.undo",
         copy_id: "action.undo",
@@ -1024,6 +1046,7 @@ fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> Acti
         ActionId::ToolSection => engine.set_tool_mode(ToolMode::Section),
         ActionId::ToolConnector => engine.set_tool_mode(ToolMode::Connector),
         ActionId::InsertWidget => insert_starter_widget(engine, viewport),
+        ActionId::InsertLiveFrame => insert_live_app_frame(engine, viewport),
         ActionId::ToggleEraserMode => {
             engine.prefs.eraser_mode = match engine.prefs.eraser_mode {
                 EraserMode::VectorSplit => EraserMode::WholeStroke,
@@ -1225,6 +1248,38 @@ fn insert_starter_widget(engine: &mut CanvasEngine, viewport: Vec2) {
         html: Some(STARTER_WIDGET_HTML.to_owned()),
         state_json: "{\"count\":0}".to_owned(),
         summary: Some("Count: 0".to_owned()),
+    };
+    if let Ok(id) = engine.create_widget(bounds, spec) {
+        engine.selection.clear();
+        engine.selection.insert(id);
+        engine.set_tool_mode(ToolMode::Select);
+    }
+}
+
+fn insert_live_app_frame(engine: &mut CanvasEngine, viewport: Vec2) {
+    let vp_w = if viewport.x.is_finite() && viewport.x > 0.0 {
+        viewport.x
+    } else {
+        1280.0
+    };
+    let vp_h = if viewport.y.is_finite() && viewport.y > 0.0 {
+        viewport.y
+    } else {
+        800.0
+    };
+    let center = engine
+        .camera
+        .screen_to_world(Vec2::new(vp_w * 0.5, vp_h * 0.5));
+    let w = 390.0;
+    let h = 700.0;
+    let bounds = Rect::new(center.x - w * 0.5, center.y - h * 0.5, w, h);
+    let spec = WidgetCreateSpec {
+        bundle_id: "app.frame".to_owned(),
+        title: Some("localhost:5175".to_owned()),
+        html: None,
+        state_json: "{\"url\":\"http://localhost:5175\",\"viewport\":{\"width\":390,\"height\":700}}"
+            .to_owned(),
+        summary: Some("http://localhost:5175".to_owned()),
     };
     if let Ok(id) = engine.create_widget(bounds, spec) {
         engine.selection.clear();

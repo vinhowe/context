@@ -1000,10 +1000,12 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             1.0,
             self.env.camera,
         );
-        if matches!(
-            self.env.tool,
-            ToolState::InteractingWidget { node_id } if node_id == &node.id
-        ) {
+        if w.bundle_id != "app.frame"
+            && matches!(
+                self.env.tool,
+                ToolState::InteractingWidget { node_id } if node_id == &node.id
+            )
+        {
             return;
         }
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
@@ -1057,7 +1059,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             1.0_f32
         };
         if self.env.html_in_canvas_enabled
-            && w.html.map(str::trim).is_some_and(|h| !h.is_empty())
+            && (w.html.map(str::trim).is_some_and(|h| !h.is_empty()) || w.bundle_id == "app.frame")
         {
             let fallback = w
                 .snapshot_data_url

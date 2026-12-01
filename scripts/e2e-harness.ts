@@ -158,6 +158,7 @@ function spawnViteDev(repoRoot: string, webPort: number, ownerUrl: string): Chil
       "--host",
       "127.0.0.1",
       "--strictPort",
+      "--bypass-lock",
     ],
     {
       cwd: repoRoot,
