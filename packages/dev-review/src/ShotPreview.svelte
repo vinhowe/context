@@ -20,7 +20,7 @@
 
   let previewUrl = $state<string | null>(null);
   let expanded = $state(false);
-  let lightboxEl: HTMLDivElement | undefined = $state();
+  let lightboxEl: HTMLDialogElement | undefined = $state();
   const isVideo = $derived(isVideoAssetExt(image.ext));
 
   $effect(() => {
@@ -31,7 +31,12 @@
   });
 
   $effect(() => {
-    if (expanded) queueMicrotask(() => lightboxEl?.focus());
+    const el = lightboxEl;
+    if (!expanded || !el) return;
+    if (!el.open) el.showModal();
+    return () => {
+      if (el.open) el.close();
+    };
   });
 
   function addBox(box: NormBox): void {
@@ -42,10 +47,23 @@
     if (boxes.length > 0) onBoxesChange(boxes.slice(0, -1));
   }
 
+  function handleCancel(e: Event): void {
+    e.preventDefault();
+    expanded = false;
+  }
+
+  function handleNativeClose(): void {
+    if (expanded) expanded = false;
+  }
+
+  function handleBackdropPointerDown(e: PointerEvent): void {
+    if (e.target === lightboxEl) expanded = false;
+  }
+
   function onLightboxKey(e: KeyboardEvent): void {
-    if (e.key === "Escape" || e.key === "Enter") {
+    e.stopPropagation();
+    if (e.key === "Enter") {
       e.preventDefault();
-      e.stopPropagation();
       expanded = false;
     } else if (e.key === "z" || e.key === "Backspace") {
       e.preventDefault();
@@ -109,14 +127,15 @@
 {/if}
 
 {#if expanded && previewUrl && !isVideo}
-  <div
+  <dialog
     bind:this={lightboxEl}
     data-dev-overlay="true"
     data-form-dialog="true"
-    role="dialog"
-    tabindex="-1"
     aria-label="Highlight screenshot region"
     class="dr-lightbox"
+    oncancel={handleCancel}
+    onclose={handleNativeClose}
+    onpointerdown={handleBackdropPointerDown}
     onkeydown={onLightboxKey}
   >
     <div class="dr-lb-card">
@@ -146,7 +165,7 @@
       </div>
       <ShotCanvas {previewUrl} {boxes} {mode} maxHeightPx={Math.round(window.innerHeight * 0.72)} onAddBox={addBox} />
     </div>
-  </div>
+  </dialog>
 {/if}
 
 <style>
@@ -203,13 +222,24 @@
   .dr-lightbox {
     position: fixed;
     inset: 0;
-    z-index: 9999;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    border: 0;
+    background: transparent;
+    padding: 24px;
+    box-sizing: border-box;
+    outline: none;
+  }
+  .dr-lightbox[open] {
     display: grid;
     place-items: center;
+  }
+  .dr-lightbox::backdrop {
     background: rgba(0, 0, 0, 0.78);
     backdrop-filter: blur(4px);
-    padding: 24px;
-    outline: none;
   }
   .dr-lb-card {
     display: flex;

@@ -54,7 +54,7 @@
   let busy = $state(false);
   let errorMsg = $state<string | null>(null);
   let filterEl: HTMLInputElement | undefined = $state();
-  let dialogEl: HTMLDivElement | undefined = $state();
+  let dialogEl: HTMLDialogElement | undefined = $state();
   let wasOpen = false;
   let wasFormOpen = false;
 
@@ -62,6 +62,15 @@
   const sections = $derived(groupBoardsByFolder(filtered, folders, folderFilter));
   const flatRows = $derived(flattenBoardRows(sections));
   const rowIndexMap = $derived(new Map(flatRows.map((b, i) => [b.id, i])));
+
+  $effect(() => {
+    const el = dialogEl;
+    if (!open || !el) return;
+    if (!el.open) el.showModal();
+    return () => {
+      if (el.open) el.close();
+    };
+  });
 
   $effect(() => {
     if (!open) {
@@ -161,6 +170,20 @@
     return "list";
   }
 
+  function handleCancel(e: Event): void {
+    e.preventDefault();
+    if (form) form = null;
+    else onClose();
+  }
+
+  function handleNativeClose(): void {
+    if (open) onClose();
+  }
+
+  function handleBackdropPointerDown(e: PointerEvent): void {
+    if (e.target === dialogEl) onClose();
+  }
+
   function handleKeyDown(e: KeyboardEvent): void {
     e.stopPropagation();
     const isButtonTarget = e.target instanceof HTMLElement && e.target.closest("button, a") !== null;
@@ -169,9 +192,10 @@
       detectKeyMode(e.target),
     );
     if (action.kind === "escape") {
-      e.preventDefault();
-      if (form) form = null;
-      else onClose();
+      if (form) {
+        e.preventDefault();
+        form = null;
+      }
     } else if (action.kind === "move") {
       e.preventDefault();
       selectedIndex = stepSwitcherIndex(selectedIndex, action.delta, flatRows.length);
@@ -185,22 +209,18 @@
 </script>
 
 {#if open}
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div
-    class="absolute inset-0 z-50 flex items-start justify-center overflow-hidden bg-foreground/15 px-3 pt-[max(1rem,min(2.5rem,8dvh),env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-[2px] sm:px-4"
-    onpointerdown={(e) => {
-      if (e.target === e.currentTarget) onClose();
-    }}
+  <dialog
+    bind:this={dialogEl}
+    data-board-switcher
+    aria-label="Board Switcher"
+    class="fixed inset-0 m-0 hidden h-full max-h-none w-full max-w-none items-start justify-center overflow-hidden border-0 bg-transparent px-3 pt-[max(1rem,min(2.5rem,8dvh),env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-inherit outline-none open:flex sm:px-4 backdrop:bg-foreground/15 backdrop:backdrop-blur-[2px]"
+    oncancel={handleCancel}
+    onclose={handleNativeClose}
+    onpointerdown={handleBackdropPointerDown}
     onkeydown={handleKeyDown}
   >
     <div
-      bind:this={dialogEl}
-      data-board-switcher
-      role="dialog"
-      aria-modal="true"
-      aria-label="Board Switcher"
-      tabindex="-1"
-      class="flex max-h-full w-full max-w-2xl flex-col gap-3 overflow-y-auto rounded-[calc(var(--radius-control)+var(--inset-panel))] border border-border bg-surface/95 p-3 shadow-xl outline-none backdrop-blur-xl"
+      class="flex max-h-full w-full max-w-2xl flex-col gap-3 overflow-y-auto rounded-[calc(var(--radius-control)+var(--inset-panel))] border border-border bg-surface/95 p-3 shadow-xl backdrop-blur-xl"
     >
       <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
@@ -315,5 +335,5 @@
         {/if}
       </div>
     </div>
-  </div>
+  </dialog>
 {/if}

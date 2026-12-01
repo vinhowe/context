@@ -45,18 +45,20 @@ void describe("SelectionBar, PdfRangeDialog, CanvasChrome & copy/catalog.toml", 
     assert.match(js, /arrange\.distribute_vertical/);
   });
 
-  void it("PdfRangeDialog compiles cleanly with dialog ARIA, single text input, alert, and Escape/Enter handling", () => {
+  void it("PdfRangeDialog compiles cleanly as a native modal dialog with single text input, alert, and cancel/Enter handling", () => {
     const { source, js } = compileSvelte("PdfRangeDialog.svelte", "client");
     const server = compileSvelte("PdfRangeDialog.svelte", "server");
 
-    assert.match(source, /role="dialog"/);
-    assert.match(source, /aria-modal="true"/);
+    assert.match(source, /<dialog\b/);
+    assert.match(source, /showModal\(\)/);
+    assert.match(source, /oncancel=/);
+    assert.doesNotMatch(source, /role="dialog"/);
+    assert.doesNotMatch(source, /aria-modal="true"/);
     assert.match(source, /role="alert"/);
     assert.match(source, /type="text"/);
     assert.equal(source.match(/<input\b/g)?.length ?? 0, 1, "PdfRangeDialog must render a single <input>");
     assert.match(source, /stopPropagation\(\)/);
     assert.match(js, /parsePdfPageRange/);
-    assert.match(js, /Escape/);
     assert.match(js, /Enter/);
     assert.match(server.js, /media\.pdf_range_title/);
     assert.match(server.js, /media\.pdf_range_invalid/);

@@ -21,10 +21,20 @@
   const closeLabel = $derived(copyText(copyStore, "media.pdf_range_cancel").text);
 
   let rangeText = $state("1-10");
+  let dialogEl: HTMLDialogElement | undefined = $state();
   let inputEl: HTMLInputElement | undefined = $state();
   let lastPrompt: PdfRangePromptState | null = null;
 
   const parsedPages = $derived(p.prompt ? parsePdfPageRange(rangeText, p.prompt.pageCount) : null);
+
+  $effect(() => {
+    const el = dialogEl;
+    if (!p.prompt || !el) return;
+    if (!el.open) el.showModal();
+    return () => {
+      if (el.open) el.close();
+    };
+  });
 
   $effect(() => {
     const cur = p.prompt;
@@ -43,22 +53,21 @@
     if (parsedPages) p.onConfirm(parsedPages);
   }
 
-  function handleBackdropKeyDown(e: KeyboardEvent): void {
-    e.stopPropagation();
-    if (e.key === "Escape") {
-      e.preventDefault();
-      p.onCancel();
-    }
+  function handleCancel(e: Event): void {
+    e.preventDefault();
+    p.onCancel();
   }
 
-  function handleWindowKeyDown(e: KeyboardEvent): void {
-    if (!p.prompt) return;
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      p.onCancel();
-      return;
-    }
+  function handleNativeClose(): void {
+    if (p.prompt) p.onCancel();
+  }
+
+  function handleBackdropPointerDown(e: PointerEvent): void {
+    if (e.target === dialogEl) p.onCancel();
+  }
+
+  function handleDialogKeyDown(e: KeyboardEvent): void {
+    e.stopPropagation();
     if (
       e.key === "Enter" &&
       !e.isComposing &&
@@ -66,29 +75,23 @@
       !(e.target instanceof HTMLInputElement)
     ) {
       e.preventDefault();
-      e.stopPropagation();
       if (parsedPages) p.onConfirm(parsedPages);
     }
   }
 </script>
 
-<svelte:window onkeydown={handleWindowKeyDown} />
-
 {#if p.prompt}
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div
-    class="absolute inset-0 z-50 flex items-start justify-center overflow-y-auto bg-foreground/15 px-4 pt-[max(2.5rem,12vh,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-[2px]"
-    onpointerdown={(e) => {
-      if (e.target === e.currentTarget) p.onCancel();
-    }}
-    onkeydown={handleBackdropKeyDown}
+  <dialog
+    bind:this={dialogEl}
+    aria-labelledby={titleId}
+    aria-describedby={bodyId}
+    class="fixed inset-0 m-0 hidden h-full max-h-none w-full max-w-none items-start justify-center overflow-y-auto border-0 bg-transparent px-4 pt-[max(2.5rem,12vh,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-inherit open:flex backdrop:bg-foreground/15 backdrop:backdrop-blur-[2px]"
+    oncancel={handleCancel}
+    onclose={handleNativeClose}
+    onpointerdown={handleBackdropPointerDown}
+    onkeydown={handleDialogKeyDown}
   >
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      aria-describedby={bodyId}
-      tabindex="-1"
       class="flex w-full max-w-md flex-col gap-3 rounded-[calc(var(--radius-control)+var(--inset-panel))] border border-border bg-surface/95 p-3 shadow-xl backdrop-blur-xl"
     >
       <div class="flex items-start justify-between gap-2">
@@ -137,5 +140,5 @@
         </div>
       </form>
     </div>
-  </div>
+  </dialog>
 {/if}
