@@ -805,6 +805,7 @@ fn prepare_frame_worst_case_60_rich_cards_stays_within_two_ms_budget() {
     let _ = engine.prepare_frame(vp);
 
     let frames = 40;
+    #[expect(clippy::disallowed_methods, reason = "benchmark test timing")]
     let start = Instant::now();
     for step in 0..frames {
         let sign = if step % 2 == 0 { 1.0 } else { -1.0 };
@@ -820,7 +821,12 @@ fn prepare_frame_worst_case_60_rich_cards_stays_within_two_ms_budget() {
         assert!(frame.ink_segment_count() >= 40);
     }
     let avg_ms = start.elapsed().as_secs_f64() * 1000.0 / f64::from(frames);
-    eprintln!("prepare_frame worst-case 60 rich cards average: {avg_ms:.3}ms");
+    {
+        #[expect(clippy::disallowed_macros, reason = "benchmark test diagnostic output")]
+        {
+            eprintln!("prepare_frame worst-case 60 rich cards average: {avg_ms:.3}ms");
+        }
+    }
     assert!(
         avg_ms <= 2.0,
         "prepare_frame average {avg_ms:.3}ms exceeded 2.0ms budget across 60 rich Markdown+LaTeX cards"

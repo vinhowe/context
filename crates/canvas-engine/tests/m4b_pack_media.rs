@@ -501,7 +501,10 @@ fn widget_html_in_canvas_emits_z_ordered_quad_when_enabled() -> Result<(), Strin
     let frame = engine.prepare_frame(vp);
     assert_eq!(frame.image_quad_count(), 1);
     let [a0] = frame.image_assets else {
-        return Err(format!("expected 1 asset, got {}", frame.image_assets.len()));
+        return Err(format!(
+            "expected 1 asset, got {}",
+            frame.image_assets.len()
+        ));
     };
     assert_eq!(a0.kind, ImageAssetKind::WidgetHtml);
     assert_eq!(a0.node_id.as_deref(), Some(wid.0.as_str()));
@@ -516,7 +519,10 @@ fn widget_html_in_canvas_emits_z_ordered_quad_when_enabled() -> Result<(), Strin
 fn insert_widget_action_creates_selectable_html_widget() -> Result<(), String> {
     let mut engine = load_engine_with_fonts("m4b-insert-widget");
     let vp = Vec2::new(1280.0, 800.0);
-    assert_eq!(ActionId::from_key("insert.widget"), Some(ActionId::InsertWidget));
+    assert_eq!(
+        ActionId::from_key("insert.widget"),
+        Some(ActionId::InsertWidget)
+    );
     let _ = engine.run_action(ActionId::InsertWidget, vp);
     let widgets = engine.visible_widgets(vp);
     assert_eq!(widgets.len(), 1);
@@ -814,6 +820,7 @@ fn prepare_frame_with_media_and_widgets_stays_within_two_ms_budget() -> Result<(
 
     let vp = Vec2::new(1920.0, 1400.0);
     let _ = engine.prepare_frame(vp);
+    #[expect(clippy::disallowed_methods, reason = "benchmark test timing")]
     let start = Instant::now();
     for _ in 0..50 {
         let frame = engine.prepare_frame(vp);

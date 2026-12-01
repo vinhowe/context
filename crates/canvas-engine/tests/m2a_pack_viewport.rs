@@ -766,6 +766,7 @@ fn prepare_frame_worst_case_mixed_viewport_stays_within_two_ms_budget() -> Resul
     }
 
     assert!(engine.prepare_frame(viewport).glyph_count() > 200);
+    #[expect(clippy::disallowed_methods, reason = "benchmark test timing")]
     let start = Instant::now();
     for _ in 0..20 {
         let frame = engine.prepare_frame(viewport);

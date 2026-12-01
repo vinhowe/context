@@ -528,6 +528,7 @@ mod tests {
         };
         let _ = engine.prepare_frame(Vec2::new(1440.0, 900.0));
 
+        #[expect(clippy::disallowed_methods, reason = "benchmark test timing")]
         let t0 = Instant::now();
         let mut segs_100 = 0_usize;
         for step in 0..20 {
@@ -548,6 +549,7 @@ mod tests {
             zoom: 0.10,
         };
         let _ = engine.prepare_frame(Vec2::new(1920.0, 1440.0));
+        #[expect(clippy::disallowed_methods, reason = "benchmark test timing")]
         let t1 = Instant::now();
         let mut segs_macro = 0_usize;
         for step in 0..5 {
@@ -561,8 +563,11 @@ mod tests {
             segs_macro > 10_000 && segs_macro < 80_000,
             "Macro LOD should simplify 250k raw points cleanly (got {segs_macro})"
         );
-        eprintln!(
-            "[6A-bench] 10k strokes (250k pts): 100%-zoom={avg_100_ms:.3}ms ({segs_100} segs), macro-overview={avg_macro_ms:.3}ms ({segs_macro} segs)"
-        );
+        #[expect(clippy::disallowed_macros, reason = "benchmark test diagnostic output")]
+        {
+            eprintln!(
+                "[6A-bench] 10k strokes (250k pts): 100%-zoom={avg_100_ms:.3}ms ({segs_100} segs), macro-overview={avg_macro_ms:.3}ms ({segs_macro} segs)"
+            );
+        }
     }
 }
