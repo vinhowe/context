@@ -189,7 +189,23 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     assert.equal(isPerfHudDevEnvironment({ dev: false, hostname: "localhost" }), true);
     assert.equal(isPerfHudDevEnvironment({ dev: false, hostname: "", apiBaseUrl: "https://canvas-dev.example.test" }), true);
     assert.equal(
-      isPerfHudDevEnvironment({ dev: false, hostname: "canvas.example.test", apiBaseUrl: "https://canvas.example.test" }),
+      isPerfHudDevEnvironment({
+        dev: false,
+        hostname: "sidebar",
+        protocol: "https:",
+        apiBaseUrl: "/canvas-proxy",
+        wsBaseUrl: "wss://canvas-dev.example.test",
+      }),
+      true,
+    );
+    assert.equal(isPerfHudDevEnvironment({ dev: false, hostname: "sidebar", protocol: "app:" }), true);
+    assert.equal(
+      isPerfHudDevEnvironment({
+        dev: false,
+        hostname: "canvas.example.test",
+        protocol: "https:",
+        apiBaseUrl: "https://canvas.example.test",
+      }),
       false,
     );
 

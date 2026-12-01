@@ -10,7 +10,8 @@
   const GRAPH_H = 24;
   const POLL_MS = 100;
 
-  const isDev = isPerfHudDevEnvironment({ apiBaseUrl: getCanvasHostConfig().apiBaseUrl });
+  const hostConfig = getCanvasHostConfig();
+  const isDev = isPerfHudDevEnvironment({ apiBaseUrl: hostConfig.apiBaseUrl, wsBaseUrl: hostConfig.wsBaseUrl });
   let visible = $state(isDev);
   let isIdle = $state(true);
   let fps = $state(0);

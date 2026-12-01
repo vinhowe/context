@@ -7,7 +7,9 @@ export const PERF_GRAPH_CEIL_MS = 40.0;
 export interface PerfHudEnv {
   dev?: boolean | undefined;
   hostname?: string | undefined;
+  protocol?: string | undefined;
   apiBaseUrl?: string | undefined;
+  wsBaseUrl?: string | null | undefined;
 }
 
 export interface PerfSparklineOptions {
@@ -23,7 +25,7 @@ function isDevHost(host: string): boolean {
   return lower === "localhost" || lower === "127.0.0.1" || lower.startsWith("ctx-dev.");
 }
 
-function hostnameOfUrl(raw: string | undefined): string {
+function hostnameOfUrl(raw: string | null | undefined): string {
   if (!raw) return "";
   try {
     return new URL(raw).hostname;
@@ -36,15 +38,24 @@ function defaultHostname(): string {
   return typeof window !== "undefined" ? window.location.hostname : "";
 }
 
+function defaultProtocol(): string {
+  return typeof window !== "undefined" ? window.location.protocol : "";
+}
+
 function defaultMetaDev(): boolean {
   return Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV);
 }
 
-/** True when running in a dev build or against a dev host (`localhost`, `127.0.0.1`, `ctx-dev.*`). */
+function hasDevUrlHost(urls: readonly (string | null | undefined)[]): boolean {
+  return urls.some((u) => isDevHost(hostnameOfUrl(u)));
+}
+
+/** True in dev builds, against dev hosts (`localhost`, `127.0.0.1`, `ctx-dev.*`), or in the local `app:` desktop shell. */
 export function isPerfHudDevEnvironment(env?: PerfHudEnv): boolean {
-  if (env?.dev ?? defaultMetaDev()) return true;
-  if (isDevHost(env?.hostname ?? defaultHostname())) return true;
-  return isDevHost(hostnameOfUrl(env?.apiBaseUrl));
+  const e = env ?? {};
+  if (e.dev ?? defaultMetaDev()) return true;
+  if ((e.protocol ?? defaultProtocol()) === "app:") return true;
+  return isDevHost(e.hostname ?? defaultHostname()) || hasDevUrlHost([e.apiBaseUrl, e.wsBaseUrl]);
 }
 
 /** Resolve whether the FPS/spike graph HUD should be visible, honoring persisted user override. */
