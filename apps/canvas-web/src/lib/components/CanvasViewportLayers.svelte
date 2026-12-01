@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { CANVAS_Z } from "#lib/canvas-layers";
   import CardEditorOverlay from "#lib/components/CardEditorOverlay.svelte";
   import CardLayer from "#lib/components/CardLayer.svelte";
   import ConnectorLabelLayer from "#lib/components/ConnectorLabelLayer.svelte";
@@ -37,9 +38,16 @@
     onCancelConnectorEdit: () => void;
     onSplice: (splice: TextSpliceInput) => void;
     onCloseEditor: () => void;
+    onOverlayCanvas?: ((el: HTMLCanvasElement | null) => void) | undefined;
   }
 
   const p: Props = $props();
+  let overlayCanvasEl: HTMLCanvasElement | undefined = $state();
+  $effect(() => {
+    const el = overlayCanvasEl ?? null;
+    p.onOverlayCanvas?.(el);
+    return () => p.onOverlayCanvas?.(null);
+  });
 </script>
 
 <SectionLayer
@@ -66,6 +74,12 @@
   onTimeout={p.widgetActions.onTimeout}
   onDone={p.widgetActions.onDone}
 />
+<canvas
+  bind:this={overlayCanvasEl}
+  aria-hidden="true"
+  class="pointer-events-none absolute inset-0 block h-full w-full"
+  style:z-index={CANVAS_Z.widgetOverlay}
+></canvas>
 {#if !p.readOnly}
   <SelectionLayer />
 {/if}

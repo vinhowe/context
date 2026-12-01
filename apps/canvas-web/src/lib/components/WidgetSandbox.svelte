@@ -16,6 +16,7 @@
   const p: Props = $props();
 
   let iframeEl: HTMLIFrameElement | undefined = $state();
+  let isReady = $state(false);
   let loadedKey = "";
   let currentNodeId = "";
   let loadedStateJson = "";
@@ -44,6 +45,7 @@
     }
     if (msg.type === "ready" || msg.type === "error") {
       watchdog.disarm();
+      if (msg.type === "ready") isReady = true;
     }
     if (msg.type === "widgetState") {
       lastKnownStateJson = msg.stateJson;
@@ -60,6 +62,7 @@
     if (!el) return;
     if (key !== loadedKey) {
       loadedKey = key;
+      isReady = false;
       currentNodeId = p.widget.node_id;
       loadedStateJson = p.widget.state_json;
       lastKnownStateJson = p.widget.state_json;
@@ -129,7 +132,9 @@
 <svelte:window onmessage={handleWindowMessage} />
 
 <div
-  class="pointer-events-auto relative h-full w-full overflow-hidden rounded-[inherit] border border-foreground/45 bg-surface shadow-md"
+  class="pointer-events-auto relative h-full w-full overflow-hidden rounded-[inherit] transition-opacity duration-75 {isReady
+    ? 'border border-foreground/45 bg-surface opacity-100 shadow-md'
+    : 'bg-transparent opacity-0'}"
 >
   <iframe
     bind:this={iframeEl}

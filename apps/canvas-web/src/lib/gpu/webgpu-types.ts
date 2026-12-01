@@ -32,7 +32,7 @@ export interface GpuDeviceLike {
       size: [number, number],
     ) => void;
     copyExternalImageToTexture: (
-      source: { source: ImageBitmap | HTMLImageElement },
+      source: { source: ImageBitmap | HTMLImageElement | VideoFrame },
       dest: { texture: GpuTextureLike; premultipliedAlpha?: boolean; colorSpace?: "srgb" | "display-p3" },
       copySize: [number, number],
     ) => void;

@@ -470,8 +470,13 @@ fn unactivated_widget_png_snapshot_emits_draw_op_image_and_falls_back_on_unsafe_
     assert!(png_ok);
     assert!(svg_rejected);
 
+    // Activating interaction keeps the resting PNG quad for zero-flash fade-in and sets
+    // overlay_draw_op_start right after the widget so higher-z ink renders on the top canvas.
     assert!(engine.begin_widget_interaction(&w_png).is_some());
-    assert_eq!(engine.prepare_frame(vp).image_quad_count(), 0);
+    let active_frame = engine.prepare_frame(vp);
+    assert_eq!(active_frame.image_quad_count(), 1);
+    assert!(active_frame.overlay_draw_op_start > 0);
+    assert!(active_frame.overlay_draw_op_start <= active_frame.draw_ops.len());
     Ok(())
 }
 
@@ -506,14 +511,13 @@ fn widget_html_in_canvas_emits_z_ordered_quad_when_enabled() -> Result<(), Strin
     assert_eq!(a0.kind, ImageAssetKind::WidgetHtml);
     assert_eq!(a0.node_id.as_deref(), Some(wid.0.as_str()));
 
-    // Activating interaction hides the resting GPU quad when only Focus-Swap DOM sandbox is active.
+    // Activating interaction keeps the resting GPU quad beneath the live iframe for zero-flash
+    // fade-in and splits draw_ops so higher-z ink/cards land in the foreground overlay slice.
     assert!(engine.begin_widget_interaction(&wid).is_some());
-    assert_eq!(engine.prepare_frame(vp).image_quad_count(), 0);
-
-    // When live in-canvas GPU widgets are enabled (Electron offscreen WebContents), the z-ordered
-    // GPU quad stays painted even during interaction so ink above the widget stays on top.
-    engine.set_live_widgets_in_canvas(true);
-    assert_eq!(engine.prepare_frame(vp).image_quad_count(), 1);
+    let active_frame = engine.prepare_frame(vp);
+    assert_eq!(active_frame.image_quad_count(), 1);
+    assert!(active_frame.overlay_draw_op_start > 0);
+    assert!(active_frame.overlay_draw_op_start <= active_frame.draw_ops.len());
     Ok(())
 }
 

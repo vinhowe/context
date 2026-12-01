@@ -356,6 +356,13 @@ impl WasmCanvas {
         self.engine.scratch().draw_ops().len()
     }
 
+    /// Float index in `drawOps` where foreground overlay ops (higher-z ink/cards above an active widget) begin.
+    #[wasm_bindgen(js_name = overlayDrawOpStart)]
+    #[must_use]
+    pub fn overlay_draw_op_start(&self) -> usize {
+        self.engine.scratch().overlay_draw_op_start()
+    }
+
     /// Byte offset into WASM linear memory for 64-byte aligned Slug glyph instances (`16 x f32`).
     #[wasm_bindgen(js_name = glyphDataPtr)]
     #[must_use]
@@ -444,12 +451,6 @@ impl WasmCanvas {
     #[wasm_bindgen(js_name = setHtmlInCanvasEnabled)]
     pub fn set_html_in_canvas_enabled(&mut self, enabled: bool) {
         self.engine.set_html_in_canvas_enabled(enabled);
-    }
-
-    /// Enable or disable in-canvas GPU compositing for live interactive `Widget` nodes.
-    #[wasm_bindgen(js_name = setLiveWidgetsInCanvas)]
-    pub fn set_live_widgets_in_canvas(&mut self, enabled: bool) {
-        self.engine.set_live_widgets_in_canvas(enabled);
     }
 
     /// Report client-side media blob / PDF page resolution status (`"loading" | "loaded" | "missing" | "error"`).

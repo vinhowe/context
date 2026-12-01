@@ -1,5 +1,5 @@
 import { isLinearSurfaceFormat } from "./webgpu-helpers.ts";
-import type { GpuCanvasContextLike, GpuDeviceLike } from "./webgpu-types.ts";
+import type { GpuCanvasContextLike, GpuDeviceLike, GpuRuntime } from "./webgpu-types.ts";
 
 export interface SurfaceColorConfig {
   format: string;
@@ -115,6 +115,46 @@ export function configureWebGpuSurface(
     toneMappingMode: "standard",
     supportsToneMapping: false,
   };
+}
+
+/** Request a WebGPU adapter, device, canvas context, and negotiated surface config. */
+export async function requestWebGpuSurface(
+  canvas: HTMLCanvasElement,
+): Promise<{ ctx: GpuCanvasContextLike; device: GpuDeviceLike; surface: SurfaceColorConfig } | null> {
+  const gpu = (navigator as unknown as { gpu?: GpuRuntime }).gpu;
+  if (!gpu) return null;
+  try {
+    const adapter = await gpu.requestAdapter();
+    if (!adapter) return null;
+    const device = await adapter.requestDevice();
+    const ctx = canvas.getContext("webgpu") as unknown as GpuCanvasContextLike | null;
+    if (!ctx) return null;
+    const surface = configureWebGpuSurface(ctx, device, gpu.getPreferredCanvasFormat());
+    return { ctx, device, surface };
+  } catch (err: unknown) {
+    console.warn("[canvas-web] WebGPU init failed:", err);
+    return null;
+  }
+}
+
+/** Configure a transparent foreground overlay WebGPU canvas matching the main swapchain's color space & format. */
+export function configureOverlaySurface(
+  ctx: GpuCanvasContextLike,
+  device: GpuDeviceLike,
+  cfg: SurfaceColorConfig,
+): boolean {
+  try {
+    ctx.configure({
+      device,
+      format: cfg.format,
+      alphaMode: "premultiplied",
+      ...(cfg.isLinear ? { colorSpace: cfg.colorSpace } : {}),
+      ...(cfg.supportsToneMapping ? { toneMapping: { mode: cfg.toneMappingMode } } : {}),
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

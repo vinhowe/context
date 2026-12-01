@@ -72,7 +72,6 @@ export interface CanvasRuntimeHost {
   onWakeReady?: ((wake: () => void) => void) | undefined;
   onLiveFrameStatuses?: ((statuses: ReadonlyMap<string, LiveAppFrameStatus>) => void) | undefined;
   onLiveFramesReady?: ((coord: LiveFrameCoordinator | null) => void) | undefined;
-  onWidgetMessage?: ((nodeId: string, raw: unknown) => boolean) | undefined;
   paletteBinding?:
     | {
         getActions: (query: string) => ActionDescriptor[];
@@ -169,7 +168,6 @@ function createRuntimeSession(
       },
       onResourcesChanged: (res) => {
         res.bridge?.canvas.setHtmlInCanvasEnabled(Boolean(res.renderer?.supportsHtmlInCanvas));
-        res.bridge?.canvas.setLiveWidgetsInCanvas?.(getCanvasHostConfig().liveFrames !== null);
         syncMedia(res.renderer, markDirty);
         host.onResourcesChanged(res);
       },
@@ -193,7 +191,6 @@ function mountLiveFrames(host: CanvasRuntimeHost): () => void {
   const coord = createLiveFrameCoordinator({
     getRenderer: host.getRenderer,
     updateWidgetRuntime: (commit) => host.getBridge()?.updateWidgetRuntime(commit) ?? false,
-    onWidgetMessage: host.onWidgetMessage,
     onStatusChange: (next) => host.onLiveFrameStatuses?.(next),
     onCommitUi: host.onCommitUi,
   });

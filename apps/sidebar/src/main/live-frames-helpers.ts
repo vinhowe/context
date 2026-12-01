@@ -1,54 +1,5 @@
-import type { NativeImage, Session, WebContents } from "electron";
-import type { CanvasLiveFrameInput, CanvasLiveFrameSpec } from "$shared/ipc";
-
-export const WIDGET_SANDBOX_URL = "widget://sandbox";
-export const WIDGET_SANDBOX_PARTITION = "canvas-widgets";
-const WIDGET_MSG_PREFIX = "__CANVAS_WIDGET_MSG__";
-let widgetSessionLocked = false;
-
-/** Check whether a live-frame spec targets an isolated HTML widget rather than a localhost/https URL. */
-export function isWidgetHtmlSpec(spec: CanvasLiveFrameSpec): boolean {
-  return spec.url === WIDGET_SANDBOX_URL && typeof spec.html === "string" && spec.html.trim().length > 0;
-}
-
-/** Encode a self-contained widget HTML document as an offline `data:text/html` URL. */
-export function toWidgetDataUrl(html: string): string {
-  return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
-}
-
-/** Lock down the ephemeral `canvas-widgets` session to cancel every network request outside `data:text/html`. */
-export function ensureLockedWidgetSession(ses: Session): void {
-  if (widgetSessionLocked) return;
-  widgetSessionLocked = true;
-  ses.webRequest.onBeforeRequest((details, callback) => {
-    const allowed = details.url.startsWith("data:text/html") || details.url === "about:blank";
-    callback({ cancel: !allowed });
-  });
-}
-
-/** Parse a `__CANVAS_WIDGET_MSG__` console message emitted by `widget-srcdoc.ts` in offscreen `WebContents`. */
-export function parseWidgetConsoleMessage(message: string): unknown | null {
-  if (!message.startsWith(WIDGET_MSG_PREFIX)) return null;
-  try {
-    return JSON.parse(message.slice(WIDGET_MSG_PREFIX.length)) as unknown;
-  } catch {
-    return null;
-  }
-}
-
-/** Push external CRDT `state_json` into a running offscreen HTML widget without reloading it. */
-export function pushWidgetStateToWebContents(wc: WebContents, stateJson: string): void {
-  try {
-    const parsed: unknown = JSON.parse(stateJson);
-    const serialized = JSON.stringify(parsed);
-    if (typeof serialized !== "string") return;
-    void wc
-      .executeJavaScript(`window.__applyWidgetState && window.__applyWidgetState(${serialized});`, true)
-      .catch(() => {});
-  } catch {
-    // Ignore malformed JSON state updates.
-  }
-}
+import type { NativeImage, WebContents } from "electron";
+import type { CanvasLiveFrameInput } from "$shared/ipc";
 
 /** Forward a validated mouse, wheel, or keyboard event to an offscreen Electron `WebContents`. */
 export function dispatchLiveFrameInput(wc: WebContents, event: CanvasLiveFrameInput): void {

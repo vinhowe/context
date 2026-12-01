@@ -75,23 +75,23 @@
   const togglePalette = (open?: boolean): void => {
     if (!openHostPalette(open)) paletteOpen = open ?? !paletteOpen;
   };
-  const selectBoard = (boardId: string): void => {
-    meta = { ...meta, deletedNotice: null };
-    void sessionManager?.switchBoard(boardId);
-  };
-  const searchPaletteActions = (q: string) => filterPaletteActions(bridge, q, isApple, bootSession.readOnly);
+  const selectBoard = (boardId: string): void => (
+    (meta = { ...meta, deletedNotice: null }),
+    void sessionManager?.switchBoard(boardId)
+  );
 
-  const { widgetCtrl, widgetActions, widgetTap, updateWidgetState } = createCanvasWidgetBindings({
-    getBridge: () => bridge,
-    getCanvasEl: () => canvasEl,
-    getRenderer: () => renderer,
-    getLiveFrames: () => liveFrameCoord,
-    isActive: () => active,
-    isSelectReady: () => !bootSession.readOnly && toolMode === "select",
-    getSelectedIds: () => view.selectionOverlay.selected_ids,
-    setWidgetView: (next) => (widgetView = next),
-    onCommitUi: commitAndDirty,
-  });
+  const { widgetCtrl, widgetActions, widgetTap, setOverlayCanvas, syncOverlayCanvas, updateWidgetState } =
+    createCanvasWidgetBindings({
+      getBridge: () => bridge,
+      getCanvasEl: () => canvasEl,
+      getRenderer: () => renderer,
+      getLiveFrames: () => liveFrameCoord,
+      isActive: () => active,
+      isSelectReady: () => !bootSession.readOnly && toolMode === "select",
+      getSelectedIds: () => view.selectionOverlay.selected_ids,
+      setWidgetView: (next) => (widgetView = next),
+      onCommitUi: commitAndDirty,
+    });
 
   const setInlineEdit = (kind: "section" | "connector", id: string | null, dirty = true): void => {
     const next = syncInlineEdit(bridge, kind, id, dirty ? markDirty : undefined);
@@ -207,7 +207,7 @@
       getToolPrefs: () => toolPrefs,
       isActive: () => active,
       onSessionResolved: (boot) => (bootSession = boot),
-      onResourcesChanged: (res) => ({ bridge, renderer, sync: syncTransport } = res),
+      onResourcesChanged: (res) => (({ bridge, renderer, sync: syncTransport } = res), syncOverlayCanvas(renderer)),
       onBoardReady: commitAndDirty,
       onMetadataChanged: (m) => (meta = { ...meta, boards: m.boards, folders: m.folders, title: m.currentTitle }),
       onStatusChange: (syncStatus, syncPending) => (hud = { ...hud, syncStatus, syncPending }),
@@ -234,9 +234,8 @@
       onWakeReady: (wake) => (wakeLoop = wake),
       onLiveFrameStatuses: (next) => (liveFrameStatuses = next),
       onLiveFramesReady: (coord) => (liveFrameCoord = coord),
-      onWidgetMessage: widgetActions.onMessage,
       paletteBinding: {
-        getActions: searchPaletteActions,
+        getActions: (q) => filterPaletteActions(bridge, q, isApple, bootSession.readOnly),
         runAction: (id) => uiHandlers.runAction(id, "palette"),
         getBoards: () => meta.boards,
         selectBoard,
@@ -276,6 +275,7 @@
     onCancelConnectorEdit={() => setInlineEdit("connector", null)}
     onSplice={(s: TextSpliceInput) => applyCardTextSplice(bridge, bootSession.readOnly, s, commitAndDirty)}
     onCloseEditor={uiHandlers.closeEditor}
+    onOverlayCanvas={setOverlayCanvas}
   />
   <CanvasChrome
     {bootSession}
@@ -298,7 +298,7 @@
     folders={meta.folders}
     boardDeletedNotice={meta.deletedNotice}
     semanticNodes={view.semanticNodes}
-    {searchPaletteActions}
+    searchPaletteActions={(q: string) => filterPaletteActions(bridge, q, isApple, bootSession.readOnly)}
     onTogglePalette={togglePalette}
     onToggleSwitcher={(open: boolean) => (switcherOpen = open)}
     onSelectBoard={selectBoard}

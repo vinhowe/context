@@ -1,11 +1,17 @@
 /**
  * Electron main-process manager for Live App Frames (`bundle_id === "app.frame"`).
  * Runs bounded offscreen `BrowserWindow`s pointed at `http://localhost:*` or `https://*` URLs,
- * streams throttled BGRA frames to the renderer's WebGPU `DRAW_OP_IMAGE` pass (under ink!),
+ * streams zero-copy GPU `sharedTexture` frames (with BGRA fallback) into WebGPU `DRAW_OP_IMAGE`,
  * forwards interactive mouse/wheel/keyboard input, captures bounded Retina snapshots for
  * iPad/Safari/offline durability, and runs live DOM design linting.
  */
-import { BrowserWindow, session, type NativeImage, type WebContents } from "electron";
+import {
+  BrowserWindow,
+  sharedTexture,
+  type NativeImage,
+  type OffscreenSharedTexture,
+  type WebContents,
+} from "electron";
 import type {
   CanvasLiveFrameBitmap,
   CanvasLiveFrameInput,
@@ -17,13 +23,7 @@ import {
   DESIGN_LINT_SCRIPT,
   dispatchLiveFrameInput,
   encodeBoundedNativeSnapshot,
-  ensureLockedWidgetSession,
   isAllowedElectronLiveFrameUrl,
-  isWidgetHtmlSpec,
-  parseWidgetConsoleMessage,
-  pushWidgetStateToWebContents,
-  toWidgetDataUrl,
-  WIDGET_SANDBOX_PARTITION,
 } from "./live-frames-helpers.js";
 
 export { encodeBoundedNativeSnapshot, isAllowedElectronLiveFrameUrl };
@@ -37,9 +37,6 @@ const RESTING_PAINT_INTERVAL_MS = 80;
 interface ManagedFrame {
   frameId: string;
   url: string;
-  isWidget: boolean;
-  htmlHash: string;
-  stateJson: string;
   active: boolean;
   width: number;
   height: number;
@@ -57,18 +54,15 @@ export class LiveFrameManager {
   syncFrames(owner: WebContents, specs: readonly CanvasLiveFrameSpec[]): void {
     const wanted = new Set<string>();
     for (const raw of specs) {
-      const isWidget = isWidgetHtmlSpec(raw);
-      if (!isWidget && !isAllowedElectronLiveFrameUrl(raw.url)) continue;
+      if (!isAllowedElectronLiveFrameUrl(raw.url)) continue;
       wanted.add(raw.frameId);
-      const width = Math.max(120, Math.min(1920, Math.round(raw.width)));
-      const height = Math.max(80, Math.min(1440, Math.round(raw.height)));
-      const spec: CanvasLiveFrameSpec = { ...raw, width, height };
+      const width = Math.max(160, Math.min(1920, Math.round(raw.width)));
+      const height = Math.max(160, Math.min(1440, Math.round(raw.height)));
       const existing = this.frames.get(raw.frameId);
-      if (existing && !existing.win.isDestroyed() && existing.isWidget === isWidget) {
-        this.updateExistingFrame(existing, owner, spec);
+      if (existing && !existing.win.isDestroyed()) {
+        this.updateExistingFrame(existing, owner, { url: raw.url, width, height, active: raw.active });
       } else {
-        if (existing) this.destroyFrame(raw.frameId, existing);
-        this.spawnFrame(owner, spec, isWidget);
+        this.spawnFrame(owner, { frameId: raw.frameId, url: raw.url, width, height, active: raw.active });
       }
     }
     for (const [id, entry] of this.frames) {
@@ -137,8 +131,8 @@ export class LiveFrameManager {
     this.frames.clear();
   }
 
-  private spawnFrame(owner: WebContents, spec: CanvasLiveFrameSpec, isWidget: boolean): void {
-    if (isWidget) ensureLockedWidgetSession(session.fromPartition(WIDGET_SANDBOX_PARTITION));
+  private spawnFrame(owner: WebContents, spec: CanvasLiveFrameSpec): void {
+    const useShared = typeof sharedTexture?.importSharedTexture === "function";
     const win = new BrowserWindow({
       width: spec.width,
       height: spec.height,
@@ -146,19 +140,16 @@ export class LiveFrameManager {
       frame: false,
       transparent: false,
       webPreferences: {
-        offscreen: true,
+        offscreen: useShared ? { useSharedTexture: true } : true,
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
-        partition: isWidget ? WIDGET_SANDBOX_PARTITION : "persist:canvas-live-frames",
+        partition: "persist:canvas-live-frames",
       },
     });
     const entry: ManagedFrame = {
       frameId: spec.frameId,
       url: spec.url,
-      isWidget,
-      htmlHash: spec.htmlHash ?? "",
-      stateJson: spec.stateJson ?? "{}",
       active: spec.active,
       width: spec.width,
       height: spec.height,
@@ -170,11 +161,9 @@ export class LiveFrameManager {
       consoleErrors: [],
     };
     this.frames.set(spec.frameId, entry);
-    const wc = win.webContents;
-    this.attachFrameListeners(entry, wc);
+    this.attachFrameListeners(entry, win.webContents);
     this.pushStatus(entry, "loading");
-    const targetUrl = isWidget && spec.html ? toWidgetDataUrl(spec.html) : spec.url;
-    void wc.loadURL(targetUrl).catch((err: unknown) => {
+    void win.webContents.loadURL(spec.url).catch((err: unknown) => {
       entry.failed = true;
       this.pushStatus(entry, "offline", undefined, err instanceof Error ? err.message : String(err));
     });
@@ -182,11 +171,11 @@ export class LiveFrameManager {
 
   private attachFrameListeners(entry: ManagedFrame, wc: WebContents): void {
     wc.setFrameRate(entry.active ? ACTIVE_FRAME_FPS : RESTING_FRAME_FPS);
-    if (entry.isWidget) {
-      wc.setWindowOpenHandler(() => ({ action: "deny" }));
-      wc.on("will-navigate", (ev) => ev.preventDefault());
-    }
-    wc.on("paint", (_ev, _dirty, image) => this.handlePaint(entry, image));
+    wc.on("paint", (ev, _dirty, image) => {
+      const tex = (ev as { texture?: OffscreenSharedTexture }).texture;
+      if (tex) this.handleSharedPaint(entry, tex);
+      else this.handleBitmapPaint(entry, image);
+    });
     wc.on("did-start-loading", () => {
       entry.failed = false;
     });
@@ -201,33 +190,15 @@ export class LiveFrameManager {
       this.pushStatus(entry, "offline", undefined, desc);
     });
     wc.on("console-message", (_ev, level, message) => {
-      if (entry.isWidget) {
-        const payload = parseWidgetConsoleMessage(message);
-        if (payload !== null) {
-          if (!entry.owner.isDestroyed()) {
-            entry.owner.send("canvas-frame:widget-msg", { frameId: entry.frameId, payload });
-          }
-          return;
-        }
-      }
       if (level >= 3 && entry.consoleErrors.length < 20) entry.consoleErrors.push(message);
     });
   }
 
-  private updateWidgetFrame(entry: ManagedFrame, next: CanvasLiveFrameSpec): void {
-    const nextHash = next.htmlHash ?? "";
-    if (next.html && nextHash !== entry.htmlHash) {
-      entry.htmlHash = nextHash;
-      entry.stateJson = next.stateJson ?? entry.stateJson;
-      entry.failed = false;
-      void entry.win.webContents.loadURL(toWidgetDataUrl(next.html)).catch(() => {});
-    } else if (next.stateJson && next.stateJson !== entry.stateJson) {
-      entry.stateJson = next.stateJson;
-      pushWidgetStateToWebContents(entry.win.webContents, next.stateJson);
-    }
-  }
-
-  private updateExistingFrame(entry: ManagedFrame, owner: WebContents, next: CanvasLiveFrameSpec): void {
+  private updateExistingFrame(
+    entry: ManagedFrame,
+    owner: WebContents,
+    next: { url: string; width: number; height: number; active: boolean },
+  ): void {
     entry.owner = owner;
     entry.active = next.active;
     this.frames.delete(entry.frameId);
@@ -237,10 +208,6 @@ export class LiveFrameManager {
       entry.width = next.width;
       entry.height = next.height;
       entry.win.setContentSize(next.width, next.height);
-    }
-    if (entry.isWidget) {
-      this.updateWidgetFrame(entry, next);
-      return;
     }
     if (entry.url !== next.url) {
       entry.url = next.url;
@@ -254,7 +221,39 @@ export class LiveFrameManager {
     }
   }
 
-  private handlePaint(entry: ManagedFrame, image: NativeImage): void {
+  private handleSharedPaint(entry: ManagedFrame, shared: OffscreenSharedTexture): void {
+    const now = Date.now();
+    const minInterval = entry.active ? ACTIVE_PAINT_INTERVAL_MS : RESTING_PAINT_INTERVAL_MS;
+    if (entry.failed || entry.owner.isDestroyed() || now - entry.lastPaintMs < minInterval) {
+      shared.release();
+      return;
+    }
+    entry.lastPaintMs = now;
+    entry.seq += 1;
+    let released = false;
+    const releaseSource = (): void => {
+      if (released) return;
+      released = true;
+      shared.release();
+    };
+    try {
+      const imported = sharedTexture.importSharedTexture({
+        textureInfo: shared.textureInfo,
+        allReferencesReleased: releaseSource,
+      });
+      void sharedTexture
+        .sendSharedTexture(
+          { frame: entry.owner.mainFrame, importedSharedTexture: imported },
+          { frameId: entry.frameId, seq: entry.seq },
+        )
+        .catch(() => {})
+        .finally(() => imported.release());
+    } catch {
+      releaseSource();
+    }
+  }
+
+  private handleBitmapPaint(entry: ManagedFrame, image: NativeImage): void {
     if (entry.failed || entry.owner.isDestroyed() || image.isEmpty()) return;
     const now = Date.now();
     const minInterval = entry.active ? ACTIVE_PAINT_INTERVAL_MS : RESTING_PAINT_INTERVAL_MS;

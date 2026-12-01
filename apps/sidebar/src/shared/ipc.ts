@@ -163,9 +163,6 @@ export interface CanvasLiveFrameSpec {
   readonly width: number;
   readonly height: number;
   readonly active: boolean;
-  readonly html?: string;
-  readonly htmlHash?: string;
-  readonly stateJson?: string;
 }
 
 export interface CanvasLiveFrameBitmap {
@@ -348,6 +345,4 @@ export interface Pushes {
   "canvas-frame:paint": CanvasLiveFrameBitmap;
   /** Lifecycle status change for an Electron offscreen Canvas app frame. */
   "canvas-frame:status": CanvasLiveFrameStatus;
-  /** Sandboxed HTML widget bridge message emitted from offscreen WebContents. */
-  "canvas-frame:widget-msg": { readonly frameId: string; readonly payload: unknown };
 }

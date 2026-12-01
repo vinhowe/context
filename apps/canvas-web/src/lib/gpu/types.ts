@@ -33,6 +33,7 @@ export interface FrameView {
   rects: Float32Array;
   inkSegments: Float32Array;
   drawOps: Float32Array;
+  overlayDrawOpStart?: number | undefined;
   glyphs: Float32Array;
   slugCurves: Float32Array;
   slugBands: Uint32Array;
@@ -49,9 +50,11 @@ export interface SurfaceRenderer {
   readonly isLinearSurface?: boolean | undefined;
   readonly isHdrSurface?: boolean | undefined;
   render(frame: FrameView): void;
+  setOverlayCanvas?(canvas: HTMLCanvasElement | null): void;
   setMediaContext?(ctx: MediaRenderContext): void;
   setWidgetSources?(sources: ReadonlyMap<string, WidgetHtmlSource>): void;
   uploadLiveFrame?(frame: LiveAppFrameBitmap): void;
+  uploadLiveVideoFrame?(frameId: string, videoFrame: VideoFrame, seq: number): void;
   evictLiveFrame?(frameId: string): void;
   retainLiveFrames?(activeIds: ReadonlySet<string>): void;
   dispose(): void;

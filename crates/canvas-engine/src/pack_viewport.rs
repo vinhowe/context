@@ -419,6 +419,7 @@ pub(crate) struct FrameBuffers {
     pub rect_floats: Vec<f32>,
     pub ink_floats: Vec<f32>,
     pub draw_ops: Vec<f32>,
+    pub overlay_draw_op_start: Option<usize>,
     pub glyph_floats: Vec<f32>,
     pub image_quad_floats: Vec<f32>,
     pub image_assets: Vec<ImageAssetDescriptor>,
@@ -452,7 +453,6 @@ pub(crate) struct PackEnv<'a, T: TextCrdt> {
     pub editing_section: Option<&'a NodeId>,
     pub editing_connector: Option<&'a NodeId>,
     pub html_in_canvas_enabled: bool,
-    pub live_widgets_in_canvas: bool,
 }
 
 pub(crate) struct InlineLabelSpec<'a> {
@@ -1001,13 +1001,20 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             1.0,
             self.env.camera,
         );
-        let keep_in_canvas = w.bundle_id == "app.frame" || self.env.live_widgets_in_canvas;
-        if !keep_in_canvas
+        if w.bundle_id != "app.frame"
             && matches!(
                 self.env.tool,
                 ToolState::InteractingWidget { node_id } if node_id == &node.id
             )
         {
+            // Keep resting quad beneath the live iframe for zero-flash fade-in, then emit a
+            // non-coalescing split boundary so all higher-z ops (ink, critiques, peers) render
+            // on the transparent foreground WebGPU canvas above the live iframe.
+            let _ = self.pack_widget_resting_quad(node, pose, w);
+            self.bufs
+                .draw_ops
+                .extend_from_slice(&[-1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+            self.bufs.overlay_draw_op_start = Some(self.bufs.draw_ops.len());
             return;
         }
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
@@ -1060,7 +1067,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         } else {
             1.0_f32
         };
-        if (self.env.html_in_canvas_enabled || self.env.live_widgets_in_canvas)
+        if self.env.html_in_canvas_enabled
             && (w.html.map(str::trim).is_some_and(|h| !h.is_empty()) || w.bundle_id == "app.frame")
         {
             let fallback = w
