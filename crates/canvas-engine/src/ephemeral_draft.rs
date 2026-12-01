@@ -49,7 +49,7 @@ impl SmoothedDraft {
         }
     }
 
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(clippy::cast_precision_loss, reason = "stroke point count to f64")]
     pub fn update(slot: &mut Option<Self>, incoming: Option<EphemeralDraft>) {
         let Some(draft) = incoming else {
             *slot = None;
@@ -95,7 +95,7 @@ impl SmoothedDraft {
         }
     }
 
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(clippy::cast_precision_loss, reason = "stroke point count to f64")]
     pub fn step(&mut self, dt: f64, exp: f64, chase: f64) -> bool {
         match self {
             Self::WetInk { stroke, revealed } => {

@@ -111,7 +111,10 @@ pub unsafe extern "C" fn canvas_run_action_with_source_json(
 ///
 /// # Safety
 /// `key` and `code` must be null or valid NUL-terminated UTF-8 C strings.
-#[allow(clippy::too_many_arguments, clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "finite ms timestamp fits i64"
+)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn canvas_handle_key_down_json(
     handle: *mut CanvasHandle,
@@ -154,7 +157,10 @@ pub unsafe extern "C" fn canvas_handle_key_down_json(
 ///
 /// # Safety
 /// `key` and `code` must be null or valid NUL-terminated UTF-8 C strings.
-#[allow(clippy::too_many_arguments, clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "finite ms timestamp fits i64"
+)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn canvas_handle_key_down(
     handle: *mut CanvasHandle,
@@ -203,7 +209,10 @@ pub unsafe extern "C" fn canvas_handle_key_down(
 ///
 /// # Safety
 /// `code` must be null or a valid NUL-terminated UTF-8 C string.
-#[allow(clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "finite ms timestamp fits i64"
+)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn canvas_handle_key_up(
     handle: *mut CanvasHandle,

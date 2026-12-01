@@ -39,7 +39,6 @@ pub extern "C" fn canvas_active_edit_session_json(handle: *mut CanvasHandle) -> 
 ///
 /// # Safety
 /// `node_id` and `insert_text` must be null or valid NUL-terminated UTF-8 C strings.
-#[allow(clippy::too_many_arguments)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn canvas_apply_text_splice(
     handle: *mut CanvasHandle,
@@ -447,7 +446,6 @@ pub extern "C" fn canvas_prepare_context_menu_at_json(
     CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
 }
 
-#[allow(clippy::too_many_arguments)]
 #[unsafe(no_mangle)]
 pub extern "C" fn canvas_pointer_down_unified(
     handle: *mut CanvasHandle,
@@ -482,7 +480,7 @@ pub unsafe extern "C" fn canvas_pointer_move_unified_batch(
         let mut samples = Vec::with_capacity(len / 4);
         for chunk in slice.chunks_exact(4) {
             if let [x, y, ts_ms, pressure] = *chunk {
-                #[allow(clippy::cast_possible_truncation)]
+                #[expect(clippy::cast_possible_truncation, reason = "stylus pressure is f32")]
                 samples.push(make_sample(x, y, ts_ms, pressure as f32));
             }
         }

@@ -123,10 +123,9 @@ impl OutlinePen for OutlineRecorder {
         self.cur = p;
     }
 
-    #[allow(clippy::similar_names)]
-    fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
-        let p1 = [cx0 * self.inv_upem, cy0 * self.inv_upem];
-        let p2 = [cx1 * self.inv_upem, cy1 * self.inv_upem];
+    fn curve_to(&mut self, a_x: f32, a_y: f32, b_x: f32, b_y: f32, x: f32, y: f32) {
+        let p1 = [a_x * self.inv_upem, a_y * self.inv_upem];
+        let p2 = [b_x * self.inv_upem, b_y * self.inv_upem];
         let p3 = [x * self.inv_upem, y * self.inv_upem];
         self.cubics.push([self.cur, p1, p2, p3]);
         self.cur = p3;

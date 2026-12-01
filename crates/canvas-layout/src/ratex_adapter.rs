@@ -26,7 +26,7 @@ const DISPLAY_BASE_PX: f64 = 18.0;
 const DASH_LEN_EM: f64 = 0.24;
 const DASH_GAP_EM: f64 = 0.16;
 const OPEN_PATH_STROKE_EM: f64 = 0.045;
-const CURVE_FLATTEN_STEPS: usize = 16;
+const CURVE_FLATTEN_STEPS: u32 = 16;
 
 /// Pure-Rust `RaTeX` math layouter implementing [`MathLayouter`].
 #[derive(Debug, Default, Clone, Copy)]
@@ -242,7 +242,7 @@ struct GlyphItemInput {
     em_px: f64,
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "layout f64 to glyph f32")]
 fn push_glyph_item(
     input: GlyphItemInput,
     runs: &mut Vec<MathRun>,
@@ -465,7 +465,7 @@ fn push_line_item(input: &LineItemInput, rules: &mut Vec<MathRule>, rects: &mut 
     }
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "layout f64 to path f32")]
 fn push_filled_path(
     pos_scale: (f64, f64, f64),
     commands: Vec<PathCommand>,
@@ -487,7 +487,7 @@ fn push_filled_path(
     });
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "layout f64 to stroke f32")]
 fn push_stroked_path(
     pos_scale: (f64, f64, f64),
     commands: &[PathCommand],
@@ -580,7 +580,6 @@ fn push_stroke_seg(
 
 type Pt2 = (f64, f64);
 
-#[allow(clippy::cast_precision_loss)]
 fn flatten_quad_stroke(
     pts: (Pt2, Pt2, Pt2),
     pos_scale: (f64, f64, f64),
@@ -592,7 +591,7 @@ fn flatten_quad_stroke(
     let (origin_x, origin_y, em_px) = pos_scale;
     let mut prev = ((origin_x + p0.0) * em_px, (origin_y + p0.1) * em_px);
     for step in 1..=CURVE_FLATTEN_STEPS {
-        let t = step as f64 / CURVE_FLATTEN_STEPS as f64;
+        let t = f64::from(step) / f64::from(CURVE_FLATTEN_STEPS);
         let mt = 1.0 - t;
         let qx = mt * mt * p0.0 + 2.0 * mt * t * p1.0 + t * t * p2.0;
         let qy = mt * mt * p0.1 + 2.0 * mt * t * p1.1 + t * t * p2.1;
@@ -602,7 +601,6 @@ fn flatten_quad_stroke(
     }
 }
 
-#[allow(clippy::cast_precision_loss)]
 fn flatten_cubic_stroke(
     pts: [Pt2; 4],
     pos_scale: (f64, f64, f64),
@@ -614,7 +612,7 @@ fn flatten_cubic_stroke(
     let (origin_x, origin_y, em_px) = pos_scale;
     let mut prev = ((origin_x + p0.0) * em_px, (origin_y + p0.1) * em_px);
     for step in 1..=CURVE_FLATTEN_STEPS {
-        let t = step as f64 / CURVE_FLATTEN_STEPS as f64;
+        let t = f64::from(step) / f64::from(CURVE_FLATTEN_STEPS);
         let mt = 1.0 - t;
         let cx = mt * mt * mt * p0.0
             + 3.0 * mt * mt * t * p1.0

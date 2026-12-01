@@ -174,7 +174,7 @@ pub fn distribute_selection(engine: &mut CanvasEngine, axis: DistributeAxis) {
     };
     let total_span = (start_pos(last) + span(last)) - start_pos(first);
     let occupied: f64 = roots.iter().map(&span).sum();
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(clippy::cast_precision_loss, reason = "selection count to f64 divisor")]
     let gap = (total_span - occupied) / ((roots.len() - 1) as f64);
 
     let mut cursor = start_pos(first) + span(first) + gap;

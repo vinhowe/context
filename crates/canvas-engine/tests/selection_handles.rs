@@ -1,15 +1,9 @@
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::float_cmp
-)]
-
 use canvas_engine::{CanvasEngine, InputModality, ResizeHandle, ToolMode, ToolState};
 use canvas_math::{Rect, Vec2};
 use canvas_schema::{BoardId, Command, NodeKind, TextSizing};
 use core::f64::consts::{FRAC_PI_2, FRAC_PI_4, PI, TAU};
 
+#[expect(clippy::unwrap_used, reason = "integration test fixture helper")]
 fn create_fixed_card(
     engine: &mut CanvasEngine,
     bounds: Rect,

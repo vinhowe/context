@@ -2650,13 +2650,12 @@ const fn rotate_corner_base_rad(corner: RotateCorner) -> f64 {
 }
 
 fn rotate_cursor_for_angle(angle_rad: f64) -> &'static str {
-    let rad = if angle_rad.is_finite() {
-        angle_rad
-    } else {
-        0.0
-    };
-    let deg = rad.to_degrees().rem_euclid(360.0);
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    if !angle_rad.is_finite() {
+        return "rotate-0";
+    }
+    let deg = angle_rad.to_degrees().rem_euclid(360.0);
+    #[expect(clippy::cast_possible_truncation, reason = "deg in 0..360")]
+    #[expect(clippy::cast_sign_loss, reason = "rem_euclid >= 0")]
     let idx = ((deg / 15.0).round() as usize) % ROTATE_CURSORS.len();
     ROTATE_CURSORS.get(idx).copied().unwrap_or("rotate-0")
 }

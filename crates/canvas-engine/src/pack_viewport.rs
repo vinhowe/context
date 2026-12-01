@@ -305,7 +305,7 @@ impl InlineTextCache {
         }
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "parley uses f32")]
     fn shape_canonical(&mut self, text: &str, role: InlineRole) -> Option<CachedInlineLine> {
         let (voice, weight) = match role {
             InlineRole::SansMedium => (TextFont::Sans, FontWeight::MEDIUM),
@@ -353,7 +353,7 @@ fn inline_font_family<'a>(primary: &'a str, extra_fallbacks: &[String]) -> FontF
     FontFamily::List(Cow::Owned(list))
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "glyph metrics f32")]
 fn extract_canonical_glyphs(line: &parley::Line<'_, u32>) -> (Vec<CanonicalGlyph>, FontBlobMap) {
     let baseline = line.metrics().baseline;
     let inv_unit = 1.0 / UNIT_SHAPE_PX as f32;
@@ -593,7 +593,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         );
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "GPU pill f32")]
     fn pack_section_header_pill(&mut self, node: &Node) {
         if self.env.editing_section == Some(&node.id) {
             return;
@@ -753,7 +753,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         self.pack_card_glyphs(eff, rot, style, layout);
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "GPU deco f32")]
     fn pack_card_decorations(&mut self, eff: Rect, rot: f64, layout: &CardLayout) {
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
         let fg = foreground_oklch(self.env.is_dark);
@@ -787,7 +787,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         self.pack_math_strokes(eff, rot, layout, fg_lin);
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "GPU stroke f32")]
     fn pack_math_strokes(&mut self, eff: Rect, rot: f64, layout: &CardLayout, fg_lin: LinearRgb) {
         if layout.math_strokes.is_empty() {
             return;
@@ -818,7 +818,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         );
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "GPU glyph f32")]
     fn pack_card_glyphs(&mut self, eff: Rect, rot: f64, style: CardStyle, layout: &CardLayout) {
         let fg_lin = safe_linear_srgb(foreground_oklch(self.env.is_dark));
         let text_lin = style.text_color.map_or(fg_lin, safe_linear_srgb);
@@ -944,7 +944,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         }
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "GPU pill f32")]
     fn pack_connector_label_pill(&mut self, node: &Node, mid_world: Vec2, label: &str) {
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
         let (pill_w_px, pill_height_px) = connector_label_pill_screen_size(label, false);
@@ -987,7 +987,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         });
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "GPU chrome f32")]
     fn pack_widget_node(&mut self, node: &Node, pose: (Rect, f64), w: &WidgetPayload<'_>) {
         let (bounds, rot) = pose;
         push_rect_op(
@@ -1083,7 +1083,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         false
     }
 
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(clippy::cast_precision_loss, reason = "line index to f64 y-offset")]
     fn pack_widget_error_chrome(&mut self, geom: (Rect, f64, f64, f64), title: &str, err: &str) {
         let (bounds, rot, pad, inner_w) = geom;
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
@@ -1151,7 +1151,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         });
     }
 
-    #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+    #[expect(clippy::cast_possible_truncation, reason = "GPU chrome f32")]
     fn pack_widget_preview_chrome(
         &mut self,
         geom: (Rect, f64, f64, f64),
@@ -1224,7 +1224,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         self.emit_widget_preview_body((bounds, rot, pad, inner_w), badge_h, summary, state_json);
     }
 
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(clippy::cast_precision_loss, reason = "line index to f64 y-offset")]
     fn emit_widget_preview_body(
         &mut self,
         geom: (Rect, f64, f64, f64),
@@ -1309,7 +1309,6 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         }
     }
 
-    #[allow(clippy::cast_possible_truncation)]
     fn pack_selection_chrome(&mut self, chrome: &FrameSelectionChrome) {
         let is_editing = matches!(
             self.env.tool,
@@ -1321,7 +1320,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         self.pack_active_tool_previews(chrome);
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "GPU chrome f32")]
     fn pack_resting_selection_chrome(&mut self, chrome: &FrameSelectionChrome) {
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
         let fg = foreground_oklch(self.env.is_dark);
@@ -1362,7 +1361,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         self.pack_connector_selection_chrome(chrome);
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "GPU handles f32")]
     fn pack_selection_box_and_handles(
         &mut self,
         sb: &ScreenBox,
@@ -1402,7 +1401,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         }
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "GPU handles f32")]
     fn pack_connector_selection_chrome(&mut self, chrome: &FrameSelectionChrome) {
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
         let fg = foreground_oklch(self.env.is_dark);
@@ -1438,7 +1437,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         }
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "GPU preview f32")]
     fn pack_active_tool_previews(&mut self, chrome: &FrameSelectionChrome) {
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
         let fg = foreground_oklch(self.env.is_dark);
@@ -1527,7 +1526,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         );
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "GPU guide f32")]
     fn pack_snap_guides(&mut self, guides: &[crate::select::ScreenSnapGuide]) {
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
         let r = (0.5 / zoom) as f32;
@@ -1544,7 +1543,8 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         }
     }
 
-    #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+    #[expect(clippy::cast_possible_truncation, reason = "GPU cursor f32")]
+    #[expect(clippy::cast_precision_loss, reason = "label char count to f64")]
     fn pack_peer_cursors(&mut self) {
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
         let peers = self.env.peers.project_screen(self.env.camera);
@@ -1619,7 +1619,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         }
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "GPU glyph f32")]
     fn emit_inline_text(&mut self, draw: &InlineDraw<'_>) {
         let Some(line) = self
             .bufs
@@ -1716,7 +1716,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         Some(inserted)
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "GPU glyph f32")]
     fn emit_canonical_slice(
         &mut self,
         glyphs: &[CanonicalGlyph],
@@ -1749,7 +1749,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         }
     }
 
-    #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+    #[expect(clippy::cast_precision_loss, reason = "slug offsets in f32")]
     fn emit_slug_glyph(
         &mut self,
         pose: (Vec2, f32, (f32, f32)),
@@ -1880,7 +1880,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         );
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "GPU icon f32")]
     fn emit_warning_icon(&mut self, pose: (Rect, f64), icon: (Vec2, f64, LinearRgb)) {
         let (bounds, rot) = pose;
         let (pos, size, color) = icon;
@@ -1901,7 +1901,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         self.emit_solid_ink_segments(&segs, r, color);
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "GPU icon f32")]
     fn emit_blocks_icon(&mut self, bounds: Rect, rot: f64, pos: Vec2, style: (f64, LinearRgb)) {
         let (size, color) = style;
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
@@ -1918,14 +1918,14 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         }
     }
 
-    #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+    #[expect(clippy::cast_possible_truncation, reason = "GPU icon f32")]
     fn emit_rotate_cw_icon(&mut self, center: Vec2, zoom: f64, color: LinearRgb) {
         let scale = 14.0 / (24.0 * zoom);
         let mut segs = Vec::with_capacity(15);
-        let steps = 12_usize;
+        let steps = 12_u16;
         let mut prev = Vec2::new(center.x + 9.0 * scale, center.y);
         for i in 1..=steps {
-            let rad = (325.0 * (i as f64 / steps as f64)).to_radians();
+            let rad = (325.0 * (f64::from(i) / f64::from(steps))).to_radians();
             let next = Vec2::new(
                 center.x + rad.cos() * 9.0 * scale,
                 center.y + rad.sin() * 9.0 * scale,
@@ -1988,7 +1988,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         );
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "GPU dash f32")]
     fn emit_dashed_rect(&mut self, r: Rect, dash_px: (f64, f64), stroke: (f64, Oklch)) {
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
         let corners = [
@@ -2102,7 +2102,7 @@ fn collect_dashed_segments(seg: (Vec2, Vec2), dash_world: (f64, f64), out: &mut 
     }
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss, reason = "glyph count to f64")]
 fn wrap_inline_lines(
     text: &str,
     limits: (f64, usize),
@@ -2190,7 +2190,7 @@ fn screen_rect_to_world(r: Rect, cam: Camera, zoom: f64) -> Rect {
     Rect::new(tl.x, tl.y, r.width / zoom, r.height / zoom)
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "clamped to f32::MAX")]
 fn full_viewport_bounds(viewport: Vec2) -> ScreenRect {
     let max_vp = f64::from(f32::MAX);
     ScreenRect {

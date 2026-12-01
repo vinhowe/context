@@ -302,7 +302,7 @@ impl CanvasEngine {
     /// Bumps `font_generation`, syncs voice fonts into `parley::FontContext`, clears `CardLayoutCache`,
     /// resets `SlugGlyphCache` + `FrameScratch` Slug buffers only when an existing key's bytes are
     /// replaced, and marks `needs_redraw = true`.
-    #[allow(clippy::needless_pass_by_value)]
+    #[expect(clippy::needless_pass_by_value, reason = "public API takes String")]
     pub fn register_font(&mut self, key: String, bytes: Vec<u8>) -> bool {
         let outcome = self.fonts.register_detailed(&key, bytes);
         if !outcome.changed {

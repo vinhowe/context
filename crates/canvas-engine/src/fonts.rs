@@ -42,7 +42,10 @@ impl FontRegistry {
 
     /// Register or replace raw TrueType/OpenType font bytes for `key`.
     /// Returns `true` if the bytes changed (bumping `generation`).
-    #[allow(clippy::needless_pass_by_value)]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "public API takes owned font key"
+    )]
     pub fn register(&mut self, key: String, bytes: Vec<u8>) -> bool {
         self.register_detailed(&key, bytes).changed
     }

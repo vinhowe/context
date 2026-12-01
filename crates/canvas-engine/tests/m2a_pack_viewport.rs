@@ -34,7 +34,7 @@ fn load_engine_with_all_fonts(board: &str) -> CanvasEngine {
 }
 
 #[derive(Debug, Clone, Copy)]
-#[allow(dead_code)]
+#[expect(dead_code, reason = "test decoder mirrors full GPU rect layout")]
 struct UnpackedRect {
     origin_rel_x: f32,
     origin_rel_y: f32,
@@ -73,7 +73,7 @@ fn unpack_rects(rect_floats: &[f32]) -> Vec<UnpackedRect> {
 }
 
 #[derive(Debug, Clone, Copy)]
-#[allow(dead_code)]
+#[expect(dead_code, reason = "test decoder mirrors full GPU glyph layout")]
 struct UnpackedGlyph {
     origin_rel_x: f32,
     origin_rel_y: f32,
@@ -107,17 +107,13 @@ fn unpack_glyphs(glyph_floats: &[f32]) -> Vec<UnpackedGlyph> {
         .collect()
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[expect(clippy::cast_possible_truncation, reason = "non-neg op span")]
+#[expect(clippy::cast_sign_loss, reason = "clamped >= 0")]
 fn unpack_draw_ops(draw_ops: &[f32]) -> Vec<(f32, usize, usize)> {
+    let idx = |v: f32| v.max(0.0) as usize;
     draw_ops
         .chunks_exact(DRAW_OP_FLOATS)
-        .filter_map(|op| {
-            Some((
-                *op.first()?,
-                (*op.get(1)?).max(0.0) as usize,
-                (*op.get(2)?).max(0.0) as usize,
-            ))
-        })
+        .filter_map(|op| Some((*op.first()?, idx(*op.get(1)?), idx(*op.get(2)?))))
         .collect()
 }
 
@@ -375,7 +371,7 @@ fn pack_viewport_covers_sections_cards_loose_math_connectors_widgets_media_and_z
 }
 
 #[test]
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "GPU mat2x2 uses f32")]
 fn pack_viewport_rotates_subrects_around_center_and_applies_glyph_mat2x2() -> Result<(), String> {
     let mut engine = load_engine_with_all_fonts("m2a-rotation");
     let angle = std::f64::consts::FRAC_PI_4;
@@ -607,7 +603,7 @@ fn pack_viewport_selection_chrome_modalities_gestures_and_peer_cursors() -> Resu
 }
 
 #[test]
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "GPU bounds use f32")]
 fn inspect_viewport_aligns_with_section_header_culling_and_connector_label_pills() {
     let mut engine = load_engine_with_all_fonts("m2a-inspect");
     let viewport = Vec2::new(1000.0, 800.0);

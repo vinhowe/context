@@ -189,7 +189,7 @@ impl WasmCanvas {
         let mut samples = Vec::with_capacity(packed.len() / 4);
         for chunk in packed.chunks_exact(4) {
             if let [x, y, ts_ms, pressure] = *chunk {
-                #[allow(clippy::cast_possible_truncation)]
+                #[expect(clippy::cast_possible_truncation, reason = "stylus pressure is f32")]
                 samples.push(make_sample(x, y, ts_ms, pressure as f32));
             }
         }
@@ -221,8 +221,7 @@ impl WasmCanvas {
         label: &str,
     ) -> Result<String, JsValue> {
         let count = self.engine.doc().nodes.len();
-        #[allow(clippy::cast_precision_loss)]
-        let stagger = ((count % 5) as f64) * 24.0;
+        let stagger = f64::from(u32::try_from(count % 5).unwrap_or(0)) * 24.0;
         let center = self
             .engine
             .camera
@@ -582,7 +581,7 @@ impl WasmCanvas {
     ///
     /// # Errors
     /// Returns a JS string error if serialization fails.
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "JS ms to i64")]
     #[wasm_bindgen(js_name = handleKeyDown)]
     pub fn handle_key_down(
         &mut self,
@@ -608,7 +607,7 @@ impl WasmCanvas {
     ///
     /// # Errors
     /// Returns a JS string error if serialization fails.
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "JS ms to i64")]
     #[wasm_bindgen(js_name = handleKeyUp)]
     pub fn handle_key_up(&mut self, code: &str, now_ms: f64) -> Result<String, JsValue> {
         let ts = if now_ms.is_finite() { now_ms as i64 } else { 0 };
@@ -792,7 +791,7 @@ impl WasmCanvas {
     }
 
     /// Apply a native UTF-16 splice from DOM `<textarea>` into `Loro` CRDT and queue sync delta.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments, reason = "flat wasm-bindgen JS API")]
     #[wasm_bindgen(js_name = applyTextSplice)]
     pub fn apply_text_splice(
         &mut self,
@@ -1052,7 +1051,7 @@ impl WasmCanvas {
             .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments, reason = "flat wasm-bindgen JS API")]
     #[wasm_bindgen(js_name = pointerDownUnified)]
     pub fn pointer_down_unified(
         &mut self,
@@ -1075,7 +1074,7 @@ impl WasmCanvas {
             let mut samples = Vec::with_capacity(packed.len() / 4);
             for chunk in packed.chunks_exact(4) {
                 if let [x, y, ts_ms, pressure] = *chunk {
-                    #[allow(clippy::cast_possible_truncation)]
+                    #[expect(clippy::cast_possible_truncation, reason = "stylus pressure is f32")]
                     samples.push(make_sample(x, y, ts_ms, pressure as f32));
                 }
             }
@@ -1234,7 +1233,7 @@ impl WasmCanvas {
     }
 
     /// Write background handwriting OCR text back onto an ink stroke without polluting undo.
-    #[allow(clippy::too_many_arguments, clippy::cast_possible_truncation)]
+    #[expect(clippy::too_many_arguments, reason = "flat wasm-bindgen JS API")]
     #[wasm_bindgen(js_name = applyInkOcr)]
     pub fn apply_ink_ocr(
         &mut self,
@@ -1245,6 +1244,7 @@ impl WasmCanvas {
         updated_at_ms: f64,
     ) -> bool {
         catch_unwind(AssertUnwindSafe(|| {
+            #[expect(clippy::cast_possible_truncation, reason = "JS ms to i64")]
             let ts = if updated_at_ms.is_finite() {
                 updated_at_ms as i64
             } else {
@@ -1362,7 +1362,7 @@ fn sanitize_oklch(l: f32, c: f32, h: f32, a: f32) -> Option<Oklch> {
     ))
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "JS ms to i64")]
 fn make_sample(x: f64, y: f64, ts_ms: f64, pressure: f32) -> StylusSample {
     StylusSample {
         screen: Vec2::new(x, y),

@@ -411,7 +411,7 @@ fn project_sections(
 
 #[must_use]
 pub(crate) fn connector_label_pill_screen_size(label: &str, is_editing: bool) -> (f64, f64) {
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(clippy::cast_precision_loss, reason = "label char count to f64 width")]
     let raw_w = (label.chars().count() as f64 * 8.0 + 28.0).clamp(56.0, 200.0);
     let pill_w = if is_editing && label.is_empty() {
         84.0

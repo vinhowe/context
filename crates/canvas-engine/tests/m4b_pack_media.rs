@@ -106,17 +106,13 @@ fn unpack_image_quads(floats: &[f32]) -> Vec<UnpackedImageQuad> {
         .collect()
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[expect(clippy::cast_possible_truncation, reason = "non-neg op span")]
+#[expect(clippy::cast_sign_loss, reason = "clamped >= 0")]
 fn unpack_draw_ops(draw_ops: &[f32]) -> Vec<(f32, usize, usize)> {
+    let idx = |v: f32| v.max(0.0) as usize;
     draw_ops
         .chunks_exact(DRAW_OP_FLOATS)
-        .filter_map(|op| {
-            Some((
-                *op.first()?,
-                (*op.get(1)?).max(0.0) as usize,
-                (*op.get(2)?).max(0.0) as usize,
-            ))
-        })
+        .filter_map(|op| Some((*op.first()?, idx(*op.get(1)?), idx(*op.get(2)?))))
         .collect()
 }
 

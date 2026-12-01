@@ -254,7 +254,7 @@ impl CellSpan {
     }
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "clamped grid cell i32")]
 fn cell_bounds(rect: Rect) -> Option<CellSpan> {
     if !(rect.x.is_finite()
         && rect.y.is_finite()

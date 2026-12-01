@@ -178,13 +178,10 @@ fn critique_card_height(body: &str) -> f64 {
     (lines_f * 22.0 + 60.0).clamp(100.0, 280.0)
 }
 
+#[expect(clippy::cast_possible_truncation, reason = "clamped 120..=4096")]
+#[expect(clippy::cast_sign_loss, reason = "clamped >= 120")]
 fn clamp_viewport_dim(v: f64) -> u32 {
-    let rounded = v.round().clamp(120.0, 4096.0);
-    // Bounded integer in [120, 4096]: string-free exact conversion via u16 range.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    {
-        rounded as u32
-    }
+    v.round().clamp(120.0, 4096.0) as u32
 }
 
 fn pick_critique_bounds(

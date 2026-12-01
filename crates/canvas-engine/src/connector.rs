@@ -277,7 +277,7 @@ pub fn connector_near_point(
     if let Some(lbl) = label.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         let mid = connector_midpoint(&route);
         let scale = tol / 7.0;
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(clippy::cast_precision_loss, reason = "label char count to f64 width")]
         let half_w = (lbl.chars().count() as f64 * 4.0 + 14.0).max(28.0) * scale;
         let half_h = 14.0 * scale;
         if (world.x - mid.x).abs() <= half_w && (world.y - mid.y).abs() <= half_h {
