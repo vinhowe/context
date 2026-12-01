@@ -27,7 +27,7 @@
     type QuickSection,
     type SwitchTarget,
   } from "../lib/switcher";
-  import { cn } from "../lib/utils";
+  import { cn } from "@context/ui";
   import QuickSwitcherFooter from "./QuickSwitcherFooter.svelte";
   import SwitcherRow from "./SwitcherRow.svelte";
   import Text from "./Text.svelte";

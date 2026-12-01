@@ -16,7 +16,7 @@
     type ThreadMenuActionId,
     type ThreadMenuItem,
   } from "../lib/threadContextMenu";
-  import { cn } from "../lib/utils";
+  import { cn } from "@context/ui";
   import Text from "./Text.svelte";
 
   const {

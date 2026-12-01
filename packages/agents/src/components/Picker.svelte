@@ -4,8 +4,7 @@
   import Check from "@lucide/svelte/icons/check";
   import Search from "@lucide/svelte/icons/search";
 
-  import { Kbd } from "../lib/components/ui/kbd";
-  import { cn } from "../lib/utils";
+  import { Kbd, cn } from "@context/ui";
   import { nav } from "../keys/nav.svelte";
   import type { Picker } from "../keys/picker";
   import { copy, draftAt, plain, type Text as Shown } from "../lib/copy";

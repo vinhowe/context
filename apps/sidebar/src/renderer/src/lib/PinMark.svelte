@@ -3,7 +3,7 @@
   // in words (and its row has a thick border, as its card does); a pin's own row (the pins view,
   // Pins due) has just the icon. Amber when the pin is due.
   import { Copy } from "@context/dev-review";
-  import { Badge } from "$lib/components/ui/badge";
+  import { Badge } from "@context/ui";
   import Pin from "@lucide/svelte/icons/pin";
 
   const { pinned, original }: { pinned: { due: boolean; title: string }; original: boolean } = $props();

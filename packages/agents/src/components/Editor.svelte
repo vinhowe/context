@@ -18,7 +18,7 @@
   import { draftAt, plain, type Text as Shown } from "../lib/copy";
   import { clipboardImageFile } from "../lib/editorHelpers";
   import { getLinkMeta } from "../lib/linkMeta";
-  import { cn } from "../lib/utils";
+  import { cn } from "@context/ui";
   import "../lib/vimHooks";
 
   /**

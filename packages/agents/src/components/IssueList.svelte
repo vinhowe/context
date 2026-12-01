@@ -9,7 +9,7 @@
   import type { IssueAppId } from "../lib/issueApps";
   import { TAB_LABELS } from "../lib/issues-helpers";
   import { issuesStore, type CopyDecision, type Issue, type IssueTab } from "../lib/issues.svelte";
-  import { cn } from "../lib/utils";
+  import { cn } from "@context/ui";
   import {
     hasNonLiveVerify,
     hasRestartableStaged,

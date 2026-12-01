@@ -12,8 +12,7 @@
   import Down from "@lucide/svelte/icons/arrow-down";
   import Left from "@lucide/svelte/icons/arrow-left";
   import Right from "@lucide/svelte/icons/arrow-right";
-  import { Kbd } from "$lib/components/ui/kbd";
-  import { cn } from "$lib/utils";
+  import { Kbd, cn } from "@context/ui";
 
   const { keys, class: className = "" }: { keys: string; class?: string } = $props();
 
@@ -44,7 +43,7 @@
   });
 </script>
 
-<Kbd class={cn("h-4 gap-px px-1 font-plain", className)}>
+<Kbd variant="muted" class={cn("h-4 gap-px px-1 font-plain", className)}>
   {#each parts as part, i (i)}
     {#if "icon" in part}
       <part.icon class="size-2.5" strokeWidth={2.25} />

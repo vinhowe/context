@@ -10,7 +10,7 @@ export interface ElementClassSite {
   readonly chunks: readonly ClassChunk[];
 }
 
-const UI_IMPORT_RE = /import\s+([^;]+?)\s+from\s+["'][^"']*\/components\/ui\/[^"']*["']/g;
+const UI_IMPORT_RE = /import\s+([^;]+?)\s+from\s+["'](?:[^"']*\/components\/ui\/[^"']*|@context\/ui(?:\/[^"']*)?)["']/g;
 const SCRIPT_BLOCK_RE = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
 
 /** Return 0-based byte offsets of each line start for fast offset -> 1-based line lookup. */

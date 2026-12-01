@@ -2,7 +2,7 @@
   import { Copy } from "@context/dev-review";
   import { Archive, ArchiveArrowUp, Pencil, Trash } from "@lucide/svelte";
   import type { BoardSummary } from "#lib/boards-api";
-  import Button from "#lib/components/ui/button/Button.svelte";
+  import { Button } from "@context/ui";
 
   interface Props {
     board: BoardSummary;

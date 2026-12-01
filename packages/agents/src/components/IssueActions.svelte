@@ -8,8 +8,7 @@
   import Play from "@lucide/svelte/icons/play";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
 
-  import { Button } from "../lib/components/ui/button";
-  import { Kbd } from "../lib/components/ui/kbd";
+  import { Button, Kbd } from "@context/ui";
   import type { Issue } from "../lib/issues.svelte";
 
   const {

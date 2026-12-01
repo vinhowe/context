@@ -27,8 +27,6 @@ const SKIP = [
   /(^|\/)(dist|out|build|release|target|vendor)\//,
   /(^|\/)\.svelte-kit\//,
   /(^|\/)\.claude\//,
-  /^apps\/sidebar\/src\/renderer\/src\/lib\/components\/ui\//,
-  /^packages\/agents\/src\/lib\/components\/ui\//,
 ];
 
 const git = (...args: string[]): string =>

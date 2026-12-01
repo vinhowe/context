@@ -6,8 +6,7 @@
   import ListChecks from "@lucide/svelte/icons/list-checks";
   import Terminal from "@lucide/svelte/icons/terminal";
 
-  import { Badge } from "../lib/components/ui/badge";
-  import { cn } from "../lib/utils";
+  import { Badge, cn } from "@context/ui";
   import { copy, plain, variant } from "../lib/copy";
   import { turnItemDetail, type EnvironmentId, type ThreadId, type TranscriptItem } from "../lib/t3";
   import Markdown from "./Markdown.svelte";

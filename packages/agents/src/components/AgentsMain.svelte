@@ -7,7 +7,7 @@
   import { layout } from "../lib/layout.svelte";
   import { route } from "../lib/route.svelte";
   import type { AgentDraftSeed } from "../lib/types";
-  import { cn } from "../lib/utils";
+  import { cn } from "@context/ui";
   import IssuesView from "./IssuesView.svelte";
   import MainTopbar from "./MainTopbar.svelte";
   import NewThread from "./NewThread.svelte";

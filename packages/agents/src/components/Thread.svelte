@@ -30,10 +30,7 @@
   import GitBranch from "@lucide/svelte/icons/git-branch";
   import Square from "@lucide/svelte/icons/square";
 
-  import { Badge } from "../lib/components/ui/badge";
-  import { Button } from "../lib/components/ui/button";
-  import { Kbd } from "../lib/components/ui/kbd";
-  import { cn } from "../lib/utils";
+  import { Badge, Button, Kbd, cn } from "@context/ui";
   import Composer from "./Composer.svelte";
   import Item from "./Item.svelte";
   import MainTopbar from "./MainTopbar.svelte";

@@ -3,9 +3,7 @@
   import { Download, Eye, Layers, Redo2, Search, Share2, Undo2 } from "@lucide/svelte";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import PresenceAvatars from "#lib/components/PresenceAvatars.svelte";
-  import Button from "#lib/components/ui/button/Button.svelte";
-  import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
-  import Separator from "#lib/components/ui/separator/Separator.svelte";
+  import { Button, FloatingBar, Separator } from "@context/ui";
   import type { SyncStatus } from "#lib/sync";
   import type { PeerCursor } from "#lib/wasm/bridge";
 
@@ -55,6 +53,9 @@
         ? "bg-amber-400 animate-pulse"
         : "bg-muted-foreground/40",
   );
+
+  const onUndo = (): void => onRunAction("edit.undo");
+  const onRedo = (): void => onRunAction("edit.redo");
 </script>
 
 <div data-canvas-toolbar class="flex min-w-0 flex-nowrap items-center justify-between gap-1.5 sm:gap-2">
@@ -74,6 +75,7 @@
       <Separator />
       <CanvasTooltip label={currentBoardTitle} side="bottom" align="start">
         <Button
+          variant="ghost"
           data-board-switcher-trigger
           aria-label="Switch board: {currentBoardTitle}"
           class="size-7 min-w-0 p-0 text-muted-foreground hover:text-foreground md:h-7 md:w-auto md:gap-1.5 md:px-2"
@@ -88,6 +90,7 @@
     <Separator />
     <CanvasTooltip label="Command Palette" shortcut={isApple ? "⌘K" : "Ctrl+K"} side="bottom" align="start">
       <Button
+        variant="ghost"
         aria-label="Command Palette"
         class="size-7 p-0 text-muted-foreground hover:text-foreground"
         onclick={onOpenPalette}
@@ -107,6 +110,7 @@
 
     <CanvasTooltip label="Reset zoom" shortcut={isApple ? "⌘0" : "Ctrl+0"} side="bottom">
       <Button
+        variant="ghost"
         aria-label="Reset zoom to 100%"
         class="hidden h-7 min-w-10 px-1.5 tabular-nums text-muted-foreground hover:text-foreground min-[310px]:inline-flex md:w-14 md:px-0"
         onclick={() => onRunAction("view.zoom_reset")}
@@ -124,7 +128,7 @@
       </span>
     {:else}
       <CanvasTooltip label="Undo" shortcut={isApple ? "⌘Z" : "Ctrl+Z"} side="bottom" disabled={!canUndo}>
-        <Button disabled={!canUndo} aria-label="Undo" class="size-7 p-0" onclick={() => onRunAction("edit.undo")}>
+        <Button variant="ghost" disabled={!canUndo} aria-label="Undo" class="size-7 p-0" onclick={onUndo}>
           <Undo2 class="size-3.5" />
         </Button>
       </CanvasTooltip>
@@ -136,7 +140,7 @@
         align={isGuest ? "end" : "center"}
         disabled={!canRedo}
       >
-        <Button disabled={!canRedo} aria-label="Redo" class="size-7 p-0" onclick={() => onRunAction("edit.redo")}>
+        <Button variant="ghost" disabled={!canRedo} aria-label="Redo" class="size-7 p-0" onclick={onRedo}>
           <Redo2 class="size-3.5" />
         </Button>
       </CanvasTooltip>
@@ -145,7 +149,7 @@
         <Separator />
 
         <CanvasTooltip label="Export trace" side="bottom">
-          <Button class="hidden px-2 md:inline-flex" onclick={() => onRunAction("dev.export_trace")}>
+          <Button variant="ghost" class="hidden px-2 md:inline-flex" onclick={() => onRunAction("dev.export_trace")}>
             <Download class="size-3.5" />
             <Copy id="toolbar.export_trace" />
           </Button>

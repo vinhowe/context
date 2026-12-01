@@ -2,7 +2,7 @@
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { X } from "@lucide/svelte";
   import { tick } from "svelte";
-  import Button from "#lib/components/ui/button/Button.svelte";
+  import { Button } from "@context/ui";
   import { parsePdfPageRange } from "#lib/media/media-import-helpers";
   import type { PdfRangePromptState } from "#lib/media/media-import-ui";
 

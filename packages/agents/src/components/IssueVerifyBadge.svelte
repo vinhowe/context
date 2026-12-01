@@ -4,7 +4,7 @@
   import Clock from "@lucide/svelte/icons/clock";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
 
-  import { cn } from "../lib/utils";
+  import { cn } from "@context/ui";
   import {
     verifyStatusLabel,
     verifyStatusTitle,

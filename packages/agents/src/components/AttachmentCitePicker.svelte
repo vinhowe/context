@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { Kbd } from "../lib/components/ui/kbd";
+  import { Kbd, cn } from "@context/ui";
   import type { AttachmentCandidate } from "../lib/issueAttachments";
-  import { cn } from "../lib/utils";
 
   const {
     candidates,

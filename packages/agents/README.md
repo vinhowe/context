@@ -35,7 +35,7 @@ Threads start with `orchestration.launchThread`; messages, Stop, approvals, answ
 
 ## Look
 
-Context's: `@context/ui-theme` (achromatic OKLCH grayscale, concentric radii, DM Sans) and [shadcn-svelte](https://shadcn-svelte.com) components in the Mira style, using the theme's radii (`rounded-control`, `rounded-panel`, `rounded-popover`). Components go in `src/lib/components/ui`, added with `npx shadcn-svelte@latest add <component>`.
+Context's: `@context/ui-theme` (achromatic OKLCH grayscale, concentric radii, DM Sans) and shared primitives from `@context/ui` (`packages/ui/src`), using the theme's radii (`rounded-control`, `rounded-panel`, `rounded-popover`).
 
 Agents keeps to components that never take focus (button, badge, kbd). Ones that trap focus or own keys (dialog, select, combobox) would break the keyboard rules below.
 

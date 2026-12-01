@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { HTMLAttributes } from "svelte/elements";
-  import { cn } from "#lib/utils";
+  import { cn } from "./utils.ts";
 
   type FloatingBarProps = HTMLAttributes<HTMLDivElement> & {
     children?: Snippet;

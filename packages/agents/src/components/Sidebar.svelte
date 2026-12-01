@@ -19,7 +19,7 @@
   import { shellView, type EnvironmentId } from "../lib/t3";
   import { performArchive, performRename, performUnarchive, runThreadMenuAction } from "../lib/threadActions";
   import type { ThreadMenuActionId } from "../lib/threadContextMenu";
-  import { cn } from "../lib/utils";
+  import { cn } from "@context/ui";
   import SidebarHeader from "./SidebarHeader.svelte";
   import SidebarNavActions from "./SidebarNavActions.svelte";
   import SidebarProject from "./SidebarProject.svelte";
