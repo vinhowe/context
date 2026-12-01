@@ -32,7 +32,7 @@
 <LineMark {selected} {focused} entry="heading">
   <button
     type="button"
-    class="flex w-full gap-1 py-0.5 text-left font-medium text-foreground"
+    class="flex w-full items-start gap-1 py-0.5 text-left font-medium text-foreground"
     title={copyPlain("sidebar.glance_heading.title", undefined, folded ? "folded" : "open")}
     use:tally={"fold.section"}
     onclick={() => {

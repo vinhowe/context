@@ -134,6 +134,18 @@
   }
 }
 
+/* Baseline-anchored cap-height box for leading row markers (bullets, outline icons) beside
+ * wrapped multi-line text. Sets a zero-in-flow inline-block of height 1cap on
+ * vertical-align: baseline inside a font-matched strut so an absolutely centered child sits
+ * dead-center on [baseline .. cap-height] of line 1 without pixel nudges or shifting line height. */
+@utility cap-box {
+  position: relative;
+  display: inline-block;
+  width: 100%;
+  height: 1cap;
+  vertical-align: baseline;
+}
+
 .copy-draft {
   font-family: var(--font-draft);
 }

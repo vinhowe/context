@@ -3,12 +3,10 @@
   // whether or not it holds anything. A folded thread with something in it: the dot ringed. On a
   // thread, a click opens or folds it (as l and h do). The selected row's bullet is the mark that
   // it's selected (larger; the accent while the sidebar has the keyboard), as outliners do, rather
-  // than a bar in the margin. The dot sits at the text's optical middle: set in the text's font, at
-  // the middle of its small letters (vertical-align: middle), then raised toward its capitals' (a
-  // line of names and dates is mostly capitals and figures; at the small letters' middle it looked
-  // low).
+  // than a bar in the margin. Alignment to the first line's cap-height box is handled structurally
+  // one layer up by `GutterMark`.
   import { copyPlain } from "./copy";
-  import { tally } from "./tally";
+  import GutterMark from "./GutterMark.svelte";
 
   const {
     folded,
@@ -32,22 +30,16 @@
   );
 </script>
 
-{#snippet dot()}
-  <span class="relative -top-[0.1em] inline-block rounded-full align-middle {dotTone}"></span>
-{/snippet}
-
-{#if ontoggle}
-  <button
-    class="block w-3 shrink-0 self-start text-center {font}"
-    title={copyPlain("sidebar.bullet.toggle_title")}
-    use:tally={"fold.toggle"}
-    onclick={(e) => {
-      e.stopPropagation();
-      ontoggle();
-    }}
-  >
-    {@render dot()}
-  </button>
-{:else}
-  <span class="block w-3 shrink-0 self-start text-center {font}">{@render dot()}</span>
-{/if}
+<GutterMark
+  {font}
+  title={ontoggle ? copyPlain("sidebar.bullet.toggle_title") : undefined}
+  tallyKey={ontoggle ? "fold.toggle" : undefined}
+  onclick={ontoggle
+    ? (e: MouseEvent) => {
+        e.stopPropagation();
+        ontoggle();
+      }
+    : undefined}
+>
+  <span class="block rounded-full {dotTone}"></span>
+</GutterMark>

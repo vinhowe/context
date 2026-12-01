@@ -42,7 +42,7 @@
   import AnswerLine from "./AnswerLine.svelte";
   import Mirror from "./Mirror.svelte";
   import Bullet from "./Bullet.svelte";
-  import { INDENT } from "./indent";
+  import GutterRow from "./GutterRow.svelte";
   import Keys from "./Keys.svelte";
 
   const pane = thisPane();
@@ -249,59 +249,59 @@
 {/snippet}
 
 {#snippet rowBody()}
-  <div class="flex min-w-0 flex-1 gap-1" style:padding-left="{rowDepth * INDENT}px">
-    <Bullet
-      plain={nameLed}
-      folded={threadRow && !expanded && entry.members.size > 0}
-      mark={bulletMark(selected, focused)}
-      ontoggle={threadRow ? ontoggle : undefined}
-    />
-    <div class="min-w-0 flex-1">
-      {#if editor}
-        {@render editor()}
-      {:else}
-        {@render prose()}
-      {/if}
-      <!-- A challenge being answered (X): its answer line, under it. -->
-      {#if ui.answering === entry.id && hasKeys(pane)}<AnswerLine
-          entry={entry.id}
-          day={answerDay(store.model, entry.id, view.today)}
-        />{/if}
-      <Pictures attachments={meta.attachments} />
-      {#if hasNotes}
-        <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground/70">
-          {#if mirror.length}<Mirror others={mirror} {rev} />{/if}
-          {#if inAreas.length}<AreaNames areas={inAreas} {rev} {onjump} />{/if}
-          {#if pinThread && "none" in pinThread}
-            <span class="rounded-sm bg-muted px-1" title={pinThread.title}>
-              <Copy id="sidebar.entry.pin_none" variant={pinThread.none} />
-            </span>
-          {:else if pinThread}
-            {@const t = pinThread}
-            <button
-              class="max-w-40 truncate rounded-sm bg-muted px-1 {nameFontOf(t.id)} text-foreground/80 hover:bg-accent"
-              title={copyPlain("sidebar.entry.in_thread_title", { title: t.title }, term ? "pinned" : "filed")}
-              use:tally={term ? "click.pin-thread" : "click.row-thread"}
-              onclick={(e) => {
-                e.stopPropagation();
-                onjump(t.id);
-              }}
-            >
-              {t.title}
-            </button>
-          {/if}
-          {#if stance}
-            <Badge class="h-4 rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</Badge>
-          {/if}
-          {#if pinned}<PinMark {pinned} {original} />{/if}
-          <AgentMark id={entry.id} />
-          <WritingMark id={entry.id} />
-          {#if meta.via}<span class="italic"><Copy id="sidebar.entry.via" params={{ actor: meta.via }} /></span>{/if}
-          {#if meta.edited && !threadRow}<span><Copy id="sidebar.entry.edited" /></span>{/if}
-        </div>
-      {/if}
-    </div>
-  </div>
+  <GutterRow depth={rowDepth}>
+    {#snippet mark()}
+      <Bullet
+        plain={nameLed}
+        folded={threadRow && !expanded && entry.members.size > 0}
+        mark={bulletMark(selected, focused)}
+        ontoggle={threadRow ? ontoggle : undefined}
+      />
+    {/snippet}
+    {#if editor}
+      {@render editor()}
+    {:else}
+      {@render prose()}
+    {/if}
+    <!-- A challenge being answered (X): its answer line, under it. -->
+    {#if ui.answering === entry.id && hasKeys(pane)}<AnswerLine
+        entry={entry.id}
+        day={answerDay(store.model, entry.id, view.today)}
+      />{/if}
+    <Pictures attachments={meta.attachments} />
+    {#if hasNotes}
+      <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground/70">
+        {#if mirror.length}<Mirror others={mirror} {rev} />{/if}
+        {#if inAreas.length}<AreaNames areas={inAreas} {rev} {onjump} />{/if}
+        {#if pinThread && "none" in pinThread}
+          <span class="rounded-sm bg-muted px-1" title={pinThread.title}>
+            <Copy id="sidebar.entry.pin_none" variant={pinThread.none} />
+          </span>
+        {:else if pinThread}
+          {@const t = pinThread}
+          <button
+            class="max-w-40 truncate rounded-sm bg-muted px-1 {nameFontOf(t.id)} text-foreground/80 hover:bg-accent"
+            title={copyPlain("sidebar.entry.in_thread_title", { title: t.title }, term ? "pinned" : "filed")}
+            use:tally={term ? "click.pin-thread" : "click.row-thread"}
+            onclick={(e) => {
+              e.stopPropagation();
+              onjump(t.id);
+            }}
+          >
+            {t.title}
+          </button>
+        {/if}
+        {#if stance}
+          <Badge class="h-4 rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</Badge>
+        {/if}
+        {#if pinned}<PinMark {pinned} {original} />{/if}
+        <AgentMark id={entry.id} />
+        <WritingMark id={entry.id} />
+        {#if meta.via}<span class="italic"><Copy id="sidebar.entry.via" params={{ actor: meta.via }} /></span>{/if}
+        {#if meta.edited && !threadRow}<span><Copy id="sidebar.entry.edited" /></span>{/if}
+      </div>
+    {/if}
+  </GutterRow>
   {#if side.length}
     <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70">
       <Details list={side} strong={false} />
@@ -316,7 +316,7 @@
   {onclick}
   ondblclick={threadRow ? () => onjump(entry.id) : undefined}
 >
-  {#if alsoIn.length}<CrossPosts threads={alsoIn} {depth} {selected} onjump={(t) => onjump(t, entry.id)} />{/if}
+  {#if alsoIn.length}<CrossPosts threads={alsoIn} {depth} {selected} onjump={(t: Id) => onjump(t, entry.id)} />{/if}
   <div class={rowClass}>
     {@render rowBody()}
   </div>
