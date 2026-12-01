@@ -90,7 +90,7 @@ Because Rust owns the scene graph, exact screen-space bounding boxes, Markdown/L
 1. **Flat Zero-Copy GPU Buffers:** Contiguous aligned vertex/instance & draw-batch arrays (`#[repr(C)]`), moving to dirty spatial tile/chunk buffers before 10k-stroke stress tests.
 2. **Pre-Allocated Hot-Path Arenas:** Reuse scratch buffers inside `FrameScratch`.
 3. **Single-Pass SDF + Offscreen Isolation + Glyph Atlas:** SDF shaders for crisp zoom-invariant geometry, lazily allocated offscreen transparency layer for bead-free translucent/dimmed strokes, and shared glyph atlas for math/text.
-4. **Demand-Driven Rendering:** Zero GPU draws at rest (dirty flag on Web; idle auto-pause on iPad `MTKView` so ProMotion drops to 10Hz).
+4. **Demand-Driven Rendering & Zero-JSON Per-Frame FFI Guardrail:** Zero GPU draws at rest (dirty flag on Web; idle auto-pause on iPad `MTKView` so ProMotion drops to 10Hz). Never add un-gated `*_json` FFI calls on `prepare_frame` — gate any per-frame overlay/UI slice behind `canvas_frame_overlay_flags` (or an epoch counter) so pan/zoom/ink frames perform zero JSON serialization.
 
 ---
 

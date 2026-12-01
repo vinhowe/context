@@ -21,7 +21,11 @@ check-pr: check-fast
 
 # Real-browser visual, DOM-overlap, Live Preview, and reload-persistence verification
 verify-canvas-web:
-    node scripts/verify-canvas-web.ts
+    node --experimental-strip-types scripts/verify-canvas-web.ts
+
+# Tier 2 cross-platform WebGPU vs pure-Rust GpuFrame pixel parity gate
+verify-render-parity:
+    node --experimental-strip-types scripts/verify-render-parity.ts
 
 # Auto-format workspace (TS/Svelte/JSON + Rust)
 fmt:

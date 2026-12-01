@@ -56,8 +56,8 @@ an issue, flip it to `status = "approved"` via the confirmation hook).
 ## Commands
 
 - `pnpm check`: types, lint, format, knip, size and tests, in parallel (Vitest packages use `--since-last-run` so unchanged suites finish in ~0.2s and previously failed tests always re-run; pass `pnpm check --all` or `pnpm test:all` to force a full test run, or `-- --no-since-last-run <file>` when targeting an unchanged test file).
-- `just check-rust` / `just build-wasm` / `just check-pr`: Rust fmt + panic-free clippy + tests,
-  WASM build, and full Canvas PR gate.
+- `just check-rust` / `just build-wasm` / `just check-pr` / `just verify-render-parity`: Rust fmt + panic-free clippy + tests,
+  WASM build, full Canvas PR gate, and Tier 2 WebGPU-vs-Rust pixel parity check.
 - `scripts/build-ipad.sh [sim|device]`: build and deploy the Swift/Metal iPad canvas app.
 - `scripts/shot-ipad.sh [--scene default|empty|peers|selection|palette|review|editing|slug-math|media-lock|media-pdf] [--query <text>] [--appearance light|dark] [--dock bottom|top|left|right] [--skip-build] [--device <udid>] <out.png>`:
   capture deterministic before/after iPad screenshots on `photon` via strictly headless
