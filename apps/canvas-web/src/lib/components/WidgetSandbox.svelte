@@ -21,6 +21,7 @@
 
   let iframeEl: HTMLIFrameElement | undefined = $state();
   let isReady = $state(false);
+  let readyTimer: ReturnType<typeof setTimeout> | null = null;
   let dragging = $state(false);
   let dragOrigin: { pointerId: number; clientX: number; clientY: number; sx: number; sy: number } | null = null;
   let loadedKey = "";
@@ -86,6 +87,21 @@
     }
   }
 
+  function clearReadyTimer(): void {
+    if (readyTimer !== null) {
+      clearTimeout(readyTimer);
+      readyTimer = null;
+    }
+  }
+
+  function revealAfterPaint(): void {
+    clearReadyTimer();
+    readyTimer = setTimeout(() => {
+      readyTimer = null;
+      isReady = true;
+    }, 32);
+  }
+
   function syncMessageState(el: HTMLIFrameElement, msg: WidgetPostMessage | null): void {
     if (msg === null) {
       watchdog.disarm();
@@ -93,7 +109,7 @@
     }
     if (msg.type === "ready" || msg.type === "error") {
       watchdog.disarm();
-      if (msg.type === "ready") isReady = true;
+      if (msg.type === "ready") revealAfterPaint();
     }
     if (msg.type === "widgetState") {
       lastKnownStateJson = msg.stateJson;
@@ -110,6 +126,7 @@
     if (!el) return;
     if (key !== loadedKey) {
       loadedKey = key;
+      clearReadyTimer();
       isReady = false;
       currentNodeId = p.widget.node_id;
       loadedStateJson = p.widget.state_json;
@@ -164,6 +181,7 @@
   }
 
   onDestroy(() => {
+    clearReadyTimer();
     watchdog.disarm();
     currentNodeId = "";
     pendingSrcdoc = null;

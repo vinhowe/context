@@ -153,7 +153,7 @@ function buildBoundWidgetController(
     endWidgetInteraction: () => deps.getBridge()?.endWidgetInteraction(),
     updateWidgetState: (id, json, summary) => deps.getBridge()?.updateWidgetState(id, json, summary) ?? false,
     updateWidgetRuntime: (commit) => deps.getBridge()?.updateWidgetRuntime(commit) ?? false,
-    isReadOnly: deps.isReadOnly,
+    isReadOnly: () => deps.isReadOnly() || !deps.isActive(),
     captureRasterSnapshot: (req) =>
       deps.getRenderer()?.supportsHtmlInCanvas ? captureHtmlSnapshotDataUrl(req) : Promise.resolve(null),
     onWidgetsUpdated: onViewChange,

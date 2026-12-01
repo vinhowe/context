@@ -179,7 +179,7 @@
     const isActive = active;
     untrack(() => {
       if (isActive) (refreshOverlayProjection(), markDirty());
-      else ((contextMenu = null), (spacePanning = false));
+      else ((contextMenu = null), (spacePanning = false), widgetBindings.widgetCtrl.refresh());
       liveFrameCoord?.syncWidgets(widgetView.widgets, widgetView.active?.node_id ?? null, isActive);
     });
   });
