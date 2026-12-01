@@ -119,6 +119,11 @@ export class CanvasFrameProfiler {
     this.onFrameCallback = cb;
   }
 
+  /** Reset frame-gap baseline when the demand-driven RAF loop wakes from sleep so idle pauses are not hitches. */
+  noteWakeFromIdle(): void {
+    this.lastFrameTs = 0;
+  }
+
   noteInput(eventTsMs: number, gesture: PerfGesture): void {
     this.activeGesture = gesture;
     if (eventTsMs > 0 && (this.pendingInputTs === 0 || eventTsMs < this.pendingInputTs)) {

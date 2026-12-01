@@ -295,4 +295,25 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     assert.equal(flusher.flushNow(false), false);
     flusher.dispose();
   });
+
+  void it("ignores demand-driven RAF sleep gaps via noteWakeFromIdle while catching genuinely slow wake frames", () => {
+    const prof = new CanvasFrameProfiler();
+    let t = 5000;
+    for (let i = 0; i < 6; i++) {
+      t += 8.33;
+      prof.record({ nowMs: t, wasmPrepMs: 0.4, gpuRenderMs: 0.3, cpuMs: 0.7 });
+    }
+    // Simulate 220ms demand-driven sleep between resting live-frame paints
+    t += 220;
+    prof.noteWakeFromIdle();
+    prof.record({ nowMs: t, wasmPrepMs: 0.4, gpuRenderMs: 0.2, cpuMs: 0.6 });
+    assert.equal(prof.hitches().length, 0);
+
+    // A genuinely slow wake frame (cpuMs = 26ms) IS still recorded as a hitch
+    t += 220;
+    prof.noteWakeFromIdle();
+    prof.record({ nowMs: t, wasmPrepMs: 14.0, gpuRenderMs: 12.0, cpuMs: 26.0 });
+    assert.equal(prof.hitches().length, 1);
+    assert.equal(prof.hitches()[0]?.gapMs, 26);
+  });
 });

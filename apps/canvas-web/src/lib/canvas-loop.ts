@@ -7,6 +7,7 @@ interface LoopHooks {
     hasPendingFrame: () => boolean;
   };
   onDirty: () => void;
+  onWake?: (() => void) | undefined;
   onStep: (dtSecs: number, isDark: boolean) => boolean;
 }
 
@@ -30,6 +31,7 @@ export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop
   };
   const schedule = (): void => {
     if (!canArm()) return;
+    hooks.onWake?.();
     lastTickMs = performance.now();
     rafId = requestAnimationFrame(tick);
   };
