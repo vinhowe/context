@@ -202,7 +202,18 @@ describe("IssueStore, assets, CLI, and git plumbing sync across worktrees", () =
     expect(outputs.at(-1)).toContain(id);
 
     // Agent default (`done` / `verify`) moves to verify, not closed.
-    expect(run("done", id.slice(ISSUE_ID_PREFIX.length), "--note", "Fixed width", "--commit", "deadbee")).toBe(0);
+    expect(
+      run(
+        "done",
+        id.slice(ISSUE_ID_PREFIX.length),
+        "--note",
+        "Fixed width",
+        "--proof",
+        "pnpm -C apps/sidebar test",
+        "--commit",
+        "deadbee",
+      ),
+    ).toBe(0);
     expect(outputs.at(-1)).toBe(`${id} -> verify`);
 
     expect(run("show", id)).toBe(0);
@@ -347,6 +358,8 @@ describe("IssueStore, assets, CLI, and git plumbing sync across worktrees", () =
         "/tmp/transcript.jsonl",
         "--note",
         "Fixed cleanly",
+        "--proof",
+        "vitest (all passing)",
         "--commit",
         "abc1234",
       ),
@@ -358,7 +371,7 @@ describe("IssueStore, assets, CLI, and git plumbing sync across worktrees", () =
     expect(detail).toContain("transcript: /tmp/transcript.jsonl");
   });
 
-  it("tracks per-verification commit SHAs across reopen bounces even without a note and resolves HEAD", () => {
+  it("tracks per-verification commit SHAs across reopen bounces and resolves HEAD", () => {
     const repo = makeTemp("issues-verify-commit-");
     const gitIn = (...args: string[]) =>
       execFileSync("git", args, {
@@ -388,8 +401,10 @@ describe("IssueStore, assets, CLI, and git plumbing sync across worktrees", () =
     const store = new IssueStore(dir);
     expect(store.project().get(id)?.context?.commit).toBe(sha1);
 
-    // First verify with --commit HEAD and no --note.
-    expect(run("verify", id, "--commit", "HEAD", "--actor", "agent:1")).toBe(0);
+    // First verify with --commit HEAD, --note, and --proof.
+    expect(
+      run("verify", id, "--commit", "HEAD", "--note", "First fix", "--proof", "unit tests", "--actor", "agent:1"),
+    ).toBe(0);
     let projected = store.project().get(id)!;
     expect(projected.verifiedCommit).toBe(sha1);
     expect(projected.verifications).toHaveLength(1);
@@ -402,7 +417,9 @@ describe("IssueStore, assets, CLI, and git plumbing sync across worktrees", () =
     gitIn("commit", "-m", "v2");
     const sha2 = gitIn("rev-parse", "HEAD");
 
-    expect(run("verify", id, "--commit", sha2, "--note", "Fixed race", "--actor", "agent:2")).toBe(0);
+    expect(
+      run("verify", id, "--commit", sha2, "--note", "Fixed race", "--proof", "20x repeat test", "--actor", "agent:2"),
+    ).toBe(0);
     projected = store.project().get(id)!;
     expect(projected.verifiedCommit).toBe(sha2);
     expect(projected.verifications).toHaveLength(2);

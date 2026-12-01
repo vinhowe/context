@@ -41,7 +41,9 @@ describe("issues CLI multi-line stdin and file inputs", () => {
     const id2 = out.at(-1)!.split(/\s+/)[0]!;
 
     const verifyNote = "Fixed the alignment.\n\n- Updated header layout\n- Verified via pnpm check\n";
-    expect(run(["verify", id1, "--note", "-", "--actor", "agent:1"], verifyNote)).toBe(0);
+    expect(
+      run(["verify", id1, "--note", "-", "--proof", "pnpm check (all green)", "--actor", "agent:1"], verifyNote),
+    ).toBe(0);
 
     const noteFile = join(work, "note.md");
     writeFileSync(noteFile, "Follow-up from file\n\n- Checked edge case\n");
@@ -98,32 +100,47 @@ describe("issues CLI multi-line stdin and file inputs", () => {
     expect(err.at(-1)).toContain("one source only");
   });
 
-  it("pairs multiple --attach/--caption flags and warns when verifying a UI issue without screenshots", () => {
+  it("rejects verify without note or round-scoped proof, ignoring create and before-only shots", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-01T00:00:00.000Z"));
     const dir = makeTemp("issues-cli-attach-");
     const work = makeTemp("issues-cli-attach-work-");
     const out: string[] = [];
     const err: string[] = [];
-    const run = (argv: string[]) => runCli(argv, { cwd: work, dir, out: (s) => out.push(s), err: (s) => err.push(s) });
+    const run = (argv: string[]) => {
+      vi.advanceTimersByTime(10);
+      return runCli(argv, { cwd: work, dir, out: (s) => out.push(s), err: (s) => err.push(s) });
+    };
 
-    expect(run(["add", "Visual bug", "--app", "canvas", "--actor", "vin"])).toBe(0);
-    const id1 = out.at(-1)!.split(/\s+/)[0]!;
-    expect(run(["verify", id1, "--note", "Done", "--actor", "agent:1"])).toBe(0);
-    expect(err.at(-1)).toContain("WARN: UI issue");
-
+    const reported = join(work, "reported.png");
     const before = join(work, "before.png");
     const after = join(work, "after.png");
+    writeFileSync(reported, "png-reported");
     writeFileSync(before, "png-before");
     writeFileSync(after, "png-after");
+
+    // Reporter's create attachment must NOT satisfy verification proof.
+    expect(run(["add", "Visual bug", "--app", "canvas", "--attach", reported, "--actor", "vin"])).toBe(0);
+    const id1 = out.at(-1)!.split(/\s+/)[0]!;
+
+    expect(run(["verify", id1, "--actor", "agent:1"])).toBe(1);
+    expect(err.at(-1)).toContain("verify requires --note");
+
+    expect(run(["verify", id1, "--note", "Done", "--actor", "agent:1"])).toBe(1);
+    expect(err.at(-1)).toContain("verify requires proof for this round");
+
+    // A lone "before" attachment does not count as after proof either.
+    expect(run(["attach", id1, before, "--caption", "web before", "--actor", "agent:1"])).toBe(0);
+    expect(run(["verify", id1, "--note", "Done", "--actor", "agent:1"])).toBe(1);
+    expect(err.at(-1)).toContain("verify requires proof for this round");
+
+    // Attaching an "after" shot succeeds and records round attachments on the verification entry.
     expect(
       run([
         "verify",
         id1,
         "--note",
         "Attached proofs",
-        "--attach",
-        before,
-        "--caption",
-        "web before",
         "--attach",
         after,
         "--caption",
@@ -133,7 +150,65 @@ describe("issues CLI multi-line stdin and file inputs", () => {
       ]),
     ).toBe(0);
     const issue = new IssueStore(dir).project().get(id1)!;
-    expect(issue.attachments.map((a) => a.caption)).toEqual(["web before", "web after"]);
-    expect(err).toHaveLength(1);
+    expect(issue.status).toBe("verify");
+    expect(issue.attachments.map((a) => a.caption)).toEqual([undefined, "web before", "web after"]);
+    expect(issue.verifications?.[0]?.attachments?.map((a) => a.caption)).toEqual(["web before", "web after"]);
+  });
+
+  it("resets round proof on reject and accepts --proof or pre-attached round shots", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-01T00:00:00.000Z"));
+    const dir = makeTemp("issues-cli-rounds-");
+    const work = makeTemp("issues-cli-rounds-work-");
+    const out: string[] = [];
+    const err: string[] = [];
+    const run = (argv: string[]) => {
+      vi.advanceTimersByTime(10);
+      return runCli(argv, { cwd: work, dir, out: (s) => out.push(s), err: (s) => err.push(s) });
+    };
+
+    const after1 = join(work, "after1.png");
+    const after2 = join(work, "after2.png");
+    writeFileSync(after1, "png-after-1");
+    writeFileSync(after2, "png-after-2");
+
+    expect(run(["add", "Multi-round bug", "--actor", "vin"])).toBe(0);
+    const id = out.at(-1)!.split(/\s+/)[0]!;
+    expect(
+      run(["verify", id, "--note", "Round 1", "--attach", after1, "--caption", "after", "--actor", "agent:1"]),
+    ).toBe(0);
+
+    // Rejecting resets the round so round 1's after shot cannot satisfy round 2.
+    expect(run(["reject", id, "--note", "Still clipped", "--actor", "vin"])).toBe(0);
+    expect(run(["verify", id, "--note", "Second try", "--actor", "agent:1"])).toBe(1);
+    expect(err.at(-1)).toContain("verify requires proof for this round");
+
+    // Non-visual --proof works cleanly and is rendered by `show`.
+    expect(
+      run([
+        "verify",
+        id,
+        "--note",
+        "Second try",
+        "--proof",
+        "cargo test -p canvas-layout (12/12)",
+        "--actor",
+        "agent:1",
+      ]),
+    ).toBe(0);
+    const afterRound2 = new IssueStore(dir).project().get(id)!;
+    expect(afterRound2.verifications).toHaveLength(2);
+    expect(afterRound2.verifications?.[1]?.proof).toBe("cargo test -p canvas-layout (12/12)");
+    expect(afterRound2.verifications?.[1]?.attachments).toBeUndefined();
+
+    expect(run(["show", id])).toBe(0);
+    expect(out.at(-1)).toContain("  proof: cargo test -p canvas-layout (12/12)");
+
+    // Pre-attaching an after shot in the same round via `issue attach` also satisfies `verify`.
+    expect(run(["reject", id, "--note", "Check spacing", "--actor", "vin"])).toBe(0);
+    expect(run(["attach", id, after2, "--caption", "after", "--actor", "agent:1"])).toBe(0);
+    expect(run(["verify", id, "--note", "Adjusted spacing", "--actor", "agent:1"])).toBe(0);
+    const afterRound3 = new IssueStore(dir).project().get(id)!;
+    expect(afterRound3.verifications?.[2]?.attachments?.map((a) => a.caption)).toEqual(["after"]);
   });
 });

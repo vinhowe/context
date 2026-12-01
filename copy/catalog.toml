@@ -2622,6 +2622,10 @@ template = "page"
 status = "approved"
 template = "cancel"
 
+[entries."agents.issues.verify_proof"]
+status = "draft"
+template = "Proof:"
+
 # === Track 2: Multi-Board ===
 
 [entries."boards.switcher_button"]

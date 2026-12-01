@@ -57,9 +57,11 @@ function pushGraphLines(lines: string[], issue: Issue, issues: ReadonlyMap<strin
 function pushVerifiedLine(lines: string[], issue: Issue): void {
   if (!issue.verifiedAt) return;
   const commit = issue.verifiedCommit ? ` (${issue.verifiedCommit})` : "";
+  const latest = issue.verifications?.at(-1);
   const rounds = issue.verifications?.length ?? 0;
   const count = rounds > 1 ? ` [round ${rounds}]` : "";
   lines.push(`verified: ${issue.verifiedAt}${commit}${count}`);
+  if (latest?.proof) lines.push(`  proof: ${latest.proof}`);
 }
 
 function pushStatusMeta(lines: string[], issue: Issue, issues: ReadonlyMap<string, Issue>): void {

@@ -46,6 +46,6 @@ Shared across all worktrees (`packages/issues`, `<git-common-dir>/issues/ops.jso
 
 - **Orient & claim:** `pnpm issue ready [--app X]`, `show <id>`, `claim <id>` before starting so parallel worktrees don't collide. If `show`/`ready` flags `WARN: upstream reopened`, inspect that blocker first.
 - **File side bugs:** `pnpm issue add "<title>" [--app X] [--later] [--blocked-by ID] [--from ID]` and `block <id> <blocker-id>`.
-- **Finish into `verify`:** one clean commit per issue, then `pnpm issue verify <id> --commit HEAD --note - [--attach <before.png> --caption "before" --attach <after.png> --caption "after"] <<'EOF'` (1-sentence outcome + 2–4 scannable bullets). Only `close` when explicitly asked.
+- **Finish into `verify`:** one clean commit per issue, then `pnpm issue verify <id> --commit HEAD --note - [--attach <after.png> --caption "after" | --proof "<evidence>"] <<'EOF'` (1-sentence outcome + 2–4 scannable bullets). `verify` requires both `--note` and round-scoped proof (a new non-`before` attachment or `--proof`); only `close` when explicitly asked.
   - **Before/after screenshots are required for visible UI changes:** capture `before` before editing (unless the issue already has one) and tightly cropped `after` before verifying (`pnpm shot canvas|agents ...` for Web; `scripts/shot-ipad.sh ...` for iPad).
   - For desktop `sidebar`/`agents`/`dev-review` fixes, run `bash scripts/redeploy-sidebar.sh` (without `--now`).
