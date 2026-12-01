@@ -10,7 +10,7 @@ import {
 } from "./agent-turn-state.ts";
 import { resetCanvasHostConfig, setCanvasHostConfig } from "./host-config.ts";
 
-describe("agent-turn-state", () => {
+void describe("agent-turn-state", () => {
   afterEach(() => {
     dismissAgentTurn();
     resetCanvasHostConfig();
@@ -41,9 +41,13 @@ describe("agent-turn-state", () => {
     assert.deepEqual(latest, { boardId: "home", turnId: "turn-9", opCount: 3, undoing: false });
 
     const calls: { url: string; body: string }[] = [];
-    const ok = await undoActiveAgentTurn(async (input, init) => {
-      calls.push({ url: String(input), body: String(init?.body ?? "") });
-      return new Response(JSON.stringify({ board_id: "home", agent_turn: "turn-9", server_seq: 10 }), { status: 200 });
+    const ok = await undoActiveAgentTurn((input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      const body = typeof init?.body === "string" ? init.body : "";
+      calls.push({ url, body });
+      return Promise.resolve(
+        new Response(JSON.stringify({ board_id: "home", agent_turn: "turn-9", server_seq: 10 }), { status: 200 }),
+      );
     });
     assert.equal(ok, true);
     assert.equal(latest, null);

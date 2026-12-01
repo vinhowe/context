@@ -20,9 +20,9 @@ import { attachGpuErrorTelemetry } from "./webgpu-surface.ts";
 import type { GpuCommandEncoderLike, GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
 function makeFakeDevice() {
-  const textures: Array<GpuTextureLike & { format: string; destroyed: boolean }> = [];
-  const writes: Array<{ texture: GpuTextureLike; bytesPerRow: number; size: [number, number] }> = [];
-  const copies: Array<{ source: unknown; texture: GpuTextureLike; size: [number, number] }> = [];
+  const textures: (GpuTextureLike & { format: string; destroyed: boolean })[] = [];
+  const writes: { texture: GpuTextureLike; bytesPerRow: number; size: [number, number] }[] = [];
+  const copies: { source: unknown; texture: GpuTextureLike; size: [number, number] }[] = [];
   const device: GpuDeviceLike = {
     limits: { maxTextureDimension2D: 4096 },
     queue: {
@@ -118,7 +118,7 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
 
     // Retain only empty set destroys evicted textures.
     pool.retainOnly(new Set());
-    assert.equal(textures[0]?.destroyed, true);
+    assert.equal(textures[0]!.destroyed, true);
     assert.equal(pool.resolve("f1"), null);
     pool.dispose();
   });
@@ -281,7 +281,7 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
   });
 
   void it("beginColorPass clears transparent overlay passes with alpha=0 and main passes with alpha=1", () => {
-    const descs: Array<Record<string, unknown>> = [];
+    const descs: Record<string, unknown>[] = [];
     const encoder: GpuCommandEncoderLike = {
       beginRenderPass: (desc) => {
         descs.push(desc as Record<string, unknown>);
@@ -296,8 +296,8 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
     };
     beginColorPass(encoder, {}, "clear");
     beginColorPass(encoder, {}, "clear", true);
-    const mainAtt = (descs[0]?.colorAttachments as Array<{ clearValue?: { a: number } }>)[0];
-    const overlayAtt = (descs[1]?.colorAttachments as Array<{ clearValue?: { a: number } }>)[0];
+    const mainAtt = (descs[0]?.colorAttachments as { clearValue?: { a: number } }[])[0];
+    const overlayAtt = (descs[1]?.colorAttachments as { clearValue?: { a: number } }[])[0];
     assert.equal(mainAtt?.clearValue?.a, 1);
     assert.deepEqual(overlayAtt?.clearValue, { r: 0, g: 0, b: 0, a: 0 });
   });

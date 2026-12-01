@@ -69,7 +69,7 @@ function createSelectedWidgetTapActivator(opts: {
       opts.onCanvasPointerActive?.(false);
       const tap = pending;
       pending = null;
-      if (!tap || tap.pointerId !== e.pointerId) return;
+      if (tap?.pointerId !== e.pointerId) return;
       const pt = toCanvasPoint(e);
       if (pt && Math.hypot(pt.sx - tap.sx, pt.sy - tap.sy) < TAP_SLOP_PX) opts.onActivate(pt.sx, pt.sy);
     },

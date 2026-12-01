@@ -41,7 +41,7 @@ function parseFlag(name: string): string | undefined {
   return idx >= 0 ? process.argv[idx + 1] : undefined;
 }
 
-const baseUrl = (parseFlag("--url") ?? process.env["CANVAS_SERVER_URL"] ?? "http://127.0.0.1:4511").replace(/\/$/, "");
+const baseUrl = (parseFlag("--url") ?? process.env.CANVAS_SERVER_URL ?? "http://127.0.0.1:4511").replace(/\/$/, "");
 const params = new URLSearchParams();
 const platform = parseFlag("--platform");
 const commit = parseFlag("--commit");

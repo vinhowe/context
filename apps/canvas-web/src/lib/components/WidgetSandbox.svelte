@@ -51,7 +51,7 @@
   }
 
   function onGripMove(e: PointerEvent): void {
-    if (!dragOrigin || dragOrigin.pointerId !== e.pointerId || !p.dragHandlers) return;
+    if (dragOrigin?.pointerId !== e.pointerId || !p.dragHandlers) return;
     e.stopPropagation();
     p.dragHandlers.onDragMove(
       dragOrigin.sx + (e.clientX - dragOrigin.clientX),
@@ -61,7 +61,7 @@
   }
 
   function onGripUp(e: PointerEvent): void {
-    if (!dragOrigin || dragOrigin.pointerId !== e.pointerId || !p.dragHandlers) return;
+    if (dragOrigin?.pointerId !== e.pointerId || !p.dragHandlers) return;
     e.stopPropagation();
     const o = dragOrigin;
     dragOrigin = null;
@@ -136,7 +136,7 @@
       const isDark =
         typeof document !== "undefined" &&
         (document.documentElement.classList.contains("dark") ||
-          window.matchMedia?.("(prefers-color-scheme: dark)").matches);
+          (typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches));
       const docHtml = untrack(() =>
         buildWidgetSrcdoc({
           html: p.widget.html ?? "",

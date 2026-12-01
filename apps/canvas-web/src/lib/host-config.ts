@@ -127,7 +127,7 @@ export function setCanvasHostConfig(cfg?: CanvasHostConfig): ResolvedCanvasHostC
     fontsBaseUrl: cleanUrlOr(cfg.fontsBaseUrl, "/assets/fonts"),
     fallbackFontsBaseUrl: cleanUrlOr(cfg.fallbackFontsBaseUrl, "/assets/fallback-fonts"),
     syncUrl: cfg.syncUrl ?? true,
-    initialBoardId: initialBoard || "home",
+    initialBoardId: initialBoard.length > 0 ? initialBoard : "home",
     embedded: cfg.embedded ?? false,
     liveFrames: cfg.liveFrames ?? null,
     paletteHost: cfg.paletteHost ?? null,
