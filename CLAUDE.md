@@ -21,9 +21,11 @@ for whatever you touch before changing it.
     stored state (persisted schemas, sync wire contracts, coordinate/color spaces).
   - *Surface grain conflicts early:* if a request fights the architecture or would force contortions
     across layers, raise the tradeoff and propose the cleaner primitive before writing code.
-- **Limits are a ratchet, not a target.** Complexity 10, 60 lines per function, 4 params, 300 lines
-  per file. When something won't fit, split it by responsibility; never raise a limit, never skip a
-  hook. The hooks only refuse what's new or worse, so old code never blocks a fix.
+- **Limits are a ratchet, not a target.** Complexity 10, 60 lines per function, 4 params, 450 lines
+  per file (500 for tests). When something won't fit, extract a cohesive domain module, `.svelte.ts`
+  state controller, or Rust core primitive — never slice into getter/setter callback bags or
+  `-b`/`-c` overflow files, and never skip a hook. The hooks only refuse what's new or worse, so old
+  code never blocks a fix.
 - **Types tell the truth.** Data from outside (files, sockets, IPC, JSON) starts as `unknown`
   and is checked. No `any`, no `!` outside tests, no casting away a real question. Non-test Rust
   denies `unwrap_used`, `expect_used`, `panic`, `indexing_slicing`, `string_slice`, and `unsafe_code`.

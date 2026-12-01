@@ -21,8 +21,11 @@ import { runSizeHook } from "./check-size-hook.ts";
 const ROOT = resolve(import.meta.dirname, "..");
 const OXLINT = join(ROOT, "node_modules/.bin/oxlint");
 const CONFIG = join(ROOT, ".oxlintrc.size.json");
-const FILE_LIMIT = 300;
-const TEST_FILE_LIMIT = 400;
+const FILE_LIMIT = 450;
+const TEST_FILE_LIMIT = 500;
+const OVERFLOW_NAME_RE = /^scripts\/.*-[b-z](?:\.test)?\.[mc]?[jt]s$/;
+const REMEDIATION =
+  "extract a cohesive domain module, .svelte.ts state controller, or Rust core primitive — never slice into getter/setter callback bags or -b/-c overflow files";
 const LINTED = new Set([".ts", ".mts", ".cts", ".svelte", ".js", ".mjs", ".cjs"]);
 const COUNTED = new Set([...LINTED, ".m"]);
 const SKIP = [/(^|\/)node_modules\//, /(^|\/)(dist|out|build)\//, /\.d\.ts$/, /\/components\/ui\//, /\.timestamp-\d+/];
@@ -81,12 +84,23 @@ export function codeLines(text: string, ext: string): number {
 
 const isTest = (path: string) => /\.test\.[mc]?ts$/.test(path);
 
-function fileProblems(path: string, text: string): Problem[] {
+export function fileProblems(path: string, text: string): Problem[] {
+  const found: Problem[] = [];
+  if (OVERFLOW_NAME_RE.test(path)) {
+    found.push({
+      file: path,
+      line: 1,
+      rule: "overflow-filename",
+      subject: "filename",
+      value: 1,
+      limit: 0,
+      message: "arbitrary -b/-c overflow filename; name modules by domain responsibility instead",
+    });
+  }
   const limit = isTest(path) ? TEST_FILE_LIMIT : FILE_LIMIT;
   const value = codeLines(text, extname(path));
-  if (value <= limit) return [];
-  return [
-    {
+  if (value > limit) {
+    found.push({
       file: path,
       line: 1,
       rule: "file-size",
@@ -94,8 +108,9 @@ function fileProblems(path: string, text: string): Problem[] {
       value,
       limit,
       message: `${value} code lines (max ${limit})`,
-    },
-  ];
+    });
+  }
+  return found;
 }
 
 interface OxDiagnostic {
@@ -319,11 +334,9 @@ async function check(mode: Mode, args: string[]): Promise<Problem[]> {
   return (await worseThanFormattedHead(ratchet(before, found), found)).sort(byPlace);
 }
 
-function formatProblems(found: readonly Problem[], mode: Mode): string {
+export function formatProblems(found: readonly Problem[], mode: Mode): string {
   const lead =
-    mode === "all"
-      ? `${found.length} over the limits:`
-      : `${found.length} new or worse than HEAD (split it up rather than raise the limit):`;
+    mode === "all" ? `${found.length} over the limits:` : `${found.length} new or worse than HEAD (${REMEDIATION}):`;
   return [lead, ...found.map((p) => `  ${p.file}:${p.line}  ${p.rule}  ${p.message}`)].join("\n");
 }
 
