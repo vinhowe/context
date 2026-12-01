@@ -116,7 +116,9 @@ void describe("design/layout-only-class", () => {
       <UiBadge class="shrink-0 rounded-sm border">Tag</UiBadge>
       <CustomCard class="rounded-full bg-surface shadow-md">Allowed</CustomCard>
     `;
-    const problems = lintDesignFile("apps/canvas-web/src/Foo.svelte", svelte, KNOWN);
+    const problems = lintDesignFile("apps/canvas-web/src/Foo.svelte", svelte, KNOWN).filter(
+      (p) => p.rule === "design/layout-only-class",
+    );
     assert.deepEqual(
       problems.map((p) => [p.rule, p.subject]),
       [
@@ -137,7 +139,9 @@ void describe("design/no-centered-dot", () => {
       <span>Foo &middot; Bar</span>
       <span>Baz &#183; Qux &#xb7; End</span>
     `;
-    const problems = lintDesignFile("apps/canvas-web/src/Foo.svelte", svelte, KNOWN);
+    const problems = lintDesignFile("apps/canvas-web/src/Foo.svelte", svelte, KNOWN).filter(
+      (p) => p.rule === "design/no-centered-dot",
+    );
     assert.equal(problems.length, 4);
     assert.ok(problems.every((p) => p.rule === "design/no-centered-dot" && p.subject === "·"));
   });
@@ -153,7 +157,9 @@ void describe("design/no-centered-dot", () => {
       <span>Allowed · once</span>
       <style>/* · */</style>
     `;
-    const problems = lintDesignFile("apps/canvas-web/src/Foo.svelte", svelte, KNOWN);
+    const problems = lintDesignFile("apps/canvas-web/src/Foo.svelte", svelte, KNOWN).filter(
+      (p) => p.rule === "design/no-centered-dot",
+    );
     assert.deepEqual(problems, []);
   });
 });
@@ -207,9 +213,52 @@ void describe("design/copy-and-taste", () => {
     assert.equal(tsProblems.length, 1);
     assert.equal(tsProblems[0]?.rule, "design/no-centered-dot");
 
-    const swift = `let s = "A · B"`;
+    const swift = `let s = "A · B — C"\nText("Save changes")`;
     const swiftProblems = lintDesignFile("apps/canvas-ipad/Sources/Foo.swift", swift, KNOWN);
-    assert.equal(swiftProblems.length, 1);
+    assert.deepEqual(
+      swiftProblems.map((p) => p.rule),
+      ["design/no-centered-dot", "design/no-em-dash-copy", "design/no-hardcoded-copy"],
+    );
+
+    const rust = `let s = format!("**{} · {}**", a, b);`;
+    const rustProblems = lintDesignFile("apps/canvas-server/src/mcp_collab.rs", rust, KNOWN);
+    assert.deepEqual(
+      rustProblems.map((p) => p.rule),
+      ["design/no-centered-dot"],
+    );
+  });
+
+  void it("flags modern-web-guidance anti-patterns and hardcoded Svelte copy while exempting agents/sidebar dialogs", () => {
+    const svelte = `
+      <script lang="ts">
+        window.addEventListener("scroll", onScroll);
+        window.addEventListener("wheel", onWheel, { passive: false });
+      </script>
+      <div role="dialog" onclick={open}>
+        <input placeholder="Search boards" />
+        <span class="animate-pulse z-[9999]">Hardcoded label</span>
+        <span class="animate-spin motion-reduce:animate-none"><Copy id="app.title" /></span>
+        <kbd>Esc</kbd>
+      </div>
+      <style>
+        .box { -ms-overflow-style: none; z-index: 9995; }
+        @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+      </style>
+    `;
+    const canvasRules = lintDesignFile("apps/canvas-web/src/Foo.svelte", svelte, KNOWN).map((p) => p.rule);
+    assert.ok(canvasRules.includes("design/no-hardcoded-copy"));
+    assert.ok(canvasRules.includes("web/no-custom-dialog-div"));
+    assert.ok(canvasRules.includes("web/no-clickable-div"));
+    assert.ok(canvasRules.includes("web/require-reduced-motion"));
+    assert.ok(canvasRules.includes("web/no-non-passive-scroll-touch"));
+    assert.ok(canvasRules.includes("web/no-legacy-css-prefixes"));
+    assert.ok(canvasRules.includes("web/no-mega-zindex"));
+
+    // Agents & Sidebar deliberately own root vim focus and cannot use focus-trapping <dialog>.
+    const agentsRules = lintDesignFile("packages/agents/src/Foo.svelte", `<div role="dialog"></div>`, KNOWN).map(
+      (p) => p.rule,
+    );
+    assert.ok(!agentsRules.includes("web/no-custom-dialog-div"));
   });
 
   void it("flags Sparkles, native title tooltips (except iframe), Unicode glyphs, and unscoped :has()", () => {

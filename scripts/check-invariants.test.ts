@@ -5,6 +5,7 @@ import {
   checkAgentsUiPrimitives,
   checkCaseCollisions,
   checkCopyCatalogRefs,
+  checkDocPaths,
   checkMetalPerFrameJson,
   lintInvariantFile,
   parseCatalogKeys,
@@ -41,6 +42,21 @@ void describe("repo-wide invariants", () => {
     assert.equal(lintInvariantFile("apps/canvas-web/src/lib/gpu/fallback.ts", bad).length, 1);
     const ok = `// invariant-ignore: no-canvas2d-in-gpu -- 1x1 probe\nconst ctx = canvas.getContext("2d");`;
     assert.deepEqual(lintInvariantFile("apps/canvas-web/src/lib/gpu/probe.ts", ok), []);
+  });
+
+  void it("detects broken backticked file paths in active markdown docs while ignoring code fences and globs", () => {
+    const md = [
+      "See `scripts/check.ts` and `docs/missing.md` and `crates/*/clippy.toml`.",
+      "```sh",
+      "cat `docs/fake-in-fence.md`",
+      "```",
+    ].join("\n");
+    const existing = new Set(["scripts/check.ts"]);
+    const problems = checkDocPaths("AGENTS.md", md, (p) => existing.has(p));
+    assert.deepEqual(
+      problems.map((p) => [p.rule, p.subject]),
+      [["invariant/broken-doc-paths", "docs/missing.md"]],
+    );
   });
 
   void it("bans per-frame *_json FFI calls inside MetalCanvasRenderer.draw(in:)", () => {

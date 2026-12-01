@@ -6,11 +6,19 @@ import {
   type CopyDesignProblem,
   type CopyDesignRule,
   lintCatalogToml,
-  lintCodeStringCenteredDot,
+  lintCodeStringCopyPunctuation,
   lintSvelteCopyAndTaste,
   lintUnscopedHas,
 } from "./design-copy-rules.ts";
 import { buildLineStarts, extractUiPrimitiveImports, lineAt, scanElementClasses } from "./design-scan.ts";
+import {
+  lintCssWebGuidance,
+  lintNonPassiveListeners,
+  lintSvelteWebGuidance,
+  lintSwiftHardcodedCopy,
+  type WebDesignProblem,
+  type WebDesignRule,
+} from "./design-web-rules.ts";
 
 export type DesignRule =
   | "design/no-important"
@@ -18,7 +26,8 @@ export type DesignRule =
   | "design/known-tokens"
   | "design/layout-only-class"
   | "design/svelte-ignore-reason"
-  | CopyDesignRule;
+  | CopyDesignRule
+  | WebDesignRule;
 
 export interface DesignProblem {
   readonly file: string;
@@ -113,7 +122,7 @@ function isKnownToken(token: string, known: ReadonlySet<string>): boolean {
 }
 
 function isIgnored(lines: readonly string[], line: number, rule: DesignRule): boolean {
-  const short = rule.slice("design/".length);
+  const short = rule.slice(rule.indexOf("/") + 1);
   for (const idx of [line - 1, line - 2]) {
     const raw = lines[idx];
     if (!raw) continue;
@@ -306,7 +315,14 @@ function lintSvelteClasses(ctx: FileLintCtx): void {
   }
 }
 
-/** Lint a `.svelte`, `.css`, `copy/catalog.toml`, or UI `.ts`/`.swift` file against design rules. */
+function lintSvelteStyleWebGuidance(ctx: FileLintCtx, webCtx: Parameters<typeof lintCssWebGuidance>[0]): void {
+  for (const m of ctx.source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
+    const body = m[1] ?? "";
+    lintCssWebGuidance(webCtx, body, m.index + m[0].indexOf(body));
+  }
+}
+
+/** Lint a `.svelte`, `.css`, `copy/catalog.toml`, or UI `.ts`/`.swift`/`.rs` file against design & web rules. */
 export function lintDesignFile(file: string, source: string, knownTokens: ReadonlySet<string>): DesignProblem[] {
   const out: DesignProblem[] = [];
   const ctx: FileLintCtx = {
@@ -318,8 +334,8 @@ export function lintDesignFile(file: string, source: string, knownTokens: Readon
     out,
   };
   const copyCtx = {
-    file: ctx.file,
-    source: ctx.source,
+    file,
+    source,
     lines: ctx.lines,
     starts: ctx.starts,
     isIgnored: (line: number, rule: CopyDesignRule) => isIgnored(ctx.lines, line, rule),
@@ -327,23 +343,38 @@ export function lintDesignFile(file: string, source: string, knownTokens: Readon
       out.push(problem);
     },
   };
+  const webCtx = {
+    file,
+    source,
+    lines: ctx.lines,
+    starts: ctx.starts,
+    isIgnored: (line: number, rule: WebDesignRule) => isIgnored(ctx.lines, line, rule),
+    emit: (problem: WebDesignProblem) => {
+      out.push(problem);
+    },
+  };
   if (file === "copy/catalog.toml" || file.endsWith("/copy/catalog.toml")) {
     lintCatalogToml(copyCtx);
     return out;
   }
-  if (file.endsWith(".ts") || file.endsWith(".swift")) {
-    lintCodeStringCenteredDot(copyCtx);
+  if (file.endsWith(".ts") || file.endsWith(".swift") || file.endsWith(".rs")) {
+    lintCodeStringCopyPunctuation(copyCtx);
+    if (file.endsWith(".swift")) lintSwiftHardcodedCopy(webCtx);
+    if (file.endsWith(".ts")) lintNonPassiveListeners(webCtx);
     return out;
   }
   lintTokenRefs(ctx);
   if (file.endsWith(".css")) {
     lintCssApply(ctx);
     lintUnscopedHas(copyCtx, source, 0);
+    lintCssWebGuidance(webCtx, source, 0);
     return out;
   }
   if (!file.endsWith(".svelte")) return out;
 
   lintSvelteCopyAndTaste(copyCtx);
+  lintSvelteWebGuidance(webCtx);
+  lintSvelteStyleWebGuidance(ctx, webCtx);
   lintSvelteIgnoreReason(ctx);
   lintSvelteClasses(ctx);
   return out;

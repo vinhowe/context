@@ -328,7 +328,7 @@ impl BoardHub {
         let critique_id = self.next_agent_node_id("critique");
         let text_key = critique_id.0.clone();
         let height = critique_card_height(body);
-        let formatted_md = format!("**{} · {}**\n\n{}", spec.author, spec.severity.label(), body);
+        let formatted_md = format!("**{} ({})**\n\n{}", spec.author, spec.severity.label(), body);
 
         let (outcome, seq, bounds, connector_id, text_msg, cursor_pos) = {
             let mut state = room.state.lock().await;

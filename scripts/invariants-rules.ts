@@ -9,6 +9,7 @@ export type InvariantRule =
   | "invariant/agents-ui-primitives"
   | "invariant/no-canvas2d-in-gpu"
   | "invariant/no-per-frame-json-ffi"
+  | "invariant/broken-doc-paths"
   | "invariant/no-wall-clock-in-tests"
   | "invariant/no-real-time-wait-in-tests"
   | "invariant/no-frame-waits-in-browser-tests"
@@ -91,6 +92,44 @@ export function parseCatalogKeys(tomlSource: string): Set<string> {
     if (m[1]) keys.add(m[1]);
   }
   return keys;
+}
+
+const DOC_BACKTICK_PATH_RE =
+  /`((?:apps|packages|crates|scripts|docs|copy|hub|ops|src|tests|native)\/[A-Za-z0-9_./-]+)`/g;
+const DOC_FENCE_RE = /```[\s\S]*?```/g;
+
+function normalizeDocCandidate(raw: string): string | null {
+  const clean = raw.replace(/:\d+(?:-\d+)?$/, "").replace(/\/$/, "");
+  if (!clean || /[*{}<>…$?]|(?:\.\.\.)/.test(clean)) return null;
+  if (!clean.includes("/") || clean.endsWith("/")) return null;
+  return clean;
+}
+
+/** Verify backticked repo file paths in active `.md` docs actually exist on disk. */
+export function checkDocPaths(
+  file: string,
+  source: string,
+  pathExists: (relPath: string) => boolean,
+): InvariantProblem[] {
+  const starts = buildLineStarts(source);
+  const lines = source.split("\n");
+  const out: InvariantProblem[] = [];
+  const ctx: LintCtx = { file, source, lines, starts, out };
+  const dir = file.includes("/") ? file.slice(0, file.lastIndexOf("/")) : "";
+  const masked = source.replace(DOC_FENCE_RE, (m) => m.replace(/[^\n]/g, " "));
+  for (const m of masked.matchAll(DOC_BACKTICK_PATH_RE)) {
+    const candidate = normalizeDocCandidate(m[1] ?? "");
+    if (!candidate) continue;
+    const relFromDoc = dir ? `${dir}/${candidate}` : candidate;
+    if (pathExists(candidate) || pathExists(relFromDoc)) continue;
+    push(ctx, {
+      line: lineAt(starts, m.index),
+      rule: "invariant/broken-doc-paths",
+      subject: candidate,
+      message: `Broken doc path \`${candidate}\` (not found at repo root or relative to ${file}).`,
+    });
+  }
+  return out;
 }
 
 /** Detect macOS case-insensitive filename collisions across tracked repository paths. */

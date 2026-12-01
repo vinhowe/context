@@ -24,6 +24,7 @@ import {
   checkAgentsUiPrimitives,
   checkCaseCollisions,
   checkCopyCatalogRefs,
+  checkDocPaths,
   type InvariantProblem,
   lintInvariantFile,
   parseCatalogKeys,
@@ -38,6 +39,7 @@ const ALWAYS_CLEAN_RULES = new Set([
   "invariant/no-dom-test-env",
   "invariant/no-canvas2d-in-gpu",
   "invariant/no-per-frame-json-ffi",
+  "invariant/broken-doc-paths",
 ]);
 const SKIP = [
   /(^|\/)node_modules\//,
@@ -113,10 +115,28 @@ function pathsFor(mode: Mode, args: string[]): string[] {
   return raw.filter((p) => p && !p.startsWith("..") && wanted(p));
 }
 
+function isActiveDocFile(path: string): boolean {
+  if (!path.endsWith(".md") || path.includes("/archive/")) return false;
+  if (path === "AGENTS.md" || path === "CLAUDE.md") return true;
+  if (/^docs\/[^/]+\.md$/.test(path)) return true;
+  return /^(?:apps|packages)\/[^/]+\/(?:CLAUDE|DESIGN|README)\.md$/.test(path);
+}
+
+function runDocPathChecks(tracked: readonly string[], mode: Mode): InvariantProblem[] {
+  const out: InvariantProblem[] = [];
+  const pathExists = (relPath: string): boolean => existsSync(join(ROOT, relPath));
+  for (const path of tracked.filter(isActiveDocFile)) {
+    const text = (mode === "staged" ? readIndex(path) : null) ?? readDisk(path);
+    if (text !== null) out.push(...checkDocPaths(path, text, pathExists));
+  }
+  return out;
+}
+
 function runRepoWideChecks(mode: Mode): InvariantProblem[] {
   const out: InvariantProblem[] = [];
   const tracked = git("ls-files").split("\n").filter(Boolean);
   out.push(...checkCaseCollisions(tracked));
+  out.push(...runDocPathChecks(tracked, mode));
 
   const uiDir = join(ROOT, "packages/agents/src/lib/components/ui");
   if (existsSync(uiDir)) {

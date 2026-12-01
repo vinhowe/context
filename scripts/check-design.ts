@@ -34,10 +34,15 @@ const SKIP = [
 const git = (...args: string[]): string =>
   execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "ignore"] });
 
+function isRustSource(path: string): boolean {
+  return path.endsWith(".rs") && !path.includes("/tests/") && /^(?:crates|apps\/canvas-server\/src)\//.test(path);
+}
+
 function isUiCodeFile(path: string): boolean {
-  if (path.endsWith(".test.ts") || path.endsWith(".d.ts")) return false;
+  if (/(?:\.test\.ts|\.d\.ts|_tests\.rs)$/.test(path)) return false;
   if (path.startsWith("apps/canvas-ipad/Sources/") && path.endsWith(".swift")) return true;
-  return (path.startsWith("apps/") || path.startsWith("packages/")) && path.endsWith(".ts");
+  if (isRustSource(path)) return true;
+  return /^(?:apps|packages)\//.test(path) && path.endsWith(".ts");
 }
 
 function wanted(path: string): boolean {

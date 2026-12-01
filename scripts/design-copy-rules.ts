@@ -108,18 +108,28 @@ export function lintCatalogToml(ctx: CopyLintCtx): void {
   }
 }
 
-/** Check non-test `.ts` and `.swift` string literals for centered dots leaking into UI text. */
-export function lintCodeStringCenteredDot(ctx: CopyLintCtx): void {
+/** Check non-test `.ts`, `.swift`, and `.rs` string literals for centered dots or em dashes leaking into UI text. */
+export function lintCodeStringCopyPunctuation(ctx: CopyLintCtx): void {
   const masked = maskCommentsForCode(ctx.source);
   for (const m of masked.matchAll(QUOTED_LITERAL_RE)) {
     const literal = m[0];
-    if (!literal.includes("·")) continue;
-    pushFinding(ctx, {
-      line: lineAt(ctx.starts, m.index),
-      rule: "design/no-centered-dot",
-      subject: "·",
-      message: "Avoid centered dot `·` in UI strings; separate items with layout, chips, or commas instead.",
-    });
+    const line = lineAt(ctx.starts, m.index);
+    if (literal.includes("·")) {
+      pushFinding(ctx, {
+        line,
+        rule: "design/no-centered-dot",
+        subject: "·",
+        message: "Avoid centered dot `·` in UI strings; separate items with layout, chips, or commas instead.",
+      });
+    }
+    if (literal.includes("—")) {
+      pushFinding(ctx, {
+        line,
+        rule: "design/no-em-dash-copy",
+        subject: "—",
+        message: "Avoid em dash `—` in UI strings; use short plain phrasing, commas, or separate elements.",
+      });
+    }
   }
 }
 
