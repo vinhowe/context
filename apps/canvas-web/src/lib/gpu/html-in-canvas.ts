@@ -14,10 +14,17 @@ export interface WidgetHtmlSource {
   revisionKey: string;
 }
 
+export interface ElementImageLike {
+  readonly width: number;
+  readonly height: number;
+  close?: () => void;
+}
+
 export interface DrawableCanvasLike extends HTMLCanvasElement {
   content?: string;
   requestPaint?: () => void;
   getElementImageDefaultSize?: (el: Element) => { width: number; height: number };
+  captureElementImage?: (el: Element) => ElementImageLike;
 }
 
 interface PaintEventLike extends Event {
@@ -30,6 +37,7 @@ interface HtmlWidgetSlot {
   srcKey: string;
   cssW: number;
   cssH: number;
+  dpr: number;
   ready: boolean;
   needsUpload: boolean;
   texture: GpuTextureLike | null;
@@ -46,11 +54,14 @@ export interface HtmlInCanvasPoolDeps {
   maxDim: number;
 }
 
-/** Feature-detect Chrome 157+ / Electron 45+ WebGPU HTML-in-Canvas (`content="drawable"` + `drawElementImageToTexture`). */
+/** Feature-detect Chrome 156+ / Electron 45+ WebGPU HTML-in-Canvas (`content="drawable"` + `drawElementImageToTexture`). */
 export function supportsHtmlInCanvas(canvas: HTMLCanvasElement | null | undefined, device: GpuDeviceLike): boolean {
   if (!canvas || typeof device.queue.drawElementImageToTexture !== "function") return false;
   const drawable = canvas as DrawableCanvasLike;
-  return "content" in drawable && typeof drawable.getElementImageDefaultSize === "function";
+  if (!("content" in drawable)) return false;
+  return (
+    typeof drawable.getElementImageDefaultSize === "function" || typeof drawable.captureElementImage === "function"
+  );
 }
 
 function clampTexDim(value: number, maxDim: number): number {
@@ -146,6 +157,7 @@ export class HtmlInCanvasPool {
       srcKey: "",
       cssW: 0,
       cssH: 0,
+      dpr: 0,
       ready: false,
       needsUpload: true,
       texture: null,
@@ -159,6 +171,14 @@ export class HtmlInCanvasPool {
       slot.needsUpload = true;
       this.deps.canvas.requestPaint?.();
       this.onDirty?.();
+      if (typeof globalThis.requestAnimationFrame === "function") {
+        globalThis.requestAnimationFrame(() => {
+          if (this.disposed || this.slots.get(nodeId) !== slot) return;
+          slot.needsUpload = true;
+          this.deps.canvas.requestPaint?.();
+          this.onDirty?.();
+        });
+      }
     });
     this.deps.canvas.appendChild(iframe);
     this.slotByEl.set(iframe, slot);
@@ -189,9 +209,11 @@ export class HtmlInCanvasPool {
     source: WidgetHtmlSource,
     cfg: { cssW: number; cssH: number; isDark: boolean; srcKey: string },
   ): void {
-    if (slot.cssW !== cfg.cssW || slot.cssH !== cfg.cssH) {
+    const dpr = globalThis.devicePixelRatio || 1;
+    if (slot.cssW !== cfg.cssW || slot.cssH !== cfg.cssH || slot.dpr !== dpr) {
       slot.cssW = cfg.cssW;
       slot.cssH = cfg.cssH;
+      slot.dpr = dpr;
       slot.iframe.style.width = `${cfg.cssW}px`;
       slot.iframe.style.height = `${cfg.cssH}px`;
       slot.needsUpload = true;
@@ -229,25 +251,60 @@ export class HtmlInCanvasPool {
     if (!sizeFn) return null;
     try {
       const defSize = sizeFn.call(this.deps.canvas, iframe);
-      return { w: clampTexDim(defSize.width, this.deps.maxDim), h: clampTexDim(defSize.height, this.deps.maxDim) };
+      return this.clampValidTexSize(defSize.width, defSize.height);
     } catch {
       return null;
     }
   }
 
+  private captureSlotImage(iframe: HTMLIFrameElement): ElementImageLike | null {
+    const captureFn = this.deps.canvas.captureElementImage;
+    if (!captureFn) return null;
+    try {
+      return captureFn.call(this.deps.canvas, iframe);
+    } catch {
+      return null;
+    }
+  }
+
+  private clampValidTexSize(width: number, height: number): { w: number; h: number } | null {
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1) return null;
+    return { w: clampTexDim(width, this.deps.maxDim), h: clampTexDim(height, this.deps.maxDim) };
+  }
+
+  private resolveUploadSource(
+    iframe: HTMLIFrameElement,
+  ): { source: HTMLElement | ElementImageLike; size: { w: number; h: number }; close?: () => void } | null {
+    if (typeof this.deps.canvas.getElementImageDefaultSize === "function") {
+      const size = this.readDefaultTexSize(iframe);
+      return size ? { source: iframe, size } : null;
+    }
+    const captured = this.captureSlotImage(iframe);
+    if (!captured) return null;
+    const size = this.clampValidTexSize(captured.width, captured.height);
+    if (!size) {
+      captured.close?.();
+      return null;
+    }
+    return { source: captured, size, ...(captured.close ? { close: () => captured.close?.() } : {}) };
+  }
+
   private uploadSlotTexture(slot: HtmlWidgetSlot): boolean {
     const drawFn = this.deps.device.queue.drawElementImageToTexture;
-    const size = drawFn ? this.readDefaultTexSize(slot.iframe) : null;
-    if (!drawFn || !size) return false;
-    const resized = this.ensureSlotTexture(slot, size.w, size.h);
-    if (!resized && !slot.needsUpload) return true;
-    if (!slot.texture) return false;
+    if (!drawFn) return false;
+    if (slot.texture && !slot.needsUpload) return true;
+    const resolved = this.resolveUploadSource(slot.iframe);
+    if (!resolved) return false;
     try {
-      drawFn.call(this.deps.device.queue, { source: slot.iframe }, { texture: slot.texture });
+      this.ensureSlotTexture(slot, resolved.size.w, resolved.size.h);
+      if (!slot.texture) return false;
+      drawFn.call(this.deps.device.queue, { source: resolved.source }, { texture: slot.texture });
       slot.needsUpload = false;
       return true;
     } catch {
       return false;
+    } finally {
+      resolved.close?.();
     }
   }
 }

@@ -63,6 +63,7 @@ interface ControllerState {
   sessionSnapshotSet: boolean;
   erroredThisTurn: Set<string>;
   domSnapshotByNodeId: Map<string, { html: string; rev: number }>;
+  autoCapturedKeys: Set<string>;
   domRevSeq: number;
 }
 
@@ -125,18 +126,28 @@ function commitSnapshotIfNeeded(
   deps.updateWidgetRuntime({ nodeId: widget.node_id, snapshotDataUrl: snap });
 }
 
+function captureMissingSnapshots(deps: WidgetBridgeDeps, state: ControllerState, visible: VisibleWidget[]): void {
+  if (!deps.captureRasterSnapshot) return;
+  for (const w of visible) {
+    if (w.bundle_id === "app.frame" || w.snapshot_data_url || w.error_message || !w.html?.trim()) continue;
+    const key = `${w.node_id}:${w.html.length}`;
+    if (state.autoCapturedKeys.has(key)) continue;
+    state.autoCapturedKeys.add(key);
+    triggerAsyncRasterCapture(deps, state, w);
+  }
+}
+
 function refreshWidgets(deps: WidgetBridgeDeps, state: ControllerState): void {
   const visible = deps.readVisibleWidgets();
   const active = deps.readActiveWidgetSession();
   if (state.lastActive !== null && active?.node_id !== state.lastActive.node_id) {
-    const lastStillPresent = visible.some((w) => w.node_id === state.lastActive?.node_id);
-    if (lastStillPresent) {
+    if (visible.some((w) => w.node_id === state.lastActive?.node_id))
       commitSnapshotIfNeeded(deps, state, state.lastActive);
-    }
     state.sessionSnapshotSet = false;
     state.sandboxNonce += 1;
   }
   state.lastActive = active;
+  captureMissingSnapshots(deps, state, visible);
   deps.onWidgetsUpdated(visible, active, state.sandboxNonce, buildHtmlSources(visible, state.domSnapshotByNodeId));
 }
 
@@ -255,6 +266,7 @@ export function createWidgetController(deps: WidgetBridgeDeps): WidgetController
     sessionSnapshotSet: false,
     erroredThisTurn: new Set<string>(),
     domSnapshotByNodeId: new Map(),
+    autoCapturedKeys: new Set<string>(),
     domRevSeq: 0,
   };
 
@@ -290,6 +302,7 @@ export function createWidgetController(deps: WidgetBridgeDeps): WidgetController
       state.sessionSnapshotSet = false;
       state.erroredThisTurn.clear();
       state.domSnapshotByNodeId.clear();
+      state.autoCapturedKeys.clear();
       state.sandboxNonce += 1;
     },
   };

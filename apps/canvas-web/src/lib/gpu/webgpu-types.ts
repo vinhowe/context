@@ -36,7 +36,10 @@ export interface GpuDeviceLike {
       dest: { texture: GpuTextureLike; premultipliedAlpha?: boolean; colorSpace?: "srgb" | "display-p3" },
       copySize: [number, number],
     ) => void;
-    drawElementImageToTexture?: (source: { source: HTMLElement }, dest: { texture: GpuTextureLike }) => void;
+    drawElementImageToTexture?: (
+      source: { source: HTMLElement | { readonly width: number; readonly height: number } },
+      dest: { texture: GpuTextureLike },
+    ) => void;
     submit: (commands: unknown[]) => void;
   };
   createShaderModule: (desc: { code: string }) => unknown;

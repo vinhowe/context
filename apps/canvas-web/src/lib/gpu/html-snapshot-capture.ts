@@ -75,7 +75,7 @@ export async function captureHtmlSnapshotDataUrl(opts: {
   probeCanvas.width = pxW;
   probeCanvas.height = pxH;
   probeCanvas.setAttribute("content", "drawable");
-  probeCanvas.style.cssText = `position:fixed;left:0;top:0;width:${cssW}px;height:${cssH}px;opacity:0;pointer-events:none;z-index:-1;`;
+  probeCanvas.style.cssText = `position:fixed;left:0;top:0;width:${cssW}px;height:${cssH}px;opacity:0.001;pointer-events:none;z-index:-1;`;
 
   const iframe = createRestingWidgetIframe("snapshot-capture");
   iframe.style.width = `${cssW}px`;
@@ -91,7 +91,7 @@ export async function captureHtmlSnapshotDataUrl(opts: {
         "load",
         () => {
           clearTimeout(timer);
-          requestAnimationFrame(() => resolve());
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
         },
         { once: true },
       );

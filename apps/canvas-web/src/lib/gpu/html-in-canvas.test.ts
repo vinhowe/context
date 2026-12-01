@@ -63,7 +63,7 @@ function makeFakeElement(tag: string): FakeEl {
 
 function makeFakeGpu(withDrawElement: boolean) {
   const textures: Array<GpuTextureLike & { destroyed: boolean }> = [];
-  const drawCalls: Array<{ source: HTMLElement; texture: GpuTextureLike }> = [];
+  const drawCalls: Array<{ source: unknown; texture: GpuTextureLike }> = [];
   const device: GpuDeviceLike = {
     limits: { maxTextureDimension2D: 4096 },
     queue: {
@@ -152,16 +152,70 @@ void describe("HTML-in-Canvas sanitization & resting srcdoc", () => {
 });
 
 void describe("HtmlInCanvasPool feature detection & WebGPU texture lifecycle", () => {
-  void it("detects HTML-in-Canvas only when both canvas and GPUQueue expose the API", () => {
+  void it("detects HTML-in-Canvas when canvas exposes getElementImageDefaultSize or Chrome 156 captureElementImage", () => {
     const gpuOn = makeFakeGpu(true);
     const gpuOff = makeFakeGpu(false);
-    const drawableCanvas = { content: "fallback", getElementImageDefaultSize: () => ({ width: 100, height: 100 }) };
+    const defaultSizeCanvas = { content: "fallback", getElementImageDefaultSize: () => ({ width: 100, height: 100 }) };
+    const captureCanvas = { content: "fallback", captureElementImage: () => ({ width: 200, height: 100 }) };
     const plainCanvas = {};
 
-    assert.equal(supportsHtmlInCanvas(drawableCanvas as unknown as HTMLCanvasElement, gpuOn.device), true);
-    assert.equal(supportsHtmlInCanvas(drawableCanvas as unknown as HTMLCanvasElement, gpuOff.device), false);
+    assert.equal(supportsHtmlInCanvas(defaultSizeCanvas as unknown as HTMLCanvasElement, gpuOn.device), true);
+    assert.equal(supportsHtmlInCanvas(captureCanvas as unknown as HTMLCanvasElement, gpuOn.device), true);
+    assert.equal(supportsHtmlInCanvas(captureCanvas as unknown as HTMLCanvasElement, gpuOff.device), false);
     assert.equal(supportsHtmlInCanvas(plainCanvas as unknown as HTMLCanvasElement, gpuOn.device), false);
     assert.equal(supportsHtmlInCanvas(null, gpuOn.device), false);
+  });
+
+  void it("uploads via Chrome 156 captureElementImage and closes ElementImage handles", () => {
+    const origDoc = globalThis.document;
+    globalThis.document = {
+      createElement: (tag: string) => makeFakeElement(tag) as unknown as HTMLElement,
+    } as unknown as Document;
+
+    try {
+      const children: FakeEl[] = [];
+      let closedCount = 0;
+      const canvasBase = makeFakeElement("canvas");
+      const canvas = Object.assign(canvasBase, {
+        content: "fallback",
+        appendChild: (el: FakeEl) => {
+          children.push(el);
+          return el;
+        },
+        captureElementImage: () => ({
+          width: 760,
+          height: 620,
+          close: () => {
+            closedCount += 1;
+          },
+        }),
+      }) as unknown as DrawableCanvasLike;
+
+      const { device, pipeline, textures, drawCalls } = makeFakeGpu(true);
+      const pool = new HtmlInCanvasPool({ canvas, device, pipeline, sampler: {}, maxDim: 4096 });
+      pool.syncSources(new Map([["w-c156", { html: "<div>Retina</div>", title: "R", revisionKey: "r1" }]]));
+      assert.equal(pool.resolve(makeWidgetHtmlDesc("w-c156"), true), null);
+
+      const iframe = children[0];
+      assert.ok(iframe);
+      iframe.dispatch("load");
+
+      const slot = pool.resolve(makeWidgetHtmlDesc("w-c156"), true);
+      assert.ok(slot);
+      assert.equal(slot.state, IMAGE_STATE_TEXTURE);
+      assert.equal(textures[0]?.width, 760);
+      assert.equal(textures[0]?.height, 620);
+      assert.equal(drawCalls.length, 1);
+      assert.equal(closedCount, 1);
+
+      // Cached steady-state frame does not re-capture or re-upload.
+      assert.ok(pool.resolve(makeWidgetHtmlDesc("w-c156"), true));
+      assert.equal(drawCalls.length, 1);
+      assert.equal(closedCount, 1);
+      pool.dispose();
+    } finally {
+      globalThis.document = origDoc;
+    }
   });
 
   void it("mounts scriptless drawable iframes, uploads on load & paint, and cleans up on dispose", () => {
