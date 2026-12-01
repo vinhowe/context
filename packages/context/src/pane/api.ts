@@ -76,4 +76,13 @@ export const panelApi: SidebarApi = {
   buildInfo: () => Promise.resolve({ runningSha: null, stagedSha: null }),
   onUpdateChanged: on("update:changed"),
   restartToUpdate: nothing,
+  canvasFramesSync: nothing,
+  canvasFramesInput: nothing,
+  canvasFramesReload: nothing,
+  canvasFramesDispose: nothing,
+  canvasFramesSnapshot: () => Promise.resolve(null),
+  canvasFramesInspect: () => Promise.resolve(null),
+  onCanvasFramePaint: () => nothing,
+  onCanvasFrameStatus: () => nothing,
+  onCanvasFrameVideo: () => nothing,
 };

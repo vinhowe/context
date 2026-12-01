@@ -71,6 +71,7 @@ function hydrateSubmoduleInWorktree(): void {
   if (git(ROOT, ["clone", "--shared", "--no-checkout", sourceT3, targetT3]) === null) return;
   if (git(targetT3, ["checkout", "--detach", "--quiet", sha]) === null) return;
   linkNodeModules(sourceT3, targetT3);
+  rmSync(join(ROOT, "node_modules/.cache/eslint"), { recursive: true, force: true });
 }
 
 configureHooks();
