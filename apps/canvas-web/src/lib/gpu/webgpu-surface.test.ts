@@ -228,7 +228,21 @@ void describe("Extended-sRGB target GPU texture format selection & HDR reconstru
       dispose: () => undefined,
     } as unknown as PdfRasterizer;
 
-    const pass = new ImagePass(device, "rgba16float", uniformBuf, { blobCache, pdfRasterizer });
+    let readyCount = 0;
+    let resolveBothReady!: () => void;
+    const bothReady = new Promise<void>((r) => {
+      resolveBothReady = r;
+    });
+    const pass = new ImagePass(device, "rgba16float", uniformBuf, {
+      blobCache,
+      pdfRasterizer,
+      mediaContext: {
+        onAssetReady: () => {
+          readyCount++;
+          if (readyCount === 2) resolveBothReady();
+        },
+      },
+    });
     const assets: ImageAssetDescriptor[] = [
       {
         texture_id: 1,
@@ -273,7 +287,7 @@ void describe("Extended-sRGB target GPU texture format selection & HDR reconstru
     };
 
     pass.prepare(frame);
-    await new Promise((r) => setTimeout(r, 15));
+    await bothReady;
 
     assert.equal(releasedHdr, 1);
     assert.equal(closedSdr, 1);

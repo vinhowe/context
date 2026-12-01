@@ -7,6 +7,7 @@ import { startIsolatedStack } from "./e2e/harness.ts";
 import {
   type InspectCard,
   queryInspectCards,
+  waitForInspect,
   waitForInspectCards,
   waitForInspectSection,
   waitForInspectSelectionBox,
@@ -33,13 +34,10 @@ async function waitForRestingCard(
   pred: (c: InspectCard) => boolean = (c) => !c.isEditing,
   timeoutMs = 6000,
 ): Promise<InspectCard> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const match = (await queryInspectCards(cdp)).find(pred);
-    if (match) return match;
-    await delay(100);
-  }
-  throw new Error("Timed out waiting for resting inspected card");
+  const ins = await waitForInspect(cdp, (v) => v.cards.some(pred), "resting inspected card", timeoutMs);
+  const match = ins.cards.find(pred);
+  if (!match) throw new Error("Timed out waiting for resting inspected card");
+  return match;
 }
 
 async function verifyLivePreviewAndOverlap(cdp: CdpSession): Promise<{

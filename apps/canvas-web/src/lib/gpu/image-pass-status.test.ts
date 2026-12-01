@@ -8,6 +8,10 @@ import { IMAGE_FLOATS_PER_QUAD } from "./image-shader.ts";
 import type { FrameView } from "./types.ts";
 import type { GpuBufferLike, GpuDeviceLike } from "./webgpu-types.ts";
 
+async function flushMicrotasks(): Promise<void> {
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+}
+
 function packU23(val: number): number {
   const buf = new ArrayBuffer(4);
   new Uint32Array(buf)[0] = val & 0x007f_ffff;
@@ -137,7 +141,7 @@ void describe("ImagePass status reporting", () => {
       },
     ];
     pass.prepare(makeFrame(quads, assets));
-    await new Promise((r) => setTimeout(r, 10));
+    await flushMicrotasks();
     assert.deepEqual(
       events.filter((e) => e.sha === shaOk),
       [
@@ -215,19 +219,19 @@ void describe("ImagePass status reporting", () => {
       },
     ];
     pass.prepare(makeFrame(quads, assets));
-    await new Promise((r) => setTimeout(r, 10));
+    await flushMicrotasks();
     assert.equal(fetches, 1);
     assert.deepEqual(events, ["loading", "missing"]);
 
     available = true;
     now = 13_999;
     pass.prepare(makeFrame(quads, assets));
-    await new Promise((r) => setTimeout(r, 10));
+    await flushMicrotasks();
     assert.equal(fetches, 1, "must stay cached before 4000ms cooldown expires");
 
     now = 14_000;
     pass.prepare(makeFrame(quads, assets));
-    await new Promise((r) => setTimeout(r, 10));
+    await flushMicrotasks();
     assert.equal(fetches, 2, "must retry fetch once 4000ms cooldown elapses");
     assert.deepEqual(events, ["loading", "missing", "loading", "loaded"]);
     pass.dispose();

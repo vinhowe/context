@@ -4,7 +4,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeAdapter } from "@livestore/adapter-node";
 import { createStorePromise, type Store } from "@livestore/livestore";
 import { createHub, type Hub } from "../../../../../hub/src/hub";
@@ -37,12 +37,12 @@ async function device(h: Hub, name: string): Promise<Store<typeof schema>> {
   return store;
 }
 
+const BASE_AT_MS = Date.parse("2026-10-14T12:00:00.000Z");
 let n = 0;
 const create = (device: string, text: string) =>
   events.create({
     id: `F${String(++n)}`,
-
-    at: new Date().toISOString(),
+    at: new Date(BASE_AT_MS + n * 1000).toISOString(),
     actor: "you",
     device,
     data: { entry: text, text },
@@ -60,8 +60,12 @@ const texts = (s: Store<typeof schema>) =>
   );
 
 async function until(pred: () => boolean): Promise<void> {
-  for (let i = 0; i < 300 && !pred(); i++) await new Promise((r) => setTimeout(r, 20));
-  expect(pred()).toBe(true);
+  await vi.waitFor(
+    () => {
+      expect(pred()).toBe(true);
+    },
+    { timeout: 6_000, interval: 20 },
+  );
 }
 
 describe("LiveStore over the hub", () => {
@@ -97,7 +101,7 @@ describe("LiveStore over the hub", () => {
     const ws = new WebSocket(`ws://127.0.0.1:${h.port}/sync`);
     await new Promise((r) => ws.addEventListener("open", r));
     ws.send(JSON.stringify({ t: "hello", device: "phone", after: 0 }));
-    const at = new Date().toISOString();
+    const at = "2026-10-14T12:05:00.000Z";
     const data = { entry: "p", text: "from the phone" };
     ws.send(
       JSON.stringify({

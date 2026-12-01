@@ -17,7 +17,11 @@ registerHooks({
   },
   load(url, context, nextLoad) {
     if (url === "mock:$canvas-wasm") {
-      return { format: "module", source: "export default async function() { return {}; }", shortCircuit: true };
+      return {
+        format: "module",
+        source: "export class WasmCanvas {}\nexport default async function() { return {}; }",
+        shortCircuit: true,
+      };
     }
     return nextLoad(url, context);
   },
@@ -157,12 +161,19 @@ void describe("createFrameViewReader", () => {
         },
       };
       const { canvas } = makeFakeWasmCanvas(config);
+      let resolveFontsUpdated!: () => void;
+      const fontsUpdated = new Promise<void>((r) => {
+        resolveFontsUpdated = r;
+      });
       const readFrameView = createFrameViewReader(canvas, new WebAssembly.Memory({ initial: 1 }), 9n, {
-        onFontsUpdated: () => updated++,
+        onFontsUpdated: () => {
+          updated++;
+          resolveFontsUpdated();
+        },
       });
 
       readFrameView(DEFAULT_QUERY);
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await fontsUpdated;
       assert.deepEqual(registered, ["NotoSansThai-Regular"]);
       assert.equal(updated, 1);
       assert.equal(config.neededFallbackScripts, 0);

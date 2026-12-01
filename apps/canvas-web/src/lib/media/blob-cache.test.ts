@@ -133,21 +133,27 @@ void describe("BlobCache", () => {
   void it("uses owner vs guest ?board= URLs and deduplicates concurrent in-flight fetches", async () => {
     const sha = await computeSha256Hex(JPEG_BYTES);
     const seen: { url: string; cache: string | undefined }[] = [];
+    let releaseFetch!: () => void;
+    const fetchGate = new Promise<void>((r) => {
+      releaseFetch = r;
+    });
     const cache = new BlobCache({
       indexedDBImpl: null,
       baseUrl: "https://canvas.test",
       fetchImpl: async (input, init) => {
         seen.push({ url: typeof input === "string" ? input : "", cache: init?.cache });
-        await new Promise((r) => setTimeout(r, 10));
+        await fetchGate;
         return makeResponse(200, JPEG_BYTES);
       },
     });
 
-    const [a, b, c] = await Promise.all([
+    const pending = Promise.all([
       cache.getBlobBytes(sha, "board/1"),
       cache.getBlobBytes(sha, "board/1"),
       cache.getBlobBytes(sha, "board/1"),
     ]);
+    releaseFetch();
+    const [a, b, c] = await pending;
     assert.equal(a.status, "loaded");
     assert.equal(b.status, "loaded");
     assert.equal(c.status, "loaded");

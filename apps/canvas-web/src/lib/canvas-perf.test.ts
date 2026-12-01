@@ -43,7 +43,8 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     assert.equal(prof.summary().frames, 0);
   });
 
-  void it("skips inactive WASM JSON overlay refreshes during active pan/zoom and flushes once on settle", async () => {
+  void it("skips inactive WASM JSON overlay refreshes during active pan/zoom and flushes once on settle", (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
     let zoom = 1.0;
     let zoomUpdates = 0;
     let fullRefreshes = 0;
@@ -85,8 +86,8 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     assert.equal(editReads, 0);
     assert.equal(zoomUpdates, 1);
 
-    // Wait for 120ms settle debounce -> flushes exact final zoom & 1 overlay refresh
-    await new Promise((r) => setTimeout(r, 150));
+    // Advance past 120ms settle debounce -> flushes exact final zoom & 1 overlay refresh
+    t.mock.timers.tick(150);
     assert.equal(fullRefreshes, 1);
     assert.equal(zoomUpdates, 2);
 

@@ -34,6 +34,7 @@ function makeMockPdfHarness(opts?: {
   pageSizes?: { w: number; h: number }[];
   detachPassedBuffer?: boolean;
   onRenderStart?: (taskIndex: number, controls: { resolve: () => void; reject: (e: unknown) => void }) => void;
+  onDestroy?: () => void;
 }): MockPdfHarness {
   const pageSizes = opts?.pageSizes ?? [
     { w: 612, h: 792 },
@@ -79,6 +80,7 @@ function makeMockPdfHarness(opts?: {
     },
     destroy: () => {
       destroyCalls++;
+      opts?.onDestroy?.();
     },
   };
 
@@ -149,7 +151,8 @@ void describe("PdfRasterizer", () => {
     rasterizer.dispose();
   });
 
-  void it("debounces burst requests, converts 0-based pageIndex to 1-based, and clamps to maxTextureDimension2D", async () => {
+  void it("debounces burst requests, converts 0-based pageIndex to 1-based, and clamps to maxTextureDimension2D", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
     const harness = makeMockPdfHarness();
     const rasterizer = new PdfRasterizer({
       debounceMs: 25,
@@ -159,6 +162,7 @@ void describe("PdfRasterizer", () => {
     });
     const bytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 9]);
     const ready: ImageBitmap[] = [];
+    const done = makeDeferred<undefined>();
     let errors = 0;
 
     rasterizer.requestPageBitmap({
@@ -167,7 +171,10 @@ void describe("PdfRasterizer", () => {
       pageIndex: 1,
       targetPxW: 300,
       targetPxH: 225,
-      onReady: (b) => ready.push(b),
+      onReady: (b) => {
+        ready.push(b);
+        done.resolve(undefined);
+      },
       onError: () => errors++,
     });
     rasterizer.requestPageBitmap({
@@ -176,11 +183,15 @@ void describe("PdfRasterizer", () => {
       pageIndex: 1,
       targetPxW: 2400,
       targetPxH: 1800,
-      onReady: (b) => ready.push(b),
+      onReady: (b) => {
+        ready.push(b);
+        done.resolve(undefined);
+      },
       onError: () => errors++,
     });
 
-    await new Promise((r) => setTimeout(r, 70));
+    t.mock.timers.tick(25);
+    await done.promise;
     assert.equal(errors, 0);
     assert.equal(ready.length, 1);
     assert.deepEqual(harness.requestedPages, [2]);
@@ -188,12 +199,17 @@ void describe("PdfRasterizer", () => {
     rasterizer.dispose();
   });
 
-  void it("cancels superseded in-flight renders without firing onError and reports out-of-range errors", async () => {
+  void it("cancels superseded in-flight renders without firing onError and reports out-of-range errors", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
     const controlsList: { resolve: () => void; reject: (e: unknown) => void }[] = [];
+    const firstStarted = makeDeferred<undefined>();
     const secondStarted = makeDeferred<undefined>();
+    const secondReady = makeDeferred<undefined>();
+    const oobErrored = makeDeferred<undefined>();
     const harness = makeMockPdfHarness({
       onRenderStart: (idx, controls) => {
         controlsList.push(controls);
+        if (idx === 0) firstStarted.resolve(undefined);
         if (idx === 1) secondStarted.resolve(undefined);
       },
     });
@@ -215,7 +231,8 @@ void describe("PdfRasterizer", () => {
       onReady: (b) => readyWidths.push(b.width),
       onError: () => errors++,
     });
-    await new Promise((r) => setTimeout(r, 25));
+    t.mock.timers.tick(5);
+    await firstStarted.promise;
     assert.equal(controlsList.length, 1);
 
     rasterizer.requestPageBitmap({
@@ -224,12 +241,16 @@ void describe("PdfRasterizer", () => {
       pageIndex: 0,
       targetPxW: 800,
       targetPxH: 1035,
-      onReady: (b) => readyWidths.push(b.width),
+      onReady: (b) => {
+        readyWidths.push(b.width);
+        secondReady.resolve(undefined);
+      },
       onError: () => errors++,
     });
+    t.mock.timers.tick(5);
     await secondStarted.promise;
     controlsList[1]!.resolve();
-    await new Promise((r) => setTimeout(r, 15));
+    await secondReady.promise;
 
     assert.equal(harness.cancelCalls, 1);
     assert.equal(errors, 0);
@@ -242,16 +263,24 @@ void describe("PdfRasterizer", () => {
       targetPxW: 200,
       targetPxH: 200,
       onReady: () => readyWidths.push(-1),
-      onError: () => errors++,
+      onError: () => {
+        errors++;
+        oobErrored.resolve(undefined);
+      },
     });
-    await new Promise((r) => setTimeout(r, 25));
+    t.mock.timers.tick(5);
+    await oobErrored.promise;
     assert.equal(errors, 1);
     rasterizer.dispose();
   });
 
-  void it("cancels timers/tasks and destroys cached documents on dispose()", async () => {
+  void it("cancels timers/tasks and destroys cached documents on dispose()", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const started = makeDeferred<undefined>();
+    const destroyed = makeDeferred<undefined>();
     const harness = makeMockPdfHarness({
-      onRenderStart: () => undefined,
+      onRenderStart: () => started.resolve(undefined),
+      onDestroy: () => destroyed.resolve(undefined),
     });
     const rasterizer = new PdfRasterizer({
       debounceMs: 5,
@@ -269,15 +298,24 @@ void describe("PdfRasterizer", () => {
       onReady: () => undefined,
       onError: () => undefined,
     });
-    await new Promise((r) => setTimeout(r, 25));
+    t.mock.timers.tick(5);
+    await started.promise;
     rasterizer.dispose();
-    await new Promise((r) => setTimeout(r, 10));
+    await destroyed.promise;
     assert.equal(harness.cancelCalls, 1);
     assert.equal(harness.destroyCalls, 1);
   });
 
-  void it("bounds concurrent page rasterizations to maxConcurrentRenders", async () => {
-    const controlsList: { resolve: () => void; reject: (e: unknown) => void }[] = [];
+  void it("bounds concurrent page rasterizations to maxConcurrentRenders", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    interface RenderControl {
+      resolve: () => void;
+      reject: (e: unknown) => void;
+    }
+    const controlsList: RenderControl[] = [];
+    const controlWaiters: ((ctrl: RenderControl) => void)[] = [];
+    const readyWaiters: (() => void)[] = [];
+    const twoStarted = makeDeferred<undefined>();
     let inFlight = 0;
     let maxInFlight = 0;
     const harness = makeMockPdfHarness({
@@ -285,7 +323,7 @@ void describe("PdfRasterizer", () => {
       onRenderStart: (_idx, controls) => {
         inFlight += 1;
         maxInFlight = Math.max(maxInFlight, inFlight);
-        controlsList.push({
+        const wrapped: RenderControl = {
           resolve: () => {
             inFlight -= 1;
             controls.resolve();
@@ -294,9 +332,17 @@ void describe("PdfRasterizer", () => {
             inFlight -= 1;
             controls.reject(e);
           },
-        });
+        };
+        const waiter = controlWaiters.shift();
+        if (waiter) waiter(wrapped);
+        else controlsList.push(wrapped);
+        if (controlsList.length === 2) twoStarted.resolve(undefined);
       },
     });
+    const nextControl = (): Promise<RenderControl> => {
+      const existing = controlsList.shift();
+      return existing ? Promise.resolve(existing) : new Promise((r) => controlWaiters.push(r));
+    };
     const rasterizer = new PdfRasterizer({
       debounceMs: 5,
       maxConcurrentRenders: 2,
@@ -313,19 +359,24 @@ void describe("PdfRasterizer", () => {
         pageIndex: p,
         targetPxW: 800,
         targetPxH: 1035,
-        onReady: () => readyCount++,
+        onReady: () => {
+          readyCount++;
+          readyWaiters.shift()?.();
+        },
         onError: () => assert.fail("unexpected error"),
       });
     }
 
-    await new Promise((r) => setTimeout(r, 25));
+    t.mock.timers.tick(5);
+    await twoStarted.promise;
     assert.equal(controlsList.length, 2);
     assert.equal(maxInFlight, 2);
 
-    while (readyCount < 6) {
-      const next = controlsList.shift();
-      if (next) next.resolve();
-      await new Promise((r) => setTimeout(r, 10));
+    for (let completed = 0; completed < 6; completed++) {
+      const next = await nextControl();
+      const settled = new Promise<void>((r) => readyWaiters.push(r));
+      next.resolve();
+      await settled;
     }
 
     assert.equal(readyCount, 6);

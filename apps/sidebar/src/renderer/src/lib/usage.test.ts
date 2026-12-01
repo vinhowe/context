@@ -2,10 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Count } from "$shared/usage";
 import { configureUsage, flushUsage, used } from "./usage";
 
+const FIXED_NOW = Date.parse("2026-10-05T14:03:20Z");
 let sent: Count[][] = [];
 
 beforeEach(() => {
-  vi.useFakeTimers({ now: Date.parse("2026-10-05T14:03:20Z") });
+  vi.useFakeTimers({ now: FIXED_NOW });
   sent = [];
   configureUsage({ where: () => ({ in: "today", row: "plan" }), send: (c) => sent.push(c) });
 });
@@ -27,7 +28,7 @@ describe("counting in the window", () => {
   });
 
   it("says when an agent was driving, for two minutes after its last key", () => {
-    Reflect.set(globalThis, "__usageDriven", Date.now());
+    Reflect.set(globalThis, "__usageDriven", FIXED_NOW);
     used("move.line", "j");
     vi.advanceTimersByTime(2 * 60_000);
     used("move.line", "j");
