@@ -73,6 +73,12 @@
   --color-destructive-foreground: light-dark(oklch(0.985 0 0), oklch(0.985 0 0));
   --color-draft: light-dark(oklch(0.62 0.17 45), oklch(0.76 0.14 55));
 
+  /* Micro-typography scale below Tailwind's text-xs (12px) for dense badges, keycaps, and metadata */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-3xs: 0.625rem;
+  --text-3xs--line-height: 0.875rem;
+
   /* Concentric radii exposed as Tailwind utilities (including shadcn rounded-sm/md/lg/xl) */
   --radius-control: 6px;
   --radius-panel: calc(6px + var(--inset-bar)); /* 10px */

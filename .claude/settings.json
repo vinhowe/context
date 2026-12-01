@@ -30,6 +30,8 @@
       "Bash(npx prettier --check *)",
       "Bash(node scripts/check-size.ts *)",
       "Bash(node scripts/check-size.ts)",
+      "Bash(node scripts/check-design.ts *)",
+      "Bash(node scripts/check-design.ts)",
       "Bash(node scripts/check.ts)",
       "Bash(git status *)",
       "Bash(git status)",

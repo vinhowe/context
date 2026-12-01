@@ -13,6 +13,8 @@
     "lint": "node --max-old-space-size=6144 node_modules/eslint/bin/eslint.js . --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
     "check:size": "node scripts/check-size.ts",
     "check:size:all": "node scripts/check-size.ts --all",
+    "check:design": "node scripts/check-design.ts",
+    "check:design:all": "node scripts/check-design.ts --all",
     "check": "node scripts/check.ts",
     "format": "prettier --write . --log-level warn --cache --cache-location node_modules/.cache/prettier",
     "format:check": "prettier --check . --log-level warn --cache --cache-location node_modules/.cache/prettier",

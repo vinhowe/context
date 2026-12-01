@@ -16,6 +16,7 @@ const TASKS: [name: string, command: string, args: string[]][] = [
   ["format", "pnpm", ["--loglevel=silent", "format:check"]],
   ["knip", "pnpm", ["--loglevel=silent", "knip"]],
   ["size", "node", ["scripts/check-size.ts"]],
+  ["design", "node", ["scripts/check-design.ts"]],
   ["tests", "pnpm", ["--loglevel=silent", "-r", "--parallel", ALL_TESTS ? "test:all" : "test"]],
 ];
 

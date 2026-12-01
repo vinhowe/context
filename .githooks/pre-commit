@@ -4,4 +4,5 @@
 cd "$(git rev-parse --show-toplevel)" || exit 1
 export NODE_COMPILE_CACHE="$PWD/node_modules/.cache/node-compile"
 node scripts/format-staged.ts || exit 1
-exec node scripts/check-size.ts --staged
+node scripts/check-size.ts --staged || exit 1
+exec node scripts/check-design.ts --staged
