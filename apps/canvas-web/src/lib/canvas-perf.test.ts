@@ -319,5 +319,23 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     prof.record({ nowMs: t, wasmPrepMs: 14.0, gpuRenderMs: 12.0, cpuMs: 26.0 });
     assert.equal(prof.hitches().length, 1);
     assert.equal(prof.hitches()[0]?.gapMs, 26);
+
+    // A 320ms compositor stall while RAF is armed (no noteWakeFromIdle) IS recorded instead of dropped
+    t += 320;
+    prof.record({ nowMs: t, wasmPrepMs: 0.5, gpuRenderMs: 0.5, cpuMs: 1.0 });
+    assert.equal(prof.hitches().length, 2);
+    assert.equal(prof.hitches()[0]?.gapMs, 320);
+
+    // A 90ms main-thread input stall across a wake boundary IS recorded via EventLatency
+    t += 220;
+    prof.noteWakeFromIdle();
+    prof.noteInput(t - 91, "pan_zoom");
+    prof.record({ nowMs: t, wasmPrepMs: 0.4, gpuRenderMs: 0.6, cpuMs: 1.0 });
+    assert.equal(prof.hitches().length, 3);
+    assert.equal(prof.hitches()[0]?.gapMs, 90);
+
+    // Snapshot FPS is bounded by inferred display refresh rate (never bogus 240 FPS on 60/120Hz)
+    const snap = prof.snapshot(t + 5);
+    assert.ok(snap.fps <= snap.refreshHz);
   });
 });

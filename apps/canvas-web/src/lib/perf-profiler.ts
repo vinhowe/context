@@ -45,7 +45,8 @@ export interface BeaconMetaInput {
 const RING_CAPACITY = 120;
 const GRAPH_SAMPLES = 64;
 const HITCH_RING_CAPACITY = 20;
-const ACTIVE_GAP_MAX_MS = 250;
+const ACTIVE_GAP_MAX_MS = 2000;
+const WAKE_STALL_INPUT_MS = 40;
 const IDLE_THRESHOLD_MS = 350;
 const HITCH_TOLERANCE_MS = 1.5;
 const LOAF_OVERLAP_WINDOW_MS = 120;
@@ -101,8 +102,9 @@ export class CanvasFrameProfiler {
   record(sample: FrameRecordInput): void {
     const gap = this.lastFrameTs > 0 ? sample.nowMs - this.lastFrameTs : 0;
     this.lastFrameTs = sample.nowMs;
-    const effectiveGap = clampActiveMs(gap, sample.cpuMs);
     const inputMs = this.consumeInputLatency(sample.nowMs - sample.cpuMs);
+    const wakeFallback = inputMs > WAKE_STALL_INPUT_MS ? Math.max(sample.cpuMs, inputMs) : sample.cpuMs;
+    const effectiveGap = clampActiveMs(gap, wakeFallback);
     const i = this.cursor;
     this.frameGaps[i] = effectiveGap;
     this.wasmPreps[i] = sample.wasmPrepMs;
@@ -231,7 +233,7 @@ export class CanvasFrameProfiler {
     const lastIdx = (this.cursor - 1 + RING_CAPACITY) % RING_CAPACITY;
     const lastCpu = k > 0 ? this.cpuTotals[lastIdx] : 0;
     return {
-      fps: isIdle ? 0 : recentFpsFromSamples(samples),
+      fps: isIdle ? 0 : Math.min(display.refreshHz, recentFpsFromSamples(samples)),
       isIdle,
       refreshHz: display.refreshHz,
       budgetMs: display.budgetMs,
