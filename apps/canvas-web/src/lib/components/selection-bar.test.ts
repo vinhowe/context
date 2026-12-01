@@ -30,7 +30,10 @@ void describe("SelectionBar, PdfRangeDialog, CanvasChrome & copy/catalog.toml", 
     assert.match(source, /p\.contextActions\.some\(\(a\) => a\.id === "edit\.delete_selection"\)/);
     assert.match(source, /disabled=\{!hasUnlockedSelection\}/);
     assert.match(js, /arrange\.toggle_lock/);
+    assert.match(source, /data-selection-action="toggle_aspect_lock"/);
+    assert.match(js, /arrange\.toggle_aspect_lock/);
     assert.match(server.js, /'data-selection-action':\s*'toggle_lock'/);
+    assert.match(server.js, /'data-selection-action':\s*'toggle_aspect_lock'/);
     assert.match(server.js, /'aria-pressed'/);
   });
 
@@ -64,6 +67,7 @@ void describe("SelectionBar, PdfRangeDialog, CanvasChrome & copy/catalog.toml", 
     assert.match(source, /subscribeMediaImportUi/);
     assert.match(source, /role="status"/);
     assert.match(source, /activeMediaLock=\{p\.selectionOverlay\.active_media_lock\}/);
+    assert.match(source, /activeAspectLock=\{p\.selectionOverlay\.active_aspect_lock\}/);
     assert.match(source, /contextActions=\{p\.selectionOverlay\.context_actions\}/);
     assert.match(source, /<PdfRangeDialog\b/);
     assert.match(js, /subscribeMediaImportUi/);

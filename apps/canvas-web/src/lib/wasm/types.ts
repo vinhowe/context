@@ -182,6 +182,7 @@ export interface SelectionOverlayView {
   active_section_style: SectionStyleView | null;
   active_connector_style: ConnectorStyleView | null;
   active_media_lock: boolean | null;
+  active_aspect_lock: boolean | null;
   can_group: boolean;
   can_ungroup: boolean;
   context_actions: ContextAction[];
@@ -207,6 +208,7 @@ export const EMPTY_SELECTION_OVERLAY: SelectionOverlayView = {
   active_section_style: null,
   active_connector_style: null,
   active_media_lock: null,
+  active_aspect_lock: null,
   can_group: false,
   can_ungroup: false,
   context_actions: [],

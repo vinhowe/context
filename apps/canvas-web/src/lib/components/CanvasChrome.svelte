@@ -182,6 +182,7 @@
       canGroup={p.selectionOverlay.can_group}
       canUngroup={p.selectionOverlay.can_ungroup}
       activeMediaLock={p.selectionOverlay.active_media_lock}
+      activeAspectLock={p.selectionOverlay.active_aspect_lock}
       contextActions={p.selectionOverlay.context_actions}
       textStyle={p.editingTextStyle ?? p.selectionOverlay.active_text_style}
       inkStyle={p.isEditing ? null : p.selectionOverlay.active_ink_style}

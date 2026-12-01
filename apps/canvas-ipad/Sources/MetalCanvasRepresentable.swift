@@ -436,6 +436,9 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     if action.id == "arrange.toggle_lock" {
       return action.copy_id == "action.unlock_selection" ? "lock.open" : "lock"
     }
+    if action.id == "arrange.toggle_aspect_lock" {
+      return action.copy_id == "action.unlock_aspect_ratio" ? "aspectratio.fill" : "aspectratio"
+    }
     return symbolName(for: action.id)
   }
 
@@ -446,6 +449,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     case "arrange.group": return "square.on.square.dashed"
     case "arrange.ungroup": return "rectangle.on.rectangle.slash"
     case "arrange.toggle_lock": return "lock"
+    case "arrange.toggle_aspect_lock": return "aspectratio"
     case "arrange.unlock_all_media": return "lock.open"
     case "connector.cycle_caps": return "arrow.left.and.right"
     case "connector.edit_label": return "tag"

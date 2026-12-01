@@ -2928,6 +2928,18 @@ template = "Lock"
 status = "draft"
 template = "Unlock"
 
+[entries."action.toggle_aspect_lock"]
+status = "draft"
+template = "Lock / Unlock Aspect Ratio"
+
+[entries."action.lock_aspect_ratio"]
+status = "draft"
+template = "Lock aspect ratio"
+
+[entries."action.unlock_aspect_ratio"]
+status = "draft"
+template = "Unlock aspect ratio"
+
 [entries."action.unlock_all_media"]
 status = "draft"
 template = "Unlock All Media"

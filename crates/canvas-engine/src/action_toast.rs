@@ -201,6 +201,7 @@ const fn success_toast_policy(id: ActionId) -> SuccessToastPolicy {
         | ActionId::BringForward
         | ActionId::SendBackward
         | ActionId::ToggleLock
+        | ActionId::ToggleAspectLock
         | ActionId::UnlockAllMedia
         | ActionId::EditSelectedCard
         | ActionId::EnterSelection

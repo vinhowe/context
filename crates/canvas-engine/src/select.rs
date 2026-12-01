@@ -25,8 +25,8 @@ use crate::keymap::{MOD_ALT, MOD_PRIMARY, MOD_SHIFT};
 use crate::scene::EffectiveScene;
 use crate::selection_style::{
     ConnectorStyleView, InkStyleView, PropertyState, SectionStyleView, TextStyleView,
-    selected_connector_style, selected_ink_style, selected_media_lock, selected_section_style,
-    selected_text_style,
+    selected_aspect_lock, selected_connector_style, selected_ink_style, selected_media_lock,
+    selected_section_style, selected_text_style,
 };
 use crate::state::{
     AltDragClones, CreatingConnectorState, DraggingConnectorEndState, DraggingState, InputModality,
@@ -131,6 +131,7 @@ pub struct SelectionOverlayView {
     pub active_section_style: Option<SectionStyleView>,
     pub active_connector_style: Option<ConnectorStyleView>,
     pub active_media_lock: Option<PropertyState<bool>>,
+    pub active_aspect_lock: Option<PropertyState<bool>>,
     pub can_group: bool,
     pub can_ungroup: bool,
     pub context_actions: Vec<ContextAction>,
@@ -556,13 +557,28 @@ fn pointer_move_lasso(engine: &mut CanvasEngine, world: Vec2) {
     engine.selection = next_sel;
 }
 
+fn resize_default_aspect_lock(originals: &BTreeMap<NodeId, Node>) -> bool {
+    let mut saw_resizable = false;
+    for node in originals.values() {
+        if !node.supports_aspect_lock() {
+            continue;
+        }
+        saw_resizable = true;
+        if !node.is_aspect_locked() {
+            return false;
+        }
+    }
+    saw_resizable
+}
+
 fn pointer_move_resize(engine: &mut CanvasEngine, world: Vec2, shift: bool, alt: bool) {
-    let state = {
+    let (state, aspect_lock) = {
         let ToolState::Resizing(res) = &mut engine.tool else {
             return;
         };
-        res.last_preview = Some((world, shift, alt));
-        res.clone()
+        let aspect_lock = resize_default_aspect_lock(&res.originals) || shift;
+        res.last_preview = Some((world, aspect_lock, alt));
+        (res.clone(), aspect_lock)
     };
     let font_gen = engine.fonts.generation();
     apply_resize_preview(
@@ -571,7 +587,7 @@ fn pointer_move_resize(engine: &mut CanvasEngine, world: Vec2, shift: bool, alt:
         &state,
         world,
         ResizeFlags {
-            aspect_lock: shift,
+            aspect_lock,
             from_center: alt,
         },
     );
@@ -2373,6 +2389,7 @@ pub fn project_selection_overlay(engine: &CanvasEngine) -> SelectionOverlayView 
         active_section_style: selected_section_style(engine),
         active_connector_style: selected_connector_style(engine),
         active_media_lock: selected_media_lock(engine),
+        active_aspect_lock: selected_aspect_lock(engine),
         can_group: can_group_selection(engine),
         can_ungroup: can_ungroup_selection(engine),
         context_actions: selection_context_actions(engine, false),
@@ -2690,6 +2707,7 @@ pub fn selection_context_actions(engine: &CanvasEngine, is_apple: bool) -> Vec<C
             (ActionId::UngroupSelection, false),
             (ActionId::CycleConnectorCaps, false),
             (ActionId::ToggleLock, false),
+            (ActionId::ToggleAspectLock, false),
             (ActionId::DuplicateSelection, false),
             (ActionId::BringForward, false),
             (ActionId::SendBackward, false),
@@ -2702,6 +2720,15 @@ pub fn selection_context_actions(engine: &CanvasEngine, is_apple: bool) -> Vec<C
                 let (copy_id, title) = match selected_media_lock(engine) {
                     Some(PropertyState::Same(true)) => ("action.unlock_selection", "Unlock"),
                     _ => ("action.lock_selection", "Lock"),
+                };
+                copy_id.clone_into(&mut action.copy_id);
+                title.clone_into(&mut action.fallback_title);
+            } else if id == ActionId::ToggleAspectLock {
+                let (copy_id, title) = match selected_aspect_lock(engine) {
+                    Some(PropertyState::Same(true)) => {
+                        ("action.unlock_aspect_ratio", "Unlock aspect ratio")
+                    }
+                    _ => ("action.lock_aspect_ratio", "Lock aspect ratio"),
                 };
                 copy_id.clone_into(&mut action.copy_id);
                 title.clone_into(&mut action.fallback_title);

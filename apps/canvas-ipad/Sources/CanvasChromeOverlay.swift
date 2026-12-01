@@ -475,6 +475,9 @@ struct CanvasChromeOverlay: View {
     let hasMediaSelection = bridge.selectionOverlay.context_actions.contains {
       $0.id == "arrange.toggle_lock"
     }
+    let hasAspectLockSelection = bridge.selectionOverlay.context_actions.contains {
+      $0.id == "arrange.toggle_aspect_lock"
+    }
     let hasUnlockedSelection = bridge.selectionOverlay.context_actions.contains {
       $0.id == "edit.delete_selection"
     }
@@ -486,6 +489,8 @@ struct CanvasChromeOverlay: View {
       canUngroup: bridge.selectionOverlay.can_ungroup,
       hasMediaSelection: hasMediaSelection,
       activeMediaLock: bridge.activeMediaLock,
+      hasAspectLockSelection: hasAspectLockSelection,
+      activeAspectLock: bridge.activeAspectLock,
       hasUnlockedSelection: hasUnlockedSelection,
       maxWidth: availableBarWidth,
       textStyle: bridge.editSession.map { CanvasTextStyle(cardStyle: $0.style) }

@@ -164,6 +164,16 @@ extension CanvasEngineBridge {
         nextLockState = .mixed
       }
       if nextLockState != mediaLockState { mediaLockState = nextLockState }
+      let hasAspectToggle = decoded.context_actions.contains { $0.id == "arrange.toggle_aspect_lock" }
+      let nextAspectState: CanvasMediaLockState
+      if !hasAspectToggle {
+        nextAspectState = .none
+      } else if let locked = decoded.active_aspect_lock {
+        nextAspectState = locked ? .locked : .unlocked
+      } else {
+        nextAspectState = .mixed
+      }
+      if nextAspectState != aspectLockState { aspectLockState = nextAspectState }
     }
   }
 

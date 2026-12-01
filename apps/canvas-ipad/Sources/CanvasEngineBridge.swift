@@ -54,10 +54,19 @@ final class CanvasEngineBridge {
   var editingConnectorId: String? = nil
   var selectionOverlay: CanvasSelectionOverlay = .empty
   var mediaLockState: CanvasMediaLockState = .none
+  var aspectLockState: CanvasMediaLockState = .none
   var editSession: CanvasEditSession? = nil
 
   var activeMediaLock: Bool? {
     switch mediaLockState {
+    case .locked: return true
+    case .unlocked: return false
+    case .none, .mixed: return nil
+    }
+  }
+
+  var activeAspectLock: Bool? {
+    switch aspectLockState {
     case .locked: return true
     case .unlocked: return false
     case .none, .mixed: return nil

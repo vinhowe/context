@@ -452,6 +452,9 @@ pub struct Node {
     pub extra: BTreeMap<String, serde_json::Value>,
 }
 
+/// Key stored inside `Node.extra` when a node's aspect-ratio lock diverges from its kind default.
+pub const ASPECT_LOCKED_EXTRA_KEY: &str = "aspect_locked";
+
 impl Node {
     /// Return `true` if this node is locked against interactive selection, transforms, and deletion.
     #[must_use]
@@ -463,6 +466,52 @@ impl Node {
                 ..
             }
         )
+    }
+
+    /// Return `true` if this node kind supports aspect-ratio locking during resize.
+    #[must_use]
+    pub const fn supports_aspect_lock(&self) -> bool {
+        matches!(
+            self.kind,
+            NodeKind::Media { .. }
+                | NodeKind::Card { .. }
+                | NodeKind::Section { .. }
+                | NodeKind::Widget { .. }
+                | NodeKind::Ink(_)
+        )
+    }
+
+    /// Default aspect-ratio lock state by node kind (Figma-style: ON for Media [images, PDFs], OFF otherwise).
+    #[must_use]
+    pub const fn default_aspect_locked(&self) -> bool {
+        matches!(self.kind, NodeKind::Media { .. })
+    }
+
+    /// Explicit per-node aspect-ratio lock override stored in `extra`, if any.
+    #[must_use]
+    pub fn aspect_locked_override(&self) -> Option<bool> {
+        self.extra
+            .get(ASPECT_LOCKED_EXTRA_KEY)
+            .and_then(serde_json::Value::as_bool)
+    }
+
+    /// Effective aspect-ratio lock state (explicit override if set, else kind default).
+    #[must_use]
+    pub fn is_aspect_locked(&self) -> bool {
+        self.aspect_locked_override()
+            .unwrap_or_else(|| self.default_aspect_locked())
+    }
+
+    /// Set this node's aspect-ratio lock state, omitting the `extra` key when matching the kind default.
+    pub fn set_aspect_locked(&mut self, locked: bool) {
+        if locked == self.default_aspect_locked() {
+            self.extra.remove(ASPECT_LOCKED_EXTRA_KEY);
+        } else {
+            self.extra.insert(
+                ASPECT_LOCKED_EXTRA_KEY.to_owned(),
+                serde_json::Value::Bool(locked),
+            );
+        }
     }
 
     /// Validate that bounds, rotation, and any variant-specific coordinates are finite.

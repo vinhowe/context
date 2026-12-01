@@ -330,6 +330,24 @@ pub fn selected_media_lock(engine: &CanvasEngine) -> Option<PropertyState<bool>>
     locked.finish()
 }
 
+/// Aggregated aspect-ratio lock state projected when the selection targets resizable unlocked nodes.
+#[must_use]
+pub fn selected_aspect_lock(engine: &CanvasEngine) -> Option<PropertyState<bool>> {
+    if engine.selection.is_empty() || matches!(engine.tool, ToolState::EditingText { .. }) {
+        return None;
+    }
+    let mut locked = PropertyFold::new();
+    for id in selected_style_target_ids(engine) {
+        if let Some(node) = engine.sync.view_doc.nodes.get(&id)
+            && !node.is_locked()
+            && node.supports_aspect_lock()
+        {
+            locked.push_eq(node.is_aspect_locked());
+        }
+    }
+    locked.finish()
+}
+
 /// Apply a style mutation across all currently targeted Card/Loose-Text nodes atomically.
 pub fn mutate_selected_card_style(engine: &mut CanvasEngine, mut f: impl FnMut(&mut CardStyle)) {
     let mut updated = Vec::new();

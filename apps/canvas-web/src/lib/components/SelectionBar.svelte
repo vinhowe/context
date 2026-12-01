@@ -9,6 +9,7 @@
     LockOpen,
     Minus,
     Plus,
+    Proportions,
     Trash,
     Ungroup,
   } from "@lucide/svelte";
@@ -33,6 +34,7 @@
     canGroup: boolean;
     canUngroup: boolean;
     activeMediaLock: boolean | null;
+    activeAspectLock?: boolean | null;
     contextActions: ContextAction[];
     textStyle: TextStyleView | null;
     inkStyle: InkStyleView | null;
@@ -50,10 +52,18 @@
   const canToggleLock = $derived(
     p.activeMediaLock !== null || p.contextActions.some((a) => a.id === "arrange.toggle_lock"),
   );
+  const canToggleAspectLock = $derived(
+    p.activeAspectLock !== null && p.activeAspectLock !== undefined
+      ? true
+      : p.contextActions.some((a) => a.id === "arrange.toggle_aspect_lock"),
+  );
   const hasUnlockedSelection = $derived(p.contextActions.some((a) => a.id === "edit.delete_selection"));
   const isMediaLocked = $derived(p.activeMediaLock === true);
   const lockCopyId = $derived(isMediaLocked ? "action.unlock_selection" : "action.lock_selection");
   const lockLabel = $derived(copyText(copyStore, lockCopyId).text);
+  const isAspectLocked = $derived(p.activeAspectLock === true);
+  const aspectLockCopyId = $derived(isAspectLocked ? "action.unlock_aspect_ratio" : "action.lock_aspect_ratio");
+  const aspectLockLabel = $derived(copyText(copyStore, aspectLockCopyId).text);
   const apple = $derived(Boolean(p.isApple));
 
   function preventFocusLoss(e: MouseEvent): void {
@@ -160,6 +170,20 @@
               {:else}
                 <Lock class="size-3.5" />
               {/if}
+            </Button>
+          </CanvasTooltip>
+        {/if}
+        {#if canToggleAspectLock}
+          <CanvasTooltip label={aspectLockLabel} side="top">
+            <Button
+              data-selection-action="toggle_aspect_lock"
+              variant={isAspectLocked ? "default" : "ghost"}
+              aria-pressed={p.activeAspectLock === null || p.activeAspectLock === undefined ? "mixed" : isAspectLocked}
+              aria-label={aspectLockLabel}
+              class="px-1.5"
+              onclick={() => p.onRunAction("arrange.toggle_aspect_lock")}
+            >
+              <Proportions class="size-3.5" />
             </Button>
           </CanvasTooltip>
         {/if}

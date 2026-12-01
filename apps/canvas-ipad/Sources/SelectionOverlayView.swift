@@ -144,6 +144,7 @@ struct CanvasSelectionOverlay: Codable, Equatable, Sendable {
   let active_section_style: CanvasSectionStyle?
   let active_connector_style: CanvasConnectorStyle?
   let active_media_lock: Bool?
+  let active_aspect_lock: Bool?
   let can_group: Bool
   let can_ungroup: Bool
   let context_actions: [CanvasContextAction]
@@ -168,6 +169,7 @@ struct CanvasSelectionOverlay: Codable, Equatable, Sendable {
     active_section_style: nil,
     active_connector_style: nil,
     active_media_lock: nil,
+    active_aspect_lock: nil,
     can_group: false,
     can_ungroup: false,
     context_actions: [],

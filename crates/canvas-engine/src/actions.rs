@@ -9,7 +9,8 @@ use crate::hierarchy::{
 };
 use crate::select::{delete_selection, duplicate_selection, nudge_selection, reorder_selection};
 use crate::selection_style::{
-    PropertyState, cycle_selection_connector_caps, selected_media_lock, selected_style_target_ids,
+    PropertyState, cycle_selection_connector_caps, selected_aspect_lock, selected_media_lock,
+    selected_style_target_ids,
 };
 use crate::widget::WidgetCreateSpec;
 use crate::{CanvasEngine, ToolMode, ToolState};
@@ -69,6 +70,7 @@ pub enum ActionId {
     BringForward,
     SendBackward,
     ToggleLock,
+    ToggleAspectLock,
     UnlockAllMedia,
     EditSelectedCard,
     EnterSelection,
@@ -677,6 +679,27 @@ pub const ALL_ACTIONS: &[ActionMeta] = &[
         ui_key_mods: 3,
     },
     ActionMeta {
+        id: ActionId::ToggleAspectLock,
+        key: "arrange.toggle_aspect_lock",
+        copy_id: "action.toggle_aspect_lock",
+        fallback_title: "Lock / Unlock Aspect Ratio",
+        category: "Arrange",
+        keywords: &[
+            "aspect",
+            "ratio",
+            "proportions",
+            "constrain",
+            "lock",
+            "resize",
+            "media",
+            "image",
+            "pdf",
+        ],
+        default_chord: None,
+        ui_key_input: None,
+        ui_key_mods: 0,
+    },
+    ActionMeta {
         id: ActionId::UnlockAllMedia,
         key: "arrange.unlock_all_media",
         copy_id: "action.unlock_all_media",
@@ -899,6 +922,11 @@ pub fn action_check(engine: &CanvasEngine, id: ActionId) -> Option<ActionCheckSt
             checked: matches!(state, PropertyState::Same(true)),
             mixed: state.is_mixed(),
         }),
+        ActionId::ToggleAspectLock => selected_aspect_lock(engine).map(|state| ActionCheckState {
+            kind: ActionCheckKind::Checkbox,
+            checked: matches!(state, PropertyState::Same(true)),
+            mixed: state.is_mixed(),
+        }),
         _ => None,
     }
 }
@@ -975,6 +1003,15 @@ fn lock_and_selection_availability(engine: &CanvasEngine, id: ActionId) -> Actio
     match id {
         ActionId::ToggleLock if selected_media_lock(engine).is_none() => {
             ActionAvailability::Disabled("action.reason_requires_media")
+        }
+        ActionId::ToggleAspectLock if selected_aspect_lock(engine).is_none() => {
+            if engine.selection.is_empty() {
+                ActionAvailability::Disabled("action.reason_requires_selection")
+            } else if !has_unlocked_selection(engine) {
+                ActionAvailability::Disabled("action.reason_locked")
+            } else {
+                ActionAvailability::Hidden
+            }
         }
         ActionId::UnlockAllMedia if !engine.sync.view_doc.nodes.values().any(Node::is_locked) => {
             ActionAvailability::Hidden
@@ -1125,6 +1162,7 @@ fn apply_selection_action(engine: &mut CanvasEngine, id: ActionId) -> ActionEffe
         ActionId::BringForward => reorder_selection(engine, true),
         ActionId::SendBackward => reorder_selection(engine, false),
         ActionId::ToggleLock => toggle_selection_lock(engine),
+        ActionId::ToggleAspectLock => toggle_selection_aspect_lock(engine),
         ActionId::UnlockAllMedia => unlock_all_media(engine),
         ActionId::EditSelectedCard | ActionId::EnterSelection => return enter_selection(engine),
         ActionId::EscapeContext => return escape_context(engine),
@@ -1150,6 +1188,30 @@ fn toggle_selection_lock(engine: &mut CanvasEngine) {
             if let NodeKind::Media { is_locked, .. } = &mut next.kind {
                 *is_locked = next_locked;
             }
+            updated.push(next);
+        }
+    }
+    if !updated.is_empty() {
+        let _ = engine.dispatch(&Command::UpdateNodes {
+            nodes: updated,
+            agent_turn: None,
+        });
+    }
+}
+
+fn toggle_selection_aspect_lock(engine: &mut CanvasEngine) {
+    let Some(state) = selected_aspect_lock(engine) else {
+        return;
+    };
+    let next_locked = !matches!(state, PropertyState::Same(true));
+    let mut updated = Vec::new();
+    for id in selected_style_target_ids(engine) {
+        let Some(existing) = engine.sync.view_doc.nodes.get(&id) else {
+            continue;
+        };
+        if !existing.is_locked() && existing.supports_aspect_lock() {
+            let mut next = existing.clone();
+            next.set_aspect_locked(next_locked);
             updated.push(next);
         }
     }

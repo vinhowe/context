@@ -13,6 +13,8 @@ struct SelectionBarView: View {
   let canUngroup: Bool
   var hasMediaSelection: Bool = false
   var activeMediaLock: Bool? = nil
+  var hasAspectLockSelection: Bool = false
+  var activeAspectLock: Bool? = nil
   var hasUnlockedSelection: Bool = true
   var maxWidth: CGFloat? = nil
   let textStyle: CanvasTextStyle?
@@ -413,6 +415,27 @@ struct SelectionBarView: View {
         id: "selection.toggle_lock",
         label: lockLabel,
         shortcut: "⇧⌘L",
+        placement: .top
+      )
+    }
+
+    if hasAspectLockSelection {
+      let isAllAspectLocked = activeAspectLock == true
+      let aspectLabel = isAllAspectLocked ? "Unlock aspect ratio" : "Lock aspect ratio"
+      Button {
+        tooltipCoordinator?.dismiss()
+        onRunAction("arrange.toggle_aspect_lock")
+      } label: {
+        Image(systemName: isAllAspectLocked ? "aspectratio.fill" : "aspectratio")
+          .font(.body.weight(.medium))
+      }
+      .buttonStyle(ConcentricBarButtonStyle(active: isAllAspectLocked))
+      .accessibilityLabel(aspectLabel)
+      .accessibilityValue(isAllAspectLocked ? "Locked" : "Unlocked")
+      .accessibilityIdentifier("selection-toggle-aspect-lock")
+      .canvasHoverTooltip(
+        id: "selection.toggle_aspect_lock",
+        label: aspectLabel,
         placement: .top
       )
     }
