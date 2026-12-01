@@ -1,0 +1,77 @@
+#!/usr/bin/env node
+// Configures git hooks and hydrates the read-only `vendor/t3code` submodule inside linked worktrees
+// by borrowing the main checkout's local git objects and node_modules (zero network, clean git status).
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+
+const ROOT = resolve(import.meta.dirname, "..");
+const SUBMODULE_REL = "vendor/t3code";
+const T3_PACKAGES = ["client-runtime", "contracts", "shared", "ssh"] as const;
+
+function git(cwd: string, args: readonly string[]): string | null {
+  try {
+    return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return null;
+  }
+}
+
+function configureHooks(): void {
+  if (git(ROOT, ["rev-parse", "--git-dir"])) {
+    git(ROOT, ["config", "core.hooksPath", ".githooks"]);
+  }
+}
+
+function mainCheckoutRoot(): string | null {
+  const gitDir = git(ROOT, ["rev-parse", "--path-format=absolute", "--git-dir"]);
+  const commonDir = git(ROOT, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+  if (!gitDir || !commonDir || gitDir === commonDir) return null;
+  return dirname(commonDir);
+}
+
+function pinnedSubmoduleSha(): string | null {
+  const line = git(ROOT, ["ls-tree", "HEAD", SUBMODULE_REL]);
+  const match = line ? /^160000 commit ([0-9a-f]{40})\t/.exec(line) : null;
+  return match?.[1] ?? null;
+}
+
+function linkNodeModules(sourceT3: string, targetT3: string): void {
+  const pairs: [string, string][] = [
+    [join(sourceT3, "node_modules"), join(targetT3, "node_modules")],
+    ...T3_PACKAGES.map((pkg): [string, string] => [
+      join(sourceT3, "packages", pkg, "node_modules"),
+      join(targetT3, "packages", pkg, "node_modules"),
+    ]),
+  ];
+  for (const [src, dst] of pairs) {
+    if (existsSync(src) && !existsSync(dst)) {
+      symlinkSync(src, dst, "dir");
+    }
+  }
+}
+
+function hydrateSubmoduleInWorktree(): void {
+  const targetT3 = join(ROOT, SUBMODULE_REL);
+  const mainRoot = mainCheckoutRoot();
+  if (!mainRoot) return;
+  const sourceT3 = join(mainRoot, SUBMODULE_REL);
+  if (!existsSync(join(sourceT3, "tsconfig.base.json"))) return;
+
+  if (existsSync(join(targetT3, "tsconfig.base.json"))) {
+    linkNodeModules(sourceT3, targetT3);
+    return;
+  }
+
+  const sha = pinnedSubmoduleSha();
+  if (!sha) return;
+  if (existsSync(targetT3) && readdirSync(targetT3).length > 0) return;
+  rmSync(targetT3, { recursive: true, force: true });
+
+  if (git(ROOT, ["clone", "--shared", "--no-checkout", sourceT3, targetT3]) === null) return;
+  if (git(targetT3, ["checkout", "--detach", "--quiet", sha]) === null) return;
+  linkNodeModules(sourceT3, targetT3);
+}
+
+configureHooks();
+hydrateSubmoduleInWorktree();

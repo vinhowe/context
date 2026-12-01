@@ -8,7 +8,7 @@
     "node": ">=26"
   },
   "scripts": {
-    "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
+    "prepare": "node scripts/prepare-worktree.ts",
     "typecheck": "tsc -p . && pnpm -r typecheck",
     "lint": "node --max-old-space-size=6144 node_modules/eslint/bin/eslint.js . --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content",
     "check:size": "node scripts/check-size.ts",
