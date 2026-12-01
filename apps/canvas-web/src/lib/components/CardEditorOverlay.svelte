@@ -151,7 +151,7 @@
   const boxStyle = $derived(editorBoxStyle(session));
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
+<!-- svelte-ignore a11y_no_static_element_interactions (clicking host padding forwards focus into the mounted CodeMirror editor) -->
 <div
   bind:this={hostEl}
   data-card-editor={session.node_id}

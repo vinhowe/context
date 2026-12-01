@@ -101,7 +101,9 @@
       <Terminal class="size-3.5 text-muted-foreground" />
       <code class="min-w-0 flex-1 truncate font-mono text-[0.6875rem]">{item.input.split("\n")[0]}</code>
       {#if item.status === "running"}
-        <Badge variant="outline" class="animate-pulse"><Text text={copy("agents.item.running")} /></Badge>
+        <Badge variant="outline" class="animate-pulse motion-reduce:animate-none">
+          <Text text={copy("agents.item.running")} />
+        </Badge>
       {:else if item.exitCode !== undefined}
         <Badge variant={item.exitCode === 0 ? "secondary" : "destructive"}>
           <Text text={copy("agents.item.exit", { code: item.exitCode })} />
@@ -164,7 +166,7 @@
           class={cn(
             "mt-1 size-2 shrink-0 border",
             step.status === "completed" && "border-foreground bg-foreground",
-            step.status === "running" && "animate-pulse border-sky-500 bg-sky-500",
+            step.status === "running" && "animate-pulse motion-reduce:animate-none border-sky-500 bg-sky-500",
           )}
         ></span>
         <span

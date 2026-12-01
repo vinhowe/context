@@ -289,7 +289,7 @@ function lintSvelteIgnoreReason(ctx: FileLintCtx): void {
         line,
         rule: "design/svelte-ignore-reason",
         subject: codes || "svelte-ignore",
-        message: `Add a brief reason to \`svelte-ignore\` (e.g. \`<!-- svelte-ignore ${sample} -- reason -->\`).`,
+        message: `Add a brief parenthetical reason to \`svelte-ignore\` (e.g. \`<!-- svelte-ignore ${sample} (reason) -->\`).`,
       });
     }
   }

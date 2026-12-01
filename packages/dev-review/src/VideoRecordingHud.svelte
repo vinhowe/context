@@ -64,7 +64,7 @@
 <style>
   .dr-rec-frame {
     position: fixed;
-    z-index: 9992;
+    z-index: 92;
     pointer-events: none;
     border-radius: 6px;
     border: 2px solid #ef4444;
@@ -73,7 +73,7 @@
   }
   .dr-rec-hud {
     position: fixed;
-    z-index: 9995;
+    z-index: 95;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -109,6 +109,11 @@
     50% {
       opacity: 0.4;
       transform: scale(0.85);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dr-rec-dot {
+      animation: none;
     }
   }
   .dr-rec-time {

@@ -109,7 +109,7 @@
     top: 12px;
     left: 50%;
     transform: translateX(-50%);
-    z-index: 9994;
+    z-index: 94;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -204,7 +204,7 @@
     top: 12px;
     left: 50%;
     transform: translateX(-50%);
-    z-index: 9996;
+    z-index: 96;
     display: flex;
     align-items: center;
     gap: 8px;

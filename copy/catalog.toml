@@ -162,7 +162,7 @@ status = "draft"
 idle = "Rust WASM"
 online = "Synced"
 syncing = "Syncing {pending} changes..."
-offline = "Offline — queued locally"
+offline = "Offline, queued locally"
 error = "Sync paused"
 
 [entries."status.renderer"]
@@ -3101,3 +3101,15 @@ template = "Undo"
 [entries."toast.agent_turn_undone"]
 status = "draft"
 template = "Undid agent changes"
+
+[entries."live_frame.offline_snapshot"]
+status = "draft"
+template = "Frame is offline, showing synced snapshot."
+
+[entries."live_frame.desktop_only_snapshot"]
+status = "draft"
+template = "Showing synced Retina snapshot. Open in Context Desktop (Electron) for live dev-server streaming & design linting."
+
+[entries."live_frame.unreachable_snapshot"]
+status = "draft"
+template = "{reason}, showing synced snapshot. Start the server or edit the URL above."

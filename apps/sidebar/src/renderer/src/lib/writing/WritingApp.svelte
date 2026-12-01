@@ -68,38 +68,40 @@
     <div class="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">
       {#each rows as r (r.id)}
         {@const front = r.id === shown.active}
-        <!-- svelte-ignore a11y_click_events_have_key_events -->
         <div
-          role="tab"
-          tabindex="-1"
-          aria-selected={front}
-          class="group flex cursor-default items-start gap-1 rounded-md px-2 py-1 {front
+          class="group flex items-start gap-1 rounded-md px-2 py-1 {front
             ? 'bg-accent text-foreground'
             : 'text-foreground/75 hover:bg-muted/60'}"
-          onclick={() => {
-            used("write.tab", "click");
-            window.sidebar.writingTab({ entry: r.id });
-          }}
         >
-          <div class="min-w-0 flex-1">
-            <div class="truncate text-[0.8125rem] leading-5">
-              {#if r.untitled}<Copy id="sidebar.writing.untitled" />{:else}{r.title}{/if}
-            </div>
-            <div class="truncate text-[0.6875rem] leading-4 text-muted-foreground">
-              {#if r.threads.length}{r.threads.join(", ")}{:else}<Copy id="sidebar.writing.no_thread" />{/if}
-            </div>
-          </div>
-          {#if dirty[r.id]}<span
-              class="mt-2 size-1.5 shrink-0 rounded-full bg-muted-foreground/70"
-              title={copyPlain("sidebar.writing.dirty_title")}
-            ></span>{/if}
           <button
+            type="button"
+            role="tab"
+            tabindex={-1}
+            aria-selected={front}
+            class="flex min-w-0 flex-1 cursor-default items-start gap-1 text-left"
+            onclick={() => {
+              used("write.tab", "click");
+              window.sidebar.writingTab({ entry: r.id });
+            }}
+          >
+            <div class="min-w-0 flex-1">
+              <div class="truncate text-[0.8125rem] leading-5">
+                {#if r.untitled}<Copy id="sidebar.writing.untitled" />{:else}{r.title}{/if}
+              </div>
+              <div class="truncate text-[0.6875rem] leading-4 text-muted-foreground">
+                {#if r.threads.length}{r.threads.join(", ")}{:else}<Copy id="sidebar.writing.no_thread" />{/if}
+              </div>
+            </div>
+            {#if dirty[r.id]}<span
+                class="mt-2 size-1.5 shrink-0 rounded-full bg-muted-foreground/70"
+                title={copyPlain("sidebar.writing.dirty_title")}
+              ></span>{/if}
+          </button>
+          <button
+            type="button"
             class="mt-0.5 shrink-0 rounded-sm p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-muted hover:text-foreground"
             title={copyPlain("sidebar.writing.close_title")}
-            onclick={(e) => {
-              e.stopPropagation();
-              close(r.id, "click");
-            }}
+            onclick={() => close(r.id, "click")}
           >
             <X class="size-3" />
           </button>

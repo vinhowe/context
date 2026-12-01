@@ -18,7 +18,7 @@
 
 {#if isVideo}
   <div class="overflow-hidden rounded-panel border bg-card">
-    <!-- svelte-ignore a11y_media_has_caption -->
+    <!-- svelte-ignore a11y_media_has_caption (silent dev screen recording attachment has no audio track) -->
     <video {src} controls playsinline preload="metadata" class="max-h-64 w-full bg-black/90 object-contain"></video>
     <div class="flex items-center gap-1.5 border-t px-2.5 py-1 text-[0.6875rem] text-muted-foreground">
       <Video class="size-3 shrink-0" />

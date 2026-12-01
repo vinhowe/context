@@ -188,7 +188,7 @@
           disabled={busy || disabled || empty}
           onclick={() => editor?.submitNow(false)}
         >
-          {#if busy}<LoaderCircle class="animate-spin" /><Text
+          {#if busy}<LoaderCircle class="animate-spin motion-reduce:animate-none" /><Text
               text={copy("agents.composer.sending")}
             />{:else if sendKind === "queue"}<ListPlus /><Text text={primaryLabel} /><Kbd
               class="hidden bg-primary-foreground/15 text-primary-foreground @[32rem]:inline-flex"

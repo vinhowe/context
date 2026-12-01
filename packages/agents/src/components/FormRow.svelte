@@ -26,6 +26,7 @@
 </script>
 
 <button
+  type="button"
   class={cn(
     "grid h-9 w-full grid-cols-[5rem_minmax(0,1fr)_auto] items-center gap-2 border-l-2 border-transparent pr-3 pl-3 text-left hover:bg-muted/40 sm:grid-cols-[6rem_minmax(0,1fr)_auto] sm:gap-3",
     !first && "border-t border-t-border",
@@ -39,7 +40,7 @@
 >
   <span class="text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase"><Text text={label} /></span>
   <span class="value flex min-w-0 items-baseline gap-2">
-    <span class="truncate text-xs"><Text text={chosen?.label ?? "—"} /></span>
+    <span class="truncate text-xs"><Text text={chosen?.label ?? "-"} /></span>
     {#if chosen?.detail}
       <span class="truncate text-[0.6875rem] text-muted-foreground"><Text text={chosen.detail} /></span>
     {/if}

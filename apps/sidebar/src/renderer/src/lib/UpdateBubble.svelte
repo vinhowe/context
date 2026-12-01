@@ -34,13 +34,13 @@
     data-dev-overlay="true"
     data-update-bubble="true"
     disabled={restarting}
-    title="{update.sha} — {update.subject}"
-    style="bottom: {bottom}px; right: {right}px;"
-    class="fixed z-[9993] flex items-center gap-1.5 rounded-full border border-amber-400/70 bg-amber-400 px-3 py-1.5 text-xs font-medium text-zinc-950 shadow-lg transition hover:bg-amber-300 disabled:opacity-75"
+    title="{update.sha}: {update.subject}"
+    style="bottom: {bottom}px; right: {right}px; z-index: 93;"
+    class="fixed flex items-center gap-1.5 rounded-full border border-amber-400/70 bg-amber-400 px-3 py-1.5 text-xs font-medium text-zinc-950 shadow-lg transition hover:bg-amber-300 disabled:opacity-75"
     onpointerdown={(e) => e.preventDefault()}
     onclick={restart}
   >
-    <RefreshCw class="size-3.5 {restarting ? 'animate-spin' : ''}" />
+    <RefreshCw class="size-3.5 {restarting ? 'animate-spin motion-reduce:animate-none' : ''}" />
     <span>{restarting ? "Restarting…" : "Restart to update"}</span>
   </button>
 {/if}

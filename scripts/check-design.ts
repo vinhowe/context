@@ -1,15 +1,22 @@
-// Outtrue-inspired design-system ratchet for Svelte 5 + Tailwind v4 + @context/ui-theme + copy/catalog.toml:
+// Outtrue-inspired design-system checker for Svelte 5 + Tailwind v4 + @context/ui-theme + copy/catalog.toml:
+//
+// Always-clean rules (never excused by HEAD baseline):
 //   - design/no-important           no `!` important modifiers
-//   - design/no-raw-values          no hardcoded arbitrary values or raw Tailwind palette colors
-//   - design/known-tokens           no undefined `var(--...)` / `(--...)` CSS custom properties
-//   - design/layout-only-class      no visual surface/shape restyling on imported UI primitives
 //   - design/no-centered-dot        no centered dot `·` in UI markup, copy/catalog.toml, or UI TS/Swift strings
 //   - design/no-em-dash-copy        no em dash `—` in UI copy
 //   - design/no-sparkles-icon       no cliché `Sparkles` icon
-//   - design/no-native-title-tooltip no native HTML `title` tooltips (except `<iframe title>`)
-//   - design/no-unicode-ui-symbols  Lucide icons, never Unicode UI symbol glyphs
-//   - design/no-unscoped-has        scope `:has()` to a component container class
+//   - design/button-has-type        explicit `type` attribute on `<button>`
 //   - design/svelte-ignore-reason   require a brief reason on `svelte-ignore` comments
+//   - web/no-legacy-css-prefixes    no legacy `-ms-overflow-style` / unbacked `::-webkit-scrollbar`
+//   - web/no-non-passive-scroll-touch explicit `{ passive }` on scroll/wheel/touch listeners
+//   - web/no-clickable-div          prefer native `<button type="button">` over clickable `<div>`/`<span>`
+//   - web/require-reduced-motion    pair `animate-*` with `motion-reduce:animate-none` and guard `@keyframes`
+//   - web/no-mega-zindex            no 3+ digit `z-index` / `z-[...]` values
+//
+// Ratcheted rules (only new or increased occurrences vs HEAD fail):
+//   - design/no-raw-values, design/no-hardcoded-copy, design/no-native-title-tooltip,
+//     design/layout-only-class, design/known-tokens, design/no-unicode-ui-symbols,
+//     design/no-unscoped-has, web/no-custom-dialog-div
 //
 // Usage:
 //   node scripts/check-design.ts [files...]  ratchet changed working-tree files vs HEAD
@@ -22,6 +29,21 @@ import { collectKnownTokens, type DesignProblem, lintDesignFile } from "./design
 
 const ROOT = resolve(import.meta.dirname, "..");
 const EXTENSIONS = new Set([".svelte", ".css"]);
+
+/** Zero-debt design & web rules enforced strictly on every touched file (never excused by HEAD). */
+export const ALWAYS_CLEAN_DESIGN_RULES: ReadonlySet<DesignProblem["rule"]> = new Set([
+  "design/no-centered-dot",
+  "design/no-em-dash-copy",
+  "design/no-sparkles-icon",
+  "design/button-has-type",
+  "design/svelte-ignore-reason",
+  "design/no-important",
+  "web/no-legacy-css-prefixes",
+  "web/no-non-passive-scroll-touch",
+  "web/no-clickable-div",
+  "web/require-reduced-motion",
+  "web/no-mega-zindex",
+]);
 const SKIP = [
   /(^|\/)node_modules\//,
   /(^|\/)(dist|out|build|release|target|vendor)\//,
@@ -77,12 +99,13 @@ function baselineRefs(): string[] {
 const readDisk = (path: string): string | null =>
   existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : null;
 
-/** Keep only violations that exceed HEAD's count for the same `(file, rule, subject)` tuple. */
+/** Keep always-clean violations and any ratcheted violations exceeding HEAD's count for `(file, rule, subject)`. */
 export function ratchetDesign(before: readonly DesignProblem[], after: readonly DesignProblem[]): DesignProblem[] {
   const key = (p: DesignProblem) => `${p.file}\0${p.rule}\0${p.subject}`;
   const budget = new Map<string, number>();
   for (const p of before) budget.set(key(p), (budget.get(key(p)) ?? 0) + 1);
   return after.filter((p) => {
+    if (ALWAYS_CLEAN_DESIGN_RULES.has(p.rule)) return true;
     const left = budget.get(key(p)) ?? 0;
     if (left > 0) {
       budget.set(key(p), left - 1);

@@ -231,7 +231,9 @@
               <span
                 class={cn(
                   "size-1.5 shrink-0",
-                  section.phase === "connected" ? "bg-emerald-500" : "animate-pulse bg-amber-500",
+                  section.phase === "connected"
+                    ? "bg-emerald-500"
+                    : "animate-pulse motion-reduce:animate-none bg-amber-500",
                 )}
               ></span>
               <span class="truncate">{section.machine.label}</span>

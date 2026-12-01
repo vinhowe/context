@@ -73,11 +73,11 @@ function pushStatusMeta(lines: string[], issue: Issue, issues: ReadonlyMap<strin
   }
   pushVerifiedLine(lines, issue);
   if (issue.reopenedAt) {
-    lines.push(`reopened: ${issue.reopenedAt}${issue.reopenNote ? ` — ${issue.reopenNote}` : ""}`);
+    lines.push(`reopened: ${issue.reopenedAt}${issue.reopenNote ? `: ${issue.reopenNote}` : ""}`);
   }
   for (const p of upstreamProblems(issue, issues)) {
     const why = p.reopenNote ? ` ("${p.reopenNote}")` : "";
-    lines.push(`WARN: upstream blocker ${p.blockerId} is ${p.status}${why} — ${p.title}`);
+    lines.push(`WARN: upstream blocker ${p.blockerId} is ${p.status}${why}: ${p.title}`);
   }
 }
 
@@ -97,7 +97,7 @@ function pushAttachmentsAndNotes(lines: string[], issue: Issue, assetPath: (name
   if (issue.attachments.length) {
     lines.push("attachments:");
     for (const a of issue.attachments) {
-      lines.push(`  - ${assetPath(attachmentName(a))}${a.caption ? ` — ${a.caption}` : ""}`);
+      lines.push(`  - ${assetPath(attachmentName(a))}${a.caption ? ` (${a.caption})` : ""}`);
     }
   }
   pushNotes(lines, issue.notes);
