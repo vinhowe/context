@@ -49,9 +49,32 @@ void describe("design/no-raw-values", () => {
     );
   });
 
+  void it("flags raw Tailwind palette color utilities and steers toward semantic tokens", () => {
+    const svelte = `<div class="text-red-500 hover:bg-red-500/10 border-blue-400 dark:text-amber-400 border-t-zinc-800/50"></div>`;
+    const problems = lintDesignFile("apps/canvas-web/src/Foo.svelte", svelte, KNOWN);
+    assert.deepEqual(
+      problems.map((p) => [p.rule, p.subject]),
+      [
+        ["design/no-raw-values", "div:text-red-500"],
+        ["design/no-raw-values", "div:bg-red-500/10"],
+        ["design/no-raw-values", "div:border-blue-400"],
+        ["design/no-raw-values", "div:text-amber-400"],
+        ["design/no-raw-values", "div:border-t-zinc-800/50"],
+      ],
+    );
+    assert.match(problems[0]?.message ?? "", /@context\/ui-theme semantic token/);
+
+    const css = `.err { @apply bg-emerald-500/15 text-destructive; }`;
+    const cssProblems = lintDesignFile("apps/canvas-web/src/foo.css", css, KNOWN);
+    assert.deepEqual(
+      cssProblems.map((p) => [p.rule, p.subject]),
+      [["design/no-raw-values", "@apply:bg-emerald-500/15"]],
+    );
+  });
+
   void it("allows semantic tokens, scale steps, dynamic calc/min/max/env/var expressions, and selectors", () => {
     const svelte = `
-      <div class="bg-surface text-3xs p-3 rounded-panel z-50 w-[min(38rem,92vw)] top-[max(0.75rem,env(safe-area-inset-top))] rounded-[calc(var(--radius-panel)+var(--inset-bar))] [&_svg]:size-3.5 [@media(max-height:520px)]:gap-1"></div>
+      <div class="bg-surface text-destructive bg-muted/50 bg-black/50 text-white text-3xs p-3 rounded-panel z-50 w-[min(38rem,92vw)] top-[max(0.75rem,env(safe-area-inset-top))] rounded-[calc(var(--radius-panel)+var(--inset-bar))] [&_svg]:size-3.5 [@media(max-height:520px)]:gap-1"></div>
     `;
     const problems = lintDesignFile("apps/canvas-web/src/Foo.svelte", svelte, KNOWN);
     assert.deepEqual(problems, []);
@@ -89,7 +112,7 @@ void describe("design/layout-only-class", () => {
         import { Badge as UiBadge } from "../lib/components/ui/badge";
         import CustomCard from "./CustomCard.svelte";
       </script>
-      <Button class="ml-auto shrink-0 px-2 rounded-full bg-red-500 shadow-md">Go</Button>
+      <Button class="ml-auto shrink-0 px-2 rounded-full bg-muted shadow-md">Go</Button>
       <UiBadge class="shrink-0 rounded-sm border">Tag</UiBadge>
       <CustomCard class="rounded-full bg-surface shadow-md">Allowed</CustomCard>
     `;
@@ -98,10 +121,76 @@ void describe("design/layout-only-class", () => {
       problems.map((p) => [p.rule, p.subject]),
       [
         ["design/layout-only-class", "Button:rounded-full"],
-        ["design/layout-only-class", "Button:bg-red-500"],
+        ["design/layout-only-class", "Button:bg-muted"],
         ["design/layout-only-class", "Button:shadow-md"],
         ["design/layout-only-class", "UiBadge:rounded-sm"],
         ["design/layout-only-class", "UiBadge:border"],
+      ],
+    );
+  });
+});
+
+void describe("design/no-centered-dot", () => {
+  void it("flags centered dot literals and HTML entities in Svelte template text", () => {
+    const svelte = `
+      <span>{count} · {label}</span>
+      <span>Foo &middot; Bar</span>
+      <span>Baz &#183; Qux &#xb7; End</span>
+    `;
+    const problems = lintDesignFile("apps/canvas-web/src/Foo.svelte", svelte, KNOWN);
+    assert.equal(problems.length, 4);
+    assert.ok(problems.every((p) => p.rule === "design/no-centered-dot" && p.subject === "·"));
+  });
+
+  void it("ignores centered dots in comments, scripts, styles, or design-ignored lines", () => {
+    const svelte = `
+      <script lang="ts">
+        // Never render · in UI text
+        const note = "commentary · only";
+      </script>
+      <!-- Never use · in markup -->
+      <!-- design-ignore: no-centered-dot -->
+      <span>Allowed · once</span>
+      <style>/* · */</style>
+    `;
+    const problems = lintDesignFile("apps/canvas-web/src/Foo.svelte", svelte, KNOWN);
+    assert.deepEqual(problems, []);
+  });
+});
+
+void describe("design/svelte-ignore-reason", () => {
+  void it("flags unreasoned svelte-ignore comments and accepts documented ones", () => {
+    const svelte = `
+      <script lang="ts">
+        // svelte-ignore state_referenced_locally
+        const a = 1;
+        // svelte-ignore state_referenced_locally -- intentionally captures initial seed
+        const b = 2;
+      </script>
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div></div>
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+      <div></div>
+      <!-- svelte-ignore a11y_no_static_element_interactions --   -->
+      <div></div>
+      <!-- svelte-ignore a11y_no_static_element_interactions -- keyboard handled at canvas root -->
+      <div></div>
+      <!-- svelte-ignore a11y_media_has_caption (short silent dev preview clip) -->
+      <video></video>
+      <!-- svelte-ignore a11y_no_static_element_interactions: backdrop click closes dialog -->
+      <div></div>
+      <!-- svelte-ignore a11y_no_static_element_interactions
+           non-interactive backdrop wrapper -->
+      <div></div>
+    `;
+    const problems = lintDesignFile("apps/canvas-web/src/Foo.svelte", svelte, KNOWN);
+    assert.deepEqual(
+      problems.map((p) => [p.rule, p.subject]),
+      [
+        ["design/svelte-ignore-reason", "a11y_no_static_element_interactions"],
+        ["design/svelte-ignore-reason", "a11y_click_events_have_key_events,a11y_no_static_element_interactions"],
+        ["design/svelte-ignore-reason", "a11y_no_static_element_interactions"],
+        ["design/svelte-ignore-reason", "state_referenced_locally"],
       ],
     );
   });

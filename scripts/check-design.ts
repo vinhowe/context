@@ -1,8 +1,10 @@
 // Outtrue-inspired design-system ratchet for Svelte 5 + Tailwind v4 + @context/ui-theme:
-//   - design/no-important        no `!` important modifiers
-//   - design/no-raw-values       no hardcoded arbitrary colors/lengths/radii/z-index
-//   - design/known-tokens        no undefined `var(--...)` / `(--...)` CSS custom properties
-//   - design/layout-only-class   no visual surface/shape restyling on imported UI primitives
+//   - design/no-important          no `!` important modifiers
+//   - design/no-raw-values         no hardcoded arbitrary values or raw Tailwind palette colors
+//   - design/known-tokens          no undefined `var(--...)` / `(--...)` CSS custom properties
+//   - design/layout-only-class     no visual surface/shape restyling on imported UI primitives
+//   - design/no-centered-dot       no centered dot `·` in UI template text
+//   - design/svelte-ignore-reason  require a brief reason on `svelte-ignore` comments
 //
 // Usage:
 //   node scripts/check-design.ts [files...]  ratchet changed working-tree files vs HEAD

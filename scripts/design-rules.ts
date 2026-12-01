@@ -2,10 +2,21 @@
 // Zero external parser dependencies so checks finish in milliseconds across the whole repo.
 import { readdirSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
-import { buildLineStarts, extractUiPrimitiveImports, lineAt, scanElementClasses } from "./design-scan.ts";
+import {
+  buildLineStarts,
+  extractUiPrimitiveImports,
+  lineAt,
+  maskTemplateNonMarkup,
+  scanElementClasses,
+} from "./design-scan.ts";
 
 export type DesignRule =
-  "design/no-important" | "design/no-raw-values" | "design/known-tokens" | "design/layout-only-class";
+  | "design/no-important"
+  | "design/no-raw-values"
+  | "design/known-tokens"
+  | "design/layout-only-class"
+  | "design/no-centered-dot"
+  | "design/svelte-ignore-reason";
 
 export interface DesignProblem {
   readonly file: string;
@@ -44,7 +55,10 @@ const BUILTIN_TOKENS = new Set([
 const BUILTIN_TOKEN_PREFIXES = ["--tw-"];
 
 const RAW_COLOR_RE =
-  /^(?:bg|text|border|ring|outline|fill|stroke|decoration|accent|caret|shadow|from|via|to)-\[(?:#[0-9a-fA-F]{3,8}|(?:rgba?|hsla?|oklch|oklab|lch|lab)\([^)]+\))\]$/;
+  /^(?:bg|text|border|ring|outline|fill|stroke|decoration|accent|caret|shadow|from|via|to)-\[(?:#[0-9a-fA-F]{3,8}|(?:rgba?|hsla?|oklch|oklab|lch|lab)\([^)]+\))\](?:\/(?:\d{1,3}|\[[^\]]+\]))?$/;
+
+const RAW_PALETTE_COLOR_RE =
+  /^(?:bg|text|border(?:-[trblxy])?|ring(?:-offset)?|outline|fill|stroke|decoration|accent|caret|shadow|divide|placeholder|from|via|to)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(?:50|100|200|300|400|500|600|700|800|900|950)(?:\/(?:\d{1,3}|\[[^\]]+\]))?$/;
 
 const RAW_RADIUS_RE = /^rounded(?:-[a-z]{1,2})?-\[[0-9.]+(?:px|rem|em)\]$/;
 
@@ -58,6 +72,11 @@ const CSS_VAR_DECL_RE = /(--[a-zA-Z0-9_-]+)\s*:/g;
 const CSS_VAR_REF_RE = /var\(\s*(--[a-zA-Z0-9_-]+)/g;
 const TW_VAR_SHORTHAND_RE = /(?:^|[\s:'"`])(?:[a-z0-9_-]+:)*-?[a-z]+(?:-[a-z0-9]+)*-\((--[a-zA-Z0-9_-]+)\)/g;
 const APPLY_RE = /@apply\s+([^;]+);/g;
+const CENTERED_DOT_RE = /·|&middot;|&#183;|&#x[bB]7;/g;
+const SVELTE_IGNORE_HTML_RE = /<!--\s*svelte-ignore\b([\s\S]*?)-->/g;
+const SVELTE_IGNORE_LINE_RE = /\/\/\s*svelte-ignore\b([^\n]*)/g;
+const SVELTE_IGNORE_BLOCK_RE = /\/\*\s*svelte-ignore\b([\s\S]*?)\*\//g;
+const SVELTE_IGNORE_CODES_RE = /^[ \t]*(?:[a-z][a-z0-9]*[_-][a-z0-9_-]*(?:[ \t]*,[ \t]*|[ \t]+|$))+/;
 
 function walkCssFiles(dir: string, out: string[]): void {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -138,6 +157,17 @@ interface TokenLintCtx {
   readonly out: DesignProblem[];
 }
 
+function rawValueMessage(token: string, cleanBase: string): string | null {
+  if (RAW_PALETTE_COLOR_RE.test(cleanBase)) {
+    return `Avoid raw Tailwind palette color \`${token}\`; use a @context/ui-theme semantic token (e.g. text-destructive, bg-muted).`;
+  }
+  if (!isRawValueUtility(cleanBase)) return null;
+  const hint = cleanBase.startsWith("text-[")
+    ? "a Tailwind scale step (e.g. text-3xs/text-2xs/text-xs)"
+    : "a Tailwind scale step or @context/ui-theme token";
+  return `Avoid raw arbitrary value \`${token}\`; use ${hint}.`;
+}
+
 function lintClassToken(ctx: TokenLintCtx, token: string): void {
   const base = stripVariants(token);
   if (!base) return;
@@ -152,16 +182,14 @@ function lintClassToken(ctx: TokenLintCtx, token: string): void {
     });
   }
   const cleanBase = base.replace(/^!|!$/g, "");
-  if (isRawValueUtility(cleanBase) && !isIgnored(lines, line, "design/no-raw-values")) {
-    const hint = cleanBase.startsWith("text-[")
-      ? "a Tailwind scale step (e.g. text-3xs/text-2xs/text-xs)"
-      : "a Tailwind scale step or @context/ui-theme token";
+  const rawMsg = rawValueMessage(token, cleanBase);
+  if (rawMsg && !isIgnored(lines, line, "design/no-raw-values")) {
     out.push({
       file,
       line,
       rule: "design/no-raw-values",
       subject: `${tagName}:${cleanBase}`,
-      message: `Avoid raw arbitrary value \`${token}\`; use ${hint}.`,
+      message: rawMsg,
     });
   }
   if (isPrimitive && VISUAL_RESTYLE_RE.test(cleanBase) && !isIgnored(lines, line, "design/layout-only-class")) {
@@ -223,7 +251,56 @@ function lintCssApply(ctx: FileLintCtx): void {
   }
 }
 
-/** Lint a single `.svelte` or `.css` file against all 4 design-system rules. */
+function lintCenteredDot(ctx: FileLintCtx): void {
+  const masked = maskTemplateNonMarkup(ctx.source);
+  for (const m of masked.matchAll(CENTERED_DOT_RE)) {
+    const line = lineAt(ctx.starts, m.index);
+    if (isIgnored(ctx.lines, line, "design/no-centered-dot")) continue;
+    ctx.out.push({
+      file: ctx.file,
+      line,
+      rule: "design/no-centered-dot",
+      subject: "·",
+      message: "Avoid centered dot `·` in UI text; separate items with layout, chips, or commas instead.",
+    });
+  }
+}
+
+function parseSvelteIgnoreBody(body: string): { codes: string; hasReason: boolean } {
+  const matched = SVELTE_IGNORE_CODES_RE.exec(body)?.[0] ?? "";
+  const codes = matched
+    .split(/[,\s]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .join(",");
+  const rest = body.slice(matched.length).trim();
+  const reason = rest
+    .replace(/^(?:--|—|:|-)\s*/, "")
+    .replace(/^\(([\s\S]*)\)$/, "$1")
+    .trim();
+  return { codes, hasReason: /[a-zA-Z0-9]/.test(reason) };
+}
+
+function lintSvelteIgnoreReason(ctx: FileLintCtx): void {
+  for (const re of [SVELTE_IGNORE_HTML_RE, SVELTE_IGNORE_LINE_RE, SVELTE_IGNORE_BLOCK_RE]) {
+    for (const m of ctx.source.matchAll(re)) {
+      const { codes, hasReason } = parseSvelteIgnoreBody(m[1] ?? "");
+      if (hasReason) continue;
+      const line = lineAt(ctx.starts, m.index);
+      if (isIgnored(ctx.lines, line, "design/svelte-ignore-reason")) continue;
+      const sample = codes ? codes.replaceAll(",", ", ") : "a11y_...";
+      ctx.out.push({
+        file: ctx.file,
+        line,
+        rule: "design/svelte-ignore-reason",
+        subject: codes || "svelte-ignore",
+        message: `Add a brief reason to \`svelte-ignore\` (e.g. \`<!-- svelte-ignore ${sample} -- reason -->\`).`,
+      });
+    }
+  }
+}
+
+/** Lint a single `.svelte` or `.css` file against all design-system rules. */
 export function lintDesignFile(file: string, source: string, knownTokens: ReadonlySet<string>): DesignProblem[] {
   const out: DesignProblem[] = [];
   const ctx: FileLintCtx = {
@@ -241,6 +318,8 @@ export function lintDesignFile(file: string, source: string, knownTokens: Readon
   }
   if (!file.endsWith(".svelte")) return out;
 
+  lintCenteredDot(ctx);
+  lintSvelteIgnoreReason(ctx);
   const primitives = extractUiPrimitiveImports(source);
   for (const site of scanElementClasses(source)) {
     const isPrimitive = primitives.has(site.tagName);

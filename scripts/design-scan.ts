@@ -141,7 +141,7 @@ function extractStringChunks(expr: string, baseOffset: number, starts: readonly 
   return chunks;
 }
 
-function maskTemplateNonMarkup(source: string): string {
+export function maskTemplateNonMarkup(source: string): string {
   const blank = (m: string) => m.replace(/[^\n]/g, " ");
   return source
     .replace(/<!--[\s\S]*?-->/g, blank)

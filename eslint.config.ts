@@ -22,7 +22,9 @@ export default defineConfig(
       "**/vendor/",
       "**/.claude/",
       // Generated: stock shadcn-svelte components, and Cloudflare's runtime types.
-      "**/components/ui/",
+      // Custom-authored primitives under apps/canvas-web/src/lib/components/ui/ stay linted.
+      "apps/sidebar/src/renderer/src/lib/components/ui/",
+      "packages/agents/src/lib/components/ui/",
       "**/worker-configuration.d.ts",
     ],
   },
@@ -81,6 +83,65 @@ export default defineConfig(
     // In tests, `x!` after a lookup is an assertion: if it's missing, the test fails right there.
     files: ["**/*.test.ts"],
     rules: { "@typescript-eslint/no-non-null-assertion": "off" },
+  },
+  {
+    // Module boundaries: workspaces import each other through package exports (@context/*),
+    // never via relative paths into another app/package's private src/ internals.
+    files: ["apps/**/*.{ts,svelte}", "packages/**/*.{ts,svelte}", "hub/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/apps/*/src/*", "**/apps/*/src/**"],
+              message:
+                "Do not import private app internals directly; extract shared code to a @context/* workspace package.",
+            },
+            {
+              group: ["**/packages/*/src/*", "**/packages/*/src/**"],
+              message: "Import workspace packages through their public @context/* entrypoints rather than src/ paths.",
+            },
+            {
+              group: ["**/hub/src/*", "**/hub/src/**"],
+              message: "Do not import hub internals directly outside sidebar hub integration tests.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Legacy exception: the Chrome extension (packages/context) still reaches directly into
+    // apps/sidebar/src/{shared,preload} until those contracts move into a shared @context/* package.
+    files: [
+      "packages/context/src/background.ts",
+      "packages/context/src/watching.ts",
+      "packages/context/src/pane/api.ts",
+    ],
+    rules: { "no-restricted-imports": "off" },
+  },
+  {
+    // Sidebar integration tests spin up an in-process Hub directly.
+    files: ["apps/sidebar/src/**/*.test.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/apps/*/src/*", "**/apps/*/src/**"],
+              message:
+                "Do not import private app internals directly; extract shared code to a @context/* workspace package.",
+            },
+            {
+              group: ["**/packages/*/src/*", "**/packages/*/src/**"],
+              message: "Import workspace packages through their public @context/* entrypoints rather than src/ paths.",
+            },
+          ],
+        },
+      ],
+    },
   },
   {
     // Plain JavaScript (only tool config files remain): no type information to lint with.
