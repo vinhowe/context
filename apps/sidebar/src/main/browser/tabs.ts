@@ -2,6 +2,7 @@ import type { BaseWindow, Session, WebContents, WebContentsView } from "electron
 import type { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type { BrowserFindResult, BrowserTabSummary, BrowserViewportLayout } from "../../shared/browser-ipc.js";
 import type { BrowserSiteInfo } from "../../shared/browser-overlay.js";
+import type { TabContextTarget } from "./context-menu.js";
 import { nextZoom, normalizeBrowserUrl } from "./helpers.js";
 import type { CaptureTab } from "./media.js";
 import type { SavedBrowserSession, SavedTabRecord } from "./session-store.js";
@@ -24,6 +25,9 @@ export interface TabPoolDeps {
   readonly onTabsChanged: () => void;
   readonly onTabClosed: (closed: SavedTabRecord) => void;
   readonly onFindResult: (res: BrowserFindResult) => void;
+  readonly onSaveUrlAs: (wc: WebContents, url: string) => void;
+  readonly onSavePage: () => void;
+  readonly onPrintPage: () => void;
   readonly onInputAction: (action: BrowserInputAction) => void;
 }
 
@@ -176,6 +180,40 @@ export class BrowserTabPool {
     this.deps.onTabsChanged();
   }
 
+  toggleMute(id: number): void {
+    const wc = this.tabs.get(id)?.wc;
+    if (!wc || wc.isDestroyed()) return;
+    wc.setAudioMuted(!wc.isAudioMuted());
+    this.deps.onTabsChanged();
+  }
+
+  reloadTab(id: number): void {
+    const wc = this.tabs.get(id)?.wc;
+    if (wc && !wc.isDestroyed()) wc.reload();
+  }
+
+  closeOthers(keepId: number): void {
+    for (const id of [...this.tabs.keys()]) {
+      if (id !== keepId) this.close(id);
+    }
+  }
+
+  tabContextTarget(id: number): TabContextTarget | null {
+    const tab = this.tabs.get(id);
+    if (!tab) return null;
+    const wc = tab.wc && !tab.wc.isDestroyed() ? tab.wc : null;
+    return {
+      id: tab.id,
+      url: wc ? wc.getURL() || tab.url : tab.url,
+      unloaded: !wc,
+      muted: wc ? wc.isAudioMuted() : false,
+    };
+  }
+
+  get count(): number {
+    return this.tabs.size;
+  }
+
   setLayout(next: BrowserViewportLayout): void {
     const becameVisible = !this.layout.visible && next.visible;
     const shellLowered = Boolean(this.layout.shellOnTop) && !next.shellOnTop && next.visible;
@@ -234,7 +272,10 @@ export class BrowserTabPool {
         this.htmlFullscreen = on;
         this.syncMountedView();
       },
-      onOpenUrl: (host, url) => this.create(host, url, true),
+      onOpenUrl: (host, url, active) => this.create(host, url, active),
+      onSaveUrlAs: this.deps.onSaveUrlAs,
+      onSavePage: this.deps.onSavePage,
+      onPrintPage: this.deps.onPrintPage,
       onInputAction: this.deps.onInputAction,
       onDestroyed: (closedTab, closedWc) => {
         if (closedTab.wc !== closedWc) return;

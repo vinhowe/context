@@ -1,14 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
+import {
+  buildLoadErrorUrl,
+  DEFAULT_BROWSER_URL,
+  formatPopupTitle,
+  isExternalUrl,
+  nextZoom,
+  normalizeBrowserUrl,
+} from "./helpers.js";
 
-vi.mock("electron", () => ({
-  Menu: { buildFromTemplate: vi.fn() },
-  MenuItem: vi.fn(),
-}));
-
-const { buildLoadErrorUrl, DEFAULT_BROWSER_URL, formatPopupTitle, nextZoom, normalizeBrowserUrl } =
-  await import("./helpers.js");
-
-describe("browser URL, popup, and zoom helpers", () => {
+describe("browser URL, popup, external scheme, and zoom helpers", () => {
   it("normalizes empty, localhost:port, schemed, domain, and search inputs", () => {
     expect(normalizeBrowserUrl("   ")).toBe(DEFAULT_BROWSER_URL);
     expect(normalizeBrowserUrl("localhost:3000")).toBe("http://localhost:3000");
@@ -22,8 +22,25 @@ describe("browser URL, popup, and zoom helpers", () => {
   });
 
   it("formats popup titles with origin visibility", () => {
-    expect(formatPopupTitle("https://accounts.google.com/o/oauth2", "Sign in")).toBe("accounts.google.com — Sign in");
-    expect(formatPopupTitle("http://localhost:3000/auth", "Login")).toBe("http://localhost:3000 — Login");
+    expect(formatPopupTitle("https://accounts.google.com/o/oauth2", "Sign in")).toBe("accounts.google.com: Sign in");
+    expect(formatPopupTitle("http://localhost:3000/auth", "Login")).toBe("http://localhost:3000: Login");
+  });
+
+  it("identifies safe external app schemes while blocking web, internal, and dangerous schemes", () => {
+    expect(isExternalUrl("mailto:hi@example.com")).toBe(true);
+    expect(isExternalUrl("figma://file/abc")).toBe(true);
+    expect(isExternalUrl("linear://issue/ENG-1")).toBe(true);
+    expect(isExternalUrl("spotify:track:123")).toBe(true);
+    expect(isExternalUrl("obsidian://open?vault=notes")).toBe(true);
+
+    expect(isExternalUrl("https://example.com")).toBe(false);
+    expect(isExternalUrl("http://localhost:3000")).toBe(false);
+    expect(isExternalUrl("file:///etc/passwd")).toBe(false);
+    expect(isExternalUrl("javascript:alert(1)")).toBe(false);
+    expect(isExternalUrl("data:text/html,hi")).toBe(false);
+    expect(isExternalUrl("blob:https://example.com/1")).toBe(false);
+    expect(isExternalUrl("chrome-extension://abc/popup.html")).toBe(false);
+    expect(isExternalUrl("view-source:https://example.com")).toBe(false);
   });
 
   it("builds a friendly load error data URL", () => {

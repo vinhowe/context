@@ -36,6 +36,21 @@ describe("matchBrowserInput", () => {
       command: "toggle-find",
       focusHost: true,
     });
+    expect(matchBrowserInput(key({ key: "g", meta: true }), "darwin")).toEqual({
+      kind: "host",
+      command: "find-next",
+      focusHost: false,
+    });
+    expect(matchBrowserInput(key({ key: "G", code: "KeyG", meta: true, shift: true }), "darwin")).toEqual({
+      kind: "host",
+      command: "find-prev",
+      focusHost: false,
+    });
+    expect(matchBrowserInput(key({ key: "e", meta: true }), "darwin")).toEqual({
+      kind: "host",
+      command: "find-use-selection",
+      focusHost: false,
+    });
     expect(matchBrowserInput(key({ key: "j", meta: true }), "darwin")).toEqual({
       kind: "host",
       command: "open-downloads",

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Copy } from "@context/dev-review";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import X from "@lucide/svelte/icons/x";
@@ -57,7 +58,9 @@
     });
   }
 
-  const layoutKey = $derived(`${active}:${shellOnTop}:${store.findOpen}:${store.snapshot.activeTabId ?? ""}`);
+  const layoutKey = $derived(
+    `${active}:${shellOnTop}:${store.findOpen}:${Boolean(store.activeTab?.crashed)}:${store.snapshot.activeTabId ?? ""}`,
+  );
 
   // invariant-ignore: no-unreasoned-effect -- syncs BaseWindow child WebContentsView bounds and z-order on overlay/route changes
   $effect(() => {
@@ -100,6 +103,18 @@
 <svelte:window onkeydown={handleShortcut} />
 
 <div class="flex min-h-0 flex-1 flex-col" data-embedded-surface>
+  {#if store.activeTab?.crashed}
+    <div class="flex items-center justify-between gap-2 border-b border-border bg-background px-3 py-1.5 text-xs">
+      <span class="text-muted-foreground"><Copy id="browser.tab.crashed" /></span>
+      <button
+        type="button"
+        class="h-6 rounded-md border border-border px-2.5 text-xs text-foreground hover:bg-accent"
+        onclick={() => store.nav("reload")}
+      >
+        <Copy id="browser.tab.reload" />
+      </button>
+    </div>
+  {/if}
   {#if store.findOpen}
     <div class="flex items-center gap-2 border-b border-border bg-background px-3 py-1.5">
       <input

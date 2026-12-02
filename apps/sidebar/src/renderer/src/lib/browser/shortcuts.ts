@@ -32,6 +32,8 @@ const SHIFT_MAP: Readonly<Record<string, ActionFn>> = {
   c: (h) => h.store.copyUrl(),
   KeyR: (h) => h.store.nav("reload-hard"),
   r: (h) => h.store.nav("reload-hard"),
+  KeyG: (h) => h.store.findStep(false),
+  g: (h) => h.store.findStep(false),
   Equal: (h) => h.store.zoom("in"),
   "+": (h) => h.store.zoom("in"),
 };
@@ -39,6 +41,8 @@ const SHIFT_MAP: Readonly<Record<string, ActionFn>> = {
 const PLAIN_MAP: Readonly<Record<string, ActionFn>> = {
   l: (h) => h.store.focusAddress(),
   f: (h) => h.store.toggleFind(true),
+  g: (h) => h.store.findStep(true),
+  e: (h) => void h.store.useSelectionForFind(),
   j: (h) => openDownloadsOverlay(h.store),
   r: (h) => h.store.nav("reload"),
   w: (h) => h.onCloseActiveTab(),

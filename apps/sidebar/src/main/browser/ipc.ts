@@ -42,6 +42,15 @@ function registerTabIpc(browser: BrowserManager): void {
     if (typeof id === "number") browser.pool.discard(id);
     return undefined;
   });
+  answerBrowser("browser:toggle-mute", (_e, id) => {
+    if (typeof id === "number") browser.pool.toggleMute(id);
+    return undefined;
+  });
+  answerBrowser("browser:duplicate-tab", (_e, id) => (typeof id === "number" ? browser.duplicateTab(id) : null));
+  answerBrowser("browser:tab-menu", (_e, id) => {
+    if (typeof id === "number") browser.showTabMenu(id);
+    return undefined;
+  });
   answerBrowser("browser:step-tab", (_e, delta) => {
     browser.stepTab(delta);
     return undefined;
@@ -69,6 +78,11 @@ function registerTabIpc(browser: BrowserManager): void {
 }
 
 function registerPageUtilityIpc(browser: BrowserManager): void {
+  answerBrowser("browser:history-menu", (_e, direction) => {
+    browser.showHistoryMenu(direction);
+    return undefined;
+  });
+  answerBrowser("browser:selection-text", () => browser.selectionText());
   answerBrowser("browser:find", (_e, text, forward, findNext) => {
     browser.findInPage(text, forward, findNext);
     return undefined;

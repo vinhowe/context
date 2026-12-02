@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Copy } from "@context/dev-review";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Code2 from "@lucide/svelte/icons/code-2";
@@ -67,10 +68,15 @@
       type="button"
       tabindex={-1}
       disabled={!active?.canGoBack}
-      title="Back"
+      title="Back (right-click for history)"
       aria-label="Back"
       class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-35"
       onclick={() => store.nav("back")}
+      oncontextmenu={(e) => {
+        if (!active?.canGoBack) return;
+        e.preventDefault();
+        store.openHistoryMenu("back");
+      }}
     >
       <ArrowLeft class="size-3.5" />
     </button>
@@ -78,10 +84,15 @@
       type="button"
       tabindex={-1}
       disabled={!active?.canGoForward}
-      title="Forward"
+      title="Forward (right-click for history)"
       aria-label="Forward"
       class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-35"
       onclick={() => store.nav("forward")}
+      oncontextmenu={(e) => {
+        if (!active?.canGoForward) return;
+        e.preventDefault();
+        store.openHistoryMenu("forward");
+      }}
     >
       <ArrowRight class="size-3.5" />
     </button>
@@ -146,6 +157,11 @@
         }
       }}
     />
+    {#if store.urlCopied}
+      <span class="mr-1.5 shrink-0 rounded-sm bg-secondary px-1.5 py-0.5 text-2xs font-medium text-foreground">
+        <Copy id="browser.header.copied" />
+      </span>
+    {/if}
   </form>
 
   {#if active && active.zoom !== 100}

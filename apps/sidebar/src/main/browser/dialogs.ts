@@ -2,16 +2,6 @@ import { app, dialog, shell, type BaseWindow, type WebContents } from "electron"
 import type { BrowserOverlayHost } from "./overlay.js";
 import type { BrowserPermissionStore } from "./permissions.js";
 
-const EXTERNAL_SCHEMES = new Set(["mailto:", "tel:", "slack:", "vscode:", "zoommtg:", "facetime:", "maps:"]);
-
-export function isExternalUrl(raw: string): boolean {
-  try {
-    return EXTERNAL_SCHEMES.has(new URL(raw).protocol);
-  } catch {
-    return false;
-  }
-}
-
 export async function confirmExternalOpen(parent: BaseWindow | null, raw: string): Promise<void> {
   let scheme: string;
   try {

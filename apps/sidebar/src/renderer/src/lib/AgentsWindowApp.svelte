@@ -95,18 +95,28 @@
     agentsRoute.openExtensions();
   }
 
+  function dispatchMruKey(shiftKey: boolean): void {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", ctrlKey: true, shiftKey, bubbles: true }));
+  }
+
+  const HOST_COMMAND_MAP: Readonly<Record<BrowserHostCommand, () => void>> = {
+    "open-command-bar": () => mruStore.toggleQuick(),
+    "toggle-sidebar": () => agentsLayout.toggleSidebar(),
+    "focus-address": () => browserStore.focusAddress(),
+    "toggle-find": () => browserStore.toggleFind(true),
+    "find-next": () => browserStore.findStep(true),
+    "find-prev": () => browserStore.findStep(false),
+    "find-use-selection": () => void browserStore.useSelectionForFind(),
+    "url-copied": () => browserStore.markUrlCopied(),
+    "open-downloads": () =>
+      browserStore.openOverlay("downloads", { x: window.innerWidth - 120, y: 12, width: 28, height: 28 }),
+    "mru-next": () => dispatchMruKey(false),
+    "mru-prev": () => dispatchMruKey(true),
+    "toggle-pin": () => undefined,
+  };
+
   function handleBrowserHostCommand(cmd: BrowserHostCommand): void {
-    if (cmd === "open-command-bar") mruStore.toggleQuick();
-    else if (cmd === "toggle-sidebar") agentsLayout.toggleSidebar();
-    else if (cmd === "focus-address") browserStore.focusAddress();
-    else if (cmd === "toggle-find") browserStore.toggleFind(true);
-    else if (cmd === "open-downloads") {
-      browserStore.openOverlay("downloads", { x: window.innerWidth - 120, y: 12, width: 28, height: 28 });
-    } else if (cmd === "mru-next" || cmd === "mru-prev") {
-      window.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Tab", ctrlKey: true, shiftKey: cmd === "mru-prev", bubbles: true }),
-      );
-    }
+    HOST_COMMAND_MAP[cmd]();
   }
 
   const browserPalette = createBrowserPaletteProvider({

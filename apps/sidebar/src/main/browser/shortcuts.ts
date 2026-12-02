@@ -48,6 +48,8 @@ const SHIFT_MAP: Readonly<Record<string, BrowserInputAction>> = {
   r: { kind: "reload", ignoreCache: true },
   KeyP: { kind: "host", command: "toggle-pin", focusHost: false },
   p: { kind: "host", command: "toggle-pin", focusHost: false },
+  KeyG: { kind: "host", command: "find-prev", focusHost: false },
+  g: { kind: "host", command: "find-prev", focusHost: false },
   Equal: { kind: "zoom", delta: "in" },
   "+": { kind: "zoom", delta: "in" },
 };
@@ -61,6 +63,8 @@ const PLAIN_MAP: Readonly<Record<string, BrowserInputAction>> = {
   "[": { kind: "nav", action: "back" },
   "]": { kind: "nav", action: "forward" },
   f: { kind: "host", command: "toggle-find", focusHost: true },
+  g: { kind: "host", command: "find-next", focusHost: false },
+  e: { kind: "host", command: "find-use-selection", focusHost: false },
   j: { kind: "host", command: "open-downloads", focusHost: false },
   p: { kind: "print" },
   "=": { kind: "zoom", delta: "in" },

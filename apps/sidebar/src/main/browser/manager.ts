@@ -25,6 +25,7 @@ import {
   savePdfToDownloads,
   toggleWebContentsDevTools,
 } from "./actions.js";
+import { buildHistoryContextMenu, buildTabContextMenu } from "./context-menu.js";
 import { installBrowserDialogs } from "./dialogs.js";
 import { BrowserDownloadManager } from "./downloads.js";
 import { BrowserExtensionHost } from "./extensions.js";
@@ -116,6 +117,12 @@ export class BrowserManager {
       onTabsChanged: () => this.handleTabsChanged(),
       onTabClosed: (closed) => this.sessionStore.recordClosed(closed),
       onFindResult: (res) => this.push("browser:find-result", res),
+      onSaveUrlAs: (wc, url) => {
+        this.downloads.requestSaveAs(url);
+        wc.downloadURL(url);
+      },
+      onSavePage: () => void this.saveActivePage(),
+      onPrintPage: () => this.printActive(),
       onInputAction: (action) => this.handleInputAction(action),
     });
   }
@@ -249,7 +256,45 @@ export class BrowserManager {
     const url = this.pool.activeUrl();
     if (!url) return false;
     await clipboard.writeText(url);
+    this.sendHostCommand("url-copied", false);
     return true;
+  }
+
+  async duplicateTab(id: number): Promise<number | null> {
+    const target = this.pool.tabContextTarget(id);
+    return target ? this.createTab(target.url, true) : null;
+  }
+
+  showTabMenu(id: number): void {
+    const host = this.ensureHost();
+    const target = this.pool.tabContextTarget(id);
+    if (!host || !target) return;
+    buildTabContextMenu(target, this.pool.count, {
+      reload: () => this.pool.reloadTab(id),
+      duplicate: () => void this.duplicateTab(id),
+      toggleMute: () => this.pool.toggleMute(id),
+      discard: () => this.pool.discard(id),
+      close: () => this.pool.close(id),
+      closeOthers: () => this.pool.closeOthers(id),
+    }).popup({ window: host });
+  }
+
+  showHistoryMenu(direction: "back" | "forward"): void {
+    const host = this.ensureHost();
+    const wc = this.pool.activeWebContents();
+    if (!host || !wc) return;
+    buildHistoryContextMenu(wc, direction)?.popup({ window: host });
+  }
+
+  async selectionText(): Promise<string> {
+    const wc = this.pool.activeWebContents();
+    if (!wc) return "";
+    try {
+      const text: unknown = await wc.executeJavaScript("window.getSelection()?.toString() ?? ''", true);
+      return typeof text === "string" ? text.trim() : "";
+    } catch {
+      return "";
+    }
   }
 
   saveActivePage(): Promise<BrowserActionResult> {

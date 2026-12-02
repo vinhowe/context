@@ -9,6 +9,9 @@ export interface BrowserTabSummary {
   readonly url: string;
   readonly loading: boolean;
   readonly unloaded: boolean;
+  readonly audible: boolean;
+  readonly muted: boolean;
+  readonly crashed: boolean;
   readonly canGoBack: boolean;
   readonly canGoForward: boolean;
   readonly zoom: number;
@@ -115,6 +118,10 @@ export type BrowserHostCommand =
   | "toggle-sidebar"
   | "focus-address"
   | "toggle-find"
+  | "find-next"
+  | "find-prev"
+  | "find-use-selection"
+  | "url-copied"
   | "open-downloads"
   | "mru-next"
   | "mru-prev"
@@ -127,6 +134,11 @@ export interface BrowserRequests {
   "browser:close-tab": { args: [id: number]; result: undefined };
   "browser:reopen-tab": { args: []; result: number | null };
   "browser:discard-tab": { args: [id: number]; result: undefined };
+  "browser:toggle-mute": { args: [id: number]; result: undefined };
+  "browser:duplicate-tab": { args: [id: number]; result: number | null };
+  "browser:tab-menu": { args: [id: number]; result: undefined };
+  "browser:history-menu": { args: [direction: "back" | "forward"]; result: undefined };
+  "browser:selection-text": { args: []; result: string };
   "browser:step-tab": { args: [delta: -1 | 1]; result: undefined };
   "browser:jump-tab": { args: [index: number]; result: undefined };
   "browser:navigate": { args: [input: string]; result: undefined };

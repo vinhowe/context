@@ -21,25 +21,57 @@ const EMPTY_SNAPSHOT: BrowserStateSnapshot = {
   partition: "persist:browser",
 };
 
+interface TabFindState {
+  readonly open: boolean;
+  readonly query: string;
+  readonly result: BrowserFindResult;
+}
+
+const EMPTY_FIND: TabFindState = { open: false, query: "", result: { activeMatchOrdinal: 0, matches: 0 } };
 const MAX_RENDERER_LOGS = 400;
+const COPIED_BADGE_MS = 1500;
 
 /** Reactive browser & extensions state for the Context window. */
 export class BrowserStore {
   snapshot = $state<BrowserStateSnapshot>(EMPTY_SNAPSHOT);
-  findOpen = $state(false);
-  findQuery = $state("");
-  findResult = $state<BrowserFindResult>({ activeMatchOrdinal: 0, matches: 0 });
+  private findByTab = $state<Record<number, TabFindState>>({});
   focusAddressSeq = $state(0);
+  urlCopied = $state(false);
   overlay = $state<BrowserOverlaySpec>({ kind: "none" });
   actionError = $state<string | null>(null);
 
   private unsubs: (() => void)[] = [];
   private connected = false;
+  private copiedTimer: ReturnType<typeof setTimeout> | null = null;
 
   get activeTab(): BrowserTabSummary | null {
     const id = this.snapshot.activeTabId;
     if (id === null) return null;
     return this.snapshot.tabs.find((t) => t.id === id) ?? null;
+  }
+
+  get findOpen(): boolean {
+    return this.activeFindState().open;
+  }
+
+  get findQuery(): string {
+    return this.activeFindState().query;
+  }
+
+  get findResult(): BrowserFindResult {
+    return this.activeFindState().result;
+  }
+
+  private activeFindState(): TabFindState {
+    const id = this.snapshot.activeTabId;
+    return id !== null ? (this.findByTab[id] ?? EMPTY_FIND) : EMPTY_FIND;
+  }
+
+  private patchActiveFind(patch: Partial<TabFindState>): void {
+    const id = this.snapshot.activeTabId;
+    if (id === null) return;
+    const prev = this.findByTab[id] ?? EMPTY_FIND;
+    this.findByTab = { ...this.findByTab, [id]: { ...prev, ...patch } };
   }
 
   get activeDownloadCount(): number {
@@ -80,7 +112,7 @@ export class BrowserStore {
         this.snapshot = { ...this.snapshot, extensionLogs: trimmed };
       }),
       api.onFindResult((res) => {
-        this.findResult = res;
+        this.patchActiveFind({ result: res });
       }),
       api.onOverlayState((spec) => {
         this.overlay = spec;
@@ -88,6 +120,7 @@ export class BrowserStore {
       ...(onHostCommand ? [api.onHostCommand(onHostCommand)] : []),
     ];
     return () => {
+      if (this.copiedTimer) clearTimeout(this.copiedTimer);
       for (const stop of this.unsubs) stop();
       this.unsubs = [];
       this.connected = false;
@@ -112,6 +145,18 @@ export class BrowserStore {
 
   discardTab(id: number): void {
     void window.sidebar.browser.discardTab(id);
+  }
+
+  toggleMute(id: number): void {
+    void window.sidebar.browser.toggleMute(id);
+  }
+
+  openTabMenu(id: number): void {
+    void window.sidebar.browser.openTabMenu(id);
+  }
+
+  openHistoryMenu(direction: "back" | "forward"): void {
+    void window.sidebar.browser.openHistoryMenu(direction);
   }
 
   stepTab(delta: -1 | 1): void {
@@ -155,17 +200,42 @@ export class BrowserStore {
   }
 
   toggleFind(open?: boolean): void {
-    this.findOpen = open ?? !this.findOpen;
-    if (!this.findOpen) {
-      this.findQuery = "";
-      this.findResult = { activeMatchOrdinal: 0, matches: 0 };
+    const next = open ?? !this.findOpen;
+    if (!next) {
+      this.patchActiveFind({ open: false, query: "", result: { activeMatchOrdinal: 0, matches: 0 } });
       void window.sidebar.browser.stopFind();
+      return;
     }
+    this.patchActiveFind({ open: true });
   }
 
   runFind(text: string, forward = true, findNext = false): void {
-    this.findQuery = text;
+    this.patchActiveFind({ open: true, query: text });
     void window.sidebar.browser.find(text, forward, findNext);
+  }
+
+  findStep(forward: boolean): void {
+    const query = this.findQuery;
+    if (!query) {
+      this.toggleFind(true);
+      return;
+    }
+    this.runFind(query, forward, true);
+  }
+
+  async useSelectionForFind(): Promise<void> {
+    const selected = await window.sidebar.browser.selectionText();
+    if (!selected) return;
+    this.runFind(selected, true, false);
+  }
+
+  markUrlCopied(): void {
+    this.urlCopied = true;
+    if (this.copiedTimer) clearTimeout(this.copiedTimer);
+    this.copiedTimer = setTimeout(() => {
+      this.urlCopied = false;
+      this.copiedTimer = null;
+    }, COPIED_BADGE_MS);
   }
 
   print(): void {

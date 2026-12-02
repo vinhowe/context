@@ -9,8 +9,9 @@ import {
 import type { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type { BrowserFindResult, BrowserTabSummary, BrowserViewportLayout } from "../../shared/browser-ipc.js";
 import type { BrowserSiteInfo } from "../../shared/browser-overlay.js";
-import { confirmExternalOpen, isExternalUrl, wireBeforeUnload } from "./dialogs.js";
-import { buildContextMenu, buildLoadErrorUrl, formatPopupTitle, isPopupWindow } from "./helpers.js";
+import { buildPageContextMenu } from "./context-menu.js";
+import { confirmExternalOpen, wireBeforeUnload } from "./dialogs.js";
+import { buildLoadErrorUrl, formatPopupTitle, isExternalUrl, isPopupWindow } from "./helpers.js";
 import type { SavedBrowserSession, SavedTabRecord } from "./session-store.js";
 import { matchBrowserInput, type BrowserInputAction } from "./shortcuts.js";
 
@@ -23,6 +24,7 @@ export interface ManagedTab {
   url: string;
   title: string;
   favicon: string;
+  crashed?: boolean;
 }
 
 export interface TabEventCallbacks {
@@ -32,7 +34,10 @@ export interface TabEventCallbacks {
   readonly onTabsChanged: () => void;
   readonly onFindResult: (res: BrowserFindResult) => void;
   readonly onHtmlFullscreen: (on: boolean) => void;
-  readonly onOpenUrl: (host: BaseWindow, url: string) => void;
+  readonly onOpenUrl: (host: BaseWindow, url: string, active: boolean) => void;
+  readonly onSaveUrlAs: (wc: WebContents, url: string) => void;
+  readonly onSavePage: () => void;
+  readonly onPrintPage: () => void;
   readonly onInputAction: (action: BrowserInputAction) => void;
   readonly onDestroyed: (tab: ManagedTab, wc: WebContents) => void;
 }
@@ -49,6 +54,9 @@ export function summarizeTab(
       url: tab.url,
       loading: false,
       unloaded: true,
+      audible: false,
+      muted: false,
+      crashed: false,
       canGoBack: false,
       canGoForward: false,
       zoom: 100,
@@ -63,6 +71,9 @@ export function summarizeTab(
     url,
     loading: wc.isLoading(),
     unloaded: false,
+    audible: wc.isCurrentlyAudible(),
+    muted: wc.isAudioMuted(),
+    crashed: Boolean(tab.crashed),
     canGoBack: wc.navigationHistory.canGoBack(),
     canGoForward: wc.navigationHistory.canGoForward(),
     zoom: Math.round(wc.getZoomFactor() * 100),
@@ -89,7 +100,7 @@ function handleTabWindowOpen(cb: TabEventCallbacks, details: HandlerDetails): El
     };
   }
   const host = cb.getHost();
-  if (host) cb.onOpenUrl(host, details.url);
+  if (host) cb.onOpenUrl(host, details.url, details.disposition !== "background-tab");
   return { action: "deny" };
 }
 
@@ -116,7 +127,10 @@ function wireNavigationEvents(tab: ManagedTab, wc: WebContents, cb: TabEventCall
     }
     cb.onTabsChanged();
   };
-  wc.on("did-start-loading", syncMeta);
+  wc.on("did-start-loading", () => {
+    tab.crashed = false;
+    syncMeta();
+  });
   wc.on("did-stop-loading", syncMeta);
   wc.on("page-title-updated", syncMeta);
   wc.on("did-navigate", syncMeta);
@@ -148,11 +162,22 @@ export function wireTabWebContents(tab: ManagedTab, wc: WebContents, cb: TabEven
   });
   wc.setWindowOpenHandler((details) => handleTabWindowOpen(cb, details));
   wc.on("did-create-window", wirePopupOriginTitle);
+  wc.on("audio-state-changed", () => cb.onTabsChanged());
+  wc.on("render-process-gone", (_e, details) => {
+    if (details.reason === "clean-exit") return;
+    tab.crashed = true;
+    cb.onTabsChanged();
+  });
   wc.on("context-menu", (_e, params) => {
     const host = cb.getHost();
     if (!host) return;
     const extItems = cb.getExtensions()?.getContextMenuItems(wc, params) ?? [];
-    buildContextMenu(wc, params, extItems, (url) => cb.onOpenUrl(host, url)).popup({ window: host });
+    buildPageContextMenu(wc, params, extItems, {
+      openTab: (url, active) => cb.onOpenUrl(host, url, active),
+      saveUrlAs: (url) => cb.onSaveUrlAs(wc, url),
+      savePage: cb.onSavePage,
+      printPage: cb.onPrintPage,
+    }).popup({ window: host });
   });
   wc.on("before-input-event", (event, input) => {
     const action = matchBrowserInput(input);

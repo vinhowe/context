@@ -18,6 +18,23 @@ function listenBrowser<K extends keyof BrowserPushes>(channel: K, cb: (payload: 
   return () => ipcRenderer.removeListener(channel, handler);
 }
 
+function buildExtensionPreloadApi() {
+  return {
+    extLoadUnpacked: () => invokeBrowser("browser:ext-load-unpacked"),
+    extReload: (id: string) => invokeBrowser("browser:ext-reload", id),
+    extRemove: (id: string) => invokeBrowser("browser:ext-remove", id),
+    extToggle: (id: string, enabled: boolean) => invokeBrowser("browser:ext-toggle", id, enabled),
+    extWatch: (id: string, watching: boolean) => invokeBrowser("browser:ext-watch", id, watching),
+    extInstallId: (input: string) => invokeBrowser("browser:ext-install-id", input),
+    extStartSw: (id: string) => invokeBrowser("browser:ext-start-sw", id),
+    extInspectSw: (id: string) => invokeBrowser("browser:ext-inspect-sw", id),
+    extOpenOptions: (id: string) => invokeBrowser("browser:ext-open-options", id),
+    extOpenPopup: (id: string, devtools = false) => invokeBrowser("browser:ext-open-popup", id, devtools),
+    extRevealPath: (id: string) => invokeBrowser("browser:ext-reveal-path", id),
+    extClearLogs: (id?: string) => invokeBrowser("browser:ext-clear-logs", id),
+  };
+}
+
 export function buildBrowserPreloadApi() {
   return {
     getState: () => invokeBrowser("browser:state"),
@@ -26,6 +43,11 @@ export function buildBrowserPreloadApi() {
     closeTab: (id: number) => invokeBrowser("browser:close-tab", id),
     reopenTab: () => invokeBrowser("browser:reopen-tab"),
     discardTab: (id: number) => invokeBrowser("browser:discard-tab", id),
+    toggleMute: (id: number) => invokeBrowser("browser:toggle-mute", id),
+    duplicateTab: (id: number) => invokeBrowser("browser:duplicate-tab", id),
+    openTabMenu: (id: number) => invokeBrowser("browser:tab-menu", id),
+    openHistoryMenu: (direction: "back" | "forward") => invokeBrowser("browser:history-menu", direction),
+    selectionText: () => invokeBrowser("browser:selection-text"),
     stepTab: (delta: -1 | 1) => invokeBrowser("browser:step-tab", delta),
     jumpTab: (index: number) => invokeBrowser("browser:jump-tab", index),
     navigate: (input: string) => invokeBrowser("browser:navigate", input),
@@ -50,18 +72,7 @@ export function buildBrowserPreloadApi() {
     overlayAction: (action: BrowserRequests["browser:overlay-action"]["args"][0]) =>
       invokeBrowser("browser:overlay-action", action),
     setLayout: (layout: BrowserCommands["browser:layout"][0]) => sendBrowser("browser:layout", layout),
-    extLoadUnpacked: () => invokeBrowser("browser:ext-load-unpacked"),
-    extReload: (id: string) => invokeBrowser("browser:ext-reload", id),
-    extRemove: (id: string) => invokeBrowser("browser:ext-remove", id),
-    extToggle: (id: string, enabled: boolean) => invokeBrowser("browser:ext-toggle", id, enabled),
-    extWatch: (id: string, watching: boolean) => invokeBrowser("browser:ext-watch", id, watching),
-    extInstallId: (input: string) => invokeBrowser("browser:ext-install-id", input),
-    extStartSw: (id: string) => invokeBrowser("browser:ext-start-sw", id),
-    extInspectSw: (id: string) => invokeBrowser("browser:ext-inspect-sw", id),
-    extOpenOptions: (id: string) => invokeBrowser("browser:ext-open-options", id),
-    extOpenPopup: (id: string, devtools = false) => invokeBrowser("browser:ext-open-popup", id, devtools),
-    extRevealPath: (id: string) => invokeBrowser("browser:ext-reveal-path", id),
-    extClearLogs: (id?: string) => invokeBrowser("browser:ext-clear-logs", id),
+    ...buildExtensionPreloadApi(),
     onTabs: (cb: (payload: BrowserPushes["browser:tabs"]) => void) => listenBrowser("browser:tabs", cb),
     onDownloads: (cb: (payload: BrowserPushes["browser:downloads"]) => void) => listenBrowser("browser:downloads", cb),
     onExtensions: (cb: (payload: BrowserPushes["browser:extensions"]) => void) =>

@@ -3113,3 +3113,15 @@ template = "Showing synced Retina snapshot. Open in Context Desktop (Electron) f
 [entries."live_frame.unreachable_snapshot"]
 status = "draft"
 template = "{reason}, showing synced snapshot. Start the server or edit the URL above."
+
+[entries."browser.header.copied"]
+status = "draft"
+template = "Copied"
+
+[entries."browser.tab.crashed"]
+status = "draft"
+template = "This tab crashed unexpectedly."
+
+[entries."browser.tab.reload"]
+status = "draft"
+template = "Reload"

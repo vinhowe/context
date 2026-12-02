@@ -3,6 +3,8 @@
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import Plus from "@lucide/svelte/icons/plus";
   import Puzzle from "@lucide/svelte/icons/puzzle";
+  import Volume2 from "@lucide/svelte/icons/volume-2";
+  import VolumeX from "@lucide/svelte/icons/volume-x";
   import X from "@lucide/svelte/icons/x";
   import type { BrowserStore } from "./browser.svelte";
 
@@ -34,6 +36,17 @@
       class="group flex h-8 w-full items-center gap-1.5 rounded-md px-2 text-xs transition-colors {selected
         ? 'bg-secondary text-secondary-foreground'
         : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}"
+      role="presentation"
+      oncontextmenu={(e) => {
+        e.preventDefault();
+        store.openTabMenu(tab.id);
+      }}
+      onauxclick={(e) => {
+        if (e.button === 1) {
+          e.preventDefault();
+          onCloseTab(tab.id);
+        }
+      }}
     >
       <button
         type="button"
@@ -43,7 +56,7 @@
         onclick={() => onSelectTab(tab.id)}
       >
         {#if tab.loading}
-          <LoaderCircle class="size-3.5 shrink-0 animate-spin text-muted-foreground" />
+          <LoaderCircle class="size-3.5 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none" />
         {:else if tab.favicon}
           <img src={tab.favicon} alt="" class="size-3.5 shrink-0 rounded-xs object-contain" />
         {:else}
@@ -51,6 +64,24 @@
         {/if}
         <span class="truncate">{tab.title || tab.url || "New tab"}</span>
       </button>
+      {#if tab.audible || tab.muted}
+        <button
+          type="button"
+          tabindex={-1}
+          aria-label={tab.muted ? "Unmute tab" : "Mute tab"}
+          class="flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+          onclick={(e) => {
+            e.stopPropagation();
+            store.toggleMute(tab.id);
+          }}
+        >
+          {#if tab.muted}
+            <VolumeX class="size-3" />
+          {:else}
+            <Volume2 class="size-3" />
+          {/if}
+        </button>
+      {/if}
       <button
         type="button"
         tabindex={-1}

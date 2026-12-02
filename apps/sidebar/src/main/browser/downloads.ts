@@ -4,6 +4,7 @@ import { app, shell, type DownloadItem, type Session } from "electron";
 import type { BrowserDownloadAction, BrowserDownloadStatus, BrowserDownloadSummary } from "../../shared/browser-ipc.js";
 
 const PROGRESS_THROTTLE_MS = 150;
+const SAVE_AS_TTL_MS = 30_000;
 
 interface MutableDownload {
   id: string;
@@ -41,6 +42,7 @@ function statusOf(item: DownloadItem): BrowserDownloadStatus {
 
 export class BrowserDownloadManager {
   private readonly items = new Map<string, TrackedDownload>();
+  private readonly pendingSaveAs = new Map<string, number>();
   private seq = 0;
   private throttleTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -50,6 +52,11 @@ export class BrowserDownloadManager {
     private readonly onStarted: () => void,
   ) {
     browserSession.on("will-download", (_event, item) => this.track(item));
+  }
+
+  /** Mark the next download for `url` to prompt with a native Save As dialog instead of auto-saving. */
+  requestSaveAs(url: string): void {
+    this.pendingSaveAs.set(url, Date.now() + SAVE_AS_TTL_MS);
   }
 
   registerSynthetic(filename: string, savePath: string, bytes: number): void {
@@ -112,18 +119,32 @@ export class BrowserDownloadManager {
     else shell.showItemInFolder(entry.summary.savePath);
   }
 
+  private consumeSaveAs(item: DownloadItem): boolean {
+    const now = Date.now();
+    for (const [url, exp] of this.pendingSaveAs) {
+      if (exp < now) this.pendingSaveAs.delete(url);
+    }
+    const candidates = [item.getURL(), ...item.getURLChain()];
+    for (const url of candidates) {
+      if (this.pendingSaveAs.delete(url)) return true;
+    }
+    return false;
+  }
+
   private track(item: DownloadItem): void {
     const id = `dl-${++this.seq}`;
-    const savePath = uniquePath(app.getPath("downloads"), item.getFilename());
-    item.setSavePath(savePath);
+    const defaultPath = uniquePath(app.getPath("downloads"), item.getFilename());
+    const askWhere = this.consumeSaveAs(item);
+    if (askWhere) item.setSaveDialogOptions({ defaultPath });
+    else item.setSavePath(defaultPath);
     const entry: TrackedDownload = {
       id,
       item,
       summary: {
         id,
-        filename: basename(savePath),
+        filename: basename(defaultPath),
         url: item.getURL(),
-        savePath,
+        savePath: askWhere ? "" : defaultPath,
         receivedBytes: item.getReceivedBytes(),
         totalBytes: item.getTotalBytes(),
         status: "progressing",
@@ -132,6 +153,11 @@ export class BrowserDownloadManager {
     this.items.set(id, entry);
     item.on("updated", () => this.sync(entry, false));
     item.once("done", (_e, state) => {
+      const chosenPath = item.getSavePath();
+      if (chosenPath) {
+        entry.summary.savePath = chosenPath;
+        entry.summary.filename = basename(chosenPath);
+      }
       entry.summary.receivedBytes = item.getReceivedBytes();
       entry.summary.totalBytes = item.getTotalBytes();
       entry.summary.status = state === "completed" ? "completed" : state === "cancelled" ? "cancelled" : "interrupted";
@@ -144,6 +170,11 @@ export class BrowserDownloadManager {
 
   private sync(entry: TrackedDownload, immediate: boolean): void {
     if (!entry.item) return;
+    const chosenPath = entry.item.getSavePath();
+    if (chosenPath) {
+      entry.summary.savePath = chosenPath;
+      entry.summary.filename = basename(chosenPath);
+    }
     entry.summary.receivedBytes = entry.item.getReceivedBytes();
     entry.summary.totalBytes = entry.item.getTotalBytes();
     entry.summary.status = statusOf(entry.item);

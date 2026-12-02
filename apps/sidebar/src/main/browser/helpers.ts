@@ -1,11 +1,4 @@
-import {
-  Menu,
-  MenuItem,
-  type ContextMenuParams,
-  type HandlerDetails,
-  type MenuItemConstructorOptions,
-  type WebContents,
-} from "electron";
+import type { HandlerDetails } from "electron";
 
 export const DEFAULT_BROWSER_URL = "https://www.google.com";
 const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
@@ -52,6 +45,32 @@ export function nextZoom(current: number, delta: "in" | "out" | "reset"): number
   return [...ZOOM_STEPS].reverse().find((z) => z < current - 0.01) ?? 0.5;
 }
 
+const INTERNAL_OR_BLOCKED_SCHEMES = new Set([
+  "http:",
+  "https:",
+  "about:",
+  "chrome:",
+  "chrome-extension:",
+  "devtools:",
+  "view-source:",
+  "data:",
+  "blob:",
+  "file:",
+  "javascript:",
+  "vbscript:",
+  "ws:",
+  "wss:",
+]);
+
+export function isExternalUrl(raw: string): boolean {
+  try {
+    const protocol = new URL(raw).protocol.toLowerCase();
+    return Boolean(protocol) && !INTERNAL_OR_BLOCKED_SCHEMES.has(protocol);
+  } catch {
+    return false;
+  }
+}
+
 export function isPopupWindow(details: HandlerDetails): boolean {
   return details.disposition === "new-window" || /\b(width|height)=/i.test(details.features);
 }
@@ -60,7 +79,7 @@ export function formatPopupTitle(rawUrl: string, pageTitle: string): string {
   try {
     const u = new URL(rawUrl);
     const prefix = u.protocol === "https:" ? u.host : `${u.protocol}//${u.host}`;
-    return pageTitle && pageTitle !== rawUrl ? `${prefix} — ${pageTitle}` : prefix;
+    return pageTitle && pageTitle !== rawUrl ? `${prefix}: ${pageTitle}` : prefix;
   } catch {
     return pageTitle || rawUrl || "Popup";
   }
@@ -83,31 +102,4 @@ export function buildLoadErrorUrl(failedUrl: string, errorCode: number, errorDes
     <a href="${esc(failedUrl)}">Try again</a>
   </main></body></html>`;
   return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
-}
-
-export function buildContextMenu(
-  wc: WebContents,
-  params: ContextMenuParams,
-  extItems: Electron.MenuItem[],
-  openInNewTab: (url: string) => void,
-): Menu {
-  const menu = new Menu();
-  const base: MenuItemConstructorOptions[] = [
-    ...(params.linkURL ? [{ label: "Open Link in New Tab", click: () => openInNewTab(params.linkURL) }] : []),
-    { label: "Back", enabled: wc.navigationHistory.canGoBack(), click: () => wc.navigationHistory.goBack() },
-    { label: "Forward", enabled: wc.navigationHistory.canGoForward(), click: () => wc.navigationHistory.goForward() },
-    { label: "Reload", click: () => wc.reload() },
-    { type: "separator" },
-    { role: "cut" },
-    { role: "copy" },
-    { role: "paste" },
-    { type: "separator" },
-    { label: "Inspect Element", click: () => wc.inspectElement(params.x, params.y) },
-  ];
-  for (const item of Menu.buildFromTemplate(base).items) menu.append(item);
-  if (extItems.length > 0) {
-    menu.append(new MenuItem({ type: "separator" }));
-    for (const item of extItems) menu.append(item);
-  }
-  return menu;
 }
