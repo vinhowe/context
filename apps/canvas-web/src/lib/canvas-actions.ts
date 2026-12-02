@@ -48,6 +48,7 @@ function downloadFlightTrace(bridge: CanvasBridge | null): void {
 export interface KeyActionCallbacks {
   getBridge: () => CanvasBridge | null;
   togglePalette: () => void;
+  toggleUi: () => void;
   onEditConnectorLabel: () => void;
   setSpacePanning: (active: boolean) => void;
   syncUiSlice: () => void;
@@ -62,6 +63,10 @@ function applyKeyOutcome(
   if (out.toast) showCanvasToast(out.toast);
   if (out.effect === "open_palette") {
     cb.togglePalette();
+    return true;
+  }
+  if (out.effect === "toggle_ui") {
+    cb.toggleUi();
     return true;
   }
   if (out.effect === "export_trace") {
@@ -120,6 +125,7 @@ export interface RunActionContext {
   viewportH: number;
   getPrefs: () => ToolPrefsSnapshot;
   togglePalette: () => void;
+  toggleUi: () => void;
   onEditConnectorLabel: () => void;
   syncUiSlice: () => void;
   markDirty: () => void;
@@ -135,6 +141,10 @@ export function executeCanvasAction(
   if (outcome.toast) showCanvasToast(outcome.toast);
   if (outcome.effect === "open_palette") {
     ctx.togglePalette();
+    return;
+  }
+  if (outcome.effect === "toggle_ui") {
+    ctx.toggleUi();
     return;
   }
   if (outcome.effect === "export_trace") {

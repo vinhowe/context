@@ -1,0 +1,160 @@
+//! Core action identifiers, effect codes, and serializable Command Palette descriptors.
+
+use serde::Serialize;
+
+/// Canonical, exhaustive enum of user-invocable canvas actions (single source of truth
+/// driving toolbars, context menus, keybinds, Command Palette, and iPad `UIKeyCommand` HUD).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ActionId {
+    ToolSelect,
+    ToolHand,
+    ToolText,
+    ToolCard,
+    ToolInk,
+    ToolEraser,
+    ToolLasso,
+    ToolSection,
+    ToolConnector,
+    InsertWidget,
+    InsertLiveFrame,
+    ToggleEraserMode,
+    SetEraserModePixel,
+    SetEraserModeStroke,
+    SelectPenPreset(u8),
+    SelectEraserPreset(u8),
+    ToolSizeDecrease,
+    ToolSizeIncrease,
+    SelectAll,
+    ClearSelection,
+    DeleteSelection,
+    DuplicateSelection,
+    CopySelection,
+    CutSelection,
+    PasteSelection,
+    GroupSelection,
+    UngroupSelection,
+    AlignLeft,
+    AlignCenter,
+    AlignRight,
+    AlignTop,
+    AlignMiddle,
+    AlignBottom,
+    DistributeHorizontal,
+    DistributeVertical,
+    CycleConnectorCaps,
+    EditConnectorLabel,
+    NudgeLeft,
+    NudgeRight,
+    NudgeUp,
+    NudgeDown,
+    NudgeLeftFast,
+    NudgeRightFast,
+    NudgeUpFast,
+    NudgeDownFast,
+    BringForward,
+    SendBackward,
+    ToggleLock,
+    ToggleAspectLock,
+    UnlockAllMedia,
+    EditSelectedCard,
+    EnterSelection,
+    EscapeContext,
+    SelectNextSibling,
+    SelectPrevSibling,
+    Undo,
+    Redo,
+    ZoomReset,
+    ZoomIn,
+    ZoomOut,
+    ToggleUi,
+    ToggleVimMode,
+    OpenCommandPalette,
+    ExportFlightTrace,
+}
+
+/// Outcome of executing an action through the unified choke point.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActionEffect {
+    Ignored,
+    Handled,
+    OpenPalette,
+    ExportTrace,
+    EditConnectorLabel,
+    ToggleUi,
+}
+
+impl ActionEffect {
+    #[must_use]
+    pub const fn to_u8(self) -> u8 {
+        match self {
+            Self::Ignored => 0,
+            Self::Handled => 1,
+            Self::OpenPalette => 2,
+            Self::ExportTrace => 3,
+            Self::EditConnectorLabel => 4,
+            Self::ToggleUi => 5,
+        }
+    }
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Ignored => "ignored",
+            Self::Handled => "handled",
+            Self::OpenPalette => "open_palette",
+            Self::ExportTrace => "export_trace",
+            Self::EditConnectorLabel => "edit_connector_label",
+            Self::ToggleUi => "toggle_ui",
+        }
+    }
+}
+
+/// Semantic indicator kind for stateful Command Palette actions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ActionCheckKind {
+    /// Independent boolean toggle (renders as an inline checkbox).
+    Checkbox,
+    /// Mutually exclusive 1-of-N mode (renders as an active-only borderless checkmark).
+    Radio,
+}
+
+/// Live state for stateful Command Palette actions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct ActionCheckState {
+    pub kind: ActionCheckKind,
+    pub checked: bool,
+    #[serde(default)]
+    pub mixed: bool,
+}
+
+/// Serializable descriptor returned to Web & iPad Command Palette / `UIKeyCommand` projectors.
+#[derive(Debug, Clone, Serialize)]
+pub struct ActionDescriptor {
+    pub id: String,
+    pub copy_id: String,
+    pub fallback_title: String,
+    pub category: String,
+    pub shortcut: Option<String>,
+    pub enabled: bool,
+    pub disabled_reason_copy_id: Option<String>,
+    /// Live state for stateful Command Palette items (`None` for one-shot commands & cycles).
+    pub check: Option<ActionCheckState>,
+    /// For modifier-chord actions: single-char key for iPadOS `UIKeyCommand`.
+    pub ui_key_input: Option<String>,
+    /// Bitmask for `UIKeyCommand`: `1 = Mod(⌘)`, `2 = Shift`, `4 = Alt`.
+    pub ui_key_mods: u8,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct ActionMeta {
+    pub id: ActionId,
+    pub key: &'static str,
+    pub copy_id: &'static str,
+    pub fallback_title: &'static str,
+    pub category: &'static str,
+    pub keywords: &'static [&'static str],
+    pub default_chord: Option<&'static str>,
+    pub ui_key_input: Option<&'static str>,
+    pub ui_key_mods: u8,
+}

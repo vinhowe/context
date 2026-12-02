@@ -91,7 +91,7 @@ struct CanvasChromeOverlay: View {
 
   var body: some View {
     ZStack {
-      if hasValidViewport {
+      if hasValidViewport && !bridge.isUiHidden {
         staticChromeLayer
 
         dockLayer

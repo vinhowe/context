@@ -73,10 +73,15 @@ export function isTypingTarget(target: EventTarget | null): boolean {
   );
 }
 
+function isGlobalCanvasShortcut(e: KeyboardEvent, mods: number): boolean {
+  if ((mods & MOD_PRIMARY) === 0) return false;
+  if (e.key.toLowerCase() === "k" || e.key === "/") return true;
+  return !e.shiftKey && !e.altKey && (e.key === "\\" || e.code === "Backslash");
+}
+
 /** True when a keyboard event should bypass canvas shortcuts (typing targets or held non-repeatable keys). */
 export function shouldIgnoreKeyDown(e: KeyboardEvent, mods: number): boolean {
-  const isPaletteToggle = (mods & MOD_PRIMARY) !== 0 && (e.key.toLowerCase() === "k" || e.key === "/");
-  if (isTypingTarget(e.target) && !isPaletteToggle) return true;
+  if (isTypingTarget(e.target) && !isGlobalCanvasShortcut(e, mods)) return true;
   return e.repeat && (mods & MOD_PRIMARY) === 0 && e.code !== "BracketLeft" && e.code !== "BracketRight";
 }
 

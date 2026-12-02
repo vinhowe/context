@@ -243,6 +243,7 @@ fn spatial_tool_zoom_and_direct_mutation_actions_never_toast() {
         ActionId::DeleteSelection,
         ActionId::Undo,
         ActionId::Redo,
+        ActionId::ToggleUi,
         ActionId::OpenCommandPalette,
     ];
 
@@ -255,4 +256,29 @@ fn spatial_tool_zoom_and_direct_mutation_actions_never_toast() {
             );
         }
     }
+}
+
+#[test]
+fn mod_backslash_toggles_ui_even_while_editing_text() {
+    use crate::keymap::{KeyPress, MOD_PRIMARY};
+    use canvas_math::Rect;
+
+    let mut engine = CanvasEngine::new(BoardId("toggle-ui".to_owned()));
+    let id = engine
+        .create_card(Rect::new(40.0, 40.0, 220.0, 120.0), "Hello")
+        .unwrap();
+    assert!(engine.begin_editing_node(&id).is_some());
+
+    let out = engine.handle_key_down(
+        &KeyPress {
+            key: "\\",
+            code: "Backslash",
+            mods: MOD_PRIMARY,
+            now_ms: 100,
+        },
+        VP,
+    );
+    assert!(out.handled);
+    assert_eq!(out.effect, "toggle_ui");
+    assert_eq!(out.action_id, Some("view.toggle_ui"));
 }

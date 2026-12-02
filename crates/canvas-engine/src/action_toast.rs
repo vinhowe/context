@@ -219,6 +219,7 @@ const fn success_toast_policy(id: ActionId) -> SuccessToastPolicy {
         | ActionId::ZoomReset
         | ActionId::ZoomIn
         | ActionId::ZoomOut
+        | ActionId::ToggleUi
         | ActionId::OpenCommandPalette => SuccessToastPolicy::Silent,
     }
 }

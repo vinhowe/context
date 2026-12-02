@@ -346,6 +346,10 @@ template = "Zoom In"
 status = "approved"
 template = "Zoom Out"
 
+[entries."action.toggle_ui"]
+status = "draft"
+template = "Show/Hide UI"
+
 [entries."action.command_palette"]
 status = "approved"
 template = "Command Palette"
