@@ -56,7 +56,7 @@
   }
 </script>
 
-<div class="flex min-w-0 flex-1 items-center gap-1.5" data-embedded-surface>
+<div class="flex min-w-0 flex-1 items-center gap-1.5" data-key-scope="shell">
   <div class="flex shrink-0 items-center gap-0.5" data-no-drag>
     <Button
       variant="ghost"

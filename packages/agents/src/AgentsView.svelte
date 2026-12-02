@@ -8,6 +8,7 @@
   import Sidebar from "./components/Sidebar.svelte";
   import StatusLine from "./components/StatusLine.svelte";
   import { startKeyboard } from "./keys/keyboard";
+  import { findActiveEmbeddedKeyScope, isInsideEmbeddedKeyScope } from "./keys/keyScope";
   import { nav } from "./keys/nav.svelte";
   import { useCopyStore } from "./lib/copy";
   import { seedDefaultSshPeers } from "./lib/defaultPeers";
@@ -173,7 +174,7 @@
       !canvasActive &&
       !browserActive &&
       !extensionsActive &&
-      document.activeElement?.closest("[data-embedded-surface]")
+      isInsideEmbeddedKeyScope(document.activeElement)
     ) {
       nav.focusRoot();
     }
@@ -200,7 +201,7 @@
     const stopKeys = startKeyboard(root);
     const stopSurfaceFocus = nav.registerSurfaceFocus(() => {
       if (!embeddedSurfaceActive) return false;
-      const surface = root.querySelector<HTMLElement>('[data-embedded-host="active"] [data-embedded-surface]');
+      const surface = findActiveEmbeddedKeyScope(root);
       if (!surface) return false;
       surface.focus({ preventScroll: true });
       return true;

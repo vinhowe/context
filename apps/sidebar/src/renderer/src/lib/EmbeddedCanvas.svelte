@@ -2,6 +2,7 @@
   // Native Canvas client mounted inside the primary Context window (#context): lazy-loads `@context/canvas-web`
   // on first visit so Context window pre-warming stays fast, and keeps WebGPU + WASM warm across tabs.
   import { onMount, tick, type Component } from "svelte";
+  import { isEditingTarget } from "@context/agents";
   import type { CanvasHostConfig } from "@context/canvas-web/host";
 
   const {
@@ -24,8 +25,6 @@
   let hostEl: HTMLDivElement | undefined = $state();
   let CanvasApp = $state<CanvasAppComponent | null>(null);
   let loadError = $state<string | null>(null);
-
-  const INTERACTIVE_SELECTOR = 'input, textarea, select, [contenteditable="true"], .cm-editor';
 
   onMount(() => {
     let alive = true;
@@ -55,8 +54,7 @@
   });
 
   function handlePointerDown(event: PointerEvent): void {
-    const target = event.target;
-    if (target instanceof Element && target.closest(INTERACTIVE_SELECTOR)) return;
+    if (isEditingTarget(event.target)) return;
     if (!hostEl?.contains(document.activeElement)) {
       hostEl?.focus({ preventScroll: true });
     }
@@ -78,7 +76,7 @@
 
 <div
   bind:this={hostEl}
-  data-embedded-surface
+  data-key-scope="shell"
   data-canvas-embedded
   role="region"
   aria-label="Canvas"

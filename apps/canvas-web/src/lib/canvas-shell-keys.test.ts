@@ -5,11 +5,11 @@ import { describe, it } from "node:test";
 import { encodeKeyMods, MOD_PRIMARY, MOD_SHIFT, shouldIgnoreKeyDown } from "./pointer-modifiers.ts";
 
 void describe("canvas shell key coordination", () => {
-  void it("blocks canvas keys when an Agents shell overlay ([data-shell-overlay]) is open", () => {
+  void it('blocks canvas keys when an Agents shell overlay ([data-key-scope="overlay"]) is open', () => {
     const inputSource = readFileSync(resolve(import.meta.dirname, "./input.ts"), "utf8");
     assert.match(
       inputSource,
-      /\[data-shell-overlay\]/,
+      /\[data-key-scope="overlay"\]/,
       "CanvasInputController must block keys while Help/Picker is open",
     );
     assert.match(inputSource, /this\.isKeyBlocked\(\)\s*\|\|\s*e\.defaultPrevented/);

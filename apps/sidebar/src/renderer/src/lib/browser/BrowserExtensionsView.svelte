@@ -41,7 +41,7 @@
   }
 </script>
 
-<div class="flex min-h-0 flex-1 flex-col bg-background text-foreground" data-embedded-surface>
+<div class="flex min-h-0 flex-1 flex-col bg-background text-foreground" data-key-scope="shell">
   {#if store.actionError}
     <div
       role="alert"

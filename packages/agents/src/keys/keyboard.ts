@@ -6,16 +6,12 @@
  */
 import { copy } from "../lib/copy";
 import { bindingsFor, shellBindingsFor, type Action, type Binding } from "./keymap";
+import { classifyKeyTarget, hasBlockingModal, isEditorTarget, type TargetLike } from "./keyScope";
 import { nav } from "./nav.svelte";
 import { keyName } from "./notation";
 import { claims, EMPTY, step, type Pending } from "./sequence";
 
-export type KeyOwner = "app" | "shell" | "foreign";
-
-/** Minimal element shape needed for target classification (testable without DOM globals). */
-export interface TargetLike {
-  closest(selector: string): { getAttribute(name: string): string | null } | null;
-}
+export type { TargetLike };
 
 export interface ShellKeyResult {
   /** True when the shell consumed the key and the embedded surface must not see it. */
@@ -25,25 +21,13 @@ export interface ShellKeyResult {
   readonly repeat?: boolean;
 }
 
-const EDITOR_SELECTOR = ".cm-editor";
-const EMBEDDED_SURFACE_SELECTOR = "[data-embedded-surface]";
-/** Targets where keys belong exclusively to a control, editor, dialog, overlay, or interactive widget. */
-const FOREIGN_TARGET_SELECTOR = `${EDITOR_SELECTOR}, [data-dev-overlay]:not([data-dev-pill]), [data-form-dialog], [data-modal-dialog], dialog[open], [data-widget-id], [role="application"], input, textarea, select, [contenteditable="true"]`;
-const BLOCKING_MODAL_SELECTOR = "[data-dev-shield], [data-modal-dialog], dialog[open]";
-
 const PICKER_CTRL_KEYS = new Set(["<C-n>", "<C-p>", "<C-j>", "<C-k>", "<C-u>", "<C-c>"]);
 
 /** Named keys the browser can keep when the app does not bind them: they only scroll. */
 const SCROLL_KEYS = /^<(?:S-)?(?:Up|Down|Left|Right|PageUp|PageDown|Home|End)>$/;
 
 /** Classify who owns a keyboard target: full app, embedded surface sharing shell chords, or foreign input/exclusive surface. */
-export function classifyTarget(target: TargetLike | null): KeyOwner {
-  if (target === null) return "app";
-  if (target.closest(FOREIGN_TARGET_SELECTOR) !== null) return "foreign";
-  const surface = target.closest(EMBEDDED_SURFACE_SELECTOR);
-  if (surface === null) return "app";
-  return surface.getAttribute("data-embedded-surface") === "exclusive" ? "foreign" : "shell";
-}
+export const classifyTarget = classifyKeyTarget;
 
 /**
  * Resolve one key while focus is inside an embedded surface (e.g. Canvas) that delegates shell
@@ -65,8 +49,7 @@ function textSelected(): boolean {
   return selection !== null && !selection.isCollapsed && selection.toString().length > 0;
 }
 
-const canHandleEvent = (event: KeyboardEvent) =>
-  event.isTrusted && !event.defaultPrevented && document.querySelector(BLOCKING_MODAL_SELECTOR) === null;
+const canHandleEvent = (event: KeyboardEvent) => event.isTrusted && !event.defaultPrevented && !hasBlockingModal();
 
 /** Ctrl+C copies a selection; it stops a run only when there is nothing to copy. */
 const copies = (name: string) => name === "<C-c>" && textSelected();
@@ -194,7 +177,7 @@ export function startKeyboard(root: HTMLElement): () => void {
   const onFocusIn = (event: FocusEvent) => {
     const target = event.target;
     if (target === root || !(target instanceof Element)) return;
-    if (target.closest(EDITOR_SELECTOR)) nav.held = false;
+    if (isEditorTarget(target)) nav.held = false;
     const owner = classifyTarget(target);
     if (owner === "foreign") clearPending();
     else if (owner === "app") root.focus({ preventScroll: true });

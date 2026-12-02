@@ -33,12 +33,12 @@ function targetOf(node: FakeNode): TargetLike {
 }
 
 const canvasHost: FakeNode = {
-  selectors: new Set(["[data-embedded-surface]"]),
-  attrs: { "data-embedded-surface": "" },
+  selectors: new Set(["[data-key-scope]"]),
+  attrs: { "data-key-scope": "shell" },
 };
 const outlinerHost: FakeNode = {
-  selectors: new Set(["[data-embedded-surface]"]),
-  attrs: { "data-embedded-surface": "exclusive" },
+  selectors: new Set(["[data-key-scope]"]),
+  attrs: { "data-key-scope": "exclusive" },
 };
 
 const press = (key: string, mods: Partial<KeyInput> = {}): KeyInput => ({

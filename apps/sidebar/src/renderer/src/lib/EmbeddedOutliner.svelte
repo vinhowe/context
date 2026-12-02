@@ -87,7 +87,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions (root outliner region owns vim keyboard navigation, including g-chords and ?) -->
 <div
   bind:this={hostEl}
-  data-embedded-surface="exclusive"
+  data-key-scope="exclusive"
   data-outliner-embedded
   role="region"
   aria-label="Outliner"

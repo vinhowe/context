@@ -2,6 +2,7 @@
  * Bounded in-memory undo stack and Mod-Z shortcut listener for reversible issue actions.
  */
 import type { CopyStatus, Issue, IssueStatus } from "@context/issues/core";
+import { hasBlockingModal, isEditingTarget } from "../keys/keyScope";
 
 export type UndoKeyInput = Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey" | "isComposing">;
 
@@ -48,8 +49,6 @@ export interface IssueUndoResult {
 }
 
 const DEFAULT_MAX_UNDO = 50;
-const EDITING_SELECTOR = '.cm-editor, input, textarea, select, [contenteditable="true"]';
-const BLOCKING_MODAL_SELECTOR = "[data-dev-shield], [data-modal-dialog], [data-form-dialog]";
 
 export class IssueUndoStack {
   readonly #limit: number;
@@ -123,15 +122,11 @@ export async function applyIssueUndo(entry: IssueUndoAction, store: IssueUndoSto
   return { message: `Undid ${entry.label}`, focusCopyId: entry.copyId };
 }
 
-function targetInInput(target: EventTarget | null): boolean {
-  return typeof Element !== "undefined" && target instanceof Element && target.closest(EDITING_SELECTOR) !== null;
-}
-
 /** Capture-phase Cmd+Z / Ctrl+Z listener active outside editors, forms, and modal dialogs. */
 export function startIssueUndoShortcut(canHandle: () => boolean, onUndo: () => void): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.repeat || !isUndoShortcut(event)) return;
-    if (targetInInput(event.target) || document.querySelector(BLOCKING_MODAL_SELECTOR) !== null) return;
+    if (isEditingTarget(event.target) || hasBlockingModal(document, { includeFormDialogs: true })) return;
     if (!canHandle()) return;
     event.preventDefault();
     event.stopPropagation();

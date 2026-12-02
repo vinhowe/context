@@ -49,7 +49,7 @@
 <div
   class="fixed inset-0 z-50 flex justify-center bg-background/50 pt-[18vh]"
   role="presentation"
-  data-shell-overlay
+  data-key-scope="overlay"
   onpointerdown={(event) => {
     if (event.target === event.currentTarget) nav.closePicker();
   }}

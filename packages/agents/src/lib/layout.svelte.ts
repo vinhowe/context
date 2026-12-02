@@ -2,6 +2,7 @@
  * Reactive layout state for `@context/agents`: collapsible sidebar preference, responsive
  * overlay drawer and single-pane issues breakpoints, and global Cmd+S / Ctrl+S / Esc handling.
  */
+import { hasBlockingModal, isEditingTarget } from "../keys/keyScope";
 import {
   isCompactIssuesPane,
   isNarrowContainer,
@@ -11,9 +12,6 @@ import {
   saveSidebarCollapsed,
   type StorageLike,
 } from "./layout";
-
-const EDITING_SELECTOR = '.cm-editor, input, textarea, select, [contenteditable="true"]';
-const BLOCKING_MODAL_SELECTOR = "[data-dev-shield], [data-modal-dialog]";
 
 export class LayoutStore {
   readonly #storage: StorageLike | null | undefined;
@@ -108,15 +106,11 @@ export interface LayoutKeyOptions {
   readonly onEscapeDrawer?: () => boolean;
 }
 
-function targetInInput(target: EventTarget | null): boolean {
-  return typeof Element !== "undefined" && target instanceof Element && target.closest(EDITING_SELECTOR) !== null;
-}
-
 /** Capture-phase plain-Escape listener gated on no active input, modal, or dev-review shield. */
 export function startEscapeListener(canHandle: () => boolean, onEscape: () => void): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
     if (!isPlainEscape(event) || event.defaultPrevented || event.repeat) return;
-    if (targetInInput(event.target) || document.querySelector(BLOCKING_MODAL_SELECTOR) !== null) return;
+    if (isEditingTarget(event.target) || hasBlockingModal()) return;
     if (!canHandle()) return;
     event.preventDefault();
     event.stopPropagation();

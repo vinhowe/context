@@ -30,7 +30,7 @@
   }
 </script>
 
-<div class="flex min-w-0 flex-1 items-center gap-2" data-embedded-surface>
+<div class="flex min-w-0 flex-1 items-center gap-2" data-key-scope="shell">
   <span class="shrink-0 text-xs font-semibold tracking-tight text-foreground">
     <Copy id="browser.extensions.title" />
   </span>
