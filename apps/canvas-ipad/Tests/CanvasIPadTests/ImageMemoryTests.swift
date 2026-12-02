@@ -160,4 +160,136 @@ final class ImageMemoryTests: XCTestCase {
     let remaining = shas.filter { pass.debugHasImageTexture(sha256: $0) }.count
     XCTAssertLessThanOrEqual(remaining, 2, "Memory warning should trim image cache to <= 2 textures")
   }
+
+  func testPhotoLodPolicyBucketsHysteresisAndCeiling() {
+    XCTAssertEqual(PhotoLodPolicy.selectBucket(targetPxW: 180, targetPxH: 120), 256)
+    XCTAssertEqual(PhotoLodPolicy.selectBucket(targetPxW: 256, targetPxH: 120), 256)
+    XCTAssertEqual(PhotoLodPolicy.selectBucket(targetPxW: 257, targetPxH: 120), 512)
+    XCTAssertEqual(PhotoLodPolicy.selectBucket(targetPxW: 1900, targetPxH: 1000), 2048)
+    XCTAssertEqual(PhotoLodPolicy.selectBucket(targetPxW: 8000, targetPxH: 6000), 4096)
+    XCTAssertEqual(PhotoLodPolicy.selectBucket(targetPxW: 0, targetPxH: 0), 1024)
+
+    // Within 1.15x hysteresis of 512 (<= 588px) -> do not thrash upgrade.
+    XCTAssertNil(
+      PhotoLodPolicy.upgradeBucketIfNeeded(
+        currentBucket: 512,
+        reachedCeiling: false,
+        targetPxW: 560,
+        targetPxH: 400
+      )
+    )
+    // Past 1.15x hysteresis (> 588px) -> upgrade to 1024.
+    XCTAssertEqual(
+      PhotoLodPolicy.upgradeBucketIfNeeded(
+        currentBucket: 512,
+        reachedCeiling: false,
+        targetPxW: 620,
+        targetPxH: 400
+      ),
+      1024
+    )
+    // Already at native/HDR ceiling -> never re-decode even when zoomed way in.
+    XCTAssertNil(
+      PhotoLodPolicy.upgradeBucketIfNeeded(
+        currentBucket: 512,
+        reachedCeiling: true,
+        targetPxW: 3000,
+        targetPxH: 2000
+      )
+    )
+    // Zooming out -> never downgrade-decode (hardware mipmaps handle it).
+    XCTAssertNil(
+      PhotoLodPolicy.upgradeBucketIfNeeded(
+        currentBucket: 1024,
+        reachedCeiling: false,
+        targetPxW: 200,
+        targetPxH: 150
+      )
+    )
+  }
+
+  @MainActor
+  func testMetalImagePassUpgradesPhotoLodWithoutPlaceholderFlash() async throws {
+    guard let device = MTLCreateSystemDefaultDevice(),
+      let library = device.makeDefaultLibrary()
+    else {
+      throw XCTSkip("Metal device or default library unavailable")
+    }
+    let tmpDir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("canvas-lod-upgrade-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: tmpDir) }
+    let cache = BlobCache(cacheRootURL: tmpDir)
+
+    let pass = try XCTUnwrap(
+      MetalImagePass(
+        device: device,
+        library: library,
+        pixelFormat: .rgba16Float,
+        blobCache: cache,
+        upgradeDebounceNs: 0,
+        onNeedsRedraw: {}
+      )
+    )
+    defer { pass.dispose() }
+
+    let jpeg = makeJpegData(width: 1200, height: 800)
+    let sha = BlobCache.sha256Hex(jpeg)
+    _ = await cache.putLocal(sha256: sha, data: jpeg)
+
+    var quad = [Float](repeating: 0, count: MetalImagePass.floatsPerQuad)
+    quad[11] = Float(bitPattern: 1)
+
+    let lowAsset = CanvasImageAssetDescriptor(
+      texture_id: 1,
+      kind: .media_image,
+      sha256: sha,
+      mime: "image/jpeg",
+      page_index: nil,
+      data_url: nil,
+      world_width: 300,
+      world_height: 200,
+      target_px_w: 200,
+      target_px_h: 133
+    )
+    pass.prepareRawQuadsForTesting(quads: quad, assets: [lowAsset])
+
+    let deadline1 = Date().addingTimeInterval(5.0)
+    while Date() < deadline1 {
+      if pass.debugImageLodBucket(sha256: sha) == 256 { break }
+      try await Task.sleep(nanoseconds: 25_000_000)
+    }
+    XCTAssertEqual(pass.debugImageLodBucket(sha256: sha), 256)
+    let lowSize = try XCTUnwrap(pass.debugImagePixelSize(sha256: sha))
+    XCTAssertLessThanOrEqual(max(lowSize.0, lowSize.1), 256)
+
+    // Zoom in past hysteresis -> must keep rendering texture (no loading flash) while upgrading to 1024.
+    let highAsset = CanvasImageAssetDescriptor(
+      texture_id: 1,
+      kind: .media_image,
+      sha256: sha,
+      mime: "image/jpeg",
+      page_index: nil,
+      data_url: nil,
+      world_width: 300,
+      world_height: 200,
+      target_px_w: 900,
+      target_px_h: 600
+    )
+    pass.prepareRawQuadsForTesting(quads: quad, assets: [highAsset])
+    let duringUpgradeFlags = pass.debugPreparedQuadFlags()
+    XCTAssertEqual(
+      duringUpgradeFlags.first.map { $0 & MetalImagePass.stateMask },
+      MetalImagePass.stateTexture,
+      "Upgrading LOD must keep showing the resident lower-res texture instead of flashing loading"
+    )
+
+    let deadline2 = Date().addingTimeInterval(5.0)
+    while Date() < deadline2 {
+      if pass.debugImageLodBucket(sha256: sha) == 1024 { break }
+      try await Task.sleep(nanoseconds: 25_000_000)
+    }
+    XCTAssertEqual(pass.debugImageLodBucket(sha256: sha), 1024)
+    let highSize = try XCTUnwrap(pass.debugImagePixelSize(sha256: sha))
+    XCTAssertGreaterThan(max(highSize.0, highSize.1), 512)
+  }
 }

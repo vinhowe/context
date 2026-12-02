@@ -3,8 +3,14 @@ import Foundation
 import ImageIO
 import UIKit
 
+struct DecodedPhotoImage {
+  let cgImage: CGImage
+  /// True when the decoded image already reached either native source resolution or the HDR/working ceiling.
+  let reachedCeiling: Bool
+}
+
 extension BlobCache {
-  nonisolated static let maxWorkingImageDim = 3072
+  nonisolated static let maxWorkingImageDim = 4096
   nonisolated static let maxHdrImageDim = 2048
 
   nonisolated static func isWideOrHdr(_ cgImage: CGImage) -> Bool {
@@ -138,6 +144,14 @@ extension BlobCache {
     decodeHDR: Bool = true,
     maxPixelSize: Int? = nil
   ) -> CGImage? {
+    decodeOrientedCGImageWithMetrics(from: data, decodeHDR: decodeHDR, maxPixelSize: maxPixelSize)?.cgImage
+  }
+
+  nonisolated static func decodeOrientedCGImageWithMetrics(
+    from data: Data,
+    decodeHDR: Bool = true,
+    maxPixelSize: Int? = nil
+  ) -> DecodedPhotoImage? {
     if let src = CGImageSourceCreateWithData(data as CFData, nil) {
       let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any]
       let nativeW = props?[kCGImagePropertyPixelWidth] as? Int ?? 0
@@ -145,11 +159,13 @@ extension BlobCache {
       let rawOrientation = props?[kCGImagePropertyOrientation] as? UInt32
         ?? CGImagePropertyOrientation.up.rawValue
       let defaultCap = hasWideOrHdrProperties(src: src, props: props) ? maxHdrImageDim : maxWorkingImageDim
-      let cap = max(1, maxPixelSize ?? defaultCap)
+      let cap = max(1, min(defaultCap, maxPixelSize ?? defaultCap))
+      let nativeLongest = max(nativeW, nativeH)
+      let reachedCeiling = nativeLongest <= cap || cap >= defaultCap
 
-      // Downsample & orient in a single ImageIO pass whenever the photo exceeds our working cap
+      // Downsample & orient in a single ImageIO pass whenever the photo exceeds the active LOD cap
       // (avoids allocating full 12-48 MP RGBA16F bitmaps on iPad for large HDR camera photos).
-      if max(nativeW, nativeH) > cap {
+      if nativeLongest > cap {
         var thumbOpts: [CFString: Any] = [
           kCGImageSourceCreateThumbnailFromImageAlways: true,
           kCGImageSourceCreateThumbnailWithTransform: true,
@@ -159,12 +175,12 @@ extension BlobCache {
         if decodeHDR {
           thumbOpts[kCGImageSourceDecodeRequest] = kCGImageSourceDecodeToHDR
           if let hdrThumb = CGImageSourceCreateThumbnailAtIndex(src, 0, thumbOpts as CFDictionary) {
-            return hdrThumb
+            return DecodedPhotoImage(cgImage: hdrThumb, reachedCeiling: reachedCeiling)
           }
           thumbOpts.removeValue(forKey: kCGImageSourceDecodeRequest)
         }
         if let thumb = CGImageSourceCreateThumbnailAtIndex(src, 0, thumbOpts as CFDictionary) {
-          return thumb
+          return DecodedPhotoImage(cgImage: thumb, reachedCeiling: reachedCeiling)
         }
       }
 
@@ -179,11 +195,12 @@ extension BlobCache {
         if rawOrientation != CGImagePropertyOrientation.up.rawValue,
           let rotated = orientCGImage(cg, orientation: rawOrientation)
         {
-          return rotated
+          return DecodedPhotoImage(cgImage: rotated, reachedCeiling: true)
         }
-        return cg
+        return DecodedPhotoImage(cgImage: cg, reachedCeiling: true)
       }
     }
-    return UIImage(data: data)?.cgImage
+    guard let fallback = UIImage(data: data)?.cgImage else { return nil }
+    return DecodedPhotoImage(cgImage: fallback, reachedCeiling: true)
   }
 }
