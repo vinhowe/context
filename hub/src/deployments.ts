@@ -6,6 +6,7 @@ import { resolveGitCommonDir, type Issue } from "@context/issues";
 import { resolveDeploymentDevice, type TailscalePeer } from "./tailscale.ts";
 import {
   deriveTargetApps,
+  isCanonicalDeploymentOrigin,
   normalizeDeploymentApp,
   overallVerifyState,
   pickPrimaryTarget,
@@ -60,6 +61,11 @@ export interface VerifyBuildStatus {
   updatedAt?: string | undefined;
   readonly targets?: readonly VerifyTargetStatus[] | undefined;
 }
+
+export type DeploymentUpsertResult =
+  | { readonly status: "updated"; readonly deployment: DeploymentRecord }
+  | { readonly status: "ignored"; readonly reason: "non-canonical-origin" }
+  | { readonly status: "invalid" };
 
 export interface ViewerBuildHint {
   app?: string;
@@ -260,15 +266,18 @@ export class DeploymentTracker {
     renameSync(tmp, this.filePath);
   }
 
-  upsert(raw: unknown, peer?: TailscalePeer | null): DeploymentRecord | null {
+  upsert(raw: unknown, peer?: TailscalePeer | null, origin?: string): DeploymentUpsertResult {
     const rec = parseDeploymentInput(raw);
-    if (!rec) return null;
+    if (!rec) return { status: "invalid" };
+    if (!isCanonicalDeploymentOrigin(rec.app, origin)) {
+      return { status: "ignored", reason: "non-canonical-origin" };
+    }
     const device = resolveDeploymentDevice(rec.device, peer);
     if (device) rec.device = device;
     rec.updatedAt = new Date().toISOString();
     this.records.set(deploymentKey(rec), rec);
     this.persist();
-    return rec;
+    return { status: "updated", deployment: rec };
   }
 
   list(): DeploymentRecord[] {

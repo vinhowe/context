@@ -5,6 +5,56 @@ import type { Issue } from "@context/issues";
 export type VerifyBuildState = "live" | "staged" | "not_deployed" | "unknown";
 
 const APP_ORDER = ["sidebar", "canvas-web", "canvas-ipad"] as const;
+const DEFAULT_CANONICAL_WEB_PORTS = new Set(["5175"]);
+
+function configuredCanonicalWebPorts(): ReadonlySet<string> {
+  const raw = process.env.CONTEXT_CANONICAL_WEB_PORTS?.trim();
+  if (!raw) return DEFAULT_CANONICAL_WEB_PORTS;
+  const ports = raw
+    .split(",")
+    .map((p) => p.trim())
+    .filter((p) => /^\d+$/.test(p));
+  return ports.length > 0 ? new Set(ports) : DEFAULT_CANONICAL_WEB_PORTS;
+}
+
+function parseOriginUrl(raw: string): URL | null {
+  try {
+    return new URL(raw);
+  } catch {
+    return null;
+  }
+}
+
+function isCanonicalHttpsOrigin(url: URL): boolean {
+  const defaultPort = url.port === "" || url.port === "443";
+  const host = url.hostname.toLowerCase();
+  return defaultPort && (host.endsWith(".example.test") || host.endsWith(".ts.net"));
+}
+
+function isCanonicalLoopbackOrigin(url: URL, canonicalWebPorts: ReadonlySet<string>): boolean {
+  const host = url.hostname.toLowerCase();
+  return (host === "127.0.0.1" || host === "localhost") && canonicalWebPorts.has(url.port);
+}
+
+/**
+ * Guard against ephemeral side-port worktree servers (e.g. `http://127.0.0.1:5213` from `pnpm shot`
+ * or temporary dev tabs) overwriting canonical `canvas-web` deployments on Hub.
+ * Native/CLI posts with no browser origin are always accepted.
+ */
+export function isCanonicalDeploymentOrigin(
+  app: string,
+  origin: string | undefined,
+  canonicalWebPorts: ReadonlySet<string> = configuredCanonicalWebPorts(),
+): boolean {
+  if (normalizeDeploymentApp(app) !== "canvas-web") return true;
+  const raw = origin?.trim();
+  if (!raw) return true;
+  const parsed = parseOriginUrl(raw);
+  if (!parsed) return false;
+  if (parsed.protocol === "https:") return isCanonicalHttpsOrigin(parsed);
+  if (parsed.protocol === "http:") return isCanonicalLoopbackOrigin(parsed, canonicalWebPorts);
+  return false;
+}
 
 /** Normalize app identifiers to deployment buckets (`sidebar`, `canvas-web`, `canvas-ipad`). */
 export function normalizeDeploymentApp(app: string): string {

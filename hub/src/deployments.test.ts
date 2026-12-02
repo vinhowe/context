@@ -278,4 +278,47 @@ describe("hub deployments & git-ancestry verify status", () => {
     expect(info.includedVerify.map((i) => i.id)).toEqual(["i-s1"]);
     expect(info.missingVerifyCount).toBe(1);
   }, 15_000);
+
+  it("ignores canvas-web beacons from non-canonical side-port origins so worktrees never clobber main", async () => {
+    const { gitDir, c1, c2Web, c4 } = makeGitRepo();
+    const { base } = await startHubWithGit(gitDir);
+
+    const postWithOrigin = (body: unknown, origin?: string) =>
+      fetch(`${base}/issues/deployments`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...(origin ? { origin } : {}) },
+        body: JSON.stringify(body),
+      });
+
+    // Canonical Tailscale HTTPS origin updates canvas-web cleanly.
+    const canonical = await postWithOrigin({ app: "canvas-web", runningSha: c4 }, "https://canvas-dev.example.test");
+    expect(canonical.status).toBe(200);
+    expect(await canonical.json()).toMatchObject({ ok: true, deployment: { app: "canvas-web", runningSha: c4 } });
+
+    // Side-port worktree server (header or body origin) is ignored without overwriting c4.
+    const sidePort = await postWithOrigin({ app: "canvas-web", runningSha: c1 }, "http://127.0.0.1:5213");
+    expect(sidePort.status).toBe(200);
+    expect(await sidePort.json()).toEqual({ ok: true, ignored: true, reason: "non-canonical-origin" });
+
+    const bodySidePort = await postWithOrigin({
+      app: "canvas-web",
+      runningSha: c1,
+      origin: "http://localhost:5176",
+    });
+    expect(bodySidePort.status).toBe(200);
+    expect(await bodySidePort.json()).toEqual({ ok: true, ignored: true, reason: "non-canonical-origin" });
+
+    // Canonical local port 5175 is accepted.
+    const localCanonical = await postWithOrigin({ app: "canvas-web", runningSha: c2Web }, "http://127.0.0.1:5175");
+    expect(localCanonical.status).toBe(200);
+    expect(await localCanonical.json()).toMatchObject({
+      ok: true,
+      deployment: { app: "canvas-web", runningSha: c2Web },
+    });
+
+    const list = (await fetch(`${base}/issues/deployments`).then((r) => r.json())) as {
+      deployments: { app: string; runningSha: string }[];
+    };
+    expect(list.deployments).toEqual([expect.objectContaining({ app: "canvas-web", runningSha: c2Web })]);
+  }, 15_000);
 });

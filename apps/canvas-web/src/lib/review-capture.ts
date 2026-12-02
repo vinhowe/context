@@ -141,10 +141,20 @@ export function canvasBuildDirty(): boolean {
   return typeof __BUILD_DIRTY__ === "boolean" && __BUILD_DIRTY__;
 }
 
+const CANONICAL_LOCAL_WEB_PORT = "5175";
+
+function isEphemeralLoopbackOrigin(loc: Location): boolean {
+  const host = loc.hostname.toLowerCase();
+  const isLoopback = host === "127.0.0.1" || host === "localhost";
+  return isLoopback && loc.port !== CANONICAL_LOCAL_WEB_PORT;
+}
+
 /** Report the running Canvas Web build SHA to context-hub (best-effort, fails silently if unreachable). */
 export function reportCanvasDeployment(commit: string, branch?: string): void {
   const clean = commit.trim();
   if (!clean) return;
+  const loc = typeof window !== "undefined" ? window.location : null;
+  if (loc && isEphemeralLoopbackOrigin(loc)) return;
   const cleanBranch = branch?.trim();
   void fetch("/issues/deployments", {
     method: "POST",
@@ -153,6 +163,7 @@ export function reportCanvasDeployment(commit: string, branch?: string): void {
       app: "canvas-web",
       runningSha: clean,
       ...(cleanBranch ? { runningBranch: cleanBranch } : {}),
+      ...(loc?.origin ? { origin: loc.origin } : {}),
     }),
   }).catch(() => undefined);
 }

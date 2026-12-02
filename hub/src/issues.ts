@@ -234,6 +234,32 @@ function viewerHintFromUrl(url: URL): ViewerBuildHint | undefined {
   return Object.keys(hint).length > 0 ? hint : undefined;
 }
 
+function trimmedHeader(value: string | string[] | undefined): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function bodyOriginOf(parsed: unknown): string | undefined {
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
+  return trimmedHeader((parsed as { origin?: string }).origin);
+}
+
+function refererOriginOf(referer: string | undefined): string | undefined {
+  if (!referer) return undefined;
+  try {
+    return new URL(referer).origin;
+  } catch {
+    return undefined;
+  }
+}
+
+function requestDeploymentOrigin(req: IncomingMessage, parsed: unknown): string | undefined {
+  return (
+    trimmedHeader(req.headers.origin) ?? bodyOriginOf(parsed) ?? refererOriginOf(trimmedHeader(req.headers.referer))
+  );
+}
+
 async function postDeployment(
   ctx: IssuesHttpContext,
   req: IncomingMessage,
@@ -242,13 +268,18 @@ async function postDeployment(
 ): Promise<void> {
   const parsed: unknown = JSON.parse((await readBody()).toString("utf8"));
   const peer = ctx.tailscale ? await ctx.tailscale.resolveRequest(req) : null;
-  const deployment = ctx.deployments.upsert(parsed, peer);
-  if (!deployment) {
+  const origin = requestDeploymentOrigin(req, parsed);
+  const outcome = ctx.deployments.upsert(parsed, peer, origin);
+  if (outcome.status === "invalid") {
     sendJson(res, 400, { error: "expected { app, runningSha, stagedSha?, device? }" });
     return;
   }
+  if (outcome.status === "ignored") {
+    sendJson(res, 200, { ok: true, ignored: true, reason: outcome.reason });
+    return;
+  }
   streamFor(ctx.store).notifyDeployments(ctx.deployments.list());
-  sendJson(res, 200, { ok: true, deployment });
+  sendJson(res, 200, { ok: true, deployment: outcome.deployment });
 }
 
 function getVerifyStatus(ctx: IssuesHttpContext, url: URL, res: ServerResponse): void {
