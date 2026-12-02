@@ -42,6 +42,18 @@ interface TestHooks {
     | "onUpdateChanged"
     | "restartToUpdate"
   >;
+  /** Live App Frames IPC stand-ins (installCanvasFramesApi). */
+  canvasFramesApi?: Pick<
+    SidebarApi,
+    | "canvasFramesSync"
+    | "canvasFramesInput"
+    | "canvasFramesReload"
+    | "canvasFramesDispose"
+    | "canvasFramesSnapshot"
+    | "canvasFramesInspect"
+    | "onCanvasFrameStatus"
+    | "onCanvasFrameVideo"
+  >;
   /** The half of the API that deals with the log and sync (installStoreApi). */
   storeApi?: Pick<SidebarApi, "storeOptions" | "capture" | "onCaptured">;
   taskApi?: Pick<
@@ -219,17 +231,18 @@ function installReviewApi(): void {
   };
 }
 
-const NOOP_CANVAS_FRAMES = {
-  canvasFramesSync: () => undefined,
-  canvasFramesInput: () => undefined,
-  canvasFramesReload: () => undefined,
-  canvasFramesDispose: () => undefined,
-  canvasFramesSnapshot: () => Promise.resolve(null),
-  canvasFramesInspect: () => Promise.resolve(null),
-  onCanvasFramePaint: () => () => undefined,
-  onCanvasFrameStatus: () => () => undefined,
-  onCanvasFrameVideo: () => () => undefined,
-};
+function installCanvasFramesApi(): void {
+  window.__test.canvasFramesApi = {
+    canvasFramesSync: () => undefined,
+    canvasFramesInput: () => undefined,
+    canvasFramesReload: () => undefined,
+    canvasFramesDispose: () => undefined,
+    canvasFramesSnapshot: () => Promise.resolve(null),
+    canvasFramesInspect: () => Promise.resolve(null),
+    onCanvasFrameStatus: () => () => undefined,
+    onCanvasFrameVideo: () => () => undefined,
+  };
+}
 
 function installWindowApi(): void {
   const test = window.__test;
@@ -237,13 +250,14 @@ function installWindowApi(): void {
   const tell = (name: string) => (args: unknown) => {
     test.record(name, args);
   };
-  if (!test.storeApi || !test.taskApi || !test.contentApi || !test.reviewApi)
-    throw new Error("installStoreApi, installTaskApi, installContentApi and installReviewApi run first");
+  if (!test.storeApi || !test.taskApi || !test.contentApi || !test.reviewApi || !test.canvasFramesApi)
+    throw new Error("install*Api helpers must run before installWindowApi");
   const api: SidebarApi = {
     ...test.storeApi,
     ...test.taskApi,
     ...test.contentApi,
     ...test.reviewApi,
+    ...test.canvasFramesApi,
     takeKeyboard: () => {
       test.record("takeKeyboard", null);
     },
@@ -290,7 +304,6 @@ function installWindowApi(): void {
     recordUsage: (counts) => {
       for (const c of structuredClone(counts)) test.usage.push(c.f);
     },
-    ...NOOP_CANVAS_FRAMES,
   };
   window.sidebar = api;
 }
@@ -305,5 +318,6 @@ export const STUB = [
   installTaskApi,
   installContentApi,
   installReviewApi,
+  installCanvasFramesApi,
   installWindowApi,
 ];
