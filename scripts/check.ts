@@ -1,6 +1,7 @@
 // `pnpm check`: changed-scoped and cached by default; pass `--all` for a full monorepo run,
-// `--no-cache` to bypass the passing-run cache, or `--since <ref>` to diff against a ref.
-// The pre-push hook runs it. The renderer's behavior test stays manual (`pnpm test:behavior`).
+// `--no-cache` to bypass the passing-run cache, `--staged` for pre-commit checks, or `--since <ref>`
+// to diff against a ref. Both `.githooks/pre-commit` and `.githooks/pre-push` run it. The
+// renderer's behavior test stays manual (`pnpm test:behavior`).
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { availableParallelism } from "node:os";
@@ -30,6 +31,7 @@ type Task = [name: string, command: string, args: string[]];
 interface CliOpts {
   readonly all: boolean;
   readonly noCache: boolean;
+  readonly staged: boolean;
   readonly since: string | null;
 }
 
@@ -43,7 +45,12 @@ interface Result {
 function parseArgs(argv: readonly string[]): CliOpts {
   const sinceIdx = argv.indexOf("--since");
   const since = sinceIdx >= 0 ? (argv[sinceIdx + 1] ?? null) : null;
-  return { all: argv.includes("--all"), noCache: argv.includes("--no-cache"), since };
+  return {
+    all: argv.includes("--all"),
+    noCache: argv.includes("--no-cache"),
+    staged: argv.includes("--staged"),
+    since,
+  };
 }
 
 function scriptTestFiles(): string[] {
@@ -127,47 +134,44 @@ function addLintAndFormatTasks(tasks: Task[], plan: ScopePlan): void {
   }
 }
 
-function buildTasks(plan: ScopePlan, forceAllTests: boolean): Task[] {
-  const tasks: Task[] = [];
+function addWorkspaceTask(
+  tasks: Task[],
+  plan: ScopePlan,
+  spec: { readonly name: string; readonly script: string; readonly workspaces: readonly { readonly name: string }[] },
+): void {
   if (plan.fullScope) {
     tasks.push([
-      "types",
+      spec.name,
       "pnpm",
-      ["--loglevel=silent", "-r", `--workspace-concurrency=${WORKSPACE_CONCURRENCY}`, "typecheck"],
+      ["--loglevel=silent", "-r", `--workspace-concurrency=${WORKSPACE_CONCURRENCY}`, spec.script],
     ]);
-  } else if (plan.typecheckWorkspaces.length > 0) {
+  } else if (spec.workspaces.length > 0) {
     tasks.push([
-      "types",
+      spec.name,
       "pnpm",
       buildFilterArgs(
-        plan.typecheckWorkspaces.map((w) => w.name),
-        "typecheck",
+        spec.workspaces.map((w) => w.name),
+        spec.script,
       ),
     ]);
   }
+}
+
+function buildTasks(plan: ScopePlan, opts: CliOpts): Task[] {
+  const tasks: Task[] = [];
+  addWorkspaceTask(tasks, plan, { name: "types", script: "typecheck", workspaces: plan.typecheckWorkspaces });
   if (plan.runScriptsTypecheck) tasks.push(["types/scripts", "pnpm", ["exec", "tsgo", "-p", "."]]);
   addLintAndFormatTasks(tasks, plan);
   if (plan.runKnip) addKnipTasks(tasks);
-  tasks.push(["size", "node", ["scripts/check-size.ts"]]);
-  tasks.push(["design", "node", ["scripts/check-design.ts"]]);
-  tasks.push(["invariants", "node", ["scripts/check-invariants.ts"]]);
-  const testScript = forceAllTests ? "test:all" : "test";
-  if (plan.fullScope) {
-    tasks.push([
-      "tests",
-      "pnpm",
-      ["--loglevel=silent", "-r", `--workspace-concurrency=${WORKSPACE_CONCURRENCY}`, testScript],
-    ]);
-  } else if (plan.testWorkspaces.length > 0) {
-    tasks.push([
-      "tests",
-      "pnpm",
-      buildFilterArgs(
-        plan.testWorkspaces.map((w) => w.name),
-        testScript,
-      ),
-    ]);
-  }
+  const ratchetArgs = opts.staged ? ["--staged"] : [];
+  tasks.push(["size", "node", ["scripts/check-size.ts", ...ratchetArgs]]);
+  tasks.push(["design", "node", ["scripts/check-design.ts", ...ratchetArgs]]);
+  tasks.push(["invariants", "node", ["scripts/check-invariants.ts", ...ratchetArgs]]);
+  addWorkspaceTask(tasks, plan, {
+    name: "tests",
+    script: opts.all ? "test:all" : "test",
+    workspaces: plan.testWorkspaces,
+  });
   if (plan.runScriptsTests) {
     const tests = scriptTestFiles();
     if (tests.length > 0) tasks.push(["tests/scripts", "node", ["--test", ...tests]]);
@@ -198,10 +202,22 @@ function formatScopeHeader(plan: ScopePlan): string {
   return `scope: ${String(plan.changedFiles.length)} file(s) [${plan.reason}] -> ${wsSummary}`;
 }
 
+function reportResults(results: readonly Result[]): { ok: boolean; summary: string[] } {
+  for (const r of results.filter((x) => !x.ok)) console.log(`\n---- ${r.name} ----\n${r.output.trim()}`);
+  const summary = results.map((r) => `${r.ok ? "ok  " : "FAIL"}  ${r.name.padEnd(13)} ${(r.ms / 1000).toFixed(1)}s`);
+  console.log("");
+  for (const line of summary) console.log(line);
+  return { ok: results.every((r) => r.ok), summary };
+}
+
 async function main(): Promise<number> {
   const opts = parseArgs(process.argv.slice(2));
   const workspaces = loadWorkspaces(ROOT);
-  const { files, reason } = detectChangedFiles(ROOT, opts.since);
+  const { files, reason } = detectChangedFiles(ROOT, opts.since, opts.staged);
+  if (opts.staged && files.length === 0) {
+    console.log("scope: 0 staged files");
+    return 0;
+  }
   const plan = planCheckScope({
     workspaces,
     changedFiles: files,
@@ -210,7 +226,7 @@ async function main(): Promise<number> {
     reason,
   });
 
-  const fingerprint = computeCheckFingerprint(ROOT, plan.changedFiles);
+  const fingerprint = computeCheckFingerprint(ROOT, plan.changedFiles, opts.staged);
   const cached = opts.noCache ? null : readCheckCache(CHECK_CACHE);
   if (cached && isCacheSatisfied(cached, fingerprint, plan.fullScope)) {
     console.log(`${formatScopeHeader(plan)}\ncached (unchanged since last passing check)`);
@@ -219,13 +235,7 @@ async function main(): Promise<number> {
   }
 
   console.log(formatScopeHeader(plan));
-  const results = await Promise.all(buildTasks(plan, opts.all).map(runTask));
-  for (const r of results.filter((x) => !x.ok)) console.log(`\n---- ${r.name} ----\n${r.output.trim()}`);
-  const summary = results.map((r) => `${r.ok ? "ok  " : "FAIL"}  ${r.name.padEnd(13)} ${(r.ms / 1000).toFixed(1)}s`);
-  console.log("");
-  for (const line of summary) console.log(line);
-
-  const ok = results.every((r) => r.ok);
+  const { ok, summary } = reportResults(await Promise.all(buildTasks(plan, opts).map(runTask)));
   if (ok) writeCheckCache(CHECK_CACHE, { key: fingerprint, full: plan.fullScope, summary });
   return ok ? 0 : 1;
 }

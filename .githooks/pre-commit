@@ -1,9 +1,22 @@
 #!/bin/sh
-# Before each commit, in well under a second: Prettier on what's staged, then the complexity and
-# size ratchet on the result (only what's new or worse than HEAD fails).
+# Strict pre-commit: auto-format staged files, run changed-scoped + cached `pnpm check`
+# (types, oxlint, eslint, format, knip, size, design, invariants, tests), plus `just check-rust`
+# when staged files touch Rust or Cargo.
 cd "$(git rev-parse --show-toplevel)" || exit 1
 export NODE_COMPILE_CACHE="$PWD/node_modules/.cache/node-compile"
+
 node scripts/format-staged.ts || exit 1
-node scripts/check-size.ts --staged || exit 1
-node scripts/check-design.ts --staged || exit 1
-exec node scripts/check-invariants.ts --staged
+node scripts/check.ts --staged || exit 1
+
+if git diff --cached --name-only | grep -Eq '(\.rs$|(^|/)Cargo\.(toml|lock)$|(^|/)clippy\.toml$|(^|/)rustfmt\.toml$|(^|/)rust-toolchain\.toml$)'; then
+  if [ -z "${TMPDIR:-}" ] && [ -d "$HOME/.cache/tmp" ]; then
+    export TMPDIR="$HOME/.cache/tmp"
+  fi
+  if command -v just >/dev/null 2>&1; then
+    exec just check-rust
+  else
+    cargo fmt --all -- --check || exit 1
+    cargo clippy --workspace --all-targets -- -D warnings || exit 1
+    exec cargo test --workspace
+  fi
+fi

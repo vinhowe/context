@@ -2,13 +2,17 @@
   "permissions": {
     "allow": [
       "Bash(pnpm check)",
+      "Bash(pnpm check *)",
       "Bash(pnpm --loglevel=silent check)",
       "Bash(pnpm lint)",
+      "Bash(pnpm lint:ts)",
+      "Bash(pnpm lint:svelte)",
       "Bash(pnpm typecheck)",
       "Bash(pnpm --loglevel=silent typecheck)",
       "Bash(pnpm format)",
       "Bash(pnpm format:check)",
       "Bash(pnpm knip)",
+      "Bash(pnpm knip:prod)",
       "Bash(pnpm test)",
       "Bash(pnpm test:behavior)",
       "Bash(pnpm issue)",
@@ -32,7 +36,10 @@
       "Bash(node scripts/check-size.ts)",
       "Bash(node scripts/check-design.ts *)",
       "Bash(node scripts/check-design.ts)",
+      "Bash(node scripts/check-invariants.ts *)",
+      "Bash(node scripts/check-invariants.ts)",
       "Bash(node scripts/check.ts)",
+      "Bash(node scripts/check.ts *)",
       "Bash(git status *)",
       "Bash(git status)",
       "Bash(git diff *)",
@@ -90,8 +97,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "NODE_COMPILE_CACHE=\"$CLAUDE_PROJECT_DIR\"/node_modules/.cache/node-compile node \"$CLAUDE_PROJECT_DIR\"/scripts/check-size.ts --hook=stop",
-            "timeout": 20
+            "command": "NODE_COMPILE_CACHE=\"$CLAUDE_PROJECT_DIR\"/node_modules/.cache/node-compile node \"$CLAUDE_PROJECT_DIR\"/scripts/agent-stop-check.ts",
+            "timeout": 45
           }
         ]
       }
