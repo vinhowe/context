@@ -8,6 +8,7 @@
 //   - invariant/no-canvas2d-in-gpu         no Canvas 2D fallback inside apps/canvas-web/src/lib/gpu/
 //   - invariant/no-per-frame-json-ffi      no *_json FFI calls inside MetalCanvasRenderer.draw(in:)
 //   - invariant/broken-doc-paths           no broken backticked repo paths in active docs
+//   - invariant/agent-context-budget       root AGENTS.md+CLAUDE.md <= 8KB, scoped CLAUDE.md/AGENTS.md <= 3KB
 //   - invariant/no-wall-clock-in-tests     no Date.now()/new Date() in unit tests
 //   - invariant/no-real-time-wait-in-tests no setTimeout/sleep waits in tests
 //   - invariant/no-polling-loop-in-tests   no ad-hoc while/await polling loops in tests
@@ -25,14 +26,15 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
 import {
+  type AgentContextFile,
+  checkAgentContextBudget,
   checkAgentsUiPrimitives,
   checkCaseCollisions,
   checkCopyCatalogRefs,
   checkDocPaths,
-  type InvariantProblem,
-  lintInvariantFile,
   parseCatalogKeys,
-} from "./invariants-rules.ts";
+} from "./invariants-repo-rules.ts";
+import { type InvariantProblem, lintInvariantFile } from "./invariants-rules.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const EXTENSIONS = new Set([".ts", ".mts", ".cts", ".svelte", ".rs", ".swift"]);
@@ -44,6 +46,7 @@ const ALWAYS_CLEAN_RULES = new Set([
   "invariant/no-canvas2d-in-gpu",
   "invariant/no-per-frame-json-ffi",
   "invariant/broken-doc-paths",
+  "invariant/agent-context-budget",
   "invariant/no-wall-clock-in-tests",
   "invariant/no-real-time-wait-in-tests",
   "invariant/no-polling-loop-in-tests",
@@ -55,6 +58,7 @@ const SKIP = [
   /(^|\/)\.svelte-kit\//,
   /(^|\/)\.claude\//,
   /^scripts\/check-invariants\.test\.ts$/,
+  /^scripts\/invariants-repo-rules\.ts$/,
   /^scripts\/invariants-rules\.ts$/,
 ];
 
@@ -149,11 +153,30 @@ function runDocPathChecks(tracked: readonly string[], mode: Mode): InvariantProb
   return out;
 }
 
+function isAgentContextFile(path: string): boolean {
+  if (path === "AGENTS.md" || path === "CLAUDE.md") return true;
+  return /^(?:apps|packages|crates|hub)\/[^/]+\/(?:AGENTS|CLAUDE)\.md$/.test(path);
+}
+
+function runAgentContextBudget(tracked: readonly string[], mode: Mode): InvariantProblem[] {
+  const candidates = new Set(tracked.filter(isAgentContextFile));
+  if (mode !== "staged") {
+    for (const p of changedFiles().filter(isAgentContextFile)) candidates.add(p);
+  }
+  const files: AgentContextFile[] = [];
+  for (const path of candidates) {
+    const text = (mode === "staged" ? readIndex(path) : null) ?? readDisk(path);
+    if (text !== null) files.push({ path, bytes: Buffer.byteLength(text, "utf8") });
+  }
+  return checkAgentContextBudget(files);
+}
+
 function runRepoWideChecks(mode: Mode): InvariantProblem[] {
   const out: InvariantProblem[] = [];
   const tracked = git("ls-files").split("\n").filter(Boolean);
   out.push(...checkCaseCollisions(tracked));
   out.push(...runDocPathChecks(tracked, mode));
+  out.push(...runAgentContextBudget(tracked, mode));
 
   for (const relUiDir of [
     "packages/ui/src",

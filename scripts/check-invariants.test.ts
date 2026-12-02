@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ratchetInvariants } from "./check-invariants.ts";
 import {
+  checkAgentContextBudget,
   checkAgentsUiPrimitives,
   checkCaseCollisions,
   checkCopyCatalogRefs,
   checkDocPaths,
-  checkMetalPerFrameJson,
-  lintInvariantFile,
   parseCatalogKeys,
-} from "./invariants-rules.ts";
+} from "./invariants-repo-rules.ts";
+import { checkMetalPerFrameJson, lintInvariantFile } from "./invariants-rules.ts";
 
 void describe("repo-wide invariants", () => {
   void it("detects macOS case-insensitive filename collisions", () => {
@@ -66,6 +66,29 @@ void describe("repo-wide invariants", () => {
     assert.deepEqual(
       problems.map((p) => [p.rule, p.subject]),
       [["invariant/broken-doc-paths", "docs/missing.md"]],
+    );
+  });
+
+  void it("enforces byte budgets on always-loaded root and scoped agent instruction files", () => {
+    assert.deepEqual(
+      checkAgentContextBudget([
+        { path: "AGENTS.md", bytes: 6500 },
+        { path: "CLAUDE.md", bytes: 11 },
+        { path: "apps/sidebar/CLAUDE.md", bytes: 1500 },
+      ]),
+      [],
+    );
+    const problems = checkAgentContextBudget([
+      { path: "AGENTS.md", bytes: 8000 },
+      { path: "CLAUDE.md", bytes: 11 },
+      { path: "apps/sidebar/CLAUDE.md", bytes: 3200 },
+    ]);
+    assert.deepEqual(
+      problems.map((p) => [p.rule, p.subject]),
+      [
+        ["invariant/agent-context-budget", "apps/sidebar/CLAUDE.md"],
+        ["invariant/agent-context-budget", "root-context"],
+      ],
     );
   });
 
