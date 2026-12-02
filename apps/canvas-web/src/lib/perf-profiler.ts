@@ -1,8 +1,13 @@
 import {
+  assemblePerfBeacon,
+  type BeaconMetaInput,
   type CanvasPerfHandle,
   type CanvasPerfSnapshot,
   type CanvasPerfSummary,
   formatPerfIssueContext,
+  formatSchedulePhase,
+  type FrameRecordInput,
+  resolveEffectiveFrameGap,
 } from "./perf-hud.ts";
 import {
   computeHitchMetrics,
@@ -12,13 +17,11 @@ import {
   type PerfGpuSummaryInput,
   type PerfHitchRecord,
   percentile,
-  pickBeaconGpuFields,
   recentFpsFromSamples,
-  serializeTopHitches,
   statsOf,
 } from "./perf-telemetry.ts";
 
-export type { CanvasPerfHandle, CanvasPerfSnapshot, CanvasPerfSummary };
+export type { BeaconMetaInput, CanvasPerfHandle, CanvasPerfSnapshot, CanvasPerfSummary, FrameRecordInput };
 
 declare global {
   interface Window {
@@ -26,28 +29,11 @@ declare global {
   }
 }
 
-export interface FrameRecordInput {
-  nowMs: number;
-  wasmPrepMs: number;
-  gpuRenderMs: number;
-  cpuMs: number;
-  zoom?: number | undefined;
-  renderPhase?: string | null | undefined;
-}
-
-export interface BeaconMetaInput {
-  platform: string;
-  device?: string | undefined;
-  commit?: string | undefined;
-  boardId?: string | undefined;
-  gpu?: PerfGpuSummaryInput | null | undefined;
-}
-
 const RING_CAPACITY = 120;
 const GRAPH_SAMPLES = 64;
 const HITCH_RING_CAPACITY = 20;
 const ACTIVE_GAP_MAX_MS = 2000;
-const WAKE_IDLE_MARGIN_MS = 4;
+const WAKE_IDLE_MIN_MS = 45;
 const IDLE_THRESHOLD_MS = 350;
 const HITCH_TOLERANCE_MS = 1.5;
 const LOAF_OVERLAP_WINDOW_MS = 120;
@@ -59,6 +45,7 @@ function clampActiveMs(raw: number, fallback: number): number {
 /** Zero-allocation ring-buffer frame-phase & hitch profiler exposed as `window.__canvasPerf`. */
 export class CanvasFrameProfiler {
   private readonly frameGaps = new Float64Array(RING_CAPACITY);
+  private readonly frameIsWake = new Uint8Array(RING_CAPACITY);
   private readonly wasmPreps = new Float64Array(RING_CAPACITY);
   private readonly gpuRenders = new Float64Array(RING_CAPACITY);
   private readonly gpuExecs = new Float64Array(RING_CAPACITY);
@@ -72,7 +59,8 @@ export class CanvasFrameProfiler {
   private framesSinceBeacon = 0;
   private lastBeaconHitchTs = 0;
   private lastFrameTs = 0;
-  private wakeScheduledAtMs = 0;
+  private scheduledAtMs = 0;
+  private idleSleepMs = 0;
   private pendingInputTs = 0;
   private fastCadenceHits = 0;
   private cachedBudgetMs = 16.67;
@@ -85,14 +73,15 @@ export class CanvasFrameProfiler {
   }
 
   /**
-   * Reset frame-gap baseline when the demand-driven RAF loop wakes from genuine sleep
-   * (`idleSleepMs > budget + 4ms`), while recording `scheduledAtMs` so missed wake vsyncs
-   * or EventLatency stalls are still measured accurately.
+   * Record when the demand-driven RAF loop arms from an idle state.
+   * Genuine pauses (`idleSleepMs > max(45ms, 2.5× budget)`) reset the frame-gap baseline
+   * while preserving `scheduledAtMs` so missed wake vsyncs are still measured.
    */
   noteWakeFromIdle(scheduledAtMs?: number, idleSleepMs?: number): void {
-    if (idleSleepMs !== undefined && idleSleepMs <= this.cachedBudgetMs + WAKE_IDLE_MARGIN_MS) return;
-    this.lastFrameTs = 0;
-    this.wakeScheduledAtMs = scheduledAtMs ?? 0;
+    this.scheduledAtMs = scheduledAtMs ?? 0;
+    this.idleSleepMs = idleSleepMs ?? Number.POSITIVE_INFINITY;
+    const wakeCutoff = Math.max(WAKE_IDLE_MIN_MS, this.cachedBudgetMs * 2.5);
+    if (idleSleepMs === undefined || idleSleepMs > wakeCutoff) this.lastFrameTs = 0;
   }
 
   noteInput(eventTsMs: number, gesture: PerfGesture): void {
@@ -124,23 +113,40 @@ export class CanvasFrameProfiler {
     this.lastFrameTs = sample.nowMs;
     const frameStartMs = sample.nowMs - sample.cpuMs;
     const inputMs = this.consumeInputLatency(frameStartMs);
-    const rafWaitMs =
-      isWake && this.wakeScheduledAtMs > 0 ? clampActiveMs(frameStartMs - this.wakeScheduledAtMs, 0) : 0;
-    this.wakeScheduledAtMs = 0;
-    const wakeLatencyMs = Math.max(sample.cpuMs, rafWaitMs, inputMs);
-    const wakeFallback = wakeLatencyMs > this.cachedBudgetMs + HITCH_TOLERANCE_MS ? wakeLatencyMs : sample.cpuMs;
-    const effectiveGap = clampActiveMs(gap, wakeFallback);
+    const rafWaitMs = this.scheduledAtMs > 0 ? clampActiveMs(frameStartMs - this.scheduledAtMs, 0) : 0;
+    const idleSleepMs = this.idleSleepMs;
+    this.scheduledAtMs = 0;
+    this.idleSleepMs = 0;
+    const effectiveGap = resolveEffectiveFrameGap({
+      gap,
+      cpuMs: sample.cpuMs,
+      rafWaitMs,
+      inputMs,
+      budgetMs: this.cachedBudgetMs,
+      maxActiveMs: ACTIVE_GAP_MAX_MS,
+    });
+    this.pushSample(sample, { effectiveGap, inputMs, isWake, rafWaitMs, idleSleepMs });
+  }
+
+  private pushSample(
+    sample: FrameRecordInput,
+    m: { effectiveGap: number; inputMs: number; isWake: boolean; rafWaitMs: number; idleSleepMs: number },
+  ): void {
     const i = this.cursor;
-    this.frameGaps[i] = effectiveGap;
+    this.frameGaps[i] = m.effectiveGap;
+    this.frameIsWake[i] = m.isWake ? 1 : 0;
     this.wasmPreps[i] = sample.wasmPrepMs;
     this.gpuRenders[i] = sample.gpuRenderMs;
     this.cpuTotals[i] = sample.cpuMs;
-    this.inputLats[i] = inputMs;
+    this.inputLats[i] = m.inputMs;
     this.cursor = (i + 1) % RING_CAPACITY;
     if (this.count < RING_CAPACITY) this.count++;
     this.framesSinceBeacon++;
-    if (!isWake) this.updateCadenceBudget(effectiveGap);
-    if (effectiveGap > this.cachedBudgetMs + HITCH_TOLERANCE_MS) this.pushHitch(sample, effectiveGap, inputMs);
+    if (!m.isWake) this.updateCadenceBudget(m.effectiveGap);
+    if (m.effectiveGap > this.cachedBudgetMs + HITCH_TOLERANCE_MS) {
+      const renderPhase = sample.renderPhase ?? formatSchedulePhase(m.rafWaitMs, m.idleSleepMs);
+      this.pushHitch({ ...sample, renderPhase }, m.effectiveGap, m.inputMs);
+    }
     this.onFrameCallback?.();
   }
 
@@ -185,6 +191,17 @@ export class CanvasFrameProfiler {
     return out;
   }
 
+  private inferDisplay(maxSamples: number, fallback: readonly number[]) {
+    const k = Math.min(this.count, maxSamples);
+    const start = (this.cursor - k + RING_CAPACITY) % RING_CAPACITY;
+    const cont: number[] = [];
+    for (let j = 0; j < k; j++) {
+      const idx = (start + j) % RING_CAPACITY;
+      if (this.frameIsWake[idx] === 0) cont.push(this.frameGaps[idx] ?? 0);
+    }
+    return inferDisplayRefresh(cont.length >= 4 ? cont : fallback);
+  }
+
   reset(): void {
     this.count = 0;
     this.cursor = 0;
@@ -193,7 +210,8 @@ export class CanvasFrameProfiler {
     this.framesSinceBeacon = 0;
     this.lastBeaconHitchTs = 0;
     this.lastFrameTs = 0;
-    this.wakeScheduledAtMs = 0;
+    this.scheduledAtMs = 0;
+    this.idleSleepMs = 0;
     this.pendingInputTs = 0;
     this.fastCadenceHits = 0;
     this.cachedBudgetMs = 16.67;
@@ -215,7 +233,7 @@ export class CanvasFrameProfiler {
   summary(): CanvasPerfSummary {
     const n = this.count;
     const chrono = this.chronologicalGaps(n);
-    const display = inferDisplayRefresh(chrono);
+    const display = this.inferDisplay(n, chrono);
     const hitch = computeHitchMetrics(chrono, display.budgetMs);
     const gaps = [...chrono].sort((a, b) => a - b);
     const inputs = this.recentSorted(this.inputLats, n);
@@ -254,7 +272,7 @@ export class CanvasFrameProfiler {
   snapshot(nowMs = performance.now()): CanvasPerfSnapshot {
     const samples = this.chronologicalGaps(GRAPH_SAMPLES);
     const k = samples.length;
-    const display = inferDisplayRefresh(samples);
+    const display = this.inferDisplay(GRAPH_SAMPLES, samples);
     const hitch = computeHitchMetrics(samples, display.budgetMs);
     let maxFrameMs = 0;
     for (const g of samples) if (g > maxFrameMs) maxFrameMs = g;
@@ -293,34 +311,15 @@ export class CanvasFrameProfiler {
     const n = Math.min(this.count, this.framesSinceBeacon);
     if (n < 4) return null;
     const chrono = this.chronologicalGaps(n);
-    const display = inferDisplayRefresh(chrono);
-    const hitch = computeHitchMetrics(chrono, display.budgetMs);
-    const gaps = [...chrono].sort((a, b) => a - b);
-    const newHitches = this.hitchLog.filter((h) => h.tsMs > this.lastBeaconHitchTs);
-    return {
-      platform: meta.platform,
-      ...(meta.device ? { device: meta.device } : {}),
-      ...(meta.commit ? { commit: meta.commit } : {}),
-      ...(meta.boardId ? { board_id: meta.boardId } : {}),
-      refresh_hz: display.refreshHz,
-      budget_ms: display.budgetMs,
-      active_ms: hitch.activeMs,
-      frames: n,
-      hitch_ms_per_sec: hitch.hitchMsPerSec,
-      worst_1s_hitch_ms_per_sec: hitch.worst1sHitchMsPerSec,
-      p50_frame_ms: percentile(gaps, 0.5),
-      p95_frame_ms: percentile(gaps, 0.95),
-      p99_frame_ms: percentile(gaps, 0.99),
-      max_frame_ms: percentile(gaps, 1),
-      p95_input_ms: percentile(this.recentSorted(this.inputLats, n), 0.95),
-      p95_cpu_ms: percentile(this.recentSorted(this.cpuTotals, n), 0.95),
-      p95_gpu_ms: percentile(this.recentSorted(this.gpuRenders, n), 0.95),
-      ...(this.gpuExecCount > 0
-        ? { p95_gpu_exec_ms: percentile(this.recentSorted(this.gpuExecs, this.gpuExecCount, this.gpuExecCursor), 0.95) }
-        : {}),
-      hitch_frames: hitch.hitchFrames,
-      ...pickBeaconGpuFields(meta.gpu),
-      top_hitches: serializeTopHitches(newHitches),
-    };
+    return assemblePerfBeacon({
+      meta,
+      display: this.inferDisplay(n, chrono),
+      chrono,
+      inputs: this.recentSorted(this.inputLats, n),
+      cpus: this.recentSorted(this.cpuTotals, n),
+      gpus: this.recentSorted(this.gpuRenders, n),
+      gpuExecs: this.gpuExecCount > 0 ? this.recentSorted(this.gpuExecs, this.gpuExecCount, this.gpuExecCursor) : [],
+      newHitches: this.hitchLog.filter((h) => h.tsMs > this.lastBeaconHitchTs),
+    });
   }
 }

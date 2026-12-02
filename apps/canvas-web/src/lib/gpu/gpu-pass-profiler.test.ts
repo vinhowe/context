@@ -22,7 +22,7 @@ void describe("GpuPassProfiler (WebGPU timestamp-query)", () => {
     assert.equal(report.summary, "pass: slug=36.5ms image=4.2ms ink=1.5ms grid=0.4ms");
   });
 
-  void it("triggers throttled split probe after main >= 4ms, preserves split summary across light frames, and falls back", async () => {
+  void it("runs split probe strictly on demand via requestSplitProbe(), preserves split summary, and falls back", async () => {
     const unsupported = new GpuPassProfiler({} as unknown as GpuDeviceLike);
     assert.equal(unsupported.supported, false);
     unsupported.beginFrame(1000);
@@ -62,8 +62,13 @@ void describe("GpuPassProfiler (WebGPU timestamp-query)", () => {
     assert.equal(reports[0], "gpu: main=6.4ms");
     assert.equal(profiler.lastBreakdown(), "gpu: main=6.4ms");
 
-    // Next frame after 1500ms cooldown triggers a split probe because main was 6.4ms >= 4ms
+    // Never auto-triggers split probes during normal panning (avoids extra loadOp="load" passes)
     profiler.beginFrame(4000);
+    assert.equal(profiler.splitSubsystemsThisFrame, false);
+
+    // Explicitly requesting a split probe runs it once on the next frame
+    profiler.requestSplitProbe();
+    profiler.beginFrame(4050);
     assert.equal(profiler.splitSubsystemsThisFrame, true);
     profiler.passWrites("grid");
     profiler.passWrites("slug");

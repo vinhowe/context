@@ -61,8 +61,6 @@ const USAGE_MAP_READ = 0x0001;
 const USAGE_COPY_SRC = 0x0004;
 const USAGE_COPY_DST = 0x0008;
 const USAGE_QUERY_RESOLVE = 0x0200;
-const SPLIT_PROBE_TRIGGER_MS = 4;
-const SPLIT_PROBE_COOLDOWN_MS = 1500;
 const SPLIT_SUMMARY_TTL_MS = 30_000;
 const MAX_VALID_PASS_MS = 5000;
 const SLOW_RENDER_PHASE_MIN_MS = 8;
@@ -174,7 +172,7 @@ export function summarizePassTimestamps(
 /**
  * Hardware WebGPU `timestamp-query` profiler with zero-cost fallback when unsupported.
  * Measures unsplit render passes (`main`/`atlas`/`scratch`/`comp`/`overlay`) normally, and runs a
- * single throttled per-subsystem split probe (`grid`/`rect`/`image`/`slug`/`ink`) whenever `main >= 4ms`.
+ * per-subsystem split probe (`grid`/`rect`/`image`/`slug`/`ink`) strictly on demand via `requestSplitProbe()`.
  */
 export class GpuPassProfiler {
   private readonly querySet: GpuQuerySetLike | null = null;
@@ -183,9 +181,8 @@ export class GpuPassProfiler {
   private frameLabels: string[] = [];
   private frameActive = false;
   private frameSplit = false;
+  private splitRequested = false;
   private readbackInFlight = false;
-  private lastMainMs = 0;
-  private lastSplitProbeMs = 0;
   private lastReport: GpuPassTimingReport | null = null;
   private lastSplitSummary: string | null = null;
   private lastSplitSummaryAtMs = 0;
@@ -220,15 +217,19 @@ export class GpuPassProfiler {
     return `${base} | ${split}`;
   }
 
-  beginFrame(nowMs = performance.now()): void {
+  requestSplitProbe(): void {
+    if (this.supported && !this.disposed) this.splitRequested = true;
+  }
+
+  beginFrame(_nowMs = performance.now()): void {
     this.frameLabels = [];
     this.frameActive = false;
     this.frameSplit = false;
     if (this.disposed || !this.supported || this.readbackInFlight) return;
     this.frameActive = true;
-    if (this.lastMainMs >= SPLIT_PROBE_TRIGGER_MS && nowMs - this.lastSplitProbeMs >= SPLIT_PROBE_COOLDOWN_MS) {
+    if (this.splitRequested) {
       this.frameSplit = true;
-      this.lastSplitProbeMs = nowMs;
+      this.splitRequested = false;
     }
   }
 
@@ -281,7 +282,6 @@ export class GpuPassProfiler {
                 this.lastSplitSummaryAtMs = performance.now();
               } else {
                 this.lastReport = report;
-                this.lastMainMs = report.mainMs;
               }
               onReport?.(report);
             }

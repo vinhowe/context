@@ -350,10 +350,9 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     assert.ok(snap.fps <= snap.refreshHz);
   });
 
-  void it("ignores 35-55ms trackpad deceleration idle gaps while catching real wake RAF/input stalls", () => {
+  void it("separates genuine >45ms idle pauses from missed 60Hz vsyncs and tags raf vs idle attribution", () => {
     const prof = new CanvasFrameProfiler();
     let t = 2000;
-    // Establish steady 60Hz cadence (16.67ms frames, 12ms sleep between frames stays continuous)
     for (let i = 0; i < 6; i++) {
       prof.noteWakeFromIdle(t - 4, 12);
       prof.record({ nowMs: t, wasmPrepMs: 0.8, gpuRenderMs: 1.2, cpuMs: 2.0 });
@@ -361,19 +360,26 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     }
     assert.equal(prof.hitches().length, 0);
 
-    // Trackpad momentum deceleration: 42ms idle sleep, scheduled at t+42, renders cleanly 5ms later
-    const sched1 = t + 42;
-    prof.noteInput(sched1 - 1, "pan_zoom");
-    prof.noteWakeFromIdle(sched1, 42);
+    // Genuine 55ms pause with normal 28ms macOS wheel timestamp offset: 0 hitches & stays 60Hz
+    const sched1 = t + 55;
+    prof.noteInput(sched1 - 22, "pan_zoom");
+    prof.noteWakeFromIdle(sched1, 55);
     prof.record({ nowMs: sched1 + 7, wasmPrepMs: 0.8, gpuRenderMs: 1.2, cpuMs: 2.0 });
     assert.equal(prof.hitches().length, 0);
     assert.equal(prof.summary().refreshHz, 60);
 
-    // Real 45ms RAF wait stall after a 40ms idle sleep (even with inputMs = 0) IS caught
-    const sched2 = sched1 + 47;
-    prof.noteWakeFromIdle(sched2, 40);
-    prof.record({ nowMs: sched2 + 47, wasmPrepMs: 0.8, gpuRenderMs: 1.2, cpuMs: 2.0 });
+    // Continuous pan where RAF itself was 26ms late after schedule() -> tagged raf=26ms idle=6ms
+    const prevEnd = sched1 + 7;
+    prof.noteWakeFromIdle(prevEnd + 6, 6);
+    prof.record({ nowMs: prevEnd + 34, wasmPrepMs: 0.8, gpuRenderMs: 1.2, cpuMs: 2.0 });
     assert.equal(prof.hitches().length, 1);
-    assert.equal(prof.hitches()[0]?.gapMs, 45);
+    assert.equal(prof.hitches()[0]?.renderPhase, "raf=26ms idle=6ms");
+
+    // Continuous pan where wheel arrived 27ms late and RAF ran promptly -> tagged raf=4ms idle=27ms
+    const prevEnd2 = prevEnd + 34;
+    prof.noteWakeFromIdle(prevEnd2 + 27, 27);
+    prof.record({ nowMs: prevEnd2 + 33, wasmPrepMs: 0.8, gpuRenderMs: 1.2, cpuMs: 2.0 });
+    assert.equal(prof.hitches().length, 2);
+    assert.equal(prof.hitches()[0]?.renderPhase, "raf=4ms idle=27ms");
   });
 });

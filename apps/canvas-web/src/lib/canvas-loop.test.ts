@@ -259,4 +259,39 @@ void describe("createCanvasRafLoop", () => {
 
     loop.stop();
   });
+
+  void it("ignores re-entrant schedule() called inside tick() via flushFrame/onDirty without arming extra RAF or firing onWake", () => {
+    const dom = installFakeDom();
+    cleanup = dom.restore;
+    const abort = new AbortController();
+    let clock = 1000;
+    let wakes = 0;
+    const loop = createCanvasRafLoop({
+      signal: abort.signal,
+      now: () => clock,
+      input: {
+        flushFrame: () => {
+          loop.schedule(); // simulates onPan -> markDirty -> loop.schedule()
+          return true;
+        },
+        hasPendingFrame: () => false,
+      },
+      onDirty: () => {
+        loop.schedule();
+      },
+      onWake: () => {
+        wakes += 1;
+      },
+      onStep: () => false,
+    });
+
+    loop.start();
+    assert.equal(wakes, 1);
+    clock = 1016;
+    assert.equal(dom.flushNext(clock), true);
+    // Must NOT have fired a second onWake or armed an extra idle RAF during tick()
+    assert.equal(wakes, 1);
+    assert.equal(dom.pendingCount(), 0);
+    loop.stop();
+  });
 });
