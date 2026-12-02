@@ -25,8 +25,8 @@ export interface Logo3DInitOptions {
 
 const LIGHT_SPRING: SpringParams = { k: 180, d: 24, epsV: 1e-3, epsVel: 2e-3 };
 const AWAKE_SPRING: SpringParams = { k: 220, d: 28, epsV: 1e-3, epsVel: 2e-3 };
-const REST_AWAKE = 0.08;
-const HOVER_AWAKE = 0.92;
+const REST_AWAKE = 0.22;
+const HOVER_AWAKE = 0.96;
 const PROXIMITY_RADIUS = 180;
 
 function clampUnit(x: number): number {

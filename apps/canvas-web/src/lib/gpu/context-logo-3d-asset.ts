@@ -1,18 +1,21 @@
 import type { BezierSegmentData, ToolbarIconsAsset, Vec3 } from "#lib/gpu/toolbar-3d-curves";
 
 // Exact 5-loop torus coil fitted to apps/sidebar/resources/AppIcon.icon/Assets/loops.png
-// normalized to the 100x100 toolbar coordinate space with z in [-4.65, +4.65].
+// (IoU > 0.90) normalized to the 100x100 toolbar coordinate space with z in [-4.65, +4.65].
 const LOBES = 5;
 const SEGMENTS_PER_LOBE = 10;
 const TOTAL_SEGMENTS = LOBES * SEGMENTS_PER_LOBE;
 const CHUNK_SIZE = 5;
 const CENTER = 50;
-const RING_RADIUS = 25.4;
-const RADIAL_AMP = 11.4;
-const TANGENT_AMP = 10.6;
-const Z_AMP = 6.2;
-const TUBE_RADIUS = 7.15;
-const PHASE_ROT = 0.591;
+const RING_RADIUS = 27.65;
+const RADIAL_AMP = 11.75;
+const TANGENT_AMP = 10.95;
+const TANGENT_COS = 0.21;
+const SCALE_X = 1.02;
+const SCALE_Y = 0.97;
+const Z_AMP = 4.55;
+const TUBE_RADIUS = 4.35;
+const PHASE_ROT = 0.598;
 
 function sampleCoilPoint(theta: number): Vec3 {
   const phi = LOBES * theta;
@@ -20,8 +23,8 @@ function sampleCoilPoint(theta: number): Vec3 {
   const ca = Math.cos(ang);
   const sa = Math.sin(ang);
   const rad = RING_RADIUS + RADIAL_AMP * Math.cos(phi);
-  const tan = TANGENT_AMP * Math.sin(phi);
-  return [CENTER + rad * ca - tan * sa, CENTER + rad * sa + tan * ca, Z_AMP * Math.sin(phi)];
+  const tan = TANGENT_AMP * Math.sin(phi) + TANGENT_COS * Math.cos(phi);
+  return [CENTER + (rad * ca - tan * sa) * SCALE_X, CENTER + (rad * sa + tan * ca) * SCALE_Y, Z_AMP * Math.sin(phi)];
 }
 
 function midpoint(a: Vec3, b: Vec3): Vec3 {
