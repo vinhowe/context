@@ -1,10 +1,9 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  import { layout } from "../lib/layout.svelte";
   import { cn } from "@context/ui";
-  import ConnectionDot from "./ConnectionDot.svelte";
-  import SidebarToggleButton from "./SidebarToggleButton.svelte";
+  import { layout } from "../lib/layout.svelte";
+  import HeaderNavControls from "./HeaderNavControls.svelte";
 
   const {
     class: className = "",
@@ -28,10 +27,10 @@
   )}
 >
   {#if layout.mainHasLeadingChrome}
-    <SidebarToggleButton class="shrink-0" />
-  {/if}
-  {#if !layout.sidebarVisible}
-    <ConnectionDot />
+    <HeaderNavControls />
+    {#if children}
+      <span class="h-3.5 w-px shrink-0 bg-border/80" aria-hidden="true"></span>
+    {/if}
   {/if}
   {@render children?.()}
 </header>

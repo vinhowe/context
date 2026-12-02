@@ -30,7 +30,7 @@ if (process.platform === "darwin" && location.hash === "#agents") {
   const syncInset = () => {
     document.documentElement.style.setProperty(
       "--desktop-window-controls-inset",
-      `${String(90 / webFrame.getZoomFactor())}px`,
+      `${String(78 / webFrame.getZoomFactor())}px`,
     );
   };
   window.addEventListener("DOMContentLoaded", syncInset, { once: true });

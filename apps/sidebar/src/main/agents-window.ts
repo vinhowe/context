@@ -180,7 +180,7 @@ export class AgentsWindow {
       acceptFirstMouse: true,
       alwaysOnTop: this.pinned,
       titleBarStyle: "hiddenInset",
-      trafficLightPosition: { x: 14, y: 18 },
+      trafficLightPosition: { x: 12, y: 11 },
       // Keep unthrottled while loading hidden so pre-warm finishes at full speed; re-throttled once idle.
       webPreferences: { preload: this.o.preload, sandbox: false, backgroundThrottling: false },
     });

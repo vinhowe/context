@@ -5,6 +5,7 @@
 
   import AgentsMain from "./components/AgentsMain.svelte";
   import AgentsOverlays from "./components/AgentsOverlays.svelte";
+  import ConnectionOverlay from "./components/ConnectionOverlay.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import StatusLine from "./components/StatusLine.svelte";
   import { startKeyboard } from "./keys/keyboard";
@@ -302,6 +303,7 @@
       {onRestartToUpdate}
     />
   </main>
+  <ConnectionOverlay bottomOffset={!outlinerActive && !canvasActive} />
   {#if !outlinerActive && !canvasActive}<StatusLine />{/if}
 </div>
 <AgentsOverlays
