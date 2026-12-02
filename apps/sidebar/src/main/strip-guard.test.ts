@@ -63,7 +63,7 @@ vi.mock("electron", () => ({
   BrowserWindow: FakeBrowserWindow,
 }));
 
-const { CompanionStripGuard, aboveFloor, overlapsStrip, slideOut, targetFor } = await import("./strip-guard.js");
+const { AppStripGuard, aboveFloor, overlapsStrip, slideOut, targetFor } = await import("./strip-guard.js");
 
 const RIGHT_LAYOUT = {
   strip: { x: 1380, y: 25, width: 348, height: 1092 },
@@ -140,7 +140,7 @@ describe("strip-guard geometry", () => {
   });
 });
 
-describe("CompanionStripGuard", () => {
+describe("AppStripGuard", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     FakeBrowserWindow.instances = [];
@@ -157,96 +157,96 @@ describe("CompanionStripGuard", () => {
     return win;
   }
 
-  it("waits until mouse release before pulling Agents out of the right strip, and falls back to slideOut on minWidth", () => {
+  it("waits until mouse release before pulling Context out of the right strip, and falls back to slideOut on minWidth", () => {
     let mousePressed = false;
     const sidebar = new FakeBrowserWindow(RIGHT_LAYOUT.strip);
-    const guard = new CompanionStripGuard(sidebar as unknown as BrowserWindow, () => mousePressed);
+    const guard = new AppStripGuard(sidebar as unknown as BrowserWindow, () => mousePressed);
     guard.pin(RIGHT_LAYOUT);
 
-    // Agents window has minWidth 680. Drag it onto the right strip at x=980 (remaining width 400 < 680 minWidth).
-    const agents = createWindow({ x: 200, y: 100, width: 700, height: 760 }, 680);
+    // Context window has minWidth 680. Drag it onto the right strip at x=980 (remaining width 400 < 680 minWidth).
+    const context = createWindow({ x: 200, y: 100, width: 700, height: 760 }, 680);
     mousePressed = true;
-    agents.bounds = { x: 980, y: 100, width: 700, height: 760 };
-    agents.emit("moved");
+    context.bounds = { x: 980, y: 100, width: 700, height: 760 };
+    context.emit("moved");
 
     // Must not fight the live drag while mouse button stays pressed.
     vi.advanceTimersByTime(300);
-    expect(agents.getBounds().x).toBe(980);
+    expect(context.getBounds().x).toBe(980);
 
     // Release mouse -> snaps clear, sliding out because minWidth 680 refused shrinking to 400.
     mousePressed = false;
     vi.advanceTimersByTime(60);
-    expect(agents.getBounds()).toEqual({ x: 700, y: 100, width: 680, height: 760 });
-    expect(overlapsStrip(agents.getBounds(), RIGHT_LAYOUT.strip)).toBe(false);
+    expect(context.getBounds()).toEqual({ x: 700, y: 100, width: 680, height: 760 });
+    expect(overlapsStrip(context.getBounds(), RIGHT_LAYOUT.strip)).toBe(false);
   });
 
   it("enforces on show, excludes sidebar/hidden/minimized/fullscreen windows, and restores on unpin", () => {
     const sidebar = new FakeBrowserWindow(RIGHT_LAYOUT.strip);
-    const guard = new CompanionStripGuard(sidebar as unknown as BrowserWindow, () => false);
+    const guard = new AppStripGuard(sidebar as unknown as BrowserWindow, () => false);
     guard.pin(RIGHT_LAYOUT);
 
-    // Hidden pre-warmed Agents overlapping the strip is left untouched until shown.
-    const agents = createWindow({ x: 900, y: 100, width: 1120, height: 760 }, 680);
-    agents.visible = false;
+    // Hidden pre-warmed Context window overlapping the strip is left untouched until shown.
+    const context = createWindow({ x: 900, y: 100, width: 1120, height: 760 }, 680);
+    context.visible = false;
     guard.pin(RIGHT_LAYOUT);
-    expect(agents.getBounds().x).toBe(900);
+    expect(context.getBounds().x).toBe(900);
 
     // Showing it clamps immediately without waiting.
-    agents.visible = true;
-    agents.emit("show");
-    expect(agents.getBounds()).toEqual({ x: 260, y: 100, width: 1120, height: 760 });
+    context.visible = true;
+    context.emit("show");
+    expect(context.getBounds()).toEqual({ x: 260, y: 100, width: 1120, height: 760 });
 
     // Sidebar itself is never moved.
     expect(sidebar.setBoundsCalls).toHaveLength(0);
 
-    // Fullscreen & minimized companion windows are skipped.
+    // Fullscreen & minimized app windows are skipped.
     const fsWin = createWindow({ x: 900, y: 100, width: 1120, height: 760 }, 680);
     fsWin.fullscreen = true;
     fsWin.emit("moved");
     vi.advanceTimersByTime(100);
     expect(fsWin.setBoundsCalls).toHaveLength(0);
 
-    // Unpin restores Agents to its pre-adjustment bounds because user hasn't moved it since.
+    // Unpin restores Context to its pre-adjustment bounds because user hasn't moved it since.
     guard.unpin(true);
-    expect(agents.getBounds()).toEqual({ x: 900, y: 100, width: 1120, height: 760 });
+    expect(context.getBounds()).toEqual({ x: 900, y: 100, width: 1120, height: 760 });
   });
 
   it("does not restore on unpin when the user moved the window afterward or restore is false", () => {
     const sidebar = new FakeBrowserWindow(RIGHT_LAYOUT.strip);
-    const guard = new CompanionStripGuard(sidebar as unknown as BrowserWindow, () => false);
-    const agents = createWindow({ x: 900, y: 100, width: 1120, height: 760 }, 680);
+    const guard = new AppStripGuard(sidebar as unknown as BrowserWindow, () => false);
+    const context = createWindow({ x: 900, y: 100, width: 1120, height: 760 }, 680);
     guard.pin(RIGHT_LAYOUT);
-    expect(agents.getBounds().x).toBe(260);
+    expect(context.getBounds().x).toBe(260);
 
     // User manually moves it elsewhere clear of the strip.
-    agents.bounds = { x: 100, y: 120, width: 1120, height: 760 };
-    agents.emit("moved");
+    context.bounds = { x: 100, y: 120, width: 1120, height: 760 };
+    context.emit("moved");
     vi.advanceTimersByTime(10);
 
     guard.unpin(true);
-    expect(agents.getBounds()).toEqual({ x: 100, y: 120, width: 1120, height: 760 });
+    expect(context.getBounds()).toEqual({ x: 100, y: 120, width: 1120, height: 760 });
   });
 
   it("debounces moves when mouseDown hook is unavailable and avoids looping when minWidth exceeds usable width", () => {
     const sidebar = new FakeBrowserWindow({ x: 600, y: 0, width: 300, height: 800 });
-    const guard = new CompanionStripGuard(sidebar as unknown as BrowserWindow);
+    const guard = new AppStripGuard(sidebar as unknown as BrowserWindow);
     guard.pin({
       strip: { x: 600, y: 0, width: 300, height: 800 },
       usable: { x: 0, y: 0, width: 600, height: 800 },
     });
 
-    const agents = createWindow({ x: 100, y: 50, width: 680, height: 500 }, 680);
-    agents.emit("moved");
+    const context = createWindow({ x: 100, y: 50, width: 680, height: 500 }, 680);
+    context.emit("moved");
     vi.advanceTimersByTime(100);
-    expect(agents.setBoundsCalls).toHaveLength(0);
+    expect(context.setBoundsCalls).toHaveLength(0);
 
     vi.advanceTimersByTime(60);
-    const callsAfterFirst = agents.setBoundsCalls.length;
-    expect(agents.getBounds()).toEqual({ x: 0, y: 50, width: 680, height: 500 });
+    const callsAfterFirst = context.setBoundsCalls.length;
+    expect(context.getBounds()).toEqual({ x: 0, y: 50, width: 680, height: 500 });
 
     // Further redundant moved events at the same clamped frame do not loop.
-    agents.emit("moved");
+    context.emit("moved");
     vi.advanceTimersByTime(200);
-    expect(agents.setBoundsCalls).toHaveLength(callsAfterFirst);
+    expect(context.setBoundsCalls).toHaveLength(callsAfterFirst);
   });
 });

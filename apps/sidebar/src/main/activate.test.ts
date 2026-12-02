@@ -2,20 +2,20 @@ import { describe, expect, it, vi } from "vitest";
 import { handleAppActivate, type ActivateTargets } from "./activate.js";
 
 function makeTargets(opts?: {
-  agentsVisible?: boolean;
-  agentsMinimized?: boolean;
+  contextVisible?: boolean;
+  contextMinimized?: boolean;
   writingVisible?: boolean;
   writingMinimized?: boolean;
   popoutVisible?: boolean;
   sidebarFocused?: boolean;
 }) {
-  const showAgents = vi.fn();
+  const showContext = vi.fn();
   const focusWriting = vi.fn();
   const targets: ActivateTargets = {
-    agents: {
-      isVisible: () => opts?.agentsVisible ?? false,
-      isMinimized: () => opts?.agentsMinimized ?? false,
-      show: showAgents,
+    context: {
+      isVisible: () => opts?.contextVisible ?? false,
+      isMinimized: () => opts?.contextMinimized ?? false,
+      show: showContext,
     },
     writing: {
       isVisible: () => opts?.writingVisible ?? false,
@@ -29,63 +29,63 @@ function makeTargets(opts?: {
       hasKeyboard: () => opts?.sidebarFocused ?? false,
     },
   };
-  return { targets, showAgents, focusWriting };
+  return { targets, showContext, focusWriting };
 }
 
 describe("handleAppActivate", () => {
-  it("opens Agents when no companion window is visible (even though the sidebar strip is visible)", () => {
-    const { targets, showAgents, focusWriting } = makeTargets();
+  it("opens the primary Context window when no app window is visible (even though the sidebar strip is visible)", () => {
+    const { targets, showContext, focusWriting } = makeTargets();
     handleAppActivate(targets);
-    expect(showAgents).toHaveBeenCalledTimes(1);
+    expect(showContext).toHaveBeenCalledTimes(1);
     expect(focusWriting).not.toHaveBeenCalled();
   });
 
-  it("opens/restores Agents when Agents is minimized and no other companion window is shown", () => {
-    const { targets, showAgents } = makeTargets({ agentsVisible: true, agentsMinimized: true });
+  it("opens/restores the primary Context window when minimized and no other app window is shown", () => {
+    const { targets, showContext } = makeTargets({ contextVisible: true, contextMinimized: true });
     handleAppActivate(targets);
-    expect(showAgents).toHaveBeenCalledTimes(1);
+    expect(showContext).toHaveBeenCalledTimes(1);
   });
 
-  it("raises and focuses Agents when Agents is the only visible companion window", () => {
-    const { targets, showAgents, focusWriting } = makeTargets({ agentsVisible: true, sidebarFocused: true });
+  it("raises and focuses Context when Context is the only visible app window", () => {
+    const { targets, showContext, focusWriting } = makeTargets({ contextVisible: true, sidebarFocused: true });
     handleAppActivate(targets);
-    expect(showAgents).toHaveBeenCalledTimes(1);
+    expect(showContext).toHaveBeenCalledTimes(1);
     expect(focusWriting).not.toHaveBeenCalled();
   });
 
-  it("focuses Writing instead of opening Agents when only Writing is visible", () => {
-    const { targets, showAgents, focusWriting } = makeTargets({ writingVisible: true });
+  it("focuses Writing instead of opening Context when only Writing is visible", () => {
+    const { targets, showContext, focusWriting } = makeTargets({ writingVisible: true });
     handleAppActivate(targets);
     expect(focusWriting).toHaveBeenCalledTimes(1);
-    expect(showAgents).not.toHaveBeenCalled();
+    expect(showContext).not.toHaveBeenCalled();
   });
 
-  it("preserves z-order when both Agents and Writing are visible and sidebar is not focused", () => {
-    const { targets, showAgents, focusWriting } = makeTargets({
-      agentsVisible: true,
+  it("preserves z-order when both Context and Writing are visible and sidebar is not focused", () => {
+    const { targets, showContext, focusWriting } = makeTargets({
+      contextVisible: true,
       writingVisible: true,
       sidebarFocused: false,
     });
     handleAppActivate(targets);
-    expect(showAgents).not.toHaveBeenCalled();
+    expect(showContext).not.toHaveBeenCalled();
     expect(focusWriting).not.toHaveBeenCalled();
   });
 
-  it("moves focus off the sidebar to Agents when both Agents and Writing are visible and sidebar is focused", () => {
-    const { targets, showAgents, focusWriting } = makeTargets({
-      agentsVisible: true,
+  it("moves focus off the sidebar to Context when both Context and Writing are visible and sidebar is focused", () => {
+    const { targets, showContext, focusWriting } = makeTargets({
+      contextVisible: true,
       writingVisible: true,
       sidebarFocused: true,
     });
     handleAppActivate(targets);
-    expect(showAgents).toHaveBeenCalledTimes(1);
+    expect(showContext).toHaveBeenCalledTimes(1);
     expect(focusWriting).not.toHaveBeenCalled();
   });
 
-  it("leaves a visible pop-out window alone when it is the only companion window", () => {
-    const { targets, showAgents, focusWriting } = makeTargets({ popoutVisible: true });
+  it("leaves a visible pop-out window alone when it is the only app window", () => {
+    const { targets, showContext, focusWriting } = makeTargets({ popoutVisible: true });
     handleAppActivate(targets);
-    expect(showAgents).not.toHaveBeenCalled();
+    expect(showContext).not.toHaveBeenCalled();
     expect(focusWriting).not.toHaveBeenCalled();
   });
 });

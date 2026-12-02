@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Native Canvas client mounted inside the Context window (#agents): lazy-loads `@context/canvas-web`
+  // Native Canvas client mounted inside the primary Context window (#context): lazy-loads `@context/canvas-web`
   // on first visit so Context window pre-warming stays fast, and keeps WebGPU + WASM warm across tabs.
   import { onMount, tick, type Component } from "svelte";
   import type { CanvasHostConfig } from "@context/canvas-web/host";

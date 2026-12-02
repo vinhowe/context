@@ -20,7 +20,7 @@
 </script>
 
 {#if picker}
-  <div class="absolute inset-x-1.5 top-9 bottom-7 z-10 flex flex-col {ui.inAgents ? 'mx-auto max-w-2xl' : ''}">
+  <div class="absolute inset-x-1.5 top-9 bottom-7 z-10 flex flex-col {ui.inContextWindow ? 'mx-auto max-w-2xl' : ''}">
     <Switcher
       {picker}
       cycle={cycleIndex}
@@ -31,11 +31,11 @@
     />
   </div>
 {:else if ui.overlay?.kind === "names"}
-  <div class="absolute inset-x-1.5 top-9 bottom-7 z-10 flex flex-col {ui.inAgents ? 'mx-auto max-w-2xl' : ''}">
+  <div class="absolute inset-x-1.5 top-9 bottom-7 z-10 flex flex-col {ui.inContextWindow ? 'mx-auto max-w-2xl' : ''}">
     <NamesPicker />
   </div>
 {:else if ui.overlay?.kind === "help"}
-  <div class="absolute inset-x-1.5 top-9 bottom-7 z-10 {ui.inAgents ? 'mx-auto max-w-2xl' : ''}">
+  <div class="absolute inset-x-1.5 top-9 bottom-7 z-10 {ui.inContextWindow ? 'mx-auto max-w-2xl' : ''}">
     <Help />
   </div>
 {/if}

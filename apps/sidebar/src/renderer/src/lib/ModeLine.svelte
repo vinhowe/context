@@ -127,7 +127,7 @@
       </span>
     {/if}
     {#if !saying && !ui.bare}
-      {#if !ui.inAgents}
+      {#if !ui.inContextWindow}
         <button
           type="button"
           class="hover:text-foreground"

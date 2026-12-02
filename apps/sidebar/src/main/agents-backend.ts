@@ -1,4 +1,4 @@
-// Main-process backend for the Agents window: spawns a local t3@0.1.13 server on loopback (just
+// Main-process T3 agents backend (consumed by the primary Context window): spawns a local t3@0.1.13 server on loopback (just
 // like T3 Code Desktop), runs T3's SSH tunnel gateway for remote peers (e.g. neutron), persists
 // the connection catalog in userData (safeStorage-encrypted when available), and serves preload's
 // `window.desktopBridge` over IPC.

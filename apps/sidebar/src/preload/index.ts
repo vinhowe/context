@@ -28,11 +28,11 @@ if (typeof sharedTexture.setSharedTextureReceiver === "function") {
   });
 }
 
-if (location.hash === "#agents") {
+if (location.hash === "#context") {
   injectBrowserAction();
 }
 
-if (process.platform === "darwin" && location.hash === "#agents") {
+if (process.platform === "darwin" && location.hash === "#context") {
   const syncInset = () => {
     document.documentElement.style.setProperty(
       "--desktop-window-controls-inset",
@@ -78,9 +78,9 @@ const api = {
   writingTabClosed: (entry: Commands["write:tab-closed"][0]) => tell("write:tab-closed", entry),
   onWarm: on("win:warm"),
   openWriting: (entry: Commands["write:open"][0]) => tell("write:open", entry),
-  openAgents: (target: Commands["agents:open"][0]) => tell("agents:open", target),
-  agentsReady: () => tell("agents:ready"),
-  onAgentsNavigate: on("agents:navigate"),
+  openContext: (target: Commands["context:open"][0]) => tell("context:open", target),
+  contextReady: () => tell("context:ready"),
+  onContextNavigate: on("context:navigate"),
   popOut: (thread: Commands["win:pop-out"][0]) => tell("win:pop-out", thread),
   inPrivate: (on: boolean) => tell("attention:private", on),
   onInset: on("win:inset"),

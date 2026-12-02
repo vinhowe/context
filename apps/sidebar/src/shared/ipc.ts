@@ -276,10 +276,10 @@ export interface Commands extends BrowserCommands {
   "write:tab": [to: WriteTabTo];
   /** A tab of the writing window has saved and may go (main asked: write:close-tab). */
   "write:tab-closed": [entry: Id];
-  /** Open or focus the dedicated Agents window, optionally jumping to a thread or seeding a draft. */
-  "agents:open": [target: AgentsOpenTarget];
-  /** The Agents window's page mounted and is listening for `agents:navigate`. */
-  "agents:ready": [];
+  /** Open or focus the primary Context window, optionally jumping to a view, thread, or draft. */
+  "context:open": [target: ContextOpenTarget];
+  /** The primary Context window's page mounted and is listening for `context:navigate`. */
+  "context:ready": [];
   /** Take the keyboard, into the entry box (a link dropped on the window, drop.ts). */
   "win:take-keyboard": [];
   /** How many panes are on screen: the window that many strips wide (main/wm.ts widened). */
@@ -322,8 +322,8 @@ export interface WriteTabs {
 /** Which tab to bring to the front: an entry's, one a step along, or one by place (-1: the last). */
 export type WriteTabTo = { entry: Id } | { step: 1 | -1 } | { index: number };
 
-/** What to open inside the dedicated Context window (main/agents-window.ts). */
-export type AgentsOpenTarget =
+/** What to open inside the primary Context window (main/context-window.ts). */
+export type ContextOpenTarget =
   | { kind: "focus" }
   | { kind: "outliner"; threadId?: Id }
   | { kind: "canvas"; boardId?: string }
@@ -353,8 +353,8 @@ export interface Pushes extends BrowserPushes {
   "write:tabs": WriteTabs;
   /** A tab of the writing window is closing (⌘W): save it, then say it may go (write:tab-closed). */
   "write:close-tab": Id;
-  /** Open a specific thread or draft inside the Agents window (main/agents-window.ts). */
-  "agents:navigate": AgentsOpenTarget;
+  /** Navigate the primary Context window to a specific surface, thread, or draft (main/context-window.ts). */
+  "context:navigate": ContextOpenTarget;
   /** How far down what's in the window starts: below a notification banner (or 0). */
   "win:inset": number;
   /** Every few seconds: go over what a key will need, so it stays in memory (warm.ts). */

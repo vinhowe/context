@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -177,14 +177,14 @@ vi.mock("electron", () => ({
   nativeTheme: themeBus,
 }));
 
-const { AgentsWindow } = await import("./agents-window");
+const { ContextWindow } = await import("./context-window");
 const { flushAllSessions } = await import("./session");
 
-describe("AgentsWindow pre-warm and readiness lifecycle", () => {
+describe("ContextWindow pre-warm and readiness lifecycle", () => {
   let dir = "";
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "agents-win-"));
+    dir = mkdtempSync(join(tmpdir(), "context-win-"));
     FakeBaseWindow.instances = [];
     ipcBus.removeAllListeners();
     appBus.removeAllListeners();
@@ -196,25 +196,25 @@ describe("AgentsWindow pre-warm and readiness lifecycle", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  function makeAgents() {
+  function makeContextWindow() {
     const onVisibilityChange = vi.fn();
-    const agents = new AgentsWindow({
+    const context = new ContextWindow({
       preload: "/preload.mjs",
       page: "app://sidebar/index.html",
       dir,
       onVisibilityChange,
     });
-    return { agents, onVisibilityChange };
+    return { context, onVisibilityChange };
   }
 
   it("pre-warms hidden unthrottled, throttles once idle, and opens immediately on gi", () => {
-    const { agents } = makeAgents();
-    agents.warm();
+    const { context } = makeContextWindow();
+    context.warm();
     const win = FakeBaseWindow.instances[0];
     expect(win).toBeDefined();
     if (!win) return;
 
-    expect(win.loadedUrl).toBe("app://sidebar/index.html#agents");
+    expect(win.loadedUrl).toBe("app://sidebar/index.html#context");
     expect(win.visible).toBe(false);
     expect(win.webContents.throttled).toBe(false);
 
@@ -222,43 +222,43 @@ describe("AgentsWindow pre-warm and readiness lifecycle", () => {
     expect(win.visible).toBe(false);
     expect(win.webContents.throttled).toBe(false);
 
-    ipcBus.emit("agents:ready", { sender: win.webContents });
+    ipcBus.emit("context:ready", { sender: win.webContents });
     expect(win.visible).toBe(false);
     expect(win.webContents.throttled).toBe(true);
 
-    agents.show({ kind: "issues" });
+    context.show({ kind: "issues" });
     expect(win.webContents.throttled).toBe(false);
     expect(win.visible).toBe(true);
     expect(win.showCount).toBe(1);
-    expect(win.webContents.sent).toEqual([{ channel: "agents:navigate", payload: { kind: "issues" } }]);
+    expect(win.webContents.sent).toEqual([{ channel: "context:navigate", payload: { kind: "issues" } }]);
 
     win.hide();
     expect(win.webContents.throttled).toBe(true);
   });
 
-  it("raises immediately when ready-to-show already fired before agents:ready", () => {
-    const { agents } = makeAgents();
-    agents.warm();
+  it("raises immediately when ready-to-show already fired before context:ready", () => {
+    const { context } = makeContextWindow();
+    context.warm();
     const win = FakeBaseWindow.instances[0];
     expect(win).toBeDefined();
     if (!win) return;
 
     win.emitReady();
-    agents.show({ kind: "issues" });
+    context.show({ kind: "issues" });
 
     expect(win.visible).toBe(true);
     expect(win.showCount).toBe(1);
     expect(win.webContents.sent).toEqual([]);
 
-    ipcBus.emit("agents:ready", { sender: win.webContents });
-    expect(win.webContents.sent).toEqual([{ channel: "agents:navigate", payload: { kind: "issues" } }]);
+    ipcBus.emit("context:ready", { sender: win.webContents });
+    expect(win.webContents.sent).toEqual([{ channel: "context:navigate", payload: { kind: "issues" } }]);
     expect(win.webContents.throttled).toBe(false);
   });
 
   it("raises once and preserves a pending issues target across duplicate opens while loading", () => {
-    const { agents } = makeAgents();
-    agents.show({ kind: "issues" });
-    agents.show({ kind: "focus" });
+    const { context } = makeContextWindow();
+    context.show({ kind: "issues" });
+    context.show({ kind: "focus" });
 
     const win = FakeBaseWindow.instances[0];
     expect(win).toBeDefined();
@@ -269,12 +269,12 @@ describe("AgentsWindow pre-warm and readiness lifecycle", () => {
     expect(win.showCount).toBe(1);
     expect(win.visible).toBe(true);
 
-    ipcBus.emit("agents:ready", { sender: win.webContents });
-    expect(win.webContents.sent).toEqual([{ channel: "agents:navigate", payload: { kind: "issues" } }]);
+    ipcBus.emit("context:ready", { sender: win.webContents });
+    expect(win.webContents.sent).toEqual([{ channel: "context:navigate", payload: { kind: "issues" } }]);
   });
 
   it("persists open/focused state via SessionStore and restores focused vs inactive on next launch", () => {
-    const { agents: first } = makeAgents();
+    const { context: first } = makeContextWindow();
     first.show({ kind: "focus" });
     const win1 = FakeBaseWindow.instances[0];
     expect(win1).toBeDefined();
@@ -283,7 +283,7 @@ describe("AgentsWindow pre-warm and readiness lifecycle", () => {
     flushAllSessions();
 
     FakeBaseWindow.instances = [];
-    const { agents: second } = makeAgents();
+    const { context: second } = makeContextWindow();
     expect(second.restore()).toBe(true);
     const win2 = FakeBaseWindow.instances[0];
     expect(win2).toBeDefined();
@@ -296,7 +296,7 @@ describe("AgentsWindow pre-warm and readiness lifecycle", () => {
     // Blurring persists unfocused state -> next launch restores via showInactive without stealing focus.
     win2.blur();
     FakeBaseWindow.instances = [];
-    const { agents: third } = makeAgents();
+    const { context: third } = makeContextWindow();
     expect(third.restore()).toBe(true);
     const win3 = FakeBaseWindow.instances[0];
     expect(win3).toBeDefined();
@@ -308,43 +308,57 @@ describe("AgentsWindow pre-warm and readiness lifecycle", () => {
 
     win3.hide();
     FakeBaseWindow.instances = [];
-    const { agents: fourth } = makeAgents();
+    const { context: fourth } = makeContextWindow();
     expect(fourth.restore()).toBe(false);
     expect(FakeBaseWindow.instances).toHaveLength(0);
   });
 
-  it("restores a minimized Agents window when shown again and keeps isMinimized true across minimize/hide", () => {
-    const { agents } = makeAgents();
-    agents.show({ kind: "focus" });
+  it("migrates legacy agents-window.json bounds and visibility on first launch", () => {
+    writeFileSync(
+      join(dir, "agents-window.json"),
+      JSON.stringify({ bounds: { x: 40, y: 50, width: 1200, height: 800 }, shown: true, focused: false }),
+    );
+    const { context } = makeContextWindow();
+    expect(context.restore()).toBe(true);
+    const win = FakeBaseWindow.instances[0];
+    expect(win).toBeDefined();
+    if (!win) return;
+    expect(win.options.width).toBe(1200);
+    expect(win.options.height).toBe(800);
+  });
+
+  it("restores a minimized Context window when shown again and keeps isMinimized true across minimize/hide", () => {
+    const { context } = makeContextWindow();
+    context.show({ kind: "focus" });
     const win = FakeBaseWindow.instances[0];
     expect(win).toBeDefined();
     if (!win) return;
     win.emitReady();
     win.emit("minimize");
     win.hide();
-    expect(agents.isVisible()).toBe(false);
-    expect(agents.isMinimized()).toBe(true);
+    expect(context.isVisible()).toBe(false);
+    expect(context.isMinimized()).toBe(true);
 
     win.minimized = true;
-    agents.show({ kind: "focus" });
+    context.show({ kind: "focus" });
     expect(win.minimized).toBe(false);
-    expect(agents.isMinimized()).toBe(false);
+    expect(context.isMinimized()).toBe(false);
     expect(win.restoreCount).toBe(1);
     expect(win.focusCount).toBe(2);
   });
 
-  it("titles the BrowserWindow Context and forwards canvas navigation targets", () => {
-    makeAgents();
-    ipcBus.emit("agents:open", {}, { kind: "canvas", boardId: "brd_demo" });
+  it("titles the BaseWindow Context and forwards canvas navigation targets", () => {
+    makeContextWindow();
+    ipcBus.emit("context:open", {}, { kind: "canvas", boardId: "brd_demo" });
     const win = FakeBaseWindow.instances[0];
     expect(win).toBeDefined();
     if (!win) return;
     expect(win.options.title).toBe("Context");
     expect(win.options.trafficLightPosition).toEqual({ x: 12, y: 11 });
 
-    ipcBus.emit("agents:ready", { sender: win.webContents });
+    ipcBus.emit("context:ready", { sender: win.webContents });
     expect(win.webContents.sent).toEqual([
-      { channel: "agents:navigate", payload: { kind: "canvas", boardId: "brd_demo" } },
+      { channel: "context:navigate", payload: { kind: "canvas", boardId: "brd_demo" } },
     ]);
   });
 });

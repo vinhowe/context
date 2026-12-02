@@ -1,11 +1,13 @@
-// The dedicated Context window: a real, resizable macOS BaseWindow hosting `@context/agents` in a
+// The primary Context window: a real, resizable macOS BaseWindow hosting the Context shell in a
 // transparent WebContentsView (`shellView`) so embedded browser tabs can sit below or above the
 // shell in z-order with 0ms flips and zero screenshot capture.
 // Pre-warmed hidden after the Sidebar loads so opening is instant; closing hides it so running
-// sessions and the live issues stream stay warm; bounds persist in `agents-window.json`.
+// sessions and the live issues stream stay warm; bounds persist in `context-window.json`
+// (falling back to legacy `agents-window.json` on first load).
 import { app, BaseWindow, ipcMain, nativeTheme, WebContentsView, type Rectangle, type WebContents } from "electron";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { AgentsOpenTarget } from "$shared/ipc";
+import type { ContextOpenTarget } from "$shared/ipc";
 import { SessionStore } from "./session.js";
 
 const WIDTH = 1120;
@@ -19,7 +21,7 @@ interface Kept {
 
 const surfaceColor = () => (nativeTheme.shouldUseDarkColors ? "#171717" : "#fafafa");
 
-const AGENTS_OPEN_KINDS = new Set([
+const CONTEXT_OPEN_KINDS = new Set([
   "focus",
   "outliner",
   "canvas",
@@ -30,21 +32,21 @@ const AGENTS_OPEN_KINDS = new Set([
   "issues",
 ]);
 
-function isAgentsOpenTarget(value: unknown): value is AgentsOpenTarget {
+function isContextOpenTarget(value: unknown): value is ContextOpenTarget {
   if (typeof value !== "object" || value === null || !("kind" in value)) return false;
-  return typeof value.kind === "string" && AGENTS_OPEN_KINDS.has(value.kind);
+  return typeof value.kind === "string" && CONTEXT_OPEN_KINDS.has(value.kind);
 }
 
-export class AgentsWindow {
+export class ContextWindow {
   private win: BaseWindow | null = null;
   private shell: WebContentsView | null = null;
   private bounds: Rectangle | undefined;
   private keptShown = false;
   private keptFocused = false;
-  /** Optional float-on-top toggle (⌘⇧P). Defaults to false so Agents behaves like a normal macOS window. */
+  /** Optional float-on-top toggle (⌘⇧P). Defaults to false so Context behaves like a normal macOS window. */
   private pinned = false;
   private minimized = false;
-  private pending: AgentsOpenTarget | null = null;
+  private pending: ContextOpenTarget | null = null;
   private readyToShow = false;
   private rendererReady = false;
   private showWhenReady: "focus" | "inactive" | false = false;
@@ -59,15 +61,15 @@ export class AgentsWindow {
       onVisibilityChange: () => void;
     },
   ) {
-    this.session = new SessionStore(join(o.dir, "agents-window.json"), "agents", () => this.snapshot());
+    this.session = new SessionStore(join(o.dir, "context-window.json"), "context", () => this.snapshot());
     this.loadState();
     app.on("before-quit", () => {
       this.quitting = true;
     });
-    ipcMain.on("agents:open", (_e, target: unknown) => {
-      this.show(isAgentsOpenTarget(target) ? target : { kind: "focus" });
+    ipcMain.on("context:open", (_e, target: unknown) => {
+      this.show(isContextOpenTarget(target) ? target : { kind: "focus" });
     });
-    ipcMain.on("agents:ready", (e) => {
+    ipcMain.on("context:ready", (e) => {
       const wc = this.shellWebContents();
       if (this.win && !this.win.isDestroyed() && wc && e.sender === wc) {
         this.onRendererReady(this.win);
@@ -75,7 +77,7 @@ export class AgentsWindow {
     });
   }
 
-  browserWindow(): BaseWindow | null {
+  baseWindow(): BaseWindow | null {
     return this.win && !this.win.isDestroyed() ? this.win : null;
   }
 
@@ -127,7 +129,7 @@ export class AgentsWindow {
     this.window();
   }
 
-  show(target: AgentsOpenTarget = { kind: "focus" }): void {
+  show(target: ContextOpenTarget = { kind: "focus" }): void {
     const win = this.window();
     this.shellWebContents()?.setBackgroundThrottling(false);
     if (this.rendererReady) this.navigate(target);
@@ -136,8 +138,8 @@ export class AgentsWindow {
     else this.showWhenReady = "focus";
   }
 
-  private navigate(target: AgentsOpenTarget): void {
-    if (target.kind !== "focus") this.shellWebContents()?.send("agents:navigate", target);
+  private navigate(target: ContextOpenTarget): void {
+    if (target.kind !== "focus") this.shellWebContents()?.send("context:navigate", target);
   }
 
   private onReadyToShow(win: BaseWindow): void {
@@ -225,7 +227,7 @@ export class AgentsWindow {
       if (!win.isDestroyed()) win.setBackgroundColor(surfaceColor());
     });
     this.watch(win, shell);
-    void shell.webContents.loadURL(`${this.o.page}#agents`);
+    void shell.webContents.loadURL(`${this.o.page}#context`);
     this.win = win;
     this.shell = shell;
     return win;
@@ -275,8 +277,16 @@ export class AgentsWindow {
     this.session.watchWindow(win);
   }
 
+  private readLegacyState(): unknown {
+    try {
+      return JSON.parse(readFileSync(join(this.o.dir, "agents-window.json"), "utf8")) as unknown;
+    } catch {
+      return null;
+    }
+  }
+
   private loadState(): void {
-    const raw = this.session.readRaw();
+    const raw = this.session.readRaw() ?? this.readLegacyState();
     if (typeof raw !== "object" || raw === null) return;
     const kept = raw as Kept;
     if (kept.bounds) this.bounds = kept.bounds;

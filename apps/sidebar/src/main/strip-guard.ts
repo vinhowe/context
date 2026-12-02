@@ -1,9 +1,9 @@
-// Companion-window strip enforcement: applies the same docked-sidebar window rules as
-// native/wm_enforce.m to our own Electron BrowserWindows (Agents, Writing, PopOuts, etc.).
+// Own-window strip enforcement: applies the same docked-sidebar window rules as
+// native/wm_enforce.m to our own Electron windows (Context, Writing, PopOuts, etc.).
 //
 // The native AX window manager skips our own PID to avoid Accessibility IPC deadlocks back into
 // Electron's main thread (and to avoid managing the sidebar panel itself). Managing our own
-// companion windows directly via Electron's BrowserWindow API gives identical shrink-or-slide,
+// app windows directly via Electron's window API gives identical shrink-or-slide,
 // drag-deferral, and restore-on-unpin behavior with zero IPC latency and no Accessibility trust
 // requirement.
 import { app, BrowserWindow, type Rectangle } from "electron";
@@ -127,7 +127,7 @@ function alreadyEnforced(f: Rectangle, t: TrackedWindow, rects: StripRects): boo
   return nearlyEqual(f, t.applied) && nearlyEqual(rects.strip, t.strip) && nearlyEqual(rects.usable, t.usable);
 }
 
-export class CompanionStripGuard {
+export class AppStripGuard {
   private pinned = false;
   private rects: StripRects | null = null;
   private readonly watched = new WeakSet<ManagedWindow>();
