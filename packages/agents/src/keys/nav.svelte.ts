@@ -66,6 +66,7 @@ export class Nav {
   readonly #seen = new Map<Region, number>();
   #composer = $state<EditorHandle | null>(null);
   #root: HTMLElement | null = null;
+  #surfaceFocus: (() => boolean) | null = null;
 
   pending = $state<Pending>(EMPTY);
   help = $state(false);
@@ -95,6 +96,15 @@ export class Nav {
 
   attach(root: HTMLElement) {
     this.#root = root;
+  }
+
+  /** Register focus restoration for an active embedded surface (e.g. Canvas or Outliner). */
+  registerSurfaceFocus(focus: () => boolean): () => void {
+    untrack(() => (this.#surfaceFocus = focus));
+    return () =>
+      untrack(() => {
+        if (this.#surfaceFocus === focus) this.#surfaceFocus = null;
+      });
   }
 
   // Registration runs inside components' effects; untracked, so it never makes them re-run.
@@ -191,8 +201,14 @@ export class Nav {
     this.place(region, id);
   }
 
-  /** Hands the keyboard back to the app, out of whatever editor has it. */
+  /** Hands the keyboard back to the active view: an active embedded surface, or the app root. */
   leaveEditor() {
+    if (this.#surfaceFocus?.()) return;
+    this.#root?.focus({ preventScroll: true });
+  }
+
+  /** Explicitly moves focus to the app root (e.g. clicking the sidebar while Canvas is open). */
+  focusRoot() {
     this.#root?.focus({ preventScroll: true });
   }
 

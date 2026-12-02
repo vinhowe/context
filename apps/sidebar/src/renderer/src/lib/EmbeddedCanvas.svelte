@@ -61,6 +61,19 @@
       hostEl?.focus({ preventScroll: true });
     }
   }
+
+  /** Restore surface focus when an inline editor or canvas dialog unmounts and drops focus to body. */
+  function handleFocusOut(event: FocusEvent): void {
+    const isActive = () => active;
+    if (!isActive() || event.relatedTarget !== null) return;
+    queueMicrotask(() => {
+      if (!isActive() || !hostEl) return;
+      const focused = document.activeElement;
+      if (focused === null || focused === document.body) {
+        hostEl.focus({ preventScroll: true });
+      }
+    });
+  }
 </script>
 
 <div
@@ -72,6 +85,7 @@
   tabindex="-1"
   class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background text-foreground outline-none"
   onpointerdown={handlePointerDown}
+  onfocusout={handleFocusOut}
 >
   {#if CanvasApp}
     <CanvasApp {active} {hostConfig} />

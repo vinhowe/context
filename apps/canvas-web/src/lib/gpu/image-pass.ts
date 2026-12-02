@@ -2,7 +2,6 @@ import { type GpuImageSource, wrapBitmapImageSource } from "../media/hdr-image.t
 import { computeBucketTargetSize } from "../media/pdf-rasterizer.ts";
 import type { ImageAssetDescriptor } from "../wasm/types.ts";
 import { isSafeImageDataUrl } from "../wasm/widget-types.ts";
-import type { WidgetHtmlSource } from "./html-in-canvas.ts";
 import {
   createStagingBuffers,
   hashString64,
@@ -57,7 +56,6 @@ export class ImagePass {
   private visibleHdrCount = 0;
   private mediaCtx: MediaRenderContext;
   private hdrHeadroom: number;
-  private frameIsDark = false;
   private disposed = false;
 
   constructor(
@@ -107,13 +105,13 @@ export class ImagePass {
   get liveHtmlInCanvasCount(): number {
     return this.gpu.htmlInCanvas?.liveCount ?? 0;
   }
-  setWidgetSources = (sources: ReadonlyMap<string, WidgetHtmlSource>): void =>
-    this.gpu.htmlInCanvas?.syncSources(sources);
   registerLiveWidgetElement = (nodeId: string, iframe: HTMLIFrameElement): void =>
     this.gpu.htmlInCanvas?.registerLiveElement(nodeId, iframe);
   unregisterLiveWidgetElement = (nodeId: string, iframe: HTMLIFrameElement): void =>
     this.gpu.htmlInCanvas?.unregisterLiveElement(nodeId, iframe);
   notifyLiveWidgetRepaint = (nodeId: string): void => this.gpu.htmlInCanvas?.notifyLiveRepaint(nodeId);
+  captureLiveWidgetSnapshot = (nodeId: string): Promise<string | null> | null =>
+    this.gpu.htmlInCanvas?.captureLiveSnapshot(nodeId) ?? null;
   uploadLiveVideoFrame = (id: string, vf: VideoFrame, seq: number): void => {
     this.gpu.liveFrames.uploadVideoFrame(id, vf, seq);
   };
@@ -133,7 +131,6 @@ export class ImagePass {
 
   prepare(frame: FrameView): void {
     if (this.disposed) return;
-    this.frameIsDark = frame.isDark;
     const quadCount = Math.floor(frame.imageQuads.length / IMAGE_FLOATS_PER_QUAD);
     this.uploadedQuadCount = quadCount;
     this.visibleHdrCount = 0;
@@ -180,7 +177,7 @@ export class ImagePass {
     if (desc.kind === "media_image") return this.resolveMediaImage(desc);
     if (desc.kind === "media_pdf_page") return this.resolvePdfPage(desc);
     if (desc.kind === "widget_html") {
-      const slot = this.gpu.liveFrames.resolve(desc.node_id) ?? this.gpu.htmlInCanvas?.resolve(desc, this.frameIsDark);
+      const slot = this.gpu.liveFrames.resolve(desc.node_id) ?? this.gpu.htmlInCanvas?.resolve(desc);
       if (slot) return slot;
       return desc.data_url && isSafeImageDataUrl(desc.data_url)
         ? this.resolveWidgetSnapshot(desc)

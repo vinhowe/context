@@ -32,8 +32,10 @@ const MAX_COUNT = 999;
 const countKey = (pending: Pending, key: string) =>
   pending.keys.length === 0 && /^[0-9]$/.test(key) && (key !== "0" || pending.count !== "");
 
-export function step(bindings: readonly Binding[], pending: Pending, key: string): Step {
-  if (countKey(pending, key)) return { kind: "pending", pending: { count: pending.count + key, keys: [] } };
+export function step(bindings: readonly Binding[], pending: Pending, key: string, allowCount = true): Step {
+  if (allowCount && countKey(pending, key)) {
+    return { kind: "pending", pending: { count: pending.count + key, keys: [] } };
+  }
   const keys = [...pending.keys, key];
   const candidates = bindings.filter((binding) => startsWith(binding.keys, keys));
   const exact = candidates.findLast((binding) => binding.keys.length === keys.length);

@@ -418,7 +418,7 @@ void describe("createWidgetController & blast-radius isolation", () => {
 
   void it("defers offscreen raster captures while camera/pointer is busy and re-queues mid-flight aborts", async () => {
     let busy = true;
-    let pendingIdle: (() => void) | null = null;
+    const pendingIdles: (() => void)[] = [];
     let cancelledCount = 0;
     const attempts: string[] = [];
     const committed: string[] = [];
@@ -439,20 +439,21 @@ void describe("createWidgetController & blast-radius isolation", () => {
       },
       isCaptureBusy: () => busy,
       scheduleCaptureIdle: (cb) => {
-        pendingIdle = cb;
+        pendingIdles.push(cb);
         return () => {
           cancelledCount += 1;
-          if (pendingIdle === cb) pendingIdle = null;
+          const idx = pendingIdles.indexOf(cb);
+          if (idx !== -1) pendingIdles.splice(idx, 1);
         };
       },
-      captureRasterSnapshot: async (req) => {
+      captureRasterSnapshot: (req) => {
         attempts.push(req.nodeId);
         if (abortFirst) {
           abortFirst = false;
           busy = true;
-          return null;
+          return Promise.resolve(null);
         }
-        return "data:image/png;base64,iVBORw0KGgo=";
+        return Promise.resolve("data:image/png;base64,iVBORw0KGgo=");
       },
       onWidgetsUpdated: () => undefined,
       onCommitUi: () => undefined,
@@ -461,24 +462,22 @@ void describe("createWidgetController & blast-radius isolation", () => {
     // Enqueued while busy -> zero captures and zero idle callbacks scheduled.
     ctrl.refresh();
     assert.deepEqual(attempts, []);
-    assert.equal(pendingIdle, null);
+    assert.equal(pendingIdles.length, 0);
 
     // Gesture settles -> schedules idle, then new gesture cancels it before it runs.
     busy = false;
     ctrl.noteIdle();
-    assert.ok(pendingIdle !== null);
+    assert.equal(pendingIdles.length, 1);
     busy = true;
     ctrl.noteActivity();
     assert.equal(cancelledCount, 1);
-    assert.equal(pendingIdle, null);
+    assert.equal(pendingIdles.length, 0);
     assert.deepEqual(attempts, []);
 
     // Settle again -> first capture aborts mid-flight when busy flips true -> re-queued cleanly.
     busy = false;
     ctrl.noteIdle();
-    const run1 = pendingIdle as (() => void) | null;
-    pendingIdle = null;
-    run1?.();
+    pendingIdles.shift()?.();
     for (let i = 0; i < 4; i++) await Promise.resolve();
     assert.deepEqual(attempts, ["w1"]);
     assert.deepEqual(committed, []);
@@ -487,11 +486,48 @@ void describe("createWidgetController & blast-radius isolation", () => {
     busy = false;
     ctrl.noteIdle();
     for (let step = 0; step < 2; step++) {
-      const fn = pendingIdle as (() => void) | null;
-      pendingIdle = null;
-      fn?.();
+      pendingIdles.shift()?.();
       for (let i = 0; i < 4; i++) await Promise.resolve();
     }
     assert.deepEqual(committed, ["w2", "w1"]);
+  });
+
+  void it("prefers direct live GPU snapshot capture on dirty eviction without queuing offscreen capture", async () => {
+    let zoom = 1;
+    const offscreenCalls: string[] = [];
+    const liveCalls: string[] = [];
+    const committed: WidgetRuntimeCommit[] = [];
+    const widgets = [makeWidget({ node_id: "w1", snapshot_data_url: "data:image/png;base64,AAAA" })];
+    const ctrl = createWidgetController({
+      readVisibleWidgets: () =>
+        widgets.map((w) => ({ ...w, zoom, screen_width: 300 * zoom, screen_height: 200 * zoom })),
+      readActiveWidgetSession: () => null,
+      beginWidgetInteractionAt: () => null,
+      endWidgetInteraction: () => undefined,
+      updateWidgetState: () => true,
+      updateWidgetRuntime: (c) => {
+        committed.push(c);
+        return true;
+      },
+      captureLiveSnapshot: (nodeId) => {
+        liveCalls.push(nodeId);
+        return Promise.resolve("data:image/png;base64,iVBORw0KGgo=");
+      },
+      captureRasterSnapshot: (req) => {
+        offscreenCalls.push(req.nodeId);
+        return Promise.resolve("data:image/png;base64,BBBB");
+      },
+      onWidgetsUpdated: () => undefined,
+      onCommitUi: () => undefined,
+    });
+
+    ctrl.refresh();
+    assert.equal(ctrl.handleSandboxMessage("w1", { type: "widgetState", state: { count: 3 } }), true);
+    zoom = 0.25;
+    ctrl.refresh();
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+    assert.deepEqual(liveCalls, ["w1"]);
+    assert.deepEqual(offscreenCalls, []);
+    assert.equal(committed.at(-1)?.snapshotDataUrl, "data:image/png;base64,iVBORw0KGgo=");
   });
 });

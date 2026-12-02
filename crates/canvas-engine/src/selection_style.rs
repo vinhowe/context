@@ -16,40 +16,40 @@ const HUE_EPS_DEG: f32 = 0.5;
 pub const TEXT_FONT_SIZE_MIN_PX: f64 = 10.0;
 pub const TEXT_FONT_SIZE_MAX_PX: f64 = 128.0;
 
-/// Canonical named typography size preset shared across Web and iPad `SelectionBar`.
+/// Canonical FigJam-style typography size preset shared across Web and iPad `SelectionBar`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TextSizePreset {
     pub id: &'static str,
+    pub short_label: &'static str,
     pub copy_id: &'static str,
     pub size_px: f64,
 }
 
-/// Canonical ordered text size presets (`Caption` through `Display`).
+/// Canonical ordered FigJam-style text size presets (`Small` through `Extra large`).
 pub const TEXT_SIZE_PRESETS: &[TextSizePreset] = &[
     TextSizePreset {
-        id: "caption",
-        copy_id: "text_size.preset_caption",
+        id: "sm",
+        short_label: "S",
+        copy_id: "text_size.preset_sm",
         size_px: 12.0,
     },
     TextSizePreset {
-        id: "body",
-        copy_id: "text_size.preset_body",
+        id: "md",
+        short_label: "M",
+        copy_id: "text_size.preset_md",
         size_px: 16.0,
     },
     TextSizePreset {
-        id: "subheading",
-        copy_id: "text_size.preset_subheading",
-        size_px: 20.0,
+        id: "lg",
+        short_label: "L",
+        copy_id: "text_size.preset_lg",
+        size_px: 24.0,
     },
     TextSizePreset {
-        id: "heading",
-        copy_id: "text_size.preset_heading",
-        size_px: 28.0,
-    },
-    TextSizePreset {
-        id: "display",
-        copy_id: "text_size.preset_display",
-        size_px: 40.0,
+        id: "xl",
+        short_label: "XL",
+        copy_id: "text_size.preset_xl",
+        size_px: 36.0,
     },
 ];
 

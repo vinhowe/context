@@ -1,5 +1,4 @@
 import { GpuPassProfiler } from "./gpu-pass-profiler";
-import type { WidgetHtmlSource } from "./html-in-canvas";
 import { ImagePass, type ImagePassOptions } from "./image-pass";
 import { TranslucentStrokeAtlas } from "./ink-atlas";
 import {
@@ -119,12 +118,13 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   get isHdrSurface(): boolean {
     return this.surfaceConfig.isLinear && this.surfaceConfig.toneMappingMode === "extended";
   }
-  setWidgetSources = (sources: ReadonlyMap<string, WidgetHtmlSource>): void => this.imagePass.setWidgetSources(sources);
   registerLiveWidgetElement = (nodeId: string, iframe: HTMLIFrameElement): void =>
     this.imagePass.registerLiveWidgetElement(nodeId, iframe);
   unregisterLiveWidgetElement = (nodeId: string, iframe: HTMLIFrameElement): void =>
     this.imagePass.unregisterLiveWidgetElement(nodeId, iframe);
   notifyLiveWidgetRepaint = (nodeId: string): void => this.imagePass.notifyLiveWidgetRepaint(nodeId);
+  captureLiveWidgetSnapshot = (nodeId: string): Promise<string | null> | null =>
+    this.imagePass.captureLiveWidgetSnapshot(nodeId);
   uploadLiveVideoFrame = (id: string, vf: VideoFrame, seq: number): void =>
     this.imagePass.uploadLiveVideoFrame(id, vf, seq);
   evictLiveFrame = (id: string): void => this.imagePass.evictLiveFrame(id);

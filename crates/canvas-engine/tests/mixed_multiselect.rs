@@ -524,16 +524,16 @@ fn set_selected_text_sizing_projects_mixed_unifies_atomically_and_preserves_alig
 #[test]
 fn text_size_presets_are_ordered_and_in_bounds() {
     let expected = [
-        ("caption", "text_size.preset_caption", 12.0),
-        ("body", "text_size.preset_body", 16.0),
-        ("subheading", "text_size.preset_subheading", 20.0),
-        ("heading", "text_size.preset_heading", 28.0),
-        ("display", "text_size.preset_display", 40.0),
+        ("sm", "S", "text_size.preset_sm", 12.0),
+        ("md", "M", "text_size.preset_md", 16.0),
+        ("lg", "L", "text_size.preset_lg", 24.0),
+        ("xl", "XL", "text_size.preset_xl", 36.0),
     ];
     assert_eq!(TEXT_SIZE_PRESETS.len(), expected.len());
     let mut prev_size = 0.0;
-    for (preset, (id, copy_id, size_px)) in TEXT_SIZE_PRESETS.iter().zip(expected) {
+    for (preset, (id, short_label, copy_id, size_px)) in TEXT_SIZE_PRESETS.iter().zip(expected) {
         assert_eq!(preset.id, id);
+        assert_eq!(preset.short_label, short_label);
         assert_eq!(preset.copy_id, copy_id);
         assert!((preset.size_px - size_px).abs() < 1e-6);
         assert!(preset.size_px > prev_size);

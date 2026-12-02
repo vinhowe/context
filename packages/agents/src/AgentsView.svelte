@@ -4,6 +4,7 @@
 
   import AgentsMain from "./components/AgentsMain.svelte";
   import AgentsOverlays from "./components/AgentsOverlays.svelte";
+  import ConnectionOverlay from "./components/ConnectionOverlay.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import StatusLine from "./components/StatusLine.svelte";
   import { startKeyboard } from "./keys/keyboard";
@@ -85,6 +86,7 @@
   const overlayBlocking = $derived(
     layout.sidebarOverlay || nav.help || Boolean(nav.picker) || Boolean(nav.confirm) || mruStore.mode !== "closed",
   );
+  const embeddedSurfaceActive = $derived((outlinerActive || canvasActive) && !layout.sidebarOverlay);
   const currentSwitchKey = $derived(routeSwitchKey(route.current, id));
   const switchTargets = $derived.by<SwitchTarget[]>(() => {
     const shells = new Map(knownMachines.map((machine) => [machine.id, shellView(machine.id)]));
@@ -161,6 +163,7 @@
     untrack(() => applyInitialTarget(target));
   });
 
+  // Mount embedded surfaces lazily on first visit and restore root focus when leaving them.
   $effect(() => {
     if (outlinerActive) outlinerMounted = true;
     if (canvasActive) canvasMounted = true;
@@ -172,7 +175,7 @@
       !extensionsActive &&
       document.activeElement?.closest("[data-embedded-surface]")
     ) {
-      nav.leaveEditor();
+      nav.focusRoot();
     }
   });
 
@@ -194,9 +197,19 @@
     if (currentSwitchKey) mruStore.record(currentSwitchKey);
   });
   $effect(() => {
-    const cleanup = startKeyboard(root);
+    const stopKeys = startKeyboard(root);
+    const stopSurfaceFocus = nav.registerSurfaceFocus(() => {
+      if (!embeddedSurfaceActive) return false;
+      const surface = root.querySelector<HTMLElement>('[data-embedded-host="active"] [data-embedded-surface]');
+      if (!surface) return false;
+      surface.focus({ preventScroll: true });
+      return true;
+    });
     if (embedded) root.focus({ preventScroll: true });
-    return cleanup;
+    return () => {
+      stopSurfaceFocus();
+      stopKeys();
+    };
   });
   $effect(() => observeLayoutSizes(root, mainEl));
   $effect(() =>
@@ -211,10 +224,15 @@
       },
     }),
   );
+  // Keep focus aligned when toggling the narrow sidebar overlay drawer over native or embedded views.
   $effect(() => {
-    if (layout.sidebarOverlay) nav.focus("sidebar");
-    else if (!layout.sidebarVisible && nav.region === "sidebar") {
+    if (layout.sidebarOverlay) {
+      nav.focus("sidebar");
+      nav.focusRoot();
+    } else if (!layout.sidebarVisible && nav.region === "sidebar") {
       nav.focus(mainRegionForView(route.current.view));
+    } else if (embeddedSurfaceActive && document.activeElement === root) {
+      nav.leaveEditor();
     }
   });
   $effect(() =>
@@ -275,6 +293,7 @@
       {onRestartToUpdate}
     />
   </main>
+  <ConnectionOverlay bottomOffset={!outlinerActive && !canvasActive && !browserActive && !extensionsActive} />
   {#if !outlinerActive && !canvasActive && !browserActive && !extensionsActive}<StatusLine />{/if}
 </div>
 <AgentsOverlays

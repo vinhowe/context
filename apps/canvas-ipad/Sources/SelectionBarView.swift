@@ -36,8 +36,6 @@ struct SelectionBarView: View {
   let onEditConnectorLabel: () -> Void
   let onRunAction: (String) -> Void
 
-  @State private var measuredContentWidth: CGFloat = 0
-
   private let voices: [(id: String, label: String)] = [
     ("sans", "Sans"),
     ("serif", "Serif"),
@@ -46,39 +44,9 @@ struct SelectionBarView: View {
     ("rounded", "Rounded"),
   ]
 
-  /// Canonical text size presets matching Rust `canvas_engine::TEXT_SIZE_PRESETS`.
-  private static let textSizePresets: [(id: String, copyId: String, fallback: String, sizePx: Double)] = [
-    ("caption", "text_size.preset_caption", "Caption", 12),
-    ("body", "text_size.preset_body", "Body", 16),
-    ("subheading", "text_size.preset_subheading", "Subheading", 20),
-    ("heading", "text_size.preset_heading", "Heading", 28),
-    ("display", "text_size.preset_display", "Display", 40),
-  ]
-
-  private var needsScroll: Bool {
-    guard let maxWidth else { return false }
-    return measuredContentWidth > maxWidth + 0.5
-  }
-
-  private var measuredBarContent: some View {
-    barContent
-      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-        guard width > 10, abs(measuredContentWidth - width) > 0.5 else { return }
-        measuredContentWidth = width
-      }
-  }
-
-  @ViewBuilder
   var body: some View {
-    if needsScroll {
-      ScrollView(.horizontal, showsIndicators: false) {
-        measuredBarContent
-      }
-      .scrollBounceBehavior(.basedOnSize)
-      .fixedSize(horizontal: false, vertical: true)
-      .frame(maxWidth: maxWidth)
-    } else {
-      measuredBarContent
+    HorizontalOverflowBar(maxWidth: maxWidth) {
+      barContent
     }
   }
 
@@ -153,38 +121,10 @@ struct SelectionBarView: View {
 
     Divider().frame(height: 18)
 
-    Button {
-      tooltipCoordinator?.dismiss()
-      onAdjustSize(-2.0)
-    } label: {
-      Image(systemName: "minus")
-        .font(.body.weight(.medium))
-    }
-    .buttonStyle(ConcentricBarButtonStyle(active: false))
-    .accessibilityLabel("Decrease font size")
-    .accessibilityIdentifier("selection-font-size-minus")
-    .canvasHoverTooltip(
-      id: "selection.text_size.minus",
-      label: "Smaller text",
-      placement: .top
-    )
-
-    textSizePresetMenu(size: style.base_font_size)
-
-    Button {
-      tooltipCoordinator?.dismiss()
-      onAdjustSize(2.0)
-    } label: {
-      Image(systemName: "plus")
-        .font(.body.weight(.medium))
-    }
-    .buttonStyle(ConcentricBarButtonStyle(active: false))
-    .accessibilityLabel("Increase font size")
-    .accessibilityIdentifier("selection-font-size-plus")
-    .canvasHoverTooltip(
-      id: "selection.text_size.plus",
-      label: "Larger text",
-      placement: .top
+    SelectionTextSizeControlView(
+      size: style.base_font_size,
+      onSetTextSize: onSetTextSize,
+      onAdjustSize: onAdjustSize
     )
 
     Divider().frame(height: 18)
@@ -593,43 +533,6 @@ struct SelectionBarView: View {
     .canvasHoverTooltip(
       id: "selection.\(identifier)",
       label: accessibilityLabel,
-      placement: .top
-    )
-  }
-
-  private func textSizePresetMenu(size: Double?) -> some View {
-    let menuLabel = review?.entry(id: "text_size.presets_label")?.template ?? "Text size"
-    let readout = mixedNumberLabel(size)
-    return Menu {
-      ForEach(Self.textSizePresets, id: \.id) { preset in
-        let label = review?.entry(id: preset.copyId)?.template ?? preset.fallback
-        let active = size.map { abs($0 - preset.sizePx) < 0.5 } ?? false
-        Button {
-          onSetTextSize(preset.sizePx)
-        } label: {
-          if active {
-            Label("\(label) (\(Int(preset.sizePx)))", systemImage: "checkmark")
-          } else {
-            Text("\(label) (\(Int(preset.sizePx)))")
-          }
-        }
-      }
-    } label: {
-      Text(readout)
-        .font(.subheadline.weight(.medium).monospacedDigit())
-        .opticalCapTrim(textStyle: .subheadline, weight: .medium)
-        .foregroundStyle(.primary)
-        .frame(minWidth: 32, minHeight: 36)
-        .padding(.horizontal, 4)
-        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-    }
-    .buttonStyle(.plain)
-    .accessibilityLabel(menuLabel)
-    .accessibilityValue(readout)
-    .accessibilityIdentifier("selection-font-size-value")
-    .canvasHoverTooltip(
-      id: "selection.text_size",
-      label: menuLabel,
       placement: .top
     )
   }

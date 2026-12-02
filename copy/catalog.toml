@@ -609,6 +609,18 @@ template = "~/.ssh/config"
 status = "approved"
 template = "Workspace"
 
+[entries."agents.header.back"]
+status = "draft"
+template = "Back"
+
+[entries."agents.header.forward"]
+status = "draft"
+template = "Forward"
+
+[entries."agents.header.search"]
+status = "draft"
+template = "Search"
+
 [entries."agents.help.any_list"]
 status = "draft"
 template = "Any list"
@@ -1122,6 +1134,10 @@ template = "issues offline"
 [entries."agents.sidebar.connection_issues_connecting"]
 status = "draft"
 template = "issues connecting"
+
+[entries."agents.sidebar.connection_reconnecting"]
+status = "draft"
+template = "reconnecting"
 
 [entries."agents.sidebar.new_thread"]
 status = "approved"
@@ -3036,25 +3052,29 @@ template = "Fixed size"
 status = "draft"
 template = "Text size"
 
-[entries."text_size.preset_caption"]
+[entries."text_size.preset_sm"]
 status = "draft"
-template = "Caption"
+template = "Small"
 
-[entries."text_size.preset_body"]
+[entries."text_size.preset_md"]
 status = "draft"
-template = "Body"
+template = "Medium"
 
-[entries."text_size.preset_subheading"]
+[entries."text_size.preset_lg"]
 status = "draft"
-template = "Subheading"
+template = "Large"
 
-[entries."text_size.preset_heading"]
+[entries."text_size.preset_xl"]
 status = "draft"
-template = "Heading"
+template = "Extra large"
 
-[entries."text_size.preset_display"]
+[entries."text_size.custom_label"]
 status = "draft"
-template = "Display"
+template = "Custom"
+
+[entries."text_size.unit_pt"]
+status = "draft"
+template = "pt"
 
 # === Feedback Delta Toasts ===
 

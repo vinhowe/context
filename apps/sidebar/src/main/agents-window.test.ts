@@ -340,6 +340,7 @@ describe("AgentsWindow pre-warm and readiness lifecycle", () => {
     expect(win).toBeDefined();
     if (!win) return;
     expect(win.options.title).toBe("Context");
+    expect(win.options.trafficLightPosition).toEqual({ x: 12, y: 11 });
 
     ipcBus.emit("agents:ready", { sender: win.webContents });
     expect(win.webContents.sent).toEqual([

@@ -1,20 +1,24 @@
 import { isSafeImageDataUrl } from "../wasm/widget-types.ts";
 import { buildRestingWidgetSrcdoc } from "../widget-srcdoc.ts";
+import { USAGE_COPY_DST, USAGE_MAP_READ } from "./webgpu-helpers.ts";
+import type { GpuBufferLike, GpuDeviceLike, GpuTextureLike } from "./webgpu-types.ts";
 
 const MAX_CSS_DIM = 2048;
 const MIN_CSS_DIM = 32;
+const MAX_SNAPSHOT_DIM = 1024;
 const CAPTURE_TIMEOUT_MS = 1200;
+const GPU_MAP_READ_MODE = 1;
 
 interface Drawable2dContextLike {
   drawElementImage?: (...args: [el: Element, x: number, y: number, w?: number, h?: number]) => void;
 }
 
-export function clampWidgetCssDim(value: number): number {
+function clampWidgetCssDim(value: number): number {
   if (!Number.isFinite(value)) return 240;
   return Math.max(MIN_CSS_DIM, Math.min(MAX_CSS_DIM, Math.round(value)));
 }
 
-export function createRestingWidgetIframe(nodeId: string): HTMLIFrameElement {
+function createRestingWidgetIframe(nodeId: string): HTMLIFrameElement {
   const iframe = document.createElement("iframe");
   iframe.setAttribute("drawable", "");
   iframe.setAttribute("sandbox", "allow-same-origin");
@@ -125,7 +129,7 @@ async function drawAndEncodeProbe(
 ): Promise<string | null> {
   if (!(await waitForIframePaint(iframe, srcdoc, shouldAbort))) return null;
   probe.ctx.drawElementImage?.(iframe, 0, 0, probe.pxW, probe.pxH);
-  return shouldAbort?.() ? null : await encodeBoundedCanvasSnapshot(probe.canvas);
+  return shouldAbort?.() ? null : encodeBoundedCanvasSnapshot(probe.canvas);
 }
 
 /** Rasterize a scriptless resting widget HTML snapshot via 2D HTML-in-Canvas when supported by the browser. */
@@ -162,4 +166,96 @@ export async function captureHtmlSnapshotDataUrl(opts: {
     iframe.srcdoc = "";
     probe.canvas.remove();
   }
+}
+
+function unpackRgbaRows(
+  src: Uint8Array,
+  width: number,
+  height: number,
+  bytesPerRow: number,
+): Uint8ClampedArray<ArrayBuffer> {
+  const rowBytes = width * 4;
+  const out = new Uint8ClampedArray(rowBytes * height);
+  for (let y = 0; y < height; y++) {
+    out.set(src.subarray(y * bytesPerRow, y * bytesPerRow + rowBytes), y * rowBytes);
+  }
+  return out;
+}
+
+function renderRgbaToBoundedCanvas(
+  rgba: Uint8ClampedArray<ArrayBuffer>,
+  width: number,
+  height: number,
+): HTMLCanvasElement | null {
+  if (typeof document === "undefined" || typeof ImageData === "undefined") return null;
+  const srcCanvas = document.createElement("canvas");
+  srcCanvas.width = width;
+  srcCanvas.height = height;
+  // invariant-ignore: no-canvas2d-in-gpu -- offscreen RGBA-to-WebP/PNG encoder for persisted widget snapshots
+  const srcCtx = srcCanvas.getContext("2d");
+  if (!srcCtx) return null;
+  srcCtx.putImageData(new ImageData(rgba, width, height), 0, 0);
+  const maxEdge = Math.max(width, height);
+  if (maxEdge <= MAX_SNAPSHOT_DIM) return srcCanvas;
+  const scale = MAX_SNAPSHOT_DIM / maxEdge;
+  const dstCanvas = document.createElement("canvas");
+  dstCanvas.width = Math.max(1, Math.round(width * scale));
+  dstCanvas.height = Math.max(1, Math.round(height * scale));
+  // invariant-ignore: no-canvas2d-in-gpu -- offscreen downscale for persisted widget snapshots
+  const dstCtx = dstCanvas.getContext("2d");
+  if (!dstCtx) return srcCanvas;
+  dstCtx.drawImage(srcCanvas, 0, 0, dstCanvas.width, dstCanvas.height);
+  return dstCanvas;
+}
+
+async function finishGpuTextureSnapshot(
+  buf: GpuBufferLike,
+  size: { width: number; height: number; bytesPerRow: number },
+): Promise<string | null> {
+  try {
+    await buf.mapAsync?.(GPU_MAP_READ_MODE);
+    const mapped = buf.getMappedRange?.();
+    if (!mapped) return null;
+    const rgba = unpackRgbaRows(new Uint8Array(mapped), size.width, size.height, size.bytesPerRow);
+    const canvas = renderRgbaToBoundedCanvas(rgba, size.width, size.height);
+    return canvas ? await encodeBoundedCanvasSnapshot(canvas) : null;
+  } catch {
+    return null;
+  } finally {
+    try {
+      buf.unmap?.();
+    } catch {
+      // Ignore if unmapped or lost.
+    }
+    buf.destroy();
+  }
+}
+
+/**
+ * Snapshot a live `rgba8unorm` WebGPU texture into a bounded WebP/PNG data URL.
+ * Submits `copyTextureToBuffer` synchronously so the caller may immediately destroy the source texture.
+ */
+export function captureGpuTextureDataUrl(
+  device: GpuDeviceLike,
+  texture: GpuTextureLike,
+  width: number,
+  height: number,
+): Promise<string | null> | null {
+  if (width < 1 || height < 1 || typeof document === "undefined") return null;
+  const encoder = device.createCommandEncoder();
+  if (typeof encoder.copyTextureToBuffer !== "function") return null;
+  const bytesPerRow = Math.ceil((width * 4) / 256) * 256;
+  const buf = device.createBuffer({ size: bytesPerRow * height, usage: USAGE_COPY_DST | USAGE_MAP_READ });
+  if (typeof buf.mapAsync !== "function" || typeof buf.getMappedRange !== "function") {
+    buf.destroy();
+    return null;
+  }
+  try {
+    encoder.copyTextureToBuffer({ texture }, { buffer: buf, bytesPerRow }, [width, height]);
+    device.queue.submit([encoder.finish()]);
+  } catch {
+    buf.destroy();
+    return null;
+  }
+  return finishGpuTextureSnapshot(buf, { width, height, bytesPerRow });
 }
