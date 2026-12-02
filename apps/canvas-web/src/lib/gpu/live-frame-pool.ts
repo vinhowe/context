@@ -21,7 +21,7 @@ interface LiveFrameTextureEntry {
  */
 export class LiveFrameTexturePool {
   private readonly device: GpuDeviceLike;
-  private readonly pipeline: GpuPipelineLike;
+  private pipeline: GpuPipelineLike;
   private readonly sampler: unknown;
   private readonly maxDim: number;
   private readonly entries = new Map<string, LiveFrameTextureEntry>();
@@ -37,6 +37,13 @@ export class LiveFrameTexturePool {
     this.pipeline = opts.pipeline;
     this.sampler = opts.sampler;
     this.maxDim = opts.maxDim;
+  }
+
+  rebindPipeline(pipeline: GpuPipelineLike): void {
+    this.pipeline = pipeline;
+    for (const entry of this.entries.values()) {
+      entry.bindGroup = makeImageTextureBindGroup(this.device, pipeline, this.sampler, entry.texture);
+    }
   }
 
   setOnDirty(cb: (() => void) | undefined): void {

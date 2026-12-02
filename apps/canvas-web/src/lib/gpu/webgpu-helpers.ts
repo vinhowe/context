@@ -47,7 +47,7 @@ export class DynamicStorageBuffer {
   buffer: GpuBufferLike;
   bindGroup: unknown;
   private readonly device: GpuDeviceLike;
-  private readonly pipeline: GpuPipelineLike;
+  private pipeline: GpuPipelineLike;
   private readonly uniformBuf: GpuBufferLike;
 
   constructor(device: GpuDeviceLike, pipeline: GpuPipelineLike, uniformBuf: GpuBufferLike, initialBytes = 4096) {
@@ -55,6 +55,11 @@ export class DynamicStorageBuffer {
     this.pipeline = pipeline;
     this.uniformBuf = uniformBuf;
     this.buffer = this.alloc(initialBytes);
+    this.bindGroup = this.makeBindGroup();
+  }
+
+  rebindPipeline(pipeline: GpuPipelineLike): void {
+    this.pipeline = pipeline;
     this.bindGroup = this.makeBindGroup();
   }
 
@@ -172,7 +177,7 @@ export function writeFrameUniforms(
   device: GpuDeviceLike,
   bufs: FrameUniformBuffers,
   frame: FrameView,
-  isLinear = false,
+  surfaceMode: boolean | number = false,
 ): void {
   bufs.uniformScratch[0] = frame.originX;
   bufs.uniformScratch[1] = frame.originY;
@@ -181,7 +186,7 @@ export function writeFrameUniforms(
   bufs.uniformScratch[4] = frame.zoom;
   bufs.uniformScratch[5] = frame.dpr;
   bufs.uniformScratch[6] = frame.isDark ? 1 : 0;
-  bufs.uniformScratch[7] = isLinear ? 1 : 0;
+  bufs.uniformScratch[7] = typeof surfaceMode === "number" ? surfaceMode : surfaceMode ? 1 : 0;
   device.queue.writeBuffer(bufs.uniformBuf, 0, bufs.uniformScratch);
   if (frame.reticle) {
     bufs.reticleScratch[0] = frame.reticle.x;
@@ -214,7 +219,8 @@ export function beginColorPass(
 /** Offscreen scratch-target compositing helper for translucent `DRAW_OP_INK` strokes. */
 export class InkCompositePass {
   private readonly device: GpuDeviceLike;
-  private readonly format: string;
+  private readonly compositeWgsl: string;
+  private format: string;
   private compositeBuf: GpuBufferLike;
   private compositeScratch = new Float32Array(FALLBACK_COMP_FLOATS * 16);
   private compositePipeline: GpuPipelineLike;
@@ -226,12 +232,23 @@ export class InkCompositePass {
   constructor(device: GpuDeviceLike, format: string, compositeWgsl: string) {
     this.device = device;
     this.format = format;
+    this.compositeWgsl = compositeWgsl;
     this.compositeBuf = device.createBuffer({
       size: this.compositeScratch.byteLength,
       usage: USAGE_STORAGE | USAGE_COPY_DST,
     });
     this.sampler = device.createSampler({ magFilter: "nearest", minFilter: "nearest" });
     this.compositePipeline = createPipeline(device, compositeWgsl, format, "premult");
+  }
+
+  setTargetFormat(format: string): void {
+    if (this.format === format) return;
+    this.format = format;
+    this.compositePipeline = createPipeline(this.device, this.compositeWgsl, format, "premult");
+    this.scratchTexture?.destroy();
+    this.scratchTexture = null;
+    this.scratchView = null;
+    this.compositeBindGroup = null;
   }
 
   prepare(frame: FrameView, pixelW: number, pixelH: number): void {

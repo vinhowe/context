@@ -1,58 +1,7 @@
-import {
-  createPipeline,
-  type FrameUniformBuffers,
-  USAGE_COPY_DST as HELPER_COPY_DST,
-  USAGE_UNIFORM,
-} from "./webgpu-helpers.ts";
-import type {
-  GpuBufferLike,
-  GpuCommandEncoderLike,
-  GpuDeviceLike,
-  GpuPipelineLike,
-  GpuQuerySetLike,
-} from "./webgpu-types.ts";
+import { type CorePipelines, createCorePipelines, rebindCorePipelines } from "./webgpu-pipelines.ts";
+import type { GpuBufferLike, GpuCommandEncoderLike, GpuDeviceLike, GpuQuerySetLike } from "./webgpu-types.ts";
 
-export interface CorePipelines {
-  uniforms: FrameUniformBuffers;
-  gridPipeline: GpuPipelineLike;
-  rectPipeline: GpuPipelineLike;
-  inkPipeline: GpuPipelineLike;
-  reticlePipeline: GpuPipelineLike;
-  gridBindGroup: unknown;
-  reticleBindGroup: unknown;
-}
-
-/** Allocate camera/reticle uniforms and core WebGPU pipelines for `WebGpuSurfaceRenderer`. */
-export function createCorePipelines(
-  device: GpuDeviceLike,
-  format: string,
-  shaders: { grid: string; rect: string; ink: string; reticle: string },
-): CorePipelines {
-  const uniformBuf = device.createBuffer({ size: 32, usage: USAGE_UNIFORM | HELPER_COPY_DST });
-  const reticleBuf = device.createBuffer({ size: 32, usage: USAGE_UNIFORM | HELPER_COPY_DST });
-  const gridPipeline = createPipeline(device, shaders.grid, format, "none");
-  const rectPipeline = createPipeline(device, shaders.rect, format, "straight");
-  const inkPipeline = createPipeline(device, shaders.ink, format, "straight");
-  const reticlePipeline = createPipeline(device, shaders.reticle, format, "straight");
-  return {
-    uniforms: { uniformBuf, reticleBuf, uniformScratch: new Float32Array(8), reticleScratch: new Float32Array(8) },
-    gridPipeline,
-    rectPipeline,
-    inkPipeline,
-    reticlePipeline,
-    gridBindGroup: device.createBindGroup({
-      layout: gridPipeline.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: { buffer: uniformBuf } }],
-    }),
-    reticleBindGroup: device.createBindGroup({
-      layout: reticlePipeline.getBindGroupLayout(0),
-      entries: [
-        { binding: 0, resource: { buffer: uniformBuf } },
-        { binding: 1, resource: { buffer: reticleBuf } },
-      ],
-    }),
-  };
-}
+export { type CorePipelines, createCorePipelines, rebindCorePipelines };
 
 const MAX_PASS_PAIRS = 16;
 const MAX_QUERIES = MAX_PASS_PAIRS * 2;

@@ -1,84 +1,10 @@
 // WGSL shaders consuming Rust's 48-byte (12 x f32) aligned GPU buffers directly.
 // Colors arrive from Rust in extended linear sRGB (scRGB). WebGPU `rgba16float` + `colorSpace: "srgb"`
-// swapchains expect unclamped signed extended sRGB gamma (`extendedSRGB`, where > 1.0 drives EDR
-// headroom and < 0.0 encodes wide-gamut P3/BT.2020), while 8-bit SDR targets clamp to [0, 1] sRGB.
+// swapchains expect unclamped signed extended sRGB gamma (`extendedSRGB`), while 8-bit targets encode
+// wide-gamut Display P3 (`surfaceMode = 2`) or clamped sRGB (`surfaceMode = 0`).
+import { COLOR_MATH_WGSL } from "./color-math-wgsl.ts";
 
-export const COLOR_MATH_WGSL = /* wgsl */ `
-fn linear_channel_to_srgb(v: f32) -> f32 {
-  let c = clamp(v, 0.0, 1.0);
-  if (c <= 0.0031308) {
-    return c * 12.92;
-  }
-  return 1.055 * pow(c, 1.0 / 2.4) - 0.055;
-}
-
-fn linear_to_srgb(rgb: vec3<f32>) -> vec3<f32> {
-  return vec3<f32>(
-    linear_channel_to_srgb(rgb.r),
-    linear_channel_to_srgb(rgb.g),
-    linear_channel_to_srgb(rgb.b),
-  );
-}
-
-fn linear_channel_to_extended_srgb(v: f32) -> f32 {
-  let a = abs(v);
-  let e = select(1.055 * pow(a, 1.0 / 2.4) - 0.055, a * 12.92, a <= 0.0031308);
-  return select(e, -e, v < 0.0);
-}
-
-fn linear_to_extended_srgb(rgb: vec3<f32>) -> vec3<f32> {
-  return vec3<f32>(
-    linear_channel_to_extended_srgb(rgb.r),
-    linear_channel_to_extended_srgb(rgb.g),
-    linear_channel_to_extended_srgb(rgb.b),
-  );
-}
-
-fn extended_srgb_channel_to_linear(v: f32) -> f32 {
-  let a = abs(v);
-  let l = select(pow((a + 0.055) / 1.055, 2.4), a / 12.92, a <= 0.04045);
-  return select(l, -l, v < 0.0);
-}
-
-fn extended_srgb_to_linear(rgb: vec3<f32>) -> vec3<f32> {
-  return vec3<f32>(
-    extended_srgb_channel_to_linear(rgb.r),
-    extended_srgb_channel_to_linear(rgb.g),
-    extended_srgb_channel_to_linear(rgb.b),
-  );
-}
-
-fn oklch_to_linear(l: f32, c: f32, h_deg: f32) -> vec3<f32> {
-  let h = h_deg * 0.01745329252;
-  let a = c * cos(h);
-  let b = c * sin(h);
-
-  let l_ = l + 0.39633778 * a + 0.21580376 * b;
-  let m_ = l - 0.10556135 * a - 0.06385417 * b;
-  let s_ = l - 0.08948418 * a - 1.2914855 * b;
-
-  let l3 = l_ * l_ * l_;
-  let m3 = m_ * m_ * m_;
-  let s3 = s_ * s_ * s_;
-
-  return vec3<f32>(
-    4.0767417 * l3 - 3.3077116 * m3 + 0.23096994 * s3,
-    -1.268438 * l3 + 2.6097574 * m3 - 0.34131938 * s3,
-    -0.0041960863 * l3 - 0.7034186 * m3 + 1.7076147 * s3,
-  );
-}
-
-fn encode_surface_rgb(lin: vec3<f32>, is_linear: f32) -> vec3<f32> {
-  if (is_linear > 0.5) {
-    return linear_to_extended_srgb(lin);
-  }
-  return linear_to_srgb(lin);
-}
-
-fn oklch_to_surface(l: f32, c: f32, h_deg: f32, is_linear: f32) -> vec3<f32> {
-  return encode_surface_rgb(oklch_to_linear(l, c, h_deg), is_linear);
-}
-`;
+export { COLOR_MATH_WGSL };
 
 export const GRID_WGSL = /* wgsl */ `
 ${COLOR_MATH_WGSL}
@@ -97,6 +23,10 @@ struct CameraUniforms {
 struct VsOut {
   @builtin(position) pos: vec4<f32>,
   @location(0) screen_css: vec2<f32>,
+  @location(1) @interpolate(flat) bg_rgb: vec3<f32>,
+  @location(2) @interpolate(flat) dot_rgb: vec3<f32>,
+  @location(3) @interpolate(flat) spacing: vec4<f32>, // fine, inv_fine, coarse, inv_coarse
+  @location(4) @interpolate(flat) params: vec4<f32>,  // inv_zoom, fine_alpha, aa, zoom
 };
 
 @vertex
@@ -108,40 +38,40 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VsOut {
   );
   let ndc = corners[vid];
   let uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+  let zoom = max(cam.zoom, 0.0001);
+  let log_step = log2(max(24.0 / zoom, 0.0001));
+  let base_pow = floor(log_step / 2.0) * 2.0;
+  let fine = exp2(base_pow) * 4.0;
+  let coarse = fine * 4.0;
+  let blend = clamp((log_step - base_pow) / 2.0, 0.0, 1.0);
+  let dark = cam.is_dark > 0.5;
+  let bg_l = select(0.985, 0.165, dark);
+  let dot_l = select(0.68, 0.47, dark);
+
   var out: VsOut;
   out.pos = vec4<f32>(ndc, 0.0, 1.0);
   out.screen_css = uv * cam.viewport;
+  out.bg_rgb = oklch_to_surface(bg_l, 0.0, 0.0, cam.is_linear);
+  out.dot_rgb = oklch_to_surface(dot_l, 0.0, 0.0, cam.is_linear);
+  out.spacing = vec4<f32>(fine, 1.0 / fine, coarse, 1.0 / coarse);
+  out.params = vec4<f32>(1.0 / zoom, (1.0 - blend) * 0.72, 0.65 / max(cam.dpr, 1.0), zoom);
   return out;
 }
 
-fn dot_coverage(world_pos: vec2<f32>, spacing: f32, zoom: f32, radius_px: f32) -> f32 {
-  let cell = world_pos / spacing;
-  let nearest = (cell - round(cell)) * spacing * zoom;
+fn dot_coverage(world_pos: vec2<f32>, spacing: f32, inv_spacing: f32, zoom: f32, radius_px: f32, aa: f32) -> f32 {
+  let cell = world_pos * inv_spacing;
+  let nearest = (cell - round(cell)) * (spacing * zoom);
   let dist = length(nearest);
-  let aa = 0.65 / max(cam.dpr, 1.0);
   return 1.0 - smoothstep(radius_px - aa, radius_px + aa, dist);
 }
 
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
-  let world = cam.origin + in.screen_css / cam.zoom;
-  let log_step = log2(max(24.0 / cam.zoom, 0.0001));
-  let base_pow = floor(log_step / 2.0) * 2.0;
-  let fine_spacing = exp2(base_pow) * 4.0;
-  let coarse_spacing = fine_spacing * 4.0;
-  let blend = clamp((log_step - base_pow) / 2.0, 0.0, 1.0);
-
-  let dark = cam.is_dark > 0.5;
-  // Pure achromatic OKLCH grayscale (chroma = 0) matching --color-canvas-bg in app.css
-  let bg_l = select(0.985, 0.165, dark);
-  let dot_l = select(0.68, 0.47, dark);
-
-  let cov_fine = dot_coverage(world, fine_spacing, cam.zoom, 1.3) * (1.0 - blend) * 0.72;
-  let cov_coarse = dot_coverage(world, coarse_spacing, cam.zoom, 1.65);
+  let world = cam.origin + in.screen_css * in.params.x;
+  let cov_fine = dot_coverage(world, in.spacing.x, in.spacing.y, in.params.w, 1.3, in.params.z) * in.params.y;
+  let cov_coarse = dot_coverage(world, in.spacing.z, in.spacing.w, in.params.w, 1.65, in.params.z);
   let strength = max(cov_fine, cov_coarse);
-
-  let l_out = mix(bg_l, dot_l, strength);
-  return vec4<f32>(oklch_to_surface(l_out, 0.0, 0.0, cam.is_linear), 1.0);
+  return vec4<f32>(mix(in.bg_rgb, in.dot_rgb, strength), 1.0);
 }
 `;
 

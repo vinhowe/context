@@ -49,11 +49,11 @@ function growFloatBuf(cur: Float32Array<ArrayBuffer>, minLen: number): Float32Ar
  */
 export class TranslucentStrokeAtlas {
   private readonly device: GpuDeviceLike;
-  private readonly format: string;
+  private format: string;
   private readonly uniformBuf: GpuBufferLike;
   private readonly maxAtlasDim: number;
-  private readonly atlasPipeline: GpuPipelineLike;
-  private readonly compositePipeline: GpuPipelineLike;
+  private atlasPipeline: GpuPipelineLike;
+  private compositePipeline: GpuPipelineLike;
   private readonly sampler: unknown;
   private tileBuf: GpuBufferLike;
   private compBuf: GpuBufferLike;
@@ -78,6 +78,19 @@ export class TranslucentStrokeAtlas {
     this.sampler = device.createSampler({ magFilter: "nearest", minFilter: "nearest" });
     this.tileBuf = device.createBuffer({ size: this.tileScratch.byteLength, usage: USAGE_STORAGE | USAGE_COPY_DST });
     this.compBuf = device.createBuffer({ size: this.compScratch.byteLength, usage: USAGE_STORAGE | USAGE_COPY_DST });
+  }
+
+  setTargetFormat(format: string): void {
+    if (this.format === format) return;
+    this.format = format;
+    this.atlasPipeline = createPipeline(this.device, INK_ATLAS_WGSL, format, "straight");
+    this.compositePipeline = createPipeline(this.device, COMPOSITE_WGSL, format, "premult");
+    this.atlasTexture?.destroy();
+    this.atlasTexture = null;
+    this.atlasView = null;
+    this.atlasDim = 0;
+    this.atlasBindGroup = null;
+    this.compositeBindGroup = null;
   }
 
   get hasOverflow(): boolean {
