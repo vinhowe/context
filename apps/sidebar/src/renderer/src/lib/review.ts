@@ -55,6 +55,15 @@ export function createSidebarReviewTransport(): ReviewTransport {
     loadBuildSummary(sha, app) {
       return window.sidebar.reviewBuildInfo(sha, app);
     },
+    loadPendingUpdate() {
+      return window.sidebar.pendingUpdate();
+    },
+    onPendingUpdateChanged(cb) {
+      window.sidebar.onUpdateChanged(cb);
+    },
+    restartToUpdate() {
+      window.sidebar.restartToUpdate();
+    },
     createPin(input) {
       const body = withCanvasPerfBody(input.body);
       return window.sidebar.reviewCreate(toPinPayload({ ...input, ...(body ? { body } : {}) }));
