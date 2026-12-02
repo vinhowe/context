@@ -33,7 +33,7 @@ Canvas & shared UI: pure achromatic OKLCH grayscale (`C = 0`) for neutral chrome
 
 ## Commands
 
-- `pnpm check` (note: in pnpm 12, use `--loglevel=silent`, not `-s` which means `--sequential`): runs `types`, `lint`, `format`, `knip`, `size`, `design`, `invariants`, and `tests` in parallel (`--all` forces full Vitest suites).
+- `pnpm check` (note: in pnpm 12, use `--loglevel=silent`, not `-s` which means `--sequential`): changed-scoped and cached `types`, `lint`, `format`, `knip`, `knip:prod`, `size`, `design`, `invariants`, and `tests` (`--all` runs the full monorepo + Vitest suites; `--no-cache` bypasses the cache).
 - `just check-rust` / `just build-wasm` / `just check-pr` / `just verify-render-parity`: Rust fmt + panic-free/Sans-IO clippy + tests, WASM build, full Canvas PR gate, and Tier 2 render parity.
 - `scripts/build-ipad.sh [sim|device]`, `scripts/shot-ipad.sh --help`, `scripts/test-ipad.sh --help`: build, headless screenshot, and test the iPad app on `photon` via strictly headless `xcrun simctl` (**never `open -a Simulator`**; scripts disable audio/media LaunchDaemons and live sync automatically). Run interactive remote-Mac (`photon`/`muon`) debug loops flat (top-level or 1-hop) rather than behind nested subagents.
 - `pnpm test:behavior` (~600-step sidebar record, ~15s; `--update`, `--against <ref>`); `pnpm -C apps/sidebar test:perf` (~2 min); `pnpm usage` (opt-in read-only feature usage from photon).
