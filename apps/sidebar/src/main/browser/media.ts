@@ -1,17 +1,12 @@
-import { BrowserWindow, desktopCapturer, type DesktopCapturerSource, type Session, type WebContents } from "electron";
-import { buildPickerHtml, type PickerItem } from "./media-picker-html.js";
+import { desktopCapturer, type DesktopCapturerSource, type Session, type WebContents } from "electron";
+import type { DisplayMediaItem, DisplayMediaPick } from "../../shared/browser-overlay.js";
+import type { BrowserOverlayHost } from "./overlay.js";
 
 export interface CaptureTab {
   readonly id: number;
   readonly title: string;
   readonly url: string;
   readonly wc: WebContents;
-}
-
-interface PickResult {
-  readonly kind: "tab" | "window" | "screen";
-  readonly id: string;
-  readonly audio: boolean;
 }
 
 function hostOf(raw: string): string {
@@ -33,8 +28,8 @@ async function tabThumb(wc: WebContents): Promise<string> {
 
 async function collectPickerItems(
   tabs: readonly CaptureTab[],
-): Promise<{ items: PickerItem[]; sources: DesktopCapturerSource[]; desktopError: string }> {
-  const tabItems: PickerItem[] = await Promise.all(
+): Promise<{ items: DisplayMediaItem[]; sources: DesktopCapturerSource[]; desktopError: string }> {
+  const tabItems: DisplayMediaItem[] = await Promise.all(
     tabs.map(async (t) => ({
       kind: "tab" as const,
       id: String(t.id),
@@ -55,7 +50,7 @@ async function collectPickerItems(
     desktopError = err instanceof Error ? err.message : "Screen Recording permission required";
   }
 
-  const desktopItems: PickerItem[] = sources.map((s) => ({
+  const desktopItems: DisplayMediaItem[] = sources.map((s) => ({
     kind: s.id.startsWith("screen:") ? "screen" : "window",
     id: s.id,
     name: s.name,
@@ -66,51 +61,8 @@ async function collectPickerItems(
   return { items: [...tabItems, ...desktopItems], sources, desktopError };
 }
 
-function parsePick(raw: string): PickResult | null {
-  try {
-    const parsed = JSON.parse(raw) as { kind?: unknown; id?: unknown; audio?: unknown } | null;
-    if (!parsed || typeof parsed.id !== "string") return null;
-    if (parsed.kind !== "tab" && parsed.kind !== "window" && parsed.kind !== "screen") return null;
-    return { kind: parsed.kind, id: parsed.id, audio: parsed.audio === true };
-  } catch {
-    return null;
-  }
-}
-
-function showPickerModal(
-  parent: BrowserWindow | null,
-  items: readonly PickerItem[],
-  desktopError: string,
-): Promise<PickResult | null> {
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = (res: PickResult | null) => {
-      if (settled) return;
-      settled = true;
-      if (!modal.isDestroyed()) modal.close();
-      resolve(res);
-    };
-
-    const modal = new BrowserWindow({
-      ...(parent && !parent.isDestroyed() ? { parent, modal: true } : {}),
-      width: 680,
-      height: 520,
-      title: "Choose what to share",
-      backgroundColor: "#171717",
-      webPreferences: { sandbox: true, contextIsolation: true },
-    });
-    modal.on("closed", () => finish(null));
-    modal.webContents.on("page-title-updated", (e, title) => {
-      if (!title.startsWith("PICK:")) return;
-      e.preventDefault();
-      finish(parsePick(title.slice(5)));
-    });
-    void modal.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(buildPickerHtml(items, desktopError))}`);
-  });
-}
-
 function resolveStreams(
-  pick: PickResult | null,
+  pick: DisplayMediaPick | null,
   tabs: readonly CaptureTab[],
   sources: readonly DesktopCapturerSource[],
 ): Electron.Streams {
@@ -127,14 +79,14 @@ function resolveStreams(
 
 export function installDisplayMediaPicker(
   browserSession: Session,
-  getParent: () => BrowserWindow | null,
+  overlays: BrowserOverlayHost,
   getTabs: () => CaptureTab[],
 ): void {
   browserSession.setDisplayMediaRequestHandler((_request, callback) => {
     const tabs = getTabs();
     void collectPickerItems(tabs)
       .then(async ({ items, sources, desktopError }) => {
-        const pick = await showPickerModal(getParent(), items, desktopError);
+        const pick = await overlays.requestDisplayMedia(items, desktopError);
         callback(resolveStreams(pick, tabs, sources));
       })
       .catch(() => callback({}));

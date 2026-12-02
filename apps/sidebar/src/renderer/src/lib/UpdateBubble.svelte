@@ -5,7 +5,7 @@
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import type { PendingUpdate } from "$shared/ipc";
 
-  const { bottom = 68, right = 10 }: { bottom?: number; right?: number } = $props();
+  const { bottom = 68, right = 10, left }: { bottom?: number; right?: number; left?: number } = $props();
 
   let update = $state<PendingUpdate | null>(null);
   let restarting = $state(false);
@@ -35,7 +35,7 @@
     data-update-bubble="true"
     disabled={restarting}
     title="{update.sha} — {update.subject}"
-    style="bottom: {bottom}px; right: {right}px;"
+    style={left !== undefined ? `bottom: ${bottom}px; left: ${left}px;` : `bottom: ${bottom}px; right: ${right}px;`}
     class="fixed z-[9993] flex items-center gap-1.5 rounded-full border border-amber-400/70 bg-amber-400 px-3 py-1.5 text-xs font-medium text-zinc-950 shadow-lg transition hover:bg-amber-300 disabled:opacity-75"
     onpointerdown={(e) => e.preventDefault()}
     onclick={restart}

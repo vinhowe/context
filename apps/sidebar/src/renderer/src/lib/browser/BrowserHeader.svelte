@@ -3,11 +3,15 @@
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Code2 from "@lucide/svelte/icons/code-2";
   import Download from "@lucide/svelte/icons/download";
+  import Lock from "@lucide/svelte/icons/lock";
   import Puzzle from "@lucide/svelte/icons/puzzle";
   import RotateCw from "@lucide/svelte/icons/rotate-cw";
   import Search from "@lucide/svelte/icons/search";
+  import ShieldAlert from "@lucide/svelte/icons/shield-alert";
+  import ShieldOff from "@lucide/svelte/icons/shield-off";
   import X from "@lucide/svelte/icons/x";
   import { BROWSER_PARTITION } from "$shared/browser-ipc";
+  import type { OverlayRect } from "$shared/browser-overlay";
   import type { BrowserStore } from "./browser.svelte";
 
   const {
@@ -19,6 +23,8 @@
   } = $props();
 
   let addressEl = $state<HTMLInputElement | null>(null);
+  let siteInfoBtn = $state<HTMLButtonElement | null>(null);
+  let downloadsBtn = $state<HTMLButtonElement | null>(null);
   let draftUrl = $state("");
   let editing = $state(false);
   let lastFocusSeq = 0;
@@ -40,6 +46,12 @@
     addressEl?.focus();
     addressEl?.select();
   });
+
+  function rectOf(el: HTMLElement | null): OverlayRect {
+    if (!el) return { x: 256, y: 12, width: 28, height: 28 };
+    const r = el.getBoundingClientRect();
+    return { x: r.left, y: r.top, width: r.width, height: r.height };
+  }
 
   function submitUrl(event: SubmitEvent): void {
     event.preventDefault();
@@ -89,7 +101,27 @@
     </button>
   </div>
 
-  <form class="min-w-0 flex-1" onsubmit={submitUrl}>
+  <form
+    class="flex h-7 min-w-0 flex-1 items-center rounded-md border border-border bg-muted/50 focus-within:border-ring focus-within:bg-background"
+    onsubmit={submitUrl}
+  >
+    <button
+      bind:this={siteInfoBtn}
+      type="button"
+      tabindex={-1}
+      title="Site information and permissions"
+      aria-label="Site information and permissions"
+      class="flex size-6 shrink-0 items-center justify-center rounded-sm pl-1 text-muted-foreground hover:text-foreground"
+      onclick={() => store.openOverlay("site-info", rectOf(siteInfoBtn))}
+    >
+      {#if active?.security === "cert-override"}
+        <ShieldAlert class="size-3.5 text-destructive" />
+      {:else if active?.security === "insecure"}
+        <ShieldOff class="size-3.5 text-muted-foreground" />
+      {:else}
+        <Lock class="size-3" />
+      {/if}
+    </button>
     <input
       bind:this={addressEl}
       bind:value={draftUrl}
@@ -97,7 +129,7 @@
       spellcheck="false"
       autocomplete="off"
       placeholder="Enter URL or search"
-      class="h-7 w-full rounded-md border border-border bg-muted/50 px-2.5 text-xs text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:bg-background"
+      class="h-full min-w-0 flex-1 bg-transparent px-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground"
       onfocus={() => {
         editing = true;
         addressEl?.select();
@@ -132,7 +164,7 @@
     <browser-action-list
       class="ctx-browser-actions"
       partition={BROWSER_PARTITION}
-      tab={activeTabId !== null ? String(activeTabId) : undefined}
+      tab={activeTabId !== null && activeTabId > 0 ? String(activeTabId) : undefined}
       alignment="bottom right"
     ></browser-action-list>
   </div>
@@ -151,14 +183,13 @@
       <Search class="size-3.5" />
     </button>
     <button
+      bind:this={downloadsBtn}
       type="button"
       tabindex={-1}
       title="Downloads (⌘J)"
       aria-label="Downloads"
-      class="flex h-7 items-center gap-1 rounded-md px-1.5 text-xs transition-colors {store.downloadsOpen
-        ? 'bg-secondary text-secondary-foreground'
-        : 'text-muted-foreground hover:bg-accent hover:text-foreground'}"
-      onclick={() => store.toggleDownloads()}
+      class="flex h-7 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      onclick={() => store.openOverlay("downloads", rectOf(downloadsBtn))}
     >
       <Download class="size-3.5" />
       {#if activeDownloads > 0}

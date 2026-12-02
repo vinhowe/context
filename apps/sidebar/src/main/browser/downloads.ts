@@ -3,6 +3,8 @@ import { basename, extname, join } from "node:path";
 import { app, shell, type DownloadItem, type Session } from "electron";
 import type { BrowserDownloadAction, BrowserDownloadStatus, BrowserDownloadSummary } from "../../shared/browser-ipc.js";
 
+const PROGRESS_THROTTLE_MS = 150;
+
 interface MutableDownload {
   id: string;
   filename: string;
@@ -40,6 +42,7 @@ function statusOf(item: DownloadItem): BrowserDownloadStatus {
 export class BrowserDownloadManager {
   private readonly items = new Map<string, TrackedDownload>();
   private seq = 0;
+  private throttleTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     browserSession: Session,
@@ -65,7 +68,7 @@ export class BrowserDownloadManager {
       },
     });
     this.onStarted();
-    this.onChange();
+    this.emitNow();
   }
 
   list(): BrowserDownloadSummary[] {
@@ -84,7 +87,7 @@ export class BrowserDownloadManager {
     if (action === "pause" && !item.isPaused()) item.pause();
     else if (action === "resume" && item.canResume()) item.resume();
     else if (action === "cancel") item.cancel();
-    this.sync(entry);
+    this.sync(entry, true);
   }
 
   clearFinished(): void {
@@ -93,7 +96,14 @@ export class BrowserDownloadManager {
         this.items.delete(id);
       }
     }
-    this.onChange();
+    this.emitNow();
+  }
+
+  dispose(): void {
+    if (this.throttleTimer) {
+      clearTimeout(this.throttleTimer);
+      this.throttleTimer = null;
+    }
   }
 
   private openEntry(entry: TrackedDownload, action: "open" | "reveal"): void {
@@ -120,23 +130,41 @@ export class BrowserDownloadManager {
       },
     };
     this.items.set(id, entry);
-    item.on("updated", () => this.sync(entry));
+    item.on("updated", () => this.sync(entry, false));
     item.once("done", (_e, state) => {
       entry.summary.receivedBytes = item.getReceivedBytes();
       entry.summary.totalBytes = item.getTotalBytes();
       entry.summary.status = state === "completed" ? "completed" : state === "cancelled" ? "cancelled" : "interrupted";
       entry.item = null;
-      this.onChange();
+      this.emitNow();
     });
     this.onStarted();
-    this.onChange();
+    this.emitNow();
   }
 
-  private sync(entry: TrackedDownload): void {
+  private sync(entry: TrackedDownload, immediate: boolean): void {
     if (!entry.item) return;
     entry.summary.receivedBytes = entry.item.getReceivedBytes();
     entry.summary.totalBytes = entry.item.getTotalBytes();
     entry.summary.status = statusOf(entry.item);
+    if (immediate) this.emitNow();
+    else this.emitThrottled();
+  }
+
+  private emitThrottled(): void {
+    if (this.throttleTimer) return;
+    this.throttleTimer = setTimeout(() => {
+      this.throttleTimer = null;
+      this.onChange();
+    }, PROGRESS_THROTTLE_MS);
+    this.throttleTimer.unref();
+  }
+
+  private emitNow(): void {
+    if (this.throttleTimer) {
+      clearTimeout(this.throttleTimer);
+      this.throttleTimer = null;
+    }
     this.onChange();
   }
 }

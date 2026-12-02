@@ -3,6 +3,7 @@ import type { BrowserStore } from "./browser.svelte";
 export interface BrowserShortcutHandlers {
   readonly store: BrowserStore;
   readonly onNewTab: () => void;
+  readonly onReopenTab: () => void;
   readonly onCloseActiveTab: () => void;
 }
 
@@ -24,12 +25,17 @@ export function handleBrowserShortcut(event: KeyboardEvent, h: BrowserShortcutHa
       void h.store.savePdf();
       return true;
     }
+    if (key === "t") {
+      event.preventDefault();
+      h.onReopenTab();
+      return true;
+    }
     return false;
   }
   const plain: Readonly<Record<string, () => void>> = {
     l: () => h.store.focusAddress(),
     f: () => h.store.toggleFind(true),
-    j: () => h.store.toggleDownloads(),
+    j: () => h.store.openOverlay("downloads", { x: window.innerWidth - 120, y: 12, width: 28, height: 28 }),
     r: () => h.store.nav("reload"),
     t: () => h.onNewTab(),
     w: () => h.onCloseActiveTab(),

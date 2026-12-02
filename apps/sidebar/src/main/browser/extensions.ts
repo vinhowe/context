@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { app, BrowserWindow, dialog, session, shell, type Session, type WebContents } from "electron";
+import { app, session, shell, type BrowserWindow, type Session, type WebContents } from "electron";
 import { ElectronChromeExtensions } from "electron-chrome-extensions";
 import {
   installChromeWebStore,
@@ -12,35 +12,49 @@ import type { BrowserActionResult, BrowserExtensionInfo, BrowserExtensionLogEntr
 import {
   describeExtension,
   findServiceWorkerInspectorUrl,
-  firstUrl,
   installDiagnosticWatchers,
   openInspectorWindow,
-  popupBounds,
   readManifestPath,
 } from "./extensions-diag.js";
 import {
+  disabledToInfo,
   ExtensionLogStore,
   inspectUnpackedManifest,
-  loadUnpackedPaths,
   parseExtensionIdInput,
-  saveUnpackedPaths,
+  saveExtensionConfig,
+  type DisabledExtensionRecord,
 } from "./extensions-store.js";
+import {
+  buildDisabledRecord,
+  createChromeExtensions,
+  ExtensionWatchManager,
+  flushExtensionWarnings,
+  launchExtensionPopupWindow,
+  pickUnpackedExtensionDir,
+  restorePersistedExtensions,
+  wakeExtensionServiceWorker,
+} from "./extensions-watch.js";
 
 export interface ExtensionTabBridge {
   createTab(url: string, active: boolean): [WebContents, BrowserWindow];
   selectTab(tab: WebContents): void;
   removeTab(tab: WebContents): void;
-  onChanged(): void;
+  onExtensionsChanged(): void;
+  onLogAppended(entry: BrowserExtensionLogEntry): void;
+  onLogsReset(): void;
 }
 
 export class BrowserExtensionHost {
   readonly logs = new ExtensionLogStore();
-  private chromeExtensions: ElectronChromeExtensions | null = null;
   private readonly unpackedPaths = new Set<string>();
+  private readonly disabled = new Map<string, DisabledExtensionRecord>();
+  private readonly watchMgr = new ExtensionWatchManager();
   private readonly userDataDir = app.getPath("userData");
   private readonly extensionsDir = join(app.getPath("userData"), "browser-extensions");
   private readonly pendingWarnings: { path: string; warnings: string[] }[] = [];
   private readonly swWindows = new Map<string, BrowserWindow>();
+  private stopDiagnostics: (() => void) | null = null;
+  private updateTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private readonly browserSession: Session,
@@ -48,31 +62,18 @@ export class BrowserExtensionHost {
   ) {}
 
   async init(): Promise<ElectronChromeExtensions> {
-    installDiagnosticWatchers({
+    this.stopDiagnostics = installDiagnosticWatchers({
       browserSession: this.browserSession,
       logs: this.logs,
       pendingWarnings: this.pendingWarnings,
-      onChanged: () => this.bridge.onChanged(),
+      onExtensionsChanged: () => this.bridge.onExtensionsChanged(),
+      onLogAppended: (entry) => this.bridge.onLogAppended(entry),
       flushWarningsFor: (ext) => this.flushWarningsFor(ext),
     });
     ElectronChromeExtensions.handleCRXProtocol(session.defaultSession);
     ElectronChromeExtensions.handleCRXProtocol(this.browserSession);
 
-    const extHost: ElectronChromeExtensions = new ElectronChromeExtensions({
-      session: this.browserSession,
-      createTab: (details) =>
-        Promise.resolve(
-          this.bridge.createTab(details.url ?? "https://chromewebstore.google.com", details.active !== false),
-        ),
-      selectTab: (tab) => this.bridge.selectTab(tab),
-      removeTab: (tab) => this.bridge.removeTab(tab),
-      createWindow: (details) => Promise.resolve(this.createExtensionPopupWindow(extHost, details)),
-      removeWindow: (win) => {
-        if (!win.isDestroyed()) win.close();
-      },
-    });
-    this.chromeExtensions = extHost;
-
+    const extHost = createChromeExtensions(this.browserSession, this.bridge);
     await installChromeWebStore({
       session: this.browserSession,
       extensionsPath: this.extensionsDir,
@@ -80,22 +81,22 @@ export class BrowserExtensionHost {
       loadExtensions: true,
       allowUnpackedExtensions: true,
     });
-    await this.restoreUnpackedExtensions();
-    setTimeout(() => void updateExtensions(this.browserSession), 10_000).unref();
+    await restorePersistedExtensions({
+      userDataDir: this.userDataDir,
+      browserSession: this.browserSession,
+      unpackedPaths: this.unpackedPaths,
+      disabled: this.disabled,
+      flushWarningsFor: (ext) => this.flushWarningsFor(ext),
+      persistConfig: () => this.persistConfig(),
+    });
+    this.updateTimer = setTimeout(() => void updateExtensions(this.browserSession), 15_000);
+    this.updateTimer.unref();
     return extHost;
   }
 
   async loadUnpacked(parent: BrowserWindow | null): Promise<BrowserActionResult> {
-    const opts: Electron.OpenDialogOptions = {
-      title: "Load Unpacked Chrome Extension",
-      properties: ["openDirectory"],
-      buttonLabel: "Load Extension",
-    };
-    const picked =
-      parent && !parent.isDestroyed() ? await dialog.showOpenDialog(parent, opts) : await dialog.showOpenDialog(opts);
-    const dir = picked.filePaths[0];
-    if (picked.canceled || !dir) return { ok: false, error: "cancelled" };
-    return this.loadUnpackedDir(dir);
+    const dir = await pickUnpackedExtensionDir(parent);
+    return dir ? this.loadUnpackedDir(dir) : { ok: false, error: "cancelled" };
   }
 
   async loadUnpackedDir(rawDir: string): Promise<BrowserActionResult> {
@@ -106,14 +107,34 @@ export class BrowserExtensionHost {
       const existing = this.browserSession.extensions.getAllExtensions().find((e) => resolve(e.path) === dir);
       if (existing) this.browserSession.extensions.removeExtension(existing.id);
       const loaded = await this.browserSession.extensions.loadExtension(dir, { allowFileAccess: true });
+      this.disabled.delete(loaded.id);
       this.unpackedPaths.add(dir);
-      saveUnpackedPaths(this.userDataDir, [...this.unpackedPaths]);
+      this.persistConfig();
       this.flushWarningsFor(loaded);
-      this.bridge.onChanged();
+      this.bridge.onExtensionsChanged();
       return { ok: true, id: loaded.id };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) };
     }
+  }
+
+  async toggleExtension(extensionId: string, enabled: boolean): Promise<BrowserActionResult> {
+    return enabled ? this.enableExtension(extensionId) : this.disableExtension(extensionId);
+  }
+
+  watchExtension(extensionId: string, watching: boolean): BrowserActionResult {
+    if (!watching) {
+      this.watchMgr.stop(extensionId);
+      this.bridge.onExtensionsChanged();
+      return { ok: true, id: extensionId };
+    }
+    const ext = this.browserSession.extensions.getExtension(extensionId);
+    if (!ext) return { ok: false, error: "Extension must be enabled to watch" };
+    const dir = resolve(ext.path);
+    if (!this.unpackedPaths.has(dir)) return { ok: false, error: "Watch is only available for unpacked extensions" };
+    const res = this.watchMgr.start(extensionId, dir, (id) => void this.reloadExtension(id));
+    this.bridge.onExtensionsChanged();
+    return res;
   }
 
   async reloadExtension(extensionId: string): Promise<BrowserActionResult> {
@@ -124,11 +145,12 @@ export class BrowserExtensionHost {
     if (!check.ok) return { ok: false, error: check.error };
     try {
       this.logs.clear(extensionId);
+      this.bridge.onLogsReset();
       this.browserSession.extensions.removeExtension(extensionId);
       const reloaded = await this.browserSession.extensions.loadExtension(extPath, { allowFileAccess: true });
       this.flushWarningsFor(reloaded);
       await this.startServiceWorker(reloaded.id);
-      this.bridge.onChanged();
+      this.bridge.onExtensionsChanged();
       return { ok: true, id: reloaded.id };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) };
@@ -136,6 +158,15 @@ export class BrowserExtensionHost {
   }
 
   async removeExtension(extensionId: string): Promise<BrowserActionResult> {
+    this.watchMgr.stop(extensionId);
+    const disabledRec = this.disabled.get(extensionId);
+    if (disabledRec) {
+      this.disabled.delete(extensionId);
+      this.unpackedPaths.delete(resolve(disabledRec.path));
+      this.persistConfig();
+      this.clearLogs(extensionId);
+      return { ok: true, id: extensionId };
+    }
     const ext = this.browserSession.extensions.getExtension(extensionId);
     if (!ext) return { ok: false, error: "Extension not found" };
     const extPath = resolve(ext.path);
@@ -143,27 +174,26 @@ export class BrowserExtensionHost {
       if (this.unpackedPaths.has(extPath)) {
         this.browserSession.extensions.removeExtension(extensionId);
         this.unpackedPaths.delete(extPath);
-        saveUnpackedPaths(this.userDataDir, [...this.unpackedPaths]);
+        this.persistConfig();
       } else {
         await uninstallExtension(extensionId, { session: this.browserSession, extensionsPath: this.extensionsDir });
       }
-      this.logs.clear(extensionId);
-      this.bridge.onChanged();
+      this.clearLogs(extensionId);
       return { ok: true, id: extensionId };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) };
     }
   }
 
-  async installByIdOrUrl(input: string): Promise<BrowserActionResult> {
-    const id = parseExtensionIdInput(input);
-    if (!id) return { ok: false, error: "Enter a 32-character extension ID or Chrome Web Store URL" };
+  async installByIdOrUrl(raw: string): Promise<BrowserActionResult> {
+    const extId = parseExtensionIdInput(raw);
+    if (!extId) return { ok: false, error: "Enter a 32-character Chrome extension ID or Web Store URL" };
     try {
-      const existing = this.browserSession.extensions.getExtension(id);
-      if (existing) return { ok: true, id: existing.id };
-      await installExtension(id, { session: this.browserSession, extensionsPath: this.extensionsDir });
-      this.bridge.onChanged();
-      return { ok: true, id };
+      const ext = await installExtension(extId, { session: this.browserSession, extensionsPath: this.extensionsDir });
+      this.disabled.delete(ext.id);
+      this.persistConfig();
+      this.bridge.onExtensionsChanged();
+      return { ok: true, id: ext.id };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) };
     }
@@ -172,30 +202,26 @@ export class BrowserExtensionHost {
   async startServiceWorker(extensionId: string): Promise<BrowserActionResult> {
     const ext = this.browserSession.extensions.getExtension(extensionId);
     if (!ext) return { ok: false, error: "Extension not found" };
-    try {
-      await this.browserSession.serviceWorkers.startWorkerForScope(`chrome-extension://${extensionId}/`);
-      this.bridge.onChanged();
-      return { ok: true, id: extensionId };
-    } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : String(err) };
-    }
+    const res = await wakeExtensionServiceWorker(this.browserSession, ext);
+    if (res.ok) this.bridge.onExtensionsChanged();
+    return res;
   }
 
   async inspectServiceWorker(extensionId: string): Promise<BrowserActionResult> {
-    const ext = this.browserSession.extensions.getExtension(extensionId);
-    if (!ext) return { ok: false, error: "Extension not found" };
-    await this.startServiceWorker(extensionId);
     const existing = this.swWindows.get(extensionId);
     if (existing && !existing.isDestroyed()) {
-      existing.show();
       existing.focus();
       return { ok: true, id: extensionId };
     }
+    const ext = this.browserSession.extensions.getExtension(extensionId);
+    if (!ext) return { ok: false, error: "Extension not found" };
+    const started = await this.startServiceWorker(extensionId);
+    if (!started.ok) return started;
     const inspectorUrl = await findServiceWorkerInspectorUrl(extensionId);
     if (!inspectorUrl) return this.openPopupWindow(extensionId, true);
-    const win = openInspectorWindow(`DevTools — ${ext.name} (Service Worker)`, inspectorUrl, () =>
-      this.swWindows.delete(extensionId),
-    );
+    const win = openInspectorWindow(`Service Worker — ${ext.name}`, inspectorUrl, () => {
+      this.swWindows.delete(extensionId);
+    });
     this.swWindows.set(extensionId, win);
     return { ok: true, id: extensionId };
   }
@@ -205,102 +231,91 @@ export class BrowserExtensionHost {
     if (!ext) return { ok: false, error: "Extension not found" };
     const page = readManifestPath(ext.manifest as Record<string, unknown>, "options");
     if (!page) return { ok: false, error: "Extension has no options page" };
-    this.bridge.createTab(`chrome-extension://${extensionId}/${page.replace(/^\/+/, "")}`, true);
+    this.bridge.createTab(`chrome-extension://${ext.id}/${page.replace(/^\/+/, "")}`, true);
     return { ok: true, id: extensionId };
   }
 
-  openPopupWindow(extensionId: string, openDevTools = false): BrowserActionResult {
+  openPopupWindow(extensionId: string, openDevTools: boolean): BrowserActionResult {
     const ext = this.browserSession.extensions.getExtension(extensionId);
-    if (!ext) return { ok: false, error: "Extension not found" };
-    const popup = readManifestPath(ext.manifest as Record<string, unknown>, "popup");
-    const target = popup
-      ? `chrome-extension://${extensionId}/${popup.replace(/^\/+/, "")}`
-      : `chrome-extension://${extensionId}/manifest.json`;
-    const win = new BrowserWindow({
-      width: 440,
-      height: 640,
-      title: `${ext.name} — Extension View`,
-      webPreferences: { session: this.browserSession, sandbox: true, contextIsolation: true },
-    });
-    const wc = win.webContents;
-    this.chromeExtensions?.addTab(wc, win);
-    win.on("closed", () => {
-      if (!wc.isDestroyed()) this.chromeExtensions?.removeTab(wc);
-    });
-    void win.loadURL(target);
-    if (openDevTools) wc.openDevTools({ mode: "detach" });
-    return { ok: true, id: extensionId };
+    return ext
+      ? launchExtensionPopupWindow(this.browserSession, ext, openDevTools)
+      : { ok: false, error: "Extension not found" };
   }
 
   revealPath(extensionId: string): BrowserActionResult {
-    const ext = this.browserSession.extensions.getExtension(extensionId);
-    if (!ext) return { ok: false, error: "Extension not found" };
-    shell.showItemInFolder(ext.path);
+    const targetPath =
+      this.browserSession.extensions.getExtension(extensionId)?.path ?? this.disabled.get(extensionId)?.path;
+    if (!targetPath) return { ok: false, error: "Extension not found" };
+    shell.showItemInFolder(targetPath);
     return { ok: true, id: extensionId };
   }
 
   clearLogs(extensionId?: string): void {
     this.logs.clear(extensionId);
-    this.bridge.onChanged();
-  }
-
-  listLogs(): readonly BrowserExtensionLogEntry[] {
-    return this.logs.list();
+    this.bridge.onLogsReset();
+    this.bridge.onExtensionsChanged();
   }
 
   listExtensions(): BrowserExtensionInfo[] {
     const running = this.browserSession.serviceWorkers.getAllRunning();
-    return this.browserSession.extensions
+    const watchingIds = this.watchMgr.watchingIds();
+    const live = this.browserSession.extensions
       .getAllExtensions()
-      .map((ext) => describeExtension(ext, running, this.unpackedPaths, this.logs))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .map((ext) =>
+        describeExtension({ ext, running, unpackedPaths: this.unpackedPaths, watchingIds, logs: this.logs }),
+      );
+    const liveIds = new Set(live.map((e) => e.id));
+    const off = [...this.disabled.values()].filter((d) => !liveIds.has(d.id)).map((d) => disabledToInfo(d, this.logs));
+    return [...live, ...off].sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  private createExtensionPopupWindow(
-    extensions: ElectronChromeExtensions,
-    details: chrome.windows.CreateData,
-  ): BrowserWindow {
-    const popup = new BrowserWindow({
-      ...popupBounds(details),
-      show: details.focused !== false,
-      webPreferences: { session: this.browserSession, sandbox: true, contextIsolation: true },
-    });
-    const wc = popup.webContents;
-    extensions.addTab(wc, popup);
-    popup.on("closed", () => {
-      if (!wc.isDestroyed()) extensions.removeTab(wc);
-    });
-    const target = firstUrl(details.url);
-    if (target) void popup.loadURL(target);
-    return popup;
+  listLogs(): BrowserExtensionLogEntry[] {
+    return this.logs.list();
   }
 
-  private async restoreUnpackedExtensions(): Promise<void> {
-    const saved = loadUnpackedPaths(this.userDataDir);
-    const kept: string[] = [];
-    for (const dir of saved) {
-      if (!existsSync(dir)) continue;
-      kept.push(dir);
-      this.unpackedPaths.add(dir);
-      try {
-        const ext = await this.browserSession.extensions.loadExtension(dir, { allowFileAccess: true });
-        this.flushWarningsFor(ext);
-      } catch (err) {
-        console.warn("[browser] failed to reload unpacked extension:", dir, err);
-      }
+  dispose(): void {
+    if (this.updateTimer) clearTimeout(this.updateTimer);
+    this.stopDiagnostics?.();
+    this.stopDiagnostics = null;
+    this.watchMgr.dispose();
+  }
+
+  private disableExtension(extensionId: string): BrowserActionResult {
+    const ext = this.browserSession.extensions.getExtension(extensionId);
+    if (!ext) return { ok: false, error: "Extension not found" };
+    this.watchMgr.stop(extensionId);
+    this.disabled.set(ext.id, buildDisabledRecord(ext, this.unpackedPaths, this.logs));
+    this.browserSession.extensions.removeExtension(extensionId);
+    this.persistConfig();
+    this.bridge.onExtensionsChanged();
+    return { ok: true, id: extensionId };
+  }
+
+  private async enableExtension(extensionId: string): Promise<BrowserActionResult> {
+    const rec = this.disabled.get(extensionId);
+    if (!rec) return { ok: false, error: "Extension is not disabled" };
+    if (!existsSync(rec.path)) return { ok: false, error: `Extension directory missing: ${rec.path}` };
+    try {
+      const loaded = await this.browserSession.extensions.loadExtension(rec.path, { allowFileAccess: true });
+      this.disabled.delete(extensionId);
+      this.disabled.delete(loaded.id);
+      this.persistConfig();
+      this.flushWarningsFor(loaded);
+      this.bridge.onExtensionsChanged();
+      return { ok: true, id: loaded.id };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
     }
-    if (kept.length !== saved.length) saveUnpackedPaths(this.userDataDir, kept);
+  }
+
+  private persistConfig(): void {
+    saveExtensionConfig(this.userDataDir, {
+      unpackedPaths: [...this.unpackedPaths],
+      disabled: [...this.disabled.values()],
+    });
   }
 
   private flushWarningsFor(ext: Electron.Extension): void {
-    const target = resolve(ext.path);
-    for (let i = this.pendingWarnings.length - 1; i >= 0; i--) {
-      const entry = this.pendingWarnings[i];
-      if (entry?.path !== target) continue;
-      for (const w of entry.warnings) {
-        this.logs.push({ extensionId: ext.id, source: "load", level: "warn", message: w, sourceUrl: "manifest.json" });
-      }
-      this.pendingWarnings.splice(i, 1);
-    }
+    flushExtensionWarnings(ext, this.pendingWarnings, this.logs, (log) => this.bridge.onLogAppended(log));
   }
 }

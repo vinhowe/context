@@ -1,8 +1,10 @@
 <script lang="ts">
   import Copy from "@lucide/svelte/icons/copy";
+  import Eye from "@lucide/svelte/icons/eye";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import FolderOpen from "@lucide/svelte/icons/folder-open";
   import Play from "@lucide/svelte/icons/play";
+  import Power from "@lucide/svelte/icons/power";
   import Puzzle from "@lucide/svelte/icons/puzzle";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import Settings from "@lucide/svelte/icons/settings";
@@ -168,16 +170,41 @@
                   <p class="mt-0.5 text-xs text-muted-foreground">{selected.description}</p>
                 {/if}
               </div>
-              <div class="flex items-center gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   disabled={busyId === selected.id}
-                  class="flex h-7 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs text-foreground hover:bg-accent"
-                  onclick={() => void runBusy(selected.id, () => store.reloadExtension(selected.id))}
+                  class="flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs {selected.enabled
+                    ? 'border-border text-foreground hover:bg-accent'
+                    : 'border-border bg-muted text-muted-foreground hover:text-foreground'}"
+                  onclick={() => void runBusy(selected.id, () => store.toggleExtension(selected.id, !selected.enabled))}
                 >
-                  <RefreshCw class="size-3.5" />
-                  <span>Reload</span>
+                  <Power class="size-3.5" />
+                  <span>{selected.enabled ? "Enabled" : "Disabled"}</span>
                 </button>
+                {#if selected.enabled}
+                  <button
+                    type="button"
+                    disabled={busyId === selected.id}
+                    class="flex h-7 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs text-foreground hover:bg-accent"
+                    onclick={() => void runBusy(selected.id, () => store.reloadExtension(selected.id))}
+                  >
+                    <RefreshCw class="size-3.5" />
+                    <span>Reload</span>
+                  </button>
+                  {#if selected.source === "unpacked"}
+                    <button
+                      type="button"
+                      class="flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs {selected.watching
+                        ? 'border-ring bg-secondary text-secondary-foreground'
+                        : 'border-border text-muted-foreground hover:bg-accent hover:text-foreground'}"
+                      onclick={() => void store.watchExtension(selected.id, !selected.watching)}
+                    >
+                      <Eye class="size-3.5" />
+                      <span>{selected.watching ? "Watching" : "Watch"}</span>
+                    </button>
+                  {/if}
+                {/if}
                 <button
                   type="button"
                   class="flex h-7 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"

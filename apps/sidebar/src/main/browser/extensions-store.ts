@@ -1,6 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { BrowserExtensionLogEntry, ExtensionLogLevel, ExtensionLogSource } from "../../shared/browser-ipc.js";
+import type {
+  BrowserExtensionInfo,
+  BrowserExtensionLogEntry,
+  ExtensionLogLevel,
+  ExtensionLogSource,
+} from "../../shared/browser-ipc.js";
 
 const STORE_FILE = "browser-unpacked-extensions.json";
 const MAX_LOGS = 400;
@@ -19,88 +24,164 @@ interface ManifestInspection {
 
 export type ManifestCheck = ManifestInspection | { readonly ok: false; readonly error: string };
 
-/** Extract a 32-char Chrome extension ID from a raw ID or Chrome Web Store URL. */
+export interface DisabledExtensionRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly version: string;
+  readonly description: string;
+  readonly path: string;
+  readonly source: "unpacked" | "webstore";
+  readonly manifestVersion: number;
+  readonly permissions: readonly string[];
+  readonly hostPermissions: readonly string[];
+  readonly hasPopup: boolean;
+  readonly hasOptions: boolean;
+}
+
+export interface PersistedExtensionConfig {
+  readonly unpackedPaths: readonly string[];
+  readonly disabled: readonly DisabledExtensionRecord[];
+}
+
 export function parseExtensionIdInput(raw: string): string | null {
   const trimmed = raw.trim();
-  if (CHROME_ID_RE.test(trimmed)) return trimmed;
+  if (!trimmed) return null;
+  if (CHROME_ID_RE.test(trimmed.toLowerCase())) return trimmed.toLowerCase();
   const match = WEBSTORE_URL_RE.exec(trimmed);
-  return match?.[1] ? match[1].toLowerCase() : null;
+  return match?.[1]?.toLowerCase() ?? null;
 }
 
-function asObj(value: unknown): Record<string, unknown> | null {
-  return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : null;
+function hasNonEmptyStr(obj: Record<string, unknown> | undefined, key: string): boolean {
+  const val = obj?.[key];
+  return typeof val === "string" && val.length > 0;
 }
 
-function nonEmpty(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function manifestFeatures(
-  m: Record<string, unknown>,
-): Pick<ManifestInspection, "hasBackgroundSw" | "hasPopup" | "hasOptions"> {
-  const bg = asObj(m.background);
-  const action = asObj(m.action) ?? asObj(m.browser_action);
+function readManifestMeta(dir: string, m: Record<string, unknown>, mv: number): ManifestInspection {
+  const bg = m.background as Record<string, unknown> | undefined;
+  const action = (m.action ?? m.browser_action) as Record<string, unknown> | undefined;
+  const optionsUi = m.options_ui as Record<string, unknown> | undefined;
+  const rawName = typeof m.name === "string" ? m.name.trim() : "";
+  const fallbackName = dir.split(/[\\/]/).pop() ?? "Extension";
   return {
-    hasBackgroundSw: nonEmpty(bg?.service_worker).length > 0,
-    hasPopup: nonEmpty(action?.default_popup).length > 0,
-    hasOptions: nonEmpty(m.options_page).length > 0 || asObj(m.options_ui) !== null,
+    ok: true,
+    name: rawName || fallbackName,
+    version: typeof m.version === "string" ? m.version : "0.0.0",
+    manifestVersion: mv,
+    hasBackgroundSw: hasNonEmptyStr(bg, "service_worker"),
+    hasPopup: hasNonEmptyStr(action, "default_popup"),
+    hasOptions: hasNonEmptyStr(m, "options_page") || hasNonEmptyStr(optionsUi, "page"),
   };
 }
 
-/** Validate an unpacked extension directory before handing it to Electron. */
-export function inspectUnpackedManifest(dir: string): ManifestCheck {
+function readManifestJson(dir: string): { ok: true; data: Record<string, unknown> } | { ok: false; error: string } {
   const manifestPath = join(dir, "manifest.json");
   if (!existsSync(manifestPath)) return { ok: false, error: "Selected folder has no manifest.json" };
   try {
-    const m = asObj(JSON.parse(readFileSync(manifestPath, "utf8")));
-    if (!m) return { ok: false, error: "manifest.json must be a JSON object" };
-    const name = nonEmpty(m.name);
-    const version = nonEmpty(m.version);
-    const mv = typeof m.manifest_version === "number" ? m.manifest_version : 0;
-    if (!name || !version || (mv !== 2 && mv !== 3)) {
-      return { ok: false, error: "manifest.json requires name, version, and manifest_version (2 or 3)" };
+    const parsed = JSON.parse(readFileSync(manifestPath, "utf8")) as unknown;
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      return { ok: false, error: "manifest.json must be a JSON object" };
     }
-    return { ok: true, name, version, manifestVersion: mv, ...manifestFeatures(m) };
+    return { ok: true, data: parsed as Record<string, unknown> };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Invalid JSON in manifest.json" };
+    return { ok: false, error: `Invalid manifest.json: ${err instanceof Error ? err.message : String(err)}` };
   }
 }
 
-/** Read persisted unpacked extension paths from `<userData>/browser-unpacked-extensions.json`. */
-export function loadUnpackedPaths(userDataDir: string): string[] {
+export function inspectUnpackedManifest(rawDir: string): ManifestCheck {
+  const dir = resolve(rawDir);
+  const loaded = readManifestJson(dir);
+  if (!loaded.ok) return loaded;
+  const mv = typeof loaded.data.manifest_version === "number" ? loaded.data.manifest_version : 0;
+  if (mv !== 2 && mv !== 3) {
+    return { ok: false, error: `Unsupported manifest_version (${mv ? String(mv) : "missing"})` };
+  }
+  return readManifestMeta(dir, loaded.data, mv);
+}
+
+function isDisabledRecord(value: unknown): value is DisabledExtensionRecord {
+  if (typeof value !== "object" || value === null) return false;
+  const r = value as Record<string, unknown>;
+  return typeof r.id === "string" && typeof r.name === "string" && typeof r.path === "string";
+}
+
+export function loadExtensionConfig(userDataDir: string): PersistedExtensionConfig {
   const file = join(userDataDir, STORE_FILE);
-  if (!existsSync(file)) return [];
+  if (!existsSync(file)) return { unpackedPaths: [], disabled: [] };
   try {
     const raw = JSON.parse(readFileSync(file, "utf8")) as unknown;
-    if (!Array.isArray(raw)) return [];
-    return raw.filter((v): v is string => typeof v === "string" && v.length > 0).map((p) => resolve(p));
+    // Backward compatibility with legacy plain string[] format.
+    if (Array.isArray(raw)) {
+      const paths = [
+        ...new Set(raw.filter((v): v is string => typeof v === "string" && v.length > 0).map((p) => resolve(p))),
+      ];
+      return { unpackedPaths: paths, disabled: [] };
+    }
+    if (typeof raw !== "object" || raw === null) return { unpackedPaths: [], disabled: [] };
+    const obj = raw as { unpackedPaths?: unknown; disabled?: unknown };
+    const unpackedPaths = Array.isArray(obj.unpackedPaths)
+      ? [
+          ...new Set(
+            obj.unpackedPaths.filter((v): v is string => typeof v === "string" && v.length > 0).map((p) => resolve(p)),
+          ),
+        ]
+      : [];
+    const disabled = Array.isArray(obj.disabled) ? obj.disabled.filter(isDisabledRecord) : [];
+    return { unpackedPaths, disabled };
   } catch {
-    return [];
+    return { unpackedPaths: [], disabled: [] };
   }
 }
 
-/** Persist unpacked extension paths atomically. */
-export function saveUnpackedPaths(userDataDir: string, paths: readonly string[]): void {
+export function saveExtensionConfig(userDataDir: string, config: PersistedExtensionConfig): void {
+  const file = join(userDataDir, STORE_FILE);
   mkdirSync(userDataDir, { recursive: true });
-  const unique = [...new Set(paths.map((p) => resolve(p)))];
-  writeFileSync(join(userDataDir, STORE_FILE), `${JSON.stringify(unique, null, 2)}\n`, "utf8");
+  const uniquePaths = [...new Set(config.unpackedPaths.map((p) => resolve(p)))];
+  writeFileSync(
+    file,
+    JSON.stringify({ unpackedPaths: uniquePaths, disabled: config.disabled }, null, 2) + "\n",
+    "utf8",
+  );
 }
 
-/** Parse Electron's `ExtensionLoadWarning` message into `{ path, warnings }`. */
+export function loadUnpackedPaths(userDataDir: string): string[] {
+  return [...loadExtensionConfig(userDataDir).unpackedPaths];
+}
+
+export function saveUnpackedPaths(userDataDir: string, paths: readonly string[]): void {
+  const existing = loadExtensionConfig(userDataDir);
+  saveExtensionConfig(userDataDir, { unpackedPaths: paths, disabled: existing.disabled });
+}
+
+export function disabledToInfo(rec: DisabledExtensionRecord, logs: ExtensionLogStore): BrowserExtensionInfo {
+  const counts = logs.counts(rec.id);
+  return {
+    ...rec,
+    enabled: false,
+    watching: false,
+    serviceWorker: { status: "none", versionId: null, scope: null, scriptUrl: null },
+    errorCount: counts.errors,
+    warningCount: counts.warnings,
+  };
+}
+
 export function parseLoadWarning(message: string): { path: string; warnings: string[] } | null {
-  const lines = message.split("\n").map((l) => l.trim());
-  const head = /^Warnings loading extension at (.+):$/.exec(lines[0] ?? "");
-  if (!head?.[1]) return null;
-  const warnings = lines.slice(1).filter((l) => l.length > 0);
-  return { path: resolve(head[1]), warnings };
+  const header = /(?:Warnings|Errors while) loading extension (?:at|from) (.+?):/.exec(message);
+  if (!header?.[1]) return null;
+  const path = resolve(header[1].trim());
+  const warnings = message
+    .split("\n")
+    .slice(1)
+    .map((line) => line.replace(/^\s*[-*•]?\s*/, "").trim())
+    .filter((line) => line.length > 0);
+  return { path, warnings: warnings.length > 0 ? warnings : [message.trim()] };
 }
 
-/** Map Electron's numeric console level (0..3) or string level to normalized ExtensionLogLevel. */
 export function normalizeLogLevel(level: number | string): ExtensionLogLevel {
   if (typeof level === "string") {
-    if (level === "error") return "error";
-    if (level === "warning" || level === "warn") return "warn";
-    if (level === "info") return "info";
+    const lower = level.toLowerCase();
+    if (lower === "error") return "error";
+    if (lower === "warning" || lower === "warn") return "warn";
+    if (lower === "info") return "info";
     return "log";
   }
   if (level >= 3) return "error";
@@ -109,42 +190,55 @@ export function normalizeLogLevel(level: number | string): ExtensionLogLevel {
   return "log";
 }
 
-/** Extract extension ID from a `chrome-extension://<id>/...` URL. */
-export function extensionIdFromUrl(url: string): string | null {
-  const match = /^chrome-extension:\/\/([a-z0-9]+)(?:\/|$)/i.exec(url);
-  return match?.[1] ?? null;
+export function extensionIdFromUrl(url: string | undefined): string | null {
+  if (!url) return null;
+  const m = /^chrome-extension:\/\/([a-p]{32})\b/i.exec(url);
+  return m?.[1]?.toLowerCase() ?? null;
 }
 
-/** Bounded in-memory log buffer for extension runtime, service worker, popup, and load diagnostics. */
 export class ExtensionLogStore {
   private entries: BrowserExtensionLogEntry[] = [];
   private seq = 0;
 
-  push(entry: {
+  push(input: {
     extensionId: string;
     source: ExtensionLogSource;
     level: ExtensionLogLevel;
     message: string;
     sourceUrl?: string;
     lineNumber?: number;
-  }): void {
-    this.entries.push({
+  }): BrowserExtensionLogEntry {
+    const entry: BrowserExtensionLogEntry = {
       id: `extlog-${++this.seq}`,
-      extensionId: entry.extensionId,
+      extensionId: input.extensionId,
       at: Date.now(),
-      source: entry.source,
-      level: entry.level,
-      message: entry.message,
-      sourceUrl: entry.sourceUrl ?? "",
-      lineNumber: entry.lineNumber ?? 0,
-    });
+      source: input.source,
+      level: input.level,
+      message: input.message,
+      sourceUrl: input.sourceUrl ?? "",
+      lineNumber: input.lineNumber ?? 0,
+    };
+    this.entries.push(entry);
     if (this.entries.length > MAX_LOGS) {
-      this.entries = this.entries.slice(this.entries.length - MAX_LOGS);
+      this.entries.splice(0, this.entries.length - MAX_LOGS);
     }
+    return entry;
   }
 
-  list(): readonly BrowserExtensionLogEntry[] {
-    return [...this.entries].reverse();
+  list(extensionId?: string): BrowserExtensionLogEntry[] {
+    if (!extensionId) return [...this.entries];
+    return this.entries.filter((e) => e.extensionId === extensionId);
+  }
+
+  counts(extensionId: string): { errors: number; warnings: number } {
+    let errors = 0;
+    let warnings = 0;
+    for (const entry of this.entries) {
+      if (entry.extensionId !== extensionId) continue;
+      if (entry.level === "error") errors += 1;
+      else if (entry.level === "warn") warnings += 1;
+    }
+    return { errors, warnings };
   }
 
   clear(extensionId?: string): void {
@@ -153,16 +247,5 @@ export class ExtensionLogStore {
       return;
     }
     this.entries = this.entries.filter((e) => e.extensionId !== extensionId);
-  }
-
-  counts(extensionId: string): { errors: number; warnings: number } {
-    let errors = 0;
-    let warnings = 0;
-    for (const e of this.entries) {
-      if (e.extensionId !== extensionId) continue;
-      if (e.level === "error") errors += 1;
-      else if (e.level === "warn") warnings += 1;
-    }
-    return { errors, warnings };
   }
 }

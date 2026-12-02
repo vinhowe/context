@@ -1,4 +1,5 @@
 // Shared browser & extension-debug IPC types crossed between main, preload, and the Context window.
+import type { BrowserOverlayAction, BrowserOverlaySpec, BrowserSiteInfo, OverlayRect } from "./browser-overlay";
 
 export const BROWSER_PARTITION = "persist:browser";
 
@@ -7,10 +8,12 @@ export interface BrowserTabSummary {
   readonly title: string;
   readonly url: string;
   readonly loading: boolean;
+  readonly unloaded: boolean;
   readonly canGoBack: boolean;
   readonly canGoForward: boolean;
   readonly zoom: number;
   readonly favicon: string;
+  readonly security: BrowserSiteInfo["security"];
 }
 
 export type BrowserDownloadStatus = "progressing" | "paused" | "completed" | "cancelled" | "interrupted";
@@ -50,6 +53,8 @@ export interface BrowserExtensionInfo {
   readonly description: string;
   readonly path: string;
   readonly source: ExtensionSource;
+  readonly enabled: boolean;
+  readonly watching: boolean;
   readonly manifestVersion: number;
   readonly permissions: readonly string[];
   readonly hostPermissions: readonly string[];
@@ -71,9 +76,16 @@ export interface BrowserExtensionLogEntry {
   readonly lineNumber: number;
 }
 
+interface BrowserTabsPayload {
+  readonly tabs: readonly BrowserTabSummary[];
+  readonly activeTabId: number | null;
+  readonly canReopenClosed: boolean;
+}
+
 export interface BrowserStateSnapshot {
   readonly tabs: readonly BrowserTabSummary[];
   readonly activeTabId: number | null;
+  readonly canReopenClosed: boolean;
   readonly downloads: readonly BrowserDownloadSummary[];
   readonly extensions: readonly BrowserExtensionInfo[];
   readonly extensionLogs: readonly BrowserExtensionLogEntry[];
@@ -81,9 +93,16 @@ export interface BrowserStateSnapshot {
   readonly partition: string;
 }
 
+export interface BrowserOverlayPayload {
+  readonly spec: BrowserOverlaySpec;
+  readonly downloads: readonly BrowserDownloadSummary[];
+}
+
 export interface BrowserViewportLayout {
   readonly x: number;
   readonly y: number;
+  readonly rightInset: number;
+  readonly bottomInset: number;
   readonly width: number;
   readonly height: number;
   readonly visible: boolean;
@@ -100,6 +119,8 @@ export interface BrowserRequests {
   "browser:new-tab": { args: [url?: string]; result: number | null };
   "browser:select-tab": { args: [id: number]; result: undefined };
   "browser:close-tab": { args: [id: number]; result: undefined };
+  "browser:reopen-tab": { args: []; result: number | null };
+  "browser:discard-tab": { args: [id: number]; result: undefined };
   "browser:navigate": { args: [input: string]; result: undefined };
   "browser:nav": { args: [action: "back" | "forward" | "reload" | "stop"]; result: undefined };
   "browser:zoom": { args: [delta: "in" | "out" | "reset"]; result: undefined };
@@ -108,11 +129,18 @@ export interface BrowserRequests {
   "browser:print": { args: []; result: undefined };
   "browser:save-pdf": { args: []; result: BrowserActionResult };
   "browser:devtools": { args: []; result: undefined };
+  "browser:capture-backdrop": { args: []; result: string | null };
   "browser:download-action": { args: [id: string, action: BrowserDownloadAction]; result: undefined };
   "browser:clear-downloads": { args: []; result: undefined };
+  "browser:open-overlay": { args: [kind: "downloads" | "site-info", anchor: OverlayRect]; result: undefined };
+  "browser:close-overlay": { args: []; result: undefined };
+  "browser:overlay-state": { args: []; result: BrowserOverlayPayload };
+  "browser:overlay-action": { args: [action: BrowserOverlayAction]; result: undefined };
   "browser:ext-load-unpacked": { args: []; result: BrowserActionResult };
   "browser:ext-reload": { args: [id: string]; result: BrowserActionResult };
   "browser:ext-remove": { args: [id: string]; result: BrowserActionResult };
+  "browser:ext-toggle": { args: [id: string, enabled: boolean]; result: BrowserActionResult };
+  "browser:ext-watch": { args: [id: string, watching: boolean]; result: BrowserActionResult };
   "browser:ext-install-id": { args: [input: string]; result: BrowserActionResult };
   "browser:ext-start-sw": { args: [id: string]; result: BrowserActionResult };
   "browser:ext-inspect-sw": { args: [id: string]; result: BrowserActionResult };
@@ -127,7 +155,11 @@ export interface BrowserCommands {
 }
 
 export interface BrowserPushes {
-  "browser:state": BrowserStateSnapshot;
+  "browser:tabs": BrowserTabsPayload;
+  "browser:downloads": readonly BrowserDownloadSummary[];
+  "browser:extensions": readonly BrowserExtensionInfo[];
+  "browser:ext-logs": readonly BrowserExtensionLogEntry[];
+  "browser:ext-log-append": BrowserExtensionLogEntry;
   "browser:find-result": BrowserFindResult;
-  "browser:downloads-open": boolean;
+  "browser:overlay-state": BrowserOverlayPayload;
 }

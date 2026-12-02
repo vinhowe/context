@@ -1,59 +1,74 @@
 import { ipcRenderer } from "electron";
-import type {
-  BrowserActionResult,
-  BrowserDownloadAction,
-  BrowserFindResult,
-  BrowserStateSnapshot,
-  BrowserViewportLayout,
-} from "../shared/browser-ipc";
+import type { BrowserCommands, BrowserPushes, BrowserRequests } from "../shared/browser-ipc";
+
+function invokeBrowser<K extends keyof BrowserRequests>(
+  channel: K,
+  ...args: BrowserRequests[K]["args"]
+): Promise<BrowserRequests[K]["result"]> {
+  return ipcRenderer.invoke(channel, ...args) as Promise<BrowserRequests[K]["result"]>;
+}
+
+function sendBrowser<K extends keyof BrowserCommands>(channel: K, ...args: BrowserCommands[K]): void {
+  ipcRenderer.send(channel, ...args);
+}
+
+function listenBrowser<K extends keyof BrowserPushes>(channel: K, cb: (payload: BrowserPushes[K]) => void): () => void {
+  const handler = (_e: Electron.IpcRendererEvent, payload: BrowserPushes[K]) => cb(payload);
+  ipcRenderer.on(channel, handler);
+  return () => ipcRenderer.removeListener(channel, handler);
+}
 
 export function buildBrowserPreloadApi() {
   return {
-    getState: () => ipcRenderer.invoke("browser:state") as Promise<BrowserStateSnapshot>,
-    newTab: (url?: string) => ipcRenderer.invoke("browser:new-tab", url) as Promise<number | null>,
-    selectTab: (id: number) => ipcRenderer.invoke("browser:select-tab", id) as Promise<void>,
-    closeTab: (id: number) => ipcRenderer.invoke("browser:close-tab", id) as Promise<void>,
-    navigate: (input: string) => ipcRenderer.invoke("browser:navigate", input) as Promise<void>,
-    nav: (action: "back" | "forward" | "reload" | "stop") => ipcRenderer.invoke("browser:nav", action) as Promise<void>,
-    zoom: (delta: "in" | "out" | "reset") => ipcRenderer.invoke("browser:zoom", delta) as Promise<void>,
-    find: (text: string, forward: boolean, findNext: boolean) =>
-      ipcRenderer.invoke("browser:find", text, forward, findNext) as Promise<void>,
-    stopFind: () => ipcRenderer.invoke("browser:stop-find") as Promise<void>,
-    print: () => ipcRenderer.invoke("browser:print") as Promise<void>,
-    savePdf: () => ipcRenderer.invoke("browser:save-pdf") as Promise<BrowserActionResult>,
-    devtools: () => ipcRenderer.invoke("browser:devtools") as Promise<void>,
-    downloadAction: (id: string, action: BrowserDownloadAction) =>
-      ipcRenderer.invoke("browser:download-action", id, action) as Promise<void>,
-    clearDownloads: () => ipcRenderer.invoke("browser:clear-downloads") as Promise<void>,
-    setLayout: (layout: BrowserViewportLayout) => {
-      ipcRenderer.send("browser:layout", layout);
-    },
-    extLoadUnpacked: () => ipcRenderer.invoke("browser:ext-load-unpacked") as Promise<BrowserActionResult>,
-    extReload: (id: string) => ipcRenderer.invoke("browser:ext-reload", id) as Promise<BrowserActionResult>,
-    extRemove: (id: string) => ipcRenderer.invoke("browser:ext-remove", id) as Promise<BrowserActionResult>,
-    extInstallId: (input: string) =>
-      ipcRenderer.invoke("browser:ext-install-id", input) as Promise<BrowserActionResult>,
-    extStartSw: (id: string) => ipcRenderer.invoke("browser:ext-start-sw", id) as Promise<BrowserActionResult>,
-    extInspectSw: (id: string) => ipcRenderer.invoke("browser:ext-inspect-sw", id) as Promise<BrowserActionResult>,
-    extOpenOptions: (id: string) => ipcRenderer.invoke("browser:ext-open-options", id) as Promise<BrowserActionResult>,
-    extOpenPopup: (id: string, devtools = false) =>
-      ipcRenderer.invoke("browser:ext-open-popup", id, devtools) as Promise<BrowserActionResult>,
-    extRevealPath: (id: string) => ipcRenderer.invoke("browser:ext-reveal-path", id) as Promise<BrowserActionResult>,
-    extClearLogs: (id?: string) => ipcRenderer.invoke("browser:ext-clear-logs", id) as Promise<void>,
-    onState: (cb: (state: BrowserStateSnapshot) => void): (() => void) => {
-      const handler = (_e: Electron.IpcRendererEvent, state: BrowserStateSnapshot) => cb(state);
-      ipcRenderer.on("browser:state", handler);
-      return () => ipcRenderer.removeListener("browser:state", handler);
-    },
-    onFindResult: (cb: (res: BrowserFindResult) => void): (() => void) => {
-      const handler = (_e: Electron.IpcRendererEvent, res: BrowserFindResult) => cb(res);
-      ipcRenderer.on("browser:find-result", handler);
-      return () => ipcRenderer.removeListener("browser:find-result", handler);
-    },
-    onDownloadsOpen: (cb: (open: boolean) => void): (() => void) => {
-      const handler = (_e: Electron.IpcRendererEvent, open: boolean) => cb(open);
-      ipcRenderer.on("browser:downloads-open", handler);
-      return () => ipcRenderer.removeListener("browser:downloads-open", handler);
-    },
+    getState: () => invokeBrowser("browser:state"),
+    newTab: (url?: string) => invokeBrowser("browser:new-tab", url),
+    selectTab: (id: number) => invokeBrowser("browser:select-tab", id),
+    closeTab: (id: number) => invokeBrowser("browser:close-tab", id),
+    reopenTab: () => invokeBrowser("browser:reopen-tab"),
+    discardTab: (id: number) => invokeBrowser("browser:discard-tab", id),
+    navigate: (input: string) => invokeBrowser("browser:navigate", input),
+    nav: (action: "back" | "forward" | "reload" | "stop") => invokeBrowser("browser:nav", action),
+    zoom: (delta: "in" | "out" | "reset") => invokeBrowser("browser:zoom", delta),
+    find: (text: string, forward: boolean, findNext: boolean) => invokeBrowser("browser:find", text, forward, findNext),
+    stopFind: () => invokeBrowser("browser:stop-find"),
+    print: () => invokeBrowser("browser:print"),
+    savePdf: () => invokeBrowser("browser:save-pdf"),
+    devtools: () => invokeBrowser("browser:devtools"),
+    captureBackdrop: () => invokeBrowser("browser:capture-backdrop"),
+    downloadAction: (id: string, action: BrowserRequests["browser:download-action"]["args"][1]) =>
+      invokeBrowser("browser:download-action", id, action),
+    clearDownloads: () => invokeBrowser("browser:clear-downloads"),
+    openOverlay: (
+      kind: BrowserRequests["browser:open-overlay"]["args"][0],
+      anchor: BrowserRequests["browser:open-overlay"]["args"][1],
+    ) => invokeBrowser("browser:open-overlay", kind, anchor),
+    closeOverlay: () => invokeBrowser("browser:close-overlay"),
+    getOverlayState: () => invokeBrowser("browser:overlay-state"),
+    overlayAction: (action: BrowserRequests["browser:overlay-action"]["args"][0]) =>
+      invokeBrowser("browser:overlay-action", action),
+    setLayout: (layout: BrowserCommands["browser:layout"][0]) => sendBrowser("browser:layout", layout),
+    extLoadUnpacked: () => invokeBrowser("browser:ext-load-unpacked"),
+    extReload: (id: string) => invokeBrowser("browser:ext-reload", id),
+    extRemove: (id: string) => invokeBrowser("browser:ext-remove", id),
+    extToggle: (id: string, enabled: boolean) => invokeBrowser("browser:ext-toggle", id, enabled),
+    extWatch: (id: string, watching: boolean) => invokeBrowser("browser:ext-watch", id, watching),
+    extInstallId: (input: string) => invokeBrowser("browser:ext-install-id", input),
+    extStartSw: (id: string) => invokeBrowser("browser:ext-start-sw", id),
+    extInspectSw: (id: string) => invokeBrowser("browser:ext-inspect-sw", id),
+    extOpenOptions: (id: string) => invokeBrowser("browser:ext-open-options", id),
+    extOpenPopup: (id: string, devtools = false) => invokeBrowser("browser:ext-open-popup", id, devtools),
+    extRevealPath: (id: string) => invokeBrowser("browser:ext-reveal-path", id),
+    extClearLogs: (id?: string) => invokeBrowser("browser:ext-clear-logs", id),
+    onTabs: (cb: (payload: BrowserPushes["browser:tabs"]) => void) => listenBrowser("browser:tabs", cb),
+    onDownloads: (cb: (payload: BrowserPushes["browser:downloads"]) => void) => listenBrowser("browser:downloads", cb),
+    onExtensions: (cb: (payload: BrowserPushes["browser:extensions"]) => void) =>
+      listenBrowser("browser:extensions", cb),
+    onExtLogs: (cb: (payload: BrowserPushes["browser:ext-logs"]) => void) => listenBrowser("browser:ext-logs", cb),
+    onExtLogAppend: (cb: (payload: BrowserPushes["browser:ext-log-append"]) => void) =>
+      listenBrowser("browser:ext-log-append", cb),
+    onFindResult: (cb: (payload: BrowserPushes["browser:find-result"]) => void) =>
+      listenBrowser("browser:find-result", cb),
+    onOverlayState: (cb: (payload: BrowserPushes["browser:overlay-state"]) => void) =>
+      listenBrowser("browser:overlay-state", cb),
   };
 }

@@ -68,6 +68,11 @@
     void browserStore.openTab(url);
   }
 
+  function reopenBrowserTab(): void {
+    agentsRoute.openBrowser();
+    void browserStore.reopenTab();
+  }
+
   function closeBrowserTab(id: number): void {
     browserStore.closeTab(id);
   }
@@ -81,6 +86,7 @@
     isBrowserActive: () => agentsRoute.current.view === "browser",
     onOpenTab: openBrowserTab,
     onNewTab: openNewBrowserTab,
+    onReopenTab: reopenBrowserTab,
     onOpenExtensions: openExtensionsView,
   });
 
@@ -261,6 +267,7 @@
         {active}
         {overlayBlocking}
         onNewTab={() => openNewBrowserTab()}
+        onReopenTab={reopenBrowserTab}
         onCloseActiveTab={() => {
           const id = browserStore.snapshot.activeTabId;
           if (id !== null) closeBrowserTab(id);
@@ -274,6 +281,11 @@
       <BrowserExtensionsView store={browserStore} onOpenBrowser={() => agentsRoute.openBrowser()} />
     {/snippet}
   </AgentsView>
-  <UpdateBubble bottom={98} right={16} />
-  <DevOverlay app="agents" transport={reviewTransport} anchor="bottom-right" offset={{ x: 16, y: 56 }} />
+  <UpdateBubble bottom={browserRouteActive ? 56 : 98} right={16} left={browserRouteActive ? 16 : undefined} />
+  <DevOverlay
+    app="agents"
+    transport={reviewTransport}
+    anchor={browserRouteActive ? "bottom-left" : "bottom-right"}
+    offset={{ x: 16, y: browserRouteActive ? 14 : 56 }}
+  />
 </div>

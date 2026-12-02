@@ -1,6 +1,10 @@
 import { resolve } from "node:path";
-import { app, BrowserWindow, net, type Session } from "electron";
-import type { BrowserExtensionInfo, ExtensionServiceWorkerInfo } from "../../shared/browser-ipc.js";
+import { app, BrowserWindow, net, type Session, type WebContents } from "electron";
+import type {
+  BrowserExtensionInfo,
+  BrowserExtensionLogEntry,
+  ExtensionServiceWorkerInfo,
+} from "../../shared/browser-ipc.js";
 import { extensionIdFromUrl, normalizeLogLevel, parseLoadWarning, type ExtensionLogStore } from "./extensions-store.js";
 
 interface CdpTarget {
@@ -65,26 +69,31 @@ function serviceWorkerInfo(
   return { status: "stopped", versionId: null, scope, scriptUrl: `${scope}${swScript}` };
 }
 
-export function describeExtension(
-  ext: Electron.Extension,
-  running: Record<number, Electron.ServiceWorkerInfo>,
-  unpackedPaths: ReadonlySet<string>,
-  logs: ExtensionLogStore,
-): BrowserExtensionInfo {
-  const manifest = ext.manifest as Record<string, unknown>;
-  const extPath = resolve(ext.path);
-  const counts = logs.counts(ext.id);
+export interface DescribeExtensionOpts {
+  readonly ext: Electron.Extension;
+  readonly running: Record<number, Electron.ServiceWorkerInfo>;
+  readonly unpackedPaths: ReadonlySet<string>;
+  readonly watchingIds: ReadonlySet<string>;
+  readonly logs: ExtensionLogStore;
+}
+
+export function describeExtension(o: DescribeExtensionOpts): BrowserExtensionInfo {
+  const manifest = o.ext.manifest as Record<string, unknown>;
+  const extPath = resolve(o.ext.path);
+  const counts = o.logs.counts(o.ext.id);
   return {
-    id: ext.id,
-    name: ext.name,
-    version: ext.version,
+    id: o.ext.id,
+    name: o.ext.name,
+    version: o.ext.version,
     description: typeof manifest.description === "string" ? manifest.description : "",
     path: extPath,
-    source: unpackedPaths.has(extPath) ? "unpacked" : "webstore",
+    source: o.unpackedPaths.has(extPath) ? "unpacked" : "webstore",
+    enabled: true,
+    watching: o.watchingIds.has(o.ext.id),
     manifestVersion: typeof manifest.manifest_version === "number" ? manifest.manifest_version : 3,
     permissions: readManifestStrings(manifest, "permissions"),
     hostPermissions: readManifestStrings(manifest, "host_permissions"),
-    serviceWorker: serviceWorkerInfo(ext.id, manifest, running),
+    serviceWorker: serviceWorkerInfo(o.ext.id, manifest, o.running),
     hasPopup: readManifestPath(manifest, "popup") !== null,
     hasOptions: readManifestPath(manifest, "options") !== null,
     errorCount: counts.errors,
@@ -134,7 +143,8 @@ export interface DiagnosticWatcherDeps {
   readonly browserSession: Session;
   readonly logs: ExtensionLogStore;
   readonly pendingWarnings: { path: string; warnings: string[] }[];
-  readonly onChanged: () => void;
+  readonly onExtensionsChanged: () => void;
+  readonly onLogAppended: (entry: BrowserExtensionLogEntry) => void;
   readonly flushWarningsFor: (ext: Electron.Extension) => void;
 }
 
@@ -147,19 +157,63 @@ function extIdForVersion(browserSession: Session, versionId: number): string | n
   }
 }
 
-export function installDiagnosticWatchers(deps: DiagnosticWatcherDeps): void {
-  const { browserSession, logs, pendingWarnings, onChanged, flushWarningsFor } = deps;
-  browserSession.extensions.on("extension-loaded", (_e, ext) => {
+function createWebContentsConsoleHandler(deps: DiagnosticWatcherDeps) {
+  return (_e: Electron.Event, wc: WebContents) => {
+    if (wc.session !== deps.browserSession) return;
+    wc.on("console-message", (ev) => {
+      const pageUrl = wc.getURL();
+      // Check ev.sourceId first so content-script logs/errors on https:// tabs are attributed properly.
+      const sourceExtId = extensionIdFromUrl(ev.sourceId);
+      const pageExtId = extensionIdFromUrl(pageUrl);
+      const extId = sourceExtId ?? pageExtId;
+      if (!extId) return;
+      const source = pageExtId ? (pageUrl.includes("popup") ? "popup" : "page") : "page";
+      const entry = deps.logs.push({
+        extensionId: extId,
+        source,
+        level: normalizeLogLevel(ev.level),
+        message: ev.message,
+        sourceUrl: ev.sourceId || pageUrl,
+        lineNumber: ev.lineNumber,
+      });
+      deps.onLogAppended(entry);
+    });
+  };
+}
+
+function createLoadWarningHandler(deps: DiagnosticWatcherDeps) {
+  return (warning: Error) => {
+    if (warning.name !== "ExtensionLoadWarning") return;
+    const parsed = parseLoadWarning(warning.message);
+    if (!parsed) return;
+    const ext = deps.browserSession.extensions.getAllExtensions().find((e) => resolve(e.path) === parsed.path);
+    if (!ext) {
+      deps.pendingWarnings.push(parsed);
+      return;
+    }
+    for (const w of parsed.warnings) {
+      const entry = deps.logs.push({
+        extensionId: ext.id,
+        source: "load",
+        level: "warn",
+        message: w,
+        sourceUrl: "manifest.json",
+      });
+      deps.onLogAppended(entry);
+    }
+  };
+}
+
+export function installDiagnosticWatchers(deps: DiagnosticWatcherDeps): () => void {
+  const { browserSession, logs, onExtensionsChanged, onLogAppended, flushWarningsFor } = deps;
+  const onLoaded = (_e: Electron.Event, ext: Electron.Extension) => {
     flushWarningsFor(ext);
-    onChanged();
-  });
-  browserSession.extensions.on("extension-unloaded", onChanged);
-  browserSession.serviceWorkers.on("registration-completed", onChanged);
-  browserSession.serviceWorkers.on("running-status-changed", onChanged);
-  browserSession.serviceWorkers.on("console-message", (_e, d) => {
+    onExtensionsChanged();
+  };
+  const onSwConsole = (_e: Electron.Event, d: Electron.MessageDetails) => {
     const extId = extensionIdFromUrl(d.sourceUrl) ?? extIdForVersion(browserSession, d.versionId);
     if (!extId) return;
-    logs.push({
+    const entry = logs.push({
       extensionId: extId,
       source: "service-worker",
       level: normalizeLogLevel(d.level),
@@ -167,36 +221,26 @@ export function installDiagnosticWatchers(deps: DiagnosticWatcherDeps): void {
       sourceUrl: d.sourceUrl,
       lineNumber: d.lineNumber,
     });
-    onChanged();
-  });
-  app.on("web-contents-created", (_e, wc) => {
-    wc.on("console-message", (ev) => {
-      const url = wc.getURL();
-      const extId = extensionIdFromUrl(url);
-      if (!extId) return;
-      logs.push({
-        extensionId: extId,
-        source: url.includes("popup") ? "popup" : "page",
-        level: normalizeLogLevel(ev.level),
-        message: ev.message,
-        sourceUrl: ev.sourceId || url,
-        lineNumber: ev.lineNumber,
-      });
-      onChanged();
-    });
-  });
-  process.on("warning", (warning) => {
-    if (warning.name !== "ExtensionLoadWarning") return;
-    const parsed = parseLoadWarning(warning.message);
-    if (!parsed) return;
-    const ext = browserSession.extensions.getAllExtensions().find((e) => resolve(e.path) === parsed.path);
-    if (!ext) {
-      pendingWarnings.push(parsed);
-      return;
-    }
-    for (const w of parsed.warnings) {
-      logs.push({ extensionId: ext.id, source: "load", level: "warn", message: w, sourceUrl: "manifest.json" });
-    }
-    onChanged();
-  });
+    onLogAppended(entry);
+  };
+  const onWebContentsCreated = createWebContentsConsoleHandler(deps);
+  const onWarning = createLoadWarningHandler(deps);
+
+  browserSession.extensions.on("extension-loaded", onLoaded);
+  browserSession.extensions.on("extension-unloaded", onExtensionsChanged);
+  browserSession.serviceWorkers.on("registration-completed", onExtensionsChanged);
+  browserSession.serviceWorkers.on("running-status-changed", onExtensionsChanged);
+  browserSession.serviceWorkers.on("console-message", onSwConsole);
+  app.on("web-contents-created", onWebContentsCreated);
+  process.on("warning", onWarning);
+
+  return () => {
+    browserSession.extensions.removeListener("extension-loaded", onLoaded);
+    browserSession.extensions.removeListener("extension-unloaded", onExtensionsChanged);
+    browserSession.serviceWorkers.removeListener("registration-completed", onExtensionsChanged);
+    browserSession.serviceWorkers.removeListener("running-status-changed", onExtensionsChanged);
+    browserSession.serviceWorkers.removeListener("console-message", onSwConsole);
+    app.removeListener("web-contents-created", onWebContentsCreated);
+    process.removeListener("warning", onWarning);
+  };
 }

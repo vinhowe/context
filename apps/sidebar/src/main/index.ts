@@ -183,6 +183,8 @@ function startCompanionWindows(
     onPasswordPromptSettled: (id) => agents.send("agents-bridge:ssh-prompt-settled", id),
   });
   agentsBackend.start();
+  browserManager = new BrowserManager({ getHostWindow: () => agents.browserWindow(), pageUrl: pageUrl(), preload });
+  registerBrowserIpc(browserManager);
   return { writing, agents };
 }
 
@@ -238,8 +240,6 @@ function start(): void {
   registerReviewIpc(new ReviewSync(join(place.data, "issues"), hubHttp, device, readRunningCommit(here)));
   liveFrameManager = new LiveFrameManager();
   registerLiveFrameIpc(liveFrameManager);
-  browserManager = new BrowserManager(() => agents.browserWindow());
-  registerBrowserIpc(browserManager);
   writing.restore(); // the writing windows that were open, back where they were
   popouts.restore();
   if (!agents.restore() && !place.test) {
