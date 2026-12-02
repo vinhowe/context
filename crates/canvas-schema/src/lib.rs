@@ -2,6 +2,7 @@
 //! commands, input events (Flight Recorder), and the unified Semantic A11y/AI tree.
 
 mod command;
+mod connector;
 mod input;
 mod node;
 mod prefs;
@@ -10,11 +11,13 @@ mod sync;
 mod text_style;
 
 pub use command::{AtomicPatch, Command, NodeOp, NodeTransform, Rejection};
+pub use connector::{
+    AUTO_ANCHOR, AnchorMode, ConnectorCap, ConnectorEndpoint, is_legacy_auto_anchor,
+};
 pub use input::{InputEvent, StylusSample};
 pub use node::{
-    AgentTurnId, BlobHash, BoardId, ConnectorCap, ConnectorEndpoint, FolderId, InkPointDelta,
-    InkStroke, MediaSource, Node, NodeId, NodeKind, is_safe_widget_snapshot_url,
-    is_valid_media_mime,
+    AgentTurnId, BlobHash, BoardId, FolderId, InkPointDelta, InkStroke, MediaSource, Node, NodeId,
+    NodeKind, is_safe_widget_snapshot_url, is_valid_media_mime,
 };
 pub use prefs::{EraserMode, ToolPreferences};
 pub use semantic::{SemanticNode, SemanticRole, SemanticTree};

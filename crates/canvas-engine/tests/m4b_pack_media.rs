@@ -644,10 +644,7 @@ fn seed_section_and_bound_connector(
                     rotation_rad: 0.0,
                     z_order: "a000010".to_owned(),
                     kind: NodeKind::Connector {
-                        start: ConnectorEndpoint::Bound {
-                            node_id: card_a.clone(),
-                            anchor: Vec2::new(1.0, 0.5),
-                        },
+                        start: ConnectorEndpoint::bound_fixed(card_a.clone(), Vec2::new(1.0, 0.5)),
                         end: ConnectorEndpoint::Free {
                             pos: Vec2::new(360.0, 160.0),
                         },

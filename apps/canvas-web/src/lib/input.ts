@@ -317,7 +317,7 @@ export class CanvasInputController {
     if (this.cb.isActive && !this.cb.isActive()) return true;
     return (
       typeof document !== "undefined" &&
-      document.querySelector("[data-modal-dialog], [data-dev-shield], [data-shell-overlay]") !== null
+      document.querySelector('[data-modal-dialog], [data-dev-shield], [data-key-scope="overlay"]') !== null
     );
   }
 

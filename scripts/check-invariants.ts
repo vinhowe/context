@@ -6,8 +6,11 @@
 //   - invariant/copy-catalog-keys          every static Copy/Text/copy()/variant() key exists in copy/catalog.toml
 //   - invariant/no-dom-test-env            no jsdom/happy-dom in unit tests
 //   - invariant/no-canvas2d-in-gpu         no Canvas 2D fallback inside apps/canvas-web/src/lib/gpu/
+//   - invariant/no-webgl                   no WebGL/WebGL2 contexts or APIs (WebGPU/Metal only)
 //   - invariant/no-raw-popover-api         no raw showPopover()/popover="manual"/fixed-in-FloatingBar outside TopLayerPopover
 //   - invariant/no-window-viewport-in-embedded-canvas  use getCanvasContainerBounds() instead of window.innerWidth/Height
+//   - invariant/no-raw-focusout-close      use isFocusWithinEditorScope() in Canvas onfocusout handlers inspecting relatedTarget
+//   - invariant/single-key-scope-classifier  use data-key-scope + packages/agents/src/keys/keyScope.ts instead of ad-hoc selectors
 //   - invariant/no-main-thread-metal-wait  no waitUntilCompleted() outside MetalTextureUploader; bounded frameSemaphore before drawable
 //   - invariant/no-unbounded-image-decode  route image decoding through BlobImageDecode.swift
 //   - invariant/no-per-frame-json-ffi      no *_json FFI calls inside MetalCanvasRenderer.draw(in:)
@@ -49,9 +52,12 @@ const ALWAYS_CLEAN_RULES = new Set([
   "invariant/no-dom-test-env",
   "invariant/no-canvas2d-in-gpu",
   "invariant/no-lucide-icons",
+  "invariant/no-webgl",
   "invariant/no-raw-resize-observer",
   "invariant/no-raw-popover-api",
   "invariant/no-window-viewport-in-embedded-canvas",
+  "invariant/no-raw-focusout-close",
+  "invariant/single-key-scope-classifier",
   "invariant/no-main-thread-metal-wait",
   "invariant/no-unbounded-image-decode",
   "invariant/no-per-frame-json-ffi",

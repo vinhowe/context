@@ -19,7 +19,8 @@ registerHooks({
     if (url === "mock:$canvas-wasm") {
       return {
         format: "module",
-        source: "export class WasmCanvas {}\nexport default async function() { return {}; }",
+        source:
+          'export function styleSchemaJson() { return "{}"; }\nexport class WasmCanvas {}\nexport default async function() { return {}; }',
         shortCircuit: true,
       };
     }

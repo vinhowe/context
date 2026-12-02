@@ -1,10 +1,11 @@
-use super::binding::AUTO_ANCHOR;
 use super::*;
 use crate::select::{SelectionChromeInput, project_frame_selection_chrome};
 use crate::state::{InputModality, SelectionHandleHit, ToolMode};
 use crate::{CanvasEngine, StylusSample};
 use canvas_math::{Oklch, Rect, Vec2};
-use canvas_schema::{BoardId, Command, ConnectorCap, ConnectorEndpoint, Node, NodeId, NodeKind};
+use canvas_schema::{
+    AUTO_ANCHOR, BoardId, Command, ConnectorCap, ConnectorEndpoint, Node, NodeId, NodeKind,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 fn sample(x: f64, y: f64, ts_ms: i64) -> StylusSample {
@@ -264,20 +265,8 @@ fn interior_drop_binds_auto_anchor_and_dynamically_flips_sides_when_cards_move()
     else {
         panic!("expected connector");
     };
-    assert_eq!(
-        start,
-        &ConnectorEndpoint::Bound {
-            node_id: card_a.clone(),
-            anchor: AUTO_ANCHOR
-        }
-    );
-    assert_eq!(
-        end,
-        &ConnectorEndpoint::Bound {
-            node_id: card_b.clone(),
-            anchor: AUTO_ANCHOR
-        }
-    );
+    assert_eq!(start, &ConnectorEndpoint::bound_auto(card_a.clone()));
+    assert_eq!(end, &ConnectorEndpoint::bound_auto(card_b.clone()));
 
     // Initially Beta is right of Alpha -> Alpha exits East (260, 250), Beta enters West (380, 250).
     let r1 = route_connector(
@@ -410,4 +399,48 @@ fn card_inside_section_takes_anchor_snap_priority_over_section() {
     )
     .expect("expected snap inside card");
     assert_eq!(ep.bound_node_id(), Some(&card));
+    assert!(ep.is_auto_bound());
+}
+
+#[test]
+fn explicit_fixed_center_anchor_stays_pinned_instead_of_auto_routing() {
+    let mut engine = CanvasEngine::new(BoardId("conn-fixed-center".to_owned()));
+    let card_a = engine
+        .create_card(Rect::new(100.0, 200.0, 160.0, 100.0), "Alpha")
+        .unwrap();
+    let conn_id = NodeId("conn-fixed-center".to_owned());
+    let conn = Node {
+        id: conn_id.clone(),
+        parent: None,
+        bounds: Rect::new(180.0, 250.0, 220.0, 10.0),
+        rotation_rad: 0.0,
+        z_order: "z0002".to_owned(),
+        kind: NodeKind::Connector {
+            start: ConnectorEndpoint::bound_fixed(card_a, AUTO_ANCHOR),
+            end: ConnectorEndpoint::Free {
+                pos: Vec2::new(400.0, 250.0),
+            },
+            color: Oklch::new(0.54, 0.0, 0.0, 1.0),
+            width: 2.5,
+            start_cap: ConnectorCap::None,
+            end_cap: ConnectorCap::Arrow,
+            label: None,
+        },
+        extra: BTreeMap::new(),
+    };
+    engine
+        .dispatch(&Command::CreateNode {
+            node: conn,
+            agent_turn: None,
+        })
+        .unwrap();
+    let routed = route_connector(
+        engine.doc(),
+        &engine.sync.text,
+        engine.doc().nodes.get(&conn_id).unwrap(),
+    )
+    .unwrap();
+    // Center of card_a (100..260 x 200..300) is (180, 250) — must NOT jump to East edge (260, 250).
+    assert!((routed.start_pos.x - 180.0).abs() < 1e-3);
+    assert!((routed.start_pos.y - 250.0).abs() < 1e-3);
 }

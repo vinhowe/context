@@ -83,6 +83,7 @@ bool canvas_undo(CanvasHandle *handle);
 bool canvas_redo(CanvasHandle *handle);
 bool canvas_dispatch_json(CanvasHandle *handle, const char *command_json);
 
+char *canvas_style_schema_json(void);
 char *canvas_search_actions_json(CanvasHandle *handle, const char *query, bool is_apple);
 uint8_t canvas_run_action(
     CanvasHandle *handle,

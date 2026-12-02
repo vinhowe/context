@@ -12,14 +12,76 @@ export interface TextSizingOption {
 }
 
 export interface TextSizePreset {
-  id: string;
-  shortLabel: string;
-  copyId: string;
-  sizePx: number;
+  readonly id: string;
+  readonly shortLabel: string;
+  readonly copyId: string;
+  readonly fallbackLabel: string;
+  readonly sizePx: number;
 }
 
-export const TEXT_FONT_SIZE_MIN_PX = 10;
-export const TEXT_FONT_SIZE_MAX_PX = 128;
+export interface StyleSchema {
+  readonly textFontSizeMinPx: number;
+  readonly textFontSizeMaxPx: number;
+  readonly textSizePresets: readonly TextSizePreset[];
+}
+
+const EMPTY_STYLE_SCHEMA: StyleSchema = {
+  textFontSizeMinPx: 10,
+  textFontSizeMaxPx: 128,
+  textSizePresets: [],
+};
+
+let activeStyleSchema: StyleSchema = EMPTY_STYLE_SCHEMA;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isPositiveFinite(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+function parseTextSizePreset(raw: unknown): TextSizePreset | null {
+  if (!isRecord(raw)) return null;
+  const { id, short_label, copy_id, fallback_label, size_px } = raw;
+  const stringsOk = [id, short_label, copy_id, fallback_label].every((v) => typeof v === "string");
+  if (!stringsOk || !isPositiveFinite(size_px)) return null;
+  return {
+    id: id as string,
+    shortLabel: short_label as string,
+    copyId: copy_id as string,
+    fallbackLabel: fallback_label as string,
+    sizePx: size_px,
+  };
+}
+
+/** Validate and parse canonical style metadata JSON exported from Rust (`styleSchemaJson()`). */
+export function parseStyleSchema(rawJson: string): StyleSchema | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    return null;
+  }
+  if (!isRecord(parsed) || !Array.isArray(parsed.text_size_presets)) return null;
+  const minPx = parsed.text_font_size_min_px;
+  const maxPx = parsed.text_font_size_max_px;
+  if (!isPositiveFinite(minPx) || !isPositiveFinite(maxPx) || maxPx < minPx) return null;
+  const presets = parsed.text_size_presets.map(parseTextSizePreset).filter((p): p is TextSizePreset => p !== null);
+  return presets.length > 0 ? { textFontSizeMinPx: minPx, textFontSizeMaxPx: maxPx, textSizePresets: presets } : null;
+}
+
+/** Hydrate the runtime style schema from Rust WASM (`styleSchemaJson()`). */
+export function hydrateStyleSchema(rawJson: string): StyleSchema {
+  const parsed = parseStyleSchema(rawJson);
+  if (parsed) activeStyleSchema = parsed;
+  return activeStyleSchema;
+}
+
+/** Current runtime style schema exported by Rust (hydrated on WASM init). */
+export function getStyleSchema(): StyleSchema {
+  return activeStyleSchema;
+}
 
 /** Canonical target x-height ratio matching Rust `canvas_layout::TARGET_X_HEIGHT` and CSS `font-size-adjust: 0.52`. */
 export const TARGET_X_HEIGHT = 0.52;
@@ -52,34 +114,32 @@ export const TEXT_SIZING_OPTIONS: readonly TextSizingOption[] = [
   { id: "fixed", copyId: "text_sizing.fixed" },
 ];
 
-/** Canonical FigJam whiteboard text size presets matching Rust `canvas_engine::TEXT_SIZE_PRESETS`. */
-export const TEXT_SIZE_PRESETS: readonly TextSizePreset[] = [
-  { id: "sm", shortLabel: "S", copyId: "text_size.preset_sm", sizePx: 16 },
-  { id: "md", shortLabel: "M", copyId: "text_size.preset_md", sizePx: 24 },
-  { id: "lg", shortLabel: "L", copyId: "text_size.preset_lg", sizePx: 40 },
-  { id: "xl", shortLabel: "XL", copyId: "text_size.preset_xl", sizePx: 64 },
-];
-
 /** Match a uniform selection font size to its canonical preset, or `null` when mixed/custom. */
-export function matchingTextSizePreset(size: MixedValue<number>): TextSizePreset | null {
+export function matchingTextSizePreset(
+  size: MixedValue<number>,
+  presets: readonly TextSizePreset[] = activeStyleSchema.textSizePresets,
+): TextSizePreset | null {
   if (size === null) return null;
-  return TEXT_SIZE_PRESETS.find((preset) => Math.abs(preset.sizePx - size) < 0.5) ?? null;
+  return presets.find((preset) => Math.abs(preset.sizePx - size) < 0.5) ?? null;
 }
 
 /** Compact SelectionBar trigger text: preset badge (`S`/`M`/`L`/`XL`), custom `pt` integer, or `"Mixed"`. */
-export function formatTextSizeTrigger(size: MixedValue<number>): string {
+export function formatTextSizeTrigger(
+  size: MixedValue<number>,
+  presets: readonly TextSizePreset[] = activeStyleSchema.textSizePresets,
+): string {
   if (size === null) return "Mixed";
-  const preset = matchingTextSizePreset(size);
+  const preset = matchingTextSizePreset(size, presets);
   return preset ? preset.shortLabel : String(Math.round(size));
 }
 
 /** Parse a user-entered custom point size (accepting optional `pt`/`px` suffix) clamped to valid bounds. */
-export function parseCustomTextSize(raw: string): number | null {
+export function parseCustomTextSize(raw: string, schema: StyleSchema = activeStyleSchema): number | null {
   const cleaned = raw.trim().replace(/\s*(?:pt|px)$/i, "");
   if (!/^\d+(?:\.\d+)?$/.test(cleaned)) return null;
   const value = Number(cleaned);
   if (!Number.isFinite(value) || value <= 0) return null;
-  return Math.round(Math.min(TEXT_FONT_SIZE_MAX_PX, Math.max(TEXT_FONT_SIZE_MIN_PX, value)));
+  return Math.round(Math.min(schema.textFontSizeMaxPx, Math.max(schema.textFontSizeMinPx, value)));
 }
 
 export type ConnectorCapPreset = "none" | "end" | "both";

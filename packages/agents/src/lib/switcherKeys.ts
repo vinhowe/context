@@ -1,10 +1,10 @@
 // Global shortcut listener for Agents switchers (Cmd+T / Ctrl+T Arc-style Command Bar and Ctrl+Tab / Ctrl+Shift+Tab).
+import { isEditingTarget } from "../keys/keyScope";
 import { nav } from "../keys/nav.svelte";
 import { mruStore } from "./mru.svelte";
 import { describeMruPending, EMPTY_MRU_STATE, stepMruKey, type MruKeyState } from "./mruVim";
 import type { SwitchTarget } from "./switcher";
 
-const TEXT_INPUT_SELECTOR = '.cm-editor, input, textarea, select, [contenteditable="true"]';
 const EDITOR_POPUP_SELECTOR = "[data-issue-ref-picker], [data-app-mention-picker], [data-attachment-cite-picker]";
 
 export interface SwitcherKeyOptions {
@@ -16,16 +16,12 @@ function isMacPlatform(): boolean {
   return typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.userAgent);
 }
 
-function inTextInput(target: EventTarget | null): boolean {
-  return typeof Element !== "undefined" && target instanceof Element && target.closest(TEXT_INPUT_SELECTOR) !== null;
-}
-
 export function isQuickSwitchTrigger(event: KeyboardEvent, mac: boolean, modalOpen: boolean): boolean {
   if (event.altKey || event.shiftKey || event.key.toLowerCase() !== "t") return false;
   if (event.metaKey && !event.ctrlKey) return true;
   if (!event.ctrlKey || event.metaKey) return false;
   if (modalOpen) return false;
-  return !mac || !inTextInput(event.target);
+  return !mac || !isEditingTarget(event.target);
 }
 
 function isMruStepTrigger(event: KeyboardEvent): boolean {

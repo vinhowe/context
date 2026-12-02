@@ -33,6 +33,7 @@ import {
   IMAGE_STATE_TEXTURE,
 } from "./image-shader.ts";
 import type { LiveDrawableUvRect } from "./live-drawable-slice.ts";
+import { selectPhotoLodBucket, upgradePhotoLodBucketIfNeeded } from "./photo-lod.ts";
 import type { FrameView, MediaRenderContext } from "./types.ts";
 import { isLinearSurfaceFormat } from "./webgpu-helpers.ts";
 import { disposeImagePassGpu, prepareImageQuadSlots, rebindImagePassFormat } from "./webgpu-pipelines.ts";
@@ -51,6 +52,10 @@ export class ImagePass {
   private readonly cache: ImageTextureCache;
   private readonly statusReporter = new MediaStatusReporter();
   private readonly slotByTexId = new Map<number, ResolvedSlot>();
+  private readonly visibleKeys = new Set<string>();
+  private readonly desiredPhotoBucket = new Map<string, number>();
+  private readonly inFlightPhotoUpgrade = new Map<string, number>();
+  private readonly photoUpgradeTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private staging: StagingBuffers = createStagingBuffers(64 * IMAGE_FLOATS_PER_QUAD);
   private quadBindGroups: unknown[] = [];
   private uploadedQuadCount = 0;
@@ -71,7 +76,11 @@ export class ImagePass {
     this.hdrHeadroom = options.hdrHeadroom ?? (this.hdrCapable ? 3.5 : 1.0);
     this.cfg = resolveImagePassConfig(device, options);
     this.maxDim = this.cfg.maxDim;
-    this.cache = new ImageTextureCache(this.cfg.maxCachedTextures, this.cfg.missingRetryCooldownMs);
+    this.cache = new ImageTextureCache(
+      this.cfg.maxCachedTextures,
+      this.cfg.missingRetryCooldownMs,
+      this.cfg.maxCachedBytes,
+    );
     this.mediaCtx = this.cfg.mediaCtx;
     this.gpu = createImagePassGpuResources({
       device,
@@ -138,6 +147,7 @@ export class ImagePass {
     this.uploadedQuadCount = quadCount;
     this.visibleHdrCount = 0;
 
+    this.refreshVisibleKeys(frame.imageAssets);
     this.slotByTexId.clear();
     for (const desc of frame.imageAssets) this.slotByTexId.set(desc.texture_id, this.resolveAsset(desc));
     if (quadCount === 0) return;
@@ -167,6 +177,11 @@ export class ImagePass {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    for (const timer of this.photoUpgradeTimers.values()) clearTimeout(timer);
+    this.photoUpgradeTimers.clear();
+    this.desiredPhotoBucket.clear();
+    this.inFlightPhotoUpgrade.clear();
+    this.visibleKeys.clear();
     disposeImagePassGpu(this.gpu);
     this.cache.dispose();
     this.statusReporter.clear();
@@ -193,13 +208,66 @@ export class ImagePass {
     return { state, bindGroup: this.gpu.fallbackBindGroup };
   }
 
+  private refreshVisibleKeys(assets: readonly ImageAssetDescriptor[]): void {
+    this.visibleKeys.clear();
+    for (const desc of assets) {
+      if (desc.kind === "media_image" && desc.sha256) this.visibleKeys.add(`img:${desc.sha256}`);
+      else if (desc.kind === "media_pdf_page" && desc.sha256 && desc.page_index !== undefined) {
+        const latest = this.cache.latestPdfByPage.get(`pdf:${desc.sha256}:${desc.page_index}`);
+        if (latest) this.visibleKeys.add(latest);
+      }
+    }
+    this.cache.setVisibleKeys(this.visibleKeys);
+    for (const [key, timer] of this.photoUpgradeTimers) {
+      if (!this.visibleKeys.has(key)) {
+        clearTimeout(timer);
+        this.photoUpgradeTimers.delete(key);
+      }
+    }
+  }
+
+  private schedulePhotoUpgrade(key: string, sha256: string, targetBucket: number): void {
+    if ((this.inFlightPhotoUpgrade.get(key) ?? 0) >= targetBucket) return;
+    const runUpgrade = () => {
+      this.photoUpgradeTimers.delete(key);
+      if (this.disposed || !this.visibleKeys.has(key)) return;
+      const cur = this.cache.texByKey.get(key);
+      const desired = this.desiredPhotoBucket.get(key) ?? targetBucket;
+      if (!cur || cur.reachedCeiling || desired <= (cur.lodBucket ?? this.maxDim)) return;
+      if ((this.inFlightPhotoUpgrade.get(key) ?? 0) >= desired) return;
+      this.inFlightPhotoUpgrade.set(key, desired);
+      void fetchAndCommitMediaImage(this.mediaLoaderDeps(true), key, sha256, desired).finally(() => {
+        if (this.inFlightPhotoUpgrade.get(key) === desired) this.inFlightPhotoUpgrade.delete(key);
+      });
+    };
+    if (this.cfg.lodUpgradeDebounceMs === 0) {
+      runUpgrade();
+      return;
+    }
+    if (this.photoUpgradeTimers.has(key)) return;
+    this.photoUpgradeTimers.set(key, setTimeout(runUpgrade, this.cfg.lodUpgradeDebounceMs));
+  }
+
   private resolveMediaImage(desc: ImageAssetDescriptor): ResolvedSlot {
     if (!desc.sha256) return this.fallbackSlot(IMAGE_STATE_MISSING);
     const ref: MediaAssetRef = { sha256: desc.sha256 };
     const key = `img:${desc.sha256}`;
+    const desiredBucket = selectPhotoLodBucket(desc.target_px_w, desc.target_px_h, this.maxDim);
+    this.desiredPhotoBucket.set(key, Math.max(this.desiredPhotoBucket.get(key) ?? 0, desiredBucket));
     const hit = this.cache.touch(key);
     if (hit) {
       this.statusReporter.report(this.mediaCtx, ref, "loaded");
+      const upgradeBucket = upgradePhotoLodBucketIfNeeded({
+        currentBucket: hit.lodBucket ?? this.maxDim,
+        reachedCeiling: hit.reachedCeiling ?? true,
+        targetPxW: desc.target_px_w,
+        targetPxH: desc.target_px_h,
+        maxDim: this.maxDim,
+      });
+      if (upgradeBucket !== null) {
+        this.desiredPhotoBucket.set(key, upgradeBucket);
+        this.schedulePhotoUpgrade(key, desc.sha256, upgradeBucket);
+      }
       const isHdr = Boolean(hit.isHdrReconstructed ?? hit.isHdrTexture);
       return { state: IMAGE_STATE_TEXTURE, bindGroup: hit.bindGroup, isHdr };
     }
@@ -210,7 +278,7 @@ export class ImagePass {
     }
     this.cache.setStatus(key, "loading");
     this.statusReporter.report(this.mediaCtx, ref, "loading");
-    void fetchAndCommitMediaImage(this.mediaLoaderDeps(), key, desc.sha256);
+    void fetchAndCommitMediaImage(this.mediaLoaderDeps(false), key, desc.sha256, desiredBucket);
     return this.fallbackSlot(IMAGE_STATE_LOADING);
   }
 
@@ -265,7 +333,7 @@ export class ImagePass {
     return this.fallbackSlot(IMAGE_STATE_LOADING);
   }
 
-  private mediaLoaderDeps() {
+  private mediaLoaderDeps(isUpgrade = false) {
     return {
       cfg: this.cfg,
       cache: this.cache,
@@ -273,10 +341,17 @@ export class ImagePass {
       guestBoardParam: this.mediaCtx.isGuest ? this.mediaCtx.boardId : undefined,
       isDisposed: () => this.disposed,
       onCommit: (o: { key: string; bitmap: ImageBitmap; pdfPageKey?: string; ref?: MediaAssetRef }) =>
-        this.commitImageSource({ ...o, source: wrapBitmapImageSource(o.bitmap), isHdrOrWide: false }),
-      onCommitSource: (o: { key: string; source: GpuImageSource; isHdrOrWide: boolean; ref?: MediaAssetRef }) =>
-        this.commitImageSource(o),
-      onTerminal: (k: string, s: "missing" | "corrupt", r: MediaAssetRef) => this.markTerminalStatus(k, s, r),
+        this.commitImageSource({ ...o, source: wrapBitmapImageSource(o.bitmap), isHdrOrWide: false, isUpgrade }),
+      onCommitSource: (o: {
+        key: string;
+        source: GpuImageSource;
+        isHdrOrWide: boolean;
+        ref?: MediaAssetRef;
+        targetMaxDim?: number | undefined;
+      }) => this.commitImageSource({ ...o, isUpgrade }),
+      onTerminal: (k: string, s: "missing" | "corrupt", r: MediaAssetRef) => {
+        if (!isUpgrade) this.markTerminalStatus(k, s, r);
+      },
     };
   }
 
@@ -288,10 +363,10 @@ export class ImagePass {
   }
 
   private async commitImageSource(opts: CommitImageSourceOpts): Promise<void> {
-    const { key, source, isHdrOrWide, pdfPageKey, ref } = opts;
+    const { key, source, isHdrOrWide, pdfPageKey, ref, targetMaxDim, isUpgrade } = opts;
     if (this.disposed || source.width <= 0 || source.height <= 0) {
       source.release();
-      if (!this.disposed) this.markTerminalStatus(key, "corrupt", ref);
+      if (!this.disposed && !isUpgrade) this.markTerminalStatus(key, "corrupt", ref);
       return;
     }
     try {
@@ -302,6 +377,7 @@ export class ImagePass {
           sampler: this.gpu.sampler,
           source,
           maxDim: this.maxDim,
+          targetMaxDim,
           resizeBitmapImpl: this.cfg.resizeBitmapImpl,
           isDisposed: () => this.disposed,
           isLinear: this.hdrCapable,
@@ -317,7 +393,7 @@ export class ImagePass {
       this.mediaCtx.onAssetReady?.();
     } catch {
       source.release();
-      this.markTerminalStatus(key, "corrupt", ref);
+      if (!isUpgrade) this.markTerminalStatus(key, "corrupt", ref);
     }
   }
 }

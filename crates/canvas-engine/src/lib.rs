@@ -91,9 +91,9 @@ pub use select::{
     ConnectorHandlesView, ContextAction, ScreenBox, ScreenHandle, ScreenSnapGuide,
     SelectionOverlayView,
 };
+pub use selection_style::style_schema::*;
 pub use selection_style::{
-    ConnectorStyleView, InkStyleView, PropertyState, SectionStyleView, TEXT_FONT_SIZE_MAX_PX,
-    TEXT_FONT_SIZE_MIN_PX, TEXT_SIZE_PRESETS, TextSizePreset, TextStyleView,
+    ConnectorStyleView, InkStyleView, PropertyState, SectionStyleView, TextStyleView,
 };
 pub use semantic::project_semantic_tree;
 pub use slug::{

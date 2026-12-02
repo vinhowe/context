@@ -2,10 +2,10 @@ import { createPipeline } from "./webgpu-helpers.ts";
 import type { GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
 /**
- * Cap working image texture dimension to 3072px (down from 8192px) so 5K/12MP `rgba16float` HDR
- * photos consume ~42 MB instead of 118 MB while remaining ultra-crisp on 5K/XDR displays.
+ * Cap working SDR image texture dimension to 4096px (matching iPad Metal `maxWorkingImageDim`),
+ * while zoom-bucketed LOD starts small and HDR `rgba16float` caps at 2048px (`MAX_HDR_IMAGE_DIM`).
  */
-export const MAX_MEDIA_IMAGE_DIM = 3072;
+export const MAX_MEDIA_IMAGE_DIM = 4096;
 
 const MIPMAP_BLIT_WGSL = /* wgsl */ `
 struct VsOut {

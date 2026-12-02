@@ -1365,14 +1365,8 @@ fn make_bound_conn(
         rotation_rad: 0.0,
         z_order: "a00090".to_owned(),
         kind: NodeKind::Connector {
-            start: canvas_schema::ConnectorEndpoint::Bound {
-                node_id: start,
-                anchor: Vec2::new(1.0, 0.5),
-            },
-            end: canvas_schema::ConnectorEndpoint::Bound {
-                node_id: end,
-                anchor: Vec2::new(0.0, 0.5),
-            },
+            start: canvas_schema::ConnectorEndpoint::bound_fixed(start, Vec2::new(1.0, 0.5)),
+            end: canvas_schema::ConnectorEndpoint::bound_fixed(end, Vec2::new(0.0, 0.5)),
             color: Oklch::new(0.54, 0.0, 0.0, 1.0),
             width: 2.5,
             start_cap: canvas_schema::ConnectorCap::None,
@@ -2702,14 +2696,14 @@ fn setup_g5_bound_connector(engine: &mut CanvasEngine, board_id: &str) -> (NodeI
                 rotation_rad: 0.0,
                 z_order: "a00099".to_owned(),
                 kind: NodeKind::Connector {
-                    start: canvas_schema::ConnectorEndpoint::Bound {
-                        node_id: card1.clone(),
-                        anchor: Vec2::new(1.0, 0.5),
-                    },
-                    end: canvas_schema::ConnectorEndpoint::Bound {
-                        node_id: card_other.clone(),
-                        anchor: Vec2::new(0.0, 0.5),
-                    },
+                    start: canvas_schema::ConnectorEndpoint::bound_fixed(
+                        card1.clone(),
+                        Vec2::new(1.0, 0.5),
+                    ),
+                    end: canvas_schema::ConnectorEndpoint::bound_fixed(
+                        card_other.clone(),
+                        Vec2::new(0.0, 0.5),
+                    ),
                     color: Oklch::new(0.54, 0.0, 0.0, 1.0),
                     width: 2.5,
                     start_cap: canvas_schema::ConnectorCap::None,

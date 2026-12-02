@@ -155,7 +155,7 @@
 
 <svelte:window onkeydown={handleShortcut} />
 
-<div class="flex min-h-0 flex-1 flex-col" data-embedded-surface>
+<div class="flex min-h-0 flex-1 flex-col" data-key-scope="shell">
   {#if store.activeTab?.crashed}
     <div
       role="alert"

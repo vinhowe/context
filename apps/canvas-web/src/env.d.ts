@@ -20,6 +20,8 @@ declare module "$canvas-wasm" {
     readonly memory: WebAssembly.Memory;
   }
 
+  export function styleSchemaJson(): string;
+
   export class WasmCanvas {
     constructor(boardId: string);
     free(): void;

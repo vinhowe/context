@@ -10,48 +10,14 @@ use canvas_sync::TextCrdt;
 use serde::{Serialize, Serializer};
 use std::collections::BTreeSet;
 
+#[path = "style_schema.rs"]
+pub mod style_schema;
+
+use style_schema::{TEXT_FONT_SIZE_MAX_PX, TEXT_FONT_SIZE_MIN_PX};
+
 const FLOAT_EPS_F64: f64 = 1e-3;
 const FLOAT_EPS_F32: f32 = 1e-3;
 const HUE_EPS_DEG: f32 = 0.5;
-pub const TEXT_FONT_SIZE_MIN_PX: f64 = 10.0;
-pub const TEXT_FONT_SIZE_MAX_PX: f64 = 128.0;
-
-/// Canonical FigJam-style typography size preset shared across Web and iPad `SelectionBar`.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct TextSizePreset {
-    pub id: &'static str,
-    pub short_label: &'static str,
-    pub copy_id: &'static str,
-    pub size_px: f64,
-}
-
-/// Canonical ordered `FigJam` whiteboard text size presets (`Small` through `Extra large`).
-pub const TEXT_SIZE_PRESETS: &[TextSizePreset] = &[
-    TextSizePreset {
-        id: "sm",
-        short_label: "S",
-        copy_id: "text_size.preset_sm",
-        size_px: 16.0,
-    },
-    TextSizePreset {
-        id: "md",
-        short_label: "M",
-        copy_id: "text_size.preset_md",
-        size_px: 24.0,
-    },
-    TextSizePreset {
-        id: "lg",
-        short_label: "L",
-        copy_id: "text_size.preset_lg",
-        size_px: 40.0,
-    },
-    TextSizePreset {
-        id: "xl",
-        short_label: "XL",
-        copy_id: "text_size.preset_xl",
-        size_px: 64.0,
-    },
-];
 
 /// Canonical per-property multi-selection state: `Same(value)` when every applicable
 /// selected node agrees, or `Mixed` when at least two applicable nodes disagree.

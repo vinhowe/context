@@ -19,9 +19,6 @@ const EDGE_BAND_PX: f64 = 14.0;
 const EDGE_RATIO_MIN: f64 = 0.12;
 const EDGE_RATIO_MAX: f64 = 0.88;
 
-/// Normalized center anchor signifying FigJam/tldraw automatic best-side binding.
-pub const AUTO_ANCHOR: Vec2 = Vec2::new(0.5, 0.5);
-
 /// Four cardinal edge midpoint anchors (`N`, `E`, `S`, `W`) in normalized `0..1` space.
 pub const CARDINAL_ANCHORS: [Vec2; 4] = [
     Vec2::new(0.5, 0.0), // N
@@ -39,12 +36,6 @@ pub struct AnchorQuery<'a> {
     pub forbid_auto_node: Option<&'a NodeId>,
 }
 
-/// Returns `true` when `anchor` is the normalized center `(0.5, 0.5)` auto-binding sentinel.
-#[must_use]
-pub fn is_auto_anchor(anchor: Vec2) -> bool {
-    (anchor.x - 0.5).abs() < 0.05 && (anchor.y - 0.5).abs() < 0.05
-}
-
 /// Four world-space cardinal edge midpoints (`N`, `E`, `S`, `W`) for a node's bounds & rotation.
 #[must_use]
 pub fn node_cardinal_ports(bounds: Rect, rot: f64) -> [Vec2; 4] {
@@ -60,6 +51,7 @@ enum EndpointPose {
         bounds: Rect,
         rot: f64,
         anchor: Vec2,
+        is_auto: bool,
     },
 }
 
@@ -72,7 +64,9 @@ impl EndpointPose {
     ) -> Self {
         match ep {
             ConnectorEndpoint::Free { pos } => Self::Free(*pos),
-            ConnectorEndpoint::Bound { node_id, anchor } => {
+            ConnectorEndpoint::Bound {
+                node_id, anchor, ..
+            } => {
                 let Some(target) = scene.doc.nodes.get(node_id) else {
                     return Self::Free(fallback);
                 };
@@ -80,6 +74,7 @@ impl EndpointPose {
                     bounds: scene.effective_node_bounds(text, target),
                     rot: scene.node_rotation(target),
                     anchor: *anchor,
+                    is_auto: ep.is_auto_bound(),
                 }
             }
         }
@@ -92,6 +87,7 @@ impl EndpointPose {
                 bounds,
                 rot,
                 anchor,
+                ..
             } => {
                 let local = Vec2::new(
                     anchor.x.clamp(0.0, 1.0) * bounds.width,
@@ -113,10 +109,9 @@ impl EndpointPose {
                 bounds,
                 rot,
                 anchor,
+                is_auto,
             } => {
-                let eff = if is_auto_anchor(anchor)
-                    && let Some(other) = other_ref
-                {
+                let eff = if is_auto && let Some(other) = other_ref {
                     auto_cardinal_anchor(bounds, rot, other)
                 } else {
                     Vec2::new(anchor.x.clamp(0.0, 1.0), anchor.y.clamp(0.0, 1.0))
@@ -135,7 +130,7 @@ impl EndpointPose {
 }
 
 /// Resolve a pair of connector endpoints together through `EffectiveScene` so any auto-bound
-/// `(0.5, 0.5)` endpoint dynamically chooses the cleanest cardinal edge facing the other end,
+/// endpoint dynamically chooses the cleanest cardinal edge facing the other end,
 /// evaluating each bound node's layout at most once.
 #[must_use]
 pub fn resolve_endpoint_pair_in_scene(
@@ -146,12 +141,14 @@ pub fn resolve_endpoint_pair_in_scene(
 ) -> (ResolvedEndpoint, ResolvedEndpoint) {
     let pose_s = EndpointPose::from_scene(scene, text, endpoints.0, fallbacks.0);
     let pose_e = EndpointPose::from_scene(scene, text, endpoints.1, fallbacks.1);
-    let ref_e =
-        matches!(endpoints.0, ConnectorEndpoint::Bound { anchor, .. } if is_auto_anchor(*anchor))
-            .then(|| pose_e.reference_world());
-    let ref_s =
-        matches!(endpoints.1, ConnectorEndpoint::Bound { anchor, .. } if is_auto_anchor(*anchor))
-            .then(|| pose_s.reference_world());
+    let ref_e = endpoints
+        .0
+        .is_auto_bound()
+        .then(|| pose_e.reference_world());
+    let ref_s = endpoints
+        .1
+        .is_auto_bound()
+        .then(|| pose_s.reference_world());
     (pose_s.resolve(ref_e), pose_e.resolve(ref_s))
 }
 
@@ -313,15 +310,12 @@ fn evaluate_node_anchor<'a>(
             inside,
             z_order: &node.z_order,
             dist_sq: d2,
-            endpoint: ConnectorEndpoint::Bound {
-                node_id: node.id.clone(),
-                anchor,
-            },
+            endpoint: ConnectorEndpoint::bound_fixed(node.id.clone(), anchor),
             world_pos: wp,
         });
     }
 
-    // 2. Interior body: edge-band pins to the exact border; inner core binds dynamically (`AUTO_ANCHOR`).
+    // 2. Interior body: edge-band pins to the exact border; inner core binds dynamically (`AnchorMode::Auto`).
     if inside {
         let edge_band = (EDGE_BAND_PX / z).min(w * 0.22).min(h * 0.22);
         let min_edge = local.x.min(w - local.x).min(local.y).min(h - local.y);
@@ -332,10 +326,7 @@ fn evaluate_node_anchor<'a>(
                 inside: true,
                 z_order: &node.z_order,
                 dist_sq: (query.world - wp).length_sq(),
-                endpoint: ConnectorEndpoint::Bound {
-                    node_id: node.id.clone(),
-                    anchor,
-                },
+                endpoint: ConnectorEndpoint::bound_fixed(node.id.clone(), anchor),
                 world_pos: wp,
             });
         }
@@ -353,10 +344,7 @@ fn evaluate_node_anchor<'a>(
             inside: true,
             z_order: &node.z_order,
             dist_sq: 0.0,
-            endpoint: ConnectorEndpoint::Bound {
-                node_id: node.id.clone(),
-                anchor: AUTO_ANCHOR,
-            },
+            endpoint: ConnectorEndpoint::bound_auto(node.id.clone()),
             world_pos: wp,
         });
     }
@@ -369,10 +357,7 @@ fn evaluate_node_anchor<'a>(
         inside: false,
         z_order: &node.z_order,
         dist_sq: d2,
-        endpoint: ConnectorEndpoint::Bound {
-            node_id: node.id.clone(),
-            anchor,
-        },
+        endpoint: ConnectorEndpoint::bound_fixed(node.id.clone(), anchor),
         world_pos: wp,
     })
 }
@@ -443,7 +428,9 @@ fn auto_cardinal_anchor(bounds: Rect, rot: f64, other_world: Vec2) -> Vec2 {
 fn resolve_endpoint_static_raw(doc: &BoardDoc, ep: &ConnectorEndpoint, fallback: Vec2) -> Vec2 {
     match ep {
         ConnectorEndpoint::Free { pos } => *pos,
-        ConnectorEndpoint::Bound { node_id, anchor } => {
+        ConnectorEndpoint::Bound {
+            node_id, anchor, ..
+        } => {
             let Some(target) = doc.nodes.get(node_id) else {
                 return fallback;
             };
@@ -463,12 +450,14 @@ fn resolve_endpoint_static_with_ref(
 ) -> Vec2 {
     match ep {
         ConnectorEndpoint::Free { pos } => *pos,
-        ConnectorEndpoint::Bound { node_id, anchor } => {
+        ConnectorEndpoint::Bound {
+            node_id, anchor, ..
+        } => {
             let Some(target) = doc.nodes.get(node_id) else {
                 return fallback;
             };
             let rot = effective_node_rotation(target);
-            let eff = if is_auto_anchor(*anchor)
+            let eff = if ep.is_auto_bound()
                 && let Some(other) = other_ref
             {
                 auto_cardinal_anchor(target.bounds, rot, other)

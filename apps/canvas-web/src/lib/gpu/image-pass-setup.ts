@@ -13,6 +13,7 @@ import {
 import { IMAGE_WGSL } from "./image-shader.ts";
 import { LiveFrameTexturePool } from "./live-frame-pool.ts";
 import { computeMipLevelCount, createUploadPacer, GpuMipmapGenerator, MAX_MEDIA_IMAGE_DIM } from "./mipmap.ts";
+import { estimateTextureVramBytes, MAX_HDR_IMAGE_DIM } from "./photo-lod.ts";
 import {
   createPipeline,
   DynamicStorageBuffer,
@@ -171,10 +172,12 @@ export async function fetchAndCommitMediaImage(
       source: GpuImageSource;
       isHdrOrWide: boolean;
       ref: MediaAssetRef;
+      targetMaxDim?: number | undefined;
     }) => Promise<void>;
   },
   key: string,
   sha256: string,
+  targetMaxDim?: number,
 ): Promise<void> {
   const ref: MediaAssetRef = { sha256 };
   const blobCache = deps.cfg.blobCache;
@@ -188,7 +191,7 @@ export async function fetchAndCommitMediaImage(
       deps.onTerminal(key, res.status, ref);
       return;
     }
-    await deps.onCommitSource({ key, source: res.source, isHdrOrWide: res.isHdrOrWide, ref });
+    await deps.onCommitSource({ key, source: res.source, isHdrOrWide: res.isHdrOrWide, ref, targetMaxDim });
     return;
   }
 
@@ -201,7 +204,13 @@ export async function fetchAndCommitMediaImage(
     deps.onTerminal(key, res.status, ref);
     return;
   }
-  await deps.onCommitSource({ key, source: wrapBitmapImageSource(res.bitmap), isHdrOrWide: false, ref });
+  await deps.onCommitSource({
+    key,
+    source: wrapBitmapImageSource(res.bitmap),
+    isHdrOrWide: false,
+    ref,
+    targetMaxDim,
+  });
 }
 
 export interface CommitImageSourceOpts {
@@ -210,6 +219,8 @@ export interface CommitImageSourceOpts {
   isHdrOrWide: boolean;
   pdfPageKey?: string | undefined;
   ref?: MediaAssetRef | undefined;
+  targetMaxDim?: number | undefined;
+  isUpgrade?: boolean | undefined;
 }
 
 /** Choose GPU texture format: `rgba16float` (`extendedSRGB`) for HDR/wide-gamut images, `rgba8unorm` for SDR. */
@@ -260,6 +271,7 @@ interface UploadGpuImageOpts {
   sampler: unknown;
   source: GpuImageSource;
   maxDim: number;
+  targetMaxDim?: number | undefined;
   resizeBitmapImpl: (bmp: ImageBitmap, w: number, h: number) => Promise<ImageBitmap>;
   isDisposed: () => boolean;
   isLinear: boolean;
@@ -269,16 +281,31 @@ interface UploadGpuImageOpts {
   hdrHeadroom?: number | undefined;
 }
 
+function resolveSimpleUploadBounds(
+  opts: Pick<UploadGpuImageOpts, "maxDim" | "targetMaxDim">,
+  format: "rgba16float" | "rgba8unorm",
+  origLongest: number,
+): { effectiveMax: number; reachedCeiling: boolean } {
+  const ceiling = Math.min(opts.maxDim, format === "rgba16float" ? MAX_HDR_IMAGE_DIM : MAX_MEDIA_IMAGE_DIM);
+  const effectiveMax = Math.min(ceiling, opts.targetMaxDim ?? ceiling);
+  return { effectiveMax, reachedCeiling: origLongest <= effectiveMax || effectiveMax >= ceiling };
+}
+
 async function uploadSimpleImageTexture(opts: UploadGpuImageOpts): Promise<TextureEntry | null> {
-  const effectiveMax = Math.min(opts.maxDim, MAX_MEDIA_IMAGE_DIM);
-  const src = await downscaleOversizedSource(unwrapFallbackSource(opts.source), effectiveMax, opts.resizeBitmapImpl);
+  const format = selectUploadTextureFormat(opts.isLinear, opts.isHdrOrWide);
+  const unwrapped = unwrapFallbackSource(opts.source);
+  const { effectiveMax, reachedCeiling } = resolveSimpleUploadBounds(
+    opts,
+    format,
+    Math.max(unwrapped.width, unwrapped.height),
+  );
+  const src = await downscaleOversizedSource(unwrapped, effectiveMax, opts.resizeBitmapImpl);
   if (opts.isDisposed()) {
     src.release();
     return null;
   }
   const w = Math.min(src.width, effectiveMax);
   const h = Math.min(src.height, effectiveMax);
-  const format = selectUploadTextureFormat(opts.isLinear, opts.isHdrOrWide);
   const mipLevelCount = opts.mipmapGen ? computeMipLevelCount(w, h) : 1;
   const texture = opts.device.createTexture({
     size: [w, h],
@@ -296,6 +323,9 @@ async function uploadSimpleImageTexture(opts: UploadGpuImageOpts): Promise<Textu
   return {
     texture,
     bindGroup: makeImageTextureBindGroup(opts.device, opts.pipeline, opts.sampler, texture),
+    estimatedBytes: estimateTextureVramBytes(w, h, format, mipLevelCount),
+    lodBucket: opts.targetMaxDim ?? effectiveMax,
+    reachedCeiling,
     ...(format === "rgba16float" ? { isHdrTexture: true } : {}),
   };
 }

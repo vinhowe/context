@@ -467,10 +467,7 @@ impl BoardHub {
         if let Some(target) = target_node {
             let cid = self.next_agent_node_id("critique-link");
             let end = (
-                ConnectorEndpoint::Bound {
-                    node_id: target.id.clone(),
-                    anchor: Vec2::new(1.0, 0.5),
-                },
+                ConnectorEndpoint::bound_fixed(target.id.clone(), Vec2::new(1.0, 0.5)),
                 target.bounds,
             );
             insert.push(build_critique_connector(
@@ -711,10 +708,7 @@ fn build_critique_connector(
         rotation_rad: 0.0,
         z_order: format!("z{}", id.0),
         kind: NodeKind::Connector {
-            start: ConnectorEndpoint::Bound {
-                node_id: critique_id.clone(),
-                anchor: Vec2::new(0.0, 0.5),
-            },
+            start: ConnectorEndpoint::bound_fixed(critique_id.clone(), Vec2::new(0.0, 0.5)),
             end: end_ep,
             color: severity.connector_color(),
             width: 2.0,
@@ -909,80 +903,6 @@ pub(crate) async fn call_upsert_live_frame(
         "bounds": bounds,
         "server_seq": server_seq
     }))
-}
-
-pub(crate) fn collab_tool_definitions() -> Vec<Value> {
-    vec![
-        json!({
-            "name": "canvas_set_agent_presence",
-            "description": "Show, move, or clear a live AI peer cursor and avatar on the board (auto-expires after TTL).",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "board_id": { "type": "string", "default": "home" },
-                    "agent_id": { "type": "string", "default": "default" },
-                    "display_name": { "type": "string", "default": "AI Agent" },
-                    "x": { "type": "number" },
-                    "y": { "type": "number" },
-                    "tool": { "type": "string", "default": "critique" },
-                    "visible": { "type": "boolean", "default": true },
-                    "ttl_secs": { "type": "integer", "minimum": 5, "maximum": 300 }
-                }
-            }
-        }),
-        json!({
-            "name": "canvas_add_critique",
-            "description": "Attach a spatial critique callout (card + bound arrow connector) to a target node or coordinate under one undoable agent_turn.",
-            "inputSchema": {
-                "type": "object",
-                "required": ["body"],
-                "properties": {
-                    "board_id": { "type": "string", "default": "home" },
-                    "body": { "type": "string" },
-                    "severity": { "type": "string", "enum": ["info", "warn", "error"], "default": "info" },
-                    "target_node_id": { "type": "string" },
-                    "x": { "type": "number" },
-                    "y": { "type": "number" },
-                    "anchor_x": { "type": "number" },
-                    "anchor_y": { "type": "number" },
-                    "author": { "type": "string", "default": "AI Critique" },
-                    "agent_id": { "type": "string" },
-                    "agent_turn": { "type": "string" }
-                }
-            }
-        }),
-        json!({
-            "name": "canvas_resolve_critique",
-            "description": "Resolve and remove a spatial critique card along with its anchor connector.",
-            "inputSchema": {
-                "type": "object",
-                "required": ["node_id"],
-                "properties": {
-                    "board_id": { "type": "string", "default": "home" },
-                    "node_id": { "type": "string" },
-                    "agent_turn": { "type": "string" }
-                }
-            }
-        }),
-        json!({
-            "name": "canvas_upsert_live_frame",
-            "description": "Create or update an Electron Live App Frame (bundle_id=app.frame) pointing at a local dev server (http://localhost|127.0.0.1) or https:// URL with optional phone/ipad/desktop preset.",
-            "inputSchema": {
-                "type": "object",
-                "required": ["url"],
-                "properties": {
-                    "board_id": { "type": "string", "default": "home" },
-                    "node_id": { "type": "string" },
-                    "url": { "type": "string" },
-                    "title": { "type": "string" },
-                    "preset": { "type": "string", "enum": ["phone", "ipad", "desktop"] },
-                    "bounds": { "type": "object" },
-                    "agent_id": { "type": "string" },
-                    "agent_turn": { "type": "string" }
-                }
-            }
-        }),
-    ]
 }
 
 #[cfg(test)]

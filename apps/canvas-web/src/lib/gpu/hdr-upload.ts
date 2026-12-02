@@ -1,7 +1,8 @@
 import type { GpuImageSource } from "../media/hdr-image.ts";
 import type { HdrReconstructor } from "./hdr-reconstruct.ts";
 import { makeImageTextureBindGroup, type TextureEntry } from "./image-assets.ts";
-import { MAX_MEDIA_IMAGE_DIM } from "./mipmap.ts";
+import { computeMipLevelCount } from "./mipmap.ts";
+import { estimateTextureVramBytes, MAX_HDR_IMAGE_DIM } from "./photo-lod.ts";
 import { TEX_USAGE_COPY_DST, TEX_USAGE_RENDER_TARGET, TEX_USAGE_SAMPLED } from "./webgpu-helpers.ts";
 import type { GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
@@ -11,6 +12,7 @@ export interface HdrUploadBaseOpts {
   sampler: unknown;
   reconstructor: HdrReconstructor;
   maxDim: number;
+  targetMaxDim?: number | undefined;
   resizeBitmapImpl: (bmp: ImageBitmap, w: number, h: number) => Promise<ImageBitmap>;
   isDisposed: () => boolean;
   hdrHeadroom: number;
@@ -59,7 +61,10 @@ function uploadTempBitmap(
 export async function uploadReconstructedGainMap(
   opts: HdrUploadBaseOpts & { source: Extract<GpuImageSource, { kind: "gainmap" }> },
 ): Promise<TextureEntry | null> {
-  const cap = Math.min(opts.maxDim, MAX_MEDIA_IMAGE_DIM);
+  const hdrCeiling = Math.min(opts.maxDim, MAX_HDR_IMAGE_DIM);
+  const cap = Math.min(hdrCeiling, opts.targetMaxDim ?? hdrCeiling);
+  const origLongest = Math.max(opts.source.base.width, opts.source.base.height);
+  const reachedCeiling = origLongest <= cap || cap >= hdrCeiling;
   const baseRes = await downscaleBitmapIfNeeded(opts.source.base, cap, opts.resizeBitmapImpl);
   const gainRes = await downscaleBitmapIfNeeded(opts.source.gainMap, cap, opts.resizeBitmapImpl);
   if (opts.isDisposed()) {
@@ -79,10 +84,14 @@ export async function uploadReconstructedGainMap(
       meta: opts.source.meta,
       targetHeadroom: opts.hdrHeadroom,
     });
+    const mipLevelCount = computeMipLevelCount(base.w, base.h);
     return {
       texture,
       bindGroup: makeImageTextureBindGroup(opts.device, opts.pipeline, opts.sampler, texture),
       isHdrReconstructed: true,
+      estimatedBytes: estimateTextureVramBytes(base.w, base.h, "rgba16float", mipLevelCount),
+      lodBucket: opts.targetMaxDim ?? cap,
+      reachedCeiling,
     };
   } finally {
     base.tex.destroy();
@@ -97,7 +106,10 @@ export async function uploadReconstructedGainMap(
 export async function uploadReconstructedCicp(
   opts: HdrUploadBaseOpts & { source: Extract<GpuImageSource, { kind: "cicp" }> },
 ): Promise<TextureEntry | null> {
-  const cap = Math.min(opts.maxDim, MAX_MEDIA_IMAGE_DIM);
+  const hdrCeiling = Math.min(opts.maxDim, MAX_HDR_IMAGE_DIM);
+  const cap = Math.min(hdrCeiling, opts.targetMaxDim ?? hdrCeiling);
+  const origLongest = Math.max(opts.source.bitmap.width, opts.source.bitmap.height);
+  const reachedCeiling = origLongest <= cap || cap >= hdrCeiling;
   const bmpRes = await downscaleBitmapIfNeeded(opts.source.bitmap, cap, opts.resizeBitmapImpl);
   if (opts.isDisposed()) {
     if (bmpRes.owned) bmpRes.bitmap.close();
@@ -113,10 +125,14 @@ export async function uploadReconstructedCicp(
       cicp: opts.source.cicp,
       targetHeadroom: opts.hdrHeadroom,
     });
+    const mipLevelCount = computeMipLevelCount(raw.w, raw.h);
     return {
       texture,
       bindGroup: makeImageTextureBindGroup(opts.device, opts.pipeline, opts.sampler, texture),
       isHdrReconstructed: true,
+      estimatedBytes: estimateTextureVramBytes(raw.w, raw.h, "rgba16float", mipLevelCount),
+      lodBucket: opts.targetMaxDim ?? cap,
+      reachedCeiling,
     };
   } finally {
     raw.tex.destroy();

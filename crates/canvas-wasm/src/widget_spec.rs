@@ -1,3 +1,6 @@
+#[path = "style_schema.rs"]
+pub mod style_schema;
+
 use canvas_engine::WidgetCreateSpec;
 use canvas_math::{Camera, Rect, Vec2};
 

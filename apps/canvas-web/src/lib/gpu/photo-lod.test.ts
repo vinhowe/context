@@ -1,0 +1,241 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { BlobBytesResult, BlobCache, ImageBitmapResult } from "../media/blob-cache.ts";
+import type { PdfRasterizer } from "../media/pdf-rasterizer.ts";
+import type { ImageAssetDescriptor } from "../wasm/types.ts";
+import { ImageTextureCache } from "./image-assets.ts";
+import { ImagePass } from "./image-pass.ts";
+import { IMAGE_FLOATS_PER_QUAD, IMAGE_STATE_TEXTURE } from "./image-shader.ts";
+import { estimateTextureVramBytes, selectPhotoLodBucket, upgradePhotoLodBucketIfNeeded } from "./photo-lod.ts";
+import type { FrameView } from "./types.ts";
+import type { GpuBufferLike, GpuDeviceLike, GpuTextureLike } from "./webgpu-types.ts";
+
+async function flushMicrotasks(): Promise<void> {
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+}
+
+function packU23(val: number): number {
+  const buf = new ArrayBuffer(4);
+  new Uint32Array(buf)[0] = val & 0x007f_ffff;
+  return new Float32Array(buf)[0]!;
+}
+
+function makeFakeTexture(w: number, h: number, destroyed: string[], label: string): GpuTextureLike {
+  return {
+    width: w,
+    height: h,
+    createView: () => ({}),
+    destroy: () => {
+      destroyed.push(label);
+    },
+  };
+}
+
+function makeTestGpu(): {
+  device: GpuDeviceLike;
+  uniformBuf: GpuBufferLike;
+  createdSizes: [number, number][];
+  getLastFlags: () => number[];
+} {
+  let storageRef: GpuBufferLike | null = null;
+  let lastFlags: number[] = [];
+  const createdSizes: [number, number][] = [];
+  const uniformBuf: GpuBufferLike = { size: 32, destroy: () => undefined };
+  const device: GpuDeviceLike = {
+    limits: { maxTextureDimension2D: 4096 },
+    queue: {
+      writeBuffer: (buf, _off, data) => {
+        if (buf === storageRef && data instanceof Float32Array) {
+          const u32 = new Uint32Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
+          const count = Math.floor(u32.length / IMAGE_FLOATS_PER_QUAD);
+          lastFlags = Array.from({ length: count }, (_, i) => u32[i * IMAGE_FLOATS_PER_QUAD + 10]! & 0x3);
+        }
+      },
+      writeTexture: () => undefined,
+      copyExternalImageToTexture: () => undefined,
+      submit: () => undefined,
+    },
+    createShaderModule: () => ({}),
+    createRenderPipeline: () => ({ getBindGroupLayout: (idx) => ({ groupLayout: idx }) }),
+    createBuffer: ({ size }) => {
+      storageRef = { size, destroy: () => undefined };
+      return storageRef;
+    },
+    createTexture: (desc) => {
+      createdSizes.push([desc.size[0], desc.size[1]]);
+      return { width: desc.size[0], height: desc.size[1], createView: () => ({}), destroy: () => undefined };
+    },
+    createSampler: () => ({}),
+    createBindGroup: (desc) => desc,
+    createCommandEncoder: () => ({
+      beginRenderPass: () => ({
+        setPipeline: () => undefined,
+        setBindGroup: () => undefined,
+        draw: () => undefined,
+        end: () => undefined,
+      }),
+      finish: () => ({}),
+    }),
+    destroy: () => undefined,
+  };
+  return { device, uniformBuf, createdSizes, getLastFlags: () => lastFlags };
+}
+
+function makeFrame(quads: Float32Array, imageAssets: ImageAssetDescriptor[]): FrameView {
+  return {
+    originX: 0,
+    originY: 0,
+    zoom: 1,
+    viewportW: 800,
+    viewportH: 600,
+    dpr: 2,
+    isDark: false,
+    rects: new Float32Array(0),
+    inkSegments: new Float32Array(0),
+    drawOps: new Float32Array(0),
+    glyphs: new Float32Array(0),
+    slugCurves: new Float32Array(0),
+    slugBands: new Uint32Array(0),
+    slugEpoch: 0n,
+    imageQuads: quads,
+    imageAssets,
+    imageAssetsEpoch: 1n,
+    reticle: null,
+  };
+}
+
+void describe("photo-lod bucket, hysteresis, and VRAM accounting", () => {
+  void it("picks power-of-2 buckets, enforces 1.15x upgrade hysteresis, and never re-decodes on zoom-out or ceiling", () => {
+    assert.equal(selectPhotoLodBucket(180, 120, 4096), 256);
+    assert.equal(selectPhotoLodBucket(256, 120, 4096), 256);
+    assert.equal(selectPhotoLodBucket(257, 120, 4096), 512);
+    assert.equal(selectPhotoLodBucket(1900, 1000, 4096), 2048);
+    assert.equal(selectPhotoLodBucket(8000, 6000, 4096), 4096);
+    assert.equal(selectPhotoLodBucket(0, 0, 4096), 1024);
+
+    assert.equal(
+      upgradePhotoLodBucketIfNeeded({
+        currentBucket: 512,
+        reachedCeiling: false,
+        targetPxW: 560,
+        targetPxH: 400,
+        maxDim: 4096,
+      }),
+      null,
+    );
+    assert.equal(
+      upgradePhotoLodBucketIfNeeded({
+        currentBucket: 512,
+        reachedCeiling: false,
+        targetPxW: 620,
+        targetPxH: 400,
+        maxDim: 4096,
+      }),
+      1024,
+    );
+    assert.equal(
+      upgradePhotoLodBucketIfNeeded({
+        currentBucket: 512,
+        reachedCeiling: true,
+        targetPxW: 3000,
+        targetPxH: 2000,
+        maxDim: 4096,
+      }),
+      null,
+    );
+    assert.equal(
+      upgradePhotoLodBucketIfNeeded({
+        currentBucket: 1024,
+        reachedCeiling: false,
+        targetPxW: 200,
+        targetPxH: 150,
+        maxDim: 4096,
+      }),
+      null,
+    );
+
+    assert.equal(estimateTextureVramBytes(512, 512, "rgba8unorm", 1), 512 * 512 * 4);
+    assert.equal(estimateTextureVramBytes(512, 512, "rgba8unorm", 10), Math.floor((512 * 512 * 4 * 4) / 3));
+    assert.equal(estimateTextureVramBytes(512, 512, "rgba16float", 10), Math.floor((512 * 512 * 8 * 4) / 3));
+  });
+
+  void it("evicts non-visible textures first when VRAM byte budget is exceeded", () => {
+    const destroyed: string[] = [];
+    const cache = new ImageTextureCache(64, 4000, 2000);
+    cache.setVisibleKeys(new Set(["img:visA", "img:visC"]));
+
+    cache.store("img:visA", {
+      texture: makeFakeTexture(10, 10, destroyed, "visA"),
+      bindGroup: {},
+      estimatedBytes: 900,
+    });
+    cache.store("img:offB", {
+      texture: makeFakeTexture(10, 10, destroyed, "offB"),
+      bindGroup: {},
+      estimatedBytes: 900,
+    });
+    // Storing visC pushes total to 2700 > 2000 -> must evict off-screen offB even though visA is older!
+    cache.store("img:visC", {
+      texture: makeFakeTexture(10, 10, destroyed, "visC"),
+      bindGroup: {},
+      estimatedBytes: 900,
+    });
+
+    assert.deepEqual(destroyed, ["offB"]);
+    assert.equal(cache.texByKey.has("img:visA"), true);
+    assert.equal(cache.texByKey.has("img:visC"), true);
+    assert.equal(cache.totalVramBytes, 1800);
+    cache.dispose();
+  });
+
+  void it("upgrades photo LOD bucket in ImagePass without flashing loading placeholder", async () => {
+    const gpu = makeTestGpu();
+    const sha = "a".repeat(64);
+    let fetchCount = 0;
+    const pass = new ImagePass(gpu.device, "bgra8unorm", gpu.uniformBuf, {
+      lodUpgradeDebounceMs: 0,
+      resizeImageBitmapImpl: (_bmp, width, height) => Promise.resolve({ width, height, close: () => undefined }),
+      blobCache: {
+        getImageBitmap: (): Promise<ImageBitmapResult> => {
+          fetchCount++;
+          return Promise.resolve({ status: "loaded", bitmap: { width: 1600, height: 1200, close: () => undefined } });
+        },
+        getBlobBytes: (): Promise<BlobBytesResult> => Promise.resolve({ status: "missing" }),
+        dispose: () => undefined,
+      } as unknown as BlobCache,
+      pdfRasterizer: { requestPageBitmap: () => undefined, dispose: () => undefined } as unknown as PdfRasterizer,
+    });
+
+    const quads = new Float32Array(IMAGE_FLOATS_PER_QUAD);
+    quads[11] = packU23(1);
+    const lowDesc: ImageAssetDescriptor = {
+      texture_id: 1,
+      kind: "media_image",
+      sha256: sha,
+      world_width: 400,
+      world_height: 300,
+      target_px_w: 200,
+      target_px_h: 150,
+    };
+
+    pass.prepare(makeFrame(quads, [lowDesc]));
+    await flushMicrotasks();
+    assert.equal(fetchCount, 1);
+    // 1x1 fallback texture is createdSizes[0]; first photo texture is downscaled to 256 bucket (256x192).
+    assert.deepEqual(gpu.createdSizes.at(-1), [256, 192]);
+
+    // Zoom in past hysteresis -> must stay in IMAGE_STATE_TEXTURE (no loading flash) while upgrading to 1024.
+    const highDesc: ImageAssetDescriptor = { ...lowDesc, target_px_w: 900, target_px_h: 675 };
+    pass.prepare(makeFrame(quads, [highDesc]));
+    assert.deepEqual(gpu.getLastFlags(), [IMAGE_STATE_TEXTURE]);
+    await flushMicrotasks();
+    assert.equal(fetchCount, 2);
+    assert.deepEqual(gpu.createdSizes.at(-1), [1024, 768]);
+
+    // Zooming back out uses GPU mipmaps without re-decoding.
+    pass.prepare(makeFrame(quads, [lowDesc]));
+    await flushMicrotasks();
+    assert.equal(fetchCount, 2);
+    pass.dispose();
+  });
+});

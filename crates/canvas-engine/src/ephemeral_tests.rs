@@ -148,10 +148,7 @@ fn seed_card_ink_connector(
                 rotation_rad: 0.0,
                 z_order: "z0001".to_owned(),
                 kind: NodeKind::Connector {
-                    start: ConnectorEndpoint::Bound {
-                        node_id: card_id.clone(),
-                        anchor: Vec2::new(1.0, 0.5),
-                    },
+                    start: ConnectorEndpoint::bound_fixed(card_id.clone(), Vec2::new(1.0, 0.5)),
                     end: ConnectorEndpoint::Free {
                         pos: Vec2::new(400.0, 160.0),
                     },
@@ -461,10 +458,7 @@ fn attached_elbow_connector_reroutes_live_during_remote_card_drag() {
                 rotation_rad: 0.0,
                 z_order: "z0001".to_owned(),
                 kind: NodeKind::Connector {
-                    start: ConnectorEndpoint::Bound {
-                        node_id: card_id.clone(),
-                        anchor: Vec2::new(1.0, 0.5),
-                    },
+                    start: ConnectorEndpoint::bound_fixed(card_id.clone(), Vec2::new(1.0, 0.5)),
                     end: ConnectorEndpoint::Free {
                         pos: Vec2::new(500.0, 150.0),
                     },

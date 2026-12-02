@@ -242,7 +242,10 @@ fn detach_if_invalid(
     removed_bounds: &BTreeMap<NodeId, Rect>,
     fallback_bounds: Rect,
 ) -> bool {
-    let ConnectorEndpoint::Bound { node_id, anchor } = endpoint else {
+    let ConnectorEndpoint::Bound {
+        node_id, anchor, ..
+    } = endpoint
+    else {
         return false;
     };
     if node_id != connector_id && present.contains(node_id) {
@@ -334,14 +337,11 @@ mod tests {
             rotation_rad: 0.0,
             z_order: "a1".to_owned(),
             kind: NodeKind::Connector {
-                start: ConnectorEndpoint::Bound {
-                    node_id: NodeId("c1".to_owned()),
-                    anchor: Vec2::new(1.0, 0.5),
-                },
-                end: ConnectorEndpoint::Bound {
-                    node_id: NodeId("conn1".to_owned()),
-                    anchor: Vec2::new(0.0, 0.5),
-                },
+                start: ConnectorEndpoint::bound_fixed(NodeId("c1".to_owned()), Vec2::new(1.0, 0.5)),
+                end: ConnectorEndpoint::bound_fixed(
+                    NodeId("conn1".to_owned()),
+                    Vec2::new(0.0, 0.5),
+                ),
                 color: Oklch::new(0.54, 0.0, 0.0, 1.0),
                 width: 2.5,
                 start_cap: canvas_schema::ConnectorCap::None,

@@ -3,6 +3,7 @@ import { PdfRasterizer } from "../media/pdf-rasterizer.ts";
 import { isSafeImageDataUrl } from "../wasm/widget-types.ts";
 import { IMAGE_STATE_CORRUPT, IMAGE_STATE_LOADING, IMAGE_STATE_MISSING } from "./image-shader.ts";
 import type { LiveDrawableUvRect } from "./live-drawable-slice.ts";
+import { DEFAULT_MAX_CACHED_VRAM_BYTES, PHOTO_LOD_UPGRADE_DEBOUNCE_MS } from "./photo-lod.ts";
 import type { MediaAssetStatus, MediaRenderContext } from "./types.ts";
 import type { GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
@@ -14,6 +15,8 @@ export interface ImagePassOptions {
   createImageBitmapImpl?: ((blob: Blob) => Promise<ImageBitmap>) | undefined;
   resizeImageBitmapImpl?: ((bmp: ImageBitmap, width: number, height: number) => Promise<ImageBitmap>) | undefined;
   maxCachedTextures?: number | undefined;
+  maxCachedBytes?: number | undefined;
+  lodUpgradeDebounceMs?: number | undefined;
   missingRetryCooldownMs?: number | undefined;
   nowMs?: (() => number) | undefined;
   mediaContext?: MediaRenderContext | undefined;
@@ -26,6 +29,9 @@ export interface TextureEntry {
   bindGroup: unknown;
   isHdrReconstructed?: boolean | undefined;
   isHdrTexture?: boolean | undefined;
+  estimatedBytes?: number | undefined;
+  lodBucket?: number | undefined;
+  reachedCeiling?: boolean | undefined;
 }
 
 export interface ResolvedSlot {
@@ -105,12 +111,20 @@ function resolveBitmapFactory(options: ImagePassOptions): ((blob: Blob) => Promi
   return typeof globalThis.createImageBitmap === "function" ? globalThis.createImageBitmap.bind(globalThis) : null;
 }
 
+function resolveBudgetConfig(options: ImagePassOptions) {
+  return {
+    maxCachedTextures: Math.max(1, options.maxCachedTextures ?? DEFAULT_MAX_CACHED_TEXTURES),
+    maxCachedBytes: Math.max(1, options.maxCachedBytes ?? DEFAULT_MAX_CACHED_VRAM_BYTES),
+    lodUpgradeDebounceMs: Math.max(0, options.lodUpgradeDebounceMs ?? PHOTO_LOD_UPGRADE_DEBOUNCE_MS),
+    missingRetryCooldownMs: Math.max(0, options.missingRetryCooldownMs ?? MISSING_RETRY_COOLDOWN_MS),
+  };
+}
+
 export function resolveImagePassConfig(device: GpuDeviceLike, options: ImagePassOptions) {
   const maxDim = Math.max(1, Math.min(MAX_TEXTURE_DIM, device.limits?.maxTextureDimension2D ?? MAX_TEXTURE_DIM));
   return {
     maxDim,
-    maxCachedTextures: Math.max(1, options.maxCachedTextures ?? DEFAULT_MAX_CACHED_TEXTURES),
-    missingRetryCooldownMs: Math.max(0, options.missingRetryCooldownMs ?? MISSING_RETRY_COOLDOWN_MS),
+    ...resolveBudgetConfig(options),
     nowMs: options.nowMs ?? (() => Date.now()),
     ownsBlobCache: !options.blobCache,
     ownsPdfRasterizer: !options.pdfRasterizer,
@@ -184,11 +198,27 @@ export class ImageTextureCache {
   readonly latestPdfByPage = new Map<string, string>();
   readonly pendingPdfAssetByPage = new Map<string, string>();
   private readonly maxCachedTextures: number;
+  private readonly maxCachedBytes: number;
   private readonly missingRetryCooldownMs: number;
+  private totalBytes = 0;
+  private visibleKeys: ReadonlySet<string> = new Set();
 
-  constructor(maxCachedTextures: number, missingRetryCooldownMs = MISSING_RETRY_COOLDOWN_MS) {
+  constructor(
+    maxCachedTextures: number,
+    missingRetryCooldownMs = MISSING_RETRY_COOLDOWN_MS,
+    maxCachedBytes = DEFAULT_MAX_CACHED_VRAM_BYTES,
+  ) {
     this.maxCachedTextures = maxCachedTextures;
+    this.maxCachedBytes = Math.max(1, maxCachedBytes);
     this.missingRetryCooldownMs = Math.max(0, missingRetryCooldownMs);
+  }
+
+  get totalVramBytes(): number {
+    return this.totalBytes;
+  }
+
+  setVisibleKeys(keys: ReadonlySet<string>): void {
+    this.visibleKeys = keys;
   }
 
   readStatus(key: string, nowMs: number): FailureOrLoadingState | undefined {
@@ -255,23 +285,44 @@ export class ImageTextureCache {
     this.destroyCachedTexture(key);
     const prevPdfAssetKey = pdfPageKey ? this.latestPdfByPage.get(pdfPageKey) : undefined;
     this.texByKey.set(key, entry);
+    this.totalBytes += entry.estimatedBytes ?? 0;
     this.statusByKey.delete(key);
     this.missingAtByKey.delete(key);
     if (pdfPageKey) {
       this.latestPdfByPage.set(pdfPageKey, key);
       if (prevPdfAssetKey && prevPdfAssetKey !== key) this.destroyCachedTexture(prevPdfAssetKey);
     }
-    for (const [oldKey, oldEntry] of this.texByKey) {
-      if (this.texByKey.size <= this.maxCachedTextures) break;
-      this.texByKey.delete(oldKey);
-      oldEntry.texture.destroy();
-      this.deleteLatestPdfByAsset(oldKey);
+    this.evictToBudget(key);
+  }
+
+  private evictToBudget(protectedKey: string): void {
+    while (this.isOverBudget()) {
+      const victim = this.pickEvictionVictim(protectedKey);
+      if (!victim) break;
+      this.destroyCachedTexture(victim);
+      this.deleteLatestPdfByAsset(victim);
     }
+  }
+
+  private isOverBudget(): boolean {
+    if (this.texByKey.size > this.maxCachedTextures) return true;
+    return this.totalBytes > this.maxCachedBytes && this.texByKey.size > 1;
+  }
+
+  private pickEvictionVictim(protectedKey: string): string | null {
+    let fallback: string | null = null;
+    for (const key of this.texByKey.keys()) {
+      if (key === protectedKey) continue;
+      if (!this.visibleKeys.has(key)) return key;
+      fallback ??= key;
+    }
+    return fallback;
   }
 
   private destroyCachedTexture(key: string): void {
     const entry = this.texByKey.get(key);
     if (!entry) return;
+    this.totalBytes = Math.max(0, this.totalBytes - (entry.estimatedBytes ?? 0));
     entry.texture.destroy();
     this.texByKey.delete(key);
   }
@@ -299,6 +350,7 @@ export class ImageTextureCache {
     let evicted = false;
     for (const [key, entry] of this.texByKey) {
       if (!entry.isHdrReconstructed) continue;
+      this.totalBytes = Math.max(0, this.totalBytes - (entry.estimatedBytes ?? 0));
       entry.texture.destroy();
       this.texByKey.delete(key);
       evicted = true;
@@ -309,6 +361,8 @@ export class ImageTextureCache {
   dispose(): void {
     for (const entry of this.texByKey.values()) entry.texture.destroy();
     this.texByKey.clear();
+    this.totalBytes = 0;
+    this.visibleKeys = new Set();
     this.statusByKey.clear();
     this.missingAtByKey.clear();
     this.latestPdfByPage.clear();
