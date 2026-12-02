@@ -11,6 +11,8 @@ import { capture } from "./capture.js";
 import { Cycle } from "./cycle.js";
 import { initDiagnostics } from "./diag.js";
 import { registerIpc, registerLinkIpc, registerLiveFrameIpc, registerReviewIpc } from "./ipc.js";
+import { registerBrowserIpc } from "./browser/ipc.js";
+import { BrowserManager } from "./browser/manager.js";
 import { LiveFrameManager } from "./live-frames.js";
 import { ReviewSync } from "./issues.js";
 import { Icons } from "./links.js";
@@ -236,6 +238,8 @@ function start(): void {
   registerReviewIpc(new ReviewSync(join(place.data, "issues"), hubHttp, device, readRunningCommit(here)));
   liveFrameManager = new LiveFrameManager();
   registerLiveFrameIpc(liveFrameManager);
+  browserManager = new BrowserManager(() => agents.browserWindow());
+  registerBrowserIpc(browserManager);
   writing.restore(); // the writing windows that were open, back where they were
   popouts.restore();
   if (!agents.restore() && !place.test) {
@@ -274,10 +278,12 @@ function keepUp(sidebar: SidebarWindow): void {
 }
 
 let liveFrameManager: LiveFrameManager | null = null;
+let browserManager: BrowserManager | null = null;
 
 /** Unified clean shutdown across ⌘Q (will-quit), SIGTERM/launchctl, and Restart to update. */
 async function prepareShutdown(): Promise<void> {
   liveFrameManager?.disposeAll();
+  browserManager?.dispose();
   flushAllSessions();
   usage?.flush();
   globalShortcut.unregisterAll();

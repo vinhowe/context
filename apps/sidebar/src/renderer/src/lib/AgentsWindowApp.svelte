@@ -5,6 +5,7 @@
   import { onMount } from "svelte";
   import { DevOverlay, setCopyStore } from "@context/dev-review";
   import {
+    agentsRoute,
     AgentsView,
     mruStore,
     type AgentDraftSeed,
@@ -12,8 +13,14 @@
     type AgentThreadRef,
   } from "@context/agents";
   import type { CanvasHostConfig, LiveAppFrameBridge } from "@context/canvas-web/host";
-  import type { BuildInfo } from "$shared/ipc";
+  import type { AgentsOpenTarget, BuildInfo } from "$shared/ipc";
   import type { Id } from "$shared/model";
+  import { BrowserStore, createBrowserPaletteProvider } from "./browser/browser.svelte";
+  import BrowserExtensionsHeader from "./browser/BrowserExtensionsHeader.svelte";
+  import BrowserExtensionsView from "./browser/BrowserExtensionsView.svelte";
+  import BrowserHeader from "./browser/BrowserHeader.svelte";
+  import BrowserSidebarTabs from "./browser/BrowserSidebarTabs.svelte";
+  import BrowserViewport from "./browser/BrowserViewport.svelte";
   import { createCanvasPaletteBridge } from "./canvas-palette-provider";
   import { copyStore } from "./copy";
   import EmbeddedCanvas from "./EmbeddedCanvas.svelte";
@@ -35,6 +42,8 @@
   let targetOutlinerThread = $state<{ id: Id; seq: number } | null>(null);
   let targetCanvasSeq = $state<number | null>(null);
   let targetCanvasBoardId = $state<string | undefined>(undefined);
+  let targetBrowserSeq = $state<number | null>(null);
+  let targetExtensionsSeq = $state<number | null>(null);
   let draftFor = $state<{ readonly entryId: Id; readonly title: string; readonly text: string } | null>(null);
   let issuesUrl = $state("");
   let canvasServer = $state<string | null>(null);
@@ -42,6 +51,38 @@
   let buildInfo = $state<BuildInfo | null>(null);
   let outlinerNavSeq = 0;
   let canvasNavSeq = 0;
+  let browserNavSeq = 0;
+  let extensionsNavSeq = 0;
+
+  const browserStore = new BrowserStore();
+  const browserRouteActive = $derived(agentsRoute.current.view === "browser");
+  const extensionsRouteActive = $derived(agentsRoute.current.view === "extensions");
+
+  function openBrowserTab(id: number): void {
+    browserStore.selectTab(id);
+    agentsRoute.openBrowser();
+  }
+
+  function openNewBrowserTab(url?: string): void {
+    agentsRoute.openBrowser();
+    void browserStore.openTab(url);
+  }
+
+  function closeBrowserTab(id: number): void {
+    browserStore.closeTab(id);
+  }
+
+  function openExtensionsView(): void {
+    agentsRoute.openExtensions();
+  }
+
+  const browserPalette = createBrowserPaletteProvider({
+    store: browserStore,
+    isBrowserActive: () => agentsRoute.current.view === "browser",
+    onOpenTab: openBrowserTab,
+    onNewTab: openNewBrowserTab,
+    onOpenExtensions: openExtensionsView,
+  });
 
   const initialDraft = $derived<AgentDraftSeed | null>(
     draftFor ? { text: draftFor.text, entryTitle: draftFor.title } : null,
@@ -106,7 +147,50 @@
       .catch(() => undefined);
   }
 
+  function resetNavTargets(): void {
+    targetThread = null;
+    draftFor = null;
+    targetIssues = null;
+    targetOutlinerSeq = null;
+    targetCanvasSeq = null;
+    targetBrowserSeq = null;
+    targetExtensionsSeq = null;
+  }
+
+  function handleSurfaceNavigate(target: AgentsOpenTarget): void {
+    if (target.kind === "outliner") {
+      const seq = ++outlinerNavSeq;
+      targetOutlinerSeq = seq;
+      if (target.threadId) targetOutlinerThread = { id: target.threadId, seq };
+    } else if (target.kind === "canvas") {
+      if (target.boardId) targetCanvasBoardId = target.boardId;
+      targetCanvasSeq = ++canvasNavSeq;
+    } else if (target.kind === "browser") {
+      targetBrowserSeq = ++browserNavSeq;
+      if (target.url) void browserStore.openTab(target.url);
+    } else if (target.kind === "extensions") {
+      targetExtensionsSeq = ++extensionsNavSeq;
+    }
+  }
+
+  function handleAgentsNavigate(target: AgentsOpenTarget): void {
+    resetNavTargets();
+    if (target.kind === "thread") {
+      targetThread = { environmentId: target.environmentId, threadId: target.threadId };
+    } else if (target.kind === "draft") {
+      draftFor = { entryId: target.entryId, title: target.title, text: target.text };
+    } else if (target.kind === "issues") {
+      targetIssues = {
+        ...(target.tab ? { tab: target.tab } : {}),
+        ...(target.issueId ? { issueId: target.issueId } : {}),
+      };
+    } else {
+      handleSurfaceNavigate(target);
+    }
+  }
+
   onMount(() => {
+    const disconnectBrowser = browserStore.connect();
     void window.sidebar.storeOptions().then((opts) => {
       issuesUrl = httpBaseFromHub(opts.hub);
       canvasServer = opts.canvasServer ?? null;
@@ -122,46 +206,9 @@
         ...(pending ? { subject: pending.subject, builtAt: pending.builtAt } : {}),
       };
     });
-    window.sidebar.onAgentsNavigate((target) => {
-      if (target.kind === "thread") {
-        draftFor = null;
-        targetIssues = null;
-        targetOutlinerSeq = null;
-        targetCanvasSeq = null;
-        targetThread = { environmentId: target.environmentId, threadId: target.threadId };
-      } else if (target.kind === "draft") {
-        targetThread = null;
-        targetIssues = null;
-        targetOutlinerSeq = null;
-        targetCanvasSeq = null;
-        draftFor = { entryId: target.entryId, title: target.title, text: target.text };
-      } else if (target.kind === "issues") {
-        targetThread = null;
-        draftFor = null;
-        targetOutlinerSeq = null;
-        targetCanvasSeq = null;
-        targetIssues = {
-          ...(target.tab ? { tab: target.tab } : {}),
-          ...(target.issueId ? { issueId: target.issueId } : {}),
-        };
-      } else if (target.kind === "outliner") {
-        targetThread = null;
-        draftFor = null;
-        targetIssues = null;
-        targetCanvasSeq = null;
-        const seq = ++outlinerNavSeq;
-        targetOutlinerSeq = seq;
-        if (target.threadId) targetOutlinerThread = { id: target.threadId, seq };
-      } else if (target.kind === "canvas") {
-        targetThread = null;
-        draftFor = null;
-        targetIssues = null;
-        targetOutlinerSeq = null;
-        if (target.boardId) targetCanvasBoardId = target.boardId;
-        targetCanvasSeq = ++canvasNavSeq;
-      }
-    });
+    window.sidebar.onAgentsNavigate(handleAgentsNavigate);
     window.sidebar.agentsReady();
+    return () => disconnectBrowser();
   });
 </script>
 
@@ -177,13 +224,26 @@
     initialIssues={targetIssues}
     initialOutliner={targetOutlinerSeq}
     initialCanvas={targetCanvasSeq}
-    paletteProviders={[canvasPalette.provider]}
+    initialBrowser={targetBrowserSeq}
+    initialExtensions={targetExtensionsSeq}
+    paletteProviders={[canvasPalette.provider, browserPalette]}
     onCaptureScreenshot={() => window.sidebar.reviewCapture()}
     onThreadCreated={handleThreadCreated}
     onRestartToUpdate={() => window.sidebar.restartToUpdate()}
     fetchLinkTitle={(url) => window.sidebar.linkTitle(url)}
     fetchLinkIcon={(url) => window.sidebar.linkIcon(url)}
   >
+    {#snippet sidebarNavExtra()}
+      <BrowserSidebarTabs
+        store={browserStore}
+        browserActive={browserRouteActive}
+        extensionsActive={extensionsRouteActive}
+        onSelectTab={openBrowserTab}
+        onNewTab={() => openNewBrowserTab()}
+        onCloseTab={closeBrowserTab}
+        onOpenExtensions={openExtensionsView}
+      />
+    {/snippet}
     {#snippet outliner({ active })}
       <EmbeddedOutliner {active} targetThread={targetOutlinerThread} />
     {/snippet}
@@ -191,6 +251,27 @@
       {#if storeReady}
         <EmbeddedCanvas {active} hostConfig={canvasHostConfig} onActiveChange={canvasPalette.setActive} />
       {/if}
+    {/snippet}
+    {#snippet browserHeader()}
+      <BrowserHeader store={browserStore} onOpenExtensions={openExtensionsView} />
+    {/snippet}
+    {#snippet browser({ active, overlayBlocking })}
+      <BrowserViewport
+        store={browserStore}
+        {active}
+        {overlayBlocking}
+        onNewTab={() => openNewBrowserTab()}
+        onCloseActiveTab={() => {
+          const id = browserStore.snapshot.activeTabId;
+          if (id !== null) closeBrowserTab(id);
+        }}
+      />
+    {/snippet}
+    {#snippet extensionsHeader()}
+      <BrowserExtensionsHeader store={browserStore} onOpenUrl={(url: string) => openNewBrowserTab(url)} />
+    {/snippet}
+    {#snippet extensions()}
+      <BrowserExtensionsView store={browserStore} onOpenBrowser={() => agentsRoute.openBrowser()} />
     {/snippet}
   </AgentsView>
   <UpdateBubble bottom={98} right={16} />

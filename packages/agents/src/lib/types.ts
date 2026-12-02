@@ -31,8 +31,15 @@ export interface AgentsViewProps {
   initialIssues?: AgentIssuesTarget | null | undefined;
   initialOutliner?: number | null | undefined;
   initialCanvas?: number | null | undefined;
+  initialBrowser?: number | null | undefined;
+  initialExtensions?: number | null | undefined;
+  sidebarNavExtra?: Snippet | undefined;
   outliner?: Snippet<[{ active: boolean }]> | undefined;
   canvas?: Snippet<[{ active: boolean }]> | undefined;
+  browserHeader?: Snippet | undefined;
+  browser?: Snippet<[{ active: boolean; overlayBlocking: boolean }]> | undefined;
+  extensionsHeader?: Snippet | undefined;
+  extensions?: Snippet<[{ active: boolean }]> | undefined;
   paletteProviders?: readonly SurfacePaletteProvider[] | undefined;
   onCaptureScreenshot?: (() => Promise<{ bytes: Uint8Array; ext: string } | null>) | undefined;
   onThreadCreated?: ((environmentId: EnvironmentId, threadId: ThreadId) => void) | undefined;

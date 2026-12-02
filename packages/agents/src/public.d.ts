@@ -78,8 +78,15 @@ export interface AgentsViewProps {
   initialIssues?: AgentIssuesTarget | null | undefined;
   initialOutliner?: number | null | undefined;
   initialCanvas?: number | null | undefined;
+  initialBrowser?: number | null | undefined;
+  initialExtensions?: number | null | undefined;
+  sidebarNavExtra?: Snippet | undefined;
   outliner?: Snippet<[{ active: boolean }]> | undefined;
   canvas?: Snippet<[{ active: boolean }]> | undefined;
+  browserHeader?: Snippet | undefined;
+  browser?: Snippet<[{ active: boolean; overlayBlocking: boolean }]> | undefined;
+  extensionsHeader?: Snippet | undefined;
+  extensions?: Snippet<[{ active: boolean }]> | undefined;
   paletteProviders?: readonly SurfacePaletteProvider[] | undefined;
   onCaptureScreenshot?: (() => Promise<{ bytes: Uint8Array; ext: string } | null>) | undefined;
   onThreadCreated?: ((environmentId: string, threadId: string) => void) | undefined;
@@ -93,6 +100,12 @@ export const mruStore: {
   openQuick(): void;
   toggleQuick(): void;
   close(): void;
+};
+
+export const agentsRoute: {
+  readonly current: { readonly view: string };
+  openBrowser(): void;
+  openExtensions(): void;
 };
 
 export const AgentsView: Component<AgentsViewProps>;

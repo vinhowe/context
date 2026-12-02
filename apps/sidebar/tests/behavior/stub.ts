@@ -7,6 +7,7 @@
 import type { SidebarApi } from "../../src/preload/index";
 import type { Ev, EventData, EventType } from "../../src/shared/events";
 import type { Pushes, SidebarStatus, StoreOptions } from "../../src/shared/ipc";
+import { installBrowserApi } from "./browser-stub.ts";
 import { installHub, installSocket, type HubSide } from "./hub.ts";
 
 interface TestHooks {
@@ -55,6 +56,20 @@ interface TestHooks {
     | "openWriting"
     | "remindUp"
     | "onRemindSaid"
+  >;
+  /** Browser & extension-debug IPC stand-ins (installBrowserApi). */
+  browserApi?: SidebarApi["browser"];
+  canvasFramesApi?: Pick<
+    SidebarApi,
+    | "canvasFramesSync"
+    | "canvasFramesInput"
+    | "canvasFramesReload"
+    | "canvasFramesDispose"
+    | "canvasFramesSnapshot"
+    | "canvasFramesInspect"
+    | "onCanvasFramePaint"
+    | "onCanvasFrameStatus"
+    | "onCanvasFrameVideo"
   >;
 }
 
@@ -219,17 +234,19 @@ function installReviewApi(): void {
   };
 }
 
-const NOOP_CANVAS_FRAMES = {
-  canvasFramesSync: () => undefined,
-  canvasFramesInput: () => undefined,
-  canvasFramesReload: () => undefined,
-  canvasFramesDispose: () => undefined,
-  canvasFramesSnapshot: () => Promise.resolve(null),
-  canvasFramesInspect: () => Promise.resolve(null),
-  onCanvasFramePaint: () => () => undefined,
-  onCanvasFrameStatus: () => () => undefined,
-  onCanvasFrameVideo: () => () => undefined,
-};
+function installCanvasFramesApi(): void {
+  window.__test.canvasFramesApi = {
+    canvasFramesSync: () => undefined,
+    canvasFramesInput: () => undefined,
+    canvasFramesReload: () => undefined,
+    canvasFramesDispose: () => undefined,
+    canvasFramesSnapshot: () => Promise.resolve(null),
+    canvasFramesInspect: () => Promise.resolve(null),
+    onCanvasFramePaint: () => () => undefined,
+    onCanvasFrameStatus: () => () => undefined,
+    onCanvasFrameVideo: () => () => undefined,
+  };
+}
 
 function installWindowApi(): void {
   const test = window.__test;
@@ -237,30 +254,26 @@ function installWindowApi(): void {
   const tell = (name: string) => (args: unknown) => {
     test.record(name, args);
   };
-  if (!test.storeApi || !test.taskApi || !test.contentApi || !test.reviewApi)
-    throw new Error("installStoreApi, installTaskApi, installContentApi and installReviewApi run first");
+  const { storeApi, taskApi, contentApi, reviewApi, browserApi, canvasFramesApi } = test;
+  if (!storeApi || !taskApi || !contentApi || !reviewApi || !browserApi || !canvasFramesApi)
+    throw new Error("installStoreApi..installBrowserApi run first");
   const api: SidebarApi = {
-    ...test.storeApi,
-    ...test.taskApi,
-    ...test.contentApi,
-    ...test.reviewApi,
-    takeKeyboard: () => {
-      test.record("takeKeyboard", null);
-    },
-    yieldFocus: () => {
-      test.record("yield", null);
-    },
+    ...storeApi,
+    ...taskApi,
+    ...contentApi,
+    ...reviewApi,
+    ...canvasFramesApi,
+    browser: browserApi,
+    takeKeyboard: () => test.record("takeKeyboard", null),
+    yieldFocus: () => test.record("yield", null),
     onYielding: test.on("win:yielding"),
     onSummon: test.on("win:summon"),
-
     onWarm: test.on("win:warm"),
     onInset: test.on("win:inset"),
     reportFocus: (focused) => {
       structuredClone(focused);
     },
-    setColumns: (n) => {
-      test.record("setColumns", n);
-    },
+    setColumns: (n) => test.record("setColumns", n),
     summonDrawn: () => undefined,
     onCycle: test.on("win:cycle"),
     setLayout: (change) => {
@@ -276,7 +289,6 @@ function installWindowApi(): void {
     onStatus: test.on("wm:changed"),
     debug: () => Promise.resolve({ status: { ok: true } }),
     report: tell("report"),
-    // How long a frame took depends on the machine running the test, not on the sidebar.
     reportStall: () => undefined,
     openExternal: tell("openExternal"),
     openAsset: tell("openAsset"),
@@ -285,12 +297,9 @@ function installWindowApi(): void {
     onAgentsNavigate: test.on("agents:navigate"),
     popOut: tell("popOut"),
     copy: tell("copy"),
-    // Usage counts aren't anything the user sees: kept apart from the calls, for the list of
-    // features the run never uses.
     recordUsage: (counts) => {
       for (const c of structuredClone(counts)) test.usage.push(c.f);
     },
-    ...NOOP_CANVAS_FRAMES,
   };
   window.sidebar = api;
 }
@@ -305,5 +314,7 @@ export const STUB = [
   installTaskApi,
   installContentApi,
   installReviewApi,
+  installCanvasFramesApi,
+  installBrowserApi,
   installWindowApi,
 ];

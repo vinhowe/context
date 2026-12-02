@@ -2,6 +2,7 @@
 // Requests are asked by the renderer and answered by main (invoke/handle); commands are told to
 // main (send/on); pushes go from main to the renderer. Channels are named "<area>:<what>".
 // Main and preload both go through the typed helpers built on these maps, so they can't drift.
+import type { BrowserCommands, BrowserPushes, BrowserRequests } from "./browser-ipc";
 import type { Attachment, Id } from "./model";
 import type { Count } from "./usage";
 
@@ -213,7 +214,7 @@ export interface CanvasLiveFrameLintReport {
 }
 
 /** Renderer asks, main answers. */
-export interface Requests {
+export interface Requests extends BrowserRequests {
   /** Where the store keeps the log and syncs it. */
   "store:options": { args: []; result: StoreOptions };
   /** A web page's title (null: none, or it couldn't be fetched). */
@@ -246,7 +247,7 @@ export interface Requests {
 }
 
 /** Renderer tells main. */
-export interface Commands {
+export interface Commands extends BrowserCommands {
   /** Give the keyboard back to the app you came from. */
   "win:yield": [];
   /** A private thread on the page (or not any more): the window is out of screenshots meanwhile
@@ -309,6 +310,8 @@ export type AgentsOpenTarget =
   | { kind: "focus" }
   | { kind: "outliner"; threadId?: Id }
   | { kind: "canvas"; boardId?: string }
+  | { kind: "browser"; url?: string }
+  | { kind: "extensions" }
   | { kind: "thread"; environmentId: string; threadId: string }
   | { kind: "draft"; entryId: Id; title: string; text: string }
   | {
@@ -318,7 +321,7 @@ export type AgentsOpenTarget =
     };
 
 /** Main tells the renderer. */
-export interface Pushes {
+export interface Pushes extends BrowserPushes {
   /** What was said in reply to a reminder's notification (main/remind.ts). */
   "remind:said": { entry: Id; day: string; words: string };
   "wm:changed": SidebarStatus;

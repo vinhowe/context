@@ -19,17 +19,20 @@ interface Kept {
 
 const surfaceColor = () => (nativeTheme.shouldUseDarkColors ? "#171717" : "#fafafa");
 
+const AGENTS_OPEN_KINDS = new Set([
+  "focus",
+  "outliner",
+  "canvas",
+  "browser",
+  "extensions",
+  "thread",
+  "draft",
+  "issues",
+]);
+
 function isAgentsOpenTarget(value: unknown): value is AgentsOpenTarget {
   if (typeof value !== "object" || value === null || !("kind" in value)) return false;
-  const kind = value.kind;
-  return (
-    kind === "focus" ||
-    kind === "outliner" ||
-    kind === "canvas" ||
-    kind === "thread" ||
-    kind === "draft" ||
-    kind === "issues"
-  );
+  return typeof value.kind === "string" && AGENTS_OPEN_KINDS.has(value.kind);
 }
 
 export class AgentsWindow {
@@ -67,6 +70,10 @@ export class AgentsWindow {
         this.onRendererReady(this.win);
       }
     });
+  }
+
+  browserWindow(): BrowserWindow | null {
+    return this.win && !this.win.isDestroyed() ? this.win : null;
   }
 
   isVisible(): boolean {

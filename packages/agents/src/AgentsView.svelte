@@ -1,6 +1,5 @@
 <script lang="ts">
   import { setCopyStore } from "@context/dev-review";
-  import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
   import { untrack } from "svelte";
 
   import AgentsMain from "./components/AgentsMain.svelte";
@@ -12,7 +11,7 @@
   import { useCopyStore } from "./lib/copy";
   import { seedDefaultSshPeers } from "./lib/defaultPeers";
   import { applyInitialTarget } from "./lib/initialTarget";
-  import { formatIssueDraft, issuesStore, type Issue, type IssueThreadRef } from "./lib/issues.svelte";
+  import { formatIssueDraft, issuesStore, type Issue } from "./lib/issues.svelte";
   import { mainRegionForView } from "./lib/layout";
   import { layout, observeLayoutSizes, startLayoutKeys } from "./lib/layout.svelte";
   import { setLinkMeta } from "./lib/linkMeta";
@@ -32,6 +31,7 @@
   import { shellView } from "./lib/t3";
   import type { AgentDraftSeed, AgentsViewProps } from "./lib/types";
   import { cn } from "./lib/utils";
+  import { createViewActions } from "./lib/viewActions";
 
   const {
     embedded = false,
@@ -45,8 +45,15 @@
     initialIssues = null,
     initialOutliner = null,
     initialCanvas = null,
+    initialBrowser = null,
+    initialExtensions = null,
+    sidebarNavExtra,
     outliner,
     canvas,
+    browserHeader,
+    browser,
+    extensionsHeader,
+    extensions,
     paletteProviders = [],
     onCaptureScreenshot,
     onThreadCreated,
@@ -70,6 +77,14 @@
   const hasCanvas = $derived(canvas !== undefined);
   const canvasActive = $derived(hasCanvas && route.current.view === "canvas");
   let canvasMounted = $state(false);
+  const hasBrowser = $derived(browser !== undefined);
+  const browserActive = $derived(hasBrowser && route.current.view === "browser");
+  let browserMounted = $state(false);
+  const hasExtensions = $derived(extensions !== undefined);
+  const extensionsActive = $derived(hasExtensions && route.current.view === "extensions");
+  const overlayBlocking = $derived(
+    layout.sidebarOverlay || nav.help || Boolean(nav.picker) || Boolean(nav.confirm) || mruStore.mode !== "closed",
+  );
   const currentSwitchKey = $derived(routeSwitchKey(route.current, id));
   const switchTargets = $derived.by<SwitchTarget[]>(() => {
     const shells = new Map(knownMachines.map((machine) => [machine.id, shellView(machine.id)]));
@@ -134,8 +149,12 @@
       draft: initialDraft,
       openOutliner: initialOutliner,
       openCanvas: initialCanvas,
+      openBrowser: initialBrowser,
+      openExtensions: initialExtensions,
       hasOutliner: outliner !== undefined,
       hasCanvas: canvas !== undefined,
+      hasBrowser: browser !== undefined,
+      hasExtensions: extensions !== undefined,
       clearSpawning: () => (spawningIssue = null),
       setDraftSeed: (seed: AgentDraftSeed | null) => (draftSeed = seed),
     };
@@ -145,45 +164,24 @@
   $effect(() => {
     if (outlinerActive) outlinerMounted = true;
     if (canvasActive) canvasMounted = true;
-    if (!outlinerActive && !canvasActive && document.activeElement?.closest("[data-embedded-surface]")) {
+    if (browserActive) browserMounted = true;
+    if (
+      !outlinerActive &&
+      !canvasActive &&
+      !browserActive &&
+      !extensionsActive &&
+      document.activeElement?.closest("[data-embedded-surface]")
+    ) {
       nav.leaveEditor();
     }
   });
 
-  function handleSpawnIssue(issue: Issue): void {
-    layout.closeDrawer();
-    spawningIssue = issue;
-    draftSeed = null;
-    route.openNew();
-    nav.focus("form");
-  }
-
-  function handleOpenIssueThread(ref: IssueThreadRef): void {
-    layout.closeDrawer();
-    route.openThread(ref.environmentId as EnvironmentId, ref.threadId as ThreadId);
-    nav.focus("transcript");
-  }
-
-  function handleThreadCreated(envId: EnvironmentId, threadId: ThreadId): void {
-    const linked = spawningIssue;
-    spawningIssue = null;
-    draftSeed = null;
-    if (linked) void issuesStore.linkThread(linked.id, { environmentId: envId, threadId });
-    onThreadCreated?.(envId, threadId);
-  }
-
-  function handleSwitchTarget(target: SwitchTarget): void {
-    layout.closeDrawer();
-    spawningIssue = null;
-    draftSeed = null;
-    if (target.kind === "thread") {
-      route.openThread(target.environmentId, target.threadId);
-      nav.focus("transcript");
-    } else {
-      route.openIssues(target.tab, target.issueId);
-      nav.focus("issues");
-    }
-  }
+  const actions = createViewActions({
+    setSpawning: (issue) => (spawningIssue = issue),
+    getSpawning: () => spawningIssue,
+    clearDraft: () => (draftSeed = null),
+    onThreadCreated: (envId, threadId) => onThreadCreated?.(envId, threadId),
+  });
 
   function handleQuickAction(action: QuickActionId): void {
     nav.run(action, 1);
@@ -222,49 +220,15 @@
   $effect(() =>
     startSwitcherKeys({
       getMruTargets: () => orderMruTargets(switchTargets, mruStore.entries, currentSwitchKey),
-      onCommitMru: handleSwitchTarget,
+      onCommitMru: actions.switchTarget,
     }),
   );
   $effect(() => startSshPrompts());
-  $effect(() =>
-    nav.registerGlobal("newThread", () => {
-      layout.closeDrawer();
-      spawningIssue = null;
-      draftSeed = null;
-      route.openNew();
-      nav.focus("form");
-    }),
-  );
-  $effect(() =>
-    nav.registerGlobal("goIssues", () => {
-      layout.closeDrawer();
-      route.openIssues(issuesStore.verify.length > 0 ? "verify" : "ready");
-      nav.focus("issues");
-    }),
-  );
-  $effect(() =>
-    nav.registerGlobal("goVerify", () => {
-      layout.closeDrawer();
-      route.openIssues("verify");
-      nav.focus("issues");
-    }),
-  );
-  $effect(() =>
-    outliner
-      ? nav.registerGlobal("goOutliner", () => {
-          layout.closeDrawer();
-          route.openOutliner();
-        })
-      : undefined,
-  );
-  $effect(() =>
-    canvas
-      ? nav.registerGlobal("goCanvas", () => {
-          layout.closeDrawer();
-          route.openCanvas();
-        })
-      : undefined,
-  );
+  $effect(() => nav.registerGlobal("newThread", () => actions.newThread()));
+  $effect(() => nav.registerGlobal("goIssues", () => actions.goIssues()));
+  $effect(() => nav.registerGlobal("goVerify", () => actions.goVerify()));
+  $effect(() => (outliner ? nav.registerGlobal("goOutliner", () => actions.goOutliner()) : undefined));
+  $effect(() => (canvas ? nav.registerGlobal("goCanvas", () => actions.goCanvas()) : undefined));
   $effect(() => (onExit ? nav.registerGlobal("exit", () => onExit()) : undefined));
 </script>
 
@@ -281,7 +245,7 @@
   data-sidebar-collapsed={layout.sidebarDocked ? undefined : ""}
   bind:this={root}
 >
-  <Sidebar localId={id} {hasOutliner} {hasCanvas} {onExit} />
+  <Sidebar localId={id} {hasOutliner} {hasCanvas} navExtra={sidebarNavExtra} {onExit} />
   <main class="@container flex min-h-0 min-w-0 flex-col" bind:this={mainEl}>
     <AgentsMain
       {id}
@@ -291,18 +255,26 @@
       {canvas}
       {canvasMounted}
       {canvasActive}
+      {browserHeader}
+      {browser}
+      {browserMounted}
+      {browserActive}
+      {overlayBlocking}
+      {extensionsHeader}
+      {extensions}
+      {extensionsActive}
       {threadMachine}
       {threadMachineKnown}
       {gaveUp}
       {activeDraft}
-      onSpawnIssue={handleSpawnIssue}
-      onOpenIssueThread={handleOpenIssueThread}
-      onThreadCreated={handleThreadCreated}
+      onSpawnIssue={actions.spawnIssue}
+      onOpenIssueThread={actions.openIssueThread}
+      onThreadCreated={actions.threadCreated}
       {onCaptureScreenshot}
       {onRestartToUpdate}
     />
   </main>
-  {#if !outlinerActive && !canvasActive}<StatusLine />{/if}
+  {#if !outlinerActive && !canvasActive && !browserActive && !extensionsActive}<StatusLine />{/if}
 </div>
 <AgentsOverlays
   targets={switchTargets}
@@ -310,6 +282,6 @@
   {hasOutliner}
   {hasCanvas}
   {paletteProviders}
-  onSelectTarget={handleSwitchTarget}
+  onSelectTarget={actions.switchTarget}
   onSelectAction={handleQuickAction}
 />

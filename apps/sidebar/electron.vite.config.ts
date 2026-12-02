@@ -99,7 +99,7 @@ export default defineConfig({
   preload: {
     resolve: { alias: { $shared: shared } },
     build: {
-      externalizeDeps: true,
+      externalizeDeps: { exclude: ["electron-chrome-extensions"] },
       rolldownOptions: {
         input: {
           index: resolve(__dirname, "src/preload/index.ts"),

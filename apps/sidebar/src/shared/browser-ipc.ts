@@ -1,0 +1,133 @@
+// Shared browser & extension-debug IPC types crossed between main, preload, and the Context window.
+
+export const BROWSER_PARTITION = "persist:browser";
+
+export interface BrowserTabSummary {
+  readonly id: number;
+  readonly title: string;
+  readonly url: string;
+  readonly loading: boolean;
+  readonly canGoBack: boolean;
+  readonly canGoForward: boolean;
+  readonly zoom: number;
+  readonly favicon: string;
+}
+
+export type BrowserDownloadStatus = "progressing" | "paused" | "completed" | "cancelled" | "interrupted";
+
+export interface BrowserDownloadSummary {
+  readonly id: string;
+  readonly filename: string;
+  readonly url: string;
+  readonly savePath: string;
+  readonly receivedBytes: number;
+  readonly totalBytes: number;
+  readonly status: BrowserDownloadStatus;
+}
+
+export type BrowserDownloadAction = "pause" | "resume" | "cancel" | "open" | "reveal";
+
+export interface BrowserFindResult {
+  readonly activeMatchOrdinal: number;
+  readonly matches: number;
+}
+
+type ExtensionSource = "unpacked" | "webstore";
+export type ExtensionLogSource = "service-worker" | "popup" | "page" | "load";
+export type ExtensionLogLevel = "log" | "info" | "warn" | "error";
+
+export interface ExtensionServiceWorkerInfo {
+  readonly status: "running" | "stopped" | "none";
+  readonly versionId: number | null;
+  readonly scope: string | null;
+  readonly scriptUrl: string | null;
+}
+
+export interface BrowserExtensionInfo {
+  readonly id: string;
+  readonly name: string;
+  readonly version: string;
+  readonly description: string;
+  readonly path: string;
+  readonly source: ExtensionSource;
+  readonly manifestVersion: number;
+  readonly permissions: readonly string[];
+  readonly hostPermissions: readonly string[];
+  readonly serviceWorker: ExtensionServiceWorkerInfo;
+  readonly hasPopup: boolean;
+  readonly hasOptions: boolean;
+  readonly errorCount: number;
+  readonly warningCount: number;
+}
+
+export interface BrowserExtensionLogEntry {
+  readonly id: string;
+  readonly extensionId: string;
+  readonly at: number;
+  readonly source: ExtensionLogSource;
+  readonly level: ExtensionLogLevel;
+  readonly message: string;
+  readonly sourceUrl: string;
+  readonly lineNumber: number;
+}
+
+export interface BrowserStateSnapshot {
+  readonly tabs: readonly BrowserTabSummary[];
+  readonly activeTabId: number | null;
+  readonly downloads: readonly BrowserDownloadSummary[];
+  readonly extensions: readonly BrowserExtensionInfo[];
+  readonly extensionLogs: readonly BrowserExtensionLogEntry[];
+  readonly versions: { readonly electron: string; readonly chrome: string };
+  readonly partition: string;
+}
+
+export interface BrowserViewportLayout {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly visible: boolean;
+}
+
+export interface BrowserActionResult {
+  readonly ok: boolean;
+  readonly error?: string;
+  readonly id?: string;
+}
+
+export interface BrowserRequests {
+  "browser:state": { args: []; result: BrowserStateSnapshot };
+  "browser:new-tab": { args: [url?: string]; result: number | null };
+  "browser:select-tab": { args: [id: number]; result: undefined };
+  "browser:close-tab": { args: [id: number]; result: undefined };
+  "browser:navigate": { args: [input: string]; result: undefined };
+  "browser:nav": { args: [action: "back" | "forward" | "reload" | "stop"]; result: undefined };
+  "browser:zoom": { args: [delta: "in" | "out" | "reset"]; result: undefined };
+  "browser:find": { args: [text: string, forward: boolean, findNext: boolean]; result: undefined };
+  "browser:stop-find": { args: []; result: undefined };
+  "browser:print": { args: []; result: undefined };
+  "browser:save-pdf": { args: []; result: BrowserActionResult };
+  "browser:devtools": { args: []; result: undefined };
+  "browser:download-action": { args: [id: string, action: BrowserDownloadAction]; result: undefined };
+  "browser:clear-downloads": { args: []; result: undefined };
+  "browser:ext-load-unpacked": { args: []; result: BrowserActionResult };
+  "browser:ext-reload": { args: [id: string]; result: BrowserActionResult };
+  "browser:ext-remove": { args: [id: string]; result: BrowserActionResult };
+  "browser:ext-install-id": { args: [input: string]; result: BrowserActionResult };
+  "browser:ext-start-sw": { args: [id: string]; result: BrowserActionResult };
+  "browser:ext-inspect-sw": { args: [id: string]; result: BrowserActionResult };
+  "browser:ext-open-options": { args: [id: string]; result: BrowserActionResult };
+  "browser:ext-open-popup": { args: [id: string, devtools?: boolean]; result: BrowserActionResult };
+  "browser:ext-reveal-path": { args: [id: string]; result: BrowserActionResult };
+  "browser:ext-clear-logs": { args: [id?: string]; result: undefined };
+}
+
+export interface BrowserCommands {
+  "browser:layout": [layout: BrowserViewportLayout];
+}
+
+export interface BrowserPushes {
+  "browser:state": BrowserStateSnapshot;
+  "browser:find-result": BrowserFindResult;
+  "browser:downloads-open": boolean;
+}

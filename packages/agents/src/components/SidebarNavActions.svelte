@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import ListChecks from "@lucide/svelte/icons/list-checks";
   import ListTree from "@lucide/svelte/icons/list-tree";
   import PenTool from "@lucide/svelte/icons/pen-tool";
@@ -15,9 +16,11 @@
   const {
     hasOutliner = false,
     hasCanvas = false,
+    extra,
   }: {
     hasOutliner?: boolean | undefined;
     hasCanvas?: boolean | undefined;
+    extra?: Snippet | undefined;
   } = $props();
 </script>
 
@@ -91,4 +94,5 @@
       <Kbd>gc</Kbd>
     </Button>
   {/if}
+  {@render extra?.()}
 </div>

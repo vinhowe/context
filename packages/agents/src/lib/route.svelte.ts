@@ -10,6 +10,8 @@ export type Route =
   | { readonly view: "new" }
   | { readonly view: "outliner" }
   | { readonly view: "canvas" }
+  | { readonly view: "browser" }
+  | { readonly view: "extensions" }
   | { readonly view: "issues"; readonly tab: IssueTab; readonly issueId?: string | undefined }
   | {
       readonly view: "thread";
@@ -22,9 +24,24 @@ function isIssueTab(value: string | undefined): value is IssueTab {
   return value !== undefined && (ISSUE_TABS as readonly string[]).includes(value);
 }
 
+const HASH_ROUTES: Readonly<Record<string, Route>> = {
+  "#outliner": { view: "outliner" },
+  "#canvas": { view: "canvas" },
+  "#browser": { view: "browser" },
+  "#extensions": { view: "extensions" },
+};
+
+const SIMPLE_SAVED_ROUTES: Readonly<Record<string, Route>> = {
+  new: { view: "new" },
+  outliner: { view: "outliner" },
+  canvas: { view: "canvas" },
+  browser: { view: "browser" },
+  extensions: { view: "extensions" },
+};
+
 function parseRoute(hash: string): Route {
-  if (hash === "#outliner") return { view: "outliner" };
-  if (hash === "#canvas") return { view: "canvas" };
+  const direct = HASH_ROUTES[hash];
+  if (direct) return direct;
   const issuesMatch = /^#issues(?:\/([^/]+))?(?:\/([^/]+))?$/.exec(hash);
   if (issuesMatch) {
     const [, first, second] = issuesMatch;
@@ -49,16 +66,16 @@ function nonEmptyString(value: unknown): string | undefined {
 }
 
 function parseSavedRoute(parsed: Record<string, unknown>): Route | null {
-  if (parsed.view === "new") return { view: "new" };
-  if (parsed.view === "outliner") return { view: "outliner" };
-  if (parsed.view === "canvas") return { view: "canvas" };
-  if (parsed.view === "issues") {
+  const view = typeof parsed.view === "string" ? parsed.view : "";
+  const simple = SIMPLE_SAVED_ROUTES[view];
+  if (simple) return simple;
+  if (view === "issues") {
     const rawTab = nonEmptyString(parsed.tab);
     const tab: IssueTab = isIssueTab(rawTab) ? rawTab : "ready";
     const issueId = nonEmptyString(parsed.issueId);
     return { view: "issues", tab, ...(issueId ? { issueId } : {}) };
   }
-  if (parsed.view === "thread") {
+  if (view === "thread") {
     const threadId = nonEmptyString(parsed.threadId);
     if (!threadId) return null;
     const env = nonEmptyString(parsed.environmentId);
@@ -145,6 +162,20 @@ export const route = {
     saveRoute(current);
     if (hashRouting && typeof window !== "undefined") {
       window.location.hash = "canvas";
+    }
+  },
+  openBrowser() {
+    current = { view: "browser" };
+    saveRoute(current);
+    if (hashRouting && typeof window !== "undefined") {
+      window.location.hash = "browser";
+    }
+  },
+  openExtensions() {
+    current = { view: "extensions" };
+    saveRoute(current);
+    if (hashRouting && typeof window !== "undefined") {
+      window.location.hash = "extensions";
     }
   },
   openNew() {
