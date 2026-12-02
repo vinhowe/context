@@ -19,6 +19,26 @@
   /* Concentric geometric insets (mira compact density, strict 4px grid) */
   --inset-bar: 4px;
   --inset-panel: 12px;
+
+  /* Surface OKLCH lightness & per-icon gain used by <Icon> mean-preserving contrast compensation */
+  --icon-surface-l: 0.985;
+  --icon-gain: 1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not(.light) {
+    --icon-surface-l: 0.185;
+  }
+}
+
+[data-theme="dark"],
+.dark {
+  --icon-surface-l: 0.185;
+}
+
+[data-theme="light"],
+.light {
+  --icon-surface-l: 0.985;
 }
 
 @theme {

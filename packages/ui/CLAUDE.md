@@ -10,9 +10,10 @@ Non-focus-trapping Svelte 5 UI primitives shared across `apps/canvas-web`, `pack
   - `packages/ui/src/icons/canvas-icons.ts` (canvas tools, alignment, typography, keycaps)
   - `packages/ui/src/icons/status-icons.ts` (status, arrows, chevrons, alerts, media, connectivity)
   - `packages/ui/src/icons/workspace-icons.ts` (agents, git, files, lists, browser, devices)
-- **Visual contract (`packages/ui/src/Icon.svelte`):**
-  - Directional top-left `(36, 28)` → bottom-right `(220, 228)` studio key-light gradient using `currentColor` + `stop-opacity` (`Opacity Floor = 0.38`, `T1 Gradient = 100%`: Tier 1 `1.00 → 0.38`, Tier 2 `0.71 → 0.38`, Tier 3 `0.51 → 0.28`).
-  - Every tier is precomposed via SVG `<mask>` (union of same-tier strokes in `#fff`, higher tiers punched out in `#000`) so overlapping strokes never double-expose on any background.
+- **Visual contract (`packages/ui/src/Icon.svelte` & `icons/lighting.ts`):**
+  - Top-left `(36, 28)` → bottom-right `(220, 228)` studio key-light gradient (`Floor = 0.38`, `T1 = 100%`) with Lambertian `45%` mid-stop (T1 `1.00→0.86→0.38`, T2 `0.71→0.62→0.38`, T3 `0.51→0.44→0.28`).
+  - Per-icon contrast gain (`--icon-gain` + `--icon-surface-l`) lifts alpha then OKLCH lightness away from the surface so average icon contrast matches `currentColor` text.
+  - Precomposed per tier via SVG `<mask>` so overlapping strokes never double-expose.
 
 ## Adding a Missing Icon
 
