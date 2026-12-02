@@ -7,17 +7,21 @@ mod node;
 mod prefs;
 mod semantic;
 mod sync;
+mod text_style;
 
 pub use command::{AtomicPatch, Command, NodeOp, NodeTransform, Rejection};
 pub use input::{InputEvent, StylusSample};
 pub use node::{
-    AgentTurnId, BlobHash, BoardId, CardChrome, CardStyle, ConnectorCap, ConnectorEndpoint,
-    FolderId, InkPointDelta, InkStroke, MediaSource, Node, NodeId, NodeKind, TextAlign, TextFont,
-    TextSizing, is_safe_widget_snapshot_url, is_valid_media_mime,
+    AgentTurnId, BlobHash, BoardId, ConnectorCap, ConnectorEndpoint, FolderId, InkPointDelta,
+    InkStroke, MediaSource, Node, NodeId, NodeKind, is_safe_widget_snapshot_url,
+    is_valid_media_mime,
 };
 pub use prefs::{EraserMode, ToolPreferences};
 pub use semantic::{SemanticNode, SemanticRole, SemanticTree};
 pub use sync::{
     ClientId, ClientKind, DraftRectKind, EphemeralDraft, EphemeralScene, InkLiveTransform,
     LiveNodePose, OpId, PeerPresence, SyncClientMsg, SyncServerMsg, deterministic_peer_hue,
+};
+pub use text_style::{
+    CardChrome, CardStyle, DEFAULT_NEW_TEXT_FONT_SIZE, TextAlign, TextFont, TextSizing,
 };

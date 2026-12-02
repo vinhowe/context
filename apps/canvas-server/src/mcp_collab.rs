@@ -458,7 +458,7 @@ impl BoardHub {
             kind: NodeKind::Card {
                 text_key: critique_id.0.clone(),
                 fill: spec.severity.card_fill(),
-                style: CardStyle::default(),
+                style: CardStyle::card(),
             },
             extra,
         };

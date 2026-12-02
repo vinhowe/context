@@ -52,12 +52,12 @@ export const TEXT_SIZING_OPTIONS: readonly TextSizingOption[] = [
   { id: "fixed", copyId: "text_sizing.fixed" },
 ];
 
-/** Canonical FigJam-style text size presets matching Rust `canvas_engine::TEXT_SIZE_PRESETS`. */
+/** Canonical FigJam whiteboard text size presets matching Rust `canvas_engine::TEXT_SIZE_PRESETS`. */
 export const TEXT_SIZE_PRESETS: readonly TextSizePreset[] = [
-  { id: "sm", shortLabel: "S", copyId: "text_size.preset_sm", sizePx: 12 },
-  { id: "md", shortLabel: "M", copyId: "text_size.preset_md", sizePx: 16 },
-  { id: "lg", shortLabel: "L", copyId: "text_size.preset_lg", sizePx: 24 },
-  { id: "xl", shortLabel: "XL", copyId: "text_size.preset_xl", sizePx: 36 },
+  { id: "sm", shortLabel: "S", copyId: "text_size.preset_sm", sizePx: 16 },
+  { id: "md", shortLabel: "M", copyId: "text_size.preset_md", sizePx: 24 },
+  { id: "lg", shortLabel: "L", copyId: "text_size.preset_lg", sizePx: 40 },
+  { id: "xl", shortLabel: "XL", copyId: "text_size.preset_xl", sizePx: 64 },
 ];
 
 /** Match a uniform selection font size to its canonical preset, or `null` when mixed/custom. */

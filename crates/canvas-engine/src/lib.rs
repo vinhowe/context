@@ -1078,7 +1078,7 @@ impl CanvasEngine {
     /// # Errors
     /// Returns [`Rejection`] if geometry is non-finite.
     pub fn create_card(&mut self, bounds: Rect, label: &str) -> Result<NodeId, Rejection> {
-        self.create_styled_card(bounds, label, CardStyle::default())
+        self.create_styled_card(bounds, label, CardStyle::card())
     }
 
     /// Deterministically create a styled Card or Loose Text node through `Command::CreateNode`.

@@ -1189,7 +1189,7 @@ mod tests {
                         kind: NodeKind::Card {
                             text_key: "card:render1".to_owned(),
                             fill: Oklch::new(0.99, 0.0, 0.0, 1.0),
-                            style: canvas_schema::CardStyle::default(),
+                            style: canvas_schema::CardStyle::card(),
                         },
                         extra: BTreeMap::new(),
                     },

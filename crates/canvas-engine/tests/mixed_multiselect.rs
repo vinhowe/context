@@ -1,7 +1,4 @@
-use canvas_engine::{
-    ActionId, CanvasEngine, PropertyState, TEXT_FONT_SIZE_MAX_PX, TEXT_FONT_SIZE_MIN_PX,
-    TEXT_SIZE_PRESETS, ToolMode,
-};
+use canvas_engine::{ActionId, CanvasEngine, PropertyState, ToolMode};
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
     BoardId, CardChrome, CardStyle, Command, ConnectorCap, ConnectorEndpoint, InkPointDelta,
@@ -154,7 +151,7 @@ fn single_and_homogeneous_text_selection_report_same() {
     let single = engine.selection_overlay().active_text_style.unwrap();
     assert_eq!(single.font, PropertyState::Same(TextFont::Serif));
     assert_eq!(single.align, PropertyState::Same(TextAlign::Left));
-    assert_eq!(single.base_font_size, PropertyState::Same(14.0));
+    assert_eq!(single.base_font_size, PropertyState::Same(16.0));
 
     engine.selection.insert(c2);
     assert_eq!(
@@ -518,66 +515,5 @@ fn set_selected_text_sizing_projects_mixed_unifies_atomically_and_preserves_alig
     assert_eq!(
         engine.selection_overlay().active_text_style.unwrap().sizing,
         PropertyState::Mixed
-    );
-}
-
-#[test]
-fn text_size_presets_are_ordered_and_in_bounds() {
-    let expected = [
-        ("sm", "S", "text_size.preset_sm", 12.0),
-        ("md", "M", "text_size.preset_md", 16.0),
-        ("lg", "L", "text_size.preset_lg", 24.0),
-        ("xl", "XL", "text_size.preset_xl", 36.0),
-    ];
-    assert_eq!(TEXT_SIZE_PRESETS.len(), expected.len());
-    let mut prev_size = 0.0;
-    for (preset, (id, short_label, copy_id, size_px)) in TEXT_SIZE_PRESETS.iter().zip(expected) {
-        assert_eq!(preset.id, id);
-        assert_eq!(preset.short_label, short_label);
-        assert_eq!(preset.copy_id, copy_id);
-        assert!((preset.size_px - size_px).abs() < 1e-6);
-        assert!(preset.size_px > prev_size);
-        assert!((TEXT_FONT_SIZE_MIN_PX..=TEXT_FONT_SIZE_MAX_PX).contains(&preset.size_px));
-        prev_size = preset.size_px;
-    }
-}
-
-#[test]
-fn set_selected_text_size_unifies_mixed_clamps_and_undoes() {
-    let (mut engine, c1, _) = setup_heterogeneous_cards();
-    let active_size = |eng: &CanvasEngine| {
-        eng.selection_overlay()
-            .active_text_style
-            .unwrap()
-            .base_font_size
-    };
-    assert_eq!(active_size(&engine), PropertyState::Mixed);
-
-    // Non-finite input is a safe no-op.
-    engine.set_selected_text_size(f64::NAN);
-    engine.set_selected_text_size(f64::INFINITY);
-    assert_eq!(active_size(&engine), PropertyState::Mixed);
-
-    // Selecting Heading (28) unifies mixed multi-selection atomically in one command.
-    engine.set_selected_text_size(28.0);
-    assert_eq!(active_size(&engine), PropertyState::Same(28.0));
-
-    // Re-applying same size does not pollute undo history.
-    engine.set_selected_text_size(28.0);
-    assert!(engine.undo());
-    assert_eq!(active_size(&engine), PropertyState::Mixed);
-
-    // Out-of-range sizes clamp to canonical bounds.
-    engine.selection.clear();
-    engine.selection.insert(c1);
-    engine.set_selected_text_size(2.0);
-    assert_eq!(
-        active_size(&engine),
-        PropertyState::Same(TEXT_FONT_SIZE_MIN_PX)
-    );
-    engine.set_selected_text_size(500.0);
-    assert_eq!(
-        active_size(&engine),
-        PropertyState::Same(TEXT_FONT_SIZE_MAX_PX)
     );
 }

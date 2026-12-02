@@ -110,18 +110,18 @@ void test("TEXT_SIZE_PRESETS matches Rust, iPad, and copy catalog in exact 3-way
 });
 
 void test("matchingTextSizePreset and formatTextSizeTrigger handle FigJam presets, custom pts, and Mixed", () => {
-  assert.equal(matchingTextSizePreset(12)?.id, "sm");
-  assert.equal(matchingTextSizePreset(16.1)?.id, "md");
-  assert.equal(matchingTextSizePreset(24)?.id, "lg");
-  assert.equal(matchingTextSizePreset(36)?.id, "xl");
+  assert.equal(matchingTextSizePreset(16)?.id, "sm");
+  assert.equal(matchingTextSizePreset(24.1)?.id, "md");
+  assert.equal(matchingTextSizePreset(40)?.id, "lg");
+  assert.equal(matchingTextSizePreset(64)?.id, "xl");
   assert.equal(matchingTextSizePreset(14), null);
   assert.equal(matchingTextSizePreset(22), null);
   assert.equal(matchingTextSizePreset(null), null);
 
-  assert.equal(formatTextSizeTrigger(12), "S");
-  assert.equal(formatTextSizeTrigger(16), "M");
-  assert.equal(formatTextSizeTrigger(24), "L");
-  assert.equal(formatTextSizeTrigger(36), "XL");
+  assert.equal(formatTextSizeTrigger(16), "S");
+  assert.equal(formatTextSizeTrigger(24), "M");
+  assert.equal(formatTextSizeTrigger(40), "L");
+  assert.equal(formatTextSizeTrigger(64), "XL");
   assert.equal(formatTextSizeTrigger(14), "14");
   assert.equal(formatTextSizeTrigger(21.6), "22");
   assert.equal(formatTextSizeTrigger(null), "Mixed");

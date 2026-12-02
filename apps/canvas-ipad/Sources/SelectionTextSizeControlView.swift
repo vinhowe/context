@@ -25,12 +25,12 @@ struct SelectionTextSizeControlView: View {
     let sizePx: Double
   }
 
-  /// Canonical FigJam-style text size presets matching Rust `canvas_engine::TEXT_SIZE_PRESETS`.
+  /// Canonical FigJam whiteboard text size presets matching Rust `canvas_engine::TEXT_SIZE_PRESETS`.
   static let presets: [TextSizePreset] = [
-    TextSizePreset(id: "sm", shortLabel: "S", copyId: "text_size.preset_sm", fallback: "Small", sizePx: 12),
-    TextSizePreset(id: "md", shortLabel: "M", copyId: "text_size.preset_md", fallback: "Medium", sizePx: 16),
-    TextSizePreset(id: "lg", shortLabel: "L", copyId: "text_size.preset_lg", fallback: "Large", sizePx: 24),
-    TextSizePreset(id: "xl", shortLabel: "XL", copyId: "text_size.preset_xl", fallback: "Extra large", sizePx: 36),
+    TextSizePreset(id: "sm", shortLabel: "S", copyId: "text_size.preset_sm", fallback: "Small", sizePx: 16),
+    TextSizePreset(id: "md", shortLabel: "M", copyId: "text_size.preset_md", fallback: "Medium", sizePx: 24),
+    TextSizePreset(id: "lg", shortLabel: "L", copyId: "text_size.preset_lg", fallback: "Large", sizePx: 40),
+    TextSizePreset(id: "xl", shortLabel: "XL", copyId: "text_size.preset_xl", fallback: "Extra large", sizePx: 64),
   ]
 
   private var activePreset: TextSizePreset? {

@@ -282,7 +282,7 @@ pub(super) fn finish_create_card(engine: &mut CanvasEngine, start_world: Vec2, e
         )
     };
     engine.set_tool_mode(ToolMode::Select);
-    if let Ok(id) = engine.create_styled_card(bounds, "", CardStyle::default()) {
+    if let Ok(id) = engine.create_styled_card(bounds, "", CardStyle::card()) {
         engine.selection.clear();
         engine.selection.insert(id.clone());
         let _ = engine.begin_editing_node(&id);

@@ -25,31 +25,31 @@ pub struct TextSizePreset {
     pub size_px: f64,
 }
 
-/// Canonical ordered FigJam-style text size presets (`Small` through `Extra large`).
+/// Canonical ordered `FigJam` whiteboard text size presets (`Small` through `Extra large`).
 pub const TEXT_SIZE_PRESETS: &[TextSizePreset] = &[
     TextSizePreset {
         id: "sm",
         short_label: "S",
         copy_id: "text_size.preset_sm",
-        size_px: 12.0,
+        size_px: 16.0,
     },
     TextSizePreset {
         id: "md",
         short_label: "M",
         copy_id: "text_size.preset_md",
-        size_px: 16.0,
+        size_px: 24.0,
     },
     TextSizePreset {
         id: "lg",
         short_label: "L",
         copy_id: "text_size.preset_lg",
-        size_px: 24.0,
+        size_px: 40.0,
     },
     TextSizePreset {
         id: "xl",
         short_label: "XL",
         copy_id: "text_size.preset_xl",
-        size_px: 36.0,
+        size_px: 64.0,
     },
 ];
 
