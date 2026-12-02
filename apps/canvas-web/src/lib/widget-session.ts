@@ -47,6 +47,8 @@ interface WidgetBridgeDeps {
   updateWidgetRuntime: (commit: WidgetRuntimeCommit) => boolean;
   isReadOnly?: (() => boolean) | undefined;
   captureRasterSnapshot?: ((req: WidgetRasterCaptureRequest) => Promise<string | null>) | undefined;
+  isCaptureBusy?: (() => boolean) | undefined;
+  scheduleCaptureIdle?: ((cb: () => void) => () => void) | undefined;
   onWidgetsUpdated: (view: WidgetViewState) => void;
   onCommitUi: () => void;
 }
@@ -58,6 +60,8 @@ export interface WidgetController {
   deactivate(capturedSnapshot?: string | null): void;
   handleSandboxMessage(nodeId: string, raw: unknown): boolean;
   handleTimeout(nodeId: string): void;
+  noteActivity(): void;
+  noteIdle(): void;
   reset(): void;
 }
 
@@ -268,14 +272,20 @@ function createControllerState(deps: WidgetBridgeDeps): ControllerState {
     domSnapshotByNodeId: new Map(),
     autoCapturedKeys: new Set<string>(),
     dirtySnapshotIds: new Set<string>(),
-    captures: createSerializedCaptureQueue<WidgetRasterCaptureRequest>(async (nodeId, req, isStale) => {
-      const url = deps.captureRasterSnapshot ? await deps.captureRasterSnapshot(req) : null;
-      if (!isStale() && url && isSafeImageDataUrl(url) && !state.erroredThisTurn.has(nodeId)) {
-        state.dirtySnapshotIds.delete(nodeId);
-        deps.updateWidgetRuntime({ nodeId, snapshotDataUrl: url });
-        deps.onCommitUi();
-      }
-    }),
+    captures: createSerializedCaptureQueue<WidgetRasterCaptureRequest>(
+      async (nodeId, req, isStale) => {
+        const url = deps.captureRasterSnapshot ? await deps.captureRasterSnapshot(req) : null;
+        if (isStale() || state.erroredThisTurn.has(nodeId)) return;
+        if (url && isSafeImageDataUrl(url)) {
+          state.dirtySnapshotIds.delete(nodeId);
+          deps.updateWidgetRuntime({ nodeId, snapshotDataUrl: url });
+          deps.onCommitUi();
+        } else if (deps.isCaptureBusy?.()) {
+          state.captures.enqueue(nodeId, req);
+        }
+      },
+      { isBusy: deps.isCaptureBusy, scheduleIdle: deps.scheduleCaptureIdle },
+    ),
     domRevSeq: 0,
     budget: new LiveWidgetBudget(),
     lastVisibleById: new Map(),
@@ -304,6 +314,8 @@ export function createWidgetController(deps: WidgetBridgeDeps): WidgetController
     },
     handleSandboxMessage: (nodeId, raw) => handleWidgetMessage(deps, state, nodeId, raw),
     handleTimeout: (nodeId) => failActiveWidget(deps, state, nodeId, "Widget timed out before becoming ready"),
+    noteActivity: () => state.captures.defer(),
+    noteIdle: () => state.captures.resume(),
     reset() {
       state.lastActive = null;
       state.sessionSnapshotSet = false;

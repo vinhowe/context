@@ -207,21 +207,72 @@ export class LiveWidgetBudget {
   }
 }
 
+export interface CaptureQueueOptions {
+  isBusy?: (() => boolean) | undefined;
+  scheduleIdle?: ((cb: () => void) => () => void) | undefined;
+}
+
 export interface SerializedCaptureQueue<TReq> {
   enqueue(key: string, req: TReq): void;
+  defer(): void;
+  resume(): void;
   reset(): void;
 }
 
-/** Strictly 1-at-a-time deduplicated FIFO async queue with generation-based cancellation on reset. */
+const DEFAULT_IDLE_QUIET_MS = 350;
+const DEFAULT_IDLE_TIMEOUT_MS = 1000;
+
+interface IdleCallbackWindow {
+  requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+  cancelIdleCallback?: (id: number) => void;
+}
+
+/** Schedule a non-urgent capture after a quiet delay + browser idle slot (returns a cancel handle). */
+export function scheduleBrowserIdleCapture(cb: () => void, quietMs = DEFAULT_IDLE_QUIET_MS): () => void {
+  let idleId: number | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+    timer = null;
+    const win = globalThis as unknown as IdleCallbackWindow;
+    if (typeof win.requestIdleCallback === "function") {
+      idleId = win.requestIdleCallback(
+        () => {
+          idleId = null;
+          cb();
+        },
+        { timeout: DEFAULT_IDLE_TIMEOUT_MS },
+      );
+      return;
+    }
+    cb();
+  }, quietMs);
+  return () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    if (idleId !== null) {
+      const win = globalThis as unknown as IdleCallbackWindow;
+      win.cancelIdleCallback?.(idleId);
+      idleId = null;
+    }
+  };
+}
+
+/** Strictly 1-at-a-time deduplicated FIFO async queue with idle gating and generation-based cancellation on reset. */
 export function createSerializedCaptureQueue<TReq>(
   run: (key: string, req: TReq, isStale: () => boolean) => Promise<void>,
+  opts?: CaptureQueueOptions,
 ): SerializedCaptureQueue<TReq> {
   const queue = new Map<string, TReq>();
   let running = false;
   let gen = 0;
-
-  const drain = (): void => {
-    if (running) return;
+  let cancelIdle: (() => void) | null = null;
+  const clearIdle = (): void => {
+    cancelIdle?.();
+    cancelIdle = null;
+  };
+  const startNext = (): void => {
+    if (running || opts?.isBusy?.()) return;
     const first = queue.entries().next();
     if (first.done) return;
     const [key, req] = first.value;
@@ -232,16 +283,28 @@ export function createSerializedCaptureQueue<TReq>(
       .catch(() => undefined)
       .finally(() => {
         running = false;
-        if (myGen === gen) drain();
+        if (myGen === gen) scheduleDrain();
       });
   };
-
+  const scheduleDrain = (): void => {
+    if (running || queue.size === 0) return;
+    if (opts?.isBusy?.()) return clearIdle();
+    if (!opts?.scheduleIdle) return startNext();
+    if (cancelIdle !== null) return;
+    cancelIdle = opts.scheduleIdle(() => {
+      cancelIdle = null;
+      startNext();
+    });
+  };
   return {
     enqueue(key, req): void {
       queue.set(key, req);
-      drain();
+      scheduleDrain();
     },
+    defer: clearIdle,
+    resume: scheduleDrain,
     reset(): void {
+      clearIdle();
       queue.clear();
       gen += 1;
     },

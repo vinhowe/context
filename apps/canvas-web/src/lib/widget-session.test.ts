@@ -415,4 +415,83 @@ void describe("createWidgetController & blast-radius isolation", () => {
     for (let i = 0; i < 4; i++) await Promise.resolve();
     assert.deepEqual(capturedIds, ["w1", "w2"]);
   });
+
+  void it("defers offscreen raster captures while camera/pointer is busy and re-queues mid-flight aborts", async () => {
+    let busy = true;
+    let pendingIdle: (() => void) | null = null;
+    let cancelledCount = 0;
+    const attempts: string[] = [];
+    const committed: string[] = [];
+    const widgets = [
+      makeWidget({ node_id: "w1", snapshot_data_url: null }),
+      makeWidget({ node_id: "w2", snapshot_data_url: null }),
+    ];
+    let abortFirst = true;
+    const ctrl = createWidgetController({
+      readVisibleWidgets: () => widgets,
+      readActiveWidgetSession: () => null,
+      beginWidgetInteractionAt: () => null,
+      endWidgetInteraction: () => undefined,
+      updateWidgetState: () => true,
+      updateWidgetRuntime: (c) => {
+        if (c.snapshotDataUrl) committed.push(c.nodeId);
+        return true;
+      },
+      isCaptureBusy: () => busy,
+      scheduleCaptureIdle: (cb) => {
+        pendingIdle = cb;
+        return () => {
+          cancelledCount += 1;
+          if (pendingIdle === cb) pendingIdle = null;
+        };
+      },
+      captureRasterSnapshot: async (req) => {
+        attempts.push(req.nodeId);
+        if (abortFirst) {
+          abortFirst = false;
+          busy = true;
+          return null;
+        }
+        return "data:image/png;base64,iVBORw0KGgo=";
+      },
+      onWidgetsUpdated: () => undefined,
+      onCommitUi: () => undefined,
+    });
+
+    // Enqueued while busy -> zero captures and zero idle callbacks scheduled.
+    ctrl.refresh();
+    assert.deepEqual(attempts, []);
+    assert.equal(pendingIdle, null);
+
+    // Gesture settles -> schedules idle, then new gesture cancels it before it runs.
+    busy = false;
+    ctrl.noteIdle();
+    assert.ok(pendingIdle !== null);
+    busy = true;
+    ctrl.noteActivity();
+    assert.equal(cancelledCount, 1);
+    assert.equal(pendingIdle, null);
+    assert.deepEqual(attempts, []);
+
+    // Settle again -> first capture aborts mid-flight when busy flips true -> re-queued cleanly.
+    busy = false;
+    ctrl.noteIdle();
+    const run1 = pendingIdle as (() => void) | null;
+    pendingIdle = null;
+    run1?.();
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+    assert.deepEqual(attempts, ["w1"]);
+    assert.deepEqual(committed, []);
+
+    // Next idle drains both w2 and re-queued w1 one at a time.
+    busy = false;
+    ctrl.noteIdle();
+    for (let step = 0; step < 2; step++) {
+      const fn = pendingIdle as (() => void) | null;
+      pendingIdle = null;
+      fn?.();
+      for (let i = 0; i < 4; i++) await Promise.resolve();
+    }
+    assert.deepEqual(committed, ["w2", "w1"]);
+  });
 });

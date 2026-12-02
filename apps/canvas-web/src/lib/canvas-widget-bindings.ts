@@ -12,7 +12,11 @@ import {
   type WidgetLayerActions,
   type WidgetViewState,
 } from "#lib/widget-session";
-import { projectWidgetPointToCanvas, type WidgetWheelPayload } from "#lib/widget-live-budget";
+import {
+  projectWidgetPointToCanvas,
+  scheduleBrowserIdleCapture,
+  type WidgetWheelPayload,
+} from "#lib/widget-live-budget";
 
 export interface WidgetDragHandlers {
   onDragStart: (sx: number, sy: number, e: PointerEvent) => void;
@@ -131,6 +135,7 @@ export interface CanvasWidgetBindingDeps {
   isReadOnly: () => boolean;
   isApple: () => boolean;
   isSelectReady: () => boolean;
+  isCaptureBusy?: (() => boolean) | undefined;
   getSelectedIds: () => readonly string[];
   setWidgetView: (next: WidgetViewState) => void;
   onCanvasPointerActive?: ((active: boolean) => void) | undefined;
@@ -230,7 +235,11 @@ function buildBoundWidgetController(
     updateWidgetRuntime: (commit) => deps.getBridge()?.updateWidgetRuntime(commit) ?? false,
     isReadOnly: () => deps.isReadOnly() || !deps.isActive(),
     captureRasterSnapshot: (req) =>
-      deps.getRenderer()?.supportsHtmlInCanvas ? captureHtmlSnapshotDataUrl(req) : Promise.resolve(null),
+      deps.getRenderer()?.supportsHtmlInCanvas
+        ? captureHtmlSnapshotDataUrl({ ...req, shouldAbort: deps.isCaptureBusy })
+        : Promise.resolve(null),
+    isCaptureBusy: deps.isCaptureBusy,
+    scheduleCaptureIdle: scheduleBrowserIdleCapture,
     onWidgetsUpdated: onViewChange,
     onCommitUi: deps.onCommitUi,
   });
