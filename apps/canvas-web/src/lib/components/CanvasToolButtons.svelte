@@ -117,7 +117,7 @@
 <div
   bind:this={dockEl}
   data-tool-dock
-  class="pods-dock pointer-events-auto relative inline-flex max-w-full items-center gap-2 md:gap-3"
+  class="pods-dock pointer-events-auto relative inline-flex max-w-full items-center gap-1.5 md:gap-2"
 >
   <canvas bind:this={canvasEl} class="pods-canvas pointer-events-none absolute" aria-hidden="true"></canvas>
 
@@ -133,7 +133,7 @@
             aria-pressed={isActive}
             aria-label={label}
             data-tool-button={tool.mode}
-            class="pod-btn size-11 md:size-16 [@media(max-height:520px)]:size-11"
+            class="pod-btn size-10 md:size-13 [@media(max-height:520px)]:size-10"
             class:active={isActive}
             onpointerenter={() => renderer?.setHoverIndex(tool.idx)}
             onpointerleave={() => {
@@ -159,14 +159,15 @@
   }
 
   /* Match-canvas Island Pods with high-contrast inverted active tile (Porcelain <-> Obsidian) */
+  /* Concentric geometry: inner tile 11px + uniform 5px pod padding = 16px outer pod radius */
   .pod-group {
     position: relative;
     z-index: 1;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 7px;
-    border-radius: 19px;
+    gap: 3px;
+    padding: 5px;
+    border-radius: 16px;
     background: rgba(255, 255, 255, 0.94);
     border: 1px solid rgba(0, 0, 0, 0.15);
     backdrop-filter: blur(22px);
@@ -185,7 +186,7 @@
     justify-content: center;
     border: 0;
     padding: 0;
-    border-radius: 12px;
+    border-radius: 11px;
     background: transparent;
     color: var(--color-foreground);
     cursor: pointer;

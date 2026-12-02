@@ -124,7 +124,9 @@ export class Toolbar3DRenderer {
     if (dr.width < 1 || dr.height < 1) return;
 
     const firstBtn = btns.find((b): b is HTMLButtonElement => b !== null);
-    const iconSize = Math.max(28, (firstBtn ? firstBtn.getBoundingClientRect().width : 64) - 12);
+    const btnWidth = firstBtn ? firstBtn.getBoundingClientRect().width : 52;
+    // Keep the 3D icon at its exact 52px optical scale on desktop (52px tile) and 40px on compact mobile
+    const iconSize = Math.max(32, Math.round(btnWidth));
     const sideBleed = Math.round(iconSize * 0.65);
     const topBleed = Math.round(iconSize * 1.0);
     const cw = Math.ceil(dr.width + sideBleed * 2);
