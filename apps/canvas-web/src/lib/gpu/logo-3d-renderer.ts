@@ -10,7 +10,10 @@ import {
   FIX_SH_LX,
   FIX_SH_LY,
   LIGHT_FOLLOW,
+  PERSP_FACTOR,
   SHADOW_SOFTNESS,
+  SHADOW_SPRING_D,
+  SHADOW_SPRING_K,
   type SpringAxis,
   type SpringParams,
   stepAxis,
@@ -23,11 +26,38 @@ export interface Logo3DInitOptions {
   readonly shadowOpacity?: number;
 }
 
-const LIGHT_SPRING: SpringParams = { k: 180, d: 24, epsV: 1e-3, epsVel: 2e-3 };
-const AWAKE_SPRING: SpringParams = { k: 220, d: 28, epsV: 1e-3, epsVel: 2e-3 };
-const REST_AWAKE = 0.22;
-const HOVER_AWAKE = 0.96;
-const PROXIMITY_RADIUS = 180;
+const ROT_SPRING: SpringParams = { k: 220, d: 20, epsV: 2e-4, epsVel: 1e-3 };
+const LIFT_SPRING: SpringParams = { k: 240, d: 21, epsV: 5e-4, epsVel: 2e-3 };
+const LIGHT_SPRING: SpringParams = { k: 180, d: 22, epsV: 1e-3, epsVel: 2e-3 };
+const SH_SPRING: SpringParams = { k: SHADOW_SPRING_K, d: SHADOW_SPRING_D, epsV: 5e-4, epsVel: 2e-3 };
+const AWAKE_SPRING: SpringParams = { k: 220, d: 26, epsV: 1e-3, epsVel: 2e-3 };
+
+const MAX_LOGO_TILT_RAD = (18 * Math.PI) / 180;
+const REST_AWAKE = 0.16;
+const HOVER_AWAKE = 1.0;
+const PROXIMITY_RADIUS = 220;
+
+interface LogoTargets {
+  readonly rx: number;
+  readonly ry: number;
+  readonly lift: number;
+  readonly lx: number;
+  readonly ly: number;
+  readonly shLx: number;
+  readonly shLy: number;
+  readonly awake: number;
+}
+
+const REST_TARGETS: LogoTargets = {
+  rx: 0,
+  ry: 0,
+  lift: 0,
+  lx: BASE_LX,
+  ly: BASE_LY,
+  shLx: FIX_SH_LX,
+  shLy: FIX_SH_LY,
+  awake: REST_AWAKE,
+};
 
 function clampUnit(x: number): number {
   return Math.max(-1, Math.min(1, x));
@@ -36,8 +66,8 @@ function clampUnit(x: number): number {
 /**
  * 3D WebGPU renderer for the unboxed Context 5-loop logo.
  * Reuses the exact 3D tube mesh + GPU crossing-shadow bake + 4x MSAA Porcelain/Obsidian
- * shader from the 3D toolbar, but keeps rotX = rotY = persp = 0 (zero parallax / zero tilt)
- * and glides only the studio key-light + matte-to-glossy sheen on pointer approach.
+ * PBR shader from the 3D toolbar, with tasteful 3D parallax tilt and vivid cursor-driven
+ * studio relighting (especially expressive on Light Mode Obsidian) that settles to 0 FPS at idle.
  */
 export class Logo3DRenderer {
   private readonly asset: ToolbarIconsAsset;
@@ -47,8 +77,13 @@ export class Logo3DRenderer {
   private readonly shadowOpacity: number;
   private readonly instData = new Float32Array(24);
   private readonly globalsData = new Float32Array(8);
+  private readonly rx: SpringAxis = { v: 0, vel: 0 };
+  private readonly ry: SpringAxis = { v: 0, vel: 0 };
+  private readonly lift: SpringAxis = { v: 0, vel: 0 };
   private readonly lx: SpringAxis = { v: BASE_LX, vel: 0 };
   private readonly ly: SpringAxis = { v: BASE_LY, vel: 0 };
+  private readonly shLx: SpringAxis = { v: FIX_SH_LX, vel: 0 };
+  private readonly shLy: SpringAxis = { v: FIX_SH_LY, vel: 0 };
   private readonly awake: SpringAxis = { v: REST_AWAKE, vel: 0 };
 
   private msaa: MsaaTargets | null = null;
@@ -68,7 +103,7 @@ export class Logo3DRenderer {
     this.gpu = gpu;
     this.canvas = opts.canvas;
     this.forceTheme = opts.forceTheme;
-    this.shadowOpacity = opts.shadowOpacity ?? 0.55;
+    this.shadowOpacity = opts.shadowOpacity ?? 0.65;
     this.isLightTheme = this.resolveLightTheme();
 
     this.resizeObserver = new ResizeObserver(() => this.syncSize());
@@ -163,21 +198,37 @@ export class Logo3DRenderer {
     this.wake();
   };
 
-  private computeTargets(): { lx: number; ly: number; awake: number } {
-    if (!this.mouseInside) return { lx: BASE_LX, ly: BASE_LY, awake: REST_AWAKE };
+  private computeTargets(): LogoTargets {
+    if (!this.mouseInside) return REST_TARGETS;
     const rect = this.canvas.getBoundingClientRect();
-    if (rect.width < 1 || rect.height < 1) return { lx: BASE_LX, ly: BASE_LY, awake: REST_AWAKE };
+    if (rect.width < 1 || rect.height < 1) return REST_TARGETS;
+
     const cx = rect.left + rect.width * 0.5;
     const cy = rect.top + rect.height * 0.5;
-    const dx = (this.mouseX - cx) / PROXIMITY_RADIUS;
-    const dy = (this.mouseY - cy) / PROXIMITY_RADIUS;
-    const dist = Math.hypot(dx, dy);
-    if (dist >= 1.6) return { lx: BASE_LX, ly: BASE_LY, awake: REST_AWAKE };
-    const near = Math.max(0, 1 - dist / 1.6);
-    const lx = BASE_LX + clampUnit(dx) * LIGHT_FOLLOW * 0.65 * near;
-    const ly = BASE_LY + clampUnit(dy) * LIGHT_FOLLOW * 0.65 * near;
-    const awake = REST_AWAKE + (HOVER_AWAKE - REST_AWAKE) * Math.pow(near, 1.25);
-    return { lx, ly, awake };
+    const rawDx = this.mouseX - cx;
+    const rawDy = this.mouseY - cy;
+    const dist = Math.hypot(rawDx, rawDy);
+    if (dist >= PROXIMITY_RADIUS * 1.5) return REST_TARGETS;
+
+    const near = Math.max(0, 1 - dist / (PROXIMITY_RADIUS * 1.5));
+    const hoverSpan = Math.max(28, rect.width * 0.85);
+    const ndx = clampUnit(rawDx / hoverSpan);
+    const ndy = clampUnit(rawDy / hoverSpan);
+    const ldx = clampUnit(rawDx / (PROXIMITY_RADIUS * 0.75));
+    const ldy = clampUnit(rawDy / (PROXIMITY_RADIUS * 0.75));
+
+    const tiltWeight = Math.pow(near, 1.35);
+    const awakeWeight = Math.min(1, Math.pow(near, 0.75) * 1.15);
+    return {
+      rx: -ndy * MAX_LOGO_TILT_RAD * tiltWeight,
+      ry: ndx * MAX_LOGO_TILT_RAD * tiltWeight,
+      lift: 0.38 * Math.pow(near, 1.6),
+      lx: BASE_LX * (1 - 0.55 * near) + ldx * LIGHT_FOLLOW * 1.25 * near,
+      ly: BASE_LY * (1 - 0.55 * near) + ldy * LIGHT_FOLLOW * 1.25 * near,
+      shLx: FIX_SH_LX * (1 - 0.55 * near) + ldx * LIGHT_FOLLOW * 0.75 * near,
+      shLy: FIX_SH_LY * (1 - 0.55 * near) + ldy * LIGHT_FOLLOW * 0.75 * near,
+      awake: REST_AWAKE + (HOVER_AWAKE - REST_AWAKE) * awakeWeight,
+    };
   }
 
   private packAndSubmit(): void {
@@ -185,18 +236,17 @@ export class Logo3DRenderer {
     if (!icon || this.canvas.width < 2 || this.canvas.height < 2) return;
 
     const lLen = Math.hypot(this.lx.v, this.ly.v, BASE_LZ);
-    const shLen = Math.hypot(FIX_SH_LX, FIX_SH_LY, BASE_LZ);
+    const shLen = Math.hypot(this.shLx.v, this.shLy.v, BASE_LZ);
     const pxWorld = 128.0 / Math.max(1, this.canvas.width);
 
-    // Zero parallax / zero 3D tilt: rotX = rotY = lift = press = persp = 0
     this.instData.set([
       0,
       0,
       1,
       1,
-      0,
-      0,
-      0,
+      this.rx.v,
+      this.ry.v,
+      this.lift.v,
       0,
       icon.chunkStart,
       icon.chunkCount,
@@ -205,9 +255,9 @@ export class Logo3DRenderer {
       this.lx.v / lLen,
       this.ly.v / lLen,
       BASE_LZ / lLen,
-      0.0,
-      FIX_SH_LX / shLen,
-      FIX_SH_LY / shLen,
+      PERSP_FACTOR,
+      this.shLx.v / shLen,
+      this.shLy.v / shLen,
       BASE_LZ / shLen,
       0,
       0,
@@ -230,12 +280,18 @@ export class Logo3DRenderer {
     this.lastTs = now;
 
     const target = this.computeTargets();
-    const moveLx = stepAxis(this.lx, target.lx, LIGHT_SPRING, dt);
-    const moveLy = stepAxis(this.ly, target.ly, LIGHT_SPRING, dt);
-    const moveAwake = stepAxis(this.awake, target.awake, AWAKE_SPRING, dt);
-    const moving = moveLx || moveLy || moveAwake;
+    const active = [
+      stepAxis(this.rx, target.rx, ROT_SPRING, dt),
+      stepAxis(this.ry, target.ry, ROT_SPRING, dt),
+      stepAxis(this.lift, target.lift, LIFT_SPRING, dt),
+      stepAxis(this.lx, target.lx, LIGHT_SPRING, dt),
+      stepAxis(this.ly, target.ly, LIGHT_SPRING, dt),
+      stepAxis(this.shLx, target.shLx, SH_SPRING, dt),
+      stepAxis(this.shLy, target.shLy, SH_SPRING, dt),
+      stepAxis(this.awake, target.awake, AWAKE_SPRING, dt),
+    ];
 
     this.packAndSubmit();
-    if (moving) this.rafId = requestAnimationFrame(this.tick);
+    if (active.some(Boolean)) this.rafId = requestAnimationFrame(this.tick);
   };
 }
