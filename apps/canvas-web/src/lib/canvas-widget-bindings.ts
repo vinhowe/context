@@ -149,18 +149,49 @@ export interface CanvasWidgetBindings {
   updateWidgetState: (id: string, json: string, sum?: string | null) => void;
 }
 
+function createCanvasOriginReader(getCanvasEl: () => HTMLCanvasElement | undefined) {
+  let cachedEl: HTMLCanvasElement | undefined;
+  let cachedOrigin: { left: number; top: number } | null = null;
+  let obs: ResizeObserver | null = null;
+  const invalidate = (): void => {
+    cachedOrigin = null;
+  };
+  return (): { left: number; top: number } | null => {
+    const el = getCanvasEl();
+    if (!el) return null;
+    if (el !== cachedEl) {
+      obs?.disconnect();
+      cachedEl = el;
+      cachedOrigin = null;
+      obs = typeof ResizeObserver !== "undefined" ? new ResizeObserver(invalidate) : null;
+      obs?.observe(el);
+    }
+    if (!cachedOrigin) {
+      const r = el.getBoundingClientRect();
+      cachedOrigin = { left: r.left, top: r.top };
+    }
+    return cachedOrigin;
+  };
+}
+
+function htmlSourcesSignature(sources: ReadonlyMap<string, { revisionKey: string }>): string {
+  let sig = "";
+  for (const [id, src] of sources) sig += `${id}:${src.revisionKey};`;
+  return sig;
+}
+
 function forwardWidgetWheel(
   canvasEl: HTMLCanvasElement | undefined,
+  origin: { left: number; top: number } | null,
   widget: VisibleWidget,
   wheel: WidgetWheelPayload,
 ): void {
-  if (!canvasEl || typeof WheelEvent === "undefined") return;
-  const rect = canvasEl.getBoundingClientRect();
+  if (!canvasEl || !origin || typeof WheelEvent === "undefined") return;
   const pt = projectWidgetPointToCanvas(widget, wheel.x, wheel.y);
   canvasEl.dispatchEvent(
     new WheelEvent("wheel", {
-      clientX: rect.left + pt.x,
-      clientY: rect.top + pt.y,
+      clientX: origin.left + pt.x,
+      clientY: origin.top + pt.y,
       deltaX: wheel.dx,
       deltaY: wheel.dy,
       deltaMode: wheel.mode,
@@ -200,10 +231,19 @@ function buildBoundWidgetController(
 export function createCanvasWidgetBindings(deps: CanvasWidgetBindingDeps): CanvasWidgetBindings {
   let latestView: WidgetViewState = EMPTY_WIDGET_VIEW;
   let overlayCanvas: HTMLCanvasElement | null = null;
+  let lastHtmlSig = "";
+  let lastHtmlRenderer: SurfaceRenderer | null = null;
+  const readOrigin = createCanvasOriginReader(deps.getCanvasEl);
   const widgetCtrl = buildBoundWidgetController(deps, (next) => {
     latestView = next;
     deps.setWidgetView(next);
-    deps.getRenderer()?.setWidgetSources?.(next.htmlSources);
+    const renderer = deps.getRenderer();
+    const sig = htmlSourcesSignature(next.htmlSources);
+    if (renderer && (renderer !== lastHtmlRenderer || sig !== lastHtmlSig)) {
+      lastHtmlRenderer = renderer;
+      lastHtmlSig = sig;
+      renderer.setWidgetSources?.(next.htmlSources);
+    }
     deps.getLiveFrames()?.syncWidgets(next.widgets, next.active?.node_id ?? null, deps.isActive());
   });
   const widgetTap = createSelectedWidgetTapActivator({
@@ -220,7 +260,7 @@ export function createCanvasWidgetBindings(deps: CanvasWidgetBindingDeps): Canva
     widgetActions: buildWidgetActions(widgetCtrl),
     widgetDrag,
     widgetTap,
-    onWidgetWheel: (widget, wheel) => forwardWidgetWheel(deps.getCanvasEl(), widget, wheel),
+    onWidgetWheel: (widget, wheel) => forwardWidgetWheel(deps.getCanvasEl(), readOrigin(), widget, wheel),
     setOverlayCanvas: (el) => {
       overlayCanvas = el;
       deps.getRenderer()?.setOverlayCanvas?.(el);

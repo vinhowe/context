@@ -35,7 +35,7 @@
       {@const radiusPx = 12 * widget.zoom}
       <div
         data-widget-id={widget.node_id}
-        class="pointer-events-none absolute top-0 left-0 origin-center"
+        class="pointer-events-none absolute top-0 left-0 origin-center will-change-transform [contain:layout_style]"
         style:width="{widget.screen_width}px"
         style:height="{widget.screen_height}px"
         style:border-radius="{radiusPx}px"

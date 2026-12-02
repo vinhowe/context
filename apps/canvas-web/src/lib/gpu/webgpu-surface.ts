@@ -182,7 +182,10 @@ export async function requestWebGpuSurface(
   try {
     const adapter = await gpu.requestAdapter();
     if (!adapter) return null;
-    const device = await adapter.requestDevice();
+    const hasTimestamps = Boolean(adapter.features?.has?.("timestamp-query"));
+    const device = hasTimestamps
+      ? await adapter.requestDevice({ requiredFeatures: ["timestamp-query"] }).catch(() => adapter.requestDevice())
+      : await adapter.requestDevice();
     const ctx = canvas.getContext("webgpu") as unknown as GpuCanvasContextLike | null;
     if (!ctx) return null;
     const surface = configureWebGpuSurface(ctx, device, gpu.getPreferredCanvasFormat());

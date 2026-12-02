@@ -1,5 +1,13 @@
-import { DRAW_OP_FLOATS, DRAW_OP_INK } from "./types.ts";
 import {
+  createGpuExecTracker,
+  formatSlowRenderPhase,
+  type PassTimestampWrites,
+  type RenderPhaseTimings,
+} from "./gpu-pass-profiler.ts";
+export { createGpuExecTracker, formatSlowRenderPhase, type RenderPhaseTimings };
+import { DRAW_OP_FLOATS, DRAW_OP_GLYPH, DRAW_OP_IMAGE, DRAW_OP_INK, DRAW_OP_RECT } from "./types.ts";
+import {
+  beginColorPass,
   createPipeline,
   decodeDrawOp,
   type FrameUniformBuffers,
@@ -11,7 +19,6 @@ import type { GpuCommandEncoderLike, GpuDeviceLike, GpuPassLike, GpuPipelineLike
 
 const BBOX_PAD_PX = 2;
 const MAX_TRANSLUCENT_BATCH = 64;
-const SLOW_RENDER_PHASE_MIN_MS = 8;
 
 export interface InkRunOp {
   start: number;
@@ -22,36 +29,6 @@ export interface InkRunOp {
   maxX: number;
   maxY: number;
   compIdx: number;
-}
-
-export interface RenderPhaseTimings {
-  uploadMs: number;
-  imageMs: number;
-  slugMs: number;
-  compMs: number;
-  acquireMs: number;
-  encodeMs: number;
-  submitMs: number;
-  totalMs: number;
-}
-
-/** Format a compact slow-frame WebGPU sub-phase breakdown (returns `null` for fast `<8ms` frames). */
-export function formatSlowRenderPhase(t: RenderPhaseTimings): string | null {
-  if (t.totalMs < SLOW_RENDER_PHASE_MIN_MS) return null;
-  const entries: readonly [string, number][] = [
-    ["up", t.uploadMs],
-    ["img", t.imageMs],
-    ["slug", t.slugMs],
-    ["comp", t.compMs],
-    ["acq", t.acquireMs],
-    ["enc", t.encodeMs],
-    ["sub", t.submitMs],
-  ];
-  const parts: string[] = [];
-  for (const [label, ms] of entries) {
-    if (ms >= 1) parts.push(`${label}=${Math.round(ms)}ms`);
-  }
-  return parts.length > 0 ? parts.join(" ") : `total=${Math.round(t.totalMs)}ms`;
 }
 
 /** Collect a contiguous run of `DRAW_OP_INK` ops starting at `startOffset` and advance `compIdx`. */
@@ -137,6 +114,30 @@ export function planInkRunSteps(ops: readonly InkRunOp[]): InkRunStep[] {
   return steps;
 }
 
+/** Map a draw-op kind code to its diagnostic GPU pass label during split profiling frames. */
+export function drawOpPassLabel(kind: number): string {
+  if (kind === DRAW_OP_RECT) return "rect";
+  if (kind === DRAW_OP_INK) return "ink";
+  if (kind === DRAW_OP_IMAGE) return "image";
+  if (kind === DRAW_OP_GLYPH) return "slug";
+  return "main";
+}
+
+/** Switch to a fresh timestamped load pass on diagnostic split-probe frames when subsystem changes. */
+export function maybeSwitchDiagnosticPass(
+  encoder: GpuCommandEncoderLike,
+  targetView: unknown,
+  cur: { pass: GpuPassLike; label: string },
+  next: { label: string; passWrites: (label: string) => PassTimestampWrites | undefined },
+): { pass: GpuPassLike; label: string } {
+  if (cur.label === next.label) return cur;
+  cur.pass.end();
+  return {
+    pass: beginColorPass(encoder, targetView, "load", { timestampWrites: next.passWrites(next.label) }),
+    label: next.label,
+  };
+}
+
 /** Encode a planned ink run into the active WebGPU pass, batching disjoint translucent strokes. */
 export function encodePlannedInkRun(
   encoder: GpuCommandEncoderLike,
@@ -147,6 +148,7 @@ export function encodePlannedInkRun(
     inkPipeline: GpuPipelineLike;
     inkBindGroup: unknown;
     compositePass: InkCompositePass;
+    passWrites?: ((label: string) => PassTimestampWrites | undefined) | undefined;
   },
 ): GpuPassLike {
   let cur = pass;
@@ -158,6 +160,7 @@ export function encodePlannedInkRun(
         bindGroup: ctx.inkBindGroup,
         items: step.items,
         firstCompIdx: step.firstCompIdx,
+        passWrites: ctx.passWrites,
       });
       inkBound = false;
       continue;
@@ -170,6 +173,81 @@ export function encodePlannedInkRun(
     cur.draw(6, step.count, 0, step.start);
   }
   return cur;
+}
+
+export interface DrawOpsEncodeTargets {
+  rectPipeline: GpuPipelineLike;
+  rectBindGroup: unknown;
+  inkPipeline: GpuPipelineLike;
+  inkBindGroup: unknown;
+  compositePass: InkCompositePass;
+  encodeImage: (pass: GpuPassLike, start: number, count: number) => void;
+  encodeGlyph: (pass: GpuPassLike, start: number, count: number) => void;
+  passWrites?: ((label: string) => PassTimestampWrites | undefined) | undefined;
+}
+
+function encodeNonInkDrawOp(
+  pass: GpuPassLike,
+  op: { kind: number; start: number; count: number },
+  t: DrawOpsEncodeTargets,
+): void {
+  if (op.kind === DRAW_OP_RECT) {
+    pass.setPipeline(t.rectPipeline);
+    pass.setBindGroup(0, t.rectBindGroup);
+    pass.draw(6, op.count, 0, op.start);
+  } else if (op.kind === DRAW_OP_IMAGE) {
+    t.encodeImage(pass, op.start, op.count);
+  } else if (op.kind === DRAW_OP_GLYPH) {
+    t.encodeGlyph(pass, op.start, op.count);
+  }
+}
+
+/** Encode a slice of unified Rust draw ops with batched translucent ink and optional diagnostic pass splits. */
+export function encodeFrameDrawOps(
+  encoder: GpuCommandEncoderLike,
+  args: {
+    targetView: unknown;
+    initialPass: GpuPassLike;
+    ops: Float32Array;
+    initialCompIdx: number;
+    splitLabel: string | null;
+  },
+  targets: DrawOpsEncodeTargets,
+): { pass: GpuPassLike; compIdx: number } {
+  let pass = args.initialPass;
+  let curLabel = args.splitLabel;
+  let compIdx = args.initialCompIdx;
+  let i = 0;
+  while (i + DRAW_OP_FLOATS <= args.ops.length) {
+    const op = decodeDrawOp(args.ops, i);
+    if (curLabel !== null && op.count > 0 && targets.passWrites) {
+      const switched = maybeSwitchDiagnosticPass(
+        encoder,
+        args.targetView,
+        { pass, label: curLabel },
+        { label: drawOpPassLabel(op.kind), passWrites: targets.passWrites },
+      );
+      pass = switched.pass;
+      curLabel = switched.label;
+    }
+    if (op.kind === DRAW_OP_INK) {
+      const run = collectInkRun(args.ops, i, compIdx);
+      pass = encodePlannedInkRun(encoder, args.targetView, pass, {
+        items: run.items,
+        inkPipeline: targets.inkPipeline,
+        inkBindGroup: targets.inkBindGroup,
+        compositePass: targets.compositePass,
+        passWrites: targets.passWrites,
+      });
+      if (curLabel !== null && run.nextCompIdx > compIdx) curLabel = "comp";
+      compIdx = run.nextCompIdx;
+      i = run.nextOffset;
+      continue;
+    }
+    i += DRAW_OP_FLOATS;
+    if (op.count > 0) encodeNonInkDrawOp(pass, op, targets);
+  }
+  return { pass, compIdx };
 }
 
 export interface CorePipelines {
@@ -211,29 +289,5 @@ export function createCorePipelines(
         { binding: 1, resource: { buffer: reticleBuf } },
       ],
     }),
-  };
-}
-
-/** Single-in-flight async WebGPU queue execution timer backed by `queue.onSubmittedWorkDone()`. */
-export function createGpuExecTracker(device: GpuDeviceLike) {
-  let inFlight = false;
-  let callback: ((execMs: number) => void) | null = null;
-  return {
-    setCallback(cb: ((execMs: number) => void) | null): void {
-      callback = cb;
-    },
-    trackSubmit(submittedAt: number): void {
-      if (inFlight || !callback || typeof device.queue.onSubmittedWorkDone !== "function") return;
-      inFlight = true;
-      void device.queue.onSubmittedWorkDone().then(
-        () => {
-          inFlight = false;
-          callback?.(performance.now() - submittedAt);
-        },
-        () => {
-          inFlight = false;
-        },
-      );
-    },
   };
 }

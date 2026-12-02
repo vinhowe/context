@@ -88,6 +88,8 @@ pub struct PerfBeaconInput {
     pub device_lost_reason: Option<String>,
     #[serde(default)]
     pub failed_live_uploads: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gpu_pass_breakdown: Option<String>,
     #[serde(default)]
     pub top_hitches: Vec<PerfHitchSample>,
 }
@@ -133,6 +135,8 @@ pub struct PerfGroupSummary {
     pub failed_live_uploads: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_gpu_error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gpu_pass_breakdown: Option<String>,
     pub worst_hitches: Vec<PerfHitchSample>,
 }
 
@@ -161,6 +165,10 @@ fn sanitize_beacon(mut input: PerfBeaconInput) -> Result<PerfBeaconInput, &'stat
     input.device_lost_reason = input
         .device_lost_reason
         .map(|s| clamp_str(s, 80))
+        .filter(|s| !s.is_empty());
+    input.gpu_pass_breakdown = input
+        .gpu_pass_breakdown
+        .map(|s| clamp_str(s, 160))
         .filter(|s| !s.is_empty());
     input.top_hitches.truncate(MAX_TOP_HITCHES);
     for h in &mut input.top_hitches {
@@ -298,6 +306,10 @@ pub fn summarize_beacons(
                 .iter()
                 .rev()
                 .find_map(|b| b.last_gpu_error.clone().or_else(|| b.device_lost_reason.clone()));
+            let gpu_pass_breakdown = items
+                .iter()
+                .rev()
+                .find_map(|b| b.gpu_pass_breakdown.clone());
 
             PerfGroupSummary {
                 commit,
@@ -315,6 +327,7 @@ pub fn summarize_beacons(
                 gpu_errors,
                 failed_live_uploads,
                 last_gpu_error,
+                gpu_pass_breakdown,
                 worst_hitches,
             }
         })
@@ -420,6 +433,7 @@ mod tests {
                 last_gpu_error: Some("validation error".into()),
                 device_lost_reason: None,
                 failed_live_uploads: 0,
+                gpu_pass_breakdown: Some("pass: slug=31.2ms image=4.0ms".into()),
                 top_hitches: vec![PerfHitchSample {
                     gap_ms: 21.0,
                     input_ms: 3.5,
