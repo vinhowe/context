@@ -300,6 +300,7 @@ void describe("HtmlInCanvasPool feature detection & WebGPU texture lifecycle", (
   void it("prefers registered live drawable iframes, repaints on notify/paint, and cleans up on unregister", () => {
     let clearedEl: Element | null = null;
     let paintRequests = 0;
+    let failCapture = false;
     const canvasBase = makeFakeElement("canvas");
     const canvas = Object.assign(canvasBase, {
       content: "fallback",
@@ -309,7 +310,10 @@ void describe("HtmlInCanvasPool feature detection & WebGPU texture lifecycle", (
       clearElementGeometry: (el: Element) => {
         clearedEl = el;
       },
-      captureElementImage: () => ({ width: 400, height: 300, close: () => undefined }),
+      captureElementImage: () => {
+        if (failCapture) throw new Error("No cached paint record for element.");
+        return { width: 400, height: 300, close: () => undefined };
+      },
     }) as unknown as DrawableCanvasLike;
 
     const { device, pipeline, textures, drawCalls } = makeFakeGpu(true);
@@ -336,6 +340,19 @@ void describe("HtmlInCanvasPool feature detection & WebGPU texture lifecycle", (
     assert.equal(paintRequests, 2);
     assert.ok(pool.resolve(makeWidgetHtmlDesc("w-live"), false));
     assert.equal(drawCalls.length, 2);
+
+    // Transient missing paint record preserves the last valid texture instead of flashing blank.
+    failCapture = true;
+    pool.notifyLiveRepaint("w-live");
+    const preserved = pool.resolve(makeWidgetHtmlDesc("w-live"), false);
+    assert.ok(preserved);
+    assert.equal(preserved.state, IMAGE_STATE_TEXTURE);
+    assert.equal(drawCalls.length, 2);
+
+    // Paint event uploads synchronously when Blink has a fresh paint record.
+    failCapture = false;
+    canvasBase.dispatch("paint", { changedElements: [liveIframe as unknown as Element] });
+    assert.equal(drawCalls.length, 3);
 
     // Unregister destroys texture and clears canvas element geometry.
     pool.unregisterLiveElement("w-live", liveIframe);

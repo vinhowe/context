@@ -30,6 +30,7 @@
 
   let domIframeEl: HTMLIFrameElement | undefined = $state();
   let liveIframeEl: HTMLIFrameElement | undefined = $state();
+  const widgetId = $derived(p.widget.node_id);
   const iframeEl = $derived(p.liveInCanvas ? liveIframeEl : domIframeEl);
   let isReady = $state(false);
   let readyTimer: ReturnType<typeof setTimeout> | null = null;
@@ -148,24 +149,26 @@
   // invariant-ignore: no-unreasoned-effect -- mounts imperative `<iframe drawable>` child inside `<canvas content="drawable">` and registers it with WebGPU HtmlInCanvasPool
   $effect(() => {
     const host = p.liveInCanvas ? p.liveCanvasHost : undefined;
+    const id = widgetId;
     const canvas = host?.getCanvasEl();
     if (!host || !canvas) {
       liveIframeEl = undefined;
       return;
     }
-    const id = p.widget.node_id;
     const iframe = createLiveDrawableIframe(
       id,
       untrack(() => p.widget.title ?? p.widget.bundle_id),
     );
     canvas.appendChild(iframe);
     host.registerElement(id, iframe);
+    loadedKey = "";
     liveIframeEl = iframe;
     return () => {
       stopRepaintObs?.();
       stopRepaintObs = null;
       host.unregisterElement(id, iframe);
       iframe.remove();
+      loadedKey = "";
       if (liveIframeEl === iframe) liveIframeEl = undefined;
     };
   });
