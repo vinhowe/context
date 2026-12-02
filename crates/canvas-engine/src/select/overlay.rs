@@ -1,19 +1,21 @@
 use super::context_menu::selection_context_actions;
 use super::create::CARD_DRAG_THRESHOLD_PX;
-use super::handles::{compute_rotate_handle, compute_screen_handles, resolve_hover_cursor};
+use super::handles::{
+    compute_rotate_handle, compute_screen_handles, hit_test_connector_handles, resolve_hover_cursor,
+};
 use super::{
     ConnectorHandlesView, ScreenBox, ScreenHandle, ScreenSnapGuide, SelectionOverlayView,
     rect_from_points, world_rect_to_screen,
 };
 use crate::CanvasEngine;
-use crate::connector::{nearest_anchor_at, route_connector_in_scene};
+use crate::connector::{nearest_anchor_at, node_cardinal_ports, route_connector_in_scene};
 use crate::hierarchy::{can_group_selection, can_ungroup_selection};
 use crate::scene::EffectiveScene;
 use crate::selection_style::{
     selected_aspect_lock, selected_connector_style, selected_ink_style, selected_media_lock,
     selected_section_style, selected_text_style,
 };
-use crate::state::{InputModality, ToolMode, ToolState};
+use crate::state::{InputModality, SelectionHandleHit, ToolMode, ToolState};
 use canvas_math::{Camera, Rect, Vec2};
 use canvas_schema::{Node, NodeId, NodeKind};
 use canvas_sync::{BoardDoc, TextCrdt};
@@ -41,7 +43,10 @@ pub(crate) struct FrameSelectionChrome {
     pub creating_card: Option<Rect>,
     pub creating_section: Option<Rect>,
     pub connector_handles: Option<ConnectorHandlesView>,
+    pub hovered_connector_handle: Option<SelectionHandleHit>,
     pub connector_snap_point: Option<Vec2>,
+    pub connector_target_box: Option<ScreenBox>,
+    pub connector_target_ports: Vec<Vec2>,
     pub snap_guides: Vec<ScreenSnapGuide>,
 }
 
@@ -178,6 +183,16 @@ pub(crate) fn project_frame_selection_chrome<T: TextCrdt>(
     };
 
     let previews = project_tool_previews(input.tool, cam, z);
+    let (connector_snap_point, connector_target_box, connector_target_ports) =
+        project_connector_target_chrome_with(input, z);
+    let hovered_connector_handle = if matches!(input.tool, ToolState::Idle)
+        && input.tool_mode == ToolMode::Select
+        && let (Some(ch), Some(hover)) = (connector_handles, input.hover_screen)
+    {
+        hit_test_connector_handles(ch, hover, input.input_modality)
+    } else {
+        None
+    };
     FrameSelectionChrome {
         selection_world,
         selection_box,
@@ -190,7 +205,10 @@ pub(crate) fn project_frame_selection_chrome<T: TextCrdt>(
         creating_card: previews.creating_card,
         creating_section: previews.creating_section,
         connector_handles,
-        connector_snap_point: project_connector_snap_point_with(input),
+        hovered_connector_handle,
+        connector_snap_point,
+        connector_target_box,
+        connector_target_ports,
         snap_guides: project_snap_guides_with(input.tool, cam),
     }
 }
@@ -240,31 +258,50 @@ pub fn project_selection_overlay(engine: &CanvasEngine) -> SelectionOverlayView 
     }
 }
 
-fn project_connector_snap_point_with<T: TextCrdt>(
+fn project_connector_target_chrome_with<T: TextCrdt>(
     input: &SelectionChromeInput<'_, T>,
-) -> Option<Vec2> {
+    z: f64,
+) -> (Option<Vec2>, Option<ScreenBox>, Vec<Vec2>) {
     let cam = input.camera;
-    match input.tool {
-        ToolState::CreatingConnector(cc) => cc
-            .hover_target
-            .as_ref()
-            .map(|(_, wp)| cam.world_to_screen(*wp)),
-        ToolState::DraggingConnectorEnd(st) => st
-            .hover_target
-            .as_ref()
-            .map(|(_, wp)| cam.world_to_screen(*wp)),
+    let target = match input.tool {
+        ToolState::CreatingConnector(cc) => cc.hover_target.clone(),
+        ToolState::DraggingConnectorEnd(st) => st.hover_target.clone(),
         ToolState::Idle if input.tool_mode == ToolMode::Connector => {
-            let screen = input.hover_screen?;
-            let world = cam.screen_to_world(screen);
-            if !crate::is_bounded_world(world) {
-                return None;
-            }
-            let empty = BTreeSet::new();
-            nearest_anchor_at(input.scene.doc, input.text, world, cam.zoom, &empty)
-                .map(|(_, wp)| cam.world_to_screen(wp))
+            input.hover_screen.and_then(|screen| {
+                let world = cam.screen_to_world(screen);
+                crate::is_bounded_world(world).then(|| {
+                    let empty = BTreeSet::new();
+                    nearest_anchor_at(input.scene.doc, input.text, world, cam.zoom, &empty)
+                })?
+            })
         }
         _ => None,
-    }
+    };
+    let Some((ep, wp)) = target else {
+        return (None, None, Vec::new());
+    };
+    let snap_screen = Some(cam.world_to_screen(wp));
+    let Some(node) = ep
+        .bound_node_id()
+        .and_then(|nid| input.scene.doc.nodes.get(nid))
+    else {
+        return (snap_screen, None, Vec::new());
+    };
+    let eff = input.scene.effective_node_bounds(input.text, node);
+    let rot = input.scene.node_rotation(node);
+    let tl = cam.world_to_screen(Vec2::new(eff.x, eff.y));
+    let target_box = Some(ScreenBox {
+        x: tl.x,
+        y: tl.y,
+        width: eff.width * z,
+        height: eff.height * z,
+        rotation_rad: rot,
+    });
+    let ports = node_cardinal_ports(eff, rot)
+        .into_iter()
+        .map(|p| cam.world_to_screen(p))
+        .collect();
+    (snap_screen, target_box, ports)
 }
 
 fn single_selected_connector_handles_with<T: TextCrdt>(

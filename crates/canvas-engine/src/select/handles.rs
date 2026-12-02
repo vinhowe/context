@@ -1,8 +1,8 @@
-use super::ScreenHandle;
 use super::overlay::{
     can_rotate_selection, is_single_connector_selected, selection_world_box,
     show_touch_rotate_handle, single_selected_connector_handles,
 };
+use super::{ConnectorHandlesView, ScreenHandle};
 use crate::CanvasEngine;
 use crate::geometry::{node_local_to_world, rotate_vec, world_to_node_local};
 use crate::keymap::MOD_PRIMARY;
@@ -11,7 +11,8 @@ use crate::state::{
 };
 use canvas_math::{Camera, Rect, Vec2};
 
-const CONNECTOR_HANDLE_HIT_PX: f64 = 16.0;
+const CONNECTOR_HANDLE_HIT_FINE_PX: f64 = 15.0;
+const CONNECTOR_HANDLE_HIT_COARSE_PX: f64 = 22.0;
 
 const CORNER_HIT_FINE_PX: f64 = 10.0;
 
@@ -41,14 +42,10 @@ pub fn hit_test_selection_handle(
     if !screen.is_finite() {
         return None;
     }
-    if let Some((_, handles)) = single_selected_connector_handles(engine) {
-        let r2 = CONNECTOR_HANDLE_HIT_PX * CONNECTOR_HANDLE_HIT_PX;
-        if (screen - handles.start).length_sq() <= r2 {
-            return Some(SelectionHandleHit::ConnectorStart);
-        }
-        if (screen - handles.end).length_sq() <= r2 {
-            return Some(SelectionHandleHit::ConnectorEnd);
-        }
+    if let Some((_, handles)) = single_selected_connector_handles(engine)
+        && let Some(hit) = hit_test_connector_handles(handles, screen, engine.input_modality)
+    {
+        return Some(hit);
     }
     let (box_world, rot) = selection_world_box(engine)?;
     if is_single_connector_selected(engine) {
@@ -243,6 +240,30 @@ pub(super) fn compute_rotate_handle(cam: Camera, b: Rect, rot: f64) -> Vec2 {
     let down_world = rotate_vec(Vec2::new(0.0, 1.0), rot);
     let offset_world = ROTATE_OFFSET_PX / Camera::clamped_zoom(cam.zoom);
     cam.world_to_screen(bottom_mid + down_world.scale(offset_world))
+}
+
+pub(super) fn hit_test_connector_handles(
+    handles: ConnectorHandlesView,
+    screen: Vec2,
+    modality: InputModality,
+) -> Option<SelectionHandleHit> {
+    let hit_r = match modality {
+        InputModality::Fine => CONNECTOR_HANDLE_HIT_FINE_PX,
+        InputModality::Coarse => CONNECTOR_HANDLE_HIT_COARSE_PX,
+    };
+    let r2 = hit_r * hit_r;
+    let d_start = (screen - handles.start).length_sq();
+    let d_end = (screen - handles.end).length_sq();
+    match (d_start <= r2, d_end <= r2) {
+        (true, true) => Some(if d_end <= d_start {
+            SelectionHandleHit::ConnectorEnd
+        } else {
+            SelectionHandleHit::ConnectorStart
+        }),
+        (true, false) => Some(SelectionHandleHit::ConnectorStart),
+        (false, true) => Some(SelectionHandleHit::ConnectorEnd),
+        (false, false) => None,
+    }
 }
 
 const fn corner_hit_radius(modality: InputModality) -> f64 {
