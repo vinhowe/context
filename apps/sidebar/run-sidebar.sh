@@ -11,10 +11,24 @@ if [ -f out.next/update.json ]; then
   rm -rf out.prev && [ -d out ] && mv out out.prev
   mv out.next out && rm -rf out.prev
 fi
+# One-time migration from legacy note-sidebar paths to Context.
+if [ -d "$HOME/Library/Application Support/note-sidebar" ] && [ ! -e "$HOME/Library/Application Support/Context" ]; then
+  mv "$HOME/Library/Application Support/note-sidebar" "$HOME/Library/Application Support/Context"
+fi
+if [ -d "$HOME/Library/Logs/note-sidebar" ] && [ ! -e "$HOME/Library/Logs/Context" ]; then
+  mv "$HOME/Library/Logs/note-sidebar" "$HOME/Library/Logs/Context"
+fi
+if [ -f "$HOME/.note-sidebar.env" ] && [ ! -e "$HOME/.context.env" ]; then
+  mv "$HOME/.note-sidebar.env" "$HOME/.context.env"
+fi
+if [ -d "$HOME/Library/Application Support/context-sidebar" ]; then
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$HOME/Library/Application Support/context-sidebar/context.app" 2>/dev/null || true
+  rm -rf "$HOME/Library/Application Support/context-sidebar"
+fi
 export SIDEBAR_DEBUG=1 SIDEBAR_DEBUG_PORT=9334
 # Local overrides (e.g. SIDEBAR_DATA=/tmp/sidebar-test for a throwaway log while testing).
-[ -f "$HOME/.note-sidebar.env" ] && set -a && . "$HOME/.note-sidebar.env" && set +a
-# As context (context-app.sh), or as Electron while there's no context.app.
-APP="$HOME/Library/Application Support/context-sidebar/context.app/Contents/MacOS/Electron"
+[ -f "$HOME/.context.env" ] && set -a && . "$HOME/.context.env" && set +a
+# As Context (context-app.sh), or as Electron while there's no Context.app.
+APP="$HOME/Applications/Context.app/Contents/MacOS/Electron"
 [ -x "$APP" ] || APP="node_modules/electron/dist/$(cat node_modules/electron/path.txt)"
 exec "$APP" .

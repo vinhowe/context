@@ -740,7 +740,7 @@ scripts/                  redeploy-sidebar.sh, cdp.ts (drive a renderer over CDP
   long log shows with another commit's.
 - **Diagnostics are ambient.**
   - Errors from main, the renderer and native crashes are appended to
-    `~/Library/Logs/note-sidebar/errors.jsonl` on photon.
+    `~/Library/Logs/Context/errors.jsonl` on photon.
 - **Which features get used is counted, on each device, never synced.**
   - Every feature has a name in `src/shared/features.ts`, and every key, command, finder ending,
     shortcut and counted click names one (the type checker and a test keep them in step). Like an
@@ -764,8 +764,8 @@ scripts/                  redeploy-sidebar.sh, cdp.ts (drive a renderer over CDP
   data in `~/.local/share/context-hub/`). Tailscale's HTTPS puts it in front of the tailnet
   (`tailscale serve`, 9430), for the phone.
 - **photon:** the user's macOS 26 laptop (arm64), where the app runs.
-  - Data lives in `~/Library/Application Support/note-sidebar/`.
-  - The launchd label is `com.vinhowe.note-sidebar`, and its log is `/tmp/sidebar.log`.
+  - Data lives in `~/Library/Application Support/Context/`.
+  - The launchd label is `com.vinhowe.context`, and its log is `/tmp/sidebar.log`.
   - CDP listens on 9334.
 - **Network:** both machines are on Tailscale, as `neutron` and `photon`.
 - **Deploy:** `scripts/redeploy-sidebar.sh`. It runs rsync, a frozen pnpm install, the native
@@ -774,7 +774,7 @@ scripts/                  redeploy-sidebar.sh, cdp.ts (drive a renderer over CDP
   run on photon from `~/dev/note-agent` (9333 is the overlay; `--target hud` picks its HUD).
 - **photon's login shell is fish.** Send scripts with `ssh photon bash -s <<'R' … R`.
 - **Test data:** put `export SIDEBAR_DATA=/tmp/sidebar-test` (plus `SIDEBAR_HUB` for a test hub)
-  in photon's `~/.note-sidebar.env`. Remove it afterwards: the real data is the user's.
+  in photon's `~/.context.env`. Remove it afterwards: the real data is the user's.
 - **Tests:** `npx vitest run` in `apps/sidebar` (model, undo, timeline, two-device sync against a
   real in-process hub) and in `hub/`. Type check with `npm run typecheck` in `apps/sidebar` and
   `npx tsc -p .` in `hub/` (or `pnpm typecheck` at the root for everything).

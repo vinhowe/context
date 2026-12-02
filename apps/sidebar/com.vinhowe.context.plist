@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>com.vinhowe.note-sidebar</string>
+  <string>com.vinhowe.context</string>
   <key>ProgramArguments</key>
   <array>
     <string>/Users/user/dev/note-agent/apps/sidebar/run-sidebar.sh</string>

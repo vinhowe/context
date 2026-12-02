@@ -273,7 +273,7 @@ export interface Commands extends BrowserCommands {
   "win:summon-drawn": [];
   /** A window of its own (main/popout.ts), at this thread ("": glance). */
   "win:pop-out": [thread: string];
-  /** Into the diagnostics log (~/Library/Logs/note-sidebar/errors.jsonl). */
+  /** Into the diagnostics log (~/Library/Logs/Context/errors.jsonl). */
   "diag:report": [problem: ProblemReport];
   /** A frame that took `ms`, in words (main logs it unless it was the Mac's: main/stalls.ts). */
   "diag:stall": [ms: number, message: string];
