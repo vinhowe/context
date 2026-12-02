@@ -27,6 +27,7 @@ import { attachMediaDropPaste } from "#lib/media/media-import";
 import { resetMediaImportUi } from "#lib/media/media-import-ui";
 import { PdfRasterizer } from "#lib/media/pdf-rasterizer";
 import type { CanvasSyncHandle, SyncStatus } from "#lib/sync";
+import { attachViewportZoomGuard } from "#lib/viewport-zoom-guard";
 import type { ActionDescriptor, CanvasBridge, PeerCursor, ToolPrefsSnapshot } from "#lib/wasm/bridge";
 
 export type { LiveAppFrameStatus, LiveFrameCoordinator };
@@ -296,6 +297,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, session: CanvasRuntime
   const input = createRuntimeInput(el, session, { cam, markDirty, schedule: () => loop?.schedule() });
   const cleanups = mountRuntimeCleanups(el, session, media, { profiler, getBoot: () => currentBoot, markDirty });
   input.attach();
+  cleanups.push(attachViewportZoomGuard({ isActive: () => session.active }));
   const mgr = createRuntimeSession(session, media, {
     getBoot: () => currentBoot,
     setBoot: (boot) => (currentBoot = boot),

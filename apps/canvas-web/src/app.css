@@ -10,11 +10,21 @@ body {
   height: 100dvh;
   overflow: hidden;
   overscroll-behavior: none;
+  touch-action: manipulation;
   -webkit-text-size-adjust: 100%;
   font-family: var(--font-sans);
   font-size-adjust: 0.52;
   background-color: var(--color-background);
   color: var(--color-foreground);
+}
+
+/* Prevent iOS Safari viewport auto-zoom when focusing compact inputs (< 16px) on touch devices. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  textarea,
+  select {
+    font-size: max(16px, 1em);
+  }
 }
 
 .no-scrollbar {
