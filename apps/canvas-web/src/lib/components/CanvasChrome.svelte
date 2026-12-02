@@ -17,7 +17,6 @@
   import ToolConfigBar from "#lib/components/ToolConfigBar.svelte";
   import VimModeBadge from "#lib/components/VimModeBadge.svelte";
   import Button from "#lib/components/ui/button/Button.svelte";
-  import FloatingBar from "#lib/components/ui/floating-bar/FloatingBar.svelte";
   import type { ResolvedBootSession } from "#lib/guest";
   import type { ToolMode } from "#lib/input";
   import type { VimSubMode } from "#lib/live-preview";
@@ -197,12 +196,7 @@
   {/if}
 
   {#if !p.bootSession.readOnly}
-    <FloatingBar
-      data-tool-dock
-      class="no-scrollbar max-w-full gap-0.5 overflow-x-auto touch-pan-x sm:overflow-visible md:gap-1"
-    >
-      <CanvasToolButtons toolMode={p.toolMode} onRunAction={p.onRunAction} />
-    </FloatingBar>
+    <CanvasToolButtons toolMode={p.toolMode} onRunAction={p.onRunAction} />
   {/if}
 </div>
 
