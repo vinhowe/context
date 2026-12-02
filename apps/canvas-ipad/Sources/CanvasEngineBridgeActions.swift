@@ -44,6 +44,10 @@ extension CanvasEngineBridge {
       isPaletteOpen.toggle()
       return
     }
+    if outcome.effect == "toggle_ui" {
+      isUiHidden.toggle()
+      return
+    }
     if outcome.effect == "edit_connector_label" {
       refreshSelectionOverlay()
       setEditingConnector(selectionOverlay.selected_ids.first)
@@ -94,6 +98,9 @@ extension CanvasEngineBridge {
     switch outcome.effect {
     case "open_palette":
       isPaletteOpen.toggle()
+      return true
+    case "toggle_ui":
+      isUiHidden.toggle()
       return true
     case "edit_connector_label":
       refreshSelectionOverlay()

@@ -199,6 +199,7 @@ pub unsafe extern "C" fn canvas_handle_key_down(
             "open_palette" => 2,
             "export_trace" => 3,
             "edit_connector_label" => 6,
+            "toggle_ui" => 7,
             _ => 0,
         }
     })

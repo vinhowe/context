@@ -152,17 +152,23 @@ function keptRow(entry: Id, row: NewRow, thread: Id | null): Row | undefined {
   return rows.find((r) => r.context === thread && levelOf(r) === row.depth) ?? rows[0];
 }
 
-/** The new row kept (Esc, ⌘↵, a click away, j/k past it), and selected; `next` (⇧↵): another
- *  after it. False if nothing was written, so nothing kept. */
+/** The new row kept (Esc, ⌘↵, a click away, j/k past it), and selected; `next` (↵): another
+ *  after it. Empty + `next`: step left one visual column if indented (under a cross-post group or
+ *  parent row), else exit to outline normal mode. False if nothing was written, so nothing kept. */
 export function keepNew(text: string, next: boolean): boolean {
   const row = ui.editing;
   if (row?.kind !== "new") return false;
-  ui.editing = null;
   const words = text.trim();
   if (!words) {
+    if (next && stepOut(row, row.choices)) {
+      shiftNew(row, "", -1);
+      return false;
+    }
+    ui.editing = null;
     focusRoot();
     return false;
   }
+  ui.editing = null;
   const entry = newId();
   if (row.parent) openContainer(row.parent);
   // (Applied here as it's made, store.svelte.ts: its row is among the rows already, as they're

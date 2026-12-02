@@ -346,6 +346,10 @@ template = "Zoom In"
 status = "approved"
 template = "Zoom Out"
 
+[entries."action.toggle_ui"]
+status = "draft"
+template = "Show/Hide UI"
+
 [entries."action.command_palette"]
 status = "approved"
 template = "Command Palette"
@@ -1754,7 +1758,7 @@ template = "move to another thread"
 
 [entries."sidebar.help.item.entries_new_row"]
 status = "draft"
-template = "a new row after this one (O: before), written in place; ⇧↵ the next"
+template = "a new row after this one (O: before), written in place; ↵ the next, ⇧↵ new line"
 
 [entries."sidebar.help.item.entries_notes"]
 status = "draft"

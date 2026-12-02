@@ -30,13 +30,13 @@ S("_: back up to Groceries, where it came from", k("_"));
 S("⌃w T: Groceries, in a window of its own (one pane: the sidebar keeps it)", k("Control+w", "T"));
 S(":window at glance: glance in one", k("q"), cmd("window"));
 
-// ---- Writing in the outline (newrow.ts): o / O a new row in place, ⇧↵ the next, ↵ a new line.
+// ---- Writing in the outline (newrow.ts): o / O a new row in place, ↵ the next, ⇧↵ a new line.
 S("into Groceries; G, o: a new row after the last, being written", k("Space"), t("groceries"), k("Enter", "G", "o"));
-S("words, ⇧↵: kept, and the next row started after it", t("eggs"), k("Shift+Enter"));
+S("words, ↵: kept, and the next row started after it", t("eggs"), k("Enter"));
 S(
-  "words, ↵ a second line, Esc Esc: kept, two lines",
+  "words, ⇧↵ a second line, Esc Esc: kept, two lines",
   t("bread"),
-  k("Enter"),
+  k("Shift+Enter"),
   t("the seeded one"),
   k("Escape", "Escape"),
 );
@@ -47,8 +47,8 @@ S(
   k("Escape", "Escape"),
 );
 S("u: gone again", k("u"));
-S("o, Esc Esc with nothing written: nothing", k("o", "Escape", "Escape"));
-S("i on a row, ⇧↵: kept as it was, a new row after it", k("i", "Shift+Enter"), t("after that"), k("Escape", "Escape"));
+S("o, Esc with nothing written: straight back to outline normal mode", k("o", "Escape"));
+S("i on a row, ↵: kept as it was, a new row after it", k("i", "Enter"), t("after that"), k("Escape", "Escape"));
 S(
   "q, gg, o on the month's heading: its first row",
   k("q", "g", "g", "o"),
@@ -68,11 +68,10 @@ S(
 );
 S("j: down into it again; k k: up two rows", k("j", "k", "k"));
 S("Esc: back to moving between rows", k("Escape"));
-S("G, o, Esc with nothing written, k: nothing kept, editing the row above", k("G", "o", "Escape", "k"));
-S("Esc", k("Escape"));
+S("G, o, Esc with nothing written: nothing kept, straight back to normal mode", k("G", "o", "Escape"));
 
 // ---- A level in or out (nesting.ts): Tab / ⇧Tab, >> / <<, writing too.
-S("Tab on butter: under the row above it, its last", k("Tab"));
+S("Tab on butter: under the row above it, its last", row("butter"), k("Tab"));
 S("⇧Tab: out again, right after that row", k("Shift+Tab"));
 S(">> in, << out", k(">", ">", "<", "<"));
 S("gg, Tab on the first row: nothing above it to go under, said", k("g", "g", "Tab"));
@@ -108,23 +107,23 @@ S(
   ...Array.from({ length: 8 }, () => ({ clock: 1000 })),
 );
 
-// ---- Highlight while opening a new row (O) and restoring on empty Esc Esc.
+// ---- Highlight while opening a new row (O) and restoring on empty Esc.
 S("O: new row above is active/selected, previous row not highlighted", k("O"));
-S("Esc Esc with nothing written: highlight returns to previous row", k("Escape", "Escape"));
+S("Esc with nothing written: highlight returns to previous row", k("Escape"));
 
-// ---- Cross-post grouping, Option B (o / O / ⇧↵ stay in group), and Tab / Shift+Tab stepping.
+// ---- Cross-post grouping, Option B (o / O / ↵ stay in group), and Tab / Shift+Tab / empty ↵ stepping.
 S("Tab on a saved plain row below a Recipes row: joins Recipes", k("Tab"));
 S("⇧Tab on that saved cross-posted row: unfiles Recipes, stays in Groceries", k("Shift+Tab"));
 S(
-  "o, #reci ↵, ⇧↵: kept in Groceries and Recipes; next row inherits Recipes under the same header",
+  "o, #reci ↵, ↵: kept in Groceries and Recipes; next row inherits Recipes under the same header",
   k("o"),
   t("yeast #reci"),
-  k("Enter", "Shift+Enter"),
+  k("Enter", "Enter"),
 );
 S(
-  "words, ⇧↵: second row joins under one Recipes header; ⇧Tab drops back to plain Groceries",
+  "words, ↵, ↵ (empty): second row joins under one Recipes header; empty ↵ steps out to plain Groceries",
   t("olive oil"),
-  k("Shift+Enter", "Shift+Tab"),
+  k("Enter", "Enter"),
 );
 S("words, Esc Esc: kept in Groceries alone", t("napkins"), k("Escape", "Escape"));
 S(
@@ -134,6 +133,6 @@ S(
   k("Escape", "Escape"),
 );
 S(
-  "O on a cross-posted row inherits Recipes; ⇧Tab steps out to plain Groceries; empty Esc Esc cancels",
-  k("O", "Shift+Tab", "Escape", "Escape"),
+  "O on a cross-posted row inherits Recipes; ⇧Tab steps out to plain Groceries; empty ↵ exits",
+  k("O", "Shift+Tab", "Enter"),
 );

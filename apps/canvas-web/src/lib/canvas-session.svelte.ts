@@ -60,6 +60,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   canvasPointerDown = $state(false);
   canLiveHtmlInCanvas = $state(false);
   paletteOpen = $state(false);
+  uiHidden = $state(false);
   switcherOpen = $state(false);
   shareOpen = $state(false);
   isApple = $state(false);
@@ -149,9 +150,16 @@ export class CanvasSessionController implements CanvasRuntimeSession {
       this.markDirty();
     });
 
-    const keyHandlers = createKeyHandlers({
+    const keyHandlers = this.buildKeyHandlers();
+    this.onKeyDown = keyHandlers.onKeyDown;
+    this.onKeyUp = keyHandlers.onKeyUp;
+  }
+
+  private buildKeyHandlers(): ReturnType<typeof createKeyHandlers> {
+    return createKeyHandlers({
       getBridge: () => this.bridge,
       togglePalette: () => this.togglePalette(),
+      toggleUi: this.toggleUi,
       onEditConnectorLabel: this.editSelectedConnectorLabel,
       setSpacePanning: (on) => {
         this.spacePanning = on;
@@ -159,8 +167,6 @@ export class CanvasSessionController implements CanvasRuntimeSession {
       syncUiSlice: this.syncUiSlice,
       markDirty: this.markDirty,
     });
-    this.onKeyDown = keyHandlers.onKeyDown;
-    this.onKeyUp = keyHandlers.onKeyUp;
   }
 
   readonly activeVimSubMode = $derived<VimSubMode | null>(
@@ -289,6 +295,10 @@ export class CanvasSessionController implements CanvasRuntimeSession {
     if (!openHostPalette(open)) this.paletteOpen = open ?? !this.paletteOpen;
   };
 
+  readonly toggleUi = (): void => {
+    this.uiHidden = !this.uiHidden;
+  };
+
   readonly openPalette = (): void => this.togglePalette(true);
   readonly closePalette = (): void => this.togglePalette(false);
 
@@ -367,6 +377,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
         viewportH: this.canvasEl.clientHeight,
         getPrefs: () => this.toolPrefs,
         togglePalette: () => this.togglePalette(),
+        toggleUi: () => this.toggleUi(),
         onEditConnectorLabel: this.editSelectedConnectorLabel,
         syncUiSlice: this.syncUiSlice,
         markDirty: this.markDirty,

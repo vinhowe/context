@@ -97,13 +97,24 @@ pub fn handle_key_down(
 ) -> KeyOutcome {
     let has_primary = (press.mods & MOD_PRIMARY) != 0;
     let has_shift = (press.mods & MOD_SHIFT) != 0;
+    let has_alt = (press.mods & MOD_ALT) != 0;
 
-    // 1. Command Palette works everywhere (`Mod+K` or `Mod+/`)
+    // 1. Command Palette (`Mod+K` or `Mod+/`) and Show/Hide UI (`Mod+\`) work everywhere
     if has_primary && !has_shift && (press.key.eq_ignore_ascii_case("k") || press.key == "/") {
         return KeyOutcome {
             handled: true,
             effect: ActionEffect::OpenPalette.as_str(),
             action_id: Some(ActionId::OpenCommandPalette.key()),
+            space_pan: None,
+            prefs_changed: false,
+            toast: None,
+        };
+    }
+    if has_primary && !has_shift && !has_alt && (press.key == "\\" || press.code == "Backslash") {
+        return KeyOutcome {
+            handled: true,
+            effect: ActionEffect::ToggleUi.as_str(),
+            action_id: Some(ActionId::ToggleUi.key()),
             space_pan: None,
             prefs_changed: false,
             toast: None,

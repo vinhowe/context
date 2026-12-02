@@ -429,4 +429,44 @@ describe("cross-post inheritance (o / O / Shift+Enter) and Tab / Shift+Tab stepp
     expect(state.editing?.into).toEqual({ thread: "root" });
     expect(state.editing?.choices?.extra).toEqual(["sub"]);
   });
+
+  it("empty Enter steps out from cross-post group to plain Today, then exits on second empty Enter", () => {
+    seedCrossPostedToday();
+
+    openNew(false);
+    expect(state.editing?.choices?.extra).toEqual(["ctx"]);
+
+    // First empty Enter steps out from cross-post group to plain Today (stays open)
+    expect(keepNew("", true)).toBe(false);
+    expect(state.editing).not.toBeNull();
+    expect(state.editing?.choices).toBeUndefined();
+    expect(state.editing?.into).toEqual({ thread: "daybuf" });
+
+    // Second empty Enter at top level exits to outline normal mode
+    expect(keepNew("", true)).toBe(false);
+    expect(state.editing).toBeNull();
+  });
+
+  it("empty Enter on a nested child row steps out to parent cross-post group, then plain, then exits", () => {
+    seedCrossPostedToday();
+
+    openNew(false);
+    shiftNew(state.editing!, "", 1); // nested under note1
+    expect(state.editing?.into).toEqual({ thread: "note1" });
+    expect(state.editing?.depth).toBe(2);
+
+    // Empty Enter #1: out of note1 to note1's cross-post group
+    expect(keepNew("", true)).toBe(false);
+    expect(state.editing?.into).toEqual({ thread: "daybuf" });
+    expect(state.editing?.depth).toBe(1);
+    expect(state.editing?.choices?.extra).toEqual(["ctx"]);
+
+    // Empty Enter #2: out of cross-post group to plain Today
+    expect(keepNew("", true)).toBe(false);
+    expect(state.editing?.choices).toBeUndefined();
+
+    // Empty Enter #3: exits to normal mode
+    expect(keepNew("", true)).toBe(false);
+    expect(state.editing).toBeNull();
+  });
 });

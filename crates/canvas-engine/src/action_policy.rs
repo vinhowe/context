@@ -36,6 +36,7 @@ impl ActionId {
             | Self::ZoomReset
             | Self::ZoomIn
             | Self::ZoomOut
+            | Self::ToggleUi
             | Self::OpenCommandPalette => true,
 
             Self::ToolSelect

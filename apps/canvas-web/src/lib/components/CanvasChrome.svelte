@@ -68,22 +68,24 @@
 <header
   class="pointer-events-none absolute inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-20 flex flex-col gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] md:top-[max(1rem,env(safe-area-inset-top))] md:pl-[max(1rem,env(safe-area-inset-left))] md:pr-[max(1rem,env(safe-area-inset-right))] [@media(max-height:520px)]:top-[max(0.5rem,env(safe-area-inset-top))] [@media(max-height:520px)]:gap-1"
 >
-  <CanvasToolbar
-    isApple={session.isApple}
-    zoomPercent={session.hud.zoomPercent}
-    canUndo={session.hud.canUndo}
-    canRedo={session.hud.canRedo}
-    syncStatus={session.hud.syncStatus}
-    syncPending={session.hud.syncPending}
-    remotePeers={session.view.remotePeers}
-    isGuest={session.bootSession.isGuest}
-    readOnly={session.bootSession.readOnly}
-    currentBoardTitle={session.meta.title}
-    onOpenBoardSwitcher={session.openSwitcher}
-    onOpenPalette={session.openPalette}
-    onOpenShare={session.openShare}
-    onRunAction={session.runAction}
-  />
+  {#if !session.uiHidden}
+    <CanvasToolbar
+      isApple={session.isApple}
+      zoomPercent={session.hud.zoomPercent}
+      canUndo={session.hud.canUndo}
+      canRedo={session.hud.canRedo}
+      syncStatus={session.hud.syncStatus}
+      syncPending={session.hud.syncPending}
+      remotePeers={session.view.remotePeers}
+      isGuest={session.bootSession.isGuest}
+      readOnly={session.bootSession.readOnly}
+      currentBoardTitle={session.meta.title}
+      onOpenBoardSwitcher={session.openSwitcher}
+      onOpenPalette={session.openPalette}
+      onOpenShare={session.openShare}
+      onRunAction={session.runAction}
+    />
+  {/if}
   {#if session.meta.deletedNotice}
     <div class="pointer-events-auto flex max-w-full justify-center">
       <div
@@ -121,65 +123,67 @@
   {/if}
 </header>
 
-<div
-  bind:offsetHeight={bottomChromeHeight}
-  class="pointer-events-none absolute inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex flex-col items-center gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:pl-[max(1rem,env(safe-area-inset-left))] md:pr-[max(1rem,env(safe-area-inset-right))] [@media(max-height:520px)]:bottom-[max(0.5rem,env(safe-area-inset-bottom))] [@media(max-height:520px)]:gap-1.5"
->
-  {#if showToolConfig}
-    <ToolConfigBar
-      toolMode={session.toolMode}
-      prefs={session.toolPrefs}
-      onSelectPenPreset={session.prefsActions.selectPenPreset}
-      onSetPenPresetWidth={session.prefsActions.setPenPresetWidth}
-      onSelectEraserPreset={session.prefsActions.selectEraserPreset}
-      onSetEraserPresetRadius={session.prefsActions.setEraserPresetRadius}
-      onSetEraserMode={session.prefsActions.setEraserMode}
-      onSelectColor={session.prefsActions.selectColor}
-      onAddColorOklch={session.prefsActions.addColorOklch}
-    />
-  {/if}
+{#if !session.uiHidden}
+  <div
+    bind:offsetHeight={bottomChromeHeight}
+    class="pointer-events-none absolute inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex flex-col items-center gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:pl-[max(1rem,env(safe-area-inset-left))] md:pr-[max(1rem,env(safe-area-inset-right))] [@media(max-height:520px)]:bottom-[max(0.5rem,env(safe-area-inset-bottom))] [@media(max-height:520px)]:gap-1.5"
+  >
+    {#if showToolConfig}
+      <ToolConfigBar
+        toolMode={session.toolMode}
+        prefs={session.toolPrefs}
+        onSelectPenPreset={session.prefsActions.selectPenPreset}
+        onSetPenPresetWidth={session.prefsActions.setPenPresetWidth}
+        onSelectEraserPreset={session.prefsActions.selectEraserPreset}
+        onSetEraserPresetRadius={session.prefsActions.setEraserPresetRadius}
+        onSetEraserMode={session.prefsActions.setEraserMode}
+        onSelectColor={session.prefsActions.selectColor}
+        onAddColorOklch={session.prefsActions.addColorOklch}
+      />
+    {/if}
 
-  {#if session.activeVimSubMode}
-    <VimModeBadge mode={session.activeVimSubMode} />
-  {/if}
+    {#if session.activeVimSubMode}
+      <VimModeBadge mode={session.activeVimSubMode} />
+    {/if}
 
-  {#if showSelectionBar}
-    <SelectionBar
-      isApple={session.isApple}
-      hasSelection={selectionOverlay.selected_ids.length > 0}
-      selectedCount={selectionOverlay.selected_ids.length}
-      isEditing={session.isEditingAny}
-      canGroup={selectionOverlay.can_group}
-      canUngroup={selectionOverlay.can_ungroup}
-      activeMediaLock={selectionOverlay.active_media_lock}
-      activeAspectLock={selectionOverlay.active_aspect_lock}
-      contextActions={selectionOverlay.context_actions}
-      textStyle={editingTextStyle ?? selectionOverlay.active_text_style}
-      inkStyle={session.isEditingAny ? null : selectionOverlay.active_ink_style}
-      sectionStyle={session.isEditingAny ? null : selectionOverlay.active_section_style}
-      connectorStyle={session.isEditingAny ? null : selectionOverlay.active_connector_style}
-      colorPresets={session.toolPrefs.color_presets}
-      styleActions={session.styleActions}
-      onEditConnectorLabel={session.editConnectorLabelAction}
-      onRunAction={session.runAction}
-    />
-  {/if}
+    {#if showSelectionBar}
+      <SelectionBar
+        isApple={session.isApple}
+        hasSelection={selectionOverlay.selected_ids.length > 0}
+        selectedCount={selectionOverlay.selected_ids.length}
+        isEditing={session.isEditingAny}
+        canGroup={selectionOverlay.can_group}
+        canUngroup={selectionOverlay.can_ungroup}
+        activeMediaLock={selectionOverlay.active_media_lock}
+        activeAspectLock={selectionOverlay.active_aspect_lock}
+        contextActions={selectionOverlay.context_actions}
+        textStyle={editingTextStyle ?? selectionOverlay.active_text_style}
+        inkStyle={session.isEditingAny ? null : selectionOverlay.active_ink_style}
+        sectionStyle={session.isEditingAny ? null : selectionOverlay.active_section_style}
+        connectorStyle={session.isEditingAny ? null : selectionOverlay.active_connector_style}
+        colorPresets={session.toolPrefs.color_presets}
+        styleActions={session.styleActions}
+        onEditConnectorLabel={session.editConnectorLabelAction}
+        onRunAction={session.runAction}
+      />
+    {/if}
 
-  {#if !session.bootSession.readOnly}
-    <CanvasToolButtons toolMode={session.toolMode} onRunAction={session.runAction} />
-  {/if}
-</div>
+    {#if !session.bootSession.readOnly}
+      <CanvasToolButtons toolMode={session.toolMode} onRunAction={session.runAction} />
+    {/if}
+  </div>
 
-<PerfHud
-  active={session.active}
-  activeStressPreset={getStressPresetForBoardId(session.bootSession.boardId)}
-  onOpenStressPreset={session.bootSession.isGuest
-    ? undefined
-    : (preset: StressPresetId) => session.selectBoard(boardIdForStressPreset(preset))}
-/>
-<CanvasToast bottomOffsetPx={bottomChromeHeight} />
+  <PerfHud
+    active={session.active}
+    activeStressPreset={getStressPresetForBoardId(session.bootSession.boardId)}
+    onOpenStressPreset={session.bootSession.isGuest
+      ? undefined
+      : (preset: StressPresetId) => session.selectBoard(boardIdForStressPreset(preset))}
+  />
+{/if}
+<CanvasToast bottomOffsetPx={session.uiHidden ? 0 : bottomChromeHeight} />
 {#if !session.bootSession.readOnly && !session.bootSession.isGuest}
-  <AgentTurnBanner bottomOffsetPx={bottomChromeHeight} />
+  <AgentTurnBanner bottomOffsetPx={session.uiHidden ? 0 : bottomChromeHeight} />
 {/if}
 
 {#if !session.bootSession.readOnly}
