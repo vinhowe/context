@@ -53,8 +53,8 @@ export const TIER1_MULTIBOARD_UI: TestCase[] = [
         await insertText(cdp, `UI Board ${Date.now()}`);
         await cdp.evalJson(`document.querySelector('[data-board-switcher] form button[type="submit"]')?.click()`);
         await waitForCondition(
-          async () =>
-            await cdp.evalJson<boolean>(
+          () =>
+            cdp.evalJson<boolean>(
               `!document.querySelector("[data-board-switcher]") && window.location.search.includes("board=") && !window.location.search.includes("board=home")`,
             ),
           "Switched to newly created board",

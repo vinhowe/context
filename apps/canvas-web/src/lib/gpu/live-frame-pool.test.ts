@@ -296,8 +296,8 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
     };
     beginColorPass(encoder, {}, "clear");
     beginColorPass(encoder, {}, "clear", true);
-    const mainAtt = (descs[0]?.colorAttachments as { clearValue?: { a: number } }[])[0];
-    const overlayAtt = (descs[1]?.colorAttachments as { clearValue?: { a: number } }[])[0];
+    const mainAtt = (descs[0]!.colorAttachments as { clearValue?: { a: number } }[])[0];
+    const overlayAtt = (descs[1]!.colorAttachments as { clearValue?: { a: number } }[])[0];
     assert.equal(mainAtt?.clearValue?.a, 1);
     assert.deepEqual(overlayAtt?.clearValue, { r: 0, g: 0, b: 0, a: 0 });
   });

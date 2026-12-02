@@ -167,7 +167,7 @@ async function selectPdfPages(fileName: string, pageCount: number, ctx: MediaImp
     return Array.from({ length: pageCount }, (_, i) => i);
   }
   const prompt = ctx.promptRange ?? promptPdfRange;
-  return await prompt({ fileName: fileName || "document.pdf", pageCount });
+  return prompt({ fileName: fileName || "document.pdf", pageCount });
 }
 
 async function inspectValidPdf(

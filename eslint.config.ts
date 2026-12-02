@@ -1,6 +1,6 @@
-// One strict lint config for the whole repo (`pnpm lint`): typescript-eslint's strict and
-// stylistic type-checked sets, Svelte's recommended set, and a few rules that keep code honest.
-// Complexity and size limits are separate (scripts/check-size.ts), fast enough for hooks.
+// Svelte lint config (`pnpm lint:svelte`): eslint-plugin-svelte + typescript-eslint strict/stylistic
+// type-checked rules for `.svelte` and `.svelte.ts` files. Plain `.ts`/`.js` files are linted by
+// type-aware oxlint (`.oxlintrc.json`, `pnpm lint:ts`); complexity/size live in scripts/check-size.ts.
 import js from "@eslint/js";
 import { defineConfig } from "eslint/config";
 import svelte from "eslint-plugin-svelte";
@@ -17,12 +17,19 @@ export default defineConfig(
       "**/release/",
       "**/.wrangler/",
       "**/.svelte-kit/",
+      "**/.svelte-check/",
       "crates/canvas-wasm/pkg/",
       "**/target/",
       "**/vendor/",
       "**/.claude/",
       // Generated Cloudflare runtime types.
       "**/worker-configuration.d.ts",
+      // Non-Svelte JS/TS files are linted by type-aware oxlint (.oxlintrc.json).
+      "**/*.js",
+      "**/*.mjs",
+      "**/*.cjs",
+      "**/*.ts",
+      "!**/*.svelte.ts",
     ],
   },
   js.configs.recommended,

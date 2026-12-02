@@ -58,7 +58,7 @@ export const TIER1_CMD_PALETTE: TestCase[] = [
         );
         await pressKey(cdp, "Enter", "Enter");
         await waitForCondition(
-          async () => await cdp.evalJson<boolean>(`!document.querySelector('dialog[aria-label="Command Palette"]')`),
+          () => cdp.evalJson<boolean>(`!document.querySelector('dialog[aria-label="Command Palette"]')`),
           "Command Palette closed after toggling Vim Mode",
         );
         await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);

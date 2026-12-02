@@ -83,7 +83,7 @@ class PreFlight {
   }
 
   now(): void {
-    if (this.page?.waited === null) this.page.waited = new Stopwatch();
+    if (this.page) this.page.waited ??= new Stopwatch();
   }
 
   /** Back where you came from on the site, keeping nothing; come from somewhere else (a new tab,

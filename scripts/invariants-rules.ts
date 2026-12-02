@@ -9,6 +9,7 @@ type InvariantRule =
   | "invariant/agents-ui-primitives"
   | "invariant/agent-context-budget"
   | "invariant/no-canvas2d-in-gpu"
+  | "invariant/no-raw-resize-observer"
   | "invariant/no-per-frame-json-ffi"
   | "invariant/broken-doc-paths"
   | "invariant/no-wall-clock-in-tests"
@@ -39,6 +40,7 @@ interface LintCtx {
 
 const DOM_TEST_ENV_RE = /@vitest-environment\s+(?:jsdom|happy-dom)\b|from\s+["'](?:jsdom|happy-dom)["']/g;
 const CANVAS_2D_RE = /\.getContext\(\s*["']2d["']\s*\)/g;
+const RAW_RESIZE_OBSERVER_RE = /\bnew\s+ResizeObserver\s*\(/g;
 const WALL_CLOCK_RE = /\bDate\.now\(\s*\)|\bnew\s+Date\(\s*\)/g;
 const REAL_TIME_WAIT_RE = /\b(?:setTimeout|sleep)\s*\(/g;
 const RAF_WAIT_RE = /\brequestAnimationFrame\s*\(/g;
@@ -260,7 +262,7 @@ function lintHighTimeouts(ctx: LintCtx, masked: string): void {
 
 function hasJsSuppressionReason(directive: string, trailing: string): boolean {
   if (directive.startsWith("@ts-")) return /[a-zA-Z0-9]{3,}/.test(trailing.replace(/^[\s:—-]+/, ""));
-  // eslint-disable / oxlint-disable: require `-- <reason>` after optional rule names.
+  // Require `-- <reason>` after optional rule names on eslint-disable / oxlint-disable directives.
   return /--\s*[a-zA-Z0-9]/.test(trailing);
 }
 
@@ -318,6 +320,24 @@ function lintSvelteEffects(ctx: LintCtx): void {
   }
 }
 
+function lintRawResizeObserver(ctx: LintCtx): void {
+  if (
+    !ctx.file.startsWith("apps/sidebar/src/renderer/") ||
+    ctx.file === "apps/sidebar/src/renderer/src/lib/resize.ts" ||
+    (!ctx.file.endsWith(".ts") && !ctx.file.endsWith(".svelte"))
+  ) {
+    return;
+  }
+  for (const m of maskComments(ctx.source).matchAll(RAW_RESIZE_OBSERVER_RE)) {
+    push(ctx, {
+      line: lineAt(ctx.starts, m.index),
+      rule: "invariant/no-raw-resize-observer",
+      subject: "new ResizeObserver",
+      message: "Use the shared observeResize() singleton from $lib/resize instead of new ResizeObserver().",
+    });
+  }
+}
+
 /** Lint a single source file against ratchetable per-file invariant rules. */
 export function lintInvariantFile(file: string, source: string): InvariantProblem[] {
   const out: InvariantProblem[] = [];
@@ -337,6 +357,7 @@ export function lintInvariantFile(file: string, source: string): InvariantProble
     out.push(...checkMetalPerFrameJson(file, source));
     return out;
   }
+  lintRawResizeObserver(ctx);
   lintSvelteEffects(ctx);
   lintTestHygiene(ctx);
   lintSuppressionsAndComments(ctx);

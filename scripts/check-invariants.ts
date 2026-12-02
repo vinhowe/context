@@ -44,6 +44,7 @@ const ALWAYS_CLEAN_RULES = new Set([
   "invariant/copy-catalog-keys",
   "invariant/no-dom-test-env",
   "invariant/no-canvas2d-in-gpu",
+  "invariant/no-raw-resize-observer",
   "invariant/no-per-frame-json-ffi",
   "invariant/broken-doc-paths",
   "invariant/agent-context-budget",

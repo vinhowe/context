@@ -61,9 +61,29 @@ void describe("planCheckScope", () => {
     assert.deepEqual(plan.testWorkspaces, []);
     assert.equal(plan.runScriptsTypecheck, true);
     assert.equal(plan.runScriptsTests, true);
-    assert.deepEqual(plan.lintFiles, ["scripts/check.ts"]);
+    assert.deepEqual(plan.tsLintFiles, ["scripts/check.ts"]);
+    assert.deepEqual(plan.svelteLintFiles, []);
     assert.deepEqual(plan.formatFiles, ["scripts/check.ts"]);
     assert.equal(plan.runKnip, true);
+  });
+
+  void it("routes .svelte and .svelte.ts to eslint and plain .ts to oxlint", () => {
+    const plan = planCheckScope({
+      workspaces: WORKSPACES,
+      changedFiles: [
+        "apps/sidebar/src/renderer/src/App.svelte",
+        "apps/sidebar/src/renderer/src/lib/ui.svelte.ts",
+        "apps/sidebar/src/main/index.ts",
+      ],
+      fileExists: () => true,
+      forceAll: false,
+      reason: "working tree vs HEAD",
+    });
+    assert.deepEqual(plan.tsLintFiles, ["apps/sidebar/src/main/index.ts"]);
+    assert.deepEqual(plan.svelteLintFiles, [
+      "apps/sidebar/src/renderer/src/App.svelte",
+      "apps/sidebar/src/renderer/src/lib/ui.svelte.ts",
+    ]);
   });
 
   void it("skips typecheck, lint, tests, and knip for a docs-only edit", () => {
@@ -78,7 +98,8 @@ void describe("planCheckScope", () => {
     assert.deepEqual(plan.typecheckWorkspaces, []);
     assert.deepEqual(plan.testWorkspaces, []);
     assert.equal(plan.runScriptsTypecheck, false);
-    assert.deepEqual(plan.lintFiles, []);
+    assert.deepEqual(plan.tsLintFiles, []);
+    assert.deepEqual(plan.svelteLintFiles, []);
     assert.deepEqual(plan.formatFiles, ["AGENTS.md"]);
     assert.equal(plan.runKnip, false);
   });
@@ -113,7 +134,8 @@ void describe("planCheckScope", () => {
       forceAll: false,
       reason: "working tree vs HEAD",
     });
-    assert.deepEqual(plan.lintFiles, []);
+    assert.deepEqual(plan.tsLintFiles, []);
+    assert.deepEqual(plan.svelteLintFiles, []);
     assert.deepEqual(plan.formatFiles, []);
     assert.deepEqual(
       plan.typecheckWorkspaces.map((w) => w.dir),

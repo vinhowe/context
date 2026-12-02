@@ -116,14 +116,16 @@ const byEntry = (a: { entry: string }, b: { entry: string }) => (a.entry < b.ent
  *  (not navigation). Undoing a create deletes it: still in the log, gone from view. */
 function content(m: Model) {
   const visible = (entry: string) => m.get(entry)?.deleted !== true && m.entries.has(entry);
-  const days = [...m.plans.days].sort().map(([d, items]) => [
-    d,
-    [...items.values()]
-      .filter((i) => visible(i.entry))
-      .sort(byEntry)
-      .map(({ entry, choice, limit, at, aim, part, outcome }) => ({ entry, choice, limit, at, aim, part, outcome })),
-  ]);
-  const waiting = [...m.plans.waiting].filter(([entry]) => visible(entry)).sort();
+  const days = [...m.plans.days]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([d, items]) => [
+      d,
+      [...items.values()]
+        .filter((i) => visible(i.entry))
+        .sort(byEntry)
+        .map(({ entry, choice, limit, at, aim, part, outcome }) => ({ entry, choice, limit, at, aim, part, outcome })),
+    ]);
+  const waiting = [...m.plans.waiting].filter(([entry]) => visible(entry)).sort(([a], [b]) => a.localeCompare(b));
   const pins = pinsAll(m)
     .map(({ entry, thread, until }) => `${thread} ${entry} ${until ?? "always"}`)
     .sort();

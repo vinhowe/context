@@ -19,10 +19,10 @@ const config: KnipConfig = {
       ],
       // Root holds repo scripts only (no production runtime); non-`!` project keeps scripts out of `--production`.
       project: ["scripts/**/*.ts"],
-      // vendor: read-only upstream submodules (any depth so .claude/worktrees/*/vendor is ignored too).
-      ignore: ["**/vendor/**"],
-      // Spawned by scripts/check-size.ts from node_modules/.bin.
-      ignoreDependencies: ["oxlint"],
+      // vendor: read-only upstream submodules; .svelte-check: incremental typecheck cache.
+      ignore: ["**/vendor/**", "**/.svelte-check/**"],
+      // Invoked as binaries by scripts/check-size.ts, oxlint --type-aware, and svelte-check --tsgo / tsgo.
+      ignoreDependencies: ["oxlint", "oxlint-tsgolint", "@typescript/native-preview"],
     },
     "packages/context": {
       // Built separately via CONTEXT_SCRIPT=content|watch in vite.config.ts.

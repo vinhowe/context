@@ -42,7 +42,7 @@ export function variant(id: string, name: string): CopyRef {
 
 /** Whether a `CopyValue` is a reference to the given catalog entry id. */
 export function isCopy(value: CopyValue | null | undefined, id: string): value is CopyRef {
-  return typeof value === "object" && value !== null && value.copy === id;
+  return typeof value === "object" && value?.copy === id;
 }
 
 function resolveTemplate(entry: CopyEntry | undefined, id: string, variantName?: string): string {

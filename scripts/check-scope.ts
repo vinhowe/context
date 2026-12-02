@@ -21,7 +21,8 @@ export interface ScopePlan {
   readonly testWorkspaces: readonly WorkspaceInfo[];
   readonly runScriptsTypecheck: boolean;
   readonly runScriptsTests: boolean;
-  readonly lintFiles: readonly string[];
+  readonly tsLintFiles: readonly string[];
+  readonly svelteLintFiles: readonly string[];
   readonly formatFiles: readonly string[];
   readonly runKnip: boolean;
 }
@@ -40,6 +41,7 @@ const ROOT_FULL_SCOPE_FILES = new Set([
   "tsconfig.json",
   "eslint.config.ts",
   "knip.ts",
+  ".oxlintrc.json",
   ".oxlintrc.size.json",
   ".prettierrc",
   ".prettierrc.json",
@@ -49,7 +51,8 @@ const ROOT_FULL_SCOPE_FILES = new Set([
 const LINT_EXTS = new Set([".ts", ".mts", ".cts", ".svelte", ".js", ".mjs", ".cjs"]);
 const FORMAT_EXTS = new Set([...LINT_EXTS, ".json", ".css", ".md", ".html", ".yaml", ".yml"]);
 const KNIP_EXTS = new Set([...LINT_EXTS, ".json", ".css"]);
-const IGNORED_PATH_RE = /(^|\/)(node_modules|dist|out|build|release|target|vendor|\.svelte-kit|\.wrangler|\.claude)\//;
+const IGNORED_PATH_RE =
+  /(^|\/)(node_modules|dist|out|build|release|target|vendor|\.svelte-kit|\.svelte-check|\.wrangler|\.claude)\//;
 const KNIP_RESOLUTION_RE =
   /(^|\/)(package\.json|tsconfig[^/]*\.json|knip\.ts|\.gitignore|pnpm-lock\.yaml|pnpm-workspace\.yaml)$/;
 
@@ -143,8 +146,12 @@ export function expandAffectedWorkspaces(
   return [...affected.values()].sort((a, b) => a.dir.localeCompare(b.dir));
 }
 
-function isLintable(path: string): boolean {
-  return !IGNORED_PATH_RE.test(path) && LINT_EXTS.has(extname(path));
+function isSvelteLintable(path: string): boolean {
+  return !IGNORED_PATH_RE.test(path) && (path.endsWith(".svelte") || path.endsWith(".svelte.ts"));
+}
+
+function isTsLintable(path: string): boolean {
+  return !IGNORED_PATH_RE.test(path) && LINT_EXTS.has(extname(path)) && !isSvelteLintable(path);
 }
 
 function isFormattable(path: string): boolean {
@@ -181,7 +188,8 @@ export function planCheckScope(input: PlanInput): ScopePlan {
       testWorkspaces: workspaces.filter((w) => w.hasTest),
       runScriptsTypecheck: true,
       runScriptsTests: true,
-      lintFiles: [],
+      tsLintFiles: [],
+      svelteLintFiles: [],
       formatFiles: [],
       runKnip: true,
     };
@@ -197,7 +205,8 @@ export function planCheckScope(input: PlanInput): ScopePlan {
     testWorkspaces: affected.filter((w) => w.hasTest),
     runScriptsTypecheck: scriptsTouched,
     runScriptsTests: scriptsTouched,
-    lintFiles: existing.filter(isLintable),
+    tsLintFiles: existing.filter(isTsLintable),
+    svelteLintFiles: existing.filter(isSvelteLintable),
     formatFiles: existing.filter(isFormattable),
     runKnip: changedFiles.some(affectsKnip),
   };

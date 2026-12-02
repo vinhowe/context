@@ -144,7 +144,7 @@ export const TIER2_BOARD_SWITCHER: TestCase[] = [
         );
         await pressKey(cdp, "Escape", "Escape");
         await waitForCondition(
-          async () => await cdp.evalJson<boolean>(`!document.querySelector('[data-board-switcher]')`),
+          () => cdp.evalJson<boolean>(`!document.querySelector('[data-board-switcher]')`),
           "Escape closes Board Switcher",
         );
         assertNoBrowserErrors(cdp);

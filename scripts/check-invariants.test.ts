@@ -54,6 +54,12 @@ void describe("repo-wide invariants", () => {
     assert.deepEqual(lintInvariantFile("apps/canvas-web/src/lib/gpu/probe.ts", ok), []);
   });
 
+  void it("bans raw new ResizeObserver() in sidebar renderer outside lib/resize.ts", () => {
+    const bad = `const ro = new ResizeObserver(() => {});`;
+    assert.equal(lintInvariantFile("apps/sidebar/src/renderer/src/lib/foo.ts", bad).length, 1);
+    assert.deepEqual(lintInvariantFile("apps/sidebar/src/renderer/src/lib/resize.ts", bad), []);
+  });
+
   void it("detects broken backticked file paths in active markdown docs while ignoring code fences and globs", () => {
     const md = [
       "See `scripts/check.ts` and `docs/missing.md` and `crates/*/clippy.toml`.",

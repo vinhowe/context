@@ -73,13 +73,27 @@ function addKnipTasks(tasks: Task[]): void {
 
 function addLintAndFormatTasks(tasks: Task[], plan: ScopePlan): void {
   if (plan.fullScope) {
-    tasks.push(["lint", "pnpm", ["--loglevel=silent", "lint"]]);
+    tasks.push(["lint:ts", "pnpm", ["--loglevel=silent", "lint:ts"]]);
+    tasks.push(["lint:svelte", "pnpm", ["--loglevel=silent", "lint:svelte"]]);
     tasks.push(["format", "pnpm", ["--loglevel=silent", "format:check"]]);
     return;
   }
-  if (plan.lintFiles.length > 0) {
+  if (plan.tsLintFiles.length > 0) {
     tasks.push([
-      "lint",
+      "lint:ts",
+      "node_modules/.bin/oxlint",
+      [
+        "--config",
+        ".oxlintrc.json",
+        "--type-aware",
+        "--report-unused-disable-directives-severity=error",
+        ...plan.tsLintFiles,
+      ],
+    ]);
+  }
+  if (plan.svelteLintFiles.length > 0) {
+    tasks.push([
+      "lint:svelte",
       "node",
       [
         "--max-old-space-size=6144",
@@ -89,7 +103,8 @@ function addLintAndFormatTasks(tasks: Task[], plan: ScopePlan): void {
         "node_modules/.cache/eslint/",
         "--cache-strategy",
         "content",
-        ...plan.lintFiles,
+        "--no-warn-ignored",
+        ...plan.svelteLintFiles,
       ],
     ]);
   }

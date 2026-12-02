@@ -152,8 +152,8 @@ export const TIER3_PAIRWISE_C: TestCase[] = [
         await pressKey(cdp, "k", "KeyK");
         await cdp.evalJson(`document.querySelector('[data-board-item="${b1}"]')?.click()`);
         await waitForCondition(
-          async () =>
-            await cdp.evalJson<boolean>(
+          () =>
+            cdp.evalJson<boolean>(
               `(() => {
                 if (!window.location.search.includes(${JSON.stringify(b1)})) return false;
                 try {
@@ -176,7 +176,7 @@ export const TIER3_PAIRWISE_C: TestCase[] = [
         }, "Cmd+K FTS5 surfaced FolderMoveSearchKey");
         await pressKey(cdp, "Escape", "Escape");
         await waitForCondition(
-          async () => await cdp.evalJson<boolean>(`!document.querySelector('dialog[aria-label="Command Palette"]')`),
+          () => cdp.evalJson<boolean>(`!document.querySelector('dialog[aria-label="Command Palette"]')`),
           "Escape closes Command Palette",
         );
         assertNoBrowserErrors(cdp);

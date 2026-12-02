@@ -117,14 +117,12 @@ export class AgentsSshService {
     options?: { readonly issuePairingToken?: boolean },
   ): Promise<DesktopSshEnvironmentBootstrap> {
     return this.runtime.runPromise(
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- upstream Effect ServiceMap tag type triggers false positive against ManagedRuntime requirements
       SshTunnel.SshEnvironmentManager.pipe(Effect.flatMap((manager) => manager.ensureEnvironment(target, options))),
     );
   }
 
   disconnectEnvironment(target: DesktopSshEnvironmentTarget): Promise<void> {
     return this.runtime.runPromise(
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- upstream Effect ServiceMap tag type triggers false positive against ManagedRuntime requirements
       SshTunnel.SshEnvironmentManager.pipe(Effect.flatMap((manager) => manager.disconnectEnvironment(target))),
     );
   }
