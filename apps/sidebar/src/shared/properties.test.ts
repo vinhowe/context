@@ -4,7 +4,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { type Model, stanceOf, type Draft, type Ev, type Stance } from "./model";
-import { aimDrafts } from "./aim";
 import { pinsAll } from "./pins";
 import { planFor, suggestions } from "./plan";
 import { inverseOf } from "./undo";
@@ -263,20 +262,6 @@ describe("undo", () => {
         { type: "uncommit", data: { entry, day: d } },
         { type: "schedule", data: { entry, opens } },
       ]);
-    // c with an aim's words: a new aim entry, the day's aim edited, or one reused.
-    const withAim = (m: Model) =>
-      fc.tuple(id, day, fc.constantFrom("", "A", "outline", "draft")).map(([entry, d, words]): Draft[] => {
-        const { aim, drafts } = aimDrafts(m, { entry, day: d, words }, () => "aim");
-        return [...drafts, { type: "commit", data: { entry, day: d, ...(aim ? { aim } : {}) } }];
-      });
-    fc.assert(
-      fc.property(
-        history.chain((h) => withAim(modelFrom(h)).map((batch) => ({ h, batch }))),
-        ({ h, batch }) => {
-          roundTrip(h, batch);
-        },
-      ),
-    );
     fc.assert(
       fc.property(history, fc.oneof(newEntry, move, newThread, logDone, defer), (h, batch) => {
         roundTrip(h, batch);

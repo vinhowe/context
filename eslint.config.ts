@@ -30,6 +30,9 @@ export default defineConfig(
   tseslint.configs.stylisticTypeChecked,
   svelte.configs.recommended,
   {
+    linterOptions: {
+      reportUnusedDisableDirectives: "error",
+    },
     languageOptions: {
       globals: { ...globals.node, ...globals.browser },
       parserOptions: {
