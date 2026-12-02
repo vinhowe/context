@@ -347,7 +347,7 @@ status = "approved"
 template = "Zoom Out"
 
 [entries."action.toggle_ui"]
-status = "draft"
+status = "approved"
 template = "Show/Hide UI"
 
 [entries."action.command_palette"]
@@ -3049,31 +3049,31 @@ status = "draft"
 template = "Fixed size"
 
 [entries."text_size.presets_label"]
-status = "draft"
+status = "approved"
 template = "Text size"
 
 [entries."text_size.preset_sm"]
-status = "draft"
+status = "approved"
 template = "Small"
 
 [entries."text_size.preset_md"]
-status = "draft"
+status = "approved"
 template = "Medium"
 
 [entries."text_size.preset_lg"]
-status = "draft"
+status = "approved"
 template = "Large"
 
 [entries."text_size.preset_xl"]
-status = "draft"
+status = "approved"
 template = "Extra large"
 
 [entries."text_size.custom_label"]
-status = "draft"
+status = "approved"
 template = "Custom"
 
 [entries."text_size.unit_pt"]
-status = "draft"
+status = "approved"
 template = "pt"
 
 # === Feedback Delta Toasts ===
