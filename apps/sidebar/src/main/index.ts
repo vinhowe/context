@@ -151,20 +151,33 @@ function startUsage(dir: string, device: string): UsageLog {
   return u;
 }
 
+function isOpenInDock(win: { isVisible(): boolean; isMinimized(): boolean } | null): boolean {
+  return win !== null && (win.isVisible() || win.isMinimized());
+}
+
 /** The secondary real macOS windows (Writing + Agents) and the local T3 backend behind Agents. */
 function startCompanionWindows(
   sidebar: SidebarWindow,
   test: boolean,
 ): { writing: WritingWindows; agents: AgentsWindow } {
+  let writing: WritingWindows | null = null;
+  let agentsWin: AgentsWindow | null = null;
+  const syncDock = () => {
+    if (process.platform !== "darwin") return;
+    const anyInDock = isOpenInDock(writing) || isOpenInDock(agentsWin);
+    app.setActivationPolicy(anyInDock ? "regular" : "accessory");
+  };
   const preload = join(here, "../preload/index.mjs");
   const dir = app.getPath("userData");
-  const writing = new WritingWindows({
+  writing = new WritingWindows({
     preload,
     page: pageUrl(),
     dir,
     changed: (entries) => sidebar.push("write:open", entries),
+    onVisibilityChange: syncDock,
   });
-  const agents = new AgentsWindow({ preload, page: pageUrl(), dir });
+  const agents = new AgentsWindow({ preload, page: pageUrl(), dir, onVisibilityChange: syncDock });
+  agentsWin = agents;
   agentsBackend = new AgentsBackend({
     userData: dir,
     enabled: !test,
@@ -186,8 +199,9 @@ function watchActivate(targets: ActivateTargets): void {
 function start(): void {
   startReached("ready");
   watchMainStalls();
-  // Never App Napped: the sidebar strip can be used without activating the app, so macOS would
-  // slow it down between uses, and the first key after a while would wait on it.
+  if (process.platform === "darwin") app.setActivationPolicy("accessory");
+  // Never App Napped: it's never the active app, so macOS would slow it down between uses, and
+  // the first key after a while would wait on it (a frame held back for seconds).
   native?.noNap();
   const place = placeOf({ userData: app.getPath("userData"), logs: app.getPath("logs") });
   const device = deviceName();
