@@ -349,4 +349,31 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     const snap = prof.snapshot(t + 5);
     assert.ok(snap.fps <= snap.refreshHz);
   });
+
+  void it("ignores 35-55ms trackpad deceleration idle gaps while catching real wake RAF/input stalls", () => {
+    const prof = new CanvasFrameProfiler();
+    let t = 2000;
+    // Establish steady 60Hz cadence (16.67ms frames, 12ms sleep between frames stays continuous)
+    for (let i = 0; i < 6; i++) {
+      prof.noteWakeFromIdle(t - 4, 12);
+      prof.record({ nowMs: t, wasmPrepMs: 0.8, gpuRenderMs: 1.2, cpuMs: 2.0 });
+      t += 16.67;
+    }
+    assert.equal(prof.hitches().length, 0);
+
+    // Trackpad momentum deceleration: 42ms idle sleep, scheduled at t+42, renders cleanly 5ms later
+    const sched1 = t + 42;
+    prof.noteInput(sched1 - 1, "pan_zoom");
+    prof.noteWakeFromIdle(sched1, 42);
+    prof.record({ nowMs: sched1 + 7, wasmPrepMs: 0.8, gpuRenderMs: 1.2, cpuMs: 2.0 });
+    assert.equal(prof.hitches().length, 0);
+    assert.equal(prof.summary().refreshHz, 60);
+
+    // Real 45ms RAF wait stall after a 40ms idle sleep (even with inputMs = 0) IS caught
+    const sched2 = sched1 + 47;
+    prof.noteWakeFromIdle(sched2, 40);
+    prof.record({ nowMs: sched2 + 47, wasmPrepMs: 0.8, gpuRenderMs: 1.2, cpuMs: 2.0 });
+    assert.equal(prof.hitches().length, 1);
+    assert.equal(prof.hitches()[0]?.gapMs, 45);
+  });
 });

@@ -22,13 +22,13 @@ void describe("GpuPassProfiler (WebGPU timestamp-query)", () => {
     assert.equal(report.summary, "pass: slug=36.5ms image=4.2ms ink=1.5ms grid=0.4ms");
   });
 
-  void it("triggers throttled split probe only after main pass exceeds 10ms and falls back when unsupported", async () => {
+  void it("triggers throttled split probe after main >= 4ms, preserves split summary across light frames, and falls back", async () => {
     const unsupported = new GpuPassProfiler({} as unknown as GpuDeviceLike);
     assert.equal(unsupported.supported, false);
     unsupported.beginFrame(1000);
     assert.equal(unsupported.passWrites("main"), undefined);
 
-    const backing = new BigUint64Array([10_000_000n, 28_500_000n]); // 18.5ms main pass
+    let backing = new BigUint64Array([10_000_000n, 16_400_000n]); // 6.4ms main pass
     const mockBuf: GpuBufferLike = {
       size: 256,
       mapAsync: () => Promise.resolve(),
@@ -59,12 +59,29 @@ void describe("GpuPassProfiler (WebGPU timestamp-query)", () => {
     const reports: string[] = [];
     profiler.scheduleReadback((r) => reports.push(r.summary));
     await new Promise((r) => setTimeout(r, 10));
-    assert.equal(reports[0], "gpu: main=18.5ms");
-    assert.equal(profiler.lastBreakdown(), "gpu: main=18.5ms");
+    assert.equal(reports[0], "gpu: main=6.4ms");
+    assert.equal(profiler.lastBreakdown(), "gpu: main=6.4ms");
 
-    // Next frame after 1500ms cooldown triggers a split probe because main was 18.5ms >= 10ms
+    // Next frame after 1500ms cooldown triggers a split probe because main was 6.4ms >= 4ms
     profiler.beginFrame(4000);
     assert.equal(profiler.splitSubsystemsThisFrame, true);
+    profiler.passWrites("grid");
+    profiler.passWrites("slug");
+    backing = new BigUint64Array([1_000_000n, 1_800_000n, 2_000_000n, 7_200_000n]);
+    profiler.resolveAndCopy(encoder);
+    profiler.scheduleReadback();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(profiler.lastBreakdown(), "gpu: main=6.4ms | pass: slug=5.2ms grid=0.8ms");
+
+    // Subsequent light unsplit frame keeps the recent split breakdown attached for beacon reporting
+    profiler.beginFrame(4100);
+    assert.equal(profiler.splitSubsystemsThisFrame, false);
+    profiler.passWrites("main");
+    backing = new BigUint64Array([1_000_000n, 2_400_000n]);
+    profiler.resolveAndCopy(encoder);
+    profiler.scheduleReadback();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(profiler.lastBreakdown(), "gpu: main=1.4ms | pass: slug=5.2ms grid=0.8ms");
     profiler.dispose();
   });
 });

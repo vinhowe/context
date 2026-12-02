@@ -47,7 +47,7 @@ const RING_CAPACITY = 120;
 const GRAPH_SAMPLES = 64;
 const HITCH_RING_CAPACITY = 20;
 const ACTIVE_GAP_MAX_MS = 2000;
-const WAKE_STALL_INPUT_MS = 40;
+const WAKE_IDLE_MARGIN_MS = 4;
 const IDLE_THRESHOLD_MS = 350;
 const HITCH_TOLERANCE_MS = 1.5;
 const LOAF_OVERLAP_WINDOW_MS = 120;
@@ -72,6 +72,7 @@ export class CanvasFrameProfiler {
   private framesSinceBeacon = 0;
   private lastBeaconHitchTs = 0;
   private lastFrameTs = 0;
+  private wakeScheduledAtMs = 0;
   private pendingInputTs = 0;
   private fastCadenceHits = 0;
   private cachedBudgetMs = 16.67;
@@ -83,9 +84,15 @@ export class CanvasFrameProfiler {
     this.onFrameCallback = cb;
   }
 
-  /** Reset frame-gap baseline when the demand-driven RAF loop wakes from sleep so idle pauses are not hitches. */
-  noteWakeFromIdle(): void {
+  /**
+   * Reset frame-gap baseline when the demand-driven RAF loop wakes from genuine sleep
+   * (`idleSleepMs > budget + 4ms`), while recording `scheduledAtMs` so missed wake vsyncs
+   * or EventLatency stalls are still measured accurately.
+   */
+  noteWakeFromIdle(scheduledAtMs?: number, idleSleepMs?: number): void {
+    if (idleSleepMs !== undefined && idleSleepMs <= this.cachedBudgetMs + WAKE_IDLE_MARGIN_MS) return;
     this.lastFrameTs = 0;
+    this.wakeScheduledAtMs = scheduledAtMs ?? 0;
   }
 
   noteInput(eventTsMs: number, gesture: PerfGesture): void {
@@ -112,10 +119,16 @@ export class CanvasFrameProfiler {
   }
 
   record(sample: FrameRecordInput): void {
-    const gap = this.lastFrameTs > 0 ? sample.nowMs - this.lastFrameTs : 0;
+    const isWake = this.lastFrameTs === 0;
+    const gap = isWake ? 0 : sample.nowMs - this.lastFrameTs;
     this.lastFrameTs = sample.nowMs;
-    const inputMs = this.consumeInputLatency(sample.nowMs - sample.cpuMs);
-    const wakeFallback = inputMs > WAKE_STALL_INPUT_MS ? Math.max(sample.cpuMs, inputMs) : sample.cpuMs;
+    const frameStartMs = sample.nowMs - sample.cpuMs;
+    const inputMs = this.consumeInputLatency(frameStartMs);
+    const rafWaitMs =
+      isWake && this.wakeScheduledAtMs > 0 ? clampActiveMs(frameStartMs - this.wakeScheduledAtMs, 0) : 0;
+    this.wakeScheduledAtMs = 0;
+    const wakeLatencyMs = Math.max(sample.cpuMs, rafWaitMs, inputMs);
+    const wakeFallback = wakeLatencyMs > this.cachedBudgetMs + HITCH_TOLERANCE_MS ? wakeLatencyMs : sample.cpuMs;
     const effectiveGap = clampActiveMs(gap, wakeFallback);
     const i = this.cursor;
     this.frameGaps[i] = effectiveGap;
@@ -126,7 +139,7 @@ export class CanvasFrameProfiler {
     this.cursor = (i + 1) % RING_CAPACITY;
     if (this.count < RING_CAPACITY) this.count++;
     this.framesSinceBeacon++;
-    this.updateCadenceBudget(effectiveGap);
+    if (!isWake) this.updateCadenceBudget(effectiveGap);
     if (effectiveGap > this.cachedBudgetMs + HITCH_TOLERANCE_MS) this.pushHitch(sample, effectiveGap, inputMs);
     this.onFrameCallback?.();
   }
@@ -180,6 +193,7 @@ export class CanvasFrameProfiler {
     this.framesSinceBeacon = 0;
     this.lastBeaconHitchTs = 0;
     this.lastFrameTs = 0;
+    this.wakeScheduledAtMs = 0;
     this.pendingInputTs = 0;
     this.fastCadenceHits = 0;
     this.cachedBudgetMs = 16.67;
@@ -265,17 +279,7 @@ export class CanvasFrameProfiler {
   }
 
   formatIssueContext(gpu?: PerfGpuSummaryInput | null): string | null {
-    const s = this.summary();
-    return formatPerfIssueContext({
-      refreshHz: s.refreshHz,
-      hitchMsPerSec: s.hitchMsPerSec,
-      worst1sHitchMsPerSec: s.worst1sHitchMsPerSec,
-      p95FrameMs: s.p95FrameMs,
-      p95InputMs: s.p95InputMs,
-      frames: s.frames,
-      hitches: this.hitchLog,
-      gpu,
-    });
+    return formatPerfIssueContext({ ...this.summary(), hitches: this.hitchLog, gpu });
   }
 
   private recentSorted(buf: Float64Array, n: number, cursor = this.cursor): number[] {

@@ -1,5 +1,3 @@
-const IDLE_WAKE_GAP_MS = 60;
-
 interface LoopHooks {
   signal: AbortSignal;
   targetEl?: Element | undefined;
@@ -10,7 +8,7 @@ interface LoopHooks {
     hasPendingFrame: () => boolean;
   };
   onDirty: () => void;
-  onWake?: (() => void) | undefined;
+  onWake?: ((scheduledAtMs: number, idleSleepMs: number) => void) | undefined;
   onStep: (dtSecs: number, isDark: boolean) => boolean;
 }
 
@@ -38,9 +36,8 @@ export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop
   const schedule = (): void => {
     if (!canArm()) return;
     const now = getNow();
-    if (lastActivityMs === 0 || now - lastActivityMs > IDLE_WAKE_GAP_MS) {
-      hooks.onWake?.();
-    }
+    const idleSleepMs = lastActivityMs === 0 ? Number.POSITIVE_INFINITY : Math.max(0, now - lastActivityMs);
+    hooks.onWake?.(now, idleSleepMs);
     lastTickMs = now;
     rafId = requestAnimationFrame(tick);
   };

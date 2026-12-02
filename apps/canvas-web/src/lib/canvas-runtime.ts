@@ -279,7 +279,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
     isActive: host.isActive,
     input,
     onDirty: markDirty,
-    onWake: () => profiler.noteWakeFromIdle(),
+    onWake: (scheduledAtMs, idleSleepMs) => profiler.noteWakeFromIdle(scheduledAtMs, idleSleepMs),
     onStep: (dtSecs, isDark) => stepHostFrame(el, { dtSecs, isDark }, host, { viewportSize: vp.size, profiler }),
   });
   host.onWakeReady?.(() => loop.schedule());
