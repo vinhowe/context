@@ -9,5 +9,5 @@
 </script>
 
 <header class="drag-region topbar-leading-inset flex h-(--topbar-height) shrink-0 items-center border-b pr-2">
-  <HeaderNavControls expandSearch {onExit} />
+  <HeaderNavControls {onExit} />
 </header>
