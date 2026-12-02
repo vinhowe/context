@@ -7,6 +7,7 @@ import {
   createHttpReviewTransport,
   type FeedbackIntent,
   type FeedbackPin,
+  type ReviewBuildSummary,
   type ReviewCaptureRect,
   type ReviewImageInput,
   type ReviewTransport,
@@ -35,7 +36,9 @@ interface FeedbackConfig {
   endpoint: string;
   feedbackLabel?: string | undefined;
   app?: string | undefined;
+  branch?: string | undefined;
   commit?: string | undefined;
+  dirty?: boolean | undefined;
   transport?: ReviewTransport | undefined;
   onCopyOverrides?: ((overrides: Record<string, CopyEntry>) => void) | undefined;
 }
@@ -54,6 +57,12 @@ class DevFeedbackStore {
   recordingElapsedMs = $state(0);
   captureError = $state<string | null>(null);
   drawerOpen = $state(false);
+  buildPopoverOpen = $state(false);
+  buildSummary = $state<ReviewBuildSummary | null>(null);
+  buildSummaryLoading = $state(false);
+  buildBranch = $state<string | undefined>(undefined);
+  buildCommit = $state<string | undefined>(undefined);
+  buildDirty = $state(false);
   pins = $state<FeedbackPin[]>([]);
   selected = $state<InspectedTarget | null>(null);
   hovered = $state<InspectedTarget | null>(null);
@@ -62,8 +71,6 @@ class DevFeedbackStore {
   private recorder: ActiveAreaRecorder | null = null;
   private errorTimer: ReturnType<typeof setTimeout> | null = null;
   private app: string | undefined = undefined;
-  private branch: string | undefined = undefined;
-  private commit: string | undefined = undefined;
   private onCopyOverrides: ((overrides: Record<string, CopyEntry>) => void) | undefined = undefined;
 
   get openPins(): FeedbackPin[] {
@@ -240,8 +247,34 @@ class DevFeedbackStore {
     this.transport = config.transport ?? createHttpReviewTransport(config.endpoint);
     if (config.feedbackLabel) this.feedbackLabel = config.feedbackLabel;
     this.app = config.app;
-    this.commit = config.commit;
+    this.buildBranch = config.branch;
+    this.buildCommit = config.commit;
+    this.buildDirty = config.dirty === true;
     this.onCopyOverrides = config.onCopyOverrides;
+  }
+
+  toggleBuildPopover(): void {
+    const next = !this.buildPopoverOpen;
+    this.buildPopoverOpen = next;
+    if (next) {
+      this.drawerOpen = false;
+      void this.refreshBuildSummary();
+    }
+  }
+
+  async refreshBuildSummary(): Promise<void> {
+    if (!this.buildCommit || !this.transport.loadBuildSummary) {
+      this.buildSummary = null;
+      return;
+    }
+    this.buildSummaryLoading = true;
+    try {
+      this.buildSummary = await this.transport.loadBuildSummary(this.buildCommit, this.app);
+    } catch {
+      this.buildSummary = null;
+    } finally {
+      this.buildSummaryLoading = false;
+    }
   }
 
   toggleInspect(): boolean {
@@ -263,14 +296,25 @@ class DevFeedbackStore {
     this.selected = target;
   }
 
+  private applySnapshot(snap: {
+    pins: FeedbackPin[];
+    copy?: Record<string, CopyEntry> | undefined;
+    branch?: string | undefined;
+    commit?: string | undefined;
+    dirty?: boolean | undefined;
+    label?: string | undefined;
+  }): void {
+    this.pins = snap.pins;
+    this.buildBranch ??= snap.branch;
+    this.buildCommit ??= snap.commit;
+    if (snap.dirty === true) this.buildDirty = true;
+    if (snap.label) this.feedbackLabel = snap.label;
+    if (snap.copy && Object.keys(snap.copy).length > 0) this.onCopyOverrides?.(snap.copy);
+  }
+
   async load(): Promise<void> {
     try {
-      const snap = await this.transport.load();
-      this.pins = snap.pins;
-      if (snap.branch) this.branch = snap.branch;
-      if (!this.commit && snap.commit) this.commit = snap.commit;
-      if (snap.label) this.feedbackLabel = snap.label;
-      if (snap.copy && Object.keys(snap.copy).length > 0) this.onCopyOverrides?.(snap.copy);
+      this.applySnapshot(await this.transport.load());
     } catch (err: unknown) {
       console.warn("[dev-review] failed to load feedback:", err);
     }
@@ -285,8 +329,8 @@ class DevFeedbackStore {
     const cleanNote = note.trim() || `${intent} this control`;
     const created = await this.transport.createPin({
       ...(this.app ? { app: this.app } : {}),
-      ...(this.branch ? { branch: this.branch } : {}),
-      ...(this.commit ? { commit: this.commit } : {}),
+      ...(this.buildBranch ? { branch: this.buildBranch } : {}),
+      ...(this.buildCommit ? { commit: this.buildCommit } : {}),
       intent,
       note: cleanNote,
       status: opts.later ? "later" : "open",
@@ -304,8 +348,8 @@ class DevFeedbackStore {
     if (!clean) return;
     const created = await this.transport.createPin({
       ...(this.app ? { app: this.app } : {}),
-      ...(this.branch ? { branch: this.branch } : {}),
-      ...(this.commit ? { commit: this.commit } : {}),
+      ...(this.buildBranch ? { branch: this.buildBranch } : {}),
+      ...(this.buildCommit ? { commit: this.buildCommit } : {}),
       intent: "note",
       note: clean,
       status: opts.later ? "later" : "open",

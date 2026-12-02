@@ -21,6 +21,10 @@
     openPinCount: number;
     copiedPrompt: boolean;
     feedbackFileLabel: string;
+    buildBranch?: string | undefined;
+    buildCommit?: string | undefined;
+    buildDirty?: boolean | undefined;
+    buildOpen?: boolean | undefined;
     anchor?: PillAnchor | undefined;
     offset?: PillOffset | undefined;
     wrapperClass?: string | undefined;
@@ -28,6 +32,7 @@
     onRegionCapture: () => void;
     onQuickIssue: () => void;
     onToggleDrawer: () => void;
+    onToggleBuild?: (() => void) | undefined;
     onCopyPrompt: () => void;
   }
 
@@ -38,6 +43,10 @@
     openPinCount,
     copiedPrompt,
     feedbackFileLabel,
+    buildBranch,
+    buildCommit,
+    buildDirty = false,
+    buildOpen = false,
     anchor = "bottom-right",
     offset,
     wrapperClass = "",
@@ -45,6 +54,7 @@
     onRegionCapture,
     onQuickIssue,
     onToggleDrawer,
+    onToggleBuild,
     onCopyPrompt,
   }: Props = $props();
 
@@ -108,6 +118,12 @@
   const keyN = overlayShortcutLabel("N");
   const keyS = overlayShortcutLabel("S");
   const keyI = overlayShortcutLabel("I");
+  const shortSha = $derived(buildCommit ? buildCommit.slice(0, 7) : "");
+  const buildLabel = $derived(buildBranch ?? shortSha);
+  const buildOffMain = $derived(Boolean(buildDirty || (buildBranch && buildBranch !== "main")));
+  const buildTitle = $derived(
+    [buildBranch, shortSha, buildDirty ? "dirty" : ""].filter(Boolean).join(", ") || "Build info",
+  );
 </script>
 
 <div
@@ -171,6 +187,27 @@
         <path d="M8 1v2.5M8 12.5V15M1 8h2.5M12.5 8H15" stroke-linecap="round" />
       </svg>
     </button>
+    {#if buildLabel && onToggleBuild}
+      <span class="dr-divider" aria-hidden="true"></span>
+      <button
+        type="button"
+        tabindex={-1}
+        data-build-chip="true"
+        aria-expanded={buildOpen}
+        aria-label="Build info ({buildTitle})"
+        class="dr-build-chip {buildOffMain ? 'dr-build-chip-branch' : ''} {buildOpen ? 'dr-build-chip-open' : ''}"
+        onpointerdown={startDrag}
+        onpointermove={moveDrag}
+        onpointerup={() => finishDrag(onToggleBuild)}
+        onpointercancel={() => finishDrag()}
+        ondblclick={resetPos}
+      >
+        <span class="dr-build-chip-label">{buildLabel}</span>
+        {#if buildDirty}
+          <span class="dr-build-dirty-dot" aria-hidden="true"></span>
+        {/if}
+      </button>
+    {/if}
   {:else}
     <button
       type="button"
@@ -300,5 +337,59 @@
   }
   .dr-num {
     font-variant-numeric: tabular-nums;
+  }
+  .dr-divider {
+    width: 1px;
+    height: 16px;
+    margin: 0 2px;
+    background: #27272a;
+    flex-shrink: 0;
+  }
+  .dr-build-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    max-width: 120px;
+    padding: 0 8px;
+    border-radius: 9999px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #a1a1aa;
+    font-size: 11px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .dr-build-chip:hover {
+    background: #27272a;
+    color: #f4f4f5;
+  }
+  .dr-build-chip-branch {
+    border-color: rgba(251, 191, 36, 0.42);
+    background: rgba(251, 191, 36, 0.12);
+    color: #fcd34d;
+  }
+  .dr-build-chip-branch:hover {
+    background: rgba(251, 191, 36, 0.22);
+    color: #fde68a;
+  }
+  .dr-build-chip-open {
+    border-color: #52525b;
+    background: #27272a;
+    color: #fafafa;
+  }
+  .dr-build-chip-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dr-build-dirty-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 9999px;
+    background: #fbbf24;
+    flex-shrink: 0;
   }
 </style>

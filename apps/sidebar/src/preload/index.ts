@@ -93,6 +93,7 @@ const api = {
   reviewDismiss: (id: string) => invoke("review:dismiss", id),
   reviewCopy: (update: Requests["review:copy"]["args"][0]) => invoke("review:copy", update),
   reviewCapture: (rect?: Requests["review:capture"]["args"][0]) => invoke("review:capture", rect),
+  reviewBuildInfo: (sha: string, app?: string) => invoke("review:build-info", sha, app),
 
   report: (problem: Commands["diag:report"][0]) => tell("diag:report", problem),
   reportStall: (ms: number, message: string) => tell("diag:stall", ms, message),

@@ -139,9 +139,19 @@ export const nowIso = (): string => new Date().toISOString();
 export const normalizeHubBase = (url: string): string => url.trim().replace(/\/+$/, "");
 
 declare const __BUILD_COMMIT__: string | undefined;
+declare const __BUILD_BRANCH__: string | undefined;
+declare const __BUILD_DIRTY__: boolean | undefined;
 
 export function defaultBuildCommit(): string | undefined {
   return typeof __BUILD_COMMIT__ === "string" && __BUILD_COMMIT__.length > 0 ? __BUILD_COMMIT__ : undefined;
+}
+
+export function defaultBuildBranch(): string | undefined {
+  return typeof __BUILD_BRANCH__ === "string" && __BUILD_BRANCH__.length > 0 ? __BUILD_BRANCH__ : undefined;
+}
+
+export function defaultBuildDirty(): boolean {
+  return typeof __BUILD_DIRTY__ === "boolean" && __BUILD_DIRTY__;
 }
 
 export interface CreateIssueInput {

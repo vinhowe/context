@@ -2,7 +2,7 @@ import GameController
 import SwiftUI
 import UIKit
 
-private func isSubmitIssueKeyPress(_ press: KeyPress) -> Bool {
+func isSubmitIssueKeyPress(_ press: KeyPress) -> Bool {
   let isReturn = press.key == .return || press.characters == "\r" || press.characters == "\n"
   let hasSubmitMod = press.modifiers.contains(.command) || press.modifiers.contains(.control)
   return isReturn && hasSubmitMod
@@ -76,6 +76,8 @@ struct ReviewFloatingTrigger: View {
       }
       .buttonStyle(ConcentricBarButtonStyle(active: review.isSheetOpen))
       .accessibilityLabel("Open Issues and Feedback")
+
+      BuildChipButton(compact: compact)
     }
     .sheet(isPresented: Bindable(review).isSheetOpen) {
       ReviewDrawerSheet(viewportSize: viewportSize)
@@ -436,99 +438,5 @@ private struct ReviewDrawerSheet: View {
     } else {
       dismiss()
     }
-  }
-}
-
-private struct CopyReviewSheet: View {
-  @Environment(ReviewStore.self) private var review
-  @Environment(\.dismiss) private var dismiss
-
-  let copyId: String
-  let viewportSize: CGSize
-
-  @State private var draftTemplate: String = ""
-  @State private var issueNote: String = ""
-  @State private var hasPinnedIssue: Bool = false
-
-  private var canPinIssue: Bool {
-    !issueNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-  }
-
-  var body: some View {
-    NavigationStack {
-      Form {
-        Section("Copy Provenance") {
-          Text("copy:\(copyId)")
-            .font(.system(size: 12).monospaced())
-            .foregroundStyle(.secondary)
-          TextField("Label text", text: $draftTemplate)
-          HStack(spacing: 10) {
-            Button("Save Draft") {
-              review.saveCopy(id: copyId, status: .draft, template: draftTemplate)
-              dismiss()
-            }
-            .buttonStyle(.bordered)
-
-            Button("Approve Copy") {
-              review.saveCopy(id: copyId, status: .approved, template: draftTemplate)
-              dismiss()
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(.green)
-          }
-        }
-
-        Section("Pin Issue on This Control") {
-          TextField("Optional bug or change note...", text: $issueNote, axis: .vertical)
-            .lineLimit(2...4)
-            .onKeyPress(phases: .down) { press in
-              guard isSubmitIssueKeyPress(press), canPinIssue else { return .ignored }
-              pinIssue()
-              return .handled
-            }
-          Button("Pin Issue") {
-            pinIssue()
-          }
-          .disabled(!canPinIssue)
-          .keyboardShortcut(.return, modifiers: .command)
-        }
-      }
-      .background {
-        if canPinIssue {
-          Button("") {
-            pinIssue()
-          }
-          .keyboardShortcut(.return, modifiers: .control)
-          .opacity(0)
-          .frame(width: 0, height: 0)
-          .accessibilityHidden(true)
-        }
-      }
-      .navigationTitle("Review Copy")
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .topBarTrailing) {
-          Button("Close") { dismiss() }
-        }
-      }
-      .onAppear {
-        hasPinnedIssue = false
-        draftTemplate = review.entry(id: copyId)?.template ?? copyId
-      }
-    }
-    .presentationDetents([.medium])
-  }
-
-  private func pinIssue() {
-    guard canPinIssue, !hasPinnedIssue else { return }
-    hasPinnedIssue = true
-    review.createIssue(
-      title: issueNote,
-      intent: .change,
-      later: false,
-      copyId: copyId,
-      viewport: viewportSize
-    )
-    dismiss()
   }
 }

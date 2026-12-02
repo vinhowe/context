@@ -137,23 +137,46 @@ interface ReviewCaptureRect {
   height: number;
 }
 
+export interface ReviewBuildIssue {
+  readonly id: string;
+  readonly title: string;
+  readonly app?: string;
+  readonly fixSha: string;
+}
+
+export interface ReviewBuildSummary {
+  readonly sha: string;
+  readonly subject?: string;
+  readonly onMain?: boolean;
+  readonly includedVerify: readonly ReviewBuildIssue[];
+  readonly missingVerifyCount: number;
+}
+
 export interface ReviewLoadResult {
   pins: ReviewPin[];
   copy: Record<string, ReviewCopyEntry>;
+  branch?: string;
   commit?: string;
+  dirty?: boolean;
   label?: string;
 }
 
 export interface PendingUpdate {
   sha: string;
   commit?: string;
+  branch?: string;
+  dirty?: boolean;
   subject: string;
   builtAt: string;
 }
 
 export interface BuildInfo {
   runningSha: string | null;
+  runningBranch?: string | null;
+  runningDirty?: boolean;
   stagedSha: string | null;
+  stagedBranch?: string | null;
+  stagedDirty?: boolean;
   subject?: string;
   builtAt?: string;
 }
@@ -228,6 +251,7 @@ export interface Requests {
   "review:dismiss": { args: [id: string]; result: boolean };
   "review:copy": { args: [update: ReviewCopyUpdate]; result: ReviewCopyEntry | null };
   "review:capture": { args: [rect?: ReviewCaptureRect]; result: { bytes: Uint8Array; ext: string } | null };
+  "review:build-info": { args: [sha: string, app?: string]; result: ReviewBuildSummary | null };
   /** Staged build waiting in `out.next/update.json` (main/update.ts). */
   "update:pending": { args: []; result: PendingUpdate | null };
   /** Running and staged build commit SHAs for provenance and verify checks (main/update.ts). */

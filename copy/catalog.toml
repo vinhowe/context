@@ -3133,3 +3133,91 @@ template = "Showing synced Retina snapshot. Open in Context Desktop (Electron) f
 [entries."live_frame.unreachable_snapshot"]
 status = "draft"
 template = "{reason}, showing synced snapshot. Start the server or edit the URL above."
+
+[entries."dev.build.title"]
+status = "draft"
+template = "Build"
+
+[entries."dev.build.main"]
+status = "draft"
+template = "Main"
+
+[entries."dev.build.branch"]
+status = "draft"
+template = "Branch"
+
+[entries."dev.build.dirty"]
+status = "draft"
+template = "Dirty"
+
+[entries."dev.build.close_label"]
+status = "draft"
+template = "Close build details"
+
+[entries."dev.build.copy_sha"]
+status = "draft"
+template = "Copy full commit SHA"
+
+[entries."dev.build.copied"]
+status = "draft"
+template = "Copied"
+
+[entries."dev.build.included_heading"]
+status = "draft"
+template = "Included verify issues"
+
+[entries."dev.build.checking"]
+status = "draft"
+template = "Checking build ancestry..."
+
+[entries."dev.build.offline"]
+status = "draft"
+template = "Verify details unavailable offline."
+
+[entries."dev.build.none_included"]
+status = "draft"
+template = "No pending verify issues in this build."
+
+[entries."dev.build.missing_one"]
+status = "draft"
+template = "{count} verify issue not in this build"
+
+[entries."dev.build.missing_other"]
+status = "draft"
+template = "{count} verify issues not in this build"
+
+[entries."dev.build.tracker"]
+status = "draft"
+template = "Tracker"
+
+[entries."dev.build.restart"]
+status = "draft"
+template = "Restart"
+
+[entries."dev.build.restarting"]
+status = "draft"
+template = "Restarting..."
+
+[entries."dev.copy_review.label_placeholder"]
+status = "draft"
+template = "Label text"
+
+[entries."dev.copy_review.save_draft"]
+status = "draft"
+template = "Save Draft"
+
+[entries."dev.copy_review.approve_copy"]
+status = "draft"
+template = "Approve Copy"
+
+[entries."dev.copy_review.issue_note_placeholder"]
+status = "draft"
+template = "Optional bug or change note..."
+
+[entries."dev.copy_review.pin_issue"]
+status = "draft"
+template = "Pin Issue"
+
+[entries."dev.copy_review.close"]
+status = "draft"
+template = "Close"

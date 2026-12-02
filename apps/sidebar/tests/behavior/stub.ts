@@ -37,6 +37,7 @@ interface TestHooks {
     | "reviewDismiss"
     | "reviewCopy"
     | "reviewCapture"
+    | "reviewBuildInfo"
     | "pendingUpdate"
     | "buildInfo"
     | "onUpdateChanged"
@@ -222,6 +223,7 @@ function installReviewApi(): void {
     reviewDismiss: () => Promise.resolve(true),
     reviewCopy: () => Promise.resolve(null),
     reviewCapture: () => Promise.resolve(null),
+    reviewBuildInfo: () => Promise.resolve(null),
     pendingUpdate: () => Promise.resolve(null),
     buildInfo: () => Promise.resolve({ runningSha: null, stagedSha: null }),
     onUpdateChanged: window.__test.on("update:changed"),
