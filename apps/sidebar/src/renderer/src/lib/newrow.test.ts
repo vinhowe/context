@@ -304,24 +304,20 @@ function seedCrossPostedToday(): void {
   state.selectedKey = "today/note1";
 }
 
-describe("cross-post inheritance (Shift+Enter) and Tab / Shift+Tab stepping", () => {
+describe("cross-post inheritance (o / O / Shift+Enter) and Tab / Shift+Tab stepping", () => {
   beforeEach(resetGlance);
 
-  it("o starts plain under current filing, Tab adopts preceding cross-post group, second Tab nests as child", () => {
+  it("o starts under preceding cross-post group, Tab nests as child, Shift+Tab steps back through group to plain", () => {
     seedCrossPostedToday();
     const editing = (): NewRow => state.editing!;
 
+    // o on cross-posted row starts at that row's visual column (daybuf + ctx)
     openNew(false);
-    expect(editing().choices).toBeUndefined();
-    expect(editing().depth).toBe(1);
-
-    // Tab #1: step into context app cross-post group (still filed in daybuf + ctx)
-    shiftNew(editing(), "Second sidebar idea", 1);
     expect(editing().into).toEqual({ thread: "daybuf" });
     expect(editing().depth).toBe(1);
     expect(editing().choices?.extra).toEqual(["ctx"]);
 
-    // Tab #2: indent under note1 as child, clearing adopted ctx so it is not double-filed
+    // Tab: indent under note1 as child, clearing adopted ctx so it is not double-filed
     shiftNew(editing(), "Child detail", 1);
     expect(editing().into).toEqual({ thread: "note1" });
     expect(editing().depth).toBe(2);
@@ -339,6 +335,12 @@ describe("cross-post inheritance (Shift+Enter) and Tab / Shift+Tab stepping", ()
     expect(editing().depth).toBe(1);
     expect(editing().choices).toBeUndefined();
 
+    // Tab from plain Today steps back into note1's cross-post group
+    shiftNew(editing(), "Back in context app", 1);
+    expect(editing().choices?.extra).toEqual(["ctx"]);
+
+    // Shift+Tab back to plain Today and save
+    shiftNew(editing(), "Plain today note", -1);
     expect(keepNew("Plain today note", false)).toBe(true);
     const created = [...state.model.entries.values()].find((e) => e.text === "Plain today note")!;
     expect([...created.filings.keys()]).toEqual(["daybuf"]);
@@ -348,7 +350,7 @@ describe("cross-post inheritance (Shift+Enter) and Tab / Shift+Tab stepping", ()
     seedCrossPostedToday();
 
     openNew(false);
-    shiftNew(state.editing!, "Second idea", 1);
+    expect(state.editing?.choices?.extra).toEqual(["ctx"]);
     expect(keepNew("Second idea", true)).toBe(true);
 
     const second = [...state.model.entries.values()].find((e) => e.text === "Second idea");
@@ -379,7 +381,7 @@ describe("cross-post inheritance (Shift+Enter) and Tab / Shift+Tab stepping", ()
     expect(state.editing?.choices).toEqual({ extra: [], stance: 4, pin: "1w", today: false });
   });
 
-  it("O between two cross-posted siblings allows Tab to adopt the sibling above", () => {
+  it("O on a cross-posted row starts in its cross-post group and Shift+Tab steps out to plain Today", () => {
     seedCrossPostedToday();
     apply(
       { type: "create", data: { entry: "note2", text: "Second sidebar idea" } },
@@ -389,13 +391,20 @@ describe("cross-post inheritance (Shift+Enter) and Tab / Shift+Tab stepping", ()
     state.selectedKey = "today/note2";
 
     openNew(true);
-    expect(state.editing?.choices).toBeUndefined();
-    shiftNew(state.editing!, "Inserted between", 1);
     expect(state.editing?.choices?.extra).toEqual(["ctx"]);
-    expect(keepNew("Inserted between", false)).toBe(true);
+    expect(keepNew("Inserted in group", false)).toBe(true);
 
-    const inserted = [...state.model.entries.values()].find((e) => e.text === "Inserted between");
+    const inserted = [...state.model.entries.values()].find((e) => e.text === "Inserted in group");
     expect(new Set(inserted?.filings.keys())).toEqual(new Set(["daybuf", "ctx"]));
+
+    // Shift+Tab on O drops back to plain Today
+    openNew(true);
+    shiftNew(state.editing!, "Plain above", -1);
+    expect(state.editing?.choices).toBeUndefined();
+    expect(keepNew("Plain above", false)).toBe(true);
+
+    const plain = [...state.model.entries.values()].find((e) => e.text === "Plain above");
+    expect([...(plain?.filings.keys() ?? [])]).toEqual(["daybuf"]);
   });
 
   it("keptRow stays at the written thread when cross-posting into an expanded sub-thread above", () => {

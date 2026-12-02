@@ -3,7 +3,8 @@
 // last; out, it leaves the row it's under for that row's own thread, right after it. Only the
 // parent it's shown under changes: its other threads keep it. One undo. Editing, the text is
 // saved first and editing carries on; a row being written (newrow.ts) moves before it's kept.
-import type { Draft, Id } from "$shared/model";
+import { titleOf, type Draft, type Entry, type Id } from "$shared/model";
+import { otherParentsOf } from "./crossposts";
 import { openAsThread } from "./folding";
 import { perform } from "./history";
 import { orderOf } from "./orderkeys";
@@ -71,7 +72,14 @@ async function moveTo(
 /** The key of the line a row's key is under (its path less its last step). */
 const pathOf = (key: string): string => key.slice(0, key.lastIndexOf("/"));
 
-/** Tab / >>: the selected row a level in. */
+/** Cross-post parents shown above `r` (thread rows never render cross-posts). */
+function crossOf(r: Row): Entry[] {
+  return r.thread ? [] : otherParentsOf(store.model, r.entry, r.context);
+}
+
+/** Tab / >>: the selected row a level in — first into the preceding sibling's cross-post group
+ *  if this row has none, otherwise nested under that sibling (unfiling its cross-post parents so
+ *  the child isn't double-filed). */
 export async function indent(): Promise<void> {
   const i = outline.selIndex;
   const r = outline.rows[i];
@@ -80,17 +88,41 @@ export async function indent(): Promise<void> {
     flash("Nothing above it at its level to go under", "warn");
     return;
   }
+  const rCross = crossOf(r);
+  const aboveCross = crossOf(above);
+  if (!r.thread && rCross.length === 0 && aboveCross.length > 0) {
+    const drafts: Draft[] = aboveCross.map((t) => ({ type: "file", data: { entry: r.entry.id, thread: t.id } }));
+    await perform("into cross-post", drafts);
+    flash(`Also in ${aboveCross.map((t) => titleOf(t)).join(", ")}, u to undo`);
+    return;
+  }
   openAsThread(above.key);
-  const drafts = moved(r.entry.id, r.context, above.entry.id, null);
+  const aboveSet = new Set(aboveCross.map((t) => t.id));
+  const dropCross: Draft[] = rCross
+    .filter((t) => aboveSet.has(t.id))
+    .map((t) => ({ type: "unfile", data: { entry: r.entry.id, thread: t.id } }));
+  const drafts = [...moved(r.entry.id, r.context, above.entry.id, null), ...dropCross];
   await moveTo({ entry: r.entry.id, under: above.key, near: above.key }, drafts, "in a level");
 }
 
-/** ⇧Tab / <<: the selected row a level out. */
+/** ⇧Tab / <<: the selected row a level out — first out of its cross-post parents (staying in the
+ *  current thread/day, undoable), otherwise out of the parent row it is nested under. */
 export async function outdent(): Promise<void> {
   const i = outline.selIndex;
   const r = outline.rows[i];
+  if (!isRow(r) || !r.context) {
+    flash("It's at the top level here already", "warn");
+    return;
+  }
+  const cross = crossOf(r);
+  if (cross.length > 0) {
+    const drafts: Draft[] = cross.map((t) => ({ type: "unfile", data: { entry: r.entry.id, thread: t.id } }));
+    await perform("out of cross-post", drafts);
+    flash(`No longer in ${cross.map((t) => titleOf(t)).join(", ")}, u to undo`);
+    return;
+  }
   const parent = parentRow(i);
-  if (!isRow(r) || !r.context || !parent?.context) {
+  if (!parent?.context) {
     flash("It's at the top level here already", "warn");
     return;
   }

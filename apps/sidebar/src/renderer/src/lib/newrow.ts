@@ -61,10 +61,10 @@ function withExtra(choices: RowChoices | undefined, extra: Id[]): RowChoices | u
   return next.stance || next.pin !== null || next.today ? next : undefined;
 }
 
-function besideRow(r: Row, before: boolean, inherit: boolean): NewRow {
+function besideRow(r: Row, before: boolean): NewRow {
   const into = r.context ? { thread: r.context } : view.atGlance && isGlance(r.section) ? intoOf(glanceSpot()) : null;
   const at = before ? r.key : endOf(outline.rows.indexOf(r));
-  const choices = inherit ? withExtra(undefined, crossPostIdsOf(r)) : undefined;
+  const choices = withExtra(undefined, crossPostIdsOf(r));
   return {
     kind: "new",
     into,
@@ -91,9 +91,9 @@ function lastChild(thread: Id): NewRow {
 const inLinks = (line: Line | undefined): boolean =>
   !!line && (isRow(line) ? line.section === "links" : "heading" in line && line.heading === "links");
 
-function placeFor(line: Line | undefined, before: boolean, inherit: boolean): NewRow {
+function placeFor(line: Line | undefined, before: boolean): NewRow {
   if (view.current && inLinks(line)) return lastChild(view.current.id);
-  if (isRow(line)) return besideRow(line, before, inherit);
+  if (isRow(line)) return besideRow(line, before);
   if (line && "heading" in line && view.atGlance && isDaySection(line.heading)) {
     const into = intoOf(spotOf(line.heading, view.date));
     return { kind: "new", into, anchor: null, before: true, at: line.key, above: false, depth: 1, parent: line.key };
@@ -102,13 +102,12 @@ function placeFor(line: Line | undefined, before: boolean, inherit: boolean): Ne
   return { kind: "new", into: hereInto(), anchor: null, before: false, at, above: false, depth: 0 };
 }
 
-/** o (after the selected row) or O (before it): a new row there, being written. `inherit` (⇧↵)
- *  carries the selected row's cross-post parents forward; plain o / O start under the current
- *  view alone, with Tab adopting the preceding row's cross-post group. In the pins, threads and
- *  log views, where rows aren't a thread's, the entry box as before. */
-export function openNew(before: boolean, inherit = false): void {
+/** o (after the selected row) or O (before it): a new row there, being written, at the selected
+ *  row's visual column (inheriting its cross-post parents; ⇧Tab steps out to the current view
+ *  alone). In the pins, threads and log views, where rows aren't a thread's, the entry box. */
+export function openNew(before: boolean): void {
   if (view.over) focusComposer();
-  else ui.editing = placeFor(outline.selLine, before, inherit);
+  else ui.editing = placeFor(outline.selLine, before);
 }
 
 /** The thread a row goes in, and the facts that make it first if it's a period's not made yet. */
@@ -172,7 +171,7 @@ export function keepNew(text: string, next: boolean): boolean {
   void perform("new entry", factsFor(row, entry, words, target));
   const kept = keptRow(entry, row, target.thread);
   if (kept) outline.selectedKey = kept.key;
-  if (next) openNew(false, true);
+  if (next) openNew(false);
   else focusRoot();
   return true;
 }
