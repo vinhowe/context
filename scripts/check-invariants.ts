@@ -6,6 +6,7 @@
 //   - invariant/copy-catalog-keys          every static Copy/Text/copy()/variant() key exists in copy/catalog.toml
 //   - invariant/no-dom-test-env            no jsdom/happy-dom in unit tests
 //   - invariant/no-canvas2d-in-gpu         no Canvas 2D fallback inside apps/canvas-web/src/lib/gpu/
+//   - invariant/no-webgl                   no WebGL/WebGL2 contexts or APIs (WebGPU/Metal only)
 //   - invariant/no-raw-popover-api         no raw showPopover()/popover="manual"/fixed-in-FloatingBar outside TopLayerPopover
 //   - invariant/no-window-viewport-in-embedded-canvas  use getCanvasContainerBounds() instead of window.innerWidth/Height
 //   - invariant/no-raw-focusout-close      use isFocusWithinEditorScope() in Canvas onfocusout handlers inspecting relatedTarget
@@ -51,6 +52,7 @@ const ALWAYS_CLEAN_RULES = new Set([
   "invariant/no-dom-test-env",
   "invariant/no-canvas2d-in-gpu",
   "invariant/no-lucide-icons",
+  "invariant/no-webgl",
   "invariant/no-raw-resize-observer",
   "invariant/no-raw-popover-api",
   "invariant/no-window-viewport-in-embedded-canvas",

@@ -54,6 +54,22 @@ void describe("repo-wide invariants", () => {
     assert.deepEqual(lintInvariantFile("apps/canvas-web/src/lib/gpu/probe.ts", ok), []);
   });
 
+  void it("bans WebGL and WebGL2 contexts and rendering context types repo-wide", () => {
+    const bad = [
+      `const a = canvas.getContext("webgl");`,
+      `const b = canvas.getContext("webgl2", { antialias: true });`,
+      `const c = canvas.getContext('experimental-webgl');`,
+      `type Ctx = WebGLRenderingContext | WebGL2RenderingContext;`,
+      `// getContext("webgl2") in a comment is ignored`,
+    ].join("\n");
+    const problems = lintInvariantFile("apps/canvas-web/src/lib/scene.ts", bad);
+    assert.equal(problems.length, 5);
+    assert.ok(problems.every((p) => p.rule === "invariant/no-webgl"));
+
+    const suppressed = `// invariant-ignore: no-webgl -- explicit test fixture\nconst gl = canvas.getContext("webgl2");`;
+    assert.deepEqual(lintInvariantFile("apps/canvas-web/src/lib/fixture.ts", suppressed), []);
+  });
+
   void it("bans raw new ResizeObserver() in sidebar renderer outside lib/resize.ts", () => {
     const bad = `const ro = new ResizeObserver(() => {});`;
     assert.equal(lintInvariantFile("apps/sidebar/src/renderer/src/lib/foo.ts", bad).length, 1);

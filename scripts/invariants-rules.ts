@@ -11,6 +11,7 @@ type InvariantRule =
   | "invariant/agent-context-budget"
   | "invariant/no-canvas2d-in-gpu"
   | "invariant/no-lucide-icons"
+  | "invariant/no-webgl"
   | "invariant/no-raw-resize-observer"
   | "invariant/no-raw-popover-api"
   | "invariant/no-window-viewport-in-embedded-canvas"
@@ -49,6 +50,7 @@ interface LintCtx {
 const DOM_TEST_ENV_RE = /@vitest-environment\s+(?:jsdom|happy-dom)\b|from\s+["'](?:jsdom|happy-dom)["']/g;
 const CANVAS_2D_RE = /\.getContext\(\s*["']2d["']\s*\)/g;
 const LUCIDE_IMPORT_RE = /\bfrom\s+["'](@?lucide(?:-[a-z]+)?(?:\/[^"']*)?)["']/g;
+const WEBGL_RE = /\.getContext\(\s*["'`](?:experimental-)?webgl2?["'`]\s*(?:,|\))|\bWebGL2?RenderingContext\b/g;
 const RAW_RESIZE_OBSERVER_RE = /\bnew\s+ResizeObserver\s*\(/g;
 const WALL_CLOCK_RE = /\bDate\.now\(\s*\)|\bnew\s+Date\(\s*\)/g;
 const REAL_TIME_WAIT_RE = /\b(?:setTimeout|sleep)\s*\(/g;
@@ -362,6 +364,18 @@ function lintNoLucideIcons(ctx: LintCtx): void {
   }
 }
 
+function lintNoWebgl(ctx: LintCtx): void {
+  if (!/\.(?:[cm]?ts|svelte)$/.test(ctx.file)) return;
+  for (const m of maskComments(ctx.source).matchAll(WEBGL_RE)) {
+    push(ctx, {
+      line: lineAt(ctx.starts, m.index),
+      rule: "invariant/no-webgl",
+      subject: m[0].trim(),
+      message: "Do not use WebGL or WebGL2; WebGPU (Web) and Metal (iPad) are the only GPU renderers.",
+    });
+  }
+}
+
 /** Lint a single source file against ratchetable per-file invariant rules. */
 export function lintInvariantFile(file: string, source: string): InvariantProblem[] {
   const out: InvariantProblem[] = [];
@@ -383,6 +397,7 @@ export function lintInvariantFile(file: string, source: string): InvariantProble
   out.push(...lintPlatformInvariants(file, source));
   if (file.endsWith(".swift")) return out;
   lintNoLucideIcons(ctx);
+  lintNoWebgl(ctx);
   lintRawResizeObserver(ctx);
   lintSvelteEffects(ctx);
   lintTestHygiene(ctx);
