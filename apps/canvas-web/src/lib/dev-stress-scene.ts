@@ -98,11 +98,13 @@ function buildTextZone(nextZ: () => string): { nodes: VirtualNodeWire[]; texts: 
 
 function buildMediaZone(blobHashes: readonly string[], nextZ: () => string): VirtualNodeWire[] {
   const secId = "vstress-sec-media";
+  const hasHdr = blobHashes.length >= 3;
+  const summary = hasHdr ? "6 SDR, 2 HDR PQ" : `${blobHashes.length > 0 ? 8 : 0} images`;
   const nodes: VirtualNodeWire[] = [
     makeSection(
       {
         id: secId,
-        title: `2. Media & Mipmap Gallery (${blobHashes.length > 0 ? 8 : 0} images)`,
+        title: `2. Media & Mipmap Gallery (${summary})`,
         bounds: { x: 2680, y: 0, width: 2240, height: 1860 },
         fill: { l: 0.94, c: 0.025, h: 45, a: 0.55 },
       },
@@ -121,7 +123,7 @@ function buildMediaZone(blobHashes: readonly string[], nextZ: () => string): Vir
     { x: 4180, y: 1200, w: 680, h: 383, rot: 0.02 },
   ];
   slots.forEach((s, i) => {
-    const hash = blobHashes[i % blobHashes.length];
+    const hash = hasHdr && i >= 6 ? blobHashes[2] : blobHashes[i % Math.min(2, blobHashes.length)];
     if (!hash) return;
     nodes.push({
       id: `vstress-media-${String(i)}`,
