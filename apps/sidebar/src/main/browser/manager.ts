@@ -76,6 +76,7 @@ export class BrowserManager {
       () => this.push("browser:downloads", this.downloads.list()),
     );
     this.extensions = this.createExtensionHost();
+    this.chromeExtensions = this.extensions.chromeExtensions;
     installDisplayMediaPicker(this.browserSession, this.overlays, () => this.pool.captureableTabs());
     this.stopDialogs = installBrowserDialogs({
       getParent: () => this.ensureHost(),
@@ -162,8 +163,7 @@ export class BrowserManager {
       clearTimeout(this.bootTimer);
       this.bootTimer = null;
     }
-    this.readyPromise ??= this.extensions.init().then((ext) => {
-      this.chromeExtensions = ext;
+    this.readyPromise ??= this.extensions.init().then(() => {
       this.push("browser:extensions", this.extensions.listExtensions());
       this.push("browser:ext-logs", this.extensions.listLogs());
     });

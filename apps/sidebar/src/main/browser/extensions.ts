@@ -47,6 +47,7 @@ export interface ExtensionTabBridge {
 export class BrowserExtensionHost {
   readonly logs = new ExtensionLogStore();
   private readonly unpackedPaths = new Set<string>();
+  readonly chromeExtensions: ElectronChromeExtensions;
   private readonly disabled = new Map<string, DisabledExtensionRecord>();
   private readonly watchMgr = new ExtensionWatchManager();
   private readonly userDataDir = app.getPath("userData");
@@ -59,9 +60,13 @@ export class BrowserExtensionHost {
   constructor(
     private readonly browserSession: Session,
     private readonly bridge: ExtensionTabBridge,
-  ) {}
+  ) {
+    // Register the ElectronChromeExtensions router synchronously so renderer <browser-action-list>
+    // observers and early tabs attach cleanly before deferred disk extension loading finishes.
+    this.chromeExtensions = createChromeExtensions(this.browserSession, this.bridge);
+  }
 
-  async init(): Promise<ElectronChromeExtensions> {
+  async init(): Promise<void> {
     this.stopDiagnostics = installDiagnosticWatchers({
       browserSession: this.browserSession,
       logs: this.logs,
@@ -71,7 +76,6 @@ export class BrowserExtensionHost {
       flushWarningsFor: (ext) => this.flushWarningsFor(ext),
     });
 
-    const extHost = createChromeExtensions(this.browserSession, this.bridge);
     await installChromeWebStore({
       session: this.browserSession,
       extensionsPath: this.extensionsDir,
@@ -89,7 +93,6 @@ export class BrowserExtensionHost {
     });
     this.updateTimer = setTimeout(() => void updateExtensions(this.browserSession), 15_000);
     this.updateTimer.unref();
-    return extHost;
   }
 
   async loadUnpacked(parent: BaseWindow | null): Promise<BrowserActionResult> {

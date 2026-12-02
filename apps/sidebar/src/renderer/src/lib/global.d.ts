@@ -11,7 +11,7 @@ declare global {
       "browser-action-list": {
         class?: string;
         partition?: string;
-        tab?: string | undefined;
+        tab?: number | string | undefined;
         alignment?: string;
         "data-no-drag"?: boolean | string;
       };
