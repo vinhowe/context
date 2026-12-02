@@ -13,6 +13,7 @@ export interface PageContextActions {
   readonly saveUrlAs: (url: string) => void;
   readonly savePage: () => void;
   readonly printPage: () => void;
+  readonly inspectElement: (x: number, y: number) => void;
 }
 
 export interface TabContextTarget {
@@ -154,7 +155,7 @@ function pageItems(
             : []),
           { type: "separator" },
         ];
-  return [...navAndSave, { label: "Inspect Element", click: () => wc.inspectElement(params.x, params.y) }];
+  return [...navAndSave, { label: "Inspect Element", click: () => actions.inspectElement(params.x, params.y) }];
 }
 
 export function buildPageContextMenu(

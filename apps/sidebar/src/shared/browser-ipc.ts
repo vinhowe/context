@@ -2,6 +2,25 @@
 import type { BrowserOverlayAction, BrowserOverlaySpec, BrowserSiteInfo, OverlayRect } from "./browser-overlay";
 
 export const BROWSER_PARTITION = "persist:browser";
+export const DEVTOOLS_DIVIDER_PX = 5;
+
+const MIN_PAGE_WIDTH = 240;
+const MIN_DEVTOOLS_WIDTH = 260;
+const DEFAULT_DEVTOOLS_RATIO = 0.42;
+
+/** Compute the docked right-hand DevTools pane width shared by main bounds and the renderer splitter. */
+export function clampDevToolsWidth(viewportWidth: number, requestedWidth?: number): number {
+  const usable = Math.max(0, Math.round(viewportWidth) - DEVTOOLS_DIVIDER_PX);
+  if (usable <= 0) return 0;
+  const minPage = Math.min(MIN_PAGE_WIDTH, Math.floor(usable / 2));
+  const minDt = Math.min(MIN_DEVTOOLS_WIDTH, Math.floor(usable / 2));
+  const maxDt = Math.max(minDt, usable - minPage);
+  const target =
+    requestedWidth !== undefined && requestedWidth > 0
+      ? Math.round(requestedWidth)
+      : Math.round(viewportWidth * DEFAULT_DEVTOOLS_RATIO);
+  return Math.max(minDt, Math.min(maxDt, target));
+}
 
 export interface BrowserTabSummary {
   readonly id: number;
@@ -12,6 +31,7 @@ export interface BrowserTabSummary {
   readonly audible: boolean;
   readonly muted: boolean;
   readonly crashed: boolean;
+  readonly devtoolsOpen: boolean;
   readonly canGoBack: boolean;
   readonly canGoForward: boolean;
   readonly zoom: number;
@@ -105,6 +125,7 @@ export interface BrowserViewportLayout {
   readonly height: number;
   readonly visible: boolean;
   readonly shellOnTop?: boolean;
+  readonly devtoolsWidth?: number;
 }
 
 export interface BrowserActionResult {

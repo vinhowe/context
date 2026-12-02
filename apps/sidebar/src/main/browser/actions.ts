@@ -65,12 +65,6 @@ export function applyNavAction(
   else wc.stop();
 }
 
-export function toggleWebContentsDevTools(wc: WebContents | null): void {
-  if (!wc) return;
-  if (wc.isDevToolsOpened()) wc.closeDevTools();
-  else wc.openDevTools({ mode: "detach" });
-}
-
 export function applySwipeNavigation(wc: WebContents | null, direction: string): void {
   if (!wc) return;
   if (direction === "left" && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();

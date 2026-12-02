@@ -23,7 +23,6 @@ import {
   executeBrowserInputAction,
   savePageWithDialog,
   savePdfToDownloads,
-  toggleWebContentsDevTools,
 } from "./actions.js";
 import { buildHistoryContextMenu, buildTabContextMenu } from "./context-menu.js";
 import { installBrowserDialogs } from "./dialogs.js";
@@ -306,7 +305,7 @@ export class BrowserManager {
   }
 
   toggleDevTools(): void {
-    toggleWebContentsDevTools(this.pool.activeWebContents());
+    this.pool.toggleDevTools();
   }
 
   dispose(): void {

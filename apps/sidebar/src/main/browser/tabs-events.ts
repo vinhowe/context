@@ -10,6 +10,7 @@ import type { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type { BrowserFindResult, BrowserTabSummary, BrowserViewportLayout } from "../../shared/browser-ipc.js";
 import type { BrowserSiteInfo } from "../../shared/browser-overlay.js";
 import { buildPageContextMenu } from "./context-menu.js";
+import { shouldForwardDevToolsAction } from "./devtools.js";
 import { confirmExternalOpen, wireBeforeUnload } from "./dialogs.js";
 import { buildLoadErrorUrl, formatPopupTitle, isExternalUrl, isPopupWindow } from "./helpers.js";
 import type { SavedBrowserSession, SavedTabRecord } from "./session-store.js";
@@ -21,6 +22,7 @@ export interface ManagedTab {
   id: number;
   view: WebContentsView | null;
   wc: WebContents | null;
+  devtoolsView?: WebContentsView | null;
   url: string;
   title: string;
   favicon: string;
@@ -38,6 +40,8 @@ export interface TabEventCallbacks {
   readonly onSaveUrlAs: (wc: WebContents, url: string) => void;
   readonly onSavePage: () => void;
   readonly onPrintPage: () => void;
+  readonly onInspectElement: (tab: ManagedTab, x: number, y: number) => void;
+  readonly onDevToolsClosed: (tab: ManagedTab) => void;
   readonly onInputAction: (action: BrowserInputAction) => void;
   readonly onDestroyed: (tab: ManagedTab, wc: WebContents) => void;
 }
@@ -57,6 +61,7 @@ export function summarizeTab(
       audible: false,
       muted: false,
       crashed: false,
+      devtoolsOpen: false,
       canGoBack: false,
       canGoForward: false,
       zoom: 100,
@@ -74,6 +79,7 @@ export function summarizeTab(
     audible: wc.isCurrentlyAudible(),
     muted: wc.isAudioMuted(),
     crashed: Boolean(tab.crashed),
+    devtoolsOpen: Boolean(tab.devtoolsView) || wc.isDevToolsOpened(),
     canGoBack: wc.navigationHistory.canGoBack(),
     canGoForward: wc.navigationHistory.canGoForward(),
     zoom: Math.round(wc.getZoomFactor() * 100),
@@ -177,8 +183,10 @@ export function wireTabWebContents(tab: ManagedTab, wc: WebContents, cb: TabEven
       saveUrlAs: (url) => cb.onSaveUrlAs(wc, url),
       savePage: cb.onSavePage,
       printPage: cb.onPrintPage,
+      inspectElement: (x, y) => cb.onInspectElement(tab, x, y),
     }).popup({ window: host });
   });
+  wc.on("devtools-closed", () => cb.onDevToolsClosed(tab));
   wc.on("before-input-event", (event, input) => {
     const action = matchBrowserInput(input);
     if (!action) return;
@@ -198,6 +206,31 @@ export function createTabView(browserSession: Session): { view: WebContentsView;
     },
   });
   return { view, wc: view.webContents };
+}
+
+/** Create a fresh, un-navigated WebContentsView suitable for `webContents.setDevToolsWebContents()`. */
+export function createDockedDevToolsView(onInputAction: (action: BrowserInputAction) => void): WebContentsView {
+  const view = new WebContentsView({
+    webPreferences: {
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  view.webContents.on("before-input-event", (event, input) => {
+    const action = matchBrowserInput(input);
+    if (!action || !shouldForwardDevToolsAction(action)) return;
+    event.preventDefault();
+    onInputAction(action);
+  });
+  return view;
+}
+
+/** Close a custom DevTools WebContents after `devtools-closed` (Electron does not destroy it automatically). */
+export function disposeDevToolsView(view: WebContentsView | null | undefined): void {
+  if (!view) return;
+  const wc = view.webContents;
+  if (!wc.isDestroyed()) wc.close();
 }
 
 export function computeTabBounds(

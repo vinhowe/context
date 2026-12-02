@@ -8,10 +8,31 @@
   import RotateCw from "@lucide/svelte/icons/rotate-cw";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import X from "@lucide/svelte/icons/x";
+  import { clampDevToolsWidth, DEVTOOLS_DIVIDER_PX } from "$shared/browser-ipc";
   import { copyPlain, draftPlaceholder } from "../copy";
   import { onResize } from "../resize";
   import type { BrowserStore } from "./browser.svelte";
   import { handleBrowserShortcut } from "./shortcuts";
+
+  const DEVTOOLS_WIDTH_STORAGE_KEY = "context-browser:devtools-width";
+
+  function readSavedDevToolsWidth(): number {
+    try {
+      const raw = localStorage.getItem(DEVTOOLS_WIDTH_STORAGE_KEY);
+      const parsed = raw ? Number(raw) : 0;
+      return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  function saveDevToolsWidth(width: number): void {
+    try {
+      localStorage.setItem(DEVTOOLS_WIDTH_STORAGE_KEY, String(Math.round(width)));
+    } catch {
+      // Ignore storage failures in restricted contexts.
+    }
+  }
 
   const {
     store,
@@ -31,6 +52,9 @@
 
   let viewportEl = $state<HTMLDivElement | null>(null);
   let findInputEl = $state<HTMLInputElement | null>(null);
+  let viewportWidth = $state(0);
+  let devtoolsWidth = $state(readSavedDevToolsWidth());
+  let draggingDivider = $state(false);
 
   const HIDDEN_LAYOUT = {
     x: 0,
@@ -43,7 +67,11 @@
     shellOnTop: false,
   } as const;
 
-  const shellOnTop = $derived(overlayBlocking || store.overlay.kind !== "none");
+  const devtoolsOpen = $derived(Boolean(store.activeTab?.devtoolsOpen));
+  const clampedDevToolsWidth = $derived(
+    devtoolsOpen ? clampDevToolsWidth(viewportWidth, devtoolsWidth || undefined) : 0,
+  );
+  const shellOnTop = $derived(overlayBlocking || store.overlay.kind !== "none" || draggingDivider);
 
   function syncBounds(): void {
     const visible = active && store.snapshot.activeTabId !== null;
@@ -52,6 +80,7 @@
       return;
     }
     const r = viewportEl.getBoundingClientRect();
+    viewportWidth = r.width;
     store.setLayout({
       x: r.left,
       y: r.top,
@@ -61,14 +90,39 @@
       height: r.height,
       visible: r.width > 0 && r.height > 0,
       shellOnTop,
+      devtoolsWidth: devtoolsWidth > 0 ? devtoolsWidth : undefined,
     });
   }
 
+  function startDividerDrag(event: PointerEvent): void {
+    if (event.button !== 0 || !viewportEl) return;
+    event.preventDefault();
+    const target = event.currentTarget as HTMLElement;
+    target.setPointerCapture(event.pointerId);
+    draggingDivider = true;
+  }
+
+  function moveDividerDrag(event: PointerEvent): void {
+    if (!draggingDivider || !viewportEl) return;
+    const r = viewportEl.getBoundingClientRect();
+    viewportWidth = r.width;
+    const next = clampDevToolsWidth(r.width, r.right - event.clientX - DEVTOOLS_DIVIDER_PX / 2);
+    if (next > 0 && next !== devtoolsWidth) devtoolsWidth = next;
+  }
+
+  function endDividerDrag(event: PointerEvent): void {
+    if (!draggingDivider) return;
+    const target = event.currentTarget as HTMLElement;
+    if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
+    draggingDivider = false;
+    if (devtoolsWidth > 0) saveDevToolsWidth(devtoolsWidth);
+  }
+
   const layoutKey = $derived(
-    `${active}:${shellOnTop}:${store.findOpen}:${Boolean(store.activeTab?.crashed)}:${store.snapshot.activeTabId ?? ""}`,
+    `${active}:${shellOnTop}:${store.findOpen}:${Boolean(store.activeTab?.crashed)}:${devtoolsOpen}:${devtoolsWidth}:${store.snapshot.activeTabId ?? ""}`,
   );
 
-  // invariant-ignore: no-unreasoned-effect -- syncs BaseWindow child WebContentsView bounds and z-order on overlay/route changes
+  // invariant-ignore: no-unreasoned-effect -- syncs BaseWindow child WebContentsView bounds and z-order on overlay/route/split changes
   $effect(() => {
     if (!layoutKey) return;
     if (!active || overlayBlocking) store.closeOverlay();
@@ -182,6 +236,23 @@
       store.snapshot.activeTabId === null ? "bg-background" : "bg-transparent",
     )}
   >
+    {#if devtoolsOpen && clampedDevToolsWidth > 0}
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={copyPlain("browser.devtools.resize")}
+        class="group absolute inset-y-0 z-10 flex cursor-col-resize items-stretch justify-center bg-background select-none"
+        style={`right: ${clampedDevToolsWidth}px; width: ${DEVTOOLS_DIVIDER_PX}px;`}
+        onpointerdown={startDividerDrag}
+        onpointermove={moveDividerDrag}
+        onpointerup={endDividerDrag}
+        onpointercancel={endDividerDrag}
+      >
+        <div
+          class={cn("h-full w-px transition-colors", draggingDivider ? "bg-ring" : "bg-border group-hover:bg-ring")}
+        ></div>
+      </div>
+    {/if}
     {#if store.snapshot.activeTabId === null}
       <div class="grid h-full place-items-center p-6">
         <div class="flex flex-col items-center gap-2.5 text-center">

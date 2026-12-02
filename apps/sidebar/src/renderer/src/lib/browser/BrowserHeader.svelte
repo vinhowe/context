@@ -242,11 +242,12 @@
       <Puzzle />
     </Button>
     <Button
-      variant="ghost"
+      variant={active?.devtoolsOpen ? "secondary" : "ghost"}
       size="icon"
       tabindex={-1}
+      aria-pressed={Boolean(active?.devtoolsOpen)}
       aria-label={copyPlain("browser.header.devtools")}
-      class="text-muted-foreground"
+      class={cn(!active?.devtoolsOpen && "text-muted-foreground")}
       onclick={() => store.devtools()}
     >
       <Code2 />

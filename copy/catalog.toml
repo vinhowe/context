@@ -3166,6 +3166,10 @@ template = "Extensions"
 status = "draft"
 template = "Developer tools"
 
+[entries."browser.devtools.resize"]
+status = "draft"
+template = "Resize developer tools"
+
 [entries."browser.sidebar.new_tab"]
 status = "draft"
 template = "New browser tab"
