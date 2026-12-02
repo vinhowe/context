@@ -201,7 +201,9 @@ function widgetAsset(texture_id: number, data_url: string): ImageAssetDescriptor
   };
 }
 
-const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 10));
+async function tick(): Promise<void> {
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+}
 
 function pdfAsset(sha256: string, target_px_w: number, target_px_h: number): ImageAssetDescriptor {
   return {
@@ -242,6 +244,10 @@ void describe("ImagePass", () => {
     const gpu = makeFakeGpu();
     const closed = { closed: 0 };
     let readyCount = 0;
+    let resolveAllReady!: () => void;
+    const allReady = new Promise<void>((r) => {
+      resolveAllReady = r;
+    });
     const shaA = "a".repeat(64);
     const shaB = "b".repeat(64);
     const shaMissing = "c".repeat(64);
@@ -252,7 +258,14 @@ void describe("ImagePass", () => {
         if (sha === shaB) return Promise.resolve({ status: "loaded", bitmap: makeBitmap(32, 32, closed) });
         return Promise.resolve({ status: "missing" });
       },
-      extra: { mediaContext: { onAssetReady: () => readyCount++ } },
+      extra: {
+        mediaContext: {
+          onAssetReady: () => {
+            readyCount++;
+            if (readyCount === 3) resolveAllReady();
+          },
+        },
+      },
     });
 
     assert.deepEqual(gpu.samplerConfigs[0], {
@@ -278,7 +291,7 @@ void describe("ImagePass", () => {
     assert.equal(rawQuads[10], origFlag0);
     assert.equal(gpu.lastUploadedQuads![10], IMAGE_FLAG_LOCKED | IMAGE_FLAG_BORDER | IMAGE_STATE_LOADING);
 
-    await new Promise((r) => setTimeout(r, 10));
+    await allReady;
     assert.equal(readyCount, 3);
     pass.prepare(makeFrame(rawQuads, assets));
     assert.equal(gpu.lastUploadedQuads![10], IMAGE_FLAG_LOCKED | IMAGE_FLAG_BORDER | IMAGE_STATE_TEXTURE);
@@ -380,7 +393,7 @@ void describe("ImagePass", () => {
 
     pass.dispose();
     resolveDecode(makeBitmap(40, 40, closed));
-    await new Promise((r) => setTimeout(r, 10));
+    await tick();
     assert.equal(closed.closed, 1);
     assert.equal(gpu.createdTextures[0]!.destroyed, true);
     assert.equal(gpu.destroyedBuffers, 1);

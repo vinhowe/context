@@ -1,5 +1,5 @@
 import { type ClientRequest, request as httpRequest } from "node:http";
-import { parseJsonUnknown } from "../e2e-types.ts";
+import { parseJsonUnknown } from "../e2e/types.ts";
 
 function parseRawJson(rawText: string, status: number, url: string): unknown {
   if (rawText.trim().length === 0) return null;

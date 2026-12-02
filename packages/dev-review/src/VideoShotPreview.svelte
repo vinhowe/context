@@ -14,13 +14,18 @@
 
   let measuredMs = $state<number | null>(null);
   let expanded = $state(false);
-  let lightboxEl: HTMLDivElement | undefined = $state();
+  let lightboxEl: HTMLDialogElement | undefined = $state();
 
   const durationMs = $derived(video.durationMs ?? measuredMs);
   const sizeLabel = $derived(formatByteSize(video.bytes.byteLength));
 
   $effect(() => {
-    if (expanded) queueMicrotask(() => lightboxEl?.focus());
+    const el = lightboxEl;
+    if (!expanded || !el) return;
+    if (!el.open) el.showModal();
+    return () => {
+      if (el.open) el.close();
+    };
   });
 
   function onLoadedMetadata(e: Event): void {
@@ -30,12 +35,21 @@
     }
   }
 
-  function onLightboxKey(e: KeyboardEvent): void {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      expanded = false;
-    }
+  function handleCancel(e: Event): void {
+    e.preventDefault();
+    expanded = false;
+  }
+
+  function handleNativeClose(): void {
+    if (expanded) expanded = false;
+  }
+
+  function handleBackdropPointerDown(e: PointerEvent): void {
+    if (e.target === lightboxEl) expanded = false;
+  }
+
+  function stopKeyPropagation(e: KeyboardEvent): void {
+    e.stopPropagation();
   }
 </script>
 
@@ -99,22 +113,23 @@
 </div>
 
 {#if expanded}
-  <div
+  <dialog
     bind:this={lightboxEl}
     data-dev-overlay="true"
     data-form-dialog="true"
-    role="dialog"
-    tabindex="-1"
     aria-label="Preview recorded area video"
     class="dr-lightbox"
-    onkeydown={onLightboxKey}
+    oncancel={handleCancel}
+    onclose={handleNativeClose}
+    onpointerdown={handleBackdropPointerDown}
+    onkeydown={stopKeyPropagation}
   >
     <div class="dr-lb-card">
       <div class="dr-lb-head">
         <span>Area video preview ({sizeLabel})</span>
         <button type="button" class="dr-sbtn dr-sbtn-done" onclick={() => (expanded = false)}>Done (Esc)</button>
       </div>
-      <!-- svelte-ignore a11y_media_has_caption -->
+      <!-- svelte-ignore a11y_media_has_caption (silent area screen recording preview has no audio track) -->
       <video
         src={previewUrl}
         controls
@@ -125,7 +140,7 @@
         style="max-height: {Math.round(window.innerHeight * 0.72)}px;"
       ></video>
     </div>
-  </div>
+  </dialog>
 {/if}
 
 <style>
@@ -209,13 +224,24 @@
   .dr-lightbox {
     position: fixed;
     inset: 0;
-    z-index: 9999;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    border: 0;
+    background: transparent;
+    padding: 24px;
+    box-sizing: border-box;
+    outline: none;
+  }
+  .dr-lightbox[open] {
     display: grid;
     place-items: center;
+  }
+  .dr-lightbox::backdrop {
     background: rgba(0, 0, 0, 0.78);
     backdrop-filter: blur(4px);
-    padding: 24px;
-    outline: none;
   }
   .dr-lb-card {
     display: flex;

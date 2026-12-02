@@ -77,7 +77,6 @@ const desktopToken = (bridge: DesktopBridge) =>
   }).pipe(Effect.asSome);
 
 /** A service whose every method fails: T3 Connect, which needs a cloud session Lite lacks. */
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- a stub in any service's shape
 function refusing<S extends object>(name: string): S {
   return new Proxy({} as S, {
     get: (_target, property) => {

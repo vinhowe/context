@@ -227,6 +227,9 @@ struct CanvasIPadApp: App {
         #if DEBUG
           guard !DebugShotScenario.shouldDisableSync else { return }
         #endif
+        review.perfContextProvider = { [weak session] in
+          session?.bridge?.formatPerfIssueContext()
+        }
         async let reviewSync: Void = review.sync()
         async let workspaceBoot: Void = session.bootstrapWorkspace()
         _ = await (reviewSync, workspaceBoot)

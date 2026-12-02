@@ -27,7 +27,7 @@ function installScrolls(): void {
     const el = e.target instanceof Document ? e.target.scrollingElement : e.target;
     if (el instanceof Element) scrolled.set(el, at(el));
   };
-  window.addEventListener("scroll", onScroll, { capture: true });
+  window.addEventListener("scroll", onScroll, { capture: true, passive: true });
   window.addEventListener("mousemove", (e) => (window.__still.mouse = { x: e.clientX, y: e.clientY }), {
     capture: true,
   });

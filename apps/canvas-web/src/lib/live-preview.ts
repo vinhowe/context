@@ -1,10 +1,17 @@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { Compartment, type EditorState, type Extension, Prec, type Range, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap } from "@codemirror/view";
-import { createVimExtension } from "@context/editor";
+import {
+  createMarkdownParser,
+  createVimExtension,
+  findMathSpans,
+  type MathSpan,
+  scanMarkdownTokens,
+  syntaxTreeChanged,
+} from "@context/editor";
 import { getCM } from "@replit/codemirror-vim";
-import { findMathSpans, type LayoutMathFn, LiveMathWidget, type MathSpan } from "#lib/live-preview-math";
-import { buildLivePreviewTheme } from "#lib/live-preview-theme";
+import { type LayoutMathFn, LiveMathWidget } from "./live-preview-math.ts";
+import { buildLivePreviewTheme } from "./live-preview-theme.ts";
 import type { CardStyle } from "#lib/wasm/bridge";
 
 /** Extension compartment for live-toggling `@replit/codemirror-vim` without remounting the editor. */
@@ -22,10 +29,17 @@ export interface LivePreviewConfig {
 
 const HIDE_MARK = Decoration.replace({});
 const SYNTAX_MARK = Decoration.mark({ class: "cm-lp-syntax" });
+const BULLET_MARK = Decoration.mark({ class: "cm-lp-bullet" });
 const BOLD_MARK = Decoration.mark({ class: "font-semibold" });
 const ITALIC_MARK = Decoration.mark({ class: "italic" });
 const CODE_MARK = Decoration.mark({ class: "cm-lp-code" });
 const MATH_SRC_MARK = Decoration.mark({ class: "cm-lp-math-src" });
+
+const INLINE_MARKS = {
+  code: CODE_MARK,
+  bold: BOLD_MARK,
+  italic: ITALIC_MARK,
+} as const;
 
 function selectionOverlaps(state: EditorState, from: number, to: number): boolean {
   for (const range of state.selection.ranges) {
@@ -34,71 +48,24 @@ function selectionOverlaps(state: EditorState, from: number, to: number): boolea
   return false;
 }
 
-function addHeadingDeco(
+function insideReplacedDisplayMath(
   state: EditorState,
-  line: { from: number; to: number; text: string },
-  out: Range<Decoration>[],
-): void {
-  const match = /^(#{1,6})\s/.exec(line.text);
-  if (!match) return;
-  const level = Math.min(match[1]?.length ?? 1, 3);
-  const markerEnd = line.from + match[0].length;
-  out.push(Decoration.line({ class: `cm-lp-h${level}` }).range(line.from));
-  const active = selectionOverlaps(state, line.from, line.to);
-  out.push((active ? SYNTAX_MARK : HIDE_MARK).range(line.from, markerEnd));
+  mathSpans: readonly MathSpan[],
+  lineFrom: number,
+  lineTo: number,
+): boolean {
+  return mathSpans.some(
+    (s) => s.display && !selectionOverlaps(state, s.from, s.to) && lineFrom >= s.from && lineTo <= s.to,
+  );
 }
 
-function addListDeco(
-  state: EditorState,
-  line: { from: number; to: number; text: string },
-  out: Range<Decoration>[],
-): void {
-  const match = /^(\s*)([-*])\s/.exec(line.text);
-  if (!match) return;
-  const indentLen = match[1]?.length ?? 0;
-  const markerFrom = line.from + indentLen;
-  const markerTo = line.from + match[0].length;
-  const active = selectionOverlaps(state, line.from, line.to);
-  if (active) {
-    out.push(SYNTAX_MARK.range(markerFrom, markerTo));
-  } else {
-    out.push(Decoration.mark({ class: "cm-lp-bullet" }).range(markerFrom, markerTo));
-  }
-}
-
-function addInlinePattern(
-  opts: {
-    state: EditorState;
-    lineFrom: number;
-    text: string;
-    regex: RegExp;
-    delimLen: number;
-    mark: Decoration;
-    skipRanges: MathSpan[];
-  },
-  out: Range<Decoration>[],
-): void {
-  const { state, lineFrom, text, regex, delimLen, mark, skipRanges } = opts;
-  regex.lastIndex = 0;
-  for (let m = regex.exec(text); m !== null; m = regex.exec(text)) {
-    const absFrom = lineFrom + m.index;
-    const absTo = absFrom + m[0].length;
-    if (skipRanges.some((s) => absFrom < s.to && absTo > s.from)) continue;
-    const innerFrom = absFrom + delimLen;
-    const innerTo = absTo - delimLen;
-    if (innerTo <= innerFrom) continue;
-
-    out.push(mark.range(innerFrom, innerTo));
-    const active = selectionOverlaps(state, absFrom, absTo);
-    const edge = active ? SYNTAX_MARK : HIDE_MARK;
-    out.push(edge.range(absFrom, innerFrom));
-    out.push(edge.range(innerTo, absTo));
-  }
+function overlapsAnyMath(mathSpans: readonly MathSpan[], from: number, to: number): boolean {
+  return mathSpans.some((s) => from < s.to && to > s.from);
 }
 
 function addMathDecos(
   state: EditorState,
-  spans: MathSpan[],
+  spans: readonly MathSpan[],
   config: LivePreviewConfig,
   out: Range<Decoration>[],
 ): void {
@@ -132,67 +99,42 @@ function addMathDecos(
   }
 }
 
-function buildLiveDecorations(state: EditorState, config: LivePreviewConfig): DecorationSet {
-  const docText = state.doc.toString();
-  const mathSpans = findMathSpans(docText);
+/** Build CodeMirror live-preview decorations using `@context/editor`'s CommonMark AST and math scanners. */
+export function buildLiveDecorations(state: EditorState, config: LivePreviewConfig): DecorationSet {
+  const mathSpans = findMathSpans(state.doc.toString());
+  const tokens = scanMarkdownTokens(state);
   const decos: Range<Decoration>[] = [];
 
   addMathDecos(state, mathSpans, config, decos);
 
-  for (let i = 1; i <= state.doc.lines; i += 1) {
-    const line = state.doc.line(i);
-    if (
-      mathSpans.some(
-        (s) => s.display && !selectionOverlaps(state, s.from, s.to) && line.from >= s.from && line.to <= s.to,
-      )
-    ) {
-      continue;
-    }
-    addHeadingDeco(state, line, decos);
-    addListDeco(state, line, decos);
-    addInlinePattern(
-      {
-        state,
-        lineFrom: line.from,
-        text: line.text,
-        regex: /`([^`\n]+)`/g,
-        delimLen: 1,
-        mark: CODE_MARK,
-        skipRanges: mathSpans,
-      },
-      decos,
-    );
-    addInlinePattern(
-      {
-        state,
-        lineFrom: line.from,
-        text: line.text,
-        regex: /\*\*([^*\n]+)\*\*/g,
-        delimLen: 2,
-        mark: BOLD_MARK,
-        skipRanges: mathSpans,
-      },
-      decos,
-    );
-    addInlinePattern(
-      {
-        state,
-        lineFrom: line.from,
-        text: line.text,
-        regex: /(?<!\*)\*([^*\n]+)\*(?!\*)/g,
-        delimLen: 1,
-        mark: ITALIC_MARK,
-        skipRanges: mathSpans,
-      },
-      decos,
-    );
+  for (const h of tokens.headings) {
+    if (insideReplacedDisplayMath(state, mathSpans, h.lineFrom, h.lineTo)) continue;
+    const level = Math.min(h.level, 3);
+    decos.push(Decoration.line({ class: `cm-lp-h${level}` }).range(h.lineFrom));
+    const active = selectionOverlaps(state, h.lineFrom, h.lineTo);
+    decos.push((active ? SYNTAX_MARK : HIDE_MARK).range(h.markerFrom, h.markerTo));
+  }
+
+  for (const b of tokens.bullets) {
+    if (insideReplacedDisplayMath(state, mathSpans, b.lineFrom, b.lineTo)) continue;
+    const active = selectionOverlaps(state, b.lineFrom, b.lineTo);
+    decos.push((active ? SYNTAX_MARK : BULLET_MARK).range(b.markerFrom, b.markerTo));
+  }
+
+  for (const span of tokens.inlines) {
+    if (overlapsAnyMath(mathSpans, span.from, span.to)) continue;
+    decos.push(INLINE_MARKS[span.kind].range(span.innerFrom, span.innerTo));
+    const active = selectionOverlaps(state, span.from, span.to);
+    const edge = active ? SYNTAX_MARK : HIDE_MARK;
+    decos.push(edge.range(span.from, span.innerFrom));
+    decos.push(edge.range(span.innerTo, span.to));
   }
 
   return Decoration.set(decos, true);
 }
 
 /** Normalize a CodeMirror Vim `vim-mode-change` event payload into a canonical `VimSubMode`. */
-export function parseVimModeEvent(event: { mode?: string; subMode?: string }): VimSubMode {
+function parseVimModeEvent(event: { mode?: string; subMode?: string }): VimSubMode {
   if (event.mode === "insert") return "insert";
   if (event.mode === "replace") return "replace";
   if (event.mode === "visual") {
@@ -250,7 +192,8 @@ function isInVimSubMode(view: EditorView): boolean {
 export function createLivePreviewExtensions(config: LivePreviewConfig): Extension[] {
   const liveField = StateField.define<DecorationSet>({
     create: (state) => buildLiveDecorations(state, config),
-    update: (prev, tr) => (tr.docChanged || tr.selection ? buildLiveDecorations(tr.state, config) : prev),
+    update: (prev, tr) =>
+      tr.docChanged || tr.selection || syntaxTreeChanged(tr) ? buildLiveDecorations(tr.state, config) : prev,
     provide: (f) => EditorView.decorations.from(f),
   });
 
@@ -276,6 +219,7 @@ export function createLivePreviewExtensions(config: LivePreviewConfig): Extensio
   );
 
   return [
+    createMarkdownParser(),
     closeKeys,
     vimCompartment.of(config.vimMode ? createVimExtension({ status: false }) : []),
     history(),

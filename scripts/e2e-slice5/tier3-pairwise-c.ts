@@ -1,15 +1,17 @@
 import { join } from "node:path";
-import { createBoardApi } from "../e2e-clients.ts";
-import { assertEqual, assertOk } from "../e2e-types.ts";
+import { createBoardApi } from "../e2e/clients.ts";
+import { assertZeroRestingDom, waitForInspect } from "../e2e/inspect.ts";
+import { assertEqual, assertOk } from "../e2e/types.ts";
 import {
   captureAndDecode,
   clickSelectionAction,
+  createCardOnCanvas,
   makeSectionNode,
+  openSlice5Board,
   requireVal,
   seedNodeMcp,
   selectRectCenter,
 } from "./canvas-ops.ts";
-import { assertZeroRestingDom, createCardOnCanvas, openSlice5Board, waitForInspect } from "./inspect.ts";
 import {
   fetchBlobApi,
   makeCorruptPayload,

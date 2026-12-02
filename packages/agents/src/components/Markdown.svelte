@@ -8,7 +8,7 @@
   import { applyLinkIcons } from "../lib/linkMeta";
   import { extractMarkdownWorkspaceImages, renderMarkdown, type ResolvedMarkdownImage } from "../lib/markdown";
   import { assetUrlState, type EnvironmentId, type ThreadId } from "../lib/t3";
-  import { cn } from "../lib/utils";
+  import { cn } from "@context/ui";
   import ImageLightbox, { type LightboxItem } from "./ImageLightbox.svelte";
 
   const {
@@ -114,12 +114,14 @@
   }
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (delegated click opens lightbox for images inside rendered markdown prose) -->
+<!-- design-ignore: web/no-clickable-div -- delegated click handler opens lightbox for images inside rendered markdown prose -->
 <div class={cn("prose", className)} bind:this={container} onclick={handleClick}>
   <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized in lib/markdown.ts -->
   {@html html}
   {#if streaming}
-    <span class="inline-block h-3.5 w-1.5 animate-pulse bg-foreground align-text-bottom"></span>
+    <span class="inline-block h-3.5 w-1.5 animate-pulse motion-reduce:animate-none bg-foreground align-text-bottom"
+    ></span>
   {/if}
 </div>
 

@@ -1,11 +1,17 @@
 /**
  * Electron main-process manager for Live App Frames (`bundle_id === "app.frame"`).
  * Runs bounded offscreen `BrowserWindow`s pointed at `http://localhost:*` or `https://*` URLs,
- * streams throttled BGRA frames to the renderer's WebGPU `DRAW_OP_IMAGE` pass (under ink!),
+ * streams zero-copy GPU `sharedTexture` frames (with BGRA fallback) into WebGPU `DRAW_OP_IMAGE`,
  * forwards interactive mouse/wheel/keyboard input, captures bounded Retina snapshots for
  * iPad/Safari/offline durability, and runs live DOM design linting.
  */
-import { BrowserWindow, type NativeImage, type WebContents } from "electron";
+import {
+  BrowserWindow,
+  sharedTexture,
+  type NativeImage,
+  type OffscreenSharedTexture,
+  type WebContents,
+} from "electron";
 import type {
   CanvasLiveFrameBitmap,
   CanvasLiveFrameInput,
@@ -20,15 +26,16 @@ import {
   isAllowedElectronLiveFrameUrl,
 } from "./live-frames-helpers.js";
 
-export { encodeBoundedNativeSnapshot, isAllowedElectronLiveFrameUrl };
-
 const MAX_LIVE_FRAMES = 8;
-const MAX_FRAME_FPS = 30;
-const MIN_PAINT_INTERVAL_MS = Math.floor(1000 / MAX_FRAME_FPS);
+const ACTIVE_FRAME_FPS = 60;
+const RESTING_FRAME_FPS = 12;
+const ACTIVE_PAINT_INTERVAL_MS = 16;
+const RESTING_PAINT_INTERVAL_MS = 80;
 
 interface ManagedFrame {
   frameId: string;
   url: string;
+  active: boolean;
   width: number;
   height: number;
   win: BrowserWindow;
@@ -123,6 +130,7 @@ export class LiveFrameManager {
   }
 
   private spawnFrame(owner: WebContents, spec: CanvasLiveFrameSpec): void {
+    const useShared = typeof sharedTexture.importSharedTexture === "function";
     const win = new BrowserWindow({
       width: spec.width,
       height: spec.height,
@@ -130,7 +138,7 @@ export class LiveFrameManager {
       frame: false,
       transparent: false,
       webPreferences: {
-        offscreen: true,
+        offscreen: useShared ? { useSharedTexture: true } : true,
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
@@ -140,6 +148,7 @@ export class LiveFrameManager {
     const entry: ManagedFrame = {
       frameId: spec.frameId,
       url: spec.url,
+      active: spec.active,
       width: spec.width,
       height: spec.height,
       win,
@@ -150,9 +159,21 @@ export class LiveFrameManager {
       consoleErrors: [],
     };
     this.frames.set(spec.frameId, entry);
-    const wc = win.webContents;
-    wc.setFrameRate(spec.active ? MAX_FRAME_FPS : 12);
-    wc.on("paint", (_ev, _dirty, image) => this.handlePaint(entry, image));
+    this.attachFrameListeners(entry, win.webContents);
+    this.pushStatus(entry, "loading");
+    void win.webContents.loadURL(spec.url).catch((err: unknown) => {
+      entry.failed = true;
+      this.pushStatus(entry, "offline", undefined, err instanceof Error ? err.message : String(err));
+    });
+  }
+
+  private attachFrameListeners(entry: ManagedFrame, wc: WebContents): void {
+    wc.setFrameRate(entry.active ? ACTIVE_FRAME_FPS : RESTING_FRAME_FPS);
+    wc.on("paint", (ev, _dirty, image) => {
+      const tex = (ev as { texture?: OffscreenSharedTexture }).texture;
+      if (tex) this.handleSharedPaint(entry, tex);
+      else this.handleBitmapPaint(entry, image);
+    });
     wc.on("did-start-loading", () => {
       entry.failed = false;
     });
@@ -169,11 +190,6 @@ export class LiveFrameManager {
     wc.on("console-message", (_ev, level, message) => {
       if (level >= 3 && entry.consoleErrors.length < 20) entry.consoleErrors.push(message);
     });
-    this.pushStatus(entry, "loading");
-    void wc.loadURL(spec.url).catch((err: unknown) => {
-      entry.failed = true;
-      this.pushStatus(entry, "offline", undefined, err instanceof Error ? err.message : String(err));
-    });
   }
 
   private updateExistingFrame(
@@ -182,9 +198,10 @@ export class LiveFrameManager {
     next: { url: string; width: number; height: number; active: boolean },
   ): void {
     entry.owner = owner;
+    entry.active = next.active;
     this.frames.delete(entry.frameId);
     this.frames.set(entry.frameId, entry);
-    entry.win.webContents.setFrameRate(next.active ? MAX_FRAME_FPS : 12);
+    entry.win.webContents.setFrameRate(next.active ? ACTIVE_FRAME_FPS : RESTING_FRAME_FPS);
     if (entry.width !== next.width || entry.height !== next.height) {
       entry.width = next.width;
       entry.height = next.height;
@@ -202,10 +219,43 @@ export class LiveFrameManager {
     }
   }
 
-  private handlePaint(entry: ManagedFrame, image: NativeImage): void {
+  private handleSharedPaint(entry: ManagedFrame, shared: OffscreenSharedTexture): void {
+    const now = Date.now();
+    const minInterval = entry.active ? ACTIVE_PAINT_INTERVAL_MS : RESTING_PAINT_INTERVAL_MS;
+    if (entry.failed || entry.owner.isDestroyed() || now - entry.lastPaintMs < minInterval) {
+      shared.release();
+      return;
+    }
+    entry.lastPaintMs = now;
+    entry.seq += 1;
+    let released = false;
+    const releaseSource = (): void => {
+      if (released) return;
+      released = true;
+      shared.release();
+    };
+    try {
+      const imported = sharedTexture.importSharedTexture({
+        textureInfo: shared.textureInfo,
+        allReferencesReleased: releaseSource,
+      });
+      void sharedTexture
+        .sendSharedTexture(
+          { frame: entry.owner.mainFrame, importedSharedTexture: imported },
+          { frameId: entry.frameId, seq: entry.seq },
+        )
+        .catch(() => undefined)
+        .finally(() => imported.release());
+    } catch {
+      releaseSource();
+    }
+  }
+
+  private handleBitmapPaint(entry: ManagedFrame, image: NativeImage): void {
     if (entry.failed || entry.owner.isDestroyed() || image.isEmpty()) return;
     const now = Date.now();
-    if (now - entry.lastPaintMs < MIN_PAINT_INTERVAL_MS) return;
+    const minInterval = entry.active ? ACTIVE_PAINT_INTERVAL_MS : RESTING_PAINT_INTERVAL_MS;
+    if (now - entry.lastPaintMs < minInterval) return;
     entry.lastPaintMs = now;
     const { width, height } = image.getSize();
     if (width <= 0 || height <= 0) return;

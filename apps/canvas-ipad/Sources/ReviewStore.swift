@@ -76,6 +76,7 @@ final class ReviewStore {
   @ObservationIgnored private var cursor: Int = 0
   @ObservationIgnored private var syncing: Bool = false
   @ObservationIgnored var deferredCaptureTask: Task<Void, Never>?
+  @ObservationIgnored var perfContextProvider: (@MainActor () -> String?)?
 
   private let deviceName: String = UIDevice.current.name.lowercased().replacingOccurrences(of: " ", with: "-")
   private let actorName: String = "vin"
@@ -176,6 +177,7 @@ final class ReviewStore {
     )
     op.issueId = Self.newIssueId()
     op.title = cleanTitle
+    op.body = perfContextProvider?()
     op.status = later ? IssueStatus.later.rawValue : IssueStatus.open.rawValue
     op.app = "canvas-ipad"
     op.tags = [intent.rawValue]

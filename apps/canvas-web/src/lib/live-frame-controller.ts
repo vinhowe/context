@@ -106,6 +106,16 @@ export function createLiveFrameCoordinator(deps: LiveFrameCoordinatorDeps): Live
     }
   });
 
+  const unsubVideo = bridge?.onFrameVideo?.((frame) => {
+    const renderer = deps.getRenderer();
+    if (disposed || !renderer?.uploadLiveVideoFrame) {
+      frame.videoFrame.close();
+      return;
+    }
+    renderer.uploadLiveVideoFrame(frame.frameId, frame.videoFrame, frame.seq);
+    schedule(frame.frameId);
+  });
+
   return {
     syncWidgets(widgets, activeId, tabActive) {
       if (!bridge || disposed) return;
@@ -126,6 +136,7 @@ export function createLiveFrameCoordinator(deps: LiveFrameCoordinatorDeps): Live
       for (const timer of settleTimers.values()) clearTimeout(timer);
       settleTimers.clear();
       unsubPaint?.();
+      unsubVideo?.();
       unsubStatus?.();
       bridge?.disposeAll();
     },

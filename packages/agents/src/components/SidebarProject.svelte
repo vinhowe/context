@@ -5,7 +5,7 @@
 
   import { copy, plain } from "../lib/copy";
   import type { SidebarProjectGroup, SidebarThreadEntry } from "../lib/sidebarSections";
-  import { cn } from "../lib/utils";
+  import { cn } from "@context/ui";
   import StatusDot from "./StatusDot.svelte";
   import Text from "./Text.svelte";
   import ThreadRenameInput from "./ThreadRenameInput.svelte";
@@ -71,6 +71,7 @@
       </div>
     {:else}
       <button
+        type="button"
         class={cn(
           "flex h-7 w-full items-center gap-2 border-l-2 border-transparent px-2.5 text-left text-xs hover:bg-sidebar-accent/60",
           entry.key === opened && "bg-sidebar-accent text-sidebar-accent-foreground",
@@ -95,6 +96,7 @@
 
   {#if group.archivedEntries.length > 0}
     <button
+      type="button"
       class={cn(
         "mt-0.5 flex h-6 w-full items-center gap-1.5 border-l-2 border-transparent px-2.5 text-left text-[0.6875rem] text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
         cursorBorder(group.archiveKey),
@@ -136,6 +138,7 @@
               </div>
             {:else}
               <button
+                type="button"
                 class={cn(
                   "flex h-full min-w-0 flex-1 items-center gap-2 pl-2 text-left text-xs",
                   entry.key === opened ? "text-sidebar-accent-foreground" : "text-muted-foreground",
@@ -148,6 +151,7 @@
                 <span class="truncate">{entry.thread.title}</span>
               </button>
               <button
+                type="button"
                 class="flex size-5 shrink-0 items-center justify-center rounded-control text-muted-foreground opacity-0 transition-opacity hover:bg-sidebar-accent hover:text-sidebar-foreground group-hover/archived:opacity-100"
                 tabindex="-1"
                 title={plain(copy("agents.sidebar.unarchive"))}

@@ -13,13 +13,6 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   private static let contextMenuAnchorId = "canvas-context-anchor"
   private static let touchLongPressDelayNs: UInt64 = 550_000_000
   private static let touchLongPressMoveSlopPt: Double = 10.0
-  private static let transformHandleHitRadiusPt: Double = 20.0
-  private static let rotateHandleHitRadiusPt: Double = 24.0
-  private static let selectionCornerInnerHitPt: Double = 12.0
-  private static let selectionCornerRotateOuterPt: Double = 28.0
-  private static let selectionCornerRotateOverlapPt: Double = 8.0
-  private static let selectionEdgeOuterHitPt: Double = 14.0
-  private static let selectionEdgeInnerHitPt: Double = 6.0
   private static let scrollWheelZoomGain: Double = 0.0045
   private static let maxScrollZoomStepPt: Double = 220.0
 
@@ -349,83 +342,6 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     editMenuInteraction?.presentEditMenu(with: config)
   }
 
-  private func isNearSelectionTransformHandle(_ pt: CGPoint) -> Bool {
-    let overlay = bridge.selectionOverlay
-    let px = Double(pt.x)
-    let py = Double(pt.y)
-    let radius = Self.transformHandleHitRadiusPt
-    if let rot = overlay.rotate_handle,
-      hypot(px - rot.x, py - rot.y) <= Self.rotateHandleHitRadiusPt
-    {
-      return true
-    }
-    if let conn = overlay.connector_handles {
-      if hypot(px - conn.start.x, py - conn.start.y) <= radius
-        || hypot(px - conn.end.x, py - conn.end.y) <= radius
-      {
-        return true
-      }
-    }
-    if let sb = overlay.selection_box, overlay.connector_handles == nil {
-      return isNearSelectionBoxBorder(sb, px: px, py: py)
-    }
-    for handle in overlay.handles where hypot(px - handle.x, py - handle.y) <= radius {
-      return true
-    }
-    return false
-  }
-
-  private func isNearSelectionBoxBorder(_ sb: CanvasScreenBox, px: Double, py: Double) -> Bool {
-    let cx = sb.x + sb.width * 0.5
-    let cy = sb.y + sb.height * 0.5
-    let dx = px - cx
-    let dy = py - cy
-    let cosR = cos(-sb.rotation_rad)
-    let sinR = sin(-sb.rotation_rad)
-    let lx = dx * cosR - dy * sinR + sb.width * 0.5
-    let ly = dx * sinR + dy * cosR + sb.height * 0.5
-
-    let cornerInnerX = min(Self.selectionCornerInnerHitPt, sb.width * 0.25)
-    let cornerInnerY = min(Self.selectionCornerInnerHitPt, sb.height * 0.25)
-    let radius = Self.transformHandleHitRadiusPt
-    let corners: [(Double, Double, Double, Double)] = [
-      (0, 0, 1, 1),
-      (sb.width, 0, -1, 1),
-      (sb.width, sb.height, -1, -1),
-      (0, sb.height, 1, -1),
-    ]
-    let rotateOverlapX = min(Self.selectionCornerRotateOverlapPt, sb.width * 0.25)
-    let rotateOverlapY = min(Self.selectionCornerRotateOverlapPt, sb.height * 0.25)
-    for (cx0, cy0, sx, sy) in corners {
-      let cdx = lx - cx0
-      let cdy = ly - cy0
-      if hypot(cdx, cdy) <= radius && cdx * sx <= cornerInnerX && cdy * sy <= cornerInnerY {
-        return true
-      }
-      let ox = cdx * -sx
-      let oy = cdy * -sy
-      if (ox > 0 || oy > 0)
-        && ox >= -rotateOverlapX && ox <= Self.selectionCornerRotateOuterPt
-        && oy >= -rotateOverlapY && oy <= Self.selectionCornerRotateOuterPt
-      {
-        return true
-      }
-    }
-
-    let edgeInnerX = min(Self.selectionEdgeInnerHitPt, sb.width * 0.25)
-    let edgeInnerY = min(Self.selectionEdgeInnerHitPt, sb.height * 0.25)
-    let outer = Self.selectionEdgeOuterHitPt
-    let onVerticalEdge =
-      ly >= 0 && ly <= sb.height
-      && ((lx >= -outer && lx <= edgeInnerX)
-        || (lx >= sb.width - edgeInnerX && lx <= sb.width + outer))
-    let onHorizontalEdge =
-      lx >= 0 && lx <= sb.width
-      && ((ly >= -outer && ly <= edgeInnerY)
-        || (ly >= sb.height - edgeInnerY && ly <= sb.height + outer))
-    return onVerticalEdge || onHorizontalEdge
-  }
-
   private func pruneEndedTrackedTouches(event: UIEvent?) {
     trackedTouches = trackedTouches.filter { touch in
       if touch.phase == .ended || touch.phase == .cancelled {
@@ -736,9 +652,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     dismissTouchEditMenu()
     cancelActivePointer()
     let pt = recognizer.location(in: self)
-    if !bridge.beginEditing(atX: pt.x, y: pt.y) {
-      bridge.beginWidgetInteraction(atX: pt.x, y: pt.y)
-    }
+    _ = bridge.beginEditing(atX: pt.x, y: pt.y)
   }
 
   // MARK: - Apple Pencil / Pointer Hover
@@ -805,6 +719,8 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   }
 
   override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+    let g = (bridge.toolMode == .ink || bridge.toolMode == .eraser) ? "ink" : "drag"
+    renderer?.noteInput(timestamp: event?.timestamp ?? CACurrentMediaTime(), gesture: g)
     renderer?.markActive()
     pruneEndedTrackedTouches(event: event)
 
@@ -911,7 +827,9 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     let pt = touch.location(in: self)
 
     let hitTransformHandle =
-      bridge.toolMode == .select && (mods & 1) == 0 && isNearSelectionTransformHandle(pt)
+      bridge.toolMode == .select
+      && (mods & 1) == 0
+      && bridge.hitTestSelectionHandle(atX: pt.x, y: pt.y)
     let allowTouchLongPress =
       touch.type == .direct
       && bridge.toolMode == .select
@@ -938,6 +856,8 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       super.touchesMoved(touches, with: event)
       return
     }
+    let g = (bridge.toolMode == .ink || bridge.toolMode == .eraser) ? "ink" : "drag"
+    renderer?.noteInput(timestamp: event?.timestamp ?? active.timestamp, gesture: g)
     let currentPt = active.location(in: self)
     if !pointerMovedBeyondSlop,
       hypot(
@@ -1068,6 +988,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       }
       bridge.pan(dx: pt.x - lastPanPoint.x, dy: pt.y - lastPanPoint.y)
       lastPanPoint = pt
+      renderer?.noteInput(timestamp: CACurrentMediaTime(), gesture: "pan_zoom")
       renderer?.markActive()
     default:
       panActive = false
@@ -1097,6 +1018,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       applyTrackpadScrollDelta(from: recognizer)
       renderer?.markActive()
     case .changed:
+      renderer?.noteInput(timestamp: CACurrentMediaTime(), gesture: "pan_zoom")
       applyTrackpadScrollDelta(from: recognizer)
       renderer?.markActive()
     case .ended:
@@ -1166,8 +1088,10 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       syncInteractionState()
       if activePointerTouch?.type != .pencil { cancelActivePointer() }
       lastPinchScale = recognizer.scale
+      renderer?.noteInput(timestamp: CACurrentMediaTime(), gesture: "pan_zoom")
       renderer?.markActive()
     case .changed:
+      renderer?.noteInput(timestamp: CACurrentMediaTime(), gesture: "pan_zoom")
       guard pinchStartedWithTrackpad || touches >= 2 else {
         lastPinchScale = recognizer.scale
         return

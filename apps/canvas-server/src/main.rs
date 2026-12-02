@@ -7,6 +7,7 @@ mod blobs;
 mod hub;
 mod mcp;
 mod mcp_collab;
+mod perf;
 mod render;
 mod share;
 mod store;
@@ -230,6 +231,11 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         )
         .route("/api/search", get(api::search_handler))
         .route("/api/prefs", get(get_user_prefs).put(put_user_prefs))
+        .route(
+            "/api/perf",
+            post(perf::ingest_perf_handler).layer(DefaultBodyLimit::max(32 * 1024)),
+        )
+        .route("/api/perf/summary", get(perf::perf_summary_handler))
         .route(
             "/api/share",
             get(share::list_shares_handler).post(share::create_share_handler),

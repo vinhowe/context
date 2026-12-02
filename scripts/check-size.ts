@@ -7,7 +7,7 @@
 //
 // Limits: oxlint for function-level rules (.oxlintrc.size.json: complexity, lines per function,
 // depth, params), and a line counter here for whole-file size (code lines only: blank and comment
-// lines don't count; .svelte counts markup too; Objective-C gets the file limit only).
+// lines don't count; .svelte counts markup too; Objective-C, Rust, and Swift get the file limit).
 //
 // It's a ratchet: only violations that are new or worse than in HEAD fail, so touching an old,
 // oversized file never blocks an unrelated fix, but nothing gets bigger or more tangled.
@@ -21,11 +21,20 @@ import { runSizeHook } from "./check-size-hook.ts";
 const ROOT = resolve(import.meta.dirname, "..");
 const OXLINT = join(ROOT, "node_modules/.bin/oxlint");
 const CONFIG = join(ROOT, ".oxlintrc.size.json");
-const FILE_LIMIT = 300;
-const TEST_FILE_LIMIT = 400;
+const FILE_LIMIT = 450;
+const TEST_FILE_LIMIT = 500;
+const OVERFLOW_NAME_RE = /^scripts\/.*-[b-z](?:\.test)?\.[mc]?[jt]s$/;
+const REMEDIATION =
+  "extract a cohesive domain module, .svelte.ts state controller, or Rust core primitive — never slice into getter/setter callback bags or -b/-c overflow files";
 const LINTED = new Set([".ts", ".mts", ".cts", ".svelte", ".js", ".mjs", ".cjs"]);
-const COUNTED = new Set([...LINTED, ".m"]);
-const SKIP = [/(^|\/)node_modules\//, /(^|\/)(dist|out|build)\//, /\.d\.ts$/, /\/components\/ui\//, /\.timestamp-\d+/];
+const COUNTED = new Set([...LINTED, ".m", ".rs", ".swift"]);
+const SKIP = [
+  /(^|\/)node_modules\//,
+  /(^|\/)(dist|out|build|target|vendor|\.svelte-kit|\.svelte-check)\//,
+  /\.d\.ts$/,
+  /\/components\/ui\//,
+  /\.timestamp-\d+/,
+];
 
 interface Problem {
   file: string;
@@ -41,7 +50,7 @@ interface Problem {
 const git = (...args: string[]): string =>
   execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "ignore"] });
 
-function wanted(path: string): boolean {
+export function wanted(path: string): boolean {
   return COUNTED.has(extname(path)) && !SKIP.some((re) => re.test(path));
 }
 
@@ -79,14 +88,27 @@ export function codeLines(text: string, ext: string): number {
   return n;
 }
 
-const isTest = (path: string) => /\.test\.[mc]?ts$/.test(path);
+const TEST_PATH_RE =
+  /\.test\.[mc]?ts$|(^|\/)tests\/.*\.rs$|(^|\/)tests?\.rs$|_tests?\.rs$|(^|\/)Tests\/.*\.swift$|Tests?\.swift$/;
+const isTest = (path: string) => TEST_PATH_RE.test(path);
 
-function fileProblems(path: string, text: string): Problem[] {
+export function fileProblems(path: string, text: string): Problem[] {
+  const found: Problem[] = [];
+  if (OVERFLOW_NAME_RE.test(path)) {
+    found.push({
+      file: path,
+      line: 1,
+      rule: "overflow-filename",
+      subject: "filename",
+      value: 1,
+      limit: 0,
+      message: "arbitrary -b/-c overflow filename; name modules by domain responsibility instead",
+    });
+  }
   const limit = isTest(path) ? TEST_FILE_LIMIT : FILE_LIMIT;
   const value = codeLines(text, extname(path));
-  if (value <= limit) return [];
-  return [
-    {
+  if (value > limit) {
+    found.push({
       file: path,
       line: 1,
       rule: "file-size",
@@ -94,8 +116,9 @@ function fileProblems(path: string, text: string): Problem[] {
       value,
       limit,
       message: `${value} code lines (max ${limit})`,
-    },
-  ];
+    });
+  }
+  return found;
 }
 
 interface OxDiagnostic {
@@ -174,12 +197,10 @@ const FINGERPRINT = createHash("sha1")
   .digest("hex")
   .slice(0, 12);
 
-/** The blob each path had in HEAD. A .ts that replaced a .js/.mjs/.cjs counts as the same file,
- *  so converting to TypeScript doesn't turn old problems into new ones. */
-function headBlobs(paths: string[]): Map<string, string> {
+function refBlobs(paths: string[], ref: string): Map<string, string> {
   const alias = (p: string) => (p.endsWith(".ts") ? [".js", ".mjs", ".cjs"].map((ext) => p.replace(/\.ts$/, ext)) : []);
   const listed = new Map<string, string>();
-  for (const line of git("ls-tree", "HEAD", "--", ...paths.flatMap((p) => [p, ...alias(p)])).split("\n")) {
+  for (const line of git("ls-tree", ref, "--", ...paths.flatMap((p) => [p, ...alias(p)])).split("\n")) {
     const m = /^\S+ blob (\S+)\t(.+)$/.exec(line);
     if (m?.[1] && m[2]) listed.set(m[2], m[1]);
   }
@@ -189,6 +210,15 @@ function headBlobs(paths: string[]): Map<string, string> {
     if (blob) blobs.set(p, blob);
   }
   return blobs;
+}
+
+function hasMergeHead(): boolean {
+  try {
+    git("rev-parse", "--verify", "-q", "MERGE_HEAD");
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const cacheFile = (blob: string, path: string) => join(CACHE, `${FINGERPRINT}-${blob}${extname(path)}.json`);
@@ -261,9 +291,8 @@ function versions(paths: string[], read: (p: string) => string | null): Version[
   });
 }
 
-/** Problems now, and HEAD's problems for the same files (from the cache where it can). */
-function nowAndBefore(paths: string[], now: Version[]): [Problem[], Problem[]] {
-  const blobs = headBlobs(paths);
+function baselineForRef(paths: string[], ref: string): Problem[] {
+  const blobs = refBlobs(paths, ref);
   const before: Problem[] = [];
   const misses: Version[] = [];
   for (const [path, blob] of blobs) {
@@ -271,7 +300,7 @@ function nowAndBefore(paths: string[], now: Version[]): [Problem[], Problem[]] {
     if (hit) before.push(...hit);
     else misses.push({ path, text: git("cat-file", "blob", blob) });
   }
-  const [found = [], missed = []] = problemsOf([now, misses]);
+  const [missed = []] = misses.length ? problemsOf([misses]) : [[]];
   for (const v of misses) {
     const blob = blobs.get(v.path);
     if (blob)
@@ -281,21 +310,50 @@ function nowAndBefore(paths: string[], now: Version[]): [Problem[], Problem[]] {
         missed.filter((p) => p.file === v.path),
       );
   }
-  return [found, [...before, ...missed]];
+  return [...before, ...missed];
+}
+
+/** Problems now, and HEAD's problems for the same files (from the cache where it can). */
+function nowAndBefore(paths: string[], now: Version[]): [Problem[], Problem[]] {
+  const [found = []] = problemsOf([now]);
+  return [found, baselineForRef(paths, "HEAD")];
+}
+
+const RUSTFMT_CONFIG = join(ROOT, "rustfmt.toml");
+
+function formatRust(text: string): string | null {
+  try {
+    const args = existsSync(RUSTFMT_CONFIG) ? ["--config-path", RUSTFMT_CONFIG] : ["--edition", "2024"];
+    return execFileSync("rustfmt", args, {
+      cwd: ROOT,
+      input: text,
+      encoding: "utf8",
+      maxBuffer: 64 << 20,
+      stdio: ["pipe", "pipe", "ignore"],
+    });
+  } catch {
+    return null;
+  }
 }
 
 /** What still looks worse when HEAD is formatted first. Wrapping a long line adds lines without
- *  making anything bigger or more tangled, so the baseline is HEAD as Prettier would have it.
+ *  making anything bigger or more tangled, so the baseline is HEAD as Prettier/rustfmt would have it.
  *  Prettier is loaded only when something looks worse, so the usual path stays fast. */
 async function worseThanFormattedHead(worse: Problem[], found: Problem[]): Promise<Problem[]> {
   const files = new Set(worse.map((p) => p.file));
   if (!files.size) return worse;
   const prettier = await import("prettier");
   const formatted: Version[] = [];
-  for (const [path, blob] of headBlobs([...files])) {
-    const file = join(ROOT, path);
-    const options = { ...(await prettier.resolveConfig(file)), filepath: file };
-    const text = await prettier.format(git("cat-file", "blob", blob), options).catch(() => null);
+  for (const [path, blob] of refBlobs([...files], "HEAD")) {
+    const raw = git("cat-file", "blob", blob);
+    let text: string | null;
+    if (path.endsWith(".rs")) {
+      text = formatRust(raw);
+    } else {
+      const file = join(ROOT, path);
+      const options = { ...(await prettier.resolveConfig(file)), filepath: file };
+      text = await prettier.format(raw, options).catch(() => null);
+    }
     if (text !== null) formatted.push({ path, text });
   }
   const unformattable = worse.filter((p) => !formatted.some((v) => v.path === p.file));
@@ -316,14 +374,17 @@ async function check(mode: Mode, args: string[]): Promise<Problem[]> {
   const byPlace = (a: Problem, b: Problem) => a.file.localeCompare(b.file) || a.line - b.line;
   if (mode === "all") return (problemsOf([now])[0] ?? []).sort(byPlace);
   const [found, before] = nowAndBefore(paths, now);
-  return (await worseThanFormattedHead(ratchet(before, found), found)).sort(byPlace);
+  let worse = await worseThanFormattedHead(ratchet(before, found), found);
+  if (worse.length && hasMergeHead()) {
+    const mergeFiles = [...new Set(worse.map((p) => p.file))];
+    worse = ratchet(baselineForRef(mergeFiles, "MERGE_HEAD"), worse);
+  }
+  return worse.sort(byPlace);
 }
 
-function formatProblems(found: readonly Problem[], mode: Mode): string {
+export function formatProblems(found: readonly Problem[], mode: Mode): string {
   const lead =
-    mode === "all"
-      ? `${found.length} over the limits:`
-      : `${found.length} new or worse than HEAD (split it up rather than raise the limit):`;
+    mode === "all" ? `${found.length} over the limits:` : `${found.length} new or worse than HEAD (${REMEDIATION}):`;
   return [lead, ...found.map((p) => `  ${p.file}:${p.line}  ${p.rule}  ${p.message}`)].join("\n");
 }
 

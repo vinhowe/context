@@ -243,12 +243,11 @@ pub enum SyncServerMsg {
 
 /// Deterministic accent hue (degrees in `[0, 360)`) derived from a `ClientId`.
 #[must_use]
-#[allow(clippy::cast_precision_loss)]
 pub fn deterministic_peer_hue(client_id: &ClientId) -> f32 {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in client_id.0.as_bytes() {
         hash ^= u64::from(*byte);
         hash = hash.wrapping_mul(0x0100_0000_01b3);
     }
-    ((hash % 360) as f32).clamp(0.0, 359.0)
+    f32::from(u16::try_from(hash % 360).unwrap_or(0))
 }

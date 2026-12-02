@@ -123,10 +123,9 @@ impl OutlinePen for OutlineRecorder {
         self.cur = p;
     }
 
-    #[allow(clippy::similar_names)]
-    fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
-        let p1 = [cx0 * self.inv_upem, cy0 * self.inv_upem];
-        let p2 = [cx1 * self.inv_upem, cy1 * self.inv_upem];
+    fn curve_to(&mut self, a_x: f32, a_y: f32, b_x: f32, b_y: f32, x: f32, y: f32) {
+        let p1 = [a_x * self.inv_upem, a_y * self.inv_upem];
+        let p2 = [b_x * self.inv_upem, b_y * self.inv_upem];
         let p3 = [x * self.inv_upem, y * self.inv_upem];
         self.cubics.push([self.cur, p1, p2, p3]);
         self.cur = p3;
@@ -805,6 +804,7 @@ fn prepare_frame_worst_case_60_rich_cards_stays_within_two_ms_budget() {
     let _ = engine.prepare_frame(vp);
 
     let frames = 40;
+    #[expect(clippy::disallowed_methods, reason = "benchmark test timing")]
     let start = Instant::now();
     for step in 0..frames {
         let sign = if step % 2 == 0 { 1.0 } else { -1.0 };
@@ -820,7 +820,12 @@ fn prepare_frame_worst_case_60_rich_cards_stays_within_two_ms_budget() {
         assert!(frame.ink_segment_count() >= 40);
     }
     let avg_ms = start.elapsed().as_secs_f64() * 1000.0 / f64::from(frames);
-    eprintln!("prepare_frame worst-case 60 rich cards average: {avg_ms:.3}ms");
+    {
+        #[expect(clippy::disallowed_macros, reason = "benchmark test diagnostic output")]
+        {
+            eprintln!("prepare_frame worst-case 60 rich cards average: {avg_ms:.3}ms");
+        }
+    }
     assert!(
         avg_ms <= 2.0,
         "prepare_frame average {avg_ms:.3}ms exceeded 2.0ms budget across 60 rich Markdown+LaTeX cards"

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { copyText, getCopyStore } from "./copy-store.svelte";
+  import { copyText } from "./copy-ref.ts";
+  import { getCopyStore } from "./copy-store.svelte";
 
   interface CopyProps {
     id: string;

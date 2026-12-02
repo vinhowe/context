@@ -28,7 +28,7 @@ function picture(name: string): Promise<string | undefined> {
       const res = await fetch(`${HUB}/assets/${encodeURIComponent(name)}`);
       const blob = await res.blob();
       if (!res.ok || blob.size > MAX_IMAGE) return undefined;
-      return await new Promise<string>((resolve, reject) => {
+      return new Promise<string>((resolve, reject) => {
         const r = new FileReader();
         r.onload = () => {
           resolve(typeof r.result === "string" ? r.result : "");

@@ -221,7 +221,7 @@
       {focused}
       onselect={() => selectLine(row.key)}
       ontoggle={() => setOpen(row.key, !row.expanded)}
-      onjump={(thread, entry) => (entry ? void into(thread, entry) : switchTo(thread))}
+      onjump={(thread: string, entry?: string) => (entry ? void into(thread, entry) : switchTo(thread))}
       editor={here && ui.editing?.kind === "entry" && ui.editing.key === row.key ? entryEditor : undefined}
     />
     {#if row.expanded && row.earlier}<Earlier {row} />{/if}

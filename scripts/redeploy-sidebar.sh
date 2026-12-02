@@ -15,19 +15,21 @@ COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo "")"
 SUBJECT="$(git -C "$ROOT" log -1 --pretty=%s 2>/dev/null || echo 'staged update')"
 BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-rsync -az --delete --exclude node_modules --exclude out --exclude out.next --exclude out.staging --exclude out.prev --exclude native/build \
+rsync -az --delete --exclude node_modules --exclude out --exclude out.next --exclude out.staging --exclude out.prev --exclude native/build --exclude .svelte-check \
   "$ROOT/apps/sidebar/" "$REMOTE":dev/note-agent/apps/sidebar/
-rsync -az --delete --exclude node_modules --exclude build --exclude .svelte-kit --exclude test-results --exclude .playwright-cli \
+rsync -az --delete --exclude node_modules --exclude build --exclude .svelte-kit --exclude .svelte-check --exclude test-results --exclude .playwright-cli \
   "$ROOT/apps/canvas-web/" "$REMOTE":dev/note-agent/apps/canvas-web/
 ( cd "$ROOT" && rsync -azR --delete \
   crates/canvas-wasm/pkg assets/fonts assets/fallback-fonts \
   "$REMOTE":dev/note-agent/ )
-rsync -az --delete --exclude node_modules --exclude dist \
+rsync -az --delete --exclude node_modules --exclude dist --exclude .svelte-check \
   "$ROOT/packages/dev-review/" "$REMOTE":dev/note-agent/packages/dev-review/
 rsync -az --delete --exclude node_modules --exclude dist \
   "$ROOT/packages/editor/" "$REMOTE":dev/note-agent/packages/editor/
 rsync -az --delete --exclude node_modules --exclude dist \
   "$ROOT/packages/issues/" "$REMOTE":dev/note-agent/packages/issues/
+rsync -az --delete --exclude node_modules --exclude dist \
+  "$ROOT/packages/ui/" "$REMOTE":dev/note-agent/packages/ui/
 rsync -az --delete --exclude node_modules --exclude dist \
   "$ROOT/packages/ui-theme/" "$REMOTE":dev/note-agent/packages/ui-theme/
 rsync -az --delete --exclude node_modules --exclude dist \
@@ -42,14 +44,14 @@ rsync -az --delete --exclude node_modules --exclude dist \
   vendor/t3code/evals/package.json vendor/t3code/infra/*/package.json \
   vendor/t3code/oxlint-plugin-t3code/package.json vendor/t3code/scripts/package.json \
   "$REMOTE":dev/note-agent/ )
-( cd "$ROOT" && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json copy/catalog.toml scripts/cdp.ts \
+( cd "$ROOT" && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json copy/catalog.toml scripts/cdp.ts scripts/prepare-worktree.ts \
   hub/package.json hub/src/protocol.ts packages/*/package.json apps/*/package.json "$REMOTE":dev/note-agent/ )
 
 UPDATE_JSON="$(node -e 'console.log(JSON.stringify({ sha: process.argv[1], ...(process.argv[2] ? { commit: process.argv[2] } : {}), subject: process.argv[3], builtAt: process.argv[4] }))' "$SHA" "$COMMIT" "$SUBJECT" "$BUILT_AT")"
 
 UPDATE_B64="$(printf '%s' "$UPDATE_JSON" | base64 | tr -d '\n')"
 
-ssh "$REMOTE" "env UPDATE_B64=$UPDATE_B64 NOW=$NOW bash -lc 'set -e
+ssh "$REMOTE" "env UPDATE_B64=$UPDATE_B64 BUILD_COMMIT=$COMMIT NOW=$NOW bash -lc 'set -e
   cd ~/dev/note-agent
   pnpm -C vendor/t3code install --frozen-lockfile --prefer-offline --filter @t3tools/client-runtime... --filter @t3tools/ssh... >/tmp/pnpm-t3-install.log 2>&1 && echo T3_INSTALL_OK || { tail -20 /tmp/pnpm-t3-install.log; exit 1; }
   pnpm install --frozen-lockfile --prefer-offline --filter @context/sidebar... >/tmp/pnpm-install.log 2>&1 && echo INSTALL_OK || { tail -20 /tmp/pnpm-install.log; exit 1; }
@@ -66,14 +68,22 @@ ssh "$REMOTE" "env UPDATE_B64=$UPDATE_B64 NOW=$NOW bash -lc 'set -e
   printf \"%s\" \"\$UPDATE_B64\" | base64 -d > out.staging/update.json && printf \"\n\" >> out.staging/update.json
   rm -rf out.next && mv out.staging out.next
   bash context-app.sh >/tmp/context-app.log 2>&1 && tail -1 /tmp/context-app.log || { echo CONTEXT_APP_FAILED; tail -5 /tmp/context-app.log; }
-  PL=~/Library/LaunchAgents/com.vinhowe.note-sidebar.plist
-  if [ \"\$NOW\" = \"1\" ] || ! launchctl print gui/\$(id -u)/com.vinhowe.note-sidebar >/dev/null 2>&1; then
-    cmp -s com.vinhowe.note-sidebar.plist \"\$PL\" || { cp com.vinhowe.note-sidebar.plist \"\$PL\"; launchctl bootout gui/\$(id -u)/com.vinhowe.note-sidebar 2>/dev/null || true;
-      for i in 1 2 3 4 5 6 7 8 9 10; do launchctl print gui/\$(id -u)/com.vinhowe.note-sidebar >/dev/null 2>&1 || break; sleep 0.5; done; true; }
-    launchctl print gui/\$(id -u)/com.vinhowe.note-sidebar >/dev/null 2>&1 || launchctl bootstrap gui/\$(id -u) \"\$PL\"
+  PL=~/Library/LaunchAgents/com.vinhowe.context.plist
+  OLD_PL=~/Library/LaunchAgents/com.vinhowe.note-sidebar.plist
+  RUNNING_NEW=0; launchctl print gui/\$(id -u)/com.vinhowe.context >/dev/null 2>&1 && RUNNING_NEW=1 || true
+  RUNNING_OLD=0; launchctl print gui/\$(id -u)/com.vinhowe.note-sidebar >/dev/null 2>&1 && RUNNING_OLD=1 || true
+  if [ \"\$NOW\" = \"1\" ] || { [ \"\$RUNNING_NEW\" = \"0\" ] && [ \"\$RUNNING_OLD\" = \"0\" ]; }; then
+    if [ \"\$RUNNING_OLD\" = \"1\" ] || [ -f \"\$OLD_PL\" ]; then
+      launchctl bootout gui/\$(id -u)/com.vinhowe.note-sidebar 2>/dev/null || true
+      for i in 1 2 3 4 5 6 7 8 9 10; do launchctl print gui/\$(id -u)/com.vinhowe.note-sidebar >/dev/null 2>&1 || break; sleep 0.5; done; true
+      rm -f \"\$OLD_PL\"
+    fi
+    cmp -s com.vinhowe.context.plist \"\$PL\" || { cp com.vinhowe.context.plist \"\$PL\"; launchctl bootout gui/\$(id -u)/com.vinhowe.context 2>/dev/null || true;
+      for i in 1 2 3 4 5 6 7 8 9 10; do launchctl print gui/\$(id -u)/com.vinhowe.context >/dev/null 2>&1 || break; sleep 0.5; done; true; }
+    launchctl print gui/\$(id -u)/com.vinhowe.context >/dev/null 2>&1 || launchctl bootstrap gui/\$(id -u) \"\$PL\"
     : > /tmp/sidebar.log
-    touch /tmp/note-sidebar-restarting
-    launchctl kickstart -k gui/\$(id -u)/com.vinhowe.note-sidebar
+    touch /tmp/context-restarting
+    launchctl kickstart -k gui/\$(id -u)/com.vinhowe.context
     for i in \$(seq 1 30); do curl -s localhost:9334/json >/dev/null && break; sleep 0.5; done; sleep 1
     node ../../scripts/cdp.ts 9334 shot /tmp/sidebar-shot.png 2>&1 || true
     echo ===LOG===; tail -12 /tmp/sidebar.log

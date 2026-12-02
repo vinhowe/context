@@ -1,0 +1,252 @@
+<script lang="ts">
+  import { Button, FloatingBar } from "@context/ui";
+  import { Activity, X } from "@lucide/svelte";
+  import { onMount } from "svelte";
+  import { getCanvasHostConfig } from "#lib/host-config";
+  import { drawPerfSparkline, isPerfHudDevEnvironment, readPerfHudEnabled, writePerfHudEnabled } from "#lib/perf-hud";
+  import type { PerfHitchRecord } from "#lib/perf-telemetry";
+
+  const {
+    isStressBoard = false,
+    onOpenStressBoard,
+  }: { isStressBoard?: boolean | undefined; onOpenStressBoard?: (() => void) | undefined } = $props();
+
+  const GRAPH_W = 112;
+  const GRAPH_H = 24;
+  const POLL_MS = 100;
+
+  const hostConfig = getCanvasHostConfig();
+  const isDev = isPerfHudDevEnvironment({ apiBaseUrl: hostConfig.apiBaseUrl, wsBaseUrl: hostConfig.wsBaseUrl });
+  let visible = $state(isDev);
+  let detailsOpen = $state(false);
+  let stats = $state({
+    isIdle: true,
+    fps: 0,
+    refreshHz: 60,
+    budgetMs: 16.67,
+    hitchMsPerSec: 0,
+    worst1sHitchMsPerSec: 0,
+    p95InputMs: 0,
+    maxFrameMs: 0,
+    stutterCount: 0,
+  });
+  let recentHitches = $state<PerfHitchRecord[]>([]);
+  let sparkCanvas: HTMLCanvasElement | undefined = $state();
+
+  function setVisible(next: boolean): boolean {
+    visible = next;
+    if (!next) detailsOpen = false;
+    writePerfHudEnabled(typeof window !== "undefined" ? window.localStorage : null, next);
+    return next;
+  }
+
+  function detectDark(): boolean {
+    if (typeof document !== "undefined" && document.documentElement.classList.contains("dark")) return true;
+    return typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  }
+
+  function drawSpark(samples: readonly number[], budget: number): void {
+    const ctx = sparkCanvas?.getContext("2d");
+    if (!ctx) return;
+    drawPerfSparkline(ctx, {
+      width: GRAPH_W,
+      height: GRAPH_H,
+      dpr: window.devicePixelRatio || 1,
+      samples,
+      isDark: detectDark(),
+      budgetMs: budget,
+    });
+  }
+
+  function resetSamples(): void {
+    window.__canvasPerf?.reset();
+    stats = { ...stats, maxFrameMs: 0, stutterCount: 0, hitchMsPerSec: 0, worst1sHitchMsPerSec: 0, p95InputMs: 0 };
+    recentHitches = [];
+    drawSpark([], stats.budgetMs);
+  }
+
+  onMount(() => {
+    visible = readPerfHudEnabled(window.localStorage, isDev);
+    const toggle = (next?: boolean): boolean => setVisible(next ?? !visible);
+    (window as Window & { __togglePerfHud?: (next?: boolean) => boolean }).__togglePerfHud = toggle;
+
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (!e.altKey || !e.shiftKey || e.code !== "KeyP") return;
+      const t = e.target;
+      if (t instanceof HTMLElement && (t.isContentEditable || t.tagName === "INPUT" || t.tagName === "TEXTAREA")) {
+        return;
+      }
+      e.preventDefault();
+      toggle();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      const w = window as Window & { __togglePerfHud?: (next?: boolean) => boolean };
+      if (w.__togglePerfHud === toggle) delete w.__togglePerfHud;
+    };
+  });
+
+  $effect(() => {
+    if (!visible) return;
+    const sampleAndDraw = (): void => {
+      const snap = window.__canvasPerf?.snapshot();
+      if (!snap) return;
+      stats = {
+        isIdle: snap.isIdle,
+        fps: snap.fps,
+        refreshHz: snap.refreshHz,
+        budgetMs: snap.budgetMs,
+        hitchMsPerSec: snap.hitchMsPerSec,
+        worst1sHitchMsPerSec: snap.worst1sHitchMsPerSec,
+        p95InputMs: snap.p95InputMs,
+        maxFrameMs: snap.maxFrameMs,
+        stutterCount: snap.stutterCount,
+      };
+      if (detailsOpen) recentHitches = snap.hitches.slice(0, 6);
+      drawSpark(snap.samples, snap.budgetMs);
+    };
+    sampleAndDraw();
+    const id = window.setInterval(sampleAndDraw, POLL_MS);
+    return () => window.clearInterval(id);
+  });
+</script>
+
+{#if visible}
+  <div
+    data-perf-hud
+    class="pointer-events-none absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-20 hidden flex-col items-start gap-1.5 sm:flex md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:left-[max(1rem,env(safe-area-inset-left))]"
+  >
+    {#if detailsOpen}
+      <div
+        data-perf-hitch-popover
+        class="pointer-events-auto w-80 rounded-panel border border-border bg-surface/95 p-2.5 text-xs tabular-nums shadow-lg backdrop-blur"
+      >
+        <div class="flex items-center justify-between gap-2 border-b border-border pb-1.5">
+          <span class="inline-flex items-center gap-1.5 font-medium text-foreground">
+            <span>{`${stats.refreshHz}Hz`}</span>
+            <span>{`${stats.hitchMsPerSec.toFixed(1)} ms/s`}</span>
+            <span class="text-muted-foreground">{`(1s peak ${stats.worst1sHitchMsPerSec.toFixed(0)})`}</span>
+          </span>
+          <div class="flex items-center gap-2">
+            {#if onOpenStressBoard}
+              <button
+                type="button"
+                class="cursor-pointer text-2xs text-primary hover:underline"
+                title="Open or reset ephemeral virtual perf stress board (never persisted)"
+                onclick={() => {
+                  onOpenStressBoard();
+                  resetSamples();
+                }}
+              >
+                {isStressBoard ? "Reset stress" : "Stress board"}
+              </button>
+            {/if}
+            <button
+              type="button"
+              class="cursor-pointer text-2xs text-muted-foreground hover:text-foreground"
+              onclick={resetSamples}
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+        <div class="mt-1.5 flex items-center gap-2 text-2xs text-muted-foreground">
+          <span>{`Input P95: ${stats.p95InputMs.toFixed(1)}ms`}</span>
+          <span>{`Budget: ${stats.budgetMs.toFixed(1)}ms`}</span>
+        </div>
+        {#if recentHitches.length === 0}
+          <p class="mt-2 text-2xs text-muted-foreground">No hitches over budget in current window.</p>
+        {:else}
+          <ul class="mt-2 flex flex-col gap-1">
+            {#each recentHitches as h (h.tsMs)}
+              <li class="flex flex-col rounded-sm bg-muted/40 px-1.5 py-1 text-2xs">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-medium text-foreground">{h.gesture}</span>
+                  <span class="font-semibold text-destructive">{h.gapMs.toFixed(1)}ms</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-x-2 text-muted-foreground">
+                  <span>{`in ${h.inputMs.toFixed(1)}`}</span>
+                  <span>{`wasm ${h.wasmMs.toFixed(1)}`}</span>
+                  <span>{`gpu ${h.gpuMs.toFixed(1)}`}</span>
+                  <span>{`z${h.zoom.toFixed(1)}`}</span>
+                </div>
+                {#if h.renderPhase}
+                  <div class="truncate text-muted-foreground">GPU: {h.renderPhase}</div>
+                {/if}
+                {#if h.loafScript}
+                  <div class="truncate text-muted-foreground">LoAF: {h.loafScript}</div>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
+    {/if}
+
+    <FloatingBar class="h-9 gap-2 px-2 py-1 text-xs tabular-nums select-none">
+      <span class="min-w-14 font-medium {stats.isIdle ? 'text-muted-foreground' : 'text-foreground'}">
+        {stats.isIdle ? "idle" : `${stats.fps} fps`}
+      </span>
+      <button
+        type="button"
+        class="relative flex h-6 w-28 cursor-pointer items-end overflow-hidden rounded-sm bg-muted/50 transition-opacity hover:opacity-85"
+        title="Frame times (8.3ms / 16.7ms lines), click to clear spikes"
+        aria-label="Reset frame-time spike graph"
+        onclick={resetSamples}
+      >
+        <canvas bind:this={sparkCanvas} width={GRAPH_W} height={GRAPH_H} class="block h-6 w-28"></canvas>
+      </button>
+      <button
+        type="button"
+        class="min-w-16 cursor-pointer rounded-sm px-1 text-right font-medium transition-colors hover:bg-muted/60 {stats.hitchMsPerSec >
+          10 || stats.stutterCount > 0
+          ? 'text-destructive'
+          : 'text-muted-foreground'}"
+        title="Click to inspect slow-frame breakdown (Commit / GPU / Input / LoAF)"
+        aria-label="Inspect frame hitch breakdown"
+        onclick={() => {
+          detailsOpen = !detailsOpen;
+          if (detailsOpen) recentHitches = window.__canvasPerf?.hitches().slice(0, 6) ?? [];
+        }}
+      >
+        {stats.hitchMsPerSec > 0
+          ? `${stats.hitchMsPerSec.toFixed(0)}ms/s`
+          : stats.maxFrameMs > 0
+            ? `${stats.maxFrameMs.toFixed(0)}ms`
+            : "-"}
+        {#if stats.stutterCount > 0}
+          <span class="ml-0.5 text-2xs font-semibold">({stats.stutterCount}!)</span>
+        {/if}
+      </button>
+      <Button
+        size="icon"
+        variant="ghost"
+        class="size-6 shrink-0 text-muted-foreground hover:text-foreground"
+        title="Hide FPS graph (Alt+Shift+P)"
+        aria-label="Hide FPS graph"
+        onclick={() => setVisible(false)}
+      >
+        <X class="size-3.5" />
+      </Button>
+    </FloatingBar>
+  </div>
+{:else if isDev}
+  <div
+    data-perf-hud-collapsed
+    class="pointer-events-none absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-20 hidden sm:flex md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:left-[max(1rem,env(safe-area-inset-left))]"
+  >
+    <FloatingBar class="p-0.5">
+      <Button
+        size="icon"
+        variant="ghost"
+        class="size-7 text-muted-foreground hover:text-foreground"
+        title="Show FPS & spike graph (Alt+Shift+P)"
+        aria-label="Show FPS graph"
+        onclick={() => setVisible(true)}
+      >
+        <Activity class="size-3.5" />
+      </Button>
+    </FloatingBar>
+  </div>
+{/if}

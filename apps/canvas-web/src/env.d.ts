@@ -79,6 +79,7 @@ declare module "$canvas-wasm" {
     inkFloatCount(): number;
     drawOpDataPtr(): number;
     drawOpFloatCount(): number;
+    overlayDrawOpStart?(): number;
     cameraOriginX(): number;
     cameraOriginY(): number;
     cameraZoom(): number;
@@ -91,6 +92,10 @@ declare module "$canvas-wasm" {
     runActionWithSourceJson(actionId: string, source: string, viewportW: number, viewportH: number): string;
     handleKeyDown(key: string, code: string, mods: number, nowMs: number): string;
     handleKeyUp(code: string, nowMs: number): string;
+    setReadOnly(readOnly: boolean): void;
+    isReadOnly(): boolean;
+    hitTestSelectionHandle(screenX: number, screenY: number): string | undefined;
+    resolveDoubleClickAtJson(screenX: number, screenY: number): string;
     setKeybindOverride(actionId: string, chord: string): void;
     setClientIdentity(clientId: string, displayName: string, clientKind: string): void;
     syncConnected(): void;
@@ -113,14 +118,9 @@ declare module "$canvas-wasm" {
       insertText: string,
       nextCaret: number,
     ): boolean;
-    visibleCardsJson(viewportW: number, viewportH: number): string;
     visibleSectionsJson(viewportW: number, viewportH: number): string;
     visibleConnectorsJson(viewportW: number, viewportH: number): string;
     layoutMathJson(latex: string, displayMode: boolean): string;
-    updateHoverScreen(screenX: number, screenY: number): void;
-    selectPointerDown(screenX: number, screenY: number, shift: boolean): void;
-    selectPointerMove(screenX: number, screenY: number, shift: boolean): void;
-    selectPointerUp(screenX: number, screenY: number): void;
     selectionOverlayJson(): string;
     setSelectionFont(font: string): void;
     setSelectionAlign(align: string): void;

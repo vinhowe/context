@@ -91,6 +91,7 @@
     {#if ui.pending}<span class="text-foreground">{ui.pending}</span>{/if}
     {#if view.unfiledCount && !view.threadsView && !saying && !ui.bare}
       <button
+        type="button"
         class="text-muted-foreground hover:text-foreground"
         title={copyPlain("sidebar.mode.unfiled_title")}
         use:tally={"threads.view"}
@@ -128,6 +129,7 @@
     {#if !saying && !ui.bare}
       {#if !ui.inAgents}
         <button
+          type="button"
           class="hover:text-foreground"
           title={copyPlain("sidebar.mode.dock_title")}
           use:tally={"window.dock"}
@@ -136,7 +138,7 @@
           <Copy id="sidebar.mode.dock" variant={ui.status?.pinned ? "docked" : "floating"} />
         </button>
       {/if}
-      <button title={copyPlain("sidebar.mode.help_title")} use:tally={"help"} onclick={toggleHelp}>
+      <button type="button" title={copyPlain("sidebar.mode.help_title")} use:tally={"help"} onclick={toggleHelp}>
         <Keys keys="?" class="cursor-pointer hover:bg-accent" />
       </button>
     {/if}

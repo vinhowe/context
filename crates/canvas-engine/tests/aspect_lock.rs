@@ -1,6 +1,8 @@
 use canvas_engine::{ActionId, CanvasEngine, InvocationSource, ResizeHandle};
 use canvas_math::{Oklch, Rect, Vec2};
-use canvas_schema::{BlobHash, BoardId, Command, MediaSource, Node, NodeId, NodeKind, StylusSample};
+use canvas_schema::{
+    BlobHash, BoardId, Command, MediaSource, Node, NodeId, NodeKind, StylusSample,
+};
 use std::collections::BTreeMap;
 
 fn sample(x: f64, y: f64, t: i64) -> StylusSample {
@@ -14,7 +16,12 @@ fn sample(x: f64, y: f64, t: i64) -> StylusSample {
     }
 }
 
-fn insert_node(engine: &mut CanvasEngine, id: &str, bounds: Rect, kind: NodeKind) -> NodeId {
+fn insert_node(
+    engine: &mut CanvasEngine,
+    id: &str,
+    bounds: Rect,
+    kind: NodeKind,
+) -> Result<NodeId, String> {
     let node_id = NodeId(id.to_owned());
     let node = Node {
         id: node_id.clone(),
@@ -31,24 +38,39 @@ fn insert_node(engine: &mut CanvasEngine, id: &str, bounds: Rect, kind: NodeKind
             insert: vec![node],
             agent_turn: None,
         })
-        .unwrap();
-    node_id
+        .map_err(|err| format!("insert_node {id} failed: {err:?}"))?;
+    Ok(node_id)
 }
 
-fn drag_se_handle(engine: &mut CanvasEngine, dx: f64, dy: f64, mods: u8) -> Rect {
+fn drag_se_handle(
+    engine: &mut CanvasEngine,
+    dx: f64,
+    dy: f64,
+    mods: u8,
+) -> Result<Rect, &'static str> {
     let overlay = engine.selection_overlay();
     let handle = overlay
         .handles
         .iter()
         .find(|h| h.kind == ResizeHandle::Se)
-        .expect("SE handle present");
+        .ok_or("SE handle present")?;
     let start = Vec2::new(handle.x, handle.y);
     let end = Vec2::new(start.x + dx, start.y + dy);
     engine.pointer_down_unified(sample(start.x, start.y, 10), mods, false);
     engine.pointer_move_unified(&[sample(end.x, end.y, 20)], mods);
     engine.pointer_up_unified(sample(end.x, end.y, 30));
-    let id = engine.selection.iter().next().unwrap().clone();
-    engine.doc().nodes.get(&id).unwrap().bounds
+    let id = engine
+        .selection
+        .iter()
+        .next()
+        .ok_or("selection non-empty after drag")?
+        .clone();
+    engine
+        .doc()
+        .nodes
+        .get(&id)
+        .map(|node| node.bounds)
+        .ok_or("selected node present in doc")
 }
 
 #[test]
@@ -65,7 +87,8 @@ fn media_images_and_pdfs_default_aspect_locked_and_can_toggle_free_stretch() {
             },
             is_locked: false,
         },
-    );
+    )
+    .unwrap();
     let pdf_id = insert_node(
         &mut engine,
         "pdf1",
@@ -77,7 +100,8 @@ fn media_images_and_pdfs_default_aspect_locked_and_can_toggle_free_stretch() {
             },
             is_locked: false,
         },
-    );
+    )
+    .unwrap();
 
     // Both Image and PDF default aspect-locked without Shift.
     assert!(engine.doc().nodes.get(&img_id).unwrap().is_aspect_locked());
@@ -90,7 +114,7 @@ fn media_images_and_pdfs_default_aspect_locked_and_can_toggle_free_stretch() {
     );
 
     // Drag SE asymmetrically WITHOUT Shift -> preserves 2:1 aspect ratio.
-    let locked_bounds = drag_se_handle(&mut engine, 100.0, 10.0, 0);
+    let locked_bounds = drag_se_handle(&mut engine, 100.0, 10.0, 0).unwrap();
     let ratio = locked_bounds.width / locked_bounds.height;
     assert!(
         (ratio - 2.0).abs() < 1e-3,
@@ -109,7 +133,7 @@ fn media_images_and_pdfs_default_aspect_locked_and_can_toggle_free_stretch() {
         Some(canvas_engine::PropertyState::Same(false))
     );
 
-    let free_bounds = drag_se_handle(&mut engine, 100.0, 10.0, 0);
+    let free_bounds = drag_se_handle(&mut engine, 100.0, 10.0, 0).unwrap();
     let free_ratio = free_bounds.width / free_bounds.height;
     assert!(
         (free_ratio - 2.0).abs() > 0.2,
@@ -138,7 +162,8 @@ fn non_media_nodes_default_unlocked_and_can_be_toggled_locked() {
                 a: 0.5,
             },
         },
-    );
+    )
+    .unwrap();
     engine.selection.insert(section_id.clone());
 
     assert!(
@@ -155,7 +180,7 @@ fn non_media_nodes_default_unlocked_and_can_be_toggled_locked() {
     );
 
     // Free resize by default on Section.
-    let free_b = drag_se_handle(&mut engine, 120.0, 20.0, 0);
+    let free_b = drag_se_handle(&mut engine, 120.0, 20.0, 0).unwrap();
     assert!((free_b.width - 320.0).abs() < 1e-3);
     assert!((free_b.height - 220.0).abs() < 1e-3);
 
@@ -174,7 +199,7 @@ fn non_media_nodes_default_unlocked_and_can_be_toggled_locked() {
             .is_aspect_locked()
     );
     let before_ratio = free_b.width / free_b.height;
-    let locked_b = drag_se_handle(&mut engine, 80.0, 10.0, 0);
+    let locked_b = drag_se_handle(&mut engine, 80.0, 10.0, 0).unwrap();
     let after_ratio = locked_b.width / locked_b.height;
     assert!(
         (after_ratio - before_ratio).abs() < 1e-2,

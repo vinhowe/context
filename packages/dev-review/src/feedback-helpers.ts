@@ -26,7 +26,7 @@ export function formatPinsForAgent(open: readonly FeedbackPin[]): string {
     const tag = pin.app ? `[${pin.app}] ` : "";
     const loc = pin.svelteLoc ? ` (${pin.svelteLoc})` : "";
     const copy = pin.copyId ? ` [copy: ${pin.copyId}]` : "";
-    const target = pin.selector ? ` — target \`${pin.selector}\` ("${pin.text}")` : "";
+    const target = pin.selector ? `, target \`${pin.selector}\` ("${pin.text}")` : "";
     lines.push(`${String(i + 1)}. ${tag}${pin.id} **${pin.intent.toUpperCase()}**${loc}${copy}: ${pin.note}${target}`);
   }
   return lines.join("\n");

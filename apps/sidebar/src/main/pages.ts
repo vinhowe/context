@@ -16,12 +16,14 @@ export function pageUrl(): string {
 }
 
 const CANVAS_PROXY_PREFIX = "/canvas-proxy";
-export const WIDGET_SANDBOX_PATH = "/__widget-sandbox.html";
+const WIDGET_SANDBOX_PATH = "/__widget-sandbox.html";
 export const WIDGET_SANDBOX_CSP =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none';";
 
 const WIDGET_SANDBOX_HTML =
-  '<!doctype html><html><head><meta charset="utf-8"><script>(function(){' +
+  '<!doctype html><html><head><meta charset="utf-8">' +
+  "<style>:root{color-scheme:light dark}html,body{margin:0;background:transparent}</style>" +
+  "<script>(function(){" +
   'window.addEventListener("message",function onInit(ev){' +
   'if(ev.source!==window.parent||!ev.data||ev.data.type!=="renderWidgetSrcdoc"||typeof ev.data.html!=="string")return;' +
   'window.removeEventListener("message",onInit);' +

@@ -8,5 +8,5 @@
     "sourceMap": false,
     "noEmit": true
   },
-  "include": ["scripts/*.ts", "eslint.config.ts", "knip.ts"]
+  "include": ["scripts/**/*.ts", "eslint.config.ts", "knip.ts"]
 }

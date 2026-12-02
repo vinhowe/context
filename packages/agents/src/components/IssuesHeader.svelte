@@ -2,12 +2,10 @@
   import Plus from "@lucide/svelte/icons/plus";
 
   import { nav } from "../keys/nav.svelte";
-  import { Button } from "../lib/components/ui/button";
-  import { Kbd } from "../lib/components/ui/kbd";
+  import { Button, Kbd, cn } from "@context/ui";
   import { ISSUE_APPS, type IssueAppId } from "../lib/issueApps";
   import { TAB_LABELS } from "../lib/issues-helpers";
   import { ISSUE_TABS, issuesStore, type IssueTab } from "../lib/issues.svelte";
-  import { cn } from "../lib/utils";
   import { groupVerifyIssues, verifyTabTooltip } from "../lib/verify-groups";
   import AppIcon from "./AppIcon.svelte";
   import MainTopbar from "./MainTopbar.svelte";

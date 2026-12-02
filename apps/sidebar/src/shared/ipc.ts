@@ -120,6 +120,7 @@ export interface ReviewPinCreate {
   commit?: string;
   intent: ReviewIntent;
   note: string;
+  body?: string;
   status?: "open" | "later";
   copyId?: string | null;
   svelteLoc?: string | null;
@@ -192,7 +193,7 @@ export type CanvasLiveFrameInput =
   | { type: "mouseWheel"; x: number; y: number; deltaX: number; deltaY: number }
   | { type: "keyDown" | "keyUp" | "char"; keyCode: string; modifiers?: string[] };
 
-export interface CanvasLiveFrameLintIssue {
+interface CanvasLiveFrameLintIssue {
   readonly severity: "error" | "warn";
   readonly kind: "overflow" | "broken-image" | "tiny-text" | "missing-label" | "console-error";
   readonly message: string;
@@ -271,7 +272,7 @@ export interface Commands {
   "win:summon-drawn": [];
   /** A window of its own (main/popout.ts), at this thread ("": glance). */
   "win:pop-out": [thread: string];
-  /** Into the diagnostics log (~/Library/Logs/note-sidebar/errors.jsonl). */
+  /** Into the diagnostics log (~/Library/Logs/Context/errors.jsonl). */
   "diag:report": [problem: ProblemReport];
   /** A frame that took `ms`, in words (main logs it unless it was the Mac's: main/stalls.ts). */
   "diag:stall": [ms: number, message: string];

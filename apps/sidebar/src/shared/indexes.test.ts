@@ -91,8 +91,12 @@ describe("plans by entry", () => {
       fc.property(stream("laptop", change), (evs) => {
         const { plans } = modelOf([...stamp(creates, "seed", [0, 0, 0, 0]), ...evs]);
         for (const entry of IDS) {
-          const want = [...plans.days].flatMap(([d, items]) => (items.has(entry) ? [[d, items.get(entry)]] : []));
-          expect([...plans.daysOf(entry)].sort()).toEqual(want.sort());
+          const want = [...plans.days].flatMap(([d, items]) =>
+            items.has(entry) ? [[d, items.get(entry)] as const] : [],
+          );
+          expect([...plans.daysOf(entry)].sort(([a], [b]) => a.localeCompare(b))).toEqual(
+            want.sort(([a], [b]) => a.localeCompare(b)),
+          );
         }
       }),
     );

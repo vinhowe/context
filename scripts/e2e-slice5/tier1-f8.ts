@@ -1,7 +1,8 @@
 import { join } from "node:path";
-import { assertEqual, assertOk } from "../e2e-types.ts";
-import { captureAndDecode, findCard, stepZoomToTarget } from "./canvas-ops.ts";
-import { assertZeroRestingDom, createCardOnCanvas, openSlice5Board, readInspect, setEmulatedTheme } from "./inspect.ts";
+import { assertZeroRestingDom, inspectViewport } from "../e2e/inspect.ts";
+import { setEmulatedTheme } from "../e2e/page-ops.ts";
+import { assertEqual, assertOk } from "../e2e/types.ts";
+import { captureAndDecode, createCardOnCanvas, findCard, openSlice5Board, stepZoomToTarget } from "./canvas-ops.ts";
 import { assertRegionHasInk, assertThemeContrastShift } from "./png-assert.ts";
 import { type Slice5TestCase } from "./types.ts";
 
@@ -91,7 +92,7 @@ export const TIER1_F8: Slice5TestCase[] = [
         const card = await createCardOnCanvas(cdp, { text: "ZoomQ $\\sqrt{2}$", x: 635, y: 410 });
         for (const target of [0.26, 1.0, 3.9, 7.9]) {
           await stepZoomToTarget(cdp, target);
-          const cur = findCard((await readInspect(cdp)).cards, card.id);
+          const cur = findCard((await inspectViewport(cdp)).cards, card.id);
           const shot = join(ctx.screenshotsDir, `f8-zoom-${Math.round(target * 100)}.png`);
           const { png } = await captureAndDecode(cdp, shot);
           ctx.savedScreenshots.push(shot);

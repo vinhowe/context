@@ -3,7 +3,7 @@
   import ListOrdered from "@lucide/svelte/icons/list-ordered";
   import X from "@lucide/svelte/icons/x";
 
-  import { Button } from "../lib/components/ui/button";
+  import { Button } from "@context/ui";
   import { copy, plain } from "../lib/copy";
   import type { QueuedMessage } from "../lib/t3";
   import type { RunId } from "@t3tools/contracts";

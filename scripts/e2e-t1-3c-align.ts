@@ -1,9 +1,9 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForSelector } from "./e2e-cdp.ts";
-import { CDP_MOD, clickAt, dragMouse, pressKey } from "./e2e-cdp-input.ts";
-import { queryInspectCards } from "./e2e-inspect.ts";
-import { assertNoBrowserErrors, createCardViaToolbar, openBoardPage, selectBoxCenter } from "./e2e-page-ops.ts";
-import { assertEqual, assertOk, type RectBox, type TestCase } from "./e2e-types.ts";
+import { waitForSelector } from "./e2e/cdp.ts";
+import { CDP_MOD, clickAt, dragMouse, pressKey } from "./e2e/cdp-input.ts";
+import { queryInspectCards } from "./e2e/inspect.ts";
+import { assertNoBrowserErrors, createCardViaToolbar, openBoardPage, selectBoxCenter } from "./e2e/page-ops.ts";
+import { assertEqual, assertOk, type RectBox, type TestCase } from "./e2e/types.ts";
 
 async function createThreeSpreadCards(cdp: Parameters<typeof createCardViaToolbar>[0]): Promise<RectBox[]> {
   const c1 = await createCardViaToolbar(cdp, "AlignA");
@@ -143,7 +143,7 @@ export const TIER1_3C_ALIGN: TestCase[] = [
         await clickAt(cdp, 40, 140);
         for (const [idx, b] of boxes.entries()) await selectBoxCenter(cdp, b, idx === 0 ? 0 : CDP_MOD.SHIFT);
         await pressKey(cdp, "k", "KeyK", CDP_MOD.CTRL);
-        await waitForSelector(cdp, '[role="dialog"][aria-label="Command Palette"] input');
+        await waitForSelector(cdp, 'dialog[aria-label="Command Palette"] input');
         await cdp.send("Input.insertText", { text: "Align Left" });
         await delay(100);
         await pressKey(cdp, "Enter", "Enter");

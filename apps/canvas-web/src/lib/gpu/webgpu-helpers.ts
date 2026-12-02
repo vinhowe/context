@@ -1,3 +1,4 @@
+import type { PassTimestampWrites } from "./gpu-pass-profiler.ts";
 import { DRAW_OP_FLOATS, DRAW_OP_INK, type FrameView } from "./types.ts";
 import type {
   GpuBufferLike,
@@ -46,7 +47,7 @@ export class DynamicStorageBuffer {
   buffer: GpuBufferLike;
   bindGroup: unknown;
   private readonly device: GpuDeviceLike;
-  private readonly pipeline: GpuPipelineLike;
+  private pipeline: GpuPipelineLike;
   private readonly uniformBuf: GpuBufferLike;
 
   constructor(device: GpuDeviceLike, pipeline: GpuPipelineLike, uniformBuf: GpuBufferLike, initialBytes = 4096) {
@@ -54,6 +55,11 @@ export class DynamicStorageBuffer {
     this.pipeline = pipeline;
     this.uniformBuf = uniformBuf;
     this.buffer = this.alloc(initialBytes);
+    this.bindGroup = this.makeBindGroup();
+  }
+
+  rebindPipeline(pipeline: GpuPipelineLike): void {
+    this.pipeline = pipeline;
     this.bindGroup = this.makeBindGroup();
   }
 
@@ -93,6 +99,10 @@ export interface DecodedDrawOp {
   start: number;
   count: number;
   opacity: number;
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
 }
 
 /** Decode one 8-float `DrawOp` record from Rust's unified draw-op stream. */
@@ -102,12 +112,18 @@ export function decodeDrawOp(ops: Float32Array, offset: number): DecodedDrawOp {
     start: Math.round(ops[offset + 1] ?? 0),
     count: Math.round(ops[offset + 2] ?? 0),
     opacity: ops[offset + 3] ?? 1,
+    minX: ops[offset + 4] ?? 0,
+    minY: ops[offset + 5] ?? 0,
+    maxX: ops[offset + 6] ?? 0,
+    maxY: ops[offset + 7] ?? 0,
   };
 }
 
 function f32At(buf: Float32Array, index: number, fallback = 0): number {
   return buf[index] ?? fallback;
 }
+
+const FALLBACK_COMP_FLOATS = 12;
 
 /** Pack translucent ink bounds from `drawOps` into a flat scratch buffer for offscreen compositing. */
 function packCompositeEntries(
@@ -118,18 +134,25 @@ function packCompositeEntries(
 ): { scratch: Float32Array<ArrayBuffer>; count: number } {
   let buf = scratch;
   let count = 0;
+  const invW = 1 / Math.max(1, viewportW);
+  const invH = 1 / Math.max(1, viewportH);
   for (let i = 0; i + DRAW_OP_FLOATS <= ops.length; i += DRAW_OP_FLOATS) {
     if (Math.round(f32At(ops, i, -1)) !== DRAW_OP_INK) continue;
+    if (Math.round(f32At(ops, i + 2, 0)) <= 0) continue;
     const opacity = f32At(ops, i + 3, 1);
     if (opacity >= 0.999) continue;
-    const off = count * 8;
-    if (off + 8 > buf.length) {
-      const next = new Float32Array(Math.max(off + 8, buf.length * 2));
+    const off = count * FALLBACK_COMP_FLOATS;
+    if (off + FALLBACK_COMP_FLOATS > buf.length) {
+      const next = new Float32Array(Math.max(off + FALLBACK_COMP_FLOATS, buf.length * 2));
       next.set(buf);
       buf = next;
     }
+    const minX = f32At(ops, i + 4);
+    const minY = f32At(ops, i + 5);
+    const maxX = f32At(ops, i + 6);
+    const maxY = f32At(ops, i + 7);
     buf.set(
-      [f32At(ops, i + 4), f32At(ops, i + 5), f32At(ops, i + 6), f32At(ops, i + 7), viewportW, viewportH, opacity, 0],
+      [minX, minY, maxX, maxY, minX * invW, minY * invH, maxX * invW, maxY * invH, viewportW, viewportH, opacity, 0],
       off,
     );
     count++;
@@ -142,17 +165,19 @@ export function isLinearSurfaceFormat(format: string): boolean {
   return format === "rgba16float" || format === "rgba32float";
 }
 
+export interface FrameUniformBuffers {
+  uniformBuf: GpuBufferLike;
+  reticleBuf: GpuBufferLike;
+  uniformScratch: Float32Array;
+  reticleScratch: Float32Array;
+}
+
 /** Write camera and reticle uniforms to GPU uniform buffers without allocation. */
 export function writeFrameUniforms(
   device: GpuDeviceLike,
-  bufs: {
-    uniformBuf: GpuBufferLike;
-    reticleBuf: GpuBufferLike;
-    uniformScratch: Float32Array;
-    reticleScratch: Float32Array;
-  },
+  bufs: FrameUniformBuffers,
   frame: FrameView,
-  isLinear = false,
+  surfaceMode: boolean | number = false,
 ): void {
   bufs.uniformScratch[0] = frame.originX;
   bufs.uniformScratch[1] = frame.originY;
@@ -161,7 +186,7 @@ export function writeFrameUniforms(
   bufs.uniformScratch[4] = frame.zoom;
   bufs.uniformScratch[5] = frame.dpr;
   bufs.uniformScratch[6] = frame.isDark ? 1 : 0;
-  bufs.uniformScratch[7] = isLinear ? 1 : 0;
+  bufs.uniformScratch[7] = typeof surfaceMode === "number" ? surfaceMode : surfaceMode ? 1 : 0;
   device.queue.writeBuffer(bufs.uniformBuf, 0, bufs.uniformScratch);
   if (frame.reticle) {
     bufs.reticleScratch[0] = frame.reticle.x;
@@ -176,18 +201,28 @@ export function writeFrameUniforms(
   }
 }
 
-export function beginColorPass(encoder: GpuCommandEncoderLike, view: unknown, loadOp: "clear" | "load"): GpuPassLike {
+export function beginColorPass(
+  encoder: GpuCommandEncoderLike,
+  view: unknown,
+  loadOp: "clear" | "load",
+  opts: boolean | { transparent?: boolean; timestampWrites?: PassTimestampWrites | undefined } = false,
+): GpuPassLike {
+  const transparent = typeof opts === "boolean" ? opts : Boolean(opts.transparent);
+  const timestampWrites = typeof opts === "boolean" ? undefined : opts.timestampWrites;
+  const clearValue = transparent ? { r: 0, g: 0, b: 0, a: 0 } : { r: 0.02, g: 0.02, b: 0.03, a: 1 };
   return encoder.beginRenderPass({
-    colorAttachments: [{ view, loadOp, storeOp: "store", clearValue: { r: 0.02, g: 0.02, b: 0.03, a: 1 } }],
+    colorAttachments: [{ view, loadOp, storeOp: "store", clearValue }],
+    ...(timestampWrites ? { timestampWrites } : {}),
   });
 }
 
 /** Offscreen scratch-target compositing helper for translucent `DRAW_OP_INK` strokes. */
 export class InkCompositePass {
   private readonly device: GpuDeviceLike;
-  private readonly format: string;
+  private readonly compositeWgsl: string;
+  private format: string;
   private compositeBuf: GpuBufferLike;
-  private compositeScratch = new Float32Array(8 * 16);
+  private compositeScratch = new Float32Array(FALLBACK_COMP_FLOATS * 16);
   private compositePipeline: GpuPipelineLike;
   private sampler: unknown;
   private scratchTexture: GpuTextureLike | null = null;
@@ -197,12 +232,23 @@ export class InkCompositePass {
   constructor(device: GpuDeviceLike, format: string, compositeWgsl: string) {
     this.device = device;
     this.format = format;
+    this.compositeWgsl = compositeWgsl;
     this.compositeBuf = device.createBuffer({
       size: this.compositeScratch.byteLength,
       usage: USAGE_STORAGE | USAGE_COPY_DST,
     });
     this.sampler = device.createSampler({ magFilter: "nearest", minFilter: "nearest" });
     this.compositePipeline = createPipeline(device, compositeWgsl, format, "premult");
+  }
+
+  setTargetFormat(format: string): void {
+    if (this.format === format) return;
+    this.format = format;
+    this.compositePipeline = createPipeline(this.device, this.compositeWgsl, format, "premult");
+    this.scratchTexture?.destroy();
+    this.scratchTexture = null;
+    this.scratchView = null;
+    this.compositeBindGroup = null;
   }
 
   prepare(frame: FrameView, pixelW: number, pixelH: number): void {
@@ -220,33 +266,43 @@ export class InkCompositePass {
       this.compositeBindGroup = null;
     }
     if (count > 0) {
-      this.device.queue.writeBuffer(this.compositeBuf, 0, scratch.subarray(0, count * 8));
+      this.device.queue.writeBuffer(this.compositeBuf, 0, scratch.subarray(0, count * FALLBACK_COMP_FLOATS));
       this.ensureScratch(pixelW, pixelH);
     }
   }
 
-  encodeIsolated(
+  encodeIsolatedBatch(
     encoder: GpuCommandEncoderLike,
     mainView: unknown,
     pass: GpuPassLike,
-    ink: { pipeline: GpuPipelineLike; bindGroup: unknown; start: number; count: number; compIdx: number },
+    batch: {
+      pipeline: GpuPipelineLike;
+      bindGroup: unknown;
+      items: readonly { start: number; count: number }[];
+      firstCompIdx: number;
+      passWrites?: ((label: string) => PassTimestampWrites | undefined) | undefined;
+    },
   ): GpuPassLike {
-    if (!this.scratchView || !this.compositeBindGroup) return pass;
+    if (!this.scratchView || !this.compositeBindGroup || batch.items.length === 0) return pass;
     pass.end();
+    const scratchTs = batch.passWrites?.("scratch");
     const scratchPass = encoder.beginRenderPass({
       colorAttachments: [
         { view: this.scratchView, loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 0 } },
       ],
+      ...(scratchTs ? { timestampWrites: scratchTs } : {}),
     });
-    scratchPass.setPipeline(ink.pipeline);
-    scratchPass.setBindGroup(0, ink.bindGroup);
-    scratchPass.draw(6, ink.count, 0, ink.start);
+    scratchPass.setPipeline(batch.pipeline);
+    scratchPass.setBindGroup(0, batch.bindGroup);
+    for (const item of batch.items) {
+      scratchPass.draw(6, item.count, 0, item.start);
+    }
     scratchPass.end();
 
-    const resumed = beginColorPass(encoder, mainView, "load");
+    const resumed = beginColorPass(encoder, mainView, "load", { timestampWrites: batch.passWrites?.("comp") });
     resumed.setPipeline(this.compositePipeline);
     resumed.setBindGroup(0, this.compositeBindGroup);
-    resumed.draw(6, 1, 0, ink.compIdx);
+    resumed.draw(6, batch.items.length, 0, batch.firstCompIdx);
     return resumed;
   }
 

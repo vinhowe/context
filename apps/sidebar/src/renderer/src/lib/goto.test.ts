@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { localModel } from "$shared/livestore/local";
-import type { Draft, Entry, Id, Model } from "$shared/model";
+import type { Draft, Id, Model } from "$shared/model";
 import { otherParentsOf } from "./crossposts";
 import type { Row } from "./outline";
 import type { Switch } from "./ui.svelte";
@@ -203,7 +203,7 @@ describe("otherParentsOf", () => {
       file("e2", "tC"),
     );
 
-    const ids = (entryId: Id, ctx: Id | null): Id[] => otherParentsOf(m, m.get(entryId) as Entry, ctx).map((e) => e.id);
+    const ids = (entryId: Id, ctx: Id | null): Id[] => otherParentsOf(m, m.get(entryId)!, ctx).map((e) => e.id);
 
     expect(ids("e0", "tA")).toEqual([]);
     expect(ids("e0", "dayBuf")).toEqual(["tA"]);

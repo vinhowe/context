@@ -4,7 +4,7 @@
 // back. The next process clears the mark, so a later quit isn't taken for a restart.
 import { rmSync, statSync, writeFileSync } from "node:fs";
 
-const MARK = "/tmp/note-sidebar-restarting";
+const MARK = "/tmp/context-restarting";
 /** A mark older than this is left over, not a restart. */
 const FRESH_MS = 60_000;
 

@@ -1,5 +1,5 @@
 use super::{CanvasHandle, with_handle};
-use canvas_engine::{ActionId, InvocationSource, KeyPress};
+use canvas_engine::{ActionId, InvocationSource, KeyPress, SelectionHandleHit};
 use canvas_math::Vec2;
 use canvas_schema::Command;
 use core::ffi::{CStr, c_char};
@@ -87,7 +87,7 @@ pub unsafe extern "C" fn canvas_run_action_with_source_json(
     viewport_w: f64,
     viewport_h: f64,
 ) -> *mut c_char {
-    let fallback = r#"{"effect":"ignored","handled":false,"toast":null}"#;
+    let fallback = r#"{"effect":"ignored","handled":false,"prefs_changed":false,"toast":null}"#;
     if action_id.is_null() {
         return CString::new(fallback).map_or(ptr::null_mut(), CString::into_raw);
     }
@@ -111,7 +111,10 @@ pub unsafe extern "C" fn canvas_run_action_with_source_json(
 ///
 /// # Safety
 /// `key` and `code` must be null or valid NUL-terminated UTF-8 C strings.
-#[allow(clippy::too_many_arguments, clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "finite ms timestamp fits i64"
+)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn canvas_handle_key_down_json(
     handle: *mut CanvasHandle,
@@ -122,8 +125,7 @@ pub unsafe extern "C" fn canvas_handle_key_down_json(
     viewport_w: f64,
     viewport_h: f64,
 ) -> *mut c_char {
-    let fallback =
-        r#"{"handled":false,"effect":"ignored","action_id":null,"space_pan":null,"toast":null}"#;
+    let fallback = r#"{"handled":false,"effect":"ignored","action_id":null,"space_pan":null,"prefs_changed":false,"toast":null}"#;
     let key_s = if key.is_null() {
         ""
     } else {
@@ -154,7 +156,10 @@ pub unsafe extern "C" fn canvas_handle_key_down_json(
 ///
 /// # Safety
 /// `key` and `code` must be null or valid NUL-terminated UTF-8 C strings.
-#[allow(clippy::too_many_arguments, clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "finite ms timestamp fits i64"
+)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn canvas_handle_key_down(
     handle: *mut CanvasHandle,
@@ -203,7 +208,10 @@ pub unsafe extern "C" fn canvas_handle_key_down(
 ///
 /// # Safety
 /// `code` must be null or a valid NUL-terminated UTF-8 C string.
-#[allow(clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "finite ms timestamp fits i64"
+)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn canvas_handle_key_up(
     handle: *mut CanvasHandle,
@@ -223,4 +231,39 @@ pub unsafe extern "C" fn canvas_handle_key_up(
         }
         u8::from(out.handled)
     })
+}
+
+/// Enable or disable read-only (`view`) action enforcement on this engine.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_set_read_only(handle: *mut CanvasHandle, read_only: bool) {
+    with_handle(handle, |eng| eng.set_read_only(read_only));
+}
+
+/// Hit-test active selection transform handles at `(screen_x, screen_y)`.
+/// Returns `0=none, 1=connector_start, 2=connector_end, 3=rotate_handle, 4=resize, 5=corner_rotate`.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_hit_test_selection_handle(
+    handle: *mut CanvasHandle,
+    screen_x: f64,
+    screen_y: f64,
+) -> u8 {
+    with_handle(handle, |eng| {
+        eng.hit_test_selection_handle(Vec2::new(screen_x, screen_y))
+            .map_or(0, SelectionHandleHit::to_u8)
+    })
+}
+
+/// Resolve double-click / double-tap target at `(screen_x, screen_y)` using canonical Rust priority.
+/// Returns JSON `DoubleClickOutcome`; caller frees with `canvas_free_string`.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_resolve_double_click_at_json(
+    handle: *mut CanvasHandle,
+    screen_x: f64,
+    screen_y: f64,
+) -> *mut c_char {
+    let json = with_handle(handle, |eng| {
+        serde_json::to_string(&eng.resolve_double_click_at(Vec2::new(screen_x, screen_y)))
+            .unwrap_or_else(|_| r#"{"kind":"none"}"#.to_owned())
+    });
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
 }

@@ -158,7 +158,7 @@ if [[ "$SKIP_BUILD" -eq 0 ]]; then
     echo "[test-ipad] Skipping cargo build (Rust inputs unchanged)."
   else
     echo "[test-ipad] Building libcanvas_ffi.a for $RUST_TARGET..."
-    CARGO_BUILD_JOBS=4 cargo build -p canvas-ffi --target "$RUST_TARGET"
+    IPHONEOS_DEPLOYMENT_TARGET=26.0 CARGO_BUILD_JOBS=4 cargo build -p canvas-ffi --target "$RUST_TARGET"
     cp "target/$RUST_TARGET/debug/libcanvas_ffi.a" apps/canvas-ipad/Build/lib/libcanvas_ffi.a
     printf '%s\n' "$RUST_FP" > "$RUST_FP_FILE"
   fi

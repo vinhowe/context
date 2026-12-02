@@ -14,7 +14,7 @@
   import { ago } from "./time";
   import { track } from "./track";
   import { ui } from "./ui.svelte";
-  import { Badge } from "$lib/components/ui/badge";
+  import { Badge } from "@context/ui";
   import Keys from "./Keys.svelte";
   import Pin from "@lucide/svelte/icons/pin";
 

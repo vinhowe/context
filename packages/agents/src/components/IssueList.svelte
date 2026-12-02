@@ -9,7 +9,7 @@
   import type { IssueAppId } from "../lib/issueApps";
   import { TAB_LABELS } from "../lib/issues-helpers";
   import { issuesStore, type CopyDecision, type Issue, type IssueTab } from "../lib/issues.svelte";
-  import { cn } from "../lib/utils";
+  import { cn } from "@context/ui";
   import {
     hasNonLiveVerify,
     hasRestartableStaged,
@@ -188,7 +188,7 @@
               onclick={triggerRestart}
               class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-amber-500/40 bg-amber-500/20 px-1.5 py-0.5 text-[0.6875rem] font-medium text-amber-800 transition hover:bg-amber-500/30 disabled:opacity-60 dark:text-amber-200"
             >
-              <RefreshCw class={cn("size-2.5 shrink-0", restarting && "animate-spin")} />
+              <RefreshCw class={cn("size-2.5 shrink-0", restarting && "animate-spin motion-reduce:animate-none")} />
               <span>{restarting ? "Restarting" : "Restart"}</span>
             </button>
           {/if}

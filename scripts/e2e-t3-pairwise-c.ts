@@ -1,4 +1,4 @@
-import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e-cdp.ts";
+import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e/cdp.ts";
 import {
   CDP_MOD,
   clickAt,
@@ -7,18 +7,18 @@ import {
   queryBoxes,
   rectsOverlap,
   twoFingerPinch,
-} from "./e2e-cdp-input.ts";
-import { createBoardApi, createFolderApi, httpJson, mcpToolCall, searchResultsApi } from "./e2e-clients.ts";
-import { assertZeroRestingWidgetDom, queryInspectWidgets, waitForInspectWidget } from "./e2e-inspect.ts";
+} from "./e2e/cdp-input.ts";
+import { createBoardApi, createFolderApi, httpJson, mcpToolCall, searchResultsApi } from "./e2e/clients.ts";
+import { assertZeroRestingWidgetDom, queryInspectWidgets, waitForInspectWidget } from "./e2e/inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
   openBoardPage,
   openPalette,
   selectBoxCenter,
-} from "./e2e-page-ops.ts";
+} from "./e2e/page-ops.ts";
 import { makeOcrInkNode, makeWidgetNode } from "./e2e-t1-widgets-core.ts";
-import { assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
+import { assertEqual, assertOk, asString, type TestCase } from "./e2e/types.ts";
 
 async function setupMovedFolderBoard(ownerUrl: string): Promise<string> {
   const f1 = asString((await createFolderApi(ownerUrl, { name: "WorkFolder" })).id, "f1.id");
@@ -152,8 +152,8 @@ export const TIER3_PAIRWISE_C: TestCase[] = [
         await pressKey(cdp, "k", "KeyK");
         await cdp.evalJson(`document.querySelector('[data-board-item="${b1}"]')?.click()`);
         await waitForCondition(
-          async () =>
-            await cdp.evalJson<boolean>(
+          () =>
+            cdp.evalJson<boolean>(
               `(() => {
                 if (!window.location.search.includes(${JSON.stringify(b1)})) return false;
                 try {
@@ -176,8 +176,7 @@ export const TIER3_PAIRWISE_C: TestCase[] = [
         }, "Cmd+K FTS5 surfaced FolderMoveSearchKey");
         await pressKey(cdp, "Escape", "Escape");
         await waitForCondition(
-          async () =>
-            await cdp.evalJson<boolean>(`!document.querySelector('[role="dialog"][aria-label="Command Palette"]')`),
+          () => cdp.evalJson<boolean>(`!document.querySelector('dialog[aria-label="Command Palette"]')`),
           "Escape closes Command Palette",
         );
         assertNoBrowserErrors(cdp);

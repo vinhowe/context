@@ -45,18 +45,20 @@ void describe("SelectionBar, PdfRangeDialog, CanvasChrome & copy/catalog.toml", 
     assert.match(js, /arrange\.distribute_vertical/);
   });
 
-  void it("PdfRangeDialog compiles cleanly with dialog ARIA, single text input, alert, and Escape/Enter handling", () => {
+  void it("PdfRangeDialog compiles cleanly as a native modal dialog with single text input, alert, and cancel/Enter handling", () => {
     const { source, js } = compileSvelte("PdfRangeDialog.svelte", "client");
     const server = compileSvelte("PdfRangeDialog.svelte", "server");
 
-    assert.match(source, /role="dialog"/);
-    assert.match(source, /aria-modal="true"/);
+    assert.match(source, /<dialog\b/);
+    assert.match(source, /showModal\(\)/);
+    assert.match(source, /oncancel=/);
+    assert.doesNotMatch(source, /role="dialog"/);
+    assert.doesNotMatch(source, /aria-modal="true"/);
     assert.match(source, /role="alert"/);
     assert.match(source, /type="text"/);
     assert.equal(source.match(/<input\b/g)?.length ?? 0, 1, "PdfRangeDialog must render a single <input>");
     assert.match(source, /stopPropagation\(\)/);
     assert.match(js, /parsePdfPageRange/);
-    assert.match(js, /Escape/);
     assert.match(js, /Enter/);
     assert.match(server.js, /media\.pdf_range_title/);
     assert.match(server.js, /media\.pdf_range_invalid/);
@@ -66,9 +68,9 @@ void describe("SelectionBar, PdfRangeDialog, CanvasChrome & copy/catalog.toml", 
     const { source, js } = compileSvelte("CanvasChrome.svelte", "client");
     assert.match(source, /subscribeMediaImportUi/);
     assert.match(source, /role="status"/);
-    assert.match(source, /activeMediaLock=\{p\.selectionOverlay\.active_media_lock\}/);
-    assert.match(source, /activeAspectLock=\{p\.selectionOverlay\.active_aspect_lock\}/);
-    assert.match(source, /contextActions=\{p\.selectionOverlay\.context_actions\}/);
+    assert.match(source, /activeMediaLock=\{selectionOverlay\.active_media_lock\}/);
+    assert.match(source, /activeAspectLock=\{selectionOverlay\.active_aspect_lock\}/);
+    assert.match(source, /contextActions=\{selectionOverlay\.context_actions\}/);
     assert.match(source, /<PdfRangeDialog\b/);
     assert.match(js, /subscribeMediaImportUi/);
   });

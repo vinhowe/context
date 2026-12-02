@@ -78,7 +78,10 @@ export class CanvasInputController {
     const nonPassive = { passive: false, signal };
     this.rectCache = createCanvasRectCache(this.canvas, signal);
 
-    this.canvas.addEventListener("wheel", (e) => this.handleWheel(e), nonPassive);
+    const onWheel = (e: WheelEvent): void => this.handleWheel(e);
+    const onTouchStart = (e: TouchEvent): void => this.handleTouchStart(e);
+    const onTouchMove = (e: TouchEvent): void => e.preventDefault();
+    this.canvas.addEventListener("wheel", onWheel, { passive: false, signal });
     this.canvas.addEventListener("pointerdown", (e) => this.handlePointerDown(e), { signal });
     this.canvas.addEventListener("pointermove", (e) => this.handlePointerMove(e), { signal });
     this.canvas.addEventListener("pointerup", (e) => this.handlePointerUp(e), { signal });
@@ -91,8 +94,8 @@ export class CanvasInputController {
       },
       { signal },
     );
-    this.canvas.addEventListener("touchstart", (e) => this.handleTouchStart(e), nonPassive);
-    this.canvas.addEventListener("touchmove", (e) => e.preventDefault(), nonPassive);
+    this.canvas.addEventListener("touchstart", onTouchStart, { passive: false, signal });
+    this.canvas.addEventListener("touchmove", onTouchMove, { passive: false, signal });
     this.canvas.addEventListener("gesturestart", (e) => this.handleGestureStart(e as SafariGestureEvent), nonPassive);
     this.canvas.addEventListener("gesturechange", (e) => this.handleGestureChange(e as SafariGestureEvent), nonPassive);
     this.canvas.addEventListener("gestureend", (e) => e.preventDefault(), nonPassive);

@@ -7,9 +7,8 @@
   import Eye from "@lucide/svelte/icons/eye";
   import type { Issue } from "@context/issues/core";
 
-  import { Kbd } from "../lib/components/ui/kbd";
+  import { Kbd, cn } from "@context/ui";
   import { formatIssueRefTooltip, type PopupAnchorCoords } from "../lib/issueRefs";
-  import { cn } from "../lib/utils";
 
   const {
     candidates,

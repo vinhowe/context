@@ -278,8 +278,8 @@ fn ffi_regression_extreme_oklch_and_wet_max_viewport() {
     unsafe { canvas_pointer_move_batch(handle, move_pts.as_ptr(), move_pts.len()) };
     canvas_pointer_up(handle, 120.0, 90.0, 30.0, 0.5);
     canvas_set_tool_mode(handle, 0);
-    canvas_select_pointer_down(handle, 40.0, 40.0, false);
-    canvas_select_pointer_up(handle, 40.0, 40.0);
+    canvas_pointer_down_unified(handle, 40.0, 40.0, 35.0, 0.5, 0, false);
+    canvas_pointer_up_unified(handle, 40.0, 40.0, 38.0, 0.5);
     canvas_set_selection_ink_color(handle, 0.5, 1e30, 1e38);
 
     canvas_set_tool_mode(handle, 1);

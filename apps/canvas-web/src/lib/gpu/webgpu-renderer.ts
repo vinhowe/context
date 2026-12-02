@@ -1,64 +1,66 @@
 import type { LiveAppFrameBitmap } from "../live-frames";
+import { GpuPassProfiler } from "./gpu-pass-profiler";
 import type { WidgetHtmlSource } from "./html-in-canvas";
 import { ImagePass, type ImagePassOptions } from "./image-pass";
+import { TranslucentStrokeAtlas } from "./ink-atlas";
+import {
+  type CorePipelines,
+  createCorePipelines,
+  createGpuExecTracker,
+  encodeFrameDrawOps,
+  formatSlowRenderPhase,
+} from "./ink-batch";
 import { COMPOSITE_WGSL, RETICLE_WGSL } from "./reticle-shader";
 import { GRID_WGSL, INK_WGSL, RECT_WGSL } from "./shaders";
 import { SlugPass } from "./slug-pass";
 import {
   DRAW_OP_FLOATS,
-  DRAW_OP_GLYPH,
-  DRAW_OP_IMAGE,
-  DRAW_OP_INK,
-  DRAW_OP_RECT,
   type FrameView,
   type MediaRenderContext,
+  type RendererDiagnostics,
   type SurfaceRenderer,
 } from "./types";
+import { beginColorPass, DynamicStorageBuffer, InkCompositePass, writeFrameUniforms } from "./webgpu-helpers";
+import { disposeRendererPasses, rebindRendererTargetFormat } from "./webgpu-pipelines";
 import {
-  beginColorPass,
-  createPipeline,
-  decodeDrawOp,
-  DynamicStorageBuffer,
-  InkCompositePass,
-  USAGE_COPY_DST,
-  USAGE_UNIFORM,
-  writeFrameUniforms,
-} from "./webgpu-helpers";
-import {
-  configureWebGpuSurface,
+  attachGpuErrorTelemetry,
+  buildRendererDiagnostics,
+  computeCanvasBackingSize,
+  configureOverlaySurface,
+  type GpuErrorTracker,
   reconfigureSurfaceToneMapping,
+  requestWebGpuSurface,
   resolveDisplayHdrHeadroom,
   type SurfaceColorConfig,
+  switchSurfaceHdrMode,
+  syncCanvasPixelSize,
   watchDisplayDynamicRange,
 } from "./webgpu-surface";
-import type {
-  GpuBufferLike,
-  GpuCanvasContextLike,
-  GpuCommandEncoderLike,
-  GpuDeviceLike,
-  GpuPassLike,
-  GpuPipelineLike,
-  GpuRuntime,
-} from "./webgpu-types";
+import type { GpuCanvasContextLike, GpuCommandEncoderLike, GpuDeviceLike, GpuPassLike } from "./webgpu-types";
+
+const CORE_SHADERS = { grid: GRID_WGSL, rect: RECT_WGSL, ink: INK_WGSL, reticle: RETICLE_WGSL };
+const HDR_DEMOTE_HYSTERESIS_MS = 1500;
 
 class WebGpuSurfaceRenderer implements SurfaceRenderer {
   readonly backend = "webgpu" as const;
-  private uniformBuf: GpuBufferLike;
-  private reticleBuf: GpuBufferLike;
-  private uniformScratch = new Float32Array(8);
-  private reticleScratch = new Float32Array(8);
-  private gridPipeline: GpuPipelineLike;
-  private rectPipeline: GpuPipelineLike;
-  private inkPipeline: GpuPipelineLike;
-  private reticlePipeline: GpuPipelineLike;
-  private gridBindGroup: unknown;
-  private reticleBindGroup: unknown;
+  private core: CorePipelines;
   private rectStore: DynamicStorageBuffer;
   private inkStore: DynamicStorageBuffer;
+  private strokeAtlas: TranslucentStrokeAtlas;
   private compositePass: InkCompositePass;
   private imagePass: ImagePass;
   private slugPass: SlugPass;
   private surfaceConfig: SurfaceColorConfig;
+  private gpuErrors: GpuErrorTracker;
+  private overlayCanvas: HTMLCanvasElement | null = null;
+  private overlayCtx: GpuCanvasContextLike | null = null;
+  private overlayActive = false;
+  private lastOverlaySplit = 0;
+  private lastDrawOpCount = 0;
+  private lastSlowPhase: string | null = null;
+  private gpuExecTracker: ReturnType<typeof createGpuExecTracker>;
+  private passProfiler: GpuPassProfiler;
+  private lastHdrVisibleAtMs = 0;
   private onSurfaceDirty: (() => void) | undefined;
   private stopWatchingDynamicRange: () => void;
 
@@ -69,203 +71,234 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     cfg: { surface: SurfaceColorConfig; options?: ImagePassOptions | undefined },
   ) {
     this.surfaceConfig = cfg.surface;
+    this.gpuErrors = attachGpuErrorTelemetry(device);
+    this.gpuExecTracker = createGpuExecTracker(device);
+    this.passProfiler = new GpuPassProfiler(device);
     const format = cfg.surface.format;
-    this.uniformBuf = device.createBuffer({ size: 32, usage: USAGE_UNIFORM | USAGE_COPY_DST });
-    this.reticleBuf = device.createBuffer({ size: 32, usage: USAGE_UNIFORM | USAGE_COPY_DST });
-    this.gridPipeline = createPipeline(device, GRID_WGSL, format, "none");
-    this.rectPipeline = createPipeline(device, RECT_WGSL, format, "straight");
-    this.inkPipeline = createPipeline(device, INK_WGSL, format, "straight");
-    this.reticlePipeline = createPipeline(device, RETICLE_WGSL, format, "straight");
-
-    this.gridBindGroup = device.createBindGroup({
-      layout: this.gridPipeline.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: { buffer: this.uniformBuf } }],
-    });
-    this.reticleBindGroup = device.createBindGroup({
-      layout: this.reticlePipeline.getBindGroupLayout(0),
-      entries: [
-        { binding: 0, resource: { buffer: this.uniformBuf } },
-        { binding: 1, resource: { buffer: this.reticleBuf } },
-      ],
-    });
-    this.rectStore = new DynamicStorageBuffer(device, this.rectPipeline, this.uniformBuf);
-    this.inkStore = new DynamicStorageBuffer(device, this.inkPipeline, this.uniformBuf);
+    this.core = createCorePipelines(device, format, CORE_SHADERS);
+    const uniformBuf = this.core.uniforms.uniformBuf;
+    this.rectStore = new DynamicStorageBuffer(device, this.core.rectPipeline, uniformBuf);
+    this.inkStore = new DynamicStorageBuffer(device, this.core.inkPipeline, uniformBuf);
+    this.strokeAtlas = new TranslucentStrokeAtlas(device, format, uniformBuf);
     this.compositePass = new InkCompositePass(device, format, COMPOSITE_WGSL);
-    this.imagePass = new ImagePass(device, format, this.uniformBuf, {
+    this.imagePass = new ImagePass(device, format, uniformBuf, {
       ...cfg.options,
       canvas,
-      hdrHeadroom: resolveDisplayHdrHeadroom(cfg.surface.toneMappingMode === "extended"),
+      hdrCapable: cfg.surface.hdrCapable,
+      hdrHeadroom: resolveDisplayHdrHeadroom(cfg.surface.hdrDisplayActive),
     });
-    this.slugPass = new SlugPass(device, format, this.uniformBuf);
+    this.slugPass = new SlugPass(device, format, uniformBuf);
     this.stopWatchingDynamicRange = watchDisplayDynamicRange((hdrActive) => {
       const next = reconfigureSurfaceToneMapping(this.ctx, this.device, this.surfaceConfig, hdrActive);
       if (next !== this.surfaceConfig) {
         this.surfaceConfig = next;
-        this.imagePass.setHdrHeadroom(resolveDisplayHdrHeadroom(next.toneMappingMode === "extended"));
+        if (this.overlayCtx) configureOverlaySurface(this.overlayCtx, this.device, next);
+        this.imagePass.setHdrHeadroom(resolveDisplayHdrHeadroom(next.hdrDisplayActive));
         this.onSurfaceDirty?.();
       }
     });
   }
 
+  setOverlayCanvas(canvas: HTMLCanvasElement | null): void {
+    if (this.overlayCanvas === canvas) return;
+    this.overlayCanvas = canvas;
+    this.overlayCtx = null;
+    this.overlayActive = false;
+    if (!canvas) return;
+    const ctx = canvas.getContext("webgpu") as GpuCanvasContextLike | null;
+    if (ctx && configureOverlaySurface(ctx, this.device, this.surfaceConfig)) {
+      this.overlayCtx = ctx;
+    }
+  }
+
   get supportsHtmlInCanvas(): boolean {
     return this.imagePass.supportsHtmlInCanvas;
   }
-
   get isLinearSurface(): boolean {
     return this.surfaceConfig.isLinear;
   }
-
   get isHdrSurface(): boolean {
     return this.surfaceConfig.isLinear && this.surfaceConfig.toneMappingMode === "extended";
   }
-
-  setWidgetSources(sources: ReadonlyMap<string, WidgetHtmlSource>): void {
-    this.imagePass.setWidgetSources(sources);
-  }
-
-  uploadLiveFrame(frame: LiveAppFrameBitmap): void {
-    this.imagePass.uploadLiveFrame(frame);
-  }
-
-  evictLiveFrame(frameId: string): void {
-    this.imagePass.evictLiveFrame(frameId);
-  }
-
-  retainLiveFrames(activeIds: ReadonlySet<string>): void {
-    this.imagePass.retainLiveFrames(activeIds);
-  }
-
+  setWidgetSources = (sources: ReadonlyMap<string, WidgetHtmlSource>): void => this.imagePass.setWidgetSources(sources);
+  uploadLiveFrame = (frame: LiveAppFrameBitmap): void => this.imagePass.uploadLiveFrame(frame);
+  uploadLiveVideoFrame = (id: string, vf: VideoFrame, seq: number): void =>
+    this.imagePass.uploadLiveVideoFrame(id, vf, seq);
+  evictLiveFrame = (id: string): void => this.imagePass.evictLiveFrame(id);
+  retainLiveFrames = (activeIds: ReadonlySet<string>): void => this.imagePass.retainLiveFrames(activeIds);
+  lastSlowRenderPhase = (): string | null => this.lastSlowPhase;
+  lastGpuPassBreakdown = (): string | null => this.passProfiler.lastBreakdown();
+  setGpuExecCallback = (cb: ((execMs: number) => void) | null): void => this.gpuExecTracker.setCallback(cb);
   setMediaContext(ctx: MediaRenderContext): void {
     this.onSurfaceDirty = ctx.onAssetReady;
     this.imagePass.setMediaContext(ctx);
   }
 
-  render(frame: FrameView): void {
-    const pixelW = Math.max(1, Math.round(frame.viewportW * frame.dpr));
-    const pixelH = Math.max(1, Math.round(frame.viewportH * frame.dpr));
-    if (this.canvas.width !== pixelW || this.canvas.height !== pixelH) {
-      this.canvas.width = pixelW;
-      this.canvas.height = pixelH;
-    }
+  private passBundle() {
+    return {
+      core: this.core,
+      rectStore: this.rectStore,
+      inkStore: this.inkStore,
+      strokeAtlas: this.strokeAtlas,
+      compositePass: this.compositePass,
+      slugPass: this.slugPass,
+      imagePass: this.imagePass,
+      passProfiler: this.passProfiler,
+    };
+  }
 
-    this.uploadFrameUniforms(frame);
+  private syncHdrPromotion(frame: FrameView, nowMs: number): void {
+    const visible = this.imagePass.hasVisibleHdr;
+    if (visible) this.lastHdrVisibleAtMs = nowMs;
+    const keepHdr = this.surfaceConfig.isLinear && nowMs - this.lastHdrVisibleAtMs < HDR_DEMOTE_HYSTERESIS_MS;
+    const wantHdr = this.surfaceConfig.hdrCapable && this.surfaceConfig.hdrDisplayActive && (visible || keepHdr);
+    if (wantHdr === this.surfaceConfig.isLinear) return;
+    const next = switchSurfaceHdrMode(this.ctx, this.device, this.surfaceConfig, wantHdr);
+    if (next === this.surfaceConfig) return;
+    const formatChanged = next.format !== this.surfaceConfig.format;
+    this.surfaceConfig = next;
+    if (!formatChanged) return;
+    rebindRendererTargetFormat(this.device, next.format, CORE_SHADERS, this.passBundle());
+    if (this.overlayCtx) configureOverlaySurface(this.overlayCtx, this.device, next);
     this.imagePass.prepare(frame);
+  }
+
+  private preparePasses(frame: FrameView, pixelW: number, pixelH: number, t0: number) {
+    this.imagePass.prepare(frame);
+    this.syncHdrPromotion(frame, t0);
+    const tImg = performance.now();
+    writeFrameUniforms(this.device, this.core.uniforms, frame, this.surfaceConfig.surfaceMode);
+    this.rectStore.upload(frame.rects);
+    this.inkStore.upload(frame.inkSegments);
+    const tUp = performance.now();
     this.slugPass.prepare(frame);
-    this.compositePass.prepare(frame, pixelW, pixelH);
+    const tSlug = performance.now();
+    this.strokeAtlas.prepare(frame, this.inkStore.buffer);
+    if (this.strokeAtlas.hasOverflow) this.compositePass.prepare(frame, pixelW, pixelH);
+    const tComp = performance.now();
+    return { uploadMs: tUp - tImg, imageMs: tImg - t0, slugMs: tSlug - tUp, compMs: tComp - tSlug, tComp };
+  }
 
+  render(frame: FrameView): void {
+    const t0 = performance.now();
+    this.passProfiler.beginFrame(t0);
+    const { pixelW, pixelH, effectiveDpr } = computeCanvasBackingSize(frame.viewportW, frame.viewportH, frame.dpr);
+    syncCanvasPixelSize(this.canvas, pixelW, pixelH);
+    const effectiveFrame = effectiveDpr === frame.dpr ? frame : { ...frame, dpr: effectiveDpr };
+
+    const prep = this.preparePasses(effectiveFrame, pixelW, pixelH, t0);
     const mainView = this.ctx.getCurrentTexture().createView();
+    const tAcq = performance.now();
     const encoder = this.device.createCommandEncoder();
-    let pass = beginColorPass(encoder, mainView, "clear");
+    const rawSplit = frame.overlayDrawOpStart ?? frame.drawOps.length;
+    const split = this.overlayCtx
+      ? Math.min(frame.drawOps.length, Math.max(0, rawSplit - (rawSplit % DRAW_OP_FLOATS)))
+      : frame.drawOps.length;
+    const hasOverlayOps = this.overlayCtx !== null && split < frame.drawOps.length;
+    this.lastOverlaySplit = split;
+    this.lastDrawOpCount = frame.drawOps.length;
 
-    pass.setPipeline(this.gridPipeline);
-    pass.setBindGroup(0, this.gridBindGroup);
-    pass.draw(3);
+    const splitDiag = this.passProfiler.splitSubsystemsThisFrame;
+    const initLabel = splitDiag ? "grid" : "main";
+    this.strokeAtlas.encodePrePass(encoder, (label) => this.passProfiler.passWrites(label));
+    const initPass = beginColorPass(encoder, mainView, "clear", {
+      timestampWrites: this.passProfiler.passWrites(initLabel),
+    });
+    initPass.setPipeline(this.core.gridPipeline);
+    initPass.setBindGroup(0, this.core.gridBindGroup);
+    initPass.draw(3);
+    const base = this.encodeDrawOps(encoder, {
+      targetView: mainView,
+      initialPass: initPass,
+      ops: frame.drawOps.subarray(0, split),
+      initialCompIdx: 0,
+      splitLabel: splitDiag ? initLabel : null,
+    });
+    if (!hasOverlayOps && frame.reticle) this.encodeReticle(base.pass);
+    base.pass.end();
+    this.encodeOverlayPass(encoder, frame, { pixelW, pixelH, split, hasOverlayOps, compIdx: base.compIdx });
+    const hasQueries = this.passProfiler.resolveAndCopy(encoder);
+    const cmdBuf = encoder.finish();
+    const tEnc = performance.now();
+    this.device.queue.submit([cmdBuf]);
+    const tSub = performance.now();
+    this.gpuExecTracker.trackSubmit(tSub);
+    if (hasQueries) this.passProfiler.scheduleReadback();
+    this.lastSlowPhase = formatSlowRenderPhase({
+      ...prep,
+      acquireMs: tAcq - prep.tComp,
+      encodeMs: tEnc - tAcq,
+      submitMs: tSub - tEnc,
+      totalMs: tSub - t0,
+    });
+  }
 
-    pass = this.encodeDrawOps(encoder, mainView, pass, frame.drawOps);
+  diagnostics(): RendererDiagnostics {
+    return {
+      ...buildRendererDiagnostics(this.surfaceConfig, this.gpuErrors, {
+        supportsHtmlInCanvas: this.imagePass.supportsHtmlInCanvas,
+        overlayConfigured: this.overlayCtx !== null,
+        overlayActive: this.overlayActive,
+        lastOverlaySplit: this.lastOverlaySplit,
+        lastDrawOpCount: this.lastDrawOpCount,
+        liveFrames: this.imagePass.liveFrameStats(),
+      }),
+      gpuPassBreakdown: this.passProfiler.lastBreakdown(),
+    };
+  }
 
-    if (frame.reticle) {
-      pass.setPipeline(this.reticlePipeline);
-      pass.setBindGroup(0, this.reticleBindGroup);
-      pass.draw(6);
+  private encodeReticle(pass: GpuPassLike): void {
+    pass.setPipeline(this.core.reticlePipeline);
+    pass.setBindGroup(0, this.core.reticleBindGroup);
+    pass.draw(6);
+  }
+
+  private encodeOverlayPass(
+    encoder: GpuCommandEncoderLike,
+    frame: FrameView,
+    cfg: { pixelW: number; pixelH: number; split: number; hasOverlayOps: boolean; compIdx: number },
+  ): void {
+    if (!this.overlayCanvas || !this.overlayCtx || (!cfg.hasOverlayOps && !this.overlayActive)) return;
+    syncCanvasPixelSize(this.overlayCanvas, cfg.pixelW, cfg.pixelH);
+    const overlayView = this.overlayCtx.getCurrentTexture().createView();
+    let pass = beginColorPass(encoder, overlayView, "clear", {
+      transparent: true,
+      timestampWrites: this.passProfiler.passWrites("overlay"),
+    });
+    if (cfg.hasOverlayOps) {
+      pass = this.encodeDrawOps(encoder, {
+        targetView: overlayView,
+        initialPass: pass,
+        ops: frame.drawOps.subarray(cfg.split),
+        initialCompIdx: cfg.compIdx,
+        splitLabel: null,
+      }).pass;
+      if (frame.reticle) this.encodeReticle(pass);
     }
-
+    this.overlayActive = cfg.hasOverlayOps;
     pass.end();
-    this.device.queue.submit([encoder.finish()]);
   }
 
   dispose(): void {
     this.stopWatchingDynamicRange();
-    this.uniformBuf.destroy();
-    this.reticleBuf.destroy();
-    this.rectStore.destroy();
-    this.inkStore.destroy();
-    this.compositePass.dispose();
-    this.imagePass.dispose();
-    this.slugPass.dispose();
-    this.device.destroy();
-  }
-
-  private uploadFrameUniforms(frame: FrameView): void {
-    writeFrameUniforms(
-      this.device,
-      {
-        uniformBuf: this.uniformBuf,
-        reticleBuf: this.reticleBuf,
-        uniformScratch: this.uniformScratch,
-        reticleScratch: this.reticleScratch,
-      },
-      frame,
-      this.surfaceConfig.isLinear,
-    );
-    this.rectStore.upload(frame.rects);
-    this.inkStore.upload(frame.inkSegments);
+    disposeRendererPasses(this.device, this.passBundle());
   }
 
   private encodeDrawOps(
     encoder: GpuCommandEncoderLike,
-    mainView: unknown,
-    initialPass: GpuPassLike,
-    ops: Float32Array,
-  ): GpuPassLike {
-    let pass = initialPass;
-    let compIdx = 0;
-    for (let i = 0; i + DRAW_OP_FLOATS <= ops.length; i += DRAW_OP_FLOATS) {
-      const op = decodeDrawOp(ops, i);
-      if (op.count <= 0) continue;
-      if (op.kind === DRAW_OP_RECT) {
-        pass.setPipeline(this.rectPipeline);
-        pass.setBindGroup(0, this.rectStore.bindGroup);
-        pass.draw(6, op.count, 0, op.start);
-      } else if (op.kind === DRAW_OP_INK) {
-        pass = this.encodeInkOp(encoder, mainView, pass, { ...op, compIdx });
-        if (op.opacity < 0.999) compIdx++;
-      } else if (op.kind === DRAW_OP_IMAGE) {
-        this.imagePass.encode(pass, op.start, op.count);
-      } else if (op.kind === DRAW_OP_GLYPH) {
-        this.slugPass.encode(pass, op.start, op.count);
-      }
-    }
-    return pass;
-  }
-
-  private encodeInkOp(
-    encoder: GpuCommandEncoderLike,
-    mainView: unknown,
-    pass: GpuPassLike,
-    op: { start: number; count: number; opacity: number; compIdx: number },
-  ): GpuPassLike {
-    if (op.opacity < 0.999) {
-      return this.compositePass.encodeIsolated(encoder, mainView, pass, {
-        pipeline: this.inkPipeline,
-        bindGroup: this.inkStore.bindGroup,
-        ...op,
-      });
-    }
-    pass.setPipeline(this.inkPipeline);
-    pass.setBindGroup(0, this.inkStore.bindGroup);
-    pass.draw(6, op.count, 0, op.start);
-    return pass;
-  }
-}
-
-async function tryCreateWebGpuRenderer(
-  canvas: HTMLCanvasElement,
-  options?: ImagePassOptions,
-): Promise<SurfaceRenderer | null> {
-  const gpu = (navigator as unknown as { gpu?: GpuRuntime }).gpu;
-  if (!gpu) return null;
-  try {
-    const adapter = await gpu.requestAdapter();
-    if (!adapter) return null;
-    const device = await adapter.requestDevice();
-    const ctx = canvas.getContext("webgpu") as unknown as GpuCanvasContextLike | null;
-    if (!ctx) return null;
-    const preferredFormat = gpu.getPreferredCanvasFormat();
-    const surface = configureWebGpuSurface(ctx, device, preferredFormat);
-    return new WebGpuSurfaceRenderer(canvas, ctx, device, { surface, options });
-  } catch (err: unknown) {
-    console.warn("[canvas-web] WebGPU init failed:", err);
-    return null;
+    args: Parameters<typeof encodeFrameDrawOps>[1],
+  ): { pass: GpuPassLike; compIdx: number } {
+    return encodeFrameDrawOps(encoder, args, {
+      rectPipeline: this.core.rectPipeline,
+      rectBindGroup: this.rectStore.bindGroup,
+      inkPipeline: this.core.inkPipeline,
+      inkBindGroup: this.inkStore.bindGroup,
+      compositePass: this.compositePass,
+      strokeAtlas: this.strokeAtlas,
+      encodeImage: (p, s, c) => this.imagePass.encode(p, s, c),
+      encodeGlyph: (p, s, c) => this.slugPass.encode(p, s, c),
+      passWrites: (label) => this.passProfiler.passWrites(label),
+    });
   }
 }
 
@@ -274,9 +307,9 @@ export async function createWebGpuRenderer(
   canvas: HTMLCanvasElement,
   options?: ImagePassOptions,
 ): Promise<SurfaceRenderer> {
-  const renderer = await tryCreateWebGpuRenderer(canvas, options);
-  if (!renderer) {
+  const init = await requestWebGpuSurface(canvas);
+  if (!init) {
     throw new Error("WebGPU is required to render this canvas. Please use a WebGPU-enabled browser.");
   }
-  return renderer;
+  return new WebGpuSurfaceRenderer(canvas, init.ctx, init.device, { surface: init.surface, options });
 }

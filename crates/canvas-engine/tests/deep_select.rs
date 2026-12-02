@@ -1,10 +1,3 @@
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::float_cmp
-)]
-
 use canvas_engine::{CanvasEngine, KeyPress, MOD_ALT, MOD_PRIMARY, MOD_SHIFT};
 use canvas_math::{Rect, Vec2};
 use canvas_schema::{BoardId, NodeId, NodeKind, StylusSample};
@@ -31,6 +24,7 @@ fn drag(engine: &mut CanvasEngine, from: (f64, f64), to: (f64, f64), down_mods: 
     engine.pointer_up_unified(sample(to.0, to.1, 120));
 }
 
+#[expect(clippy::unwrap_used, reason = "integration test fixture helper")]
 fn group_nodes(engine: &mut CanvasEngine, ids: &[NodeId], now_ms: i64) -> NodeId {
     engine.selection.clear();
     for id in ids {
@@ -64,6 +58,7 @@ struct NestedFixture {
     card_c: NodeId,
 }
 
+#[expect(clippy::unwrap_used, reason = "integration test fixture helper")]
 fn setup_nested_groups() -> NestedFixture {
     let mut engine = CanvasEngine::new(BoardId("deep-select-nested".to_owned()));
     let card_a = engine

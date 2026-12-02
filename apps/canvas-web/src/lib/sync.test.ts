@@ -240,7 +240,7 @@ void describe("CanvasSyncTransport close code handling", () => {
     );
 
     transport.start();
-    await new Promise((r) => setTimeout(r, 15));
+    for (let i = 0; i < 8; i++) await Promise.resolve();
 
     assert.equal(receivedBins.length, 1);
     assert.equal(remoteUpdates, 1);

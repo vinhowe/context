@@ -55,7 +55,7 @@ export function subscribeAgentTurn(listener: Listener): () => void {
 export function notifyAgentTurnCommitted(boardId: string, turnId: string, opCount = 1): void {
   clearTimer();
   const nextCount =
-    current && current.boardId === boardId && current.turnId === turnId
+    current?.boardId === boardId && current.turnId === turnId
       ? current.opCount + Math.max(1, opCount)
       : Math.max(1, opCount);
   current = { boardId, turnId, opCount: nextCount, undoing: false };

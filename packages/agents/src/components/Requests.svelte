@@ -26,8 +26,7 @@
   import Send from "@lucide/svelte/icons/send";
   import ShieldAlert from "@lucide/svelte/icons/shield-alert";
 
-  import { Button } from "../lib/components/ui/button";
-  import { cn } from "../lib/utils";
+  import { Button, cn } from "@context/ui";
   import Editor from "./Editor.svelte";
 
   const {

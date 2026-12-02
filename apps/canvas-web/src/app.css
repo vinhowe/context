@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@context/ui-theme";
+@source "../../../packages/ui/src";
 
 html,
 body {
@@ -18,9 +19,4 @@ body {
 
 .no-scrollbar {
   scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
 }

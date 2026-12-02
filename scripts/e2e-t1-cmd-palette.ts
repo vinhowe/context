@@ -1,16 +1,16 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e-cdp.ts";
-import { CDP_MOD, dblClickCanvas, pressKey } from "./e2e-cdp-input.ts";
-import { createBoardApi, mcpToolCall } from "./e2e-clients.ts";
-import { queryInspectCards } from "./e2e-inspect.ts";
+import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e/cdp.ts";
+import { CDP_MOD, dblClickCanvas, pressKey } from "./e2e/cdp-input.ts";
+import { createBoardApi, mcpToolCall } from "./e2e/clients.ts";
+import { queryInspectCards } from "./e2e/inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
   makeCardNode,
   openBoardPage,
   openPalette,
-} from "./e2e-page-ops.ts";
-import { assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
+} from "./e2e/page-ops.ts";
+import { assertEqual, assertOk, asString, type TestCase } from "./e2e/types.ts";
 
 export const TIER1_CMD_PALETTE: TestCase[] = [
   {
@@ -24,7 +24,7 @@ export const TIER1_CMD_PALETTE: TestCase[] = [
       try {
         await openPalette(cdp);
         const hasFocus = await cdp.evalJson<boolean>(
-          `document.activeElement?.tagName === "INPUT" && Boolean(document.querySelector('[role="dialog"][aria-label="Command Palette"] [role="menu"]'))`,
+          `document.activeElement?.tagName === "INPUT" && Boolean(document.querySelector('dialog[aria-label="Command Palette"] [role="menu"]'))`,
         );
         assertOk(hasFocus, "Command Palette input not focused or listbox missing");
         await pressKey(cdp, "Escape", "Escape");
@@ -49,7 +49,7 @@ export const TIER1_CMD_PALETTE: TestCase[] = [
           async () =>
             (
               await cdp.evalJson<string>(
-                `document.querySelector('[role="dialog"][aria-label="Command Palette"] [data-palette-item][data-palette-highlighted="true"]')?.textContent ?? ""`,
+                `document.querySelector('dialog[aria-label="Command Palette"] [data-palette-item][data-palette-highlighted="true"]')?.textContent ?? ""`,
               )
             )
               .toLowerCase()
@@ -58,8 +58,7 @@ export const TIER1_CMD_PALETTE: TestCase[] = [
         );
         await pressKey(cdp, "Enter", "Enter");
         await waitForCondition(
-          async () =>
-            await cdp.evalJson<boolean>(`!document.querySelector('[role="dialog"][aria-label="Command Palette"]')`),
+          () => cdp.evalJson<boolean>(`!document.querySelector('dialog[aria-label="Command Palette"]')`),
           "Command Palette closed after toggling Vim Mode",
         );
         await dblClickCanvas(cdp, box.left + box.width * 0.5, box.top + box.height * 0.5);
@@ -157,9 +156,7 @@ export const TIER1_CMD_PALETTE: TestCase[] = [
         assertEqual(selected, 1, "Expected exactly 1 selected option");
         await pressKey(cdp, "Escape", "Escape");
         await delay(80);
-        const closed = await cdp.evalJson<boolean>(
-          `!document.querySelector('[role="dialog"][aria-label="Command Palette"]')`,
-        );
+        const closed = await cdp.evalJson<boolean>(`!document.querySelector('dialog[aria-label="Command Palette"]')`);
         assertOk(closed, "Escape did not close Command Palette");
         assertNoBrowserErrors(cdp);
       } finally {

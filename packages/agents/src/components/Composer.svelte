@@ -15,8 +15,7 @@
   import ListPlus from "@lucide/svelte/icons/list-plus";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
 
-  import { Button } from "../lib/components/ui/button";
-  import { Kbd } from "../lib/components/ui/kbd";
+  import { Button, Kbd } from "@context/ui";
   import { copy, type Text as Shown } from "../lib/copy";
   import { deleteComposerDraft, getComposerDraft, setComposerDraft } from "../lib/drafts";
   import type { TextEdit } from "../lib/issueAttachments";
@@ -189,7 +188,7 @@
           disabled={busy || disabled || empty}
           onclick={() => editor?.submitNow(false)}
         >
-          {#if busy}<LoaderCircle class="animate-spin" /><Text
+          {#if busy}<LoaderCircle class="animate-spin motion-reduce:animate-none" /><Text
               text={copy("agents.composer.sending")}
             />{:else if sendKind === "queue"}<ListPlus /><Text text={primaryLabel} /><Kbd
               class="hidden bg-primary-foreground/15 text-primary-foreground @[32rem]:inline-flex"

@@ -28,7 +28,28 @@ export function createRestingWidgetIframe(nodeId: string): HTMLIFrameElement {
   return iframe;
 }
 
-function encodeBoundedCanvasSnapshot(canvas: HTMLCanvasElement): string | null {
+function blobToDataUrl(blob: Blob): Promise<string | null> {
+  return new Promise((resolve) => {
+    if (typeof FileReader === "undefined") {
+      resolve(null);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function encodeCanvasAsync(canvas: HTMLCanvasElement, mime: string, quality?: number): Promise<string | null> {
+  if (typeof canvas.toBlob === "function") {
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, quality));
+    if (blob) return blobToDataUrl(blob);
+  }
+  return quality === undefined ? canvas.toDataURL(mime) : canvas.toDataURL(mime, quality);
+}
+
+async function encodeBoundedCanvasSnapshot(canvas: HTMLCanvasElement): Promise<string | null> {
   for (const [mime, quality] of [
     ["image/webp", 0.9] as const,
     ["image/png", undefined] as const,
@@ -36,8 +57,8 @@ function encodeBoundedCanvasSnapshot(canvas: HTMLCanvasElement): string | null {
     ["image/jpeg", 0.65] as const,
   ]) {
     try {
-      const url = quality === undefined ? canvas.toDataURL(mime) : canvas.toDataURL(mime, quality);
-      if (isSafeImageDataUrl(url)) return url;
+      const url = await encodeCanvasAsync(canvas, mime, quality);
+      if (url && isSafeImageDataUrl(url)) return url;
     } catch {
       return null;
     }
@@ -45,11 +66,11 @@ function encodeBoundedCanvasSnapshot(canvas: HTMLCanvasElement): string | null {
   return null;
 }
 
-export function isHostDarkTheme(): boolean {
+function isHostDarkTheme(): boolean {
   if (typeof document === "undefined") return false;
   return (
     document.documentElement.classList.contains("dark") ||
-    Boolean(globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches)
+    (typeof globalThis.matchMedia === "function" && globalThis.matchMedia("(prefers-color-scheme: dark)").matches)
   );
 }
 
@@ -64,6 +85,7 @@ export async function captureHtmlSnapshotDataUrl(opts: {
   if (typeof document === "undefined" || opts.html.trim().length === 0) return null;
   const probeCanvas = document.createElement("canvas");
   if (!("content" in probeCanvas)) return null;
+  // invariant-ignore: no-canvas2d-in-gpu -- 1x1 offscreen feature probe for Chrome drawElementImage; not a 2D renderer fallback
   const ctx = probeCanvas.getContext("2d") as Drawable2dContextLike | null;
   if (!ctx || typeof ctx.drawElementImage !== "function") return null;
 
@@ -98,7 +120,7 @@ export async function captureHtmlSnapshotDataUrl(opts: {
       iframe.srcdoc = buildRestingWidgetSrcdoc({ html: opts.html, title: opts.title, isDark });
     });
     ctx.drawElementImage(iframe, 0, 0, pxW, pxH);
-    return encodeBoundedCanvasSnapshot(probeCanvas);
+    return await encodeBoundedCanvasSnapshot(probeCanvas);
   } catch {
     return null;
   } finally {

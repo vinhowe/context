@@ -167,9 +167,10 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
 
   var out = vec4<f32>(0.0);
   if (state == 0u) {
+    let surf_tex = encode_srgb_tex_to_surface(tex, cam.is_linear);
     let tint_col = encode_surface_rgb(in.tint.rgb, cam.is_linear);
     let mask = in.tint.a * fill_cov;
-    out = vec4<f32>(tex.rgb * tint_col * mask, tex.a * mask);
+    out = vec4<f32>(surf_tex.rgb * tint_col * mask, surf_tex.a * mask);
     if (has_border) {
       let border_col = oklch_to_surface(select(0.82, 0.34, dark), 0.0, 0.0, cam.is_linear);
       out = over_premult(out, border_col, border_cov * 0.65 * in.tint.a);

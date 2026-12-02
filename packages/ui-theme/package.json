@@ -8,7 +8,11 @@
     ".": {
       "style": "./theme.css",
       "default": "./theme.css"
-    }
+    },
+    "./vite": "./src/vite.ts"
+  },
+  "scripts": {
+    "typecheck": "tsgo --noEmit"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.2.5",
@@ -16,5 +20,18 @@
     "@fontsource/ibm-plex-mono": "^5.3.0",
     "@fontsource/source-serif-pro": "5.3.0",
     "allo-font": "^1.1.0"
+  },
+  "peerDependencies": {
+    "vite": ">=5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
   }
 }

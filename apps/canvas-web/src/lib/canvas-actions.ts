@@ -1,5 +1,4 @@
 import { type InvocationSource, showCanvasToast } from "#lib/canvas-toast-state";
-import { isActionAllowedInReadOnly } from "#lib/guest";
 import type { RawKeyEvent } from "#lib/input";
 import { saveUserPrefs } from "#lib/prefs-sync";
 import type { SyncStatus } from "#lib/sync";
@@ -48,29 +47,11 @@ function downloadFlightTrace(bridge: CanvasBridge | null): void {
 
 export interface KeyActionCallbacks {
   getBridge: () => CanvasBridge | null;
-  isReadOnly?: () => boolean;
   togglePalette: () => void;
   onEditConnectorLabel: () => void;
   setSpacePanning: (active: boolean) => void;
   syncUiSlice: () => void;
   markDirty: () => void;
-}
-
-const READ_ONLY_SAFE_KEYS = new Set(["Space", "Equal", "Minus", "Digit0", "KeyK", "Slash", "KeyH"]);
-const READ_ONLY_BLOCKED_BARE_CODES = new Set(["KeyP", "KeyE", "KeyT", "KeyS", "KeyA", "KeyL", "Backspace", "Delete"]);
-const READ_ONLY_BLOCKED_MOD_CODES = new Set(["KeyZ", "KeyY", "KeyV", "KeyX", "KeyD", "KeyG"]);
-
-function isBlockedReadOnlyKey(ev: RawKeyEvent): boolean {
-  if ((ev.mods & 1) !== 0) {
-    return READ_ONLY_BLOCKED_MOD_CODES.has(ev.code) || ((ev.mods & 2) !== 0 && ev.code === "KeyL");
-  }
-  return (ev.mods & 4) === 0 && READ_ONLY_BLOCKED_BARE_CODES.has(ev.code);
-}
-
-function handleReadOnlyKeyDown(ev: RawKeyEvent): boolean {
-  if (!isBlockedReadOnlyKey(ev)) return false;
-  showCanvasToast({ copy_id: "toast.view_only", fallback: "View-only board", tone: "blocked" });
-  return true;
 }
 
 function applyKeyOutcome(
@@ -100,6 +81,7 @@ function applyKeyOutcome(
   }
   if (out.handled) {
     cb.syncUiSlice();
+    if (out.prefs_changed) saveUserPrefs(bridge.readToolPrefs());
     cb.markDirty();
   }
   return out.handled || Boolean(out.toast);
@@ -114,9 +96,6 @@ export function createKeyHandlers(cb: KeyActionCallbacks): {
     onKeyDown: (ev) => {
       const bridge = cb.getBridge();
       if (!bridge) return false;
-      if (cb.isReadOnly?.() && !READ_ONLY_SAFE_KEYS.has(ev.code)) {
-        return handleReadOnlyKeyDown(ev);
-      }
       return applyKeyOutcome(bridge.handleKeyDown(ev), bridge, cb);
     },
     onKeyUp: (code, nowMs) => {
@@ -162,16 +141,14 @@ export function executeCanvasAction(
     downloadFlightTrace(ctx.bridge);
     return;
   }
-  const prevVim = ctx.getPrefs().vim_mode;
   ctx.syncUiSlice();
   if (outcome.effect === "edit_connector_label") {
     ctx.onEditConnectorLabel();
     ctx.markDirty();
     return;
   }
-  const nextPrefs = ctx.getPrefs();
-  if (nextPrefs.vim_mode !== prevVim || actionId.startsWith("eraser.") || actionId.startsWith("pen.")) {
-    saveUserPrefs(nextPrefs);
+  if (outcome.prefs_changed) {
+    saveUserPrefs(ctx.getPrefs());
   }
   ctx.markDirty();
 }
@@ -236,16 +213,9 @@ export function createSelectionStyleActions(
   };
 }
 
-/** Search registered actions and filter out write actions in read-only guest mode. */
-export function filterPaletteActions(
-  bridge: CanvasBridge | null,
-  query: string,
-  isApple: boolean,
-  readOnly: boolean,
-): ActionDescriptor[] {
-  if (!bridge) return [];
-  const list = bridge.searchActions(query, isApple);
-  return readOnly ? list.filter((item) => isActionAllowedInReadOnly(item.id)) : list;
+/** Search registered actions (read-only filtering is enforced inside Rust `ActionContext`). */
+export function filterPaletteActions(bridge: CanvasBridge | null, query: string, isApple: boolean): ActionDescriptor[] {
+  return bridge ? bridge.searchActions(query, isApple) : [];
 }
 
 /** Apply a Focus-Swap text splice when editable, then sync and mark dirty. */

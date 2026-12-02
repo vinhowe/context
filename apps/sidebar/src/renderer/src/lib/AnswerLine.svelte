@@ -91,6 +91,7 @@
       <Copy id="sidebar.answer.prompt" />
       {#each Object.entries(MATCHED) as [k, m] (k)}
         <button
+          type="button"
           class="rounded-sm bg-muted px-1 text-foreground/80 hover:bg-accent"
           onmousedown={(e) => {
             e.preventDefault();

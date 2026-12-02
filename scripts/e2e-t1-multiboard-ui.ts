@@ -1,10 +1,10 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e-cdp.ts";
-import { insertText, pressKey } from "./e2e-cdp-input.ts";
-import { createBoardApi, httpJson } from "./e2e-clients.ts";
-import { queryInspectCards } from "./e2e-inspect.ts";
-import { assertNoBrowserErrors, createCardViaToolbar, openBoardPage, openPalette } from "./e2e-page-ops.ts";
-import { assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
+import { waitForCanvasBoot, waitForCondition, waitForSelector } from "./e2e/cdp.ts";
+import { insertText, pressKey } from "./e2e/cdp-input.ts";
+import { createBoardApi, httpJson } from "./e2e/clients.ts";
+import { queryInspectCards } from "./e2e/inspect.ts";
+import { assertNoBrowserErrors, createCardViaToolbar, openBoardPage, openPalette } from "./e2e/page-ops.ts";
+import { assertEqual, assertOk, asString, type TestCase } from "./e2e/types.ts";
 
 export const TIER1_MULTIBOARD_UI: TestCase[] = [
   {
@@ -25,7 +25,7 @@ export const TIER1_MULTIBOARD_UI: TestCase[] = [
           })()`,
         );
         assertOk(clicked, "Board Switcher trigger button not found");
-        await waitForSelector(cdp, '[data-board-switcher], [role="dialog"][aria-label*="Board"]');
+        await waitForSelector(cdp, '[data-board-switcher], dialog[aria-label*="Board"]');
         const text = await cdp.evalJson<string>(`document.body.innerText`);
         assertOk(text.toLowerCase().includes("home"), "Board Switcher did not list 'home' board");
         assertNoBrowserErrors(cdp);
@@ -53,8 +53,8 @@ export const TIER1_MULTIBOARD_UI: TestCase[] = [
         await insertText(cdp, `UI Board ${Date.now()}`);
         await cdp.evalJson(`document.querySelector('[data-board-switcher] form button[type="submit"]')?.click()`);
         await waitForCondition(
-          async () =>
-            await cdp.evalJson<boolean>(
+          () =>
+            cdp.evalJson<boolean>(
               `!document.querySelector("[data-board-switcher]") && window.location.search.includes("board=") && !window.location.search.includes("board=home")`,
             ),
           "Switched to newly created board",

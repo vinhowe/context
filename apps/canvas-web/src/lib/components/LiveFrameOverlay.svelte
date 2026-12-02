@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Check, RefreshCw, ShieldAlert, Sparkles } from "@lucide/svelte";
+  import { Copy } from "@context/dev-review";
+  import { Check, RefreshCw, ScanSearch, ShieldAlert } from "@lucide/svelte";
   import { untrack } from "svelte";
   import { getCanvasHostConfig } from "#lib/host-config";
   import {
@@ -12,11 +13,13 @@
     parseLiveFrameState,
   } from "#lib/live-frames";
   import type { VisibleWidget } from "#lib/wasm/widget-types";
+  import type { WidgetWheelPayload } from "#lib/widget-live-budget";
 
   interface Props {
     widget: VisibleWidget;
     status: LiveAppFrameStatus | null;
     onUpdateState: (nodeId: string, stateJson: string, summary?: string | null) => void;
+    onWheel?: ((widget: VisibleWidget, wheel: WidgetWheelPayload) => void) | undefined;
     onDone: () => void;
   }
 
@@ -108,8 +111,22 @@
   }
 
   function handleWheel(e: WheelEvent): void {
-    if (!liveFrames) return;
     e.preventDefault();
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && p.onWheel) {
+      const pt = toFrameCoords(e);
+      p.onWheel(p.widget, {
+        x: pt.x,
+        y: pt.y,
+        dx: e.deltaX,
+        dy: e.deltaY,
+        mode: e.deltaMode,
+        ctrl: e.ctrlKey,
+        meta: e.metaKey,
+        shift: e.shiftKey,
+      });
+      return;
+    }
+    if (!liveFrames) return;
     const pt = toFrameCoords(e);
     liveFrames.sendInput(p.widget.node_id, {
       type: "mouseWheel",
@@ -178,7 +195,7 @@
         onclick={() => void runDesignLint()}
         class="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 font-medium text-foreground hover:bg-accent"
       >
-        <Sparkles class="size-3" />
+        <ScanSearch class="size-3" />
         <span>Lint</span>
       </button>
     {/if}
@@ -217,13 +234,13 @@
           </div>
         {/each}
       {:else}
-        <span class="text-muted-foreground">Frame is offline — showing synced snapshot.</span>
+        <span class="text-muted-foreground"><Copy id="live_frame.offline_snapshot" /></span>
       {/if}
     </div>
   {/if}
 
   <!-- Transparent input capture surface over the live WebGPU-composited frame -->
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (interactive application surface forwards pointer and keyboard events to the live frame) -->
   <div
     bind:this={surfaceEl}
     role="application"
@@ -241,8 +258,7 @@
       <div
         class="absolute inset-x-3 bottom-3 rounded-md border border-border bg-surface/95 px-2.5 py-1.5 text-xs text-muted-foreground shadow-sm"
       >
-        Showing synced Retina snapshot — open in Context Desktop (Electron) for live dev-server streaming &amp; design
-        linting.
+        <Copy id="live_frame.desktop_only_snapshot" />
       </div>
     {:else if p.status?.phase === "offline" || p.status?.phase === "error"}
       <div
@@ -251,8 +267,10 @@
       >
         <ShieldAlert class="size-3.5 shrink-0 text-amber-500" />
         <span class="min-w-0 truncate">
-          {p.status.error ? `Unreachable (${p.status.error})` : "Dev server unreachable"} — showing synced snapshot. Start
-          the server or edit the URL above.
+          <Copy
+            id="live_frame.unreachable_snapshot"
+            params={{ reason: p.status.error ? `Unreachable (${p.status.error})` : "Dev server unreachable" }}
+          />
         </span>
       </div>
     {/if}

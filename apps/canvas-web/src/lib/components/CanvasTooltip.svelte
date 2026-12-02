@@ -18,17 +18,29 @@
   const { label, copyId, shortcut, side = "top", align = "center", disabled = false, children }: Props = $props();
 
   const tooltipId = $props.id();
+  const anchorName = `--canvas-tt-${tooltipId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
   let isOpen = $state(false);
   let triggerEl: HTMLDivElement | undefined = $state();
   let tooltipEl: HTMLDivElement | undefined = $state();
   let placement = $state<TooltipPlacementResult | null>(null);
+
+  function supportsCssAnchorPositioning(): boolean {
+    return (
+      typeof CSS !== "undefined" &&
+      typeof CSS.supports === "function" &&
+      CSS.supports("anchor-name", "--a") &&
+      CSS.supports("position-area", "top")
+    );
+  }
+
+  const useCssAnchor = supportsCssAnchorPositioning();
 
   const unsubscribe = canvasTooltipGroup.subscribe((activeId) => {
     isOpen = !disabled && activeId === tooltipId;
   });
 
   function updatePlacement(): void {
-    if (!triggerEl) return;
+    if (!triggerEl || useCssAnchor) return;
     const rect = triggerEl.getBoundingClientRect();
     const tipWidth = tooltipEl?.offsetWidth ?? 0;
     placement = computeTooltipPlacement({
@@ -46,17 +58,30 @@
   });
 
   $effect(() => {
+    const el = tooltipEl;
+    if (!isOpen || !el) return;
+    if (el.isConnected && typeof el.showPopover === "function" && !el.matches(":popover-open")) {
+      el.showPopover();
+    }
+    return () => {
+      if (typeof el.hidePopover === "function" && el.matches(":popover-open")) {
+        el.hidePopover();
+      }
+    };
+  });
+
+  $effect(() => {
     if (!isOpen) {
       placement = null;
       return;
     }
-    updatePlacement();
+    if (!useCssAnchor) updatePlacement();
     const onDismiss = (): void => canvasTooltipGroup.dismiss(tooltipId);
     window.addEventListener("scroll", onDismiss, { capture: true, passive: true });
-    window.addEventListener("resize", updatePlacement, { passive: true });
+    if (!useCssAnchor) window.addEventListener("resize", updatePlacement, { passive: true });
     return () => {
       window.removeEventListener("scroll", onDismiss, true);
-      window.removeEventListener("resize", updatePlacement);
+      if (!useCssAnchor) window.removeEventListener("resize", updatePlacement);
     };
   });
 
@@ -68,15 +93,6 @@
   const keys = $derived(shortcut ? parseShortcutKeys(shortcut) : []);
 
   const caretVerticalClass = $derived(side === "top" ? "-bottom-[3px]" : "-top-[3px]");
-
-  function portal(node: HTMLElement): { destroy: () => void } {
-    document.body.appendChild(node);
-    return {
-      destroy() {
-        node.remove();
-      },
-    };
-  }
 
   function handlePointerEnter(e: PointerEvent): void {
     if (disabled || e.pointerType === "touch") return;
@@ -110,9 +126,10 @@
   }
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
+<!-- svelte-ignore a11y_no_static_element_interactions (wrapper observes hover and focus on its child trigger to show or dismiss the tooltip) -->
 <div
   bind:this={triggerEl}
+  style:anchor-name={anchorName}
   class="relative inline-flex shrink-0"
   onpointerenter={handlePointerEnter}
   onpointerleave={handlePointerLeave}
@@ -124,22 +141,28 @@
   {@render children()}
   {#if isOpen}
     <div
-      use:portal
       bind:this={tooltipEl}
+      popover="manual"
       id={tooltipId}
       role="tooltip"
       data-canvas-tooltip
       data-side={side}
-      style:left={placement ? `${placement.left}px` : undefined}
-      style:top={placement?.top !== null && placement?.top !== undefined ? `${placement.top}px` : undefined}
-      style:bottom={placement?.bottom !== null && placement?.bottom !== undefined ? `${placement.bottom}px` : undefined}
-      style:visibility={placement && tooltipEl ? "visible" : "hidden"}
-      class="ui-trim pointer-events-none fixed z-50 inline-flex min-h-[26px] items-center gap-1.5 whitespace-nowrap rounded-control bg-foreground px-2 py-1 text-xs leading-none font-medium text-background shadow-md select-none"
+      data-align={align}
+      style:position-anchor={anchorName}
+      style:left={!useCssAnchor && placement ? `${placement.left}px` : undefined}
+      style:top={!useCssAnchor && placement?.top !== null && placement?.top !== undefined
+        ? `${placement.top}px`
+        : undefined}
+      style:bottom={!useCssAnchor && placement?.bottom !== null && placement?.bottom !== undefined
+        ? `${placement.bottom}px`
+        : undefined}
+      style:visibility={!useCssAnchor ? (placement && tooltipEl ? "visible" : "hidden") : undefined}
+      class="canvas-tooltip ui-trim pointer-events-none min-h-[26px] items-center gap-1.5 whitespace-nowrap rounded-control bg-foreground px-2 py-1 text-xs leading-none font-medium text-background shadow-md select-none"
     >
       <span
         aria-hidden="true"
-        style:left={placement ? `${placement.caretLeft}px` : "50%"}
-        class="absolute size-1.5 -translate-x-1/2 rotate-45 bg-foreground {caretVerticalClass}"
+        style:left={!useCssAnchor && placement ? `${placement.caretLeft}px` : undefined}
+        class="canvas-tooltip-caret absolute size-1.5 -translate-x-1/2 rotate-45 bg-foreground {caretVerticalClass}"
       ></span>
       {#if copyId}
         <Copy id={copyId} />
@@ -171,3 +194,90 @@
     </div>
   {/if}
 </div>
+
+<style>
+  .canvas-tooltip {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    border: 0;
+    overflow: visible;
+    opacity: 1;
+    transform: translateY(0);
+    transition:
+      opacity 120ms ease,
+      transform 120ms ease;
+  }
+
+  .canvas-tooltip:popover-open {
+    display: inline-flex;
+  }
+
+  .canvas-tooltip-caret {
+    left: 50%;
+  }
+
+  .canvas-tooltip[data-align="start"] .canvas-tooltip-caret {
+    left: 14px;
+  }
+
+  .canvas-tooltip[data-align="end"] .canvas-tooltip-caret {
+    left: calc(100% - 14px);
+  }
+
+  @supports (anchor-name: --a) and (position-area: top) {
+    .canvas-tooltip {
+      position-try-fallbacks: flip-block, flip-inline;
+    }
+
+    .canvas-tooltip[data-side="top"] {
+      margin-bottom: 8px;
+    }
+
+    .canvas-tooltip[data-side="bottom"] {
+      margin-top: 8px;
+    }
+
+    .canvas-tooltip[data-side="top"][data-align="center"] {
+      position-area: top span-all;
+    }
+
+    .canvas-tooltip[data-side="top"][data-align="start"] {
+      position-area: top span-right;
+    }
+
+    .canvas-tooltip[data-side="top"][data-align="end"] {
+      position-area: top span-left;
+    }
+
+    .canvas-tooltip[data-side="bottom"][data-align="center"] {
+      position-area: bottom span-all;
+    }
+
+    .canvas-tooltip[data-side="bottom"][data-align="start"] {
+      position-area: bottom span-right;
+    }
+
+    .canvas-tooltip[data-side="bottom"][data-align="end"] {
+      position-area: bottom span-left;
+    }
+  }
+
+  @starting-style {
+    .canvas-tooltip[data-side="top"]:popover-open {
+      opacity: 0;
+      transform: translateY(2px);
+    }
+
+    .canvas-tooltip[data-side="bottom"]:popover-open {
+      opacity: 0;
+      transform: translateY(-2px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .canvas-tooltip {
+      transition: none;
+    }
+  }
+</style>

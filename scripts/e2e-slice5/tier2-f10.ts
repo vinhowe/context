@@ -6,9 +6,9 @@ import {
   mintSignedShareToken,
   revokeShareLinkApi,
   SHARE_COOKIE_NAME,
-} from "../e2e-clients.ts";
-import { makeGuestHeaders } from "../e2e-sync-client.ts";
-import { assertEqual, assertOk } from "../e2e-types.ts";
+} from "../e2e/clients.ts";
+import { makeGuestHeaders } from "../e2e/sync-client.ts";
+import { assertEqual, assertOk } from "../e2e/types.ts";
 import { seedNodeMcp } from "./canvas-ops.ts";
 import {
   fetchBlobApi,

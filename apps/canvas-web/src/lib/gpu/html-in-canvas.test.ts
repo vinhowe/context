@@ -9,7 +9,7 @@ import type { GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-ty
 interface FakeEl {
   tagName: string;
   attrs: Map<string, string>;
-  listeners: Map<string, Array<(ev: Event) => void>>;
+  listeners: Map<string, ((ev: Event) => void)[]>;
   style: { cssText: string; width: string; height: string };
   srcdoc: string;
   tabIndex: number;
@@ -24,7 +24,7 @@ interface FakeEl {
 
 function makeFakeElement(tag: string): FakeEl {
   const attrs = new Map<string, string>();
-  const listeners = new Map<string, Array<(ev: Event) => void>>();
+  const listeners = new Map<string, ((ev: Event) => void)[]>();
   return {
     tagName: tag.toUpperCase(),
     attrs,
@@ -62,8 +62,8 @@ function makeFakeElement(tag: string): FakeEl {
 }
 
 function makeFakeGpu(withDrawElement: boolean) {
-  const textures: Array<GpuTextureLike & { destroyed: boolean }> = [];
-  const drawCalls: Array<{ source: unknown; texture: GpuTextureLike }> = [];
+  const textures: (GpuTextureLike & { destroyed: boolean })[] = [];
+  const drawCalls: { source: unknown; texture: GpuTextureLike }[] = [];
   const device: GpuDeviceLike = {
     limits: { maxTextureDimension2D: 4096 },
     queue: {
@@ -203,8 +203,8 @@ void describe("HtmlInCanvasPool feature detection & WebGPU texture lifecycle", (
       const slot = pool.resolve(makeWidgetHtmlDesc("w-c156"), true);
       assert.ok(slot);
       assert.equal(slot.state, IMAGE_STATE_TEXTURE);
-      assert.equal(textures[0]?.width, 760);
-      assert.equal(textures[0]?.height, 620);
+      assert.equal(textures[0]!.width, 760);
+      assert.equal(textures[0]!.height, 620);
       assert.equal(drawCalls.length, 1);
       assert.equal(closedCount, 1);
 
@@ -273,8 +273,8 @@ void describe("HtmlInCanvasPool feature detection & WebGPU texture lifecycle", (
       assert.equal(slot1.state, IMAGE_STATE_TEXTURE);
       assert.equal(drawCalls.length, 1);
       assert.equal(textures.length, 1);
-      assert.equal(textures[0]?.width, 560);
-      assert.equal(textures[0]?.height, 360);
+      assert.equal(textures[0]!.width, 560);
+      assert.equal(textures[0]!.height, 360);
 
       // Second frame with no changes reuses cached texture (zero extra GPU uploads).
       const slot2 = pool.resolve(makeWidgetHtmlDesc("w-1"), false);
@@ -290,7 +290,7 @@ void describe("HtmlInCanvasPool feature detection & WebGPU texture lifecycle", (
 
       // Dispose destroys textures and detaches iframe.
       pool.dispose();
-      assert.equal(textures[0]?.destroyed, true);
+      assert.equal(textures[0]!.destroyed, true);
       assert.equal(iframe.removed, true);
     } finally {
       globalThis.document = origDoc;

@@ -1,15 +1,17 @@
-import { CDP_MOD, clickAt, dragMouse } from "../e2e-cdp-input.ts";
-import { connectAndHello } from "../e2e-sync-client.ts";
-import { assertEqual, assertOk } from "../e2e-types.ts";
+import { CDP_MOD, clickAt, dragMouse } from "../e2e/cdp-input.ts";
+import { assertZeroRestingDom, inspectViewport, waitForInspect } from "../e2e/inspect.ts";
+import { connectAndHello } from "../e2e/sync-client.ts";
+import { assertEqual, assertOk } from "../e2e/types.ts";
 import {
   clickSelectionAction,
+  createCardOnCanvas,
   createConnectorDrag,
   createSectionDrag,
   findCard,
+  openSlice5Board,
   renameSectionInline,
   selectRectCenter,
 } from "./canvas-ops.ts";
-import { assertZeroRestingDom, createCardOnCanvas, openSlice5Board, readInspect, waitForInspect } from "./inspect.ts";
 import { type Slice5TestCase } from "./types.ts";
 
 export const TIER2_F7: Slice5TestCase[] = [
@@ -52,7 +54,7 @@ export const TIER2_F7: Slice5TestCase[] = [
           { x: b.left + 40, y: b.top + 30 },
           { x: b.left + 120, y: b.top + 110 },
         ]);
-        const updated = (await readInspect(cdp)).connectors.find((c) => c.id === conn.id);
+        const updated = (await inspectViewport(cdp)).connectors.find((c) => c.id === conn.id);
         assertOk(updated !== undefined && Math.abs(updated.endY - conn.endY) > 20, "Connector did not follow card");
       } finally {
         await cdp.close();

@@ -13,7 +13,10 @@ pub struct NodeTransform {
 /// Every mutation enters the engine as a typed `Command`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
-#[allow(clippy::large_enum_variant)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "CreateNode is inline on 64-bit targets; below threshold on wasm32"
+)]
 pub enum Command {
     CreateNode {
         node: Node,
@@ -51,7 +54,10 @@ pub enum Command {
 /// Atomic low-level mutation produced by pure command resolution.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", content = "data", rename_all = "snake_case")]
-#[allow(clippy::large_enum_variant)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "Upsert is dominant on 64-bit targets; below threshold on wasm32"
+)]
 pub enum NodeOp {
     Upsert(Node),
     Remove(NodeId),

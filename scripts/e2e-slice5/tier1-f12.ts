@@ -1,16 +1,18 @@
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { pressKey } from "../e2e-cdp-input.ts";
-import { createBoardApi } from "../e2e-clients.ts";
-import { assertEqual, assertOk } from "../e2e-types.ts";
-import { captureAndDecode, requireVal, seedNodeMcp, selectRectCenter, stepZoomToTarget } from "./canvas-ops.ts";
+import { pressKey } from "../e2e/cdp-input.ts";
+import { createBoardApi } from "../e2e/clients.ts";
+import { assertZeroRestingDom, inspectViewport, waitForInspect } from "../e2e/inspect.ts";
+import { assertEqual, assertOk } from "../e2e/types.ts";
 import {
-  assertZeroRestingDom,
+  captureAndDecode,
   openSlice5Board,
-  readInspect,
   reloadOfflineBlobCheck,
-  waitForInspect,
-} from "./inspect.ts";
+  requireVal,
+  seedNodeMcp,
+  selectRectCenter,
+  stepZoomToTarget,
+} from "./canvas-ops.ts";
 import {
   makeCorruptPayload,
   makeMediaNode,
@@ -85,7 +87,7 @@ export const TIER1_F12: Slice5TestCase[] = [
         await stepZoomToTarget(cdp, 3.9);
         await delay(450);
         const zoomed = requireVal(
-          (await readInspect(cdp)).media.find((m) => m.id === "pdf-z"),
+          (await inspectViewport(cdp)).media.find((m) => m.id === "pdf-z"),
           "zoomed PDF",
         );
         const shot = join(ctx.screenshotsDir, "f12-pdf-400.png");

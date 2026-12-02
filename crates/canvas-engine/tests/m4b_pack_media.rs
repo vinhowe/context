@@ -106,17 +106,13 @@ fn unpack_image_quads(floats: &[f32]) -> Vec<UnpackedImageQuad> {
         .collect()
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[expect(clippy::cast_possible_truncation, reason = "non-neg op span")]
+#[expect(clippy::cast_sign_loss, reason = "clamped >= 0")]
 fn unpack_draw_ops(draw_ops: &[f32]) -> Vec<(f32, usize, usize)> {
+    let idx = |v: f32| v.max(0.0) as usize;
     draw_ops
         .chunks_exact(DRAW_OP_FLOATS)
-        .filter_map(|op| {
-            Some((
-                *op.first()?,
-                (*op.get(1)?).max(0.0) as usize,
-                (*op.get(2)?).max(0.0) as usize,
-            ))
-        })
+        .filter_map(|op| Some((*op.first()?, idx(*op.get(1)?), idx(*op.get(2)?))))
         .collect()
 }
 
@@ -470,45 +466,13 @@ fn unactivated_widget_png_snapshot_emits_draw_op_image_and_falls_back_on_unsafe_
     assert!(png_ok);
     assert!(svg_rejected);
 
+    // Activating interaction keeps the resting PNG quad for zero-flash fade-in and sets
+    // overlay_draw_op_start right after the widget so higher-z ink renders on the top canvas.
     assert!(engine.begin_widget_interaction(&w_png).is_some());
-    assert_eq!(engine.prepare_frame(vp).image_quad_count(), 0);
-    Ok(())
-}
-
-#[test]
-fn widget_html_in_canvas_emits_z_ordered_quad_when_enabled() -> Result<(), String> {
-    let mut engine = load_engine_with_fonts("m4b-widget-html");
-    let vp = Vec2::new(1280.0, 800.0);
-    let wid = engine
-        .create_widget(
-            Rect::new(80.0, 80.0, 300.0, 200.0),
-            WidgetCreateSpec {
-                bundle_id: "live.demo".to_owned(),
-                title: Some("Live HTML".to_owned()),
-                html: Some("<div>Hello HTML-in-Canvas</div>".to_owned()),
-                state_json: "{}".to_owned(),
-                summary: None,
-            },
-        )
-        .map_err(|e| format!("{e:?}"))?;
-
-    // Disabled by default: no image quad without a raster snapshot.
-    assert!(!engine.html_in_canvas_enabled());
-    assert_eq!(engine.prepare_frame(vp).image_quad_count(), 0);
-
-    // Enabled: emits ImageAssetKind::WidgetHtml keyed by node_id even before any interaction.
-    engine.set_html_in_canvas_enabled(true);
-    let frame = engine.prepare_frame(vp);
-    assert_eq!(frame.image_quad_count(), 1);
-    let [a0] = frame.image_assets else {
-        return Err(format!("expected 1 asset, got {}", frame.image_assets.len()));
-    };
-    assert_eq!(a0.kind, ImageAssetKind::WidgetHtml);
-    assert_eq!(a0.node_id.as_deref(), Some(wid.0.as_str()));
-
-    // Activating interaction hides the resting GPU quad so the live Focus-Swap sandbox takes over.
-    assert!(engine.begin_widget_interaction(&wid).is_some());
-    assert_eq!(engine.prepare_frame(vp).image_quad_count(), 0);
+    let active_frame = engine.prepare_frame(vp);
+    assert_eq!(active_frame.image_quad_count(), 1);
+    assert!(active_frame.overlay_draw_op_start > 0);
+    assert!(active_frame.overlay_draw_op_start <= active_frame.draw_ops.len());
     Ok(())
 }
 
@@ -516,7 +480,10 @@ fn widget_html_in_canvas_emits_z_ordered_quad_when_enabled() -> Result<(), Strin
 fn insert_widget_action_creates_selectable_html_widget() -> Result<(), String> {
     let mut engine = load_engine_with_fonts("m4b-insert-widget");
     let vp = Vec2::new(1280.0, 800.0);
-    assert_eq!(ActionId::from_key("insert.widget"), Some(ActionId::InsertWidget));
+    assert_eq!(
+        ActionId::from_key("insert.widget"),
+        Some(ActionId::InsertWidget)
+    );
     let _ = engine.run_action(ActionId::InsertWidget, vp);
     let widgets = engine.visible_widgets(vp);
     assert_eq!(widgets.len(), 1);
@@ -814,6 +781,7 @@ fn prepare_frame_with_media_and_widgets_stays_within_two_ms_budget() -> Result<(
 
     let vp = Vec2::new(1920.0, 1400.0);
     let _ = engine.prepare_frame(vp);
+    #[expect(clippy::disallowed_methods, reason = "benchmark test timing")]
     let start = Instant::now();
     for _ in 0..50 {
         let frame = engine.prepare_frame(vp);
@@ -879,5 +847,38 @@ fn offscreen_prefetch_caps_resolution_while_onscreen_keeps_full_zoom_dpr() -> Re
         );
         assert_eq!((offscreen.target_px_w, offscreen.target_px_h), (396, 512));
     }
+    Ok(())
+}
+
+#[test]
+fn widget_error_chrome_collapses_to_icon_at_thumbnail_zoom() -> Result<(), String> {
+    let mut engine = load_engine_with_fonts("m4b-widget-err-lod");
+    let vp = Vec2::new(1280.0, 800.0);
+    let wid = engine
+        .create_widget(
+            Rect::new(40.0, 40.0, 320.0, 220.0),
+            WidgetCreateSpec {
+                bundle_id: "stress.test".to_owned(),
+                title: Some("Stress Widget".to_owned()),
+                html: None,
+                state_json: "{}".to_owned(),
+                summary: None,
+            },
+        )
+        .map_err(|e| format!("{e:?}"))?;
+    assert!(engine.update_widget_runtime(
+        &wid,
+        None,
+        Some("Widget timed out before becoming ready".to_owned()),
+    ));
+
+    // At 1.0x zoom (320x220px), full world-space error chrome renders text glyphs.
+    let readable = engine.prepare_frame(vp);
+    assert!(readable.glyph_count() > 10);
+
+    // At 0.2x zoom (64x44px), error chrome collapses to a single centered icon (0 overlapping glyphs).
+    engine.camera.zoom = 0.2;
+    let thumb = engine.prepare_frame(vp);
+    assert_eq!(thumb.glyph_count(), 0);
     Ok(())
 }

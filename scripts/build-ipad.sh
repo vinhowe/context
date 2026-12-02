@@ -78,10 +78,10 @@ rustup target list --installed | grep -qx \"\$RUST_TARGET\" || rustup target add
 
 echo \"[build-ipad] Building libcanvas_ffi.a for \$RUST_TARGET...\"
 if [[ \"${MODE}\" == \"device\" && \"\${IPAD_RUST_PROFILE:-release}\" == \"release\" ]]; then
-  CARGO_BUILD_JOBS=4 cargo build --release -p canvas-ffi --target \"\$RUST_TARGET\"
+  IPHONEOS_DEPLOYMENT_TARGET=26.0 CARGO_BUILD_JOBS=4 cargo build --release -p canvas-ffi --target \"\$RUST_TARGET\"
   RUST_LIB_PATH=\"target/\$RUST_TARGET/release/libcanvas_ffi.a\"
 else
-  CARGO_BUILD_JOBS=4 cargo build -p canvas-ffi --target \"\$RUST_TARGET\"
+  IPHONEOS_DEPLOYMENT_TARGET=26.0 CARGO_BUILD_JOBS=4 cargo build -p canvas-ffi --target \"\$RUST_TARGET\"
   RUST_LIB_PATH=\"target/\$RUST_TARGET/debug/libcanvas_ffi.a\"
 fi
 

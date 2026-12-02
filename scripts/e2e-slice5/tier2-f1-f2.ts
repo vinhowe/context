@@ -1,15 +1,14 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { pressKey } from "../e2e-cdp-input.ts";
-import { assertEqual, assertOk } from "../e2e-types.ts";
-import { findCard, selectRectCenter } from "./canvas-ops.ts";
+import { pressKey } from "../e2e/cdp-input.ts";
+import { assertZeroRestingDom, checkCardRunsLayout, inspectViewport } from "../e2e/inspect.ts";
+import { assertEqual, assertOk } from "../e2e/types.ts";
 import {
-  assertZeroRestingDom,
-  checkCardRunsLayout,
   createCardOnCanvas,
+  findCard,
   openSlice5Board,
-  readInspect,
+  selectRectCenter,
   tryCreateLooseTextAndExit,
-} from "./inspect.ts";
+} from "./canvas-ops.ts";
 import { type Slice5TestCase } from "./types.ts";
 
 export const TIER2_F1_F2: Slice5TestCase[] = [
@@ -25,10 +24,10 @@ export const TIER2_F1_F2: Slice5TestCase[] = [
         await pressKey(cdp, "t", "KeyT");
         await pressKey(cdp, "v", "KeyV");
         await delay(80);
-        const before = (await readInspect(cdp)).cards.length;
+        const before = (await inspectViewport(cdp)).cards.length;
         await tryCreateLooseTextAndExit(cdp, { text: "   " });
         await delay(150);
-        assertEqual((await readInspect(cdp)).cards.length, before, "Empty loose text must auto-delete");
+        assertEqual((await inspectViewport(cdp)).cards.length, before, "Empty loose text must auto-delete");
         await assertZeroRestingDom(cdp);
       } finally {
         await cdp.close();
@@ -105,10 +104,10 @@ export const TIER2_F1_F2: Slice5TestCase[] = [
         await selectRectCenter(cdp, card);
         for (let i = 0; i < 4; i++) await cdp.evalJson(`document.querySelector('[title="Smaller text"]')?.click()`);
         await delay(120);
-        checkCardRunsLayout(findCard((await readInspect(cdp)).cards, card.id));
+        checkCardRunsLayout(findCard((await inspectViewport(cdp)).cards, card.id));
         for (let i = 0; i < 6; i++) await cdp.evalJson(`document.querySelector('[title="Larger text"]')?.click()`);
         await delay(120);
-        const big = findCard((await readInspect(cdp)).cards, card.id);
+        const big = findCard((await inspectViewport(cdp)).cards, card.id);
         checkCardRunsLayout(big);
         assertOk(big.height >= card.height, "Card did not resize on larger font");
       } finally {

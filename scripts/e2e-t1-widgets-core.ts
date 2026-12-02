@@ -1,7 +1,7 @@
-import { createBoardApi, mcpToolCall } from "./e2e-clients.ts";
-import { getMcpSemanticTree, makeCardNode } from "./e2e-page-ops.ts";
-import { connectAndHello, extractSnapshotNodeIds } from "./e2e-sync-client.ts";
-import { assertEqual, assertOk, type TestCase } from "./e2e-types.ts";
+import { createBoardApi, mcpToolCall } from "./e2e/clients.ts";
+import { getMcpSemanticTree, makeCardNode } from "./e2e/page-ops.ts";
+import { connectAndHello, extractSnapshotNodeIds } from "./e2e/sync-client.ts";
+import { assertEqual, assertOk, type TestCase } from "./e2e/types.ts";
 
 export function makeWidgetNode(
   id: string,

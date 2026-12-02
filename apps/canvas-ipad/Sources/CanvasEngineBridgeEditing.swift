@@ -37,35 +37,31 @@ extension CanvasEngineBridge {
       isCapturingWidgetSnapshot = false
       endWidgetInteraction()
     }
-    if lastViewportW > 0 && lastViewportH > 0 {
-      refreshRenderedSections(viewportW: lastViewportW, viewportH: lastViewportH)
+    guard let h = handle, let ptr = canvas_resolve_double_click_at_json(h, x, y) else {
+      return false
     }
-    if let hitSection = renderedSections.first(where: { s in
-      x >= s.header_x && x <= s.header_x + s.header_width
-        && y >= s.header_y && y <= s.header_y + s.header_height
-    }) {
-      setEditingSection(hitSection.node_id)
-      return true
-    }
-    if editingSectionId == nil && !renderedSections.isEmpty {
-      renderedSections = []
-    }
-    if let h = handle, let connPtr = canvas_hit_test_connector_at(h, x, y) {
-      let cid = String(cString: connPtr)
-      canvas_free_string(connPtr)
-      setEditingConnector(cid)
-      return true
-    }
-    guard let h = handle, let ptr = canvas_begin_editing_at(h, x, y) else { return false }
     defer { canvas_free_string(ptr) }
-    let json = String(cString: ptr)
-    if let data = json.data(using: .utf8) {
-      let decoded = try? JSONDecoder().decode(CanvasEditSession?.self, from: data)
-      if decoded != editSession { editSession = decoded }
+    guard let data = String(cString: ptr).data(using: .utf8),
+      let outcome = try? JSONDecoder().decode(CanvasDoubleClickOutcome.self, from: data)
+    else { return false }
+    switch outcome.kind {
+    case "edit_section":
+      guard let id = outcome.node_id else { return false }
+      setEditingSection(id); return true
+    case "edit_connector":
+      guard let id = outcome.node_id else { return false }
+      setEditingConnector(id); return true
+    case "activate_widget":
+      return outcome.node_id.map { beginWidgetInteraction(nodeId: $0) } ?? false
+    case "edit_card":
+      if outcome.session != editSession { editSession = outcome.session }
+      refreshSelectionOverlay(); onNeedsRedraw?()
+      return editSession != nil
+    case "entered_group":
+      refreshSelectionOverlay(); onNeedsRedraw?()
+      return true
+    default: return false
     }
-    refreshSelectionOverlay()
-    onNeedsRedraw?()
-    return editSession != nil
   }
 
   func endEditing() {
@@ -98,19 +94,6 @@ extension CanvasEngineBridge {
     if let data = json.data(using: .utf8) {
       let decoded = try? JSONDecoder().decode(CanvasEditSession?.self, from: data)
       if decoded != editSession { editSession = decoded }
-    }
-  }
-
-  func refreshRenderedCards(viewportW: Double, viewportH: Double) {
-    guard let h = handle, let ptr = canvas_visible_cards_json(h, viewportW, viewportH) else {
-      if !renderedCards.isEmpty { renderedCards = [] }
-      return
-    }
-    defer { canvas_free_string(ptr) }
-    let json = String(cString: ptr)
-    if let data = json.data(using: .utf8) {
-      let decoded = (try? JSONDecoder().decode([CanvasRenderedCard].self, from: data)) ?? []
-      if decoded != renderedCards { renderedCards = decoded }
     }
   }
 
@@ -175,36 +158,6 @@ extension CanvasEngineBridge {
       }
       if nextAspectState != aspectLockState { aspectLockState = nextAspectState }
     }
-  }
-
-  func updateHoverScreen(x: Double, y: Double) {
-    guard let h = handle else { return }
-    canvas_update_hover_screen(h, x, y)
-    refreshSelectionOverlay()
-  }
-
-  func selectPointerDown(x: Double, y: Double, shift: Bool = false) {
-    guard let h = handle else { return }
-    canvas_select_pointer_down(h, x, y, shift)
-    refreshSelectionOverlay()
-    refreshEditSession()
-    onNeedsRedraw?()
-  }
-
-  func selectPointerMove(x: Double, y: Double, shift: Bool = false) {
-    guard let h = handle else { return }
-    canvas_select_pointer_move(h, x, y, shift)
-    refreshSelectionOverlay()
-    onNeedsRedraw?()
-  }
-
-  func selectPointerUp(x: Double, y: Double) {
-    guard let h = handle else { return }
-    canvas_select_pointer_up(h, x, y)
-    refreshSelectionOverlay()
-    refreshEditSession()
-    flushSyncOutbox()
-    onNeedsRedraw?()
   }
 
   func setSelectionFont(_ font: String) {

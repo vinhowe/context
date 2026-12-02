@@ -180,7 +180,7 @@ pub extern "C" fn canvas_pending_ocr_strokes_json(handle: *mut CanvasHandle) -> 
 ///
 /// # Safety
 /// `payload_json` must be null or a valid NUL-terminated UTF-8 C string.
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "OCR f64 to f32/i64")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn canvas_apply_ink_ocr_json(
     handle: *mut CanvasHandle,
@@ -253,7 +253,7 @@ pub extern "C" fn canvas_pending_ocr_strokes_limited_json(
 ///
 /// # Safety
 /// `payload_json` must be null or a valid NUL-terminated UTF-8 C string.
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "OCR f64 to f32/i64")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn canvas_apply_ink_ocr_batch_json(
     handle: *mut CanvasHandle,

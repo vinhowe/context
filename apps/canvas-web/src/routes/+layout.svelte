@@ -9,9 +9,28 @@
   const reviewTransport = createCanvasReviewTransport();
   const buildCommit = canvasBuildCommit();
 
+  let isNarrowViewport = $state(false);
+  let isShortViewport = $state(false);
+
+  const devPillAnchor = $derived(isNarrowViewport ? ("top-right" as const) : ("bottom-right" as const));
+  const devPillOffset = $derived(isNarrowViewport ? { x: 12, y: isShortViewport ? 52 : 58 } : undefined);
+
   setCopyStore(copyStore);
   onMount(() => {
     if (buildCommit) reportCanvasDeployment(buildCommit);
+    const narrowQuery = window.matchMedia("(max-width: 47.99rem)");
+    const shortQuery = window.matchMedia("(max-height: 520px)");
+    const syncViewport = (): void => {
+      isNarrowViewport = narrowQuery.matches;
+      isShortViewport = shortQuery.matches;
+    };
+    syncViewport();
+    narrowQuery.addEventListener("change", syncViewport);
+    shortQuery.addEventListener("change", syncViewport);
+    return () => {
+      narrowQuery.removeEventListener("change", syncViewport);
+      shortQuery.removeEventListener("change", syncViewport);
+    };
   });
 </script>
 
@@ -22,6 +41,7 @@
     app="canvas"
     commit={buildCommit}
     transport={reviewTransport}
-    class="max-md:[&:not([data-custom-pos])]:!top-[3.625rem] max-md:[&:not([data-custom-pos])]:!right-3 max-md:[&:not([data-custom-pos])]:!bottom-auto [@media(max-height:520px)]:max-md:[&:not([data-custom-pos])]:!top-[3.25rem]"
+    anchor={devPillAnchor}
+    offset={devPillOffset}
   />
 {/if}

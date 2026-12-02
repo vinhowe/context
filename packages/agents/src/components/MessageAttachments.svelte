@@ -74,7 +74,7 @@
         </span>
       {:else}
         <span
-          class="inline-flex animate-pulse items-center gap-1.5 rounded-control border bg-muted/40 px-2 py-1 text-xs text-muted-foreground"
+          class="inline-flex animate-pulse motion-reduce:animate-none items-center gap-1.5 rounded-control border bg-muted/40 px-2 py-1 text-xs text-muted-foreground"
         >
           <Text text={copy("agents.item.image_loading")} />
         </span>

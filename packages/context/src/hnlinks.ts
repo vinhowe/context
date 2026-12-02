@@ -92,7 +92,7 @@ class LinkFlight {
   }
 
   now(): void {
-    if (this.link?.waited === null) this.link.waited = new Stopwatch();
+    if (this.link) this.link.waited ??= new Stopwatch();
   }
 
   back(): void {

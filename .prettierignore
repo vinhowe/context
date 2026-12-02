@@ -11,6 +11,7 @@ pnpm-lock.yaml
 apps/sidebar/resources/AppIcon.icon/
 # Generated or non-JS/TS Canvas artifacts
 **/.svelte-kit/
+**/.svelte-check/
 crates/canvas-wasm/pkg/
 **/vendor/
 Cargo.lock

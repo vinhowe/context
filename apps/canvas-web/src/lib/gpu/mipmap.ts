@@ -7,7 +7,7 @@ import type { GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-ty
  */
 export const MAX_MEDIA_IMAGE_DIM = 3072;
 
-export const MIPMAP_BLIT_WGSL = /* wgsl */ `
+const MIPMAP_BLIT_WGSL = /* wgsl */ `
 struct VsOut {
   @builtin(position) pos: vec4<f32>,
   @location(0) uv: vec2<f32>,

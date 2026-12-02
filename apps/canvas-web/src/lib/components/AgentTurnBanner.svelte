@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { RotateCcw, Sparkles, X } from "@lucide/svelte";
+  import { Cpu, RotateCcw, X } from "@lucide/svelte";
   import { onDestroy } from "svelte";
   import {
     type ActiveAgentTurn,
@@ -42,7 +42,7 @@
       data-agent-turn-banner={active.turnId}
       class="pointer-events-auto inline-flex h-8 max-w-full items-center gap-2 rounded-panel border border-border bg-surface/95 pr-1.5 pl-2.5 text-xs font-medium text-foreground shadow-md backdrop-blur-md"
     >
-      <Sparkles class="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+      <Cpu class="size-3.5 shrink-0 text-primary" aria-hidden="true" />
       <span class="truncate">
         <Copy id="agent.turn_committed" params={{ count: active.opCount }} />
       </span>

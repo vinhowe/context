@@ -71,8 +71,8 @@ function read(facts: Ev[]): Out {
   const of = (f: (id: string) => readonly string[]): Record<string, string[]> =>
     Object.fromEntries(live.map((e): [string, string[]] => [e.id, [...f(e.id)]]).filter(([, v]) => v.length > 0));
   return {
-    activity: Object.fromEntries([...areas.activity].sort()),
-    held: Object.fromEntries([...areas.held].sort()),
+    activity: Object.fromEntries([...areas.activity].sort(([a], [b]) => a.localeCompare(b))),
+    held: Object.fromEntries([...areas.held].sort(([a], [b]) => a.localeCompare(b))),
     ...sectionsOf(m, areas),
     areasOf: of((id) => areas.areasOf(id)),
     inside: of((id) => ids(areas.inside(id))),

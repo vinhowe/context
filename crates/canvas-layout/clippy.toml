@@ -1,0 +1,30 @@
+# Sans-IO & deterministic Rust core guardrails (inherits workspace complexity + panic-free caps).
+cognitive-complexity-threshold = 12
+too-many-lines-threshold = 85
+too-many-arguments-threshold = 5
+
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+
+disallowed-methods = [
+  { path = "std::time::SystemTime::now", reason = "Pure core is Sans-IO & deterministic; inject timestamps explicitly." },
+  { path = "std::time::Instant::now", reason = "Pure core is Sans-IO & deterministic; inject clocks explicitly." },
+  { path = "std::env::var", reason = "Pure core must not read process environment variables; pass config in." },
+  { path = "std::env::var_os", reason = "Pure core must not read process environment variables; pass config in." },
+  { path = "std::thread::sleep", reason = "Pure core must never block on wall-clock sleeps." },
+  { path = "std::process::Command::new", reason = "Pure core must not spawn OS subprocesses." },
+]
+
+disallowed-types = [
+  { path = "std::net::TcpListener", reason = "Pure core is Sans-IO; network I/O belongs in apps/canvas-server." },
+  { path = "std::net::TcpStream", reason = "Pure core is Sans-IO; network I/O belongs in apps/canvas-server." },
+  { path = "std::net::UdpSocket", reason = "Pure core is Sans-IO; network I/O belongs in apps/canvas-server." },
+]
+
+disallowed-macros = [
+  { path = "std::println", reason = "Pure core must not write to stdout; return structured results/events." },
+  { path = "std::eprintln", reason = "Pure core must not write to stderr; return structured results/events." },
+  { path = "std::dbg", reason = "Remove debug prints from pure core crates." },
+]

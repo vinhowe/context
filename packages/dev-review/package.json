@@ -12,7 +12,7 @@
     "./vite": "./src/vite.ts"
   },
   "scripts": {
-    "typecheck": "svelte-check --tsconfig ./tsconfig.json",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json --tsgo --incremental",
     "test": "node --test src/*.test.ts",
     "test:all": "node --test src/*.test.ts"
   },

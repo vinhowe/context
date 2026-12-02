@@ -1,7 +1,7 @@
 <script lang="ts">
   import Link2 from "@lucide/svelte/icons/link-2";
 
-  import { Kbd } from "../lib/components/ui/kbd";
+  import { Kbd } from "@context/ui";
   import { copy, type Text as Shown } from "../lib/copy";
   import type { FormRowSpec } from "../lib/formItems";
   import FormRow from "./FormRow.svelte";

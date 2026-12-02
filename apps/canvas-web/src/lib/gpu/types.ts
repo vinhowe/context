@@ -33,6 +33,7 @@ export interface FrameView {
   rects: Float32Array;
   inkSegments: Float32Array;
   drawOps: Float32Array;
+  overlayDrawOpStart?: number | undefined;
   glyphs: Float32Array;
   slugCurves: Float32Array;
   slugBands: Uint32Array;
@@ -43,15 +44,44 @@ export interface FrameView {
   reticle: HoverReticle | null;
 }
 
+export interface RendererDiagnostics {
+  readonly backend: "webgpu";
+  readonly surfaceFormat: string;
+  readonly isLinear: boolean;
+  readonly toneMappingMode: "extended" | "standard";
+  readonly supportsHtmlInCanvas: boolean;
+  readonly overlayConfigured: boolean;
+  readonly overlayActive: boolean;
+  readonly lastOverlaySplit: number;
+  readonly lastDrawOpCount: number;
+  readonly liveFrames: {
+    readonly activeCount: number;
+    readonly videoUploads: number;
+    readonly bitmapUploads: number;
+    readonly failedUploads: number;
+    readonly lastUploadError: string | null;
+  };
+  readonly gpuErrorCount: number;
+  readonly lastGpuError: string | null;
+  readonly deviceLostReason: string | null;
+  readonly gpuPassBreakdown?: string | null | undefined;
+}
+
 export interface SurfaceRenderer {
   readonly backend: "webgpu";
   readonly supportsHtmlInCanvas?: boolean | undefined;
   readonly isLinearSurface?: boolean | undefined;
   readonly isHdrSurface?: boolean | undefined;
   render(frame: FrameView): void;
+  lastSlowRenderPhase?(): string | null;
+  lastGpuPassBreakdown?(): string | null;
+  setGpuExecCallback?(cb: ((execMs: number) => void) | null): void;
+  diagnostics?(): RendererDiagnostics;
+  setOverlayCanvas?(canvas: HTMLCanvasElement | null): void;
   setMediaContext?(ctx: MediaRenderContext): void;
   setWidgetSources?(sources: ReadonlyMap<string, WidgetHtmlSource>): void;
   uploadLiveFrame?(frame: LiveAppFrameBitmap): void;
+  uploadLiveVideoFrame?(frameId: string, videoFrame: VideoFrame, seq: number): void;
   evictLiveFrame?(frameId: string): void;
   retainLiveFrames?(activeIds: ReadonlySet<string>): void;
   dispose(): void;

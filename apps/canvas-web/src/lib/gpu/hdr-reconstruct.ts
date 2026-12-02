@@ -10,8 +10,6 @@ import {
 } from "./webgpu-helpers.ts";
 import type { GpuBufferLike, GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
-export { CICP_HDR_WGSL, GAINMAP_HDR_WGSL };
-
 /** Compute ISO 21496-1 gain-map interpolation weight `W` for a target linear display headroom. */
 export function computeGainMapWeight(meta: GainMapMetadata, targetHeadroom: number): number {
   const log2H = Math.log2(Math.max(1, targetHeadroom));

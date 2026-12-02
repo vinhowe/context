@@ -8,7 +8,7 @@
     "build": "vite build && CONTEXT_SCRIPT=content vite build && CONTEXT_SCRIPT=watch vite build",
     "test": "vitest run --since-last-run",
     "test:all": "vitest run",
-    "typecheck": "svelte-check --tsconfig ./tsconfig.json"
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json --tsgo --incremental"
   },
   "dependencies": {
     "@context/dev-review": "workspace:*"

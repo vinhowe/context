@@ -10,9 +10,12 @@ import { IMAGE_FLOATS_PER_QUAD } from "./image-shader.ts";
 import { LiveFrameTexturePool } from "./live-frame-pool.ts";
 import type { FrameView } from "./types.ts";
 import {
+  computeCanvasBackingSize,
+  configureDefaultWebGpuSurface,
   configureWebGpuSurface,
   type MatchMediaFn,
   reconfigureSurfaceToneMapping,
+  switchSurfaceHdrMode,
   watchDisplayDynamicRange,
 } from "./webgpu-surface.ts";
 import type { GpuBufferLike, GpuCanvasConfigureDesc, GpuCanvasContextLike, GpuDeviceLike } from "./webgpu-types.ts";
@@ -73,6 +76,47 @@ function makeFakeDevice() {
 }
 
 void describe("WebGPU HDR surface negotiation (ctx-47137d)", () => {
+  void it("caps oversampled scaled-4K backing stores above 4K while preserving native MacBook Pro & iPad DPR", () => {
+    // LG HDR 4K scaled "Looks like 3008x1692" @ dpr=2 (6016x3384 = 20.4 MP) -> capped to 4096x2304 (9.44 MP > 4K)
+    const scaled4k = computeCanvasBackingSize(3008, 1692, 2);
+    assert.equal(scaled4k.pixelW, 4096);
+    assert.equal(scaled4k.pixelH, 2304);
+    assert.ok(scaled4k.effectiveDpr > 1.35 && scaled4k.effectiveDpr < 1.37);
+
+    // 16" MacBook Pro (1728x1117 @ dpr=2) & iPad Pro (1366x1024 @ dpr=2) stay 100% native
+    assert.deepEqual(computeCanvasBackingSize(1728, 1117, 2), { pixelW: 3456, pixelH: 2234, effectiveDpr: 2 });
+    assert.deepEqual(computeCanvasBackingSize(1366, 1024, 2), { pixelW: 2732, pixelH: 2048, effectiveDpr: 2 });
+  });
+
+  void it("defaults to fast 8-bit display-p3 and promotes/demotes rgba16float HDR on demand", () => {
+    const { device } = makeFakeDevice();
+    const calls: GpuCanvasConfigureDesc[] = [];
+    const ctx: GpuCanvasContextLike = {
+      configure: (desc) => calls.push(desc),
+      getCurrentTexture: () => ({ createView: () => ({}) }),
+    };
+
+    const def = configureDefaultWebGpuSurface(ctx, device, "bgra8unorm", {
+      matchMediaImpl: () => ({ matches: true }),
+    });
+    assert.equal(def.format, "bgra8unorm");
+    assert.equal(def.colorSpace, "display-p3");
+    assert.equal(def.surfaceMode, 2);
+    assert.equal(def.isLinear, false);
+    assert.equal(def.hdrCapable, true);
+    assert.equal(def.hdrDisplayActive, true);
+
+    const promoted = switchSurfaceHdrMode(ctx, device, def, true);
+    assert.equal(promoted.format, "rgba16float");
+    assert.equal(promoted.surfaceMode, 1);
+    assert.equal(promoted.toneMappingMode, "extended");
+
+    const demoted = switchSurfaceHdrMode(ctx, device, promoted, false);
+    assert.equal(demoted.format, "bgra8unorm");
+    assert.equal(demoted.colorSpace, "display-p3");
+    assert.equal(demoted.surfaceMode, 2);
+  });
+
   void it("configures rgba16float scRGB with toneMapping extended on HDR displays and standard on SDR displays", () => {
     const { device } = makeFakeDevice();
     const calls: GpuCanvasConfigureDesc[] = [];
@@ -228,7 +272,21 @@ void describe("Extended-sRGB target GPU texture format selection & HDR reconstru
       dispose: () => undefined,
     } as unknown as PdfRasterizer;
 
-    const pass = new ImagePass(device, "rgba16float", uniformBuf, { blobCache, pdfRasterizer });
+    let readyCount = 0;
+    let resolveBothReady!: () => void;
+    const bothReady = new Promise<void>((r) => {
+      resolveBothReady = r;
+    });
+    const pass = new ImagePass(device, "rgba16float", uniformBuf, {
+      blobCache,
+      pdfRasterizer,
+      mediaContext: {
+        onAssetReady: () => {
+          readyCount++;
+          if (readyCount === 2) resolveBothReady();
+        },
+      },
+    });
     const assets: ImageAssetDescriptor[] = [
       {
         texture_id: 1,
@@ -273,7 +331,7 @@ void describe("Extended-sRGB target GPU texture format selection & HDR reconstru
     };
 
     pass.prepare(frame);
-    await new Promise((r) => setTimeout(r, 15));
+    await bothReady;
 
     assert.equal(releasedHdr, 1);
     assert.equal(closedSdr, 1);

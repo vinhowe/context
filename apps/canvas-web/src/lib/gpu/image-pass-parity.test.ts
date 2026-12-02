@@ -16,6 +16,10 @@ import {
 import type { FrameView } from "./types.ts";
 import type { GpuBufferLike, GpuDeviceLike, GpuPassLike } from "./webgpu-types.ts";
 
+async function flushMicrotasks(): Promise<void> {
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+}
+
 function packU23(val: number): number {
   const buf = new ArrayBuffer(4);
   new Uint32Array(buf)[0] = val & 0x007f_ffff;
@@ -178,7 +182,7 @@ void describe("ImagePass M5 parity guards", () => {
     const rec = gpu.recordPass();
     pass.encode(rec.pass, 0, 1);
     assert.equal(rec.draws, 0);
-    await new Promise((r) => setTimeout(r, 10));
+    await flushMicrotasks();
     assert.equal(readyCount, 1);
     assert.deepEqual(statuses, ["loading", "loaded"]);
     pass.dispose();
@@ -234,7 +238,7 @@ void describe("ImagePass M5 parity guards", () => {
       target_px_h: 400,
     };
     const hi: ImageAssetDescriptor = { ...low, target_px_w: 900, target_px_h: 1200 };
-    const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 10));
+    const tick = flushMicrotasks;
     pass.prepare(makeFrame(quads, [low]));
     await tick();
     pass.prepare(makeFrame(quads, [hi]));

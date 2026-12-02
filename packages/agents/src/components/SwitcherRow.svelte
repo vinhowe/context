@@ -13,13 +13,12 @@
   import Minus from "@lucide/svelte/icons/minus";
   import PenTool from "@lucide/svelte/icons/pen-tool";
   import Plus from "@lucide/svelte/icons/plus";
-  import Sparkles from "@lucide/svelte/icons/sparkles";
+  import Terminal from "@lucide/svelte/icons/terminal";
 
-  import { Kbd } from "../lib/components/ui/kbd";
+  import { Kbd, cn } from "@context/ui";
   import { copy } from "../lib/copy";
   import { issueStatusLabel } from "../lib/issues-helpers";
   import { highlightRuns, issueStatusTone, type QuickItem } from "../lib/switcher";
-  import { cn } from "../lib/utils";
   import StatusDot from "./StatusDot.svelte";
   import Text from "./Text.svelte";
 
@@ -58,7 +57,7 @@
     {:else if check?.kind === "radio" && check.checked}
       <Check class="size-3.5 text-foreground" strokeWidth={2.25} />
     {:else}
-      <Sparkles class="size-3.5" />
+      <Terminal class="size-3.5" />
     {/if}
   </span>
   <span class="min-w-0 flex-1 truncate font-medium text-foreground">

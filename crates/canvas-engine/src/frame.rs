@@ -280,6 +280,7 @@ pub struct GpuFrame<'a> {
     pub rect_floats: &'a [f32],
     pub ink_floats: &'a [f32],
     pub draw_ops: &'a [f32],
+    pub overlay_draw_op_start: usize,
     pub glyph_floats: &'a [f32],
     pub slug_curves: &'a [f32],
     pub slug_bands: &'a [u32],
@@ -332,6 +333,7 @@ pub struct FrameScratch {
     rect_floats: Vec<f32>,
     ink_floats: Vec<f32>,
     draw_ops: Vec<f32>,
+    overlay_draw_op_start: usize,
     glyph_floats: Vec<f32>,
     slug_curves: Vec<f32>,
     slug_bands: Vec<u32>,
@@ -412,11 +414,17 @@ impl FrameScratch {
         self.rect_floats.clear();
         self.ink_floats.clear();
         self.draw_ops.clear();
+        self.overlay_draw_op_start = 0;
         self.glyph_floats.clear();
         self.image_quad_floats.clear();
         self.image_assets.clear();
         self.image_dedup.clear();
         self.needed_fallback_scripts = 0;
+    }
+
+    #[must_use]
+    pub const fn overlay_draw_op_start(&self) -> usize {
+        self.overlay_draw_op_start
     }
 
     pub(crate) const fn needed_fallback_scripts(&self) -> u32 {
@@ -432,6 +440,7 @@ impl FrameScratch {
             rect_floats: core::mem::take(&mut self.rect_floats),
             ink_floats: core::mem::take(&mut self.ink_floats),
             draw_ops: core::mem::take(&mut self.draw_ops),
+            overlay_draw_op_start: None,
             glyph_floats: core::mem::take(&mut self.glyph_floats),
             image_quad_floats: core::mem::take(&mut self.image_quad_floats),
             image_assets: core::mem::take(&mut self.image_assets),
@@ -449,6 +458,7 @@ impl FrameScratch {
         self.rect_floats = bufs.rect_floats;
         self.ink_floats = bufs.ink_floats;
         self.draw_ops = bufs.draw_ops;
+        self.overlay_draw_op_start = bufs.overlay_draw_op_start.unwrap_or(self.draw_ops.len());
         self.glyph_floats = bufs.glyph_floats;
         self.image_quad_floats = bufs.image_quad_floats;
         self.image_assets = bufs.image_assets;
@@ -478,7 +488,7 @@ impl FrameScratch {
         );
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "GPU uniforms f32")]
     pub fn build<T: TextCrdt>(&mut self, input: &mut FrameInput<'_, T>) -> GpuFrame<'_> {
         self.clear_per_frame_buffers();
         let viewport = sanitize_viewport(input.viewport);
@@ -554,6 +564,7 @@ impl FrameScratch {
             rect_floats: &self.rect_floats,
             ink_floats: &self.ink_floats,
             draw_ops: &self.draw_ops,
+            overlay_draw_op_start: self.overlay_draw_op_start,
             glyph_floats: &self.glyph_floats,
             slug_curves: &self.slug_curves,
             slug_bands: &self.slug_bands,
@@ -653,11 +664,12 @@ fn evaluate_visible_node<'a, T: TextCrdt>(
     }
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss,
-    clippy::too_many_arguments
+    clippy::too_many_arguments,
+    reason = "ephemeral ink packing into f32 GPU buffers"
 )]
 pub(crate) fn pack_ephemeral_stroke(
     stroke: &InkStroke,
@@ -711,7 +723,7 @@ pub(crate) fn pack_ephemeral_stroke(
     }
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments, reason = "wet ink GPU packing helper")]
 pub(crate) fn pack_wet_slice(
     origin: Vec2,
     oklch: Oklch,
@@ -1044,18 +1056,12 @@ fn sanitize_viewport(viewport: Vec2) -> Vec2 {
     )
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "clamped to f32::MAX")]
 fn clamp_axis(value: f64, max_bound: f64) -> f32 {
-    let safe_max = if max_bound.is_finite() {
-        max_bound.clamp(0.0, f64::from(f32::MAX))
-    } else {
-        0.0
-    };
-    if value.is_nan() {
-        0.0
-    } else {
-        value.clamp(0.0, safe_max) as f32
+    if value.is_nan() || !max_bound.is_finite() {
+        return 0.0;
     }
+    value.clamp(0.0, max_bound.clamp(0.0, f64::from(f32::MAX))) as f32
 }
 
 pub(crate) fn project_screen_bounds(
@@ -1075,7 +1081,7 @@ pub(crate) fn project_screen_bounds(
     }
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss, reason = "op span in f32")]
 pub(crate) fn push_ink_op(
     draw_ops: &mut Vec<f32>,
     span: (usize, usize),
@@ -1129,7 +1135,8 @@ pub(crate) fn push_ink_op(
     ]);
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+#[expect(clippy::cast_possible_truncation, reason = "GPU rect f32")]
+#[expect(clippy::cast_precision_loss, reason = "op span in f32")]
 pub(crate) fn push_rect_op_with_mode(
     draw_ops: &mut Vec<f32>,
     out: &mut Vec<f32>,
@@ -1161,7 +1168,7 @@ pub(crate) fn push_rect_op_with_mode(
     draw_ops.extend_from_slice(&[DRAW_OP_RECT, start_idx as f32, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0]);
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments, reason = "flat helper over RectOpSpec")]
 pub(crate) fn push_rect_op(
     draw_ops: &mut Vec<f32>,
     out: &mut Vec<f32>,

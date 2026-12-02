@@ -1,15 +1,25 @@
+import type { RendererDiagnostics } from "./types.ts";
 import { isLinearSurfaceFormat } from "./webgpu-helpers.ts";
-import type { GpuCanvasContextLike, GpuDeviceLike } from "./webgpu-types.ts";
+import { computeCanvasBackingSize, syncCanvasPixelSize } from "./webgpu-pipelines.ts";
+import type { GpuCanvasContextLike, GpuDeviceLike, GpuRuntime } from "./webgpu-types.ts";
+
+export { computeCanvasBackingSize, syncCanvasPixelSize };
+
+type SurfaceColorMode = 0 | 1 | 2; // 0 = srgb 8-bit, 1 = extended-srgb rgba16float, 2 = display-p3 8-bit
 
 export interface SurfaceColorConfig {
   format: string;
+  preferredFormat: string;
   isLinear: boolean;
-  colorSpace: "srgb";
+  surfaceMode: SurfaceColorMode;
+  colorSpace: "srgb" | "display-p3";
   toneMappingMode: "extended" | "standard";
   supportsToneMapping: boolean;
+  hdrCapable: boolean;
+  hdrDisplayActive: boolean;
 }
 
-export interface MediaQueryListLike {
+interface MediaQueryListLike {
   readonly matches: boolean;
   addEventListener?: (type: "change", listener: () => void) => void;
   removeEventListener?: (type: "change", listener: () => void) => void;
@@ -44,7 +54,7 @@ function defaultMatchMedia(): MatchMediaFn | null {
 }
 
 /** Detect whether the current display supports HDR (`dynamic-range: high`). */
-export function isHdrDisplayActive(matchMediaImpl?: MatchMediaFn | null): boolean {
+function isHdrDisplayActive(matchMediaImpl?: MatchMediaFn | null): boolean {
   const mm = matchMediaImpl === undefined ? defaultMatchMedia() : matchMediaImpl;
   if (!mm) return false;
   try {
@@ -69,6 +79,7 @@ export function configureWebGpuSurface(
 ): SurfaceColorConfig {
   const hdrActive = isHdrDisplayActive(opts?.matchMediaImpl);
   const desiredToneMapping: "extended" | "standard" = hdrActive ? "extended" : "standard";
+  const base = { preferredFormat, hdrDisplayActive: hdrActive };
 
   try {
     ctx.configure({
@@ -79,42 +90,196 @@ export function configureWebGpuSurface(
       alphaMode: "opaque",
     });
     return {
+      ...base,
       format: "rgba16float",
       isLinear: true,
+      surfaceMode: 1,
       colorSpace: "srgb",
       toneMappingMode: desiredToneMapping,
       supportsToneMapping: true,
+      hdrCapable: true,
     };
   } catch {
     // Fall through to legacy float configure or 8-bit SDR surface.
   }
 
   try {
-    ctx.configure({
-      device,
-      format: "rgba16float",
-      colorSpace: "srgb",
-      alphaMode: "opaque",
-    });
+    ctx.configure({ device, format: "rgba16float", colorSpace: "srgb", alphaMode: "opaque" });
     return {
+      ...base,
       format: "rgba16float",
       isLinear: true,
+      surfaceMode: 1,
       colorSpace: "srgb",
       toneMappingMode: "standard",
       supportsToneMapping: false,
+      hdrCapable: true,
     };
   } catch {
     // Fall through to preferred 8-bit SDR swapchain.
   }
 
   ctx.configure({ device, format: preferredFormat, alphaMode: "opaque" });
+  const isLin = isLinearSurfaceFormat(preferredFormat);
   return {
+    ...base,
     format: preferredFormat,
-    isLinear: isLinearSurfaceFormat(preferredFormat),
+    isLinear: isLin,
+    surfaceMode: isLin ? 1 : 0,
     colorSpace: "srgb",
     toneMappingMode: "standard",
     supportsToneMapping: false,
+    hdrCapable: isLin,
   };
+}
+
+/**
+ * Configure the default fast 8-bit wide-gamut (`display-p3`) WebGPU swapchain, keeping
+ * `hdrCapable: true` so `switchSurfaceHdrMode` can promote `main` to `rgba16float` on demand
+ * whenever HDR media enters the viewport on an HDR display.
+ */
+export function configureDefaultWebGpuSurface(
+  ctx: GpuCanvasContextLike,
+  device: GpuDeviceLike,
+  preferredFormat: string,
+  opts?: { matchMediaImpl?: MatchMediaFn | null | undefined },
+): SurfaceColorConfig {
+  const hdrActive = isHdrDisplayActive(opts?.matchMediaImpl);
+  const base = { preferredFormat, hdrDisplayActive: hdrActive, toneMappingMode: "standard" as const };
+  try {
+    ctx.configure({ device, format: preferredFormat, colorSpace: "display-p3", alphaMode: "opaque" });
+    return {
+      ...base,
+      format: preferredFormat,
+      isLinear: false,
+      surfaceMode: 2,
+      colorSpace: "display-p3",
+      supportsToneMapping: false,
+      hdrCapable: true,
+    };
+  } catch {
+    // Fall through to 8-bit sRGB surface when display-p3 is unsupported.
+  }
+  ctx.configure({ device, format: preferredFormat, alphaMode: "opaque" });
+  return {
+    ...base,
+    format: preferredFormat,
+    isLinear: false,
+    surfaceMode: 0,
+    colorSpace: "srgb",
+    supportsToneMapping: false,
+    hdrCapable: true,
+  };
+}
+
+/** Promote `main` to `rgba16float` (`extended`) when HDR media is visible, or demote back to fast 8-bit P3. */
+export function switchSurfaceHdrMode(
+  ctx: GpuCanvasContextLike,
+  device: GpuDeviceLike,
+  current: SurfaceColorConfig,
+  wantHdr: boolean,
+): SurfaceColorConfig {
+  if (wantHdr === current.isLinear) return current;
+  if (wantHdr) {
+    if (!current.hdrCapable || !current.hdrDisplayActive) return current;
+    const promoted = configureWebGpuSurface(ctx, device, current.preferredFormat, {
+      matchMediaImpl: () => ({ matches: current.hdrDisplayActive }),
+    });
+    return promoted.isLinear ? promoted : { ...current, hdrCapable: false };
+  }
+  return configureDefaultWebGpuSurface(ctx, device, current.preferredFormat, {
+    matchMediaImpl: () => ({ matches: current.hdrDisplayActive }),
+  });
+}
+
+export interface GpuErrorTracker {
+  gpuErrorCount: number;
+  lastGpuError: string | null;
+  deviceLostReason: string | null;
+}
+
+/** Build a zero-overhead on-demand diagnostics snapshot for `window.__canvasGpu()`. */
+export function buildRendererDiagnostics(
+  surface: SurfaceColorConfig,
+  errors: GpuErrorTracker,
+  state: {
+    supportsHtmlInCanvas: boolean;
+    overlayConfigured: boolean;
+    overlayActive: boolean;
+    lastOverlaySplit: number;
+    lastDrawOpCount: number;
+    liveFrames: RendererDiagnostics["liveFrames"];
+  },
+): RendererDiagnostics {
+  return {
+    backend: "webgpu",
+    surfaceFormat: surface.format,
+    isLinear: surface.isLinear,
+    toneMappingMode: surface.toneMappingMode,
+    ...state,
+    ...errors,
+  };
+}
+
+/** Attach minimal, zero-overhead `uncapturederror` + `device.lost` telemetry to a `GPUDevice`. */
+export function attachGpuErrorTelemetry(device: GpuDeviceLike): GpuErrorTracker {
+  const tracker: GpuErrorTracker = { gpuErrorCount: 0, lastGpuError: null, deviceLostReason: null };
+  device.addEventListener?.("uncapturederror", (ev) => {
+    const msg = ev.error?.message ?? "Unknown WebGPU error";
+    tracker.gpuErrorCount += 1;
+    tracker.lastGpuError = msg;
+    if (tracker.gpuErrorCount <= 10) console.error("[canvas-web] WebGPU uncapturederror:", msg);
+  });
+  void device.lost?.then((info) => {
+    if (info.reason === "destroyed") return;
+    const reason = (info.message?.length ? info.message : info.reason) ?? "lost";
+    tracker.deviceLostReason = reason;
+    console.error("[canvas-web] WebGPU device lost:", reason);
+  });
+  return tracker;
+}
+
+/** Request a WebGPU adapter, device, canvas context, and negotiated surface config. */
+export async function requestWebGpuSurface(
+  canvas: HTMLCanvasElement,
+): Promise<{ ctx: GpuCanvasContextLike; device: GpuDeviceLike; surface: SurfaceColorConfig } | null> {
+  const gpu = (navigator as unknown as { gpu?: GpuRuntime }).gpu;
+  if (!gpu) return null;
+  try {
+    const adapter = await gpu.requestAdapter();
+    if (!adapter) return null;
+    const hasTimestamps = Boolean(adapter.features?.has?.("timestamp-query"));
+    const device = hasTimestamps
+      ? await adapter.requestDevice({ requiredFeatures: ["timestamp-query"] }).catch(() => adapter.requestDevice())
+      : await adapter.requestDevice();
+    const ctx = canvas.getContext("webgpu") as unknown as GpuCanvasContextLike | null;
+    if (!ctx) return null;
+    const surface = configureDefaultWebGpuSurface(ctx, device, gpu.getPreferredCanvasFormat());
+    return { ctx, device, surface };
+  } catch (err: unknown) {
+    console.warn("[canvas-web] WebGPU init failed:", err);
+    return null;
+  }
+}
+
+/** Configure a transparent foreground overlay WebGPU canvas matching the main swapchain's color space & format. */
+export function configureOverlaySurface(
+  ctx: GpuCanvasContextLike,
+  device: GpuDeviceLike,
+  cfg: SurfaceColorConfig,
+): boolean {
+  try {
+    ctx.configure({
+      device,
+      format: cfg.format,
+      alphaMode: "premultiplied",
+      ...(cfg.isLinear || cfg.colorSpace === "display-p3" ? { colorSpace: cfg.colorSpace } : {}),
+      ...(cfg.supportsToneMapping ? { toneMapping: { mode: cfg.toneMappingMode } } : {}),
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -127,9 +292,11 @@ export function reconfigureSurfaceToneMapping(
   current: SurfaceColorConfig,
   hdrActive: boolean,
 ): SurfaceColorConfig {
-  if (!current.isLinear || !current.supportsToneMapping) return current;
+  if (!current.isLinear || !current.supportsToneMapping) {
+    return current.hdrDisplayActive === hdrActive ? current : { ...current, hdrDisplayActive: hdrActive };
+  }
   const nextMode: "extended" | "standard" = hdrActive ? "extended" : "standard";
-  if (nextMode === current.toneMappingMode) return current;
+  if (nextMode === current.toneMappingMode && current.hdrDisplayActive === hdrActive) return current;
   try {
     ctx.configure({
       device,
@@ -138,7 +305,7 @@ export function reconfigureSurfaceToneMapping(
       toneMapping: { mode: nextMode },
       alphaMode: "opaque",
     });
-    return { ...current, toneMappingMode: nextMode };
+    return { ...current, toneMappingMode: nextMode, hdrDisplayActive: hdrActive };
   } catch {
     return current;
   }

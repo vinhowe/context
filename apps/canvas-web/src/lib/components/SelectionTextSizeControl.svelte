@@ -2,7 +2,7 @@
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { Check, Minus, Plus } from "@lucide/svelte";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
-  import Button from "#lib/components/ui/button/Button.svelte";
+  import { Button } from "@context/ui";
   import { formatMixedNumber, matchingTextSizePreset, TEXT_SIZE_PRESETS } from "#lib/selection-style";
   import type { MixedValue } from "#lib/wasm/types";
 
@@ -67,7 +67,7 @@
 
 <div bind:this={containerEl} class="relative inline-flex shrink-0 items-center gap-0.5">
   <CanvasTooltip label="Smaller text" side="top">
-    <Button aria-label="Smaller text" class="px-1.5" onclick={() => p.onAdjustSize(-2)}>
+    <Button variant="ghost" aria-label="Smaller text" class="px-1.5" onclick={() => p.onAdjustSize(-2)}>
       <Minus class="size-3.5" />
     </Button>
   </CanvasTooltip>
@@ -91,7 +91,7 @@
   </CanvasTooltip>
 
   <CanvasTooltip label="Larger text" side="top">
-    <Button aria-label="Larger text" class="px-1.5" onclick={() => p.onAdjustSize(2)}>
+    <Button variant="ghost" aria-label="Larger text" class="px-1.5" onclick={() => p.onAdjustSize(2)}>
       <Plus class="size-3.5" />
     </Button>
   </CanvasTooltip>

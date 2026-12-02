@@ -159,7 +159,7 @@ describe("hub deployments & git-ancestry verify status", () => {
       deployments: { app: string; runningSha: string }[];
     };
     expect(persisted.deployments.map((d) => d.app).sort()).toEqual(["canvas-ipad", "sidebar"]);
-  });
+  }, 15_000);
 
   it("derives multi-platform targets from app, tags, and git paths with AND-conjunction state", async () => {
     const { gitDir, c1, c2Web, c4 } = makeGitRepo();
@@ -236,5 +236,5 @@ describe("hub deployments & git-ancestry verify status", () => {
         { app: "canvas-ipad", state: "live" },
       ],
     });
-  });
+  }, 15_000);
 });

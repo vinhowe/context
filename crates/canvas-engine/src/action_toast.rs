@@ -118,6 +118,7 @@ impl ActionToast {
 pub struct ActionOutcome {
     pub effect: &'static str,
     pub handled: bool,
+    pub prefs_changed: bool,
     pub toast: Option<ActionToast>,
     #[serde(skip)]
     pub effect_kind: ActionEffect,
@@ -125,10 +126,15 @@ pub struct ActionOutcome {
 
 impl ActionOutcome {
     #[must_use]
-    pub const fn new(effect_kind: ActionEffect, toast: Option<ActionToast>) -> Self {
+    pub const fn new(
+        effect_kind: ActionEffect,
+        toast: Option<ActionToast>,
+        prefs_changed: bool,
+    ) -> Self {
         Self {
             effect: effect_kind.as_str(),
             handled: !matches!(effect_kind, ActionEffect::Ignored),
+            prefs_changed,
             toast,
             effect_kind,
         }
@@ -231,6 +237,9 @@ pub(crate) fn evaluate_disabled_toast(
             "action.reason_locked",
             "Selection is locked",
         )),
+        ActionAvailability::Disabled("toast.view_only") => {
+            Some(ActionToast::blocked("toast.view_only", "View-only board"))
+        }
         ActionAvailability::Enabled
         | ActionAvailability::Disabled(_)
         | ActionAvailability::Hidden => None,

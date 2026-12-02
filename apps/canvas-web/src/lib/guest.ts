@@ -60,14 +60,6 @@ export interface CreateShareResponse {
   exp: number;
 }
 
-const READ_ONLY_ALLOWED_ACTIONS = new Set([
-  "tool.hand",
-  "view.zoom_reset",
-  "view.zoom_in",
-  "view.zoom_out",
-  "ui.command_palette",
-]);
-
 interface SessionPayload {
   guest?: unknown;
   board_id?: unknown;
@@ -122,11 +114,6 @@ export async function resolveBootSession(): Promise<ResolvedBootSession> {
     // Owner origin (Tailscale/localhost) or offline: fall back to owner mode.
   }
   return { boardId: fallbackBoard, isGuest: false, readOnly: false, nickname: null, guestError: null };
-}
-
-/** Return true if `actionId` is permitted in read-only (`view`) guest mode. */
-export function isActionAllowedInReadOnly(actionId: string): boolean {
-  return READ_ONLY_ALLOWED_ACTIONS.has(actionId);
 }
 
 /** Fetch active share links for `boardId` from the owner server. */

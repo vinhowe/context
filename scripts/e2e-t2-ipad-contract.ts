@@ -1,9 +1,9 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { createBoardApi, mcpToolCall } from "./e2e-clients.ts";
-import { getMcpSemanticTree } from "./e2e-page-ops.ts";
+import { createBoardApi, mcpToolCall } from "./e2e/clients.ts";
+import { getMcpSemanticTree } from "./e2e/page-ops.ts";
 import { makeWidgetNode } from "./e2e-t1-widgets-core.ts";
-import { connectAndHello, extractSnapshotNodeIds } from "./e2e-sync-client.ts";
-import { assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
+import { connectAndHello, extractSnapshotNodeIds } from "./e2e/sync-client.ts";
+import { assertEqual, assertOk, asString, type TestCase } from "./e2e/types.ts";
 
 export const TIER2_IPAD_CONTRACT: TestCase[] = [
   {

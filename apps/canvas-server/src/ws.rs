@@ -36,7 +36,7 @@ pub struct SocketPolicy {
     pub share_jti: Option<String>,
     pub nickname: Option<String>,
     pub device_name: Option<String>,
-    #[allow(dead_code)]
+    #[expect(dead_code, reason = "Tailscale peer identity field")]
     pub device_id: Option<String>,
 }
 

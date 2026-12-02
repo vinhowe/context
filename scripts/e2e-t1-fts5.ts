@@ -1,6 +1,6 @@
-import { createBoardApi, mcpToolCall, searchResultsApi } from "./e2e-clients.ts";
-import { makeCardNode } from "./e2e-page-ops.ts";
-import { assertOk, type TestCase } from "./e2e-types.ts";
+import { createBoardApi, mcpToolCall, searchResultsApi } from "./e2e/clients.ts";
+import { makeCardNode } from "./e2e/page-ops.ts";
+import { assertOk, type TestCase } from "./e2e/types.ts";
 
 export const TIER1_FTS5: TestCase[] = [
   {

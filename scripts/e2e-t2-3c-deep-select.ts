@@ -1,15 +1,15 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForCondition } from "./e2e-cdp.ts";
-import { CDP_MOD, clickAt, dragMouse, pressKey } from "./e2e-cdp-input.ts";
-import { queryInspectCards, waitForInspectSection } from "./e2e-inspect.ts";
+import { waitForCondition } from "./e2e/cdp.ts";
+import { CDP_MOD, clickAt, dragMouse, pressKey } from "./e2e/cdp-input.ts";
+import { queryInspectCards, waitForInspectSection } from "./e2e/inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
   openBoardPage,
   readSelectionInfo,
   selectBoxCenter,
-} from "./e2e-page-ops.ts";
-import { assertEqual, assertOk, type CdpSession, type RectBox, type TestCase } from "./e2e-types.ts";
+} from "./e2e/page-ops.ts";
+import { assertEqual, assertOk, type CdpSession, type RectBox, type TestCase } from "./e2e/types.ts";
 
 async function createGroupedPair(cdp: CdpSession, labelA: string, labelB: string): Promise<RectBox[]> {
   const c1 = await createCardViaToolbar(cdp, labelA);

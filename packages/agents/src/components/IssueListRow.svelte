@@ -2,7 +2,7 @@
   import { nav } from "../keys/nav.svelte";
   import { issueStatusLabel } from "../lib/issues-helpers";
   import { issuesStore, type Issue } from "../lib/issues.svelte";
-  import { cn } from "../lib/utils";
+  import { cn } from "@context/ui";
   import { verifyDotTone, verifyStatusTitle } from "../lib/verify-status";
 
   const {

@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 #[derive(Debug, Deserialize)]
 pub struct JsonRpcRequest {
-    #[allow(dead_code)]
+    #[expect(dead_code, reason = "deserialized JSON-RPC wire field")]
     pub jsonrpc: Option<String>,
     pub id: Option<Value>,
     pub method: String,

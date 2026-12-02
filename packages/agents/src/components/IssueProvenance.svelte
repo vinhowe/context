@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Copy } from "@context/dev-review";
   import GitBranch from "@lucide/svelte/icons/git-branch";
   import GitCommitHorizontal from "@lucide/svelte/icons/git-commit-horizontal";
 
@@ -117,6 +118,12 @@
             {shortTime(latestVerification.at)}
           </span>
         {/if}
+      </div>
+    {/if}
+    {#if latestVerification?.proof}
+      <div class="min-w-0 leading-4 wrap-break-word text-foreground/80" data-verify-proof>
+        <span class="text-muted-foreground"><Copy id="agents.issues.verify_proof" /></span>
+        {latestVerification.proof}
       </div>
     {/if}
     {#if verifications.length > 1}

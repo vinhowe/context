@@ -1,0 +1,29 @@
+{
+  "name": "@context/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared non-focus-trapping Svelte 5 UI primitives (Badge, Button, FloatingBar, Kbd, Separator, cn).",
+  "exports": {
+    ".": {
+      "svelte": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json --tsgo --incremental"
+  },
+  "dependencies": {
+    "cn": "catalog:",
+    "tailwind-variants": "catalog:"
+  },
+  "peerDependencies": {
+    "svelte": "^5.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "svelte": "catalog:",
+    "svelte-check": "catalog:",
+    "typescript": "catalog:"
+  }
+}

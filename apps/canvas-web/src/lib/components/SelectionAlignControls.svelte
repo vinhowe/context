@@ -10,8 +10,7 @@
     AlignVerticalDistributeCenter,
   } from "@lucide/svelte";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
-  import Button from "#lib/components/ui/button/Button.svelte";
-  import Separator from "#lib/components/ui/separator/Separator.svelte";
+  import { Button, Separator } from "@context/ui";
 
   interface Props {
     selectedCount: number;
@@ -29,6 +28,7 @@
 <div class="flex shrink-0 items-center gap-0.5" data-align-controls>
   <CanvasTooltip label="Align Left" side="top" disabled={Boolean(p.disabled)}>
     <Button
+      variant="ghost"
       data-selection-action="align_left"
       aria-label="Align Left"
       disabled={Boolean(p.disabled)}
@@ -40,6 +40,7 @@
   </CanvasTooltip>
   <CanvasTooltip label="Align Horizontal Centers" side="top" disabled={Boolean(p.disabled)}>
     <Button
+      variant="ghost"
       data-selection-action="align_center"
       aria-label="Align Horizontal Centers"
       disabled={Boolean(p.disabled)}
@@ -51,6 +52,7 @@
   </CanvasTooltip>
   <CanvasTooltip label="Align Right" side="top" disabled={Boolean(p.disabled)}>
     <Button
+      variant="ghost"
       data-selection-action="align_right"
       aria-label="Align Right"
       disabled={Boolean(p.disabled)}
@@ -62,6 +64,7 @@
   </CanvasTooltip>
   <CanvasTooltip label="Align Top" side="top" disabled={Boolean(p.disabled)}>
     <Button
+      variant="ghost"
       data-selection-action="align_top"
       aria-label="Align Top"
       disabled={Boolean(p.disabled)}
@@ -73,6 +76,7 @@
   </CanvasTooltip>
   <CanvasTooltip label="Align Vertical Centers" side="top" disabled={Boolean(p.disabled)}>
     <Button
+      variant="ghost"
       data-selection-action="align_middle"
       aria-label="Align Vertical Centers"
       disabled={Boolean(p.disabled)}
@@ -84,6 +88,7 @@
   </CanvasTooltip>
   <CanvasTooltip label="Align Bottom" side="top" disabled={Boolean(p.disabled)}>
     <Button
+      variant="ghost"
       data-selection-action="align_bottom"
       aria-label="Align Bottom"
       disabled={Boolean(p.disabled)}
@@ -95,6 +100,7 @@
   </CanvasTooltip>
   <CanvasTooltip label="Distribute Horizontally" side="top" disabled={isDistributeDisabled}>
     <Button
+      variant="ghost"
       data-selection-action="distribute_horizontal"
       aria-label="Distribute Horizontally"
       disabled={isDistributeDisabled}
@@ -106,6 +112,7 @@
   </CanvasTooltip>
   <CanvasTooltip label="Distribute Vertically" side="top" disabled={isDistributeDisabled}>
     <Button
+      variant="ghost"
       data-selection-action="distribute_vertical"
       aria-label="Distribute Vertically"
       disabled={isDistributeDisabled}
