@@ -5,7 +5,9 @@ A docked, vim-first threads sidebar. For why it's shaped this way, read [DESIGN.
 ## Model
 
 One append-only log, held by the renderer's store (LiveStore, in the page's storage, synced with
-the hub: docs/livestore.md). Everything else is a projection of the log (`src/shared/model.ts`).
+the hub: docs/livestore.md); main keeps a copy of the hub's, `events.jsonl`, in
+`~/Library/Application Support/Context/` (`SIDEBAR_DATA` moves it). Everything else is a
+projection of the log (`src/shared/model.ts`), which main and the renderer each replay.
 
 - **Events** are present tense, the vocabulary in docs/vocabulary.md.
   - Each carries `{id, type, at, actor, device, data}`, its data checked against its type's
@@ -205,10 +207,10 @@ On photon:
 
 - `node scripts/cdp.ts 9334 shot|eval|keys|type …`, from
   `~/dev/note-agent`, drives the renderer.
-- The app runs under launchd (`com.vinhowe.note-sidebar`), so macOS attributes permissions to the
+- The app runs under launchd (`com.vinhowe.context`), so macOS attributes permissions to the
   app rather than to ssh.
 - It logs to `/tmp/sidebar.log`.
-- Which features get used is counted per minute in `~/Library/Logs/note-sidebar/usage/` (never
+- Which features get used is counted per minute in `~/Library/Logs/Context/usage/` (never
   text; see DESIGN.md). `pnpm usage` on neutron reads it (over ssh, read only) with the hub's
   event log: never used since it existed, rarely, most, by area. `--from <folder>` reads a copy
   instead, `--all` keeps what an agent did over CDP.

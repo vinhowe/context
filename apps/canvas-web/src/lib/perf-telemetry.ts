@@ -12,6 +12,7 @@ export interface PerfHitchRecord {
   gesture: PerfGesture;
   zoom: number;
   loafScript?: string | undefined;
+  renderPhase?: string | undefined;
 }
 
 export interface PerfDisplayBudget {
@@ -44,11 +45,13 @@ export interface PerfBeaconPayload {
   p95_input_ms: number;
   p95_cpu_ms: number;
   p95_gpu_ms: number;
+  p95_gpu_exec_ms?: number | undefined;
   hitch_frames: number;
   gpu_error_count?: number | undefined;
   last_gpu_error?: string | undefined;
   device_lost_reason?: string | undefined;
   failed_live_uploads?: number | undefined;
+  gpu_pass_breakdown?: string | undefined;
   top_hitches: {
     gap_ms: number;
     input_ms: number;
@@ -58,6 +61,7 @@ export interface PerfBeaconPayload {
     gesture: string;
     zoom: number;
     loaf_script?: string | undefined;
+    render_phase?: string | undefined;
   }[];
 }
 
@@ -69,6 +73,7 @@ export interface PerfGpuSummaryInput {
   deviceLostReason?: string | null | undefined;
   failedLiveUploads?: number | undefined;
   lastUploadError?: string | null | undefined;
+  gpuPassBreakdown?: string | null | undefined;
 }
 
 const HITCH_TOLERANCE_MS = 1.5;
@@ -175,6 +180,7 @@ export function serializeTopHitches(hitches: readonly PerfHitchRecord[]): PerfBe
       gesture: h.gesture,
       zoom: h.zoom,
       ...(h.loafScript ? { loaf_script: h.loafScript } : {}),
+      ...(h.renderPhase ? { render_phase: h.renderPhase } : {}),
     }));
 }
 
@@ -186,6 +192,7 @@ export function pickBeaconGpuFields(gpu: PerfGpuSummaryInput | null | undefined)
   if (gpu.lastGpuError) out.last_gpu_error = gpu.lastGpuError;
   if (gpu.deviceLostReason) out.device_lost_reason = gpu.deviceLostReason;
   if (gpu.failedLiveUploads) out.failed_live_uploads = gpu.failedLiveUploads;
+  if (gpu.gpuPassBreakdown) out.gpu_pass_breakdown = gpu.gpuPassBreakdown;
   return out;
 }
 

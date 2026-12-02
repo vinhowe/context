@@ -17,17 +17,20 @@ export interface ImagePassOptions {
   nowMs?: (() => number) | undefined;
   mediaContext?: MediaRenderContext | undefined;
   hdrHeadroom?: number | undefined;
+  hdrCapable?: boolean | undefined;
 }
 
 export interface TextureEntry {
   texture: GpuTextureLike;
   bindGroup: unknown;
   isHdrReconstructed?: boolean | undefined;
+  isHdrTexture?: boolean | undefined;
 }
 
 export interface ResolvedSlot {
   state: number;
   bindGroup: unknown;
+  isHdr?: boolean | undefined;
 }
 
 export type FailureOrLoadingState = "loading" | "missing" | "corrupt";
@@ -214,6 +217,12 @@ export class ImageTextureCache {
     this.texByKey.delete(key);
     this.texByKey.set(key, entry);
     return entry;
+  }
+
+  rebindAll(device: GpuDeviceLike, pipeline: GpuPipelineLike, sampler: unknown): void {
+    for (const entry of this.texByKey.values()) {
+      entry.bindGroup = makeImageTextureBindGroup(device, pipeline, sampler, entry.texture);
+    }
   }
 
   touchLatestPdf(pageKey: string): TextureEntry | null {

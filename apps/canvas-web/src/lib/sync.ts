@@ -12,6 +12,13 @@ import { canvasApiUrl, canvasWsUrl } from "./host-config.ts";
 
 export type SyncStatus = "idle" | "online" | "syncing" | "offline";
 
+export interface CanvasSyncHandle {
+  start(): void;
+  flushOutbox(): void;
+  sendPresence(screenX: number, screenY: number, visible: boolean, force?: boolean): void;
+  dispose(): void;
+}
+
 export interface SyncTransportCallbacks {
   onStatusChange: (status: SyncStatus, pending: number) => void;
   onRemoteUpdate: () => void;
@@ -53,7 +60,7 @@ function resolveDisplayName(options: SyncTransportOptions | undefined, isGuest: 
 }
 
 /** Thin browser WebSocket transport driving Rust's sans-IO `SyncClient`. */
-export class CanvasSyncTransport {
+export class CanvasSyncTransport implements CanvasSyncHandle {
   private readonly bridge: CanvasBridge;
   private readonly boardId: string;
   private readonly callbacks: SyncTransportCallbacks;

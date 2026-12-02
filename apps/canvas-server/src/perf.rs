@@ -37,6 +37,8 @@ pub struct PerfHitchSample {
     pub zoom: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub loaf_script: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub render_phase: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -75,6 +77,8 @@ pub struct PerfBeaconInput {
     #[serde(default)]
     pub p95_gpu_ms: f64,
     #[serde(default)]
+    pub p95_gpu_exec_ms: f64,
+    #[serde(default)]
     pub hitch_frames: u32,
     #[serde(default)]
     pub gpu_error_count: u32,
@@ -84,6 +88,8 @@ pub struct PerfBeaconInput {
     pub device_lost_reason: Option<String>,
     #[serde(default)]
     pub failed_live_uploads: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gpu_pass_breakdown: Option<String>,
     #[serde(default)]
     pub top_hitches: Vec<PerfHitchSample>,
 }
@@ -108,6 +114,7 @@ pub struct PerfSummaryQuery {
     pub limit: Option<usize>,
     pub platform: Option<String>,
     pub commit: Option<String>,
+    pub board_id: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -123,10 +130,13 @@ pub struct PerfGroupSummary {
     pub p95_input_ms: f64,
     pub p95_cpu_ms: f64,
     pub p95_gpu_ms: f64,
+    pub p95_gpu_exec_ms: f64,
     pub gpu_errors: u32,
     pub failed_live_uploads: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_gpu_error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gpu_pass_breakdown: Option<String>,
     pub worst_hitches: Vec<PerfHitchSample>,
 }
 
@@ -140,44 +150,27 @@ fn clamp_str(raw: &str, max_len: usize) -> String {
     raw.trim().chars().take(max_len).collect()
 }
 
+fn clamp_opt(raw: Option<String>, max_len: usize) -> Option<String> {
+    raw.map(|s| clamp_str(&s, max_len))
+        .filter(|s| !s.is_empty())
+}
+
 fn sanitize_beacon(mut input: PerfBeaconInput) -> Result<PerfBeaconInput, &'static str> {
     input.platform = clamp_str(&input.platform, 32);
     if input.platform.is_empty() {
         return Err("platform is required");
     }
-    input.device = input
-        .device
-        .as_deref()
-        .map(|s| clamp_str(s, 64))
-        .filter(|s| !s.is_empty());
-    input.commit = input
-        .commit
-        .as_deref()
-        .map(|s| clamp_str(s, 40))
-        .filter(|s| !s.is_empty());
-    input.board_id = input
-        .board_id
-        .as_deref()
-        .map(|s| clamp_str(s, 64))
-        .filter(|s| !s.is_empty());
-    input.last_gpu_error = input
-        .last_gpu_error
-        .as_deref()
-        .map(|s| clamp_str(s, 160))
-        .filter(|s| !s.is_empty());
-    input.device_lost_reason = input
-        .device_lost_reason
-        .as_deref()
-        .map(|s| clamp_str(s, 80))
-        .filter(|s| !s.is_empty());
+    input.device = clamp_opt(input.device, 64);
+    input.commit = clamp_opt(input.commit, 40);
+    input.board_id = clamp_opt(input.board_id, 64);
+    input.last_gpu_error = clamp_opt(input.last_gpu_error, 160);
+    input.device_lost_reason = clamp_opt(input.device_lost_reason, 80);
+    input.gpu_pass_breakdown = clamp_opt(input.gpu_pass_breakdown, 160);
     input.top_hitches.truncate(MAX_TOP_HITCHES);
     for h in &mut input.top_hitches {
         h.gesture = clamp_str(&h.gesture, 32);
-        h.loaf_script = h
-            .loaf_script
-            .as_deref()
-            .map(|s| clamp_str(s, 120))
-            .filter(|s| !s.is_empty());
+        h.loaf_script = clamp_opt(h.loaf_script.take(), 120);
+        h.render_phase = clamp_opt(h.render_phase.take(), 120);
     }
     Ok(input)
 }
@@ -232,6 +225,11 @@ fn summarize_group(
     let p95_inputs: Vec<f64> = items.iter().map(|b| b.p95_input_ms).collect();
     let cpu_p95_samples: Vec<f64> = items.iter().map(|b| b.p95_cpu_ms).collect();
     let gpu_p95_samples: Vec<f64> = items.iter().map(|b| b.p95_gpu_ms).collect();
+    let gpu_exec_samples: Vec<f64> = items
+        .iter()
+        .map(|b| b.p95_gpu_exec_ms)
+        .filter(|v| *v > 0.0)
+        .collect();
     let total_active_sec =
         ((items.iter().map(|b| b.active_ms).sum::<f64>() / 1000.0) * 10.0).round() / 10.0;
     let max_worst_1s = items
@@ -256,6 +254,10 @@ fn summarize_group(
             .clone()
             .or_else(|| b.device_lost_reason.clone())
     });
+    let gpu_pass_breakdown = items
+        .iter()
+        .rev()
+        .find_map(|b| b.gpu_pass_breakdown.clone());
 
     PerfGroupSummary {
         commit,
@@ -269,9 +271,11 @@ fn summarize_group(
         p95_input_ms: percentile_f64(&p95_inputs, 95),
         p95_cpu_ms: percentile_f64(&cpu_p95_samples, 95),
         p95_gpu_ms: percentile_f64(&gpu_p95_samples, 95),
+        p95_gpu_exec_ms: percentile_f64(&gpu_exec_samples, 95),
         gpu_errors,
         failed_live_uploads,
         last_gpu_error,
+        gpu_pass_breakdown,
         worst_hitches,
     }
 }
@@ -281,6 +285,7 @@ pub fn summarize_beacons(
     limit: usize,
     platform_filter: Option<&str>,
     commit_filter: Option<&str>,
+    board_filter: Option<&str>,
 ) -> PerfSummaryResponse {
     let path = perf_log_path(data_dir);
     let Ok(raw) = fs::read_to_string(&path) else {
@@ -300,6 +305,7 @@ pub fn summarize_beacons(
                         .as_deref()
                         .is_some_and(|bc| bc.starts_with(c))
                 })
+                && board_filter.is_none_or(|b| r.beacon.board_id.as_deref() == Some(b))
         })
         .collect();
     if records.len() > limit {
@@ -371,6 +377,7 @@ pub async fn perf_summary_handler(
             limit,
             query.platform.as_deref(),
             query.commit.as_deref(),
+            query.board_id.as_deref(),
         )
     })
     .await
@@ -417,11 +424,13 @@ mod tests {
                 p95_input_ms: 3.1,
                 p95_cpu_ms: 1.8,
                 p95_gpu_ms: 2.4,
+                p95_gpu_exec_ms: 14.2,
                 hitch_frames: 2,
                 gpu_error_count: 1,
                 last_gpu_error: Some("validation error".into()),
                 device_lost_reason: None,
                 failed_live_uploads: 0,
+                gpu_pass_breakdown: Some("pass: slug=31.2ms image=4.0ms".into()),
                 top_hitches: vec![PerfHitchSample {
                     gap_ms: 21.0,
                     input_ms: 3.5,
@@ -431,21 +440,27 @@ mod tests {
                     gesture: "pan_zoom".into(),
                     zoom: 1.5,
                     loaf_script: None,
+                    render_phase: Some("acq=7ms enc=2ms".into()),
                 }],
             },
         )
         .unwrap();
 
-        let summary = summarize_beacons(&dir, 50, Some("ipad"), Some("abc"));
+        let summary = summarize_beacons(&dir, 50, Some("ipad"), Some("abc"), Some("home"));
         assert_eq!(summary.total_beacons, 1);
         assert_eq!(summary.groups.len(), 1);
         let g = &summary.groups[0];
         assert_eq!(g.commit, "abc12345");
         assert_eq!(g.platform, "ipad");
         assert!((g.p50_hitch_ms_per_sec - 4.5).abs() < 1e-6);
+        assert!((g.p95_gpu_exec_ms - 14.2).abs() < 1e-6);
         assert!((g.max_worst_1s_hitch_ms_per_sec - 14.0).abs() < 1e-6);
         assert_eq!(g.worst_hitches.len(), 1);
         assert!((g.worst_hitches[0].gpu_ms - 8.9).abs() < 1e-6);
+        assert_eq!(
+            g.worst_hitches[0].render_phase.as_deref(),
+            Some("acq=7ms enc=2ms")
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 }

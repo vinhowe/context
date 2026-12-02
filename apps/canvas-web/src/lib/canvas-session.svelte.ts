@@ -38,7 +38,7 @@ import { openHostPalette } from "#lib/host-config";
 import type { RawKeyEvent, ToolMode } from "#lib/input";
 import type { VimSubMode } from "#lib/live-preview";
 import { saveUserPrefs } from "#lib/prefs-sync";
-import type { CanvasSyncTransport, SyncStatus } from "#lib/sync";
+import type { CanvasSyncHandle, SyncStatus } from "#lib/sync";
 import {
   type ActionDescriptor,
   type CanvasBridge,
@@ -76,7 +76,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   canvasEl: HTMLCanvasElement | undefined = undefined;
   bridge: CanvasBridge | null = null;
   renderer: SurfaceRenderer | null = null;
-  syncTransport: CanvasSyncTransport | null = null;
+  syncTransport: CanvasSyncHandle | null = null;
   sessionManager: BoardSessionManager | null = null;
   liveFrameCoord: LiveFrameCoordinator | null = null;
   hoverPos: { x: number; y: number } | null = null;
@@ -399,7 +399,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   setResources(res: {
     bridge: CanvasBridge | null;
     renderer: SurfaceRenderer | null;
-    sync: CanvasSyncTransport | null;
+    sync: CanvasSyncHandle | null;
   }): void {
     this.bridge = res.bridge;
     this.renderer = res.renderer;

@@ -26,7 +26,7 @@ import { BlobCache } from "#lib/media/blob-cache";
 import { attachMediaDropPaste } from "#lib/media/media-import";
 import { resetMediaImportUi } from "#lib/media/media-import-ui";
 import { PdfRasterizer } from "#lib/media/pdf-rasterizer";
-import type { CanvasSyncTransport, SyncStatus } from "#lib/sync";
+import type { CanvasSyncHandle, SyncStatus } from "#lib/sync";
 import type { ActionDescriptor, CanvasBridge, PeerCursor, ToolPrefsSnapshot } from "#lib/wasm/bridge";
 
 export type { LiveAppFrameStatus, LiveFrameCoordinator };
@@ -37,7 +37,7 @@ export const EMPTY_LIVE_FRAME_STATUSES: ReadonlyMap<string, LiveAppFrameStatus> 
 export interface CanvasRuntimeSession {
   bridge: CanvasBridge | null;
   renderer: SurfaceRenderer | null;
-  syncTransport: CanvasSyncTransport | null;
+  syncTransport: CanvasSyncHandle | null;
   sessionManager: BoardSessionManager | null;
   liveFrameCoord: LiveFrameCoordinator | null;
   liveFrameStatuses: ReadonlyMap<string, LiveAppFrameStatus>;
@@ -57,7 +57,7 @@ export interface CanvasRuntimeSession {
   setResources(res: {
     bridge: CanvasBridge | null;
     renderer: SurfaceRenderer | null;
-    sync: CanvasSyncTransport | null;
+    sync: CanvasSyncHandle | null;
   }): void;
   setMetadata(meta: { boards: BoardSummary[]; folders: FolderSummary[]; currentTitle: string }): void;
   setSyncStatus(status: SyncStatus, pending: number): void;
@@ -141,11 +141,14 @@ function createRuntimeInput(
 function createRuntimeSession(
   session: CanvasRuntimeSession,
   media: { blobCache: BlobCache; pdfRasterizer: PdfRasterizer },
-  getBoot: () => ResolvedBootSession,
-  setBoot: (boot: ResolvedBootSession) => void,
+  hooks: {
+    getBoot: () => ResolvedBootSession;
+    setBoot: (boot: ResolvedBootSession) => void;
+    onGpuExec?: (execMs: number) => void;
+  },
 ) {
   const syncMedia = (renderer: SurfaceRenderer | null, markDirty: () => void): void => {
-    const boot = getBoot();
+    const boot = hooks.getBoot();
     renderer?.setMediaContext?.({
       boardId: boot.boardId,
       isGuest: boot.isGuest,
@@ -163,12 +166,13 @@ function createRuntimeSession(
     return createBoardSessionManager(createBrowserBoardDeps(media, onFontsUpdated), {
       getToolMode: () => session.toolMode,
       onSessionResolved: (boot) => {
-        setBoot(boot);
+        hooks.setBoot(boot);
         syncMedia(session.renderer, markDirty);
         session.bootSession = boot;
       },
       onResourcesChanged: (res) => {
         res.bridge?.canvas.setHtmlInCanvasEnabled(Boolean(res.renderer?.supportsHtmlInCanvas));
+        res.renderer?.setGpuExecCallback?.(hooks.onGpuExec ?? null);
         syncMedia(res.renderer, markDirty);
         session.setResources(res);
       },
@@ -290,12 +294,11 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, session: CanvasRuntime
   const input = createRuntimeInput(el, session, { cam, markDirty, schedule: () => loop?.schedule() });
   const cleanups = mountRuntimeCleanups(el, session, media, { profiler, getBoot: () => currentBoot, markDirty });
   input.attach();
-  const mgr = createRuntimeSession(
-    session,
-    media,
-    () => currentBoot,
-    (boot) => (currentBoot = boot),
-  )(markDirty, () => input.resetForBoardSwitch());
+  const mgr = createRuntimeSession(session, media, {
+    getBoot: () => currentBoot,
+    setBoot: (boot) => (currentBoot = boot),
+    onGpuExec: (ms) => profiler.noteGpuExec(ms),
+  })(markDirty, () => input.resetForBoardSwitch());
   session.sessionManager = mgr;
   loop = createCanvasRafLoop({
     signal: abort.signal,
@@ -303,7 +306,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, session: CanvasRuntime
     isActive: () => session.active,
     input,
     onDirty: markDirty,
-    onWake: () => profiler.noteWakeFromIdle(),
+    onWake: (scheduledAtMs, idleSleepMs) => profiler.noteWakeFromIdle(scheduledAtMs, idleSleepMs),
     onStep: (dtSecs, isDark) => stepHostFrame(el, { dtSecs, isDark }, session, { viewportSize: vp.size, profiler }),
   });
   session.wakeLoop = () => loop.schedule();

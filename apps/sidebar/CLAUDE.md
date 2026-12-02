@@ -15,6 +15,8 @@ Read `DESIGN.md` here first. What follows are the ideas a change must not break.
   goes back where it came from. Vim keys everywhere, and the README's key list stays true.
 - **One contract between processes** (`src/shared/ipc.ts`). Nothing reactive crosses it: send
   plain values (`$state.snapshot`), never a Svelte proxy.
-- **Two machines.** Built on neutron, run on photon (macOS, case-insensitive file names). Test
-  against `SIDEBAR_DATA=/tmp/sidebar-test` (in photon's `~/.note-sidebar.env`) and restore real data
-  afterwards.
+- **Two machines.** Built on neutron, run on photon (macOS, case-insensitive file names: never
+  two files that differ only by case). Test against `SIDEBAR_DATA=/tmp/sidebar-test` (in photon's
+  `~/.context.env`) and restore real data afterwards.
+- **After changing the renderer,** run `pnpm test:behavior`; if the change is intended, record it
+  with `--update` in the same commit.

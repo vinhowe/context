@@ -2,6 +2,7 @@ import type { CanvasFrameProfiler } from "#lib/canvas-perf";
 import type { BoardSessionDeps } from "#lib/board-session";
 import { createBoard, listBoards, listFolders } from "#lib/boards-api";
 import { oklchToLinearRgba } from "#lib/color";
+import { createVirtualStressSync, isVirtualStressBoard } from "#lib/dev-stress-board";
 import type { ImagePassOptions } from "#lib/gpu/image-pass";
 import type { HoverReticle, SurfaceRenderer } from "#lib/gpu/types";
 import { createWebGpuRenderer } from "#lib/gpu/webgpu-renderer";
@@ -9,7 +10,7 @@ import { resolveBootSession } from "#lib/guest";
 import { CanvasInputController, type PointerDownArgs, type RawKeyEvent, type ToolMode } from "#lib/input";
 import { loadUserPrefsJson, setGuestSessionMode } from "#lib/prefs-sync";
 import { formatCanvasCursor, isCoarsePrimaryPointer, observePrimaryInputCoarse } from "#lib/selection-overlay";
-import { CanvasSyncTransport } from "#lib/sync";
+import { type CanvasSyncHandle, CanvasSyncTransport } from "#lib/sync";
 import {
   type CanvasBridge,
   createCanvasBridge,
@@ -20,7 +21,7 @@ import {
 
 export interface InputBindings {
   getBridge: () => CanvasBridge | null;
-  getSync: () => CanvasSyncTransport | null;
+  getSync: () => CanvasSyncHandle | null;
   getToolMode: () => ToolMode;
   getSpacePanning: () => boolean;
   setSpacePanning: (active: boolean) => void;
@@ -207,6 +208,7 @@ function renderCanvasFrame(args: RenderFrameArgs): void {
     gpuRenderMs: tEnd - tAfterWasm,
     cpuMs: tEnd - tStart,
     zoom: view.zoom,
+    renderPhase: args.renderer.lastSlowRenderPhase?.(),
   });
 }
 
@@ -214,7 +216,7 @@ function renderCanvasFrame(args: RenderFrameArgs): void {
 export function createBrowserBoardDeps(
   mediaOptions?: ImagePassOptions,
   onFontsUpdated?: () => void,
-): BoardSessionDeps<CanvasBridge, SurfaceRenderer, CanvasSyncTransport> {
+): BoardSessionDeps<CanvasBridge, SurfaceRenderer, CanvasSyncHandle> {
   return {
     resolveSession: resolveBootSession,
     setGuestMode: setGuestSessionMode,
@@ -225,7 +227,10 @@ export function createBrowserBoardDeps(
       return bridge;
     },
     loadPrefs: loadUserPrefsJson,
-    createSync: (bridge, boardId, callbacks, opts) => new CanvasSyncTransport(bridge, boardId, callbacks, opts),
+    createSync: (bridge, boardId, callbacks, opts) =>
+      isVirtualStressBoard(boardId)
+        ? createVirtualStressSync(bridge, callbacks, mediaOptions?.blobCache)
+        : new CanvasSyncTransport(bridge, boardId, callbacks, opts),
     listBoards,
     listFolders,
     createBoard: (input) => createBoard(input ?? {}),

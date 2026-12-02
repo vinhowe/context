@@ -16,6 +16,7 @@ interface HitchSample {
   gesture: string;
   zoom: number;
   loaf_script?: string;
+  render_phase?: string;
 }
 
 interface GroupSummary {
@@ -30,9 +31,11 @@ interface GroupSummary {
   p95_input_ms: number;
   p95_cpu_ms: number;
   p95_gpu_ms: number;
+  p95_gpu_exec_ms?: number;
   gpu_errors?: number;
   failed_live_uploads?: number;
   last_gpu_error?: string;
+  gpu_pass_breakdown?: string;
   worst_hitches: HitchSample[];
 }
 
@@ -45,9 +48,11 @@ const baseUrl = (parseFlag("--url") ?? process.env.CANVAS_SERVER_URL ?? "http://
 const params = new URLSearchParams();
 const platform = parseFlag("--platform");
 const commit = parseFlag("--commit");
+const board = parseFlag("--board");
 const limit = parseFlag("--limit");
 if (platform) params.set("platform", platform);
 if (commit) params.set("commit", commit);
+if (board) params.set("board_id", board);
 if (limit) params.set("limit", limit);
 
 const url = `${baseUrl}/api/perf/summary${params.size > 0 ? `?${params.toString()}` : ""}`;
@@ -64,6 +69,7 @@ if (data.groups.length === 0) {
 
 console.log(`Perf telemetry (${data.total_beacons} beacons from ${baseUrl}):\n`);
 for (const g of data.groups) {
+  const gpuExecTag = (g.p95_gpu_exec_ms ?? 0) > 0 ? `  gpuExec=${g.p95_gpu_exec_ms}ms` : "";
   const errTag =
     (g.gpu_errors ?? 0) > 0 || (g.failed_live_uploads ?? 0) > 0
       ? `  gpuErr=${g.gpu_errors ?? 0} uploadFail=${g.failed_live_uploads ?? 0}`
@@ -71,13 +77,15 @@ for (const g of data.groups) {
   console.log(
     `${g.commit.slice(0, 8)}  ${g.platform.padEnd(8)}  n=${String(g.beacons).padEnd(3)}  active=${g.total_active_sec}s  ` +
       `hitch=${g.p50_hitch_ms_per_sec}/${g.p95_hitch_ms_per_sec} ms/s (worst1s ${g.max_worst_1s_hitch_ms_per_sec})  ` +
-      `p95=${g.p95_frame_ms}ms  in=${g.p95_input_ms}ms  cpu=${g.p95_cpu_ms}ms  gpu=${g.p95_gpu_ms}ms${errTag}`,
+      `p95=${g.p95_frame_ms}ms  in=${g.p95_input_ms}ms  cpu=${g.p95_cpu_ms}ms  gpu=${g.p95_gpu_ms}ms${gpuExecTag}${errTag}`,
   );
   if (g.last_gpu_error) console.log(`   ! lastGpuError: ${g.last_gpu_error}`);
+  if (g.gpu_pass_breakdown) console.log(`   ⏱ ${g.gpu_pass_breakdown}`);
   for (const h of g.worst_hitches.slice(0, 3)) {
+    const phase = h.render_phase ? ` [${h.render_phase}]` : "";
     const loaf = h.loaf_script ? ` loaf=${h.loaf_script}` : "";
     console.log(
-      `   ↳ ${h.gesture || "other"} ${h.gap_ms.toFixed(1)}ms (in ${h.input_ms.toFixed(1)}, cpu ${h.cpu_ms.toFixed(1)}, wasm ${h.wasm_ms.toFixed(1)}, gpu ${h.gpu_ms.toFixed(1)}, z=${h.zoom.toFixed(2)}${loaf})`,
+      `   ↳ ${h.gesture || "other"} ${h.gap_ms.toFixed(1)}ms (in ${h.input_ms.toFixed(1)}, cpu ${h.cpu_ms.toFixed(1)}, wasm ${h.wasm_ms.toFixed(1)}, gpu ${h.gpu_ms.toFixed(1)}${phase}, z=${h.zoom.toFixed(2)}${loaf})`,
     );
   }
 }

@@ -66,14 +66,22 @@ ssh "$REMOTE" "env UPDATE_B64=$UPDATE_B64 BUILD_COMMIT=$COMMIT NOW=$NOW bash -lc
   printf \"%s\" \"\$UPDATE_B64\" | base64 -d > out.staging/update.json && printf \"\n\" >> out.staging/update.json
   rm -rf out.next && mv out.staging out.next
   bash context-app.sh >/tmp/context-app.log 2>&1 && tail -1 /tmp/context-app.log || { echo CONTEXT_APP_FAILED; tail -5 /tmp/context-app.log; }
-  PL=~/Library/LaunchAgents/com.vinhowe.note-sidebar.plist
-  if [ \"\$NOW\" = \"1\" ] || ! launchctl print gui/\$(id -u)/com.vinhowe.note-sidebar >/dev/null 2>&1; then
-    cmp -s com.vinhowe.note-sidebar.plist \"\$PL\" || { cp com.vinhowe.note-sidebar.plist \"\$PL\"; launchctl bootout gui/\$(id -u)/com.vinhowe.note-sidebar 2>/dev/null || true;
-      for i in 1 2 3 4 5 6 7 8 9 10; do launchctl print gui/\$(id -u)/com.vinhowe.note-sidebar >/dev/null 2>&1 || break; sleep 0.5; done; true; }
-    launchctl print gui/\$(id -u)/com.vinhowe.note-sidebar >/dev/null 2>&1 || launchctl bootstrap gui/\$(id -u) \"\$PL\"
+  PL=~/Library/LaunchAgents/com.vinhowe.context.plist
+  OLD_PL=~/Library/LaunchAgents/com.vinhowe.note-sidebar.plist
+  RUNNING_NEW=0; launchctl print gui/\$(id -u)/com.vinhowe.context >/dev/null 2>&1 && RUNNING_NEW=1 || true
+  RUNNING_OLD=0; launchctl print gui/\$(id -u)/com.vinhowe.note-sidebar >/dev/null 2>&1 && RUNNING_OLD=1 || true
+  if [ \"\$NOW\" = \"1\" ] || { [ \"\$RUNNING_NEW\" = \"0\" ] && [ \"\$RUNNING_OLD\" = \"0\" ]; }; then
+    if [ \"\$RUNNING_OLD\" = \"1\" ] || [ -f \"\$OLD_PL\" ]; then
+      launchctl bootout gui/\$(id -u)/com.vinhowe.note-sidebar 2>/dev/null || true
+      for i in 1 2 3 4 5 6 7 8 9 10; do launchctl print gui/\$(id -u)/com.vinhowe.note-sidebar >/dev/null 2>&1 || break; sleep 0.5; done; true
+      rm -f \"\$OLD_PL\"
+    fi
+    cmp -s com.vinhowe.context.plist \"\$PL\" || { cp com.vinhowe.context.plist \"\$PL\"; launchctl bootout gui/\$(id -u)/com.vinhowe.context 2>/dev/null || true;
+      for i in 1 2 3 4 5 6 7 8 9 10; do launchctl print gui/\$(id -u)/com.vinhowe.context >/dev/null 2>&1 || break; sleep 0.5; done; true; }
+    launchctl print gui/\$(id -u)/com.vinhowe.context >/dev/null 2>&1 || launchctl bootstrap gui/\$(id -u) \"\$PL\"
     : > /tmp/sidebar.log
-    touch /tmp/note-sidebar-restarting
-    launchctl kickstart -k gui/\$(id -u)/com.vinhowe.note-sidebar
+    touch /tmp/context-restarting
+    launchctl kickstart -k gui/\$(id -u)/com.vinhowe.context
     for i in \$(seq 1 30); do curl -s localhost:9334/json >/dev/null && break; sleep 0.5; done; sleep 1
     node ../../scripts/cdp.ts 9334 shot /tmp/sidebar-shot.png 2>&1 || true
     echo ===LOG===; tail -12 /tmp/sidebar.log

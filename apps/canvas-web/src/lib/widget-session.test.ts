@@ -363,4 +363,56 @@ void describe("createWidgetController & blast-radius isolation", () => {
     assert.equal(isSafeImageDataUrl(h.widgets.get("w1")?.snapshot_data_url ?? ""), true);
     assert.equal(decodeURIComponent(h.widgets.get("w1")?.snapshot_data_url ?? "").includes("step-7"), true);
   });
+
+  void it("skips zoom-out raster capture for unchanged widgets and serializes missing-snapshot captures 1 at a time", async () => {
+    let zoom = 1;
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const capturedIds: string[] = [];
+    const resolvers: (() => void)[] = [];
+    const widgets = [
+      makeWidget({ node_id: "w1", snapshot_data_url: null }),
+      makeWidget({ node_id: "w2", snapshot_data_url: null }),
+    ];
+    const ctrl = createWidgetController({
+      readVisibleWidgets: () =>
+        widgets.map((w) => ({ ...w, zoom, screen_width: 300 * zoom, screen_height: 200 * zoom })),
+      readActiveWidgetSession: () => null,
+      beginWidgetInteractionAt: () => null,
+      endWidgetInteraction: () => undefined,
+      updateWidgetState: () => true,
+      updateWidgetRuntime: (c) => {
+        const target = widgets.find((w) => w.node_id === c.nodeId);
+        if (target && c.snapshotDataUrl) target.snapshot_data_url = c.snapshotDataUrl;
+        return true;
+      },
+      captureRasterSnapshot: async (req) => {
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        capturedIds.push(req.nodeId);
+        await new Promise<void>((resolve) => resolvers.push(resolve));
+        inFlight -= 1;
+        return "data:image/png;base64,iVBORw0KGgo=";
+      },
+      onWidgetsUpdated: () => undefined,
+      onCommitUi: () => undefined,
+    });
+
+    // Initial refresh sees 2 widgets without snapshots -> must serialize 1 at a time
+    ctrl.refresh();
+    assert.equal(maxInFlight, 1);
+    assert.deepEqual(capturedIds, ["w1"]);
+    resolvers.shift()?.();
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+    assert.equal(maxInFlight, 1);
+    assert.deepEqual(capturedIds, ["w1", "w2"]);
+    resolvers.shift()?.();
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+
+    // Zooming out below 0.38 evicts unchanged widgets WITHOUT re-triggering raster capture
+    zoom = 0.25;
+    ctrl.refresh();
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+    assert.deepEqual(capturedIds, ["w1", "w2"]);
+  });
 });

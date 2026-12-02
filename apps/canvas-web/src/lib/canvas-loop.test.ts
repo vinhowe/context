@@ -198,54 +198,100 @@ void describe("createCanvasRafLoop", () => {
     assert.equal(dom.pendingCount(), 0);
   });
 
-  void it("only fires onWake after genuine idle pauses (>60ms), never between consecutive wheel pan frames", () => {
+  void it("reports exact (scheduledAtMs, idleSleepMs) to onWake whenever schedule() arms an idle loop", () => {
     const dom = installFakeDom();
     cleanup = dom.restore;
     const abort = new AbortController();
     let clock = 1000;
-    let wakes = 0;
+    const wakes: { scheduledAtMs: number; idleSleepMs: number }[] = [];
 
     const loop = createCanvasRafLoop({
       signal: abort.signal,
       now: () => clock,
       input: { flushFrame: () => false, hasPendingFrame: () => false },
       onDirty: () => undefined,
+      onWake: (scheduledAtMs, idleSleepMs) => {
+        wakes.push({ scheduledAtMs, idleSleepMs });
+      },
+      onStep: () => false,
+    });
+
+    // Initial start wakes once with infinite idle sleep
+    loop.start();
+    assert.deepEqual(wakes[0], { scheduledAtMs: 1000, idleSleepMs: Number.POSITIVE_INFINITY });
+    // Redundant schedule() while RAF is already armed must NOT call onWake again
+    clock = 1004;
+    loop.schedule();
+    assert.equal(wakes.length, 1);
+
+    clock = 1008;
+    assert.equal(dom.flushNext(clock), true);
+
+    // Consecutive 8ms wheel tick reports idleSleepMs = 8ms (continuous)
+    clock = 1016;
+    loop.schedule();
+    assert.deepEqual(wakes[1], { scheduledAtMs: 1016, idleSleepMs: 8 });
+    clock = 1017;
+    assert.equal(dom.flushNext(clock), true);
+
+    // Slow 110ms frame followed immediately (2ms later) reports idleSleepMs = 2ms
+    clock = 1033;
+    loop.schedule();
+    assert.deepEqual(wakes[2], { scheduledAtMs: 1033, idleSleepMs: 16 });
+    clock = 1143;
+    assert.equal(dom.flushNext(clock), true);
+    clock = 1145;
+    loop.schedule();
+    assert.deepEqual(wakes[3], { scheduledAtMs: 1145, idleSleepMs: 2 });
+    clock = 1153;
+    assert.equal(dom.flushNext(clock), true);
+
+    // 45ms trackpad deceleration pause & 150ms idle pause both report exact idleSleepMs
+    clock = 1198;
+    loop.schedule();
+    assert.deepEqual(wakes[4], { scheduledAtMs: 1198, idleSleepMs: 45 });
+    clock = 1200;
+    assert.equal(dom.flushNext(clock), true);
+
+    clock = 1350;
+    loop.schedule();
+    assert.deepEqual(wakes[5], { scheduledAtMs: 1350, idleSleepMs: 150 });
+
+    loop.stop();
+  });
+
+  void it("ignores re-entrant schedule() called inside tick() via flushFrame/onDirty without arming extra RAF or firing onWake", () => {
+    const dom = installFakeDom();
+    cleanup = dom.restore;
+    const abort = new AbortController();
+    let clock = 1000;
+    let wakes = 0;
+    const loop = createCanvasRafLoop({
+      signal: abort.signal,
+      now: () => clock,
+      input: {
+        flushFrame: () => {
+          loop.schedule(); // simulates onPan -> markDirty -> loop.schedule()
+          return true;
+        },
+        hasPendingFrame: () => false,
+      },
+      onDirty: () => {
+        loop.schedule();
+      },
       onWake: () => {
         wakes += 1;
       },
       onStep: () => false,
     });
 
-    // Initial start wakes once
     loop.start();
     assert.equal(wakes, 1);
-    clock = 1008;
-    assert.equal(dom.flushNext(clock), true);
-
-    // Consecutive 120Hz & 60Hz trackpad wheel frames (8ms and 16ms later) must NOT fire onWake
     clock = 1016;
-    loop.schedule();
-    assert.equal(wakes, 1);
-    clock = 1017;
     assert.equal(dom.flushNext(clock), true);
-
-    clock = 1033;
-    loop.schedule();
+    // Must NOT have fired a second onWake or armed an extra idle RAF during tick()
     assert.equal(wakes, 1);
-    // Simulate a slow 110ms frame followed immediately (2ms later) by the next wheel tick
-    clock = 1143;
-    assert.equal(dom.flushNext(clock), true);
-    clock = 1145;
-    loop.schedule();
-    assert.equal(wakes, 1);
-    clock = 1153;
-    assert.equal(dom.flushNext(clock), true);
-
-    // Genuine 150ms idle pause MUST fire onWake so the idle gap is not counted as a hitch
-    clock = 1303;
-    loop.schedule();
-    assert.equal(wakes, 2);
-
+    assert.equal(dom.pendingCount(), 0);
     loop.stop();
   });
 });

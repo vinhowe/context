@@ -84,6 +84,27 @@ void describe("LiveWidgetBudget LRU & eligibility", () => {
     assert.deepEqual(r3.evictedIds.sort(), ["w1", "w3", "w4", "w5"]);
   });
 
+  void it("applies LOD zoom hysteresis (promote >=0.45, evict <0.38) to prevent boundary thrashing", () => {
+    const budget = new LiveWidgetBudget(LIVE_WIDGET_MAX_COUNT);
+    const opts = { readOnly: false, erroredIds: new Set<string>() };
+    const w = (zoom: number) => [makeWidget("w1", { zoom, screen_width: 480 * zoom, screen_height: 340 * zoom })];
+
+    // Below 0.45 does not mount
+    assert.equal(budget.reconcile(w(0.42), null, opts).liveIds.size, 0);
+    // Above 0.45 mounts
+    assert.equal(budget.reconcile(w(0.46), null, opts).liveIds.has("w1"), true);
+    // Dipping into hysteresis band (0.40) stays mounted without eviction
+    const mid = budget.reconcile(w(0.4), null, opts);
+    assert.equal(mid.liveIds.has("w1"), true);
+    assert.deepEqual(mid.evictedIds, []);
+    // Dropping below 0.38 evicts cleanly
+    const low = budget.reconcile(w(0.35), null, opts);
+    assert.equal(low.liveIds.size, 0);
+    assert.deepEqual(low.evictedIds, ["w1"]);
+    // Nudging back to 0.42 does not re-mount until >= 0.45
+    assert.equal(budget.reconcile(w(0.42), null, opts).liveIds.size, 0);
+  });
+
   void it("parses widgetWheel payloads strictly and projects zoomed/rotated coordinates to canvas space", () => {
     assert.deepEqual(
       parseWidgetWheelMessage({

@@ -6,6 +6,11 @@
   import { drawPerfSparkline, isPerfHudDevEnvironment, readPerfHudEnabled, writePerfHudEnabled } from "#lib/perf-hud";
   import type { PerfHitchRecord } from "#lib/perf-telemetry";
 
+  const {
+    isStressBoard = false,
+    onOpenStressBoard,
+  }: { isStressBoard?: boolean | undefined; onOpenStressBoard?: (() => void) | undefined } = $props();
+
   const GRAPH_W = 112;
   const GRAPH_H = 24;
   const POLL_MS = 100;
@@ -123,13 +128,28 @@
             <span>{`${stats.hitchMsPerSec.toFixed(1)} ms/s`}</span>
             <span class="text-muted-foreground">{`(1s peak ${stats.worst1sHitchMsPerSec.toFixed(0)})`}</span>
           </span>
-          <button
-            type="button"
-            class="cursor-pointer text-2xs text-muted-foreground hover:text-foreground"
-            onclick={resetSamples}
-          >
-            Clear
-          </button>
+          <div class="flex items-center gap-2">
+            {#if onOpenStressBoard}
+              <button
+                type="button"
+                class="cursor-pointer text-2xs text-primary hover:underline"
+                title="Open or reset ephemeral virtual perf stress board (never persisted)"
+                onclick={() => {
+                  onOpenStressBoard();
+                  resetSamples();
+                }}
+              >
+                {isStressBoard ? "Reset stress" : "Stress board"}
+              </button>
+            {/if}
+            <button
+              type="button"
+              class="cursor-pointer text-2xs text-muted-foreground hover:text-foreground"
+              onclick={resetSamples}
+            >
+              Clear
+            </button>
+          </div>
         </div>
         <div class="mt-1.5 flex items-center gap-2 text-2xs text-muted-foreground">
           <span>{`Input P95: ${stats.p95InputMs.toFixed(1)}ms`}</span>
@@ -151,6 +171,9 @@
                   <span>{`gpu ${h.gpuMs.toFixed(1)}`}</span>
                   <span>{`z${h.zoom.toFixed(1)}`}</span>
                 </div>
+                {#if h.renderPhase}
+                  <div class="truncate text-muted-foreground">GPU: {h.renderPhase}</div>
+                {/if}
                 {#if h.loafScript}
                   <div class="truncate text-muted-foreground">LoAF: {h.loafScript}</div>
                 {/if}

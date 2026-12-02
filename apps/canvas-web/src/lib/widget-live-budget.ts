@@ -5,9 +5,13 @@ import type { VisibleWidget } from "./wasm/widget-types.ts";
 export const LIVE_WIDGET_MAX_COUNT = 4;
 /** Minimum canvas zoom at which resting HTML widgets mount live (matches Rust Z-split threshold). */
 const LIVE_WIDGET_MIN_ZOOM = 0.45;
+/** Lower hysteresis threshold below which already-live resting HTML widgets evict cleanly. */
+const LIVE_WIDGET_EVICT_ZOOM = 0.38;
 /** Minimum physical CSS dimensions for a resting HTML widget to mount live (matches Rust). */
 const LIVE_WIDGET_MIN_SCREEN_W = 140;
 const LIVE_WIDGET_MIN_SCREEN_H = 100;
+const LIVE_WIDGET_EVICT_SCREEN_W = 115;
+const LIVE_WIDGET_EVICT_SCREEN_H = 82;
 
 export interface LiveWidgetReconcileOptions {
   readOnly: boolean;
@@ -19,16 +23,23 @@ export interface LiveWidgetReconcileResult {
   evictedIds: string[];
 }
 
-/** True when a visible widget qualifies for a live DOM iframe under the performance budget. */
-export function isWidgetLiveEligible(w: VisibleWidget, readOnly: boolean, erroredIds: ReadonlySet<string>): boolean {
+function meetsLiveLodThreshold(w: VisibleWidget, alreadyLive: boolean): boolean {
+  const minZoom = alreadyLive ? LIVE_WIDGET_EVICT_ZOOM : LIVE_WIDGET_MIN_ZOOM;
+  const minW = alreadyLive ? LIVE_WIDGET_EVICT_SCREEN_W : LIVE_WIDGET_MIN_SCREEN_W;
+  const minH = alreadyLive ? LIVE_WIDGET_EVICT_SCREEN_H : LIVE_WIDGET_MIN_SCREEN_H;
+  return w.zoom >= minZoom && w.screen_width >= minW && w.screen_height >= minH;
+}
+
+/** True when a visible widget qualifies for a live DOM iframe under the performance budget (with LOD hysteresis). */
+export function isWidgetLiveEligible(
+  w: VisibleWidget,
+  readOnly: boolean,
+  erroredIds: ReadonlySet<string>,
+  alreadyLive = false,
+): boolean {
   if (readOnly || w.bundle_id === "app.frame") return false;
   if (!w.html?.trim() || w.error_message || erroredIds.has(w.node_id)) return false;
-  if (w.is_interacting) return true;
-  return (
-    w.zoom >= LIVE_WIDGET_MIN_ZOOM &&
-    w.screen_width >= LIVE_WIDGET_MIN_SCREEN_W &&
-    w.screen_height >= LIVE_WIDGET_MIN_SCREEN_H
-  );
+  return w.is_interacting || meetsLiveLodThreshold(w, alreadyLive);
 }
 
 function widgetArea(w: VisibleWidget): number {
@@ -42,11 +53,12 @@ function widgetPriority(w: VisibleWidget, activeId: string | null): number {
 
 function collectEligible(
   widgets: readonly VisibleWidget[],
+  currentLive: ReadonlySet<string>,
   opts: LiveWidgetReconcileOptions,
 ): Map<string, VisibleWidget> {
   const out = new Map<string, VisibleWidget>();
   for (const w of widgets) {
-    if (isWidgetLiveEligible(w, opts.readOnly, opts.erroredIds)) out.set(w.node_id, w);
+    if (isWidgetLiveEligible(w, opts.readOnly, opts.erroredIds, currentLive.has(w.node_id))) out.set(w.node_id, w);
   }
   return out;
 }
@@ -174,7 +186,8 @@ export class LiveWidgetBudget {
     activeId: string | null,
     opts: LiveWidgetReconcileOptions,
   ): LiveWidgetReconcileResult {
-    const eligible = collectEligible(widgets, opts);
+    const currentSet = new Set(this.lru);
+    const eligible = collectEligible(widgets, currentSet, opts);
     const evictedIds: string[] = [];
     this.lru = this.lru.filter((id) => {
       if (eligible.has(id)) return true;
@@ -192,4 +205,45 @@ export class LiveWidgetBudget {
     evictExcess(this.lru, this.maxCount, activeId, evictedIds);
     return { liveIds: new Set(this.lru), evictedIds };
   }
+}
+
+export interface SerializedCaptureQueue<TReq> {
+  enqueue(key: string, req: TReq): void;
+  reset(): void;
+}
+
+/** Strictly 1-at-a-time deduplicated FIFO async queue with generation-based cancellation on reset. */
+export function createSerializedCaptureQueue<TReq>(
+  run: (key: string, req: TReq, isStale: () => boolean) => Promise<void>,
+): SerializedCaptureQueue<TReq> {
+  const queue = new Map<string, TReq>();
+  let running = false;
+  let gen = 0;
+
+  const drain = (): void => {
+    if (running) return;
+    const first = queue.entries().next();
+    if (first.done) return;
+    const [key, req] = first.value;
+    queue.delete(key);
+    running = true;
+    const myGen = gen;
+    void run(key, req, () => myGen !== gen)
+      .catch(() => undefined)
+      .finally(() => {
+        running = false;
+        if (myGen === gen) drain();
+      });
+  };
+
+  return {
+    enqueue(key, req): void {
+      queue.set(key, req);
+      drain();
+    },
+    reset(): void {
+      queue.clear();
+      gen += 1;
+    },
+  };
 }

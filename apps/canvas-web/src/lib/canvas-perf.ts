@@ -214,6 +214,7 @@ function toGpuSummary(diag: RendererDiagnostics | null): PerfGpuSummaryInput | n
     deviceLostReason: diag.deviceLostReason,
     failedLiveUploads: diag.liveFrames.failedUploads,
     lastUploadError: diag.liveFrames.lastUploadError,
+    gpuPassBreakdown: diag.gpuPassBreakdown,
   };
 }
 

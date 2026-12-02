@@ -64,6 +64,7 @@ export interface RendererDiagnostics {
   readonly gpuErrorCount: number;
   readonly lastGpuError: string | null;
   readonly deviceLostReason: string | null;
+  readonly gpuPassBreakdown?: string | null | undefined;
 }
 
 export interface SurfaceRenderer {
@@ -72,6 +73,9 @@ export interface SurfaceRenderer {
   readonly isLinearSurface?: boolean | undefined;
   readonly isHdrSurface?: boolean | undefined;
   render(frame: FrameView): void;
+  lastSlowRenderPhase?(): string | null;
+  lastGpuPassBreakdown?(): string | null;
+  setGpuExecCallback?(cb: ((execMs: number) => void) | null): void;
   diagnostics?(): RendererDiagnostics;
   setOverlayCanvas?(canvas: HTMLCanvasElement | null): void;
   setMediaContext?(ctx: MediaRenderContext): void;

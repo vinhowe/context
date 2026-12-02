@@ -38,6 +38,18 @@ function isPlainPrimaryPointer(e: PointerEvent): boolean {
   return e.button === 0 && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey;
 }
 
+function findTapTargetWidget(
+  widgets: readonly VisibleWidget[],
+  selectedIds: readonly string[],
+  sx: number,
+  sy: number,
+): VisibleWidget | undefined {
+  const selectedId = selectedIds.length === 1 ? selectedIds[0] : null;
+  return widgets.find(
+    (w) => (Boolean(w.error_message) || w.node_id === selectedId) && isInsideWidgetInterior(w, sx, sy),
+  );
+}
+
 function createSelectedWidgetTapActivator(opts: {
   getCanvasEl: () => HTMLCanvasElement | undefined;
   isSelectReady: () => boolean;
@@ -56,12 +68,9 @@ function createSelectedWidgetTapActivator(opts: {
       pending = null;
       opts.onCanvasPointerActive?.(true);
       if (!opts.isSelectReady() || !isPlainPrimaryPointer(e)) return;
-      const selected = opts.getSelectedIds();
       const view = opts.getWidgetView();
-      if (selected.length !== 1 || view.active !== null) return;
-      const widget = view.widgets.find((w) => w.node_id === selected[0]);
-      const pt = widget ? toCanvasPoint(e) : null;
-      if (widget && pt && isInsideWidgetInterior(widget, pt.sx, pt.sy)) {
+      const pt = view.active === null ? toCanvasPoint(e) : null;
+      if (pt && findTapTargetWidget(view.widgets, opts.getSelectedIds(), pt.sx, pt.sy)) {
         pending = { pointerId: e.pointerId, sx: pt.sx, sy: pt.sy };
       }
     },
@@ -140,18 +149,49 @@ export interface CanvasWidgetBindings {
   updateWidgetState: (id: string, json: string, sum?: string | null) => void;
 }
 
+function createCanvasOriginReader(getCanvasEl: () => HTMLCanvasElement | undefined) {
+  let cachedEl: HTMLCanvasElement | undefined;
+  let cachedOrigin: { left: number; top: number } | null = null;
+  let obs: ResizeObserver | null = null;
+  const invalidate = (): void => {
+    cachedOrigin = null;
+  };
+  return (): { left: number; top: number } | null => {
+    const el = getCanvasEl();
+    if (!el) return null;
+    if (el !== cachedEl) {
+      obs?.disconnect();
+      cachedEl = el;
+      cachedOrigin = null;
+      obs = typeof ResizeObserver !== "undefined" ? new ResizeObserver(invalidate) : null;
+      obs?.observe(el);
+    }
+    if (!cachedOrigin) {
+      const r = el.getBoundingClientRect();
+      cachedOrigin = { left: r.left, top: r.top };
+    }
+    return cachedOrigin;
+  };
+}
+
+function htmlSourcesSignature(sources: ReadonlyMap<string, { revisionKey: string }>): string {
+  let sig = "";
+  for (const [id, src] of sources) sig += `${id}:${src.revisionKey};`;
+  return sig;
+}
+
 function forwardWidgetWheel(
   canvasEl: HTMLCanvasElement | undefined,
+  origin: { left: number; top: number } | null,
   widget: VisibleWidget,
   wheel: WidgetWheelPayload,
 ): void {
-  if (!canvasEl || typeof WheelEvent === "undefined") return;
-  const rect = canvasEl.getBoundingClientRect();
+  if (!canvasEl || !origin || typeof WheelEvent === "undefined") return;
   const pt = projectWidgetPointToCanvas(widget, wheel.x, wheel.y);
   canvasEl.dispatchEvent(
     new WheelEvent("wheel", {
-      clientX: rect.left + pt.x,
-      clientY: rect.top + pt.y,
+      clientX: origin.left + pt.x,
+      clientY: origin.top + pt.y,
       deltaX: wheel.dx,
       deltaY: wheel.dy,
       deltaMode: wheel.mode,
@@ -192,10 +232,19 @@ function buildBoundWidgetController(
 export function createCanvasWidgetBindings(deps: CanvasWidgetBindingDeps): CanvasWidgetBindings {
   let latestView: WidgetViewState = EMPTY_WIDGET_VIEW;
   let overlayCanvas: HTMLCanvasElement | null = null;
+  let lastHtmlSig = "";
+  let lastHtmlRenderer: SurfaceRenderer | null = null;
+  const readOrigin = createCanvasOriginReader(deps.getCanvasEl);
   const widgetCtrl = buildBoundWidgetController(deps, (next) => {
     latestView = next;
     deps.setWidgetView(next);
-    deps.getRenderer()?.setWidgetSources?.(next.htmlSources);
+    const renderer = deps.getRenderer();
+    const sig = htmlSourcesSignature(next.htmlSources);
+    if (renderer && (renderer !== lastHtmlRenderer || sig !== lastHtmlSig)) {
+      lastHtmlRenderer = renderer;
+      lastHtmlSig = sig;
+      renderer.setWidgetSources?.(next.htmlSources);
+    }
     deps.getLiveFrames()?.syncWidgets(next.widgets, next.active?.node_id ?? null, deps.isActive());
   });
   const widgetTap = createSelectedWidgetTapActivator({
@@ -212,7 +261,7 @@ export function createCanvasWidgetBindings(deps: CanvasWidgetBindingDeps): Canva
     widgetActions: buildWidgetActions(widgetCtrl),
     widgetDrag,
     widgetTap,
-    onWidgetWheel: (widget, wheel) => forwardWidgetWheel(deps.getCanvasEl(), widget, wheel),
+    onWidgetWheel: (widget, wheel) => forwardWidgetWheel(deps.getCanvasEl(), readOrigin(), widget, wheel),
     setOverlayCanvas: (el) => {
       overlayCanvas = el;
       deps.getRenderer()?.setOverlayCanvas?.(el);

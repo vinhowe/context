@@ -664,7 +664,7 @@ Rather than a file-by-file inventory (use `rg` / `ls` for live paths), the sideb
   long log shows with another commit's.
 - **Diagnostics are ambient.**
   - Errors from main, the renderer and native crashes are appended to
-    `~/Library/Logs/note-sidebar/errors.jsonl` on photon.
+    `~/Library/Logs/Context/errors.jsonl` on photon.
 - **Which features get used is counted, on each device, never synced.**
   - Every feature has a name in `src/shared/features.ts`, and every key, command, finder ending,
     shortcut and counted click names one (the type checker and a test keep them in step). Like an
@@ -687,7 +687,7 @@ Rather than a file-by-file inventory (use `rg` / `ls` for live paths), the sideb
 See root [AGENTS.md](../../AGENTS.md) for repo-wide checks (`pnpm check`), ratchets, formatting, and commit/push policy. Machine specifics:
 
 - **neutron:** Linux dev host running the sync hub (`systemctl --user status context-hub`; data in `~/.local/share/context-hub/`, exposed to phone via `tailscale serve` on 9430).
-- **photon:** macOS arm64 host (`~/Library/Application Support/note-sidebar/`, launchd `com.vinhowe.note-sidebar`, log `/tmp/sidebar.log`, CDP on port `9334`, fish login shell — send bash scripts via `ssh photon bash -s <<'R' … R`).
+- **photon:** macOS arm64 host (`~/Library/Application Support/Context/`, launchd `com.vinhowe.context`, log `/tmp/sidebar.log`, CDP on port `9334`, fish login shell — send bash scripts via `ssh photon bash -s <<'R' … R`).
 - **Deploy & drive:** `scripts/redeploy-sidebar.sh` stages into `out.next` (**Restart to update** pill; `--now` only when asked). Drive renderer on photon via `node scripts/cdp.ts 9334 eval|keys|type|shot …`.
-- **Test data:** Set `export SIDEBAR_DATA=/tmp/sidebar-test` (plus `SIDEBAR_HUB` for a test hub) in photon's `~/.note-sidebar.env`, then restore real data afterwards.
+- **Test data:** Set `export SIDEBAR_DATA=/tmp/sidebar-test` (plus `SIDEBAR_HUB` for a test hub) in photon's `~/.context.env`, then restore real data afterwards.
 - **Sidebar-specific verification:** `pnpm test:behavior` (~600 steps in headless Chrome vs `tests/behavior/golden.json`; `--update` / `--against <ref>`) and `src/shared/properties.test.ts` (fast-check convergence & undo invariants; `FC_RUNS=20000`). Active status & open issues live in `packages/issues` (`pnpm issue ready --app sidebar`).
