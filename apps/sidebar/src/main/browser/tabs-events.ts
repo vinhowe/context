@@ -1,9 +1,11 @@
-import type { BrowserWindow, HandlerDetails, Session, WebContents, WebContentsView } from "electron";
+import { WebContentsView, type BrowserWindow, type HandlerDetails, type Session, type WebContents } from "electron";
 import type { ElectronChromeExtensions } from "electron-chrome-extensions";
-import type { BrowserFindResult, BrowserTabSummary } from "../../shared/browser-ipc.js";
+import type { BrowserFindResult, BrowserTabSummary, BrowserViewportLayout } from "../../shared/browser-ipc.js";
 import type { BrowserSiteInfo } from "../../shared/browser-overlay.js";
 import { confirmExternalOpen, isExternalUrl, wireBeforeUnload } from "./dialogs.js";
 import { buildContextMenu, buildLoadErrorUrl, formatPopupTitle, isPopupWindow } from "./helpers.js";
+import type { SavedBrowserSession, SavedTabRecord } from "./session-store.js";
+import { matchBrowserInput, type BrowserInputAction } from "./shortcuts.js";
 
 const ERR_ABORTED = -3;
 
@@ -24,6 +26,7 @@ export interface TabEventCallbacks {
   readonly onFindResult: (res: BrowserFindResult) => void;
   readonly onHtmlFullscreen: (on: boolean) => void;
   readonly onOpenUrl: (host: BrowserWindow, url: string) => void;
+  readonly onInputAction: (action: BrowserInputAction) => void;
   readonly onDestroyed: (tab: ManagedTab, wc: WebContents) => void;
 }
 
@@ -144,5 +147,58 @@ export function wireTabWebContents(tab: ManagedTab, wc: WebContents, cb: TabEven
     const extItems = cb.getExtensions()?.getContextMenuItems(wc, params) ?? [];
     buildContextMenu(wc, params, extItems, (url) => cb.onOpenUrl(host, url)).popup({ window: host });
   });
+  wc.on("before-input-event", (event, input) => {
+    const action = matchBrowserInput(input);
+    if (!action) return;
+    event.preventDefault();
+    cb.onInputAction(action);
+  });
   wc.once("destroyed", () => cb.onDestroyed(tab, wc));
+}
+
+export async function captureWebContentsBackdrop(wc: WebContents | null): Promise<string | null> {
+  if (!wc) return null;
+  try {
+    const img = await wc.capturePage();
+    return img.isEmpty() ? null : img.toDataURL();
+  } catch {
+    return null;
+  }
+}
+
+export function createTabView(browserSession: Session): { view: WebContentsView; wc: WebContents } {
+  const view = new WebContentsView({
+    webPreferences: {
+      session: browserSession,
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  return { view, wc: view.webContents };
+}
+
+export function computeTabBounds(
+  layout: BrowserViewportLayout,
+  hostBounds: { readonly width: number; readonly height: number },
+  htmlFullscreen: boolean,
+): Electron.Rectangle {
+  if (htmlFullscreen) return { x: 0, y: 0, width: hostBounds.width, height: hostBounds.height };
+  return {
+    x: Math.round(layout.x),
+    y: Math.round(layout.y),
+    width: Math.max(0, Math.round(hostBounds.width - layout.x - layout.rightInset)),
+    height: Math.max(0, Math.round(hostBounds.height - layout.y - layout.bottomInset)),
+  };
+}
+
+export function exportTabsSession(tabs: Iterable<ManagedTab>, activeId: number | null): SavedBrowserSession {
+  const list = [...tabs];
+  const activeIndex = list.findIndex((t) => t.id === activeId);
+  const records: SavedTabRecord[] = list.map((t) => ({
+    url: t.wc && !t.wc.isDestroyed() ? t.wc.getURL() || t.url : t.url,
+    title: t.wc && !t.wc.isDestroyed() ? t.wc.getTitle() || t.title : t.title,
+    favicon: t.favicon,
+  }));
+  return { tabs: records, activeIndex };
 }

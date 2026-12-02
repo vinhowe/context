@@ -1,16 +1,22 @@
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { app, session, type BrowserWindow, type Session } from "electron";
+import { app, clipboard, session, type BrowserWindow, type Session } from "electron";
 import type { ElectronChromeExtensions } from "electron-chrome-extensions";
-import {
-  BROWSER_PARTITION,
-  type BrowserActionResult,
-  type BrowserExtensionLogEntry,
-  type BrowserPushes,
-  type BrowserStateSnapshot,
-  type BrowserViewportLayout,
+import type {
+  BrowserActionResult,
+  BrowserExtensionLogEntry,
+  BrowserHostCommand,
+  BrowserPushes,
+  BrowserStateSnapshot,
 } from "../../shared/browser-ipc.js";
-import type { OverlayRect } from "../../shared/browser-overlay.js";
+import { BROWSER_PARTITION } from "../../shared/browser-ipc.js";
+import {
+  applyFindInPage,
+  applyNavAction,
+  applySwipeNavigation,
+  executeBrowserInputAction,
+  savePageWithDialog,
+  savePdfToDownloads,
+  toggleWebContentsDevTools,
+} from "./actions.js";
 import { installBrowserDialogs } from "./dialogs.js";
 import { BrowserDownloadManager } from "./downloads.js";
 import { BrowserExtensionHost } from "./extensions.js";
@@ -19,10 +25,12 @@ import { installDisplayMediaPicker } from "./media.js";
 import { BrowserOverlayHost } from "./overlay.js";
 import { BrowserPermissionStore } from "./permissions.js";
 import { BrowserSessionStore } from "./session-store.js";
+import type { BrowserInputAction } from "./shortcuts.js";
 import { BrowserTabPool } from "./tabs.js";
 
 export interface BrowserManagerOptions {
   readonly getHostWindow: () => BrowserWindow | null;
+  readonly onTogglePin?: () => void;
   readonly pageUrl: string;
   readonly preload: string;
 }
@@ -35,8 +43,8 @@ export class BrowserManager {
   readonly extensions: BrowserExtensionHost;
   readonly overlays: BrowserOverlayHost;
   readonly permissions: BrowserPermissionStore;
+  readonly pool: BrowserTabPool;
 
-  private readonly pool: BrowserTabPool;
   private readonly sessionStore: BrowserSessionStore;
   private hostWindow: BrowserWindow | null = null;
   private chromeExtensions: ElectronChromeExtensions | null = null;
@@ -99,6 +107,7 @@ export class BrowserManager {
       onTabClosed: (closed) => this.sessionStore.recordClosed(closed),
       onFindResult: (res) => this.push("browser:find-result", res),
       onViewMounted: () => this.overlays.ensureTop(),
+      onInputAction: (action) => this.handleInputAction(action),
     });
   }
 
@@ -152,11 +161,7 @@ export class BrowserManager {
     this.overlays.attachHost(win);
     this.scheduleBoot();
     win.on("swipe", (_e, direction) => {
-      if (!this.pool.visible) return;
-      const wc = this.pool.activeWebContents();
-      if (!wc) return;
-      if (direction === "left" && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
-      if (direction === "right" && wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
+      if (this.pool.visible) applySwipeNavigation(this.pool.activeWebContents(), direction);
     });
     win.on("closed", () => {
       if (this.hostWindow === win) {
@@ -194,26 +199,14 @@ export class BrowserManager {
     return id;
   }
 
-  selectTab(id: number): void {
-    this.pool.select(id);
+  stepTab(delta: -1 | 1): void {
+    this.pool.step(delta);
   }
-  closeTab(id: number): void {
-    this.pool.close(id);
+  jumpTab(index: number): void {
+    this.pool.jumpToIndex(index);
   }
-  discardTab(id: number): void {
-    this.pool.discard(id);
-  }
-  setLayout(next: BrowserViewportLayout): void {
-    this.pool.setLayout(next);
-  }
-  captureBackdrop(): Promise<string | null> {
-    return this.pool.captureActiveBackdrop();
-  }
-  openOverlay(kind: "downloads" | "site-info", anchor: OverlayRect): void {
-    this.overlays.openAnchored(kind, anchor);
-  }
-  closeOverlay(): void {
-    this.overlays.close();
+  setZoom(delta: "in" | "out" | "reset"): void {
+    this.pool.setZoom(delta);
   }
 
   navigate(input: string): void {
@@ -225,28 +218,14 @@ export class BrowserManager {
     void wc.loadURL(normalizeBrowserUrl(input));
   }
 
-  navAction(action: "back" | "forward" | "reload" | "stop"): void {
-    const wc = this.pool.activeWebContents();
-    if (!wc) return;
-    if (action === "back") wc.navigationHistory.goBack();
-    else if (action === "forward") wc.navigationHistory.goForward();
-    else if (action === "reload") wc.reload();
-    else wc.stop();
-  }
-
-  setZoom(delta: "in" | "out" | "reset"): void {
-    this.pool.setZoom(delta);
+  navAction(action: "back" | "forward" | "reload" | "reload-hard" | "stop"): void {
+    applyNavAction(this.pool.activeWebContents(), action);
   }
 
   findInPage(text: string, forward: boolean, findNext: boolean): void {
-    const wc = this.pool.activeWebContents();
-    if (!wc) return;
-    if (!text) {
-      wc.stopFindInPage("clearSelection");
+    applyFindInPage(this.pool.activeWebContents(), text, { forward, findNext }, () => {
       this.push("browser:find-result", { activeMatchOrdinal: 0, matches: 0 });
-      return;
-    }
-    wc.findInPage(text, { forward, findNext });
+    });
   }
 
   stopFindInPage(): void {
@@ -258,26 +237,23 @@ export class BrowserManager {
     this.pool.activeWebContents()?.print();
   }
 
-  async saveActivePdf(): Promise<BrowserActionResult> {
-    const wc = this.pool.activeWebContents();
-    if (!wc) return { ok: false, error: "No active browser tab" };
-    try {
-      const data = await wc.printToPDF({});
-      const filename = `page-${Date.now()}.pdf`;
-      const filePath = join(app.getPath("downloads"), filename);
-      writeFileSync(filePath, data);
-      this.downloads.registerSynthetic(filename, filePath, data.length);
-      return { ok: true };
-    } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : String(err) };
-    }
+  async copyActiveUrl(): Promise<boolean> {
+    const url = this.pool.activeUrl();
+    if (!url) return false;
+    await clipboard.writeText(url);
+    return true;
+  }
+
+  saveActivePage(): Promise<BrowserActionResult> {
+    return savePageWithDialog(this.ensureHost(), this.pool.activeWebContents());
+  }
+
+  saveActivePdf(): Promise<BrowserActionResult> {
+    return savePdfToDownloads(this.pool.activeWebContents(), this.downloads);
   }
 
   toggleDevTools(): void {
-    const wc = this.pool.activeWebContents();
-    if (!wc) return;
-    if (wc.isDevToolsOpened()) wc.closeDevTools();
-    else wc.openDevTools({ mode: "detach" });
+    toggleWebContentsDevTools(this.pool.activeWebContents());
   }
 
   dispose(): void {
@@ -324,5 +300,24 @@ export class BrowserManager {
       activeTabId: this.pool.activeTabId,
       canReopenClosed: this.sessionStore.canReopenClosed,
     });
+  }
+
+  sendHostCommand(command: BrowserHostCommand, focusHost: boolean): void {
+    const win = this.ensureHost();
+    if (!win) return;
+    if (focusHost) win.webContents.focus();
+    win.webContents.send("browser:host-command", command);
+  }
+
+  togglePin(): void {
+    this.opts.onTogglePin?.();
+  }
+
+  closeActiveTab(): void {
+    if (this.pool.activeTabId !== null) this.pool.close(this.pool.activeTabId);
+  }
+
+  private handleInputAction(action: BrowserInputAction): void {
+    executeBrowserInputAction(action, this);
   }
 }

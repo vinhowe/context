@@ -87,7 +87,7 @@
 
   function handleShortcut(event: KeyboardEvent): void {
     if (!active || overlayBlocking) return;
-    handleBrowserShortcut(event, { store, onNewTab, onReopenTab, onCloseActiveTab });
+    handleBrowserShortcut(event, { store, onReopenTab, onCloseActiveTab });
   }
 </script>
 

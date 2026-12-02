@@ -39,16 +39,24 @@ function registerTabIpc(browser: BrowserManager): void {
     return browser.createTab(typeof url === "string" ? url : undefined, true);
   });
   answerBrowser("browser:select-tab", (_e, id) => {
-    if (typeof id === "number") browser.selectTab(id);
+    if (typeof id === "number") browser.pool.select(id);
     return undefined;
   });
   answerBrowser("browser:close-tab", (_e, id) => {
-    if (typeof id === "number") browser.closeTab(id);
+    if (typeof id === "number") browser.pool.close(id);
     return undefined;
   });
   answerBrowser("browser:reopen-tab", () => browser.reopenClosedTab());
   answerBrowser("browser:discard-tab", (_e, id) => {
-    if (typeof id === "number") browser.discardTab(id);
+    if (typeof id === "number") browser.pool.discard(id);
+    return undefined;
+  });
+  answerBrowser("browser:step-tab", (_e, delta) => {
+    browser.stepTab(delta);
+    return undefined;
+  });
+  answerBrowser("browser:jump-tab", (_e, index) => {
+    if (typeof index === "number") browser.jumpTab(index);
     return undefined;
   });
   answerBrowser("browser:navigate", (_e, input) => {
@@ -65,7 +73,7 @@ function registerTabIpc(browser: BrowserManager): void {
   });
   obeyBrowser("browser:layout", (e, layout) => {
     attachFromSender(browser, e.sender);
-    browser.setLayout(layout);
+    browser.pool.setLayout(layout);
   });
 }
 
@@ -82,12 +90,14 @@ function registerPageUtilityIpc(browser: BrowserManager): void {
     browser.printActive();
     return undefined;
   });
+  answerBrowser("browser:save-page", () => browser.saveActivePage());
   answerBrowser("browser:save-pdf", () => browser.saveActivePdf());
+  answerBrowser("browser:copy-url", () => browser.copyActiveUrl());
   answerBrowser("browser:devtools", () => {
     browser.toggleDevTools();
     return undefined;
   });
-  answerBrowser("browser:capture-backdrop", () => browser.captureBackdrop());
+  answerBrowser("browser:capture-backdrop", () => browser.pool.captureActiveBackdrop());
   answerBrowser("browser:download-action", (_e, id, action) => {
     browser.downloads.act(id, action);
     return undefined;
@@ -101,11 +111,11 @@ function registerPageUtilityIpc(browser: BrowserManager): void {
 function registerOverlayIpc(browser: BrowserManager): void {
   answerBrowser("browser:open-overlay", (e, kind, anchor) => {
     attachFromSender(browser, e.sender);
-    browser.openOverlay(kind, anchor);
+    browser.overlays.openAnchored(kind, anchor);
     return undefined;
   });
   answerBrowser("browser:close-overlay", () => {
-    browser.closeOverlay();
+    browser.overlays.close();
     return undefined;
   });
   answerBrowser("browser:overlay-state", () => browser.overlays.payload());

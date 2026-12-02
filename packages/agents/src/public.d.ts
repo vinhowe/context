@@ -96,6 +96,10 @@ export interface AgentsViewProps {
   fetchLinkIcon?: ((url: string) => Promise<string | null>) | undefined;
 }
 
+export const agentsLayout: {
+  toggleSidebar(): void;
+};
+
 export const mruStore: {
   openQuick(): void;
   toggleQuick(): void;

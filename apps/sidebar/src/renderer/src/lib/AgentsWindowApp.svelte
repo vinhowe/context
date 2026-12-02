@@ -5,6 +5,7 @@
   import { onMount } from "svelte";
   import { DevOverlay, setCopyStore } from "@context/dev-review";
   import {
+    agentsLayout,
     agentsRoute,
     AgentsView,
     mruStore,
@@ -13,9 +14,11 @@
     type AgentThreadRef,
   } from "@context/agents";
   import type { CanvasHostConfig, LiveAppFrameBridge } from "@context/canvas-web/host";
+  import type { BrowserHostCommand } from "$shared/browser-ipc";
   import type { AgentsOpenTarget, BuildInfo } from "$shared/ipc";
   import type { Id } from "$shared/model";
-  import { BrowserStore, createBrowserPaletteProvider } from "./browser/browser.svelte";
+  import { BrowserStore } from "./browser/browser.svelte";
+  import { createBrowserPaletteProvider } from "./browser/palette";
   import BrowserExtensionsHeader from "./browser/BrowserExtensionsHeader.svelte";
   import BrowserExtensionsView from "./browser/BrowserExtensionsView.svelte";
   import BrowserHeader from "./browser/BrowserHeader.svelte";
@@ -79,6 +82,20 @@
 
   function openExtensionsView(): void {
     agentsRoute.openExtensions();
+  }
+
+  function handleBrowserHostCommand(cmd: BrowserHostCommand): void {
+    if (cmd === "open-command-bar") mruStore.toggleQuick();
+    else if (cmd === "toggle-sidebar") agentsLayout.toggleSidebar();
+    else if (cmd === "focus-address") browserStore.focusAddress();
+    else if (cmd === "toggle-find") browserStore.toggleFind(true);
+    else if (cmd === "open-downloads") {
+      browserStore.openOverlay("downloads", { x: window.innerWidth - 120, y: 12, width: 28, height: 28 });
+    } else if (cmd === "mru-next" || cmd === "mru-prev") {
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Tab", ctrlKey: true, shiftKey: cmd === "mru-prev", bubbles: true }),
+      );
+    }
   }
 
   const browserPalette = createBrowserPaletteProvider({
@@ -196,7 +213,7 @@
   }
 
   onMount(() => {
-    const disconnectBrowser = browserStore.connect();
+    const disconnectBrowser = browserStore.connect(handleBrowserHostCommand);
     void window.sidebar.storeOptions().then((opts) => {
       issuesUrl = httpBaseFromHub(opts.hub);
       canvasServer = opts.canvasServer ?? null;

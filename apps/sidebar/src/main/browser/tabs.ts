@@ -1,11 +1,20 @@
-import { WebContentsView, type BrowserWindow, type Session, type WebContents } from "electron";
+import type { BrowserWindow, Session, WebContents, WebContentsView } from "electron";
 import type { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type { BrowserFindResult, BrowserTabSummary, BrowserViewportLayout } from "../../shared/browser-ipc.js";
 import type { BrowserSiteInfo } from "../../shared/browser-overlay.js";
 import { nextZoom, normalizeBrowserUrl } from "./helpers.js";
 import type { CaptureTab } from "./media.js";
 import type { SavedBrowserSession, SavedTabRecord } from "./session-store.js";
-import { summarizeTab, wireTabWebContents, type ManagedTab } from "./tabs-events.js";
+import type { BrowserInputAction } from "./shortcuts.js";
+import {
+  captureWebContentsBackdrop,
+  computeTabBounds,
+  createTabView,
+  exportTabsSession,
+  summarizeTab,
+  wireTabWebContents,
+  type ManagedTab,
+} from "./tabs-events.js";
 
 export interface TabPoolDeps {
   readonly browserSession: Session;
@@ -16,6 +25,7 @@ export interface TabPoolDeps {
   readonly onTabClosed: (closed: SavedTabRecord) => void;
   readonly onFindResult: (res: BrowserFindResult) => void;
   readonly onViewMounted: () => void;
+  readonly onInputAction: (action: BrowserInputAction) => void;
 }
 
 export class BrowserTabPool {
@@ -93,7 +103,7 @@ export class BrowserTabPool {
   create(win: BrowserWindow, url: string, active: boolean): { id: number; wc: WebContents } {
     this.attachHost(win);
     const normalized = normalizeBrowserUrl(url);
-    const { view, wc } = this.createView();
+    const { view, wc } = createTabView(this.deps.browserSession);
     const tab: ManagedTab = { id: wc.id, view, wc, url: normalized, title: normalized, favicon: "" };
     this.tabs.set(tab.id, tab);
     this.wireTab(tab, wc);
@@ -118,6 +128,23 @@ export class BrowserTabPool {
     }
     this.syncMountedView();
     this.deps.onTabsChanged();
+  }
+
+  step(delta: -1 | 1): void {
+    const ids = [...this.tabs.keys()];
+    if (ids.length < 2 || this.activeId === null) return;
+    const idx = ids.indexOf(this.activeId);
+    if (idx < 0) return;
+    const nextId = ids[(idx + delta + ids.length) % ids.length];
+    if (nextId !== undefined) this.select(nextId);
+  }
+
+  jumpToIndex(index: number): void {
+    const ids = [...this.tabs.keys()];
+    if (ids.length === 0) return;
+    const targetIdx = index >= 8 ? ids.length - 1 : index;
+    const id = ids[targetIdx];
+    if (id !== undefined) this.select(id);
   }
 
   close(id: number): void {
@@ -169,15 +196,8 @@ export class BrowserTabPool {
     this.deps.onTabsChanged();
   }
 
-  async captureActiveBackdrop(): Promise<string | null> {
-    const wc = this.activeWebContents();
-    if (!wc) return null;
-    try {
-      const img = await wc.capturePage();
-      return img.isEmpty() ? null : img.toDataURL();
-    } catch {
-      return null;
-    }
+  captureActiveBackdrop(): Promise<string | null> {
+    return captureWebContentsBackdrop(this.activeWebContents());
   }
 
   captureableTabs(): CaptureTab[] {
@@ -194,14 +214,7 @@ export class BrowserTabPool {
   }
 
   exportSession(): SavedBrowserSession {
-    const list = [...this.tabs.values()];
-    const activeIndex = list.findIndex((t) => t.id === this.activeId);
-    const tabs: SavedTabRecord[] = list.map((t) => ({
-      url: t.wc && !t.wc.isDestroyed() ? t.wc.getURL() || t.url : t.url,
-      title: t.wc && !t.wc.isDestroyed() ? t.wc.getTitle() || t.title : t.title,
-      favicon: t.favicon,
-    }));
-    return { tabs, activeIndex };
+    return exportTabsSession(this.tabs.values(), this.activeId);
   }
 
   dispose(): void {
@@ -210,18 +223,6 @@ export class BrowserTabPool {
       if (tab.wc && !tab.wc.isDestroyed()) tab.wc.close();
     }
     this.tabs.clear();
-  }
-
-  private createView(): { view: WebContentsView; wc: WebContents } {
-    const view = new WebContentsView({
-      webPreferences: {
-        session: this.deps.browserSession,
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false,
-      },
-    });
-    return { view, wc: view.webContents };
   }
 
   private wireTab(tab: ManagedTab, wc: WebContents): void {
@@ -236,6 +237,7 @@ export class BrowserTabPool {
         this.syncMountedView();
       },
       onOpenUrl: (host, url) => this.create(host, url, true),
+      onInputAction: this.deps.onInputAction,
       onDestroyed: (closedTab, closedWc) => {
         if (closedTab.wc !== closedWc) return;
         this.deps.getExtensions()?.removeTab(closedWc);
@@ -249,7 +251,7 @@ export class BrowserTabPool {
     const host = this.deps.getHost();
     if (!host) return tab;
     const oldId = tab.id;
-    const { view, wc } = this.createView();
+    const { view, wc } = createTabView(this.deps.browserSession);
     const ordered = [...this.tabs.entries()];
     this.tabs.clear();
     tab.id = wc.id;
@@ -287,17 +289,7 @@ export class BrowserTabPool {
 
   private syncBoundsFromHost(): void {
     if (!this.attachedView || !this.hostWindow || this.hostWindow.isDestroyed() || !this.layout.visible) return;
-    const { width, height } = this.hostWindow.getContentBounds();
-    if (this.htmlFullscreen) {
-      this.attachedView.setBounds({ x: 0, y: 0, width, height });
-      return;
-    }
-    this.attachedView.setBounds({
-      x: Math.round(this.layout.x),
-      y: Math.round(this.layout.y),
-      width: Math.max(0, Math.round(width - this.layout.x - this.layout.rightInset)),
-      height: Math.max(0, Math.round(height - this.layout.y - this.layout.bottomInset)),
-    });
+    this.attachedView.setBounds(computeTabBounds(this.layout, this.hostWindow.getContentBounds(), this.htmlFullscreen));
   }
 
   private activeMountableView(): WebContentsView | null {

@@ -26,13 +26,17 @@ export function buildBrowserPreloadApi() {
     closeTab: (id: number) => invokeBrowser("browser:close-tab", id),
     reopenTab: () => invokeBrowser("browser:reopen-tab"),
     discardTab: (id: number) => invokeBrowser("browser:discard-tab", id),
+    stepTab: (delta: -1 | 1) => invokeBrowser("browser:step-tab", delta),
+    jumpTab: (index: number) => invokeBrowser("browser:jump-tab", index),
     navigate: (input: string) => invokeBrowser("browser:navigate", input),
-    nav: (action: "back" | "forward" | "reload" | "stop") => invokeBrowser("browser:nav", action),
+    nav: (action: BrowserRequests["browser:nav"]["args"][0]) => invokeBrowser("browser:nav", action),
     zoom: (delta: "in" | "out" | "reset") => invokeBrowser("browser:zoom", delta),
     find: (text: string, forward: boolean, findNext: boolean) => invokeBrowser("browser:find", text, forward, findNext),
     stopFind: () => invokeBrowser("browser:stop-find"),
     print: () => invokeBrowser("browser:print"),
+    savePage: () => invokeBrowser("browser:save-page"),
     savePdf: () => invokeBrowser("browser:save-pdf"),
+    copyUrl: () => invokeBrowser("browser:copy-url"),
     devtools: () => invokeBrowser("browser:devtools"),
     captureBackdrop: () => invokeBrowser("browser:capture-backdrop"),
     downloadAction: (id: string, action: BrowserRequests["browser:download-action"]["args"][1]) =>
@@ -70,5 +74,7 @@ export function buildBrowserPreloadApi() {
       listenBrowser("browser:find-result", cb),
     onOverlayState: (cb: (payload: BrowserPushes["browser:overlay-state"]) => void) =>
       listenBrowser("browser:overlay-state", cb),
+    onHostCommand: (cb: (payload: BrowserPushes["browser:host-command"]) => void) =>
+      listenBrowser("browser:host-command", cb),
   };
 }

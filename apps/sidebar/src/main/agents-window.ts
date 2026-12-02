@@ -88,6 +88,11 @@ export class AgentsWindow {
     if (this.win && !this.win.isDestroyed()) this.win.webContents.send(channel, payload);
   }
 
+  togglePin(): void {
+    this.pinned = !this.pinned;
+    if (this.win && !this.win.isDestroyed()) this.win.setAlwaysOnTop(this.pinned, "floating");
+  }
+
   /** Reopen the window as it was before restart (focused or inactive). Returns true if restored. */
   restore(): boolean {
     if (!this.keptShown) return false;
@@ -212,8 +217,7 @@ export class AgentsWindow {
     win.webContents.on("before-input-event", (e, input) => {
       if (input.type === "keyDown" && input.meta && input.shift && !input.alt && input.key.toLowerCase() === "p") {
         e.preventDefault();
-        this.pinned = !this.pinned;
-        win.setAlwaysOnTop(this.pinned, "floating");
+        this.togglePin();
       }
     });
     win.on("close", (e) => {

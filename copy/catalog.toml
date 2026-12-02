@@ -1200,12 +1200,12 @@ status = "draft"
 template = "Show or hide sidebar"
 
 [entries."agents.sidebar.collapse"]
-status = "approved"
-template = "Hide sidebar (⌘B)"
+status = "draft"
+template = "Hide sidebar (⌘S)"
 
 [entries."agents.sidebar.expand"]
-status = "approved"
-template = "Show sidebar (⌘B)"
+status = "draft"
+template = "Show sidebar (⌘S)"
 
 [entries."agents.ssh.connect_failed"]
 status = "draft"

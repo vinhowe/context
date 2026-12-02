@@ -1,31 +1,36 @@
 import type { SidebarApi } from "../../src/preload/index";
 
+const EMPTY_BROWSER_STATE = {
+  tabs: [],
+  activeTabId: null,
+  canReopenClosed: false,
+  downloads: [],
+  extensions: [],
+  extensionLogs: [],
+  versions: { electron: "", chrome: "" },
+  partition: "persist:browser",
+};
+
 /** Installed into the behavior test page via `STUB` before `installWindowApi`. */
 export function installBrowserApi(): void {
   const api: SidebarApi["browser"] = {
-    getState: () =>
-      Promise.resolve({
-        tabs: [],
-        activeTabId: null,
-        canReopenClosed: false,
-        downloads: [],
-        extensions: [],
-        extensionLogs: [],
-        versions: { electron: "", chrome: "" },
-        partition: "persist:browser",
-      }),
+    getState: () => Promise.resolve(EMPTY_BROWSER_STATE),
     newTab: () => Promise.resolve(null),
     selectTab: () => Promise.resolve(undefined),
     closeTab: () => Promise.resolve(undefined),
     reopenTab: () => Promise.resolve(null),
     discardTab: () => Promise.resolve(undefined),
+    stepTab: () => Promise.resolve(undefined),
+    jumpTab: () => Promise.resolve(undefined),
     navigate: () => Promise.resolve(undefined),
     nav: () => Promise.resolve(undefined),
     zoom: () => Promise.resolve(undefined),
     find: () => Promise.resolve(undefined),
     stopFind: () => Promise.resolve(undefined),
     print: () => Promise.resolve(undefined),
+    savePage: () => Promise.resolve({ ok: true }),
     savePdf: () => Promise.resolve({ ok: true }),
+    copyUrl: () => Promise.resolve(true),
     devtools: () => Promise.resolve(undefined),
     captureBackdrop: () => Promise.resolve(null),
     downloadAction: () => Promise.resolve(undefined),
@@ -54,6 +59,7 @@ export function installBrowserApi(): void {
     onExtLogAppend: () => () => undefined,
     onFindResult: () => () => undefined,
     onOverlayState: () => () => undefined,
+    onHostCommand: () => () => undefined,
   };
   (window as unknown as { __test: { browserApi?: SidebarApi["browser"] } }).__test.browserApi = api;
 }

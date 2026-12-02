@@ -1,4 +1,4 @@
-// Global shortcut listener for Agents switchers (Cmd+K / Ctrl+K and Ctrl+Tab / Ctrl+Shift+Tab).
+// Global shortcut listener for Agents switchers (Cmd+T / Ctrl+T Arc-style Command Bar and Ctrl+Tab / Ctrl+Shift+Tab).
 import { nav } from "../keys/nav.svelte";
 import { mruStore } from "./mru.svelte";
 import { describeMruPending, EMPTY_MRU_STATE, stepMruKey, type MruKeyState } from "./mruVim";
@@ -21,7 +21,7 @@ function inTextInput(target: EventTarget | null): boolean {
 }
 
 export function isQuickSwitchTrigger(event: KeyboardEvent, mac: boolean, modalOpen: boolean): boolean {
-  if (event.altKey || event.shiftKey || event.key.toLowerCase() !== "k") return false;
+  if (event.altKey || event.shiftKey || event.key.toLowerCase() !== "t") return false;
   if (event.metaKey && !event.ctrlKey) return true;
   if (!event.ctrlKey || event.metaKey) return false;
   if (modalOpen) return false;

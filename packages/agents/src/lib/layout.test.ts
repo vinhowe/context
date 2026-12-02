@@ -28,7 +28,7 @@ function memoryStorage(initial: Record<string, string> = {}): StorageLike & { da
 }
 
 const key = (overrides: Partial<SidebarKeyInput>): SidebarKeyInput => ({
-  key: "b",
+  key: "s",
   metaKey: false,
   ctrlKey: false,
   altKey: false,
@@ -76,13 +76,14 @@ describe("responsive breakpoints", () => {
 });
 
 describe("isSidebarToggleShortcut and isPlainEscape", () => {
-  it("matches Cmd+B and Ctrl+B regardless of case", () => {
+  it("matches Cmd+S and Ctrl+S regardless of case and leaves Cmd+B free", () => {
     expect(isSidebarToggleShortcut(key({ metaKey: true }))).toBe(true);
     expect(isSidebarToggleShortcut(key({ ctrlKey: true }))).toBe(true);
-    expect(isSidebarToggleShortcut(key({ key: "B", metaKey: true }))).toBe(true);
+    expect(isSidebarToggleShortcut(key({ key: "S", metaKey: true }))).toBe(true);
+    expect(isSidebarToggleShortcut(key({ key: "b", metaKey: true }))).toBe(false);
   });
 
-  it("ignores unmodified b, extra modifiers, chords, and IME composition", () => {
+  it("ignores unmodified s, extra modifiers, chords, and IME composition", () => {
     expect(isSidebarToggleShortcut(key({}))).toBe(false);
     expect(isSidebarToggleShortcut(key({ metaKey: true, shiftKey: true }))).toBe(false);
     expect(isSidebarToggleShortcut(key({ ctrlKey: true, altKey: true }))).toBe(false);

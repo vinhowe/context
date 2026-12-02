@@ -1,7 +1,8 @@
 <script lang="ts">
   import FolderPlus from "@lucide/svelte/icons/folder-plus";
   import Store from "@lucide/svelte/icons/store";
-  import { CHROME_WEB_STORE_URL, type BrowserStore } from "./browser.svelte";
+  import type { BrowserStore } from "./browser.svelte";
+  import { CHROME_WEB_STORE_URL } from "./palette";
 
   const {
     store,

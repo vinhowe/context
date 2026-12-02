@@ -150,7 +150,7 @@
         [["#"], "sidebar.help.item.editing_mention"],
         [['#"…"'], "sidebar.help.item.editing_mention_quoted"],
         [["#pin"], "sidebar.help.item.editing_mention_pin"],
-        [["⌘T"], "sidebar.help.item.editing_find_thread"],
+        [["⌃T"], "sidebar.help.item.editing_find_thread"],
       ],
     ],
     [

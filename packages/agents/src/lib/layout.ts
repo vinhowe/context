@@ -58,10 +58,10 @@ export function saveSidebarCollapsed(collapsed: boolean, storage: StorageLike | 
   }
 }
 
-/** Matches Cmd+B (macOS) or Ctrl+B (Linux/Windows/non-chorded), ignoring IME and other modifiers. */
+/** Matches Cmd+S (macOS) or Ctrl+S (Linux/Windows/non-chorded), ignoring IME and other modifiers (Arc style). */
 export function isSidebarToggleShortcut(event: SidebarKeyInput): boolean {
   if (event.isComposing || event.altKey || event.shiftKey) return false;
-  if (event.key.toLowerCase() !== "b") return false;
+  if (event.key.toLowerCase() !== "s") return false;
   return (event.metaKey && !event.ctrlKey) || (event.ctrlKey && !event.metaKey);
 }
 

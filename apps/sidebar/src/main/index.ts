@@ -183,7 +183,12 @@ function startCompanionWindows(
     onPasswordPromptSettled: (id) => agents.send("agents-bridge:ssh-prompt-settled", id),
   });
   agentsBackend.start();
-  browserManager = new BrowserManager({ getHostWindow: () => agents.browserWindow(), pageUrl: pageUrl(), preload });
+  browserManager = new BrowserManager({
+    getHostWindow: () => agents.browserWindow(),
+    onTogglePin: () => agents.togglePin(),
+    pageUrl: pageUrl(),
+    preload,
+  });
   registerBrowserIpc(browserManager);
   return { writing, agents };
 }

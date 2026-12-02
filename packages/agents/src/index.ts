@@ -1,4 +1,5 @@
 export { default as AgentsView } from "./AgentsView.svelte";
+export { layout as agentsLayout } from "./lib/layout.svelte";
 export { mruStore } from "./lib/mru.svelte";
 export { route as agentsRoute } from "./lib/route.svelte";
 export type {

@@ -114,6 +114,16 @@ export interface BrowserActionResult {
   readonly id?: string;
 }
 
+export type BrowserHostCommand =
+  | "open-command-bar"
+  | "toggle-sidebar"
+  | "focus-address"
+  | "toggle-find"
+  | "open-downloads"
+  | "mru-next"
+  | "mru-prev"
+  | "toggle-pin";
+
 export interface BrowserRequests {
   "browser:state": { args: []; result: BrowserStateSnapshot };
   "browser:new-tab": { args: [url?: string]; result: number | null };
@@ -121,13 +131,17 @@ export interface BrowserRequests {
   "browser:close-tab": { args: [id: number]; result: undefined };
   "browser:reopen-tab": { args: []; result: number | null };
   "browser:discard-tab": { args: [id: number]; result: undefined };
+  "browser:step-tab": { args: [delta: -1 | 1]; result: undefined };
+  "browser:jump-tab": { args: [index: number]; result: undefined };
   "browser:navigate": { args: [input: string]; result: undefined };
-  "browser:nav": { args: [action: "back" | "forward" | "reload" | "stop"]; result: undefined };
+  "browser:nav": { args: [action: "back" | "forward" | "reload" | "reload-hard" | "stop"]; result: undefined };
   "browser:zoom": { args: [delta: "in" | "out" | "reset"]; result: undefined };
   "browser:find": { args: [text: string, forward: boolean, findNext: boolean]; result: undefined };
   "browser:stop-find": { args: []; result: undefined };
   "browser:print": { args: []; result: undefined };
+  "browser:save-page": { args: []; result: BrowserActionResult };
   "browser:save-pdf": { args: []; result: BrowserActionResult };
+  "browser:copy-url": { args: []; result: boolean };
   "browser:devtools": { args: []; result: undefined };
   "browser:capture-backdrop": { args: []; result: string | null };
   "browser:download-action": { args: [id: string, action: BrowserDownloadAction]; result: undefined };
@@ -162,4 +176,5 @@ export interface BrowserPushes {
   "browser:ext-log-append": BrowserExtensionLogEntry;
   "browser:find-result": BrowserFindResult;
   "browser:overlay-state": BrowserOverlayPayload;
+  "browser:host-command": BrowserHostCommand;
 }

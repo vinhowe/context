@@ -1,15 +1,14 @@
-import type { SurfacePaletteProvider } from "@context/agents";
 import type {
   BrowserActionResult,
   BrowserDownloadAction,
   BrowserFindResult,
+  BrowserHostCommand,
+  BrowserRequests,
   BrowserStateSnapshot,
   BrowserTabSummary,
   BrowserViewportLayout,
 } from "$shared/browser-ipc";
 import type { OverlayRect } from "$shared/browser-overlay";
-
-export const CHROME_WEB_STORE_URL = "https://chromewebstore.google.com";
 
 const EMPTY_SNAPSHOT: BrowserStateSnapshot = {
   tabs: [],
@@ -47,7 +46,7 @@ export class BrowserStore {
     return this.snapshot.downloads.filter((d) => d.status === "progressing" || d.status === "paused").length;
   }
 
-  connect(): () => void {
+  connect(onHostCommand?: (cmd: BrowserHostCommand) => void): () => void {
     if (this.connected) return () => undefined;
     this.connected = true;
     const api = window.sidebar.browser;
@@ -80,6 +79,7 @@ export class BrowserStore {
       api.onFindResult((res) => {
         this.findResult = res;
       }),
+      ...(onHostCommand ? [api.onHostCommand(onHostCommand)] : []),
     ];
     return () => {
       for (const stop of this.unsubs) stop();
@@ -108,11 +108,19 @@ export class BrowserStore {
     void window.sidebar.browser.discardTab(id);
   }
 
+  stepTab(delta: -1 | 1): void {
+    void window.sidebar.browser.stepTab(delta);
+  }
+
+  jumpTab(index: number): void {
+    void window.sidebar.browser.jumpTab(index);
+  }
+
   navigate(input: string): void {
     void window.sidebar.browser.navigate(input);
   }
 
-  nav(action: "back" | "forward" | "reload" | "stop"): void {
+  nav(action: BrowserRequests["browser:nav"]["args"][0]): void {
     void window.sidebar.browser.nav(action);
   }
 
@@ -162,8 +170,13 @@ export class BrowserStore {
     void window.sidebar.browser.print();
   }
 
-  async savePdf(): Promise<void> {
-    this.recordResult(await window.sidebar.browser.savePdf());
+  async savePage(): Promise<void> {
+    const res = await window.sidebar.browser.savePage();
+    if (res.error !== "cancelled") this.recordResult(res);
+  }
+
+  copyUrl(): void {
+    void window.sidebar.browser.copyUrl();
   }
 
   devtools(): void {
@@ -249,84 +262,4 @@ export class BrowserStore {
   private recordResult(res: BrowserActionResult): void {
     this.actionError = res.ok ? null : (res.error ?? "Action failed");
   }
-}
-
-interface BrowserPaletteOptions {
-  store: BrowserStore;
-  isBrowserActive: () => boolean;
-  onOpenTab: (id: number) => void;
-  onNewTab: (url?: string) => void;
-  onReopenTab: () => void;
-  onOpenExtensions: () => void;
-}
-
-function browserPaletteCommands(opts: BrowserPaletteOptions) {
-  return [
-    {
-      kind: "command" as const,
-      key: "browser:new-tab",
-      title: "New browser tab",
-      surface: "Browser",
-      keywords: "web chrome open tab",
-      run: () => opts.onNewTab(),
-    },
-    ...(opts.store.snapshot.canReopenClosed
-      ? [
-          {
-            kind: "command" as const,
-            key: "browser:reopen-tab",
-            title: "Reopen closed browser tab",
-            surface: "Browser",
-            keywords: "undo reopen closed tab",
-            run: () => opts.onReopenTab(),
-          },
-        ]
-      : []),
-    {
-      kind: "command" as const,
-      key: "browser:extensions",
-      title: "Extensions & Debug",
-      surface: "Browser",
-      keywords: "chrome extensions unpacked service worker debug",
-      run: () => opts.onOpenExtensions(),
-    },
-    {
-      kind: "command" as const,
-      key: "browser:load-unpacked",
-      title: "Load unpacked Chrome extension",
-      surface: "Browser",
-      keywords: "extension manifest unpacked dev",
-      run: () => {
-        opts.onOpenExtensions();
-        void opts.store.loadUnpacked();
-      },
-    },
-    {
-      kind: "command" as const,
-      key: "browser:web-store",
-      title: "Open Chrome Web Store",
-      surface: "Browser",
-      keywords: "install extension webstore",
-      run: () => opts.onNewTab(CHROME_WEB_STORE_URL),
-    },
-  ];
-}
-
-export function createBrowserPaletteProvider(opts: BrowserPaletteOptions): SurfacePaletteProvider {
-  return {
-    id: "browser",
-    label: "Browser",
-    isActive: opts.isBrowserActive,
-    getItems: () =>
-      opts.store.snapshot.tabs.map((tab) => ({
-        kind: "surface_item",
-        key: `browser-tab:${tab.id}`,
-        title: tab.title,
-        subtitle: tab.url,
-        isCurrent: opts.isBrowserActive() && opts.store.snapshot.activeTabId === tab.id,
-        keywords: `browser tab web ${tab.title} ${tab.url}`,
-        run: () => opts.onOpenTab(tab.id),
-      })),
-    getCommands: () => browserPaletteCommands(opts),
-  };
 }
