@@ -2,6 +2,30 @@ import CoreGraphics
 import SwiftUI
 import UIKit
 
+/// Pure-Swift OKLCH mean-preserving contrast gain matching Web `Icon.svelte`:
+/// lifts alpha first, then OKLCH lightness away from the surface without washing out semantic chroma.
+enum ContextIconGain {
+  static func apply(to color: UIColor, gain: Float, isDark: Bool) -> UIColor {
+    var r: CGFloat = 0
+    var g: CGFloat = 0
+    var b: CGFloat = 0
+    var a: CGFloat = 0
+    guard color.getRed(&r, green: &g, blue: &b, alpha: &a), a > 1e-5 else {
+      return color
+    }
+    let alpha = Float(a)
+    let surfaceL = isDark ? ContextIconLighting.darkSurfaceL : ContextIconLighting.lightSurfaceL
+    let oklch = OklchColor.fromUIColor(color)
+    let l = oklch.l
+    let c = oklch.c
+    let lBoost = surfaceL + (l - surfaceL) * max(1.0, alpha * gain)
+    let lOut = min(max(lBoost, min(l, c)), max(l, 1.0 - 1.15 * c))
+    let aOut = min(1.0, alpha * gain)
+    let boosted = UIColor(OklchColor(l: lOut, c: c, h: oklch.h).swiftUIColor)
+    return boosted.withAlphaComponent(CGFloat(aOut))
+  }
+}
+
 /// Renders canonical 2.5D Studio Icons into cached template alpha masks with exact
 /// top-left (36, 28) -> bottom-right (220, 228) Lambertian 3-stop gradients and
 /// transparency-layer tier-union + `.destinationOut` punching (zero double-exposure).
@@ -76,17 +100,26 @@ enum ContextIconRenderer {
     ctx.setLineCap(.round)
     ctx.setLineJoin(.round)
 
+    // Balance multi-tier icon optical weight relative to Tier-1 baseline (gain = 1.28)
+    // while preserving the full Lambertian top-left -> bottom-right studio roll-off.
+    let weightBoost = Double(max(1.0, def.gain / 1.28))
+
     if !def.ribbons.isEmpty {
-      drawRibbons(def.ribbons, in: ctx, highContrast: highContrast)
+      drawRibbons(def.ribbons, in: ctx, weightBoost: weightBoost, highContrast: highContrast)
     } else {
-      drawTiers(def, in: ctx, highContrast: highContrast)
+      drawTiers(def, in: ctx, weightBoost: weightBoost, highContrast: highContrast)
     }
 
     guard let cgImage = ctx.makeImage() else { return UIImage() }
     return UIImage(cgImage: cgImage, scale: scale, orientation: .up).withRenderingMode(.alwaysTemplate)
   }
 
-  private static func drawTiers(_ def: ContextIconDef, in ctx: CGContext, highContrast: Bool) {
+  private static func drawTiers(
+    _ def: ContextIconDef,
+    in ctx: CGContext,
+    weightBoost: Double,
+    highContrast: Bool
+  ) {
     let bounds = CGRect(x: 0, y: 0, width: 256, height: 256)
     let startPt = CGPoint(x: ContextIconLighting.gradientStartX, y: ContextIconLighting.gradientStartY)
     let endPt = CGPoint(x: ContextIconLighting.gradientEndX, y: ContextIconLighting.gradientEndY)
@@ -128,7 +161,7 @@ enum ContextIconRenderer {
 
       // 3. Apply Lambertian 3-stop directional gradient through the unioned tier mask.
       ctx.setBlendMode(.sourceIn)
-      if let gradient = makeTierGradient(tier: tier, highContrast: highContrast) {
+      if let gradient = makeTierGradient(tier: tier, weightBoost: weightBoost, highContrast: highContrast) {
         ctx.drawLinearGradient(
           gradient,
           start: startPt,
@@ -142,7 +175,12 @@ enum ContextIconRenderer {
     }
   }
 
-  private static func drawRibbons(_ ribbons: [ContextIconRibbon], in ctx: CGContext, highContrast: Bool) {
+  private static func drawRibbons(
+    _ ribbons: [ContextIconRibbon],
+    in ctx: CGContext,
+    weightBoost: Double,
+    highContrast: Bool
+  ) {
     let bounds = CGRect(x: 0, y: 0, width: 256, height: 256)
     for (idx, span) in ribbons.enumerated() {
       ctx.saveGState()
@@ -162,8 +200,8 @@ enum ContextIconRenderer {
       }
 
       ctx.setBlendMode(.sourceIn)
-      let o0 = adjustStop(span.o0, highContrast: highContrast)
-      let o1 = adjustStop(span.o1, highContrast: highContrast)
+      let o0 = adjustStop(span.o0, weightBoost: weightBoost, highContrast: highContrast)
+      let o1 = adjustStop(span.o1, weightBoost: weightBoost, highContrast: highContrast)
       if abs(o0 - o1) < 0.02 {
         ctx.setFillColor(red: 1, green: 1, blue: 1, alpha: o0)
         ctx.fill(bounds)
@@ -185,20 +223,24 @@ enum ContextIconRenderer {
     }
   }
 
-  private static func adjustStop(_ value: Double, highContrast: Bool) -> CGFloat {
-    guard highContrast else { return CGFloat(value) }
-    return CGFloat(min(1.0, value + (1.0 - value) * 0.35))
+  private static func adjustStop(_ value: Double, weightBoost: Double, highContrast: Bool) -> CGFloat {
+    var adjusted = min(1.0, value * weightBoost)
+    if highContrast {
+      adjusted = min(1.0, adjusted + (1.0 - adjusted) * 0.35)
+    }
+    return CGFloat(adjusted)
   }
 
-  private static func makeTierGradient(tier: Int, highContrast: Bool) -> CGGradient? {
+  private static func makeTierGradient(tier: Int, weightBoost: Double, highContrast: Bool) -> CGGradient? {
     let stops: (Double, Double, Double) = switch tier {
     case 1: ContextIconLighting.tier1Stops
     case 2: ContextIconLighting.tier2Stops
     default: ContextIconLighting.tier3Stops
     }
-    let s0 = adjustStop(stops.0, highContrast: highContrast)
-    let s1 = adjustStop(stops.1, highContrast: highContrast)
-    let s2 = adjustStop(stops.2, highContrast: highContrast)
+    let tierBoost = tier == 1 ? 1.0 : weightBoost
+    let s0 = adjustStop(stops.0, weightBoost: tierBoost, highContrast: highContrast)
+    let s1 = adjustStop(stops.1, weightBoost: tierBoost, highContrast: highContrast)
+    let s2 = adjustStop(stops.2, weightBoost: tierBoost, highContrast: highContrast)
     let components: [CGFloat] = [
       1, 1, 1, s0,
       1, 1, 1, s1,
@@ -210,9 +252,9 @@ enum ContextIconRenderer {
 }
 
 /// Canonical 2.5D Studio Icon matching Web `<Icon>` 1:1 in Light Mode, Dark Mode, and High Contrast.
-/// Uses SwiftUI `.foreground` + stitchable OKLCH contrast gain + tier-unioned directional studio mask.
+/// Uses native template rendering so SwiftUI `.foregroundStyle`, `.ultraThinMaterial` vibrancy,
+/// Dynamic Type, and High Contrast work reliably everywhere with zero shader compile overhead.
 struct ContextIcon: View {
-  @Environment(\.colorScheme) private var colorScheme
   @Environment(\.colorSchemeContrast) private var colorSchemeContrast
   @Environment(\.displayScale) private var displayScale
 
@@ -223,7 +265,7 @@ struct ContextIcon: View {
 
   @ScaledMetric private var scaledSize: CGFloat
 
-  init(
+  nonisolated init(
     _ name: ContextIconName,
     size: CGFloat = 16,
     strokeWidth: CGFloat = 2,
@@ -241,16 +283,7 @@ struct ContextIcon: View {
     min(scaledSize, baseSize * 1.35)
   }
 
-  private var surfaceL: Float {
-    colorScheme == .dark ? ContextIconLighting.darkSurfaceL : ContextIconLighting.lightSurfaceL
-  }
-
-  private var effectiveGain: Float {
-    let base = ContextIconRegistry.definition(for: name).gain
-    return colorSchemeContrast == .increased ? max(base, 1.42) : base
-  }
-
-  private var maskImage: UIImage {
+  private var templateImage: UIImage {
     ContextIconRenderer.templateUIImage(
       name,
       size: resolvedSize,
@@ -261,19 +294,10 @@ struct ContextIcon: View {
   }
 
   var body: some View {
-    let icon = Rectangle()
-      .fill(.foreground)
-      .colorEffect(
-        ShaderLibrary.contextIconGain(
-          .float(effectiveGain),
-          .float(surfaceL)
-        )
-      )
-      .mask {
-        Image(uiImage: maskImage)
-          .resizable()
-          .interpolation(.high)
-      }
+    let icon = Image(uiImage: templateImage)
+      .resizable()
+      .renderingMode(.template)
+      .interpolation(.high)
       .frame(width: resolvedSize, height: resolvedSize)
 
     if let label = accessibilityLabelText {

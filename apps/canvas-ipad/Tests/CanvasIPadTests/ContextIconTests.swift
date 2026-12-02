@@ -1,4 +1,5 @@
 import CoreGraphics
+import SwiftUI
 import UIKit
 import XCTest
 @testable import CanvasIPad
@@ -41,6 +42,20 @@ final class ContextIconTests: XCTestCase {
       XCTAssertEqual(cgImage.height, 48)
       XCTAssertGreaterThan(nonZeroAlphaCount(cgImage), 40, "Icon \(icon.rawValue) rendered blank")
     }
+  }
+
+  @MainActor
+  func testContextIconSwiftUIRendersAndGainLiftsMutedContrast() {
+    let renderer = ImageRenderer(content: ContextIcon(.search, size: 24).foregroundStyle(Color.black))
+    renderer.scale = 2
+    let visible = renderer.cgImage.map(nonZeroAlphaCount) ?? 0
+    XCTAssertGreaterThan(visible, 100, "ContextIcon SwiftUI view must render visible pixels")
+
+    let muted = UIColor(white: 0.45, alpha: 0.65)
+    let boostedLight = ContextIconGain.apply(to: muted, gain: 1.45, isDark: false)
+    var a: CGFloat = 0
+    XCTAssertTrue(boostedLight.getWhite(nil, alpha: &a))
+    XCTAssertGreaterThan(a, 0.9, "OKLCH gain should lift muted alpha proportionally")
   }
 
   private func nonZeroAlphaCount(_ cgImage: CGImage) -> Int {
