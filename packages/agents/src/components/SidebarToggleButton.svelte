@@ -4,7 +4,7 @@
 
   import { copy, plain } from "../lib/copy";
   import { layout } from "../lib/layout.svelte";
-  import { cn } from "../lib/utils";
+  import { cn } from "@context/ui";
 
   const { class: className = "" }: { class?: string } = $props();
 

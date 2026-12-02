@@ -26,8 +26,6 @@ import {
   isAllowedElectronLiveFrameUrl,
 } from "./live-frames-helpers.js";
 
-export { encodeBoundedNativeSnapshot, isAllowedElectronLiveFrameUrl };
-
 const MAX_LIVE_FRAMES = 8;
 const ACTIVE_FRAME_FPS = 60;
 const RESTING_FRAME_FPS = 12;
@@ -132,7 +130,7 @@ export class LiveFrameManager {
   }
 
   private spawnFrame(owner: WebContents, spec: CanvasLiveFrameSpec): void {
-    const useShared = typeof sharedTexture?.importSharedTexture === "function";
+    const useShared = typeof sharedTexture.importSharedTexture === "function";
     const win = new BrowserWindow({
       width: spec.width,
       height: spec.height,
@@ -246,7 +244,7 @@ export class LiveFrameManager {
           { frame: entry.owner.mainFrame, importedSharedTexture: imported },
           { frameId: entry.frameId, seq: entry.seq },
         )
-        .catch(() => {})
+        .catch(() => undefined)
         .finally(() => imported.release());
     } catch {
       releaseSource();

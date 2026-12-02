@@ -1,6 +1,6 @@
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { TARGET_X_HEIGHT } from "#lib/selection-style";
+import { TARGET_X_HEIGHT } from "./selection-style.ts";
 import type { CardStyle, TextFont } from "#lib/wasm/bridge";
 
 /** Tailwind font utility class matching each curated `TextFont` voice. */
@@ -43,7 +43,7 @@ function headingStyle(
   return { fontFamily, fontSize: `${px}px`, fontWeight: "600", letterSpacing, lineHeight };
 }
 
-/** Zoom-scaled CodeMirror 6 theme matching `CardLayer.svelte` typography & pure achromatic tokens. */
+/** Zoom-scaled CodeMirror 6 theme matching GPU canvas card typography & pure achromatic tokens. */
 export function buildLivePreviewTheme(zoom: number, style: CardStyle): Extension {
   const base = style.base_font_size || 14;
   const padY = (style.chrome === "loose" ? 0 : 14) * zoom;

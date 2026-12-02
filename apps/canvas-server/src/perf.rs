@@ -146,43 +146,31 @@ pub struct PerfSummaryResponse {
     pub groups: Vec<PerfGroupSummary>,
 }
 
-fn clamp_str(raw: String, max_len: usize) -> String {
+fn clamp_str(raw: &str, max_len: usize) -> String {
     raw.trim().chars().take(max_len).collect()
 }
 
+fn clamp_opt(raw: Option<String>, max_len: usize) -> Option<String> {
+    raw.map(|s| clamp_str(&s, max_len))
+        .filter(|s| !s.is_empty())
+}
+
 fn sanitize_beacon(mut input: PerfBeaconInput) -> Result<PerfBeaconInput, &'static str> {
-    input.platform = clamp_str(input.platform, 32);
+    input.platform = clamp_str(&input.platform, 32);
     if input.platform.is_empty() {
         return Err("platform is required");
     }
-    input.device = input.device.map(|s| clamp_str(s, 64)).filter(|s| !s.is_empty());
-    input.commit = input.commit.map(|s| clamp_str(s, 40)).filter(|s| !s.is_empty());
-    input.board_id = input.board_id.map(|s| clamp_str(s, 64)).filter(|s| !s.is_empty());
-    input.last_gpu_error = input
-        .last_gpu_error
-        .map(|s| clamp_str(s, 160))
-        .filter(|s| !s.is_empty());
-    input.device_lost_reason = input
-        .device_lost_reason
-        .map(|s| clamp_str(s, 80))
-        .filter(|s| !s.is_empty());
-    input.gpu_pass_breakdown = input
-        .gpu_pass_breakdown
-        .map(|s| clamp_str(s, 160))
-        .filter(|s| !s.is_empty());
+    input.device = clamp_opt(input.device, 64);
+    input.commit = clamp_opt(input.commit, 40);
+    input.board_id = clamp_opt(input.board_id, 64);
+    input.last_gpu_error = clamp_opt(input.last_gpu_error, 160);
+    input.device_lost_reason = clamp_opt(input.device_lost_reason, 80);
+    input.gpu_pass_breakdown = clamp_opt(input.gpu_pass_breakdown, 160);
     input.top_hitches.truncate(MAX_TOP_HITCHES);
     for h in &mut input.top_hitches {
-        h.gesture = clamp_str(std::mem::take(&mut h.gesture), 32);
-        h.loaf_script = h
-            .loaf_script
-            .take()
-            .map(|s| clamp_str(s, 120))
-            .filter(|s| !s.is_empty());
-        h.render_phase = h
-            .render_phase
-            .take()
-            .map(|s| clamp_str(s, 120))
-            .filter(|s| !s.is_empty());
+        h.gesture = clamp_str(&h.gesture, 32);
+        h.loaf_script = clamp_opt(h.loaf_script.take(), 120);
+        h.render_phase = clamp_opt(h.render_phase.take(), 120);
     }
     Ok(input)
 }
@@ -215,15 +203,81 @@ pub fn append_beacon(data_dir: &Path, input: PerfBeaconInput) -> Result<(), Stri
     Ok(())
 }
 
-fn percentile_f64(values: &[f64], p: f64) -> f64 {
+fn percentile_f64(values: &[f64], pct: usize) -> f64 {
     if values.is_empty() {
         return 0.0;
     }
     let mut sorted = values.to_vec();
-    sorted.sort_by(|a, b| a.total_cmp(b));
-    let idx = ((sorted.len() as f64) * p).floor() as usize;
-    let clamped = idx.min(sorted.len() - 1);
-    (sorted[clamped] * 100.0).round() / 100.0
+    sorted.sort_by(f64::total_cmp);
+    let idx = sorted.len().saturating_mul(pct) / 100;
+    let clamped = idx.min(sorted.len().saturating_sub(1));
+    let val = sorted.get(clamped).copied().unwrap_or(0.0);
+    (val * 100.0).round() / 100.0
+}
+
+fn summarize_group(
+    commit: String,
+    platform: String,
+    items: &[&PerfBeaconInput],
+) -> PerfGroupSummary {
+    let hitch_rates: Vec<f64> = items.iter().map(|b| b.hitch_ms_per_sec).collect();
+    let p95_frames: Vec<f64> = items.iter().map(|b| b.p95_frame_ms).collect();
+    let p95_inputs: Vec<f64> = items.iter().map(|b| b.p95_input_ms).collect();
+    let cpu_p95_samples: Vec<f64> = items.iter().map(|b| b.p95_cpu_ms).collect();
+    let gpu_p95_samples: Vec<f64> = items.iter().map(|b| b.p95_gpu_ms).collect();
+    let gpu_exec_samples: Vec<f64> = items
+        .iter()
+        .map(|b| b.p95_gpu_exec_ms)
+        .filter(|v| *v > 0.0)
+        .collect();
+    let total_active_sec =
+        ((items.iter().map(|b| b.active_ms).sum::<f64>() / 1000.0) * 10.0).round() / 10.0;
+    let max_worst_1s = items
+        .iter()
+        .map(|b| b.worst_1s_hitch_ms_per_sec)
+        .fold(0.0_f64, f64::max);
+    let mut worst_hitches: Vec<PerfHitchSample> = items
+        .iter()
+        .flat_map(|b| b.top_hitches.iter().cloned())
+        .collect();
+    worst_hitches.sort_by(|a, b| b.gap_ms.total_cmp(&a.gap_ms));
+    worst_hitches.truncate(MAX_TOP_HITCHES);
+
+    let gpu_errors = items.iter().map(|b| b.gpu_error_count).max().unwrap_or(0);
+    let failed_live_uploads = items
+        .iter()
+        .map(|b| b.failed_live_uploads)
+        .max()
+        .unwrap_or(0);
+    let last_gpu_error = items.iter().rev().find_map(|b| {
+        b.last_gpu_error
+            .clone()
+            .or_else(|| b.device_lost_reason.clone())
+    });
+    let gpu_pass_breakdown = items
+        .iter()
+        .rev()
+        .find_map(|b| b.gpu_pass_breakdown.clone());
+
+    PerfGroupSummary {
+        commit,
+        platform,
+        beacons: items.len(),
+        total_active_sec,
+        p50_hitch_ms_per_sec: percentile_f64(&hitch_rates, 50),
+        p95_hitch_ms_per_sec: percentile_f64(&hitch_rates, 95),
+        max_worst_1s_hitch_ms_per_sec: (max_worst_1s * 100.0).round() / 100.0,
+        p95_frame_ms: percentile_f64(&p95_frames, 95),
+        p95_input_ms: percentile_f64(&p95_inputs, 95),
+        p95_cpu_ms: percentile_f64(&cpu_p95_samples, 95),
+        p95_gpu_ms: percentile_f64(&gpu_p95_samples, 95),
+        p95_gpu_exec_ms: percentile_f64(&gpu_exec_samples, 95),
+        gpu_errors,
+        failed_live_uploads,
+        last_gpu_error,
+        gpu_pass_breakdown,
+        worst_hitches,
+    }
 }
 
 pub fn summarize_beacons(
@@ -234,14 +288,11 @@ pub fn summarize_beacons(
     board_filter: Option<&str>,
 ) -> PerfSummaryResponse {
     let path = perf_log_path(data_dir);
-    let raw = match fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(_) => {
-            return PerfSummaryResponse {
-                total_beacons: 0,
-                groups: Vec::new(),
-            };
-        }
+    let Ok(raw) = fs::read_to_string(&path) else {
+        return PerfSummaryResponse {
+            total_beacons: 0,
+            groups: Vec::new(),
+        };
     };
     let mut records: Vec<StoredPerfBeacon> = raw
         .lines()
@@ -276,61 +327,7 @@ pub fn summarize_beacons(
 
     let groups = grouped
         .into_iter()
-        .map(|((commit, platform), items)| {
-            let hitch_rates: Vec<f64> = items.iter().map(|b| b.hitch_ms_per_sec).collect();
-            let p95_frames: Vec<f64> = items.iter().map(|b| b.p95_frame_ms).collect();
-            let p95_inputs: Vec<f64> = items.iter().map(|b| b.p95_input_ms).collect();
-            let p95_cpus: Vec<f64> = items.iter().map(|b| b.p95_cpu_ms).collect();
-            let p95_gpus: Vec<f64> = items.iter().map(|b| b.p95_gpu_ms).collect();
-            let p95_gpu_execs: Vec<f64> = items
-                .iter()
-                .map(|b| b.p95_gpu_exec_ms)
-                .filter(|v| *v > 0.0)
-                .collect();
-            let total_active_sec =
-                ((items.iter().map(|b| b.active_ms).sum::<f64>() / 1000.0) * 10.0).round() / 10.0;
-            let max_worst_1s = items
-                .iter()
-                .map(|b| b.worst_1s_hitch_ms_per_sec)
-                .fold(0.0_f64, f64::max);
-            let mut worst_hitches: Vec<PerfHitchSample> = items
-                .iter()
-                .flat_map(|b| b.top_hitches.iter().cloned())
-                .collect();
-            worst_hitches.sort_by(|a, b| b.gap_ms.total_cmp(&a.gap_ms));
-            worst_hitches.truncate(MAX_TOP_HITCHES);
-
-            let gpu_errors = items.iter().map(|b| b.gpu_error_count).max().unwrap_or(0);
-            let failed_live_uploads = items.iter().map(|b| b.failed_live_uploads).max().unwrap_or(0);
-            let last_gpu_error = items
-                .iter()
-                .rev()
-                .find_map(|b| b.last_gpu_error.clone().or_else(|| b.device_lost_reason.clone()));
-            let gpu_pass_breakdown = items
-                .iter()
-                .rev()
-                .find_map(|b| b.gpu_pass_breakdown.clone());
-
-            PerfGroupSummary {
-                commit,
-                platform,
-                beacons: items.len(),
-                total_active_sec,
-                p50_hitch_ms_per_sec: percentile_f64(&hitch_rates, 0.5),
-                p95_hitch_ms_per_sec: percentile_f64(&hitch_rates, 0.95),
-                max_worst_1s_hitch_ms_per_sec: (max_worst_1s * 100.0).round() / 100.0,
-                p95_frame_ms: percentile_f64(&p95_frames, 0.95),
-                p95_input_ms: percentile_f64(&p95_inputs, 0.95),
-                p95_cpu_ms: percentile_f64(&p95_cpus, 0.95),
-                p95_gpu_ms: percentile_f64(&p95_gpus, 0.95),
-                p95_gpu_exec_ms: percentile_f64(&p95_gpu_execs, 0.95),
-                gpu_errors,
-                failed_live_uploads,
-                last_gpu_error,
-                gpu_pass_breakdown,
-                worst_hitches,
-            }
-        })
+        .map(|((commit, platform), items)| summarize_group(commit, platform, &items))
         .collect();
 
     PerfSummaryResponse {
@@ -455,11 +452,11 @@ mod tests {
         let g = &summary.groups[0];
         assert_eq!(g.commit, "abc12345");
         assert_eq!(g.platform, "ipad");
-        assert_eq!(g.p50_hitch_ms_per_sec, 4.5);
-        assert_eq!(g.p95_gpu_exec_ms, 14.2);
-        assert_eq!(g.max_worst_1s_hitch_ms_per_sec, 14.0);
+        assert!((g.p50_hitch_ms_per_sec - 4.5).abs() < 1e-6);
+        assert!((g.p95_gpu_exec_ms - 14.2).abs() < 1e-6);
+        assert!((g.max_worst_1s_hitch_ms_per_sec - 14.0).abs() < 1e-6);
         assert_eq!(g.worst_hitches.len(), 1);
-        assert_eq!(g.worst_hitches[0].gpu_ms, 8.9);
+        assert!((g.worst_hitches[0].gpu_ms - 8.9).abs() < 1e-6);
         assert_eq!(
             g.worst_hitches[0].render_phase.as_deref(),
             Some("acq=7ms enc=2ms")

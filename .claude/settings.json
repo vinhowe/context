@@ -2,10 +2,10 @@
   "permissions": {
     "allow": [
       "Bash(pnpm check)",
-      "Bash(pnpm -s check)",
+      "Bash(pnpm --loglevel=silent check)",
       "Bash(pnpm lint)",
       "Bash(pnpm typecheck)",
-      "Bash(pnpm -s typecheck)",
+      "Bash(pnpm --loglevel=silent typecheck)",
       "Bash(pnpm format)",
       "Bash(pnpm format:check)",
       "Bash(pnpm knip)",

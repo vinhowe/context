@@ -43,6 +43,7 @@ export function createImagePassGpuResources(opts: {
   uniformBuf: GpuBufferLike;
   maxDim: number;
   canvas?: HTMLCanvasElement | undefined;
+  hdrCapable?: boolean | undefined;
 }): ImagePassGpuResources {
   const { device, format, uniformBuf, maxDim, canvas } = opts;
   const pipeline = createPipeline(device, IMAGE_WGSL, format, "premult");
@@ -61,14 +62,14 @@ export function createImagePassGpuResources(opts: {
   });
   device.queue.writeTexture({ texture: fallbackTexture }, new Uint8Array([0, 0, 0, 0]), { bytesPerRow: 4 }, [1, 1]);
   const fallbackBindGroup = makeImageTextureBindGroup(device, pipeline, sampler, fallbackTexture);
-  const isLinear = isLinearSurfaceFormat(format);
+  const hdrEnabled = opts.hdrCapable ?? isLinearSurfaceFormat(format);
   const htmlInCanvas =
     canvas && supportsHtmlInCanvas(canvas, device)
       ? new HtmlInCanvasPool({ canvas, device, pipeline, sampler, maxDim })
       : null;
   const liveFrames = new LiveFrameTexturePool({ device, pipeline, sampler, maxDim });
   const mipmapGen = new GpuMipmapGenerator(device);
-  const hdrReconstructor = isLinear ? new HdrReconstructor(device, mipmapGen) : null;
+  const hdrReconstructor = hdrEnabled ? new HdrReconstructor(device, mipmapGen) : null;
   const paceUpload = createUploadPacer();
   return {
     pipeline,
@@ -292,7 +293,11 @@ async function uploadSimpleImageTexture(opts: UploadGpuImageOpts): Promise<Textu
   opts.device.queue.copyExternalImageToTexture({ source: extSrc }, dst, [w, h]);
   src.release();
   opts.mipmapGen?.generate(texture, format, mipLevelCount);
-  return { texture, bindGroup: makeImageTextureBindGroup(opts.device, opts.pipeline, opts.sampler, texture) };
+  return {
+    texture,
+    bindGroup: makeImageTextureBindGroup(opts.device, opts.pipeline, opts.sampler, texture),
+    ...(format === "rgba16float" ? { isHdrTexture: true } : {}),
+  };
 }
 
 export async function uploadGpuImageTexture(opts: UploadGpuImageOpts): Promise<TextureEntry | null> {

@@ -200,7 +200,7 @@ where you file it, and a thread can be in any number of others.
 
 ```bash
 pnpm --filter @context/sidebar test   # model tests (vitest)
-./scripts/redeploy-sidebar.sh            # sync → photon, build native + bundles, relaunch, screenshot
+./scripts/redeploy-sidebar.sh            # sync → photon, build native + bundles, stage into out.next (pass --now only when asked)
 ```
 
 On photon:

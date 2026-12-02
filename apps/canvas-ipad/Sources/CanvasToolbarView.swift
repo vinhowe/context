@@ -257,7 +257,7 @@ struct CanvasTopBarView: View {
   }
 
   private var syncFallback: String {
-    bridge.syncStatus == .online ? "Synced" : "Offline — queued locally"
+    bridge.syncStatus == .online ? "Synced" : "Offline, queued locally"
   }
 
   private var resolvedSyncLabel: String {

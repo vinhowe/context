@@ -1,12 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
-import type { IncomingMessage, ServerResponse } from "node:http";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 import { devReviewPlugin } from "@context/dev-review/vite";
+import { canvasFontsPlugin } from "@context/ui-theme/vite";
 import { defineConfig } from "electron-vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
-import type { Plugin } from "vite";
 
 const repoRoot = resolve(__dirname, "../..");
 const shared = resolve(__dirname, "src/shared");
@@ -26,66 +24,6 @@ const buildCommit = (() => {
     return "";
   }
 })();
-
-function copyFontsDir(srcDir: string, dstDir: string): void {
-  if (!existsSync(srcDir)) return;
-  mkdirSync(dstDir, { recursive: true });
-  for (const entry of readdirSync(srcDir)) {
-    if (entry.endsWith(".ttf") || entry.endsWith(".txt")) {
-      copyFileSync(resolve(srcDir, entry), resolve(dstDir, entry));
-    }
-  }
-}
-
-function serveFontDir(dir: string, req: IncomingMessage, res: ServerResponse): void {
-  const pathOnly = (req.url ?? "/").split("?")[0] ?? "/";
-  let name = "";
-  try {
-    name = decodeURIComponent(pathOnly).replace(/^\/+/, "");
-  } catch {
-    res.statusCode = 404;
-    res.end("Not found");
-    return;
-  }
-  if (!name.endsWith(".ttf") || ["/", "\\", "..", "\0"].some((bad) => name.includes(bad))) {
-    res.statusCode = 404;
-    res.end("Not found");
-    return;
-  }
-  const filePath = resolve(dir, name);
-  if (dirname(filePath) !== dir || !existsSync(filePath)) {
-    res.statusCode = 404;
-    res.end("Not found");
-    return;
-  }
-  const bytes = readFileSync(filePath);
-  res.statusCode = 200;
-  res.setHeader("Content-Type", "font/ttf");
-  res.setHeader("Content-Length", String(bytes.byteLength));
-  res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-  res.end(req.method === "HEAD" ? undefined : bytes);
-}
-
-/** Serve Canvas `.ttf` fonts in dev and copy them into the renderer build output (honoring `--outDir`). */
-function sidebarCanvasFontsPlugin(): Plugin {
-  const fontsDir = resolve(repoRoot, "assets/fonts");
-  const fallbackFontsDir = resolve(repoRoot, "assets/fallback-fonts");
-  let rendererOutDir = resolve(__dirname, "out/renderer");
-  return {
-    name: "sidebar-canvas-fonts",
-    configResolved(config) {
-      rendererOutDir = resolve(config.root, config.build.outDir);
-    },
-    configureServer(server) {
-      server.middlewares.use("/assets/fonts", (req, res) => serveFontDir(fontsDir, req, res));
-      server.middlewares.use("/assets/fallback-fonts", (req, res) => serveFontDir(fallbackFontsDir, req, res));
-    },
-    closeBundle() {
-      copyFontsDir(fontsDir, resolve(rendererOutDir, "assets/fonts"));
-      copyFontsDir(fallbackFontsDir, resolve(rendererOutDir, "assets/fallback-fonts"));
-    },
-  };
-}
 
 export default defineConfig({
   main: {
@@ -130,6 +68,15 @@ export default defineConfig({
     },
     // Unminified, so stacks in the diagnostics log are readable.
     build: { minify: false, rolldownOptions: { input: resolve(__dirname, "src/renderer/index.html") } },
-    plugins: [tailwindcss(), devReviewPlugin({ catalogPath }), svelte(), sidebarCanvasFontsPlugin()],
+    plugins: [
+      tailwindcss(),
+      devReviewPlugin({ catalogPath }),
+      svelte(),
+      canvasFontsPlugin({
+        name: "sidebar-canvas-fonts",
+        fontsDir: resolve(repoRoot, "assets/fonts"),
+        fallbackFontsDir: resolve(repoRoot, "assets/fallback-fonts"),
+      }),
+    ],
   },
 });

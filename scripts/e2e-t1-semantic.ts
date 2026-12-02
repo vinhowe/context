@@ -1,9 +1,9 @@
-import { waitForCondition } from "./e2e-cdp.ts";
-import { queryAriaNodes } from "./e2e-cdp-input.ts";
-import { createBoardApi, mcpToolCall } from "./e2e-clients.ts";
-import { assertNoBrowserErrors, getMcpSemanticTree, makeCardNode, openBoardPage } from "./e2e-page-ops.ts";
+import { waitForCondition } from "./e2e/cdp.ts";
+import { queryAriaNodes } from "./e2e/cdp-input.ts";
+import { createBoardApi, mcpToolCall } from "./e2e/clients.ts";
+import { assertNoBrowserErrors, getMcpSemanticTree, makeCardNode, openBoardPage } from "./e2e/page-ops.ts";
 import { makeWidgetNode } from "./e2e-t1-widgets-core.ts";
-import { assertEqual, assertOk, asString, type TestCase } from "./e2e-types.ts";
+import { assertEqual, assertOk, asString, type TestCase } from "./e2e/types.ts";
 
 export const TIER1_SEMANTIC: TestCase[] = [
   {

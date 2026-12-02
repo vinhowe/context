@@ -175,8 +175,8 @@
       {
         selectAndRotateCard(bridge: bridge, card: card)
       } else {
-        bridge.selectPointerDown(x: 24, y: 24)
-        bridge.selectPointerUp(x: 24, y: 24)
+        bridge.pointerDownUnified(x: 24, y: 24, tsMs: 500, pressure: 0.5)
+        bridge.pointerUpUnified(x: 24, y: 24, tsMs: 510, pressure: 0.5)
       }
     }
 
@@ -237,8 +237,8 @@
       }
 
       bridge.setToolMode(.select)
-      bridge.selectPointerDown(x: 24, y: 24)
-      bridge.selectPointerUp(x: 24, y: 24)
+      bridge.pointerDownUnified(x: 24, y: 24, tsMs: 500, pressure: 0.5)
+      bridge.pointerUpUnified(x: 24, y: 24, tsMs: 510, pressure: 0.5)
     }
 
     private static func populateMediaLockBoard(
@@ -493,7 +493,7 @@
           .font: UIFont.systemFont(ofSize: 16, weight: .medium),
           .foregroundColor: UIColor(white: 0.38, alpha: 1.0),
         ]
-        NSString(string: "Page 1 — Locked PDF Surface & Ink Overlay").draw(
+        NSString(string: "Page 1: Locked PDF Surface & Ink Overlay").draw(
           at: CGPoint(x: 48, y: 94),
           withAttributes: subAttrs
         )
@@ -519,7 +519,7 @@
         ctx.beginPage()
         cg.setFillColor(UIColor.white.cgColor)
         cg.fill(pageBounds)
-        NSString(string: "Appendix — Page 2").draw(at: CGPoint(x: 48, y: 54), withAttributes: titleAttrs)
+        NSString(string: "Appendix: Page 2").draw(at: CGPoint(x: 48, y: 54), withAttributes: titleAttrs)
         cg.setFillColor(UIColor(white: 0.90, alpha: 1.0).cgColor)
         cg.fill(CGRect(x: 48, y: 120, width: 504, height: 320))
       }
@@ -638,8 +638,8 @@
     ) {
       let cx = card.left + card.width * 0.5
       let cy = card.top + card.height * 0.5
-      bridge.selectPointerDown(x: cx, y: cy)
-      bridge.selectPointerUp(x: cx, y: cy)
+      bridge.pointerDownUnified(x: cx, y: cy, tsMs: 500, pressure: 0.5)
+      bridge.pointerUpUnified(x: cx, y: cy, tsMs: 510, pressure: 0.5)
 
       guard let rot = bridge.selectionOverlay.rotate_handle else { return }
       let angle = 0.14  // ~8 degrees clockwise so rotation handle & box angle are crisp
@@ -647,9 +647,9 @@
       let dy = rot.y - cy
       let nextX = cx + dx * cos(angle) - dy * sin(angle)
       let nextY = cy + dx * sin(angle) + dy * cos(angle)
-      bridge.selectPointerDown(x: rot.x, y: rot.y)
-      bridge.selectPointerMove(x: nextX, y: nextY)
-      bridge.selectPointerUp(x: nextX, y: nextY)
+      bridge.pointerDownUnified(x: rot.x, y: rot.y, tsMs: 520, pressure: 0.5)
+      bridge.pointerMoveUnifiedBatch([nextX, nextY, 530, 0.5])
+      bridge.pointerUpUnified(x: nextX, y: nextY, tsMs: 540, pressure: 0.5)
     }
 
     private static func mockPeers(for viewport: CGSize) -> [ScreenPeerPresence] {

@@ -117,6 +117,10 @@ char *canvas_handle_key_down_json(
     double viewport_h
 );
 uint8_t canvas_handle_key_up(CanvasHandle *handle, const char *code, double now_ms);
+void canvas_set_read_only(CanvasHandle *handle, bool read_only);
+/* 0=none, 1=connector_start, 2=connector_end, 3=rotate_handle, 4=resize, 5=corner_rotate */
+uint8_t canvas_hit_test_selection_handle(CanvasHandle *handle, double screen_x, double screen_y);
+char *canvas_resolve_double_click_at_json(CanvasHandle *handle, double screen_x, double screen_y);
 void canvas_free_string(char *ptr);
 
 void canvas_set_client_identity(
@@ -145,12 +149,7 @@ bool canvas_apply_text_splice(
     const char *insert_text,
     size_t next_caret
 );
-char *canvas_visible_cards_json(CanvasHandle *handle, double viewport_w, double viewport_h);
 
-void canvas_update_hover_screen(CanvasHandle *handle, double screen_x, double screen_y);
-void canvas_select_pointer_down(CanvasHandle *handle, double screen_x, double screen_y, bool shift);
-void canvas_select_pointer_move(CanvasHandle *handle, double screen_x, double screen_y, bool shift);
-void canvas_select_pointer_up(CanvasHandle *handle, double screen_x, double screen_y);
 char *canvas_selection_overlay_json(CanvasHandle *handle);
 void canvas_set_selection_font(CanvasHandle *handle, const char *font);
 void canvas_set_selection_align(CanvasHandle *handle, const char *align);

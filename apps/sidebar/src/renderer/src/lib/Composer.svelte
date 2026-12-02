@@ -153,7 +153,8 @@
   <MentionPicker />
   {#if ui.composer}<LinkPicker editor={ui.composer} above />{/if}
   <StancePreview />
-  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (clicking host padding focuses the CodeMirror composer) -->
+  <!-- design-ignore: web/no-clickable-div -- CodeMirror mounts interactive contenteditable editor inside this host -->
   <div bind:this={el} class="max-h-40 min-h-[18px] overflow-y-auto" onclick={() => ui.composer?.focus()}></div>
   <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground">
     <ArrowRight class="size-3 text-muted-foreground/70" />
@@ -163,6 +164,7 @@
     {#each compose.chips as d, i (d.id)}
       {#if d.extra}
         <button
+          type="button"
           onmousedown={keepTyping}
           class="flex max-w-36 min-w-0 items-center gap-0.5 rounded-sm bg-muted py-px pr-0.5 pl-1 text-foreground/80 hover:bg-accent"
           title={copyPlain("sidebar.composer.remove_dest_title")}
@@ -191,6 +193,7 @@
     <span class="flex-1"></span>
     {#if compose.stance}
       <button
+        type="button"
         onmousedown={keepTyping}
         class="flex items-center gap-0.5 rounded-sm py-px pr-0.5 pl-1 tabular-nums hover:opacity-80 {STANCE_TONE[
           compose.stance
@@ -205,6 +208,7 @@
     {#if compose.pin !== null}
       <!-- With no thread to write into, it's pinned overall, and says so. -->
       <button
+        type="button"
         onmousedown={keepTyping}
         class="flex items-center gap-0.5 rounded-sm bg-muted py-px pr-0.5 pl-1 text-foreground/80 hover:bg-accent"
         title={copyPlain("sidebar.composer.unpin_title")}
@@ -220,6 +224,7 @@
     {/if}
     {#if compose.today}
       <button
+        type="button"
         onmousedown={keepTyping}
         class="flex items-center gap-0.5 rounded-sm bg-muted py-px pr-0.5 pl-1 text-foreground/80 hover:bg-accent"
         title={copyPlain("sidebar.composer.off_today_title")}

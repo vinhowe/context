@@ -1,0 +1,245 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { ratchetInvariants } from "./check-invariants.ts";
+import {
+  checkAgentContextBudget,
+  checkAgentsUiPrimitives,
+  checkCaseCollisions,
+  checkCopyCatalogRefs,
+  checkDocPaths,
+  parseCatalogKeys,
+} from "./invariants-repo-rules.ts";
+import { checkMetalPerFrameJson, lintInvariantFile } from "./invariants-rules.ts";
+
+void describe("repo-wide invariants", () => {
+  void it("detects macOS case-insensitive filename collisions", () => {
+    const problems = checkCaseCollisions(["apps/sidebar/Foo.ts", "apps/sidebar/foo.ts", "apps/sidebar/bar.ts"]);
+    assert.equal(problems.length, 1);
+    assert.equal(problems[0]?.rule, "invariant/no-case-collision");
+  });
+
+  void it("rejects focus-trapping primitives in shared UI and packages/agents UI", () => {
+    assert.deepEqual(
+      checkAgentsUiPrimitives([
+        "Badge.svelte",
+        "Button.svelte",
+        "FloatingBar.svelte",
+        "Kbd.svelte",
+        "Separator.svelte",
+      ]),
+      [],
+    );
+    assert.deepEqual(checkAgentsUiPrimitives(["badge", "button", "kbd"], "packages/agents/src/components/ui"), []);
+    const problems = checkAgentsUiPrimitives(["Badge.svelte", "Dialog.svelte", "select"]);
+    assert.deepEqual(
+      problems.map((p) => p.subject),
+      ["dialog", "select"],
+    );
+  });
+
+  void it("validates static copy catalog keys against copy/catalog.toml", () => {
+    const keys = parseCatalogKeys('[entries."app.title"]\nstatus = "draft"\n[entries."agents.send"]\n');
+    const svelte = `<Copy id="app.title" /><Text id="agents.missing" />{copy("agents.send")}{variant("agents.nope", "a")}`;
+    const problems = checkCopyCatalogRefs("packages/agents/src/Foo.svelte", svelte, keys);
+    assert.deepEqual(
+      problems.map((p) => p.subject),
+      ["agents.missing", "agents.nope"],
+    );
+  });
+
+  void it("bans Canvas 2D fallback in canvas-web gpu unless explicitly justified", () => {
+    const bad = `const ctx = canvas.getContext("2d");`;
+    assert.equal(lintInvariantFile("apps/canvas-web/src/lib/gpu/fallback.ts", bad).length, 1);
+    const ok = `// invariant-ignore: no-canvas2d-in-gpu -- 1x1 probe\nconst ctx = canvas.getContext("2d");`;
+    assert.deepEqual(lintInvariantFile("apps/canvas-web/src/lib/gpu/probe.ts", ok), []);
+  });
+
+  void it("bans raw new ResizeObserver() in sidebar renderer outside lib/resize.ts", () => {
+    const bad = `const ro = new ResizeObserver(() => {});`;
+    assert.equal(lintInvariantFile("apps/sidebar/src/renderer/src/lib/foo.ts", bad).length, 1);
+    assert.deepEqual(lintInvariantFile("apps/sidebar/src/renderer/src/lib/resize.ts", bad), []);
+  });
+
+  void it("detects broken backticked file paths in active markdown docs while ignoring code fences and globs", () => {
+    const md = [
+      "See `scripts/check.ts` and `docs/missing.md` and `crates/*/clippy.toml`.",
+      "```sh",
+      "cat `docs/fake-in-fence.md`",
+      "```",
+    ].join("\n");
+    const existing = new Set(["scripts/check.ts"]);
+    const problems = checkDocPaths("AGENTS.md", md, (p) => existing.has(p));
+    assert.deepEqual(
+      problems.map((p) => [p.rule, p.subject]),
+      [["invariant/broken-doc-paths", "docs/missing.md"]],
+    );
+  });
+
+  void it("enforces byte budgets on always-loaded root and scoped agent instruction files", () => {
+    assert.deepEqual(
+      checkAgentContextBudget([
+        { path: "AGENTS.md", bytes: 6500 },
+        { path: "CLAUDE.md", bytes: 11 },
+        { path: "apps/sidebar/CLAUDE.md", bytes: 1500 },
+      ]),
+      [],
+    );
+    const problems = checkAgentContextBudget([
+      { path: "AGENTS.md", bytes: 8000 },
+      { path: "CLAUDE.md", bytes: 11 },
+      { path: "apps/sidebar/CLAUDE.md", bytes: 3200 },
+    ]);
+    assert.deepEqual(
+      problems.map((p) => [p.rule, p.subject]),
+      [
+        ["invariant/agent-context-budget", "apps/sidebar/CLAUDE.md"],
+        ["invariant/agent-context-budget", "root-context"],
+      ],
+    );
+  });
+
+  void it("bans per-frame *_json FFI calls inside MetalCanvasRenderer.draw(in:)", () => {
+    const swift = `
+      func helper() { _ = canvas_overlay_json(ptr) }
+      func draw(in view: MTKView) {
+        let s = canvas_selection_json(ptr)
+      }
+    `;
+    const problems = checkMetalPerFrameJson("apps/canvas-ipad/Sources/MetalCanvasRenderer.swift", swift);
+    assert.equal(problems.length, 1);
+    assert.equal(problems[0]?.subject, "canvas_selection_json");
+  });
+});
+
+void describe("test-hygiene and suppression invariants", () => {
+  void it("flags wall-clock, real-time waits, polling loops, unreasoned skips, and test-in-loop", () => {
+    const testSrc = `
+      // @vitest-environment jsdom
+      const t = Date.now();
+      for (const x of items) {
+        it("case", async () => {
+          setTimeout(() => {}, 10);
+          while (pending) { await tick(); }
+        });
+      }
+      it.skip("broken", () => {});
+      // -- tracked in issue 123
+      it.skip("tracked", () => {});
+    `;
+    const rules = lintInvariantFile("apps/canvas-web/src/lib/foo.test.ts", testSrc).map((p) => p.rule);
+    assert.ok(rules.includes("invariant/no-dom-test-env"));
+    assert.ok(rules.includes("invariant/no-wall-clock-in-tests"));
+    assert.ok(rules.includes("invariant/no-real-time-wait-in-tests"));
+    assert.ok(rules.includes("invariant/no-polling-loop-in-tests"));
+    assert.ok(rules.includes("invariant/no-test-in-loop"));
+    assert.equal(rules.filter((r) => r === "invariant/no-unreasoned-skip-or-timeout").length, 1);
+  });
+
+  void it("does not false-positive RegExp.test(), assertions in loops before next it(), fixed Date strings, or string literals", () => {
+    const testSrc = `
+      const fixed = new Date("2026-10-05T00:00:00Z");
+      it("first", () => {
+        for (const s of list) { assert.ok(/foo/.test(s)); }
+        assert.ok(doc.includes("setTimeout(attachWheelFallback,0)"));
+      });
+      it("second", async () => {
+        while (n < 3) { n++; }
+        await flush();
+      });
+    `;
+    assert.deepEqual(lintInvariantFile("apps/canvas-web/src/lib/foo.test.ts", testSrc), []);
+  });
+
+  void it("requires reasons on JS/TS and Rust lint suppressions", () => {
+    const ts = `
+      // eslint-disable-next-line no-console
+      console.log(1);
+      // eslint-disable-next-line no-console -- CLI reporter
+      console.log(2);
+      // @ts-ignore
+      const a = 1;
+      // @ts-expect-error -- testing invalid input
+      const b = 2;
+    `;
+    const tsProblems = lintInvariantFile("apps/canvas-web/src/lib/foo.ts", ts).filter(
+      (p) => p.rule === "invariant/require-suppression-reason",
+    );
+    assert.deepEqual(
+      tsProblems.map((p) => p.subject),
+      ["eslint-disable-next-line", "@ts-ignore"],
+    );
+
+    const rs = `#[allow(clippy::too_many_arguments)]\n#[allow(clippy::too_many_arguments, reason = "C ABI")]`;
+    const rsProblems = lintInvariantFile("crates/canvas-engine/src/foo.rs", rs);
+    assert.equal(rsProblems.length, 1);
+  });
+
+  void it("requires a reason comment on Svelte $effect calls while ignoring $effect.tracking()", () => {
+    const svelte = `
+      <script lang="ts">
+        const tracked = $effect.tracking();
+        $effect(() => { selectedIndex = 0; });
+        // invariant-ignore: no-unreasoned-effect -- syncs <dialog>.showModal() with open prop
+        $effect(() => { el?.showModal(); });
+        $effect.pre(() => { scrollToBottom(); });
+      </script>
+    `;
+    const hits = lintInvariantFile("apps/canvas-web/src/lib/Foo.svelte", svelte);
+    assert.deepEqual(
+      hits.map((p) => [p.rule, p.subject]),
+      [
+        ["invariant/no-unreasoned-effect", "$effect"],
+        ["invariant/no-unreasoned-effect", "$effect.pre"],
+      ],
+    );
+    assert.deepEqual(lintInvariantFile("apps/canvas-web/src/lib/Foo.svelte.test.ts", "$effect(() => {});"), []);
+  });
+
+  void it("ratchets per-file findings while keeping always-clean test-hygiene rules strict", () => {
+    const oldComment = {
+      file: "a.test.ts",
+      line: 1,
+      rule: "invariant/no-low-value-comments" as const,
+      subject: "narration-comment",
+      message: "old",
+    };
+    const alwaysClean = [
+      {
+        file: "a.test.ts",
+        line: 2,
+        rule: "invariant/no-dom-test-env" as const,
+        subject: "jsdom",
+        message: "always",
+      },
+      {
+        file: "a.test.ts",
+        line: 3,
+        rule: "invariant/no-wall-clock-in-tests" as const,
+        subject: "Date.now()",
+        message: "always",
+      },
+      {
+        file: "a.test.ts",
+        line: 4,
+        rule: "invariant/no-real-time-wait-in-tests" as const,
+        subject: "timer-wait",
+        message: "always",
+      },
+      {
+        file: "a.test.ts",
+        line: 5,
+        rule: "invariant/no-polling-loop-in-tests" as const,
+        subject: "polling-loop",
+        message: "always",
+      },
+      {
+        file: "a.test.ts",
+        line: 6,
+        rule: "invariant/no-test-in-loop" as const,
+        subject: "test-in-loop",
+        message: "always",
+      },
+    ];
+    assert.deepEqual(ratchetInvariants([oldComment, ...alwaysClean], [oldComment, ...alwaysClean]), alwaysClean);
+  });
+});

@@ -78,7 +78,7 @@ function createSelectedWidgetTapActivator(opts: {
       opts.onCanvasPointerActive?.(false);
       const tap = pending;
       pending = null;
-      if (!tap || tap.pointerId !== e.pointerId) return;
+      if (tap?.pointerId !== e.pointerId) return;
       const pt = toCanvasPoint(e);
       if (pt && Math.hypot(pt.sx - tap.sx, pt.sy - tap.sy) < TAP_SLOP_PX) opts.onActivate(pt.sx, pt.sy);
     },
@@ -215,6 +215,7 @@ function buildBoundWidgetController(
       return b && el ? b.readVisibleWidgets(el.clientWidth, el.clientHeight) : [];
     },
     readActiveWidgetSession: () => deps.getBridge()?.readActiveWidgetSession() ?? null,
+    beginWidgetInteraction: (id) => deps.getBridge()?.beginWidgetInteraction(id) ?? null,
     beginWidgetInteractionAt: (sx, sy) => deps.getBridge()?.beginWidgetInteractionAt(sx, sy) ?? null,
     endWidgetInteraction: () => deps.getBridge()?.endWidgetInteraction(),
     updateWidgetState: (id, json, summary) => deps.getBridge()?.updateWidgetState(id, json, summary) ?? false,

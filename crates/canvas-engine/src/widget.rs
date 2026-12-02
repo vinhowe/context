@@ -794,6 +794,10 @@ mod tests {
         let vp = Vec2::new(1920.0, 1080.0);
         // Warm scratch allocations.
         let _ = engine.prepare_frame(vp);
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "frame-budget benchmark test timing"
+        )]
         let start = std::time::Instant::now();
         for _ in 0..50 {
             let frame = engine.prepare_frame(vp);

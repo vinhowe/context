@@ -11,6 +11,7 @@ out.prev/
 build/
 target/
 .svelte-kit/
+.svelte-check/
 crates/canvas-wasm/pkg/
 .local/
 apps/canvas-ipad/*.xcodeproj/

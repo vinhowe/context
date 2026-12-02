@@ -29,7 +29,7 @@
     class="absolute inset-x-1.5 z-20 overflow-hidden rounded-lg border bg-popover py-0.5 text-popover-foreground shadow-lg"
   >
     {#each mention.items as item, i (item.kind === "thread" ? item.entry.id : item.kind)}
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <!-- svelte-ignore a11y_no_static_element_interactions (keyboard selection stays in the editor input while mousedown picks without stealing focus) -->
       <div
         class="mx-0.5 flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 {i === mention.sel
           ? 'bg-accent text-foreground'

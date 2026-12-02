@@ -161,10 +161,11 @@ describe("hub /issues/* doorway", () => {
     const dec = new TextDecoder();
     let buf = "";
     async function nextEvent(): Promise<{ ops: { opId: string }[]; cursor: number }> {
-      while (!buf.includes("\n\n")) {
+      if (!buf.includes("\n\n")) {
         const chunk = await reader.read();
         if (chunk.done) throw new Error("stream closed early");
         buf += dec.decode(chunk.value, { stream: true });
+        return nextEvent();
       }
       const idx = buf.indexOf("\n\n");
       const frame = buf.slice(0, idx);

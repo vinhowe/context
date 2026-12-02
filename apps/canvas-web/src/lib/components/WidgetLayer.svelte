@@ -45,7 +45,8 @@
           <LiveFrameOverlay
             {widget}
             status={p.liveFrameStatuses?.get(widget.node_id) ?? null}
-            onUpdateState={(id, json, summary) => p.onUpdateWidgetState?.(id, json, summary)}
+            onUpdateState={(id: string, json: string, summary?: string | null) =>
+              p.onUpdateWidgetState?.(id, json, summary)}
             onWheel={p.onWidgetWheel}
             onDone={p.onDone}
           />

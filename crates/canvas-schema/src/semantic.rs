@@ -39,7 +39,10 @@ pub struct SemanticNode {
     pub markdown_source: Option<String>,
 }
 
-#[allow(clippy::trivially_copy_pass_by_ref)]
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde skip_serializing_if requires &T"
+)]
 const fn is_zero(v: &usize) -> bool {
     *v == 0
 }

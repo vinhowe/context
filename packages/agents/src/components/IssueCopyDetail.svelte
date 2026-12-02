@@ -1,11 +1,8 @@
 <script lang="ts">
   import Check from "@lucide/svelte/icons/check";
 
-  import { Badge } from "../lib/components/ui/badge";
-  import { Button } from "../lib/components/ui/button";
-  import { Kbd } from "../lib/components/ui/kbd";
+  import { Badge, Button, Kbd, cn } from "@context/ui";
   import type { CopyDecision } from "../lib/issues.svelte";
-  import { cn } from "../lib/utils";
 
   const {
     copyItem,

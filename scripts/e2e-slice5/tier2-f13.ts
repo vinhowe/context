@@ -1,10 +1,17 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForSelector } from "../e2e-cdp.ts";
-import { CDP_MOD, pressKey } from "../e2e-cdp-input.ts";
-import { createBoardApi } from "../e2e-clients.ts";
-import { assertEqual, assertOk } from "../e2e-types.ts";
-import { requireVal, seedNodeMcp, selectRectCenter, toggleLockHotkey } from "./canvas-ops.ts";
-import { createCardOnCanvas, openSlice5Board, readInspect, waitForInspect } from "./inspect.ts";
+import { CDP_MOD, pressKey } from "../e2e/cdp-input.ts";
+import { waitForSelector } from "../e2e/cdp.ts";
+import { createBoardApi } from "../e2e/clients.ts";
+import { inspectViewport, waitForInspect } from "../e2e/inspect.ts";
+import { assertEqual, assertOk } from "../e2e/types.ts";
+import {
+  createCardOnCanvas,
+  openSlice5Board,
+  requireVal,
+  seedNodeMcp,
+  selectRectCenter,
+  toggleLockHotkey,
+} from "./canvas-ops.ts";
 import {
   dispatchCanvasDropFile,
   makeMediaNode,
@@ -33,7 +40,7 @@ export const TIER2_F13: Slice5TestCase[] = [
           y: 280,
         });
         await delay(250);
-        assertEqual((await readInspect(cdp)).media.length, 0, "Invalid file created Media");
+        assertEqual((await inspectViewport(cdp)).media.length, 0, "Invalid file created Media");
       } finally {
         await cdp.close();
       }
@@ -56,7 +63,7 @@ export const TIER2_F13: Slice5TestCase[] = [
           y: 280,
         });
         await delay(300);
-        assertEqual((await readInspect(cdp)).media.length, 0, "Oversized upload created Media");
+        assertEqual((await inspectViewport(cdp)).media.length, 0, "Oversized upload created Media");
       } finally {
         await cdp.close();
       }
@@ -78,10 +85,10 @@ export const TIER2_F13: Slice5TestCase[] = [
           x: 360,
           y: 280,
         });
-        await waitForSelector(cdp, '[role="dialog"]');
+        await waitForSelector(cdp, "dialog[open]");
         await pressKey(cdp, "Escape", "Escape");
         await delay(200);
-        assertEqual((await readInspect(cdp)).media.length, 0, "Canceled PDF still imported pages");
+        assertEqual((await inspectViewport(cdp)).media.length, 0, "Canceled PDF still imported pages");
       } finally {
         await cdp.close();
       }

@@ -1,6 +1,61 @@
 #!/bin/sh
-# Before each push: everything (`pnpm check`, about eight seconds warm). The renderer's behavior
-# test stays manual: `pnpm test:behavior`.
+# Before each push: everything (`pnpm check`, about eight seconds warm), plus `just check-rust`
+# when any Rust or Cargo file changed in the commits being pushed. The renderer's behavior test
+# stays manual: `pnpm test:behavior`.
 cd "$(git rev-parse --show-toplevel)" || exit 1
 export NODE_COMPILE_CACHE="$PWD/node_modules/.cache/node-compile"
-exec pnpm -s check
+
+ZERO_SHA="0000000000000000000000000000000000000000"
+RUST_CHANGED=0
+
+has_rust_changes() {
+  grep -Eq '(\.rs$|(^|/)Cargo\.(toml|lock)$|(^|/)clippy\.toml$|(^|/)rustfmt\.toml$|(^|/)rust-toolchain\.toml$)'
+}
+
+check_push_refs() {
+  saw_ref=0
+  if [ ! -t 0 ]; then
+    while read -r _local_ref local_sha _remote_ref remote_sha; do
+      [ -z "$local_sha" ] && continue
+      saw_ref=1
+      [ "$local_sha" = "$ZERO_SHA" ] && continue
+      if [ "$remote_sha" != "$ZERO_SHA" ] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+        files="$(git diff --name-only "$remote_sha..$local_sha")"
+      else
+        base="$(git merge-base "$local_sha" origin/main 2>/dev/null || true)"
+        if [ -n "$base" ]; then
+          files="$(git diff --name-only "$base..$local_sha")"
+        else
+          files="$(git rev-list "$local_sha" --not --remotes | xargs -r git diff-tree --no-commit-id --name-only -r)"
+        fi
+      fi
+      if printf '%s\n' "$files" | has_rust_changes; then
+        RUST_CHANGED=1
+        break
+      fi
+    done
+  fi
+  if [ "$saw_ref" -eq 0 ]; then
+    files="$(git diff --name-only '@{u}..HEAD' 2>/dev/null || git diff --name-only HEAD~1..HEAD 2>/dev/null || true)"
+    if printf '%s\n' "$files" | has_rust_changes; then
+      RUST_CHANGED=1
+    fi
+  fi
+}
+
+check_push_refs
+
+pnpm --loglevel=silent check || exit 1
+
+if [ "$RUST_CHANGED" -eq 1 ]; then
+  if [ -z "${TMPDIR:-}" ] && [ -d "$HOME/.cache/tmp" ]; then
+    export TMPDIR="$HOME/.cache/tmp"
+  fi
+  if command -v just >/dev/null 2>&1; then
+    exec just check-rust
+  else
+    cargo fmt --all -- --check || exit 1
+    cargo clippy --workspace --all-targets -- -D warnings || exit 1
+    exec cargo test --workspace
+  fi
+fi

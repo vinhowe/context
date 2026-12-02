@@ -7,12 +7,10 @@
   import type { IssueAttachment } from "@context/issues/core";
 
   import { nav } from "../keys/nav.svelte";
-  import { Badge } from "../lib/components/ui/badge";
-  import { Kbd } from "../lib/components/ui/kbd";
+  import { Badge, Kbd, cn } from "@context/ui";
   import { copy } from "../lib/copy";
   import { issueStatusLabel } from "../lib/issues-helpers";
   import { issuesStore, type CopyDecision, type Issue, type IssueThreadRef } from "../lib/issues.svelte";
-  import { cn } from "../lib/utils";
   import IssueActions from "./IssueActions.svelte";
   import IssueAttachments from "./IssueAttachments.svelte";
   import IssueCopyDetail from "./IssueCopyDetail.svelte";
@@ -173,7 +171,7 @@
                   class="text-left wrap-break-word underline-offset-2 hover:underline"
                   onclick={() => onSelectIssue(p.blockerId)}
                 >
-                  {p.blockerId} ({issueStatusLabel(p.status)}): {p.title}{p.reopenNote ? ` — ${p.reopenNote}` : ""}
+                  {p.blockerId} ({issueStatusLabel(p.status)}): {p.title}{p.reopenNote ? `. ${p.reopenNote}` : ""}
                 </button>
               {/each}
             </div>

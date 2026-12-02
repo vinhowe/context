@@ -1,4 +1,13 @@
-import type { PerfGpuSummaryInput, PerfHitchRecord } from "./perf-telemetry.ts";
+import {
+  computeHitchMetrics,
+  type PerfBeaconPayload,
+  type PerfDisplayBudget,
+  type PerfGpuSummaryInput,
+  type PerfHitchRecord,
+  percentile,
+  pickBeaconGpuFields,
+  serializeTopHitches,
+} from "./perf-telemetry.ts";
 
 export interface CanvasPerfSummary {
   frames: number;
@@ -47,10 +56,10 @@ export interface CanvasPerfHandle {
 }
 
 export const PERF_HUD_STORAGE_KEY = "canvas.showPerfHud";
-export const PERF_GRAPH_BARS = 64;
-export const PERF_WARN_MS = 10.0;
-export const PERF_STUTTER_MS = 16.7;
-export const PERF_GRAPH_CEIL_MS = 40.0;
+const PERF_GRAPH_BARS = 64;
+const PERF_WARN_MS = 10.0;
+const PERF_STUTTER_MS = 16.7;
+const PERF_GRAPH_CEIL_MS = 40.0;
 
 export interface PerfHudEnv {
   dev?: boolean | undefined;
@@ -230,4 +239,84 @@ export function formatPerfIssueContext(input: PerfTelemetryIssueInput): string |
     `${base} | top: ${top.gesture} ${r1(top.gapMs)}ms ` +
     `(in ${r1(top.inputMs)}, wasm ${r1(top.wasmMs)}, gpu ${r1(top.gpuMs)}${loaf})${gpuSuffix}`
   );
+}
+
+/** Format RAF-wait vs idle-sleep attribution for hitches when no slower GPU render phase exists. */
+export function formatSchedulePhase(rafWaitMs: number, idleSleepMs: number): string | undefined {
+  const parts: string[] = [];
+  if (rafWaitMs >= 1) parts.push(`raf=${Math.round(rafWaitMs)}ms`);
+  if (idleSleepMs >= 1 && Number.isFinite(idleSleepMs)) parts.push(`idle=${Math.round(idleSleepMs)}ms`);
+  return parts.length > 0 ? parts.join(" ") : undefined;
+}
+
+/** Resolve effective frame gap across both continuous RAF ticks and demand-driven wake frames. */
+export function resolveEffectiveFrameGap(args: {
+  gap: number;
+  cpuMs: number;
+  rafWaitMs: number;
+  inputMs: number;
+  budgetMs: number;
+  maxActiveMs: number;
+}): number {
+  const clamp = (raw: number, fallback: number): number => (raw > 0 && raw <= args.maxActiveMs ? raw : fallback);
+  const stallInput = args.inputMs > 60 ? args.inputMs : 0;
+  const wakeLatency = Math.max(args.cpuMs, args.rafWaitMs, stallInput);
+  const wakeFallback = wakeLatency > args.budgetMs + 1.5 ? wakeLatency : args.cpuMs;
+  return clamp(args.gap, wakeFallback);
+}
+
+export interface FrameRecordInput {
+  nowMs: number;
+  wasmPrepMs: number;
+  gpuRenderMs: number;
+  cpuMs: number;
+  zoom?: number | undefined;
+  renderPhase?: string | null | undefined;
+}
+
+export interface BeaconMetaInput {
+  platform: string;
+  device?: string | undefined;
+  commit?: string | undefined;
+  boardId?: string | undefined;
+  gpu?: PerfGpuSummaryInput | null | undefined;
+}
+
+/** Assemble a `/api/perf` beacon payload from sorted frame/phase window slices. */
+export function assemblePerfBeacon(args: {
+  meta: BeaconMetaInput;
+  display: PerfDisplayBudget;
+  chrono: readonly number[];
+  inputs: readonly number[];
+  cpus: readonly number[];
+  gpus: readonly number[];
+  gpuExecs: readonly number[];
+  newHitches: readonly PerfHitchRecord[];
+}): PerfBeaconPayload {
+  const { meta, display, chrono } = args;
+  const hitch = computeHitchMetrics(chrono, display.budgetMs);
+  const gaps = [...chrono].sort((a, b) => a - b);
+  return {
+    platform: meta.platform,
+    ...(meta.device ? { device: meta.device } : {}),
+    ...(meta.commit ? { commit: meta.commit } : {}),
+    ...(meta.boardId ? { board_id: meta.boardId } : {}),
+    refresh_hz: display.refreshHz,
+    budget_ms: display.budgetMs,
+    active_ms: hitch.activeMs,
+    frames: chrono.length,
+    hitch_ms_per_sec: hitch.hitchMsPerSec,
+    worst_1s_hitch_ms_per_sec: hitch.worst1sHitchMsPerSec,
+    p50_frame_ms: percentile(gaps, 0.5),
+    p95_frame_ms: percentile(gaps, 0.95),
+    p99_frame_ms: percentile(gaps, 0.99),
+    max_frame_ms: percentile(gaps, 1),
+    p95_input_ms: percentile(args.inputs, 0.95),
+    p95_cpu_ms: percentile(args.cpus, 0.95),
+    p95_gpu_ms: percentile(args.gpus, 0.95),
+    ...(args.gpuExecs.length > 0 ? { p95_gpu_exec_ms: percentile(args.gpuExecs, 0.95) } : {}),
+    hitch_frames: hitch.hitchFrames,
+    ...pickBeaconGpuFields(meta.gpu),
+    top_hitches: serializeTopHitches(args.newHitches),
+  };
 }

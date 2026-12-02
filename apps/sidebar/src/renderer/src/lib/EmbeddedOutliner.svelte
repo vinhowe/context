@@ -54,9 +54,13 @@
       ui.windowFocused = false;
       return;
     }
+    let cancelled = false;
     void tick().then(() => {
-      if (active) focusRoot();
+      if (!cancelled) focusRoot();
     });
+    return () => {
+      cancelled = true;
+    };
   });
 
   let appliedSeq = 0;
@@ -80,7 +84,7 @@
   }
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions (root outliner region owns vim keyboard navigation) -->
 <div
   bind:this={hostEl}
   data-embedded-surface

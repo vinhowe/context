@@ -20,6 +20,7 @@ const noop = (): void => undefined;
 interface MockBridge extends SessionBridge {
   boardId: string;
   appliedPrefs: string[];
+  readOnlyFlags: boolean[];
   toolModes: string[];
   disposed: boolean;
 }
@@ -49,10 +50,12 @@ function makeBridge(id: string, onDispose: (id: string) => void = noop): MockBri
   const b: MockBridge = {
     boardId: id,
     appliedPrefs: [],
+    readOnlyFlags: [],
     toolModes: [],
     disposed: false,
     canvas: {
       applyToolPrefsJson: (raw) => b.appliedPrefs.push(raw),
+      setReadOnly: (ro) => b.readOnlyFlags.push(ro),
       setToolMode: (m) => b.toolModes.push(m),
     },
     dispose: () => {
@@ -211,11 +214,18 @@ void describe("createBoardSessionManager lifecycle", () => {
       listenPopState: () => noop,
     };
 
+    let resolveDeletedNotice!: () => void;
+    const deletedNoticeFired = new Promise<void>((r) => {
+      resolveDeletedNotice = r;
+    });
     const mgr = createBoardSessionManager(
       deps,
       makeBaseHooks({
         onBoardReady: () => events.push("board.ready"),
-        onBoardDeletedNotice: (t) => events.push(`deleted.notice:${t}`),
+        onBoardDeletedNotice: (t) => {
+          events.push(`deleted.notice:${t}`);
+          resolveDeletedNotice();
+        },
         resetOverlays: () => events.push("reset.overlays"),
         resetInput: () => events.push("reset.input"),
       }),
@@ -239,7 +249,7 @@ void describe("createBoardSessionManager lifecycle", () => {
     assert.deepEqual(urls, [{ id: "brd_2", replace: false }]);
 
     syncs[1]?.callbacks.onBoardDeleted();
-    await new Promise((r) => setTimeout(r, 15));
+    await deletedNoticeFired;
     assert.equal(mgr.getActiveBoardId(), "home");
     assert.ok(events.includes("deleted.notice:Home"));
     assert.deepEqual(urls[urls.length - 1], { id: "home", replace: true });

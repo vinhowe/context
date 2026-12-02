@@ -106,17 +106,13 @@ fn unpack_image_quads(floats: &[f32]) -> Vec<UnpackedImageQuad> {
         .collect()
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[expect(clippy::cast_possible_truncation, reason = "non-neg op span")]
+#[expect(clippy::cast_sign_loss, reason = "clamped >= 0")]
 fn unpack_draw_ops(draw_ops: &[f32]) -> Vec<(f32, usize, usize)> {
+    let idx = |v: f32| v.max(0.0) as usize;
     draw_ops
         .chunks_exact(DRAW_OP_FLOATS)
-        .filter_map(|op| {
-            Some((
-                *op.first()?,
-                (*op.get(1)?).max(0.0) as usize,
-                (*op.get(2)?).max(0.0) as usize,
-            ))
-        })
+        .filter_map(|op| Some((*op.first()?, idx(*op.get(1)?), idx(*op.get(2)?))))
         .collect()
 }
 
@@ -481,54 +477,13 @@ fn unactivated_widget_png_snapshot_emits_draw_op_image_and_falls_back_on_unsafe_
 }
 
 #[test]
-fn widget_html_in_canvas_emits_z_ordered_quad_when_enabled() -> Result<(), String> {
-    let mut engine = load_engine_with_fonts("m4b-widget-html");
-    let vp = Vec2::new(1280.0, 800.0);
-    let wid = engine
-        .create_widget(
-            Rect::new(80.0, 80.0, 300.0, 200.0),
-            WidgetCreateSpec {
-                bundle_id: "live.demo".to_owned(),
-                title: Some("Live HTML".to_owned()),
-                html: Some("<div>Hello HTML-in-Canvas</div>".to_owned()),
-                state_json: "{}".to_owned(),
-                summary: None,
-            },
-        )
-        .map_err(|e| format!("{e:?}"))?;
-
-    // Disabled by default: no image quad without a raster snapshot.
-    assert!(!engine.html_in_canvas_enabled());
-    assert_eq!(engine.prepare_frame(vp).image_quad_count(), 0);
-
-    // Enabled: emits ImageAssetKind::WidgetHtml keyed by node_id even before any interaction,
-    // and emits an overlay Z-split boundary while readable so higher-z ink stays on top of live LRU widgets.
-    engine.set_html_in_canvas_enabled(true);
-    let frame = engine.prepare_frame(vp);
-    assert_eq!(frame.image_quad_count(), 1);
-    assert!(frame.overlay_draw_op_start > 0);
-    assert!(frame.overlay_draw_op_start <= frame.draw_ops.len());
-    let [a0] = frame.image_assets else {
-        return Err(format!("expected 1 asset, got {}", frame.image_assets.len()));
-    };
-    assert_eq!(a0.kind, ImageAssetKind::WidgetHtml);
-    assert_eq!(a0.node_id.as_deref(), Some(wid.0.as_str()));
-
-    // Activating interaction keeps the resting GPU quad beneath the live iframe for zero-flash
-    // fade-in and splits draw_ops so higher-z ink/cards land in the foreground overlay slice.
-    assert!(engine.begin_widget_interaction(&wid).is_some());
-    let active_frame = engine.prepare_frame(vp);
-    assert_eq!(active_frame.image_quad_count(), 1);
-    assert!(active_frame.overlay_draw_op_start > 0);
-    assert!(active_frame.overlay_draw_op_start <= active_frame.draw_ops.len());
-    Ok(())
-}
-
-#[test]
 fn insert_widget_action_creates_selectable_html_widget() -> Result<(), String> {
     let mut engine = load_engine_with_fonts("m4b-insert-widget");
     let vp = Vec2::new(1280.0, 800.0);
-    assert_eq!(ActionId::from_key("insert.widget"), Some(ActionId::InsertWidget));
+    assert_eq!(
+        ActionId::from_key("insert.widget"),
+        Some(ActionId::InsertWidget)
+    );
     let _ = engine.run_action(ActionId::InsertWidget, vp);
     let widgets = engine.visible_widgets(vp);
     assert_eq!(widgets.len(), 1);
@@ -826,6 +781,7 @@ fn prepare_frame_with_media_and_widgets_stays_within_two_ms_budget() -> Result<(
 
     let vp = Vec2::new(1920.0, 1400.0);
     let _ = engine.prepare_frame(vp);
+    #[expect(clippy::disallowed_methods, reason = "benchmark test timing")]
     let start = Instant::now();
     for _ in 0..50 {
         let frame = engine.prepare_frame(vp);

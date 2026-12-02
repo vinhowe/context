@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForCanvasBoot, waitForCondition } from "./e2e-cdp.ts";
-import { CDP_MOD, clickAt, dragMouse, pressKey } from "./e2e-cdp-input.ts";
+import { waitForCanvasBoot, waitForCondition } from "./e2e/cdp.ts";
+import { CDP_MOD, clickAt, dragMouse, pressKey } from "./e2e/cdp-input.ts";
 import {
   createBoardApi,
   createFolderApi,
@@ -11,13 +11,13 @@ import {
   mintSignedShareToken,
   searchResultsApi,
   SHARE_COOKIE_NAME,
-} from "./e2e-clients.ts";
+} from "./e2e/clients.ts";
 import {
   assertZeroRestingWidgetDom,
   queryInspectCards,
   queryInspectWidgets,
   waitForInspectWidget,
-} from "./e2e-inspect.ts";
+} from "./e2e/inspect.ts";
 import {
   assertNoBrowserErrors,
   createCardViaToolbar,
@@ -26,10 +26,10 @@ import {
   openBoardPage,
   openPalette,
   selectBoxCenter,
-} from "./e2e-page-ops.ts";
+} from "./e2e/page-ops.ts";
 import { makeWidgetNode } from "./e2e-t1-widgets-core.ts";
-import { connectAndHello, extractSnapshotNodeIds } from "./e2e-sync-client.ts";
-import { assertEqual, assertOk, asString, type TestCase, type TestContext } from "./e2e-types.ts";
+import { connectAndHello, extractSnapshotNodeIds } from "./e2e/sync-client.ts";
+import { assertEqual, assertOk, asString, type TestCase, type TestContext } from "./e2e/types.ts";
 
 async function seedStressBoard(ctx: TestContext, idx: number): Promise<string> {
   const bid = asString((await createBoardApi(ctx.ownerUrl, { title: `StressBoard-${idx}` })).id, "b.id");

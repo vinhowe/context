@@ -224,7 +224,7 @@ export class BlobCache {
   }
 
   private async getDb(): Promise<IDBDatabase | null> {
-    return this.dbPromise ? await this.dbPromise : null;
+    return this.dbPromise ?? null;
   }
 
   private async readVerifiedIdb(sha256: string): Promise<MemoryEntry | null> {

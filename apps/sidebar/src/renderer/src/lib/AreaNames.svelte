@@ -27,6 +27,7 @@
 >
   {#each named.slice(0, SHOWN) as a, i (a.id)}
     <button
+      type="button"
       class="min-w-0 max-w-24 truncate {nameFontOf(a.id)} hover:text-foreground hover:underline"
       aria-label={copyPlain("sidebar.areas.into_label", { title: a.title })}
       use:tally={"click.area-dot"}

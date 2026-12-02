@@ -112,9 +112,18 @@ mod tests {
         let p3_green = Oklch::new(0.85, 0.31, 145.0, 1.0);
         let ext = p3_green.to_extended_linear_srgb();
         let sdr = p3_green.to_linear_srgb();
-        assert!(ext.r < 0.0, "expected negative R in scRGB for P3 green, got {ext:?}");
-        assert!(ext.g > 0.9, "expected high linear G for P3 green, got {ext:?}");
-        assert_eq!(sdr.r, 0.0, "to_linear_srgb must clamp negative channels to 0");
+        assert!(
+            ext.r < 0.0,
+            "expected negative R in scRGB for P3 green, got {ext:?}"
+        );
+        assert!(
+            ext.g > 0.9,
+            "expected high linear G for P3 green, got {ext:?}"
+        );
+        assert!(
+            sdr.r >= 0.0 && sdr.r < 1e-6,
+            "to_linear_srgb must clamp negative channels to 0, got {sdr:?}"
+        );
 
         // HDR emissive white (L > 1.0) maps above 1.0 SDR reference white.
         let hdr_white = Oklch::new(1.25, 0.0, 0.0, 1.0).to_extended_linear_srgb();

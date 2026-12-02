@@ -55,7 +55,8 @@
         onplace={leaving}
       />
     {:else if view.body}
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <!-- svelte-ignore a11y_no_static_element_interactions (delegated click follows markdown links and dblclick enters edit mode) -->
+      <!-- design-ignore: web/no-clickable-div -- delegated click handler follows markdown links inside rendered prose -->
       <div
         class="prose-entry scroll-quiet max-h-[40vh] overflow-y-auto text-foreground"
         use:tally={["edit.notes", "dblclick"]}
@@ -66,6 +67,7 @@
         {@html html}
       </div>
       <button
+        type="button"
         class="absolute top-1 right-1.5 hidden rounded-sm p-0.5 text-muted-foreground group-hover:block hover:bg-muted hover:text-foreground"
         title={copyPlain("sidebar.thread_notes.popout_title")}
         onclick={() => view.current && window.sidebar.openWriting(view.current.id)}

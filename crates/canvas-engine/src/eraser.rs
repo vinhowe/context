@@ -253,7 +253,10 @@ fn decode_abs_points(stroke: &InkStroke) -> Vec<AbsPoint> {
     out
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "ink point deltas stored as f32"
+)]
 fn encode_fragment(template: &InkStroke, run: &[AbsPoint]) -> Option<InkStroke> {
     let first = run.first()?;
     let origin = first.pos;

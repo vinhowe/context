@@ -114,7 +114,7 @@ export function decodePngRgba(bytes: Uint8Array): DecodedPng {
   const inflated = inflateSync(idat);
   const stride = width * bpp;
   const rgba = new Uint8Array(width * height * 4);
-  let prev = new Uint8Array(stride);
+  let prev: Uint8Array = new Uint8Array(stride);
   for (let y = 0; y < height; y++) {
     const rowOff = y * (stride + 1);
     const filter = inflated[rowOff] ?? 0;

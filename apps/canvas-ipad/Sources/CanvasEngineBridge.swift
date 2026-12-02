@@ -50,7 +50,6 @@ final class CanvasEngineBridge {
   var toolMode: CanvasToolMode = .select
   var syncStatus: CanvasSyncStatus = .offline
   var remotePeers: [ScreenPeerPresence] = []
-  var renderedCards: [CanvasRenderedCard] = []
   var renderedSections: [CanvasVisibleSection] = []
   var renderedWidgets: [CanvasRenderedWidget] = []
   var activeWidget: CanvasRenderedWidget? = nil
@@ -273,7 +272,6 @@ final class CanvasEngineBridge {
     lastDpr = 0
     cachedImageAssetsEpoch = nil
     cachedImageAssets = []
-    renderedCards = []
     renderedSections = []
     renderedConnectors = []
     renderedWidgets = []
@@ -547,7 +545,6 @@ final class CanvasEngineBridge {
     }
     if view.can_undo != canUndo { canUndo = view.can_undo }
     if view.can_redo != canRedo { canRedo = view.can_redo }
-    if !renderedCards.isEmpty { renderedCards = [] }
     if editingSectionId != nil {
       refreshRenderedSections(viewportW: viewportW, viewportH: viewportH)
     } else if !renderedSections.isEmpty {

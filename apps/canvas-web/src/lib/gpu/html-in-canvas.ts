@@ -110,6 +110,15 @@ export class HtmlInCanvasPool {
     this.onDirty = cb;
   }
 
+  rebindPipeline(pipeline: GpuPipelineLike): void {
+    this.deps.pipeline = pipeline;
+    for (const slot of this.slots.values()) {
+      if (slot.texture) {
+        slot.bindGroup = makeImageTextureBindGroup(this.deps.device, pipeline, this.deps.sampler, slot.texture);
+      }
+    }
+  }
+
   syncSources(next: ReadonlyMap<string, WidgetHtmlSource>): void {
     if (this.disposed) return;
     this.sources = new Map(next);

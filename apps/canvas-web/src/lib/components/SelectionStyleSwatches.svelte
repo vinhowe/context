@@ -2,8 +2,7 @@
   import { ArrowLeftRight, ArrowRight, Minus, Plus, Tag } from "@lucide/svelte";
   import { type OklchColor, oklchToCss } from "#lib/color";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
-  import Button from "#lib/components/ui/button/Button.svelte";
-  import Separator from "#lib/components/ui/separator/Separator.svelte";
+  import { Button, Separator } from "@context/ui";
   import { connectorCapPreset, formatMixedNumber, sameOklchSwatch } from "#lib/selection-style";
   import type { ConnectorCap, ConnectorStyleView, SectionStyleView } from "#lib/wasm/bridge";
 
@@ -72,7 +71,7 @@
     {/each}
   </div>
   <CanvasTooltip label="Thinner connector" side="top">
-    <Button aria-label="Thinner connector" class="px-1.5" onclick={() => p.onAdjustConnectorWidth(-1)}>
+    <Button variant="ghost" aria-label="Thinner connector" class="px-1.5" onclick={() => p.onAdjustConnectorWidth(-1)}>
       <Minus class="size-3.5" />
     </Button>
   </CanvasTooltip>
@@ -84,7 +83,7 @@
     <span>{formatMixedNumber(p.connectorStyle.width)}</span>
   </span>
   <CanvasTooltip label="Thicker connector" side="top">
-    <Button aria-label="Thicker connector" class="px-1.5" onclick={() => p.onAdjustConnectorWidth(1)}>
+    <Button variant="ghost" aria-label="Thicker connector" class="px-1.5" onclick={() => p.onAdjustConnectorWidth(1)}>
       <Plus class="size-3.5" />
     </Button>
   </CanvasTooltip>
@@ -126,7 +125,13 @@
     </Button>
   </CanvasTooltip>
   <CanvasTooltip label="Edit connector label" side="top">
-    <Button data-connector-edit-label aria-label="Edit connector label" class="px-1.5" onclick={p.onEditConnectorLabel}>
+    <Button
+      variant="ghost"
+      data-connector-edit-label
+      aria-label="Edit connector label"
+      class="px-1.5"
+      onclick={p.onEditConnectorLabel}
+    >
       <Tag class="size-3.5" />
     </Button>
   </CanvasTooltip>

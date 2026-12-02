@@ -561,7 +561,6 @@ impl ParleyShaper {
     }
 
     /// Shape a standalone string (e.g. list bullet `"•"` or fallback pill text) at `(origin_x, baseline_y)`.
-    #[allow(clippy::cast_possible_truncation)]
     pub fn shape_inline_fragment(
         &mut self,
         text: &str,
@@ -573,7 +572,7 @@ impl ParleyShaper {
     }
 
     /// Shape a standalone string and record all referenced `Blob<u8>`s (including fallback fonts).
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "parley uses f32 sizes")]
     pub fn shape_inline_fragment_with_blobs(
         &mut self,
         text: &str,
@@ -649,7 +648,6 @@ impl ParleyShaper {
     }
 
     /// Shape a Markdown paragraph / heading / list item via `parley` with inline math & inline code.
-    #[allow(clippy::cast_possible_truncation)]
     pub fn shape_paragraph(
         &mut self,
         source: &str,
@@ -763,7 +761,7 @@ impl ParleyShaper {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments, reason = "prepared piece buffers")]
     fn push_prepared_piece(
         &mut self,
         piece: &InlinePiece,
@@ -850,7 +848,6 @@ impl ParleyShaper {
         }
     }
 
-    #[allow(clippy::cast_possible_truncation)]
     fn measure_inline_code(
         &mut self,
         code: &str,
@@ -879,7 +876,7 @@ impl ParleyShaper {
         }
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "parley uses f32 sizes")]
     fn build_parley_layout(
         &mut self,
         input: &PreparedBuildInput<'_>,
@@ -1015,7 +1012,7 @@ fn voice_font_family<'a>(voice: TextFont, extra_fallbacks: &[String]) -> FontFam
     FontFamily::List(Cow::Owned(list))
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "parley uses f32")]
 fn push_span_styles(
     builder: &mut parley::RangedBuilder<'_, u32>,
     spans: &[SpanRecord],
@@ -1061,7 +1058,7 @@ fn push_span_styles(
     }
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "parley uses f32")]
 fn push_inline_box_placeholders(
     builder: &mut parley::RangedBuilder<'_, u32>,
     inline_boxes: &[InlineBoxRecord],

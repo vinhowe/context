@@ -1,16 +1,21 @@
 import { join } from "node:path";
-import { waitForSelector } from "../e2e-cdp.ts";
-import { dblClickCanvas, dragMouse, insertText, pressKey } from "../e2e-cdp-input.ts";
-import { createBoardApi } from "../e2e-clients.ts";
-import { connectAndHello } from "../e2e-sync-client.ts";
+import { dblClickCanvas, dragMouse, insertText, pressKey } from "../e2e/cdp-input.ts";
+import { waitForSelector } from "../e2e/cdp.ts";
+import { createBoardApi } from "../e2e/clients.ts";
+import { assertZeroRestingDom, inspectViewport, waitForInspect } from "../e2e/inspect.ts";
+import { setEmulatedTheme } from "../e2e/page-ops.ts";
+import { connectAndHello } from "../e2e/sync-client.ts";
+import { assertEqual, assertOk } from "../e2e/types.ts";
 import { makeWidgetNode } from "../e2e-t1-widgets-core.ts";
-import { assertEqual, assertOk } from "../e2e-types.ts";
 import {
   assertUprightCardEditor,
   captureAndDecode,
+  createCardOnCanvas,
   createConnectorDrag,
   createSectionDrag,
   findCard,
+  openSlice5Board,
+  reloadOfflineBlobCheck,
   renameConnectorInline,
   renameSectionInline,
   requireVal,
@@ -20,15 +25,6 @@ import {
   stepZoomToTarget,
   toggleLockHotkey,
 } from "./canvas-ops.ts";
-import {
-  assertZeroRestingDom,
-  createCardOnCanvas,
-  openSlice5Board,
-  readInspect,
-  reloadOfflineBlobCheck,
-  setEmulatedTheme,
-  waitForInspect,
-} from "./inspect.ts";
 import { dispatchCanvasDropFile, makeMediaNode, makeSolidPng, makeValidPdf, uploadBlobOk } from "./media-fixtures.ts";
 import { assertRegionHasInk, assertThemeContrastShift, assertZOrderColorDominant } from "./png-assert.ts";
 import { type Slice5TestCase } from "./types.ts";
@@ -68,7 +64,7 @@ export const TIER4_SCENARIOS_A: Slice5TestCase[] = [
           x: 560,
           y: 420,
         });
-        await waitForSelector(cdp, '[role="dialog"]');
+        await waitForSelector(cdp, "dialog[open]");
         await pressKey(cdp, "Enter", "Enter");
         const ins = await waitForInspect(
           cdp,
@@ -100,7 +96,7 @@ export const TIER4_SCENARIOS_A: Slice5TestCase[] = [
         const dark = await captureAndDecode(cdp, join(ctx.screenshotsDir, "s5-s1-dark.png"));
         ctx.savedScreenshots.push(light.path, dark.path);
         const curNote = requireVal(
-          (await readInspect(cdp)).cards.find((c) => c.id === note.id),
+          (await inspectViewport(cdp)).cards.find((c) => c.id === note.id),
           "lecture note",
         );
         assertThemeContrastShift({ lightPng: light.png, darkPng: dark.png, rect: curNote, label: "S1 lecture note" });
@@ -132,7 +128,7 @@ export const TIER4_SCENARIOS_A: Slice5TestCase[] = [
         const sec = await createSectionDrag(cdp, { left: 100, top: 100, width: 680, height: 420 });
         await renameSectionInline(cdp, sec, "Diagram");
         const a = await createCardOnCanvas(cdp, { text: "Producer", x: 180, y: 220 });
-        const b = findCard((await readInspect(cdp)).cards, "s2-rot");
+        const b = findCard((await inspectViewport(cdp)).cards, "s2-rot");
         assertOk(b.runs.length > 0, "S2 rotated card missing seeded runs");
         const conn = await createConnectorDrag(cdp, { x: a.right, y: a.top + 30 }, { x: b.left, y: b.top + 30 });
         await renameConnectorInline(cdp, conn, "Events");

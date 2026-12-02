@@ -34,6 +34,7 @@ pub struct KeyOutcome {
     pub effect: &'static str,
     pub action_id: Option<&'static str>,
     pub space_pan: Option<bool>,
+    pub prefs_changed: bool,
     pub toast: Option<ActionToast>,
 }
 
@@ -44,6 +45,7 @@ impl KeyOutcome {
             effect: "ignored",
             action_id: None,
             space_pan: None,
+            prefs_changed: false,
             toast: None,
         }
     }
@@ -64,6 +66,7 @@ fn handle_editing_key_down(
             effect: ActionEffect::Handled.as_str(),
             action_id: None,
             space_pan: None,
+            prefs_changed: false,
             toast: None,
         };
     }
@@ -79,6 +82,7 @@ fn handle_editing_key_down(
             effect: outcome.effect,
             action_id: Some(ActionId::EscapeContext.key()),
             space_pan: None,
+            prefs_changed: outcome.prefs_changed,
             toast: outcome.toast,
         };
     }
@@ -101,6 +105,7 @@ pub fn handle_key_down(
             effect: ActionEffect::OpenPalette.as_str(),
             action_id: Some(ActionId::OpenCommandPalette.key()),
             space_pan: None,
+            prefs_changed: false,
             toast: None,
         };
     }
@@ -121,6 +126,7 @@ pub fn handle_key_down(
                 effect: "space_pan",
                 action_id: None,
                 space_pan: Some(true),
+                prefs_changed: false,
                 toast: None,
             };
         }
@@ -129,6 +135,7 @@ pub fn handle_key_down(
             effect: "handled",
             action_id: None,
             space_pan: None,
+            prefs_changed: false,
             toast: None,
         };
     }
@@ -141,7 +148,8 @@ pub fn handle_key_down(
     };
 
     // 4. Spring-loaded hold tracking for bare `E` (hold to erase, snap back on release)
-    if action_id == ActionId::ToolEraser
+    if !engine.action_context.read_only
+        && action_id == ActionId::ToolEraser
         && !has_primary
         && !has_shift
         && engine.tool_mode != ToolMode::Eraser
@@ -161,6 +169,7 @@ pub fn handle_key_down(
         effect: outcome.effect,
         action_id: Some(action_id.key()),
         space_pan: None,
+        prefs_changed: outcome.prefs_changed,
         toast: outcome.toast,
     }
 }
@@ -174,6 +183,7 @@ pub fn handle_key_up(engine: &mut CanvasEngine, code: &str, now_ms: i64) -> KeyO
             effect: "space_pan",
             action_id: None,
             space_pan: Some(false),
+            prefs_changed: false,
             toast: None,
         };
     }
@@ -187,6 +197,7 @@ pub fn handle_key_up(engine: &mut CanvasEngine, code: &str, now_ms: i64) -> KeyO
                     effect: ActionEffect::Handled.as_str(),
                     action_id: None,
                     space_pan: None,
+                    prefs_changed: false,
                     toast: None,
                 };
             }
@@ -299,6 +310,9 @@ fn resolve_selection_key(engine: &CanvasEngine, key: &str) -> Option<ActionId> {
         _ => {}
     }
     if engine.selection.is_empty() {
+        if engine.action_context.read_only && matches!(key, "Delete" | "Backspace") {
+            return Some(ActionId::DeleteSelection);
+        }
         return None;
     }
     match key {

@@ -2,7 +2,7 @@ import { canvasApiUrl, getCanvasHostConfig } from "./host-config.ts";
 import { deleteCachedSnapshot, loadCachedSnapshot, saveCachedSnapshot } from "./snapshot-cache.ts";
 import type { CanvasBridge } from "#lib/wasm/bridge";
 
-export const SNAPSHOT_BIN_MIME = "application/vnd.canvas.snapshot+lz4";
+const SNAPSHOT_BIN_MIME = "application/vnd.canvas.snapshot+lz4";
 
 export type HydrationOutcome = "hydrated" | "cached" | "deleted" | "skipped";
 

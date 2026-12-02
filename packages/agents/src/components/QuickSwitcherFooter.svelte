@@ -1,7 +1,7 @@
 <script lang="ts">
   import CornerDownLeft from "@lucide/svelte/icons/corner-down-left";
 
-  import { Kbd } from "../lib/components/ui/kbd";
+  import { Kbd } from "@context/ui";
   import { copy } from "../lib/copy";
   import type { QuickVimMode } from "../lib/quickVim";
   import Text from "./Text.svelte";

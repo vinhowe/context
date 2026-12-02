@@ -93,12 +93,14 @@ export interface IssueNote {
   transcript?: string;
 }
 
-/** A single transition into `verify`, preserving commit provenance across reopen bounces. */
+/** A single transition into `verify`, preserving commit & proof provenance across reopen bounces. */
 export interface IssueVerification {
   at: string;
   actor: string;
   commit?: string;
   note?: string;
+  proof?: string;
+  attachments?: IssueAttachment[];
   session?: string;
   transcript?: string;
 }
@@ -146,6 +148,7 @@ export interface UpdateIssueOp extends IssueOpBase {
   claim?: { branch?: string; worktree?: string } | null;
   thread?: IssueThreadRef;
   note?: string;
+  proof?: string;
   commit?: string;
 }
 

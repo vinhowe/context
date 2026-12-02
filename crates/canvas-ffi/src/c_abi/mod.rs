@@ -107,7 +107,10 @@ pub(super) const fn slice_ptr_len<T>(slice: &[T]) -> (*const T, usize) {
     }
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "finite ms timestamp fits i64"
+)]
 pub(super) fn make_sample(x: f64, y: f64, ts_ms: f64, pressure: f32) -> StylusSample {
     StylusSample {
         screen: Vec2::new(x, y),
@@ -374,7 +377,7 @@ pub unsafe extern "C" fn canvas_pointer_move_batch(
         let mut samples = Vec::with_capacity(len / 4);
         for chunk in slice.chunks_exact(4) {
             if let [x, y, ts_ms, pressure] = *chunk {
-                #[allow(clippy::cast_possible_truncation)]
+                #[expect(clippy::cast_possible_truncation, reason = "stylus pressure is f32")]
                 samples.push(make_sample(x, y, ts_ms, pressure as f32));
             }
         }
@@ -412,8 +415,7 @@ pub extern "C" fn canvas_create_card_centered(
 ) -> bool {
     with_handle(handle, |eng| {
         let count = eng.doc().nodes.len();
-        #[allow(clippy::cast_precision_loss)]
-        let stagger = ((count % 5) as f64) * 24.0;
+        let stagger = f64::from(u32::try_from(count % 5).unwrap_or(0)) * 24.0;
         let center = eng
             .camera
             .screen_to_world(Vec2::new(viewport_w * 0.5, viewport_h * 0.5));

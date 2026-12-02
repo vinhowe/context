@@ -15,11 +15,12 @@ import {
   observeCanvasViewportSize,
 } from "#lib/canvas-perf";
 import type { CanvasOverlaySnapshot } from "#lib/canvas-projection";
+import type { InvocationSource } from "#lib/canvas-toast-state";
 import type { SurfaceRenderer } from "#lib/gpu/types";
 import { DEFAULT_BOOT_SESSION, type ResolvedBootSession } from "#lib/guest";
 import { getCanvasHostConfig } from "#lib/host-config";
 import type { RawKeyEvent, ToolMode } from "#lib/input";
-import { type LiveFrameCoordinator, mountLiveFrameHost } from "#lib/live-frame-controller";
+import { createLiveFrameCoordinator, type LiveFrameCoordinator } from "#lib/live-frame-controller";
 import type { LiveAppFrameStatus } from "#lib/live-frames";
 import { BlobCache } from "#lib/media/blob-cache";
 import { attachMediaDropPaste } from "#lib/media/media-import";
@@ -30,62 +31,56 @@ import type { ActionDescriptor, CanvasBridge, PeerCursor, ToolPrefsSnapshot } fr
 
 export type { LiveAppFrameStatus, LiveFrameCoordinator };
 
-export interface CanvasRuntimeHost {
-  getBridge: () => CanvasBridge | null;
-  getRenderer: () => SurfaceRenderer | null;
-  getSync: () => CanvasSyncHandle | null;
-  getToolMode: () => ToolMode;
-  getSpacePanning: () => boolean;
-  setSpacePanning: (active: boolean) => void;
-  getHoverPos: () => { x: number; y: number } | null;
-  setHoverPos: (pos: { x: number; y: number } | null) => void;
-  getHideReticle: () => boolean;
-  setDrawingInk: (drawing: boolean) => void;
-  getDirty: () => boolean;
-  setDirty: (dirty: boolean) => void;
-  getToolPrefs: () => ToolPrefsSnapshot;
-  onSessionResolved: (boot: ResolvedBootSession) => void;
-  onResourcesChanged: (res: {
+export const EMPTY_LIVE_FRAME_STATUSES: ReadonlyMap<string, LiveAppFrameStatus> = new Map();
+
+/** Runtime contract implemented by `CanvasSessionController` (and lightweight test doubles). */
+export interface CanvasRuntimeSession {
+  bridge: CanvasBridge | null;
+  renderer: SurfaceRenderer | null;
+  syncTransport: CanvasSyncHandle | null;
+  sessionManager: BoardSessionManager | null;
+  liveFrameCoord: LiveFrameCoordinator | null;
+  liveFrameStatuses: ReadonlyMap<string, LiveAppFrameStatus>;
+  bootSession: ResolvedBootSession;
+  readonly meta: { readonly boards: readonly BoardSummary[] };
+  readonly toolMode: ToolMode;
+  readonly toolPrefs: ToolPrefsSnapshot;
+  readonly active: boolean;
+  readonly hideReticle: boolean;
+  readonly editState: CanvasEditState;
+  spacePanning: boolean;
+  hoverPos: { x: number; y: number } | null;
+  isDrawingInk: boolean;
+  dirty: boolean;
+  view: CanvasOverlaySnapshot;
+  wakeLoop: () => void;
+  setResources(res: {
     bridge: CanvasBridge | null;
     renderer: SurfaceRenderer | null;
     sync: CanvasSyncHandle | null;
-  }) => void;
-  onBoardReady: () => void;
-  onMetadataChanged: (meta: { boards: BoardSummary[]; folders: FolderSummary[]; currentTitle: string }) => void;
-  onStatusChange: (status: SyncStatus, pending: number) => void;
-  onBoardDeletedNotice: (fallbackTitle: string) => void;
-  onRendererError?: (message: string) => void;
-  onPeers: (peers: PeerCursor[]) => void;
-  onSessionManagerReady: (mgr: BoardSessionManager | null) => void;
-  onResetOverlays: () => void;
-  onDismissMenu: () => void;
-  onKeyDown: (ev: RawKeyEvent) => boolean;
-  onKeyUp: (code: string, nowMs: number) => void;
-  getView: () => CanvasOverlaySnapshot;
-  setView: (next: CanvasOverlaySnapshot) => void;
-  setZoomPercent: (pct: number) => void;
-  getEditState: () => CanvasEditState;
-  refreshWidgets: () => void;
-  onOverlayChanged: () => void;
-  onCommitUi: () => void;
-  isActive?: (() => boolean) | undefined;
-  onWakeReady?: ((wake: () => void) => void) | undefined;
-  onLiveFrameStatuses?: ((statuses: ReadonlyMap<string, LiveAppFrameStatus>) => void) | undefined;
-  onLiveFramesReady?: ((coord: LiveFrameCoordinator | null) => void) | undefined;
-  paletteBinding?:
-    | {
-        getActions: (query: string) => ActionDescriptor[];
-        runAction: (actionId: string) => void;
-        getBoards: () => readonly BoardSummary[];
-        selectBoard: (boardId: string) => void;
-      }
-    | undefined;
+  }): void;
+  setMetadata(meta: { boards: BoardSummary[]; folders: FolderSummary[]; currentTitle: string }): void;
+  setSyncStatus(status: SyncStatus, pending: number): void;
+  setZoomPercent(pct: number): void;
+  setBoardDeletedNotice(title: string): void;
+  setGpuError(message: string): void;
+  readonly setPeers: (peers: PeerCursor[]) => void;
+  readonly resetOverlays: () => void;
+  readonly closeContextMenu: () => void;
+  readonly onKeyDown: (ev: RawKeyEvent) => boolean;
+  readonly onKeyUp: (code: string, nowMs: number) => void;
+  readonly refreshWidgets: () => void;
+  readonly refreshOverlayProjection: () => void;
+  readonly commitAndDirty: () => void;
+  readonly searchPaletteActions: (query: string) => ActionDescriptor[];
+  readonly runAction: (actionId: string, source?: InvocationSource) => void;
+  readonly selectBoard: (boardId: string) => void;
 }
 
 function stepHostFrame(
   el: HTMLCanvasElement,
   frame: { dtSecs: number; isDark: boolean },
-  host: CanvasRuntimeHost,
+  session: CanvasRuntimeSession,
   perf: { viewportSize: { width: number; height: number }; profiler: CanvasFrameProfiler },
 ): boolean {
   const res = stepCanvasFrame({
@@ -94,132 +89,153 @@ function stepHostFrame(
     profiler: perf.profiler,
     dtSecs: frame.dtSecs,
     isDark: frame.isDark,
-    dirty: host.getDirty(),
-    bridge: host.getBridge(),
-    renderer: host.getRenderer(),
-    hoverPos: host.getHoverPos(),
-    toolMode: host.getToolMode(),
-    toolPrefs: host.getToolPrefs(),
-    hideReticle: host.getHideReticle(),
-    onPeers: host.onPeers,
-    onOverlayChanged: host.onOverlayChanged,
+    dirty: session.dirty,
+    bridge: session.bridge,
+    renderer: session.renderer,
+    hoverPos: session.hoverPos,
+    toolMode: session.toolMode,
+    toolPrefs: session.toolPrefs,
+    hideReticle: session.hideReticle,
+    onPeers: session.setPeers,
+    onOverlayChanged: session.refreshOverlayProjection,
   });
-  host.setDirty(res.dirty);
-  return host.getRenderer() !== null && (res.dirty || res.presenceActive);
+  session.dirty = res.dirty;
+  return session.renderer !== null && (res.dirty || res.presenceActive);
 }
 
 function createRuntimeInput(
   el: HTMLCanvasElement,
-  host: CanvasRuntimeHost,
+  session: CanvasRuntimeSession,
   hooks: { cam: ReturnType<typeof createCameraProjectionScheduler>; markDirty: () => void; schedule: () => void },
 ) {
   return buildInputController(el, {
-    getBridge: host.getBridge,
-    getSync: host.getSync,
-    getToolMode: host.getToolMode,
-    getSpacePanning: host.getSpacePanning,
-    setSpacePanning: host.setSpacePanning,
-    setHoverPos: host.setHoverPos,
-    setDrawingInk: host.setDrawingInk,
-    onDismissMenu: host.onDismissMenu,
-    onKeyDown: host.onKeyDown,
-    onKeyUp: host.onKeyUp,
+    getBridge: () => session.bridge,
+    getSync: () => session.syncTransport,
+    getToolMode: () => session.toolMode,
+    getSpacePanning: () => session.spacePanning,
+    setSpacePanning: (active) => {
+      session.spacePanning = active;
+    },
+    setHoverPos: (pos) => {
+      session.hoverPos = pos;
+    },
+    setDrawingInk: (drawing) => {
+      session.isDrawingInk = drawing;
+    },
+    onDismissMenu: session.closeContextMenu,
+    onKeyDown: session.onKeyDown,
+    onKeyUp: session.onKeyUp,
     onCameraMoved: () => {
       hooks.cam.onCameraMoved();
       hooks.markDirty();
     },
-    onOverlayChanged: host.onOverlayChanged,
+    onOverlayChanged: session.refreshOverlayProjection,
     onHoverChanged: () => hooks.cam.onHoverChanged(),
-    onCommitUi: host.onCommitUi,
+    onCommitUi: session.commitAndDirty,
     markDirty: hooks.markDirty,
-    isActive: host.isActive,
+    isActive: () => session.active,
     onScheduleFrame: hooks.schedule,
   });
 }
 
 function createRuntimeSession(
-  host: CanvasRuntimeHost,
+  session: CanvasRuntimeSession,
   media: { blobCache: BlobCache; pdfRasterizer: PdfRasterizer },
-  session: {
+  hooks: {
     getBoot: () => ResolvedBootSession;
     setBoot: (boot: ResolvedBootSession) => void;
     onGpuExec?: (execMs: number) => void;
   },
 ) {
   const syncMedia = (renderer: SurfaceRenderer | null, markDirty: () => void): void => {
-    const boot = session.getBoot();
+    const boot = hooks.getBoot();
     renderer?.setMediaContext?.({
       boardId: boot.boardId,
       isGuest: boot.isGuest,
       onAssetReady: markDirty,
       onAssetStatusChange: (sha256, pageIndex, status) => {
-        host.getBridge()?.canvas.setMediaAssetStatus(sha256, pageIndex, status);
+        session.bridge?.canvas.setMediaAssetStatus(sha256, pageIndex, status);
       },
     });
   };
   return (markDirty: () => void, resetInput: () => void) => {
     const onFontsUpdated = (): void => {
-      host.onCommitUi();
+      session.commitAndDirty();
       markDirty();
     };
     return createBoardSessionManager(createBrowserBoardDeps(media, onFontsUpdated), {
-      getToolMode: host.getToolMode,
+      getToolMode: () => session.toolMode,
       onSessionResolved: (boot) => {
-        session.setBoot(boot);
-        syncMedia(host.getRenderer(), markDirty);
-        host.onSessionResolved(boot);
+        hooks.setBoot(boot);
+        syncMedia(session.renderer, markDirty);
+        session.bootSession = boot;
       },
       onResourcesChanged: (res) => {
         res.bridge?.canvas.setHtmlInCanvasEnabled(Boolean(res.renderer?.supportsHtmlInCanvas));
-        res.renderer?.setGpuExecCallback?.(session.onGpuExec ?? null);
+        res.renderer?.setGpuExecCallback?.(hooks.onGpuExec ?? null);
         syncMedia(res.renderer, markDirty);
-        host.onResourcesChanged(res);
+        session.setResources(res);
       },
-      onBoardReady: host.onBoardReady,
-      onMetadataChanged: host.onMetadataChanged,
-      onStatusChange: host.onStatusChange,
-      onRemoteUpdate: host.onCommitUi,
-      onBoardDeletedNotice: host.onBoardDeletedNotice,
-      ...(host.onRendererError ? { onRendererError: host.onRendererError } : {}),
+      onBoardReady: session.commitAndDirty,
+      onMetadataChanged: (m) => session.setMetadata(m),
+      onStatusChange: (status, pending) => session.setSyncStatus(status, pending),
+      onRemoteUpdate: session.commitAndDirty,
+      onBoardDeletedNotice: (title) => session.setBoardDeletedNotice(title),
+      onRendererError: (msg) => session.setGpuError(msg),
       resetOverlays: () => {
         resetMediaImportUi();
-        host.onResetOverlays();
+        session.resetOverlays();
       },
       resetInput,
     });
   };
 }
 
+function mountLiveFrames(session: CanvasRuntimeSession): () => void {
+  const coord = createLiveFrameCoordinator({
+    getRenderer: () => session.renderer,
+    updateWidgetRuntime: (commit) => session.bridge?.updateWidgetRuntime(commit) ?? false,
+    onStatusChange: (next) => {
+      session.liveFrameStatuses = next;
+    },
+    onCommitUi: session.commitAndDirty,
+  });
+  session.liveFrameCoord = coord;
+  return () => {
+    coord.dispose();
+    session.liveFrameCoord = null;
+  };
+}
+
 function attachRuntimeMedia(
   el: HTMLCanvasElement,
-  host: CanvasRuntimeHost,
+  session: CanvasRuntimeSession,
   media: { blobCache: BlobCache; pdfRasterizer: PdfRasterizer },
   ctx: { getBoot: () => ResolvedBootSession; markDirty: () => void },
 ): () => void {
   return attachMediaDropPaste(el, {
-    getBridge: host.getBridge,
+    getBridge: () => session.bridge,
     isReadOnly: () => ctx.getBoot().readOnly,
     isGuest: () => ctx.getBoot().isGuest,
-    isActive: host.isActive,
+    isActive: () => session.active,
     blobCache: media.blobCache,
     pdfRasterizer: media.pdfRasterizer,
     onCommitted: () => {
-      host.onCommitUi();
+      session.commitAndDirty();
       ctx.markDirty();
     },
   });
 }
 
-function mountPaletteHost(host: CanvasRuntimeHost, getBoot: () => ResolvedBootSession): () => void {
+function mountPaletteHost(session: CanvasRuntimeSession, getBoot: () => ResolvedBootSession): () => void {
   const paletteHost = getCanvasHostConfig().paletteHost;
-  const binding = host.paletteBinding;
-  if (!paletteHost || !binding) return () => undefined;
+  if (!paletteHost) return () => undefined;
   paletteHost.registerSource({
-    getActions: binding.getActions,
-    runAction: binding.runAction,
-    getBoards: binding.getBoards,
+    getActions: session.searchPaletteActions,
+    runAction: (id) => session.runAction(id, "palette"),
+    getBoards: () => session.meta.boards,
     getActiveBoardId: () => getBoot().boardId,
-    selectBoard: binding.selectBoard,
+    selectBoard: session.selectBoard,
     searchWorkspace: (query, signal) =>
       searchWorkspace(query, { includeArchived: false }, signal).then((res) => res.results),
     isGuest: () => getBoot().isGuest,
@@ -227,63 +243,76 @@ function mountPaletteHost(host: CanvasRuntimeHost, getBoot: () => ResolvedBootSe
   return () => paletteHost.registerSource(null);
 }
 
-function createHostCameraScheduler(el: HTMLCanvasElement, host: CanvasRuntimeHost) {
+function createHostCameraScheduler(el: HTMLCanvasElement, session: CanvasRuntimeSession) {
   return createCameraProjectionScheduler({
-    getBridge: host.getBridge,
+    getBridge: () => session.bridge,
     getCanvasEl: () => el,
-    getView: host.getView,
-    setView: host.setView,
-    setZoomPercent: host.setZoomPercent,
-    getEditState: host.getEditState,
-    refreshWidgets: host.refreshWidgets,
-    refreshFullOverlay: host.onOverlayChanged,
+    getView: () => session.view,
+    setView: (next) => {
+      session.view = next;
+    },
+    setZoomPercent: (pct) => session.setZoomPercent(pct),
+    getEditState: () => session.editState,
+    refreshWidgets: session.refreshWidgets,
+    refreshFullOverlay: session.refreshOverlayProjection,
   });
 }
 
+function mountRuntimeCleanups(
+  el: HTMLCanvasElement,
+  session: CanvasRuntimeSession,
+  media: { blobCache: BlobCache; pdfRasterizer: PdfRasterizer },
+  ctx: { profiler: CanvasFrameProfiler; getBoot: () => ResolvedBootSession; markDirty: () => void },
+): (() => void)[] {
+  return [
+    mountLiveFrames(session),
+    mountPaletteHost(session, ctx.getBoot),
+    mountCanvasDiagnostics(() => session.bridge, ctx.profiler, {
+      el,
+      getBoot: ctx.getBoot,
+      getToolMode: () => session.toolMode,
+      getRenderer: () => session.renderer,
+    }),
+    watchPrimaryPointerModality(() => session.bridge, session.commitAndDirty),
+    attachRuntimeMedia(el, session, media, { getBoot: ctx.getBoot, markDirty: ctx.markDirty }),
+  ];
+}
+
 /** Attach canvas input, RAF render loop, media drop/paste, and multi-board session manager; returns unmount cleanup. */
-export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHost): () => void {
+export function mountCanvasRuntime(el: HTMLCanvasElement, session: CanvasRuntimeSession): () => void {
   const abort = new AbortController();
   const media = { blobCache: new BlobCache(), pdfRasterizer: new PdfRasterizer() };
   const profiler = new CanvasFrameProfiler();
   const vp = observeCanvasViewportSize(el);
-  const cam = createHostCameraScheduler(el, host);
+  const cam = createHostCameraScheduler(el, session);
   let currentBoot: ResolvedBootSession = DEFAULT_BOOT_SESSION;
   let loop: ReturnType<typeof createCanvasRafLoop> | null = null;
   const markDirty = (): void => {
-    host.setDirty(true);
+    session.dirty = true;
     loop?.schedule();
   };
-  const input = createRuntimeInput(el, host, { cam, markDirty, schedule: () => loop?.schedule() });
-  const cleanups = [
-    mountLiveFrameHost(host),
-    mountPaletteHost(host, () => currentBoot),
-    mountCanvasDiagnostics(host.getBridge, profiler, {
-      el,
-      getBoot: () => currentBoot,
-      getToolMode: host.getToolMode,
-      getRenderer: host.getRenderer,
-    }),
-    watchPrimaryPointerModality(host.getBridge, host.onCommitUi),
-    attachRuntimeMedia(el, host, media, { getBoot: () => currentBoot, markDirty }),
-  ];
+  const input = createRuntimeInput(el, session, { cam, markDirty, schedule: () => loop?.schedule() });
+  const cleanups = mountRuntimeCleanups(el, session, media, { profiler, getBoot: () => currentBoot, markDirty });
   input.attach();
-  const mgr = createRuntimeSession(host, media, {
+  const mgr = createRuntimeSession(session, media, {
     getBoot: () => currentBoot,
     setBoot: (boot) => (currentBoot = boot),
     onGpuExec: (ms) => profiler.noteGpuExec(ms),
   })(markDirty, () => input.resetForBoardSwitch());
-  host.onSessionManagerReady(mgr);
+  session.sessionManager = mgr;
   loop = createCanvasRafLoop({
     signal: abort.signal,
     targetEl: el,
-    isActive: host.isActive,
+    isActive: () => session.active,
     input,
     onDirty: markDirty,
-    onWake: () => profiler.noteWakeFromIdle(),
-    onStep: (dtSecs, isDark) => stepHostFrame(el, { dtSecs, isDark }, host, { viewportSize: vp.size, profiler }),
+    onWake: (scheduledAtMs, idleSleepMs) => profiler.noteWakeFromIdle(scheduledAtMs, idleSleepMs),
+    onStep: (dtSecs, isDark) => stepHostFrame(el, { dtSecs, isDark }, session, { viewportSize: vp.size, profiler }),
   });
-  host.onWakeReady?.(() => loop.schedule());
-  void mgr.start(el).then((ok) => ok && !abort.signal.aborted && loop.start());
+  session.wakeLoop = () => loop.schedule();
+  void mgr.start(el).then((ok) => {
+    if (ok && !abort.signal.aborted) loop.start();
+  });
   return () => {
     abort.abort();
     cam.dispose();
@@ -295,7 +324,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, host: CanvasRuntimeHos
     mgr.destroy();
     media.pdfRasterizer.dispose();
     media.blobCache.dispose();
-    host.onWakeReady?.(() => undefined);
-    host.onSessionManagerReady(null);
+    session.wakeLoop = () => undefined;
+    session.sessionManager = null;
   };
 }

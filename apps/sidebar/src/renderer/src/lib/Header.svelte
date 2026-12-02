@@ -68,6 +68,7 @@
       <span class="shrink-0 text-muted-foreground/70"><Copy id="sidebar.header.in" /></span>
       {#each view.parents as p (p.id)}
         <button
+          type="button"
           class="min-w-0 truncate rounded-sm bg-muted/60 px-1 {nameFontOf(p.id)} hover:bg-muted hover:text-foreground"
           use:tally={"click.parent"}
           onclick={() => switchTo(p.id)}

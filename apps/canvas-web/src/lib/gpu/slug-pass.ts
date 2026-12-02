@@ -52,7 +52,8 @@ class AppendOnlyStorageBuffer {
 export class SlugPass {
   private readonly device: GpuDeviceLike;
   private readonly uniformBuf: GpuBufferLike;
-  private readonly pipeline: GpuPipelineLike;
+  private format: string;
+  private pipeline: GpuPipelineLike;
   private glyphBuf: GpuBufferLike;
   private readonly curveBuf: AppendOnlyStorageBuffer;
   private readonly bandBuf: AppendOnlyStorageBuffer;
@@ -62,10 +63,18 @@ export class SlugPass {
   constructor(device: GpuDeviceLike, format: string, uniformBuf: GpuBufferLike) {
     this.device = device;
     this.uniformBuf = uniformBuf;
+    this.format = format;
     this.pipeline = createPipeline(device, SLUG_WGSL, format, "straight");
     this.glyphBuf = device.createBuffer({ size: INITIAL_BUFFER_BYTES, usage: USAGE_STORAGE | USAGE_COPY_DST });
     this.curveBuf = new AppendOnlyStorageBuffer(device, INITIAL_BUFFER_BYTES);
     this.bandBuf = new AppendOnlyStorageBuffer(device, INITIAL_BUFFER_BYTES);
+    this.bindGroup = this.makeBindGroup();
+  }
+
+  setTargetFormat(format: string): void {
+    if (this.format === format) return;
+    this.format = format;
+    this.pipeline = createPipeline(this.device, SLUG_WGSL, format, "straight");
     this.bindGroup = this.makeBindGroup();
   }
 

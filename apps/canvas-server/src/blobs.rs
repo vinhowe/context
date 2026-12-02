@@ -75,27 +75,25 @@ fn api_err(status: StatusCode, msg: impl Into<String>) -> ApiError {
 }
 
 fn is_avif_ftyp(header: &[u8]) -> bool {
-    if header.len() < 12 || &header[4..8] != b"ftyp" {
+    let Some((&[b0, b1, b2, b3, b'f', b't', b'y', b'p', m0, m1, m2, m3], _)) =
+        header.split_first_chunk::<12>()
+    else {
         return false;
-    }
-    let box_size = u32::from_be_bytes([header[0], header[1], header[2], header[3]]) as usize;
+    };
+    let box_size = u32::from_be_bytes([b0, b1, b2, b3]) as usize;
     if box_size < 12 {
         return false;
     }
-    let major = &header[8..12];
-    if major == b"avif" || major == b"avis" {
+    let major = [m0, m1, m2, m3];
+    if &major == b"avif" || &major == b"avis" {
         return true;
     }
     let end = box_size.min(header.len());
-    let mut off = 16;
-    while off + 4 <= end {
-        let brand = &header[off..off + 4];
-        if brand == b"avif" || brand == b"avis" {
-            return true;
-        }
-        off += 4;
-    }
-    false
+    header.get(16..end).is_some_and(|compat| {
+        compat
+            .chunks_exact(4)
+            .any(|brand| brand == b"avif" || brand == b"avis")
+    })
 }
 
 /// Detect supported media MIME type strictly from leading magic bytes.
@@ -737,41 +735,37 @@ mod tests {
 
     #[test]
     fn magic_byte_detection_accepts_media_and_rejects_unsafe_payloads() {
-        assert_eq!(detect_media_mime(&sample_png_bytes()), Some("image/png"));
-        assert_eq!(
-            detect_media_mime(&[0xFF, 0xD8, 0xFF, 0xE0, 0x00]),
-            Some("image/jpeg")
-        );
-        assert_eq!(
-            detect_media_mime(b"RIFF\x24\x00\x00\x00WEBPVP8 "),
-            Some("image/webp")
-        );
-        assert_eq!(detect_media_mime(b"%PDF-1.7\n"), Some("application/pdf"));
-        assert_eq!(
-            detect_media_mime(b"\x00\x00\x00\x1cftypavif\x00\x00\x00\x00mif1avifMA1B"),
-            Some("image/avif")
-        );
-        assert_eq!(
-            detect_media_mime(b"\x00\x00\x00\x1cftypmif1\x00\x00\x00\x00miafavifMA1B"),
-            Some("image/avif")
-        );
-        assert_eq!(
-            detect_media_mime(b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom"),
-            None
-        );
+        let png = sample_png_bytes();
+        let accepted: &[(&[u8], &str)] = &[
+            (&png, "image/png"),
+            (&[0xFF, 0xD8, 0xFF, 0xE0, 0x00], "image/jpeg"),
+            (b"RIFF\x24\x00\x00\x00WEBPVP8 ", "image/webp"),
+            (b"%PDF-1.7\n", "application/pdf"),
+            (
+                b"\x00\x00\x00\x1cftypavif\x00\x00\x00\x00mif1avifMA1B",
+                "image/avif",
+            ),
+            (
+                b"\x00\x00\x00\x1cftypmif1\x00\x00\x00\x00miafavifMA1B",
+                "image/avif",
+            ),
+        ];
+        for &(bytes, mime) in accepted {
+            assert_eq!(detect_media_mime(bytes), Some(mime));
+        }
 
-        assert_eq!(detect_media_mime(b""), None);
-        assert_eq!(detect_media_mime(b"\x89PNG"), None);
-        assert_eq!(
-            detect_media_mime(b"<svg xmlns='http://www.w3.org/2000/svg'/>"),
-            None
-        );
-        assert_eq!(
-            detect_media_mime(b"<!doctype html><script>1</script>"),
-            None
-        );
-        assert_eq!(detect_media_mime(b"RIFF\x00\x00\x00\x00WAVEfmt "), None);
-        assert_eq!(detect_media_mime(b"plain text"), None);
+        let rejected: &[&[u8]] = &[
+            b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom",
+            b"",
+            b"\x89PNG",
+            b"<svg xmlns='http://www.w3.org/2000/svg'/>",
+            b"<!doctype html><script>1</script>",
+            b"RIFF\x00\x00\x00\x00WAVEfmt ",
+            b"plain text",
+        ];
+        for bytes in rejected {
+            assert_eq!(detect_media_mime(bytes), None);
+        }
     }
 
     #[test]

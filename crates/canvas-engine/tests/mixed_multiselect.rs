@@ -1,10 +1,3 @@
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::float_cmp
-)]
-
 use canvas_engine::{
     ActionId, CanvasEngine, PropertyState, TEXT_FONT_SIZE_MAX_PX, TEXT_FONT_SIZE_MIN_PX,
     TEXT_SIZE_PRESETS, ToolMode,
@@ -27,6 +20,7 @@ fn sample(x: f64, y: f64, timestamp_ms: i64) -> StylusSample {
     }
 }
 
+#[expect(clippy::unwrap_used, reason = "integration test fixture helper")]
 fn insert_node(engine: &mut CanvasEngine, node: Node) {
     engine
         .dispatch(&Command::ReplaceNodes {
@@ -127,6 +121,7 @@ fn add_connector(
     id
 }
 
+#[expect(clippy::unwrap_used, reason = "integration test fixture helper")]
 fn setup_heterogeneous_cards() -> (CanvasEngine, NodeId, NodeId) {
     let mut engine = CanvasEngine::new(BoardId("mixed-text".to_owned()));
     let c1 = engine
@@ -391,6 +386,7 @@ fn mixed_type_selection_groups_and_sections_target_correctly() {
     assert!(sec_overlay.active_text_style.is_none());
 }
 
+#[expect(clippy::unwrap_used, reason = "integration test fixture helper")]
 fn add_loose_text(
     engine: &mut CanvasEngine,
     bounds: Rect,
@@ -539,7 +535,7 @@ fn text_size_presets_are_ordered_and_in_bounds() {
     for (preset, (id, copy_id, size_px)) in TEXT_SIZE_PRESETS.iter().zip(expected) {
         assert_eq!(preset.id, id);
         assert_eq!(preset.copy_id, copy_id);
-        assert_eq!(preset.size_px, size_px);
+        assert!((preset.size_px - size_px).abs() < 1e-6);
         assert!(preset.size_px > prev_size);
         assert!((TEXT_FONT_SIZE_MIN_PX..=TEXT_FONT_SIZE_MAX_PX).contains(&preset.size_px));
         prev_size = preset.size_px;

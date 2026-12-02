@@ -61,17 +61,18 @@ function makeCanvasProvider(active: boolean): SurfacePaletteProvider {
     isActive: () => active,
     getCommands: () => commands,
     getItems: () => boards,
-    search: async (query) => [
-      {
-        kind: "surface_item",
-        key: "canvas:hit:arch",
-        title: "Architecture",
-        subtitle: `Matched ${query}`,
-        badge: "Match",
-        icon: "match",
-        run: vi.fn(),
-      },
-    ],
+    search: (query) =>
+      Promise.resolve([
+        {
+          kind: "surface_item",
+          key: "canvas:hit:arch",
+          title: "Architecture",
+          subtitle: `Matched ${query}`,
+          badge: "Match",
+          icon: "match",
+          run: vi.fn(),
+        },
+      ]),
   };
 }
 

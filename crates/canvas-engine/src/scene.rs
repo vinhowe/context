@@ -158,7 +158,7 @@ impl<'a> EffectiveScene<'a> {
             NodeKind::Section { title, .. } => title.chars().count().clamp(6, 36),
             _ => 7,
         };
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(clippy::cast_precision_loss, reason = "title char count to f64 width")]
         let est_w = (title_len as f64 * 8.2 + 24.0).min(bounds.width.max(120.0));
         Rect::new(
             bounds.x,

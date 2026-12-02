@@ -15,19 +15,21 @@ COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo "")"
 SUBJECT="$(git -C "$ROOT" log -1 --pretty=%s 2>/dev/null || echo 'staged update')"
 BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-rsync -az --delete --exclude node_modules --exclude out --exclude out.next --exclude out.staging --exclude out.prev --exclude native/build \
+rsync -az --delete --exclude node_modules --exclude out --exclude out.next --exclude out.staging --exclude out.prev --exclude native/build --exclude .svelte-check \
   "$ROOT/apps/sidebar/" "$REMOTE":dev/note-agent/apps/sidebar/
-rsync -az --delete --exclude node_modules --exclude build --exclude .svelte-kit --exclude test-results --exclude .playwright-cli \
+rsync -az --delete --exclude node_modules --exclude build --exclude .svelte-kit --exclude .svelte-check --exclude test-results --exclude .playwright-cli \
   "$ROOT/apps/canvas-web/" "$REMOTE":dev/note-agent/apps/canvas-web/
 ( cd "$ROOT" && rsync -azR --delete \
   crates/canvas-wasm/pkg assets/fonts assets/fallback-fonts \
   "$REMOTE":dev/note-agent/ )
-rsync -az --delete --exclude node_modules --exclude dist \
+rsync -az --delete --exclude node_modules --exclude dist --exclude .svelte-check \
   "$ROOT/packages/dev-review/" "$REMOTE":dev/note-agent/packages/dev-review/
 rsync -az --delete --exclude node_modules --exclude dist \
   "$ROOT/packages/editor/" "$REMOTE":dev/note-agent/packages/editor/
 rsync -az --delete --exclude node_modules --exclude dist \
   "$ROOT/packages/issues/" "$REMOTE":dev/note-agent/packages/issues/
+rsync -az --delete --exclude node_modules --exclude dist \
+  "$ROOT/packages/ui/" "$REMOTE":dev/note-agent/packages/ui/
 rsync -az --delete --exclude node_modules --exclude dist \
   "$ROOT/packages/ui-theme/" "$REMOTE":dev/note-agent/packages/ui-theme/
 rsync -az --delete --exclude node_modules --exclude dist \
@@ -42,7 +44,7 @@ rsync -az --delete --exclude node_modules --exclude dist \
   vendor/t3code/evals/package.json vendor/t3code/infra/*/package.json \
   vendor/t3code/oxlint-plugin-t3code/package.json vendor/t3code/scripts/package.json \
   "$REMOTE":dev/note-agent/ )
-( cd "$ROOT" && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json copy/catalog.toml scripts/cdp.ts \
+( cd "$ROOT" && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json copy/catalog.toml scripts/cdp.ts scripts/prepare-worktree.ts \
   hub/package.json hub/src/protocol.ts packages/*/package.json apps/*/package.json "$REMOTE":dev/note-agent/ )
 
 UPDATE_JSON="$(node -e 'console.log(JSON.stringify({ sha: process.argv[1], ...(process.argv[2] ? { commit: process.argv[2] } : {}), subject: process.argv[3], builtAt: process.argv[4] }))' "$SHA" "$COMMIT" "$SUBJECT" "$BUILT_AT")"

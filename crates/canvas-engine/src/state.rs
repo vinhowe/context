@@ -93,6 +93,51 @@ pub enum ResizeHandle {
     W,
 }
 
+/// Four outer-corner rotation zones around a selection bounding box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RotateCorner {
+    Nw,
+    Ne,
+    Se,
+    Sw,
+}
+
+/// Active selection transform handle hit at a screen-space point.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum SelectionHandleHit {
+    ConnectorStart,
+    ConnectorEnd,
+    RotateHandle,
+    Resize { handle: ResizeHandle },
+    CornerRotate { corner: RotateCorner },
+}
+
+impl SelectionHandleHit {
+    #[must_use]
+    pub const fn to_u8(self) -> u8 {
+        match self {
+            Self::ConnectorStart => 1,
+            Self::ConnectorEnd => 2,
+            Self::RotateHandle => 3,
+            Self::Resize { .. } => 4,
+            Self::CornerRotate { .. } => 5,
+        }
+    }
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::ConnectorStart => "connector_start",
+            Self::ConnectorEnd => "connector_end",
+            Self::RotateHandle => "rotate_handle",
+            Self::Resize { .. } => "resize",
+            Self::CornerRotate { .. } => "corner_rotate",
+        }
+    }
+}
+
 /// Visual smart-snap alignment or equal-gap guide emitted in world coordinates.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct SnapGuide {

@@ -28,6 +28,7 @@ struct CanvasActionToast: Codable, Equatable, Sendable {
 struct CanvasActionOutcome: Decodable, Equatable, Sendable {
   let effect: String
   let handled: Bool
+  let prefs_changed: Bool
   let toast: CanvasActionToast?
 }
 
@@ -37,7 +38,16 @@ struct CanvasKeyOutcome: Decodable, Equatable, Sendable {
   let effect: String
   let action_id: String?
   let space_pan: Bool?
+  let prefs_changed: Bool
   let toast: CanvasActionToast?
+}
+
+/// Mirror of Rust `canvas_engine::DoubleClickOutcome` returned by `canvas_resolve_double_click_at_json`.
+struct CanvasDoubleClickOutcome: Decodable, Equatable, Sendable {
+  let kind: String
+  let node_id: String?
+  let group_id: String?
+  let session: CanvasEditSession?
 }
 
 /// Single-slot bottom-center canvas toast coordinator matching Web `CanvasToastController`:

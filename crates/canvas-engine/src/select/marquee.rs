@@ -1,0 +1,140 @@
+use super::rect_from_points;
+use crate::CanvasEngine;
+use crate::geometry::{
+    LayoutHook, node_world_aabb_with_layout, polygon_intersects_node_with_layout,
+    section_header_rect, selectable_unit_for,
+};
+use crate::state::ToolState;
+use canvas_math::{Camera, Rect, Vec2};
+use canvas_schema::{Node, NodeKind};
+use canvas_sync::{BoardDoc, TextCrdt};
+use std::collections::BTreeSet;
+
+fn marquee_hits_node(
+    doc: &BoardDoc,
+    text_and_layout: (&impl TextCrdt, Option<LayoutHook<'_>>),
+    node: &Node,
+    start: Vec2,
+    rect: Rect,
+) -> bool {
+    let (text, layout) = text_and_layout;
+    match node.kind {
+        NodeKind::Group => false,
+        NodeKind::Section { .. } => {
+            if section_header_rect(node).intersects(rect) {
+                return true;
+            }
+            if node.bounds.contains_point(start) {
+                return false;
+            }
+            let strictly_inside = rect.x > node.bounds.x
+                && rect.y > node.bounds.y
+                && rect.x + rect.width < node.bounds.x + node.bounds.width
+                && rect.y + rect.height < node.bounds.y + node.bounds.height;
+            !strictly_inside && node.bounds.intersects(rect)
+        }
+        _ => node_world_aabb_with_layout(doc, node, text, layout).intersects(rect),
+    }
+}
+
+pub(super) fn pointer_move_marquee(engine: &mut CanvasEngine, world: Vec2) {
+    let ToolState::Marquee {
+        start_world,
+        additive,
+        deep,
+        initial_selection,
+        ..
+    } = &engine.tool
+    else {
+        return;
+    };
+    let (start, add, is_deep, init) = (*start_world, *additive, *deep, initial_selection.clone());
+    let rect = rect_from_points(start, world);
+    let hook = Some(engine.layout_hook());
+    let mut next_sel = if add { init.clone() } else { BTreeSet::new() };
+    for node in engine.sync.view_doc.nodes.values() {
+        if !node.is_locked()
+            && marquee_hits_node(
+                &engine.sync.view_doc,
+                (&engine.sync.text, hook),
+                node,
+                start,
+                rect,
+            )
+        {
+            let unit = if is_deep {
+                node.id.clone()
+            } else {
+                selectable_unit_for(
+                    &engine.sync.view_doc,
+                    &node.id,
+                    engine.entered_group.as_ref(),
+                )
+            };
+            next_sel.insert(unit);
+        }
+    }
+    engine.selection = next_sel;
+    engine.tool = ToolState::Marquee {
+        start_world: start,
+        current_world: world,
+        additive: add,
+        deep: is_deep,
+        initial_selection: init,
+    };
+}
+
+pub(super) fn pointer_move_lasso(engine: &mut CanvasEngine, world: Vec2) {
+    let min_step = (4.0 / Camera::clamped_zoom(engine.camera.zoom)).max(0.5);
+    let min_step_sq = min_step * min_step;
+    let (poly, add, is_deep, init) = {
+        let ToolState::Lasso {
+            polygon_world,
+            additive,
+            deep,
+            initial_selection,
+        } = &mut engine.tool
+        else {
+            return;
+        };
+        if polygon_world
+            .last()
+            .is_none_or(|prev| (world - *prev).length_sq() >= min_step_sq)
+        {
+            polygon_world.push(world);
+        }
+        (
+            polygon_world.clone(),
+            *additive,
+            *deep,
+            initial_selection.clone(),
+        )
+    };
+    let mut next_sel = if add { init } else { BTreeSet::new() };
+    if poly.len() >= 3 {
+        let hook = Some(engine.layout_hook());
+        for node in engine.sync.view_doc.nodes.values() {
+            if !node.is_locked()
+                && polygon_intersects_node_with_layout(
+                    &engine.sync.view_doc,
+                    &engine.sync.text,
+                    node,
+                    &poly,
+                    hook,
+                )
+            {
+                let unit = if is_deep {
+                    node.id.clone()
+                } else {
+                    selectable_unit_for(
+                        &engine.sync.view_doc,
+                        &node.id,
+                        engine.entered_group.as_ref(),
+                    )
+                };
+                next_sel.insert(unit);
+            }
+        }
+    }
+    engine.selection = next_sel;
+}

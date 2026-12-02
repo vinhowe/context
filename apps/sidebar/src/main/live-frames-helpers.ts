@@ -24,7 +24,7 @@ export function dispatchLiveFrameInput(wc: WebContents, event: CanvasLiveFrameIn
     });
     return;
   }
-  if (event.type === "keyDown" || event.type === "keyUp" || event.type === "char") {
+  if ("keyCode" in event) {
     wc.sendInputEvent({ type: event.type, keyCode: event.keyCode });
   }
 }

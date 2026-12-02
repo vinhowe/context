@@ -34,6 +34,7 @@
       {#key typing}<FilterLine place={typing.place} deep={typing.deep} />{/key}
     {:else if a}
       <button
+        type="button"
         class="min-w-0 flex-1 truncate text-left text-foreground/90 hover:text-foreground"
         title={copyPlain("sidebar.filter.edit_title")}
         use:tally={"filter.edit"}
@@ -57,6 +58,7 @@
         />
       </span>
       <button
+        type="button"
         class="shrink-0 rounded-sm p-0.5 hover:bg-accent hover:text-foreground"
         title={copyPlain("sidebar.filter.clear_title")}
         onmousedown={(e) => {

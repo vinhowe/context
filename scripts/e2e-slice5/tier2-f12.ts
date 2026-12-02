@@ -1,17 +1,19 @@
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { pressKey } from "../e2e-cdp-input.ts";
-import { createBoardApi } from "../e2e-clients.ts";
-import { assertEqual, assertOk } from "../e2e-types.ts";
-import { captureAndDecode, requireVal, seedNodeMcp, selectRectCenter, zoomByKey } from "./canvas-ops.ts";
+import { pressKey } from "../e2e/cdp-input.ts";
+import { createBoardApi } from "../e2e/clients.ts";
+import { assertZeroRestingDom, inspectViewport, waitForInspect } from "../e2e/inspect.ts";
+import { assertEqual, assertOk } from "../e2e/types.ts";
 import {
-  assertZeroRestingDom,
+  captureAndDecode,
   createCardOnCanvas,
   openSlice5Board,
-  readInspect,
   reloadOfflineBlobCheck,
-  waitForInspect,
-} from "./inspect.ts";
+  requireVal,
+  seedNodeMcp,
+  selectRectCenter,
+  zoomByKey,
+} from "./canvas-ops.ts";
 import {
   makeCorruptPayload,
   makeMediaNode,
@@ -106,7 +108,7 @@ export const TIER2_F12: Slice5TestCase[] = [
         await zoomByKey(cdp, "out", 5);
         await zoomByKey(cdp, "in", 3);
         await delay(350);
-        const ins = await readInspect(cdp);
+        const ins = await inspectViewport(cdp);
         assertEqual(ins.media[0]?.status, "loaded", "PDF rasterizer stuck after zoom oscillation");
       } finally {
         await cdp.close();
@@ -130,7 +132,7 @@ export const TIER2_F12: Slice5TestCase[] = [
       const cdp = await openSlice5Board(ctx, boardId);
       try {
         await createCardOnCanvas(cdp, { text: "KeepMe", x: 520, y: 140 });
-        const miss = requireVal((await readInspect(cdp)).media[0], "fallback media");
+        const miss = requireVal((await inspectViewport(cdp)).media[0], "fallback media");
         await selectRectCenter(cdp, miss);
         await pressKey(cdp, "Backspace", "Backspace");
         const ins = await waitForInspect(cdp, (i) => i.media.length === 0, "fallback deleted");

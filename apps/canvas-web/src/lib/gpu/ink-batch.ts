@@ -1,21 +1,15 @@
 import {
+  type CorePipelines,
+  createCorePipelines,
   createGpuExecTracker,
   formatSlowRenderPhase,
   type PassTimestampWrites,
-  type RenderPhaseTimings,
 } from "./gpu-pass-profiler.ts";
-export { createGpuExecTracker, formatSlowRenderPhase, type RenderPhaseTimings };
+import { ATLAS_TILE_OFFSCREEN, type TranslucentStrokeAtlas } from "./ink-atlas.ts";
+export { type CorePipelines, createCorePipelines, createGpuExecTracker, formatSlowRenderPhase };
 import { DRAW_OP_FLOATS, DRAW_OP_GLYPH, DRAW_OP_IMAGE, DRAW_OP_INK, DRAW_OP_RECT } from "./types.ts";
-import {
-  beginColorPass,
-  createPipeline,
-  decodeDrawOp,
-  type FrameUniformBuffers,
-  type InkCompositePass,
-  USAGE_COPY_DST,
-  USAGE_UNIFORM,
-} from "./webgpu-helpers.ts";
-import type { GpuCommandEncoderLike, GpuDeviceLike, GpuPassLike, GpuPipelineLike } from "./webgpu-types.ts";
+import { beginColorPass, decodeDrawOp, type InkCompositePass } from "./webgpu-helpers.ts";
+import type { GpuCommandEncoderLike, GpuPassLike, GpuPipelineLike } from "./webgpu-types.ts";
 
 const BBOX_PAD_PX = 2;
 const MAX_TRANSLUCENT_BATCH = 64;
@@ -32,7 +26,7 @@ export interface InkRunOp {
 }
 
 /** Collect a contiguous run of `DRAW_OP_INK` ops starting at `startOffset` and advance `compIdx`. */
-export function collectInkRun(
+function collectInkRun(
   ops: Float32Array,
   startOffset: number,
   initialCompIdx: number,
@@ -67,7 +61,7 @@ function hasValidBounds(op: InkRunOp): boolean {
 }
 
 /** True when two screen-space ink bounding boxes overlap (with 2px AA padding) or either is degenerate. */
-export function inkBoundsOverlap(a: InkRunOp, b: InkRunOp): boolean {
+function inkBoundsOverlap(a: InkRunOp, b: InkRunOp): boolean {
   if (!hasValidBounds(a) || !hasValidBounds(b)) return true;
   return (
     a.minX - BBOX_PAD_PX <= b.maxX &&
@@ -115,7 +109,7 @@ export function planInkRunSteps(ops: readonly InkRunOp[]): InkRunStep[] {
 }
 
 /** Map a draw-op kind code to its diagnostic GPU pass label during split profiling frames. */
-export function drawOpPassLabel(kind: number): string {
+function drawOpPassLabel(kind: number): string {
   if (kind === DRAW_OP_RECT) return "rect";
   if (kind === DRAW_OP_INK) return "ink";
   if (kind === DRAW_OP_IMAGE) return "image";
@@ -124,7 +118,7 @@ export function drawOpPassLabel(kind: number): string {
 }
 
 /** Switch to a fresh timestamped load pass on diagnostic split-probe frames when subsystem changes. */
-export function maybeSwitchDiagnosticPass(
+function maybeSwitchDiagnosticPass(
   encoder: GpuCommandEncoderLike,
   targetView: unknown,
   cur: { pass: GpuPassLike; label: string },
@@ -138,8 +132,8 @@ export function maybeSwitchDiagnosticPass(
   };
 }
 
-/** Encode a planned ink run into the active WebGPU pass, batching disjoint translucent strokes. */
-export function encodePlannedInkRun(
+/** Encode a planned ink run into the active WebGPU pass, compositing atlas-packed strokes inline without pass splits. */
+function encodePlannedInkRun(
   encoder: GpuCommandEncoderLike,
   mainView: unknown,
   pass: GpuPassLike,
@@ -148,21 +142,72 @@ export function encodePlannedInkRun(
     inkPipeline: GpuPipelineLike;
     inkBindGroup: unknown;
     compositePass: InkCompositePass;
+    strokeAtlas?: TranslucentStrokeAtlas | undefined;
     passWrites?: ((label: string) => PassTimestampWrites | undefined) | undefined;
   },
-): GpuPassLike {
+): { pass: GpuPassLike; brokePass: boolean } {
+  const atlas = ctx.strokeAtlas;
+  if (atlas && !atlas.hasOverflow) {
+    return { pass: atlas.encodeFastInkRun(pass, ctx.items, ctx), brokePass: false };
+  }
+  return encodeMixedInkRun(encoder, mainView, pass, ctx);
+}
+
+interface MixedInkCtx {
+  items: readonly InkRunOp[];
+  inkPipeline: GpuPipelineLike;
+  inkBindGroup: unknown;
+  compositePass: InkCompositePass;
+  strokeAtlas?: TranslucentStrokeAtlas | undefined;
+  passWrites?: ((label: string) => PassTimestampWrites | undefined) | undefined;
+}
+
+function encodeMixedTranslucentStep(
+  encoder: GpuCommandEncoderLike,
+  mainView: unknown,
+  pass: GpuPassLike,
+  step: { items: readonly InkRunOp[]; ctx: MixedInkCtx },
+): { pass: GpuPassLike; brokePass: boolean; rebound: boolean } {
+  const { items, ctx } = step;
+  const atlas = ctx.strokeAtlas;
+  const overflow: InkRunOp[] = [];
+  let rebound = false;
+  for (const item of items) {
+    const tileIdx = atlas ? atlas.tileIndexFor(item.compIdx) : -1;
+    if (tileIdx >= 0 && atlas) {
+      atlas.encodeInlineComposite(pass, tileIdx, 1);
+      rebound = true;
+    } else if (tileIdx !== ATLAS_TILE_OFFSCREEN) {
+      overflow.push(item);
+    }
+  }
+  const first = overflow[0];
+  if (!first) return { pass, brokePass: false, rebound };
+  const nextPass = ctx.compositePass.encodeIsolatedBatch(encoder, mainView, pass, {
+    pipeline: ctx.inkPipeline,
+    bindGroup: ctx.inkBindGroup,
+    items: overflow,
+    firstCompIdx: first.compIdx,
+    passWrites: ctx.passWrites,
+  });
+  return { pass: nextPass, brokePass: true, rebound: true };
+}
+
+function encodeMixedInkRun(
+  encoder: GpuCommandEncoderLike,
+  mainView: unknown,
+  pass: GpuPassLike,
+  ctx: MixedInkCtx,
+): { pass: GpuPassLike; brokePass: boolean } {
   let cur = pass;
   let inkBound = false;
+  let brokePass = false;
   for (const step of planInkRunSteps(ctx.items)) {
     if (step.kind === "translucent_batch") {
-      cur = ctx.compositePass.encodeIsolatedBatch(encoder, mainView, cur, {
-        pipeline: ctx.inkPipeline,
-        bindGroup: ctx.inkBindGroup,
-        items: step.items,
-        firstCompIdx: step.firstCompIdx,
-        passWrites: ctx.passWrites,
-      });
-      inkBound = false;
+      const res = encodeMixedTranslucentStep(encoder, mainView, cur, { items: step.items, ctx });
+      cur = res.pass;
+      if (res.brokePass) brokePass = true;
+      if (res.rebound) inkBound = false;
       continue;
     }
     if (!inkBound) {
@@ -172,7 +217,7 @@ export function encodePlannedInkRun(
     }
     cur.draw(6, step.count, 0, step.start);
   }
-  return cur;
+  return { pass: cur, brokePass };
 }
 
 export interface DrawOpsEncodeTargets {
@@ -181,6 +226,7 @@ export interface DrawOpsEncodeTargets {
   inkPipeline: GpuPipelineLike;
   inkBindGroup: unknown;
   compositePass: InkCompositePass;
+  strokeAtlas?: TranslucentStrokeAtlas | undefined;
   encodeImage: (pass: GpuPassLike, start: number, count: number) => void;
   encodeGlyph: (pass: GpuPassLike, start: number, count: number) => void;
   passWrites?: ((label: string) => PassTimestampWrites | undefined) | undefined;
@@ -232,14 +278,16 @@ export function encodeFrameDrawOps(
     }
     if (op.kind === DRAW_OP_INK) {
       const run = collectInkRun(args.ops, i, compIdx);
-      pass = encodePlannedInkRun(encoder, args.targetView, pass, {
+      const res = encodePlannedInkRun(encoder, args.targetView, pass, {
         items: run.items,
         inkPipeline: targets.inkPipeline,
         inkBindGroup: targets.inkBindGroup,
         compositePass: targets.compositePass,
+        strokeAtlas: targets.strokeAtlas,
         passWrites: targets.passWrites,
       });
-      if (curLabel !== null && run.nextCompIdx > compIdx) curLabel = "comp";
+      pass = res.pass;
+      if (curLabel !== null && res.brokePass) curLabel = "comp";
       compIdx = run.nextCompIdx;
       i = run.nextOffset;
       continue;
@@ -248,46 +296,4 @@ export function encodeFrameDrawOps(
     if (op.count > 0) encodeNonInkDrawOp(pass, op, targets);
   }
   return { pass, compIdx };
-}
-
-export interface CorePipelines {
-  uniforms: FrameUniformBuffers;
-  gridPipeline: GpuPipelineLike;
-  rectPipeline: GpuPipelineLike;
-  inkPipeline: GpuPipelineLike;
-  reticlePipeline: GpuPipelineLike;
-  gridBindGroup: unknown;
-  reticleBindGroup: unknown;
-}
-
-/** Allocate camera/reticle uniforms and core WebGPU pipelines for `WebGpuSurfaceRenderer`. */
-export function createCorePipelines(
-  device: GpuDeviceLike,
-  format: string,
-  shaders: { grid: string; rect: string; ink: string; reticle: string },
-): CorePipelines {
-  const uniformBuf = device.createBuffer({ size: 32, usage: USAGE_UNIFORM | USAGE_COPY_DST });
-  const reticleBuf = device.createBuffer({ size: 32, usage: USAGE_UNIFORM | USAGE_COPY_DST });
-  const gridPipeline = createPipeline(device, shaders.grid, format, "none");
-  const rectPipeline = createPipeline(device, shaders.rect, format, "straight");
-  const inkPipeline = createPipeline(device, shaders.ink, format, "straight");
-  const reticlePipeline = createPipeline(device, shaders.reticle, format, "straight");
-  return {
-    uniforms: { uniformBuf, reticleBuf, uniformScratch: new Float32Array(8), reticleScratch: new Float32Array(8) },
-    gridPipeline,
-    rectPipeline,
-    inkPipeline,
-    reticlePipeline,
-    gridBindGroup: device.createBindGroup({
-      layout: gridPipeline.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: { buffer: uniformBuf } }],
-    }),
-    reticleBindGroup: device.createBindGroup({
-      layout: reticlePipeline.getBindGroupLayout(0),
-      entries: [
-        { binding: 0, resource: { buffer: uniformBuf } },
-        { binding: 1, resource: { buffer: reticleBuf } },
-      ],
-    }),
-  };
 }

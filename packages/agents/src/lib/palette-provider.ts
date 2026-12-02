@@ -55,7 +55,7 @@ const MAX_BROWSE_COMMANDS = 10;
 const MAX_BROWSE_ITEMS = 6;
 
 /** Collect active-surface commands and cross-surface navigable items for browse or search. */
-export function collectProviderEntries(
+function collectProviderEntries(
   providers: readonly SurfacePaletteProvider[],
   query: string,
 ): { commands: SurfacePaletteCommand[]; items: SurfacePaletteItem[] } {

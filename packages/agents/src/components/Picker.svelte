@@ -4,8 +4,7 @@
   import Check from "@lucide/svelte/icons/check";
   import Search from "@lucide/svelte/icons/search";
 
-  import { Kbd } from "../lib/components/ui/kbd";
-  import { cn } from "../lib/utils";
+  import { Kbd, cn } from "@context/ui";
   import { nav } from "../keys/nav.svelte";
   import type { Picker } from "../keys/picker";
   import { copy, draftAt, plain, type Text as Shown } from "../lib/copy";
@@ -72,7 +71,7 @@
       <span class="flex min-w-0 flex-1 items-center text-xs" data-picker-query>
         <span class="truncate whitespace-pre">
           {picker.secret ? "•".repeat(picker.query.length) : picker.query}
-        </span><span class="h-3.5 w-1.5 shrink-0 animate-pulse bg-foreground"></span>
+        </span><span class="h-3.5 w-1.5 shrink-0 animate-pulse motion-reduce:animate-none bg-foreground"></span>
         {#if picker.query === "" && !picker.secret}
           <span class="pl-1.5 text-muted-foreground"><Text text={copy("agents.picker.type_to_filter")} /></span>
         {/if}
@@ -86,6 +85,7 @@
     <div class="min-h-0 overflow-y-auto py-1" bind:this={list}>
       {#each matches as match, at (`${match.item.value}#${at}`)}
         <button
+          type="button"
           class={cn(
             "flex h-7 w-full items-center gap-2 border-l-2 border-transparent px-3 text-left text-xs",
             at === index && "border-l-primary bg-muted",

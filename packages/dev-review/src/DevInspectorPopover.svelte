@@ -172,7 +172,7 @@
 <style>
   .dr-popover {
     position: fixed;
-    z-index: 9995;
+    z-index: 95;
     width: min(360px, calc(100vw - 16px));
     padding: 12px;
     border-radius: 14px;

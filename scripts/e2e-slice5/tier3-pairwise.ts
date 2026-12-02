@@ -1,32 +1,27 @@
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForSelector } from "../e2e-cdp.ts";
-import { dblClickCanvas, pressKey, queryAriaNodes, queryBoxes } from "../e2e-cdp-input.ts";
-import { createBoardApi } from "../e2e-clients.ts";
-import { connectAndHello } from "../e2e-sync-client.ts";
-import { assertEqual, assertOk, isNumber, isRecord } from "../e2e-types.ts";
-import { runWasmInChrome } from "../e2e-wasm-probe.ts";
+import { dblClickCanvas, pressKey, queryAriaNodes, queryBoxes } from "../e2e/cdp-input.ts";
+import { waitForSelector } from "../e2e/cdp.ts";
+import { createBoardApi } from "../e2e/clients.ts";
+import { assertZeroRestingDom, checkCardRunsLayout, inspectViewport, waitForInspect } from "../e2e/inspect.ts";
+import { setEmulatedTheme } from "../e2e/page-ops.ts";
+import { connectAndHello } from "../e2e/sync-client.ts";
+import { assertEqual, assertOk, isNumber, isRecord } from "../e2e/types.ts";
+import { runWasmInChrome } from "../e2e/wasm-probe.ts";
 import {
   captureAndDecode,
   clickFontChoice,
+  createCardOnCanvas,
   createConnectorDrag,
   createSectionDrag,
   findCard,
+  openSlice5Board,
   renameConnectorInline,
   renameSectionInline,
   seedStyledCardMcp,
   selectRectCenter,
   stepZoomToTarget,
 } from "./canvas-ops.ts";
-import {
-  assertZeroRestingDom,
-  checkCardRunsLayout,
-  createCardOnCanvas,
-  openSlice5Board,
-  readInspect,
-  setEmulatedTheme,
-  waitForInspect,
-} from "./inspect.ts";
 import { assertRegionHasInk, assertThemeContrastShift } from "./png-assert.ts";
 import { type Slice5TestCase } from "./types.ts";
 
@@ -40,12 +35,12 @@ export const TIER3_PAIRWISE_A: Slice5TestCase[] = [
     run: async (ctx) => {
       const cdp = await openSlice5Board(ctx, `s5-p01-${Date.now()}`);
       try {
-        const ins0 = await readInspect(cdp);
+        const ins0 = await inspectViewport(cdp);
         assertOk(ins0.fontGeneration > 0, "Fonts not loaded");
         const card = await createCardOnCanvas(cdp, { text: "Voice Switch Alignment" });
         await selectRectCenter(cdp, card);
         await clickFontChoice(cdp, "mono");
-        const updated = findCard((await readInspect(cdp)).cards, card.id);
+        const updated = findCard((await inspectViewport(cdp)).cards, card.id);
         await dblClickCanvas(cdp, updated.left + updated.width * 0.5, updated.top + updated.height * 0.5);
         await waitForSelector(cdp, "[data-card-editor]");
         const edBox = (await queryBoxes(cdp, "[data-card-editor]"))[0];
@@ -123,7 +118,7 @@ export const TIER3_PAIRWISE_A: Slice5TestCase[] = [
         assertOk(zLow <= 0.26, `P03 zoom out failed: ${zLow}`);
         const zHigh = await stepZoomToTarget(cdp, 7.9);
         assertOk(zHigh >= 7.9, `P03 zoom in failed: ${zHigh}`);
-        const cur = findCard((await readInspect(cdp)).cards, "p03-c");
+        const cur = findCard((await inspectViewport(cdp)).cards, "p03-c");
         assertOk(cur.runs.length > 0, "P03 seeded card missing runs");
         const shot = join(ctx.screenshotsDir, "p03-zoom.png");
         const { png } = await captureAndDecode(cdp, shot);
@@ -172,7 +167,7 @@ export const TIER3_PAIRWISE_A: Slice5TestCase[] = [
         await renameSectionInline(cdp, sec, "Phase5");
         const card = await createCardOnCanvas(cdp, { text: "Editable", x: 240, y: 240 });
         await selectRectCenter(cdp, card);
-        const ins = await readInspect(cdp);
+        const ins = await inspectViewport(cdp);
         assertOk(ins.selection.handles.length >= 4, "Missing GPU handles");
         await assertZeroRestingDom(cdp);
       } finally {
@@ -239,7 +234,7 @@ export const TIER3_PAIRWISE_A: Slice5TestCase[] = [
         await setEmulatedTheme(cdp, "light");
         await delay(150);
         await assertZeroRestingDom(cdp);
-        assertEqual((await readInspect(cdp)).peers[0]?.name, "Grace", "Peer name mismatch");
+        assertEqual((await inspectViewport(cdp)).peers[0]?.name, "Grace", "Peer name mismatch");
       } finally {
         peer.client.close();
         await cdp.close();

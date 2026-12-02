@@ -7,10 +7,9 @@
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { launchChromeSession } from "./e2e-cdp.ts";
-import { startIsolatedStack } from "./e2e-harness.ts";
+import { launchChromeSession, waitForCanvasBoot } from "./e2e/cdp.ts";
+import { startIsolatedStack } from "./e2e/harness.ts";
 import { comparePngRgba, decodePngRgba, type PixelDiffMetrics } from "./lib/png-diff.ts";
-import { waitForCanvasBoot } from "./verify-canvas-3b.ts";
 
 const VIEW_W = 960;
 const VIEW_H = 640;
@@ -23,7 +22,7 @@ async function mcpCall(serverUrl: string, name: string, args: Record<string, unk
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
   });
   const body = (await res.json()) as {
-    result?: { isError?: boolean; content?: Array<{ data?: string; text?: string }> };
+    result?: { isError?: boolean; content?: { data?: string; text?: string }[] };
   };
   if (!res.ok || body.result?.isError) {
     throw new Error(`MCP ${name} failed: ${JSON.stringify(body)}`);
@@ -116,7 +115,7 @@ async function renderRustPng(serverUrl: string, isDark: boolean): Promise<Uint8A
     zoom: 1.0,
     is_dark: isDark,
     show_grid: true,
-  })) as { content?: Array<{ data?: string }> };
+  })) as { content?: { data?: string }[] };
   const b64 = result.content?.[0]?.data;
   if (!b64) throw new Error("Missing PNG data from canvas_render_viewport");
   return new Uint8Array(Buffer.from(b64, "base64"));

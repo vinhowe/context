@@ -194,7 +194,7 @@ export type CanvasLiveFrameInput =
   | { type: "mouseWheel"; x: number; y: number; deltaX: number; deltaY: number }
   | { type: "keyDown" | "keyUp" | "char"; keyCode: string; modifiers?: string[] };
 
-export interface CanvasLiveFrameLintIssue {
+interface CanvasLiveFrameLintIssue {
   readonly severity: "error" | "warn";
   readonly kind: "overflow" | "broken-image" | "tiny-text" | "missing-label" | "console-error";
   readonly message: string;

@@ -1,10 +1,11 @@
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { queryAriaNodes } from "../e2e-cdp-input.ts";
-import { createBoardApi } from "../e2e-clients.ts";
-import { assertOk, isString } from "../e2e-types.ts";
-import { captureAndDecode, getMcpTreeSafe } from "./canvas-ops.ts";
-import { assertZeroRestingDom, checkCardRunsLayout, createCardOnCanvas, openSlice5Board } from "./inspect.ts";
+import { queryAriaNodes } from "../e2e/cdp-input.ts";
+import { createBoardApi } from "../e2e/clients.ts";
+import { assertZeroRestingDom, checkCardRunsLayout } from "../e2e/inspect.ts";
+import { getMcpSemanticTree } from "../e2e/page-ops.ts";
+import { assertOk, isString } from "../e2e/types.ts";
+import { captureAndDecode, createCardOnCanvas, openSlice5Board } from "./canvas-ops.ts";
 import { assertRegionHasInk } from "./png-assert.ts";
 import { type Slice5TestCase } from "./types.ts";
 
@@ -116,7 +117,7 @@ export const TIER1_F2: Slice5TestCase[] = [
         await createCardOnCanvas(cdp, { text: "Formula $a^2 + b^2 = c^2$" });
         await delay(150);
         const aria = await queryAriaNodes(cdp);
-        const tree = await getMcpTreeSafe(ctx.ownerUrl, boardId);
+        const tree = await getMcpSemanticTree(ctx.ownerUrl, boardId);
         assertOk(
           aria.some((n) => /squared/i.test(n.label) && /equals/i.test(n.label)),
           "ARIA label missing spoken math terms (squared / equals)",

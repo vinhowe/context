@@ -4,7 +4,9 @@ import { detectActor } from "./actor.ts";
 import { applyCopyDecisionsToCatalog } from "./apply-copy.ts";
 import { flagAll, flagOne, hasFlag, type ParsedArgs } from "./cli-args.ts";
 import {
-  missingUiProofWarning,
+  VERIFY_NOTE_ERROR,
+  VERIFY_PROOF_ERROR,
+  hasRoundVisualProof,
   resolveAttachmentInputs,
   resolveNoteArg,
   resolveTextFlag,
@@ -21,6 +23,7 @@ import {
   wouldCreateCycle,
   type IssueFilter,
 } from "./graph.ts";
+import { pendingVerificationAttachments } from "./project.ts";
 import {
   currentGitBranch,
   currentGitCommit,
@@ -213,35 +216,74 @@ function transitionSummary(env: CliEnv, id: string, status: IssueStatus, kind: s
   return kind === "reject" ? formatRejectImpact(id, affectedDependents(id, env.store.project())) : `${id} -> ${status}`;
 }
 
+interface VerifyRequirementsInput {
+  issueId: string;
+  note: string | undefined;
+  proof: string | undefined;
+  attachInputs: readonly { file: string; caption: string | undefined }[];
+}
+
+function validateVerifyRequirements(env: CliEnv, input: VerifyRequirementsInput): boolean {
+  if (!input.note) {
+    env.err(VERIFY_NOTE_ERROR);
+    return false;
+  }
+  if (input.proof) return true;
+  const pending = pendingVerificationAttachments(env.store.readOps(), input.issueId);
+  if (hasRoundVisualProof([...pending, ...input.attachInputs])) return true;
+  env.err(VERIFY_PROOF_ERROR);
+  return false;
+}
+
+function buildTransitionUpdateOp(
+  issueId: string,
+  args: ParsedArgs,
+  status: IssueStatus,
+  fields: {
+    note: string | undefined;
+    proof: string | undefined;
+    commit: string | undefined;
+    claim: { branch?: string; worktree?: string } | undefined;
+  },
+) {
+  return {
+    ...baseOp(issueId, args),
+    type: "update" as const,
+    status,
+    ...(fields.claim ? { claim: fields.claim } : {}),
+    ...(fields.note ? { note: fields.note } : {}),
+    ...(fields.proof ? { proof: fields.proof } : {}),
+    ...(fields.commit ? { commit: fields.commit } : {}),
+  };
+}
+
 export function cmdTransition(env: CliEnv, args: ParsedArgs, status: IssueStatus, kind: string): number {
   const issue = requireIssue(env, env.store.project(), args.positional[0]);
   if (!issue) return 1;
   const noteRes = resolveTextFlag(env, args, "note");
-  if (!noteRes.ok) return 1;
-  const commit = commitFlag(args, env.cwd);
-  const claim = buildClaim(args, env.cwd, status);
-  const attachOps = resolveAttachmentInputs(args).map(({ file, caption }) => ({
+  const proofRes = resolveTextFlag(env, args, "proof");
+  if (!noteRes.ok || !proofRes.ok) return 1;
+  const attachInputs = resolveAttachmentInputs(args);
+  if (
+    status === "verify" &&
+    !validateVerifyRequirements(env, { issueId: issue.id, note: noteRes.value, proof: proofRes.value, attachInputs })
+  ) {
+    return 1;
+  }
+  const attachOps = attachInputs.map(({ file, caption }) => ({
     ...baseOp(issue.id, args),
     type: "attach" as const,
     attachment: env.store.assets.storeFile(file, caption),
   }));
-  env.store.append([
-    ...attachOps,
-    {
-      ...baseOp(issue.id, args),
-      type: "update",
-      status,
-      ...(claim ? { claim } : {}),
-      ...(noteRes.value ? { note: noteRes.value } : {}),
-      ...(commit ? { commit } : {}),
-    },
-  ]);
+  const updateOp = buildTransitionUpdateOp(issue.id, args, status, {
+    note: noteRes.value,
+    proof: proofRes.value,
+    commit: commitFlag(args, env.cwd),
+    claim: buildClaim(args, env.cwd, status),
+  });
+  env.store.append([...attachOps, updateOp]);
   const suffix = kind !== "reject" && attachOps.length ? ` (+${String(attachOps.length)} attached)` : "";
   env.out(`${transitionSummary(env, issue.id, status, kind)}${suffix}`);
-  if (status === "verify") {
-    const warn = missingUiProofWarning(issue.app, issue.attachments.length + attachOps.length, issue.id);
-    if (warn) env.err(warn);
-  }
   return 0;
 }
 

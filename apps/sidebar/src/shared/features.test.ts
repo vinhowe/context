@@ -58,7 +58,7 @@ describe("the feature table", () => {
   it("has the finder's purposes the app opens it for", () => {
     const ui = readFileSync(join(SRC, "renderer/src/lib/ui.svelte.ts"), "utf8");
     const opened = [...ui.matchAll(/purpose: ((?:"[a-z]+"(?: \| )?)+)/g)].flatMap((m) =>
-      [...(m[1] ?? "").matchAll(/"([a-z]+)"/g)].map((p) => p[1]),
+      [...(m[1] ?? "").matchAll(/"([a-z]+)"/g)].map((p) => p[1] ?? ""),
     );
     expect(opened.sort()).toEqual(Object.keys(FINDER_PURPOSES).sort());
   });

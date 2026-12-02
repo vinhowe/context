@@ -1,17 +1,17 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForSelector } from "../e2e-cdp.ts";
-import { clickAt, dblClickCanvas, dragMouse, pressKey } from "../e2e-cdp-input.ts";
-import { createBoardApi } from "../e2e-clients.ts";
-import { assertEqual } from "../e2e-types.ts";
-import { createSectionDrag, selectRectCenter } from "./canvas-ops.ts";
-import { openSlice5GuestPage } from "./guest-blob-proxy.ts";
+import { clickAt, dblClickCanvas, dragMouse, pressKey } from "../e2e/cdp-input.ts";
+import { waitForSelector } from "../e2e/cdp.ts";
+import { createBoardApi } from "../e2e/clients.ts";
+import { assertZeroRestingDom, waitForInspect } from "../e2e/inspect.ts";
+import { navigateBoardPage } from "../e2e/page-ops.ts";
+import { assertEqual } from "../e2e/types.ts";
 import {
-  assertZeroRestingDom,
   createCardOnCanvas,
-  navigateSlice5Board,
+  createSectionDrag,
   openSlice5Board,
-  waitForInspect,
-} from "./inspect.ts";
+  openSlice5GuestPage,
+  selectRectCenter,
+} from "./canvas-ops.ts";
 import { type Slice5TestCase } from "./types.ts";
 
 export const TIER2_F9: Slice5TestCase[] = [
@@ -70,7 +70,7 @@ export const TIER2_F9: Slice5TestCase[] = [
       const cdp = await openSlice5Board(ctx, b1);
       try {
         await createCardOnCanvas(cdp, { text: "OnlyBoard1" });
-        await navigateSlice5Board(cdp, `${ctx.webUrl}/?board=${encodeURIComponent(b2)}`);
+        await navigateBoardPage(cdp, `${ctx.webUrl}/?board=${encodeURIComponent(b2)}`);
         const ins = await waitForInspect(cdp, (i) => i.cards.length === 0, "empty board 2 inspect", 12_000);
         assertEqual(ins.cards.length, 0, "Stale card from board 1 leaked");
       } finally {

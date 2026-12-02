@@ -118,7 +118,7 @@ pub fn begin_wet_stroke(
 }
 
 /// Append a coalesced sample into an active wet-ink stroke (ignoring predicted samples).
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "ink deltas stored as f32")]
 pub fn push_wet_sample(wet: &mut WetInkStroke, camera: Camera, sample: StylusSample) {
     if sample.is_predicted || !sample.screen.is_finite() {
         return;
@@ -294,7 +294,7 @@ fn emit_quad_curve(
     }
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "pressure is f32")]
 fn eval_quad(a: WorldSample, ctrl: WorldSample, b: WorldSample, t: f64) -> WorldSample {
     let mt = 1.0 - t;
     let w0 = mt * mt;
@@ -348,7 +348,7 @@ pub fn tessellate_world_segments(stroke: &InkStroke, lod: InkLodTier) -> Vec<Cac
 }
 
 /// Project cached world-space segments into `out` with zero heap allocations or curve math.
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "GPU ink buffer f32")]
 pub fn emit_cached_ink_segments(
     segs: &[CachedInkSeg],
     color: LinearRgb,

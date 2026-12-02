@@ -488,7 +488,7 @@ impl FrameScratch {
         );
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "GPU uniforms f32")]
     pub fn build<T: TextCrdt>(&mut self, input: &mut FrameInput<'_, T>) -> GpuFrame<'_> {
         self.clear_per_frame_buffers();
         let viewport = sanitize_viewport(input.viewport);
@@ -664,11 +664,12 @@ fn evaluate_visible_node<'a, T: TextCrdt>(
     }
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss,
-    clippy::too_many_arguments
+    clippy::too_many_arguments,
+    reason = "ephemeral ink packing into f32 GPU buffers"
 )]
 pub(crate) fn pack_ephemeral_stroke(
     stroke: &InkStroke,
@@ -722,7 +723,7 @@ pub(crate) fn pack_ephemeral_stroke(
     }
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments, reason = "wet ink GPU packing helper")]
 pub(crate) fn pack_wet_slice(
     origin: Vec2,
     oklch: Oklch,
@@ -1055,18 +1056,12 @@ fn sanitize_viewport(viewport: Vec2) -> Vec2 {
     )
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "clamped to f32::MAX")]
 fn clamp_axis(value: f64, max_bound: f64) -> f32 {
-    let safe_max = if max_bound.is_finite() {
-        max_bound.clamp(0.0, f64::from(f32::MAX))
-    } else {
-        0.0
-    };
-    if value.is_nan() {
-        0.0
-    } else {
-        value.clamp(0.0, safe_max) as f32
+    if value.is_nan() || !max_bound.is_finite() {
+        return 0.0;
     }
+    value.clamp(0.0, max_bound.clamp(0.0, f64::from(f32::MAX))) as f32
 }
 
 pub(crate) fn project_screen_bounds(
@@ -1086,7 +1081,7 @@ pub(crate) fn project_screen_bounds(
     }
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss, reason = "op span in f32")]
 pub(crate) fn push_ink_op(
     draw_ops: &mut Vec<f32>,
     span: (usize, usize),
@@ -1140,7 +1135,8 @@ pub(crate) fn push_ink_op(
     ]);
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+#[expect(clippy::cast_possible_truncation, reason = "GPU rect f32")]
+#[expect(clippy::cast_precision_loss, reason = "op span in f32")]
 pub(crate) fn push_rect_op_with_mode(
     draw_ops: &mut Vec<f32>,
     out: &mut Vec<f32>,
@@ -1172,7 +1168,7 @@ pub(crate) fn push_rect_op_with_mode(
     draw_ops.extend_from_slice(&[DRAW_OP_RECT, start_idx as f32, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0]);
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments, reason = "flat helper over RectOpSpec")]
 pub(crate) fn push_rect_op(
     draw_ops: &mut Vec<f32>,
     out: &mut Vec<f32>,

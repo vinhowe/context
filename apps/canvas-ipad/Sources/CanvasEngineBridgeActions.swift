@@ -50,7 +50,10 @@ extension CanvasEngineBridge {
       return
     }
     if outcome.handled {
-      syncAfterAction(id: id)
+      if outcome.prefs_changed {
+        hydratePrefsFromRust()
+        scheduleSavePrefs()
+      }
       refreshSelectionOverlay()
       refreshEditSession()
       refreshSemanticTree()
@@ -69,7 +72,6 @@ extension CanvasEngineBridge {
     viewportH: Double
   ) -> Bool {
     guard let h = handle else { return false }
-    let prevPrefsJson = readToolPrefsJson()
     let rawPtr: UnsafeMutablePointer<CChar>? = key.withCString { keyPtr in
       code.withCString { codePtr in
         canvas_handle_key_down_json(h, keyPtr, codePtr, mods, nowMs, viewportW, viewportH)
@@ -98,7 +100,7 @@ extension CanvasEngineBridge {
       setEditingConnector(selectionOverlay.selected_ids.first)
       return true
     case "handled", "export_trace":
-      if readToolPrefsJson() != prevPrefsJson {
+      if outcome.prefs_changed {
         hydratePrefsFromRust()
         scheduleSavePrefs()
       }
@@ -129,11 +131,14 @@ extension CanvasEngineBridge {
     return false
   }
 
-  func syncAfterAction(id: String) {
-    hydratePrefsFromRust()
-    if id.hasPrefix("pen.") || id.hasPrefix("eraser.") || id == "editor.toggle_vim_mode" {
-      scheduleSavePrefs()
-    }
+  func setReadOnly(_ readOnly: Bool) {
+    guard !isDisposed, let h = handle else { return }
+    canvas_set_read_only(h, readOnly)
+  }
+
+  func hitTestSelectionHandle(atX x: Double, y: Double) -> Bool {
+    guard !isDisposed, let h = handle else { return false }
+    return canvas_hit_test_selection_handle(h, x, y) != 0
   }
 
   // MARK: - Tool & Preference Controls

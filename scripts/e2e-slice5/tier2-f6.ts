@@ -1,10 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createBoardApi } from "../e2e-clients.ts";
-import { assertEqual, assertOk, isNumber, isRecord } from "../e2e-types.ts";
-import { runWasmInChrome } from "../e2e-wasm-probe.ts";
-import { findCard, seedStyledCardMcp } from "./canvas-ops.ts";
-import { createCardOnCanvas, openSlice5Board, readInspect } from "./inspect.ts";
+import { createBoardApi } from "../e2e/clients.ts";
+import { inspectViewport } from "../e2e/inspect.ts";
+import { assertEqual, assertOk, isNumber, isRecord } from "../e2e/types.ts";
+import { runWasmInChrome } from "../e2e/wasm-probe.ts";
+import { createCardOnCanvas, findCard, openSlice5Board, seedStyledCardMcp } from "./canvas-ops.ts";
 import { type Slice5TestCase } from "./types.ts";
 
 export const TIER2_F6: Slice5TestCase[] = [
@@ -32,7 +32,7 @@ export const TIER2_F6: Slice5TestCase[] = [
       assertOk(validMagic === "00010000" || validMagic === "4f54544f", `Invalid font magic ${validMagic}`);
       const cdp = await openSlice5Board(ctx, `s5-f6-t2-1-${Date.now()}`);
       try {
-        assertOk((await readInspect(cdp)).fontGeneration > 0, "Font generation failed");
+        assertOk((await inspectViewport(cdp)).fontGeneration > 0, "Font generation failed");
         const c = await createCardOnCanvas(cdp, { text: "FontStillWorks" });
         assertOk(c.runs.length > 0, "Card runs failed after missing font check");
       } finally {
@@ -99,7 +99,7 @@ export const TIER2_F6: Slice5TestCase[] = [
       });
       const cdp = await openSlice5Board(ctx, boardId);
       try {
-        const ins = await readInspect(cdp);
+        const ins = await inspectViewport(cdp);
         const card = findCard(ins.cards, "pre-m");
         assertOk(ins.fontGeneration > 0, "Font generation did not settle");
         assertOk(

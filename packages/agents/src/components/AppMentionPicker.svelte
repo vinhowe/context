@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { Kbd } from "../lib/components/ui/kbd";
+  import { Kbd, cn } from "@context/ui";
   import type { IssueAppSpec } from "../lib/issueApps";
-  import { cn } from "../lib/utils";
   import AppIcon from "./AppIcon.svelte";
 
   const {

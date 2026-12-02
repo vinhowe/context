@@ -1,11 +1,11 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForCondition, waitForSelector } from "./e2e-cdp.ts";
-import { dblClickCanvas, dragMouse, pressKey } from "./e2e-cdp-input.ts";
-import { createBoardApi, mcpToolCall } from "./e2e-clients.ts";
-import { assertZeroRestingWidgetDom, queryInspectWidgets, waitForInspectWidget } from "./e2e-inspect.ts";
-import { assertNoBrowserErrors, getMcpSemanticTree, openBoardPage } from "./e2e-page-ops.ts";
+import { waitForCondition, waitForSelector } from "./e2e/cdp.ts";
+import { dblClickCanvas, dragMouse, pressKey } from "./e2e/cdp-input.ts";
+import { createBoardApi, mcpToolCall } from "./e2e/clients.ts";
+import { assertZeroRestingWidgetDom, queryInspectWidgets, waitForInspectWidget } from "./e2e/inspect.ts";
+import { assertNoBrowserErrors, getMcpSemanticTree, openBoardPage } from "./e2e/page-ops.ts";
 import { makeWidgetNode } from "./e2e-t1-widgets-core.ts";
-import { assertEqual, assertOk, type TestCase } from "./e2e-types.ts";
+import { assertEqual, assertOk, type TestCase } from "./e2e/types.ts";
 
 export const TIER2_WIDGET_SANDBOX: TestCase[] = [
   {

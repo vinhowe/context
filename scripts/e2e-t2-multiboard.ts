@@ -1,6 +1,6 @@
-import { createBoardApi, createFolderApi, httpJson, mcpToolCall, searchResultsApi } from "./e2e-clients.ts";
-import { makeCardNode } from "./e2e-page-ops.ts";
-import { asArray, asRecord, assertEqual, assertOk, asString, isRecord, type TestCase } from "./e2e-types.ts";
+import { createBoardApi, createFolderApi, httpJson, mcpToolCall, searchResultsApi } from "./e2e/clients.ts";
+import { makeCardNode } from "./e2e/page-ops.ts";
+import { asArray, asRecord, assertEqual, assertOk, asString, isRecord, type TestCase } from "./e2e/types.ts";
 
 export const TIER2_MULTIBOARD: TestCase[] = [
   {

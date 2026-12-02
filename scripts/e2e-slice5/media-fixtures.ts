@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { deflateSync } from "node:zlib";
 import { setTimeout as delay } from "node:timers/promises";
-import { asNumber, asRecord, asString, assertOk, type CdpSession } from "../e2e-types.ts";
+import { asNumber, asRecord, asString, assertOk, type CdpSession } from "../e2e/types.ts";
 import { postBlobHttp } from "./blob-http.ts";
 
 function crc32(buf: Buffer): number {

@@ -16,7 +16,7 @@
     type ThreadMenuActionId,
     type ThreadMenuItem,
   } from "../lib/threadContextMenu";
-  import { cn } from "../lib/utils";
+  import { cn } from "@context/ui";
   import Text from "./Text.svelte";
 
   const {
@@ -93,7 +93,7 @@
     };
     window.addEventListener("keydown", onWindowKeyDown, true);
     window.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
     window.addEventListener("blur", onClose);
     window.addEventListener("resize", onClose);
     return () => {

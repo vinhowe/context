@@ -36,12 +36,23 @@ const ev = (id: string, type = "create"): HubEvent & { data: object } => ({
 async function device(base: string, name: string, after = 0) {
   const ws = new WebSocket(`ws://${base}/sync`);
   const heard: HubMessage[] = [];
-  ws.on("message", (raw) => heard.push(JSON.parse(text(raw)) as HubMessage));
+  const waiters = new Set<() => void>();
+  ws.on("message", (raw) => {
+    heard.push(JSON.parse(text(raw)) as HubMessage);
+    for (const wake of [...waiters]) wake();
+  });
   await new Promise((r) => ws.on("open", r));
   ws.send(JSON.stringify({ t: "hello", device: name, after }));
-  const until = async (pred: () => boolean) => {
-    for (let i = 0; i < 100 && !pred(); i++) await new Promise((r) => setTimeout(r, 10));
-    expect(pred()).toBe(true);
+  const until = (pred: () => boolean): Promise<void> => {
+    if (pred()) return Promise.resolve();
+    return new Promise((resolve) => {
+      const check = (): void => {
+        if (!pred()) return;
+        waiters.delete(check);
+        resolve();
+      };
+      waiters.add(check);
+    });
   };
   const received = () => heard.flatMap((m) => (m.t === "events" ? m.events.map((e) => e.id) : []));
   const lastSeq = () => Math.max(0, ...heard.map((m) => (m.t === "events" ? m.seq : 0)));

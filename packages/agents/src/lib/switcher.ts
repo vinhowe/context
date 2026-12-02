@@ -10,12 +10,11 @@ import {
   highlightRuns,
   scoreProviderEntries,
   type ExternalQuickItem,
-  type HighlightRun,
   type SurfacePaletteItem,
   type SurfacePaletteProvider,
 } from "./palette-provider";
 
-export { highlightRuns, type HighlightRun };
+export { highlightRuns };
 import type { Route } from "./route.svelte";
 import type { ShellView, ThreadShell } from "./t3";
 

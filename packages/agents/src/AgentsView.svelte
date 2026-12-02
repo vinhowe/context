@@ -30,7 +30,7 @@
   import { startSwitcherKeys } from "./lib/switcherKeys";
   import { shellView } from "./lib/t3";
   import type { AgentDraftSeed, AgentsViewProps } from "./lib/types";
-  import { cn } from "./lib/utils";
+  import { cn } from "@context/ui";
   import { createViewActions } from "./lib/viewActions";
 
   const {

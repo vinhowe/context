@@ -103,19 +103,20 @@ struct PerfHudPillView: View {
 
   private var hitchPopover: some View {
     VStack(alignment: .leading, spacing: 8) {
-      HStack {
-        Text("\(bridge.refreshHz)Hz · \(String(format: "%.1f", bridge.hitchMsPerSec)) ms/s")
-          .font(.footnote.weight(.semibold).monospacedDigit())
+      HStack(spacing: 8) {
+        Text("\(bridge.refreshHz)Hz")
+        Text("\(String(format: "%.1f", bridge.hitchMsPerSec)) ms/s")
         Spacer()
         Button("Clear") {
           bridge.resetPerfMetrics()
         }
         .font(.caption)
       }
+      .font(.footnote.weight(.semibold).monospacedDigit())
 
       Text(
         String(
-          format: "1s peak %.0fms/s · in P95 %.1fms · GPU %.1fms",
+          format: "1s peak %.0fms/s, in P95 %.1fms, GPU %.1fms",
           bridge.worst1sHitchMsPerSec,
           bridge.p95InputMs,
           bridge.lastGpuMs
@@ -144,7 +145,7 @@ struct PerfHudPillView: View {
               }
               Text(
                 String(
-                  format: "in %.1f · cpu %.1f · rust %.1f · gpu %.1f · z%.1f",
+                  format: "in %.1f, cpu %.1f, rust %.1f, gpu %.1f, z%.1f",
                   h.input_ms, h.cpu_ms, h.wasm_ms, h.gpu_ms, h.zoom
                 )
               )
@@ -187,7 +188,7 @@ struct PerfHudPillView: View {
       if hitchRate > 0 {
         Text(String(format: "%.0fms/s", hitchRate))
       } else {
-        Text(peak > 0 ? String(format: "%.0fms", peak) : "—")
+        Text(peak > 0 ? String(format: "%.0fms", peak) : "-")
       }
       if stutters > 0 {
         Text("(\(stutters)!)")

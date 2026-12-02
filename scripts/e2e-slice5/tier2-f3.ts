@@ -1,17 +1,18 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForSelector } from "../e2e-cdp.ts";
-import { CDP_MOD, dblClickCanvas, insertText, pressKey, queryBoxes } from "../e2e-cdp-input.ts";
-import { createBoardApi } from "../e2e-clients.ts";
-import { assertEqual, assertOk } from "../e2e-types.ts";
-import { assertUprightCardEditor, findCard, requireVal, seedStyledCardMcp } from "./canvas-ops.ts";
+import { CDP_MOD, dblClickCanvas, insertText, pressKey, queryBoxes } from "../e2e/cdp-input.ts";
+import { waitForSelector } from "../e2e/cdp.ts";
+import { createBoardApi } from "../e2e/clients.ts";
+import { assertZeroRestingDom, inspectViewport, waitForInspect } from "../e2e/inspect.ts";
+import { assertEqual, assertOk } from "../e2e/types.ts";
 import {
-  assertZeroRestingDom,
+  assertUprightCardEditor,
   createCardOnCanvas,
+  findCard,
   openSlice5Board,
-  readInspect,
+  requireVal,
+  seedStyledCardMcp,
   tryCreateLooseTextAndExit,
-  waitForInspect,
-} from "./inspect.ts";
+} from "./canvas-ops.ts";
 import { type Slice5TestCase } from "./types.ts";
 
 export const TIER2_F3: Slice5TestCase[] = [
@@ -33,7 +34,7 @@ export const TIER2_F3: Slice5TestCase[] = [
       });
       const cdp = await openSlice5Board(ctx, boardId);
       try {
-        const card = findCard((await readInspect(cdp)).cards, "rot-ed");
+        const card = findCard((await inspectViewport(cdp)).cards, "rot-ed");
         assertOk(card.runs.length > 0, "Seeded rotated card missing runs");
         await dblClickCanvas(cdp, card.left + card.width * 0.5, card.top + card.height * 0.5);
         await waitForSelector(cdp, "[data-card-editor] .cm-content");
@@ -125,7 +126,7 @@ export const TIER2_F3: Slice5TestCase[] = [
       });
       const cdp = await openSlice5Board(ctx, boardId);
       try {
-        const card = findCard((await readInspect(cdp)).cards, "fixed-c");
+        const card = findCard((await inspectViewport(cdp)).cards, "fixed-c");
         assertOk(card.runs.length > 0, "Fixed seeded card missing runs");
         await dblClickCanvas(cdp, card.left + card.width * 0.5, card.top + card.height * 0.5);
         await waitForSelector(cdp, "[data-card-editor]");
@@ -148,7 +149,7 @@ export const TIER2_F3: Slice5TestCase[] = [
       try {
         await tryCreateLooseTextAndExit(cdp, { text: "" });
         await delay(120);
-        assertEqual((await readInspect(cdp)).cards.length, 0, "Empty loose text persisted");
+        assertEqual((await inspectViewport(cdp)).cards.length, 0, "Empty loose text persisted");
         await assertZeroRestingDom(cdp);
       } finally {
         await cdp.close();

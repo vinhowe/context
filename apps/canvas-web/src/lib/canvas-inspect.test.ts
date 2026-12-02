@@ -183,9 +183,9 @@ void describe("window.__canvasInspect, setDpr, and inline-edit sync", () => {
     (globalThis as { cancelAnimationFrame?: unknown }).cancelAnimationFrame = () => undefined;
 
     try {
-      const { mountCanvasRuntime } = await import("./canvas-runtime.ts");
+      const { EMPTY_LIVE_FRAME_STATUSES, mountCanvasRuntime } = await import("./canvas-runtime.ts");
+      const { DEFAULT_BOOT_SESSION } = await import("./guest.ts");
       const bridge = await createCanvasBridge("board-2");
-      let activeBridge: typeof bridge | null = null;
 
       const fakeCanvas = {
         clientWidth: 1024,
@@ -194,20 +194,18 @@ void describe("window.__canvasInspect, setDpr, and inline-edit sync", () => {
         removeEventListener: () => undefined,
       } as unknown as HTMLCanvasElement;
 
-      const host = {
-        getBridge: () => activeBridge,
-        getRenderer: () => null,
-        getSync: () => null,
-        getToolMode: () => "select" as const,
-        getSpacePanning: () => false,
-        setSpacePanning: () => undefined,
-        getHoverPos: () => null,
-        setHoverPos: () => undefined,
-        getHideReticle: () => false,
-        setDrawingInk: () => undefined,
-        getDirty: () => false,
-        setDirty: () => undefined,
-        getToolPrefs: () => ({
+      const noop = () => undefined;
+      const session = {
+        bridge: null as typeof bridge | null,
+        renderer: null,
+        syncTransport: null,
+        sessionManager: null,
+        liveFrameCoord: null,
+        liveFrameStatuses: EMPTY_LIVE_FRAME_STATUSES,
+        bootSession: DEFAULT_BOOT_SESSION,
+        meta: { boards: [] },
+        toolMode: "select" as const,
+        toolPrefs: {
           pen_presets: [2, 4, 8] as [number, number, number],
           active_pen_preset: 1,
           eraser_presets: [8, 16, 32] as [number, number, number],
@@ -216,46 +214,48 @@ void describe("window.__canvasInspect, setDpr, and inline-edit sync", () => {
           color_presets: [],
           active_color_index: 0,
           vim_mode: false,
-        }),
-        onSessionResolved: () => undefined,
-        onResourcesChanged: () => undefined,
-        onBoardReady: () => undefined,
-        onMetadataChanged: () => undefined,
-        onStatusChange: () => undefined,
-        onBoardDeletedNotice: () => undefined,
-        onPeers: () => undefined,
-        onSessionManagerReady: () => undefined,
-        onResetOverlays: () => undefined,
-        onDismissMenu: () => undefined,
-        onKeyDown: () => false,
-        onKeyUp: () => undefined,
-        getView: () => ({
+        },
+        active: true,
+        hideReticle: false,
+        editState: { isEditingAny: false, editingSectionId: null, editingConnectorId: null, hasActiveWidget: false },
+        spacePanning: false,
+        hoverPos: null,
+        isDrawingInk: false,
+        dirty: false,
+        view: {
           remotePeers: [],
           visibleSections: [],
           visibleConnectors: [],
           selectionOverlay: { hover_cursor: "default" } as never,
           editSession: null,
           semanticNodes: [],
-        }),
-        setView: () => undefined,
-        setZoomPercent: () => undefined,
-        getEditState: () => ({
-          isEditingAny: false,
-          editingSectionId: null,
-          editingConnectorId: null,
-          hasActiveWidget: false,
-        }),
-        refreshWidgets: () => undefined,
-        onOverlayChanged: () => undefined,
-        onCommitUi: () => undefined,
+        },
+        wakeLoop: noop,
+        setResources: noop,
+        setMetadata: noop,
+        setSyncStatus: noop,
+        setZoomPercent: noop,
+        setBoardDeletedNotice: noop,
+        setGpuError: noop,
+        setPeers: noop,
+        resetOverlays: noop,
+        closeContextMenu: noop,
+        onKeyDown: () => false,
+        onKeyUp: noop,
+        refreshWidgets: noop,
+        refreshOverlayProjection: noop,
+        commitAndDirty: noop,
+        searchPaletteActions: () => [],
+        runAction: noop,
+        selectBoard: noop,
       };
 
-      const unmount = mountCanvasRuntime(fakeCanvas, host);
+      const unmount = mountCanvasRuntime(fakeCanvas, session);
       const inspectFn = window.__canvasInspect;
       assert.ok(inspectFn);
       assert.throws(() => inspectFn(), /Canvas bridge not ready/);
 
-      activeBridge = bridge;
+      session.bridge = bridge;
       const snapshot = inspectFn();
       assert.equal(snapshot.viewport.dpr, 2);
       assert.equal(snapshot.camera.zoom, 1);

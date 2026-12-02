@@ -16,12 +16,16 @@ function stubStorage(): void {
   });
 }
 
+const START_MS = Date.parse("2026-10-05T14:00:00Z");
+
 describe("five minutes a wait buys", () => {
   let front = true;
+  let now = START_MS;
   const site = { ready: true, gated: true };
   beforeEach(() => {
     site.gated = true;
-    vi.useFakeTimers();
+    now = START_MS;
+    vi.useFakeTimers({ now: START_MS });
     stubStorage();
     front = true;
   });
@@ -36,7 +40,7 @@ describe("five minutes a wait buys", () => {
       new AbortController().signal,
       new Stopwatch(
         () => front,
-        () => Date.now(),
+        () => now,
       ),
     );
     await vi.waitFor(() => {
@@ -48,6 +52,7 @@ describe("five minutes a wait buys", () => {
   /** `ms` on, a quarter second at a time. */
   const pass = (a: Allowance, ms: number): void => {
     for (let t = 0; t < ms; t += 250) {
+      now += 250;
       vi.advanceTimersByTime(250);
       a.tick();
     }

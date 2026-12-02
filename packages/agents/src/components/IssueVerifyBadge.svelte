@@ -4,7 +4,7 @@
   import Clock from "@lucide/svelte/icons/clock";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
 
-  import { cn } from "../lib/utils";
+  import { cn } from "@context/ui";
   import {
     verifyStatusLabel,
     verifyStatusTitle,
@@ -67,7 +67,7 @@
           onclick={handleRestart}
           class={cn(pillBase, pillTone.stagedAction)}
         >
-          <RefreshCw class="size-3 shrink-0 {restarting ? 'animate-spin' : ''}" />
+          <RefreshCw class="size-3 shrink-0 {restarting ? 'animate-spin motion-reduce:animate-none' : ''}" />
           <span>{appLabel}: {restarting ? "Restarting" : stateLabel}</span>
         </button>
       {:else if target.state === "staged"}
@@ -105,7 +105,7 @@
       onclick={handleRestart}
       class={cn(pillBase, pillTone.stagedAction)}
     >
-      <RefreshCw class="size-3 shrink-0 {restarting ? 'animate-spin' : ''}" />
+      <RefreshCw class="size-3 shrink-0 {restarting ? 'animate-spin motion-reduce:animate-none' : ''}" />
       <span>{restarting ? "Restarting" : label}</span>
     </button>
   {:else if status.state === "staged"}

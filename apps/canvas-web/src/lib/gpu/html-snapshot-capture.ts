@@ -66,11 +66,11 @@ async function encodeBoundedCanvasSnapshot(canvas: HTMLCanvasElement): Promise<s
   return null;
 }
 
-export function isHostDarkTheme(): boolean {
+function isHostDarkTheme(): boolean {
   if (typeof document === "undefined") return false;
   return (
     document.documentElement.classList.contains("dark") ||
-    Boolean(globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches)
+    (typeof globalThis.matchMedia === "function" && globalThis.matchMedia("(prefers-color-scheme: dark)").matches)
   );
 }
 
@@ -85,6 +85,7 @@ export async function captureHtmlSnapshotDataUrl(opts: {
   if (typeof document === "undefined" || opts.html.trim().length === 0) return null;
   const probeCanvas = document.createElement("canvas");
   if (!("content" in probeCanvas)) return null;
+  // invariant-ignore: no-canvas2d-in-gpu -- 1x1 offscreen feature probe for Chrome drawElementImage; not a 2D renderer fallback
   const ctx = probeCanvas.getContext("2d") as Drawable2dContextLike | null;
   if (!ctx || typeof ctx.drawElementImage !== "function") return null;
 

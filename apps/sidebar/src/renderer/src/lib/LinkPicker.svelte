@@ -21,7 +21,7 @@
     class="absolute inset-x-0 z-20 overflow-hidden rounded-lg border bg-popover py-0.5 text-popover-foreground shadow-lg"
   >
     {#each linkPick.items as found, i (found.entry.id)}
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <!-- svelte-ignore a11y_no_static_element_interactions (keyboard selection stays in the editor input while mousedown picks without stealing focus) -->
       <div
         class="mx-0.5 flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 {i === linkPick.sel
           ? 'bg-accent text-foreground'

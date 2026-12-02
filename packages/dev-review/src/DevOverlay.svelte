@@ -262,7 +262,7 @@
   .dr-shield {
     position: fixed;
     inset: 0;
-    z-index: 9990;
+    z-index: 90;
     cursor: crosshair;
     user-select: none;
     touch-action: none;
@@ -277,7 +277,7 @@
   .dr-highlight {
     pointer-events: none;
     position: fixed;
-    z-index: 9992;
+    z-index: 92;
     border-radius: 5px;
     border: 2px solid #fbbf24;
     background: rgba(251, 191, 36, 0.1);

@@ -13,7 +13,7 @@
   } from "@lucide/svelte";
   import type { Component } from "svelte";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
-  import Button from "#lib/components/ui/button/Button.svelte";
+  import { Button } from "@context/ui";
   import type { ToolMode } from "#lib/input";
 
   interface Props {

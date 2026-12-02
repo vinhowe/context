@@ -23,7 +23,7 @@
   import { linkIcons } from "./linkicons";
   import { rowClick } from "./rowclick";
   import { track } from "./track";
-  import { Badge } from "$lib/components/ui/badge";
+  import { Badge } from "@context/ui";
   import { bulletMark } from "./rowmark";
   import { pinBorder, rowTint, STANCE_TONE } from "./stance";
   import { tally } from "./tally";
@@ -227,6 +227,7 @@
     </div>
     {#if overflowing || (whole && long)}
       <button
+        type="button"
         class="mt-0.5 flex items-center gap-1 text-[0.625rem] text-muted-foreground hover:text-foreground"
         use:tally={"fold.toggle"}
         onclick={(e) => {
@@ -280,6 +281,7 @@
         {:else if pinThread}
           {@const t = pinThread}
           <button
+            type="button"
             class="max-w-40 truncate rounded-sm bg-muted px-1 {nameFontOf(t.id)} text-foreground/80 hover:bg-accent"
             title={copyPlain("sidebar.entry.in_thread_title", { title: t.title }, term ? "pinned" : "filed")}
             use:tally={term ? "click.pin-thread" : "click.row-thread"}
@@ -309,7 +311,7 @@
   {/if}
 {/snippet}
 
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (keyboard selection is handled at the vim outliner root) -->
 <div
   data-entry={entry.id}
   data-selected={selected || undefined}

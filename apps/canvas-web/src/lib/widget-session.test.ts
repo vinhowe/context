@@ -403,16 +403,16 @@ void describe("createWidgetController & blast-radius isolation", () => {
     assert.equal(maxInFlight, 1);
     assert.deepEqual(capturedIds, ["w1"]);
     resolvers.shift()?.();
-    await new Promise((r) => setTimeout(r, 10));
+    for (let i = 0; i < 4; i++) await Promise.resolve();
     assert.equal(maxInFlight, 1);
     assert.deepEqual(capturedIds, ["w1", "w2"]);
     resolvers.shift()?.();
-    await new Promise((r) => setTimeout(r, 10));
+    for (let i = 0; i < 4; i++) await Promise.resolve();
 
     // Zooming out below 0.38 evicts unchanged widgets WITHOUT re-triggering raster capture
     zoom = 0.25;
     ctrl.refresh();
-    await new Promise((r) => setTimeout(r, 10));
+    for (let i = 0; i < 4; i++) await Promise.resolve();
     assert.deepEqual(capturedIds, ["w1", "w2"]);
   });
 });

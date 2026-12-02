@@ -100,7 +100,15 @@ pub(crate) fn is_safe_raster_snapshot_url(url: &str) -> bool {
     is_raster && is_safe_widget_snapshot_url(url)
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[expect(clippy::cast_possible_truncation, reason = "clamped 1..=max_px")]
+#[expect(clippy::cast_sign_loss, reason = "clamped >= 1")]
+fn clamp_px_u32(v: f64, max_px: f64) -> u32 {
+    if !v.is_finite() {
+        return 1;
+    }
+    v.clamp(1.0, max_px) as u32
+}
+
 fn compute_target_px(bounds: Rect, zoom: f64, dpr: f64) -> (u32, u32) {
     let safe_dpr = if dpr.is_finite() && dpr > 0.0 {
         dpr.clamp(0.5, 4.0)
@@ -108,14 +116,10 @@ fn compute_target_px(bounds: Rect, zoom: f64, dpr: f64) -> (u32, u32) {
         1.0
     };
     let scale = Camera::clamped_zoom(zoom) * safe_dpr;
-    let clamp_dim = |world_dim: f64| -> u32 {
-        if !world_dim.is_finite() || world_dim <= 0.0 {
-            1
-        } else {
-            (world_dim * scale).ceil().clamp(1.0, 4096.0) as u32
-        }
-    };
-    (clamp_dim(bounds.width), clamp_dim(bounds.height))
+    (
+        clamp_px_u32((bounds.width * scale).ceil(), 4096.0),
+        clamp_px_u32((bounds.height * scale).ceil(), 4096.0),
+    )
 }
 
 const fn kind_tag(kind: ImageAssetKind) -> u8 {
@@ -207,7 +211,7 @@ fn allocate_texture_id(
         }
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "hash folded to u32")]
     let mut tid = ((key_hash ^ (key_hash >> 23) ^ (key_hash >> 46)) as u32) & MAX_TEXTURE_ID;
     if tid == 0 {
         tid = 1;
@@ -239,7 +243,8 @@ fn allocate_texture_id(
     tid
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+#[expect(clippy::cast_possible_truncation, reason = "GPU quad f32")]
+#[expect(clippy::cast_precision_loss, reason = "op span in f32")]
 fn push_image_quad_op(
     bufs: &mut FrameBuffers,
     camera: Camera,
@@ -553,21 +558,16 @@ pub(crate) fn pack_widget_html(
     push_image_quad_op(bufs, camera, (bounds, rot), (IMAGE_FLAG_BORDER, tid, alpha));
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 fn compute_prefetch_target_px(bounds: Rect, zoom: f64) -> (u32, u32) {
     let (w, h) = compute_target_px(bounds, zoom.min(1.0), 1.0);
     let max_dim = w.max(h);
     if max_dim <= PREFETCH_MAX_TARGET_PX {
         return (w, h);
     }
-    let scale = f64::from(PREFETCH_MAX_TARGET_PX) / f64::from(max_dim);
-    let cap_w = (f64::from(w) * scale)
-        .round()
-        .clamp(1.0, f64::from(PREFETCH_MAX_TARGET_PX)) as u32;
-    let cap_h = (f64::from(h) * scale)
-        .round()
-        .clamp(1.0, f64::from(PREFETCH_MAX_TARGET_PX)) as u32;
-    (cap_w, cap_h)
+    let max_f = f64::from(PREFETCH_MAX_TARGET_PX);
+    let s = max_f / f64::from(max_dim);
+    let cap = |d| clamp_px_u32((f64::from(d) * s).round(), max_f);
+    (cap(w), cap(h))
 }
 
 fn has_asset_for_source(

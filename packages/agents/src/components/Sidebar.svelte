@@ -20,7 +20,7 @@
   import { shellView, type EnvironmentId } from "../lib/t3";
   import { performArchive, performRename, performUnarchive, runThreadMenuAction } from "../lib/threadActions";
   import type { ThreadMenuActionId } from "../lib/threadContextMenu";
-  import { cn } from "../lib/utils";
+  import { cn } from "@context/ui";
   import SidebarHeader from "./SidebarHeader.svelte";
   import SidebarNavActions from "./SidebarNavActions.svelte";
   import SidebarProject from "./SidebarProject.svelte";
@@ -234,7 +234,9 @@
               <span
                 class={cn(
                   "size-1.5 shrink-0",
-                  section.phase === "connected" ? "bg-emerald-500" : "animate-pulse bg-amber-500",
+                  section.phase === "connected"
+                    ? "bg-emerald-500"
+                    : "animate-pulse motion-reduce:animate-none bg-amber-500",
                 )}
               ></span>
               <span class="truncate">{section.machine.label}</span>

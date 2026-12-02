@@ -8,7 +8,7 @@ export interface CommitArgs {
   at?: string;
   /** The part of the day it's for: morning, afternoon, evening (arrange.ts says where they start). */
   part?: string;
-  /** What done means that day, in words (aim.ts makes it an entry). */
+  /** What done means that day, in words. */
   aim?: string;
 }
 

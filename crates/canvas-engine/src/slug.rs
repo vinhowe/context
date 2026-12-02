@@ -80,8 +80,7 @@ pub fn coords_hash(coords: &[i16]) -> u64 {
     }
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
     for &c in coords {
-        #[allow(clippy::cast_sign_loss)]
-        let v = u64::from(c as u16);
+        let v = u64::from(c.cast_unsigned());
         hash ^= v;
         hash = hash.wrapping_mul(0x0100_0000_01b3);
     }
@@ -120,7 +119,7 @@ impl SlugGlyphCache {
     }
 
     /// Look up or extract + pack a font glyph from `font_bytes` into `scratch` without bumping `slug_epoch`.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments, reason = "flat glyph cache key")]
     pub fn get_or_insert_font_glyph(
         &mut self,
         scratch: &mut FrameScratch,
@@ -197,7 +196,7 @@ pub fn extract_font_glyph_curves(
 
 /// Extract canonical Y-up `1.0`-em quadratic curves from Y-down `RaTeX` `PathCommand`s.
 #[must_use]
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "Slug curve coords are f32")]
 pub fn extract_ratex_path_curves(commands: &[PathCommand]) -> Vec<SlugCurve> {
     let mut builder = ContourBuilder::new(RATEX_CUBIC_TOL_EM);
     for cmd in commands {
@@ -486,7 +485,7 @@ struct CurveBound {
     max_y: f32,
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "Slug offsets fit u32")]
 fn pack_curves_into_scratch(
     scratch: &mut FrameScratch,
     curves: &[SlugCurve],
@@ -619,10 +618,11 @@ fn emit_band_headers(
     Some(())
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    clippy::cast_precision_loss
+    clippy::cast_precision_loss,
+    reason = "norm clamped 0..1 for band index"
 )]
 fn band_index_for(val: f32, min_val: f32, extent: f32, band_count: usize) -> usize {
     let norm = ((val - min_val) / extent).clamp(0.0, 0.999_999);

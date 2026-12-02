@@ -134,13 +134,13 @@ impl CardLayout {
         let Some(slice) = markdown.get(start..end) else {
             return byte_to_utf16(markdown, start);
         };
-        let char_count = slice.chars().count();
-        #[allow(
+        let char_count = f64::from(u32::try_from(slice.chars().count()).unwrap_or(u32::MAX));
+        #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
-            clippy::cast_precision_loss
+            reason = "frac in 0..=1 gives non-negative char index"
         )]
-        let char_idx = ((char_count as f64) * frac).round() as usize;
+        let char_idx = (char_count * frac).round() as usize;
         let byte_in_slice = slice
             .char_indices()
             .nth(char_idx)

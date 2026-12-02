@@ -8,11 +8,10 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { launchChromeSession } from "./e2e-cdp.ts";
-import { startIsolatedStack } from "./e2e-harness.ts";
-import type { CdpSession } from "./e2e-types.ts";
+import { launchChromeSession, waitForCanvasBoot } from "./e2e/cdp.ts";
+import { startIsolatedStack } from "./e2e/harness.ts";
+import type { CdpSession } from "./e2e/types.ts";
 import { decodePngRgba } from "./lib/png-diff.ts";
-import { waitForCanvasBoot } from "./verify-canvas-3b.ts";
 
 const VIEW_W = 960;
 const VIEW_H = 640;
@@ -108,7 +107,7 @@ async function seedWidgetAndInk(serverUrl: string): Promise<void> {
 async function waitForDrawableIframe(cdp: CdpSession): Promise<Record<string, unknown>> {
   let domCheck: Record<string, unknown> = {};
   for (let i = 0; i < 40; i++) {
-    domCheck = (await cdp.evalJson(`(() => {
+    domCheck = await cdp.evalJson<Record<string, unknown>>(`(() => {
       const c = document.querySelector("canvas");
       const ifr = c ? c.querySelector('iframe[data-canvas-html-widget="w-hic"]') : null;
       return {
@@ -119,7 +118,7 @@ async function waitForDrawableIframe(cdp: CdpSession): Promise<Record<string, un
         inertAttr: ifr ? ifr.hasAttribute("inert") : false,
         xssFlag: Boolean(window.__HIC_XSS),
       };
-    })()`)) as Record<string, unknown>;
+    })()`);
     if (domCheck.hasIframe) return domCheck;
     await delay(100);
   }
@@ -153,22 +152,22 @@ async function verifyRestingPixels(cdp: CdpSession): Promise<{ greenPx: number[]
 
 async function pollRasterSnapshotReady(cdp: CdpSession): Promise<Record<string, unknown> | null> {
   for (let i = 0; i < 30; i++) {
-    const widget = (await cdp.evalJson(`(() => {
+    const widget = await cdp.evalJson<Record<string, unknown> | null>(`(() => {
       const insp = window.__canvasInspect ? window.__canvasInspect() : null;
       return insp && Array.isArray(insp.widgets) ? insp.widgets.find((w) => w.id === "w-hic") ?? null : null;
-    })()`)) as Record<string, unknown> | null;
-    if (widget && widget.hasSnapshot === true && widget.status === "snapshot") return widget;
+    })()`);
+    if (widget?.hasSnapshot === true && widget.status === "snapshot") return widget;
     await delay(150);
   }
   return null;
 }
 
 async function verifyDeactivateRasterSnapshot(cdp: CdpSession): Promise<void> {
-  const pt = (await cdp.evalJson(`(() => {
+  const pt = await cdp.evalJson<{ x: number; y: number }>(`(() => {
     const c = document.querySelector("canvas");
     const r = c.getBoundingClientRect();
     return { x: r.left + 220, y: r.top + 175 };
-  })()`)) as { x: number; y: number };
+  })()`);
   for (const count of [1, 2]) {
     await cdp.send("Input.dispatchMouseEvent", {
       type: "mousePressed",
@@ -186,10 +185,10 @@ async function verifyDeactivateRasterSnapshot(cdp: CdpSession): Promise<void> {
     });
   }
   await delay(450);
-  const activeState = (await cdp.evalJson(`({
+  const activeState = await cdp.evalJson<{ hasSandbox: boolean; insp: unknown }>(`({
     hasSandbox: Boolean(document.querySelector('iframe[data-widget-sandbox="w-hic"]')),
     insp: window.__canvasInspect ? window.__canvasInspect().widgets : null,
-  })`)) as { hasSandbox: boolean; insp: unknown };
+  })`);
   assert.equal(
     activeState.hasSandbox,
     true,

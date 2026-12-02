@@ -28,7 +28,7 @@
   import { issuesStore, type CopyDecision, type Issue, type IssueTab, type IssueThreadRef } from "../lib/issues.svelte";
   import { layout, startEscapeListener } from "../lib/layout.svelte";
   import { route } from "../lib/route.svelte";
-  import { cn } from "../lib/utils";
+  import { cn } from "@context/ui";
   import { groupVerifyIssues, verifyBucketFor, verifyBucketForNavId, visibleVerifyIssues } from "../lib/verify-groups";
   import IssueDetail from "./IssueDetail.svelte";
   import IssueList from "./IssueList.svelte";

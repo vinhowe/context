@@ -1,16 +1,54 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildVirtualStressScene, createVirtualStressSync, PERF_STRESS_BOARD_ID } from "./dev-stress-board.ts";
+import {
+  buildVirtualStressScene,
+  createVirtualStressSync,
+  injectPngCicpChunk,
+  PERF_STRESS_BOARD_ID,
+  pqByteFromSdrMult,
+} from "./dev-stress-board.ts";
+import { parseCicpColor } from "./media/gain-map.ts";
+import { inspectImageColorCapabilities } from "./media/hdr-image.ts";
 import type { CanvasBridge } from "./wasm/bridge.ts";
 
 void describe("dev-stress-board (virtual ephemeral benchmark)", () => {
-  void it("builds deterministic 4-zone scene with cards, media, ink, connectors, and widgets", () => {
-    const hashes = ["a".repeat(64), "b".repeat(64)];
-    const scene = buildVirtualStressScene(hashes);
+  void it("builds deterministic 4-zone scene with cards, 6 SDR + 2 HDR media, ink, connectors, and widgets", () => {
+    const sdr0 = "a".repeat(64);
+    const sdr1 = "b".repeat(64);
+    const hdr = "c".repeat(64);
+    const scene = buildVirtualStressScene([sdr0, sdr1, hdr]);
     assert.equal(scene.texts.length, 72);
     assert.equal(scene.nodes.length, 4 + 72 + 8 + 60 + 24 + 4);
-    assert.equal(scene.nodes.filter((n) => n.kind.type === "media").length, 8);
+    const media = scene.nodes.filter((n) => n.kind.type === "media");
+    assert.equal(media.length, 8);
+    const hdrNodes = media.filter((n) => (n.kind.source as { blob?: string } | undefined)?.blob === hdr);
+    assert.equal(hdrNodes.length, 2);
     assert.equal(scene.nodes.filter((n) => n.kind.type === "widget").length, 4);
+  });
+
+  void it("encodes ST 2084 PQ luminance codes and splices a valid Display P3 PQ cICP chunk into PNG bytes", () => {
+    assert.equal(pqByteFromSdrMult(1.0), 148);
+    assert.ok(pqByteFromSdrMult(0.5) < pqByteFromSdrMult(1.0));
+    assert.ok(pqByteFromSdrMult(1.0) < pqByteFromSdrMult(2.0));
+    assert.ok(pqByteFromSdrMult(2.0) < pqByteFromSdrMult(4.0));
+
+    // Minimal PNG: 8-byte sig + 25-byte IHDR + 12-byte IEND
+    const minimalPng = new Uint8Array(8 + 25 + 12);
+    minimalPng.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+    minimalPng.set([0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52], 8);
+    minimalPng.set([0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44], 33);
+
+    const hdrPng = injectPngCicpChunk(minimalPng, 12, 16);
+    assert.equal(hdrPng.byteLength, minimalPng.byteLength + 16);
+    assert.deepEqual(inspectImageColorCapabilities(hdrPng, "image/png"), {
+      isHdrOrWideGamut: true,
+      reason: "png-cicp",
+    });
+    assert.deepEqual(parseCicpColor(hdrPng, "image/png"), {
+      primaries: 12,
+      transfer: 16,
+      fullRange: true,
+    });
   });
 
   void it("hydrates bridge in-memory without touching server and drains outbox", async () => {
@@ -41,7 +79,7 @@ void describe("dev-stress-board (virtual ephemeral benchmark)", () => {
       onRemoteUpdate: () => updates++,
     });
     sync.start();
-    await new Promise((r) => setTimeout(r, 10));
+    for (let i = 0; i < 4; i++) await Promise.resolve();
 
     assert.equal(snapshots.length, 1);
     const parsed = JSON.parse(snapshots[0] ?? "{}") as { type: string; board_id: string; nodes: unknown[] };

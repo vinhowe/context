@@ -169,6 +169,7 @@ function parseUpdate(
     claim: parseClaimPatch(r.claim),
     thread: parseThreadRef(r.thread),
     note: nonEmptyStr(r.note, 4096),
+    proof: nonEmptyStr(r.proof, 4096),
     commit: nonEmptyStr(r.commit, 64),
   });
   return { ...base, type: "update", ...extras };

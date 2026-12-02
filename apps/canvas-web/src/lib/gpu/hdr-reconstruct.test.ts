@@ -131,6 +131,18 @@ void describe("Desktop WebGPU HDR reconstruction & headroom adaptation", () => {
 
     const pdfRasterizer = { requestPageBitmap: () => undefined, dispose: () => undefined } as unknown as PdfRasterizer;
     let dirtyCount = 0;
+    const dirtyWaiters = new Set<() => void>();
+    const waitForDirty = (target: number): Promise<void> =>
+      dirtyCount >= target
+        ? Promise.resolve()
+        : new Promise((resolve) => {
+            const check = (): void => {
+              if (dirtyCount < target) return;
+              dirtyWaiters.delete(check);
+              resolve();
+            };
+            dirtyWaiters.add(check);
+          });
     const pass = new ImagePass(device, "rgba16float", uniformBuf, {
       blobCache,
       pdfRasterizer,
@@ -138,6 +150,7 @@ void describe("Desktop WebGPU HDR reconstruction & headroom adaptation", () => {
       mediaContext: {
         onAssetReady: () => {
           dirtyCount++;
+          for (const wake of [...dirtyWaiters]) wake();
         },
       },
     });
@@ -183,7 +196,7 @@ void describe("Desktop WebGPU HDR reconstruction & headroom adaptation", () => {
     };
 
     pass.prepare(frame);
-    await new Promise((r) => setTimeout(r, 15));
+    await waitForDirty(2);
     assert.equal(fetches, 2);
     assert.equal(copies.length, 3);
     assert.ok(createdTextures.some((t) => t.format === "rgba16float" && t.size[0] === 400));
@@ -193,7 +206,7 @@ void describe("Desktop WebGPU HDR reconstruction & headroom adaptation", () => {
     pass.setHdrHeadroom(1.0);
     assert.equal(dirtyCount, prevDirty + 1);
     pass.prepare(frame);
-    await new Promise((r) => setTimeout(r, 15));
+    await waitForDirty(prevDirty + 3);
     assert.equal(fetches, 4);
     pass.dispose();
   });

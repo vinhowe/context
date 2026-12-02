@@ -39,7 +39,6 @@ pub extern "C" fn canvas_active_edit_session_json(handle: *mut CanvasHandle) -> 
 ///
 /// # Safety
 /// `node_id` and `insert_text` must be null or valid NUL-terminated UTF-8 C strings.
-#[allow(clippy::too_many_arguments)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn canvas_apply_text_splice(
     handle: *mut CanvasHandle,
@@ -71,66 +70,6 @@ pub unsafe extern "C" fn canvas_apply_text_splice(
             next_caret,
         )
     })
-}
-
-/// Return visible cards with Rust-laid-out Markdown + LaTeX runs as JSON; caller frees with `canvas_free_string`.
-#[unsafe(no_mangle)]
-pub extern "C" fn canvas_visible_cards_json(
-    handle: *mut CanvasHandle,
-    viewport_w: f64,
-    viewport_h: f64,
-) -> *mut c_char {
-    let json = with_handle(handle, |eng| {
-        serde_json::to_string(&eng.visible_rendered_cards(Vec2::new(viewport_w, viewport_h)))
-            .unwrap_or_else(|_| "[]".to_owned())
-    });
-    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn canvas_update_hover_screen(
-    handle: *mut CanvasHandle,
-    screen_x: f64,
-    screen_y: f64,
-) {
-    with_handle(handle, |eng| {
-        eng.update_hover_screen(Vec2::new(screen_x, screen_y));
-    });
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn canvas_select_pointer_down(
-    handle: *mut CanvasHandle,
-    screen_x: f64,
-    screen_y: f64,
-    shift: bool,
-) {
-    with_handle(handle, |eng| {
-        eng.select_pointer_down(Vec2::new(screen_x, screen_y), shift);
-    });
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn canvas_select_pointer_move(
-    handle: *mut CanvasHandle,
-    screen_x: f64,
-    screen_y: f64,
-    shift: bool,
-) {
-    with_handle(handle, |eng| {
-        eng.select_pointer_move(Vec2::new(screen_x, screen_y), shift);
-    });
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn canvas_select_pointer_up(
-    handle: *mut CanvasHandle,
-    screen_x: f64,
-    screen_y: f64,
-) {
-    with_handle(handle, |eng| {
-        eng.select_pointer_up(Vec2::new(screen_x, screen_y));
-    });
 }
 
 /// Return current selection box, handles, hover outline, marquee, & snap guides as JSON; caller frees with `canvas_free_string`.
@@ -447,7 +386,6 @@ pub extern "C" fn canvas_prepare_context_menu_at_json(
     CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
 }
 
-#[allow(clippy::too_many_arguments)]
 #[unsafe(no_mangle)]
 pub extern "C" fn canvas_pointer_down_unified(
     handle: *mut CanvasHandle,
@@ -482,7 +420,7 @@ pub unsafe extern "C" fn canvas_pointer_move_unified_batch(
         let mut samples = Vec::with_capacity(len / 4);
         for chunk in slice.chunks_exact(4) {
             if let [x, y, ts_ms, pressure] = *chunk {
-                #[allow(clippy::cast_possible_truncation)]
+                #[expect(clippy::cast_possible_truncation, reason = "stylus pressure is f32")]
                 samples.push(make_sample(x, y, ts_ms, pressure as f32));
             }
         }

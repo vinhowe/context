@@ -200,10 +200,11 @@
   {/if}
   <div bind:this={list} {onscroll} class="scroll-quiet min-h-0 flex-1 overflow-y-auto py-0.5">
     {#each shown as row, i (row.kind === "thread" ? row.entry.id : row.kind)}
-      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div
+      <button
+        type="button"
+        tabindex={-1}
         data-row={i}
-        class="mx-0.5 flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 {i === active
+        class="mx-0.5 flex w-[calc(100%-0.25rem)] items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-left {i === active
           ? 'bg-accent text-foreground'
           : 'text-foreground/80'}"
         onclick={() => choose(i)}
@@ -221,7 +222,7 @@
         {:else}
           {@render thread(row.entry)}
         {/if}
-      </div>
+      </button>
     {:else}
       <div class="px-2 py-1 text-xs text-muted-foreground/70"><Copy id="sidebar.switcher.empty" /></div>
     {/each}

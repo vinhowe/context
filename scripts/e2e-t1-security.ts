@@ -7,9 +7,9 @@ import {
   mintSignedShareToken,
   revokeShareLinkApi,
   SHARE_COOKIE_NAME,
-} from "./e2e-clients.ts";
-import { makeCardNode } from "./e2e-page-ops.ts";
-import { connectAndHello, extractSnapshotNodeIds, makeGuestHeaders } from "./e2e-sync-client.ts";
+} from "./e2e/clients.ts";
+import { makeCardNode } from "./e2e/page-ops.ts";
+import { connectAndHello, extractSnapshotNodeIds, makeGuestHeaders } from "./e2e/sync-client.ts";
 import {
   asArray,
   asBoolean,
@@ -19,7 +19,7 @@ import {
   assertOk,
   asString,
   type TestCase,
-} from "./e2e-types.ts";
+} from "./e2e/types.ts";
 
 export const TIER1_SECURITY: TestCase[] = [
   {

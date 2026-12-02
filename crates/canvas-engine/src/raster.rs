@@ -54,7 +54,6 @@ impl CanvasBuf {
         }
     }
 
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     fn blend_px(&mut self, x: usize, y: usize, srgb: [f32; 3], alpha: f32) {
         if alpha <= 0.002 || x >= self.w || y >= self.h {
             return;
@@ -69,9 +68,9 @@ impl CanvasBuf {
             let sr = srgb[0].clamp(0.0, 1.0) * 255.0;
             let sg = srgb[1].clamp(0.0, 1.0) * 255.0;
             let sb = srgb[2].clamp(0.0, 1.0) * 255.0;
-            *dr = (sr * a + f32::from(*dr) * inv + 0.5).clamp(0.0, 255.0) as u8;
-            *dg = (sg * a + f32::from(*dg) * inv + 0.5).clamp(0.0, 255.0) as u8;
-            *db = (sb * a + f32::from(*db) * inv + 0.5).clamp(0.0, 255.0) as u8;
+            *dr = clamped_u8(sr * a + f32::from(*dr) * inv + 0.5);
+            *dg = clamped_u8(sg * a + f32::from(*dg) * inv + 0.5);
+            *db = clamped_u8(sb * a + f32::from(*db) * inv + 0.5);
             *da = 255;
         }
     }
@@ -96,10 +95,7 @@ pub fn render_frame_to_png(frame: &GpuFrame<'_>, camera: Camera, opts: RenderOpt
         if opacity <= 0.002 || count_f <= 0.0 || start_f < 0.0 {
             continue;
         }
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let start = start_f as usize;
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let count = count_f as usize;
+        let (start, count) = (non_neg_usize(start_f), non_neg_usize(count_f));
         if (kind - DRAW_OP_RECT).abs() < 0.5 {
             draw_rect_batch(&mut buf, frame.rect_floats, start, count, opacity);
         } else if (kind - DRAW_OP_INK).abs() < 0.5 {
@@ -114,7 +110,8 @@ pub fn render_frame_to_png(frame: &GpuFrame<'_>, camera: Camera, opts: RenderOpt
     encode_rgba_png(w, h, &buf.rgba)
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+#[expect(clippy::cast_possible_truncation, reason = "grid f64 to f32")]
+#[expect(clippy::cast_precision_loss, reason = "pixel loop to f64")]
 fn draw_dot_grid(buf: &mut CanvasBuf, camera: Camera) {
     let zoom = f64::from(buf.zoom);
     let log_step = (24.0 / zoom).max(1e-4).log2();
@@ -183,7 +180,7 @@ fn draw_rect_batch(buf: &mut CanvasBuf, floats: &[f32], start: usize, count: usi
     }
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss, reason = "rect pixel loop coords to f32")]
 fn draw_one_rect(buf: &mut CanvasBuf, inst: [f32; 12], opacity: f32) {
     let zoom = buf.zoom;
     let half_w = inst[2] * zoom * 0.5;
@@ -271,7 +268,7 @@ fn draw_ink_batch(buf: &mut CanvasBuf, floats: &[f32], start: usize, count: usiz
     }
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss, reason = "pixel loop coords to f32")]
 fn draw_one_ink_seg(buf: &mut CanvasBuf, seg: [f32; 12], opacity: f32) {
     let zoom = buf.zoom;
     let ax = seg[0] * zoom;
@@ -368,7 +365,7 @@ fn slug_glyph_pixel_box(
     clamp_pixel_box(buf, min_x, max_x, min_y, max_y)
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss, reason = "pixel loop coords to f32")]
 fn draw_one_slug_glyph(
     buf: &mut CanvasBuf,
     inst: [f32; 16],
@@ -421,10 +418,8 @@ fn draw_one_slug_glyph(
             let em_y = (-a10 * sx + a00 * sy) * inv_det;
             let nx = ((em_x - em_min[0]) / em_ext_x).clamp(0.0, 0.999_999);
             let ny = ((em_y - em_min[1]) / em_ext_y).clamp(0.0, 0.999_999);
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-            let h_idx = ((ny * (h_bands as f32)).floor() as usize).min(h_bands as usize - 1);
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-            let v_idx = ((nx * (v_bands as f32)).floor() as usize).min(v_bands as usize - 1);
+            let h_idx = non_neg_usize((ny * (h_bands as f32)).floor()).min(h_bands as usize - 1);
+            let v_idx = non_neg_usize((nx * (v_bands as f32)).floor()).min(v_bands as usize - 1);
             let xcov = eval_slug_band(
                 [em_x, em_y],
                 ppe_x,
@@ -558,11 +553,7 @@ fn draw_image_batch(buf: &mut CanvasBuf, floats: &[f32], start: usize, count: us
     }
 }
 
-#[allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    clippy::cast_precision_loss
-)]
+#[expect(clippy::cast_precision_loss, reason = "viewport dims to f32")]
 fn clamp_pixel_box(
     buf: &CanvasBuf,
     min_x: f32,
@@ -578,10 +569,10 @@ fn clamp_pixel_box(
     if max_x < 0.0 || max_y < 0.0 || min_x > max_w || min_y > max_h {
         return None;
     }
-    let x0 = min_x.floor().clamp(0.0, max_w) as usize;
-    let x1 = max_x.ceil().clamp(0.0, max_w) as usize;
-    let y0 = min_y.floor().clamp(0.0, max_h) as usize;
-    let y1 = max_y.ceil().clamp(0.0, max_h) as usize;
+    let x0 = non_neg_usize(min_x.floor().min(max_w));
+    let x1 = non_neg_usize(max_x.ceil().min(max_w));
+    let y0 = non_neg_usize(min_y.floor().min(max_h));
+    let y1 = non_neg_usize(max_y.ceil().min(max_h));
     (x0 <= x1 && y0 <= y1).then_some((x0, x1, y0, y1))
 }
 
@@ -624,10 +615,20 @@ fn mix_rgb(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
     ]
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[expect(clippy::cast_possible_truncation, reason = "clamped 0..=255")]
+#[expect(clippy::cast_sign_loss, reason = "clamped >= 0")]
+fn clamped_u8(v: f32) -> u8 {
+    v.clamp(0.0, 255.0) as u8
+}
+
+#[expect(clippy::cast_possible_truncation, reason = "clamped non-neg")]
+#[expect(clippy::cast_sign_loss, reason = "clamped >= 0")]
+fn non_neg_usize(v: f32) -> usize {
+    v.max(0.0) as usize
+}
+
 fn oklch_gray_u8(l: f32) -> u8 {
-    let lin = l * l * l;
-    (linear_ch_to_srgb(lin) * 255.0 + 0.5).clamp(0.0, 255.0) as u8
+    clamped_u8(linear_ch_to_srgb(l * l * l) * 255.0 + 0.5)
 }
 
 /// Compute a camera framing all nodes in `doc` inside `viewport` with comfortable padding.

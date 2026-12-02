@@ -1,6 +1,6 @@
 // Lightweight zero-dependency Svelte template and script scanner for design-system linting.
 
-export interface ClassChunk {
+interface ClassChunk {
   readonly text: string;
   readonly line: number;
 }
@@ -10,7 +10,7 @@ export interface ElementClassSite {
   readonly chunks: readonly ClassChunk[];
 }
 
-const UI_IMPORT_RE = /import\s+([^;]+?)\s+from\s+["'][^"']*\/components\/ui\/[^"']*["']/g;
+const UI_IMPORT_RE = /import\s+([^;]+?)\s+from\s+["'](?:[^"']*\/components\/ui\/[^"']*|@context\/ui(?:\/[^"']*)?)["']/g;
 const SCRIPT_BLOCK_RE = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
 
 /** Return 0-based byte offsets of each line start for fast offset -> 1-based line lookup. */
@@ -141,7 +141,7 @@ function extractStringChunks(expr: string, baseOffset: number, starts: readonly 
   return chunks;
 }
 
-function maskTemplateNonMarkup(source: string): string {
+export function maskTemplateNonMarkup(source: string): string {
   const blank = (m: string) => m.replace(/[^\n]/g, " ");
   return source
     .replace(/<!--[\s\S]*?-->/g, blank)

@@ -1,16 +1,16 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { waitForCondition } from "./e2e-cdp.ts";
-import { createBoardApi, mcpRpc, mcpToolCall, searchResultsApi } from "./e2e-clients.ts";
-import { assertNoBrowserErrors, getMcpSemanticTree, openBoardPage } from "./e2e-page-ops.ts";
+import { waitForCondition } from "./e2e/cdp.ts";
+import { createBoardApi, mcpRpc, mcpToolCall, searchResultsApi } from "./e2e/clients.ts";
+import { assertNoBrowserErrors, getMcpSemanticTree, openBoardPage } from "./e2e/page-ops.ts";
 import { makeOcrInkNode, makeWidgetNode } from "./e2e-t1-widgets-core.ts";
-import { asArray, assertEqual, assertOk, asString, isRecord, type TestCase } from "./e2e-types.ts";
+import { asArray, assertEqual, assertOk, asString, isRecord, type TestCase } from "./e2e/types.ts";
 import {
   assertFfiWidgetOcrExports,
   assertModsContract,
   assertWasmWidgetOcrExports,
   runWasmInChrome,
-} from "./e2e-wasm-probe.ts";
+} from "./e2e/wasm-probe.ts";
 
 export const TIER1_WIDGETS_API: TestCase[] = [
   {

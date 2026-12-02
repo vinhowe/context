@@ -26,7 +26,7 @@ export function isIssuesViewIdle(promptOpen: boolean): boolean {
 export function openIssueLinkedThread(issue: Issue | null, onOpenThread: (ref: IssueThreadRef) => void): void {
   const latest = issue?.threads?.at(-1);
   if (latest) onOpenThread(latest);
-  else if (issue) nav.message = "No linked thread yet — press s to spawn one";
+  else if (issue) nav.message = "No linked thread yet. Press s to spawn one.";
 }
 
 export function triggerVerifyRestart(

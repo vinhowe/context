@@ -5,10 +5,10 @@ import { syntaxTree } from "@codemirror/language";
 import { StateEffect, StateField, type EditorState, type Extension, type Range } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, type DecorationSet } from "@codemirror/view";
 import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common";
-import type { FetchLinkIcon } from "./links";
-import { collectMathDecorations, type TextSpan } from "./mdmath";
-import { Bullet, Check } from "./mdstyle";
-import { cachedFavicon, FaviconWidget, htmlLines, isHtml, linesOf, loadFavicon, picture } from "./mdwidgets";
+import type { FetchLinkIcon } from "./links.ts";
+import { collectMathDecorations, type TextSpan } from "./mdmath.ts";
+import { Bullet, Check } from "./mdstyle.ts";
+import { cachedFavicon, FaviconWidget, htmlLines, isHtml, linesOf, loadFavicon, picture } from "./mdwidgets.ts";
 
 export interface LivePreviewOptions {
   /** Render sanitized HTML for inline/block HTML nodes off the cursor's lines. */

@@ -98,7 +98,7 @@
       {@const initial = peerInitial(peer.display_name)}
       {@const tid = tooltipIdFor(peer.client_id)}
       {@const isOpen = activeTooltipId === tid}
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <!-- svelte-ignore a11y_no_static_element_interactions (wrapper tracks hover and focus on the avatar button to toggle its tooltip) -->
       <div
         class="relative inline-flex shrink-0"
         onpointerenter={(e) => handlePointerEnter(tid, e)}
@@ -153,7 +153,7 @@
       {@const moreLabel = copyText(copyStore, "presence.more_peers", {
         params: { count: partitioned.overflow.length },
       }).text}
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <!-- svelte-ignore a11y_no_static_element_interactions (wrapper tracks hover and focus on the avatar button to toggle its tooltip) -->
       <div
         class="relative inline-flex shrink-0"
         onpointerenter={(e) => handlePointerEnter(overflowTooltipId, e)}

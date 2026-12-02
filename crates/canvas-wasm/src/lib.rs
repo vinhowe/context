@@ -2,12 +2,14 @@
 //! Exposes direct numeric hot-path methods and zero-copy linear-memory buffer pointers,
 //! with outer-boundary `catch_unwind` containment.
 
+mod widget_spec;
+
 use canvas_engine::{
     ActionId, CanvasEngine, InkOcrResult, InputModality, InvocationSource, KeyPress,
-    MediaAssetStatus, ToolMode, WidgetCreateSpec,
+    MediaAssetStatus, SelectionHandleHit, ToolMode,
 };
 use canvas_layout::{BuiltInMathLayouter, MathLayouter};
-use canvas_math::{Camera, Oklch, Rect, Vec2};
+use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
     AgentTurnId, BoardId, ClientId, ClientKind, Command, ConnectorCap, EraserMode, InputEvent,
     NodeId, StylusSample, SyncServerMsg, TextAlign, TextFont, TextSizing,
@@ -15,6 +17,7 @@ use canvas_schema::{
 use canvas_sync::Utf16Splice;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use wasm_bindgen::prelude::*;
+use widget_spec::parse_widget_create_spec;
 
 /// Browser-owned handle to a headless Rust `CanvasEngine`.
 #[wasm_bindgen]
@@ -189,7 +192,7 @@ impl WasmCanvas {
         let mut samples = Vec::with_capacity(packed.len() / 4);
         for chunk in packed.chunks_exact(4) {
             if let [x, y, ts_ms, pressure] = *chunk {
-                #[allow(clippy::cast_possible_truncation)]
+                #[expect(clippy::cast_possible_truncation, reason = "stylus pressure is f32")]
                 samples.push(make_sample(x, y, ts_ms, pressure as f32));
             }
         }
@@ -221,8 +224,7 @@ impl WasmCanvas {
         label: &str,
     ) -> Result<String, JsValue> {
         let count = self.engine.doc().nodes.len();
-        #[allow(clippy::cast_precision_loss)]
-        let stagger = ((count % 5) as f64) * 24.0;
+        let stagger = f64::from(u32::try_from(count % 5).unwrap_or(0)) * 24.0;
         let center = self
             .engine
             .camera
@@ -575,7 +577,10 @@ impl WasmCanvas {
         viewport_h: f64,
     ) -> Result<String, JsValue> {
         let Some(id) = ActionId::from_key(action_id) else {
-            return Ok(r#"{"effect":"ignored","handled":false,"toast":null}"#.to_owned());
+            return Ok(
+                r#"{"effect":"ignored","handled":false,"prefs_changed":false,"toast":null}"#
+                    .to_owned(),
+            );
         };
         let out = self.engine.execute_action_with_source(
             id,
@@ -589,7 +594,7 @@ impl WasmCanvas {
     ///
     /// # Errors
     /// Returns a JS string error if serialization fails.
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "JS ms to i64")]
     #[wasm_bindgen(js_name = handleKeyDown)]
     pub fn handle_key_down(
         &mut self,
@@ -615,12 +620,48 @@ impl WasmCanvas {
     ///
     /// # Errors
     /// Returns a JS string error if serialization fails.
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation, reason = "JS ms to i64")]
     #[wasm_bindgen(js_name = handleKeyUp)]
     pub fn handle_key_up(&mut self, code: &str, now_ms: f64) -> Result<String, JsValue> {
         let ts = if now_ms.is_finite() { now_ms as i64 } else { 0 };
         let out = self.engine.handle_key_up(code, ts);
         serde_json::to_string(&out).map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
+    }
+
+    #[wasm_bindgen(js_name = setReadOnly)]
+    pub fn set_read_only(&mut self, read_only: bool) {
+        self.engine.set_read_only(read_only);
+    }
+
+    #[wasm_bindgen(js_name = isReadOnly)]
+    #[must_use]
+    pub fn is_read_only(&self) -> bool {
+        self.engine.is_read_only()
+    }
+
+    #[wasm_bindgen(js_name = hitTestSelectionHandle)]
+    #[must_use]
+    pub fn hit_test_selection_handle(&self, screen_x: f64, screen_y: f64) -> Option<String> {
+        self.engine
+            .hit_test_selection_handle(Vec2::new(screen_x, screen_y))
+            .map(|h| SelectionHandleHit::as_str(h).to_owned())
+    }
+
+    /// Resolve double-click editing target at `(screen_x, screen_y)` using canonical Rust priority.
+    ///
+    /// # Errors
+    /// Returns a JS string error if serialization fails.
+    #[wasm_bindgen(js_name = resolveDoubleClickAtJson)]
+    pub fn resolve_double_click_at_json(
+        &mut self,
+        screen_x: f64,
+        screen_y: f64,
+    ) -> Result<String, JsValue> {
+        let outcome = self
+            .engine
+            .resolve_double_click_at(Vec2::new(screen_x, screen_y));
+        serde_json::to_string(&outcome)
+            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
     }
 
     /// Set or clear a user keybind override (`chord == ""` removes the override).
@@ -799,7 +840,7 @@ impl WasmCanvas {
     }
 
     /// Apply a native UTF-16 splice from DOM `<textarea>` into `Loro` CRDT and queue sync delta.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments, reason = "flat wasm-bindgen JS API")]
     #[wasm_bindgen(js_name = applyTextSplice)]
     pub fn apply_text_splice(
         &mut self,
@@ -820,19 +861,6 @@ impl WasmCanvas {
         )
     }
 
-    /// Return all visible cards with deterministic Rust Markdown + LaTeX layout runs as JSON.
-    ///
-    /// # Errors
-    /// Returns a JS string error if serialization fails.
-    #[wasm_bindgen(js_name = visibleCardsJson)]
-    pub fn visible_cards_json(&self, viewport_w: f64, viewport_h: f64) -> Result<String, JsValue> {
-        let cards = self
-            .engine
-            .visible_rendered_cards(Vec2::new(viewport_w, viewport_h));
-        serde_json::to_string(&cards)
-            .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
-    }
-
     /// Lay out a single LaTeX expression deterministically via Rust `BuiltInMathLayouter` as JSON.
     /// Used by Obsidian-style Live Preview widgets so edit-mode math matches at-rest math identically.
     ///
@@ -843,29 +871,6 @@ impl WasmCanvas {
         let laid = BuiltInMathLayouter.layout_math(latex, display_mode);
         serde_json::to_string(&laid)
             .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
-    }
-
-    #[wasm_bindgen(js_name = updateHoverScreen)]
-    pub fn update_hover_screen(&mut self, screen_x: f64, screen_y: f64) {
-        self.engine
-            .update_hover_screen(Vec2::new(screen_x, screen_y));
-    }
-
-    #[wasm_bindgen(js_name = selectPointerDown)]
-    pub fn select_pointer_down(&mut self, screen_x: f64, screen_y: f64, shift: bool) {
-        self.engine
-            .select_pointer_down(Vec2::new(screen_x, screen_y), shift);
-    }
-
-    #[wasm_bindgen(js_name = selectPointerMove)]
-    pub fn select_pointer_move(&mut self, screen_x: f64, screen_y: f64, shift: bool) {
-        self.engine
-            .select_pointer_move(Vec2::new(screen_x, screen_y), shift);
-    }
-
-    #[wasm_bindgen(js_name = selectPointerUp)]
-    pub fn select_pointer_up(&mut self, screen_x: f64, screen_y: f64) {
-        self.engine.select_pointer_up(Vec2::new(screen_x, screen_y));
     }
 
     /// Return current Rust-projected selection box, handles, hover outline, marquee, & snap guides.
@@ -1059,7 +1064,7 @@ impl WasmCanvas {
             .map_err(|e| JsValue::from_str(&format!("serialize error: {e}")))
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments, reason = "flat wasm-bindgen JS API")]
     #[wasm_bindgen(js_name = pointerDownUnified)]
     pub fn pointer_down_unified(
         &mut self,
@@ -1082,7 +1087,7 @@ impl WasmCanvas {
             let mut samples = Vec::with_capacity(packed.len() / 4);
             for chunk in packed.chunks_exact(4) {
                 if let [x, y, ts_ms, pressure] = *chunk {
-                    #[allow(clippy::cast_possible_truncation)]
+                    #[expect(clippy::cast_possible_truncation, reason = "stylus pressure is f32")]
                     samples.push(make_sample(x, y, ts_ms, pressure as f32));
                 }
             }
@@ -1241,7 +1246,7 @@ impl WasmCanvas {
     }
 
     /// Write background handwriting OCR text back onto an ink stroke without polluting undo.
-    #[allow(clippy::too_many_arguments, clippy::cast_possible_truncation)]
+    #[expect(clippy::too_many_arguments, reason = "flat wasm-bindgen JS API")]
     #[wasm_bindgen(js_name = applyInkOcr)]
     pub fn apply_ink_ocr(
         &mut self,
@@ -1252,6 +1257,7 @@ impl WasmCanvas {
         updated_at_ms: f64,
     ) -> bool {
         catch_unwind(AssertUnwindSafe(|| {
+            #[expect(clippy::cast_possible_truncation, reason = "JS ms to i64")]
             let ts = if updated_at_ms.is_finite() {
                 updated_at_ms as i64
             } else {
@@ -1282,81 +1288,6 @@ impl WasmCanvas {
     }
 }
 
-fn parse_widget_create_spec(
-    spec_json: &str,
-    viewport: Vec2,
-    camera: Camera,
-) -> Result<(Rect, WidgetCreateSpec), String> {
-    let val: serde_json::Value =
-        serde_json::from_str(spec_json).map_err(|e| format!("invalid widget spec JSON: {e}"))?;
-    let bundle_id = val
-        .get("bundle_id")
-        .and_then(serde_json::Value::as_str)
-        .filter(|s| !s.trim().is_empty())
-        .ok_or_else(|| "missing `bundle_id`".to_owned())?
-        .to_owned();
-    let title = val
-        .get("title")
-        .and_then(serde_json::Value::as_str)
-        .map(str::to_owned);
-    let html = val
-        .get("html")
-        .and_then(serde_json::Value::as_str)
-        .map(str::to_owned);
-    let summary = val
-        .get("summary")
-        .and_then(serde_json::Value::as_str)
-        .map(str::to_owned);
-    let state_json = match val.get("state_json") {
-        Some(serde_json::Value::String(s)) => s.clone(),
-        Some(other) => other.to_string(),
-        None => "{}".to_owned(),
-    };
-    let bounds = resolve_widget_bounds(&val, viewport, camera)?;
-    Ok((
-        bounds,
-        WidgetCreateSpec {
-            bundle_id,
-            title,
-            html,
-            state_json,
-            summary,
-        },
-    ))
-}
-
-fn resolve_widget_bounds(
-    val: &serde_json::Value,
-    viewport: Vec2,
-    camera: Camera,
-) -> Result<Rect, String> {
-    if let Some(b) = val.get("bounds") {
-        return serde_json::from_value::<Rect>(b.clone())
-            .map_err(|e| format!("invalid widget bounds: {e}"));
-    }
-    let width = val
-        .get("width")
-        .and_then(serde_json::Value::as_f64)
-        .unwrap_or(320.0);
-    let height = val
-        .get("height")
-        .and_then(serde_json::Value::as_f64)
-        .unwrap_or(220.0);
-    if let (Some(x), Some(y)) = (
-        val.get("x").and_then(serde_json::Value::as_f64),
-        val.get("y").and_then(serde_json::Value::as_f64),
-    ) {
-        return Ok(Rect::new(x, y, width, height));
-    }
-    let center = camera.screen_to_world(Vec2::new(viewport.x * 0.5, viewport.y * 0.5));
-    Ok(Rect::new(
-        center.x - width * 0.5,
-        center.y - height * 0.5,
-        width,
-        height,
-    ))
-}
-
 fn sanitize_oklch(l: f32, c: f32, h: f32, a: f32) -> Option<Oklch> {
     if !(l.is_finite() && c.is_finite() && h.is_finite() && a.is_finite()) {
         return None;
@@ -1369,7 +1300,7 @@ fn sanitize_oklch(l: f32, c: f32, h: f32, a: f32) -> Option<Oklch> {
     ))
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "JS ms to i64")]
 fn make_sample(x: f64, y: f64, ts_ms: f64, pressure: f32) -> StylusSample {
     StylusSample {
         screen: Vec2::new(x, y),
@@ -1538,8 +1469,8 @@ mod tests {
         wasm.pointer_move_batch(&[60.0, 40.0, 110.0, 0.7]);
         wasm.pointer_up(90.0, 60.0, 120.0, 0.5);
         wasm.set_tool_mode("select");
-        wasm.select_pointer_down(20.0, 20.0, false);
-        wasm.select_pointer_up(20.0, 20.0);
+        wasm.pointer_down_unified(20.0, 20.0, 130.0, 0.5, 0, false);
+        wasm.pointer_up_unified(20.0, 20.0, 140.0, 0.5);
 
         wasm.set_selection_ink_color(f32::NAN, 0.2, 20.0);
         wasm.set_selection_section_fill(0.5, f32::INFINITY, 20.0);
@@ -1599,8 +1530,8 @@ mod tests {
         wasm.pointer_move_batch(&[100.0, 80.0, 20.0, 0.7]);
         wasm.pointer_up(140.0, 110.0, 30.0, 0.5);
         wasm.set_tool_mode("select");
-        wasm.select_pointer_down(40.0, 40.0, false);
-        wasm.select_pointer_up(40.0, 40.0);
+        wasm.pointer_down_unified(40.0, 40.0, 35.0, 0.5, 0, false);
+        wasm.pointer_up_unified(40.0, 40.0, 38.0, 0.5);
         wasm.set_selection_ink_color(0.5, 1e30, 1e38);
 
         wasm.set_tool_mode("ink");

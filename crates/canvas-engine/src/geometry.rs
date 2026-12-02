@@ -77,7 +77,7 @@ pub fn section_header_rect(node: &Node) -> Rect {
         NodeKind::Section { title, .. } => title.chars().count().clamp(6, 36),
         _ => 7,
     };
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(clippy::cast_precision_loss, reason = "title char count to f64 width")]
     let est_w = (title_len as f64 * 8.2 + 24.0).min(node.bounds.width.max(120.0));
     Rect::new(
         node.bounds.x,
@@ -829,7 +829,7 @@ pub fn translate_node(node: &mut Node, delta: Vec2) {
 }
 
 /// Scale an ink stroke proportionally from `old` bounds into `new` bounds.
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "ink deltas are f32")]
 pub fn scale_ink_in_bounds(stroke: &mut InkStroke, old: Rect, new: Rect) {
     let sx = if old.width > 1e-4 {
         new.width / old.width
@@ -853,7 +853,7 @@ pub fn scale_ink_in_bounds(stroke: &mut InkStroke, old: Rect, new: Rect) {
 }
 
 /// Rigidly rotate every world vertex of an ink stroke around `pivot` by `delta_rad`.
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation, reason = "ink deltas are f32")]
 pub fn rotate_ink_around_pivot(stroke: &mut InkStroke, pivot: Vec2, delta_rad: f64) {
     let new_origin = pivot + rotate_vec(stroke.origin - pivot, delta_rad);
     let mut orig_cur = stroke.origin;

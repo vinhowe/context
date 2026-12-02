@@ -43,7 +43,8 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     assert.equal(prof.summary().frames, 0);
   });
 
-  void it("skips inactive WASM JSON overlay refreshes during active pan/zoom and flushes once on settle", async () => {
+  void it("skips inactive WASM JSON overlay refreshes during active pan/zoom and flushes once on settle", (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
     let zoom = 1.0;
     let zoomUpdates = 0;
     let fullRefreshes = 0;
@@ -85,8 +86,8 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     assert.equal(editReads, 0);
     assert.equal(zoomUpdates, 1);
 
-    // Wait for 120ms settle debounce -> flushes exact final zoom & 1 overlay refresh
-    await new Promise((r) => setTimeout(r, 150));
+    // Advance past 120ms settle debounce -> flushes exact final zoom & 1 overlay refresh
+    t.mock.timers.tick(150);
     assert.equal(fullRefreshes, 1);
     assert.equal(zoomUpdates, 2);
 
@@ -348,5 +349,38 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     // Snapshot FPS is bounded by inferred display refresh rate (never bogus 240 FPS on 60/120Hz)
     const snap = prof.snapshot(t + 5);
     assert.ok(snap.fps <= snap.refreshHz);
+  });
+
+  void it("separates genuine >45ms idle pauses from missed 60Hz vsyncs and tags raf vs idle attribution", () => {
+    const prof = new CanvasFrameProfiler();
+    let t = 2000;
+    for (let i = 0; i < 6; i++) {
+      prof.noteWakeFromIdle(t - 4, 12);
+      prof.record({ nowMs: t, wasmPrepMs: 0.8, gpuRenderMs: 1.2, cpuMs: 2.0 });
+      t += 16.67;
+    }
+    assert.equal(prof.hitches().length, 0);
+
+    // Genuine 55ms pause with normal 28ms macOS wheel timestamp offset: 0 hitches & stays 60Hz
+    const sched1 = t + 55;
+    prof.noteInput(sched1 - 22, "pan_zoom");
+    prof.noteWakeFromIdle(sched1, 55);
+    prof.record({ nowMs: sched1 + 7, wasmPrepMs: 0.8, gpuRenderMs: 1.2, cpuMs: 2.0 });
+    assert.equal(prof.hitches().length, 0);
+    assert.equal(prof.summary().refreshHz, 60);
+
+    // Continuous pan where RAF itself was 26ms late after schedule() -> tagged raf=26ms idle=6ms
+    const prevEnd = sched1 + 7;
+    prof.noteWakeFromIdle(prevEnd + 6, 6);
+    prof.record({ nowMs: prevEnd + 34, wasmPrepMs: 0.8, gpuRenderMs: 1.2, cpuMs: 2.0 });
+    assert.equal(prof.hitches().length, 1);
+    assert.equal(prof.hitches()[0]?.renderPhase, "raf=26ms idle=6ms");
+
+    // Continuous pan where wheel arrived 27ms late and RAF ran promptly -> tagged raf=4ms idle=27ms
+    const prevEnd2 = prevEnd + 34;
+    prof.noteWakeFromIdle(prevEnd2 + 27, 27);
+    prof.record({ nowMs: prevEnd2 + 33, wasmPrepMs: 0.8, gpuRenderMs: 1.2, cpuMs: 2.0 });
+    assert.equal(prof.hitches().length, 2);
+    assert.equal(prof.hitches()[0]?.renderPhase, "raf=4ms idle=27ms");
   });
 });

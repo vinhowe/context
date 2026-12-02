@@ -29,7 +29,7 @@ export {
   WIDGET_CSP,
 };
 
-export interface WidgetRasterCaptureRequest {
+interface WidgetRasterCaptureRequest {
   nodeId: string;
   html: string;
   title?: string | null | undefined;
@@ -40,6 +40,7 @@ export interface WidgetRasterCaptureRequest {
 interface WidgetBridgeDeps {
   readVisibleWidgets: () => VisibleWidget[];
   readActiveWidgetSession: () => VisibleWidget | null;
+  beginWidgetInteraction?: (nodeId: string) => VisibleWidget | null;
   beginWidgetInteractionAt: (screenX: number, screenY: number) => VisibleWidget | null;
   endWidgetInteraction: () => void;
   updateWidgetState: (nodeId: string, stateJson: string, summary?: string | null) => boolean;
@@ -52,6 +53,7 @@ interface WidgetBridgeDeps {
 
 export interface WidgetController {
   refresh(): void;
+  activateNode(nodeId: string): boolean;
   activateAt(screenX: number, screenY: number): boolean;
   deactivate(capturedSnapshot?: string | null): void;
   handleSandboxMessage(nodeId: string, raw: unknown): boolean;
@@ -243,6 +245,19 @@ export interface WidgetLayerActions {
   onDone: () => void;
 }
 
+function finishActivateWidget(deps: WidgetBridgeDeps, state: ControllerState, session: VisibleWidget | null): boolean {
+  if (session === null) return false;
+  state.erroredThisTurn.delete(session.node_id);
+  if (state.lastActive === null || state.lastActive.node_id === session.node_id) {
+    state.sessionSnapshotSet = false;
+    state.lastActive = session;
+    state.sandboxNonce += 1;
+  }
+  refreshWidgets(deps, state);
+  deps.onCommitUi();
+  return true;
+}
+
 function createControllerState(deps: WidgetBridgeDeps): ControllerState {
   const state: ControllerState = {
     lastActive: null,
@@ -274,19 +289,9 @@ export function createWidgetController(deps: WidgetBridgeDeps): WidgetController
 
   return {
     refresh: () => refreshWidgets(deps, state),
-    activateAt(screenX, screenY) {
-      const session = deps.beginWidgetInteractionAt(screenX, screenY);
-      if (session === null) return false;
-      state.erroredThisTurn.delete(session.node_id);
-      if (state.lastActive === null || state.lastActive.node_id === session.node_id) {
-        state.sessionSnapshotSet = false;
-        state.lastActive = session;
-        state.sandboxNonce += 1;
-      }
-      refreshWidgets(deps, state);
-      deps.onCommitUi();
-      return true;
-    },
+    activateNode: (nodeId) => finishActivateWidget(deps, state, deps.beginWidgetInteraction?.(nodeId) ?? null),
+    activateAt: (screenX, screenY) =>
+      finishActivateWidget(deps, state, deps.beginWidgetInteractionAt(screenX, screenY)),
     deactivate(capturedSnapshot) {
       const active = state.lastActive ?? deps.readActiveWidgetSession();
       if (active !== null) commitSnapshotIfNeeded(deps, state, active, capturedSnapshot);

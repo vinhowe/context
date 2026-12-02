@@ -1,16 +1,9 @@
 import { join } from "node:path";
-import { createBoardApi } from "../e2e-clients.ts";
-import { assertEqual, assertOk } from "../e2e-types.ts";
-import { captureAndDecode } from "./canvas-ops.ts";
-import { openSlice5GuestPage } from "./guest-blob-proxy.ts";
-import {
-  assertZeroRestingDom,
-  createCardOnCanvas,
-  openSlice5Board,
-  readInspect,
-  setEmulatedTheme,
-  waitForInspect,
-} from "./inspect.ts";
+import { createBoardApi } from "../e2e/clients.ts";
+import { assertZeroRestingDom, inspectViewport, waitForInspect } from "../e2e/inspect.ts";
+import { setEmulatedTheme } from "../e2e/page-ops.ts";
+import { assertEqual, assertOk } from "../e2e/types.ts";
+import { captureAndDecode, createCardOnCanvas, openSlice5Board, openSlice5GuestPage } from "./canvas-ops.ts";
 import { assertRegionHasInk, assertThemeContrastShift } from "./png-assert.ts";
 import { type Slice5TestCase } from "./types.ts";
 
@@ -52,7 +45,7 @@ export const TIER2_F8: Slice5TestCase[] = [
       });
       try {
         const card = await createCardOnCanvas(cdp, { text: "Mobile GPU", x: 180, y: 260 });
-        assertEqual((await readInspect(cdp)).viewport.width, 390, "Mobile width mismatch");
+        assertEqual((await inspectViewport(cdp)).viewport.width, 390, "Mobile width mismatch");
         assertOk(card.width > 20, "Mobile card missing");
         await assertZeroRestingDom(cdp);
       } finally {
@@ -72,7 +65,7 @@ export const TIER2_F8: Slice5TestCase[] = [
       const guest = await openSlice5GuestPage(ctx, boardId, { guestRole: "view" });
       try {
         await assertZeroRestingDom(guest.cdp);
-        assertOk((await readInspect(guest.cdp)).fontGeneration > 0, "Guest fontGeneration did not settle");
+        assertOk((await inspectViewport(guest.cdp)).fontGeneration > 0, "Guest fontGeneration did not settle");
       } finally {
         await guest.cdp.close();
       }

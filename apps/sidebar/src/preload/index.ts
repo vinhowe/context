@@ -8,11 +8,13 @@ import { buildBrowserPreloadApi } from "./browser";
 const SHARED_FRAME_MSG_TYPE = "__context_canvas_shared_frame__";
 let sharedFrameListenerCount = 0;
 
-if (typeof sharedTexture?.setSharedTextureReceiver === "function") {
-  sharedTexture.setSharedTextureReceiver(async ({ importedSharedTexture }, meta: unknown) => {
+if (typeof sharedTexture.setSharedTextureReceiver === "function") {
+  sharedTexture.setSharedTextureReceiver(({ importedSharedTexture }, meta: unknown) => {
     try {
       const m = meta as { frameId?: unknown; seq?: unknown } | undefined;
-      if (sharedFrameListenerCount <= 0 || typeof m?.frameId !== "string" || typeof m.seq !== "number") return;
+      if (sharedFrameListenerCount <= 0 || typeof m?.frameId !== "string" || typeof m.seq !== "number") {
+        return Promise.resolve();
+      }
       const videoFrame = importedSharedTexture.getVideoFrame();
       window.postMessage({ type: SHARED_FRAME_MSG_TYPE, frameId: m.frameId, seq: m.seq, videoFrame }, "*", [
         videoFrame,
@@ -22,6 +24,7 @@ if (typeof sharedTexture?.setSharedTextureReceiver === "function") {
     } finally {
       importedSharedTexture.release();
     }
+    return Promise.resolve();
   });
 }
 

@@ -321,6 +321,7 @@ export function perfBuildCommit(): string | undefined {
 /** Detect runtime platform tag (`sidebar` vs `web`) for perf beacons. */
 export function detectWebPlatform(): "sidebar" | "web" {
   if (getCanvasHostConfig().embedded) return "sidebar";
-  if (typeof window !== "undefined" && window.location.protocol === "app:") return "sidebar";
+  const loc = (globalThis as { location?: Location }).location;
+  if (loc?.protocol === "app:") return "sidebar";
   return "web";
 }

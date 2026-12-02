@@ -186,7 +186,10 @@ impl Camera {
 
     /// Floating-origin subtraction in `f64` before narrowing to `f32` for GPU buffers.
     #[must_use]
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "camera-relative f64 to GPU f32"
+    )]
     pub fn world_to_camera_f32(self, world: Vec2) -> Vec2f32 {
         let rel = world - self.origin;
         Vec2f32 {

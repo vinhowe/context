@@ -49,6 +49,8 @@ void describe("HDR Slice 1: unified extended linear sRGB (scRGB) color pipeline 
     assert.equal(written.at(-1)?.[7], 0);
     writeFrameUniforms(mockDevice, bufs, frame, true);
     assert.equal(written.at(-1)?.[7], 1);
+    writeFrameUniforms(mockDevice, bufs, frame, 2);
+    assert.equal(written.at(-1)?.[7], 2);
   });
 
   void it("threads cam.is_linear across all WGSL and Metal shaders with 1:1 parity", () => {
@@ -65,6 +67,9 @@ void describe("HDR Slice 1: unified extended linear sRGB (scRGB) color pipeline 
     }
     assert.match(GRID_WGSL, /fn linear_to_extended_srgb\(/);
     assert.match(GRID_WGSL, /return linear_to_extended_srgb\(lin\)/);
+    assert.match(GRID_WGSL, /fn linear_srgb_to_linear_p3\(/);
+    const gridFs = GRID_WGSL.slice(GRID_WGSL.indexOf("@fragment"));
+    assert.doesNotMatch(gridFs, /\blog2\b|\bexp2\b|oklch_to_surface/);
     assert.doesNotMatch(SLUG_WGSL, /pow\(raw_cov,\s*mix\(0\.72,\s*1\.28,\s*lum\)\)/);
 
     for (const metalFile of [

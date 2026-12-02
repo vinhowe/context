@@ -3,7 +3,7 @@
   import { Folder, Pencil, Trash } from "@lucide/svelte";
   import type { FolderFilter } from "#lib/board-switcher-model";
   import type { FolderSummary } from "#lib/boards-api";
-  import Button from "#lib/components/ui/button/Button.svelte";
+  import { Button } from "@context/ui";
 
   interface Props {
     folders: FolderSummary[];

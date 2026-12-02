@@ -230,6 +230,7 @@ class BoardSessionController<
 
   private applyBoardInit(nextBridge: TBridge, savedPrefs: string | null, readOnly: boolean): void {
     if (savedPrefs) nextBridge.canvas.applyToolPrefsJson(savedPrefs);
+    nextBridge.canvas.setReadOnly(readOnly);
     nextBridge.canvas.setToolMode(readOnly ? "hand" : this.hooks.getToolMode());
   }
 
