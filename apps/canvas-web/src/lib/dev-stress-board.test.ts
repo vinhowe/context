@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  boardIdForStressPreset,
   buildVirtualStressScene,
   createVirtualStressSync,
+  getStressPresetForBoardId,
+  getVirtualStressBoardTitle,
   injectPngCicpChunk,
+  isVirtualStressBoardId,
   PERF_STRESS_BOARD_ID,
+  PERF_STRESS_MEGA_BOARD_ID,
   pqByteFromSdrMult,
 } from "./dev-stress-board.ts";
 import { parseCicpColor } from "./media/gain-map.ts";
@@ -24,6 +29,23 @@ void describe("dev-stress-board (virtual ephemeral benchmark)", () => {
     const hdrNodes = media.filter((n) => (n.kind.source as { blob?: string } | undefined)?.blob === hdr);
     assert.equal(hdrNodes.length, 2);
     assert.equal(scene.nodes.filter((n) => n.kind.type === "widget").length, 4);
+
+    const mega = buildVirtualStressScene([sdr0, sdr1, hdr], "mega");
+    assert.equal(mega.texts.length, 576);
+    assert.equal(mega.nodes.length, 4 + 576 + 24 + 300 + 160 + 8);
+    const megaMedia = mega.nodes.filter((n) => n.kind.type === "media");
+    assert.equal(megaMedia.length, 24);
+    assert.equal(megaMedia.filter((n) => (n.kind.source as { blob?: string } | undefined)?.blob === hdr).length, 6);
+    assert.equal(mega.nodes.filter((n) => n.kind.type === "ink").length, 300);
+    assert.equal(mega.nodes.filter((n) => n.kind.type === "connector").length, 160);
+    assert.equal(mega.nodes.filter((n) => n.kind.type === "widget").length, 8);
+
+    assert.equal(boardIdForStressPreset("standard"), PERF_STRESS_BOARD_ID);
+    assert.equal(boardIdForStressPreset("mega"), PERF_STRESS_MEGA_BOARD_ID);
+    assert.equal(getStressPresetForBoardId(PERF_STRESS_MEGA_BOARD_ID), "mega");
+    assert.equal(isVirtualStressBoardId(PERF_STRESS_MEGA_BOARD_ID), true);
+    assert.equal(isVirtualStressBoardId("home"), false);
+    assert.ok(getVirtualStressBoardTitle(PERF_STRESS_MEGA_BOARD_ID)?.includes("10x"));
   });
 
   void it("encodes ST 2084 PQ luminance codes and splices a valid Display P3 PQ cICP chunk into PNG bytes", () => {

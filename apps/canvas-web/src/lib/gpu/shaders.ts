@@ -100,11 +100,12 @@ struct RectInstance {
 struct VsOut {
   @builtin(position) pos: vec4<f32>,
   @location(0) local_px: vec2<f32>,
-  @location(1) half_size_px: vec2<f32>,
-  @location(2) color: vec4<f32>,
-  @location(3) radius_px: f32,
-  @location(4) stroke_px: f32,
-  @location(5) @interpolate(flat) stroke_mode: f32,
+  @location(1) @interpolate(flat) half_size_px: vec2<f32>,
+  @location(2) @interpolate(flat) fill_color: vec4<f32>,
+  @location(3) @interpolate(flat) border_rgb: vec3<f32>,
+  @location(4) @interpolate(flat) radius_px: f32,
+  @location(5) @interpolate(flat) stroke_px: f32,
+  @location(6) @interpolate(flat) stroke_mode: f32,
 };
 
 @vertex
@@ -134,11 +135,19 @@ fn vs_main(
     1.0 - (screen.y / cam.viewport.y) * 2.0,
   );
 
+  let fill_rgb = encode_surface_rgb(inst.color.rgb, cam.is_linear);
+  let border_rgb = select(
+    max(fill_rgb * 0.86, vec3<f32>(0.0)),
+    min(fill_rgb * 1.18 + 0.08, vec3<f32>(1.0)),
+    cam.is_dark > 0.5,
+  );
+
   var out: VsOut;
   out.pos = vec4<f32>(ndc, 0.0, 1.0);
   out.local_px = local;
   out.half_size_px = half_px;
-  out.color = inst.color;
+  out.fill_color = vec4<f32>(fill_rgb, inst.color.a);
+  out.border_rgb = border_rgb;
   out.radius_px = min(inst.params.x * cam.zoom, min(half_px.x, half_px.y));
   let is_hollow = inst.params.z > 0.0 && inst.params.w >= 0.5;
   out.stroke_mode = select(0.0, 1.0, is_hollow);
@@ -162,37 +171,30 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   let d = sd_round_box(in.local_px, in.half_size_px, in.radius_px);
   let aa = 1.0;
   let fill_cov = 1.0 - smoothstep(-aa, aa, d);
-  let fill_col = encode_surface_rgb(in.color.rgb, cam.is_linear);
 
   if (in.stroke_px <= 0.0) {
-    let out_a = clamp(in.color.a * fill_cov, 0.0, 1.0);
+    let out_a = clamp(in.fill_color.a * fill_cov, 0.0, 1.0);
     if (out_a < 0.002) {
       discard;
     }
-    return vec4<f32>(fill_col, out_a);
+    return vec4<f32>(in.fill_color.rgb, out_a);
   }
 
   let border_cov = fill_cov * smoothstep(-in.stroke_px - aa, -in.stroke_px + aa, d);
   if (in.stroke_mode >= 0.5) {
-    let out_a = clamp(in.color.a * border_cov, 0.0, 1.0);
+    let out_a = clamp(in.fill_color.a * border_cov, 0.0, 1.0);
     if (out_a < 0.002) {
       discard;
     }
-    return vec4<f32>(fill_col, out_a);
+    return vec4<f32>(in.fill_color.rgb, out_a);
   }
 
-  let fill_srgb = linear_to_srgb(in.color.rgb);
-  let border_col = select(
-    max(fill_srgb * 0.86, vec3<f32>(0.0)),
-    min(fill_srgb * 1.18 + 0.08, vec3<f32>(1.0)),
-    cam.is_dark > 0.5,
-  );
-  let fill_a = in.color.a * fill_cov;
+  let fill_a = in.fill_color.a * fill_cov;
   let out_a = clamp(max(fill_a, border_cov * 0.85), 0.0, 1.0);
   if (out_a < 0.002) {
     discard;
   }
-  let rgb = mix(fill_col, border_col, border_cov);
+  let rgb = mix(in.fill_color.rgb, in.border_rgb, border_cov);
   return vec4<f32>(rgb, out_a);
 }
 `;
@@ -222,10 +224,10 @@ struct InkSegment {
 struct VsOut {
   @builtin(position) pos: vec4<f32>,
   @location(0) screen_px: vec2<f32>,
-  @location(1) a_px: vec2<f32>,
-  @location(2) b_px: vec2<f32>,
-  @location(3) radii_px: vec2<f32>,
-  @location(4) color: vec4<f32>,
+  @location(1) @interpolate(flat) a_px: vec2<f32>,
+  @location(2) @interpolate(flat) b_px: vec2<f32>,
+  @location(3) @interpolate(flat) radii_px: vec2<f32>,
+  @location(4) @interpolate(flat) color: vec4<f32>,
 };
 
 @vertex
@@ -259,7 +261,7 @@ fn vs_main(
   out.a_px = a;
   out.b_px = b;
   out.radii_px = vec2<f32>(r0, r1);
-  out.color = seg.color;
+  out.color = vec4<f32>(encode_surface_rgb(seg.color.rgb, cam.is_linear), seg.color.a);
   return out;
 }
 
@@ -275,6 +277,6 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   if (alpha < 0.002) {
     discard;
   }
-  return vec4<f32>(encode_surface_rgb(in.color.rgb, cam.is_linear), alpha);
+  return vec4<f32>(in.color.rgb, alpha);
 }
 `;

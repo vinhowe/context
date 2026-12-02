@@ -50,6 +50,7 @@ export interface RendererDiagnostics {
   readonly isLinear: boolean;
   readonly toneMappingMode: "extended" | "standard";
   readonly supportsHtmlInCanvas: boolean;
+  readonly liveHtmlInCanvasCount?: number | undefined;
   readonly overlayConfigured: boolean;
   readonly overlayActive: boolean;
   readonly lastOverlaySplit: number;
@@ -80,6 +81,9 @@ export interface SurfaceRenderer {
   setOverlayCanvas?(canvas: HTMLCanvasElement | null): void;
   setMediaContext?(ctx: MediaRenderContext): void;
   setWidgetSources?(sources: ReadonlyMap<string, WidgetHtmlSource>): void;
+  registerLiveWidgetElement?(nodeId: string, iframe: HTMLIFrameElement): void;
+  unregisterLiveWidgetElement?(nodeId: string, iframe: HTMLIFrameElement): void;
+  notifyLiveWidgetRepaint?(nodeId: string): void;
   uploadLiveFrame?(frame: LiveAppFrameBitmap): void;
   uploadLiveVideoFrame?(frameId: string, videoFrame: VideoFrame, seq: number): void;
   evictLiveFrame?(frameId: string): void;

@@ -229,7 +229,7 @@ export function createBrowserBoardDeps(
     loadPrefs: loadUserPrefsJson,
     createSync: (bridge, boardId, callbacks, opts) =>
       isVirtualStressBoard(boardId)
-        ? createVirtualStressSync(bridge, callbacks, mediaOptions?.blobCache)
+        ? createVirtualStressSync(bridge, callbacks, { boardId, blobCache: mediaOptions?.blobCache })
         : new CanvasSyncTransport(bridge, boardId, callbacks, opts),
     listBoards,
     listFolders,

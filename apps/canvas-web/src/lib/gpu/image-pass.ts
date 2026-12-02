@@ -105,8 +105,16 @@ export class ImagePass {
   get supportsHtmlInCanvas(): boolean {
     return this.gpu.htmlInCanvas !== null;
   }
+  get liveHtmlInCanvasCount(): number {
+    return this.gpu.htmlInCanvas?.liveCount ?? 0;
+  }
   setWidgetSources = (sources: ReadonlyMap<string, WidgetHtmlSource>): void =>
     this.gpu.htmlInCanvas?.syncSources(sources);
+  registerLiveWidgetElement = (nodeId: string, iframe: HTMLIFrameElement): void =>
+    this.gpu.htmlInCanvas?.registerLiveElement(nodeId, iframe);
+  unregisterLiveWidgetElement = (nodeId: string, iframe: HTMLIFrameElement): void =>
+    this.gpu.htmlInCanvas?.unregisterLiveElement(nodeId, iframe);
+  notifyLiveWidgetRepaint = (nodeId: string): void => this.gpu.htmlInCanvas?.notifyLiveRepaint(nodeId);
   uploadLiveFrame = (frame: LiveAppFrameBitmap): void => {
     this.gpu.liveFrames.uploadFrame(frame);
   };

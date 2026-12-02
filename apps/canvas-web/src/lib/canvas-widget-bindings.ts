@@ -138,12 +138,20 @@ export interface CanvasWidgetBindingDeps {
   onCommitUi: () => void;
 }
 
+export interface LiveHtmlInCanvasHost {
+  getCanvasEl: () => HTMLCanvasElement | undefined;
+  registerElement: (nodeId: string, iframe: HTMLIFrameElement) => void;
+  unregisterElement: (nodeId: string, iframe: HTMLIFrameElement) => void;
+  notifyRepaint: (nodeId: string) => void;
+}
+
 export interface CanvasWidgetBindings {
   widgetCtrl: WidgetController;
   widgetActions: WidgetLayerActions;
   widgetDrag: WidgetDragHandlers;
   widgetTap: ReturnType<typeof createSelectedWidgetTapActivator>;
   onWidgetWheel: (widget: VisibleWidget, payload: WidgetWheelPayload) => void;
+  liveCanvasHost: LiveHtmlInCanvasHost;
   setOverlayCanvas: (el: HTMLCanvasElement | null) => void;
   syncOverlayCanvas: (renderer: SurfaceRenderer | null) => void;
   updateWidgetState: (id: string, json: string, sum?: string | null) => void;
@@ -228,6 +236,15 @@ function buildBoundWidgetController(
   });
 }
 
+function buildLiveCanvasHost(deps: CanvasWidgetBindingDeps): LiveHtmlInCanvasHost {
+  return {
+    getCanvasEl: deps.getCanvasEl,
+    registerElement: (nodeId, iframe) => deps.getRenderer()?.registerLiveWidgetElement?.(nodeId, iframe),
+    unregisterElement: (nodeId, iframe) => deps.getRenderer()?.unregisterLiveWidgetElement?.(nodeId, iframe),
+    notifyRepaint: (nodeId) => deps.getRenderer()?.notifyLiveWidgetRepaint?.(nodeId),
+  };
+}
+
 /** Bind widget session controller, raster capture, tap activation, and live-frame sync for `CanvasApp`. */
 export function createCanvasWidgetBindings(deps: CanvasWidgetBindingDeps): CanvasWidgetBindings {
   let latestView: WidgetViewState = EMPTY_WIDGET_VIEW;
@@ -262,6 +279,7 @@ export function createCanvasWidgetBindings(deps: CanvasWidgetBindingDeps): Canva
     widgetDrag,
     widgetTap,
     onWidgetWheel: (widget, wheel) => forwardWidgetWheel(deps.getCanvasEl(), readOrigin(), widget, wheel),
+    liveCanvasHost: buildLiveCanvasHost(deps),
     setOverlayCanvas: (el) => {
       overlayCanvas = el;
       deps.getRenderer()?.setOverlayCanvas?.(el);
