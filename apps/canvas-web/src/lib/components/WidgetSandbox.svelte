@@ -201,8 +201,8 @@
     }
   });
   const worldZoom = $derived(Math.max(0.01, p.widget.zoom));
-  const worldWidth = $derived(Math.max(1, p.widget.screen_width / worldZoom));
-  const worldHeight = $derived(Math.max(1, p.widget.screen_height / worldZoom));
+  const worldWidth = $derived(Math.max(1, Math.round(p.widget.screen_width / worldZoom)));
+  const worldHeight = $derived(Math.max(1, Math.round(p.widget.screen_height / worldZoom)));
 </script>
 
 <svelte:window onmessage={handleWindowMessage} />
