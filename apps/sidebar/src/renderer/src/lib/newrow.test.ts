@@ -3,6 +3,7 @@ import { localModel } from "$shared/livestore/local";
 import type { Draft, Entry, Id, Model } from "$shared/model";
 import { inThreadOrder } from "$shared/threadorder";
 import { FOLDED_ON_ARRIVAL, GLANCE, glanceSaid, glanceTop } from "./glance";
+import { groupOutline } from "./crossposts";
 import { withHeadings } from "./headings";
 import { buildRows, isRow, type Line, type Section, type TopSection } from "./outline";
 import type { NewRow } from "./ui.svelte";
@@ -35,8 +36,7 @@ function computeRows(): Line[] {
     return { ...s, entries: [] };
   });
   const built = buildRows(state.model, state.current, sections, { expanded: state.expanded, shut: state.shut });
-  cachedSig = sig;
-  cachedRows = state.current
+  const raw = state.current
     ? built
     : withHeadings(built, {
         folded: counts,
@@ -44,6 +44,8 @@ function computeRows(): Line[] {
         waiting: {},
         said: state.atGlance ? glanceSaid(state.model, state.today, state.today) : undefined,
       });
+  cachedSig = sig;
+  cachedRows = groupOutline(raw, { model: state.model, shut: state.shut, atGlance: state.atGlance });
   return cachedRows;
 }
 
@@ -314,25 +316,25 @@ describe("cross-post inheritance (o / O / Shift+Enter) and Tab / Shift+Tab stepp
     // o on cross-posted row starts at that row's visual column (daybuf + ctx)
     openNew(false);
     expect(editing().into).toEqual({ thread: "daybuf" });
-    expect(editing().depth).toBe(1);
+    expect(editing().depth).toBe(0);
     expect(editing().choices?.extra).toEqual(["ctx"]);
 
     // Tab: indent under note1 as child, clearing adopted ctx so it is not double-filed
     shiftNew(editing(), "Child detail", 1);
     expect(editing().into).toEqual({ thread: "note1" });
-    expect(editing().depth).toBe(2);
+    expect(editing().depth).toBe(1);
     expect(editing().choices).toBeUndefined();
 
     // Shift+Tab #1: back out to note1's cross-post group
     shiftNew(editing(), "Second sidebar idea", -1);
     expect(editing().into).toEqual({ thread: "daybuf" });
-    expect(editing().depth).toBe(1);
+    expect(editing().depth).toBe(0);
     expect(editing().choices?.extra).toEqual(["ctx"]);
 
     // Shift+Tab #2: back out to plain Today
     shiftNew(editing(), "Plain today note", -1);
     expect(editing().into).toEqual({ thread: "daybuf" });
-    expect(editing().depth).toBe(1);
+    expect(editing().depth).toBe(0);
     expect(editing().choices).toBeUndefined();
 
     // Tab from plain Today steps back into note1's cross-post group
@@ -453,12 +455,12 @@ describe("cross-post inheritance (o / O / Shift+Enter) and Tab / Shift+Tab stepp
     openNew(false);
     shiftNew(state.editing!, "", 1); // nested under note1
     expect(state.editing?.into).toEqual({ thread: "note1" });
-    expect(state.editing?.depth).toBe(2);
+    expect(state.editing?.depth).toBe(1);
 
     // Empty Enter #1: out of note1 to note1's cross-post group
     expect(keepNew("", true)).toBe(false);
     expect(state.editing?.into).toEqual({ thread: "daybuf" });
-    expect(state.editing?.depth).toBe(1);
+    expect(state.editing?.depth).toBe(0);
     expect(state.editing?.choices?.extra).toEqual(["ctx"]);
 
     // Empty Enter #2: out of cross-post group to plain Today

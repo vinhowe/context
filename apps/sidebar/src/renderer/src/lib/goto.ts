@@ -5,7 +5,7 @@
 import { tick } from "svelte";
 import type { Entry, Id } from "$shared/model";
 import { otherParentsOf } from "./crossposts";
-import { isRow, type Row } from "./outline";
+import { isGroup, isRow, type GroupLine, type Row } from "./outline";
 import { outline, selectEntry } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { flash, focusRoot, ui } from "./ui.svelte";
@@ -18,7 +18,26 @@ function firstThread(e: Entry): Id | undefined {
     .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))[0]?.thread;
 }
 
+/** Jump into a cross-post GroupLine's parent thread (1 parent: straight there on its first entry;
+ *  2+: open the parent picker). */
+export async function enterGroup(group: GroupLine): Promise<void> {
+  const parents = group.parents.map((p) => store.model.get(p.id)).filter((e): e is Entry => !!e && e.deleted !== true);
+  if (parents.length === 1 && parents[0]) {
+    await into(parents[0].id, group.firstEntry);
+  } else if (parents.length > 1) {
+    ui.overlay = {
+      kind: "switcher",
+      purpose: "parent",
+      entry: group.firstEntry,
+      parents: parents.map((t) => t.id),
+      back: "root",
+    };
+  }
+}
+
 export async function goToSelected(): Promise<void> {
+  const line = outline.selLine;
+  if (isGroup(line)) return enterGroup(line);
   const r = outline.selRow;
   if (!r) return;
   const thread = r.context ?? firstThread(r.entry);
@@ -88,6 +107,8 @@ export function goUp(): void {
 /** gf: switch to another thread the selected entry is filed in, keeping that entry selected.
  *  1 other parent: jump straight there (gf again bounces back). 2+: pick in Switcher. 0: flash. */
 export async function goToOtherParent(): Promise<void> {
+  const line = outline.selLine;
+  if (isGroup(line)) return enterGroup(line);
   const r = outline.selRow;
   if (!r) return;
   const others = otherParentsOf(store.model, r.entry, r.context);

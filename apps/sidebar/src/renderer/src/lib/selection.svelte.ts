@@ -8,11 +8,13 @@ import { folds, foldedTop } from "./sections.svelte";
 import type { Id } from "$shared/model";
 import { appliedAt, type Applied } from "./filters.svelte";
 import { store } from "./store.svelte";
+import { groupOutline } from "./crossposts";
 import {
   arrivalKey,
   buildLayout,
   buildRows,
   filingRows,
+  isGroup,
   isRow,
   nearestShown,
   rootDayBreak,
@@ -52,7 +54,7 @@ class Outline {
         : this.view.top.sections;
     return foldedTop(top, folds.folded);
   });
-  /** Every row, filter or not. */
+  /** Every row, filter or not, with cross-post GroupLines and authoritative visualDepth. */
   allRows = $derived.by(() => {
     track(store.rev);
     const open = { expanded: this.expanded, shut: this.shut };
@@ -65,11 +67,12 @@ class Outline {
         said: this.view.said,
       });
     // In a thread, its children, then Linked from (backlinks.ts).
-    if (this.view.current) return childrenFirst(built, headed);
-    if (!this.view.over && !this.view.atGlance) return built;
-    // At glance and in the log and the threads and pins views, each section's heading as a line
-    // (headings.ts).
-    return headed(built);
+    const raw = this.view.current
+      ? childrenFirst(built, headed)
+      : !this.view.over && !this.view.atGlance
+        ? built
+        : headed(built);
+    return groupOutline(raw, { model: store.model, shut: this.shut, atGlance: this.view.atGlance });
   });
   /** The filter on screen: the thread's, or Today's, over everything (none in the pins view,
    *  which is every pin). */
@@ -89,8 +92,17 @@ class Outline {
       : undefined;
   });
   /** The rows shown: with a filter, one per filing it shows, as one log (each row in its filing's
-   *  thread), with what's open beneath them. */
-  rows = $derived.by(() => (this.found ? filingRows(this.view.seen, this.found, this.expanded) : this.allRows));
+   *  thread), with what's open beneath them and cross-post groups respecting day/time breaks. */
+  rows = $derived.by(() => {
+    if (!this.found) return this.allRows;
+    const raw = filingRows(this.view.seen, this.found, this.expanded);
+    const breaks = buildLayout(raw);
+    return groupOutline(raw, {
+      model: store.model,
+      shut: this.shut,
+      hasBreak: (i) => breaks.rowDay.has(i) || breaks.rowTime.has(i),
+    });
+  });
   topCount = $derived(this.allRows.filter((r) => isRow(r) && r.depth === 0).length);
   shownCount = $derived(this.found?.length ?? this.topCount);
   /** A filter's rows show the days and sittings they're from. A thread is an outline
@@ -212,21 +224,21 @@ export function selectNeighbor(): void {
   outline.selectedKey = (nearRow(rows, selIndex + 1, 1) ?? nearRow(rows, selIndex - 1, -1))?.key ?? null;
 }
 
-/** From i on (or back), the first line that isn't a section's heading: after a row goes, the
- *  selection lands on another row, not on a heading. */
+/** From i on (or back), the first line that isn't a heading or cross-post group header: after a
+ *  row goes, the selection lands on another row, not on a heading or disappearing group. */
 function nearRow(rows: readonly Line[], i: number, dir: 1 | -1): Line | undefined {
   for (let j = i; j >= 0 && j < rows.length; j += dir) {
     const r = rows[j];
-    if (r && !("heading" in r)) return r;
+    if (r && !("heading" in r) && !isGroup(r)) return r;
   }
   return undefined;
 }
 
-/** The row to land on if row i goes: the next one that isn't inside it (nor a heading), else
+/** The row to land on if row i goes: the next one that isn't inside it (nor a heading/group), else
  *  the one above. */
 function besideOf(rows: Line[], i: number): string | null {
   const depth = rows[i]?.depth ?? 0;
-  const next = rows.slice(i + 1).find((r) => r.depth <= depth && !("heading" in r));
+  const next = rows.slice(i + 1).find((r) => r.depth <= depth && !("heading" in r) && !isGroup(r));
   return (next ?? nearRow(rows, i - 1, -1))?.key ?? null;
 }
 

@@ -7,7 +7,8 @@ import { withBody, type Entry, type Id } from "$shared/model";
 import * as act from "./actions";
 import { keepEdit } from "./drafts";
 import { enterSection } from "./glancekeys";
-import { isDaySection, isRow, type Row } from "./outline";
+import { enterGroup } from "./goto";
+import { isDaySection, isGroup, isRow, type Row } from "./outline";
 import { enterPin } from "./pinkeys";
 import { outline, selectEntry } from "./selection.svelte";
 import { toggleFold } from "./folding";
@@ -18,6 +19,7 @@ import { switchTo, view } from "./view.svelte";
 /** i / a: edit the selected row where it is (a thread row edits that thread's title and notes).
  *  With nothing to edit, write a new entry instead. */
 export function editRow(insert: "start" | "end" | false, cursor?: "start" | "end"): void {
+  if (isGroup(outline.selLine)) return;
   const r = outline.selRow;
   if (!r) focusComposer();
   else if (ui.writing.includes(r.entry.id)) {
@@ -26,13 +28,17 @@ export function editRow(insert: "start" | "end" | false, cursor?: "start" | "end
   } else ui.editing = { kind: "entry", key: r.key, id: r.entry.id, insert, cursor };
 }
 
-/** ↵: into a thread row; on an entry, append to it. In the pins view, into the pin's thread. On
- *  By area's quiet line, open or fold it. */
+/** ↵: into a thread row; on an entry, append to it. On a cross-post GroupLine, into its parent
+ *  thread. In the pins view, into the pin's thread. On By area's quiet line, open or fold it. */
 export function enterSelected(): void {
   const r = outline.selRow;
   const line = outline.selLine;
   if (line && "heading" in line && isDaySection(line.heading)) {
     enterSection(line.heading); // glance's heading: into its thread
+    return;
+  }
+  if (isGroup(line)) {
+    void enterGroup(line);
     return;
   }
   if (line && !r) {

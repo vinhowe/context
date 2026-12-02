@@ -214,50 +214,75 @@ function idNormalizer(): (s: string) => string {
     });
 }
 
+/** Fail loudly instead of hanging forever if the renderer freezes inside a step. */
+function withStepTimeout<T>(work: Promise<T>, label: string, ms = 10_000): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`step timed out after ${String(ms)}ms: ${label}`)), ms);
+    work.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e: unknown) => {
+        clearTimeout(timer);
+        reject(e instanceof Error ? e : new Error(String(e)));
+      },
+    );
+  });
+}
+
+async function runStep(page: Page, step: (typeof STEPS)[number], i: number, errors: string[]): Promise<void> {
+  for (const a of step.do) {
+    await act(page, a).catch((e: unknown) => {
+      if (!process.env.BEHAVIOR_GO_ON) throw e;
+      errors.push(`#${String(i)} ${String(e).split("\n")[0] ?? ""}`);
+    });
+  }
+  await settle(page, 200);
+  await synced(page); // (the settle can bring the hub back in reach, and what was waiting goes)
+  await page.evaluate(() => window.__hover());
+}
+
 export async function drive(o: DriveOptions): Promise<Trace> {
   const errors: string[] = [];
   const { page, close } = await open(o, errors);
   const norm = idNormalizer();
   const steps: Snapshot[] = [];
   let callsSeen = 0;
-  for (const [i, step] of STEPS.entries()) {
-    // BEHAVIOR_STEPS=1: say each step as it starts (to see which one a hang is in).
-    if (process.env.BEHAVIOR_STEPS) console.error(`#${String(i)} ${step.label}`);
-    for (const a of step.do)
-      await act(page, a).catch((e: unknown) => {
-        if (!process.env.BEHAVIOR_GO_ON) throw e;
-        errors.push(`#${String(i)} ${String(e).split("\n")[0] ?? ""}`);
+  try {
+    for (const [i, step] of STEPS.entries()) {
+      // BEHAVIOR_STEPS=1: say each step as it starts (to see which one a hang is in).
+      if (process.env.BEHAVIOR_STEPS) console.error(`#${String(i)} ${step.label}`);
+      await withStepTimeout(runStep(page, step, i, errors), `#${String(i)} ${step.label}`);
+      const seen = await withStepTimeout(page.evaluate(look), `#${String(i)} look`);
+      const shot = o.shots ? sha(await page.screenshot()) : undefined;
+      // (The renderer's own stall reports depend on how busy the machine is, not on the step.)
+      const calls = seen.calls
+        .slice(callsSeen)
+        .filter((c) => !c.startsWith('report {"level":"warn","message":"stall:'))
+        .map(norm);
+      callsSeen = seen.calls.length;
+      // BEHAVIOR_DOM=<dir>: each step's normalized DOM as <dir>/<i>.html (to see what a [dom] is).
+      if (process.env.BEHAVIOR_DOM) writeFileSync(`${process.env.BEHAVIOR_DOM}/${String(i)}.html`, norm(seen.dom));
+      steps.push({
+        i,
+        label: step.label,
+        scroll: seen.scroll,
+        text: norm(seen.text),
+        focus: seen.focus,
+        ...(seen.input ? { input: norm(seen.input) } : {}),
+        selected: seen.selected.map(norm),
+        calls,
+        dom: sha(norm(seen.dom)),
+        ...(shot ? { shot } : {}),
       });
-    await settle(page, 200);
-    await synced(page); // (the settle can bring the hub back in reach, and what was waiting goes)
-    await page.evaluate(() => window.__hover());
-    const seen = await page.evaluate(look);
-    const shot = o.shots ? sha(await page.screenshot()) : undefined;
-    // (The renderer's own stall reports depend on how busy the machine is, not on the step.)
-    const calls = seen.calls
-      .slice(callsSeen)
-      .filter((c) => !c.startsWith('report {"level":"warn","message":"stall:'))
-      .map(norm);
-    callsSeen = seen.calls.length;
-    // BEHAVIOR_DOM=<dir>: each step's normalized DOM as <dir>/<i>.html (to see what a [dom] is).
-    if (process.env.BEHAVIOR_DOM) writeFileSync(`${process.env.BEHAVIOR_DOM}/${String(i)}.html`, norm(seen.dom));
-    steps.push({
-      i,
-      label: step.label,
-      scroll: seen.scroll,
-      text: norm(seen.text),
-      focus: seen.focus,
-      ...(seen.input ? { input: norm(seen.input) } : {}),
-      selected: seen.selected.map(norm),
-      calls,
-      dom: sha(norm(seen.dom)),
-      ...(shot ? { shot } : {}),
-    });
+    }
+    // What's still counted goes out as it does when the keyboard leaves (after the last step).
+    await page.evaluate(() => window.__test.emit("win:yielding", null));
+    await settle(page, 60);
+    const used = await page.evaluate(() => [...new Set(window.__test.usage)]);
+    return { steps, errors, used };
+  } finally {
+    await close();
   }
-  // What's still counted goes out as it does when the keyboard leaves (after the last step).
-  await page.evaluate(() => window.__test.emit("win:yielding", null));
-  await settle(page, 60);
-  const used = await page.evaluate(() => [...new Set(window.__test.usage)]);
-  await close();
-  return { steps, errors, used };
 }

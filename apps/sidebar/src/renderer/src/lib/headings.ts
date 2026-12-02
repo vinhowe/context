@@ -9,6 +9,7 @@ import { SECTIONS, type Line, type Section } from "./outline";
 export interface HeadingLine {
   key: string;
   depth: 0;
+  visualDepth: number;
   expanded: boolean;
   section: Section;
   heading: Section;
@@ -20,6 +21,7 @@ export interface HeadingLine {
 const headingLine = (s: Section, folded: number | undefined, said: Said | undefined): HeadingLine => ({
   key: `section:${s}`,
   depth: 0,
+  visualDepth: 0,
   expanded: folded === undefined,
   section: s,
   heading: s,

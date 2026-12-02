@@ -157,6 +157,7 @@ function rowOf(m: Model, entryId: Id, context: Id | null): Row {
     key: `${context ?? ""}/${entryId}`,
     entry,
     depth: 0,
+    visualDepth: 0,
     context,
     thread: false,
     expanded: false,

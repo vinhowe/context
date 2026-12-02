@@ -14,10 +14,10 @@ import { editableFrom, editInto, handoff } from "./edit";
 import { openContainer } from "./folding";
 import { glanceSpot } from "./glancekeys";
 import { newEntryFacts, type EntryChoices } from "./actions";
-import { otherParentsOf } from "./crossposts";
+import { crossPostsFromIds, crossPostsOf, precedingSiblingAt, sameParents } from "./crossposts";
 import { perform } from "./history";
 import { orderOf } from "./orderkeys";
-import { isDaySection, isRow, type Line, type Row } from "./outline";
+import { isDaySection, isGroup, isRow, type GroupLine, type Line, type Row } from "./outline";
 import { outline } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { flash, focusComposer, focusRoot, ui, type NewRow, type RowChoices } from "./ui.svelte";
@@ -38,20 +38,23 @@ function hereInto(): Into {
   return view.id ? null : intoOf(glanceSpot() ?? { span: view.span, day: view.date });
 }
 
-const levelOf = (r: Row): number => r.depth + (view.atGlance && isGlance(r.section) ? 1 : 0);
-
 /** The last line of a row and what's open under it: a sibling after it is drawn after that. */
 function endOf(i: number): string {
   const rows = outline.rows;
   const r = rows[i];
   let j = i;
-  for (let next = rows[j + 1]; isRow(r) && isRow(next) && next.depth > r.depth; next = rows[j + 1]) j++;
+  for (
+    let next = rows[j + 1];
+    isRow(r) && next && (isRow(next) || isGroup(next)) && next.depth > r.depth;
+    next = rows[j + 1]
+  ) {
+    j++;
+  }
   return rows[j]?.key ?? "";
 }
 
 function crossPostIdsOf(r: Row): Id[] {
-  if (r.thread) return [];
-  return otherParentsOf(store.model, r.entry, r.context).map((t) => t.id);
+  return crossPostsOf(store.model, r).map((t) => t.id);
 }
 
 function withExtra(choices: RowChoices | undefined, extra: Id[]): RowChoices | undefined {
@@ -63,7 +66,7 @@ function withExtra(choices: RowChoices | undefined, extra: Id[]): RowChoices | u
 
 function besideRow(r: Row, before: boolean): NewRow {
   const into = r.context ? { thread: r.context } : view.atGlance && isGlance(r.section) ? intoOf(glanceSpot()) : null;
-  const at = before ? r.key : endOf(outline.rows.indexOf(r));
+  const at = before ? r.key : endOf(outline.rows.findIndex((l) => l.key === r.key));
   const choices = withExtra(undefined, crossPostIdsOf(r));
   return {
     kind: "new",
@@ -72,7 +75,32 @@ function besideRow(r: Row, before: boolean): NewRow {
     before,
     at,
     above: before,
-    depth: levelOf(r),
+    depth: r.depth,
+    ...(choices ? { choices } : {}),
+  };
+}
+
+/** o on a GroupLine opens the first bullet inside that cross-post group (unfolding it if shut);
+ *  O on a GroupLine opens a plain bullet above the group. */
+function besideGroup(g: GroupLine, before: boolean): NewRow {
+  const into = g.context ? { thread: g.context } : view.atGlance && isGlance(g.section) ? intoOf(glanceSpot()) : null;
+  if (before) {
+    return { kind: "new", into, anchor: g.firstEntry, before: true, at: g.key, above: true, depth: g.depth };
+  }
+  if (!g.expanded) openContainer(g.key);
+  const choices = withExtra(
+    undefined,
+    g.parents.map((p) => p.id),
+  );
+  return {
+    kind: "new",
+    into,
+    anchor: g.firstEntry,
+    before: true,
+    at: g.key,
+    above: false,
+    depth: g.depth,
+    parent: g.key,
     ...(choices ? { choices } : {}),
   };
 }
@@ -91,13 +119,18 @@ function lastChild(thread: Id): NewRow {
 const inLinks = (line: Line | undefined): boolean =>
   !!line && (isRow(line) ? line.section === "links" : "heading" in line && line.heading === "links");
 
+function besideHeading(line: Line): NewRow | undefined {
+  if (!("heading" in line) || !view.atGlance || !isDaySection(line.heading)) return undefined;
+  const into = intoOf(spotOf(line.heading, view.date));
+  return { kind: "new", into, anchor: null, before: true, at: line.key, above: false, depth: 0, parent: line.key };
+}
+
 function placeFor(line: Line | undefined, before: boolean): NewRow {
   if (view.current && inLinks(line)) return lastChild(view.current.id);
   if (isRow(line)) return besideRow(line, before);
-  if (line && "heading" in line && view.atGlance && isDaySection(line.heading)) {
-    const into = intoOf(spotOf(line.heading, view.date));
-    return { kind: "new", into, anchor: null, before: true, at: line.key, above: false, depth: 1, parent: line.key };
-  }
+  if (isGroup(line)) return besideGroup(line, before);
+  const heading = line ? besideHeading(line) : undefined;
+  if (heading) return heading;
   const at = outline.rows.at(-1)?.key ?? null;
   return { kind: "new", into: hereInto(), anchor: null, before: false, at, above: false, depth: 0 };
 }
@@ -144,12 +177,12 @@ function factsFor(row: NewRow, entry: Id, text: string, target: { thread: Id | n
 /** The newly kept entry's row, preferring the parent/thread and depth where it was written. */
 function keptRow(entry: Id, row: NewRow, thread: Id | null): Row | undefined {
   const rows = outline.rows.filter((l): l is Row => isRow(l) && l.entry.id === entry);
-  if (row.parent) {
+  if (row.parent && !row.parent.includes("/@group:")) {
     const section = row.parent.startsWith("section:") ? row.parent.slice("section:".length) : null;
     const inside = rows.find((r) => (section ? r.section === section : r.key === `${row.parent}/${entry}`));
     if (inside) return inside;
   }
-  return rows.find((r) => r.context === thread && levelOf(r) === row.depth) ?? rows[0];
+  return rows.find((r) => r.context === thread && r.depth === row.depth) ?? rows[0];
 }
 
 /** The new row kept (Esc, ⌘↵, a click away, j/k past it), and selected; `next` (↵): another
@@ -204,22 +237,29 @@ function anchorRow(row: NewRow): Row | undefined {
   if (!row.anchor || row.before) return undefined;
   const rows = outline.rows;
   const to = row.at === null ? rows.length : rows.findIndex((l) => l.key === row.at) + 1;
-  return rows.slice(0, to).findLast((l): l is Row => isRow(l) && l.entry.id === row.anchor && levelOf(l) === row.depth);
+  return rows.slice(0, to).findLast((l): l is Row => isRow(l) && l.entry.id === row.anchor && l.depth === row.depth);
 }
 
 /** The sibling row visually above a new row at its level (works for both o and O). */
 function siblingAboveNew(row: NewRow): Row | undefined {
   if (!row.before) return anchorRow(row);
   if (row.at === null) return undefined;
-  const rows = outline.rows;
-  const i = rows.findIndex((l) => l.key === row.at);
+  const i = outline.rows.findIndex((l) => l.key === row.at);
   const into = row.into && "thread" in row.into ? row.into.thread : null;
-  for (let j = i - 1; j >= 0; j--) {
-    const l = rows[j];
-    if (!isRow(l) || levelOf(l) < row.depth) return undefined;
-    if (levelOf(l) === row.depth) return l.context === into ? l : undefined;
-  }
-  return undefined;
+  const above = precedingSiblingAt(outline.rows, i - 1, row.depth);
+  return above?.context === into ? above : undefined;
+}
+
+/** If a NewRow sits right at the start of a GroupLine (via `o` on the GroupLine or `O` on its
+ *  first bullet), return that GroupLine's key so ⇧Tab pops the NewRow visually above the header. */
+function leadingGroupKey(row: NewRow): string | undefined {
+  const rows = outline.rows;
+  if (row.parent && rows.some((l) => isGroup(l) && l.key === row.parent)) return row.parent;
+  if (!row.above || row.at === null) return undefined;
+  const i = rows.findIndex((l) => l.key === row.at);
+  const atRow = rows[i];
+  const prev = rows[i - 1];
+  return isRow(atRow) && isGroup(prev) && atRow.groupKey === prev.key ? prev.key : undefined;
 }
 
 interface ShiftResult {
@@ -228,17 +268,27 @@ interface ShiftResult {
 }
 
 /** Tab on a row being written: step right one visual column — first into the preceding sibling's
- *  cross-post group if any, then under the row it follows as its child. */
+ *  cross-post group if any, then under the row it follows as its child (only when in the same
+ *  cross-post group, never crossing a GroupLine boundary). */
 function stepIn(row: NewRow, choices: RowChoices | undefined): ShiftResult | undefined {
   const extra = choices?.extra ?? [];
   const above = siblingAboveNew(row);
-  const aboveExtra = above ? crossPostIdsOf(above) : [];
-  if (extra.length === 0 && aboveExtra.length > 0) {
-    return { next: row, choices: withExtra(choices, aboveExtra) };
+  const aboveCross = above ? crossPostsOf(store.model, above) : [];
+  if (extra.length === 0 && aboveCross.length > 0) {
+    return {
+      next: row,
+      choices: withExtra(
+        choices,
+        aboveCross.map((t) => t.id),
+      ),
+    };
   }
   const under = anchorRow(row);
   if (!under) return undefined;
-  const underSet = new Set(crossPostIdsOf(under));
+  const underCross = crossPostsOf(store.model, under);
+  const rowCross = crossPostsFromIds(store.model, extra, under.context);
+  if (rowCross.length > 0 && !sameParents(rowCross, underCross)) return undefined;
+  const underSet = new Set(underCross.map((t) => t.id));
   const remaining = extra.filter((id) => !underSet.has(id));
   return {
     next: { ...row, into: { thread: under.entry.id }, anchor: null, depth: row.depth + 1, parent: under.key },
@@ -246,32 +296,40 @@ function stepIn(row: NewRow, choices: RowChoices | undefined): ShiftResult | und
   };
 }
 
+function parentIndexOfNew(row: NewRow): number {
+  if (row.parent && !row.parent.includes("/@group:")) {
+    return outline.rows.findIndex((l) => l.key === row.parent);
+  }
+  const into = row.into && "thread" in row.into ? row.into.thread : null;
+  return outline.rows.findIndex((l) => isRow(l) && l.entry.id === into && l.depth === row.depth - 1);
+}
+
 /** ⇧Tab on a row being written: step left one visual column — first out of its cross-post group,
  *  then out of the row it's under (landing under that row's cross-post group if it has one). */
 function stepOut(row: NewRow, choices: RowChoices | undefined): ShiftResult | undefined {
   const extra = choices?.extra ?? [];
   if (extra.length > 0) {
+    const leadGroup = leadingGroupKey(row);
+    if (leadGroup) {
+      const { parent: _p, ...rest } = row;
+      return { next: { ...rest, at: leadGroup, above: true }, choices: withExtra(choices, []) };
+    }
     return { next: row, choices: withExtra(choices, []) };
   }
-  const into = row.into && "thread" in row.into ? row.into.thread : null;
-  const i = row.parent
-    ? outline.rows.findIndex((l) => l.key === row.parent)
-    : outline.rows.findIndex((l) => isRow(l) && l.entry.id === into && levelOf(l) === row.depth - 1);
+  const i = parentIndexOfNew(row);
   const p = outline.rows[i];
   if (!isRow(p) || !p.context) return undefined;
-  const at = endOf(i);
-  const pExtra = crossPostIdsOf(p);
   return {
     next: {
       kind: "new",
       into: { thread: p.context },
       anchor: p.entry.id,
       before: false,
-      at,
+      at: endOf(i),
       above: false,
       depth: row.depth - 1,
     },
-    choices: withExtra(choices, pExtra),
+    choices: withExtra(choices, crossPostIdsOf(p)),
   };
 }
 
