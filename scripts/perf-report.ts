@@ -1,11 +1,31 @@
 #!/usr/bin/env -S node --experimental-strip-types
 /**
- * Print commit-over-commit hitch telemetry from `canvas-server` (`/api/perf/summary`)
- * or directly from `.local/canvas-dev/perf-telemetry.jsonl`.
+ * Print commit-over-commit hitch telemetry from `canvas-server` (`/api/perf/summary`).
  *
  * Usage:
- *   node scripts/perf-report.ts [--url http://127.0.0.1:4511] [--platform web|sidebar|ipad] [--commit <sha>]
+ *   pnpm perf [--board <id>] [--platform web|sidebar|ipad] [--commit <sha>] [--limit <n>] [--url <server>]
  */
+
+const USAGE = [
+  "Usage: pnpm perf [options]",
+  "  --board <id>       Filter beacons by board_id (e.g. dev:perf-stress, agentic-3d-demo-lab)",
+  "  --platform <name>  Filter by platform (web, sidebar, ipad)",
+  "  --commit <sha>     Filter by git commit prefix",
+  "  --limit <n>        Max recent beacons to inspect (default: 200, max: 2000)",
+  "  --url <server>     canvas-server base URL (default: $CANVAS_SERVER_URL or http://127.0.0.1:4511)",
+  "",
+  "Canvas profiling & A/B optimization loop:",
+  "  1. Baseline:  pnpm perf --board <id>   (or open ?board=dev:perf-stress / ?board=dev:perf-stress-mega)",
+  "  2. Live HUD:  window.__canvasPerf.summary() / .snapshot() / .hitches() + window.__canvasGpu()",
+  "  3. A/B slot:  just canvas-dev-use <worktree> --build   (swap canvas-dev.example.test to this worktree)",
+  "  4. Drive/CDP: node scripts/cdp.ts <port> ... on photon, or interact on physical iPad",
+  "  5. Compare:   pnpm perf --board <id>   (beacons auto-flush on idle to /api/perf)",
+].join("\n");
+
+if (process.argv.includes("--help") || process.argv.includes("-h")) {
+  console.log(USAGE);
+  process.exit(0);
+}
 
 interface HitchSample {
   gap_ms: number;
@@ -63,7 +83,7 @@ if (!res.ok) {
 }
 const data = (await res.json()) as { total_beacons: number; groups: GroupSummary[] };
 if (data.groups.length === 0) {
-  console.log(`No perf beacons recorded yet at ${url}.`);
+  console.log(`No perf beacons recorded yet at ${url}. Run \`pnpm perf --help\` for the profiling loop.`);
   process.exit(0);
 }
 

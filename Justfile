@@ -81,6 +81,10 @@ canvas-dev-use target="status" *flags="":
 canvas-dev-status:
     bash scripts/canvas-dev-use.sh status
 
+# Query commit-over-commit Canvas hitch telemetry (`just perf --help` for full optimization loop)
+perf *args="":
+    node scripts/perf-report.ts {{args}}
+
 redeploy-sidebar:
     bash scripts/redeploy-sidebar.sh
 

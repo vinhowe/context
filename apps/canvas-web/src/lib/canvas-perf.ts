@@ -247,7 +247,7 @@ export function mountCanvasDiagnostics(
     summary: () => profiler.summary(),
     snapshot: (nowMs) => profiler.snapshot(nowMs),
     hitches: () => profiler.hitches(),
-    formatIssueContext: () => profiler.formatIssueContext(toGpuSummary(gpuDiag())),
+    formatIssueContext: () => profiler.formatIssueContext(toGpuSummary(gpuDiag()), opts?.getBoot?.().boardId),
     reset: () => profiler.reset(),
   };
   window.__canvasInspect = inspect;

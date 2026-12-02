@@ -92,6 +92,15 @@ Because Rust owns the scene graph, exact screen-space bounding boxes, Markdown/L
 3. **Single-Pass SDF + Offscreen Isolation + Glyph Atlas:** SDF shaders for crisp zoom-invariant geometry, lazily allocated offscreen transparency layer for bead-free translucent/dimmed strokes, and shared glyph atlas for math/text.
 4. **Demand-Driven Rendering & Zero-JSON Per-Frame FFI Guardrail:** Zero GPU draws at rest (dirty flag on Web; idle auto-pause on iPad `MTKView` so ProMotion drops to 10Hz). Never add un-gated `*_json` FFI calls on `prepare_frame` — gate any per-frame overlay/UI slice behind `canvas_frame_overlay_flags` (or an epoch counter) so pan/zoom/ink frames perform zero JSON serialization.
 
+### Profiling & Optimization Loop
+
+| Signal / Step | Entrypoint / Source | Purpose |
+| --- | --- | --- |
+| **Commit-over-commit telemetry** | `pnpm perf --help`, `scripts/perf-report.ts`, `apps/canvas-server/src/perf.rs` | Query `GET /api/perf/summary` by `--board`, `--platform`, and `--commit` (`hitch ms/s`, `p95`, `wasm`, `gpu`, `gpuExec`, LoAF script, pass breakdown). |
+| **In-page frame & GPU profiler** | `apps/canvas-web/src/lib/perf-profiler.ts`, `apps/canvas-web/src/lib/gpu/gpu-pass-profiler.ts` | Live `window.__canvasPerf` (`.summary()`, `.snapshot()`, `.hitches()`) + `window.__canvasGpu()` WebGPU timestamp-query pass timings; auto-flushes beacons on idle. |
+| **Virtual stress boards** | `apps/canvas-web/src/lib/dev-stress-board.ts` | Ephemeral `?board=dev:perf-stress` and `?board=dev:perf-stress-mega` boards for repeatable dense-scene stress runs without polluting SQLite. |
+| **Live hardware A/B slot** | `scripts/canvas-dev-use.sh`, `scripts/cdp.ts` | Swap `canvas-dev.example.test` to a worktree (`just canvas-dev-use <worktree> --build`), exercise on `photon` / physical iPad, and compare commits via `pnpm perf`. |
+
 ---
 
 ## 5. Moving Quickly: Vertical Slice Roadmap

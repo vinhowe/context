@@ -296,8 +296,8 @@ export class CanvasFrameProfiler {
     };
   }
 
-  formatIssueContext(gpu?: PerfGpuSummaryInput | null): string | null {
-    return formatPerfIssueContext({ ...this.summary(), hitches: this.hitchLog, gpu });
+  formatIssueContext(gpu?: PerfGpuSummaryInput | null, boardId?: string | null): string | null {
+    return formatPerfIssueContext({ ...this.summary(), hitches: this.hitchLog, gpu, boardId });
   }
 
   private recentSorted(buf: Float64Array, n: number, cursor = this.cursor): number[] {
