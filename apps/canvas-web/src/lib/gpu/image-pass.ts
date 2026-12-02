@@ -115,8 +115,8 @@ export class ImagePass {
   notifyLiveWidgetRepaint = (nodeId: string): void => this.gpu.htmlInCanvas?.notifyLiveRepaint(nodeId);
   captureLiveWidgetSnapshot = (nodeId: string): Promise<string | null> | null =>
     this.gpu.htmlInCanvas?.captureLiveSnapshot(nodeId) ?? null;
-  uploadLiveVideoFrame = (id: string, vf: VideoFrame, seq: number): void => {
-    this.gpu.liveFrames.uploadVideoFrame(id, vf, seq);
+  uploadLiveVideoFrame = (id: string, vf: VideoFrame, seq: number, uvRect?: LiveDrawableUvRect): void => {
+    this.gpu.liveFrames.uploadVideoFrame(id, vf, seq, uvRect);
   };
   evictLiveFrame = (id: string): void => this.gpu.liveFrames.evict(id);
   retainLiveFrames = (activeIds: ReadonlySet<string>): void => this.gpu.liveFrames.retainOnly(activeIds);

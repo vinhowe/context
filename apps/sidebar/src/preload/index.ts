@@ -2,23 +2,35 @@
 // (the T3 desktop bridge subset consumed by `@context/agents`).
 import { contextBridge, ipcRenderer, sharedTexture, webFrame } from "electron";
 import { injectBrowserAction } from "electron-chrome-extensions/browser-action";
-import type { Commands, Pushes, Requests } from "../shared/ipc";
+import type { CanvasLiveFrameUvRect, Commands, Pushes, Requests } from "../shared/ipc";
 import { buildBrowserPreloadApi } from "./browser";
 
 const SHARED_FRAME_MSG_TYPE = "__context_canvas_shared_frame__";
 let sharedFrameListenerCount = 0;
 
+function parseUvRect(raw: unknown): CanvasLiveFrameUvRect | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Record<string, unknown>;
+  const nums = [r.u0, r.v0, r.u1, r.v1];
+  if (!nums.every((v): v is number => typeof v === "number" && Number.isFinite(v))) return undefined;
+  const [u0, v0, u1, v1] = nums as [number, number, number, number];
+  return { u0, v0, u1, v1 };
+}
+
 if (typeof sharedTexture.setSharedTextureReceiver === "function") {
   sharedTexture.setSharedTextureReceiver(({ importedSharedTexture }, meta: unknown) => {
     try {
-      const m = meta as { frameId?: unknown; seq?: unknown } | undefined;
+      const m = meta as { frameId?: unknown; seq?: unknown; uvRect?: unknown } | undefined;
       if (sharedFrameListenerCount <= 0 || typeof m?.frameId !== "string" || typeof m.seq !== "number") {
         return Promise.resolve();
       }
+      const uvRect = parseUvRect(m.uvRect);
       const videoFrame = importedSharedTexture.getVideoFrame();
-      window.postMessage({ type: SHARED_FRAME_MSG_TYPE, frameId: m.frameId, seq: m.seq, videoFrame }, "*", [
-        videoFrame,
-      ]);
+      window.postMessage(
+        { type: SHARED_FRAME_MSG_TYPE, frameId: m.frameId, seq: m.seq, ...(uvRect ? { uvRect } : {}), videoFrame },
+        "*",
+        [videoFrame],
+      );
     } catch {
       // Drop transient frame import errors cleanly; `finally` releases the shared handle.
     } finally {
@@ -124,13 +136,18 @@ const api = {
     ipcRenderer.on("canvas-frame:status", handler);
     return () => ipcRenderer.removeListener("canvas-frame:status", handler);
   },
-  onCanvasFrameVideo: (cb: (frame: { frameId: string; videoFrame: VideoFrame; seq: number }) => void): (() => void) => {
+  onCanvasFrameVideo: (
+    cb: (frame: { frameId: string; videoFrame: VideoFrame; seq: number; uvRect?: CanvasLiveFrameUvRect }) => void,
+  ): (() => void) => {
     sharedFrameListenerCount += 1;
     const handler = (ev: MessageEvent<unknown>) => {
       if (ev.source !== window || !ev.data || typeof ev.data !== "object") return;
-      const d = ev.data as { type?: unknown; frameId?: unknown; seq?: unknown; videoFrame?: unknown };
+      const d = ev.data as { type?: unknown; frameId?: unknown; seq?: unknown; uvRect?: unknown; videoFrame?: unknown };
       if (d.type !== SHARED_FRAME_MSG_TYPE || typeof d.frameId !== "string" || typeof d.seq !== "number") return;
-      if (d.videoFrame instanceof VideoFrame) cb({ frameId: d.frameId, videoFrame: d.videoFrame, seq: d.seq });
+      if (d.videoFrame instanceof VideoFrame) {
+        const uvRect = parseUvRect(d.uvRect);
+        cb({ frameId: d.frameId, videoFrame: d.videoFrame, seq: d.seq, ...(uvRect ? { uvRect } : {}) });
+      }
     };
     window.addEventListener("message", handler);
     return () => {

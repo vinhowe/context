@@ -1,19 +1,23 @@
+import { computeLiveDrawableSlice, isFullUvRect, type LiveDrawableSlice } from "./gpu/live-drawable-slice.ts";
 import type { SurfaceRenderer } from "./gpu/types.ts";
 import { getCanvasHostConfig } from "./host-config.ts";
 import {
   isLiveAppFrameWidget,
   type LiveAppFrameBridge,
+  type LiveAppFrameSlice,
   type LiveAppFrameSpec,
   type LiveAppFrameStatus,
   parseLiveFrameState,
 } from "./live-frames.ts";
 import type { VisibleWidget, WidgetRuntimeCommit } from "./wasm/widget-types.ts";
-import { computeSettledZoomBucket } from "./zoom-bucket.ts";
 
 const SNAPSHOT_SETTLE_MS = 1400;
+const FALLBACK_VIEWPORT_W = 1440;
+const FALLBACK_VIEWPORT_H = 900;
 
 export interface LiveFrameCoordinatorDeps {
   getRenderer: () => SurfaceRenderer | null;
+  getViewportSize?: (() => { width: number; height: number }) | undefined;
   updateWidgetRuntime: (commit: WidgetRuntimeCommit) => boolean;
   onStatusChange: (statuses: ReadonlyMap<string, LiveAppFrameStatus>) => void;
   onCommitUi: () => void;
@@ -30,47 +34,64 @@ export interface LiveFrameCoordinator {
   dispose(): void;
 }
 
-function resolveFrameZoomFactor(
-  settledZoomById: Map<string, number>,
-  frame: { id: string; zoom: number; width: number; height: number },
-  cameraMoving: boolean,
-): number {
-  const prev = settledZoomById.get(frame.id);
-  if (cameraMoving) return prev ?? 1;
-  const next = computeSettledZoomBucket({
-    zoom: frame.zoom,
-    worldWidth: frame.width,
-    worldHeight: frame.height,
-    dpr: globalThis.devicePixelRatio || 1,
-    previous: prev,
-  });
-  settledZoomById.set(frame.id, next);
-  return next;
+interface BuildSpecsCtx {
+  tabActive: boolean;
+  cameraMoving: boolean;
+  viewportW: number;
+  viewportH: number;
+  dpr: number;
+  sliceById: Map<string, LiveDrawableSlice>;
 }
 
-function buildSingleLiveSpec(
-  w: VisibleWidget,
-  activeId: string | null,
-  ctx: { cameraMoving: boolean; settledZoomById: Map<string, number> },
-): LiveAppFrameSpec | null {
+function toFrameSlice(slice: LiveDrawableSlice, width: number, height: number, dpr: number): LiveAppFrameSlice {
+  const { u0, v0, u1, v1 } = slice.uvRect;
+  const cropX = Math.max(0, Math.round(u0 * width));
+  const cropY = Math.max(0, Math.round(v0 * height));
+  const cropW = Math.max(1, Math.min(width - cropX, Math.round((u1 - u0) * width)));
+  const cropH = Math.max(1, Math.min(height - cropY, Math.round((v1 - v0) * height)));
+  const uvRect = slice.isFull
+    ? slice.uvRect
+    : {
+        u0: cropX / width,
+        v0: cropY / height,
+        u1: Math.min(1, (cropX + cropW) / width),
+        v1: Math.min(1, (cropY + cropH) / height),
+      };
+  return { cropX, cropY, cropW, cropH, rasterScale: slice.rasterScale, dpr, uvRect };
+}
+
+function buildSingleLiveSpec(w: VisibleWidget, activeId: string | null, ctx: BuildSpecsCtx): LiveAppFrameSpec | null {
   if (!isLiveAppFrameWidget(w)) return null;
   const parsed = parseLiveFrameState(w.state_json);
   if (!parsed) return null;
   const z = Math.max(0.01, w.zoom);
   const width = Math.max(160, Math.min(1920, Math.round(parsed.viewport?.width ?? w.screen_width / z)));
   const height = Math.max(160, Math.min(1440, Math.round(parsed.viewport?.height ?? w.screen_height / z)));
-  const zoomFactor = resolveFrameZoomFactor(
-    ctx.settledZoomById,
-    { id: w.node_id, zoom: z, width, height },
-    ctx.cameraMoving,
-  );
-  return { frameId: w.node_id, url: parsed.url, width, height, zoomFactor, active: activeId === w.node_id };
+  const nextSlice = computeLiveDrawableSlice({
+    widget: w,
+    viewportW: ctx.viewportW,
+    viewportH: ctx.viewportH,
+    dpr: ctx.dpr,
+    cameraMoving: ctx.cameraMoving,
+    previous: ctx.sliceById.get(w.node_id),
+  });
+  ctx.sliceById.set(w.node_id, nextSlice);
+  const slice = toFrameSlice(nextSlice, width, height, ctx.dpr);
+  return {
+    frameId: w.node_id,
+    url: parsed.url,
+    width,
+    height,
+    zoomFactor: slice.rasterScale,
+    slice,
+    active: activeId === w.node_id,
+  };
 }
 
 function buildLiveSpecs(
   widgets: readonly VisibleWidget[],
   activeId: string | null,
-  ctx: { tabActive: boolean; cameraMoving: boolean; settledZoomById: Map<string, number> },
+  ctx: BuildSpecsCtx,
 ): { specs: LiveAppFrameSpec[]; ids: Set<string> } {
   const specs: LiveAppFrameSpec[] = [];
   const ids = new Set<string>();
@@ -81,8 +102,8 @@ function buildLiveSpecs(
     specs.push(spec);
     ids.add(spec.frameId);
   }
-  for (const id of ctx.settledZoomById.keys()) {
-    if (!ids.has(id)) ctx.settledZoomById.delete(id);
+  for (const id of ctx.sliceById.keys()) {
+    if (!ids.has(id)) ctx.sliceById.delete(id);
   }
   return { specs, ids };
 }
@@ -95,9 +116,15 @@ function cancelSettleTimer(timers: Map<string, ReturnType<typeof setTimeout>>, f
   }
 }
 
+function formatSliceSig(s: LiveAppFrameSpec): string {
+  const sl = s.slice;
+  if (!sl) return `${s.zoomFactor ?? 1}`;
+  return `${sl.rasterScale}@${sl.dpr}:${sl.cropX},${sl.cropY},${sl.cropW}x${sl.cropH}`;
+}
+
 function buildSpecSignature(specs: readonly LiveAppFrameSpec[]): string {
   return specs
-    .map((s) => `${s.frameId}|${s.url}|${s.width}x${s.height}@${s.zoomFactor ?? 1}|${s.active ? 1 : 0}`)
+    .map((s) => `${s.frameId}|${s.url}|${s.width}x${s.height}|${formatSliceSig(s)}|${s.active ? 1 : 0}`)
     .join(";");
 }
 
@@ -121,24 +148,36 @@ function scheduleFrameAutoSnapshot(
   timers.set(ctx.frameId, timer);
 }
 
+function resolveViewportMetrics(getViewportSize?: () => { width: number; height: number }): {
+  viewportW: number;
+  viewportH: number;
+  dpr: number;
+} {
+  const vp = getViewportSize?.();
+  return {
+    viewportW: vp && vp.width > 0 ? vp.width : FALLBACK_VIEWPORT_W,
+    viewportH: vp && vp.height > 0 ? vp.height : FALLBACK_VIEWPORT_H,
+    dpr: Math.max(1, globalThis.devicePixelRatio || 1),
+  };
+}
+
 /** Coordinates Electron offscreen `WebContents` live frames, WebGPU uploads, and durable auto-snapshots. */
 export function createLiveFrameCoordinator(deps: LiveFrameCoordinatorDeps): LiveFrameCoordinator {
   const bridge: LiveAppFrameBridge | null = getCanvasHostConfig().liveFrames;
   const statuses = new Map<string, LiveAppFrameStatus>();
   const settleTimers = new Map<string, ReturnType<typeof setTimeout>>();
-  const settledZoomById = new Map<string, number>();
+  const sliceById = new Map<string, LiveDrawableSlice>();
   let lastSpecSig = "";
   let disposed = false;
-
-  const schedule = (frameId: string): void =>
-    scheduleFrameAutoSnapshot(settleTimers, bridge, deps, { frameId, isDisposed: () => disposed });
+  const schedule = (id: string): void =>
+    scheduleFrameAutoSnapshot(settleTimers, bridge, deps, { frameId: id, isDisposed: () => disposed });
 
   const unsubStatus = bridge?.onFrameStatus((status) => {
     if (disposed) return;
     statuses.set(status.frameId, status);
     deps.onStatusChange(new Map(statuses));
     if (status.phase === "live") {
-      schedule(status.frameId);
+      if (sliceById.get(status.frameId)?.isFull !== false) schedule(status.frameId);
     } else if (status.phase === "offline" || status.phase === "error") {
       cancelSettleTimer(settleTimers, status.frameId);
       deps.getRenderer()?.evictLiveFrame?.(status.frameId);
@@ -147,34 +186,29 @@ export function createLiveFrameCoordinator(deps: LiveFrameCoordinatorDeps): Live
 
   const unsubVideo = bridge?.onFrameVideo((frame) => {
     const renderer = deps.getRenderer();
-    if (disposed || !renderer?.uploadLiveVideoFrame) {
-      frame.videoFrame.close();
-      return;
-    }
-    renderer.uploadLiveVideoFrame(frame.frameId, frame.videoFrame, frame.seq);
-    schedule(frame.frameId);
+    if (disposed || !renderer?.uploadLiveVideoFrame) return frame.videoFrame.close();
+    renderer.uploadLiveVideoFrame(frame.frameId, frame.videoFrame, frame.seq, frame.uvRect);
+    if (!frame.uvRect || isFullUvRect(frame.uvRect)) schedule(frame.frameId);
   });
 
   return {
     syncWidgets(widgets, activeId, tabActive, cameraMoving = false) {
       if (!bridge || disposed) return;
-      const { specs, ids } = buildLiveSpecs(widgets, activeId, { tabActive, cameraMoving, settledZoomById });
+      const metrics = resolveViewportMetrics(deps.getViewportSize);
+      const { specs, ids } = buildLiveSpecs(widgets, activeId, { tabActive, cameraMoving, sliceById, ...metrics });
       const sig = buildSpecSignature(specs);
       if (sig === lastSpecSig) return;
       lastSpecSig = sig;
       deps.getRenderer()?.retainLiveFrames?.(ids);
       bridge.syncFrames(specs);
     },
-    captureNow(nodeId) {
-      if (!bridge || disposed) return Promise.resolve(null);
-      return bridge.captureSnapshot(nodeId);
-    },
+    captureNow: (nodeId) => (!bridge || disposed ? Promise.resolve(null) : bridge.captureSnapshot(nodeId)),
     dispose() {
       if (disposed) return;
       disposed = true;
       for (const timer of settleTimers.values()) clearTimeout(timer);
       settleTimers.clear();
-      settledZoomById.clear();
+      sliceById.clear();
       unsubVideo?.();
       unsubStatus?.();
       bridge?.disposeAll();

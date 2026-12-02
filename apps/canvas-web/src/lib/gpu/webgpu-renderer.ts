@@ -128,8 +128,8 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   notifyLiveWidgetRepaint = (nodeId: string): void => this.imagePass.notifyLiveWidgetRepaint(nodeId);
   captureLiveWidgetSnapshot = (nodeId: string): Promise<string | null> | null =>
     this.imagePass.captureLiveWidgetSnapshot(nodeId);
-  uploadLiveVideoFrame = (id: string, vf: VideoFrame, seq: number): void =>
-    this.imagePass.uploadLiveVideoFrame(id, vf, seq);
+  uploadLiveVideoFrame = (id: string, vf: VideoFrame, seq: number, uvRect?: LiveDrawableUvRect): void =>
+    this.imagePass.uploadLiveVideoFrame(id, vf, seq, uvRect);
   evictLiveFrame = (id: string): void => this.imagePass.evictLiveFrame(id);
   retainLiveFrames = (activeIds: ReadonlySet<string>): void => this.imagePass.retainLiveFrames(activeIds);
   lastSlowRenderPhase = (): string | null => this.lastSlowPhase;

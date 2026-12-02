@@ -4,7 +4,19 @@
  * and render the CRDT-synced Retina `snapshot_data_url` automatically.
  */
 
+import type { LiveDrawableUvRect } from "./gpu/live-drawable-slice.ts";
+
 export const LIVE_APP_FRAME_BUNDLE_ID = "app.frame";
+
+export interface LiveAppFrameSlice {
+  readonly cropX: number;
+  readonly cropY: number;
+  readonly cropW: number;
+  readonly cropH: number;
+  readonly rasterScale: number;
+  readonly dpr: number;
+  readonly uvRect: LiveDrawableUvRect;
+}
 
 export interface LiveAppFrameSpec {
   readonly frameId: string;
@@ -12,6 +24,7 @@ export interface LiveAppFrameSpec {
   readonly width: number;
   readonly height: number;
   readonly zoomFactor?: number | undefined;
+  readonly slice?: LiveAppFrameSlice | undefined;
   readonly active: boolean;
 }
 
@@ -19,6 +32,7 @@ export interface LiveAppFrameVideo {
   readonly frameId: string;
   readonly videoFrame: VideoFrame;
   readonly seq: number;
+  readonly uvRect?: LiveDrawableUvRect | undefined;
 }
 
 export type LiveAppFramePhase = "loading" | "live" | "offline" | "error";

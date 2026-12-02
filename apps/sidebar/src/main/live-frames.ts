@@ -11,6 +11,7 @@ import type {
   CanvasLiveFrameLintReport,
   CanvasLiveFrameSpec,
   CanvasLiveFrameStatus,
+  CanvasLiveFrameUvRect,
 } from "$shared/ipc";
 import {
   DESIGN_LINT_SCRIPT,
@@ -18,43 +19,38 @@ import {
   encodeBoundedNativeSnapshot,
   isAllowedElectronLiveFrameUrl,
 } from "./live-frames-helpers.js";
+import {
+  applyOffscreenFrameSlice,
+  detachFrameDebugger,
+  isFullFrameUvRect,
+  type ResolvedFrameSlice,
+  resolveFrameSlice,
+  sameResolvedSlice,
+} from "./live-frames-slice.js";
 
 const MAX_LIVE_FRAMES = 8;
-const MAX_BACKING_DIP = 3840;
 const ACTIVE_FRAME_FPS = 60;
 const RESTING_FRAME_FPS = 12;
 const ACTIVE_PAINT_INTERVAL_MS = 16;
 const RESTING_PAINT_INTERVAL_MS = 80;
+const SCROLL_RESYNC_MS = 32;
 
 interface ManagedFrame {
   frameId: string;
   url: string;
   active: boolean;
-  width: number;
-  height: number;
-  zoomFactor: number;
+  slice: ResolvedFrameSlice;
+  committedUvRect: CanvasLiveFrameUvRect;
+  usingEmulation: boolean;
+  applyingSlice: boolean;
+  sliceGen: number;
+  scrollTimer: ReturnType<typeof setTimeout> | null;
   win: BrowserWindow;
   owner: WebContents;
   seq: number;
   lastPaintMs: number;
   failed: boolean;
   consoleErrors: string[];
-}
-
-function clampZoomFactor(raw?: number): number {
-  return typeof raw === "number" && Number.isFinite(raw) ? Math.max(1, Math.min(4, raw)) : 1;
-}
-
-function computeBackingSize(width: number, height: number, zoomFactor: number): { w: number; h: number } {
-  return {
-    w: Math.max(160, Math.min(MAX_BACKING_DIP, Math.round(width * zoomFactor))),
-    h: Math.max(160, Math.min(MAX_BACKING_DIP, Math.round(height * zoomFactor))),
-  };
-}
-
-function scaleInputForZoom(event: CanvasLiveFrameInput, zoomFactor: number): CanvasLiveFrameInput {
-  if (zoomFactor === 1 || !("x" in event)) return event;
-  return { ...event, x: event.x * zoomFactor, y: event.y * zoomFactor };
 }
 
 export class LiveFrameManager {
@@ -65,14 +61,12 @@ export class LiveFrameManager {
     for (const raw of specs) {
       if (!isAllowedElectronLiveFrameUrl(raw.url)) continue;
       wanted.add(raw.frameId);
-      const width = Math.max(160, Math.min(1920, Math.round(raw.width)));
-      const height = Math.max(160, Math.min(1440, Math.round(raw.height)));
-      const zoomFactor = clampZoomFactor(raw.zoomFactor);
+      const slice = resolveFrameSlice(raw);
       const existing = this.frames.get(raw.frameId);
       if (existing && !existing.win.isDestroyed()) {
-        this.updateExistingFrame(existing, owner, { url: raw.url, width, height, zoomFactor, active: raw.active });
+        this.updateExistingFrame(existing, owner, { url: raw.url, slice, active: raw.active });
       } else {
-        this.spawnFrame(owner, { frameId: raw.frameId, url: raw.url, width, height, zoomFactor, active: raw.active });
+        this.spawnFrame(owner, { frameId: raw.frameId, url: raw.url, slice, active: raw.active });
       }
     }
     for (const [id, entry] of this.frames) {
@@ -84,7 +78,10 @@ export class LiveFrameManager {
   sendInput(frameId: string, event: CanvasLiveFrameInput): void {
     const entry = this.frames.get(frameId);
     if (!entry || entry.win.isDestroyed()) return;
-    dispatchLiveFrameInput(entry.win.webContents, scaleInputForZoom(event, entry.zoomFactor));
+    dispatchLiveFrameInput(entry.win.webContents, event);
+    if (event.type === "mouseWheel" && entry.usingEmulation && !entry.slice.isFull) {
+      this.scheduleScrollResync(entry);
+    }
   }
 
   reload(frameId: string): void {
@@ -98,7 +95,7 @@ export class LiveFrameManager {
 
   async captureSnapshot(frameId: string): Promise<string | null> {
     const entry = this.frames.get(frameId);
-    if (!entry || entry.win.isDestroyed()) return null;
+    if (!entry || entry.win.isDestroyed() || !isFullFrameUvRect(entry.committedUvRect)) return null;
     try {
       const image = await entry.win.webContents.capturePage();
       return encodeBoundedNativeSnapshot(image);
@@ -141,15 +138,18 @@ export class LiveFrameManager {
     this.frames.clear();
   }
 
-  private spawnFrame(owner: WebContents, spec: CanvasLiveFrameSpec): void {
-    const zoomFactor = clampZoomFactor(spec.zoomFactor);
-    const backing = computeBackingSize(spec.width, spec.height, zoomFactor);
+  private spawnFrame(
+    owner: WebContents,
+    spec: { frameId: string; url: string; slice: ResolvedFrameSlice; active: boolean },
+  ): void {
+    const { slice } = spec;
     const win = new BrowserWindow({
-      width: backing.w,
-      height: backing.h,
+      width: slice.texW,
+      height: slice.texH,
       show: false,
       frame: false,
       transparent: false,
+      enableLargerThanScreen: true,
       webPreferences: {
         offscreen: { useSharedTexture: true },
         sandbox: true,
@@ -162,9 +162,12 @@ export class LiveFrameManager {
       frameId: spec.frameId,
       url: spec.url,
       active: spec.active,
-      width: spec.width,
-      height: spec.height,
-      zoomFactor,
+      slice,
+      committedUvRect: slice.uvRect,
+      usingEmulation: false,
+      applyingSlice: false,
+      sliceGen: 0,
+      scrollTimer: null,
       win,
       owner,
       seq: 0,
@@ -173,8 +176,9 @@ export class LiveFrameManager {
       consoleErrors: [],
     };
     this.frames.set(spec.frameId, entry);
-    win.webContents.setZoomFactor(zoomFactor);
+    if (typeof win.webContents.setZoomMode === "function") win.webContents.setZoomMode("isolated");
     this.attachFrameListeners(entry, win.webContents);
+    if (slice.needsEmulation) void applyOffscreenFrameSlice(entry, slice);
     this.pushStatus(entry, "loading");
     void win.webContents.loadURL(spec.url).catch((err: unknown) => {
       entry.failed = true;
@@ -193,7 +197,7 @@ export class LiveFrameManager {
     });
     wc.on("did-finish-load", () => {
       entry.failed = false;
-      wc.setZoomFactor(entry.zoomFactor);
+      if (entry.slice.needsEmulation) void applyOffscreenFrameSlice(entry, entry.slice);
       this.pushStatus(entry, "live", wc.getTitle());
     });
     wc.on("did-fail-load", (_ev, code, desc, ...rest) => {
@@ -210,20 +214,15 @@ export class LiveFrameManager {
   private updateExistingFrame(
     entry: ManagedFrame,
     owner: WebContents,
-    next: { url: string; width: number; height: number; zoomFactor: number; active: boolean },
+    next: { url: string; slice: ResolvedFrameSlice; active: boolean },
   ): void {
     entry.owner = owner;
     entry.active = next.active;
     this.frames.delete(entry.frameId);
     this.frames.set(entry.frameId, entry);
     entry.win.webContents.setFrameRate(next.active ? ACTIVE_FRAME_FPS : RESTING_FRAME_FPS);
-    if (entry.width !== next.width || entry.height !== next.height || entry.zoomFactor !== next.zoomFactor) {
-      entry.width = next.width;
-      entry.height = next.height;
-      entry.zoomFactor = next.zoomFactor;
-      const backing = computeBackingSize(next.width, next.height, next.zoomFactor);
-      entry.win.webContents.setZoomFactor(next.zoomFactor);
-      entry.win.setContentSize(backing.w, backing.h);
+    if (!sameResolvedSlice(entry.slice, next.slice)) {
+      void applyOffscreenFrameSlice(entry, next.slice);
     }
     if (entry.url !== next.url) {
       entry.url = next.url;
@@ -237,10 +236,20 @@ export class LiveFrameManager {
     }
   }
 
+  private scheduleScrollResync(entry: ManagedFrame): void {
+    if (entry.scrollTimer !== null) clearTimeout(entry.scrollTimer);
+    entry.scrollTimer = setTimeout(() => {
+      entry.scrollTimer = null;
+      if (!entry.win.isDestroyed() && entry.usingEmulation && !entry.slice.isFull) {
+        void applyOffscreenFrameSlice(entry, entry.slice);
+      }
+    }, SCROLL_RESYNC_MS);
+  }
+
   private handleSharedPaint(entry: ManagedFrame, shared: OffscreenSharedTexture): void {
     const now = Date.now();
     const minInterval = entry.active ? ACTIVE_PAINT_INTERVAL_MS : RESTING_PAINT_INTERVAL_MS;
-    if (entry.failed || entry.owner.isDestroyed() || now - entry.lastPaintMs < minInterval) {
+    if (entry.failed || entry.applyingSlice || entry.owner.isDestroyed() || now - entry.lastPaintMs < minInterval) {
       shared.release();
       return;
     }
@@ -260,7 +269,7 @@ export class LiveFrameManager {
       void sharedTexture
         .sendSharedTexture(
           { frame: entry.owner.mainFrame, importedSharedTexture: imported },
-          { frameId: entry.frameId, seq: entry.seq },
+          { frameId: entry.frameId, seq: entry.seq, uvRect: entry.committedUvRect },
         )
         .catch(() => undefined)
         .finally(() => imported.release());
@@ -290,6 +299,7 @@ export class LiveFrameManager {
 
   private destroyFrame(id: string, entry: ManagedFrame): void {
     this.frames.delete(id);
+    detachFrameDebugger(entry);
     if (!entry.win.isDestroyed()) entry.win.destroy();
   }
 }

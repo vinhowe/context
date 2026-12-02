@@ -193,9 +193,13 @@ function createRuntimeSession(
   };
 }
 
-function mountLiveFrames(session: CanvasRuntimeSession): () => void {
+function mountLiveFrames(
+  session: CanvasRuntimeSession,
+  getViewportSize: () => { width: number; height: number },
+): () => void {
   const coord = createLiveFrameCoordinator({
     getRenderer: () => session.renderer,
+    getViewportSize,
     updateWidgetRuntime: (commit) => session.bridge?.updateWidgetRuntime(commit) ?? false,
     onStatusChange: (next) => {
       session.liveFrameStatuses = next;
@@ -265,10 +269,15 @@ function mountRuntimeCleanups(
   el: HTMLCanvasElement,
   session: CanvasRuntimeSession,
   media: { blobCache: BlobCache; pdfRasterizer: PdfRasterizer },
-  ctx: { profiler: CanvasFrameProfiler; getBoot: () => ResolvedBootSession; markDirty: () => void },
+  ctx: {
+    profiler: CanvasFrameProfiler;
+    getBoot: () => ResolvedBootSession;
+    getViewportSize: () => { width: number; height: number };
+    markDirty: () => void;
+  },
 ): (() => void)[] {
   return [
-    mountLiveFrames(session),
+    mountLiveFrames(session, ctx.getViewportSize),
     mountPaletteHost(session, ctx.getBoot),
     mountCanvasDiagnostics(() => session.bridge, ctx.profiler, {
       el,
@@ -295,7 +304,12 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, session: CanvasRuntime
     loop?.schedule();
   };
   const input = createRuntimeInput(el, session, { cam, markDirty, schedule: () => loop?.schedule() });
-  const cleanups = mountRuntimeCleanups(el, session, media, { profiler, getBoot: () => currentBoot, markDirty });
+  const cleanups = mountRuntimeCleanups(el, session, media, {
+    profiler,
+    getBoot: () => currentBoot,
+    getViewportSize: () => vp.size,
+    markDirty,
+  });
   input.attach();
   cleanups.push(attachViewportZoomGuard({ isActive: () => session.active }));
   const mgr = createRuntimeSession(session, media, {

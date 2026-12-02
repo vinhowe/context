@@ -83,7 +83,7 @@ export interface SurfaceRenderer {
   setLiveWidgetSlice?(nodeId: string, uvRect: LiveDrawableUvRect): void;
   notifyLiveWidgetRepaint?(nodeId: string): void;
   captureLiveWidgetSnapshot?(nodeId: string): Promise<string | null> | null;
-  uploadLiveVideoFrame?(frameId: string, videoFrame: VideoFrame, seq: number): void;
+  uploadLiveVideoFrame?(frameId: string, videoFrame: VideoFrame, seq: number, uvRect?: LiveDrawableUvRect): void;
   evictLiveFrame?(frameId: string): void;
   retainLiveFrames?(activeIds: ReadonlySet<string>): void;
   dispose(): void;
