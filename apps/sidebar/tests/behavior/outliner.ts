@@ -112,7 +112,9 @@ S(
 S("O: new row above is active/selected, previous row not highlighted", k("O"));
 S("Esc Esc with nothing written: highlight returns to previous row", k("Escape", "Escape"));
 
-// ---- Cross-post grouping and Shift+Enter inheritance + Tab / Shift+Tab stepping (newrow.ts).
+// ---- Cross-post grouping, Option B (o / O / ⇧↵ stay in group), and Tab / Shift+Tab stepping.
+S("Tab on a saved plain row below a Recipes row: joins Recipes", k("Tab"));
+S("⇧Tab on that saved cross-posted row: unfiles Recipes, stays in Groceries", k("Shift+Tab"));
 S(
   "o, #reci ↵, ⇧↵: kept in Groceries and Recipes; next row inherits Recipes under the same header",
   k("o"),
@@ -126,8 +128,12 @@ S(
 );
 S("words, Esc Esc: kept in Groceries alone", t("napkins"), k("Escape", "Escape"));
 S(
-  "k, o (plain Groceries), Tab (adopts Recipes), words, Esc Esc: grouped under the same Recipes header",
-  k("k", "o", "Tab"),
+  "k, o (inherits Recipes directly), words, Esc Esc: grouped under the same Recipes header",
+  k("k", "o"),
   t("garlic"),
   k("Escape", "Escape"),
+);
+S(
+  "O on a cross-posted row inherits Recipes; ⇧Tab steps out to plain Groceries; empty Esc Esc cancels",
+  k("O", "Shift+Tab", "Escape", "Escape"),
 );

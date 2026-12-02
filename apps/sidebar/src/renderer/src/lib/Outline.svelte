@@ -183,7 +183,7 @@
       onboundary={handoff}
       ondraft={keepEditing}
       hasneighbor={hasNeighbor}
-      onnext={(text: string) => void saveEdit(text).then(() => openNew(false, true))}
+      onnext={(text: string) => void saveEdit(text).then(() => openNew(false))}
       onshift={(text: string, dir: 1 | -1) => void shiftEditing(text, dir)}
     />
   {/if}
