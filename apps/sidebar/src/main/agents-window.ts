@@ -39,6 +39,7 @@ export class AgentsWindow {
   private keptFocused = false;
   /** Optional float-on-top toggle (⌘⇧P). Defaults to false so Agents behaves like a normal macOS window. */
   private pinned = false;
+  private minimized = false;
   private pending: AgentsOpenTarget | null = null;
   private readyToShow = false;
   private rendererReady = false;
@@ -74,7 +75,7 @@ export class AgentsWindow {
   }
 
   isMinimized(): boolean {
-    return Boolean(this.win && !this.win.isDestroyed() && this.win.isMinimized());
+    return Boolean(this.win && !this.win.isDestroyed() && (this.minimized || this.win.isMinimized()));
   }
 
   send(channel: string, payload: unknown): void {
@@ -139,6 +140,7 @@ export class AgentsWindow {
 
   private resetWindow(): void {
     this.win = null;
+    this.minimized = false;
     this.readyToShow = false;
     this.rendererReady = false;
     this.showWhenReady = false;
@@ -212,12 +214,24 @@ export class AgentsWindow {
     win.on("close", (e) => {
       if (this.quitting) return;
       e.preventDefault();
+      this.minimized = false;
       win.hide();
     });
     win.on("closed", () => {
       if (this.win === win) this.resetWindow();
     });
-    win.on("show", () => this.o.onVisibilityChange());
+    win.on("minimize", () => {
+      this.minimized = true;
+      this.o.onVisibilityChange();
+    });
+    win.on("restore", () => {
+      this.minimized = false;
+      this.o.onVisibilityChange();
+    });
+    win.on("show", () => {
+      this.minimized = false;
+      this.o.onVisibilityChange();
+    });
     win.on("hide", () => {
       if (!win.isDestroyed()) win.webContents.setBackgroundThrottling(true);
       this.o.onVisibilityChange();

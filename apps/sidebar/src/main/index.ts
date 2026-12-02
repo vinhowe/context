@@ -151,6 +151,10 @@ function startUsage(dir: string, device: string): UsageLog {
   return u;
 }
 
+function isOpenInDock(win: { isVisible(): boolean; isMinimized(): boolean } | null): boolean {
+  return win !== null && (win.isVisible() || win.isMinimized());
+}
+
 /** The secondary real macOS windows (Writing + Agents) and the local T3 backend behind Agents. */
 function startCompanionWindows(
   sidebar: SidebarWindow,
@@ -160,8 +164,8 @@ function startCompanionWindows(
   let agentsWin: AgentsWindow | null = null;
   const syncDock = () => {
     if (process.platform !== "darwin") return;
-    const anyVisible = (writing?.isVisible() ?? false) || (agentsWin?.isVisible() ?? false);
-    app.setActivationPolicy(anyVisible ? "regular" : "accessory");
+    const anyInDock = isOpenInDock(writing) || isOpenInDock(agentsWin);
+    app.setActivationPolicy(anyInDock ? "regular" : "accessory");
   };
   const preload = join(here, "../preload/index.mjs");
   const dir = app.getPath("userData");

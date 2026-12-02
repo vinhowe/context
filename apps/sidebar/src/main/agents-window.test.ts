@@ -264,18 +264,22 @@ describe("AgentsWindow pre-warm and readiness lifecycle", () => {
     expect(FakeBrowserWindow.instances).toHaveLength(0);
   });
 
-  it("restores a minimized Agents window when shown again", () => {
+  it("restores a minimized Agents window when shown again and keeps isMinimized true across minimize/hide", () => {
     const { agents } = makeAgents();
     agents.show({ kind: "focus" });
     const win = FakeBrowserWindow.instances[0];
     expect(win).toBeDefined();
     if (!win) return;
     win.emit("ready-to-show");
-    win.minimized = true;
+    win.emit("minimize");
+    win.hide();
+    expect(agents.isVisible()).toBe(false);
     expect(agents.isMinimized()).toBe(true);
 
+    win.minimized = true;
     agents.show({ kind: "focus" });
     expect(win.minimized).toBe(false);
+    expect(agents.isMinimized()).toBe(false);
     expect(win.restoreCount).toBe(1);
     expect(win.focusCount).toBe(2);
   });
