@@ -41,6 +41,7 @@ final class CanvasEngineBridge {
   @ObservationIgnored var captureActiveWidgetSnapshot: (@MainActor (@escaping @MainActor @Sendable (String?) -> Void) -> Void)?
   @ObservationIgnored var captureWidgetSnapshotOwnerId: ObjectIdentifier?
   @ObservationIgnored var isCapturingWidgetSnapshot = false
+  @ObservationIgnored let liveWidgetTileBridge = LiveWidgetTileBridge()
   @ObservationIgnored var lastPresencePos: CGPoint?
   @ObservationIgnored var lastPresenceTool: CanvasToolMode?
   static let presenceThrottleSec: CFTimeInterval = 0.033
@@ -114,9 +115,7 @@ final class CanvasEngineBridge {
   @ObservationIgnored var perfResetToken: Int = 0
   @ObservationIgnored var perfIssueContextProvider: (@MainActor () -> String?)?
 
-  func formatPerfIssueContext() -> String? {
-    perfIssueContextProvider?()
-  }
+  func formatPerfIssueContext() -> String? { perfIssueContextProvider?() }
 
   func resetPerfMetrics() {
     perfResetToken &+= 1
@@ -253,6 +252,7 @@ final class CanvasEngineBridge {
     captureActiveWidgetSnapshot = nil
     captureWidgetSnapshotOwnerId = nil
     isCapturingWidgetSnapshot = false
+    liveWidgetTileBridge.detach()
     syncClient?.stop()
     syncClient = nil
     let nc = NotificationCenter.default
@@ -580,5 +580,4 @@ final class CanvasEngineBridge {
     }
     return view
   }
-
 }
