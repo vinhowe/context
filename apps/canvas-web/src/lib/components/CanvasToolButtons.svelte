@@ -72,7 +72,7 @@
 
   let dockEl: HTMLDivElement | undefined = $state();
   let canvasEl: HTMLCanvasElement | undefined = $state();
-  const buttonEls: (HTMLButtonElement | null)[] = new Array(TOOLS.length).fill(null);
+  const buttonEls = $state<(HTMLButtonElement | null)[]>(new Array(TOOLS.length).fill(null));
   let renderer: Toolbar3DRenderer | null = null;
   let webgpuReady = $state(false);
 

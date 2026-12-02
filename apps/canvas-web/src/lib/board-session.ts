@@ -259,7 +259,8 @@ class BoardSessionController<
       this.applyBoardInit(nextBridge, savedPrefs, boot.readOnly);
       this.activateBoard(cleanId, nextBridge, opts);
       return true;
-    } catch {
+    } catch (err) {
+      console.error("[canvas] Failed to load board:", cleanId, err);
       nextBridge?.dispose();
       return false;
     }
