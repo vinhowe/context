@@ -167,134 +167,128 @@ void describe("HtmlInCanvasPool feature detection & WebGPU texture lifecycle", (
     assert.equal(supportsHtmlInCanvas(null, gpuOn.device), false);
   });
 
-  void it("uploads via Chrome 156 captureElementImage and closes ElementImage handles", () => {
-    const origDoc = globalThis.document;
-    globalThis.document = {
-      createElement: (tag: string) => makeFakeElement(tag) as unknown as HTMLElement,
-    } as unknown as Document;
-
-    try {
-      const children: FakeEl[] = [];
-      let closedCount = 0;
-      const canvasBase = makeFakeElement("canvas");
-      const canvas = Object.assign(canvasBase, {
-        content: "fallback",
-        appendChild: (el: FakeEl) => {
-          children.push(el);
-          return el;
+  void it("uploads live drawable iframes via Chrome 156 captureElementImage and closes handles", () => {
+    let closedCount = 0;
+    const canvasBase = makeFakeElement("canvas");
+    const canvas = Object.assign(canvasBase, {
+      content: "fallback",
+      captureElementImage: () => ({
+        width: 760,
+        height: 620,
+        close: () => {
+          closedCount += 1;
         },
-        captureElementImage: () => ({
-          width: 760,
-          height: 620,
-          close: () => {
-            closedCount += 1;
-          },
-        }),
-      }) as unknown as DrawableCanvasLike;
+      }),
+    }) as unknown as DrawableCanvasLike;
 
-      const { device, pipeline, textures, drawCalls } = makeFakeGpu(true);
-      const pool = new HtmlInCanvasPool({ canvas, device, pipeline, sampler: {}, maxDim: 4096 });
-      pool.syncSources(new Map([["w-c156", { html: "<div>Retina</div>", title: "R", revisionKey: "r1" }]]));
-      assert.equal(pool.resolve(makeWidgetHtmlDesc("w-c156"), true), null);
+    const { device, pipeline, textures, drawCalls } = makeFakeGpu(true);
+    const pool = new HtmlInCanvasPool({ canvas, device, pipeline, sampler: {}, maxDim: 4096 });
+    const liveIframe = makeFakeElement("iframe") as unknown as HTMLIFrameElement;
+    pool.registerLiveElement("w-c156", liveIframe);
 
-      const iframe = children[0];
-      assert.ok(iframe);
-      iframe.dispatch("load");
+    const slot = pool.resolve(makeWidgetHtmlDesc("w-c156"));
+    assert.ok(slot);
+    assert.equal(slot.state, IMAGE_STATE_TEXTURE);
+    assert.equal(textures[0]!.width, 760);
+    assert.equal(textures[0]!.height, 620);
+    assert.equal(drawCalls.length, 1);
+    assert.equal(closedCount, 1);
 
-      const slot = pool.resolve(makeWidgetHtmlDesc("w-c156"), true);
-      assert.ok(slot);
-      assert.equal(slot.state, IMAGE_STATE_TEXTURE);
-      assert.equal(textures[0]!.width, 760);
-      assert.equal(textures[0]!.height, 620);
-      assert.equal(drawCalls.length, 1);
-      assert.equal(closedCount, 1);
-
-      // Cached steady-state frame does not re-capture or re-upload.
-      assert.ok(pool.resolve(makeWidgetHtmlDesc("w-c156"), true));
-      assert.equal(drawCalls.length, 1);
-      assert.equal(closedCount, 1);
-      pool.dispose();
-    } finally {
-      globalThis.document = origDoc;
-    }
+    // Cached steady-state frame does not re-capture or re-upload.
+    assert.ok(pool.resolve(makeWidgetHtmlDesc("w-c156")));
+    assert.equal(drawCalls.length, 1);
+    assert.equal(closedCount, 1);
+    assert.equal(pool.resolve(makeWidgetHtmlDesc("unregistered")), null);
+    pool.dispose();
+    assert.equal(textures[0]!.destroyed, true);
   });
 
-  void it("mounts scriptless drawable iframes, uploads on load & paint, and cleans up on dispose", () => {
-    const created: FakeEl[] = [];
+  void it("uploads live drawable iframes via Chrome 158 getElementImageDefaultSize and snapshots live GPU textures", async () => {
     const origDoc = globalThis.document;
+    const origImageData = globalThis.ImageData;
+    globalThis.ImageData = class FakeImageData {
+      data: Uint8ClampedArray;
+      width: number;
+      height: number;
+      constructor(data: Uint8ClampedArray, w: number, h: number) {
+        this.data = data;
+        this.width = w;
+        this.height = h;
+      }
+    } as unknown as typeof ImageData;
     globalThis.document = {
-      createElement: (tag: string) => {
-        const el = makeFakeElement(tag);
-        created.push(el);
-        return el as unknown as HTMLElement;
-      },
+      createElement: () => ({
+        width: 0,
+        height: 0,
+        getContext: () => ({ putImageData: () => undefined, drawImage: () => undefined }),
+        toDataURL: () => "data:image/png;base64,iVBORw0KGgo=",
+      }),
     } as unknown as Document;
 
     try {
-      const children: FakeEl[] = [];
-      let paintRequests = 0;
       const canvasBase = makeFakeElement("canvas");
       const canvas = Object.assign(canvasBase, {
         content: "fallback",
-        appendChild: (el: FakeEl) => {
-          children.push(el);
-          return el;
-        },
-        requestPaint: () => {
-          paintRequests += 1;
-        },
         getElementImageDefaultSize: () => ({ width: 560, height: 360 }),
       }) as unknown as DrawableCanvasLike;
 
       const { device, pipeline, textures, drawCalls } = makeFakeGpu(true);
-      const pool = new HtmlInCanvasPool({ canvas, device, pipeline, sampler: {}, maxDim: 4096 });
-      let dirtyCount = 0;
-      pool.setOnDirty(() => {
-        dirtyCount += 1;
+      let copyCalls = 0;
+      let submitted = 0;
+      let bufferDestroyed = false;
+      device.queue.submit = () => {
+        submitted += 1;
+      };
+      device.createCommandEncoder = () => ({
+        beginRenderPass: () => ({
+          setPipeline: () => undefined,
+          setBindGroup: () => undefined,
+          draw: () => undefined,
+          end: () => undefined,
+        }),
+        copyTextureToBuffer: () => {
+          copyCalls += 1;
+        },
+        finish: () => ({}),
       });
+      device.createBuffer = (d) => ({
+        size: d.size,
+        mapAsync: () => Promise.resolve(),
+        getMappedRange: () => new ArrayBuffer(d.size),
+        unmap: () => undefined,
+        destroy: () => {
+          bufferDestroyed = true;
+        },
+      });
+
+      const pool = new HtmlInCanvasPool({ canvas, device, pipeline, sampler: {}, maxDim: 4096 });
       assert.equal(canvasBase.getAttribute("content"), "drawable");
+      const liveIframe = makeFakeElement("iframe") as unknown as HTMLIFrameElement;
+      pool.registerLiveElement("w-1", liveIframe);
 
-      pool.syncSources(new Map([["w-1", { html: "<div>Hello</div>", title: "T", revisionKey: "r1" }]]));
-      // Before iframe load completes, returns null so fallback snapshot or loading state renders cleanly.
-      assert.equal(pool.resolve(makeWidgetHtmlDesc("w-1"), false), null);
-      assert.equal(children.length, 1);
-      const iframe = children[0];
-      assert.ok(iframe);
-      assert.equal(iframe.getAttribute("drawable"), "");
-      assert.equal(iframe.getAttribute("sandbox"), "allow-same-origin");
-      assert.equal(iframe.getAttribute("inert"), "");
-
-      // Simulate iframe load -> triggers dirty & uploads via drawElementImageToTexture.
-      iframe.dispatch("load");
-      assert.equal(paintRequests, 1);
-      assert.equal(dirtyCount, 1);
-
-      const slot1 = pool.resolve(makeWidgetHtmlDesc("w-1"), false);
+      const slot1 = pool.resolve(makeWidgetHtmlDesc("w-1"));
       assert.ok(slot1);
       assert.equal(slot1.state, IMAGE_STATE_TEXTURE);
       assert.equal(drawCalls.length, 1);
-      assert.equal(textures.length, 1);
       assert.equal(textures[0]!.width, 560);
       assert.equal(textures[0]!.height, 360);
 
-      // Second frame with no changes reuses cached texture (zero extra GPU uploads).
-      const slot2 = pool.resolve(makeWidgetHtmlDesc("w-1"), false);
-      assert.ok(slot2);
-      assert.equal(drawCalls.length, 1);
-
-      // Paint event on canvas marks iframe dirty and re-uploads into the existing texture.
-      canvasBase.dispatch("paint", { changedElements: [iframe as unknown as Element] });
-      assert.equal(dirtyCount, 2);
-      assert.ok(pool.resolve(makeWidgetHtmlDesc("w-1"), false));
-      assert.equal(drawCalls.length, 2);
-      assert.equal(textures.length, 1);
-
-      // Dispose destroys textures and detaches iframe.
-      pool.dispose();
+      // captureLiveSnapshot submits GPU copy synchronously so immediate unregister still yields the frame.
+      const pending = pool.captureLiveSnapshot("w-1");
+      assert.ok(pending);
+      assert.equal(copyCalls, 1);
+      assert.equal(submitted, 1);
+      pool.unregisterLiveElement("w-1", liveIframe);
       assert.equal(textures[0]!.destroyed, true);
-      assert.equal(iframe.removed, true);
+
+      const url = await pending;
+      assert.equal(url, "data:image/png;base64,iVBORw0KGgo=");
+      assert.equal(bufferDestroyed, true);
+      assert.equal(pool.captureLiveSnapshot("w-1"), null);
+      pool.dispose();
     } finally {
       globalThis.document = origDoc;
+      globalThis.ImageData = origImageData;
     }
   });
 
@@ -330,7 +324,7 @@ void describe("HtmlInCanvasPool feature detection & WebGPU texture lifecycle", (
     assert.equal(paintRequests, 1);
     assert.equal(dirty, 1);
 
-    const s1 = pool.resolve(makeWidgetHtmlDesc("w-live"), false);
+    const s1 = pool.resolve(makeWidgetHtmlDesc("w-live"));
     assert.ok(s1);
     assert.equal(s1.state, IMAGE_STATE_TEXTURE);
     assert.equal(drawCalls.length, 1);
@@ -339,13 +333,13 @@ void describe("HtmlInCanvasPool feature detection & WebGPU texture lifecycle", (
     // Notify repaint triggers another GPU upload on next resolve.
     pool.notifyLiveRepaint("w-live");
     assert.equal(paintRequests, 2);
-    assert.ok(pool.resolve(makeWidgetHtmlDesc("w-live"), false));
+    assert.ok(pool.resolve(makeWidgetHtmlDesc("w-live")));
     assert.equal(drawCalls.length, 2);
 
     // Transient missing paint record preserves the last valid texture instead of flashing blank.
     failCapture = true;
     pool.notifyLiveRepaint("w-live");
-    const preserved = pool.resolve(makeWidgetHtmlDesc("w-live"), false);
+    const preserved = pool.resolve(makeWidgetHtmlDesc("w-live"));
     assert.ok(preserved);
     assert.equal(preserved.state, IMAGE_STATE_TEXTURE);
     assert.equal(drawCalls.length, 2);

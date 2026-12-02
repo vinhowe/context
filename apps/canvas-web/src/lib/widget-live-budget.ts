@@ -1,4 +1,3 @@
-import type { WidgetHtmlSource } from "./gpu/html-in-canvas.ts";
 import type { VisibleWidget } from "./wasm/widget-types.ts";
 
 /** Hard cap on simultaneously mounted live HTML widget iframes to bound RAM & compositor layers. */
@@ -133,25 +132,6 @@ export function projectWidgetPointToCanvas(
   const cos = Math.cos(widget.rotation_rad);
   const sin = Math.sin(widget.rotation_rad);
   return { x: cx + rx * cos - ry * sin, y: cy + rx * sin + ry * cos };
-}
-
-/** Build the HTML-in-Canvas source map for visible widgets, preferring live DOM snapshots when captured. */
-export function buildWidgetHtmlSources(
-  visible: readonly VisibleWidget[],
-  domSnapshots: ReadonlyMap<string, { html: string; rev: number }>,
-): Map<string, WidgetHtmlSource> {
-  const out = new Map<string, WidgetHtmlSource>();
-  for (const w of visible) {
-    const live = domSnapshots.get(w.node_id);
-    const html = live?.html ?? w.html ?? "";
-    if (html.trim().length === 0) continue;
-    out.set(w.node_id, {
-      html,
-      title: w.title ?? w.bundle_id,
-      revisionKey: live ? `dom:${live.rev}` : `src:${w.state_json.length}`,
-    });
-  }
-  return out;
 }
 
 /**

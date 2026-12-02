@@ -1,5 +1,4 @@
 import type { ImageAssetDescriptor } from "../wasm/types.ts";
-import type { WidgetHtmlSource } from "./html-in-canvas.ts";
 
 export interface HoverReticle {
   x: number;
@@ -78,10 +77,10 @@ export interface SurfaceRenderer {
   diagnostics?(): RendererDiagnostics;
   setOverlayCanvas?(canvas: HTMLCanvasElement | null): void;
   setMediaContext?(ctx: MediaRenderContext): void;
-  setWidgetSources?(sources: ReadonlyMap<string, WidgetHtmlSource>): void;
   registerLiveWidgetElement?(nodeId: string, iframe: HTMLIFrameElement): void;
   unregisterLiveWidgetElement?(nodeId: string, iframe: HTMLIFrameElement): void;
   notifyLiveWidgetRepaint?(nodeId: string): void;
+  captureLiveWidgetSnapshot?(nodeId: string): Promise<string | null> | null;
   uploadLiveVideoFrame?(frameId: string, videoFrame: VideoFrame, seq: number): void;
   evictLiveFrame?(frameId: string): void;
   retainLiveFrames?(activeIds: ReadonlySet<string>): void;
