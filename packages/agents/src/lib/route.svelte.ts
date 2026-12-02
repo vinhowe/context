@@ -117,15 +117,21 @@ function saveRoute(next: Route): void {
 }
 
 function hashForRoute(next: Route): string {
-  if (next.view === "outliner") return "outliner";
-  if (next.view === "canvas") return "canvas";
-  if (next.view === "new") return "";
-  if (next.view === "issues") {
-    return next.issueId ? `issues/${next.tab}/${encodeURIComponent(next.issueId)}` : `issues/${next.tab}`;
+  switch (next.view) {
+    case "new":
+      return "";
+    case "outliner":
+    case "canvas":
+    case "browser":
+    case "extensions":
+      return next.view;
+    case "issues":
+      return next.issueId ? `issues/${next.tab}/${encodeURIComponent(next.issueId)}` : `issues/${next.tab}`;
+    case "thread":
+      return next.environmentId
+        ? `t/${encodeURIComponent(next.environmentId)}/${encodeURIComponent(next.threadId)}`
+        : `t/${encodeURIComponent(next.threadId)}`;
   }
-  return next.environmentId
-    ? `t/${encodeURIComponent(next.environmentId)}/${encodeURIComponent(next.threadId)}`
-    : `t/${encodeURIComponent(next.threadId)}`;
 }
 
 let hashRouting = true;
