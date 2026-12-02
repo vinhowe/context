@@ -14,18 +14,9 @@ export interface LiveAppFrameSpec {
   readonly active: boolean;
 }
 
-interface LiveAppFrameVideo {
+export interface LiveAppFrameVideo {
   readonly frameId: string;
   readonly videoFrame: VideoFrame;
-  readonly seq: number;
-}
-
-export interface LiveAppFrameBitmap {
-  readonly frameId: string;
-  readonly width: number;
-  readonly height: number;
-  /** Raw BGRA8 pixel buffer from Electron `NativeImage.toBitmap()` (uploaded natively to `bgra8unorm`). */
-  readonly bgra: Uint8Array;
   readonly seq: number;
 }
 
@@ -71,8 +62,7 @@ export interface LiveAppFrameLintReport {
 
 export interface LiveAppFrameBridge {
   syncFrames(specs: readonly LiveAppFrameSpec[]): void;
-  onFramePaint(cb: (frame: LiveAppFrameBitmap) => void): () => void;
-  onFrameVideo?: (cb: (frame: LiveAppFrameVideo) => void) => () => void;
+  onFrameVideo(cb: (frame: LiveAppFrameVideo) => void): () => void;
   onFrameStatus(cb: (status: LiveAppFrameStatus) => void): () => void;
   sendInput(frameId: string, event: LiveAppFrameInputEvent): void;
   reload(frameId: string): void;

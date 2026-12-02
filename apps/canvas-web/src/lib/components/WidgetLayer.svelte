@@ -57,14 +57,12 @@
             {widget}
             nonce={p.resetNonce}
             interactive={p.widgetsInteractive}
-            showDone={isActive}
             liveInCanvas={p.liveHtmlInCanvas}
             liveCanvasHost={p.liveCanvasHost}
             dragHandlers={p.widgetDrag}
             onWheel={p.onWidgetWheel}
             onMessage={p.onMessage}
             onTimeout={p.onTimeout}
-            onDone={p.onDone}
           />
         {/if}
       </div>

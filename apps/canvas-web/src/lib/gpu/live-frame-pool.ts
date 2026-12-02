@@ -1,4 +1,3 @@
-import type { LiveAppFrameBitmap } from "../live-frames.ts";
 import { makeImageTextureBindGroup, type ResolvedSlot } from "./image-assets.ts";
 import { IMAGE_STATE_TEXTURE } from "./image-shader.ts";
 import { TEX_USAGE_COPY_DST, TEX_USAGE_RENDER_TARGET, TEX_USAGE_SAMPLED } from "./webgpu-helpers.ts";
@@ -11,13 +10,12 @@ interface LiveFrameTextureEntry {
   bindGroup: unknown;
   width: number;
   height: number;
-  format: "bgra8unorm" | "rgba8unorm";
   seq: number;
 }
 
 /**
- * Manages live WebGPU textures fed by Electron offscreen `WebContents` paint events.
- * Supports zero-copy GPU `VideoFrame` uploads (`useSharedTexture`) and raw BGRA fallback.
+ * Manages live WebGPU textures fed by Electron offscreen `WebContents` zero-copy `sharedTexture`
+ * `VideoFrame` uploads (`IOSurface` / `DXGI` / `DMA-BUF`).
  */
 export class LiveFrameTexturePool {
   private readonly device: GpuDeviceLike;
@@ -28,7 +26,6 @@ export class LiveFrameTexturePool {
   private onDirty: (() => void) | undefined;
   private disposed = false;
   private videoUploads = 0;
-  private bitmapUploads = 0;
   private failedUploads = 0;
   private lastUploadError: string | null = null;
 
@@ -50,22 +47,6 @@ export class LiveFrameTexturePool {
     this.onDirty = cb;
   }
 
-  uploadFrame(frame: LiveAppFrameBitmap): boolean {
-    if (this.disposed || !this.isValidFrame(frame)) return false;
-    const { frameId, width, height, bgra, seq } = frame;
-    const existing = this.entries.get(frameId);
-    if (existing && seq < existing.seq) return false;
-
-    const expectedBytes = width * height * 4;
-    const entry = this.ensureTextureEntry(frameId, { width, height, format: "bgra8unorm" }, existing);
-    const bytes = bgra.byteLength === expectedBytes ? bgra : bgra.subarray(0, expectedBytes);
-    this.device.queue.writeTexture({ texture: entry.texture }, bytes, { bytesPerRow: width * 4 }, [width, height]);
-    entry.seq = seq;
-    this.bitmapUploads += 1;
-    this.onDirty?.();
-    return true;
-  }
-
   /** Zero-copy GPU-to-GPU upload from an Electron `sharedTexture` `VideoFrame` (IOSurface / DXGI / DMA-BUF). */
   uploadVideoFrame(frameId: string, videoFrame: VideoFrame, seq: number): boolean {
     try {
@@ -74,7 +55,7 @@ export class LiveFrameTexturePool {
       if (this.disposed || !this.isValidDims(width, height)) return false;
       const existing = this.entries.get(frameId);
       if (existing && seq < existing.seq) return false;
-      const entry = this.ensureTextureEntry(frameId, { width, height, format: "rgba8unorm" }, existing);
+      const entry = this.ensureTextureEntry(frameId, width, height, existing);
       this.device.queue.copyExternalImageToTexture({ source: videoFrame }, { texture: entry.texture }, [width, height]);
       entry.seq = seq;
       this.videoUploads += 1;
@@ -92,14 +73,12 @@ export class LiveFrameTexturePool {
   stats(): {
     activeCount: number;
     videoUploads: number;
-    bitmapUploads: number;
     failedUploads: number;
     lastUploadError: string | null;
   } {
     return {
       activeCount: this.entries.size,
       videoUploads: this.videoUploads,
-      bitmapUploads: this.bitmapUploads,
       failedUploads: this.failedUploads,
       lastUploadError: this.lastUploadError,
     };
@@ -107,10 +86,6 @@ export class LiveFrameTexturePool {
 
   private isValidDims(width: number, height: number): boolean {
     return width > 0 && height > 0 && width <= this.maxDim && height <= this.maxDim;
-  }
-
-  private isValidFrame(frame: LiveAppFrameBitmap): boolean {
-    return this.isValidDims(frame.width, frame.height) && frame.bgra.byteLength >= frame.width * frame.height * 4;
   }
 
   resolve(frameId: string | undefined): ResolvedSlot | null {
@@ -147,31 +122,26 @@ export class LiveFrameTexturePool {
 
   private ensureTextureEntry(
     frameId: string,
-    spec: { width: number; height: number; format: "bgra8unorm" | "rgba8unorm" },
+    width: number,
+    height: number,
     existing: LiveFrameTextureEntry | undefined,
   ): LiveFrameTextureEntry {
-    const { width, height, format } = spec;
-    if (existing?.width === width && existing.height === height && existing.format === format) {
+    if (existing?.width === width && existing.height === height) {
       this.entries.delete(frameId);
       this.entries.set(frameId, existing);
       return existing;
     }
     existing?.texture.destroy();
-    const usage =
-      format === "rgba8unorm"
-        ? TEX_USAGE_SAMPLED | TEX_USAGE_COPY_DST | TEX_USAGE_RENDER_TARGET
-        : TEX_USAGE_SAMPLED | TEX_USAGE_COPY_DST;
     const texture = this.device.createTexture({
       size: [width, height],
-      format,
-      usage,
+      format: "rgba8unorm",
+      usage: TEX_USAGE_SAMPLED | TEX_USAGE_COPY_DST | TEX_USAGE_RENDER_TARGET,
     });
     const entry: LiveFrameTextureEntry = {
       texture,
       bindGroup: makeImageTextureBindGroup(this.device, this.pipeline, this.sampler, texture),
       width,
       height,
-      format,
       seq: -1,
     };
     this.entries.set(frameId, entry);

@@ -44,12 +44,14 @@
   onTimeout={session.widgetActions.onTimeout}
   onDone={session.widgetActions.onDone}
 />
-<canvas
-  bind:this={overlayCanvasEl}
-  aria-hidden="true"
-  class="pointer-events-none absolute inset-0 block h-full w-full"
-  style:z-index={CANVAS_Z.widgetOverlay}
-></canvas>
+{#if !session.liveHtmlInCanvas}
+  <canvas
+    bind:this={overlayCanvasEl}
+    aria-hidden="true"
+    class="pointer-events-none absolute inset-0 block h-full w-full"
+    style:z-index={CANVAS_Z.widgetOverlay}
+  ></canvas>
+{/if}
 {#if session.view.editSession}
   <CardEditorOverlay
     session={session.view.editSession}

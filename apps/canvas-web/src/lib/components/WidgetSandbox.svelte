@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { Copy } from "@context/dev-review";
-  import { Check, GripHorizontal } from "@lucide/svelte";
+  import { GripHorizontal } from "@lucide/svelte";
   import { onDestroy, untrack } from "svelte";
   import type { LiveHtmlInCanvasHost, WidgetDragHandlers } from "#lib/canvas-widget-bindings";
   import {
@@ -16,14 +15,12 @@
     widget: VisibleWidget;
     nonce: number;
     interactive: boolean;
-    showDone: boolean;
     liveInCanvas?: boolean | undefined;
     liveCanvasHost?: LiveHtmlInCanvasHost | undefined;
     dragHandlers?: WidgetDragHandlers | undefined;
     onWheel?: ((widget: VisibleWidget, wheel: WidgetWheelPayload) => void) | undefined;
     onMessage: (nodeId: string, raw: unknown) => boolean;
     onTimeout: (nodeId: string) => void;
-    onDone: () => void;
   }
 
   const p: Props = $props();
@@ -301,11 +298,7 @@
       class="relative h-full w-full overflow-hidden rounded-[inherit] transition-opacity duration-75 {p.interactive &&
       isReady
         ? 'pointer-events-auto'
-        : 'pointer-events-none'} {isReady
-        ? p.showDone
-          ? 'border border-foreground/45 bg-surface opacity-100 shadow-md'
-          : 'bg-surface opacity-100'
-        : 'bg-transparent opacity-0'}"
+        : 'pointer-events-none'} {isReady ? 'bg-surface opacity-100' : 'bg-transparent opacity-0'}"
     >
       <iframe
         bind:this={domIframeEl}
@@ -319,17 +312,5 @@
         style:transform="scale({worldZoom})"
       ></iframe>
     </div>
-  {/if}
-
-  {#if p.showDone && isReady}
-    <button
-      type="button"
-      data-widget-done
-      onclick={() => p.onDone()}
-      class="pointer-events-auto absolute top-1.5 right-1.5 z-10 inline-flex items-center gap-1 rounded-[6px] border border-border bg-surface/95 px-2 py-0.5 text-[11px] font-medium text-foreground shadow-xs hover:bg-accent"
-    >
-      <Check class="size-3" />
-      <Copy id="widget.done" />
-    </button>
   {/if}
 </div>

@@ -1,4 +1,3 @@
-import type { LiveAppFrameBitmap } from "../live-frames.ts";
 import type { ImageAssetDescriptor } from "../wasm/types.ts";
 import type { WidgetHtmlSource } from "./html-in-canvas.ts";
 
@@ -58,7 +57,6 @@ export interface RendererDiagnostics {
   readonly liveFrames: {
     readonly activeCount: number;
     readonly videoUploads: number;
-    readonly bitmapUploads: number;
     readonly failedUploads: number;
     readonly lastUploadError: string | null;
   };
@@ -84,7 +82,6 @@ export interface SurfaceRenderer {
   registerLiveWidgetElement?(nodeId: string, iframe: HTMLIFrameElement): void;
   unregisterLiveWidgetElement?(nodeId: string, iframe: HTMLIFrameElement): void;
   notifyLiveWidgetRepaint?(nodeId: string): void;
-  uploadLiveFrame?(frame: LiveAppFrameBitmap): void;
   uploadLiveVideoFrame?(frameId: string, videoFrame: VideoFrame, seq: number): void;
   evictLiveFrame?(frameId: string): void;
   retainLiveFrames?(activeIds: ReadonlySet<string>): void;
