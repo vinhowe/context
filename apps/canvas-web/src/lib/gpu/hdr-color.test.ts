@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
 import { IMAGE_WGSL } from "./image-shader.ts";
-import { RETICLE_WGSL } from "./reticle-shader.ts";
+import { createUploadPacer } from "./mipmap.ts";
+import { INK_ATLAS_WGSL, RETICLE_WGSL } from "./reticle-shader.ts";
 import { GRID_WGSL, INK_WGSL, RECT_WGSL } from "./shaders.ts";
 import { SLUG_WGSL } from "./slug-shader.ts";
 import { isLinearSurfaceFormat, writeFrameUniforms } from "./webgpu-helpers.ts";
@@ -58,6 +59,7 @@ void describe("HDR Slice 1: unified extended linear sRGB (scRGB) color pipeline 
       ["GRID_WGSL", GRID_WGSL],
       ["RECT_WGSL", RECT_WGSL],
       ["INK_WGSL", INK_WGSL],
+      ["INK_ATLAS_WGSL", INK_ATLAS_WGSL],
       ["IMAGE_WGSL", IMAGE_WGSL],
       ["RETICLE_WGSL", RETICLE_WGSL],
       ["SLUG_WGSL", SLUG_WGSL],
@@ -70,6 +72,20 @@ void describe("HDR Slice 1: unified extended linear sRGB (scRGB) color pipeline 
     assert.match(GRID_WGSL, /fn linear_srgb_to_linear_p3\(/);
     const gridFs = GRID_WGSL.slice(GRID_WGSL.indexOf("@fragment"));
     assert.doesNotMatch(gridFs, /\blog2\b|\bexp2\b|oklch_to_surface/);
+    for (const [name, wgsl] of [
+      ["RECT_WGSL", RECT_WGSL],
+      ["INK_WGSL", INK_WGSL],
+      ["INK_ATLAS_WGSL", INK_ATLAS_WGSL],
+      ["RETICLE_WGSL", RETICLE_WGSL],
+      ["SLUG_WGSL", SLUG_WGSL],
+    ] as const) {
+      const fs = wgsl.slice(wgsl.indexOf("@fragment"));
+      assert.doesNotMatch(
+        fs,
+        /encode_surface_rgb|linear_to_srgb/,
+        `${name} fs_main must not run per-pixel gamma pow() on flat colors`,
+      );
+    }
     assert.doesNotMatch(SLUG_WGSL, /pow\(raw_cov,\s*mix\(0\.72,\s*1\.28,\s*lum\)\)/);
 
     for (const metalFile of [
@@ -82,5 +98,30 @@ void describe("HDR Slice 1: unified extended linear sRGB (scRGB) color pipeline 
     }
     const slugMetal = readFileSync(resolve(REPO_ROOT, "apps/canvas-ipad/Sources/SlugShaders.metal"), "utf8");
     assert.match(slugMetal, /pow\(raw_cov,\s*mix\(0\.72f,\s*1\.28f,\s*lum\)\)/);
+  });
+
+  void it("upload pacer yields a frame even after a slow >12ms upload completes", async () => {
+    let now = 100;
+    let rafCount = 0;
+    const origRaf = globalThis.requestAnimationFrame;
+    globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+      rafCount++;
+      queueMicrotask(() => cb(now));
+      return rafCount;
+    }) as typeof globalThis.requestAnimationFrame;
+    try {
+      const pace = createUploadPacer(() => now);
+      await Promise.all([
+        pace(async () => {
+          now += 25;
+        }),
+        pace(async () => {
+          now += 5;
+        }),
+      ]);
+      assert.equal(rafCount, 1);
+    } finally {
+      globalThis.requestAnimationFrame = origRaf;
+    }
   });
 });

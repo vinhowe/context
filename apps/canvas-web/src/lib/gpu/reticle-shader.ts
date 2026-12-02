@@ -26,10 +26,10 @@ struct ReticleUniforms {
 struct VsOut {
   @builtin(position) pos: vec4<f32>,
   @location(0) local_px: vec2<f32>,
-  @location(1) radius_px: f32,
-  @location(2) kind: f32,
-  @location(3) color: vec4<f32>,
-  @location(4) is_dark: f32,
+  @location(1) @interpolate(flat) radius_px: f32,
+  @location(2) @interpolate(flat) kind: f32,
+  @location(3) @interpolate(flat) color: vec4<f32>,
+  @location(4) @interpolate(flat) is_dark: f32,
 };
 
 @vertex
@@ -51,7 +51,7 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VsOut {
   out.local_px = local;
   out.radius_px = ret.radius_px;
   out.kind = ret.kind;
-  out.color = ret.color;
+  out.color = vec4<f32>(encode_surface_rgb(ret.color.rgb, cam.is_linear), ret.color.a);
   out.is_dark = cam.is_dark;
   return out;
 }
@@ -70,12 +70,11 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let ring_cov =
       (1.0 - smoothstep(r + 1.15 - aa, r + 1.15 + aa, dist))
       * smoothstep(r - 0.35 - aa, r - 0.35 + aa, dist);
-    let dot_rgb = encode_surface_rgb(in.color.rgb, cam.is_linear);
     let out_a = max(fill_cov * 0.92, ring_cov * 0.72);
     if (out_a < 0.002) {
       discard;
     }
-    return vec4<f32>(mix(contrast, dot_rgb, fill_cov), out_a);
+    return vec4<f32>(mix(contrast, in.color.rgb, fill_cov), out_a);
   }
 
   let r = max(in.radius_px, 4.0);
@@ -111,7 +110,7 @@ struct CompositeEntry {
 struct VsOut {
   @builtin(position) pos: vec4<f32>,
   @location(0) uv: vec2<f32>,
-  @location(1) opacity: f32,
+  @location(1) @interpolate(flat) opacity: f32,
 };
 
 @vertex
@@ -181,10 +180,10 @@ struct AtlasTile {
 struct VsOut {
   @builtin(position) pos: vec4<f32>,
   @location(0) screen_px: vec2<f32>,
-  @location(1) a_px: vec2<f32>,
-  @location(2) b_px: vec2<f32>,
-  @location(3) radii_px: vec2<f32>,
-  @location(4) color: vec4<f32>,
+  @location(1) @interpolate(flat) a_px: vec2<f32>,
+  @location(2) @interpolate(flat) b_px: vec2<f32>,
+  @location(3) @interpolate(flat) radii_px: vec2<f32>,
+  @location(4) @interpolate(flat) color: vec4<f32>,
 };
 
 @vertex
@@ -218,7 +217,7 @@ fn vs_main(
   out.a_px = a;
   out.b_px = b;
   out.radii_px = vec2<f32>(r0, r1);
-  out.color = seg.color;
+  out.color = vec4<f32>(encode_surface_rgb(seg.color.rgb, cam.is_linear), seg.color.a);
   return out;
 }
 
@@ -234,6 +233,6 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   if (alpha < 0.002) {
     discard;
   }
-  return vec4<f32>(encode_surface_rgb(in.color.rgb, cam.is_linear), alpha);
+  return vec4<f32>(in.color.rgb, alpha);
 }
 `;
