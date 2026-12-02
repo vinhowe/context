@@ -189,11 +189,23 @@
     background: transparent;
     color: var(--color-foreground);
     cursor: pointer;
-    transition:
-      background 140ms ease,
-      box-shadow 140ms ease;
+    transition: background 140ms ease;
     user-select: none;
     -webkit-user-select: none;
+  }
+
+  .pod-btn::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(0);
+    transition:
+      opacity 140ms ease,
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 160ms ease;
   }
 
   .pod-btn:hover {
@@ -201,12 +213,35 @@
   }
 
   .pod-btn.active {
-    background: linear-gradient(180deg, oklch(0.425 0 0) 0%, oklch(0.375 0 0) 100%);
     color: var(--color-background);
+  }
+
+  .pod-btn.active:hover {
+    background: transparent;
+  }
+
+  /* Extruded active keycap tile: crisp dimensional top bevel + solid bottom skirt */
+  .pod-btn.active::before {
+    opacity: 1;
+    transform: translateY(-1.5px);
+    background: linear-gradient(180deg, oklch(0.44 0 0) 0%, oklch(0.365 0 0) 100%);
     box-shadow:
-      0 4px 14px rgba(0, 0, 0, 0.22),
-      inset 0 1px 0 rgba(255, 255, 255, 0.16),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.24);
+      inset 0 2px 0 oklch(0.62 0 0 / 0.72),
+      inset 0 0 0 1px oklch(0.56 0 0 / 0.28),
+      inset 0 -1.5px 0 rgba(0, 0, 0, 0.36),
+      0 2px 0 oklch(0.24 0 0),
+      0 3.5px 6px rgba(0, 0, 0, 0.22),
+      0 7px 16px rgba(0, 0, 0, 0.14);
+  }
+
+  .pod-btn.active:active::before {
+    transform: translateY(0);
+    box-shadow:
+      inset 0 1.5px 0 oklch(0.58 0 0 / 0.55),
+      inset 0 0 0 1px oklch(0.54 0 0 / 0.24),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.32),
+      0 0.5px 0 oklch(0.24 0 0),
+      0 2px 6px rgba(0, 0, 0, 0.18);
   }
 
   .pod-btn:focus-visible {
@@ -228,12 +263,28 @@
       background: rgba(255, 255, 255, 0.06);
     }
 
-    :global(html:not([data-theme="light"]):not(.light)) .pod-btn.active {
-      background: linear-gradient(180deg, oklch(0.825 0 0) 0%, oklch(0.775 0 0) 100%);
+    :global(html:not([data-theme="light"]):not(.light)) .pod-btn.active:hover {
+      background: transparent;
+    }
+
+    :global(html:not([data-theme="light"]):not(.light)) .pod-btn.active::before {
+      background: linear-gradient(180deg, oklch(0.845 0 0) 0%, oklch(0.765 0 0) 100%);
       box-shadow:
-        0 4px 14px rgba(0, 0, 0, 0.38),
-        inset 0 1px 0 rgba(255, 255, 255, 0.5),
-        inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+        inset 0 2.5px 0 oklch(0.98 0 0 / 0.92),
+        inset 0 0 0 1px oklch(0.94 0 0 / 0.42),
+        inset 0 -1.5px 0 rgba(0, 0, 0, 0.16),
+        0 2px 0 oklch(0.55 0 0),
+        0 3.5px 8px rgba(0, 0, 0, 0.42),
+        0 7px 18px rgba(0, 0, 0, 0.28);
+    }
+
+    :global(html:not([data-theme="light"]):not(.light)) .pod-btn.active:active::before {
+      box-shadow:
+        inset 0 1.5px 0 oklch(0.96 0 0 / 0.78),
+        inset 0 0 0 1px oklch(0.92 0 0 / 0.34),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.14),
+        0 0.5px 0 oklch(0.55 0 0),
+        0 2px 6px rgba(0, 0, 0, 0.32);
     }
   }
 
@@ -252,13 +303,31 @@
     background: rgba(255, 255, 255, 0.06);
   }
 
-  :global(html.dark) .pod-btn.active,
-  :global(html[data-theme="dark"]) .pod-btn.active {
-    background: linear-gradient(180deg, oklch(0.825 0 0) 0%, oklch(0.775 0 0) 100%);
+  :global(html.dark) .pod-btn.active:hover,
+  :global(html[data-theme="dark"]) .pod-btn.active:hover {
+    background: transparent;
+  }
+
+  :global(html.dark) .pod-btn.active::before,
+  :global(html[data-theme="dark"]) .pod-btn.active::before {
+    background: linear-gradient(180deg, oklch(0.845 0 0) 0%, oklch(0.765 0 0) 100%);
     box-shadow:
-      0 4px 14px rgba(0, 0, 0, 0.38),
-      inset 0 1px 0 rgba(255, 255, 255, 0.5),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+      inset 0 2.5px 0 oklch(0.98 0 0 / 0.92),
+      inset 0 0 0 1px oklch(0.94 0 0 / 0.42),
+      inset 0 -1.5px 0 rgba(0, 0, 0, 0.16),
+      0 2px 0 oklch(0.55 0 0),
+      0 3.5px 8px rgba(0, 0, 0, 0.42),
+      0 7px 18px rgba(0, 0, 0, 0.28);
+  }
+
+  :global(html.dark) .pod-btn.active:active::before,
+  :global(html[data-theme="dark"]) .pod-btn.active:active::before {
+    box-shadow:
+      inset 0 1.5px 0 oklch(0.96 0 0 / 0.78),
+      inset 0 0 0 1px oklch(0.92 0 0 / 0.34),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.14),
+      0 0.5px 0 oklch(0.55 0 0),
+      0 2px 6px rgba(0, 0, 0, 0.32);
   }
 
   .pod-pip {

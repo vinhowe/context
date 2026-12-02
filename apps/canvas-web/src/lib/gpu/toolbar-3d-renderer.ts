@@ -100,7 +100,7 @@ export class Toolbar3DRenderer {
     if (idx === this.activeIdx) return;
     this.activeIdx = idx;
     const sp = this.springs[idx];
-    if (sp) sp.lift.vel += 3.2;
+    if (sp) sp.lift.vel += 1.4;
     this.wake();
   }
 

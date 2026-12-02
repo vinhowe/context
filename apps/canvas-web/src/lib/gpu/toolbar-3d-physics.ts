@@ -55,19 +55,19 @@ function computePoseTargets(
   br: ButtonMetric,
   ptr: FramePointerState,
 ): { rx: number; ry: number; lift: number } {
-  const lift = i === ptr.activeIdx ? 0.35 : 0.0;
+  const lift = i === ptr.activeIdx ? 0.16 : 0.0;
   if (!ptr.mouseNear) return { rx: 0, ry: 0, lift };
   const dx = (ptr.mouseX - br.pageCx) / (br.size * 0.65);
   const dy = (ptr.mouseY - br.pageCy) / (br.size * 0.65);
   const cdx = clampUnit(dx);
   const cdy = clampUnit(dy);
   if (i === ptr.hoverIdx) {
-    return { rx: -cdy * MAX_TILT_RAD, ry: cdx * MAX_TILT_RAD, lift: 1.0 };
+    return { rx: -cdy * MAX_TILT_RAD, ry: cdx * MAX_TILT_RAD, lift: 0.72 };
   }
   const dist = Math.hypot(dx, dy);
   if (dist >= 2.6) return { rx: 0, ry: 0, lift };
   const fall = Math.pow(1.0 - dist / 2.6, 2.0) * 0.32;
-  return { rx: -cdy * MAX_TILT_RAD * fall, ry: cdx * MAX_TILT_RAD * fall, lift: Math.max(lift, fall * 0.45) };
+  return { rx: -cdy * MAX_TILT_RAD * fall, ry: cdx * MAX_TILT_RAD * fall, lift: Math.max(lift, fall * 0.35) };
 }
 
 function computeShadowTarget(br: ButtonMetric, ptr: FramePointerState): [number, number] {
@@ -88,7 +88,7 @@ interface PackArgs {
 function packIconInstance(args: PackArgs, ptr: FramePointerState): void {
   const { index, icon, spring: sp, metric: br, out } = args;
   const qSz = br.quadSz * sp.scale.v;
-  const qCy = br.cy + sp.yOff.v + sp.press.v * 2.0;
+  const qCy = br.cy + sp.yOff.v + sp.press.v * 1.5;
   const nw = qSz / ptr.canvasCssW;
   const [lx, ly, lz] = computeLight(br, ptr);
   const shLen = Math.hypot(sp.shLx.v, sp.shLy.v, BASE_LZ);
@@ -131,9 +131,10 @@ export function stepAndPackIcon(args: PackArgs, ptr: FramePointerState, dt: numb
   const pose = computePoseTargets(index, br, ptr);
   const isHov = index === ptr.hoverIdx;
   const isAct = index === ptr.activeIdx;
-  const targetYOff = -(isHov ? 3.0 : isAct ? 3.0 : 0.0);
-  const targetScale = isAct ? 1.04 : isHov ? 1.04 : 0.96;
-  const targetAwake = isAct ? 1.0 : isHov ? 0.88 : 0.35;
+  // Lock active icon center to the extruded active tile (-1.5px); inactive & hovered stay grounded in their slot
+  const targetYOff = isAct ? -1.5 : 0.0;
+  const targetScale = isAct ? 1.03 : isHov ? 1.03 : 0.96;
+  const targetAwake = isAct ? 1.0 : isHov ? 0.88 : 0.0;
   const [shTgtX, shTgtY] = computeShadowTarget(br, ptr);
 
   const activeAxes = [
