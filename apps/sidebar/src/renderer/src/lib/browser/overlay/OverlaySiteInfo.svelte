@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Copy } from "@context/dev-review";
+  import { Button, Separator } from "@context/ui";
   import Lock from "@lucide/svelte/icons/lock";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import ShieldAlert from "@lucide/svelte/icons/shield-alert";
@@ -8,10 +10,10 @@
     clampPopoverPosition,
     OVERLAY_META,
     type BrowserOverlayAction,
-    type BrowserPermissionKind,
     type BrowserSiteInfo,
     type OverlayRect,
   } from "$shared/browser-overlay";
+  import { copyPlain } from "../../copy";
 
   const {
     anchor,
@@ -29,15 +31,6 @@
       height: window.innerHeight,
     }),
   );
-
-  const PERM_LABELS: Readonly<Record<BrowserPermissionKind, string>> = {
-    media: "Camera & microphone",
-    "display-capture": "Screen sharing",
-    notifications: "Notifications",
-    "clipboard-read": "Clipboard read",
-    "clipboard-sanitized-write": "Clipboard write",
-    "window-management": "Window placement",
-  };
 </script>
 
 <div
@@ -49,7 +42,10 @@
   }}
 >
   <div
-    class="fixed flex w-80 flex-col gap-3 rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-xl"
+    role="dialog"
+    aria-label={copyPlain("browser.site_info.title")}
+    tabindex={-1}
+    class="fixed flex w-80 flex-col gap-3 rounded-popover border border-border bg-popover p-3 text-popover-foreground shadow-xl outline-none"
     style={`left: ${pos.left}px; top: ${pos.top}px;`}
   >
     <div class="flex items-start justify-between gap-2">
@@ -66,54 +62,54 @@
         <div class="min-w-0">
           <div class="truncate text-xs font-medium text-foreground">{info.host || info.url}</div>
           <div class="text-2xs text-muted-foreground">
-            {#if info.security === "secure"}
-              Connection is secure
-            {:else if info.security === "cert-override"}
-              Certificate error overridden
-            {:else if info.security === "insecure"}
-              Connection is not secure
-            {:else}
-              Internal page
-            {/if}
+            <Copy id="browser.site_info.security" variant={info.security} />
           </div>
         </div>
       </div>
-      <button
-        type="button"
-        title="Close"
-        class="flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={copyPlain("browser.site_info.close")}
+        class="shrink-0 text-muted-foreground"
         onclick={() => onAction({ type: "dismiss" })}
       >
         <X class="size-3.5" />
-      </button>
+      </Button>
     </div>
 
     {#if info.security === "cert-override"}
-      <button
-        type="button"
-        class="flex h-7 items-center justify-center gap-1.5 rounded-md border border-destructive/40 px-2.5 text-xs text-destructive hover:bg-destructive/10"
+      <Button
+        variant="destructive"
+        size="default"
+        class="w-full"
         onclick={() => onAction({ type: "cert-revoke", host: info.host })}
       >
-        <RotateCcw class="size-3" />
-        <span>Revoke certificate override</span>
-      </button>
+        <RotateCcw />
+        <Copy id="browser.site_info.revoke_cert" />
+      </Button>
     {/if}
 
-    <div class="border-t border-border pt-2">
-      <div class="mb-1.5 text-2xs font-medium text-muted-foreground">Site permissions</div>
+    <Separator orientation="horizontal" />
+
+    <div class="flex flex-col gap-2">
+      <div class="text-2xs font-medium text-muted-foreground">
+        <Copy id="browser.site_info.permissions_heading" />
+      </div>
       {#if info.permissions.length === 0}
-        <p class="text-xs text-muted-foreground">No saved permissions for this site.</p>
+        <p class="text-xs text-muted-foreground">
+          <Copy id="browser.site_info.permissions_empty" />
+        </p>
       {:else}
         <div class="flex flex-col gap-1.5">
           {#each info.permissions as entry (entry.permission)}
             <div class="flex items-center justify-between gap-2 text-xs">
-              <span class="truncate text-foreground">{PERM_LABELS[entry.permission]}</span>
+              <span class="truncate text-foreground">
+                <Copy id="browser.site_info.permission" variant={entry.permission} />
+              </span>
               <div class="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  class="h-6 rounded-sm border px-2 text-2xs {entry.decision === 'allow'
-                    ? 'border-ring bg-secondary text-secondary-foreground'
-                    : 'border-border text-muted-foreground hover:bg-accent'}"
+                <Button
+                  variant={entry.decision === "allow" ? "secondary" : "outline"}
+                  size="sm"
                   onclick={() =>
                     onAction({
                       type: "permission-set",
@@ -122,12 +118,17 @@
                       decision: entry.decision === "allow" ? "block" : "allow",
                     })}
                 >
-                  {entry.decision === "allow" ? "Allowed" : "Blocked"}
-                </button>
-                <button
-                  type="button"
-                  title="Reset to ask"
-                  class="flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+                  <Copy
+                    id={entry.decision === "allow"
+                      ? "browser.site_info.perm_allowed"
+                      : "browser.site_info.perm_blocked"}
+                  />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={copyPlain("browser.site_info.perm_reset")}
+                  class="text-muted-foreground"
                   onclick={() =>
                     onAction({
                       type: "permission-set",
@@ -136,8 +137,8 @@
                       decision: "reset",
                     })}
                 >
-                  <X class="size-3" />
-                </button>
+                  <X />
+                </Button>
               </div>
             </div>
           {/each}

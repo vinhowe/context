@@ -3118,6 +3118,78 @@ template = "{reason}, showing synced snapshot. Start the server or edit the URL 
 status = "draft"
 template = "Copied"
 
+[entries."browser.header.back"]
+status = "draft"
+template = "Back"
+
+[entries."browser.header.forward"]
+status = "draft"
+template = "Forward"
+
+[entries."browser.header.reload"]
+status = "draft"
+template = "Reload"
+
+[entries."browser.header.stop"]
+status = "draft"
+template = "Stop loading"
+
+[entries."browser.header.site_info"]
+status = "draft"
+template = "Site information and permissions"
+
+[entries."browser.header.address_placeholder"]
+status = "draft"
+template = "Enter URL or search"
+
+[entries."browser.header.address_label"]
+status = "draft"
+template = "Address bar"
+
+[entries."browser.header.reset_zoom"]
+status = "draft"
+template = "Reset zoom to 100%"
+
+[entries."browser.header.find"]
+status = "draft"
+template = "Find in page"
+
+[entries."browser.header.downloads"]
+status = "draft"
+template = "Downloads"
+
+[entries."browser.header.extensions"]
+status = "draft"
+template = "Extensions"
+
+[entries."browser.header.devtools"]
+status = "draft"
+template = "Developer tools"
+
+[entries."browser.sidebar.new_tab"]
+status = "draft"
+template = "New browser tab"
+
+[entries."browser.sidebar.untitled_tab"]
+status = "draft"
+template = "New tab"
+
+[entries."browser.sidebar.mute_tab"]
+status = "draft"
+template = "Mute tab"
+
+[entries."browser.sidebar.unmute_tab"]
+status = "draft"
+template = "Unmute tab"
+
+[entries."browser.sidebar.close_tab"]
+status = "draft"
+template = "Close tab"
+
+[entries."browser.sidebar.extensions"]
+status = "draft"
+template = "Extensions"
+
 [entries."browser.tab.crashed"]
 status = "draft"
 template = "This tab crashed unexpectedly."
@@ -3125,3 +3197,380 @@ template = "This tab crashed unexpectedly."
 [entries."browser.tab.reload"]
 status = "draft"
 template = "Reload"
+
+[entries."browser.find.placeholder"]
+status = "draft"
+template = "Find in page"
+
+[entries."browser.find.previous"]
+status = "draft"
+template = "Previous match"
+
+[entries."browser.find.next"]
+status = "draft"
+template = "Next match"
+
+[entries."browser.find.close"]
+status = "draft"
+template = "Close find bar"
+
+[entries."browser.viewport.empty_title"]
+status = "draft"
+template = "No browser tab open"
+
+[entries."browser.viewport.open_tab"]
+status = "draft"
+template = "New browser tab"
+
+[entries."browser.downloads.title"]
+status = "draft"
+template = "Downloads"
+
+[entries."browser.downloads.clear_finished"]
+status = "draft"
+template = "Clear finished"
+
+[entries."browser.downloads.close"]
+status = "draft"
+template = "Close downloads"
+
+[entries."browser.downloads.empty"]
+status = "draft"
+template = "No downloads yet."
+
+[entries."browser.downloads.pause"]
+status = "draft"
+template = "Pause download"
+
+[entries."browser.downloads.resume"]
+status = "draft"
+template = "Resume download"
+
+[entries."browser.downloads.cancel"]
+status = "draft"
+template = "Cancel download"
+
+[entries."browser.downloads.open"]
+status = "draft"
+template = "Open"
+
+[entries."browser.downloads.reveal"]
+status = "draft"
+template = "Reveal in Finder"
+
+[entries."browser.downloads.status"]
+status = "draft"
+[entries."browser.downloads.status".variants]
+progressing = "Downloading"
+paused = "Paused"
+completed = "Completed"
+cancelled = "Cancelled"
+interrupted = "Interrupted"
+
+[entries."browser.site_info.title"]
+status = "draft"
+template = "Site information"
+
+[entries."browser.site_info.close"]
+status = "draft"
+template = "Close site information"
+
+[entries."browser.site_info.security"]
+status = "draft"
+[entries."browser.site_info.security".variants]
+secure = "Connection is secure"
+cert-override = "Certificate error overridden"
+insecure = "Connection is not secure"
+internal = "Internal page"
+
+[entries."browser.site_info.revoke_cert"]
+status = "draft"
+template = "Revoke certificate override"
+
+[entries."browser.site_info.permissions_heading"]
+status = "draft"
+template = "Site permissions"
+
+[entries."browser.site_info.permissions_empty"]
+status = "draft"
+template = "No saved permissions for this site."
+
+[entries."browser.site_info.perm_allowed"]
+status = "draft"
+template = "Allowed"
+
+[entries."browser.site_info.perm_blocked"]
+status = "draft"
+template = "Blocked"
+
+[entries."browser.site_info.perm_reset"]
+status = "draft"
+template = "Reset permission to ask"
+
+[entries."browser.site_info.permission"]
+status = "draft"
+[entries."browser.site_info.permission".variants]
+media = "Camera and microphone"
+display-capture = "Screen sharing"
+notifications = "Notifications"
+clipboard-read = "Clipboard read"
+clipboard-sanitized-write = "Clipboard write"
+window-management = "Window placement"
+
+[entries."browser.permission.title"]
+status = "draft"
+template = "Permission request"
+
+[entries."browser.permission.remember"]
+status = "draft"
+template = "Remember for this site"
+
+[entries."browser.permission.block"]
+status = "draft"
+template = "Block"
+
+[entries."browser.permission.allow"]
+status = "draft"
+template = "Allow"
+
+[entries."browser.auth.title"]
+status = "draft"
+template = "Sign in to {host}"
+
+[entries."browser.auth.default_realm"]
+status = "draft"
+template = "HTTP authentication required"
+
+[entries."browser.auth.username"]
+status = "draft"
+template = "Username"
+
+[entries."browser.auth.password"]
+status = "draft"
+template = "Password"
+
+[entries."browser.auth.cancel"]
+status = "draft"
+template = "Cancel"
+
+[entries."browser.auth.submit"]
+status = "draft"
+template = "Sign in"
+
+[entries."browser.share.title"]
+status = "draft"
+template = "Choose what to share"
+
+[entries."browser.share.kind"]
+status = "draft"
+[entries."browser.share.kind".variants]
+tab = "Browser tab"
+window = "Window"
+screen = "Entire screen"
+
+[entries."browser.share.empty_tabs"]
+status = "draft"
+template = "No browser tabs available to share."
+
+[entries."browser.share.empty_desktop"]
+status = "draft"
+template = "No sources found. Grant Screen Recording permission in macOS System Settings."
+
+[entries."browser.share.untitled"]
+status = "draft"
+template = "Untitled"
+
+[entries."browser.share.audio"]
+status = "draft"
+template = "Also share tab audio"
+
+[entries."browser.share.cancel"]
+status = "draft"
+template = "Cancel"
+
+[entries."browser.share.confirm"]
+status = "draft"
+template = "Share"
+
+[entries."browser.extensions.title"]
+status = "draft"
+template = "Extensions"
+
+[entries."browser.extensions.load_unpacked"]
+status = "draft"
+template = "Load unpacked"
+
+[entries."browser.extensions.web_store"]
+status = "draft"
+template = "Web Store"
+
+[entries."browser.extensions.install_placeholder"]
+status = "draft"
+template = "Install by Web Store URL or extension ID"
+
+[entries."browser.extensions.install_label"]
+status = "draft"
+template = "Web Store URL or extension ID"
+
+[entries."browser.extensions.install"]
+status = "draft"
+template = "Install"
+
+[entries."browser.extensions.installing"]
+status = "draft"
+template = "Installing..."
+
+[entries."browser.extensions.dismiss"]
+status = "draft"
+template = "Dismiss"
+
+[entries."browser.extensions.empty_title"]
+status = "draft"
+template = "No extensions loaded"
+
+[entries."browser.extensions.empty_body"]
+status = "draft"
+template = "Load an unpacked folder containing manifest.json, or install from the Chrome Web Store."
+
+[entries."browser.extensions.installed_count"]
+status = "draft"
+template = "{count} installed"
+
+[entries."browser.extensions.chromium_version"]
+status = "draft"
+template = "Chromium {version}"
+
+[entries."browser.extensions.source_unpacked"]
+status = "draft"
+template = "Unpacked"
+
+[entries."browser.extensions.source_store"]
+status = "draft"
+template = "Store"
+
+[entries."browser.extensions.manifest_version"]
+status = "draft"
+template = "MV{version}"
+
+[entries."browser.extensions.error_count"]
+status = "draft"
+template = "{count} err"
+
+[entries."browser.extensions.warning_count"]
+status = "draft"
+template = "{count} warn"
+
+[entries."browser.extensions.reload"]
+status = "draft"
+template = "Reload"
+
+[entries."browser.extensions.inspect_sw_short"]
+status = "draft"
+template = "Inspect SW"
+
+[entries."browser.extensions.inspect_sw"]
+status = "draft"
+template = "Inspect service worker"
+
+[entries."browser.extensions.remove"]
+status = "draft"
+template = "Remove extension"
+
+[entries."browser.extensions.enabled"]
+status = "draft"
+template = "Enabled"
+
+[entries."browser.extensions.disabled"]
+status = "draft"
+template = "Disabled"
+
+[entries."browser.extensions.watch"]
+status = "draft"
+template = "Watch"
+
+[entries."browser.extensions.watching"]
+status = "draft"
+template = "Watching"
+
+[entries."browser.extensions.finder"]
+status = "draft"
+template = "Finder"
+
+[entries."browser.extensions.label_id"]
+status = "draft"
+template = "ID"
+
+[entries."browser.extensions.copy_id"]
+status = "draft"
+template = "Copy extension ID"
+
+[entries."browser.extensions.copied"]
+status = "draft"
+template = "Copied"
+
+[entries."browser.extensions.label_path"]
+status = "draft"
+template = "Path"
+
+[entries."browser.extensions.label_sw"]
+status = "draft"
+template = "Service worker"
+
+[entries."browser.extensions.sw_status"]
+status = "draft"
+[entries."browser.extensions.sw_status".variants]
+running = "Running"
+stopped = "Stopped"
+none = "None"
+
+[entries."browser.extensions.start_sw"]
+status = "draft"
+template = "Start"
+
+[entries."browser.extensions.inspect_popup"]
+status = "draft"
+template = "Inspect popup"
+
+[entries."browser.extensions.options"]
+status = "draft"
+template = "Options"
+
+[entries."browser.extensions.label_permissions"]
+status = "draft"
+template = "Permissions"
+
+[entries."browser.extensions.logs_title"]
+status = "draft"
+template = "Errors and console"
+
+[entries."browser.extensions.logs_filter"]
+status = "draft"
+[entries."browser.extensions.logs_filter".variants]
+all = "All"
+error = "Errors"
+warn = "Warnings"
+log = "Logs"
+
+[entries."browser.extensions.logs_scope_all"]
+status = "draft"
+template = "All extensions"
+
+[entries."browser.extensions.logs_scope_selected"]
+status = "draft"
+template = "Selected extension"
+
+[entries."browser.extensions.logs_clear"]
+status = "draft"
+template = "Clear"
+
+[entries."browser.extensions.logs_empty"]
+status = "draft"
+template = "No console messages or errors recorded yet."
+
+[entries."browser.extensions.logs_source"]
+status = "draft"
+[entries."browser.extensions.logs_source".variants]
+service-worker = "SW"
+popup = "Popup"
+load = "Load"
+page = "Page"

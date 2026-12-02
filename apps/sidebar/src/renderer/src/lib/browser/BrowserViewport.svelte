@@ -1,8 +1,14 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
+  import { Button, cn } from "@context/ui";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
+  import Globe from "@lucide/svelte/icons/globe";
+  import Plus from "@lucide/svelte/icons/plus";
+  import RotateCw from "@lucide/svelte/icons/rotate-cw";
+  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import X from "@lucide/svelte/icons/x";
+  import { copyPlain, draftPlaceholder } from "../copy";
   import { onResize } from "../resize";
   import type { BrowserStore } from "./browser.svelte";
   import { handleBrowserShortcut } from "./shortcuts";
@@ -71,8 +77,8 @@
     return () => cancelAnimationFrame(raf);
   });
 
+  // invariant-ignore: no-unreasoned-effect -- tracks viewport resize geometry to keep BaseWindow child WebContentsView aligned
   $effect(() => {
-    // Track viewport container geometry changes (sidebar toggle, window resize, find bar) to keep WebContentsView aligned.
     const el = viewportEl;
     if (!el) return;
     const stopResize = onResize(el, syncBounds);
@@ -84,8 +90,8 @@
     };
   });
 
+  // invariant-ignore: no-unreasoned-effect -- focuses and selects find input whenever the find bar opens
   $effect(() => {
-    // Focus and select the find-in-page input whenever the find bar opens.
     if (!store.findOpen) return;
     const raf = requestAnimationFrame(() => {
       findInputEl?.focus();
@@ -104,76 +110,90 @@
 
 <div class="flex min-h-0 flex-1 flex-col" data-embedded-surface>
   {#if store.activeTab?.crashed}
-    <div class="flex items-center justify-between gap-2 border-b border-border bg-background px-3 py-1.5 text-xs">
-      <span class="text-muted-foreground"><Copy id="browser.tab.crashed" /></span>
-      <button
-        type="button"
-        class="h-6 rounded-md border border-border px-2.5 text-xs text-foreground hover:bg-accent"
-        onclick={() => store.nav("reload")}
-      >
+    <div
+      role="alert"
+      class="flex items-center justify-between gap-2 border-b border-border bg-surface px-3 py-1.5 text-xs"
+    >
+      <div class="flex min-w-0 items-center gap-2 text-muted-foreground">
+        <TriangleAlert class="size-3.5 shrink-0 text-destructive" />
+        <span class="truncate"><Copy id="browser.tab.crashed" /></span>
+      </div>
+      <Button variant="outline" size="sm" onclick={() => store.nav("reload")}>
+        <RotateCw />
         <Copy id="browser.tab.reload" />
-      </button>
+      </Button>
     </div>
   {/if}
   {#if store.findOpen}
-    <div class="flex items-center gap-2 border-b border-border bg-background px-3 py-1.5">
+    <div class="flex items-center gap-1.5 border-b border-border bg-surface px-3 py-1.5">
       <input
         bind:this={findInputEl}
         value={store.findQuery}
         type="text"
-        placeholder="Find in page"
-        class="h-7 w-64 rounded-md border border-border bg-muted/40 px-2.5 text-xs text-foreground outline-none focus:border-ring focus:bg-background"
+        aria-label={copyPlain("browser.find.placeholder")}
+        placeholder={copyPlain("browser.find.placeholder")}
+        class={cn(
+          "h-7 w-64 rounded-control border border-border bg-muted/40 px-2.5 text-xs text-foreground transition-colors outline-none placeholder:text-muted-foreground focus:border-ring focus:bg-background focus:ring-2 focus:ring-ring/30 dark:bg-input/30",
+          draftPlaceholder("browser.find.placeholder"),
+        )}
         oninput={(e) => store.runFind(e.currentTarget.value, true, false)}
         onkeydown={(e) => {
           if (e.key === "Escape") store.toggleFind(false);
           if (e.key === "Enter") store.runFind(store.findQuery, !e.shiftKey, true);
         }}
       />
-      <span class="font-mono text-2xs text-muted-foreground">
+      <span class="min-w-10 text-center text-2xs text-muted-foreground tabular-nums">
         {store.findResult.activeMatchOrdinal} / {store.findResult.matches}
       </span>
-      <button
-        type="button"
-        title="Previous match"
-        class="flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={copyPlain("browser.find.previous")}
+        class="text-muted-foreground"
         onclick={() => store.runFind(store.findQuery, false, true)}
       >
         <ChevronUp class="size-3.5" />
-      </button>
-      <button
-        type="button"
-        title="Next match"
-        class="flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={copyPlain("browser.find.next")}
+        class="text-muted-foreground"
         onclick={() => store.runFind(store.findQuery, true, true)}
       >
         <ChevronDown class="size-3.5" />
-      </button>
-      <button
-        type="button"
-        title="Close find bar"
-        class="ml-auto flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={copyPlain("browser.find.close")}
+        class="ml-auto text-muted-foreground"
         onclick={() => store.toggleFind(false)}
       >
         <X class="size-3.5" />
-      </button>
+      </Button>
     </div>
   {/if}
 
   <div
     bind:this={viewportEl}
-    class="relative min-h-0 flex-1 overflow-hidden {store.snapshot.activeTabId === null
-      ? 'bg-background'
-      : 'bg-transparent'}"
+    class={cn(
+      "relative min-h-0 flex-1 overflow-hidden",
+      store.snapshot.activeTabId === null ? "bg-background" : "bg-transparent",
+    )}
   >
     {#if store.snapshot.activeTabId === null}
-      <div class="grid h-full place-items-center text-xs text-muted-foreground">
-        <button
-          type="button"
-          class="rounded-md border border-border px-3 py-1.5 text-foreground hover:bg-accent"
-          onclick={onNewTab}
-        >
-          Open a browser tab
-        </button>
+      <div class="grid h-full place-items-center p-6">
+        <div class="flex flex-col items-center gap-2.5 text-center">
+          <Globe class="size-5 text-muted-foreground" />
+          <p class="text-xs text-muted-foreground">
+            <Copy id="browser.viewport.empty_title" />
+          </p>
+          <Button variant="outline" size="default" onclick={onNewTab}>
+            <Plus />
+            <Copy id="browser.viewport.open_tab" />
+          </Button>
+        </div>
       </div>
     {/if}
   </div>

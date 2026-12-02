@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Copy } from "@context/dev-review";
+  import { Button } from "@context/ui";
   import FolderOpen from "@lucide/svelte/icons/folder-open";
   import Pause from "@lucide/svelte/icons/pause";
   import Play from "@lucide/svelte/icons/play";
@@ -11,6 +13,7 @@
     type BrowserOverlayAction,
     type OverlayRect,
   } from "$shared/browser-overlay";
+  import { copyPlain } from "../../copy";
 
   const {
     anchor,
@@ -28,6 +31,8 @@
       height: window.innerHeight,
     }),
   );
+
+  const hasClearable = $derived(downloads.some((dl) => dl.status !== "progressing" && dl.status !== "paused"));
 
   function formatBytes(bytes: number): string {
     if (bytes < 1024) return `${bytes} B`;
@@ -50,100 +55,120 @@
   }}
 >
   <div
-    class="fixed flex w-90 flex-col gap-2 rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-xl"
+    role="dialog"
+    aria-label={copyPlain("browser.downloads.title")}
+    tabindex={-1}
+    class="fixed flex w-90 flex-col gap-2.5 rounded-popover border border-border bg-popover p-3 text-popover-foreground shadow-xl outline-none"
     style={`left: ${pos.left}px; top: ${pos.top}px;`}
   >
-    <div class="flex items-center justify-between">
-      <span class="text-xs font-medium text-foreground">Downloads</span>
+    <div class="flex items-center justify-between gap-2">
+      <span class="text-xs font-medium text-foreground">
+        <Copy id="browser.downloads.title" />
+      </span>
       <div class="flex items-center gap-1">
-        <button
-          type="button"
-          class="flex h-6 items-center gap-1 rounded-sm px-2 text-2xs text-muted-foreground hover:bg-accent hover:text-foreground"
-          onclick={() => onAction({ type: "clear-downloads" })}
-        >
-          <Trash2 class="size-3" />
-          <span>Clear finished</span>
-        </button>
-        <button
-          type="button"
-          title="Close"
-          class="flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+        {#if hasClearable}
+          <Button
+            variant="ghost"
+            size="sm"
+            class="text-muted-foreground"
+            onclick={() => onAction({ type: "clear-downloads" })}
+          >
+            <Trash2 />
+            <Copy id="browser.downloads.clear_finished" />
+          </Button>
+        {/if}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={copyPlain("browser.downloads.close")}
+          class="text-muted-foreground"
           onclick={() => onAction({ type: "dismiss" })}
         >
           <X class="size-3.5" />
-        </button>
+        </Button>
       </div>
     </div>
 
     {#if downloads.length === 0}
-      <p class="py-4 text-center text-xs text-muted-foreground">No downloads yet.</p>
+      <p class="py-5 text-center text-xs text-muted-foreground">
+        <Copy id="browser.downloads.empty" />
+      </p>
     {:else}
       <div class="flex max-h-64 flex-col gap-1.5 overflow-y-auto">
         {#each downloads as dl (dl.id)}
-          <div class="flex items-center gap-2 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs">
+          <div class="flex items-center gap-2 rounded-control border border-border bg-background px-2.5 py-2 text-xs">
             <div class="min-w-0 flex-1">
-              <div class="truncate text-foreground">{dl.filename}</div>
-              <div class="mt-0.5 flex items-center gap-2">
+              <div class="truncate font-medium text-foreground">{dl.filename}</div>
+              <div class="mt-1 flex items-center gap-2">
                 {#if dl.status === "progressing" || dl.status === "paused"}
                   <div class="h-1 flex-1 overflow-hidden rounded-full bg-muted">
-                    <div class="h-full bg-foreground" style={`width: ${downloadPct(dl)}%`}></div>
+                    <div class="h-full bg-primary transition-all" style={`width: ${downloadPct(dl)}%`}></div>
                   </div>
                 {/if}
-                <span class="shrink-0 font-mono text-2xs text-muted-foreground">
-                  {dl.status === "progressing" ? `${downloadPct(dl)}%` : dl.status}, {formatBytes(dl.receivedBytes)}
+                <span class="shrink-0 text-2xs text-muted-foreground tabular-nums">
+                  {#if dl.status === "progressing"}
+                    {downloadPct(dl)}%, {formatBytes(dl.receivedBytes)}
+                  {:else}
+                    <Copy id="browser.downloads.status" variant={dl.status} />, {formatBytes(dl.receivedBytes)}
+                  {/if}
                 </span>
               </div>
             </div>
             {#if dl.status === "progressing"}
-              <button
-                type="button"
-                title="Pause"
-                class="flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={copyPlain("browser.downloads.pause")}
+                class="text-muted-foreground"
                 onclick={() => onAction({ type: "download-action", id: dl.id, action: "pause" })}
               >
-                <Pause class="size-3" />
-              </button>
-              <button
-                type="button"
-                title="Cancel"
-                class="flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+                <Pause />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={copyPlain("browser.downloads.cancel")}
+                class="text-muted-foreground"
                 onclick={() => onAction({ type: "download-action", id: dl.id, action: "cancel" })}
               >
-                <X class="size-3" />
-              </button>
+                <X />
+              </Button>
             {:else if dl.status === "paused"}
-              <button
-                type="button"
-                title="Resume"
-                class="flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={copyPlain("browser.downloads.resume")}
+                class="text-muted-foreground"
                 onclick={() => onAction({ type: "download-action", id: dl.id, action: "resume" })}
               >
-                <Play class="size-3" />
-              </button>
-              <button
-                type="button"
-                title="Cancel"
-                class="flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+                <Play />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={copyPlain("browser.downloads.cancel")}
+                class="text-muted-foreground"
                 onclick={() => onAction({ type: "download-action", id: dl.id, action: "cancel" })}
               >
-                <X class="size-3" />
-              </button>
+                <X />
+              </Button>
             {:else if dl.status === "completed"}
-              <button
-                type="button"
-                class="h-6 rounded-sm px-2 text-2xs text-foreground hover:bg-accent"
+              <Button
+                variant="outline"
+                size="sm"
                 onclick={() => onAction({ type: "download-action", id: dl.id, action: "open" })}
               >
-                Open
-              </button>
-              <button
-                type="button"
-                title="Reveal in Finder"
-                class="flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+                <Copy id="browser.downloads.open" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={copyPlain("browser.downloads.reveal")}
+                class="text-muted-foreground"
                 onclick={() => onAction({ type: "download-action", id: dl.id, action: "reveal" })}
               >
-                <FolderOpen class="size-3" />
-              </button>
+                <FolderOpen />
+              </Button>
             {/if}
           </div>
         {/each}

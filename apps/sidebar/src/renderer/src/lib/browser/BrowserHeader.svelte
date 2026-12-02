@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
+  import { Badge, Button, Separator, cn } from "@context/ui";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import Code2 from "@lucide/svelte/icons/code-2";
@@ -13,6 +14,7 @@
   import X from "@lucide/svelte/icons/x";
   import { BROWSER_PARTITION } from "$shared/browser-ipc";
   import type { OverlayRect } from "$shared/browser-overlay";
+  import { copyPlain, draftPlaceholder } from "../copy";
   import type { BrowserStore } from "./browser.svelte";
 
   const {
@@ -24,8 +26,8 @@
   } = $props();
 
   let addressEl = $state<HTMLInputElement | null>(null);
-  let siteInfoBtn = $state<HTMLButtonElement | null>(null);
-  let downloadsBtn = $state<HTMLButtonElement | null>(null);
+  let siteInfoAnchor = $state<HTMLSpanElement | null>(null);
+  let downloadsAnchor = $state<HTMLSpanElement | null>(null);
   let draftUrl = $state("");
   let editing = $state(false);
   let lastFocusSeq = 0;
@@ -34,12 +36,15 @@
   const activeTabId = $derived(store.snapshot.activeTabId);
   const activeDownloads = $derived(store.activeDownloadCount);
   const totalDownloads = $derived(store.snapshot.downloads.length);
+  const downloadBadge = $derived(activeDownloads > 0 ? activeDownloads : totalDownloads);
 
+  // invariant-ignore: no-unreasoned-effect -- reflects navigated tab URL into address input when user is not editing
   $effect(() => {
     const url = active?.url ?? "";
     if (!editing) draftUrl = url;
   });
 
+  // invariant-ignore: no-unreasoned-effect -- focuses and selects address bar input in response to Cmd+L shortcut signal
   $effect(() => {
     const seq = store.focusAddressSeq;
     if (seq === lastFocusSeq) return;
@@ -63,84 +68,91 @@
 </script>
 
 <div class="flex min-w-0 flex-1 items-center gap-1.5" data-embedded-surface>
-  <div class="flex shrink-0 items-center gap-0.5">
-    <button
-      type="button"
+  <div class="flex shrink-0 items-center gap-0.5" data-no-drag>
+    <Button
+      variant="ghost"
+      size="icon"
       tabindex={-1}
       disabled={!active?.canGoBack}
-      title="Back (right-click for history)"
-      aria-label="Back"
-      class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-35"
+      aria-label={copyPlain("browser.header.back")}
+      class="text-muted-foreground"
       onclick={() => store.nav("back")}
-      oncontextmenu={(e) => {
+      oncontextmenu={(e: MouseEvent) => {
         if (!active?.canGoBack) return;
         e.preventDefault();
         store.openHistoryMenu("back");
       }}
     >
-      <ArrowLeft class="size-3.5" />
-    </button>
-    <button
-      type="button"
+      <ArrowLeft />
+    </Button>
+    <Button
+      variant="ghost"
+      size="icon"
       tabindex={-1}
       disabled={!active?.canGoForward}
-      title="Forward (right-click for history)"
-      aria-label="Forward"
-      class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-35"
+      aria-label={copyPlain("browser.header.forward")}
+      class="text-muted-foreground"
       onclick={() => store.nav("forward")}
-      oncontextmenu={(e) => {
+      oncontextmenu={(e: MouseEvent) => {
         if (!active?.canGoForward) return;
         e.preventDefault();
         store.openHistoryMenu("forward");
       }}
     >
-      <ArrowRight class="size-3.5" />
-    </button>
-    <button
-      type="button"
+      <ArrowRight />
+    </Button>
+    <Button
+      variant="ghost"
+      size="icon"
       tabindex={-1}
-      title={active?.loading ? "Stop" : "Reload"}
-      aria-label={active?.loading ? "Stop" : "Reload"}
-      class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      aria-label={copyPlain(active?.loading ? "browser.header.stop" : "browser.header.reload")}
+      class="text-muted-foreground"
       onclick={() => store.nav(active?.loading ? "stop" : "reload")}
     >
       {#if active?.loading}
-        <X class="size-3.5" />
+        <X />
       {:else}
-        <RotateCw class="size-3.5" />
+        <RotateCw />
       {/if}
-    </button>
+    </Button>
   </div>
 
   <form
-    class="flex h-7 min-w-0 flex-1 items-center rounded-md border border-border bg-muted/50 focus-within:border-ring focus-within:bg-background"
+    data-no-drag
+    class="flex h-7 min-w-0 flex-1 items-center gap-0.5 rounded-control border border-border bg-muted/40 p-0.5 transition-colors focus-within:border-ring focus-within:bg-background focus-within:ring-2 focus-within:ring-ring/30 dark:bg-input/30"
     onsubmit={submitUrl}
   >
-    <button
-      bind:this={siteInfoBtn}
-      type="button"
-      tabindex={-1}
-      title="Site information and permissions"
-      aria-label="Site information and permissions"
-      class="flex size-6 shrink-0 items-center justify-center rounded-sm pl-1 text-muted-foreground hover:text-foreground"
-      onclick={() => store.openOverlay("site-info", rectOf(siteInfoBtn))}
-    >
-      {#if active?.security === "cert-override"}
-        <ShieldAlert class="size-3.5 text-destructive" />
-      {:else if active?.security === "insecure"}
-        <ShieldOff class="size-3.5 text-muted-foreground" />
-      {:else}
-        <Lock class="size-3" />
-      {/if}
-    </button>
+    <span bind:this={siteInfoAnchor} class="inline-flex shrink-0">
+      <Button
+        variant={store.overlay.kind === "site-info" ? "secondary" : "ghost"}
+        size="icon-xs"
+        tabindex={-1}
+        aria-expanded={store.overlay.kind === "site-info"}
+        aria-label={copyPlain("browser.header.site_info")}
+        class="text-muted-foreground"
+        onclick={() => store.openOverlay("site-info", rectOf(siteInfoAnchor))}
+      >
+        {#if active?.security === "cert-override"}
+          <ShieldAlert class="size-3.5 text-destructive" />
+        {:else if active?.security === "insecure"}
+          <ShieldOff class="size-3.5 text-muted-foreground" />
+        {:else}
+          <Lock class="size-3" />
+        {/if}
+      </Button>
+    </span>
     <input
       bind:this={addressEl}
       bind:value={draftUrl}
       type="text"
       spellcheck="false"
       autocomplete="off"
-      placeholder="Enter URL or search"
-      class="h-full min-w-0 flex-1 bg-transparent px-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground"
+      aria-label={copyPlain("browser.header.address_label")}
+      placeholder={copyPlain("browser.header.address_placeholder")}
+      class={cn(
+        "h-full min-w-0 flex-1 bg-transparent px-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground",
+        draftPlaceholder("browser.header.address_placeholder"),
+      )}
       onfocus={() => {
         editing = true;
         addressEl?.select();
@@ -158,22 +170,24 @@
       }}
     />
     {#if store.urlCopied}
-      <span class="mr-1.5 shrink-0 rounded-sm bg-secondary px-1.5 py-0.5 text-2xs font-medium text-foreground">
+      <Badge variant="secondary" class="mr-0.5">
         <Copy id="browser.header.copied" />
-      </span>
+      </Badge>
     {/if}
   </form>
 
   {#if active && active.zoom !== 100}
-    <button
-      type="button"
+    <Button
+      variant="outline"
+      size="default"
       tabindex={-1}
-      title="Reset zoom"
-      class="h-7 shrink-0 rounded-md border border-border px-2 text-2xs text-muted-foreground hover:bg-accent hover:text-foreground"
+      data-no-drag
+      aria-label={copyPlain("browser.header.reset_zoom")}
+      class="text-2xs text-muted-foreground tabular-nums"
       onclick={() => store.zoom("reset")}
     >
-      {active.zoom}%
-    </button>
+      <span>{active.zoom}%</span>
+    </Button>
   {/if}
 
   <div class="flex shrink-0 items-center gap-1" data-no-drag>
@@ -185,54 +199,57 @@
     ></browser-action-list>
   </div>
 
-  <div class="flex shrink-0 items-center gap-0.5 border-l border-border pl-1.5">
-    <button
-      type="button"
+  <Separator orientation="vertical" />
+
+  <div class="flex shrink-0 items-center gap-0.5" data-no-drag>
+    <Button
+      variant={store.findOpen ? "secondary" : "ghost"}
+      size="icon"
       tabindex={-1}
-      title="Find in page (⌘F)"
-      aria-label="Find in page"
-      class="flex size-7 items-center justify-center rounded-md transition-colors {store.findOpen
-        ? 'bg-secondary text-secondary-foreground'
-        : 'text-muted-foreground hover:bg-accent hover:text-foreground'}"
+      aria-pressed={store.findOpen}
+      aria-label={copyPlain("browser.header.find")}
+      class={cn(!store.findOpen && "text-muted-foreground")}
       onclick={() => store.toggleFind()}
     >
-      <Search class="size-3.5" />
-    </button>
-    <button
-      bind:this={downloadsBtn}
-      type="button"
+      <Search />
+    </Button>
+    <span bind:this={downloadsAnchor} class="inline-flex shrink-0">
+      <Button
+        variant={store.overlay.kind === "downloads" ? "secondary" : "ghost"}
+        size={downloadBadge > 0 ? "default" : "icon"}
+        tabindex={-1}
+        aria-expanded={store.overlay.kind === "downloads"}
+        aria-label={copyPlain("browser.header.downloads")}
+        class={cn("tabular-nums", store.overlay.kind !== "downloads" && "text-muted-foreground")}
+        onclick={() => store.openOverlay("downloads", rectOf(downloadsAnchor))}
+      >
+        <Download />
+        {#if activeDownloads > 0}
+          <span class="text-2xs font-medium text-foreground">{activeDownloads}</span>
+        {:else if totalDownloads > 0}
+          <span class="text-2xs text-muted-foreground">{totalDownloads}</span>
+        {/if}
+      </Button>
+    </span>
+    <Button
+      variant="ghost"
+      size="icon"
       tabindex={-1}
-      title="Downloads (⌘J)"
-      aria-label="Downloads"
-      class="flex h-7 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-      onclick={() => store.openOverlay("downloads", rectOf(downloadsBtn))}
-    >
-      <Download class="size-3.5" />
-      {#if activeDownloads > 0}
-        <span class="font-mono text-2xs text-foreground">{activeDownloads}</span>
-      {:else if totalDownloads > 0}
-        <span class="font-mono text-2xs text-muted-foreground">{totalDownloads}</span>
-      {/if}
-    </button>
-    <button
-      type="button"
-      tabindex={-1}
-      title="Extensions & Debug"
-      aria-label="Extensions and Debug"
-      class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      aria-label={copyPlain("browser.header.extensions")}
+      class="text-muted-foreground"
       onclick={onOpenExtensions}
     >
-      <Puzzle class="size-3.5" />
-    </button>
-    <button
-      type="button"
+      <Puzzle />
+    </Button>
+    <Button
+      variant="ghost"
+      size="icon"
       tabindex={-1}
-      title="Tab DevTools (⌘⌥I)"
-      aria-label="Tab DevTools"
-      class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      aria-label={copyPlain("browser.header.devtools")}
+      class="text-muted-foreground"
       onclick={() => store.devtools()}
     >
-      <Code2 class="size-3.5" />
-    </button>
+      <Code2 />
+    </Button>
   </div>
 </div>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Copy } from "@context/dev-review";
+  import { Button } from "@context/ui";
   import ShieldQuestion from "@lucide/svelte/icons/shield-question";
   import {
     clampPopoverPosition,
@@ -7,6 +9,7 @@
     type BrowserPermissionPrompt,
     type OverlayRect,
   } from "$shared/browser-overlay";
+  import { copyPlain } from "../../copy";
 
   const {
     anchor,
@@ -41,10 +44,13 @@
   }}
 >
   <div
-    class="fixed flex w-85 flex-col justify-between gap-2 rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-xl"
+    role="dialog"
+    aria-label={copyPlain("browser.permission.title")}
+    tabindex={-1}
+    class="fixed flex w-85 flex-col justify-between gap-3 rounded-popover border border-border bg-popover p-3 text-popover-foreground shadow-xl outline-none"
     style={`left: ${pos.left}px; top: ${pos.top}px;`}
   >
-    <div class="flex items-start gap-2">
+    <div class="flex items-start gap-2.5">
       <ShieldQuestion class="mt-0.5 size-4 shrink-0 text-muted-foreground" />
       <div class="min-w-0">
         <div class="truncate text-xs font-medium text-foreground">{prompt.origin}</div>
@@ -52,26 +58,18 @@
       </div>
     </div>
 
-    <div class="flex items-center justify-between gap-2 pt-1">
-      <label class="flex items-center gap-1.5 text-2xs text-muted-foreground">
-        <input type="checkbox" bind:checked={remember} class="rounded border-border" />
-        <span>Remember</span>
+    <div class="flex items-center justify-between gap-2">
+      <label class="flex cursor-pointer items-center gap-1.5 text-2xs text-muted-foreground select-none">
+        <input type="checkbox" bind:checked={remember} class="accent-primary" />
+        <Copy id="browser.permission.remember" />
       </label>
       <div class="flex items-center gap-1.5">
-        <button
-          type="button"
-          class="h-7 rounded-md border border-border px-2.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
-          onclick={() => decide("block")}
-        >
-          Block
-        </button>
-        <button
-          type="button"
-          class="h-7 rounded-md bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:opacity-90"
-          onclick={() => decide("allow")}
-        >
-          Allow
-        </button>
+        <Button variant="outline" size="default" onclick={() => decide("block")}>
+          <Copy id="browser.permission.block" />
+        </Button>
+        <Button variant="default" size="default" onclick={() => decide("allow")}>
+          <Copy id="browser.permission.allow" />
+        </Button>
       </div>
     </div>
   </div>
