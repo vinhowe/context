@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
+  import ContextLogo3D from "#lib/components/ContextLogo3D.svelte";
   import PresenceAvatars from "#lib/components/PresenceAvatars.svelte";
   import { Button, FloatingBar, Icon, Separator } from "@context/ui";
   import type { SyncStatus } from "#lib/sync";
@@ -59,17 +60,18 @@
 
 <div data-canvas-toolbar class="flex min-w-0 flex-nowrap items-center justify-between gap-1.5 sm:gap-2">
   <FloatingBar class="min-w-0 shrink gap-0.5 sm:gap-1">
-    <span class="ui-trim inline-flex h-7 items-center gap-1.5 px-1.5 text-xs font-semibold min-[440px]:px-2.5">
-      <span class="sr-only min-[440px]:not-sr-only"><Copy id="app.title" /></span>
-      <CanvasTooltip label={syncLabel.text} side="bottom" align="start">
+    <CanvasTooltip label={syncLabel.text} side="bottom" align="start">
+      <span class="relative inline-flex size-7 shrink-0 items-center justify-center">
+        <span class="sr-only"><Copy id="app.title" /></span>
+        <ContextLogo3D size={22} />
         <span
           role="status"
           aria-label={syncLabel.text}
           data-sync-status={syncStatus}
-          class="size-1.5 shrink-0 rounded-full {syncDotClass}"
+          class="absolute right-0.5 bottom-0.5 size-1.5 rounded-full ring-2 ring-surface {syncDotClass}"
         ></span>
-      </CanvasTooltip>
-    </span>
+      </span>
+    </CanvasTooltip>
     {#if !isGuest}
       <Separator />
       <CanvasTooltip label={currentBoardTitle} side="bottom" align="start">
