@@ -15,8 +15,8 @@
 //   - invariant/no-test-in-loop            no it()/test() calls inside loops
 //
 // Ratcheted per-file invariants (only new or worse vs HEAD fail):
-//   - invariant/no-frame-waits-in-browser-tests, no-unreasoned-skip-or-timeout,
-//     require-suppression-reason, no-low-value-comments
+//   - invariant/no-unreasoned-effect, no-frame-waits-in-browser-tests,
+//     no-unreasoned-skip-or-timeout, require-suppression-reason, no-low-value-comments
 //
 // Usage:
 //   node scripts/check-invariants.ts [files...]  repo checks + changed working-tree files vs HEAD

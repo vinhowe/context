@@ -17,6 +17,7 @@ type InvariantRule =
   | "invariant/no-polling-loop-in-tests"
   | "invariant/no-unreasoned-skip-or-timeout"
   | "invariant/no-test-in-loop"
+  | "invariant/no-unreasoned-effect"
   | "invariant/require-suppression-reason"
   | "invariant/no-low-value-comments";
 
@@ -51,6 +52,9 @@ const JS_SUPPRESSION_RE =
 const RUST_ALLOW_RE = /#\[allow\(([^)]+)\)\]/g;
 const LOW_VALUE_COMMENT_RE =
   /^[ \t]*\/\/[ \t]*(?:return|increment|decrement|set|update|initialize|check if|loop through|iterate over)\s+(?:the\s+)?[a-z0-9_]+\s*\.?\s*$/gim;
+const SVELTE_EFFECT_RE = /(?<![.\w$])\$effect(?:\.(?:pre|root))?\s*\(/g;
+const UNREASONED_EFFECT_MSG =
+  "Stop and reconsider before keeping this `$effect`. Computable from props/state? Use `$derived` (or writable `$derived` for overridable defaults). Responding to a user action? Do it in the event handler. Resetting state on prop change? Use `{#key ...}`. Keep `$effect` only to sync with something outside Svelte (DOM/`<dialog>`, listener, timer, subscription, external store, connection, cleanup) and state why above: `// invariant-ignore: no-unreasoned-effect -- <what it syncs with and why>`.";
 
 export function hasIgnoreComment(lines: readonly string[], line: number, rule: InvariantRule): boolean {
   const short = rule.slice("invariant/".length);
@@ -300,6 +304,20 @@ function lintSuppressionsAndComments(ctx: LintCtx): void {
   }
 }
 
+function lintSvelteEffects(ctx: LintCtx): void {
+  if (isTestFile(ctx.file) || (!ctx.file.endsWith(".svelte") && !ctx.file.endsWith(".svelte.ts"))) return;
+  const masked = maskCommentsAndStrings(ctx.source);
+  for (const m of masked.matchAll(SVELTE_EFFECT_RE)) {
+    const subject = m[0].replace(/\s*\($/, "");
+    push(ctx, {
+      line: lineAt(ctx.starts, m.index),
+      rule: "invariant/no-unreasoned-effect",
+      subject,
+      message: UNREASONED_EFFECT_MSG,
+    });
+  }
+}
+
 /** Lint a single source file against ratchetable per-file invariant rules. */
 export function lintInvariantFile(file: string, source: string): InvariantProblem[] {
   const out: InvariantProblem[] = [];
@@ -319,6 +337,7 @@ export function lintInvariantFile(file: string, source: string): InvariantProble
     out.push(...checkMetalPerFrameJson(file, source));
     return out;
   }
+  lintSvelteEffects(ctx);
   lintTestHygiene(ctx);
   lintSuppressionsAndComments(ctx);
   return out;

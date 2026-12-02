@@ -168,6 +168,27 @@ void describe("test-hygiene and suppression invariants", () => {
     assert.equal(rsProblems.length, 1);
   });
 
+  void it("requires a reason comment on Svelte $effect calls while ignoring $effect.tracking()", () => {
+    const svelte = `
+      <script lang="ts">
+        const tracked = $effect.tracking();
+        $effect(() => { selectedIndex = 0; });
+        // invariant-ignore: no-unreasoned-effect -- syncs <dialog>.showModal() with open prop
+        $effect(() => { el?.showModal(); });
+        $effect.pre(() => { scrollToBottom(); });
+      </script>
+    `;
+    const hits = lintInvariantFile("apps/canvas-web/src/lib/Foo.svelte", svelte);
+    assert.deepEqual(
+      hits.map((p) => [p.rule, p.subject]),
+      [
+        ["invariant/no-unreasoned-effect", "$effect"],
+        ["invariant/no-unreasoned-effect", "$effect.pre"],
+      ],
+    );
+    assert.deepEqual(lintInvariantFile("apps/canvas-web/src/lib/Foo.svelte.test.ts", "$effect(() => {});"), []);
+  });
+
   void it("ratchets per-file findings while keeping always-clean test-hygiene rules strict", () => {
     const oldComment = {
       file: "a.test.ts",
