@@ -8,6 +8,8 @@ set -euo pipefail
 MODE="${1:-sim}"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_COMMIT="$(git -C "${REPO_ROOT}" rev-parse HEAD 2>/dev/null || echo "")"
+BUILD_BRANCH="$(git -C "${REPO_ROOT}" symbolic-ref --short HEAD 2>/dev/null || git -C "${REPO_ROOT}" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
+BUILD_DIRTY="$(git -C "${REPO_ROOT}" status --porcelain 2>/dev/null | head -n 1 | grep -q . && echo 1 || echo 0)"
 REMOTE_DIR="dev/canvas-ipad-build"
 MUON_UDID="00000000-0000000000000000"
 
@@ -105,6 +107,8 @@ if [[ \"${MODE}\" == \"sim\" ]]; then
     -derivedDataPath Build/DerivedData \
     CODE_SIGNING_ALLOWED=NO \
     BUILD_COMMIT="${BUILD_COMMIT}" \
+    BUILD_BRANCH="${BUILD_BRANCH}" \
+    BUILD_DIRTY="${BUILD_DIRTY}" \
     build 2>&1 | grep -E \"error:|warning:|BUILD SUCCEEDED|BUILD FAILED\" | tail -n 30
 else
   echo \"[build-ipad] Unlocking context-signing keychain and building for muon (${MUON_UDID})...\"
@@ -121,6 +125,8 @@ else
     -derivedDataPath Build/DerivedData-Device \
     -allowProvisioningUpdates \
     BUILD_COMMIT="${BUILD_COMMIT}" \
+    BUILD_BRANCH="${BUILD_BRANCH}" \
+    BUILD_DIRTY="${BUILD_DIRTY}" \
     build | tail -n 25
 
   APP_PATH=\"Build/DerivedData-Device/Build/Products/Debug-Dev-iphoneos/Canvas Dev.app\"

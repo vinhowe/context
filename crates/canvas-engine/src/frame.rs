@@ -1,6 +1,5 @@
 use crate::connector::{
-    ConnectorRoute, ResolvedEndpoint, connector_cap_segments, resolve_endpoint_in_scene,
-    route_between,
+    ConnectorRoute, connector_cap_segments, route_endpoints_in_scene, trim_route_for_caps,
 };
 use crate::ephemeral::ResolvedDraft;
 use crate::fonts::FontRegistry;
@@ -808,9 +807,12 @@ pub(crate) fn pack_remote_draft<T: TextCrdt>(
             );
         }
         ResolvedDraft::ConnectorPreview { start, end } => {
-            let r_start = resolve_endpoint_in_scene(env.scene, env.text, start, Vec2::ZERO);
-            let r_end = resolve_endpoint_in_scene(env.scene, env.text, end, r_start.pos);
-            let route = route_between(r_start, r_end);
+            let route = route_endpoints_in_scene(
+                env.scene,
+                env.text,
+                (start, end),
+                (Vec2::ZERO, Vec2::ZERO),
+            );
             let preview_color = Oklch::new(0.62, 0.18, peer_hue, 0.8);
             pack_connector_route(
                 &route,
@@ -830,16 +832,12 @@ pub(crate) fn pack_creating_connector<T: TextCrdt>(
     bufs: &mut FrameBuffers,
     isolated_passes: &mut usize,
 ) {
-    let r_start = resolve_endpoint_in_scene(env.scene, env.text, &cc.start, cc.current_world);
-    let r_end = match &cc.hover_target {
-        Some((ep, _)) => resolve_endpoint_in_scene(env.scene, env.text, ep, cc.current_world),
-        None => ResolvedEndpoint {
-            pos: cc.current_world,
-            normal: None,
-            target_rect: None,
-        },
+    let free = canvas_schema::ConnectorEndpoint::Free {
+        pos: cc.current_world,
     };
-    let route = route_between(r_start, r_end);
+    let end_ep = cc.hover_target.as_ref().map_or(&free, |(ep, _)| ep);
+    let fb = (cc.current_world, cc.current_world);
+    let route = route_endpoints_in_scene(env.scene, env.text, (&cc.start, end_ep), fb);
     let preview_color = Oklch::new(color.l, color.c, color.h, 0.85);
     pack_connector_route(
         &route,
@@ -866,7 +864,7 @@ pub(crate) fn pack_connector_route(
         color.a = 1.0;
     }
     let radius = (width * 0.5).max(0.75);
-    for win in route.points.windows(2) {
+    for win in trim_route_for_caps(route, start_cap, end_cap, width).windows(2) {
         if let [a, b] = *win {
             emit_capsule((a, b), color, radius, camera, &mut bufs.ink_floats);
         }

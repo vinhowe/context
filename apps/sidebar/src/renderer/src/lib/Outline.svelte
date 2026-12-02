@@ -17,7 +17,7 @@
   import { store } from "./store.svelte";
   import { track } from "./track";
   import { pinEditing } from "./pinkeys";
-  import { focusRoot, ui } from "./ui.svelte";
+  import { focusRoot, ui, type NewRow as NewRowData } from "./ui.svelte";
   import { into } from "./goto";
   import { switchTo } from "./view.svelte";
   import EntryView from "./Entry.svelte";
@@ -32,6 +32,7 @@
   import EmptyHints from "./EmptyHints.svelte";
   import Keys from "./Keys.svelte";
   import { INDENT } from "./indent";
+  import { computeCrossPostLayout, type NewCrossPostSlot } from "./crossposts";
   import NewRow from "./NewRow.svelte";
   import { openNew } from "./newrow";
   import { shiftEditing } from "./nesting";
@@ -55,6 +56,46 @@
   }
   /** How far in a row sits: at glance, a level under its section's heading. */
   const depthOf = (row: Row): number => row.depth + (view.atGlance && isGlance(row.section) ? 1 : 0);
+
+  function newRowScope(at: string | null): string {
+    const line = at === null ? undefined : outline.rows.find((l) => l.key === at);
+    if (!line) return "";
+    if (isRow(line)) return line.section ?? "";
+    return "heading" in line ? line.heading : "";
+  }
+
+  function newRowSlot(editing: NewRowData): NewCrossPostSlot {
+    const context = editing.into && "thread" in editing.into ? editing.into.thread : null;
+    const scope =
+      editing.into && "span" in editing.into
+        ? `uncreated:${editing.into.span}:${editing.into.day}`
+        : newRowScope(editing.at);
+    return {
+      at: editing.at,
+      above: editing.above,
+      depth: editing.depth,
+      context,
+      scope,
+      extra: editing.choices?.extra ?? [],
+    };
+  }
+
+  /** Coalesced CrossPosts headers across adjacent sibling rows and any active NewRow. */
+  const crossPostLayout = $derived.by(() => {
+    track(store.rev);
+    const editing = here && ui.editing?.kind === "new" ? ui.editing : undefined;
+    const newRow = editing ? newRowSlot(editing) : undefined;
+    const range = outline.range;
+    return computeCrossPostLayout({
+      rows: outline.rows,
+      model: store.model,
+      depthOf,
+      hasBeforeBreak: (i) => (outline.rootLayout.before.get(i)?.length ?? 0) > 0,
+      hasDividerBreak: (i) => outline.dayBreak(i) || outline.timeBreak(i),
+      isSelected: (key) => lineSelected(key, range),
+      ...(newRow ? { newRow } : {}),
+    });
+  });
 
   // Follow the tail: switching threads, or arriving at a day (it's a log too, its timeline at the
   // bottom), selects the newest row, scrolled to the very bottom; in the pins view, the first row.
@@ -142,14 +183,20 @@
       onboundary={handoff}
       ondraft={keepEditing}
       hasneighbor={hasNeighbor}
-      onnext={(text: string) => void saveEdit(text).then(() => openNew(false))}
+      onnext={(text: string) => void saveEdit(text).then(() => openNew(false, true))}
       onshift={(text: string, dir: 1 | -1) => void shiftEditing(text, dir)}
     />
   {/if}
 {/snippet}
 
 {#snippet newRow()}
-  {#if ui.editing?.kind === "new"}{#key ui.editing}<NewRow row={ui.editing} {focused} onmode={setMode} />{/key}{/if}
+  {#if ui.editing?.kind === "new"}{#key ui.editing}<NewRow
+        row={ui.editing}
+        {focused}
+        crossPost={crossPostLayout.forNew}
+        parentIndented={!!(ui.editing.parent && crossPostLayout.forRow.get(ui.editing.parent)?.indented)}
+        onmode={setMode}
+      />{/key}{/if}
 {/snippet}
 
 {#snippet block(line: Line, i: number)}
@@ -216,6 +263,7 @@
       named={!!outline.found && row.depth === 0 && row.context !== (view.current?.id ?? undefined)}
       inAreas={row.inAreas}
       mirror={row.mirror}
+      crossPost={crossPostLayout.forRow.get(row.key)}
       today={view.today}
       selected={lineSelected(row.key, outline.range)}
       {focused}

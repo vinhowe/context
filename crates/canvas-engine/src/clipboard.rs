@@ -2,7 +2,7 @@
 
 use crate::CanvasEngine;
 use crate::actions::ActionEffect;
-use crate::connector::resolve_endpoint;
+use crate::connector::resolve_endpoint_pair;
 use crate::geometry::{descendants_of, translate_node};
 use canvas_math::Vec2;
 use canvas_schema::{Command, ConnectorEndpoint, Node, NodeId, NodeKind};
@@ -84,19 +84,18 @@ pub(crate) fn detach_external_connector_endpoints(
     let NodeKind::Connector { start, end, .. } = &mut node.kind else {
         return;
     };
+    let (r_s, r_e) = resolve_endpoint_pair(doc, text, (start, end), (fb_s, fb_e));
     if start
         .bound_node_id()
         .is_some_and(|tid| !covered_ids.contains(tid))
     {
-        let pos = resolve_endpoint(doc, text, start, fb_s).pos;
-        *start = ConnectorEndpoint::Free { pos };
+        *start = ConnectorEndpoint::Free { pos: r_s.pos };
     }
     if end
         .bound_node_id()
         .is_some_and(|tid| !covered_ids.contains(tid))
     {
-        let pos = resolve_endpoint(doc, text, end, fb_e).pos;
-        *end = ConnectorEndpoint::Free { pos };
+        *end = ConnectorEndpoint::Free { pos: r_e.pos };
     }
 }
 

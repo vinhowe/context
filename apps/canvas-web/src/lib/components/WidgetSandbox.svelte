@@ -10,11 +10,13 @@
   import { parseWidgetPostMessage, type VisibleWidget, type WidgetPostMessage } from "#lib/wasm/widget-types";
   import { parseWidgetWheelMessage, type WidgetWheelPayload } from "#lib/widget-live-budget";
   import { buildWidgetSrcdoc, createWidgetWatchdog, parseWidgetStateJson } from "#lib/widget-session";
+  import { computeSettledZoomBucket } from "#lib/zoom-bucket";
 
   interface Props {
     widget: VisibleWidget;
     nonce: number;
     interactive: boolean;
+    cameraMoving?: boolean | undefined;
     liveInCanvas?: boolean | undefined;
     liveCanvasHost?: LiveHtmlInCanvasHost | undefined;
     dragHandlers?: WidgetDragHandlers | undefined;
@@ -40,6 +42,7 @@
   let lastKnownStateJson = "";
   let pendingSrcdoc: string | null = null;
   let hostLoadSeq = 0;
+  let settledRasterScale = 1;
   const useSandboxHostUrl = typeof window !== "undefined" && window.location.protocol === "app:";
 
   function onGripDown(e: PointerEvent): void {
@@ -159,6 +162,7 @@
     canvas.appendChild(iframe);
     host.registerElement(id, iframe);
     loadedKey = "";
+    settledRasterScale = 1;
     liveIframeEl = iframe;
     return () => {
       stopRepaintObs?.();
@@ -166,15 +170,30 @@
       host.unregisterElement(id, iframe);
       iframe.remove();
       loadedKey = "";
+      settledRasterScale = 1;
       if (liveIframeEl === iframe) liveIframeEl = undefined;
     };
   });
 
-  // invariant-ignore: no-unreasoned-effect -- syncs CSS hit-test transform and `canvas.updateElementGeometry` matrix for the imperatively mounted `<iframe drawable>`
+  // invariant-ignore: no-unreasoned-effect -- syncs hit-test transform, `canvas.updateElementGeometry`, and settled CSS zoom rasterization bucket for the imperatively mounted `<iframe drawable>`
   $effect(() => {
-    const canvas = p.liveInCanvas ? p.liveCanvasHost?.getCanvasEl() : undefined;
-    if (!canvas || !liveIframeEl) return;
-    syncLiveDrawableGeometry(canvas, liveIframeEl, p.widget, p.interactive && isReady);
+    const host = p.liveInCanvas ? p.liveCanvasHost : undefined;
+    const canvas = host?.getCanvasEl();
+    if (!host || !canvas || !liveIframeEl) return;
+    if (!p.cameraMoving) {
+      settledRasterScale = computeSettledZoomBucket({
+        zoom: p.widget.zoom,
+        worldWidth,
+        worldHeight,
+        dpr: globalThis.devicePixelRatio || 1,
+        previous: settledRasterScale,
+      });
+    }
+    const rasterChanged = syncLiveDrawableGeometry(canvas, liveIframeEl, p.widget, {
+      interactive: p.interactive && isReady,
+      rasterScale: settledRasterScale,
+    });
+    if (rasterChanged) host.notifyRepaint(widgetId);
   });
 
   // invariant-ignore: no-unreasoned-effect -- loads HTML into the external iframe DOM (`src`/`srcdoc`) and pushes state updates via `postMessage`

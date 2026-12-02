@@ -17,10 +17,13 @@ export { default as ShotPreview } from "./ShotPreview.svelte";
 export { renderAnnotatedShot, type NormBox, type ShotMode } from "./shot-annotate.ts";
 export {
   createHttpReviewTransport,
+  parseReviewBuildSummary,
   readPastedImage,
   type FeedbackIntent,
   type FeedbackPin,
   type FeedbackStatus,
+  type ReviewBuildIssue,
+  type ReviewBuildSummary,
   type ReviewCaptureRect,
   type ReviewImageInput,
   type ReviewPinInput,

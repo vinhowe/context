@@ -46,9 +46,14 @@ export function createSidebarReviewTransport(): ReviewTransport {
       return {
         pins: res.pins,
         copy: res.copy,
+        ...(res.branch ? { branch: res.branch } : {}),
         ...(res.commit ? { commit: res.commit } : {}),
+        ...(res.dirty ? { dirty: true } : {}),
         ...(res.label ? { label: res.label } : {}),
       };
+    },
+    loadBuildSummary(sha, app) {
+      return window.sidebar.reviewBuildInfo(sha, app);
     },
     createPin(input) {
       const body = withCanvasPerfBody(input.body);

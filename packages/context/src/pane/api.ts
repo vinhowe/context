@@ -66,6 +66,7 @@ export const panelApi: SidebarApi = {
   reviewDismiss: () => Promise.resolve(false),
   reviewCopy: () => Promise.resolve(null),
   reviewCapture: () => Promise.resolve(null),
+  reviewBuildInfo: () => Promise.resolve(null),
   report: nothing,
   reportStall: nothing, // (a pane's frames aren't the Mac's)
   openExternal: (url) => void chrome.tabs.create({ url }),
@@ -82,7 +83,6 @@ export const panelApi: SidebarApi = {
   canvasFramesDispose: nothing,
   canvasFramesSnapshot: () => Promise.resolve(null),
   canvasFramesInspect: () => Promise.resolve(null),
-  onCanvasFramePaint: () => nothing,
   onCanvasFrameStatus: () => nothing,
   onCanvasFrameVideo: () => nothing,
 };

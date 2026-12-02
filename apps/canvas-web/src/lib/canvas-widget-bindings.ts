@@ -136,6 +136,7 @@ export interface CanvasWidgetBindingDeps {
   isApple: () => boolean;
   isSelectReady: () => boolean;
   isCaptureBusy?: (() => boolean) | undefined;
+  isCameraMoving?: (() => boolean) | undefined;
   getSelectedIds: () => readonly string[];
   setWidgetView: (next: WidgetViewState) => void;
   onCanvasPointerActive?: ((active: boolean) => void) | undefined;
@@ -257,7 +258,9 @@ export function createCanvasWidgetBindings(deps: CanvasWidgetBindingDeps): Canva
   const widgetCtrl = buildBoundWidgetController(deps, (next) => {
     latestView = next;
     deps.setWidgetView(next);
-    deps.getLiveFrames()?.syncWidgets(next.widgets, next.active?.node_id ?? null, deps.isActive());
+    deps
+      .getLiveFrames()
+      ?.syncWidgets(next.widgets, next.active?.node_id ?? null, deps.isActive(), deps.isCameraMoving?.() ?? false);
   });
   const widgetTap = createSelectedWidgetTapActivator({
     getCanvasEl: deps.getCanvasEl,

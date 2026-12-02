@@ -11,6 +11,7 @@ export interface LiveAppFrameSpec {
   readonly url: string;
   readonly width: number;
   readonly height: number;
+  readonly zoomFactor?: number | undefined;
   readonly active: boolean;
 }
 

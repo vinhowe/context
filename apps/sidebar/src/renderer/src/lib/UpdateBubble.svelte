@@ -2,6 +2,7 @@
   // Prominent floating "Restart to update" pill shown above the bottom-right dev buttons
   // whenever `scripts/redeploy-sidebar.sh` has staged a newer build in `out.next/update.json`.
   import { onMount } from "svelte";
+  import { Copy } from "@context/dev-review";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import type { PendingUpdate } from "$shared/ipc";
 
@@ -20,6 +21,13 @@
     });
   });
 
+  const stagedTag = $derived(update ? (update.branch && update.branch !== "main" ? update.branch : update.sha) : "");
+  const stagedTooltip = $derived(
+    update
+      ? `${[update.branch, update.sha, update.dirty ? "dirty" : ""].filter(Boolean).join(", ")}: ${update.subject}`
+      : "",
+  );
+
   function restart(): void {
     if (restarting) return;
     restarting = true;
@@ -34,15 +42,20 @@
     data-dev-overlay="true"
     data-update-bubble="true"
     disabled={restarting}
-    title="{update.sha}: {update.subject}"
+    title={stagedTooltip}
     style={left !== undefined
       ? `bottom: ${bottom}px; left: ${left}px; z-index: 93;`
       : `bottom: ${bottom}px; right: ${right}px; z-index: 93;`}
-    class="fixed flex items-center gap-1.5 rounded-full border border-amber-400/70 bg-amber-400 px-3 py-1.5 text-xs font-medium text-zinc-950 shadow-lg transition hover:bg-amber-300 disabled:opacity-75"
+    class="fixed flex max-w-64 items-center gap-1.5 rounded-full border border-amber-400/70 bg-amber-400 px-3 py-1.5 text-xs font-medium text-zinc-950 shadow-lg transition hover:bg-amber-300 disabled:opacity-75"
     onpointerdown={(e) => e.preventDefault()}
     onclick={restart}
   >
-    <RefreshCw class="size-3.5 {restarting ? 'animate-spin motion-reduce:animate-none' : ''}" />
-    <span>{restarting ? "Restarting…" : "Restart to update"}</span>
+    <RefreshCw class="size-3.5 shrink-0 {restarting ? 'animate-spin motion-reduce:animate-none' : ''}" />
+    {#if restarting}
+      <Copy id="dev.build.restarting" />
+    {:else}
+      <span class="shrink-0"><Copy id="dev.build.restart" /></span>
+      <span class="truncate rounded-full bg-background/15 px-1.5 py-0.5 text-2xs tabular-nums">{stagedTag}</span>
+    {/if}
   </button>
 {/if}

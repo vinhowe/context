@@ -123,20 +123,37 @@ function openIssuesTracker(issueId?: string): void {
 }
 
 declare const __BUILD_COMMIT__: string | undefined;
+declare const __BUILD_BRANCH__: string | undefined;
+declare const __BUILD_DIRTY__: boolean | undefined;
 
 /** Build-time git commit SHA injected by Vite, if available. */
 export function canvasBuildCommit(): string | undefined {
   return typeof __BUILD_COMMIT__ === "string" && __BUILD_COMMIT__.length > 0 ? __BUILD_COMMIT__ : undefined;
 }
 
+/** Build-time git branch name injected by Vite, if available. */
+export function canvasBuildBranch(): string | undefined {
+  return typeof __BUILD_BRANCH__ === "string" && __BUILD_BRANCH__.length > 0 ? __BUILD_BRANCH__ : undefined;
+}
+
+/** Whether the working tree had uncommitted edits when Vite started. */
+export function canvasBuildDirty(): boolean {
+  return typeof __BUILD_DIRTY__ === "boolean" && __BUILD_DIRTY__;
+}
+
 /** Report the running Canvas Web build SHA to context-hub (best-effort, fails silently if unreachable). */
-export function reportCanvasDeployment(commit: string): void {
+export function reportCanvasDeployment(commit: string, branch?: string): void {
   const clean = commit.trim();
   if (!clean) return;
+  const cleanBranch = branch?.trim();
   void fetch("/issues/deployments", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ app: "canvas-web", runningSha: clean }),
+    body: JSON.stringify({
+      app: "canvas-web",
+      runningSha: clean,
+      ...(cleanBranch ? { runningBranch: cleanBranch } : {}),
+    }),
   }).catch(() => undefined);
 }
 

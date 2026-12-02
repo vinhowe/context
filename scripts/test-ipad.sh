@@ -21,6 +21,8 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_COMMIT="$(git -C "${REPO_ROOT}" rev-parse HEAD 2>/dev/null || echo "")"
+BUILD_BRANCH="$(git -C "${REPO_ROOT}" symbolic-ref --short HEAD 2>/dev/null || git -C "${REPO_ROOT}" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
+BUILD_DIRTY="$(git -C "${REPO_ROOT}" status --porcelain 2>/dev/null | head -n 1 | grep -q . && echo 1 || echo 0)"
 REMOTE_DIR="dev/canvas-ipad-build"
 BUNDLE_ID="dev.vin.canvas.dev"
 PREFERRED_UDID="00000000-0000-0000-0000-000000000000"
@@ -94,7 +96,7 @@ fi
 
 q() { printf '%q' "$1"; }
 
-REMOTE_ARGS="$(q "$REMOTE_DIR") $(q "$BUNDLE_ID") $(q "$PREFERRED_UDID") $(q "$DEVICE_UDID") $(q "$UNIT_ONLY") $(q "$UI_ONLY") $(q "$SKIP_BUILD") $(q "$FORCE_BUILD") $(q "$KEEP_SIM") $(q "$FRESH_SIM") $(q "$BUILD_COMMIT")"
+REMOTE_ARGS="$(q "$REMOTE_DIR") $(q "$BUNDLE_ID") $(q "$PREFERRED_UDID") $(q "$DEVICE_UDID") $(q "$UNIT_ONLY") $(q "$UI_ONLY") $(q "$SKIP_BUILD") $(q "$FORCE_BUILD") $(q "$KEEP_SIM") $(q "$FRESH_SIM") $(q "$BUILD_COMMIT") $(q "$BUILD_BRANCH") $(q "$BUILD_DIRTY")"
 for spec in ${ONLY_SPECS[@]+"${ONLY_SPECS[@]}"}; do
   REMOTE_ARGS+=" $(q "$spec")"
 done
@@ -117,7 +119,9 @@ FORCE_BUILD="$8"
 KEEP_SIM="$9"
 FRESH_SIM="${10}"
 BUILD_COMMIT="${11}"
-shift 11
+BUILD_BRANCH="${12}"
+BUILD_DIRTY="${13}"
+shift 13
 ONLY_COUNT="$#"
 ONLY_SPECS=()
 if [[ "$ONLY_COUNT" -gt 0 ]]; then
@@ -228,6 +232,8 @@ if [[ "$SKIP_BUILD" -eq 0 ]]; then
     -derivedDataPath Build/DerivedData \
     CODE_SIGNING_ALLOWED=NO \
     BUILD_COMMIT="${BUILD_COMMIT}" \
+    BUILD_BRANCH="${BUILD_BRANCH}" \
+    BUILD_DIRTY="${BUILD_DIRTY}" \
     build-for-testing
 fi
 
@@ -281,6 +287,8 @@ xcodebuild \
   -resultBundlePath "$RESULT_BUNDLE" \
   CODE_SIGNING_ALLOWED=NO \
   BUILD_COMMIT="${BUILD_COMMIT}" \
+  BUILD_BRANCH="${BUILD_BRANCH}" \
+  BUILD_DIRTY="${BUILD_DIRTY}" \
   ${ONLY_TESTING_ARGS[@]+"${ONLY_TESTING_ARGS[@]}"} \
   test-without-building 2>&1 | tee "$RUN_LOG"
 TEST_EXIT="${PIPESTATUS[0]}"

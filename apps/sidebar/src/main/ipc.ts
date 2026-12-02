@@ -90,6 +90,7 @@ export function registerReviewIpc(review: ReviewSync): void {
   answer("review:create", (input) => review.createPin(input));
   answer("review:dismiss", (id) => review.dismissPin(id));
   answer("review:copy", (update) => review.saveCopy(update));
+  answer("review:build-info", (sha, app) => review.fetchBuildInfo(sha, app));
   ipcMain.handle("review:capture", async (e, rect?: { x: number; y: number; width: number; height: number }) => {
     if (e.sender.isDestroyed()) return null;
     const img = rect ? await e.sender.capturePage(rect) : await e.sender.capturePage();

@@ -32,7 +32,7 @@ import { startPopOuts } from "./popout.js";
 import { watchReminders } from "./remind.js";
 import { restarted, restarting } from "./restart.js";
 import { flushAllSessions } from "./session.js";
-import { readRunningCommit, registerUpdateIpc } from "./update.js";
+import { readRunningBuild, registerUpdateIpc } from "./update.js";
 import { deviceName, placeOf, storeOptions } from "./server.js";
 import { APP_SCHEME, pageUrl, servePages } from "./pages.js";
 import { watchKeyTaps } from "./keytaps.js";
@@ -246,7 +246,7 @@ function start(): void {
   const hubHttp = place.hub ? httpOf(place.hub) : null;
   registerIpc(assets, storeOptions(device, place), sidebar, usage);
   registerUpdateIpc({ mainDir: here, hub: hubHttp, device, beforeRestart: () => prepareShutdown() });
-  registerReviewIpc(new ReviewSync(join(place.data, "issues"), hubHttp, device, readRunningCommit(here)));
+  registerReviewIpc(new ReviewSync(join(place.data, "issues"), hubHttp, device, readRunningBuild(here)));
   liveFrameManager = new LiveFrameManager();
   registerLiveFrameIpc(liveFrameManager);
   writing.restore(); // the writing windows that were open, back where they were

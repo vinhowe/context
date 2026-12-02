@@ -51,11 +51,27 @@ export interface ReviewPinInput {
   images?: readonly ReviewImageInput[] | undefined;
 }
 
+export interface ReviewBuildIssue {
+  readonly id: string;
+  readonly title: string;
+  readonly app?: string | undefined;
+  readonly fixSha: string;
+}
+
+export interface ReviewBuildSummary {
+  readonly sha: string;
+  readonly subject?: string | undefined;
+  readonly onMain?: boolean | undefined;
+  readonly includedVerify: readonly ReviewBuildIssue[];
+  readonly missingVerifyCount: number;
+}
+
 export interface ReviewSnapshot {
   pins: FeedbackPin[];
   copy?: Record<string, CopyEntry> | undefined;
   branch?: string | undefined;
   commit?: string | undefined;
+  dirty?: boolean | undefined;
   label?: string | undefined;
 }
 
@@ -77,6 +93,7 @@ export interface ReviewTransport {
   ): Promise<CopyEntry | null>;
   captureScreenshot?(rect?: ReviewCaptureRect): Promise<ReviewImageInput | null>;
   acquireVideoStream?(): Promise<ReviewVideoSource | null>;
+  loadBuildSummary?(sha: string, app?: string): Promise<ReviewBuildSummary | null>;
   openTracker?(issueId?: string): void;
 }
 
@@ -128,6 +145,54 @@ export async function readPastedImage(event: ClipboardEvent): Promise<ReviewImag
 
 const nonEmptyString = (v: unknown): string | undefined => (typeof v === "string" && v.length > 0 ? v : undefined);
 
+function parseBuildIssue(raw: unknown): ReviewBuildIssue | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  const id = nonEmptyString(r.id);
+  const title = nonEmptyString(r.title);
+  const fixSha = nonEmptyString(r.fixSha);
+  if (!id || !title || !fixSha) return null;
+  const app = nonEmptyString(r.app);
+  return { id, title, fixSha, ...(app ? { app } : {}) };
+}
+
+/** Validate an untrusted JSON payload from `/issues/build-info`. */
+export function parseReviewBuildSummary(raw: unknown): ReviewBuildSummary | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  const sha = nonEmptyString(r.sha);
+  if (!sha || !Array.isArray(r.includedVerify)) return null;
+  const subject = nonEmptyString(r.subject);
+  const onMain = typeof r.onMain === "boolean" ? r.onMain : undefined;
+  const includedVerify = r.includedVerify
+    .map(parseBuildIssue)
+    .filter((item): item is ReviewBuildIssue => item !== null);
+  const missingVerifyCount =
+    typeof r.missingVerifyCount === "number" && Number.isFinite(r.missingVerifyCount)
+      ? Math.max(0, Math.round(r.missingVerifyCount))
+      : 0;
+  return {
+    sha,
+    ...(subject ? { subject } : {}),
+    ...(onMain !== undefined ? { onMain } : {}),
+    includedVerify,
+    missingVerifyCount,
+  };
+}
+
+async function httpLoadBuildSummary(sha: string, app?: string): Promise<ReviewBuildSummary | null> {
+  if (!sha) return null;
+  try {
+    const params = new URLSearchParams({ sha });
+    if (app) params.set("app", app);
+    const res = await fetch(`/issues/build-info?${params.toString()}`);
+    if (!res.ok) return null;
+    return parseReviewBuildSummary((await res.json()) as unknown);
+  } catch {
+    return null;
+  }
+}
+
 async function httpLoad(feedbackEndpoint: string): Promise<ReviewSnapshot> {
   if (!feedbackEndpoint) return { pins: [] };
   const res = await fetch(feedbackEndpoint);
@@ -137,6 +202,7 @@ async function httpLoad(feedbackEndpoint: string): Promise<ReviewSnapshot> {
     copy?: Record<string, CopyEntry>;
     branch?: string;
     commit?: string;
+    dirty?: boolean;
     feedbackPath?: string;
   };
   const branch = nonEmptyString(data.branch);
@@ -147,6 +213,7 @@ async function httpLoad(feedbackEndpoint: string): Promise<ReviewSnapshot> {
     ...(data.copy ? { copy: data.copy } : {}),
     ...(branch ? { branch } : {}),
     ...(commit ? { commit } : {}),
+    ...(typeof data.dirty === "boolean" ? { dirty: data.dirty } : {}),
     ...(label ? { label } : {}),
   };
 }
@@ -205,5 +272,6 @@ export function createHttpReviewTransport(
       return res.ok;
     },
     saveCopy: (id, update, meta) => httpSaveCopy(copyEndpoint, id, update, meta),
+    loadBuildSummary: (sha, app) => httpLoadBuildSummary(sha, app),
   };
 }

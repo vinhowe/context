@@ -13,9 +13,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(here, "../..");
 const CANVAS_SERVER = process.env.CANVAS_SERVER_URL ?? "http://127.0.0.1:4511";
 const ISSUES_HUB = process.env.CONTEXT_HUB_URL ?? process.env.NOTE_HUB_URL ?? "http://127.0.0.1:9330";
-const buildCommit = (() => {
+const readGit = (args: string[]): string => {
   try {
-    return execFileSync("git", ["rev-parse", "HEAD"], {
+    return execFileSync("git", args, {
       cwd: REPO_ROOT,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
@@ -23,11 +23,30 @@ const buildCommit = (() => {
   } catch {
     return "";
   }
-})();
+};
+const firstNonEmpty = (...values: (string | undefined)[]): string => {
+  for (const v of values) {
+    const trimmed = v?.trim();
+    if (trimmed) return trimmed;
+  }
+  return "";
+};
+const buildCommit = firstNonEmpty(process.env.BUILD_COMMIT, readGit(["rev-parse", "HEAD"]));
+const buildBranch = firstNonEmpty(
+  process.env.BUILD_BRANCH,
+  readGit(["symbolic-ref", "--short", "HEAD"]),
+  readGit(["rev-parse", "--abbrev-ref", "HEAD"]),
+);
+const buildDirty =
+  process.env.BUILD_DIRTY !== undefined
+    ? process.env.BUILD_DIRTY.trim() === "1"
+    : readGit(["status", "--porcelain"]).length > 0;
 
 export default defineConfig({
   define: {
     __BUILD_COMMIT__: JSON.stringify(buildCommit),
+    __BUILD_BRANCH__: JSON.stringify(buildBranch),
+    __BUILD_DIRTY__: JSON.stringify(buildDirty),
   },
   plugins: [
     tailwindcss(),

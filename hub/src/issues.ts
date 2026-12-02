@@ -259,6 +259,38 @@ function getVerifyStatus(ctx: IssuesHttpContext, url: URL, res: ServerResponse):
   });
 }
 
+function getBuildInfo(ctx: IssuesHttpContext, url: URL, res: ServerResponse): void {
+  const sha = url.searchParams.get("sha") ?? "";
+  const app = url.searchParams.get("app") ?? undefined;
+  const info = ctx.deployments.buildInfo(sha, ctx.store.project(), app);
+  if (!info) {
+    sendJson(res, 400, { error: "expected valid sha query param" });
+    return;
+  }
+  sendJson(res, 200, info);
+}
+
+interface IssueRouteCall {
+  readonly ctx: IssuesHttpContext;
+  readonly url: URL;
+  readonly req: IncomingMessage;
+  readonly res: ServerResponse;
+  readonly readBody: () => Promise<Buffer>;
+}
+
+type IssueRouteHandler = (call: IssueRouteCall) => void | Promise<void>;
+
+const ISSUE_ROUTES: Readonly<Record<string, IssueRouteHandler>> = {
+  "GET /issues/ops": (c) => getOps(c.ctx.store, c.url, c.res),
+  "POST /issues/ops": (c) => postOps(c.ctx, c.req, c.res, c.readBody),
+  "GET /issues/state": (c) => getState(c.ctx.store, c.res),
+  "GET /issues/stream": (c) => getStream(c.ctx.store, c.url, c.req, c.res),
+  "GET /issues/deployments": (c) => sendJson(c.res, 200, { deployments: c.ctx.deployments.list() }),
+  "POST /issues/deployments": (c) => postDeployment(c.ctx, c.req, c.res, c.readBody),
+  "GET /issues/verify-status": (c) => getVerifyStatus(c.ctx, c.url, c.res),
+  "GET /issues/build-info": (c) => getBuildInfo(c.ctx, c.url, c.res),
+};
+
 async function dispatchIssuesRoute(
   ctx: IssuesHttpContext,
   req: IncomingMessage,
@@ -267,13 +299,8 @@ async function dispatchIssuesRoute(
 ): Promise<void> {
   const url = new URL(req.url ?? "/", "http://hub");
   const key = `${req.method ?? "GET"} ${url.pathname}`;
-  if (key === "GET /issues/ops") getOps(ctx.store, url, res);
-  else if (key === "POST /issues/ops") await postOps(ctx, req, res, readBody);
-  else if (key === "GET /issues/state") getState(ctx.store, res);
-  else if (key === "GET /issues/stream") getStream(ctx.store, url, req, res);
-  else if (key === "GET /issues/deployments") sendJson(res, 200, { deployments: ctx.deployments.list() });
-  else if (key === "POST /issues/deployments") await postDeployment(ctx, req, res, readBody);
-  else if (key === "GET /issues/verify-status") getVerifyStatus(ctx, url, res);
+  const handler = ISSUE_ROUTES[key];
+  if (handler) await handler({ ctx, url, req, res, readBody });
   else sendJson(res, 404, { error: "not found" });
 }
 

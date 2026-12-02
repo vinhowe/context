@@ -429,16 +429,26 @@ void describe("HtmlInCanvasPool feature detection & WebGPU texture lifecycle", (
         },
       } as unknown as HTMLCanvasElement;
       const iframe158 = {
-        style: { width: "", height: "", transform: "translate3d(1px, 2px, 0)", pointerEvents: "" },
+        style: { width: "", height: "", zoom: "", transform: "translate3d(1px, 2px, 0)", pointerEvents: "" },
       } as unknown as HTMLIFrameElement;
-      syncLiveDrawableGeometry(canvas158, iframe158, widget, true);
+      const changed158 = syncLiveDrawableGeometry(canvas158, iframe158, widget, {
+        interactive: true,
+        rasterScale: 2,
+      });
+      assert.equal(changed158, true);
       assert.equal(iframe158.style.width, "425px");
       assert.equal(iframe158.style.height, "240px");
+      assert.equal(iframe158.style.zoom, "2");
       assert.equal(iframe158.style.transform, "");
       assert.equal(iframe158.style.pointerEvents, "auto");
-      assert.equal(last158!.e, 35);
-      assert.equal(last158!.f, 540);
-      assert.equal(last158!.a, 1.8);
+      assert.equal(last158!.e, 17.5);
+      assert.equal(last158!.f, 270);
+      assert.equal(last158!.a, 0.9);
+      // Repeating at the same size & rasterScale reports no raster change.
+      assert.equal(
+        syncLiveDrawableGeometry(canvas158, iframe158, widget, { interactive: true, rasterScale: 2 }),
+        false,
+      );
 
       // Chrome 156 / Electron 45 fallback mode: updateElementGeometry does not shift box -> CSS transform is applied.
       let last156: FakeMatrix | null = null;
@@ -449,13 +459,14 @@ void describe("HtmlInCanvasPool feature detection & WebGPU texture lifecycle", (
         },
       } as unknown as HTMLCanvasElement;
       const iframe156 = {
-        style: { width: "", height: "", transform: "", pointerEvents: "" },
+        style: { width: "", height: "", zoom: "", transform: "", pointerEvents: "" },
       } as unknown as HTMLIFrameElement;
-      syncLiveDrawableGeometry(canvas156, iframe156, widget, false);
-      assert.equal(iframe156.style.transform, "translate3d(35px, 540px, 0) scale(1.8)");
+      syncLiveDrawableGeometry(canvas156, iframe156, widget, { interactive: false, rasterScale: 2 });
+      assert.equal(iframe156.style.zoom, "2");
+      assert.equal(iframe156.style.transform, "translate3d(17.5px, 270px, 0) scale(0.9)");
       assert.equal(iframe156.style.pointerEvents, "none");
-      assert.equal(last156!.e, 35);
-      assert.equal(last156!.a, 1.8);
+      assert.equal(last156!.e, 17.5);
+      assert.equal(last156!.a, 0.9);
     } finally {
       globalThis.DOMMatrix = origMatrix;
       Object.defineProperty(globalThis, "devicePixelRatio", { value: origDpr, configurable: true });

@@ -2,7 +2,8 @@ use super::drag::sync_snapshot_links;
 use super::rect_from_points;
 use crate::CanvasEngine;
 use crate::connector::{
-    nearest_anchor_at, polyline_bounds, resolve_endpoint, route_between, route_connector,
+    AnchorQuery, endpoint_reference_in_doc, nearest_anchor_with_query, point_inside_node_bounds,
+    polyline_bounds, resolve_endpoint_pair, route_between, route_connector,
 };
 use crate::geometry::hit_test_node_with_layout;
 use crate::state::{CreatingConnectorState, DraggingConnectorEndState, ToolMode, ToolState};
@@ -20,13 +21,33 @@ const MIN_DRAG_CARD_H: f64 = 130.0;
 pub(super) const CARD_DRAG_THRESHOLD_PX: f64 = 6.0;
 
 pub(super) fn pointer_move_creating_connector(engine: &mut CanvasEngine, world: Vec2) {
-    let exclude = BTreeSet::new();
-    let snapped = nearest_anchor_at(
+    let start = match &engine.tool {
+        ToolState::CreatingConnector(cc) => cc.start.clone(),
+        _ => return,
+    };
+    let mut exclude = BTreeSet::new();
+    let start_nid = start.bound_node_id();
+    if let Some(sid) = start_nid
+        && point_inside_node_bounds(&engine.sync.view_doc, &engine.sync.text, sid, world)
+    {
+        exclude.insert(sid.clone());
+    }
+    let other_ref = Some(endpoint_reference_in_doc(
         &engine.sync.view_doc,
         &engine.sync.text,
+        &start,
         world,
-        engine.camera.zoom,
-        &exclude,
+    ));
+    let snapped = nearest_anchor_with_query(
+        &engine.sync.view_doc,
+        &engine.sync.text,
+        &AnchorQuery {
+            world,
+            zoom: engine.camera.zoom,
+            exclude: &exclude,
+            other_ref,
+            forbid_auto_node: start_nid,
+        },
     );
     if let ToolState::CreatingConnector(cc) = &mut engine.tool {
         cc.current_world = world;
@@ -39,14 +60,32 @@ pub(super) fn pointer_move_connector_end(engine: &mut CanvasEngine, world: Vec2)
         ToolState::DraggingConnectorEnd(st) => (st.node_id.clone(), st.is_start),
         _ => return,
     };
+    let other_ep = engine
+        .sync
+        .view_doc
+        .nodes
+        .get(&node_id)
+        .and_then(|node| match &node.kind {
+            NodeKind::Connector { start, end, .. } => {
+                Some(if is_start { end.clone() } else { start.clone() })
+            }
+            _ => None,
+        });
+    let other_ref = other_ep
+        .as_ref()
+        .map(|ep| endpoint_reference_in_doc(&engine.sync.view_doc, &engine.sync.text, ep, world));
     let mut exclude = BTreeSet::new();
     exclude.insert(node_id.clone());
-    let snapped = nearest_anchor_at(
+    let snapped = nearest_anchor_with_query(
         &engine.sync.view_doc,
         &engine.sync.text,
-        world,
-        engine.camera.zoom,
-        &exclude,
+        &AnchorQuery {
+            world,
+            zoom: engine.camera.zoom,
+            exclude: &exclude,
+            other_ref,
+            forbid_auto_node: other_ep.as_ref().and_then(ConnectorEndpoint::bound_node_id),
+        },
     );
     let next_ep = snapped
         .as_ref()
@@ -89,23 +128,32 @@ pub(super) fn finish_create_connector(
     end_world: Vec2,
 ) {
     let empty = BTreeSet::new();
-    let end_snap = cc.hover_target.or_else(|| {
-        nearest_anchor_at(
-            &engine.sync.view_doc,
-            &engine.sync.text,
-            end_world,
-            engine.camera.zoom,
-            &empty,
-        )
-    });
-    let end = end_snap.map_or(ConnectorEndpoint::Free { pos: end_world }, |(ep, _)| ep);
-    let r_s = resolve_endpoint(
+    let other_ref = Some(endpoint_reference_in_doc(
         &engine.sync.view_doc,
         &engine.sync.text,
         &cc.start,
         end_world,
+    ));
+    let end_snap = cc.hover_target.or_else(|| {
+        nearest_anchor_with_query(
+            &engine.sync.view_doc,
+            &engine.sync.text,
+            &AnchorQuery {
+                world: end_world,
+                zoom: engine.camera.zoom,
+                exclude: &empty,
+                other_ref,
+                forbid_auto_node: cc.start.bound_node_id(),
+            },
+        )
+    });
+    let end = end_snap.map_or(ConnectorEndpoint::Free { pos: end_world }, |(ep, _)| ep);
+    let (r_s, r_e) = resolve_endpoint_pair(
+        &engine.sync.view_doc,
+        &engine.sync.text,
+        (&cc.start, &end),
+        (end_world, end_world),
     );
-    let r_e = resolve_endpoint(&engine.sync.view_doc, &engine.sync.text, &end, end_world);
     if (r_e.pos - r_s.pos).length_sq() < 9.0 {
         return;
     }

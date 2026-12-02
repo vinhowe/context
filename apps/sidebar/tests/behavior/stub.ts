@@ -38,10 +38,23 @@ interface TestHooks {
     | "reviewDismiss"
     | "reviewCopy"
     | "reviewCapture"
+    | "reviewBuildInfo"
     | "pendingUpdate"
     | "buildInfo"
     | "onUpdateChanged"
     | "restartToUpdate"
+  >;
+  /** Live App Frames IPC stand-ins (installCanvasFramesApi). */
+  canvasFramesApi?: Pick<
+    SidebarApi,
+    | "canvasFramesSync"
+    | "canvasFramesInput"
+    | "canvasFramesReload"
+    | "canvasFramesDispose"
+    | "canvasFramesSnapshot"
+    | "canvasFramesInspect"
+    | "onCanvasFrameStatus"
+    | "onCanvasFrameVideo"
   >;
   /** The half of the API that deals with the log and sync (installStoreApi). */
   storeApi?: Pick<SidebarApi, "storeOptions" | "capture" | "onCaptured">;
@@ -59,18 +72,6 @@ interface TestHooks {
   >;
   /** Browser & extension-debug IPC stand-ins (installBrowserApi). */
   browserApi?: SidebarApi["browser"];
-  canvasFramesApi?: Pick<
-    SidebarApi,
-    | "canvasFramesSync"
-    | "canvasFramesInput"
-    | "canvasFramesReload"
-    | "canvasFramesDispose"
-    | "canvasFramesSnapshot"
-    | "canvasFramesInspect"
-    | "onCanvasFramePaint"
-    | "onCanvasFrameStatus"
-    | "onCanvasFrameVideo"
-  >;
 }
 
 declare global {
@@ -225,6 +226,7 @@ function installReviewApi(): void {
     reviewDismiss: () => Promise.resolve(true),
     reviewCopy: () => Promise.resolve(null),
     reviewCapture: () => Promise.resolve(null),
+    reviewBuildInfo: () => Promise.resolve(null),
     pendingUpdate: () => Promise.resolve(null),
     buildInfo: () => Promise.resolve({ runningSha: null, stagedSha: null }),
     onUpdateChanged: window.__test.on("update:changed"),
@@ -242,7 +244,6 @@ function installCanvasFramesApi(): void {
     canvasFramesDispose: () => undefined,
     canvasFramesSnapshot: () => Promise.resolve(null),
     canvasFramesInspect: () => Promise.resolve(null),
-    onCanvasFramePaint: () => () => undefined,
     onCanvasFrameStatus: () => () => undefined,
     onCanvasFrameVideo: () => () => undefined,
   };
@@ -256,7 +257,7 @@ function installWindowApi(): void {
   };
   const { storeApi, taskApi, contentApi, reviewApi, browserApi, canvasFramesApi } = test;
   if (!storeApi || !taskApi || !contentApi || !reviewApi || !browserApi || !canvasFramesApi)
-    throw new Error("installStoreApi..installBrowserApi run first");
+    throw new Error("install*Api helpers must run before installWindowApi");
   const api: SidebarApi = {
     ...storeApi,
     ...taskApi,
@@ -264,8 +265,12 @@ function installWindowApi(): void {
     ...reviewApi,
     ...canvasFramesApi,
     browser: browserApi,
-    takeKeyboard: () => test.record("takeKeyboard", null),
-    yieldFocus: () => test.record("yield", null),
+    takeKeyboard: () => {
+      test.record("takeKeyboard", null);
+    },
+    yieldFocus: () => {
+      test.record("yield", null);
+    },
     onYielding: test.on("win:yielding"),
     onSummon: test.on("win:summon"),
     onWarm: test.on("win:warm"),

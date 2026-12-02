@@ -237,4 +237,45 @@ describe("hub deployments & git-ancestry verify status", () => {
       ],
     });
   }, 15_000);
+
+  it("persists runningBranch/stagedBranch and summarizes included verify issues via /issues/build-info", async () => {
+    const { gitDir, c1, c2, c2Web, c4 } = makeGitRepo();
+    const { base } = await startHubWithGit(gitDir);
+
+    const depRes = await postDep(base, {
+      app: "sidebar",
+      device: "photon",
+      runningSha: c2,
+      runningBranch: "fix/build-pill",
+      stagedSha: c4,
+      stagedBranch: "main",
+    });
+    expect(depRes.status).toBe(200);
+    const depPayload = (await depRes.json()) as {
+      deployment: { runningBranch?: string; stagedBranch?: string | null };
+    };
+    expect(depPayload.deployment).toMatchObject({ runningBranch: "fix/build-pill", stagedBranch: "main" });
+
+    const ops = [
+      ...makeVerifyOps("i-s1", "sidebar", c1),
+      ...makeVerifyOps("i-s4", "sidebar", c4),
+      ...makeVerifyOps("i-web", "canvas-web", c2Web),
+    ];
+    expect((await fetch(`${base}/issues/ops`, { method: "POST", body: JSON.stringify({ ops }) })).status).toBe(200);
+
+    expect((await fetch(`${base}/issues/build-info?sha=bad`)).status).toBe(400);
+
+    const info = (await fetch(`${base}/issues/build-info?sha=${c2}&app=sidebar`).then((r) => r.json())) as {
+      sha: string;
+      subject?: string;
+      onMain?: boolean;
+      includedVerify: { id: string; title: string; fixSha: string }[];
+      missingVerifyCount: number;
+    };
+    expect(info.sha).toBe(c2);
+    expect(info.subject).toBe("c2");
+    expect(info.onMain).toBe(true);
+    expect(info.includedVerify.map((i) => i.id)).toEqual(["i-s1"]);
+    expect(info.missingVerifyCount).toBe(1);
+  }, 15_000);
 });

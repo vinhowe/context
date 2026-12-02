@@ -290,3 +290,134 @@ describe("o / O inside collapsed containers", () => {
     expect(state.selectedKey).toBe(sub?.key);
   });
 });
+
+function seedCrossPostedToday(): void {
+  apply(
+    { type: "create", data: { entry: "daybuf", text: "Today" } },
+    { type: "buffer", data: { thread: "daybuf", span: "day", of: state.today } },
+    { type: "create", data: { entry: "ctx", text: "context app" } },
+    { type: "open", data: { entry: "ctx" } },
+    { type: "create", data: { entry: "note1", text: "First sidebar idea" } },
+    { type: "file", data: { entry: "note1", thread: "daybuf" } },
+    { type: "file", data: { entry: "note1", thread: "ctx" } },
+  );
+  state.selectedKey = "today/note1";
+}
+
+describe("cross-post inheritance (Shift+Enter) and Tab / Shift+Tab stepping", () => {
+  beforeEach(resetGlance);
+
+  it("o starts plain under current filing, Tab adopts preceding cross-post group, second Tab nests as child", () => {
+    seedCrossPostedToday();
+    const editing = (): NewRow => state.editing!;
+
+    openNew(false);
+    expect(editing().choices).toBeUndefined();
+    expect(editing().depth).toBe(1);
+
+    // Tab #1: step into context app cross-post group (still filed in daybuf + ctx)
+    shiftNew(editing(), "Second sidebar idea", 1);
+    expect(editing().into).toEqual({ thread: "daybuf" });
+    expect(editing().depth).toBe(1);
+    expect(editing().choices?.extra).toEqual(["ctx"]);
+
+    // Tab #2: indent under note1 as child, clearing adopted ctx so it is not double-filed
+    shiftNew(editing(), "Child detail", 1);
+    expect(editing().into).toEqual({ thread: "note1" });
+    expect(editing().depth).toBe(2);
+    expect(editing().choices).toBeUndefined();
+
+    // Shift+Tab #1: back out to note1's cross-post group
+    shiftNew(editing(), "Second sidebar idea", -1);
+    expect(editing().into).toEqual({ thread: "daybuf" });
+    expect(editing().depth).toBe(1);
+    expect(editing().choices?.extra).toEqual(["ctx"]);
+
+    // Shift+Tab #2: back out to plain Today
+    shiftNew(editing(), "Plain today note", -1);
+    expect(editing().into).toEqual({ thread: "daybuf" });
+    expect(editing().depth).toBe(1);
+    expect(editing().choices).toBeUndefined();
+
+    expect(keepNew("Plain today note", false)).toBe(true);
+    const created = [...state.model.entries.values()].find((e) => e.text === "Plain today note")!;
+    expect([...created.filings.keys()]).toEqual(["daybuf"]);
+  });
+
+  it("Shift+Enter carries cross-post parents into the next row, and Shift+Tab drops back to plain Today", () => {
+    seedCrossPostedToday();
+
+    openNew(false);
+    shiftNew(state.editing!, "Second idea", 1);
+    expect(keepNew("Second idea", true)).toBe(true);
+
+    const second = [...state.model.entries.values()].find((e) => e.text === "Second idea");
+    expect(new Set(second?.filings.keys())).toEqual(new Set(["daybuf", "ctx"]));
+
+    // Next row opened by Shift+Enter inherits context app
+    expect(state.editing?.choices?.extra).toEqual(["ctx"]);
+    expect(keepNew("Third idea", true)).toBe(true);
+
+    const third = [...state.model.entries.values()].find((e) => e.text === "Third idea");
+    expect(new Set(third?.filings.keys())).toEqual(new Set(["daybuf", "ctx"]));
+
+    // Shift+Tab drops inherited parents for a plain Today entry
+    shiftNew(state.editing!, "Pick up milk", -1);
+    expect(state.editing?.choices).toBeUndefined();
+    expect(keepNew("Pick up milk", false)).toBe(true);
+
+    const milk = [...state.model.entries.values()].find((e) => e.text === "Pick up milk");
+    expect([...(milk?.filings.keys() ?? [])]).toEqual(["daybuf"]);
+  });
+
+  it("Shift+Tab clearing extra preserves stance, pin, and today choices", () => {
+    seedCrossPostedToday();
+
+    openNew(false);
+    state.editing!.choices = { extra: ["ctx"], stance: 4, pin: "1w", today: false };
+    shiftNew(state.editing!, "Still felt", -1);
+    expect(state.editing?.choices).toEqual({ extra: [], stance: 4, pin: "1w", today: false });
+  });
+
+  it("O between two cross-posted siblings allows Tab to adopt the sibling above", () => {
+    seedCrossPostedToday();
+    apply(
+      { type: "create", data: { entry: "note2", text: "Second sidebar idea" } },
+      { type: "file", data: { entry: "note2", thread: "daybuf" } },
+      { type: "file", data: { entry: "note2", thread: "ctx" } },
+    );
+    state.selectedKey = "today/note2";
+
+    openNew(true);
+    expect(state.editing?.choices).toBeUndefined();
+    shiftNew(state.editing!, "Inserted between", 1);
+    expect(state.editing?.choices?.extra).toEqual(["ctx"]);
+    expect(keepNew("Inserted between", false)).toBe(true);
+
+    const inserted = [...state.model.entries.values()].find((e) => e.text === "Inserted between");
+    expect(new Set(inserted?.filings.keys())).toEqual(new Set(["daybuf", "ctx"]));
+  });
+
+  it("keptRow stays at the written thread when cross-posting into an expanded sub-thread above", () => {
+    apply(
+      { type: "create", data: { entry: "root", text: "Groceries" } },
+      { type: "open", data: { entry: "root" } },
+      { type: "create", data: { entry: "sub", text: "Recipes" } },
+      { type: "file", data: { entry: "sub", thread: "root" } },
+      { type: "create", data: { entry: "item", text: "milk" } },
+      { type: "file", data: { entry: "item", thread: "root" } },
+    );
+    state.current = state.model.get("root");
+    state.atGlance = false;
+    state.selectedKey = "root/item";
+
+    openNew(false);
+    state.editing!.choices = { extra: ["sub"], stance: null, pin: null, today: false };
+    expect(keepNew("yeast", true)).toBe(true);
+
+    const yeast = [...state.model.entries.values()].find((e) => e.text === "yeast")!;
+    expect(state.selectedKey).toBe(`root/${yeast.id}`);
+    expect(state.editing?.into).toEqual({ thread: "root" });
+    expect(state.editing?.choices?.extra).toEqual(["sub"]);
+  });
+});

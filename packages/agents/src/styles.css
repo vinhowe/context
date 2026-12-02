@@ -156,24 +156,20 @@
 
 /*
  * Mode-aware horizontal content gutters for the Issue Tracker.
- * Design rationale & precedent:
+ * Design rationale & precedent (macOS HIG Split View, Linear, Apple Mail):
  * - Single-pane compact mode (< 47.5rem / 760px, matching ISSUES_SPLIT_BREAKPOINT):
- *   List and detail share one full-width frame and swap in place. Both bind to one
- *   tight 12px (0.75rem) keyline (--issues-px = --issues-detail-px) so topbar, app
- *   filter (4px concentric pill inset matching py-1), list rows, compact back bar,
- *   detail pane, and prompt bar align with 0px shift on List <-> Detail navigation,
- *   matching Sidebar (px-3) and MainTopbar compact padding.
+ *   List and detail swap in place inside one narrow column. Both lock to one tight
+ *   12px (0.75rem) keyline (--issues-px = --issues-detail-px) so topbar, app filter
+ *   pills, list rows, back bar, detail pane, and prompt bar align with 0px shift on
+ *   List <-> Detail navigation while maximizing narrow-window density.
  * - Two-pane split mode (>= 47.5rem / 760px):
- *   Master list and detail reading pane sit side by side across a vertical divider and
- *   serve distinct spatial roles (Linear, Apple Mail, macOS HIG split view):
- *   1. Chrome & master list (--issues-px: 1rem / 16px): stays crisp inside the capped
- *      16rem-22rem list column across all split widths (never bloating at >= 64rem),
- *      with an 8px pill inset mirroring the Sidebar's 8px (p-2) edge across the
- *      divider and matching MainTopbar's standard 16px inset.
- *   2. Detail reading pane (--issues-detail-px: 1.5rem / 24px, stepping to 2rem / 32px
- *      at >= 64rem): gives the document surface generous breathing room off the split
- *      divider and viewport edge, matching Thread/NewThread (px-6) at standard split
- *      and opening up cleanly on wide displays alongside max-w-2xl.
+ *   Master list and detail pane sit side by side across a vertical divider:
+ *   1. Chrome & master list (--issues-px: 1rem / 16px): crisp inset inside the capped
+ *      16rem-22rem list column.
+ *   2. Detail reading pane (--issues-detail-px: 1.25rem / 20px, left-anchored with
+ *      max-w-3xl, no mx-auto): one 4px step off the split divider so the eye tracks
+ *      directly from the selected list row into the issue header without crossing a
+ *      centered empty moat on wide displays.
  */
 .issues-surface {
   --issues-px: 0.75rem;
@@ -185,11 +181,6 @@
 @container (min-width: 47.5rem) {
   .issues-surface {
     --issues-px: 1rem;
-    --issues-detail-px: 1.5rem;
-  }
-}
-@container (min-width: 64rem) {
-  .issues-surface {
-    --issues-detail-px: 2rem;
+    --issues-detail-px: 1.25rem;
   }
 }

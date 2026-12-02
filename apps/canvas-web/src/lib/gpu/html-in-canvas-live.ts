@@ -75,59 +75,87 @@ function doesUpdateElementGeometryTransformBox(doc: Document | null | undefined)
   return result;
 }
 
-function buildCssTransform(widget: LiveWidgetGeometry, z: number): string {
-  if (Math.abs(widget.rotation_rad) < 1e-6) {
-    return `translate3d(${widget.screen_x}px, ${widget.screen_y}px, 0) scale(${z})`;
-  }
-  const cx = widget.screen_width * 0.5;
-  const cy = widget.screen_height * 0.5;
-  const rotDeg = (widget.rotation_rad * 180) / Math.PI;
-  return `translate3d(${widget.screen_x}px, ${widget.screen_y}px, 0) translate(${cx}px, ${cy}px) rotate(${rotDeg}deg) translate(${-cx}px, ${-cy}px) scale(${z})`;
+export interface LiveDrawableGeometryOptions {
+  interactive: boolean;
+  rasterScale?: number | undefined;
 }
 
-function buildCanvasTransform(widget: LiveWidgetGeometry, z: number): DOMMatrix {
-  const m = new DOMMatrix().translate(widget.screen_x, widget.screen_y);
+function buildCssTransform(widget: LiveWidgetGeometry, z: number, k: number): string {
+  const sx = widget.screen_x / k;
+  const sy = widget.screen_y / k;
+  const sz = z / k;
+  if (Math.abs(widget.rotation_rad) < 1e-6) {
+    return `translate3d(${sx}px, ${sy}px, 0) scale(${sz})`;
+  }
+  const cx = (widget.screen_width * 0.5) / k;
+  const cy = (widget.screen_height * 0.5) / k;
+  const rotDeg = (widget.rotation_rad * 180) / Math.PI;
+  return `translate3d(${sx}px, ${sy}px, 0) translate(${cx}px, ${cy}px) rotate(${rotDeg}deg) translate(${-cx}px, ${-cy}px) scale(${sz})`;
+}
+
+function buildCanvasTransform(widget: LiveWidgetGeometry, z: number, k: number): DOMMatrix {
+  const m = new DOMMatrix().translate(widget.screen_x / k, widget.screen_y / k);
   if (Math.abs(widget.rotation_rad) >= 1e-6) {
-    const cx = widget.screen_width * 0.5;
-    const cy = widget.screen_height * 0.5;
+    const cx = (widget.screen_width * 0.5) / k;
+    const cy = (widget.screen_height * 0.5) / k;
     const rotDeg = (widget.rotation_rad * 180) / Math.PI;
     m.translateSelf(cx, cy).rotateSelf(rotDeg).translateSelf(-cx, -cy);
   }
-  return m.scaleSelf(z);
+  return m.scaleSelf(z / k);
+}
+
+function applyDrawableSizing(iframe: HTMLIFrameElement, widthPx: string, heightPx: string, zoomStr: string): boolean {
+  let changed = false;
+  if (iframe.style.width !== widthPx) {
+    iframe.style.width = widthPx;
+    changed = true;
+  }
+  if (iframe.style.height !== heightPx) {
+    iframe.style.height = heightPx;
+    changed = true;
+  }
+  if (iframe.style.zoom !== zoomStr) {
+    iframe.style.zoom = zoomStr;
+    changed = true;
+  }
+  return changed;
 }
 
 /**
  * Align a live `<iframe drawable>` child of `<canvas content="drawable">` with its rendered WebGPU quad
- * for native browser hit-testing, focus, text selection, and pointer-event gating.
+ * for native browser hit-testing, focus, text selection, pointer-event gating, and crisp zoomed rasterization.
  *
- * Chrome 158+ applies `updateElementGeometry`'s CSS-pixel `canvasTransform` directly to the drawable
- * element's layout/hit-test box and bakes any CSS `style.transform` into `drawElementImageToTexture`
- * captures (which would shift/clip zoomed widgets). Earlier Chrome 156 (Electron 45) still requires
- * CSS `style.transform` for hit-testing, so we probe `updateElementGeometry` once per document.
+ * When `rasterScale > 1`, CSS `zoom` scales Blink's vector rasterization to `rasterScale * dpr` without
+ * changing internal CSS layout width; translations and scale divide by `rasterScale` so hit-testing stays 1:1.
+ * Returns `true` when backing raster dimensions (`width`, `height`, or CSS `zoom`) changed and need repaint.
  */
 export function syncLiveDrawableGeometry(
   canvas: HTMLCanvasElement,
   iframe: HTMLIFrameElement,
   widget: LiveWidgetGeometry,
-  interactive: boolean,
-): void {
+  opts: LiveDrawableGeometryOptions,
+): boolean {
   const z = Math.max(0.01, widget.zoom);
+  const k = Math.max(1, opts.rasterScale ?? 1);
   const widthPx = `${Math.max(1, Math.round(widget.screen_width / z))}px`;
   const heightPx = `${Math.max(1, Math.round(widget.screen_height / z))}px`;
-  if (iframe.style.width !== widthPx) iframe.style.width = widthPx;
-  if (iframe.style.height !== heightPx) iframe.style.height = heightPx;
-  iframe.style.pointerEvents = interactive ? "auto" : "none";
+  const rasterChanged = applyDrawableSizing(iframe, widthPx, heightPx, k === 1 ? "" : String(k));
+  iframe.style.pointerEvents = opts.interactive ? "auto" : "none";
 
-  const nextTransform = doesUpdateElementGeometryTransformBox(canvas.ownerDocument) ? "" : buildCssTransform(widget, z);
+  const nextTransform = doesUpdateElementGeometryTransformBox(canvas.ownerDocument)
+    ? ""
+    : buildCssTransform(widget, z, k);
   if (iframe.style.transform !== nextTransform) iframe.style.transform = nextTransform;
 
   const drawable = canvas as DrawableCanvasGeometryLike;
-  if (typeof drawable.updateElementGeometry !== "function" || typeof DOMMatrix === "undefined") return;
-  try {
-    drawable.updateElementGeometry(iframe, { canvasTransform: buildCanvasTransform(widget, z) });
-  } catch {
-    // Ignore detached/not-yet-laid-out frames until next layout pass.
+  if (typeof drawable.updateElementGeometry === "function" && typeof DOMMatrix !== "undefined") {
+    try {
+      drawable.updateElementGeometry(iframe, { canvasTransform: buildCanvasTransform(widget, z, k) });
+    } catch {
+      // Ignore detached/not-yet-laid-out frames until next layout pass.
+    }
   }
+  return rasterChanged;
 }
 
 /**
