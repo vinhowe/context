@@ -3,7 +3,9 @@
   import { Copy } from "@context/dev-review";
   import { onDestroy, type Snippet } from "svelte";
   import { canvasTooltipGroup, computeTooltipPlacement, type TooltipPlacementResult } from "#lib/canvas-tooltip-state";
+  import { getCanvasContainerBounds } from "#lib/canvas-viewport-bounds";
   import { parseShortcutKeys } from "#lib/shortcut-keys";
+  import { topLayerPopover } from "#lib/top-layer-popover";
 
   interface Props {
     label?: string;
@@ -42,12 +44,13 @@
   function updatePlacement(): void {
     if (!triggerEl || useCssAnchor) return;
     const rect = triggerEl.getBoundingClientRect();
+    const bounds = getCanvasContainerBounds(triggerEl);
     const tipWidth = tooltipEl?.offsetWidth ?? 0;
     placement = computeTooltipPlacement({
       anchor: rect,
       tooltipWidth: tipWidth,
-      viewportWidth: window.innerWidth,
-      viewportHeight: window.innerHeight,
+      viewportWidth: bounds.right,
+      viewportHeight: bounds.bottom,
       side,
       align,
     });
@@ -55,19 +58,6 @@
 
   $effect(() => {
     if (disabled) canvasTooltipGroup.dismiss(tooltipId);
-  });
-
-  $effect(() => {
-    const el = tooltipEl;
-    if (!isOpen || !el) return;
-    if (el.isConnected && typeof el.showPopover === "function" && !el.matches(":popover-open")) {
-      el.showPopover();
-    }
-    return () => {
-      if (typeof el.hidePopover === "function" && el.matches(":popover-open")) {
-        el.hidePopover();
-      }
-    };
   });
 
   $effect(() => {
@@ -142,6 +132,7 @@
   {#if isOpen}
     <div
       bind:this={tooltipEl}
+      use:topLayerPopover={isOpen}
       popover="manual"
       id={tooltipId}
       role="tooltip"

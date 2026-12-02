@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getCanvasContainerBounds } from "#lib/canvas-viewport-bounds";
   import ShortcutHint from "#lib/components/ShortcutHint.svelte";
   import type { CanvasContextMenuState } from "#lib/wasm/bridge";
 
@@ -14,8 +15,9 @@
   const MENU_W = 216;
 
   function clampedPos(m: CanvasContextMenuState): { left: number; top: number } {
-    const hostW = backdropEl && backdropEl.clientWidth > 0 ? backdropEl.clientWidth : window.innerWidth;
-    const hostH = backdropEl && backdropEl.clientHeight > 0 ? backdropEl.clientHeight : window.innerHeight;
+    const bounds = getCanvasContainerBounds(backdropEl);
+    const hostW = backdropEl && backdropEl.clientWidth > 0 ? backdropEl.clientWidth : bounds.width;
+    const hostH = backdropEl && backdropEl.clientHeight > 0 ? backdropEl.clientHeight : bounds.height;
     const maxW = Math.min(MENU_W, Math.max(120, hostW - 16));
     const maxH = Math.max(120, hostH - 16);
     const estH = Math.min(m.actions.length * 32 + 12, maxH);

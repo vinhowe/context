@@ -20,7 +20,10 @@
   onMount(() => (canvasEl ? session.mount(canvasEl) : undefined));
 </script>
 
-<div class="relative h-full w-full touch-manipulation overflow-hidden bg-background text-foreground select-none">
+<div
+  data-canvas-root
+  class="relative h-full w-full touch-manipulation overflow-hidden bg-background text-foreground select-none"
+>
   <canvas
     bind:this={canvasEl}
     class="relative block h-full w-full touch-none select-none [-webkit-touch-callout:none] [-webkit-user-select:none]"

@@ -77,7 +77,7 @@ void describe("Canvas floating chrome tooltip coverage (i-d304b3)", () => {
   void it("renders CanvasTooltip in the top layer with Popover API and CSS Anchor Positioning plus fallback", () => {
     const { source } = compileSvelte("CanvasTooltip.svelte", "client");
     assert.match(source, /popover="manual"/);
-    assert.match(source, /showPopover/);
+    assert.match(source, /use:topLayerPopover/);
     assert.match(source, /anchor-name/);
     assert.match(source, /position-anchor/);
     assert.match(source, /position-area/);
@@ -86,6 +86,9 @@ void describe("Canvas floating chrome tooltip coverage (i-d304b3)", () => {
     assert.match(source, /computeTooltipPlacement/);
     assert.doesNotMatch(source, /use:portal/);
     assert.doesNotMatch(source, /\bz-50\b/);
+    const action = readFileSync(resolve(import.meta.dirname, "top-layer-popover.ts"), "utf8");
+    assert.match(action, /showPopover/);
+    assert.match(action, /hidePopover/);
   });
 
   void it("wires SelectionBar and floating chrome bars to CanvasTooltip without native title attributes", () => {
@@ -105,13 +108,19 @@ void describe("Canvas floating chrome tooltip coverage (i-d304b3)", () => {
     }
   });
 
-  void it("renders SelectionTextSizeControl presets and custom pt input in a top-layer popover", () => {
+  void it("renders SelectionTextSizeControl presets and custom pt input in shared TopLayerPopover", () => {
     const { source } = compileSvelte("SelectionTextSizeControl.svelte", "client");
-    assert.match(source, /popover="manual"/);
-    assert.match(source, /showPopover/);
+    assert.match(source, /<TopLayerPopover\b/);
     assert.match(source, /data-font-size-presets/);
     assert.match(source, /data-font-size-input/);
+    const popover = compileSvelte("TopLayerPopover.svelte", "client").source;
+    assert.match(popover, /popover="manual"/);
+    assert.match(popover, /use:topLayerPopover/);
+    assert.match(popover, /data-editor-companion/);
     const bar = compileSvelte("SelectionBar.svelte", "client").source;
     assert.match(bar, /HTMLInputElement/);
+    const editor = compileSvelte("CardEditorOverlay.svelte", "client").source;
+    assert.match(editor, /isFocusWithinEditorScope/);
+    assert.match(editor, /isActiveFocusInEditorCompanion/);
   });
 });

@@ -3,6 +3,7 @@
   import { EditorView, type ViewUpdate } from "@codemirror/view";
   import { onDestroy } from "svelte";
   import { CANVAS_Z } from "#lib/canvas-layers";
+  import { isActiveFocusInEditorCompanion, isFocusWithinEditorScope } from "#lib/canvas-viewport-bounds";
   import { editorBoxStyle, editorMountKey } from "#lib/card-editor-geometry";
   import {
     createLivePreviewExtensions,
@@ -94,7 +95,7 @@
     });
     view = new EditorView({ state, parent: host });
     syncVimListener(view, vimMode);
-    view.focus();
+    if (!isActiveFocusInEditorCompanion()) view.focus();
   }
 
   $effect(() => {
@@ -135,8 +136,7 @@
   });
 
   function handleFocusOut(e: FocusEvent): void {
-    const next = e.relatedTarget;
-    if (next instanceof Node && hostEl?.contains(next)) return;
+    if (isFocusWithinEditorScope(hostEl, e.relatedTarget)) return;
     onClose();
   }
 

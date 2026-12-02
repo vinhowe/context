@@ -2,6 +2,7 @@
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { Button, Icon } from "@context/ui";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
+  import TopLayerPopover from "#lib/components/TopLayerPopover.svelte";
   import {
     formatTextSizeTrigger,
     matchingTextSizePreset,
@@ -24,8 +25,6 @@
 
   let open = $state(false);
   let containerEl = $state<HTMLDivElement | null>(null);
-  let popoverEl = $state<HTMLDivElement | null>(null);
-  let menuPos = $state<{ left: number; bottom: number } | null>(null);
   let draftSize = $state("");
   let draftDirty = $state(false);
 
@@ -41,36 +40,35 @@
     return `${triggerLabel}: ${presetName}, ${String(rounded)} pt`;
   });
 
-  function updateMenuPos(): void {
-    const rect = containerEl?.getBoundingClientRect();
-    if (!rect) return;
-    const halfWidth = 104;
-    menuPos = {
-      left: Math.min(Math.max(rect.left + rect.width / 2, halfWidth + 8), window.innerWidth - halfWidth - 8),
-      bottom: Math.max(8, window.innerHeight - rect.top + 8),
-    };
-  }
-
   function syncDraftFromProps(): void {
     draftSize = p.baseFontSize === null ? "" : String(Math.round(p.baseFontSize));
     draftDirty = false;
   }
 
-  function commitDraft(closeAfter: boolean): void {
+  function restoreEditorFocusIfActive(): void {
+    const cm = document.querySelector<HTMLElement>("[data-card-editor] .cm-content");
+    cm?.focus();
+  }
+
+  function commitDraft(closeAfter: boolean, restoreFocus = false): void {
     const parsed = parseCustomTextSize(draftSize);
     if (parsed !== null) {
       p.onSetTextSize(parsed);
       draftSize = String(parsed);
     }
     draftDirty = false;
-    if (closeAfter) open = false;
+    if (closeAfter) {
+      open = false;
+      if (restoreFocus) restoreEditorFocusIfActive();
+    }
   }
 
-  function closePopover(commitIfDirty: boolean): void {
+  function closePopover(commitIfDirty: boolean, restoreFocus = false): void {
     if (commitIfDirty && draftDirty) {
       commitDraft(false);
     }
     open = false;
+    if (restoreFocus) restoreEditorFocusIfActive();
   }
 
   function toggleOpen(): void {
@@ -90,7 +88,7 @@
 
   function handleCustomSubmit(e: SubmitEvent): void {
     e.preventDefault();
-    commitDraft(true);
+    commitDraft(true, true);
   }
 
   function stepDraft(delta: number): void {
@@ -104,7 +102,7 @@
   function handleInputKeyDown(e: KeyboardEvent): void {
     if (e.key === "Escape") {
       e.stopPropagation();
-      closePopover(false);
+      closePopover(false, true);
       return;
     }
     if (e.key === "ArrowUp" || e.key === "ArrowDown") {
@@ -114,49 +112,6 @@
       stepDraft(e.key === "ArrowUp" ? step : -step);
     }
   }
-
-  // invariant-ignore: no-unreasoned-effect -- syncs top-layer DOM Popover API open/close state with `open`
-  $effect(() => {
-    const el = popoverEl;
-    if (!open || !el) return;
-    if (el.isConnected && typeof el.showPopover === "function" && !el.matches(":popover-open")) {
-      el.showPopover();
-    }
-    return () => {
-      if (typeof el.hidePopover === "function" && el.matches(":popover-open")) {
-        el.hidePopover();
-      }
-    };
-  });
-
-  // invariant-ignore: no-unreasoned-effect -- attaches window outside-click, Escape, and resize listeners while popover is open
-  $effect(() => {
-    if (!open) {
-      menuPos = null;
-      return;
-    }
-    updateMenuPos();
-    const onPointerDown = (e: PointerEvent): void => {
-      const target = e.target;
-      if (!(target instanceof Node)) return;
-      if (containerEl?.contains(target) || popoverEl?.contains(target)) return;
-      closePopover(true);
-    };
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        closePopover(false);
-      }
-    };
-    window.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("resize", updateMenuPos);
-    return () => {
-      window.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("resize", updateMenuPos);
-    };
-  });
 </script>
 
 <div bind:this={containerEl} class="relative inline-flex shrink-0 items-center gap-0.5">
@@ -190,19 +145,15 @@
     </Button>
   </CanvasTooltip>
 
-  {#if open}
-    <!-- Concentric top-layer popover: p-1 (4px) + rounded-control (6px) rows -> rounded-panel (10px) -->
-    <div
-      bind:this={popoverEl}
-      popover="manual"
-      role="group"
-      aria-label={triggerLabel}
-      data-font-size-presets
-      style:left={menuPos ? `${menuPos.left}px` : undefined}
-      style:bottom={menuPos ? `${menuPos.bottom}px` : undefined}
-      style:visibility={menuPos ? "visible" : "hidden"}
-      class="text-size-popover pointer-events-auto w-52 -translate-x-1/2 flex-col gap-0.5 rounded-panel border border-border bg-surface/95 p-1 shadow-md backdrop-blur"
-    >
+  <TopLayerPopover
+    {open}
+    anchorEl={containerEl}
+    ariaLabel={triggerLabel}
+    dataAttr="font-size-presets"
+    class="w-52 gap-0.5"
+    onDismiss={(reason) => closePopover(reason === "outside", reason === "escape")}
+  >
+    <div data-font-size-presets class="flex flex-col gap-0.5">
       <div role="menu" aria-label={triggerLabel} class="flex flex-col gap-0.5">
         {#each TEXT_SIZE_PRESETS as preset (preset.id)}
           {@const active = activePreset?.id === preset.id}
@@ -270,17 +221,5 @@
         </div>
       </form>
     </div>
-  {/if}
+  </TopLayerPopover>
 </div>
-
-<style>
-  .text-size-popover {
-    position: fixed;
-    inset: auto;
-    margin: 0;
-  }
-
-  .text-size-popover:popover-open {
-    display: flex;
-  }
-</style>
