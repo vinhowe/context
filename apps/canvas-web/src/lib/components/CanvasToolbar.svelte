@@ -142,13 +142,6 @@
       {#if !isGuest}
         <Separator />
 
-        <CanvasTooltip label="Export trace" side="bottom">
-          <Button variant="ghost" class="hidden px-2 md:inline-flex" onclick={() => onRunAction("dev.export_trace")}>
-            <Icon name="download" class="size-3.5" />
-            <Copy id="toolbar.export_trace" />
-          </Button>
-        </CanvasTooltip>
-
         <CanvasTooltip label="Share board" side="bottom" align="end">
           <Button variant="outline" class="size-7 p-0 md:h-7 md:w-auto md:px-2" onclick={onOpenShare}>
             <Icon name="share" class="size-3.5" />

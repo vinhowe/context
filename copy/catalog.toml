@@ -56,10 +56,6 @@ template = "Undo"
 status = "approved"
 template = "Redo"
 
-[entries."toolbar.export_trace"]
-status = "draft"
-template = "Trace"
-
 [entries."toolbar.share"]
 status = "approved"
 template = "Share"
