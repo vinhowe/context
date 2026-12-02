@@ -52,7 +52,10 @@
 </script>
 
 {#if outliner && outlinerMounted}
-  <div class={cn("flex min-h-0 flex-1 flex-col", !outlinerActive && "hidden")}>
+  <div
+    class={cn("flex min-h-0 flex-1 flex-col", !outlinerActive && "hidden")}
+    data-embedded-host={outlinerActive ? "active" : undefined}
+  >
     <MainTopbar>
       <span class="truncate text-xs font-semibold tracking-tight">
         <Text text={copy("agents.region.outliner")} />
@@ -62,7 +65,10 @@
   </div>
 {/if}
 {#if canvas && canvasMounted}
-  <div class={cn("flex min-h-0 flex-1 flex-col", !canvasActive && "hidden")}>
+  <div
+    class={cn("flex min-h-0 flex-1 flex-col", !canvasActive && "hidden")}
+    data-embedded-host={canvasActive ? "active" : undefined}
+  >
     <MainTopbar>
       <span class="truncate text-xs font-semibold tracking-tight">
         <Text text={copy("agents.region.canvas")} />

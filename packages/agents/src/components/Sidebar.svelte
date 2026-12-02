@@ -213,7 +213,7 @@
     data-active={active || undefined}
     onpointerdown={() => {
       nav.focus("sidebar");
-      nav.leaveEditor();
+      nav.focusRoot();
     }}
   >
     <SidebarHeader {onExit} />

@@ -27,7 +27,7 @@ import {
   VERIFY_STAGED_HEADER_ID,
   visibleVerifyNavIds,
 } from "../lib/verify-groups";
-import { BINDINGS, EMBEDDED_BINDINGS, OUTLINER_BINDINGS, helpFor, type Region } from "./keymap";
+import { BINDINGS, CANVAS_BINDINGS, EMBEDDED_BINDINGS, OUTLINER_BINDINGS, helpFor, type Region } from "./keymap";
 import { Nav } from "./nav.svelte";
 
 const SRC_DIR = resolve(import.meta.dirname, "..");
@@ -76,7 +76,7 @@ function makeIssue(id: string): Issue {
 
 describe("vim-readiness audit: keymap & handlers", () => {
   it("wires every region-specific binding to a handler in its owning component and catalog entry", () => {
-    const allBindings = [...BINDINGS, ...EMBEDDED_BINDINGS, ...OUTLINER_BINDINGS];
+    const allBindings = [...BINDINGS, ...EMBEDDED_BINDINGS, ...OUTLINER_BINDINGS, ...CANVAS_BINDINGS];
     for (const binding of allBindings) {
       const entry = initialCatalog[helpFor(binding).copy];
       expect(entry?.template, `missing copy entry for ${binding.action}`).toBeTruthy();
@@ -102,7 +102,7 @@ describe("vim-readiness audit: keymap & handlers", () => {
     ].join("\n");
 
     const globalActions = new Set(
-      [...BINDINGS, ...EMBEDDED_BINDINGS, ...OUTLINER_BINDINGS]
+      [...BINDINGS, ...EMBEDDED_BINDINGS, ...OUTLINER_BINDINGS, ...CANVAS_BINDINGS]
         .filter((b) => b.scope === "global")
         .map((b) => b.action),
     );

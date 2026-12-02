@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import * as Cursor from "./cursor";
 import { initialCatalog } from "virtual:copy-catalog";
 
-import { ALL_REGION_NAMES, BINDINGS, bindingsFor, helpFor } from "./keymap";
+import { ALL_REGION_NAMES, BINDINGS, bindingsFor, helpFor, shellBindingsFor } from "./keymap";
 import { keyName, parseKeys, type KeyInput } from "./notation";
 import { claims, EMPTY, step, type Pending } from "./sequence";
 
@@ -58,12 +58,14 @@ describe("parseKeys", () => {
 
 describe("the keymap", () => {
   it.each(ALL_REGION_NAMES)("has no binding in %s that is a prefix of another", (region) => {
-    for (const [includeExit, includeOutliner] of [
-      [false, false],
-      [true, false],
-      [false, true],
+    for (const [includeExit, includeOutliner, includeCanvas] of [
+      [false, false, false],
+      [true, false, false],
+      [false, true, false],
+      [false, true, true],
+      [true, false, true],
     ] as const) {
-      const bindings = bindingsFor(region, includeExit, includeOutliner);
+      const bindings = bindingsFor(region, includeExit, includeOutliner, includeCanvas);
       for (const a of bindings) {
         for (const b of bindings) {
           if (a === b) continue;
@@ -71,6 +73,28 @@ describe("the keymap", () => {
           expect(prefix, `${a.keys.join("")} (${a.action}) vs ${b.keys.join("")} (${b.action})`).toBe(false);
         }
       }
+    }
+  });
+
+  it("keeps global bindings active when no region is mounted (e.g. collapsed sidebar)", () => {
+    const bindings = bindingsFor(null, false, true, true);
+    const actions = new Set(bindings.map((b) => b.action));
+    expect(actions.has("goIssues")).toBe(true);
+    expect(actions.has("goVerify")).toBe(true);
+    expect(actions.has("newThread")).toBe(true);
+    expect(actions.has("goOutliner")).toBe(true);
+    expect(actions.has("goCanvas")).toBe(true);
+    expect(actions.has("open")).toBe(false);
+    expect(actions.has("tabNext")).toBe(false);
+  });
+
+  it("exposes only non-conflicting cross-surface shell bindings for embedded surfaces", () => {
+    const shell = shellBindingsFor(false, true, true);
+    const keys = shell.map((b) => b.keys.join(""));
+    expect(keys).toEqual(["gi", "gv", "gn", "?", "go", "gc"]);
+    // Canvas-owned shortcuts and region-scoped keys must never be marked as shell bindings.
+    for (const forbidden of ["<Tab>", "<S-Tab>", "<C-c>", "[", "]", "i", "v", "h", "t", "p", "e", "l", "a", "x", "s"]) {
+      expect(keys).not.toContain(forbidden);
     }
   });
 
@@ -141,6 +165,13 @@ describe("step", () => {
   it("treats a leading 0 as a key, not a count", () => {
     expect(action(run("0"))).toBe("none");
     expect(action(run("10j"))).toEqual(["down", 10]);
+  });
+
+  it("skips numeric count prefixes when allowCount is false", () => {
+    const shell = shellBindingsFor(false, true, true);
+    expect(step(shell, EMPTY, "1", false)).toEqual({ kind: "none" });
+    expect(step(shell, EMPTY, "2", false)).toEqual({ kind: "none" });
+    expect(step(shell, EMPTY, "3", false)).toEqual({ kind: "none" });
   });
 
   it("drops a sequence that cannot match, as vim drops gx", () => {

@@ -8,9 +8,11 @@
   import type { PerfHitchRecord } from "#lib/perf-telemetry";
 
   const {
+    active = true,
     activeStressPreset = null,
     onOpenStressPreset,
   }: {
+    active?: boolean | undefined;
     activeStressPreset?: StressPresetId | null | undefined;
     onOpenStressPreset?: ((preset: StressPresetId) => void) | undefined;
   } = $props();
@@ -75,7 +77,7 @@
     (window as Window & { __togglePerfHud?: (next?: boolean) => boolean }).__togglePerfHud = toggle;
 
     const onKeyDown = (e: KeyboardEvent): void => {
-      if (!e.altKey || !e.shiftKey || e.code !== "KeyP") return;
+      if (!active || !e.altKey || !e.shiftKey || e.code !== "KeyP") return;
       const t = e.target;
       if (t instanceof HTMLElement && (t.isContentEditable || t.tagName === "INPUT" || t.tagName === "TEXTAREA")) {
         return;

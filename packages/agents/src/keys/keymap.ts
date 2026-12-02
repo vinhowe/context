@@ -76,6 +76,8 @@ export interface Binding {
   readonly action: Action;
   /** `global`, or the regions where the binding applies. */
   readonly scope: "global" | readonly Region[];
+  /** Cross-surface shell binding active even inside embedded surfaces that don't own its leader. */
+  readonly shell?: boolean;
   /** Takes a count, as `3j` does. */
   readonly count?: boolean;
   /** Acts on key repeat. Only movement does: a held key must never answer or archive twice. */
@@ -89,7 +91,7 @@ function bind(
   sequences: string,
   action: Action,
   scope: Binding["scope"],
-  flags: { count?: boolean; repeat?: boolean } = {},
+  flags: { count?: boolean; repeat?: boolean; shell?: boolean } = {},
 ): Binding[] {
   return sequences.split(" ").map((sequence) => ({ keys: parseKeys(sequence), action, scope, ...flags }));
 }
@@ -98,6 +100,7 @@ function bind(
 export const helpFor = (binding: Binding): CopyRef => copy(`agents.keys.${binding.action}`);
 
 const MOVE = { count: true, repeat: true } as const;
+const SHELL = { shell: true } as const;
 
 export const BINDINGS: readonly Binding[] = [
   ...bind("J", "threadNext", "global", MOVE),
@@ -105,12 +108,12 @@ export const BINDINGS: readonly Binding[] = [
   ...bind("L <Tab>", "regionNext", "global", { repeat: true }),
   ...bind("H <S-Tab>", "regionPrevious", "global", { repeat: true }),
   ...bind("gr", "goRequests", "global"),
-  ...bind("gi", "goIssues", "global"),
-  ...bind("gv", "goVerify", "global"),
+  ...bind("gi", "goIssues", "global", SHELL),
+  ...bind("gv", "goVerify", "global", SHELL),
   ...bind("i", "insert", "global"),
-  ...bind("gn", "newThread", "global"),
+  ...bind("gn", "newThread", "global", SHELL),
   ...bind("<C-c>", "stop", "global"),
-  ...bind("?", "help", "global"),
+  ...bind("?", "help", "global", SHELL),
 
   ...bind("j <Down>", "down", ALL_REGIONS, MOVE),
   ...bind("k <Up>", "up", ALL_REGIONS, MOVE),
@@ -167,26 +170,39 @@ export const BINDINGS: readonly Binding[] = [
 ];
 
 /** Extra global bindings active only when embedded inside a host app (when `onExit` is registered). */
-export const EMBEDDED_BINDINGS: readonly Binding[] = [...bind("go", "exit", "global")];
+export const EMBEDDED_BINDINGS: readonly Binding[] = [...bind("go", "exit", "global", SHELL)];
 
 /** Extra global bindings active when the host provides an embedded Outliner view (`outliner` snippet). */
-export const OUTLINER_BINDINGS: readonly Binding[] = [...bind("go", "goOutliner", "global")];
+export const OUTLINER_BINDINGS: readonly Binding[] = [...bind("go", "goOutliner", "global", SHELL)];
 
 /** Extra global bindings active when the host provides an embedded Canvas view (`canvas` snippet). */
-export const CANVAS_BINDINGS: readonly Binding[] = [...bind("gc", "goCanvas", "global")];
+export const CANVAS_BINDINGS: readonly Binding[] = [...bind("gc", "goCanvas", "global", SHELL)];
 
-export function bindingsFor(
-  region: Region,
-  includeExit = false,
-  includeOutliner = false,
-  includeCanvas = false,
-): readonly Binding[] {
+function activeBindings(includeExit: boolean, includeOutliner: boolean, includeCanvas: boolean): readonly Binding[] {
   const extra: Binding[] = [];
   if (includeExit) extra.push(...EMBEDDED_BINDINGS);
   else if (includeOutliner) extra.push(...OUTLINER_BINDINGS);
   if (includeCanvas) extra.push(...CANVAS_BINDINGS);
-  const all = extra.length > 0 ? [...BINDINGS, ...extra] : BINDINGS;
-  return all.filter((binding) => binding.scope === "global" || binding.scope.includes(region));
+  return extra.length > 0 ? [...BINDINGS, ...extra] : BINDINGS;
+}
+
+export function bindingsFor(
+  region: Region | null,
+  includeExit = false,
+  includeOutliner = false,
+  includeCanvas = false,
+): readonly Binding[] {
+  const all = activeBindings(includeExit, includeOutliner, includeCanvas);
+  return all.filter((binding) => binding.scope === "global" || (region !== null && binding.scope.includes(region)));
+}
+
+/** Cross-surface shell bindings active even inside embedded surfaces (e.g. Canvas). */
+export function shellBindingsFor(
+  includeExit = false,
+  includeOutliner = false,
+  includeCanvas = false,
+): readonly Binding[] {
+  return activeBindings(includeExit, includeOutliner, includeCanvas).filter((binding) => binding.shell === true);
 }
 
 export const ALL_REGION_NAMES = ALL_REGIONS;
