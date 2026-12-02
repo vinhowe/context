@@ -42,6 +42,11 @@ void test("shared ui-theme defines canonical ui-trim utility using CSS text-box 
   const css = readFileSync(themePath, "utf8");
   assert.match(css, /@utility ui-trim\s*\{[\s\S]*?text-box:\s*trim-both cap alphabetic;/);
   assert.match(css, /& > :not\(svg\)\s*\{\s*text-box:\s*trim-both cap alphabetic;/);
+  assert.match(
+    css,
+    /@utility ui-trim\s*\{[\s\S]*?padding-block:\s*0\.25em;[\s\S]*?margin-block:\s*-0\.25em;/,
+    "ui-trim must expand and cancel block clipping padding on truncated text so descenders (p, g, y) are never sliced",
+  );
 });
 
 void test("optical cap-trim vertical offset matches OpenType font slack direction across all bundled voices", () => {

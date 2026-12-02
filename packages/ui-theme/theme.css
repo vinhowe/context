@@ -145,6 +145,15 @@
   & > :not(svg) {
     text-box: trim-both cap alphabetic;
   }
+
+  /* Preserve descender and diacritic clearance when combined with overflow clipping
+   * (e.g. Tailwind `.truncate` inside <Button> or <CanvasToast>) without shifting
+   * optical cap-to-baseline centering in flex layout. */
+  &.truncate,
+  & > :is(.truncate, .overflow-hidden):not(svg) {
+    padding-block: 0.25em;
+    margin-block: -0.25em;
+  }
 }
 
 /* Baseline-anchored cap-height box for leading row markers (bullets, outline icons) beside
