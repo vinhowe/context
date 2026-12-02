@@ -29,6 +29,8 @@ rsync -az --delete --exclude node_modules --exclude dist \
 rsync -az --delete --exclude node_modules --exclude dist \
   "$ROOT/packages/issues/" "$REMOTE":dev/note-agent/packages/issues/
 rsync -az --delete --exclude node_modules --exclude dist \
+  "$ROOT/packages/ui/" "$REMOTE":dev/note-agent/packages/ui/
+rsync -az --delete --exclude node_modules --exclude dist \
   "$ROOT/packages/ui-theme/" "$REMOTE":dev/note-agent/packages/ui-theme/
 rsync -az --delete --exclude node_modules --exclude dist \
   "$ROOT/packages/agents/" "$REMOTE":dev/note-agent/packages/agents/
@@ -42,7 +44,7 @@ rsync -az --delete --exclude node_modules --exclude dist \
   vendor/t3code/evals/package.json vendor/t3code/infra/*/package.json \
   vendor/t3code/oxlint-plugin-t3code/package.json vendor/t3code/scripts/package.json \
   "$REMOTE":dev/note-agent/ )
-( cd "$ROOT" && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json copy/catalog.toml scripts/cdp.ts \
+( cd "$ROOT" && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json copy/catalog.toml scripts/cdp.ts scripts/prepare-worktree.ts \
   hub/package.json hub/src/protocol.ts packages/*/package.json apps/*/package.json "$REMOTE":dev/note-agent/ )
 
 UPDATE_JSON="$(node -e 'console.log(JSON.stringify({ sha: process.argv[1], ...(process.argv[2] ? { commit: process.argv[2] } : {}), subject: process.argv[3], builtAt: process.argv[4] }))' "$SHA" "$COMMIT" "$SUBJECT" "$BUILT_AT")"
