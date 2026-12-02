@@ -1,8 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Badge, Button, cn } from "@context/ui";
-  import Trash2 from "@lucide/svelte/icons/trash-2";
-  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
+  import { Badge, Button, Icon, cn } from "@context/ui";
   import type { BrowserExtensionLogEntry, ExtensionLogLevel } from "$shared/browser-ipc";
 
   type LogFilter = "all" | "error" | "warn" | "log";
@@ -75,7 +73,7 @@
       class={cn("text-muted-foreground", !selectedId && "ml-auto")}
       onclick={() => onClear(scopeAll || !selectedId ? undefined : selectedId)}
     >
-      <Trash2 />
+      <Icon name="trash" />
       <Copy id="browser.extensions.logs_clear" />
     </Button>
   </div>
@@ -96,7 +94,7 @@
             <div class="min-w-0 flex-1">
               <p class={cn("flex items-start gap-1.5 break-words whitespace-pre-wrap", levelClass(entry.level))}>
                 {#if entry.level === "warn"}
-                  <TriangleAlert class="mt-0.5 size-3 shrink-0 text-muted-foreground" />
+                  <Icon name="alert-triangle" class="mt-0.5 size-3 shrink-0 text-muted-foreground" />
                 {/if}
                 <span class="min-w-0 flex-1">{entry.message}</span>
               </p>

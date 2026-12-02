@@ -1,7 +1,7 @@
 <script lang="ts">
+  import { Icon } from "@context/ui";
   // On a row, a clickable chip when the entry is linked to an agent session (shared/agents.ts).
   import { Copy } from "@context/dev-review";
-  import Bot from "@lucide/svelte/icons/bot";
   import { openAgentSession } from "./context-window.svelte";
   import { copyPlain } from "./copy";
   import { store } from "./store.svelte";
@@ -26,6 +26,6 @@
       openAgentSession(session.environmentId, session.threadId);
     }}
   >
-    <Bot class="size-2.5" /><Copy id="sidebar.agent.chip" />
+    <Icon name="bot" class="size-2.5" /><Copy id="sidebar.agent.chip" />
   </button>
 {/if}

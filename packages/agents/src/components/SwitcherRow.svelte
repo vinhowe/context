@@ -1,21 +1,5 @@
 <script lang="ts">
-  import Ban from "@lucide/svelte/icons/ban";
-  import Check from "@lucide/svelte/icons/check";
-  import CircleCheck from "@lucide/svelte/icons/circle-check";
-  import CircleDot from "@lucide/svelte/icons/circle-dot";
-  import CirclePlay from "@lucide/svelte/icons/circle-play";
-  import Clock from "@lucide/svelte/icons/clock";
-  import FileSearch from "@lucide/svelte/icons/file-search";
-  import Layers from "@lucide/svelte/icons/layers";
-  import ListChecks from "@lucide/svelte/icons/list-checks";
-  import ListTree from "@lucide/svelte/icons/list-tree";
-  import MessageSquare from "@lucide/svelte/icons/message-square";
-  import Minus from "@lucide/svelte/icons/minus";
-  import PenTool from "@lucide/svelte/icons/pen-tool";
-  import Plus from "@lucide/svelte/icons/plus";
-  import Terminal from "@lucide/svelte/icons/terminal";
-
-  import { Kbd, cn } from "@context/ui";
+  import { Icon, Kbd, cn } from "@context/ui";
   import { copy } from "../lib/copy";
   import { issueStatusLabel } from "../lib/issues-helpers";
   import { highlightRuns, issueStatusTone, type QuickItem } from "../lib/switcher";
@@ -49,15 +33,15 @@
         )}
       >
         {#if check.mixed}
-          <Minus class="size-2.5" strokeWidth={2.75} />
+          <Icon name="minus" class="size-2.5" strokeWidth={2.75} />
         {:else if check.checked}
-          <Check class="size-2.5" strokeWidth={2.75} />
+          <Icon name="check" class="size-2.5" strokeWidth={2.75} />
         {/if}
       </span>
     {:else if check?.kind === "radio" && check.checked}
-      <Check class="size-3.5 text-foreground" strokeWidth={2.25} />
+      <Icon name="check" class="size-3.5 text-foreground" strokeWidth={2.25} />
     {:else}
-      <Terminal class="size-3.5" />
+      <Icon name="terminal" class="size-3.5" />
     {/if}
   </span>
   <span class="min-w-0 flex-1 truncate font-medium text-foreground">
@@ -77,9 +61,9 @@
 {:else if target.kind === "surface_item"}
   <span class="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
     {#if target.icon === "match"}
-      <FileSearch class="size-3.5" />
+      <Icon name="file-search" class="size-3.5" />
     {:else}
-      <Layers class="size-3.5" />
+      <Icon name="layers" class="size-3.5" />
     {/if}
   </span>
   <span class="flex min-w-0 flex-1 flex-col truncate">
@@ -103,15 +87,15 @@
 {:else if target.kind === "action"}
   <span class="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
     {#if target.actionId === "newThread"}
-      <Plus class="size-3.5" />
+      <Icon name="plus" class="size-3.5" />
     {:else if target.actionId === "goVerify"}
-      <CircleCheck class="size-3.5" />
+      <Icon name="check-circle" class="size-3.5" />
     {:else if target.actionId === "goOutliner"}
-      <ListTree class="size-3.5" />
+      <Icon name="list-tree" class="size-3.5" />
     {:else if target.actionId === "goCanvas"}
-      <PenTool class="size-3.5" />
+      <Icon name="pen" class="size-3.5" />
     {:else}
-      <ListChecks class="size-3.5" />
+      <Icon name="list-checks" class="size-3.5" />
     {/if}
   </span>
   <span class="min-w-0 flex-1 truncate font-medium text-foreground">
@@ -123,17 +107,17 @@
 {:else if target.kind === "issue"}
   <span class="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
     {#if target.status === "verify"}
-      <CircleCheck class="size-3.5 text-amber-600 dark:text-amber-400" />
+      <Icon name="check-circle" class="size-3.5 text-warning" />
     {:else if target.status === "in_progress"}
-      <CirclePlay class="size-3.5 text-sky-600 dark:text-sky-400" />
+      <Icon name="circle-play" class="size-3.5 text-info" />
     {:else if target.status === "later"}
-      <Clock class="size-3.5" />
+      <Icon name="clock" class="size-3.5" />
     {:else if target.status === "closed"}
-      <Check class="size-3.5 text-emerald-600 dark:text-emerald-400" />
+      <Icon name="check" class="size-3.5 text-success" />
     {:else if target.status === "dismissed"}
-      <Ban class="size-3.5" />
+      <Icon name="ban" class="size-3.5" />
     {:else}
-      <CircleDot class="size-3.5" />
+      <Icon name="circle-dot" class="size-3.5" />
     {/if}
   </span>
   <span
@@ -166,7 +150,7 @@
   </span>
 {:else}
   <span class="relative flex size-4 shrink-0 items-center justify-center text-muted-foreground">
-    <MessageSquare class="size-3.5" />
+    <Icon name="message-square" class="size-3.5" />
     <StatusDot status={target.status} class="absolute -right-0.5 -bottom-0.5 ring-1 ring-popover" />
   </span>
   <span class="min-w-0 flex-1 truncate font-medium text-foreground">

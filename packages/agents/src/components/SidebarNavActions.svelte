@@ -1,12 +1,8 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import ListChecks from "@lucide/svelte/icons/list-checks";
-  import ListTree from "@lucide/svelte/icons/list-tree";
-  import PenTool from "@lucide/svelte/icons/pen-tool";
-  import Plus from "@lucide/svelte/icons/plus";
 
   import { nav } from "../keys/nav.svelte";
-  import { Button, Kbd } from "@context/ui";
+  import { Button, Icon, Kbd } from "@context/ui";
   import { copy } from "../lib/copy";
   import { issuesStore } from "../lib/issues.svelte";
   import { route } from "../lib/route.svelte";
@@ -33,7 +29,7 @@
     data-action="new-thread"
     onclick={() => nav.run("newThread", 1)}
   >
-    <span class="flex items-center gap-1.5"><Plus /><Text text={copy("agents.sidebar.new_thread")} /></span>
+    <span class="flex items-center gap-1.5"><Icon name="plus" /><Text text={copy("agents.sidebar.new_thread")} /></span>
     <Kbd>gn</Kbd>
   </Button>
   <Button
@@ -46,7 +42,7 @@
     onclick={() => nav.run("goIssues", 1)}
   >
     <span class="flex items-center gap-1.5">
-      <ListChecks />
+      <Icon name="list-checks" />
       <span><Text text={copy("agents.region.issues")} /></span>
       {#if issuesStore.verify.length > 0}
         <span class="rounded bg-amber-500/15 px-1 font-mono text-[0.625rem] text-amber-600 dark:text-amber-400">
@@ -70,7 +66,7 @@
       onclick={() => nav.run("goOutliner", 1)}
     >
       <span class="flex items-center gap-1.5">
-        <ListTree />
+        <Icon name="list-tree" />
         <span><Text text={copy("agents.region.outliner")} /></span>
       </span>
       <Kbd>go</Kbd>
@@ -87,7 +83,7 @@
       onclick={() => nav.run("goCanvas", 1)}
     >
       <span class="flex items-center gap-1.5">
-        <PenTool />
+        <Icon name="pen" />
         <span><Text text={copy("agents.region.canvas")} /></span>
       </span>
       <Kbd>gc</Kbd>

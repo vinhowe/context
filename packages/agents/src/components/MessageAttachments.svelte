@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Paperclip from "@lucide/svelte/icons/paperclip";
+  import { Icon } from "@context/ui";
   import { SvelteSet } from "svelte/reactivity";
 
   import { copy } from "../lib/copy";
@@ -89,7 +89,7 @@
       <span
         class="inline-flex items-center gap-1 rounded-control border bg-background/60 px-2 py-0.5 text-[0.6875rem] text-muted-foreground"
       >
-        <Paperclip class="size-3 shrink-0" />
+        <Icon name="paperclip" class="size-3 shrink-0" />
         <span class="max-w-48 truncate">{file.name}</span>
       </span>
     {/each}

@@ -1,7 +1,5 @@
 <script lang="ts">
-  import CornerDownLeft from "@lucide/svelte/icons/corner-down-left";
-
-  import { Kbd } from "@context/ui";
+  import { Icon, Kbd } from "@context/ui";
   import { copy } from "../lib/copy";
   import type { QuickVimMode } from "../lib/quickVim";
   import Text from "./Text.svelte";
@@ -16,7 +14,7 @@
       <Text text={copy("agents.switcher.move")} />
     </span>
     <span class="flex items-center gap-1">
-      <Kbd><CornerDownLeft /></Kbd>
+      <Kbd><Icon name="corner-down-left" /></Kbd>
       <Text text={copy("agents.switcher.open")} />
     </span>
     <span class="flex items-center gap-1">
@@ -33,7 +31,7 @@
       <Text text={copy("agents.switcher.search")} />
     </span>
     <span class="flex items-center gap-1">
-      <Kbd><CornerDownLeft /></Kbd><Kbd>l</Kbd>
+      <Kbd><Icon name="corner-down-left" /></Kbd><Kbd>l</Kbd>
       <Text text={copy("agents.switcher.open")} />
     </span>
     <span class="flex items-center gap-1">

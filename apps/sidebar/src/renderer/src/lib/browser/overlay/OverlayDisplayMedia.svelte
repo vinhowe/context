@@ -1,9 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Button, cn } from "@context/ui";
-  import AppWindow from "@lucide/svelte/icons/app-window";
-  import Globe from "@lucide/svelte/icons/globe";
-  import Monitor from "@lucide/svelte/icons/monitor";
+  import { Button, Icon, cn } from "@context/ui";
   import type { BrowserOverlayAction, DisplayMediaItem } from "$shared/browser-overlay";
   import { copyPlain } from "../../copy";
 
@@ -79,11 +76,11 @@
           onclick={() => (activeKind = kind)}
         >
           {#if kind === "tab"}
-            <Globe />
+            <Icon name="globe" />
           {:else if kind === "window"}
-            <AppWindow />
+            <Icon name="app-window" />
           {:else}
-            <Monitor />
+            <Icon name="monitor" />
           {/if}
           <Copy id="browser.share.kind" variant={kind} />
         </Button>

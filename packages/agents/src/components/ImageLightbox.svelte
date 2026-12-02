@@ -1,10 +1,7 @@
 <script lang="ts">
-  import ChevronLeft from "@lucide/svelte/icons/chevron-left";
-  import ChevronRight from "@lucide/svelte/icons/chevron-right";
-  import X from "@lucide/svelte/icons/x";
   import { onMount } from "svelte";
 
-  import { Button, Kbd } from "@context/ui";
+  import { Button, Icon, Kbd } from "@context/ui";
 
   export interface LightboxItem {
     readonly src: string;
@@ -90,7 +87,7 @@
           <span>close</span>
         </span>
         <Button variant="ghost" size="icon-sm" tabindex={-1} aria-label="Close image preview" onclick={onClose}>
-          <X />
+          <Icon name="x" />
         </Button>
       </div>
     </header>
@@ -111,7 +108,7 @@
           class="absolute left-4 z-10 bg-popover/90 shadow-md"
           onclick={() => step(-1)}
         >
-          <ChevronLeft />
+          <Icon name="chevron-left" />
         </Button>
       {/if}
 
@@ -130,7 +127,7 @@
           class="absolute right-4 z-10 bg-popover/90 shadow-md"
           onclick={() => step(1)}
         >
-          <ChevronRight />
+          <Icon name="chevron-right" />
         </Button>
       {/if}
     </div>

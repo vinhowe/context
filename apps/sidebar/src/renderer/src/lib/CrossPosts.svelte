@@ -1,10 +1,10 @@
 <script lang="ts">
+  import { Icon } from "@context/ui";
   // Cross-post attribution above a row: names the other threads an entry is filed in, styled as a
   // quiet separate parent row with a Lucide cross-post icon in the bullet column so the entry sits
   // nested one level beneath it. Used by Entry.svelte (saved rows) and NewRow.svelte (in-place
   // writing with #thread).
   import type { Id } from "$shared/model";
-  import Repeat2 from "@lucide/svelte/icons/repeat-2";
   import { copyPlain } from "./copy";
   import type { CrossPost } from "./crossposts";
   import GutterMark from "./GutterMark.svelte";
@@ -37,7 +37,7 @@
     <GutterRow {depth}>
       {#snippet mark()}
         <GutterMark font={firstFont} ariaHidden>
-          <Repeat2 class="size-3 shrink-0" strokeWidth={2} />
+          <Icon name="repeat" class="size-3 shrink-0" strokeWidth={2} />
         </GutterMark>
       {/snippet}
       <div class="flex min-w-0 flex-wrap items-baseline gap-x-1 gap-y-0.5">

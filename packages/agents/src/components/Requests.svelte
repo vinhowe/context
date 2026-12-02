@@ -21,12 +21,8 @@
     type pendingRequests,
     type ThreadId,
   } from "../lib/t3";
-  import Check from "@lucide/svelte/icons/check";
-  import MessageCircleQuestionMark from "@lucide/svelte/icons/message-circle-question-mark";
-  import Send from "@lucide/svelte/icons/send";
-  import ShieldAlert from "@lucide/svelte/icons/shield-alert";
 
-  import { Button, cn } from "@context/ui";
+  import { Button, Icon, cn } from "@context/ui";
   import Editor from "./Editor.svelte";
 
   const {
@@ -162,7 +158,7 @@
     {#each requests.approvals as approval (approval.requestId)}
       <section class="overflow-hidden rounded-panel border border-amber-500/50 bg-amber-500/5">
         <div class={label}>
-          <ShieldAlert class="size-3.5" /><Text
+          <Icon name="shield-alert" class="size-3.5" /><Text
             text={copy("agents.requests.approval_needed", { kind: approval.requestKind })}
           />
         </div>
@@ -194,7 +190,7 @@
       {@const ready = buildPendingUserInputAnswers(input.questions, drafts) !== null}
       <section class="overflow-hidden rounded-panel border border-amber-500/50 bg-amber-500/5">
         <div class={label}>
-          <MessageCircleQuestionMark class="size-3.5" /><Text text={copy("agents.requests.question")} />
+          <Icon name="message-question" class="size-3.5" /><Text text={copy("agents.requests.question")} />
         </div>
         <div class="flex flex-col gap-3 px-3 py-2">
           {#each input.questions as question (question.id)}
@@ -218,7 +214,7 @@
                     onpointerdown={() => nav.point("requests", id)}
                     onclick={() => choose(question.id, value, question.multiSelect)}
                   >
-                    {#if chosen}<Check />{/if}{option.label}
+                    {#if chosen}<Icon name="check" />{/if}{option.label}
                   </Button>
                 {/each}
               </div>
@@ -256,7 +252,7 @@
               onpointerdown={() => nav.point("requests", sendId(input.requestId))}
               onclick={() => send(input)}
             >
-              <Send /><Text text={copy("agents.requests.send")} />
+              <Icon name="send" /><Text text={copy("agents.requests.send")} />
             </Button>
           </div>
         </div>

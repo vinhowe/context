@@ -1,14 +1,5 @@
 <script lang="ts">
-  import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
-  import Check from "@lucide/svelte/icons/check";
-  import Clock from "@lucide/svelte/icons/clock";
-  import Link2 from "@lucide/svelte/icons/link-2";
-  import MessageSquare from "@lucide/svelte/icons/message-square";
-  import Pencil from "@lucide/svelte/icons/pencil";
-  import Play from "@lucide/svelte/icons/play";
-  import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
-
-  import { Button, Kbd } from "@context/ui";
+  import { Button, Icon, Kbd } from "@context/ui";
   import type { Issue } from "../lib/issues.svelte";
 
   const {
@@ -37,20 +28,20 @@
 <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-y border-border/60 py-2">
   <div class="flex flex-wrap items-center gap-1.5">
     <Button variant="default" size="sm" tabindex={-1} onclick={() => onSpawn(issue)}>
-      <Play />
+      <Icon name="play" />
       <span>Spawn</span>
       <Kbd>s</Kbd>
     </Button>
     {#if issue.status === "verify" || issue.status === "open" || issue.status === "in_progress"}
       <Button variant="outline" size="sm" tabindex={-1} onclick={() => onApprove(issue)}>
-        <Check />
+        <Icon name="check" />
         <span>Close</span>
         <Kbd>a</Kbd>
       </Button>
     {/if}
     {#if issue.status === "verify" || issue.status === "closed"}
       <Button variant="outline" size="sm" tabindex={-1} onclick={() => onReject(issue)}>
-        <RotateCcw />
+        <Icon name="rotate-ccw" />
         <span>Reject</span>
         <Kbd>r</Kbd>
       </Button>
@@ -59,26 +50,26 @@
   <div class="flex flex-wrap items-center gap-0.5">
     <Button variant="ghost" size="sm" class={ghostBtn} tabindex={-1} onclick={() => onPark(issue)}>
       {#if issue.status === "later"}
-        <ArrowUpRight />
+        <Icon name="arrow-up-right" />
         <span>Promote</span>
       {:else}
-        <Clock />
+        <Icon name="clock" />
         <span>Later</span>
       {/if}
       <Kbd>p</Kbd>
     </Button>
     <Button variant="ghost" size="sm" class={ghostBtn} tabindex={-1} onclick={() => onBlock(issue)}>
-      <Link2 />
+      <Icon name="link" />
       <span>Blockers</span>
       <Kbd>b</Kbd>
     </Button>
     <Button variant="ghost" size="sm" class={ghostBtn} tabindex={-1} onclick={() => onEdit(issue)}>
-      <Pencil />
+      <Icon name="pencil" />
       <span>Edit</span>
       <Kbd>e</Kbd>
     </Button>
     <Button variant="ghost" size="sm" class={ghostBtn} tabindex={-1} onclick={() => onNote(issue)}>
-      <MessageSquare />
+      <Icon name="message-square" />
       <span>Note</span>
       <Kbd>c</Kbd>
     </Button>

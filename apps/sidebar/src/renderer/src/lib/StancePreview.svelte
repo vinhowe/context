@@ -14,9 +14,8 @@
   import { ago } from "./time";
   import { track } from "./track";
   import { ui } from "./ui.svelte";
-  import { Badge } from "@context/ui";
+  import { Badge, Icon } from "@context/ui";
   import Keys from "./Keys.svelte";
-  import Pin from "@lucide/svelte/icons/pin";
 
   const SHOWN = 5;
 
@@ -64,7 +63,7 @@
     {#each said as x (x.id)}
       <div class="mx-0.5 flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-foreground/80">
         {#if x.stance}<Badge class="h-4 rounded-sm px-1 tabular-nums {STANCE_TONE[x.stance]}">{x.stance}</Badge>{/if}
-        {#if x.pinned}<Pin class="size-3 shrink-0 text-muted-foreground" />{/if}
+        {#if x.pinned}<Icon name="pin" class="size-3 shrink-0 text-muted-foreground" />{/if}
         <span class="min-w-0 flex-1 truncate {nameFontOf(x.id)}">{x.title}</span>
         <span class="shrink-0 font-plain text-[0.625rem] tabular-nums text-muted-foreground/70">
           {ago(x.at, ui.now)}

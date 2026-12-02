@@ -1,7 +1,5 @@
 <script lang="ts">
-  import PanelLeft from "@lucide/svelte/icons/panel-left";
-
-  import { cn } from "@context/ui";
+  import { Icon, cn } from "@context/ui";
   import { copy, plain } from "../lib/copy";
   import { layout } from "../lib/layout.svelte";
 
@@ -24,5 +22,5 @@
   aria-expanded={open}
   onclick={() => layout.toggleSidebar()}
 >
-  <PanelLeft class="size-3.5" strokeWidth={1.75} />
+  <Icon name="panel-left" class="size-3.5" strokeWidth={1.75} />
 </button>

@@ -1,9 +1,9 @@
 <script lang="ts">
+  import { Icon } from "@context/ui";
   // A section's heading in the threads and pins views and a thread's Linked from (glance's are
   // GlanceHeading.svelte): a line j/k stop on, though not an entry. za, h and l on it (or a click)
   // fold the section or open it again (sections.svelte.ts); folded, it says how much is in it.
   import { Copy } from "@context/dev-review";
-  import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import { copyPlain } from "./copy";
   import type { Section } from "./outline";
   import { toggleSection } from "./sectionkeys";
@@ -43,6 +43,6 @@
         class="font-plain font-normal tabular-nums text-muted-foreground/70"
       >
         {folded}
-      </span><ChevronRight class="size-3 text-muted-foreground/70" />{/if}
+      </span><Icon name="chevron-right" class="size-3 text-muted-foreground/70" />{/if}
   </button>
 </LineMark>

@@ -1,11 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Button } from "@context/ui";
-  import FolderOpen from "@lucide/svelte/icons/folder-open";
-  import Pause from "@lucide/svelte/icons/pause";
-  import Play from "@lucide/svelte/icons/play";
-  import Trash2 from "@lucide/svelte/icons/trash-2";
-  import X from "@lucide/svelte/icons/x";
+  import { Button, Icon } from "@context/ui";
   import type { BrowserDownloadSummary } from "$shared/browser-ipc";
   import {
     clampPopoverPosition,
@@ -73,7 +68,7 @@
             class="text-muted-foreground"
             onclick={() => onAction({ type: "clear-downloads" })}
           >
-            <Trash2 />
+            <Icon name="trash" />
             <Copy id="browser.downloads.clear_finished" />
           </Button>
         {/if}
@@ -84,7 +79,7 @@
           class="text-muted-foreground"
           onclick={() => onAction({ type: "dismiss" })}
         >
-          <X class="size-3.5" />
+          <Icon name="x" class="size-3.5" />
         </Button>
       </div>
     </div>
@@ -122,7 +117,7 @@
                 class="text-muted-foreground"
                 onclick={() => onAction({ type: "download-action", id: dl.id, action: "pause" })}
               >
-                <Pause />
+                <Icon name="pause" />
               </Button>
               <Button
                 variant="ghost"
@@ -131,7 +126,7 @@
                 class="text-muted-foreground"
                 onclick={() => onAction({ type: "download-action", id: dl.id, action: "cancel" })}
               >
-                <X />
+                <Icon name="x" />
               </Button>
             {:else if dl.status === "paused"}
               <Button
@@ -141,7 +136,7 @@
                 class="text-muted-foreground"
                 onclick={() => onAction({ type: "download-action", id: dl.id, action: "resume" })}
               >
-                <Play />
+                <Icon name="play" />
               </Button>
               <Button
                 variant="ghost"
@@ -150,7 +145,7 @@
                 class="text-muted-foreground"
                 onclick={() => onAction({ type: "download-action", id: dl.id, action: "cancel" })}
               >
-                <X />
+                <Icon name="x" />
               </Button>
             {:else if dl.status === "completed"}
               <Button
@@ -167,7 +162,7 @@
                 class="text-muted-foreground"
                 onclick={() => onAction({ type: "download-action", id: dl.id, action: "reveal" })}
               >
-                <FolderOpen />
+                <Icon name="folder-open" />
               </Button>
             {/if}
           </div>

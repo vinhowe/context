@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "@context/ui";
   // Where you are: in a thread, the threads it's in first (as an outliner's path; `_` goes up),
   // then its name, small, if it has one (a day's, week's or month's is its period's, not to be
   // edited, so drawn quiet: docs/outliner.md), and how today sees it; its text, below, is what
@@ -19,9 +20,6 @@
   import { store } from "./store.svelte";
   import { track } from "./track";
   import { ui } from "./ui.svelte";
-  import Bot from "@lucide/svelte/icons/bot";
-  import EyeOff from "@lucide/svelte/icons/eye-off";
-  import ArrowUpDown from "@lucide/svelte/icons/arrow-up-down";
   import ViewName from "./ViewName.svelte";
 
   const pane = thisPane();
@@ -98,7 +96,7 @@
           class="mt-0.5 flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-[0.625rem] text-muted-foreground"
           title={copyPlain("sidebar.header.private_title")}
         >
-          <EyeOff class="size-3" /><Copy id="sidebar.header.private" />
+          <Icon name="eye-off" class="size-3" /><Copy id="sidebar.header.private" />
         </span>
       {/if}
       {#if ordered}
@@ -106,7 +104,7 @@
           class="mt-0.5 flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-[0.625rem] whitespace-nowrap text-muted-foreground"
           title={copyPlain("sidebar.header.your_order_title")}
         >
-          <ArrowUpDown class="size-3" /><Copy id="sidebar.header.your_order" />
+          <Icon name="arrow-up-down" class="size-3" /><Copy id="sidebar.header.your_order" />
         </span>
       {/if}
       {#if view.chip}
@@ -147,7 +145,7 @@
         use:tally={"agents.view"}
         onclick={openContext}
       >
-        <Bot class="size-3.5" />
+        <Icon name="bot" class="size-3.5" />
       </button>
     {/if}
   </div>

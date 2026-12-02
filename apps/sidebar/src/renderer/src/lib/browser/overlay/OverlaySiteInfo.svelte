@@ -1,11 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Button, Separator } from "@context/ui";
-  import Lock from "@lucide/svelte/icons/lock";
-  import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
-  import ShieldAlert from "@lucide/svelte/icons/shield-alert";
-  import ShieldOff from "@lucide/svelte/icons/shield-off";
-  import X from "@lucide/svelte/icons/x";
+  import { Button, Icon, Separator } from "@context/ui";
   import {
     clampPopoverPosition,
     OVERLAY_META,
@@ -51,13 +46,13 @@
     <div class="flex items-start justify-between gap-2">
       <div class="flex min-w-0 items-center gap-2">
         {#if info.security === "secure"}
-          <Lock class="size-4 shrink-0 text-foreground" />
+          <Icon name="lock" class="size-4 shrink-0 text-foreground" />
         {:else if info.security === "cert-override"}
-          <ShieldAlert class="size-4 shrink-0 text-destructive" />
+          <Icon name="shield-alert" class="size-4 shrink-0 text-destructive" />
         {:else if info.security === "insecure"}
-          <ShieldOff class="size-4 shrink-0 text-muted-foreground" />
+          <Icon name="shield-off" class="size-4 shrink-0 text-muted-foreground" />
         {:else}
-          <Lock class="size-4 shrink-0 text-muted-foreground" />
+          <Icon name="lock" class="size-4 shrink-0 text-muted-foreground" />
         {/if}
         <div class="min-w-0">
           <div class="truncate text-xs font-medium text-foreground">{info.host || info.url}</div>
@@ -73,7 +68,7 @@
         class="shrink-0 text-muted-foreground"
         onclick={() => onAction({ type: "dismiss" })}
       >
-        <X class="size-3.5" />
+        <Icon name="x" class="size-3.5" />
       </Button>
     </div>
 
@@ -84,7 +79,7 @@
         class="w-full"
         onclick={() => onAction({ type: "cert-revoke", host: info.host })}
       >
-        <RotateCcw />
+        <Icon name="rotate-ccw" />
         <Copy id="browser.site_info.revoke_cert" />
       </Button>
     {/if}
@@ -137,7 +132,7 @@
                       decision: "reset",
                     })}
                 >
-                  <X />
+                  <Icon name="x" />
                 </Button>
               </div>
             </div>

@@ -1,17 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Badge, Button, Separator, cn } from "@context/ui";
-  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
-  import ArrowRight from "@lucide/svelte/icons/arrow-right";
-  import Code2 from "@lucide/svelte/icons/code-2";
-  import Download from "@lucide/svelte/icons/download";
-  import Lock from "@lucide/svelte/icons/lock";
-  import Puzzle from "@lucide/svelte/icons/puzzle";
-  import RotateCw from "@lucide/svelte/icons/rotate-cw";
-  import Search from "@lucide/svelte/icons/search";
-  import ShieldAlert from "@lucide/svelte/icons/shield-alert";
-  import ShieldOff from "@lucide/svelte/icons/shield-off";
-  import X from "@lucide/svelte/icons/x";
+  import { Badge, Button, Icon, Separator, cn } from "@context/ui";
   import { BROWSER_PARTITION } from "$shared/browser-ipc";
   import type { OverlayRect } from "$shared/browser-overlay";
   import { copyPlain, draftPlaceholder } from "../copy";
@@ -83,7 +72,7 @@
         store.openHistoryMenu("back");
       }}
     >
-      <ArrowLeft />
+      <Icon name="arrow-left" />
     </Button>
     <Button
       variant="ghost"
@@ -99,7 +88,7 @@
         store.openHistoryMenu("forward");
       }}
     >
-      <ArrowRight />
+      <Icon name="arrow-right" />
     </Button>
     <Button
       variant="ghost"
@@ -110,9 +99,9 @@
       onclick={() => store.nav(active?.loading ? "stop" : "reload")}
     >
       {#if active?.loading}
-        <X />
+        <Icon name="x" />
       {:else}
-        <RotateCw />
+        <Icon name="rotate-cw" />
       {/if}
     </Button>
   </div>
@@ -133,11 +122,11 @@
         onclick={() => store.openOverlay("site-info", rectOf(siteInfoAnchor))}
       >
         {#if active?.security === "cert-override"}
-          <ShieldAlert class="size-3.5 text-destructive" />
+          <Icon name="shield-alert" class="size-3.5 text-destructive" />
         {:else if active?.security === "insecure"}
-          <ShieldOff class="size-3.5 text-muted-foreground" />
+          <Icon name="shield-off" class="size-3.5 text-muted-foreground" />
         {:else}
-          <Lock class="size-3" />
+          <Icon name="lock" class="size-3" />
         {/if}
       </Button>
     </span>
@@ -211,7 +200,7 @@
       class={cn(!store.findOpen && "text-muted-foreground")}
       onclick={() => store.toggleFind()}
     >
-      <Search />
+      <Icon name="search" />
     </Button>
     <span bind:this={downloadsAnchor} class="inline-flex shrink-0">
       <Button
@@ -223,7 +212,7 @@
         class={cn("tabular-nums", store.overlay.kind !== "downloads" && "text-muted-foreground")}
         onclick={() => store.openOverlay("downloads", rectOf(downloadsAnchor))}
       >
-        <Download />
+        <Icon name="download" />
         {#if activeDownloads > 0}
           <span class="text-2xs font-medium text-foreground">{activeDownloads}</span>
         {:else if totalDownloads > 0}
@@ -239,7 +228,7 @@
       class="text-muted-foreground"
       onclick={onOpenExtensions}
     >
-      <Puzzle />
+      <Icon name="puzzle" />
     </Button>
     <Button
       variant={active?.devtoolsOpen ? "secondary" : "ghost"}
@@ -250,7 +239,7 @@
       class={cn(!active?.devtoolsOpen && "text-muted-foreground")}
       onclick={() => store.devtools()}
     >
-      <Code2 />
+      <Icon name="code" />
     </Button>
   </div>
 </div>

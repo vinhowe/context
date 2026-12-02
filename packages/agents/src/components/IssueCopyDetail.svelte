@@ -1,7 +1,5 @@
 <script lang="ts">
-  import Check from "@lucide/svelte/icons/check";
-
-  import { Badge, Button, Kbd, cn } from "@context/ui";
+  import { Badge, Button, Icon, Kbd, cn } from "@context/ui";
   import type { CopyDecision } from "../lib/issues.svelte";
 
   const {
@@ -57,7 +55,7 @@
   <div class="flex flex-wrap items-center gap-2">
     {#if copyItem.status !== "approved"}
       <Button variant="default" size="sm" tabindex={-1} onclick={() => onApproveCopy(copyItem)}>
-        <Check /> Approve <Kbd>a</Kbd>
+        <Icon name="check" /> Approve <Kbd>a</Kbd>
       </Button>
     {/if}
     <span class="text-muted-foreground">

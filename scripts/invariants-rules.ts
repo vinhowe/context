@@ -9,6 +9,7 @@ type InvariantRule =
   | "invariant/agents-ui-primitives"
   | "invariant/agent-context-budget"
   | "invariant/no-canvas2d-in-gpu"
+  | "invariant/no-lucide-icons"
   | "invariant/no-raw-resize-observer"
   | "invariant/no-per-frame-json-ffi"
   | "invariant/broken-doc-paths"
@@ -40,6 +41,7 @@ interface LintCtx {
 
 const DOM_TEST_ENV_RE = /@vitest-environment\s+(?:jsdom|happy-dom)\b|from\s+["'](?:jsdom|happy-dom)["']/g;
 const CANVAS_2D_RE = /\.getContext\(\s*["']2d["']\s*\)/g;
+const LUCIDE_IMPORT_RE = /\bfrom\s+["'](@?lucide(?:-[a-z]+)?(?:\/[^"']*)?)["']/g;
 const RAW_RESIZE_OBSERVER_RE = /\bnew\s+ResizeObserver\s*\(/g;
 const WALL_CLOCK_RE = /\bDate\.now\(\s*\)|\bnew\s+Date\(\s*\)/g;
 const REAL_TIME_WAIT_RE = /\b(?:setTimeout|sleep)\s*\(/g;
@@ -338,6 +340,21 @@ function lintRawResizeObserver(ctx: LintCtx): void {
   }
 }
 
+function lintNoLucideIcons(ctx: LintCtx): void {
+  if (ctx.file === "scripts/check-design.test.ts" || (!ctx.file.endsWith(".ts") && !ctx.file.endsWith(".svelte"))) {
+    return;
+  }
+  for (const m of maskComments(ctx.source).matchAll(LUCIDE_IMPORT_RE)) {
+    push(ctx, {
+      line: lineAt(ctx.starts, m.index),
+      rule: "invariant/no-lucide-icons",
+      subject: m[1] ?? "lucide",
+      message:
+        'Do not import Lucide icons. Use `<Icon name="..." />` from `@context/ui`; add missing icons via `node scripts/add-icon.ts <name> <phosphor-slug>` (see `packages/ui/CLAUDE.md`).',
+    });
+  }
+}
+
 /** Lint a single source file against ratchetable per-file invariant rules. */
 export function lintInvariantFile(file: string, source: string): InvariantProblem[] {
   const out: InvariantProblem[] = [];
@@ -357,6 +374,7 @@ export function lintInvariantFile(file: string, source: string): InvariantProble
     out.push(...checkMetalPerFrameJson(file, source));
     return out;
   }
+  lintNoLucideIcons(ctx);
   lintRawResizeObserver(ctx);
   lintSvelteEffects(ctx);
   lintTestHygiene(ctx);

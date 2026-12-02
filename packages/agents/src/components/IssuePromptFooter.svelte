@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Plus from "@lucide/svelte/icons/plus";
-  import { Button } from "@context/ui";
+  import { Button, Icon } from "@context/ui";
   import type { IssueAppId } from "../lib/issueApps";
   import type { IssuePromptMode } from "../lib/issues-helpers";
   import AppPillSelect from "./AppPillSelect.svelte";
@@ -82,7 +81,7 @@
   {#if onCapture}
     <Button variant="outline" size="sm" type="button" onclick={onCapture}>
       {#if hasImage}
-        <Plus class="size-3.5" />
+        <Icon name="plus" class="size-3.5" />
         Add shot
       {:else}
         Shot

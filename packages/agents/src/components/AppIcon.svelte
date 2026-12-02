@@ -1,9 +1,5 @@
 <script lang="ts">
-  import Bot from "@lucide/svelte/icons/bot";
-  import Network from "@lucide/svelte/icons/network";
-  import PanelLeft from "@lucide/svelte/icons/panel-left";
-  import PenTool from "@lucide/svelte/icons/pen-tool";
-  import Tablet from "@lucide/svelte/icons/tablet";
+  import { Icon } from "@context/ui";
 
   import type { IssueAppId } from "../lib/issueApps";
 
@@ -11,13 +7,13 @@
 </script>
 
 {#if id === "agents"}
-  <Bot class={className} />
+  <Icon name="bot" class={className} />
 {:else if id === "sidebar"}
-  <PanelLeft class={className} />
+  <Icon name="panel-left" class={className} />
 {:else if id === "canvas"}
-  <PenTool class={className} />
+  <Icon name="pen" class={className} />
 {:else if id === "canvas-ipad"}
-  <Tablet class={className} />
+  <Icon name="tablet" class={className} />
 {:else}
-  <Network class={className} />
+  <Icon name="network" class={className} />
 {/if}

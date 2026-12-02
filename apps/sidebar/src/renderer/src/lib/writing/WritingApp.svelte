@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "@context/ui";
   // The writing window (main/writing.ts): its tabs down the left, as Obsidian's are, each an entry
   // (WritingTab.svelte): what it's called, the threads it's in, and a dot while it has typing not
   // saved yet. A click brings one to the front, its × closes it; the keys are main's (⌃⇥, ⌘1–9,
@@ -13,7 +14,6 @@
   import { track } from "../track";
   import { used } from "../usage";
   import WritingTab from "./WritingTab.svelte";
-  import X from "@lucide/svelte/icons/x";
 
   const reviewTransport = createSidebarReviewTransport();
   setCopyStore(copyStore);
@@ -103,7 +103,7 @@
             title={copyPlain("sidebar.writing.close_title")}
             onclick={() => close(r.id, "click")}
           >
-            <X class="size-3" />
+            <Icon name="x" class="size-3" />
           </button>
         </div>
       {/each}

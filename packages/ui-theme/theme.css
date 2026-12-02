@@ -62,6 +62,9 @@
   --color-destructive: light-dark(oklch(0.55 0.2 25), oklch(0.65 0.19 25));
   --color-destructive-foreground: light-dark(oklch(0.985 0 0), oklch(0.985 0 0));
   --color-draft: light-dark(oklch(0.62 0.17 45), oklch(0.76 0.14 55));
+  --color-success: light-dark(oklch(0.52 0.15 155), oklch(0.72 0.15 155));
+  --color-warning: light-dark(oklch(0.58 0.16 68), oklch(0.76 0.14 75));
+  --color-info: light-dark(oklch(0.52 0.14 235), oklch(0.72 0.13 230));
 
   /* Micro-typography scale below Tailwind's text-xs (12px) for dense badges, keycaps, and metadata */
   --text-2xs: 0.6875rem;

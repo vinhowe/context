@@ -1,10 +1,5 @@
 <script lang="ts">
-  import ArrowDown from "@lucide/svelte/icons/arrow-down";
-  import ArrowUp from "@lucide/svelte/icons/arrow-up";
-  import Check from "@lucide/svelte/icons/check";
-  import Search from "@lucide/svelte/icons/search";
-
-  import { Kbd, cn } from "@context/ui";
+  import { Icon, Kbd, cn } from "@context/ui";
   import { nav } from "../keys/nav.svelte";
   import type { Picker } from "../keys/picker";
   import { copy, draftAt, plain, type Text as Shown } from "../lib/copy";
@@ -65,7 +60,7 @@
     aria-label={plain(picker.title)}
   >
     <div class="flex h-10 shrink-0 items-center gap-2 border-b px-3">
-      <Search class="size-3.5 text-muted-foreground" />
+      <Icon name="search" class="size-3.5 text-muted-foreground" />
       <span class="text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase">
         <Text text={picker.title} />
       </span>
@@ -103,7 +98,7 @@
           }}
         >
           <span class="flex w-3.5 shrink-0 justify-center">
-            {#if match.item.value === picker.current}<Check class="size-3.5" />{/if}
+            {#if match.item.value === picker.current}<Icon name="check" class="size-3.5" />{/if}
           </span>
           <span class="truncate">
             {#each runs(match.item.label, match.positions) as run, runIndex (runIndex)}
@@ -133,9 +128,9 @@
     </div>
     <div class="flex h-7 shrink-0 items-center gap-3 border-t px-3 text-[0.625rem] text-muted-foreground">
       <span class="flex items-center gap-1">
-        <Kbd><ArrowUp /></Kbd><Kbd><ArrowDown /></Kbd><Text text={copy("agents.picker.or")} /><Kbd>Ctrl+N</Kbd><Kbd>
-          Ctrl+P
-        </Kbd>
+        <Kbd><Icon name="arrow-up" /></Kbd><Kbd><Icon name="arrow-down" /></Kbd><Text
+          text={copy("agents.picker.or")}
+        /><Kbd>Ctrl+N</Kbd><Kbd>Ctrl+P</Kbd>
       </span>
       {#each hints as hint (hint.key)}
         <span class="flex items-center gap-1"><Kbd>{hint.key}</Kbd><Text text={hint.does} /></span>

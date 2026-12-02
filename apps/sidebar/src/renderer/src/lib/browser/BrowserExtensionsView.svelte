@@ -1,11 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Badge, Button, cn } from "@context/ui";
-  import Puzzle from "@lucide/svelte/icons/puzzle";
-  import RefreshCw from "@lucide/svelte/icons/refresh-cw";
-  import Terminal from "@lucide/svelte/icons/terminal";
-  import Trash2 from "@lucide/svelte/icons/trash-2";
-  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
+  import { Badge, Button, Icon, cn } from "@context/ui";
   import type { BrowserExtensionInfo } from "$shared/browser-ipc";
   import { copyPlain } from "../copy";
   import type { BrowserStore } from "./browser.svelte";
@@ -62,7 +57,7 @@
   {#if extensions.length === 0}
     <div class="grid flex-1 place-items-center p-6 text-center">
       <div class="flex max-w-sm flex-col items-center gap-2">
-        <Puzzle class="size-6 text-muted-foreground" />
+        <Icon name="puzzle" class="size-6 text-muted-foreground" />
         <p class="text-sm font-medium text-foreground">
           <Copy id="browser.extensions.empty_title" />
         </p>
@@ -127,7 +122,7 @@
                       {/if}
                       {#if ext.warningCount > 0}
                         <Badge variant="outline" class="tabular-nums">
-                          <TriangleAlert />
+                          <Icon name="alert-triangle" />
                           <Copy id="browser.extensions.warning_count" params={{ count: ext.warningCount }} />
                         </Badge>
                       {/if}
@@ -141,11 +136,11 @@
                     disabled={busyId === ext.id}
                     onclick={() => void runBusy(ext.id, () => store.reloadExtension(ext.id))}
                   >
-                    <RefreshCw />
+                    <Icon name="refresh" />
                     <Copy id="browser.extensions.reload" />
                   </Button>
                   <Button variant="outline" size="sm" onclick={() => void store.inspectServiceWorker(ext.id)}>
-                    <Terminal />
+                    <Icon name="terminal" />
                     <Copy id="browser.extensions.inspect_sw_short" />
                   </Button>
                   <Button
@@ -156,7 +151,7 @@
                     class="ml-auto text-muted-foreground hover:text-destructive"
                     onclick={() => void runBusy(ext.id, () => store.removeExtension(ext.id))}
                   >
-                    <Trash2 />
+                    <Icon name="trash" />
                   </Button>
                 </div>
               </div>

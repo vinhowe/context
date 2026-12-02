@@ -1,13 +1,7 @@
 <script lang="ts">
-  import CircleCheck from "@lucide/svelte/icons/circle-check";
-  import CircleDashed from "@lucide/svelte/icons/circle-dashed";
-  import CircleDot from "@lucide/svelte/icons/circle-dot";
-  import CircleX from "@lucide/svelte/icons/circle-x";
-  import Clock from "@lucide/svelte/icons/clock";
-  import Eye from "@lucide/svelte/icons/eye";
   import type { Issue } from "@context/issues/core";
 
-  import { Kbd, cn } from "@context/ui";
+  import { Icon, Kbd, cn } from "@context/ui";
   import { formatIssueRefTooltip, type PopupAnchorCoords } from "../lib/issueRefs";
 
   const {
@@ -65,17 +59,17 @@
           )}
         >
           {#if issue.status === "in_progress"}
-            <CircleDashed class="size-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
+            <Icon name="circle-dashed" class="size-3.5 shrink-0 text-info" />
           {:else if issue.status === "verify"}
-            <Eye class="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <Icon name="eye" class="size-3.5 shrink-0 text-warning" />
           {:else if issue.status === "closed"}
-            <CircleCheck class="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <Icon name="check-circle" class="size-3.5 shrink-0 text-success" />
           {:else if issue.status === "later"}
-            <Clock class="size-3.5 shrink-0 text-muted-foreground" />
+            <Icon name="clock" class="size-3.5 shrink-0 text-muted-foreground" />
           {:else if issue.status === "dismissed"}
-            <CircleX class="size-3.5 shrink-0 text-muted-foreground" />
+            <Icon name="circle-x" class="size-3.5 shrink-0 text-muted-foreground" />
           {:else}
-            <CircleDot class="size-3.5 shrink-0 text-foreground" />
+            <Icon name="circle-dot" class="size-3.5 shrink-0 text-foreground" />
           {/if}
           <span class="min-w-0 flex-1 truncate font-medium">{issue.title}</span>
           {#if issue.app}

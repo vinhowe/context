@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "@context/ui";
   // The entry box: CodeMirror with vim, where new entries are written. Below it, where the entry
   // will go, its stance and its pin; above it, the # picker while one is open, else with a
   // stance, what the other self said in the thread (⇥ filters the thread to that). Each thread
@@ -32,8 +33,6 @@
   import LinkPicker from "./LinkPicker.svelte";
   import { goToEntry } from "./goto";
   import StancePreview from "./StancePreview.svelte";
-  import ArrowRight from "@lucide/svelte/icons/arrow-right";
-  import X from "@lucide/svelte/icons/x";
 
   let el: HTMLDivElement;
 
@@ -157,7 +156,7 @@
   <!-- design-ignore: web/no-clickable-div -- CodeMirror mounts interactive contenteditable editor inside this host -->
   <div bind:this={el} class="max-h-40 min-h-[18px] overflow-y-auto" onclick={() => ui.composer?.focus()}></div>
   <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground">
-    <ArrowRight class="size-3 text-muted-foreground/70" />
+    <Icon name="arrow-right" class="size-3 text-muted-foreground/70" />
     {#if compose.into}
       <span class="max-w-36 truncate rounded-sm bg-secondary px-1 font-plain text-primary">{compose.into}</span>
     {/if}
@@ -171,7 +170,7 @@
           use:tally={"write.remove-thread"}
           onclick={() => removeDest(d.id)}
         >
-          <span class="truncate {nameFontOf(d.id)}">{d.title}</span><X class="size-3 shrink-0 opacity-60" />
+          <span class="truncate {nameFontOf(d.id)}">{d.title}</span><Icon name="x" class="size-3 shrink-0 opacity-60" />
         </button>
       {:else}
         <span
@@ -202,7 +201,10 @@
         use:tally={"write.stance-clear"}
         onclick={() => (compose.stance = null)}
       >
-        <Copy id="sidebar.composer.stance_chip" params={{ stance: compose.stance }} /><X class="size-3 opacity-60" />
+        <Copy id="sidebar.composer.stance_chip" params={{ stance: compose.stance }} /><Icon
+          name="x"
+          class="size-3 opacity-60"
+        />
       </button>
     {/if}
     {#if compose.pin !== null}
@@ -219,7 +221,7 @@
           id="sidebar.composer.pin_chip"
           variant={compose.dests.length ? "here" : "overall"}
           params={{ term: compose.pin }}
-        /><X class="size-3 opacity-60" />
+        /><Icon name="x" class="size-3 opacity-60" />
       </button>
     {/if}
     {#if compose.today}
@@ -231,7 +233,7 @@
         use:tally={"write.off-today"}
         onclick={() => (compose.today = false)}
       >
-        <Copy id="sidebar.composer.on_today" /><X class="size-3 opacity-60" />
+        <Copy id="sidebar.composer.on_today" /><Icon name="x" class="size-3 opacity-60" />
       </button>
     {/if}
     {#if ui.composerFocused}<Keys keys="⌘↵" />{/if}

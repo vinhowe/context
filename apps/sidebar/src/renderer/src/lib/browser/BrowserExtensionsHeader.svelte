@@ -1,8 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Button, cn } from "@context/ui";
-  import FolderPlus from "@lucide/svelte/icons/folder-plus";
-  import Store from "@lucide/svelte/icons/store";
+  import { Button, Icon, cn } from "@context/ui";
   import { copyPlain, draftPlaceholder } from "../copy";
   import type { BrowserStore } from "./browser.svelte";
   import { CHROME_WEB_STORE_URL } from "./palette";
@@ -45,7 +43,7 @@
       data-action="load-unpacked-extension"
       onclick={() => void store.loadUnpacked()}
     >
-      <FolderPlus />
+      <Icon name="folder-plus" />
       <Copy id="browser.extensions.load_unpacked" />
     </Button>
 
@@ -56,7 +54,7 @@
       class="text-muted-foreground"
       onclick={() => onOpenUrl(CHROME_WEB_STORE_URL)}
     >
-      <Store />
+      <Icon name="store" />
       <Copy id="browser.extensions.web_store" />
     </Button>
   </div>

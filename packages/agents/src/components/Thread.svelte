@@ -25,12 +25,8 @@
   import { machines } from "../lib/machines";
   import { copy, isCopy, plain } from "../lib/copy";
   import { route } from "../lib/route.svelte";
-  import Archive from "@lucide/svelte/icons/archive";
-  import ArchiveRestore from "@lucide/svelte/icons/archive-restore";
-  import GitBranch from "@lucide/svelte/icons/git-branch";
-  import Square from "@lucide/svelte/icons/square";
 
-  import { Badge, Button, Kbd, cn } from "@context/ui";
+  import { Badge, Button, Icon, Kbd, cn } from "@context/ui";
   import Composer from "./Composer.svelte";
   import Item from "./Item.svelte";
   import MainTopbar from "./MainTopbar.svelte";
@@ -199,7 +195,7 @@
         title={shellThread.worktreePath ?? undefined}
         data-worktree-badge={shellThread.worktreePath ? "" : undefined}
       >
-        <GitBranch class="size-3 shrink-0" />
+        <Icon name="git-branch" class="size-3 shrink-0" />
         <span class="truncate">{shellThread.branch}</span>
       </Badge>
     {/if}
@@ -223,7 +219,7 @@
         data-action="stop"
         onclick={() => interrupt(environmentId, threadId, runId)}
       >
-        <Square /><Text text={copy("agents.thread.stop")} />
+        <Icon name="square" /><Text text={copy("agents.thread.stop")} />
         <Kbd class="hidden bg-destructive/15 text-destructive @[34rem]:inline-flex">Ctrl+C</Kbd>
       </Button>
     {/if}
@@ -235,11 +231,13 @@
         title={plain(copy("agents.thread.unarchive"))}
         onclick={unarchive}
       >
-        <ArchiveRestore /><span class="hidden @[28rem]:inline"><Text text={copy("agents.thread.unarchive")} /></span>
+        <Icon name="archive-restore" /><span class="hidden @[28rem]:inline">
+          <Text text={copy("agents.thread.unarchive")} />
+        </span>
       </Button>
     {:else}
       <Button variant="ghost" size="sm" tabindex={-1} title={plain(copy("agents.thread.archive"))} onclick={archive}>
-        <Archive /><span class="hidden @[28rem]:inline"><Text text={copy("agents.thread.archive")} /></span>
+        <Icon name="archive" /><span class="hidden @[28rem]:inline"><Text text={copy("agents.thread.archive")} /></span>
       </Button>
     {/if}
   </div>

@@ -1,11 +1,6 @@
 <script lang="ts">
-  import AtSign from "@lucide/svelte/icons/at-sign";
-  import Check from "@lucide/svelte/icons/check";
-  import ChevronDown from "@lucide/svelte/icons/chevron-down";
-  import X from "@lucide/svelte/icons/x";
-
   import { ISSUE_APPS, issueAppSpec, type IssueAppId } from "../lib/issueApps";
-  import { cn } from "@context/ui";
+  import { Icon, cn } from "@context/ui";
   import AppIcon from "./AppIcon.svelte";
 
   const {
@@ -69,7 +64,7 @@
         onclick={() => pick(null)}
         class="inline-flex h-full items-center border-l border-primary/25 px-1.5 text-muted-foreground transition-colors hover:bg-primary/15 hover:text-foreground"
       >
-        <X class="size-3" />
+        <Icon name="x" class="size-3" />
       </button>
     </div>
   {:else}
@@ -81,9 +76,9 @@
       onclick={() => (open = !open)}
       class="inline-flex h-6 items-center gap-1 rounded-control border border-dashed bg-background px-2 text-xs text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
     >
-      <AtSign class="size-3 shrink-0" />
+      <Icon name="at-sign" class="size-3 shrink-0" />
       <span>App</span>
-      <ChevronDown class="size-3 shrink-0 opacity-70" />
+      <Icon name="chevron-down" class="size-3 shrink-0 opacity-70" />
     </button>
   {/if}
 
@@ -108,7 +103,7 @@
           <AppIcon id={spec.id} class="size-3.5 shrink-0 text-muted-foreground" />
           <span>{spec.label}</span>
           <span class="ml-auto text-[0.6875rem] text-muted-foreground">{spec.mention}</span>
-          {#if selected}<Check class="size-3 shrink-0 text-primary" />{/if}
+          {#if selected}<Icon name="check" class="size-3 shrink-0 text-primary" />{/if}
         </button>
       {/each}
     </div>

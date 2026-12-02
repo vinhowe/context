@@ -1,9 +1,5 @@
 <script lang="ts">
-  import CornerUpRight from "@lucide/svelte/icons/corner-up-right";
-  import ListOrdered from "@lucide/svelte/icons/list-ordered";
-  import X from "@lucide/svelte/icons/x";
-
-  import { Button } from "@context/ui";
+  import { Button, Icon } from "@context/ui";
   import { copy, plain } from "../lib/copy";
   import type { QueuedMessage } from "../lib/t3";
   import type { RunId } from "@t3tools/contracts";
@@ -28,7 +24,7 @@
       <div
         class="flex h-7 items-center gap-1.5 border-b px-3 text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase"
       >
-        <ListOrdered class="size-3.5" />
+        <Icon name="list-ordered" class="size-3.5" />
         <Text text={copy("agents.thread.queued_header", { count: queued.length })} />
       </div>
       <div class="divide-y">
@@ -43,7 +39,7 @@
                 data-action="steer-queued"
                 onclick={() => onSteer(item.runId)}
               >
-                <CornerUpRight /><Text text={copy("agents.thread.steer_now")} />
+                <Icon name="corner-up-right" /><Text text={copy("agents.thread.steer_now")} />
               </Button>
             {/if}
             <Button
@@ -54,7 +50,7 @@
               title={plain(copy("agents.thread.cancel_queued"))}
               onclick={() => onCancel(item.runId)}
             >
-              <X /><Text text={copy("agents.thread.cancel_queued")} />
+              <Icon name="x" /><Text text={copy("agents.thread.cancel_queued")} />
             </Button>
           </div>
         {/each}

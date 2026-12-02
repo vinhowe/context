@@ -1,10 +1,5 @@
 <script lang="ts">
-  import CheckCircle2 from "@lucide/svelte/icons/check-circle-2";
-  import CircleDashed from "@lucide/svelte/icons/circle-dashed";
-  import Clock from "@lucide/svelte/icons/clock";
-  import RefreshCw from "@lucide/svelte/icons/refresh-cw";
-
-  import { cn } from "@context/ui";
+  import { Icon, cn } from "@context/ui";
   import {
     verifyStatusLabel,
     verifyStatusTitle,
@@ -55,7 +50,7 @@
       {@const targetCanRestart = Boolean(onRestartToUpdate) && target.state === "staged" && target.app === "sidebar"}
       {#if target.state === "live"}
         <span {title} class={cn(pillBase, pillTone.live)}>
-          <CheckCircle2 class="size-3 shrink-0" />
+          <Icon name="check-circle" class="size-3 shrink-0" />
           <span>{appLabel}: {stateLabel}</span>
         </span>
       {:else if target.state === "staged" && targetCanRestart}
@@ -67,22 +62,22 @@
           onclick={handleRestart}
           class={cn(pillBase, pillTone.stagedAction)}
         >
-          <RefreshCw class="size-3 shrink-0 {restarting ? 'animate-spin motion-reduce:animate-none' : ''}" />
+          <Icon name="refresh" class="size-3 shrink-0 {restarting ? 'animate-spin motion-reduce:animate-none' : ''}" />
           <span>{appLabel}: {restarting ? "Restarting" : stateLabel}</span>
         </button>
       {:else if target.state === "staged"}
         <span {title} class={cn(pillBase, pillTone.staged)}>
-          <RefreshCw class="size-3 shrink-0" />
+          <Icon name="refresh" class="size-3 shrink-0" />
           <span>{appLabel}: {stateLabel}</span>
         </span>
       {:else if target.state === "not_deployed"}
         <span {title} class={cn(pillBase, pillTone.notDeployed)}>
-          <Clock class="size-3 shrink-0 text-amber-600 dark:text-amber-400" />
+          <Icon name="clock" class="size-3 shrink-0 text-warning" />
           <span>{appLabel}: {stateLabel}</span>
         </span>
       {:else}
         <span {title} class={cn(pillBase, pillTone.unknown)}>
-          <CircleDashed class="size-3 shrink-0" />
+          <Icon name="circle-dashed" class="size-3 shrink-0" />
           <span>{appLabel}: {stateLabel}</span>
         </span>
       {/if}
@@ -93,7 +88,7 @@
   {@const title = verifyStatusTitle(status)}
   {#if status.state === "live"}
     <span {title} class={cn(pillBase, pillTone.live)}>
-      <CheckCircle2 class="size-3 shrink-0" />
+      <Icon name="check-circle" class="size-3 shrink-0" />
       <span>{label}</span>
     </span>
   {:else if status.state === "staged" && canRestart}
@@ -105,17 +100,17 @@
       onclick={handleRestart}
       class={cn(pillBase, pillTone.stagedAction)}
     >
-      <RefreshCw class="size-3 shrink-0 {restarting ? 'animate-spin motion-reduce:animate-none' : ''}" />
+      <Icon name="refresh" class="size-3 shrink-0 {restarting ? 'animate-spin motion-reduce:animate-none' : ''}" />
       <span>{restarting ? "Restarting" : label}</span>
     </button>
   {:else if status.state === "staged"}
     <span {title} class={cn(pillBase, pillTone.staged)}>
-      <RefreshCw class="size-3 shrink-0" />
+      <Icon name="refresh" class="size-3 shrink-0" />
       <span>{label}</span>
     </span>
   {:else}
     <span {title} class={cn(pillBase, pillTone.notDeployed)}>
-      <Clock class="size-3 shrink-0 text-amber-600 dark:text-amber-400" />
+      <Icon name="clock" class="size-3 shrink-0 text-warning" />
       <span>{label}</span>
     </span>
   {/if}

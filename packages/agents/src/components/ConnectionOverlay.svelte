@@ -1,7 +1,5 @@
 <script lang="ts">
-  import WifiOff from "@lucide/svelte/icons/wifi-off";
-
-  import { cn } from "@context/ui";
+  import { Icon, cn } from "@context/ui";
   import { computeConnectionStatus } from "../lib/connectionStatus";
   import { issuesStore } from "../lib/issues.svelte";
   import { localConnectionPhase } from "../lib/machines";
@@ -29,7 +27,7 @@
     )}
   >
     {#if status.kind === "offline"}
-      <WifiOff class="size-3 shrink-0 text-destructive" strokeWidth={1.75} />
+      <Icon name="wifi-off" class="size-3 shrink-0 text-destructive" strokeWidth={1.75} />
     {:else}
       <span class="size-1.5 shrink-0 animate-pulse rounded-full bg-draft motion-reduce:animate-none"></span>
     {/if}

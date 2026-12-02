@@ -3,8 +3,7 @@
   // in words (and its row has a thick border, as its card does); a pin's own row (the pins view,
   // Pins due) has just the icon. Amber when the pin is due.
   import { Copy } from "@context/dev-review";
-  import { Badge } from "@context/ui";
-  import Pin from "@lucide/svelte/icons/pin";
+  import { Badge, Icon } from "@context/ui";
 
   const { pinned, original }: { pinned: { due: boolean; title: string }; original: boolean } = $props();
   const tone = $derived(pinned.due ? "text-amber-600 dark:text-amber-400" : "");
@@ -12,8 +11,8 @@
 
 {#if original}
   <Badge variant="outline" class="h-4 gap-0.5 rounded-sm px-1 font-normal {tone}" title={pinned.title}>
-    <Pin class="size-2.5" /><Copy id="sidebar.pin.badge" />
+    <Icon name="pin" class="size-2.5" /><Copy id="sidebar.pin.badge" />
   </Badge>
 {:else}
-  <span title={pinned.title}><Pin class="size-3 {tone}" /></span>
+  <span title={pinned.title}><Icon name="pin" class="size-3 {tone}" /></span>
 {/if}

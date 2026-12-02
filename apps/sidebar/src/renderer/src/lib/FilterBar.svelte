@@ -1,10 +1,9 @@
 <script lang="ts">
+  import { Icon } from "@context/ui";
   // The / filter, at the top of the log: while it's typed, its line (FilterLine.svelte, filtering
   // as it's typed); while one is on, what it is, where it looks and how much it shows, a click to
   // change it and × to clear it. Nothing when there's no filter here.
   import { Copy } from "@context/dev-review";
-  import Search from "@lucide/svelte/icons/search";
-  import X from "@lucide/svelte/icons/x";
   import { copyPlain } from "./copy";
   import { clearFilter, startFilter } from "./filters.svelte";
   import { thisPane } from "./panes.svelte";
@@ -29,7 +28,7 @@
       ? 'ring-1 ring-ring/40'
       : ''}"
   >
-    <Search class="size-3 shrink-0" />
+    <Icon name="search" class="size-3 shrink-0" />
     {#if typing}
       {#key typing}<FilterLine place={typing.place} deep={typing.deep} />{/key}
     {:else if a}
@@ -68,7 +67,7 @@
           focusRoot();
         }}
       >
-        <X class="size-3" />
+        <Icon name="x" class="size-3" />
       </button>
     {/if}
   </div>

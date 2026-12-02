@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { Icon } from "@context/ui";
   import { Copy } from "@context/dev-review";
-  import GitBranch from "@lucide/svelte/icons/git-branch";
-  import GitCommitHorizontal from "@lucide/svelte/icons/git-commit-horizontal";
 
   import { nav } from "../keys/nav.svelte";
   import type { Issue, VerifyBuildStatus } from "../lib/issues.svelte";
@@ -74,7 +73,7 @@
       title={`Copy verified commit SHA: ${issue.verifiedCommit}`}
       onclick={() => copyValue(issue.verifiedCommit ?? "", "verified commit SHA")}
     >
-      <GitCommitHorizontal class="size-3 shrink-0 text-muted-foreground" />
+      <Icon name="git-commit" class="size-3 shrink-0 text-muted-foreground" />
       <span>{issue.verifiedCommit.slice(0, 7)}</span>
     </button>
   {/if}
@@ -158,13 +157,13 @@
             title={`Filed on commit ${filedContext.commit} (click to copy)`}
             onclick={() => copyValue(filedContext.commit ?? "", "filed commit SHA")}
           >
-            <GitCommitHorizontal class="size-3 shrink-0 text-muted-foreground" />
+            <Icon name="git-commit" class="size-3 shrink-0 text-muted-foreground" />
             <span>filed on {filedContext.commit.slice(0, 7)}</span>
           </button>
         {/if}
         {#if filedContext.branch}
           <span class="inline-flex min-w-0 items-center gap-1 break-all text-muted-foreground">
-            <GitBranch class="size-3 shrink-0" />
+            <Icon name="git-branch" class="size-3 shrink-0" />
             <span class="font-mono">{filedContext.branch}</span>
           </span>
         {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "@context/ui";
   // A thread's text, at its top (docs/outliner.md, docs/outline.md): what it's about and its plan,
   // in its own words, foregrounded and whole (scrolling on its own when long); its name, if it has
   // one, is the header's. b, or a double-click, edits them in place with the
@@ -17,7 +18,6 @@
   import { ui } from "./ui.svelte";
   import { hasKeys, thisPane } from "./panes.svelte";
   import Editor from "./Editor.svelte";
-  import Maximize2 from "@lucide/svelte/icons/maximize-2";
 
   const pane = thisPane();
   const { view } = pane;
@@ -72,7 +72,7 @@
         title={copyPlain("sidebar.thread_notes.popout_title")}
         onclick={() => view.current && window.sidebar.openWriting(view.current.id)}
       >
-        <Maximize2 class="size-3" />
+        <Icon name="maximize" class="size-3" />
       </button>
     {/if}
   </section>

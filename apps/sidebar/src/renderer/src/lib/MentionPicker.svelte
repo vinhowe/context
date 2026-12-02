@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "@context/ui";
   // The # picker: over the entry box, or under a row being written or edited in place (`editor`:
   // its editor; shown only for the # typed there), over it if there's no room (pickerplace.ts).
   // Its state and keys: mention.svelte.ts.
@@ -11,11 +12,6 @@
   import { store } from "./store.svelte";
   import { acceptMention, mention } from "./mention.svelte";
   import Keys from "./Keys.svelte";
-  import Gauge from "@lucide/svelte/icons/gauge";
-  import Pin from "@lucide/svelte/icons/pin";
-  import CalendarCheck from "@lucide/svelte/icons/calendar-check";
-  import Plus from "@lucide/svelte/icons/plus";
-  import X from "@lucide/svelte/icons/x";
 
   const { editor }: { editor?: EditorView } = $props();
   const here = $derived(editor ? mention.target?.editor === editor : !mention.target);
@@ -40,7 +36,7 @@
         }}
       >
         {#if item.kind === "stance"}
-          <Gauge class="size-3 shrink-0 text-muted-foreground" />
+          <Icon name="gauge" class="size-3 shrink-0 text-muted-foreground" />
           <span class="min-w-0 flex-1 truncate">
             {#if item.current}<Copy id="sidebar.mention.clear_stance" />{:else}<Copy
                 id="sidebar.mention.stance"
@@ -48,15 +44,15 @@
               />{/if}
           </span>
         {:else if item.kind === "pin"}
-          <Pin class="size-3 shrink-0 text-muted-foreground" />
+          <Icon name="pin" class="size-3 shrink-0 text-muted-foreground" />
           <span class="min-w-0 flex-1 truncate">{item.label}</span>
         {:else if item.kind === "today"}
-          <CalendarCheck class="size-3 shrink-0 text-muted-foreground" />
+          <Icon name="calendar-check" class="size-3 shrink-0 text-muted-foreground" />
           <span class="min-w-0 flex-1 truncate">
             <Copy id="sidebar.mention.today" variant={item.on ? "remove" : "add"} />
           </span>
         {:else if item.kind === "create"}
-          <Plus class="size-3 shrink-0 text-primary" />
+          <Icon name="plus" class="size-3 shrink-0 text-primary" />
           <span class="min-w-0 flex-1 truncate">
             <Copy id="sidebar.mention.new_thread" params={{ name: item.name }} />
           </span>
@@ -68,7 +64,7 @@
               {nameContext(store.model, item.entry, Date.now())}
             </span>{/if}
           {#if item.added}<span class="flex shrink-0 items-center gap-0.5 text-[0.625rem] text-muted-foreground">
-              <X class="size-3" /><Copy id="sidebar.mention.remove" />
+              <Icon name="x" class="size-3" /><Copy id="sidebar.mention.remove" />
             </span>{/if}
         {/if}
       </div>

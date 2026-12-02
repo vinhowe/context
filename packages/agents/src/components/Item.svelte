@@ -1,12 +1,5 @@
 <script lang="ts">
-  import Brain from "@lucide/svelte/icons/brain";
-  import ChevronRight from "@lucide/svelte/icons/chevron-right";
-  import CircleAlert from "@lucide/svelte/icons/circle-alert";
-  import FileDiff from "@lucide/svelte/icons/file-diff";
-  import ListChecks from "@lucide/svelte/icons/list-checks";
-  import Terminal from "@lucide/svelte/icons/terminal";
-
-  import { Badge, cn } from "@context/ui";
+  import { Badge, Icon, cn } from "@context/ui";
   import { copy, plain, variant } from "../lib/copy";
   import { turnItemDetail, type EnvironmentId, type ThreadId, type TranscriptItem } from "../lib/t3";
   import Markdown from "./Markdown.svelte";
@@ -75,8 +68,8 @@
 {:else if item.type === "reasoning"}
   <details class={block} open={expanded} ontoggle={(event) => onToggle(event.currentTarget.open)}>
     <summary class={summary} tabindex="-1">
-      <ChevronRight class={chevron} />
-      <Brain class="size-3.5 text-muted-foreground" />
+      <Icon name="chevron-right" class={chevron} />
+      <Icon name="brain" class="size-3.5 text-muted-foreground" />
       <span class="text-muted-foreground">
         <Text text={variant("agents.item.thinking", item.streaming ? "streaming" : "done")} />
       </span>
@@ -97,8 +90,8 @@
     ontoggle={(event) => onToggle(event.currentTarget.open)}
   >
     <summary class={summary} tabindex="-1">
-      <ChevronRight class={chevron} />
-      <Terminal class="size-3.5 text-muted-foreground" />
+      <Icon name="chevron-right" class={chevron} />
+      <Icon name="terminal" class="size-3.5 text-muted-foreground" />
       <code class="min-w-0 flex-1 truncate font-mono text-[0.6875rem]">{item.input.split("\n")[0]}</code>
       {#if item.status === "running"}
         <Badge variant="outline" class="animate-pulse motion-reduce:animate-none">
@@ -125,8 +118,8 @@
   {@const path = splitPath(item.fileName)}
   <details class={block} open={expanded} ontoggle={(event) => onToggle(event.currentTarget.open)}>
     <summary class={summary} tabindex="-1">
-      <ChevronRight class={chevron} />
-      <FileDiff class="size-3.5 text-muted-foreground" />
+      <Icon name="chevron-right" class={chevron} />
+      <Icon name="file-diff" class="size-3.5 text-muted-foreground" />
       <code class="flex min-w-0 flex-1 font-mono text-[0.6875rem]" title={item.fileName}>
         <span class="truncate text-muted-foreground">{path.dir}</span><span class="shrink-0">{path.name}</span>
       </code>
@@ -154,7 +147,7 @@
     <div
       class="flex h-7 items-center gap-2 border-b px-2 text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase"
     >
-      <ListChecks class="size-3.5" /><Text text={copy("agents.item.plan")} />
+      <Icon name="list-checks" class="size-3.5" /><Text text={copy("agents.item.plan")} />
     </div>
     <Markdown source={item.markdown} {environmentId} {threadId} {workspaceRoot} class="px-3 py-2" />
   </div>
@@ -196,7 +189,7 @@
   <div
     class="flex items-start gap-2 rounded-panel border border-destructive/40 bg-destructive/5 px-3 py-2 text-destructive"
   >
-    <CircleAlert class="mt-0.5 size-3.5 shrink-0" />{item.failure.message}
+    <Icon name="circle-alert" class="mt-0.5 size-3.5 shrink-0" />{item.failure.message}
   </div>
 {:else if item.type === "system_notice" || item.type === "run_interrupt_request" || item.type === "run_interrupt_result"}
   <div class={note}>{item.message}</div>

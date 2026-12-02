@@ -1,7 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Button } from "@context/ui";
-  import KeyRound from "@lucide/svelte/icons/key-round";
+  import { Button, Icon } from "@context/ui";
   import { onMount } from "svelte";
   import type { BrowserOverlayAction } from "$shared/browser-overlay";
   import { copyPlain } from "../../copy";
@@ -52,7 +51,7 @@
     onsubmit={submit}
   >
     <div class="flex items-start gap-2.5">
-      <KeyRound class="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+      <Icon name="key" class="mt-0.5 size-4 shrink-0 text-muted-foreground" />
       <div class="min-w-0">
         <h2 class="truncate text-sm font-medium text-foreground">
           <Copy id="browser.auth.title" params={{ host }} />

@@ -1,15 +1,9 @@
 <script lang="ts">
-  import CheckCircle2 from "@lucide/svelte/icons/check-circle-2";
-  import ChevronRight from "@lucide/svelte/icons/chevron-right";
-  import CircleDashed from "@lucide/svelte/icons/circle-dashed";
-  import Clock from "@lucide/svelte/icons/clock";
-  import RefreshCw from "@lucide/svelte/icons/refresh-cw";
-
   import { nav } from "../keys/nav.svelte";
   import type { IssueAppId } from "../lib/issueApps";
   import { TAB_LABELS } from "../lib/issues-helpers";
   import { issuesStore, type CopyDecision, type Issue, type IssueTab } from "../lib/issues.svelte";
-  import { cn } from "@context/ui";
+  import { Icon, cn } from "@context/ui";
   import {
     hasNonLiveVerify,
     hasRestartableStaged,
@@ -113,7 +107,7 @@
         <div
           class="flex items-center gap-1.5 border-b bg-muted/25 px-(--issues-px) py-1.5 text-[0.6875rem] font-medium text-emerald-700 dark:text-emerald-400"
         >
-          <CheckCircle2 class="size-3 shrink-0" />
+          <Icon name="check-circle" class="size-3 shrink-0" />
           <span>Live in this build</span>
           <span class="ml-auto font-mono text-muted-foreground tabular-nums">{verifyGroups.live.length}</span>
         </div>
@@ -140,7 +134,7 @@
         <div
           class="flex items-center gap-1.5 border-b bg-muted/25 px-(--issues-px) py-1.5 text-[0.6875rem] font-medium text-muted-foreground"
         >
-          <CircleDashed class="size-3 shrink-0" />
+          <Icon name="circle-dashed" class="size-3 shrink-0" />
           <span>Unchecked</span>
           <span class="ml-auto font-mono tabular-nums">{verifyGroups.unchecked.length}</span>
         </div>
@@ -174,8 +168,11 @@
               canRestartStaged ? "pr-1.5" : "pr-0",
             )}
           >
-            <ChevronRight class={cn("size-3 shrink-0 transition-transform", verifyExpanded.staged && "rotate-90")} />
-            <RefreshCw class="size-3 shrink-0" />
+            <Icon
+              name="chevron-right"
+              class={cn("size-3 shrink-0 transition-transform", verifyExpanded.staged && "rotate-90")}
+            />
+            <Icon name="refresh" class="size-3 shrink-0" />
             <span class="truncate">Restart to test</span>
             <span class="ml-auto font-mono tabular-nums">{verifyGroups.staged.length}</span>
           </button>
@@ -188,7 +185,10 @@
               onclick={triggerRestart}
               class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-amber-500/40 bg-amber-500/20 px-1.5 py-0.5 text-[0.6875rem] font-medium text-amber-800 transition hover:bg-amber-500/30 disabled:opacity-60 dark:text-amber-200"
             >
-              <RefreshCw class={cn("size-2.5 shrink-0", restarting && "animate-spin motion-reduce:animate-none")} />
+              <Icon
+                name="refresh"
+                class={cn("size-2.5 shrink-0", restarting && "animate-spin motion-reduce:animate-none")}
+              />
               <span>{restarting ? "Restarting" : "Restart"}</span>
             </button>
           {/if}
@@ -219,8 +219,11 @@
               (active ? "border-l-primary bg-accent/80 text-foreground" : "border-l-muted-foreground/40 bg-accent/40"),
           )}
         >
-          <ChevronRight class={cn("size-3 shrink-0 transition-transform", verifyExpanded.notDeployed && "rotate-90")} />
-          <Clock class="size-3 shrink-0" />
+          <Icon
+            name="chevron-right"
+            class={cn("size-3 shrink-0 transition-transform", verifyExpanded.notDeployed && "rotate-90")}
+          />
+          <Icon name="clock" class="size-3 shrink-0" />
           <span class="truncate">Not deployed yet</span>
           <span class="ml-auto font-mono tabular-nums">{verifyGroups.notDeployed.length}</span>
         </button>

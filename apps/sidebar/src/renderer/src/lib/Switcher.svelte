@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "@context/ui";
   // The thread finder, and the ⌥Tab switcher (no input there: releasing ⌥ switches). What it
   // lists and what picking does come from a picker (pickers.ts).
   import { Copy } from "@context/dev-review";
@@ -16,8 +17,6 @@
   import { ago } from "./time";
   import { track } from "./track";
   import Keys from "./Keys.svelte";
-  import Plus from "@lucide/svelte/icons/plus";
-  import X from "@lucide/svelte/icons/x";
 
   const {
     picker,
@@ -164,7 +163,7 @@
   {#if tags?.has(e.id)}<span class="shrink-0 text-[0.625rem] text-muted-foreground/70">{tags.get(e.id)}</span>{/if}
   {#if e.id === currentId}<span class="text-[0.625rem] text-primary"><Copy id="sidebar.switcher.current" /></span>{/if}
   {#if picker.marked?.has(e.id)}<span class="flex shrink-0 items-center gap-0.5 text-[0.625rem] text-muted-foreground">
-      <X class="size-3" /><Copy id="sidebar.switcher.remove" />
+      <Icon name="x" class="size-3" /><Copy id="sidebar.switcher.remove" />
     </span>{/if}
   {#if picker.detail?.has(e.id)}
     <span class="max-w-[60%] shrink-0 truncate text-muted-foreground/70">{picker.detail.get(e.id)}</span>
@@ -214,7 +213,7 @@
           <span class="shrink-0 text-[0.625rem] font-plain tabular-nums text-muted-foreground/70">{row.count}</span>
         {:else if row.kind === "create"}
           {@const label = picker.createLabel?.(row.name)}
-          <Plus class="size-3 shrink-0 text-primary" />
+          <Icon name="plus" class="size-3 shrink-0 text-primary" />
           <span class="min-w-0 flex-1 truncate">
             {#if label}<Copy id={label.copy} params={label.params} variant={label.variant} />{/if}
           </span>

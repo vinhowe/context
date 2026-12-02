@@ -1,13 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Button, cn } from "@context/ui";
-  import ChevronDown from "@lucide/svelte/icons/chevron-down";
-  import ChevronUp from "@lucide/svelte/icons/chevron-up";
-  import Globe from "@lucide/svelte/icons/globe";
-  import Plus from "@lucide/svelte/icons/plus";
-  import RotateCw from "@lucide/svelte/icons/rotate-cw";
-  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
-  import X from "@lucide/svelte/icons/x";
+  import { Button, Icon, cn } from "@context/ui";
   import { clampDevToolsWidth, DEVTOOLS_DIVIDER_PX } from "$shared/browser-ipc";
   import { copyPlain, draftPlaceholder } from "../copy";
   import { onResize } from "../resize";
@@ -169,11 +162,11 @@
       class="flex items-center justify-between gap-2 border-b border-border bg-surface px-3 py-1.5 text-xs"
     >
       <div class="flex min-w-0 items-center gap-2 text-muted-foreground">
-        <TriangleAlert class="size-3.5 shrink-0 text-destructive" />
+        <Icon name="alert-triangle" class="size-3.5 shrink-0 text-destructive" />
         <span class="truncate"><Copy id="browser.tab.crashed" /></span>
       </div>
       <Button variant="outline" size="sm" onclick={() => store.nav("reload")}>
-        <RotateCw />
+        <Icon name="rotate-cw" />
         <Copy id="browser.tab.reload" />
       </Button>
     </div>
@@ -206,7 +199,7 @@
         class="text-muted-foreground"
         onclick={() => store.runFind(store.findQuery, false, true)}
       >
-        <ChevronUp class="size-3.5" />
+        <Icon name="chevron-up" class="size-3.5" />
       </Button>
       <Button
         variant="ghost"
@@ -215,7 +208,7 @@
         class="text-muted-foreground"
         onclick={() => store.runFind(store.findQuery, true, true)}
       >
-        <ChevronDown class="size-3.5" />
+        <Icon name="chevron-down" class="size-3.5" />
       </Button>
       <Button
         variant="ghost"
@@ -224,7 +217,7 @@
         class="ml-auto text-muted-foreground"
         onclick={() => store.toggleFind(false)}
       >
-        <X class="size-3.5" />
+        <Icon name="x" class="size-3.5" />
       </Button>
     </div>
   {/if}
@@ -256,12 +249,12 @@
     {#if store.snapshot.activeTabId === null}
       <div class="grid h-full place-items-center p-6">
         <div class="flex flex-col items-center gap-2.5 text-center">
-          <Globe class="size-5 text-muted-foreground" />
+          <Icon name="globe" class="size-5 text-muted-foreground" />
           <p class="text-xs text-muted-foreground">
             <Copy id="browser.viewport.empty_title" />
           </p>
           <Button variant="outline" size="default" onclick={onNewTab}>
-            <Plus />
+            <Icon name="plus" />
             <Copy id="browser.viewport.open_tab" />
           </Button>
         </div>

@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Check from "@lucide/svelte/icons/check";
-  import Link2 from "@lucide/svelte/icons/link-2";
+  import { Icon } from "@context/ui";
   import { isVideoAssetExt, type IssueAttachment } from "@context/issues/core";
 
   import { nav } from "../keys/nav.svelte";
@@ -87,10 +86,10 @@
               class="absolute top-1.5 right-1.5 inline-flex items-center gap-1 rounded-control border bg-popover/90 px-1.5 py-0.5 text-[0.6875rem] font-medium text-foreground opacity-0 shadow-xs backdrop-blur-xs transition group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-accent"
             >
               {#if copiedName === name}
-                <Check class="size-3 text-emerald-500" />
+                <Icon name="check" class="size-3 text-success" />
                 <span>Copied</span>
               {:else}
-                <Link2 class="size-3 text-muted-foreground" />
+                <Icon name="link" class="size-3 text-muted-foreground" />
                 <span>{onCite ? "Cite" : "Copy link"}</span>
               {/if}
             </button>

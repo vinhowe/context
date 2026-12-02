@@ -1,9 +1,5 @@
 <script lang="ts">
-  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
-  import ArrowRight from "@lucide/svelte/icons/arrow-right";
-  import Search from "@lucide/svelte/icons/search";
-
-  import { Kbd, cn } from "@context/ui";
+  import { Icon, Kbd, cn } from "@context/ui";
   import { copy, plain } from "../lib/copy";
   import { mruStore } from "../lib/mru.svelte";
   import { route } from "../lib/route.svelte";
@@ -36,7 +32,7 @@
         onclick={onExit}
         class="inline-flex size-6 shrink-0 items-center justify-center rounded-control text-muted-foreground transition-colors outline-none hover:bg-accent/60 hover:text-foreground"
       >
-        <ArrowLeft class="size-3.5" strokeWidth={1.75} />
+        <Icon name="arrow-left" class="size-3.5" strokeWidth={1.75} />
       </button>
     {/if}
     <button
@@ -48,7 +44,7 @@
       onclick={() => route.goBack()}
       class="inline-flex size-6 shrink-0 items-center justify-center rounded-control text-muted-foreground transition-colors outline-none hover:bg-accent/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
     >
-      <ArrowLeft class="size-3.5" strokeWidth={1.75} />
+      <Icon name="arrow-left" class="size-3.5" strokeWidth={1.75} />
     </button>
     <button
       type="button"
@@ -59,7 +55,7 @@
       onclick={() => route.goForward()}
       class="inline-flex size-6 shrink-0 items-center justify-center rounded-control text-muted-foreground transition-colors outline-none hover:bg-accent/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
     >
-      <ArrowRight class="size-3.5" strokeWidth={1.75} />
+      <Icon name="arrow-right" class="size-3.5" strokeWidth={1.75} />
     </button>
   </div>
   <div class={cn("flex items-center", expandSearch ? "@container min-w-0 flex-1" : "shrink-0")}>
@@ -75,7 +71,7 @@
       )}
     >
       <span class="flex min-w-0 items-center gap-1">
-        <Search class="size-3 shrink-0" strokeWidth={1.75} />
+        <Icon name="search" class="size-3 shrink-0" strokeWidth={1.75} />
         <span class={cn("truncate", !expandSearch && "hidden @[30rem]:inline")}>
           <Text text={copy("agents.header.search")} />
         </span>

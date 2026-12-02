@@ -1,7 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Button } from "@context/ui";
-  import ShieldQuestion from "@lucide/svelte/icons/shield-question";
+  import { Button, Icon } from "@context/ui";
   import {
     clampPopoverPosition,
     OVERLAY_META,
@@ -51,7 +50,7 @@
     style={`left: ${pos.left}px; top: ${pos.top}px;`}
   >
     <div class="flex items-start gap-2.5">
-      <ShieldQuestion class="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+      <Icon name="shield-question" class="mt-0.5 size-4 shrink-0 text-muted-foreground" />
       <div class="min-w-0">
         <div class="truncate text-xs font-medium text-foreground">{prompt.origin}</div>
         <div class="mt-0.5 text-xs text-muted-foreground">{prompt.detail}</div>

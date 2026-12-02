@@ -98,6 +98,18 @@ void describe("repo-wide invariants", () => {
     );
   });
 
+  void it("bans Lucide icon imports and points callers to @context/ui Icon", () => {
+    const bad = `import { Search } from "@lucide/svelte";\nimport X from "@lucide/svelte/icons/x";`;
+    const problems = lintInvariantFile("packages/agents/src/Foo.svelte", bad);
+    assert.deepEqual(
+      problems.map((p) => [p.rule, p.subject]),
+      [
+        ["invariant/no-lucide-icons", "@lucide/svelte"],
+        ["invariant/no-lucide-icons", "@lucide/svelte/icons/x"],
+      ],
+    );
+  });
+
   void it("bans per-frame *_json FFI calls inside MetalCanvasRenderer.draw(in:)", () => {
     const swift = `
       func helper() { _ = canvas_overlay_json(ptr) }

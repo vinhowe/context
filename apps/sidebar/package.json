@@ -43,7 +43,6 @@
     "@codemirror/commands": "catalog:",
     "@codemirror/state": "catalog:",
     "@codemirror/view": "catalog:",
-    "@lucide/svelte": "catalog:",
     "@context/hub": "workspace:*",
     "@livestore/adapter-node": "0.5.0",
     "@replit/codemirror-vim": "catalog:",

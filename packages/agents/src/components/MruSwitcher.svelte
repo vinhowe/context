@@ -1,10 +1,9 @@
 <script lang="ts">
-  import Clock from "@lucide/svelte/icons/clock";
   import { onMount } from "svelte";
 
   import { nav } from "../keys/nav.svelte";
   import { revealElement } from "../keys/reveal";
-  import { Kbd } from "@context/ui";
+  import { Icon, Kbd } from "@context/ui";
   import { copy, plain } from "../lib/copy";
   import { mruStore } from "../lib/mru.svelte";
   import type { SwitchTarget } from "../lib/switcher";
@@ -74,7 +73,7 @@
   >
     <div class="flex h-9 shrink-0 items-center justify-between gap-2 border-b px-3.5">
       <span class="flex items-center gap-1.5 text-xs font-medium text-foreground">
-        <Clock class="size-3.5 text-muted-foreground" />
+        <Icon name="clock" class="size-3.5 text-muted-foreground" />
         <Text text={copy("agents.mru.title")} />
       </span>
       <span class="flex items-center gap-2 text-[0.6875rem] text-muted-foreground">

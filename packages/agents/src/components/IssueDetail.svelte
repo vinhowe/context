@@ -1,13 +1,8 @@
 <script lang="ts">
-  import AlertTriangle from "@lucide/svelte/icons/alert-triangle";
-  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
-  import FileText from "@lucide/svelte/icons/file-text";
-  import Link2 from "@lucide/svelte/icons/link-2";
-
   import type { IssueAttachment } from "@context/issues/core";
 
   import { nav } from "../keys/nav.svelte";
-  import { Badge, Kbd, cn } from "@context/ui";
+  import { Badge, Icon, Kbd, cn } from "@context/ui";
   import { copy } from "../lib/copy";
   import { issueStatusLabel } from "../lib/issues-helpers";
   import { issuesStore, type CopyDecision, type Issue, type IssueThreadRef } from "../lib/issues.svelte";
@@ -92,7 +87,7 @@
         onclick={onBack}
         class="-ml-1.5 inline-flex items-center gap-1.5 rounded-control px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition hover:bg-accent hover:text-foreground"
       >
-        <ArrowLeft class="size-3.5 shrink-0" />
+        <Icon name="arrow-left" class="size-3.5 shrink-0" />
         <span><Text text={copy("agents.issues.back_to_list")} /></span>
         <Kbd>Esc</Kbd>
       </button>
@@ -149,7 +144,7 @@
                     });
                   }}
                 >
-                  <FileText class="size-2.5" />
+                  <Icon name="file-text" class="size-2.5" />
                   <span>transcript</span>
                 </button>
               {/if}
@@ -161,7 +156,7 @@
           <div
             class="flex items-start gap-2 rounded-panel border border-amber-500/40 bg-amber-500/10 p-3 text-amber-700 dark:text-amber-300"
           >
-            <AlertTriangle class="mt-0.5 size-3.5 shrink-0" />
+            <Icon name="alert-triangle" class="mt-0.5 size-3.5 shrink-0" />
             <div class="flex min-w-0 flex-col gap-1">
               <span class="font-medium">Upstream reopened</span>
               {#each problems as p (p.blockerId)}
@@ -210,7 +205,7 @@
                 class="flex w-full min-w-0 items-center gap-2 rounded-control border bg-card px-2.5 py-1.5 text-left hover:bg-accent"
                 onclick={() => onOpenThread(ref)}
               >
-                <Link2 class="size-3.5 shrink-0 text-muted-foreground" />
+                <Icon name="link" class="size-3.5 shrink-0 text-muted-foreground" />
                 <span class="truncate font-mono text-foreground">{ref.threadId}</span>
                 <span class="ml-auto shrink-0 text-muted-foreground">{ref.environmentId}</span>
               </button>

@@ -1,11 +1,4 @@
 <script lang="ts">
-  import Archive from "@lucide/svelte/icons/archive";
-  import ArchiveRestore from "@lucide/svelte/icons/archive-restore";
-  import GitBranch from "@lucide/svelte/icons/git-branch";
-  import Hash from "@lucide/svelte/icons/hash";
-  import Pencil from "@lucide/svelte/icons/pencil";
-  import Trash2 from "@lucide/svelte/icons/trash-2";
-
   import { copy, plain } from "../lib/copy";
   import type { SidebarThreadEntry } from "../lib/sidebarSections";
   import {
@@ -16,7 +9,7 @@
     type ThreadMenuActionId,
     type ThreadMenuItem,
   } from "../lib/threadContextMenu";
-  import { cn } from "@context/ui";
+  import { Icon, cn } from "@context/ui";
   import Text from "./Text.svelte";
 
   const {
@@ -145,17 +138,17 @@
       onclick={() => triggerItem(item)}
     >
       {#if item.icon === "pencil"}
-        <Pencil class="size-3.5 shrink-0" />
+        <Icon name="pencil" class="size-3.5 shrink-0" />
       {:else if item.icon === "archive"}
-        <Archive class="size-3.5 shrink-0" />
+        <Icon name="archive" class="size-3.5 shrink-0" />
       {:else if item.icon === "archive-restore"}
-        <ArchiveRestore class="size-3.5 shrink-0" />
+        <Icon name="archive-restore" class="size-3.5 shrink-0" />
       {:else if item.icon === "git-branch"}
-        <GitBranch class="size-3.5 shrink-0" />
+        <Icon name="git-branch" class="size-3.5 shrink-0" />
       {:else if item.icon === "hash"}
-        <Hash class="size-3.5 shrink-0" />
+        <Icon name="hash" class="size-3.5 shrink-0" />
       {:else}
-        <Trash2 class="size-3.5 shrink-0" />
+        <Icon name="trash" class="size-3.5 shrink-0" />
       {/if}
       <span class="truncate">
         <Text text={confirming && item.confirmLabel ? item.confirmLabel : item.label} />

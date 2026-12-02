@@ -1,8 +1,6 @@
 <script lang="ts">
-  import Plus from "@lucide/svelte/icons/plus";
-
   import { nav } from "../keys/nav.svelte";
-  import { Button, Kbd, cn } from "@context/ui";
+  import { Button, Icon, Kbd, cn } from "@context/ui";
   import { ISSUE_APPS, type IssueAppId } from "../lib/issueApps";
   import { TAB_LABELS } from "../lib/issues-helpers";
   import { ISSUE_TABS, issuesStore, type IssueTab } from "../lib/issues.svelte";
@@ -70,7 +68,7 @@
   </div>
   <div data-no-drag class="flex shrink-0 items-center gap-2">
     <Button variant="outline" size="sm" tabindex={-1} onclick={onNew}>
-      <Plus /> New <Kbd class="hidden @[32rem]:inline-flex">n</Kbd>
+      <Icon name="plus" /> New <Kbd class="hidden @[32rem]:inline-flex">n</Kbd>
     </Button>
   </div>
 </MainTopbar>

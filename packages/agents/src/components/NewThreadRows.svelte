@@ -1,7 +1,5 @@
 <script lang="ts">
-  import Link2 from "@lucide/svelte/icons/link-2";
-
-  import { Kbd } from "@context/ui";
+  import { Icon, Kbd } from "@context/ui";
   import { copy, type Text as Shown } from "../lib/copy";
   import type { FormRowSpec } from "../lib/formItems";
   import FormRow from "./FormRow.svelte";
@@ -29,7 +27,7 @@
 <div class="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-3 px-4 py-4 sm:px-6 sm:py-5">
   {#if entryTitle}
     <div class="flex items-center gap-2 rounded-control border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
-      <Link2 class="size-3.5 shrink-0" />
+      <Icon name="link" class="size-3.5 shrink-0" />
       <span class="shrink-0"><Text text={copy("agents.form.linked_entry")} /></span>
       <span class="truncate font-medium text-foreground">{entryTitle}</span>
     </div>

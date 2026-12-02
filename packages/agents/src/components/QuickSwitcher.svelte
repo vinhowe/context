@@ -1,6 +1,4 @@
 <script lang="ts">
-  import Search from "@lucide/svelte/icons/search";
-  import X from "@lucide/svelte/icons/x";
   import { onMount } from "svelte";
 
   import { nav } from "../keys/nav.svelte";
@@ -27,7 +25,7 @@
     type QuickSection,
     type SwitchTarget,
   } from "../lib/switcher";
-  import { cn } from "@context/ui";
+  import { Icon, cn } from "@context/ui";
   import QuickSwitcherFooter from "./QuickSwitcherFooter.svelte";
   import SwitcherRow from "./SwitcherRow.svelte";
   import Text from "./Text.svelte";
@@ -230,7 +228,7 @@
     class="flex h-fit max-h-[64vh] w-[min(38rem,92vw)] flex-col overflow-hidden rounded-popover border border-border bg-popover text-popover-foreground shadow-2xl"
   >
     <div class="flex h-11 shrink-0 items-center gap-2.5 border-b px-3.5">
-      <Search class="size-4 shrink-0 text-muted-foreground" />
+      <Icon name="search" class="size-4 shrink-0 text-muted-foreground" />
       <input
         bind:this={inputEl}
         bind:value={query}
@@ -260,7 +258,7 @@
             focusInput("end");
           }}
         >
-          <X class="size-3.5" />
+          <Icon name="x" class="size-3.5" />
         </button>
       {/if}
       {#if pendingText}

@@ -1,11 +1,7 @@
 <script lang="ts">
-  import Archive from "@lucide/svelte/icons/archive";
-  import ArchiveRestore from "@lucide/svelte/icons/archive-restore";
-  import ChevronRight from "@lucide/svelte/icons/chevron-right";
-
   import { copy, plain } from "../lib/copy";
   import type { SidebarProjectGroup, SidebarThreadEntry } from "../lib/sidebarSections";
-  import { cn } from "@context/ui";
+  import { Icon, cn } from "@context/ui";
   import StatusDot from "./StatusDot.svelte";
   import Text from "./Text.svelte";
   import ThreadRenameInput from "./ThreadRenameInput.svelte";
@@ -108,8 +104,8 @@
       tabindex="-1"
       onclick={() => onToggleArchive(group.archiveKey)}
     >
-      <ChevronRight class={cn("size-3 shrink-0 transition-transform", archiveExpanded && "rotate-90")} />
-      <Archive class="size-3 shrink-0" />
+      <Icon name="chevron-right" class={cn("size-3 shrink-0 transition-transform", archiveExpanded && "rotate-90")} />
+      <Icon name="archive" class="size-3 shrink-0" />
       <span class="truncate"><Text text={copy("agents.sidebar.archived_section")} /></span>
       <span class="ml-auto shrink-0 text-[0.625rem] tabular-nums">{group.archivedEntries.length}</span>
     </button>
@@ -159,7 +155,7 @@
                 data-action="unarchive-thread"
                 onclick={() => onUnarchive(entry)}
               >
-                <ArchiveRestore class="size-3" />
+                <Icon name="archive-restore" class="size-3" />
               </button>
             {/if}
           </div>

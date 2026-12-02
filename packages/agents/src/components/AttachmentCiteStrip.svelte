@@ -1,6 +1,5 @@
 <script lang="ts">
-  import ImageIcon from "@lucide/svelte/icons/image";
-  import X from "@lucide/svelte/icons/x";
+  import { Icon } from "@context/ui";
 
   import { formatAttachmentCitation, type AttachmentCandidate } from "../lib/issueAttachments";
 
@@ -26,7 +25,7 @@
 {#if chips.length > 0}
   <div class="flex flex-wrap items-center gap-1.5" data-attachment-cite-strip="true">
     <span class="inline-flex items-center gap-1 text-[0.6875rem] text-muted-foreground">
-      <ImageIcon class="size-3 shrink-0" />
+      <Icon name="image" class="size-3 shrink-0" />
       <span>Cite</span>
     </span>
     {#each chips as chip (chip.name)}
@@ -56,7 +55,7 @@
             onclick={() => onRemovePending(chip.name)}
             class="border-l px-1 py-0.5 text-muted-foreground hover:text-destructive"
           >
-            <X class="size-2.5" />
+            <Icon name="x" class="size-2.5" />
           </button>
         {/if}
       </div>

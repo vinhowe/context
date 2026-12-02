@@ -23,12 +23,10 @@
   import { linkIcons } from "./linkicons";
   import { rowClick } from "./rowclick";
   import { track } from "./track";
-  import { Badge } from "@context/ui";
+  import { Badge, Icon } from "@context/ui";
   import { bulletMark } from "./rowmark";
   import { pinBorder, rowTint, STANCE_TONE } from "./stance";
   import { tally } from "./tally";
-  import ChevronDown from "@lucide/svelte/icons/chevron-down";
-  import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import AreaNames from "./AreaNames.svelte";
   import { otherParentsOf, type CrossPostState } from "./crossposts";
   import CrossPosts from "./CrossPosts.svelte";
@@ -243,7 +241,8 @@
           else ontoggle();
         }}
       >
-        {#if whole}<ChevronUp class="size-3" /><Copy id="sidebar.entry.show_less" />{:else}<ChevronDown
+        {#if whole}<Icon name="chevron-up" class="size-3" /><Copy id="sidebar.entry.show_less" />{:else}<Icon
+            name="chevron-down"
             class="size-3"
           /><Copy
             id="sidebar.entry.more_lines"

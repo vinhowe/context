@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "@context/ui";
   // The pinned strip, a band of its own under the header (and the thread's notes): the thread's
   // pins (at Today, the overall ones), due ones first, so they stay in view however far the log
   // scrolls. Each is a raised card (no border; its stance the pin's color, not a tint: it isn't a
@@ -21,7 +22,6 @@
   import { togglePins } from "./view.svelte";
   import { panes, thisPane } from "./panes.svelte";
   import Keys from "./Keys.svelte";
-  import Pin from "@lucide/svelte/icons/pin";
 
   const { view } = thisPane();
 
@@ -55,9 +55,10 @@
         use:tally={"pin.jump"}
         onclick={(e) => followRef(e) || jumpToPin(l.id)}
       >
-        <Pin
-          class="mt-[0.2rem] size-3 shrink-0 {l.term.warn
-            ? 'text-amber-600 dark:text-amber-400'
+        <Icon
+          name="pin"
+          class="mt-0.5 size-3 shrink-0 {l.term.warn
+            ? 'text-warning'
             : l.stance
               ? STANCE_ICON[l.stance]
               : 'text-muted-foreground'}"

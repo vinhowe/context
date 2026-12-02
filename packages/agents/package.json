@@ -46,7 +46,6 @@
     "svelte": "catalog:"
   },
   "devDependencies": {
-    "@lucide/svelte": "catalog:",
     "@sveltejs/vite-plugin-svelte": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@types/node": "catalog:",

@@ -1,7 +1,5 @@
 <script lang="ts">
-  import Bot from "@lucide/svelte/icons/bot";
-  import FileText from "@lucide/svelte/icons/file-text";
-  import GitCommitHorizontal from "@lucide/svelte/icons/git-commit-horizontal";
+  import { Icon } from "@context/ui";
 
   import { nav } from "../keys/nav.svelte";
   import type { Issue } from "../lib/issues.svelte";
@@ -48,7 +46,7 @@
                 class="inline-flex h-5 max-w-full items-center gap-1 rounded-control border bg-muted/60 px-1.5 font-mono text-[0.625rem] leading-none font-medium text-foreground"
                 title={note.session ? `Session ${note.session}` : note.actor}
               >
-                <Bot class="size-2.5 shrink-0 text-muted-foreground" />
+                <Icon name="bot" class="size-2.5 shrink-0 text-muted-foreground" />
                 <span class="truncate">{note.actor}</span>
               </span>
             {:else}
@@ -62,7 +60,7 @@
                 title={`Copy commit SHA: ${note.commit}`}
                 onclick={() => copyProvenance(note.commit ?? "", "commit SHA")}
               >
-                <GitCommitHorizontal class="size-2.5 shrink-0" />
+                <Icon name="git-commit" class="size-2.5 shrink-0" />
                 <span>{note.commit.slice(0, 7)}</span>
               </button>
             {/if}
@@ -74,7 +72,7 @@
                 title={`Copy transcript path: ${note.transcript}`}
                 onclick={() => copyProvenance(note.transcript ?? "", "transcript path")}
               >
-                <FileText class="size-2.5 shrink-0" />
+                <Icon name="file-text" class="size-2.5 shrink-0" />
                 <span>transcript</span>
               </button>
             {:else if note.session}

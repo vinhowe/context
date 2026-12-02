@@ -1,15 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Badge, Button } from "@context/ui";
-  import CopyIcon from "@lucide/svelte/icons/copy";
-  import ExternalLink from "@lucide/svelte/icons/external-link";
-  import Eye from "@lucide/svelte/icons/eye";
-  import FolderOpen from "@lucide/svelte/icons/folder-open";
-  import Play from "@lucide/svelte/icons/play";
-  import Power from "@lucide/svelte/icons/power";
-  import RefreshCw from "@lucide/svelte/icons/refresh-cw";
-  import Settings from "@lucide/svelte/icons/settings";
-  import Terminal from "@lucide/svelte/icons/terminal";
+  import { Badge, Button, Icon } from "@context/ui";
   import type { BrowserExtensionInfo } from "$shared/browser-ipc";
   import { copyPlain } from "../copy";
   import type { BrowserStore } from "./browser.svelte";
@@ -54,7 +45,7 @@
         disabled={busy}
         onclick={() => void runBusy(selected.id, () => store.toggleExtension(selected.id, !selected.enabled))}
       >
-        <Power />
+        <Icon name="power" />
         <Copy id={selected.enabled ? "browser.extensions.enabled" : "browser.extensions.disabled"} />
       </Button>
       {#if selected.enabled}
@@ -64,7 +55,7 @@
           disabled={busy}
           onclick={() => void runBusy(selected.id, () => store.reloadExtension(selected.id))}
         >
-          <RefreshCw />
+          <Icon name="refresh" />
           <Copy id="browser.extensions.reload" />
         </Button>
         {#if selected.source === "unpacked"}
@@ -73,7 +64,7 @@
             size="default"
             onclick={() => void store.watchExtension(selected.id, !selected.watching)}
           >
-            <Eye />
+            <Icon name="eye" />
             <Copy id={selected.watching ? "browser.extensions.watching" : "browser.extensions.watch"} />
           </Button>
         {/if}
@@ -84,7 +75,7 @@
         class="text-muted-foreground"
         onclick={() => store.revealExtensionPath(selected.id)}
       >
-        <FolderOpen />
+        <Icon name="folder-open" />
         <Copy id="browser.extensions.finder" />
       </Button>
     </div>
@@ -103,7 +94,7 @@
         onclick={() => copyId(selected.id)}
       >
         <span>{selected.id}</span>
-        <CopyIcon class="size-3 text-muted-foreground" />
+        <Icon name="copy" class="size-3 text-muted-foreground" />
         {#if copiedId === selected.id}
           <span class="font-sans text-muted-foreground">
             <Copy id="browser.extensions.copied" />
@@ -129,19 +120,19 @@
       </Badge>
       {#if selected.serviceWorker.status !== "none"}
         <Button variant="outline" size="sm" onclick={() => void store.inspectServiceWorker(selected.id)}>
-          <Terminal />
+          <Icon name="terminal" />
           <Copy id="browser.extensions.inspect_sw" />
         </Button>
         {#if selected.serviceWorker.status === "stopped"}
           <Button variant="outline" size="sm" onclick={() => void store.startServiceWorker(selected.id)}>
-            <Play />
+            <Icon name="play" />
             <Copy id="browser.extensions.start_sw" />
           </Button>
         {/if}
       {/if}
       {#if selected.hasPopup}
         <Button variant="outline" size="sm" onclick={() => void store.openPopup(selected.id, true)}>
-          <ExternalLink />
+          <Icon name="external-link" />
           <Copy id="browser.extensions.inspect_popup" />
         </Button>
       {/if}
@@ -154,7 +145,7 @@
             onOpenBrowser();
           }}
         >
-          <Settings />
+          <Icon name="settings" />
           <Copy id="browser.extensions.options" />
         </Button>
       {/if}

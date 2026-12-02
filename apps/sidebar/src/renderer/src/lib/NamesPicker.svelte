@@ -1,9 +1,9 @@
 <script lang="ts">
+  import { Icon } from "@context/ui";
   // :names (naming.ts): each thread with no name said, by its first line, checked where that line
   // is its name. j k move, x or Space checks, ↵ says the names checked (one undo), Esc or q leaves
   // with nothing said.
   import { Copy } from "@context/dev-review";
-  import Check from "@lucide/svelte/icons/check";
   import { untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { copyPlain } from "./copy";
@@ -74,7 +74,7 @@
         }}
       >
         <span class="mt-0.5 flex size-3 shrink-0 items-center justify-center rounded-sm border">
-          {#if checked.has(r.id)}<Check class="size-2.5" />{/if}
+          {#if checked.has(r.id)}<Icon name="check" class="size-2.5" />{/if}
         </span>
         <span class={checked.has(r.id) ? "font-medium" : "text-muted-foreground"}>{r.line}</span>
       </button>

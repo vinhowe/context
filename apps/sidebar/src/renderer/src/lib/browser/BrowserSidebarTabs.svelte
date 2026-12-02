@@ -1,13 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Button, cn } from "@context/ui";
-  import Globe from "@lucide/svelte/icons/globe";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
-  import Plus from "@lucide/svelte/icons/plus";
-  import Puzzle from "@lucide/svelte/icons/puzzle";
-  import Volume2 from "@lucide/svelte/icons/volume-2";
-  import VolumeX from "@lucide/svelte/icons/volume-x";
-  import X from "@lucide/svelte/icons/x";
+  import { Button, Icon, cn } from "@context/ui";
   import { copyPlain } from "../copy";
   import type { BrowserStore } from "./browser.svelte";
 
@@ -62,11 +55,11 @@
         onclick={() => onSelectTab(tab.id)}
       >
         {#if tab.loading}
-          <LoaderCircle class="size-3.5 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none" />
+          <Icon name="loader" class="size-3.5 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none" />
         {:else if tab.favicon}
           <img src={tab.favicon} alt="" class="size-3.5 shrink-0 rounded-xs object-contain" />
         {:else}
-          <Globe class="size-3.5 shrink-0 text-muted-foreground" />
+          <Icon name="globe" class="size-3.5 shrink-0 text-muted-foreground" />
         {/if}
         <span class="truncate">
           {#if tab.title || tab.url}
@@ -88,9 +81,9 @@
           }}
         >
           {#if tab.muted}
-            <VolumeX class="size-3" />
+            <Icon name="volume-off" class="size-3" />
           {:else}
-            <Volume2 class="size-3" />
+            <Icon name="volume" class="size-3" />
           {/if}
         </Button>
       {/if}
@@ -105,7 +98,7 @@
           onCloseTab(tab.id);
         }}
       >
-        <X class="size-3" />
+        <Icon name="x" class="size-3" />
       </Button>
     </div>
   {/each}
@@ -119,7 +112,7 @@
       class="min-w-0 flex-1 justify-start text-muted-foreground"
       onclick={onNewTab}
     >
-      <Plus />
+      <Icon name="plus" />
       <span class="truncate"><Copy id="browser.sidebar.new_tab" /></span>
     </Button>
     <Button
@@ -132,7 +125,7 @@
       class={cn("tabular-nums", !extensionsActive && "text-muted-foreground")}
       onclick={onOpenExtensions}
     >
-      <Puzzle />
+      <Icon name="puzzle" />
       {#if extCount > 0}
         <span class="text-2xs text-muted-foreground">{extCount}</span>
       {/if}

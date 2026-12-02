@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "@context/ui";
   // The mode line: the mode (or, without the keyboard, how to get it; "plain" while writing with
   // markdown as typed, :plain), messages (between them, a quiet note when the thread you're in is
   // past today's limit), a key sequence in progress, entries in no thread, Accessibility and sync
@@ -18,8 +19,6 @@
   import CommandLine from "./CommandLine.svelte";
   import Keys from "./Keys.svelte";
   import Rich from "./Rich.svelte";
-  import Cloud from "@lucide/svelte/icons/cloud";
-  import CloudOff from "@lucide/svelte/icons/cloud-off";
 
   type ModeVariant =
     "command" | "filter" | "switcher" | "cycle" | "help" | "names" | "insert" | "edit" | "write" | "visual" | "normal";
@@ -119,7 +118,8 @@
         data-pending={sync.pending || undefined}
         data-offline={sync.state === "offline" || undefined}
       >
-        {#if sync.state === "offline"}<CloudOff class="size-3" />{:else}<Cloud
+        {#if sync.state === "offline"}<Icon name="cloud-off" class="size-3" />{:else}<Icon
+            name="cloud"
             class="size-3"
           />{/if}{#if sync.pending && sync.state !== "online"}<span class="font-plain tabular-nums">
             {sync.pending}

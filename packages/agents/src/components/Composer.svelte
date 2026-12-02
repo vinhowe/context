@@ -10,12 +10,7 @@
   import type { Issue } from "@context/issues/core";
   import { untrack } from "svelte";
 
-  import CornerDownLeft from "@lucide/svelte/icons/corner-down-left";
-  import CornerUpRight from "@lucide/svelte/icons/corner-up-right";
-  import ListPlus from "@lucide/svelte/icons/list-plus";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
-
-  import { Button, Kbd } from "@context/ui";
+  import { Button, Icon, Kbd } from "@context/ui";
   import { copy, type Text as Shown } from "../lib/copy";
   import { deleteComposerDraft, getComposerDraft, setComposerDraft } from "../lib/drafts";
   import type { TextEdit } from "../lib/issueAttachments";
@@ -174,11 +169,9 @@
             disabled={busy || disabled || empty}
             onclick={() => editor?.submitNow(true)}
           >
-            {#if alternate.kind === "queue"}<ListPlus />{:else}<CornerUpRight />{/if}<Text text={alternate.label} /><Kbd
-              class="hidden @[32rem]:inline-flex"
-            >
-              Cmd+Shift+Enter
-            </Kbd>
+            {#if alternate.kind === "queue"}<Icon name="list-plus" />{:else}<Icon name="corner-up-right" />{/if}<Text
+              text={alternate.label}
+            /><Kbd class="hidden @[32rem]:inline-flex">Cmd+Shift+Enter</Kbd>
           </Button>
         {/if}
         <Button
@@ -188,17 +181,17 @@
           disabled={busy || disabled || empty}
           onclick={() => editor?.submitNow(false)}
         >
-          {#if busy}<LoaderCircle class="animate-spin motion-reduce:animate-none" /><Text
+          {#if busy}<Icon name="loader" class="animate-spin motion-reduce:animate-none" /><Text
               text={copy("agents.composer.sending")}
-            />{:else if sendKind === "queue"}<ListPlus /><Text text={primaryLabel} /><Kbd
+            />{:else if sendKind === "queue"}<Icon name="list-plus" /><Text text={primaryLabel} /><Kbd
               class="hidden bg-primary-foreground/15 text-primary-foreground @[32rem]:inline-flex"
             >
               Cmd+Enter
-            </Kbd>{:else if sendKind === "steer"}<CornerUpRight /><Text text={primaryLabel} /><Kbd
+            </Kbd>{:else if sendKind === "steer"}<Icon name="corner-up-right" /><Text text={primaryLabel} /><Kbd
               class="hidden bg-primary-foreground/15 text-primary-foreground @[32rem]:inline-flex"
             >
               Cmd+Enter
-            </Kbd>{:else}<CornerDownLeft /><Text text={primaryLabel} /><Kbd
+            </Kbd>{:else}<Icon name="corner-down-left" /><Text text={primaryLabel} /><Kbd
               class="hidden bg-primary-foreground/15 text-primary-foreground @[32rem]:inline-flex"
             >
               Cmd+Enter
