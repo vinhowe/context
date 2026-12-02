@@ -1,7 +1,7 @@
 // Main-process browser action helpers: Save Page As, Save PDF, and Arc shortcut dispatch.
 import { writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { app, dialog, type BrowserWindow, type WebContents } from "electron";
+import { app, dialog, type BaseWindow, type WebContents } from "electron";
 import type { BrowserActionResult, BrowserHostCommand } from "../../shared/browser-ipc.js";
 import type { BrowserDownloadManager } from "./downloads.js";
 import type { BrowserInputAction } from "./shortcuts.js";
@@ -16,7 +16,7 @@ function sanitizeFilename(raw: string): string {
 }
 
 export async function savePageWithDialog(
-  parent: BrowserWindow | null,
+  parent: BaseWindow | null,
   wc: WebContents | null,
 ): Promise<BrowserActionResult> {
   if (!wc) return { ok: false, error: "No active browser tab" };

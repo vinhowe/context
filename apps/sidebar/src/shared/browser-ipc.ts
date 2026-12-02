@@ -106,6 +106,7 @@ export interface BrowserViewportLayout {
   readonly width: number;
   readonly height: number;
   readonly visible: boolean;
+  readonly shellOnTop?: boolean;
 }
 
 export interface BrowserActionResult {

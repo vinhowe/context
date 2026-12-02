@@ -185,6 +185,8 @@ function startCompanionWindows(
   agentsBackend.start();
   browserManager = new BrowserManager({
     getHostWindow: () => agents.browserWindow(),
+    getHostWebContents: () => agents.shellWebContents(),
+    getShellView: () => agents.shellView(),
     onTogglePin: () => agents.togglePin(),
     pageUrl: pageUrl(),
     preload,

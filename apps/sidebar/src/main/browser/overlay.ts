@@ -1,4 +1,4 @@
-import { WebContentsView, type BrowserWindow } from "electron";
+import { WebContentsView, type BaseWindow } from "electron";
 import type { BrowserDownloadSummary, BrowserOverlayPayload } from "../../shared/browser-ipc.js";
 import {
   computeOverlayBounds,
@@ -47,7 +47,7 @@ const DEFAULT_PERMISSION_ANCHOR: OverlayRect = { x: 256, y: 40, width: 28, heigh
 
 /** Hosts all browser overlays in a single transparent WebContentsView stacked above active tabs. */
 export class BrowserOverlayHost {
-  private hostWindow: BrowserWindow | null = null;
+  private hostWindow: BaseWindow | null = null;
   private view: WebContentsView | null = null;
   private attached = false;
   private ready = false;
@@ -63,7 +63,7 @@ export class BrowserOverlayHost {
     return this.spec;
   }
 
-  attachHost(win: BrowserWindow): void {
+  attachHost(win: BaseWindow): void {
     if (this.hostWindow === win) return;
     this.detach();
     this.hostWindow = win;

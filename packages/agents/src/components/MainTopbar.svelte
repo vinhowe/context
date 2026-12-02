@@ -21,7 +21,7 @@
 
 <header
   class={cn(
-    "drag-region flex h-(--topbar-height) shrink-0 items-center gap-2 border-b",
+    "drag-region flex h-(--topbar-height) shrink-0 items-center gap-2 border-b bg-background",
     trailingPadding ?? "pr-3 sm:pr-4",
     layout.mainHasLeadingChrome ? "topbar-leading-inset" : (leadingPadding ?? "pl-3 sm:pl-4"),
     className,

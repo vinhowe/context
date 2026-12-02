@@ -24,13 +24,20 @@
 
   let viewportEl = $state<HTMLDivElement | null>(null);
   let findInputEl = $state<HTMLInputElement | null>(null);
-  let prevBlocking = false;
 
-  const HIDDEN_LAYOUT = { x: 0, y: 0, rightInset: 0, bottomInset: 0, width: 0, height: 0, visible: false } as const;
-  const BACKDROP_WAIT_MS = 35;
+  const HIDDEN_LAYOUT = {
+    x: 0,
+    y: 0,
+    rightInset: 0,
+    bottomInset: 0,
+    width: 0,
+    height: 0,
+    visible: false,
+    shellOnTop: false,
+  } as const;
 
   function syncBounds(): void {
-    const visible = active && !overlayBlocking && store.snapshot.activeTabId !== null;
+    const visible = active && store.snapshot.activeTabId !== null;
     if (!visible || !viewportEl) {
       store.setLayout(HIDDEN_LAYOUT);
       return;
@@ -44,35 +51,23 @@
       width: r.width,
       height: r.height,
       visible: r.width > 0 && r.height > 0,
+      shellOnTop: overlayBlocking,
     });
   }
 
   const layoutKey = $derived(`${active}:${overlayBlocking}:${store.findOpen}:${store.snapshot.activeTabId ?? ""}`);
 
   $effect(() => {
+    // Sync BaseWindow child WebContentsView bounds and z-order immediately whenever overlay/route state changes.
     if (!layoutKey) return;
-    if (!active) store.closeOverlay();
-    if (active && overlayBlocking && !prevBlocking) {
-      prevBlocking = true;
-      store.closeOverlay();
-      let hidden = false;
-      const hideNow = () => {
-        if (hidden) return;
-        hidden = true;
-        window.clearTimeout(timer);
-        syncBounds();
-      };
-      const timer = window.setTimeout(hideNow, BACKDROP_WAIT_MS);
-      void store.captureBackdrop().finally(hideNow);
-      return () => window.clearTimeout(timer);
-    }
-    if (!overlayBlocking) store.clearBackdrop();
+    if (!active || overlayBlocking) store.closeOverlay();
+    syncBounds();
     const raf = requestAnimationFrame(syncBounds);
-    prevBlocking = overlayBlocking;
     return () => cancelAnimationFrame(raf);
   });
 
   $effect(() => {
+    // Track viewport container geometry changes (sidebar toggle, window resize, find bar) to keep WebContentsView aligned.
     const el = viewportEl;
     if (!el) return;
     const stopResize = onResize(el, syncBounds);
@@ -85,6 +80,7 @@
   });
 
   $effect(() => {
+    // Focus and select the find-in-page input whenever the find bar opens.
     if (!store.findOpen) return;
     const raf = requestAnimationFrame(() => {
       findInputEl?.focus();
@@ -103,13 +99,13 @@
 
 <div class="flex min-h-0 flex-1 flex-col" data-embedded-surface>
   {#if store.findOpen}
-    <div class="flex items-center gap-2 border-b border-border bg-muted/30 px-3 py-1.5">
+    <div class="flex items-center gap-2 border-b border-border bg-background px-3 py-1.5">
       <input
         bind:this={findInputEl}
         value={store.findQuery}
         type="text"
         placeholder="Find in page"
-        class="h-7 w-64 rounded-md border border-border bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
+        class="h-7 w-64 rounded-md border border-border bg-muted/40 px-2.5 text-xs text-foreground outline-none focus:border-ring focus:bg-background"
         oninput={(e) => store.runFind(e.currentTarget.value, true, false)}
         onkeydown={(e) => {
           if (e.key === "Escape") store.toggleFind(false);
@@ -146,10 +142,13 @@
     </div>
   {/if}
 
-  <div bind:this={viewportEl} class="relative min-h-0 flex-1 overflow-hidden bg-background">
-    {#if overlayBlocking && store.backdrop}
-      <img src={store.backdrop} alt="" class="pointer-events-none size-full object-cover object-top" />
-    {:else if store.snapshot.activeTabId === null}
+  <div
+    bind:this={viewportEl}
+    class="relative min-h-0 flex-1 overflow-hidden {store.snapshot.activeTabId === null
+      ? 'bg-background'
+      : 'bg-transparent'}"
+  >
+    {#if store.snapshot.activeTabId === null}
       <div class="grid h-full place-items-center text-xs text-muted-foreground">
         <button
           type="button"

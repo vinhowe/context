@@ -235,7 +235,8 @@
 <!-- Focusable so the app can take the keyboard back from an editor. -->
 <div
   class={cn(
-    "relative grid grid-rows-[minmax(0,1fr)_auto] bg-background text-foreground outline-none",
+    "relative grid grid-rows-[minmax(0,1fr)_auto] text-foreground outline-none",
+    browserActive ? "bg-transparent" : "bg-background",
     layout.sidebarDocked ? "grid-cols-[15rem_minmax(0,1fr)]" : "grid-cols-[minmax(0,1fr)]",
     embedded ? "h-full" : "h-dvh",
   )}

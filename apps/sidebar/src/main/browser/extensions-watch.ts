@@ -1,6 +1,6 @@
 import { existsSync, watch, type FSWatcher } from "node:fs";
 import { resolve } from "node:path";
-import { BrowserWindow, dialog, type Session, type WebContents } from "electron";
+import { BrowserWindow, dialog, type BaseWindow, type Session, type WebContents } from "electron";
 import { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type { BrowserActionResult, BrowserExtensionLogEntry } from "../../shared/browser-ipc.js";
 import { describeExtension, firstUrl, popupBounds, readManifestPath } from "./extensions-diag.js";
@@ -106,7 +106,7 @@ export async function restorePersistedExtensions(opts: {
   if (pruned) opts.persistConfig();
 }
 
-export async function pickUnpackedExtensionDir(parent: BrowserWindow | null): Promise<string | null> {
+export async function pickUnpackedExtensionDir(parent: BaseWindow | null): Promise<string | null> {
   const opts: Electron.OpenDialogOptions = {
     title: "Load Unpacked Chrome Extension",
     properties: ["openDirectory"],
@@ -127,7 +127,7 @@ export function launchExtensionPopupWindow(
   const win = new BrowserWindow({
     width: openDevTools ? 920 : 420,
     height: 640,
-    title: `${ext.name} — Extension View`,
+    title: `${ext.name}: Extension View`,
     webPreferences: { session: browserSession, sandbox: true, contextIsolation: true },
   });
   void win.loadURL(`chrome-extension://${ext.id}/${page.replace(/^\/+/, "")}`);
@@ -138,7 +138,7 @@ export function launchExtensionPopupWindow(
 export function createChromeExtensions(
   browserSession: Session,
   bridge: {
-    createTab(url: string, active: boolean): [WebContents, BrowserWindow];
+    createTab(url: string, active: boolean): [WebContents, BaseWindow];
     selectTab(tab: WebContents): void;
     removeTab(tab: WebContents): void;
   },

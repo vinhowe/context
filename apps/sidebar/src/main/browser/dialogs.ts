@@ -1,4 +1,4 @@
-import { app, dialog, shell, type BrowserWindow, type WebContents } from "electron";
+import { app, dialog, shell, type BaseWindow, type WebContents } from "electron";
 import type { BrowserOverlayHost } from "./overlay.js";
 import type { BrowserPermissionStore } from "./permissions.js";
 
@@ -12,7 +12,7 @@ export function isExternalUrl(raw: string): boolean {
   }
 }
 
-export async function confirmExternalOpen(parent: BrowserWindow | null, raw: string): Promise<void> {
+export async function confirmExternalOpen(parent: BaseWindow | null, raw: string): Promise<void> {
   let scheme: string;
   try {
     scheme = new URL(raw).protocol;
@@ -32,7 +32,7 @@ export async function confirmExternalOpen(parent: BrowserWindow | null, raw: str
   if (response === 1) await shell.openExternal(raw);
 }
 
-export function wireBeforeUnload(getParent: () => BrowserWindow | null, wc: WebContents): void {
+export function wireBeforeUnload(getParent: () => BaseWindow | null, wc: WebContents): void {
   wc.on("will-prevent-unload", (event) => {
     const parent = getParent();
     const opts: Electron.MessageBoxSyncOptions = {
@@ -50,7 +50,7 @@ export function wireBeforeUnload(getParent: () => BrowserWindow | null, wc: WebC
 }
 
 export interface BrowserDialogDeps {
-  readonly getParent: () => BrowserWindow | null;
+  readonly getParent: () => BaseWindow | null;
   readonly ownsWebContents: (wc: WebContents) => boolean;
   readonly overlays: BrowserOverlayHost;
   readonly permissions: BrowserPermissionStore;

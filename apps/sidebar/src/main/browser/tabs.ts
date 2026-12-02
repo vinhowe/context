@@ -1,4 +1,4 @@
-import type { BrowserWindow, Session, WebContents, WebContentsView } from "electron";
+import type { BaseWindow, Session, WebContents, WebContentsView } from "electron";
 import type { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type { BrowserFindResult, BrowserTabSummary, BrowserViewportLayout } from "../../shared/browser-ipc.js";
 import type { BrowserSiteInfo } from "../../shared/browser-overlay.js";
@@ -18,7 +18,8 @@ import {
 
 export interface TabPoolDeps {
   readonly browserSession: Session;
-  readonly getHost: () => BrowserWindow | null;
+  readonly getHost: () => BaseWindow | null;
+  readonly getShellView: () => WebContentsView | null;
   readonly getExtensions: () => ElectronChromeExtensions | null;
   readonly securityFor: (url: string) => BrowserSiteInfo["security"];
   readonly onTabsChanged: () => void;
@@ -31,7 +32,7 @@ export interface TabPoolDeps {
 export class BrowserTabPool {
   private readonly tabs = new Map<number, ManagedTab>();
   private attachedView: WebContentsView | null = null;
-  private hostWindow: BrowserWindow | null = null;
+  private hostWindow: BaseWindow | null = null;
   private activeId: number | null = null;
   private virtualSeq = 0;
   private layout: BrowserViewportLayout = {
@@ -42,6 +43,7 @@ export class BrowserTabPool {
     width: 0,
     height: 0,
     visible: false,
+    shellOnTop: false,
   };
   private htmlFullscreen = false;
 
@@ -55,7 +57,7 @@ export class BrowserTabPool {
     return this.layout.visible;
   }
 
-  attachHost(win: BrowserWindow): void {
+  attachHost(win: BaseWindow): void {
     if (this.hostWindow === win) return;
     this.hostWindow = win;
     this.attachedView = null;
@@ -63,7 +65,7 @@ export class BrowserTabPool {
     this.syncMountedView();
   }
 
-  detachHost(win: BrowserWindow): void {
+  detachHost(win: BaseWindow): void {
     if (this.hostWindow !== win) return;
     this.hostWindow = null;
     this.attachedView = null;
@@ -100,7 +102,7 @@ export class BrowserTabPool {
     this.deps.onTabsChanged();
   }
 
-  create(win: BrowserWindow, url: string, active: boolean): { id: number; wc: WebContents } {
+  create(win: BaseWindow, url: string, active: boolean): { id: number; wc: WebContents } {
     this.attachHost(win);
     const normalized = normalizeBrowserUrl(url);
     const { view, wc } = createTabView(this.deps.browserSession);
@@ -178,6 +180,7 @@ export class BrowserTabPool {
 
   setLayout(next: BrowserViewportLayout): void {
     const becameVisible = !this.layout.visible && next.visible;
+    const shellLowered = Boolean(this.layout.shellOnTop) && !next.shellOnTop && next.visible;
     this.layout = next;
     if (becameVisible && this.activeId !== null) {
       const active = this.tabs.get(this.activeId);
@@ -187,6 +190,7 @@ export class BrowserTabPool {
       }
     }
     this.syncMountedView();
+    if (shellLowered) this.activeWebContents()?.focus();
   }
 
   setZoom(delta: "in" | "out" | "reset"): void {
@@ -310,8 +314,11 @@ export class BrowserTabPool {
       this.detachCurrentView();
       win.contentView.addChildView(targetView);
       this.attachedView = targetView;
-      this.deps.onViewMounted();
     }
+    const shell = this.deps.getShellView();
+    if (this.layout.shellOnTop && shell) win.contentView.addChildView(shell);
+    else win.contentView.addChildView(targetView);
+    this.deps.onViewMounted();
     this.syncBoundsFromHost();
   }
 }

@@ -59,7 +59,17 @@
 
   const browserStore = new BrowserStore();
   const browserRouteActive = $derived(agentsRoute.current.view === "browser");
+  const browserHole = $derived(browserRouteActive && browserStore.snapshot.activeTabId !== null);
   const extensionsRouteActive = $derived(agentsRoute.current.view === "extensions");
+
+  // invariant-ignore: no-unreasoned-effect -- syncs document.documentElement.dataset.browserHole so the BaseWindow shellView punches a transparent viewport hole over live browser tabs
+  $effect(() => {
+    if (browserHole) document.documentElement.dataset.browserHole = "true";
+    else delete document.documentElement.dataset.browserHole;
+    return () => {
+      delete document.documentElement.dataset.browserHole;
+    };
+  });
 
   function openBrowserTab(id: number): void {
     browserStore.selectTab(id);
@@ -235,7 +245,9 @@
   });
 </script>
 
-<div class="relative h-screen w-screen overflow-hidden bg-background text-foreground">
+<div
+  class="relative h-screen w-screen overflow-hidden {browserHole ? 'bg-transparent' : 'bg-background'} text-foreground"
+>
   <AgentsView
     embedded={true}
     {copyStore}

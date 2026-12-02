@@ -1,4 +1,11 @@
-import { WebContentsView, type BrowserWindow, type HandlerDetails, type Session, type WebContents } from "electron";
+import {
+  WebContentsView,
+  type BaseWindow,
+  type BrowserWindow,
+  type HandlerDetails,
+  type Session,
+  type WebContents,
+} from "electron";
 import type { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type { BrowserFindResult, BrowserTabSummary, BrowserViewportLayout } from "../../shared/browser-ipc.js";
 import type { BrowserSiteInfo } from "../../shared/browser-overlay.js";
@@ -20,12 +27,12 @@ export interface ManagedTab {
 
 export interface TabEventCallbacks {
   readonly browserSession: Session;
-  readonly getHost: () => BrowserWindow | null;
+  readonly getHost: () => BaseWindow | null;
   readonly getExtensions: () => ElectronChromeExtensions | null;
   readonly onTabsChanged: () => void;
   readonly onFindResult: (res: BrowserFindResult) => void;
   readonly onHtmlFullscreen: (on: boolean) => void;
-  readonly onOpenUrl: (host: BrowserWindow, url: string) => void;
+  readonly onOpenUrl: (host: BaseWindow, url: string) => void;
   readonly onInputAction: (action: BrowserInputAction) => void;
   readonly onDestroyed: (tab: ManagedTab, wc: WebContents) => void;
 }

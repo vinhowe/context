@@ -8,32 +8,30 @@ interface FakeWebContents extends EventEmitter {
   sent: { channel: string; payload: unknown }[];
   throttled: boolean;
   focused: number;
+  destroyed: boolean;
+  loadedUrl: string;
+  isDestroyed: () => boolean;
   send: (channel: string, payload: unknown) => void;
   focus: () => void;
   setBackgroundThrottling: (allowed: boolean) => void;
+  loadURL: (url: string) => Promise<void>;
 }
 
-class FakeBrowserWindow extends EventEmitter {
-  static instances: FakeBrowserWindow[] = [];
-  readonly options: Record<string, unknown>;
+class FakeWebContentsView {
   readonly webContents: FakeWebContents;
-  visible = false;
-  focused = false;
-  minimized = false;
-  destroyed = false;
-  showCount = 0;
-  showInactiveCount = 0;
-  focusCount = 0;
-  restoreCount = 0;
-  loadedUrl = "";
+  backgroundColor = "";
+  bounds = { x: 0, y: 0, width: 0, height: 0 };
 
-  constructor(options: Record<string, unknown>) {
-    super();
-    this.options = options;
-    const wc = Object.assign(new EventEmitter(), {
+  constructor() {
+    this.webContents = Object.assign(new EventEmitter(), {
       sent: [] as { channel: string; payload: unknown }[],
       throttled: false,
       focused: 0,
+      destroyed: false,
+      loadedUrl: "",
+      isDestroyed() {
+        return this.destroyed;
+      },
       send(channel: string, payload: unknown) {
         this.sent.push({ channel, payload });
       },
@@ -43,9 +41,60 @@ class FakeBrowserWindow extends EventEmitter {
       setBackgroundThrottling(allowed: boolean) {
         this.throttled = allowed;
       },
+      loadURL(url: string) {
+        this.loadedUrl = url;
+        return Promise.resolve();
+      },
     });
-    this.webContents = wc;
-    FakeBrowserWindow.instances.push(this);
+  }
+
+  setBackgroundColor(color: string): void {
+    this.backgroundColor = color;
+  }
+
+  setBounds(bounds: { x: number; y: number; width: number; height: number }): void {
+    this.bounds = bounds;
+  }
+}
+
+class FakeBaseWindow extends EventEmitter {
+  static instances: FakeBaseWindow[] = [];
+  readonly options: Record<string, unknown>;
+  readonly contentView = {
+    children: [] as FakeWebContentsView[],
+    addChildView(view: FakeWebContentsView) {
+      const idx = this.children.indexOf(view);
+      if (idx >= 0) this.children.splice(idx, 1);
+      this.children.push(view);
+    },
+  };
+  visible = false;
+  focused = false;
+  minimized = false;
+  destroyed = false;
+  showCount = 0;
+  showInactiveCount = 0;
+  focusCount = 0;
+  restoreCount = 0;
+
+  constructor(options: Record<string, unknown>) {
+    super();
+    this.options = options;
+    FakeBaseWindow.instances.push(this);
+  }
+
+  get webContents(): FakeWebContents {
+    const first = this.contentView.children[0];
+    if (!first) throw new Error("No shell view attached");
+    return first.webContents;
+  }
+
+  get loadedUrl(): string {
+    return this.webContents.loadedUrl;
+  }
+
+  emitReady(): void {
+    this.webContents.emit("did-finish-load");
   }
 
   isDestroyed(): boolean {
@@ -111,9 +160,8 @@ class FakeBrowserWindow extends EventEmitter {
     return { x: 0, y: 0, width: 1120, height: 760 };
   }
 
-  loadURL(url: string): Promise<void> {
-    this.loadedUrl = url;
-    return Promise.resolve();
+  getContentBounds() {
+    return { x: 0, y: 0, width: 1120, height: 760 };
   }
 }
 
@@ -123,7 +171,8 @@ const themeBus = Object.assign(new EventEmitter(), { shouldUseDarkColors: true }
 
 vi.mock("electron", () => ({
   app: appBus,
-  BrowserWindow: FakeBrowserWindow,
+  BaseWindow: FakeBaseWindow,
+  WebContentsView: FakeWebContentsView,
   ipcMain: ipcBus,
   nativeTheme: themeBus,
 }));
@@ -136,7 +185,7 @@ describe("AgentsWindow pre-warm and readiness lifecycle", () => {
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "agents-win-"));
-    FakeBrowserWindow.instances = [];
+    FakeBaseWindow.instances = [];
     ipcBus.removeAllListeners();
     appBus.removeAllListeners();
     appBus.focus.mockClear();
@@ -161,7 +210,7 @@ describe("AgentsWindow pre-warm and readiness lifecycle", () => {
   it("pre-warms hidden unthrottled, throttles once idle, and opens immediately on gi", () => {
     const { agents } = makeAgents();
     agents.warm();
-    const win = FakeBrowserWindow.instances[0];
+    const win = FakeBaseWindow.instances[0];
     expect(win).toBeDefined();
     if (!win) return;
 
@@ -169,7 +218,7 @@ describe("AgentsWindow pre-warm and readiness lifecycle", () => {
     expect(win.visible).toBe(false);
     expect(win.webContents.throttled).toBe(false);
 
-    win.emit("ready-to-show");
+    win.emitReady();
     expect(win.visible).toBe(false);
     expect(win.webContents.throttled).toBe(false);
 
@@ -190,11 +239,11 @@ describe("AgentsWindow pre-warm and readiness lifecycle", () => {
   it("raises immediately when ready-to-show already fired before agents:ready", () => {
     const { agents } = makeAgents();
     agents.warm();
-    const win = FakeBrowserWindow.instances[0];
+    const win = FakeBaseWindow.instances[0];
     expect(win).toBeDefined();
     if (!win) return;
 
-    win.emit("ready-to-show");
+    win.emitReady();
     agents.show({ kind: "issues" });
 
     expect(win.visible).toBe(true);
@@ -211,12 +260,12 @@ describe("AgentsWindow pre-warm and readiness lifecycle", () => {
     agents.show({ kind: "issues" });
     agents.show({ kind: "focus" });
 
-    const win = FakeBrowserWindow.instances[0];
+    const win = FakeBaseWindow.instances[0];
     expect(win).toBeDefined();
     if (!win) return;
     expect(win.visible).toBe(false);
 
-    win.emit("ready-to-show");
+    win.emitReady();
     expect(win.showCount).toBe(1);
     expect(win.visible).toBe(true);
 
@@ -227,50 +276,50 @@ describe("AgentsWindow pre-warm and readiness lifecycle", () => {
   it("persists open/focused state via SessionStore and restores focused vs inactive on next launch", () => {
     const { agents: first } = makeAgents();
     first.show({ kind: "focus" });
-    const win1 = FakeBrowserWindow.instances[0];
+    const win1 = FakeBaseWindow.instances[0];
     expect(win1).toBeDefined();
     if (!win1) return;
-    win1.emit("ready-to-show");
+    win1.emitReady();
     flushAllSessions();
 
-    FakeBrowserWindow.instances = [];
+    FakeBaseWindow.instances = [];
     const { agents: second } = makeAgents();
     expect(second.restore()).toBe(true);
-    const win2 = FakeBrowserWindow.instances[0];
+    const win2 = FakeBaseWindow.instances[0];
     expect(win2).toBeDefined();
     if (!win2) return;
-    win2.emit("ready-to-show");
+    win2.emitReady();
     expect(win2.visible).toBe(true);
     expect(win2.showCount).toBe(1);
     expect(win2.focusCount).toBe(1);
 
     // Blurring persists unfocused state -> next launch restores via showInactive without stealing focus.
     win2.blur();
-    FakeBrowserWindow.instances = [];
+    FakeBaseWindow.instances = [];
     const { agents: third } = makeAgents();
     expect(third.restore()).toBe(true);
-    const win3 = FakeBrowserWindow.instances[0];
+    const win3 = FakeBaseWindow.instances[0];
     expect(win3).toBeDefined();
     if (!win3) return;
-    win3.emit("ready-to-show");
+    win3.emitReady();
     expect(win3.visible).toBe(true);
     expect(win3.showInactiveCount).toBe(1);
     expect(win3.focusCount).toBe(0);
 
     win3.hide();
-    FakeBrowserWindow.instances = [];
+    FakeBaseWindow.instances = [];
     const { agents: fourth } = makeAgents();
     expect(fourth.restore()).toBe(false);
-    expect(FakeBrowserWindow.instances).toHaveLength(0);
+    expect(FakeBaseWindow.instances).toHaveLength(0);
   });
 
   it("restores a minimized Agents window when shown again", () => {
     const { agents } = makeAgents();
     agents.show({ kind: "focus" });
-    const win = FakeBrowserWindow.instances[0];
+    const win = FakeBaseWindow.instances[0];
     expect(win).toBeDefined();
     if (!win) return;
-    win.emit("ready-to-show");
+    win.emitReady();
     win.minimized = true;
     expect(agents.isMinimized()).toBe(true);
 
@@ -283,7 +332,7 @@ describe("AgentsWindow pre-warm and readiness lifecycle", () => {
   it("titles the BrowserWindow Context and forwards canvas navigation targets", () => {
     makeAgents();
     ipcBus.emit("agents:open", {}, { kind: "canvas", boardId: "brd_demo" });
-    const win = FakeBrowserWindow.instances[0];
+    const win = FakeBaseWindow.instances[0];
     expect(win).toBeDefined();
     if (!win) return;
     expect(win.options.title).toBe("Context");

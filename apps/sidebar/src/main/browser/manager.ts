@@ -1,4 +1,12 @@
-import { app, clipboard, session, type BrowserWindow, type Session } from "electron";
+import {
+  app,
+  clipboard,
+  session,
+  type BaseWindow,
+  type Session,
+  type WebContents,
+  type WebContentsView,
+} from "electron";
 import type { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type {
   BrowserActionResult,
@@ -29,7 +37,9 @@ import type { BrowserInputAction } from "./shortcuts.js";
 import { BrowserTabPool } from "./tabs.js";
 
 export interface BrowserManagerOptions {
-  readonly getHostWindow: () => BrowserWindow | null;
+  readonly getHostWindow: () => BaseWindow | null;
+  readonly getHostWebContents: () => WebContents | null;
+  readonly getShellView: () => WebContentsView | null;
   readonly onTogglePin?: () => void;
   readonly pageUrl: string;
   readonly preload: string;
@@ -46,7 +56,7 @@ export class BrowserManager {
   readonly pool: BrowserTabPool;
 
   private readonly sessionStore: BrowserSessionStore;
-  private hostWindow: BrowserWindow | null = null;
+  private hostWindow: BaseWindow | null = null;
   private chromeExtensions: ElectronChromeExtensions | null = null;
   private readyPromise: Promise<void> | null = null;
   private bootTimer: ReturnType<typeof setTimeout> | null = null;
@@ -101,6 +111,7 @@ export class BrowserManager {
     return new BrowserTabPool({
       browserSession: this.browserSession,
       getHost: () => this.ensureHost(),
+      getShellView: () => this.opts.getShellView(),
       getExtensions: () => this.chromeExtensions,
       securityFor: (url) => this.permissions.securityFor(url),
       onTabsChanged: () => this.handleTabsChanged(),
@@ -154,7 +165,7 @@ export class BrowserManager {
     return this.readyPromise;
   }
 
-  attachHost(win: BrowserWindow): void {
+  attachHost(win: BaseWindow): void {
     if (this.hostWindow === win) return;
     this.hostWindow = win;
     this.pool.attachHost(win);
@@ -267,15 +278,16 @@ export class BrowserManager {
     this.pool.dispose();
   }
 
-  private ensureHost(): BrowserWindow | null {
+  ensureHost(): BaseWindow | null {
     const win = this.opts.getHostWindow();
     if (win && !win.isDestroyed()) this.attachHost(win);
     return this.hostWindow && !this.hostWindow.isDestroyed() ? this.hostWindow : null;
   }
 
   private push<K extends keyof BrowserPushes>(channel: K, payload: BrowserPushes[K]): void {
-    const win = this.ensureHost();
-    if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+    this.ensureHost();
+    const wc = this.opts.getHostWebContents();
+    if (wc && !wc.isDestroyed()) wc.send(channel, payload);
   }
 
   private handleTabsChanged(): void {
@@ -303,10 +315,11 @@ export class BrowserManager {
   }
 
   sendHostCommand(command: BrowserHostCommand, focusHost: boolean): void {
-    const win = this.ensureHost();
-    if (!win) return;
-    if (focusHost) win.webContents.focus();
-    win.webContents.send("browser:host-command", command);
+    this.ensureHost();
+    const wc = this.opts.getHostWebContents();
+    if (!wc || wc.isDestroyed()) return;
+    if (focusHost) wc.focus();
+    wc.send("browser:host-command", command);
   }
 
   togglePin(): void {

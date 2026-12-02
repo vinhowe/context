@@ -2,7 +2,7 @@
 // Every companion window (Writing, Agents, PopOuts) registers a SessionStore here so bounds,
 // visibility, and focus state flush uniformly on every exit (⌘Q, SIGTERM, or Restart to update)
 // instead of each window hand-rolling timers or special-casing restart hooks.
-import type { BrowserWindow } from "electron";
+import type { BaseWindow } from "electron";
 import { readFileSync } from "node:fs";
 import { writeAtomic } from "./files.js";
 
@@ -53,8 +53,8 @@ export class SessionStore<T> {
     }
   }
 
-  /** Attach standard geometry/visibility/focus persistence listeners to a BrowserWindow. */
-  watchWindow(win: BrowserWindow): void {
+  /** Attach standard geometry/visibility/focus persistence listeners to a BaseWindow or BrowserWindow. */
+  watchWindow(win: BaseWindow): void {
     win.on("show", () => this.flush());
     win.on("hide", () => this.flush());
     win.on("focus", () => this.flush());

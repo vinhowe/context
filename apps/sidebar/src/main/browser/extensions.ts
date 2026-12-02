@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { app, session, shell, type BrowserWindow, type Session, type WebContents } from "electron";
+import { app, session, shell, type BaseWindow, type BrowserWindow, type Session, type WebContents } from "electron";
 import { ElectronChromeExtensions } from "electron-chrome-extensions";
 import {
   installChromeWebStore,
@@ -36,7 +36,7 @@ import {
 } from "./extensions-watch.js";
 
 export interface ExtensionTabBridge {
-  createTab(url: string, active: boolean): [WebContents, BrowserWindow];
+  createTab(url: string, active: boolean): [WebContents, BaseWindow];
   selectTab(tab: WebContents): void;
   removeTab(tab: WebContents): void;
   onExtensionsChanged(): void;
@@ -94,7 +94,7 @@ export class BrowserExtensionHost {
     return extHost;
   }
 
-  async loadUnpacked(parent: BrowserWindow | null): Promise<BrowserActionResult> {
+  async loadUnpacked(parent: BaseWindow | null): Promise<BrowserActionResult> {
     const dir = await pickUnpackedExtensionDir(parent);
     return dir ? this.loadUnpackedDir(dir) : { ok: false, error: "cancelled" };
   }
@@ -219,7 +219,7 @@ export class BrowserExtensionHost {
     if (!started.ok) return started;
     const inspectorUrl = await findServiceWorkerInspectorUrl(extensionId);
     if (!inspectorUrl) return this.openPopupWindow(extensionId, true);
-    const win = openInspectorWindow(`Service Worker — ${ext.name}`, inspectorUrl, () => {
+    const win = openInspectorWindow(`Service Worker: ${ext.name}`, inspectorUrl, () => {
       this.swWindows.delete(extensionId);
     });
     this.swWindows.set(extensionId, win);

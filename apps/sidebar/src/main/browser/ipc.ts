@@ -1,4 +1,4 @@
-import { BrowserWindow, ipcMain, type IpcMainInvokeEvent } from "electron";
+import { ipcMain, type IpcMainInvokeEvent } from "electron";
 import type { BrowserCommands, BrowserRequests } from "../../shared/browser-ipc.js";
 import type { BrowserManager } from "./manager.js";
 
@@ -20,22 +20,13 @@ function obeyBrowser<K extends keyof BrowserCommands>(
   ipcMain.on(channel, (event, ...args: unknown[]) => fn(event, ...(args as BrowserCommands[K])));
 }
 
-function attachFromSender(browser: BrowserManager, sender: Electron.WebContents): BrowserWindow | null {
-  const win = BrowserWindow.fromWebContents(sender);
-  if (win instanceof BrowserWindow) {
-    browser.attachHost(win);
-    return win;
-  }
-  return null;
-}
-
 function registerTabIpc(browser: BrowserManager): void {
-  answerBrowser("browser:state", (e) => {
-    attachFromSender(browser, e.sender);
+  answerBrowser("browser:state", () => {
+    browser.ensureHost();
     return browser.snapshot();
   });
-  answerBrowser("browser:new-tab", async (e, url) => {
-    attachFromSender(browser, e.sender);
+  answerBrowser("browser:new-tab", async (_e, url) => {
+    browser.ensureHost();
     return browser.createTab(typeof url === "string" ? url : undefined, true);
   });
   answerBrowser("browser:select-tab", (_e, id) => {
@@ -71,8 +62,8 @@ function registerTabIpc(browser: BrowserManager): void {
     browser.setZoom(delta);
     return undefined;
   });
-  obeyBrowser("browser:layout", (e, layout) => {
-    attachFromSender(browser, e.sender);
+  obeyBrowser("browser:layout", (_e, layout) => {
+    browser.ensureHost();
     browser.pool.setLayout(layout);
   });
 }
@@ -109,8 +100,8 @@ function registerPageUtilityIpc(browser: BrowserManager): void {
 }
 
 function registerOverlayIpc(browser: BrowserManager): void {
-  answerBrowser("browser:open-overlay", (e, kind, anchor) => {
-    attachFromSender(browser, e.sender);
+  answerBrowser("browser:open-overlay", (_e, kind, anchor) => {
+    browser.ensureHost();
     browser.overlays.openAnchored(kind, anchor);
     return undefined;
   });
@@ -126,10 +117,9 @@ function registerOverlayIpc(browser: BrowserManager): void {
 }
 
 function registerExtensionIpc(browser: BrowserManager): void {
-  answerBrowser("browser:ext-load-unpacked", async (e) => {
+  answerBrowser("browser:ext-load-unpacked", async () => {
     await browser.ensureReady();
-    const win = BrowserWindow.fromWebContents(e.sender);
-    return browser.extensions.loadUnpacked(win instanceof BrowserWindow ? win : null);
+    return browser.extensions.loadUnpacked(browser.ensureHost());
   });
   answerBrowser("browser:ext-reload", async (_e, id) => {
     await browser.ensureReady();
