@@ -1,7 +1,6 @@
 import type { LiveAppFrameBridge } from "./live-frames.ts";
 
 export type {
-  LiveAppFrameBitmap,
   LiveAppFrameBridge,
   LiveAppFrameInputEvent,
   LiveAppFrameLintIssue,
@@ -9,6 +8,7 @@ export type {
   LiveAppFramePhase,
   LiveAppFrameSpec,
   LiveAppFrameStatus,
+  LiveAppFrameVideo,
 } from "./live-frames.ts";
 
 export interface CanvasPaletteAction {

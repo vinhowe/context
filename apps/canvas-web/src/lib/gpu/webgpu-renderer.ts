@@ -1,4 +1,3 @@
-import type { LiveAppFrameBitmap } from "../live-frames";
 import { GpuPassProfiler } from "./gpu-pass-profiler";
 import type { WidgetHtmlSource } from "./html-in-canvas";
 import { ImagePass, type ImagePassOptions } from "./image-pass";
@@ -126,7 +125,6 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   unregisterLiveWidgetElement = (nodeId: string, iframe: HTMLIFrameElement): void =>
     this.imagePass.unregisterLiveWidgetElement(nodeId, iframe);
   notifyLiveWidgetRepaint = (nodeId: string): void => this.imagePass.notifyLiveWidgetRepaint(nodeId);
-  uploadLiveFrame = (frame: LiveAppFrameBitmap): void => this.imagePass.uploadLiveFrame(frame);
   uploadLiveVideoFrame = (id: string, vf: VideoFrame, seq: number): void =>
     this.imagePass.uploadLiveVideoFrame(id, vf, seq);
   evictLiveFrame = (id: string): void => this.imagePass.evictLiveFrame(id);

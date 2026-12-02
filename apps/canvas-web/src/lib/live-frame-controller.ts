@@ -88,12 +88,6 @@ export function createLiveFrameCoordinator(deps: LiveFrameCoordinatorDeps): Live
   const schedule = (frameId: string): void =>
     scheduleFrameAutoSnapshot(settleTimers, bridge, deps, { frameId, isDisposed: () => disposed });
 
-  const unsubPaint = bridge?.onFramePaint((frame) => {
-    if (disposed) return;
-    deps.getRenderer()?.uploadLiveFrame?.(frame);
-    schedule(frame.frameId);
-  });
-
   const unsubStatus = bridge?.onFrameStatus((status) => {
     if (disposed) return;
     statuses.set(status.frameId, status);
@@ -106,7 +100,7 @@ export function createLiveFrameCoordinator(deps: LiveFrameCoordinatorDeps): Live
     }
   });
 
-  const unsubVideo = bridge?.onFrameVideo?.((frame) => {
+  const unsubVideo = bridge?.onFrameVideo((frame) => {
     const renderer = deps.getRenderer();
     if (disposed || !renderer?.uploadLiveVideoFrame) {
       frame.videoFrame.close();
@@ -135,7 +129,6 @@ export function createLiveFrameCoordinator(deps: LiveFrameCoordinatorDeps): Live
       disposed = true;
       for (const timer of settleTimers.values()) clearTimeout(timer);
       settleTimers.clear();
-      unsubPaint?.();
       unsubVideo?.();
       unsubStatus?.();
       bridge?.disposeAll();

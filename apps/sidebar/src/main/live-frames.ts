@@ -1,19 +1,12 @@
 /**
  * Electron main-process manager for Live App Frames (`bundle_id === "app.frame"`).
  * Runs bounded offscreen `BrowserWindow`s pointed at `http://localhost:*` or `https://*` URLs,
- * streams zero-copy GPU `sharedTexture` frames (with BGRA fallback) into WebGPU `DRAW_OP_IMAGE`,
+ * streams zero-copy GPU `sharedTexture` frames into WebGPU `DRAW_OP_IMAGE`,
  * forwards interactive mouse/wheel/keyboard input, captures bounded Retina snapshots for
  * iPad/Safari/offline durability, and runs live DOM design linting.
  */
-import {
-  BrowserWindow,
-  sharedTexture,
-  type NativeImage,
-  type OffscreenSharedTexture,
-  type WebContents,
-} from "electron";
+import { BrowserWindow, sharedTexture, type OffscreenSharedTexture, type WebContents } from "electron";
 import type {
-  CanvasLiveFrameBitmap,
   CanvasLiveFrameInput,
   CanvasLiveFrameLintReport,
   CanvasLiveFrameSpec,
@@ -130,7 +123,6 @@ export class LiveFrameManager {
   }
 
   private spawnFrame(owner: WebContents, spec: CanvasLiveFrameSpec): void {
-    const useShared = typeof sharedTexture.importSharedTexture === "function";
     const win = new BrowserWindow({
       width: spec.width,
       height: spec.height,
@@ -138,7 +130,7 @@ export class LiveFrameManager {
       frame: false,
       transparent: false,
       webPreferences: {
-        offscreen: useShared ? { useSharedTexture: true } : true,
+        offscreen: { useSharedTexture: true },
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
@@ -169,10 +161,9 @@ export class LiveFrameManager {
 
   private attachFrameListeners(entry: ManagedFrame, wc: WebContents): void {
     wc.setFrameRate(entry.active ? ACTIVE_FRAME_FPS : RESTING_FRAME_FPS);
-    wc.on("paint", (ev, _dirty, image) => {
+    wc.on("paint", (ev) => {
       const tex = (ev as { texture?: OffscreenSharedTexture }).texture;
       if (tex) this.handleSharedPaint(entry, tex);
-      else this.handleBitmapPaint(entry, image);
     });
     wc.on("did-start-loading", () => {
       entry.failed = false;
@@ -249,26 +240,6 @@ export class LiveFrameManager {
     } catch {
       releaseSource();
     }
-  }
-
-  private handleBitmapPaint(entry: ManagedFrame, image: NativeImage): void {
-    if (entry.failed || entry.owner.isDestroyed() || image.isEmpty()) return;
-    const now = Date.now();
-    const minInterval = entry.active ? ACTIVE_PAINT_INTERVAL_MS : RESTING_PAINT_INTERVAL_MS;
-    if (now - entry.lastPaintMs < minInterval) return;
-    entry.lastPaintMs = now;
-    const { width, height } = image.getSize();
-    if (width <= 0 || height <= 0) return;
-    entry.seq += 1;
-    const bitmap = image.toBitmap();
-    const payload: CanvasLiveFrameBitmap = {
-      frameId: entry.frameId,
-      width,
-      height,
-      bgra: new Uint8Array(bitmap.buffer, bitmap.byteOffset, bitmap.byteLength),
-      seq: entry.seq,
-    };
-    entry.owner.send("canvas-frame:paint", payload);
   }
 
   private pushStatus(entry: ManagedFrame, phase: CanvasLiveFrameStatus["phase"], title?: string, error?: string): void {

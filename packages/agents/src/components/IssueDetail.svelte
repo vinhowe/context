@@ -100,12 +100,12 @@
   {/if}
   <div
     bind:this={scrollEl}
-    class="min-h-0 min-w-0 flex-1 overflow-y-auto px-(--issues-px) py-3 text-xs @[47.5rem]:py-4"
+    class="min-h-0 min-w-0 flex-1 overflow-y-auto px-(--issues-detail-px) py-3 text-xs @[47.5rem]:py-5 @[64rem]:py-6"
   >
     {#if copyItem}
       <IssueCopyDetail {copyItem} {onApproveCopy} />
     {:else if issue}
-      <div class="mx-auto flex min-w-0 max-w-2xl flex-col gap-4">
+      <div class="flex min-w-0 flex-col gap-4 @[47.5rem]:mx-auto @[47.5rem]:max-w-2xl">
         <div class="flex min-w-0 flex-col gap-1.5">
           <div class="flex min-h-5 items-start justify-between gap-x-3 gap-y-1" data-issue-meta>
             <div class="flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
