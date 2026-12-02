@@ -341,4 +341,48 @@ void describe("test-hygiene and suppression invariants", () => {
       ],
     );
   });
+
+  void it("enforces editor focusout scope helper and unified data-key-scope classifier", () => {
+    const badEditor = `
+      <script>
+        function handleFocusOut(e) {
+          if (!hostEl.contains(e.relatedTarget)) onClose();
+        }
+      </script>
+      <div onfocusout={handleFocusOut}></div>
+    `;
+    assert.deepEqual(
+      lintInvariantFile("apps/canvas-web/src/lib/components/CardEditorOverlay.svelte", badEditor).map((p) => [
+        p.rule,
+        p.subject,
+      ]),
+      [["invariant/no-raw-focusout-close", "onfocusout-relatedTarget"]],
+    );
+
+    const goodEditor = `
+      <script>
+        function handleFocusOut(e) {
+          if (isFocusWithinEditorScope(hostEl, e.relatedTarget)) return;
+          onClose();
+        }
+      </script>
+      <div onfocusout={handleFocusOut}></div>
+    `;
+    assert.deepEqual(lintInvariantFile("apps/canvas-web/src/lib/components/CardEditorOverlay.svelte", goodEditor), []);
+
+    const badScope = `
+      const SEL = '.cm-editor, input, textarea, select, [contenteditable="true"]';
+      const html = '<div data-embedded-surface data-shell-overlay></div>';
+    `;
+    assert.deepEqual(
+      lintInvariantFile("packages/agents/src/lib/foo.ts", badScope).map((p) => [p.rule, p.subject]),
+      [
+        ["invariant/single-key-scope-classifier", "data-embedded-surface"],
+        ["invariant/single-key-scope-classifier", "data-shell-overlay"],
+        ["invariant/single-key-scope-classifier", "ad-hoc-editing-selector"],
+      ],
+    );
+    // Canonical keyScope.ts is allowed to own the selector.
+    assert.deepEqual(lintInvariantFile("packages/agents/src/keys/keyScope.ts", badScope), []);
+  });
 });

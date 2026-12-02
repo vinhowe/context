@@ -14,6 +14,8 @@ type InvariantRule =
   | "invariant/no-raw-resize-observer"
   | "invariant/no-raw-popover-api"
   | "invariant/no-window-viewport-in-embedded-canvas"
+  | "invariant/no-raw-focusout-close"
+  | "invariant/single-key-scope-classifier"
   | "invariant/no-main-thread-metal-wait"
   | "invariant/no-unbounded-image-decode"
   | "invariant/no-per-frame-json-ffi"

@@ -10,6 +10,13 @@ const FIXED_CLASS_RE = /\bclass\s*=\s*["'][^"']*\bfixed\b[^"']*["']/g;
 const METAL_WAIT_COMPLETED_RE = /\.waitUntilCompleted\s*\(/g;
 const FULL_RES_IMAGE_DECODE_RE = /\bCGImageSourceCreateImageAtIndex\s*\(/g;
 const RAW_UIIMAGE_DATA_RE = /\bUIImage\s*\(\s*data\s*:/g;
+const FOCUSOUT_ATTR_RE = /\bonfocusout\s*=/;
+const LEGACY_KEY_SCOPE_ATTR_RE = /\bdata-(?:embedded-surface|shell-overlay)\b/g;
+const AD_HOC_EDITING_SELECTOR_RE =
+  /["'`][^"'`]*(?:\.cm-editor[^"'`]*(?:input|textarea|contenteditable)|(?:input|textarea|contenteditable)[^"'`]*\.cm-editor)[^"'`]*["'`]/g;
+
+const CANONICAL_KEY_SCOPE_FILE = "packages/agents/src/keys/keyScope.ts";
+const KEY_SCOPE_SCAN_RE = /^(?:packages\/agents|apps\/sidebar|apps\/canvas-web)\/src\/.*\.(?:ts|svelte)$/;
 
 const SANCTIONED_POPOVER_ATTR_FILES = new Set([
   "apps/canvas-web/src/lib/components/TopLayerPopover.svelte",
@@ -184,6 +191,47 @@ function lintFixedInFloatingBar(ctx: ScanCtx, masked: string): void {
   }
 }
 
+function lintRawFocusoutClose(ctx: ScanCtx, masked: string): void {
+  if (!ctx.file.startsWith("apps/canvas-web/src/lib/components/") || !ctx.file.endsWith(".svelte")) return;
+  const focusoutMatch = FOCUSOUT_ATTR_RE.exec(masked);
+  if (!focusoutMatch || !/\brelatedTarget\b/.test(masked)) return;
+  if (/\bisFocusWithinEditorScope\s*\(/.test(masked)) return;
+  pushIfNotIgnored(ctx, {
+    file: ctx.file,
+    line: lineAt(ctx.starts, focusoutMatch.index),
+    rule: "invariant/no-raw-focusout-close",
+    subject: "onfocusout-relatedTarget",
+    message:
+      "Use `isFocusWithinEditorScope(hostEl, e.relatedTarget)` from `#lib/canvas-viewport-bounds` in Canvas `onfocusout` handlers so companion inspector popovers do not dismiss active editing.",
+  });
+}
+
+function lintSingleKeyScopeClassifier(ctx: ScanCtx, masked: string): void {
+  if (ctx.file === CANONICAL_KEY_SCOPE_FILE || ctx.file.endsWith(".test.ts") || !KEY_SCOPE_SCAN_RE.test(ctx.file)) {
+    return;
+  }
+  for (const m of masked.matchAll(LEGACY_KEY_SCOPE_ATTR_RE)) {
+    pushIfNotIgnored(ctx, {
+      file: ctx.file,
+      line: lineAt(ctx.starts, m.index),
+      rule: "invariant/single-key-scope-classifier",
+      subject: m[0],
+      message:
+        'Use the unified `data-key-scope="shell" | "exclusive" | "overlay"` contract and `packages/agents/src/keys/keyScope.ts` instead of legacy key-scope attributes.',
+    });
+  }
+  for (const m of masked.matchAll(AD_HOC_EDITING_SELECTOR_RE)) {
+    pushIfNotIgnored(ctx, {
+      file: ctx.file,
+      line: lineAt(ctx.starts, m.index),
+      rule: "invariant/single-key-scope-classifier",
+      subject: "ad-hoc-editing-selector",
+      message:
+        "Use `isEditingTarget` / `classifyKeyTarget` from `packages/agents/src/keys/keyScope.ts` instead of duplicating `.cm-editor`/input target-classification selectors.",
+    });
+  }
+}
+
 /** Run Canvas Web + iPad Metal/ImageIO platform invariants for a single source file. */
 export function lintPlatformInvariants(file: string, source: string): InvariantProblem[] {
   const ctx: ScanCtx = { file, source, lines: source.split("\n"), starts: buildLineStarts(source), out: [] };
@@ -195,5 +243,7 @@ export function lintPlatformInvariants(file: string, source: string): InvariantP
   lintRawPopoverApi(ctx, masked);
   lintEmbeddedCanvasViewport(ctx, masked);
   lintFixedInFloatingBar(ctx, masked);
+  lintRawFocusoutClose(ctx, masked);
+  lintSingleKeyScopeClassifier(ctx, masked);
   return ctx.out;
 }
