@@ -2,6 +2,7 @@ import type { LiveAppFrameBitmap } from "../live-frames";
 import { GpuPassProfiler } from "./gpu-pass-profiler";
 import type { WidgetHtmlSource } from "./html-in-canvas";
 import { ImagePass, type ImagePassOptions } from "./image-pass";
+import { TranslucentStrokeAtlas } from "./ink-atlas";
 import {
   type CorePipelines,
   createCorePipelines,
@@ -39,6 +40,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   private core: CorePipelines;
   private rectStore: DynamicStorageBuffer;
   private inkStore: DynamicStorageBuffer;
+  private strokeAtlas: TranslucentStrokeAtlas;
   private compositePass: InkCompositePass;
   private imagePass: ImagePass;
   private slugPass: SlugPass;
@@ -75,6 +77,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     const uniformBuf = this.core.uniforms.uniformBuf;
     this.rectStore = new DynamicStorageBuffer(device, this.core.rectPipeline, uniformBuf);
     this.inkStore = new DynamicStorageBuffer(device, this.core.inkPipeline, uniformBuf);
+    this.strokeAtlas = new TranslucentStrokeAtlas(device, format, uniformBuf);
     this.compositePass = new InkCompositePass(device, format, COMPOSITE_WGSL);
     this.imagePass = new ImagePass(device, format, uniformBuf, {
       ...cfg.options,
@@ -153,7 +156,8 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     const tImg = performance.now();
     this.slugPass.prepare(frame);
     const tSlug = performance.now();
-    this.compositePass.prepare(frame, pixelW, pixelH);
+    this.strokeAtlas.prepare(frame, this.inkStore.buffer);
+    if (this.strokeAtlas.hasOverflow) this.compositePass.prepare(frame, pixelW, pixelH);
     const tComp = performance.now();
     return { uploadMs: tUp - t0, imageMs: tImg - tUp, slugMs: tSlug - tImg, compMs: tComp - tSlug, tComp };
   }
@@ -179,6 +183,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
 
     const splitDiag = this.passProfiler.splitSubsystemsThisFrame;
     const initLabel = splitDiag ? "grid" : "main";
+    this.strokeAtlas.encodePrePass(encoder, (label) => this.passProfiler.passWrites(label));
     let pass = beginColorPass(encoder, mainView, "clear", { timestampWrites: this.passProfiler.passWrites(initLabel) });
     pass.setPipeline(this.core.gridPipeline);
     pass.setBindGroup(0, this.core.gridBindGroup);
@@ -267,6 +272,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     this.core.uniforms.reticleBuf.destroy();
     this.rectStore.destroy();
     this.inkStore.destroy();
+    this.strokeAtlas.dispose();
     this.compositePass.dispose();
     this.imagePass.dispose();
     this.slugPass.dispose();
@@ -290,6 +296,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
       inkPipeline: this.core.inkPipeline,
       inkBindGroup: this.inkStore.bindGroup,
       compositePass: this.compositePass,
+      strokeAtlas: this.strokeAtlas,
       encodeImage: (p, s, c) => this.imagePass.encode(p, s, c),
       encodeGlyph: (p, s, c) => this.slugPass.encode(p, s, c),
       passWrites: (label) => this.passProfiler.passWrites(label),

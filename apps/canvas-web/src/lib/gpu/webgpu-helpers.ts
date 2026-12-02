@@ -118,6 +118,8 @@ function f32At(buf: Float32Array, index: number, fallback = 0): number {
   return buf[index] ?? fallback;
 }
 
+const FALLBACK_COMP_FLOATS = 12;
+
 /** Pack translucent ink bounds from `drawOps` into a flat scratch buffer for offscreen compositing. */
 function packCompositeEntries(
   ops: Float32Array,
@@ -127,19 +129,25 @@ function packCompositeEntries(
 ): { scratch: Float32Array<ArrayBuffer>; count: number } {
   let buf = scratch;
   let count = 0;
+  const invW = 1 / Math.max(1, viewportW);
+  const invH = 1 / Math.max(1, viewportH);
   for (let i = 0; i + DRAW_OP_FLOATS <= ops.length; i += DRAW_OP_FLOATS) {
     if (Math.round(f32At(ops, i, -1)) !== DRAW_OP_INK) continue;
     if (Math.round(f32At(ops, i + 2, 0)) <= 0) continue;
     const opacity = f32At(ops, i + 3, 1);
     if (opacity >= 0.999) continue;
-    const off = count * 8;
-    if (off + 8 > buf.length) {
-      const next = new Float32Array(Math.max(off + 8, buf.length * 2));
+    const off = count * FALLBACK_COMP_FLOATS;
+    if (off + FALLBACK_COMP_FLOATS > buf.length) {
+      const next = new Float32Array(Math.max(off + FALLBACK_COMP_FLOATS, buf.length * 2));
       next.set(buf);
       buf = next;
     }
+    const minX = f32At(ops, i + 4);
+    const minY = f32At(ops, i + 5);
+    const maxX = f32At(ops, i + 6);
+    const maxY = f32At(ops, i + 7);
     buf.set(
-      [f32At(ops, i + 4), f32At(ops, i + 5), f32At(ops, i + 6), f32At(ops, i + 7), viewportW, viewportH, opacity, 0],
+      [minX, minY, maxX, maxY, minX * invW, minY * invH, maxX * invW, maxY * invH, viewportW, viewportH, opacity, 0],
       off,
     );
     count++;
@@ -208,7 +216,7 @@ export class InkCompositePass {
   private readonly device: GpuDeviceLike;
   private readonly format: string;
   private compositeBuf: GpuBufferLike;
-  private compositeScratch = new Float32Array(8 * 16);
+  private compositeScratch = new Float32Array(FALLBACK_COMP_FLOATS * 16);
   private compositePipeline: GpuPipelineLike;
   private sampler: unknown;
   private scratchTexture: GpuTextureLike | null = null;
@@ -241,7 +249,7 @@ export class InkCompositePass {
       this.compositeBindGroup = null;
     }
     if (count > 0) {
-      this.device.queue.writeBuffer(this.compositeBuf, 0, scratch.subarray(0, count * 8));
+      this.device.queue.writeBuffer(this.compositeBuf, 0, scratch.subarray(0, count * FALLBACK_COMP_FLOATS));
       this.ensureScratch(pixelW, pixelH);
     }
   }

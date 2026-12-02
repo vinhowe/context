@@ -83,6 +83,7 @@ export interface GpuPipelineLike {
 export interface GpuPassLike {
   setPipeline: (pipeline: GpuPipelineLike) => void;
   setBindGroup: (index: number, group: unknown) => void;
+  setScissorRect?: (x: number, y: number, w: number, h: number) => void;
   draw: (vertexCount: number, instanceCount?: number, firstVertex?: number, firstInstance?: number) => void;
   end: () => void;
 }

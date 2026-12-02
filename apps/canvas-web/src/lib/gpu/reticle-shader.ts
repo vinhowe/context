@@ -92,11 +92,13 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
 }
 `;
 
-// Isolated transparency-layer premultiplied composite shader matching Metal composite_vs / composite_fs.
+// Isolated transparency-layer premultiplied composite shader (supports both stroke atlas tiles and fallback scratch).
 export const COMPOSITE_WGSL = /* wgsl */ `
 struct CompositeEntry {
   min_px: vec2<f32>,
   max_px: vec2<f32>,
+  uv_min: vec2<f32>,
+  uv_max: vec2<f32>,
   viewport: vec2<f32>,
   opacity: f32,
   _pad: f32,
@@ -122,14 +124,15 @@ fn vs_main(
     vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0), vec2<f32>(0.0, 1.0),
   );
   let comp = entries[iid];
-  let screen = mix(comp.min_px, comp.max_px, quad[vid]);
+  let c = quad[vid];
+  let screen = mix(comp.min_px, comp.max_px, c);
   let ndc = vec2<f32>(
     (screen.x / comp.viewport.x) * 2.0 - 1.0,
     1.0 - (screen.y / comp.viewport.y) * 2.0,
   );
   var out: VsOut;
   out.pos = vec4<f32>(ndc, 0.0, 1.0);
-  out.uv = screen / comp.viewport;
+  out.uv = mix(comp.uv_min, comp.uv_max, c);
   out.opacity = comp.opacity;
   return out;
 }
@@ -141,5 +144,96 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     discard;
   }
   return texel * in.opacity;
+}
+`;
+
+// Pre-pass translucent ink atlas shader: renders each stroke into its packed atlas tile via firstVertex = tileIdx * 6.
+export const INK_ATLAS_WGSL = /* wgsl */ `
+${COLOR_MATH_WGSL}
+
+struct CameraUniforms {
+  origin: vec2<f32>,
+  viewport: vec2<f32>,
+  zoom: f32,
+  dpr: f32,
+  is_dark: f32,
+  is_linear: f32,
+};
+
+struct InkSegment {
+  p0: vec2<f32>,
+  p1: vec2<f32>,
+  color: vec4<f32>,
+  radii: vec4<f32>,
+};
+
+struct AtlasTile {
+  min_px: vec2<f32>,
+  inv_span_px: vec2<f32>,
+  atlas_origin: vec2<f32>,
+  atlas_scale: vec2<f32>,
+};
+
+@group(0) @binding(0) var<uniform> cam: CameraUniforms;
+@group(0) @binding(1) var<storage, read> segs: array<InkSegment>;
+@group(0) @binding(2) var<storage, read> tiles: array<AtlasTile>;
+
+struct VsOut {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) screen_px: vec2<f32>,
+  @location(1) a_px: vec2<f32>,
+  @location(2) b_px: vec2<f32>,
+  @location(3) radii_px: vec2<f32>,
+  @location(4) color: vec4<f32>,
+};
+
+@vertex
+fn vs_main(
+  @builtin(vertex_index) vid: u32,
+  @builtin(instance_index) iid: u32,
+) -> VsOut {
+  var quad = array<vec2<f32>, 6>(
+    vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0),
+    vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0), vec2<f32>(0.0, 1.0),
+  );
+  let tile = tiles[vid / 6u];
+  let seg = segs[iid];
+  let a = seg.p0 * cam.zoom;
+  let b = seg.p1 * cam.zoom;
+  let r0 = max(seg.radii.x * cam.zoom, 0.6);
+  let r1 = max(seg.radii.y * cam.zoom, 0.6);
+  let pad = max(r0, r1) + 2.5;
+
+  let lo = min(a, b) - vec2<f32>(pad);
+  let hi = max(a, b) + vec2<f32>(pad);
+  let screen = mix(lo, hi, quad[vid % 6u]);
+
+  let uv_tile = (screen - tile.min_px) * tile.inv_span_px;
+  let uv_atlas = tile.atlas_origin + uv_tile * tile.atlas_scale;
+  let ndc = vec2<f32>(uv_atlas.x * 2.0 - 1.0, 1.0 - uv_atlas.y * 2.0);
+
+  var out: VsOut;
+  out.pos = vec4<f32>(ndc, 0.0, 1.0);
+  out.screen_px = screen;
+  out.a_px = a;
+  out.b_px = b;
+  out.radii_px = vec2<f32>(r0, r1);
+  out.color = seg.color;
+  return out;
+}
+
+@fragment
+fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
+  let pa = in.screen_px - in.a_px;
+  let ba = in.b_px - in.a_px;
+  let denom = max(dot(ba, ba), 0.0001);
+  let t = clamp(dot(pa, ba) / denom, 0.0, 1.0);
+  let dist = length(pa - ba * t);
+  let radius = mix(in.radii_px.x, in.radii_px.y, t);
+  let alpha = (1.0 - smoothstep(radius - 0.85, radius + 0.85, dist)) * in.color.a;
+  if (alpha < 0.002) {
+    discard;
+  }
+  return vec4<f32>(encode_surface_rgb(in.color.rgb, cam.is_linear), alpha);
 }
 `;
