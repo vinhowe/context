@@ -194,7 +194,8 @@ describe("IssueStore, assets, CLI, and git plumbing sync across worktrees", () =
 
     const outputs: string[] = [];
     const errors: string[] = [];
-    const run = (...argv: string[]) => runCli(argv, { dir, out: (s) => outputs.push(s), err: (s) => errors.push(s) });
+    const run = (...argv: string[]) =>
+      runCli(argv, { cwd: dir, dir, out: (s) => outputs.push(s), err: (s) => errors.push(s) });
 
     expect(run("add", "Button clips at 340px", "--app", "sidebar", "--attach", imgPath)).toBe(0);
     const id = outputs.at(-1)!.split(/\s+/)[0]!;
@@ -343,7 +344,8 @@ describe("IssueStore, assets, CLI, and git plumbing sync across worktrees", () =
 
     const dir = makeTemp("issues-prov-");
     const outputs: string[] = [];
-    const run = (...argv: string[]) => runCli(argv, { dir, out: (s) => outputs.push(s), err: () => undefined });
+    const run = (...argv: string[]) =>
+      runCli(argv, { cwd: dir, dir, out: (s) => outputs.push(s), err: () => undefined });
     expect(run("add", "Provenance test", "--actor", "vin")).toBe(0);
     const id = outputs.at(-1)!.split(/\s+/)[0]!;
     expect(

@@ -28,6 +28,7 @@ import {
   currentGitBranch,
   currentGitCommit,
   defaultDevice,
+  isGitCommitOnMain,
   newIssueId,
   newOpId,
   resolveGitCommit,
@@ -220,12 +221,20 @@ interface VerifyRequirementsInput {
   issueId: string;
   note: string | undefined;
   proof: string | undefined;
+  commit: string | undefined;
+  allowUnmerged: boolean;
   attachInputs: readonly { file: string; caption: string | undefined }[];
 }
 
 function validateVerifyRequirements(env: CliEnv, input: VerifyRequirementsInput): boolean {
   if (!input.note) {
     env.err(VERIFY_NOTE_ERROR);
+    return false;
+  }
+  if (input.commit && !input.allowUnmerged && isGitCommitOnMain(input.commit, env.cwd) === false) {
+    env.err(
+      `verify commit ${input.commit.slice(0, 8)} is not an ancestor of main (merge/rebase onto main before verifying, or pass --allow-unmerged)`,
+    );
     return false;
   }
   if (input.proof) return true;
@@ -264,9 +273,17 @@ export function cmdTransition(env: CliEnv, args: ParsedArgs, status: IssueStatus
   const proofRes = resolveTextFlag(env, args, "proof");
   if (!noteRes.ok || !proofRes.ok) return 1;
   const attachInputs = resolveAttachmentInputs(args);
+  const commit = commitFlag(args, env.cwd);
   if (
     status === "verify" &&
-    !validateVerifyRequirements(env, { issueId: issue.id, note: noteRes.value, proof: proofRes.value, attachInputs })
+    !validateVerifyRequirements(env, {
+      issueId: issue.id,
+      note: noteRes.value,
+      proof: proofRes.value,
+      commit,
+      allowUnmerged: hasFlag(args, "allow-unmerged"),
+      attachInputs,
+    })
   ) {
     return 1;
   }
@@ -278,7 +295,7 @@ export function cmdTransition(env: CliEnv, args: ParsedArgs, status: IssueStatus
   const updateOp = buildTransitionUpdateOp(issue.id, args, status, {
     note: noteRes.value,
     proof: proofRes.value,
-    commit: commitFlag(args, env.cwd),
+    commit,
     claim: buildClaim(args, env.cwd, status),
   });
   env.store.append([...attachOps, updateOp]);

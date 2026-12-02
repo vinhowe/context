@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -210,5 +211,53 @@ describe("issues CLI multi-line stdin and file inputs", () => {
     expect(run(["verify", id, "--note", "Adjusted spacing", "--actor", "agent:1"])).toBe(0);
     const afterRound3 = new IssueStore(dir).project().get(id)!;
     expect(afterRound3.verifications?.[2]?.attachments?.map((a) => a.caption)).toEqual(["after"]);
+  });
+
+  it("rejects verify --commit when the commit is not an ancestor of main unless --allow-unmerged is passed", () => {
+    const dir = makeTemp("issues-cli-main-");
+    const repo = makeTemp("issues-cli-repo-");
+    const git = (...args: string[]) =>
+      execFileSync("git", args, {
+        cwd: repo,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          GIT_AUTHOR_NAME: "Test",
+          GIT_AUTHOR_EMAIL: "test@example.com",
+          GIT_COMMITTER_NAME: "Test",
+          GIT_COMMITTER_EMAIL: "test@example.com",
+        },
+      }).trim();
+
+    git("init", "-b", "main");
+    writeFileSync(join(repo, "a.txt"), "base\n");
+    git("add", "a.txt");
+    git("commit", "-m", "base");
+    const mainSha = git("rev-parse", "HEAD");
+
+    git("checkout", "-b", "fix/unmerged");
+    writeFileSync(join(repo, "a.txt"), "feature\n");
+    git("add", "a.txt");
+    git("commit", "-m", "unmerged");
+    const unmergedSha = git("rev-parse", "HEAD");
+
+    const out: string[] = [];
+    const err: string[] = [];
+    const run = (argv: string[]) => runCli(argv, { cwd: repo, dir, out: (s) => out.push(s), err: (s) => err.push(s) });
+
+    expect(run(["add", "Ancestry check", "--actor", "vin"])).toBe(0);
+    const id = out.at(-1)!.split(/\s+/)[0]!;
+
+    // Pre-rebase / unmerged worktree commit must be rejected by default.
+    expect(run(["verify", id, "--commit", unmergedSha, "--note", "Fixed", "--proof", "tests green"])).toBe(1);
+    expect(err.at(-1)).toContain("is not an ancestor of main");
+
+    // Explicit --allow-unmerged overrides for deliberate WIP verification.
+    expect(
+      run(["verify", id, "--commit", unmergedSha, "--allow-unmerged", "--note", "WIP", "--proof", "tests green"]),
+    ).toBe(0);
+
+    // Merged main commit passes without override.
+    expect(run(["verify", id, "--commit", mainSha, "--note", "Merged", "--proof", "tests green"])).toBe(0);
   });
 });

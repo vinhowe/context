@@ -91,6 +91,30 @@ export function resolveGitCommit(ref: string, cwd = process.cwd()): string {
   }
 }
 
+/**
+ * Check whether `commit` is an ancestor of local `refs/heads/main`.
+ * Returns `null` outside git or when `refs/heads/main` does not exist so non-git fixtures stay unaffected.
+ */
+export function isGitCommitOnMain(commit: string, cwd = process.cwd()): boolean | null {
+  try {
+    execFileSync("git", ["rev-parse", "--verify", "refs/heads/main^{commit}"], {
+      cwd,
+      stdio: ["ignore", "ignore", "ignore"],
+    });
+  } catch {
+    return null;
+  }
+  try {
+    execFileSync("git", ["merge-base", "--is-ancestor", commit, "refs/heads/main"], {
+      cwd,
+      stdio: ["ignore", "ignore", "ignore"],
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Append-only JSONL issue operation log, shared across worktrees and served by context-hub. */
 export class IssueStore {
   readonly dir: string;

@@ -27,8 +27,8 @@ const HELP = `Usage: pnpm issue <command> [args]
                 [--later] [--blocked-by ID]... [--parent ID] [--from ID] [--commit SHA] [--attach FILE]...
   claim <id> [--branch B] [--note <text|->] [--note-file <path>]
                                                          Mark in_progress for this worktree
-  verify | done <id> --note <text|-> [--commit SHA] [--attach FILE --caption "after"]... [--proof "<evidence>"]
-                                                         Agent default: mark ready to verify (requires note + proof)
+  verify | done <id> --note <text|-> [--commit SHA] [--allow-unmerged] [--attach FILE --caption "after"]... [--proof "<evidence>"]
+                                                         Agent default: mark ready to verify (requires note + proof + main commit)
   reject <id> [--note <text|->] [--note-file <path>]      Fail verification (verify -> open)
   close <id> [--note <text|->] [--note-file <path>] [--commit SHA]
                                                          Mark closed (verified / user-approved)
