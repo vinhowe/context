@@ -6,6 +6,10 @@
 //   - invariant/copy-catalog-keys          every static Copy/Text/copy()/variant() key exists in copy/catalog.toml
 //   - invariant/no-dom-test-env            no jsdom/happy-dom in unit tests
 //   - invariant/no-canvas2d-in-gpu         no Canvas 2D fallback inside apps/canvas-web/src/lib/gpu/
+//   - invariant/no-raw-popover-api         no raw showPopover()/popover="manual"/fixed-in-FloatingBar outside TopLayerPopover
+//   - invariant/no-window-viewport-in-embedded-canvas  use getCanvasContainerBounds() instead of window.innerWidth/Height
+//   - invariant/no-main-thread-metal-wait  no waitUntilCompleted() outside MetalTextureUploader; bounded frameSemaphore before drawable
+//   - invariant/no-unbounded-image-decode  route image decoding through BlobImageDecode.swift
 //   - invariant/no-per-frame-json-ffi      no *_json FFI calls inside MetalCanvasRenderer.draw(in:)
 //   - invariant/broken-doc-paths           no broken backticked repo paths in active docs
 //   - invariant/agent-context-budget       root AGENTS.md+CLAUDE.md <= 8KB, scoped CLAUDE.md/AGENTS.md <= 3KB
@@ -46,6 +50,10 @@ const ALWAYS_CLEAN_RULES = new Set([
   "invariant/no-canvas2d-in-gpu",
   "invariant/no-lucide-icons",
   "invariant/no-raw-resize-observer",
+  "invariant/no-raw-popover-api",
+  "invariant/no-window-viewport-in-embedded-canvas",
+  "invariant/no-main-thread-metal-wait",
+  "invariant/no-unbounded-image-decode",
   "invariant/no-per-frame-json-ffi",
   "invariant/broken-doc-paths",
   "invariant/agent-context-budget",
@@ -61,6 +69,7 @@ const SKIP = [
   /(^|\/)\.svelte-check\//,
   /(^|\/)\.claude\//,
   /^scripts\/check-invariants\.test\.ts$/,
+  /^scripts\/invariants-platform-rules\.ts$/,
   /^scripts\/invariants-repo-rules\.ts$/,
   /^scripts\/invariants-rules\.ts$/,
 ];
@@ -198,7 +207,9 @@ function runRepoWideChecks(mode: Mode): InvariantProblem[] {
   const catalogText = readNow("copy/catalog.toml") ?? readDisk("copy/catalog.toml") ?? "";
   const catalogKeys = parseCatalogKeys(catalogText);
   const copyCandidates = tracked.filter(
-    (p) => (p.startsWith("apps/") || p.startsWith("packages/")) && (p.endsWith(".svelte") || p.endsWith(".ts")),
+    (p) =>
+      ((p.startsWith("apps/") || p.startsWith("packages/")) && (p.endsWith(".svelte") || p.endsWith(".ts"))) ||
+      (p.startsWith("apps/canvas-ipad/Sources/") && p.endsWith(".swift")),
   );
   for (const path of copyCandidates) {
     const text = (mode === "staged" ? readIndex(path) : null) ?? readDisk(path);

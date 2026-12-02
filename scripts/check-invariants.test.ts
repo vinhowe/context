@@ -254,4 +254,91 @@ void describe("test-hygiene and suppression invariants", () => {
     ];
     assert.deepEqual(ratchetInvariants([oldComment, ...alwaysClean], [oldComment, ...alwaysClean]), alwaysClean);
   });
+
+  void it("enforces top-layer popover primitive, embedded canvas viewport bounds, and no fixed inside FloatingBar", () => {
+    const badSelection = `<script>el.showPopover(); const w = window.innerWidth;</script><div popover="manual" class="fixed bottom-4"></div>`;
+    const hits = lintInvariantFile("apps/canvas-web/src/lib/components/SelectionFoo.svelte", badSelection);
+    assert.deepEqual(
+      hits.map((p) => [p.rule, p.subject]),
+      [
+        ["invariant/no-raw-popover-api", "showPopover()"],
+        ["invariant/no-raw-popover-api", 'popover="manual"'],
+        ["invariant/no-window-viewport-in-embedded-canvas", "window.innerWidth"],
+        ["invariant/no-raw-popover-api", "fixed-in-floating-bar"],
+      ],
+    );
+
+    // Sanctioned gateways pass cleanly.
+    assert.deepEqual(
+      lintInvariantFile("apps/canvas-web/src/lib/top-layer-popover.ts", "node.showPopover(); node.hidePopover();"),
+      [],
+    );
+    assert.deepEqual(
+      lintInvariantFile("apps/canvas-web/src/lib/components/TopLayerPopover.svelte", '<div popover="manual"></div>'),
+      [],
+    );
+  });
+
+  void it("enforces Metal draw semaphore ordering, off-main-thread waitUntilCompleted, and bounded Swift image decode", () => {
+    const badRenderer = `
+      func draw(in view: MTKView) {
+        guard let drawable = view.currentDrawable else { return }
+        frameSemaphore.wait()
+        cmdBuf.waitUntilCompleted()
+      }
+    `;
+    const rendererHits = lintInvariantFile("apps/canvas-ipad/Sources/MetalCanvasRenderer.swift", badRenderer);
+    assert.deepEqual(
+      rendererHits.map((p) => [p.rule, p.subject]),
+      [
+        ["invariant/no-main-thread-metal-wait", "frameSemaphore.wait()"],
+        ["invariant/no-main-thread-metal-wait", "frameSemaphore-after-drawable"],
+        ["invariant/no-main-thread-metal-wait", "waitUntilCompleted"],
+      ],
+    );
+
+    const goodRenderer = `
+      func draw(in view: MTKView) {
+        guard frameSemaphore.wait(timeout: .now() + .milliseconds(4)) == .success else { return }
+        guard let drawable = view.currentDrawable else { return }
+      }
+    `;
+    assert.deepEqual(lintInvariantFile("apps/canvas-ipad/Sources/MetalCanvasRenderer.swift", goodRenderer), []);
+
+    // MetalTextureUploader is the sole sanctioned off-main-thread waitUntilCompleted site.
+    assert.deepEqual(
+      lintInvariantFile("apps/canvas-ipad/Sources/MetalTextureUploader.swift", "cmdBuf.waitUntilCompleted()"),
+      [],
+    );
+
+    const badDecode = `
+      let img = CGImageSourceCreateImageAtIndex(src, 0, nil)
+      let ui = UIImage(data: raw)
+    `;
+    assert.deepEqual(
+      lintInvariantFile("apps/canvas-ipad/Sources/MetalImagePass.swift", badDecode).map((p) => [p.rule, p.subject]),
+      [
+        ["invariant/no-unbounded-image-decode", "CGImageSourceCreateImageAtIndex"],
+        ["invariant/no-unbounded-image-decode", "UIImage(data:)"],
+      ],
+    );
+    assert.deepEqual(lintInvariantFile("apps/canvas-ipad/Sources/BlobImageDecode.swift", badDecode), []);
+  });
+
+  void it("validates Swift CopyText/entry/showError keys against copy/catalog.toml", () => {
+    const keys = parseCatalogKeys('[entries."app.title"]\n[entries."status.sync"]');
+    const swift = `
+      CopyText(id: "app.title", fallback: "Context")
+      let x = review?.entry(id: "status.typo")?.template
+      showError(id: "media.missing_key", fallback: "Err")
+    `;
+    const hits = checkCopyCatalogRefs("apps/canvas-ipad/Sources/Foo.swift", swift, keys);
+    assert.deepEqual(
+      hits.map((p) => [p.rule, p.subject]),
+      [
+        ["invariant/copy-catalog-keys", "status.typo"],
+        ["invariant/copy-catalog-keys", "media.missing_key"],
+      ],
+    );
+  });
 });

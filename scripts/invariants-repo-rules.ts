@@ -12,6 +12,7 @@ const SCOPED_AGENT_CONTEXT_MAX_BYTES = 3_000;
 const CATALOG_ENTRY_RE = /^\[entries\."([^"]+)"\]/gm;
 const COPY_REF_RE = /(?:<Copy\b[^>]*\bid|<Text\b[^>]*\bid|\bcopyId)\s*=\s*["']([a-z][a-z0-9_.-]+)["']/g;
 const COPY_FN_REF_RE = /\b(?:copy|variant)\(\s*["']([a-z][a-z0-9_.-]+)["']/g;
+const SWIFT_COPY_REF_RE = /\b(?:CopyText|entry|showError)\(\s*id:\s*"([a-z][a-z0-9_.-]+)"/g;
 const ALLOWED_AGENTS_UI_PRIMITIVES = new Set(["badge", "button", "floatingbar", "icon", "icons", "kbd", "separator"]);
 const DOC_BACKTICK_PATH_RE =
   /`((?:apps|packages|crates|scripts|docs|copy|hub|ops|src|tests|native)\/[A-Za-z0-9_./-]+)`/g;
@@ -114,7 +115,8 @@ export function checkCopyCatalogRefs(
   const lines = source.split("\n");
   const masked = maskComments(source).replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, " "));
   const out: InvariantProblem[] = [];
-  for (const re of [COPY_REF_RE, COPY_FN_REF_RE]) {
+  const patterns = file.endsWith(".swift") ? [SWIFT_COPY_REF_RE] : [COPY_REF_RE, COPY_FN_REF_RE];
+  for (const re of patterns) {
     for (const m of masked.matchAll(re)) {
       const key = m[1];
       if (!key || !key.includes(".") || catalogKeys.has(key)) continue;

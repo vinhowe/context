@@ -1,6 +1,7 @@
 // Pure repo-invariant and test-hygiene rules (adapted from T3 Code's oxlint-plugin-t3code
 // plus project-specific Canvas/Agents/macOS guards). Zero external parser dependencies.
 import { buildLineStarts, lineAt } from "./design-scan.ts";
+import { lintPlatformInvariants } from "./invariants-platform-rules.ts";
 
 type InvariantRule =
   | "invariant/no-case-collision"
@@ -11,6 +12,10 @@ type InvariantRule =
   | "invariant/no-canvas2d-in-gpu"
   | "invariant/no-lucide-icons"
   | "invariant/no-raw-resize-observer"
+  | "invariant/no-raw-popover-api"
+  | "invariant/no-window-viewport-in-embedded-canvas"
+  | "invariant/no-main-thread-metal-wait"
+  | "invariant/no-unbounded-image-decode"
   | "invariant/no-per-frame-json-ffi"
   | "invariant/broken-doc-paths"
   | "invariant/no-wall-clock-in-tests"
@@ -372,8 +377,9 @@ export function lintInvariantFile(file: string, source: string): InvariantProble
   }
   if (file === "apps/canvas-ipad/Sources/MetalCanvasRenderer.swift") {
     out.push(...checkMetalPerFrameJson(file, source));
-    return out;
   }
+  out.push(...lintPlatformInvariants(file, source));
+  if (file.endsWith(".swift")) return out;
   lintNoLucideIcons(ctx);
   lintRawResizeObserver(ctx);
   lintSvelteEffects(ctx);
