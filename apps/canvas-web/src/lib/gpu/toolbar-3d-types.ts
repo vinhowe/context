@@ -11,7 +11,7 @@ export interface GpuTexture {
 export interface GpuPipeline {
   getBindGroupLayout(index: number): unknown;
 }
-export interface GpuRenderPass {
+interface GpuRenderPass {
   setPipeline(pipeline: GpuPipeline): void;
   setBindGroup(index: number, group: unknown): void;
   setVertexBuffer(slot: number, buffer: GpuBuffer): void;
@@ -26,13 +26,13 @@ export interface GpuRenderPass {
   ): void;
   end(): void;
 }
-export interface GpuComputePass {
+interface GpuComputePass {
   setPipeline(pipeline: GpuPipeline): void;
   setBindGroup(index: number, group: unknown): void;
   dispatchWorkgroups(x: number, y?: number, z?: number): void;
   end(): void;
 }
-export interface GpuCommandEncoder {
+interface GpuCommandEncoder {
   beginRenderPass(desc: unknown): GpuRenderPass;
   beginComputePass(): GpuComputePass;
   finish(): unknown;
@@ -168,5 +168,7 @@ export function detectLightTheme(): boolean {
   if (attr === "dark") return false;
   if (root.classList.contains("dark")) return false;
   if (root.classList.contains("light")) return true;
-  return !Boolean(globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches);
+  return typeof globalThis.matchMedia === "function"
+    ? !globalThis.matchMedia("(prefers-color-scheme: dark)").matches
+    : true;
 }

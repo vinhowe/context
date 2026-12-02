@@ -78,7 +78,8 @@ export class Toolbar3DRenderer {
       attributes: true,
       attributeFilter: ["class", "data-theme"],
     });
-    this.mediaDark = globalThis.matchMedia?.("(prefers-color-scheme: dark)") ?? null;
+    this.mediaDark =
+      typeof globalThis.matchMedia === "function" ? globalThis.matchMedia("(prefers-color-scheme: dark)") : null;
     this.mediaDark?.addEventListener("change", this.handleThemeChange);
 
     window.addEventListener("resize", this.handleWindowResize);
@@ -128,7 +129,7 @@ export class Toolbar3DRenderer {
     // Scale 3D icon to ~88% of the compact tile (46px inside 52px desktop tile, 35px on compact mobile)
     const iconSize = Math.max(30, Math.round(btnWidth * 0.88));
     const sideBleed = Math.round(iconSize * 0.65);
-    const topBleed = Math.round(iconSize * 1.0);
+    const topBleed = iconSize;
     const cw = Math.ceil(dr.width + sideBleed * 2);
     const ch = Math.ceil(dr.height + topBleed + sideBleed);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -264,22 +265,22 @@ export class Toolbar3DRenderer {
       canvasPxW: this.canvas.width,
     };
 
-    let moving = false;
-    for (let i = 0; i < this.asset.icons.length; i++) {
-      const metric = this.metrics[i];
-      if (!metric || metric.quadSz <= 0) continue;
-      if (
-        stepAndPackIcon(
-          { index: i, icon: this.asset.icons[i]!, spring: this.springs[i]!, metric, out: this.instData },
-          ptr,
-          dt,
-        )
-      ) {
-        moving = true;
-      }
-    }
+    const moving = this.stepAllIcons(ptr, dt);
     this.gpu.device.queue.writeBuffer(this.gpu.instBuf, 0, this.instData);
     this.encodeAndSubmit();
     if (moving) this.rafId = requestAnimationFrame(this.tick);
   };
+
+  private stepAllIcons(ptr: Parameters<typeof stepAndPackIcon>[1], dt: number): boolean {
+    let moving = false;
+    for (const [index, icon] of this.asset.icons.entries()) {
+      const spring = this.springs[index];
+      const metric = this.metrics[index];
+      if (!spring || !metric || metric.quadSz <= 0) continue;
+      if (stepAndPackIcon({ index, icon, spring, metric, out: this.instData }, ptr, dt)) {
+        moving = true;
+      }
+    }
+    return moving;
+  }
 }

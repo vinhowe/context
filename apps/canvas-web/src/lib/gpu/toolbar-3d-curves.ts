@@ -8,7 +8,7 @@ export interface BezierSegmentData {
   readonly r: number;
 }
 
-export interface BezierChunkData {
+interface BezierChunkData {
   readonly bmin: Vec3;
   readonly bmax: Vec3;
   readonly start: number;
@@ -32,11 +32,11 @@ export interface ToolbarIconsAsset {
   readonly beziers: readonly BezierSegmentData[];
 }
 
-export function vDot(a: Vec3, b: Vec3): number {
+function vDot(a: Vec3, b: Vec3): number {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
-export function vCross(a: Vec3, b: Vec3): MutVec3 {
+function vCross(a: Vec3, b: Vec3): MutVec3 {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
 
@@ -80,7 +80,9 @@ export function sampleStrokeCurve(
   const pts: Vec3[] = [];
   const tans: Vec3[] = [];
   for (let bi = 0; bi < stroke.length; bi++) {
-    const { A, B, C } = stroke[bi]!;
+    const seg = stroke[bi];
+    if (!seg) continue;
+    const { A, B, C } = seg;
     const steps = Math.max(3, Math.ceil((vDist(A, B) + vDist(B, C)) / 1.5));
     const endS = !closed && bi === stroke.length - 1 ? steps : steps - 1;
     for (let s = 0; s <= endS; s++) {
@@ -103,31 +105,55 @@ export function sampleStrokeCurve(
   return { pts, tans };
 }
 
-export function buildParallelFrames(tans: readonly Vec3[], closed: boolean): { Us: MutVec3[]; Vs: MutVec3[] } {
-  const N = tans.length;
-  const Us: MutVec3[] = new Array(N);
-  const Vs: MutVec3[] = new Array(N);
-  const t0 = tans[0]!;
-  const ref: Vec3 = Math.abs(t0[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
-  Us[0] = vNorm(vCross(t0, ref));
-  Vs[0] = vCross(t0, Us[0]);
+export interface CurveFrame {
+  readonly p: Vec3;
+  readonly t: Vec3;
+  readonly U: Vec3;
+  readonly V: Vec3;
+}
 
-  for (let k = 1; k < N; k++) {
-    Us[k] = projectOrtho(Us[k - 1]!, tans[k]!);
-    Vs[k] = vCross(tans[k]!, Us[k]!);
+export function buildCurveFrames(pts: readonly Vec3[], tans: readonly Vec3[], closed: boolean): readonly CurveFrame[] {
+  const t0 = tans[0];
+  if (!t0) return [];
+  const ref: Vec3 = Math.abs(t0[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+  const u0 = vNorm(vCross(t0, ref));
+  const v0 = vCross(t0, u0);
+  const Us: MutVec3[] = [u0];
+  const Vs: MutVec3[] = [v0];
+
+  let prevU = u0;
+  for (const tk of tans.slice(1)) {
+    const uk = projectOrtho(prevU, tk);
+    Us.push(uk);
+    Vs.push(vCross(tk, uk));
+    prevU = uk;
   }
-  if (closed) {
-    const uWrap = projectOrtho(Us[N - 1]!, t0);
-    const dTheta = Math.atan2(vDot(uWrap, Vs[0]!), vDot(uWrap, Us[0]!));
-    for (let k = 1; k < N; k++) {
-      const ang = -dTheta * (k / N);
-      const ca = Math.cos(ang);
-      const sa = Math.sin(ang);
-      const uk = Us[k]!;
-      const vk = Vs[k]!;
-      Us[k] = [uk[0] * ca + vk[0] * sa, uk[1] * ca + vk[1] * sa, uk[2] * ca + vk[2] * sa];
-      Vs[k] = [vk[0] * ca - uk[0] * sa, vk[1] * ca - uk[1] * sa, vk[2] * ca - uk[2] * sa];
-    }
+  if (closed) closeFrameTwist(Us, Vs, projectOrtho(prevU, t0));
+
+  const frames: CurveFrame[] = [];
+  for (const [k, p] of pts.entries()) {
+    const t = tans[k];
+    const U = Us[k];
+    const V = Vs[k];
+    if (t && U && V) frames.push({ p, t, U, V });
   }
-  return { Us, Vs };
+  return frames;
+}
+
+function closeFrameTwist(Us: MutVec3[], Vs: MutVec3[], uWrap: Vec3): void {
+  const u0 = Us[0];
+  const v0 = Vs[0];
+  if (!u0 || !v0) return;
+  const dTheta = Math.atan2(vDot(uWrap, v0), vDot(uWrap, u0));
+  const count = Us.length;
+  for (let k = 1; k < count; k++) {
+    const uk = Us[k];
+    const vk = Vs[k];
+    if (!uk || !vk) continue;
+    const ang = -dTheta * (k / count);
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+    Us[k] = [uk[0] * ca + vk[0] * sa, uk[1] * ca + vk[1] * sa, uk[2] * ca + vk[2] * sa];
+    Vs[k] = [vk[0] * ca - uk[0] * sa, vk[1] * ca - uk[1] * sa, vk[2] * ca - uk[2] * sa];
+  }
 }

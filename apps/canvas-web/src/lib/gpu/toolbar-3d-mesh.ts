@@ -1,7 +1,8 @@
 import {
   type BezierSegmentData,
-  buildParallelFrames,
+  buildCurveFrames,
   clamp,
+  type CurveFrame,
   partitionStrokes,
   sampleStrokeCurve,
   type ToolbarIconsAsset,
@@ -120,50 +121,59 @@ class TubeMeshBuilder {
   }
 
   emitStroke(stroke: readonly BezierSegmentData[], chunk: ChunkRef): void {
-    const first = stroke[0]!;
-    const last = stroke[stroke.length - 1]!;
+    const first = stroke[0];
+    const last = stroke.at(-1);
+    if (!first || !last) return;
     const r = first.r;
     if (stroke.length === 1 && vDist(first.A, first.C) < 0.6) {
-      const mid: Vec3 = [
-        0.5 * (first.A[0] + first.C[0]),
-        0.5 * (first.A[1] + first.C[1]),
-        0.5 * (first.A[2] + first.C[2]),
-      ];
-      this.emitSphere(mid, r, chunk);
+      this.emitSphere(
+        [0.5 * (first.A[0] + first.C[0]), 0.5 * (first.A[1] + first.C[1]), 0.5 * (first.A[2] + first.C[2])],
+        r,
+        chunk,
+      );
       return;
     }
 
     const closed = vDist(last.C, first.A) < 0.08;
     const { pts, tans } = sampleStrokeCurve(stroke, closed);
-    if (pts.length < 2) return;
+    const frames = buildCurveFrames(pts, tans, closed);
+    if (frames.length < 2) return;
 
-    const { Us, Vs } = buildParallelFrames(tans, closed);
-    const ringBases = pts.map((c, k) => this.emitRing({ c, r, U: Us[k]!, V: Vs[k]!, chunk }));
-    const segCount = closed ? pts.length : pts.length - 1;
+    const rings = frames.map((frame) => ({
+      frame,
+      base: this.emitRing({ c: frame.p, r, U: frame.U, V: frame.V, chunk }),
+    }));
+    this.connectRingLoop(rings, closed);
+    if (!closed) this.emitEndCaps(rings, r, chunk);
+  }
+
+  private connectRingLoop(rings: readonly { frame: CurveFrame; base: number }[], closed: boolean): void {
+    const segCount = closed ? rings.length : rings.length - 1;
     for (let k = 0; k < segCount; k++) {
-      this.connectRings(ringBases[k]!, ringBases[(k + 1) % pts.length]!);
+      const a = rings[k];
+      const b = rings[(k + 1) % rings.length];
+      if (a && b) this.connectRings(a.base, b.base);
     }
-    if (!closed) {
-      const t0 = tans[0]!;
-      const lastIdx = pts.length - 1;
+  }
+
+  private emitEndCaps(rings: readonly { frame: CurveFrame; base: number }[], r: number, chunk: ChunkRef): void {
+    const head = rings[0];
+    const tail = rings.at(-1);
+    if (head) {
+      const { frame, base } = head;
       this.emitCap({
-        center: pts[0]!,
+        center: frame.p,
         r,
-        U: Us[0]!,
-        V: Vs[0]!,
-        dir: [-t0[0], -t0[1], -t0[2]],
-        ringBase: ringBases[0]!,
+        U: frame.U,
+        V: frame.V,
+        dir: [-frame.t[0], -frame.t[1], -frame.t[2]],
+        ringBase: base,
         chunk,
       });
-      this.emitCap({
-        center: pts[lastIdx]!,
-        r,
-        U: Us[lastIdx]!,
-        V: Vs[lastIdx]!,
-        dir: tans[lastIdx]!,
-        ringBase: ringBases[lastIdx]!,
-        chunk,
-      });
+    }
+    if (tail) {
+      const { frame, base } = tail;
+      this.emitCap({ center: frame.p, r, U: frame.U, V: frame.V, dir: frame.t, ringBase: base, chunk });
     }
   }
 

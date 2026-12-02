@@ -13,7 +13,7 @@ export function ensureMsaaTargets(
   width: number,
   height: number,
 ): MsaaTargets {
-  if (current && current.width === width && current.height === height) return current;
+  if (current?.width === width && current.height === height) return current;
   current?.color.destroy();
   current?.depth.destroy();
   const color = gpu.device.createTexture({
@@ -58,14 +58,12 @@ export function encodeToolbarFrame(gpu: ToolbarGpuState, msaa: MsaaTargets, icon
   pass.setIndexBuffer(gpu.meshIdxBuf, "uint32");
   pass.setPipeline(gpu.meshDepthPipe);
   pass.setBindGroup(0, gpu.meshDepthBG);
-  for (let i = 0; i < gpu.ranges.length; i++) {
-    const rg = gpu.ranges[i]!;
+  for (const [i, rg] of gpu.ranges.entries()) {
     pass.drawIndexed(rg.indexCount, 1, rg.indexStart, 0, i);
   }
   pass.setPipeline(gpu.meshPipe);
   pass.setBindGroup(0, gpu.meshBG);
-  for (let i = 0; i < gpu.ranges.length; i++) {
-    const rg = gpu.ranges[i]!;
+  for (const [i, rg] of gpu.ranges.entries()) {
     pass.drawIndexed(rg.indexCount, 1, rg.indexStart, 0, i);
   }
   pass.end();
