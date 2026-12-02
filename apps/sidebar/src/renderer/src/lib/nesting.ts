@@ -3,12 +3,12 @@
 // last; out, it leaves the row it's under for that row's own thread, right after it. Only the
 // parent it's shown under changes: its other threads keep it. One undo. Editing, the text is
 // saved first and editing carries on; a row being written (newrow.ts) moves before it's kept.
-import { titleOf, type Draft, type Entry, type Id } from "$shared/model";
-import { otherParentsOf } from "./crossposts";
+import { type Draft, type Id } from "$shared/model";
+import { crossPostsOf, precedingSiblingAt, sameParents } from "./crossposts";
 import { openAsThread } from "./folding";
 import { perform } from "./history";
 import { orderOf } from "./orderkeys";
-import { isRow, type Row } from "./outline";
+import { isGroup, isRow, type Row } from "./outline";
 import { outline } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { flash, ui } from "./ui.svelte";
@@ -21,16 +21,13 @@ function placedAfter(all: readonly Id[], entry: Id, after: Id | null): Id[] {
   return [...rest.slice(0, i), entry, ...rest.slice(i)];
 }
 
-/** The row above line `i` at its level, under the same parent (none: it's the first there). */
+/** The row above line `i` at its level, under the same parent (none: it's the first there, or
+ *  blocked by a folded cross-post group so Tab never tucks into hidden rows). */
 function siblingAbove(i: number): Row | undefined {
   const r = outline.rows[i];
   if (!isRow(r)) return undefined;
-  for (let j = i - 1; j >= 0; j--) {
-    const l = outline.rows[j];
-    if (!isRow(l) || l.depth < r.depth) return undefined;
-    if (l.depth === r.depth) return l.context === r.context ? l : undefined;
-  }
-  return undefined;
+  const above = precedingSiblingAt(outline.rows, i - 1, r.depth);
+  return above && above.context === r.context ? above : undefined;
 }
 
 /** The row line `i` is shown under (none: it's at the top of what's on screen). */
@@ -38,6 +35,8 @@ function parentRow(i: number): Row | undefined {
   const r = outline.rows[i];
   for (let j = i - 1; isRow(r) && j >= 0; j--) {
     const l = outline.rows[j];
+    if (!l) return undefined;
+    if (isGroup(l)) continue;
     if (!isRow(l)) return undefined;
     if (l.depth === r.depth - 1) return l;
   }
@@ -72,14 +71,9 @@ async function moveTo(
 /** The key of the line a row's key is under (its path less its last step). */
 const pathOf = (key: string): string => key.slice(0, key.lastIndexOf("/"));
 
-/** Cross-post parents shown above `r` (thread rows never render cross-posts). */
-function crossOf(r: Row): Entry[] {
-  return r.thread ? [] : otherParentsOf(store.model, r.entry, r.context);
-}
-
 /** Tab / >>: the selected row a level in — first into the preceding sibling's cross-post group
- *  if this row has none, otherwise nested under that sibling (unfiling its cross-post parents so
- *  the child isn't double-filed). */
+ *  if this row has none, otherwise nested under that sibling (unfiling shared cross-post parents
+ *  so the child isn't double-filed). */
 export async function indent(): Promise<void> {
   const i = outline.selIndex;
   const r = outline.rows[i];
@@ -88,12 +82,18 @@ export async function indent(): Promise<void> {
     flash("Nothing above it at its level to go under", "warn");
     return;
   }
-  const rCross = crossOf(r);
-  const aboveCross = crossOf(above);
-  if (!r.thread && rCross.length === 0 && aboveCross.length > 0) {
+  const rCross = crossPostsOf(store.model, r);
+  const aboveCross = crossPostsOf(store.model, above);
+  if (rCross.length === 0 && aboveCross.length > 0) {
     const drafts: Draft[] = aboveCross.map((t) => ({ type: "file", data: { entry: r.entry.id, thread: t.id } }));
     await perform("into cross-post", drafts);
-    flash(`Also in ${aboveCross.map((t) => titleOf(t)).join(", ")}, u to undo`);
+    flash(`Also in ${aboveCross.map((t) => t.title).join(", ")}, u to undo`);
+    return;
+  }
+  // A cross-posted row sits inside its GroupLine — Tab can only nest it under a preceding sibling
+  // in that SAME GroupLine, never teleporting across a GroupLine header into a row outside it.
+  if (rCross.length > 0 && !sameParents(rCross, aboveCross)) {
+    flash("Nothing above it at its level to go under", "warn");
     return;
   }
   openAsThread(above.key);
@@ -106,7 +106,8 @@ export async function indent(): Promise<void> {
 }
 
 /** ⇧Tab / <<: the selected row a level out — first out of its cross-post parents (staying in the
- *  current thread/day, undoable), otherwise out of the parent row it is nested under. */
+ *  current thread/day, undoable), otherwise out of the parent row it is nested under (adopting
+ *  that parent's cross-post group so each ⇧Tab steps left exactly one visual column). */
 export async function outdent(): Promise<void> {
   const i = outline.selIndex;
   const r = outline.rows[i];
@@ -114,11 +115,11 @@ export async function outdent(): Promise<void> {
     flash("It's at the top level here already", "warn");
     return;
   }
-  const cross = crossOf(r);
+  const cross = crossPostsOf(store.model, r);
   if (cross.length > 0) {
     const drafts: Draft[] = cross.map((t) => ({ type: "unfile", data: { entry: r.entry.id, thread: t.id } }));
     await perform("out of cross-post", drafts);
-    flash(`No longer in ${cross.map((t) => titleOf(t)).join(", ")}, u to undo`);
+    flash(`No longer in ${cross.map((t) => t.title).join(", ")}, u to undo`);
     return;
   }
   const parent = parentRow(i);
@@ -126,7 +127,11 @@ export async function outdent(): Promise<void> {
     flash("It's at the top level here already", "warn");
     return;
   }
-  const drafts = moved(r.entry.id, r.context, parent.context, parent.entry.id);
+  const parentCross = crossPostsOf(store.model, parent);
+  const adoptCross: Draft[] = parentCross
+    .filter((t) => !r.entry.filings.has(t.id))
+    .map((t) => ({ type: "file", data: { entry: r.entry.id, thread: t.id } }));
+  const drafts = [...moved(r.entry.id, r.context, parent.context, parent.entry.id), ...adoptCross];
   return moveTo({ entry: r.entry.id, under: pathOf(parent.key), near: parent.key }, drafts, "out a level");
 }
 

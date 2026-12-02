@@ -8,7 +8,7 @@
   import { pinOf } from "$shared/pins";
   import { cancelEdit, handoff, hasNeighbor, keepEditing, saveEdit } from "./edit";
   import type { VimMode } from "./editor";
-  import { arrivalKey, isPinSection, isRow, type Line, type Row } from "./outline";
+  import { arrivalKey, isGroup, isPinSection, isRow, type Line, type Row } from "./outline";
   import { openAndEmpty } from "./openfolds";
   import { termOf } from "./pinview";
   import { keepShown } from "./selection.svelte";
@@ -17,7 +17,7 @@
   import { store } from "./store.svelte";
   import { track } from "./track";
   import { pinEditing } from "./pinkeys";
-  import { focusRoot, ui, type NewRow as NewRowData } from "./ui.svelte";
+  import { focusRoot, ui } from "./ui.svelte";
   import { into } from "./goto";
   import { switchTo } from "./view.svelte";
   import EntryView from "./Entry.svelte";
@@ -26,13 +26,12 @@
   import Earlier from "./Earlier.svelte";
   import SectionHeading from "./SectionHeading.svelte";
   import GlanceHeading from "./GlanceHeading.svelte";
-  import { isGlance } from "./glance";
+  import CrossPosts from "./CrossPosts.svelte";
   import RootMarkLine from "./RootMarkLine.svelte";
   import QuietRow from "./QuietRow.svelte";
   import EmptyHints from "./EmptyHints.svelte";
   import Keys from "./Keys.svelte";
   import { INDENT } from "./indent";
-  import { computeCrossPostLayout, type NewCrossPostSlot } from "./crossposts";
   import NewRow from "./NewRow.svelte";
   import { openNew } from "./newrow";
   import { shiftEditing } from "./nesting";
@@ -54,48 +53,13 @@
     outline.selectedKey = key;
     focusRoot();
   }
-  /** How far in a row sits: at glance, a level under its section's heading. */
-  const depthOf = (row: Row): number => row.depth + (view.atGlance && isGlance(row.section) ? 1 : 0);
 
-  function newRowScope(at: string | null): string {
-    const line = at === null ? undefined : outline.rows.find((l) => l.key === at);
-    if (!line) return "";
-    if (isRow(line)) return line.section ?? "";
-    return "heading" in line ? line.heading : "";
+  /** Timestamp of a line that carries a day/time divider (Row or its leading GroupLine). */
+  function breakTimestamp(line: Line): string | undefined {
+    if (isRow(line)) return line.entry.createdAt;
+    if (isGroup(line)) return store.model.get(line.firstEntry)?.createdAt;
+    return undefined;
   }
-
-  function newRowSlot(editing: NewRowData): NewCrossPostSlot {
-    const context = editing.into && "thread" in editing.into ? editing.into.thread : null;
-    const scope =
-      editing.into && "span" in editing.into
-        ? `uncreated:${editing.into.span}:${editing.into.day}`
-        : newRowScope(editing.at);
-    return {
-      at: editing.at,
-      above: editing.above,
-      depth: editing.depth,
-      context,
-      scope,
-      extra: editing.choices?.extra ?? [],
-    };
-  }
-
-  /** Coalesced CrossPosts headers across adjacent sibling rows and any active NewRow. */
-  const crossPostLayout = $derived.by(() => {
-    track(store.rev);
-    const editing = here && ui.editing?.kind === "new" ? ui.editing : undefined;
-    const newRow = editing ? newRowSlot(editing) : undefined;
-    const range = outline.range;
-    return computeCrossPostLayout({
-      rows: outline.rows,
-      model: store.model,
-      depthOf,
-      hasBeforeBreak: (i) => (outline.rootLayout.before.get(i)?.length ?? 0) > 0,
-      hasDividerBreak: (i) => outline.dayBreak(i) || outline.timeBreak(i),
-      isSelected: (key) => lineSelected(key, range),
-      ...(newRow ? { newRow } : {}),
-    });
-  });
 
   // Follow the tail: switching threads, or arriving at a day (it's a log too, its timeline at the
   // bottom), selects the newest row, scrolled to the very bottom; in the pins view, the first row.
@@ -190,13 +154,7 @@
 {/snippet}
 
 {#snippet newRow()}
-  {#if ui.editing?.kind === "new"}{#key ui.editing}<NewRow
-        row={ui.editing}
-        {focused}
-        crossPost={crossPostLayout.forNew}
-        parentIndented={!!(ui.editing.parent && crossPostLayout.forRow.get(ui.editing.parent)?.indented)}
-        onmode={setMode}
-      />{/key}{/if}
+  {#if ui.editing?.kind === "new"}{#key ui.editing}<NewRow row={ui.editing} {focused} onmode={setMode} />{/key}{/if}
 {/snippet}
 
 {#snippet block(line: Line, i: number)}
@@ -204,8 +162,28 @@
     <RootMarkLine mark={m} />
   {/each}
   {#if newAt(line.key, true)}{@render newRow()}{/if}
+  {#if outline.dayBreak(i) || outline.timeBreak(i)}
+    {@const ts = breakTimestamp(line)}
+    {#if ts}
+      <Divider day={outline.dayBreak(i) ? ts : undefined} time={outline.timeBreak(i) ? ts : undefined} />
+    {/if}
+  {/if}
   {#if isRow(line)}
     {@render entryRow(line, i)}
+  {:else if isGroup(line)}
+    <div data-row={line.key}>
+      <CrossPosts
+        threads={line.parents}
+        depth={line.visualDepth}
+        selected={lineSelected(line.key)}
+        {focused}
+        folded={!line.expanded}
+        count={line.count}
+        onselect={() => selectLine(line.key)}
+        ontoggle={() => setOpen(line.key, !line.expanded)}
+        onjump={(thread: string) => void into(thread, line.firstEntry)}
+      />
+    </div>
   {:else if "heading" in line && line.said}
     <div data-row={line.key}>
       <GlanceHeading
@@ -245,25 +223,18 @@
 {/snippet}
 
 {#snippet entryRow(row: Row, i: number)}
-  {#if outline.dayBreak(i) || outline.timeBreak(i)}
-    <Divider
-      day={outline.dayBreak(i) ? row.entry.createdAt : undefined}
-      time={outline.timeBreak(i) ? row.entry.createdAt : undefined}
-    />
-  {/if}
   <div data-row={row.key}>
     <EntryView
       entry={row.entry}
       rev={store.rev}
       context={row.context}
-      depth={depthOf(row)}
+      depth={row.visualDepth}
       threadRow={row.thread}
       expanded={row.expanded}
       term={termOfRow(row)}
       named={!!outline.found && row.depth === 0 && row.context !== (view.current?.id ?? undefined)}
       inAreas={row.inAreas}
       mirror={row.mirror}
-      crossPost={crossPostLayout.forRow.get(row.key)}
       today={view.today}
       selected={lineSelected(row.key, outline.range)}
       {focused}
@@ -275,7 +246,7 @@
     {#if row.expanded && row.earlier}<Earlier {row} />{/if}
     {#if openAndEmpty(outline.rows, i)}
       <div class="flex pr-1.5 pb-0.5 pl-0.5 text-muted-foreground/60">
-        <div class="flex items-center gap-1" style:padding-left="{(depthOf(row) + 1) * INDENT}px">
+        <div class="flex items-center gap-1" style:padding-left="{(row.visualDepth + 1) * INDENT}px">
           {#if row.section === "areas"}<span class="mr-1.5 italic">
               <Copy id="sidebar.outline.no_threads_in" />
             </span><Keys keys="↵" /><Copy id="sidebar.outline.go_in" />

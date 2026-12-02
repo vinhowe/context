@@ -45,6 +45,7 @@ describe("reorder (nested J / K reordering)", () => {
       key: "root/e1",
       entry: e1,
       depth: 0,
+      visualDepth: 0,
       context: "root",
       thread: false,
       expanded: false,

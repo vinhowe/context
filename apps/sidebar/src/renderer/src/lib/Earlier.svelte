@@ -16,7 +16,7 @@
   <button
     type="button"
     class="flex items-center gap-1 hover:text-foreground"
-    style:padding-left="{(row.depth + 1) * INDENT}px"
+    style:padding-left="{(row.visualDepth + 1) * INDENT}px"
     title={copyPlain("sidebar.earlier.title")}
     use:tally={"fold.earlier"}
     onclick={() => switchTo(row.entry.id)}

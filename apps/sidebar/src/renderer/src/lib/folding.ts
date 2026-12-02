@@ -1,15 +1,16 @@
 // The fold keys (l h za zR zM, and a click on a fold's arrow): which folds are open. Most open
 // when you open them (outline.expanded); in the thread on screen, its threads are open until you
 // fold them (outline.shut), as an outliner's are (docs/outliner.md).
-import { isRow, type Line } from "./outline";
+import { isGroup, isRow, type Line } from "./outline";
 import { closedUnder, withKeys } from "./openfolds";
 import { folds } from "./sections.svelte";
 import { move, outline } from "./selection.svelte";
 import { flash } from "./ui.svelte";
 
-/** Opens by default: a thread in the thread on screen, as an outliner's are (the user,
- *  2026-11-23: "They should by default be expanded"); not under "N closed". */
+/** Opens by default: cross-post GroupLines everywhere, and threads inside the thread on screen
+ *  (the user, 2026-11-23: "They should by default be expanded"); not under "N closed". */
 function byDefault(r: Line | undefined): boolean {
+  if (isGroup(r)) return true;
   const c = outline.view.current;
   return !!c && isRow(r) && r.thread && r.key.startsWith(`${c.id}/`) && !r.key.startsWith(`${c.id}/closed`);
 }
@@ -33,25 +34,35 @@ export function openAsThread(key: string): void {
   else outline.expanded = withKeys(outline.expanded, [key]);
 }
 
-/** Open the container a row is written inside (a folded section's heading, or a row's fold that
- *  may not be a thread yet: newrow.ts). */
+/** Open the container a row is written inside (a folded section's heading, a folded cross-post
+ *  group, or a row's fold that may not be a thread yet: newrow.ts). */
 export function openContainer(key: string): void {
   const line = outline.rows.find((r) => r.key === key);
   if (line && "heading" in line) folds.set(line.heading, false);
+  else if (isGroup(line)) outline.shut = outline.shut.filter((k) => k !== key);
   else openAsThread(key);
 }
 
-/** l: open the selected thread's fold (or a long entry, in full, or the quiet line); if it's
+function stepIntoOpen(r: Line): void {
+  const next = outline.rows[outline.selIndex + 1];
+  if (isGroup(r)) {
+    if (next?.visualDepth === r.visualDepth + 1) move(1);
+    return;
+  }
+  if (isRow(r) && !r.thread) return;
+  if (next?.depth === r.depth + 1) move(1);
+  else if (r.section === "areas") flash("No threads in it, [[↵]] to go in");
+  else flash("Empty thread, [[↵]] to go in and write there");
+}
+
+/** l: open the selected fold (thread, cross-post group, long entry, or quiet line); if it's
  *  already open, step into it. */
 export function openFold(): void {
   const r = outline.selLine;
   if (!r) return;
   if (notAFold(r)) return moreOn(r);
   if (!r.expanded) setOpen(r.key, true);
-  else if (isRow(r) && !r.thread) return;
-  else if (outline.rows[outline.selIndex + 1]?.depth === r.depth + 1) move(1);
-  else if (r.section === "areas") flash("No threads in it, [[↵]] to go in");
-  else flash("Empty thread, [[↵]] to go in and write there");
+  else stepIntoOpen(r);
 }
 
 /** A line that isn't an entry's fold: a task line, a section's heading. */
@@ -66,15 +77,24 @@ function moreOn(r: Line): void {
   }
 }
 
-/** h: fold an open thread (or a section, on its heading); otherwise go to what this row sits
- *  under: its thread, or at Today, its section's heading. */
+function parentOfClosed(r: Line): string | undefined {
+  if (isGroup(r)) return r.parentKey ?? (!outline.logged && r.section ? `section:${r.section}` : undefined);
+  if (isRow(r) && r.groupKey) return r.groupKey;
+  if (r.depth > 0) return r.key.slice(0, r.key.lastIndexOf("/"));
+  return !outline.logged && r.section ? `section:${r.section}` : undefined;
+}
+
+/** h / zc: fold an open thread, cross-post group, or section; otherwise jump up to what this line
+ *  sits under (its cross-post group, parent row, or section heading). */
 export function closeFold(): void {
   const r = outline.selLine;
   if (!r) return;
   if ("heading" in r) folds.set(r.heading, true);
   else if (r.expanded) setOpen(r.key, false);
-  else if (r.depth > 0) outline.selectedKey = r.key.slice(0, r.key.lastIndexOf("/"));
-  else if (!outline.logged && r.section) outline.selectedKey = `section:${r.section}`;
+  else {
+    const up = parentOfClosed(r);
+    if (up) outline.selectedKey = up;
+  }
 }
 
 export function toggleFold(): void {
@@ -91,15 +111,29 @@ export function openAllVisible(): void {
   outline.shut = [];
   outline.expanded = withKeys(
     expanded,
-    rows.filter((r) => (isRow(r) ? r.thread : !("task" in r) && !("heading" in r))).map((r) => r.key),
+    rows.filter((r) => (isRow(r) ? r.thread : !("task" in r) && !("heading" in r) && !isGroup(r))).map((r) => r.key),
   );
 }
 
+const isTopLevelLine = (l: Line): boolean =>
+  "heading" in l || "quiet" in l || (isGroup(l) && !l.parentKey) || (isRow(l) && l.depth === 0 && !l.groupKey);
+
+/** Enclosing top-level line at or above `selIndex` (strictly decreasing index scan: cannot loop). */
+function topAncestorKey(rows: readonly Line[], selIndex: number): string | null {
+  for (let i = Math.min(selIndex, rows.length - 1); i >= 0; i--) {
+    const line = rows[i];
+    if (line && isTopLevelLine(line)) return line.key;
+  }
+  return null;
+}
+
 export function closeAll(): void {
-  const { found, allRows, rows } = outline;
+  const { found, allRows, rows, selIndex } = outline;
+  const top = topAncestorKey(rows, selIndex);
   outline.expanded = closedUnder(found ? [...allRows, ...rows] : allRows, outline.expanded);
   outline.shut = withKeys(
     outline.shut,
     allRows.filter(byDefault).map((r) => r.key),
   );
+  if (top && outline.rows.some((r) => r.key === top)) outline.selectedKey = top;
 }

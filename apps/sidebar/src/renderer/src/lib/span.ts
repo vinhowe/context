@@ -46,9 +46,8 @@ const PER_LINE = 48;
 export function guess(row: Line): number {
   if (!isRow(row) || row.thread) return 25;
   const e = row.entry;
-  const crossPosts = e.filings.size > 1 ? 18 : 0;
   const notes = e.versions > 1 ? 18 : 0;
-  return textHeight(e.text) + crossPosts + notes + e.attachments.length * 200;
+  return textHeight(e.text) + notes + e.attachments.length * 200;
 }
 
 /** Text's height, by text (kept: the rows are guessed again whenever they change). */

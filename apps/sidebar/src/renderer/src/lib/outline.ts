@@ -5,9 +5,9 @@
 // the structure, whole: every area, whatever shows above it too, keyed apart (`areas/…`); its
 // folds hold the threads inside an area (areas.ts), and its quiet areas sit behind one line that
 // opens like a fold.
-import { isRow, type Line } from "./lines";
+import { isGroup, isRow, type CrossPost, type Line } from "./lines";
 
-export { isRow, type Line } from "./lines";
+export { isGroup, isRow, type GroupLine, type Line } from "./lines";
 import { isThread, type Entry, type Id, type Model } from "$shared/model";
 import type { Areas } from "./areas";
 import { dayKey } from "./time";
@@ -37,11 +37,17 @@ export interface Row {
   key: string;
   entry: Entry;
   depth: number;
+  /** Visual indentation column (model depth plus enclosing Glance / GroupLine offsets). */
+  visualDepth: number;
   context: Id | null;
   thread: boolean;
   expanded: boolean;
   /** At Today, the section it's in (rows in an open fold are in their top row's). */
   section: Section | null;
+  /** Enclosing cross-post GroupLine key, when this row sits directly under a `🔁` group header. */
+  groupKey?: string;
+  /** Canonical cross-post parents shown by this row's enclosing GroupLine. */
+  crossPosts?: readonly CrossPost[];
   /** An open fold showing only its newest entries: how many earlier ones it leaves out. */
   earlier?: number;
   /** On a Recent row, the areas it's inside, named. */
@@ -143,6 +149,7 @@ class Rows {
         key,
         entry: e,
         depth,
+        visualDepth: depth,
         context,
         thread,
         expanded,
@@ -188,7 +195,7 @@ class Rows {
     if (!crossed.length) return;
     const key = `${thread}/closed`;
     const expanded = this.open.has(key);
-    this.out.push({ key, depth: 0, expanded, section: null, quiet: crossed.length, words: "closed" });
+    this.out.push({ key, depth: 0, visualDepth: 0, expanded, section: null, quiet: crossed.length, words: "closed" });
     if (expanded) this.add(crossed, 1, thread, key);
   }
 
@@ -196,7 +203,7 @@ class Rows {
   quiet(areas: readonly Entry[]): void {
     if (!areas.length || !this.section) return;
     const expanded = this.open.has(QUIET);
-    this.out.push({ key: QUIET, depth: 0, expanded, section: this.section, quiet: areas.length });
+    this.out.push({ key: QUIET, depth: 0, visualDepth: 0, expanded, section: this.section, quiet: areas.length });
     if (expanded) this.add(areas, 1, null, QUIET);
   }
 }
@@ -260,7 +267,8 @@ export function nearestShown(all: Line[], shown: Line[], key: string): string | 
 }
 
 /** Where a log's days and sittings start, among its top-level rows (a filter's: the days and
- *  sittings they're from). */
+ *  sittings they're from). If a top-level row is immediately preceded by its GroupLine, the break
+ *  attaches to that GroupLine so dividers never split a group header from its first bullet. */
 export function buildLayout(rows: readonly Line[]): Layout {
   const rowDay = new Set<number>();
   const rowTime = new Set<number>();
@@ -269,14 +277,16 @@ export function buildLayout(rows: readonly Line[]): Layout {
   let last = -Infinity;
   rows.forEach((r, i) => {
     if (r.depth > 0 || !isRow(r)) return;
+    const prev = rows[i - 1];
+    const target = isGroup(prev) && prev.key === r.groupKey ? i - 1 : i;
     const d = dayKey(r.entry.createdAt);
     const day = d !== lastDay;
-    if (day) rowDay.add(i);
+    if (day) rowDay.add(target);
     lastDay = d;
     // A thread row sits where the thread was made, which isn't something done here.
     if (r.thread) return;
     const at = Date.parse(r.entry.createdAt);
-    if (day || at - last >= SITTING_GAP) rowTime.add(i);
+    if (day || at - last >= SITTING_GAP) rowTime.add(target);
     last = Math.max(last, at);
   });
   return { rowDay, rowTime };

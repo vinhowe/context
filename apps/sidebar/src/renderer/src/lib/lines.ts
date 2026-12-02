@@ -1,14 +1,36 @@
-// What the outline's lines are (outline.ts makes them): rows, each an entry, and the lines that
-// aren't entries (section headings, By area's quiet line and a thread's closed one, the "more"
-// lines), which j/k stop on too, though keys about entries pass them by.
+// What the outline's lines are (outline.ts makes them, crossposts.ts groups them): rows (each an
+// entry), cross-post group headers, section headings, and quiet lines. j/k stop on every line;
+// keys about entries act only on rows.
+import type { Id } from "$shared/model";
 import type { HeadingLine } from "./headings";
 import type { Row, Section } from "./outline";
+
+export interface CrossPost {
+  id: Id;
+  title: string;
+}
+
+/** Not an entry: a selectable, foldable parent header grouping consecutive sibling rows that share
+ *  the same cross-post parents (e.g. `🔁 research`). */
+export interface GroupLine {
+  key: string;
+  depth: number;
+  visualDepth: number;
+  expanded: boolean;
+  section: Section | null;
+  context: Id | null;
+  parentKey: string | null;
+  parents: readonly CrossPost[];
+  count: number;
+  firstEntry: Id;
+}
 
 /** Not an entry: one line standing for By area's quiet areas, or a thread's crossed-off entries
  *  ("3 closed"), opened like a fold. */
 interface QuietLine {
   key: string;
   depth: 0;
+  visualDepth: number;
   expanded: boolean;
   section: Section | null;
   quiet: number;
@@ -16,6 +38,7 @@ interface QuietLine {
   words?: string;
 }
 
-/** What j/k move through: rows, section headings and the quiet line. */
-export type Line = Row | HeadingLine | QuietLine;
+/** What j/k move through: rows, cross-post group headers, section headings, and the quiet line. */
+export type Line = Row | GroupLine | HeadingLine | QuietLine;
 export const isRow = (l: Line | undefined): l is Row => !!l && "entry" in l;
+export const isGroup = (l: Line | undefined): l is GroupLine => !!l && "parents" in l;

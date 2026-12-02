@@ -136,3 +136,7 @@ S(
   "O on a cross-posted row inherits Recipes; ⇧Tab steps out to plain Groceries; empty ↵ exits",
   k("O", "Shift+Tab", "Enter"),
 );
+S("Tab on garlic under Recipes: Recipes GroupLine stays visible while garlic nests under olive oil", k("Tab"));
+S("⇧Tab on nested garlic: steps back out into the Recipes GroupLine", k("Shift+Tab"));
+S("k up to Recipes GroupLine and zc: folds the entire Recipes run with its count", k("k", "k", "k", "z", "c"));
+S("zo on folded Recipes GroupLine: reopens the entire Recipes run", k("z", "o"));
