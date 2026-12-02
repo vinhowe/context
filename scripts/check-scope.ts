@@ -52,7 +52,7 @@ const LINT_EXTS = new Set([".ts", ".mts", ".cts", ".svelte", ".js", ".mjs", ".cj
 const FORMAT_EXTS = new Set([...LINT_EXTS, ".json", ".css", ".md", ".html", ".yaml", ".yml"]);
 const KNIP_EXTS = new Set([...LINT_EXTS, ".json", ".css"]);
 const IGNORED_PATH_RE =
-  /(^|\/)(node_modules|dist|out|build|release|target|vendor|\.svelte-kit|\.svelte-check|\.wrangler|\.claude)\//;
+  /(^|\/)(node_modules|dist|out|build|release|target|vendor|\.data|\.local|\.svelte-kit|\.svelte-check|\.wrangler|\.claude)\//;
 const KNIP_RESOLUTION_RE =
   /(^|\/)(package\.json|tsconfig[^/]*\.json|knip\.ts|\.gitignore|pnpm-lock\.yaml|pnpm-workspace\.yaml)$/;
 
