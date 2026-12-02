@@ -3,11 +3,14 @@
   // from normal mode; :q! discards. j/k past the first/last line save and hand off to the
   // neighboring entry, so a thread edits like one buffer. # files it into a thread there and then
   // (mention.svelte.ts), as in the entry box; [[ refers to an entry, found by what it says
-  // (linkpick.svelte.ts), drawn as a chip, and gd on a chip goes to it (refwidget.ts). ⇧↵ (with
-  // `onnext`) keeps it and starts a new row after it (newrow.ts); ↵ is a new line. Tab / ⇧Tab
-  // (with `onshift`) take its row a level in or out (nesting.ts).
+  // (linkpick.svelte.ts), drawn as a chip, and gd on a chip goes to it (refwidget.ts). ↵ (with
+  // `onnext`) keeps it and starts a new row after it (newrow.ts); ⇧↵ is a new line. On an empty
+  // new row (`choosing`), a single Esc exits straight to outline normal mode. Tab / ⇧Tab (with
+  // `onshift`) take its row a level in or out (nesting.ts).
   import { onDestroy, onMount } from "svelte";
+  import { insertNewlineAndIndent } from "@codemirror/commands";
   import type { EditorView } from "@codemirror/view";
+  import { insertNewlineContinueMarkup } from "@context/editor";
   import type { Id } from "$shared/model";
   import { createEditor, type VimMode } from "./editor";
   import { mention, mentionKey, watchMention } from "./mention.svelte";
@@ -83,10 +86,21 @@
     return true;
   }
 
-  /** The keys this editor takes ahead of vim: ⇧↵, Tab and ⇧Tab, where they're wanted. */
+  /** ⇧↵ (when ↵ starts the next row): insert a new line inside the entry (continuing lists). */
+  function newline(): boolean {
+    if (!view) return false;
+    return insertNewlineContinueMarkup(view) || insertNewlineAndIndent(view);
+  }
+
+  /** The keys this editor takes ahead of vim: ↵ (next row), ⇧↵ (new line), Tab and ⇧Tab. */
   function rowKeys(): { key: string; run: () => boolean }[] {
     return [
-      ...(onnext ? [{ key: "Shift-Enter", run: next }] : []),
+      ...(onnext
+        ? [
+            { key: "Enter", run: next },
+            { key: "Shift-Enter", run: newline },
+          ]
+        : []),
       ...(onshift
         ? [
             { key: "Tab", run: () => shift(1) },
@@ -96,13 +110,25 @@
     ];
   }
 
-  /** ⇧↵: done here, and on to a new row. */
+  /** ↵: done here, and on to a new row. */
   function next(): boolean {
     if (!done && view && onnext) {
       done = true;
       used("write.next");
       onnext(view.state.doc.toString());
     }
+    return true;
+  }
+
+  const plainEscape = (e: KeyboardEvent): boolean =>
+    e.key === "Escape" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey;
+
+  /** Single Esc on an empty new row: exit straight to outline normal mode (nothing to Vim-edit). */
+  function leaveEmpty(e: KeyboardEvent): boolean {
+    if (!choosing || !plainEscape(e) || !view || view.state.doc.length > 0) return false;
+    if (e.target instanceof Element && e.target.closest(".cm-vim-panel")) return false;
+    used("write.leave-empty", "Esc");
+    finish(true);
     return true;
   }
 
@@ -152,7 +178,7 @@
           : undefined,
       },
     });
-    // The # and [[ pickers' keys, ahead of vim while one's open here.
+    // The # and [[ pickers' keys, and single-Esc on an empty new row, ahead of vim.
     el.addEventListener(
       "keydown",
       (e) => {
@@ -161,9 +187,10 @@
           e.stopPropagation();
           return;
         }
-        if (mention.target?.editor !== view || !mentionKey(e)) return;
-        e.preventDefault();
-        e.stopPropagation();
+        if ((mention.target?.editor === view && mentionKey(e)) || leaveEmpty(e)) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
       },
       { capture: true },
     );

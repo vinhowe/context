@@ -55,7 +55,7 @@ export const AREAS = {
   },
   Writing: {
     "write.new": "o O: a new row, written in place",
-    "write.next": "⇧↵ writing a row: the next row",
+    "write.next": "↵ writing a row: the next row",
     "write.box": "n: the entry box",
     "row.indent": "Tab ⇧Tab, >> <<: a row a level in or out",
     "write.send": "⌘↵ or :w in the entry box",
