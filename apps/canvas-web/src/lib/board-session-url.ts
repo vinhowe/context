@@ -1,5 +1,5 @@
 import type { BoardSummary } from "./boards-api.ts";
-import { PERF_STRESS_BOARD_ID, PERF_STRESS_BOARD_TITLE } from "./dev-stress-board.ts";
+import { getVirtualStressBoardTitle, isVirtualStressBoardId } from "./dev-stress-board.ts";
 import { getCanvasHostConfig } from "./host-config.ts";
 
 const LAST_BOARD_STORAGE_KEY = "canvas:last-board-id";
@@ -37,7 +37,7 @@ export function readBoardIdFromUrl(search?: string): string {
 export function writeBoardIdToUrl(boardId: string, replace = false): void {
   if (typeof window === "undefined") return;
   if (!getCanvasHostConfig().syncUrl) {
-    if (boardId !== PERF_STRESS_BOARD_ID) writeStoredBoardId(boardId);
+    if (!isVirtualStressBoardId(boardId)) writeStoredBoardId(boardId);
     return;
   }
   const url = new URL(window.location.href);
@@ -66,7 +66,8 @@ export function pickFallbackBoard(
 
 /** Resolve a board title for HUD display with a clean fallback when metadata has not loaded. */
 export function resolveBoardTitle(boards: readonly BoardSummary[], boardId: string): string {
-  if (boardId === PERF_STRESS_BOARD_ID) return PERF_STRESS_BOARD_TITLE;
+  const virtualTitle = getVirtualStressBoardTitle(boardId);
+  if (virtualTitle) return virtualTitle;
   const fallback = boardId === "home" ? "Home" : boardId;
   return boards.find((b) => b.id === boardId)?.title ?? fallback;
 }

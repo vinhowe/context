@@ -2,14 +2,18 @@
   import { Button, FloatingBar } from "@context/ui";
   import { Activity, X } from "@lucide/svelte";
   import { onMount } from "svelte";
+  import type { StressPresetId } from "#lib/dev-stress-board";
   import { getCanvasHostConfig } from "#lib/host-config";
   import { drawPerfSparkline, isPerfHudDevEnvironment, readPerfHudEnabled, writePerfHudEnabled } from "#lib/perf-hud";
   import type { PerfHitchRecord } from "#lib/perf-telemetry";
 
   const {
-    isStressBoard = false,
-    onOpenStressBoard,
-  }: { isStressBoard?: boolean | undefined; onOpenStressBoard?: (() => void) | undefined } = $props();
+    activeStressPreset = null,
+    onOpenStressPreset,
+  }: {
+    activeStressPreset?: StressPresetId | null | undefined;
+    onOpenStressPreset?: ((preset: StressPresetId) => void) | undefined;
+  } = $props();
 
   const GRAPH_W = 112;
   const GRAPH_H = 24;
@@ -128,28 +132,6 @@
             <span>{`${stats.hitchMsPerSec.toFixed(1)} ms/s`}</span>
             <span class="text-muted-foreground">{`(1s peak ${stats.worst1sHitchMsPerSec.toFixed(0)})`}</span>
           </span>
-          <div class="flex items-center gap-2">
-            {#if onOpenStressBoard}
-              <button
-                type="button"
-                class="cursor-pointer text-2xs text-primary hover:underline"
-                title="Open or reset ephemeral virtual perf stress board (never persisted)"
-                onclick={() => {
-                  onOpenStressBoard();
-                  resetSamples();
-                }}
-              >
-                {isStressBoard ? "Reset stress" : "Stress board"}
-              </button>
-            {/if}
-            <button
-              type="button"
-              class="cursor-pointer text-2xs text-muted-foreground hover:text-foreground"
-              onclick={resetSamples}
-            >
-              Clear
-            </button>
-          </div>
         </div>
         <div class="mt-1.5 flex items-center gap-2 text-2xs text-muted-foreground">
           <span>{`Input P95: ${stats.p95InputMs.toFixed(1)}ms`}</span>
@@ -158,7 +140,7 @@
         {#if recentHitches.length === 0}
           <p class="mt-2 text-2xs text-muted-foreground">No hitches over budget in current window.</p>
         {:else}
-          <ul class="mt-2 flex flex-col gap-1">
+          <ul class="mt-2 flex max-h-72 flex-col gap-1 overflow-y-auto">
             {#each recentHitches as h (h.tsMs)}
               <li class="flex flex-col rounded-sm bg-muted/40 px-1.5 py-1 text-2xs">
                 <div class="flex items-center justify-between gap-2">
@@ -181,6 +163,50 @@
             {/each}
           </ul>
         {/if}
+        <div
+          data-perf-popover-footer
+          class="mt-2 flex items-center justify-between gap-2 border-t border-border pt-1.5"
+        >
+          <div class="flex items-center gap-1">
+            {#if onOpenStressPreset}
+              <button
+                type="button"
+                data-perf-stress-btn="standard"
+                class="cursor-pointer rounded-sm px-1.5 py-0.5 text-2xs transition-colors {activeStressPreset ===
+                'standard'
+                  ? 'bg-primary/15 font-medium text-primary'
+                  : 'text-primary hover:bg-muted/60'}"
+                onclick={() => {
+                  onOpenStressPreset("standard");
+                  resetSamples();
+                }}
+              >
+                {activeStressPreset === "standard" ? "Reset 1x" : "Stress 1x"}
+              </button>
+              <button
+                type="button"
+                data-perf-stress-btn="mega"
+                class="cursor-pointer rounded-sm px-1.5 py-0.5 text-2xs transition-colors {activeStressPreset === 'mega'
+                  ? 'bg-primary/15 font-medium text-primary'
+                  : 'text-primary hover:bg-muted/60'}"
+                onclick={() => {
+                  onOpenStressPreset("mega");
+                  resetSamples();
+                }}
+              >
+                {activeStressPreset === "mega" ? "Reset 10x" : "Mega 10x"}
+              </button>
+            {/if}
+          </div>
+          <button
+            type="button"
+            data-perf-clear-btn
+            class="cursor-pointer rounded-sm px-1.5 py-0.5 text-2xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+            onclick={resetSamples}
+          >
+            Clear
+          </button>
+        </div>
       </div>
     {/if}
 

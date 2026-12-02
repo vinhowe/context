@@ -1,18 +1,44 @@
-import { buildVirtualStressScene } from "./dev-stress-scene.ts";
+import { buildVirtualStressScene, type StressPresetId } from "./dev-stress-scene.ts";
 import { getCanvasHostConfig } from "./host-config.ts";
 import { type BlobCache, computeSha256Hex } from "./media/blob-cache.ts";
 import { isPerfHudDevEnvironment } from "./perf-hud.ts";
 import type { CanvasSyncHandle, SyncTransportCallbacks } from "./sync.ts";
 import type { CanvasBridge } from "./wasm/bridge.ts";
 
-export { buildVirtualStressScene } from "./dev-stress-scene.ts";
+export { buildVirtualStressScene, type StressPresetId } from "./dev-stress-scene.ts";
 
 export const PERF_STRESS_BOARD_ID = "dev:perf-stress";
-export const PERF_STRESS_BOARD_TITLE = "Perf Stress Benchmark (Virtual)";
+export const PERF_STRESS_MEGA_BOARD_ID = "dev:perf-stress-mega";
+const PERF_STRESS_BOARD_TITLE = "Perf Stress Benchmark (Virtual)";
+const PERF_STRESS_MEGA_BOARD_TITLE = "Mega 10x Stress Benchmark (Virtual)";
 
-/** True only in dev environments for the ephemeral in-memory stress benchmark board. */
+/** Map a stress preset name to its virtual board ID. */
+export function boardIdForStressPreset(preset: StressPresetId): string {
+  return preset === "mega" ? PERF_STRESS_MEGA_BOARD_ID : PERF_STRESS_BOARD_ID;
+}
+
+/** Resolve which virtual stress preset a board ID represents, or `null` for normal boards. */
+export function getStressPresetForBoardId(boardId: string): StressPresetId | null {
+  if (boardId === PERF_STRESS_BOARD_ID) return "standard";
+  if (boardId === PERF_STRESS_MEGA_BOARD_ID) return "mega";
+  return null;
+}
+
+/** True when `boardId` matches a virtual stress benchmark board ID (independent of host env). */
+export function isVirtualStressBoardId(boardId: string): boolean {
+  return getStressPresetForBoardId(boardId) !== null;
+}
+
+/** Display title for a virtual stress board ID, or `null` for normal boards. */
+export function getVirtualStressBoardTitle(boardId: string): string | null {
+  if (boardId === PERF_STRESS_BOARD_ID) return PERF_STRESS_BOARD_TITLE;
+  if (boardId === PERF_STRESS_MEGA_BOARD_ID) return PERF_STRESS_MEGA_BOARD_TITLE;
+  return null;
+}
+
+/** True only in dev environments for an ephemeral in-memory stress benchmark board. */
 export function isVirtualStressBoard(boardId: string): boolean {
-  if (boardId !== PERF_STRESS_BOARD_ID) return false;
+  if (!isVirtualStressBoardId(boardId)) return false;
   const host = getCanvasHostConfig();
   return isPerfHudDevEnvironment({ apiBaseUrl: host.apiBaseUrl, wsBaseUrl: host.wsBaseUrl });
 }
@@ -185,8 +211,12 @@ function getProceduralBlobs(): Promise<readonly ProceduralBlob[]> {
 export function createVirtualStressSync(
   bridge: CanvasBridge,
   callbacks: SyncTransportCallbacks,
-  blobCache?: BlobCache,
+  options?: { boardId?: string | undefined; blobCache?: BlobCache | undefined } | BlobCache,
 ): CanvasSyncHandle {
+  const isBlobCache = options !== undefined && "putLocal" in options;
+  const boardId = isBlobCache ? PERF_STRESS_BOARD_ID : (options?.boardId ?? PERF_STRESS_BOARD_ID);
+  const blobCache = isBlobCache ? options : options?.blobCache;
+  const preset: StressPresetId = getStressPresetForBoardId(boardId) ?? "standard";
   const state = { disposed: false };
   const isDisposed = (): boolean => state.disposed;
   return {
@@ -198,11 +228,14 @@ export function createVirtualStressSync(
           await Promise.all(blobs.map((b) => blobCache.putLocal(b.sha256, "image/png", b.bytes)));
         }
         if (isDisposed()) return;
-        const scene = buildVirtualStressScene(blobs.map((b) => b.sha256));
+        const scene = buildVirtualStressScene(
+          blobs.map((b) => b.sha256),
+          preset,
+        );
         bridge.receiveSyncMsg(
           JSON.stringify({
             type: "snapshot",
-            board_id: PERF_STRESS_BOARD_ID,
+            board_id: boardId,
             server_seq: 1,
             nodes: scene.nodes,
             acked_ops: [],
