@@ -67,6 +67,22 @@ export function readCommitApps(gitDir: string, sha: string): string[] | null {
   }
 }
 
+/**
+ * Read the one-line commit subject for a SHA from git.
+ * Returns `null` when git cannot resolve the commit.
+ */
+export function readCommitSubject(gitDir: string, sha: string): string | null {
+  try {
+    const out = execFileSync("git", ["--git-dir", gitDir, "show", "-s", "--format=%s", sha], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    return out.length > 0 ? out : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Collect all unique deployable target apps affected by an issue in deterministic order. */
 export function deriveTargetApps(issue: Pick<Issue, "app" | "tags">, commitApps: readonly string[]): string[] {
   const found: string[] = [];

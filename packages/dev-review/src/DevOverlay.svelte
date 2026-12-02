@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import CaptureHud from "./CaptureHud.svelte";
   import { type CopyReviewAdapter, getCopyStore } from "./copy-store.svelte";
+  import DevBuildPopover from "./DevBuildPopover.svelte";
   import DevFeedbackDrawer from "./DevFeedbackDrawer.svelte";
   import DevInspectorPopover from "./DevInspectorPopover.svelte";
   import DevPill from "./DevPill.svelte";
@@ -16,7 +17,9 @@
   interface Props {
     copy?: CopyReviewAdapter | undefined;
     app?: string | undefined;
+    branch?: string | undefined;
     commit?: string | undefined;
+    dirty?: boolean | undefined;
     transport?: ReviewTransport | undefined;
     feedbackEndpoint?: string | undefined;
     feedbackFileLabel?: string | undefined;
@@ -28,7 +31,9 @@
   const {
     copy,
     app,
+    branch,
     commit,
+    dirty,
     transport,
     feedbackEndpoint = "/__dev/feedback",
     feedbackFileLabel,
@@ -134,6 +139,10 @@
       e.preventDefault();
       e.stopPropagation();
       devFeedback.drawerOpen = false;
+    } else if (devFeedback.buildPopoverOpen) {
+      e.preventDefault();
+      e.stopPropagation();
+      devFeedback.buildPopoverOpen = false;
     }
   }
 
@@ -177,7 +186,9 @@
       endpoint: feedbackEndpoint,
       feedbackLabel: feedbackFileLabel,
       app,
+      branch,
       commit,
+      dirty,
       transport: activeTransport,
       onCopyOverrides: (overrides) => activeCopy?.applyOverrides?.(overrides),
     });
@@ -239,6 +250,10 @@
   <DevFeedbackDrawer />
 {/if}
 
+{#if devFeedback.buildPopoverOpen}
+  <DevBuildPopover />
+{/if}
+
 <DevPill
   {app}
   inspecting={devFeedback.inspecting}
@@ -246,6 +261,10 @@
   openPinCount={devFeedback.openPins.length}
   {copiedPrompt}
   feedbackFileLabel={devFeedback.feedbackLabel}
+  buildBranch={devFeedback.buildBranch}
+  buildCommit={devFeedback.buildCommit}
+  buildDirty={devFeedback.buildDirty}
+  buildOpen={devFeedback.buildPopoverOpen}
   {anchor}
   {offset}
   {wrapperClass}
@@ -253,8 +272,10 @@
   onRegionCapture={startRegionCapture}
   onQuickIssue={() => void devFeedback.openQuickIssue(true)}
   onToggleDrawer={() => {
+    devFeedback.buildPopoverOpen = false;
     devFeedback.drawerOpen = !devFeedback.drawerOpen;
   }}
+  onToggleBuild={() => devFeedback.toggleBuildPopover()}
   onCopyPrompt={() => void copyAgentPrompt()}
 />
 

@@ -17,9 +17,9 @@ const issuesHub = process.env.CONTEXT_HUB_URL ?? process.env.NOTE_HUB_URL ?? "ht
 const publicUrl = process.env.AGENTS_PUBLIC_URL ? new URL(process.env.AGENTS_PUBLIC_URL) : null;
 
 const repoRoot = NodeURL.fileURLToPath(new URL("../..", import.meta.url));
-const buildCommit = (() => {
+const readGit = (args: string[]): string => {
   try {
-    return execFileSync("git", ["rev-parse", "HEAD"], {
+    return execFileSync("git", args, {
       cwd: repoRoot,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
@@ -27,10 +27,31 @@ const buildCommit = (() => {
   } catch {
     return "";
   }
-})();
+};
+const firstNonEmpty = (...values: (string | undefined)[]): string => {
+  for (const v of values) {
+    const trimmed = v?.trim();
+    if (trimmed) return trimmed;
+  }
+  return "";
+};
+const buildCommit = firstNonEmpty(process.env.BUILD_COMMIT, readGit(["rev-parse", "HEAD"]));
+const buildBranch = firstNonEmpty(
+  process.env.BUILD_BRANCH,
+  readGit(["symbolic-ref", "--short", "HEAD"]),
+  readGit(["rev-parse", "--abbrev-ref", "HEAD"]),
+);
+const buildDirty =
+  process.env.BUILD_DIRTY !== undefined
+    ? process.env.BUILD_DIRTY.trim() === "1"
+    : readGit(["status", "--porcelain"]).length > 0;
 
 export default defineConfig({
-  define: { __BUILD_COMMIT__: JSON.stringify(buildCommit) },
+  define: {
+    __BUILD_COMMIT__: JSON.stringify(buildCommit),
+    __BUILD_BRANCH__: JSON.stringify(buildBranch),
+    __BUILD_DIRTY__: JSON.stringify(buildDirty),
+  },
   plugins: [
     tailwindcss(),
     // The repo's copy catalog (virtual:copy-catalog) and, in dev, the inspector's feedback pins.

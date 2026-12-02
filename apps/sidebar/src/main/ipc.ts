@@ -1,5 +1,5 @@
 // Main's side of the IPC contract ($shared/ipc): every request and command the renderer can make.
-import { BrowserWindow, clipboard, ipcMain, session, shell, type WebContents } from "electron";
+import { BaseWindow, BrowserWindow, clipboard, ipcMain, session, shell, type WebContents } from "electron";
 import { ASSET_NAME, assetName } from "@context/hub/protocol";
 import type { Commands, Requests, StoreOptions } from "$shared/ipc";
 import { MAX_ASSET, type Assets } from "./assets.js";
@@ -90,13 +90,22 @@ export function registerReviewIpc(review: ReviewSync): void {
   answer("review:create", (input) => review.createPin(input));
   answer("review:dismiss", (id) => review.dismissPin(id));
   answer("review:copy", (update) => review.saveCopy(update));
+  answer("review:build-info", (sha, app) => review.fetchBuildInfo(sha, app));
   ipcMain.handle("review:capture", async (e, rect?: { x: number; y: number; width: number; height: number }) => {
-    const win = BrowserWindow.fromWebContents(e.sender);
-    if (!win || win.isDestroyed()) return null;
-    const img = rect ? await win.webContents.capturePage(rect) : await win.webContents.capturePage();
+    if (e.sender.isDestroyed()) return null;
+    const img = rect ? await e.sender.capturePage(rect) : await e.sender.capturePage();
     if (img.isEmpty()) return null;
     return { bytes: new Uint8Array(img.toPNG()), ext: "png" };
   });
+}
+
+function windowForSender(sender: WebContents): BaseWindow | null {
+  const bw = BrowserWindow.fromWebContents(sender);
+  if (bw) return bw;
+  for (const win of BaseWindow.getAllWindows()) {
+    if (win.contentView.children.some((c) => "webContents" in c && c.webContents === sender)) return win;
+  }
+  return null;
 }
 
 /** A window with a private thread on its page is out of any screenshot or screen share; otherwise
@@ -104,7 +113,7 @@ export function registerReviewIpc(review: ReviewSync): void {
  *  says. */
 function registerCaptureIpc(): void {
   ipcMain.on("attention:private", (e, on: unknown) => {
-    BrowserWindow.fromWebContents(e.sender)?.setContentProtection(on === true);
+    windowForSender(e.sender)?.setContentProtection(on === true);
   });
 }
 

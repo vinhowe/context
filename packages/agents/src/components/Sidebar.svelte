@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
 
   import { nav } from "../keys/nav.svelte";
@@ -31,11 +32,13 @@
     localId,
     hasOutliner = false,
     hasCanvas = false,
+    navExtra,
     onExit,
   }: {
     localId: EnvironmentId | null;
     hasOutliner?: boolean | undefined;
     hasCanvas?: boolean | undefined;
+    navExtra?: Snippet | undefined;
     onExit?: (() => void) | undefined;
   } = $props();
 
@@ -217,7 +220,7 @@
     }}
   >
     <SidebarHeader {onExit} />
-    <SidebarNavActions {hasOutliner} {hasCanvas} />
+    <SidebarNavActions {hasOutliner} {hasCanvas} extra={navExtra} />
     <div class="min-h-0 flex-1 overflow-y-auto pb-3" bind:this={list}>
       {#each sections as section (section.machine.id)}
         <div data-machine={section.machine.id}>

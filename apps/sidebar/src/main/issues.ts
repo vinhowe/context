@@ -19,6 +19,8 @@ import {
   type IssueContext,
 } from "@context/issues";
 import type {
+  ReviewBuildIssue,
+  ReviewBuildSummary,
   ReviewCopyEntry,
   ReviewCopyUpdate,
   ReviewIntent,
@@ -79,20 +81,71 @@ function readJson<T>(path: string, fallback: T): T {
   }
 }
 
-function buildContext(input: ReviewPinCreate, fallbackCommit: string | null): IssueContext | undefined {
+export interface ReviewBuildMeta {
+  readonly commit: string | null;
+  readonly branch?: string | null;
+  readonly dirty?: boolean;
+}
+
+function normalizeBuildMeta(raw: string | null | ReviewBuildMeta): ReviewBuildMeta {
+  if (typeof raw === "string" || raw === null) return { commit: raw };
+  return raw;
+}
+
+function parseBuildIssue(raw: unknown): ReviewBuildIssue | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.id !== "string" || typeof r.title !== "string" || typeof r.fixSha !== "string") return null;
+  const app = typeof r.app === "string" && r.app.length > 0 ? r.app : undefined;
+  return { id: r.id, title: r.title, fixSha: r.fixSha, ...(app ? { app } : {}) };
+}
+
+function nonEmptyText(v: unknown): string | undefined {
+  return typeof v === "string" && v.length > 0 ? v : undefined;
+}
+
+function parseMissingVerifyCount(v: unknown): number {
+  return typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0;
+}
+
+function parseBuildSummary(raw: unknown): ReviewBuildSummary | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  const sha = nonEmptyText(r.sha);
+  if (!sha || !Array.isArray(r.includedVerify)) return null;
+  const subject = nonEmptyText(r.subject);
+  const onMain = typeof r.onMain === "boolean" ? r.onMain : undefined;
+  const includedVerify = r.includedVerify.map(parseBuildIssue).filter((i): i is ReviewBuildIssue => i !== null);
+  return {
+    sha,
+    ...(subject ? { subject } : {}),
+    ...(onMain !== undefined ? { onMain } : {}),
+    includedVerify,
+    missingVerifyCount: parseMissingVerifyCount(r.missingVerifyCount),
+  };
+}
+
+type ContextTextKey = "branch" | "commit" | "svelteLoc" | "selector" | "copyId" | "text";
+
+function buildContext(input: ReviewPinCreate, fallback: ReviewBuildMeta): IssueContext | undefined {
+  const fields: readonly (readonly [ContextTextKey, string | null | undefined])[] = [
+    ["branch", input.branch ?? fallback.branch],
+    ["commit", input.commit ?? fallback.commit],
+    ["svelteLoc", input.svelteLoc],
+    ["selector", input.selector],
+    ["copyId", input.copyId],
+    ["text", input.text],
+  ];
   const ctx: IssueContext = {};
-  if (input.branch) ctx.branch = input.branch;
-  const commit = input.commit ?? fallbackCommit ?? undefined;
-  if (commit) ctx.commit = commit;
-  if (input.svelteLoc) ctx.svelteLoc = input.svelteLoc;
-  if (input.selector) ctx.selector = input.selector;
-  if (input.copyId) ctx.copyId = input.copyId;
-  if (input.text) ctx.text = input.text;
+  for (const [key, val] of fields) {
+    if (val) ctx[key] = val;
+  }
   return Object.keys(ctx).length ? ctx : undefined;
 }
 
 export class ReviewSync {
   private readonly store: IssueStore;
+  private readonly buildMeta: ReviewBuildMeta;
   private readonly unsentFile: string;
   private readonly cursorFile: string;
   private unsentAssets: string[];
@@ -103,8 +156,9 @@ export class ReviewSync {
     dir: string,
     private readonly hub: string | null,
     private readonly device: string,
-    private readonly buildCommit: string | null = null,
+    buildMeta: string | null | ReviewBuildMeta = null,
   ) {
+    this.buildMeta = normalizeBuildMeta(buildMeta);
     this.store = new IssueStore(dir);
     this.unsentFile = join(dir, "unsent-assets.json");
     this.cursorFile = join(dir, "sync-cursor.json");
@@ -121,9 +175,26 @@ export class ReviewSync {
     return {
       pins: [...this.store.project().values()].map(toPin),
       copy: toCopyMap(this.store.projectCopy()),
-      ...(this.buildCommit ? { commit: this.buildCommit } : {}),
+      ...(this.buildMeta.branch ? { branch: this.buildMeta.branch } : {}),
+      ...(this.buildMeta.commit ? { commit: this.buildMeta.commit } : {}),
+      ...(this.buildMeta.dirty ? { dirty: true } : {}),
       label: this.hub ? `${this.hub}/issues` : this.store.opsPath,
     };
+  }
+
+  async fetchBuildInfo(sha: string, app?: string): Promise<ReviewBuildSummary | null> {
+    if (!this.hub || !sha) return null;
+    try {
+      const params = new URLSearchParams({ sha });
+      if (app) params.set("app", app);
+      const res = await fetch(`${this.hub}/issues/build-info?${params.toString()}`, {
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) return null;
+      return parseBuildSummary((await res.json()) as unknown);
+    } catch {
+      return null;
+    }
   }
 
   private storeImage(image: ReviewPinCreate["image"]): IssueAttachment | null {
@@ -156,7 +227,7 @@ export class ReviewSync {
     const title = input.note.trim() || `${intent} this control`;
     const detail = input.body?.trim();
     const attachments = this.storeImages(input);
-    const context = buildContext(input, this.buildCommit);
+    const context = buildContext(input, this.buildMeta);
     const op: CreateIssueOp = {
       opId: newOpId(),
       at: new Date().toISOString(),

@@ -10,10 +10,29 @@ export interface InitialTargetInput {
   readonly draft: AgentDraftSeed | null;
   readonly openOutliner: number | null;
   readonly openCanvas: number | null;
+  readonly openBrowser?: number | null | undefined;
+  readonly openExtensions?: number | null | undefined;
   readonly hasOutliner: boolean;
   readonly hasCanvas: boolean;
+  readonly hasBrowser?: boolean | undefined;
+  readonly hasExtensions?: boolean | undefined;
   readonly clearSpawning: () => void;
   readonly setDraftSeed: (draft: AgentDraftSeed | null) => void;
+}
+
+function applySurfaceTarget(input: InitialTargetInput): boolean {
+  const openSurface = (open: () => void) => {
+    input.clearSpawning();
+    input.setDraftSeed(null);
+    layout.closeDrawer();
+    open();
+    return true;
+  };
+  if (input.openOutliner && input.hasOutliner) return openSurface(() => route.openOutliner());
+  if (input.openCanvas && input.hasCanvas) return openSurface(() => route.openCanvas());
+  if (input.openBrowser && input.hasBrowser) return openSurface(() => route.openBrowser());
+  if (input.openExtensions && input.hasExtensions) return openSurface(() => route.openExtensions());
+  return false;
 }
 
 /** Apply an external navigation target pushed into `<AgentsView>` by its host window. */
@@ -36,15 +55,7 @@ export function applyInitialTarget(input: InitialTargetInput): void {
     route.openNew();
     nav.focus("form");
     nav.leaveEditor();
-  } else if (input.openOutliner && input.hasOutliner) {
-    input.clearSpawning();
-    input.setDraftSeed(null);
-    layout.closeDrawer();
-    route.openOutliner();
-  } else if (input.openCanvas && input.hasCanvas) {
-    input.clearSpawning();
-    input.setDraftSeed(null);
-    layout.closeDrawer();
-    route.openCanvas();
+  } else {
+    applySurfaceTarget(input);
   }
 }

@@ -11,6 +11,8 @@ import { capture } from "./capture.js";
 import { Cycle } from "./cycle.js";
 import { initDiagnostics } from "./diag.js";
 import { registerIpc, registerLinkIpc, registerLiveFrameIpc, registerReviewIpc } from "./ipc.js";
+import { registerBrowserIpc } from "./browser/ipc.js";
+import { BrowserManager } from "./browser/manager.js";
 import { LiveFrameManager } from "./live-frames.js";
 import { ReviewSync } from "./issues.js";
 import { Icons } from "./links.js";
@@ -30,7 +32,7 @@ import { startPopOuts } from "./popout.js";
 import { watchReminders } from "./remind.js";
 import { restarted, restarting } from "./restart.js";
 import { flushAllSessions } from "./session.js";
-import { readRunningCommit, registerUpdateIpc } from "./update.js";
+import { readRunningBuild, registerUpdateIpc } from "./update.js";
 import { deviceName, placeOf, storeOptions } from "./server.js";
 import { APP_SCHEME, pageUrl, servePages } from "./pages.js";
 import { watchKeyTaps } from "./keytaps.js";
@@ -185,6 +187,13 @@ function startCompanionWindows(
     onPasswordPromptSettled: (id) => agents.send("agents-bridge:ssh-prompt-settled", id),
   });
   agentsBackend.start();
+  browserManager = new BrowserManager({
+    getHostWindow: () => agents.browserWindow(),
+    getHostWebContents: () => agents.shellWebContents(),
+    getShellView: () => agents.shellView(),
+    onTogglePin: () => agents.togglePin(),
+  });
+  registerBrowserIpc(browserManager);
   return { writing, agents };
 }
 
@@ -237,7 +246,7 @@ function start(): void {
   const hubHttp = place.hub ? httpOf(place.hub) : null;
   registerIpc(assets, storeOptions(device, place), sidebar, usage);
   registerUpdateIpc({ mainDir: here, hub: hubHttp, device, beforeRestart: () => prepareShutdown() });
-  registerReviewIpc(new ReviewSync(join(place.data, "issues"), hubHttp, device, readRunningCommit(here)));
+  registerReviewIpc(new ReviewSync(join(place.data, "issues"), hubHttp, device, readRunningBuild(here)));
   liveFrameManager = new LiveFrameManager();
   registerLiveFrameIpc(liveFrameManager);
   writing.restore(); // the writing windows that were open, back where they were
@@ -278,10 +287,12 @@ function keepUp(sidebar: SidebarWindow): void {
 }
 
 let liveFrameManager: LiveFrameManager | null = null;
+let browserManager: BrowserManager | null = null;
 
 /** Unified clean shutdown across ⌘Q (will-quit), SIGTERM/launchctl, and Restart to update. */
 async function prepareShutdown(): Promise<void> {
   liveFrameManager?.disposeAll();
+  browserManager?.dispose();
   flushAllSessions();
   usage?.flush();
   globalShortcut.unregisterAll();

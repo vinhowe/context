@@ -1,9 +1,9 @@
-// The dedicated Agents window: a real, resizable macOS window (like WritingWindows) hosting
-// `@context/agents` on the same Electron process as the Sidebar edge strip.
-// Summoned via `ga`, `gA`, `gi`, `gv`, `:agents`, `:issues`, or the top-right Header button.
+// The dedicated Context window: a real, resizable macOS BaseWindow hosting `@context/agents` in a
+// transparent WebContentsView (`shellView`) so embedded browser tabs can sit below or above the
+// shell in z-order with 0ms flips and zero screenshot capture.
 // Pre-warmed hidden after the Sidebar loads so opening is instant; closing hides it so running
 // sessions and the live issues stream stay warm; bounds persist in `agents-window.json`.
-import { app, BrowserWindow, ipcMain, nativeTheme, type Rectangle } from "electron";
+import { app, BaseWindow, ipcMain, nativeTheme, WebContentsView, type Rectangle, type WebContents } from "electron";
 import { join } from "node:path";
 import type { AgentsOpenTarget } from "$shared/ipc";
 import { SessionStore } from "./session.js";
@@ -19,21 +19,25 @@ interface Kept {
 
 const surfaceColor = () => (nativeTheme.shouldUseDarkColors ? "#171717" : "#fafafa");
 
+const AGENTS_OPEN_KINDS = new Set([
+  "focus",
+  "outliner",
+  "canvas",
+  "browser",
+  "extensions",
+  "thread",
+  "draft",
+  "issues",
+]);
+
 function isAgentsOpenTarget(value: unknown): value is AgentsOpenTarget {
   if (typeof value !== "object" || value === null || !("kind" in value)) return false;
-  const kind = value.kind;
-  return (
-    kind === "focus" ||
-    kind === "outliner" ||
-    kind === "canvas" ||
-    kind === "thread" ||
-    kind === "draft" ||
-    kind === "issues"
-  );
+  return typeof value.kind === "string" && AGENTS_OPEN_KINDS.has(value.kind);
 }
 
 export class AgentsWindow {
-  private win: BrowserWindow | null = null;
+  private win: BaseWindow | null = null;
+  private shell: WebContentsView | null = null;
   private bounds: Rectangle | undefined;
   private keptShown = false;
   private keptFocused = false;
@@ -64,10 +68,25 @@ export class AgentsWindow {
       this.show(isAgentsOpenTarget(target) ? target : { kind: "focus" });
     });
     ipcMain.on("agents:ready", (e) => {
-      if (this.win && !this.win.isDestroyed() && e.sender === this.win.webContents) {
+      const wc = this.shellWebContents();
+      if (this.win && !this.win.isDestroyed() && wc && e.sender === wc) {
         this.onRendererReady(this.win);
       }
     });
+  }
+
+  browserWindow(): BaseWindow | null {
+    return this.win && !this.win.isDestroyed() ? this.win : null;
+  }
+
+  shellView(): WebContentsView | null {
+    return this.win && !this.win.isDestroyed() && this.shell && !this.shell.webContents.isDestroyed()
+      ? this.shell
+      : null;
+  }
+
+  shellWebContents(): WebContents | null {
+    return this.shellView()?.webContents ?? null;
   }
 
   isVisible(): boolean {
@@ -79,14 +98,19 @@ export class AgentsWindow {
   }
 
   send(channel: string, payload: unknown): void {
-    if (this.win && !this.win.isDestroyed()) this.win.webContents.send(channel, payload);
+    this.shellWebContents()?.send(channel, payload);
+  }
+
+  togglePin(): void {
+    this.pinned = !this.pinned;
+    if (this.win && !this.win.isDestroyed()) this.win.setAlwaysOnTop(this.pinned, "floating");
   }
 
   /** Reopen the window as it was before restart (focused or inactive). Returns true if restored. */
   restore(): boolean {
     if (!this.keptShown) return false;
     const win = this.window();
-    win.webContents.setBackgroundThrottling(false);
+    this.shellWebContents()?.setBackgroundThrottling(false);
     const mode = this.keptFocused ? "focus" : "inactive";
     if (this.readyToShow) {
       if (mode === "focus") this.raise(win);
@@ -105,18 +129,18 @@ export class AgentsWindow {
 
   show(target: AgentsOpenTarget = { kind: "focus" }): void {
     const win = this.window();
-    win.webContents.setBackgroundThrottling(false);
-    if (this.rendererReady) this.navigate(win, target);
+    this.shellWebContents()?.setBackgroundThrottling(false);
+    if (this.rendererReady) this.navigate(target);
     else if (target.kind !== "focus") this.pending = target;
     if (this.readyToShow) this.raise(win);
     else this.showWhenReady = "focus";
   }
 
-  private navigate(win: BrowserWindow, target: AgentsOpenTarget): void {
-    if (target.kind !== "focus") win.webContents.send("agents:navigate", target);
+  private navigate(target: AgentsOpenTarget): void {
+    if (target.kind !== "focus") this.shellWebContents()?.send("agents:navigate", target);
   }
 
-  private onReadyToShow(win: BrowserWindow): void {
+  private onReadyToShow(win: BaseWindow): void {
     this.readyToShow = true;
     const mode = this.showWhenReady;
     this.showWhenReady = false;
@@ -125,21 +149,22 @@ export class AgentsWindow {
     else this.maybeThrottleHidden(win);
   }
 
-  private onRendererReady(win: BrowserWindow): void {
+  private onRendererReady(win: BaseWindow): void {
     this.rendererReady = true;
-    if (this.pending) this.navigate(win, this.pending);
+    if (this.pending) this.navigate(this.pending);
     this.pending = null;
     this.maybeThrottleHidden(win);
   }
 
-  private maybeThrottleHidden(win: BrowserWindow): void {
+  private maybeThrottleHidden(win: BaseWindow): void {
     if (this.readyToShow && this.rendererReady && !this.showWhenReady && !win.isVisible() && !win.isDestroyed()) {
-      win.webContents.setBackgroundThrottling(true);
+      this.shellWebContents()?.setBackgroundThrottling(true);
     }
   }
 
   private resetWindow(): void {
     this.win = null;
+    this.shell = null;
     this.minimized = false;
     this.readyToShow = false;
     this.rendererReady = false;
@@ -147,30 +172,36 @@ export class AgentsWindow {
     this.pending = null;
   }
 
-  private showInactive(win: BrowserWindow): void {
+  private showInactive(win: BaseWindow): void {
     if (win.isDestroyed()) return;
-    win.webContents.setBackgroundThrottling(false);
+    this.shellWebContents()?.setBackgroundThrottling(false);
     win.setAlwaysOnTop(this.pinned, "floating");
     win.showInactive();
   }
 
-  private raise(win: BrowserWindow): void {
+  private raise(win: BaseWindow): void {
     if (win.isDestroyed()) return;
-    win.webContents.setBackgroundThrottling(false);
+    this.shellWebContents()?.setBackgroundThrottling(false);
     win.setAlwaysOnTop(this.pinned, "floating");
     if (win.isMinimized()) win.restore();
     win.show();
     if (process.platform === "darwin") app.focus({ steal: true });
     win.focus();
-    win.webContents.focus();
+    this.shellWebContents()?.focus();
   }
 
-  private window(): BrowserWindow {
+  private syncShellBounds(win: BaseWindow, shell: WebContentsView): void {
+    if (win.isDestroyed()) return;
+    const { width, height } = win.getContentBounds();
+    shell.setBounds({ x: 0, y: 0, width, height });
+  }
+
+  private window(): BaseWindow {
     if (this.win && !this.win.isDestroyed()) return this.win;
     this.readyToShow = false;
     this.rendererReady = false;
     this.showWhenReady = false;
-    const win = new BrowserWindow({
+    const win = new BaseWindow({
       ...(this.bounds ?? { width: WIDTH, height: HEIGHT }),
       minWidth: 680,
       minHeight: 420,
@@ -181,36 +212,41 @@ export class AgentsWindow {
       alwaysOnTop: this.pinned,
       titleBarStyle: "hiddenInset",
       trafficLightPosition: { x: 12, y: 11 },
+    });
+    const shell = new WebContentsView({
       // Keep unthrottled while loading hidden so pre-warm finishes at full speed; re-throttled once idle.
       webPreferences: { preload: this.o.preload, sandbox: false, backgroundThrottling: false },
     });
+    shell.setBackgroundColor("#00000000");
+    win.contentView.addChildView(shell);
+    this.syncShellBounds(win, shell);
     if (this.pinned) win.setAlwaysOnTop(true, "floating");
     nativeTheme.on("updated", () => {
       if (!win.isDestroyed()) win.setBackgroundColor(surfaceColor());
     });
-    win.webContents.on("will-navigate", (e) => {
-      e.preventDefault();
-    });
-    win.webContents.on("did-start-navigation", (_e, _url, isInPlace) => {
-      if (!isInPlace && this.win === win) this.rendererReady = false;
-    });
-    win.once("ready-to-show", () => {
-      if (!win.isDestroyed() && this.win === win) this.onReadyToShow(win);
-    });
-    this.watch(win);
-    void win.loadURL(`${this.o.page}#agents`);
+    this.watch(win, shell);
+    void shell.webContents.loadURL(`${this.o.page}#agents`);
     this.win = win;
+    this.shell = shell;
     return win;
   }
 
-  private watch(win: BrowserWindow): void {
-    win.webContents.on("before-input-event", (e, input) => {
+  private watch(win: BaseWindow, shell: WebContentsView): void {
+    const wc = shell.webContents;
+    wc.on("will-navigate", (e) => e.preventDefault());
+    wc.on("did-start-navigation", (_e, _url, isInPlace) => {
+      if (!isInPlace && this.win === win) this.rendererReady = false;
+    });
+    wc.once("did-finish-load", () => {
+      if (!win.isDestroyed() && this.win === win) this.onReadyToShow(win);
+    });
+    wc.on("before-input-event", (e, input) => {
       if (input.type === "keyDown" && input.meta && input.shift && !input.alt && input.key.toLowerCase() === "p") {
         e.preventDefault();
-        this.pinned = !this.pinned;
-        win.setAlwaysOnTop(this.pinned, "floating");
+        this.togglePin();
       }
     });
+    win.on("resize", () => this.syncShellBounds(win, shell));
     win.on("close", (e) => {
       if (this.quitting) return;
       e.preventDefault();
@@ -233,7 +269,7 @@ export class AgentsWindow {
       this.o.onVisibilityChange();
     });
     win.on("hide", () => {
-      if (!win.isDestroyed()) win.webContents.setBackgroundThrottling(true);
+      if (!wc.isDestroyed()) wc.setBackgroundThrottling(true);
       this.o.onVisibilityChange();
     });
     this.session.watchWindow(win);

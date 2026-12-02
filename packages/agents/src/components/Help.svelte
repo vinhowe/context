@@ -41,7 +41,7 @@
     row.keys.push(binding.keys.join(""));
   }
   const everywhereGroup = groups.find((candidate) => candidate.name.copy === "agents.help.everywhere");
-  everywhereGroup?.rows.push({ keys: ["Cmd+B", "Ctrl+B"], help: copy("agents.sidebar.toggle") });
+  everywhereGroup?.rows.push({ keys: ["Cmd+S", "Ctrl+S"], help: copy("agents.sidebar.toggle") });
   const issuesGroup = groups.find((candidate) => candidate.name.copy === "agents.region.issues");
   const undoRow = issuesGroup?.rows.find((candidate) => candidate.action === "undoIssue");
   undoRow?.keys.push("Cmd+Z", "Ctrl+Z");

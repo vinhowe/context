@@ -29,9 +29,13 @@ targets:
       path: Build/Info.plist
       properties:
         BuildCommit: "$(BUILD_COMMIT)"
+        BuildBranch: "$(BUILD_BRANCH)"
+        BuildDirty: "$(BUILD_DIRTY)"
     settings:
       base:
         BUILD_COMMIT: ""
+        BUILD_BRANCH: ""
+        BUILD_DIRTY: ""
         PRODUCT_MODULE_NAME: CanvasIPad
         TARGETED_DEVICE_FAMILY: "2"
         SWIFT_VERSION: "6.0"

@@ -1,6 +1,8 @@
 /// <reference types="@sveltejs/kit" />
 
 declare const __BUILD_COMMIT__: string;
+declare const __BUILD_BRANCH__: string;
+declare const __BUILD_DIRTY__: boolean;
 
 declare module "virtual:copy-catalog" {
   export const initialCatalog: Record<

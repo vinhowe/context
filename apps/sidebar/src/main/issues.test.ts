@@ -77,4 +77,22 @@ describe("ReviewSync (offline-first Electron issue & copy store)", () => {
     expect(readFileSync(join(dir, "assets", `${sha1}.png`)).equals(Buffer.from(firstImg))).toBe(true);
     expect(readFileSync(join(dir, "assets", `${sha2}.jpg`)).equals(Buffer.from(secondImg))).toBe(true);
   });
+
+  it("propagates branch, commit, and dirty build metadata into load() and created pins", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "sidebar-review-meta-"));
+    dirs.push(dir);
+    const sync = new ReviewSync(dir, null, "photon", {
+      commit: "deadbeef1234567",
+      branch: "fix/build-pill",
+      dirty: true,
+    });
+    const loaded = await sync.load();
+    expect(loaded.branch).toBe("fix/build-pill");
+    expect(loaded.commit).toBe("deadbeef1234567");
+    expect(loaded.dirty).toBe(true);
+
+    const pin = sync.createPin({ app: "sidebar", intent: "note", note: "Check branch tag" });
+    expect(pin?.branch).toBe("fix/build-pill");
+    expect(pin?.commit).toBe("deadbeef1234567");
+  });
 });

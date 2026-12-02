@@ -38,6 +38,11 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+html[data-browser-hole],
+html[data-browser-hole] body {
+  background: transparent;
+}
+
 ::selection {
   background: color-mix(in oklab, var(--color-ring) 35%, transparent);
 }
@@ -213,4 +218,21 @@ body {
 
 .no-scrollbar {
   scrollbar-width: none;
+}
+
+.ctx-browser-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+}
+
+.ctx-browser-actions::part(action) {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+}
+
+.ctx-browser-actions::part(action):hover {
+  background: var(--color-accent);
 }

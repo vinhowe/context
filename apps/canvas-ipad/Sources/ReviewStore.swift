@@ -58,6 +58,8 @@ final class ReviewStore {
   private(set) var catalog: [String: CopyEntry] = [:]
   private(set) var syncState: ReviewSyncState = .idle
   private(set) var lastSyncAt: Date?
+  private(set) var buildSummary: BuildInfoSummary?
+  private(set) var buildSummaryLoading: Bool = false
 
   var hubURL: String {
     didSet {
@@ -80,11 +82,27 @@ final class ReviewStore {
 
   private let deviceName: String = UIDevice.current.name.lowercased().replacingOccurrences(of: " ", with: "-")
   private let actorName: String = "vin"
-  let buildCommit: String? = {
-    guard let raw = Bundle.main.object(forInfoDictionaryKey: "BuildCommit") as? String else { return nil }
+  private static func readPlistString(_ key: String) -> String? {
+    guard let raw = Bundle.main.object(forInfoDictionaryKey: key) as? String else { return nil }
     let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
     return trimmed.isEmpty || trimmed.hasPrefix("$(") ? nil : trimmed
-  }()
+  }
+
+  let buildCommit: String? = ReviewStore.readPlistString("BuildCommit")
+  let buildBranch: String? = ReviewStore.readPlistString("BuildBranch")
+  let buildDirty: Bool = ReviewStore.readPlistString("BuildDirty") == "1"
+
+  var buildDisplayLabel: String? {
+    if let branch = buildBranch, !branch.isEmpty { return branch }
+    if let commit = buildCommit, !commit.isEmpty { return String(commit.prefix(7)) }
+    return nil
+  }
+
+  var isOffMainBuild: Bool {
+    if buildDirty { return true }
+    if let branch = buildBranch { return branch != "main" }
+    return false
+  }
 
   init() {
     let savedHub = UserDefaults.standard.string(forKey: Self.hubDefaultsKey)
@@ -164,6 +182,7 @@ final class ReviewStore {
     let vp = viewport.map { IssueViewport(w: Int($0.width.rounded()), h: Int($0.height.rounded())) }
     let ctx = IssueContext(
       device: deviceName,
+      branch: buildBranch,
       commit: buildCommit,
       copyId: copyId,
       viewport: vp
@@ -315,6 +334,7 @@ final class ReviewStore {
     let app: String
     let device: String
     let runningSha: String
+    let runningBranch: String?
   }
 
   private func reportDeployment(baseURL: String) async {
@@ -325,10 +345,43 @@ final class ReviewStore {
     req.httpMethod = "POST"
     req.setValue("application/json", forHTTPHeaderField: "content-type")
     req.timeoutInterval = 5
-    guard let body = try? JSONEncoder().encode(DeploymentBody(app: "canvas-ipad", device: deviceName, runningSha: sha))
-    else { return }
+    let payload = DeploymentBody(app: "canvas-ipad", device: deviceName, runningSha: sha, runningBranch: buildBranch)
+    guard let body = try? JSONEncoder().encode(payload) else { return }
     req.httpBody = body
     _ = try? await URLSession.shared.data(for: req)
+  }
+
+  func refreshBuildSummary() async {
+    guard let sha = buildCommit, !sha.isEmpty else {
+      buildSummary = nil
+      return
+    }
+    let base = hubURL.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    guard !base.isEmpty,
+      var comps = URLComponents(string: "\(base)/issues/build-info")
+    else {
+      buildSummary = nil
+      return
+    }
+    comps.queryItems = [
+      URLQueryItem(name: "sha", value: sha),
+      URLQueryItem(name: "app", value: "canvas-ipad"),
+    ]
+    guard let url = comps.url else { return }
+    buildSummaryLoading = true
+    defer { buildSummaryLoading = false }
+    var req = URLRequest(url: url)
+    req.timeoutInterval = 5
+    do {
+      let (data, resp) = try await URLSession.shared.data(for: req)
+      guard (resp as? HTTPURLResponse)?.statusCode == 200 else {
+        buildSummary = nil
+        return
+      }
+      buildSummary = try JSONDecoder().decode(BuildInfoSummary.self, from: data)
+    } catch {
+      buildSummary = nil
+    }
   }
 
   private struct PushBody: Encodable {

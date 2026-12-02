@@ -1,4 +1,4 @@
-// Shared catalog, recency ordering, and fuzzy ranking for Agents switchers (Cmd+K and Ctrl+Tab).
+// Shared catalog, recency ordering, and fuzzy ranking for Agents switchers (Cmd+T and Ctrl+Tab).
 import type { Issue, IssueStatus } from "@context/issues/core";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 

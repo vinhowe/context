@@ -12,8 +12,16 @@ REMOTE=photon
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SHA="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo "")"
+BRANCH="$(git -C "$ROOT" symbolic-ref --short HEAD 2>/dev/null || git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
+DIRTY="$(git -C "$ROOT" status --porcelain 2>/dev/null | head -n 1 | grep -q . && echo 1 || echo 0)"
 SUBJECT="$(git -C "$ROOT" log -1 --pretty=%s 2>/dev/null || echo 'staged update')"
 BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+# Serialize concurrent sidebar deploys to photon across worktrees.
+# shellcheck source=scripts/lib/photon-lock.sh
+source "${ROOT}/scripts/lib/photon-lock.sh"
+trap 'photon_release_lock' EXIT INT TERM HUP
+photon_acquire_lock "sidebar" "redeploy-sidebar:${BRANCH:-detached}@${SHA}"
 
 rsync -az --delete --exclude node_modules --exclude out --exclude out.next --exclude out.staging --exclude out.prev --exclude native/build --exclude .svelte-check \
   "$ROOT/apps/sidebar/" "$REMOTE":dev/note-agent/apps/sidebar/
@@ -47,11 +55,23 @@ rsync -az --delete --exclude node_modules --exclude dist \
 ( cd "$ROOT" && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json copy/catalog.toml scripts/cdp.ts scripts/prepare-worktree.ts \
   hub/package.json hub/src/protocol.ts packages/*/package.json apps/*/package.json "$REMOTE":dev/note-agent/ )
 
-UPDATE_JSON="$(node -e 'console.log(JSON.stringify({ sha: process.argv[1], ...(process.argv[2] ? { commit: process.argv[2] } : {}), subject: process.argv[3], builtAt: process.argv[4] }))' "$SHA" "$COMMIT" "$SUBJECT" "$BUILT_AT")"
+UPDATE_JSON="$(node -e '
+  const [sha, commit, branch, dirty, subject, builtAt] = process.argv.slice(1);
+  console.log(JSON.stringify({
+    sha,
+    ...(commit ? { commit } : {}),
+    ...(branch ? { branch } : {}),
+    ...(dirty === "1" ? { dirty: true } : {}),
+    subject,
+    builtAt,
+  }));
+' "$SHA" "$COMMIT" "$BRANCH" "$DIRTY" "$SUBJECT" "$BUILT_AT")"
 
 UPDATE_B64="$(printf '%s' "$UPDATE_JSON" | base64 | tr -d '\n')"
+BRANCH_B64="$(printf '%s' "$BRANCH" | base64 | tr -d '\n')"
 
-ssh "$REMOTE" "env UPDATE_B64=$UPDATE_B64 BUILD_COMMIT=$COMMIT NOW=$NOW bash -lc 'set -e
+ssh "$REMOTE" "env UPDATE_B64=$UPDATE_B64 BRANCH_B64=$BRANCH_B64 BUILD_COMMIT=$COMMIT BUILD_DIRTY=$DIRTY NOW=$NOW bash -lc 'set -e
+  export BUILD_BRANCH=\"\$(printf \"%s\" \"\$BRANCH_B64\" | base64 -d)\"
   cd ~/dev/note-agent
   pnpm -C vendor/t3code install --frozen-lockfile --prefer-offline --filter @t3tools/client-runtime... --filter @t3tools/ssh... >/tmp/pnpm-t3-install.log 2>&1 && echo T3_INSTALL_OK || { tail -20 /tmp/pnpm-t3-install.log; exit 1; }
   pnpm install --frozen-lockfile --prefer-offline --filter @context/sidebar... >/tmp/pnpm-install.log 2>&1 && echo INSTALL_OK || { tail -20 /tmp/pnpm-install.log; exit 1; }

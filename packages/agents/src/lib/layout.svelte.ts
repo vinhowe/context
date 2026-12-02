@@ -1,6 +1,6 @@
 /**
  * Reactive layout state for `@context/agents`: collapsible sidebar preference, responsive
- * overlay drawer and single-pane issues breakpoints, and global Cmd+B / Ctrl+B / Esc handling.
+ * overlay drawer and single-pane issues breakpoints, and global Cmd+S / Ctrl+S / Esc handling.
  */
 import {
   isCompactIssuesPane,
@@ -126,7 +126,7 @@ export function startEscapeListener(canHandle: () => boolean, onEscape: () => vo
   return () => window.removeEventListener("keydown", onKeyDown, true);
 }
 
-/** Capture-phase Cmd+B / Ctrl+B listener (works even in editors) plus Esc to close the overlay drawer. */
+/** Capture-phase Cmd+S / Ctrl+S listener (works even in editors) plus Esc to close the overlay drawer. */
 export function startLayoutKeys(opts: LayoutKeyOptions): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.repeat || document.querySelector("[data-dev-shield]") !== null) return;

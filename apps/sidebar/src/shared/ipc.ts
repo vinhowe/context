@@ -2,6 +2,7 @@
 // Requests are asked by the renderer and answered by main (invoke/handle); commands are told to
 // main (send/on); pushes go from main to the renderer. Channels are named "<area>:<what>".
 // Main and preload both go through the typed helpers built on these maps, so they can't drift.
+import type { BrowserCommands, BrowserPushes, BrowserRequests } from "./browser-ipc";
 import type { Attachment, Id } from "./model";
 import type { Count } from "./usage";
 
@@ -137,23 +138,46 @@ interface ReviewCaptureRect {
   height: number;
 }
 
+export interface ReviewBuildIssue {
+  readonly id: string;
+  readonly title: string;
+  readonly app?: string;
+  readonly fixSha: string;
+}
+
+export interface ReviewBuildSummary {
+  readonly sha: string;
+  readonly subject?: string;
+  readonly onMain?: boolean;
+  readonly includedVerify: readonly ReviewBuildIssue[];
+  readonly missingVerifyCount: number;
+}
+
 export interface ReviewLoadResult {
   pins: ReviewPin[];
   copy: Record<string, ReviewCopyEntry>;
+  branch?: string;
   commit?: string;
+  dirty?: boolean;
   label?: string;
 }
 
 export interface PendingUpdate {
   sha: string;
   commit?: string;
+  branch?: string;
+  dirty?: boolean;
   subject: string;
   builtAt: string;
 }
 
 export interface BuildInfo {
   runningSha: string | null;
+  runningBranch?: string | null;
+  runningDirty?: boolean;
   stagedSha: string | null;
+  stagedBranch?: string | null;
+  stagedDirty?: boolean;
   subject?: string;
   builtAt?: string;
 }
@@ -206,7 +230,7 @@ export interface CanvasLiveFrameLintReport {
 }
 
 /** Renderer asks, main answers. */
-export interface Requests {
+export interface Requests extends BrowserRequests {
   /** Where the store keeps the log and syncs it. */
   "store:options": { args: []; result: StoreOptions };
   /** A web page's title (null: none, or it couldn't be fetched). */
@@ -228,6 +252,7 @@ export interface Requests {
   "review:dismiss": { args: [id: string]; result: boolean };
   "review:copy": { args: [update: ReviewCopyUpdate]; result: ReviewCopyEntry | null };
   "review:capture": { args: [rect?: ReviewCaptureRect]; result: { bytes: Uint8Array; ext: string } | null };
+  "review:build-info": { args: [sha: string, app?: string]; result: ReviewBuildSummary | null };
   /** Staged build waiting in `out.next/update.json` (main/update.ts). */
   "update:pending": { args: []; result: PendingUpdate | null };
   /** Running and staged build commit SHAs for provenance and verify checks (main/update.ts). */
@@ -239,7 +264,7 @@ export interface Requests {
 }
 
 /** Renderer tells main. */
-export interface Commands {
+export interface Commands extends BrowserCommands {
   /** Give the keyboard back to the app you came from. */
   "win:yield": [];
   /** A private thread on the page (or not any more): the window is out of screenshots meanwhile
@@ -302,6 +327,8 @@ export type AgentsOpenTarget =
   | { kind: "focus" }
   | { kind: "outliner"; threadId?: Id }
   | { kind: "canvas"; boardId?: string }
+  | { kind: "browser"; url?: string }
+  | { kind: "extensions" }
   | { kind: "thread"; environmentId: string; threadId: string }
   | { kind: "draft"; entryId: Id; title: string; text: string }
   | {
@@ -311,7 +338,7 @@ export type AgentsOpenTarget =
     };
 
 /** Main tells the renderer. */
-export interface Pushes {
+export interface Pushes extends BrowserPushes {
   /** What was said in reply to a reminder's notification (main/remind.ts). */
   "remind:said": { entry: Id; day: string; words: string };
   "wm:changed": SidebarStatus;

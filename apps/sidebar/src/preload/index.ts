@@ -1,7 +1,9 @@
 // The renderer's window onto main: `window.sidebar` (typed by $shared/ipc) and `window.desktopBridge`
 // (the T3 desktop bridge subset consumed by `@context/agents`).
 import { contextBridge, ipcRenderer, sharedTexture, webFrame } from "electron";
+import { injectBrowserAction } from "electron-chrome-extensions/browser-action";
 import type { Commands, Pushes, Requests } from "../shared/ipc";
+import { buildBrowserPreloadApi } from "./browser";
 
 const SHARED_FRAME_MSG_TYPE = "__context_canvas_shared_frame__";
 let sharedFrameListenerCount = 0;
@@ -24,6 +26,10 @@ if (typeof sharedTexture.setSharedTextureReceiver === "function") {
     }
     return Promise.resolve();
   });
+}
+
+if (location.hash === "#agents") {
+  injectBrowserAction();
 }
 
 if (process.platform === "darwin" && location.hash === "#agents") {
@@ -93,6 +99,7 @@ const api = {
   reviewDismiss: (id: string) => invoke("review:dismiss", id),
   reviewCopy: (update: Requests["review:copy"]["args"][0]) => invoke("review:copy", update),
   reviewCapture: (rect?: Requests["review:capture"]["args"][0]) => invoke("review:capture", rect),
+  reviewBuildInfo: (sha: string, app?: string) => invoke("review:build-info", sha, app),
 
   report: (problem: Commands["diag:report"][0]) => tell("diag:report", problem),
   reportStall: (ms: number, message: string) => tell("diag:stall", ms, message),
@@ -131,6 +138,7 @@ const api = {
       window.removeEventListener("message", handler);
     };
   },
+  browser: buildBrowserPreloadApi(),
 };
 
 contextBridge.exposeInMainWorld("sidebar", api);

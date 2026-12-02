@@ -5,6 +5,18 @@ declare global {
   interface Window {
     sidebar: SidebarApi;
   }
+
+  namespace svelteHTML {
+    interface IntrinsicElements {
+      "browser-action-list": {
+        class?: string;
+        partition?: string;
+        tab?: string | undefined;
+        alignment?: string;
+        "data-no-drag"?: boolean | string;
+      };
+    }
+  }
 }
 
 export {};

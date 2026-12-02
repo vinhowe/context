@@ -207,7 +207,7 @@ describe("revealElement", () => {
 describe("isQuickSwitchTrigger", () => {
   const event = (mods: Partial<KeyboardEvent> = {}) =>
     ({
-      key: "k",
+      key: "t",
       ctrlKey: false,
       metaKey: false,
       altKey: false,
@@ -216,12 +216,13 @@ describe("isQuickSwitchTrigger", () => {
       ...mods,
     }) as KeyboardEvent;
 
-  it("allows Cmd+K everywhere, but never lets Ctrl+K hijack an open picker or switcher", () => {
+  it("allows Cmd+T everywhere, but never lets Ctrl+T hijack an open picker or switcher", () => {
     expect(isQuickSwitchTrigger(event({ metaKey: true }), true, true)).toBe(true);
     expect(isQuickSwitchTrigger(event({ metaKey: true }), false, true)).toBe(true);
     expect(isQuickSwitchTrigger(event({ ctrlKey: true }), false, false)).toBe(true);
     expect(isQuickSwitchTrigger(event({ ctrlKey: true }), true, false)).toBe(true);
     expect(isQuickSwitchTrigger(event({ ctrlKey: true }), false, true)).toBe(false);
     expect(isQuickSwitchTrigger(event({ ctrlKey: true }), true, true)).toBe(false);
+    expect(isQuickSwitchTrigger(event({ key: "k", metaKey: true }), true, false)).toBe(false);
   });
 });

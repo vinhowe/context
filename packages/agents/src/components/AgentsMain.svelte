@@ -22,6 +22,14 @@
     canvas,
     canvasMounted = false,
     canvasActive = false,
+    browserHeader,
+    browser,
+    browserMounted = false,
+    browserActive = false,
+    overlayBlocking = false,
+    extensionsHeader,
+    extensions,
+    extensionsActive = false,
     threadMachine,
     threadMachineKnown,
     gaveUp,
@@ -39,6 +47,14 @@
     canvas?: Snippet<[{ active: boolean }]> | undefined;
     canvasMounted?: boolean | undefined;
     canvasActive?: boolean | undefined;
+    browserHeader?: Snippet | undefined;
+    browser?: Snippet<[{ active: boolean; overlayBlocking: boolean }]> | undefined;
+    browserMounted?: boolean | undefined;
+    browserActive?: boolean | undefined;
+    overlayBlocking?: boolean | undefined;
+    extensionsHeader?: Snippet | undefined;
+    extensions?: Snippet<[{ active: boolean }]> | undefined;
+    extensionsActive?: boolean | undefined;
     threadMachine: EnvironmentId | null;
     threadMachineKnown: boolean;
     gaveUp: boolean;
@@ -77,7 +93,23 @@
     {@render canvas({ active: canvasActive })}
   </div>
 {/if}
-{#if !outlinerActive && !canvasActive}
+{#if browser && browserMounted}
+  <div class={cn("flex min-h-0 flex-1 flex-col", !browserActive && "hidden")}>
+    <MainTopbar>
+      {@render browserHeader?.()}
+    </MainTopbar>
+    {@render browser({ active: browserActive, overlayBlocking })}
+  </div>
+{/if}
+{#if extensions && extensionsActive}
+  <div class="flex min-h-0 flex-1 flex-col">
+    <MainTopbar>
+      {@render extensionsHeader?.()}
+    </MainTopbar>
+    {@render extensions({ active: extensionsActive })}
+  </div>
+{/if}
+{#if !outlinerActive && !canvasActive && !browserActive && !extensionsActive}
   {#if route.current.view === "issues"}
     <IssuesView
       tab={route.current.tab}

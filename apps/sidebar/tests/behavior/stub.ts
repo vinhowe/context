@@ -7,6 +7,7 @@
 import type { SidebarApi } from "../../src/preload/index";
 import type { Ev, EventData, EventType } from "../../src/shared/events";
 import type { Pushes, SidebarStatus, StoreOptions } from "../../src/shared/ipc";
+import { installBrowserApi } from "./browser-stub.ts";
 import { installHub, installSocket, type HubSide } from "./hub.ts";
 
 interface TestHooks {
@@ -37,6 +38,7 @@ interface TestHooks {
     | "reviewDismiss"
     | "reviewCopy"
     | "reviewCapture"
+    | "reviewBuildInfo"
     | "pendingUpdate"
     | "buildInfo"
     | "onUpdateChanged"
@@ -68,6 +70,8 @@ interface TestHooks {
     | "remindUp"
     | "onRemindSaid"
   >;
+  /** Browser & extension-debug IPC stand-ins (installBrowserApi). */
+  browserApi?: SidebarApi["browser"];
 }
 
 declare global {
@@ -222,6 +226,7 @@ function installReviewApi(): void {
     reviewDismiss: () => Promise.resolve(true),
     reviewCopy: () => Promise.resolve(null),
     reviewCapture: () => Promise.resolve(null),
+    reviewBuildInfo: () => Promise.resolve(null),
     pendingUpdate: () => Promise.resolve(null),
     buildInfo: () => Promise.resolve({ runningSha: null, stagedSha: null }),
     onUpdateChanged: window.__test.on("update:changed"),
@@ -250,14 +255,16 @@ function installWindowApi(): void {
   const tell = (name: string) => (args: unknown) => {
     test.record(name, args);
   };
-  if (!test.storeApi || !test.taskApi || !test.contentApi || !test.reviewApi || !test.canvasFramesApi)
+  const { storeApi, taskApi, contentApi, reviewApi, browserApi, canvasFramesApi } = test;
+  if (!storeApi || !taskApi || !contentApi || !reviewApi || !browserApi || !canvasFramesApi)
     throw new Error("install*Api helpers must run before installWindowApi");
   const api: SidebarApi = {
-    ...test.storeApi,
-    ...test.taskApi,
-    ...test.contentApi,
-    ...test.reviewApi,
-    ...test.canvasFramesApi,
+    ...storeApi,
+    ...taskApi,
+    ...contentApi,
+    ...reviewApi,
+    ...canvasFramesApi,
+    browser: browserApi,
     takeKeyboard: () => {
       test.record("takeKeyboard", null);
     },
@@ -266,15 +273,12 @@ function installWindowApi(): void {
     },
     onYielding: test.on("win:yielding"),
     onSummon: test.on("win:summon"),
-
     onWarm: test.on("win:warm"),
     onInset: test.on("win:inset"),
     reportFocus: (focused) => {
       structuredClone(focused);
     },
-    setColumns: (n) => {
-      test.record("setColumns", n);
-    },
+    setColumns: (n) => test.record("setColumns", n),
     summonDrawn: () => undefined,
     onCycle: test.on("win:cycle"),
     setLayout: (change) => {
@@ -290,7 +294,6 @@ function installWindowApi(): void {
     onStatus: test.on("wm:changed"),
     debug: () => Promise.resolve({ status: { ok: true } }),
     report: tell("report"),
-    // How long a frame took depends on the machine running the test, not on the sidebar.
     reportStall: () => undefined,
     openExternal: tell("openExternal"),
     openAsset: tell("openAsset"),
@@ -299,8 +302,6 @@ function installWindowApi(): void {
     onAgentsNavigate: test.on("agents:navigate"),
     popOut: tell("popOut"),
     copy: tell("copy"),
-    // Usage counts aren't anything the user sees: kept apart from the calls, for the list of
-    // features the run never uses.
     recordUsage: (counts) => {
       for (const c of structuredClone(counts)) test.usage.push(c.f);
     },
@@ -319,5 +320,6 @@ export const STUB = [
   installContentApi,
   installReviewApi,
   installCanvasFramesApi,
+  installBrowserApi,
   installWindowApi,
 ];

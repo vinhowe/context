@@ -1,4 +1,4 @@
-// Generic surface command & item provider contract for Context's unified Cmd+K palette.
+// Generic surface command & item provider contract for Context's unified Cmd+T palette.
 import { fuzzyMatch } from "../keys/fuzzy";
 
 export interface PaletteCheckState {

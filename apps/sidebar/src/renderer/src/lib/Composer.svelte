@@ -47,14 +47,14 @@
     },
   });
 
-  /** ⌘1–⌘5 toggle the stance, ⌘0 clears it; ⌘T finds a thread to also file into, ⌘⇧T clears them. */
+  /** ⌘1–⌘5 toggle the stance, ⌘0 clears it; ⌃T finds a thread to also file into, ⌃⇧T clears them. */
   const keys: EditorHooks["keys"] = [
     ...([1, 2, 3, 4, 5] as const).map((n: Stance) =>
       key(`Mod-${n}`, "write.stance", `⌘${n}`, () => (compose.stance = compose.stance === n ? null : n)),
     ),
     key("Mod-0", "write.stance-clear", "⌘0", () => (compose.stance = null)),
-    key("Mod-t", "write.find-thread", "⌘T", () => openSwitcher({ purpose: "dest" })),
-    key("Mod-Shift-t", "write.clear-threads", "⌘⇧T", () => (compose.extra = [])),
+    key("Ctrl-t", "write.find-thread", "⌃T", () => openSwitcher({ purpose: "dest" })),
+    key("Ctrl-Shift-t", "write.clear-threads", "⌃⇧T", () => (compose.extra = [])),
     key("Mod-Shift-Enter", "write.window", "⌘⇧↵", () => void writeComposer()),
   ];
 

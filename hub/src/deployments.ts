@@ -10,6 +10,7 @@ import {
   overallVerifyState,
   pickPrimaryTarget,
   readCommitApps,
+  readCommitSubject,
   type VerifyBuildState,
 } from "./verify-targets.ts";
 
@@ -19,8 +20,25 @@ export interface DeploymentRecord {
   app: string;
   device?: string;
   runningSha: string;
+  runningBranch?: string;
   stagedSha?: string | null;
+  stagedBranch?: string | null;
   updatedAt: string;
+}
+
+interface BuildIncludedIssue {
+  readonly id: string;
+  readonly title: string;
+  readonly app?: string;
+  readonly fixSha: string;
+}
+
+export interface BuildInfoSummary {
+  readonly sha: string;
+  readonly subject?: string;
+  readonly onMain?: boolean;
+  readonly includedVerify: readonly BuildIncludedIssue[];
+  readonly missingVerifyCount: number;
 }
 
 interface VerifyTargetStatus {
@@ -97,6 +115,11 @@ function collectIssueCommits(
   return [...seen];
 }
 
+function parseNullableBranch(v: unknown): string | null | undefined {
+  if (v === null) return null;
+  return nonEmptyStr(v, 128);
+}
+
 function parseDeploymentInput(raw: unknown): DeploymentRecord | null {
   if (!isRecord(raw)) return null;
   const rawApp = nonEmptyStr(raw.app, 64);
@@ -104,13 +127,17 @@ function parseDeploymentInput(raw: unknown): DeploymentRecord | null {
   if (!rawApp || !runningSha) return null;
   const app = normalizeDeploymentApp(rawApp);
   const device = nonEmptyStr(raw.device, 64);
+  const runningBranch = nonEmptyStr(raw.runningBranch, 128);
   const stagedSha = raw.stagedSha === null ? null : validSha(raw.stagedSha);
+  const stagedBranch = parseNullableBranch(raw.stagedBranch);
   const updatedAt = nonEmptyStr(raw.updatedAt, 64) ?? new Date().toISOString();
   return {
     app,
     ...(device ? { device } : {}),
     runningSha,
+    ...(runningBranch ? { runningBranch } : {}),
     ...(stagedSha !== undefined ? { stagedSha } : {}),
+    ...(stagedBranch !== undefined ? { stagedBranch } : {}),
     updatedAt,
   };
 }
@@ -204,6 +231,7 @@ export class DeploymentTracker {
   private readonly records = new Map<string, DeploymentRecord>();
   private readonly ancestryCache = new Map<string, boolean>();
   private readonly commitAppsCache = new Map<string, readonly string[]>();
+  private readonly commitSubjectCache = new Map<string, string | null>();
 
   constructor(storeDir: string, gitDir?: string) {
     mkdirSync(storeDir, { recursive: true });
@@ -301,17 +329,29 @@ export class DeploymentTracker {
     return fixResolvable ? "not_deployed" : "unknown";
   }
 
-  statusForIssue(issue: Issue, viewer?: ViewerBuildHint): VerifyBuildStatus {
-    const fixSha = fixCommitForIssue(issue);
+  private commitSubjectFor(sha: string): string | null {
+    const key = sha.toLowerCase();
+    if (this.commitSubjectCache.has(key)) return this.commitSubjectCache.get(key) ?? null;
+    if (!this.gitDir) return null;
+    const subject = readCommitSubject(this.gitDir, key);
+    this.commitSubjectCache.set(key, subject);
+    return subject;
+  }
+
+  private targetAppsForIssue(issue: Issue, fixSha: string | null): { targetApps: string[]; fixResolvable: boolean } {
     const fixCommitApps = fixSha ? this.commitAppsFor(fixSha) : null;
-    const fixResolvable = fixCommitApps !== null;
     const commitApps: string[] = [...(fixCommitApps ?? [])];
     for (const sha of collectIssueCommits(issue, fixSha)) {
       if (sha === fixSha) continue;
       const apps = this.commitAppsFor(sha);
       if (apps) commitApps.push(...apps);
     }
-    const targetApps = deriveTargetApps(issue, commitApps);
+    return { targetApps: deriveTargetApps(issue, commitApps), fixResolvable: fixCommitApps !== null };
+  }
+
+  statusForIssue(issue: Issue, viewer?: ViewerBuildHint): VerifyBuildStatus {
+    const fixSha = fixCommitForIssue(issue);
+    const { targetApps, fixResolvable } = this.targetAppsForIssue(issue, fixSha);
     const targets = targetApps.map((app) => {
       const dep = this.resolveTargetBuild(app, viewer);
       return buildTargetStatus(app, this.classifyTarget(fixSha, fixResolvable, dep), dep);
@@ -329,5 +369,45 @@ export class DeploymentTracker {
       out[issue.id] = this.statusForIssue(issue, viewer);
     }
     return out;
+  }
+
+  private classifyBuildVerifyIssue(
+    issue: Issue,
+    sha: string,
+    filterApp: string | null,
+  ): "missing" | BuildIncludedIssue | null {
+    if (issue.status !== "verify") return null;
+    const fixSha = fixCommitForIssue(issue);
+    if (!fixSha) return null;
+    const { targetApps } = this.targetAppsForIssue(issue, fixSha);
+    if (filterApp && !targetApps.includes(filterApp)) return null;
+    if (this.isAncestor(fixSha, sha) === true) {
+      return { id: issue.id, title: issue.title, ...(issue.app ? { app: issue.app } : {}), fixSha };
+    }
+    return "missing";
+  }
+
+  buildInfo(rawSha: string, issues: ReadonlyMap<string, Issue>, app?: string): BuildInfoSummary | null {
+    const sha = validSha(rawSha);
+    if (!sha) return null;
+    const filterApp = app ? normalizeDeploymentApp(app) : null;
+    const includedVerify: BuildIncludedIssue[] = [];
+    let missingVerifyCount = 0;
+
+    for (const issue of issues.values()) {
+      const outcome = this.classifyBuildVerifyIssue(issue, sha, filterApp);
+      if (outcome === "missing") missingVerifyCount += 1;
+      else if (outcome) includedVerify.push(outcome);
+    }
+
+    const subject = this.commitSubjectFor(sha);
+    const onMain = this.gitDir ? runMergeBase(this.gitDir, sha, "refs/heads/main") : null;
+    return {
+      sha,
+      ...(subject ? { subject } : {}),
+      ...(onMain !== null ? { onMain } : {}),
+      includedVerify,
+      missingVerifyCount,
+    };
   }
 }

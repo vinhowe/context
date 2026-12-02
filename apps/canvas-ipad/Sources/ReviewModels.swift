@@ -96,6 +96,21 @@ struct CopyEntry: Equatable, Sendable {
   var variants: [String: String]?
 }
 
+struct BuildIncludedIssue: Identifiable, Decodable, Equatable, Sendable {
+  let id: String
+  let title: String
+  let app: String?
+  let fixSha: String
+}
+
+struct BuildInfoSummary: Decodable, Equatable, Sendable {
+  let sha: String
+  let subject: String?
+  let onMain: Bool?
+  let includedVerify: [BuildIncludedIssue]
+  let missingVerifyCount: Int
+}
+
 struct ProjectedIssue: Identifiable, Equatable, Sendable {
   let id: String
   var title: String
