@@ -25,6 +25,7 @@
 {#if rect}
   <div
     data-dev-overlay="true"
+    data-dev-nonblocking="true"
     aria-hidden="true"
     class="dr-rec-frame"
     style="left: {rect.x - 3}px; top: {rect.y - 3}px; width: {rect.width + 6}px; height: {rect.height + 6}px;"
@@ -32,6 +33,7 @@
 
   <div
     data-dev-overlay="true"
+    data-dev-nonblocking="true"
     role="status"
     aria-label="Recording area video"
     class="dr-rec-hud"

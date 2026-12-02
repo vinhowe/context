@@ -5,6 +5,7 @@
   import { copyPlain, draftPlaceholder } from "../copy";
   import { onResize } from "../resize";
   import type { BrowserStore } from "./browser.svelte";
+  import { observeShellOverlays } from "./shell-overlay";
   import { handleBrowserShortcut } from "./shortcuts";
 
   const DEVTOOLS_WIDTH_STORAGE_KEY = "context-browser:devtools-width";
@@ -48,6 +49,7 @@
   let viewportWidth = $state(0);
   let devtoolsWidth = $state(readSavedDevToolsWidth());
   let draggingDivider = $state(false);
+  let domOverlayOpen = $state(false);
 
   const HIDDEN_LAYOUT = {
     x: 0,
@@ -64,7 +66,7 @@
   const clampedDevToolsWidth = $derived(
     devtoolsOpen ? clampDevToolsWidth(viewportWidth, devtoolsWidth || undefined) : 0,
   );
-  const shellOnTop = $derived(overlayBlocking || store.overlay.kind !== "none" || draggingDivider);
+  const shellOnTop = $derived(overlayBlocking || domOverlayOpen || store.overlay.kind !== "none" || draggingDivider);
 
   function syncBounds(): void {
     const visible = active && store.snapshot.activeTabId !== null;
@@ -114,6 +116,17 @@
   const layoutKey = $derived(
     `${active}:${shellOnTop}:${store.findOpen}:${Boolean(store.activeTab?.crashed)}:${devtoolsOpen}:${devtoolsWidth}:${store.snapshot.activeTabId ?? ""}`,
   );
+
+  // invariant-ignore: no-unreasoned-effect -- watches DOM overlay attributes so native browser views yield z-order to any shell/dev-review overlay
+  $effect(() => {
+    if (!active) {
+      domOverlayOpen = false;
+      return;
+    }
+    return observeShellOverlays((open) => {
+      domOverlayOpen = open;
+    });
+  });
 
   // invariant-ignore: no-unreasoned-effect -- syncs BaseWindow child WebContentsView bounds and z-order on overlay/route/split changes
   $effect(() => {
