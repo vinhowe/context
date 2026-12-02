@@ -175,8 +175,15 @@ impl SmoothedInkTransform {
 
 #[derive(Debug, Clone)]
 pub enum SmoothedEndpoint {
-    Free { x: SpringScalar, y: SpringScalar },
-    Bound { node_id: NodeId, anchor: Vec2 },
+    Free {
+        x: SpringScalar,
+        y: SpringScalar,
+    },
+    Bound {
+        node_id: NodeId,
+        anchor: Vec2,
+        mode: Option<canvas_schema::AnchorMode>,
+    },
 }
 
 impl SmoothedEndpoint {
@@ -195,9 +202,14 @@ impl SmoothedEndpoint {
                     y: SpringScalar::towards(start.y, pos.y),
                 }
             }
-            ConnectorEndpoint::Bound { node_id, anchor } => Self::Bound {
+            ConnectorEndpoint::Bound {
+                node_id,
+                anchor,
+                mode,
+            } => Self::Bound {
                 node_id: node_id.clone(),
                 anchor: *anchor,
+                mode: *mode,
             },
         }
     }
@@ -229,9 +241,14 @@ impl SmoothedEndpoint {
             Self::Free { x, y } => ConnectorEndpoint::Free {
                 pos: Vec2::new(x.cur, y.cur),
             },
-            Self::Bound { node_id, anchor } => ConnectorEndpoint::Bound {
+            Self::Bound {
+                node_id,
+                anchor,
+                mode,
+            } => ConnectorEndpoint::Bound {
                 node_id: node_id.clone(),
                 anchor: *anchor,
+                mode: *mode,
             },
         }
     }

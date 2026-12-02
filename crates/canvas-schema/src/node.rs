@@ -257,16 +257,8 @@ impl MediaSource {
     }
 }
 
+use crate::connector::{ConnectorCap, ConnectorEndpoint};
 use crate::text_style::CardStyle;
-
-/// Endpoint cap style for `FigJam` elbow connectors.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ConnectorCap {
-    #[default]
-    None,
-    Arrow,
-}
 
 const fn default_connector_end_cap() -> ConnectorCap {
     ConnectorCap::Arrow
@@ -274,32 +266,6 @@ const fn default_connector_end_cap() -> ConnectorCap {
 
 const fn default_connector_width() -> f32 {
     2.5
-}
-
-/// Connector endpoint: either free world coordinates or magnetically bound to a node's normalized `0..1` bounds anchor.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum ConnectorEndpoint {
-    Free { pos: Vec2 },
-    Bound { node_id: NodeId, anchor: Vec2 },
-}
-
-impl ConnectorEndpoint {
-    #[must_use]
-    pub fn is_finite(&self) -> bool {
-        match self {
-            Self::Free { pos } => pos.is_finite(),
-            Self::Bound { anchor, .. } => anchor.is_finite(),
-        }
-    }
-
-    #[must_use]
-    pub fn bound_node_id(&self) -> Option<&NodeId> {
-        match self {
-            Self::Free { .. } => None,
-            Self::Bound { node_id, .. } => Some(node_id),
-        }
-    }
 }
 
 /// Canonical canvas node variants.

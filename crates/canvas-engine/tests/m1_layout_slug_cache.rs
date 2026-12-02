@@ -747,14 +747,8 @@ fn populate_connectors_and_ink(engine: &mut CanvasEngine, card_ids: &[NodeId]) -
                     rotation_rad: 0.0,
                     z_order: format!("c{k:03}"),
                     kind: NodeKind::Connector {
-                        start: ConnectorEndpoint::Bound {
-                            node_id: a,
-                            anchor: Vec2::new(1.0, 0.5),
-                        },
-                        end: ConnectorEndpoint::Bound {
-                            node_id: b,
-                            anchor: Vec2::new(0.0, 0.5),
-                        },
+                        start: ConnectorEndpoint::bound_fixed(a, Vec2::new(1.0, 0.5)),
+                        end: ConnectorEndpoint::bound_fixed(b, Vec2::new(0.0, 0.5)),
                         color: Oklch::new(0.7, 0.12, 220.0, 1.0),
                         width: 2.0,
                         start_cap: ConnectorCap::None,

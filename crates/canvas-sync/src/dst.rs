@@ -126,10 +126,7 @@ impl SimPeer {
                     .get(r.range(anchors.len()))
                     .copied()
                     .unwrap_or(Vec2::new(0.5, 0.5));
-                return ConnectorEndpoint::Bound {
-                    node_id: target,
-                    anchor,
-                };
+                return ConnectorEndpoint::bound_fixed(target, anchor);
             }
             let x = f64::from(u32::try_from(r.next_u64() % 1000).unwrap_or(0));
             let y = f64::from(u32::try_from(r.next_u64() % 1000).unwrap_or(0));

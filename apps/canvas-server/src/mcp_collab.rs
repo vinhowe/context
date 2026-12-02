@@ -467,10 +467,7 @@ impl BoardHub {
         if let Some(target) = target_node {
             let cid = self.next_agent_node_id("critique-link");
             let end = (
-                ConnectorEndpoint::Bound {
-                    node_id: target.id.clone(),
-                    anchor: Vec2::new(1.0, 0.5),
-                },
+                ConnectorEndpoint::bound_fixed(target.id.clone(), Vec2::new(1.0, 0.5)),
                 target.bounds,
             );
             insert.push(build_critique_connector(
@@ -711,10 +708,7 @@ fn build_critique_connector(
         rotation_rad: 0.0,
         z_order: format!("z{}", id.0),
         kind: NodeKind::Connector {
-            start: ConnectorEndpoint::Bound {
-                node_id: critique_id.clone(),
-                anchor: Vec2::new(0.0, 0.5),
-            },
+            start: ConnectorEndpoint::bound_fixed(critique_id.clone(), Vec2::new(0.0, 0.5)),
             end: end_ep,
             color: severity.connector_color(),
             width: 2.0,

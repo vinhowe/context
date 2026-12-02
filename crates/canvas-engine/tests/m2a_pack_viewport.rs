@@ -175,14 +175,8 @@ fn add_bound_connector(
             rotation_rad: 0.0,
             z_order: z.to_owned(),
             kind: NodeKind::Connector {
-                start: ConnectorEndpoint::Bound {
-                    node_id: from.clone(),
-                    anchor: Vec2::new(1.0, 0.5),
-                },
-                end: ConnectorEndpoint::Bound {
-                    node_id: to.clone(),
-                    anchor: Vec2::new(0.0, 0.5),
-                },
+                start: ConnectorEndpoint::bound_fixed(from.clone(), Vec2::new(1.0, 0.5)),
+                end: ConnectorEndpoint::bound_fixed(to.clone(), Vec2::new(0.0, 0.5)),
                 color: Oklch {
                     l: 0.55,
                     c: 0.14,
