@@ -77,7 +77,7 @@
           variant="ghost"
           data-board-switcher-trigger
           aria-label="Switch board: {currentBoardTitle}"
-          class="size-7 min-w-0 p-0 text-muted-foreground hover:text-foreground md:h-7 md:w-auto md:gap-1.5 md:px-2"
+          class="size-7 min-w-0 p-0 md:h-7 md:w-auto md:gap-1.5 md:px-2"
           onclick={onOpenBoardSwitcher}
         >
           <Icon name="layers" class="size-3.5 shrink-0" />
@@ -88,12 +88,7 @@
     {/if}
     <Separator />
     <CanvasTooltip label="Command Palette" shortcut={isApple ? "⌘K" : "Ctrl+K"} side="bottom" align="start">
-      <Button
-        variant="ghost"
-        aria-label="Command Palette"
-        class="size-7 p-0 text-muted-foreground hover:text-foreground"
-        onclick={onOpenPalette}
-      >
+      <Button variant="ghost" aria-label="Command Palette" class="size-7 p-0" onclick={onOpenPalette}>
         <Icon name="search" class="size-3.5" />
       </Button>
     </CanvasTooltip>
