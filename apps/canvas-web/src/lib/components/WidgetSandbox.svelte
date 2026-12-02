@@ -44,6 +44,7 @@
   let pendingSrcdoc: string | null = null;
   let hostLoadSeq = 0;
   let activeSlice: LiveDrawableSlice | null = null;
+  let viewportSize = $state({ w: 1, h: 1 });
   const useSandboxHostUrl = typeof window !== "undefined" && window.location.protocol === "app:";
 
   function onGripDown(e: PointerEvent): void {
@@ -147,6 +148,20 @@
     }
   }
 
+  function observeCanvasSize(canvas: HTMLCanvasElement, onSize: (w: number, h: number) => void): () => void {
+    const push = (w: number, h: number): void => {
+      if (w > 0 && h > 0) onSize(Math.round(w), Math.round(h));
+    };
+    push(canvas.clientWidth, canvas.clientHeight);
+    if (typeof ResizeObserver === "undefined") return () => undefined;
+    const ro = new ResizeObserver((entries) => {
+      const box = entries.at(0)?.contentRect;
+      push(box ? box.width : canvas.clientWidth, box ? box.height : canvas.clientHeight);
+    });
+    ro.observe(canvas);
+    return () => ro.disconnect();
+  }
+
   // invariant-ignore: no-unreasoned-effect -- mounts imperative `<div drawable><iframe>` host inside `<canvas content="drawable">` and registers it with WebGPU HtmlInCanvasPool
   $effect(() => {
     const host = p.liveInCanvas ? p.liveCanvasHost : undefined;
@@ -164,8 +179,12 @@
     host.registerElement(id, pair.hostEl);
     loadedKey = "";
     activeSlice = null;
+    const stopResize = observeCanvasSize(canvas, (w, h) => {
+      if (w !== viewportSize.w || h !== viewportSize.h) viewportSize = { w, h };
+    });
     liveHostPair = pair;
     return () => {
+      stopResize();
       stopRepaintObs?.();
       stopRepaintObs = null;
       host.unregisterElement(id, pair.hostEl);
@@ -183,8 +202,8 @@
     if (!host || !canvas || !liveHostPair) return;
     const nextSlice = computeLiveDrawableSlice({
       widget: p.widget,
-      viewportW: canvas.clientWidth,
-      viewportH: canvas.clientHeight,
+      viewportW: viewportSize.w,
+      viewportH: viewportSize.h,
       dpr: globalThis.devicePixelRatio || 1,
       cameraMoving: Boolean(p.cameraMoving),
       previous: activeSlice,
