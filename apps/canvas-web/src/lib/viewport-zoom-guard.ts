@@ -52,7 +52,7 @@ function attachDocumentZoomGuards(doc: EventTarget, active: () => boolean, signa
     "touchmove",
     (ev) => {
       const touch = ev as TouchEvent;
-      if (active() && (touch.touches?.length ?? 0) > 1) touch.preventDefault();
+      if (active() && touch.touches.length > 1) touch.preventDefault();
     },
     nonPassive,
   );

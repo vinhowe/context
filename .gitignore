@@ -14,6 +14,7 @@ target/
 .svelte-check/
 crates/canvas-wasm/pkg/
 .local/
+.data/
 apps/canvas-ipad/*.xcodeproj/
 apps/canvas-ipad/Build/
 *.tsbuildinfo

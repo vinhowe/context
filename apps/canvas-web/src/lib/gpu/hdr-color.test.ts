@@ -104,19 +104,21 @@ void describe("HDR Slice 1: unified extended linear sRGB (scRGB) color pipeline 
     let now = 100;
     let rafCount = 0;
     const origRaf = globalThis.requestAnimationFrame;
-    globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+    globalThis.requestAnimationFrame = (cb: FrameRequestCallback) => {
       rafCount++;
       queueMicrotask(() => cb(now));
       return rafCount;
-    }) as typeof globalThis.requestAnimationFrame;
+    };
     try {
       const pace = createUploadPacer(() => now);
       await Promise.all([
-        pace(async () => {
+        pace(() => {
           now += 25;
+          return Promise.resolve();
         }),
-        pace(async () => {
+        pace(() => {
           now += 5;
+          return Promise.resolve();
         }),
       ]);
       assert.equal(rafCount, 1);

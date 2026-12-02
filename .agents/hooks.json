@@ -22,12 +22,33 @@
       }
     ]
   },
-  "size-ratchet": {
+  "size-ratchet-edit": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "NODE_COMPILE_CACHE=../node_modules/.cache/node-compile node ../scripts/check-size.ts --hook=record-edit",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "NODE_COMPILE_CACHE=../node_modules/.cache/node-compile node ../scripts/check-size.ts --hook=post-invocation",
+        "timeout": 10
+      }
+    ]
+  },
+  "check-gate": {
     "Stop": [
       {
         "type": "command",
-        "command": "NODE_COMPILE_CACHE=../node_modules/.cache/node-compile node ../scripts/check-size.ts --hook=stop",
-        "timeout": 20
+        "command": "NODE_COMPILE_CACHE=../node_modules/.cache/node-compile node ../scripts/agent-stop-check.ts",
+        "timeout": 45
       }
     ]
   }

@@ -7,6 +7,7 @@ import {
   LiveWidgetBudget,
   parseWidgetWheelMessage,
   projectWidgetPointToCanvas,
+  unscaleWidgetWheelDeltas,
 } from "./widget-live-budget.ts";
 import { buildWidgetSrcdoc } from "./widget-srcdoc.ts";
 
@@ -144,5 +145,13 @@ void describe("LiveWidgetBudget LRU & eligibility", () => {
     const doc = buildWidgetSrcdoc({ html: "<div>map</div>", stateJson: "{}", widgetId: "w1" });
     assert.ok(doc.includes("if(ev.defaultPrevented)return;"));
     assert.ok(doc.includes("setTimeout(attachWheelFallback,0)"));
+
+    // Blink divides DOM_DELTA_PIXEL (mode 0) wheel deltas inside CSS-zoomed iframes by cssZoom; undo it cleanly.
+    const pixelWheel = { x: 10, y: 20, dx: 5, dy: -15, mode: 0, ctrl: true, meta: false, shift: false };
+    assert.deepEqual(unscaleWidgetWheelDeltas(pixelWheel, 8), { ...pixelWheel, dx: 40, dy: -120 });
+    assert.equal(unscaleWidgetWheelDeltas(pixelWheel, 1), pixelWheel);
+    // Line/page delta modes (mode 1/2) are not pixel-scaled and stay untouched.
+    const lineWheel = { ...pixelWheel, mode: 1 };
+    assert.equal(unscaleWidgetWheelDeltas(lineWheel, 8), lineWheel);
   });
 });

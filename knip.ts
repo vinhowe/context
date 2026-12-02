@@ -9,6 +9,7 @@ const config: KnipConfig = {
       // Real CLI/hook/test entrypoints only; helper modules under scripts/ and scripts/e2e/
       // must stay reachable from these entrypoints so knip catches dead scripts and exports.
       entry: [
+        "scripts/agent-stop-check.ts",
         "scripts/cdp.ts",
         "scripts/check-{design,invariants,size}.ts",
         "scripts/format-staged.ts",

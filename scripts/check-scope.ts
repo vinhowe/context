@@ -52,7 +52,7 @@ const LINT_EXTS = new Set([".ts", ".mts", ".cts", ".svelte", ".js", ".mjs", ".cj
 const FORMAT_EXTS = new Set([...LINT_EXTS, ".json", ".css", ".md", ".html", ".yaml", ".yml"]);
 const KNIP_EXTS = new Set([...LINT_EXTS, ".json", ".css"]);
 const IGNORED_PATH_RE =
-  /(^|\/)(node_modules|dist|out|build|release|target|vendor|\.svelte-kit|\.svelte-check|\.wrangler|\.claude)\//;
+  /(^|\/)(node_modules|dist|out|build|release|target|vendor|\.data|\.local|\.svelte-kit|\.svelte-check|\.wrangler|\.claude)\//;
 const KNIP_RESOLUTION_RE =
   /(^|\/)(package\.json|tsconfig[^/]*\.json|knip\.ts|\.gitignore|pnpm-lock\.yaml|pnpm-workspace\.yaml)$/;
 
@@ -251,40 +251,54 @@ function resolveBranchBase(root: string, explicitRef: string | null): { ref: str
   return parent ? { ref: parent, label: "HEAD~1..HEAD" } : null;
 }
 
-/** Detect changed files: working tree + untracked if dirty, else commits since branch base. */
-export function detectChangedFiles(root: string, explicitRef: string | null): { files: string[]; reason: string } {
-  if (!explicitRef) {
-    const dirty = nonEmptyLines(
-      `${tryGit(root, ["diff", "--name-only", "HEAD"]) ?? ""}\n${tryGit(root, ["ls-files", "--others", "--exclude-standard"]) ?? ""}`,
-    );
-    if (dirty.length > 0) return { files: dirty, reason: "working tree vs HEAD" };
+function dirtyWorkingTreeFiles(root: string): string[] {
+  const modified = tryGit(root, ["diff", "--name-only", "HEAD"]) ?? "";
+  const untracked = tryGit(root, ["ls-files", "--others", "--exclude-standard"]) ?? "";
+  return nonEmptyLines(`${modified}\n${untracked}`);
+}
+
+/** True when the working tree has any staged, unstaged, or untracked changes vs HEAD. */
+export function hasDirtyWorkingTree(root: string): boolean {
+  const status = tryGit(root, ["status", "--porcelain"]);
+  return Boolean(status && status.trim().length > 0);
+}
+
+/** Detect changed files: staged-only when `staged` is true, working tree if dirty, else since branch base. */
+export function detectChangedFiles(
+  root: string,
+  explicitRef: string | null,
+  staged = false,
+): { files: string[]; reason: string } {
+  if (staged) {
+    return { files: nonEmptyLines(tryGit(root, ["diff", "--cached", "--name-only"]) ?? ""), reason: "staged vs HEAD" };
   }
+  const dirty = dirtyWorkingTreeFiles(root);
+  if (!explicitRef && dirty.length > 0) return { files: dirty, reason: "working tree vs HEAD" };
   const base = resolveBranchBase(root, explicitRef);
   if (!base) return { files: [], reason: "clean tree" };
   const committed = nonEmptyLines(tryGit(root, ["diff", "--name-only", `${base.ref}..HEAD`]) ?? "");
-  const dirty = nonEmptyLines(
-    `${tryGit(root, ["diff", "--name-only", "HEAD"]) ?? ""}\n${tryGit(root, ["ls-files", "--others", "--exclude-standard"]) ?? ""}`,
-  );
   return { files: [...new Set([...committed, ...dirty])].sort(), reason: base.label };
 }
 
-/** Compute a deterministic fingerprint of HEAD, dirty/untracked files, and root check config. */
-export function computeCheckFingerprint(root: string, changedFiles: readonly string[]): string {
+function readHashableFile(abs: string): Buffer | string {
+  if (!existsSync(abs)) return "<deleted>";
+  try {
+    return readFileSync(abs);
+  } catch {
+    return "<unreadable>";
+  }
+}
+
+/** Compute a deterministic fingerprint of HEAD, changed files, and root check config. */
+export function computeCheckFingerprint(root: string, changedFiles: readonly string[], staged = false): string {
   const hash = createHash("sha256");
   hash.update(`HEAD:${tryGit(root, ["rev-parse", "HEAD"])?.trim() ?? "none"}\n`);
+  const partial = staged ? new Set(nonEmptyLines(tryGit(root, ["diff", "--name-only"]) ?? "")) : null;
   const inputs = new Set<string>([...changedFiles, ...ROOT_FULL_SCOPE_FILES]);
   for (const rel of [...inputs].sort()) {
-    const abs = join(root, rel);
     hash.update(`F:${rel}\0`);
-    if (existsSync(abs)) {
-      try {
-        hash.update(readFileSync(abs));
-      } catch {
-        hash.update("<unreadable>");
-      }
-    } else {
-      hash.update("<deleted>");
-    }
+    hash.update(readHashableFile(join(root, rel)));
+    if (partial?.has(rel)) hash.update(`\0S:${tryGit(root, ["show", `:${rel}`]) ?? "<deleted>"}`);
     hash.update("\n");
   }
   return hash.digest("hex");

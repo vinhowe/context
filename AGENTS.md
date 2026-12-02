@@ -22,7 +22,7 @@ Two systems share this repo (`note-agent`, workspace scope `@context/*`):
 - **Delete rather than keep "just in case".** `pnpm knip` stays clean; event logs keep the facts, anything derived can return later.
 - **Behaviour changes are deliberate.** Changing what the sidebar shows or does means updating its behavior record in the same commit (`pnpm test:behavior --update`), and saying so.
 - **Done means seen working where it runs.** Verify on `photon` (Mac) or physical iPad before calling it done, without driving the user's screen while they're using it.
-- **Fast feedback stays fast.** Formatting is Prettier's (on commit) and `cargo fmt`'s. Edit/commit hooks stay under a second; `pnpm check` ~8s (pre-push). Anything slower is opt-in, never a hook.
+- **Fast feedback stays fast.** Formatting is Prettier's (on commit) and `cargo fmt`'s. Edit hooks stay under a second; `pre-commit` and agent `Stop` hooks run changed-scoped, cached `pnpm check` (~4–6s warm, instant when cached) plus `just check-rust` when Rust changes. Anything slower (`pnpm test:behavior`, `pnpm check --all`) stays opt-in.
 - **`/tmp` on `neutron` is RAM+swap `tmpfs` (7.8 GiB).** Never put Cargo builds, git worktrees, Chromium profiles, or large caches in `/tmp` — pass `TMPDIR=$HOME/.cache/tmp` (and use `scripts/disk-tmp.ts` in Node scripts).
 
 ## Taste & UI Guardrails
