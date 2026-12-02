@@ -24,7 +24,6 @@
     onOpenExtensions: () => void;
   } = $props();
 
-  const errorCount = $derived(store.extensionErrorCount);
   const extCount = $derived(store.snapshot.extensions.length);
 </script>
 
@@ -92,9 +91,7 @@
       onclick={onOpenExtensions}
     >
       <Puzzle class="size-3.5 shrink-0" />
-      {#if errorCount > 0}
-        <span class="rounded bg-destructive/15 px-1 font-mono text-2xs text-destructive">{errorCount}</span>
-      {:else if extCount > 0}
+      {#if extCount > 0}
         <span class="font-mono text-2xs text-muted-foreground">{extCount}</span>
       {/if}
     </button>

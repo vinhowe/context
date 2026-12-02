@@ -92,6 +92,13 @@ export function describeExtension(
   };
 }
 
+function toWorkerInspectorUrl(frontendUrl: string, port: string): string {
+  const workerPath = frontendUrl.replace(/\/devtools\/inspector\.html\b/, "/devtools/worker_app.html");
+  const full = workerPath.startsWith("http") ? workerPath : `http://127.0.0.1:${port}${workerPath}`;
+  if (full.includes("panel=")) return full;
+  return `${full}${full.includes("?") ? "&" : "?"}panel=console`;
+}
+
 export async function findServiceWorkerInspectorUrl(extId: string): Promise<string | null> {
   if (!process.env.SIDEBAR_DEBUG) return null;
   const port = process.env.SIDEBAR_DEBUG_PORT ?? "9334";
@@ -105,9 +112,7 @@ export async function findServiceWorkerInspectorUrl(extId: string): Promise<stri
       (t) => t.type === "service_worker" && typeof t.url === "string" && t.url.startsWith(prefix),
     );
     if (!match?.devtoolsFrontendUrl) return null;
-    return match.devtoolsFrontendUrl.startsWith("http")
-      ? match.devtoolsFrontendUrl
-      : `http://127.0.0.1:${port}${match.devtoolsFrontendUrl}`;
+    return toWorkerInspectorUrl(match.devtoolsFrontendUrl, port);
   } catch {
     return null;
   }

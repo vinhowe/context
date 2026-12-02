@@ -25,7 +25,6 @@
 
   const active = $derived(store.activeTab);
   const activeTabId = $derived(store.snapshot.activeTabId);
-  const errorCount = $derived(store.extensionErrorCount);
   const activeDownloads = $derived(store.activeDownloadCount);
   const totalDownloads = $derived(store.snapshot.downloads.length);
 
@@ -173,13 +172,10 @@
       tabindex={-1}
       title="Extensions & Debug"
       aria-label="Extensions and Debug"
-      class="flex h-7 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
       onclick={onOpenExtensions}
     >
       <Puzzle class="size-3.5" />
-      {#if errorCount > 0}
-        <span class="rounded bg-destructive/15 px-1 font-mono text-2xs text-destructive">{errorCount}</span>
-      {/if}
     </button>
     <button
       type="button"

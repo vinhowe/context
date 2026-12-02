@@ -40,14 +40,6 @@ export class BrowserStore {
     return this.snapshot.tabs.find((t) => t.id === id) ?? null;
   }
 
-  get extensionErrorCount(): number {
-    return this.snapshot.extensions.reduce((sum, e) => sum + e.errorCount, 0);
-  }
-
-  get extensionWarningCount(): number {
-    return this.snapshot.extensions.reduce((sum, e) => sum + e.warningCount, 0);
-  }
-
   get activeDownloadCount(): number {
     return this.snapshot.downloads.filter((d) => d.status === "progressing" || d.status === "paused").length;
   }
