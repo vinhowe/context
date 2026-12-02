@@ -167,14 +167,6 @@ export interface CanvasLiveFrameSpec {
   readonly active: boolean;
 }
 
-export interface CanvasLiveFrameBitmap {
-  readonly frameId: string;
-  readonly width: number;
-  readonly height: number;
-  readonly bgra: Uint8Array;
-  readonly seq: number;
-}
-
 export interface CanvasLiveFrameStatus {
   readonly frameId: string;
   readonly url: string;
@@ -345,8 +337,6 @@ export interface Pushes extends BrowserPushes {
   "win:cycle": CyclePhase;
   /** Staged desktop update appeared or changed (main/update.ts). */
   "update:changed": PendingUpdate | null;
-  /** Live BGRA frame painted by an Electron offscreen Canvas app frame (main/live-frames.ts). */
-  "canvas-frame:paint": CanvasLiveFrameBitmap;
   /** Lifecycle status change for an Electron offscreen Canvas app frame. */
   "canvas-frame:status": CanvasLiveFrameStatus;
 }

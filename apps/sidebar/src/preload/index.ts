@@ -118,11 +118,6 @@ const api = {
   canvasFramesDispose: () => tell("canvas-frame:dispose"),
   canvasFramesSnapshot: (frameId: string) => invoke("canvas-frame:snapshot", frameId),
   canvasFramesInspect: (frameId: string) => invoke("canvas-frame:inspect", frameId),
-  onCanvasFramePaint: (cb: (frame: Pushes["canvas-frame:paint"]) => void): (() => void) => {
-    const handler = (_e: Electron.IpcRendererEvent, frame: Pushes["canvas-frame:paint"]) => cb(frame);
-    ipcRenderer.on("canvas-frame:paint", handler);
-    return () => ipcRenderer.removeListener("canvas-frame:paint", handler);
-  },
   onCanvasFrameStatus: (cb: (status: Pushes["canvas-frame:status"]) => void): (() => void) => {
     const handler = (_e: Electron.IpcRendererEvent, status: Pushes["canvas-frame:status"]) => cb(status);
     ipcRenderer.on("canvas-frame:status", handler);

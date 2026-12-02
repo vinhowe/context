@@ -37,42 +37,94 @@ export function createLiveDrawableIframe(nodeId: string, title: string): HTMLIFr
   return iframe;
 }
 
+type LiveWidgetGeometry = Pick<
+  VisibleWidget,
+  "screen_x" | "screen_y" | "screen_width" | "screen_height" | "zoom" | "rotation_rad"
+>;
+
+const geoTransformsBoxByDoc = new WeakMap<Document, boolean>();
+
+function probeUpdateElementGeometryTransformsBox(doc: Document): boolean {
+  if (typeof DOMMatrix === "undefined") return false;
+  const c = doc.createElement("canvas") as DrawableCanvasGeometryLike;
+  if (typeof c.updateElementGeometry !== "function") return false;
+  c.setAttribute("content", "drawable");
+  c.style.cssText = "position:fixed;left:0;top:0;width:200px;height:200px;visibility:hidden;pointer-events:none;";
+  const d = doc.createElement("div");
+  d.setAttribute("drawable", "");
+  d.style.cssText = "position:absolute;left:0;top:0;width:10px;height:10px;transform-origin:0 0;";
+  c.appendChild(d);
+  try {
+    doc.body.appendChild(c);
+    const baseLeft = d.getBoundingClientRect().left;
+    c.updateElementGeometry(d, { canvasTransform: new DOMMatrix().translate(100, 0) });
+    return Math.abs(d.getBoundingClientRect().left - baseLeft - 100) < 1;
+  } catch {
+    return false;
+  } finally {
+    c.remove();
+  }
+}
+
+function doesUpdateElementGeometryTransformBox(doc: Document | null | undefined): boolean {
+  if (!doc) return false;
+  const cached = geoTransformsBoxByDoc.get(doc);
+  if (cached !== undefined) return cached;
+  const result = probeUpdateElementGeometryTransformsBox(doc);
+  geoTransformsBoxByDoc.set(doc, result);
+  return result;
+}
+
+function buildCssTransform(widget: LiveWidgetGeometry, z: number): string {
+  if (Math.abs(widget.rotation_rad) < 1e-6) {
+    return `translate3d(${widget.screen_x}px, ${widget.screen_y}px, 0) scale(${z})`;
+  }
+  const cx = widget.screen_width * 0.5;
+  const cy = widget.screen_height * 0.5;
+  const rotDeg = (widget.rotation_rad * 180) / Math.PI;
+  return `translate3d(${widget.screen_x}px, ${widget.screen_y}px, 0) translate(${cx}px, ${cy}px) rotate(${rotDeg}deg) translate(${-cx}px, ${-cy}px) scale(${z})`;
+}
+
+function buildCanvasTransform(widget: LiveWidgetGeometry, z: number): DOMMatrix {
+  const m = new DOMMatrix().translate(widget.screen_x, widget.screen_y);
+  if (Math.abs(widget.rotation_rad) >= 1e-6) {
+    const cx = widget.screen_width * 0.5;
+    const cy = widget.screen_height * 0.5;
+    const rotDeg = (widget.rotation_rad * 180) / Math.PI;
+    m.translateSelf(cx, cy).rotateSelf(rotDeg).translateSelf(-cx, -cy);
+  }
+  return m.scaleSelf(z);
+}
+
 /**
  * Align a live `<iframe drawable>` child of `<canvas content="drawable">` with its rendered WebGPU quad
  * for native browser hit-testing, focus, text selection, and pointer-event gating.
+ *
+ * Chrome 158+ applies `updateElementGeometry`'s CSS-pixel `canvasTransform` directly to the drawable
+ * element's layout/hit-test box and bakes any CSS `style.transform` into `drawElementImageToTexture`
+ * captures (which would shift/clip zoomed widgets). Earlier Chrome 156 (Electron 45) still requires
+ * CSS `style.transform` for hit-testing, so we probe `updateElementGeometry` once per document.
  */
 export function syncLiveDrawableGeometry(
   canvas: HTMLCanvasElement,
   iframe: HTMLIFrameElement,
-  widget: Pick<VisibleWidget, "screen_x" | "screen_y" | "screen_width" | "screen_height" | "zoom" | "rotation_rad">,
+  widget: LiveWidgetGeometry,
   interactive: boolean,
 ): void {
   const z = Math.max(0.01, widget.zoom);
-  const worldW = Math.max(1, widget.screen_width / z);
-  const worldH = Math.max(1, widget.screen_height / z);
-  const cx = widget.screen_width * 0.5;
-  const cy = widget.screen_height * 0.5;
-  const rotDeg = (widget.rotation_rad * 180) / Math.PI;
-  const hasRot = Math.abs(widget.rotation_rad) >= 1e-6;
-
-  iframe.style.width = `${worldW}px`;
-  iframe.style.height = `${worldH}px`;
-  iframe.style.transform = hasRot
-    ? `translate3d(${widget.screen_x}px, ${widget.screen_y}px, 0) translate(${cx}px, ${cy}px) rotate(${rotDeg}deg) translate(${-cx}px, ${-cy}px) scale(${z})`
-    : `translate3d(${widget.screen_x}px, ${widget.screen_y}px, 0) scale(${z})`;
+  const widthPx = `${Math.max(1, Math.round(widget.screen_width / z))}px`;
+  const heightPx = `${Math.max(1, Math.round(widget.screen_height / z))}px`;
+  if (iframe.style.width !== widthPx) iframe.style.width = widthPx;
+  if (iframe.style.height !== heightPx) iframe.style.height = heightPx;
   iframe.style.pointerEvents = interactive ? "auto" : "none";
+
+  const nextTransform = doesUpdateElementGeometryTransformBox(canvas.ownerDocument) ? "" : buildCssTransform(widget, z);
+  if (iframe.style.transform !== nextTransform) iframe.style.transform = nextTransform;
 
   const drawable = canvas as DrawableCanvasGeometryLike;
   if (typeof drawable.updateElementGeometry !== "function" || typeof DOMMatrix === "undefined") return;
-  const dpr = globalThis.devicePixelRatio || 1;
-  const m = new DOMMatrix().translate(widget.screen_x * dpr, widget.screen_y * dpr);
-  if (hasRot)
-    m.translateSelf(cx * dpr, cy * dpr)
-      .rotateSelf(rotDeg)
-      .translateSelf(-cx * dpr, -cy * dpr);
-  m.scaleSelf(z * dpr);
   try {
-    drawable.updateElementGeometry(iframe, { canvasTransform: m });
+    drawable.updateElementGeometry(iframe, { canvasTransform: buildCanvasTransform(widget, z) });
   } catch {
     // Ignore detached/not-yet-laid-out frames until next layout pass.
   }
@@ -108,7 +160,7 @@ export function attachLiveIframeRepaintObservers(iframe: HTMLIFrameElement, onRe
     win.addEventListener(type, schedule, opts);
   }
   let mo: MutationObserver | null = null;
-  if (typeof MutationObserver !== "undefined" && doc.documentElement) {
+  if (typeof MutationObserver !== "undefined") {
     mo = new MutationObserver(schedule);
     mo.observe(doc.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
   }
@@ -140,7 +192,7 @@ export class LiveDrawableStore {
 
   register(nodeId: string, iframe: HTMLIFrameElement): LiveDrawableEntry {
     const prev = this.byId.get(nodeId);
-    if (prev && prev.iframe === iframe) {
+    if (prev?.iframe === iframe) {
       prev.needsUpload = true;
       return prev;
     }

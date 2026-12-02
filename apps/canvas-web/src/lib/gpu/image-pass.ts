@@ -1,6 +1,5 @@
 import { type GpuImageSource, wrapBitmapImageSource } from "../media/hdr-image.ts";
 import { computeBucketTargetSize } from "../media/pdf-rasterizer.ts";
-import type { LiveAppFrameBitmap } from "../live-frames.ts";
 import type { ImageAssetDescriptor } from "../wasm/types.ts";
 import { isSafeImageDataUrl } from "../wasm/widget-types.ts";
 import type { WidgetHtmlSource } from "./html-in-canvas.ts";
@@ -115,9 +114,6 @@ export class ImagePass {
   unregisterLiveWidgetElement = (nodeId: string, iframe: HTMLIFrameElement): void =>
     this.gpu.htmlInCanvas?.unregisterLiveElement(nodeId, iframe);
   notifyLiveWidgetRepaint = (nodeId: string): void => this.gpu.htmlInCanvas?.notifyLiveRepaint(nodeId);
-  uploadLiveFrame = (frame: LiveAppFrameBitmap): void => {
-    this.gpu.liveFrames.uploadFrame(frame);
-  };
   uploadLiveVideoFrame = (id: string, vf: VideoFrame, seq: number): void => {
     this.gpu.liveFrames.uploadVideoFrame(id, vf, seq);
   };

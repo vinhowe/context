@@ -5,10 +5,10 @@ import { resetCanvasHostConfig, setCanvasHostConfig } from "../host-config.ts";
 import {
   isAllowedLiveFrameUrl,
   LIVE_APP_FRAME_BUNDLE_ID,
-  type LiveAppFrameBitmap,
   type LiveAppFrameBridge,
   type LiveAppFrameSpec,
   type LiveAppFrameStatus,
+  type LiveAppFrameVideo,
   normalizeLiveFrameUrl,
   parseLiveFrameState,
 } from "../live-frames.ts";
@@ -92,41 +92,10 @@ void describe("Live App Frame URL validation & state parsing", () => {
 });
 
 void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
-  void it("uploads BGRA frames directly into bgra8unorm textures, rejects stale seqs, and cleans up", () => {
-    const { device, pipeline, textures, writes } = makeFakeDevice();
-    const pool = new LiveFrameTexturePool({ device, pipeline, sampler: {}, maxDim: 4096 });
-    let dirty = 0;
-    pool.setOnDirty(() => {
-      dirty += 1;
-    });
-
-    const bgra = new Uint8Array(4 * 2 * 4);
-    assert.equal(pool.uploadFrame({ frameId: "f1", width: 4, height: 2, bgra, seq: 2 }), true);
-    assert.equal(textures.length, 1);
-    assert.equal(textures[0]?.format, "bgra8unorm");
-    assert.equal(writes.length, 1);
-    assert.equal(dirty, 1);
-
-    // Out-of-order stale frame is dropped.
-    assert.equal(pool.uploadFrame({ frameId: "f1", width: 4, height: 2, bgra, seq: 1 }), false);
-    assert.equal(writes.length, 1);
-
-    // Resolving returns a live textured slot.
-    const slot = pool.resolve("f1");
-    assert.ok(slot);
-    assert.equal(slot.state, IMAGE_STATE_TEXTURE);
-
-    // Retain only empty set destroys evicted textures.
-    pool.retainOnly(new Set());
-    assert.equal(textures[0].destroyed, true);
-    assert.equal(pool.resolve("f1"), null);
-    pool.dispose();
-  });
-
-  void it("syncs app.frame widgets to host bridge and forwards painted frames to renderer", () => {
+  void it("syncs app.frame widgets to host bridge and forwards VideoFrames to renderer", () => {
     let syncedSpecs: readonly LiveAppFrameSpec[] = [];
     const hooks: {
-      paint?: ((frame: LiveAppFrameBitmap) => void) | undefined;
+      video?: ((frame: LiveAppFrameVideo) => void) | undefined;
       status?: ((status: LiveAppFrameStatus) => void) | undefined;
     } = {};
     let disposedAll = false;
@@ -135,10 +104,10 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
       syncFrames: (specs) => {
         syncedSpecs = specs;
       },
-      onFramePaint: (cb) => {
-        hooks.paint = cb;
+      onFrameVideo: (cb) => {
+        hooks.video = cb;
         return () => {
-          hooks.paint = undefined;
+          hooks.video = undefined;
         };
       },
       onFrameStatus: (cb) => {
@@ -158,7 +127,7 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
     setCanvasHostConfig({ liveFrames: fakeBridge });
 
     try {
-      const uploaded: LiveAppFrameBitmap[] = [];
+      const uploaded: { id: string; seq: number }[] = [];
       const evicted: string[] = [];
       const commits: WidgetRuntimeCommit[] = [];
       let lastStatuses: ReadonlyMap<string, LiveAppFrameStatus> = new Map();
@@ -168,7 +137,7 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
             backend: "webgpu",
             render: () => undefined,
             dispose: () => undefined,
-            uploadLiveFrame: (f) => uploaded.push(f),
+            uploadLiveVideoFrame: (id, _vf, seq) => uploaded.push({ id, seq }),
             evictLiveFrame: (id) => evicted.push(id),
             retainLiveFrames: () => undefined,
           }) as const,
@@ -204,9 +173,9 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
       assert.equal(syncedSpecs.length, 1);
       assert.equal(syncedSpecs[0]?.url, "http://localhost:5175");
 
-      const frame: LiveAppFrameBitmap = { frameId: "w-live-1", width: 2, height: 2, bgra: new Uint8Array(16), seq: 1 };
-      hooks.paint?.(frame);
-      assert.equal(uploaded.length, 1);
+      const fakeVideo = { close: () => undefined } as unknown as VideoFrame;
+      hooks.video?.({ frameId: "w-live-1", videoFrame: fakeVideo, seq: 1 });
+      assert.deepEqual(uploaded, [{ id: "w-live-1", seq: 1 }]);
 
       hooks.status?.({ frameId: "w-live-1", url: "http://localhost:5175", phase: "live", title: "App" });
       assert.equal(lastStatuses.get("w-live-1")?.phase, "live");
@@ -227,9 +196,13 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
     }
   });
 
-  void it("uploads VideoFrames via copyExternalImageToTexture, closes them, and tracks telemetry stats", () => {
+  void it("uploads VideoFrames via copyExternalImageToTexture, closes them, retains/evicts, and tracks telemetry stats", () => {
     const { device, pipeline, textures, copies } = makeFakeDevice();
     const pool = new LiveFrameTexturePool({ device, pipeline, sampler: {}, maxDim: 4096 });
+    let dirty = 0;
+    pool.setOnDirty(() => {
+      dirty += 1;
+    });
     let closed = 0;
     const fakeFrame = {
       displayWidth: 320,
@@ -244,11 +217,12 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
     assert.equal(pool.uploadVideoFrame("vf1", fakeFrame, 2), true);
     assert.equal(closed, 1);
     assert.equal(copies.length, 1);
+    assert.equal(dirty, 1);
     assert.equal(textures[0]?.format, "rgba8unorm");
+    assert.equal(pool.resolve("vf1")?.state, IMAGE_STATE_TEXTURE);
     assert.deepEqual(pool.stats(), {
       activeCount: 1,
       videoUploads: 1,
-      bitmapUploads: 0,
       failedUploads: 0,
       lastUploadError: null,
     });
@@ -265,6 +239,11 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
     assert.equal(pool.uploadVideoFrame("vf1", fakeFrame, 3), false);
     assert.equal(pool.stats().failedUploads, 1);
     assert.equal(pool.stats().lastUploadError, "detached VideoFrame");
+
+    // Retain only empty set destroys evicted textures.
+    pool.retainOnly(new Set());
+    assert.equal(textures[0].destroyed, true);
+    assert.equal(pool.resolve("vf1"), null);
     pool.dispose();
   });
 

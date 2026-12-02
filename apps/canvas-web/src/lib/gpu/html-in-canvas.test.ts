@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import type { ImageAssetDescriptor } from "../wasm/types.ts";
 import { buildRestingWidgetSrcdoc, sanitizeRestingWidgetHtml, WIDGET_RESTING_CSP } from "../widget-srcdoc.ts";
 import { type DrawableCanvasLike, HtmlInCanvasPool, supportsHtmlInCanvas } from "./html-in-canvas.ts";
+import { syncLiveDrawableGeometry } from "./html-in-canvas-live.ts";
 import { IMAGE_STATE_TEXTURE } from "./image-shader.ts";
 import type { GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
@@ -351,7 +352,7 @@ void describe("HtmlInCanvasPool feature detection & WebGPU texture lifecycle", (
 
     // Paint event uploads synchronously when Blink has a fresh paint record.
     failCapture = false;
-    canvasBase.dispatch("paint", { changedElements: [liveIframe as unknown as Element] });
+    canvasBase.dispatch("paint", { changedElements: [liveIframe] });
     assert.equal(drawCalls.length, 3);
 
     // Unregister destroys texture and clears canvas element geometry.
@@ -360,5 +361,110 @@ void describe("HtmlInCanvasPool feature detection & WebGPU texture lifecycle", (
     assert.equal(textures[0]!.destroyed, true);
     assert.equal(clearedEl, liveIframe as unknown as Element);
     pool.dispose();
+  });
+
+  void it("omits CSS transform on Chrome 158+ where updateElementGeometry drives layout and uses CSS px", () => {
+    class FakeMatrix {
+      e = 0;
+      f = 0;
+      a = 1;
+      d = 1;
+      translate(x: number, y: number) {
+        const m = new FakeMatrix();
+        m.e = this.e + x;
+        m.f = this.f + y;
+        m.a = this.a;
+        m.d = this.d;
+        return m;
+      }
+      translateSelf(x: number, y: number) {
+        this.e += x;
+        this.f += y;
+        return this;
+      }
+      rotateSelf() {
+        return this;
+      }
+      scaleSelf(s: number) {
+        this.a *= s;
+        this.d *= s;
+        return this;
+      }
+    }
+    const origMatrix = globalThis.DOMMatrix;
+    const origDpr = globalThis.devicePixelRatio;
+    globalThis.DOMMatrix = FakeMatrix as unknown as typeof DOMMatrix;
+    Object.defineProperty(globalThis, "devicePixelRatio", { value: 2, configurable: true });
+    try {
+      const makeDoc = (geoMovesBox: boolean) => {
+        const doc = {
+          body: { appendChild: () => undefined },
+          createElement(tag: string) {
+            let left = 0;
+            const el = {
+              tagName: tag.toUpperCase(),
+              style: { cssText: "", width: "", height: "", transform: "", pointerEvents: "" },
+              setAttribute: () => undefined,
+              appendChild: () => undefined,
+              remove: () => undefined,
+              getBoundingClientRect: () => ({ left }),
+              updateElementGeometry: (
+                child: { _setLeft?: (x: number) => void },
+                opts: { canvasTransform: FakeMatrix },
+              ) => {
+                if (geoMovesBox) child._setLeft?.(opts.canvasTransform.e);
+              },
+              _setLeft: (x: number) => {
+                left = x;
+              },
+            };
+            return el;
+          },
+        };
+        return doc as unknown as Document;
+      };
+
+      const widget = { screen_x: 35, screen_y: 540, screen_width: 765, screen_height: 432, zoom: 1.8, rotation_rad: 0 };
+
+      // Chrome 158+ mode: updateElementGeometry shifts box -> style.transform must stay empty, canvasTransform in CSS px.
+      let last158: FakeMatrix | null = null;
+      const canvas158 = {
+        ownerDocument: makeDoc(true),
+        updateElementGeometry: (_el: Element, opts: { canvasTransform: FakeMatrix }) => {
+          last158 = opts.canvasTransform;
+        },
+      } as unknown as HTMLCanvasElement;
+      const iframe158 = {
+        style: { width: "", height: "", transform: "translate3d(1px, 2px, 0)", pointerEvents: "" },
+      } as unknown as HTMLIFrameElement;
+      syncLiveDrawableGeometry(canvas158, iframe158, widget, true);
+      assert.equal(iframe158.style.width, "425px");
+      assert.equal(iframe158.style.height, "240px");
+      assert.equal(iframe158.style.transform, "");
+      assert.equal(iframe158.style.pointerEvents, "auto");
+      assert.equal(last158!.e, 35);
+      assert.equal(last158!.f, 540);
+      assert.equal(last158!.a, 1.8);
+
+      // Chrome 156 / Electron 45 fallback mode: updateElementGeometry does not shift box -> CSS transform is applied.
+      let last156: FakeMatrix | null = null;
+      const canvas156 = {
+        ownerDocument: makeDoc(false),
+        updateElementGeometry: (_el: Element, opts: { canvasTransform: FakeMatrix }) => {
+          last156 = opts.canvasTransform;
+        },
+      } as unknown as HTMLCanvasElement;
+      const iframe156 = {
+        style: { width: "", height: "", transform: "", pointerEvents: "" },
+      } as unknown as HTMLIFrameElement;
+      syncLiveDrawableGeometry(canvas156, iframe156, widget, false);
+      assert.equal(iframe156.style.transform, "translate3d(35px, 540px, 0) scale(1.8)");
+      assert.equal(iframe156.style.pointerEvents, "none");
+      assert.equal(last156!.e, 35);
+      assert.equal(last156!.a, 1.8);
+    } finally {
+      globalThis.DOMMatrix = origMatrix;
+      Object.defineProperty(globalThis, "devicePixelRatio", { value: origDpr, configurable: true });
+    }
   });
 });

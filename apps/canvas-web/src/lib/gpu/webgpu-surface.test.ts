@@ -349,7 +349,7 @@ void describe("Extended-sRGB target GPU texture format selection & HDR reconstru
     pass.dispose();
   });
 
-  void it("creates bgra8unorm live frame textures matching WebGPU extendedSRGB swapchain encoding", () => {
+  void it("creates rgba8unorm live frame textures for zero-copy VideoFrame uploads", () => {
     const { device, createdTextures } = makeFakeDevice();
     const pool = new LiveFrameTexturePool({
       device,
@@ -357,8 +357,15 @@ void describe("Extended-sRGB target GPU texture format selection & HDR reconstru
       sampler: {},
       maxDim: 4096,
     });
-    pool.uploadFrame({ frameId: "f1", width: 8, height: 4, bgra: new Uint8Array(8 * 4 * 4), seq: 1 });
-    assert.equal(createdTextures[0]?.format, "bgra8unorm");
+    const fakeFrame = {
+      displayWidth: 8,
+      displayHeight: 4,
+      codedWidth: 8,
+      codedHeight: 4,
+      close: () => undefined,
+    } as unknown as VideoFrame;
+    pool.uploadVideoFrame("f1", fakeFrame, 1);
+    assert.equal(createdTextures[0]?.format, "rgba8unorm");
     pool.dispose();
   });
 });
