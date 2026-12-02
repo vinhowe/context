@@ -3,6 +3,7 @@ import { type LiveDrawableEntry, LiveDrawableStore } from "./html-in-canvas-live
 import { captureGpuTextureDataUrl } from "./html-snapshot-capture.ts";
 import { makeImageTextureBindGroup, type ResolvedSlot } from "./image-assets.ts";
 import { IMAGE_STATE_TEXTURE } from "./image-shader.ts";
+import { isFullUvRect, type LiveDrawableUvRect } from "./live-drawable-slice.ts";
 import {
   TEX_USAGE_COPY_DST,
   TEX_USAGE_COPY_SRC,
@@ -51,7 +52,7 @@ function clampTexDim(value: number, maxDim: number): number {
   return Math.max(1, Math.min(maxDim, Math.round(value)));
 }
 
-/** Manages live `<iframe drawable>` elements inside `<canvas content="drawable">` for single-canvas WebGPU compositing. */
+/** Manages live drawable host elements (`<div drawable><iframe>`) inside `<canvas content="drawable">` for single-canvas WebGPU compositing. */
 export class HtmlInCanvasPool {
   private readonly deps: HtmlInCanvasPoolDeps;
   private readonly live = new LiveDrawableStore();
@@ -83,15 +84,22 @@ export class HtmlInCanvasPool {
     return this.live.size;
   }
 
-  registerLiveElement(nodeId: string, iframe: HTMLIFrameElement): void {
+  registerLiveElement(nodeId: string, element: HTMLElement): void {
     if (this.disposed) return;
-    this.live.register(nodeId, iframe);
+    this.live.register(nodeId, element);
     this.deps.canvas.requestPaint?.();
     this.onDirty?.();
   }
 
-  unregisterLiveElement(nodeId: string, iframe: HTMLIFrameElement): void {
-    this.live.unregister(nodeId, iframe, this.deps.canvas);
+  unregisterLiveElement(nodeId: string, element: HTMLElement): void {
+    this.live.unregister(nodeId, element, this.deps.canvas);
+    this.onDirty?.();
+  }
+
+  setLiveElementSlice(nodeId: string, uvRect: LiveDrawableUvRect): void {
+    const deferUntilPaint = typeof this.deps.canvas.requestPaint === "function";
+    if (this.disposed || !this.live.setPendingSlice(nodeId, uvRect, deferUntilPaint)) return;
+    this.deps.canvas.requestPaint?.();
     this.onDirty?.();
   }
 
@@ -104,7 +112,7 @@ export class HtmlInCanvasPool {
   captureLiveSnapshot(nodeId: string): Promise<string | null> | null {
     if (this.disposed) return null;
     const entry = this.live.get(nodeId);
-    if (!entry) return null;
+    if (!entry || !isFullUvRect(entry.uploadedUvRect) || !isFullUvRect(entry.pendingUvRect)) return null;
     if (entry.needsUpload) this.uploadSlotTexture(entry);
     if (!entry.texture || entry.texW < 1 || entry.texH < 1) return null;
     return captureGpuTextureDataUrl(this.deps.device, entry.texture, entry.texW, entry.texH);
@@ -119,8 +127,11 @@ export class HtmlInCanvasPool {
     if (this.disposed || !desc.node_id) return null;
     const liveEntry = this.live.get(desc.node_id);
     if (!liveEntry) return null;
+    if (liveEntry.awaitingPaintForSlice && liveEntry.texture && liveEntry.bindGroup) {
+      return this.toResolvedSlot(liveEntry);
+    }
     if (this.uploadSlotTexture(liveEntry) && liveEntry.bindGroup) {
-      return { state: IMAGE_STATE_TEXTURE, bindGroup: liveEntry.bindGroup };
+      return this.toResolvedSlot(liveEntry);
     }
     return null;
   }
@@ -132,9 +143,15 @@ export class HtmlInCanvasPool {
     this.live.dispose();
   }
 
+  private toResolvedSlot(entry: LiveDrawableEntry): ResolvedSlot {
+    return isFullUvRect(entry.uploadedUvRect)
+      ? { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup }
+      : { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup, uvRect: entry.uploadedUvRect };
+  }
+
   private uploadDirtyLiveEntries(): void {
     for (const entry of this.live.values()) {
-      if (entry.needsUpload) this.uploadSlotTexture(entry);
+      if (entry.needsUpload && !entry.awaitingPaintForSlice) this.uploadSlotTexture(entry);
     }
   }
 
@@ -154,22 +171,22 @@ export class HtmlInCanvasPool {
     return true;
   }
 
-  private readDefaultTexSize(iframe: HTMLIFrameElement): { w: number; h: number } | null {
+  private readDefaultTexSize(element: HTMLElement): { w: number; h: number } | null {
     const sizeFn = this.deps.canvas.getElementImageDefaultSize;
     if (!sizeFn) return null;
     try {
-      const defSize = sizeFn.call(this.deps.canvas, iframe);
+      const defSize = sizeFn.call(this.deps.canvas, element);
       return this.clampValidTexSize(defSize.width, defSize.height);
     } catch {
       return null;
     }
   }
 
-  private captureSlotImage(iframe: HTMLIFrameElement): ElementImageLike | null {
+  private captureSlotImage(element: HTMLElement): ElementImageLike | null {
     const captureFn = this.deps.canvas.captureElementImage;
     if (!captureFn) return null;
     try {
-      return captureFn.call(this.deps.canvas, iframe);
+      return captureFn.call(this.deps.canvas, element);
     } catch {
       return null;
     }
@@ -181,13 +198,13 @@ export class HtmlInCanvasPool {
   }
 
   private resolveUploadSource(
-    iframe: HTMLIFrameElement,
+    element: HTMLElement,
   ): { source: HTMLElement | ElementImageLike; size: { w: number; h: number }; close?: () => void } | null {
     if (typeof this.deps.canvas.getElementImageDefaultSize === "function") {
-      const size = this.readDefaultTexSize(iframe);
-      return size ? { source: iframe, size } : null;
+      const size = this.readDefaultTexSize(element);
+      return size ? { source: element, size } : null;
     }
-    const captured = this.captureSlotImage(iframe);
+    const captured = this.captureSlotImage(element);
     if (!captured) return null;
     const size = this.clampValidTexSize(captured.width, captured.height);
     if (!size) {
@@ -201,13 +218,15 @@ export class HtmlInCanvasPool {
     const drawFn = this.deps.device.queue.drawElementImageToTexture;
     if (!drawFn) return false;
     if (slot.texture && !slot.needsUpload) return true;
-    const resolved = this.resolveUploadSource(slot.iframe);
+    const resolved = this.resolveUploadSource(slot.element);
     if (!resolved) return slot.texture !== null && slot.bindGroup !== null;
     try {
       this.ensureSlotTexture(slot, resolved.size.w, resolved.size.h);
       if (!slot.texture) return false;
       drawFn.call(this.deps.device.queue, { source: resolved.source }, { texture: slot.texture });
       slot.needsUpload = false;
+      slot.uploadedUvRect = slot.pendingUvRect;
+      slot.awaitingPaintForSlice = false;
       return true;
     } catch {
       return slot.texture !== null && slot.bindGroup !== null;

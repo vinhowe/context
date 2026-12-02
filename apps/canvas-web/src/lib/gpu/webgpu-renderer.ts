@@ -8,6 +8,7 @@ import {
   encodeFrameDrawOps,
   formatSlowRenderPhase,
 } from "./ink-batch";
+import type { LiveDrawableUvRect } from "./live-drawable-slice";
 import { COMPOSITE_WGSL, RETICLE_WGSL } from "./reticle-shader";
 import { GRID_WGSL, INK_WGSL, RECT_WGSL } from "./shaders";
 import { SlugPass } from "./slug-pass";
@@ -118,10 +119,12 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   get isHdrSurface(): boolean {
     return this.surfaceConfig.isLinear && this.surfaceConfig.toneMappingMode === "extended";
   }
-  registerLiveWidgetElement = (nodeId: string, iframe: HTMLIFrameElement): void =>
-    this.imagePass.registerLiveWidgetElement(nodeId, iframe);
-  unregisterLiveWidgetElement = (nodeId: string, iframe: HTMLIFrameElement): void =>
-    this.imagePass.unregisterLiveWidgetElement(nodeId, iframe);
+  registerLiveWidgetElement = (nodeId: string, element: HTMLElement): void =>
+    this.imagePass.registerLiveWidgetElement(nodeId, element);
+  unregisterLiveWidgetElement = (nodeId: string, element: HTMLElement): void =>
+    this.imagePass.unregisterLiveWidgetElement(nodeId, element);
+  setLiveWidgetSlice = (nodeId: string, uvRect: LiveDrawableUvRect): void =>
+    this.imagePass.setLiveWidgetSlice(nodeId, uvRect);
   notifyLiveWidgetRepaint = (nodeId: string): void => this.imagePass.notifyLiveWidgetRepaint(nodeId);
   captureLiveWidgetSnapshot = (nodeId: string): Promise<string | null> | null =>
     this.imagePass.captureLiveWidgetSnapshot(nodeId);

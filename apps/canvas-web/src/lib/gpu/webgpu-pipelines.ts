@@ -13,6 +13,7 @@ import {
   IMAGE_STATE_TEXTURE,
   IMAGE_WGSL,
 } from "./image-shader.ts";
+import { remapQuadUvsForSlice } from "./live-drawable-slice.ts";
 import {
   createPipeline,
   type FrameUniformBuffers,
@@ -129,6 +130,17 @@ export function rebindImagePassFormat(
   gpu.liveFrames.rebindPipeline(pipeline);
 }
 
+function applySlotToStagingQuad(staging: StagingBuffers, base: number, origFlags: number, slot: ResolvedSlot): void {
+  staging.u32[base + 10] = (origFlags & ~0x3) | (slot.state & 0x3);
+  if (slot.state === IMAGE_STATE_TEXTURE && slot.uvRect) {
+    const remapped = remapQuadUvsForSlice(slot.uvRect);
+    staging.f32[base + 4] = remapped.uMin;
+    staging.f32[base + 5] = remapped.vMin;
+    staging.f32[base + 6] = remapped.uMax;
+    staging.f32[base + 7] = remapped.vMax;
+  }
+}
+
 /** Populate staging quad buffers, per-quad bind groups, and visible HDR count for `ImagePass.prepare`. */
 export function prepareImageQuadSlots(args: {
   quads: Float32Array;
@@ -151,7 +163,7 @@ export function prepareImageQuadSlots(args: {
         ? { state: origFlags & 0x3 || IMAGE_STATE_CORRUPT, bindGroup: args.fallbackBindGroup }
         : (args.slotByTexId.get(texId) ?? { state: IMAGE_STATE_MISSING, bindGroup: args.fallbackBindGroup });
     if (slot.isHdr) visibleHdrCount += 1;
-    staging.u32[base + 10] = (origFlags & ~0x3) | (slot.state & 0x3);
+    applySlotToStagingQuad(staging, base, origFlags, slot);
     args.quadBindGroups[q] = slot.state === IMAGE_STATE_TEXTURE ? slot.bindGroup : args.fallbackBindGroup;
   }
   return { staging, visibleHdrCount, neededFloats };
