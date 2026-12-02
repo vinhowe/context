@@ -104,16 +104,7 @@ export function attachLiveIframeRepaintObservers(iframe: HTMLIFrameElement, onRe
 
   const ac = new AbortController();
   const opts = { passive: true, capture: true, signal: ac.signal } as const;
-  for (const type of [
-    "pointerdown",
-    "pointerup",
-    "pointermove",
-    "pointerleave",
-    "input",
-    "change",
-    "keydown",
-    "scroll",
-  ]) {
+  for (const type of ["pointerdown", "pointerup", "pointerleave", "input", "change", "keydown", "scroll"]) {
     win.addEventListener(type, schedule, opts);
   }
   let mo: MutationObserver | null = null;
@@ -141,6 +132,10 @@ export class LiveDrawableStore {
 
   get(nodeId: string): LiveDrawableEntry | undefined {
     return this.byId.get(nodeId);
+  }
+
+  values(): IterableIterator<LiveDrawableEntry> {
+    return this.byId.values();
   }
 
   register(nodeId: string, iframe: HTMLIFrameElement): LiveDrawableEntry {

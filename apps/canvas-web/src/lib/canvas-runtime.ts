@@ -71,6 +71,7 @@ export interface CanvasRuntimeSession {
   readonly onKeyUp: (code: string, nowMs: number) => void;
   readonly refreshWidgets: () => void;
   readonly refreshOverlayProjection: () => void;
+  readonly setCameraMoving?: ((moving: boolean) => void) | undefined;
   readonly commitAndDirty: () => void;
   readonly searchPaletteActions: (query: string) => ActionDescriptor[];
   readonly runAction: (actionId: string, source?: InvocationSource) => void;
@@ -255,6 +256,7 @@ function createHostCameraScheduler(el: HTMLCanvasElement, session: CanvasRuntime
     getEditState: () => session.editState,
     refreshWidgets: session.refreshWidgets,
     refreshFullOverlay: session.refreshOverlayProjection,
+    onCameraMovingChange: session.setCameraMoving,
   });
 }
 
