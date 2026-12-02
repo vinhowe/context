@@ -65,6 +65,7 @@
   const apple = $derived(Boolean(p.isApple));
 
   function preventFocusLoss(e: MouseEvent): void {
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
     e.preventDefault();
   }
 

@@ -7,7 +7,9 @@ import {
   connectorCapPreset,
   FONT_VOICE_OPTIONS,
   formatMixedNumber,
+  formatTextSizeTrigger,
   matchingTextSizePreset,
+  parseCustomTextSize,
   sameOklchSwatch,
   TARGET_X_HEIGHT,
   TEXT_SIZE_PRESETS,
@@ -80,18 +82,23 @@ void test("TEXT_SIZING_OPTIONS exposes Auto width, Auto height, and Fixed modes 
 void test("TEXT_SIZE_PRESETS matches Rust, iPad, and copy catalog in exact 3-way parity", () => {
   const repoRoot = resolve(import.meta.dirname, "../../../..");
   const rustSrc = readFileSync(resolve(repoRoot, "crates/canvas-engine/src/selection_style.rs"), "utf8");
-  const swiftSrc = readFileSync(resolve(repoRoot, "apps/canvas-ipad/Sources/SelectionBarView.swift"), "utf8");
+  const swiftSrc = readFileSync(
+    resolve(repoRoot, "apps/canvas-ipad/Sources/SelectionTextSizeControlView.swift"),
+    "utf8",
+  );
   const catalogSrc = readFileSync(resolve(repoRoot, "copy/catalog.toml"), "utf8");
 
   const rustMatches = [
     ...rustSrc.matchAll(
-      /TextSizePreset\s*\{\s*id:\s*"([^"]+)",\s*copy_id:\s*"([^"]+)",\s*size_px:\s*(\d+(?:\.\d+)?),/g,
+      /TextSizePreset\s*\{\s*id:\s*"([^"]+)",\s*short_label:\s*"([^"]+)",\s*copy_id:\s*"([^"]+)",\s*size_px:\s*(\d+(?:\.\d+)?),/g,
     ),
-  ].map((m) => ({ id: m[1], copyId: m[2], sizePx: Number(m[3]) }));
+  ].map((m) => ({ id: m[1], shortLabel: m[2], copyId: m[3], sizePx: Number(m[4]) }));
 
   const swiftMatches = [
-    ...swiftSrc.matchAll(/\("([^"]+)",\s*"(text_size\.preset_[^"]+)",\s*"[^"]+",\s*(\d+(?:\.\d+)?)\)/g),
-  ].map((m) => ({ id: m[1], copyId: m[2], sizePx: Number(m[3]) }));
+    ...swiftSrc.matchAll(
+      /TextSizePreset\(id:\s*"([^"]+)",\s*shortLabel:\s*"([^"]+)",\s*copyId:\s*"(text_size\.preset_[^"]+)",\s*fallback:\s*"[^"]+",\s*sizePx:\s*(\d+(?:\.\d+)?)\)/g,
+    ),
+  ].map((m) => ({ id: m[1], shortLabel: m[2], copyId: m[3], sizePx: Number(m[4]) }));
 
   assert.deepEqual(TEXT_SIZE_PRESETS, rustMatches);
   assert.deepEqual(TEXT_SIZE_PRESETS, swiftMatches);
@@ -99,16 +106,38 @@ void test("TEXT_SIZE_PRESETS matches Rust, iPad, and copy catalog in exact 3-way
   for (const preset of TEXT_SIZE_PRESETS) {
     assert.ok(catalogSrc.includes(`[entries."${preset.copyId}"]`), `missing catalog entry ${preset.copyId}`);
   }
+  assert.ok(catalogSrc.includes('[entries."text_size.custom_label"]'), "missing catalog entry text_size.custom_label");
 });
 
-void test("matchingTextSizePreset identifies active preset and returns null for mixed or custom sizes", () => {
-  assert.equal(matchingTextSizePreset(12)?.id, "caption");
-  assert.equal(matchingTextSizePreset(16.1)?.id, "body");
-  assert.equal(matchingTextSizePreset(20)?.id, "subheading");
-  assert.equal(matchingTextSizePreset(28)?.id, "heading");
-  assert.equal(matchingTextSizePreset(40)?.id, "display");
+void test("matchingTextSizePreset and formatTextSizeTrigger handle FigJam presets, custom pts, and Mixed", () => {
+  assert.equal(matchingTextSizePreset(12)?.id, "sm");
+  assert.equal(matchingTextSizePreset(16.1)?.id, "md");
+  assert.equal(matchingTextSizePreset(24)?.id, "lg");
+  assert.equal(matchingTextSizePreset(36)?.id, "xl");
   assert.equal(matchingTextSizePreset(14), null);
+  assert.equal(matchingTextSizePreset(22), null);
   assert.equal(matchingTextSizePreset(null), null);
+
+  assert.equal(formatTextSizeTrigger(12), "S");
+  assert.equal(formatTextSizeTrigger(16), "M");
+  assert.equal(formatTextSizeTrigger(24), "L");
+  assert.equal(formatTextSizeTrigger(36), "XL");
+  assert.equal(formatTextSizeTrigger(14), "14");
+  assert.equal(formatTextSizeTrigger(21.6), "22");
+  assert.equal(formatTextSizeTrigger(null), "Mixed");
+});
+
+void test("parseCustomTextSize accepts numeric pt strings, clamps bounds, and rejects invalid input", () => {
+  assert.equal(parseCustomTextSize("18"), 18);
+  assert.equal(parseCustomTextSize(" 22pt "), 22);
+  assert.equal(parseCustomTextSize("20 PX"), 20);
+  assert.equal(parseCustomTextSize("14.6"), 15);
+  assert.equal(parseCustomTextSize("4"), 10);
+  assert.equal(parseCustomTextSize("250"), 128);
+  assert.equal(parseCustomTextSize(""), null);
+  assert.equal(parseCustomTextSize("0"), null);
+  assert.equal(parseCustomTextSize("-12"), null);
+  assert.equal(parseCustomTextSize("lg"), null);
 });
 
 void test("sameOklchSwatch returns false for mixed (null) colors", () => {

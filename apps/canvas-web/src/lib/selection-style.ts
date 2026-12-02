@@ -13,9 +13,13 @@ export interface TextSizingOption {
 
 export interface TextSizePreset {
   id: string;
+  shortLabel: string;
   copyId: string;
   sizePx: number;
 }
+
+export const TEXT_FONT_SIZE_MIN_PX = 10;
+export const TEXT_FONT_SIZE_MAX_PX = 128;
 
 /** Canonical target x-height ratio matching Rust `canvas_layout::TARGET_X_HEIGHT` and CSS `font-size-adjust: 0.52`. */
 export const TARGET_X_HEIGHT = 0.52;
@@ -48,19 +52,34 @@ export const TEXT_SIZING_OPTIONS: readonly TextSizingOption[] = [
   { id: "fixed", copyId: "text_sizing.fixed" },
 ];
 
-/** Canonical text size presets matching Rust `canvas_engine::TEXT_SIZE_PRESETS`. */
+/** Canonical FigJam-style text size presets matching Rust `canvas_engine::TEXT_SIZE_PRESETS`. */
 export const TEXT_SIZE_PRESETS: readonly TextSizePreset[] = [
-  { id: "caption", copyId: "text_size.preset_caption", sizePx: 12 },
-  { id: "body", copyId: "text_size.preset_body", sizePx: 16 },
-  { id: "subheading", copyId: "text_size.preset_subheading", sizePx: 20 },
-  { id: "heading", copyId: "text_size.preset_heading", sizePx: 28 },
-  { id: "display", copyId: "text_size.preset_display", sizePx: 40 },
+  { id: "sm", shortLabel: "S", copyId: "text_size.preset_sm", sizePx: 12 },
+  { id: "md", shortLabel: "M", copyId: "text_size.preset_md", sizePx: 16 },
+  { id: "lg", shortLabel: "L", copyId: "text_size.preset_lg", sizePx: 24 },
+  { id: "xl", shortLabel: "XL", copyId: "text_size.preset_xl", sizePx: 36 },
 ];
 
 /** Match a uniform selection font size to its canonical preset, or `null` when mixed/custom. */
 export function matchingTextSizePreset(size: MixedValue<number>): TextSizePreset | null {
   if (size === null) return null;
   return TEXT_SIZE_PRESETS.find((preset) => Math.abs(preset.sizePx - size) < 0.5) ?? null;
+}
+
+/** Compact SelectionBar trigger text: preset badge (`S`/`M`/`L`/`XL`), custom `pt` integer, or `"Mixed"`. */
+export function formatTextSizeTrigger(size: MixedValue<number>): string {
+  if (size === null) return "Mixed";
+  const preset = matchingTextSizePreset(size);
+  return preset ? preset.shortLabel : String(Math.round(size));
+}
+
+/** Parse a user-entered custom point size (accepting optional `pt`/`px` suffix) clamped to valid bounds. */
+export function parseCustomTextSize(raw: string): number | null {
+  const cleaned = raw.trim().replace(/\s*(?:pt|px)$/i, "");
+  if (!/^\d+(?:\.\d+)?$/.test(cleaned)) return null;
+  const value = Number(cleaned);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  return Math.round(Math.min(TEXT_FONT_SIZE_MAX_PX, Math.max(TEXT_FONT_SIZE_MIN_PX, value)));
 }
 
 export type ConnectorCapPreset = "none" | "end" | "both";

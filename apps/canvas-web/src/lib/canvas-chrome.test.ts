@@ -104,4 +104,14 @@ void describe("Canvas floating chrome tooltip coverage (i-d304b3)", () => {
       assert.doesNotMatch(source, /\btitle=/, `${file} must use CanvasTooltip instead of native title attributes`);
     }
   });
+
+  void it("renders SelectionTextSizeControl presets and custom pt input in a top-layer popover", () => {
+    const { source } = compileSvelte("SelectionTextSizeControl.svelte", "client");
+    assert.match(source, /popover="manual"/);
+    assert.match(source, /showPopover/);
+    assert.match(source, /data-font-size-presets/);
+    assert.match(source, /data-font-size-input/);
+    const bar = compileSvelte("SelectionBar.svelte", "client").source;
+    assert.match(bar, /HTMLInputElement/);
+  });
 });
