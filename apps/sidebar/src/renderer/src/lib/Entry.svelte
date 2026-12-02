@@ -30,7 +30,7 @@
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import AreaNames from "./AreaNames.svelte";
-  import { otherParentsOf } from "./crossposts";
+  import { otherParentsOf, type CrossPostState } from "./crossposts";
   import CrossPosts from "./CrossPosts.svelte";
   import PinMark from "./PinMark.svelte";
   import Details from "./Details.svelte";
@@ -59,6 +59,7 @@
     named = false,
     inAreas = [],
     mirror = [],
+    crossPost,
     today,
     selected,
     focused,
@@ -82,6 +83,8 @@
     /** At Today, the areas it's in (Recent), and where else it's filed (By area). */
     inAreas?: readonly Id[];
     mirror?: readonly Id[];
+    /** Coalesced cross-post header/indent computed across adjacent rows (Outline.svelte). */
+    crossPost?: CrossPostState;
     /** The day it is (a pin is due from the end of its term). */
     today: string;
     selected: boolean;
@@ -116,10 +119,14 @@
     return threadRow ? undefined : stanceOf(entry);
   });
   const alsoIn = $derived.by(() => {
+    if (crossPost) return crossPost.header;
     track(rev);
     if (threadRow) return [];
     return otherParentsOf(store.model, entry, context).map((t) => ({ id: t.id, title: titleOf(t) }));
   });
+  const crossPostIndented = $derived(crossPost ? crossPost.indented : alsoIn.length > 0);
+  const crossPostSelected = $derived(crossPost ? crossPost.headerSelected : selected);
+  const crossPostJumpEntry = $derived(crossPost?.jumpEntry ?? entry.id);
   /** Pinned in the thread it's shown under (pinmark.ts). */
   const pinned = $derived.by(() => {
     track(rev);
@@ -172,7 +179,7 @@
       inAreas.length > 0,
   );
   /** Cross-posts show above as a separate parent line, so the entry sits a level under them. */
-  const rowDepth = $derived(depth + (alsoIn.length > 0 ? 1 : 0));
+  const rowDepth = $derived(depth + (crossPostIndented ? 1 : 0));
   const rowClass = $derived(
     `group relative flex items-baseline gap-1.5 rounded-sm py-0.5 pr-1.5 pl-0.5 ${tint} ${
       original ? pinBorder(stance) : ""
@@ -318,7 +325,12 @@
   {onclick}
   ondblclick={threadRow ? () => onjump(entry.id) : undefined}
 >
-  {#if alsoIn.length}<CrossPosts threads={alsoIn} {depth} {selected} onjump={(t: Id) => onjump(t, entry.id)} />{/if}
+  {#if alsoIn.length}<CrossPosts
+      threads={alsoIn}
+      {depth}
+      selected={crossPostSelected}
+      onjump={(t: Id) => onjump(t, crossPostJumpEntry)}
+    />{/if}
   <div class={rowClass}>
     {@render rowBody()}
   </div>
