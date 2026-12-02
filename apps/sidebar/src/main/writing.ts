@@ -229,7 +229,9 @@ export class WritingWindows {
   /** In the Dock while the window's up (its icon is Context.app's own: context-app.sh). */
   private dock(): void {
     if (this.o.onVisibilityChange) this.o.onVisibilityChange();
-    else if (process.platform === "darwin") app.setActivationPolicy(this.isVisible() ? "regular" : "accessory");
+    else if (process.platform === "darwin") {
+      app.setActivationPolicy(this.isVisible() || this.isMinimized() ? "regular" : "accessory");
+    }
   }
 
   private snapshot(): Kept {
