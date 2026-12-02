@@ -1,42 +1,6 @@
 import MetalKit
 import simd
 
-private struct CameraUniforms {
-  var origin: SIMD2<Float>
-  var viewport: SIMD2<Float>
-  var zoom: Float
-  var dpr: Float
-  var isDark: Float
-  var isLinear: Float = 0
-}
-
-private struct ReticleUniforms {
-  var posPt: SIMD2<Float>
-  var radiusPt: Float
-  var kind: Float
-  var color: SIMD4<Float>
-}
-
-private struct CompositeUniforms {
-  var minPt: SIMD2<Float>
-  var maxPt: SIMD2<Float>
-  var viewport: SIMD2<Float>
-  var opacity: Float
-  var pad: Float = 0
-}
-
-private enum BlendMode {
-  case none
-  case straightAlpha
-  case premultipliedAlpha
-}
-
-@MainActor
-private final class ImageRedrawRelay {
-  var fire: (@MainActor () -> Void)?
-  var fireStatus: (@MainActor (_ sha256: String, _ pageIndex: UInt32?, _ status: String) -> Void)?
-}
-
 private let floatsPerInstance = 12
 private let floatsPerDrawOp = 8
 private let drawOpRect = 0
@@ -121,30 +85,14 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     }
     self.slugPass = sPass
     self.imagePass = pass
-    do {
-      gridPipeline = try Self.makePipeline(
-        device: device, library: library, vs: "grid_vs", fs: "grid_fs",
-        format: pixelFormat, blend: .none
-      )
-      rectPipeline = try Self.makePipeline(
-        device: device, library: library, vs: "rect_vs", fs: "rect_fs",
-        format: pixelFormat, blend: .straightAlpha
-      )
-      inkPipeline = try Self.makePipeline(
-        device: device, library: library, vs: "ink_vs", fs: "ink_fs",
-        format: pixelFormat, blend: .straightAlpha
-      )
-      reticlePipeline = try Self.makePipeline(
-        device: device, library: library, vs: "reticle_vs", fs: "reticle_fs",
-        format: pixelFormat, blend: .straightAlpha
-      )
-      compositePipeline = try Self.makePipeline(
-        device: device, library: library, vs: "composite_vs", fs: "composite_fs",
-        format: pixelFormat, blend: .premultipliedAlpha
-      )
-    } catch {
+    guard let pipelines = MetalCanvasPipelines(device: device, library: library, pixelFormat: pixelFormat) else {
       return nil
     }
+    gridPipeline = pipelines.grid
+    rectPipeline = pipelines.rect
+    inkPipeline = pipelines.ink
+    reticlePipeline = pipelines.reticle
+    compositePipeline = pipelines.composite
     super.init()
     redrawRelay.fire = { [weak self] in
       self?.markActive()
@@ -208,6 +156,16 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     )
     let prepMs = (CACurrentMediaTime() - t0) * 1000.0
 
+    // Acquire the in-flight frame slot BEFORE requesting `view.currentDrawable` so we never
+    // hold a CoreAnimation drawable across a semaphore wait or deadlock `@MainActor` under GPU load.
+    guard frameSemaphore.wait(timeout: .now() + .milliseconds(4)) == .success else {
+      return
+    }
+    var committed = false
+    defer {
+      if !committed { frameSemaphore.signal() }
+    }
+
     guard
       let descriptor = view.currentRenderPassDescriptor,
       let drawable = view.currentDrawable,
@@ -216,7 +174,6 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     else {
       return
     }
-    frameSemaphore.wait()
     let slot = frameSlot
     frameSlot = (frameSlot + 1) % Self.maxInFlightFrames
     let sem = frameSemaphore
@@ -265,6 +222,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
 
     enc.endEncoding()
     cmdBuf.present(drawable)
+    committed = true
     cmdBuf.commit()
 
     let cpuEncodeMs = (CACurrentMediaTime() - t0) * 1000.0
@@ -601,41 +559,5 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     while capacity < bytes { capacity *= 2 }
     slot = device.makeBuffer(length: capacity, options: .storageModeShared)
     return slot
-  }
-
-  private static func makePipeline(
-    device: MTLDevice,
-    library: MTLLibrary,
-    vs: String,
-    fs: String,
-    format: MTLPixelFormat,
-    blend: BlendMode
-  ) throws -> MTLRenderPipelineState {
-    let desc = MTLRenderPipelineDescriptor()
-    desc.vertexFunction = library.makeFunction(name: vs)
-    desc.fragmentFunction = library.makeFunction(name: fs)
-    let att = desc.colorAttachments[0]
-    att?.pixelFormat = format
-    switch blend {
-    case .none:
-      break
-    case .straightAlpha:
-      att?.isBlendingEnabled = true
-      att?.rgbBlendOperation = .add
-      att?.alphaBlendOperation = .add
-      att?.sourceRGBBlendFactor = .sourceAlpha
-      att?.destinationRGBBlendFactor = .oneMinusSourceAlpha
-      att?.sourceAlphaBlendFactor = .one
-      att?.destinationAlphaBlendFactor = .oneMinusSourceAlpha
-    case .premultipliedAlpha:
-      att?.isBlendingEnabled = true
-      att?.rgbBlendOperation = .add
-      att?.alphaBlendOperation = .add
-      att?.sourceRGBBlendFactor = .one
-      att?.destinationRGBBlendFactor = .oneMinusSourceAlpha
-      att?.sourceAlphaBlendFactor = .one
-      att?.destinationAlphaBlendFactor = .oneMinusSourceAlpha
-    }
-    return try device.makeRenderPipelineState(descriptor: desc)
   }
 }

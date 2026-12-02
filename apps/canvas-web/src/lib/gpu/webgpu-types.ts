@@ -92,6 +92,11 @@ export interface GpuCommandEncoderLike {
   beginRenderPass: (desc: unknown) => GpuPassLike;
   resolveQuerySet?: (...args: [GpuQuerySetLike, number, number, GpuBufferLike, number]) => void;
   copyBufferToBuffer?: (...args: [GpuBufferLike, number, GpuBufferLike, number, number]) => void;
+  copyTextureToBuffer?: (
+    source: { texture: GpuTextureLike },
+    dest: { buffer: GpuBufferLike; bytesPerRow: number; rowsPerImage?: number },
+    copySize: [number, number],
+  ) => void;
   finish: () => unknown;
 }
 

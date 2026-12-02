@@ -187,12 +187,6 @@ function createCanvasOriginReader(getCanvasEl: () => HTMLCanvasElement | undefin
   };
 }
 
-function htmlSourcesSignature(sources: ReadonlyMap<string, { revisionKey: string }>): string {
-  let sig = "";
-  for (const [id, src] of sources) sig += `${id}:${src.revisionKey};`;
-  return sig;
-}
-
 function forwardWidgetWheel(
   canvasEl: HTMLCanvasElement | undefined,
   origin: { left: number; top: number } | null,
@@ -234,6 +228,7 @@ function buildBoundWidgetController(
     updateWidgetState: (id, json, summary) => deps.getBridge()?.updateWidgetState(id, json, summary) ?? false,
     updateWidgetRuntime: (commit) => deps.getBridge()?.updateWidgetRuntime(commit) ?? false,
     isReadOnly: () => deps.isReadOnly() || !deps.isActive(),
+    captureLiveSnapshot: (nodeId) => deps.getRenderer()?.captureLiveWidgetSnapshot?.(nodeId) ?? null,
     captureRasterSnapshot: (req) =>
       deps.getRenderer()?.supportsHtmlInCanvas
         ? captureHtmlSnapshotDataUrl({ ...req, shouldAbort: deps.isCaptureBusy })
@@ -258,19 +253,10 @@ function buildLiveCanvasHost(deps: CanvasWidgetBindingDeps): LiveHtmlInCanvasHos
 export function createCanvasWidgetBindings(deps: CanvasWidgetBindingDeps): CanvasWidgetBindings {
   let latestView: WidgetViewState = EMPTY_WIDGET_VIEW;
   let overlayCanvas: HTMLCanvasElement | null = null;
-  let lastHtmlSig = "";
-  let lastHtmlRenderer: SurfaceRenderer | null = null;
   const readOrigin = createCanvasOriginReader(deps.getCanvasEl);
   const widgetCtrl = buildBoundWidgetController(deps, (next) => {
     latestView = next;
     deps.setWidgetView(next);
-    const renderer = deps.getRenderer();
-    const sig = htmlSourcesSignature(next.htmlSources);
-    if (renderer && (renderer !== lastHtmlRenderer || sig !== lastHtmlSig)) {
-      lastHtmlRenderer = renderer;
-      lastHtmlSig = sig;
-      renderer.setWidgetSources?.(next.htmlSources);
-    }
     deps.getLiveFrames()?.syncWidgets(next.widgets, next.active?.node_id ?? null, deps.isActive());
   });
   const widgetTap = createSelectedWidgetTapActivator({

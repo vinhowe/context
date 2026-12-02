@@ -315,7 +315,10 @@ export class CanvasInputController {
 
   private isKeyBlocked(): boolean {
     if (this.cb.isActive && !this.cb.isActive()) return true;
-    return typeof document !== "undefined" && document.querySelector("[data-modal-dialog], [data-dev-shield]") !== null;
+    return (
+      typeof document !== "undefined" &&
+      document.querySelector("[data-modal-dialog], [data-dev-shield], [data-shell-overlay]") !== null
+    );
   }
 
   private handleKeyDown(e: KeyboardEvent): void {

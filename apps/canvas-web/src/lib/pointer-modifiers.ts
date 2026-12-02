@@ -67,6 +67,7 @@ export function isDeepSelectModifierKey(key: string, isApple: boolean): boolean 
 /** True when a DOM event target is an active text-entry control that should keep bare keys. */
 export function isTypingTarget(target: EventTarget | null): boolean {
   return (
+    typeof HTMLElement !== "undefined" &&
     target instanceof HTMLElement &&
     (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
   );

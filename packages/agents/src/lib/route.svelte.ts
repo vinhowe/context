@@ -1,5 +1,14 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { ISSUE_TABS, type IssueTab } from "./issues.svelte";
+import {
+  canStepBack,
+  canStepForward,
+  createRouteHistory,
+  pushRoute,
+  replaceCurrentRoute,
+  stepRouteHistory,
+  type RouteHistoryState,
+} from "./routeHistory";
 
 /**
  * The selected view, kept in the URL hash when running standalone (so reloads and back/forward
@@ -90,13 +99,49 @@ function saveRoute(next: Route): void {
   }
 }
 
+function hashForRoute(next: Route): string {
+  if (next.view === "outliner") return "outliner";
+  if (next.view === "canvas") return "canvas";
+  if (next.view === "new") return "";
+  if (next.view === "issues") {
+    return next.issueId ? `issues/${next.tab}/${encodeURIComponent(next.issueId)}` : `issues/${next.tab}`;
+  }
+  return next.environmentId
+    ? `t/${encodeURIComponent(next.environmentId)}/${encodeURIComponent(next.threadId)}`
+    : `t/${encodeURIComponent(next.threadId)}`;
+}
+
 let hashRouting = true;
 let hydratedEmbedded = false;
-let current = $state<Route>(parseRoute(typeof window === "undefined" ? "" : window.location.hash));
+let syncingHash = false;
+const initialRoute = parseRoute(typeof window === "undefined" ? "" : window.location.hash);
+let current = $state<Route>(initialRoute);
+let history = $state<RouteHistoryState>(createRouteHistory(initialRoute));
+
+function applyRoute(next: Route, mode: "push" | "replace" | "history"): void {
+  current = next;
+  if (mode === "push") history = pushRoute(history, next);
+  else if (mode === "replace") history = replaceCurrentRoute(history, next);
+  saveRoute(next);
+  if (hashRouting && typeof window !== "undefined") {
+    const nextHash = hashForRoute(next);
+    const desired = nextHash ? `#${nextHash}` : "";
+    if (window.location.hash !== desired) {
+      syncingHash = true;
+      window.location.hash = nextHash;
+      queueMicrotask(() => {
+        syncingHash = false;
+      });
+    }
+  }
+}
 
 if (typeof window !== "undefined") {
   window.addEventListener("hashchange", () => {
-    if (hashRouting) current = parseRoute(window.location.hash);
+    if (!hashRouting || syncingHash) return;
+    const parsed = parseRoute(window.location.hash);
+    current = parsed;
+    history = pushRoute(history, parsed);
   });
 }
 
@@ -106,7 +151,10 @@ export function setHashRouting(enabled: boolean): void {
   if (!enabled && !hydratedEmbedded) {
     hydratedEmbedded = true;
     const saved = loadSavedRoute();
-    if (saved) current = saved;
+    if (saved) {
+      current = saved;
+      history = createRouteHistory(saved);
+    }
   }
 }
 
@@ -114,44 +162,44 @@ export const route = {
   get current(): Route {
     return current;
   },
+  get canGoBack(): boolean {
+    return canStepBack(history);
+  },
+  get canGoForward(): boolean {
+    return canStepForward(history);
+  },
+  goBack() {
+    const stepped = stepRouteHistory(history, -1);
+    if (!stepped.route) return;
+    history = stepped.state;
+    applyRoute(stepped.route, "history");
+  },
+  goForward() {
+    const stepped = stepRouteHistory(history, 1);
+    if (!stepped.route) return;
+    history = stepped.state;
+    applyRoute(stepped.route, "history");
+  },
   openThread(environmentId: EnvironmentId, threadId: ThreadId) {
-    current = { view: "thread", environmentId, threadId };
-    saveRoute(current);
-    if (hashRouting && typeof window !== "undefined") {
-      window.location.hash = `t/${encodeURIComponent(environmentId)}/${encodeURIComponent(threadId)}`;
-    }
+    applyRoute({ view: "thread", environmentId, threadId }, "push");
   },
   openIssues(tab: IssueTab = "ready", issueId?: string) {
-    current = { view: "issues", tab, ...(issueId ? { issueId } : {}) };
-    saveRoute(current);
-    if (hashRouting && typeof window !== "undefined") {
-      window.location.hash = issueId ? `issues/${tab}/${encodeURIComponent(issueId)}` : `issues/${tab}`;
-    }
+    applyRoute({ view: "issues", tab, ...(issueId ? { issueId } : {}) }, "push");
   },
   rememberIssue(issueId: string | undefined) {
     if (current.view !== "issues" || current.issueId === issueId) return;
-    current = { view: "issues", tab: current.tab, ...(issueId ? { issueId } : {}) };
-    saveRoute(current);
+    const next: Route = { view: "issues", tab: current.tab, ...(issueId ? { issueId } : {}) };
+    current = next;
+    history = replaceCurrentRoute(history, next);
+    saveRoute(next);
   },
   openOutliner() {
-    current = { view: "outliner" };
-    saveRoute(current);
-    if (hashRouting && typeof window !== "undefined") {
-      window.location.hash = "outliner";
-    }
+    applyRoute({ view: "outliner" }, "push");
   },
   openCanvas() {
-    current = { view: "canvas" };
-    saveRoute(current);
-    if (hashRouting && typeof window !== "undefined") {
-      window.location.hash = "canvas";
-    }
+    applyRoute({ view: "canvas" }, "push");
   },
   openNew() {
-    current = { view: "new" };
-    saveRoute(current);
-    if (hashRouting && typeof window !== "undefined") {
-      window.location.hash = "";
-    }
+    applyRoute({ view: "new" }, "push");
   },
 };

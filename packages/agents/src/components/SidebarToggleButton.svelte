@@ -1,10 +1,9 @@
 <script lang="ts">
-  import PanelLeftClose from "@lucide/svelte/icons/panel-left-close";
-  import PanelLeftOpen from "@lucide/svelte/icons/panel-left-open";
+  import PanelLeft from "@lucide/svelte/icons/panel-left";
 
+  import { cn } from "@context/ui";
   import { copy, plain } from "../lib/copy";
   import { layout } from "../lib/layout.svelte";
-  import { cn } from "@context/ui";
 
   const { class: className = "" }: { class?: string } = $props();
 
@@ -15,7 +14,7 @@
 <button
   type="button"
   class={cn(
-    "inline-flex size-7 shrink-0 items-center justify-center rounded-control text-muted-foreground transition-colors outline-none hover:bg-accent/60 hover:text-foreground",
+    "inline-flex size-6 shrink-0 items-center justify-center rounded-control text-muted-foreground transition-colors outline-none hover:bg-accent/60 hover:text-foreground",
     className,
   )}
   tabindex={-1}
@@ -23,12 +22,7 @@
   data-action="toggle-sidebar"
   aria-label={label}
   aria-expanded={open}
-  title={label}
   onclick={() => layout.toggleSidebar()}
 >
-  {#if open}
-    <PanelLeftClose class="size-4" strokeWidth={1.75} />
-  {:else}
-    <PanelLeftOpen class="size-4" strokeWidth={1.75} />
-  {/if}
+  <PanelLeft class="size-3.5" strokeWidth={1.75} />
 </button>

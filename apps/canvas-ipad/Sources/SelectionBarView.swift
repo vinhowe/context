@@ -36,8 +36,6 @@ struct SelectionBarView: View {
   let onEditConnectorLabel: () -> Void
   let onRunAction: (String) -> Void
 
-  @State private var measuredContentWidth: CGFloat = 0
-
   private let voices: [(id: String, label: String)] = [
     ("sans", "Sans"),
     ("serif", "Serif"),
@@ -55,30 +53,9 @@ struct SelectionBarView: View {
     ("display", "text_size.preset_display", "Display", 40),
   ]
 
-  private var needsScroll: Bool {
-    guard let maxWidth else { return false }
-    return measuredContentWidth > maxWidth + 0.5
-  }
-
-  private var measuredBarContent: some View {
-    barContent
-      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-        guard width > 10, abs(measuredContentWidth - width) > 0.5 else { return }
-        measuredContentWidth = width
-      }
-  }
-
-  @ViewBuilder
   var body: some View {
-    if needsScroll {
-      ScrollView(.horizontal, showsIndicators: false) {
-        measuredBarContent
-      }
-      .scrollBounceBehavior(.basedOnSize)
-      .fixedSize(horizontal: false, vertical: true)
-      .frame(maxWidth: maxWidth)
-    } else {
-      measuredBarContent
+    HorizontalOverflowBar(maxWidth: maxWidth) {
+      barContent
     }
   }
 

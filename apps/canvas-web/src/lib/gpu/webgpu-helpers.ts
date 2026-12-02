@@ -9,9 +9,11 @@ import type {
   GpuTextureLike,
 } from "./webgpu-types.ts";
 
+export const USAGE_MAP_READ = 0x0001;
 export const USAGE_UNIFORM = 0x0040;
 const USAGE_STORAGE = 0x0080;
 export const USAGE_COPY_DST = 0x0008;
+export const TEX_USAGE_COPY_SRC = 0x0001;
 export const TEX_USAGE_COPY_DST = 0x0002;
 export const TEX_USAGE_SAMPLED = 0x0004;
 export const TEX_USAGE_RENDER_TARGET = 0x0010;

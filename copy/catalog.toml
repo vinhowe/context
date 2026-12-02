@@ -609,6 +609,18 @@ template = "~/.ssh/config"
 status = "approved"
 template = "Workspace"
 
+[entries."agents.header.back"]
+status = "draft"
+template = "Back"
+
+[entries."agents.header.forward"]
+status = "draft"
+template = "Forward"
+
+[entries."agents.header.search"]
+status = "draft"
+template = "Search"
+
 [entries."agents.help.any_list"]
 status = "draft"
 template = "Any list"
@@ -1122,6 +1134,10 @@ template = "issues offline"
 [entries."agents.sidebar.connection_issues_connecting"]
 status = "draft"
 template = "issues connecting"
+
+[entries."agents.sidebar.connection_reconnecting"]
+status = "draft"
+template = "reconnecting"
 
 [entries."agents.sidebar.new_thread"]
 status = "approved"

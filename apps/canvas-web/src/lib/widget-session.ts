@@ -1,16 +1,10 @@
-import type { WidgetHtmlSource } from "./gpu/html-in-canvas.ts";
 import {
   isSafeImageDataUrl,
   parseWidgetPostMessage,
   type VisibleWidget,
   type WidgetRuntimeCommit,
 } from "./wasm/widget-types.ts";
-import {
-  buildWidgetHtmlSources,
-  createSerializedCaptureQueue,
-  LiveWidgetBudget,
-  type SerializedCaptureQueue,
-} from "./widget-live-budget.ts";
+import { createSerializedCaptureQueue, LiveWidgetBudget, type SerializedCaptureQueue } from "./widget-live-budget.ts";
 import {
   buildWidgetSrcdoc,
   createWidgetWatchdog,
@@ -46,6 +40,7 @@ interface WidgetBridgeDeps {
   updateWidgetState: (nodeId: string, stateJson: string, summary?: string | null) => boolean;
   updateWidgetRuntime: (commit: WidgetRuntimeCommit) => boolean;
   isReadOnly?: (() => boolean) | undefined;
+  captureLiveSnapshot?: ((nodeId: string) => Promise<string | null> | null) | undefined;
   captureRasterSnapshot?: ((req: WidgetRasterCaptureRequest) => Promise<string | null>) | undefined;
   isCaptureBusy?: (() => boolean) | undefined;
   scheduleCaptureIdle?: ((cb: () => void) => () => void) | undefined;
@@ -71,17 +66,34 @@ interface ControllerState {
   resetNonce: number;
   sessionSnapshotSet: boolean;
   erroredThisTurn: Set<string>;
-  domSnapshotByNodeId: Map<string, { html: string; rev: number }>;
   autoCapturedKeys: Set<string>;
   dirtySnapshotIds: Set<string>;
   captures: SerializedCaptureQueue<WidgetRasterCaptureRequest>;
-  domRevSeq: number;
+  liveCaptureGen: number;
   budget: LiveWidgetBudget;
   lastVisibleById: Map<string, VisibleWidget>;
 }
 
+function triggerLiveSnapshotCapture(deps: WidgetBridgeDeps, state: ControllerState, nodeId: string): boolean {
+  const pending = deps.captureLiveSnapshot?.(nodeId) ?? null;
+  if (pending === null) return false;
+  const gen = state.liveCaptureGen;
+  void pending
+    .then((url) => {
+      if (gen !== state.liveCaptureGen || state.erroredThisTurn.has(nodeId)) return;
+      if (url && isSafeImageDataUrl(url)) {
+        state.dirtySnapshotIds.delete(nodeId);
+        deps.updateWidgetRuntime({ nodeId, snapshotDataUrl: url });
+        deps.onCommitUi();
+      }
+    })
+    .catch(() => undefined);
+  return true;
+}
+
 function triggerAsyncRasterCapture(deps: WidgetBridgeDeps, state: ControllerState, widget: VisibleWidget): boolean {
-  const htmlForCapture = state.domSnapshotByNodeId.get(widget.node_id)?.html ?? widget.html ?? "";
+  if (triggerLiveSnapshotCapture(deps, state, widget.node_id)) return true;
+  const htmlForCapture = widget.html ?? "";
   if (!deps.captureRasterSnapshot || htmlForCapture.trim().length === 0) return false;
   const z = Math.max(0.01, widget.zoom);
   state.captures.enqueue(widget.node_id, {
@@ -162,7 +174,6 @@ function refreshWidgets(deps: WidgetBridgeDeps, state: ControllerState): void {
     nonce: state.sandboxNonce,
     resetNonce: state.resetNonce,
     liveIds,
-    htmlSources: buildWidgetHtmlSources(visible, state.domSnapshotByNodeId),
   });
 }
 
@@ -204,14 +215,6 @@ function handleWidgetMessage(deps: WidgetBridgeDeps, state: ControllerState, nod
     deps.onCommitUi();
     return true;
   }
-  if (msg.type === "domSnapshot") {
-    state.domRevSeq += 1;
-    state.domSnapshotByNodeId.set(nodeId, { html: msg.html, rev: state.domRevSeq });
-    state.dirtySnapshotIds.add(nodeId);
-    refreshWidgets(deps, state);
-    deps.onCommitUi();
-    return true;
-  }
   if (msg.type === "snapshot") {
     state.budget.touch(nodeId);
     state.sessionSnapshotSet = true;
@@ -231,7 +234,6 @@ export interface WidgetViewState {
   nonce: number;
   resetNonce: number;
   liveIds: ReadonlySet<string>;
-  htmlSources: ReadonlyMap<string, WidgetHtmlSource>;
 }
 
 export const EMPTY_WIDGET_VIEW: WidgetViewState = {
@@ -240,7 +242,6 @@ export const EMPTY_WIDGET_VIEW: WidgetViewState = {
   nonce: 0,
   resetNonce: 0,
   liveIds: new Set(),
-  htmlSources: new Map(),
 };
 
 export interface WidgetLayerActions {
@@ -269,7 +270,6 @@ function createControllerState(deps: WidgetBridgeDeps): ControllerState {
     resetNonce: 0,
     sessionSnapshotSet: false,
     erroredThisTurn: new Set<string>(),
-    domSnapshotByNodeId: new Map(),
     autoCapturedKeys: new Set<string>(),
     dirtySnapshotIds: new Set<string>(),
     captures: createSerializedCaptureQueue<WidgetRasterCaptureRequest>(
@@ -286,7 +286,7 @@ function createControllerState(deps: WidgetBridgeDeps): ControllerState {
       },
       { isBusy: deps.isCaptureBusy, scheduleIdle: deps.scheduleCaptureIdle },
     ),
-    domRevSeq: 0,
+    liveCaptureGen: 0,
     budget: new LiveWidgetBudget(),
     lastVisibleById: new Map(),
   };
@@ -320,10 +320,10 @@ export function createWidgetController(deps: WidgetBridgeDeps): WidgetController
       state.lastActive = null;
       state.sessionSnapshotSet = false;
       state.erroredThisTurn.clear();
-      state.domSnapshotByNodeId.clear();
       state.autoCapturedKeys.clear();
       state.dirtySnapshotIds.clear();
       state.captures.reset();
+      state.liveCaptureGen += 1;
       state.budget.reset();
       state.lastVisibleById.clear();
       state.sandboxNonce += 1;

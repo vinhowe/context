@@ -135,14 +135,14 @@
   -webkit-app-region: drag;
 }
 
-/* Top bars: the desktop app on macOS places its traffic lights for a 52px bar. */
+/* Top bars: compact 36px bar; macOS aligns traffic lights (`{ x: 12, y: 11 }`) directly beside the sidebar controls. */
 :root {
-  --topbar-height: 2.5rem;
-  --titlebar-leading-inset: 0.75rem;
+  --topbar-height: 2.25rem;
+  --titlebar-leading-inset: 0.5rem;
 }
 :root[data-titlebar="mac"] {
-  --topbar-height: 52px;
-  --titlebar-leading-inset: 5.5rem;
+  --topbar-height: 2.25rem;
+  --titlebar-leading-inset: 4.875rem;
 }
 .topbar-leading-inset {
   padding-left: var(--desktop-window-controls-inset, var(--titlebar-leading-inset));
