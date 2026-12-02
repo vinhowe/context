@@ -122,7 +122,7 @@
   <canvas bind:this={canvasEl} class="pods-canvas pointer-events-none absolute" aria-hidden="true"></canvas>
 
   {#each PODS as pod, podIndex (podIndex)}
-    <div class="pod-group">
+    <div class="surface-pod relative z-1 inline-flex items-center gap-1 rounded-dock border p-(--inset-dock)">
       {#each pod as tool (tool.mode)}
         {@const label = copyText(copyStore, tool.copyId).text}
         {@const isActive = toolMode === tool.mode}
@@ -133,8 +133,9 @@
             aria-pressed={isActive}
             aria-label={label}
             data-tool-button={tool.mode}
-            class="pod-btn size-10 md:size-13 [@media(max-height:520px)]:size-10"
-            class:active={isActive}
+            class="pod-btn relative inline-flex size-10 cursor-pointer items-center justify-center rounded-dock-tile border-0 p-0 text-foreground transition-colors select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground md:size-13 [@media(max-height:520px)]:size-10 {isActive
+              ? 'surface-pod-active'
+              : 'bg-transparent hover:bg-pod-hover'}"
             onpointerenter={() => renderer?.setHoverIndex(tool.idx)}
             onpointerleave={() => {
               renderer?.setHoverIndex(-1);
@@ -145,7 +146,6 @@
             onclick={() => onRunAction(tool.actionId)}
           >
             <Icon name={tool.icon} class={webgpuReady ? "size-4 opacity-0" : "size-4"} />
-            <span class="pod-pip" aria-hidden="true"></span>
           </button>
         </CanvasTooltip>
       {/each}
@@ -156,110 +156,5 @@
 <style>
   .pods-canvas {
     z-index: 2;
-  }
-
-  /* Match-canvas Island Pods with high-contrast inverted active tile (Porcelain <-> Obsidian) */
-  /* Concentric geometry: inner tile 11px + uniform 5px pod padding = 16px outer pod radius */
-  .pod-group {
-    position: relative;
-    z-index: 1;
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    padding: 5px;
-    border-radius: 16px;
-    background: rgba(255, 255, 255, 0.94);
-    border: 1px solid rgba(0, 0, 0, 0.15);
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
-    box-shadow:
-      0 14px 36px rgba(0, 0, 0, 0.1),
-      0 1px 3px rgba(0, 0, 0, 0.1),
-      inset 0 1px 0 rgba(255, 255, 255, 1),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.04);
-  }
-
-  .pod-btn {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: 0;
-    padding: 0;
-    border-radius: 11px;
-    background: transparent;
-    color: var(--color-foreground);
-    cursor: pointer;
-    transition:
-      background 140ms ease,
-      box-shadow 140ms ease;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-
-  .pod-btn:hover {
-    background: rgba(0, 0, 0, 0.045);
-  }
-
-  .pod-btn.active {
-    background: linear-gradient(180deg, oklch(0.425 0 0) 0%, oklch(0.375 0 0) 100%);
-    color: var(--color-background);
-    box-shadow:
-      0 4px 14px rgba(0, 0, 0, 0.22),
-      inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  }
-
-  .pod-btn:focus-visible {
-    outline: 2px solid var(--color-foreground);
-    outline-offset: 2px;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :global(html:not([data-theme="light"]):not(.light)) .pod-group {
-      background: rgba(27, 27, 30, 0.88);
-      border-color: rgba(255, 255, 255, 0.11);
-      box-shadow:
-        0 18px 50px rgba(0, 0, 0, 0.55),
-        0 2px 10px rgba(0, 0, 0, 0.35),
-        inset 0 1px 0 rgba(255, 255, 255, 0.09);
-    }
-
-    :global(html:not([data-theme="light"]):not(.light)) .pod-btn:hover {
-      background: rgba(255, 255, 255, 0.06);
-    }
-
-    :global(html:not([data-theme="light"]):not(.light)) .pod-btn.active {
-      background: linear-gradient(180deg, oklch(0.825 0 0) 0%, oklch(0.775 0 0) 100%);
-      box-shadow:
-        0 4px 14px rgba(0, 0, 0, 0.38),
-        inset 0 1px 0 rgba(255, 255, 255, 0.5);
-    }
-  }
-
-  :global(html.dark) .pod-group,
-  :global(html[data-theme="dark"]) .pod-group {
-    background: rgba(27, 27, 30, 0.88);
-    border-color: rgba(255, 255, 255, 0.11);
-    box-shadow:
-      0 18px 50px rgba(0, 0, 0, 0.55),
-      0 2px 10px rgba(0, 0, 0, 0.35),
-      inset 0 1px 0 rgba(255, 255, 255, 0.09);
-  }
-
-  :global(html.dark) .pod-btn:hover,
-  :global(html[data-theme="dark"]) .pod-btn:hover {
-    background: rgba(255, 255, 255, 0.06);
-  }
-
-  :global(html.dark) .pod-btn.active,
-  :global(html[data-theme="dark"]) .pod-btn.active {
-    background: linear-gradient(180deg, oklch(0.825 0 0) 0%, oklch(0.775 0 0) 100%);
-    box-shadow:
-      0 4px 14px rgba(0, 0, 0, 0.38),
-      inset 0 1px 0 rgba(255, 255, 255, 0.5);
-  }
-
-  .pod-pip {
-    display: none;
   }
 </style>

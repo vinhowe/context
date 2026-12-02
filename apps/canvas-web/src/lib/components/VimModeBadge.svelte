@@ -12,10 +12,10 @@
 
   const boxClass = $derived(
     mode === "insert" || mode === "replace"
-      ? "border-primary bg-primary text-primary-foreground"
+      ? "surface-pod-active border-transparent"
       : isVisual
-        ? "border-foreground/35 bg-muted/95 text-foreground"
-        : "border-border bg-surface/95 text-foreground",
+        ? "surface-pod border-foreground/30 text-foreground"
+        : "surface-pod text-foreground",
   );
 </script>
 
@@ -27,7 +27,7 @@
   class="pointer-events-none select-none md:absolute md:bottom-[max(1.25rem,env(safe-area-inset-bottom))] md:left-[max(1rem,env(safe-area-inset-left))] md:z-20 [@media(max-height:520px)]:md:bottom-[max(0.625rem,env(safe-area-inset-bottom))]"
 >
   <span
-    class="ui-trim inline-flex h-6 items-center rounded-control border px-2 text-2xs leading-none font-semibold uppercase tracking-wider whitespace-nowrap shadow-sm backdrop-blur transition-colors {boxClass}"
+    class="ui-trim inline-flex h-6 items-center rounded-pod-control border px-2 text-2xs leading-none font-semibold uppercase tracking-wider whitespace-nowrap transition-colors {boxClass}"
   >
     <span><Copy id="status.vim_mode" variant={mode} /></span>
   </span>

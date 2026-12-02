@@ -4,19 +4,19 @@
   import { Logo3DRenderer } from "#lib/gpu/logo-3d-renderer";
 
   interface Props {
-    /** Visual diameter of the unboxed 3D logo in CSS px (default 22). */
+    /** Visual diameter of the unboxed 3D logo in CSS px (default 42). */
     size?: number;
     /** Optional explicit theme override for preview galleries. */
     forceTheme?: "dark" | "light";
     class?: string;
   }
 
-  const { size = 22, forceTheme, class: className = "" }: Props = $props();
+  const { size = 42, forceTheme, class: className = "" }: Props = $props();
 
   let canvasEl: HTMLCanvasElement | undefined = $state();
   let webgpuReady = $state(false);
-  // Pad the WebGPU viewport slightly so the outer shadow and 3D tube rim never clip
-  const boxSize = $derived(Math.round(size * 1.28));
+  // Pad the WebGPU viewport so 3D parallax tilt and soft cast shadow never clip.
+  const boxSize = $derived(Math.round(size * 1.38));
 
   onMount(() => {
     let cancelled = false;

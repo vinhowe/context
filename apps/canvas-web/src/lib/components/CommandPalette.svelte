@@ -153,9 +153,10 @@
     onkeydown={handleKeyDown}
   >
     <div
-      class="flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-[var(--radius-panel)] border border-border bg-surface/95 p-1 shadow-xl backdrop-blur-xl"
+      data-surface="pod"
+      class="surface-pod flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-pod border p-1"
     >
-      <div class="flex h-9 shrink-0 items-center gap-2 border-b border-border px-2.5">
+      <div class="flex h-9 shrink-0 items-center gap-2 border-b border-pod-border px-2.5">
         <Icon name="search" class="size-3.5 shrink-0 text-muted-foreground" />
         <input
           bind:this={inputEl}
@@ -190,9 +191,9 @@
               data-palette-action={item.kind === "action" ? item.action.id : undefined}
               data-check-kind={check?.kind}
               data-checked={check ? (checkMixed ? "mixed" : String(check.checked)) : undefined}
-              class="flex min-h-8 w-full items-center justify-between gap-2 rounded-md px-2.5 py-1 text-left text-xs transition-colors {highlighted
-                ? 'bg-muted text-foreground'
-                : 'text-foreground/90 hover:bg-muted/60'} {disabled
+              class="flex min-h-8 w-full items-center justify-between gap-2 rounded-control px-2.5 py-1 text-left text-xs transition-colors {highlighted
+                ? 'bg-pod-hover text-foreground'
+                : 'text-foreground/90 hover:bg-pod-hover'} {disabled
                 ? 'cursor-not-allowed opacity-45'
                 : 'cursor-pointer'}"
               onpointermove={() => (selectedIndex = idx)}

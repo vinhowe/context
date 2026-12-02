@@ -41,7 +41,7 @@
         data-canvas-toast={active.copy_id}
         data-canvas-toast-variant={active.variant ?? undefined}
         data-canvas-toast-tone={active.tone}
-        class="ui-trim pointer-events-none inline-flex h-8 max-w-full items-center gap-1.5 rounded-panel border border-background/12 bg-foreground px-3 text-xs leading-none font-medium text-background shadow-md select-none"
+        class="surface-pod-inverted ui-trim pointer-events-none inline-flex h-8 max-w-full items-center gap-1.5 rounded-pod px-3.5 text-xs leading-none font-medium select-none"
       >
         {#if active.tone === "blocked"}
           {#if active.copy_id === "toast.view_only"}

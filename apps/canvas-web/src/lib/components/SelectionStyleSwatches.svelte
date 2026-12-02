@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { type OklchColor, oklchToCss } from "#lib/color";
+  import type { OklchColor } from "#lib/color";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
+  import ColorSwatch from "#lib/components/ColorSwatch.svelte";
   import { Button, Icon, Separator } from "@context/ui";
   import { connectorCapPreset, formatMixedNumber, sameOklchSwatch } from "#lib/selection-style";
   import type { ConnectorCap, ConnectorStyleView, SectionStyleView } from "#lib/wasm/bridge";
@@ -27,22 +28,15 @@
   {#if p.hasPreceding}
     <Separator />
   {/if}
-  <div class="flex shrink-0 items-center gap-1 px-1" data-section-inspector>
+  <div class="flex shrink-0 items-center gap-0.5" data-section-inspector>
     {#each p.colorPresets as swatch, idx (idx)}
-      {@const active = sameOklchSwatch(swatch, p.sectionStyle.fill, SWATCH_TOL)}
-      <CanvasTooltip label="Change section tint" side="top">
-        <button
-          type="button"
-          aria-pressed={active}
-          aria-label="Change section tint"
-          class="size-5 shrink-0 rounded-full border transition-transform hover:scale-110"
-          class:ring-2={active}
-          class:ring-foreground={active}
-          class:ring-offset-1={active}
-          style:background-color={oklchToCss(swatch)}
-          onclick={() => p.onSetSectionFill(swatch.l, swatch.c, swatch.h)}
-        ></button>
-      </CanvasTooltip>
+      <ColorSwatch
+        color={swatch}
+        active={sameOklchSwatch(swatch, p.sectionStyle.fill, SWATCH_TOL)}
+        label="Change section tint"
+        size="sm"
+        onclick={() => p.onSetSectionFill(swatch.l, swatch.c, swatch.h)}
+      />
     {/each}
   </div>
 {/if}
@@ -51,22 +45,15 @@
   {#if p.hasPreceding || p.sectionStyle}
     <Separator />
   {/if}
-  <div class="flex shrink-0 items-center gap-1 px-1" data-connector-inspector>
+  <div class="flex shrink-0 items-center gap-0.5" data-connector-inspector>
     {#each p.colorPresets as swatch, idx (idx)}
-      {@const active = sameOklchSwatch(swatch, p.connectorStyle.color, SWATCH_TOL)}
-      <CanvasTooltip label="Recolor connector" side="top">
-        <button
-          type="button"
-          aria-pressed={active}
-          aria-label="Recolor connector"
-          class="size-5 shrink-0 rounded-full border transition-transform hover:scale-110"
-          class:ring-2={active}
-          class:ring-foreground={active}
-          class:ring-offset-1={active}
-          style:background-color={oklchToCss(swatch)}
-          onclick={() => p.onSetConnectorColor(swatch.l, swatch.c, swatch.h)}
-        ></button>
-      </CanvasTooltip>
+      <ColorSwatch
+        color={swatch}
+        active={sameOklchSwatch(swatch, p.connectorStyle.color, SWATCH_TOL)}
+        label="Recolor connector"
+        size="sm"
+        onclick={() => p.onSetConnectorColor(swatch.l, swatch.c, swatch.h)}
+      />
     {/each}
   </div>
   <CanvasTooltip label="Thinner connector" side="top">

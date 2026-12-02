@@ -1,8 +1,9 @@
 <script lang="ts">
   import { copyText, getCopyStore } from "@context/dev-review";
   import type { SelectionStyleActions } from "#lib/canvas-actions";
-  import { type OklchColor, oklchToCss } from "#lib/color";
+  import type { OklchColor } from "#lib/color";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
+  import ColorSwatch from "#lib/components/ColorSwatch.svelte";
   import SelectionAlignControls from "#lib/components/SelectionAlignControls.svelte";
   import SelectionStyleSwatches from "#lib/components/SelectionStyleSwatches.svelte";
   import SelectionTextControls from "#lib/components/SelectionTextControls.svelte";
@@ -83,22 +84,15 @@
       {#if p.textStyle}
         <Separator />
       {/if}
-      <div class="flex shrink-0 items-center gap-1 px-1" data-ink-inspector>
+      <div class="flex shrink-0 items-center gap-0.5" data-ink-inspector>
         {#each p.colorPresets as swatch, idx (idx)}
-          {@const active = sameOklchSwatch(swatch, p.inkStyle.color)}
-          <CanvasTooltip label="Recolor selected ink" side="top">
-            <button
-              type="button"
-              aria-pressed={active}
-              aria-label="Recolor selected ink"
-              class="size-5 shrink-0 rounded-full border transition-transform hover:scale-110"
-              class:ring-2={active}
-              class:ring-foreground={active}
-              class:ring-offset-1={active}
-              style:background-color={oklchToCss(swatch)}
-              onclick={() => p.styleActions.setInkColor(swatch.l, swatch.c, swatch.h)}
-            ></button>
-          </CanvasTooltip>
+          <ColorSwatch
+            color={swatch}
+            active={sameOklchSwatch(swatch, p.inkStyle.color)}
+            label="Recolor selected ink"
+            size="sm"
+            onclick={() => p.styleActions.setInkColor(swatch.l, swatch.c, swatch.h)}
+          />
         {/each}
       </div>
       <CanvasTooltip label="Thinner stroke" side="top">
@@ -256,11 +250,11 @@
           disabled={!hasUnlockedSelection}
         >
           <Button
-            variant="ghost"
+            variant="ghost-destructive"
             data-selection-action="delete"
             aria-label="Delete"
             disabled={!hasUnlockedSelection}
-            class="px-1.5 text-red-500 hover:bg-red-500/10 hover:text-red-500"
+            class="px-1.5"
             onclick={() => p.onRunAction("edit.delete_selection")}
           >
             <Icon name="trash" class="size-3.5" />

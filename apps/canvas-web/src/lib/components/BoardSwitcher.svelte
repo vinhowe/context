@@ -218,9 +218,7 @@
     onpointerdown={handleBackdropPointerDown}
     onkeydown={handleKeyDown}
   >
-    <div
-      class="flex max-h-full w-full max-w-2xl flex-col gap-3 overflow-y-auto rounded-[calc(var(--radius-control)+var(--inset-panel))] border border-border bg-surface/95 p-3 shadow-xl backdrop-blur-xl"
-    >
+    <div class="surface-pod flex max-h-full w-full max-w-2xl flex-col gap-3 overflow-y-auto rounded-dialog border p-3">
       <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 class="text-sm font-semibold text-foreground"><Copy id="boards.switcher_title" /></h2>

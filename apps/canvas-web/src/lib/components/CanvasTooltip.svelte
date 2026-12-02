@@ -148,12 +148,12 @@
         ? `${placement.bottom}px`
         : undefined}
       style:visibility={!useCssAnchor ? (placement && tooltipEl ? "visible" : "hidden") : undefined}
-      class="canvas-tooltip ui-trim pointer-events-none min-h-[26px] items-center gap-1.5 whitespace-nowrap rounded-control bg-foreground px-2 py-1 text-xs leading-none font-medium text-background shadow-md select-none"
+      class="canvas-tooltip surface-pod-inverted ui-trim pointer-events-none min-h-[26px] items-center gap-1.5 whitespace-nowrap rounded-pod-control px-2.5 py-1 text-xs leading-none font-medium select-none"
     >
       <span
         aria-hidden="true"
         style:left={!useCssAnchor && placement ? `${placement.caretLeft}px` : undefined}
-        class="canvas-tooltip-caret absolute size-1.5 -translate-x-1/2 rotate-45 bg-foreground {caretVerticalClass}"
+        class="canvas-tooltip-caret absolute size-1.5 -translate-x-1/2 rotate-45 bg-pod-inverted {caretVerticalClass}"
       ></span>
       {#if copyId}
         <Copy id={copyId} />

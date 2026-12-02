@@ -90,7 +90,7 @@
     <div class="pointer-events-auto flex max-w-full justify-center">
       <div
         role="status"
-        class="inline-flex max-w-full min-w-0 items-center gap-2 rounded-panel border border-border bg-surface/95 px-3 py-1.5 text-xs text-foreground shadow-sm backdrop-blur"
+        class="surface-pod inline-flex max-w-full min-w-0 items-center gap-2 rounded-pod border px-3 py-1.5 text-xs text-foreground"
       >
         <span class="min-w-0 truncate">
           <Copy id="boards.deleted_notice" params={{ title: session.meta.deletedNotice }} />
@@ -112,7 +112,7 @@
       <div
         role="status"
         data-media-notice={mediaUi.noticeCopyId}
-        class="inline-flex items-center gap-2 rounded-panel border border-border bg-surface/95 px-3 py-1.5 text-xs text-foreground shadow-sm backdrop-blur"
+        class="surface-pod inline-flex items-center gap-2 rounded-pod border px-3 py-1.5 text-xs text-foreground"
       >
         <Copy id={mediaUi.noticeCopyId} />
         <Button size="icon" variant="ghost" class="size-5" aria-label="Dismiss notice" onclick={dismissMediaNotice}>
@@ -226,9 +226,7 @@
     class="fixed inset-0 m-0 hidden h-full max-h-none w-full max-w-none items-center justify-center border-0 bg-transparent px-4 text-inherit open:flex backdrop:bg-background/90 backdrop:backdrop-blur-sm"
     oncancel={handleAlertCancel}
   >
-    <div
-      class="w-full max-w-sm rounded-[calc(var(--radius-control)+var(--inset-panel))] border border-border bg-surface p-3 shadow-xl"
-    >
+    <div class="surface-pod w-full max-w-sm rounded-dialog border p-3">
       <h1 class="text-sm font-semibold text-foreground">
         <Copy
           id={session.bootSession.guestError

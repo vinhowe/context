@@ -128,11 +128,11 @@
             id={tid}
             role="tooltip"
             data-presence-tooltip={peer.client_id}
-            class="ui-trim pointer-events-none absolute top-full left-1/2 z-50 mt-2 inline-flex min-h-[26px] -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-control bg-foreground px-2 py-1 text-xs leading-none font-medium text-background shadow-md select-none"
+            class="surface-pod-inverted ui-trim pointer-events-none absolute top-full left-1/2 z-50 mt-2 inline-flex min-h-[26px] -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-pod-control px-2.5 py-1 text-xs leading-none font-medium select-none"
           >
             <span
               aria-hidden="true"
-              class="absolute -top-[3px] left-1/2 size-1.5 -translate-x-1/2 rotate-45 bg-foreground"
+              class="absolute -top-[3px] left-1/2 size-1.5 -translate-x-1/2 rotate-45 bg-pod-inverted"
             ></span>
             <PeerKindIcon {kind} class="size-3 shrink-0 opacity-80" />
             <span>{peer.display_name}</span>
@@ -178,11 +178,11 @@
             id={overflowTooltipId}
             role="tooltip"
             data-presence-overflow-tooltip
-            class="pointer-events-none absolute top-full left-1/2 z-50 mt-2 flex -translate-x-1/2 flex-col gap-1 whitespace-nowrap rounded-control bg-foreground px-2.5 py-2 text-xs leading-none font-medium text-background shadow-md select-none"
+            class="surface-pod-inverted pointer-events-none absolute top-full left-1/2 z-50 mt-2 flex -translate-x-1/2 flex-col gap-1 whitespace-nowrap rounded-pod-control px-2.5 py-2 text-xs leading-none font-medium select-none"
           >
             <span
               aria-hidden="true"
-              class="absolute -top-[3px] left-1/2 size-1.5 -translate-x-1/2 rotate-45 bg-foreground"
+              class="absolute -top-[3px] left-1/2 size-1.5 -translate-x-1/2 rotate-45 bg-pod-inverted"
             ></span>
             {#each partitioned.overflow as peer (peer.client_id)}
               {@const kind = resolvePeerKind(peer)}

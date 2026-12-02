@@ -164,24 +164,18 @@
             data-font-size-preset={preset.sizePx}
             data-font-size-preset-id={preset.id}
             class="ui-trim flex h-7 w-full items-center justify-between gap-2 rounded-control px-2 text-xs font-medium transition-colors {active
-              ? 'bg-primary text-primary-foreground'
-              : 'text-foreground hover:bg-muted'}"
+              ? 'surface-pod-active'
+              : 'text-foreground hover:bg-(--btn-ghost-hover)'}"
             onclick={() => choosePreset(preset.sizePx)}
           >
             <span class="inline-flex items-center gap-2">
-              <span
-                class="w-5 text-left text-2xs font-semibold {active
-                  ? 'text-primary-foreground/90'
-                  : 'text-muted-foreground'}"
-              >
+              <span class="w-5 text-left text-2xs font-semibold {active ? 'opacity-85' : 'text-muted-foreground'}">
                 {preset.shortLabel}
               </span>
               <span><Copy id={preset.copyId} /></span>
             </span>
             <span
-              class="inline-flex items-center gap-1.5 tabular-nums {active
-                ? 'text-primary-foreground/90'
-                : 'text-muted-foreground'}"
+              class="inline-flex items-center gap-1.5 tabular-nums {active ? 'opacity-85' : 'text-muted-foreground'}"
             >
               <span>{preset.sizePx}</span>
               <span class="inline-flex size-3.5 items-center justify-center">

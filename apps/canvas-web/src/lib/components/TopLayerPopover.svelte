@@ -73,11 +73,12 @@
     role="group"
     aria-label={ariaLabel}
     data-editor-companion=""
+    data-surface="pod"
     data-top-layer-popover={dataAttr ?? ""}
     style:left={pos ? `${pos.left}px` : undefined}
     style:bottom={pos ? `${pos.bottom}px` : undefined}
     style:visibility={pos ? "visible" : "hidden"}
-    class="top-layer-popover pointer-events-auto -translate-x-1/2 flex-col rounded-panel border border-border bg-surface/95 p-1 shadow-md backdrop-blur {className}"
+    class="top-layer-popover surface-pod pointer-events-auto -translate-x-1/2 flex-col rounded-pod border p-1 {className}"
   >
     {@render children()}
   </div>

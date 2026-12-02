@@ -18,11 +18,20 @@
 
   /* Concentric geometric insets (mira compact density, strict 4px grid) */
   --inset-bar: 4px;
+  --inset-dock: 5px;
   --inset-panel: 12px;
 
   /* Surface OKLCH lightness & per-icon gain used by <Icon> mean-preserving contrast compensation */
   --icon-surface-l: 0.985;
   --icon-gain: 1;
+
+  /* Context-aware control surfaces (overridden cleanly inside [data-surface="pod"]) */
+  --btn-primary-bg: var(--color-primary);
+  --btn-primary-hover-bg: color-mix(in oklch, var(--color-primary) 80%, transparent);
+  --btn-primary-fg: var(--color-primary-foreground);
+  --btn-primary-shadow: none;
+  --btn-ghost-hover: light-dark(var(--color-muted), color-mix(in oklch, var(--color-muted) 50%, transparent));
+  --separator-color: var(--color-border);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -33,12 +42,30 @@
 
 [data-theme="dark"],
 .dark {
+  color-scheme: dark;
   --icon-surface-l: 0.185;
 }
 
 [data-theme="light"],
 .light {
+  color-scheme: light;
   --icon-surface-l: 0.985;
+}
+
+/* Floating Canvas Island Pod context: structurally enforces concentric inner radii,
+ * sculpted Porcelain/Obsidian bevelled active tiles, and soft translucent hover states. */
+[data-surface="pod"] {
+  --radius-control: var(--radius-pod-control);
+  --btn-primary-bg: linear-gradient(180deg, var(--color-pod-active-top) 0%, var(--color-pod-active-bottom) 100%);
+  --btn-primary-hover-bg: linear-gradient(
+    180deg,
+    color-mix(in oklch, var(--color-pod-active-top) 92%, white) 0%,
+    color-mix(in oklch, var(--color-pod-active-bottom) 92%, white) 100%
+  );
+  --btn-primary-fg: var(--color-pod-active-fg);
+  --btn-primary-shadow: 0 4px 14px var(--color-pod-active-shadow), inset 0 1px 0 var(--color-pod-active-rim);
+  --btn-ghost-hover: var(--color-pod-hover);
+  --separator-color: var(--color-pod-border);
 }
 
 @theme {
@@ -86,6 +113,23 @@
   --color-warning: light-dark(oklch(0.58 0.16 68), oklch(0.76 0.14 75));
   --color-info: light-dark(oklch(0.52 0.14 235), oklch(0.72 0.13 230));
 
+  /* Sculpted floating chrome material ladder (pure achromatic OKLCH, C = 0; Porcelain <-> Obsidian) */
+  --color-pod: light-dark(oklch(1 0 0 / 0.94), oklch(0.22 0 0 / 0.88));
+  --color-pod-border: light-dark(oklch(0 0 0 / 0.14), oklch(1 0 0 / 0.11));
+  --color-pod-hover: light-dark(oklch(0 0 0 / 0.05), oklch(1 0 0 / 0.07));
+  --color-pod-rim-top: light-dark(oklch(1 0 0), oklch(1 0 0 / 0.09));
+  --color-pod-rim-bottom: light-dark(oklch(0 0 0 / 0.04), oklch(0 0 0 / 0));
+  --color-pod-shadow-ambient: light-dark(oklch(0 0 0 / 0.1), oklch(0 0 0 / 0.52));
+  --color-pod-shadow-key: light-dark(oklch(0 0 0 / 0.09), oklch(0 0 0 / 0.34));
+  --color-pod-active-top: light-dark(oklch(0.425 0 0), oklch(0.825 0 0));
+  --color-pod-active-bottom: light-dark(oklch(0.375 0 0), oklch(0.775 0 0));
+  --color-pod-active-fg: light-dark(oklch(0.985 0 0), oklch(0.165 0 0));
+  --color-pod-active-rim: light-dark(oklch(1 0 0 / 0.16), oklch(1 0 0 / 0.5));
+  --color-pod-active-shadow: light-dark(oklch(0 0 0 / 0.22), oklch(0 0 0 / 0.38));
+  --color-pod-inverted: light-dark(oklch(0.21 0 0 / 0.96), oklch(0.94 0 0 / 0.96));
+  --color-pod-inverted-fg: light-dark(oklch(0.985 0 0), oklch(0.165 0 0));
+  --color-pod-inverted-rim: light-dark(oklch(1 0 0 / 0.12), oklch(1 0 0 / 0.55));
+
   /* Micro-typography scale below Tailwind's text-xs (12px) for dense badges, keycaps, and metadata */
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
@@ -96,6 +140,11 @@
   --radius-control: 6px;
   --radius-panel: calc(6px + var(--inset-bar)); /* 10px */
   --radius-popover: 12px;
+  --radius-pod-control: 10px;
+  --radius-pod: calc(10px + var(--inset-bar)); /* 14px */
+  --radius-dock-tile: 11px;
+  --radius-dock: calc(11px + var(--inset-dock)); /* 16px */
+  --radius-dialog: calc(6px + var(--inset-panel)); /* 18px */
   --radius-sm: 4px;
   --radius-md: var(--radius-control);
   --radius-lg: var(--radius-panel);
@@ -166,6 +215,57 @@
   width: 100%;
   height: 1cap;
   vertical-align: baseline;
+}
+
+/* Sculpted Porcelain/Obsidian floating glass surface shared by Canvas pods, dock, popovers, menus, and dialogs. */
+@utility surface-pod {
+  background-color: var(--color-pod);
+  border-color: var(--color-pod-border);
+  backdrop-filter: blur(22px);
+  box-shadow:
+    0 14px 36px var(--color-pod-shadow-ambient),
+    0 1px 4px var(--color-pod-shadow-key),
+    inset 0 1px 0 var(--color-pod-rim-top),
+    inset 0 -1px 0 var(--color-pod-rim-bottom);
+}
+
+/* Sculpted bevelled Graphite/Porcelain active tile matching the 3D dock active state. */
+@utility surface-pod-active {
+  background: linear-gradient(180deg, var(--color-pod-active-top) 0%, var(--color-pod-active-bottom) 100%);
+  color: var(--color-pod-active-fg);
+  box-shadow:
+    0 4px 14px var(--color-pod-active-shadow),
+    inset 0 1px 0 var(--color-pod-active-rim);
+}
+
+/* Sculpted inverted Graphite/Porcelain floating pill for tooltips and toasts. */
+@utility surface-pod-inverted {
+  background-color: var(--color-pod-inverted);
+  color: var(--color-pod-inverted-fg);
+  box-shadow:
+    0 10px 26px var(--color-pod-shadow-ambient),
+    0 1px 3px var(--color-pod-shadow-key),
+    inset 0 1px 0 var(--color-pod-inverted-rim);
+}
+
+/* Subtle studio top-left specular sheen and ceramic rim for ink/section/connector swatches. */
+@utility surface-ceramic-swatch {
+  background-image: radial-gradient(circle at 32% 28%, oklch(1 0 0 / 0.34), oklch(1 0 0 / 0) 62%);
+  box-shadow:
+    inset 0 1px 1px oklch(1 0 0 / 0.36),
+    inset 0 -1px 1.5px oklch(0 0 0 / 0.24),
+    0 1px 2px oklch(0 0 0 / 0.16);
+}
+
+/* Context-aware primary button fill: flat primary normally, sculpted bevel tile inside [data-surface="pod"]. */
+@utility btn-primary-surface {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  box-shadow: var(--btn-primary-shadow);
+
+  &:hover {
+    background: var(--btn-primary-hover-bg);
+  }
 }
 
 .copy-draft {

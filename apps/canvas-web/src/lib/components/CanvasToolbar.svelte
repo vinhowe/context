@@ -3,7 +3,7 @@
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import ContextLogo3D from "#lib/components/ContextLogo3D.svelte";
   import PresenceAvatars from "#lib/components/PresenceAvatars.svelte";
-  import { Button, FloatingBar, Icon, Separator } from "@context/ui";
+  import { Button, FloatingBar, Icon } from "@context/ui";
   import type { SyncStatus } from "#lib/sync";
   import type { PeerCursor } from "#lib/wasm/bridge";
 
@@ -48,9 +48,9 @@
 
   const syncDotClass = $derived(
     syncStatus === "online"
-      ? "bg-emerald-500"
+      ? "bg-success"
       : syncStatus === "syncing"
-        ? "bg-amber-400 animate-pulse"
+        ? "bg-warning animate-pulse motion-reduce:animate-none"
         : "bg-muted-foreground/40",
   );
 
@@ -58,99 +58,105 @@
   const onRedo = (): void => onRunAction("edit.redo");
 </script>
 
-<div data-canvas-toolbar class="flex min-w-0 flex-nowrap items-center justify-between gap-1.5 sm:gap-2">
-  <FloatingBar class="min-w-0 shrink gap-0.5 sm:gap-1">
-    <CanvasTooltip label={syncLabel.text} side="bottom" align="start">
-      <span class="relative inline-flex size-7 shrink-0 items-center justify-center">
-        <span class="sr-only"><Copy id="app.title" /></span>
-        <ContextLogo3D size={22} />
+<div data-canvas-toolbar class="flex min-w-0 flex-nowrap items-center justify-between gap-2">
+  <div class="flex min-w-0 shrink items-center gap-2.5">
+    <span class="inline-flex shrink-0 items-center justify-center">
+      <span class="sr-only"><Copy id="app.title" /></span>
+      <ContextLogo3D size={42} />
+    </span>
+
+    <FloatingBar class="min-w-0 shrink gap-0.5">
+      {#if !isGuest}
+        <CanvasTooltip label={currentBoardTitle} side="bottom" align="start">
+          <Button
+            variant="ghost"
+            data-board-switcher-trigger
+            aria-label="Switch board: {currentBoardTitle}"
+            class="size-7 min-w-0 p-0 md:h-7 md:w-auto md:gap-1.5 md:px-2"
+            onclick={onOpenBoardSwitcher}
+          >
+            <Icon name="layers" class="size-3.5 shrink-0" />
+            <span class="sr-only"><Copy id="boards.switcher_button" /></span>
+            <span class="hidden min-w-0 max-w-20 truncate md:inline lg:max-w-28 xl:max-w-36">{currentBoardTitle}</span>
+          </Button>
+        </CanvasTooltip>
+      {/if}
+
+      <CanvasTooltip label={syncLabel.text} side="bottom" align="start">
         <span
           role="status"
           aria-label={syncLabel.text}
           data-sync-status={syncStatus}
-          class="absolute right-0.5 bottom-0.5 size-1.5 rounded-full ring-2 ring-surface {syncDotClass}"
-        ></span>
-      </span>
-    </CanvasTooltip>
-    {#if !isGuest}
-      <Separator />
-      <CanvasTooltip label={currentBoardTitle} side="bottom" align="start">
+          class="inline-flex size-5 shrink-0 items-center justify-center"
+        >
+          <span class="size-1.5 rounded-full {syncDotClass}"></span>
+        </span>
+      </CanvasTooltip>
+
+      <CanvasTooltip label="Command Palette" shortcut={isApple ? "⌘K" : "Ctrl+K"} side="bottom" align="start">
+        <Button variant="ghost" aria-label="Command Palette" class="size-7 p-0" onclick={onOpenPalette}>
+          <Icon name="search" class="size-3.5" />
+        </Button>
+      </CanvasTooltip>
+    </FloatingBar>
+  </div>
+
+  <div class="ml-auto flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">
+    <FloatingBar class="hidden min-w-0 shrink-0 gap-0.5 min-[310px]:inline-flex">
+      {#if remotePeers.length > 0}
+        <span class="hidden items-center min-[340px]:inline-flex">
+          <PresenceAvatars peers={remotePeers} />
+        </span>
+      {/if}
+
+      <CanvasTooltip label="Reset zoom" shortcut={isApple ? "⌘0" : "Ctrl+0"} side="bottom">
         <Button
           variant="ghost"
-          data-board-switcher-trigger
-          aria-label="Switch board: {currentBoardTitle}"
-          class="size-7 min-w-0 p-0 md:h-7 md:w-auto md:gap-1.5 md:px-2"
-          onclick={onOpenBoardSwitcher}
+          aria-label="Reset zoom to 100%"
+          class="h-7 min-w-10 px-1.5 tabular-nums text-muted-foreground hover:text-foreground md:w-14 md:px-0"
+          onclick={() => onRunAction("view.zoom_reset")}
         >
-          <Icon name="layers" class="size-3.5 shrink-0" />
-          <span class="sr-only"><Copy id="boards.switcher_button" /></span>
-          <span class="hidden min-w-0 max-w-20 truncate md:inline lg:max-w-28 xl:max-w-36">{currentBoardTitle}</span>
+          <Copy id="toolbar.zoom_label" params={{ percent: zoomPercent }} />
         </Button>
       </CanvasTooltip>
-    {/if}
-    <Separator />
-    <CanvasTooltip label="Command Palette" shortcut={isApple ? "⌘K" : "Ctrl+K"} side="bottom" align="start">
-      <Button variant="ghost" aria-label="Command Palette" class="size-7 p-0" onclick={onOpenPalette}>
-        <Icon name="search" class="size-3.5" />
-      </Button>
-    </CanvasTooltip>
-  </FloatingBar>
+    </FloatingBar>
 
-  <FloatingBar class="ml-auto min-w-0 shrink-0 gap-0.5 sm:gap-1">
-    {#if remotePeers.length > 0}
-      <span class="hidden items-center gap-0.5 min-[340px]:inline-flex sm:gap-1">
-        <PresenceAvatars peers={remotePeers} />
-        <Separator />
-      </span>
-    {/if}
+    <FloatingBar class="min-w-0 shrink-0 gap-0.5">
+      {#if readOnly}
+        <span class="ui-trim inline-flex h-7 items-center gap-1.5 px-2 text-xs font-medium text-muted-foreground">
+          <Icon name="eye" class="size-3.5" />
+          <Copy id="toolbar.view_only" />
+        </span>
+      {:else}
+        <CanvasTooltip label="Undo" shortcut={isApple ? "⌘Z" : "Ctrl+Z"} side="bottom" disabled={!canUndo}>
+          <Button variant="ghost" disabled={!canUndo} aria-label="Undo" class="size-7 p-0" onclick={onUndo}>
+            <Icon name="undo" class="size-3.5" />
+          </Button>
+        </CanvasTooltip>
 
-    <CanvasTooltip label="Reset zoom" shortcut={isApple ? "⌘0" : "Ctrl+0"} side="bottom">
-      <Button
-        variant="ghost"
-        aria-label="Reset zoom to 100%"
-        class="hidden h-7 min-w-10 px-1.5 tabular-nums text-muted-foreground hover:text-foreground min-[310px]:inline-flex md:w-14 md:px-0"
-        onclick={() => onRunAction("view.zoom_reset")}
-      >
-        <Copy id="toolbar.zoom_label" params={{ percent: zoomPercent }} />
-      </Button>
-    </CanvasTooltip>
+        <CanvasTooltip
+          label="Redo"
+          shortcut={isApple ? "⇧⌘Z" : "Ctrl+Shift+Z"}
+          side="bottom"
+          align={isGuest ? "end" : "center"}
+          disabled={!canRedo}
+        >
+          <Button variant="ghost" disabled={!canRedo} aria-label="Redo" class="size-7 p-0" onclick={onRedo}>
+            <Icon name="redo" class="size-3.5" />
+          </Button>
+        </CanvasTooltip>
+      {/if}
+    </FloatingBar>
 
-    <Separator class="hidden min-[310px]:block" />
-
-    {#if readOnly}
-      <span class="ui-trim inline-flex h-7 items-center gap-1.5 px-2 text-xs font-medium text-muted-foreground">
-        <Icon name="eye" class="size-3.5" />
-        <Copy id="toolbar.view_only" />
-      </span>
-    {:else}
-      <CanvasTooltip label="Undo" shortcut={isApple ? "⌘Z" : "Ctrl+Z"} side="bottom" disabled={!canUndo}>
-        <Button variant="ghost" disabled={!canUndo} aria-label="Undo" class="size-7 p-0" onclick={onUndo}>
-          <Icon name="undo" class="size-3.5" />
-        </Button>
-      </CanvasTooltip>
-
-      <CanvasTooltip
-        label="Redo"
-        shortcut={isApple ? "⇧⌘Z" : "Ctrl+Shift+Z"}
-        side="bottom"
-        align={isGuest ? "end" : "center"}
-        disabled={!canRedo}
-      >
-        <Button variant="ghost" disabled={!canRedo} aria-label="Redo" class="size-7 p-0" onclick={onRedo}>
-          <Icon name="redo" class="size-3.5" />
-        </Button>
-      </CanvasTooltip>
-
-      {#if !isGuest}
-        <Separator />
-
+    {#if !readOnly && !isGuest}
+      <FloatingBar class="min-w-0 shrink-0 gap-0.5">
         <CanvasTooltip label="Share board" side="bottom" align="end">
-          <Button variant="outline" class="size-7 p-0 md:h-7 md:w-auto md:px-2" onclick={onOpenShare}>
+          <Button variant="ghost" class="size-7 p-0 md:h-7 md:w-auto md:px-2.5" onclick={onOpenShare}>
             <Icon name="share" class="size-3.5" />
             <span class="sr-only md:not-sr-only"><Copy id="toolbar.share" /></span>
           </Button>
         </CanvasTooltip>
-      {/if}
+      </FloatingBar>
     {/if}
-  </FloatingBar>
+  </div>
 </div>

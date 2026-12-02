@@ -90,9 +90,7 @@
     onpointerdown={handleBackdropPointerDown}
     onkeydown={handleDialogKeyDown}
   >
-    <div
-      class="flex w-full max-w-md flex-col gap-3 rounded-[calc(var(--radius-control)+var(--inset-panel))] border border-border bg-surface/95 p-3 shadow-xl backdrop-blur-xl"
-    >
+    <div class="surface-pod flex w-full max-w-md flex-col gap-3 rounded-dialog border p-3">
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
           <h2 id={titleId} class="text-sm font-semibold text-foreground">

@@ -10,12 +10,11 @@
   const { class: className, children, ...rest }: FloatingBarProps = $props();
 </script>
 
-<!-- Concentric container: uniform 4px inset (p-1) + R_outer = R_inner (6px) + 4px = 10px -->
+<!-- Concentric sculpted Island Pod container: uniform 4px inset (p-1) + R_outer = R_inner (10px) + 4px = 14px -->
 <div
-  class={cn(
-    "pointer-events-auto inline-flex items-center gap-1 rounded-panel border border-border bg-surface/95 p-1 shadow-sm backdrop-blur",
-    className,
-  )}
+  data-slot="floating-bar"
+  data-surface="pod"
+  class={cn("surface-pod pointer-events-auto inline-flex items-center gap-1 rounded-pod border p-1", className)}
   {...rest}
 >
   {@render children?.()}

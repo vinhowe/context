@@ -39,8 +39,9 @@
   >
     <div
       role="status"
+      data-surface="pod"
       data-agent-turn-banner={active.turnId}
-      class="pointer-events-auto inline-flex h-8 max-w-full items-center gap-2 rounded-panel border border-border bg-surface/95 pr-1.5 pl-2.5 text-xs font-medium text-foreground shadow-md backdrop-blur-md"
+      class="surface-pod pointer-events-auto inline-flex h-8 max-w-full items-center gap-2 rounded-pod border pr-1.5 pl-2.5 text-xs font-medium text-foreground"
     >
       <Icon name="cpu" class="size-3.5 shrink-0 text-primary" aria-hidden="true" />
       <span class="truncate">

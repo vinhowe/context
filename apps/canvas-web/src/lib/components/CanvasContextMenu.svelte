@@ -53,9 +53,10 @@
   >
     <div
       data-canvas-context-menu
+      data-surface="pod"
       role="menu"
       tabindex="-1"
-      class="absolute max-h-[calc(100%-16px)] w-[216px] max-w-[calc(100%-16px)] overflow-y-auto rounded-xl border border-border bg-surface/95 p-1 shadow-lg backdrop-blur-md"
+      class="surface-pod absolute max-h-[calc(100%-16px)] w-[216px] max-w-[calc(100%-16px)] overflow-y-auto rounded-pod border p-1"
       style:left="{pos.left}px"
       style:top="{pos.top}px"
       onpointerdown={(e) => e.stopPropagation()}
@@ -65,9 +66,9 @@
           type="button"
           role="menuitem"
           data-context-action={item.id}
-          class="flex h-8 w-full items-center justify-between rounded-lg px-2.5 text-left text-xs transition-colors {item.destructive
-            ? 'text-red-500 hover:bg-red-500/10'
-            : 'text-foreground hover:bg-muted'}"
+          class="flex h-8 w-full items-center justify-between rounded-control px-2.5 text-left text-xs transition-colors {item.destructive
+            ? 'text-destructive hover:bg-destructive/10'
+            : 'text-foreground hover:bg-(--btn-ghost-hover)'}"
           onclick={() => {
             onClose();
             onRun(item.id);

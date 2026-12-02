@@ -124,3 +124,35 @@ void describe("Canvas floating chrome tooltip coverage (i-d304b3)", () => {
     assert.match(editor, /isActiveFocusInEditorCompanion/);
   });
 });
+
+void describe("Canvas Island Pod surface primitives", () => {
+  void it("anchors FloatingBar and CanvasToolButtons on the shared surface-pod token system", () => {
+    const floatingBar = readFileSync(resolve(REPO_ROOT, "packages/ui/src/FloatingBar.svelte"), "utf8");
+    assert.match(floatingBar, /data-surface="pod"/);
+    assert.match(floatingBar, /\bsurface-pod\b/);
+    assert.match(floatingBar, /\brounded-pod\b/);
+
+    const dock = compileSvelte("CanvasToolButtons.svelte", "client").source;
+    assert.match(dock, /\bsurface-pod\b/);
+    assert.match(dock, /\bsurface-pod-active\b/);
+    assert.match(dock, /\brounded-dock\b/);
+  });
+
+  void it("renders ColorSwatch with ceramic studio sheen and CanvasTooltip", () => {
+    const swatch = compileSvelte("ColorSwatch.svelte", "client").source;
+    assert.match(swatch, /\bsurface-ceramic-swatch\b/);
+    assert.match(swatch, /<CanvasTooltip\b/);
+    assert.doesNotMatch(swatch, /\btitle=/);
+  });
+
+  void it("keeps the 3D Context logo free-floating outside FloatingBar without an attached sync dot", () => {
+    const toolbar = compileSvelte("CanvasToolbar.svelte", "client").source;
+    const logoIdx = toolbar.indexOf("<ContextLogo3D");
+    const firstBarIdx = toolbar.indexOf("<FloatingBar");
+    const syncIdx = toolbar.indexOf("data-sync-status");
+    assert.notEqual(logoIdx, -1, "CanvasToolbar must render ContextLogo3D");
+    assert.notEqual(firstBarIdx, -1, "CanvasToolbar must render FloatingBar pods");
+    assert.ok(logoIdx < firstBarIdx, "ContextLogo3D must sit free-floating outside the first FloatingBar");
+    assert.ok(syncIdx > firstBarIdx, "Sync status dot must live inside the board pod, never on the logo");
+  });
+});

@@ -125,7 +125,7 @@
     {#if detailsOpen}
       <div
         data-perf-hitch-popover
-        class="pointer-events-auto w-80 rounded-panel border border-border bg-surface/95 p-2.5 text-xs tabular-nums shadow-lg backdrop-blur"
+        class="surface-pod pointer-events-auto w-80 rounded-pod border p-2.5 text-xs tabular-nums"
       >
         <div class="flex items-center justify-between gap-2 border-b border-border pb-1.5">
           <span class="inline-flex items-center gap-1.5 font-medium text-foreground">
