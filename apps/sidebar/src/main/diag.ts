@@ -1,5 +1,5 @@
 // Diagnostics: everything that goes wrong lands in one JSONL file, so it can be read without
-// anyone having to notice and copy it. ~/Library/Logs/note-sidebar/errors.jsonl, one problem per
+// anyone having to notice and copy it. ~/Library/Logs/Context/errors.jsonl, one problem per
 // line: { at, source, level, message, stack?, where? }. Capped at ~1MB (one rotated file kept).
 import { notAFault } from "$shared/notfaults";
 import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from "node:fs";

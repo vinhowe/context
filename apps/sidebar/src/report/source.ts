@@ -10,7 +10,7 @@ import { isFeature } from "../shared/features";
 import type { Ev } from "../shared/model";
 import { readCount, type Line, type Start } from "../shared/usage";
 
-const USAGE_DIR = "~/Library/Logs/note-sidebar/usage";
+const USAGE_DIR = "~/Library/Logs/Context/usage";
 
 /** A count for a feature the table doesn't have any more: kept apart, so nothing vanishes. */
 interface Gone {

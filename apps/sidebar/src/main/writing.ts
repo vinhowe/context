@@ -226,7 +226,7 @@ export class WritingWindows {
     this.raise(this.win);
   }
 
-  /** In the Dock while the window's up (its icon is context.app's own: context-app.sh). */
+  /** In the Dock while the window's up (its icon is Context.app's own: context-app.sh). */
   private dock(): void {
     if (this.o.onVisibilityChange) this.o.onVisibilityChange();
     else if (process.platform === "darwin") app.setActivationPolicy(this.isVisible() ? "regular" : "accessory");
