@@ -10,7 +10,7 @@
   } from "#lib/gpu/html-in-canvas-live";
   import { computeLiveDrawableSlice, type LiveDrawableSlice } from "#lib/gpu/live-drawable-slice";
   import { parseWidgetPostMessage, type VisibleWidget, type WidgetPostMessage } from "#lib/wasm/widget-types";
-  import { parseWidgetWheelMessage, type WidgetWheelPayload } from "#lib/widget-live-budget";
+  import { parseWidgetWheelMessage, unscaleWidgetWheelDeltas, type WidgetWheelPayload } from "#lib/widget-live-budget";
   import { buildWidgetSrcdoc, createWidgetWatchdog, parseWidgetStateJson } from "#lib/widget-session";
 
   interface Props {
@@ -265,7 +265,8 @@
     }
     const wheel = parseWidgetWheelMessage(event.data);
     if (wheel !== null) {
-      p.onWheel?.(p.widget, wheel);
+      const cssZoom = p.liveInCanvas ? (activeSlice?.rasterScale ?? 1) : 1;
+      p.onWheel?.(p.widget, unscaleWidgetWheelDeltas(wheel, cssZoom));
       return;
     }
     syncMessageState(target.el, parseWidgetPostMessage(event.data));

@@ -117,6 +117,12 @@ export function parseWidgetWheelMessage(raw: unknown): WidgetWheelPayload | null
   };
 }
 
+/** Undo Blink's CSS `zoom` division of pixel wheel deltas (`deltaMode === 0`) inside zoomed live iframes. */
+export function unscaleWidgetWheelDeltas(wheel: WidgetWheelPayload, cssZoom: number): WidgetWheelPayload {
+  if (wheel.mode !== 0 || !Number.isFinite(cssZoom) || cssZoom <= 0 || Math.abs(cssZoom - 1) < 1e-6) return wheel;
+  return { ...wheel, dx: wheel.dx * cssZoom, dy: wheel.dy * cssZoom };
+}
+
 /** Map a local CSS pixel coordinate inside a scaled, possibly rotated widget iframe to canvas-relative pixels. */
 export function projectWidgetPointToCanvas(
   widget: Pick<VisibleWidget, "screen_x" | "screen_y" | "screen_width" | "screen_height" | "zoom" | "rotation_rad">,
