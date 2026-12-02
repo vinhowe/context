@@ -1,5 +1,6 @@
 import { buildWidgetActions } from "#lib/canvas-projection";
 import { captureHtmlSnapshotDataUrl } from "#lib/gpu/html-snapshot-capture";
+import type { LiveDrawableUvRect } from "#lib/gpu/live-drawable-slice";
 import type { SurfaceRenderer } from "#lib/gpu/types";
 import type { LiveFrameCoordinator } from "#lib/live-frame-controller";
 import { encodePointerMods } from "#lib/pointer-modifiers";
@@ -146,8 +147,9 @@ export interface CanvasWidgetBindingDeps {
 
 export interface LiveHtmlInCanvasHost {
   getCanvasEl: () => HTMLCanvasElement | undefined;
-  registerElement: (nodeId: string, iframe: HTMLIFrameElement) => void;
-  unregisterElement: (nodeId: string, iframe: HTMLIFrameElement) => void;
+  registerElement: (nodeId: string, element: HTMLElement) => void;
+  unregisterElement: (nodeId: string, element: HTMLElement) => void;
+  notifySliceChanged: (nodeId: string, uvRect: LiveDrawableUvRect) => void;
   notifyRepaint: (nodeId: string) => void;
 }
 
@@ -244,8 +246,9 @@ function buildBoundWidgetController(
 function buildLiveCanvasHost(deps: CanvasWidgetBindingDeps): LiveHtmlInCanvasHost {
   return {
     getCanvasEl: deps.getCanvasEl,
-    registerElement: (nodeId, iframe) => deps.getRenderer()?.registerLiveWidgetElement?.(nodeId, iframe),
-    unregisterElement: (nodeId, iframe) => deps.getRenderer()?.unregisterLiveWidgetElement?.(nodeId, iframe),
+    registerElement: (nodeId, element) => deps.getRenderer()?.registerLiveWidgetElement?.(nodeId, element),
+    unregisterElement: (nodeId, element) => deps.getRenderer()?.unregisterLiveWidgetElement?.(nodeId, element),
+    notifySliceChanged: (nodeId, uvRect) => deps.getRenderer()?.setLiveWidgetSlice?.(nodeId, uvRect),
     notifyRepaint: (nodeId) => deps.getRenderer()?.notifyLiveWidgetRepaint?.(nodeId),
   };
 }

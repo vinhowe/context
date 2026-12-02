@@ -32,6 +32,7 @@ import {
   IMAGE_STATE_MISSING,
   IMAGE_STATE_TEXTURE,
 } from "./image-shader.ts";
+import type { LiveDrawableUvRect } from "./live-drawable-slice.ts";
 import type { FrameView, MediaRenderContext } from "./types.ts";
 import { isLinearSurfaceFormat } from "./webgpu-helpers.ts";
 import { disposeImagePassGpu, prepareImageQuadSlots, rebindImagePassFormat } from "./webgpu-pipelines.ts";
@@ -105,10 +106,12 @@ export class ImagePass {
   get liveHtmlInCanvasCount(): number {
     return this.gpu.htmlInCanvas?.liveCount ?? 0;
   }
-  registerLiveWidgetElement = (nodeId: string, iframe: HTMLIFrameElement): void =>
-    this.gpu.htmlInCanvas?.registerLiveElement(nodeId, iframe);
-  unregisterLiveWidgetElement = (nodeId: string, iframe: HTMLIFrameElement): void =>
-    this.gpu.htmlInCanvas?.unregisterLiveElement(nodeId, iframe);
+  registerLiveWidgetElement = (nodeId: string, element: HTMLElement): void =>
+    this.gpu.htmlInCanvas?.registerLiveElement(nodeId, element);
+  unregisterLiveWidgetElement = (nodeId: string, element: HTMLElement): void =>
+    this.gpu.htmlInCanvas?.unregisterLiveElement(nodeId, element);
+  setLiveWidgetSlice = (nodeId: string, uvRect: LiveDrawableUvRect): void =>
+    this.gpu.htmlInCanvas?.setLiveElementSlice(nodeId, uvRect);
   notifyLiveWidgetRepaint = (nodeId: string): void => this.gpu.htmlInCanvas?.notifyLiveRepaint(nodeId);
   captureLiveWidgetSnapshot = (nodeId: string): Promise<string | null> | null =>
     this.gpu.htmlInCanvas?.captureLiveSnapshot(nodeId) ?? null;
