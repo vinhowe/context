@@ -1,0 +1,163 @@
+import CoreGraphics
+import ImageIO
+import Metal
+import UIKit
+import XCTest
+@testable import CanvasIPad
+
+final class ImageMemoryTests: XCTestCase {
+  private func makeJpegData(width: Int, height: Int, orientation: UInt32 = 1) -> Data {
+    let colorSpace = CGColorSpaceCreateDeviceRGB()
+    let info = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+    guard
+      let ctx = CGContext(
+        data: nil,
+        width: width,
+        height: height,
+        bitsPerComponent: 8,
+        bytesPerRow: width * 4,
+        space: colorSpace,
+        bitmapInfo: info
+      )
+    else {
+      return Data()
+    }
+    ctx.setFillColor(red: 0.2, green: 0.6, blue: 0.9, alpha: 1.0)
+    ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    guard let img = ctx.makeImage() else { return Data() }
+    let out = NSMutableData()
+    guard
+      let dest = CGImageDestinationCreateWithData(
+        out as CFMutableData,
+        "public.jpeg" as CFString,
+        1,
+        nil
+      )
+    else {
+      return Data()
+    }
+    let props: [CFString: Any] = [
+      kCGImagePropertyOrientation: orientation,
+      kCGImageDestinationLossyCompressionQuality: 0.85,
+    ]
+    CGImageDestinationAddImage(dest, img, props as CFDictionary)
+    CGImageDestinationFinalize(dest)
+    return out as Data
+  }
+
+  func testDecodeOrientedCGImageDownsamplesOversizedAndOrientsSinglePass() throws {
+    // 600x300 landscape JPEG with EXIF orientation 6 (rotate 90 CW -> 300x600 portrait),
+    // capped to maxPixelSize 120 -> should decode directly to ~60x120 portrait without full-size decode.
+    let jpeg = makeJpegData(width: 600, height: 300, orientation: 6)
+    let decoded = try XCTUnwrap(BlobCache.decodeOrientedCGImage(from: jpeg, maxPixelSize: 120))
+    XCTAssertLessThanOrEqual(max(decoded.width, decoded.height), 120)
+    XCTAssertLessThan(decoded.width, decoded.height, "EXIF orientation 6 should swap dimensions")
+  }
+
+  func testMetalTextureUploaderClampsHdrToMaxHdrImageDimAndEstimatesBytes() throws {
+    guard let device = MTLCreateSystemDefaultDevice() else {
+      throw XCTSkip("Metal device unavailable")
+    }
+    let extSpace = try XCTUnwrap(CGColorSpace(name: CGColorSpace.extendedLinearSRGB))
+    let hdrInfo =
+      CGImageAlphaInfo.premultipliedLast.rawValue
+      | CGBitmapInfo.floatComponents.rawValue
+      | CGBitmapInfo.byteOrder16Little.rawValue
+    let srcW = 2400
+    let srcH = 1200
+    guard
+      let ctx = CGContext(
+        data: nil,
+        width: srcW,
+        height: srcH,
+        bitsPerComponent: 16,
+        bytesPerRow: srcW * 8,
+        space: extSpace,
+        bitmapInfo: hdrInfo
+      ),
+      let hdrCg = ctx.makeImage()
+    else {
+      XCTFail("Failed to build oversized HDR CGImage")
+      return
+    }
+
+    let queue = device.makeCommandQueue()
+    let (tex, _) = try XCTUnwrap(
+      MetalTextureUploader.buildTextureOffMainThread(
+        from: hdrCg,
+        device: device,
+        uploadQueue: queue,
+        isLinearTarget: true
+      )
+    )
+    XCTAssertEqual(tex.pixelFormat, .rgba16Float)
+    XCTAssertLessThanOrEqual(max(tex.width, tex.height), BlobCache.maxHdrImageDim)
+    XCTAssertEqual(tex.width, BlobCache.maxHdrImageDim)
+    XCTAssertEqual(tex.height, BlobCache.maxHdrImageDim / 2)
+
+    let estimated = MetalTextureUploader.estimatedTextureBytes(tex)
+    let base = tex.width * tex.height * 8
+    XCTAssertGreaterThanOrEqual(estimated, base)
+    XCTAssertLessThanOrEqual(estimated, (base * 4) / 3 + 8)
+  }
+
+  @MainActor
+  func testMemoryWarningTrimsCachedTextures() async throws {
+    guard let device = MTLCreateSystemDefaultDevice(),
+      let library = device.makeDefaultLibrary()
+    else {
+      throw XCTSkip("Metal device or default library unavailable")
+    }
+    let tmpDir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("canvas-mem-warn-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: tmpDir) }
+    let cache = BlobCache(cacheRootURL: tmpDir)
+
+    let pass = try XCTUnwrap(
+      MetalImagePass(
+        device: device,
+        library: library,
+        pixelFormat: .rgba16Float,
+        blobCache: cache,
+        onNeedsRedraw: {}
+      )
+    )
+    defer { pass.dispose() }
+
+    var shas: [String] = []
+    for i in 0..<4 {
+      let data = makeJpegData(width: 16 + i, height: 16)
+      let sha = BlobCache.sha256Hex(data)
+      _ = await cache.putLocal(sha256: sha, data: data)
+      shas.append(sha)
+    }
+
+    let assets = shas.enumerated().map { idx, sha in
+      CanvasImageAssetDescriptor(
+        texture_id: UInt32(idx + 1),
+        kind: .media_image,
+        sha256: sha,
+        mime: "image/jpeg",
+        page_index: nil,
+        data_url: nil,
+        world_width: 100,
+        world_height: 100,
+        target_px_w: 100,
+        target_px_h: 100
+      )
+    }
+    let quad = [Float](repeating: 0, count: MetalImagePass.floatsPerQuad)
+    pass.prepareRawQuadsForTesting(quads: quad, assets: assets)
+
+    let deadline = Date().addingTimeInterval(5.0)
+    while Date() < deadline {
+      if shas.allSatisfy({ pass.debugHasImageTexture(sha256: $0) }) { break }
+      try await Task.sleep(nanoseconds: 50_000_000)
+    }
+    XCTAssertTrue(shas.allSatisfy { pass.debugHasImageTexture(sha256: $0) })
+
+    pass.handleMemoryWarning()
+    let remaining = shas.filter { pass.debugHasImageTexture(sha256: $0) }.count
+    XCTAssertLessThanOrEqual(remaining, 2, "Memory warning should trim image cache to <= 2 textures")
+  }
+}

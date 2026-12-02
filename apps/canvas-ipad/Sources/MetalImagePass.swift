@@ -19,6 +19,7 @@ final class MetalImagePass {
   static let stateCorrupt: UInt32 = 3
   private static let maxInFlightSlots = 3
   private static let maxCachedTextures = 64
+  private static let maxCachedImageBytes = 256 * 1024 * 1024
   private static let maxSnapshotBytes = 512 * 1024
   private static let missingRetryCooldownSec: TimeInterval = 4.0
 
@@ -52,8 +53,12 @@ final class MetalImagePass {
 
   private var imageTextures: [String: MTLTexture] = [:]
   private var imageLru: [String] = []
+  private var imageBytesByKey: [String: Int] = [:]
+  private var totalImageBytes = 0
   private var imageFailedStates: [String: AssetStatus] = [:]
+  private var pendingImageQueue: [String] = []
   private var inFlightImages: Set<String> = []
+  private var activeImageDecode: String?
 
   private var pdfBuckets: [String: (bucket: Int, texture: MTLTexture)] = [:]
   private var pdfLru: [String] = []
@@ -62,6 +67,14 @@ final class MetalImagePass {
   private var snapshotTextures: [String: MTLTexture] = [:]
   private var snapshotLru: [String] = []
   private var snapshotFailed: Set<String> = []
+  private var inFlightSnapshots: Set<String> = []
+  nonisolated(unsafe) private var memoryWarningObserver: NSObjectProtocol?
+
+  deinit {
+    if let obs = memoryWarningObserver {
+      NotificationCenter.default.removeObserver(obs)
+    }
+  }
 
   init?(
     device: MTLDevice,
@@ -134,6 +147,15 @@ final class MetalImagePass {
     self.pdfRasterizer = pdfRasterizer
     self.onNeedsRedraw = onNeedsRedraw
     self.onAssetStatusChange = onAssetStatusChange
+    self.memoryWarningObserver = NotificationCenter.default.addObserver(
+      forName: UIApplication.didReceiveMemoryWarningNotification,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      Task { @MainActor [weak self] in
+        self?.handleMemoryWarning()
+      }
+    }
   }
 
   static func resolveQuadState(rawFlags: UInt32, texId: UInt32, resolvedState: UInt32?) -> UInt32 {
@@ -311,19 +333,38 @@ final class MetalImagePass {
     flushRun(end: endQuad)
   }
 
+  func handleMemoryWarning() {
+    while imageLru.count > 2 {
+      evictOldestImageTexture()
+    }
+    pdfBuckets.removeAll()
+    pdfLru.removeAll()
+    snapshotTextures.removeAll()
+    snapshotLru.removeAll()
+  }
+
   func dispose() {
+    if let obs = memoryWarningObserver {
+      NotificationCenter.default.removeObserver(obs)
+      memoryWarningObserver = nil
+    }
     resolvedTextures.removeAll()
     textureHeadrooms.removeAll()
     imageTextures.removeAll()
     imageLru.removeAll()
+    imageBytesByKey.removeAll()
+    totalImageBytes = 0
     imageFailedStates.removeAll()
+    pendingImageQueue.removeAll()
     inFlightImages.removeAll()
+    activeImageDecode = nil
     pdfBuckets.removeAll()
     pdfLru.removeAll()
     pdfFailedStates.removeAll()
     snapshotTextures.removeAll()
     snapshotLru.removeAll()
     snapshotFailed.removeAll()
+    inFlightSnapshots.removeAll()
     lastReportedStatuses.removeAll()
     quadBuffers = [nil, nil, nil]
   }
@@ -380,55 +421,64 @@ final class MetalImagePass {
     }
     if !inFlightImages.contains(rawSha) {
       inFlightImages.insert(rawSha)
-      let cache = blobCache
-      Task { @MainActor [weak self] in
-        let result = await cache.fetch(sha256: rawSha)
-        guard let self else { return }
-        self.inFlightImages.remove(rawSha)
-        switch result {
-        case .missing:
-          self.imageFailedStates[rawSha] = .missing(Date())
-          self.reportStatus(sha256: rawSha, pageIndex: nil, status: "missing")
-          self.onNeedsRedraw()
-        case .corrupt:
-          self.imageFailedStates[rawSha] = .corrupt
-          self.reportStatus(sha256: rawSha, pageIndex: nil, status: "error")
-          self.onNeedsRedraw()
-        case .loaded(let data, _):
-          let devBox = MetalSendableBox(value: self.device)
-          let queueBox = MetalSendableBox(value: self.uploadQueue)
-          let linearTarget = self.isLinearTarget
-          let built = await Task.detached(priority: .userInitiated) {
-            autoreleasepool { () -> MetalSendableBox<(MTLTexture, Float)>? in
-              guard let cgImage = BlobCache.decodeOrientedCGImage(from: data),
-                let result = MetalImagePass.buildTextureOffMainThread(
-                  from: cgImage,
-                  device: devBox.value,
-                  uploadQueue: queueBox.value,
-                  isLinearTarget: linearTarget
-                )
-              else {
-                return nil
-              }
-              return MetalSendableBox(value: result)
+      pendingImageQueue.append(rawSha)
+      drainNextImageDecode()
+    }
+    reportStatus(sha256: rawSha, pageIndex: nil, status: "loading")
+    return (Self.stateLoading, nil)
+  }
+
+  /// Strictly 1-at-a-time off-main-thread decode/upload so multiple large HDR photos never spike RAM simultaneously.
+  private func drainNextImageDecode() {
+    guard activeImageDecode == nil, !pendingImageQueue.isEmpty else { return }
+    let rawSha = pendingImageQueue.removeFirst()
+    activeImageDecode = rawSha
+    let cache = blobCache
+    let devBox = MetalSendableBox(value: device)
+    let queueBox = MetalSendableBox(value: uploadQueue)
+    let linearTarget = isLinearTarget
+    Task { @MainActor [weak self] in
+      let result = await cache.fetch(sha256: rawSha)
+      guard let self else { return }
+      switch result {
+      case .missing:
+        self.imageFailedStates[rawSha] = .missing(Date())
+        self.reportStatus(sha256: rawSha, pageIndex: nil, status: "missing")
+      case .corrupt:
+        self.imageFailedStates[rawSha] = .corrupt
+        self.reportStatus(sha256: rawSha, pageIndex: nil, status: "error")
+      case .loaded(let data, _):
+        let built = await Task.detached(priority: .userInitiated) {
+          autoreleasepool { () -> MetalSendableBox<(MTLTexture, Float)>? in
+            guard
+              let cgImage = BlobCache.decodeOrientedCGImage(from: data),
+              let result = MetalTextureUploader.buildTextureOffMainThread(
+                from: cgImage,
+                device: devBox.value,
+                uploadQueue: queueBox.value,
+                isLinearTarget: linearTarget
+              )
+            else {
+              return nil
             }
-          }.value
-          guard let (tex, headroom) = built?.value else {
-            self.imageFailedStates[rawSha] = .corrupt
-            self.reportStatus(sha256: rawSha, pageIndex: nil, status: "error")
-            self.onNeedsRedraw()
-            return
+            return MetalSendableBox(value: result)
           }
+        }.value
+        if let (tex, headroom) = built?.value {
           self.imageFailedStates.removeValue(forKey: rawSha)
           self.textureHeadrooms[ObjectIdentifier(tex)] = headroom
           self.storeImageTexture(tex, for: rawSha)
           self.reportStatus(sha256: rawSha, pageIndex: nil, status: "loaded")
-          self.onNeedsRedraw()
+        } else {
+          self.imageFailedStates[rawSha] = .corrupt
+          self.reportStatus(sha256: rawSha, pageIndex: nil, status: "error")
         }
       }
+      self.inFlightImages.remove(rawSha)
+      self.activeImageDecode = nil
+      self.onNeedsRedraw()
+      self.drainNextImageDecode()
     }
-    reportStatus(sha256: rawSha, pageIndex: nil, status: "loading")
-    return (Self.stateLoading, nil)
   }
 
   private func resolvePdfPage(_ asset: CanvasImageAssetDescriptor) -> (UInt32, MTLTexture?) {
@@ -489,7 +539,7 @@ final class MetalImagePass {
         Task { @MainActor [weak self] in
           let built = await Task.detached(priority: .userInitiated) {
             autoreleasepool { () -> MetalSendableBox<(MTLTexture, Float)>? in
-              guard let res = MetalImagePass.buildTextureOffMainThread(
+              guard let res = MetalTextureUploader.buildTextureOffMainThread(
                 from: imgBox.value,
                 device: devBox.value,
                 uploadQueue: queueBox.value,
@@ -559,21 +609,46 @@ final class MetalImagePass {
       return (Self.stateCorrupt, nil)
     }
     let b64 = String(url[url.index(after: comma)...])
-    guard let data = Data(base64Encoded: b64),
-      let cgImage = BlobCache.decodeOrientedCGImage(from: data),
-      let tex = makeTexture(from: cgImage)
-    else {
-      snapshotFailed.insert(url)
-      return (Self.stateCorrupt, nil)
+    if !inFlightSnapshots.contains(url) {
+      inFlightSnapshots.insert(url)
+      let devBox = MetalSendableBox(value: device)
+      let queueBox = MetalSendableBox(value: uploadQueue)
+      let linearTarget = isLinearTarget
+      Task { @MainActor [weak self] in
+        let built = await Task.detached(priority: .userInitiated) {
+          autoreleasepool { () -> MetalSendableBox<(MTLTexture, Float)>? in
+            guard let data = Data(base64Encoded: b64),
+              let cgImage = BlobCache.decodeOrientedCGImage(from: data),
+              let res = MetalTextureUploader.buildTextureOffMainThread(
+                from: cgImage,
+                device: devBox.value,
+                uploadQueue: queueBox.value,
+                isLinearTarget: linearTarget
+              )
+            else {
+              return nil
+            }
+            return MetalSendableBox(value: res)
+          }
+        }.value
+        guard let self else { return }
+        self.inFlightSnapshots.remove(url)
+        if let (tex, headroom) = built?.value {
+          self.textureHeadrooms[ObjectIdentifier(tex)] = headroom
+          self.storeSnapshotTexture(tex, for: url)
+        } else {
+          self.snapshotFailed.insert(url)
+        }
+        self.onNeedsRedraw()
+      }
     }
-    storeSnapshotTexture(tex, for: url)
-    return (Self.stateTexture, tex)
+    return (Self.stateLoading, nil)
   }
 
-  // MARK: - Texture Upload (Off-Main-Thread Extended Linear RGBA16F + GPU Mipmaps)
+  // MARK: - Texture Upload
 
   func makeTexture(from cgImage: CGImage) -> MTLTexture? {
-    guard let (tex, headroom) = Self.buildTextureOffMainThread(
+    guard let (tex, headroom) = MetalTextureUploader.buildTextureOffMainThread(
       from: cgImage,
       device: device,
       uploadQueue: uploadQueue,
@@ -585,192 +660,35 @@ final class MetalImagePass {
     return tex
   }
 
-  nonisolated static func buildTextureOffMainThread(
-    from cgImage: CGImage,
-    device: MTLDevice,
-    uploadQueue: MTLCommandQueue?,
-    isLinearTarget: Bool
-  ) -> (MTLTexture, Float)? {
-    let rawW = cgImage.width
-    let rawH = cgImage.height
-    guard rawW > 0, rawH > 0 else { return nil }
-    let (w, h) = BlobCache.clampedImageSize(width: rawW, height: rawH)
-    let wantsMipmaps = w > 1 || h > 1
-
-    if isLinearTarget && BlobCache.isWideOrHdr(cgImage),
-      let hdrRes = makeExtendedLinearFloatTexture(
-        from: cgImage,
-        width: w,
-        height: h,
-        device: device,
-        uploadQueue: uploadQueue,
-        mipmapped: wantsMipmaps
-      )
-    {
-      return hdrRes
-    }
-
-    let bytesPerRow = w * 4
-    let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
-    let bitmapInfo = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
-    guard
-      let ctx = CGContext(
-        data: nil,
-        width: w,
-        height: h,
-        bitsPerComponent: 8,
-        bytesPerRow: bytesPerRow,
-        space: colorSpace,
-        bitmapInfo: bitmapInfo
-      ),
-      let rawData = ctx.data
-    else {
-      return nil
-    }
-
-    ctx.clear(CGRect(x: 0, y: 0, width: w, height: h))
-    // Identity CTM: Quartz CGBitmapContext places top of cgImage at memory row 0 (Metal uv.y = 0).
-    ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: w, height: h))
-
-    let pixelFormat: MTLPixelFormat = isLinearTarget ? .bgra8Unorm_srgb : .bgra8Unorm
-    let desc = MTLTextureDescriptor.texture2DDescriptor(
-      pixelFormat: pixelFormat,
-      width: w,
-      height: h,
-      mipmapped: wantsMipmaps
-    )
-    desc.storageMode = .shared
-    desc.usage = .shaderRead
-    guard let texture = device.makeTexture(descriptor: desc) else {
-      return nil
-    }
-    texture.replace(
-      region: MTLRegionMake2D(0, 0, w, h),
-      mipmapLevel: 0,
-      withBytes: rawData,
-      bytesPerRow: bytesPerRow
-    )
-    if wantsMipmaps {
-      generateMipmapsSync(for: texture, on: uploadQueue)
-    }
-    return (texture, 1.0)
-  }
-
-  private nonisolated static func generateMipmapsSync(for texture: MTLTexture, on queue: MTLCommandQueue?) {
-    guard texture.mipmapLevelCount > 1,
-      let cmdBuf = queue?.makeCommandBuffer(),
-      let blit = cmdBuf.makeBlitCommandEncoder()
-    else {
-      return
-    }
-    blit.generateMipmaps(for: texture)
-    blit.endEncoding()
-    cmdBuf.commit()
-    cmdBuf.waitUntilCompleted()
-  }
-
-  private nonisolated static func makeExtendedLinearFloatTexture(
-    from cgImage: CGImage,
-    width w: Int,
-    height h: Int,
-    device: MTLDevice,
-    uploadQueue: MTLCommandQueue?,
-    mipmapped: Bool
-  ) -> (MTLTexture, Float)? {
-    guard let colorSpace = CGColorSpace(name: CGColorSpace.extendedLinearSRGB) else { return nil }
-    let bytesPerRow = w * 8
-    let bitmapInfo =
-      CGImageAlphaInfo.premultipliedLast.rawValue
-      | CGBitmapInfo.floatComponents.rawValue
-      | CGBitmapInfo.byteOrder16Little.rawValue
-    guard
-      let ctx = CGContext(
-        data: nil,
-        width: w,
-        height: h,
-        bitsPerComponent: 16,
-        bytesPerRow: bytesPerRow,
-        space: colorSpace,
-        bitmapInfo: bitmapInfo
-      ),
-      let rawData = ctx.data
-    else {
-      return nil
-    }
-
-    ctx.clear(CGRect(x: 0, y: 0, width: w, height: h))
-    ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: w, height: h))
-
-    let measuredPeakP3 = measurePeakDisplayP3Headroom(
-      rawFloat16RGBA: rawData,
-      pixelCount: w * h
-    )
-    let rawHeadroom = max(Float(cgImage.contentHeadroom), measuredPeakP3)
-    // Ignore tiny rounding noise (~1.01) on Display P3 SDR images so SDR assets stay un-tonemapped.
-    let sourceHeadroom: Float = rawHeadroom > 1.03 ? rawHeadroom : 1.0
-
-    let desc = MTLTextureDescriptor.texture2DDescriptor(
-      pixelFormat: .rgba16Float,
-      width: w,
-      height: h,
-      mipmapped: mipmapped
-    )
-    desc.storageMode = .shared
-    desc.usage = .shaderRead
-    guard let texture = device.makeTexture(descriptor: desc) else { return nil }
-    texture.replace(
-      region: MTLRegionMake2D(0, 0, w, h),
-      mipmapLevel: 0,
-      withBytes: rawData,
-      bytesPerRow: bytesPerRow
-    )
-    if mipmapped {
-      generateMipmapsSync(for: texture, on: uploadQueue)
-    }
-    return (texture, sourceHeadroom)
-  }
-
-  private nonisolated static func measurePeakDisplayP3Headroom(
-    rawFloat16RGBA: UnsafeMutableRawPointer,
-    pixelCount: Int
-  ) -> Float {
-    guard pixelCount > 0 else { return 1.0 }
-    let ptr = rawFloat16RGBA.assumingMemoryBound(to: Float16.self)
-    let stridePx = pixelCount > 1_000_000 ? 4 : 1
-    var peakP3: Float = 1.0
-    var px = 0
-    while px < pixelCount {
-      let base = px * 4
-      let a = Float(ptr[base + 3])
-      if a > 0.01 {
-        let invA = 1.0 / a
-        let r = Float(ptr[base]) * invA
-        let g = Float(ptr[base + 1]) * invA
-        let b = Float(ptr[base + 2]) * invA
-        let pr = 0.8224620 * r + 0.1775380 * g
-        let pg = 0.0331942 * r + 0.9668058 * g
-        let pb = 0.0170826 * r + 0.0723974 * g + 0.9105200 * b
-        let m = max(pr, max(pg, pb))
-        if m.isFinite && m > peakP3 { peakP3 = m }
-      }
-      px += stridePx
-    }
-    return min(peakP3, 64.0)
-  }
-
   // MARK: - LRU & Buffer Helpers
 
   private func storeImageTexture(_ tex: MTLTexture, for key: String) {
     if let prev = imageTextures[key], ObjectIdentifier(prev) != ObjectIdentifier(tex) {
       textureHeadrooms.removeValue(forKey: ObjectIdentifier(prev))
     }
+    if let oldBytes = imageBytesByKey[key] {
+      totalImageBytes = max(0, totalImageBytes - oldBytes)
+    }
+    let bytes = MetalTextureUploader.estimatedTextureBytes(tex)
     imageTextures[key] = tex
+    imageBytesByKey[key] = bytes
+    totalImageBytes += bytes
     touchLru(&imageLru, key: key)
-    while imageLru.count > Self.maxCachedTextures {
-      let oldest = imageLru.removeFirst()
-      if let evicted = imageTextures.removeValue(forKey: oldest) {
-        textureHeadrooms.removeValue(forKey: ObjectIdentifier(evicted))
-      }
+    while imageLru.count > Self.maxCachedTextures
+      || (totalImageBytes > Self.maxCachedImageBytes && imageLru.count > 2)
+    {
+      evictOldestImageTexture()
+    }
+  }
+
+  private func evictOldestImageTexture() {
+    guard !imageLru.isEmpty else { return }
+    let oldest = imageLru.removeFirst()
+    if let oldBytes = imageBytesByKey.removeValue(forKey: oldest) {
+      totalImageBytes = max(0, totalImageBytes - oldBytes)
+    }
+    if let evicted = imageTextures.removeValue(forKey: oldest) {
+      textureHeadrooms.removeValue(forKey: ObjectIdentifier(evicted))
     }
   }
 
