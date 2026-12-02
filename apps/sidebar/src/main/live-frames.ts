@@ -20,6 +20,7 @@ import {
 } from "./live-frames-helpers.js";
 
 const MAX_LIVE_FRAMES = 8;
+const MAX_BACKING_DIP = 3840;
 const ACTIVE_FRAME_FPS = 60;
 const RESTING_FRAME_FPS = 12;
 const ACTIVE_PAINT_INTERVAL_MS = 16;
@@ -31,12 +32,29 @@ interface ManagedFrame {
   active: boolean;
   width: number;
   height: number;
+  zoomFactor: number;
   win: BrowserWindow;
   owner: WebContents;
   seq: number;
   lastPaintMs: number;
   failed: boolean;
   consoleErrors: string[];
+}
+
+function clampZoomFactor(raw?: number): number {
+  return typeof raw === "number" && Number.isFinite(raw) ? Math.max(1, Math.min(4, raw)) : 1;
+}
+
+function computeBackingSize(width: number, height: number, zoomFactor: number): { w: number; h: number } {
+  return {
+    w: Math.max(160, Math.min(MAX_BACKING_DIP, Math.round(width * zoomFactor))),
+    h: Math.max(160, Math.min(MAX_BACKING_DIP, Math.round(height * zoomFactor))),
+  };
+}
+
+function scaleInputForZoom(event: CanvasLiveFrameInput, zoomFactor: number): CanvasLiveFrameInput {
+  if (zoomFactor === 1 || !("x" in event)) return event;
+  return { ...event, x: event.x * zoomFactor, y: event.y * zoomFactor };
 }
 
 export class LiveFrameManager {
@@ -49,11 +67,12 @@ export class LiveFrameManager {
       wanted.add(raw.frameId);
       const width = Math.max(160, Math.min(1920, Math.round(raw.width)));
       const height = Math.max(160, Math.min(1440, Math.round(raw.height)));
+      const zoomFactor = clampZoomFactor(raw.zoomFactor);
       const existing = this.frames.get(raw.frameId);
       if (existing && !existing.win.isDestroyed()) {
-        this.updateExistingFrame(existing, owner, { url: raw.url, width, height, active: raw.active });
+        this.updateExistingFrame(existing, owner, { url: raw.url, width, height, zoomFactor, active: raw.active });
       } else {
-        this.spawnFrame(owner, { frameId: raw.frameId, url: raw.url, width, height, active: raw.active });
+        this.spawnFrame(owner, { frameId: raw.frameId, url: raw.url, width, height, zoomFactor, active: raw.active });
       }
     }
     for (const [id, entry] of this.frames) {
@@ -65,7 +84,7 @@ export class LiveFrameManager {
   sendInput(frameId: string, event: CanvasLiveFrameInput): void {
     const entry = this.frames.get(frameId);
     if (!entry || entry.win.isDestroyed()) return;
-    dispatchLiveFrameInput(entry.win.webContents, event);
+    dispatchLiveFrameInput(entry.win.webContents, scaleInputForZoom(event, entry.zoomFactor));
   }
 
   reload(frameId: string): void {
@@ -123,9 +142,11 @@ export class LiveFrameManager {
   }
 
   private spawnFrame(owner: WebContents, spec: CanvasLiveFrameSpec): void {
+    const zoomFactor = clampZoomFactor(spec.zoomFactor);
+    const backing = computeBackingSize(spec.width, spec.height, zoomFactor);
     const win = new BrowserWindow({
-      width: spec.width,
-      height: spec.height,
+      width: backing.w,
+      height: backing.h,
       show: false,
       frame: false,
       transparent: false,
@@ -143,6 +164,7 @@ export class LiveFrameManager {
       active: spec.active,
       width: spec.width,
       height: spec.height,
+      zoomFactor,
       win,
       owner,
       seq: 0,
@@ -151,6 +173,7 @@ export class LiveFrameManager {
       consoleErrors: [],
     };
     this.frames.set(spec.frameId, entry);
+    win.webContents.setZoomFactor(zoomFactor);
     this.attachFrameListeners(entry, win.webContents);
     this.pushStatus(entry, "loading");
     void win.webContents.loadURL(spec.url).catch((err: unknown) => {
@@ -170,6 +193,7 @@ export class LiveFrameManager {
     });
     wc.on("did-finish-load", () => {
       entry.failed = false;
+      wc.setZoomFactor(entry.zoomFactor);
       this.pushStatus(entry, "live", wc.getTitle());
     });
     wc.on("did-fail-load", (_ev, code, desc, ...rest) => {
@@ -186,17 +210,20 @@ export class LiveFrameManager {
   private updateExistingFrame(
     entry: ManagedFrame,
     owner: WebContents,
-    next: { url: string; width: number; height: number; active: boolean },
+    next: { url: string; width: number; height: number; zoomFactor: number; active: boolean },
   ): void {
     entry.owner = owner;
     entry.active = next.active;
     this.frames.delete(entry.frameId);
     this.frames.set(entry.frameId, entry);
     entry.win.webContents.setFrameRate(next.active ? ACTIVE_FRAME_FPS : RESTING_FRAME_FPS);
-    if (entry.width !== next.width || entry.height !== next.height) {
+    if (entry.width !== next.width || entry.height !== next.height || entry.zoomFactor !== next.zoomFactor) {
       entry.width = next.width;
       entry.height = next.height;
-      entry.win.setContentSize(next.width, next.height);
+      entry.zoomFactor = next.zoomFactor;
+      const backing = computeBackingSize(next.width, next.height, next.zoomFactor);
+      entry.win.webContents.setZoomFactor(next.zoomFactor);
+      entry.win.setContentSize(backing.w, backing.h);
     }
     if (entry.url !== next.url) {
       entry.url = next.url;

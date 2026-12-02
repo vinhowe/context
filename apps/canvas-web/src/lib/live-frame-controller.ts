@@ -8,6 +8,7 @@ import {
   parseLiveFrameState,
 } from "./live-frames.ts";
 import type { VisibleWidget, WidgetRuntimeCommit } from "./wasm/widget-types.ts";
+import { computeSettledZoomBucket } from "./zoom-bucket.ts";
 
 const SNAPSHOT_SETTLE_MS = 1400;
 
@@ -19,28 +20,69 @@ export interface LiveFrameCoordinatorDeps {
 }
 
 export interface LiveFrameCoordinator {
-  syncWidgets(widgets: readonly VisibleWidget[], activeId: string | null, tabActive: boolean): void;
+  syncWidgets(
+    widgets: readonly VisibleWidget[],
+    activeId: string | null,
+    tabActive: boolean,
+    cameraMoving?: boolean,
+  ): void;
   captureNow(nodeId: string): Promise<string | null>;
   dispose(): void;
+}
+
+function resolveFrameZoomFactor(
+  settledZoomById: Map<string, number>,
+  frame: { id: string; zoom: number; width: number; height: number },
+  cameraMoving: boolean,
+): number {
+  const prev = settledZoomById.get(frame.id);
+  if (cameraMoving) return prev ?? 1;
+  const next = computeSettledZoomBucket({
+    zoom: frame.zoom,
+    worldWidth: frame.width,
+    worldHeight: frame.height,
+    dpr: globalThis.devicePixelRatio || 1,
+    previous: prev,
+  });
+  settledZoomById.set(frame.id, next);
+  return next;
+}
+
+function buildSingleLiveSpec(
+  w: VisibleWidget,
+  activeId: string | null,
+  ctx: { cameraMoving: boolean; settledZoomById: Map<string, number> },
+): LiveAppFrameSpec | null {
+  if (!isLiveAppFrameWidget(w)) return null;
+  const parsed = parseLiveFrameState(w.state_json);
+  if (!parsed) return null;
+  const z = Math.max(0.01, w.zoom);
+  const width = Math.max(160, Math.min(1920, Math.round(parsed.viewport?.width ?? w.screen_width / z)));
+  const height = Math.max(160, Math.min(1440, Math.round(parsed.viewport?.height ?? w.screen_height / z)));
+  const zoomFactor = resolveFrameZoomFactor(
+    ctx.settledZoomById,
+    { id: w.node_id, zoom: z, width, height },
+    ctx.cameraMoving,
+  );
+  return { frameId: w.node_id, url: parsed.url, width, height, zoomFactor, active: activeId === w.node_id };
 }
 
 function buildLiveSpecs(
   widgets: readonly VisibleWidget[],
   activeId: string | null,
-  tabActive: boolean,
+  ctx: { tabActive: boolean; cameraMoving: boolean; settledZoomById: Map<string, number> },
 ): { specs: LiveAppFrameSpec[]; ids: Set<string> } {
   const specs: LiveAppFrameSpec[] = [];
   const ids = new Set<string>();
-  if (!tabActive) return { specs, ids };
+  if (!ctx.tabActive) return { specs, ids };
   for (const w of widgets) {
-    if (!isLiveAppFrameWidget(w)) continue;
-    const parsed = parseLiveFrameState(w.state_json);
-    if (!parsed) continue;
-    const z = Math.max(0.01, w.zoom);
-    const width = Math.max(160, Math.min(1920, Math.round(parsed.viewport?.width ?? w.screen_width / z)));
-    const height = Math.max(160, Math.min(1440, Math.round(parsed.viewport?.height ?? w.screen_height / z)));
-    specs.push({ frameId: w.node_id, url: parsed.url, width, height, active: activeId === w.node_id });
-    ids.add(w.node_id);
+    const spec = buildSingleLiveSpec(w, activeId, ctx);
+    if (!spec) continue;
+    specs.push(spec);
+    ids.add(spec.frameId);
+  }
+  for (const id of ctx.settledZoomById.keys()) {
+    if (!ids.has(id)) ctx.settledZoomById.delete(id);
   }
   return { specs, ids };
 }
@@ -54,7 +96,9 @@ function cancelSettleTimer(timers: Map<string, ReturnType<typeof setTimeout>>, f
 }
 
 function buildSpecSignature(specs: readonly LiveAppFrameSpec[]): string {
-  return specs.map((s) => `${s.frameId}|${s.url}|${s.width}x${s.height}|${s.active ? 1 : 0}`).join(";");
+  return specs
+    .map((s) => `${s.frameId}|${s.url}|${s.width}x${s.height}@${s.zoomFactor ?? 1}|${s.active ? 1 : 0}`)
+    .join(";");
 }
 
 function scheduleFrameAutoSnapshot(
@@ -82,6 +126,7 @@ export function createLiveFrameCoordinator(deps: LiveFrameCoordinatorDeps): Live
   const bridge: LiveAppFrameBridge | null = getCanvasHostConfig().liveFrames;
   const statuses = new Map<string, LiveAppFrameStatus>();
   const settleTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const settledZoomById = new Map<string, number>();
   let lastSpecSig = "";
   let disposed = false;
 
@@ -111,9 +156,9 @@ export function createLiveFrameCoordinator(deps: LiveFrameCoordinatorDeps): Live
   });
 
   return {
-    syncWidgets(widgets, activeId, tabActive) {
+    syncWidgets(widgets, activeId, tabActive, cameraMoving = false) {
       if (!bridge || disposed) return;
-      const { specs, ids } = buildLiveSpecs(widgets, activeId, tabActive);
+      const { specs, ids } = buildLiveSpecs(widgets, activeId, { tabActive, cameraMoving, settledZoomById });
       const sig = buildSpecSignature(specs);
       if (sig === lastSpecSig) return;
       lastSpecSig = sig;
@@ -129,6 +174,7 @@ export function createLiveFrameCoordinator(deps: LiveFrameCoordinatorDeps): Live
       disposed = true;
       for (const timer of settleTimers.values()) clearTimeout(timer);
       settleTimers.clear();
+      settledZoomById.clear();
       unsubVideo?.();
       unsubStatus?.();
       bridge?.disposeAll();

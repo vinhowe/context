@@ -14,6 +14,7 @@
     resetNonce: number;
     readOnly: boolean;
     widgetsInteractive: boolean;
+    cameraMoving?: boolean | undefined;
     liveHtmlInCanvas?: boolean | undefined;
     liveCanvasHost?: LiveHtmlInCanvasHost | undefined;
     widgetDrag?: WidgetDragHandlers | undefined;
@@ -57,6 +58,7 @@
             {widget}
             nonce={p.resetNonce}
             interactive={p.widgetsInteractive}
+            cameraMoving={p.cameraMoving}
             liveInCanvas={p.liveHtmlInCanvas}
             liveCanvasHost={p.liveCanvasHost}
             dragHandlers={p.widgetDrag}
