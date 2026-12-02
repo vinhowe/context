@@ -187,28 +187,28 @@ fn fs_mesh(in: MeshVSOut) -> @location(0) vec4<f32> {
   let awake = inst.mat_fx.y;
   let obsMix = mix(select(0.0, 1.0, isLightTheme), select(1.0, 0.0, isLightTheme), inst.mat_fx.x);
 
-  let diffuse_w = 0.74 + 0.26 * pow(wrap_diff, 1.15);
-  let spec_w = pow(ndoth, 64.0) * 0.56 * (0.28 + 0.72 * awake) * (1.0 - 0.55 * cast_sh);
-  let bounce_w = fresnel * (0.45 + 0.55 * ndotf) * 0.50;
-  let depth_w = 0.83 + 0.17 * z_norm;
-  let sh_mult_w = clamp(1.0 - 0.38 * cast_sh - 0.16 * crease_sh, 0.36, 1.0);
-  let over_rim_w = smoothstep(0.45, 0.92, 1.0 - nv) * has_under * 0.11;
-  let lum_w = clamp((diffuse_w + spec_w + bounce_w) * depth_w * sh_mult_w + over_rim_w, 0.0, 1.0) * (0.56 + 0.44 * awake);
+  let diffuse_w = mix(0.76 + 0.14 * pow(wrap_diff, 1.05), 0.74 + 0.26 * pow(wrap_diff, 1.15), awake);
+  let spec_w_satin = pow(ndoth, 8.0) * 0.05 * (1.0 - awake) * (1.0 - 0.40 * cast_sh);
+  let spec_w_gloss = pow(ndoth, 64.0) * 0.62 * awake * (1.0 - 0.55 * cast_sh);
+  let bounce_w = fresnel * (0.45 + 0.55 * ndotf) * mix(0.08, 0.52, awake);
+  let depth_w = mix(0.86 + 0.14 * z_norm, 0.82 + 0.18 * z_norm, awake);
+  let sh_mult_w = clamp(1.0 - mix(0.28, 0.38, awake) * cast_sh - mix(0.12, 0.16, awake) * crease_sh, 0.36, 1.0);
+  let over_rim_w = smoothstep(0.45, 0.92, 1.0 - nv) * has_under * mix(0.05, 0.12, awake);
+  let lum_w = clamp((diffuse_w + spec_w_satin + spec_w_gloss + bounce_w) * depth_w * sh_mult_w + over_rim_w, 0.0, 1.0) * (0.86 + 0.14 * awake);
   let under_w = clamp(-z_norm, 0.0, 1.0);
-  let alpha_w = clamp(1.0 - 0.14 * (0.30 * under_w + 0.70 * cast_sh), 0.78, 1.0) * (0.82 + 0.18 * awake);
+  let alpha_w = clamp(1.0 - 0.14 * (0.30 * under_w + 0.70 * cast_sh), 0.82, 1.0) * (0.96 + 0.04 * awake);
 
   let sky_refl = smoothstep(-0.15, 0.95, ndotl);
-  let diff_b = 0.08 + 0.36 * pow(sky_refl, 1.35);
-  let spec_b_broad = pow(ndoth, 10.0) * 0.24 * (0.30 + 0.70 * awake) * (1.0 - 0.92 * cast_sh);
-  let spec_b_sharp = pow(ndoth, 58.0) * 0.88 * (0.25 + 0.75 * awake) * (1.0 - 0.95 * cast_sh);
-  let rim_b = pow(max(1.0 - nv, 0.0), 2.3) * (0.35 + 0.65 * ndotf) * 0.56 * (1.0 - 0.88 * cast_sh);
-  let depth_b = clamp(0.60 + 0.48 * z_norm, 0.14, 1.08);
-  let sh_mult_b = clamp(1.0 - 0.86 * cast_sh - 0.30 * crease_sh, 0.015, 1.0);
-  let over_rim_b = smoothstep(0.42, 0.92, 1.0 - nv) * has_under * 0.46;
-  let lum_b_raw = clamp((diff_b + spec_b_broad + rim_b) * depth_b * sh_mult_b
-                        + spec_b_sharp * (0.30 + 0.70 * depth_b) * sh_mult_b
-                        + over_rim_b, 0.0, 1.0);
-  let lum_b = mix(0.46, lum_b_raw, 0.42 + 0.58 * awake);
+  let diff_b = mix(0.18 + 0.20 * pow(sky_refl, 1.20), 0.08 + 0.36 * pow(sky_refl, 1.35), awake);
+  let spec_b_broad = pow(ndoth, 10.0) * mix(0.04, 0.26, awake) * (1.0 - 0.92 * cast_sh);
+  let spec_b_sharp = pow(ndoth, 58.0) * 0.92 * awake * (1.0 - 0.95 * cast_sh);
+  let rim_b = pow(max(1.0 - nv, 0.0), 2.3) * (0.35 + 0.65 * ndotf) * mix(0.10, 0.58, awake) * (1.0 - 0.88 * cast_sh);
+  let depth_b = mix(clamp(0.72 + 0.30 * z_norm, 0.34, 1.04), clamp(0.60 + 0.48 * z_norm, 0.14, 1.08), awake);
+  let sh_mult_b = clamp(1.0 - mix(0.68, 0.86, awake) * cast_sh - mix(0.22, 0.30, awake) * crease_sh, 0.015, 1.0);
+  let over_rim_b = smoothstep(0.42, 0.92, 1.0 - nv) * has_under * mix(0.18, 0.46, awake);
+  let lum_b = clamp((diff_b + spec_b_broad + rim_b) * depth_b * sh_mult_b
+                    + spec_b_sharp * (0.30 + 0.70 * depth_b) * sh_mult_b
+                    + over_rim_b, 0.0, 1.0);
 
   let lum = mix(lum_w, lum_b, obsMix);
   let alpha = mix(alpha_w, 1.0, obsMix);
