@@ -1,5 +1,6 @@
 import type { ImageAssetDescriptor } from "../wasm/types.ts";
 import { buildRestingWidgetSrcdoc } from "../widget-srcdoc.ts";
+import { type DrawableCanvasGeometryLike, LiveDrawableStore, type LiveDrawableEntry } from "./html-in-canvas-live.ts";
 import { clampWidgetCssDim, createRestingWidgetIframe } from "./html-snapshot-capture.ts";
 import { hashString64, makeImageTextureBindGroup, type ResolvedSlot } from "./image-assets.ts";
 import { IMAGE_STATE_TEXTURE } from "./image-shader.ts";
@@ -74,6 +75,7 @@ export class HtmlInCanvasPool {
   private readonly deps: HtmlInCanvasPoolDeps;
   private readonly slots = new Map<string, HtmlWidgetSlot>();
   private readonly slotByEl = new WeakMap<Element, HtmlWidgetSlot>();
+  private readonly live = new LiveDrawableStore();
   private sources = new Map<string, WidgetHtmlSource>();
   private onDirty: (() => void) | undefined;
   private disposed = false;
@@ -81,13 +83,20 @@ export class HtmlInCanvasPool {
   private readonly handlePaint = (ev: Event): void => {
     if (this.disposed) return;
     const changed = (ev as PaintEventLike).changedElements;
-    if (Array.isArray(changed) && changed.length > 0) {
-      if (this.markChangedElements(changed)) this.onDirty?.();
-      return;
-    }
-    for (const slot of this.slots.values()) slot.needsUpload = true;
-    if (this.slots.size > 0) this.onDirty?.();
+    const dirty = Array.isArray(changed) && changed.length > 0 ? this.markChangedList(changed) : this.markAllDirty();
+    if (dirty) this.onDirty?.();
   };
+
+  private markChangedList(changed: Element[]): boolean {
+    const hitResting = this.markChangedElements(changed);
+    const hitLive = this.live.markChangedElements(changed);
+    return hitResting || hitLive;
+  }
+
+  private markAllDirty(): boolean {
+    for (const slot of this.slots.values()) slot.needsUpload = true;
+    return this.live.markAllDirty() || this.slots.size > 0;
+  }
 
   private markChangedElements(changed: Element[]): boolean {
     let hit = false;
@@ -110,6 +119,33 @@ export class HtmlInCanvasPool {
     this.onDirty = cb;
   }
 
+  get liveCount(): number {
+    return this.live.size;
+  }
+
+  registerLiveElement(nodeId: string, iframe: HTMLIFrameElement): void {
+    if (this.disposed) return;
+    const resting = this.slots.get(nodeId);
+    if (resting) {
+      this.evictSlot(nodeId, resting);
+      this.slots.delete(nodeId);
+    }
+    this.live.register(nodeId, iframe);
+    this.deps.canvas.requestPaint?.();
+    this.onDirty?.();
+  }
+
+  unregisterLiveElement(nodeId: string, iframe: HTMLIFrameElement): void {
+    this.live.unregister(nodeId, iframe, this.deps.canvas as DrawableCanvasGeometryLike);
+    this.onDirty?.();
+  }
+
+  notifyLiveRepaint(nodeId: string): void {
+    if (this.disposed || !this.live.markDirty(nodeId)) return;
+    this.deps.canvas.requestPaint?.();
+    this.onDirty?.();
+  }
+
   rebindPipeline(pipeline: GpuPipelineLike): void {
     this.deps.pipeline = pipeline;
     for (const slot of this.slots.values()) {
@@ -117,6 +153,7 @@ export class HtmlInCanvasPool {
         slot.bindGroup = makeImageTextureBindGroup(this.deps.device, pipeline, this.deps.sampler, slot.texture);
       }
     }
+    this.live.rebindPipeline(this.deps.device, pipeline, this.deps.sampler);
   }
 
   syncSources(next: ReadonlyMap<string, WidgetHtmlSource>): void {
@@ -127,8 +164,19 @@ export class HtmlInCanvasPool {
     }
   }
 
+  private resolveLiveSlot(nodeId: string): ResolvedSlot | null | undefined {
+    const liveEntry = this.live.get(nodeId);
+    if (!liveEntry) return undefined;
+    if (this.uploadSlotTexture(liveEntry) && liveEntry.bindGroup) {
+      return { state: IMAGE_STATE_TEXTURE, bindGroup: liveEntry.bindGroup };
+    }
+    return null;
+  }
+
   resolve(desc: ImageAssetDescriptor, isDark: boolean): ResolvedSlot | null {
     if (this.disposed || !desc.node_id) return null;
+    const liveResult = this.resolveLiveSlot(desc.node_id);
+    if (liveResult !== undefined) return liveResult;
     const source = this.sources.get(desc.node_id);
     if (!source || source.html.trim().length === 0) return null;
 
@@ -149,6 +197,7 @@ export class HtmlInCanvasPool {
     this.deps.canvas.removeEventListener("paint", this.handlePaint);
     for (const [nodeId, slot] of this.slots) this.evictSlot(nodeId, slot);
     this.slots.clear();
+    this.live.dispose();
     this.sources.clear();
   }
 
@@ -239,7 +288,7 @@ export class HtmlInCanvasPool {
     }
   }
 
-  private ensureSlotTexture(slot: HtmlWidgetSlot, w: number, h: number): boolean {
+  private ensureSlotTexture(slot: HtmlWidgetSlot | LiveDrawableEntry, w: number, h: number): boolean {
     const sizeChanged = slot.texW !== w || slot.texH !== h || slot.texture === null;
     if (!sizeChanged) return false;
     slot.texture?.destroy();
@@ -298,7 +347,7 @@ export class HtmlInCanvasPool {
     return { source: captured, size, ...(captured.close ? { close: () => captured.close?.() } : {}) };
   }
 
-  private uploadSlotTexture(slot: HtmlWidgetSlot): boolean {
+  private uploadSlotTexture(slot: HtmlWidgetSlot | LiveDrawableEntry): boolean {
     const drawFn = this.deps.device.queue.drawElementImageToTexture;
     if (!drawFn) return false;
     if (slot.texture && !slot.needsUpload) return true;

@@ -2,7 +2,12 @@
   import { Copy } from "@context/dev-review";
   import { Check, GripHorizontal } from "@lucide/svelte";
   import { onDestroy, untrack } from "svelte";
-  import type { WidgetDragHandlers } from "#lib/canvas-widget-bindings";
+  import type { LiveHtmlInCanvasHost, WidgetDragHandlers } from "#lib/canvas-widget-bindings";
+  import {
+    attachLiveIframeRepaintObservers,
+    createLiveDrawableIframe,
+    syncLiveDrawableGeometry,
+  } from "#lib/gpu/html-in-canvas-live";
   import { parseWidgetPostMessage, type VisibleWidget, type WidgetPostMessage } from "#lib/wasm/widget-types";
   import { parseWidgetWheelMessage, type WidgetWheelPayload } from "#lib/widget-live-budget";
   import { buildWidgetSrcdoc, createWidgetWatchdog, parseWidgetStateJson } from "#lib/widget-session";
@@ -12,6 +17,8 @@
     nonce: number;
     interactive: boolean;
     showDone: boolean;
+    liveInCanvas?: boolean | undefined;
+    liveCanvasHost?: LiveHtmlInCanvasHost | undefined;
     dragHandlers?: WidgetDragHandlers | undefined;
     onWheel?: ((widget: VisibleWidget, wheel: WidgetWheelPayload) => void) | undefined;
     onMessage: (nodeId: string, raw: unknown) => boolean;
@@ -21,9 +28,12 @@
 
   const p: Props = $props();
 
-  let iframeEl: HTMLIFrameElement | undefined = $state();
+  let domIframeEl: HTMLIFrameElement | undefined = $state();
+  let liveIframeEl: HTMLIFrameElement | undefined = $state();
+  const iframeEl = $derived(p.liveInCanvas ? liveIframeEl : domIframeEl);
   let isReady = $state(false);
   let readyTimer: ReturnType<typeof setTimeout> | null = null;
+  let stopRepaintObs: (() => void) | null = null;
   let dragging = $state(false);
   let dragOrigin: { pointerId: number; clientX: number; clientY: number; sx: number; sy: number } | null = null;
   let loadedKey = "";
@@ -104,6 +114,18 @@
     }, 32);
   }
 
+  function markWidgetReady(el: HTMLIFrameElement): void {
+    if (p.liveInCanvas && p.liveCanvasHost) {
+      stopRepaintObs?.();
+      const id = p.widget.node_id;
+      const host = p.liveCanvasHost;
+      stopRepaintObs = attachLiveIframeRepaintObservers(el, () => host.notifyRepaint(id));
+      isReady = true;
+      return;
+    }
+    revealAfterPaint();
+  }
+
   function syncMessageState(el: HTMLIFrameElement, msg: WidgetPostMessage | null): void {
     if (msg === null) {
       watchdog.disarm();
@@ -111,17 +133,51 @@
     }
     if (msg.type === "ready" || msg.type === "error") {
       watchdog.disarm();
-      if (msg.type === "ready") revealAfterPaint();
+      if (msg.type === "ready") markWidgetReady(el);
     }
     if (msg.type === "widgetState") {
       lastKnownStateJson = msg.stateJson;
       loadedStateJson = msg.stateJson;
+      if (p.liveInCanvas) p.liveCanvasHost?.notifyRepaint(p.widget.node_id);
     } else if (msg.type === "ready" && lastKnownStateJson !== loadedStateJson) {
       loadedStateJson = lastKnownStateJson;
       pushExternalState(el, lastKnownStateJson);
     }
   }
 
+  // invariant-ignore: no-unreasoned-effect -- mounts imperative `<iframe drawable>` child inside `<canvas content="drawable">` and registers it with WebGPU HtmlInCanvasPool
+  $effect(() => {
+    const host = p.liveInCanvas ? p.liveCanvasHost : undefined;
+    const canvas = host?.getCanvasEl();
+    if (!host || !canvas) {
+      liveIframeEl = undefined;
+      return;
+    }
+    const id = p.widget.node_id;
+    const iframe = createLiveDrawableIframe(
+      id,
+      untrack(() => p.widget.title ?? p.widget.bundle_id),
+    );
+    canvas.appendChild(iframe);
+    host.registerElement(id, iframe);
+    liveIframeEl = iframe;
+    return () => {
+      stopRepaintObs?.();
+      stopRepaintObs = null;
+      host.unregisterElement(id, iframe);
+      iframe.remove();
+      if (liveIframeEl === iframe) liveIframeEl = undefined;
+    };
+  });
+
+  // invariant-ignore: no-unreasoned-effect -- syncs CSS hit-test transform and `canvas.updateElementGeometry` matrix for the imperatively mounted `<iframe drawable>`
+  $effect(() => {
+    const canvas = p.liveInCanvas ? p.liveCanvasHost?.getCanvasEl() : undefined;
+    if (!canvas || !liveIframeEl) return;
+    syncLiveDrawableGeometry(canvas, liveIframeEl, p.widget, p.interactive && isReady);
+  });
+
+  // invariant-ignore: no-unreasoned-effect -- loads HTML into the external iframe DOM (`src`/`srcdoc`) and pushes state updates via `postMessage`
   $effect(() => {
     const el = iframeEl;
     const key = `${p.widget.node_id}:${p.nonce}:${p.widget.html ?? ""}`;
@@ -173,12 +229,18 @@
     win.postMessage({ type: "renderWidgetSrcdoc", html }, "*");
   }
 
-  function handleWindowMessage(event: MessageEvent<unknown>): void {
+  function matchWidgetWindow(event: MessageEvent<unknown>): { el: HTMLIFrameElement; win: Window } | null {
     const el = iframeEl;
     const win = el?.contentWindow;
-    if (!el || !win || event.source !== win || event.origin !== "null") return;
+    const expectedOrigin = p.liveInCanvas ? window.location.origin : "null";
+    return el && win && event.source === win && event.origin === expectedOrigin ? { el, win } : null;
+  }
+
+  function handleWindowMessage(event: MessageEvent<unknown>): void {
+    const target = matchWidgetWindow(event);
+    if (!target) return;
     if (useSandboxHostUrl && isHostReadyPayload(event.data)) {
-      flushPendingSrcdoc(win);
+      flushPendingSrcdoc(target.win);
       return;
     }
     const wheel = parseWidgetWheelMessage(event.data);
@@ -186,12 +248,14 @@
       p.onWheel?.(p.widget, wheel);
       return;
     }
-    syncMessageState(el, parseWidgetPostMessage(event.data));
+    syncMessageState(target.el, parseWidgetPostMessage(event.data));
     p.onMessage(p.widget.node_id, event.data);
   }
 
   onDestroy(() => {
     clearReadyTimer();
+    stopRepaintObs?.();
+    stopRepaintObs = null;
     watchdog.disarm();
     currentNodeId = "";
     pendingSrcdoc = null;
@@ -229,38 +293,40 @@
     </div>
   {/if}
 
-  <div
-    class="relative h-full w-full overflow-hidden rounded-[inherit] transition-opacity duration-75 {p.interactive &&
-    isReady
-      ? 'pointer-events-auto'
-      : 'pointer-events-none'} {isReady
-      ? p.showDone
-        ? 'border border-foreground/45 bg-surface opacity-100 shadow-md'
-        : 'bg-surface opacity-100'
-      : 'bg-transparent opacity-0'}"
-  >
-    <iframe
-      bind:this={iframeEl}
-      data-widget-sandbox={p.widget.node_id}
-      title={p.widget.title ?? p.widget.bundle_id}
-      sandbox="allow-scripts"
-      referrerpolicy="no-referrer"
-      class="block origin-top-left border-0 bg-transparent"
-      style:width="{worldWidth}px"
-      style:height="{worldHeight}px"
-      style:transform="scale({worldZoom})"
-    ></iframe>
+  {#if !p.liveInCanvas}
+    <div
+      class="relative h-full w-full overflow-hidden rounded-[inherit] transition-opacity duration-75 {p.interactive &&
+      isReady
+        ? 'pointer-events-auto'
+        : 'pointer-events-none'} {isReady
+        ? p.showDone
+          ? 'border border-foreground/45 bg-surface opacity-100 shadow-md'
+          : 'bg-surface opacity-100'
+        : 'bg-transparent opacity-0'}"
+    >
+      <iframe
+        bind:this={domIframeEl}
+        data-widget-sandbox={p.widget.node_id}
+        title={p.widget.title ?? p.widget.bundle_id}
+        sandbox="allow-scripts"
+        referrerpolicy="no-referrer"
+        class="block origin-top-left border-0 bg-transparent"
+        style:width="{worldWidth}px"
+        style:height="{worldHeight}px"
+        style:transform="scale({worldZoom})"
+      ></iframe>
+    </div>
+  {/if}
 
-    {#if p.showDone && isReady}
-      <button
-        type="button"
-        data-widget-done
-        onclick={() => p.onDone()}
-        class="pointer-events-auto absolute top-1.5 right-1.5 z-10 inline-flex items-center gap-1 rounded-[6px] border border-border bg-surface/95 px-2 py-0.5 text-[11px] font-medium text-foreground shadow-xs hover:bg-accent"
-      >
-        <Check class="size-3" />
-        <Copy id="widget.done" />
-      </button>
-    {/if}
-  </div>
+  {#if p.showDone && isReady}
+    <button
+      type="button"
+      data-widget-done
+      onclick={() => p.onDone()}
+      class="pointer-events-auto absolute top-1.5 right-1.5 z-10 inline-flex items-center gap-1 rounded-[6px] border border-border bg-surface/95 px-2 py-0.5 text-[11px] font-medium text-foreground shadow-xs hover:bg-accent"
+    >
+      <Check class="size-3" />
+      <Copy id="widget.done" />
+    </button>
+  {/if}
 </div>

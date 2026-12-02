@@ -95,12 +95,14 @@ export class GpuMipmapGenerator {
  * Serialize heavy GPU texture uploads to at most one per animation frame in browser environments
  * so bursts of large HDR/media decodes never cause multi-frame hitches.
  */
-export function createUploadPacer(): <T>(task: () => Promise<T>) => Promise<T> {
+export function createUploadPacer(
+  nowMs: () => number = () => performance.now(),
+): <T>(task: () => Promise<T>) => Promise<T> {
   let tail: Promise<void> = Promise.resolve();
-  let lastRunMs = -Infinity;
+  let lastFinishedMs = -Infinity;
   const yieldFrame = (): Promise<void> => {
     if (typeof globalThis.requestAnimationFrame !== "function") return Promise.resolve();
-    if (performance.now() - lastRunMs > 12) return Promise.resolve();
+    if (nowMs() - lastFinishedMs > 12) return Promise.resolve();
     return new Promise((resolve) => {
       globalThis.requestAnimationFrame(() => resolve());
     });
@@ -108,8 +110,11 @@ export function createUploadPacer(): <T>(task: () => Promise<T>) => Promise<T> {
   return <T>(task: () => Promise<T>): Promise<T> => {
     const run = tail.then(async () => {
       await yieldFrame();
-      lastRunMs = performance.now();
-      return task();
+      try {
+        return await task();
+      } finally {
+        lastFinishedMs = nowMs();
+      }
     });
     tail = run.then(
       () => undefined,

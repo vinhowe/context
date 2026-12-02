@@ -32,6 +32,7 @@ import {
 } from "#lib/canvas-runtime";
 import type { InvocationSource } from "#lib/canvas-toast-state";
 import { type CanvasWidgetBindings, createCanvasWidgetBindings } from "#lib/canvas-widget-bindings";
+import { supportsLiveHtmlInCanvas } from "#lib/gpu/html-in-canvas-live";
 import type { SurfaceRenderer } from "#lib/gpu/types";
 import { DEFAULT_BOOT_SESSION, type ResolvedBootSession } from "#lib/guest";
 import { openHostPalette } from "#lib/host-config";
@@ -57,6 +58,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   toolPrefs = $state<ToolPrefsSnapshot>(DEFAULT_TOOL_PREFS);
   spacePanning = $state(false);
   canvasPointerDown = $state(false);
+  canLiveHtmlInCanvas = $state(false);
   paletteOpen = $state(false);
   switcherOpen = $state(false);
   shareOpen = $state(false);
@@ -162,6 +164,10 @@ export class CanvasSessionController implements CanvasRuntimeSession {
 
   readonly widgetsInteractive = $derived(
     !this.bootSession.readOnly && this.toolMode === "select" && !this.spacePanning && !this.canvasPointerDown,
+  );
+
+  readonly liveHtmlInCanvas = $derived(
+    this.canLiveHtmlInCanvas && !this.bootSession.isGuest && !this.bootSession.readOnly,
   );
 
   readonly isEditingAny = $derived(
@@ -404,6 +410,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
     this.bridge = res.bridge;
     this.renderer = res.renderer;
     this.syncTransport = res.sync;
+    this.canLiveHtmlInCanvas = Boolean(res.renderer?.supportsHtmlInCanvas && supportsLiveHtmlInCanvas(this.canvasEl));
     this.widgetBindings.syncOverlayCanvas(res.renderer);
   }
 

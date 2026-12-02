@@ -204,6 +204,7 @@ export function buildRendererDiagnostics(
   errors: GpuErrorTracker,
   state: {
     supportsHtmlInCanvas: boolean;
+    liveHtmlInCanvasCount: number;
     overlayConfigured: boolean;
     overlayActive: boolean;
     lastOverlaySplit: number;

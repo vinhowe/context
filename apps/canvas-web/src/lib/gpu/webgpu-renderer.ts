@@ -121,6 +121,11 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     return this.surfaceConfig.isLinear && this.surfaceConfig.toneMappingMode === "extended";
   }
   setWidgetSources = (sources: ReadonlyMap<string, WidgetHtmlSource>): void => this.imagePass.setWidgetSources(sources);
+  registerLiveWidgetElement = (nodeId: string, iframe: HTMLIFrameElement): void =>
+    this.imagePass.registerLiveWidgetElement(nodeId, iframe);
+  unregisterLiveWidgetElement = (nodeId: string, iframe: HTMLIFrameElement): void =>
+    this.imagePass.unregisterLiveWidgetElement(nodeId, iframe);
+  notifyLiveWidgetRepaint = (nodeId: string): void => this.imagePass.notifyLiveWidgetRepaint(nodeId);
   uploadLiveFrame = (frame: LiveAppFrameBitmap): void => this.imagePass.uploadLiveFrame(frame);
   uploadLiveVideoFrame = (id: string, vf: VideoFrame, seq: number): void =>
     this.imagePass.uploadLiveVideoFrame(id, vf, seq);
@@ -237,6 +242,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     return {
       ...buildRendererDiagnostics(this.surfaceConfig, this.gpuErrors, {
         supportsHtmlInCanvas: this.imagePass.supportsHtmlInCanvas,
+        liveHtmlInCanvasCount: this.imagePass.liveHtmlInCanvasCount,
         overlayConfigured: this.overlayCtx !== null,
         overlayActive: this.overlayActive,
         lastOverlaySplit: this.lastOverlaySplit,

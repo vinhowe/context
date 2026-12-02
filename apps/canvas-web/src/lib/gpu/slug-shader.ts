@@ -81,7 +81,7 @@ fn vs_main(
   var out: VsOut;
   out.pos = vec4<f32>(ndc, 0.0, 1.0);
   out.em_pos = em;
-  out.color = vec4<f32>(inst.color_rg, inst.color_ba);
+  out.color = vec4<f32>(encode_surface_rgb(vec3<f32>(inst.color_rg, inst.color_ba.x), cam.is_linear), inst.color_ba.y);
   out.em_min = inst.em_min;
   out.em_max = inst.em_max;
   out.ppe = ppe;
@@ -214,6 +214,6 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   if (out_a < 0.002) {
     discard;
   }
-  return vec4<f32>(encode_surface_rgb(in.color.rgb, cam.is_linear), out_a);
+  return vec4<f32>(in.color.rgb, out_a);
 }
 `;

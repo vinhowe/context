@@ -23,7 +23,7 @@
 <div class="relative h-full w-full overflow-hidden bg-background text-foreground select-none">
   <canvas
     bind:this={canvasEl}
-    class="block h-full w-full touch-none select-none [-webkit-touch-callout:none] [-webkit-user-select:none]"
+    class="relative block h-full w-full touch-none select-none [-webkit-touch-callout:none] [-webkit-user-select:none]"
     style:cursor={session.canvasCursor}
     {...session.widgetTap}
     ondblclick={session.handleDblClick}

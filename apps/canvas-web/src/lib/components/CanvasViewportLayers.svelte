@@ -9,7 +9,7 @@
   const { session }: { session: CanvasSessionController } = $props();
   let overlayCanvasEl: HTMLCanvasElement | undefined = $state();
   $effect(() => {
-    const el = overlayCanvasEl ?? null;
+    const el = session.liveHtmlInCanvas ? null : (overlayCanvasEl ?? null);
     session.widgetBindings.setOverlayCanvas(el);
     return () => session.widgetBindings.setOverlayCanvas(null);
   });
@@ -34,6 +34,8 @@
   resetNonce={session.widgetView.resetNonce}
   readOnly={session.bootSession.readOnly}
   widgetsInteractive={session.widgetsInteractive}
+  liveHtmlInCanvas={session.liveHtmlInCanvas}
+  liveCanvasHost={session.widgetBindings.liveCanvasHost}
   widgetDrag={session.widgetBindings.widgetDrag}
   onWidgetWheel={session.widgetBindings.onWidgetWheel}
   liveFrameStatuses={session.liveFrameStatuses}
