@@ -29,6 +29,12 @@ pub unsafe extern "C" fn canvas_dispatch_json(
     })
 }
 
+/// Return canonical JSON-encoded style metadata (text size presets + font size bounds); caller frees with `canvas_free_string`.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_style_schema_json() -> *mut c_char {
+    CString::new(canvas_engine::style_schema_json()).map_or(ptr::null_mut(), CString::into_raw)
+}
+
 /// Return JSON-encoded fuzzy-matched action descriptors; caller frees with `canvas_free_string`.
 ///
 /// # Safety

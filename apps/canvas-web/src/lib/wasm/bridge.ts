@@ -1,6 +1,7 @@
-import initCanvasWasm, { WasmCanvas } from "$canvas-wasm";
+import initCanvasWasm, { styleSchemaJson, WasmCanvas } from "$canvas-wasm";
 import type { ActionOutcome } from "#lib/canvas-toast-state";
 import type { FrameView } from "#lib/gpu/types";
+import { hydrateStyleSchema } from "#lib/selection-style";
 import {
   buildFrameView,
   buildWidgetMethods,
@@ -148,6 +149,7 @@ function createActionMethods(canvas: WasmCanvas) {
 /** Initialize the Rust `canvas-wasm` module and construct a zero-copy board bridge. */
 export async function createCanvasBridge(boardId: string, opts?: BridgeOptions): Promise<CanvasBridge> {
   const wasm = await initCanvasWasm();
+  hydrateStyleSchema(styleSchemaJson());
   const canvas = new WasmCanvas(boardId);
   let disposed = false;
   const assetCache: ImageAssetsCache = {

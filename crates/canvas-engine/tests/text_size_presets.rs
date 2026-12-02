@@ -1,8 +1,29 @@
 use canvas_engine::{
-    CanvasEngine, PropertyState, TEXT_FONT_SIZE_MAX_PX, TEXT_FONT_SIZE_MIN_PX, TEXT_SIZE_PRESETS,
+    CanvasEngine, PropertyState, STYLE_SCHEMA, TEXT_FONT_SIZE_MAX_PX, TEXT_FONT_SIZE_MIN_PX,
+    TEXT_SIZE_PRESETS, style_schema_json,
 };
 use canvas_math::Rect;
 use canvas_schema::{BoardId, CardStyle, TextSizing};
+
+#[test]
+fn style_schema_json_exports_canonical_presets_and_matches_copy_catalog() {
+    let raw = style_schema_json();
+    let parsed: serde_json::Value = serde_json::from_str(&raw).unwrap();
+    assert_eq!(parsed["text_font_size_min_px"], TEXT_FONT_SIZE_MIN_PX);
+    assert_eq!(parsed["text_font_size_max_px"], TEXT_FONT_SIZE_MAX_PX);
+    let presets = parsed["text_size_presets"].as_array().unwrap();
+    assert_eq!(presets.len(), STYLE_SCHEMA.text_size_presets.len());
+
+    let catalog = include_str!("../../../copy/catalog.toml");
+    for preset in STYLE_SCHEMA.text_size_presets {
+        assert!(
+            catalog.contains(&format!("[entries.\"{}\"]", preset.copy_id)),
+            "missing catalog entry {}",
+            preset.copy_id
+        );
+    }
+    assert!(catalog.contains("[entries.\"text_size.custom_label\"]"));
+}
 
 #[test]
 fn text_size_presets_are_ordered_and_both_card_and_loose_start_on_small() {

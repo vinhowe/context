@@ -5,11 +5,9 @@
   import TopLayerPopover from "#lib/components/TopLayerPopover.svelte";
   import {
     formatTextSizeTrigger,
+    getStyleSchema,
     matchingTextSizePreset,
     parseCustomTextSize,
-    TEXT_FONT_SIZE_MAX_PX,
-    TEXT_FONT_SIZE_MIN_PX,
-    TEXT_SIZE_PRESETS,
   } from "#lib/selection-style";
   import type { MixedValue } from "#lib/wasm/types";
 
@@ -28,7 +26,8 @@
   let draftSize = $state("");
   let draftDirty = $state(false);
 
-  const activePreset = $derived(matchingTextSizePreset(p.baseFontSize));
+  const styleSchema = $derived(getStyleSchema());
+  const activePreset = $derived(matchingTextSizePreset(p.baseFontSize, styleSchema.textSizePresets));
   const triggerLabel = $derived(copyText(copyStore, "text_size.presets_label").text);
   const customLabel = $derived(copyText(copyStore, "text_size.custom_label").text);
   const triggerDisplay = $derived(formatTextSizeTrigger(p.baseFontSize));
@@ -92,8 +91,9 @@
   }
 
   function stepDraft(delta: number): void {
-    const base = parseCustomTextSize(draftSize) ?? (p.baseFontSize === null ? 16 : Math.round(p.baseFontSize));
-    const next = Math.min(TEXT_FONT_SIZE_MAX_PX, Math.max(TEXT_FONT_SIZE_MIN_PX, base + delta));
+    const schema = getStyleSchema();
+    const base = parseCustomTextSize(draftSize, schema) ?? (p.baseFontSize === null ? 16 : Math.round(p.baseFontSize));
+    const next = Math.min(schema.textFontSizeMaxPx, Math.max(schema.textFontSizeMinPx, base + delta));
     draftSize = String(next);
     draftDirty = false;
     p.onSetTextSize(next);
@@ -155,7 +155,7 @@
   >
     <div data-font-size-presets class="flex flex-col gap-0.5">
       <div role="menu" aria-label={triggerLabel} class="flex flex-col gap-0.5">
-        {#each TEXT_SIZE_PRESETS as preset (preset.id)}
+        {#each styleSchema.textSizePresets as preset (preset.id)}
           {@const active = activePreset?.id === preset.id}
           <button
             type="button"

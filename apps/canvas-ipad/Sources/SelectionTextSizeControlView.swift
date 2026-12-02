@@ -1,5 +1,35 @@
 import SwiftUI
 
+/// Canonical style metadata decoded once at runtime from Rust (`canvas_style_schema_json`).
+struct CanvasStyleSchema: Decodable, Sendable {
+  struct TextSizePreset: Identifiable, Decodable, Sendable {
+    let id: String
+    let short_label: String
+    let copy_id: String
+    let fallback_label: String
+    let size_px: Double
+  }
+
+  let text_font_size_min_px: Double
+  let text_font_size_max_px: Double
+  let text_size_presets: [TextSizePreset]
+
+  static let shared: CanvasStyleSchema = loadFromRust()
+
+  private static func loadFromRust() -> CanvasStyleSchema {
+    guard let ptr = canvas_style_schema_json() else {
+      return CanvasStyleSchema(text_font_size_min_px: 10, text_font_size_max_px: 128, text_size_presets: [])
+    }
+    defer { canvas_free_string(ptr) }
+    guard let data = String(cString: ptr).data(using: .utf8),
+      let decoded = try? JSONDecoder().decode(CanvasStyleSchema.self, from: data)
+    else {
+      return CanvasStyleSchema(text_font_size_min_px: 10, text_font_size_max_px: 128, text_size_presets: [])
+    }
+    return decoded
+  }
+}
+
 /// FigJam-style text size control (`-`, preset/pt trigger popover, `+`) for `SelectionBarView`.
 /// Shows compact `S`/`M`/`L`/`XL` when matching a preset or the numeric `pt` value when custom,
 /// and opens a native popover with one-tap presets plus arbitrary `pt` entry.
@@ -14,34 +44,20 @@ struct SelectionTextSizeControlView: View {
   @State private var showPopover = false
   @State private var customSizeText = ""
 
-  private static let minFontSizePx: Double = 10
-  private static let maxFontSizePx: Double = 128
+  private static var styleSchema: CanvasStyleSchema { CanvasStyleSchema.shared }
+  private static var minFontSizePx: Double { styleSchema.text_font_size_min_px }
+  private static var maxFontSizePx: Double { styleSchema.text_font_size_max_px }
+  static var presets: [CanvasStyleSchema.TextSizePreset] { styleSchema.text_size_presets }
 
-  struct TextSizePreset: Identifiable, Sendable {
-    let id: String
-    let shortLabel: String
-    let copyId: String
-    let fallback: String
-    let sizePx: Double
-  }
-
-  /// Canonical FigJam whiteboard text size presets matching Rust `canvas_engine::TEXT_SIZE_PRESETS`.
-  static let presets: [TextSizePreset] = [
-    TextSizePreset(id: "sm", shortLabel: "S", copyId: "text_size.preset_sm", fallback: "Small", sizePx: 16),
-    TextSizePreset(id: "md", shortLabel: "M", copyId: "text_size.preset_md", fallback: "Medium", sizePx: 24),
-    TextSizePreset(id: "lg", shortLabel: "L", copyId: "text_size.preset_lg", fallback: "Large", sizePx: 40),
-    TextSizePreset(id: "xl", shortLabel: "XL", copyId: "text_size.preset_xl", fallback: "Extra large", sizePx: 64),
-  ]
-
-  private var activePreset: TextSizePreset? {
+  private var activePreset: CanvasStyleSchema.TextSizePreset? {
     guard let size else { return nil }
-    return Self.presets.first { abs($0.sizePx - size) < 0.5 }
+    return Self.presets.first { abs($0.size_px - size) < 0.5 }
   }
 
   private var triggerReadout: String {
     guard let size else { return "Mixed" }
     if let preset = activePreset {
-      return preset.shortLabel
+      return preset.short_label
     }
     return "\(Int(size.rounded()))"
   }
@@ -50,7 +66,7 @@ struct SelectionTextSizeControlView: View {
     guard let size else { return "Mixed" }
     let rounded = Int(size.rounded())
     if let preset = activePreset {
-      let label = review?.entry(id: preset.copyId)?.template ?? preset.fallback
+      let label = review?.entry(id: preset.copy_id)?.template ?? preset.fallback_label
       return "\(label), \(rounded) pt"
     }
     return "\(rounded) pt"
@@ -147,21 +163,21 @@ struct SelectionTextSizeControlView: View {
     .frame(width: 224)
   }
 
-  private func presetRow(_ preset: TextSizePreset) -> some View {
+  private func presetRow(_ preset: CanvasStyleSchema.TextSizePreset) -> some View {
     let active = activePreset?.id == preset.id
     return Button {
-      onSetTextSize(preset.sizePx)
+      onSetTextSize(preset.size_px)
       showPopover = false
     } label: {
       HStack(spacing: 8) {
-        Text(preset.shortLabel)
+        Text(preset.short_label)
           .font(.caption.weight(.semibold))
           .foregroundStyle(active ? Color(uiColor: .systemBackground).opacity(0.85) : Color.secondary)
           .frame(width: 22, alignment: .leading)
-        CopyText(id: preset.copyId, fallback: preset.fallback, textStyle: .subheadline, bold: active)
+        CopyText(id: preset.copy_id, fallback: preset.fallback_label, textStyle: .subheadline, bold: active)
           .foregroundStyle(active ? Color(uiColor: .systemBackground) : Color.primary)
         Spacer(minLength: 8)
-        Text("\(Int(preset.sizePx))")
+        Text("\(Int(preset.size_px))")
           .font(.subheadline.monospacedDigit())
           .foregroundStyle(active ? Color(uiColor: .systemBackground).opacity(0.85) : Color.secondary)
         Image(systemName: "checkmark")

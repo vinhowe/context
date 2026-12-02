@@ -2,7 +2,7 @@
 //! Exposes direct numeric hot-path methods and zero-copy linear-memory buffer pointers,
 //! with outer-boundary `catch_unwind` containment.
 
-mod widget_spec;
+pub mod widget_spec;
 
 use canvas_engine::{
     ActionId, CanvasEngine, InkOcrResult, InputModality, InvocationSource, KeyPress,
