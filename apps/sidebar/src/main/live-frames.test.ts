@@ -1,6 +1,7 @@
-import type { NativeImage } from "electron";
+import type { BrowserWindow, NativeImage } from "electron";
 import { describe, expect, it } from "vitest";
 import { encodeBoundedNativeSnapshot, isAllowedElectronLiveFrameUrl } from "./live-frames-helpers";
+import { applyOffscreenFrameSlice, resolveFrameSlice, type SliceableFrameState } from "./live-frames-slice";
 
 function makeFakeImage(opts: { pngSize: number; jpegScale: number; width: number; height: number }): NativeImage {
   const build = (w: number, h: number): NativeImage => {
@@ -39,5 +40,85 @@ describe("Electron LiveFrameManager helpers", () => {
     );
     expect(huge?.startsWith("data:image/jpeg;base64,")).toBe(true);
     expect(Buffer.byteLength(huge ?? "", "utf8")).toBeLessThanOrEqual(512 * 1024);
+  });
+
+  it("applies clipped Retina slices via CDP Emulation.setDeviceMetricsOverride with scroll offset", async () => {
+    const resolved = resolveFrameSlice({
+      frameId: "f1",
+      url: "http://localhost:5175",
+      width: 1280,
+      height: 800,
+      active: true,
+      slice: {
+        cropX: 500,
+        cropY: 300,
+        cropW: 200,
+        cropH: 150,
+        rasterScale: 8,
+        dpr: 2,
+        uvRect: { u0: 500 / 1280, v0: 300 / 800, u1: 700 / 1280, v1: 450 / 800 },
+      },
+    });
+    expect(resolved.texW).toBe(3200);
+    expect(resolved.texH).toBe(2400);
+    expect(resolved.isFull).toBe(false);
+    expect(resolved.needsEmulation).toBe(true);
+
+    const commands: { method: string; params: Record<string, unknown> }[] = [];
+    let resized: [number, number] | null = null;
+    let attached = false;
+    let invalidated = 0;
+    const fakeWin = {
+      isDestroyed: () => false,
+      setContentSize: (w: number, h: number) => {
+        resized = [w, h];
+      },
+      webContents: {
+        debugger: {
+          isAttached: () => attached,
+          attach: () => {
+            attached = true;
+          },
+          sendCommand: (method: string, params: Record<string, unknown> = {}) => {
+            commands.push({ method, params });
+            return Promise.resolve({});
+          },
+        },
+        executeJavaScript: () => Promise.resolve([0, 400]),
+        setZoomFactor: () => undefined,
+        invalidate: () => {
+          invalidated += 1;
+        },
+      },
+    } as unknown as BrowserWindow;
+
+    const state: SliceableFrameState = {
+      win: fakeWin,
+      slice: resolveFrameSlice({ frameId: "f1", url: "http://localhost:5175", width: 1280, height: 800, active: true }),
+      committedUvRect: { u0: 0, v0: 0, u1: 1, v1: 1 },
+      usingEmulation: false,
+      applyingSlice: false,
+      sliceGen: 0,
+      scrollTimer: null,
+    };
+
+    await applyOffscreenFrameSlice(state, resolved);
+    expect(resized).toEqual([3200, 2400]);
+    expect(attached).toBe(true);
+    expect(state.usingEmulation).toBe(true);
+    expect(state.applyingSlice).toBe(false);
+    expect(state.committedUvRect).toEqual(resolved.uvRect);
+    expect(invalidated).toBe(1);
+    expect(commands.at(0)).toEqual({
+      method: "Emulation.setDeviceMetricsOverride",
+      params: {
+        width: 1280,
+        height: 800,
+        deviceScaleFactor: 2,
+        mobile: false,
+        dontSetVisibleSize: true,
+        viewport: { x: 500, y: 700, width: 200, height: 150, scale: 8 },
+      },
+    });
   });
 });

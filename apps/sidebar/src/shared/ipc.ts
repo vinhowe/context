@@ -182,12 +182,30 @@ export interface BuildInfo {
   builtAt?: string;
 }
 
+export interface CanvasLiveFrameUvRect {
+  readonly u0: number;
+  readonly v0: number;
+  readonly u1: number;
+  readonly v1: number;
+}
+
+export interface CanvasLiveFrameSlice {
+  readonly cropX: number;
+  readonly cropY: number;
+  readonly cropW: number;
+  readonly cropH: number;
+  readonly rasterScale: number;
+  readonly dpr: number;
+  readonly uvRect: CanvasLiveFrameUvRect;
+}
+
 export interface CanvasLiveFrameSpec {
   readonly frameId: string;
   readonly url: string;
   readonly width: number;
   readonly height: number;
   readonly zoomFactor?: number | undefined;
+  readonly slice?: CanvasLiveFrameSlice | undefined;
   readonly active: boolean;
 }
 

@@ -1,5 +1,6 @@
 import { makeImageTextureBindGroup, type ResolvedSlot } from "./image-assets.ts";
 import { IMAGE_STATE_TEXTURE } from "./image-shader.ts";
+import { isFullUvRect, type LiveDrawableUvRect } from "./live-drawable-slice.ts";
 import { TEX_USAGE_COPY_DST, TEX_USAGE_RENDER_TARGET, TEX_USAGE_SAMPLED } from "./webgpu-helpers.ts";
 import type { GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
@@ -11,6 +12,7 @@ interface LiveFrameTextureEntry {
   width: number;
   height: number;
   seq: number;
+  uvRect?: LiveDrawableUvRect | undefined;
 }
 
 /**
@@ -48,7 +50,7 @@ export class LiveFrameTexturePool {
   }
 
   /** Zero-copy GPU-to-GPU upload from an Electron `sharedTexture` `VideoFrame` (IOSurface / DXGI / DMA-BUF). */
-  uploadVideoFrame(frameId: string, videoFrame: VideoFrame, seq: number): boolean {
+  uploadVideoFrame(frameId: string, videoFrame: VideoFrame, seq: number, uvRect?: LiveDrawableUvRect): boolean {
     try {
       const width = videoFrame.displayWidth || videoFrame.codedWidth;
       const height = videoFrame.displayHeight || videoFrame.codedHeight;
@@ -58,6 +60,7 @@ export class LiveFrameTexturePool {
       const entry = this.ensureTextureEntry(frameId, width, height, existing);
       this.device.queue.copyExternalImageToTexture({ source: videoFrame }, { texture: entry.texture }, [width, height]);
       entry.seq = seq;
+      entry.uvRect = uvRect;
       this.videoUploads += 1;
       this.onDirty?.();
       return true;
@@ -94,7 +97,9 @@ export class LiveFrameTexturePool {
     if (!entry) return null;
     this.entries.delete(frameId);
     this.entries.set(frameId, entry);
-    return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup };
+    return entry.uvRect && !isFullUvRect(entry.uvRect)
+      ? { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup, uvRect: entry.uvRect }
+      : { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup };
   }
 
   retainOnly(activeIds: ReadonlySet<string>): void {

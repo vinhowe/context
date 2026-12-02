@@ -91,43 +91,56 @@ void describe("Live App Frame URL validation & state parsing", () => {
   });
 });
 
-void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
-  void it("syncs app.frame widgets to host bridge and forwards VideoFrames to renderer", () => {
-    let syncedSpecs: readonly LiveAppFrameSpec[] = [];
-    const hooks: {
-      video?: ((frame: LiveAppFrameVideo) => void) | undefined;
-      status?: ((status: LiveAppFrameStatus) => void) | undefined;
-    } = {};
-    let disposedAll = false;
+function makeFakeLiveBridge() {
+  let syncedSpecs: readonly LiveAppFrameSpec[] = [];
+  const hooks: {
+    video?: ((frame: LiveAppFrameVideo) => void) | undefined;
+    status?: ((status: LiveAppFrameStatus) => void) | undefined;
+  } = {};
+  let disposedAll = false;
+  const bridge: LiveAppFrameBridge = {
+    syncFrames: (specs) => {
+      syncedSpecs = specs;
+    },
+    onFrameVideo: (cb) => {
+      hooks.video = cb;
+      return () => {
+        hooks.video = undefined;
+      };
+    },
+    onFrameStatus: (cb) => {
+      hooks.status = cb;
+      return () => {
+        hooks.status = undefined;
+      };
+    },
+    sendInput: () => undefined,
+    reload: () => undefined,
+    captureSnapshot: () => Promise.resolve("data:image/png;base64,AAAA"),
+    inspectDesign: () => Promise.resolve(null),
+    disposeAll: () => {
+      disposedAll = true;
+    },
+  };
+  return {
+    bridge,
+    hooks,
+    get syncedSpecs() {
+      return syncedSpecs;
+    },
+    get disposedAll() {
+      return disposedAll;
+    },
+  };
+}
 
-    const fakeBridge: LiveAppFrameBridge = {
-      syncFrames: (specs) => {
-        syncedSpecs = specs;
-      },
-      onFrameVideo: (cb) => {
-        hooks.video = cb;
-        return () => {
-          hooks.video = undefined;
-        };
-      },
-      onFrameStatus: (cb) => {
-        hooks.status = cb;
-        return () => {
-          hooks.status = undefined;
-        };
-      },
-      sendInput: () => undefined,
-      reload: () => undefined,
-      captureSnapshot: () => Promise.resolve("data:image/png;base64,AAAA"),
-      inspectDesign: () => Promise.resolve(null),
-      disposeAll: () => {
-        disposedAll = true;
-      },
-    };
-    setCanvasHostConfig({ liveFrames: fakeBridge });
+void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
+  void it("syncs app.frame widgets to host bridge, computes deep-zoom slices, and forwards VideoFrames", () => {
+    const fake = makeFakeLiveBridge();
+    setCanvasHostConfig({ liveFrames: fake.bridge });
 
     try {
-      const uploaded: { id: string; seq: number }[] = [];
+      const uploaded: { id: string; seq: number; uvRect?: unknown }[] = [];
       const evicted: string[] = [];
       const commits: WidgetRuntimeCommit[] = [];
       let lastStatuses: ReadonlyMap<string, LiveAppFrameStatus> = new Map();
@@ -137,10 +150,11 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
             backend: "webgpu",
             render: () => undefined,
             dispose: () => undefined,
-            uploadLiveVideoFrame: (id, _vf, seq) => uploaded.push({ id, seq }),
+            uploadLiveVideoFrame: (id, _vf, seq, uvRect) => uploaded.push({ id, seq, ...(uvRect ? { uvRect } : {}) }),
             evictLiveFrame: (id) => evicted.push(id),
             retainLiveFrames: () => undefined,
           }) as const,
+        getViewportSize: () => ({ width: 1440, height: 900 }),
         updateWidgetRuntime: (c) => {
           commits.push(c);
           return true;
@@ -170,27 +184,45 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
         is_interacting: false,
       };
       coord.syncWidgets([widget], null, true, false);
-      assert.equal(syncedSpecs.length, 1);
-      assert.equal(syncedSpecs.at(0)?.url, "http://localhost:5175");
-      assert.equal(syncedSpecs.at(0)?.zoomFactor, 1);
+      assert.equal(fake.syncedSpecs.length, 1);
+      assert.equal(fake.syncedSpecs[0]!.url, "http://localhost:5175");
+      assert.equal(fake.syncedSpecs[0]!.zoomFactor, 1);
 
-      // Zooming while cameraMoving=true freezes zoomFactor to avoid mid-gesture offscreen window resizes.
+      // Zooming while cameraMoving=true freezes rasterScale to avoid mid-gesture offscreen window resizes.
       const zoomedWidget = { ...widget, zoom: 2.2, screen_width: 390 * 2.2, screen_height: 700 * 2.2 };
       coord.syncWidgets([zoomedWidget], null, true, true);
-      assert.equal(syncedSpecs.at(0)?.zoomFactor, 1);
+      assert.equal(fake.syncedSpecs[0]!.zoomFactor, 1);
 
       // Once the camera settles (cameraMoving=false), zoomFactor steps cleanly to the 2x bucket.
       coord.syncWidgets([zoomedWidget], null, true, false);
-      assert.equal(syncedSpecs.at(0)?.zoomFactor, 2);
+      assert.equal(fake.syncedSpecs[0]!.zoomFactor, 2);
 
+      // Deep 8x zoom on a 1280x800 desktop frame emits a viewport-clipped slice with full 8x rasterScale.
+      const bigWidget: VisibleWidget = {
+        ...widget,
+        node_id: "w-live-big",
+        state_json: '{"url":"http://localhost:5175","viewport":{"width":1280,"height":800}}',
+        screen_x: 720 - 1280 * 4,
+        screen_y: 450 - 800 * 4,
+        screen_width: 1280 * 8,
+        screen_height: 800 * 8,
+        zoom: 8,
+      };
+      coord.syncWidgets([bigWidget], null, true, false);
+      const bigSlice = fake.syncedSpecs[0]!.slice!;
+      assert.equal(bigSlice.rasterScale, 8);
+      assert.ok(bigSlice.cropW < 1280);
+      assert.ok(bigSlice.uvRect.u0 > 0.3);
+
+      const clippedUv = { u0: 0.4, v0: 0.4, u1: 0.6, v1: 0.6 };
       const fakeVideo = { close: () => undefined } as unknown as VideoFrame;
-      hooks.video?.({ frameId: "w-live-1", videoFrame: fakeVideo, seq: 1 });
-      assert.deepEqual(uploaded, [{ id: "w-live-1", seq: 1 }]);
+      fake.hooks.video!({ frameId: "w-live-big", videoFrame: fakeVideo, seq: 1, uvRect: clippedUv });
+      assert.deepEqual(uploaded, [{ id: "w-live-big", seq: 1, uvRect: clippedUv }]);
 
-      hooks.status?.({ frameId: "w-live-1", url: "http://localhost:5175", phase: "live", title: "App" });
-      assert.equal(lastStatuses.get("w-live-1")?.phase, "live");
+      fake.hooks.status!({ frameId: "w-live-1", url: "http://localhost:5175", phase: "live", title: "App" });
+      assert.equal(lastStatuses.get("w-live-1")!.phase, "live");
 
-      hooks.status?.({
+      fake.hooks.status!({
         frameId: "w-live-1",
         url: "http://localhost:5175",
         phase: "offline",
@@ -199,7 +231,7 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
       assert.deepEqual(evicted, ["w-live-1"]);
 
       coord.dispose();
-      assert.equal(disposedAll, true);
+      assert.equal(fake.disposedAll, true);
       assert.equal(commits.length, 0);
     } finally {
       resetCanvasHostConfig();
@@ -230,23 +262,29 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
     assert.equal(dirty, 1);
     assert.equal(textures[0]?.format, "rgba8unorm");
     assert.equal(pool.resolve("vf1")?.state, IMAGE_STATE_TEXTURE);
+    assert.equal(pool.resolve("vf1")?.uvRect, undefined);
+
+    // Clipped VideoFrame uploads attach uvRect atomically to resolved WebGPU slots.
+    const clipped = { u0: 0.25, v0: 0.25, u1: 0.75, v1: 0.75 };
+    assert.equal(pool.uploadVideoFrame("vf1", fakeFrame, 3, clipped), true);
+    assert.deepEqual(pool.resolve("vf1")?.uvRect, clipped);
     assert.deepEqual(pool.stats(), {
       activeCount: 1,
-      videoUploads: 1,
+      videoUploads: 2,
       failedUploads: 0,
       lastUploadError: null,
     });
 
     // Stale VideoFrame is closed and dropped without copying.
     assert.equal(pool.uploadVideoFrame("vf1", fakeFrame, 1), false);
-    assert.equal(closed, 2);
-    assert.equal(copies.length, 1);
+    assert.equal(closed, 3);
+    assert.equal(copies.length, 2);
 
     // Failed copy records both failedUploads count and lastUploadError reason.
     device.queue.copyExternalImageToTexture = () => {
       throw new Error("detached VideoFrame");
     };
-    assert.equal(pool.uploadVideoFrame("vf1", fakeFrame, 3), false);
+    assert.equal(pool.uploadVideoFrame("vf1", fakeFrame, 4), false);
     assert.equal(pool.stats().failedUploads, 1);
     assert.equal(pool.stats().lastUploadError, "detached VideoFrame");
 
