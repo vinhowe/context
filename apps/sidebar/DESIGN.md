@@ -503,7 +503,7 @@ The user's principle, applied repeatedly:
 - **Components:** shadcn-svelte "mira" preset, neutral palette, following the system light/dark
   theme.
 - **Type:** compact (`text-xs/relaxed`), in a proportional font (DM Sans, `--font-sans`).
-- **Icons:** Lucide only, never Unicode symbols.
+- **Icons:** `<Icon>` from `@context/ui` (2.5D Phosphor studio icons; never Lucide or Unicode symbols — see `packages/ui/CLAUDE.md` and `scripts/add-icon.ts`).
 - **Keys:** shown as Kbd chips.
 - **Never use the centered dot "·"** anywhere in the UI. Separate items with chips, pills,
   spacing or commas.
