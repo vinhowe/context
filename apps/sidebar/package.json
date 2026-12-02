@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
-    "typecheck": "svelte-check --tsconfig ./tsconfig.json",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json --tsgo --incremental",
     "test": "vitest run --since-last-run",
     "test:all": "vitest run",
     "build:native": "node-gyp rebuild --directory=native",

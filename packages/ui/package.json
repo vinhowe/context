@@ -11,7 +11,7 @@
     }
   },
   "scripts": {
-    "typecheck": "svelte-check --tsconfig ./tsconfig.json"
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json --tsgo --incremental"
   },
   "dependencies": {
     "cn": "catalog:",

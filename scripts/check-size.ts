@@ -30,7 +30,7 @@ const LINTED = new Set([".ts", ".mts", ".cts", ".svelte", ".js", ".mjs", ".cjs"]
 const COUNTED = new Set([...LINTED, ".m", ".rs", ".swift"]);
 const SKIP = [
   /(^|\/)node_modules\//,
-  /(^|\/)(dist|out|build|target|vendor)\//,
+  /(^|\/)(dist|out|build|target|vendor|\.svelte-kit|\.svelte-check)\//,
   /\.d\.ts$/,
   /\/components\/ui\//,
   /\.timestamp-\d+/,

@@ -48,6 +48,7 @@ const SKIP = [
   /(^|\/)node_modules\//,
   /(^|\/)(dist|out|build|release|target|vendor)\//,
   /(^|\/)\.svelte-kit\//,
+  /(^|\/)\.svelte-check\//,
   /(^|\/)\.claude\//,
 ];
 

@@ -57,6 +57,7 @@ const SKIP = [
   /(^|\/)node_modules\//,
   /(^|\/)(dist|out|build|release|target|vendor)\//,
   /(^|\/)\.svelte-kit\//,
+  /(^|\/)\.svelte-check\//,
   /(^|\/)\.claude\//,
   /^scripts\/check-invariants\.test\.ts$/,
   /^scripts\/invariants-repo-rules\.ts$/,

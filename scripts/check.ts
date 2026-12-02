@@ -145,7 +145,7 @@ function buildTasks(plan: ScopePlan, forceAllTests: boolean): Task[] {
       ),
     ]);
   }
-  if (plan.runScriptsTypecheck) tasks.push(["types/scripts", "pnpm", ["exec", "tsc", "-p", "."]]);
+  if (plan.runScriptsTypecheck) tasks.push(["types/scripts", "pnpm", ["exec", "tsgo", "-p", "."]]);
   addLintAndFormatTasks(tasks, plan);
   if (plan.runKnip) addKnipTasks(tasks);
   tasks.push(["size", "node", ["scripts/check-size.ts"]]);

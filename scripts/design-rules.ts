@@ -48,6 +48,7 @@ const SKIP_DIRS = new Set([
   "vendor",
   ".git",
   ".svelte-kit",
+  ".svelte-check",
   ".wrangler",
   ".claude",
   ".cache",
