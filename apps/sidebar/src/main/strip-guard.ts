@@ -6,7 +6,7 @@
 // app windows directly via Electron's window API gives identical shrink-or-slide,
 // drag-deferral, and restore-on-unpin behavior with zero IPC latency and no Accessibility trust
 // requirement.
-import { app, BrowserWindow, type Rectangle } from "electron";
+import { app, BaseWindow, type Rectangle } from "electron";
 import type { Side } from "$shared/ipc";
 
 const MIN_SHRINK_WIDTH = 360;
@@ -20,7 +20,7 @@ interface StripRects {
 }
 
 type ManagedWindow = Pick<
-  BrowserWindow,
+  BaseWindow,
   | "isDestroyed"
   | "isVisible"
   | "isMinimized"
@@ -139,14 +139,14 @@ export class AppStripGuard {
     private readonly sidebarWin: ManagedWindow,
     private readonly isMouseDown?: () => boolean,
   ) {
-    for (const win of BrowserWindow.getAllWindows()) this.watch(win);
+    for (const win of BaseWindow.getAllWindows()) this.watch(win);
     app.on("browser-window-created", (_e, win) => this.watch(win));
   }
 
   pin(rects: StripRects): void {
     this.pinned = true;
     this.rects = rects;
-    for (const win of BrowserWindow.getAllWindows()) {
+    for (const win of BaseWindow.getAllWindows()) {
       this.watch(win);
       if (win !== this.sidebarWin) this.schedule(win, false);
     }
@@ -167,7 +167,8 @@ export class AppStripGuard {
     }
   }
 
-  private watch(win: ManagedWindow): void {
+  /** Watch a BaseWindow (e.g. ContextWindow, which does not fire `browser-window-created`). */
+  watch(win: ManagedWindow): void {
     if (win === this.sidebarWin || this.watched.has(win)) return;
     this.watched.add(win);
     const onMove = () => {

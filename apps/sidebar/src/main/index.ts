@@ -175,7 +175,13 @@ function startAppWindows(sidebar: SidebarWindow, test: boolean): { writing: Writ
     changed: (entries) => sidebar.push("write:open", entries),
     onVisibilityChange: syncDock,
   });
-  const context = new ContextWindow({ preload, page: pageUrl(), dir, onVisibilityChange: syncDock });
+  const context = new ContextWindow({
+    preload,
+    page: pageUrl(),
+    dir,
+    onVisibilityChange: syncDock,
+    onWindowCreated: (win) => sidebar.watchWindow(win),
+  });
   contextWin = context;
   agentsBackend = new AgentsBackend({
     userData: dir,

@@ -59,6 +59,7 @@ export class ContextWindow {
       page: string;
       dir: string;
       onVisibilityChange: () => void;
+      onWindowCreated?: (win: BaseWindow) => void;
     },
   ) {
     this.session = new SessionStore(join(o.dir, "context-window.json"), "context", () => this.snapshot());
@@ -227,6 +228,7 @@ export class ContextWindow {
       if (!win.isDestroyed()) win.setBackgroundColor(surfaceColor());
     });
     this.watch(win, shell);
+    this.o.onWindowCreated?.(win);
     void shell.webContents.loadURL(`${this.o.page}#context`);
     this.win = win;
     this.shell = shell;

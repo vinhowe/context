@@ -1,6 +1,14 @@
 // The sidebar window: where it sits, whether it's pinned, hidden, or out of the way of another
 // app's fullscreen Space, and handing the keyboard over and back.
-import { app, BrowserWindow, nativeTheme, systemPreferences, type Rectangle, type WebContents } from "electron";
+import {
+  app,
+  BrowserWindow,
+  nativeTheme,
+  systemPreferences,
+  type BaseWindow,
+  type Rectangle,
+  type WebContents,
+} from "electron";
 import type { LayoutChange, Pushes, SidebarStatus, SummonTarget } from "$shared/ipc";
 import { clearOfBanners } from "./banners.js";
 import { watchRenderer } from "./diag.js";
@@ -231,6 +239,11 @@ export class SidebarWindow {
     } else if (prefs.pinned) this.applyPinned();
     else this.unpin(true);
     this.push("wm:changed", this.status());
+  }
+
+  /** Register a BaseWindow (e.g. ContextWindow) with strip enforcement on creation. */
+  watchWindow(win: BaseWindow): void {
+    this.stripGuard.watch(win);
   }
 
   unpin(restore = true, quitting = false): void {

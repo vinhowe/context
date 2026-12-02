@@ -2,7 +2,7 @@
 // `out.next/update.json` as the single source of truth. We poll that marker, notify all open
 // windows, and on click exit non-zero (75) so launchd (`KeepAlive: { SuccessfulExit: false }`)
 // immediately relaunches `run-sidebar.sh`, which swaps `out.next` into `out`.
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, ipcMain, webContents } from "electron";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { currentGitBranch, currentGitCommit } from "@context/issues";
@@ -103,8 +103,8 @@ function sameUpdate(a: PendingUpdate | null, b: PendingUpdate | null): boolean {
 }
 
 function broadcast(pending: PendingUpdate | null): void {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) win.webContents.send("update:changed", pending);
+  for (const wc of webContents.getAllWebContents()) {
+    if (!wc.isDestroyed()) wc.send("update:changed", pending);
   }
 }
 
