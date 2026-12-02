@@ -296,4 +296,52 @@ void describe("HtmlInCanvasPool feature detection & WebGPU texture lifecycle", (
       globalThis.document = origDoc;
     }
   });
+
+  void it("prefers registered live drawable iframes, repaints on notify/paint, and cleans up on unregister", () => {
+    let clearedEl: Element | null = null;
+    let paintRequests = 0;
+    const canvasBase = makeFakeElement("canvas");
+    const canvas = Object.assign(canvasBase, {
+      content: "fallback",
+      requestPaint: () => {
+        paintRequests += 1;
+      },
+      clearElementGeometry: (el: Element) => {
+        clearedEl = el;
+      },
+      captureElementImage: () => ({ width: 400, height: 300, close: () => undefined }),
+    }) as unknown as DrawableCanvasLike;
+
+    const { device, pipeline, textures, drawCalls } = makeFakeGpu(true);
+    const pool = new HtmlInCanvasPool({ canvas, device, pipeline, sampler: {}, maxDim: 4096 });
+    let dirty = 0;
+    pool.setOnDirty(() => {
+      dirty += 1;
+    });
+
+    const liveIframe = makeFakeElement("iframe") as unknown as HTMLIFrameElement;
+    pool.registerLiveElement("w-live", liveIframe);
+    assert.equal(pool.liveCount, 1);
+    assert.equal(paintRequests, 1);
+    assert.equal(dirty, 1);
+
+    const s1 = pool.resolve(makeWidgetHtmlDesc("w-live"), false);
+    assert.ok(s1);
+    assert.equal(s1.state, IMAGE_STATE_TEXTURE);
+    assert.equal(drawCalls.length, 1);
+    assert.equal(textures.length, 1);
+
+    // Notify repaint triggers another GPU upload on next resolve.
+    pool.notifyLiveRepaint("w-live");
+    assert.equal(paintRequests, 2);
+    assert.ok(pool.resolve(makeWidgetHtmlDesc("w-live"), false));
+    assert.equal(drawCalls.length, 2);
+
+    // Unregister destroys texture and clears canvas element geometry.
+    pool.unregisterLiveElement("w-live", liveIframe);
+    assert.equal(pool.liveCount, 0);
+    assert.equal(textures[0]!.destroyed, true);
+    assert.equal(clearedEl, liveIframe as unknown as Element);
+    pool.dispose();
+  });
 });
