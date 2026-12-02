@@ -24,6 +24,7 @@
   import BrowserHeader from "./browser/BrowserHeader.svelte";
   import BrowserSidebarTabs from "./browser/BrowserSidebarTabs.svelte";
   import BrowserViewport from "./browser/BrowserViewport.svelte";
+  import BrowserOverlayLayer from "./browser/overlay/BrowserOverlayLayer.svelte";
   import { createCanvasPaletteBridge } from "./canvas-palette-provider";
   import { copyStore } from "./copy";
   import EmbeddedCanvas from "./EmbeddedCanvas.svelte";
@@ -310,6 +311,7 @@
       <BrowserExtensionsView store={browserStore} onOpenBrowser={() => agentsRoute.openBrowser()} />
     {/snippet}
   </AgentsView>
+  <BrowserOverlayLayer store={browserStore} />
   <UpdateBubble bottom={browserRouteActive ? 56 : 98} right={16} left={browserRouteActive ? 16 : undefined} />
   <DevOverlay
     app="agents"

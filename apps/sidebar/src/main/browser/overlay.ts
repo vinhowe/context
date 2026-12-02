@@ -1,23 +1,18 @@
-import { WebContentsView, type BaseWindow } from "electron";
-import type { BrowserDownloadSummary, BrowserOverlayPayload } from "../../shared/browser-ipc.js";
-import {
-  computeOverlayBounds,
-  type BrowserOverlayAction,
-  type BrowserOverlaySpec,
-  type BrowserPermissionDecision,
-  type BrowserPermissionKind,
-  type BrowserPermissionPrompt,
-  type BrowserSiteInfo,
-  type DisplayMediaItem,
-  type DisplayMediaPick,
-  type OverlayRect,
+import type {
+  BrowserOverlayAction,
+  BrowserOverlaySpec,
+  BrowserPermissionDecision,
+  BrowserPermissionKind,
+  BrowserPermissionPrompt,
+  BrowserSiteInfo,
+  DisplayMediaItem,
+  DisplayMediaPick,
+  OverlayRect,
 } from "../../shared/browser-overlay.js";
 
 export interface OverlayHostDeps {
-  readonly pageUrl: string;
-  readonly preload: string;
-  readonly getDownloads: () => readonly BrowserDownloadSummary[];
   readonly getSiteInfo: () => BrowserSiteInfo | null;
+  readonly onStateChanged: (spec: BrowserOverlaySpec, focusHost: boolean) => void;
   readonly onDownloadAction: (id: string, action: "pause" | "resume" | "cancel" | "open" | "reveal") => void;
   readonly onClearDownloads: () => void;
   readonly onPermissionSet: (
@@ -45,12 +40,8 @@ interface PendingPermission {
 
 const DEFAULT_PERMISSION_ANCHOR: OverlayRect = { x: 256, y: 40, width: 28, height: 28 };
 
-/** Hosts all browser overlays in a single transparent WebContentsView stacked above active tabs. */
+/** Coordinates browser overlay state and pending main-process prompts rendered inside the shellView. */
 export class BrowserOverlayHost {
-  private hostWindow: BaseWindow | null = null;
-  private view: WebContentsView | null = null;
-  private attached = false;
-  private ready = false;
   private spec: BrowserOverlaySpec = { kind: "none" };
   private seq = 0;
   private pendingAuth: PendingBasicAuth | null = null;
@@ -59,40 +50,8 @@ export class BrowserOverlayHost {
 
   constructor(private readonly deps: OverlayHostDeps) {}
 
-  get currentSpec(): BrowserOverlaySpec {
+  state(): BrowserOverlaySpec {
     return this.spec;
-  }
-
-  attachHost(win: BaseWindow): void {
-    if (this.hostWindow === win) return;
-    this.detach();
-    this.hostWindow = win;
-    this.ensureView();
-    win.on("resize", () => this.syncBounds());
-    win.on("closed", () => {
-      if (this.hostWindow === win) {
-        this.hostWindow = null;
-        this.attached = false;
-        this.cancelPending();
-      }
-    });
-  }
-
-  /** Re-assert z-order so the overlay view always sits above any newly mounted browser tab. */
-  ensureTop(): void {
-    if (this.spec.kind === "none" || !this.hostWindow || this.hostWindow.isDestroyed() || !this.view) return;
-    if (this.attached) this.hostWindow.contentView.removeChildView(this.view);
-    this.hostWindow.contentView.addChildView(this.view);
-    this.attached = true;
-    this.syncBounds();
-  }
-
-  payload(): BrowserOverlayPayload {
-    return { spec: this.spec, downloads: this.deps.getDownloads() };
-  }
-
-  notifyDownloadsChanged(): void {
-    if (this.spec.kind === "downloads") this.pushState();
   }
 
   openAnchored(kind: "downloads" | "site-info", anchor: OverlayRect): void {
@@ -101,12 +60,12 @@ export class BrowserOverlayHost {
       return;
     }
     if (kind === "downloads") {
-      this.show({ kind: "downloads", anchor });
+      this.show({ kind: "downloads", anchor }, true);
       return;
     }
     const info = this.deps.getSiteInfo();
     if (!info) return;
-    this.show({ kind: "site-info", anchor, info });
+    this.show({ kind: "site-info", anchor, info }, true);
   }
 
   requestBasicAuth(host: string, realm: string): Promise<{ username: string; password: string } | null> {
@@ -114,7 +73,7 @@ export class BrowserOverlayHost {
     const requestId = `auth-${++this.seq}`;
     return new Promise((resolve) => {
       this.pendingAuth = { id: requestId, resolve };
-      this.show({ kind: "basic-auth", requestId, host, realm });
+      this.show({ kind: "basic-auth", requestId, host, realm }, true);
     });
   }
 
@@ -123,7 +82,7 @@ export class BrowserOverlayHost {
     const requestId = `media-${++this.seq}`;
     return new Promise((resolve) => {
       this.pendingMedia = { id: requestId, resolve };
-      this.show({ kind: "display-media", requestId, items, desktopError });
+      this.show({ kind: "display-media", requestId, items, desktopError }, true);
     });
   }
 
@@ -135,7 +94,7 @@ export class BrowserOverlayHost {
     const requestId = `perm-${++this.seq}`;
     return new Promise((resolve) => {
       this.pendingPermission = { id: requestId, resolve };
-      this.show({ kind: "permission", anchor, prompt: { ...prompt, requestId } });
+      this.show({ kind: "permission", anchor, prompt: { ...prompt, requestId } }, true);
     });
   }
 
@@ -163,16 +122,12 @@ export class BrowserOverlayHost {
     this.cancelPending();
     if (this.spec.kind === "none") return;
     this.spec = { kind: "none" };
-    this.pushState();
-    this.detach();
+    this.deps.onStateChanged(this.spec, false);
   }
 
   dispose(): void {
     this.cancelPending();
-    this.detach();
-    if (this.view && !this.view.webContents.isDestroyed()) this.view.webContents.close();
-    this.view = null;
-    this.hostWindow = null;
+    this.spec = { kind: "none" };
   }
 
   private resolveAuth(action: Extract<BrowserOverlayAction, { type: "basic-auth" | "basic-auth-cancel" }>): void {
@@ -180,8 +135,7 @@ export class BrowserOverlayHost {
     if (pending?.id !== action.requestId) return;
     this.pendingAuth = null;
     this.spec = { kind: "none" };
-    this.pushState();
-    this.detach();
+    this.deps.onStateChanged(this.spec, false);
     pending.resolve(action.type === "basic-auth" ? { username: action.username, password: action.password } : null);
   }
 
@@ -190,8 +144,7 @@ export class BrowserOverlayHost {
     if (pending?.id !== requestId) return;
     this.pendingMedia = null;
     this.spec = { kind: "none" };
-    this.pushState();
-    this.detach();
+    this.deps.onStateChanged(this.spec, false);
     pending.resolve(pick);
   }
 
@@ -200,8 +153,7 @@ export class BrowserOverlayHost {
     if (pending?.id !== requestId) return;
     this.pendingPermission = null;
     this.spec = { kind: "none" };
-    this.pushState();
-    this.detach();
+    this.deps.onStateChanged(this.spec, false);
     pending.resolve({ decision, remember });
   }
 
@@ -228,56 +180,14 @@ export class BrowserOverlayHost {
       const info = this.deps.getSiteInfo();
       if (info) {
         this.spec = { ...this.spec, info };
-        this.pushState();
+        this.deps.onStateChanged(this.spec, false);
       }
     }
   }
 
-  private show(next: BrowserOverlaySpec): void {
-    this.ensureView();
+  private show(next: BrowserOverlaySpec, focusHost: boolean): void {
     this.spec = next;
-    this.ensureTop();
-    this.pushState();
-    if (this.view && !this.view.webContents.isDestroyed() && next.kind !== "permission") {
-      this.view.webContents.focus();
-    }
-  }
-
-  private ensureView(): void {
-    if (this.view && !this.view.webContents.isDestroyed()) return;
-    this.ready = false;
-    const view = new WebContentsView({
-      webPreferences: { preload: this.deps.preload, sandbox: false, contextIsolation: true },
-    });
-    view.setBackgroundColor("#00000000");
-    view.webContents.once("did-finish-load", () => {
-      this.ready = true;
-      this.pushState();
-    });
-    void view.webContents.loadURL(`${this.deps.pageUrl}#browser-overlay`);
-    this.view = view;
-  }
-
-  private syncBounds(): void {
-    if (!this.attached || !this.view || !this.hostWindow || this.hostWindow.isDestroyed()) return;
-    const bounds = computeOverlayBounds(this.spec, this.hostWindow.getContentBounds());
-    if (!bounds) {
-      this.detach();
-      return;
-    }
-    this.view.setBounds(bounds);
-  }
-
-  private detach(): void {
-    if (this.attached && this.view && this.hostWindow && !this.hostWindow.isDestroyed()) {
-      this.hostWindow.contentView.removeChildView(this.view);
-    }
-    this.attached = false;
-  }
-
-  private pushState(): void {
-    if (!this.ready || !this.view || this.view.webContents.isDestroyed()) return;
-    this.view.webContents.send("browser:overlay-state", this.payload());
+    this.deps.onStateChanged(this.spec, focusHost);
   }
 
   private cancelPending(): void {

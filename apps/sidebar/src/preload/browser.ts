@@ -38,7 +38,6 @@ export function buildBrowserPreloadApi() {
     savePdf: () => invokeBrowser("browser:save-pdf"),
     copyUrl: () => invokeBrowser("browser:copy-url"),
     devtools: () => invokeBrowser("browser:devtools"),
-    captureBackdrop: () => invokeBrowser("browser:capture-backdrop"),
     downloadAction: (id: string, action: BrowserRequests["browser:download-action"]["args"][1]) =>
       invokeBrowser("browser:download-action", id, action),
     clearDownloads: () => invokeBrowser("browser:clear-downloads"),

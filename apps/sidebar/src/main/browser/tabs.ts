@@ -7,7 +7,6 @@ import type { CaptureTab } from "./media.js";
 import type { SavedBrowserSession, SavedTabRecord } from "./session-store.js";
 import type { BrowserInputAction } from "./shortcuts.js";
 import {
-  captureWebContentsBackdrop,
   computeTabBounds,
   createTabView,
   exportTabsSession,
@@ -25,7 +24,6 @@ export interface TabPoolDeps {
   readonly onTabsChanged: () => void;
   readonly onTabClosed: (closed: SavedTabRecord) => void;
   readonly onFindResult: (res: BrowserFindResult) => void;
-  readonly onViewMounted: () => void;
   readonly onInputAction: (action: BrowserInputAction) => void;
 }
 
@@ -200,10 +198,6 @@ export class BrowserTabPool {
     this.deps.onTabsChanged();
   }
 
-  captureActiveBackdrop(): Promise<string | null> {
-    return captureWebContentsBackdrop(this.activeWebContents());
-  }
-
   captureableTabs(): CaptureTab[] {
     const out: CaptureTab[] = [];
     for (const tab of this.tabs.values()) {
@@ -318,7 +312,6 @@ export class BrowserTabPool {
     const shell = this.deps.getShellView();
     if (this.layout.shellOnTop && shell) win.contentView.addChildView(shell);
     else win.contentView.addChildView(targetView);
-    this.deps.onViewMounted();
     this.syncBoundsFromHost();
   }
 }

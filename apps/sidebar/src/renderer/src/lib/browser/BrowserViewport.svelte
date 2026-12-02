@@ -36,6 +36,8 @@
     shellOnTop: false,
   } as const;
 
+  const shellOnTop = $derived(overlayBlocking || store.overlay.kind !== "none");
+
   function syncBounds(): void {
     const visible = active && store.snapshot.activeTabId !== null;
     if (!visible || !viewportEl) {
@@ -51,14 +53,14 @@
       width: r.width,
       height: r.height,
       visible: r.width > 0 && r.height > 0,
-      shellOnTop: overlayBlocking,
+      shellOnTop,
     });
   }
 
-  const layoutKey = $derived(`${active}:${overlayBlocking}:${store.findOpen}:${store.snapshot.activeTabId ?? ""}`);
+  const layoutKey = $derived(`${active}:${shellOnTop}:${store.findOpen}:${store.snapshot.activeTabId ?? ""}`);
 
+  // invariant-ignore: no-unreasoned-effect -- syncs BaseWindow child WebContentsView bounds and z-order on overlay/route changes
   $effect(() => {
-    // Sync BaseWindow child WebContentsView bounds and z-order immediately whenever overlay/route state changes.
     if (!layoutKey) return;
     if (!active || overlayBlocking) store.closeOverlay();
     syncBounds();
@@ -90,7 +92,7 @@
   });
 
   function handleShortcut(event: KeyboardEvent): void {
-    if (!active || overlayBlocking) return;
+    if (!active || shellOnTop) return;
     handleBrowserShortcut(event, { store, onReopenTab, onCloseActiveTab });
   }
 </script>

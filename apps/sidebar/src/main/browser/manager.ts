@@ -41,8 +41,6 @@ export interface BrowserManagerOptions {
   readonly getHostWebContents: () => WebContents | null;
   readonly getShellView: () => WebContentsView | null;
   readonly onTogglePin?: () => void;
-  readonly pageUrl: string;
-  readonly preload: string;
 }
 
 const DEFERRED_BOOT_MS = 350;
@@ -90,12 +88,13 @@ export class BrowserManager {
 
   private createOverlayHost(): BrowserOverlayHost {
     return new BrowserOverlayHost({
-      pageUrl: this.opts.pageUrl,
-      preload: this.opts.preload,
-      getDownloads: () => this.downloads.list(),
       getSiteInfo: () => {
         const url = this.pool.activeUrl();
         return url ? this.permissions.siteInfoFor(url) : null;
+      },
+      onStateChanged: (spec, focusHost) => {
+        if (focusHost) this.opts.getHostWebContents()?.focus();
+        this.push("browser:overlay-state", spec);
       },
       onDownloadAction: (id, action) => this.downloads.act(id, action),
       onClearDownloads: () => this.downloads.clearFinished(),
@@ -117,7 +116,6 @@ export class BrowserManager {
       onTabsChanged: () => this.handleTabsChanged(),
       onTabClosed: (closed) => this.sessionStore.recordClosed(closed),
       onFindResult: (res) => this.push("browser:find-result", res),
-      onViewMounted: () => this.overlays.ensureTop(),
       onInputAction: (action) => this.handleInputAction(action),
     });
   }
@@ -169,7 +167,6 @@ export class BrowserManager {
     if (this.hostWindow === win) return;
     this.hostWindow = win;
     this.pool.attachHost(win);
-    this.overlays.attachHost(win);
     this.scheduleBoot();
     win.on("swipe", (_e, direction) => {
       if (this.pool.visible) applySwipeNavigation(this.pool.activeWebContents(), direction);
@@ -297,7 +294,6 @@ export class BrowserManager {
 
   private handleDownloadsChanged(): void {
     this.push("browser:downloads", this.downloads.list());
-    this.overlays.notifyDownloadsChanged();
   }
 
   private handleLogAppended(entry: BrowserExtensionLogEntry): void {

@@ -163,22 +163,6 @@ export function wireTabWebContents(tab: ManagedTab, wc: WebContents, cb: TabEven
   wc.once("destroyed", () => cb.onDestroyed(tab, wc));
 }
 
-const MAX_BACKDROP_WIDTH = 1440;
-const BACKDROP_JPEG_QUALITY = 70;
-
-export async function captureWebContentsBackdrop(wc: WebContents | null): Promise<string | null> {
-  if (!wc) return null;
-  try {
-    const raw = await wc.capturePage();
-    if (raw.isEmpty()) return null;
-    const { width } = raw.getSize();
-    const img = width > MAX_BACKDROP_WIDTH ? raw.resize({ width: Math.round(width / 2), quality: "good" }) : raw;
-    return `data:image/jpeg;base64,${img.toJPEG(BACKDROP_JPEG_QUALITY).toString("base64")}`;
-  } catch {
-    return null;
-  }
-}
-
 export function createTabView(browserSession: Session): { view: WebContentsView; wc: WebContents } {
   const view = new WebContentsView({
     webPreferences: {

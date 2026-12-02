@@ -42,9 +42,7 @@ const loadPage = () =>
     ? import("./lib/writing/WritingApp.svelte")
     : location.hash === "#agents"
       ? import("./lib/AgentsWindowApp.svelte")
-      : location.hash === "#browser-overlay"
-        ? import("./lib/browser/overlay/BrowserOverlayApp.svelte")
-        : import("./App.svelte");
+      : import("./App.svelte");
 
 const { default: Page } = await loadPage();
 export default mount(Page, { target });

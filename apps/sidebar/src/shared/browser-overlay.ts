@@ -1,6 +1,6 @@
-// Single source of truth for every browser overlay rendered in the top transparent WebContentsView.
-// Adding a new overlay kind here requires registering its presentation metadata in OVERLAY_META
-// and handling it exhaustively in BrowserOverlayApp.svelte.
+// Single source of truth for every browser overlay rendered inside the BaseWindow shellView.
+// Adding a new overlay kind here requires registering its card width in OVERLAY_META
+// and handling it exhaustively in BrowserOverlayLayer.svelte.
 
 export interface OverlayRect {
   readonly x: number;
@@ -63,21 +63,17 @@ export type BrowserOverlaySpec =
 
 export type ActiveBrowserOverlayKind = Exclude<BrowserOverlaySpec["kind"], "none">;
 
-type OverlayPresentationMode = "modal" | "anchored-modal" | "anchored-floating";
-
 export interface OverlayMeta {
-  readonly mode: OverlayPresentationMode;
   readonly width: number;
-  readonly height: number;
 }
 
-/** Exhaustive presentation registry: every BrowserOverlaySpec kind must declare its layering mode. */
+/** Exhaustive sizing registry: every BrowserOverlaySpec kind must declare its card width. */
 export const OVERLAY_META: Readonly<Record<ActiveBrowserOverlayKind, OverlayMeta>> = {
-  "basic-auth": { mode: "modal", width: 380, height: 260 },
-  "display-media": { mode: "modal", width: 680, height: 520 },
-  downloads: { mode: "anchored-modal", width: 360, height: 340 },
-  "site-info": { mode: "anchored-modal", width: 320, height: 320 },
-  permission: { mode: "anchored-floating", width: 340, height: 148 },
+  "basic-auth": { width: 380 },
+  "display-media": { width: 680 },
+  downloads: { width: 360 },
+  "site-info": { width: 320 },
+  permission: { width: 340 },
 };
 
 export type BrowserOverlayAction =
@@ -107,24 +103,6 @@ export type BrowserOverlayAction =
 
 const EDGE_MARGIN = 12;
 const ANCHOR_GAP = 6;
-
-/** Compute the WebContentsView bounds for an overlay within the host window's content bounds. */
-export function computeOverlayBounds(
-  spec: BrowserOverlaySpec,
-  host: { readonly width: number; readonly height: number },
-): OverlayRect | null {
-  if (spec.kind === "none") return null;
-  const meta = OVERLAY_META[spec.kind];
-  if (meta.mode === "modal" || meta.mode === "anchored-modal") {
-    return { x: 0, y: 0, width: Math.max(0, Math.round(host.width)), height: Math.max(0, Math.round(host.height)) };
-  }
-  const width = Math.min(meta.width, Math.max(200, host.width - EDGE_MARGIN * 2));
-  const height = Math.min(meta.height, Math.max(100, host.height - EDGE_MARGIN * 2));
-  const anchor = "anchor" in spec ? spec.anchor : { x: EDGE_MARGIN, y: 40, width: 0, height: 0 };
-  const x = Math.max(EDGE_MARGIN, Math.min(anchor.x, host.width - width - EDGE_MARGIN));
-  const y = Math.max(EDGE_MARGIN, Math.min(anchor.y + anchor.height + ANCHOR_GAP, host.height - height - EDGE_MARGIN));
-  return { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) };
-}
 
 /** Clamp an anchored popover card inside full-window modal coordinates. */
 export function clampPopoverPosition(

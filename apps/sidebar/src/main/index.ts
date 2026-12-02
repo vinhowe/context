@@ -192,8 +192,6 @@ function startCompanionWindows(
     getHostWebContents: () => agents.shellWebContents(),
     getShellView: () => agents.shellView(),
     onTogglePin: () => agents.togglePin(),
-    pageUrl: pageUrl(),
-    preload,
   });
   registerBrowserIpc(browserManager);
   return { writing, agents };

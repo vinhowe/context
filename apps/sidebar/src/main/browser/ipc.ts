@@ -88,7 +88,6 @@ function registerPageUtilityIpc(browser: BrowserManager): void {
     browser.toggleDevTools();
     return undefined;
   });
-  answerBrowser("browser:capture-backdrop", () => browser.pool.captureActiveBackdrop());
   answerBrowser("browser:download-action", (_e, id, action) => {
     browser.downloads.act(id, action);
     return undefined;
@@ -109,7 +108,7 @@ function registerOverlayIpc(browser: BrowserManager): void {
     browser.overlays.close();
     return undefined;
   });
-  answerBrowser("browser:overlay-state", () => browser.overlays.payload());
+  answerBrowser("browser:overlay-state", () => browser.overlays.state());
   answerBrowser("browser:overlay-action", (_e, action) => {
     browser.overlays.handleAction(action);
     return undefined;

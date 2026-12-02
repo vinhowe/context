@@ -236,7 +236,3 @@ html[data-browser-hole] body {
 .ctx-browser-actions::part(action):hover {
   background: var(--color-accent);
 }
-
-.browser-overlay-root {
-  background: transparent;
-}

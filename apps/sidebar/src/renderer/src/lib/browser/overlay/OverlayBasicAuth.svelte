@@ -34,8 +34,9 @@
 </script>
 
 <div
-  class="fixed inset-0 grid place-items-center bg-background/50 p-4"
+  class="fixed inset-0 z-50 grid place-items-center bg-background/50 p-4"
   role="presentation"
+  data-modal-dialog="true"
   onpointerdown={(e) => {
     if (e.target === e.currentTarget) cancel();
   }}

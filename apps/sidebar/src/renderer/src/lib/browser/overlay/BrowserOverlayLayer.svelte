@@ -1,22 +1,18 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-  import type { BrowserDownloadSummary } from "$shared/browser-ipc";
-  import { assertNeverOverlay, type BrowserOverlayAction, type BrowserOverlaySpec } from "$shared/browser-overlay";
+  import { assertNeverOverlay, type BrowserOverlayAction } from "$shared/browser-overlay";
+  import type { BrowserStore } from "../browser.svelte";
   import OverlayBasicAuth from "./OverlayBasicAuth.svelte";
   import OverlayDisplayMedia from "./OverlayDisplayMedia.svelte";
   import OverlayDownloads from "./OverlayDownloads.svelte";
   import OverlayPermissionPrompt from "./OverlayPermissionPrompt.svelte";
   import OverlaySiteInfo from "./OverlaySiteInfo.svelte";
 
-  let spec = $state<BrowserOverlaySpec>({ kind: "none" });
-  let downloads = $state<readonly BrowserDownloadSummary[]>([]);
+  const { store }: { store: BrowserStore } = $props();
+
+  const spec = $derived(store.overlay);
 
   function dispatch(action: BrowserOverlayAction): void {
-    void window.sidebar.browser.overlayAction(action);
-  }
-
-  function dismiss(): void {
-    dispatch({ type: "dismiss" });
+    store.overlayAction(action);
   }
 
   // Compile-time exhaustiveness guard: adding a new BrowserOverlaySpec kind without updating this file fails typecheck.
@@ -34,28 +30,11 @@
     }
   });
 
-  onMount(() => {
-    document.documentElement.classList.add("browser-overlay-root");
-    document.body.classList.add("browser-overlay-root");
-    void window.sidebar.browser.getOverlayState().then((initial) => {
-      spec = initial.spec;
-      downloads = initial.downloads;
-    });
-    const unsub = window.sidebar.browser.onOverlayState((next) => {
-      spec = next.spec;
-      downloads = next.downloads;
-    });
-    return () => {
-      unsub();
-      document.documentElement.classList.remove("browser-overlay-root");
-      document.body.classList.remove("browser-overlay-root");
-    };
-  });
-
   function onKeydown(event: KeyboardEvent): void {
     if (event.key === "Escape" && spec.kind !== "none") {
       event.preventDefault();
-      dismiss();
+      event.stopPropagation();
+      dispatch({ type: "dismiss" });
     }
   }
 </script>
@@ -72,9 +51,9 @@
     onAction={dispatch}
   />
 {:else if spec.kind === "downloads"}
-  <OverlayDownloads anchor={spec.anchor} {downloads} onAction={dispatch} />
+  <OverlayDownloads anchor={spec.anchor} downloads={store.snapshot.downloads} onAction={dispatch} />
 {:else if spec.kind === "site-info"}
   <OverlaySiteInfo anchor={spec.anchor} info={spec.info} onAction={dispatch} />
 {:else if spec.kind === "permission"}
-  <OverlayPermissionPrompt prompt={spec.prompt} onAction={dispatch} />
+  <OverlayPermissionPrompt anchor={spec.anchor} prompt={spec.prompt} onAction={dispatch} />
 {/if}

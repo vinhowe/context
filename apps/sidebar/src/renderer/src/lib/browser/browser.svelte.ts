@@ -8,7 +8,7 @@ import type {
   BrowserTabSummary,
   BrowserViewportLayout,
 } from "$shared/browser-ipc";
-import type { OverlayRect } from "$shared/browser-overlay";
+import type { BrowserOverlayAction, BrowserOverlaySpec, OverlayRect } from "$shared/browser-overlay";
 
 const EMPTY_SNAPSHOT: BrowserStateSnapshot = {
   tabs: [],
@@ -30,12 +30,11 @@ export class BrowserStore {
   findQuery = $state("");
   findResult = $state<BrowserFindResult>({ activeMatchOrdinal: 0, matches: 0 });
   focusAddressSeq = $state(0);
-  backdrop = $state<string | null>(null);
+  overlay = $state<BrowserOverlaySpec>({ kind: "none" });
   actionError = $state<string | null>(null);
 
   private unsubs: (() => void)[] = [];
   private connected = false;
-  private backdropSeq = 0;
 
   get activeTab(): BrowserTabSummary | null {
     const id = this.snapshot.activeTabId;
@@ -53,6 +52,9 @@ export class BrowserStore {
     const api = window.sidebar.browser;
     void api.getState().then((next) => {
       this.snapshot = next;
+    });
+    void api.getOverlayState().then((spec) => {
+      this.overlay = spec;
     });
     this.unsubs = [
       api.onTabs((payload) => {
@@ -79,6 +81,9 @@ export class BrowserStore {
       }),
       api.onFindResult((res) => {
         this.findResult = res;
+      }),
+      api.onOverlayState((spec) => {
+        this.overlay = spec;
       }),
       ...(onHostCommand ? [api.onHostCommand(onHostCommand)] : []),
     ];
@@ -133,23 +138,16 @@ export class BrowserStore {
     window.sidebar.browser.setLayout(layout);
   }
 
-  async captureBackdrop(): Promise<void> {
-    const seq = ++this.backdropSeq;
-    const dataUrl = await window.sidebar.browser.captureBackdrop();
-    if (seq === this.backdropSeq) this.backdrop = dataUrl;
-  }
-
-  clearBackdrop(): void {
-    this.backdropSeq += 1;
-    this.backdrop = null;
-  }
-
   openOverlay(kind: "downloads" | "site-info", anchor: OverlayRect): void {
     void window.sidebar.browser.openOverlay(kind, anchor);
   }
 
   closeOverlay(): void {
     void window.sidebar.browser.closeOverlay();
+  }
+
+  overlayAction(action: BrowserOverlayAction): void {
+    void window.sidebar.browser.overlayAction(action);
   }
 
   focusAddress(): void {

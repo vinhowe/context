@@ -42,8 +42,9 @@
 </script>
 
 <div
-  class="fixed inset-0"
+  class="fixed inset-0 z-50"
   role="presentation"
+  data-modal-dialog="true"
   onpointerdown={(e) => {
     if (e.target === e.currentTarget) onAction({ type: "dismiss" });
   }}

@@ -93,11 +93,6 @@ export interface BrowserStateSnapshot {
   readonly partition: string;
 }
 
-export interface BrowserOverlayPayload {
-  readonly spec: BrowserOverlaySpec;
-  readonly downloads: readonly BrowserDownloadSummary[];
-}
-
 export interface BrowserViewportLayout {
   readonly x: number;
   readonly y: number;
@@ -144,12 +139,11 @@ export interface BrowserRequests {
   "browser:save-pdf": { args: []; result: BrowserActionResult };
   "browser:copy-url": { args: []; result: boolean };
   "browser:devtools": { args: []; result: undefined };
-  "browser:capture-backdrop": { args: []; result: string | null };
   "browser:download-action": { args: [id: string, action: BrowserDownloadAction]; result: undefined };
   "browser:clear-downloads": { args: []; result: undefined };
   "browser:open-overlay": { args: [kind: "downloads" | "site-info", anchor: OverlayRect]; result: undefined };
   "browser:close-overlay": { args: []; result: undefined };
-  "browser:overlay-state": { args: []; result: BrowserOverlayPayload };
+  "browser:overlay-state": { args: []; result: BrowserOverlaySpec };
   "browser:overlay-action": { args: [action: BrowserOverlayAction]; result: undefined };
   "browser:ext-load-unpacked": { args: []; result: BrowserActionResult };
   "browser:ext-reload": { args: [id: string]; result: BrowserActionResult };
@@ -176,6 +170,6 @@ export interface BrowserPushes {
   "browser:ext-logs": readonly BrowserExtensionLogEntry[];
   "browser:ext-log-append": BrowserExtensionLogEntry;
   "browser:find-result": BrowserFindResult;
-  "browser:overlay-state": BrowserOverlayPayload;
+  "browser:overlay-state": BrowserOverlaySpec;
   "browser:host-command": BrowserHostCommand;
 }
