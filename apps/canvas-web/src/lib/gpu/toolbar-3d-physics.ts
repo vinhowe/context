@@ -88,7 +88,7 @@ interface PackArgs {
 function packIconInstance(args: PackArgs, ptr: FramePointerState): void {
   const { index, icon, spring: sp, metric: br, out } = args;
   const qSz = br.quadSz * sp.scale.v;
-  const qCy = br.cy + sp.yOff.v - sp.press.v * 1.0;
+  const qCy = br.cy + sp.yOff.v;
   const nw = qSz / ptr.canvasCssW;
   const [lx, ly, lz] = computeLight(br, ptr);
   const shLen = Math.hypot(sp.shLx.v, sp.shLy.v, BASE_LZ);
@@ -131,9 +131,9 @@ export function stepAndPackIcon(args: PackArgs, ptr: FramePointerState, dt: numb
   const pose = computePoseTargets(index, br, ptr);
   const isHov = index === ptr.hoverIdx;
   const isAct = index === ptr.activeIdx;
-  // Active icon follows the protruding front face (+1px forward/down, scale 1.04) — never floats upward
-  const targetYOff = isAct ? 1.0 : 0.0;
-  const targetScale = isAct ? 1.04 : isHov ? 1.02 : 0.96;
+  // Keep every icon centered in its slot with zero vertical offset
+  const targetYOff = 0.0;
+  const targetScale = isAct ? 1.02 : isHov ? 1.02 : 0.96;
   const targetAwake = isAct ? 1.0 : isHov ? 0.88 : 0.0;
   const [shTgtX, shTgtY] = computeShadowTarget(br, ptr);
 
