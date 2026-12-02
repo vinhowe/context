@@ -118,6 +118,7 @@ private struct ConcentricBarButtonBody: View {
     configuration.label
       .padding(.horizontal, horizontalPadding)
       .frame(minWidth: minWidth, minHeight: 36)
+      .fixedSize(horizontal: true, vertical: false)
       .foregroundStyle(active ? Color(uiColor: .systemBackground) : Color.primary)
       .background(
         active
@@ -224,5 +225,33 @@ struct FloatingBar<Content: View>: View {
         .allowsHitTesting(false)
     )
     .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+  }
+}
+
+/// Renders a horizontal `FloatingBar` at its uncompressed natural width when it fits,
+/// switching cleanly to a concentric horizontal `ScrollView` when wider than `maxWidth`.
+struct HorizontalOverflowBar<Content: View>: View {
+  let maxWidth: CGFloat?
+  @ViewBuilder let content: Content
+
+  private var uncompressed: some View {
+    content.fixedSize(horizontal: true, vertical: false)
+  }
+
+  var body: some View {
+    if let maxWidth {
+      ViewThatFits(in: .horizontal) {
+        uncompressed
+        ScrollView(.horizontal, showsIndicators: false) {
+          uncompressed
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .fixedSize(horizontal: false, vertical: true)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+      }
+      .frame(maxWidth: maxWidth)
+    } else {
+      uncompressed
+    }
   }
 }
