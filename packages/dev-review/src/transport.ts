@@ -66,6 +66,15 @@ export interface ReviewBuildSummary {
   readonly missingVerifyCount: number;
 }
 
+export interface ReviewPendingUpdate {
+  readonly sha: string;
+  readonly commit?: string | undefined;
+  readonly branch?: string | undefined;
+  readonly dirty?: boolean | undefined;
+  readonly subject: string;
+  readonly builtAt: string;
+}
+
 export interface ReviewSnapshot {
   pins: FeedbackPin[];
   copy?: Record<string, CopyEntry> | undefined;
@@ -94,6 +103,9 @@ export interface ReviewTransport {
   captureScreenshot?(rect?: ReviewCaptureRect): Promise<ReviewImageInput | null>;
   acquireVideoStream?(): Promise<ReviewVideoSource | null>;
   loadBuildSummary?(sha: string, app?: string): Promise<ReviewBuildSummary | null>;
+  loadPendingUpdate?(): Promise<ReviewPendingUpdate | null>;
+  onPendingUpdateChanged?(cb: (update: ReviewPendingUpdate | null) => void): (() => void) | void;
+  restartToUpdate?(): void;
   openTracker?(issueId?: string): void;
 }
 

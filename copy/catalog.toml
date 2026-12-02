@@ -3663,6 +3663,14 @@ template = "Restart"
 status = "draft"
 template = "Restarting..."
 
+[entries."dev.build.staged"]
+status = "draft"
+template = "Staged"
+
+[entries."dev.build.restart_label"]
+status = "draft"
+template = "Restart to apply staged update"
+
 [entries."dev.copy_review.label_placeholder"]
 status = "draft"
 template = "Label text"

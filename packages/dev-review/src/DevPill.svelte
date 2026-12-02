@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import DevBuildControls from "./DevBuildControls.svelte";
   import type { PillAnchor, PillOffset } from "./feedback.svelte";
   import {
     anchorFromCoords,
@@ -13,6 +14,7 @@
     savePillAnchor,
   } from "./pill-position";
   import { overlayShortcutLabel } from "./shortcuts.ts";
+  import type { ReviewPendingUpdate } from "./transport.ts";
 
   interface Props {
     app?: string | undefined;
@@ -25,6 +27,8 @@
     buildCommit?: string | undefined;
     buildDirty?: boolean | undefined;
     buildOpen?: boolean | undefined;
+    pendingUpdate?: ReviewPendingUpdate | null | undefined;
+    restartingUpdate?: boolean | undefined;
     anchor?: PillAnchor | undefined;
     offset?: PillOffset | undefined;
     wrapperClass?: string | undefined;
@@ -33,6 +37,7 @@
     onQuickIssue: () => void;
     onToggleDrawer: () => void;
     onToggleBuild?: (() => void) | undefined;
+    onRestartUpdate?: (() => void) | undefined;
     onCopyPrompt: () => void;
   }
 
@@ -47,6 +52,8 @@
     buildCommit,
     buildDirty = false,
     buildOpen = false,
+    pendingUpdate = null,
+    restartingUpdate = false,
     anchor = "bottom-right",
     offset,
     wrapperClass = "",
@@ -55,6 +62,7 @@
     onQuickIssue,
     onToggleDrawer,
     onToggleBuild,
+    onRestartUpdate,
     onCopyPrompt,
   }: Props = $props();
 
@@ -66,31 +74,46 @@
   let pillSize = $state<BoxSize>(DEFAULT_PILL_SIZE);
   let savedAnchor = $state<PillEdgeAnchor | null>(null);
   let drag: { startX: number; startY: number; dx: number; dy: number; moved: boolean } | null = null;
+  let suppressNextClick = false;
 
   function startDrag(e: PointerEvent): void {
-    if (!pillEl || e.button !== 0) return;
+    if (inspecting || !pillEl || e.button !== 0) return;
     e.preventDefault();
     const rect = pillEl.getBoundingClientRect();
     drag = { startX: e.clientX, startY: e.clientY, dx: e.clientX - rect.left, dy: e.clientY - rect.top, moved: false };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   }
 
   function moveDrag(e: PointerEvent): void {
-    if (!drag) return;
+    if (!drag || !pillEl) return;
     const dist = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
     if (!drag.moved && dist < DRAG_THRESHOLD) return;
-    drag.moved = true;
+    if (!drag.moved) {
+      drag.moved = true;
+      pillEl.setPointerCapture(e.pointerId);
+    }
     viewport = readViewportSize();
     pillSize = readPillSize(pillEl);
     savedAnchor = anchorFromCoords({ x: e.clientX - drag.dx, y: e.clientY - drag.dy }, viewport, pillSize);
   }
 
-  function finishDrag(onClick?: () => void): void {
+  function finishDrag(): void {
     if (!drag) return;
     const wasDrag = drag.moved;
     drag = null;
-    if (wasDrag) savePillAnchor(storageKey, savedAnchor);
-    else onClick?.();
+    if (wasDrag) {
+      savePillAnchor(storageKey, savedAnchor);
+      suppressNextClick = true;
+      queueMicrotask(() => {
+        suppressNextClick = false;
+      });
+    }
+  }
+
+  function handleClickCapture(e: MouseEvent): void {
+    if (!suppressNextClick) return;
+    suppressNextClick = false;
+    e.preventDefault();
+    e.stopPropagation();
   }
 
   function resetPos(): void {
@@ -118,14 +141,9 @@
   const keyN = overlayShortcutLabel("N");
   const keyS = overlayShortcutLabel("S");
   const keyI = overlayShortcutLabel("I");
-  const shortSha = $derived(buildCommit ? buildCommit.slice(0, 7) : "");
-  const buildLabel = $derived(buildBranch ?? shortSha);
-  const buildOffMain = $derived(Boolean(buildDirty || (buildBranch && buildBranch !== "main")));
-  const buildTitle = $derived(
-    [buildBranch, shortSha, buildDirty ? "dirty" : ""].filter(Boolean).join(", ") || "Build info",
-  );
 </script>
 
+<!-- design-ignore: web/no-clickable-div -- container coordinates drag vs click across child buttons -->
 <div
   bind:this={pillEl}
   data-dev-overlay="true"
@@ -133,6 +151,12 @@
   data-custom-pos={savedAnchor ? "true" : undefined}
   class="dr-pill {wrapperClass}"
   style={posStyle}
+  onpointerdown={startDrag}
+  onpointermove={moveDrag}
+  onpointerup={finishDrag}
+  onpointercancel={finishDrag}
+  onclickcapture={handleClickCapture}
+  ondblclick={resetPos}
 >
   {#if !inspecting}
     <button
@@ -141,11 +165,7 @@
       aria-label="New issue with screenshot ({keyN})"
       title="New issue + screenshot ({keyN}, drag pill to move)"
       class="dr-orb"
-      onpointerdown={startDrag}
-      onpointermove={moveDrag}
-      onpointerup={() => finishDrag(onQuickIssue)}
-      onpointercancel={() => finishDrag()}
-      ondblclick={resetPos}
+      onclick={onQuickIssue}
     >
       <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6">
         <path d="M8 3v10M3 8h10" stroke-linecap="round" />
@@ -160,11 +180,7 @@
       aria-label="Drag to highlight screenshot region ({keyS})"
       title="Highlight region ({keyS})"
       class="dr-orb"
-      onpointerdown={startDrag}
-      onpointermove={moveDrag}
-      onpointerup={() => finishDrag(onRegionCapture)}
-      onpointercancel={() => finishDrag()}
-      ondblclick={resetPos}
+      onclick={onRegionCapture}
     >
       <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5">
         <rect x="2.5" y="2.5" width="11" height="11" rx="2" stroke-dasharray="2.5 2" />
@@ -176,38 +192,23 @@
       aria-label="Inspect element or copy ({keyI})"
       title="Inspect element or copy ({keyI}, drag to highlight)"
       class="dr-orb"
-      onpointerdown={startDrag}
-      onpointermove={moveDrag}
-      onpointerup={() => finishDrag(onToggleInspect)}
-      onpointercancel={() => finishDrag()}
-      ondblclick={resetPos}
+      onclick={onToggleInspect}
     >
       <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5">
         <circle cx="8" cy="8" r="5" />
         <path d="M8 1v2.5M8 12.5V15M1 8h2.5M12.5 8H15" stroke-linecap="round" />
       </svg>
     </button>
-    {#if buildLabel && onToggleBuild}
-      <span class="dr-divider" aria-hidden="true"></span>
-      <button
-        type="button"
-        tabindex={-1}
-        data-build-chip="true"
-        aria-expanded={buildOpen}
-        aria-label="Build info ({buildTitle})"
-        class="dr-build-chip {buildOffMain ? 'dr-build-chip-branch' : ''} {buildOpen ? 'dr-build-chip-open' : ''}"
-        onpointerdown={startDrag}
-        onpointermove={moveDrag}
-        onpointerup={() => finishDrag(onToggleBuild)}
-        onpointercancel={() => finishDrag()}
-        ondblclick={resetPos}
-      >
-        <span class="dr-build-chip-label">{buildLabel}</span>
-        {#if buildDirty}
-          <span class="dr-build-dirty-dot" aria-hidden="true"></span>
-        {/if}
-      </button>
-    {/if}
+    <DevBuildControls
+      branch={buildBranch}
+      commit={buildCommit}
+      dirty={buildDirty}
+      open={buildOpen}
+      {pendingUpdate}
+      {restartingUpdate}
+      {onToggleBuild}
+      {onRestartUpdate}
+    />
   {:else}
     <button
       type="button"
@@ -337,59 +338,5 @@
   }
   .dr-num {
     font-variant-numeric: tabular-nums;
-  }
-  .dr-divider {
-    width: 1px;
-    height: 16px;
-    margin: 0 2px;
-    background: #27272a;
-    flex-shrink: 0;
-  }
-  .dr-build-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 26px;
-    max-width: 120px;
-    padding: 0 8px;
-    border-radius: 9999px;
-    border: 1px solid transparent;
-    background: transparent;
-    color: #a1a1aa;
-    font-size: 11px;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    cursor: pointer;
-    touch-action: none;
-  }
-  .dr-build-chip:hover {
-    background: #27272a;
-    color: #f4f4f5;
-  }
-  .dr-build-chip-branch {
-    border-color: rgba(251, 191, 36, 0.42);
-    background: rgba(251, 191, 36, 0.12);
-    color: #fcd34d;
-  }
-  .dr-build-chip-branch:hover {
-    background: rgba(251, 191, 36, 0.22);
-    color: #fde68a;
-  }
-  .dr-build-chip-open {
-    border-color: #52525b;
-    background: #27272a;
-    color: #fafafa;
-  }
-  .dr-build-chip-label {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .dr-build-dirty-dot {
-    width: 5px;
-    height: 5px;
-    border-radius: 9999px;
-    background: #fbbf24;
-    flex-shrink: 0;
   }
 </style>

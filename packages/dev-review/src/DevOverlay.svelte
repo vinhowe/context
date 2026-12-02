@@ -265,6 +265,8 @@
   buildCommit={devFeedback.buildCommit}
   buildDirty={devFeedback.buildDirty}
   buildOpen={devFeedback.buildPopoverOpen}
+  pendingUpdate={devFeedback.pendingUpdate}
+  restartingUpdate={devFeedback.restartingUpdate}
   {anchor}
   {offset}
   {wrapperClass}
@@ -276,6 +278,7 @@
     devFeedback.drawerOpen = !devFeedback.drawerOpen;
   }}
   onToggleBuild={() => devFeedback.toggleBuildPopover()}
+  onRestartUpdate={() => devFeedback.restartToUpdate()}
   onCopyPrompt={() => void copyAgentPrompt()}
 />
 

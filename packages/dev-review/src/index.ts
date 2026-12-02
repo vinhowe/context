@@ -26,6 +26,7 @@ export {
   type ReviewBuildSummary,
   type ReviewCaptureRect,
   type ReviewImageInput,
+  type ReviewPendingUpdate,
   type ReviewPinInput,
   type ReviewSnapshot,
   type ReviewTransport,

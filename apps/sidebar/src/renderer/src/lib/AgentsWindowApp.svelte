@@ -30,7 +30,6 @@
   import EmbeddedCanvas from "./EmbeddedCanvas.svelte";
   import EmbeddedOutliner from "./EmbeddedOutliner.svelte";
   import { createSidebarReviewTransport } from "./review";
-  import UpdateBubble from "./UpdateBubble.svelte";
 
   const reviewTransport = createSidebarReviewTransport();
   setCopyStore(copyStore);
@@ -321,7 +320,6 @@
     {/snippet}
   </AgentsView>
   <BrowserOverlayLayer store={browserStore} />
-  <UpdateBubble bottom={browserRouteActive ? 56 : 98} right={16} left={browserRouteActive ? 16 : undefined} />
   <DevOverlay
     app="agents"
     transport={reviewTransport}

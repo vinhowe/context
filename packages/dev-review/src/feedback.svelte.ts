@@ -10,6 +10,7 @@ import {
   type ReviewBuildSummary,
   type ReviewCaptureRect,
   type ReviewImageInput,
+  type ReviewPendingUpdate,
   type ReviewTransport,
 } from "./transport.ts";
 import {
@@ -63,6 +64,8 @@ class DevFeedbackStore {
   buildBranch = $state<string | undefined>(undefined);
   buildCommit = $state<string | undefined>(undefined);
   buildDirty = $state(false);
+  pendingUpdate = $state<ReviewPendingUpdate | null>(null);
+  restartingUpdate = $state(false);
   pins = $state<FeedbackPin[]>([]);
   selected = $state<InspectedTarget | null>(null);
   hovered = $state<InspectedTarget | null>(null);
@@ -70,6 +73,7 @@ class DevFeedbackStore {
   private transport: ReviewTransport = createHttpReviewTransport();
   private recorder: ActiveAreaRecorder | null = null;
   private errorTimer: ReturnType<typeof setTimeout> | null = null;
+  private unsubscribeUpdate: (() => void) | null = null;
   private app: string | undefined = undefined;
   private onCopyOverrides: ((overrides: Record<string, CopyEntry>) => void) | undefined = undefined;
 
@@ -244,6 +248,8 @@ class DevFeedbackStore {
   }
 
   configure(config: FeedbackConfig): void {
+    this.unsubscribeUpdate?.();
+    this.unsubscribeUpdate = null;
     this.transport = config.transport ?? createHttpReviewTransport(config.endpoint);
     if (config.feedbackLabel) this.feedbackLabel = config.feedbackLabel;
     this.app = config.app;
@@ -251,6 +257,26 @@ class DevFeedbackStore {
     this.buildCommit = config.commit;
     this.buildDirty = config.dirty === true;
     this.onCopyOverrides = config.onCopyOverrides;
+    this.bindPendingUpdates();
+  }
+
+  private bindPendingUpdates(): void {
+    if (this.transport.loadPendingUpdate) {
+      void this.transport.loadPendingUpdate().then((pending) => {
+        this.pendingUpdate = pending;
+      });
+    }
+    const unsub = this.transport.onPendingUpdateChanged?.((pending) => {
+      this.pendingUpdate = pending;
+      if (!pending) this.restartingUpdate = false;
+    });
+    if (typeof unsub === "function") this.unsubscribeUpdate = unsub;
+  }
+
+  restartToUpdate(): void {
+    if (this.restartingUpdate || !this.transport.restartToUpdate) return;
+    this.restartingUpdate = true;
+    this.transport.restartToUpdate();
   }
 
   toggleBuildPopover(): void {

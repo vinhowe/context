@@ -72,6 +72,31 @@
     {/if}
   </div>
 
+  {#if devFeedback.pendingUpdate}
+    {@const staged = devFeedback.pendingUpdate}
+    <div class="dr-build-staged">
+      <div class="dr-build-row">
+        <div class="dr-build-badges">
+          <span class="dr-build-tag dr-build-tag-branch"><Copy id="dev.build.staged" /></span>
+          <span class="dr-build-branch">{staged.branch ?? staged.sha}</span>
+          {#if staged.dirty}
+            <span class="dr-build-tag dr-build-tag-branch"><Copy id="dev.build.dirty" /></span>
+          {/if}
+        </div>
+        <span class="dr-build-sha-static">{staged.sha}</span>
+      </div>
+      <p class="dr-build-subject">{staged.subject}</p>
+      <button
+        type="button"
+        class="dr-build-restart"
+        disabled={devFeedback.restartingUpdate}
+        onclick={() => devFeedback.restartToUpdate()}
+      >
+        <Copy id={devFeedback.restartingUpdate ? "dev.build.restarting" : "dev.build.restart"} />
+      </button>
+    </div>
+  {/if}
+
   <div class="dr-build-section">
     <div class="dr-build-section-head">
       <span><Copy id="dev.build.included_heading" /></span>
@@ -141,7 +166,7 @@
 <style>
   .dr-build-pop {
     position: fixed;
-    bottom: 56px;
+    bottom: 70px;
     right: 8px;
     z-index: 94;
     width: min(336px, calc(100vw - 16px));
@@ -333,5 +358,36 @@
   }
   .dr-build-tracker:hover {
     background: #27272a;
+  }
+  .dr-build-staged {
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    background: rgba(251, 191, 36, 0.08);
+    margin-bottom: 10px;
+  }
+  .dr-build-sha-static {
+    flex-shrink: 0;
+    font-size: 11px;
+    color: #d4d4d8;
+    font-variant-numeric: tabular-nums;
+  }
+  .dr-build-restart {
+    margin-top: 8px;
+    width: 100%;
+    height: 26px;
+    border-radius: 7px;
+    border: 1px solid rgba(251, 191, 36, 0.7);
+    background: #fbbf24;
+    color: #09090b;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .dr-build-restart:hover {
+    background: #fcd34d;
+  }
+  .dr-build-restart:disabled {
+    opacity: 0.75;
   }
 </style>
