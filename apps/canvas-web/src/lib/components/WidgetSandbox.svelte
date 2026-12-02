@@ -4,13 +4,14 @@
   import type { LiveHtmlInCanvasHost, WidgetDragHandlers } from "#lib/canvas-widget-bindings";
   import {
     attachLiveIframeRepaintObservers,
-    createLiveDrawableIframe,
+    createLiveDrawableHost,
+    type LiveDrawableHost,
     syncLiveDrawableGeometry,
   } from "#lib/gpu/html-in-canvas-live";
+  import { computeLiveDrawableSlice, type LiveDrawableSlice } from "#lib/gpu/live-drawable-slice";
   import { parseWidgetPostMessage, type VisibleWidget, type WidgetPostMessage } from "#lib/wasm/widget-types";
   import { parseWidgetWheelMessage, type WidgetWheelPayload } from "#lib/widget-live-budget";
   import { buildWidgetSrcdoc, createWidgetWatchdog, parseWidgetStateJson } from "#lib/widget-session";
-  import { computeSettledZoomBucket } from "#lib/zoom-bucket";
 
   interface Props {
     widget: VisibleWidget;
@@ -28,9 +29,9 @@
   const p: Props = $props();
 
   let domIframeEl: HTMLIFrameElement | undefined = $state();
-  let liveIframeEl: HTMLIFrameElement | undefined = $state();
+  let liveHostPair: LiveDrawableHost | undefined = $state();
   const widgetId = $derived(p.widget.node_id);
-  const iframeEl = $derived(p.liveInCanvas ? liveIframeEl : domIframeEl);
+  const iframeEl = $derived(p.liveInCanvas ? liveHostPair?.iframe : domIframeEl);
   let isReady = $state(false);
   let readyTimer: ReturnType<typeof setTimeout> | null = null;
   let stopRepaintObs: (() => void) | null = null;
@@ -42,7 +43,7 @@
   let lastKnownStateJson = "";
   let pendingSrcdoc: string | null = null;
   let hostLoadSeq = 0;
-  let settledRasterScale = 1;
+  let activeSlice: LiveDrawableSlice | null = null;
   const useSandboxHostUrl = typeof window !== "undefined" && window.location.protocol === "app:";
 
   function onGripDown(e: PointerEvent): void {
@@ -146,54 +147,54 @@
     }
   }
 
-  // invariant-ignore: no-unreasoned-effect -- mounts imperative `<iframe drawable>` child inside `<canvas content="drawable">` and registers it with WebGPU HtmlInCanvasPool
+  // invariant-ignore: no-unreasoned-effect -- mounts imperative `<div drawable><iframe>` host inside `<canvas content="drawable">` and registers it with WebGPU HtmlInCanvasPool
   $effect(() => {
     const host = p.liveInCanvas ? p.liveCanvasHost : undefined;
     const id = widgetId;
     const canvas = host?.getCanvasEl();
     if (!host || !canvas) {
-      liveIframeEl = undefined;
+      liveHostPair = undefined;
       return;
     }
-    const iframe = createLiveDrawableIframe(
+    const pair = createLiveDrawableHost(
       id,
       untrack(() => p.widget.title ?? p.widget.bundle_id),
     );
-    canvas.appendChild(iframe);
-    host.registerElement(id, iframe);
+    canvas.appendChild(pair.hostEl);
+    host.registerElement(id, pair.hostEl);
     loadedKey = "";
-    settledRasterScale = 1;
-    liveIframeEl = iframe;
+    activeSlice = null;
+    liveHostPair = pair;
     return () => {
       stopRepaintObs?.();
       stopRepaintObs = null;
-      host.unregisterElement(id, iframe);
-      iframe.remove();
+      host.unregisterElement(id, pair.hostEl);
+      pair.hostEl.remove();
       loadedKey = "";
-      settledRasterScale = 1;
-      if (liveIframeEl === iframe) liveIframeEl = undefined;
+      activeSlice = null;
+      if (liveHostPair === pair) liveHostPair = undefined;
     };
   });
 
-  // invariant-ignore: no-unreasoned-effect -- syncs hit-test transform, `canvas.updateElementGeometry`, and settled CSS zoom rasterization bucket for the imperatively mounted `<iframe drawable>`
+  // invariant-ignore: no-unreasoned-effect -- syncs viewport-clipped slice geometry, hit-test transform, and `canvas.updateElementGeometry` for the imperatively mounted `<div drawable><iframe>`
   $effect(() => {
     const host = p.liveInCanvas ? p.liveCanvasHost : undefined;
     const canvas = host?.getCanvasEl();
-    if (!host || !canvas || !liveIframeEl) return;
-    if (!p.cameraMoving) {
-      settledRasterScale = computeSettledZoomBucket({
-        zoom: p.widget.zoom,
-        worldWidth,
-        worldHeight,
-        dpr: globalThis.devicePixelRatio || 1,
-        previous: settledRasterScale,
-      });
-    }
-    const rasterChanged = syncLiveDrawableGeometry(canvas, liveIframeEl, p.widget, {
-      interactive: p.interactive && isReady,
-      rasterScale: settledRasterScale,
+    if (!host || !canvas || !liveHostPair) return;
+    const nextSlice = computeLiveDrawableSlice({
+      widget: p.widget,
+      viewportW: canvas.clientWidth,
+      viewportH: canvas.clientHeight,
+      dpr: globalThis.devicePixelRatio || 1,
+      cameraMoving: Boolean(p.cameraMoving),
+      previous: activeSlice,
     });
-    if (rasterChanged) host.notifyRepaint(widgetId);
+    activeSlice = nextSlice;
+    const rasterChanged = syncLiveDrawableGeometry(canvas, liveHostPair, p.widget, {
+      interactive: p.interactive && isReady,
+      slice: nextSlice,
+    });
+    if (rasterChanged) host.notifySliceChanged(widgetId, nextSlice.uvRect);
   });
 
   // invariant-ignore: no-unreasoned-effect -- loads HTML into the external iframe DOM (`src`/`srcdoc`) and pushes state updates via `postMessage`

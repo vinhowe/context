@@ -5,7 +5,7 @@
   // it's about (ThreadNotes.svelte). Or at Today, the day's thread, or its name until it's made
   // (docs/day-threads.md), or the pins, threads or log view. Names wrap.
   import { Copy } from "@context/dev-review";
-  import { openAgents } from "./agents.svelte";
+  import { openContext } from "./context-window.svelte";
   import { copyPlain } from "./copy";
   import { nameFontOf } from "./namefont";
   import { bufferName } from "$shared/buffers";
@@ -137,7 +137,7 @@
         {bufferName(view.span, view.date)}
       </h1>
     {/if}
-    {#if !ui.bare && !ui.inAgents && pane === panes.list[0]}
+    {#if !ui.bare && !ui.inContextWindow && pane === panes.list[0]}
       <button
         type="button"
         class="ml-auto shrink-0 rounded-sm p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -145,7 +145,7 @@
         aria-label={copyPlain("sidebar.mode.agents_title")}
         tabindex={-1}
         use:tally={"agents.view"}
-        onclick={openAgents}
+        onclick={openContext}
       >
         <Bot class="size-3.5" />
       </button>

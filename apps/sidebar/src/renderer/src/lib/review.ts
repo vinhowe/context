@@ -90,7 +90,7 @@ export function createSidebarReviewTransport(): ReviewTransport {
       return { stream, owned: true };
     },
     openTracker(issueId) {
-      window.sidebar.openAgents({ kind: "issues", ...(issueId ? { issueId } : {}) });
+      window.sidebar.openContext({ kind: "issues", ...(issueId ? { issueId } : {}) });
     },
   };
 }

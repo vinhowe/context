@@ -3,8 +3,9 @@ import { describe, it } from "node:test";
 import type { ImageAssetDescriptor } from "../wasm/types.ts";
 import { buildRestingWidgetSrcdoc, sanitizeRestingWidgetHtml, WIDGET_RESTING_CSP } from "../widget-srcdoc.ts";
 import { type DrawableCanvasLike, HtmlInCanvasPool, supportsHtmlInCanvas } from "./html-in-canvas.ts";
-import { syncLiveDrawableGeometry } from "./html-in-canvas-live.ts";
+import { type LiveDrawableHost, syncLiveDrawableGeometry } from "./html-in-canvas-live.ts";
 import { IMAGE_STATE_TEXTURE } from "./image-shader.ts";
+import { FULL_UV_RECT, type LiveDrawableSlice } from "./live-drawable-slice.ts";
 import type { GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
 interface FakeEl {
@@ -419,8 +420,24 @@ void describe("HtmlInCanvasPool feature detection & WebGPU texture lifecycle", (
       };
 
       const widget = { screen_x: 35, screen_y: 540, screen_width: 765, screen_height: 432, zoom: 1.8, rotation_rad: 0 };
+      const slice: LiveDrawableSlice = {
+        worldW: 425,
+        worldH: 240,
+        cropX: 50,
+        cropY: 20,
+        hostCssW: 500,
+        hostCssH: 300,
+        rasterScale: 2,
+        uvRect: { u0: 50 / 425, v0: 20 / 240, u1: 300 / 425, v1: 170 / 240 },
+        isFull: false,
+      };
+      const makeHost = (initTransform: string): LiveDrawableHost =>
+        ({
+          hostEl: { style: { width: "", height: "", transform: initTransform, pointerEvents: "" } },
+          iframe: { style: { width: "", height: "", zoom: "", left: "", top: "", pointerEvents: "" } },
+        }) as unknown as LiveDrawableHost;
 
-      // Chrome 158+ mode: updateElementGeometry shifts box -> style.transform must stay empty, canvasTransform in CSS px.
+      // Chrome 158+ mode: updateElementGeometry shifts hostEl box -> style.transform stays empty; offset = crop * z.
       let last158: FakeMatrix | null = null;
       const canvas158 = {
         ownerDocument: makeDoc(true),
@@ -428,27 +445,24 @@ void describe("HtmlInCanvasPool feature detection & WebGPU texture lifecycle", (
           last158 = opts.canvasTransform;
         },
       } as unknown as HTMLCanvasElement;
-      const iframe158 = {
-        style: { width: "", height: "", zoom: "", transform: "translate3d(1px, 2px, 0)", pointerEvents: "" },
-      } as unknown as HTMLIFrameElement;
-      const changed158 = syncLiveDrawableGeometry(canvas158, iframe158, widget, {
-        interactive: true,
-        rasterScale: 2,
-      });
+      const host158 = makeHost("translate3d(1px, 2px, 0)");
+      const changed158 = syncLiveDrawableGeometry(canvas158, host158, widget, { interactive: true, slice });
       assert.equal(changed158, true);
-      assert.equal(iframe158.style.width, "425px");
-      assert.equal(iframe158.style.height, "240px");
-      assert.equal(iframe158.style.zoom, "2");
-      assert.equal(iframe158.style.transform, "");
-      assert.equal(iframe158.style.pointerEvents, "auto");
-      assert.equal(last158!.e, 17.5);
-      assert.equal(last158!.f, 270);
+      assert.equal(host158.iframe.style.width, "425px");
+      assert.equal(host158.iframe.style.height, "240px");
+      assert.equal(host158.iframe.style.zoom, "2");
+      assert.equal(host158.iframe.style.left, "-50px");
+      assert.equal(host158.iframe.style.top, "-20px");
+      assert.equal(host158.hostEl.style.width, "500px");
+      assert.equal(host158.hostEl.style.height, "300px");
+      assert.equal(host158.hostEl.style.transform, "");
+      assert.equal(host158.hostEl.style.pointerEvents, "auto");
+      assert.equal(host158.iframe.style.pointerEvents, "auto");
+      assert.equal(last158!.e, 35 + 50 * 1.8);
+      assert.equal(last158!.f, 540 + 20 * 1.8);
       assert.equal(last158!.a, 0.9);
-      // Repeating at the same size & rasterScale reports no raster change.
-      assert.equal(
-        syncLiveDrawableGeometry(canvas158, iframe158, widget, { interactive: true, rasterScale: 2 }),
-        false,
-      );
+      // Repeating at the same slice reports no raster change.
+      assert.equal(syncLiveDrawableGeometry(canvas158, host158, widget, { interactive: true, slice }), false);
 
       // Chrome 156 / Electron 45 fallback mode: updateElementGeometry does not shift box -> CSS transform is applied.
       let last156: FakeMatrix | null = null;
@@ -458,14 +472,23 @@ void describe("HtmlInCanvasPool feature detection & WebGPU texture lifecycle", (
           last156 = opts.canvasTransform;
         },
       } as unknown as HTMLCanvasElement;
-      const iframe156 = {
-        style: { width: "", height: "", zoom: "", transform: "", pointerEvents: "" },
-      } as unknown as HTMLIFrameElement;
-      syncLiveDrawableGeometry(canvas156, iframe156, widget, { interactive: false, rasterScale: 2 });
-      assert.equal(iframe156.style.zoom, "2");
-      assert.equal(iframe156.style.transform, "translate3d(17.5px, 270px, 0) scale(0.9)");
-      assert.equal(iframe156.style.pointerEvents, "none");
-      assert.equal(last156!.e, 17.5);
+      const host156 = makeHost("");
+      const fullSlice: LiveDrawableSlice = {
+        worldW: 425,
+        worldH: 240,
+        cropX: 0,
+        cropY: 0,
+        hostCssW: 850,
+        hostCssH: 480,
+        rasterScale: 2,
+        uvRect: FULL_UV_RECT,
+        isFull: true,
+      };
+      syncLiveDrawableGeometry(canvas156, host156, widget, { interactive: false, slice: fullSlice });
+      assert.equal(host156.iframe.style.zoom, "2");
+      assert.equal(host156.hostEl.style.transform, "translate3d(35px, 540px, 0) scale(0.9)");
+      assert.equal(host156.hostEl.style.pointerEvents, "none");
+      assert.equal(last156!.e, 35);
       assert.equal(last156!.a, 0.9);
     } finally {
       globalThis.DOMMatrix = origMatrix;

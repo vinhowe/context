@@ -1,8 +1,9 @@
 // Keys tapped on their own (told apart in $shared/taps): right ⌘ twice summons the sidebar. Heard
-// two ways: from every app through native/taps.m, and from every window of ours (the sidebar,
-// writing) as its keys come in, since native/taps.m doesn't always hear them while one of ours
-// has the keyboard (seen on photon, 2026-10-16). One tap heard both ways is taken once.
-import { app, BrowserWindow, type Input } from "electron";
+// two ways: from every app through native/taps.m, and from every WebContents of ours (Context,
+// embedded browser tabs, the sidebar, writing) as its keys come in, since native/taps.m doesn't
+// always hear them while one of ours has the keyboard (seen on photon, 2026-10-16). One tap heard
+// both ways is taken once.
+import { app, webContents, type Input, type WebContents } from "electron";
 import { doubleTaps, tapOf, type Tap } from "$shared/taps";
 import { timed } from "./busy.js";
 import type { NativeWM } from "./wm.js";
@@ -32,18 +33,18 @@ function tapIn(input: Input): Tap | undefined {
   return input.code === "MetaRight" && !input.isAutoRepeat ? "down" : "other";
 }
 
-/** Every window of ours, open now or made later: its keys, as taps. */
+/** Every WebContents of ours (BaseWindow views and BrowserWindows), open now or made later. */
 function watchOwnWindows(summon: () => void): void {
   const cmd = doubleTaps(summon);
-  const watch = (win: { webContents: Electron.WebContents }): void => {
-    win.webContents.on("before-input-event", (_ev, input) => {
+  const watch = (wc: WebContents): void => {
+    wc.on("before-input-event", (_ev, input) => {
       const tap = tapIn(input);
       if (tap) cmd(tap, performance.now());
     });
   };
-  for (const win of BrowserWindow.getAllWindows()) watch(win);
-  app.on("browser-window-created", (_e, win) => {
-    watch(win);
+  for (const wc of webContents.getAllWebContents()) watch(wc);
+  app.on("web-contents-created", (_e, wc) => {
+    watch(wc);
   });
 }
 

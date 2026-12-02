@@ -1,5 +1,11 @@
-import type { VisibleWidget } from "../wasm/widget-types.ts";
 import { makeImageTextureBindGroup } from "./image-assets.ts";
+import {
+  FULL_UV_RECT,
+  type LiveDrawableSlice,
+  type LiveDrawableUvRect,
+  type LiveWidgetPose,
+  sameUvRect,
+} from "./live-drawable-slice.ts";
 import type { GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
 export interface DrawableCanvasGeometryLike extends HTMLCanvasElement {
@@ -8,10 +14,18 @@ export interface DrawableCanvasGeometryLike extends HTMLCanvasElement {
   clearElementGeometry?: (el: Element) => void;
 }
 
+export interface LiveDrawableHost {
+  readonly hostEl: HTMLDivElement;
+  readonly iframe: HTMLIFrameElement;
+}
+
 export interface LiveDrawableEntry {
   nodeId: string;
-  iframe: HTMLIFrameElement;
+  element: HTMLElement;
   needsUpload: boolean;
+  pendingUvRect: LiveDrawableUvRect;
+  uploadedUvRect: LiveDrawableUvRect;
+  awaitingPaintForSlice: boolean;
   texture: GpuTextureLike | null;
   bindGroup: unknown;
   texW: number;
@@ -25,22 +39,28 @@ export function supportsLiveHtmlInCanvas(canvas: HTMLCanvasElement | null | unde
   return typeof d.updateElementGeometry === "function" && typeof DOMMatrix !== "undefined";
 }
 
-/** Create a same-origin `<iframe drawable>` child for live WebGPU HTML-in-Canvas compositing. */
-export function createLiveDrawableIframe(nodeId: string, title: string): HTMLIFrameElement {
+/**
+ * Create a clipped `<div drawable>` wrapper containing a same-origin `<iframe>` for live WebGPU HTML-in-Canvas.
+ * Clipping at the `<div drawable>` boundary keeps Blink's backing texture bounded while the inner `<iframe>`
+ * preserves full widget CSS layout and crisp vector `zoom` at arbitrary canvas zoom levels.
+ */
+export function createLiveDrawableHost(nodeId: string, title: string): LiveDrawableHost {
+  const hostEl = document.createElement("div");
+  hostEl.setAttribute("drawable", "");
+  hostEl.setAttribute("data-widget-drawable", nodeId);
+  hostEl.style.cssText =
+    "position:absolute;left:0;top:0;margin:0;padding:0;border:0;overflow:hidden;transform-origin:0 0;background:transparent;pointer-events:none;";
+
   const iframe = document.createElement("iframe");
-  iframe.setAttribute("drawable", "");
   iframe.setAttribute("data-widget-sandbox", nodeId);
   iframe.title = title;
   iframe.referrerPolicy = "no-referrer";
   iframe.style.cssText =
     "position:absolute;left:0;top:0;margin:0;padding:0;border:0;transform-origin:0 0;background:transparent;pointer-events:none;";
-  return iframe;
-}
 
-type LiveWidgetGeometry = Pick<
-  VisibleWidget,
-  "screen_x" | "screen_y" | "screen_width" | "screen_height" | "zoom" | "rotation_rad"
->;
+  hostEl.appendChild(iframe);
+  return { hostEl, iframe };
+}
 
 const geoTransformsBoxByDoc = new WeakMap<Document, boolean>();
 
@@ -77,80 +97,92 @@ function doesUpdateElementGeometryTransformBox(doc: Document | null | undefined)
 
 export interface LiveDrawableGeometryOptions {
   interactive: boolean;
-  rasterScale?: number | undefined;
+  slice: LiveDrawableSlice;
 }
 
-function buildCssTransform(widget: LiveWidgetGeometry, z: number, k: number): string {
-  const sx = widget.screen_x / k;
-  const sy = widget.screen_y / k;
+function buildCssTransform(widget: LiveWidgetPose, slice: LiveDrawableSlice, z: number): string {
+  const k = Math.max(1, slice.rasterScale);
   const sz = z / k;
+  const offX = slice.cropX * z;
+  const offY = slice.cropY * z;
   if (Math.abs(widget.rotation_rad) < 1e-6) {
-    return `translate3d(${sx}px, ${sy}px, 0) scale(${sz})`;
+    return `translate3d(${widget.screen_x + offX}px, ${widget.screen_y + offY}px, 0) scale(${sz})`;
   }
-  const cx = (widget.screen_width * 0.5) / k;
-  const cy = (widget.screen_height * 0.5) / k;
+  const cx = widget.screen_width * 0.5;
+  const cy = widget.screen_height * 0.5;
   const rotDeg = (widget.rotation_rad * 180) / Math.PI;
-  return `translate3d(${sx}px, ${sy}px, 0) translate(${cx}px, ${cy}px) rotate(${rotDeg}deg) translate(${-cx}px, ${-cy}px) scale(${sz})`;
+  return `translate3d(${widget.screen_x}px, ${widget.screen_y}px, 0) translate(${cx}px, ${cy}px) rotate(${rotDeg}deg) translate(${-cx}px, ${-cy}px) translate(${offX}px, ${offY}px) scale(${sz})`;
 }
 
-function buildCanvasTransform(widget: LiveWidgetGeometry, z: number, k: number): DOMMatrix {
-  const m = new DOMMatrix().translate(widget.screen_x / k, widget.screen_y / k);
-  if (Math.abs(widget.rotation_rad) >= 1e-6) {
-    const cx = (widget.screen_width * 0.5) / k;
-    const cy = (widget.screen_height * 0.5) / k;
-    const rotDeg = (widget.rotation_rad * 180) / Math.PI;
-    m.translateSelf(cx, cy).rotateSelf(rotDeg).translateSelf(-cx, -cy);
+function buildCanvasTransform(widget: LiveWidgetPose, slice: LiveDrawableSlice, z: number): DOMMatrix {
+  const k = Math.max(1, slice.rasterScale);
+  const offX = slice.cropX * z;
+  const offY = slice.cropY * z;
+  if (Math.abs(widget.rotation_rad) < 1e-6) {
+    return new DOMMatrix().translate(widget.screen_x + offX, widget.screen_y + offY).scaleSelf(z / k);
   }
-  return m.scaleSelf(z / k);
+  const cx = widget.screen_width * 0.5;
+  const cy = widget.screen_height * 0.5;
+  const rotDeg = (widget.rotation_rad * 180) / Math.PI;
+  return new DOMMatrix()
+    .translate(widget.screen_x, widget.screen_y)
+    .translateSelf(cx, cy)
+    .rotateSelf(rotDeg)
+    .translateSelf(-cx, -cy)
+    .translateSelf(offX, offY)
+    .scaleSelf(z / k);
 }
 
-function applyDrawableSizing(iframe: HTMLIFrameElement, widthPx: string, heightPx: string, zoomStr: string): boolean {
+function applyHostSliceStyles(host: LiveDrawableHost, slice: LiveDrawableSlice): boolean {
+  const k = Math.max(1, slice.rasterScale);
+  const entries: readonly [CSSStyleDeclaration, "width" | "height" | "zoom" | "left" | "top", string][] = [
+    [host.iframe.style, "width", `${slice.worldW}px`],
+    [host.iframe.style, "height", `${slice.worldH}px`],
+    [host.iframe.style, "zoom", k === 1 ? "" : String(k)],
+    [host.iframe.style, "left", slice.cropX === 0 ? "0px" : `${-slice.cropX}px`],
+    [host.iframe.style, "top", slice.cropY === 0 ? "0px" : `${-slice.cropY}px`],
+    [host.hostEl.style, "width", `${slice.hostCssW}px`],
+    [host.hostEl.style, "height", `${slice.hostCssH}px`],
+  ];
   let changed = false;
-  if (iframe.style.width !== widthPx) {
-    iframe.style.width = widthPx;
-    changed = true;
-  }
-  if (iframe.style.height !== heightPx) {
-    iframe.style.height = heightPx;
-    changed = true;
-  }
-  if (iframe.style.zoom !== zoomStr) {
-    iframe.style.zoom = zoomStr;
-    changed = true;
+  for (const [style, prop, val] of entries) {
+    if (style[prop] !== val) {
+      style[prop] = val;
+      changed = true;
+    }
   }
   return changed;
 }
 
 /**
- * Align a live `<iframe drawable>` child of `<canvas content="drawable">` with its rendered WebGPU quad
- * for native browser hit-testing, focus, text selection, pointer-event gating, and crisp zoomed rasterization.
+ * Align a live `<div drawable><iframe>` child of `<canvas content="drawable">` with its rendered WebGPU quad
+ * for native browser hit-testing, focus, text selection, pointer-event gating, and viewport-clipped crisp zoom.
  *
- * When `rasterScale > 1`, CSS `zoom` scales Blink's vector rasterization to `rasterScale * dpr` without
- * changing internal CSS layout width; translations and scale divide by `rasterScale` so hit-testing stays 1:1.
- * Returns `true` when backing raster dimensions (`width`, `height`, or CSS `zoom`) changed and need repaint.
+ * CSS `zoom` is placed only on the inner `<iframe>` (scaling both vector rasterization and its `-cropX/-cropY`
+ * offset by `rasterScale`), while the outer `<div drawable>` clips to `hostCssW x hostCssH` with `zoom: 1`.
+ * Returns `true` when any rasterization geometry (size, zoom, or crop offset) changed and needs repaint.
  */
 export function syncLiveDrawableGeometry(
   canvas: HTMLCanvasElement,
-  iframe: HTMLIFrameElement,
-  widget: LiveWidgetGeometry,
+  host: LiveDrawableHost,
+  widget: LiveWidgetPose,
   opts: LiveDrawableGeometryOptions,
 ): boolean {
   const z = Math.max(0.01, widget.zoom);
-  const k = Math.max(1, opts.rasterScale ?? 1);
-  const widthPx = `${Math.max(1, Math.round(widget.screen_width / z))}px`;
-  const heightPx = `${Math.max(1, Math.round(widget.screen_height / z))}px`;
-  const rasterChanged = applyDrawableSizing(iframe, widthPx, heightPx, k === 1 ? "" : String(k));
-  iframe.style.pointerEvents = opts.interactive ? "auto" : "none";
+  const rasterChanged = applyHostSliceStyles(host, opts.slice);
+  const pe = opts.interactive ? "auto" : "none";
+  host.hostEl.style.pointerEvents = pe;
+  host.iframe.style.pointerEvents = pe;
 
   const nextTransform = doesUpdateElementGeometryTransformBox(canvas.ownerDocument)
     ? ""
-    : buildCssTransform(widget, z, k);
-  if (iframe.style.transform !== nextTransform) iframe.style.transform = nextTransform;
+    : buildCssTransform(widget, opts.slice, z);
+  if (host.hostEl.style.transform !== nextTransform) host.hostEl.style.transform = nextTransform;
 
   const drawable = canvas as DrawableCanvasGeometryLike;
   if (typeof drawable.updateElementGeometry === "function" && typeof DOMMatrix !== "undefined") {
     try {
-      drawable.updateElementGeometry(iframe, { canvasTransform: buildCanvasTransform(widget, z, k) });
+      drawable.updateElementGeometry(host.hostEl, { canvasTransform: buildCanvasTransform(widget, opts.slice, z) });
     } catch {
       // Ignore detached/not-yet-laid-out frames until next layout pass.
     }
@@ -201,7 +233,7 @@ export function attachLiveIframeRepaintObservers(iframe: HTMLIFrameElement, onRe
   };
 }
 
-/** Holds live same-origin `<iframe drawable>` entries inside `HtmlInCanvasPool`. */
+/** Holds live drawable entries (`<div drawable><iframe>`) inside `HtmlInCanvasPool`. */
 export class LiveDrawableStore {
   private readonly byId = new Map<string, LiveDrawableEntry>();
   private readonly byEl = new WeakMap<Element, LiveDrawableEntry>();
@@ -218,38 +250,52 @@ export class LiveDrawableStore {
     return this.byId.values();
   }
 
-  register(nodeId: string, iframe: HTMLIFrameElement): LiveDrawableEntry {
+  register(nodeId: string, element: HTMLElement): LiveDrawableEntry {
     const prev = this.byId.get(nodeId);
-    if (prev?.iframe === iframe) {
+    if (prev?.element === element) {
       prev.needsUpload = true;
       return prev;
     }
     if (prev) this.destroyEntry(prev);
     const entry: LiveDrawableEntry = {
       nodeId,
-      iframe,
+      element,
       needsUpload: true,
+      pendingUvRect: FULL_UV_RECT,
+      uploadedUvRect: FULL_UV_RECT,
+      awaitingPaintForSlice: false,
       texture: null,
       bindGroup: null,
       texW: 0,
       texH: 0,
     };
     this.byId.set(nodeId, entry);
-    this.byEl.set(iframe, entry);
+    this.byEl.set(element, entry);
     return entry;
   }
 
-  unregister(nodeId: string, iframe: HTMLIFrameElement, canvas: DrawableCanvasGeometryLike): void {
+  unregister(nodeId: string, element: HTMLElement, canvas: DrawableCanvasGeometryLike): void {
     const cur = this.byId.get(nodeId);
-    if (!cur || cur.iframe !== iframe) return;
+    if (!cur || cur.element !== element) return;
     this.destroyEntry(cur);
     this.byId.delete(nodeId);
-    this.byEl.delete(iframe);
+    this.byEl.delete(element);
     try {
-      canvas.clearElementGeometry?.(iframe);
+      canvas.clearElementGeometry?.(element);
     } catch {
       // Ignore if already detached.
     }
+  }
+
+  setPendingSlice(nodeId: string, uvRect: LiveDrawableUvRect, deferUntilPaint: boolean): boolean {
+    const entry = this.byId.get(nodeId);
+    if (!entry) return false;
+    entry.needsUpload = true;
+    if (!sameUvRect(entry.pendingUvRect, uvRect)) {
+      entry.pendingUvRect = uvRect;
+      if (deferUntilPaint) entry.awaitingPaintForSlice = true;
+    }
+    return true;
   }
 
   markDirty(nodeId: string): boolean {
@@ -260,7 +306,10 @@ export class LiveDrawableStore {
   }
 
   markAllDirty(): boolean {
-    for (const entry of this.byId.values()) entry.needsUpload = true;
+    for (const entry of this.byId.values()) {
+      entry.needsUpload = true;
+      entry.awaitingPaintForSlice = false;
+    }
     return this.byId.size > 0;
   }
 
@@ -270,6 +319,7 @@ export class LiveDrawableStore {
       const entry = this.byEl.get(el);
       if (!entry) continue;
       entry.needsUpload = true;
+      entry.awaitingPaintForSlice = false;
       hit = true;
     }
     return hit;

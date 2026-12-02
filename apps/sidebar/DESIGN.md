@@ -649,7 +649,7 @@ Rather than a file-by-file inventory (use `rg` / `ls` for live paths), the sideb
 
 - **`native/` (Objective-C N-API addon):** macOS Accessibility window manager (`wm*.m`, `axloop.m`, `spaces.m`) keeping other apps out of the docked strip.
 - **`src/shared/`:** Pure event vocabulary (`events.ts`), projection (`model.ts`), exhaustive inverse undo (`undo.ts`), LiveStore schema + hub sync (`livestore/`), IPC contract (`ipc.ts`), and feature usage keys (`features.ts`). Platform-agnostic (no `process.platform`/`arch`).
-- **`src/main/` & `src/preload/`:** Electron main process (window docking/placement, `assets.ts`, staged `out.next` updater `update.ts`, embedded Agents window `agents-window.ts` / `agents-backend.ts`, Live App Frames host `live-frames.ts`) and typed `window.sidebar` preload bridge.
+- **`src/main/` & `src/preload/`:** Electron main process (window docking/placement, `assets.ts`, staged `out.next` updater `update.ts`, primary Context window `context-window.ts` / `agents-backend.ts`, Live App Frames host `live-frames.ts`) and typed `window.sidebar` preload bridge.
 - **`src/renderer/src/`:** Svelte 5 runes UI (`livestore.worker.ts` + `lib/store.svelte.ts`), virtualized outliner, vim keybindings, CodeMirror editing via `@context/editor`, shared `@context/ui-theme`, `@context/dev-review` copy provenance, and embedded `@context/agents` / `@context/canvas-web` surfaces.
 - **`src/gateway/` & `hub/`:** Threads gateway for remote Claude Code hooks (`src/gateway/`) and the SQLite-backed WebSocket sync hub (`hub/src/`, `ops/context-hub.service`).
 

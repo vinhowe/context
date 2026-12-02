@@ -170,20 +170,55 @@ function installBoundary(view: EditorView, boundary: (dir: 1 | -1) => boolean): 
   );
 }
 
-/** ⌘↵ submits; the app's extra keys (e.g. "Mod-1") come before vim. */
+interface KeySpec {
+  key: string;
+  ctrl: boolean;
+  meta: boolean;
+  shift: boolean;
+  alt: boolean;
+}
+
+function parseKeySpec(spec: string): KeySpec {
+  const mac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform);
+  const parts = spec.split("-");
+  const key = parts.pop() ?? "";
+  const mods = new Set(parts.map((m) => m.toLowerCase()));
+  const mod = mods.has("mod");
+  return {
+    key,
+    ctrl: mods.has("ctrl") || (mod && !mac),
+    meta: mods.has("meta") || (mod && mac),
+    shift: mods.has("shift"),
+    alt: mods.has("alt"),
+  };
+}
+
+function matchesKey(e: KeyboardEvent, spec: KeySpec): boolean {
+  const modsOk =
+    e.ctrlKey === spec.ctrl && e.metaKey === spec.meta && e.shiftKey === spec.shift && e.altKey === spec.alt;
+  if (!modsOk) return false;
+  return spec.key.length === 1 ? e.key.toLowerCase() === spec.key.toLowerCase() : e.key === spec.key;
+}
+
+/** ⌘↵ submits; the app's extra keys (e.g. "Mod-1", "Ctrl-t") come before vim. Uses a high-priority
+ *  DOM handler rather than `keymap.of`, because `keymap` dispatches at default precedence after
+ *  `@replit/codemirror-vim`'s plugin handler (which would swallow keys vim binds, such as ⌃T). */
 function appKeys(hooks: EditorHooks): Extension {
-  return Prec.highest(
-    keymap.of([
-      // (An editor's own keys first: a writing window takes ⌘↵ to save and close.)
-      ...(hooks.keys ?? []).map((k) => ({ key: k.key, run: () => k.run() })),
-      {
-        key: "Mod-Enter",
-        run: () => {
-          hooks.submit?.();
-          return true;
-        },
+  const bindings = [
+    // (An editor's own keys first: a writing window takes ⌘↵ to save and close.)
+    ...(hooks.keys ?? []).map((k) => ({ spec: parseKeySpec(k.key), run: k.run })),
+    {
+      spec: parseKeySpec("Mod-Enter"),
+      run: () => {
+        hooks.submit?.();
+        return true;
       },
-    ]),
+    },
+  ];
+  return Prec.highest(
+    EditorView.domEventHandlers({
+      keydown: (e) => bindings.some((b) => matchesKey(e, b.spec) && b.run()),
+    }),
   );
 }
 

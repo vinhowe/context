@@ -1,6 +1,14 @@
 // The sidebar window: where it sits, whether it's pinned, hidden, or out of the way of another
 // app's fullscreen Space, and handing the keyboard over and back.
-import { app, BrowserWindow, nativeTheme, systemPreferences, type Rectangle, type WebContents } from "electron";
+import {
+  app,
+  BrowserWindow,
+  nativeTheme,
+  systemPreferences,
+  type BaseWindow,
+  type Rectangle,
+  type WebContents,
+} from "electron";
 import type { LayoutChange, Pushes, SidebarStatus, SummonTarget } from "$shared/ipc";
 import { clearOfBanners } from "./banners.js";
 import { watchRenderer } from "./diag.js";
@@ -9,7 +17,7 @@ import { summonReached } from "./latency.js";
 import { startReached } from "./startup.js";
 import { usedMain } from "./usage.js";
 import type { PrefsStore } from "./prefs.js";
-import { CompanionStripGuard } from "./strip-guard.js";
+import { AppStripGuard } from "./strip-guard.js";
 import { computeLayout, sidebarDisplay, widened, type Layout, type NativeWM } from "./wm.js";
 
 const TRUST_POLL_MS = 2000;
@@ -50,14 +58,14 @@ export class SidebarWindow {
   private trustPoll: NodeJS.Timeout | null = null;
   /** How many panes wide the window is (one: the strip). */
   private columns = 1;
-  private readonly companionGuard: CompanionStripGuard;
+  private readonly stripGuard: AppStripGuard;
 
   constructor(private readonly o: WindowOptions) {
     const prefs = o.prefs.get();
     this.layout = computeLayout(sidebarDisplay(), prefs.side, prefs.width);
     this.win = this.create();
     const native = o.native;
-    this.companionGuard = new CompanionStripGuard(
+    this.stripGuard = new AppStripGuard(
       this.win,
       native && "mouseDown" in native ? () => Boolean(native.mouseDown?.()) : undefined,
     );
@@ -233,8 +241,13 @@ export class SidebarWindow {
     this.push("wm:changed", this.status());
   }
 
+  /** Register a BaseWindow (e.g. ContextWindow) with strip enforcement on creation. */
+  watchWindow(win: BaseWindow): void {
+    this.stripGuard.watch(win);
+  }
+
   unpin(restore = true, quitting = false): void {
-    this.companionGuard.unpin(restore);
+    this.stripGuard.unpin(restore);
     this.native?.unpin(restore, quitting);
   }
 
@@ -244,7 +257,7 @@ export class SidebarWindow {
     if (this.underFullscreen && this.win.isVisible() && !this.hasKeyboard()) this.win.hide();
     this.assertPanel();
     const rects = { strip: this.layout.strip, usable: this.layout.usable };
-    this.companionGuard.pin(rects);
+    this.stripGuard.pin(rects);
     if (!this.native) return;
     // Queued natively (one task per app), so showing the sidebar never waits on other apps.
     if (this.native.trusted(false)) this.native.pin(rects);

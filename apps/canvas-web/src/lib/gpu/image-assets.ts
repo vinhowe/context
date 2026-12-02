@@ -2,6 +2,7 @@ import { BlobCache } from "../media/blob-cache.ts";
 import { PdfRasterizer } from "../media/pdf-rasterizer.ts";
 import { isSafeImageDataUrl } from "../wasm/widget-types.ts";
 import { IMAGE_STATE_CORRUPT, IMAGE_STATE_LOADING, IMAGE_STATE_MISSING } from "./image-shader.ts";
+import type { LiveDrawableUvRect } from "./live-drawable-slice.ts";
 import type { MediaAssetStatus, MediaRenderContext } from "./types.ts";
 import type { GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
@@ -31,6 +32,7 @@ export interface ResolvedSlot {
   state: number;
   bindGroup: unknown;
   isHdr?: boolean | undefined;
+  uvRect?: LiveDrawableUvRect | undefined;
 }
 
 export type FailureOrLoadingState = "loading" | "missing" | "corrupt";

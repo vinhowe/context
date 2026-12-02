@@ -1,5 +1,5 @@
 // Shared main-process window session persistence + unified shutdown flush registry.
-// Every companion window (Writing, Agents, PopOuts) registers a SessionStore here so bounds,
+// Every app window (Context, Writing, PopOuts) registers a SessionStore here so bounds,
 // visibility, and focus state flush uniformly on every exit (⌘Q, SIGTERM, or Restart to update)
 // instead of each window hand-rolling timers or special-casing restart hooks.
 import type { BaseWindow } from "electron";

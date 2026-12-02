@@ -1,12 +1,12 @@
-// Companion-window strip enforcement: applies the same docked-sidebar window rules as
-// native/wm_enforce.m to our own Electron BrowserWindows (Agents, Writing, PopOuts, etc.).
+// Own-window strip enforcement: applies the same docked-sidebar window rules as
+// native/wm_enforce.m to our own Electron windows (Context, Writing, PopOuts, etc.).
 //
 // The native AX window manager skips our own PID to avoid Accessibility IPC deadlocks back into
 // Electron's main thread (and to avoid managing the sidebar panel itself). Managing our own
-// companion windows directly via Electron's BrowserWindow API gives identical shrink-or-slide,
+// app windows directly via Electron's window API gives identical shrink-or-slide,
 // drag-deferral, and restore-on-unpin behavior with zero IPC latency and no Accessibility trust
 // requirement.
-import { app, BrowserWindow, type Rectangle } from "electron";
+import { app, BaseWindow, type Rectangle } from "electron";
 import type { Side } from "$shared/ipc";
 
 const MIN_SHRINK_WIDTH = 360;
@@ -20,7 +20,7 @@ interface StripRects {
 }
 
 type ManagedWindow = Pick<
-  BrowserWindow,
+  BaseWindow,
   | "isDestroyed"
   | "isVisible"
   | "isMinimized"
@@ -127,7 +127,7 @@ function alreadyEnforced(f: Rectangle, t: TrackedWindow, rects: StripRects): boo
   return nearlyEqual(f, t.applied) && nearlyEqual(rects.strip, t.strip) && nearlyEqual(rects.usable, t.usable);
 }
 
-export class CompanionStripGuard {
+export class AppStripGuard {
   private pinned = false;
   private rects: StripRects | null = null;
   private readonly watched = new WeakSet<ManagedWindow>();
@@ -139,14 +139,14 @@ export class CompanionStripGuard {
     private readonly sidebarWin: ManagedWindow,
     private readonly isMouseDown?: () => boolean,
   ) {
-    for (const win of BrowserWindow.getAllWindows()) this.watch(win);
+    for (const win of BaseWindow.getAllWindows()) this.watch(win);
     app.on("browser-window-created", (_e, win) => this.watch(win));
   }
 
   pin(rects: StripRects): void {
     this.pinned = true;
     this.rects = rects;
-    for (const win of BrowserWindow.getAllWindows()) {
+    for (const win of BaseWindow.getAllWindows()) {
       this.watch(win);
       if (win !== this.sidebarWin) this.schedule(win, false);
     }
@@ -167,7 +167,8 @@ export class CompanionStripGuard {
     }
   }
 
-  private watch(win: ManagedWindow): void {
+  /** Watch a BaseWindow (e.g. ContextWindow, which does not fire `browser-window-created`). */
+  watch(win: ManagedWindow): void {
     if (win === this.sidebarWin || this.watched.has(win)) return;
     this.watched.add(win);
     const onMove = () => {

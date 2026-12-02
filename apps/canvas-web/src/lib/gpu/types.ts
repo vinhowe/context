@@ -1,4 +1,5 @@
 import type { ImageAssetDescriptor } from "../wasm/types.ts";
+import type { LiveDrawableUvRect } from "./live-drawable-slice.ts";
 
 export interface HoverReticle {
   x: number;
@@ -77,8 +78,9 @@ export interface SurfaceRenderer {
   diagnostics?(): RendererDiagnostics;
   setOverlayCanvas?(canvas: HTMLCanvasElement | null): void;
   setMediaContext?(ctx: MediaRenderContext): void;
-  registerLiveWidgetElement?(nodeId: string, iframe: HTMLIFrameElement): void;
-  unregisterLiveWidgetElement?(nodeId: string, iframe: HTMLIFrameElement): void;
+  registerLiveWidgetElement?(nodeId: string, element: HTMLElement): void;
+  unregisterLiveWidgetElement?(nodeId: string, element: HTMLElement): void;
+  setLiveWidgetSlice?(nodeId: string, uvRect: LiveDrawableUvRect): void;
   notifyLiveWidgetRepaint?(nodeId: string): void;
   captureLiveWidgetSnapshot?(nodeId: string): Promise<string | null> | null;
   uploadLiveVideoFrame?(frameId: string, videoFrame: VideoFrame, seq: number): void;

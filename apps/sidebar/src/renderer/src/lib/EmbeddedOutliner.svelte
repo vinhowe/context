@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Full Outliner mounted inside the Agents window (#agents): shares the same LiveStore and
+  // Full Outliner mounted inside the primary Context window (#context): shares the same LiveStore and
   // keyboard model as the sidebar edge strip without taking over window-level shortcuts or chores.
   import { onMount, tick } from "svelte";
   import type { Id } from "$shared/model";
@@ -18,7 +18,7 @@
 
   const { active, targetThread = null }: { active: boolean; targetThread?: { id: Id; seq: number } | null } = $props();
 
-  ui.inAgents = true;
+  ui.inContextWindow = true;
   let hostEl: HTMLDivElement | undefined = $state();
   const multiPane = $derived(panes.list.length > 1);
   const secret = $derived(active && panes.list.some((p) => p.view.secret));
@@ -39,7 +39,7 @@
       stopDrops?.();
       window.removeEventListener("blur", onWindowBlur);
       window.removeEventListener("focus", onWindowFocus);
-      ui.inAgents = false;
+      ui.inContextWindow = false;
     };
   });
 

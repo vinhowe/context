@@ -4,7 +4,14 @@ import { endRange, splitOff, startRange } from "./threadof";
 import { popOut } from "./popout";
 import { foldSection, jumpSection } from "./sectionkeys";
 import { writeSelected } from "./writewindow";
-import { openAgentForSelected, openAgents, openCanvas, openIssues, openOutliner, openVerify } from "./agents.svelte";
+import {
+  openAgentForSelected,
+  openCanvas,
+  openContext,
+  openIssues,
+  openOutliner,
+  openVerify,
+} from "./context-window.svelte";
 import type { Feature } from "$shared/features";
 import type { Stance } from "$shared/model";
 import { capture, deleteSelected, openAsset, setSelectedStance, undoRedo, yank } from "./changes";
@@ -135,7 +142,7 @@ const BINDINGS: Bindings = {
   gd: on("goto.entry", () => void goToSelected()),
   gf: on("goto.parent", () => void goToOtherParent()),
   gw: on("write.window", writeSelected),
-  ga: on("agents.view", openAgents),
+  ga: on("agents.view", openContext),
   go: on("agents.outliner", openOutliner),
   gc: on("agents.canvas", () => openCanvas()),
   gA: on("agents.link", openAgentForSelected),

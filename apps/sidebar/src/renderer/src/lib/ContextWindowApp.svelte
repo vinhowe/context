@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Dedicated Context window (#agents, main/agents-window.ts): mounts @context/agents on the
+  // Primary Context window (#context, main/context-window.ts): mounts the Context shell on the
   // same Electron process and LiveStore as the Sidebar strip, with local t3@0.1.13 + neutron SSH,
-  // embedded Outliner, and embedded native Canvas tab.
+  // embedded Outliner, embedded Browser, and embedded native Canvas.
   import { onMount } from "svelte";
   import { DevOverlay, setCopyStore } from "@context/dev-review";
   import {
@@ -15,7 +15,7 @@
   } from "@context/agents";
   import type { CanvasHostConfig, LiveAppFrameBridge } from "@context/canvas-web/host";
   import type { BrowserHostCommand } from "$shared/browser-ipc";
-  import type { AgentsOpenTarget, BuildInfo } from "$shared/ipc";
+  import type { BuildInfo, ContextOpenTarget } from "$shared/ipc";
   import type { Id } from "$shared/model";
   import { BrowserStore } from "./browser/browser.svelte";
   import { createBrowserPaletteProvider } from "./browser/palette";
@@ -199,7 +199,7 @@
     targetExtensionsSeq = null;
   }
 
-  function handleSurfaceNavigate(target: AgentsOpenTarget): void {
+  function handleSurfaceNavigate(target: ContextOpenTarget): void {
     if (target.kind === "outliner") {
       const seq = ++outlinerNavSeq;
       targetOutlinerSeq = seq;
@@ -215,7 +215,7 @@
     }
   }
 
-  function handleAgentsNavigate(target: AgentsOpenTarget): void {
+  function handleContextNavigate(target: ContextOpenTarget): void {
     resetNavTargets();
     if (target.kind === "thread") {
       targetThread = { environmentId: target.environmentId, threadId: target.threadId };
@@ -248,8 +248,8 @@
         ...(pending ? { subject: pending.subject, builtAt: pending.builtAt } : {}),
       };
     });
-    window.sidebar.onAgentsNavigate(handleAgentsNavigate);
-    window.sidebar.agentsReady();
+    window.sidebar.onContextNavigate(handleContextNavigate);
+    window.sidebar.contextReady();
     return () => disconnectBrowser();
   });
 </script>

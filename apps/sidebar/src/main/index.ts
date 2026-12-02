@@ -25,7 +25,7 @@ import { summonStarted } from "./latency.js";
 import { SidebarWindow } from "./window.js";
 import type { Id } from "$shared/model";
 import { AgentsBackend } from "./agents-backend.js";
-import { AgentsWindow } from "./agents-window.js";
+import { ContextWindow } from "./context-window.js";
 import { handleAppActivate, type ActivateTargets } from "./activate.js";
 import { WritingWindows } from "./writing.js";
 import { startPopOuts } from "./popout.js";
@@ -44,8 +44,8 @@ const NATIVE_LOG_MS = 1500;
 const USAGE_WRITE_MS = 60_000;
 /** How often the page goes over what a key will need, so macOS keeps it in memory (warm.ts). */
 const WARM_MS = 5000;
-/** Delay after the Sidebar finishes loading before pre-warming the hidden Agents window. */
-const AGENTS_WARM_DELAY_MS = 1500;
+/** Delay after the Sidebar finishes loading before pre-warming the hidden primary Context window. */
+const CONTEXT_WARM_DELAY_MS = 1500;
 
 // Own name ⇒ own userData dir and single-instance lock, independent of the overlay.
 startReached("modules");
@@ -157,16 +157,13 @@ function isOpenInDock(win: { isVisible(): boolean; isMinimized(): boolean } | nu
   return win !== null && (win.isVisible() || win.isMinimized());
 }
 
-/** The secondary real macOS windows (Writing + Agents) and the local T3 backend behind Agents. */
-function startCompanionWindows(
-  sidebar: SidebarWindow,
-  test: boolean,
-): { writing: WritingWindows; agents: AgentsWindow } {
+/** The primary Context window, the Writing window, the embedded browser host, and the local T3 backend. */
+function startAppWindows(sidebar: SidebarWindow, test: boolean): { writing: WritingWindows; context: ContextWindow } {
   let writing: WritingWindows | null = null;
-  let agentsWin: AgentsWindow | null = null;
+  let contextWin: ContextWindow | null = null;
   const syncDock = () => {
     if (process.platform !== "darwin") return;
-    const anyInDock = isOpenInDock(writing) || isOpenInDock(agentsWin);
+    const anyInDock = isOpenInDock(writing) || isOpenInDock(contextWin);
     app.setActivationPolicy(anyInDock ? "regular" : "accessory");
   };
   const preload = join(here, "../preload/index.mjs");
@@ -178,23 +175,29 @@ function startCompanionWindows(
     changed: (entries) => sidebar.push("write:open", entries),
     onVisibilityChange: syncDock,
   });
-  const agents = new AgentsWindow({ preload, page: pageUrl(), dir, onVisibilityChange: syncDock });
-  agentsWin = agents;
+  const context = new ContextWindow({
+    preload,
+    page: pageUrl(),
+    dir,
+    onVisibilityChange: syncDock,
+    onWindowCreated: (win) => sidebar.watchWindow(win),
+  });
+  contextWin = context;
   agentsBackend = new AgentsBackend({
     userData: dir,
     enabled: !test,
-    onPasswordPrompt: (req) => agents.send("agents-bridge:ssh-prompt", req),
-    onPasswordPromptSettled: (id) => agents.send("agents-bridge:ssh-prompt-settled", id),
+    onPasswordPrompt: (req) => context.send("agents-bridge:ssh-prompt", req),
+    onPasswordPromptSettled: (id) => context.send("agents-bridge:ssh-prompt-settled", id),
   });
   agentsBackend.start();
   browserManager = new BrowserManager({
-    getHostWindow: () => agents.browserWindow(),
-    getHostWebContents: () => agents.shellWebContents(),
-    getShellView: () => agents.shellView(),
-    onTogglePin: () => agents.togglePin(),
+    getHostWindow: () => context.baseWindow(),
+    getHostWebContents: () => context.shellWebContents(),
+    getShellView: () => context.shellView(),
+    onTogglePin: () => context.togglePin(),
   });
   registerBrowserIpc(browserManager);
-  return { writing, agents };
+  return { writing, context };
 }
 
 function watchActivate(targets: ActivateTargets): void {
@@ -236,9 +239,9 @@ function start(): void {
   });
   sidebarWin = sidebar;
   cycle = new Cycle(sidebar, native);
-  const { writing, agents } = startCompanionWindows(sidebar, place.test);
+  const { writing, context } = startAppWindows(sidebar, place.test);
   const popouts = startPopOuts(here, app.getPath("userData"));
-  watchActivate({ agents, writing, popouts, sidebar });
+  watchActivate({ context, writing, popouts, sidebar });
   watchReminders(
     (entry) => answerAt(sidebar, entry),
     (said) => sidebar.push("remind:said", said),
@@ -251,9 +254,9 @@ function start(): void {
   registerLiveFrameIpc(liveFrameManager);
   writing.restore(); // the writing windows that were open, back where they were
   popouts.restore();
-  if (!agents.restore() && !place.test) {
+  if (!context.restore() && !place.test) {
     const scheduleWarm = () => {
-      setTimeout(() => agents.warm(), AGENTS_WARM_DELAY_MS).unref();
+      setTimeout(() => context.warm(), CONTEXT_WARM_DELAY_MS).unref();
     };
     if (sidebar.win.webContents.isLoading()) sidebar.win.webContents.once("did-finish-load", scheduleWarm);
     else scheduleWarm();

@@ -2,7 +2,14 @@
 // the rest of the line.
 import { titleOf, type Entry, type Id } from "$shared/model";
 import { popOut } from "./popout";
-import { openAgentForSelected, openAgents, openCanvas, openIssues, openOutliner, openVerify } from "./agents.svelte";
+import {
+  openAgentForSelected,
+  openCanvas,
+  openContext,
+  openIssues,
+  openOutliner,
+  openVerify,
+} from "./context-window.svelte";
 import { renaming } from "$shared/titles";
 import type { Feature } from "$shared/features";
 import { exactMatch } from "$shared/fuzzy";
@@ -162,7 +169,7 @@ const COMMANDS: Command[] = [
   { f: "thread.private", names: ["private"], run: onCurrent(togglePrivate) },
   { f: "thread.open", names: ["open"], run: () => openCommand() },
   { f: "pane.popout", names: ["window"], run: () => popOut() },
-  { f: "agents.view", names: ["agents", "context"], run: () => openAgents() },
+  { f: "agents.view", names: ["agents", "context"], run: () => openContext() },
   { f: "agents.outliner", names: ["outliner"], run: () => openOutliner() },
   { f: "agents.canvas", names: ["canvas"], run: () => openCanvas() },
   { f: "agents.link", names: ["agent"], run: () => openAgentForSelected() },
