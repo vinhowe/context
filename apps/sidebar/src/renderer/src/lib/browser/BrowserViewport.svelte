@@ -2,6 +2,7 @@
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import X from "@lucide/svelte/icons/x";
+  import { onResize } from "../resize";
   import type { BrowserStore } from "./browser.svelte";
   import { handleBrowserShortcut } from "./shortcuts";
 
@@ -26,6 +27,7 @@
   let prevBlocking = false;
 
   const HIDDEN_LAYOUT = { x: 0, y: 0, rightInset: 0, bottomInset: 0, width: 0, height: 0, visible: false } as const;
+  const BACKDROP_WAIT_MS = 35;
 
   function syncBounds(): void {
     const visible = active && !overlayBlocking && store.snapshot.activeTabId !== null;
@@ -51,26 +53,32 @@
     if (!layoutKey) return;
     if (!active) store.closeOverlay();
     if (active && overlayBlocking && !prevBlocking) {
+      prevBlocking = true;
       store.closeOverlay();
-      void store.captureBackdrop().finally(() => syncBounds());
-    } else {
-      if (!overlayBlocking) store.clearBackdrop();
-      const raf = requestAnimationFrame(syncBounds);
-      prevBlocking = overlayBlocking;
-      return () => cancelAnimationFrame(raf);
+      let hidden = false;
+      const hideNow = () => {
+        if (hidden) return;
+        hidden = true;
+        window.clearTimeout(timer);
+        syncBounds();
+      };
+      const timer = window.setTimeout(hideNow, BACKDROP_WAIT_MS);
+      void store.captureBackdrop().finally(hideNow);
+      return () => window.clearTimeout(timer);
     }
+    if (!overlayBlocking) store.clearBackdrop();
+    const raf = requestAnimationFrame(syncBounds);
     prevBlocking = overlayBlocking;
-    return undefined;
+    return () => cancelAnimationFrame(raf);
   });
 
   $effect(() => {
     const el = viewportEl;
     if (!el) return;
-    const observer = new ResizeObserver(() => syncBounds());
-    observer.observe(el);
+    const stopResize = onResize(el, syncBounds);
     window.addEventListener("resize", syncBounds);
     return () => {
-      observer.disconnect();
+      stopResize();
       window.removeEventListener("resize", syncBounds);
       store.setLayout(HIDDEN_LAYOUT);
     };

@@ -35,6 +35,7 @@ export class BrowserStore {
 
   private unsubs: (() => void)[] = [];
   private connected = false;
+  private backdropSeq = 0;
 
   get activeTab(): BrowserTabSummary | null {
     const id = this.snapshot.activeTabId;
@@ -133,10 +134,13 @@ export class BrowserStore {
   }
 
   async captureBackdrop(): Promise<void> {
-    this.backdrop = await window.sidebar.browser.captureBackdrop();
+    const seq = ++this.backdropSeq;
+    const dataUrl = await window.sidebar.browser.captureBackdrop();
+    if (seq === this.backdropSeq) this.backdrop = dataUrl;
   }
 
   clearBackdrop(): void {
+    this.backdropSeq += 1;
     this.backdrop = null;
   }
 
