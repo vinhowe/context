@@ -40,7 +40,7 @@ const config: KnipConfig = {
         "tests/perf/check.ts",
         "src/gateway/main.ts!",
         "src/gateway/client/{hook,setup}.ts!",
-        "src/report/cli.ts!",
+        "src/report/{cli,crashes-cli}.ts!",
       ],
       project: ["src/**!", "tests/**"],
       // Resolved dynamically via nodeRequire.resolve("t3/package.json") in agents-backend.ts.

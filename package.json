@@ -28,6 +28,7 @@
     "test:all": "pnpm -r --parallel test:all",
     "test:behavior": "pnpm --filter @context/sidebar test:behavior",
     "usage": "pnpm --loglevel=silent --filter @context/sidebar usage",
+    "crashes": "pnpm --loglevel=silent --filter @context/sidebar crashes",
     "gateway": "pnpm --loglevel=silent --filter @context/sidebar gateway",
     "issue": "pnpm --loglevel=silent --filter @context/issues cli",
     "shot": "node scripts/shot.ts"
