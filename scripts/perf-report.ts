@@ -35,6 +35,7 @@ interface GroupSummary {
   gpu_errors?: number;
   failed_live_uploads?: number;
   last_gpu_error?: string;
+  gpu_pass_breakdown?: string;
   worst_hitches: HitchSample[];
 }
 
@@ -79,6 +80,7 @@ for (const g of data.groups) {
       `p95=${g.p95_frame_ms}ms  in=${g.p95_input_ms}ms  cpu=${g.p95_cpu_ms}ms  gpu=${g.p95_gpu_ms}ms${gpuExecTag}${errTag}`,
   );
   if (g.last_gpu_error) console.log(`   ! lastGpuError: ${g.last_gpu_error}`);
+  if (g.gpu_pass_breakdown) console.log(`   ⏱ ${g.gpu_pass_breakdown}`);
   for (const h of g.worst_hitches.slice(0, 3)) {
     const phase = h.render_phase ? ` [${h.render_phase}]` : "";
     const loaf = h.loaf_script ? ` loaf=${h.loaf_script}` : "";

@@ -4,11 +4,19 @@ export interface GpuRuntime {
 }
 
 interface GpuAdapterLike {
-  requestDevice: () => Promise<GpuDeviceLike>;
+  readonly features?: { has?: (feature: string) => boolean };
+  requestDevice: (desc?: { requiredFeatures?: string[] }) => Promise<GpuDeviceLike>;
+}
+
+export interface GpuQuerySetLike {
+  destroy: () => void;
 }
 
 export interface GpuBufferLike {
   readonly size: number;
+  mapAsync?: (mode: number, offset?: number, size?: number) => Promise<void>;
+  getMappedRange?: (offset?: number, size?: number) => ArrayBuffer;
+  unmap?: () => void;
   destroy: () => void;
 }
 
@@ -20,6 +28,7 @@ export interface GpuTextureLike {
 }
 
 export interface GpuDeviceLike {
+  readonly features?: { has?: (feature: string) => boolean };
   readonly limits?: {
     readonly maxTextureDimension2D?: number;
   };
@@ -62,6 +71,7 @@ export interface GpuDeviceLike {
     addressModeV?: string;
   }) => unknown;
   createBindGroup: (desc: unknown) => unknown;
+  createQuerySet?: (desc: { type: "timestamp"; count: number }) => GpuQuerySetLike;
   createCommandEncoder: () => GpuCommandEncoderLike;
   destroy: () => void;
 }
@@ -79,6 +89,8 @@ export interface GpuPassLike {
 
 export interface GpuCommandEncoderLike {
   beginRenderPass: (desc: unknown) => GpuPassLike;
+  resolveQuerySet?: (...args: [GpuQuerySetLike, number, number, GpuBufferLike, number]) => void;
+  copyBufferToBuffer?: (...args: [GpuBufferLike, number, GpuBufferLike, number, number]) => void;
   finish: () => unknown;
 }
 

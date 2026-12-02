@@ -1,3 +1,4 @@
+import type { PassTimestampWrites } from "./gpu-pass-profiler.ts";
 import { DRAW_OP_FLOATS, DRAW_OP_INK, type FrameView } from "./types.ts";
 import type {
   GpuBufferLike,
@@ -191,11 +192,14 @@ export function beginColorPass(
   encoder: GpuCommandEncoderLike,
   view: unknown,
   loadOp: "clear" | "load",
-  transparent = false,
+  opts: boolean | { transparent?: boolean; timestampWrites?: PassTimestampWrites | undefined } = false,
 ): GpuPassLike {
+  const transparent = typeof opts === "boolean" ? opts : Boolean(opts.transparent);
+  const timestampWrites = typeof opts === "boolean" ? undefined : opts.timestampWrites;
   const clearValue = transparent ? { r: 0, g: 0, b: 0, a: 0 } : { r: 0.02, g: 0.02, b: 0.03, a: 1 };
   return encoder.beginRenderPass({
     colorAttachments: [{ view, loadOp, storeOp: "store", clearValue }],
+    ...(timestampWrites ? { timestampWrites } : {}),
   });
 }
 
@@ -251,14 +255,17 @@ export class InkCompositePass {
       bindGroup: unknown;
       items: readonly { start: number; count: number }[];
       firstCompIdx: number;
+      passWrites?: ((label: string) => PassTimestampWrites | undefined) | undefined;
     },
   ): GpuPassLike {
     if (!this.scratchView || !this.compositeBindGroup || batch.items.length === 0) return pass;
     pass.end();
+    const scratchTs = batch.passWrites?.("scratch");
     const scratchPass = encoder.beginRenderPass({
       colorAttachments: [
         { view: this.scratchView, loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 0 } },
       ],
+      ...(scratchTs ? { timestampWrites: scratchTs } : {}),
     });
     scratchPass.setPipeline(batch.pipeline);
     scratchPass.setBindGroup(0, batch.bindGroup);
@@ -267,7 +274,7 @@ export class InkCompositePass {
     }
     scratchPass.end();
 
-    const resumed = beginColorPass(encoder, mainView, "load");
+    const resumed = beginColorPass(encoder, mainView, "load", { timestampWrites: batch.passWrites?.("comp") });
     resumed.setPipeline(this.compositePipeline);
     resumed.setBindGroup(0, this.compositeBindGroup);
     resumed.draw(6, batch.items.length, 0, batch.firstCompIdx);

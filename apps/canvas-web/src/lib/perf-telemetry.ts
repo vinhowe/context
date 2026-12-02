@@ -51,6 +51,7 @@ export interface PerfBeaconPayload {
   last_gpu_error?: string | undefined;
   device_lost_reason?: string | undefined;
   failed_live_uploads?: number | undefined;
+  gpu_pass_breakdown?: string | undefined;
   top_hitches: {
     gap_ms: number;
     input_ms: number;
@@ -72,6 +73,7 @@ export interface PerfGpuSummaryInput {
   deviceLostReason?: string | null | undefined;
   failedLiveUploads?: number | undefined;
   lastUploadError?: string | null | undefined;
+  gpuPassBreakdown?: string | null | undefined;
 }
 
 const HITCH_TOLERANCE_MS = 1.5;
@@ -190,6 +192,7 @@ export function pickBeaconGpuFields(gpu: PerfGpuSummaryInput | null | undefined)
   if (gpu.lastGpuError) out.last_gpu_error = gpu.lastGpuError;
   if (gpu.deviceLostReason) out.device_lost_reason = gpu.deviceLostReason;
   if (gpu.failedLiveUploads) out.failed_live_uploads = gpu.failedLiveUploads;
+  if (gpu.gpuPassBreakdown) out.gpu_pass_breakdown = gpu.gpuPassBreakdown;
   return out;
 }
 
