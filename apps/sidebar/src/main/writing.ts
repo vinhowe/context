@@ -9,6 +9,7 @@
 import { app, BrowserWindow, ipcMain, type Input, type Rectangle } from "electron";
 import { join } from "node:path";
 import type { WriteTabTo } from "$shared/ipc";
+import { watchRenderer } from "./diag.js";
 import { SessionStore } from "./session.js";
 import { usedMain } from "./usage.js";
 
@@ -166,6 +167,7 @@ export class WritingWindows {
       e.preventDefault();
     });
     this.watch(win);
+    watchRenderer(win.webContents, "writing");
     void win.loadURL(`${this.o.page}#write`);
     win.webContents.on("did-finish-load", () => {
       this.tell();

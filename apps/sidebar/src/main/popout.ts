@@ -5,6 +5,7 @@
 // alone (ipc.ts).
 import { join } from "node:path";
 import { app, BrowserWindow, ipcMain, type Rectangle } from "electron";
+import { watchRenderer } from "./diag.js";
 import { pageUrl } from "./pages.js";
 import { SessionStore } from "./session.js";
 
@@ -81,6 +82,7 @@ export class PopOuts {
       e.preventDefault(); // links open in the browser, not here
     });
     this.wins.set(win, thread);
+    watchRenderer(win.webContents, `popout:${thread || "glance"}`);
     win.on("closed", () => {
       this.wins.delete(win);
       if (!this.quitting) this.session.flush();

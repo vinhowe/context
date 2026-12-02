@@ -137,7 +137,7 @@ export class SidebarWindow {
     w.setContentProtection(true);
     w.setAlwaysOnTop(true, "floating");
     this.native?.panelBehavior(w.getNativeWindowHandle());
-    watchRenderer(w.webContents);
+    watchRenderer(w.webContents, "sidebar");
     // ⌘W (the default menu's Close Window) would destroy it for good: it's part of the screen, so
     // it never closes, except as the app quits.
     w.on("close", (event) => {

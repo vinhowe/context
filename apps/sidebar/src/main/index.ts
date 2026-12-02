@@ -9,7 +9,7 @@ import type { Feature } from "$shared/features";
 import { Assets, httpOf } from "./assets.js";
 import { capture } from "./capture.js";
 import { Cycle } from "./cycle.js";
-import { initDiagnostics } from "./diag.js";
+import { initDiagnostics, markCleanShutdown, recordBreadcrumb } from "./diag.js";
 import { registerIpc, registerLinkIpc, registerLiveFrameIpc, registerReviewIpc } from "./ipc.js";
 import { registerBrowserIpc } from "./browser/ipc.js";
 import { BrowserManager } from "./browser/manager.js";
@@ -52,7 +52,7 @@ startReached("modules");
 app.setName("Context");
 // Enable HTML-in-Canvas (CanvasDrawElement) on Electron 45 (on by default in Electron 46).
 app.commandLine.appendSwitch("enable-blink-features", "CanvasDrawElement");
-initDiagnostics();
+initDiagnostics({ build: readRunningBuild(here), plannedRestart: restarting() });
 
 protocol.registerSchemesAsPrivileged([
   { scheme: "asset", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
@@ -210,6 +210,7 @@ function watchActivate(targets: ActivateTargets): void {
 
 function start(): void {
   startReached("ready");
+  recordBreadcrumb("lifecycle", "app-ready");
   watchMainStalls();
   if (process.platform === "darwin") app.setActivationPolicy("accessory");
   // Never App Napped: it's never the active app, so macOS would slow it down between uses, and
@@ -294,6 +295,7 @@ let browserManager: BrowserManager | null = null;
 
 /** Unified clean shutdown across ⌘Q (will-quit), SIGTERM/launchctl, and Restart to update. */
 async function prepareShutdown(): Promise<void> {
+  markCleanShutdown();
   liveFrameManager?.disposeAll();
   browserManager?.dispose();
   flushAllSessions();

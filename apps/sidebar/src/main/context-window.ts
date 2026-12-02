@@ -8,6 +8,7 @@ import { app, BaseWindow, ipcMain, nativeTheme, WebContentsView, type Rectangle,
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ContextOpenTarget } from "$shared/ipc";
+import { recordBreadcrumb, watchRenderer } from "./diag.js";
 import { SessionStore } from "./session.js";
 
 const WIDTH = 1120;
@@ -237,6 +238,10 @@ export class ContextWindow {
 
   private watch(win: BaseWindow, shell: WebContentsView): void {
     const wc = shell.webContents;
+    watchRenderer(wc, "context", () => {
+      if (this.win === win) this.rendererReady = false;
+    });
+    recordBreadcrumb("context-window", "created");
     wc.on("will-navigate", (e) => e.preventDefault());
     wc.on("did-start-navigation", (_e, _url, isInPlace) => {
       if (!isInPlace && this.win === win) this.rendererReady = false;
