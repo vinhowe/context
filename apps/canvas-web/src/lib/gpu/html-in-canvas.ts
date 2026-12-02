@@ -84,8 +84,17 @@ export class HtmlInCanvasPool {
     if (this.disposed) return;
     const changed = (ev as PaintEventLike).changedElements;
     const dirty = Array.isArray(changed) && changed.length > 0 ? this.markChangedList(changed) : this.markAllDirty();
-    if (dirty) this.onDirty?.();
+    if (dirty) {
+      this.uploadDirtyLiveEntries();
+      this.onDirty?.();
+    }
   };
+
+  private uploadDirtyLiveEntries(): void {
+    for (const entry of this.live.values()) {
+      if (entry.needsUpload) this.uploadSlotTexture(entry);
+    }
+  }
 
   private markChangedList(changed: Element[]): boolean {
     const hitResting = this.markChangedElements(changed);
@@ -352,7 +361,7 @@ export class HtmlInCanvasPool {
     if (!drawFn) return false;
     if (slot.texture && !slot.needsUpload) return true;
     const resolved = this.resolveUploadSource(slot.iframe);
-    if (!resolved) return false;
+    if (!resolved) return slot.texture !== null && slot.bindGroup !== null;
     try {
       this.ensureSlotTexture(slot, resolved.size.w, resolved.size.h);
       if (!slot.texture) return false;
@@ -360,7 +369,7 @@ export class HtmlInCanvasPool {
       slot.needsUpload = false;
       return true;
     } catch {
-      return false;
+      return slot.texture !== null && slot.bindGroup !== null;
     } finally {
       resolved.close?.();
     }

@@ -74,6 +74,60 @@ function isHostDarkTheme(): boolean {
   );
 }
 
+function waitForIframePaint(iframe: HTMLIFrameElement, srcdoc: string, shouldAbort?: () => boolean): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    const timer = setTimeout(() => resolve(!shouldAbort?.()), CAPTURE_TIMEOUT_MS);
+    iframe.addEventListener(
+      "load",
+      () => {
+        clearTimeout(timer);
+        if (shouldAbort?.()) {
+          resolve(false);
+          return;
+        }
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(!shouldAbort?.())));
+      },
+      { once: true },
+    );
+    iframe.srcdoc = srcdoc;
+  });
+}
+
+function createProbeDrawableCanvas(
+  cssW: number,
+  cssH: number,
+): {
+  canvas: HTMLCanvasElement;
+  ctx: Drawable2dContextLike;
+  pxW: number;
+  pxH: number;
+} | null {
+  const canvas = document.createElement("canvas");
+  if (!("content" in canvas)) return null;
+  // invariant-ignore: no-canvas2d-in-gpu -- 1x1 offscreen feature probe for Chrome drawElementImage; not a 2D renderer fallback
+  const ctx = canvas.getContext("2d") as Drawable2dContextLike | null;
+  if (!ctx || typeof ctx.drawElementImage !== "function") return null;
+  const scale = Math.min(2, Math.max(1, globalThis.devicePixelRatio || 1));
+  const pxW = Math.min(1024, Math.round(cssW * scale));
+  const pxH = Math.min(1024, Math.round(cssH * scale));
+  canvas.width = pxW;
+  canvas.height = pxH;
+  canvas.setAttribute("content", "drawable");
+  canvas.style.cssText = `position:fixed;left:0;top:0;width:${cssW}px;height:${cssH}px;opacity:0.001;pointer-events:none;z-index:-1;`;
+  return { canvas, ctx, pxW, pxH };
+}
+
+async function drawAndEncodeProbe(
+  probe: { canvas: HTMLCanvasElement; ctx: Drawable2dContextLike; pxW: number; pxH: number },
+  iframe: HTMLIFrameElement,
+  srcdoc: string,
+  shouldAbort?: () => boolean,
+): Promise<string | null> {
+  if (!(await waitForIframePaint(iframe, srcdoc, shouldAbort))) return null;
+  probe.ctx.drawElementImage?.(iframe, 0, 0, probe.pxW, probe.pxH);
+  return shouldAbort?.() ? null : await encodeBoundedCanvasSnapshot(probe.canvas);
+}
+
 /** Rasterize a scriptless resting widget HTML snapshot via 2D HTML-in-Canvas when supported by the browser. */
 export async function captureHtmlSnapshotDataUrl(opts: {
   html: string;
@@ -81,50 +135,31 @@ export async function captureHtmlSnapshotDataUrl(opts: {
   isDark?: boolean | undefined;
   width: number;
   height: number;
+  shouldAbort?: (() => boolean) | undefined;
 }): Promise<string | null> {
-  if (typeof document === "undefined" || opts.html.trim().length === 0) return null;
-  const probeCanvas = document.createElement("canvas");
-  if (!("content" in probeCanvas)) return null;
-  // invariant-ignore: no-canvas2d-in-gpu -- 1x1 offscreen feature probe for Chrome drawElementImage; not a 2D renderer fallback
-  const ctx = probeCanvas.getContext("2d") as Drawable2dContextLike | null;
-  if (!ctx || typeof ctx.drawElementImage !== "function") return null;
-
+  if (typeof document === "undefined" || opts.html.trim().length === 0 || opts.shouldAbort?.()) return null;
   const cssW = clampWidgetCssDim(opts.width);
   const cssH = clampWidgetCssDim(opts.height);
-  const scale = Math.min(2, Math.max(1, globalThis.devicePixelRatio || 1));
-  const pxW = Math.min(1024, Math.round(cssW * scale));
-  const pxH = Math.min(1024, Math.round(cssH * scale));
-  probeCanvas.width = pxW;
-  probeCanvas.height = pxH;
-  probeCanvas.setAttribute("content", "drawable");
-  probeCanvas.style.cssText = `position:fixed;left:0;top:0;width:${cssW}px;height:${cssH}px;opacity:0.001;pointer-events:none;z-index:-1;`;
+  const probe = createProbeDrawableCanvas(cssW, cssH);
+  if (!probe) return null;
 
   const iframe = createRestingWidgetIframe("snapshot-capture");
   iframe.style.width = `${cssW}px`;
   iframe.style.height = `${cssH}px`;
-  probeCanvas.appendChild(iframe);
-  document.body.appendChild(probeCanvas);
+  probe.canvas.appendChild(iframe);
+  document.body.appendChild(probe.canvas);
 
   try {
-    const isDark = opts.isDark ?? isHostDarkTheme();
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, CAPTURE_TIMEOUT_MS);
-      iframe.addEventListener(
-        "load",
-        () => {
-          clearTimeout(timer);
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-        },
-        { once: true },
-      );
-      iframe.srcdoc = buildRestingWidgetSrcdoc({ html: opts.html, title: opts.title, isDark });
+    const srcdoc = buildRestingWidgetSrcdoc({
+      html: opts.html,
+      title: opts.title,
+      isDark: opts.isDark ?? isHostDarkTheme(),
     });
-    ctx.drawElementImage(iframe, 0, 0, pxW, pxH);
-    return await encodeBoundedCanvasSnapshot(probeCanvas);
+    return await drawAndEncodeProbe(probe, iframe, srcdoc, opts.shouldAbort);
   } catch {
     return null;
   } finally {
     iframe.srcdoc = "";
-    probeCanvas.remove();
+    probe.canvas.remove();
   }
 }

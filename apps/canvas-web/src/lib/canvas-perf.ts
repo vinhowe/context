@@ -31,6 +31,7 @@ export interface CameraHudSchedulerDeps {
   getEditState: () => CanvasEditState;
   refreshWidgets: () => void;
   refreshFullOverlay: () => void;
+  onCameraMovingChange?: ((moving: boolean) => void) | undefined;
 }
 
 const ZOOM_HUD_THROTTLE_MS = 80;
@@ -44,6 +45,13 @@ export function createCameraProjectionScheduler(deps: CameraHudSchedulerDeps) {
   let lastZoomPct = -1;
   let lastZoomEmitMs = 0;
   let settleTimer: ReturnType<typeof setTimeout> | null = null;
+  let isMoving = false;
+
+  const setMoving = (next: boolean): void => {
+    if (isMoving === next) return;
+    isMoving = next;
+    deps.onCameraMovingChange?.(next);
+  };
 
   const flushZoom = (force: boolean): void => {
     const bridge = deps.getBridge();
@@ -66,6 +74,7 @@ export function createCameraProjectionScheduler(deps: CameraHudSchedulerDeps) {
 
   return {
     onCameraMoved(): void {
+      setMoving(true);
       flushZoom(false);
       const edit = deps.getEditState();
       if (edit.isEditingAny) {
@@ -77,6 +86,7 @@ export function createCameraProjectionScheduler(deps: CameraHudSchedulerDeps) {
       clearTimer();
       settleTimer = setTimeout(() => {
         settleTimer = null;
+        setMoving(false);
         flushZoom(true);
         deps.refreshFullOverlay();
       }, CAMERA_SETTLE_DELAY_MS);
@@ -91,6 +101,7 @@ export function createCameraProjectionScheduler(deps: CameraHudSchedulerDeps) {
     },
     dispose(): void {
       clearTimer();
+      setMoving(false);
     },
   };
 }
