@@ -20,7 +20,7 @@ struct ActiveAttachmentPreviewCard: View {
 
         HStack(spacing: 8) {
           Spacer()
-          cardPillButton(label: "Retake", icon: "arrow.clockwise", action: onRetake)
+          cardPillButton(label: "Retake", icon: .rotateCw, action: onRetake)
           cardRemoveButton(action: onRemove)
         }
       } else if let uiImage = UIImage(data: attachment.data) {
@@ -74,7 +74,7 @@ struct ActiveAttachmentPreviewCard: View {
             .buttonStyle(.plain)
           }
 
-          cardPillButton(label: "Undo", icon: "arrow.uturn.backward") {
+          cardPillButton(label: "Undo", icon: .undo) {
             guard !attachment.boxes.isEmpty else { return }
             onUpdateAnnotations(Array(attachment.boxes.dropLast()), attachment.mode)
           }
@@ -86,19 +86,18 @@ struct ActiveAttachmentPreviewCard: View {
 
         Divider().frame(height: 16)
 
-        cardPillButton(label: "Expand", icon: "arrow.up.left.and.arrow.down.right", action: onExpand)
-        cardPillButton(label: "Retake", icon: "arrow.clockwise", action: onRetake)
+        cardPillButton(label: "Expand", icon: .maximize, action: onExpand)
+        cardPillButton(label: "Retake", icon: .rotateCw, action: onRetake)
         cardRemoveButton(action: onRemove)
       }
     }
   }
 
-  private func cardPillButton(label: String, icon: String?, action: @escaping () -> Void) -> some View {
+  private func cardPillButton(label: String, icon: ContextIconName?, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       HStack(spacing: 4) {
         if let icon {
-          Image(systemName: icon)
-            .font(.caption.weight(.medium))
+          ContextIcon(icon, size: 13)
         }
         Text(label)
           .font(.caption.weight(.medium))
@@ -116,8 +115,7 @@ struct ActiveAttachmentPreviewCard: View {
 
   private func cardRemoveButton(action: @escaping () -> Void) -> some View {
     Button(role: .destructive, action: action) {
-      Image(systemName: "xmark")
-        .font(.caption.weight(.semibold))
+      ContextIcon(.x, size: 13, strokeWidth: 2.25)
         .frame(width: 32, height: 32)
         .background(
           Color.red.opacity(0.12),

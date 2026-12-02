@@ -222,20 +222,15 @@ struct ShortcutKeycapsView: View {
     Group {
       switch token {
       case "⌘":
-        Image(systemName: "command")
-          .font(.system(size: 9, weight: .semibold))
+        ContextIcon(.command, size: 10, strokeWidth: 2.25, relativeTo: .caption2)
       case "⇧":
-        Image(systemName: "shift")
-          .font(.system(size: 9, weight: .semibold))
+        ContextIcon(.shift, size: 10, strokeWidth: 2.25, relativeTo: .caption2)
       case "⌥":
-        Image(systemName: "option")
-          .font(.system(size: 9, weight: .semibold))
+        ContextIcon(.option, size: 10, strokeWidth: 2.25, relativeTo: .caption2)
       case "⌃":
-        Image(systemName: "control")
-          .font(.system(size: 9, weight: .semibold))
+        ContextIcon(.chevronUp, size: 10, strokeWidth: 2.25, relativeTo: .caption2)
       case "⌫":
-        Image(systemName: "delete.left")
-          .font(.system(size: 9, weight: .semibold))
+        ContextIcon(.backspace, size: 10, strokeWidth: 2.25, relativeTo: .caption2)
       default:
         Text(token)
           .font(.system(size: 10, weight: .semibold))

@@ -68,8 +68,7 @@ struct SelectionTextSizeControlView: View {
         tooltipCoordinator?.dismiss()
         onAdjustSize(-2.0)
       } label: {
-        Image(systemName: "minus")
-          .font(.body.weight(.medium))
+        ContextIcon(.minus, size: 15)
       }
       .buttonStyle(ConcentricBarButtonStyle(active: false))
       .accessibilityLabel("Decrease font size")
@@ -89,8 +88,7 @@ struct SelectionTextSizeControlView: View {
           Text(triggerReadout)
             .font(.subheadline.weight(.medium).monospacedDigit())
             .opticalCapTrim(textStyle: .subheadline, weight: .medium)
-          Image(systemName: "chevron.down")
-            .font(.caption2.weight(.semibold))
+          ContextIcon(.chevronDown, size: 11, strokeWidth: 2.25)
             .foregroundStyle(showPopover ? Color(uiColor: .systemBackground).opacity(0.75) : Color.secondary)
         }
       }
@@ -118,8 +116,7 @@ struct SelectionTextSizeControlView: View {
         tooltipCoordinator?.dismiss()
         onAdjustSize(2.0)
       } label: {
-        Image(systemName: "plus")
-          .font(.body.weight(.medium))
+        ContextIcon(.plus, size: 15)
       }
       .buttonStyle(ConcentricBarButtonStyle(active: false))
       .accessibilityLabel("Increase font size")
@@ -164,8 +161,7 @@ struct SelectionTextSizeControlView: View {
         Text("\(Int(preset.sizePx))")
           .font(.subheadline.monospacedDigit())
           .foregroundStyle(active ? Color(uiColor: .systemBackground).opacity(0.85) : Color.secondary)
-        Image(systemName: "checkmark")
-          .font(.caption.weight(.semibold))
+        ContextIcon(.check, size: 13, strokeWidth: 2.25)
           .foregroundStyle(active ? Color(uiColor: .systemBackground) : Color.clear)
           .frame(width: 14)
       }
@@ -213,8 +209,7 @@ struct SelectionTextSizeControlView: View {
       Button {
         commitCustomSize()
       } label: {
-        Image(systemName: "checkmark")
-          .font(.caption.weight(.semibold))
+        ContextIcon(.check, size: 13, strokeWidth: 2.25)
           .frame(width: 28, height: 28)
           .foregroundStyle(parsedCustomSize != nil ? Color(uiColor: .systemBackground) : Color.secondary)
           .background(

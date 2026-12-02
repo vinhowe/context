@@ -123,22 +123,20 @@ struct CanvasToastOverlay: View {
     isDark ? Color.black.opacity(0.14) : Color.white.opacity(0.18)
   }
 
-  private func symbolName(for toast: CanvasActionToast) -> String {
+  private func iconName(for toast: CanvasActionToast) -> ContextIconName {
     switch toast.tone {
     case .blocked:
-      toast.copy_id == "toast.view_only" ? "eye" : "lock.fill"
+      toast.copy_id == "toast.view_only" ? .eye : .lock
     case .neutral:
-      "checkmark"
+      .check
     }
   }
 
   var body: some View {
     if let active = controller.activeToast {
       HStack(spacing: 6) {
-        Image(systemName: symbolName(for: active.payload))
-          .font(.caption.weight(.semibold))
+        ContextIcon(iconName(for: active.payload), size: 14, strokeWidth: 2.25)
           .foregroundStyle(textColor.opacity(0.85))
-          .accessibilityHidden(true)
 
         CopyText(
           id: active.payload.copy_id,

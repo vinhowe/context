@@ -13,6 +13,7 @@ const config: KnipConfig = {
         "scripts/agent-stop-check.ts",
         "scripts/cdp.ts",
         "scripts/check-{design,invariants,size}.ts",
+        "scripts/export-ipad-icons.ts",
         "scripts/format-staged.ts",
         "scripts/perf-report.ts",
         "scripts/seed-perf-stress-board.ts",

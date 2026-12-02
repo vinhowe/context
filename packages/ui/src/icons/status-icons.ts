@@ -262,4 +262,11 @@ export const STATUS_ICONS = {
       ["M48,40L208,216", 1],
     ],
   },
+  info: {
+    strokes: [
+      ["M32,128A96,96,0,1,0,224,128A96,96,0,1,0,32,128Z", 2],
+      ["M120,120a8,8,0,0,1,8,8v40a8,8,0,0,0,8,8", 1],
+    ],
+    dots: [[124, 84, 12, 1]],
+  },
 } as const satisfies Record<string, IconDef>;

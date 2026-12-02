@@ -46,8 +46,7 @@ struct ToolConfigBar: View {
         tooltipCoordinator?.dismiss()
         showAddColor = true
       } label: {
-        Image(systemName: "plus")
-          .font(.body.weight(.semibold))
+        ContextIcon(.plus, size: 16, strokeWidth: 2.25)
           .frame(width: 36, height: 36)
           .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
       }

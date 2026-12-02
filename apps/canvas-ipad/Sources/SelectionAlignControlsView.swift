@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Multi-select Align and Distribute controls for `SelectionBarView`, using Concentric Geometry and SF Symbols.
+/// Multi-select Align and Distribute controls for `SelectionBarView`, using Concentric Geometry and 2.5D Studio Icons.
 struct SelectionAlignControlsView: View {
   @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
 
@@ -10,19 +10,18 @@ struct SelectionAlignControlsView: View {
 
   var body: some View {
     HStack(spacing: 4) {
-      alignButton("align.horizontal.left", label: "Align Left", action: "arrange.align_left")
-      alignButton("align.horizontal.center", label: "Align Horizontal Centers", action: "arrange.align_center")
-      alignButton("align.horizontal.right", label: "Align Right", action: "arrange.align_right")
-      alignButton("align.vertical.top", label: "Align Top", action: "arrange.align_top")
-      alignButton("align.vertical.center", label: "Align Vertical Centers", action: "arrange.align_middle")
-      alignButton("align.vertical.bottom", label: "Align Bottom", action: "arrange.align_bottom")
+      alignButton(.alignLeft, label: "Align Left", action: "arrange.align_left")
+      alignButton(.alignCenterH, label: "Align Horizontal Centers", action: "arrange.align_center")
+      alignButton(.alignRight, label: "Align Right", action: "arrange.align_right")
+      alignButton(.alignTop, label: "Align Top", action: "arrange.align_top")
+      alignButton(.alignCenterV, label: "Align Vertical Centers", action: "arrange.align_middle")
+      alignButton(.alignBottom, label: "Align Bottom", action: "arrange.align_bottom")
 
       Button {
         tooltipCoordinator?.dismiss()
         onRunAction("arrange.distribute_horizontal")
       } label: {
-        Image(systemName: "rectangle.split.3x1")
-          .font(.body.weight(.medium))
+        ContextIcon(.distributeH, size: 16)
       }
       .buttonStyle(ConcentricBarButtonStyle(active: false))
       .disabled(!isEnabled || selectedCount < 3)
@@ -40,8 +39,7 @@ struct SelectionAlignControlsView: View {
         tooltipCoordinator?.dismiss()
         onRunAction("arrange.distribute_vertical")
       } label: {
-        Image(systemName: "rectangle.split.1x3")
-          .font(.body.weight(.medium))
+        ContextIcon(.distributeV, size: 16)
       }
       .buttonStyle(ConcentricBarButtonStyle(active: false))
       .disabled(!isEnabled || selectedCount < 3)
@@ -57,13 +55,12 @@ struct SelectionAlignControlsView: View {
     }
   }
 
-  private func alignButton(_ symbol: String, label: String, action: String) -> some View {
+  private func alignButton(_ icon: ContextIconName, label: String, action: String) -> some View {
     Button {
       tooltipCoordinator?.dismiss()
       onRunAction(action)
     } label: {
-      Image(systemName: symbol)
-        .font(.body.weight(.medium))
+      ContextIcon(icon, size: 16)
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
     .accessibilityLabel(label)

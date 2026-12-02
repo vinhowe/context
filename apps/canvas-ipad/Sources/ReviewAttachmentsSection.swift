@@ -89,7 +89,10 @@ struct ReviewAttachmentsSection: View {
         Button {
           review.beginCaptureFromSheet(videoMode: false)
         } label: {
-          Label(count > 0 ? "Add Region" : "Region", systemImage: "viewfinder")
+          HStack(spacing: 5) {
+            ContextIcon(.scan, size: 15)
+            Text(count > 0 ? "Add Region" : "Region")
+          }
             .font(.subheadline.weight(.medium))
             .frame(minHeight: 28)
         }
@@ -98,7 +101,10 @@ struct ReviewAttachmentsSection: View {
         Button {
           review.captureQuickCanvasShotFromSheet()
         } label: {
-          Label(count > 0 ? "Add Shot" : "Shot", systemImage: count > 0 ? "plus.rectangle.on.rectangle" : "camera")
+          HStack(spacing: 5) {
+            ContextIcon(count > 0 ? .images : .camera, size: 15)
+            Text(count > 0 ? "Add Shot" : "Shot")
+          }
             .font(.subheadline.weight(.medium))
             .frame(minHeight: 28)
         }
@@ -107,7 +113,10 @@ struct ReviewAttachmentsSection: View {
         Button {
           review.beginCaptureFromSheet(videoMode: true)
         } label: {
-          Label("Video", systemImage: "video")
+          HStack(spacing: 5) {
+            ContextIcon(.video, size: 15)
+            Text("Video")
+          }
             .font(.subheadline.weight(.medium))
             .frame(minHeight: 28)
         }
@@ -117,7 +126,10 @@ struct ReviewAttachmentsSection: View {
           Button {
             _ = review.pasteImagesFromClipboard()
           } label: {
-            Label("Paste", systemImage: "doc.on.clipboard")
+            HStack(spacing: 5) {
+              ContextIcon(.clipboard, size: 15)
+              Text("Paste")
+            }
               .font(.subheadline.weight(.medium))
               .frame(minHeight: 28)
           }
@@ -125,7 +137,10 @@ struct ReviewAttachmentsSection: View {
         }
 
         PhotosPicker(selection: $pickedPhotos, maxSelectionCount: 10, matching: .images) {
-          Label("Photo", systemImage: "photo")
+          HStack(spacing: 5) {
+            ContextIcon(.image, size: 15)
+            Text("Photo")
+          }
             .font(.subheadline.weight(.medium))
             .frame(minHeight: 28)
         }
@@ -183,8 +198,7 @@ private struct ReviewShotStripView: View {
               onAdd()
             } label: {
               VStack(spacing: 3) {
-                Image(systemName: "plus")
-                  .font(.subheadline.weight(.semibold))
+                ContextIcon(.plus, size: 15, strokeWidth: 2.25)
                 Text("Add")
                   .font(.caption2.weight(.medium))
               }
@@ -257,8 +271,7 @@ private struct ReviewShotStripView: View {
       Button {
         onRemove(attachment.id)
       } label: {
-        Image(systemName: "xmark")
-          .font(.system(size: 9, weight: .bold))
+        ContextIcon(.x, size: 10, strokeWidth: 2.5)
           .foregroundStyle(.white)
           .frame(width: 18, height: 18)
           .background(Color.black.opacity(0.78), in: Circle())
@@ -282,8 +295,7 @@ private struct ReviewShotStripView: View {
           Color.primary.opacity(0.10)
         }
         VStack(spacing: 2) {
-          Image(systemName: "video.fill")
-            .font(.caption.weight(.semibold))
+          ContextIcon(.video, size: 14, strokeWidth: 2.25)
             .foregroundStyle(attachment.videoThumbnailData != nil ? Color.white : Color.red)
           if let secs = attachment.videoDurationSeconds {
             Text(ReviewAttachmentFormatting.formatDuration(secs))

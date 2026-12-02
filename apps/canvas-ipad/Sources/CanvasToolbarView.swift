@@ -57,8 +57,7 @@ struct CanvasTopBarView: View {
           session.isBoardSwitcherOpen = true
         } label: {
           HStack(spacing: 6) {
-            Image(systemName: "square.stack")
-              .font(.body.weight(.medium))
+            ContextIcon(.layers, size: 16)
             if !isNarrow {
               ClampedWidthLayout(maxWidth: 140) {
                 Text(session.currentBoardTitle)
@@ -91,8 +90,7 @@ struct CanvasTopBarView: View {
           tooltipCoordinator?.dismiss()
           bridge.isPaletteOpen = true
         } label: {
-          Image(systemName: "magnifyingglass")
-            .font(.body.weight(.medium))
+          ContextIcon(.search, size: 16)
         }
         .buttonStyle(
           ConcentricBarButtonStyle(
@@ -155,8 +153,7 @@ struct CanvasTopBarView: View {
           tooltipCoordinator?.dismiss()
           bridge.undo()
         } label: {
-          Image(systemName: "arrow.uturn.backward")
-            .font(.body.weight(.medium))
+          ContextIcon(.undo, size: 16)
         }
         .buttonStyle(ConcentricBarButtonStyle(active: false, horizontalPadding: 0, minWidth: 36))
         .disabled(!bridge.canUndo)
@@ -176,8 +173,7 @@ struct CanvasTopBarView: View {
           tooltipCoordinator?.dismiss()
           bridge.redo()
         } label: {
-          Image(systemName: "arrow.uturn.forward")
-            .font(.body.weight(.medium))
+          ContextIcon(.redo, size: 16)
         }
         .buttonStyle(ConcentricBarButtonStyle(active: false, horizontalPadding: 0, minWidth: 36))
         .disabled(!bridge.canRedo)
@@ -235,7 +231,7 @@ private struct DockToolButton: View {
   @Environment(ReviewStore.self) private var review: ReviewStore?
   @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
 
-  let systemImage: String
+  let icon: ContextIconName
   let copyId: String
   let fallback: String
   let shortcut: String
@@ -259,8 +255,7 @@ private struct DockToolButton: View {
     } label: {
       if showCopyLabel {
         HStack(spacing: 6) {
-          Image(systemName: systemImage)
-            .font(.body.weight(.medium))
+          ContextIcon(icon, size: 17)
           CopyText(
             id: copyId,
             fallback: fallback,
@@ -272,8 +267,7 @@ private struct DockToolButton: View {
           .fixedSize(horizontal: true, vertical: false)
         }
       } else {
-        Image(systemName: systemImage)
-          .font(.body.weight(.medium))
+        ContextIcon(icon, size: 17)
       }
     }
     .buttonStyle(
@@ -300,7 +294,7 @@ private struct DockToolButton: View {
 private struct DockToolSpec: Identifiable {
   let id: String
   let mode: CanvasToolMode
-  let systemImage: String
+  let icon: ContextIconName
   let fallback: String
   let shortcut: String
 }
@@ -317,15 +311,15 @@ struct CanvasToolDockView: View {
   @State private var measuredVerticalToolsHeight: CGFloat = 356
 
   private static let toolSpecs: [DockToolSpec] = [
-    DockToolSpec(id: "toolbar.tool_select", mode: .select, systemImage: "cursorarrow", fallback: "Select", shortcut: "V"),
-    DockToolSpec(id: "toolbar.tool_lasso", mode: .lasso, systemImage: "lasso", fallback: "Lasso", shortcut: "L"),
-    DockToolSpec(id: "toolbar.tool_hand", mode: .hand, systemImage: "hand.raised", fallback: "Hand", shortcut: "H"),
-    DockToolSpec(id: "toolbar.tool_text", mode: .text, systemImage: "textformat", fallback: "Text", shortcut: "T"),
-    DockToolSpec(id: "toolbar.tool_card", mode: .card, systemImage: "note.text", fallback: "Card", shortcut: "S"),
-    DockToolSpec(id: "toolbar.tool_section", mode: .section, systemImage: "rectangle.dashed", fallback: "Section", shortcut: "⇧S"),
-    DockToolSpec(id: "toolbar.tool_connector", mode: .connector, systemImage: "arrow.turn.down.right", fallback: "Connect", shortcut: "A"),
-    DockToolSpec(id: "toolbar.tool_ink", mode: .ink, systemImage: "pencil.tip", fallback: "Ink", shortcut: "P"),
-    DockToolSpec(id: "toolbar.tool_eraser", mode: .eraser, systemImage: "eraser", fallback: "Erase", shortcut: "E"),
+    DockToolSpec(id: "toolbar.tool_select", mode: .select, icon: .cursor, fallback: "Select", shortcut: "V"),
+    DockToolSpec(id: "toolbar.tool_lasso", mode: .lasso, icon: .lasso, fallback: "Lasso", shortcut: "L"),
+    DockToolSpec(id: "toolbar.tool_hand", mode: .hand, icon: .hand, fallback: "Hand", shortcut: "H"),
+    DockToolSpec(id: "toolbar.tool_text", mode: .text, icon: .type, fallback: "Text", shortcut: "T"),
+    DockToolSpec(id: "toolbar.tool_card", mode: .card, icon: .stickyNote, fallback: "Card", shortcut: "S"),
+    DockToolSpec(id: "toolbar.tool_section", mode: .section, icon: .section, fallback: "Section", shortcut: "⇧S"),
+    DockToolSpec(id: "toolbar.tool_connector", mode: .connector, icon: .connector, fallback: "Connect", shortcut: "A"),
+    DockToolSpec(id: "toolbar.tool_ink", mode: .ink, icon: .pen, fallback: "Ink", shortcut: "P"),
+    DockToolSpec(id: "toolbar.tool_eraser", mode: .eraser, icon: .eraser, fallback: "Erase", shortcut: "E"),
   ]
 
   private var isVertical: Bool {
@@ -390,7 +384,7 @@ struct CanvasToolDockView: View {
     return layout {
       ForEach(Self.toolSpecs) { spec in
         DockToolButton(
-          systemImage: spec.systemImage,
+          icon: spec.icon,
           copyId: spec.id,
           fallback: spec.fallback,
           shortcut: spec.shortcut,

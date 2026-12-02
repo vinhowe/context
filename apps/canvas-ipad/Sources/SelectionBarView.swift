@@ -129,30 +129,30 @@ struct SelectionBarView: View {
 
     Divider().frame(height: 18)
 
-    alignButton(current: style.align, align: "left", icon: "text.alignleft")
-    alignButton(current: style.align, align: "center", icon: "text.aligncenter")
-    alignButton(current: style.align, align: "right", icon: "text.alignright")
+    alignButton(current: style.align, align: "left", icon: .textAlignLeft)
+    alignButton(current: style.align, align: "center", icon: .textAlignCenter)
+    alignButton(current: style.align, align: "right", icon: .textAlignRight)
 
     Divider().frame(height: 18)
 
     sizingButton(
       current: style.sizing,
       sizing: "auto_width",
-      icon: "arrow.left.and.right",
+      icon: .moveH,
       copyId: "text_sizing.auto_width",
       fallback: "Auto width"
     )
     sizingButton(
       current: style.sizing,
       sizing: "auto_height",
-      icon: "arrow.up.and.down",
+      icon: .moveV,
       copyId: "text_sizing.auto_height",
       fallback: "Auto height"
     )
     sizingButton(
       current: style.sizing,
       sizing: "fixed",
-      icon: "viewfinder",
+      icon: .scan,
       copyId: "text_sizing.fixed",
       fallback: "Fixed size"
     )
@@ -178,8 +178,7 @@ struct SelectionBarView: View {
       tooltipCoordinator?.dismiss()
       onAdjustInkWidth(-1.0)
     } label: {
-      Image(systemName: "minus")
-        .font(.body.weight(.medium))
+      ContextIcon(.minus, size: 15)
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
     .accessibilityLabel("Decrease stroke width")
@@ -203,8 +202,7 @@ struct SelectionBarView: View {
       tooltipCoordinator?.dismiss()
       onAdjustInkWidth(1.0)
     } label: {
-      Image(systemName: "plus")
-        .font(.body.weight(.medium))
+      ContextIcon(.plus, size: 15)
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
     .accessibilityLabel("Increase stroke width")
@@ -254,8 +252,7 @@ struct SelectionBarView: View {
       tooltipCoordinator?.dismiss()
       onAdjustConnectorWidth(-1.0)
     } label: {
-      Image(systemName: "minus")
-        .font(.body.weight(.medium))
+      ContextIcon(.minus, size: 15)
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
     .accessibilityLabel("Decrease connector width")
@@ -279,8 +276,7 @@ struct SelectionBarView: View {
       tooltipCoordinator?.dismiss()
       onAdjustConnectorWidth(1.0)
     } label: {
-      Image(systemName: "plus")
-        .font(.body.weight(.medium))
+      ContextIcon(.plus, size: 15)
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
     .accessibilityLabel("Increase connector width")
@@ -295,7 +291,7 @@ struct SelectionBarView: View {
 
     connectorCapButton(
       active: activeCaps == "none",
-      icon: "minus",
+      icon: .minus,
       label: "No arrows",
       identifier: "selection-connector-caps-none",
       startCap: "none",
@@ -303,7 +299,7 @@ struct SelectionBarView: View {
     )
     connectorCapButton(
       active: activeCaps == "end",
-      icon: "arrow.right",
+      icon: .arrowRight,
       label: "End arrow",
       identifier: "selection-connector-caps-end",
       startCap: "none",
@@ -311,7 +307,7 @@ struct SelectionBarView: View {
     )
     connectorCapButton(
       active: activeCaps == "both",
-      icon: "arrow.left.and.right",
+      icon: .moveH,
       label: "Both arrows",
       identifier: "selection-connector-caps-both",
       startCap: "arrow",
@@ -322,8 +318,7 @@ struct SelectionBarView: View {
       tooltipCoordinator?.dismiss()
       onEditConnectorLabel()
     } label: {
-      Image(systemName: "tag")
-        .font(.body.weight(.medium))
+      ContextIcon(.tag, size: 15)
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
     .accessibilityLabel("Edit Connector Label")
@@ -344,8 +339,7 @@ struct SelectionBarView: View {
         tooltipCoordinator?.dismiss()
         onRunAction("arrange.toggle_lock")
       } label: {
-        Image(systemName: isAllLocked ? "lock.open" : "lock")
-          .font(.body.weight(.medium))
+        ContextIcon(isAllLocked ? .lockOpen : .lock, size: 15)
       }
       .buttonStyle(ConcentricBarButtonStyle(active: isAllLocked))
       .accessibilityLabel(lockLabel)
@@ -366,8 +360,7 @@ struct SelectionBarView: View {
         tooltipCoordinator?.dismiss()
         onRunAction("arrange.toggle_aspect_lock")
       } label: {
-        Image(systemName: isAllAspectLocked ? "aspectratio.fill" : "aspectratio")
-          .font(.body.weight(.medium))
+        ContextIcon(.proportions, size: 15)
       }
       .buttonStyle(ConcentricBarButtonStyle(active: isAllAspectLocked))
       .accessibilityLabel(aspectLabel)
@@ -385,8 +378,7 @@ struct SelectionBarView: View {
         tooltipCoordinator?.dismiss()
         onRunAction("arrange.group")
       } label: {
-        Image(systemName: "square.on.square.dashed")
-          .font(.body.weight(.medium))
+        ContextIcon(.group, size: 15)
       }
       .buttonStyle(ConcentricBarButtonStyle(active: false))
       .accessibilityLabel("Group Selection")
@@ -404,8 +396,7 @@ struct SelectionBarView: View {
         tooltipCoordinator?.dismiss()
         onRunAction("arrange.ungroup")
       } label: {
-        Image(systemName: "rectangle.on.rectangle.slash")
-          .font(.body.weight(.medium))
+        ContextIcon(.ungroup, size: 15)
       }
       .buttonStyle(ConcentricBarButtonStyle(active: false))
       .accessibilityLabel("Ungroup Selection")
@@ -422,8 +413,7 @@ struct SelectionBarView: View {
       tooltipCoordinator?.dismiss()
       onRunAction("edit.duplicate_selection")
     } label: {
-      Image(systemName: "plus.square.on.square")
-        .font(.body.weight(.medium))
+      ContextIcon(.copy, size: 15)
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
     .disabled(!hasUnlockedSelection)
@@ -442,8 +432,7 @@ struct SelectionBarView: View {
       tooltipCoordinator?.dismiss()
       onRunAction("arrange.bring_forward")
     } label: {
-      Image(systemName: "square.2.layers.3d.top.filled")
-        .font(.body.weight(.medium))
+      ContextIcon(.arrowUp, size: 15)
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
     .disabled(!hasUnlockedSelection)
@@ -462,8 +451,7 @@ struct SelectionBarView: View {
       tooltipCoordinator?.dismiss()
       onRunAction("arrange.send_backward")
     } label: {
-      Image(systemName: "square.2.layers.3d.bottom.filled")
-        .font(.body.weight(.medium))
+      ContextIcon(.arrowDown, size: 15)
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
     .disabled(!hasUnlockedSelection)
@@ -482,8 +470,7 @@ struct SelectionBarView: View {
       tooltipCoordinator?.dismiss()
       onRunAction("edit.delete_selection")
     } label: {
-      Image(systemName: "trash")
-        .font(.body.weight(.medium))
+      ContextIcon(.trash, size: 15)
         .foregroundStyle(.red)
     }
     .buttonStyle(ConcentricBarButtonStyle(active: false))
@@ -537,13 +524,12 @@ struct SelectionBarView: View {
     )
   }
 
-  private func alignButton(current: String?, align: String, icon: String) -> some View {
+  private func alignButton(current: String?, align: String, icon: ContextIconName) -> some View {
     Button {
       tooltipCoordinator?.dismiss()
       onSetAlign(align)
     } label: {
-      Image(systemName: icon)
-        .font(.body.weight(.medium))
+      ContextIcon(icon, size: 15)
     }
     .buttonStyle(ConcentricBarButtonStyle(active: current == align))
     .accessibilityLabel("Align \(align)")
@@ -560,7 +546,7 @@ struct SelectionBarView: View {
   private func sizingButton(
     current: String?,
     sizing: String,
-    icon: String,
+    icon: ContextIconName,
     copyId: String,
     fallback: String
   ) -> some View {
@@ -569,8 +555,7 @@ struct SelectionBarView: View {
     return Button {
       onSetTextSizing(sizing)
     } label: {
-      Image(systemName: icon)
-        .font(.body.weight(.medium))
+      ContextIcon(icon, size: 15)
     }
     .buttonStyle(ConcentricBarButtonStyle(active: active))
     .accessibilityLabel(label)
@@ -586,7 +571,7 @@ struct SelectionBarView: View {
 
   private func connectorCapButton(
     active: Bool,
-    icon: String,
+    icon: ContextIconName,
     label: String,
     identifier: String,
     startCap: String,
@@ -596,8 +581,7 @@ struct SelectionBarView: View {
       tooltipCoordinator?.dismiss()
       onSetConnectorCaps(startCap, endCap)
     } label: {
-      Image(systemName: icon)
-        .font(.body.weight(.medium))
+      ContextIcon(icon, size: 15)
     }
     .buttonStyle(ConcentricBarButtonStyle(active: active))
     .accessibilityLabel(label)

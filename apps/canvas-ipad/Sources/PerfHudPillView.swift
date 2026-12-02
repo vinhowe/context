@@ -84,8 +84,7 @@ struct PerfHudPillView: View {
         Button {
           isExpanded = false
         } label: {
-          Image(systemName: "xmark")
-            .font(.system(size: 10, weight: .semibold))
+          ContextIcon(.x, size: 11, strokeWidth: 2.25)
             .foregroundStyle(.secondary)
             .frame(width: 22, height: 22)
             .contentShape(Rectangle())
@@ -168,8 +167,7 @@ struct PerfHudPillView: View {
       Button {
         isExpanded = true
       } label: {
-        Image(systemName: "gauge.with.dots.needle.67percent")
-          .font(.system(size: 14, weight: .medium))
+        ContextIcon(.gauge, size: 15)
           .foregroundStyle(.secondary)
           .frame(width: 34, height: 34)
           .contentShape(Rectangle())
