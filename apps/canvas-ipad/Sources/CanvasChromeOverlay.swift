@@ -297,7 +297,7 @@ struct CanvasChromeOverlay: View {
   }
 
   private var measuredPerfPill: some View {
-    PerfHudPillView(bridge: bridge)
+    PerfHudPillView(bridge: bridge, session: session)
       .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
         let nextWidth = width > 1 ? width : 0
         guard abs(bottomLeadingWidth - nextWidth) > 0.5 else { return }

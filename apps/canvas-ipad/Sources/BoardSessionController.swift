@@ -29,7 +29,8 @@ final class BoardSessionController {
     self.api = api
     let saved = UserDefaults.standard.string(forKey: Self.activeBoardDefaultsKey)?
       .trimmingCharacters(in: .whitespacesAndNewlines)
-    let initialId = (saved?.isEmpty == false ? saved! : "home")
+    let rawId = (saved?.isEmpty == false ? saved! : "home")
+    let initialId = DevStressPreset.isVirtualBoardId(rawId) ? "home" : rawId
     self.activeBoardId = initialId
 
     let initialBridge = CanvasEngineBridge(boardId: initialId, autoStartSync: autoStartSync)
@@ -39,11 +40,22 @@ final class BoardSessionController {
     }
   }
 
+  var activeStressPreset: DevStressPreset? {
+    DevStressPreset.from(boardId: activeBoardId)
+  }
+
   var currentBoardTitle: String {
+    if let stressTitle = DevStressPreset.title(forBoardId: activeBoardId) {
+      return stressTitle
+    }
     if let found = boards.first(where: { $0.id == activeBoardId }) {
       return found.title
     }
     return activeBoardId == "home" ? "Home" : activeBoardId
+  }
+
+  func openStressPreset(_ preset: DevStressPreset) {
+    switchToBoard(preset.boardId)
   }
 
   var activeBoards: [BoardSummary] {
@@ -61,7 +73,9 @@ final class BoardSessionController {
       guard bootGen == switchGen else { return }
       self.boards = nextBoards
       self.folders = nextFolders
-      if !nextBoards.contains(where: { $0.id == activeBoardId }) {
+      if !DevStressPreset.isVirtualBoardId(activeBoardId),
+        !nextBoards.contains(where: { $0.id == activeBoardId })
+      {
         handleDeletedBoard(activeBoardId)
       }
     } catch {
@@ -103,7 +117,8 @@ final class BoardSessionController {
   }
 
   func switchToBoard(_ targetId: String, deletedNoticeTitle: String? = nil) {
-    if targetId == activeBoardId && bridge != nil && emptyOfflineNotice == nil && !isRecovering {
+    let stressPreset = DevStressPreset.from(boardId: targetId)
+    if stressPreset == nil && targetId == activeBoardId && bridge != nil && emptyOfflineNotice == nil && !isRecovering {
       isBoardSwitcherOpen = false
       if let deletedNoticeTitle {
         deletedNotice = deletedNoticeTitle
@@ -118,18 +133,28 @@ final class BoardSessionController {
     let gen = switchGen
 
     activeBoardId = targetId
-    UserDefaults.standard.set(targetId, forKey: Self.activeBoardDefaultsKey)
+    if stressPreset == nil {
+      UserDefaults.standard.set(targetId, forKey: Self.activeBoardDefaultsKey)
+    }
     emptyOfflineNotice = nil
     deletedNotice = deletedNoticeTitle
 
     teardownCurrentBoard(commitActiveEdit: true)
 
-    let nextBridge = CanvasEngineBridge(boardId: targetId, autoStartSync: true)
+    let nextBridge = CanvasEngineBridge(boardId: targetId, autoStartSync: stressPreset == nil)
     nextBridge.onBoardDeleted = { [weak self] deletedId in
       self?.handleDeletedBoard(deletedId)
     }
     self.bridge = nextBridge
     self.boardEpoch &+= 1
+
+    if let stressPreset {
+      Task { [weak nextBridge] in
+        guard let nextBridge else { return }
+        await DevStressBoard.hydrate(bridge: nextBridge, preset: stressPreset)
+      }
+      return
+    }
 
     Task { [weak self] in
       guard let self, self.switchGen == gen else { return }
