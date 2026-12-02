@@ -7,7 +7,7 @@ import {
   type WebContents,
   type WebContentsView,
 } from "electron";
-import type { ElectronChromeExtensions } from "electron-chrome-extensions";
+import { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type {
   BrowserActionResult,
   BrowserExtensionLogEntry,
@@ -64,6 +64,7 @@ export class BrowserManager {
     const userDataDir = app.getPath("userData");
     this.browserSession = session.fromPartition(BROWSER_PARTITION);
     this.browserSession.setUserAgent(chromeUserAgent());
+    ElectronChromeExtensions.handleCRXProtocol(this.browserSession);
     this.permissions = new BrowserPermissionStore(userDataDir);
     this.sessionStore = new BrowserSessionStore(userDataDir);
     this.overlays = this.createOverlayHost();

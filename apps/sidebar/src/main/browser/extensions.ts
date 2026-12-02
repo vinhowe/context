@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { app, session, shell, type BaseWindow, type BrowserWindow, type Session, type WebContents } from "electron";
-import { ElectronChromeExtensions } from "electron-chrome-extensions";
+import { app, shell, type BaseWindow, type BrowserWindow, type Session, type WebContents } from "electron";
+import type { ElectronChromeExtensions } from "electron-chrome-extensions";
 import {
   installChromeWebStore,
   installExtension,
@@ -70,8 +70,6 @@ export class BrowserExtensionHost {
       onLogAppended: (entry) => this.bridge.onLogAppended(entry),
       flushWarningsFor: (ext) => this.flushWarningsFor(ext),
     });
-    ElectronChromeExtensions.handleCRXProtocol(session.defaultSession);
-    ElectronChromeExtensions.handleCRXProtocol(this.browserSession);
 
     const extHost = createChromeExtensions(this.browserSession, this.bridge);
     await installChromeWebStore({

@@ -2,7 +2,8 @@
 // ⌥Tab in cycle.ts, IPC in ipc.ts, pictures in assets.ts (the log is the renderer's: docs/livestore.md).
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, globalShortcut, protocol, screen } from "electron";
+import { app, globalShortcut, protocol, screen, session } from "electron";
+import { ElectronChromeExtensions } from "electron-chrome-extensions";
 import { ASSET_NAME } from "@context/hub/protocol";
 import { assetMimeType } from "@context/issues";
 import type { Feature } from "$shared/features";
@@ -57,6 +58,7 @@ initDiagnostics({ build: readRunningBuild(here), plannedRestart: restarting() })
 protocol.registerSchemesAsPrivileged([
   { scheme: "asset", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
   APP_SCHEME,
+  { scheme: "crx", privileges: { standard: true, secure: true, bypassCSP: true, supportFetchAPI: true } },
 ]);
 
 if (process.env.SIDEBAR_DEBUG) {
@@ -230,6 +232,9 @@ function start(): void {
   });
 
   servePages(here, place.canvasServer);
+  // Register crx:// on the default session before any shell WebContentsView is created so
+  // Chromium's renderer URLLoaderFactoryBundle knows the scheme for <browser-action-list> icons.
+  ElectronChromeExtensions.handleCRXProtocol(session.defaultSession);
   let cycle: Cycle | null = null;
   const sidebar = new SidebarWindow({
     prefs: new PrefsStore(app.getPath("userData")),
