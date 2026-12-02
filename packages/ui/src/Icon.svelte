@@ -12,9 +12,9 @@
   }
 
   const TIER_STOPS: Readonly<Record<IconTier, readonly [number, number]>> = {
-    1: [1, 0.54],
-    2: [0.5, 0.24],
-    3: [0.33, 0.16],
+    1: [1, 0.66],
+    2: [0.62, 0.38],
+    3: [0.44, 0.28],
   };
 
   const { name, strokeWidth = 2, size, class: className, ...restProps }: Props = $props();
