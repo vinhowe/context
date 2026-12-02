@@ -6,15 +6,11 @@
   import type { Id } from "$shared/model";
   import Repeat2 from "@lucide/svelte/icons/repeat-2";
   import { copyPlain } from "./copy";
+  import type { CrossPost } from "./crossposts";
   import GutterMark from "./GutterMark.svelte";
   import GutterRow from "./GutterRow.svelte";
   import { nameFontOf } from "./namefont";
   import { used } from "./usage";
-
-  export interface CrossPost {
-    id: Id;
-    title: string;
-  }
 
   const {
     threads,

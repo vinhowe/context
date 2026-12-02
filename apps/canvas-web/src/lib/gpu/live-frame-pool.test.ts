@@ -169,9 +169,19 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
         is_selected: false,
         is_interacting: false,
       };
-      coord.syncWidgets([widget], null, true);
+      coord.syncWidgets([widget], null, true, false);
       assert.equal(syncedSpecs.length, 1);
-      assert.equal(syncedSpecs[0]?.url, "http://localhost:5175");
+      assert.equal(syncedSpecs.at(0)?.url, "http://localhost:5175");
+      assert.equal(syncedSpecs.at(0)?.zoomFactor, 1);
+
+      // Zooming while cameraMoving=true freezes zoomFactor to avoid mid-gesture offscreen window resizes.
+      const zoomedWidget = { ...widget, zoom: 2.2, screen_width: 390 * 2.2, screen_height: 700 * 2.2 };
+      coord.syncWidgets([zoomedWidget], null, true, true);
+      assert.equal(syncedSpecs.at(0)?.zoomFactor, 1);
+
+      // Once the camera settles (cameraMoving=false), zoomFactor steps cleanly to the 2x bucket.
+      coord.syncWidgets([zoomedWidget], null, true, false);
+      assert.equal(syncedSpecs.at(0)?.zoomFactor, 2);
 
       const fakeVideo = { close: () => undefined } as unknown as VideoFrame;
       hooks.video?.({ frameId: "w-live-1", videoFrame: fakeVideo, seq: 1 });

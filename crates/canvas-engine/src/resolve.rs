@@ -1,4 +1,4 @@
-use crate::connector::resolve_endpoint_static;
+use crate::connector::resolve_endpoint_pair_static;
 use crate::geometry::descendants_of;
 use canvas_math::Vec2;
 use canvas_schema::{
@@ -238,13 +238,12 @@ fn detach_connector_from_deleted(
         ..
     } = updated.kind
     {
+        let (pos_s, pos_e) = resolve_endpoint_pair_static(doc, (s, e), (fb_s, fb_e));
         if s_hit {
-            let pos = resolve_endpoint_static(doc, s, fb_s);
-            *s = ConnectorEndpoint::Free { pos };
+            *s = ConnectorEndpoint::Free { pos: pos_s };
         }
         if e_hit {
-            let pos = resolve_endpoint_static(doc, e, fb_e);
-            *e = ConnectorEndpoint::Free { pos };
+            *e = ConnectorEndpoint::Free { pos: pos_e };
         }
     }
     Some(updated)

@@ -111,3 +111,23 @@ S(
 // ---- Highlight while opening a new row (O) and restoring on empty Esc Esc.
 S("O: new row above is active/selected, previous row not highlighted", k("O"));
 S("Esc Esc with nothing written: highlight returns to previous row", k("Escape", "Escape"));
+
+// ---- Cross-post grouping and Shift+Enter inheritance + Tab / Shift+Tab stepping (newrow.ts).
+S(
+  "o, #reci ↵, ⇧↵: kept in Groceries and Recipes; next row inherits Recipes under the same header",
+  k("o"),
+  t("yeast #reci"),
+  k("Enter", "Shift+Enter"),
+);
+S(
+  "words, ⇧↵: second row joins under one Recipes header; ⇧Tab drops back to plain Groceries",
+  t("olive oil"),
+  k("Shift+Enter", "Shift+Tab"),
+);
+S("words, Esc Esc: kept in Groceries alone", t("napkins"), k("Escape", "Escape"));
+S(
+  "k, o (plain Groceries), Tab (adopts Recipes), words, Esc Esc: grouped under the same Recipes header",
+  k("k", "o", "Tab"),
+  t("garlic"),
+  k("Escape", "Escape"),
+);

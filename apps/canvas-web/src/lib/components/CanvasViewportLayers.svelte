@@ -34,6 +34,7 @@
   resetNonce={session.widgetView.resetNonce}
   readOnly={session.bootSession.readOnly}
   widgetsInteractive={session.widgetsInteractive}
+  cameraMoving={session.cameraMoving}
   liveHtmlInCanvas={session.liveHtmlInCanvas}
   liveCanvasHost={session.widgetBindings.liveCanvasHost}
   widgetDrag={session.widgetBindings.widgetDrag}

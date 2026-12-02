@@ -14,6 +14,7 @@ import { editableFrom, editInto, handoff } from "./edit";
 import { openContainer } from "./folding";
 import { glanceSpot } from "./glancekeys";
 import { newEntryFacts, type EntryChoices } from "./actions";
+import { otherParentsOf } from "./crossposts";
 import { perform } from "./history";
 import { orderOf } from "./orderkeys";
 import { isDaySection, isRow, type Line, type Row } from "./outline";
@@ -48,10 +49,32 @@ function endOf(i: number): string {
   return rows[j]?.key ?? "";
 }
 
-function besideRow(r: Row, before: boolean): NewRow {
+function crossPostIdsOf(r: Row): Id[] {
+  if (r.thread) return [];
+  return otherParentsOf(store.model, r.entry, r.context).map((t) => t.id);
+}
+
+function withExtra(choices: RowChoices | undefined, extra: Id[]): RowChoices | undefined {
+  if (extra.length) return { stance: null, pin: null, today: false, ...choices, extra };
+  if (!choices) return undefined;
+  const next: RowChoices = { ...choices, extra: [] };
+  return next.stance || next.pin !== null || next.today ? next : undefined;
+}
+
+function besideRow(r: Row, before: boolean, inherit: boolean): NewRow {
   const into = r.context ? { thread: r.context } : view.atGlance && isGlance(r.section) ? intoOf(glanceSpot()) : null;
   const at = before ? r.key : endOf(outline.rows.indexOf(r));
-  return { kind: "new", into, anchor: r.entry.id, before, at, above: before, depth: levelOf(r) };
+  const choices = inherit ? withExtra(undefined, crossPostIdsOf(r)) : undefined;
+  return {
+    kind: "new",
+    into,
+    anchor: r.entry.id,
+    before,
+    at,
+    above: before,
+    depth: levelOf(r),
+    ...(choices ? { choices } : {}),
+  };
 }
 
 /** On "Linked from" (backlinks aren't the thread's): the thread's last row, before that, after
@@ -68,9 +91,9 @@ function lastChild(thread: Id): NewRow {
 const inLinks = (line: Line | undefined): boolean =>
   !!line && (isRow(line) ? line.section === "links" : "heading" in line && line.heading === "links");
 
-function placeFor(line: Line | undefined, before: boolean): NewRow {
+function placeFor(line: Line | undefined, before: boolean, inherit: boolean): NewRow {
   if (view.current && inLinks(line)) return lastChild(view.current.id);
-  if (isRow(line)) return besideRow(line, before);
+  if (isRow(line)) return besideRow(line, before, inherit);
   if (line && "heading" in line && view.atGlance && isDaySection(line.heading)) {
     const into = intoOf(spotOf(line.heading, view.date));
     return { kind: "new", into, anchor: null, before: true, at: line.key, above: false, depth: 1, parent: line.key };
@@ -79,11 +102,13 @@ function placeFor(line: Line | undefined, before: boolean): NewRow {
   return { kind: "new", into: hereInto(), anchor: null, before: false, at, above: false, depth: 0 };
 }
 
-/** o (after the selected row) or O (before it): a new row there, being written. In the pins,
- *  threads and log views, where rows aren't a thread's, the entry box as before. */
-export function openNew(before: boolean): void {
+/** o (after the selected row) or O (before it): a new row there, being written. `inherit` (⇧↵)
+ *  carries the selected row's cross-post parents forward; plain o / O start under the current
+ *  view alone, with Tab adopting the preceding row's cross-post group. In the pins, threads and
+ *  log views, where rows aren't a thread's, the entry box as before. */
+export function openNew(before: boolean, inherit = false): void {
   if (view.over) focusComposer();
-  else ui.editing = placeFor(outline.selLine, before);
+  else ui.editing = placeFor(outline.selLine, before, inherit);
 }
 
 /** The thread a row goes in, and the facts that make it first if it's a period's not made yet. */
@@ -108,8 +133,8 @@ function saidFor(c: RowChoices | undefined, making: Draft[]): EntryChoices {
 
 /** The facts that keep it: made (and its period's thread first, if need be), filed where it's
  *  written and where # said, felt, pinned, on today, and placed. */
-function factsFor(row: NewRow, entry: Id, text: string): Draft[] {
-  const { thread, making } = threadFor(row.into);
+function factsFor(row: NewRow, entry: Id, text: string, target: { thread: Id | null; making: Draft[] }): Draft[] {
+  const { thread, making } = target;
   const extra = (row.choices?.extra ?? []).filter((id) => id !== thread);
   const drafts = newEntryFacts(entry, text, thread ? [thread, ...extra] : extra, saidFor(row.choices, making));
   const order = thread ? placedIn(orderOf(thread), entry, row.anchor, row.before) : undefined;
@@ -117,12 +142,15 @@ function factsFor(row: NewRow, entry: Id, text: string): Draft[] {
   return drafts;
 }
 
-/** The newly kept entry's row, preferring the parent it was written inside. */
-function keptRow(entry: Id, parent: string | undefined): Row | undefined {
+/** The newly kept entry's row, preferring the parent/thread and depth where it was written. */
+function keptRow(entry: Id, row: NewRow, thread: Id | null): Row | undefined {
   const rows = outline.rows.filter((l): l is Row => isRow(l) && l.entry.id === entry);
-  if (!parent) return rows[0];
-  const section = parent.startsWith("section:") ? parent.slice("section:".length) : null;
-  return rows.find((r) => (section ? r.section === section : r.key === `${parent}/${entry}`)) ?? rows[0];
+  if (row.parent) {
+    const section = row.parent.startsWith("section:") ? row.parent.slice("section:".length) : null;
+    const inside = rows.find((r) => (section ? r.section === section : r.key === `${row.parent}/${entry}`));
+    if (inside) return inside;
+  }
+  return rows.find((r) => r.context === thread && levelOf(r) === row.depth) ?? rows[0];
 }
 
 /** The new row kept (Esc, ⌘↵, a click away, j/k past it), and selected; `next` (⇧↵): another
@@ -140,10 +168,11 @@ export function keepNew(text: string, next: boolean): boolean {
   if (row.parent) openContainer(row.parent);
   // (Applied here as it's made, store.svelte.ts: its row is among the rows already, as they're
   // read, so it's selected in the same frame it appears in, and what follows doesn't wait.)
-  void perform("new entry", factsFor(row, entry, words));
-  const kept = keptRow(entry, row.parent);
+  const target = threadFor(row.into);
+  void perform("new entry", factsFor(row, entry, words, target));
+  const kept = keptRow(entry, row, target.thread);
   if (kept) outline.selectedKey = kept.key;
-  if (next) openNew(false);
+  if (next) openNew(false, true);
   else focusRoot();
   return true;
 }
@@ -173,15 +202,52 @@ function anchorRow(row: NewRow): Row | undefined {
   return rows.slice(0, to).findLast((l): l is Row => isRow(l) && l.entry.id === row.anchor && levelOf(l) === row.depth);
 }
 
-/** Tab on a row being written: under the row it follows, as its last. */
-function newIn(row: NewRow): NewRow | undefined {
-  const under = anchorRow(row);
-  if (!under) return undefined;
-  return { ...row, into: { thread: under.entry.id }, anchor: null, depth: row.depth + 1, parent: under.key };
+/** The sibling row visually above a new row at its level (works for both o and O). */
+function siblingAboveNew(row: NewRow): Row | undefined {
+  if (!row.before) return anchorRow(row);
+  if (row.at === null) return undefined;
+  const rows = outline.rows;
+  const i = rows.findIndex((l) => l.key === row.at);
+  const into = row.into && "thread" in row.into ? row.into.thread : null;
+  for (let j = i - 1; j >= 0; j--) {
+    const l = rows[j];
+    if (!isRow(l) || levelOf(l) < row.depth) return undefined;
+    if (levelOf(l) === row.depth) return l.context === into ? l : undefined;
+  }
+  return undefined;
 }
 
-/** ⇧Tab on a row being written: out of the row it's under, right after it (and what's in it). */
-function newOut(row: NewRow): NewRow | undefined {
+interface ShiftResult {
+  next: NewRow;
+  choices: RowChoices | undefined;
+}
+
+/** Tab on a row being written: step right one visual column — first into the preceding sibling's
+ *  cross-post group if any, then under the row it follows as its child. */
+function stepIn(row: NewRow, choices: RowChoices | undefined): ShiftResult | undefined {
+  const extra = choices?.extra ?? [];
+  const above = siblingAboveNew(row);
+  const aboveExtra = above ? crossPostIdsOf(above) : [];
+  if (extra.length === 0 && aboveExtra.length > 0) {
+    return { next: row, choices: withExtra(choices, aboveExtra) };
+  }
+  const under = anchorRow(row);
+  if (!under) return undefined;
+  const underSet = new Set(crossPostIdsOf(under));
+  const remaining = extra.filter((id) => !underSet.has(id));
+  return {
+    next: { ...row, into: { thread: under.entry.id }, anchor: null, depth: row.depth + 1, parent: under.key },
+    choices: withExtra(choices, remaining),
+  };
+}
+
+/** ⇧Tab on a row being written: step left one visual column — first out of its cross-post group,
+ *  then out of the row it's under (landing under that row's cross-post group if it has one). */
+function stepOut(row: NewRow, choices: RowChoices | undefined): ShiftResult | undefined {
+  const extra = choices?.extra ?? [];
+  if (extra.length > 0) {
+    return { next: row, choices: withExtra(choices, []) };
+  }
   const into = row.into && "thread" in row.into ? row.into.thread : null;
   const i = row.parent
     ? outline.rows.findIndex((l) => l.key === row.parent)
@@ -189,22 +255,30 @@ function newOut(row: NewRow): NewRow | undefined {
   const p = outline.rows[i];
   if (!isRow(p) || !p.context) return undefined;
   const at = endOf(i);
+  const pExtra = crossPostIdsOf(p);
   return {
-    kind: "new",
-    into: { thread: p.context },
-    anchor: p.entry.id,
-    before: false,
-    at,
-    above: false,
-    depth: row.depth - 1,
+    next: {
+      kind: "new",
+      into: { thread: p.context },
+      anchor: p.entry.id,
+      before: false,
+      at,
+      above: false,
+      depth: row.depth - 1,
+    },
+    choices: withExtra(choices, pExtra),
   };
 }
 
-/** Tab / ⇧Tab on a row being written: where it'll go, a level in or out, what's written kept. */
+/** Tab / ⇧Tab on a row being written: step right or left one visual column, text kept. */
 export function shiftNew(row: NewRow, text: string, dir: 1 | -1): void {
-  const moved = dir > 0 ? newIn(row) : newOut(row);
-  if (!moved)
-    flash(dir > 0 ? "Nothing above it at its level to go under" : "It's at the top level here already", "warn");
   const choices = ui.editing?.kind === "new" ? ui.editing.choices : undefined; // (as # left them)
-  ui.editing = { ...(moved ?? row), text, ...(choices ? { choices } : {}) };
+  const moved = dir > 0 ? stepIn(row, choices) : stepOut(row, choices);
+  if (!moved) {
+    flash(dir > 0 ? "Nothing above it at its level to go under" : "It's at the top level here already", "warn");
+    ui.editing = { ...row, text, ...(choices ? { choices } : {}) };
+    return;
+  }
+  const { choices: _prev, ...base } = moved.next;
+  ui.editing = { ...base, text, ...(moved.choices ? { choices: moved.choices } : {}) };
 }

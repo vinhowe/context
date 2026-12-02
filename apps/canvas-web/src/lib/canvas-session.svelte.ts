@@ -83,7 +83,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   liveFrameCoord: LiveFrameCoordinator | null = null;
   hoverPos: { x: number; y: number } | null = null;
   isDrawingInk = false;
-  cameraMoving = false;
+  cameraMoving = $state(false);
   dirty = true;
   wakeLoop: () => void = () => undefined;
 
@@ -111,6 +111,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
       isApple: () => this.isApple,
       isSelectReady: () => !this.bootSession.readOnly && this.toolMode === "select",
       isCaptureBusy: () => this.cameraMoving || this.canvasPointerDown || this.isDrawingInk,
+      isCameraMoving: () => this.cameraMoving,
       getSelectedIds: () => this.view.selectionOverlay.selected_ids,
       setWidgetView: (next) => {
         this.widgetView = next;
@@ -218,7 +219,12 @@ export class CanvasSessionController implements CanvasRuntimeSession {
       this.spacePanning = false;
       this.widgetCtrl.refresh();
     }
-    this.liveFrameCoord?.syncWidgets(this.widgetView.widgets, this.widgetView.active?.node_id ?? null, isActive);
+    this.liveFrameCoord?.syncWidgets(
+      this.widgetView.widgets,
+      this.widgetView.active?.node_id ?? null,
+      isActive,
+      this.cameraMoving,
+    );
   }
 
   readonly markDirty = (): void => {
