@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { GripHorizontal } from "@lucide/svelte";
+  import { Icon } from "@context/ui";
   import { onDestroy, untrack } from "svelte";
   import type { LiveHtmlInCanvasHost, WidgetDragHandlers } from "#lib/canvas-widget-bindings";
   import {
@@ -288,7 +288,7 @@
           ? 'cursor-grab opacity-95 hover:text-foreground'
           : 'cursor-grab opacity-45 hover:opacity-100 hover:text-foreground'}"
     >
-      <GripHorizontal class="size-3 shrink-0" />
+      <Icon name="grip-horizontal" class="size-3 shrink-0" />
       <span class="truncate">{p.widget.title ?? p.widget.bundle_id}</span>
     </div>
   {/if}

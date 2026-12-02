@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { ArrowLeftRight, ArrowRight, Minus, Plus, Tag } from "@lucide/svelte";
   import { type OklchColor, oklchToCss } from "#lib/color";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
-  import { Button, Separator } from "@context/ui";
+  import { Button, Icon, Separator } from "@context/ui";
   import { connectorCapPreset, formatMixedNumber, sameOklchSwatch } from "#lib/selection-style";
   import type { ConnectorCap, ConnectorStyleView, SectionStyleView } from "#lib/wasm/bridge";
 
@@ -72,7 +71,7 @@
   </div>
   <CanvasTooltip label="Thinner connector" side="top">
     <Button variant="ghost" aria-label="Thinner connector" class="px-1.5" onclick={() => p.onAdjustConnectorWidth(-1)}>
-      <Minus class="size-3.5" />
+      <Icon name="minus" class="size-3.5" />
     </Button>
   </CanvasTooltip>
   <span
@@ -84,7 +83,7 @@
   </span>
   <CanvasTooltip label="Thicker connector" side="top">
     <Button variant="ghost" aria-label="Thicker connector" class="px-1.5" onclick={() => p.onAdjustConnectorWidth(1)}>
-      <Plus class="size-3.5" />
+      <Icon name="plus" class="size-3.5" />
     </Button>
   </CanvasTooltip>
   <Separator />
@@ -97,7 +96,7 @@
       class="px-1.5"
       onclick={() => p.onSetConnectorCaps("none", "none")}
     >
-      <Minus class="size-3.5" />
+      <Icon name="minus" class="size-3.5" />
     </Button>
   </CanvasTooltip>
   <CanvasTooltip label="End arrow" side="top">
@@ -109,7 +108,7 @@
       class="px-1.5"
       onclick={() => p.onSetConnectorCaps("none", "arrow")}
     >
-      <ArrowRight class="size-3.5" />
+      <Icon name="arrow-right" class="size-3.5" />
     </Button>
   </CanvasTooltip>
   <CanvasTooltip label="Both arrows" side="top">
@@ -121,7 +120,7 @@
       class="px-1.5"
       onclick={() => p.onSetConnectorCaps("arrow", "arrow")}
     >
-      <ArrowLeftRight class="size-3.5" />
+      <Icon name="move-h" class="size-3.5" />
     </Button>
   </CanvasTooltip>
   <CanvasTooltip label="Edit connector label" side="top">
@@ -132,7 +131,7 @@
       class="px-1.5"
       onclick={p.onEditConnectorLabel}
     >
-      <Tag class="size-3.5" />
+      <Icon name="tag" class="size-3.5" />
     </Button>
   </CanvasTooltip>
 {/if}

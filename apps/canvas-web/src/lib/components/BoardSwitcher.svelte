@@ -1,6 +1,5 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
-  import { Archive, FolderPlus, Plus, Search, X } from "@lucide/svelte";
   import { tick, untrack } from "svelte";
   import { submitSwitcherForm, toggleBoardArchived } from "#lib/board-switcher-actions";
   import {
@@ -19,7 +18,7 @@
   import BoardSwitcherFolders from "#lib/components/BoardSwitcherFolders.svelte";
   import BoardSwitcherForms from "#lib/components/BoardSwitcherForms.svelte";
   import BoardSwitcherRow from "#lib/components/BoardSwitcherRow.svelte";
-  import { Button, Kbd } from "@context/ui";
+  import { Button, Icon, Kbd } from "@context/ui";
 
   interface Props {
     open: boolean;
@@ -229,7 +228,7 @@
         </div>
         <div class="flex items-center gap-1">
           <Button data-folder-create variant="outline" onclick={() => (form = { kind: "create_folder", name: "" })}>
-            <FolderPlus class="size-3.5" />
+            <Icon name="folder-plus" class="size-3.5" />
             <Copy id="folders.new_folder" />
           </Button>
           <Button
@@ -243,11 +242,11 @@
                 tagsText: "",
               })}
           >
-            <Plus class="size-3.5" />
+            <Icon name="plus" class="size-3.5" />
             <Copy id="boards.new_board" />
           </Button>
           <Button size="icon" variant="ghost" aria-label="Close board switcher" onclick={onClose}>
-            <X class="size-3.5" />
+            <Icon name="x" class="size-3.5" />
           </Button>
         </div>
       </div>
@@ -273,7 +272,7 @@
         <div
           class="flex h-8 min-w-32 flex-1 items-center gap-2 rounded-control border border-border bg-background px-2.5"
         >
-          <Search class="size-3.5 shrink-0 text-muted-foreground" />
+          <Icon name="search" class="size-3.5 shrink-0 text-muted-foreground" />
           <input
             bind:this={filterEl}
             bind:value={query}
@@ -288,7 +287,7 @@
           class="h-8"
           onclick={() => (showArchived = !showArchived)}
         >
-          <Archive class="size-3.5" />
+          <Icon name="archive" class="size-3.5" />
           <Copy id="boards.show_archived" />
         </Button>
       </div>

@@ -12,7 +12,7 @@ const SCOPED_AGENT_CONTEXT_MAX_BYTES = 3_000;
 const CATALOG_ENTRY_RE = /^\[entries\."([^"]+)"\]/gm;
 const COPY_REF_RE = /(?:<Copy\b[^>]*\bid|<Text\b[^>]*\bid|\bcopyId)\s*=\s*["']([a-z][a-z0-9_.-]+)["']/g;
 const COPY_FN_REF_RE = /\b(?:copy|variant)\(\s*["']([a-z][a-z0-9_.-]+)["']/g;
-const ALLOWED_AGENTS_UI_PRIMITIVES = new Set(["badge", "button", "floatingbar", "kbd", "separator"]);
+const ALLOWED_AGENTS_UI_PRIMITIVES = new Set(["badge", "button", "floatingbar", "icon", "icons", "kbd", "separator"]);
 const DOC_BACKTICK_PATH_RE =
   /`((?:apps|packages|crates|scripts|docs|copy|hub|ops|src|tests|native)\/[A-Za-z0-9_./-]+)`/g;
 const DOC_FENCE_RE = /```[\s\S]*?```/g;
@@ -97,7 +97,7 @@ export function checkAgentsUiPrimitives(names: readonly string[], baseDir = "pac
       line: 1,
       rule: "invariant/agents-ui-primitives",
       subject: stem,
-      message: `Disallowed primitive \`${name}\` in ${baseDir} (focus-trapping controls break vim key ownership; allowed: badge, button, floatingbar, kbd, separator).`,
+      message: `Disallowed primitive \`${name}\` in ${baseDir} (focus-trapping controls break vim key ownership; allowed: badge, button, floatingbar, icon, icons, kbd, separator).`,
     });
   }
   return out;

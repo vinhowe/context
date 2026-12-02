@@ -1,9 +1,8 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
-  import { Download, Eye, Layers, Redo2, Search, Share2, Undo2 } from "@lucide/svelte";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import PresenceAvatars from "#lib/components/PresenceAvatars.svelte";
-  import { Button, FloatingBar, Separator } from "@context/ui";
+  import { Button, FloatingBar, Icon, Separator } from "@context/ui";
   import type { SyncStatus } from "#lib/sync";
   import type { PeerCursor } from "#lib/wasm/bridge";
 
@@ -81,7 +80,7 @@
           class="size-7 min-w-0 p-0 text-muted-foreground hover:text-foreground md:h-7 md:w-auto md:gap-1.5 md:px-2"
           onclick={onOpenBoardSwitcher}
         >
-          <Layers class="size-3.5 shrink-0" />
+          <Icon name="layers" class="size-3.5 shrink-0" />
           <span class="sr-only"><Copy id="boards.switcher_button" /></span>
           <span class="hidden min-w-0 max-w-20 truncate md:inline lg:max-w-28 xl:max-w-36">{currentBoardTitle}</span>
         </Button>
@@ -95,7 +94,7 @@
         class="size-7 p-0 text-muted-foreground hover:text-foreground"
         onclick={onOpenPalette}
       >
-        <Search class="size-3.5" />
+        <Icon name="search" class="size-3.5" />
       </Button>
     </CanvasTooltip>
   </FloatingBar>
@@ -123,13 +122,13 @@
 
     {#if readOnly}
       <span class="ui-trim inline-flex h-7 items-center gap-1.5 px-2 text-xs font-medium text-muted-foreground">
-        <Eye class="size-3.5" />
+        <Icon name="eye" class="size-3.5" />
         <Copy id="toolbar.view_only" />
       </span>
     {:else}
       <CanvasTooltip label="Undo" shortcut={isApple ? "⌘Z" : "Ctrl+Z"} side="bottom" disabled={!canUndo}>
         <Button variant="ghost" disabled={!canUndo} aria-label="Undo" class="size-7 p-0" onclick={onUndo}>
-          <Undo2 class="size-3.5" />
+          <Icon name="undo" class="size-3.5" />
         </Button>
       </CanvasTooltip>
 
@@ -141,7 +140,7 @@
         disabled={!canRedo}
       >
         <Button variant="ghost" disabled={!canRedo} aria-label="Redo" class="size-7 p-0" onclick={onRedo}>
-          <Redo2 class="size-3.5" />
+          <Icon name="redo" class="size-3.5" />
         </Button>
       </CanvasTooltip>
 
@@ -150,14 +149,14 @@
 
         <CanvasTooltip label="Export trace" side="bottom">
           <Button variant="ghost" class="hidden px-2 md:inline-flex" onclick={() => onRunAction("dev.export_trace")}>
-            <Download class="size-3.5" />
+            <Icon name="download" class="size-3.5" />
             <Copy id="toolbar.export_trace" />
           </Button>
         </CanvasTooltip>
 
         <CanvasTooltip label="Share board" side="bottom" align="end">
           <Button variant="outline" class="size-7 p-0 md:h-7 md:w-auto md:px-2" onclick={onOpenShare}>
-            <Share2 class="size-3.5" />
+            <Icon name="share" class="size-3.5" />
             <span class="sr-only md:not-sr-only"><Copy id="toolbar.share" /></span>
           </Button>
         </CanvasTooltip>

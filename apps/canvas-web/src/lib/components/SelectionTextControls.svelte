@@ -1,9 +1,8 @@
 <script lang="ts">
   import { copyText, getCopyStore } from "@context/dev-review";
-  import { MoveHorizontal, MoveVertical, Scan, TextAlignCenter, TextAlignEnd, TextAlignStart } from "@lucide/svelte";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import SelectionTextSizeControl from "#lib/components/SelectionTextSizeControl.svelte";
-  import { Button, Separator } from "@context/ui";
+  import { Button, Icon, Separator } from "@context/ui";
   import { fontClassForVoice } from "#lib/live-preview-theme";
   import { capCenteredBaselinePx, FONT_VOICE_OPTIONS, TEXT_SIZING_OPTIONS } from "#lib/selection-style";
   import type { TextAlign, TextFont, TextSizing, TextStyleView } from "#lib/wasm/bridge";
@@ -59,7 +58,7 @@
     class="px-1.5"
     onclick={() => p.onSetAlign("left")}
   >
-    <TextAlignStart class="size-3.5" />
+    <Icon name="text-align-left" class="size-3.5" />
   </Button>
 </CanvasTooltip>
 <CanvasTooltip label="Align center" side="top">
@@ -70,7 +69,7 @@
     class="px-1.5"
     onclick={() => p.onSetAlign("center")}
   >
-    <TextAlignCenter class="size-3.5" />
+    <Icon name="text-align-center" class="size-3.5" />
   </Button>
 </CanvasTooltip>
 <CanvasTooltip label="Align right" side="top">
@@ -81,7 +80,7 @@
     class="px-1.5"
     onclick={() => p.onSetAlign("right")}
   >
-    <TextAlignEnd class="size-3.5" />
+    <Icon name="text-align-right" class="size-3.5" />
   </Button>
 </CanvasTooltip>
 
@@ -107,11 +106,11 @@
         onclick={() => p.onSetTextSizing(opt.id)}
       >
         {#if opt.id === "auto_width"}
-          <MoveHorizontal class="size-3.5" />
+          <Icon name="move-h" class="size-3.5" />
         {:else if opt.id === "auto_height"}
-          <MoveVertical class="size-3.5" />
+          <Icon name="move-v" class="size-3.5" />
         {:else}
-          <Scan class="size-3.5" />
+          <Icon name="scan" class="size-3.5" />
         {/if}
       </Button>
     </CanvasTooltip>

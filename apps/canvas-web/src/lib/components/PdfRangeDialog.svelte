@@ -1,8 +1,7 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
-  import { X } from "@lucide/svelte";
   import { tick } from "svelte";
-  import { Button } from "@context/ui";
+  import { Button, Icon } from "@context/ui";
   import { parsePdfPageRange } from "#lib/media/media-import-helpers";
   import type { PdfRangePromptState } from "#lib/media/media-import-ui";
 
@@ -105,7 +104,7 @@
           </p>
         </div>
         <Button size="icon" variant="ghost" aria-label={closeLabel} onclick={p.onCancel}>
-          <X class="size-3.5" />
+          <Icon name="x" class="size-3.5" />
         </Button>
       </div>
 

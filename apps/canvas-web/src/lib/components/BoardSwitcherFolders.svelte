@@ -1,9 +1,8 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Folder, Pencil, Trash } from "@lucide/svelte";
   import type { FolderFilter } from "#lib/board-switcher-model";
   import type { FolderSummary } from "#lib/boards-api";
-  import { Button } from "@context/ui";
+  import { Button, Icon } from "@context/ui";
 
   interface Props {
     folders: FolderSummary[];
@@ -29,12 +28,12 @@
         class="h-6 px-2"
         onclick={() => onSelectFilter({ kind: "folder", folderId: folder.id })}
       >
-        <Folder class="size-3" />
+        <Icon name="folder" class="size-3" />
         <span>{folder.name}</span>
         <span class="text-[11px] opacity-65 tabular-nums">{folder.board_count}</span>
       </Button>
       <Button size="icon" variant="ghost" class="size-6" title="Rename folder" onclick={() => onRenameFolder(folder)}>
-        <Pencil class="size-3" />
+        <Icon name="pencil" class="size-3" />
       </Button>
       <Button
         size="icon"
@@ -43,7 +42,7 @@
         title="Delete folder"
         onclick={() => onDeleteFolder(folder)}
       >
-        <Trash class="size-3" />
+        <Icon name="trash" class="size-3" />
       </Button>
     </div>
   {/each}

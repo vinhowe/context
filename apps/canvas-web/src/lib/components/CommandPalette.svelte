@@ -1,9 +1,8 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
-  import { Check, FileSearch, Layers, Minus, Search } from "@lucide/svelte";
   import { tick } from "svelte";
   import { type BoardSearchHit, type BoardSummary, searchWorkspace } from "#lib/boards-api";
-  import { Kbd } from "@context/ui";
+  import { Icon, Kbd } from "@context/ui";
   import ShortcutHint from "#lib/components/ShortcutHint.svelte";
   import { buildPaletteItems, type PaletteItem, resolvePaletteKeyAction, stepPaletteIndex } from "#lib/palette-model";
   import type { ActionDescriptor } from "#lib/wasm/bridge";
@@ -157,7 +156,7 @@
       class="flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-[var(--radius-panel)] border border-border bg-surface/95 p-1 shadow-xl backdrop-blur-xl"
     >
       <div class="flex h-9 shrink-0 items-center gap-2 border-b border-border px-2.5">
-        <Search class="size-3.5 shrink-0 text-muted-foreground" />
+        <Icon name="search" class="size-3.5 shrink-0 text-muted-foreground" />
         <input
           bind:this={inputEl}
           bind:value={query}
@@ -212,9 +211,9 @@
                         : 'border-foreground/30 bg-transparent'}"
                     >
                       {#if checkMixed}
-                        <Minus class="size-2.5" strokeWidth={2.75} />
+                        <Icon name="minus" class="size-2.5" strokeWidth={2.75} />
                       {:else if check.checked}
-                        <Check class="size-2.5" strokeWidth={2.75} />
+                        <Icon name="check" class="size-2.5" strokeWidth={2.75} />
                       {/if}
                     </span>
                   {:else if check?.kind === "radio" && check.checked}
@@ -223,7 +222,7 @@
                       data-palette-radio-check="active"
                       class="flex shrink-0 items-center justify-center text-foreground"
                     >
-                      <Check class="size-3.5" strokeWidth={2.25} />
+                      <Icon name="check" class="size-3.5" strokeWidth={2.25} />
                     </span>
                   {/if}
                   <span class="truncate font-medium"><Copy id={item.action.copy_id} /></span>
@@ -241,7 +240,7 @@
                 </span>
               {:else if item.kind === "board"}
                 <span class="flex min-w-0 items-center gap-2 truncate">
-                  <Layers class="size-3.5 shrink-0 text-muted-foreground" />
+                  <Icon name="layers" class="size-3.5 shrink-0 text-muted-foreground" />
                   <span class="truncate font-medium">{item.board.title}</span>
                   {#if item.board.id === activeBoardId}
                     <span class="rounded-sm border border-border bg-surface px-1 py-0.5 text-[10px]">
@@ -253,7 +252,7 @@
               {:else}
                 <span class="flex min-w-0 flex-1 flex-col truncate">
                   <span class="flex items-center gap-1.5 truncate font-medium">
-                    <FileSearch class="size-3.5 shrink-0 text-muted-foreground" />
+                    <Icon name="file-search" class="size-3.5 shrink-0 text-muted-foreground" />
                     <span class="truncate">{item.hit.board_title}</span>
                   </span>
                   {#if item.hit.snippet}

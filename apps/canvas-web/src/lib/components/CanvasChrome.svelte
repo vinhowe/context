@@ -1,7 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Button } from "@context/ui";
-  import { X } from "@lucide/svelte";
+  import { Button, Icon } from "@context/ui";
   import type { CanvasSessionController } from "#lib/canvas-session.svelte";
   import AgentTurnBanner from "#lib/components/AgentTurnBanner.svelte";
   import BoardSwitcher from "#lib/components/BoardSwitcher.svelte";
@@ -101,7 +100,7 @@
           aria-label="Dismiss notice"
           onclick={session.dismissDeletedNotice}
         >
-          <X class="size-3" />
+          <Icon name="x" class="size-3" />
         </Button>
       </div>
     </div>
@@ -115,7 +114,7 @@
       >
         <Copy id={mediaUi.noticeCopyId} />
         <Button size="icon" variant="ghost" class="size-5" aria-label="Dismiss notice" onclick={dismissMediaNotice}>
-          <X class="size-3" />
+          <Icon name="x" class="size-3" />
         </Button>
       </div>
     </div>

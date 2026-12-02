@@ -1,9 +1,8 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Plus } from "@lucide/svelte";
   import { hexToOklch, oklchToCss } from "#lib/color";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
-  import { Button, FloatingBar, Separator } from "@context/ui";
+  import { Button, FloatingBar, Icon, Separator } from "@context/ui";
   import type { ToolMode } from "#lib/input";
   import type { EraserMode, ToolPrefsSnapshot } from "#lib/wasm/bridge";
 
@@ -126,7 +125,7 @@
         <label
           class="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-foreground transition-colors hover:bg-muted"
         >
-          <Plus class="size-3.5" />
+          <Icon name="plus" class="size-3.5" />
           <span class="sr-only"><Copy id="tool.add_color" /></span>
           <input type="color" value="#6355e8" class="sr-only" onchange={handleColorInput} />
         </label>

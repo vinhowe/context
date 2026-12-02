@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Icon } from "@context/ui";
   import { Copy } from "@context/dev-review";
-  import { ArrowBigUp, Command, Option } from "@lucide/svelte";
   import { onDestroy, type Snippet } from "svelte";
   import { canvasTooltipGroup, computeTooltipPlacement, type TooltipPlacementResult } from "#lib/canvas-tooltip-state";
   import { parseShortcutKeys } from "#lib/shortcut-keys";
@@ -176,13 +176,13 @@
               class="ui-trim inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-sm border border-background/20 bg-background/15 px-1 font-sans text-[10px] leading-none font-medium text-background/95 [&_svg]:size-2.5"
             >
               {#if key === "⌘"}
-                <Command aria-hidden="true" />
+                <Icon name="command" aria-hidden="true" />
                 <span class="sr-only">Command</span>
               {:else if key === "⇧"}
-                <ArrowBigUp aria-hidden="true" />
+                <Icon name="shift" aria-hidden="true" />
                 <span class="sr-only">Shift</span>
               {:else if key === "⌥"}
-                <Option aria-hidden="true" />
+                <Icon name="option" aria-hidden="true" />
                 <span class="sr-only">Option</span>
               {:else}
                 <span>{key}</span>

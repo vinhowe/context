@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Icon } from "@context/ui";
   import { Copy } from "@context/dev-review";
-  import { Check, RefreshCw, ScanSearch, ShieldAlert } from "@lucide/svelte";
   import { untrack } from "svelte";
   import { getCanvasHostConfig } from "#lib/host-config";
   import {
@@ -188,14 +188,14 @@
         class="inline-flex items-center rounded border border-border px-1.5 py-0.5 text-foreground hover:bg-accent"
         aria-label="Reload live frame"
       >
-        <RefreshCw class="size-3" />
+        <Icon name="refresh" class="size-3" />
       </button>
       <button
         type="button"
         onclick={() => void runDesignLint()}
         class="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 font-medium text-foreground hover:bg-accent"
       >
-        <ScanSearch class="size-3" />
+        <Icon name="scan-search" class="size-3" />
         <span>Lint</span>
       </button>
     {/if}
@@ -205,7 +205,7 @@
       onclick={() => p.onDone()}
       class="inline-flex items-center gap-1 rounded border border-border bg-surface px-2 py-0.5 font-medium text-foreground hover:bg-accent"
     >
-      <Check class="size-3" />
+      <Icon name="check" class="size-3" />
       <span>Done</span>
     </button>
   </form>
@@ -229,7 +229,7 @@
         </div>
         {#each lintReport.issues as issue, i (i)}
           <div class="flex items-start gap-1.5 py-0.5 text-muted-foreground">
-            <ShieldAlert class="mt-0.5 size-3 shrink-0 text-amber-500" />
+            <Icon name="shield-alert" class="mt-0.5 size-3 shrink-0 text-draft" />
             <span>{issue.message}</span>
           </div>
         {/each}
@@ -265,7 +265,7 @@
         data-live-frame-offline
         class="absolute inset-x-3 bottom-3 flex items-center gap-2 rounded-md border border-amber-500/40 bg-surface/95 px-2.5 py-1.5 text-xs text-foreground shadow-sm backdrop-blur-sm"
       >
-        <ShieldAlert class="size-3.5 shrink-0 text-amber-500" />
+        <Icon name="shield-alert" class="size-3.5 shrink-0 text-draft" />
         <span class="min-w-0 truncate">
           <Copy
             id="live_frame.unreachable_snapshot"

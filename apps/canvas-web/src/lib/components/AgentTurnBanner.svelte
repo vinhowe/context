@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Icon } from "@context/ui";
   import { Copy } from "@context/dev-review";
-  import { Cpu, RotateCcw, X } from "@lucide/svelte";
   import { onDestroy } from "svelte";
   import {
     type ActiveAgentTurn,
@@ -42,7 +42,7 @@
       data-agent-turn-banner={active.turnId}
       class="pointer-events-auto inline-flex h-8 max-w-full items-center gap-2 rounded-panel border border-border bg-surface/95 pr-1.5 pl-2.5 text-xs font-medium text-foreground shadow-md backdrop-blur-md"
     >
-      <Cpu class="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+      <Icon name="cpu" class="size-3.5 shrink-0 text-primary" aria-hidden="true" />
       <span class="truncate">
         <Copy id="agent.turn_committed" params={{ count: active.opCount }} />
       </span>
@@ -53,7 +53,7 @@
         onclick={() => void undoActiveAgentTurn()}
         class="inline-flex h-6 items-center gap-1 rounded-control border border-border bg-background px-2 text-xs font-medium text-foreground hover:bg-accent disabled:opacity-50"
       >
-        <RotateCcw class="size-3" aria-hidden="true" />
+        <Icon name="rotate-ccw" class="size-3" aria-hidden="true" />
         <Copy id="agent.turn_undo_button" />
       </button>
       <button
@@ -62,7 +62,7 @@
         onclick={() => dismissAgentTurn()}
         class="inline-flex size-6 items-center justify-center rounded-control text-muted-foreground hover:bg-accent hover:text-foreground"
       >
-        <X class="size-3" aria-hidden="true" />
+        <Icon name="x" class="size-3" aria-hidden="true" />
       </button>
     </div>
   </div>

@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { Button, FloatingBar } from "@context/ui";
-  import { Activity, X } from "@lucide/svelte";
+  import { Button, FloatingBar, Icon } from "@context/ui";
   import { onMount } from "svelte";
   import type { StressPresetId } from "#lib/dev-stress-board";
   import { getCanvasHostConfig } from "#lib/host-config";
@@ -255,7 +254,7 @@
         aria-label="Hide FPS graph"
         onclick={() => setVisible(false)}
       >
-        <X class="size-3.5" />
+        <Icon name="x" class="size-3.5" />
       </Button>
     </FloatingBar>
   </div>
@@ -273,7 +272,7 @@
         aria-label="Show FPS graph"
         onclick={() => setVisible(true)}
       >
-        <Activity class="size-3.5" />
+        <Icon name="activity" class="size-3.5" />
       </Button>
     </FloatingBar>
   </div>

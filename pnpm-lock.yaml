@@ -341,9 +341,6 @@ importers:
       '@context/ui-theme':
         specifier: workspace:*
         version: link:../../packages/ui-theme
-      '@lucide/svelte':
-        specifier: 'catalog:'
-        version: 1.81.0(svelte@5.59.2(@typescript-eslint/types@8.74.0))
       '@replit/codemirror-vim':
         specifier: 'catalog:'
         version: 6.4.0(@codemirror/commands@6.11.0)(@codemirror/language@6.13.1)(@codemirror/search@6.7.1)(@codemirror/state@6.7.1)(@codemirror/view@6.43.9)

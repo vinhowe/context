@@ -1,8 +1,7 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
-  import { Check, Copy as CopyIcon, Eye, Link2, Pencil, Trash, X } from "@lucide/svelte";
   import { showCanvasToast } from "#lib/canvas-toast-state";
-  import { Button } from "@context/ui";
+  import { Button, Icon } from "@context/ui";
   import {
     createShareLink,
     formatExpiryRemaining,
@@ -158,7 +157,7 @@
           <p class="mt-0.5 text-xs text-muted-foreground"><Copy id="share.subtitle" /></p>
         </div>
         <Button size="icon" variant="ghost" aria-label="Close share dialog" onclick={onClose}>
-          <X class="size-3.5" />
+          <Icon name="x" class="size-3.5" />
         </Button>
       </div>
 
@@ -177,7 +176,7 @@
               class="h-6 px-2 text-xs"
               onclick={() => (role = "view")}
             >
-              <Eye class="size-3" />
+              <Icon name="eye" class="size-3" />
               <Copy id="share.role_view" />
             </Button>
             <Button
@@ -185,7 +184,7 @@
               class="h-6 px-2 text-xs"
               onclick={() => (role = "edit")}
             >
-              <Pencil class="size-3" />
+              <Icon name="pencil" class="size-3" />
               <Copy id="share.role_edit" />
             </Button>
           </div>
@@ -218,7 +217,7 @@
         </label>
 
         <Button variant="default" disabled={!configured || busy} class="h-8 w-full" onclick={handleCreate}>
-          <Link2 class="size-3.5" />
+          <Icon name="link" class="size-3.5" />
           {#if busy}
             <Copy id="share.creating" />
           {:else}
@@ -228,7 +227,7 @@
 
         {#if copiedJti}
           <div class="flex items-center gap-1.5 text-xs text-foreground">
-            <Check class="size-3.5" />
+            <Icon name="check" class="size-3.5" />
             <Copy id="share.copied" />
           </div>
         {/if}
@@ -278,14 +277,14 @@
                   {#if url}
                     <Button size="icon" variant="ghost" title="Copy link" onclick={() => copyUrl(url, item.jti)}>
                       {#if copiedJti === item.jti}
-                        <Check class="size-3.5" />
+                        <Icon name="check" class="size-3.5" />
                       {:else}
-                        <CopyIcon class="size-3.5" />
+                        <Icon name="copy" class="size-3.5" />
                       {/if}
                     </Button>
                   {/if}
                   <Button size="icon" variant="ghost" title="Revoke link" onclick={() => handleRevoke(item.jti)}>
-                    <Trash class="size-3.5" />
+                    <Icon name="trash" class="size-3.5" />
                   </Button>
                 </div>
               </div>

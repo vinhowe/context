@@ -1,25 +1,12 @@
 <script lang="ts">
   import { copyText, getCopyStore } from "@context/dev-review";
-  import {
-    ArrowDown,
-    ArrowUp,
-    Copy as CopyIcon,
-    Group,
-    Lock,
-    LockOpen,
-    Minus,
-    Plus,
-    Proportions,
-    Trash,
-    Ungroup,
-  } from "@lucide/svelte";
   import type { SelectionStyleActions } from "#lib/canvas-actions";
   import { type OklchColor, oklchToCss } from "#lib/color";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import SelectionAlignControls from "#lib/components/SelectionAlignControls.svelte";
   import SelectionStyleSwatches from "#lib/components/SelectionStyleSwatches.svelte";
   import SelectionTextControls from "#lib/components/SelectionTextControls.svelte";
-  import { Button, FloatingBar, Separator } from "@context/ui";
+  import { Button, FloatingBar, Icon, Separator } from "@context/ui";
   import { formatMixedNumber, sameOklchSwatch } from "#lib/selection-style";
   import type { ConnectorStyleView, InkStyleView, SectionStyleView, TextStyleView } from "#lib/wasm/bridge";
   import type { ContextAction } from "#lib/wasm/types";
@@ -116,7 +103,7 @@
       </div>
       <CanvasTooltip label="Thinner stroke" side="top">
         <Button variant="ghost" aria-label="Thinner stroke" class="px-1.5" onclick={onThinStroke}>
-          <Minus class="size-3.5" />
+          <Icon name="minus" class="size-3.5" />
         </Button>
       </CanvasTooltip>
       <span
@@ -128,7 +115,7 @@
       </span>
       <CanvasTooltip label="Thicker stroke" side="top">
         <Button variant="ghost" aria-label="Thicker stroke" class="px-1.5" onclick={onThickStroke}>
-          <Plus class="size-3.5" />
+          <Icon name="plus" class="size-3.5" />
         </Button>
       </CanvasTooltip>
     {/if}
@@ -168,9 +155,9 @@
               onclick={() => p.onRunAction("arrange.toggle_lock")}
             >
               {#if isMediaLocked}
-                <LockOpen class="size-3.5" />
+                <Icon name="lock-open" class="size-3.5" />
               {:else}
-                <Lock class="size-3.5" />
+                <Icon name="lock" class="size-3.5" />
               {/if}
             </Button>
           </CanvasTooltip>
@@ -185,7 +172,7 @@
               class="px-1.5"
               onclick={() => p.onRunAction("arrange.toggle_aspect_lock")}
             >
-              <Proportions class="size-3.5" />
+              <Icon name="proportions" class="size-3.5" />
             </Button>
           </CanvasTooltip>
         {/if}
@@ -198,7 +185,7 @@
               class="px-1.5"
               onclick={() => p.onRunAction("arrange.group")}
             >
-              <Group class="size-3.5" />
+              <Icon name="group" class="size-3.5" />
             </Button>
           </CanvasTooltip>
         {/if}
@@ -211,7 +198,7 @@
               class="px-1.5"
               onclick={() => p.onRunAction("arrange.ungroup")}
             >
-              <Ungroup class="size-3.5" />
+              <Icon name="ungroup" class="size-3.5" />
             </Button>
           </CanvasTooltip>
         {/if}
@@ -224,7 +211,7 @@
             class="px-1.5"
             onclick={() => p.onRunAction("edit.duplicate_selection")}
           >
-            <CopyIcon class="size-3.5" />
+            <Icon name="copy" class="size-3.5" />
           </Button>
         </CanvasTooltip>
         <CanvasTooltip
@@ -241,7 +228,7 @@
             class="px-1.5"
             onclick={() => p.onRunAction("arrange.bring_forward")}
           >
-            <ArrowUp class="size-3.5" />
+            <Icon name="arrow-up" class="size-3.5" />
           </Button>
         </CanvasTooltip>
         <CanvasTooltip
@@ -258,7 +245,7 @@
             class="px-1.5"
             onclick={() => p.onRunAction("arrange.send_backward")}
           >
-            <ArrowDown class="size-3.5" />
+            <Icon name="arrow-down" class="size-3.5" />
           </Button>
         </CanvasTooltip>
         <CanvasTooltip
@@ -276,7 +263,7 @@
             class="px-1.5 text-red-500 hover:bg-red-500/10 hover:text-red-500"
             onclick={() => p.onRunAction("edit.delete_selection")}
           >
-            <Trash class="size-3.5" />
+            <Icon name="trash" class="size-3.5" />
           </Button>
         </CanvasTooltip>
       </div>

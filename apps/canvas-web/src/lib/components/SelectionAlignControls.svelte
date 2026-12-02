@@ -1,16 +1,6 @@
 <script lang="ts">
-  import {
-    AlignCenterHorizontal,
-    AlignCenterVertical,
-    AlignEndHorizontal,
-    AlignEndVertical,
-    AlignHorizontalDistributeCenter,
-    AlignStartHorizontal,
-    AlignStartVertical,
-    AlignVerticalDistributeCenter,
-  } from "@lucide/svelte";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
-  import { Button, Separator } from "@context/ui";
+  import { Button, Icon, Separator } from "@context/ui";
 
   interface Props {
     selectedCount: number;
@@ -35,7 +25,7 @@
       class={btnClass}
       onclick={() => p.onRunAction("arrange.align_left")}
     >
-      <AlignStartVertical class="size-3.5" />
+      <Icon name="align-left" class="size-3.5" />
     </Button>
   </CanvasTooltip>
   <CanvasTooltip label="Align Horizontal Centers" side="top" disabled={Boolean(p.disabled)}>
@@ -47,7 +37,7 @@
       class={btnClass}
       onclick={() => p.onRunAction("arrange.align_center")}
     >
-      <AlignCenterVertical class="size-3.5" />
+      <Icon name="align-center-h" class="size-3.5" />
     </Button>
   </CanvasTooltip>
   <CanvasTooltip label="Align Right" side="top" disabled={Boolean(p.disabled)}>
@@ -59,7 +49,7 @@
       class={btnClass}
       onclick={() => p.onRunAction("arrange.align_right")}
     >
-      <AlignEndVertical class="size-3.5" />
+      <Icon name="align-right" class="size-3.5" />
     </Button>
   </CanvasTooltip>
   <CanvasTooltip label="Align Top" side="top" disabled={Boolean(p.disabled)}>
@@ -71,7 +61,7 @@
       class={btnClass}
       onclick={() => p.onRunAction("arrange.align_top")}
     >
-      <AlignStartHorizontal class="size-3.5" />
+      <Icon name="align-top" class="size-3.5" />
     </Button>
   </CanvasTooltip>
   <CanvasTooltip label="Align Vertical Centers" side="top" disabled={Boolean(p.disabled)}>
@@ -83,7 +73,7 @@
       class={btnClass}
       onclick={() => p.onRunAction("arrange.align_middle")}
     >
-      <AlignCenterHorizontal class="size-3.5" />
+      <Icon name="align-center-v" class="size-3.5" />
     </Button>
   </CanvasTooltip>
   <CanvasTooltip label="Align Bottom" side="top" disabled={Boolean(p.disabled)}>
@@ -95,7 +85,7 @@
       class={btnClass}
       onclick={() => p.onRunAction("arrange.align_bottom")}
     >
-      <AlignEndHorizontal class="size-3.5" />
+      <Icon name="align-bottom" class="size-3.5" />
     </Button>
   </CanvasTooltip>
   <CanvasTooltip label="Distribute Horizontally" side="top" disabled={isDistributeDisabled}>
@@ -107,7 +97,7 @@
       class={btnClass}
       onclick={() => p.onRunAction("arrange.distribute_horizontal")}
     >
-      <AlignHorizontalDistributeCenter class="size-3.5" />
+      <Icon name="distribute-h" class="size-3.5" />
     </Button>
   </CanvasTooltip>
   <CanvasTooltip label="Distribute Vertically" side="top" disabled={isDistributeDisabled}>
@@ -119,7 +109,7 @@
       class={btnClass}
       onclick={() => p.onRunAction("arrange.distribute_vertical")}
     >
-      <AlignVerticalDistributeCenter class="size-3.5" />
+      <Icon name="distribute-v" class="size-3.5" />
     </Button>
   </CanvasTooltip>
 </div>

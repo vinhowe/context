@@ -20,8 +20,8 @@ void describe("SelectionBar, PdfRangeDialog, CanvasChrome & copy/catalog.toml", 
     const server = compileSvelte("SelectionBar.svelte", "server");
 
     assert.equal(/\bUnlock\b/.test(source), false, "SelectionBar must not import deprecated Lucide Unlock");
-    assert.match(source, /\bLock\b/);
-    assert.match(source, /\bLockOpen\b/);
+    assert.match(source, /name="lock"/);
+    assert.match(source, /name="lock-open"/);
     assert.match(source, /data-selection-action="toggle_lock"/);
     assert.match(
       source,

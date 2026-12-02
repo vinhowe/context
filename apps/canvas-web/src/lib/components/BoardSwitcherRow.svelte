@@ -1,8 +1,7 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Archive, ArchiveArrowUp, Pencil, Trash } from "@lucide/svelte";
   import type { BoardSummary } from "#lib/boards-api";
-  import { Button } from "@context/ui";
+  import { Button, Icon } from "@context/ui";
 
   interface Props {
     board: BoardSummary;
@@ -54,7 +53,7 @@
   </button>
   <div class="flex shrink-0 items-center gap-0.5">
     <Button size="icon" variant="ghost" title="Edit board" onclick={onEdit}>
-      <Pencil class="size-3.5" />
+      <Icon name="pencil" class="size-3.5" />
     </Button>
     <Button
       size="icon"
@@ -63,9 +62,9 @@
       onclick={onToggleArchive}
     >
       {#if board.archived}
-        <ArchiveArrowUp class="size-3.5" />
+        <Icon name="archive-restore" class="size-3.5" />
       {:else}
-        <Archive class="size-3.5" />
+        <Icon name="archive" class="size-3.5" />
       {/if}
     </Button>
     <Button
@@ -76,7 +75,7 @@
       title="Delete board"
       onclick={onDelete}
     >
-      <Trash class="size-3.5" />
+      <Icon name="trash" class="size-3.5" />
     </Button>
   </div>
 </div>

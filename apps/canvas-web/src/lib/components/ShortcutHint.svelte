@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { Kbd, cn } from "@context/ui";
-  import { ArrowBigUp, Command, Option } from "@lucide/svelte";
+  import { Icon, Kbd, cn } from "@context/ui";
   import { parseShortcutKeys } from "#lib/shortcut-keys";
 
   interface Props {
@@ -17,17 +16,17 @@
   {#each keys as key, i (`${key}-${i}`)}
     {#if key === "⌘"}
       <Kbd variant="keycap" class="px-1">
-        <Command aria-hidden="true" />
+        <Icon name="command" aria-hidden="true" />
         <span class="sr-only">Command</span>
       </Kbd>
     {:else if key === "⇧"}
       <Kbd variant="keycap" class="px-1">
-        <ArrowBigUp aria-hidden="true" />
+        <Icon name="shift" aria-hidden="true" />
         <span class="sr-only">Shift</span>
       </Kbd>
     {:else if key === "⌥"}
       <Kbd variant="keycap" class="px-1">
-        <Option aria-hidden="true" />
+        <Icon name="option" aria-hidden="true" />
         <span class="sr-only">Option</span>
       </Kbd>
     {:else}

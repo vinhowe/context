@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Icon } from "@context/ui";
   import { Copy } from "@context/dev-review";
-  import { Check, Eye, Lock } from "@lucide/svelte";
   import { onDestroy } from "svelte";
   import { CANVAS_Z } from "#lib/canvas-layers";
   import { type ActiveCanvasToast, subscribeCanvasToast } from "#lib/canvas-toast-state";
@@ -45,12 +45,12 @@
       >
         {#if active.tone === "blocked"}
           {#if active.copy_id === "toast.view_only"}
-            <Eye class="size-3.5 shrink-0 opacity-85" aria-hidden="true" />
+            <Icon name="eye" class="size-3.5 shrink-0 opacity-85" aria-hidden="true" />
           {:else}
-            <Lock class="size-3.5 shrink-0 opacity-85" aria-hidden="true" />
+            <Icon name="lock" class="size-3.5 shrink-0 opacity-85" aria-hidden="true" />
           {/if}
         {:else}
-          <Check class="size-3.5 shrink-0 opacity-85" aria-hidden="true" />
+          <Icon name="check" class="size-3.5 shrink-0 opacity-85" aria-hidden="true" />
         {/if}
         <span class="truncate">
           <Copy

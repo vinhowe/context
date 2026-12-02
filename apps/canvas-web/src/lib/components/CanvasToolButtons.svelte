@@ -1,17 +1,7 @@
 <script lang="ts">
   import { copyText, getCopyStore } from "@context/dev-review";
-  import {
-    CornerDownRight,
-    Eraser,
-    Hand,
-    Lasso,
-    MousePointer2,
-    PenTool,
-    SquareDashed,
-    StickyNote,
-    Type,
-  } from "@lucide/svelte";
-  import { type Component, onMount } from "svelte";
+  import { Icon, type IconName } from "@context/ui";
+  import { onMount } from "svelte";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import { Toolbar3DRenderer } from "#lib/gpu/toolbar-3d-renderer";
   import type { ToolMode } from "#lib/input";
@@ -31,7 +21,7 @@
     actionId: string;
     copyId: string;
     shortcut: string;
-    icon: Component<{ class?: string }>;
+    icon: IconName;
   }
 
   const TOOLS: readonly ToolDef[] = [
@@ -41,19 +31,19 @@
       actionId: "tool.select",
       copyId: "toolbar.tool_select",
       shortcut: "V",
-      icon: MousePointer2,
+      icon: "cursor",
     },
-    { idx: 1, mode: "lasso", actionId: "tool.lasso", copyId: "toolbar.tool_lasso", shortcut: "L", icon: Lasso },
-    { idx: 2, mode: "hand", actionId: "tool.hand", copyId: "toolbar.tool_hand", shortcut: "H", icon: Hand },
-    { idx: 3, mode: "text", actionId: "tool.text", copyId: "toolbar.tool_text", shortcut: "T", icon: Type },
-    { idx: 4, mode: "card", actionId: "tool.card", copyId: "toolbar.tool_card", shortcut: "S", icon: StickyNote },
+    { idx: 1, mode: "lasso", actionId: "tool.lasso", copyId: "toolbar.tool_lasso", shortcut: "L", icon: "lasso" },
+    { idx: 2, mode: "hand", actionId: "tool.hand", copyId: "toolbar.tool_hand", shortcut: "H", icon: "hand" },
+    { idx: 3, mode: "text", actionId: "tool.text", copyId: "toolbar.tool_text", shortcut: "T", icon: "type" },
+    { idx: 4, mode: "card", actionId: "tool.card", copyId: "toolbar.tool_card", shortcut: "S", icon: "sticky-note" },
     {
       idx: 5,
       mode: "section",
       actionId: "tool.section",
       copyId: "toolbar.tool_section",
       shortcut: "⇧S",
-      icon: SquareDashed,
+      icon: "section",
     },
     {
       idx: 6,
@@ -61,10 +51,10 @@
       actionId: "tool.connector",
       copyId: "toolbar.tool_connector",
       shortcut: "A",
-      icon: CornerDownRight,
+      icon: "connector",
     },
-    { idx: 7, mode: "ink", actionId: "tool.ink", copyId: "toolbar.tool_ink", shortcut: "P", icon: PenTool },
-    { idx: 8, mode: "eraser", actionId: "tool.eraser", copyId: "toolbar.tool_eraser", shortcut: "E", icon: Eraser },
+    { idx: 7, mode: "ink", actionId: "tool.ink", copyId: "toolbar.tool_ink", shortcut: "P", icon: "pen" },
+    { idx: 8, mode: "eraser", actionId: "tool.eraser", copyId: "toolbar.tool_eraser", shortcut: "E", icon: "eraser" },
   ];
 
   // Three semantic Island Pods: Navigate/Select, Structure, Draw
@@ -72,7 +62,9 @@
 
   let dockEl: HTMLDivElement | undefined = $state();
   let canvasEl: HTMLCanvasElement | undefined = $state();
-  const buttonEls = $state<(HTMLButtonElement | null)[]>(new Array(TOOLS.length).fill(null));
+  const buttonEls = $state<(HTMLButtonElement | null)[]>(
+    Array.from({ length: TOOLS.length }, (): HTMLButtonElement | null => null),
+  );
   let renderer: Toolbar3DRenderer | null = null;
   let webgpuReady = $state(false);
 
@@ -132,7 +124,6 @@
   {#each PODS as pod, podIndex (podIndex)}
     <div class="pod-group">
       {#each pod as tool (tool.mode)}
-        {@const Icon = tool.icon}
         {@const label = copyText(copyStore, tool.copyId).text}
         {@const isActive = toolMode === tool.mode}
         <CanvasTooltip copyId={tool.copyId} shortcut={tool.shortcut} side="top">
@@ -153,7 +144,7 @@
             onpointerup={() => renderer?.setPressed(tool.idx, false)}
             onclick={() => onRunAction(tool.actionId)}
           >
-            <Icon class={webgpuReady ? "size-4 opacity-0" : "size-4"} />
+            <Icon name={tool.icon} class={webgpuReady ? "size-4 opacity-0" : "size-4"} />
             <span class="pod-pip" aria-hidden="true"></span>
           </button>
         </CanvasTooltip>

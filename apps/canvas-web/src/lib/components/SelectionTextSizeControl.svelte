@@ -1,7 +1,6 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
-  import { Button } from "@context/ui";
-  import { Check, ChevronDown, Minus, Plus } from "@lucide/svelte";
+  import { Button, Icon } from "@context/ui";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import {
     formatTextSizeTrigger,
@@ -163,7 +162,7 @@
 <div bind:this={containerEl} class="relative inline-flex shrink-0 items-center gap-0.5">
   <CanvasTooltip label="Smaller text" side="top">
     <Button variant="ghost" aria-label="Smaller text" class="px-1.5" onclick={() => p.onAdjustSize(-2)}>
-      <Minus class="size-3.5" />
+      <Icon name="minus" class="size-3.5" />
     </Button>
   </CanvasTooltip>
 
@@ -181,13 +180,13 @@
       onclick={toggleOpen}
     >
       <span>{triggerDisplay}</span>
-      <ChevronDown class="size-3 opacity-60" aria-hidden="true" />
+      <Icon name="chevron-down" class="size-3 opacity-60" aria-hidden="true" />
     </Button>
   </CanvasTooltip>
 
   <CanvasTooltip label="Larger text" side="top">
     <Button variant="ghost" aria-label="Larger text" class="px-1.5" onclick={() => p.onAdjustSize(2)}>
-      <Plus class="size-3.5" />
+      <Icon name="plus" class="size-3.5" />
     </Button>
   </CanvasTooltip>
 
@@ -236,7 +235,7 @@
               <span>{preset.sizePx}</span>
               <span class="inline-flex size-3.5 items-center justify-center">
                 {#if active}
-                  <Check class="size-3.5" />
+                  <Icon name="check" class="size-3.5" />
                 {/if}
               </span>
             </span>

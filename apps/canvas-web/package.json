@@ -30,7 +30,6 @@
     "@context/editor": "workspace:*",
     "@context/ui": "workspace:*",
     "@context/ui-theme": "workspace:*",
-    "@lucide/svelte": "catalog:",
     "@replit/codemirror-vim": "catalog:",
     "pdfjs-dist": "^6.5.438"
   },
