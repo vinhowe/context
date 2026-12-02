@@ -16,7 +16,7 @@ struct CanvasChromeOverlay: View {
   @State private var rubberBandAnchor: CGPoint?
   @State private var dragRubberOffset: CGSize = .zero
   @State private var hasSwitchedEdgeInDrag = false
-  @State private var measuredHorizontalSize = CGSize(width: 431, height: 44)
+  @State private var measuredHorizontalSize = CGSize(width: 556, height: 58)
   @State private var topLeadingWidth: CGFloat = 210
   @State private var topTrailingWidth: CGFloat = 170
   #if DEBUG
@@ -323,7 +323,7 @@ struct CanvasChromeOverlay: View {
         }
 
         Color.clear
-          .frame(height: 44)
+          .frame(height: max(44, measuredHorizontalSize.height))
           .allowsHitTesting(false)
 
         HStack {
@@ -343,7 +343,7 @@ struct CanvasChromeOverlay: View {
         }
         if activeEdge == .bottom {
           Color.clear
-            .frame(height: 44)
+            .frame(height: max(44, measuredHorizontalSize.height))
             .allowsHitTesting(false)
         }
       }

@@ -1,0 +1,267 @@
+import MetalKit
+
+/// One-time GPU resource creation and startup bake (shadow SDF atlas + per-vertex Bezier crossings)
+/// for `Toolbar3DMetalRenderer`. Never calls `waitUntilCompleted()`; serial `MTLCommandQueue`
+/// execution guarantees bake completion before the first runtime draw command buffer.
+struct Toolbar3DMetalResources {
+  static let maxInFlightFrames = 3
+  static let msaaSampleCount = 4
+
+  let device: MTLDevice
+  let commandQueue: MTLCommandQueue
+  let shadowPipe: MTLRenderPipelineState
+  let meshDepthPipe: MTLRenderPipelineState
+  let meshColorPipe: MTLRenderPipelineState
+  let depthAlwaysNoWrite: MTLDepthStencilState
+  let depthLessWrite: MTLDepthStencilState
+  let depthEqualNoWrite: MTLDepthStencilState
+  let meshVertBuf: MTLBuffer
+  let meshIdxBuf: MTLBuffer
+  let shadowAtlas: MTLTexture
+  let instBuffers: [MTLBuffer]
+  let globalsBuffers: [MTLBuffer]
+  let asset: ToolbarIconsAsset
+  let ranges: [ToolbarIconMeshRange]
+
+  static func create(device: MTLDevice, pixelFormat: MTLPixelFormat) -> Toolbar3DMetalResources? {
+    guard
+      let queue = device.makeCommandQueue(),
+      let library = device.makeDefaultLibrary(),
+      let asset = ToolbarIconsAsset.loadBundled(),
+      !asset.icons.isEmpty
+    else {
+      return nil
+    }
+
+    let geo = Toolbar3DMeshBuilder.build(from: asset)
+    guard
+      !geo.vertData.isEmpty,
+      !geo.idxData.isEmpty,
+      let meshVertBuf = makeSharedBuffer(device: device, values: geo.vertData),
+      let meshIdxBuf = makeSharedBuffer(device: device, values: geo.idxData),
+      let shadowAtlas = makeShadowAtlasTexture(device: device),
+      let pipes = buildRenderPipelines(device: device, library: library, pixelFormat: pixelFormat),
+      let depths = buildDepthStates(device: device)
+    else {
+      return nil
+    }
+
+    let instByteCount = asset.icons.count * 24 * MemoryLayout<Float>.stride
+    let globByteCount = 8 * MemoryLayout<Float>.stride
+    var instBufs: [MTLBuffer] = []
+    var globBufs: [MTLBuffer] = []
+    for _ in 0..<maxInFlightFrames {
+      guard
+        let ib = device.makeBuffer(length: instByteCount, options: .storageModeShared),
+        let gb = device.makeBuffer(length: globByteCount, options: .storageModeShared)
+      else {
+        return nil
+      }
+      instBufs.append(ib)
+      globBufs.append(gb)
+    }
+
+    guard runStartupBake(
+      device: device,
+      queue: queue,
+      library: library,
+      asset: asset,
+      shadowAtlas: shadowAtlas,
+      meshVertBuf: meshVertBuf,
+      vertCount: geo.vertCount
+    ) else {
+      return nil
+    }
+
+    return Toolbar3DMetalResources(
+      device: device,
+      commandQueue: queue,
+      shadowPipe: pipes.shadow,
+      meshDepthPipe: pipes.depth,
+      meshColorPipe: pipes.color,
+      depthAlwaysNoWrite: depths.alwaysNoWrite,
+      depthLessWrite: depths.lessWrite,
+      depthEqualNoWrite: depths.equalNoWrite,
+      meshVertBuf: meshVertBuf,
+      meshIdxBuf: meshIdxBuf,
+      shadowAtlas: shadowAtlas,
+      instBuffers: instBufs,
+      globalsBuffers: globBufs,
+      asset: asset,
+      ranges: geo.ranges
+    )
+  }
+
+  private static func makeSharedBuffer<T>(device: MTLDevice, values: [T]) -> MTLBuffer? {
+    let byteCount = values.count * MemoryLayout<T>.stride
+    guard byteCount > 0 else { return nil }
+    return values.withUnsafeBytes { raw in
+      guard let base = raw.baseAddress else { return nil }
+      return device.makeBuffer(bytes: base, length: byteCount, options: .storageModeShared)
+    }
+  }
+
+  private static func makeShadowAtlasTexture(device: MTLDevice) -> MTLTexture? {
+    let desc = MTLTextureDescriptor.texture2DDescriptor(
+      pixelFormat: .r8Unorm,
+      width: Toolbar3DConstants.shadowAtlasSize,
+      height: Toolbar3DConstants.shadowAtlasSize,
+      mipmapped: false
+    )
+    desc.usage = [.renderTarget, .shaderRead]
+    desc.storageMode = .private
+    return device.makeTexture(descriptor: desc)
+  }
+
+  private static func runStartupBake(
+    device: MTLDevice,
+    queue: MTLCommandQueue,
+    library: MTLLibrary,
+    asset: ToolbarIconsAsset,
+    shadowAtlas: MTLTexture,
+    meshVertBuf: MTLBuffer,
+    vertCount: Int
+  ) -> Bool {
+    let packed = Toolbar3DMeshBuilder.packBakeData(from: asset)
+    guard
+      let bezBuf = makeSharedBuffer(device: device, values: packed.bezierFloats),
+      let chBuf = makeSharedBuffer(device: device, values: packed.chunkFloats),
+      let tileBuf = makeSharedBuffer(device: device, values: packed.tileFloats),
+      let vsBake = library.makeFunction(name: "vs_toolbar_bake"),
+      let fsBake = library.makeFunction(name: "fs_toolbar_bake_shadow"),
+      let csBake = library.makeFunction(name: "cs_toolbar_bake_verts")
+    else {
+      return false
+    }
+
+    let shadowPipeDesc = MTLRenderPipelineDescriptor()
+    shadowPipeDesc.vertexFunction = vsBake
+    shadowPipeDesc.fragmentFunction = fsBake
+    shadowPipeDesc.colorAttachments[0].pixelFormat = .r8Unorm
+
+    guard
+      let bakeShadowPipe = try? device.makeRenderPipelineState(descriptor: shadowPipeDesc),
+      let bakeVertPipe = try? device.makeComputePipelineState(function: csBake),
+      let cmdBuf = queue.makeCommandBuffer()
+    else {
+      return false
+    }
+
+    let passDesc = MTLRenderPassDescriptor()
+    passDesc.colorAttachments[0].texture = shadowAtlas
+    passDesc.colorAttachments[0].loadAction = .clear
+    passDesc.colorAttachments[0].clearColor = MTLClearColor(red: 1, green: 0, blue: 0, alpha: 1)
+    passDesc.colorAttachments[0].storeAction = .store
+    if let enc = cmdBuf.makeRenderCommandEncoder(descriptor: passDesc) {
+      enc.setRenderPipelineState(bakeShadowPipe)
+      enc.setVertexBuffer(tileBuf, offset: 0, index: 2)
+      enc.setFragmentBuffer(bezBuf, offset: 0, index: 0)
+      enc.setFragmentBuffer(chBuf, offset: 0, index: 1)
+      enc.setFragmentBuffer(tileBuf, offset: 0, index: 2)
+      enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: asset.icons.count)
+      enc.endEncoding()
+    }
+
+    if let comp = cmdBuf.makeComputeCommandEncoder() {
+      var countU32 = UInt32(vertCount)
+      comp.setComputePipelineState(bakeVertPipe)
+      comp.setBuffer(bezBuf, offset: 0, index: 0)
+      comp.setBuffer(chBuf, offset: 0, index: 1)
+      comp.setBuffer(meshVertBuf, offset: 0, index: 2)
+      comp.setBytes(&countU32, length: MemoryLayout<UInt32>.stride, index: 3)
+      let tgWidth = min(64, max(1, bakeVertPipe.maxTotalThreadsPerThreadgroup))
+      comp.dispatchThreads(
+        MTLSize(width: vertCount, height: 1, depth: 1),
+        threadsPerThreadgroup: MTLSize(width: tgWidth, height: 1, depth: 1)
+      )
+      comp.endEncoding()
+    }
+
+    cmdBuf.commit()
+    return true
+  }
+
+  private static func buildRenderPipelines(
+    device: MTLDevice,
+    library: MTLLibrary,
+    pixelFormat: MTLPixelFormat
+  ) -> (shadow: MTLRenderPipelineState, depth: MTLRenderPipelineState, color: MTLRenderPipelineState)? {
+    guard
+      let vsShadow = library.makeFunction(name: "vs_toolbar_shadow"),
+      let fsShadow = library.makeFunction(name: "fs_toolbar_shadow"),
+      let vsMesh = library.makeFunction(name: "vs_toolbar_mesh"),
+      let fsMesh = library.makeFunction(name: "fs_toolbar_mesh")
+    else {
+      return nil
+    }
+
+    func applyPremulBlend(_ att: MTLRenderPipelineColorAttachmentDescriptor) {
+      att.pixelFormat = pixelFormat
+      att.isBlendingEnabled = true
+      att.sourceRGBBlendFactor = .one
+      att.destinationRGBBlendFactor = .oneMinusSourceAlpha
+      att.rgbBlendOperation = .add
+      att.sourceAlphaBlendFactor = .one
+      att.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+      att.alphaBlendOperation = .add
+    }
+
+    let shDesc = MTLRenderPipelineDescriptor()
+    shDesc.vertexFunction = vsShadow
+    shDesc.fragmentFunction = fsShadow
+    shDesc.rasterSampleCount = msaaSampleCount
+    shDesc.depthAttachmentPixelFormat = .depth32Float
+    applyPremulBlend(shDesc.colorAttachments[0])
+
+    let depthDesc = MTLRenderPipelineDescriptor()
+    depthDesc.vertexFunction = vsMesh
+    depthDesc.fragmentFunction = nil
+    depthDesc.rasterSampleCount = msaaSampleCount
+    depthDesc.depthAttachmentPixelFormat = .depth32Float
+    depthDesc.colorAttachments[0].pixelFormat = pixelFormat
+    depthDesc.colorAttachments[0].writeMask = []
+
+    let colorDesc = MTLRenderPipelineDescriptor()
+    colorDesc.vertexFunction = vsMesh
+    colorDesc.fragmentFunction = fsMesh
+    colorDesc.rasterSampleCount = msaaSampleCount
+    colorDesc.depthAttachmentPixelFormat = .depth32Float
+    applyPremulBlend(colorDesc.colorAttachments[0])
+
+    guard
+      let shadow = try? device.makeRenderPipelineState(descriptor: shDesc),
+      let depth = try? device.makeRenderPipelineState(descriptor: depthDesc),
+      let color = try? device.makeRenderPipelineState(descriptor: colorDesc)
+    else {
+      return nil
+    }
+    return (shadow, depth, color)
+  }
+
+  private static func buildDepthStates(device: MTLDevice) -> (
+    alwaysNoWrite: MTLDepthStencilState,
+    lessWrite: MTLDepthStencilState,
+    equalNoWrite: MTLDepthStencilState
+  )? {
+    let d1 = MTLDepthStencilDescriptor()
+    d1.depthCompareFunction = .always
+    d1.isDepthWriteEnabled = false
+
+    let d2 = MTLDepthStencilDescriptor()
+    d2.depthCompareFunction = .less
+    d2.isDepthWriteEnabled = true
+
+    let d3 = MTLDepthStencilDescriptor()
+    d3.depthCompareFunction = .equal
+    d3.isDepthWriteEnabled = false
+
+    guard
+      let s1 = device.makeDepthStencilState(descriptor: d1),
+      let s2 = device.makeDepthStencilState(descriptor: d2),
+      let s3 = device.makeDepthStencilState(descriptor: d3)
+    else {
+      return nil
+    }
+    return (s1, s2, s3)
+  }
+}

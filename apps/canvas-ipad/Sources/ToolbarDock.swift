@@ -39,7 +39,7 @@ enum ToolbarDockGeometry {
   static let coordinateSpaceName = "canvasChrome"
   static let topBarClearance: CGFloat = 64
   static let bottomUtilityClearance: CGFloat = 68
-  static let sideDockClearance: CGFloat = 68
+  static let sideDockClearance: CGFloat = 80
   static let minimumSwitchTravel: CGFloat = 20
   static let maxRubberBandOffset: CGFloat = 20
   static let rubberBandResistance: CGFloat = 72
@@ -257,6 +257,7 @@ struct DockInteraction {
 struct DockGrabHandle: View {
   let edge: ToolbarDockEdge
   let isDragging: Bool
+  var crossAxisSize: CGFloat = 36
   let onSelectEdge: (ToolbarDockEdge) -> Void
 
   var body: some View {
@@ -267,8 +268,8 @@ struct DockGrabHandle: View {
         height: edge.isVertical ? 3.5 : 18
       )
       .frame(
-        width: edge.isVertical ? 40 : 18,
-        height: edge.isVertical ? 18 : 36
+        width: edge.isVertical ? crossAxisSize : 18,
+        height: edge.isVertical ? 18 : crossAxisSize
       )
       .contentShape(Rectangle())
       .accessibilityElement(children: .ignore)

@@ -77,11 +77,13 @@ source "${REPO_ROOT}/scripts/lib/photon-ipad-lock.sh"
 trap 'photon_ipad_release_lock' EXIT INT TERM HUP
 photon_ipad_acquire_lock "test-ipad:unit=${UNIT_ONLY}:ui=${UI_ONLY}:only=${#ONLY_SPECS[@]}:skip=${SKIP_BUILD}:keep=${KEEP_SIM}"
 
-ssh -o BatchMode=yes photon "mkdir -p ~/${REMOTE_DIR}/scripts/lib ~/${REMOTE_DIR}/apps/canvas-server ~/${REMOTE_DIR}/apps/canvas-ipad ~/${REMOTE_DIR}/crates ~/${REMOTE_DIR}/copy ~/${REMOTE_DIR}/assets/fonts ~/${REMOTE_DIR}/assets/fallback-fonts"
+ssh -o BatchMode=yes photon "mkdir -p ~/${REMOTE_DIR}/scripts/lib ~/${REMOTE_DIR}/apps/canvas-server ~/${REMOTE_DIR}/apps/canvas-ipad ~/${REMOTE_DIR}/apps/canvas-web/src/lib/gpu ~/${REMOTE_DIR}/crates ~/${REMOTE_DIR}/copy ~/${REMOTE_DIR}/assets/fonts ~/${REMOTE_DIR}/assets/fallback-fonts"
 rsync -az "${REPO_ROOT}/scripts/lib/ipad-test-helpers.py" "photon:${REMOTE_DIR}/scripts/lib/ipad-test-helpers.py"
 
 if [[ "$SKIP_BUILD" -eq 0 ]]; then
-  echo "[test-ipad] Syncing crates + assets/fonts + vector NotoEmoji + apps/canvas-ipad to photon:~/${REMOTE_DIR}..."
+  echo "[test-ipad] Syncing crates + assets/fonts + vector NotoEmoji + 3D toolbar asset + apps/canvas-ipad to photon:~/${REMOTE_DIR}..."
+  rsync -az "${REPO_ROOT}/apps/canvas-web/src/lib/gpu/toolbar-icons-bezier.json" \
+    "photon:${REMOTE_DIR}/apps/canvas-web/src/lib/gpu/toolbar-icons-bezier.json"
   rsync -az "${REPO_ROOT}/copy/catalog.toml" "photon:${REMOTE_DIR}/copy/catalog.toml"
   rsync -az --delete "${REPO_ROOT}/assets/fonts/" "photon:${REMOTE_DIR}/assets/fonts/"
   rsync -az --delete --include='NotoEmoji-VariableFont_wght.ttf' --exclude='*' \
