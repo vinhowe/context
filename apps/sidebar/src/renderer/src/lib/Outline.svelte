@@ -230,6 +230,7 @@
       context={row.context}
       depth={row.visualDepth}
       threadRow={row.thread}
+      directory={row.depth === 0 && (row.section === "recent" || row.section === "areas")}
       expanded={row.expanded}
       term={termOfRow(row)}
       named={!!outline.found && row.depth === 0 && row.context !== (view.current?.id ?? undefined)}

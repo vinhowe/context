@@ -8,13 +8,14 @@ import { hereNow } from "$shared/taskthreads";
 import { editCaption } from "./edit";
 import * as act from "./actions";
 import * as history from "./history";
+import type { Row } from "./outline";
 import { outline, selectNeighbor } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { flash } from "./ui.svelte";
 import { view } from "./view.svelte";
 
 /** Out of one thread and into another (its stance is its own). */
-export async function moveEntryTo(entry: Id, from: Id, to: Id): Promise<void> {
+async function moveEntryTo(entry: Id, from: Id, to: Id): Promise<void> {
   const e = store.model.get(entry);
   if (!e) return;
   if (outline.selRow?.entry.id === entry) selectNeighbor();
@@ -22,26 +23,58 @@ export async function moveEntryTo(entry: Id, from: Id, to: Id): Promise<void> {
   flash(`Moved to ${titleOf(store.model.get(to))}, u to undo`);
 }
 
-/** dd: take the selected entry out of the thread it's shown under. */
-export async function unfileSelected(): Promise<void> {
-  const r = outline.selRow;
-  if (!r?.context) {
+/** Batch m: move one or more entries out of their shown threads and into `to` in one atomic undo. */
+export async function moveEntriesTo(items: readonly { id: Id; from: Id }[], to: Id): Promise<void> {
+  if (items.length === 1 && items[0]) return moveEntryTo(items[0].id, items[0].from, to);
+  const drafts: Draft[] = [];
+  for (const { id, from } of items) {
+    if (id === to || from === to) continue;
+    const e = store.model.get(id);
+    if (!e) continue;
+    if (!e.filings.has(to)) drafts.push({ type: "file", data: { entry: id, thread: to } });
+    drafts.push({ type: "unfile", data: { entry: id, thread: from } });
+  }
+  if (!drafts.length) return;
+  selectNeighbor();
+  await history.perform("move", drafts);
+  flash(`Moved ${String(items.length)} to ${titleOf(store.model.get(to))}, u to undo`);
+}
+
+/** dd: take the selected row(s) out of the thread(s) they're shown under. One undo. */
+export async function unfileSelected(target?: readonly Row[]): Promise<void> {
+  const rows = target ?? outline.selectedRoots;
+  const filed = rows.filter((r): r is Row & { context: Id } => !!r.context);
+  if (!filed.length) {
     flash("Not in a thread", "warn");
     return;
   }
   selectNeighbor();
-  await act.unfile(r.entry.id, r.context);
-  flash(`Removed from ${titleOf(store.model.get(r.context))}, u to undo`);
+  const drafts: Draft[] = filed.map((r) => ({ type: "unfile", data: { entry: r.entry.id, thread: r.context } }));
+  await history.perform("remove from thread", drafts);
+  const label =
+    filed.length === 1 && filed[0]
+      ? `Removed from ${titleOf(store.model.get(filed[0].context))}`
+      : `Removed ${String(filed.length)}`;
+  flash(`${label}, u to undo`);
 }
 
-/** D: delete the selected entry, or the selected thread (anything filed only there moves to
- *  the top level). u brings it back. */
-export async function deleteSelected(): Promise<void> {
-  const r = outline.selRow;
-  if (!r) return;
-  const what = r.thread ? `thread “${titleOf(r.entry)}”` : "entry";
+/** D: delete the selected row(s) (or threads). One atomic undo; u brings them back. */
+export async function deleteSelected(target?: readonly Row[]): Promise<void> {
+  const rows = target ?? outline.selectedRoots;
+  if (!rows.length) return;
+  const ids = [...new Set(rows.map((r) => r.entry.id))];
+  const first = rows[0];
+  const what =
+    ids.length === 1 && first
+      ? first.thread
+        ? `thread “${titleOf(first.entry)}”`
+        : "entry"
+      : `${String(ids.length)} entries`;
   selectNeighbor();
-  await act.deleteEntry(r.entry.id, `delete ${what}`);
+  await history.perform(
+    `delete ${what}`,
+    ids.map((entry) => ({ type: "delete", data: { entry } })),
+  );
   flash(`Deleted ${what}, u to undo`);
 }
 
@@ -72,20 +105,26 @@ export async function capture(): Promise<void> {
   else flash("Capture cancelled");
 }
 
-/** 1–5, 0: the selected entry's stance in the thread it's shown under. */
-/** 1–5, 0: the selected row's stance: the entry's, wherever it's filed (feel.ts). */
-export function setSelectedStance(n: Stance | null): void {
-  const r = outline.selRow;
-  if (!r || r.thread) return;
-  void act.setStance(r.entry.id, n);
+/** 1–5, 0: set or clear stance on all selected outline bullets (leaves AND parents, excluding
+ *  directory index rows in Recent / By area). One atomic undo. */
+export function setSelectedStance(n: Stance | null, target?: readonly Row[]): void {
+  const rows = (target ?? outline.selectedRoots).filter(
+    (r) => !(r.depth === 0 && (r.section === "recent" || r.section === "areas")),
+  );
+  const ids = [...new Set(rows.map((r) => r.entry.id))];
+  if (!ids.length) return;
+  void history.perform(
+    "stance",
+    ids.map((entry) => ({ type: "feel", data: { entry, stance: n } })),
+  );
   flash(n ? `Stance ${n}` : "Stance cleared");
 }
 
-export function yank(): void {
-  const e = outline.selected;
-  if (!e) return;
-  window.sidebar.copy(e.text);
-  flash("Copied");
+export function yank(target?: readonly Row[]): void {
+  const rows = target ?? outline.selectedRoots;
+  if (!rows.length) return;
+  window.sidebar.copy(rows.map((r) => r.entry.text).join("\n"));
+  flash(rows.length === 1 ? "Copied" : `Copied ${String(rows.length)}`);
 }
 
 /** gx: the selected entry's picture, its first (attached, or in its text). */

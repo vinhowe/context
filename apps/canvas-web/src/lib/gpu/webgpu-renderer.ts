@@ -120,8 +120,9 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   get isHdrSurface(): boolean {
     return this.surfaceConfig.isLinear && this.surfaceConfig.toneMappingMode === "extended";
   }
-  registerLiveWidgetElement = (nodeId: string, element: HTMLElement): void =>
-    this.imagePass.registerLiveWidgetElement(nodeId, element);
+  registerLiveWidgetElement = (nodeId: string, element: HTMLElement, opts?: { waitForReady?: boolean }): void =>
+    this.imagePass.registerLiveWidgetElement(nodeId, element, opts);
+  setLiveWidgetReady = (nodeId: string, ready: boolean): void => this.imagePass.setLiveWidgetReady(nodeId, ready);
   unregisterLiveWidgetElement = (nodeId: string, element: HTMLElement): void =>
     this.imagePass.unregisterLiveWidgetElement(nodeId, element);
   setLiveWidgetSlice = (nodeId: string, uvRect: LiveDrawableUvRect): void =>

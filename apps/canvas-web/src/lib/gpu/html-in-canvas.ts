@@ -84,10 +84,19 @@ export class HtmlInCanvasPool {
     return this.live.size;
   }
 
-  registerLiveElement(nodeId: string, element: HTMLElement): void {
+  registerLiveElement(nodeId: string, element: HTMLElement, opts?: { waitForReady?: boolean }): void {
     if (this.disposed) return;
-    this.live.register(nodeId, element);
-    this.deps.canvas.requestPaint?.();
+    const waitForReady = opts?.waitForReady === true;
+    this.live.register(nodeId, element, waitForReady);
+    if (!waitForReady) {
+      this.deps.canvas.requestPaint?.();
+      this.onDirty?.();
+    }
+  }
+
+  setLiveElementReady(nodeId: string, ready: boolean): void {
+    if (this.disposed || !this.live.setReady(nodeId, ready)) return;
+    if (ready) this.deps.canvas.requestPaint?.();
     this.onDirty?.();
   }
 
@@ -126,7 +135,7 @@ export class HtmlInCanvasPool {
   resolve(desc: ImageAssetDescriptor): ResolvedSlot | null {
     if (this.disposed || !desc.node_id) return null;
     const liveEntry = this.live.get(desc.node_id);
-    if (!liveEntry) return null;
+    if (!liveEntry?.ready) return null;
     if (liveEntry.awaitingPaintForSlice && liveEntry.texture && liveEntry.bindGroup) {
       return this.toResolvedSlot(liveEntry);
     }
@@ -151,7 +160,7 @@ export class HtmlInCanvasPool {
 
   private uploadDirtyLiveEntries(): void {
     for (const entry of this.live.values()) {
-      if (entry.needsUpload && !entry.awaitingPaintForSlice) this.uploadSlotTexture(entry);
+      if (entry.ready && entry.needsUpload && !entry.awaitingPaintForSlice) this.uploadSlotTexture(entry);
     }
   }
 

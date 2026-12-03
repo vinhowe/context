@@ -62,15 +62,6 @@ export function isFullUvRect(uv: LiveDrawableUvRect): boolean {
   return uv.u0 <= 1e-6 && uv.v0 <= 1e-6 && uv.u1 >= 1 - 1e-6 && uv.v1 >= 1 - 1e-6;
 }
 
-export function sameUvRect(a: LiveDrawableUvRect, b: LiveDrawableUvRect): boolean {
-  return (
-    Math.abs(a.u0 - b.u0) < 1e-6 &&
-    Math.abs(a.v0 - b.v0) < 1e-6 &&
-    Math.abs(a.u1 - b.u1) < 1e-6 &&
-    Math.abs(a.v1 - b.v1) < 1e-6
-  );
-}
-
 /**
  * Remap a WebGPU quad's `uv_min`/`uv_max` so a clipped slice texture covering `[u0..u1, v0..v1]`
  * renders at its exact sub-region of the full widget quad.

@@ -78,7 +78,8 @@ export interface SurfaceRenderer {
   diagnostics?(): RendererDiagnostics;
   setOverlayCanvas?(canvas: HTMLCanvasElement | null): void;
   setMediaContext?(ctx: MediaRenderContext): void;
-  registerLiveWidgetElement?(nodeId: string, element: HTMLElement): void;
+  registerLiveWidgetElement?(nodeId: string, element: HTMLElement, opts?: { waitForReady?: boolean }): void;
+  setLiveWidgetReady?(nodeId: string, ready: boolean): void;
   unregisterLiveWidgetElement?(nodeId: string, element: HTMLElement): void;
   setLiveWidgetSlice?(nodeId: string, uvRect: LiveDrawableUvRect): void;
   notifyLiveWidgetRepaint?(nodeId: string): void;

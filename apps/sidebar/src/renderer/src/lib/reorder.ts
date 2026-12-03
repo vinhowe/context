@@ -23,3 +23,27 @@ export function shownSiblings(rows: readonly Line[], r: Row): Id[] {
     isRow(x) && x.depth === r.depth && x.context === r.context && pathOf(x.key) === parentPath ? [x.entry.id] : [],
   );
 }
+
+/** Move a contiguous block of `entries` one visible sibling step down (`1`) or up (`-1`),
+ *  preserving relative order and returning `undefined` at an end. */
+export function movedBlockIn(
+  all: readonly Id[],
+  shown: readonly Id[],
+  entries: readonly Id[],
+  by: 1 | -1,
+): Id[] | undefined {
+  if (!entries.length) return undefined;
+  const indices = entries.map((id) => shown.indexOf(id));
+  if (indices.some((i) => i < 0)) return undefined;
+  const first = Math.min(...indices);
+  const last = Math.max(...indices);
+  const neighbor = shown[by > 0 ? last + 1 : first - 1];
+  if (!neighbor) return undefined;
+  const moving = new Set(entries);
+  const ordered = shown.filter((id) => moving.has(id));
+  const rest = all.filter((id) => !moving.has(id));
+  const at = rest.indexOf(neighbor);
+  if (at < 0) return undefined;
+  const insertAt = by > 0 ? at + 1 : at;
+  return [...rest.slice(0, insertAt), ...ordered, ...rest.slice(insertAt)];
+}

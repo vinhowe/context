@@ -20,7 +20,7 @@ S(
     link(2, "file", { entry: "lk", thread: "blog" }),
   ]),
 );
-S("into Groceries: it shows under Linked from, after its rows", k("q"), row("Groceries"), k("Enter"));
+S("into Groceries: it shows under Linked from, after its rows", k("q"), row("Groceries"), k("g", "d"));
 S("G, f: filed in Groceries, its last row", k("G", "f"));
 S("u: back under Linked from", k("u"));
 S("j, gd on it: to where it lives, Blog renamed, it selected there", k("j", "g", "d"));
@@ -140,3 +140,13 @@ S("Tab on garlic under Recipes: Recipes GroupLine stays visible while garlic nes
 S("⇧Tab on nested garlic: steps back out into the Recipes GroupLine", k("Shift+Tab"));
 S("k up to Recipes GroupLine and zc: folds the entire Recipes run with its count", k("k", "k", "k", "z", "c"));
 S("zo on folded Recipes GroupLine: reopens the entire Recipes run", k("z", "o"));
+S(
+  "V on olive oil..garlic, Tab: batch nests both under yeast in one undo while keeping VISUAL active",
+  row("olive oil"),
+  k("V", "j", "Tab"),
+);
+S("⇧Tab in VISUAL: steps both back into Recipes; o swaps ends; Esc exits VISUAL", k("Shift+Tab", "o", "Escape"));
+S("⌘. zooms into a bullet as the new parent", k("Meta+."));
+S("⌘, zooms back out to the parent thread", k("Meta+,"));
+S("↵ on a parent bullet enters edit mode (uniform with leaf bullets)", row("olive oil"), k("Tab", "k", "Enter"));
+S("Esc Esc exits edit mode back to normal mode", k("Escape", "Escape"));

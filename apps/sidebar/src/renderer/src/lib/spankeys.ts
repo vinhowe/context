@@ -4,7 +4,7 @@
 import type { Draft, Id } from "$shared/model";
 import { moveDrafts, type Span } from "$shared/spans";
 import { perform } from "./history";
-import { isRow, type Row } from "./outline";
+import type { Row } from "./outline";
 import { keepSelected, outline } from "./selection.svelte";
 import { endRange } from "./threadof";
 import { store } from "./store.svelte";
@@ -19,22 +19,15 @@ const fromOf = (r: Row): Span | undefined => (r.context ? store.model.buffers.ke
 const dayOfRow = (r: Row | undefined): string =>
   (r?.context ? store.model.buffers.dayOf(r.context) : undefined) ?? (view.inThread ? view.today : view.date);
 
-/** The rows it acts on: the run, or the selected row. */
-function chosen(): Row[] {
-  const sel = outline.selRow;
-  if (!outline.range.size) return sel ? [sel] : [];
-  return outline.rows.filter((r): r is Row => isRow(r) && outline.range.has(r.key));
-}
-
 const WORDS: Record<Span, string> = { day: "the day", week: "the week", month: "the month" };
 
-export async function moveToSpan(to: Span): Promise<void> {
-  const day = dayOfRow(outline.selRow);
+export async function moveToSpan(to: Span, target?: readonly Row[]): Promise<void> {
+  const rows = target ?? outline.selectedRoots;
+  const day = dayOfRow(rows[0] ?? outline.selRow);
   if (day < view.today) {
     flash("That day's over", "warn");
     return;
   }
-  const rows = chosen();
   endRange();
   const seen = new Set<Id>();
   const drafts: Draft[] = [];

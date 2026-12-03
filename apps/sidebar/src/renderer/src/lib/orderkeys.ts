@@ -4,10 +4,10 @@
 // puts it back in the order things were written. A day's, week's or month's thread is a thread
 // like any (docs/day-threads.md): its order is the one its lines are in.
 import type { Id } from "$shared/model";
-import { movedIn } from "$shared/threadorder";
 import { threadHere } from "./glancekeys";
 import { perform } from "./history";
-import { reorderThreadOf, shownSiblings } from "./reorder";
+import type { Row } from "./outline";
+import { movedBlockIn, reorderThreadOf, shownSiblings } from "./reorder";
 import { keepSelected, outline } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { flash } from "./ui.svelte";
@@ -16,20 +16,24 @@ import { view } from "./view.svelte";
 /** The thread's entries, in its order. */
 export const orderOf = (thread: Id): Id[] => view.seen.inOrder(thread, view.seen.members(thread)).map((e) => e.id);
 
-/** `entry` down or up among the thread's entries that are `shown`. */
-async function reorder(thread: Id, shown: readonly Id[], entry: Id, by: 1 | -1): Promise<void> {
+const pathOf = (key: string): string => key.slice(0, key.lastIndexOf("/"));
+
+/** `entries` down or up as one block among the thread's entries that are `shown`. */
+async function reorderBlock(thread: Id, shown: readonly Id[], entries: readonly Id[], by: 1 | -1): Promise<void> {
   const all = orderOf(thread);
-  const next = movedIn(all, shown, entry, by);
+  const next = movedBlockIn(all, shown, entries, by);
   if (!next) return;
   await keepSelected(() => perform("move", [{ type: "order", data: { thread, order: next } }]));
 }
 
-/** J / K: move the selected row down or up among its siblings in its parent thread (at any depth). */
-export async function moveInThread(by: 1 | -1): Promise<void> {
-  const r = outline.selRow;
-  if (!r) return;
+/** J / K: move the selected row (or VISUAL sibling block) down or up among its siblings in its
+ *  parent thread (at any depth). VISUAL selection stays active for repeated J / K. */
+export async function moveInThread(by: 1 | -1, target?: readonly Row[]): Promise<void> {
+  const rows = target ?? outline.selectedRoots;
+  const first = rows[0];
+  if (!first) return;
   const root = threadHere();
-  const thread = reorderThreadOf(r, root);
+  const thread = reorderThreadOf(first, root);
   if (!thread && !root) return;
   if (outline.found) {
     flash("A filter shows things as written: clear it to move them", "warn");
@@ -39,8 +43,18 @@ export async function moveInThread(by: 1 | -1): Promise<void> {
     flash("[[J]] and [[K]] move a thread's rows", "warn");
     return;
   }
-  const shown = shownSiblings(outline.rows, r);
-  await reorder(thread, shown, r.entry.id, by);
+  const parentPath = pathOf(first.key);
+  if (!rows.every((r) => reorderThreadOf(r, root) === thread && pathOf(r.key) === parentPath)) {
+    flash("Select sibling rows in the same thread to move together", "warn");
+    return;
+  }
+  const shown = shownSiblings(outline.rows, first);
+  await reorderBlock(
+    thread,
+    shown,
+    rows.map((r) => r.entry.id),
+    by,
+  );
 }
 
 /** :bytime: the selected nested row's parent thread (if in your order) or the thread on screen

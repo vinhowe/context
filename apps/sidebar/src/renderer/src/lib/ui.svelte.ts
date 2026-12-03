@@ -16,8 +16,8 @@ export type Switch = (
   | { purpose: "go" | "dest" | "child" | "up" }
   /** F: these threads put in another. */
   | { purpose: "in"; threads: Id[] }
-  | { purpose: "file"; entry: Id }
-  | { purpose: "move"; entry: Id; from: Id }
+  | { purpose: "file"; entries: Id[] }
+  | { purpose: "move"; entries: { id: Id; from: Id }[] }
   /** gf: switch to another thread this entry is in, with it selected. */
   | { purpose: "parent"; entry: Id; parents: Id[] }
 ) & { query?: string };

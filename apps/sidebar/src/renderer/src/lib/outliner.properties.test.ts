@@ -103,6 +103,12 @@ vi.mock("./selection.svelte", () => ({
         return isRow(l) ? l : undefined;
       },
     },
+    selectedRoots: {
+      get: () => {
+        const l = computeRows()[selIndexOf(computeRows())];
+        return isRow(l) ? [l] : [];
+      },
+    },
   }),
   move: (delta: number) => {
     const rows = computeRows();

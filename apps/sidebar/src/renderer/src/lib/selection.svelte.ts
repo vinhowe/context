@@ -22,12 +22,12 @@ import {
   type Line,
 } from "./outline";
 import { buildRootLayout } from "./rootlayout";
+import { computeVisualRange } from "./range";
 import { filingsAt, matching } from "./scope";
 import { track } from "./track";
 import { focusRoot } from "./ui.svelte";
 import { focusedView, type View } from "./view.svelte";
 import { forwarding } from "./forward";
-import { setOf } from "./readonly";
 import { childrenFirst, linksOf } from "./backlinks";
 
 class Outline {
@@ -115,19 +115,18 @@ class Outline {
   rootLayout = $derived.by(() =>
     buildRootLayout(this.logged ? [] : this.rows, this.logged || this.view.pins ? {} : this.view.top.waiting),
   );
-  /** V: where a run of rows starts (the selected row is its other end); null: none. */
+  /** V: where a visual selection started (the selected row is its other end); null: not in VISUAL. */
   anchor = $state<string | null>(null);
-  /** The run's top-level rows, by key (empty: none, or its start isn't shown any more). */
-  range = $derived.by(() => {
-    const a = this.anchor === null ? -1 : this.rows.findIndex((r) => r.key === this.anchor);
-    if (a < 0) return setOf<string>();
-    const [from, to] = [Math.min(a, this.selIndex), Math.max(a, this.selIndex)];
-    return setOf(
-      this.rows
-        .slice(from, to + 1)
-        .filter((r) => isRow(r) && r.depth === 0)
-        .map((r) => r.key),
-    );
+  /** Subtree-aware visual selection: minimal root rows + all highlighted keys (any depth). */
+  visual = $derived.by(() => computeVisualRange(this.rows, this.anchor, this.selIndex));
+  /** True while VISUAL mode is active with at least one selected row. */
+  inVisual = $derived(this.visual.roots.length > 0);
+  /** Highlighted keys of the visual selection (roots + their visible descendants). */
+  range = $derived(this.visual.keys);
+  /** Canonical batch targets: visual roots when in VISUAL mode, else `[selRow]` (or `[]`). */
+  selectedRoots = $derived.by(() => {
+    if (this.visual.roots.length) return this.visual.roots;
+    return this.selRow ? [this.selRow] : [];
   });
   selIndex = $derived.by(() => {
     if (!this.rows.length) return -1;

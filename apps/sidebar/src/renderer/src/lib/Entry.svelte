@@ -50,6 +50,7 @@
     context,
     depth = 0,
     threadRow = false,
+    directory = false,
     expanded = false,
     term,
     named = false,
@@ -70,6 +71,8 @@
     context: Id | null;
     depth?: number;
     threadRow?: boolean;
+    /** True in thread-index directory sections (`Recent` / `By area`) rather than outline bullets. */
+    directory?: boolean;
     expanded?: boolean;
     /** A pin's own row: its term (the thread it's pinned in is `context`). */
     term?: Detail;
@@ -106,10 +109,11 @@
     }
     return rendered;
   });
-  /** Its stance: the entry's, wherever it's shown (feel.ts). */
+  /** Its stance: shown on all outline bullets (including parents with children), hidden only in
+   *  thread-directory index views (`Recent` / `By area`). */
   const stance = $derived.by(() => {
     track(rev);
-    return threadRow ? undefined : stanceOf(entry);
+    return directory ? undefined : stanceOf(entry);
   });
   /** Pinned in the thread it's shown under (pinmark.ts). */
   const pinned = $derived.by(() => {

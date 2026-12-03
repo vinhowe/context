@@ -1,12 +1,14 @@
 // The thread finder, per purpose: what it lists, what its prompt and create row say, and what
 // picking or creating does. Switcher.svelte shows a picker without knowing what it's for.
 import type { FinderPurpose } from "$shared/features";
-import { titleOf, type Entry, type Id } from "$shared/model";
+import { titleOf, type Draft, type Entry, type Id } from "$shared/model";
 import * as act from "./actions";
-import { moveEntryTo } from "./changes";
+import { moveEntriesTo } from "./changes";
 import { addDest, compose } from "./compose.svelte";
 import { copyPlain, copyRef, type CopyRef } from "./copy";
 import { into } from "./goto";
+import { perform } from "./history";
+import type { Row } from "./outline";
 import { outline } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { closeOverlay, flash, ui, type Switch } from "./ui.svelte";
@@ -55,26 +57,39 @@ export function openIn(): void {
   else flash(copyPlain("sidebar.picker.in_need_thread"), "warn");
 }
 
-/** f: also file the selected entry into another thread. */
-export function fileSelected(): void {
-  const r = outline.selRow;
-  if (r?.section === "links" && view.current) void fileHere(r.entry.id, view.current.id);
-  else if (outline.selected) openSwitcher({ purpose: "file", entry: outline.selected.id });
+/** f: also file the selected row(s) into another thread. One atomic undo. */
+export function fileSelected(target?: readonly Row[]): void {
+  const rows = target ?? outline.selectedRoots;
+  if (!rows.length) return;
+  if (view.current && rows.every((r) => r.section === "links")) {
+    void fileAllInto(
+      rows.map((r) => r.entry.id),
+      view.current.id,
+      copyPlain("sidebar.picker.filed_here", { title: titleOf(view.current) }),
+    );
+    return;
+  }
+  const entries = [...new Set(rows.map((r) => r.entry.id))];
+  openSwitcher({ purpose: "file", entries });
 }
 
-/** f on a backlink (backlinks.ts): filed in the thread on screen, its last child. */
-async function fileHere(entry: Id, thread: Id): Promise<void> {
-  await act.fileInto(entry, thread);
-  flash(copyPlain("sidebar.picker.filed_here", { title: titleOf(store.model.get(thread)) }));
+async function fileAllInto(entries: readonly Id[], thread: Id, message?: string): Promise<void> {
+  const drafts: Draft[] = entries
+    .filter((id) => id !== thread && !store.model.get(id)?.filings.has(thread))
+    .map((entry) => ({ type: "file", data: { entry, thread } }));
+  if (drafts.length) await perform("file", drafts);
+  flash(message ?? copyPlain("sidebar.picker.also_in", { title: titleOf(store.model.get(thread)) }));
 }
 
-/** m: move the selected entry out of the thread it's shown under and into another. An entry in
- *  no thread has nothing to move out of, so there it's the same as f. */
-export function moveSelected(): void {
-  const r = outline.selRow;
-  if (!r) return;
-  if (r.context) openSwitcher({ purpose: "move", entry: r.entry.id, from: r.context });
-  else openSwitcher({ purpose: "file", entry: r.entry.id });
+/** m: move the selected row(s) out of the thread(s) they're shown under and into another. */
+export function moveSelected(target?: readonly Row[]): void {
+  const rows = target ?? outline.selectedRoots;
+  if (!rows.length) return;
+  const movable = rows
+    .filter((r): r is Row & { context: Id } => !!r.context)
+    .map((r) => ({ id: r.entry.id, from: r.context }));
+  if (movable.length) openSwitcher({ purpose: "move", entries: movable });
+  else openSwitcher({ purpose: "file", entries: [...new Set(rows.map((r) => r.entry.id))] });
 }
 
 /** The finder's purposes are the ones features.ts counts (each way an opening ends, per purpose). */
@@ -139,9 +154,9 @@ function basePicker(sw: Switch): Picker {
     case "dest":
       return destPicker();
     case "file":
-      return filePicker(sw.entry);
+      return filePicker(sw.entries);
     case "move":
-      return movePicker(sw.entry, sw.from);
+      return movePicker(sw.entries);
     case "child":
       return childPicker();
     case "in":
@@ -187,36 +202,35 @@ function destPicker(): Picker {
   };
 }
 
-/** Where f / m can put an entry: any thread it isn't already in (and not itself). */
-function placesFor(entry: Id): Entry[] {
-  const e = store.model.get(entry);
-  return e ? view.threads.filter((t) => t.id !== e.id && !e.filings.has(t.id)) : view.threads;
+/** Where f / m can put `entries`: any thread not already holding every one of them (nor in `entries`). */
+function placesFor(entries: readonly Id[]): Entry[] {
+  const own = new Set(entries);
+  const models = entries.map((id) => store.model.get(id)).filter((e): e is Entry => !!e);
+  if (!models.length) return view.threads;
+  return view.threads.filter((t) => !own.has(t.id) && models.some((e) => !e.filings.has(t.id)));
 }
 
-function filePicker(entry: Id): Picker {
+function filePicker(entries: readonly Id[]): Picker {
   return {
-    items: placesFor(entry),
+    items: placesFor(entries),
     prompt: copyRef("sidebar.picker.file_prompt"),
     createLabel: newThreadLabel,
-    choose: async (id) => {
-      await act.fileInto(entry, id);
-      flash(copyPlain("sidebar.picker.also_in", { title: titleOf(store.model.get(id)) }));
-    },
+    choose: (id) => fileAllInto(entries, id),
     create: async (name) => {
-      await act.fileInto(entry, await act.newThread(name));
+      await fileAllInto(entries, await act.newThread(name));
       created(name);
     },
   };
 }
 
-function movePicker(entry: Id, from: Id): Picker {
+function movePicker(entries: readonly { id: Id; from: Id }[]): Picker {
   return {
-    items: placesFor(entry),
+    items: placesFor(entries.map((e) => e.id)),
     prompt: copyRef("sidebar.picker.move_prompt"),
     createLabel: (name) => copyRef("sidebar.picker.move_create", { name }),
-    choose: (id) => moveEntryTo(entry, from, id),
+    choose: (id) => moveEntriesTo(entries, id),
     // "Moved to …" says it was created.
-    create: async (name) => moveEntryTo(entry, from, await act.newThread(name)),
+    create: async (name) => moveEntriesTo(entries, await act.newThread(name)),
   };
 }
 

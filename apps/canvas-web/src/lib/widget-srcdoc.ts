@@ -110,7 +110,7 @@ function buildBootstrapScript(widgetId: string, stateJson: string): string {
     'window.addEventListener("error",function(ev){bootFailed=true;post({type:"error",message:(ev&&ev.message)||"Widget script error"});});' +
     'window.addEventListener("unhandledrejection",function(ev){bootFailed=true;var r=ev&&ev.reason;post({type:"error",message:r?String(r.message||r):"Unhandled rejection"});});' +
     'window.addEventListener("message",function(ev){if(!ev||!ev.data)return;if(ev.data.type==="widgetStateUpdate"&&ev.source===window.parent){applyExternalState(ev.data.state);return;}if(ev.data.type!=="captureSnapshot")return;var svg=document.querySelector("svg");if(svg&&typeof XMLSerializer!=="undefined"){var xml=new XMLSerializer().serializeToString(svg);if(xml.toLowerCase().indexOf("<script")===-1){post({type:"snapshot",dataUrl:"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(xml)});}}});' +
-    'function notifyReady(){setTimeout(attachWheelFallback,0);if(bootFailed)return;post({type:"ready"});}' +
+    'function notifyReady(){setTimeout(attachWheelFallback,0);if(bootFailed)return;var sent=false;function emit(){if(sent||bootFailed)return;sent=true;post({type:"ready"});}if(typeof requestAnimationFrame==="function"&&document.visibilityState!=="hidden"){requestAnimationFrame(function(){requestAnimationFrame(emit);});setTimeout(emit,250);}else{setTimeout(emit,0);}}' +
     'if(document.readyState==="loading"){window.addEventListener("DOMContentLoaded",notifyReady);}else{notifyReady();}' +
     "})();</script>"
   );

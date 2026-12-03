@@ -116,8 +116,10 @@ export class ImagePass {
   get liveHtmlInCanvasCount(): number {
     return this.gpu.htmlInCanvas?.liveCount ?? 0;
   }
-  registerLiveWidgetElement = (nodeId: string, element: HTMLElement): void =>
-    this.gpu.htmlInCanvas?.registerLiveElement(nodeId, element);
+  registerLiveWidgetElement = (nodeId: string, element: HTMLElement, opts?: { waitForReady?: boolean }): void =>
+    this.gpu.htmlInCanvas?.registerLiveElement(nodeId, element, opts);
+  setLiveWidgetReady = (nodeId: string, ready: boolean): void =>
+    this.gpu.htmlInCanvas?.setLiveElementReady(nodeId, ready);
   unregisterLiveWidgetElement = (nodeId: string, element: HTMLElement): void =>
     this.gpu.htmlInCanvas?.unregisterLiveElement(nodeId, element);
   setLiveWidgetSlice = (nodeId: string, uvRect: LiveDrawableUvRect): void =>
