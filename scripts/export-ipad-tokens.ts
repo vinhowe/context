@@ -126,7 +126,7 @@ function parseOklch(expr: string): RgbaColor {
   return oklchToDisplayP3(Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4]));
 }
 
-const ROOT_OR_THEME_BLOCK_RE = /(?:^|\n)\s*(?::root|@theme)\s*\{([^}]*)\}/g;
+const ROOT_OR_THEME_BLOCK_RE = /(?:^|\n)(?::root|@theme)\s*\{([^}]*)\}/g;
 
 function collectCssVars(cssSource: string): Map<string, string> {
   const stripped = cssSource.replace(/\/\*[\s\S]*?\*\//g, "");

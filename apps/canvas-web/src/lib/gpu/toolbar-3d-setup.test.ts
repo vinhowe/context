@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { buildContextLogoAsset } from "./context-logo-3d-asset.ts";
+import type { ToolbarIconsAsset } from "./toolbar-3d-curves.ts";
 import { createToolbarGpuState, disposeToolbarGpuState, watchToolbarGpuRecovery } from "./toolbar-3d-setup.ts";
-import type { ToolbarGpuState } from "./toolbar-3d-types.ts";
+import { SHADOW_ATLAS_GRID, type ToolbarGpuState } from "./toolbar-3d-types.ts";
 
 function installMockWebGpu() {
   const counts = {
@@ -195,5 +197,18 @@ void describe("shared chrome WebGPU device (toolbar-3d-setup)", () => {
       console.error = prevErr;
       mock.restore();
     }
+  });
+
+  void it("fits all 12 toolbar-icons-bezier.json icons inside the 4x4 shadow atlas grid", () => {
+    const raw = readFileSync(new URL("./toolbar-icons-bezier.json", import.meta.url), "utf8");
+    const asset = JSON.parse(raw) as ToolbarIconsAsset;
+    assert.deepEqual(
+      asset.icons.map((ic) => ic.id),
+      ["select", "lasso", "hand", "text", "card", "section", "connector", "ink", "eraser", "media", "website", "plus"],
+    );
+    assert.ok(
+      asset.icons.length <= SHADOW_ATLAS_GRID * SHADOW_ATLAS_GRID,
+      `atlas ${SHADOW_ATLAS_GRID}x${SHADOW_ATLAS_GRID} must fit all ${asset.icons.length} icons`,
+    );
   });
 });

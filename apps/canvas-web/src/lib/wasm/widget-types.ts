@@ -15,6 +15,7 @@ export interface VisibleWidget {
   zoom: number;
   is_selected: boolean;
   is_interacting: boolean;
+  is_paused?: boolean | undefined;
 }
 
 export interface WidgetRuntimeCommit {
@@ -195,6 +196,7 @@ interface WidgetMetrics {
   zoom: number;
   is_selected: boolean;
   is_interacting: boolean;
+  is_paused?: boolean | undefined;
 }
 
 function parseWidgetDisplayStrings(raw: Record<string, unknown>) {
@@ -243,6 +245,7 @@ function parseWidgetMetrics(raw: Record<string, unknown>): WidgetMetrics | null 
     zoom,
     is_selected: raw.is_selected,
     is_interacting: raw.is_interacting,
+    is_paused: raw.is_paused === true,
   };
 }
 

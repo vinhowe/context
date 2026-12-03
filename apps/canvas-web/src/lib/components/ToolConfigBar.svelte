@@ -83,7 +83,7 @@
       </div>
     {/if}
 
-    <div class="flex max-w-full items-center gap-1.5 sm:gap-2">
+    <div data-pod-plane class="flex max-w-full items-center gap-1.5 sm:gap-2">
       <FloatingBar class="shrink-0 gap-0.5">
         {#each prefs.pen_presets as width, idx (idx)}
           {@const active = prefs.active_pen_preset === idx}
@@ -102,7 +102,7 @@
         {/each}
       </FloatingBar>
 
-      <FloatingBar class="no-scrollbar max-w-full gap-0.5 overflow-x-auto touch-pan-x md:overflow-visible">
+      <FloatingBar class="no-scrollbar max-w-full gap-0.5 touch-pan-x max-md:overflow-x-auto">
         {#each prefs.color_presets as color, idx (idx)}
           <ColorSwatch
             {color}
@@ -148,7 +148,7 @@
       </div>
     {/if}
 
-    <div class="flex max-w-full items-center gap-1.5 sm:gap-2">
+    <div data-pod-plane class="flex max-w-full items-center gap-1.5 sm:gap-2">
       <FloatingBar class="shrink-0 gap-0.5">
         {#each prefs.eraser_presets as radius, idx (idx)}
           {@const active = prefs.active_eraser_preset === idx}

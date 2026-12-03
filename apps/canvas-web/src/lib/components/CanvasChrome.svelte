@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Copy } from "@context/dev-review";
-  import { Button, FloatingSurface, Icon } from "@context/ui";
+  import { Copy, copyText, getCopyStore } from "@context/dev-review";
+  import { Button, FloatingBar, FloatingSurface, Icon } from "@context/ui";
   import type { CanvasSessionController } from "#lib/canvas-session.svelte";
   import AgentTurnBanner from "#lib/components/AgentTurnBanner.svelte";
   import BoardSwitcher from "#lib/components/BoardSwitcher.svelte";
@@ -8,6 +8,7 @@
   import CanvasToast from "#lib/components/CanvasToast.svelte";
   import CanvasToolButtons from "#lib/components/CanvasToolButtons.svelte";
   import CanvasToolbar from "#lib/components/CanvasToolbar.svelte";
+  import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import CommandPalette from "#lib/components/CommandPalette.svelte";
   import PdfRangeDialog from "#lib/components/PdfRangeDialog.svelte";
   import PerfHud from "#lib/components/PerfHud.svelte";
@@ -25,6 +26,8 @@
   } from "#lib/media/media-import-ui";
 
   const { session }: { session: CanvasSessionController } = $props();
+  const copyStore = getCopyStore();
+  const zoomResetLabel = $derived(copyText(copyStore, "action.zoom_reset").text);
 
   let mediaUi = $state<MediaImportUiState>({ noticeCopyId: null, pdfPrompt: null });
   let bottomChromeHeight = $state(0);
@@ -71,7 +74,6 @@
   {#if !session.uiHidden}
     <CanvasToolbar
       isApple={session.isApple}
-      zoomPercent={session.hud.zoomPercent}
       canUndo={session.hud.canUndo}
       canRedo={session.hud.canRedo}
       syncStatus={session.hud.syncStatus}
@@ -84,6 +86,13 @@
       onOpenPalette={session.openPalette}
       onOpenShare={session.openShare}
       onRunAction={session.runAction}
+    />
+    <PerfHud
+      active={session.active}
+      activeStressPreset={getStressPresetForBoardId(session.bootSession.boardId)}
+      onOpenStressPreset={session.bootSession.isGuest
+        ? undefined
+        : (preset: StressPresetId) => session.selectBoard(boardIdForStressPreset(preset))}
     />
   {/if}
   {#if session.meta.deletedNotice}
@@ -169,17 +178,31 @@
     {/if}
 
     {#if !session.bootSession.readOnly}
-      <CanvasToolButtons toolMode={session.toolMode} onRunAction={session.runAction} />
+      <CanvasToolButtons
+        toolMode={session.toolMode}
+        onRunAction={session.runAction}
+        onImportMediaFiles={session.importMediaFiles}
+      />
     {/if}
   </div>
 
-  <PerfHud
-    active={session.active}
-    activeStressPreset={getStressPresetForBoardId(session.bootSession.boardId)}
-    onOpenStressPreset={session.bootSession.isGuest
-      ? undefined
-      : (preset: StressPresetId) => session.selectBoard(boardIdForStressPreset(preset))}
-  />
+  <div
+    data-pod-plane
+    class="pointer-events-none absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-20 hidden flex-col items-start gap-2 sm:flex md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:left-[max(1rem,env(safe-area-inset-left))] [@media(max-height:520px)]:bottom-[max(0.5rem,env(safe-area-inset-bottom))]"
+  >
+    <FloatingBar class="shrink-0">
+      <CanvasTooltip copyId="action.zoom_reset" shortcut={session.isApple ? "⌘0" : "Ctrl+0"} side="top" align="start">
+        <Button
+          variant="ghost"
+          aria-label={zoomResetLabel}
+          class="min-w-11 tabular-nums text-muted-foreground hover:text-foreground"
+          onclick={() => session.runAction("view.zoom_reset")}
+        >
+          <Copy id="toolbar.zoom_label" params={{ percent: session.hud.zoomPercent }} />
+        </Button>
+      </CanvasTooltip>
+    </FloatingBar>
+  </div>
 {/if}
 <CanvasToast bottomOffsetPx={session.uiHidden ? 0 : bottomChromeHeight} />
 {#if !session.bootSession.readOnly && !session.bootSession.isGuest}

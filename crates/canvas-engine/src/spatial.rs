@@ -224,18 +224,17 @@ fn is_dynamic_bounds_node(node: &Node) -> bool {
 
 fn static_node_aabb(node: &Node) -> Rect {
     let base = rotated_rect_aabb(node.bounds, node.rotation_rad);
-    match &node.kind {
-        NodeKind::Section { .. } => {
-            let extra_top = SECTION_HEADER_HEIGHT + SECTION_HEADER_GAP + 4.0;
-            Rect::new(
-                base.x,
-                base.y - extra_top,
-                base.width,
-                base.height + extra_top,
-            )
-        }
-        _ => base,
-    }
+    let extra_top = match &node.kind {
+        NodeKind::Section { .. } => SECTION_HEADER_HEIGHT + SECTION_HEADER_GAP + 4.0,
+        NodeKind::Widget { .. } => crate::widget_header::WIDGET_HEADER_MAX_TOP_WORLD,
+        _ => return base,
+    };
+    Rect::new(
+        base.x,
+        base.y - extra_top,
+        base.width,
+        base.height + extra_top,
+    )
 }
 
 #[derive(Debug, Clone, Copy)]

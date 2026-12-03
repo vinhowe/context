@@ -87,6 +87,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   cameraMoving = $state(false);
   dirty = true;
   wakeLoop: () => void = () => undefined;
+  importMediaFiles: (files: readonly File[]) => void = () => undefined;
 
   readonly prefsActions: PrefsActions;
   readonly styleActions: SelectionStyleActions;

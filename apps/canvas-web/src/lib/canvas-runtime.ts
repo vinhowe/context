@@ -55,6 +55,7 @@ export interface CanvasRuntimeSession {
   dirty: boolean;
   view: CanvasOverlaySnapshot;
   wakeLoop: () => void;
+  importMediaFiles?: (files: readonly File[]) => void;
   setResources(res: {
     bridge: CanvasBridge | null;
     renderer: SurfaceRenderer | null;
@@ -223,7 +224,7 @@ function attachRuntimeMedia(
   media: { blobCache: BlobCache; pdfRasterizer: PdfRasterizer },
   ctx: { getBoot: () => ResolvedBootSession; markDirty: () => void },
 ): () => void {
-  return attachMediaDropPaste(el, {
+  const detach = attachMediaDropPaste(el, {
     getBridge: () => session.bridge,
     isReadOnly: () => ctx.getBoot().readOnly,
     isGuest: () => ctx.getBoot().isGuest,
@@ -234,7 +235,14 @@ function attachRuntimeMedia(
       session.commitAndDirty();
       ctx.markDirty();
     },
+    onReady: (importFiles) => {
+      session.importMediaFiles = importFiles;
+    },
   });
+  return () => {
+    session.importMediaFiles = () => undefined;
+    detach();
+  };
 }
 
 function mountPaletteHost(session: CanvasRuntimeSession, getBoot: () => ResolvedBootSession): () => void {

@@ -3,6 +3,7 @@ mod chrome;
 mod inline_cache;
 mod shapes;
 mod text_emit;
+mod widget_header;
 mod widgets;
 
 use crate::connector::{connector_midpoint, route_connector_in_scene};
@@ -70,6 +71,7 @@ pub(crate) struct PackEnv<'a, T: TextCrdt> {
     pub is_dark: bool,
     pub fonts: &'a FontRegistry,
     pub media_statuses: &'a HashMap<(String, Option<u32>), MediaAssetStatus>,
+    pub paused_widgets: &'a BTreeSet<NodeId>,
     pub selection: &'a BTreeSet<NodeId>,
     pub hovered_node: Option<&'a NodeId>,
     pub hover_screen: Option<Vec2>,
@@ -131,6 +133,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             }
         }
         self.pack_ephemeral_and_wet();
+        self.pack_widget_headers_and_paused_frames(visible);
         let chrome = project_frame_selection_chrome(&SelectionChromeInput {
             scene: self.env.scene,
             text: self.env.text,

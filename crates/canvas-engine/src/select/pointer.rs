@@ -20,6 +20,7 @@ use crate::geometry::{
 use crate::hierarchy::finish_create_section;
 use crate::keymap::{MOD_ALT, MOD_PRIMARY, MOD_SHIFT};
 use crate::state::{CreatingConnectorState, SelectionHandleHit, ToolMode, ToolState};
+use crate::widget_header::{WidgetHeaderPart, hit_widget_header_part};
 use canvas_math::{Camera, Vec2};
 use canvas_schema::{ConnectorEndpoint, NodeId};
 use canvas_sync::BoardDoc;
@@ -191,20 +192,36 @@ fn pointer_down_select(engine: &mut CanvasEngine, screen: Vec2, world: Vec2, mod
     let shift = (mods & MOD_SHIFT) != 0;
     let deep = (mods & MOD_PRIMARY) != 0;
 
-    // 1. Check active selection/connector handles unless deep-selecting (`⌘`/`Ctrl`) through a group.
-    if !deep && try_begin_handle_gesture(engine, screen, world) {
+    // 0. Widget GPU header pills sit 4px above the top edge; handle pause toggle & drag zone
+    //    before selection resize/rotate handles so the pill never collides with top/NW handles.
+    let header_hit = hit_widget_header_part(
+        &engine.sync.view_doc,
+        world,
+        engine.camera.zoom,
+        Some(&engine.scratch.inline_cache),
+    );
+    if let Some((widget_id, WidgetHeaderPart::Pause)) = header_hit {
+        let _ = engine.toggle_widget_paused(&widget_id);
+        return;
+    }
+
+    // 1. Check active selection/connector handles unless deep-selecting (`⌘`/`Ctrl`) or grabbing a widget header pill.
+    if !deep && header_hit.is_none() && try_begin_handle_gesture(engine, screen, world) {
         return;
     }
 
     // 2. Hit-test top-most target: `deep` selects the deepest leaf directly; regular click
     //    resolves via `entered_group` while keeping already-selected deep leaves draggable.
-    if let Some(leaf_id) = hit_test_deep_node_with_layout(
-        &engine.sync.view_doc,
-        &engine.sync.text,
-        world,
-        engine.camera.zoom,
-        Some(engine.layout_hook()),
-    ) {
+    let header_drag_id = header_hit.map(|(id, _)| id);
+    if let Some(leaf_id) = header_drag_id.or_else(|| {
+        hit_test_deep_node_with_layout(
+            &engine.sync.view_doc,
+            &engine.sync.text,
+            world,
+            engine.camera.zoom,
+            Some(engine.layout_hook()),
+        )
+    }) {
         let hit_id = if deep || (!shift && engine.selection.contains(&leaf_id)) {
             leaf_id
         } else {

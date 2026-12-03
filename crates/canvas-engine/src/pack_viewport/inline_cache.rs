@@ -163,6 +163,19 @@ fn empty_font_context() -> FontContext {
 }
 
 impl InlineTextCache {
+    #[must_use]
+    pub(crate) fn cached_width_per_px(&self, text: &str, role: InlineRole) -> Option<f64> {
+        let key = InlineKey {
+            text_hash: fnv1a_bytes(text.as_bytes()),
+            role,
+            voice_fingerprint: self.voice_fingerprint,
+        };
+        self.entries
+            .get(&key)
+            .filter(|(cached, _)| cached == text)
+            .map(|(_, line)| line.width_per_px)
+    }
+
     fn sync_fonts(&mut self, fonts: &FontRegistry) {
         let font_gen = fonts.generation();
         if self.last_font_gen == font_gen {

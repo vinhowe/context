@@ -3,12 +3,19 @@
 // Starts an ephemeral Vite dev server on a free port when targeting `agents` or `canvas`,
 // renders in headless Chrome via playwright-core, and saves a crisp PNG for `pnpm issue done --attach`.
 import { spawn, type ChildProcess } from "node:child_process";
-import { accessSync, constants, existsSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { accessSync, constants, existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
+import {
+  COLLECT_CHROME_TARGETS_EXPR,
+  decodePng,
+  formatInkReport,
+  inspectPillInk,
+  type ChromeTarget,
+} from "./shot-inspect.ts";
 
 interface ShotOptions {
   target: string;
@@ -21,6 +28,7 @@ interface ShotOptions {
   height: number;
   dpr: number;
   coarse: boolean;
+  inspect: boolean;
   waitMs: number;
   colorScheme: "dark" | "light";
 }
@@ -30,6 +38,7 @@ interface PwPage {
   waitForTimeout(ms: number): Promise<void>;
   keyboard: { press(key: string): Promise<void> };
   mouse: { click(x: number, y: number): Promise<void> };
+  evaluate<T>(expr: string): Promise<T>;
   screenshot(opts: { path: string }): Promise<unknown>;
   locator(selector: string): { first(): { screenshot(opts: { path: string }): Promise<unknown> } };
 }
@@ -61,6 +70,7 @@ const USAGE = [
   "  --height <px>      Viewport height (default: 820)",
   "  --dpr <n>          Device scale factor (default: 2)",
   "  --coarse           Emulate coarse/touch primary pointer (mobile Web)",
+  "  --inspect          Print rendered-ink optical margins/gaps for visible chrome pills",
   "  --wait <ms>        Settle delay after load (default: 1800)",
   "  --light            Use light color scheme (default: dark)",
 ].join("\n");
@@ -105,6 +115,7 @@ export function parseShotArgs(argv: readonly string[]): ShotOptions | null {
     height: 820,
     dpr: 2,
     coarse: argv.includes("--coarse"),
+    inspect: argv.includes("--inspect"),
     waitMs: 1800,
     colorScheme: argv.includes("--light") ? "light" : "dark",
   };
@@ -187,10 +198,12 @@ export function buildLaunchAttempts(
   const attempts: BrowserLaunchAttempt[] = [];
   const seen = new Set<string>();
   if (env.CHROME_BIN) pushAttempt(attempts, seen, env.CHROME_BIN, true);
-  for (const p of ["/usr/local/bin/google-chrome", "/usr/bin/google-chrome", "/usr/bin/chromium"])
-    pushAttempt(attempts, seen, p, false);
+  // Prefer Playwright's modern Chromium (supports corner-shape, text-box-trim, WebGPU)
+  // over potentially older system Chrome binaries, falling back to system installs last.
   pushAttempt(attempts, seen, undefined, true);
   for (const p of findPlaywrightCachedBrowsers(cacheDir)) pushAttempt(attempts, seen, p, true);
+  for (const p of ["/usr/local/bin/google-chrome", "/usr/bin/google-chrome", "/usr/bin/chromium"])
+    pushAttempt(attempts, seen, p, false);
   return attempts;
 }
 
@@ -305,6 +318,12 @@ async function capture(opts: ShotOptions, root: string): Promise<void> {
       if (opts.selector) await page.locator(opts.selector).first().screenshot({ path: opts.out });
       else await page.screenshot({ path: opts.out });
       console.log(opts.out);
+      if (opts.inspect && !opts.selector) {
+        const targets: ChromeTarget[] = await page.evaluate(COLLECT_CHROME_TARGETS_EXPR);
+        const png = decodePng(readFileSync(opts.out));
+        const reports = targets.map((t) => inspectPillInk(png, t, opts.dpr)).filter((r) => r !== null);
+        console.log(formatInkReport(reports));
+      }
     } finally {
       await browser.close();
     }

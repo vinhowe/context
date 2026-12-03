@@ -153,6 +153,8 @@ declare module "$canvas-wasm" {
     beginWidgetInteraction(nodeId: string): string;
     beginWidgetInteractionAt(worldX: number, worldY: number): string;
     endWidgetInteraction(): void;
+    setWidgetPaused(nodeId: string, paused: boolean): boolean;
+    toggleWidgetPaused(nodeId: string): boolean;
     createWidgetJson(specJson: string): string;
     resizeNode(nodeId: string, width: number, height: number): boolean;
     updateWidgetState(nodeId: string, stateJson: string, summary?: string | null): boolean;

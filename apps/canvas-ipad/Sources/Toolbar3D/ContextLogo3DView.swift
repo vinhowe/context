@@ -2,7 +2,7 @@ import QuartzCore
 import SwiftUI
 import UIKit
 
-/// Free-floating 42pt 3D Context logo backed by a dedicated `CAMetalLayer` sharing the chrome
+/// Free-floating 52pt 3D Context logo backed by a dedicated `CAMetalLayer` sharing the chrome
 /// Metal pipeline. Smoothly morphs Porcelain <-> Obsidian polarity to stay high-contrast against
 /// whatever canvas content pans behind it.
 struct ContextLogo3DView: View {
