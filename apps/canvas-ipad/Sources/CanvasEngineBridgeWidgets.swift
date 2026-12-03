@@ -5,6 +5,14 @@ import Foundation
 extension CanvasEngineBridge {
   private static let interactingZoomThrottleSec: CFTimeInterval = 0.066
 
+  func imageAssetDataUrl(forTextureId textureId: UInt32) -> String? {
+    guard !isDisposed, let h = handle, let ptr = canvas_image_asset_data_url(h, textureId) else {
+      return nil
+    }
+    defer { canvas_free_string(ptr) }
+    return String(cString: ptr)
+  }
+
   func updateZoomPercentThrottled(_ zoom: Double, now: CFTimeInterval) {
     let nextZoom = Int((zoom * 100.0).rounded())
     guard nextZoom != zoomPercent else { return }

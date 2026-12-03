@@ -176,9 +176,8 @@ final class MetalImagePass {
     return stateMissing
   }
 
-  static func isSafeSnapshotDataUrl(_ url: String) -> Bool {
-    WidgetSnapshotUrlSafety.isSafeSnapshotDataUrl(url)
-  }
+  func setSnapshotDataUrlFetcher(_ fetcher: (@MainActor (_ textureId: UInt32) -> String?)?) { pdfSnapshotCache.onFetchSnapshotDataUrl = fetcher }
+  static func isSafeSnapshotDataUrl(_ url: String) -> Bool { WidgetSnapshotUrlSafety.isSafeSnapshotDataUrl(url) }
 
   func uploadLiveWidgetTile(nodeId: String, cgImage: CGImage, uvRect: LiveWidgetUvRect) {
     liveWidgetTiles.upload(

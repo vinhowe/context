@@ -101,6 +101,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     bridge.perfIssueContextProvider = { [weak self] in self?.perfTracker.formatIssueContext() }
     bridge.liveWidgetTileBridge.onUpload = { [weak pass] id, img, uv in pass?.uploadLiveWidgetTile(nodeId: id, cgImage: img, uvRect: uv) }
     bridge.liveWidgetTileBridge.onRetain = { [weak pass] ids in pass?.retainLiveWidgetTiles(ids) }
+    pass.setSnapshotDataUrlFetcher { [weak bridge] tid in bridge?.imageAssetDataUrl(forTextureId: tid) }
     bridge.setHtmlInCanvasEnabled(true)
   }
 
@@ -153,26 +154,16 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
       dpr: Double(view.contentScaleFactor),
       isDark: isDark
     )
-    let prepMs = (CACurrentMediaTime() - t0) * 1000.0
-
-    // Acquire the in-flight frame slot BEFORE requesting `view.currentDrawable` so we never
-    // hold a CoreAnimation drawable across a semaphore wait or deadlock `@MainActor` under GPU load.
-    guard frameSemaphore.wait(timeout: .now() + .milliseconds(4)) == .success else {
-      return
-    }
+    let tPrep = CACurrentMediaTime()
+    let prepMs = (tPrep - t0) * 1000.0
+    guard frameSemaphore.wait(timeout: .now() + .milliseconds(4)) == .success else { return }
+    let tSem = CACurrentMediaTime()
     var committed = false
-    defer {
-      if !committed { frameSemaphore.signal() }
-    }
-
-    guard
-      let descriptor = view.currentRenderPassDescriptor,
-      let drawable = view.currentDrawable,
-      let cmdBuf = commandQueue.makeCommandBuffer(),
-      var enc = cmdBuf.makeRenderCommandEncoder(descriptor: descriptor)
-    else {
-      return
-    }
+    defer { if !committed { frameSemaphore.signal() } }
+    guard let descriptor = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
+      let cmdBuf = commandQueue.makeCommandBuffer(), var enc = cmdBuf.makeRenderCommandEncoder(descriptor: descriptor)
+    else { return }
+    let tDrw = CACurrentMediaTime()
     let slot = frameSlot
     frameSlot = (frameSlot + 1) % Self.maxInFlightFrames
     let sem = frameSemaphore
@@ -208,24 +199,27 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     enc.setFragmentBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
     enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
 
-    encodeDrawOps(
-      cmdBuf: cmdBuf,
-      drawableTex: drawable.texture,
-      enc: &enc,
-      uniforms: &uniforms,
-      frame: frame,
-      edrHeadroom: edrHeadroom,
-      slotIndex: slot
+    let imgMs = encodeDrawOps(
+      cmdBuf: cmdBuf, drawableTex: drawable.texture, enc: &enc,
+      uniforms: &uniforms, frame: frame, edrHeadroom: edrHeadroom, slotIndex: slot
     )
     encodeReticleIfVisible(enc: enc, uniforms: &uniforms, frame: frame)
-
     enc.endEncoding()
     cmdBuf.present(drawable)
     committed = true
     cmdBuf.commit()
-    bridge.logoBackdrop.sampleIfDue(now: t0, frame: frame, isDark: isDark, imagePass: imagePass)
-    let cpuEncodeMs = (CACurrentMediaTime() - t0) * 1000.0
-    recordFrameMetrics(now: t0, prepMs: prepMs, cpuEncodeMs: cpuEncodeMs, zoom: Double(frame.zoom), preferredFps: view.preferredFramesPerSecond)
+    let tEnc = CACurrentMediaTime()
+    if !isActivelyInteracting {
+      bridge.logoBackdrop.sampleIfDue(now: t0, frame: frame, isDark: isDark, imagePass: imagePass)
+    }
+    let tDone = CACurrentMediaTime()
+    let phases = MetalFramePhaseTimings(
+      semMs: (tSem - tPrep) * 1000.0, drwMs: (tDrw - tSem) * 1000.0, imgMs: imgMs,
+      encMs: max(0.0, (tEnc - tDrw) * 1000.0 - imgMs), lumMs: (tDone - tEnc) * 1000.0,
+      ops: Int(frame.draw_op_float_len) / floatsPerDrawOp, quads: Int(frame.image_quad_float_len) / MetalImagePass.floatsPerQuad,
+      interacting: isActivelyInteracting
+    )
+    recordFrameMetrics(now: t0, prepMs: prepMs, cpuEncodeMs: (tDone - t0) * 1000.0, zoom: Double(frame.zoom), preferredFps: view.preferredFramesPerSecond, phases: phases)
 
     let edrSettling = t0 < edrSettleUntil
     if !isActivelyInteracting && !edrSettling && (t0 - lastActivityTime) >= idlePauseDelaySec {
@@ -269,6 +263,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     return (buf, baseInkFloats / floatsPerInstance, predFloats / floatsPerInstance)
   }
 
+  @discardableResult
   private func encodeDrawOps(
     cmdBuf: MTLCommandBuffer,
     drawableTex: MTLTexture,
@@ -277,15 +272,17 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     frame: CanvasFrameView,
     edrHeadroom: Float,
     slotIndex: Int
-  ) {
+  ) -> Double {
     let uploadedRectBuf = uploadRectBuffer(frame: frame, slot: slotIndex)
     let uploadedInk = uploadInkBuffer(frame: frame, slot: slotIndex)
     slugPass.prepareFrame(frame: frame, slotIndex: slotIndex)
+    let tImg0 = CACurrentMediaTime()
     let imageAssets =
       (frame.image_assets_epoch > 0 || frame.image_quad_float_len > 0)
       ? bridge.imageAssets(forEpoch: frame.image_assets_epoch)
       : []
     imagePass.prepareFrame(frame: frame, assets: imageAssets, slotIndex: slotIndex)
+    let imgMs = (CACurrentMediaTime() - tImg0) * 1000.0
 
     let opCount = Int(frame.draw_op_float_len) / floatsPerDrawOp
     if opCount > 0, let opPtr = frame.draw_op_ptr {
@@ -378,6 +375,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
         baseInstance: ink.baseSegs
       )
     }
+    return imgMs
   }
 
   private func encodeIsolatedInkBatch(
@@ -457,30 +455,15 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     return scratchTexture
   }
 
-  private func encodeReticleIfVisible(
-    enc: MTLRenderCommandEncoder,
-    uniforms: inout CameraUniforms,
-    frame: CanvasFrameView
-  ) {
+  private func encodeReticleIfVisible(enc: MTLRenderCommandEncoder, uniforms: inout CameraUniforms, frame: CanvasFrameView) {
     guard let pt = hoverPoint else { return }
     let mode = CanvasToolMode(rawValue: frame.tool_mode) ?? .select
     guard mode == .ink || mode == .eraser else { return }
-
     let kind: Float = mode == .ink ? 1.0 : 2.0
-    let radiusPt: Float =
-      mode == .ink
-      ? max(frame.active_pen_width * 0.45 * Float(frame.zoom), 2.0)
-      : max(frame.active_eraser_radius, 4.0)
+    let radiusPt: Float = mode == .ink ? max(frame.active_pen_width * 0.45 * Float(frame.zoom), 2.0) : max(frame.active_eraser_radius, 4.0)
     var reticle = ReticleUniforms(
-      posPt: SIMD2<Float>(Float(pt.x), Float(pt.y)),
-      radiusPt: radiusPt,
-      kind: kind,
-      color: SIMD4<Float>(
-        frame.active_color_r,
-        frame.active_color_g,
-        frame.active_color_b,
-        frame.active_color_a
-      )
+      posPt: SIMD2<Float>(Float(pt.x), Float(pt.y)), radiusPt: radiusPt, kind: kind,
+      color: SIMD4<Float>(frame.active_color_r, frame.active_color_g, frame.active_color_b, frame.active_color_a)
     )
     enc.setRenderPipelineState(reticlePipeline)
     enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
@@ -489,44 +472,26 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   }
 
   private func recordFrameMetrics(
-    now: CFTimeInterval,
-    prepMs: Double,
-    cpuEncodeMs: Double,
-    zoom: Double,
-    preferredFps: Int
+    now: CFTimeInterval, prepMs: Double, cpuEncodeMs: Double, zoom: Double, preferredFps: Int, phases: MetalFramePhaseTimings? = nil
   ) {
     if bridge.perfResetToken != seenPerfResetToken {
       seenPerfResetToken = bridge.perfResetToken
       perfTracker.reset()
-      fpsWindowStart = 0
-      fpsFrameCount = 0
-      prepAccumMs = 0
+      fpsWindowStart = 0; fpsFrameCount = 0; prepAccumMs = 0
     }
-    perfTracker.recordFrame(
-      now: now,
-      prepMs: prepMs,
-      cpuEncodeMs: cpuEncodeMs,
-      zoom: zoom,
-      preferredFps: preferredFps
-    )
-
-    if fpsWindowStart == 0 {
-      fpsWindowStart = now
-    }
+    perfTracker.recordFrame(now: now, prepMs: prepMs, cpuEncodeMs: cpuEncodeMs, zoom: zoom, preferredFps: preferredFps, phases: phases)
+    if fpsWindowStart == 0 { fpsWindowStart = now }
     fpsFrameCount += 1
     prepAccumMs += prepMs
     let elapsed = now - fpsWindowStart
     if elapsed >= Self.perfPublishIntervalSec {
       if bridge.isPerfHudActive {
         let nextFps = min(240, Int((Double(fpsFrameCount) / elapsed).rounded()))
-        let avgPrep = prepAccumMs / Double(max(fpsFrameCount, 1))
         if bridge.fps != nextFps { bridge.fps = nextFps }
-        bridge.rustPrepMs = avgPrep
+        bridge.rustPrepMs = prepAccumMs / Double(max(fpsFrameCount, 1))
         publishFrameGapSnapshot()
       }
-      fpsWindowStart = now
-      fpsFrameCount = 0
-      prepAccumMs = 0
+      fpsWindowStart = now; fpsFrameCount = 0; prepAccumMs = 0
     }
   }
 

@@ -357,7 +357,7 @@ final class CanvasEngineBridge {
     if cachedImageAssetsEpoch == epoch {
       return cachedImageAssets
     }
-    guard let ptr = canvas_image_assets_json(h) else {
+    guard let ptr = canvas_image_assets_meta_json(h) else {
       cachedImageAssetsEpoch = epoch
       cachedImageAssets = []
       return []

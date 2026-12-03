@@ -41,6 +41,53 @@ pub struct ImageAssetDescriptor {
     pub target_px_h: u32,
 }
 
+impl ImageAssetDescriptor {
+    /// Precomputed 64-bit FNV-1a fingerprint of `data_url` (when present) for O(1) host caching.
+    #[must_use]
+    pub fn data_url_hash(&self) -> Option<u64> {
+        self.data_url.as_ref().map(SharedStr::hash64)
+    }
+
+    /// Borrowed metadata-only view omitting large base64 `data_url` strings (carrying `data_url_hash`).
+    #[must_use]
+    pub fn meta_view(&self) -> ImageAssetMetaView<'_> {
+        ImageAssetMetaView {
+            texture_id: self.texture_id,
+            kind: self.kind,
+            node_id: self.node_id.as_deref(),
+            sha256: self.sha256.as_deref(),
+            mime: self.mime.as_deref(),
+            page_index: self.page_index,
+            data_url_hash: self.data_url_hash(),
+            world_width: self.world_width,
+            world_height: self.world_height,
+            target_px_w: self.target_px_w,
+            target_px_h: self.target_px_h,
+        }
+    }
+}
+
+/// Metadata-only serializable projection of `ImageAssetDescriptor` without base64 `data_url` payloads.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct ImageAssetMetaView<'a> {
+    pub texture_id: u32,
+    pub kind: ImageAssetKind,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub node_id: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mime: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub page_index: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub data_url_hash: Option<u64>,
+    pub world_width: f64,
+    pub world_height: f64,
+    pub target_px_w: u32,
+    pub target_px_h: u32,
+}
+
 const MAX_TEXTURE_ID: u32 = 0x007f_ffff;
 
 type FastMap<K, V> = HashMap<K, V, BuildHasherDefault<FxHasher>>;

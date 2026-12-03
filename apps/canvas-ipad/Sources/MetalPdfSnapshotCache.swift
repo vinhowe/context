@@ -23,17 +23,18 @@ final class MetalPdfSnapshotCache {
   private let onReportStatus: @MainActor (_ sha256: String, _ pageIndex: UInt32?, _ status: String) -> Void
   private let onSetHeadroom: @MainActor (_ texture: MTLTexture, _ headroom: Float) -> Void
   private let onRemoveHeadroom: @MainActor (_ texture: MTLTexture) -> Void
+  var onFetchSnapshotDataUrl: (@MainActor (_ textureId: UInt32) -> String?)? = nil
 
   private var pdfBuckets: [String: (bucket: Int, texture: MTLTexture)] = [:]
   private var pdfLru: [String] = []
   private var pdfFailedStates: [String: AssetStatus] = [:]
 
-  private var snapshotTextures: [String: MTLTexture] = [:]
-  private var snapshotLru: [String] = []
-  private var snapshotFailed: Set<String> = []
-  private var inFlightSnapshots: Set<String> = []
+  private var snapshotTextures: [UInt64: MTLTexture] = [:]
+  private var snapshotLru: [UInt64] = []
+  private var snapshotFailed: Set<UInt64> = []
+  private var inFlightSnapshots: Set<UInt64> = []
   private var lastSnapshotEpoch: UInt64 = 0
-  private var snapshotKeyByTextureId: [UInt32: String] = [:]
+  private var snapshotKeyByTextureId: [UInt32: UInt64] = [:]
 
   init(
     device: MTLDevice,
@@ -161,12 +162,20 @@ final class MetalPdfSnapshotCache {
     return (MetalImagePass.stateLoading, nil)
   }
 
-  private static func snapshotDigestKey(for url: String) -> String {
+  private static func snapshotDigestKey(for url: String) -> UInt64 {
     let digest = SHA256.hash(data: Data(url.utf8))
-    return digest.map { String(format: "%02x", $0) }.joined()
+    var acc: UInt64 = 0
+    for byte in digest.prefix(8) {
+      acc = (acc << 8) | UInt64(byte)
+    }
+    return acc == 0 ? 1 : acc
   }
 
-  private func resolveSnapshotKey(for asset: CanvasImageAssetDescriptor, url: String, epoch: UInt64) -> String {
+  private func resolveSnapshotKey(for asset: CanvasImageAssetDescriptor, epoch: UInt64) -> UInt64? {
+    if let h = asset.data_url_hash, h != 0 {
+      return h
+    }
+    guard let url = asset.data_url, !url.isEmpty else { return nil }
     if epoch > 0 {
       if epoch != lastSnapshotEpoch {
         snapshotKeyByTextureId.removeAll(keepingCapacity: true)
@@ -183,16 +192,21 @@ final class MetalPdfSnapshotCache {
   }
 
   func resolveWidgetSnapshot(_ asset: CanvasImageAssetDescriptor, epoch: UInt64 = 0) -> (UInt32, MTLTexture?) {
-    guard let url = asset.data_url, !url.isEmpty else {
+    guard let key = resolveSnapshotKey(for: asset, epoch: epoch) else {
       return (MetalImagePass.stateMissing, nil)
     }
-    let key = resolveSnapshotKey(for: asset, url: url, epoch: epoch)
     if let cached = snapshotTextures[key] {
       touchLru(&snapshotLru, key: key)
       return (MetalImagePass.stateTexture, cached)
     }
     if snapshotFailed.contains(key) {
       return (MetalImagePass.stateCorrupt, nil)
+    }
+    if inFlightSnapshots.contains(key) {
+      return (MetalImagePass.stateLoading, nil)
+    }
+    guard let url = asset.data_url ?? onFetchSnapshotDataUrl?(asset.texture_id), !url.isEmpty else {
+      return (MetalImagePass.stateMissing, nil)
     }
     guard Self.isSafeSnapshotDataUrl(url),
       let comma = url.firstIndex(of: ",")
@@ -210,38 +224,36 @@ final class MetalPdfSnapshotCache {
       return (MetalImagePass.stateCorrupt, nil)
     }
     let b64 = String(url[url.index(after: comma)...])
-    if !inFlightSnapshots.contains(key) {
-      inFlightSnapshots.insert(key)
-      let devBox = MetalSendableBox(value: device)
-      let queueBox = MetalSendableBox(value: uploadQueue)
-      let linearTarget = isLinearTarget
-      Task { @MainActor [weak self] in
-        let built = await Task.detached(priority: .userInitiated) {
-          autoreleasepool { () -> MetalSendableBox<(MTLTexture, Float)>? in
-            guard let data = Data(base64Encoded: b64),
-              let cgImage = BlobCache.decodeOrientedCGImage(from: data),
-              let res = MetalTextureUploader.buildTextureOffMainThread(
-                from: cgImage,
-                device: devBox.value,
-                uploadQueue: queueBox.value,
-                isLinearTarget: linearTarget
-              )
-            else {
-              return nil
-            }
-            return MetalSendableBox(value: res)
+    inFlightSnapshots.insert(key)
+    let devBox = MetalSendableBox(value: device)
+    let queueBox = MetalSendableBox(value: uploadQueue)
+    let linearTarget = isLinearTarget
+    Task { @MainActor [weak self] in
+      let built = await Task.detached(priority: .userInitiated) {
+        autoreleasepool { () -> MetalSendableBox<(MTLTexture, Float)>? in
+          guard let data = Data(base64Encoded: b64),
+            let cgImage = BlobCache.decodeOrientedCGImage(from: data),
+            let res = MetalTextureUploader.buildTextureOffMainThread(
+              from: cgImage,
+              device: devBox.value,
+              uploadQueue: queueBox.value,
+              isLinearTarget: linearTarget
+            )
+          else {
+            return nil
           }
-        }.value
-        guard let self else { return }
-        self.inFlightSnapshots.remove(key)
-        if let (tex, headroom) = built?.value {
-          self.onSetHeadroom(tex, headroom)
-          self.storeSnapshotTexture(tex, for: key)
-        } else {
-          self.snapshotFailed.insert(key)
+          return MetalSendableBox(value: res)
         }
-        self.onNeedsRedraw()
+      }.value
+      guard let self else { return }
+      self.inFlightSnapshots.remove(key)
+      if let (tex, headroom) = built?.value {
+        self.onSetHeadroom(tex, headroom)
+        self.storeSnapshotTexture(tex, for: key)
+      } else {
+        self.snapshotFailed.insert(key)
       }
+      self.onNeedsRedraw()
     }
     return (MetalImagePass.stateLoading, nil)
   }
@@ -282,7 +294,7 @@ final class MetalPdfSnapshotCache {
     }
   }
 
-  private func storeSnapshotTexture(_ tex: MTLTexture, for key: String) {
+  private func storeSnapshotTexture(_ tex: MTLTexture, for key: UInt64) {
     if let prev = snapshotTextures[key], ObjectIdentifier(prev) != ObjectIdentifier(tex) {
       onRemoveHeadroom(prev)
     }
@@ -296,7 +308,7 @@ final class MetalPdfSnapshotCache {
     }
   }
 
-  private func touchLru(_ lru: inout [String], key: String) {
+  private func touchLru<K: Equatable>(_ lru: inout [K], key: K) {
     if lru.last == key { return }
     lru.removeAll { $0 == key }
     lru.append(key)

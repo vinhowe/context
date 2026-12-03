@@ -46,9 +46,7 @@ struct CanvasTopBarView: View {
     HStack(spacing: isUltraNarrow ? 6 : 8) {
       HStack(spacing: isUltraNarrow ? 6 : 10) {
         if !isUltraNarrow {
-          ContextLogo3DView(backdropLuminance: bridge.logoBackdrop.luminance) { rect in
-            bridge.logoBackdrop.screenRect = rect
-          }
+          TopBarLogoView(logoBackdrop: bridge.logoBackdrop)
         }
 
         FloatingBar {
@@ -150,37 +148,7 @@ struct CanvasTopBarView: View {
             PresenceAvatarsView(peers: bridge.remotePeers, compact: isNarrow)
           }
 
-          Button {
-            tooltipCoordinator?.dismiss()
-            bridge.resetCamera()
-          } label: {
-            CopyText(
-              id: "toolbar.zoom_label",
-              fallback: "\(bridge.zoomPercent)%",
-              params: ["percent": "\(bridge.zoomPercent)"],
-              textStyle: .subheadline,
-              monospacedDigits: true,
-              opticalCapTrim: true,
-              exposeAccessibilityIdentifier: false
-            )
-            .foregroundStyle(.secondary)
-          }
-          .buttonStyle(
-            ConcentricBarButtonStyle(
-              active: false,
-              horizontalPadding: isUltraNarrow ? 6 : 10,
-              minWidth: isUltraNarrow ? 44 : 56
-            )
-          )
-          .keyboardShortcut("0", modifiers: .command)
-          .accessibilityLabel("Zoom \(bridge.zoomPercent) percent, tap to reset")
-          .accessibilityIdentifier("topbar-zoom")
-          .canvasHoverTooltip(
-            id: "topbar.zoom",
-            label: "Reset zoom",
-            shortcut: "⌘0",
-            placement: .bottomTrailing
-          )
+          TopBarZoomButton(bridge: bridge, isUltraNarrow: isUltraNarrow)
         }
 
         FloatingBar {
@@ -229,5 +197,57 @@ struct CanvasTopBarView: View {
         onMeasureTrailing?(width)
       }
     }
+  }
+}
+
+/// Isolated leaf view so 15Hz backdrop luminance updates only touch the 42pt logo, never `CanvasTopBarView`.
+private struct TopBarLogoView: View {
+  let logoBackdrop: LogoBackdropState
+
+  var body: some View {
+    ContextLogo3DView(backdropLuminance: logoBackdrop.luminance) { rect in
+      logoBackdrop.screenRect = rect
+    }
+  }
+}
+
+/// Isolated leaf button so throttled pinch-zoom `zoomPercent` ticks never invalidate `CanvasTopBarView`.
+private struct TopBarZoomButton: View {
+  @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
+  let bridge: CanvasEngineBridge
+  let isUltraNarrow: Bool
+
+  var body: some View {
+    Button {
+      tooltipCoordinator?.dismiss()
+      bridge.resetCamera()
+    } label: {
+      CopyText(
+        id: "toolbar.zoom_label",
+        fallback: "\(bridge.zoomPercent)%",
+        params: ["percent": "\(bridge.zoomPercent)"],
+        textStyle: .subheadline,
+        monospacedDigits: true,
+        opticalCapTrim: true,
+        exposeAccessibilityIdentifier: false
+      )
+      .foregroundStyle(.secondary)
+    }
+    .buttonStyle(
+      ConcentricBarButtonStyle(
+        active: false,
+        horizontalPadding: isUltraNarrow ? 6 : 10,
+        minWidth: isUltraNarrow ? 44 : 56
+      )
+    )
+    .keyboardShortcut("0", modifiers: .command)
+    .accessibilityLabel("Zoom \(bridge.zoomPercent) percent, tap to reset")
+    .accessibilityIdentifier("topbar-zoom")
+    .canvasHoverTooltip(
+      id: "topbar.zoom",
+      label: "Reset zoom",
+      shortcut: "⌘0",
+      placement: .bottomTrailing
+    )
   }
 }
