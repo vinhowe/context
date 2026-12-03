@@ -96,8 +96,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     mtkView.isPaused = true
     displayLinkDriver = CanvasDisplayLinkDriver(
       metalLayer: mtkView.layer as? CAMetalLayer,
-      onDrawable: { [weak self] drawable in self?.drawMetalDrawable(drawable) },
-      onFallbackTick: { [weak mtkView] in mtkView?.draw() }
+      onDrawable: { [weak self] drawable in self?.drawMetalDrawable(drawable) }
     )
   }
 

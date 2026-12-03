@@ -244,6 +244,7 @@ dependencies = [
  "canvas-math",
  "canvas-schema",
  "canvas-sync",
+ "serde",
  "serde_json",
 ]
 

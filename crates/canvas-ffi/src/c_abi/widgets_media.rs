@@ -4,6 +4,7 @@ use canvas_math::{Camera, Rect, Vec2};
 use canvas_schema::{NodeId, NodeKind};
 use core::ffi::{CStr, c_char};
 use core::ptr;
+use serde::Serialize;
 use std::ffi::CString;
 
 fn without_snapshot(mut w: VisibleWidget) -> VisibleWidget {
@@ -20,6 +21,57 @@ fn fnv1a_64_nonempty(s: &str) -> u64 {
     if h == 0 { 1 } else { h }
 }
 
+/// Borrowed metadata-only projection of `VisibleWidget` omitting `snapshot_data_url` and `html`
+/// (mirroring `ImageAssetMetaView`), eliminating per-field `serde_json::Value` heap churn.
+#[derive(Serialize)]
+struct VisibleWidgetMetaView<'a> {
+    node_id: &'a str,
+    bundle_id: &'a str,
+    title: Option<&'a str>,
+    html: Option<&'a str>,
+    html_hash: Option<u64>,
+    state_json: &'a str,
+    snapshot_data_url: Option<&'a str>,
+    summary: Option<&'a str>,
+    error_message: Option<&'a str>,
+    screen_x: f64,
+    screen_y: f64,
+    screen_width: f64,
+    screen_height: f64,
+    rotation_rad: f64,
+    zoom: f64,
+    is_selected: bool,
+    is_interacting: bool,
+}
+
+impl<'a> VisibleWidgetMetaView<'a> {
+    fn from_widget(w: &'a VisibleWidget) -> Self {
+        let html_hash = w
+            .html
+            .as_deref()
+            .and_then(|raw| (!raw.trim().is_empty()).then(|| fnv1a_64_nonempty(raw)));
+        Self {
+            node_id: &w.node_id,
+            bundle_id: &w.bundle_id,
+            title: w.title.as_deref(),
+            html: None,
+            html_hash,
+            state_json: &w.state_json,
+            snapshot_data_url: None,
+            summary: w.summary.as_deref(),
+            error_message: w.error_message.as_deref(),
+            screen_x: w.screen_x,
+            screen_y: w.screen_y,
+            screen_width: w.screen_width,
+            screen_height: w.screen_height,
+            rotation_rad: w.rotation_rad,
+            zoom: w.zoom,
+            is_selected: w.is_selected,
+            is_interacting: w.is_interacting,
+        }
+    }
+}
+
 /// Return visible AI widgets projected to screen coordinates as lightweight JSON omitting both
 /// `snapshot_data_url` and `html` (emitting `html_hash` so callers fetch full HTML lazily via
 /// `canvas_widget_html` only when spawning a `WebView`).
@@ -30,23 +82,12 @@ pub extern "C" fn canvas_visible_widgets_meta_json(
     viewport_h: f64,
 ) -> *mut c_char {
     let json = with_handle(handle, |eng| {
-        let widgets: Vec<serde_json::Value> = eng
-            .visible_widgets(Vec2::new(viewport_w, viewport_h))
-            .into_iter()
-            .filter_map(|mut w| {
-                w.snapshot_data_url = None;
-                let html_hash = w
-                    .html
-                    .take()
-                    .and_then(|raw| (!raw.trim().is_empty()).then(|| fnv1a_64_nonempty(&raw)));
-                let mut val = serde_json::to_value(&w).ok()?;
-                if let Some(obj) = val.as_object_mut() {
-                    obj.insert("html_hash".to_owned(), serde_json::json!(html_hash));
-                }
-                Some(val)
-            })
+        let widgets = eng.visible_widgets(Vec2::new(viewport_w, viewport_h));
+        let views: Vec<VisibleWidgetMetaView<'_>> = widgets
+            .iter()
+            .map(VisibleWidgetMetaView::from_widget)
             .collect();
-        serde_json::to_string(&widgets).unwrap_or_else(|_| "[]".to_owned())
+        serde_json::to_string(&views).unwrap_or_else(|_| "[]".to_owned())
     });
     CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
 }

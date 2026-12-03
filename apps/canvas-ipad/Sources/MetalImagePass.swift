@@ -22,7 +22,8 @@ final class MetalImagePass {
   private struct ImageEdrUniforms {
     var sourceHeadroom: Float
     var displayHeadroom: Float
-    var pad: SIMD2<Float> = .zero
+    var texIsLinear: Float
+    var pad: Float = 0
   }
 
   private let device: MTLDevice
@@ -376,12 +377,14 @@ final class MetalImagePass {
     var runTexId = ObjectIdentifier(runTex)
 
     func flushRun(end: Int) {
+      let samplingTex = textureViews.resolveSamplingTexture(runTex, isLinearTarget: isLinearTarget)
+      let texIsLinear: Float = (samplingTex.pixelFormat == .rgba16Float || samplingTex.pixelFormat == .rgba32Float) ? 1.0 : 0.0
       var edr = ImageEdrUniforms(
         sourceHeadroom: textureHeadrooms[runTexId] ?? 1.0,
-        displayHeadroom: safeDisplayHeadroom
+        displayHeadroom: safeDisplayHeadroom,
+        texIsLinear: texIsLinear
       )
       enc.setFragmentBytes(&edr, length: MemoryLayout<ImageEdrUniforms>.stride, index: 1)
-      let samplingTex = textureViews.resolveSamplingTexture(runTex, isLinearTarget: isLinearTarget)
       enc.setFragmentTexture(samplingTex, index: 0)
       enc.drawPrimitives(
         type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: end - runStart, baseInstance: runStart

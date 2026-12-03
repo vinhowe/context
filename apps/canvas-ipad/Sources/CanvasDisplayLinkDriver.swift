@@ -22,30 +22,14 @@ private final class CanvasMetalDisplayLinkProxy: NSObject, CAMetalDisplayLinkDel
   }
 }
 
-/// Weak fallback proxy target for environments where a view is not backed by `CAMetalLayer`.
-@MainActor
-private final class CanvasFallbackDisplayLinkProxy: NSObject {
-  weak var owner: CanvasDisplayLinkDriver?
-
-  init(owner: CanvasDisplayLinkDriver) {
-    self.owner = owner
-  }
-
-  @objc func onFrame(_ link: CADisplayLink) {
-    owner?.handleFallbackTick(link)
-  }
-}
-
 /// Explicit 120Hz ProMotion display driver backed by `CAMetalDisplayLink` so drawable acquisition
 /// is paced directly by Metal/CoreAnimation instead of blocking the main thread in `nextDrawable()`.
 /// Pauses automatically when the app resigns active or enters background.
 @MainActor
 final class CanvasDisplayLinkDriver {
   private var metalLink: CAMetalDisplayLink?
-  private var fallbackLink: CADisplayLink?
   private var metalProxy: CanvasMetalDisplayLinkProxy?
   private let onDrawable: @MainActor (any CAMetalDrawable) -> Void
-  private let onFallbackTick: @MainActor () -> Void
   private var isAppActive = true
   private var wantsActive = true
   private var lifecycleObservers: [NSObjectProtocol] = []
@@ -53,37 +37,26 @@ final class CanvasDisplayLinkDriver {
   private(set) var lastTargetDeltaMs: Double = 8.33
 
   var isPaused: Bool {
-    if let metalLink { return metalLink.isPaused }
-    return fallbackLink?.isPaused ?? true
+    metalLink?.isPaused ?? true
   }
 
-  init(
+  init?(
     metalLayer: CAMetalLayer?,
-    onDrawable: @escaping @MainActor (any CAMetalDrawable) -> Void,
-    onFallbackTick: @escaping @MainActor () -> Void
+    onDrawable: @escaping @MainActor (any CAMetalDrawable) -> Void
   ) {
+    guard let metalLayer else { return nil }
     self.onDrawable = onDrawable
-    self.onFallbackTick = onFallbackTick
     isAppActive = UIApplication.shared.applicationState != .background
 
-    if let metalLayer {
-      let proxy = CanvasMetalDisplayLinkProxy(owner: self)
-      let link = CAMetalDisplayLink(metalLayer: metalLayer)
-      link.delegate = proxy
-      link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
-      link.preferredFrameLatency = 2.0
-      link.isPaused = !isAppActive
-      link.add(to: .main, forMode: .common)
-      metalProxy = proxy
-      metalLink = link
-    } else {
-      let proxy = CanvasFallbackDisplayLinkProxy(owner: self)
-      let link = CADisplayLink(target: proxy, selector: #selector(CanvasFallbackDisplayLinkProxy.onFrame(_:)))
-      link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
-      link.isPaused = !isAppActive
-      link.add(to: .main, forMode: .common)
-      fallbackLink = link
-    }
+    let proxy = CanvasMetalDisplayLinkProxy(owner: self)
+    let link = CAMetalDisplayLink(metalLayer: metalLayer)
+    link.delegate = proxy
+    link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+    link.preferredFrameLatency = 2.0
+    link.isPaused = !isAppActive
+    link.add(to: .main, forMode: .common)
+    metalProxy = proxy
+    metalLink = link
 
     let nc = NotificationCenter.default
     lifecycleObservers.append(
@@ -104,15 +77,10 @@ final class CanvasDisplayLinkDriver {
   }
 
   func setInteracting(_ interacting: Bool) {
+    guard let metalLink else { return }
     let desiredMin: Float = interacting ? 120 : 80
-    if let metalLink {
-      if metalLink.preferredFrameRateRange.minimum != desiredMin {
-        metalLink.preferredFrameRateRange = CAFrameRateRange(minimum: desiredMin, maximum: 120, preferred: 120)
-      }
-      return
-    }
-    if let fallbackLink, fallbackLink.preferredFrameRateRange.minimum != desiredMin {
-      fallbackLink.preferredFrameRateRange = CAFrameRateRange(minimum: desiredMin, maximum: 120, preferred: 120)
+    if metalLink.preferredFrameRateRange.minimum != desiredMin {
+      metalLink.preferredFrameRateRange = CAFrameRateRange(minimum: desiredMin, maximum: 120, preferred: 120)
     }
   }
 
@@ -123,18 +91,12 @@ final class CanvasDisplayLinkDriver {
       lastTargetTimestamp = 0
       metalLink?.isPaused = false
     }
-    if fallbackLink?.isPaused == true {
-      fallbackLink?.isPaused = false
-    }
   }
 
   func pause() {
     wantsActive = false
     if metalLink?.isPaused == false {
       metalLink?.isPaused = true
-    }
-    if fallbackLink?.isPaused == false {
-      fallbackLink?.isPaused = true
     }
   }
 
@@ -145,14 +107,11 @@ final class CanvasDisplayLinkDriver {
     metalLink?.invalidate()
     metalLink = nil
     metalProxy = nil
-    fallbackLink?.invalidate()
-    fallbackLink = nil
   }
 
   private func handleBackgrounded() {
     isAppActive = false
     metalLink?.isPaused = true
-    fallbackLink?.isPaused = true
   }
 
   private func handleForegrounded() {
@@ -160,7 +119,6 @@ final class CanvasDisplayLinkDriver {
     if wantsActive {
       lastTargetTimestamp = 0
       metalLink?.isPaused = false
-      fallbackLink?.isPaused = false
     }
   }
 
@@ -178,17 +136,5 @@ final class CanvasDisplayLinkDriver {
     }
     lastTargetTimestamp = ts
     onDrawable(update.drawable)
-  }
-
-  fileprivate func handleFallbackTick(_ link: CADisplayLink) {
-    guard isAppActive else {
-      fallbackLink?.isPaused = true
-      return
-    }
-    let dtMs = (link.targetTimestamp - link.timestamp) * 1000.0
-    if dtMs.isFinite && dtMs > 1.0 && dtMs < 250.0 {
-      lastTargetDeltaMs = dtMs
-    }
-    onFallbackTick()
   }
 }

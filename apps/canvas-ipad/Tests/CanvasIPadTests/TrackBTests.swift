@@ -398,7 +398,7 @@ final class TrackBTests: XCTestCase {
       }
     }
     XCTAssertEqual(kinds, [3, 1, 3, 3], "Expected m-img (3) -> ink-mid (1) -> m-pdf (3) -> w-snap (3)")
-    XCTAssertEqual(opKindsAll, [3, 1, 3, 0, 3], "Expected widget surface rect (0) before snapshot quad (3)")
+    XCTAssertEqual(opKindsAll, [3, 1, 3, 0, 3, 0, 2, 0, 2], "Expected widget surface rect (0), snapshot quad (3), then GPU header pills (0) + Slug text/icons (2)")
     XCTAssertEqual(imageOpSpans.map(\.start), [0, 1, 2])
     XCTAssertEqual(imageOpSpans.map(\.count), [1, 1, 1])
 

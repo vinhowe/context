@@ -13,6 +13,7 @@ canvas-engine = { workspace = true }
 canvas-math = { workspace = true }
 canvas-schema = { workspace = true }
 canvas-sync = { workspace = true }
+serde = { workspace = true }
 serde_json = { workspace = true }
 
 # Only this paper-thin outer C-ABI adapter crate allows `unsafe` for extern "C" pointer boundaries;

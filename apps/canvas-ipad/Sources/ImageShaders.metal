@@ -13,7 +13,8 @@ struct CameraUniforms {
 struct ImageEdrUniforms {
   float source_headroom;
   float display_headroom;
-  float2 _pad;
+  float tex_is_linear;
+  float _pad;
 };
 
 struct ImageQuadInstance {
@@ -247,9 +248,15 @@ fragment float4 image_fs(
   if (state == IMAGE_STATE_TEXTURE) {
     float4 texel = image_tex.sample(image_sampler, in.uv);
     float3 premult_rgb = texel.rgb;
-    if (cam.is_linear > 0.5f && edr.source_headroom > edr.display_headroom + 0.005f && texel.a > 0.0005f) {
-      float3 straight = premult_rgb / texel.a;
-      premult_rgb = img_tonemap_edr(straight, edr.source_headroom, edr.display_headroom) * texel.a;
+    if (texel.a > 0.0005f) {
+      if (cam.is_linear > 0.5f && edr.source_headroom > edr.display_headroom + 0.005f) {
+        float3 straight = premult_rgb / texel.a;
+        premult_rgb = img_tonemap_edr(straight, edr.source_headroom, edr.display_headroom) * texel.a;
+      } else if (cam.is_linear <= 0.5f && edr.tex_is_linear > 0.5f) {
+        // First transition frame before .hdr16 promotion completes: encode linear HDR texture to sRGB cleanly.
+        float3 straight = img_tonemap_edr(premult_rgb / texel.a, edr.source_headroom, 1.0f);
+        premult_rgb = img_linear_to_srgb(straight) * texel.a;
+      }
     }
     // premult_rgb is premultiplied in the target's working space (sRGB for 8-bit SDR, extended linear for 16F HDR).
     out_col = float4(premult_rgb * tint_col * alpha_mul, texel.a * alpha_mul) * fill_cov;
