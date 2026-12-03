@@ -109,7 +109,7 @@ async function deleteThread(thread: Entry): Promise<void> {
   // Out of it first, to Today: a visit to a thread that's gone ends with it.
   if (view.current?.id === thread.id) leave();
   await act.deleteEntry(thread.id, `delete thread “${t}”`);
-  flash(`Deleted thread “${t}”, u to undo`);
+  flash(`Deleted thread “${t}”`, { toast: true, undo: true });
 }
 
 async function rename(thread: Entry, arg: string): Promise<void> {

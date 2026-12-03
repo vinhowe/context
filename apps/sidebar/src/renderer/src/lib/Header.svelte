@@ -13,7 +13,7 @@
   import { syncTitle } from "./status";
   import { tally } from "./tally";
   import { used } from "./usage";
-  import { switchTo } from "./view.svelte";
+  import { switchTo, toggleThreads } from "./view.svelte";
   import Keys from "./Keys.svelte";
   import PinnedStrip from "./PinnedStrip.svelte";
   import SectionChips from "./SectionChips.svelte";
@@ -125,9 +125,33 @@
       {/if}
     </FloatingBar>
 
-    <!-- Right 38px FloatingBar pod: Context agents + quick switcher -->
+    <!-- Right 38px FloatingBar pod: unfiled inbox count + Context agents + quick switcher -->
     {#if !ui.bare && primaryPane}
       <FloatingBar class="shrink-0 gap-0.5">
+        {#if view.unfiledCount && !view.threadsView}
+          <Tooltip
+            label={copyPlain("sidebar.mode.unfiled", { count: view.unfiledCount })}
+            shortcut="gt"
+            side="bottom"
+            align="end"
+          >
+            <Button
+              variant="ghost"
+              size="default"
+              aria-label={copyPlain("sidebar.mode.unfiled", { count: view.unfiledCount })}
+              tabindex={-1}
+              class="gap-1 px-2 text-muted-foreground tabular-nums hover:text-foreground"
+              onclick={() => {
+                used("threads.view", "click");
+                toggleThreads();
+              }}
+            >
+              <Icon name="inbox" class="size-3.5 shrink-0" />
+              <span>{view.unfiledCount}</span>
+            </Button>
+          </Tooltip>
+          <Separator orientation="vertical" class="mx-0.5 h-4" />
+        {/if}
         {#if !ui.inContextWindow}
           <Tooltip label={copyPlain("sidebar.mode.agents_title")} side="bottom" align="end">
             <Button

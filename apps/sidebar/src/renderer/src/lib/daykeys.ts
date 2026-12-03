@@ -80,7 +80,7 @@ export async function removeSelected(target?: readonly Row[]): Promise<void> {
   const drafts = rows.flatMap(offRowDrafts);
   if (!drafts.length) return;
   await keepSelected(() => perform("off the day", drafts));
-  flash(`Off ${dayWord(day)}, u to undo`);
+  flash(`Off ${dayWord(day)}`, { toast: true, undo: true });
 }
 
 /** c: on today's thread (the thread you're in, in an empty one). Works on 1 row or a VISUAL block. */

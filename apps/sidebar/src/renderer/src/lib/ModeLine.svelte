@@ -1,98 +1,116 @@
 <script lang="ts">
-  // Floating status companions around the breathing Composer pod:
-  //   part="toast": `:command` pod, Canvas-style inverted transient message toast, or pending key chord.
-  //   part="rail":  whisper borderless micro-rail below the pod for ambient telemetry (unfiled count,
-  //                 AX warning, loading, dock/float toggle, and help trigger).
+  // Two-tier status companions around the breathing Composer pod:
+  //   part="toast": overlaid above the composer (`bottom-full mb-2`, zero layout shift) for `:command`
+  //                 and high-signal destructive/undoable mutations (with clickable Undo button) or errors.
+  //   part="rail":  fixed-height (`h-5`) whisper bar below the composer that NEVER drops out or bounces.
+  //                 Left slot shows quiet navigation echoes, pending chords, AX/loading state; right slot
+  //                 stays pinned (`docked`, `?`).
+  import { Icon, Tooltip } from "@context/ui";
   import { Copy } from "@context/dev-review";
+  import { undoRedo } from "./changes";
   import { copyPlain } from "./copy";
   import { store } from "./store.svelte";
   import { tally } from "./tally";
   import { setLayout, toggleHelp, ui } from "./ui.svelte";
-  import { toggleThreads, view } from "./view.svelte";
   import CommandLine from "./CommandLine.svelte";
   import Rich from "./Rich.svelte";
 
   const { part }: { part: "toast" | "rail" } = $props();
 
-  const saying = $derived(!!ui.message);
-  const showToast = $derived(part === "toast" && (ui.overlay?.kind === "command" || saying || !!ui.pending));
-  const showRail = $derived(
-    part === "rail" &&
-      (!!(view.unfiledCount && !view.threadsView && !saying && !ui.bare) ||
-        !!(ui.status?.native && !ui.status.trusted) ||
-        !store.ready ||
-        (!saying && !ui.bare)),
-  );
+  const activeToast = $derived(ui.message?.toast ? ui.message : null);
+  const quietEcho = $derived(ui.message && !ui.message.toast ? ui.message : null);
+  const showToastOverlay = $derived(part === "toast" && (ui.overlay?.kind === "command" || activeToast !== null));
 </script>
 
-{#if showToast}
-  {#if ui.overlay?.kind === "command"}
-    <div class="surface-pod pointer-events-auto rounded-pod border px-2.5 py-1.5 text-xs">
-      <CommandLine />
-    </div>
-  {:else}
-    <div
-      class="surface-pod-inverted pointer-events-auto flex items-center gap-2 rounded-pod px-3 py-1.5 text-xs leading-snug"
-    >
-      {#if ui.message}
-        <span
-          class="min-w-0 flex-1 break-words whitespace-normal {ui.message.tone === 'warn'
-            ? 'text-amber-300 dark:text-amber-700'
-            : ''}"
-        >
-          <Rich text={ui.message.text} />
+{#if showToastOverlay}
+  <div class="pointer-events-none absolute inset-x-0 bottom-full mb-2 flex justify-center">
+    {#if ui.overlay?.kind === "command"}
+      <div class="surface-pod pointer-events-auto w-full rounded-pod border px-2.5 py-1.5 text-xs">
+        <CommandLine />
+      </div>
+    {:else if activeToast}
+      <div
+        role="status"
+        data-surface="pod"
+        class="surface-pod pointer-events-auto inline-flex h-8 max-w-full items-center gap-1.5 rounded-pod border text-xs font-medium text-foreground select-none {activeToast.undo
+          ? 'pr-1 pl-3'
+          : 'px-3'}"
+      >
+        {#if activeToast.tone === "warn"}
+          <Icon name="alert-triangle" class="size-3.5 shrink-0 text-warning" />
+        {/if}
+        <span class="min-w-0 truncate py-0.5 leading-normal">
+          <Rich text={activeToast.text} />
         </span>
-      {/if}
-      {#if ui.pending}<span class="shrink-0 font-mono text-2xs font-semibold">{ui.pending}</span>{/if}
-    </div>
-  {/if}
+        {#if activeToast.undo}
+          <Tooltip label={copyPlain("sidebar.toast.undo")} shortcut="u" side="top" align="end">
+            <button
+              type="button"
+              class="ui-trim ml-1 inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-pod-control border border-pod-border bg-(--color-pod-hover) px-2 text-2xs font-medium text-foreground transition-colors hover:bg-accent"
+              onclick={() => void undoRedo("undo")}
+            >
+              <Icon name="rotate-ccw" class="size-3 shrink-0" />
+              <span><Copy id="sidebar.toast.undo" /></span>
+            </button>
+          </Tooltip>
+        {/if}
+      </div>
+    {/if}
+  </div>
 {/if}
 
-{#if showRail}
-  <div class="pointer-events-auto flex items-center gap-2 px-2 text-3xs whitespace-nowrap text-muted-foreground/75">
-    {#if view.unfiledCount && !view.threadsView && !saying && !ui.bare}
-      <button
-        type="button"
-        class="hover:text-foreground"
-        title={copyPlain("sidebar.mode.unfiled_title")}
-        use:tally={"threads.view"}
-        onclick={toggleThreads}
-      >
-        <Copy id="sidebar.mode.unfiled" params={{ count: view.unfiledCount }} />
-      </button>
-    {/if}
-    {#if ui.status && ui.status.native && !ui.status.trusted}
-      <span class="text-amber-600 dark:text-amber-400" title={copyPlain("sidebar.mode.ax_off_title")}>
-        <Copy id="sidebar.mode.ax_off" />
-      </span>
-    {/if}
-    {#if !store.ready}
-      <span data-loading title={copyPlain("sidebar.mode.loading_title")}>
-        <Copy id="sidebar.mode.loading" />
-      </span>
-    {/if}
-    <span class="flex-1"></span>
-    {#if !saying && !ui.bare}
-      {#if !ui.inContextWindow}
+{#if part === "rail" && (!ui.bare || Boolean(quietEcho) || Boolean(ui.pending) || !store.ready)}
+  <div
+    class="pointer-events-auto flex h-5 items-center gap-2 px-1.5 text-3xs whitespace-nowrap text-muted-foreground/75"
+  >
+    <div class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+      {#if quietEcho}
+        <span
+          class="min-w-0 truncate py-0.5 leading-normal {quietEcho.tone === 'warn'
+            ? 'text-amber-600 dark:text-amber-400'
+            : 'text-foreground/80'}"
+        >
+          <Rich text={quietEcho.text} />
+        </span>
+      {:else if ui.pending}
+        <span class="font-mono font-semibold text-foreground">{ui.pending}</span>
+      {:else}
+        {#if ui.status && ui.status.native && !ui.status.trusted}
+          <span class="text-amber-600 dark:text-amber-400" title={copyPlain("sidebar.mode.ax_off_title")}>
+            <Copy id="sidebar.mode.ax_off" />
+          </span>
+        {/if}
+        {#if !store.ready}
+          <span data-loading title={copyPlain("sidebar.mode.loading_title")}>
+            <Copy id="sidebar.mode.loading" />
+          </span>
+        {/if}
+      {/if}
+    </div>
+
+    {#if !ui.bare}
+      <div class="flex shrink-0 items-center gap-2">
+        {#if !ui.inContextWindow}
+          <button
+            type="button"
+            class="hover:text-foreground"
+            title={copyPlain("sidebar.mode.dock_title")}
+            use:tally={"window.dock"}
+            onclick={() => void setLayout({ pinned: !ui.status?.pinned })}
+          >
+            <Copy id="sidebar.mode.dock" variant={ui.status?.pinned ? "docked" : "floating"} />
+          </button>
+        {/if}
         <button
           type="button"
-          class="hover:text-foreground"
-          title={copyPlain("sidebar.mode.dock_title")}
-          use:tally={"window.dock"}
-          onclick={() => void setLayout({ pinned: !ui.status?.pinned })}
+          class="font-semibold hover:text-foreground"
+          title={copyPlain("sidebar.mode.help_title")}
+          use:tally={"help"}
+          onclick={toggleHelp}
         >
-          <Copy id="sidebar.mode.dock" variant={ui.status?.pinned ? "docked" : "floating"} />
+          ?
         </button>
-      {/if}
-      <button
-        type="button"
-        class="font-semibold hover:text-foreground"
-        title={copyPlain("sidebar.mode.help_title")}
-        use:tally={"help"}
-        onclick={toggleHelp}
-      >
-        ?
-      </button>
+      </div>
     {/if}
   </div>
 {/if}

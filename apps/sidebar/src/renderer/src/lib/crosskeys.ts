@@ -19,7 +19,7 @@ async function toggleCross(entry: Id): Promise<void> {
   const e = store.model.get(entry);
   const on = e?.crossed !== true;
   await keepSelected(() => perform(on ? "cross off" : "not crossed off", [{ type: "cross", data: { entry, on } }]));
-  flash(`${titleOf(e)}: ${on ? "crossed off" : "not crossed off any more"}, u to undo`);
+  flash(`${titleOf(e)}: ${on ? "crossed off" : "not crossed off any more"}`, { toast: true, undo: true });
 }
 
 /** Batch x in a thread: mark all crossed off if any aren't, else uncross all. One undo. */
@@ -34,5 +34,5 @@ export async function toggleCrossAll(entries: readonly Id[]): Promise<void> {
       ids.map((entry) => ({ type: "cross", data: { entry, on } })),
     ),
   );
-  flash(`${String(ids.length)} ${on ? "crossed off" : "not crossed off any more"}, u to undo`);
+  flash(`${String(ids.length)} ${on ? "crossed off" : "not crossed off any more"}`, { toast: true, undo: true });
 }

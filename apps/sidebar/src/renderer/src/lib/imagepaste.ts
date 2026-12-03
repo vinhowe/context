@@ -26,7 +26,7 @@ async function put(view: EditorView, file: File, at: number, how: string): Promi
   const name = await window.sidebar.storeAsset(new Uint8Array(await file.arrayBuffer()), EXT[file.type] ?? "png");
   const [sha = "", ext = ""] = name?.split(".") ?? [];
   if (!name) {
-    flash("Couldn't keep that picture (too big, or nowhere to keep it here)", "warn");
+    flash("Couldn't keep that picture (too big, or nowhere to keep it here)", { toast: true, tone: "warn" });
     return;
   }
   if (!view.dom.isConnected) return;

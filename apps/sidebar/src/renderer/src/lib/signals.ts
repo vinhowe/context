@@ -111,7 +111,7 @@ function watchFocus(): void {
 function onCaptured(attachment: Attachment): void {
   const entry = captured(attachment);
   selectEntry(entry);
-  flash(hiddenByFilter(entry) ? "Captured, hidden by the filter" : "Captured");
+  flash(hiddenByFilter(entry) ? "Captured, hidden by the filter" : "Captured", { toast: true, undo: true });
 }
 
 /** An edit in place that the app quit (or crashed) in the middle of: saved as it was written. */
