@@ -235,6 +235,12 @@ static napi_value NoNap(napi_env env, napi_callback_info info) {
   return NULL;
 }
 
+static void Cleanup(void *arg) {
+  (void)arg;
+  StopBanners();
+  StopTaps();
+}
+
 static napi_value Init(napi_env env, napi_value exports) {
   napi_property_descriptor props[] = {
       {"trusted", NULL, Trusted, NULL, NULL, NULL, napi_default, NULL},
@@ -254,6 +260,7 @@ static napi_value Init(napi_env env, napi_value exports) {
       {"watchTaps", NULL, WatchTaps, NULL, NULL, NULL, napi_default, NULL},
   };
   napi_define_properties(env, exports, sizeof(props) / sizeof(props[0]), props);
+  napi_add_env_cleanup_hook(env, Cleanup, NULL);
   return exports;
 }
 

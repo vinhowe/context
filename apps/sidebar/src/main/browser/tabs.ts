@@ -335,7 +335,7 @@ export class BrowserTabPool {
       onInputAction: this.deps.onInputAction,
       onDestroyed: (closedTab, closedWc) => {
         if (closedTab.wc !== closedWc) return;
-        this.deps.getExtensions()?.removeTab(closedWc);
+        if (!closedWc.isDestroyed()) this.deps.getExtensions()?.removeTab(closedWc);
         this.finalizeRemoval(closedTab);
       },
     });
