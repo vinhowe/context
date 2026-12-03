@@ -73,7 +73,9 @@ struct PerfHudPillView: View {
           showHitchDetails.toggle()
         } label: {
           peakReadout
-            .frame(minWidth: 52, alignment: .trailing)
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
+            .frame(width: 78, alignment: .trailing)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

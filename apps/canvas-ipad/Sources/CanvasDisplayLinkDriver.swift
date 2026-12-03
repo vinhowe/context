@@ -1,69 +1,140 @@
+import Metal
 import QuartzCore
 import UIKit
 
-/// Weak proxy target so `CADisplayLink` never retains `CanvasDisplayLinkDriver`.
+/// Weak proxy target so `CAMetalDisplayLink` never retains `CanvasDisplayLinkDriver`.
 @MainActor
-private final class CanvasDisplayLinkProxy: NSObject {
+private final class CanvasMetalDisplayLinkProxy: NSObject, CAMetalDisplayLinkDelegate {
   weak var owner: CanvasDisplayLinkDriver?
-  init(owner: CanvasDisplayLinkDriver) { self.owner = owner }
 
-  @objc func onFrame(_ link: CADisplayLink) {
-    owner?.handleTick(link)
+  init(owner: CanvasDisplayLinkDriver) {
+    self.owner = owner
+  }
+
+  nonisolated func metalDisplayLink(
+    _ link: CAMetalDisplayLink,
+    needsUpdate update: CAMetalDisplayLink.Update
+  ) {
+    nonisolated(unsafe) let metalUpdate = update
+    MainActor.assumeIsolated {
+      self.owner?.handleMetalUpdate(metalUpdate)
+    }
   }
 }
 
-/// Explicit 120Hz ProMotion `CADisplayLink` driver using `CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)`
-/// so iPadOS ProMotion does not step the canvas down to 60–80Hz during active gestures.
+/// Explicit 120Hz ProMotion display driver backed by `CAMetalDisplayLink` so drawable acquisition
+/// is paced directly by Metal/CoreAnimation instead of blocking the main thread in `nextDrawable()`.
+/// Pauses automatically when the app resigns active or enters background.
 @MainActor
 final class CanvasDisplayLinkDriver {
-  private var displayLink: CADisplayLink?
-  private let onTick: @MainActor () -> Void
+  private var metalLink: CAMetalDisplayLink?
+  private var metalProxy: CanvasMetalDisplayLinkProxy?
+  private let onDrawable: @MainActor (any CAMetalDrawable) -> Void
+  private var isAppActive = true
+  private var wantsActive = true
+  private var lifecycleObservers: [NSObjectProtocol] = []
+  private var lastTargetTimestamp: CFTimeInterval = 0
   private(set) var lastTargetDeltaMs: Double = 8.33
 
   var isPaused: Bool {
-    displayLink?.isPaused ?? true
+    metalLink?.isPaused ?? true
   }
 
-  init(onTick: @escaping @MainActor () -> Void) {
-    self.onTick = onTick
-    let proxy = CanvasDisplayLinkProxy(owner: self)
-    let link = CADisplayLink(target: proxy, selector: #selector(CanvasDisplayLinkProxy.onFrame(_:)))
+  init?(
+    metalLayer: CAMetalLayer?,
+    onDrawable: @escaping @MainActor (any CAMetalDrawable) -> Void
+  ) {
+    guard let metalLayer else { return nil }
+    self.onDrawable = onDrawable
+    isAppActive = UIApplication.shared.applicationState != .background
+
+    let proxy = CanvasMetalDisplayLinkProxy(owner: self)
+    let link = CAMetalDisplayLink(metalLayer: metalLayer)
+    link.delegate = proxy
     link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
-    link.isPaused = false
+    link.preferredFrameLatency = 2.0
+    link.isPaused = !isAppActive
     link.add(to: .main, forMode: .common)
-    displayLink = link
+    metalProxy = proxy
+    metalLink = link
+
+    let nc = NotificationCenter.default
+    lifecycleObservers.append(
+      nc.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+        MainActor.assumeIsolated { self?.handleBackgrounded() }
+      }
+    )
+    lifecycleObservers.append(
+      nc.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+        MainActor.assumeIsolated { self?.handleBackgrounded() }
+      }
+    )
+    lifecycleObservers.append(
+      nc.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+        MainActor.assumeIsolated { self?.handleForegrounded() }
+      }
+    )
   }
 
   func setInteracting(_ interacting: Bool) {
-    guard let link = displayLink else { return }
+    guard let metalLink else { return }
     let desiredMin: Float = interacting ? 120 : 80
-    if link.preferredFrameRateRange.minimum != desiredMin {
-      link.preferredFrameRateRange = CAFrameRateRange(minimum: desiredMin, maximum: 120, preferred: 120)
+    if metalLink.preferredFrameRateRange.minimum != desiredMin {
+      metalLink.preferredFrameRateRange = CAFrameRateRange(minimum: desiredMin, maximum: 120, preferred: 120)
     }
   }
 
   func wake() {
-    if displayLink?.isPaused == true {
-      displayLink?.isPaused = false
+    wantsActive = true
+    guard isAppActive else { return }
+    if metalLink?.isPaused == true {
+      lastTargetTimestamp = 0
+      metalLink?.isPaused = false
     }
   }
 
   func pause() {
-    if displayLink?.isPaused == false {
-      displayLink?.isPaused = true
+    wantsActive = false
+    if metalLink?.isPaused == false {
+      metalLink?.isPaused = true
     }
   }
 
   func invalidate() {
-    displayLink?.invalidate()
-    displayLink = nil
+    let nc = NotificationCenter.default
+    for obs in lifecycleObservers { nc.removeObserver(obs) }
+    lifecycleObservers.removeAll()
+    metalLink?.invalidate()
+    metalLink = nil
+    metalProxy = nil
   }
 
-  fileprivate func handleTick(_ link: CADisplayLink) {
-    let dtMs = (link.targetTimestamp - link.timestamp) * 1000.0
-    if dtMs.isFinite && dtMs > 1.0 && dtMs < 250.0 {
-      lastTargetDeltaMs = dtMs
+  private func handleBackgrounded() {
+    isAppActive = false
+    metalLink?.isPaused = true
+  }
+
+  private func handleForegrounded() {
+    isAppActive = true
+    if wantsActive {
+      lastTargetTimestamp = 0
+      metalLink?.isPaused = false
     }
-    onTick()
+  }
+
+  fileprivate func handleMetalUpdate(_ update: CAMetalDisplayLink.Update) {
+    guard isAppActive else {
+      metalLink?.isPaused = true
+      return
+    }
+    let ts = update.targetTimestamp
+    if lastTargetTimestamp > 0 {
+      let dtMs = (ts - lastTargetTimestamp) * 1000.0
+      if dtMs.isFinite && dtMs > 1.0 && dtMs < 250.0 {
+        lastTargetDeltaMs = dtMs
+      }
+    }
+    lastTargetTimestamp = ts
+    onDrawable(update.drawable)
   }
 }

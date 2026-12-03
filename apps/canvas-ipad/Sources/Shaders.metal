@@ -83,6 +83,10 @@ static inline float3 oklch_to_surface(float l, float c, float h_deg, float is_li
 struct GridVsOut {
   float4 pos [[position]];
   float2 screen_pt;
+  float3 bg_rgb [[flat]];
+  float3 dot_rgb [[flat]];
+  float4 spacing [[flat]]; // fine, inv_fine, coarse, inv_coarse
+  float4 params [[flat]];  // inv_zoom, fine_alpha, aa, zoom
 };
 
 vertex GridVsOut grid_vs(uint vid [[vertex_id]], constant CameraUniforms &cam [[buffer(0)]]) {
@@ -93,38 +97,46 @@ vertex GridVsOut grid_vs(uint vid [[vertex_id]], constant CameraUniforms &cam [[
   };
   float2 ndc = corners[vid];
   float2 uv = float2(ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f);
-  GridVsOut out;
-  out.pos = float4(ndc, 0.0f, 1.0f);
-  out.screen_pt = uv * cam.viewport;
-  return out;
-}
-
-static inline float dot_coverage(float2 world_pos, float spacing, float zoom, float radius_pt, float dpr) {
-  float2 cell = world_pos / spacing;
-  float2 nearest = (cell - round(cell)) * spacing * zoom;
-  float dist = length(nearest);
-  float aa = 0.65f / max(dpr, 1.0f);
-  return 1.0f - smoothstep(radius_pt - aa, radius_pt + aa, dist);
-}
-
-fragment float4 grid_fs(GridVsOut in [[stage_in]], constant CameraUniforms &cam [[buffer(0)]]) {
-  float2 world = cam.origin + in.screen_pt / cam.zoom;
-  float log_step = log2(max(24.0f / cam.zoom, 0.0001f));
+  float zoom = max(cam.zoom, 0.0001f);
+  float log_step = log2(max(24.0f / zoom, 0.0001f));
   float base_pow = floor(log_step / 2.0f) * 2.0f;
-  float fine_spacing = exp2(base_pow) * 4.0f;
-  float coarse_spacing = fine_spacing * 4.0f;
+  float fine = exp2(base_pow) * 4.0f;
+  float coarse = fine * 4.0f;
   float blend = clamp((log_step - base_pow) / 2.0f, 0.0f, 1.0f);
-
   bool dark = cam.is_dark > 0.5f;
   float bg_l = dark ? 0.165f : 0.985f;
   float dot_l = dark ? 0.47f : 0.68f;
 
-  float cov_fine = dot_coverage(world, fine_spacing, cam.zoom, 1.3f, cam.dpr) * (1.0f - blend) * 0.72f;
-  float cov_coarse = dot_coverage(world, coarse_spacing, cam.zoom, 1.65f, cam.dpr);
-  float strength = max(cov_fine, cov_coarse);
+  GridVsOut out;
+  out.pos = float4(ndc, 0.0f, 1.0f);
+  out.screen_pt = uv * cam.viewport;
+  out.bg_rgb = oklch_to_surface(bg_l, 0.0f, 0.0f, cam.is_linear);
+  out.dot_rgb = oklch_to_surface(dot_l, 0.0f, 0.0f, cam.is_linear);
+  out.spacing = float4(fine, 1.0f / fine, coarse, 1.0f / coarse);
+  out.params = float4(1.0f / zoom, (1.0f - blend) * 0.72f, 0.65f / max(cam.dpr, 1.0f), zoom);
+  return out;
+}
 
-  float l_out = mix(bg_l, dot_l, strength);
-  return float4(oklch_to_surface(l_out, 0.0f, 0.0f, cam.is_linear), 1.0f);
+static inline float dot_coverage(
+  float2 world_pos,
+  float spacing,
+  float inv_spacing,
+  float zoom,
+  float radius_pt,
+  float aa
+) {
+  float2 cell = world_pos * inv_spacing;
+  float2 nearest = (cell - round(cell)) * (spacing * zoom);
+  float dist = length(nearest);
+  return 1.0f - smoothstep(radius_pt - aa, radius_pt + aa, dist);
+}
+
+fragment float4 grid_fs(GridVsOut in [[stage_in]], constant CameraUniforms &cam [[buffer(0)]]) {
+  float2 world = cam.origin + in.screen_pt * in.params.x;
+  float cov_fine = dot_coverage(world, in.spacing.x, in.spacing.y, in.params.w, 1.3f, in.params.z) * in.params.y;
+  float cov_coarse = dot_coverage(world, in.spacing.z, in.spacing.w, in.params.w, 1.65f, in.params.z);
+  float strength = max(cov_fine, cov_coarse);
+  return float4(mix(in.bg_rgb, in.dot_rgb, strength), 1.0f);
 }
 
 // --- 2. Instanced SDF Rounded Rectangles ---
@@ -132,10 +144,11 @@ fragment float4 grid_fs(GridVsOut in [[stage_in]], constant CameraUniforms &cam 
 struct RectVsOut {
   float4 pos [[position]];
   float2 local_pt;
-  float2 half_size_pt;
-  float4 color;
-  float radius_pt;
-  float stroke_pt;
+  float2 half_size_pt [[flat]];
+  float4 fill_color [[flat]];
+  float3 border_rgb [[flat]];
+  float radius_pt [[flat]];
+  float stroke_pt [[flat]];
   float stroke_mode [[flat]];
 };
 
@@ -166,11 +179,19 @@ vertex RectVsOut rect_vs(
     1.0f - (screen.y / cam.viewport.y) * 2.0f
   );
 
+  float3 fill_col = encode_surface_rgb(inst.color.rgb, cam.is_linear);
+  float3 fill_srgb = linear_to_srgb(inst.color.rgb);
+  float3 border_srgb = cam.is_dark > 0.5f
+    ? min(fill_srgb * 1.18f + 0.08f, float3(1.0f))
+    : max(fill_srgb * 0.86f, float3(0.0f));
+  float3 border_col = (cam.is_linear > 0.5f) ? srgb_to_linear(border_srgb) : border_srgb;
+
   RectVsOut out;
   out.pos = float4(ndc, 0.0f, 1.0f);
   out.local_pt = local;
   out.half_size_pt = half_pt;
-  out.color = inst.color;
+  out.fill_color = float4(fill_col, inst.color.a);
+  out.border_rgb = border_col;
   out.radius_pt = min(inst.params.x * cam.zoom, min(half_pt.x, half_pt.y));
   if (inst.params.z <= 0.0f) {
     out.stroke_pt = 0.0f;
@@ -209,43 +230,37 @@ static inline float sd_round_box(float2 p, float2 b, float r) {
   return (s - 1.0f) * lead / grad;
 }
 
-fragment float4 rect_fs(RectVsOut in [[stage_in]], constant CameraUniforms &cam [[buffer(0)]]) {
+fragment float4 rect_fs(RectVsOut in [[stage_in]]) {
   float d = sd_round_box(in.local_pt, in.half_size_pt, in.radius_pt);
   float aa = 1.0f;
   float fill_cov = 1.0f - smoothstep(-aa, aa, d);
-  float3 fill_col = encode_surface_rgb(in.color.rgb, cam.is_linear);
 
   // Borderless filled rect (params.z <= 0)
   if (in.stroke_pt <= 0.0f) {
-    float out_a = clamp(in.color.a * fill_cov, 0.0f, 1.0f);
+    float out_a = clamp(in.fill_color.a * fill_cov, 0.0f, 1.0f);
     if (out_a < 0.002f) {
       discard_fragment();
     }
-    return float4(fill_col, out_a);
+    return float4(in.fill_color.rgb, out_a);
   }
 
   float border_cov = fill_cov * smoothstep(-in.stroke_pt - aa, -in.stroke_pt + aa, d);
 
   // Stroke-only hollow rect with explicit color (params.z > 0 && params.w >= 0.5)
   if (in.stroke_mode >= 0.5f) {
-    float out_a = clamp(in.color.a * border_cov, 0.0f, 1.0f);
+    float out_a = clamp(in.fill_color.a * border_cov, 0.0f, 1.0f);
     if (out_a < 0.002f) {
       discard_fragment();
     }
-    return float4(fill_col, out_a);
+    return float4(in.fill_color.rgb, out_a);
   }
 
   // Legacy filled rect + auto-derived border (params.z > 0 && params.w < 0.5)
-  float3 fill_srgb = linear_to_srgb(in.color.rgb);
-  float3 border_srgb = cam.is_dark > 0.5f
-    ? min(fill_srgb * 1.18f + 0.08f, float3(1.0f))
-    : max(fill_srgb * 0.86f, float3(0.0f));
-  float3 border_col = (cam.is_linear > 0.5f) ? srgb_to_linear(border_srgb) : border_srgb;
-  float out_a = clamp(max(in.color.a * fill_cov, border_cov * 0.85f), 0.0f, 1.0f);
+  float out_a = clamp(max(in.fill_color.a * fill_cov, border_cov * 0.85f), 0.0f, 1.0f);
   if (out_a < 0.002f) {
     discard_fragment();
   }
-  return float4(mix(fill_col, border_col, border_cov), out_a);
+  return float4(mix(in.fill_color.rgb, in.border_rgb, border_cov), out_a);
 }
 
 // --- 3. Instanced SDF Variable-Width Ink Capsules ---

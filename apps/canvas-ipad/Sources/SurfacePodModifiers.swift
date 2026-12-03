@@ -1,4 +1,102 @@
 import SwiftUI
+import UIKit
+
+/// Hardware-accelerated two-layer rounded-rect shadow using explicit `CALayer.shadowPath` so
+/// CoreAnimation never forces offscreen alpha-mask rasterization over `.ultraThinMaterial` or
+/// nested `Toolbar3D` `CAMetalLayer`s at 120Hz.
+private struct PodShadowBackdrop: UIViewRepresentable {
+  let cornerRadius: CGFloat
+  let ambientColor: UIColor
+  let ambientRadius: CGFloat
+  let ambientY: CGFloat
+  let keyColor: UIColor
+  let keyRadius: CGFloat
+  let keyY: CGFloat
+
+  func makeUIView(context: Context) -> PodShadowHostView {
+    PodShadowHostView()
+  }
+
+  func updateUIView(_ view: PodShadowHostView, context: Context) {
+    view.configure(
+      cornerRadius: cornerRadius,
+      ambientColor: ambientColor,
+      ambientRadius: ambientRadius,
+      ambientY: ambientY,
+      keyColor: keyColor,
+      keyRadius: keyRadius,
+      keyY: keyY
+    )
+  }
+
+  final class PodShadowHostView: UIView {
+    private let keyLayer = CALayer()
+    private var cornerRadius: CGFloat = 14
+    private var lastBounds: CGRect = .zero
+    private var lastConfig: (CGFloat, UIColor, CGFloat, CGFloat, UIColor, CGFloat, CGFloat)?
+
+    override init(frame: CGRect) {
+      super.init(frame: frame)
+      isUserInteractionEnabled = false
+      backgroundColor = .clear
+      isOpaque = false
+      layer.shadowOpacity = 1
+      keyLayer.shadowOpacity = 1
+      layer.addSublayer(keyLayer)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    func configure(
+      cornerRadius: CGFloat,
+      ambientColor: UIColor,
+      ambientRadius: CGFloat,
+      ambientY: CGFloat,
+      keyColor: UIColor,
+      keyRadius: CGFloat,
+      keyY: CGFloat
+    ) {
+      if let prev = lastConfig,
+        prev.0 == cornerRadius,
+        prev.1 == ambientColor,
+        prev.2 == ambientRadius,
+        prev.3 == ambientY,
+        prev.4 == keyColor,
+        prev.5 == keyRadius,
+        prev.6 == keyY
+      {
+        return
+      }
+      let radiusChanged = self.cornerRadius != cornerRadius
+      lastConfig = (cornerRadius, ambientColor, ambientRadius, ambientY, keyColor, keyRadius, keyY)
+      self.cornerRadius = cornerRadius
+      layer.shadowColor = ambientColor.cgColor
+      layer.shadowRadius = ambientRadius
+      layer.shadowOffset = CGSize(width: 0, height: ambientY)
+      keyLayer.shadowColor = keyColor.cgColor
+      keyLayer.shadowRadius = keyRadius
+      keyLayer.shadowOffset = CGSize(width: 0, height: keyY)
+      if radiusChanged { updatePaths() }
+    }
+
+    override func layoutSubviews() {
+      super.layoutSubviews()
+      if bounds != lastBounds {
+        lastBounds = bounds
+        keyLayer.frame = bounds
+        updatePaths()
+      }
+    }
+
+    private func updatePaths() {
+      guard bounds.width > 0, bounds.height > 0 else { return }
+      let path = UIBezierPath(roundedRect: bounds, cornerRadius: cornerRadius).cgPath
+      layer.shadowPath = path
+      keyLayer.shadowPath = path
+    }
+  }
+}
 
 private struct SurfacePodShadowItem {
   let anchor: Anchor<CGRect>
@@ -95,10 +193,21 @@ private struct SurfacePodModifier: ViewModifier {
     let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
     content
       .background {
-        if reduceTransparency {
-          shape.fill(fillColor)
-        } else {
-          ZStack {
+        ZStack {
+          if !hasShadowPlane {
+            PodShadowBackdrop(
+              cornerRadius: cornerRadius,
+              ambientColor: DesignTokens.podShadowAmbient.rgba(isDark: isDark).uiColor,
+              ambientRadius: isDark ? 18 : 14,
+              ambientY: isDark ? 8 : 6,
+              keyColor: DesignTokens.podShadowKey.rgba(isDark: isDark).uiColor,
+              keyRadius: isDark ? 4 : 2,
+              keyY: 1
+            )
+          }
+          if reduceTransparency {
+            shape.fill(fillColor)
+          } else {
             shape.fill(.ultraThinMaterial)
             shape.fill(fillColor)
           }
@@ -130,16 +239,6 @@ private struct SurfacePodModifier: ViewModifier {
       .anchorPreference(key: SurfacePodShadowKey.self, value: .bounds) { anchor in
         hasShadowPlane ? [SurfacePodShadowItem(anchor: anchor, cornerRadius: cornerRadius)] : []
       }
-      .shadow(
-        color: hasShadowPlane ? .clear : DesignTokens.podShadowAmbient.color(isDark: isDark),
-        radius: isDark ? 18 : 14,
-        y: isDark ? 8 : 6
-      )
-      .shadow(
-        color: hasShadowPlane ? .clear : DesignTokens.podShadowKey.color(isDark: isDark),
-        radius: isDark ? 4 : 2,
-        y: 1
-      )
   }
 }
 
@@ -203,7 +302,20 @@ private struct SurfacePodInvertedModifier: ViewModifier {
   func body(content: Content) -> some View {
     let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
     content
-      .background(DesignTokens.podInverted.color(isDark: isDark), in: shape)
+      .background {
+        ZStack {
+          PodShadowBackdrop(
+            cornerRadius: cornerRadius,
+            ambientColor: DesignTokens.podShadowAmbient.rgba(isDark: isDark).uiColor,
+            ambientRadius: isDark ? 12 : 9,
+            ambientY: 4,
+            keyColor: DesignTokens.podShadowKey.rgba(isDark: isDark).uiColor,
+            keyRadius: 2,
+            keyY: 1
+          )
+          shape.fill(DesignTokens.podInverted.color(isDark: isDark))
+        }
+      }
       .overlay {
         shape
           .inset(by: 0.5)
@@ -225,16 +337,6 @@ private struct SurfacePodInvertedModifier: ViewModifier {
           .strokeBorder(DesignTokens.podBorder.color(isDark: isDark), lineWidth: 0.5)
           .allowsHitTesting(false)
       }
-      .shadow(
-        color: DesignTokens.podShadowAmbient.color(isDark: isDark),
-        radius: isDark ? 12 : 9,
-        y: 4
-      )
-      .shadow(
-        color: DesignTokens.podShadowKey.color(isDark: isDark),
-        radius: 2,
-        y: 1
-      )
   }
 }
 

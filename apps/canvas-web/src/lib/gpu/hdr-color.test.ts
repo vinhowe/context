@@ -97,7 +97,8 @@ void describe("HDR Slice 1: unified extended linear sRGB (scRGB) color pipeline 
       assert.match(src, /float is_linear;/, `${metalFile} must declare float is_linear`);
     }
     const slugMetal = readFileSync(resolve(REPO_ROOT, "apps/canvas-ipad/Sources/SlugShaders.metal"), "utf8");
-    assert.match(slugMetal, /pow\(raw_cov,\s*mix\(0\.72f,\s*1\.28f,\s*lum\)\)/);
+    assert.match(slugMetal, /mix\(cov_dark,\s*cov_light,\s*percep_l\)/);
+    assert.match(slugMetal, /max\(xh\.y \+ yv\.y,/);
   });
 
   void it("upload pacer yields a frame even after a slow >12ms upload completes", async () => {

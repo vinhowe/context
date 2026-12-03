@@ -22,13 +22,16 @@ final class MetalImagePass {
   private struct ImageEdrUniforms {
     var sourceHeadroom: Float
     var displayHeadroom: Float
-    var pad: SIMD2<Float> = .zero
+    var texIsLinear: Float
+    var pad: Float = 0
   }
 
   private let device: MTLDevice
+  private let library: MTLLibrary
   private let uploadQueue: MTLCommandQueue?
-  private let isLinearTarget: Bool
-  private let pipeline: MTLRenderPipelineState
+  private var pixelFormat: MTLPixelFormat
+  private var isLinearTarget: Bool
+  private var pipeline: MTLRenderPipelineState
   private let sampler: MTLSamplerState
   private let fallbackTexture: MTLTexture
   private let onNeedsRedraw: @MainActor () -> Void
@@ -37,9 +40,11 @@ final class MetalImagePass {
   private var imageCache: MetalImageTextureCache!
   private var pdfSnapshotCache: MetalPdfSnapshotCache!
   private let liveWidgetTiles = MetalLiveWidgetTileStore()
+  private let textureViews = MetalTextureViewBridge()
   private var quadBuffers: [MTLBuffer?] = [nil, nil, nil]
   private var activeQuadSlot: Int = 0
   var resolvedTextures: [MTLTexture] = []
+  private(set) var hasVisibleHdr: Bool = false
   private var textureHeadrooms: [ObjectIdentifier: Float] = [:]
   private var lastReportedStatuses: [String: String] = [:]
   nonisolated(unsafe) private var memoryWarningObserver: NSObjectProtocol?
@@ -60,62 +65,25 @@ final class MetalImagePass {
     onNeedsRedraw: @escaping @MainActor () -> Void,
     onAssetStatusChange: (@MainActor (_ sha256: String, _ pageIndex: UInt32?, _ status: String) -> Void)? = nil
   ) {
-    guard
-      let vsFunc = library.makeFunction(name: "image_vs"),
-      let fsFunc = library.makeFunction(name: "image_fs")
-    else {
-      return nil
-    }
-    let desc = MTLRenderPipelineDescriptor()
-    desc.vertexFunction = vsFunc
-    desc.fragmentFunction = fsFunc
-    let att = desc.colorAttachments[0]
-    att?.pixelFormat = pixelFormat
-    att?.isBlendingEnabled = true
-    att?.rgbBlendOperation = .add
-    att?.alphaBlendOperation = .add
-    att?.sourceRGBBlendFactor = .one
-    att?.destinationRGBBlendFactor = .oneMinusSourceAlpha
-    att?.sourceAlphaBlendFactor = .one
-    att?.destinationAlphaBlendFactor = .oneMinusSourceAlpha
-
-    guard let pipelineState = try? device.makeRenderPipelineState(descriptor: desc) else {
-      return nil
-    }
+    guard let pipelineState = Self.makeImagePipeline(device: device, library: library, pixelFormat: pixelFormat) else { return nil }
 
     let samplerDesc = MTLSamplerDescriptor()
-    samplerDesc.minFilter = .linear
-    samplerDesc.magFilter = .linear
-    samplerDesc.mipFilter = .linear
-    samplerDesc.sAddressMode = .clampToEdge
-    samplerDesc.tAddressMode = .clampToEdge
-    guard let samplerState = device.makeSamplerState(descriptor: samplerDesc) else {
-      return nil
-    }
+    samplerDesc.minFilter = .linear; samplerDesc.magFilter = .linear; samplerDesc.mipFilter = .linear
+    samplerDesc.sAddressMode = .clampToEdge; samplerDesc.tAddressMode = .clampToEdge
+    guard let samplerState = device.makeSamplerState(descriptor: samplerDesc) else { return nil }
 
-    let fbDesc = MTLTextureDescriptor.texture2DDescriptor(
-      pixelFormat: .bgra8Unorm,
-      width: 1,
-      height: 1,
-      mipmapped: false
-    )
-    fbDesc.storageMode = .shared
-    fbDesc.usage = .shaderRead
-    guard let fbTex = device.makeTexture(descriptor: fbDesc) else {
-      return nil
-    }
+    let fbDesc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: 1, height: 1, mipmapped: false)
+    fbDesc.storageMode = .shared; fbDesc.usage = [.shaderRead, .pixelFormatView]
+    guard let fbTex = device.makeTexture(descriptor: fbDesc) else { return nil }
     let zeroPixel: [UInt8] = [0, 0, 0, 0]
-    fbTex.replace(
-      region: MTLRegionMake2D(0, 0, 1, 1),
-      mipmapLevel: 0,
-      withBytes: zeroPixel,
-      bytesPerRow: 4
-    )
+    fbTex.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: zeroPixel, bytesPerRow: 4)
 
     self.device = device
+    self.library = library
     let queue = device.makeCommandQueue()
     let linear = pixelFormat == .rgba16Float || pixelFormat == .rgba32Float
     self.uploadQueue = queue
+    self.pixelFormat = pixelFormat
     self.isLinearTarget = linear
     self.pipeline = pipelineState
     self.sampler = samplerState
@@ -201,8 +169,32 @@ final class MetalImagePass {
     if !evicted.isEmpty { onNeedsRedraw() }
   }
 
+  func setTargetPixelFormat(_ format: MTLPixelFormat) {
+    guard format != pixelFormat,
+      let next = Self.makeImagePipeline(device: device, library: library, pixelFormat: format)
+    else { return }
+    pixelFormat = format
+    isLinearTarget = format == .rgba16Float || format == .rgba32Float
+    pipeline = next
+  }
+
+  private static func makeImagePipeline(
+    device: MTLDevice, library: MTLLibrary, pixelFormat: MTLPixelFormat
+  ) -> MTLRenderPipelineState? {
+    guard let vs = library.makeFunction(name: "image_vs"), let fs = library.makeFunction(name: "image_fs") else { return nil }
+    let desc = MTLRenderPipelineDescriptor()
+    desc.vertexFunction = vs; desc.fragmentFunction = fs
+    let att = desc.colorAttachments[0]
+    att?.pixelFormat = pixelFormat; att?.isBlendingEnabled = true
+    att?.rgbBlendOperation = .add; att?.alphaBlendOperation = .add
+    att?.sourceRGBBlendFactor = .one; att?.destinationRGBBlendFactor = .oneMinusSourceAlpha
+    att?.sourceAlphaBlendFactor = .one; att?.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+    return try? device.makeRenderPipelineState(descriptor: desc)
+  }
+
   private func evictTextureMeta(_ tex: MTLTexture) {
     textureHeadrooms.removeValue(forKey: ObjectIdentifier(tex))
+    textureViews.remove(for: tex)
     TextureLumaCache.shared.remove(for: tex)
   }
 
@@ -245,18 +237,21 @@ final class MetalImagePass {
     let quadCount = Int(frame.image_quad_float_len) / Self.floatsPerQuad
     guard quadCount > 0, let srcPtr = frame.image_quad_ptr else {
       resolvedTextures.removeAll(keepingCapacity: true)
+      hasVisibleHdr = false
       return
     }
 
     let totalBytes = Int(frame.image_quad_float_len) * MemoryLayout<Float>.stride
     guard let buf = ensureQuadBuffer(bytes: totalBytes, slot: slot) else {
       resolvedTextures.removeAll(keepingCapacity: true)
+      hasVisibleHdr = false
       return
     }
     memcpy(buf.contents(), srcPtr, totalBytes)
 
     resolvedTextures.removeAll(keepingCapacity: true)
     resolvedTextures.reserveCapacity(quadCount)
+    var sawHdr = false
 
     let rawContents = buf.contents()
     for idx in 0..<quadCount {
@@ -266,24 +261,21 @@ final class MetalImagePass {
       let texId = rawContents.load(fromByteOffset: texIdOffset, as: UInt32.self) & 0x007f_ffff
 
       let resolved = resolvedById[texId]
-      let state = Self.resolveQuadState(
-        rawFlags: rawFlags,
-        texId: texId,
-        resolvedState: resolved?.0
-      )
+      let state = Self.resolveQuadState(rawFlags: rawFlags, texId: texId, resolvedState: resolved?.0)
       let effectiveFlags = (rawFlags & ~Self.stateMask) | (state & Self.stateMask)
       rawContents.storeBytes(of: effectiveFlags, toByteOffset: flagsOffset, as: UInt32.self)
       if state == Self.stateTexture, let uvRect = resolved?.2, !uvRect.isFull {
         MetalLiveWidgetTileStore.writeRemappedUvs(
-          to: rawContents,
-          quadIndex: idx,
-          floatsPerQuad: Self.floatsPerQuad,
-          uvRect: uvRect
+          to: rawContents, quadIndex: idx, floatsPerQuad: Self.floatsPerQuad, uvRect: uvRect
         )
       }
       let tex = state == Self.stateTexture ? resolved?.1 : nil
+      if let tex, tex.pixelFormat == .rgba16Float || (textureHeadrooms[ObjectIdentifier(tex)] ?? 1.0) > 1.03 {
+        sawHdr = true
+      }
       resolvedTextures.append(tex ?? fallbackTexture)
     }
+    hasVisibleHdr = sawHdr
   }
 
   func debugPreparedQuadFlags() -> [UInt32] {
@@ -385,18 +377,17 @@ final class MetalImagePass {
     var runTexId = ObjectIdentifier(runTex)
 
     func flushRun(end: Int) {
+      let samplingTex = textureViews.resolveSamplingTexture(runTex, isLinearTarget: isLinearTarget)
+      let texIsLinear: Float = (samplingTex.pixelFormat == .rgba16Float || samplingTex.pixelFormat == .rgba32Float) ? 1.0 : 0.0
       var edr = ImageEdrUniforms(
         sourceHeadroom: textureHeadrooms[runTexId] ?? 1.0,
-        displayHeadroom: safeDisplayHeadroom
+        displayHeadroom: safeDisplayHeadroom,
+        texIsLinear: texIsLinear
       )
       enc.setFragmentBytes(&edr, length: MemoryLayout<ImageEdrUniforms>.stride, index: 1)
-      enc.setFragmentTexture(runTex, index: 0)
+      enc.setFragmentTexture(samplingTex, index: 0)
       enc.drawPrimitives(
-        type: .triangle,
-        vertexStart: 0,
-        vertexCount: 6,
-        instanceCount: end - runStart,
-        baseInstance: runStart
+        type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: end - runStart, baseInstance: runStart
       )
     }
 
@@ -444,7 +435,9 @@ final class MetalImagePass {
     pdfSnapshotCache.dispose()
     _ = liveWidgetTiles.dispose()
     resolvedTextures.removeAll()
+    hasVisibleHdr = false
     textureHeadrooms.removeAll()
+    textureViews.removeAll()
     lastReportedStatuses.removeAll()
     quadBuffers = [nil, nil, nil]
   }

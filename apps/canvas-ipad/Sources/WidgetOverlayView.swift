@@ -104,6 +104,20 @@ func buildWidgetSrcdoc(widget: CanvasRenderedWidget) -> String {
   """
 }
 
+/// Explicitly release WebGL/WebGL2 GPU contexts, media playback, and `requestAnimationFrame` loops before detaching a `WKWebView`.
+@MainActor
+func releaseWidgetWebViewResources(_ webView: WKWebView) {
+  let killScript =
+    "try{window.requestAnimationFrame=function(){return 0};document.querySelectorAll('canvas').forEach(function(c){var g=c.getContext('webgl2')||c.getContext('webgl');if(g){var e=g.getExtension('WEBGL_lose_context');if(e)e.loseContext();}});}catch(_e){}"
+  webView.evaluateJavaScript(killScript, completionHandler: nil)
+  webView.pauseAllMediaPlayback()
+  webView.closeAllMediaPresentations()
+  webView.navigationDelegate = nil
+  webView.stopLoading()
+  webView.loadHTMLString("", baseURL: nil)
+  webView.removeFromSuperview()
+}
+
 private extension String {
   var nilIfEmpty: String? {
     isEmpty ? nil : self
@@ -319,10 +333,7 @@ struct PooledWidgetWebView: UIViewRepresentable {
         bridge.captureWidgetSnapshotOwnerId = nil
       }
       webView.configuration.userContentController.removeScriptMessageHandler(forName: "widgetBridge")
-      webView.navigationDelegate = nil
-      webView.stopLoading()
-      webView.loadHTMLString("", baseURL: nil)
-      webView.removeFromSuperview()
+      releaseWidgetWebViewResources(webView)
       activeWebView = nil
       loadedKey = ""
       activeNodeId = ""

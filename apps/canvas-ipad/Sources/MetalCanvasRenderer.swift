@@ -17,14 +17,13 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   private let bridge: CanvasEngineBridge
   private weak var mtkView: MTKView?
   private let device: MTLDevice
+  private let library: MTLLibrary
   private let commandQueue: MTLCommandQueue
-  private let gridPipeline: MTLRenderPipelineState
-  private let rectPipeline: MTLRenderPipelineState
-  private let inkPipeline: MTLRenderPipelineState
-  private let reticlePipeline: MTLRenderPipelineState
-  private let compositePipeline: MTLRenderPipelineState
+  private var pipelineFormat: MTLPixelFormat
+  private var pipelines: MetalCanvasPipelines
   private let slugPass: MetalSlugPass
   private let imagePass: MetalImagePass
+  private var hdrPromotion = CanvasHdrPromotionTracker()
 
   private static let maxInFlightFrames = 3
   private let frameSemaphore = DispatchSemaphore(value: maxInFlightFrames)
@@ -37,6 +36,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   var isActivelyInteracting = false
 
   private static let perfPublishIntervalSec: CFTimeInterval = 0.25
+  private static let perfPublishInteractingSec: CFTimeInterval = 0.50
 
   private let perfTracker = MetalPerfTracker()
   private var displayLinkDriver: CanvasDisplayLinkDriver?
@@ -65,6 +65,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     self.bridge = bridge
     self.mtkView = mtkView
     self.device = device
+    self.library = library
     self.commandQueue = queue
 
     let pixelFormat = mtkView.colorPixelFormat
@@ -76,12 +77,12 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
         onNeedsRedraw: { redrawRelay.fire?() },
         onAssetStatusChange: { sha256, pageIndex, status in redrawRelay.fireStatus?(sha256, pageIndex, status) }
       ),
-      let pipelines = MetalCanvasPipelines(device: device, library: library, pixelFormat: pixelFormat)
+      let initialPipelines = MetalCanvasPipelines(device: device, library: library, pixelFormat: pixelFormat)
     else { return nil }
+    self.pipelineFormat = pixelFormat
+    self.pipelines = initialPipelines
     self.slugPass = sPass
     self.imagePass = pass
-    gridPipeline = pipelines.grid; rectPipeline = pipelines.rect; inkPipeline = pipelines.ink
-    reticlePipeline = pipelines.reticle; compositePipeline = pipelines.composite
     super.init()
     redrawRelay.fire = { [weak self] in self?.markActive() }
     redrawRelay.fireStatus = { [weak bridge] sha256, pageIndex, status in
@@ -93,7 +94,10 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     pass.setSnapshotDataUrlFetcher { [weak bridge] tid in bridge?.imageAssetDataUrl(forTextureId: tid) }
     bridge.setHtmlInCanvasEnabled(true)
     mtkView.isPaused = true
-    displayLinkDriver = CanvasDisplayLinkDriver { [weak mtkView] in mtkView?.draw() }
+    displayLinkDriver = CanvasDisplayLinkDriver(
+      metalLayer: mtkView.layer as? CAMetalLayer,
+      onDrawable: { [weak self] drawable in self?.drawMetalDrawable(drawable) }
+    )
   }
 
   func invalidate() {
@@ -134,6 +138,26 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   }
 
   func draw(in view: MTKView) {
+    renderFrame(in: view, preacquiredDrawable: nil)
+  }
+
+  private func drawMetalDrawable(_ drawable: any CAMetalDrawable) {
+    guard let view = mtkView else { return }
+    renderFrame(in: view, preacquiredDrawable: drawable)
+  }
+
+  private func syncPipelineFormat(to format: MTLPixelFormat) {
+    guard format != pipelineFormat,
+      let rebuilt = MetalCanvasPipelines(device: device, library: library, pixelFormat: format)
+    else { return }
+    pipelineFormat = format
+    pipelines = rebuilt
+    slugPass.setTargetPixelFormat(format)
+    imagePass.setTargetPixelFormat(format)
+    scratchTexture = nil
+  }
+
+  private func renderFrame(in view: MTKView, preacquiredDrawable: (any CAMetalDrawable)?) {
     let bounds = view.bounds
     guard bounds.width > 0, bounds.height > 0 else { return }
 
@@ -142,55 +166,52 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     displayLinkDriver?.setInteracting(isActivelyInteracting)
     let t0 = CACurrentMediaTime()
     let frame = bridge.prepareFrame(
-      viewportW: bounds.width,
-      viewportH: bounds.height,
-      dpr: Double(view.contentScaleFactor),
-      isDark: isDark
+      viewportW: bounds.width, viewportH: bounds.height, dpr: Double(view.contentScaleFactor), isDark: isDark
     )
     let tPrep = CACurrentMediaTime()
     let prepMs = (tPrep - t0) * 1000.0
     guard frameSemaphore.wait(timeout: .now() + .milliseconds(4)) == .success else {
-      semDropCount &+= 1
-      return
+      semDropCount &+= 1; return
     }
     let tSem = CACurrentMediaTime()
     var committed = false
     defer { if !committed { frameSemaphore.signal() } }
-    guard let descriptor = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
-      let cmdBuf = commandQueue.makeCommandBuffer(), var enc = cmdBuf.makeRenderCommandEncoder(descriptor: descriptor)
+    guard let drawable = preacquiredDrawable ?? view.currentDrawable,
+      drawable.texture.width > 0, drawable.texture.height > 0,
+      let cmdBuf = commandQueue.makeCommandBuffer()
     else { return }
+    let targetFormat = drawable.texture.pixelFormat
+    syncPipelineFormat(to: targetFormat)
+    let descriptor = MTLRenderPassDescriptor()
+    descriptor.colorAttachments[0].texture = drawable.texture
+    descriptor.colorAttachments[0].loadAction = .dontCare
+    descriptor.colorAttachments[0].storeAction = .store
+    guard var enc = cmdBuf.makeRenderCommandEncoder(descriptor: descriptor) else { return }
     let tDrw = CACurrentMediaTime()
     let slot = frameSlot
     frameSlot = (frameSlot + 1) % Self.maxInFlightFrames
     let sem = frameSemaphore
     let gpuBox = perfTracker.gpuDurationBox
     cmdBuf.addCompletedHandler { buf in
-      if buf.status == .error {
-        gpuBox.recordError(buf.error?.localizedDescription ?? "Metal command buffer error")
-      }
+      if buf.status == .error { gpuBox.recordError(buf.error?.localizedDescription ?? "Metal command buffer error") }
       let gpuSec = buf.gpuEndTime - buf.gpuStartTime
-      if gpuSec > 0 && gpuSec < 1.0 {
-        gpuBox.store(gpuSec * 1000.0)
-      }
+      if gpuSec > 0 && gpuSec < 1.0 { gpuBox.store(gpuSec * 1000.0) }
       sem.signal()
     }
 
-    let isLinearTarget = view.colorPixelFormat == .rgba16Float || view.colorPixelFormat == .rgba32Float
+    let isLinearTarget = CanvasSurfaceMode.from(pixelFormat: targetFormat).isLinear
     let edrHeadroom = Float(max(1.0, view.window?.screen.currentEDRHeadroom ?? 1.0))
     if abs(edrHeadroom - lastEdrHeadroom) > 0.005 {
-      lastEdrHeadroom = edrHeadroom
-      lastActivityTime = t0
+      lastEdrHeadroom = edrHeadroom; lastActivityTime = t0
     }
     var uniforms = CameraUniforms(
       origin: SIMD2<Float>(Float(frame.origin_x), Float(frame.origin_y)),
       viewport: SIMD2<Float>(Float(bounds.width), Float(bounds.height)),
-      zoom: Float(frame.zoom),
-      dpr: Float(view.contentScaleFactor),
-      isDark: isDark ? 1.0 : 0.0,
-      isLinear: isLinearTarget ? 1.0 : 0.0
+      zoom: Float(frame.zoom), dpr: Float(view.contentScaleFactor),
+      isDark: isDark ? 1.0 : 0.0, isLinear: isLinearTarget ? 1.0 : 0.0
     )
 
-    enc.setRenderPipelineState(gridPipeline)
+    enc.setRenderPipelineState(pipelines.grid)
     enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
     enc.setFragmentBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
     enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
@@ -204,6 +225,15 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     cmdBuf.present(drawable)
     committed = true
     cmdBuf.commit()
+    let desiredMode = hdrPromotion.desiredMode(
+      current: CanvasSurfaceMode.from(pixelFormat: view.colorPixelFormat),
+      hasVisibleHdr: imagePass.hasVisibleHdr,
+      now: t0
+    )
+    if desiredMode != CanvasSurfaceMode.from(pixelFormat: view.colorPixelFormat) {
+      desiredMode.apply(to: view)
+      lastActivityTime = t0
+    }
     let tEnc = CACurrentMediaTime()
     if !isActivelyInteracting {
       bridge.logoBackdrop.sampleIfDue(now: t0, frame: frame, isDark: isDark, imagePass: imagePass)
@@ -223,9 +253,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     let edrSettling = t0 < edrSettleUntil
     if !isActivelyInteracting && !edrSettling && (t0 - lastActivityTime) >= idlePauseDelaySec {
       displayLinkDriver?.pause()
-      if bridge.isPerfHudActive {
-        publishFrameGapSnapshot()
-      }
+      if bridge.isPerfHudActive { publishFrameGapSnapshot() }
       perfTracker.flushBeaconIfReady(boardId: bridge.boardId, now: t0)
       if !bridge.isIdle { bridge.isIdle = true }
       if bridge.fps != 0 { bridge.fps = 0 }
@@ -264,13 +292,8 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
 
   @discardableResult
   private func encodeDrawOps(
-    cmdBuf: MTLCommandBuffer,
-    drawableTex: MTLTexture,
-    enc: inout MTLRenderCommandEncoder,
-    uniforms: inout CameraUniforms,
-    frame: CanvasFrameView,
-    edrHeadroom: Float,
-    slotIndex: Int
+    cmdBuf: MTLCommandBuffer, drawableTex: MTLTexture, enc: inout MTLRenderCommandEncoder,
+    uniforms: inout CameraUniforms, frame: CanvasFrameView, edrHeadroom: Float, slotIndex: Int
   ) -> Double {
     let uploadedRectBuf = uploadRectBuffer(frame: frame, slot: slotIndex)
     let uploadedInk = uploadInkBuffer(frame: frame, slot: slotIndex)
@@ -294,29 +317,17 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
         guard count > 0 else { continue }
 
         if kind == drawOpRect, let rBuf = uploadedRectBuf {
-          enc.setRenderPipelineState(rectPipeline)
+          enc.setRenderPipelineState(pipelines.rect)
           enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
           enc.setFragmentBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
           enc.setVertexBuffer(rBuf, offset: 0, index: 1)
-          enc.drawPrimitives(
-            type: .triangle,
-            vertexStart: 0,
-            vertexCount: 6,
-            instanceCount: count,
-            baseInstance: start
-          )
+          enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: count, baseInstance: start)
         } else if kind == drawOpInk, let iBuf = uploadedInk?.buf {
           if opacity >= 0.999 {
-            enc.setRenderPipelineState(inkPipeline)
+            enc.setRenderPipelineState(pipelines.ink)
             enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
             enc.setVertexBuffer(iBuf, offset: 0, index: 1)
-            enc.drawPrimitives(
-              type: .triangle,
-              vertexStart: 0,
-              vertexCount: 6,
-              instanceCount: count,
-              baseInstance: start
-            )
+            enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: count, baseInstance: start)
           } else {
             let minPt = SIMD2<Float>(opPtr[base + 4], opPtr[base + 5])
             let maxPt = SIMD2<Float>(opPtr[base + 6], opPtr[base + 7])
@@ -363,16 +374,10 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     }
 
     if let ink = uploadedInk, ink.predSegs > 0 {
-      enc.setRenderPipelineState(inkPipeline)
+      enc.setRenderPipelineState(pipelines.ink)
       enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
       enc.setVertexBuffer(ink.buf, offset: 0, index: 1)
-      enc.drawPrimitives(
-        type: .triangle,
-        vertexStart: 0,
-        vertexCount: 6,
-        instanceCount: ink.predSegs,
-        baseInstance: ink.baseSegs
-      )
+      enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: ink.predSegs, baseInstance: ink.baseSegs)
     }
     return imgMs
   }
@@ -401,16 +406,10 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     scratchDesc.colorAttachments[0].storeAction = .store
 
     if let scratchEnc = cmdBuf.makeRenderCommandEncoder(descriptor: scratchDesc) {
-      scratchEnc.setRenderPipelineState(inkPipeline)
+      scratchEnc.setRenderPipelineState(pipelines.ink)
       scratchEnc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
       scratchEnc.setVertexBuffer(inkBuf, offset: 0, index: 1)
-      scratchEnc.drawPrimitives(
-        type: .triangle,
-        vertexStart: 0,
-        vertexCount: 6,
-        instanceCount: segCount,
-        baseInstance: startSeg
-      )
+      scratchEnc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: segCount, baseInstance: startSeg)
       scratchEnc.endEncoding()
     }
 
@@ -421,13 +420,8 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     guard let resumed = cmdBuf.makeRenderCommandEncoder(descriptor: resumeDesc) else { return }
     enc = resumed
 
-    var comp = CompositeUniforms(
-      minPt: minPt,
-      maxPt: maxPt,
-      viewport: uniforms.viewport,
-      opacity: opacity
-    )
-    enc.setRenderPipelineState(compositePipeline)
+    var comp = CompositeUniforms(minPt: minPt, maxPt: maxPt, viewport: uniforms.viewport, opacity: opacity)
+    enc.setRenderPipelineState(pipelines.composite)
     enc.setVertexBytes(&comp, length: MemoryLayout<CompositeUniforms>.stride, index: 0)
     enc.setFragmentBytes(&comp, length: MemoryLayout<CompositeUniforms>.stride, index: 0)
     enc.setFragmentTexture(scratch, index: 0)
@@ -464,7 +458,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
       posPt: SIMD2<Float>(Float(pt.x), Float(pt.y)), radiusPt: radiusPt, kind: kind,
       color: SIMD4<Float>(frame.active_color_r, frame.active_color_g, frame.active_color_b, frame.active_color_a)
     )
-    enc.setRenderPipelineState(reticlePipeline)
+    enc.setRenderPipelineState(pipelines.reticle)
     enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
     enc.setVertexBytes(&reticle, length: MemoryLayout<ReticleUniforms>.stride, index: 1)
     enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6)
@@ -483,7 +477,8 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     fpsFrameCount += 1
     prepAccumMs += prepMs
     let elapsed = now - fpsWindowStart
-    if elapsed >= Self.perfPublishIntervalSec {
+    let publishInterval = isActivelyInteracting ? Self.perfPublishInteractingSec : Self.perfPublishIntervalSec
+    if elapsed >= publishInterval {
       if bridge.isPerfHudActive {
         let nextFps = min(240, Int((Double(fpsFrameCount) / elapsed).rounded()))
         if bridge.fps != nextFps { bridge.fps = nextFps }
