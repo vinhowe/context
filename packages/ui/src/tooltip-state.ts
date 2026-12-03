@@ -125,54 +125,114 @@ export interface TooltipPlacementResult {
   readonly left: number;
   readonly top: number | null;
   readonly bottom: number | null;
+  readonly side: "top" | "bottom";
   readonly caretLeft: number;
 }
 
 const TOOLTIP_GAP = 8;
 const TOOLTIP_MARGIN = 8;
+const CARET_INSET = 10;
 
-/** Compute viewport-clamped `position: fixed` coordinates so tooltips escape horizontal scroll containers. */
+/** Resolve effective vertical side, flipping only when the preferred side overflows and the opposite fits better. */
+function resolveVerticalSide(args: {
+  preferred: "top" | "bottom";
+  anchor: TooltipAnchorRect;
+  tooltipHeight: number;
+  viewportTop: number;
+  viewportBottom: number;
+}): "top" | "bottom" {
+  const { preferred, anchor, tooltipHeight, viewportTop, viewportBottom } = args;
+  if (tooltipHeight <= 0) return preferred;
+  const spaceAbove = anchor.top - TOOLTIP_GAP - (viewportTop + TOOLTIP_MARGIN);
+  const spaceBelow = viewportBottom - TOOLTIP_MARGIN - (anchor.bottom + TOOLTIP_GAP);
+  if (preferred === "top" && spaceAbove < tooltipHeight && spaceBelow > spaceAbove) return "bottom";
+  if (preferred === "bottom" && spaceBelow < tooltipHeight && spaceAbove > spaceBelow) return "top";
+  return preferred;
+}
+
+/**
+ * Single geometric source of truth for top-layer `position: fixed` tooltips:
+ * - Smoothly clamps horizontal position inside viewport bounds (no harsh flip-inline jump).
+ * - Flips vertical side when clipped and returns the resolved `side` so the caret always faces the anchor.
+ * - Derives `caretLeft` directly from `anchorCenterX - left` so the caret never detaches from its trigger.
+ */
 export function computeTooltipPlacement(args: {
   anchor: TooltipAnchorRect;
   tooltipWidth: number;
+  tooltipHeight?: number;
+  viewportLeft?: number;
+  viewportTop?: number;
   viewportWidth: number;
   viewportHeight: number;
+  windowHeight?: number;
   side: "top" | "bottom";
   align: "center" | "start" | "end";
 }): TooltipPlacementResult {
-  const { anchor, tooltipWidth, viewportWidth, viewportHeight, side, align } = args;
+  const {
+    anchor,
+    tooltipWidth,
+    tooltipHeight = 0,
+    viewportLeft = 0,
+    viewportTop = 0,
+    viewportWidth,
+    viewportHeight,
+    windowHeight = viewportHeight,
+    side,
+    align,
+  } = args;
   const anchorCenterX = anchor.left + anchor.width / 2;
   const idealLeft =
     align === "start" ? anchor.left : align === "end" ? anchor.right - tooltipWidth : anchorCenterX - tooltipWidth / 2;
-  const maxLeft = Math.max(TOOLTIP_MARGIN, viewportWidth - tooltipWidth - TOOLTIP_MARGIN);
-  const left = Math.min(Math.max(TOOLTIP_MARGIN, idealLeft), maxLeft);
+  const minLeft = viewportLeft + TOOLTIP_MARGIN;
+  const maxLeft = Math.max(minLeft, viewportWidth - tooltipWidth - TOOLTIP_MARGIN);
+  const left = Math.min(Math.max(minLeft, idealLeft), maxLeft);
+  const inset = tooltipWidth > 0 ? Math.min(CARET_INSET, tooltipWidth / 2) : CARET_INSET;
   const caretLeft =
     tooltipWidth > 0
-      ? Math.min(Math.max(8, anchorCenterX - left), Math.max(8, tooltipWidth - 8))
-      : Math.max(8, anchorCenterX - left);
-  if (side === "top") {
+      ? Math.min(Math.max(inset, anchorCenterX - left), Math.max(inset, tooltipWidth - inset))
+      : Math.max(inset, anchorCenterX - left);
+  const resolvedSide = resolveVerticalSide({
+    preferred: side,
+    anchor,
+    tooltipHeight,
+    viewportTop,
+    viewportBottom: viewportHeight,
+  });
+  if (resolvedSide === "top") {
     return {
       left,
       top: null,
-      bottom: Math.max(TOOLTIP_MARGIN, viewportHeight - anchor.top + TOOLTIP_GAP),
+      bottom: Math.max(TOOLTIP_MARGIN, windowHeight - anchor.top + TOOLTIP_GAP),
+      side: "top",
       caretLeft,
     };
   }
   return {
     left,
-    top: Math.max(TOOLTIP_MARGIN, anchor.bottom + TOOLTIP_GAP),
+    top: Math.max(viewportTop + TOOLTIP_MARGIN, anchor.bottom + TOOLTIP_GAP),
     bottom: null,
+    side: "bottom",
     caretLeft,
   };
 }
 
 /** Resolve visible bounds of the enclosing `[data-canvas-root]` container (fallback to document viewport). */
-export function resolveTooltipViewport(el: Element | null | undefined): { right: number; bottom: number } {
+export function resolveTooltipViewport(el: Element | null | undefined): {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  windowHeight: number;
+} {
+  const docEl = typeof document !== "undefined" ? document.documentElement : null;
+  const windowWidth = docEl?.clientWidth ?? 0;
+  const windowHeight = docEl?.clientHeight ?? 0;
   const root = el?.closest("[data-canvas-root]");
   if (root) {
     const r = root.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0) return { right: r.right, bottom: r.bottom };
+    if (r.width > 0 && r.height > 0) {
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, windowHeight };
+    }
   }
-  const docEl = typeof document !== "undefined" ? document.documentElement : null;
-  return { right: docEl?.clientWidth ?? 0, bottom: docEl?.clientHeight ?? 0 };
+  return { left: 0, top: 0, right: windowWidth, bottom: windowHeight, windowHeight };
 }

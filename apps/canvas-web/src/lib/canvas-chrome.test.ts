@@ -74,19 +74,18 @@ void describe("Global Vim mode indicator in Canvas chrome (i-da6ee5)", () => {
 });
 
 void describe("Canvas floating chrome tooltip coverage (i-d304b3)", () => {
-  void it("renders CanvasTooltip via shared @context/ui Tooltip in the top layer with Popover API and CSS Anchor Positioning", () => {
+  void it("renders CanvasTooltip via shared @context/ui Tooltip in the top layer with unified geometry-derived caret placement", () => {
     const { source: wrapper } = compileSvelte("CanvasTooltip.svelte", "client");
     assert.match(wrapper, /<Tooltip\b/);
     const uiDir = resolve(import.meta.dirname, "../../../../packages/ui/src");
     const source = readFileSync(resolve(uiDir, "Tooltip.svelte"), "utf8");
     assert.match(source, /popover="manual"/);
     assert.match(source, /use:topLayerPopover/);
-    assert.match(source, /anchor-name/);
-    assert.match(source, /position-anchor/);
-    assert.match(source, /position-area/);
-    assert.match(source, /position-try-fallbacks/);
     assert.match(source, /prefers-reduced-motion/);
     assert.match(source, /computeTooltipPlacement/);
+    assert.match(source, /placement\.caretLeft/);
+    assert.match(source, /data-side=\{resolvedSide\}/);
+    assert.doesNotMatch(source, /position-try-fallbacks/);
     assert.doesNotMatch(source, /use:portal/);
     assert.doesNotMatch(source, /\bz-50\b/);
     const action = readFileSync(resolve(uiDir, "top-layer-popover.ts"), "utf8");
