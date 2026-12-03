@@ -255,6 +255,7 @@ const HOVER_COOLDOWN_MS = 180;
 export function attachLiveDrawableActivityListeners(
   hostEl: HTMLElement,
   onActiveChange: (active: boolean) => void,
+  onPointerDown?: () => void,
 ): () => void {
   const ac = new AbortController();
   const passive = { passive: true, signal: ac.signal } as const;
@@ -298,6 +299,7 @@ export function attachLiveDrawableActivityListeners(
     "pointerdown",
     (e) => {
       if (hostEl.style.contentVisibility === "hidden") e.stopPropagation();
+      onPointerDown?.();
       wakeHover();
     },
     { signal: ac.signal },

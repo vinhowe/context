@@ -472,4 +472,49 @@ void describe("HTML-in-Canvas native content-visibility scheduler", () => {
 
     pool.dispose();
   });
+
+  void it("holds manually paused widgets at 0fps across pan/zoom yield and resumes cleanly on active/background", () => {
+    const h = makeCanvasHarness();
+    const gpu = makeFakeGpu();
+    const clk = makeVirtualClock();
+    const pool = new HtmlInCanvasPool({
+      canvas: h.canvas,
+      device: gpu.device,
+      pipeline: gpu.pipeline,
+      sampler: {},
+      maxDim: 4096,
+      scheduler: { clock: clk.clock, bootGraceMs: 200, backgroundIntervalMs: 200, minStaggerMs: 50 },
+    });
+
+    const el = makeFakeElement("p");
+    pool.registerLiveElement("w-p", el);
+    h.dispatchPaint([el]);
+    clk.advanceMs(32);
+    h.dispatchPaint([el]);
+    clk.advanceMs(32);
+    h.dispatchPaint([el]);
+    clk.advanceMs(140);
+
+    // Manually pause: hidden, zero pacing timers, stays paused even after yield -> unyield!
+    const drawsBefore = gpu.getDrawCalls();
+    pool.setElementTier("w-p", "paused");
+    assert.equal(el.style.contentVisibility, "hidden");
+    assert.equal(clk.pendingTimers(), 0);
+    pool.setYielded(true);
+    pool.setYielded(false);
+    clk.advanceMs(500);
+    assert.equal(el.style.contentVisibility, "hidden");
+    assert.equal(gpu.getDrawCalls(), drawsBefore);
+    // Latched texture still resolves cleanly for full-brightness compositing while paused.
+    assert.equal(pool.resolve(makeWidgetDesc("w-p"))?.state, IMAGE_STATE_TEXTURE);
+
+    // Resuming to active wakes via 2-rAF zero-flash guard and uploads fresh frames.
+    pool.setElementTier("w-p", "active");
+    assert.equal(el.style.contentVisibility, "");
+    clk.flushFrames();
+    clk.flushFrames();
+    h.dispatchPaint([el]);
+    assert.equal(gpu.getDrawCalls(), drawsBefore + 1);
+    pool.dispose();
+  });
 });
