@@ -12,6 +12,7 @@
     "⌃": "chevron-up",
     "↵": "corner-down-left",
     "⇥": "arrow-right-to-line",
+    "⌫": "backspace",
     "↑": "arrow-up",
     "↓": "arrow-down",
     "←": "arrow-left",

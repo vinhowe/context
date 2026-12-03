@@ -13,11 +13,15 @@ import { enterInsert, type VimMode } from "./editor";
 /** What the thread finder is open for (pickers.ts says what each one lists and does), and what's
  *  typed in it to begin with (a name several threads share, to choose among: names.ts). */
 export type Switch = (
-  | { purpose: "go" | "dest" | "child" | "up" }
+  | { purpose: "go" | "command" | "dest" | "child" | "up" }
   /** F: these threads put in another. */
   | { purpose: "in"; threads: Id[] }
   | { purpose: "file"; entries: Id[] }
   | { purpose: "move"; entries: { id: Id; from: Id }[] }
+  /** Merge a duplicate/overlapping thread into another thread. */
+  | { purpose: "merge"; source: Id }
+  /** Inline rename prompt for a thread inside Switcher.svelte. */
+  | { purpose: "rename"; thread: Id }
   /** gf: switch to another thread this entry is in, with it selected. */
   | { purpose: "parent"; entry: Id; parents: Id[] }
 ) & { query?: string };

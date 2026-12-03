@@ -2215,6 +2215,10 @@ status = "draft"
 many = "Put {count} threads in…"
 one = "Put {title} in…"
 
+[entries."sidebar.picker.merge_prompt"]
+status = "draft"
+template = "Merge “{title}” into…"
+
 [entries."sidebar.picker.move_create"]
 status = "draft"
 template = "New thread “{name}”, and move this there"
@@ -2384,6 +2388,66 @@ status = "draft"
 [entries."sidebar.stance_preview.heading".variants]
 both = "Your {first} and {second} here"
 one = "Your {range} here"
+
+[entries."sidebar.palette.empty"]
+status = "draft"
+template = "No matching commands"
+
+[entries."sidebar.palette.placeholder"]
+status = "draft"
+template = "Type a command…"
+
+[entries."sidebar.palette.rename_hint"]
+status = "draft"
+template = "Rename “{title}”"
+
+[entries."sidebar.palette.rename_placeholder"]
+status = "draft"
+template = "New thread name…"
+
+[entries."sidebar.switcher.action_delete"]
+status = "draft"
+template = "Delete"
+
+[entries."sidebar.switcher.action_finish"]
+status = "draft"
+template = "Finish"
+
+[entries."sidebar.switcher.action_merge"]
+status = "draft"
+template = "Merge into…"
+
+[entries."sidebar.switcher.action_open"]
+status = "draft"
+template = "Open"
+
+[entries."sidebar.switcher.action_rename"]
+status = "draft"
+template = "Rename…"
+
+[entries."sidebar.switcher.action_reopen"]
+status = "draft"
+template = "Reopen"
+
+[entries."sidebar.switcher.actions_hint"]
+status = "draft"
+template = "actions"
+
+[entries."sidebar.switcher.delete_hint"]
+status = "draft"
+template = "delete"
+
+[entries."sidebar.thread.deleted"]
+status = "draft"
+template = "Deleted thread “{title}”"
+
+[entries."sidebar.thread.merged"]
+status = "draft"
+template = "Merged “{from}” into “{to}”"
+
+[entries."sidebar.thread.renamed"]
+status = "draft"
+template = "Renamed to “{title}”"
 
 [entries."sidebar.switcher.current"]
 status = "approved"
