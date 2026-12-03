@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Toggleable top-left FPS counter + live 64-frame spike sparkline HUD with Commit/GPU/Input popover.
+/// Toggleable top-right FPS counter + live 64-frame spike sparkline HUD with Commit/GPU/Input popover.
 /// Defaults ON in Debug builds and OFF in Release; persisted in `@AppStorage("canvas.showPerfHud")`.
 struct PerfHudPillView: View {
   let bridge: CanvasEngineBridge

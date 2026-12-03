@@ -135,8 +135,8 @@ struct CanvasChromeOverlay: View {
 
       if viewportSize.width >= 420 {
         HStack {
-          PerfHudPillView(bridge: bridge, session: session)
           Spacer(minLength: 0)
+          PerfHudPillView(bridge: bridge, session: session)
         }
         .padding(.horizontal, viewportSize.width < 440 ? 12 : 16)
         .padding(.top, activeEdge == .top && !topFitsInline ? max(44, measuredHorizontalSize.height) + 8 : 0)

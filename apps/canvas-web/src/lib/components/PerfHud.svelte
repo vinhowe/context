@@ -118,7 +118,7 @@
 </script>
 
 {#if visible}
-  <div data-perf-hud class="pointer-events-none relative hidden self-start sm:block">
+  <div data-perf-hud class="pointer-events-none relative hidden self-end sm:block">
     <FloatingBar class="h-9 gap-2 px-2 py-1 text-xs tabular-nums select-none">
       <span class="min-w-14 font-medium {stats.isIdle ? 'text-muted-foreground' : 'text-foreground'}">
         {stats.isIdle ? "idle" : `${stats.fps} fps`}
@@ -169,7 +169,7 @@
     {#if detailsOpen}
       <div
         data-perf-hitch-popover
-        class="surface-pod pointer-events-auto absolute top-full left-0 z-30 mt-1.5 w-80 rounded-pod border p-2.5 text-xs tabular-nums"
+        class="surface-pod pointer-events-auto absolute top-full right-0 z-30 mt-1.5 w-80 rounded-pod border p-2.5 text-xs tabular-nums"
       >
         <div class="flex items-center justify-between gap-2 border-b border-border pb-1.5">
           <span class="inline-flex items-center gap-1.5 font-medium text-foreground">
@@ -256,7 +256,7 @@
     {/if}
   </div>
 {:else if isDev}
-  <div data-perf-hud-collapsed class="pointer-events-none hidden self-start sm:flex">
+  <div data-perf-hud-collapsed class="pointer-events-none hidden self-end sm:flex">
     <FloatingBar class="p-0.5">
       <Button
         size="icon"
