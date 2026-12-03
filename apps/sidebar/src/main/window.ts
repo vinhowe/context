@@ -15,6 +15,7 @@ import { watchRenderer } from "./diag.js";
 import { timed } from "./busy.js";
 import { summonReached } from "./latency.js";
 import { startReached } from "./startup.js";
+import { guardWidgetSubframeNavigations } from "./pages.js";
 import { usedMain } from "./usage.js";
 import type { PrefsStore } from "./prefs.js";
 import { AppStripGuard } from "./strip-guard.js";
@@ -147,6 +148,7 @@ export class SidebarWindow {
     w.webContents.on("will-navigate", (event) => {
       event.preventDefault();
     });
+    guardWidgetSubframeNavigations(w.webContents, this.o.page);
     w.webContents.on("before-input-event", (event, input) => {
       if (input.type === "keyDown" && this.globalKey(w, input)) event.preventDefault();
     });

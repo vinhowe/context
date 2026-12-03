@@ -71,13 +71,98 @@ export function parseWidgetStateJson(stateJson: string): { value: unknown } | nu
   }
 }
 
-/** Strip scripts, nested frames, meta/base tags, and inline event handlers for scriptless resting HTML-in-Canvas. */
+const BLOCKED_RESTING_TAGS = new Set([
+  "script",
+  "noscript",
+  "iframe",
+  "object",
+  "embed",
+  "applet",
+  "frame",
+  "frameset",
+  "meta",
+  "base",
+  "link",
+  "svg",
+  "math",
+  "template",
+  "portal",
+  "form",
+]);
+
+function stripAsciiControlAndSpace(raw: string): string {
+  let out = "";
+  for (let i = 0; i < raw.length; i += 1) {
+    const code = raw.charCodeAt(i);
+    if (code > 0x20 && code !== 0x7f) out += raw[i];
+  }
+  return out;
+}
+
+function hasDangerousRestingAttrValue(rawValue: string): boolean {
+  const compact = stripAsciiControlAndSpace(rawValue).toLowerCase();
+  return (
+    compact.startsWith("javascript:") ||
+    compact.startsWith("vbscript:") ||
+    compact.startsWith("data:text/html") ||
+    compact.startsWith("data:image/svg+xml")
+  );
+}
+
+function sanitizeDomTree(root: ParentNode): void {
+  for (const el of [...root.querySelectorAll("*")]) {
+    if (BLOCKED_RESTING_TAGS.has(el.tagName.toLowerCase())) {
+      el.remove();
+      continue;
+    }
+    for (const attr of [...el.attributes]) {
+      const name = attr.name.toLowerCase();
+      if (
+        name.startsWith("on") ||
+        name === "srcdoc" ||
+        name === "formaction" ||
+        name.startsWith("xmlns") ||
+        hasDangerousRestingAttrValue(attr.value)
+      ) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  }
+}
+
+function sanitizeRestingHtmlFallback(rawHtml: string): string {
+  let out = rawHtml;
+  for (let pass = 0; pass < 16; pass += 1) {
+    const next = out
+      .replace(
+        /<(script|noscript|iframe|object|embed|applet|frame|frameset|svg|math|template|portal|form)\b[^>]*>[\s\S]*?<\/\1>/gi,
+        "",
+      )
+      .replace(
+        /<\/?(script|noscript|iframe|object|embed|applet|frame|frameset|meta|base|link|svg|math|template|portal|form)\b[^>]*\/?>/gi,
+        "",
+      )
+      .replace(/\s+(?:on[a-z0-9_-]*|srcdoc|formaction|xmlns(?::[a-z0-9_-]+)?)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+      .replace(/\b(?:javascript|vbscript)\s*:/gi, "blocked:")
+      .replace(/\bdata\s*:\s*(?:text\/html|image\/svg\+xml)/gi, "blocked:");
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
+/** Strip scripts, nested frames, meta/base tags, SVG/MathML, and inline handlers for scriptless resting HTML-in-Canvas. */
 export function sanitizeRestingWidgetHtml(rawHtml: string): string {
-  return rawHtml
-    .replace(/<(script|noscript|iframe|object|embed|applet|frame|frameset)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
-    .replace(/<(script|noscript|iframe|object|embed|applet|frame|frameset|meta|base|link)\b[^>]*\/?>/gi, "")
-    .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/\b(?:javascript|vbscript)\s*:/gi, "blocked:");
+  if (typeof DOMParser !== "undefined") {
+    const doc = new DOMParser().parseFromString(rawHtml, "text/html");
+    const headStyles = [...doc.head.querySelectorAll("style")].map((el) => {
+      sanitizeDomTree(el);
+      return el.outerHTML;
+    });
+    sanitizeDomTree(doc.body);
+    return `${headStyles.join("")}${doc.body.innerHTML}`;
+  }
+  return sanitizeRestingHtmlFallback(rawHtml);
 }
 
 function buildWheelForwardSnippet(): string {

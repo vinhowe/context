@@ -35,7 +35,7 @@ import { type CanvasWidgetBindings, createCanvasWidgetBindings } from "#lib/canv
 import { supportsLiveHtmlInCanvas } from "#lib/gpu/html-in-canvas-live";
 import type { SurfaceRenderer } from "#lib/gpu/types";
 import { DEFAULT_BOOT_SESSION, type ResolvedBootSession } from "#lib/guest";
-import { openHostPalette } from "#lib/host-config";
+import { hasNonSameOriginWsOverride, openHostPalette } from "#lib/host-config";
 import type { RawKeyEvent, ToolMode } from "#lib/input";
 import type { VimSubMode } from "#lib/live-preview";
 import { saveUserPrefs } from "#lib/prefs-sync";
@@ -198,7 +198,10 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   );
 
   readonly liveHtmlInCanvas = $derived(
-    this.canLiveHtmlInCanvas && !this.bootSession.isGuest && !this.bootSession.readOnly,
+    this.canLiveHtmlInCanvas &&
+      !this.bootSession.isGuest &&
+      !this.bootSession.readOnly &&
+      !hasNonSameOriginWsOverride(),
   );
   readonly liveWidgetsYielded = $derived(
     !this.active || this.cameraMoving || this.canvasPointerDown || this.isDrawingInk || this.spacePanning,

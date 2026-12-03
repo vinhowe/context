@@ -96,6 +96,7 @@ function triggerLiveSnapshotCapture(deps: WidgetBridgeDeps, state: ControllerSta
 }
 
 function triggerAsyncRasterCapture(deps: WidgetBridgeDeps, state: ControllerState, widget: VisibleWidget): boolean {
+  if (widget.untrusted === true) return false;
   if (triggerLiveSnapshotCapture(deps, state, widget.node_id)) return true;
   const htmlForCapture = widget.html ?? deps.readWidgetHtml?.(widget.node_id) ?? "";
   if (!deps.captureRasterSnapshot || htmlForCapture.trim().length === 0) return false;
@@ -131,7 +132,15 @@ function commitSnapshotIfNeeded(
 }
 
 function widgetAutoCaptureKey(w: VisibleWidget): string | null {
-  if (w.bundle_id === "app.frame" || hasWidgetSnapshot(w) || w.error_message || !hasWidgetHtml(w)) return null;
+  if (
+    w.untrusted === true ||
+    w.bundle_id === "app.frame" ||
+    hasWidgetSnapshot(w) ||
+    w.error_message ||
+    !hasWidgetHtml(w)
+  ) {
+    return null;
+  }
   return `${w.node_id}:${w.html_hash ?? w.html?.length ?? 0}`;
 }
 

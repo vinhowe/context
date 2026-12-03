@@ -165,11 +165,58 @@ interface LocationLike {
   search: string;
 }
 
-function readWsServerOverride(loc?: LocationLike): string | null {
-  if (currentConfig.wsBaseUrl) return currentConfig.wsBaseUrl;
+function isDevBuild(): boolean {
+  return Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV);
+}
+
+function isLoopbackHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return lower === "localhost" || lower === "127.0.0.1" || lower === "::1" || lower === "[::1]";
+}
+
+function resolvePageHost(loc?: LocationLike): string {
+  return loc?.host ?? (typeof window !== "undefined" ? window.location.host : "");
+}
+
+function isAllowedWsTarget(parsed: URL, pageHost: string, allowDevOverride: boolean): boolean {
+  if (parsed.protocol !== "ws:" && parsed.protocol !== "wss:") return false;
+  if (parsed.username || parsed.password) return false;
+  const sameHost = pageHost.length > 0 && parsed.host.toLowerCase() === pageHost.toLowerCase();
+  return allowDevOverride || sameHost || isLoopbackHost(parsed.hostname);
+}
+
+function parseAllowedWsOverride(raw: string, loc?: LocationLike, allowDevOverride = isDevBuild()): string | null {
+  try {
+    const parsed = new URL(stripTrailingSlash(raw));
+    if (!isAllowedWsTarget(parsed, resolvePageHost(loc), allowDevOverride)) return null;
+    return stripTrailingSlash(parsed.origin);
+  } catch {
+    return null;
+  }
+}
+
+function readQueryWsServerOverride(loc?: LocationLike, allowDevOverride = isDevBuild()): string | null {
   const search = loc?.search ?? (typeof window !== "undefined" ? window.location.search : "");
   const override = new URLSearchParams(search).get("server");
-  return override ? stripTrailingSlash(override) : null;
+  return override ? parseAllowedWsOverride(override, loc, allowDevOverride) : null;
+}
+
+function readWsServerOverride(loc?: LocationLike, allowDevOverride = isDevBuild()): string | null {
+  if (currentConfig.wsBaseUrl) return currentConfig.wsBaseUrl;
+  return readQueryWsServerOverride(loc, allowDevOverride);
+}
+
+/** True when a `?server=` query override points at a different host than the current document origin. */
+export function hasNonSameOriginWsOverride(loc?: LocationLike, allowDevOverride = isDevBuild()): boolean {
+  if (currentConfig.wsBaseUrl) return false;
+  const override = readQueryWsServerOverride(loc, allowDevOverride);
+  if (!override) return false;
+  const pageHost = loc?.host ?? (typeof window !== "undefined" ? window.location.host : "");
+  try {
+    return new URL(override).host.toLowerCase() !== pageHost.toLowerCase();
+  } catch {
+    return true;
+  }
 }
 
 function defaultWsOrigin(loc?: LocationLike): string {
@@ -178,10 +225,10 @@ function defaultWsOrigin(loc?: LocationLike): string {
   return `${protocol === "https:" ? "wss:" : "ws:"}//${host}`;
 }
 
-/** Resolve the WebSocket URL for a board, honoring explicit host `wsBaseUrl`, `?server=`, or same-origin. */
-export function canvasWsUrl(boardId: string, isGuest: boolean, loc?: LocationLike): string {
+/** Resolve the WebSocket URL for a board, honoring explicit host `wsBaseUrl`, validated `?server=`, or same-origin. */
+export function canvasWsUrl(boardId: string, isGuest: boolean, loc?: LocationLike, allowDevOverride?: boolean): string {
   const encoded = encodeURIComponent(boardId);
-  const base = (!isGuest ? readWsServerOverride(loc) : null) ?? defaultWsOrigin(loc);
+  const base = (!isGuest ? readWsServerOverride(loc, allowDevOverride) : null) ?? defaultWsOrigin(loc);
   return `${base}/ws/board/${encoded}`;
 }
 

@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ContextOpenTarget } from "$shared/ipc";
 import { recordBreadcrumb, watchRenderer } from "./diag.js";
+import { guardWidgetSubframeNavigations } from "./pages.js";
 import { SessionStore } from "./session.js";
 
 const WIDTH = 1120;
@@ -243,6 +244,7 @@ export class ContextWindow {
     });
     recordBreadcrumb("context-window", "created");
     wc.on("will-navigate", (e) => e.preventDefault());
+    guardWidgetSubframeNavigations(wc, this.o.page);
     wc.on("did-start-navigation", (_e, _url, isInPlace) => {
       if (!isInPlace && this.win === win) this.rendererReady = false;
     });

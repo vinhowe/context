@@ -3,7 +3,7 @@
 // electron-vite's server instead.
 import { join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { net, protocol, type CustomScheme } from "electron";
+import { net, protocol, type CustomScheme, type WebContents } from "electron";
 
 export const APP_SCHEME: CustomScheme = {
   scheme: "app",
@@ -40,6 +40,28 @@ export function createWidgetSandboxResponse(): Response {
       "content-security-policy": WIDGET_SANDBOX_CSP,
       "cache-control": "no-store",
     },
+  });
+}
+
+/** True when a subframe navigation target inside an app shell window is an allowed widget sandbox URL. */
+export function isAllowedWidgetSubframeNav(targetUrl: string, appPageUrl = pageUrl()): boolean {
+  if (targetUrl === "about:blank" || targetUrl === "about:srcdoc") return true;
+  try {
+    const parsed = new URL(targetUrl);
+    if (parsed.pathname !== WIDGET_SANDBOX_PATH) return false;
+    const allowed = new URL(appPageUrl);
+    return parsed.protocol === allowed.protocol && parsed.host.length > 0 && parsed.host === allowed.host;
+  } catch {
+    return false;
+  }
+}
+
+/** Block any subframe (sandboxed widget iframe) from navigating to external or non-sandbox URLs. */
+export function guardWidgetSubframeNavigations(wc: WebContents, appPageUrl = pageUrl()): void {
+  wc.on("will-frame-navigate", (details) => {
+    if (!details.isMainFrame && !isAllowedWidgetSubframeNav(details.url, appPageUrl)) {
+      details.preventDefault();
+    }
   });
 }
 

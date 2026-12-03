@@ -89,6 +89,7 @@ const BLOCKED_SVG_TOKENS = [
   "<use",
   "<set",
   "<animate",
+  "xmlns:",
   "&#",
   "javascript:",
   "vbscript:",
@@ -96,8 +97,14 @@ const BLOCKED_SVG_TOKENS = [
   "text/html",
 ];
 
+const XML_NS_PREFIX_TAG_RE = /<\/?[a-z0-9_-]+:/i;
+
 function isSafeSvgFragment(lower: string): boolean {
-  return !BLOCKED_SVG_TOKENS.some((token) => lower.includes(token)) && !EVENT_HANDLER_ATTR_RE.test(lower);
+  return (
+    !BLOCKED_SVG_TOKENS.some((token) => lower.includes(token)) &&
+    !XML_NS_PREFIX_TAG_RE.test(lower) &&
+    !EVENT_HANDLER_ATTR_RE.test(lower)
+  );
 }
 
 function isSafeInlineSvgHeader(headerLower: string): boolean {

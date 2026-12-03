@@ -266,6 +266,7 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
     }
     if (code === CLOSE_CODE_EXPIRED || code === CLOSE_CODE_REVOKED) {
       this.disposed = true;
+      void this.snapshotCache.remove(this.boardId);
       this.callbacks.onAuthError?.(code === CLOSE_CODE_EXPIRED ? "expired" : "revoked");
       return;
     }
@@ -281,6 +282,7 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
       const res = await fetch(canvasApiUrl("/api/session"), { cache: "no-store" });
       if (res.status === 401 || res.status === 403) {
         this.disposed = true;
+        void this.snapshotCache.remove(this.boardId);
         this.callbacks.onAuthError?.("revoked");
         return;
       }

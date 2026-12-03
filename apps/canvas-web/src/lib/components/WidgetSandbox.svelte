@@ -54,6 +54,7 @@
   let lastKnownStateJson = "";
   let pendingSrcdoc: string | null = null;
   let hostLoadSeq = 0;
+  let iframeLoadCount = 0;
   let activeSlice: LiveDrawableSlice | null = null;
   let viewportSize = $state({ w: 1, h: 1 });
   const useSandboxHostUrl = typeof window !== "undefined" && window.location.protocol === "app:";
@@ -262,6 +263,7 @@
 
   function loadWidgetDocument(el: HTMLIFrameElement, key: string): void {
     loadedKey = key;
+    iframeLoadCount = 0;
     clearReadyTimer();
     isReady = false;
     if (p.liveInCanvas) p.liveCanvasHost?.setElementReady?.(p.widget.node_id, false);
@@ -360,6 +362,17 @@
     p.onMessage(p.widget.node_id, event.data);
   }
 
+  function handleIframeLoad(): void {
+    iframeLoadCount += 1;
+    const expectedLoads = useSandboxHostUrl ? 2 : 1;
+    if (iframeLoadCount <= expectedLoads || !currentNodeId) return;
+    if (domIframeEl) {
+      if (useSandboxHostUrl) domIframeEl.src = "about:blank";
+      else domIframeEl.srcdoc = "";
+    }
+    p.onMessage(currentNodeId, { type: "error", message: "Widget attempted unauthorized navigation" });
+  }
+
   onDestroy(() => {
     clearReadyTimer();
     stopRepaintObs?.();
@@ -395,6 +408,7 @@
         title={p.widget.title ?? p.widget.bundle_id}
         sandbox="allow-scripts"
         referrerpolicy="no-referrer"
+        onload={handleIframeLoad}
         class="block h-full w-full border-0 bg-transparent"
       ></iframe>
     </div>

@@ -41,6 +41,7 @@ export function isWidgetLiveEligible(
 ): boolean {
   if (readOnly || w.bundle_id === "app.frame") return false;
   if (!hasWidgetHtml(w) || w.error_message || erroredIds.has(w.node_id)) return false;
+  if (w.untrusted === true) return w.is_interacting;
   return w.is_interacting || meetsLiveLodThreshold(w, alreadyLive);
 }
 
