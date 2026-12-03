@@ -85,6 +85,13 @@
       onOpenShare={session.openShare}
       onRunAction={session.runAction}
     />
+    <PerfHud
+      active={session.active}
+      activeStressPreset={getStressPresetForBoardId(session.bootSession.boardId)}
+      onOpenStressPreset={session.bootSession.isGuest
+        ? undefined
+        : (preset: StressPresetId) => session.selectBoard(boardIdForStressPreset(preset))}
+    />
   {/if}
   {#if session.meta.deletedNotice}
     <div class="pointer-events-auto flex max-w-full justify-center">
@@ -172,14 +179,6 @@
       <CanvasToolButtons toolMode={session.toolMode} onRunAction={session.runAction} />
     {/if}
   </div>
-
-  <PerfHud
-    active={session.active}
-    activeStressPreset={getStressPresetForBoardId(session.bootSession.boardId)}
-    onOpenStressPreset={session.bootSession.isGuest
-      ? undefined
-      : (preset: StressPresetId) => session.selectBoard(boardIdForStressPreset(preset))}
-  />
 {/if}
 <CanvasToast bottomOffsetPx={session.uiHidden ? 0 : bottomChromeHeight} />
 {#if !session.bootSession.readOnly && !session.bootSession.isGuest}

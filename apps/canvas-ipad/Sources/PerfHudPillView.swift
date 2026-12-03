@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Toggleable bottom-left FPS counter + live 64-frame spike sparkline HUD with Commit/GPU/Input popover.
+/// Toggleable top-left FPS counter + live 64-frame spike sparkline HUD with Commit/GPU/Input popover.
 /// Defaults ON in Debug builds and OFF in Release; persisted in `@AppStorage("canvas.showPerfHud")`.
 struct PerfHudPillView: View {
   let bridge: CanvasEngineBridge
@@ -77,7 +77,7 @@ struct PerfHudPillView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .popover(isPresented: $showHitchDetails, arrowEdge: .bottom) {
+        .popover(isPresented: $showHitchDetails, arrowEdge: .top) {
           hitchPopover
         }
         .accessibilityLabel("Inspect slow-frame breakdown")

@@ -118,14 +118,58 @@
 </script>
 
 {#if visible}
-  <div
-    data-perf-hud
-    class="pointer-events-none absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-20 hidden flex-col items-start gap-1.5 sm:flex md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:left-[max(1rem,env(safe-area-inset-left))]"
-  >
+  <div data-perf-hud class="pointer-events-none relative hidden self-start sm:block">
+    <FloatingBar class="h-9 gap-2 px-2 py-1 text-xs tabular-nums select-none">
+      <span class="min-w-14 font-medium {stats.isIdle ? 'text-muted-foreground' : 'text-foreground'}">
+        {stats.isIdle ? "idle" : `${stats.fps} fps`}
+      </span>
+      <button
+        type="button"
+        class="relative flex h-6 w-28 cursor-pointer items-end overflow-hidden rounded-sm bg-muted/50 transition-opacity hover:opacity-85"
+        title="Frame times (8.3ms / 16.7ms lines), click to clear spikes"
+        aria-label="Reset frame-time spike graph"
+        onclick={resetSamples}
+      >
+        <canvas bind:this={sparkCanvas} width={GRAPH_W} height={GRAPH_H} class="block h-6 w-28"></canvas>
+      </button>
+      <button
+        type="button"
+        class="min-w-16 cursor-pointer rounded-sm px-1 text-right font-medium transition-colors hover:bg-muted/60 {stats.hitchMsPerSec >
+          10 || stats.stutterCount > 0
+          ? 'text-destructive'
+          : 'text-muted-foreground'}"
+        title="Click to inspect slow-frame breakdown (Commit / GPU / Input / LoAF)"
+        aria-label="Inspect frame hitch breakdown"
+        onclick={() => {
+          detailsOpen = !detailsOpen;
+          if (detailsOpen) recentHitches = window.__canvasPerf?.hitches().slice(0, 6) ?? [];
+        }}
+      >
+        {stats.hitchMsPerSec > 0
+          ? `${stats.hitchMsPerSec.toFixed(0)}ms/s`
+          : stats.maxFrameMs > 0
+            ? `${stats.maxFrameMs.toFixed(0)}ms`
+            : "-"}
+        {#if stats.stutterCount > 0}
+          <span class="ml-0.5 text-2xs font-semibold">({stats.stutterCount}!)</span>
+        {/if}
+      </button>
+      <Button
+        size="icon"
+        variant="ghost"
+        class="size-6 shrink-0 text-muted-foreground hover:text-foreground"
+        title="Hide FPS graph (Alt+Shift+P)"
+        aria-label="Hide FPS graph"
+        onclick={() => setVisible(false)}
+      >
+        <Icon name="x" class="size-3.5" />
+      </Button>
+    </FloatingBar>
+
     {#if detailsOpen}
       <div
         data-perf-hitch-popover
-        class="surface-pod pointer-events-auto w-80 rounded-pod border p-2.5 text-xs tabular-nums"
+        class="surface-pod pointer-events-auto absolute top-full left-0 z-30 mt-1.5 w-80 rounded-pod border p-2.5 text-xs tabular-nums"
       >
         <div class="flex items-center justify-between gap-2 border-b border-border pb-1.5">
           <span class="inline-flex items-center gap-1.5 font-medium text-foreground">
@@ -210,59 +254,9 @@
         </div>
       </div>
     {/if}
-
-    <FloatingBar class="h-9 gap-2 px-2 py-1 text-xs tabular-nums select-none">
-      <span class="min-w-14 font-medium {stats.isIdle ? 'text-muted-foreground' : 'text-foreground'}">
-        {stats.isIdle ? "idle" : `${stats.fps} fps`}
-      </span>
-      <button
-        type="button"
-        class="relative flex h-6 w-28 cursor-pointer items-end overflow-hidden rounded-sm bg-muted/50 transition-opacity hover:opacity-85"
-        title="Frame times (8.3ms / 16.7ms lines), click to clear spikes"
-        aria-label="Reset frame-time spike graph"
-        onclick={resetSamples}
-      >
-        <canvas bind:this={sparkCanvas} width={GRAPH_W} height={GRAPH_H} class="block h-6 w-28"></canvas>
-      </button>
-      <button
-        type="button"
-        class="min-w-16 cursor-pointer rounded-sm px-1 text-right font-medium transition-colors hover:bg-muted/60 {stats.hitchMsPerSec >
-          10 || stats.stutterCount > 0
-          ? 'text-destructive'
-          : 'text-muted-foreground'}"
-        title="Click to inspect slow-frame breakdown (Commit / GPU / Input / LoAF)"
-        aria-label="Inspect frame hitch breakdown"
-        onclick={() => {
-          detailsOpen = !detailsOpen;
-          if (detailsOpen) recentHitches = window.__canvasPerf?.hitches().slice(0, 6) ?? [];
-        }}
-      >
-        {stats.hitchMsPerSec > 0
-          ? `${stats.hitchMsPerSec.toFixed(0)}ms/s`
-          : stats.maxFrameMs > 0
-            ? `${stats.maxFrameMs.toFixed(0)}ms`
-            : "-"}
-        {#if stats.stutterCount > 0}
-          <span class="ml-0.5 text-2xs font-semibold">({stats.stutterCount}!)</span>
-        {/if}
-      </button>
-      <Button
-        size="icon"
-        variant="ghost"
-        class="size-6 shrink-0 text-muted-foreground hover:text-foreground"
-        title="Hide FPS graph (Alt+Shift+P)"
-        aria-label="Hide FPS graph"
-        onclick={() => setVisible(false)}
-      >
-        <Icon name="x" class="size-3.5" />
-      </Button>
-    </FloatingBar>
   </div>
 {:else if isDev}
-  <div
-    data-perf-hud-collapsed
-    class="pointer-events-none absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-20 hidden sm:flex md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:left-[max(1rem,env(safe-area-inset-left))]"
-  >
+  <div data-perf-hud-collapsed class="pointer-events-none hidden self-start sm:flex">
     <FloatingBar class="p-0.5">
       <Button
         size="icon"

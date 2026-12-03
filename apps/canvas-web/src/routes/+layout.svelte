@@ -26,7 +26,7 @@
   setCopyStore(copyStore);
   onMount(() => {
     if (buildCommit) reportCanvasDeployment(buildCommit, buildBranch);
-    const narrowQuery = window.matchMedia("(max-width: 47.99rem)");
+    const narrowQuery = window.matchMedia("(max-width: 63.99rem)");
     const shortQuery = window.matchMedia("(max-height: 520px)");
     const syncViewport = (): void => {
       isNarrowViewport = narrowQuery.matches;

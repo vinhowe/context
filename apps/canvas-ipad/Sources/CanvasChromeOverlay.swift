@@ -19,11 +19,6 @@ struct CanvasChromeOverlay: View {
   @State private var measuredHorizontalSize = CGSize(width: 556, height: 58)
   @State private var topLeadingWidth: CGFloat = 210
   @State private var topTrailingWidth: CGFloat = 170
-  #if DEBUG
-    @State private var bottomLeadingWidth: CGFloat = 220
-  #else
-    @State private var bottomLeadingWidth: CGFloat = 0
-  #endif
   @State private var bottomTrailingWidth: CGFloat = 220
   @State private var suppressTapsUntil: Date = .distantPast
   @State private var tooltipCoordinator = CanvasTooltipCoordinator()
@@ -41,7 +36,7 @@ struct CanvasChromeOverlay: View {
     return ToolbarDockGeometry.bottomDockFitsInline(
       viewportWidth: viewportSize.width,
       dockWidth: measuredHorizontalSize.width,
-      leadingBarWidth: bottomLeadingWidth,
+      leadingBarWidth: 0,
       trailingBarWidth: bottomTrailingWidth
     )
   }
@@ -137,6 +132,15 @@ struct CanvasChromeOverlay: View {
       )
       .padding(.horizontal, viewportSize.width < 440 ? 12 : 16)
       .padding(.top, isShortViewport ? 8 : 12)
+
+      if viewportSize.width >= 420 {
+        HStack {
+          PerfHudPillView(bridge: bridge, session: session)
+          Spacer(minLength: 0)
+        }
+        .padding(.horizontal, viewportSize.width < 440 ? 12 : 16)
+        .padding(.top, activeEdge == .top && !topFitsInline ? max(44, measuredHorizontalSize.height) + 8 : 0)
+      }
 
       if let noticeTitle = session.deletedNotice {
         HStack(spacing: 8) {
@@ -274,15 +278,6 @@ struct CanvasChromeOverlay: View {
     .frame(maxWidth: viewportSize.width)
   }
 
-  private var measuredPerfPill: some View {
-    PerfHudPillView(bridge: bridge, session: session)
-      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-        let nextWidth = width > 1 ? width : 0
-        guard abs(bottomLeadingWidth - nextWidth) > 0.5 else { return }
-        bottomLeadingWidth = nextWidth
-      }
-  }
-
   private var bottomTrailingUtilities: some View {
     HStack(spacing: 8) {
       if let mediaImport {
@@ -300,13 +295,6 @@ struct CanvasChromeOverlay: View {
   private var bottomUtilityRow: some View {
     if bottomFitsInline {
       ZStack {
-        if viewportSize.width >= 420 {
-          HStack {
-            measuredPerfPill
-            Spacer()
-          }
-        }
-
         Color.clear
           .frame(height: max(44, measuredHorizontalSize.height))
           .allowsHitTesting(false)
@@ -320,9 +308,6 @@ struct CanvasChromeOverlay: View {
     } else {
       VStack(spacing: 8) {
         HStack(spacing: 8) {
-          if viewportSize.width >= 420 {
-            measuredPerfPill
-          }
           Spacer(minLength: 8)
           bottomTrailingUtilities
         }
