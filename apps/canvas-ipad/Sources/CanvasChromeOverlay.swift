@@ -22,7 +22,7 @@ struct CanvasChromeOverlay: View {
   #if DEBUG
     @State private var bottomLeadingWidth: CGFloat = 220
   #else
-    @State private var bottomLeadingWidth: CGFloat = 0
+    @State private var bottomLeadingWidth: CGFloat = 64
   #endif
   @State private var bottomTrailingWidth: CGFloat = 220
   @State private var suppressTapsUntil: Date = .distantPast
@@ -99,6 +99,7 @@ struct CanvasChromeOverlay: View {
         CanvasHoverTooltipOverlay(viewportSize: viewportSize)
       }
     }
+    .surfacePodShadowPlane()
     .frame(width: viewportSize.width, height: viewportSize.height)
     .coordinateSpace(name: ToolbarDockGeometry.coordinateSpaceName)
     .environment(tooltipCoordinator)
@@ -274,13 +275,18 @@ struct CanvasChromeOverlay: View {
     .frame(maxWidth: viewportSize.width)
   }
 
-  private var measuredPerfPill: some View {
-    PerfHudPillView(bridge: bridge, session: session)
-      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-        let nextWidth = width > 1 ? width : 0
-        guard abs(bottomLeadingWidth - nextWidth) > 0.5 else { return }
-        bottomLeadingWidth = nextWidth
+  private var bottomLeadingUtilities: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      if viewportSize.width >= 420 {
+        PerfHudPillView(bridge: bridge, session: session)
       }
+      CanvasZoomPillView(bridge: bridge)
+    }
+    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+      let nextWidth = width > 1 ? width : 0
+      guard abs(bottomLeadingWidth - nextWidth) > 0.5 else { return }
+      bottomLeadingWidth = nextWidth
+    }
   }
 
   private var bottomTrailingUtilities: some View {
@@ -299,37 +305,24 @@ struct CanvasChromeOverlay: View {
   @ViewBuilder
   private var bottomUtilityRow: some View {
     if bottomFitsInline {
-      ZStack {
-        if viewportSize.width >= 420 {
-          HStack {
-            measuredPerfPill
-            Spacer()
-          }
-        }
-
-        Color.clear
-          .frame(height: max(44, measuredHorizontalSize.height))
-          .allowsHitTesting(false)
-
-        HStack {
+      ZStack(alignment: .bottom) {
+        HStack(alignment: .bottom) {
+          bottomLeadingUtilities
           Spacer()
           bottomTrailingUtilities
         }
+        Color.clear.frame(height: max(44, measuredHorizontalSize.height)).allowsHitTesting(false)
       }
       .padding(.horizontal, 16)
     } else {
       VStack(spacing: 8) {
-        HStack(spacing: 8) {
-          if viewportSize.width >= 420 {
-            measuredPerfPill
-          }
+        HStack(alignment: .bottom, spacing: 8) {
+          bottomLeadingUtilities
           Spacer(minLength: 8)
           bottomTrailingUtilities
         }
         if activeEdge == .bottom {
-          Color.clear
-            .frame(height: max(44, measuredHorizontalSize.height))
-            .allowsHitTesting(false)
+          Color.clear.frame(height: max(44, measuredHorizontalSize.height)).allowsHitTesting(false)
         }
       }
       .padding(.horizontal, 16)

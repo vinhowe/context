@@ -9,7 +9,6 @@
 
   interface Props {
     isApple: boolean;
-    zoomPercent: number;
     canUndo: boolean;
     canRedo: boolean;
     syncStatus: SyncStatus;
@@ -26,7 +25,6 @@
 
   const {
     isApple,
-    zoomPercent,
     canUndo,
     canRedo,
     syncStatus,
@@ -58,7 +56,7 @@
   const onRedo = (): void => onRunAction("edit.redo");
 </script>
 
-<div data-canvas-toolbar class="flex min-w-0 flex-nowrap items-center justify-between gap-2">
+<div data-canvas-toolbar data-pod-plane class="flex min-w-0 flex-nowrap items-center justify-between gap-2">
   <div class="flex min-w-0 shrink items-center gap-2.5">
     <span class="inline-flex shrink-0 items-center justify-center">
       <span class="sr-only"><Copy id="app.title" /></span>
@@ -102,24 +100,11 @@
   </div>
 
   <div class="ml-auto flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">
-    <FloatingBar class="hidden min-w-0 shrink-0 gap-0.5 min-[310px]:inline-flex">
-      {#if remotePeers.length > 0}
-        <span class="hidden items-center min-[340px]:inline-flex">
-          <PresenceAvatars peers={remotePeers} />
-        </span>
-      {/if}
-
-      <CanvasTooltip label="Reset zoom" shortcut={isApple ? "⌘0" : "Ctrl+0"} side="bottom">
-        <Button
-          variant="ghost"
-          aria-label="Reset zoom to 100%"
-          class="h-7 min-w-10 px-1.5 tabular-nums text-muted-foreground hover:text-foreground md:w-14 md:px-0"
-          onclick={() => onRunAction("view.zoom_reset")}
-        >
-          <Copy id="toolbar.zoom_label" params={{ percent: zoomPercent }} />
-        </Button>
-      </CanvasTooltip>
-    </FloatingBar>
+    {#if remotePeers.length > 0}
+      <FloatingBar class="hidden min-w-0 shrink-0 min-[340px]:inline-flex">
+        <PresenceAvatars peers={remotePeers} />
+      </FloatingBar>
+    {/if}
 
     <FloatingBar class="min-w-0 shrink-0 gap-0.5">
       {#if readOnly}

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Sculpted breathing top-bar Island Pods matching Web `CanvasToolbar.svelte` 1-to-1:
 /// Left: free-floating 52pt 3D adaptive Context logo + single Board/Sync/Search pod (zero dividers).
-/// Right: 2 breathing pods — [Presence + Zoom %] and [Undo + Redo].
+/// Right: Presence pod (when peers are active) + [Undo + Redo] pod. Zoom sits in bottom-left.
 struct CanvasTopBarView: View {
   @Environment(ReviewStore.self) private var review: ReviewStore?
   @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
@@ -148,42 +148,10 @@ struct CanvasTopBarView: View {
       Spacer(minLength: 8)
 
       HStack(spacing: isUltraNarrow ? 6 : 8) {
-        FloatingBar {
-          if !bridge.remotePeers.isEmpty && !isUltraNarrow {
+        if !bridge.remotePeers.isEmpty && !isUltraNarrow {
+          FloatingBar {
             PresenceAvatarsView(peers: bridge.remotePeers, compact: isNarrow)
           }
-
-          Button {
-            tooltipCoordinator?.dismiss()
-            bridge.resetCamera()
-          } label: {
-            CopyText(
-              id: "toolbar.zoom_label",
-              fallback: "\(bridge.zoomPercent)%",
-              params: ["percent": "\(bridge.zoomPercent)"],
-              textStyle: .subheadline,
-              monospacedDigits: true,
-              opticalCapTrim: true,
-              exposeAccessibilityIdentifier: false
-            )
-            .foregroundStyle(.secondary)
-          }
-          .buttonStyle(
-            ConcentricBarButtonStyle(
-              active: false,
-              horizontalPadding: isUltraNarrow ? 6 : 10,
-              minWidth: isUltraNarrow ? 44 : 56
-            )
-          )
-          .keyboardShortcut("0", modifiers: .command)
-          .accessibilityLabel("Zoom \(bridge.zoomPercent) percent, tap to reset")
-          .accessibilityIdentifier("topbar-zoom")
-          .canvasHoverTooltip(
-            id: "topbar.zoom",
-            label: "Reset zoom",
-            shortcut: "⌘0",
-            placement: .bottomTrailing
-          )
         }
 
         FloatingBar {
@@ -231,6 +199,43 @@ struct CanvasTopBarView: View {
       .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
         onMeasureTrailing?(width)
       }
+    }
+  }
+}
+
+/// Bottom-left zoom percentage reset pill matching Web `CanvasChrome.svelte` (PerfHud stacks above it).
+struct CanvasZoomPillView: View {
+  @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
+
+  let bridge: CanvasEngineBridge
+
+  var body: some View {
+    FloatingBar {
+      Button {
+        tooltipCoordinator?.dismiss()
+        bridge.resetCamera()
+      } label: {
+        CopyText(
+          id: "toolbar.zoom_label",
+          fallback: "\(bridge.zoomPercent)%",
+          params: ["percent": "\(bridge.zoomPercent)"],
+          textStyle: .subheadline,
+          monospacedDigits: true,
+          opticalCapTrim: true,
+          exposeAccessibilityIdentifier: false
+        )
+        .foregroundStyle(.secondary)
+      }
+      .buttonStyle(ConcentricBarButtonStyle(active: false, horizontalPadding: 10, minWidth: 54))
+      .keyboardShortcut("0", modifiers: .command)
+      .accessibilityLabel("Zoom \(bridge.zoomPercent) percent, tap to reset")
+      .accessibilityIdentifier("topbar-zoom")
+      .canvasHoverTooltip(
+        id: "topbar.zoom",
+        label: "Reset zoom",
+        shortcut: "⌘0",
+        placement: .top
+      )
     }
   }
 }

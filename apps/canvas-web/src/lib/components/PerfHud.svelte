@@ -118,10 +118,7 @@
 </script>
 
 {#if visible}
-  <div
-    data-perf-hud
-    class="pointer-events-none absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-20 hidden flex-col items-start gap-1.5 sm:flex md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:left-[max(1rem,env(safe-area-inset-left))]"
-  >
+  <div data-perf-hud class="pointer-events-none hidden flex-col items-start gap-1.5 sm:flex">
     {#if detailsOpen}
       <div
         data-perf-hitch-popover
@@ -259,10 +256,7 @@
     </FloatingBar>
   </div>
 {:else if isDev}
-  <div
-    data-perf-hud-collapsed
-    class="pointer-events-none absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-20 hidden sm:flex md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:left-[max(1rem,env(safe-area-inset-left))]"
-  >
+  <div data-perf-hud-collapsed class="pointer-events-none hidden sm:flex">
     <FloatingBar class="p-0.5">
       <Button
         size="icon"
