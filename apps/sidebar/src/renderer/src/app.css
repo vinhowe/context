@@ -1,6 +1,4 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn-svelte/tailwind.css";
 @import "@context/ui-theme";
 @import "@context/agents/styles";
 @import "katex/dist/katex.min.css";
@@ -45,18 +43,6 @@ html[data-browser-hole] body {
 
 ::selection {
   background: color-mix(in oklab, var(--color-ring) 35%, transparent);
-}
-
-/* Plain sans (DM Sans, normalized to 0.52 x-height in @context/ui-theme): thread names, chips, numbers, key badges, and approved copy. */
-@utility font-plain {
-  font-family: var(--font-sans);
-  font-size-adjust: 0.52;
-}
-
-/* Prose font (Source Serif Pro, normalized to 0.52 x-height in @context/ui-theme). */
-@utility font-body {
-  font-family: var(--font-prose);
-  font-size-adjust: 0.52;
 }
 
 /* Input placeholder styled as draft copy when its catalog entry is still draft.
@@ -158,14 +144,14 @@ html[data-browser-hole] body {
   border-radius: 2px;
 }
 .prose-entry code {
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 0.92em;
   background: var(--color-muted);
   border-radius: var(--radius-sm);
   padding: 0 3px;
 }
 .prose-entry pre {
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 0.92em;
   line-height: 1.45;
   background: var(--color-muted);
@@ -205,6 +191,13 @@ html[data-browser-hole] body {
 }
 
 /* Scrollbars stay out of the way until hovered; the column is narrow and keyboard-driven. */
+.scroll-quiet {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.scroll-quiet:hover {
+  scrollbar-color: var(--color-border) transparent;
+}
 .scroll-quiet::-webkit-scrollbar {
   width: 6px;
 }
@@ -214,10 +207,6 @@ html[data-browser-hole] body {
 }
 .scroll-quiet:hover::-webkit-scrollbar-thumb {
   background: var(--color-border);
-}
-
-.no-scrollbar {
-  scrollbar-width: none;
 }
 
 .ctx-browser-actions {

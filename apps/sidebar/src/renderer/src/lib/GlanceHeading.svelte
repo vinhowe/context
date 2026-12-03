@@ -41,6 +41,6 @@
     }}
   >
     <Bullet plain folded={folded && said.count > 0} mark={bulletMark(selected, focused)} />
-    <span class="min-w-0 flex-1 font-plain break-words">{said.name}</span>
+    <span class="min-w-0 flex-1 font-sans break-words">{said.name}</span>
   </button>
 </LineMark>

@@ -23,8 +23,8 @@
 >
   <Icon name="list-filter" class="size-3 shrink-0 -translate-y-[0.5px]" /><Copy id={name} />
 </h1>
-{#if detailSnippet}<span class="mt-0.5 text-[0.625rem] text-muted-foreground/70 {plain ? 'font-plain' : ''}">
+{#if detailSnippet}<span class="mt-0.5 text-[0.625rem] text-muted-foreground/70 {plain ? 'font-sans' : ''}">
     {@render detailSnippet()}
-  </span>{:else if detail}<span class="mt-0.5 text-[0.625rem] text-muted-foreground/70 {plain ? 'font-plain' : ''}">
+  </span>{:else if detail}<span class="mt-0.5 text-[0.625rem] text-muted-foreground/70 {plain ? 'font-sans' : ''}">
     {detail}
   </span>{/if}

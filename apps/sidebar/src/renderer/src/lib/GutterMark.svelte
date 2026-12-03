@@ -8,14 +8,14 @@
   import { tally } from "./tally";
 
   const {
-    font = "font-body",
+    font = "font-prose",
     ariaHidden = false,
     title,
     tallyKey,
     onclick,
     children,
   }: {
-    /** Font class matching the row's first line (`font-plain` or `font-body`). */
+    /** Font class matching the row's first line (`font-sans` or `font-prose`). */
     font?: string;
     ariaHidden?: boolean;
     title?: string;

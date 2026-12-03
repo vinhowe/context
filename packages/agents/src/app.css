@@ -1,9 +1,8 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn-svelte/tailwind.css";
 /* Context's tokens: achromatic OKLCH, concentric radii, DM Sans with dotted amber underlines for draft copy. */
 @import "@context/ui-theme";
 @source "../../ui/src";
+@source "../../dev-review/src";
 @import "./styles.css";
 
 @layer base {

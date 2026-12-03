@@ -35,7 +35,7 @@
     onjump?: (thread: Id) => void;
   } = $props();
 
-  const firstFont = $derived(threads[0] ? nameFontOf(threads[0].id) : "font-plain");
+  const firstFont = $derived(threads[0] ? nameFontOf(threads[0].id) : "font-sans");
   const selectable = $derived(!!onselect);
   const toggle = (): void => {
     onselect?.();
@@ -91,7 +91,7 @@
       {#if selectable}
         <button
           type="button"
-          class="inline-flex min-w-4 flex-1 items-center gap-0.5 self-stretch text-left font-plain font-normal tabular-nums text-muted-foreground/70 hover:text-foreground"
+          class="inline-flex min-w-4 flex-1 items-center gap-0.5 self-stretch text-left font-sans font-normal tabular-nums text-muted-foreground/70 hover:text-foreground"
           onclick={toggle}
         >
           {#if folded && count > 0}{count}<Icon name="chevron-right" class="size-3" />{/if}

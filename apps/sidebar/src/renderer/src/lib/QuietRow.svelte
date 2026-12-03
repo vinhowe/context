@@ -52,7 +52,7 @@
     {#if words === "closed"}
       <Copy id="sidebar.quiet.closed" params={{ count }} />
     {:else if words}
-      <span class="font-plain tabular-nums">{count}</span> {words}
+      <span class="font-sans tabular-nums">{count}</span> {words}
     {:else}
       <Copy id="sidebar.quiet.threads" variant={count === 1 ? "one" : "many"} params={{ count }} />
     {/if}

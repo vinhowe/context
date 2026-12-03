@@ -233,6 +233,14 @@
   vertical-align: baseline;
 }
 
+@utility no-scrollbar {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* Sculpted Porcelain/Obsidian floating glass surface shared by Canvas pods, dock, popovers, menus, and dialogs. */
 @utility surface-pod {
   background-color: var(--color-pod);

@@ -31,7 +31,7 @@
         void openSection(c.s);
       }}
     >
-      <Copy id="sidebar.section.{c.s}" /><span class="font-plain tabular-nums text-foreground/60">{c.n}</span>
+      <Copy id="sidebar.section.{c.s}" /><span class="font-sans tabular-nums text-foreground/60">{c.n}</span>
     </button>
   {/each}
 </div>

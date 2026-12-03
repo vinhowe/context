@@ -80,7 +80,7 @@
   <div class="flex items-start gap-1.5">
     {#if view.head}
       <h1
-        class="min-w-0 flex-1 font-plain font-semibold break-words {(many && !here) || name?.derived
+        class="min-w-0 flex-1 font-sans font-semibold break-words {(many && !here) || name?.derived
           ? 'text-muted-foreground'
           : 'text-foreground'}"
       >
@@ -128,7 +128,7 @@
     {:else}
       <!-- (The day's, week's or month's thread, not made yet: its name, and the first thing written makes it.) -->
       <h1
-        class="min-w-0 flex-1 font-plain font-semibold break-words {many && !here
+        class="min-w-0 flex-1 font-sans font-semibold break-words {many && !here
           ? 'text-muted-foreground'
           : 'text-foreground'}"
       >

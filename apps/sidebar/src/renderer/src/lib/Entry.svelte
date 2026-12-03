@@ -206,7 +206,7 @@
 </script>
 
 {#snippet prose()}
-  {#if nameLed}<div data-name class="font-plain break-words {titleTone}">{entry.title}</div>{/if}
+  {#if nameLed}<div data-name class="font-sans break-words {titleTone}">{entry.title}</div>{/if}
   {#if meta.hasText && (!nameLed || html)}
     <div
       bind:this={proseEl}

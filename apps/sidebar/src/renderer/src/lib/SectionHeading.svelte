@@ -40,7 +40,7 @@
     }}
   >
     <Copy id="sidebar.section.{heading}" />{#if folded}<span
-        class="font-plain font-normal tabular-nums text-muted-foreground/70"
+        class="font-sans font-normal tabular-nums text-muted-foreground/70"
       >
         {folded}
       </span><Icon name="chevron-right" class="size-3 text-muted-foreground/70" />{/if}

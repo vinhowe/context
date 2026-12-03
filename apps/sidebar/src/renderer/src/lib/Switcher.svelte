@@ -168,7 +168,7 @@
   {#if picker.detail?.has(e.id)}
     <span class="max-w-[60%] shrink-0 truncate text-muted-foreground/70">{picker.detail.get(e.id)}</span>
   {:else}
-    <span class="flex shrink-0 items-center gap-1 font-plain tabular-nums text-muted-foreground/70">
+    <span class="flex shrink-0 items-center gap-1 font-sans tabular-nums text-muted-foreground/70">
       <span class="rounded-sm bg-muted px-1" title={copyPlain("sidebar.switcher.entries_title")}>
         {e.members.size}
       </span>{ago(e.activeAt, now)}
@@ -208,7 +208,7 @@
       >
         {#if row.kind === "none"}
           <span class="min-w-0 flex-1 truncate italic"><Copy id="sidebar.switcher.no_thread" /></span>
-          <span class="shrink-0 text-[0.625rem] font-plain tabular-nums text-muted-foreground/70">{row.count}</span>
+          <span class="shrink-0 text-[0.625rem] font-sans tabular-nums text-muted-foreground/70">{row.count}</span>
         {:else if row.kind === "create"}
           {@const label = picker.createLabel?.(row.name)}
           <Icon name="plus" class="size-3 shrink-0 text-primary" />
