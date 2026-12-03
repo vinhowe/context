@@ -81,7 +81,7 @@ function defineEx(): void {
 const theme = EditorView.theme({
   "&": { color: "var(--color-foreground)", backgroundColor: "transparent", fontSize: "13px" },
   "&.cm-focused": { outline: "none" },
-  ".cm-scroller": { lineHeight: "1.625", overflow: "auto" },
+  ".cm-scroller": { lineHeight: "1.45", overflow: "auto" },
   ".cm-content": { padding: "0", caretColor: "var(--color-foreground)" },
   // Match `.prose-entry` wrapping: CM6's default `break-spaces` counts a word's trailing space at
   // the wrap edge against the line width, reflowing prose earlier than `white-space: normal`.

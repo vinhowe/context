@@ -103,7 +103,7 @@
 
 {#if threads.length}
   {#if selectable}
-    <LineMark {selected} {focused} entry="group" class="pt-1 pb-px">
+    <LineMark {selected} {focused} entry="group" class="mt-1.5 py-0.5">
       <div
         data-cross-posts
         class="flex items-start gap-1 text-2xs {selected ? 'text-foreground/85' : 'text-muted-foreground'}"
@@ -114,7 +114,7 @@
   {:else}
     <div
       data-cross-posts
-      class="flex items-start gap-1 pt-1 pr-1.5 pb-px pl-0.5 text-2xs {selected
+      class="mt-1.5 flex items-start gap-1 py-0.5 pr-1.5 pl-0.5 text-2xs {selected
         ? 'text-foreground/75'
         : 'text-muted-foreground'}"
     >

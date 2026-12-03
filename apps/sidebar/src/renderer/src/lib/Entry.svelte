@@ -141,7 +141,6 @@
       resolved: entry.state === "resolved" || entry.crossed === true || doneHere(),
       hasText: entry.text.trim() !== "",
       attachments: [...entry.attachments],
-      edited: entry.versions > 1,
       via: entry.createdBy !== "you" ? entry.createdBy : null,
     };
   });
@@ -158,7 +157,6 @@
   const hasNotes = $derived(
     !!stance ||
       !!meta.via ||
-      meta.edited ||
       !!pinned ||
       !!pinThread ||
       hasAgent ||
@@ -192,7 +190,7 @@
     const el = proseEl;
     if (!el) return;
     const measure = () => {
-      const lh = parseFloat(getComputedStyle(el).lineHeight) || 19.5;
+      const lh = parseFloat(getComputedStyle(el).lineHeight) || 18.85;
       const cap = 240; // max-h-60
       long = el.scrollHeight > cap + 1;
       overflowing = !whole && el.scrollHeight > el.clientHeight + 1;
@@ -294,7 +292,6 @@
         <AgentMark id={entry.id} />
         <WritingMark id={entry.id} />
         {#if meta.via}<span class="italic"><Copy id="sidebar.entry.via" params={{ actor: meta.via }} /></span>{/if}
-        {#if meta.edited && !threadRow}<span><Copy id="sidebar.entry.edited" /></span>{/if}
       </div>
     {/if}
   </GutterRow>
