@@ -390,14 +390,10 @@ fn sorted_nodes_asc(doc: &BoardDoc) -> Vec<&Node> {
 }
 
 fn hit_section_header(nodes: &[&Node], world: Vec2) -> Option<NodeId> {
-    nodes
-        .iter()
-        .rev()
-        .find(|n| {
-            matches!(n.kind, NodeKind::Section { .. })
-                && section_header_rect(n).contains_point(world)
-        })
-        .map(|n| n.id.clone())
+    nodes.iter().rev().find_map(|n| {
+        (matches!(n.kind, NodeKind::Section { .. }) && section_header_rect(n).contains_point(world))
+            .then(|| n.id.clone())
+    })
 }
 
 fn hit_unlocked_content(
@@ -451,8 +447,10 @@ pub(crate) fn hit_test_deep_node_with_layout(
     let tol = 7.0 / Camera::clamped_zoom(zoom);
     let nodes = sorted_nodes_asc(doc);
 
-    // 1. Section headers take priority so users can always grab/rename a Section cleanly.
-    if let Some(id) = hit_section_header(&nodes, world) {
+    // 1. Section & widget header pills take priority so users can always grab/drag cleanly.
+    if let Some(id) = hit_section_header(&nodes, world)
+        .or_else(|| crate::widget_header::hit_widget_header_drag_nodes(&nodes, world, zoom))
+    {
         return Some(id);
     }
 
@@ -555,7 +553,9 @@ pub(crate) fn hit_test_context_menu_node_with_layout(
     let tol = 7.0 / Camera::clamped_zoom(zoom);
     let nodes = sorted_nodes_asc(doc);
 
-    if let Some(id) = hit_section_header(&nodes, world) {
+    if let Some(id) = hit_section_header(&nodes, world)
+        .or_else(|| crate::widget_header::hit_widget_header_drag_nodes(&nodes, world, zoom))
+    {
         return Some(selectable_unit_for(doc, &id, entered_group));
     }
     if let Some(id) = hit_unlocked_content(doc, (text, layout), &nodes, world, tol) {
