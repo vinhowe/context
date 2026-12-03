@@ -2,7 +2,7 @@ import { resolveAdaptiveObsidian } from "#lib/gpu/backdrop-luminance";
 import { buildContextLogoAsset } from "#lib/gpu/context-logo-3d-asset";
 import type { ToolbarIconsAsset } from "#lib/gpu/toolbar-3d-curves";
 import { encodeToolbarFrame, ensureMsaaTargets, type MsaaTargets } from "#lib/gpu/toolbar-3d-pass";
-import { createToolbarGpuState, disposeToolbarGpuState } from "#lib/gpu/toolbar-3d-setup";
+import { createToolbarGpuState, disposeToolbarGpuState, watchToolbarGpuRecovery } from "#lib/gpu/toolbar-3d-setup";
 import {
   BASE_LX,
   BASE_LY,
@@ -73,7 +73,8 @@ function clampUnit(x: number): number {
  */
 export class Logo3DRenderer {
   private readonly asset: ToolbarIconsAsset;
-  private readonly gpu: ToolbarGpuState;
+  private gpu: ToolbarGpuState | null;
+  private readonly recovery: { dispose: () => void };
   private readonly canvas: HTMLCanvasElement;
   private readonly forceTheme: "dark" | "light" | undefined;
   private readonly shadowOpacity: number;
@@ -111,6 +112,16 @@ export class Logo3DRenderer {
     this.shadowOpacity = opts.shadowOpacity ?? 0.65;
     this.isLightTheme = this.resolveLightTheme();
     this.adaptiveObsidian = this.isLightTheme;
+    this.recovery = watchToolbarGpuRecovery({
+      canvas: opts.canvas,
+      asset,
+      initialGpu: gpu,
+      onLost: () => this.releaseGpuResources(),
+      onRecovered: (next) => {
+        this.gpu = next;
+        this.wake();
+      },
+    });
 
     this.resizeObserver = new ResizeObserver(() => this.syncSize());
     this.resizeObserver.observe(this.canvas);
@@ -145,9 +156,18 @@ export class Logo3DRenderer {
     this.mediaDark?.removeEventListener("change", this.handleThemeChange);
     window.removeEventListener("pointermove", this.handlePointerMove);
     window.removeEventListener("pointerleave", this.handlePointerLeave);
+    this.recovery.dispose();
+    this.releaseGpuResources();
+  }
+
+  private releaseGpuResources(): void {
     this.msaa?.color.destroy();
     this.msaa?.depth.destroy();
-    disposeToolbarGpuState(this.gpu);
+    this.msaa = null;
+    if (this.gpu) {
+      disposeToolbarGpuState(this.gpu);
+      this.gpu = null;
+    }
   }
 
   /** Adapt Porcelain <-> Obsidian material smoothly to the actual rendered lightness behind the logo. */
@@ -259,8 +279,9 @@ export class Logo3DRenderer {
   }
 
   private packAndSubmit(): void {
+    const gpu = this.gpu;
     const icon = this.asset.icons[0];
-    if (!icon || this.canvas.width < 2 || this.canvas.height < 2) return;
+    if (!gpu || !icon || this.canvas.width < 2 || this.canvas.height < 2) return;
 
     const lLen = Math.hypot(this.lx.v, this.ly.v, BASE_LZ);
     const shLen = Math.hypot(this.shLx.v, this.shLy.v, BASE_LZ);
@@ -294,10 +315,10 @@ export class Logo3DRenderer {
     ]);
 
     this.globalsData.set([this.isLightTheme ? 1 : 0, 0, 0, 0, this.shadowOpacity, SHADOW_SOFTNESS, 0, 0]);
-    this.gpu.device.queue.writeBuffer(this.gpu.globalsBuf, 0, this.globalsData);
-    this.gpu.device.queue.writeBuffer(this.gpu.instBuf, 0, this.instData);
-    this.msaa = ensureMsaaTargets(this.gpu, this.msaa, this.canvas.width, this.canvas.height);
-    encodeToolbarFrame(this.gpu, this.msaa, 1);
+    gpu.device.queue.writeBuffer(gpu.globalsBuf, 0, this.globalsData);
+    gpu.device.queue.writeBuffer(gpu.instBuf, 0, this.instData);
+    this.msaa = ensureMsaaTargets(gpu, this.msaa, this.canvas.width, this.canvas.height);
+    encodeToolbarFrame(gpu, this.msaa, 1);
   }
 
   private readonly tick = (now: number): void => {

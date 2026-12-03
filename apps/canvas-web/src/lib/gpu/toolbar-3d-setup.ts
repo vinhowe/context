@@ -33,6 +33,7 @@ interface SharedChromeGpu {
   readonly meshDepthPipe: GpuPipeline;
   readonly meshPipe: GpuPipeline;
   readonly shadowSamp: unknown;
+  readonly lostListeners: Set<(reason: string) => void>;
   refCount: number;
   destroyed: boolean;
 }
@@ -131,12 +132,19 @@ async function createSharedChromeGpu(): Promise<SharedChromeGpu | null> {
     ...bakePipes,
     ...renderPipes,
     shadowSamp,
+    lostListeners: new Set(),
     refCount: 0,
     destroyed: false,
   };
-  void device.lost?.then(() => {
+  void device.lost?.then((info) => {
     entry.destroyed = true;
     if (sharedChromeGpu === entry) sharedChromeGpu = null;
+    if (info?.reason === "destroyed") return;
+    const reason = (info?.message?.length ? info.message : info?.reason) ?? "lost";
+    console.error(`[canvas-web] 3D chrome WebGPU device lost: ${reason}`);
+    const listeners = [...entry.lostListeners];
+    entry.lostListeners.clear();
+    for (const cb of listeners) cb(reason);
   });
   return entry;
 }
@@ -162,6 +170,7 @@ function releaseSharedChromeGpu(entry: SharedChromeGpu): void {
   entry.refCount = Math.max(0, entry.refCount - 1);
   if (entry.refCount === 0) {
     entry.destroyed = true;
+    entry.lostListeners.clear();
     if (sharedChromeGpu === entry) sharedChromeGpu = null;
     entry.device.destroy();
   }
@@ -283,6 +292,16 @@ function buildRuntimeBindGroups(
   };
 }
 
+function subscribeChromeDeviceLost(core: SharedChromeGpu): (cb: (reason: string) => void) => () => void {
+  return (cb) => {
+    if (core.destroyed) return () => undefined;
+    core.lostListeners.add(cb);
+    return () => {
+      core.lostListeners.delete(cb);
+    };
+  };
+}
+
 /** Destroy per-surface buffers/textures and decrement the shared chrome GPU device ref count. */
 export function disposeToolbarGpuState(gpu: ToolbarGpuState): void {
   gpu.shadowAtlas.destroy();
@@ -347,10 +366,88 @@ export async function createToolbarGpuState(
     meshIdxBuf,
     shadowAtlas,
     ranges: geo.ranges,
+    onDeviceLost: subscribeChromeDeviceLost(core),
     releaseDevice: () => {
       if (released) return;
       released = true;
       releaseSharedChromeGpu(core);
+    },
+  };
+}
+
+const CHROME_MAX_RECOVERIES = 3;
+const CHROME_RECOVERY_WINDOW_MS = 30_000;
+const CHROME_RECOVERY_BACKOFF_MS = [150, 500, 1500] as const;
+
+export interface ToolbarGpuRecoveryOpts {
+  canvas: HTMLCanvasElement;
+  asset: ToolbarIconsAsset;
+  initialGpu: ToolbarGpuState;
+  onLost: () => void;
+  onRecovered: (gpu: ToolbarGpuState) => void;
+  delayMs?: (attempt: number) => number;
+}
+
+/**
+ * Watch a 3D chrome WebGPU surface (toolbar or logo) for unexpected `device.lost` and rebuild it
+ * with bounded exponential backoff (max 3 recoveries in 30s) so 3D chrome recovers alongside the canvas.
+ */
+export function watchToolbarGpuRecovery(opts: ToolbarGpuRecoveryOpts): { dispose: () => void } {
+  let disposed = false;
+  let recovering = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let unsub: () => void = () => undefined;
+  let timestamps: number[] = [];
+  const isDisposed = (): boolean => disposed;
+
+  const waitDelay = (attempt: number): Promise<void> => {
+    const ms = opts.delayMs?.(attempt) ?? CHROME_RECOVERY_BACKOFF_MS[attempt] ?? 1500;
+    if (ms <= 0) return Promise.resolve();
+    return new Promise((resolve) => {
+      timer = setTimeout(() => {
+        timer = null;
+        resolve();
+      }, ms);
+    });
+  };
+
+  const handleLost = async (reason: string): Promise<void> => {
+    if (isDisposed() || recovering) return;
+    unsub();
+    unsub = () => undefined;
+    opts.onLost();
+    const now = Date.now();
+    timestamps = timestamps.filter((t) => now - t < CHROME_RECOVERY_WINDOW_MS);
+    if (timestamps.length >= CHROME_MAX_RECOVERIES) {
+      console.error(`[canvas-web] 3D chrome WebGPU device lost repeatedly: ${reason}`);
+      return;
+    }
+    const attempt = timestamps.length;
+    timestamps.push(now);
+    recovering = true;
+    await waitDelay(attempt);
+    if (isDisposed()) return;
+    const next = await createToolbarGpuState(opts.canvas, opts.asset).catch(() => null);
+    recovering = false;
+    if (!next) return;
+    if (isDisposed()) {
+      disposeToolbarGpuState(next);
+      return;
+    }
+    unsub = next.onDeviceLost((r) => void handleLost(r));
+    opts.onRecovered(next);
+  };
+
+  unsub = opts.initialGpu.onDeviceLost((r) => void handleLost(r));
+  return {
+    dispose: () => {
+      disposed = true;
+      unsub();
+      unsub = () => undefined;
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
     },
   };
 }

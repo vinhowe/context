@@ -38,7 +38,7 @@ interface GpuCommandEncoder {
   finish(): unknown;
 }
 export interface GpuDevice {
-  readonly lost?: Promise<unknown>;
+  readonly lost?: Promise<{ reason?: string; message?: string } | undefined>;
   queue: {
     writeBuffer(buffer: GpuBuffer, offset: number, data: ArrayBufferView): void;
     submit(commands: unknown[]): void;
@@ -74,6 +74,7 @@ export interface ToolbarGpuState {
   readonly meshIdxBuf: GpuBuffer;
   readonly shadowAtlas: GpuTexture;
   readonly ranges: readonly IconMeshRange[];
+  readonly onDeviceLost: (cb: (reason: string) => void) => () => void;
   readonly releaseDevice: () => void;
 }
 

@@ -76,7 +76,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     this.surfaceConfig = cfg.surface;
     this.gpuErrors = attachGpuErrorTelemetry(device, (reason) => {
       this.deviceLost = true;
-      console.error("[canvas-web] WebGPU device lost:", reason, JSON.stringify(this.diagnostics()));
+      console.error(`[canvas-web] WebGPU device lost: ${reason} | ${JSON.stringify(this.diagnostics())}`);
       this.onDeviceLost?.(reason);
     });
     this.gpuExecTracker = createGpuExecTracker(device);
