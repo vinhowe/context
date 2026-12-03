@@ -172,6 +172,7 @@ final class MetalPerfTracker {
   private var hitchSeq: UInt64 = 0
   private var lastBeaconHitchId: UInt64 = 0
   private var hitchLog: [PerfHitchSample] = []
+  private var activeHitchLog: [PerfHitchSample] = []
   private var lastBeaconSentAt: CFTimeInterval = 0
   private var framesSinceLastBeacon: Int = 0
 
@@ -203,6 +204,7 @@ final class MetalPerfTracker {
     lastFrameTs = 0
     pendingInputTs = 0
     hitchLog.removeAll(keepingCapacity: true)
+    activeHitchLog.removeAll(keepingCapacity: true)
     lastBeaconHitchId = 0
     framesSinceLastBeacon = 0
   }
@@ -239,21 +241,26 @@ final class MetalPerfTracker {
 
     if gapMs > budgetMs + Self.hitchToleranceMs {
       hitchSeq &+= 1
-      hitchLog.append(
-        PerfHitchSample(
-          id: hitchSeq,
-          gapMs: gapMs,
-          inputMs: inputMs,
-          cpuMs: cpuEncodeMs,
-          wasmMs: prepMs,
-          gpuMs: gpuMs,
-          gesture: activeGesture,
-          zoom: zoom,
-          renderPhase: phases?.formatPhase()
-        )
+      let sample = PerfHitchSample(
+        id: hitchSeq,
+        gapMs: gapMs,
+        inputMs: inputMs,
+        cpuMs: cpuEncodeMs,
+        wasmMs: prepMs,
+        gpuMs: gpuMs,
+        gesture: activeGesture,
+        zoom: zoom,
+        renderPhase: phases?.formatPhase()
       )
+      hitchLog.append(sample)
       if hitchLog.count > Self.hitchRingCapacity {
         hitchLog.removeFirst(hitchLog.count - Self.hitchRingCapacity)
+      }
+      if phases?.interacting == true {
+        activeHitchLog.append(sample)
+        if activeHitchLog.count > 12 {
+          activeHitchLog.removeFirst(activeHitchLog.count - 12)
+        }
       }
     }
   }
@@ -312,12 +319,13 @@ final class MetalPerfTracker {
     guard hitch.activeMs >= Self.minActiveMsForBeacon else { return }
 
     let newHitches = hitchLog.filter { $0.id > lastBeaconHitchId }
+    let newActive = activeHitchLog.filter { $0.id > lastBeaconHitchId }
     var top: [PerfHitchSample] = []
     var pickedIds: Set<UInt64> = []
-    for s in newHitches.filter({ $0.render_phase?.contains("act=1") == true }).sorted(by: { $0.gap_ms > $1.gap_ms }).prefix(2) {
+    for s in newActive.sorted(by: { $0.gap_ms > $1.gap_ms }).prefix(2) {
       top.append(s); pickedIds.insert(s.id)
     }
-    if let worstCpu = newHitches.filter({ !pickedIds.contains($0.id) }).max(by: { $0.cpu_ms < $1.cpu_ms }) {
+    if let worstCpu = (newActive + newHitches).filter({ !pickedIds.contains($0.id) }).max(by: { $0.cpu_ms < $1.cpu_ms }) {
       top.append(worstCpu); pickedIds.insert(worstCpu.id)
     }
     for s in newHitches.sorted(by: { $0.gap_ms > $1.gap_ms }) where top.count < 5 && !pickedIds.contains(s.id) {
