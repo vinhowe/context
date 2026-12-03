@@ -111,7 +111,7 @@ export class TooltipGroupController {
   }
 }
 
-export const canvasTooltipGroup = new TooltipGroupController();
+export const tooltipGroup = new TooltipGroupController();
 
 export interface TooltipAnchorRect {
   readonly left: number;
@@ -164,4 +164,15 @@ export function computeTooltipPlacement(args: {
     bottom: null,
     caretLeft,
   };
+}
+
+/** Resolve visible bounds of the enclosing `[data-canvas-root]` container (fallback to document viewport). */
+export function resolveTooltipViewport(el: Element | null | undefined): { right: number; bottom: number } {
+  const root = el?.closest("[data-canvas-root]");
+  if (root) {
+    const r = root.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) return { right: r.right, bottom: r.bottom };
+  }
+  const docEl = typeof document !== "undefined" ? document.documentElement : null;
+  return { right: docEl?.clientWidth ?? 0, bottom: docEl?.clientHeight ?? 0 };
 }

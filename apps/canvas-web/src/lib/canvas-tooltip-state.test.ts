@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { computeTooltipPlacement, type TooltipClock, TooltipGroupController } from "./canvas-tooltip-state.ts";
-import { parseShortcutKeys } from "./shortcut-keys.ts";
+import { computeTooltipPlacement, type TooltipClock, TooltipGroupController } from "@context/ui/tooltip-state";
+import { parseShortcutKeys } from "@context/ui/shortcut-keys";
 
 function createFakeClock() {
   let time = 1000;

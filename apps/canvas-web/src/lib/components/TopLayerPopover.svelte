@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { clampPopoverAboveAnchor, getCanvasContainerBounds } from "#lib/canvas-viewport-bounds";
-  import { topLayerPopover } from "#lib/top-layer-popover";
+  import { topLayerPopover } from "@context/ui";
 
   interface Props {
     open: boolean;

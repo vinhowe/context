@@ -287,13 +287,14 @@ void describe("test-hygiene and suppression invariants", () => {
 
     // Sanctioned gateways pass cleanly.
     assert.deepEqual(
-      lintInvariantFile("apps/canvas-web/src/lib/top-layer-popover.ts", "node.showPopover(); node.hidePopover();"),
+      lintInvariantFile("packages/ui/src/top-layer-popover.ts", "node.showPopover(); node.hidePopover();"),
       [],
     );
     assert.deepEqual(
       lintInvariantFile("apps/canvas-web/src/lib/components/TopLayerPopover.svelte", '<div popover="manual"></div>'),
       [],
     );
+    assert.deepEqual(lintInvariantFile("packages/ui/src/Tooltip.svelte", '<div popover="manual"></div>'), []);
   });
 
   void it("enforces Metal draw semaphore ordering, off-main-thread waitUntilCompleted, and bounded Swift image decode", () => {

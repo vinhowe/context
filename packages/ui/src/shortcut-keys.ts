@@ -1,6 +1,6 @@
 const APPLE_MODS = new Set(["⌘", "⇧", "⌥"]);
 
-/** Split a shortcut string (e.g. "⇧⌘Z", "Ctrl+Shift+Z", "V") into individual keycap tokens. */
+/** Split a shortcut string (e.g. "⇧⌘Z", "⌘↵", "Ctrl+Shift+Z", "V") into individual keycap tokens. */
 export function parseShortcutKeys(raw: string): string[] {
   const keys: string[] = [];
   let rest = raw.trim();

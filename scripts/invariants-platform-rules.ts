@@ -20,7 +20,7 @@ const KEY_SCOPE_SCAN_RE = /^(?:packages\/agents|apps\/sidebar|apps\/canvas-web)\
 
 const SANCTIONED_POPOVER_ATTR_FILES = new Set([
   "apps/canvas-web/src/lib/components/TopLayerPopover.svelte",
-  "apps/canvas-web/src/lib/components/CanvasTooltip.svelte",
+  "packages/ui/src/Tooltip.svelte",
 ]);
 
 const FLOATING_BAR_CHILD_RE =
@@ -130,7 +130,7 @@ function lintSwiftMetalAndImageDecode(ctx: ScanCtx): void {
 }
 
 function lintRawPopoverMethods(ctx: ScanCtx, masked: string): void {
-  if (ctx.file === "apps/canvas-web/src/lib/top-layer-popover.ts") return;
+  if (ctx.file === "packages/ui/src/top-layer-popover.ts") return;
   for (const m of masked.matchAll(RAW_POPOVER_METHOD_RE)) {
     pushIfNotIgnored(ctx, {
       file: ctx.file,

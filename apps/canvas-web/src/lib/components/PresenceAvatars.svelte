@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { onDestroy } from "svelte";
-  import { canvasTooltipGroup } from "#lib/canvas-tooltip-state";
+  import { tooltipGroup } from "@context/ui";
   import PeerKindIcon from "#lib/components/PeerKindIcon.svelte";
   import {
     MAX_VISIBLE_PRESENCE_AVATARS,
@@ -24,13 +24,13 @@
   const groupPrefix = $props.id();
   let activeTooltipId = $state<string | null>(null);
 
-  const unsubscribe = canvasTooltipGroup.subscribe((next) => {
+  const unsubscribe = tooltipGroup.subscribe((next) => {
     activeTooltipId = next;
   });
 
   onDestroy(() => {
     if (activeTooltipId?.startsWith(groupPrefix)) {
-      canvasTooltipGroup.dismiss(activeTooltipId);
+      tooltipGroup.dismiss(activeTooltipId);
     }
     unsubscribe();
   });
@@ -44,35 +44,35 @@
 
   function handlePointerEnter(id: string, e: PointerEvent): void {
     if (e.pointerType === "touch") return;
-    canvasTooltipGroup.enter(id);
+    tooltipGroup.enter(id);
   }
 
   function handlePointerLeave(id: string): void {
-    canvasTooltipGroup.leave(id);
+    tooltipGroup.leave(id);
   }
 
   function handleFocusIn(id: string, e: FocusEvent): void {
     const target = e.target;
     if (target instanceof HTMLElement && target.matches(":focus-visible")) {
-      canvasTooltipGroup.openImmediate(id);
+      tooltipGroup.openImmediate(id);
     }
   }
 
   function handleFocusOut(id: string): void {
-    canvasTooltipGroup.dismiss(id);
+    tooltipGroup.dismiss(id);
   }
 
   function handleToggleClick(id: string): void {
     if (activeTooltipId === id) {
-      canvasTooltipGroup.dismiss(id);
+      tooltipGroup.dismiss(id);
     } else {
-      canvasTooltipGroup.openImmediate(id);
+      tooltipGroup.openImmediate(id);
     }
   }
 
   function handleKeyDown(id: string, e: KeyboardEvent): void {
     if (e.key === "Escape") {
-      canvasTooltipGroup.dismiss(id);
+      tooltipGroup.dismiss(id);
     }
   }
 

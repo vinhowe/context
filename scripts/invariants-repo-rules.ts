@@ -22,6 +22,7 @@ const ALLOWED_AGENTS_UI_PRIMITIVES = new Set([
   "icons",
   "kbd",
   "separator",
+  "tooltip",
 ]);
 const DOC_BACKTICK_PATH_RE =
   /`((?:apps|packages|crates|scripts|docs|copy|hub|ops|src|tests|native)\/[A-Za-z0-9_./-]+)`/g;
