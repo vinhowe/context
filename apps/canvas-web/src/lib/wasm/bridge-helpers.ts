@@ -131,8 +131,13 @@ export function buildFrameView(
       ...(assetCache.onFontsUpdated ? { onFontsUpdated: assetCache.onFontsUpdated } : {}),
     });
   }
-  const imageQuads = sliceF32(memory, canvas.imageQuadDataPtr(), canvas.imageQuadFloatCount());
+  const imageQuadCount = canvas.imageQuadFloatCount();
   const imageAssetsEpoch = canvas.imageAssetsEpoch();
+  // Read `imageAssets` BEFORE slicing linear memory: `imageAssetsJson()` allocates a JSON string
+  // (including large base64 snapshot URLs) inside WASM, which can call `memory.grow()` and detach
+  // any `Float32Array` / `Uint32Array` views created earlier.
+  const imageAssets = readImageAssets(canvas, imageQuadCount, imageAssetsEpoch, assetCache);
+  const imageQuads = sliceF32(memory, canvas.imageQuadDataPtr(), imageQuadCount);
   const drawOps = sliceF32(memory, canvas.drawOpDataPtr(), canvas.drawOpFloatCount());
   return {
     originX: canvas.cameraOriginX(),
@@ -151,7 +156,7 @@ export function buildFrameView(
     slugBands: sliceU32(memory, canvas.slugBandDataPtr(), canvas.slugBandU32Count()),
     slugEpoch: (assetCache.bridgeSeq << 32n) | (canvas.slugEpoch() & 0xffff_ffffn),
     imageQuads,
-    imageAssets: readImageAssets(canvas, imageQuads.length, imageAssetsEpoch, assetCache),
+    imageAssets,
     imageAssetsEpoch,
     reticle: query.reticle,
   };
