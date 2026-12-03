@@ -39,7 +39,9 @@
     oncontextmenu={session.handleContextMenu}
   ></canvas>
   <CanvasViewportLayers {session} />
-  <CanvasChrome {session} />
+  <div data-canvas-chrome class="contents">
+    <CanvasChrome {session} />
+  </div>
 </div>
 
 <style>

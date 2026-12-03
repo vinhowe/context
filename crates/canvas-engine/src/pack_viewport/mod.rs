@@ -1,6 +1,7 @@
 mod cards;
 mod chrome;
 mod inline_cache;
+mod peer_chrome;
 mod shapes;
 mod text_emit;
 mod widget_header;
@@ -145,6 +146,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             hovered_node: self.env.hovered_node,
             hover_screen: self.env.hover_screen,
         });
+        self.pack_peer_selections();
         self.pack_selection_chrome(&chrome);
         self.pack_peer_cursors();
     }

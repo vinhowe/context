@@ -5,7 +5,7 @@
   import WidgetSandbox from "#lib/components/WidgetSandbox.svelte";
   import { isLiveAppFrameWidget, type LiveAppFrameStatus } from "#lib/live-frames";
   import type { VisibleWidget } from "#lib/wasm/widget-types";
-  import type { WidgetWheelPayload } from "#lib/widget-live-budget";
+  import type { WidgetPointerPayload, WidgetWheelPayload } from "#lib/widget-live-budget";
 
   interface Props {
     widgets: VisibleWidget[];
@@ -19,6 +19,7 @@
     liveHtmlInCanvas?: boolean | undefined;
     liveCanvasHost?: LiveHtmlInCanvasHost | undefined;
     onWidgetWheel?: ((widget: VisibleWidget, wheel: WidgetWheelPayload) => void) | undefined;
+    onWidgetPointer?: ((widget: VisibleWidget, pt: WidgetPointerPayload) => void) | undefined;
     liveFrameStatuses?: ReadonlyMap<string, LiveAppFrameStatus> | undefined;
     onUpdateWidgetState?: ((nodeId: string, stateJson: string, summary?: string | null) => void) | undefined;
     onResizeWidgetNode?: ((nodeId: string, width: number, height: number) => void) | undefined;
@@ -65,6 +66,7 @@
             liveInCanvas={p.liveHtmlInCanvas}
             liveCanvasHost={p.liveCanvasHost}
             onWheel={p.onWidgetWheel}
+            onPointer={p.onWidgetPointer}
             onMessage={p.onMessage}
             onTimeout={p.onTimeout}
           />

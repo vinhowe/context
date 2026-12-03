@@ -277,6 +277,8 @@ export interface PeerCursor {
   screen_y: number | null;
   tool: string;
   hue: number;
+  selected_ids?: string[];
+  focused_node_id?: string | null;
 }
 
 type ImageAssetKind = "media_image" | "media_pdf_page" | "widget_snapshot" | "widget_html";

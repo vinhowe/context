@@ -823,19 +823,15 @@ mod tests {
                 },
             )
             .unwrap();
-        let _ = engine.receive_sync_msg(canvas_schema::SyncServerMsg::PeerPresence {
-            peers: vec![PeerPresence {
-                client_id: ClientId("peer-2".to_owned()),
-                display_name: "Alice".to_owned(),
-                is_agent: false,
-                client_kind: ClientKind::Web,
-                cursor: Some(Vec2::new(250.0, 180.0)),
-                tool: "select".to_owned(),
-                hue: 180.0,
-                wet_ink: None,
-                ephemeral: None,
-            }],
-        });
+        let mut peer = PeerPresence::resting(
+            ClientId("peer-2".to_owned()),
+            "Alice".to_owned(),
+            ClientKind::Web,
+            180.0,
+        );
+        peer.cursor = Some(Vec2::new(250.0, 180.0));
+        let _ = engine
+            .receive_sync_msg(canvas_schema::SyncServerMsg::PeerPresence { peers: vec![peer] });
 
         let val: serde_json::Value = serde_json::to_value(engine.inspect_viewport()).unwrap();
         assert_eq!(val["media"].as_array().unwrap().len(), 2);

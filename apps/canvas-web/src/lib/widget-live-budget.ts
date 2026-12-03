@@ -120,6 +120,20 @@ export function parseWidgetWheelMessage(raw: unknown): WidgetWheelPayload | null
   };
 }
 
+export interface WidgetPointerPayload {
+  x: number;
+  y: number;
+}
+
+/** Strictly parse a forwarded `{ type: "widgetPointer", x, y }` payload from a sandboxed widget iframe. */
+export function parseWidgetPointerMessage(raw: unknown): WidgetPointerPayload | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  if (r.type !== "widgetPointer") return null;
+  if (!isFiniteNum(r.x) || !isFiniteNum(r.y)) return null;
+  return { x: r.x, y: r.y };
+}
+
 /** Undo Blink's CSS `zoom` division of pixel wheel deltas (`deltaMode === 0`) inside zoomed live iframes. */
 export function unscaleWidgetWheelDeltas(wheel: WidgetWheelPayload, cssZoom: number): WidgetWheelPayload {
   if (wheel.mode !== 0 || !Number.isFinite(cssZoom) || cssZoom <= 0 || Math.abs(cssZoom - 1) < 1e-6) return wheel;

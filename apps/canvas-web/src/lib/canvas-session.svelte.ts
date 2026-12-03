@@ -40,6 +40,8 @@ import type { RawKeyEvent, ToolMode } from "#lib/input";
 import type { VimSubMode } from "#lib/live-preview";
 import { saveUserPrefs } from "#lib/prefs-sync";
 import type { CanvasSyncHandle, SyncStatus } from "#lib/sync";
+import type { VisibleWidget } from "#lib/wasm/widget-types";
+import { projectWidgetPointToCanvas, type WidgetPointerPayload } from "#lib/widget-live-budget";
 import {
   type ActionDescriptor,
   type CanvasBridge,
@@ -87,7 +89,13 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   cameraMoving = $state(false);
   dirty = true;
   wakeLoop: () => void = () => undefined;
+  reportEmbeddedPresence?: ((screenX: number, screenY: number) => void) | undefined;
   importMediaFiles: (files: readonly File[]) => void = () => undefined;
+
+  readonly onWidgetPointer = (widget: VisibleWidget, pt: WidgetPointerPayload): void => {
+    const projected = projectWidgetPointToCanvas(widget, pt.x, pt.y);
+    this.reportEmbeddedPresence?.(projected.x, projected.y);
+  };
 
   readonly prefsActions: PrefsActions;
   readonly styleActions: SelectionStyleActions;

@@ -11,7 +11,13 @@
   import type { DrawableActivityTier } from "#lib/gpu/live-drawable-scheduler";
   import { computeLiveDrawableSlice, type LiveDrawableSlice } from "#lib/gpu/live-drawable-slice";
   import { parseWidgetPostMessage, type VisibleWidget, type WidgetPostMessage } from "#lib/wasm/widget-types";
-  import { parseWidgetWheelMessage, unscaleWidgetWheelDeltas, type WidgetWheelPayload } from "#lib/widget-live-budget";
+  import {
+    parseWidgetPointerMessage,
+    parseWidgetWheelMessage,
+    unscaleWidgetWheelDeltas,
+    type WidgetPointerPayload,
+    type WidgetWheelPayload,
+  } from "#lib/widget-live-budget";
   import { buildWidgetSrcdoc, createWidgetWatchdog, parseWidgetStateJson } from "#lib/widget-session";
 
   interface Props {
@@ -23,6 +29,7 @@
     liveInCanvas?: boolean | undefined;
     liveCanvasHost?: LiveHtmlInCanvasHost | undefined;
     onWheel?: ((widget: VisibleWidget, wheel: WidgetWheelPayload) => void) | undefined;
+    onPointer?: ((widget: VisibleWidget, pt: WidgetPointerPayload) => void) | undefined;
     onMessage: (nodeId: string, raw: unknown) => boolean;
     onTimeout: (nodeId: string) => void;
   }
@@ -305,6 +312,21 @@
     return el && win && event.source === win && event.origin === expectedOrigin ? { el, win } : null;
   }
 
+  function handleEmbeddedInputMessage(data: unknown): boolean {
+    const wheel = parseWidgetWheelMessage(data);
+    if (wheel !== null) {
+      const cssZoom = p.liveInCanvas ? (activeSlice?.rasterScale ?? 1) : 1;
+      p.onWheel?.(p.widget, unscaleWidgetWheelDeltas(wheel, cssZoom));
+      return true;
+    }
+    const ptr = parseWidgetPointerMessage(data);
+    if (ptr !== null) {
+      p.onPointer?.(p.widget, ptr);
+      return true;
+    }
+    return false;
+  }
+
   function handleWindowMessage(event: MessageEvent<unknown>): void {
     const target = matchWidgetWindow(event);
     if (!target) return;
@@ -312,12 +334,7 @@
       flushPendingSrcdoc(target.win);
       return;
     }
-    const wheel = parseWidgetWheelMessage(event.data);
-    if (wheel !== null) {
-      const cssZoom = p.liveInCanvas ? (activeSlice?.rasterScale ?? 1) : 1;
-      p.onWheel?.(p.widget, unscaleWidgetWheelDeltas(wheel, cssZoom));
-      return;
-    }
+    if (handleEmbeddedInputMessage(event.data)) return;
     syncMessageState(target.el, parseWidgetPostMessage(event.data));
     p.onMessage(p.widget.node_id, event.data);
   }

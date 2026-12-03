@@ -678,17 +678,13 @@ impl BoardHub {
     /// Register or refresh a peer's presence entry when `Hello` arrives.
     pub async fn register_peer(&self, room: &BoardRoom, reg: PeerRegistration) {
         let hue = deterministic_peer_hue(&reg.client_id);
-        let presence = PeerPresence {
-            client_id: reg.client_id.clone(),
-            display_name: reg.display_name,
-            is_agent: reg.is_agent,
-            client_kind: reg.client_kind,
-            cursor: None,
-            tool: "select".to_owned(),
+        let mut presence = PeerPresence::resting(
+            reg.client_id.clone(),
+            reg.display_name,
+            reg.client_kind,
             hue,
-            wet_ink: None,
-            ephemeral: None,
-        };
+        );
+        presence.is_agent = reg.is_agent;
         room.peers.lock().await.insert(reg.client_id, presence);
         room.broadcast_presence().await;
     }

@@ -70,13 +70,6 @@ struct HelloArgs {
     client_kind: ClientKind,
 }
 
-struct PresenceUpdate {
-    cursor: Option<canvas_math::Vec2>,
-    tool: String,
-    wet_ink: Option<canvas_schema::InkStroke>,
-    ephemeral: Option<canvas_schema::EphemeralScene>,
-}
-
 struct SocketSession {
     board_id: BoardId,
     state: Arc<AppState>,
@@ -127,20 +120,7 @@ impl SocketSession {
             SyncClientMsg::PushPatch { op_id, patch } => {
                 self.on_push_patch(op_id, patch).await;
             }
-            SyncClientMsg::Presence {
-                cursor,
-                tool,
-                wet_ink,
-                ephemeral,
-            } => {
-                self.on_presence(PresenceUpdate {
-                    cursor,
-                    tool,
-                    wet_ink: wet_ink.map(|b| *b),
-                    ephemeral: ephemeral.map(|b| *b),
-                })
-                .await;
-            }
+            msg @ SyncClientMsg::Presence { .. } => self.on_presence(msg).await,
             SyncClientMsg::TextUpdate {
                 update_b64,
                 agent_turn,
@@ -237,22 +217,14 @@ impl SocketSession {
         }
     }
 
-    async fn on_presence(&self, update: PresenceUpdate) {
+    async fn on_presence(&self, msg: SyncClientMsg) {
         let Some(cid) = self.client_id.as_ref() else {
             return;
-        };
-        let (allowed_wet_ink, allowed_ephemeral, allowed_tool) = if self.policy.can_write {
-            (update.wet_ink, update.ephemeral, update.tool)
-        } else {
-            (None, None, "select".to_owned())
         };
         {
             let mut peers = self.room.peers.lock().await;
             if let Some(entry) = peers.get_mut(cid) {
-                entry.cursor = update.cursor;
-                entry.tool = allowed_tool;
-                entry.wet_ink = allowed_wet_ink;
-                entry.ephemeral = allowed_ephemeral;
+                let _ = entry.apply_client_presence(msg, self.policy.can_write);
             }
         }
         self.room.broadcast_presence().await;

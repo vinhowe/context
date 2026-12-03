@@ -108,7 +108,6 @@ export function buildInputController(el: HTMLCanvasElement, b: InputBindings): C
     },
     onHover: (x, y, mods) => {
       b.setHoverPos({ x, y });
-      b.getSync()?.sendPresence(x, y, true);
       b.getBridge()?.canvas.pointerHoverUnified(x, y, mods);
       if (b.onHoverChanged) b.onHoverChanged();
       else b.onOverlayChanged();
@@ -117,7 +116,6 @@ export function buildInputController(el: HTMLCanvasElement, b: InputBindings): C
     },
     onHoverEnd: () => {
       b.setHoverPos(null);
-      b.getSync()?.sendPresence(0, 0, false);
       b.markDirty();
     },
     isActive: b.isActive,

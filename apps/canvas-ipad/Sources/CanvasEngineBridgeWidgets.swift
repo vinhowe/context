@@ -167,6 +167,7 @@ extension CanvasEngineBridge {
     liveWidgetTileBridge.invalidateWidgetRefreshCache()
     refreshSelectionOverlay()
     refreshSemanticTree()
+    flushSyncOutbox()
     onNeedsRedraw?()
     return true
   }
@@ -187,6 +188,7 @@ extension CanvasEngineBridge {
     liveWidgetTileBridge.invalidateWidgetRefreshCache()
     refreshSelectionOverlay()
     refreshSemanticTree()
+    flushSyncOutbox()
     onNeedsRedraw?()
     return true
   }

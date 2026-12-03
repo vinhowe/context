@@ -11,6 +11,16 @@ pub struct PendingOp {
     pub patch: AtomicPatch,
 }
 
+/// Compact ephemeral presence payload emitted by local clients into `SyncClient::queue_presence`.
+#[derive(Debug, Clone, Default)]
+pub struct PresencePayload {
+    pub cursor: Option<canvas_math::Vec2>,
+    pub tool: String,
+    pub ephemeral: Option<canvas_schema::EphemeralScene>,
+    pub selected: Vec<canvas_schema::NodeId>,
+    pub focused: Option<canvas_schema::NodeId>,
+}
+
 #[derive(Debug, Clone)]
 struct BufferedCommit {
     op_id: OpId,
@@ -136,24 +146,26 @@ impl SyncClient {
         self.buffered.clear();
     }
 
-    /// Queue an ephemeral presence update (cursor, active tool, and optional ephemeral scene overlay) if connected.
-    pub fn queue_presence(
-        &mut self,
-        cursor: Option<canvas_math::Vec2>,
-        tool: String,
-        ephemeral: Option<canvas_schema::EphemeralScene>,
-    ) {
+    /// Queue an ephemeral presence update (cursor, active tool, selection/focus, and optional ephemeral overlay) if connected.
+    pub fn queue_presence(&mut self, mut payload: PresencePayload) {
         if !self.connected {
             return;
+        }
+        if payload.selected.len() > canvas_schema::MAX_PRESENCE_SELECTED_IDS {
+            payload
+                .selected
+                .truncate(canvas_schema::MAX_PRESENCE_SELECTED_IDS);
         }
         if matches!(self.outbox.back(), Some(SyncClientMsg::Presence { .. })) {
             let _ = self.outbox.pop_back();
         }
         self.outbox.push_back(SyncClientMsg::Presence {
-            cursor,
-            tool,
+            cursor: payload.cursor,
+            tool: payload.tool,
             wet_ink: None,
-            ephemeral: ephemeral.map(Box::new),
+            ephemeral: payload.ephemeral.map(Box::new),
+            selected: payload.selected,
+            focused: payload.focused,
         });
     }
 

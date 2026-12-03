@@ -44,6 +44,7 @@
   liveHtmlInCanvas={session.liveHtmlInCanvas}
   liveCanvasHost={session.widgetBindings.liveCanvasHost}
   onWidgetWheel={session.widgetBindings.onWidgetWheel}
+  onWidgetPointer={session.onWidgetPointer}
   liveFrameStatuses={session.liveFrameStatuses}
   onUpdateWidgetState={session.updateWidgetState}
   onResizeWidgetNode={session.resizeWidgetNode}

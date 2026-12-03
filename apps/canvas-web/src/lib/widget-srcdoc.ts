@@ -98,6 +98,13 @@ function buildWheelForwardSnippet(): string {
   );
 }
 
+function buildPointerForwardSnippet(): string {
+  return (
+    "var lastPtrMs=0;" +
+    'window.addEventListener("pointermove",function(ev){var now=Date.now();if(now-lastPtrMs<33)return;lastPtrMs=now;post({type:"widgetPointer",x:ev.clientX,y:ev.clientY});},{passive:true,capture:true});'
+  );
+}
+
 function buildBootstrapScript(widgetId: string, stateJson: string): string {
   const safeId = escapeInlineJson(JSON.stringify(widgetId));
   const safeState = normalizeStateJson(stateJson);
@@ -105,6 +112,7 @@ function buildBootstrapScript(widgetId: string, stateJson: string): string {
     `<script>(function(){var bootFailed=false;var stateListeners=[];window.__WIDGET_ID__=${safeId};window.__WIDGET_STATE__=${safeState};` +
     'function post(p){try{window.parent.postMessage(p,"*");}catch(_e){}}' +
     buildWheelForwardSnippet() +
+    buildPointerForwardSnippet() +
     'function applyExternalState(s){window.__WIDGET_STATE__=s;for(var i=0;i<stateListeners.length;i++){try{stateListeners[i](s);}catch(_e){}}try{window.dispatchEvent(new CustomEvent("widgetStateUpdate",{detail:s}));}catch(_e){}}' +
     'window.widgetBridge={setState:function(s,sum){post({type:"widgetState",state:s,summary:sum});},onStateUpdate:function(fn){if(typeof fn==="function"){stateListeners.push(fn);}},reportSnapshot:function(u){post({type:"snapshot",dataUrl:u});},reportError:function(m){bootFailed=true;post({type:"error",message:String(m||"Widget error")});}};' +
     'window.addEventListener("error",function(ev){bootFailed=true;post({type:"error",message:(ev&&ev.message)||"Widget script error"});});' +
