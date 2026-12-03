@@ -41,14 +41,14 @@
 </script>
 
 {#if lines.length}
-  <section class="flex shrink-0 flex-col gap-1 border-t border-border px-1.5 pt-1 pb-1.5 text-[13px]">
-    <div class="flex items-center gap-1 px-0.5 text-[0.625rem] font-medium text-foreground/70">
+  <section class="flex shrink-0 flex-col gap-1 border-t border-border/50 px-2 pt-1.5 pb-1.5 text-[13px]">
+    <div class="flex items-center gap-1 px-0.5 text-3xs font-medium text-foreground/70">
       <Copy id="sidebar.pinned_strip.heading" /><span class="flex-1"></span><Keys keys="gp" class="h-3.5 font-normal" />
     </div>
     {#each lines as l (l.id)}
       <button
         type="button"
-        class="flex min-w-0 items-start gap-1.5 rounded-md bg-card px-1.5 py-1 text-left shadow-sm hover:bg-accent/60 dark:bg-white/[0.07] dark:hover:bg-white/10 {pinBorder(
+        class="flex min-w-0 items-start gap-1.5 rounded-control border border-pod-border bg-surface/80 px-2 py-1 text-left transition-colors hover:bg-accent/60 {pinBorder(
           l.stance,
         )}"
         title={copyPlain("sidebar.pinned_strip.item_title")}

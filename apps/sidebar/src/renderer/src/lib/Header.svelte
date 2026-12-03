@@ -32,11 +32,6 @@
 
   const threadCount = $derived(view.topThreads.length);
   const pinsTotal = $derived(view.pinGroups.reduce((sum, g) => sum + g.entries.length, 0));
-  const pinsDue = $derived(view.pinGroups.find((g) => g.section === "due")?.entries.length ?? 0);
-  const pinsVariant = $derived(pinsTotal === 1 ? (pinsDue ? "one_due" : "one") : pinsDue ? "many_due" : "many");
-  const threadsVariant = $derived(
-    threadCount === 1 ? (view.unfiledCount ? "one_unfiled" : "one") : view.unfiledCount ? "many_unfiled" : "many",
-  );
   /** Its name: one said, a period's (quiet), or none (its text says what it is). */
   const name = $derived.by(() => {
     track(store.rev);
@@ -61,18 +56,6 @@
   );
 </script>
 
-{#snippet pinsDetail()}
-  <Copy id="sidebar.header.pins_count" variant={pinsVariant} params={{ count: pinsTotal, due: pinsDue }} />
-{/snippet}
-
-{#snippet threadsDetail()}
-  <Copy
-    id="sidebar.header.threads_count"
-    variant={threadsVariant}
-    params={{ count: threadCount, unfiled: view.unfiledCount }}
-  />
-{/snippet}
-
 <header class="shrink-0 px-2 pt-2 pb-1">
   <div class="flex min-w-0 items-center justify-between gap-2">
     <!-- Left 38px FloatingBar pod: current thread or view + semantic sync dot -->
@@ -88,13 +71,13 @@
             {name?.text ?? ""}
           </h1>
         {:else if view.pins}
-          <ViewName name="sidebar.view.pins" detailSnippet={pinsTotal ? pinsDetail : undefined} />
+          <ViewName name="sidebar.view.pins" icon="pin" count={pinsTotal || undefined} />
         {:else if view.threadsView}
-          <ViewName name="sidebar.view.threads" detailSnippet={threadsDetail} />
+          <ViewName name="sidebar.view.threads" icon="layers" count={threadCount || undefined} />
         {:else if view.over === "log"}
-          <ViewName name="sidebar.view.log" detail={dayTitle(view.date, view.today)} plain />
+          <ViewName name="sidebar.view.log" icon="clock" detail={dayTitle(view.date, view.today)} />
         {:else if view.atGlance}
-          <ViewName name="sidebar.view.glance" />
+          <ViewName name="sidebar.view.glance" icon="layout-grid" />
         {:else}
           <Icon name="layers" class="size-3.5 shrink-0 text-muted-foreground" />
           <h1
@@ -209,20 +192,20 @@
         </span>
       {/if}
       {#if view.secret}
-        <span
-          class="flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-muted-foreground"
-          title={copyPlain("sidebar.header.private_title")}
-        >
-          <Icon name="eye-off" class="size-3" /><Copy id="sidebar.header.private" />
-        </span>
+        <Tooltip label={copyPlain("sidebar.header.private_title")} side="bottom" align="start">
+          <span class="flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 text-muted-foreground">
+            <Icon name="eye-off" class="size-3" /><Copy id="sidebar.header.private" />
+          </span>
+        </Tooltip>
       {/if}
       {#if ordered}
-        <span
-          class="flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 whitespace-nowrap text-muted-foreground"
-          title={copyPlain("sidebar.header.your_order_title")}
-        >
-          <Icon name="arrow-up-down" class="size-3" /><Copy id="sidebar.header.your_order" />
-        </span>
+        <Tooltip label={copyPlain("sidebar.header.your_order_title")} side="bottom" align="start">
+          <span
+            class="flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 whitespace-nowrap text-muted-foreground"
+          >
+            <Icon name="arrow-up-down" class="size-3" /><Copy id="sidebar.header.your_order" />
+          </span>
+        </Tooltip>
       {/if}
       {#if view.chip}
         <span

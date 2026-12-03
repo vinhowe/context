@@ -25,7 +25,9 @@
 {#if showToastOverlay}
   <div class="pointer-events-none absolute inset-x-0 bottom-full mb-2 flex justify-center">
     {#if ui.overlay?.kind === "command"}
-      <div class="surface-pod pointer-events-auto w-full rounded-pod border px-2.5 py-1.5 text-xs">
+      <div
+        class="surface-pod pointer-events-auto flex w-full items-center gap-0.5 rounded-pod border px-2.5 py-1.5 text-xs"
+      >
         <CommandLine />
       </div>
     {:else if activeToast}
@@ -91,25 +93,29 @@
     {#if !ui.bare}
       <div class="flex shrink-0 items-center gap-2">
         {#if !ui.inContextWindow}
+          <Tooltip label={copyPlain("sidebar.mode.dock_title")} side="top" align="end">
+            <button
+              type="button"
+              aria-label={copyPlain("sidebar.mode.dock_title")}
+              class="hover:text-foreground"
+              use:tally={"window.dock"}
+              onclick={() => void setLayout({ pinned: !ui.status?.pinned })}
+            >
+              <Copy id="sidebar.mode.dock" variant={ui.status?.pinned ? "docked" : "floating"} />
+            </button>
+          </Tooltip>
+        {/if}
+        <Tooltip label={copyPlain("sidebar.mode.help_title")} side="top" align="end">
           <button
             type="button"
-            class="hover:text-foreground"
-            title={copyPlain("sidebar.mode.dock_title")}
-            use:tally={"window.dock"}
-            onclick={() => void setLayout({ pinned: !ui.status?.pinned })}
+            aria-label={copyPlain("sidebar.mode.help_title")}
+            class="font-semibold hover:text-foreground"
+            use:tally={"help"}
+            onclick={toggleHelp}
           >
-            <Copy id="sidebar.mode.dock" variant={ui.status?.pinned ? "docked" : "floating"} />
+            ?
           </button>
-        {/if}
-        <button
-          type="button"
-          class="font-semibold hover:text-foreground"
-          title={copyPlain("sidebar.mode.help_title")}
-          use:tally={"help"}
-          onclick={toggleHelp}
-        >
-          ?
-        </button>
+        </Tooltip>
       </div>
     {/if}
   </div>

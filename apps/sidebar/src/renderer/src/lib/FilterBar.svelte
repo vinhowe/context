@@ -24,7 +24,7 @@
 
 {#if typing ?? a}
   <div
-    class="mx-1.5 mt-1 flex min-h-6 shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-1.5 text-muted-foreground {typing
+    class="mx-2 mt-1 flex min-h-7 shrink-0 items-center gap-1.5 rounded-pod-control border border-pod-border bg-surface/85 px-2 text-muted-foreground {typing
       ? 'ring-1 ring-ring/40'
       : ''}"
   >

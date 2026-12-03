@@ -1590,14 +1590,6 @@ template = "in"
 status = "draft"
 template = "Find"
 
-[entries."sidebar.header.pins_count"]
-status = "approved"
-[entries."sidebar.header.pins_count".variants]
-many = "{count} pins"
-many_due = "{count} pins, {due} due"
-one = "{count} pin"
-one_due = "{count} pin, {due} due"
-
 [entries."sidebar.header.private"]
 status = "approved"
 template = "private"
@@ -1611,14 +1603,6 @@ status = "draft"
 [entries."sidebar.header.resolved".variants]
 done = "finished"
 let_go = "let go"
-
-[entries."sidebar.header.threads_count"]
-status = "draft"
-[entries."sidebar.header.threads_count".variants]
-many = "{count} threads"
-many_unfiled = "{count} threads, {unfiled} in no thread"
-one = "{count} thread"
-one_unfiled = "{count} thread, {unfiled} in no thread"
 
 [entries."sidebar.header.your_order"]
 status = "draft"
