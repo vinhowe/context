@@ -42,7 +42,7 @@
         class="pointer-events-none absolute top-0 left-0 origin-center will-change-transform [contain:layout_style]"
         style:width="{widget.screen_width}px"
         style:height="{widget.screen_height}px"
-        style:border-radius="{radiusPx}px"
+        style:border-radius="calc({radiusPx}px * var(--squircle-scale))"
         style:transform="translate3d({widget.screen_x}px, {widget.screen_y}px, 0) rotate({widget.rotation_rad}rad)"
       >
         {#if isLiveFrame}

@@ -150,7 +150,7 @@ final class Toolbar3DTests: XCTestCase {
   }
 
   func testIslandPodsDockGeometryMatchesHorizontalAndVerticalSymmetry() {
-    for idx in 0..<12 {
+    for idx in 0..<11 {
       let h = IslandPodsDockGeometry.buttonCenter(index: idx, isVertical: false, tileSize: 48, podGap: 8)
       let v = IslandPodsDockGeometry.buttonCenter(index: idx, isVertical: true, tileSize: 48, podGap: 8)
       XCTAssertEqual(h.x, v.y, accuracy: 0.01)

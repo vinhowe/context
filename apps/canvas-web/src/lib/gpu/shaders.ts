@@ -3,8 +3,9 @@
 // swapchains expect unclamped signed extended sRGB gamma (`extendedSRGB`), while 8-bit targets encode
 // wide-gamut Display P3 (`surfaceMode = 2`) or clamped sRGB (`surfaceMode = 0`).
 import { COLOR_MATH_WGSL } from "./color-math-wgsl.ts";
+import { SD_ROUND_BOX_WGSL } from "./squircle-wgsl.ts";
 
-export { COLOR_MATH_WGSL };
+export { COLOR_MATH_WGSL, SD_ROUND_BOX_WGSL };
 
 export const GRID_WGSL = /* wgsl */ `
 ${COLOR_MATH_WGSL}
@@ -161,10 +162,7 @@ fn vs_main(
   return out;
 }
 
-fn sd_round_box(p: vec2<f32>, b: vec2<f32>, r: f32) -> f32 {
-  let q = abs(p) - b + vec2<f32>(r);
-  return length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - r;
-}
+${SD_ROUND_BOX_WGSL}
 
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {

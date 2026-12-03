@@ -121,17 +121,16 @@ struct CanvasToolDockView: View {
     IslandPodToolSpec(idx: 7, id: "toolbar.tool_ink", kind: .tool(.ink), icon: .pen, fallback: "Ink", shortcut: "P"),
     IslandPodToolSpec(idx: 8, id: "toolbar.tool_eraser", kind: .tool(.eraser), icon: .eraser, fallback: "Erase", shortcut: "E"),
     IslandPodToolSpec(idx: 9, id: "toolbar.tool_media", kind: .media, icon: .image, fallback: "Media", shortcut: nil),
-    IslandPodToolSpec(idx: 10, id: "toolbar.tool_website", kind: .stub, icon: .globe, fallback: "Website", shortcut: nil),
-    IslandPodToolSpec(idx: 11, id: "toolbar.tool_plus", kind: .stub, icon: .plus, fallback: "Add", shortcut: nil),
+    IslandPodToolSpec(idx: 10, id: "toolbar.tool_website", kind: .action("insert.live_frame"), icon: .globe, fallback: "Website", shortcut: nil),
   ]
 
-  // Five semantic Island Pods matching Web: Navigate/Select, Structure, Draw, Insert (Media/Website), Add
+  // Four semantic Island Pods matching Web: Navigate/Select, Structure, Draw, Insert (Media/Website).
+  // `plus` remains baked at index 11 in `toolbar-icons-bezier.json` for future use.
   private static let pods: [[IslandPodToolSpec]] = [
     Array(toolSpecs[0..<3]),
     Array(toolSpecs[3..<7]),
     Array(toolSpecs[7..<9]),
     Array(toolSpecs[9..<11]),
-    Array(toolSpecs[11..<12]),
   ]
 
   private var isVertical: Bool { dock.edge.isVertical }
@@ -266,12 +265,17 @@ struct CanvasToolDockView: View {
               switch spec.kind {
               case .tool(let mode):
                 bridge.setToolMode(mode)
+              case .action(let actionId):
+                bridge.runAction(
+                  id: actionId,
+                  viewportW: Double(viewportSize.width),
+                  viewportH: Double(viewportSize.height),
+                  source: .toolbar
+                )
               case .media:
                 if mediaImport != nil {
                   isMediaImportChooserPresented = true
                 }
-              case .stub:
-                break
               }
             }
           }

@@ -82,8 +82,27 @@ static inline float4 img_over_premult(float4 dst, float3 src_col, float src_a) {
 }
 
 static inline float img_sd_round_box(float2 p, float2 b, float r) {
-  float2 q = abs(p) - b + float2(r);
-  return length(max(q, float2(0.0f))) + min(max(q.x, q.y), 0.0f) - r;
+  float m = min(b.x, b.y);
+  float rc = min(r, m);
+  if (rc <= 0.001f) {
+    float2 q0 = abs(p) - b;
+    return length(max(q0, float2(0.0f))) + min(max(q0.x, q0.y), 0.0f);
+  }
+  // Apple .continuous / CSS superellipse(1.7) with 1.5x lead-in; blends to circular (p=2) for pills/circles.
+  float lead = min(rc * 1.5f, m);
+  float t = clamp((lead / rc - 1.0f) * 2.0f, 0.0f, 1.0f);
+  float exp_p = mix(2.0f, 3.2490096f, t);
+  float2 q = abs(p) - b + float2(lead);
+  if (q.x <= 0.0f || q.y <= 0.0f) {
+    return max(q.x, q.y) - lead;
+  }
+  float u = q.x / lead;
+  float v = q.y / lead;
+  float s = pow(pow(u, exp_p) + pow(v, exp_p), 1.0f / exp_p);
+  float du = pow(u / s, exp_p - 1.0f);
+  float dv = pow(v / s, exp_p - 1.0f);
+  float grad = max(length(float2(du, dv)), 0.001f);
+  return (s - 1.0f) * lead / grad;
 }
 
 static inline float4 img_apply_locked_badge(

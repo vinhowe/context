@@ -1,4 +1,4 @@
-import { COLOR_MATH_WGSL } from "./shaders.ts";
+import { COLOR_MATH_WGSL, SD_ROUND_BOX_WGSL } from "./shaders.ts";
 
 export const IMAGE_FLOATS_PER_QUAD = 16;
 export const IMAGE_STATE_TEXTURE = 0;
@@ -88,10 +88,7 @@ fn vs_main(
   return out;
 }
 
-fn sd_round_box(p: vec2<f32>, b: vec2<f32>, r: f32) -> f32 {
-  let q = abs(p) - b + vec2<f32>(r);
-  return length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - r;
-}
+${SD_ROUND_BOX_WGSL}
 
 fn over_premult(dst: vec4<f32>, src_srgb: vec3<f32>, src_a: f32) -> vec4<f32> {
   let inv = 1.0 - src_a;

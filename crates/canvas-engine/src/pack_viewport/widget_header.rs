@@ -291,19 +291,34 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
 
 fn rounded_rect_world_points(bounds: Rect, rot: f64, r: f64) -> Vec<Vec2> {
     use core::f64::consts::{FRAC_PI_2, PI};
+    let half_min = (bounds.width * 0.5).min(bounds.height * 0.5);
+    let rc = r.min(half_min);
+    let lead = (rc * 1.5).min(half_min);
+    let blend = if rc > 1e-4 {
+        ((lead / rc - 1.0) * 2.0).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let exp_p = 2.0 + (3.249_009_6 - 2.0) * blend;
+    let inv_exp = 2.0 / exp_p;
     let centers = [
-        (bounds.width - r, r, -FRAC_PI_2, 0.0),
-        (bounds.width - r, bounds.height - r, 0.0, FRAC_PI_2),
-        (r, bounds.height - r, FRAC_PI_2, PI),
-        (r, r, PI, 1.5 * PI),
+        (bounds.width - lead, lead, -FRAC_PI_2, 0.0),
+        (bounds.width - lead, bounds.height - lead, 0.0, FRAC_PI_2),
+        (lead, bounds.height - lead, FRAC_PI_2, PI),
+        (lead, lead, PI, 1.5 * PI),
     ];
-    let steps = 4_u8;
-    let mut pts = Vec::with_capacity(20);
+    let steps = 6_u8;
+    let mut pts = Vec::with_capacity(28);
     for (cx, cy, a0, a1) in centers {
         for i in 0..=steps {
             let t = f64::from(i) / f64::from(steps);
             let a = a0 + (a1 - a0) * t;
-            let local = Vec2::new(cx + r * a.cos(), cy + r * a.sin());
+            let ca = a.cos();
+            let sa = a.sin();
+            let local = Vec2::new(
+                cx + lead * ca.signum() * ca.abs().powf(inv_exp),
+                cy + lead * sa.signum() * sa.abs().powf(inv_exp),
+            );
             pts.push(node_local_to_world(local, bounds, rot));
         }
     }

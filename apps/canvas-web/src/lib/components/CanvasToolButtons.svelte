@@ -21,7 +21,7 @@
     key: string;
     mode?: ToolMode;
     actionId?: string;
-    kind: "tool" | "media" | "stub";
+    kind: "tool" | "action" | "media";
     copyId: string;
     shortcut?: string;
     icon: IconName;
@@ -119,17 +119,23 @@
       icon: "eraser",
     },
     { idx: 9, key: "media", kind: "media", copyId: "toolbar.tool_media", icon: "image" },
-    { idx: 10, key: "website", kind: "stub", copyId: "toolbar.tool_website", icon: "globe" },
-    { idx: 11, key: "plus", kind: "stub", copyId: "toolbar.tool_plus", icon: "plus" },
+    {
+      idx: 10,
+      key: "website",
+      actionId: "insert.live_frame",
+      kind: "action",
+      copyId: "toolbar.tool_website",
+      icon: "globe",
+    },
   ];
 
-  // Five semantic Island Pods: Navigate/Select, Structure, Draw, Insert (Media/Website), Add
+  // Four semantic Island Pods: Navigate/Select, Structure, Draw, Insert (Media/Website).
+  // Note: `plus` remains baked at index 11 in `toolbar-icons-bezier.json` for future use.
   const PODS: readonly (readonly DockItemDef[])[] = [
     ITEMS.slice(0, 3),
     ITEMS.slice(3, 7),
     ITEMS.slice(7, 9),
     ITEMS.slice(9, 11),
-    ITEMS.slice(11, 12),
   ];
 
   let dockEl: HTMLDivElement | undefined = $state();
@@ -156,7 +162,7 @@
   });
 
   function handleItemClick(item: DockItemDef): void {
-    if (item.kind === "tool" && item.actionId) {
+    if ((item.kind === "tool" || item.kind === "action") && item.actionId) {
       onRunAction(item.actionId);
     } else if (item.kind === "media") {
       mediaInputEl?.click();
