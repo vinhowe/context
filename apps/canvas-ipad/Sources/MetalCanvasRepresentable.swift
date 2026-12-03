@@ -62,7 +62,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     }
     preferredFramesPerSecond = 120
     enableSetNeedsDisplay = false
-    isPaused = false
+    isPaused = true
     isMultipleTouchEnabled = true
     sampleScratch.reserveCapacity(128)
 
@@ -1249,7 +1249,7 @@ struct MetalCanvasRepresentable: UIViewRepresentable {
   }
 
   static func dismantleUIView(_ uiView: CanvasMTKView, coordinator: ()) {
-    uiView.isPaused = true
+    uiView.isPaused = true; uiView.renderer?.invalidate()
     uiView.delegate = nil
     uiView.renderer = nil
     uiView.resignFirstResponder()
