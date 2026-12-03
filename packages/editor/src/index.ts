@@ -1,5 +1,6 @@
 import { syntaxHighlighting } from "@codemirror/language";
 import type { Extension } from "@codemirror/state";
+import { markdownFormatKeymap } from "./format.ts";
 import { indentItem, insertNewlineContinueMarkup, markdownListKeymap, onListItem, outdentItem } from "./listindent.ts";
 import {
   createLinkIconApplicator,
@@ -34,6 +35,8 @@ import { createVimExtension, isAtVisualBoundary, type VimExtensionOptions } from
 export interface MarkdownExtensionOptions extends LivePreviewOptions {
   /** Include Enter/Tab/Shift-Tab markdown list keymap (default `true`). */
   readonly listKeymap?: boolean | undefined;
+  /** Include Mod-b/i/e/k/Shift-x inline formatting keymap (default `true`). */
+  readonly formatKeymap?: boolean | undefined;
 }
 
 /** Complete CodeMirror 6 markdown live-preview extension bundle. */
@@ -43,6 +46,7 @@ export function createMarkdownExtensions(options: MarkdownExtensionOptions = {})
     syntaxHighlighting(markdownHighlight),
     livePreview(options),
     ...(options.listKeymap === false ? [] : [markdownListKeymap]),
+    ...(options.formatKeymap === false ? [] : [markdownFormatKeymap]),
     markdownTheme,
   ];
 }
@@ -62,6 +66,7 @@ export {
   linksIn,
   linkText,
   livePreview,
+  markdownFormatKeymap,
   markdownHighlight,
   markdownListKeymap,
   markdownTheme,

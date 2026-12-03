@@ -3,7 +3,7 @@
 // `:plain` switches, in the : line or while editing, every editor at once. A way of seeing on this
 // device, not a fact about anything, so it's kept here (localStorage), never in the log; the mode
 // line says "plain" while it's on and you're writing.
-import { createMarkdownExtensions } from "@context/editor";
+import { createMarkdownExtensions, markdownFormatKeymap } from "@context/editor";
 import { Compartment, type Extension } from "@codemirror/state";
 import { ViewPlugin, type EditorView } from "@codemirror/view";
 import { Vim } from "@replit/codemirror-vim";
@@ -38,7 +38,7 @@ const live: Extension = createMarkdownExtensions({
   math: true,
 });
 
-const of = (plain: boolean): Extension => (plain ? [] : live);
+const of = (plain: boolean): Extension => (plain ? [markdownFormatKeymap] : live);
 
 /** Each editor that has a mode, so switching reaches the ones open now. */
 const registered = ViewPlugin.fromClass(
