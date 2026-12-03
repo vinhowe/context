@@ -2,7 +2,7 @@ import { type GpuImageSource, wrapBitmapImageSource } from "../media/hdr-image.t
 import { computeBucketTargetSize } from "../media/pdf-rasterizer.ts";
 import type { ImageAssetDescriptor } from "../wasm/types.ts";
 import { isSafeImageDataUrl } from "../wasm/widget-types.ts";
-import { sampleLumaGrid } from "./backdrop-luminance.ts";
+import { sampleLumaGrid } from "./luma-grid.ts";
 import {
   createStagingBuffers,
   hashString64,
@@ -35,6 +35,7 @@ import {
 } from "./image-shader.ts";
 import type { DrawableActivityTier } from "./live-drawable-scheduler.ts";
 import { collectVisibleQuadUvByTexId, type LiveDrawableUvRect } from "./live-drawable-slice.ts";
+import type { LiveTextureSlot } from "./live-luma-probe.ts";
 import { selectPhotoLodBucket, upgradePhotoLodBucketIfNeeded } from "./photo-lod.ts";
 import type { FrameView, MediaRenderContext } from "./types.ts";
 import { isLinearSurfaceFormat } from "./webgpu-helpers.ts";
@@ -183,6 +184,11 @@ export class ImagePass {
     return grid ? sampleLumaGrid(grid, u, v) : null;
   }
 
+  getLiveTextureSlot(texId: number): LiveTextureSlot | null {
+    const slot = this.slotByTexId.get(texId);
+    return slot?.liveTexture ? { texture: slot.liveTexture, uvRect: slot.uvRect } : null;
+  }
+
   encode(pass: GpuPassLike, start: number, count: number): void {
     if (this.disposed) return;
     const end = Math.min(this.uploadedQuadCount, start + count);
@@ -217,10 +223,7 @@ export class ImagePass {
   }
 
   private hasDescriptorSnapshot(desc: ImageAssetDescriptor): boolean {
-    return (
-      (typeof desc.data_url_hash === "number" && desc.data_url_hash > 0) ||
-      Boolean(desc.data_url && isSafeImageDataUrl(desc.data_url))
-    );
+    return (desc.data_url_hash ?? 0) > 0 || Boolean(desc.data_url && isSafeImageDataUrl(desc.data_url));
   }
 
   private resolveWidgetHtml(desc: ImageAssetDescriptor): ResolvedSlot {

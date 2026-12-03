@@ -35,13 +35,29 @@ function resolveDetailOrBase(
   visibleUv: LiveDrawableUvRect | undefined,
   allowUncoveredDetail: boolean,
 ): ResolvedSlot | null {
-  if (!entry.detail) return entry.base ? { state: IMAGE_STATE_TEXTURE, bindGroup: entry.base.bindGroup } : null;
-  if (!visibleUv || uvRectCovers(entry.detail.uvRect, visibleUv)) {
-    return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.detail.bindGroup, uvRect: entry.detail.uvRect };
+  if (!entry.detail) {
+    return entry.base
+      ? { state: IMAGE_STATE_TEXTURE, bindGroup: entry.base.bindGroup, liveTexture: entry.base.texture }
+      : null;
   }
-  if (entry.base) return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.base.bindGroup };
+  if (!visibleUv || uvRectCovers(entry.detail.uvRect, visibleUv)) {
+    return {
+      state: IMAGE_STATE_TEXTURE,
+      bindGroup: entry.detail.bindGroup,
+      uvRect: entry.detail.uvRect,
+      liveTexture: entry.detail.texture,
+    };
+  }
+  if (entry.base) {
+    return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.base.bindGroup, liveTexture: entry.base.texture };
+  }
   return allowUncoveredDetail
-    ? { state: IMAGE_STATE_TEXTURE, bindGroup: entry.detail.bindGroup, uvRect: entry.detail.uvRect }
+    ? {
+        state: IMAGE_STATE_TEXTURE,
+        bindGroup: entry.detail.bindGroup,
+        uvRect: entry.detail.uvRect,
+        liveTexture: entry.detail.texture,
+      }
     : null;
 }
 

@@ -101,8 +101,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   }
 
   func invalidate() {
-    displayLinkDriver?.invalidate()
-    displayLinkDriver = nil
+    bridge.logoBackdrop.cancelTrailing(); displayLinkDriver?.invalidate(); displayLinkDriver = nil
   }
 
   /// Record the hardware input timestamp (`UIEvent.timestamp`) and active gesture for input-to-frame latency.
@@ -235,9 +234,10 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
       lastActivityTime = t0
     }
     let tEnc = CACurrentMediaTime()
-    if !isActivelyInteracting {
-      bridge.logoBackdrop.sampleIfDue(now: t0, frame: frame, isDark: isDark, imagePass: imagePass)
-    }
+    bridge.logoBackdrop.sampleIfDue(
+      now: t0, frame: frame, isDark: isDark, imagePass: imagePass,
+      isInteracting: isActivelyInteracting
+    ) { [weak self] in self?.markActive() }
     let tDone = CACurrentMediaTime()
     let maxHz = max(60, view.window?.screen.maximumFramesPerSecond ?? view.preferredFramesPerSecond)
     let phases = MetalFramePhaseTimings(
@@ -494,9 +494,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   }
 
   private func ensureBuffer(_ slot: inout MTLBuffer?, bytes: Int) -> MTLBuffer? {
-    if let existing = slot, existing.length >= bytes {
-      return existing
-    }
+    if let existing = slot, existing.length >= bytes { return existing }
     var capacity = max(4096, slot?.length ?? 4096)
     while capacity < bytes { capacity *= 2 }
     slot = device.makeBuffer(length: capacity, options: .storageModeShared)

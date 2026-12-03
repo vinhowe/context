@@ -230,13 +230,22 @@ export class HtmlInCanvasPool {
     visibleUv?: LiveDrawableUvRect,
     hasFallbackSnap = false,
   ): ResolvedSlot | null {
-    if (isFullUvRect(entry.uploadedUvRect)) return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup };
-    if (!visibleUv || uvRectCovers(entry.uploadedUvRect, visibleUv)) {
-      return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup, uvRect: entry.uploadedUvRect };
+    const liveTexture = entry.texture ?? undefined;
+    if (isFullUvRect(entry.uploadedUvRect)) {
+      return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup, liveTexture };
     }
-    if (entry.baseBindGroup) return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.baseBindGroup };
+    if (!visibleUv || uvRectCovers(entry.uploadedUvRect, visibleUv)) {
+      return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup, uvRect: entry.uploadedUvRect, liveTexture };
+    }
+    if (entry.baseBindGroup) {
+      return {
+        state: IMAGE_STATE_TEXTURE,
+        bindGroup: entry.baseBindGroup,
+        liveTexture: entry.baseTexture ?? undefined,
+      };
+    }
     if (hasFallbackSnap) return null;
-    return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup, uvRect: entry.uploadedUvRect };
+    return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup, uvRect: entry.uploadedUvRect, liveTexture };
   }
 
   private isEntryUploadable(entry: LiveDrawableEntry): boolean {

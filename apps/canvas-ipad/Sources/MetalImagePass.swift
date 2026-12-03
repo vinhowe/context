@@ -44,6 +44,7 @@ final class MetalImagePass {
   private var quadBuffers: [MTLBuffer?] = [nil, nil, nil]
   private var activeQuadSlot: Int = 0
   var resolvedTextures: [MTLTexture] = []
+  var resolvedUvRects: [LiveWidgetUvRect?] = []
   private(set) var hasVisibleHdr: Bool = false
   private var textureHeadrooms: [ObjectIdentifier: Float] = [:]
   private var lastReportedStatuses: [String: String] = [:]
@@ -237,6 +238,7 @@ final class MetalImagePass {
     let quadCount = Int(frame.image_quad_float_len) / Self.floatsPerQuad
     guard quadCount > 0, let srcPtr = frame.image_quad_ptr else {
       resolvedTextures.removeAll(keepingCapacity: true)
+      resolvedUvRects.removeAll(keepingCapacity: true)
       hasVisibleHdr = false
       return
     }
@@ -244,6 +246,7 @@ final class MetalImagePass {
     let totalBytes = Int(frame.image_quad_float_len) * MemoryLayout<Float>.stride
     guard let buf = ensureQuadBuffer(bytes: totalBytes, slot: slot) else {
       resolvedTextures.removeAll(keepingCapacity: true)
+      resolvedUvRects.removeAll(keepingCapacity: true)
       hasVisibleHdr = false
       return
     }
@@ -251,6 +254,8 @@ final class MetalImagePass {
 
     resolvedTextures.removeAll(keepingCapacity: true)
     resolvedTextures.reserveCapacity(quadCount)
+    resolvedUvRects.removeAll(keepingCapacity: true)
+    resolvedUvRects.reserveCapacity(quadCount)
     var sawHdr = false
 
     let rawContents = buf.contents()
@@ -264,7 +269,8 @@ final class MetalImagePass {
       let state = Self.resolveQuadState(rawFlags: rawFlags, texId: texId, resolvedState: resolved?.0)
       let effectiveFlags = (rawFlags & ~Self.stateMask) | (state & Self.stateMask)
       rawContents.storeBytes(of: effectiveFlags, toByteOffset: flagsOffset, as: UInt32.self)
-      if state == Self.stateTexture, let uvRect = resolved?.2, !uvRect.isFull {
+      let sliceUv = state == Self.stateTexture ? resolved?.2 : nil
+      if let uvRect = sliceUv, !uvRect.isFull {
         MetalLiveWidgetTileStore.writeRemappedUvs(
           to: rawContents, quadIndex: idx, floatsPerQuad: Self.floatsPerQuad, uvRect: uvRect
         )
@@ -274,6 +280,7 @@ final class MetalImagePass {
         sawHdr = true
       }
       resolvedTextures.append(tex ?? fallbackTexture)
+      resolvedUvRects.append(sliceUv)
     }
     hasVisibleHdr = sawHdr
   }
@@ -435,6 +442,7 @@ final class MetalImagePass {
     pdfSnapshotCache.dispose()
     _ = liveWidgetTiles.dispose()
     resolvedTextures.removeAll()
+    resolvedUvRects.removeAll()
     hasVisibleHdr = false
     textureHeadrooms.removeAll()
     textureViews.removeAll()

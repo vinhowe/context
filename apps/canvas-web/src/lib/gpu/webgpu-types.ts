@@ -56,6 +56,7 @@ export interface GpuDeviceLike {
   };
   createShaderModule: (desc: { code: string }) => unknown;
   createRenderPipeline: (desc: unknown) => GpuPipelineLike;
+  createComputePipeline?: (desc: unknown) => GpuPipelineLike;
   createBuffer: (desc: { size: number; usage: number }) => GpuBufferLike;
   createTexture: (desc: {
     size: [number, number];
@@ -88,8 +89,16 @@ export interface GpuPassLike {
   end: () => void;
 }
 
+interface GpuComputePassLike {
+  setPipeline: (pipeline: GpuPipelineLike) => void;
+  setBindGroup: (index: number, group: unknown) => void;
+  dispatchWorkgroups: (x: number, y?: number, z?: number) => void;
+  end: () => void;
+}
+
 export interface GpuCommandEncoderLike {
   beginRenderPass: (desc: unknown) => GpuPassLike;
+  beginComputePass?: () => GpuComputePassLike;
   resolveQuerySet?: (...args: [GpuQuerySetLike, number, number, GpuBufferLike, number]) => void;
   copyBufferToBuffer?: (...args: [GpuBufferLike, number, GpuBufferLike, number, number]) => void;
   copyTextureToBuffer?: (

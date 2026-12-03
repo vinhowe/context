@@ -41,6 +41,7 @@ export interface ResolvedSlot {
   isHdr?: boolean | undefined;
   uvRect?: LiveDrawableUvRect | undefined;
   lumaGrid?: Uint8Array | undefined;
+  liveTexture?: GpuTextureLike | undefined;
 }
 
 export type FailureOrLoadingState = "loading" | "missing" | "corrupt";

@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  type BackdropLiveProbe,
   estimateBackdropLuminance,
-  LUMA_GRID_SIZE,
+  notifyBackdropSubscribers,
+  observeElementBackdrop,
   resolveAdaptiveObsidian,
-  sampleLumaGrid,
 } from "./backdrop-luminance.ts";
 import { IMAGE_FLOATS_PER_QUAD } from "./image-shader.ts";
+import { LUMA_GRID_SIZE, sampleLumaGrid } from "./luma-grid.ts";
 import { DRAW_OP_IMAGE, DRAW_OP_RECT, type FrameView } from "./types.ts";
 
 function makeFrame(overrides: Partial<FrameView> = {}): FrameView {
@@ -112,5 +114,120 @@ void describe("backdrop-luminance", () => {
       () => null,
     );
     assert.ok(lum > 0.95, `expected rotated card over probe to read bright white, got ${lum}`);
+  });
+
+  void it("uses a 32x32 luma grid for crisp narrow bright features", () => {
+    assert.equal(LUMA_GRID_SIZE, 32);
+  });
+
+  void it("flushes trailing frame after the 64ms throttle window settles", async () => {
+    const prevRo = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      observe(): void {}
+      disconnect(): void {}
+      unobserve(): void {}
+    };
+    try {
+      const rootEl = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 820 }) } as HTMLElement;
+      const logoEl = {
+        closest: () => rootEl,
+        getBoundingClientRect: () => ({ left: 16, top: 16, width: 42, height: 42 }),
+      } as unknown as HTMLElement;
+      const samples: number[] = [];
+      let resolveTrailing: ((lum: number) => void) | null = null;
+      const trailingSample = new Promise<number>((resolve) => {
+        resolveTrailing = resolve;
+      });
+      const unsub = observeElementBackdrop(logoEl, (lum) => {
+        samples.push(lum);
+        if (samples.length === 2) resolveTrailing?.(lum);
+      });
+      const darkFrame = makeFrame({ isDark: true });
+      const whiteRect = new Float32Array([0, 0, 200, 200, 1, 1, 1, 1, 0, 0, 0, 0]);
+      const brightFrame = makeFrame({
+        isDark: true,
+        rects: whiteRect,
+        drawOps: new Float32Array([DRAW_OP_RECT, 0, 1, 1, 0, 0, 200, 200]),
+      });
+      notifyBackdropSubscribers(rootEl, darkFrame, () => null);
+      notifyBackdropSubscribers(rootEl, brightFrame, () => null);
+      assert.equal(samples.length, 1);
+      assert.ok((samples[0] ?? 1) < 0.25);
+      const settled = await trailingSample;
+      assert.equal(samples.length, 2);
+      assert.ok(settled > 0.95, `expected trailing settle flush to deliver bright frame, got ${settled}`);
+      unsub();
+    } finally {
+      globalThis.ResizeObserver = prevRo;
+    }
+  });
+
+  void it("dispatches async live-texture probe for overlapping live widgets and respects opaque rects on top", () => {
+    const prevRo = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      observe(): void {}
+      disconnect(): void {}
+      unobserve(): void {}
+    };
+    try {
+      const rootEl = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 820 }) } as HTMLElement;
+      const logoEl = {
+        closest: () => rootEl,
+        getBoundingClientRect: () => ({ left: 16, top: 16, width: 42, height: 42 }),
+      } as unknown as HTMLElement;
+      const samples: number[] = [];
+      const unsub = observeElementBackdrop(logoEl, (lum) => samples.push(lum));
+
+      const buf = new ArrayBuffer(IMAGE_FLOATS_PER_QUAD * 4);
+      const f32 = new Float32Array(buf);
+      const u32 = new Uint32Array(buf);
+      f32.set([0, 0, 200, 200, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1]);
+      u32[11] = 7;
+
+      const fakeTex = { width: 64, height: 64, createView: () => ({}), destroy: () => undefined };
+      const holder: { cb: ((luma: number) => void) | null } = { cb: null };
+      let mode: "dispatched" | "busy" = "dispatched";
+      const liveProbe: BackdropLiveProbe = {
+        getSlot: (id) => (id === 7 ? { texture: fakeTex } : null),
+        dispatch: (_slot, _pts, onResult) => {
+          if (mode === "busy") return "busy";
+          holder.cb = onResult;
+          return "dispatched";
+        },
+      };
+
+      const liveFrame = makeFrame({
+        isDark: true,
+        imageQuads: f32,
+        drawOps: new Float32Array([DRAW_OP_IMAGE, 0, 1, 1, 0, 0, 200, 200]),
+      });
+      notifyBackdropSubscribers(rootEl, liveFrame, () => null, liveProbe);
+      assert.equal(samples.length, 0);
+      assert.ok(holder.cb !== null);
+      holder.cb(0.92);
+      assert.equal(samples.length, 1);
+      assert.ok((samples[0] ?? 0) > 0.9);
+
+      // When busy, do not clobber with empty dark canvas fallback
+      mode = "busy";
+      notifyBackdropSubscribers(rootEl, makeFrame({ ...liveFrame, isDark: false }), () => null, liveProbe);
+      assert.equal(samples.length, 1);
+
+      // Opaque dark card drawn ON TOP of the live widget suppresses the live probe beneath it
+      const darkCard = new Float32Array([0, 0, 200, 200, 0, 0, 0, 1, 0, 0, 0, 0]);
+      const coveredFrame = makeFrame({
+        isDark: true,
+        imageQuads: f32,
+        rects: darkCard,
+        drawOps: new Float32Array([DRAW_OP_IMAGE, 0, 1, 1, 0, 0, 200, 200, DRAW_OP_RECT, 0, 1, 1, 0, 0, 200, 200]),
+      });
+      mode = "dispatched";
+      notifyBackdropSubscribers(rootEl, coveredFrame, () => null, liveProbe);
+      assert.equal(samples.length, 2);
+      assert.ok((samples[1] ?? 1) < 0.05, `expected covering dark card to override live widget, got ${samples[1]}`);
+      unsub();
+    } finally {
+      globalThis.ResizeObserver = prevRo;
+    }
   });
 });

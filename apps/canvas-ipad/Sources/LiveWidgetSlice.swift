@@ -34,6 +34,14 @@ struct LiveWidgetUvRect: Equatable, Sendable {
       vMax: Float((1.0 - v0) / vSpan)
     )
   }
+
+  /// Remap a full-widget UV `[0..1, 0..1]` into this sliced tile's local texture coordinates.
+  func remapSampleUv(u: Float, v: Float) -> (Float, Float) {
+    let du = u1 - u0
+    let dv = v1 - v0
+    guard du > 1e-5, dv > 1e-5 else { return (u, v) }
+    return (Float((Double(u) - u0) / du), Float((Double(v) - v0) / dv))
+  }
 }
 
 /// Pure widget pose subset required for viewport-clipped slice projection.

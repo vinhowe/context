@@ -6,9 +6,9 @@ import Observation
 /// Zero-stall local backdrop perceptual-lightness estimator for free-floating iPad chrome
 /// (1-to-1 port of `apps/canvas-web/src/lib/gpu/backdrop-luminance.ts`).
 /// Evaluates a 5-point center-weighted sample in a single coarse-AABB-culled pass over
-/// `CanvasFrameView` rects and cached 16x16 image lightness grids (throttled to ~15Hz).
+/// `CanvasFrameView` rects and cached 32x32 image lightness grids (throttled to ~15Hz).
 enum BackdropLuminanceProbe {
-  static let lumaGridSize = 16
+  static let lumaGridSize = 32
   static let hysteresisHigh: Double = 0.56
   static let hysteresisLow: Double = 0.44
   static let throttleIntervalSec: CFTimeInterval = 0.064
@@ -298,7 +298,7 @@ final class TextureLumaCache: @unchecked Sendable {
   }
 }
 
-/// Observable per-bridge backdrop lightness state + ~15Hz throttled sampler for free-floating chrome.
+/// Observable per-bridge backdrop lightness state + ~15Hz throttled sampler with trailing settle flush.
 @MainActor
 @Observable
 final class LogoBackdropState {
@@ -306,17 +306,40 @@ final class LogoBackdropState {
   @ObservationIgnored var screenRect: CGRect = CGRect(x: 16, y: 12, width: 42, height: 42)
   @ObservationIgnored private var lastSampleTime: CFTimeInterval = 0
   @ObservationIgnored private var lastIsDark: Bool? = nil
+  @ObservationIgnored private var resolvedObsidian: Bool? = nil
+  @ObservationIgnored private var wasInteracting: Bool = false
+  @ObservationIgnored private var trailingTask: Task<Void, Never>? = nil
+
+  func cancelTrailing() {
+    trailingTask?.cancel()
+    trailingTask = nil
+  }
 
   func sampleIfDue(
     now: CFTimeInterval,
     frame: CanvasFrameView,
     isDark: Bool,
-    imagePass: MetalImagePass
+    imagePass: MetalImagePass,
+    isInteracting: Bool = false,
+    onTrailingSample: (@MainActor () -> Void)? = nil
   ) {
+    let interactionEnded = wasInteracting && !isInteracting
+    wasInteracting = isInteracting
     let themeChanged = lastIsDark != isDark
-    if !themeChanged && (now - lastSampleTime) < BackdropLuminanceProbe.throttleIntervalSec {
+    let elapsed = now - lastSampleTime
+    if !themeChanged && !interactionEnded && elapsed < BackdropLuminanceProbe.throttleIntervalSec {
+      if trailingTask == nil, let onTrailingSample {
+        let waitNs = UInt64(max(0.004, BackdropLuminanceProbe.throttleIntervalSec - elapsed) * 1_000_000_000)
+        trailingTask = Task { @MainActor [weak self] in
+          try? await Task.sleep(nanoseconds: waitNs)
+          guard let self, !Task.isCancelled else { return }
+          self.trailingTask = nil
+          onTrailingSample()
+        }
+      }
       return
     }
+    cancelTrailing()
     lastSampleTime = now
     lastIsDark = isDark
     guard screenRect.width > 1, screenRect.height > 1 else { return }
@@ -327,7 +350,31 @@ final class LogoBackdropState {
     ) { quadIdx, u, v in
       imagePass.sampleQuadLuma(quadIndex: quadIdx, u: u, v: v)
     }
-    if let prev = luminance, abs(prev - lum) < 0.015, !themeChanged {
+    publishEvaluatedLuminance(lum, isDark: isDark, themeChanged: themeChanged, isInteracting: isInteracting)
+  }
+
+  /// Publish a newly computed luminance; during active drags only write `@Observable var luminance`
+  /// when Porcelain <-> Obsidian polarity actually flips so SwiftUI does zero redundant redraws.
+  func publishEvaluatedLuminance(
+    _ lum: Double,
+    isDark: Bool,
+    themeChanged: Bool,
+    isInteracting: Bool
+  ) {
+    let prevObsidian = resolvedObsidian ?? !isDark
+    let nextObsidian = BackdropLuminanceProbe.resolveAdaptiveObsidian(
+      luminance: lum,
+      currentObsidian: prevObsidian,
+      isLightTheme: !isDark
+    )
+    let polarityFlipped = resolvedObsidian != nextObsidian
+    resolvedObsidian = nextObsidian
+    if isInteracting {
+      guard polarityFlipped || themeChanged || luminance == nil else { return }
+      luminance = lum
+      return
+    }
+    if let prev = luminance, abs(prev - lum) < 0.015, !themeChanged, !polarityFlipped {
       return
     }
     luminance = lum
@@ -371,6 +418,11 @@ extension MetalImagePass {
     guard quadIndex >= 0, quadIndex < resolvedTextures.count else { return nil }
     let tex = resolvedTextures[quadIndex]
     guard let grid = TextureLumaCache.shared.grid(for: tex) else { return nil }
-    return BackdropLuminanceProbe.sampleLumaGrid(grid, u: u, v: v)
+    var sampleU = u
+    var sampleV = v
+    if quadIndex < resolvedUvRects.count, let uvRect = resolvedUvRects[quadIndex], !uvRect.isFull {
+      (sampleU, sampleV) = uvRect.remapSampleUv(u: u, v: v)
+    }
+    return BackdropLuminanceProbe.sampleLumaGrid(grid, u: sampleU, v: sampleV)
   }
 }

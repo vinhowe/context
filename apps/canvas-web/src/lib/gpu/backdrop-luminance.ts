@@ -1,14 +1,14 @@
 /**
  * Zero-stall local backdrop perceptual-lightness estimator for free-floating Canvas chrome.
- * Evaluates a 5-point center-weighted sample in a single coarse-AABB-culled pass over `FrameView`
- * rects and cached 16x16 image lightness grids (throttled to ~15Hz during continuous panning),
- * letting floating 3D elements smoothly adapt Porcelain <-> Obsidian at negligible cost.
+ * Evaluates a 5-point center-weighted sample in a coarse-AABB-culled pass over `FrameView`
+ * rects, 32x32 image lightness grids, and async live-widget probes (~15Hz + trailing settle).
  */
 import { IMAGE_FLOATS_PER_QUAD } from "./image-shader.ts";
+import type { LiveProbeStatus, LiveSamplePoint, LiveTextureSlot } from "./live-luma-probe.ts";
+import { linearRgbToPerceptualL } from "./luma-grid.ts";
 import { DRAW_OP_FLOATS, DRAW_OP_IMAGE, DRAW_OP_RECT, type FrameView } from "./types.ts";
 import { decodeDrawOp } from "./webgpu-helpers.ts";
 
-export const LUMA_GRID_SIZE = 16;
 const RECT_FLOATS = 12;
 const HYSTERESIS_HIGH = 0.56;
 const HYSTERESIS_LOW = 0.44;
@@ -30,15 +30,40 @@ export interface ScreenRect {
 
 export type ImageLumaSampler = (texId: number, u: number, v: number) => number | null;
 
+export interface BackdropLiveProbe {
+  readonly getSlot: (texId: number) => LiveTextureSlot | null;
+  readonly dispatch: (
+    slot: LiveTextureSlot,
+    pts: readonly LiveSamplePoint[],
+    onResult: (luma: number) => void,
+  ) => LiveProbeStatus;
+}
+
+interface LiveOverlapHit {
+  readonly slot: LiveTextureSlot;
+  readonly alpha: number;
+  readonly hitIndices: readonly number[];
+  readonly points: readonly LiveSamplePoint[];
+}
+
 interface BackdropSubscriber {
   getRect: () => ScreenRect | null;
   onLuminance: (lum: number) => void;
+}
+
+interface PendingNotify {
+  readonly frame: FrameView;
+  readonly hadOps: boolean;
+  readonly sampleImageLuma: ImageLumaSampler;
+  readonly liveProbe: BackdropLiveProbe | undefined;
 }
 
 interface RootProbeState {
   readonly subscribers: Set<BackdropSubscriber>;
   lastSampleMs: number;
   lastIsDark: boolean | null;
+  pending: PendingNotify | null;
+  trailingTimer: ReturnType<typeof setTimeout> | null;
 }
 
 interface BoxGeom {
@@ -53,6 +78,7 @@ interface ProbeBatch {
   readonly frame: FrameView;
   readonly quadsU32: Uint32Array;
   readonly sampleImageLuma: ImageLumaSampler;
+  readonly liveProbe: BackdropLiveProbe | undefined;
   readonly px: readonly number[];
   readonly py: readonly number[];
   readonly lums: number[];
@@ -60,11 +86,11 @@ interface ProbeBatch {
   readonly minY: number;
   readonly maxX: number;
   readonly maxY: number;
+  liveHit: LiveOverlapHit | null;
 }
 
 const stateByRoot = new WeakMap<HTMLElement, RootProbeState>();
 const EMPTY_U32 = new Uint32Array(0);
-let scratchCtx: CanvasRenderingContext2D | null | undefined;
 
 function isReadableView(arr: Float32Array): boolean {
   return arr.byteLength > 0 && arr.buffer.byteLength >= arr.byteOffset + arr.byteLength;
@@ -73,71 +99,6 @@ function isReadableView(arr: Float32Array): boolean {
 function safeU32View(arr: Float32Array): Uint32Array {
   if (arr.byteLength < 4 || arr.buffer.byteLength < arr.byteOffset + arr.byteLength) return EMPTY_U32;
   return new Uint32Array(arr.buffer, arr.byteOffset, arr.byteLength >>> 2);
-}
-
-function getScratchCtx(): CanvasRenderingContext2D | null {
-  if (scratchCtx !== undefined) return scratchCtx;
-  if (typeof document === "undefined") {
-    scratchCtx = null;
-    return null;
-  }
-  const c = document.createElement("canvas");
-  c.width = LUMA_GRID_SIZE;
-  c.height = LUMA_GRID_SIZE;
-  scratchCtx = c.getContext("2d", { willReadFrequently: true });
-  return scratchCtx;
-}
-
-function srgbByteToLinear(v: number): number {
-  const s = v / 255;
-  return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-}
-
-function linearRgbToPerceptualL(r: number, g: number, b: number): number {
-  const y = Math.max(0, 0.2126 * r + 0.7152 * g + 0.0722 * b);
-  return Math.min(1, Math.cbrt(y));
-}
-
-/** Downsample a decoded image/bitmap once into a 256-byte perceptual lightness grid. */
-export function extractLumaGrid(source: CanvasImageSource | null | undefined): Uint8Array | null {
-  if (!source) return null;
-  const ctx = getScratchCtx();
-  if (!ctx) return null;
-  try {
-    ctx.clearRect(0, 0, LUMA_GRID_SIZE, LUMA_GRID_SIZE);
-    ctx.drawImage(source, 0, 0, LUMA_GRID_SIZE, LUMA_GRID_SIZE);
-    const data = ctx.getImageData(0, 0, LUMA_GRID_SIZE, LUMA_GRID_SIZE).data;
-    const grid = new Uint8Array(LUMA_GRID_SIZE * LUMA_GRID_SIZE);
-    for (let i = 0; i < grid.length; i++) {
-      const off = i * 4;
-      const a = (data[off + 3] ?? 255) / 255;
-      const r = srgbByteToLinear(data[off] ?? 0);
-      const g = srgbByteToLinear(data[off + 1] ?? 0);
-      const b = srgbByteToLinear(data[off + 2] ?? 0);
-      grid[i] = Math.round(linearRgbToPerceptualL(r, g, b) * a * 255);
-    }
-    return grid;
-  } catch {
-    return null;
-  }
-}
-
-/** Bilinear lookup into a 16x16 perceptual lightness grid at normalized UV coordinates. */
-export function sampleLumaGrid(grid: Uint8Array, u: number, v: number): number {
-  const maxIdx = LUMA_GRID_SIZE - 1;
-  const gx = Math.max(0, Math.min(1, u)) * maxIdx;
-  const gy = Math.max(0, Math.min(1, v)) * maxIdx;
-  const x0 = Math.floor(gx);
-  const y0 = Math.floor(gy);
-  const x1 = Math.min(maxIdx, x0 + 1);
-  const y1 = Math.min(maxIdx, y0 + 1);
-  const tx = gx - x0;
-  const ty = gy - y0;
-  const row0 = y0 * LUMA_GRID_SIZE;
-  const row1 = y1 * LUMA_GRID_SIZE;
-  const top = (grid[row0 + x0] ?? 0) * (1 - tx) + (grid[row0 + x1] ?? 0) * tx;
-  const bot = (grid[row1 + x0] ?? 0) * (1 - tx) + (grid[row1 + x1] ?? 0) * tx;
-  return (top * (1 - ty) + bot * ty) / 255;
 }
 
 /** Decide Obsidian (dark ink) vs Porcelain (bright white) using hysteresis so mid-gray never chatters. */
@@ -185,6 +146,10 @@ function hitBoxUv(wx: number, wy: number, box: BoxGeom): readonly [number, numbe
   return u >= 0 && u <= 1 && v >= 0 && v <= 1 ? [u, v] : null;
 }
 
+function blendSample(lums: number[], idx: number, lum: number, alpha: number): void {
+  lums[idx] = (lums[idx] ?? 0) * (1 - alpha) + lum * alpha;
+}
+
 function applyRectToBatch(rects: Float32Array, base: number, batch: ProbeBatch): void {
   const a = f32(rects, base + 7);
   if (f32(rects, base + 11) >= 0.5 || a <= 0.01) return;
@@ -197,16 +162,51 @@ function applyRectToBatch(rects: Float32Array, base: number, batch: ProbeBatch):
   };
   if (!overlapsProbeAabb(box, batch)) return;
   const rectL = linearRgbToPerceptualL(f32(rects, base + 4), f32(rects, base + 5), f32(rects, base + 6));
+  let hits = 0;
   for (let p = 0; p < batch.lums.length; p++) {
     if (hitBoxUv(batch.px[p] ?? 0, batch.py[p] ?? 0, box)) {
-      batch.lums[p] = (batch.lums[p] ?? 0) * (1 - a) + rectL * a;
+      blendSample(batch.lums, p, rectL, a);
+      hits++;
     }
+  }
+  if (a >= 0.95 && hits === batch.lums.length) batch.liveHit = null;
+}
+
+function recordLiveSample(
+  liveSlot: LiveTextureSlot | null,
+  idx: number,
+  uv: readonly [number, number],
+  out: { indices: number[]; pts: LiveSamplePoint[] },
+): void {
+  if (!liveSlot) return;
+  out.indices.push(idx);
+  out.pts.push({ u: uv[0], v: uv[1], weight: SAMPLE_OFFSETS[idx]?.[2] ?? 0 });
+}
+
+function collectImageSampleHits(
+  box: BoxGeom,
+  uv: { readonly u0: number; readonly v0: number; readonly du: number; readonly dv: number },
+  tex: { readonly texId: number; readonly alpha: number; readonly liveSlot: LiveTextureSlot | null },
+  batch: ProbeBatch,
+): void {
+  const live = { indices: [] as number[], pts: [] as LiveSamplePoint[] };
+  for (let p = 0; p < batch.lums.length; p++) {
+    const hit = hitBoxUv(batch.px[p] ?? 0, batch.py[p] ?? 0, box);
+    if (!hit) continue;
+    const u = uv.u0 + hit[0] * uv.du;
+    const v = uv.v0 + hit[1] * uv.dv;
+    recordLiveSample(tex.liveSlot, p, [u, v], live);
+    const imgL = batch.sampleImageLuma(tex.texId, u, v);
+    if (imgL !== null) blendSample(batch.lums, p, imgL, tex.alpha);
+  }
+  if (tex.liveSlot && live.pts.length > 0) {
+    batch.liveHit = { slot: tex.liveSlot, alpha: tex.alpha, hitIndices: live.indices, points: live.pts };
   }
 }
 
 function applyImageToBatch(quads: Float32Array, base: number, batch: ProbeBatch): void {
-  const a = f32(quads, base + 15, 1);
-  if (a <= 0.01) return;
+  const alpha = f32(quads, base + 15, 1);
+  if (alpha <= 0.01) return;
   const box: BoxGeom = {
     ox: f32(quads, base),
     oy: f32(quads, base + 1),
@@ -220,12 +220,8 @@ function applyImageToBatch(quads: Float32Array, base: number, batch: ProbeBatch)
   const v0 = f32(quads, base + 5);
   const du = f32(quads, base + 6, 1) - u0;
   const dv = f32(quads, base + 7, 1) - v0;
-  for (let p = 0; p < batch.lums.length; p++) {
-    const hit = hitBoxUv(batch.px[p] ?? 0, batch.py[p] ?? 0, box);
-    if (!hit) continue;
-    const imgL = batch.sampleImageLuma(texId, u0 + hit[0] * du, v0 + hit[1] * dv);
-    if (imgL !== null) batch.lums[p] = (batch.lums[p] ?? 0) * (1 - a) + imgL * a;
-  }
+  const liveSlot = batch.liveProbe?.getSlot(texId) ?? null;
+  collectImageSampleHits(box, { u0, v0, du, dv }, { texId, alpha, liveSlot }, batch);
 }
 
 function applyOpRange(
@@ -241,7 +237,12 @@ function applyOpRange(
   }
 }
 
-function buildProbeBatch(frame: FrameView, rect: ScreenRect, sampleImageLuma: ImageLumaSampler): ProbeBatch {
+function buildProbeBatch(
+  frame: FrameView,
+  rect: ScreenRect,
+  sampleImageLuma: ImageLumaSampler,
+  liveProbe?: BackdropLiveProbe,
+): ProbeBatch {
   const zoom = Math.max(frame.zoom, 1e-4);
   const baseLum = frame.isDark ? 0.165 : 0.985;
   const px: number[] = [];
@@ -262,18 +263,25 @@ function buildProbeBatch(frame: FrameView, rect: ScreenRect, sampleImageLuma: Im
     if (wy < minY) minY = wy;
     if (wy > maxY) maxY = wy;
   }
-  return { frame, quadsU32: safeU32View(frame.imageQuads), sampleImageLuma, px, py, lums, minX, minY, maxX, maxY };
+  return {
+    frame,
+    quadsU32: safeU32View(frame.imageQuads),
+    sampleImageLuma,
+    liveProbe,
+    px,
+    py,
+    lums,
+    minX,
+    minY,
+    maxX,
+    maxY,
+    liveHit: null,
+  };
 }
 
-/** Estimate center-weighted perceptual lightness [0, 1] rendered behind `rect` (in canvas CSS px). */
-export function estimateBackdropLuminance(
-  frame: FrameView,
-  rect: ScreenRect,
-  sampleImageLuma: ImageLumaSampler,
-): number {
-  const batch = buildProbeBatch(frame, rect, sampleImageLuma);
-  if (isReadableView(frame.drawOps)) {
-    const ops = frame.drawOps;
+function evaluateProbeBatch(batch: ProbeBatch): number {
+  if (isReadableView(batch.frame.drawOps)) {
+    const ops = batch.frame.drawOps;
     for (let off = 0; off + DRAW_OP_FLOATS <= ops.length; off += DRAW_OP_FLOATS) {
       const op = decodeDrawOp(ops, off);
       if (op.count > 0) applyOpRange(op, batch);
@@ -286,6 +294,59 @@ export function estimateBackdropLuminance(
   return total;
 }
 
+/** Estimate center-weighted perceptual lightness [0, 1] rendered behind `rect` (in canvas CSS px). */
+export function estimateBackdropLuminance(
+  frame: FrameView,
+  rect: ScreenRect,
+  sampleImageLuma: ImageLumaSampler,
+): number {
+  return evaluateProbeBatch(buildProbeBatch(frame, rect, sampleImageLuma));
+}
+
+function dispatchLiveProbeHit(batch: ProbeBatch, sub: BackdropSubscriber): LiveProbeStatus {
+  const hit = batch.liveHit;
+  if (!hit || !batch.liveProbe) return "unavailable";
+  const hitSet = new Set(hit.hitIndices);
+  let unhitWeighted = 0;
+  let hitUnderWeighted = 0;
+  let hitWeightSum = 0;
+  for (let i = 0; i < SAMPLE_OFFSETS.length; i++) {
+    const w = SAMPLE_OFFSETS[i]?.[2] ?? 0;
+    const lum = batch.lums[i] ?? 0;
+    if (hitSet.has(i)) {
+      hitUnderWeighted += lum * (1 - hit.alpha) * w;
+      hitWeightSum += w;
+    } else {
+      unhitWeighted += lum * w;
+    }
+  }
+  return batch.liveProbe.dispatch(hit.slot, hit.points, (liveLuma) => {
+    sub.onLuminance(unhitWeighted + hitUnderWeighted + hitWeightSum * hit.alpha * liveLuma);
+  });
+}
+
+function runSubscribers(state: RootProbeState, payload: PendingNotify): void {
+  state.lastSampleMs = performance.now();
+  state.lastIsDark = payload.frame.isDark;
+  for (const sub of state.subscribers) {
+    const rect = sub.getRect();
+    if (!rect || rect.w <= 0 || rect.h <= 0) continue;
+    const batch = buildProbeBatch(payload.frame, rect, payload.sampleImageLuma, payload.liveProbe);
+    const cpuLum = evaluateProbeBatch(batch);
+    if (dispatchLiveProbeHit(batch, sub) === "unavailable") {
+      sub.onLuminance(cpuLum);
+    }
+  }
+}
+
+function clearTrailingTimer(state: RootProbeState): void {
+  if (state.trailingTimer !== null) {
+    clearTimeout(state.trailingTimer);
+    state.trailingTimer = null;
+  }
+  state.pending = null;
+}
+
 function subscribeBackdropLuminance(
   rootEl: HTMLElement,
   getRect: () => ScreenRect | null,
@@ -293,14 +354,17 @@ function subscribeBackdropLuminance(
 ): () => void {
   let state = stateByRoot.get(rootEl);
   if (!state) {
-    state = { subscribers: new Set(), lastSampleMs: -Infinity, lastIsDark: null };
+    state = { subscribers: new Set(), lastSampleMs: -Infinity, lastIsDark: null, pending: null, trailingTimer: null };
     stateByRoot.set(rootEl, state);
   }
   const sub: BackdropSubscriber = { getRect, onLuminance };
   state.subscribers.add(sub);
   return () => {
     state.subscribers.delete(sub);
-    if (state.subscribers.size === 0) stateByRoot.delete(rootEl);
+    if (state.subscribers.size === 0) {
+      clearTrailingTimer(state);
+      stateByRoot.delete(rootEl);
+    }
   };
 }
 
@@ -327,23 +391,35 @@ export function observeElementBackdrop(el: HTMLElement | undefined, onLuminance:
   };
 }
 
-/** Notify registered floating chrome probes for `rootEl` using the just-rendered `FrameView` (throttled ~15Hz during pan). */
+/** Notify registered floating chrome probes for `rootEl` (throttled ~15Hz during pan with trailing settle flush). */
 export function notifyBackdropSubscribers(
   rootEl: HTMLElement | null | undefined,
   frame: FrameView,
   sampleImageLuma: ImageLumaSampler,
+  liveProbe?: BackdropLiveProbe,
 ): void {
   if (!rootEl) return;
   const state = stateByRoot.get(rootEl);
   if (!state || state.subscribers.size === 0) return;
   const now = performance.now();
+  const elapsed = now - state.lastSampleMs;
   const themeFlipped = state.lastIsDark !== frame.isDark;
-  if (!themeFlipped && now - state.lastSampleMs < SAMPLE_THROTTLE_MS) return;
-  state.lastSampleMs = now;
-  state.lastIsDark = frame.isDark;
-  for (const sub of state.subscribers) {
-    const rect = sub.getRect();
-    if (!rect || rect.w <= 0 || rect.h <= 0) continue;
-    sub.onLuminance(estimateBackdropLuminance(frame, rect, sampleImageLuma));
+  const payload: PendingNotify = { frame, hadOps: frame.drawOps.byteLength > 0, sampleImageLuma, liveProbe };
+  if (!themeFlipped && elapsed < SAMPLE_THROTTLE_MS) {
+    state.pending = payload;
+    state.trailingTimer ??= setTimeout(
+      () => {
+        state.trailingTimer = null;
+        const next = state.pending;
+        state.pending = null;
+        if (!next || state.subscribers.size === 0) return;
+        if (next.hadOps && !isReadableView(next.frame.drawOps)) return;
+        runSubscribers(state, next);
+      },
+      Math.max(1, Math.ceil(SAMPLE_THROTTLE_MS - elapsed)),
+    );
+    return;
   }
+  clearTrailingTimer(state);
+  runSubscribers(state, payload);
 }

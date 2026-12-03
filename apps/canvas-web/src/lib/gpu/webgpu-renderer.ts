@@ -1,4 +1,4 @@
-import { notifyBackdropSubscribers } from "./backdrop-luminance";
+import { type BackdropLiveProbe, notifyBackdropSubscribers } from "./backdrop-luminance";
 import { GpuPassProfiler } from "./gpu-pass-profiler";
 import { ImagePass, type ImagePassOptions } from "./image-pass";
 import { TranslucentStrokeAtlas } from "./ink-atlas";
@@ -11,6 +11,7 @@ import {
 } from "./ink-batch";
 import type { DrawableActivityTier } from "./live-drawable-scheduler";
 import type { LiveDrawableUvRect } from "./live-drawable-slice";
+import { LiveTextureLumaProbe } from "./live-luma-probe";
 import { COMPOSITE_WGSL, RETICLE_WGSL } from "./reticle-shader";
 import { GRID_WGSL, INK_WGSL, RECT_WGSL } from "./shaders";
 import { SlugPass } from "./slug-pass";
@@ -61,6 +62,8 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   private lastSlowPhase: string | null = null;
   private gpuExecTracker: ReturnType<typeof createGpuExecTracker>;
   private passProfiler: GpuPassProfiler;
+  private liveLumaProbe: LiveTextureLumaProbe;
+  private liveProbeAdapter: BackdropLiveProbe;
   private lastHdrVisibleAtMs = 0;
   private onSurfaceDirty: (() => void) | undefined;
   private onDeviceLost: ((reason: string) => void) | null = null;
@@ -81,6 +84,11 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     });
     this.gpuExecTracker = createGpuExecTracker(device);
     this.passProfiler = new GpuPassProfiler(device);
+    this.liveLumaProbe = new LiveTextureLumaProbe(device);
+    this.liveProbeAdapter = {
+      getSlot: (texId) => this.imagePass.getLiveTextureSlot(texId),
+      dispatch: (slot, pts, onResult) => this.liveLumaProbe.probe(slot, pts, onResult),
+    };
     const format = cfg.surface.format;
     this.core = createCorePipelines(device, format, CORE_SHADERS);
     const uniformBuf = this.core.uniforms.uniformBuf;
@@ -251,8 +259,11 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     const tSub = performance.now();
     this.gpuExecTracker.trackSubmit(tSub);
     if (hasQueries) this.passProfiler.scheduleReadback();
-    notifyBackdropSubscribers(this.canvas.parentElement, effectiveFrame, (id, u, v) =>
-      this.imagePass.sampleLumaAt(id, u, v),
+    notifyBackdropSubscribers(
+      this.canvas.parentElement,
+      effectiveFrame,
+      (id, u, v) => this.imagePass.sampleLumaAt(id, u, v),
+      this.liveLumaProbe.isAvailable ? this.liveProbeAdapter : undefined,
     );
     this.lastSlowPhase = formatSlowRenderPhase({
       ...prep,
@@ -314,6 +325,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     this.deviceLost = true;
     this.onDeviceLost = null;
     this.stopWatchingDynamicRange();
+    this.liveLumaProbe.dispose();
     disposeRendererPasses(this.device, this.passBundle());
   }
 

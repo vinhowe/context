@@ -1,5 +1,5 @@
 import { type GpuImageSource, wrapBitmapImageSource } from "../media/hdr-image.ts";
-import { extractLumaGrid } from "./backdrop-luminance.ts";
+import { extractLumaGrid } from "./luma-grid.ts";
 import { HdrReconstructor } from "./hdr-reconstruct.ts";
 import { clampAspectDims, uploadReconstructedCicp, uploadReconstructedGainMap } from "./hdr-upload.ts";
 import { HtmlInCanvasPool, supportsHtmlInCanvas } from "./html-in-canvas.ts";
