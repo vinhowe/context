@@ -1,5 +1,5 @@
 /** Per-widget scheduling tier when the host canvas is not globally yielded. */
-export type DrawableActivityTier = "active" | "background";
+export type DrawableActivityTier = "active" | "background" | "paused";
 
 export interface LiveDrawableSchedulerClock {
   requestFrame?: ((cb: () => void) => number) | undefined;
@@ -190,6 +190,11 @@ export class LiveDrawableScheduler {
     const entry = this.entries.get(nodeId);
     if (this.disposed || !entry || entry.tier === tier) return;
     entry.tier = tier;
+    if (tier === "paused") {
+      if (entry.hasTexture) this.suspendEntry(entry);
+      this.reconcilePacing();
+      return;
+    }
     if (this.yielded) return;
     if (tier === "active") this.promoteEntryActive(entry);
     else this.demoteEntryBackground(entry);
@@ -208,6 +213,7 @@ export class LiveDrawableScheduler {
       entry.paintWindowCount = 0;
     }
     if (shouldSuspendInBackground(entry)) this.suspendEntry(entry);
+    else if (entry.suspended) this.wakeEntry(entry, false);
   }
 
   setYielded(yielded: boolean): void {
@@ -245,7 +251,7 @@ export class LiveDrawableScheduler {
   }
 
   private resumeAfterYield(entry: ScheduledDrawable): void {
-    if (!entry.suspended) return;
+    if (!entry.suspended || entry.tier === "paused") return;
     // Wake active, unbooted, or static entries immediately; animated background entries resume staggered 1-by-1.
     if (entry.tier === "active" || !entry.booted || !entry.hasTexture || !entry.animated) {
       this.wakeEntry(entry, false);
@@ -276,6 +282,10 @@ export class LiveDrawableScheduler {
     entry.hasTexture = true;
     entry.needsRefresh = false;
     if (!entry.booted && entry.bootTimerId === null) this.armBootGrace(entry);
+    if (entry.tier === "paused") {
+      this.suspendEntry(entry);
+      return;
+    }
     if (this.yielded) {
       if (shouldSuspendOnYield(entry)) this.suspendEntry(entry);
       return;
