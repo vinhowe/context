@@ -59,7 +59,7 @@
 <span
   bind:this={hostEl}
   data-context-logo
-  class="relative inline-flex shrink-0 items-center justify-center {className}"
+  class="pointer-events-auto relative inline-flex shrink-0 items-center justify-center {className}"
   style:width="{size}px"
   style:height="{size}px"
   aria-hidden="true"

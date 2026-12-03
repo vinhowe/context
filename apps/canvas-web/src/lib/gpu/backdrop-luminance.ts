@@ -50,7 +50,17 @@ interface PointSampleCtx {
 }
 
 const subscribersByRoot = new WeakMap<HTMLElement, Set<BackdropSubscriber>>();
+const EMPTY_U32 = new Uint32Array(0);
 let scratchCtx: CanvasRenderingContext2D | null | undefined;
+
+function isReadableView(arr: Float32Array): boolean {
+  return arr.byteLength > 0 && arr.buffer.byteLength >= arr.byteOffset + arr.byteLength;
+}
+
+function safeU32View(arr: Float32Array): Uint32Array {
+  if (arr.byteLength < 4 || arr.buffer.byteLength < arr.byteOffset + arr.byteLength) return EMPTY_U32;
+  return new Uint32Array(arr.buffer, arr.byteOffset, arr.byteLength >>> 2);
+}
 
 function getScratchCtx(): CanvasRenderingContext2D | null {
   if (scratchCtx !== undefined) return scratchCtx;
@@ -191,10 +201,10 @@ function blendOpRange(
   lum: number,
 ): number {
   let out = lum;
-  if (op.kind === DRAW_OP_RECT) {
+  if (op.kind === DRAW_OP_RECT && isReadableView(ctx.frame.rects)) {
     const end = Math.min(op.start + op.count, Math.floor(ctx.frame.rects.length / RECT_FLOATS));
     for (let i = op.start; i < end; i++) out = blendSingleRect(ctx.frame.rects, i * RECT_FLOATS, ctx, out);
-  } else if (op.kind === DRAW_OP_IMAGE) {
+  } else if (op.kind === DRAW_OP_IMAGE && isReadableView(ctx.frame.imageQuads)) {
     const end = Math.min(op.start + op.count, Math.floor(ctx.frame.imageQuads.length / IMAGE_FLOATS_PER_QUAD));
     for (let i = op.start; i < end; i++)
       out = blendSingleImage(ctx.frame.imageQuads, i * IMAGE_FLOATS_PER_QUAD, ctx, out);
@@ -204,6 +214,7 @@ function blendOpRange(
 
 function samplePointLuminance(ctx: PointSampleCtx): number {
   let lum = ctx.frame.isDark ? 0.165 : 0.985;
+  if (!isReadableView(ctx.frame.drawOps)) return lum;
   const ops = ctx.frame.drawOps;
   for (let off = 0; off + DRAW_OP_FLOATS <= ops.length; off += DRAW_OP_FLOATS) {
     const op = decodeDrawOp(ops, off);
@@ -219,11 +230,7 @@ export function estimateBackdropLuminance(
   sampleImageLuma: ImageLumaSampler,
 ): number {
   const zoom = Math.max(frame.zoom, 1e-4);
-  const quadsU32 = new Uint32Array(
-    frame.imageQuads.buffer,
-    frame.imageQuads.byteOffset,
-    frame.imageQuads.byteLength >>> 2,
-  );
+  const quadsU32 = safeU32View(frame.imageQuads);
   let total = 0;
   for (const [fx, fy, weight] of SAMPLE_OFFSETS) {
     const wx = (rect.x + rect.w * fx) / zoom;

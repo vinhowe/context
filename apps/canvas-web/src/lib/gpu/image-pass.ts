@@ -200,14 +200,21 @@ export class ImagePass {
   private resolveAsset(desc: ImageAssetDescriptor): ResolvedSlot {
     if (desc.kind === "media_image") return this.resolveMediaImage(desc);
     if (desc.kind === "media_pdf_page") return this.resolvePdfPage(desc);
-    if (desc.kind === "widget_html") {
-      const slot = this.gpu.liveFrames.resolve(desc.node_id) ?? this.gpu.htmlInCanvas?.resolve(desc);
-      if (slot) return slot;
-      return desc.data_url && isSafeImageDataUrl(desc.data_url)
-        ? this.resolveWidgetSnapshot(desc)
-        : this.fallbackSlot(IMAGE_STATE_LOADING);
-    }
+    if (desc.kind === "widget_html") return this.resolveWidgetHtml(desc);
     return this.resolveWidgetSnapshot(desc);
+  }
+
+  private resolveWidgetHtml(desc: ImageAssetDescriptor): ResolvedSlot {
+    const slot = this.gpu.liveFrames.resolve(desc.node_id) ?? this.gpu.htmlInCanvas?.resolve(desc);
+    const hasSafeSnap = Boolean(desc.data_url && isSafeImageDataUrl(desc.data_url));
+    if (slot) {
+      if (!slot.lumaGrid && hasSafeSnap) {
+        const snap = this.resolveWidgetSnapshot(desc);
+        if (snap.lumaGrid) return { ...slot, lumaGrid: snap.lumaGrid };
+      }
+      return slot;
+    }
+    return hasSafeSnap ? this.resolveWidgetSnapshot(desc) : this.fallbackSlot(IMAGE_STATE_LOADING);
   }
 
   private fallbackSlot(state: number): ResolvedSlot {

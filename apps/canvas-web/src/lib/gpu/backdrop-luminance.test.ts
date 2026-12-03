@@ -84,4 +84,17 @@ void describe("backdrop-luminance", () => {
     assert.equal(resolveAdaptiveObsidian(null, true, false), false);
     assert.equal(resolveAdaptiveObsidian(null, false, true), true);
   });
+
+  void it("handles detached zero-length WASM ArrayBuffers without throwing", () => {
+    const detachedBuf = new ArrayBuffer(16);
+    const detachedView = new Float32Array(detachedBuf);
+    structuredClone(detachedBuf, { transfer: [detachedBuf] });
+    assert.equal(detachedBuf.byteLength, 0);
+    const lum = estimateBackdropLuminance(
+      makeFrame({ isDark: true, imageQuads: detachedView, rects: detachedView }),
+      { x: 16, y: 16, w: 42, h: 42 },
+      () => null,
+    );
+    assert.ok(lum < 0.25, `expected dark canvas fallback without throwing, got ${lum}`);
+  });
 });
