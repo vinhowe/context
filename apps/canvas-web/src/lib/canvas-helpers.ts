@@ -108,14 +108,21 @@ export function buildInputController(el: HTMLCanvasElement, b: InputBindings): C
     },
     onHover: (x, y, mods) => {
       b.setHoverPos({ x, y });
-      b.getBridge()?.canvas.pointerHoverUnified(x, y, mods);
+      const bridge = b.getBridge();
+      bridge?.canvas.pointerHoverUnified(x, y, mods);
       if (b.onHoverChanged) b.onHoverChanged();
       else b.onOverlayChanged();
       const mode = b.getToolMode();
-      if (mode === "ink" || mode === "eraser") b.markDirty();
+      if (mode === "ink" || mode === "eraser" || bridge?.canvas.needsRedraw()) b.markDirty();
     },
-    onHoverEnd: () => {
+    onHoverEnd: (enteredWidgetOverlay) => {
       b.setHoverPos(null);
+      const bridge = b.getBridge();
+      if (!enteredWidgetOverlay) {
+        bridge?.canvas.clearHover();
+        if (b.onHoverChanged) b.onHoverChanged();
+        else b.onOverlayChanged();
+      }
       b.markDirty();
     },
     isActive: b.isActive,

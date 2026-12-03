@@ -157,6 +157,47 @@ export function projectWidgetPointToCanvas(
   return { x: cx + rx * cos - ry * sin, y: cy + rx * sin + ry * cos };
 }
 
+/** True when an event target lives inside a mounted DOM widget wrapper or HTML-in-Canvas drawable host. */
+export function isWidgetOverlayTarget(target: EventTarget | null): boolean {
+  return (
+    typeof Element !== "undefined" &&
+    target instanceof Element &&
+    target.closest("[data-widget-id], [data-widget-drawable]") !== null
+  );
+}
+
+export interface WidgetHoverBridgeDeps {
+  getCanvasEl: () => EventTarget | undefined;
+  readOrigin: () => { left: number; top: number } | null;
+  canHover: () => boolean;
+  forwardHover: (sx: number, sy: number) => boolean;
+  clearHover: () => boolean;
+  onRedrawNeeded: () => void;
+}
+
+/** Coordinate seamless canvas hover handoff across live DOM/iframe widget overlays and the canvas hover bridge. */
+export function createWidgetHoverBridge(deps: WidgetHoverBridgeDeps): {
+  notifyHoverPoint: (canvasX: number, canvasY: number) => void;
+  notifyHoverClient: (clientX: number, clientY: number) => void;
+  notifyHoverLeave: (relatedTarget: EventTarget | null) => void;
+} {
+  const notifyHoverPoint = (canvasX: number, canvasY: number): void => {
+    if (!deps.canHover()) return;
+    if (deps.forwardHover(canvasX, canvasY)) deps.onRedrawNeeded();
+  };
+  return {
+    notifyHoverPoint,
+    notifyHoverClient: (clientX, clientY) => {
+      const origin = deps.readOrigin();
+      if (origin) notifyHoverPoint(clientX - origin.left, clientY - origin.top);
+    },
+    notifyHoverLeave: (relatedTarget) => {
+      if (relatedTarget === deps.getCanvasEl() || isWidgetOverlayTarget(relatedTarget)) return;
+      if (deps.clearHover()) deps.onRedrawNeeded();
+    },
+  };
+}
+
 /**
  * Performance-budgeted LRU pool deciding which visible HTML widgets stay mounted live in DOM.
  *

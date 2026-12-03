@@ -15,6 +15,7 @@
   import {
     parseWidgetPointerMessage,
     parseWidgetWheelMessage,
+    projectWidgetPointToCanvas,
     unscaleWidgetWheelDeltas,
     type WidgetPointerPayload,
     type WidgetWheelPayload,
@@ -192,8 +193,13 @@
         host.notifyInteracted(id);
       },
     );
+    const onHostEnter = (e: PointerEvent): void => {
+      host.notifyHoverClient?.(e.clientX, e.clientY);
+    };
+    pair.hostEl.addEventListener("pointerenter", onHostEnter, { passive: true });
     liveHostPair = pair;
     return () => {
+      pair.hostEl.removeEventListener("pointerenter", onHostEnter);
       stopActivity();
       stopResize();
       stopRepaintObs?.();
@@ -335,6 +341,8 @@
     const ptr = parseWidgetPointerMessage(data);
     if (ptr !== null) {
       p.onPointer?.(p.widget, ptr);
+      const projected = projectWidgetPointToCanvas(p.widget, ptr.x, ptr.y);
+      p.liveCanvasHost?.notifyHoverPoint?.(projected.x, projected.y);
       return true;
     }
     return false;
@@ -375,6 +383,8 @@
   {#if !p.liveInCanvas}
     <div
       data-canvas-embed
+      onpointerenter={(e) => p.liveCanvasHost?.notifyHoverClient?.(e.clientX, e.clientY)}
+      onpointerleave={(e) => p.liveCanvasHost?.notifyHoverLeave?.(e.relatedTarget)}
       class="relative h-full w-full overflow-hidden rounded-[inherit] bg-transparent transition-opacity duration-75 {surfaceInteractive
         ? 'pointer-events-auto'
         : 'pointer-events-none'} {isReady ? 'opacity-100' : 'opacity-0'}"

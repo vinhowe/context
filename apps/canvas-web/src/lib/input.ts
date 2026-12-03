@@ -23,6 +23,7 @@ import {
   type ToolMode,
 } from "#lib/pointer-modifiers";
 import { MultiTouchTracker } from "#lib/touch-gesture";
+import { isWidgetOverlayTarget } from "#lib/widget-live-budget";
 
 export type { PointerDownArgs, RawKeyEvent, ToolMode };
 
@@ -37,7 +38,7 @@ interface InputCallbacks {
   onPointerCancel: () => void;
   onResetModifiers: () => void;
   onHover: (x: number, y: number, mods: number) => void;
-  onHoverEnd: () => void;
+  onHoverEnd: (enteredWidgetOverlay?: boolean) => void;
   isActive?: (() => boolean) | undefined;
   onScheduleFrame?: (() => void) | undefined;
 }
@@ -88,9 +89,9 @@ export class CanvasInputController {
     this.canvas.addEventListener("pointercancel", (e) => this.handlePointerCancel(e), { signal });
     this.canvas.addEventListener(
       "pointerleave",
-      () => {
+      (e: PointerEvent) => {
         this.lastHover = null;
-        this.cb.onHoverEnd();
+        this.cb.onHoverEnd(isWidgetOverlayTarget(e.relatedTarget));
       },
       { signal },
     );

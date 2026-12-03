@@ -9,7 +9,7 @@ use crate::keymap::MOD_PRIMARY;
 use crate::state::{
     InputModality, ResizeHandle, RotateCorner, SelectionHandleHit, ToolMode, ToolState,
 };
-use crate::widget_header::{WidgetHeaderPart, hit_widget_header_part};
+use crate::widget_header::{WidgetHeaderPart, hit_visible_widget_header_part};
 use canvas_math::{Camera, Rect, Vec2};
 
 const CONNECTOR_HANDLE_HIT_FINE_PX: f64 = 15.0;
@@ -127,12 +127,7 @@ fn resolve_select_hover_cursor(
     selection_world: Option<(Rect, f64)>,
 ) -> &'static str {
     let world = engine.camera.screen_to_world(pos);
-    if let Some((_, part)) = hit_widget_header_part(
-        &engine.sync.view_doc,
-        world,
-        engine.camera.zoom,
-        Some(&engine.scratch.inline_cache),
-    ) {
+    if let Some((_, part)) = hit_visible_widget_header_part(engine, world) {
         return match part {
             WidgetHeaderPart::Pause => "pointer",
             WidgetHeaderPart::Drag => "grab",

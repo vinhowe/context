@@ -8,9 +8,10 @@ use crate::canvas_icons::{CanvasIcon, IconCmd, canvas_icon_commands};
 use crate::frame::{RectOpSpec, push_rect_op_with_mode, safe_linear_srgb, surface_oklch};
 use crate::geometry::node_local_to_world;
 use crate::slug::SlugGlyphKey;
+use crate::state::ToolState;
 use crate::widget_header::{
-    WIDGET_HEADER_TITLE_PX, WidgetHeaderLayout, shaped_title_px, widget_header_display_title,
-    widget_header_layout_measured,
+    WIDGET_HEADER_TITLE_PX, WidgetHeaderLayout, WidgetHeaderVisibility, is_widget_header_visible,
+    shaped_title_px, widget_header_display_title, widget_header_layout_measured,
 };
 use canvas_layout::{RunKind, baseline_from_top_for_font};
 use canvas_math::{Camera, LinearRgb, Oklch, Rect, Vec2};
@@ -110,7 +111,20 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
 
     #[expect(clippy::cast_possible_truncation, reason = "GPU widget pill f32")]
     fn pack_widget_header_pill(&mut self, node: &Node) {
-        if self.env.inline_edit.widget.as_ref() == Some(&node.id) {
+        let interacting_widget = match self.env.tool {
+            ToolState::InteractingWidget { node_id } => Some(node_id),
+            _ => None,
+        };
+        let vis = WidgetHeaderVisibility {
+            selection: self.env.selection,
+            paused: self.env.paused_widgets,
+            hovered_node: self.env.hovered_node,
+            interacting_widget,
+            editing_widget: self.env.inline_edit.widget.as_ref(),
+        };
+        if self.env.inline_edit.widget.as_ref() == Some(&node.id)
+            || !is_widget_header_visible(node, &vis)
+        {
             return;
         }
         let NodeKind::Widget {

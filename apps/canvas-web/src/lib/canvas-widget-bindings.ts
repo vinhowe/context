@@ -15,6 +15,7 @@ import {
   type WidgetViewState,
 } from "#lib/widget-session";
 import {
+  createWidgetHoverBridge,
   projectWidgetPointToCanvas,
   scheduleBrowserIdleCapture,
   type WidgetWheelPayload,
@@ -130,6 +131,9 @@ export interface LiveHtmlInCanvasHost {
   notifySliceChanged: (nodeId: string, uvRect: LiveDrawableUvRect) => void;
   notifyRepaint: (nodeId: string) => void;
   notifyInteracted: (nodeId: string) => void;
+  notifyHoverPoint?: (canvasX: number, canvasY: number) => void;
+  notifyHoverClient?: (clientX: number, clientY: number) => void;
+  notifyHoverLeave?: (relatedTarget: EventTarget | null) => void;
   setPaused: (nodeId: string, paused: boolean) => void;
   togglePaused: (nodeId: string) => void;
 }
@@ -231,7 +235,26 @@ function buildBoundWidgetController(
 function buildLiveCanvasHost(
   deps: CanvasWidgetBindingDeps,
   onInteracted: (nodeId: string) => void,
+  readOrigin: () => { left: number; top: number } | null,
 ): LiveHtmlInCanvasHost {
+  const hoverBridge = createWidgetHoverBridge({
+    getCanvasEl: deps.getCanvasEl,
+    readOrigin,
+    canHover: () => deps.isSelectReady() && !deps.isCaptureBusy?.(),
+    forwardHover: (sx, sy) => {
+      const bridge = deps.getBridge();
+      if (!bridge) return false;
+      bridge.canvas.pointerHoverUnified(sx, sy, 0);
+      return bridge.canvas.needsRedraw();
+    },
+    clearHover: () => {
+      const bridge = deps.getBridge();
+      if (!bridge) return false;
+      bridge.canvas.clearHover();
+      return bridge.canvas.needsRedraw();
+    },
+    onRedrawNeeded: deps.onOverlayChanged,
+  });
   return {
     getCanvasEl: deps.getCanvasEl,
     registerElement: (nodeId, element, opts) => deps.getRenderer()?.registerLiveWidgetElement?.(nodeId, element, opts),
@@ -241,6 +264,7 @@ function buildLiveCanvasHost(
     notifySliceChanged: (nodeId, uvRect) => deps.getRenderer()?.setLiveWidgetSlice?.(nodeId, uvRect),
     notifyRepaint: (nodeId) => deps.getRenderer()?.notifyLiveWidgetRepaint?.(nodeId),
     notifyInteracted: onInteracted,
+    ...hoverBridge,
     setPaused: (nodeId, paused) => {
       if (deps.getBridge()?.setWidgetPaused(nodeId, paused)) deps.onOverlayChanged();
     },
@@ -296,7 +320,7 @@ export function createCanvasWidgetBindings(deps: CanvasWidgetBindingDeps): Canva
     widgetActions: buildWidgetActions(widgetCtrl),
     widgetTap,
     onWidgetWheel: (widget, wheel) => forwardWidgetWheel(deps.getCanvasEl(), readOrigin(), widget, wheel),
-    liveCanvasHost: buildLiveCanvasHost(deps, handleWidgetInteracted),
+    liveCanvasHost: buildLiveCanvasHost(deps, handleWidgetInteracted, readOrigin),
     attachGestureRoot: (el) => arbiter.attachRoot(el),
     resetGestures: () => arbiter.reset(),
     setOverlayCanvas: (el) => {

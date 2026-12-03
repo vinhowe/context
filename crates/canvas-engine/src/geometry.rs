@@ -447,10 +447,8 @@ pub(crate) fn hit_test_deep_node_with_layout(
     let tol = 7.0 / Camera::clamped_zoom(zoom);
     let nodes = sorted_nodes_asc(doc);
 
-    // 1. Section & widget header pills take priority so users can always grab/drag cleanly.
-    if let Some(id) = hit_section_header(&nodes, world)
-        .or_else(|| crate::widget_header::hit_widget_header_drag_nodes(&nodes, world, zoom))
-    {
+    // 1. Section title pills take priority so users can always grab/drag sections cleanly.
+    if let Some(id) = hit_section_header(&nodes, world) {
         return Some(id);
     }
 
@@ -553,9 +551,7 @@ pub(crate) fn hit_test_context_menu_node_with_layout(
     let tol = 7.0 / Camera::clamped_zoom(zoom);
     let nodes = sorted_nodes_asc(doc);
 
-    if let Some(id) = hit_section_header(&nodes, world)
-        .or_else(|| crate::widget_header::hit_widget_header_drag_nodes(&nodes, world, zoom))
-    {
+    if let Some(id) = hit_section_header(&nodes, world) {
         return Some(selectable_unit_for(doc, &id, entered_group));
     }
     if let Some(id) = hit_unlocked_content(doc, (text, layout), &nodes, world, tol) {

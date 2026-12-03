@@ -402,7 +402,8 @@ fn prepare_frame_stays_within_two_ms_budget_with_widgets_and_ocr_ink() {
     let start = std::time::Instant::now();
     for _ in 0..50 {
         let frame = engine.prepare_frame(vp);
-        assert_eq!(frame.rect_count(), 360);
+        // 60 idle widgets (4 card/badge rects each; contextual header pills stay hidden at rest).
+        assert_eq!(frame.rect_count(), 240);
     }
     let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0 / 50.0;
     assert!(

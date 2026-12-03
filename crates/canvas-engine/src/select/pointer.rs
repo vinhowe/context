@@ -20,46 +20,77 @@ use crate::geometry::{
 use crate::hierarchy::finish_create_section;
 use crate::keymap::{MOD_ALT, MOD_PRIMARY, MOD_SHIFT};
 use crate::state::{CreatingConnectorState, SelectionHandleHit, ToolMode, ToolState};
-use crate::widget_header::{WidgetHeaderPart, hit_widget_header_part};
+use crate::widget_header::{
+    WidgetHeaderPart, hit_visible_widget_header_bridge, hit_visible_widget_header_part,
+};
 use canvas_math::{Camera, Vec2};
 use canvas_schema::{ConnectorEndpoint, NodeId};
 use canvas_sync::BoardDoc;
 use std::collections::BTreeSet;
+
+fn hovered_header_part(engine: &CanvasEngine) -> Option<(NodeId, WidgetHeaderPart)> {
+    let screen = engine.hover_screen?;
+    let world = engine.camera.screen_to_world(screen);
+    crate::is_bounded_world(world)
+        .then(|| hit_visible_widget_header_part(engine, world))
+        .flatten()
+}
 
 /// Update hovered node & cursor hint when moving pointer in `Select`, `Text`, `Lasso`, `Section`, or `Connector` mode.
 pub fn update_hover(engine: &mut CanvasEngine, screen: Vec2, mods: u8) {
     if !screen.is_finite() || !matches!(engine.tool, ToolState::Idle) {
         return;
     }
+    let prev_hovered = engine.hovered_node.clone();
+    let prev_part = hovered_header_part(engine);
     engine.hover_screen = Some(screen);
     engine.hover_mods = mods;
-    if engine.tool_mode == ToolMode::Select {
-        let world = engine.camera.screen_to_world(screen);
-        if !crate::is_bounded_world(world) {
-            engine.hovered_node = None;
-            return;
+    engine.hovered_node = resolve_hover_node(engine, screen, mods);
+    if engine.hovered_node != prev_hovered || hovered_header_part(engine) != prev_part {
+        engine.needs_redraw = true;
+    }
+}
+
+impl CanvasEngine {
+    /// Clear pointer hover state when the cursor leaves the canvas viewport or enters non-canvas chrome.
+    pub fn clear_hover(&mut self) {
+        let had_hover = self.hovered_node.is_some() || self.hover_screen.is_some();
+        self.hovered_node = None;
+        self.hover_screen = None;
+        if had_hover {
+            self.needs_redraw = true;
         }
-        let deep = (mods & MOD_PRIMARY) != 0;
-        let hook = Some(engine.layout_hook());
-        engine.hovered_node = if deep {
-            hit_test_deep_node_with_layout(
-                &engine.sync.view_doc,
-                &engine.sync.text,
-                world,
-                engine.camera.zoom,
-                hook,
-            )
-        } else {
-            hit_test_node_with_layout(
-                &engine.sync.view_doc,
-                &engine.sync.text,
-                world,
-                (engine.camera.zoom, engine.entered_group.as_ref()),
-                hook,
-            )
-        };
+    }
+}
+
+fn resolve_hover_node(engine: &CanvasEngine, screen: Vec2, mods: u8) -> Option<NodeId> {
+    if engine.tool_mode != ToolMode::Select {
+        return None;
+    }
+    let world = engine.camera.screen_to_world(screen);
+    if !crate::is_bounded_world(world) {
+        return None;
+    }
+    if let Some(widget_id) = hit_visible_widget_header_bridge(engine, world) {
+        return Some(widget_id);
+    }
+    let hook = Some(engine.layout_hook());
+    if (mods & MOD_PRIMARY) != 0 {
+        hit_test_deep_node_with_layout(
+            &engine.sync.view_doc,
+            &engine.sync.text,
+            world,
+            engine.camera.zoom,
+            hook,
+        )
     } else {
-        engine.hovered_node = None;
+        hit_test_node_with_layout(
+            &engine.sync.view_doc,
+            &engine.sync.text,
+            world,
+            (engine.camera.zoom, engine.entered_group.as_ref()),
+            hook,
+        )
     }
 }
 
@@ -192,14 +223,9 @@ fn pointer_down_select(engine: &mut CanvasEngine, screen: Vec2, world: Vec2, mod
     let shift = (mods & MOD_SHIFT) != 0;
     let deep = (mods & MOD_PRIMARY) != 0;
 
-    // 0. Widget GPU header pills sit 4px above the top edge; handle pause toggle & drag zone
+    // 0. Revealed widget GPU header pills sit 4px above the top edge; handle pause toggle & drag zone
     //    before selection resize/rotate handles so the pill never collides with top/NW handles.
-    let header_hit = hit_widget_header_part(
-        &engine.sync.view_doc,
-        world,
-        engine.camera.zoom,
-        Some(&engine.scratch.inline_cache),
-    );
+    let header_hit = hit_visible_widget_header_part(engine, world);
     if let Some((widget_id, WidgetHeaderPart::Pause)) = header_hit {
         let _ = engine.toggle_widget_paused(&widget_id);
         return;

@@ -7,8 +7,8 @@ use crate::scene::EffectiveScene;
 use crate::state::ToolState;
 use canvas_math::{Camera, Rect, Vec2};
 use canvas_schema::{Command, Node, NodeId, NodeKind};
-use canvas_sync::BoardDoc;
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 
 pub(crate) const WIDGET_HEADER_HEIGHT_PX: f64 = 24.0;
 pub(crate) const WIDGET_HEADER_GAP_PX: f64 = 4.0;
@@ -220,21 +220,92 @@ pub(crate) fn widget_header_intersects(
     .is_some_and(|h| h.pill.intersects(view_world))
 }
 
-/// Hit-test the top-most widget header pill (either its drag zone or pause toggle button).
+/// Canonical visibility inputs for contextual widget header pills.
+pub(crate) struct WidgetHeaderVisibility<'a> {
+    pub(crate) selection: &'a BTreeSet<NodeId>,
+    pub(crate) paused: &'a BTreeSet<NodeId>,
+    pub(crate) hovered_node: Option<&'a NodeId>,
+    pub(crate) interacting_widget: Option<&'a NodeId>,
+    pub(crate) editing_widget: Option<&'a NodeId>,
+}
+
+impl<'a> WidgetHeaderVisibility<'a> {
+    #[must_use]
+    pub(crate) fn from_engine(engine: &'a CanvasEngine) -> Self {
+        let interacting_widget = match &engine.tool {
+            ToolState::InteractingWidget { node_id } => Some(node_id),
+            _ => None,
+        };
+        Self {
+            selection: &engine.selection,
+            paused: &engine.paused_widgets,
+            hovered_node: engine.hovered_node.as_ref(),
+            interacting_widget,
+            editing_widget: engine.inline_edit.widget.as_ref(),
+        }
+    }
+}
+
+/// True when a widget's floating GPU header pill should be revealed (and hit-testable).
+/// Keeps boards clean at rest while surfacing chrome on hover, selection, pause, interaction, edit, or error.
 #[must_use]
-pub(crate) fn hit_widget_header_part(
-    doc: &BoardDoc,
-    world: Vec2,
+pub(crate) fn is_widget_header_visible(node: &Node, vis: &WidgetHeaderVisibility<'_>) -> bool {
+    let NodeKind::Widget { error_message, .. } = &node.kind else {
+        return false;
+    };
+    let has_error = error_message
+        .as_deref()
+        .map(str::trim)
+        .is_some_and(|s| !s.is_empty());
+    vis.selection.contains(&node.id)
+        || vis.paused.contains(&node.id)
+        || vis.hovered_node == Some(&node.id)
+        || vis.interacting_widget == Some(&node.id)
+        || vis.editing_widget == Some(&node.id)
+        || has_error
+}
+
+/// Extended rect covering a revealed widget pill plus the narrow gap bridging it to the widget's top edge,
+/// so moving from the widget body up onto its pill never drops hover or flickers.
+#[must_use]
+pub(crate) fn widget_header_bridge_rect(
+    layout: WidgetHeaderLayout,
+    aabb_top: f64,
     zoom: f64,
-    inline_cache: Option<&InlineTextCache>,
-) -> Option<(NodeId, WidgetHeaderPart)> {
-    let mut widgets: Vec<&Node> = doc
+) -> Rect {
+    let z = Camera::clamped_zoom(zoom);
+    let pad_x = 4.0 / z;
+    let bottom = aabb_top + 1.0 / z;
+    Rect::new(
+        layout.pill.x - pad_x,
+        layout.pill.y,
+        layout.pill.width + 2.0 * pad_x,
+        (bottom - layout.pill.y).max(layout.pill.height),
+    )
+}
+
+fn visible_unlocked_widgets_desc(engine: &CanvasEngine) -> Vec<&Node> {
+    let vis = WidgetHeaderVisibility::from_engine(engine);
+    let mut widgets: Vec<&Node> = engine
+        .sync
+        .view_doc
         .nodes
         .values()
-        .filter(|n| !n.is_locked() && matches!(n.kind, NodeKind::Widget { .. }))
+        .filter(|n| !n.is_locked() && is_widget_header_visible(n, &vis))
         .collect();
-    widgets.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
-    for node in widgets.into_iter().rev() {
+    widgets.sort_by(|a, b| b.z_order.cmp(&a.z_order).then_with(|| b.id.0.cmp(&a.id.0)));
+    widgets
+}
+
+/// Hit-test the top-most currently visible widget header pill (drag zone or pause toggle button).
+#[must_use]
+pub(crate) fn hit_visible_widget_header_part(
+    engine: &CanvasEngine,
+    world: Vec2,
+) -> Option<(NodeId, WidgetHeaderPart)> {
+    let zoom = engine.camera.zoom;
+    let inline_cache = Some(&engine.scratch.inline_cache);
+    for node in visible_unlocked_widgets_desc(engine) {
         let measured = cached_node_title_px(node, inline_cache);
         let Some(layout) =
             widget_header_layout_measured(node, (node.bounds, node.rotation_rad), zoom, measured)
@@ -254,22 +325,27 @@ pub(crate) fn hit_widget_header_part(
     None
 }
 
-/// Hit-test only the draggable portion of any unlocked widget header pill in descending z-order.
+/// Hit-test the top-most currently visible widget header pill or its narrow top-edge hover bridge.
 #[must_use]
-pub(crate) fn hit_widget_header_drag_nodes(
-    nodes: &[&Node],
+pub(crate) fn hit_visible_widget_header_bridge(
+    engine: &CanvasEngine,
     world: Vec2,
-    zoom: f64,
 ) -> Option<NodeId> {
-    nodes
-        .iter()
-        .rev()
-        .find(|n| {
-            !n.is_locked()
-                && widget_header_layout(n, n.bounds, n.rotation_rad, zoom)
-                    .is_some_and(|l| l.drag_rect.contains_point(world))
-        })
-        .map(|n| n.id.clone())
+    let zoom = engine.camera.zoom;
+    let inline_cache = Some(&engine.scratch.inline_cache);
+    for node in visible_unlocked_widgets_desc(engine) {
+        let measured = cached_node_title_px(node, inline_cache);
+        let Some(layout) =
+            widget_header_layout_measured(node, (node.bounds, node.rotation_rad), zoom, measured)
+        else {
+            continue;
+        };
+        let aabb = rotated_rect_aabb(node.bounds, node.rotation_rad);
+        if widget_header_bridge_rect(layout, aabb.y, zoom).contains_point(world) {
+            return Some(node.id.clone());
+        }
+    }
+    None
 }
 
 impl CanvasEngine {

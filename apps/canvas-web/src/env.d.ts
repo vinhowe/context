@@ -149,6 +149,7 @@ declare module "$canvas-wasm" {
     pointerMoveUnifiedBatch(packed: Float64Array, mods: number): void;
     pointerUpUnified(x: number, y: number, tsMs: number, pressure: number): void;
     pointerHoverUnified(screenX: number, screenY: number, mods: number): void;
+    clearHover(): void;
     visibleWidgetsJson(viewportW: number, viewportH: number): string;
     widgetHtml(nodeId: string): string | undefined;
     activeWidgetSessionJson(): string;

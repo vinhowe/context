@@ -2,9 +2,12 @@ use super::ContextAction;
 use super::overlay::selection_world_box;
 use crate::CanvasEngine;
 use crate::actions::{ActionId, context_action_for};
-use crate::geometry::{hit_test_context_menu_node_with_layout, world_to_node_local};
+use crate::geometry::{
+    hit_test_context_menu_node_with_layout, selectable_unit_for, world_to_node_local,
+};
 use crate::selection_style::{PropertyState, selected_aspect_lock, selected_media_lock};
 use crate::state::ToolState;
+use crate::widget_header::hit_visible_widget_header_part;
 use canvas_math::Vec2;
 
 /// Project contextual actions from `ActionRegistry` for the current selection (or empty canvas).
@@ -75,13 +78,20 @@ pub fn prepare_context_menu_at(
         }
         let world = engine.camera.screen_to_world(screen);
         if crate::is_bounded_world(world) {
-            if let Some(target_id) = hit_test_context_menu_node_with_layout(
-                &engine.sync.view_doc,
-                &engine.sync.text,
-                world,
-                (engine.camera.zoom, engine.entered_group.as_ref()),
-                Some(engine.layout_hook()),
-            ) {
+            let target_id = hit_visible_widget_header_part(engine, world)
+                .map(|(id, _)| {
+                    selectable_unit_for(&engine.sync.view_doc, &id, engine.entered_group.as_ref())
+                })
+                .or_else(|| {
+                    hit_test_context_menu_node_with_layout(
+                        &engine.sync.view_doc,
+                        &engine.sync.text,
+                        world,
+                        (engine.camera.zoom, engine.entered_group.as_ref()),
+                        Some(engine.layout_hook()),
+                    )
+                });
+            if let Some(target_id) = target_id {
                 if !engine.selection.contains(&target_id) {
                     engine.selection.clear();
                     engine.selection.insert(target_id);
