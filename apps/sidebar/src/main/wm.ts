@@ -61,32 +61,47 @@ export function loadNative(dir: string): NativeWM | null {
 
 export interface Layout {
   display: Display;
+  /** Reserved edge strip that pinned windows stay clear of (panel + breathing gap). */
   strip: Rectangle;
+  /** Floating rounded sidebar window bounds, inset from screen edges and the strip's inner edge. */
+  panel: Rectangle;
   usable: Rectangle;
 }
 
-/** The strip hugs one edge of the display's work area (menu bar and Dock excluded); other windows
- *  get the rest. */
+/** Breathing margin around the floating rounded sidebar panel (top, bottom, outer, and inner edges). */
+export const PANEL_INSET = 8;
+
+/** The sidebar floats as a rounded panel inset from one edge of the display's work area (menu bar
+ *  and Dock excluded); `strip` reserves the panel plus its breathing margin so tiled windows stay
+ *  clear on all sides. */
 export function computeLayout(display: Display, side: Side, width: number): Layout {
   const wa = display.workArea;
-  const w = Math.max(240, Math.min(Math.round(width), Math.floor(wa.width / 2)));
+  const maxW = Math.max(240, Math.floor(wa.width / 2) - 2 * PANEL_INSET);
+  const w = Math.max(240, Math.min(Math.round(width), maxW));
+  const stripW = Math.min(wa.width, w + 2 * PANEL_INSET);
   const strip =
     side === "right"
-      ? { x: wa.x + wa.width - w, y: wa.y, width: w, height: wa.height }
-      : { x: wa.x, y: wa.y, width: w, height: wa.height };
+      ? { x: wa.x + wa.width - stripW, y: wa.y, width: stripW, height: wa.height }
+      : { x: wa.x, y: wa.y, width: stripW, height: wa.height };
+  const panel = {
+    x: side === "right" ? wa.x + wa.width - PANEL_INSET - w : wa.x + PANEL_INSET,
+    y: wa.y + PANEL_INSET,
+    width: w,
+    height: Math.max(200, wa.height - 2 * PANEL_INSET),
+  };
   const usable =
     side === "right"
-      ? { x: wa.x, y: wa.y, width: wa.width - w, height: wa.height }
-      : { x: wa.x + w, y: wa.y, width: wa.width - w, height: wa.height };
-  return { display, strip, usable };
+      ? { x: wa.x, y: wa.y, width: wa.width - stripW, height: wa.height }
+      : { x: wa.x + stripW, y: wa.y, width: wa.width - stripW, height: wa.height };
+  return { display, strip, panel, usable };
 }
 
-/** The window over `columns` panes of the strip's width (the renderer's panes, panes.svelte.ts):
+/** The window over `columns` panes of the panel's width (the renderer's panes, panes.svelte.ts):
  *  growing away from the screen's edge, over other windows, while the strip they're kept out of
  *  stays as it is. */
-export function widened(strip: Rectangle, side: Side, columns: number): Rectangle {
-  const width = strip.width * Math.max(1, columns);
-  return { ...strip, width, x: side === "right" ? strip.x + strip.width - width : strip.x };
+export function widened(panel: Rectangle, side: Side, columns: number): Rectangle {
+  const width = panel.width * Math.max(1, columns);
+  return { ...panel, width, x: side === "right" ? panel.x + panel.width - width : panel.x };
 }
 
 /** The sidebar lives on the primary display (the one with the menu bar). */

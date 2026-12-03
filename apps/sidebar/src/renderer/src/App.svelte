@@ -51,8 +51,7 @@
   bind:this={ui.root}
   tabindex="-1"
   style:padding-top={ui.inset ? `${String(ui.inset)}px` : undefined}
-  class="relative flex h-screen min-w-0 flex-col bg-background text-[13px]/[1.45] text-foreground outline-none select-none
-  {ui.status?.side === 'left' ? 'border-r' : 'border-l'} border-sidebar-border"
+  class="relative flex h-screen min-w-0 flex-col bg-background text-[13px]/[1.45] text-foreground outline-none select-none"
 >
   <!-- The panes (panes.svelte.ts), the one with the keyboard among them: stacked in the strip, or
        wide (gl), side by side, each the strip's width, the window grown over the screen. -->
@@ -82,6 +81,9 @@
   <DevOverlay app="sidebar" transport={reviewTransport} anchor="bottom-right" offset={{ x: 10, y: 72 }} />
   <!-- Has the keyboard: a frame round the whole window, so typing here is never a surprise. -->
   {#if ui.windowFocused && !ui.bare}
-    <div aria-hidden="true" class="pointer-events-none absolute inset-0 z-50 ring-2 ring-primary ring-inset"></div>
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-0 z-50 rounded-dock ring-2 ring-primary ring-inset"
+    ></div>
   {/if}
 </div>
