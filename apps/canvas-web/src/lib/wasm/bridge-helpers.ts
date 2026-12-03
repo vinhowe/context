@@ -79,12 +79,12 @@ function parseJsonCall(read: () => string): unknown {
   }
 }
 
-function sliceF32(memory: WebAssembly.Memory, ptr: number, count: number): Float32Array {
-  return count > 0 ? new Float32Array(memory.buffer, ptr, count) : new Float32Array(0);
+function sliceF32(buf: ArrayBuffer, ptr: number, count: number): Float32Array {
+  return count > 0 ? new Float32Array(buf, ptr, count) : new Float32Array(0);
 }
 
-function sliceU32(memory: WebAssembly.Memory, ptr: number, count: number): Uint32Array {
-  return count > 0 ? new Uint32Array(memory.buffer, ptr, count) : new Uint32Array(0);
+function sliceU32(buf: ArrayBuffer, ptr: number, count: number): Uint32Array {
+  return count > 0 ? new Uint32Array(buf, ptr, count) : new Uint32Array(0);
 }
 
 export interface ImageAssetsCache {
@@ -111,14 +111,33 @@ function readImageAssets(
   return parsed;
 }
 
+/**
+ * Phase 2 (pure read-only): borrow all zero-copy linear-memory views from a single `memory.buffer`
+ * snapshot using scalar pointer/length getters only. Never call any allocating WASM method here
+ * (e.g. `*Json()` or `prepareFrame`), or `memory.grow()` will detach the returned views.
+ */
+function sliceFrameBuffers(canvas: WasmCanvas, memory: WebAssembly.Memory, imageQuadCount: number) {
+  const buf = memory.buffer;
+  const drawOps = sliceF32(buf, canvas.drawOpDataPtr(), canvas.drawOpFloatCount());
+  return {
+    rects: sliceF32(buf, canvas.rectDataPtr(), canvas.rectFloatCount()),
+    inkSegments: sliceF32(buf, canvas.inkDataPtr(), canvas.inkFloatCount()),
+    drawOps,
+    overlayDrawOpStart: canvas.overlayDrawOpStart?.() ?? drawOps.length,
+    glyphs: sliceF32(buf, canvas.glyphDataPtr(), canvas.glyphFloatCount()),
+    slugCurves: sliceF32(buf, canvas.slugCurveDataPtr(), canvas.slugCurveFloatCount()),
+    slugBands: sliceU32(buf, canvas.slugBandDataPtr(), canvas.slugBandU32Count()),
+    imageQuads: sliceF32(buf, canvas.imageQuadDataPtr(), imageQuadCount),
+  };
+}
+
 export function buildFrameView(
   canvas: WasmCanvas,
   memory: WebAssembly.Memory,
   query: FrameQuery,
   assetCache: ImageAssetsCache,
 ): FrameView {
-  // prepareFrame may grow WASM linear memory and detach any earlier ArrayBuffer, so read
-  // `memory.buffer` only after preparation finishes (inside sliceF32 / sliceU32).
+  // Phase 1: run all mutating / allocating WASM calls (any of which may trigger `memory.grow()`).
   if (Number.isFinite(query.dpr) && query.dpr > 0 && query.dpr !== assetCache.lastDpr) {
     assetCache.lastDpr = query.dpr;
     canvas.setDpr(query.dpr);
@@ -133,12 +152,10 @@ export function buildFrameView(
   }
   const imageQuadCount = canvas.imageQuadFloatCount();
   const imageAssetsEpoch = canvas.imageAssetsEpoch();
-  // Read `imageAssets` BEFORE slicing linear memory: `imageAssetsJson()` allocates a JSON string
-  // (including large base64 snapshot URLs) inside WASM, which can call `memory.grow()` and detach
-  // any `Float32Array` / `Uint32Array` views created earlier.
   const imageAssets = readImageAssets(canvas, imageQuadCount, imageAssetsEpoch, assetCache);
-  const imageQuads = sliceF32(memory, canvas.imageQuadDataPtr(), imageQuadCount);
-  const drawOps = sliceF32(memory, canvas.drawOpDataPtr(), canvas.drawOpFloatCount());
+
+  // Phase 2: pure read-only linear-memory slicing after all WASM allocations have completed.
+  const buffers = sliceFrameBuffers(canvas, memory, imageQuadCount);
   return {
     originX: canvas.cameraOriginX(),
     originY: canvas.cameraOriginY(),
@@ -147,15 +164,8 @@ export function buildFrameView(
     viewportH: query.viewportH,
     dpr: query.dpr,
     isDark: query.isDark,
-    rects: sliceF32(memory, canvas.rectDataPtr(), canvas.rectFloatCount()),
-    inkSegments: sliceF32(memory, canvas.inkDataPtr(), canvas.inkFloatCount()),
-    drawOps,
-    overlayDrawOpStart: canvas.overlayDrawOpStart?.() ?? drawOps.length,
-    glyphs: sliceF32(memory, canvas.glyphDataPtr(), canvas.glyphFloatCount()),
-    slugCurves: sliceF32(memory, canvas.slugCurveDataPtr(), canvas.slugCurveFloatCount()),
-    slugBands: sliceU32(memory, canvas.slugBandDataPtr(), canvas.slugBandU32Count()),
+    ...buffers,
     slugEpoch: (assetCache.bridgeSeq << 32n) | (canvas.slugEpoch() & 0xffff_ffffn),
-    imageQuads,
     imageAssets,
     imageAssetsEpoch,
     reticle: query.reticle,

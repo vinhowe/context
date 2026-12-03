@@ -183,7 +183,7 @@
     <browser-action-list
       class="ctx-browser-actions"
       partition={BROWSER_PARTITION}
-      tab={activeTabId !== null && activeTabId > 0 ? String(activeTabId) : undefined}
+      tab={activeTabId !== null && activeTabId > 0 ? activeTabId : undefined}
       alignment="bottom right"
     ></browser-action-list>
   </div>

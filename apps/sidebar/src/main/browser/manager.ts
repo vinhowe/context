@@ -7,7 +7,7 @@ import {
   type WebContents,
   type WebContentsView,
 } from "electron";
-import type { ElectronChromeExtensions } from "electron-chrome-extensions";
+import { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type {
   BrowserActionResult,
   BrowserExtensionLogEntry,
@@ -64,6 +64,7 @@ export class BrowserManager {
     const userDataDir = app.getPath("userData");
     this.browserSession = session.fromPartition(BROWSER_PARTITION);
     this.browserSession.setUserAgent(chromeUserAgent());
+    ElectronChromeExtensions.handleCRXProtocol(this.browserSession);
     this.permissions = new BrowserPermissionStore(userDataDir);
     this.sessionStore = new BrowserSessionStore(userDataDir);
     this.overlays = this.createOverlayHost();
@@ -75,6 +76,7 @@ export class BrowserManager {
       () => this.push("browser:downloads", this.downloads.list()),
     );
     this.extensions = this.createExtensionHost();
+    this.chromeExtensions = this.extensions.chromeExtensions;
     installDisplayMediaPicker(this.browserSession, this.overlays, () => this.pool.captureableTabs());
     this.stopDialogs = installBrowserDialogs({
       getParent: () => this.ensureHost(),
@@ -161,8 +163,7 @@ export class BrowserManager {
       clearTimeout(this.bootTimer);
       this.bootTimer = null;
     }
-    this.readyPromise ??= this.extensions.init().then((ext) => {
-      this.chromeExtensions = ext;
+    this.readyPromise ??= this.extensions.init().then(() => {
       this.push("browser:extensions", this.extensions.listExtensions());
       this.push("browser:ext-logs", this.extensions.listLogs());
     });

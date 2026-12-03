@@ -223,7 +223,10 @@ export function buildRendererDiagnostics(
 }
 
 /** Attach minimal, zero-overhead `uncapturederror` + `device.lost` telemetry to a `GPUDevice`. */
-export function attachGpuErrorTelemetry(device: GpuDeviceLike): GpuErrorTracker {
+export function attachGpuErrorTelemetry(
+  device: GpuDeviceLike,
+  onDeviceLost?: (reason: string) => void,
+): GpuErrorTracker {
   const tracker: GpuErrorTracker = { gpuErrorCount: 0, lastGpuError: null, deviceLostReason: null };
   device.addEventListener?.("uncapturederror", (ev) => {
     const msg = ev.error?.message ?? "Unknown WebGPU error";
@@ -235,7 +238,8 @@ export function attachGpuErrorTelemetry(device: GpuDeviceLike): GpuErrorTracker 
     if (info.reason === "destroyed") return;
     const reason = (info.message?.length ? info.message : info.reason) ?? "lost";
     tracker.deviceLostReason = reason;
-    console.error("[canvas-web] WebGPU device lost:", reason);
+    if (onDeviceLost) onDeviceLost(reason);
+    else console.error("[canvas-web] WebGPU device lost:", reason);
   });
   return tracker;
 }

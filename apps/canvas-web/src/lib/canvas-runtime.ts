@@ -184,6 +184,10 @@ function createRuntimeSession(
       onRemoteUpdate: session.commitAndDirty,
       onBoardDeletedNotice: (title) => session.setBoardDeletedNotice(title),
       onRendererError: (msg) => session.setGpuError(msg),
+      onRendererRecovered: () => {
+        session.resetOverlays();
+        session.commitAndDirty();
+      },
       resetOverlays: () => {
         resetMediaImportUi();
         session.resetOverlays();

@@ -4,10 +4,10 @@
 // counts as a tap. NSEvent monitors on the main run loop: the global one sees keys going to
 // other apps (with Accessibility trust), the local one keys coming to our own windows.
 #include <node_api.h>
-#include <os/lock.h>
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
 #import "taps.h"
+#import "tsfn.h"
 
 enum { TapDown = 0, TapUp = 1, TapOther = 2, OptionDown = 3, OptionUp = 4 };
 typedef struct {
@@ -29,8 +29,7 @@ static const NSUInteger kLeftOptionBit = 0x20;
 static const NSEventModifierFlags kNotWithOption =
     NSEventModifierFlagShift | NSEventModifierFlagControl | NSEventModifierFlagCommand | NSEventModifierFlagFunction;
 
-static os_unfair_lock gTapsLock = OS_UNFAIR_LOCK_INIT;
-static napi_threadsafe_function gTaps = NULL;
+static NativeTsfn *gTaps = NULL;
 static id gGlobal = nil;
 static id gLocal = nil;
 static BOOL gRightDown = NO;
@@ -52,14 +51,11 @@ static void callJs(napi_env env, napi_value cb, void *context, void *data) {
 }
 
 static void report(int kind, NSTimeInterval at) {
+  if (!gTaps) return;
   Tap *t = malloc(sizeof *t);
   t->kind = kind;
   t->ms = at * 1000;
-  napi_status status = napi_closing;
-  os_unfair_lock_lock(&gTapsLock);
-  if (gTaps) status = napi_call_threadsafe_function(gTaps, t, napi_tsfn_nonblocking);
-  os_unfair_lock_unlock(&gTapsLock);
-  if (status != napi_ok) free(t);
+  if (!tsfnCall(gTaps, t)) free(t);
 }
 
 /** Right ⌥ alone going down or up (whether it was is told apart from right ⌘). */
@@ -91,6 +87,17 @@ static void seen(NSEvent *e) {
   else report(TapOther, e.timestamp);
 }
 
+static void stopTapMonitors(void) {
+  if (gGlobal) {
+    [NSEvent removeMonitor:gGlobal];
+    gGlobal = nil;
+  }
+  if (gLocal) {
+    [NSEvent removeMonitor:gLocal];
+    gLocal = nil;
+  }
+}
+
 /** watchTaps(cb: (kind, at, now) => void): boolean — start reporting (once), with when it
  *  happened and when it's heard (ms since boot); whether keys going to other apps can be seen
  *  (Accessibility trust). */
@@ -98,18 +105,7 @@ napi_value WatchTaps(napi_env env, napi_callback_info info) {
   size_t argc = 1;
   napi_value argv[1];
   napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
-  napi_value name;
-  napi_create_string_utf8(env, "taps", NAPI_AUTO_LENGTH, &name);
-  napi_threadsafe_function created = NULL;
-  os_unfair_lock_lock(&gTapsLock);
-  BOOL shouldCreate = (argc > 0 && !gTaps);
-  os_unfair_lock_unlock(&gTapsLock);
-  if (shouldCreate &&
-      napi_create_threadsafe_function(env, argv[0], NULL, name, 0, 1, NULL, NULL, NULL, callJs, &created) == napi_ok) {
-    napi_unref_threadsafe_function(env, created);
-    os_unfair_lock_lock(&gTapsLock);
-    gTaps = created;
-    os_unfair_lock_unlock(&gTapsLock);
+  if (argc > 0 && !gTaps && (gTaps = tsfnCreate(env, argv[0], "taps", callJs, stopTapMonitors)) != NULL) {
     NSEventMask mask = NSEventMaskFlagsChanged | NSEventMaskKeyDown | NSEventMaskLeftMouseDown |
                        NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown;
     gGlobal = [NSEvent addGlobalMonitorForEventsMatchingMask:mask handler:^(NSEvent *e) { seen(e); }];
@@ -122,21 +118,4 @@ napi_value WatchTaps(napi_env env, napi_callback_info info) {
   napi_value out;
   napi_get_boolean(env, AXIsProcessTrusted(), &out);
   return out;
-}
-
-/** Tear down NSEvent monitors and release gTaps before Node destroys the N-API environment. */
-void StopTaps(void) {
-  if (gGlobal) {
-    [NSEvent removeMonitor:gGlobal];
-    gGlobal = nil;
-  }
-  if (gLocal) {
-    [NSEvent removeMonitor:gLocal];
-    gLocal = nil;
-  }
-  os_unfair_lock_lock(&gTapsLock);
-  napi_threadsafe_function fn = gTaps;
-  gTaps = NULL;
-  os_unfair_lock_unlock(&gTapsLock);
-  if (fn) napi_release_threadsafe_function(fn, napi_tsfn_abort);
 }

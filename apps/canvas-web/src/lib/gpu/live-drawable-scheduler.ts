@@ -6,6 +6,7 @@ export interface LiveDrawableSchedulerClock {
   cancelFrame?: ((id: number) => void) | undefined;
   setTimer?: ((cb: () => void, ms: number) => ReturnType<typeof setTimeout>) | undefined;
   clearTimer?: ((id: ReturnType<typeof setTimeout>) => void) | undefined;
+  now?: (() => number) | undefined;
 }
 
 export interface LiveDrawableSchedulerOptions {
@@ -29,6 +30,9 @@ const DEFAULT_MIN_STAGGER_MS = 50;
 const DEFAULT_BOOT_GRACE_MS = 1200;
 const DEFAULT_PULSE_TIMEOUT_MS = 500;
 const DEFAULT_UNYIELD_DEBOUNCE_MS = 80;
+/** Paint-rate detector: widgets with >=3 non-pulsed paints within 1s are classified as animated; static widgets stay visible at 0 cost. */
+const ANIMATED_WINDOW_MS = 1000;
+const ANIMATED_MIN_PAINTS = 3;
 /**
  * Blink commits `content-visibility: hidden -> ""` during the frame AFTER the first rAF, and child
  * WebGL2/WebGPU iframes paint on the following frame. Holding uploads for 2 host rAFs guarantees zero
@@ -42,6 +46,10 @@ interface ScheduledDrawable {
   tier: DrawableActivityTier;
   hasTexture: boolean;
   booted: boolean;
+  animated: boolean;
+  paintWindowStartMs: number;
+  paintWindowCount: number;
+  lastPaintMs: number;
   suspended: boolean;
   awaitingWakeFrame: boolean;
   pulsing: boolean;
@@ -56,15 +64,34 @@ interface ResolvedClock {
   cancelFrame: (id: number) => void;
   setTimer: (cb: () => void, ms: number) => ReturnType<typeof setTimeout>;
   clearTimer: (id: ReturnType<typeof setTimeout>) => void;
+  now: () => number;
 }
 
+const DEFAULT_CLOCK: ResolvedClock = {
+  requestFrame: (cb) => globalThis.requestAnimationFrame(cb),
+  cancelFrame: (id) => globalThis.cancelAnimationFrame(id),
+  setTimer: (cb, ms) => globalThis.setTimeout(cb, ms),
+  clearTimer: (id) => globalThis.clearTimeout(id),
+  now: () => globalThis.performance.now(),
+};
+
 function resolveClock(clock?: LiveDrawableSchedulerClock): ResolvedClock {
+  if (!clock) return DEFAULT_CLOCK;
   return {
-    requestFrame: clock?.requestFrame ?? ((cb) => globalThis.requestAnimationFrame(cb)),
-    cancelFrame: clock?.cancelFrame ?? ((id) => globalThis.cancelAnimationFrame(id)),
-    setTimer: clock?.setTimer ?? ((cb, ms) => globalThis.setTimeout(cb, ms)),
-    clearTimer: clock?.clearTimer ?? ((id) => globalThis.clearTimeout(id)),
+    requestFrame: clock.requestFrame ?? DEFAULT_CLOCK.requestFrame,
+    cancelFrame: clock.cancelFrame ?? DEFAULT_CLOCK.cancelFrame,
+    setTimer: clock.setTimer ?? DEFAULT_CLOCK.setTimer,
+    clearTimer: clock.clearTimer ?? DEFAULT_CLOCK.clearTimer,
+    now: clock.now ?? DEFAULT_CLOCK.now,
   };
+}
+
+function shouldSuspendInBackground(entry: ScheduledDrawable): boolean {
+  return entry.animated && entry.tier === "background" && entry.booted && entry.hasTexture && !entry.pulsing;
+}
+
+function shouldSuspendOnYield(entry: ScheduledDrawable): boolean {
+  return entry.hasTexture && (entry.animated || !entry.booted);
 }
 
 function setElementHidden(element: HTMLElement, hidden: boolean): void {
@@ -112,10 +139,6 @@ export class LiveDrawableScheduler {
     this.clock = resolveClock(opts.clock);
   }
 
-  get isYielded(): boolean {
-    return this.yielded;
-  }
-
   register(nodeId: string, element: HTMLElement, tier: DrawableActivityTier = "background"): void {
     if (this.disposed) return;
     const prev = this.entries.get(nodeId);
@@ -132,6 +155,10 @@ export class LiveDrawableScheduler {
       tier,
       hasTexture: false,
       booted: false,
+      animated: false,
+      paintWindowStartMs: Number.NEGATIVE_INFINITY,
+      paintWindowCount: 0,
+      lastPaintMs: Number.NEGATIVE_INFINITY,
       suspended: false,
       awaitingWakeFrame: false,
       pulsing: false,
@@ -156,12 +183,7 @@ export class LiveDrawableScheduler {
   canUpload(nodeId: string): boolean {
     if (this.yielded) return false;
     const entry = this.entries.get(nodeId);
-    if (!entry) return true;
-    return !entry.suspended && !entry.awaitingWakeFrame;
-  }
-
-  isSuspended(nodeId: string): boolean {
-    return this.entries.get(nodeId)?.suspended ?? false;
+    return !entry || (!entry.suspended && !entry.awaitingWakeFrame);
   }
 
   setTier(nodeId: string, tier: DrawableActivityTier): void {
@@ -169,26 +191,29 @@ export class LiveDrawableScheduler {
     if (this.disposed || !entry || entry.tier === tier) return;
     entry.tier = tier;
     if (this.yielded) return;
-    if (tier === "active") {
-      this.clearPulseTimer(entry);
-      entry.pulsing = false;
-      if (entry.suspended) this.wakeEntry(entry, false);
-    } else if (entry.booted && entry.hasTexture && !entry.pulsing) {
-      this.suspendEntry(entry);
-    }
+    if (tier === "active") this.promoteEntryActive(entry);
+    else this.demoteEntryBackground(entry);
     this.reconcilePacing();
+  }
+
+  private promoteEntryActive(entry: ScheduledDrawable): void {
+    this.clearPulseTimer(entry);
+    entry.pulsing = false;
+    if (entry.suspended) this.wakeEntry(entry, false);
+  }
+
+  private demoteEntryBackground(entry: ScheduledDrawable): void {
+    if (this.clock.now() - entry.lastPaintMs > ANIMATED_WINDOW_MS) {
+      entry.animated = false;
+      entry.paintWindowCount = 0;
+    }
+    if (shouldSuspendInBackground(entry)) this.suspendEntry(entry);
   }
 
   setYielded(yielded: boolean): void {
     if (this.disposed) return;
     if (yielded) {
-      this.clearUnyieldTimer();
-      if (this.yielded) return;
-      this.yielded = true;
-      this.stopPacing();
-      for (const entry of this.entries.values()) {
-        if (entry.hasTexture) this.suspendEntry(entry);
-      }
+      this.enterYielded();
       return;
     }
     if (!this.yielded || this.unyieldTimerId !== null) return;
@@ -202,6 +227,16 @@ export class LiveDrawableScheduler {
     }, this.unyieldDebounceMs);
   }
 
+  private enterYielded(): void {
+    this.clearUnyieldTimer();
+    if (this.yielded) return;
+    this.yielded = true;
+    this.stopPacing();
+    for (const entry of this.entries.values()) {
+      if (shouldSuspendOnYield(entry)) this.suspendEntry(entry);
+    }
+  }
+
   private finishUnyield(): void {
     if (this.disposed || !this.yielded) return;
     this.yielded = false;
@@ -211,8 +246,8 @@ export class LiveDrawableScheduler {
 
   private resumeAfterYield(entry: ScheduledDrawable): void {
     if (!entry.suspended) return;
-    // Only wake active or unbooted entries immediately; background entries resume staggered 1-by-1 via pacing.
-    if (entry.tier === "active" || !entry.booted || !entry.hasTexture) {
+    // Wake active, unbooted, or static entries immediately; animated background entries resume staggered 1-by-1.
+    if (entry.tier === "active" || !entry.booted || !entry.hasTexture || !entry.animated) {
       this.wakeEntry(entry, false);
     }
   }
@@ -223,6 +258,18 @@ export class LiveDrawableScheduler {
     this.unyieldTimerId = null;
   }
 
+  private recordVisiblePaint(entry: ScheduledDrawable): void {
+    const nowMs = this.clock.now();
+    if (nowMs - entry.paintWindowStartMs > ANIMATED_WINDOW_MS) {
+      entry.paintWindowStartMs = nowMs;
+      entry.paintWindowCount = 1;
+    } else {
+      entry.paintWindowCount += 1;
+    }
+    entry.lastPaintMs = nowMs;
+    if (entry.paintWindowCount >= ANIMATED_MIN_PAINTS) entry.animated = true;
+  }
+
   noteUploaded(nodeId: string): void {
     const entry = this.entries.get(nodeId);
     if (this.disposed || !entry) return;
@@ -230,14 +277,24 @@ export class LiveDrawableScheduler {
     entry.needsRefresh = false;
     if (!entry.booted && entry.bootTimerId === null) this.armBootGrace(entry);
     if (this.yielded) {
-      this.suspendEntry(entry);
+      if (shouldSuspendOnYield(entry)) this.suspendEntry(entry);
       return;
     }
     if (entry.pulsing) {
-      this.clearPulseTimer(entry);
-      entry.pulsing = false;
-      if (entry.tier === "background" && entry.booted) this.suspendEntry(entry);
+      this.finishPulseUpload(entry);
+      return;
     }
+    this.recordVisiblePaint(entry);
+    if (shouldSuspendInBackground(entry)) {
+      this.suspendEntry(entry);
+      this.reconcilePacing();
+    }
+  }
+
+  private finishPulseUpload(entry: ScheduledDrawable): void {
+    this.clearPulseTimer(entry);
+    entry.pulsing = false;
+    if (shouldSuspendInBackground(entry)) this.suspendEntry(entry);
   }
 
   noteNeedsRefresh(nodeId: string, urgent: boolean): void {
@@ -266,9 +323,7 @@ export class LiveDrawableScheduler {
       entry.bootTimerId = null;
       if (this.disposed || this.entries.get(entry.nodeId) !== entry) return;
       entry.booted = true;
-      if (!this.yielded && entry.tier === "background" && entry.hasTexture && !entry.pulsing) {
-        this.suspendEntry(entry);
-      }
+      if (!this.yielded && shouldSuspendInBackground(entry)) this.suspendEntry(entry);
       this.reconcilePacing();
     };
     if (this.bootGraceMs === 0) finishBoot();
@@ -325,7 +380,7 @@ export class LiveDrawableScheduler {
   private collectPacedBackgroundEntries(): ScheduledDrawable[] {
     const out: ScheduledDrawable[] = [];
     for (const entry of this.entries.values()) {
-      if (entry.tier === "background" && entry.booted && entry.hasTexture) out.push(entry);
+      if (entry.animated && entry.tier === "background" && entry.booted && entry.hasTexture) out.push(entry);
     }
     return out;
   }
@@ -356,23 +411,20 @@ export class LiveDrawableScheduler {
   }
 
   private pickNextPaceCandidate(bg: readonly ScheduledDrawable[]): ScheduledDrawable | null {
+    let fallback: { entry: ScheduledDrawable; idx: number } | null = null;
     for (let i = 0; i < bg.length; i++) {
       const idx = (this.paceCursor + i) % bg.length;
       const candidate = bg[idx];
-      if (candidate?.suspended && !candidate.pulsing && candidate.needsRefresh) {
+      if (!candidate?.suspended || candidate.pulsing) continue;
+      if (candidate.needsRefresh) {
         this.paceCursor = (idx + 1) % bg.length;
         return candidate;
       }
+      fallback ??= { entry: candidate, idx };
     }
-    for (let i = 0; i < bg.length; i++) {
-      const idx = (this.paceCursor + i) % bg.length;
-      const candidate = bg[idx];
-      if (candidate?.suspended && !candidate.pulsing) {
-        this.paceCursor = (idx + 1) % bg.length;
-        return candidate;
-      }
-    }
-    return null;
+    if (!fallback) return null;
+    this.paceCursor = (fallback.idx + 1) % bg.length;
+    return fallback.entry;
   }
 
   private runPaceSlot(): void {

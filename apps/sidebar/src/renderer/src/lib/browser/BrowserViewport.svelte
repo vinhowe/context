@@ -5,6 +5,7 @@
   import { copyPlain, draftPlaceholder } from "../copy";
   import { onResize } from "../resize";
   import type { BrowserStore } from "./browser.svelte";
+  import { observeShellOverlays } from "./shell-overlay";
   import { handleBrowserShortcut } from "./shortcuts";
 
   const DEVTOOLS_WIDTH_STORAGE_KEY = "context-browser:devtools-width";
@@ -48,6 +49,8 @@
   let viewportWidth = $state(0);
   let devtoolsWidth = $state(readSavedDevToolsWidth());
   let draggingDivider = $state(false);
+  let domOverlayOpen = $state(false);
+  let lastSentLayoutKey = "";
 
   const HIDDEN_LAYOUT = {
     x: 0,
@@ -64,17 +67,34 @@
   const clampedDevToolsWidth = $derived(
     devtoolsOpen ? clampDevToolsWidth(viewportWidth, devtoolsWidth || undefined) : 0,
   );
-  const shellOnTop = $derived(overlayBlocking || store.overlay.kind !== "none" || draggingDivider);
+  const shellOnTop = $derived(overlayBlocking || domOverlayOpen || store.overlay.kind !== "none" || draggingDivider);
+
+  function sendLayout(next: {
+    x: number;
+    y: number;
+    rightInset: number;
+    bottomInset: number;
+    width: number;
+    height: number;
+    visible: boolean;
+    shellOnTop: boolean;
+    devtoolsWidth?: number;
+  }): void {
+    const key = `${Math.round(next.x)}:${Math.round(next.y)}:${Math.round(next.rightInset)}:${Math.round(next.bottomInset)}:${Math.round(next.width)}:${Math.round(next.height)}:${next.visible}:${next.shellOnTop}:${next.devtoolsWidth ?? 0}`;
+    if (key === lastSentLayoutKey) return;
+    lastSentLayoutKey = key;
+    store.setLayout(next);
+  }
 
   function syncBounds(): void {
     const visible = active && store.snapshot.activeTabId !== null;
     if (!visible || !viewportEl) {
-      store.setLayout(HIDDEN_LAYOUT);
+      sendLayout(HIDDEN_LAYOUT);
       return;
     }
     const r = viewportEl.getBoundingClientRect();
     viewportWidth = r.width;
-    store.setLayout({
+    sendLayout({
       x: r.left,
       y: r.top,
       rightInset: Math.max(0, window.innerWidth - r.right),
@@ -115,6 +135,17 @@
     `${active}:${shellOnTop}:${store.findOpen}:${Boolean(store.activeTab?.crashed)}:${devtoolsOpen}:${devtoolsWidth}:${store.snapshot.activeTabId ?? ""}`,
   );
 
+  // invariant-ignore: no-unreasoned-effect -- watches DOM overlay attributes so native browser views yield z-order to any shell/dev-review overlay
+  $effect(() => {
+    if (!active) {
+      domOverlayOpen = false;
+      return;
+    }
+    return observeShellOverlays((open) => {
+      domOverlayOpen = open;
+    });
+  });
+
   // invariant-ignore: no-unreasoned-effect -- syncs BaseWindow child WebContentsView bounds and z-order on overlay/route/split changes
   $effect(() => {
     if (!layoutKey) return;
@@ -133,7 +164,7 @@
     return () => {
       stopResize();
       window.removeEventListener("resize", syncBounds);
-      store.setLayout(HIDDEN_LAYOUT);
+      sendLayout(HIDDEN_LAYOUT);
     };
   });
 

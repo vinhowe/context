@@ -33,8 +33,10 @@ const { createFrameViewReader } = await import("./bridge.ts");
 interface FakeCanvasConfig {
   imageQuadCount: number;
   drawOpCount?: number;
+  allBufferCount?: number;
   assetsEpoch: bigint;
   assetsJson: string;
+  onPrepareFrame?: () => void;
   onImageAssetsJson?: () => void;
   neededFallbackScripts?: number;
   onRegisterFont?: (key: string, bytes: Uint8Array) => boolean;
@@ -48,7 +50,9 @@ function makeFakeWasmCanvas(config: FakeCanvasConfig): {
   const fake = {
     setDpr: () => undefined,
     setThemeDark: () => undefined,
-    prepareFrame: () => undefined,
+    prepareFrame: () => {
+      config.onPrepareFrame?.();
+    },
     neededFallbackScripts: () => config.neededFallbackScripts ?? 0,
     registerFont: (key: string, bytes: Uint8Array) => config.onRegisterFont?.(key, bytes) ?? false,
     needsRedraw: () => false,
@@ -64,17 +68,17 @@ function makeFakeWasmCanvas(config: FakeCanvasConfig): {
     cameraOriginY: () => 0,
     cameraZoom: () => 1,
     rectDataPtr: () => 0,
-    rectFloatCount: () => 0,
+    rectFloatCount: () => config.allBufferCount ?? 0,
     inkDataPtr: () => 0,
-    inkFloatCount: () => 0,
+    inkFloatCount: () => config.allBufferCount ?? 0,
     drawOpDataPtr: () => 0,
-    drawOpFloatCount: () => config.drawOpCount ?? 0,
+    drawOpFloatCount: () => config.drawOpCount ?? config.allBufferCount ?? 0,
     glyphDataPtr: () => 0,
-    glyphFloatCount: () => 0,
+    glyphFloatCount: () => config.allBufferCount ?? 0,
     slugCurveDataPtr: () => 0,
-    slugCurveFloatCount: () => 0,
+    slugCurveFloatCount: () => config.allBufferCount ?? 0,
     slugBandDataPtr: () => 0,
-    slugBandU32Count: () => 0,
+    slugBandU32Count: () => config.allBufferCount ?? 0,
     slugEpoch: () => 1n,
   };
   return {
@@ -146,13 +150,17 @@ void describe("createFrameViewReader", () => {
     assert.equal(imageAssetsJsonCalls(), 0);
   });
 
-  void it("keeps FrameView linear-memory slices attached when imageAssetsJson triggers WASM memory.grow()", () => {
+  void it("keeps all 7 FrameView linear-memory slices attached when prepareFrame and imageAssetsJson grow WASM memory", () => {
     const memory = new WebAssembly.Memory({ initial: 1, maximum: 4 });
     const config: FakeCanvasConfig = {
       imageQuadCount: 16,
       drawOpCount: 8,
+      allBufferCount: 4,
       assetsEpoch: 1n,
       assetsJson: "[]",
+      onPrepareFrame: () => {
+        memory.grow(1);
+      },
       onImageAssetsJson: () => {
         // Simulate a large snapshot JSON serialization growing WASM linear memory.
         memory.grow(1);
@@ -162,10 +170,18 @@ void describe("createFrameViewReader", () => {
     const readFrameView = createFrameViewReader(canvas, memory);
 
     const view = readFrameView(DEFAULT_QUERY);
-    assert.equal(view.drawOps.buffer, memory.buffer);
-    assert.equal(view.imageQuads.buffer, memory.buffer);
-    assert.equal(view.drawOps.subarray(0, 4).length, 4);
-    assert.equal(view.imageQuads.subarray(0, 16).length, 16);
+    for (const buf of [
+      view.rects,
+      view.inkSegments,
+      view.drawOps,
+      view.glyphs,
+      view.slugCurves,
+      view.slugBands,
+      view.imageQuads,
+    ]) {
+      assert.equal(buf.buffer, memory.buffer);
+      assert.ok(buf.subarray(0, 4).length === 4);
+    }
   });
 
   void it("triggers lazy fallback font loading and onFontsUpdated when neededFallbackScripts is non-zero", async () => {

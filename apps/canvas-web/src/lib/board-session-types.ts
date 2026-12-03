@@ -4,6 +4,7 @@ import type { ToolMode } from "./input.ts";
 import type { SyncStatus } from "./sync.ts";
 
 export interface SessionRenderer {
+  setOnDeviceLost?(cb: ((reason: string) => void) | null): void;
   dispose(): void;
 }
 
@@ -49,6 +50,7 @@ export interface BoardSessionDeps<
   createBoard: (input?: { title?: string }) => Promise<BoardSummary>;
   writeUrlBoardId?: (boardId: string, replace: boolean) => void;
   listenPopState?: (onChange: (boardId: string) => void) => () => void;
+  gpuRecoveryDelayMs?: (attempt: number) => number;
 }
 
 export interface BoardSessionHooks<
@@ -65,6 +67,7 @@ export interface BoardSessionHooks<
   onRemoteUpdate: () => void;
   onBoardDeletedNotice: (fallbackTitle: string) => void;
   onRendererError?: (message: string) => void;
+  onRendererRecovered?: () => void;
   resetOverlays: () => void;
   resetInput: () => void;
 }
