@@ -62,6 +62,80 @@ export function isFullUvRect(uv: LiveDrawableUvRect): boolean {
   return uv.u0 <= 1e-6 && uv.v0 <= 1e-6 && uv.u1 >= 1 - 1e-6 && uv.v1 >= 1 - 1e-6;
 }
 
+/** True when `outer` completely covers `inner` in normalized quad UV space `[0..1]`. */
+export function uvRectCovers(outer: LiveDrawableUvRect, inner: LiveDrawableUvRect, eps = 0.002): boolean {
+  return (
+    outer.u0 <= inner.u0 + eps && outer.v0 <= inner.v0 + eps && outer.u1 >= inner.u1 - eps && outer.v1 >= inner.v1 - eps
+  );
+}
+
+/** Project the visible screen viewport onto a quad's normalized `[0..1, 0..1]` UV space. */
+export function computeVisibleQuadUvRect(
+  quad: { originRelX: number; originRelY: number; worldW: number; worldH: number; rotationRad: number },
+  camera: { zoom: number; viewportW: number; viewportH: number },
+): LiveDrawableUvRect {
+  const z = Math.max(0.01, camera.zoom);
+  const sizePxX = Math.max(1e-4, quad.worldW * z);
+  const sizePxY = Math.max(1e-4, quad.worldH * z);
+  const centerX = (quad.originRelX + quad.worldW * 0.5) * z;
+  const centerY = (quad.originRelY + quad.worldH * 0.5) * z;
+  const cos = Math.cos(quad.rotationRad);
+  const sin = Math.sin(quad.rotationRad);
+  let minU = Number.POSITIVE_INFINITY;
+  let minV = Number.POSITIVE_INFINITY;
+  let maxU = Number.NEGATIVE_INFINITY;
+  let maxV = Number.NEGATIVE_INFINITY;
+  const xs = [0, camera.viewportW];
+  const ys = [0, camera.viewportH];
+  for (const sx of xs) {
+    for (const sy of ys) {
+      const dx = sx - centerX;
+      const dy = sy - centerY;
+      const u = 0.5 + (dx * cos + dy * sin) / sizePxX;
+      const v = 0.5 + (-dx * sin + dy * cos) / sizePxY;
+      if (u < minU) minU = u;
+      if (u > maxU) maxU = u;
+      if (v < minV) minV = v;
+      if (v > maxV) maxV = v;
+    }
+  }
+  const u0 = Math.max(0, Math.min(1, minU));
+  const v0 = Math.max(0, Math.min(1, minV));
+  const u1 = Math.max(u0, Math.min(1, maxU));
+  const v1 = Math.max(v0, Math.min(1, maxV));
+  return { u0, v0, u1, v1 };
+}
+
+/** Populate a reusable map of normalized visible UV bounds keyed by quad `texture_id`. */
+export function collectVisibleQuadUvByTexId(
+  quads: Float32Array,
+  quadCount: number,
+  camera: { zoom: number; viewportW: number; viewportH: number },
+  out: Map<number, LiveDrawableUvRect>,
+): void {
+  out.clear();
+  if (quadCount <= 0) return;
+  const u32 = new Uint32Array(quads.buffer, quads.byteOffset, quads.byteLength >>> 2);
+  for (let q = 0; q < quadCount; q++) {
+    const base = q * 16;
+    const texId = (u32[base + 11] ?? 0) & 0x007f_ffff;
+    if (texId === 0) continue;
+    out.set(
+      texId,
+      computeVisibleQuadUvRect(
+        {
+          originRelX: quads[base] ?? 0,
+          originRelY: quads[base + 1] ?? 0,
+          worldW: quads[base + 2] ?? 0,
+          worldH: quads[base + 3] ?? 0,
+          rotationRad: quads[base + 8] ?? 0,
+        },
+        camera,
+      ),
+    );
+  }
+}
+
 /**
  * Remap a WebGPU quad's `uv_min`/`uv_max` so a clipped slice texture covering `[u0..u1, v0..v1]`
  * renders at its exact sub-region of the full widget quad.

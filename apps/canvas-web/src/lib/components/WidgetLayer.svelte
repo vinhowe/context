@@ -15,12 +15,14 @@
     readOnly: boolean;
     widgetsInteractive: boolean;
     cameraMoving?: boolean | undefined;
+    yielded?: boolean | undefined;
     liveHtmlInCanvas?: boolean | undefined;
     liveCanvasHost?: LiveHtmlInCanvasHost | undefined;
     widgetDrag?: WidgetDragHandlers | undefined;
     onWidgetWheel?: ((widget: VisibleWidget, wheel: WidgetWheelPayload) => void) | undefined;
     liveFrameStatuses?: ReadonlyMap<string, LiveAppFrameStatus> | undefined;
     onUpdateWidgetState?: ((nodeId: string, stateJson: string, summary?: string | null) => void) | undefined;
+    onResizeWidgetNode?: ((nodeId: string, width: number, height: number) => void) | undefined;
     onMessage: (nodeId: string, raw: unknown) => boolean;
     onTimeout: (nodeId: string) => void;
     onDone: () => void;
@@ -50,6 +52,7 @@
             status={p.liveFrameStatuses?.get(widget.node_id) ?? null}
             onUpdateState={(id: string, json: string, summary?: string | null) =>
               p.onUpdateWidgetState?.(id, json, summary)}
+            onResizeNode={(id: string, w: number, h: number) => p.onResizeWidgetNode?.(id, w, h)}
             onWheel={p.onWidgetWheel}
             onDone={p.onDone}
           />
@@ -59,6 +62,7 @@
             nonce={p.resetNonce}
             interactive={p.widgetsInteractive}
             cameraMoving={p.cameraMoving}
+            yielded={p.yielded}
             liveInCanvas={p.liveHtmlInCanvas}
             liveCanvasHost={p.liveCanvasHost}
             dragHandlers={p.widgetDrag}

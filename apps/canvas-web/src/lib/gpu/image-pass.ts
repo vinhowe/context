@@ -33,7 +33,8 @@ import {
   IMAGE_STATE_MISSING,
   IMAGE_STATE_TEXTURE,
 } from "./image-shader.ts";
-import type { LiveDrawableUvRect } from "./live-drawable-slice.ts";
+import type { DrawableActivityTier } from "./live-drawable-scheduler.ts";
+import { collectVisibleQuadUvByTexId, type LiveDrawableUvRect } from "./live-drawable-slice.ts";
 import { selectPhotoLodBucket, upgradePhotoLodBucketIfNeeded } from "./photo-lod.ts";
 import type { FrameView, MediaRenderContext } from "./types.ts";
 import { isLinearSurfaceFormat } from "./webgpu-helpers.ts";
@@ -53,6 +54,7 @@ export class ImagePass {
   private readonly cache: ImageTextureCache;
   private readonly statusReporter = new MediaStatusReporter();
   private readonly slotByTexId = new Map<number, ResolvedSlot>();
+  private readonly visibleUvByTexId = new Map<number, LiveDrawableUvRect>();
   private readonly visibleKeys = new Set<string>();
   private readonly desiredPhotoBucket = new Map<string, number>();
   private readonly inFlightPhotoUpgrade = new Map<string, number>();
@@ -125,6 +127,9 @@ export class ImagePass {
   setLiveWidgetSlice = (nodeId: string, uvRect: LiveDrawableUvRect): void =>
     this.gpu.htmlInCanvas?.setLiveElementSlice(nodeId, uvRect);
   notifyLiveWidgetRepaint = (nodeId: string): void => this.gpu.htmlInCanvas?.notifyLiveRepaint(nodeId);
+  setLiveWidgetsYielded = (yielded: boolean): void => this.gpu.htmlInCanvas?.setYielded(yielded);
+  setLiveWidgetTier = (nodeId: string, tier: DrawableActivityTier): void =>
+    this.gpu.htmlInCanvas?.setElementTier(nodeId, tier);
   captureLiveWidgetSnapshot = (nodeId: string): Promise<string | null> | null =>
     this.gpu.htmlInCanvas?.captureLiveSnapshot(nodeId) ?? null;
   uploadLiveVideoFrame = (id: string, vf: VideoFrame, seq: number, uvRect?: LiveDrawableUvRect): void => {
@@ -151,6 +156,11 @@ export class ImagePass {
     this.visibleHdrCount = 0;
 
     this.refreshVisibleKeys(frame.imageAssets);
+    if (quadCount > 0 && frame.imageAssets.some((d) => d.kind === "widget_html")) {
+      collectVisibleQuadUvByTexId(frame.imageQuads, quadCount, frame, this.visibleUvByTexId);
+    } else {
+      this.visibleUvByTexId.clear();
+    }
     this.slotByTexId.clear();
     for (const desc of frame.imageAssets) this.slotByTexId.set(desc.texture_id, this.resolveAsset(desc));
     if (quadCount === 0) return;
@@ -207,8 +217,11 @@ export class ImagePass {
   }
 
   private resolveWidgetHtml(desc: ImageAssetDescriptor): ResolvedSlot {
-    const slot = this.gpu.liveFrames.resolve(desc.node_id) ?? this.gpu.htmlInCanvas?.resolve(desc);
+    const visibleUv = this.visibleUvByTexId.get(desc.texture_id);
     const hasSafeSnap = Boolean(desc.data_url && isSafeImageDataUrl(desc.data_url));
+    const slot =
+      this.gpu.liveFrames.resolve(desc.node_id, visibleUv, !hasSafeSnap) ??
+      this.gpu.htmlInCanvas?.resolve(desc, visibleUv);
     if (slot) {
       if (!slot.lumaGrid && hasSafeSnap) {
         const snap = this.resolveWidgetSnapshot(desc);

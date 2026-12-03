@@ -76,6 +76,14 @@ pub extern "C" fn canvas_set_dpr(handle: *mut CanvasHandle, dpr: f64) {
     });
 }
 
+/// Enable or disable host-backed live HTML widget quads (`ImageAssetKind::WidgetHtml`).
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_set_html_in_canvas_enabled(handle: *mut CanvasHandle, enabled: bool) {
+    with_handle(handle, |eng| {
+        eng.set_html_in_canvas_enabled(enabled);
+    });
+}
+
 /// Report client-side media blob / PDF page resolution status (`"loading" | "loaded" | "missing" | "error"`).
 ///
 /// # Safety

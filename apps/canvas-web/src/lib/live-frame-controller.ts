@@ -8,6 +8,7 @@ import {
   type LiveAppFrameSpec,
   type LiveAppFrameStatus,
   parseLiveFrameState,
+  resolveLiveFrameViewport,
 } from "./live-frames.ts";
 import type { VisibleWidget, WidgetRuntimeCommit } from "./wasm/widget-types.ts";
 
@@ -65,8 +66,7 @@ function buildSingleLiveSpec(w: VisibleWidget, activeId: string | null, ctx: Bui
   const parsed = parseLiveFrameState(w.state_json);
   if (!parsed) return null;
   const z = Math.max(0.01, w.zoom);
-  const width = Math.max(160, Math.min(1920, Math.round(parsed.viewport?.width ?? w.screen_width / z)));
-  const height = Math.max(160, Math.min(1440, Math.round(parsed.viewport?.height ?? w.screen_height / z)));
+  const { width, height } = resolveLiveFrameViewport(w.screen_width / z, w.screen_height / z);
   const nextSlice = computeLiveDrawableSlice({
     widget: w,
     viewportW: ctx.viewportW,

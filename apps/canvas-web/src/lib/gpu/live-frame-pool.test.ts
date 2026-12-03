@@ -11,6 +11,7 @@ import {
   type LiveAppFrameVideo,
   normalizeLiveFrameUrl,
   parseLiveFrameState,
+  resolveLiveFrameViewport,
 } from "../live-frames.ts";
 import type { VisibleWidget, WidgetRuntimeCommit } from "../wasm/widget-types.ts";
 import { IMAGE_STATE_TEXTURE } from "./image-shader.ts";
@@ -88,6 +89,11 @@ void describe("Live App Frame URL validation & state parsing", () => {
     const parsed = parseLiveFrameState('{"url":"http://localhost:5175","viewport":{"width":390,"height":700}}');
     assert.deepEqual(parsed, { url: "http://localhost:5175", viewport: { width: 390, height: 700 } });
     assert.equal(parseLiveFrameState('{"url":"file:///etc/passwd"}'), null);
+
+    // Aspect-preserving viewport derivation from node world bounds.
+    assert.deepEqual(resolveLiveFrameViewport(1635.26, 873.11), { width: 1635, height: 873 });
+    assert.deepEqual(resolveLiveFrameViewport(2400, 1200), { width: 1920, height: 960 });
+    assert.deepEqual(resolveLiveFrameViewport(1000, 2000), { width: 720, height: 1440 });
   });
 });
 
@@ -198,10 +204,11 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
       assert.equal(fake.syncedSpecs[0]!.zoomFactor, 2);
 
       // Deep 8x zoom on a 1280x800 desktop frame emits a viewport-clipped slice with full 8x rasterScale.
+      // Even if legacy state_json.viewport holds stale 390x700 dims, node world bounds (1280x800) win.
       const bigWidget: VisibleWidget = {
         ...widget,
         node_id: "w-live-big",
-        state_json: '{"url":"http://localhost:5175","viewport":{"width":1280,"height":800}}',
+        state_json: '{"url":"http://localhost:5175","viewport":{"width":390,"height":700}}',
         screen_x: 720 - 1280 * 4,
         screen_y: 450 - 800 * 4,
         screen_width: 1280 * 8,
@@ -209,6 +216,8 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
         zoom: 8,
       };
       coord.syncWidgets([bigWidget], null, true, false);
+      assert.equal(fake.syncedSpecs[0]!.width, 1280);
+      assert.equal(fake.syncedSpecs[0]!.height, 800);
       const bigSlice = fake.syncedSpecs[0]!.slice!;
       assert.equal(bigSlice.rasterScale, 8);
       assert.ok(bigSlice.cropW < 1280);
@@ -264,10 +273,17 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
     assert.equal(pool.resolve("vf1")?.state, IMAGE_STATE_TEXTURE);
     assert.equal(pool.resolve("vf1")?.uvRect, undefined);
 
-    // Clipped VideoFrame uploads attach uvRect atomically to resolved WebGPU slots.
+    // Clipped VideoFrame uploads keep the full-frame base texture intact and serve detail only when covered.
     const clipped = { u0: 0.25, v0: 0.25, u1: 0.75, v1: 0.75 };
     assert.equal(pool.uploadVideoFrame("vf1", fakeFrame, 3, clipped), true);
-    assert.deepEqual(pool.resolve("vf1")?.uvRect, clipped);
+    assert.equal(textures[0].destroyed, false);
+    assert.equal(textures.length, 2);
+    assert.deepEqual(pool.resolve("vf1", { u0: 0.3, v0: 0.3, u1: 0.7, v1: 0.7 })?.uvRect, clipped);
+    // Zooming out past the detail slice falls back instantaneously to the full-frame base (no edge smearing).
+    const zoomedOutSlot = pool.resolve("vf1", { u0: 0, v0: 0, u1: 1, v1: 1 });
+    assert.ok(zoomedOutSlot);
+    assert.equal(zoomedOutSlot.state, IMAGE_STATE_TEXTURE);
+    assert.equal(zoomedOutSlot.uvRect, undefined);
     assert.deepEqual(pool.stats(), {
       activeCount: 1,
       videoUploads: 2,
@@ -275,16 +291,21 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
       lastUploadError: null,
     });
 
+    // Returning to a full-frame paint destroys the temporary detail slice texture and updates base.
+    assert.equal(pool.uploadVideoFrame("vf1", fakeFrame, 4), true);
+    assert.equal(textures[1]?.destroyed, true);
+    assert.equal(pool.resolve("vf1", { u0: 0, v0: 0, u1: 1, v1: 1 })?.uvRect, undefined);
+
     // Stale VideoFrame is closed and dropped without copying.
     assert.equal(pool.uploadVideoFrame("vf1", fakeFrame, 1), false);
-    assert.equal(closed, 3);
-    assert.equal(copies.length, 2);
+    assert.equal(closed, 4);
+    assert.equal(copies.length, 3);
 
     // Failed copy records both failedUploads count and lastUploadError reason.
     device.queue.copyExternalImageToTexture = () => {
       throw new Error("detached VideoFrame");
     };
-    assert.equal(pool.uploadVideoFrame("vf1", fakeFrame, 4), false);
+    assert.equal(pool.uploadVideoFrame("vf1", fakeFrame, 5), false);
     assert.equal(pool.stats().failedUploads, 1);
     assert.equal(pool.stats().lastUploadError, "detached VideoFrame");
 

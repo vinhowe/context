@@ -4,7 +4,13 @@ import type { ImageAssetDescriptor } from "../wasm/types.ts";
 import { type DrawableCanvasLike, HtmlInCanvasPool } from "./html-in-canvas.ts";
 import { createStagingBuffers, type ResolvedSlot } from "./image-assets.ts";
 import { IMAGE_FLOATS_PER_QUAD, IMAGE_STATE_TEXTURE } from "./image-shader.ts";
-import { computeLiveDrawableSlice, FULL_UV_RECT, remapQuadUvsForSlice } from "./live-drawable-slice.ts";
+import {
+  computeLiveDrawableSlice,
+  computeVisibleQuadUvRect,
+  FULL_UV_RECT,
+  remapQuadUvsForSlice,
+  uvRectCovers,
+} from "./live-drawable-slice.ts";
 import { prepareImageQuadSlots } from "./webgpu-pipelines.ts";
 import type { GpuDeviceLike, GpuPipelineLike } from "./webgpu-types.ts";
 
@@ -241,13 +247,29 @@ void describe("live-drawable-slice", () => {
     assert.equal(drawCalls, 1);
     assert.equal(pool.captureLiveSnapshot("w-slice"), null);
 
-    // Blink fires `paint` -> uploads new slice texture and atomically commits `uvRect`.
+    // Blink fires `paint` -> uploads new slice texture and atomically commits `uvRect` while stashing base texture.
     for (const fn of listeners.get("paint") ?? []) fn({ changedElements: [hostEl] } as unknown as Event);
     assert.equal(drawCalls, 2);
-    const sAfterPaint = pool.resolve(desc);
+    const sAfterPaint = pool.resolve(desc, { u0: 0.45, v0: 0.45, u1: 0.55, v1: 0.55 });
     assert.ok(sAfterPaint);
     assert.deepEqual(sAfterPaint.uvRect, clippedUv);
+    // Zooming out past `clippedUv` before the next paint falls back to the stashed full-frame base texture.
+    const sZoomedOut = pool.resolve(desc, FULL_UV_RECT);
+    assert.ok(sZoomedOut);
+    assert.equal(sZoomedOut.uvRect, undefined);
     assert.equal(pool.captureLiveSnapshot("w-slice"), null);
+
+    // Verify visible quad UV projection matches deep-zoom vs full-frame coverage checks.
+    const visZoomedIn = computeVisibleQuadUvRect(
+      { originRelX: -320, originRelY: -287.5, worldW: 1000, worldH: 800, rotationRad: 0 },
+      { zoom: 4, viewportW: 1440, viewportH: 900 },
+    );
+    assert.equal(uvRectCovers({ u0: 0.25, v0: 0.25, u1: 0.75, v1: 0.75 }, visZoomedIn), true);
+    const visZoomedOut = computeVisibleQuadUvRect(
+      { originRelX: 0, originRelY: 0, worldW: 1000, worldH: 800, rotationRad: 0 },
+      { zoom: 1, viewportW: 1440, viewportH: 900 },
+    );
+    assert.equal(uvRectCovers({ u0: 0.25, v0: 0.25, u1: 0.75, v1: 0.75 }, visZoomedOut), false);
 
     // Full-frame rasterScale bump (same FULL_UV_RECT): must still hold previous texture until `paint`.
     pool.setLiveElementSlice("w-slice", FULL_UV_RECT);

@@ -4,9 +4,8 @@ import WebKit
 
 private let widgetCsp =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none';"
-private let maxSnapshotBytes = 512 * 1024
 
-/// Encode a `WKWebView` snapshot `UIImage` into a validated PNG/JPEG data URL guaranteed within `maxSnapshotBytes`.
+/// Encode a `WKWebView` snapshot `UIImage` into a validated PNG/JPEG data URL guaranteed within the snapshot byte limit.
 func encodeBoundedWidgetSnapshotDataUrl(_ image: UIImage) -> String? {
   if let png = image.pngData() {
     let candidate = "data:image/png;base64,\(png.base64EncodedString())"
@@ -43,102 +42,8 @@ func encodeBoundedWidgetSnapshotDataUrl(_ image: UIImage) -> String? {
   return nil
 }
 
-private func hexNibble(_ byte: UInt8) -> UInt8? {
-  switch byte {
-  case 0x30...0x39: return byte - 0x30
-  case 0x61...0x66: return byte - 0x61 + 10
-  case 0x41...0x46: return byte - 0x41 + 10
-  default: return nil
-  }
-}
-
-private func percentDecodeLossy(_ input: String) -> String {
-  let bytes = Array(input.utf8)
-  var out: [UInt8] = []
-  out.reserveCapacity(bytes.count)
-  var idx = 0
-  while idx < bytes.count {
-    if bytes[idx] == 0x25, idx + 2 < bytes.count,
-       let d1 = hexNibble(bytes[idx + 1]),
-       let d2 = hexNibble(bytes[idx + 2])
-    {
-      out.append((d1 << 4) | d2)
-      idx += 3
-    } else {
-      out.append(bytes[idx])
-      idx += 1
-    }
-  }
-  return String(decoding: out, as: UTF8.self)
-}
-
-private func isSafeSvgFragment(_ lower: String) -> Bool {
-  let blocked = [
-    "<script",
-    "<foreignobject",
-    "<iframe",
-    "<object",
-    "<embed",
-    "<use",
-    "<set",
-    "<animate",
-    "&#",
-    "javascript:",
-    "vbscript:",
-    "data:text/html",
-    "text/html",
-  ]
-  if blocked.contains(where: { lower.contains($0) }) {
-    return false
-  }
-  return lower.range(of: "(?:^|[^a-z0-9_-])on[a-z]+\\s*=", options: .regularExpression) == nil
-}
-
-private func isSafeInlineSvgHeader(_ headerLower: String) -> Bool {
-  let parts = headerLower.split(separator: ";", omittingEmptySubsequences: false).map {
-    $0.trimmingCharacters(in: .whitespacesAndNewlines)
-  }
-  guard parts.first == "data:image/svg+xml" else { return false }
-  return parts.dropFirst().allSatisfy { param in
-    !param.contains("base64") && (param == "charset=utf-8" || param == "utf8")
-  }
-}
-
 private func isSafeSnapshotDataUrl(_ url: String) -> Bool {
-  guard !url.isEmpty, url.utf8.count <= maxSnapshotBytes, let comma = url.firstIndex(of: ",") else {
-    return false
-  }
-  let headerLower = url[..<comma].lowercased()
-  let payload = String(url[url.index(after: comma)...])
-  guard !payload.isEmpty else { return false }
-  if headerLower == "data:image/png;base64"
-    || headerLower == "data:image/jpeg;base64"
-    || headerLower == "data:image/webp;base64"
-    || headerLower == "data:image/avif;base64"
-  {
-    return payload.unicodeScalars.allSatisfy {
-      ($0.value >= 65 && $0.value <= 90)
-        || ($0.value >= 97 && $0.value <= 122)
-        || ($0.value >= 48 && $0.value <= 57)
-        || $0 == "+"
-        || $0 == "/"
-        || $0 == "="
-    }
-  }
-  guard isSafeInlineSvgHeader(headerLower) else { return false }
-  if !isSafeSvgFragment(payload.lowercased()) {
-    return false
-  }
-  var cur = payload
-  for _ in 0..<3 {
-    let next = percentDecodeLossy(cur)
-    if next == cur { break }
-    if !isSafeSvgFragment(next.lowercased()) {
-      return false
-    }
-    cur = next
-  }
-  return true
+  WidgetSnapshotUrlSafety.isSafeSnapshotDataUrl(url)
 }
 
 private func escapeHtml(_ raw: String) -> String {
@@ -159,7 +64,7 @@ private func escapeInlineJson(_ raw: String) -> String {
     .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
 }
 
-private func buildWidgetSrcdoc(widget: CanvasRenderedWidget) -> String {
+func buildWidgetSrcdoc(widget: CanvasRenderedWidget) -> String {
   let titleText = escapeHtml(widget.title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty ?? widget.bundle_id)
   let bodyHtml = (widget.html?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty) ?? "<div class=\"empty\">\(titleText)</div>"
   let safeIdData = (try? JSONSerialization.data(withJSONObject: [widget.node_id])) ?? Data("[\"\"]".utf8)
@@ -242,30 +147,73 @@ private extension String {
   }
 }
 
-/// Mounts only the single active pooled `WKWebView` when interacting with a widget; resting snapshots render on Metal.
+/// Mounts the viewport-clipped active `WKWebView` when interacting and drives the bounded offscreen
+/// crisp-tile rasterizer (`LiveWidgetTilePool`) for resting HTML widgets rendered on Metal.
 struct WidgetOverlayView: View {
+  @Environment(\.displayScale) private var displayScale
   let bridge: CanvasEngineBridge
+  var viewportSize: CGSize = .zero
+  @State private var tilePool: LiveWidgetTilePool?
 
   var body: some View {
     ZStack(alignment: .topLeading) {
+      if let pool = tilePool {
+        LiveWidgetTileHostView(pool: pool)
+          .frame(width: 1, height: 1)
+          .opacity(0.001)
+          .allowsHitTesting(false)
+      }
       if let widget = bridge.activeWidget, widget.is_interacting {
-        let z = max(widget.zoom, 0.01)
-        let cornerR = 12.0 * z
-        activeWidgetFrame(widget: widget, cornerRadius: cornerR)
-          .frame(width: widget.screen_width, height: widget.screen_height, alignment: .topLeading)
-          .rotationEffect(.radians(widget.rotation_rad), anchor: .center)
-          .offset(x: widget.screen_x, y: widget.screen_y)
+        let layout = ActiveWidgetViewportRect.compute(widget: widget, viewportSize: viewportSize)
+        let cornerR = 12.0 * layout.zoom
+        activeWidgetFrame(widget: widget, layout: layout, cornerRadius: cornerR)
+          .frame(width: layout.frame.width, height: layout.frame.height, alignment: .topLeading)
+          .rotationEffect(.radians(layout.rotationRad), anchor: .center)
+          .offset(x: layout.frame.minX, y: layout.frame.minY)
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .ignoresSafeArea()
     .allowsHitTesting(bridge.activeWidget?.is_interacting == true)
+    .onAppear {
+      let pool = tilePool ?? LiveWidgetTilePool(bridge: bridge)
+      tilePool = pool
+      syncTilePool(pool)
+    }
+    .onDisappear {
+      tilePool?.dispose()
+      tilePool = nil
+    }
+    .onChange(of: bridge.renderedWidgets) { _, _ in
+      if let pool = tilePool { syncTilePool(pool) }
+    }
+    .onChange(of: bridge.activeWidget?.node_id) { _, _ in
+      if let pool = tilePool { syncTilePool(pool) }
+    }
+    .onChange(of: viewportSize) { _, _ in
+      if let pool = tilePool { syncTilePool(pool) }
+    }
   }
 
-  private func activeWidgetFrame(widget: CanvasRenderedWidget, cornerRadius: Double) -> some View {
+  private func syncTilePool(_ pool: LiveWidgetTilePool) {
+    pool.sync(
+      widgets: bridge.renderedWidgets,
+      activeWidgetId: bridge.activeWidget?.is_interacting == true ? bridge.activeWidget?.node_id : nil,
+      viewportSize: viewportSize,
+      dpr: Double(max(1.0, displayScale)),
+      cameraMoving: bridge.isInteractingForFrameBudget
+    )
+  }
+
+  private func activeWidgetFrame(
+    widget: CanvasRenderedWidget,
+    layout: ActiveWidgetViewportRect,
+    cornerRadius: Double
+  ) -> some View {
     ZStack(alignment: .topTrailing) {
       PooledWidgetWebView(
         widget: widget,
+        layout: layout,
         resetToken: bridge.widgetSandboxResetToken,
         bridge: bridge
       )
@@ -295,9 +243,10 @@ struct WidgetOverlayView: View {
   }
 }
 
-/// Single pooled sandboxed `WKWebView` mounted only while `bridge.activeWidget != nil`.
+/// Single pooled sandboxed `WKWebView` mounted inside a viewport-clipped container while `bridge.activeWidget != nil`.
 struct PooledWidgetWebView: UIViewRepresentable {
   let widget: CanvasRenderedWidget
+  let layout: ActiveWidgetViewportRect
   let resetToken: Int
   let bridge: CanvasEngineBridge
 
@@ -305,7 +254,7 @@ struct PooledWidgetWebView: UIViewRepresentable {
     Coordinator(bridge: bridge)
   }
 
-  func makeUIView(context: Context) -> WKWebView {
+  func makeUIView(context: Context) -> ActiveWidgetZoomContainerView {
     let config = WKWebViewConfiguration()
     config.websiteDataStore = WKWebsiteDataStore.nonPersistent()
     config.preferences.javaScriptCanOpenWindowsAutomatically = false
@@ -320,16 +269,19 @@ struct PooledWidgetWebView: UIViewRepresentable {
     webView.backgroundColor = .clear
     webView.scrollView.isScrollEnabled = false
 
+    let container = ActiveWidgetZoomContainerView(webView: webView)
+    container.applyLayout(layout)
     context.coordinator.bind(webView: webView, widget: widget, resetToken: resetToken)
-    return webView
+    return container
   }
 
-  func updateUIView(_ webView: WKWebView, context: Context) {
-    context.coordinator.bind(webView: webView, widget: widget, resetToken: resetToken)
+  func updateUIView(_ container: ActiveWidgetZoomContainerView, context: Context) {
+    container.applyLayout(layout)
+    context.coordinator.bind(webView: container.webView, widget: widget, resetToken: resetToken)
   }
 
-  static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
-    coordinator.teardown(webView: webView)
+  static func dismantleUIView(_ container: ActiveWidgetZoomContainerView, coordinator: Coordinator) {
+    coordinator.teardown(webView: container.webView)
   }
 
   @MainActor

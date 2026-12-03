@@ -4,6 +4,7 @@ import SwiftUI
 /// Defaults ON in Debug builds and OFF in Release; persisted in `@AppStorage("canvas.showPerfHud")`.
 struct PerfHudPillView: View {
   let bridge: CanvasEngineBridge
+  var session: BoardSessionController? = nil
 
   #if DEBUG
     private static let defaultVisible = true
@@ -107,10 +108,6 @@ struct PerfHudPillView: View {
         Text("\(bridge.refreshHz)Hz")
         Text("\(String(format: "%.1f", bridge.hitchMsPerSec)) ms/s")
         Spacer()
-        Button("Clear") {
-          bridge.resetPerfMetrics()
-        }
-        .font(.caption)
       }
       .font(.footnote.weight(.semibold).monospacedDigit())
 
@@ -132,35 +129,91 @@ struct PerfHudPillView: View {
           .font(.caption)
           .foregroundStyle(.secondary)
       } else {
-        VStack(alignment: .leading, spacing: 6) {
-          ForEach(bridge.recentHitches) { h in
-            VStack(alignment: .leading, spacing: 2) {
-              HStack {
-                Text(h.gesture)
-                  .font(.caption.weight(.medium))
-                Spacer()
-                Text(String(format: "%.1fms", h.gap_ms))
-                  .font(.caption.weight(.semibold).monospacedDigit())
-                  .foregroundStyle(.red)
-              }
-              Text(
-                String(
-                  format: "in %.1f, cpu %.1f, rust %.1f, gpu %.1f, z%.1f",
-                  h.input_ms, h.cpu_ms, h.wasm_ms, h.gpu_ms, h.zoom
+        ScrollView {
+          VStack(alignment: .leading, spacing: 6) {
+            ForEach(bridge.recentHitches) { h in
+              VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                  Text(h.gesture)
+                    .font(.caption.weight(.medium))
+                  Spacer()
+                  Text(String(format: "%.1fms", h.gap_ms))
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(.red)
+                }
+                Text(
+                  String(
+                    format: "in %.1f, cpu %.1f, rust %.1f, gpu %.1f, z%.1f",
+                    h.input_ms, h.cpu_ms, h.wasm_ms, h.gpu_ms, h.zoom
+                  )
                 )
-              )
-              .font(.caption2.monospacedDigit())
-              .foregroundStyle(.secondary)
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(.secondary)
+              }
+              .padding(.horizontal, 6)
+              .padding(.vertical, 4)
+              .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 4)
-            .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
           }
         }
+        .frame(maxHeight: 240)
+      }
+
+      Divider()
+
+      HStack(spacing: 8) {
+        #if DEBUG
+          if let session {
+            stressPresetButton(
+              preset: .standard,
+              label: session.activeStressPreset == .standard ? "Reset 1x" : "Stress 1x",
+              activePreset: session.activeStressPreset,
+              onOpen: { session.openStressPreset($0) }
+            )
+            stressPresetButton(
+              preset: .mega,
+              label: session.activeStressPreset == .mega ? "Reset 10x" : "Mega 10x",
+              activePreset: session.activeStressPreset,
+              onOpen: { session.openStressPreset($0) }
+            )
+          }
+        #endif
+        Spacer()
+        Button("Clear") {
+          bridge.resetPerfMetrics()
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .accessibilityIdentifier("perf-clear-btn")
       }
     }
     .padding(12)
     .frame(width: 280)
+  }
+
+  private func stressPresetButton(
+    preset: DevStressPreset,
+    label: String,
+    activePreset: DevStressPreset?,
+    onOpen: @escaping (DevStressPreset) -> Void
+  ) -> some View {
+    let isActive = activePreset == preset
+    return Button {
+      onOpen(preset)
+      bridge.resetPerfMetrics()
+    } label: {
+      Text(label)
+        .font(.caption.weight(isActive ? .semibold : .medium))
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .background(
+          isActive ? Color.accentColor.opacity(0.15) : Color.clear,
+          in: RoundedRectangle(cornerRadius: 5, style: .continuous)
+        )
+    }
+    .buttonStyle(.plain)
+    .foregroundStyle(Color.accentColor)
+    .accessibilityIdentifier("perf-stress-btn-\(preset.rawValue)")
   }
 
   private var collapsedPill: some View {

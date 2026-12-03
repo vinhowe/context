@@ -17,6 +17,8 @@
       "Bash(pnpm test:behavior)",
       "Bash(pnpm issue)",
       "Bash(pnpm issue *)",
+      "Bash(pnpm perf)",
+      "Bash(pnpm perf *)",
       "Bash(pnpm shot)",
       "Bash(pnpm shot *)",
       "Bash(bash scripts/redeploy-sidebar.sh)",

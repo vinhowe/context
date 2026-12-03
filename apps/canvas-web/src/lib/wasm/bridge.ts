@@ -79,6 +79,7 @@ export interface CanvasBridge {
   beginWidgetInteractionAt(screenX: number, screenY: number): VisibleWidget | null;
   endWidgetInteraction(): void;
   createWidget(specJson: string): string | null;
+  resizeNode(nodeId: string, width: number, height: number): boolean;
   updateWidgetState(nodeId: string, stateJson: string, summary?: string | null): boolean;
   updateWidgetRuntime(commit: WidgetRuntimeCommit): boolean;
   readSelectionOverlay(): SelectionOverlayView;

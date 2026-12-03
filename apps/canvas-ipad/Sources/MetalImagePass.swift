@@ -8,7 +8,7 @@ struct MetalSendableBox<T>: @unchecked Sendable {
 }
 
 /// `@MainActor` Metal textured-quad pass (`DRAW_OP_IMAGE = 3`) orchestrating pipeline/quad buffers
-/// and delegating asset residency to `MetalImageTextureCache` and `MetalPdfSnapshotCache`.
+/// and delegating asset residency to `MetalImageTextureCache`, `MetalPdfSnapshotCache`, and `MetalLiveWidgetTileStore`.
 @MainActor
 final class MetalImagePass {
   static let floatsPerQuad = 16
@@ -31,10 +31,12 @@ final class MetalImagePass {
   private let pipeline: MTLRenderPipelineState
   private let sampler: MTLSamplerState
   private let fallbackTexture: MTLTexture
+  private let onNeedsRedraw: @MainActor () -> Void
   private let onAssetStatusChange: (@MainActor (_ sha256: String, _ pageIndex: UInt32?, _ status: String) -> Void)?
 
   private var imageCache: MetalImageTextureCache!
   private var pdfSnapshotCache: MetalPdfSnapshotCache!
+  private let liveWidgetTiles = MetalLiveWidgetTileStore()
   private var quadBuffers: [MTLBuffer?] = [nil, nil, nil]
   private var activeQuadSlot: Int = 0
   private var resolvedTextures: [MTLTexture] = []
@@ -118,6 +120,7 @@ final class MetalImagePass {
     self.pipeline = pipelineState
     self.sampler = samplerState
     self.fallbackTexture = fbTex
+    self.onNeedsRedraw = onNeedsRedraw
     self.onAssetStatusChange = onAssetStatusChange
 
     self.imageCache = MetalImageTextureCache(
@@ -178,7 +181,50 @@ final class MetalImagePass {
   }
 
   static func isSafeSnapshotDataUrl(_ url: String) -> Bool {
-    MetalPdfSnapshotCache.isSafeSnapshotDataUrl(url)
+    WidgetSnapshotUrlSafety.isSafeSnapshotDataUrl(url)
+  }
+
+  func uploadLiveWidgetTile(nodeId: String, cgImage: CGImage, uvRect: LiveWidgetUvRect) {
+    liveWidgetTiles.upload(
+      nodeId: nodeId,
+      cgImage: cgImage,
+      uvRect: uvRect,
+      device: device,
+      uploadQueue: uploadQueue,
+      isLinearTarget: isLinearTarget
+    ) { [weak self] tex, headroom, prevTex in
+      guard let self else { return }
+      if let prevTex, ObjectIdentifier(prevTex) != ObjectIdentifier(tex) {
+        self.textureHeadrooms.removeValue(forKey: ObjectIdentifier(prevTex))
+      }
+      self.textureHeadrooms[ObjectIdentifier(tex)] = headroom
+      self.onNeedsRedraw()
+    }
+  }
+
+  func retainLiveWidgetTiles(_ activeIds: Set<String>) {
+    let evicted = liveWidgetTiles.retainOnly(activeIds)
+    for tex in evicted {
+      textureHeadrooms.removeValue(forKey: ObjectIdentifier(tex))
+    }
+    if !evicted.isEmpty { onNeedsRedraw() }
+  }
+
+  func debugStoreLiveWidgetTile(nodeId: String, texture: MTLTexture, uvRect: LiveWidgetUvRect) {
+    liveWidgetTiles.storeDirectForTesting(nodeId: nodeId, texture: texture, uvRect: uvRect)
+  }
+
+  func debugPreparedQuadUvs(at index: Int) -> (Float, Float, Float, Float)? {
+    guard index >= 0, index < resolvedTextures.count, let buf = quadBuffers[activeQuadSlot] else { return nil }
+    let raw = buf.contents()
+    let base = index * Self.floatsPerQuad
+    let stride = MemoryLayout<Float>.stride
+    return (
+      raw.load(fromByteOffset: (base + 4) * stride, as: Float.self),
+      raw.load(fromByteOffset: (base + 5) * stride, as: Float.self),
+      raw.load(fromByteOffset: (base + 6) * stride, as: Float.self),
+      raw.load(fromByteOffset: (base + 7) * stride, as: Float.self)
+    )
   }
 
   func prepareFrame(frame: CanvasFrameView, assets: [CanvasImageAssetDescriptor], slotIndex: Int = 0) {
@@ -194,7 +240,7 @@ final class MetalImagePass {
     }
     imageCache.beginFrame(visibleImageShas: visibleImages)
 
-    var resolvedById: [UInt32: (UInt32, MTLTexture?)] = [:]
+    var resolvedById: [UInt32: (UInt32, MTLTexture?, LiveWidgetUvRect?)] = [:]
     resolvedById.reserveCapacity(assets.count)
     for item in assets {
       resolvedById[item.texture_id] = resolveAsset(item)
@@ -231,6 +277,14 @@ final class MetalImagePass {
       )
       let effectiveFlags = (rawFlags & ~Self.stateMask) | (state & Self.stateMask)
       rawContents.storeBytes(of: effectiveFlags, toByteOffset: flagsOffset, as: UInt32.self)
+      if state == Self.stateTexture, let uvRect = resolved?.2, !uvRect.isFull {
+        MetalLiveWidgetTileStore.writeRemappedUvs(
+          to: rawContents,
+          quadIndex: idx,
+          floatsPerQuad: Self.floatsPerQuad,
+          uvRect: uvRect
+        )
+      }
       let tex = state == Self.stateTexture ? resolved?.1 : nil
       resolvedTextures.append(tex ?? fallbackTexture)
     }
@@ -380,6 +434,9 @@ final class MetalImagePass {
   func handleMemoryWarning() {
     imageCache.handleMemoryWarning()
     pdfSnapshotCache.handleMemoryWarning()
+    for tex in liveWidgetTiles.clear() {
+      textureHeadrooms.removeValue(forKey: ObjectIdentifier(tex))
+    }
   }
 
   func dispose() {
@@ -389,6 +446,7 @@ final class MetalImagePass {
     }
     imageCache.dispose()
     pdfSnapshotCache.dispose()
+    _ = liveWidgetTiles.dispose()
     resolvedTextures.removeAll()
     textureHeadrooms.removeAll()
     lastReportedStatuses.removeAll()
@@ -404,17 +462,26 @@ final class MetalImagePass {
     onAssetStatusChange?(normSha, pageIndex, status)
   }
 
-  private func resolveAsset(_ asset: CanvasImageAssetDescriptor?) -> (UInt32, MTLTexture?) {
+  private func resolveAsset(_ asset: CanvasImageAssetDescriptor?) -> (UInt32, MTLTexture?, LiveWidgetUvRect?) {
     guard let asset else {
-      return (Self.stateMissing, nil)
+      return (Self.stateMissing, nil, nil)
     }
     switch asset.kind {
     case .media_image:
-      return imageCache.resolve(asset)
+      let (s, t) = imageCache.resolve(asset)
+      return (s, t, nil)
     case .media_pdf_page:
-      return pdfSnapshotCache.resolvePdfPage(asset)
-    case .widget_snapshot, .widget_html:
-      return pdfSnapshotCache.resolveWidgetSnapshot(asset)
+      let (s, t) = pdfSnapshotCache.resolvePdfPage(asset)
+      return (s, t, nil)
+    case .widget_html:
+      if let nodeId = asset.node_id, let tile = liveWidgetTiles.resolve(nodeId: nodeId) {
+        return (Self.stateTexture, tile.texture, tile.uvRect)
+      }
+      let (s, t) = pdfSnapshotCache.resolveWidgetSnapshot(asset)
+      return (s, t, nil)
+    case .widget_snapshot:
+      let (s, t) = pdfSnapshotCache.resolveWidgetSnapshot(asset)
+      return (s, t, nil)
     }
   }
 

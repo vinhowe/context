@@ -1,9 +1,15 @@
 import type { ImageAssetDescriptor } from "../wasm/types.ts";
+import { isSafeImageDataUrl } from "../wasm/widget-types.ts";
 import { type LiveDrawableEntry, LiveDrawableStore } from "./html-in-canvas-live.ts";
 import { captureGpuTextureDataUrl } from "./html-snapshot-capture.ts";
 import { makeImageTextureBindGroup, type ResolvedSlot } from "./image-assets.ts";
 import { IMAGE_STATE_TEXTURE } from "./image-shader.ts";
-import { isFullUvRect, type LiveDrawableUvRect } from "./live-drawable-slice.ts";
+import {
+  type DrawableActivityTier,
+  LiveDrawableScheduler,
+  type LiveDrawableSchedulerOptions,
+} from "./live-drawable-scheduler.ts";
+import { isFullUvRect, type LiveDrawableUvRect, uvRectCovers } from "./live-drawable-slice.ts";
 import {
   TEX_USAGE_COPY_DST,
   TEX_USAGE_COPY_SRC,
@@ -35,6 +41,7 @@ export interface HtmlInCanvasPoolDeps {
   pipeline: GpuPipelineLike;
   sampler: unknown;
   maxDim: number;
+  scheduler?: Omit<LiveDrawableSchedulerOptions, "onRequestPaint"> | undefined;
 }
 
 /** Feature-detect Chrome 156+ / Electron 45+ WebGPU HTML-in-Canvas (`content="drawable"` + `drawElementImageToTexture`). */
@@ -56,22 +63,27 @@ function clampTexDim(value: number, maxDim: number): number {
 export class HtmlInCanvasPool {
   private readonly deps: HtmlInCanvasPoolDeps;
   private readonly live = new LiveDrawableStore();
+  private readonly scheduler: LiveDrawableScheduler;
   private onDirty: (() => void) | undefined;
+  private paintScheduled = false;
   private disposed = false;
 
   private readonly handlePaint = (ev: Event): void => {
     if (this.disposed) return;
+    this.paintScheduled = false;
     const changed = (ev as PaintEventLike).changedElements;
-    const dirty =
-      Array.isArray(changed) && changed.length > 0 ? this.live.markChangedElements(changed) : this.live.markAllDirty();
-    if (dirty) {
-      this.uploadDirtyLiveEntries();
-      this.onDirty?.();
-    }
+    const canUpload = (id: string): boolean => this.scheduler.canUpload(id);
+    if (Array.isArray(changed) && changed.length > 0) this.live.markChangedElements(changed, canUpload);
+    else this.live.markAllDirty(canUpload);
+    if (this.uploadDirtyLiveEntries()) this.onDirty?.();
   };
 
   constructor(deps: HtmlInCanvasPoolDeps) {
     this.deps = deps;
+    this.scheduler = new LiveDrawableScheduler({
+      ...deps.scheduler,
+      onRequestPaint: (nodeId) => this.requestScheduledPaint(nodeId),
+    });
     deps.canvas.setAttribute("content", "drawable");
     deps.canvas.addEventListener("paint", this.handlePaint);
   }
@@ -84,23 +96,50 @@ export class HtmlInCanvasPool {
     return this.live.size;
   }
 
+  private scheduleCanvasPaint(force = false): boolean {
+    const reqPaint = this.deps.canvas.requestPaint;
+    if (typeof reqPaint !== "function") return false;
+    if (force || !this.paintScheduled) {
+      this.paintScheduled = true;
+      reqPaint.call(this.deps.canvas);
+    }
+    return true;
+  }
+
+  private requestScheduledPaint(nodeId: string): void {
+    if (this.disposed || !this.live.markDirty(nodeId)) return;
+    if (!this.scheduleCanvasPaint(true)) this.onDirty?.();
+  }
+
+  setYielded(yielded: boolean): void {
+    if (this.disposed) return;
+    this.scheduler.setYielded(yielded);
+  }
+
+  setElementTier(nodeId: string, tier: DrawableActivityTier): void {
+    if (this.disposed) return;
+    this.scheduler.setTier(nodeId, tier);
+  }
+
   registerLiveElement(nodeId: string, element: HTMLElement, opts?: { waitForReady?: boolean }): void {
     if (this.disposed) return;
     const waitForReady = opts?.waitForReady === true;
     this.live.register(nodeId, element, waitForReady);
-    if (!waitForReady) {
-      this.deps.canvas.requestPaint?.();
+    this.scheduler.register(nodeId, element);
+    if (!waitForReady && this.scheduler.canUpload(nodeId)) {
+      this.scheduleCanvasPaint();
       this.onDirty?.();
     }
   }
 
   setLiveElementReady(nodeId: string, ready: boolean): void {
     if (this.disposed || !this.live.setReady(nodeId, ready)) return;
-    if (ready) this.deps.canvas.requestPaint?.();
+    if (ready && this.scheduler.canUpload(nodeId)) this.scheduleCanvasPaint();
     this.onDirty?.();
   }
 
   unregisterLiveElement(nodeId: string, element: HTMLElement): void {
+    this.scheduler.unregister(nodeId, element);
     this.live.unregister(nodeId, element, this.deps.canvas);
     this.onDirty?.();
   }
@@ -108,13 +147,23 @@ export class HtmlInCanvasPool {
   setLiveElementSlice(nodeId: string, uvRect: LiveDrawableUvRect): void {
     const deferUntilPaint = typeof this.deps.canvas.requestPaint === "function";
     if (this.disposed || !this.live.setPendingSlice(nodeId, uvRect, deferUntilPaint)) return;
-    this.deps.canvas.requestPaint?.();
-    this.onDirty?.();
+    if (this.scheduler.canUpload(nodeId)) {
+      this.scheduleCanvasPaint(true);
+      this.onDirty?.();
+    } else {
+      this.scheduler.noteNeedsRefresh(nodeId, true);
+    }
   }
 
   notifyLiveRepaint(nodeId: string): void {
     if (this.disposed || !this.live.markDirty(nodeId)) return;
-    this.deps.canvas.requestPaint?.();
+    const entry = this.live.get(nodeId);
+    const hasTexture = Boolean(entry?.texture && entry.bindGroup);
+    if (!this.scheduler.canUpload(nodeId)) {
+      this.scheduler.noteNeedsRefresh(nodeId, false);
+      if (hasTexture) return;
+    }
+    if (this.scheduleCanvasPaint() && hasTexture) return;
     this.onDirty?.();
   }
 
@@ -122,7 +171,7 @@ export class HtmlInCanvasPool {
     if (this.disposed) return null;
     const entry = this.live.get(nodeId);
     if (!entry || !isFullUvRect(entry.uploadedUvRect) || !isFullUvRect(entry.pendingUvRect)) return null;
-    if (entry.needsUpload) this.uploadSlotTexture(entry);
+    if (entry.needsUpload && this.scheduler.canUpload(nodeId)) this.uploadSlotTexture(entry);
     if (!entry.texture || entry.texW < 1 || entry.texH < 1) return null;
     return captureGpuTextureDataUrl(this.deps.device, entry.texture, entry.texW, entry.texH);
   }
@@ -132,15 +181,21 @@ export class HtmlInCanvasPool {
     this.live.rebindPipeline(this.deps.device, pipeline, this.deps.sampler);
   }
 
-  resolve(desc: ImageAssetDescriptor): ResolvedSlot | null {
+  private shouldReuseTexture(entry: LiveDrawableEntry): boolean {
+    return (
+      Boolean(entry.texture && entry.bindGroup) &&
+      (entry.awaitingPaintForSlice || !this.scheduler.canUpload(entry.nodeId) || this.paintScheduled)
+    );
+  }
+
+  resolve(desc: ImageAssetDescriptor, visibleUv?: LiveDrawableUvRect): ResolvedSlot | null {
     if (this.disposed || !desc.node_id) return null;
     const liveEntry = this.live.get(desc.node_id);
     if (!liveEntry?.ready) return null;
-    if (liveEntry.awaitingPaintForSlice && liveEntry.texture && liveEntry.bindGroup) {
-      return this.toResolvedSlot(liveEntry);
-    }
+    if (this.shouldReuseTexture(liveEntry)) return this.toResolvedSlot(liveEntry, visibleUv, desc.data_url);
+    if (!this.scheduler.canUpload(liveEntry.nodeId)) return null;
     if (this.uploadSlotTexture(liveEntry) && liveEntry.bindGroup) {
-      return this.toResolvedSlot(liveEntry);
+      return this.toResolvedSlot(liveEntry, visibleUv, desc.data_url);
     }
     return null;
   }
@@ -149,22 +204,54 @@ export class HtmlInCanvasPool {
     if (this.disposed) return;
     this.disposed = true;
     this.deps.canvas.removeEventListener("paint", this.handlePaint);
+    this.scheduler.dispose();
     this.live.dispose();
   }
 
-  private toResolvedSlot(entry: LiveDrawableEntry): ResolvedSlot {
-    return isFullUvRect(entry.uploadedUvRect)
-      ? { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup }
-      : { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup, uvRect: entry.uploadedUvRect };
+  private toResolvedSlot(
+    entry: LiveDrawableEntry,
+    visibleUv?: LiveDrawableUvRect,
+    snapshotUrl?: string | null,
+  ): ResolvedSlot | null {
+    if (isFullUvRect(entry.uploadedUvRect)) return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup };
+    if (!visibleUv || uvRectCovers(entry.uploadedUvRect, visibleUv)) {
+      return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup, uvRect: entry.uploadedUvRect };
+    }
+    if (entry.baseBindGroup) return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.baseBindGroup };
+    if (snapshotUrl && isSafeImageDataUrl(snapshotUrl)) return null;
+    return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup, uvRect: entry.uploadedUvRect };
   }
 
-  private uploadDirtyLiveEntries(): void {
+  private uploadDirtyLiveEntries(): boolean {
+    let uploaded = false;
     for (const entry of this.live.values()) {
-      if (entry.ready && entry.needsUpload && !entry.awaitingPaintForSlice) this.uploadSlotTexture(entry);
+      if (!entry.ready || !entry.needsUpload || entry.awaitingPaintForSlice) continue;
+      if (!this.scheduler.canUpload(entry.nodeId)) continue;
+      if (this.uploadSlotTexture(entry)) uploaded = true;
+    }
+    return uploaded;
+  }
+
+  private prepareSlotForSliceTransition(slot: LiveDrawableEntry, nextIsFull: boolean): void {
+    if (nextIsFull) {
+      slot.baseTexture?.destroy();
+      slot.baseTexture = null;
+      slot.baseBindGroup = null;
+      return;
+    }
+    if (slot.texture && isFullUvRect(slot.uploadedUvRect)) {
+      slot.baseTexture?.destroy();
+      slot.baseTexture = slot.texture;
+      slot.baseBindGroup = slot.bindGroup;
+      slot.texture = null;
+      slot.bindGroup = null;
+      slot.texW = 0;
+      slot.texH = 0;
     }
   }
 
-  private ensureSlotTexture(slot: LiveDrawableEntry, w: number, h: number): boolean {
+  private ensureSlotTexture(slot: LiveDrawableEntry, w: number, h: number, nextIsFull: boolean): boolean {
+    this.prepareSlotForSliceTransition(slot, nextIsFull);
     const sizeChanged = slot.texW !== w || slot.texH !== h || slot.texture === null;
     if (!sizeChanged) return false;
     slot.texture?.destroy();
@@ -230,12 +317,13 @@ export class HtmlInCanvasPool {
     const resolved = this.resolveUploadSource(slot.element);
     if (!resolved) return slot.texture !== null && slot.bindGroup !== null;
     try {
-      this.ensureSlotTexture(slot, resolved.size.w, resolved.size.h);
+      this.ensureSlotTexture(slot, resolved.size.w, resolved.size.h, isFullUvRect(slot.pendingUvRect));
       if (!slot.texture) return false;
       drawFn.call(this.deps.device.queue, { source: resolved.source }, { texture: slot.texture });
       slot.needsUpload = false;
       slot.uploadedUvRect = slot.pendingUvRect;
       slot.awaitingPaintForSlice = false;
+      this.scheduler.noteUploaded(slot.nodeId);
       return true;
     } catch {
       return slot.texture !== null && slot.bindGroup !== null;

@@ -32,8 +32,10 @@ const { createFrameViewReader } = await import("./bridge.ts");
 
 interface FakeCanvasConfig {
   imageQuadCount: number;
+  drawOpCount?: number;
   assetsEpoch: bigint;
   assetsJson: string;
+  onImageAssetsJson?: () => void;
   neededFallbackScripts?: number;
   onRegisterFont?: (key: string, bytes: Uint8Array) => boolean;
 }
@@ -55,6 +57,7 @@ function makeFakeWasmCanvas(config: FakeCanvasConfig): {
     imageAssetsEpoch: () => config.assetsEpoch,
     imageAssetsJson: () => {
       assetsCalls += 1;
+      config.onImageAssetsJson?.();
       return config.assetsJson;
     },
     cameraOriginX: () => 0,
@@ -65,7 +68,7 @@ function makeFakeWasmCanvas(config: FakeCanvasConfig): {
     inkDataPtr: () => 0,
     inkFloatCount: () => 0,
     drawOpDataPtr: () => 0,
-    drawOpFloatCount: () => 0,
+    drawOpFloatCount: () => config.drawOpCount ?? 0,
     glyphDataPtr: () => 0,
     glyphFloatCount: () => 0,
     slugCurveDataPtr: () => 0,
@@ -141,6 +144,28 @@ void describe("createFrameViewReader", () => {
     assert.deepEqual(view.imageAssets, []);
     assert.equal(view.imageAssetsEpoch, 0n);
     assert.equal(imageAssetsJsonCalls(), 0);
+  });
+
+  void it("keeps FrameView linear-memory slices attached when imageAssetsJson triggers WASM memory.grow()", () => {
+    const memory = new WebAssembly.Memory({ initial: 1, maximum: 4 });
+    const config: FakeCanvasConfig = {
+      imageQuadCount: 16,
+      drawOpCount: 8,
+      assetsEpoch: 1n,
+      assetsJson: "[]",
+      onImageAssetsJson: () => {
+        // Simulate a large snapshot JSON serialization growing WASM linear memory.
+        memory.grow(1);
+      },
+    };
+    const { canvas } = makeFakeWasmCanvas(config);
+    const readFrameView = createFrameViewReader(canvas, memory);
+
+    const view = readFrameView(DEFAULT_QUERY);
+    assert.equal(view.drawOps.buffer, memory.buffer);
+    assert.equal(view.imageQuads.buffer, memory.buffer);
+    assert.equal(view.drawOps.subarray(0, 4).length, 4);
+    assert.equal(view.imageQuads.subarray(0, 16).length, 16);
   });
 
   void it("triggers lazy fallback font loading and onFontsUpdated when neededFallbackScripts is non-zero", async () => {

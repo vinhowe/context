@@ -214,6 +214,7 @@ bool canvas_apply_tool_prefs_json(CanvasHandle *handle, const char *prefs_json);
 
 CanvasFrameView canvas_prepare_frame(CanvasHandle *handle, double viewport_w, double viewport_h);
 void canvas_set_dpr(CanvasHandle *handle, double dpr);
+void canvas_set_html_in_canvas_enabled(CanvasHandle *handle, bool enabled);
 void canvas_set_media_asset_status(
     CanvasHandle *handle,
     const char *sha256,

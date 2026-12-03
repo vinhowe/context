@@ -270,17 +270,21 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     assert.equal(first.renderPhase, "acq=15ms enc=2ms");
 
     const issueLine =
-      prof.formatIssueContext({
-        surfaceFormat: "rgba16float",
-        toneMappingMode: "extended",
-        gpuErrorCount: 1,
-        lastGpuError: "validation boom",
-      }) ?? "";
+      prof.formatIssueContext(
+        {
+          surfaceFormat: "rgba16float",
+          toneMappingMode: "extended",
+          gpuErrorCount: 1,
+          lastGpuError: "validation boom",
+        },
+        "agentic-3d-demo-lab",
+      ) ?? "";
     assert.ok(issueLine.includes("120Hz"));
     assert.ok(issueLine.includes("pan_zoom"));
     assert.ok(issueLine.includes("wheel:input.ts"));
     assert.ok(issueLine.includes("rgba16float/hdr"));
     assert.ok(issueLine.includes("err=1"));
+    assert.ok(issueLine.includes("run: pnpm perf --board agentic-3d-demo-lab"));
 
     const beacon = prof.buildBeacon({
       platform: "sidebar",

@@ -89,7 +89,7 @@ struct CanvasIPadApp: App {
 
               SectionOverlayView(bridge: bridge)
               ConnectorLabelOverlayView(bridge: bridge)
-              WidgetOverlayView(bridge: bridge)
+              WidgetOverlayView(bridge: bridge, viewportSize: geo.size)
 
               if let editSession = bridge.editSession {
                 let isLoose = editSession.style.chrome == "loose"

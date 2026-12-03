@@ -44,6 +44,8 @@
       case slugMath = "slug-math"
       case mediaLock = "media-lock"
       case mediaPdf = "media-pdf"
+      case stress
+      case widgetZoom = "widget-zoom"
     }
 
     nonisolated private static let dockDefaultsKey = "canvas.toolbarDockEdge"
@@ -98,10 +100,8 @@
       hasApplied = true
 
       switch scene {
-      case .empty:
-        bridge.setToolMode(.select)
-      case .default:
-        populateSampleBoard(bridge: bridge, viewport: viewport, selectCard: false)
+      case .empty: bridge.setToolMode(.select)
+      case .default: populateSampleBoard(bridge: bridge, viewport: viewport, selectCard: false)
       case .peers:
         populateSampleBoard(bridge: bridge, viewport: viewport, selectCard: false)
         bridge.syncStatus = .online
@@ -122,12 +122,11 @@
             y: card.top + card.height * 0.5
           )
         }
-      case .slugMath:
-        populateSlugMathBoard(bridge: bridge, viewport: viewport)
-      case .mediaLock:
-        populateMediaLockBoard(bridge: bridge, viewport: viewport)
-      case .mediaPdf:
-        await populateMediaPdfBoard(bridge: bridge, viewport: viewport)
+      case .slugMath: populateSlugMathBoard(bridge: bridge, viewport: viewport)
+      case .mediaLock: populateMediaLockBoard(bridge: bridge, viewport: viewport)
+      case .mediaPdf: await populateMediaPdfBoard(bridge: bridge, viewport: viewport)
+      case .stress: await populateStressBoard(bridge: bridge, viewport: viewport)
+      case .widgetZoom: await populateWidgetZoomBoard(bridge: bridge, viewport: viewport)
       }
 
       _ = bridge.prepareFrame(viewportW: Double(viewport.width), viewportH: Double(viewport.height))

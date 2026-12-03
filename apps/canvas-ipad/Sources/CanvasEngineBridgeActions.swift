@@ -338,6 +338,13 @@ extension CanvasEngineBridge {
     onNeedsRedraw?()
   }
 
+  func setHtmlInCanvasEnabled(_ enabled: Bool) {
+    if let h = handle {
+      canvas_set_html_in_canvas_enabled(h, enabled)
+    }
+    onNeedsRedraw?()
+  }
+
   func redo() {
     if let h = handle {
       _ = canvas_redo(h)

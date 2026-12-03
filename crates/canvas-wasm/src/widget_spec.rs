@@ -1,8 +1,25 @@
 #[path = "style_schema.rs"]
 pub mod style_schema;
 
+use crate::WasmCanvas;
 use canvas_engine::WidgetCreateSpec;
 use canvas_math::{Camera, Rect, Vec2};
+use canvas_schema::NodeId;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen]
+impl WasmCanvas {
+    /// Resize a single unlocked node's world bounds via undoable `Command::UpdateNodes`.
+    #[wasm_bindgen(js_name = resizeNode)]
+    pub fn resize_node(&mut self, node_id: &str, width: f64, height: f64) -> bool {
+        catch_unwind(AssertUnwindSafe(|| {
+            self.engine
+                .resize_node(&NodeId(node_id.to_owned()), width, height)
+        }))
+        .unwrap_or(false)
+    }
+}
 
 pub(crate) fn parse_widget_create_spec(
     spec_json: &str,

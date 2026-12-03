@@ -94,15 +94,14 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     reticlePipeline = pipelines.reticle
     compositePipeline = pipelines.composite
     super.init()
-    redrawRelay.fire = { [weak self] in
-      self?.markActive()
-    }
+    redrawRelay.fire = { [weak self] in self?.markActive() }
     redrawRelay.fireStatus = { [weak bridge] sha256, pageIndex, status in
       bridge?.setMediaAssetStatus(sha256: sha256, pageIndex: pageIndex, status: status)
     }
-    bridge.perfIssueContextProvider = { [weak self] in
-      self?.perfTracker.formatIssueContext()
-    }
+    bridge.perfIssueContextProvider = { [weak self] in self?.perfTracker.formatIssueContext() }
+    bridge.liveWidgetTileBridge.onUpload = { [weak pass] id, img, uv in pass?.uploadLiveWidgetTile(nodeId: id, cgImage: img, uvRect: uv) }
+    bridge.liveWidgetTileBridge.onRetain = { [weak pass] ids in pass?.retainLiveWidgetTiles(ids) }
+    bridge.setHtmlInCanvasEnabled(true)
   }
 
   /// Record the hardware input timestamp (`UIEvent.timestamp`) and active gesture for input-to-frame latency.

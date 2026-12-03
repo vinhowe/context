@@ -3,11 +3,13 @@
   import { onDestroy, untrack } from "svelte";
   import type { LiveHtmlInCanvasHost, WidgetDragHandlers } from "#lib/canvas-widget-bindings";
   import {
+    attachLiveDrawableActivityListeners,
     attachLiveIframeRepaintObservers,
     createLiveDrawableHost,
     type LiveDrawableHost,
     syncLiveDrawableGeometry,
   } from "#lib/gpu/html-in-canvas-live";
+  import type { DrawableActivityTier } from "#lib/gpu/live-drawable-scheduler";
   import { computeLiveDrawableSlice, type LiveDrawableSlice } from "#lib/gpu/live-drawable-slice";
   import { parseWidgetPostMessage, type VisibleWidget, type WidgetPostMessage } from "#lib/wasm/widget-types";
   import { parseWidgetWheelMessage, unscaleWidgetWheelDeltas, type WidgetWheelPayload } from "#lib/widget-live-budget";
@@ -18,6 +20,7 @@
     nonce: number;
     interactive: boolean;
     cameraMoving?: boolean | undefined;
+    yielded?: boolean | undefined;
     liveInCanvas?: boolean | undefined;
     liveCanvasHost?: LiveHtmlInCanvasHost | undefined;
     dragHandlers?: WidgetDragHandlers | undefined;
@@ -33,6 +36,7 @@
   const widgetId = $derived(p.widget.node_id);
   const iframeEl = $derived(p.liveInCanvas ? liveHostPair?.iframe : domIframeEl);
   let isReady = $state(false);
+  let pointerActive = $state(false);
   let readyTimer: ReturnType<typeof setTimeout> | null = null;
   let readyRaf: number | null = null;
   let stopRepaintObs: (() => void) | null = null;
@@ -195,8 +199,12 @@
     const stopResize = observeCanvasSize(canvas, (w, h) => {
       if (w !== viewportSize.w || h !== viewportSize.h) viewportSize = { w, h };
     });
+    const stopActivity = attachLiveDrawableActivityListeners(pair.hostEl, (active) => {
+      pointerActive = active;
+    });
     liveHostPair = pair;
     return () => {
+      stopActivity();
       stopResize();
       stopRepaintObs?.();
       stopRepaintObs = null;
@@ -204,6 +212,7 @@
       pair.hostEl.remove();
       loadedKey = "";
       activeSlice = null;
+      pointerActive = false;
       if (liveHostPair === pair) liveHostPair = undefined;
     };
   });
@@ -225,8 +234,20 @@
     const rasterChanged = syncLiveDrawableGeometry(canvas, liveHostPair, p.widget, {
       interactive: p.interactive && isReady,
       slice: nextSlice,
+      skipGeometrySync: Boolean(p.yielded ?? p.cameraMoving),
     });
     if (rasterChanged) host.notifySliceChanged(widgetId, nextSlice.uvRect);
+  });
+
+  const activityTier = $derived<DrawableActivityTier>(
+    p.widget.is_interacting || p.widget.is_selected || pointerActive ? "active" : "background",
+  );
+
+  // invariant-ignore: no-unreasoned-effect -- updates per-widget active/background scheduling tier in WebGPU HtmlInCanvasPool
+  $effect(() => {
+    const host = p.liveInCanvas ? p.liveCanvasHost : undefined;
+    if (!host || !liveHostPair) return;
+    host.setElementTier(widgetId, activityTier);
   });
 
   function detectDarkTheme(): boolean {

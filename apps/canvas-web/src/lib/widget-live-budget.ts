@@ -15,11 +15,14 @@ const LIVE_WIDGET_EVICT_SCREEN_H = 82;
 export interface LiveWidgetReconcileOptions {
   readOnly: boolean;
   erroredIds: ReadonlySet<string>;
+  /** When true (active pan/zoom/drag/ink), keep existing mounted widgets but defer mounting brand-new iframes until idle. */
+  deferNewMounts?: boolean | undefined;
 }
 
 export interface LiveWidgetReconcileResult {
   liveIds: ReadonlySet<string>;
   evictedIds: string[];
+  deferredNewcomers: boolean;
 }
 
 function meetsLiveLodThreshold(w: VisibleWidget, alreadyLive: boolean): boolean {
@@ -182,14 +185,19 @@ export class LiveWidgetBudget {
     });
 
     const newcomers = sortNewcomers(eligible, new Set(this.lru), activeId);
+    let deferredNewcomers = false;
     for (const w of newcomers) {
-      if (this.lru.length < this.maxCount || w.node_id === activeId || w.is_selected) {
-        this.lru.push(w.node_id);
+      const wantsSlot = this.lru.length < this.maxCount || w.node_id === activeId || w.is_selected;
+      if (!wantsSlot) continue;
+      if (opts.deferNewMounts && w.node_id !== activeId) {
+        deferredNewcomers = true;
+        continue;
       }
+      this.lru.push(w.node_id);
     }
     if (activeId && eligible.has(activeId)) this.touch(activeId);
     evictExcess(this.lru, this.maxCount, activeId, evictedIds);
-    return { liveIds: new Set(this.lru), evictedIds };
+    return { liveIds: new Set(this.lru), evictedIds, deferredNewcomers };
   }
 }
 

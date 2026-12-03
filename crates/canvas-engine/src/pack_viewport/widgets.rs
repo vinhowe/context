@@ -66,7 +66,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             // Keep resting quad beneath the live iframe for zero-flash fade-in, then emit a
             // non-coalescing split boundary so all higher-z ops (ink, critiques, peers) render
             // on the transparent foreground WebGPU canvas above the live iframe.
-            let _ = self.pack_widget_resting_quad(node, pose, w);
+            let _ = self.pack_widget_resting_quad(node, pose, w, true);
             self.emit_overlay_split_boundary();
             return;
         }
@@ -97,7 +97,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             if bounds.width * zoom >= 24.0 && bounds.height * zoom >= 20.0 {
                 self.pack_widget_error_chrome((bounds, rot, pad, inner_w), title_str, err);
             }
-        } else if self.pack_widget_resting_quad(node, pose, w) {
+        } else if self.pack_widget_resting_quad(node, pose, w, is_live_dom_eligible) {
         } else if bounds.width * zoom >= 24.0 && bounds.height * zoom >= 20.0 {
             self.pack_widget_preview_chrome(
                 (bounds, rot, pad, inner_w),
@@ -123,15 +123,16 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         node: &Node,
         pose: (Rect, f64),
         w: &WidgetPayload<'_>,
+        is_live_dom_eligible: bool,
     ) -> bool {
         let alpha = if self.env.scene.is_dimmed(&node.id) {
             0.24_f32
         } else {
             1.0_f32
         };
-        if self.env.html_in_canvas_enabled
-            && (w.html.map(str::trim).is_some_and(|h| !h.is_empty()) || w.bundle_id == "app.frame")
-        {
+        let wants_live_html =
+            is_live_dom_eligible && w.html.map(str::trim).is_some_and(|h| !h.is_empty());
+        if self.env.html_in_canvas_enabled && (wants_live_html || w.bundle_id == "app.frame") {
             let fallback = w
                 .snapshot_data_url
                 .filter(|u| is_safe_raster_snapshot_url(u));

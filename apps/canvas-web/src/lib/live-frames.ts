@@ -99,6 +99,24 @@ export const LIVE_FRAME_VIEWPORT_PRESETS: readonly LiveAppFrameViewportPreset[] 
   { id: "desktop", label: "1280", width: 1280, height: 800 },
 ];
 
+const MAX_LIVE_FRAME_VIEWPORT_W = 1920;
+const MAX_LIVE_FRAME_VIEWPORT_H = 1440;
+const MIN_LIVE_FRAME_VIEWPORT_DIM = 160;
+
+/**
+ * Derive an aspect-preserving offscreen browser viewport from a live app frame node's world bounds.
+ * Scales down uniformly when a node exceeds `1920x1440` so webpages never stretch across the quad.
+ */
+export function resolveLiveFrameViewport(worldW: number, worldH: number): { width: number; height: number } {
+  const safeW = Number.isFinite(worldW) && worldW > 0 ? worldW : 1280;
+  const safeH = Number.isFinite(worldH) && worldH > 0 ? worldH : 800;
+  const fit = Math.min(1, MAX_LIVE_FRAME_VIEWPORT_W / safeW, MAX_LIVE_FRAME_VIEWPORT_H / safeH);
+  return {
+    width: Math.max(MIN_LIVE_FRAME_VIEWPORT_DIM, Math.round(safeW * fit)),
+    height: Math.max(MIN_LIVE_FRAME_VIEWPORT_DIM, Math.round(safeH * fit)),
+  };
+}
+
 interface LiveAppFramePersistedLint {
   readonly checkedAt: string;
   readonly issueCount: number;

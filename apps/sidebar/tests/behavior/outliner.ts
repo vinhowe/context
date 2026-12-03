@@ -150,3 +150,9 @@ S("⌘. zooms into a bullet as the new parent", k("Meta+."));
 S("⌘, zooms back out to the parent thread", k("Meta+,"));
 S("↵ on a parent bullet enters edit mode (uniform with leaf bullets)", row("olive oil"), k("Tab", "k", "Enter"));
 S("Esc Esc exits edit mode back to normal mode", k("Escape", "Escape"));
+S(
+  "o, ⌘B, words, Esc Esc: wraps in **bold** and renders bold in the outline",
+  k("o", "Meta+b"),
+  t("important"),
+  k("Escape", "Escape"),
+);

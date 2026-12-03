@@ -205,6 +205,7 @@ export interface PerfTelemetryIssueInput {
   frames: number;
   hitches: readonly PerfHitchRecord[];
   gpu?: PerfGpuSummaryInput | null | undefined;
+  boardId?: string | null | undefined;
 }
 
 function taggedCount(label: string, count: number | undefined, detail: string | null | undefined): string {
@@ -226,18 +227,19 @@ function formatGpuSummarySuffix(gpu: PerfGpuSummaryInput | null | undefined): st
 /** Format a compact single-line telemetry summary for `dev-review` issue auto-attachment. */
 export function formatPerfIssueContext(input: PerfTelemetryIssueInput): string | null {
   const gpuSuffix = formatGpuSummarySuffix(input.gpu);
-  if (input.frames < 4) return gpuSuffix ? `[perf]${gpuSuffix}` : null;
+  const cmdSuffix = input.boardId?.trim() ? ` | run: pnpm perf --board ${input.boardId.trim()}` : "";
+  if (input.frames < 4) return gpuSuffix ? `[perf]${gpuSuffix}${cmdSuffix}` : null;
   const r1 = (n: number): number => Number(n.toFixed(1));
   const base =
     `[perf] ${input.refreshHz}Hz | hitch ${r1(input.hitchMsPerSec)}ms/s ` +
     `(worst1s ${r1(input.worst1sHitchMsPerSec)}ms/s) | p95 ${r1(input.p95FrameMs)}ms | ` +
     `inP95 ${r1(input.p95InputMs)}ms`;
   const top = [...input.hitches].sort((a, b) => b.gapMs - a.gapMs)[0];
-  if (!top) return `${base}${gpuSuffix}`;
+  if (!top) return `${base}${gpuSuffix}${cmdSuffix}`;
   const loaf = top.loafScript ? `, loaf ${top.loafScript}` : "";
   return (
     `${base} | top: ${top.gesture} ${r1(top.gapMs)}ms ` +
-    `(in ${r1(top.inputMs)}, wasm ${r1(top.wasmMs)}, gpu ${r1(top.gpuMs)}${loaf})${gpuSuffix}`
+    `(in ${r1(top.inputMs)}, wasm ${r1(top.wasmMs)}, gpu ${r1(top.gpuMs)}${loaf})${gpuSuffix}${cmdSuffix}`
   );
 }
 

@@ -1,23 +1,54 @@
 import { makeImageTextureBindGroup, type ResolvedSlot } from "./image-assets.ts";
 import { IMAGE_STATE_TEXTURE } from "./image-shader.ts";
-import { isFullUvRect, type LiveDrawableUvRect } from "./live-drawable-slice.ts";
+import { isFullUvRect, type LiveDrawableUvRect, uvRectCovers } from "./live-drawable-slice.ts";
 import { TEX_USAGE_COPY_DST, TEX_USAGE_RENDER_TARGET, TEX_USAGE_SAMPLED } from "./webgpu-helpers.ts";
 import type { GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
 const MAX_LIVE_FRAME_TEXTURES = 16;
 
-interface LiveFrameTextureEntry {
+interface FrameTextureSlot {
   texture: GpuTextureLike;
   bindGroup: unknown;
   width: number;
   height: number;
+}
+
+interface DetailTextureSlot extends FrameTextureSlot {
+  uvRect: LiveDrawableUvRect;
+}
+
+interface LiveFrameTextureEntry {
+  base: FrameTextureSlot | null;
+  detail: DetailTextureSlot | null;
   seq: number;
-  uvRect?: LiveDrawableUvRect | undefined;
+}
+
+function destroyEntryTextures(entry: LiveFrameTextureEntry): void {
+  entry.base?.texture.destroy();
+  entry.base = null;
+  entry.detail?.texture.destroy();
+  entry.detail = null;
+}
+
+function resolveDetailOrBase(
+  entry: LiveFrameTextureEntry,
+  visibleUv: LiveDrawableUvRect | undefined,
+  allowUncoveredDetail: boolean,
+): ResolvedSlot | null {
+  if (!entry.detail) return entry.base ? { state: IMAGE_STATE_TEXTURE, bindGroup: entry.base.bindGroup } : null;
+  if (!visibleUv || uvRectCovers(entry.detail.uvRect, visibleUv)) {
+    return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.detail.bindGroup, uvRect: entry.detail.uvRect };
+  }
+  if (entry.base) return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.base.bindGroup };
+  return allowUncoveredDetail
+    ? { state: IMAGE_STATE_TEXTURE, bindGroup: entry.detail.bindGroup, uvRect: entry.detail.uvRect }
+    : null;
 }
 
 /**
  * Manages live WebGPU textures fed by Electron offscreen `WebContents` zero-copy `sharedTexture`
- * `VideoFrame` uploads (`IOSurface` / `DXGI` / `DMA-BUF`).
+ * `VideoFrame` uploads (`IOSurface` / `DXGI` / `DMA-BUF`). Retains the last full-frame `base`
+ * texture alongside any deep-zoom cropped `detail` slice so zooming out never smears border pixels.
  */
 export class LiveFrameTexturePool {
   private readonly device: GpuDeviceLike;
@@ -41,7 +72,12 @@ export class LiveFrameTexturePool {
   rebindPipeline(pipeline: GpuPipelineLike): void {
     this.pipeline = pipeline;
     for (const entry of this.entries.values()) {
-      entry.bindGroup = makeImageTextureBindGroup(this.device, pipeline, this.sampler, entry.texture);
+      if (entry.base) {
+        entry.base.bindGroup = makeImageTextureBindGroup(this.device, pipeline, this.sampler, entry.base.texture);
+      }
+      if (entry.detail) {
+        entry.detail.bindGroup = makeImageTextureBindGroup(this.device, pipeline, this.sampler, entry.detail.texture);
+      }
     }
   }
 
@@ -57,10 +93,9 @@ export class LiveFrameTexturePool {
       if (this.disposed || !this.isValidDims(width, height)) return false;
       const existing = this.entries.get(frameId);
       if (existing && seq < existing.seq) return false;
-      const entry = this.ensureTextureEntry(frameId, width, height, existing);
-      this.device.queue.copyExternalImageToTexture({ source: videoFrame }, { texture: entry.texture }, [width, height]);
+      const entry = this.touchOrCreateEntry(frameId, existing);
+      this.commitVideoFrame(entry, videoFrame, { width, height, uvRect });
       entry.seq = seq;
-      entry.uvRect = uvRect;
       this.videoUploads += 1;
       this.onDirty?.();
       return true;
@@ -70,6 +105,26 @@ export class LiveFrameTexturePool {
       return false;
     } finally {
       videoFrame.close();
+    }
+  }
+
+  private commitVideoFrame(
+    entry: LiveFrameTextureEntry,
+    videoFrame: VideoFrame,
+    meta: { width: number; height: number; uvRect?: LiveDrawableUvRect | undefined },
+  ): void {
+    const isFull = !meta.uvRect || isFullUvRect(meta.uvRect);
+    const slot = this.ensureTextureSlot(isFull ? entry.base : entry.detail, meta.width, meta.height);
+    this.device.queue.copyExternalImageToTexture({ source: videoFrame }, { texture: slot.texture }, [
+      meta.width,
+      meta.height,
+    ]);
+    if (isFull) {
+      entry.base = slot;
+      entry.detail?.texture.destroy();
+      entry.detail = null;
+    } else if (meta.uvRect) {
+      entry.detail = { ...slot, uvRect: meta.uvRect };
     }
   }
 
@@ -91,21 +146,23 @@ export class LiveFrameTexturePool {
     return width > 0 && height > 0 && width <= this.maxDim && height <= this.maxDim;
   }
 
-  resolve(frameId: string | undefined): ResolvedSlot | null {
+  resolve(
+    frameId: string | undefined,
+    visibleUv?: LiveDrawableUvRect,
+    allowUncoveredDetail = true,
+  ): ResolvedSlot | null {
     if (this.disposed || !frameId) return null;
     const entry = this.entries.get(frameId);
     if (!entry) return null;
     this.entries.delete(frameId);
     this.entries.set(frameId, entry);
-    return entry.uvRect && !isFullUvRect(entry.uvRect)
-      ? { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup, uvRect: entry.uvRect }
-      : { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup };
+    return resolveDetailOrBase(entry, visibleUv, allowUncoveredDetail);
   }
 
   retainOnly(activeIds: ReadonlySet<string>): void {
     for (const [id, entry] of this.entries) {
       if (activeIds.has(id)) continue;
-      entry.texture.destroy();
+      destroyEntryTextures(entry);
       this.entries.delete(id);
     }
   }
@@ -113,7 +170,7 @@ export class LiveFrameTexturePool {
   evict(frameId: string): void {
     const entry = this.entries.get(frameId);
     if (!entry) return;
-    entry.texture.destroy();
+    destroyEntryTextures(entry);
     this.entries.delete(frameId);
     this.onDirty?.();
   }
@@ -121,40 +178,39 @@ export class LiveFrameTexturePool {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    for (const entry of this.entries.values()) entry.texture.destroy();
+    for (const entry of this.entries.values()) destroyEntryTextures(entry);
     this.entries.clear();
   }
 
-  private ensureTextureEntry(
-    frameId: string,
-    width: number,
-    height: number,
-    existing: LiveFrameTextureEntry | undefined,
-  ): LiveFrameTextureEntry {
-    if (existing?.width === width && existing.height === height) {
+  private touchOrCreateEntry(frameId: string, existing: LiveFrameTextureEntry | undefined): LiveFrameTextureEntry {
+    if (existing) {
       this.entries.delete(frameId);
       this.entries.set(frameId, existing);
       return existing;
     }
+    const entry: LiveFrameTextureEntry = { base: null, detail: null, seq: -1 };
+    this.entries.set(frameId, entry);
+    for (const [oldId, oldEntry] of this.entries) {
+      if (this.entries.size <= MAX_LIVE_FRAME_TEXTURES) break;
+      destroyEntryTextures(oldEntry);
+      this.entries.delete(oldId);
+    }
+    return entry;
+  }
+
+  private ensureTextureSlot(existing: FrameTextureSlot | null, width: number, height: number): FrameTextureSlot {
+    if (existing?.width === width && existing.height === height) return existing;
     existing?.texture.destroy();
     const texture = this.device.createTexture({
       size: [width, height],
       format: "rgba8unorm",
       usage: TEX_USAGE_SAMPLED | TEX_USAGE_COPY_DST | TEX_USAGE_RENDER_TARGET,
     });
-    const entry: LiveFrameTextureEntry = {
+    return {
       texture,
       bindGroup: makeImageTextureBindGroup(this.device, this.pipeline, this.sampler, texture),
       width,
       height,
-      seq: -1,
     };
-    this.entries.set(frameId, entry);
-    for (const [oldId, oldEntry] of this.entries) {
-      if (this.entries.size <= MAX_LIVE_FRAME_TEXTURES) break;
-      oldEntry.texture.destroy();
-      this.entries.delete(oldId);
-    }
-    return entry;
   }
 }

@@ -8,7 +8,7 @@
 #   scripts/shot-ipad.sh [options] --batch <scene>:<out.png> [--batch <scene>:<out.png> ...]
 #
 # Options:
-#   --scene <name>        default | empty | peers | selection | palette | review | editing | slug-math | media-lock | media-pdf (default: default)
+#   --scene <name>        default | empty | peers | selection | palette | review | editing | slug-math | media-lock | media-pdf | stress | widget-zoom (default: default)
 #   --batch <s:out.png>   capture multiple scenes in a single simulator boot (repeatable)
 #   --query <text>        prefill Command Palette search query (used with --scene palette)
 #   --appearance <mode>   light | dark (default: light)
@@ -121,9 +121,9 @@ for spec in "${BATCH_SPECS[@]}"; do
     exit 2
   fi
   case "$s" in
-    default|empty|peers|selection|palette|review|editing|slug-math|media-lock|media-pdf) ;;
+    default|empty|peers|selection|palette|review|editing|slug-math|media-lock|media-pdf|stress|widget-zoom) ;;
     *)
-      echo "[shot-ipad] Invalid scene '$s' (expected: default|empty|peers|selection|palette|review|editing|slug-math|media-lock|media-pdf)" >&2
+      echo "[shot-ipad] Invalid scene '$s' (expected: default|empty|peers|selection|palette|review|editing|slug-math|media-lock|media-pdf|stress|widget-zoom)" >&2
       exit 2
       ;;
   esac

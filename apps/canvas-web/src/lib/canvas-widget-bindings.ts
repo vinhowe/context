@@ -1,5 +1,6 @@
 import { buildWidgetActions } from "#lib/canvas-projection";
 import { captureHtmlSnapshotDataUrl } from "#lib/gpu/html-snapshot-capture";
+import type { DrawableActivityTier } from "#lib/gpu/live-drawable-scheduler";
 import type { LiveDrawableUvRect } from "#lib/gpu/live-drawable-slice";
 import type { SurfaceRenderer } from "#lib/gpu/types";
 import type { LiveFrameCoordinator } from "#lib/live-frame-controller";
@@ -97,12 +98,14 @@ function createSelectedWidgetTapActivator(opts: {
 function createWidgetDragHandlers(deps: {
   getBridge: () => CanvasBridge | null;
   isApple: () => boolean;
+  onCanvasPointerActive?: ((active: boolean) => void) | undefined;
   onOverlayChanged: () => void;
   onCommitUi: () => void;
 }): WidgetDragHandlers {
   const moveSample = new Float64Array(4);
   return {
     onDragStart(sx, sy, e) {
+      deps.onCanvasPointerActive?.(true);
       deps
         .getBridge()
         ?.canvas.pointerDownUnified(sx, sy, e.timeStamp, e.pressure, encodePointerMods(e, deps.isApple()), false);
@@ -117,10 +120,12 @@ function createWidgetDragHandlers(deps: {
       deps.onOverlayChanged();
     },
     onDragEnd(sx, sy, e) {
+      deps.onCanvasPointerActive?.(false);
       deps.getBridge()?.canvas.pointerUpUnified(sx, sy, e.timeStamp, e.pressure);
       deps.onCommitUi();
     },
     onDragCancel() {
+      deps.onCanvasPointerActive?.(false);
       deps.getBridge()?.canvas.pointerCancel();
       deps.onCommitUi();
     },
@@ -150,6 +155,7 @@ export interface LiveHtmlInCanvasHost {
   registerElement: (nodeId: string, element: HTMLElement, opts?: { waitForReady?: boolean }) => void;
   setElementReady?: (nodeId: string, ready: boolean) => void;
   unregisterElement: (nodeId: string, element: HTMLElement) => void;
+  setElementTier: (nodeId: string, tier: DrawableActivityTier) => void;
   notifySliceChanged: (nodeId: string, uvRect: LiveDrawableUvRect) => void;
   notifyRepaint: (nodeId: string) => void;
 }
@@ -164,6 +170,7 @@ export interface CanvasWidgetBindings {
   setOverlayCanvas: (el: HTMLCanvasElement | null) => void;
   syncOverlayCanvas: (renderer: SurfaceRenderer | null) => void;
   updateWidgetState: (id: string, json: string, sum?: string | null) => void;
+  resizeWidgetNode: (id: string, width: number, height: number) => void;
 }
 
 function createCanvasOriginReader(getCanvasEl: () => HTMLCanvasElement | undefined) {
@@ -250,6 +257,7 @@ function buildLiveCanvasHost(deps: CanvasWidgetBindingDeps): LiveHtmlInCanvasHos
     registerElement: (nodeId, element, opts) => deps.getRenderer()?.registerLiveWidgetElement?.(nodeId, element, opts),
     setElementReady: (nodeId, ready) => deps.getRenderer()?.setLiveWidgetReady?.(nodeId, ready),
     unregisterElement: (nodeId, element) => deps.getRenderer()?.unregisterLiveWidgetElement?.(nodeId, element),
+    setElementTier: (nodeId, tier) => deps.getRenderer()?.setLiveWidgetTier?.(nodeId, tier),
     notifySliceChanged: (nodeId, uvRect) => deps.getRenderer()?.setLiveWidgetSlice?.(nodeId, uvRect),
     notifyRepaint: (nodeId) => deps.getRenderer()?.notifyLiveWidgetRepaint?.(nodeId),
   };
@@ -290,6 +298,9 @@ export function createCanvasWidgetBindings(deps: CanvasWidgetBindingDeps): Canva
     syncOverlayCanvas: (r) => r?.setOverlayCanvas?.(overlayCanvas),
     updateWidgetState: (id, json, sum) => {
       if (deps.getBridge()?.updateWidgetState(id, json, sum ?? null)) deps.onCommitUi();
+    },
+    resizeWidgetNode: (id, width, height) => {
+      if (deps.getBridge()?.resizeNode(id, width, height)) deps.onCommitUi();
     },
   };
 }
