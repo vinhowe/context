@@ -24,6 +24,7 @@ void describe("repo-wide invariants", () => {
         "Badge.svelte",
         "Button.svelte",
         "FloatingBar.svelte",
+        "FloatingSurface.svelte",
         "Kbd.svelte",
         "Separator.svelte",
       ]),

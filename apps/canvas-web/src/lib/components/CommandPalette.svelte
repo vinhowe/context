@@ -2,7 +2,7 @@
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { tick } from "svelte";
   import { type BoardSearchHit, type BoardSummary, searchWorkspace } from "#lib/boards-api";
-  import { Icon, Kbd } from "@context/ui";
+  import { FloatingSurface, Icon, Kbd } from "@context/ui";
   import ShortcutHint from "#lib/components/ShortcutHint.svelte";
   import { buildPaletteItems, type PaletteItem, resolvePaletteKeyAction, stepPaletteIndex } from "#lib/palette-model";
   import type { ActionDescriptor } from "#lib/wasm/bridge";
@@ -152,10 +152,7 @@
     onpointerdown={handleBackdropPointerDown}
     onkeydown={handleKeyDown}
   >
-    <div
-      data-surface="pod"
-      class="surface-pod flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-pod border p-1"
-    >
+    <FloatingSurface kind="menu" class="flex max-h-full w-full max-w-md flex-col overflow-hidden">
       <div class="flex h-9 shrink-0 items-center gap-2 border-b border-pod-border px-2.5">
         <Icon name="search" class="size-3.5 shrink-0 text-muted-foreground" />
         <input
@@ -266,6 +263,6 @@
           {/each}
         {/if}
       </div>
-    </div>
+    </FloatingSurface>
   </dialog>
 {/if}

@@ -25,7 +25,7 @@
     type QuickSection,
     type SwitchTarget,
   } from "../lib/switcher";
-  import { Icon, cn } from "@context/ui";
+  import { FloatingSurface, Icon, cn } from "@context/ui";
   import QuickSwitcherFooter from "./QuickSwitcherFooter.svelte";
   import SwitcherRow from "./SwitcherRow.svelte";
   import Text from "./Text.svelte";
@@ -224,10 +224,8 @@
     if (event.target === event.currentTarget) close();
   }}
 >
-  <div
-    class="flex h-fit max-h-[64vh] w-[min(38rem,92vw)] flex-col overflow-hidden rounded-popover border border-border bg-popover text-popover-foreground shadow-2xl"
-  >
-    <div class="flex h-11 shrink-0 items-center gap-2.5 border-b px-3.5">
+  <FloatingSurface kind="menu" class="flex h-fit max-h-[64vh] w-[min(38rem,92vw)] flex-col overflow-hidden">
+    <div class="flex h-10 shrink-0 items-center gap-2.5 border-b border-pod-border px-2.5">
       <Icon name="search" class="size-4 shrink-0 text-muted-foreground" />
       <input
         bind:this={inputEl}
@@ -252,7 +250,7 @@
           type="button"
           tabindex={-1}
           aria-label="Clear search"
-          class="flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+          class="flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-pod-hover hover:text-foreground"
           onclick={() => {
             query = "";
             focusInput("end");
@@ -270,7 +268,7 @@
         data-switcher-mode-pill
         class={cn(
           "shrink-0 rounded-sm px-1.5 py-0.5 text-[0.625rem] font-semibold tracking-wide uppercase",
-          vimMode === "insert" ? "bg-emerald-600 text-white" : "bg-primary text-primary-foreground",
+          vimMode === "insert" ? "surface-pod-active" : "bg-muted text-foreground",
         )}
       >
         <Text text={copy(vimMode === "insert" ? "agents.switcher.mode_insert" : "agents.switcher.mode_normal")} />
@@ -278,11 +276,11 @@
       <span class="shrink-0 text-[0.6875rem] text-muted-foreground tabular-nums">{rows.length}</span>
     </div>
 
-    <div class="min-h-0 flex-1 overflow-y-auto py-1.5" role="listbox" bind:this={listEl}>
+    <div class="min-h-0 flex-1 overflow-y-auto pt-1" role="listbox" bind:this={listEl}>
       {#each rows as entry, idx (entry.item.key)}
         {#if grouped && (idx === 0 || rows[idx - 1]?.section !== entry.section)}
           <div
-            class="px-3.5 pt-2 pb-1 text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase first:pt-1"
+            class="px-2.5 pt-2 pb-1 text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase first:pt-1"
           >
             <Text text={SECTION_COPY[entry.section]} />
           </div>
@@ -297,7 +295,7 @@
           data-index={idx}
           data-switch-key={entry.item.key}
           class={cn(
-            "flex w-full items-center gap-2.5 border-l-2 border-transparent px-3.5 py-1.5 text-left text-xs hover:bg-accent/40 aria-selected:border-l-primary aria-selected:bg-accent/80 aria-selected:text-accent-foreground aria-selected:hover:bg-accent/80",
+            "flex w-full items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-pod-hover aria-selected:bg-pod-hover aria-selected:text-foreground",
             disabled && "cursor-not-allowed opacity-45",
           )}
           onpointermove={(event) => onRowPointerMove(event, idx)}
@@ -306,7 +304,7 @@
           <SwitcherRow target={entry.item} positions={entry.positions} isCurrent={entry.item.key === currentKey} />
         </button>
       {:else}
-        <p class="px-3.5 py-6 text-center text-xs text-muted-foreground">
+        <p class="px-3 py-6 text-center text-xs text-muted-foreground">
           <Text
             text={query.trim()
               ? copy("agents.switcher.no_match", { query: query.trim() })
@@ -317,5 +315,5 @@
     </div>
 
     <QuickSwitcherFooter mode={vimMode} />
-  </div>
+  </FloatingSurface>
 </div>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Button, Icon } from "@context/ui";
+  import { Button, FloatingSurface, Icon } from "@context/ui";
   import type { BrowserDownloadSummary } from "$shared/browser-ipc";
   import {
     clampPopoverPosition,
@@ -49,11 +49,12 @@
     if (e.target === e.currentTarget) onAction({ type: "dismiss" });
   }}
 >
-  <div
+  <FloatingSurface
+    kind="dialog"
     role="dialog"
     aria-label={copyPlain("browser.downloads.title")}
     tabindex={-1}
-    class="fixed flex w-90 flex-col gap-2.5 rounded-popover border border-border bg-popover p-3 text-popover-foreground shadow-xl outline-none"
+    class="fixed flex w-90 flex-col gap-2.5 outline-none"
     style={`left: ${pos.left}px; top: ${pos.top}px;`}
   >
     <div class="flex items-center justify-between gap-2">
@@ -169,5 +170,5 @@
         {/each}
       </div>
     {/if}
-  </div>
+  </FloatingSurface>
 </div>

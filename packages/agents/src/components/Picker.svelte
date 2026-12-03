@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Kbd, cn } from "@context/ui";
+  import { FloatingSurface, Icon, Kbd, cn } from "@context/ui";
   import { nav } from "../keys/nav.svelte";
   import type { Picker } from "../keys/picker";
   import { copy, draftAt, plain, type Text as Shown } from "../lib/copy";
@@ -54,12 +54,13 @@
     if (event.target === event.currentTarget) nav.closePicker();
   }}
 >
-  <div
-    class="flex h-fit max-h-[60vh] w-[min(34rem,92vw)] flex-col overflow-hidden rounded-popover border bg-popover text-popover-foreground shadow-xl"
+  <FloatingSurface
+    kind="menu"
+    class="flex h-fit max-h-[60vh] w-[min(34rem,92vw)] flex-col overflow-hidden"
     role="listbox"
     aria-label={plain(picker.title)}
   >
-    <div class="flex h-10 shrink-0 items-center gap-2 border-b px-3">
+    <div class="flex h-9 shrink-0 items-center gap-2 border-b border-pod-border px-2.5">
       <Icon name="search" class="size-3.5 text-muted-foreground" />
       <span class="text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase">
         <Text text={picker.title} />
@@ -83,8 +84,8 @@
         <button
           type="button"
           class={cn(
-            "flex h-7 w-full items-center gap-2 border-l-2 border-transparent px-3 text-left text-xs",
-            at === index && "border-l-primary bg-muted",
+            "flex h-7 w-full items-center gap-2 rounded-control px-2.5 text-left text-xs transition-colors hover:bg-pod-hover",
+            at === index && "bg-pod-hover",
           )}
           role="option"
           aria-selected={at === index}
@@ -126,7 +127,9 @@
         </p>
       {/each}
     </div>
-    <div class="flex h-7 shrink-0 items-center gap-3 border-t px-3 text-[0.625rem] text-muted-foreground">
+    <div
+      class="flex h-7 shrink-0 items-center gap-3 border-t border-pod-border px-2.5 text-[0.625rem] text-muted-foreground"
+    >
       <span class="flex items-center gap-1">
         <Kbd><Icon name="arrow-up" /></Kbd><Kbd><Icon name="arrow-down" /></Kbd><Text
           text={copy("agents.picker.or")}
@@ -136,5 +139,5 @@
         <span class="flex items-center gap-1"><Kbd>{hint.key}</Kbd><Text text={hint.does} /></span>
       {/each}
     </div>
-  </div>
+  </FloatingSurface>
 </div>

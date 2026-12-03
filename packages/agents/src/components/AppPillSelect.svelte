@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ISSUE_APPS, issueAppSpec, type IssueAppId } from "../lib/issueApps";
-  import { Icon, cn } from "@context/ui";
+  import { FloatingSurface, Icon, cn } from "@context/ui";
   import AppIcon from "./AppIcon.svelte";
 
   const {
@@ -83,10 +83,11 @@
   {/if}
 
   {#if open}
-    <div
+    <FloatingSurface
+      kind="menu"
       role="listbox"
       aria-label="Choose sub-service"
-      class="absolute bottom-full left-0 z-30 mb-1 min-w-44 rounded-panel border bg-popover p-1 text-xs shadow-md"
+      class="absolute bottom-full left-0 z-30 mb-1 min-w-44 text-xs"
     >
       {#each ISSUE_APPS as spec (spec.id)}
         {@const selected = value === spec.id}
@@ -97,7 +98,7 @@
           onclick={() => pick(selected ? null : spec.id)}
           class={cn(
             "flex w-full items-center gap-2 rounded-control px-2 py-1 text-left transition-colors",
-            selected ? "bg-accent font-medium text-accent-foreground" : "text-foreground hover:bg-accent/50",
+            selected ? "bg-pod-hover font-medium text-foreground" : "text-foreground hover:bg-pod-hover",
           )}
         >
           <AppIcon id={spec.id} class="size-3.5 shrink-0 text-muted-foreground" />
@@ -106,6 +107,6 @@
           {#if selected}<Icon name="check" class="size-3 shrink-0 text-primary" />{/if}
         </button>
       {/each}
-    </div>
+    </FloatingSurface>
   {/if}
 </div>

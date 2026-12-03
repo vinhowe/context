@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Button, Icon, cn } from "@context/ui";
+  import { Button, FloatingSurface, Icon, cn } from "@context/ui";
   import type { BrowserOverlayAction, DisplayMediaItem } from "$shared/browser-overlay";
   import { copyPlain } from "../../copy";
 
@@ -56,10 +56,8 @@
     if (e.target === e.currentTarget) cancel();
   }}
 >
-  <div
-    class="flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-popover border border-border bg-popover text-popover-foreground shadow-2xl"
-  >
-    <div class="border-b border-border px-4 py-3">
+  <FloatingSurface kind="dialog" class="flex max-h-full w-full max-w-2xl flex-col overflow-hidden p-0">
+    <div class="border-b border-pod-border px-4 py-3">
       <h2 class="text-sm font-medium text-foreground">
         <Copy id="browser.share.title" />
       </h2>
@@ -147,5 +145,5 @@
         </Button>
       </div>
     </div>
-  </div>
+  </FloatingSurface>
 </div>

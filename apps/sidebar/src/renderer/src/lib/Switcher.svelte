@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from "@context/ui";
+  import { FloatingSurface, Icon } from "@context/ui";
   // The thread finder, and the ⌥Tab switcher (no input there: releasing ⌥ switches). What it
   // lists and what picking does come from a picker (pickers.ts).
   import { Copy } from "@context/dev-review";
@@ -176,11 +176,9 @@
   {/if}
 {/snippet}
 
-<div
-  class="flex max-h-full flex-col overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg"
->
+<FloatingSurface kind="menu" class="flex max-h-full flex-col overflow-hidden">
   {#if cycle !== undefined}
-    <div class="flex items-center gap-1 border-b border-border px-2 py-1 text-[0.625rem] text-muted-foreground">
+    <div class="flex items-center gap-1 border-b border-pod-border px-2 py-1 text-[0.625rem] text-muted-foreground">
       <Copy id="sidebar.switcher.cycle_prefix" />
       <Keys keys="⌥" class="h-3.5" />
       <Copy id="sidebar.switcher.cycle_suffix" />
@@ -192,20 +190,20 @@
       {onkeydown}
       placeholder={picker.prompt ? copyPlainRef(picker.prompt) : ""}
       spellcheck="false"
-      class="border-b border-border bg-transparent px-2 py-1.5 text-[13px]/relaxed text-foreground outline-none placeholder:text-muted-foreground {draftPlaceholder(
+      class="border-b border-pod-border bg-transparent px-2 py-1.5 text-[13px]/relaxed text-foreground outline-none placeholder:text-muted-foreground {draftPlaceholder(
         picker.prompt?.copy,
       )}"
     />
   {/if}
-  <div bind:this={list} {onscroll} class="scroll-quiet min-h-0 flex-1 overflow-y-auto py-0.5">
+  <div bind:this={list} {onscroll} class="scroll-quiet min-h-0 flex-1 overflow-y-auto pt-1">
     {#each shown as row, i (row.kind === "thread" ? row.entry.id : row.kind)}
       <button
         type="button"
         tabindex={-1}
         data-row={i}
-        class="mx-0.5 flex w-[calc(100%-0.25rem)] items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-left {i === active
-          ? 'bg-accent text-foreground'
-          : 'text-foreground/80'}"
+        class="flex w-full items-center gap-1.5 rounded-control px-2 py-1 text-left transition-colors {i === active
+          ? 'bg-pod-hover text-foreground'
+          : 'text-foreground/80 hover:bg-pod-hover'}"
         onclick={() => choose(i)}
       >
         {#if row.kind === "none"}
@@ -228,7 +226,9 @@
     {#if shown.length < rows.length}<div style:height="{(rows.length - shown.length) * rowHeight}px"></div>{/if}
   </div>
   {#if picker.alt}
-    <div class="flex items-center gap-1 border-t border-border px-2 py-0.5 text-[0.625rem] text-muted-foreground/70">
+    <div
+      class="flex items-center gap-1 border-t border-pod-border px-2 pt-1 pb-0.5 text-[0.625rem] text-muted-foreground/70"
+    >
       <Keys keys="⌥↵" class="h-3.5" /><Copy
         id={picker.alt.hint.copy}
         params={picker.alt.hint.params}
@@ -236,4 +236,4 @@
       />
     </div>
   {/if}
-</div>
+</FloatingSurface>

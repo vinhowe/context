@@ -7,7 +7,9 @@
   const { mode }: { mode: QuickVimMode } = $props();
 </script>
 
-<div class="flex h-7 shrink-0 items-center gap-3 border-t px-3.5 text-[0.625rem] text-muted-foreground">
+<div
+  class="flex h-7 shrink-0 items-center gap-3 border-t border-pod-border px-2.5 text-[0.625rem] text-muted-foreground"
+>
   {#if mode === "insert"}
     <span class="flex items-center gap-1">
       <Kbd>Ctrl+J</Kbd><Kbd>Ctrl+K</Kbd>

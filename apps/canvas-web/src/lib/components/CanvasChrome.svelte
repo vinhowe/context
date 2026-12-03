@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Button, Icon } from "@context/ui";
+  import { Button, FloatingSurface, Icon } from "@context/ui";
   import type { CanvasSessionController } from "#lib/canvas-session.svelte";
   import AgentTurnBanner from "#lib/components/AgentTurnBanner.svelte";
   import BoardSwitcher from "#lib/components/BoardSwitcher.svelte";
@@ -226,7 +226,7 @@
     class="fixed inset-0 m-0 hidden h-full max-h-none w-full max-w-none items-center justify-center border-0 bg-transparent px-4 text-inherit open:flex backdrop:bg-background/90 backdrop:backdrop-blur-sm"
     oncancel={handleAlertCancel}
   >
-    <div class="surface-pod w-full max-w-sm rounded-dialog border p-3">
+    <FloatingSurface kind="dialog" class="w-full max-w-sm">
       <h1 class="text-sm font-semibold text-foreground">
         <Copy
           id={session.bootSession.guestError
@@ -245,7 +245,7 @@
             : "gpu.unsupported_body"}
         />
       </p>
-    </div>
+    </FloatingSurface>
   </dialog>
 {/if}
 

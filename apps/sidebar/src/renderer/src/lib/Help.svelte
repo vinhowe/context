@@ -4,6 +4,7 @@
   // exactly; case aside). Esc closes; so does ? while the box is empty, so ? ? still toggles. In a
   // pane of Context's side panel, only the keys that work there.
   import { Copy } from "@context/dev-review";
+  import { FloatingSurface } from "@context/ui";
   import { hasWords, readWords } from "$shared/fuzzy";
   import { onMount } from "svelte";
   import { copyPlain, draftPlaceholder } from "./copy";
@@ -229,9 +230,7 @@
   onMount(() => input?.focus());
 </script>
 
-<div
-  class="scroll-quiet max-h-full overflow-y-auto rounded-lg border bg-popover px-2.5 py-2 text-popover-foreground shadow-lg"
->
+<FloatingSurface kind="dialog" class="scroll-quiet max-h-full overflow-y-auto">
   <input
     bind:this={input}
     bind:value={query}
@@ -264,4 +263,4 @@
     </div>
   {/each}
   <div class="mt-1 text-[0.625rem] text-muted-foreground"><Copy id="sidebar.help.close" /></div>
-</div>
+</FloatingSurface>

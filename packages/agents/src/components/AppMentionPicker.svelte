@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Kbd, cn } from "@context/ui";
+  import { FloatingSurface, Kbd, cn } from "@context/ui";
   import type { IssueAppSpec } from "../lib/issueApps";
   import AppIcon from "./AppIcon.svelte";
 
@@ -19,13 +19,13 @@
 </script>
 
 {#if candidates.length > 0}
-  <div
+  <FloatingSurface
+    kind="menu"
     role="listbox"
     aria-label="Mention sub-service"
     data-app-mention-picker="true"
-    style:left={`${String(position.left)}px`}
-    style:top={`${String(position.top)}px`}
-    class="absolute z-30 mt-1 min-w-52 rounded-panel border bg-popover p-1 text-xs shadow-md"
+    style={`left: ${String(position.left)}px; top: ${String(position.top)}px;`}
+    class="absolute z-30 mt-1 min-w-52 text-xs"
   >
     {#each candidates as spec, idx (spec.id)}
       <button
@@ -41,7 +41,7 @@
         }}
         class={cn(
           "flex w-full items-center gap-2 rounded-control px-2 py-1 text-left transition-colors",
-          idx === index ? "bg-accent text-accent-foreground" : "text-foreground hover:bg-accent/50",
+          idx === index ? "bg-pod-hover text-foreground" : "text-foreground hover:bg-pod-hover",
         )}
       >
         <AppIcon id={spec.id} class="size-3.5 shrink-0 text-muted-foreground" />
@@ -49,9 +49,11 @@
         <span class="ml-auto text-[0.6875rem] text-muted-foreground">{spec.mention}</span>
       </button>
     {/each}
-    <div class="mt-1 flex items-center justify-between gap-2 border-t px-2 pt-1 text-[0.625rem] text-muted-foreground">
+    <div
+      class="mt-1 flex items-center justify-between gap-2 border-t border-pod-border px-2 pt-1 text-[0.625rem] text-muted-foreground"
+    >
       <span class="flex items-center gap-1"><Kbd>Tab</Kbd> pick</span>
       <span class="flex items-center gap-1"><Kbd>Esc</Kbd> dismiss</span>
     </div>
-  </div>
+  </FloatingSurface>
 {/if}

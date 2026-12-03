@@ -9,7 +9,7 @@
     type ThreadMenuActionId,
     type ThreadMenuItem,
   } from "../lib/threadContextMenu";
-  import { Icon, cn } from "@context/ui";
+  import { FloatingSurface, Icon, cn } from "@context/ui";
   import Text from "./Text.svelte";
 
   const {
@@ -101,58 +101,63 @@
 
 <div
   bind:this={menuEl}
-  class="fixed z-50 min-w-44 rounded-popover border bg-popover p-1 text-popover-foreground shadow-lg"
+  class="fixed z-50"
   style={`left: ${pos.x}px; top: ${pos.y}px;`}
-  role="menu"
-  tabindex="-1"
-  aria-label={plain(copy("agents.sidebar.menu_label"))}
-  data-modal-dialog="true"
-  data-thread-context-menu
   onpointerdown={(event) => event.stopPropagation()}
   oncontextmenu={(event) => event.preventDefault()}
 >
-  {#each items as item, index (item.id)}
-    {#if item.separatorBefore}
-      <div class="my-1 h-px bg-border" role="separator"></div>
-    {/if}
-    {@const active = index === highlighted}
-    {@const confirming = confirmingId === item.id}
-    <button
-      type="button"
-      role="menuitem"
-      tabindex="-1"
-      data-menu-action={item.id}
-      data-highlighted={active || undefined}
-      data-confirming={confirming || undefined}
-      class={cn(
-        "flex h-7 w-full items-center gap-2 rounded-control px-2 text-left text-xs transition-colors",
-        confirming
-          ? "bg-destructive/15 font-medium text-destructive"
-          : item.destructive
-            ? cn("text-destructive", active && "bg-destructive/10")
-            : cn("text-popover-foreground", active && "bg-accent text-accent-foreground"),
-      )}
-      onpointermove={() => {
-        if (highlighted !== index) highlighted = index;
-      }}
-      onclick={() => triggerItem(item)}
-    >
-      {#if item.icon === "pencil"}
-        <Icon name="pencil" class="size-3.5 shrink-0" />
-      {:else if item.icon === "archive"}
-        <Icon name="archive" class="size-3.5 shrink-0" />
-      {:else if item.icon === "archive-restore"}
-        <Icon name="archive-restore" class="size-3.5 shrink-0" />
-      {:else if item.icon === "git-branch"}
-        <Icon name="git-branch" class="size-3.5 shrink-0" />
-      {:else if item.icon === "hash"}
-        <Icon name="hash" class="size-3.5 shrink-0" />
-      {:else}
-        <Icon name="trash" class="size-3.5 shrink-0" />
+  <FloatingSurface
+    kind="menu"
+    class="min-w-44"
+    role="menu"
+    tabindex={-1}
+    aria-label={plain(copy("agents.sidebar.menu_label"))}
+    data-modal-dialog="true"
+    data-thread-context-menu
+  >
+    {#each items as item, index (item.id)}
+      {#if item.separatorBefore}
+        <div class="my-1 h-px bg-pod-border" role="separator"></div>
       {/if}
-      <span class="truncate">
-        <Text text={confirming && item.confirmLabel ? item.confirmLabel : item.label} />
-      </span>
-    </button>
-  {/each}
+      {@const active = index === highlighted}
+      {@const confirming = confirmingId === item.id}
+      <button
+        type="button"
+        role="menuitem"
+        tabindex="-1"
+        data-menu-action={item.id}
+        data-highlighted={active || undefined}
+        data-confirming={confirming || undefined}
+        class={cn(
+          "flex h-7 w-full items-center gap-2 rounded-control px-2 text-left text-xs transition-colors",
+          confirming
+            ? "bg-destructive/15 font-medium text-destructive"
+            : item.destructive
+              ? cn("text-destructive", active && "bg-destructive/10")
+              : cn("text-foreground", active && "bg-pod-hover"),
+        )}
+        onpointermove={() => {
+          if (highlighted !== index) highlighted = index;
+        }}
+        onclick={() => triggerItem(item)}
+      >
+        {#if item.icon === "pencil"}
+          <Icon name="pencil" class="size-3.5 shrink-0" />
+        {:else if item.icon === "archive"}
+          <Icon name="archive" class="size-3.5 shrink-0" />
+        {:else if item.icon === "archive-restore"}
+          <Icon name="archive-restore" class="size-3.5 shrink-0" />
+        {:else if item.icon === "git-branch"}
+          <Icon name="git-branch" class="size-3.5 shrink-0" />
+        {:else if item.icon === "hash"}
+          <Icon name="hash" class="size-3.5 shrink-0" />
+        {:else}
+          <Icon name="trash" class="size-3.5 shrink-0" />
+        {/if}
+        <span class="truncate">
+          <Text text={confirming && item.confirmLabel ? item.confirmLabel : item.label} />
+        </span>
+      </button>
+    {/each}
+  </FloatingSurface>
 </div>

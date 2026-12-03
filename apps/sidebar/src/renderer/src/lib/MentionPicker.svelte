@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from "@context/ui";
+  import { FloatingSurface, Icon } from "@context/ui";
   // The # picker: over the entry box, or under a row being written or edited in place (`editor`:
   // its editor; shown only for the # typed there), over it if there's no room (pickerplace.ts).
   // Its state and keys: mention.svelte.ts.
@@ -20,63 +20,62 @@
 </script>
 
 {#if here && mention.at && mention.shown}
-  <div
-    use:place={!editor}
-    class="absolute inset-x-1.5 z-20 overflow-hidden rounded-lg border bg-popover py-0.5 text-popover-foreground shadow-lg"
-  >
-    {#each mention.items as item, i (item.kind === "thread" ? item.entry.id : item.kind)}
-      <!-- svelte-ignore a11y_no_static_element_interactions (keyboard selection stays in the editor input while mousedown picks without stealing focus) -->
-      <div
-        class="mx-0.5 flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 {i === mention.sel
-          ? 'bg-accent text-foreground'
-          : 'text-foreground/80'}"
-        onmousedown={(e) => {
-          e.preventDefault();
-          void acceptMention(item, "click");
-        }}
-      >
-        {#if item.kind === "stance"}
-          <Icon name="gauge" class="size-3 shrink-0 text-muted-foreground" />
-          <span class="min-w-0 flex-1 truncate">
-            {#if item.current}<Copy id="sidebar.mention.clear_stance" />{:else}<Copy
-                id="sidebar.mention.stance"
-                params={{ value: item.value }}
-              />{/if}
-          </span>
-        {:else if item.kind === "pin"}
-          <Icon name="pin" class="size-3 shrink-0 text-muted-foreground" />
-          <span class="min-w-0 flex-1 truncate">{item.label}</span>
-        {:else if item.kind === "today"}
-          <Icon name="calendar-check" class="size-3 shrink-0 text-muted-foreground" />
-          <span class="min-w-0 flex-1 truncate">
-            <Copy id="sidebar.mention.today" variant={item.on ? "remove" : "add"} />
-          </span>
-        {:else if item.kind === "create"}
-          <Icon name="plus" class="size-3 shrink-0 text-primary" />
-          <span class="min-w-0 flex-1 truncate">
-            <Copy id="sidebar.mention.new_thread" params={{ name: item.name }} />
-          </span>
-        {:else}
-          <span class="min-w-0 flex-1 truncate {nameFont(item.entry)}">{titleOf(item.entry)}</span>
-          {#if twins.has(nameKey(titleOf(item.entry)))}<span
-              class="max-w-[55%] shrink-0 truncate text-[0.625rem] text-muted-foreground/80"
-            >
-              {nameContext(store.model, item.entry, Date.now())}
-            </span>{/if}
-          {#if item.added}<span class="flex shrink-0 items-center gap-0.5 text-[0.625rem] text-muted-foreground">
-              <Icon name="x" class="size-3" /><Copy id="sidebar.mention.remove" />
-            </span>{/if}
-        {/if}
-      </div>
-    {/each}
-    {#if !mention.at.query}
-      <div
-        class="flex items-center gap-1 border-t border-border px-2 pt-1 pb-0.5 text-[0.625rem] text-muted-foreground/70"
-      >
-        <Keys keys="#1" class="h-3.5" /><Copy id="sidebar.mention.stance_to" /><Keys keys="#5" class="h-3.5" /><Copy
-          id="sidebar.mention.set_stance"
-        />
-      </div>
-    {/if}
+  <div use:place={!editor} class="absolute inset-x-1.5 z-20">
+    <FloatingSurface kind="menu" class="overflow-hidden">
+      {#each mention.items as item, i (item.kind === "thread" ? item.entry.id : item.kind)}
+        <!-- svelte-ignore a11y_no_static_element_interactions (keyboard selection stays in the editor input while mousedown picks without stealing focus) -->
+        <div
+          class="flex items-center gap-1.5 rounded-control px-1.5 py-0.5 transition-colors {i === mention.sel
+            ? 'bg-pod-hover text-foreground'
+            : 'text-foreground/80 hover:bg-pod-hover'}"
+          onmousedown={(e) => {
+            e.preventDefault();
+            void acceptMention(item, "click");
+          }}
+        >
+          {#if item.kind === "stance"}
+            <Icon name="gauge" class="size-3 shrink-0 text-muted-foreground" />
+            <span class="min-w-0 flex-1 truncate">
+              {#if item.current}<Copy id="sidebar.mention.clear_stance" />{:else}<Copy
+                  id="sidebar.mention.stance"
+                  params={{ value: item.value }}
+                />{/if}
+            </span>
+          {:else if item.kind === "pin"}
+            <Icon name="pin" class="size-3 shrink-0 text-muted-foreground" />
+            <span class="min-w-0 flex-1 truncate">{item.label}</span>
+          {:else if item.kind === "today"}
+            <Icon name="calendar-check" class="size-3 shrink-0 text-muted-foreground" />
+            <span class="min-w-0 flex-1 truncate">
+              <Copy id="sidebar.mention.today" variant={item.on ? "remove" : "add"} />
+            </span>
+          {:else if item.kind === "create"}
+            <Icon name="plus" class="size-3 shrink-0 text-primary" />
+            <span class="min-w-0 flex-1 truncate">
+              <Copy id="sidebar.mention.new_thread" params={{ name: item.name }} />
+            </span>
+          {:else}
+            <span class="min-w-0 flex-1 truncate {nameFont(item.entry)}">{titleOf(item.entry)}</span>
+            {#if twins.has(nameKey(titleOf(item.entry)))}<span
+                class="max-w-[55%] shrink-0 truncate text-[0.625rem] text-muted-foreground/80"
+              >
+                {nameContext(store.model, item.entry, Date.now())}
+              </span>{/if}
+            {#if item.added}<span class="flex shrink-0 items-center gap-0.5 text-[0.625rem] text-muted-foreground">
+                <Icon name="x" class="size-3" /><Copy id="sidebar.mention.remove" />
+              </span>{/if}
+          {/if}
+        </div>
+      {/each}
+      {#if !mention.at.query}
+        <div
+          class="mt-0.5 flex items-center gap-1 border-t border-pod-border px-2 pt-1 pb-0.5 text-[0.625rem] text-muted-foreground/70"
+        >
+          <Keys keys="#1" class="h-3.5" /><Copy id="sidebar.mention.stance_to" /><Keys keys="#5" class="h-3.5" /><Copy
+            id="sidebar.mention.set_stance"
+          />
+        </div>
+      {/if}
+    </FloatingSurface>
   </div>
 {/if}

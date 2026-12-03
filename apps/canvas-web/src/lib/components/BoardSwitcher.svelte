@@ -18,7 +18,7 @@
   import BoardSwitcherFolders from "#lib/components/BoardSwitcherFolders.svelte";
   import BoardSwitcherForms from "#lib/components/BoardSwitcherForms.svelte";
   import BoardSwitcherRow from "#lib/components/BoardSwitcherRow.svelte";
-  import { Button, Icon, Kbd } from "@context/ui";
+  import { Button, FloatingSurface, Icon, Kbd } from "@context/ui";
 
   interface Props {
     open: boolean;
@@ -218,7 +218,7 @@
     onpointerdown={handleBackdropPointerDown}
     onkeydown={handleKeyDown}
   >
-    <div class="surface-pod flex max-h-full w-full max-w-2xl flex-col gap-3 overflow-y-auto rounded-dialog border p-3">
+    <FloatingSurface kind="dialog" class="flex max-h-full w-full max-w-2xl flex-col gap-3 overflow-y-auto">
       <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 class="text-sm font-semibold text-foreground"><Copy id="boards.switcher_title" /></h2>
@@ -331,6 +331,6 @@
           {/each}
         {/if}
       </div>
-    </div>
+    </FloatingSurface>
   </dialog>
 {/if}

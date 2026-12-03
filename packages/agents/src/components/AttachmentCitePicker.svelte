@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Kbd, cn } from "@context/ui";
+  import { FloatingSurface, Kbd, cn } from "@context/ui";
   import type { AttachmentCandidate } from "../lib/issueAttachments";
 
   const {
@@ -32,13 +32,13 @@
 </script>
 
 {#if candidates.length > 0}
-  <div
+  <FloatingSurface
+    kind="menu"
     role="listbox"
     aria-label="Cite image attachment"
     data-attachment-cite-picker="true"
-    style:left={`${String(position.left)}px`}
-    style:top={`${String(position.top)}px`}
-    class="absolute z-30 mt-1 max-h-64 w-72 overflow-y-auto rounded-panel border bg-popover p-1 text-xs shadow-md"
+    style={`left: ${String(position.left)}px; top: ${String(position.top)}px;`}
+    class="absolute z-30 mt-1 max-h-64 w-72 overflow-y-auto text-xs"
   >
     {#each candidates as item, idx (item.name)}
       <button
@@ -55,7 +55,7 @@
         }}
         class={cn(
           "flex w-full items-center gap-2 rounded-control px-1.5 py-1 text-left transition-colors",
-          idx === index ? "bg-accent text-accent-foreground" : "text-foreground hover:bg-accent/50",
+          idx === index ? "bg-pod-hover text-foreground" : "text-foreground hover:bg-pod-hover",
         )}
       >
         <img
@@ -76,7 +76,7 @@
             item.source === "current"
               ? "bg-primary/15 text-primary"
               : item.source === "pending"
-                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                ? "bg-success/15 text-success"
                 : "bg-muted font-mono text-muted-foreground",
           )}
         >
@@ -84,9 +84,11 @@
         </span>
       </button>
     {/each}
-    <div class="mt-1 flex items-center justify-between gap-2 border-t px-2 pt-1 text-[0.625rem] text-muted-foreground">
+    <div
+      class="mt-1 flex items-center justify-between gap-2 border-t border-pod-border px-2 pt-1 text-[0.625rem] text-muted-foreground"
+    >
       <span class="flex items-center gap-1"><Kbd>Tab</Kbd> cite</span>
       <span class="flex items-center gap-1"><Kbd>Esc</Kbd> dismiss</span>
     </div>
-  </div>
+  </FloatingSurface>
 {/if}

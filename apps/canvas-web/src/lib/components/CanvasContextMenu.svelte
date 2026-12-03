@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { FloatingSurface } from "@context/ui";
   import { getCanvasContainerBounds } from "#lib/canvas-viewport-bounds";
   import ShortcutHint from "#lib/components/ShortcutHint.svelte";
   import type { CanvasContextMenuState } from "#lib/wasm/bridge";
@@ -51,15 +52,14 @@
       onClose();
     }}
   >
-    <div
+    <FloatingSurface
+      kind="menu"
       data-canvas-context-menu
-      data-surface="pod"
       role="menu"
-      tabindex="-1"
-      class="surface-pod absolute max-h-[calc(100%-16px)] w-[216px] max-w-[calc(100%-16px)] overflow-y-auto rounded-pod border p-1"
-      style:left="{pos.left}px"
-      style:top="{pos.top}px"
-      onpointerdown={(e) => e.stopPropagation()}
+      tabindex={-1}
+      class="absolute max-h-[calc(100%-16px)] w-54 max-w-[calc(100%-16px)] overflow-y-auto"
+      style={`left: ${pos.left}px; top: ${pos.top}px;`}
+      onpointerdown={(e: PointerEvent) => e.stopPropagation()}
     >
       {#each menu.actions as item (item.id)}
         <button
@@ -80,6 +80,6 @@
           {/if}
         </button>
       {/each}
-    </div>
+    </FloatingSurface>
   </div>
 {/if}

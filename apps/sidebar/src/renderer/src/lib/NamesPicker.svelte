@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from "@context/ui";
+  import { FloatingSurface, Icon } from "@context/ui";
   // :names (naming.ts): each thread with no name said, by its first line, checked where that line
   // is its name. j k move, x or Space checks, ↵ says the names checked (one undo), Esc or q leaves
   // with nothing said.
@@ -57,17 +57,20 @@
 
 <svelte:window {onkeydown} />
 
-<div class="flex max-h-full flex-col rounded-lg border bg-popover px-2.5 py-2 text-popover-foreground shadow-lg">
-  <div class="mb-1 text-xs text-muted-foreground"><Copy id="sidebar.names.prompt" /></div>
+<FloatingSurface kind="menu" class="flex max-h-full flex-col px-2 py-2">
+  <div class="mb-1 px-1 text-xs text-muted-foreground"><Copy id="sidebar.names.prompt" /></div>
   {#if !rows.length}
-    <div class="py-1 text-xs text-muted-foreground"><Copy id="sidebar.names.empty" /></div>
+    <div class="px-1 py-1 text-xs text-muted-foreground"><Copy id="sidebar.names.empty" /></div>
   {/if}
   <div bind:this={list} class="scroll-quiet min-h-0 overflow-y-auto">
     {#each rows as r, i (r.id)}
       <button
         type="button"
         data-row={i}
-        class={["flex w-full items-start gap-1.5 rounded px-1 py-0.5 text-left text-xs/snug", i === at && "bg-accent"]}
+        class={[
+          "flex w-full items-start gap-1.5 rounded-control px-1.5 py-1 text-left text-xs/snug transition-colors hover:bg-pod-hover",
+          i === at && "bg-pod-hover",
+        ]}
         onclick={() => {
           at = i;
           toggle(i);
@@ -80,7 +83,7 @@
       </button>
     {/each}
   </div>
-  <div class="mt-1 text-[0.625rem] text-muted-foreground">
+  <div class="mt-1 px-1 text-[0.625rem] text-muted-foreground">
     <Copy id="sidebar.names.footer" params={{ check: "x", name: "↵", leave: "Esc" }} />
   </div>
-</div>
+</FloatingSurface>

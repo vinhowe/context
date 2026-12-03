@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { showCanvasToast } from "#lib/canvas-toast-state";
-  import { Button, Icon } from "@context/ui";
+  import { Button, FloatingSurface, Icon } from "@context/ui";
   import {
     createShareLink,
     formatExpiryRemaining,
@@ -148,7 +148,7 @@
     onpointerdown={handleBackdropPointerDown}
     onkeydown={stopKeyPropagation}
   >
-    <div class="surface-pod flex max-h-full w-full max-w-md flex-col gap-3 overflow-y-auto rounded-dialog border p-3">
+    <FloatingSurface kind="dialog" class="flex max-h-full w-full max-w-md flex-col gap-3 overflow-y-auto">
       <div class="flex items-start justify-between gap-2">
         <div>
           <h2 class="text-sm font-semibold text-foreground"><Copy id="share.title" /></h2>
@@ -290,6 +290,6 @@
           </div>
         {/if}
       </div>
-    </div>
+    </FloatingSurface>
   </dialog>
 {/if}

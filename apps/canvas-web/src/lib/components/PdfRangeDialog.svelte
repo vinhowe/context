@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { tick } from "svelte";
-  import { Button, Icon } from "@context/ui";
+  import { Button, FloatingSurface, Icon } from "@context/ui";
   import { parsePdfPageRange } from "#lib/media/media-import-helpers";
   import type { PdfRangePromptState } from "#lib/media/media-import-ui";
 
@@ -90,7 +90,7 @@
     onpointerdown={handleBackdropPointerDown}
     onkeydown={handleDialogKeyDown}
   >
-    <div class="surface-pod flex w-full max-w-md flex-col gap-3 rounded-dialog border p-3">
+    <FloatingSurface kind="dialog" class="flex w-full max-w-md flex-col gap-3">
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
           <h2 id={titleId} class="text-sm font-semibold text-foreground">
@@ -136,6 +136,6 @@
           </Button>
         </div>
       </form>
-    </div>
+    </FloatingSurface>
   </dialog>
 {/if}

@@ -1,6 +1,6 @@
 # `@context/ui` Icons & Primitives
 
-Non-focus-trapping Svelte 5 UI primitives shared across `apps/canvas-web`, `packages/agents`, and `apps/sidebar` (`Badge`, `Button`, `FloatingBar`, `Icon`, `Kbd`, `Separator`). Never add focus-trapping controls (`Dialog`, `Popover`, `Select`) here; they break vim key ownership (`invariant/agents-ui-primitives`).
+Non-focus-trapping Svelte 5 UI primitives shared across `apps/canvas-web`, `packages/agents`, and `apps/sidebar` (`Badge`, `Button`, `FloatingBar`, `FloatingSurface`, `Icon`, `Kbd`, `Separator`). Never add focus-trapping controls (`Dialog`, `Popover`, `Select`) here; they break vim key ownership (`invariant/agents-ui-primitives`).
 
 ## 2.5D Studio Icons (`<Icon>`)
 
@@ -20,5 +20,6 @@ Non-focus-trapping Svelte 5 UI primitives shared across `apps/canvas-web`, `pack
 
 ## Floating Island Pods (`packages/ui-theme/theme.css`)
 
-- `<FloatingBar>` sets `data-surface="pod"` + `surface-pod rounded-pod border p-1`, rebinding `--radius-control`, `--btn-primary-*`, `--btn-ghost-hover`, and `--separator-color` so `<Button>` (`default` = bevelled active tile, `ghost` = pod hover, `ghost-destructive` = destructive icon) and `<Separator>` match the 3D dock automatically.
-- New Canvas overlays: popovers/menus use `data-surface="pod" surface-pod rounded-pod border p-1`; dialogs use `surface-pod rounded-dialog border p-3`; tooltips/toasts use `surface-pod-inverted`; swatches use `<ColorSwatch>`.
+- **Tier 0 (Docked/Recessed):** flat `bg-background`/`bg-sidebar`/`bg-surface`, zero blur/shadow (`rounded-control` 6px).
+- **Tier 1 (Floating Chrome):** use `<FloatingBar>` (horizontal action pods: `10+4=14px`) or `<FloatingSurface kind="menu" | "dialog">` (`menu`: `data-surface="pod"` + `rounded-pod p-1`; `dialog`: `rounded-dialog p-3`). Inside `data-surface="pod"`, `<Button>` and `<Separator>` rebind automatically to bevelled active tiles and soft pod hover.
+- **Tier 2 (Callouts):** tooltips and toasts use `surface-pod-inverted`. Swatches use `<ColorSwatch>`.

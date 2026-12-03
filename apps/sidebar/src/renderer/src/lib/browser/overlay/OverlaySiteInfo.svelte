@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Button, Icon, Separator } from "@context/ui";
+  import { Button, FloatingSurface, Icon, Separator } from "@context/ui";
   import {
     clampPopoverPosition,
     OVERLAY_META,
@@ -36,11 +36,12 @@
     if (e.target === e.currentTarget) onAction({ type: "dismiss" });
   }}
 >
-  <div
+  <FloatingSurface
+    kind="dialog"
     role="dialog"
     aria-label={copyPlain("browser.site_info.title")}
     tabindex={-1}
-    class="fixed flex w-80 flex-col gap-3 rounded-popover border border-border bg-popover p-3 text-popover-foreground shadow-xl outline-none"
+    class="fixed flex w-80 flex-col gap-3 outline-none"
     style={`left: ${pos.left}px; top: ${pos.top}px;`}
   >
     <div class="flex items-start justify-between gap-2">
@@ -140,5 +141,5 @@
         </div>
       {/if}
     </div>
-  </div>
+  </FloatingSurface>
 </div>

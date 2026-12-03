@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Issue } from "@context/issues/core";
 
-  import { Icon, Kbd, cn } from "@context/ui";
+  import { FloatingSurface, Icon, Kbd, cn } from "@context/ui";
   import { formatIssueRefTooltip, type PopupAnchorCoords } from "../lib/issueRefs";
 
   const {
@@ -27,17 +27,13 @@
 </script>
 
 {#if candidates.length > 0}
-  <div
+  <FloatingSurface
+    kind="menu"
     role="listbox"
     aria-label="Reference issue"
     data-issue-ref-picker="true"
-    style:left={`${String(position.left)}px`}
-    style:top={position.above ? undefined : `${String(position.top)}px`}
-    style:bottom={position.above ? `${String(position.bottom ?? 0)}px` : undefined}
-    class={cn(
-      "absolute z-30 w-80 max-w-[calc(100vw-2rem)] rounded-panel border bg-popover p-1 text-xs shadow-md",
-      position.above ? "mb-1" : "mt-1",
-    )}
+    style={`left: ${String(position.left)}px; ${position.above ? `bottom: ${String(position.bottom ?? 0)}px;` : `top: ${String(position.top)}px;`}`}
+    class={cn("absolute z-30 w-80 max-w-[calc(100vw-2rem)] text-xs", position.above ? "mb-1" : "mt-1")}
   >
     <div bind:this={listEl} class="max-h-56 overflow-y-auto">
       {#each candidates as issue, idx (issue.id)}
@@ -55,7 +51,7 @@
           }}
           class={cn(
             "flex w-full items-center gap-2 rounded-control px-2 py-1 text-left transition-colors",
-            idx === index ? "bg-accent text-accent-foreground" : "text-foreground hover:bg-accent/50",
+            idx === index ? "bg-pod-hover text-foreground" : "text-foreground hover:bg-pod-hover",
           )}
         >
           {#if issue.status === "in_progress"}
@@ -81,9 +77,11 @@
         </button>
       {/each}
     </div>
-    <div class="mt-1 flex items-center justify-between gap-2 border-t px-2 pt-1 text-[0.625rem] text-muted-foreground">
+    <div
+      class="mt-1 flex items-center justify-between gap-2 border-t border-pod-border px-2 pt-1 text-[0.625rem] text-muted-foreground"
+    >
       <span class="flex items-center gap-1"><Kbd>Tab</Kbd> pick</span>
       <span class="flex items-center gap-1"><Kbd>Esc</Kbd> dismiss</span>
     </div>
-  </div>
+  </FloatingSurface>
 {/if}
