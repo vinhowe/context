@@ -9,6 +9,72 @@ struct IslandPodToolSpec: Identifiable {
   let shortcut: String
 }
 
+/// Deterministic layout geometry for the 3 semantic Island Pods (`[3, 4, 2]`, `5pt` pod padding,
+/// `3pt` intra-pod gap), enabling pointer proximity lighting & hover hit-testing without `onGeometryChange`.
+enum IslandPodsDockGeometry {
+  static let podCounts: [Int] = [3, 4, 2]
+  static let podPadding: CGFloat = 5
+  static let intraPodGap: CGFloat = 3
+
+  static func buttonCenter(
+    index: Int,
+    isVertical: Bool,
+    tileSize: CGFloat,
+    podGap: CGFloat
+  ) -> CGPoint {
+    var cursor: CGFloat = 0
+    var runningIndex = 0
+    let crossCenter = podPadding + tileSize * 0.5
+
+    for (podIdx, count) in podCounts.enumerated() {
+      cursor += podPadding
+      for localIdx in 0..<count {
+        let primaryCenter = cursor + tileSize * 0.5
+        if runningIndex == index {
+          return isVertical
+            ? CGPoint(x: crossCenter, y: primaryCenter)
+            : CGPoint(x: primaryCenter, y: crossCenter)
+        }
+        runningIndex += 1
+        cursor += tileSize
+        if localIdx + 1 < count {
+          cursor += intraPodGap
+        }
+      }
+      cursor += podPadding
+      if podIdx + 1 < podCounts.count {
+        cursor += podGap
+      }
+    }
+    return CGPoint(x: crossCenter, y: crossCenter)
+  }
+
+  static func totalPrimarySpan(tileSize: CGFloat, podGap: CGFloat) -> CGFloat {
+    let tiles = CGFloat(podCounts.reduce(0, +)) * tileSize
+    let intra = CGFloat(podCounts.reduce(0) { $0 + max(0, $1 - 1) }) * intraPodGap
+    let pads = CGFloat(podCounts.count) * podPadding * 2
+    let gaps = CGFloat(max(0, podCounts.count - 1)) * podGap
+    return tiles + intra + pads + gaps
+  }
+
+  static func hitTestButton(
+    at point: CGPoint,
+    isVertical: Bool,
+    tileSize: CGFloat,
+    podGap: CGFloat
+  ) -> Int {
+    let half = tileSize * 0.5
+    let total = podCounts.reduce(0, +)
+    for idx in 0..<total {
+      let c = buttonCenter(index: idx, isVertical: isVertical, tileSize: tileSize, podGap: podGap)
+      if abs(point.x - c.x) <= half && abs(point.y - c.y) <= half {
+        return idx
+      }
+    }
+    return -1
+  }
+}
+
 /// Frosted Porcelain / Obsidian Island Pod container matching Web `CanvasToolButtons.svelte`:
 /// Concentric geometry: `11pt` tile + `5pt` uniform padding = `16pt` outer continuous radius.
 struct IslandPodContainer<Content: View>: View {

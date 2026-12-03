@@ -264,4 +264,108 @@ struct Toolbar3DMetalResources {
     }
     return (s1, s2, s3)
   }
+
+  /// Allocate a single-tile 4x MSAA color + depth pair, preferring `.memoryless` on Apple Silicon TBDR GPUs.
+  func makeMsaaPair(sidePx: Int, storageMode: MTLStorageMode) -> (color: MTLTexture, depth: MTLTexture)? {
+    let colorDesc = MTLTextureDescriptor.texture2DDescriptor(
+      pixelFormat: .bgra8Unorm,
+      width: sidePx,
+      height: sidePx,
+      mipmapped: false
+    )
+    colorDesc.textureType = .type2DMultisample
+    colorDesc.sampleCount = Self.msaaSampleCount
+    colorDesc.usage = .renderTarget
+    colorDesc.storageMode = storageMode
+
+    let depthDesc = MTLTextureDescriptor.texture2DDescriptor(
+      pixelFormat: .depth32Float,
+      width: sidePx,
+      height: sidePx,
+      mipmapped: false
+    )
+    depthDesc.textureType = .type2DMultisample
+    depthDesc.sampleCount = Self.msaaSampleCount
+    depthDesc.usage = .renderTarget
+    depthDesc.storageMode = storageMode
+
+    guard
+      let color = device.makeTexture(descriptor: colorDesc),
+      let depth = device.makeTexture(descriptor: depthDesc)
+    else {
+      return nil
+    }
+    return (color, depth)
+  }
+
+  /// Encode shadow + depth-prepass + depth-equal color pass for a single dirty icon into `cmdBuf`,
+  /// resolving the shared `.memoryless` 4x MSAA tile directly into that button's `CAMetalLayer` drawable.
+  func encodeSingleIconPass(
+    cmdBuf: MTLCommandBuffer,
+    iconIndex idx: Int,
+    msaaColor: MTLTexture,
+    msaaDepth: MTLTexture,
+    resolveTexture: MTLTexture,
+    instBuf: MTLBuffer,
+    globBuf: MTLBuffer
+  ) {
+    guard idx < ranges.count else { return }
+    let rg = ranges[idx]
+    guard rg.indexCount > 0 else { return }
+
+    let passDesc = MTLRenderPassDescriptor()
+    passDesc.colorAttachments[0].texture = msaaColor
+    passDesc.colorAttachments[0].resolveTexture = resolveTexture
+    passDesc.colorAttachments[0].loadAction = .clear
+    passDesc.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+    passDesc.colorAttachments[0].storeAction = .multisampleResolve
+    passDesc.depthAttachment.texture = msaaDepth
+    passDesc.depthAttachment.loadAction = .clear
+    passDesc.depthAttachment.clearDepth = 1.0
+    passDesc.depthAttachment.storeAction = .dontCare
+
+    guard let enc = cmdBuf.makeRenderCommandEncoder(descriptor: passDesc) else { return }
+
+    enc.setRenderPipelineState(shadowPipe)
+    enc.setDepthStencilState(depthAlwaysNoWrite)
+    enc.setVertexBuffer(instBuf, offset: 0, index: 0)
+    enc.setFragmentBuffer(instBuf, offset: 0, index: 0)
+    enc.setFragmentBuffer(globBuf, offset: 0, index: 1)
+    enc.setFragmentTexture(shadowAtlas, index: 0)
+    enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: 1, baseInstance: idx)
+
+    enc.setCullMode(.none)
+    enc.setVertexBuffer(meshVertBuf, offset: 0, index: 0)
+    enc.setVertexBuffer(instBuf, offset: 0, index: 1)
+
+    enc.setRenderPipelineState(meshDepthPipe)
+    enc.setDepthStencilState(depthLessWrite)
+    enc.drawIndexedPrimitives(
+      type: .triangle,
+      indexCount: rg.indexCount,
+      indexType: .uint32,
+      indexBuffer: meshIdxBuf,
+      indexBufferOffset: rg.indexStart * MemoryLayout<UInt32>.stride,
+      instanceCount: 1,
+      baseVertex: 0,
+      baseInstance: idx
+    )
+
+    enc.setRenderPipelineState(meshColorPipe)
+    enc.setDepthStencilState(depthEqualNoWrite)
+    enc.setFragmentBuffer(instBuf, offset: 0, index: 0)
+    enc.setFragmentBuffer(globBuf, offset: 0, index: 1)
+    enc.drawIndexedPrimitives(
+      type: .triangle,
+      indexCount: rg.indexCount,
+      indexType: .uint32,
+      indexBuffer: meshIdxBuf,
+      indexBufferOffset: rg.indexStart * MemoryLayout<UInt32>.stride,
+      instanceCount: 1,
+      baseVertex: 0,
+      baseInstance: idx
+    )
+
+    enc.endEncoding()
+  }
 }

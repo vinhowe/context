@@ -106,4 +106,64 @@ final class Toolbar3DTests: XCTestCase {
       XCTAssertNotNil(library.makeFunction(name: fnName), "Missing Metal shader function \(fnName)")
     }
   }
+
+  @MainActor
+  func testSharedEngineSelectiveDirtyRedrawAndMsaaTarget() throws {
+    guard let engine = Toolbar3DMetalEngine(initialActiveIdx: 0, isLightTheme: true, reduceMotion: true) else {
+      throw XCTSkip("Metal engine unavailable in test host")
+    }
+    defer { engine.invalidate() }
+
+    XCTAssertEqual(engine.iconCount, 9)
+    XCTAssertTrue(engine.ensureMsaaTargets(sidePx: 144), "Shared single-tile MSAA target must allocate")
+
+    // Initial tick marks all 9 icons dirty; step once with no layers attached then clear by simulating settled active switch.
+    let initial = engine.computeDirtyIndices(dt: 1.0 / 60.0)
+    XCTAssertEqual(initial.dirty.count, 9)
+
+    // Register 9 real CAMetalLayers, render initial frame, then confirm idle -> 0 dirty icons.
+    let layers = (0..<9).map { _ in CAMetalLayer() }
+    for (idx, layer) in layers.enumerated() {
+      layer.frame = CGRect(x: 0, y: 0, width: 72, height: 72)
+      engine.registerLayer(layer, for: idx, scale: 2)
+    }
+    engine.stepFrame()
+    XCTAssertEqual(engine.lastEncodedIconCount, 9)
+
+    // Dock orientation change (horizontal -> vertical) at same tileSize requires 0 Metal redraws.
+    engine.updateLayout(tileSize: 48, podGap: 8, isVertical: true)
+    let afterEdgeMorph = engine.computeDirtyIndices(dt: 1.0 / 60.0)
+    XCTAssertTrue(afterEdgeMorph.dirty.isEmpty, "Orientation morph must trigger 0 Metal icon redraws")
+
+    // Switching active tool from 0 -> 7 marks ONLY [0, 7] dirty (selective redraw, not all 9).
+    engine.updateState(
+      activeIdx: 7,
+      hoverIdx: -1,
+      pressedIdx: nil,
+      pointerPos: nil,
+      isLightTheme: true,
+      reduceMotion: true,
+      isSceneActive: true
+    )
+    let selective = engine.computeDirtyIndices(dt: 1.0 / 60.0)
+    XCTAssertEqual(selective.dirty, [0, 7], "Active tool switch should redraw only old and new active icons")
+  }
+
+  func testIslandPodsDockGeometryMatchesHorizontalAndVerticalSymmetry() {
+    for idx in 0..<9 {
+      let h = IslandPodsDockGeometry.buttonCenter(index: idx, isVertical: false, tileSize: 48, podGap: 8)
+      let v = IslandPodsDockGeometry.buttonCenter(index: idx, isVertical: true, tileSize: 48, podGap: 8)
+      XCTAssertEqual(h.x, v.y, accuracy: 0.01)
+      XCTAssertEqual(h.y, v.x, accuracy: 0.01)
+      XCTAssertEqual(
+        IslandPodsDockGeometry.hitTestButton(at: h, isVertical: false, tileSize: 48, podGap: 8),
+        idx
+      )
+      XCTAssertEqual(
+        IslandPodsDockGeometry.hitTestButton(at: v, isVertical: true, tileSize: 48, podGap: 8),
+        idx
+      )
+    }
+    XCTAssertEqual(IslandPodsDockGeometry.hitTestButton(at: CGPoint(x: -10, y: -10), isVertical: false, tileSize: 48, podGap: 8), -1)
+  }
 }

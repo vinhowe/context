@@ -3,14 +3,13 @@ import SwiftUI
 private struct DockToolButton: View {
   @Environment(ReviewStore.self) private var review: ReviewStore?
   @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   let spec: IslandPodToolSpec
   let tileSize: CGFloat
   let tooltipPlacement: CanvasTooltipPlacement
   let active: Bool
   let hovered: Bool
-  let hideFallbackIcon: Bool
+  let engine: Toolbar3DMetalEngine?
   var tooltipEnabled = true
   let onPressedChanged: @MainActor (Bool) -> Void
   let action: () -> Void
@@ -21,6 +20,10 @@ private struct DockToolButton: View {
 
   private var resolvedLabel: String {
     review?.entry(id: spec.id)?.template ?? spec.fallback
+  }
+
+  private var layerSidePt: CGFloat {
+    Toolbar3DMetalEngine.layerSidePoints(for: tileSize)
   }
 
   var body: some View {
@@ -42,9 +45,9 @@ private struct DockToolButton: View {
           .fixedSize(horizontal: true, vertical: false)
         }
       } else {
+        // Fallback 2.5D icon is rendered ONLY when Metal failed to initialize.
         ContextIcon(spec.icon, size: 19)
-          .opacity(hideFallbackIcon ? 0 : 1)
-          .animation(reduceMotion ? nil : .easeInOut(duration: 0.14), value: hideFallbackIcon)
+          .opacity(engine != nil ? 0 : 1)
       }
     }
     .buttonStyle(
@@ -56,6 +59,13 @@ private struct DockToolButton: View {
         onPressedChanged: onPressedChanged
       )
     )
+    .overlay {
+      if let engine, !showCopyLabel {
+        Toolbar3DIconLayerView(engine: engine, iconIndex: spec.idx)
+          .frame(width: layerSidePt, height: layerSidePt)
+          .allowsHitTesting(false)
+      }
+    }
     .accessibilityLabel(resolvedLabel)
     .accessibilityAddTraits(active ? .isSelected : [])
     .accessibilityRemoveTraits(active ? [] : .isSelected)
@@ -76,8 +86,9 @@ private struct DockToolButton: View {
   }
 }
 
-/// Dockable 3D Metal Island Pods toolbar supporting all four screen edges, ProMotion 120Hz
-/// demand-driven springs (0 FPS at idle), Apple Pencil/trackpad hover, and full iPadOS accessibility.
+/// Dockable 3D Metal Island Pods toolbar supporting all four screen edges.
+/// Each button hosts its own fixed-square `CAMetalLayer` driven by one shared `Toolbar3DMetalEngine`,
+/// so edge morphs ride natively along SwiftUI's `AnyLayout` spring at 120Hz with 0 Metal passes.
 struct CanvasToolDockView: View {
   @Environment(\.colorScheme) private var colorScheme
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -89,20 +100,13 @@ struct CanvasToolDockView: View {
   let dock: DockInteraction
 
   @GestureState private var isGestureActive = false
-  @State private var measuredHorizontalSpan: CGFloat = 532
-  @State private var measuredVerticalSpan: CGFloat = 532
-  @State private var podsDockSize: CGSize = .zero
-  @State private var buttonFrames: [Int: CGRect] = [:]
-  @State private var metalReady = false
-  @State private var isDockMorphing = false
-  @State private var morphSettleTask: Task<Void, Never>?
-  @State private var renderEpoch = 0
+  @State private var engine: Toolbar3DMetalEngine?
+  @State private var didAttemptEngineInit = false
   @State private var hoverIdx = -1
   @State private var pressedIdx: Int?
   @State private var pointerPos: CGPoint?
 
   nonisolated private static let podsCoordSpace = "toolbarPodsDock"
-  private static let dockMorphSettleMs = 340
 
   private static let toolSpecs: [IslandPodToolSpec] = [
     IslandPodToolSpec(idx: 0, id: "toolbar.tool_select", mode: .select, icon: .cursor, fallback: "Select", shortcut: "V"),
@@ -125,7 +129,6 @@ struct CanvasToolDockView: View {
 
   private var isVertical: Bool { dock.edge.isVertical }
   private var showCopyLabels: Bool { review?.reviewMode ?? false }
-  private var showMetalIcons: Bool { metalReady && !showCopyLabels && !dock.isDragging && !isDockMorphing }
 
   private var tileSize: CGFloat {
     let span = isVertical ? viewportSize.height : viewportSize.width
@@ -135,22 +138,6 @@ struct CanvasToolDockView: View {
   private var podGap: CGFloat {
     let span = isVertical ? viewportSize.height : viewportSize.width
     return span < 600 ? 6 : 8
-  }
-
-  private var iconSize: CGFloat {
-    max(30, (tileSize * 0.88).rounded())
-  }
-
-  private var bleedX: CGFloat {
-    (iconSize * 0.65).rounded()
-  }
-
-  private var bleedTop: CGFloat {
-    isVertical ? bleedX : iconSize
-  }
-
-  private var bleedBottom: CGFloat {
-    bleedX
   }
 
   private var activeIdx: Int {
@@ -165,25 +152,9 @@ struct CanvasToolDockView: View {
   }
 
   private var needsScroll: Bool {
-    let measured = isVertical ? measuredVerticalSpan : measuredHorizontalSpan
-    return measured > maxToolsSpan + 0.5
-  }
-
-  private var computedMetrics: [ToolbarButtonMetric] {
-    let quadSz = Float(iconSize * 1.28)
-    return Self.toolSpecs.map { spec in
-      guard let rect = buttonFrames[spec.idx], rect.width > 1, rect.height > 1 else {
-        return ToolbarButtonMetric(cx: 0, cy: 0, quadSz: 0, dockCx: 0, dockCy: 0, size: 1)
-      }
-      return ToolbarButtonMetric(
-        cx: Float(rect.midX + bleedX),
-        cy: Float(rect.midY + bleedTop),
-        quadSz: quadSz,
-        dockCx: Float(rect.midX),
-        dockCy: Float(rect.midY),
-        size: Float(max(1, rect.width))
-      )
-    }
+    guard !showCopyLabels else { return true }
+    let span = IslandPodsDockGeometry.totalPrimarySpan(tileSize: tileSize, podGap: podGap)
+    return span > maxToolsSpan + 0.5
   }
 
   var body: some View {
@@ -204,45 +175,39 @@ struct CanvasToolDockView: View {
 
       toolsContainer
     }
+    .onAppear {
+      ensureEngine()
+      syncEngine()
+    }
+    .onDisappear {
+      engine?.invalidate()
+      engine = nil
+      didAttemptEngineInit = false
+    }
     .onChange(of: isGestureActive) { _, active in
       if !active && dock.isDragging {
         dock.onEvent(.cancelled)
       }
     }
-    .onChange(of: dock.isDragging) { wasDragging, dragging in
+    .onChange(of: dock.isDragging) { _, dragging in
       if dragging {
-        morphSettleTask?.cancel()
-        morphSettleTask = nil
         hoverIdx = -1
         pressedIdx = nil
         pointerPos = nil
-      } else if wasDragging {
-        scheduleMorphSettle()
+        syncEngine()
       }
     }
     .onChange(of: dock.edge) { _, _ in
       hoverIdx = -1
       pressedIdx = nil
       pointerPos = nil
-      scheduleMorphSettle()
+      syncEngine()
     }
-    .onDisappear {
-      morphSettleTask?.cancel()
-      morphSettleTask = nil
-    }
-  }
-
-  private func scheduleMorphSettle() {
-    morphSettleTask?.cancel()
-    isDockMorphing = true
-    let delayMs = reduceMotion ? 32 : Self.dockMorphSettleMs
-    morphSettleTask = Task { @MainActor in
-      try? await Task.sleep(for: .milliseconds(delayMs))
-      guard !Task.isCancelled else { return }
-      morphSettleTask = nil
-      isDockMorphing = false
-      renderEpoch &+= 1
-    }
+    .onChange(of: bridge.toolMode) { _, _ in syncEngine() }
+    .onChange(of: colorScheme) { _, _ in syncEngine() }
+    .onChange(of: reduceMotion) { _, _ in syncEngine() }
+    .onChange(of: scenePhase) { _, _ in syncEngine() }
+    .onChange(of: viewportSize) { _, _ in syncEngine() }
   }
 
   @ViewBuilder
@@ -268,10 +233,6 @@ struct CanvasToolDockView: View {
       ? AnyLayout(VStackLayout(spacing: podGap))
       : AnyLayout(HStackLayout(spacing: podGap))
     let tooltipSide = dock.edge.tooltipPlacement
-    let canvasSize = CGSize(
-      width: max(1, podsDockSize.width + bleedX * 2),
-      height: max(1, podsDockSize.height + bleedTop + bleedBottom)
-    )
 
     return podsLayout {
       ForEach(Array(Self.pods.enumerated()), id: \.offset) { _, pod in
@@ -283,74 +244,66 @@ struct CanvasToolDockView: View {
               tooltipPlacement: tooltipSide,
               active: bridge.toolMode == spec.mode,
               hovered: hoverIdx == spec.idx,
-              hideFallbackIcon: showMetalIcons,
-              tooltipEnabled: !dock.isDragging && !isDockMorphing,
+              engine: engine,
+              tooltipEnabled: !dock.isDragging,
               onPressedChanged: { pressed in
                 if pressed {
                   pressedIdx = spec.idx
                 } else if pressedIdx == spec.idx {
                   pressedIdx = nil
                 }
+                syncEngine()
               }
             ) {
               guard !dock.isTapSuppressed() else { return }
               bridge.setToolMode(spec.mode)
-            }
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.podsCoordSpace)) } action: { rect in
-              guard rect.width > 4, rect.height > 4 else { return }
-              buttonFrames[spec.idx] = rect
             }
           }
         }
       }
     }
     .coordinateSpace(name: Self.podsCoordSpace)
-    .onGeometryChange(for: CGSize.self) { $0.size } action: { newSize in
-      guard newSize.width > 10, newSize.height > 10 else { return }
-      podsDockSize = newSize
-      if isVertical {
-        guard newSize.height >= newSize.width else { return }
-        measuredVerticalSpan = newSize.height
-      } else {
-        guard newSize.width >= newSize.height else { return }
-        measuredHorizontalSpan = newSize.width
-      }
-    }
     .onContinuousHover(coordinateSpace: .named(Self.podsCoordSpace)) { phase in
+      guard !dock.isDragging else { return }
       switch phase {
       case .active(let loc):
         pointerPos = loc
-        hoverIdx = buttonFrames.first(where: { $0.value.contains(loc) })?.key ?? -1
+        hoverIdx = IslandPodsDockGeometry.hitTestButton(
+          at: loc,
+          isVertical: isVertical,
+          tileSize: tileSize,
+          podGap: podGap
+        )
       case .ended:
         pointerPos = nil
         hoverIdx = -1
       }
+      syncEngine()
     }
-    .overlay(alignment: .topLeading) {
-      if !showCopyLabels && podsDockSize.width > 10 && podsDockSize.height > 10 {
-        Toolbar3DMetalView(
-          activeIdx: activeIdx,
-          hoverIdx: hoverIdx,
-          pressedIdx: pressedIdx,
-          pointerPos: pointerPos,
-          metrics: computedMetrics,
-          canvasPtSize: canvasSize,
-          isLightTheme: colorScheme != .dark,
-          reduceMotion: reduceMotion,
-          isSceneActive: scenePhase == .active,
-          renderEpoch: renderEpoch,
-          onReadyChanged: { ready in
-            metalReady = ready
-          }
-        )
-        .frame(width: canvasSize.width, height: canvasSize.height)
-        .offset(x: -bleedX, y: -bleedTop)
-        .transaction { $0.animation = nil }
-        .opacity(showMetalIcons ? 1 : 0)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.14), value: showMetalIcons)
-        .allowsHitTesting(false)
-      }
-    }
+  }
+
+  private func ensureEngine() {
+    guard !didAttemptEngineInit else { return }
+    didAttemptEngineInit = true
+    engine = Toolbar3DMetalEngine(
+      initialActiveIdx: activeIdx,
+      isLightTheme: colorScheme != .dark,
+      reduceMotion: reduceMotion
+    )
+  }
+
+  private func syncEngine() {
+    guard let engine else { return }
+    engine.updateLayout(tileSize: tileSize, podGap: podGap, isVertical: isVertical)
+    engine.updateState(
+      activeIdx: activeIdx,
+      hoverIdx: hoverIdx,
+      pressedIdx: pressedIdx,
+      pointerPos: pointerPos,
+      isLightTheme: colorScheme != .dark,
+      reduceMotion: reduceMotion,
+      isSceneActive: scenePhase == .active
+    )
   }
 
   private func dockDragGesture(minimumDistance: CGFloat) -> some Gesture {
