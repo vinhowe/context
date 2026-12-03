@@ -145,7 +145,6 @@
       resolved: entry.state === "resolved" || entry.crossed === true || doneHere(),
       hasText: entry.text.trim() !== "",
       attachments: [...entry.attachments],
-      via: entry.createdBy !== "you" ? entry.createdBy : null,
     };
   });
 
@@ -160,7 +159,6 @@
   });
   const hasNotes = $derived(
     !!stance ||
-      !!meta.via ||
       !!pinned ||
       !!pinThread ||
       hasAgent ||
@@ -294,7 +292,6 @@
         {#if pinned}<PinMark {pinned} {original} />{/if}
         <AgentMark id={entry.id} />
         <WritingMark id={entry.id} />
-        {#if meta.via}<span class="italic"><Copy id="sidebar.entry.via" params={{ actor: meta.via }} /></span>{/if}
       </div>
     {/if}
   </GutterRow>
