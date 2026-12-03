@@ -59,6 +59,8 @@
     today,
     selected,
     focused,
+    visual = false,
+    radius = "rounded-control",
     editor,
     onselect,
     ontoggle,
@@ -85,6 +87,8 @@
     today: string;
     selected: boolean;
     focused: boolean;
+    visual?: boolean;
+    radius?: string;
     editor?: Snippet;
     onselect: () => void;
     ontoggle: () => void;
@@ -149,7 +153,7 @@
   /** In the log, the entry the pinned strip holds up: the strip's card is the strong one, so this
    *  row is plain (no stance tint) and says it's pinned (a pin's own row, `term`, keeps its tint). */
   const original = $derived(!!pinned && !term);
-  const tint = $derived(rowTint(stance, selected, focused));
+  const tint = $derived(rowTint(stance, selected, focused, visual));
   const hasAgent = $derived.by(() => {
     track(rev);
     return store.model.agents.has(entry.id);
@@ -165,9 +169,7 @@
       inAreas.length > 0,
   );
   const rowClass = $derived(
-    `group relative flex items-baseline gap-1.5 rounded-sm py-0.5 pr-1.5 pl-0.5 ${tint} ${
-      original ? pinBorder(stance) : ""
-    }`,
+    `group relative flex items-baseline gap-1.5 ${radius} px-1.5 py-0.5 ${tint} ${original ? pinBorder(stance) : ""}`,
   );
   /** At the right: a pin's term. */
   const side = $derived(term ? [term] : []);
@@ -246,6 +248,7 @@
     {#snippet mark()}
       <Bullet
         plain={nameLed}
+        {visual}
         folded={threadRow && !expanded && entry.members.size > 0}
         mark={bulletMark(selected, focused)}
         ontoggle={threadRow ? ontoggle : undefined}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bulletMark, isLineSelected } from "./rowmark";
+import { bulletMark, isLineSelected, rowRadiusClass } from "./rowmark";
 import { rowTint } from "./stance";
 
 describe("outline row highlight while writing a new row", () => {
@@ -40,10 +40,20 @@ describe("bulletMark and rowTint", () => {
     expect(bulletMark(true, false)).toBe("selected");
   });
 
-  it("applies muted background for focused and unfocused selected rows and none at rest", () => {
+  it("applies sculpted selection surfaces for focused, unfocused, and VISUAL rows and none at rest", () => {
     expect(rowTint(undefined, false, true)).toBe("");
-    expect(rowTint(null, true, true)).toBe("bg-muted");
-    expect(rowTint(null, true, false)).toBe("bg-muted/50");
+    expect(rowTint(null, true, true)).toBe("surface-row-selected");
+    expect(rowTint(null, true, false)).toBe("surface-row-selected-muted");
+    expect(rowTint(null, true, true, true)).toBe("surface-row-visual");
+  });
+
+  it("fuses contiguous VISUAL range rows into one squircle capsule", () => {
+    const rows = [{ key: "a" }, { key: "b" }, { key: "c" }, { key: "d" }];
+    const range = new Set(["b", "c"]);
+    expect(rowRadiusClass(rows, 0, range)).toBe("rounded-control");
+    expect(rowRadiusClass(rows, 1, range)).toBe("rounded-t-control rounded-b-none");
+    expect(rowRadiusClass(rows, 2, range)).toBe("rounded-t-none rounded-b-control");
+    expect(rowRadiusClass(rows, 3, range)).toBe("rounded-control");
   });
 
   it("uses stronger stance tint when selected and resting stance tint when not", () => {

@@ -35,7 +35,7 @@
   import NewRow from "./NewRow.svelte";
   import { openNew } from "./newrow";
   import { shiftEditing } from "./nesting";
-  import { isLineSelected } from "./rowmark";
+  import { isLineSelected, rowRadiusClass } from "./rowmark";
 
   const pane = thisPane();
   const { view, outline, inview } = pane;
@@ -238,6 +238,8 @@
       mirror={row.mirror}
       today={view.today}
       selected={lineSelected(row.key, outline.range)}
+      visual={outline.range.has(row.key)}
+      radius={rowRadiusClass(outline.rows, i, outline.range)}
       {focused}
       onselect={() => selectLine(row.key)}
       ontoggle={() => setOpen(row.key, !row.expanded)}
@@ -264,7 +266,7 @@
   bind:this={outline.log}
   bind:clientHeight={inview.height}
   onscroll={() => inview.on && outline.log && inview.scrolled(outline.log.scrollTop)}
-  class="scroll-quiet min-h-0 flex-1 overflow-y-auto border-t border-border px-0.5 py-1"
+  class="scroll-quiet min-h-0 flex-1 overflow-y-auto px-2 pt-1 {ui.composerFocused ? 'pb-44' : 'pb-24'}"
 >
   {#if !outline.rows.length && !outline.rootLayout.after.length}
     <EmptyHints />

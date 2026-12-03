@@ -34,7 +34,7 @@
 <div
   data-entry="quiet"
   data-selected={selected || undefined}
-  class="relative rounded-sm py-0.5 pr-1.5 pl-0.5 text-muted-foreground {rowTint(undefined, selected, focused)}"
+  class="relative rounded-control px-1.5 py-0.5 text-muted-foreground {rowTint(undefined, selected, focused)}"
 >
   <button
     type="button"

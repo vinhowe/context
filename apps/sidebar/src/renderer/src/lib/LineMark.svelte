@@ -17,7 +17,7 @@
 <div
   data-entry={entry}
   data-selected={selected || undefined}
-  class="relative rounded-sm pr-1.5 pl-0.5 {extra} {rowTint(undefined, selected, focused)}"
+  class="relative rounded-control px-1.5 {extra} {rowTint(undefined, selected, focused)}"
 >
   {@render children()}
 </div>

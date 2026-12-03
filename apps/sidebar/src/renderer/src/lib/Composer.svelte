@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { Icon } from "@context/ui";
-  // The entry box: CodeMirror with vim, where new entries are written. Below it, where the entry
-  // will go, its stance and its pin; above it, the # picker while one is open, else with a
-  // stance, what the other self said in the thread (⇥ filters the thread to that). Each thread
-  // (and no thread) has its own draft in it: going to another puts this one aside
-  // (compose.svelte.ts).
+  import { Icon, Tooltip } from "@context/ui";
+  // The breathing floating entry box: rests as a 38px Canvas FloatingBar-geometry pod while
+  // browsing, expanding on focus or when a draft/chips exist into a concentric 16px squircle
+  // writing pod with uniform h-7 (28px) controls, persistent Vim mode indicator, and a single
+  // sculpted bevelled submit action with a shared @context/ui Canvas-style tooltip.
   import { Copy } from "@context/dev-review";
   import { copyPlain } from "./copy";
   import { nameFontOf } from "./namefont";
@@ -22,12 +21,13 @@
   import { toOutline } from "./selection.svelte";
   import { openSwitcher } from "./pickers";
   import { STANCE_TONE } from "./stance";
+  import { modeOf } from "./status";
   import { store } from "./store.svelte";
   import { tally } from "./tally";
   import { flash, focusRoot, ui } from "./ui.svelte";
   import { used } from "./usage";
   import { view } from "./view.svelte";
-  import Keys from "./Keys.svelte";
+  import { editing } from "./mdmode.svelte";
   import MentionPicker from "./MentionPicker.svelte";
   import { linkKey, watchLink } from "./linkpick.svelte";
   import LinkPicker from "./LinkPicker.svelte";
@@ -35,6 +35,23 @@
   import StancePreview from "./StancePreview.svelte";
 
   let el: HTMLDivElement;
+  let draftText = $state("");
+
+  const hasDraft = $derived(draftText.trim().length > 0);
+  const extraDests = $derived(compose.chips.filter((d) => d.extra));
+  const baseDests = $derived(compose.chips.filter((d) => !d.extra));
+  const hasChoices = $derived(
+    extraDests.length > 0 || compose.stance !== null || compose.pin !== null || compose.today,
+  );
+  const expanded = $derived(ui.composerFocused || hasDraft || hasChoices);
+  const mode = $derived(modeOf());
+  const modePillClass = $derived(
+    mode === "visual"
+      ? "bg-amber-500 text-black"
+      : mode === "normal" || mode === "insert" || mode === "write"
+        ? "text-muted-foreground"
+        : "bg-(--color-pod-hover) text-foreground",
+  );
 
   /** A key of the entry box's own, counted as its feature (usage.ts) when it runs. */
   const key = (k: string, f: Feature, via: string, run: () => void) => ({
@@ -59,11 +76,15 @@
 
   const hooks: EditorHooks = {
     submit: () => void settleMention().then(submitComposer),
-    change: (text) => keepBoxText(compose.place, text),
+    change: (text) => {
+      draftText = text;
+      keepBoxText(compose.place, text);
+    },
     pin: pinFromEx,
     leave: toOutline,
     discard: () => {
       if (ui.composer) setDoc(ui.composer, "");
+      draftText = "";
       focusRoot();
     },
     mode: (m) => (ui.vimMode = m),
@@ -79,8 +100,7 @@
     keys,
   };
 
-  /** A chip clicked keeps the box's focus: you go on typing, and the row doesn't move under the
-   *  pointer (the box's hints go when it loses focus). */
+  /** A chip clicked keeps the box's focus so typing continues uninterrupted. */
   const keepTyping = (e: MouseEvent): void => e.preventDefault();
 
   const plain = (e: KeyboardEvent): boolean => !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey;
@@ -96,11 +116,9 @@
     return true;
   }
 
-  /** ⇥ while the stance preview shows: filter the thread to what it shows, its own entries (g/;
-   *  naming the thread when it isn't the one on screen). */
+  /** ⇥ while the stance preview shows: filter the thread to what it shows. */
   function filterToPreview(e: KeyboardEvent): boolean {
     const o = compose.other;
-    // (On a list item, ⇥ moves it in: listindent.ts.)
     if (e.key !== "Tab" || !plain(e) || !o || mention.shown || (ui.composer && onListItem(ui.composer.state)))
       return false;
     const line = stanceLine(o.stances);
@@ -114,6 +132,19 @@
     return true;
   }
 
+  function insertHash(): void {
+    const box = ui.composer;
+    if (!box) return;
+    box.focus();
+    const pos = box.state.selection.main.head;
+    box.dispatch({ changes: { from: pos, to: pos, insert: "#" }, selection: { anchor: pos + 1 } });
+  }
+
+  function submitClick(): void {
+    if (!hasDraft) return;
+    void settleMention().then(submitComposer);
+  }
+
   // Its choices, kept as they change (drafts.ts), so a restart doesn't lose them.
   $effect(() => {
     keepBoxChoices(compose.place, choicesOf());
@@ -122,18 +153,20 @@
   // Another thread on screen: its own draft in the box.
   $effect(() => {
     const place = placeOf();
-    untrack(() => switchBox(place));
+    untrack(() => {
+      switchBox(place);
+      draftText = ui.composer?.state.doc.toString() ?? "";
+    });
   });
 
   onMount(() => {
-    // (What was in it last time, if it wasn't sent: drafts.ts.)
+    const initial = openBox(placeOf());
+    draftText = initial;
     ui.composer = createEditor(el, {
       placeholder: copyPlain("sidebar.composer.placeholder"),
       hooks,
-      doc: openBox(placeOf()),
+      doc: initial,
     });
-    // Ahead of vim and CodeMirror: the # picker's keys while it's open, Esc when empty, and ⇥
-    // while the stance preview shows.
     el.addEventListener(
       "keydown",
       (e) => {
@@ -148,94 +181,195 @@
   onDestroy(() => ui.composer?.destroy());
 </script>
 
-<footer class="relative shrink-0 border-t border-border px-2 pt-1.5 pb-1 {ui.composerFocused ? 'bg-muted/50' : ''}">
+<footer class="pointer-events-auto relative shrink-0">
   <MentionPicker />
   {#if ui.composer}<LinkPicker editor={ui.composer} above />{/if}
   <StancePreview />
-  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (clicking host padding focuses the CodeMirror composer) -->
-  <!-- design-ignore: web/no-clickable-div -- CodeMirror mounts interactive contenteditable editor inside this host -->
-  <div bind:this={el} class="max-h-40 min-h-[18px] overflow-y-auto" onclick={() => ui.composer?.focus()}></div>
-  <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground">
-    <Icon name="arrow-right" class="size-3 text-muted-foreground/70" />
-    {#if compose.into}
-      <span class="max-w-36 truncate rounded-sm bg-secondary px-1 font-sans text-primary">{compose.into}</span>
+
+  <div
+    data-surface="pod"
+    class="surface-pod border transition-[box-shadow,border-color] {expanded
+      ? `flex flex-col gap-1.5 rounded-dock p-1.5 ${ui.composerFocused ? 'surface-pod-focused' : ''}`
+      : 'flex items-center gap-1 rounded-pod p-1'}"
+  >
+    {#if !expanded}
+      <button
+        type="button"
+        tabindex={-1}
+        aria-label={copyPlain("sidebar.composer.placeholder")}
+        class="inline-flex size-7 shrink-0 items-center justify-center rounded-pod-control text-muted-foreground transition-colors hover:bg-(--color-pod-hover) hover:text-foreground"
+        onclick={() => ui.composer?.focus()}
+      >
+        <Icon name="plus" class="size-3.5" />
+      </button>
     {/if}
-    {#each compose.chips as d, i (d.id)}
-      {#if d.extra}
-        <button
-          type="button"
-          onmousedown={keepTyping}
-          class="flex max-w-36 min-w-0 items-center gap-0.5 rounded-sm bg-muted py-px pr-0.5 pl-1 text-foreground/80 hover:bg-accent"
-          title={copyPlain("sidebar.composer.remove_dest_title")}
-          use:tally={"write.remove-thread"}
-          onclick={() => removeDest(d.id)}
-        >
-          <span class="truncate {nameFontOf(d.id)}">{d.title}</span><Icon name="x" class="size-3 shrink-0 opacity-60" />
-        </button>
-      {:else}
+
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (clicking host padding focuses the CodeMirror composer) -->
+    <!-- design-ignore: web/no-clickable-div -- CodeMirror mounts interactive contenteditable editor inside this host -->
+    <div
+      bind:this={el}
+      class={expanded
+        ? "max-h-40 min-h-5 overflow-y-auto px-1.5 pt-1 pb-0.5 [&_.cm-editor]:w-full"
+        : "flex h-7 min-w-0 flex-1 items-center overflow-hidden [&_.cm-editor]:w-full"}
+      onclick={() => ui.composer?.focus()}
+    ></div>
+
+    {#if !expanded}
+      {#if ui.windowFocused}
         <span
-          class="max-w-36 truncate rounded-sm px-1 {nameFontOf(d.id)} {i === 0
-            ? 'bg-secondary text-primary'
-            : 'bg-muted text-foreground/80'}"
+          class="ui-trim inline-flex h-7 shrink-0 items-center rounded-pod-control px-2 text-3xs font-semibold tracking-wider uppercase {modePillClass}"
         >
-          {d.title}
+          <span><Copy id="sidebar.mode.badge" variant={mode} /></span>
         </span>
       {/if}
     {:else}
-      {#if !compose.into}<span class="italic"><Copy id="sidebar.composer.no_thread" /></span>{/if}
-    {/each}
-    {#if ui.composerFocused}
-      <span class="flex items-center gap-1 px-1 text-muted-foreground/70">
-        <Keys keys="#" class="h-3.5" /><Copy id="sidebar.composer.mention_hint" />
-      </span>
+      {#if hasChoices}
+        <!-- Wrapping secondary chip row for extra cross-posts, stance, pin, and today -->
+        <div class="flex min-w-0 flex-wrap items-center gap-1 text-2xs text-muted-foreground">
+          {#each extraDests as d (d.id)}
+            <button
+              type="button"
+              onmousedown={keepTyping}
+              class="ui-trim inline-flex h-6 max-w-36 min-w-0 items-center gap-1 rounded-pod-control bg-(--color-pod-hover) pr-1.5 pl-2 font-medium text-foreground transition-colors hover:bg-accent"
+              title={copyPlain("sidebar.composer.remove_dest_title")}
+              use:tally={"write.remove-thread"}
+              onclick={() => removeDest(d.id)}
+            >
+              <span class="truncate {nameFontOf(d.id)}">{d.title}</span>
+              <Icon name="x" class="size-2.5 shrink-0 text-muted-foreground" />
+            </button>
+          {/each}
+
+          {#if compose.stance}
+            <button
+              type="button"
+              onmousedown={keepTyping}
+              class="ui-trim inline-flex h-6 items-center gap-1 rounded-pod-control pr-1.5 pl-2 font-semibold tabular-nums hover:opacity-80 {STANCE_TONE[
+                compose.stance
+              ]}"
+              title={copyPlain("sidebar.composer.clear_stance_title")}
+              use:tally={"write.stance-clear"}
+              onclick={() => (compose.stance = null)}
+            >
+              <span><Copy id="sidebar.composer.stance_chip" params={{ stance: compose.stance }} /></span>
+              <Icon name="x" class="size-2.5 opacity-60" />
+            </button>
+          {/if}
+
+          {#if compose.pin !== null}
+            <button
+              type="button"
+              onmousedown={keepTyping}
+              class="ui-trim inline-flex h-6 items-center gap-1 rounded-pod-control bg-(--color-pod-hover) pr-1.5 pl-2 text-foreground/85 hover:bg-accent"
+              title={copyPlain("sidebar.composer.unpin_title")}
+              use:tally={"write.unpin"}
+              onclick={() => (compose.pin = null)}
+            >
+              <span>
+                <Copy
+                  id="sidebar.composer.pin_chip"
+                  variant={compose.dests.length ? "here" : "overall"}
+                  params={{ term: compose.pin }}
+                />
+              </span>
+              <Icon name="x" class="size-2.5 opacity-60" />
+            </button>
+          {/if}
+
+          {#if compose.today}
+            <button
+              type="button"
+              onmousedown={keepTyping}
+              class="ui-trim inline-flex h-6 items-center gap-1 rounded-pod-control bg-(--color-pod-hover) pr-1.5 pl-2 text-foreground/85 hover:bg-accent"
+              title={copyPlain("sidebar.composer.off_today_title")}
+              use:tally={"write.off-today"}
+              onclick={() => (compose.today = false)}
+            >
+              <span><Copy id="sidebar.composer.on_today" /></span>
+              <Icon name="x" class="size-2.5 opacity-60" />
+            </button>
+          {/if}
+        </div>
+      {/if}
+
+      <!-- Single-line never-wrapping h-7 (28px) concentric control rail: 10px inner + 6px inset = 16px outer -->
+      <div class="flex min-w-0 flex-nowrap items-center gap-1 text-2xs text-muted-foreground">
+        <div class="flex min-w-0 flex-1 items-center gap-1">
+          {#if compose.into}
+            <span
+              class="ui-trim inline-flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-pod-control bg-(--color-pod-hover) px-2 font-sans font-medium text-foreground"
+            >
+              <Icon name="arrow-right" class="size-3 shrink-0 text-muted-foreground" />
+              <span class="min-w-0 truncate">{compose.into}</span>
+            </span>
+          {:else if baseDests.length}
+            {#each baseDests as d, i (d.id)}
+              <span
+                class="ui-trim inline-flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-pod-control bg-(--color-pod-hover) px-2 font-medium {nameFontOf(
+                  d.id,
+                )} {i === 0 ? 'text-foreground' : 'text-foreground/80'}"
+              >
+                {#if i === 0}<Icon name="arrow-right" class="size-3 shrink-0 text-muted-foreground" />{/if}
+                <span class="min-w-0 truncate">{d.title}</span>
+              </span>
+            {/each}
+          {:else}
+            <span
+              class="ui-trim inline-flex h-7 min-w-0 items-center gap-1.5 rounded-pod-control bg-(--color-pod-hover) px-2 text-muted-foreground italic"
+            >
+              <Icon name="arrow-right" class="size-3 shrink-0 text-muted-foreground/70" />
+              <span class="min-w-0 truncate"><Copy id="sidebar.composer.no_thread" /></span>
+            </span>
+          {/if}
+
+          <Tooltip label={copyPlain("sidebar.composer.mention_hint")} shortcut="#" side="top" align="start">
+            <button
+              type="button"
+              onmousedown={keepTyping}
+              aria-label={copyPlain("sidebar.composer.mention_hint")}
+              class="inline-flex size-7 shrink-0 items-center justify-center rounded-pod-control text-muted-foreground transition-colors hover:bg-(--color-pod-hover) hover:text-foreground"
+              onclick={insertHash}
+            >
+              <Icon name="hash" class="size-3.5" />
+            </button>
+          </Tooltip>
+        </div>
+
+        <div class="flex shrink-0 items-center gap-1">
+          {#if editing.plain && (ui.editing !== null || ui.composerFocused)}
+            <Tooltip label={copyPlain("sidebar.mode.plain_title")} side="top">
+              <span
+                class="ui-trim inline-flex h-7 items-center rounded-pod-control bg-(--color-pod-hover) px-2 text-3xs text-muted-foreground"
+              >
+                <span><Copy id="sidebar.mode.plain" /></span>
+              </span>
+            </Tooltip>
+          {/if}
+
+          {#if ui.windowFocused}
+            <span
+              class="ui-trim inline-flex h-7 shrink-0 items-center rounded-pod-control px-1.5 text-3xs font-semibold tracking-wider uppercase {modePillClass}"
+            >
+              <span><Copy id="sidebar.mode.badge" variant={mode} /></span>
+            </span>
+          {/if}
+
+          <Tooltip label={copyPlain("sidebar.composer.save_title")} shortcut="⌘↵" side="top" align="end">
+            <button
+              type="button"
+              onmousedown={keepTyping}
+              disabled={!hasDraft}
+              aria-label={copyPlain("sidebar.composer.save_title")}
+              class="inline-flex size-7 shrink-0 items-center justify-center rounded-pod-control transition-all {hasDraft
+                ? 'surface-pod-active cursor-pointer'
+                : 'bg-(--color-pod-hover) text-muted-foreground opacity-45'}"
+              onclick={submitClick}
+            >
+              <Icon name="arrow-up" class="size-3.5" strokeWidth={2.2} />
+            </button>
+          </Tooltip>
+        </div>
+      </div>
     {/if}
-    <span class="flex-1"></span>
-    {#if compose.stance}
-      <button
-        type="button"
-        onmousedown={keepTyping}
-        class="flex items-center gap-0.5 rounded-sm py-px pr-0.5 pl-1 tabular-nums hover:opacity-80 {STANCE_TONE[
-          compose.stance
-        ]}"
-        title={copyPlain("sidebar.composer.clear_stance_title")}
-        use:tally={"write.stance-clear"}
-        onclick={() => (compose.stance = null)}
-      >
-        <Copy id="sidebar.composer.stance_chip" params={{ stance: compose.stance }} /><Icon
-          name="x"
-          class="size-3 opacity-60"
-        />
-      </button>
-    {/if}
-    {#if compose.pin !== null}
-      <!-- With no thread to write into, it's pinned overall, and says so. -->
-      <button
-        type="button"
-        onmousedown={keepTyping}
-        class="flex items-center gap-0.5 rounded-sm bg-muted py-px pr-0.5 pl-1 text-foreground/80 hover:bg-accent"
-        title={copyPlain("sidebar.composer.unpin_title")}
-        use:tally={"write.unpin"}
-        onclick={() => (compose.pin = null)}
-      >
-        <Copy
-          id="sidebar.composer.pin_chip"
-          variant={compose.dests.length ? "here" : "overall"}
-          params={{ term: compose.pin }}
-        /><Icon name="x" class="size-3 opacity-60" />
-      </button>
-    {/if}
-    {#if compose.today}
-      <button
-        type="button"
-        onmousedown={keepTyping}
-        class="flex items-center gap-0.5 rounded-sm bg-muted py-px pr-0.5 pl-1 text-foreground/80 hover:bg-accent"
-        title={copyPlain("sidebar.composer.off_today_title")}
-        use:tally={"write.off-today"}
-        onclick={() => (compose.today = false)}
-      >
-        <Copy id="sidebar.composer.on_today" /><Icon name="x" class="size-3 opacity-60" />
-      </button>
-    {/if}
-    {#if ui.composerFocused}<Keys keys="⌘↵" />{/if}
   </div>
 </footer>

@@ -51,7 +51,7 @@
   bind:this={ui.root}
   tabindex="-1"
   style:padding-top={ui.inset ? `${String(ui.inset)}px` : undefined}
-  class="relative flex h-screen min-w-0 flex-col bg-sidebar text-[13px]/[1.45] text-sidebar-foreground outline-none select-none
+  class="relative flex h-screen min-w-0 flex-col bg-background text-[13px]/[1.45] text-foreground outline-none select-none
   {ui.status?.side === 'left' ? 'border-r' : 'border-l'} border-sidebar-border"
 >
   <!-- The panes (panes.svelte.ts), the one with the keyboard among them: stacked in the strip, or
@@ -65,12 +65,21 @@
       <Pane {pane} last={i === panes.list.length - 1} width={wide ? strip : undefined} />
     {/each}
   </div>
-  <Composer />
-  <ModeLine />
+  <div
+    aria-hidden="true"
+    class="fade-bottom-canvas pointer-events-none absolute inset-x-0 bottom-0 z-10 {ui.composerFocused
+      ? 'h-40'
+      : 'h-24'}"
+  ></div>
+  <div class="pointer-events-none absolute inset-x-2 bottom-2 z-20 flex flex-col gap-1.5">
+    <ModeLine part="toast" />
+    <Composer />
+    <ModeLine part="rail" />
+  </div>
 
   <!-- overlays sit over the log -->
   <Overlays />
-  <DevOverlay app="sidebar" transport={reviewTransport} anchor="bottom-right" offset={{ x: 10, y: 28 }} />
+  <DevOverlay app="sidebar" transport={reviewTransport} anchor="bottom-right" offset={{ x: 10, y: 72 }} />
   <!-- Has the keyboard: a frame round the whole window, so typing here is never a surprise. -->
   {#if ui.windowFocused && !ui.bare}
     <div aria-hidden="true" class="pointer-events-none absolute inset-0 z-50 ring-2 ring-primary ring-inset"></div>

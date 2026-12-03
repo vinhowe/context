@@ -53,7 +53,7 @@
       view.atGlance,
     );
   });
-  const rowClass = $derived(`flex items-baseline rounded-sm py-0.5 pr-1.5 pl-0.5 ${tint}`);
+  const rowClass = $derived(`flex items-baseline rounded-control px-1.5 py-0.5 ${tint}`);
 </script>
 
 {#snippet rowBody()}

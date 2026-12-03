@@ -13,19 +13,22 @@
     mark,
     ontoggle,
     plain = false,
+    visual = false,
   }: {
     folded: boolean;
     mark?: "focused" | "selected" | undefined;
     ontoggle?: () => void;
     /** The row's text starts with a name, in sans (namefont.ts): set in that font instead. */
     plain?: boolean;
+    /** Row is part of an active VISUAL range. */
+    visual?: boolean;
   } = $props();
   const font = $derived(plain ? "font-sans" : "font-prose");
   const dotTone = $derived(
     mark === "focused"
-      ? `size-[7px] bg-primary ${folded ? "ring-[3px] ring-primary/30" : ""}`
+      ? `size-[7px] surface-ceramic-swatch ${visual ? "bg-amber-500" : "bg-primary"} ${folded ? "ring-[3px] ring-primary/30" : ""}`
       : mark === "selected"
-        ? `size-[7px] bg-foreground/60 ${folded ? "ring-[3px] ring-muted-foreground/30" : ""}`
+        ? `size-[7px] ${visual ? "bg-amber-500/80" : "bg-foreground/60"} ${folded ? "ring-[3px] ring-muted-foreground/30" : ""}`
         : `size-[5px] bg-muted-foreground/70 ${folded ? "ring-[3px] ring-muted-foreground/25" : ""}`,
   );
 </script>

@@ -1442,6 +1442,10 @@ template = "Write an entry…"
 status = "approved"
 template = "Remove"
 
+[entries."sidebar.composer.save_title"]
+status = "draft"
+template = "Save entry"
+
 [entries."sidebar.composer.stance_chip"]
 status = "draft"
 template = "stance {stance}"
@@ -1569,6 +1573,10 @@ open = "Fold it (h or za), ↵ to go in"
 [entries."sidebar.header.in"]
 status = "draft"
 template = "in"
+
+[entries."sidebar.header.find_title"]
+status = "draft"
+template = "Find"
 
 [entries."sidebar.header.pins_count"]
 status = "approved"
