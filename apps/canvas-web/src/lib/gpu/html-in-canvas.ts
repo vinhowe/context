@@ -66,6 +66,10 @@ function hasDescriptorSnapshot(desc: ImageAssetDescriptor): boolean {
   );
 }
 
+function hasCapturableFullTexture(entry: LiveDrawableEntry): boolean {
+  return Boolean(entry.texture) && entry.texW >= 1 && entry.texH >= 1 && isFullUvRect(entry.uploadedUvRect);
+}
+
 const MAX_BG_DRAWS_PER_PAINT = 1;
 
 /** Manages live drawable host elements (`<div drawable><iframe>`) inside `<canvas content="drawable">` for single-canvas WebGPU compositing. */
@@ -180,11 +184,12 @@ export class HtmlInCanvasPool {
   }
 
   captureLiveSnapshot(nodeId: string): Promise<string | null> | null {
-    if (this.disposed) return null;
-    const entry = this.live.get(nodeId);
-    if (!entry || !isFullUvRect(entry.uploadedUvRect) || !isFullUvRect(entry.pendingUvRect)) return null;
-    if (entry.needsUpload && this.scheduler.canUpload(nodeId)) this.uploadSlotTexture(entry);
-    if (!entry.texture || entry.texW < 1 || entry.texH < 1) return null;
+    const entry = this.disposed ? undefined : this.live.get(nodeId);
+    if (!entry?.ready) return null;
+    if (entry.needsUpload && isFullUvRect(entry.pendingUvRect) && this.scheduler.canUpload(nodeId)) {
+      this.uploadSlotTexture(entry);
+    }
+    if (!hasCapturableFullTexture(entry) || !entry.texture) return null;
     return captureGpuTextureDataUrl(this.deps.device, entry.texture, entry.texW, entry.texH);
   }
 

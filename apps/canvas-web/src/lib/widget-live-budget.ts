@@ -215,6 +215,10 @@ export class LiveWidgetBudget {
     this.maxCount = Math.max(1, maxCount);
   }
 
+  has(nodeId: string): boolean {
+    return this.lru.includes(nodeId);
+  }
+
   touch(nodeId: string): void {
     const idx = this.lru.indexOf(nodeId);
     if (idx === -1 || idx === this.lru.length - 1) return;

@@ -71,6 +71,7 @@ interface ControllerState {
   erroredThisTurn: Set<string>;
   autoCapturedKeys: Set<string>;
   dirtySnapshotIds: Set<string>;
+  inFlightLiveCaptures: Set<string>;
   captures: SerializedCaptureQueue<WidgetRasterCaptureRequest>;
   liveCaptureGen: number;
   budget: LiveWidgetBudget;
@@ -79,9 +80,11 @@ interface ControllerState {
 }
 
 function triggerLiveSnapshotCapture(deps: WidgetBridgeDeps, state: ControllerState, nodeId: string): boolean {
+  if (state.inFlightLiveCaptures.has(nodeId)) return true;
   const pending = deps.captureLiveSnapshot?.(nodeId) ?? null;
   if (pending === null) return false;
   const gen = state.liveCaptureGen;
+  state.inFlightLiveCaptures.add(nodeId);
   void pending
     .then((url) => {
       if (gen !== state.liveCaptureGen || state.erroredThisTurn.has(nodeId)) return;
@@ -91,15 +94,27 @@ function triggerLiveSnapshotCapture(deps: WidgetBridgeDeps, state: ControllerSta
         deps.onCommitUi();
       }
     })
-    .catch(() => undefined);
+    .catch(() => undefined)
+    .finally(() => {
+      if (gen === state.liveCaptureGen) state.inFlightLiveCaptures.delete(nodeId);
+    });
   return true;
 }
 
-function triggerAsyncRasterCapture(deps: WidgetBridgeDeps, state: ControllerState, widget: VisibleWidget): boolean {
+/** True when widget HTML depends on runtime JS or `<canvas>`, so a scriptless resting capture would blank it. */
+export function widgetRequiresLiveCapture(html: string): boolean {
+  return /<(?:script|canvas)\b/i.test(html);
+}
+
+function enqueueScriptlessRasterCapture(
+  deps: WidgetBridgeDeps,
+  state: ControllerState,
+  widget: VisibleWidget,
+): boolean {
   if (widget.untrusted === true) return false;
-  if (triggerLiveSnapshotCapture(deps, state, widget.node_id)) return true;
   const htmlForCapture = widget.html ?? deps.readWidgetHtml?.(widget.node_id) ?? "";
   if (!deps.captureRasterSnapshot || htmlForCapture.trim().length === 0) return false;
+  if (widgetRequiresLiveCapture(htmlForCapture)) return false;
   const z = Math.max(0.01, widget.zoom);
   state.captures.enqueue(widget.node_id, {
     nodeId: widget.node_id,
@@ -109,6 +124,12 @@ function triggerAsyncRasterCapture(deps: WidgetBridgeDeps, state: ControllerStat
     height: Math.max(32, Math.round(widget.screen_height / z)),
   });
   return true;
+}
+
+function triggerAsyncRasterCapture(deps: WidgetBridgeDeps, state: ControllerState, widget: VisibleWidget): boolean {
+  if (widget.untrusted === true) return false;
+  if (triggerLiveSnapshotCapture(deps, state, widget.node_id)) return true;
+  return enqueueScriptlessRasterCapture(deps, state, widget);
 }
 
 function commitSnapshotIfNeeded(
@@ -154,15 +175,29 @@ function captureMissingSnapshots(deps: WidgetBridgeDeps, state: ControllerState,
   }
 }
 
-function captureEvictedDirtySnapshots(
-  deps: WidgetBridgeDeps,
-  state: ControllerState,
-  evictedIds: readonly string[],
-): void {
+function captureEvictedSnapshots(deps: WidgetBridgeDeps, state: ControllerState, evictedIds: readonly string[]): void {
   for (const id of evictedIds) {
-    if (!state.dirtySnapshotIds.has(id) || state.erroredThisTurn.has(id)) continue;
     const prev = state.lastVisibleById.get(id);
-    if (prev) triggerAsyncRasterCapture(deps, state, prev);
+    if (state.erroredThisTurn.has(id) || prev?.untrusted === true) continue;
+    // Always snapshot the live rendered GPU frame before unmount so animated/WebGL widgets
+    // freeze cleanly on their current frame instead of reverting to stale or blank snapshots.
+    if (triggerLiveSnapshotCapture(deps, state, id)) continue;
+    if (!state.dirtySnapshotIds.has(id)) continue;
+    if (prev) enqueueScriptlessRasterCapture(deps, state, prev);
+  }
+}
+
+function captureIdleMissingLiveSnapshots(deps: WidgetBridgeDeps, state: ControllerState): void {
+  for (const w of state.lastVisibleById.values()) {
+    if (
+      w.untrusted === true ||
+      hasWidgetSnapshot(w) ||
+      state.erroredThisTurn.has(w.node_id) ||
+      !state.budget.has(w.node_id)
+    ) {
+      continue;
+    }
+    triggerLiveSnapshotCapture(deps, state, w.node_id);
   }
 }
 
@@ -178,7 +213,7 @@ function reconcileLivePool(
     deferNewMounts: deps.isCaptureBusy?.() ?? false,
   });
   state.deferredNewMounts = deferredNewcomers;
-  captureEvictedDirtySnapshots(deps, state, evictedIds);
+  captureEvictedSnapshots(deps, state, evictedIds);
   state.lastVisibleById = new Map(visible.map((w) => [w.node_id, w]));
   return liveIds;
 }
@@ -299,6 +334,7 @@ function createControllerState(deps: WidgetBridgeDeps): ControllerState {
     erroredThisTurn: new Set<string>(),
     autoCapturedKeys: new Set<string>(),
     dirtySnapshotIds: new Set<string>(),
+    inFlightLiveCaptures: new Set<string>(),
     captures: createSerializedCaptureQueue<WidgetRasterCaptureRequest>(
       async (nodeId, req, isStale) => {
         const url = deps.captureRasterSnapshot ? await deps.captureRasterSnapshot(req) : null;
@@ -346,6 +382,7 @@ export function createWidgetController(deps: WidgetBridgeDeps): WidgetController
     noteIdle() {
       state.captures.resume();
       if (state.deferredNewMounts && !(deps.isCaptureBusy?.() ?? false)) refreshWidgets(deps, state);
+      if (!(deps.isCaptureBusy?.() ?? false)) captureIdleMissingLiveSnapshots(deps, state);
     },
     reset() {
       state.lastActive = null;
@@ -353,6 +390,7 @@ export function createWidgetController(deps: WidgetBridgeDeps): WidgetController
       state.erroredThisTurn.clear();
       state.autoCapturedKeys.clear();
       state.dirtySnapshotIds.clear();
+      state.inFlightLiveCaptures.clear();
       state.captures.reset();
       state.liveCaptureGen += 1;
       state.budget.reset();

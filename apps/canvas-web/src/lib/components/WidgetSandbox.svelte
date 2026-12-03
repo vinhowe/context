@@ -396,6 +396,7 @@
   {#if !p.liveInCanvas}
     <div
       data-canvas-embed
+      role="presentation"
       onpointerenter={(e) => p.liveCanvasHost?.notifyHoverClient?.(e.clientX, e.clientY)}
       onpointerleave={(e) => p.liveCanvasHost?.notifyHoverLeave?.(e.relatedTarget)}
       class="relative h-full w-full overflow-hidden rounded-[inherit] bg-transparent transition-opacity duration-75 {surfaceInteractive
