@@ -103,6 +103,11 @@
   /** A chip clicked keeps the box's focus so typing continues uninterrupted. */
   const keepTyping = (e: MouseEvent): void => e.preventDefault();
 
+  function openDestPicker(): void {
+    used("write.find-thread", "click");
+    openSwitcher({ purpose: "dest" });
+  }
+
   const plain = (e: KeyboardEvent): boolean => !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey;
 
   /** Esc in an empty entry box goes straight to the outline (nothing to edit in normal mode). */
@@ -296,30 +301,60 @@
       <div class="flex min-w-0 flex-nowrap items-center gap-1 text-2xs text-muted-foreground">
         <div class="flex min-w-0 flex-1 items-center gap-1">
           {#if compose.into}
-            <span
-              class="ui-trim inline-flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-pod-control bg-(--color-pod-hover) px-2 font-sans font-medium text-foreground"
+            <Tooltip
+              label={copyPlain("sidebar.composer.choose_dest_title")}
+              shortcut="⌃T"
+              side="top"
+              align="start"
+              class="min-w-0 shrink"
             >
-              <Icon name="arrow-right" class="size-3 shrink-0 text-muted-foreground" />
-              <span class="min-w-0 truncate">{compose.into}</span>
-            </span>
+              <button
+                type="button"
+                class="ui-trim inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-pod-control bg-(--color-pod-hover) px-2 font-sans font-medium text-foreground transition-colors hover:bg-accent"
+                onclick={openDestPicker}
+              >
+                <Icon name="layers" class="size-3 shrink-0 text-muted-foreground" />
+                <span class="min-w-0 truncate">{compose.into}</span>
+              </button>
+            </Tooltip>
           {:else if baseDests.length}
             {#each baseDests as d, i (d.id)}
-              <span
-                class="ui-trim inline-flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-pod-control bg-(--color-pod-hover) px-2 font-medium {nameFontOf(
-                  d.id,
-                )} {i === 0 ? 'text-foreground' : 'text-foreground/80'}"
+              <Tooltip
+                label={copyPlain("sidebar.composer.choose_dest_title")}
+                shortcut="⌃T"
+                side="top"
+                align="start"
+                class="min-w-0 shrink"
               >
-                {#if i === 0}<Icon name="arrow-right" class="size-3 shrink-0 text-muted-foreground" />{/if}
-                <span class="min-w-0 truncate">{d.title}</span>
-              </span>
+                <button
+                  type="button"
+                  class="ui-trim inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-pod-control bg-(--color-pod-hover) px-2 font-medium transition-colors hover:bg-accent {nameFontOf(
+                    d.id,
+                  )} {i === 0 ? 'text-foreground' : 'text-foreground/80'}"
+                  onclick={openDestPicker}
+                >
+                  {#if i === 0}<Icon name="layers" class="size-3 shrink-0 text-muted-foreground" />{/if}
+                  <span class="min-w-0 truncate">{d.title}</span>
+                </button>
+              </Tooltip>
             {/each}
           {:else}
-            <span
-              class="ui-trim inline-flex h-7 min-w-0 items-center gap-1.5 rounded-pod-control bg-(--color-pod-hover) px-2 text-muted-foreground italic"
+            <Tooltip
+              label={copyPlain("sidebar.composer.choose_dest_title")}
+              shortcut="⌃T"
+              side="top"
+              align="start"
+              class="min-w-0 shrink"
             >
-              <Icon name="arrow-right" class="size-3 shrink-0 text-muted-foreground/70" />
-              <span class="min-w-0 truncate"><Copy id="sidebar.composer.no_thread" /></span>
-            </span>
+              <button
+                type="button"
+                class="ui-trim inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-pod-control px-2 text-muted-foreground transition-colors hover:bg-(--color-pod-hover) hover:text-foreground"
+                onclick={openDestPicker}
+              >
+                <Icon name="inbox" class="size-3 shrink-0" />
+                <span class="min-w-0 truncate"><Copy id="sidebar.composer.no_thread" /></span>
+              </button>
+            </Tooltip>
           {/if}
 
           <Tooltip label={copyPlain("sidebar.composer.mention_hint")} shortcut="#" side="top" align="start">

@@ -1414,6 +1414,10 @@ template = "Into {title}"
 status = "draft"
 template = "l / h to open and fold"
 
+[entries."sidebar.composer.choose_dest_title"]
+status = "draft"
+template = "File into thread"
+
 [entries."sidebar.composer.clear_stance_title"]
 status = "approved"
 template = "Clear stance"

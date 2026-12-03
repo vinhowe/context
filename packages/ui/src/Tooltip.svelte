@@ -9,6 +9,7 @@
     type TooltipPlacementResult,
   } from "./tooltip-state.ts";
   import { topLayerPopover } from "./top-layer-popover.ts";
+  import { cn } from "./utils.ts";
 
   interface Props {
     label?: string;
@@ -18,6 +19,7 @@
     align?: "center" | "start" | "end";
     disabled?: boolean;
     toggleOnClick?: boolean;
+    class?: string;
     tooltipClass?: string;
     content?: Snippet;
     children: Snippet;
@@ -31,6 +33,7 @@
     align = "center",
     disabled = false,
     toggleOnClick = false,
+    class: className = "",
     tooltipClass,
     content,
     children,
@@ -167,7 +170,7 @@
   bind:this={triggerEl}
   use:observeTriggerClick={toggleOnClick}
   style:anchor-name={anchorName}
-  class="relative inline-flex shrink-0"
+  class={cn("relative inline-flex shrink-0", className)}
   onpointerenter={handlePointerEnter}
   onpointerleave={handlePointerLeave}
   onpointerdown={handlePointerDown}
