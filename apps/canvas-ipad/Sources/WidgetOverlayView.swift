@@ -228,8 +228,7 @@ struct WidgetOverlayView: View {
         bridge.requestWidgetDeactivateWithSnapshot()
       } label: {
         HStack(spacing: 4) {
-          Image(systemName: "checkmark")
-            .font(.caption.weight(.semibold))
+          ContextIcon(.check, size: 12, strokeWidth: 2.25)
           CopyText(id: "widget.done", fallback: "Done", textStyle: .caption)
         }
         .padding(.horizontal, 10)

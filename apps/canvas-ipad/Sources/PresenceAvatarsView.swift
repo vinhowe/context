@@ -136,8 +136,7 @@ struct PresenceAvatarsView: View {
         .fill(peer.avatarColor)
 
       if peer.isAgentPeer || peer.avatarInitial == nil {
-        Image(systemName: peer.clientKindSymbol)
-          .font(.system(size: diameter * 0.44, weight: .semibold))
+        ContextIcon(peer.clientKindIcon, size: diameter * 0.52, strokeWidth: 2.25)
           .foregroundStyle(.white)
       } else if let initial = peer.avatarInitial {
         Text(initial)
@@ -185,8 +184,7 @@ struct PresenceAvatarsView: View {
           HStack(spacing: 8) {
             avatarCircle(for: peer, diameter: 24)
 
-            Image(systemName: peer.clientKindSymbol)
-              .font(.caption.weight(.medium))
+            ContextIcon(peer.clientKindIcon, size: 13)
               .foregroundStyle(.secondary)
               .frame(width: 14)
 

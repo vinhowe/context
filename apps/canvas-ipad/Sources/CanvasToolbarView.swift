@@ -57,8 +57,7 @@ struct CanvasTopBarView: View {
           session.isBoardSwitcherOpen = true
         } label: {
           HStack(spacing: 6) {
-            Image(systemName: "square.stack")
-              .font(.body.weight(.medium))
+            ContextIcon(.layers, size: 16)
             if !isNarrow {
               ClampedWidthLayout(maxWidth: 140) {
                 Text(session.currentBoardTitle)
@@ -91,8 +90,7 @@ struct CanvasTopBarView: View {
           tooltipCoordinator?.dismiss()
           bridge.isPaletteOpen = true
         } label: {
-          Image(systemName: "magnifyingglass")
-            .font(.body.weight(.medium))
+          ContextIcon(.search, size: 16)
         }
         .buttonStyle(
           ConcentricBarButtonStyle(
@@ -155,8 +153,7 @@ struct CanvasTopBarView: View {
           tooltipCoordinator?.dismiss()
           bridge.undo()
         } label: {
-          Image(systemName: "arrow.uturn.backward")
-            .font(.body.weight(.medium))
+          ContextIcon(.undo, size: 16)
         }
         .buttonStyle(ConcentricBarButtonStyle(active: false, horizontalPadding: 0, minWidth: 36))
         .disabled(!bridge.canUndo)
@@ -176,8 +173,7 @@ struct CanvasTopBarView: View {
           tooltipCoordinator?.dismiss()
           bridge.redo()
         } label: {
-          Image(systemName: "arrow.uturn.forward")
-            .font(.body.weight(.medium))
+          ContextIcon(.redo, size: 16)
         }
         .buttonStyle(ConcentricBarButtonStyle(active: false, horizontalPadding: 0, minWidth: 36))
         .disabled(!bridge.canRedo)
@@ -227,207 +223,6 @@ struct CanvasTopBarView: View {
       .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
         onMeasureTrailing?(width)
       }
-    }
-  }
-}
-
-private struct DockToolButton: View {
-  @Environment(ReviewStore.self) private var review: ReviewStore?
-  @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
-
-  let systemImage: String
-  let copyId: String
-  let fallback: String
-  let shortcut: String
-  let tooltipPlacement: CanvasTooltipPlacement
-  var active = false
-  var tooltipEnabled = true
-  let action: () -> Void
-
-  private var showCopyLabel: Bool {
-    review?.reviewMode ?? false
-  }
-
-  private var resolvedLabel: String {
-    review?.entry(id: copyId)?.template ?? fallback
-  }
-
-  var body: some View {
-    Button {
-      tooltipCoordinator?.dismiss()
-      action()
-    } label: {
-      if showCopyLabel {
-        HStack(spacing: 6) {
-          Image(systemName: systemImage)
-            .font(.body.weight(.medium))
-          CopyText(
-            id: copyId,
-            fallback: fallback,
-            textStyle: .subheadline,
-            opticalCapTrim: true,
-            exposeAccessibilityIdentifier: false
-          )
-          .lineLimit(1)
-          .fixedSize(horizontal: true, vertical: false)
-        }
-      } else {
-        Image(systemName: systemImage)
-          .font(.body.weight(.medium))
-      }
-    }
-    .buttonStyle(
-      ConcentricBarButtonStyle(
-        active: active,
-        horizontalPadding: showCopyLabel ? 10 : 0,
-        minWidth: 40
-      )
-    )
-    .accessibilityLabel(resolvedLabel)
-    .accessibilityAddTraits(active ? .isSelected : [])
-    .accessibilityRemoveTraits(active ? [] : .isSelected)
-    .accessibilityIdentifier("copy:\(copyId)")
-    .canvasHoverTooltip(
-      id: copyId,
-      label: resolvedLabel,
-      shortcut: shortcut,
-      placement: tooltipPlacement,
-      enabled: tooltipEnabled && !showCopyLabel
-    )
-  }
-}
-
-private struct DockToolSpec: Identifiable {
-  let id: String
-  let mode: CanvasToolMode
-  let systemImage: String
-  let fallback: String
-  let shortcut: String
-}
-
-/// Dockable floating tool dock supporting all four screen edges with automatic orientation flip,
-/// touch/Pencil-friendly hit targets, and axis-aware scroll fallback for narrow Split View widths.
-struct CanvasToolDockView: View {
-  let bridge: CanvasEngineBridge
-  let viewportSize: CGSize
-  let dock: DockInteraction
-
-  @GestureState private var isGestureActive = false
-  @State private var measuredHorizontalToolsWidth: CGFloat = 392
-  @State private var measuredVerticalToolsHeight: CGFloat = 356
-
-  private static let toolSpecs: [DockToolSpec] = [
-    DockToolSpec(id: "toolbar.tool_select", mode: .select, systemImage: "cursorarrow", fallback: "Select", shortcut: "V"),
-    DockToolSpec(id: "toolbar.tool_lasso", mode: .lasso, systemImage: "lasso", fallback: "Lasso", shortcut: "L"),
-    DockToolSpec(id: "toolbar.tool_hand", mode: .hand, systemImage: "hand.raised", fallback: "Hand", shortcut: "H"),
-    DockToolSpec(id: "toolbar.tool_text", mode: .text, systemImage: "textformat", fallback: "Text", shortcut: "T"),
-    DockToolSpec(id: "toolbar.tool_card", mode: .card, systemImage: "note.text", fallback: "Card", shortcut: "S"),
-    DockToolSpec(id: "toolbar.tool_section", mode: .section, systemImage: "rectangle.dashed", fallback: "Section", shortcut: "⇧S"),
-    DockToolSpec(id: "toolbar.tool_connector", mode: .connector, systemImage: "arrow.turn.down.right", fallback: "Connect", shortcut: "A"),
-    DockToolSpec(id: "toolbar.tool_ink", mode: .ink, systemImage: "pencil.tip", fallback: "Ink", shortcut: "P"),
-    DockToolSpec(id: "toolbar.tool_eraser", mode: .eraser, systemImage: "eraser", fallback: "Erase", shortcut: "E"),
-  ]
-
-  private var isVertical: Bool {
-    dock.edge.isVertical
-  }
-
-  private var maxToolsSpan: CGFloat {
-    let maxSpan = ToolbarDockGeometry.maxDockSpan(for: dock.edge, in: viewportSize)
-    // 8pt FloatingBar padding + 18pt DockGrabHandle + 4pt stack spacing
-    let chromeOverhead: CGFloat = 30
-    let axisMax = isVertical ? maxSpan.height : maxSpan.width
-    return max(80, axisMax - chromeOverhead)
-  }
-
-  private var needsScroll: Bool {
-    let measured = isVertical ? measuredVerticalToolsHeight : measuredHorizontalToolsWidth
-    return measured > maxToolsSpan + 0.5
-  }
-
-  var body: some View {
-    FloatingBar(axis: dock.edge.axis) {
-      DockGrabHandle(
-        edge: dock.edge,
-        isDragging: dock.isDragging,
-        onSelectEdge: { dock.onEvent(.selectEdge($0)) }
-      )
-      .gesture(dockDragGesture(minimumDistance: 4))
-
-      toolsContainer
-    }
-    .onChange(of: isGestureActive) { _, active in
-      if !active && dock.isDragging {
-        dock.onEvent(.cancelled)
-      }
-    }
-  }
-
-  @ViewBuilder
-  private var toolsContainer: some View {
-    if needsScroll {
-      ScrollView(isVertical ? .vertical : .horizontal, showsIndicators: false) {
-        toolsContent
-      }
-      .id(isVertical)
-      .scrollBounceBehavior(.basedOnSize)
-      .frame(
-        width: isVertical ? nil : maxToolsSpan,
-        height: isVertical ? maxToolsSpan : nil
-      )
-      .fixedSize(horizontal: isVertical, vertical: !isVertical)
-    } else {
-      toolsContent
-    }
-  }
-
-  private var toolsContent: some View {
-    let layout = isVertical
-      ? AnyLayout(VStackLayout(spacing: 4))
-      : AnyLayout(HStackLayout(spacing: 4))
-    let tooltipSide = dock.edge.tooltipPlacement
-
-    return layout {
-      ForEach(Self.toolSpecs) { spec in
-        DockToolButton(
-          systemImage: spec.systemImage,
-          copyId: spec.id,
-          fallback: spec.fallback,
-          shortcut: spec.shortcut,
-          tooltipPlacement: tooltipSide,
-          active: bridge.toolMode == spec.mode,
-          tooltipEnabled: !dock.isDragging
-        ) {
-          guard !dock.isTapSuppressed() else { return }
-          bridge.setToolMode(spec.mode)
-        }
-      }
-    }
-    .onGeometryChange(for: CGSize.self) { $0.size } action: { newSize in
-      guard newSize.width > 10, newSize.height > 10 else { return }
-      if isVertical {
-        guard newSize.height >= newSize.width else { return }
-        measuredVerticalToolsHeight = newSize.height
-      } else {
-        guard newSize.width >= newSize.height else { return }
-        measuredHorizontalToolsWidth = newSize.width
-      }
-    }
-  }
-
-  private func dockDragGesture(minimumDistance: CGFloat) -> some Gesture {
-    DragGesture(
-      minimumDistance: minimumDistance,
-      coordinateSpace: .named(ToolbarDockGeometry.coordinateSpaceName)
-    )
-    .updating($isGestureActive) { _, active, _ in
-      active = true
-    }
-    .onChanged { value in
-      dock.onEvent(.changed(value))
-    }
-    .onEnded { value in
-      dock.onEvent(.ended(value))
     }
   }
 }

@@ -259,8 +259,7 @@ struct CanvasIPadApp: App {
           CopyText(id: "search.searching", fallback: "Searching boards...", textStyle: .body)
             .foregroundStyle(.secondary)
         } else {
-          Image(systemName: "square.stack")
-            .font(.largeTitle)
+          ContextIcon(.layers, size: 32, strokeWidth: 1.75)
             .foregroundStyle(.secondary)
           Text(
             session.emptyOfflineNotice

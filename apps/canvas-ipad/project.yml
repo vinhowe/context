@@ -25,6 +25,8 @@ targets:
         buildPhase: resources
       - path: ../../copy/catalog.toml
         buildPhase: resources
+      - path: ../canvas-web/src/lib/gpu/toolbar-icons-bezier.json
+        buildPhase: resources
     info:
       path: Build/Info.plist
       properties:

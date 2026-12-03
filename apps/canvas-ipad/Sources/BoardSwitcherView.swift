@@ -239,8 +239,7 @@ struct BoardSwitcherView: View {
 
         if let actionError {
           HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle")
-              .font(.footnote.weight(.medium))
+            ContextIcon(.alertTriangle, size: 14)
             Text(actionError)
               .font(.footnote)
               .lineLimit(2)
@@ -248,8 +247,7 @@ struct BoardSwitcherView: View {
             Button {
               self.actionError = nil
             } label: {
-              Image(systemName: "xmark")
-                .font(.caption.weight(.semibold))
+              ContextIcon(.x, size: 12, strokeWidth: 2.25)
             }
             .buttonStyle(.plain)
           }
@@ -284,13 +282,13 @@ struct BoardSwitcherView: View {
           Button {
             activeForm = .createFolder(defaultParentId: selectedFolderFilterId)
           } label: {
-            Label(copy("folders.new_folder", fallback: "New folder"), systemImage: "folder.badge.plus")
+            ContextIconLabel(copy("folders.new_folder", fallback: "New folder"), icon: .folderPlus)
           }
 
           Button {
             activeForm = .createBoard(defaultFolderId: selectedFolderFilterId)
           } label: {
-            Label(copy("boards.new_board", fallback: "New board"), systemImage: "plus")
+            ContextIconLabel(copy("boards.new_board", fallback: "New board"), icon: .plus)
           }
         }
       }
@@ -380,8 +378,7 @@ struct BoardSwitcherView: View {
 
       HStack(spacing: 10) {
         HStack(spacing: 8) {
-          Image(systemName: "magnifyingglass")
-            .font(.body.weight(.medium))
+          ContextIcon(.search, size: 16)
             .foregroundStyle(.secondary)
 
           TextField(
@@ -399,7 +396,7 @@ struct BoardSwitcherView: View {
             Button {
               query = ""
             } label: {
-              Image(systemName: "xmark.circle.fill")
+              ContextIcon(.circleX, size: 16)
                 .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
@@ -437,7 +434,7 @@ struct BoardSwitcherView: View {
       HStack(spacing: 6) {
         folderPill(
           label: copy("boards.all_view", fallback: "All"),
-          systemImage: "square.grid.2x2",
+          icon: .layoutGrid,
           count: nil,
           active: folderFilter == .all
         ) {
@@ -446,7 +443,7 @@ struct BoardSwitcherView: View {
 
         folderPill(
           label: copy("boards.unfiled_section", fallback: "Unfiled"),
-          systemImage: "tray",
+          icon: .inbox,
           count: nil,
           active: folderFilter == .rootOnly
         ) {
@@ -456,7 +453,7 @@ struct BoardSwitcherView: View {
         ForEach(session.folders) { folder in
           folderPill(
             label: folder.name,
-            systemImage: "folder",
+            icon: .folder,
             count: folder.board_count,
             active: folderFilter == .folder(folder.id)
           ) {
@@ -466,12 +463,12 @@ struct BoardSwitcherView: View {
             Button {
               activeForm = .renameFolder(folder)
             } label: {
-              Label(copy("folders.rename_placeholder", fallback: "Rename folder"), systemImage: "pencil")
+              ContextIconLabel(copy("folders.rename_placeholder", fallback: "Rename folder"), icon: .pencil)
             }
             Button(role: .destructive) {
               pendingDelete = .folder(folder)
             } label: {
-              Label(copy("boards.delete", fallback: "Delete"), systemImage: "trash")
+              ContextIconLabel(copy("boards.delete", fallback: "Delete"), icon: .trash)
             }
           }
         }
@@ -483,15 +480,14 @@ struct BoardSwitcherView: View {
 
   private func folderPill(
     label: String,
-    systemImage: String,
+    icon: ContextIconName,
     count: Int?,
     active: Bool,
     action: @escaping () -> Void
   ) -> some View {
     Button(action: action) {
       HStack(spacing: 6) {
-        Image(systemName: systemImage)
-          .font(.caption.weight(.medium))
+        ContextIcon(icon, size: 13)
         Text(label)
           .font(.subheadline.weight(.medium))
           .lineLimit(1)
@@ -529,8 +525,7 @@ struct BoardSwitcherView: View {
             }
           } else if flatBoards.isEmpty {
             VStack(spacing: 12) {
-              Image(systemName: "square.stack")
-                .font(.title2)
+              ContextIcon(.layers, size: 24, strokeWidth: 1.85)
                 .foregroundStyle(.secondary)
               CopyText(id: "boards.empty", fallback: "No boards match", textStyle: .subheadline)
                 .foregroundStyle(.secondary)
@@ -577,8 +572,7 @@ struct BoardSwitcherView: View {
   private func sectionHeader(for group: BoardSwitcherGroup) -> some View {
     HStack(spacing: 6) {
       if let folder = group.folder {
-        Image(systemName: "folder")
-          .font(.caption.weight(.medium))
+        ContextIcon(.folder, size: 13)
           .foregroundStyle(.secondary)
         Text(folder.name)
           .font(.footnote.weight(.semibold))
@@ -588,29 +582,27 @@ struct BoardSwitcherView: View {
           Button {
             activeForm = .renameFolder(folder)
           } label: {
-            Label(copy("folders.rename_placeholder", fallback: "Rename folder"), systemImage: "pencil")
+            ContextIconLabel(copy("folders.rename_placeholder", fallback: "Rename folder"), icon: .pencil)
           }
           Button {
             activeForm = .createBoard(defaultFolderId: folder.id)
           } label: {
-            Label(copy("boards.new_board", fallback: "New board"), systemImage: "plus")
+            ContextIconLabel(copy("boards.new_board", fallback: "New board"), icon: .plus)
           }
           Divider()
           Button(role: .destructive) {
             pendingDelete = .folder(folder)
           } label: {
-            Label(copy("boards.delete", fallback: "Delete"), systemImage: "trash")
+            ContextIconLabel(copy("boards.delete", fallback: "Delete"), icon: .trash)
           }
         } label: {
-          Image(systemName: "ellipsis")
-            .font(.footnote.weight(.semibold))
+          ContextIcon(.ellipsis, size: 14, strokeWidth: 2.25)
             .foregroundStyle(.secondary)
             .frame(width: 28, height: 24)
             .contentShape(Rectangle())
         }
       } else {
-        Image(systemName: "tray")
-          .font(.caption.weight(.medium))
+        ContextIcon(.inbox, size: 13)
           .foregroundStyle(.secondary)
         CopyText(id: "boards.unfiled_section", fallback: "Unfiled", textStyle: .footnote)
           .fontWeight(.semibold)
@@ -631,8 +623,7 @@ struct BoardSwitcherView: View {
         dismiss()
       } label: {
         HStack(spacing: 10) {
-          Image(systemName: board.archived ? "archivebox" : "square.stack")
-            .font(.body.weight(.medium))
+          ContextIcon(board.archived ? .archive : .layers, size: 16)
             .foregroundStyle(isCurrent ? .primary : .secondary)
             .frame(width: 22)
 
@@ -684,8 +675,7 @@ struct BoardSwitcherView: View {
       Menu {
         boardActionsMenuContent(board: board)
       } label: {
-        Image(systemName: "ellipsis.circle")
-          .font(.body)
+        ContextIcon(.ellipsis, size: 16)
           .foregroundStyle(.secondary)
           .frame(width: 34, height: 34)
           .contentShape(Rectangle())
@@ -712,50 +702,48 @@ struct BoardSwitcherView: View {
       session.switchToBoard(board.id)
       dismiss()
     } label: {
-      Label(board.title, systemImage: "arrow.right.circle")
+      ContextIconLabel(board.title, icon: .arrowRight)
     }
 
     Button {
       activeForm = .editBoard(board)
     } label: {
-      Label(copy("boards.rename_placeholder", fallback: "Rename board"), systemImage: "pencil")
+      ContextIconLabel(copy("boards.rename_placeholder", fallback: "Rename board"), icon: .pencil)
     }
 
     Menu {
       Button {
         Task { await moveBoard(board, toFolderId: nil) }
       } label: {
-        HStack {
+        if board.parent_folder_id == nil {
+          ContextIconLabel(copy("boards.root_folder", fallback: "Root (Unfiled)"), icon: .check)
+        } else {
           Text(copy("boards.root_folder", fallback: "Root (Unfiled)"))
-          if board.parent_folder_id == nil {
-            Image(systemName: "checkmark")
-          }
         }
       }
       ForEach(session.folders) { folder in
         Button {
           Task { await moveBoard(board, toFolderId: folder.id) }
         } label: {
-          HStack {
+          if board.parent_folder_id == folder.id {
+            ContextIconLabel(folder.name, icon: .check)
+          } else {
             Text(folder.name)
-            if board.parent_folder_id == folder.id {
-              Image(systemName: "checkmark")
-            }
           }
         }
       }
     } label: {
-      Label(copy("boards.move_to_folder", fallback: "Move to folder"), systemImage: "folder")
+      ContextIconLabel(copy("boards.move_to_folder", fallback: "Move to folder"), icon: .folder)
     }
 
     Button {
       Task { await toggleArchive(board) }
     } label: {
-      Label(
+      ContextIconLabel(
         board.archived
           ? copy("boards.unarchive", fallback: "Unarchive")
           : copy("boards.archive", fallback: "Archive"),
-        systemImage: board.archived ? "tray.and.arrow.up" : "archivebox"
+        icon: board.archived ? .archiveRestore : .archive
       )
     }
 
@@ -764,7 +752,7 @@ struct BoardSwitcherView: View {
     Button(role: .destructive) {
       pendingDelete = .board(board)
     } label: {
-      Label(copy("boards.delete", fallback: "Delete"), systemImage: "trash")
+      ContextIconLabel(copy("boards.delete", fallback: "Delete"), icon: .trash)
     }
   }
 

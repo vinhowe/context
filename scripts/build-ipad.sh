@@ -24,8 +24,15 @@ source "${REPO_ROOT}/scripts/lib/photon-ipad-lock.sh"
 trap 'photon_ipad_release_lock' EXIT INT TERM HUP
 photon_ipad_acquire_lock "build-ipad:${MODE}"
 
-echo "[build-ipad] Syncing crates + assets/fonts + vector NotoEmoji + apps/canvas-ipad to photon:~/${REMOTE_DIR}..."
-ssh -o BatchMode=yes photon "mkdir -p ~/${REMOTE_DIR}/apps/canvas-server ~/${REMOTE_DIR}/apps/canvas-ipad ~/${REMOTE_DIR}/crates ~/${REMOTE_DIR}/copy ~/${REMOTE_DIR}/assets/fonts ~/${REMOTE_DIR}/assets/fallback-fonts"
+echo "[build-ipad] Syncing canonical 2.5D icons -> apps/canvas-ipad/Sources/Icons..."
+node "${REPO_ROOT}/scripts/export-ipad-icons.ts"
+
+echo "[build-ipad] Syncing crates + assets/fonts + vector NotoEmoji + 3D toolbar asset + apps/canvas-ipad to photon:~/${REMOTE_DIR}..."
+ssh -o BatchMode=yes photon "mkdir -p ~/${REMOTE_DIR}/apps/canvas-server ~/${REMOTE_DIR}/apps/canvas-ipad ~/${REMOTE_DIR}/apps/canvas-web/src/lib/gpu ~/${REMOTE_DIR}/crates ~/${REMOTE_DIR}/copy ~/${REMOTE_DIR}/assets/fonts ~/${REMOTE_DIR}/assets/fallback-fonts"
+
+rsync -az \
+  "${REPO_ROOT}/apps/canvas-web/src/lib/gpu/toolbar-icons-bezier.json" \
+  "photon:${REMOTE_DIR}/apps/canvas-web/src/lib/gpu/toolbar-icons-bezier.json"
 
 rsync -az \
   "${REPO_ROOT}/copy/catalog.toml" \

@@ -297,8 +297,7 @@ struct VideoRecordingOverlayView: View {
             review.videoRecorder.stop()
           } label: {
             HStack(spacing: 5) {
-              Image(systemName: "stop.fill")
-                .font(.caption.weight(.bold))
+              ContextIcon(.square, size: 12, strokeWidth: 2.25)
               Text("Stop")
                 .font(.subheadline.weight(.semibold))
             }
@@ -359,7 +358,10 @@ struct IssueVideoPreviewCard: View {
           .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
       }
       HStack(spacing: 8) {
-        Label("Area video", systemImage: "video.fill")
+        HStack(spacing: 4) {
+          ContextIcon(.video, size: 13)
+          Text("Area video")
+        }
           .font(.caption.weight(.medium))
           .foregroundStyle(.red)
         if let durationSeconds {

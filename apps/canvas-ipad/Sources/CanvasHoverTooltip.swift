@@ -79,17 +79,28 @@ enum CanvasTooltipGeometry {
 }
 
 /// Coordinates FigJam/tldraw-style hover tooltip timing and anchor frames across iPad chrome:
-/// 180ms cold hover delay, 350ms warm instant glide across sibling controls, and root-level placement.
+/// 180ms cold hover delay, 55ms leave grace so sibling gaps glide smoothly without teardown,
+/// 350ms warm instant reopen, and root-level placement.
 @MainActor
 @Observable
 final class CanvasTooltipCoordinator {
   private(set) var activeItem: CanvasTooltipItem?
   private(set) var activeAnchorRect: CGRect?
 
+  private let hoverDelayMs: Int
+  private let leaveGraceMs: Int
+
   @ObservationIgnored private var anchorRects: [String: CGRect] = [:]
   @ObservationIgnored private var pendingTask: Task<Void, Never>?
   @ObservationIgnored private var pendingId: String?
+  @ObservationIgnored private var leaveTask: Task<Void, Never>?
+  @ObservationIgnored private var leavingId: String?
   @ObservationIgnored private var warmUntil: Date = .distantPast
+
+  init(hoverDelayMs: Int = 180, leaveGraceMs: Int = 55) {
+    self.hoverDelayMs = hoverDelayMs
+    self.leaveGraceMs = leaveGraceMs
+  }
 
   func updateAnchor(id: String, rect: CGRect) {
     guard rect.width > 0, rect.height > 0 else { return }
@@ -101,7 +112,7 @@ final class CanvasTooltipCoordinator {
 
   func removeAnchor(id: String) {
     anchorRects.removeValue(forKey: id)
-    if activeItem?.id == id || pendingId == id {
+    if activeItem?.id == id || pendingId == id || leavingId == id {
       dismiss(id: id)
     }
   }
@@ -114,22 +125,29 @@ final class CanvasTooltipCoordinator {
 
   func hoverChanged(item: CanvasTooltipItem, hovering: Bool) {
     if hovering {
-      pendingTask?.cancel()
-      pendingTask = nil
-      pendingId = nil
+      cancelPending()
+      cancelLeave()
       if activeItem?.id == item.id {
         show(item)
         return
       }
-      if activeItem != nil || Date() < warmUntil {
+      if activeItem != nil {
+        // Already showing a sibling tooltip: glide the live pill smoothly to the new anchor.
+        withAnimation(.interactiveSpring(response: 0.20, dampingFraction: 0.88)) {
+          show(item)
+        }
+        return
+      }
+      if Date() < warmUntil {
         withAnimation(.easeOut(duration: 0.1)) {
           show(item)
         }
         return
       }
       pendingId = item.id
+      let delay = hoverDelayMs
       pendingTask = Task { [weak self] in
-        try? await Task.sleep(for: .milliseconds(180))
+        try? await Task.sleep(for: .milliseconds(delay))
         guard !Task.isCancelled, let self, self.pendingId == item.id else { return }
         self.pendingId = nil
         withAnimation(.easeOut(duration: 0.12)) {
@@ -138,15 +156,22 @@ final class CanvasTooltipCoordinator {
       }
     } else {
       if pendingId == item.id {
-        pendingTask?.cancel()
-        pendingTask = nil
-        pendingId = nil
+        cancelPending()
       }
       if activeItem?.id == item.id {
-        warmUntil = Date().addingTimeInterval(0.35)
-        withAnimation(.easeOut(duration: 0.08)) {
-          activeItem = nil
-          activeAnchorRect = nil
+        cancelLeave()
+        leavingId = item.id
+        let grace = leaveGraceMs
+        leaveTask = Task { [weak self] in
+          try? await Task.sleep(for: .milliseconds(grace))
+          guard !Task.isCancelled, let self, self.leavingId == item.id, self.activeItem?.id == item.id else { return }
+          self.leaveTask = nil
+          self.leavingId = nil
+          self.warmUntil = Date().addingTimeInterval(0.35)
+          withAnimation(.easeOut(duration: 0.08)) {
+            self.activeItem = nil
+            self.activeAnchorRect = nil
+          }
         }
       }
     }
@@ -155,9 +180,10 @@ final class CanvasTooltipCoordinator {
   func dismiss(id: String? = nil) {
     if let id {
       if pendingId == id {
-        pendingTask?.cancel()
-        pendingTask = nil
-        pendingId = nil
+        cancelPending()
+      }
+      if leavingId == id {
+        cancelLeave()
       }
       if activeItem?.id == id {
         warmUntil = .distantPast
@@ -165,13 +191,24 @@ final class CanvasTooltipCoordinator {
         activeAnchorRect = nil
       }
     } else {
-      pendingTask?.cancel()
-      pendingTask = nil
-      pendingId = nil
+      cancelPending()
+      cancelLeave()
       warmUntil = .distantPast
       activeItem = nil
       activeAnchorRect = nil
     }
+  }
+
+  private func cancelPending() {
+    pendingTask?.cancel()
+    pendingTask = nil
+    pendingId = nil
+  }
+
+  private func cancelLeave() {
+    leaveTask?.cancel()
+    leaveTask = nil
+    leavingId = nil
   }
 
   private func show(_ item: CanvasTooltipItem) {
@@ -222,20 +259,15 @@ struct ShortcutKeycapsView: View {
     Group {
       switch token {
       case "⌘":
-        Image(systemName: "command")
-          .font(.system(size: 9, weight: .semibold))
+        ContextIcon(.command, size: 10, strokeWidth: 2.25, relativeTo: .caption2)
       case "⇧":
-        Image(systemName: "shift")
-          .font(.system(size: 9, weight: .semibold))
+        ContextIcon(.shift, size: 10, strokeWidth: 2.25, relativeTo: .caption2)
       case "⌥":
-        Image(systemName: "option")
-          .font(.system(size: 9, weight: .semibold))
+        ContextIcon(.option, size: 10, strokeWidth: 2.25, relativeTo: .caption2)
       case "⌃":
-        Image(systemName: "control")
-          .font(.system(size: 9, weight: .semibold))
+        ContextIcon(.chevronUp, size: 10, strokeWidth: 2.25, relativeTo: .caption2)
       case "⌫":
-        Image(systemName: "delete.left")
-          .font(.system(size: 9, weight: .semibold))
+        ContextIcon(.backspace, size: 10, strokeWidth: 2.25, relativeTo: .caption2)
       default:
         Text(token)
           .font(.system(size: 10, weight: .semibold))
@@ -338,14 +370,29 @@ struct CanvasHoverTooltipOverlay: View {
           pillSize: measuredPillSize,
           in: viewportSize
         )
+        let scaleAnchor = UnitPoint(
+          x: center.x / viewportSize.width,
+          y: center.y / viewportSize.height
+        )
         CanvasHoverTooltipPill(label: item.label, shortcut: item.shortcut)
           .onGeometryChange(for: CGSize.self) { $0.size } action: { newSize in
             guard newSize.width > 0, newSize.height > 0 else { return }
-            measuredPillSize = newSize
+            if measuredPillSize == .zero {
+              var snap = Transaction()
+              snap.disablesAnimations = true
+              withTransaction(snap) {
+                measuredPillSize = newSize
+              }
+            } else {
+              measuredPillSize = newSize
+            }
           }
           .opacity(measuredPillSize.width > 0 ? 1 : 0)
           .position(center)
-          .transition(.opacity.combined(with: .scale(scale: 0.95)))
+          .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: scaleAnchor)))
+          .onDisappear {
+            measuredPillSize = .zero
+          }
       }
     }
     .frame(width: viewportSize.width, height: viewportSize.height)

@@ -14,13 +14,13 @@ struct ScreenPeerPresence: Codable, Identifiable, Equatable, Sendable {
 
   var id: String { client_id }
 
-  var clientKindSymbol: String {
+  var clientKindIcon: ContextIconName {
     switch client_kind {
-    case "ipad": return "ipad"
-    case "desktop": return "laptopcomputer"
-    case "agent": return "cpu"
-    case "guest": return "person"
-    default: return "globe"
+    case "ipad": return .tablet
+    case "desktop": return .laptop
+    case "agent": return .cpu
+    case "guest": return .user
+    default: return .globe
     }
   }
 

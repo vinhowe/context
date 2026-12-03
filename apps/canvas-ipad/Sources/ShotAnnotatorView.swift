@@ -332,8 +332,7 @@ struct RegionCaptureOverlay: View {
           Button {
             _ = boxes.popLast()
           } label: {
-            Image(systemName: "arrow.uturn.backward")
-              .font(.body.weight(.medium))
+            ContextIcon(.undo, size: 16)
           }
           .buttonStyle(ConcentricBarButtonStyle(active: false))
           .accessibilityLabel("Undo highlight")
@@ -375,8 +374,7 @@ struct RegionCaptureOverlay: View {
             review.finishRegionScreenshot(boxes: boxes, mode: mode, openSheet: false, viewport: viewport)
           } label: {
             HStack(spacing: 6) {
-              Image(systemName: "paperplane.fill")
-                .font(.subheadline.weight(.semibold))
+              ContextIcon(.send, size: 15, strokeWidth: 2.1)
               Text("Send Shot")
                 .font(.body.weight(.semibold))
             }

@@ -16,7 +16,7 @@ struct CanvasChromeOverlay: View {
   @State private var rubberBandAnchor: CGPoint?
   @State private var dragRubberOffset: CGSize = .zero
   @State private var hasSwitchedEdgeInDrag = false
-  @State private var measuredHorizontalSize = CGSize(width: 431, height: 44)
+  @State private var measuredHorizontalSize = CGSize(width: 556, height: 58)
   @State private var topLeadingWidth: CGFloat = 210
   @State private var topTrailingWidth: CGFloat = 170
   #if DEBUG
@@ -140,8 +140,7 @@ struct CanvasChromeOverlay: View {
 
       if let noticeTitle = session.deletedNotice {
         HStack(spacing: 8) {
-          Image(systemName: "info.circle")
-            .font(.subheadline.weight(.medium))
+          ContextIcon(.info, size: 15)
             .foregroundStyle(.secondary)
           CopyText(
             id: "boards.deleted_notice",
@@ -153,8 +152,7 @@ struct CanvasChromeOverlay: View {
           Button {
             session.deletedNotice = nil
           } label: {
-            Image(systemName: "xmark")
-              .font(.caption.weight(.semibold))
+            ContextIcon(.x, size: 12, strokeWidth: 2.25)
               .foregroundStyle(.secondary)
               .frame(width: 24, height: 24)
               .contentShape(Rectangle())
@@ -176,8 +174,7 @@ struct CanvasChromeOverlay: View {
 
       if let errorMsg = mediaImport?.importErrorMessage {
         HStack(spacing: 8) {
-          Image(systemName: "exclamationmark.triangle")
-            .font(.subheadline.weight(.medium))
+          ContextIcon(.alertTriangle, size: 15)
             .foregroundStyle(.orange)
           Text(errorMsg)
             .font(.subheadline)
@@ -185,8 +182,7 @@ struct CanvasChromeOverlay: View {
           Button {
             mediaImport?.dismissError()
           } label: {
-            Image(systemName: "xmark")
-              .font(.caption.weight(.semibold))
+            ContextIcon(.x, size: 12, strokeWidth: 2.25)
               .foregroundStyle(.secondary)
               .frame(width: 24, height: 24)
               .contentShape(Rectangle())
@@ -221,8 +217,7 @@ struct CanvasChromeOverlay: View {
     return VStack(spacing: 8) {
       if let agentTurn = bridge.activeAgentTurn {
         HStack(spacing: 8) {
-          Image(systemName: "sparkles")
-            .font(.subheadline.weight(.medium))
+          ContextIcon(.cpu, size: 15)
             .foregroundStyle(Color.accentColor)
           CopyText(
             id: "agent.turn_committed",
@@ -237,8 +232,7 @@ struct CanvasChromeOverlay: View {
             bridge.undoActiveAgentTurn()
           } label: {
             HStack(spacing: 4) {
-              Image(systemName: "arrow.uturn.backward")
-                .font(.caption.weight(.semibold))
+              ContextIcon(.rotateCcw, size: 12, strokeWidth: 2.25)
               CopyText(
                 id: "agent.turn_undo_button",
                 fallback: "Undo",
@@ -257,8 +251,7 @@ struct CanvasChromeOverlay: View {
           Button {
             bridge.dismissAgentTurn()
           } label: {
-            Image(systemName: "xmark")
-              .font(.caption.weight(.semibold))
+            ContextIcon(.x, size: 12, strokeWidth: 2.25)
               .foregroundStyle(.secondary)
               .frame(width: 24, height: 24)
               .contentShape(Rectangle())
@@ -330,7 +323,7 @@ struct CanvasChromeOverlay: View {
         }
 
         Color.clear
-          .frame(height: 44)
+          .frame(height: max(44, measuredHorizontalSize.height))
           .allowsHitTesting(false)
 
         HStack {
@@ -350,7 +343,7 @@ struct CanvasChromeOverlay: View {
         }
         if activeEdge == .bottom {
           Color.clear
-            .frame(height: 44)
+            .frame(height: max(44, measuredHorizontalSize.height))
             .allowsHitTesting(false)
         }
       }
@@ -473,7 +466,7 @@ struct CanvasChromeOverlay: View {
               exposeAccessibilityIdentifier: false
             )
           } icon: {
-            Image(systemName: "photo.on.rectangle")
+            ContextIcon.menuImage(.image)
           }
         }
         .accessibilityIdentifier("media-import-photos")
@@ -488,7 +481,7 @@ struct CanvasChromeOverlay: View {
               exposeAccessibilityIdentifier: false
             )
           } icon: {
-            Image(systemName: "folder")
+            ContextIcon.menuImage(.folder)
           }
         }
         .accessibilityIdentifier("media-import-files")
@@ -498,8 +491,7 @@ struct CanvasChromeOverlay: View {
             ProgressView()
               .controlSize(.small)
           } else {
-            Image(systemName: "plus.rectangle.on.rectangle")
-              .font(.body.weight(.medium))
+            ContextIcon(.images, size: 16)
           }
           if review?.reviewMode == true {
             CopyText(

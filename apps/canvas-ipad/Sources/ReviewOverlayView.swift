@@ -22,8 +22,7 @@ struct ReviewFloatingTrigger: View {
         review.startRegionCapture()
       } label: {
         HStack(spacing: 5) {
-          Image(systemName: "viewfinder")
-            .font(.body.weight(.medium))
+          ContextIcon(.scan, size: 16)
           if !compact {
             Text(review.hasDraftContent && !review.isSheetOpen ? "Add Shot" : "Capture")
               .font(.subheadline.weight(.medium))
@@ -45,8 +44,7 @@ struct ReviewFloatingTrigger: View {
         review.reviewMode.toggle()
       } label: {
         HStack(spacing: 5) {
-          Image(systemName: review.reviewMode ? "checkmark.circle.fill" : "textformat.abc.dottedunderline")
-            .font(.body.weight(.medium))
+          ContextIcon(review.reviewMode ? .checkCircle : .penLine, size: 16)
           if review.reviewMode {
             Text("Review")
               .font(.subheadline.weight(.semibold))
@@ -62,8 +60,7 @@ struct ReviewFloatingTrigger: View {
         review.openIssueSheet()
       } label: {
         HStack(spacing: 5) {
-          Image(systemName: "bubble.left.and.exclamationmark.bubble.right")
-            .font(.body.weight(.medium))
+          ContextIcon(.messageQuestion, size: 16)
           if review.hasDraftContent && !review.isSheetOpen {
             Circle()
               .fill(draftGold)
@@ -153,7 +150,7 @@ private struct ReviewDrawerSheet: View {
             Button {
               Task { await review.sync() }
             } label: {
-              Label(review.syncState.label, systemImage: syncIcon)
+              ContextIconLabel(review.syncState.label, icon: syncIcon, size: 15)
                 .font(.subheadline.weight(.medium))
             }
           }
@@ -207,12 +204,12 @@ private struct ReviewDrawerSheet: View {
     }
   }
 
-  private var syncIcon: String {
+  private var syncIcon: ContextIconName {
     switch review.syncState {
-    case .idle: "checkmark.icloud"
-    case .syncing: "arrow.triangle.2.circlepath.icloud"
-    case .offline: "icloud.slash"
-    case .error: "exclamationmark.icloud"
+    case .idle: .cloud
+    case .syncing: .refresh
+    case .offline: .cloudOff
+    case .error: .alertTriangle
     }
   }
 
@@ -318,7 +315,10 @@ private struct ReviewDrawerSheet: View {
                   }
                   if !issue.attachments.isEmpty {
                     let hasVideo = issue.attachments.contains { ReviewAttachmentFormatting.isVideoExt($0.ext) }
-                    Label("\(issue.attachments.count) attached", systemImage: hasVideo ? "video" : "photo")
+                    HStack(spacing: 4) {
+                      ContextIcon(hasVideo ? .video : .image, size: 12)
+                      Text("\(issue.attachments.count) attached")
+                    }
                       .font(.system(size: 11))
                       .foregroundStyle(.secondary)
                   }
@@ -335,8 +335,7 @@ private struct ReviewDrawerSheet: View {
               Button(role: .destructive) {
                 review.dismissIssue(id: issue.id)
               } label: {
-                Image(systemName: "xmark")
-                  .font(.system(size: 12, weight: .semibold))
+                ContextIcon(.x, size: 12, strokeWidth: 2.25)
                   .foregroundStyle(.secondary)
               }
               .buttonStyle(.plain)

@@ -97,8 +97,7 @@ struct CommandPaletteView: View {
 
       VStack(spacing: 0) {
         HStack(spacing: 10) {
-          Image(systemName: "magnifyingglass")
-            .font(.body.weight(.medium))
+          ContextIcon(.search, size: 16)
             .foregroundStyle(.secondary)
 
           TextField(
@@ -117,7 +116,7 @@ struct CommandPaletteView: View {
             Button {
               query = ""
             } label: {
-              Image(systemName: "xmark.circle.fill")
+              ContextIcon(.circleX, size: 16)
                 .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
@@ -300,12 +299,10 @@ struct CommandPaletteView: View {
                     .strokeBorder(Color.primary.opacity(filled ? 1.0 : 0.32), lineWidth: 1)
                 )
               if check.isMixed {
-                Image(systemName: "minus")
-                  .font(.system(size: 9, weight: .bold))
+                ContextIcon(.minus, size: 10, strokeWidth: 2.75)
                   .foregroundStyle(Color(uiColor: .systemBackground))
               } else if check.checked {
-                Image(systemName: "checkmark")
-                  .font(.system(size: 9, weight: .bold))
+                ContextIcon(.check, size: 10, strokeWidth: 2.75)
                   .foregroundStyle(Color(uiColor: .systemBackground))
               }
             }
@@ -314,10 +311,8 @@ struct CommandPaletteView: View {
 
           case .radio:
             if check.checked {
-              Image(systemName: "checkmark")
-                .font(.footnote.weight(.semibold))
+              ContextIcon(.check, size: 14, strokeWidth: 2.25)
                 .foregroundStyle(Color.primary)
-                .accessibilityHidden(true)
             }
           }
         }
@@ -391,8 +386,7 @@ struct CommandPaletteView: View {
       openBoard(board.id)
     } label: {
       HStack(spacing: 10) {
-        Image(systemName: "square.stack")
-          .font(.subheadline.weight(.medium))
+        ContextIcon(.layers, size: 15)
           .foregroundStyle(.secondary)
 
         VStack(alignment: .leading, spacing: 2) {
@@ -457,8 +451,7 @@ struct CommandPaletteView: View {
       openBoard(hit.board_id)
     } label: {
       HStack(spacing: 10) {
-        Image(systemName: "doc.text.magnifyingglass")
-          .font(.subheadline.weight(.medium))
+        ContextIcon(.fileSearch, size: 15)
           .foregroundStyle(.secondary)
 
         VStack(alignment: .leading, spacing: 2) {

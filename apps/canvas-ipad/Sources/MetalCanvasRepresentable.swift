@@ -257,7 +257,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     let items = actions.map { action in
       UIAction(
         title: action.fallback_title,
-        image: UIImage(systemName: Self.symbolName(for: action)),
+        image: ContextIcon.uiImage(Self.iconName(for: action), size: 18, displayScale: traitCollection.displayScale),
         attributes: action.destructive ? .destructive : []
       ) { [weak self] _ in
         guard let self else { return }
@@ -354,37 +354,37 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     }
   }
 
-  private static func symbolName(for action: CanvasContextAction) -> String {
+  private static func iconName(for action: CanvasContextAction) -> ContextIconName {
     if action.id == "arrange.toggle_lock" {
-      return action.copy_id == "action.unlock_selection" ? "lock.open" : "lock"
+      return action.copy_id == "action.unlock_selection" ? .lockOpen : .lock
     }
     if action.id == "arrange.toggle_aspect_lock" {
-      return action.copy_id == "action.unlock_aspect_ratio" ? "aspectratio.fill" : "aspectratio"
+      return .proportions
     }
-    return symbolName(for: action.id)
+    return iconName(for: action.id)
   }
 
-  private static func symbolName(for actionId: String) -> String {
+  private static func iconName(for actionId: String) -> ContextIconName {
     switch actionId {
-    case "edit.delete_selection": return "trash"
-    case "edit.duplicate_selection": return "plus.square.on.square"
-    case "arrange.group": return "square.on.square.dashed"
-    case "arrange.ungroup": return "rectangle.on.rectangle.slash"
-    case "arrange.toggle_lock": return "lock"
-    case "arrange.toggle_aspect_lock": return "aspectratio"
-    case "arrange.unlock_all_media": return "lock.open"
-    case "connector.cycle_caps": return "arrow.left.and.right"
-    case "connector.edit_label": return "tag"
-    case "arrange.bring_forward", "edit.bring_forward": return "square.2.layers.3d.top.filled"
-    case "arrange.send_backward", "edit.send_backward": return "square.2.layers.3d.bottom.filled"
-    case "edit.edit_selected_card": return "pencil"
-    case "tool.card": return "note.text"
-    case "tool.section": return "rectangle.dashed"
-    case "edit.select_all": return "checkmark.square"
-    case "edit.undo": return "arrow.uturn.backward"
-    case "edit.redo": return "arrow.uturn.forward"
-    case "view.zoom_reset": return "1.magnifyingglass"
-    default: return "command"
+    case "edit.delete_selection": return .trash
+    case "edit.duplicate_selection": return .copy
+    case "arrange.group": return .group
+    case "arrange.ungroup": return .ungroup
+    case "arrange.toggle_lock": return .lock
+    case "arrange.toggle_aspect_lock": return .proportions
+    case "arrange.unlock_all_media": return .lockOpen
+    case "connector.cycle_caps": return .moveH
+    case "connector.edit_label": return .tag
+    case "arrange.bring_forward", "edit.bring_forward": return .arrowUp
+    case "arrange.send_backward", "edit.send_backward": return .arrowDown
+    case "edit.edit_selected_card": return .pencil
+    case "tool.card": return .stickyNote
+    case "tool.section": return .section
+    case "edit.select_all": return .checkSquare
+    case "edit.undo": return .undo
+    case "edit.redo": return .redo
+    case "view.zoom_reset": return .search
+    default: return .command
     }
   }
 
