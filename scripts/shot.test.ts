@@ -53,6 +53,7 @@ void test("parseShotArgs parses flags and rejects missing target or --help", () 
     "--wait",
     "500",
     "--coarse",
+    "--inspect",
     "--light",
   ]);
   assert.ok(opts);
@@ -67,6 +68,7 @@ void test("parseShotArgs parses flags and rejects missing target or --help", () 
   assert.equal(opts.dpr, 1);
   assert.equal(opts.waitMs, 500);
   assert.equal(opts.coarse, true);
+  assert.equal(opts.inspect, true);
   assert.equal(opts.colorScheme, "light");
 });
 
@@ -105,14 +107,17 @@ void test("buildLaunchAttempts skips dangling symlinks and orders CHROME_BIN, de
       false,
     );
 
-    const [first, second] = buildLaunchAttempts({ CHROME_BIN: validChrome }, cacheDir);
-    assert.ok(first && second);
+    const allAttempts = buildLaunchAttempts({ CHROME_BIN: validChrome }, cacheDir);
+    const [first, second, third] = allAttempts;
+    assert.ok(first && second && third);
     assert.equal(first.executablePath, validChrome);
     assert.deepEqual(first.extraArgs, []);
     assert.equal(second.executablePath, validChrome);
     assert.deepEqual(second.extraArgs, ["--no-sandbox"]);
+    // Playwright default + modern cached Chromium must precede system Chrome fallbacks.
+    assert.equal(third.executablePath, undefined);
 
-    const cachedExes = buildLaunchAttempts({ CHROME_BIN: validChrome }, cacheDir)
+    const cachedExes = allAttempts
       .map((a) => a.executablePath)
       .filter((p): p is string => Boolean(p?.startsWith(cacheDir)));
     assert.deepEqual(cachedExes, [
@@ -123,6 +128,11 @@ void test("buildLaunchAttempts skips dangling symlinks and orders CHROME_BIN, de
       join(fullChr, "chrome"),
       join(fullChr, "chrome"),
     ]);
+    const firstCachedIdx = allAttempts.findIndex((a) => a.executablePath === join(hsNew, "chrome-headless-shell"));
+    const firstSystemIdx = allAttempts.findIndex(
+      (a) => a.executablePath === "/usr/local/bin/google-chrome" || a.executablePath === "/usr/bin/google-chrome",
+    );
+    if (firstSystemIdx !== -1) assert.ok(firstCachedIdx < firstSystemIdx);
   });
 });
 
