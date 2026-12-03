@@ -298,6 +298,54 @@
     0 1px 2px oklch(0 0 0 / 0.16);
 }
 
+/* Coplanar Island Pod shadow plane: inside `[data-pod-plane]` (`isolation: isolate`), split outer
+ * drop shadows onto `::before` (`z-index: -1`) and glass fill/backdrop onto `::after` (`z-index: 0`)
+ * so sibling pods on the same elevation plane never cast shadows onto each other. Clipped/scrollable
+ * pods keep native `box-shadow` so overflow containers never clip shadows. */
+[data-pod-plane] {
+  isolation: isolate;
+}
+
+[data-pod-plane] .surface-pod:not(.overflow-hidden, .overflow-x-auto, .overflow-y-auto, .overflow-auto) {
+  position: relative;
+  background-color: transparent;
+  border-color: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow:
+      0 14px 36px var(--color-pod-shadow-ambient),
+      0 1px 4px var(--color-pod-shadow-key);
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    z-index: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background-color: var(--color-pod);
+    border: 1px solid var(--color-pod-border);
+    backdrop-filter: blur(22px);
+    box-shadow:
+      inset 0 1px 0 var(--color-pod-rim-top),
+      inset 0 -1px 0 var(--color-pod-rim-bottom);
+  }
+
+  & > :not(.absolute, .fixed) {
+    position: relative;
+    z-index: 1;
+  }
+}
+
 /* Optical icon-side padding deduction for <Button> and <Badge> (horizontal twin of `ui-trim`).
  * Lives in `@layer components` so any utility override (`p-0`, `max-md:p-0`, `px-*`) in
  * `@layer utilities` always wins cleanly regardless of `:has()` specificity. */

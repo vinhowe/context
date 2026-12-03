@@ -117,12 +117,13 @@
 <div
   bind:this={dockEl}
   data-tool-dock
+  data-pod-plane
   class="pods-dock pointer-events-auto relative inline-flex max-w-full items-center gap-1.5 md:gap-2"
 >
   <canvas bind:this={canvasEl} class="pods-canvas pointer-events-none absolute" aria-hidden="true"></canvas>
 
   {#each PODS as pod, podIndex (podIndex)}
-    <div class="surface-pod relative z-1 inline-flex items-center gap-1 rounded-dock border p-(--inset-dock)">
+    <div class="surface-pod relative inline-flex items-center gap-1 rounded-dock border p-(--inset-dock)">
       {#each pod as tool (tool.mode)}
         {@const label = copyText(copyStore, tool.copyId).text}
         {@const isActive = toolMode === tool.mode}
