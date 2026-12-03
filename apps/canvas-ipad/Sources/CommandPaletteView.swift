@@ -225,12 +225,7 @@ struct CommandPaletteView: View {
         }
       }
       .frame(maxWidth: 480)
-      .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-      .overlay(
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
-          .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
-      )
-      .shadow(color: .black.opacity(0.16), radius: 18, y: 8)
+      .surfacePod(cornerRadius: DesignTokens.radiusPod)
       .padding(.top, paletteTopPadding)
       .padding(.bottom, 16)
       .padding(.horizontal, viewportSize.width < 440 ? 12 : 20)

@@ -297,16 +297,8 @@ private struct CanvasHoverTooltipPill: View {
     colorScheme == .dark
   }
 
-  private var pillFill: Color {
-    isDark
-      ? Color(red: 0.94, green: 0.94, blue: 0.96)
-      : Color(red: 0.10, green: 0.10, blue: 0.11)
-  }
-
   private var textColor: Color {
-    isDark
-      ? Color(red: 0.08, green: 0.08, blue: 0.09)
-      : Color.white
+    DesignTokens.podInvertedFg.color(isDark: isDark)
   }
 
   private var keycapFill: Color {
@@ -337,12 +329,7 @@ private struct CanvasHoverTooltipPill: View {
     .frame(minHeight: 18)
     .padding(.horizontal, 8)
     .padding(.vertical, 5)
-    .background(pillFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-    .overlay(
-      RoundedRectangle(cornerRadius: 8, style: .continuous)
-        .strokeBorder(keycapBorder, lineWidth: 0.5)
-    )
-    .shadow(color: .black.opacity(isDark ? 0.30 : 0.22), radius: 8, y: 3)
+    .surfacePodInverted(cornerRadius: 8)
     .fixedSize()
     .allowsHitTesting(false)
     .accessibilityHidden(true)

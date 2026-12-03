@@ -23,3 +23,4 @@ Non-focus-trapping Svelte 5 UI primitives shared across `apps/canvas-web`, `pack
 - **Tier 0 (Docked/Recessed):** flat `bg-background`/`bg-sidebar`/`bg-surface`, zero blur/shadow (`rounded-control` 6px).
 - **Tier 1 (Floating Chrome):** use `<FloatingBar>` (horizontal action pods: `10+4=14px`) or `<FloatingSurface kind="menu" | "dialog">` (`menu`: `data-surface="pod"` + `rounded-pod p-1`; `dialog`: `rounded-dialog p-3`). Inside `data-surface="pod"`, `<Button>` and `<Separator>` rebind automatically to bevelled active tiles and soft pod hover.
 - **Tier 2 (Callouts):** tooltips and toasts use `surface-pod-inverted`. Swatches use `<ColorSwatch>`.
+- **Squircles:** `theme.css` sets `corner-shape: squircle` globally in `@layer base` (with `corner-shape: round` on `rounded-full`), matching SwiftUI `RoundedRectangle(..., style: .continuous)`.

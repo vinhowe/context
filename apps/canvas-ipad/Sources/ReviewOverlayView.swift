@@ -307,7 +307,7 @@ private struct ReviewDrawerSheet: View {
                     .font(.system(size: 10, weight: .semibold).monospaced())
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 4))
+                    .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                   if let app = issue.app {
                     Text(app)
                       .font(.system(size: 11))

@@ -151,6 +151,22 @@
   --radius-xl: var(--radius-popover);
 }
 
+/* Mandate continuous superellipse corners (`corner-shape: squircle`, matching Apple
+ * `RoundedRectangle(..., style: .continuous)`) across all rounded rectangles.
+ * True circles and full pills (`rounded-full`) opt back into circular arcs. */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    corner-shape: squircle;
+  }
+}
+
+@utility rounded-full {
+  border-radius: calc(infinity* 1px);
+  corner-shape: round;
+}
+
 /* Perceptually normalize all 5 typography voices to a canonical 0.52 x-height
  * (matching Rust `canvas_layout::TARGET_X_HEIGHT` and iPad `CanvasFonts`). */
 @utility font-sans {

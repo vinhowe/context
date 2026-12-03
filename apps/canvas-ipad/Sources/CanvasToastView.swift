@@ -107,20 +107,8 @@ struct CanvasToastOverlay: View {
     colorScheme == .dark
   }
 
-  private var pillFill: Color {
-    isDark
-      ? Color(red: 0.94, green: 0.94, blue: 0.96)
-      : Color(red: 0.10, green: 0.10, blue: 0.11)
-  }
-
   private var textColor: Color {
-    isDark
-      ? Color(red: 0.08, green: 0.08, blue: 0.09)
-      : Color.white
-  }
-
-  private var borderColor: Color {
-    isDark ? Color.black.opacity(0.14) : Color.white.opacity(0.18)
+    DesignTokens.podInvertedFg.color(isDark: isDark)
   }
 
   private func iconName(for toast: CanvasActionToast) -> ContextIconName {
@@ -151,12 +139,7 @@ struct CanvasToastOverlay: View {
       }
       .padding(.horizontal, 12)
       .frame(minHeight: 32)
-      .background(pillFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-      .overlay(
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
-          .strokeBorder(borderColor, lineWidth: 0.5)
-      )
-      .shadow(color: .black.opacity(isDark ? 0.30 : 0.22), radius: 8, y: 3)
+      .surfacePodInverted(cornerRadius: DesignTokens.radiusPodControl)
       .id(active.id)
       .transition(.opacity.combined(with: .scale(scale: 0.96)))
       .allowsHitTesting(false)

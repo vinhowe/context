@@ -163,12 +163,7 @@ struct CanvasChromeOverlay: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-          RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+        .surfacePod(cornerRadius: DesignTokens.radiusPod)
         .padding(.horizontal, 16)
       }
 
@@ -193,12 +188,7 @@ struct CanvasChromeOverlay: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-          RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .strokeBorder(Color.orange.opacity(0.35), lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+        .surfacePod(cornerRadius: DesignTokens.radiusPod, borderOverride: Color.orange.opacity(0.35))
         .padding(.horizontal, 16)
       }
 
@@ -261,12 +251,7 @@ struct CanvasChromeOverlay: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-          RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+        .surfacePod(cornerRadius: DesignTokens.radiusPod)
         .padding(contextualInsets)
         .accessibilityIdentifier("agent-turn-banner")
       }

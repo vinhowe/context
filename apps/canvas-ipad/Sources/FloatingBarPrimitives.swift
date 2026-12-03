@@ -107,25 +107,36 @@ private struct ConcentricBarButtonBody: View {
   let horizontalPadding: CGFloat
   let minWidth: CGFloat
 
+  @Environment(\.colorScheme) private var colorScheme
   @Environment(\.isEnabled) private var isEnabled
   @State private var isPressed = false
+
+  private var isDark: Bool {
+    colorScheme == .dark
+  }
 
   private var showPressed: Bool {
     isEnabled && isPressed
   }
 
   var body: some View {
+    let shape = RoundedRectangle(cornerRadius: DesignTokens.radiusPodControl, style: .continuous)
     configuration.label
       .padding(.horizontal, horizontalPadding)
       .frame(minWidth: minWidth, minHeight: 36)
       .fixedSize(horizontal: true, vertical: false)
-      .foregroundStyle(active ? Color(uiColor: .systemBackground) : Color.primary)
-      .background(
+      .foregroundStyle(
         active
-          ? Color.primary
-          : (showPressed ? Color.primary.opacity(0.12) : Color.clear),
-        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+          ? DesignTokens.podActiveFg.color(isDark: isDark)
+          : DesignTokens.foreground.color(isDark: isDark)
       )
+      .background {
+        if active {
+          Color.clear.surfacePodActive(cornerRadius: DesignTokens.radiusPodControl)
+        } else if showPressed {
+          shape.fill(DesignTokens.podHover.color(isDark: isDark))
+        }
+      }
       .overlay {
         ConcentricTapControl(
           isEnabled: isEnabled,
@@ -133,7 +144,7 @@ private struct ConcentricBarButtonBody: View {
           onTap: { configuration.trigger() }
         )
       }
-      .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+      .contentShape(shape)
       .opacity(showPressed && active ? 0.85 : 1.0)
       .onChange(of: isEnabled) { _, enabled in
         if !enabled && isPressed {
@@ -204,27 +215,21 @@ struct ClampedWidthLayout: Layout {
   }
 }
 
-/// Concentric floating bar scaled for iPad touch targets (44pt cross-axis):
-/// uniform 4pt inset around 36pt controls (`R_inner = 8pt` -> `R_outer = 12pt`).
+/// Concentric sculpted floating bar matching Web `<FloatingBar>`:
+/// uniform `insetBar` (4pt) padding around `radiusPodControl` (10pt) controls -> `radiusPod` (14pt) outer continuous squircle.
 struct FloatingBar<Content: View>: View {
   var axis: Axis = .horizontal
   @ViewBuilder let content: Content
 
   var body: some View {
     let layout = axis == .vertical
-      ? AnyLayout(VStackLayout(spacing: 4))
-      : AnyLayout(HStackLayout(spacing: 4))
+      ? AnyLayout(VStackLayout(spacing: DesignTokens.insetBar))
+      : AnyLayout(HStackLayout(spacing: DesignTokens.insetBar))
     layout {
       content
     }
-    .padding(4)
-    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    .overlay(
-      RoundedRectangle(cornerRadius: 12, style: .continuous)
-        .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
-        .allowsHitTesting(false)
-    )
-    .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+    .padding(DesignTokens.insetBar)
+    .surfacePod(cornerRadius: DesignTokens.radiusPod)
   }
 }
 
@@ -247,7 +252,7 @@ struct HorizontalOverflowBar<Content: View>: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .fixedSize(horizontal: false, vertical: true)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radiusPod, style: .continuous))
       }
       .frame(maxWidth: maxWidth)
     } else {

@@ -1,0 +1,187 @@
+import SwiftUI
+
+/// Sculpted Porcelain / Obsidian floating glass surface matching Web `.surface-pod`
+/// (`packages/ui-theme/theme.css`), driven by generated `DesignTokens`.
+private struct SurfacePodModifier: ViewModifier {
+  @Environment(\.colorScheme) private var colorScheme
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+  @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+
+  let cornerRadius: CGFloat
+  let borderOverride: Color?
+
+  private var isDark: Bool { colorScheme == .dark }
+  private var highContrast: Bool { colorSchemeContrast == .increased }
+
+  private var fillColor: Color {
+    DesignTokens.pod.color(isDark: isDark, opacityOverride: reduceTransparency ? 1.0 : nil)
+  }
+
+  private var borderColor: Color {
+    if let borderOverride { return borderOverride }
+    return DesignTokens.podBorder.color(
+      isDark: isDark,
+      opacityOverride: highContrast ? (isDark ? 0.30 : 0.32) : nil
+    )
+  }
+
+  func body(content: Content) -> some View {
+    let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+    content
+      .background {
+        if reduceTransparency {
+          shape.fill(fillColor)
+        } else {
+          ZStack {
+            shape.fill(.ultraThinMaterial)
+            shape.fill(fillColor)
+          }
+        }
+      }
+      .overlay {
+        shape
+          .inset(by: 1)
+          .strokeBorder(
+            LinearGradient(
+              stops: [
+                .init(color: DesignTokens.podRimTop.color(isDark: isDark), location: 0.0),
+                .init(color: .clear, location: 0.22),
+                .init(color: .clear, location: 0.80),
+                .init(color: DesignTokens.podRimBottom.color(isDark: isDark), location: 1.0),
+              ],
+              startPoint: .top,
+              endPoint: .bottom
+            ),
+            lineWidth: 1
+          )
+          .allowsHitTesting(false)
+      }
+      .overlay {
+        shape
+          .strokeBorder(borderColor, lineWidth: highContrast ? 1.25 : 1)
+          .allowsHitTesting(false)
+      }
+      .shadow(
+        color: DesignTokens.podShadowAmbient.color(isDark: isDark),
+        radius: isDark ? 18 : 14,
+        y: isDark ? 8 : 6
+      )
+      .shadow(
+        color: DesignTokens.podShadowKey.color(isDark: isDark),
+        radius: isDark ? 4 : 2,
+        y: 1
+      )
+  }
+}
+
+/// Sculpted bevelled Graphite / Porcelain active tile matching Web `.surface-pod-active`.
+private struct SurfacePodActiveModifier: ViewModifier {
+  @Environment(\.colorScheme) private var colorScheme
+
+  let cornerRadius: CGFloat
+
+  private var isDark: Bool { colorScheme == .dark }
+
+  func body(content: Content) -> some View {
+    let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+    content
+      .background {
+        shape
+          .fill(
+            LinearGradient(
+              colors: [
+                DesignTokens.podActiveTop.color(isDark: isDark),
+                DesignTokens.podActiveBottom.color(isDark: isDark),
+              ],
+              startPoint: .top,
+              endPoint: .bottom
+            )
+          )
+          .overlay {
+            shape
+              .inset(by: 0.5)
+              .strokeBorder(
+                LinearGradient(
+                  stops: [
+                    .init(color: DesignTokens.podActiveRim.color(isDark: isDark), location: 0.0),
+                    .init(color: .clear, location: 0.28),
+                  ],
+                  startPoint: .top,
+                  endPoint: .bottom
+                ),
+                lineWidth: 1
+              )
+              .allowsHitTesting(false)
+          }
+          .shadow(
+            color: DesignTokens.podActiveShadow.color(isDark: isDark),
+            radius: 7,
+            y: 2
+          )
+      }
+  }
+}
+
+/// Sculpted inverted Graphite / Porcelain callout pill matching Web `.surface-pod-inverted`
+/// (tooltips & toasts).
+private struct SurfacePodInvertedModifier: ViewModifier {
+  @Environment(\.colorScheme) private var colorScheme
+
+  let cornerRadius: CGFloat
+
+  private var isDark: Bool { colorScheme == .dark }
+
+  func body(content: Content) -> some View {
+    let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+    content
+      .background(DesignTokens.podInverted.color(isDark: isDark), in: shape)
+      .overlay {
+        shape
+          .inset(by: 0.5)
+          .strokeBorder(
+            LinearGradient(
+              stops: [
+                .init(color: DesignTokens.podInvertedRim.color(isDark: isDark), location: 0.0),
+                .init(color: .clear, location: 0.28),
+              ],
+              startPoint: .top,
+              endPoint: .bottom
+            ),
+            lineWidth: 1
+          )
+          .allowsHitTesting(false)
+      }
+      .overlay {
+        shape
+          .strokeBorder(DesignTokens.podBorder.color(isDark: isDark), lineWidth: 0.5)
+          .allowsHitTesting(false)
+      }
+      .shadow(
+        color: DesignTokens.podShadowAmbient.color(isDark: isDark),
+        radius: isDark ? 12 : 9,
+        y: 4
+      )
+      .shadow(
+        color: DesignTokens.podShadowKey.color(isDark: isDark),
+        radius: 2,
+        y: 1
+      )
+  }
+}
+
+extension View {
+  func surfacePod(
+    cornerRadius: CGFloat = DesignTokens.radiusPod,
+    borderOverride: Color? = nil
+  ) -> some View {
+    modifier(SurfacePodModifier(cornerRadius: cornerRadius, borderOverride: borderOverride))
+  }
+
+  func surfacePodActive(cornerRadius: CGFloat = DesignTokens.radiusPodControl) -> some View {
+    modifier(SurfacePodActiveModifier(cornerRadius: cornerRadius))
+  }
+
+  func surfacePodInverted(cornerRadius: CGFloat = DesignTokens.radiusPodControl) -> some View {
+    modifier(SurfacePodInvertedModifier(cornerRadius: cornerRadius))
+  }
+}

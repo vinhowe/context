@@ -29,7 +29,7 @@ Two systems share this repo (`note-agent`, workspace scope `@context/*`):
 
 Compact, text-first interfaces; proportional type (not monospace); vim-navigable everywhere; plain words over jargon. Never the centered dot `"·"` or em dash `"—"` in UI text (separate with layout, chips, or commas). Use `<Icon>` from `@context/ui` (never Lucide or Unicode symbols; see [packages/ui/CLAUDE.md](packages/ui/CLAUDE.md) and `scripts/add-icon.ts`).
 
-Canvas & shared UI: pure achromatic OKLCH grayscale (`C = 0`) for neutral chrome/grid, Concentric Geometry Law (uniform container padding + derived outer radii), and UI Copy Provenance in `copy/catalog.toml` (AI-authored copy stays `status = "draft"` — DM Sans with dotted amber underline — until the user explicitly approves wording; never self-approve or run `apply-copy` unless asked).
+Canvas & shared UI: pure achromatic OKLCH grayscale (`C = 0`) for neutral chrome/grid, Concentric Geometry Law (uniform container padding + derived outer radii + continuous squircles via CSS `corner-shape: squircle` and SwiftUI `style: .continuous`), and UI Copy Provenance in `copy/catalog.toml` (AI-authored copy stays `status = "draft"` — DM Sans with dotted amber underline — until the user explicitly approves wording; never self-approve or run `apply-copy` unless asked).
 
 ## Commands
 
