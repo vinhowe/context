@@ -153,7 +153,7 @@ function wireNavigationEvents(tab: ManagedTab, wc: WebContents, cb: TabEventCall
 }
 
 export function wireTabWebContents(tab: ManagedTab, wc: WebContents, cb: TabEventCallbacks): void {
-  void wc.setVisualZoomLevelLimits(1, 5);
+  void wc.setVisualZoomLevelLimits(1, 5).catch(() => undefined);
   wireBeforeUnload(cb.getHost, wc);
   wireNavigationEvents(tab, wc, cb);
   wc.on("found-in-page", (_e, res) => {
