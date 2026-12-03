@@ -94,6 +94,7 @@ void describe("Canvas floating chrome tooltip coverage (i-d304b3)", () => {
   void it("wires SelectionBar and floating chrome bars to CanvasTooltip without native title attributes", () => {
     const files = [
       "CanvasToolbar.svelte",
+      "PresenceAvatars.svelte",
       "ToolConfigBar.svelte",
       "SelectionBar.svelte",
       "SelectionTextControls.svelte",
@@ -105,6 +106,11 @@ void describe("Canvas floating chrome tooltip coverage (i-d304b3)", () => {
       const { source } = compileSvelte(file, "client");
       assert.match(source, /<CanvasTooltip\b/, `${file} must render CanvasTooltip`);
       assert.doesNotMatch(source, /\btitle=/, `${file} must use CanvasTooltip instead of native title attributes`);
+      assert.doesNotMatch(
+        source,
+        /role="tooltip"/,
+        `${file} must delegate tooltip rendering to top-layer CanvasTooltip`,
+      );
     }
   });
 

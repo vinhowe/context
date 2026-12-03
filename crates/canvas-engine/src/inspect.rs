@@ -403,7 +403,7 @@ fn project_sections(
                 pill_top: htl.y,
                 pill_width: finite_or_zero(hdr.width * zoom),
                 pill_height: finite_or_zero(hdr.height * zoom),
-                is_editing: engine.editing_section.as_ref() == Some(&node.id),
+                is_editing: engine.inline_edit.section.as_ref() == Some(&node.id),
             })
         })
         .collect()
@@ -441,7 +441,7 @@ fn project_connectors(
             let start_s = safe_world_to_screen(engine.camera, route.start_pos);
             let end_s = safe_world_to_screen(engine.camera, route.end_pos);
             let label_str = label.as_deref().unwrap_or("").to_owned();
-            let is_editing = engine.editing_connector.as_ref() == Some(&node.id);
+            let is_editing = engine.inline_edit.connector.as_ref() == Some(&node.id);
             let (label_left, label_top, label_width, label_height) =
                 if !label_str.is_empty() || is_editing {
                     let mid_s = safe_world_to_screen(engine.camera, connector_midpoint(&route));

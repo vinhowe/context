@@ -187,6 +187,7 @@ export interface SelectionStyleActions {
   adjustConnectorWidth: (delta: number) => void;
   setConnectorCaps: (startCap: ConnectorCap, endCap: ConnectorCap) => void;
   setConnectorLabel: (nodeId: string, label: string) => void;
+  setWidgetTitle: (nodeId: string, title: string) => void;
 }
 
 /** Bind tool-preference mutations through a single persistence & redraw callback. */
@@ -220,6 +221,7 @@ export function createSelectionStyleActions(
     adjustConnectorWidth: (d) => mutate((c) => c.adjustSelectionConnectorWidth(d)),
     setConnectorCaps: (s, e) => mutate((c) => c.setSelectionConnectorCaps(s, e)),
     setConnectorLabel: (id, label) => mutate((c) => c.setConnectorLabel(id, label)),
+    setWidgetTitle: (id, title) => mutate((c) => c.setWidgetTitle(id, title)),
   };
 }
 

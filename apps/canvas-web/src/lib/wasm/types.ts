@@ -233,6 +233,7 @@ export type DoubleClickOutcome =
   | { kind: "none" }
   | { kind: "edit_section"; node_id: string }
   | { kind: "edit_connector"; node_id: string }
+  | { kind: "edit_widget_title"; node_id: string }
   | { kind: "activate_widget"; node_id: string }
   | { kind: "entered_group"; group_id: string }
   | { kind: "edit_card"; session: EditSessionView };

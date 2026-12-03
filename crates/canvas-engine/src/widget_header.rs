@@ -6,8 +6,9 @@ use crate::pack_viewport::{InlineRole, InlineTextCache};
 use crate::scene::EffectiveScene;
 use crate::state::ToolState;
 use canvas_math::{Camera, Rect, Vec2};
-use canvas_schema::{Node, NodeId, NodeKind};
+use canvas_schema::{Command, Node, NodeId, NodeKind};
 use canvas_sync::BoardDoc;
+use std::borrow::Cow;
 
 pub(crate) const WIDGET_HEADER_HEIGHT_PX: f64 = 24.0;
 pub(crate) const WIDGET_HEADER_GAP_PX: f64 = 4.0;
@@ -41,12 +42,55 @@ pub(crate) struct WidgetHeaderLayout {
     pub(crate) label_max_w: f64,
 }
 
+const LEGACY_LIVE_FRAME_TITLE: &str = "localhost:5175";
+const MAX_WIDGET_TITLE_CHARS: usize = 120;
+
 #[must_use]
-pub(crate) fn widget_header_title<'a>(title: Option<&'a str>, bundle_id: &'a str) -> &'a str {
-    title
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .unwrap_or(bundle_id)
+fn extract_url_host(url: &str) -> Option<&str> {
+    let stripped = url
+        .trim()
+        .strip_prefix("https://")
+        .or_else(|| url.trim().strip_prefix("http://"))
+        .unwrap_or(url.trim());
+    let authority = stripped.split(['/', '?', '#']).next().unwrap_or("").trim();
+    let host = authority.strip_prefix("www.").unwrap_or(authority);
+    (!host.is_empty()).then_some(host)
+}
+
+#[must_use]
+fn live_frame_host_from_state(state_json: &str) -> Option<String> {
+    let val = serde_json::from_str::<serde_json::Value>(state_json).ok()?;
+    let url = val.get("url").and_then(serde_json::Value::as_str)?;
+    extract_url_host(url).map(str::to_owned)
+}
+
+/// Canonical display label for a widget's GPU header pill: uses explicit user `title` override,
+/// or derives the live URL host for `app.frame` widgets (auto-healing stale `localhost:5175` titles).
+#[must_use]
+pub(crate) fn widget_header_display_title<'a>(
+    title: Option<&'a str>,
+    bundle_id: &'a str,
+    state_json: &str,
+) -> Cow<'a, str> {
+    let live_host = if bundle_id == "app.frame" {
+        live_frame_host_from_state(state_json)
+    } else {
+        None
+    };
+    if let Some(custom) = title.map(str::trim).filter(|s| !s.is_empty()) {
+        let is_stale_legacy = bundle_id == "app.frame"
+            && custom == LEGACY_LIVE_FRAME_TITLE
+            && live_host
+                .as_deref()
+                .is_some_and(|host| host != LEGACY_LIVE_FRAME_TITLE);
+        if !is_stale_legacy {
+            return Cow::Borrowed(custom);
+        }
+    }
+    if let Some(host) = live_host {
+        return Cow::Owned(host);
+    }
+    Cow::Borrowed(bundle_id)
 }
 
 #[must_use]
@@ -83,6 +127,7 @@ pub(crate) fn widget_header_layout_measured(
     let NodeKind::Widget {
         bundle_id,
         title,
+        state_json,
         error_message,
         ..
     } = &node.kind
@@ -94,7 +139,7 @@ pub(crate) fn widget_header_layout_measured(
     if z < WIDGET_HEADER_MIN_ZOOM || aabb.width * z < WIDGET_HEADER_MIN_SCREEN_W {
         return None;
     }
-    let display_title = widget_header_title(title.as_deref(), bundle_id);
+    let display_title = widget_header_display_title(title.as_deref(), bundle_id, state_json);
     let has_pause = bundle_id != "app.frame"
         && error_message
             .as_deref()
@@ -104,7 +149,7 @@ pub(crate) fn widget_header_layout_measured(
     let chrome_px = PAD_LEFT_PX + GRIP_ICON_PX + GRIP_GAP_PX + PAD_RIGHT_PX;
     let max_pill_px = (aabb.width * z).min(MAX_PILL_PX);
     let min_pill_px = (chrome_px + MIN_LABEL_PX + pause_px).min(max_pill_px);
-    let text_px = measured_label_px.unwrap_or_else(|| estimate_label_px(display_title));
+    let text_px = measured_label_px.unwrap_or_else(|| estimate_label_px(&display_title));
     let pill_px = (chrome_px + text_px + pause_px).clamp(min_pill_px, max_pill_px);
     let drag_px = (pill_px - pause_px).max(0.0);
     let label_max_px = (drag_px - chrome_px).max(0.0);
@@ -144,14 +189,17 @@ pub(crate) fn widget_header_layout(
 
 fn cached_node_title_px(node: &Node, cache: Option<&InlineTextCache>) -> Option<f64> {
     let NodeKind::Widget {
-        bundle_id, title, ..
+        bundle_id,
+        title,
+        state_json,
+        ..
     } = &node.kind
     else {
         return None;
     };
-    let display = widget_header_title(title.as_deref(), bundle_id);
+    let display = widget_header_display_title(title.as_deref(), bundle_id, state_json);
     cache?
-        .cached_width_per_px(display, InlineRole::SansMedium)
+        .cached_width_per_px(&display, InlineRole::SansMedium)
         .map(shaped_title_px)
 }
 
@@ -263,151 +311,44 @@ impl CanvasEngine {
         let _ = self.set_widget_paused(node_id, next);
         self.is_widget_paused(node_id)
     }
+
+    /// Record whether a `Widget` header title is currently being edited inline in the host shell.
+    pub fn set_editing_widget(&mut self, id: Option<NodeId>) {
+        if self.inline_edit.widget != id {
+            self.inline_edit.widget = id;
+            self.needs_redraw = true;
+        }
+    }
+
+    /// Set or clear a Widget's custom header title atomically (empty string reverts to auto label).
+    pub fn set_widget_title(&mut self, node_id: &NodeId, title: &str) -> bool {
+        let Some(mut updated) = self.sync.view_doc.nodes.get(node_id).cloned() else {
+            return false;
+        };
+        let NodeKind::Widget {
+            title: ref mut cur, ..
+        } = updated.kind
+        else {
+            return false;
+        };
+        let trimmed = title.trim();
+        let next = if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed.chars().take(MAX_WIDGET_TITLE_CHARS).collect())
+        };
+        if *cur == next {
+            return false;
+        }
+        *cur = next;
+        self.dispatch(&Command::UpdateNodes {
+            nodes: vec![updated],
+            agent_turn: None,
+        })
+        .is_ok()
+    }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::canvas_icons::{CanvasIcon, canvas_icon_commands};
-    use crate::widget::WidgetCreateSpec;
-    use canvas_schema::{BoardId, StylusSample};
-
-    fn stylus(screen: Vec2, timestamp_ms: i64) -> StylusSample {
-        StylusSample {
-            screen,
-            pressure: 0.5,
-            tilt_x: 0.0,
-            tilt_y: 0.0,
-            timestamp_ms,
-            is_predicted: false,
-        }
-    }
-
-    fn sample_widget_engine() -> (CanvasEngine, NodeId) {
-        let mut engine = CanvasEngine::new(BoardId("wh-test".to_owned()));
-        let id = engine
-            .create_widget(
-                Rect::new(100.0, 120.0, 320.0, 240.0),
-                WidgetCreateSpec {
-                    bundle_id: "ai.demo".to_owned(),
-                    title: Some("Three.js Demo".to_owned()),
-                    html: Some("<div>hi</div>".to_owned()),
-                    state_json: "{}".to_owned(),
-                    summary: None,
-                },
-            )
-            .expect("create widget");
-        (engine, id)
-    }
-
-    #[test]
-    fn exported_canvas_icons_have_geometry() {
-        for icon in [
-            CanvasIcon::AlertTriangle,
-            CanvasIcon::GripHorizontal,
-            CanvasIcon::Pause,
-            CanvasIcon::Play,
-        ] {
-            assert!(!canvas_icon_commands(icon).is_empty());
-        }
-    }
-
-    #[test]
-    fn pause_click_toggles_state_and_interaction_auto_resumes() {
-        let (mut engine, id) = sample_widget_engine();
-        let node = engine.sync.view_doc.nodes.get(&id).expect("node");
-        let layout =
-            widget_header_layout(node, node.bounds, node.rotation_rad, 1.0).expect("header layout");
-        let pause_rect = layout.pause_rect.expect("pause button");
-        let pause_center = Vec2::new(
-            pause_rect.x + pause_rect.width * 0.5,
-            pause_rect.y + pause_rect.height * 0.5,
-        );
-        let screen = engine.camera.world_to_screen(pause_center);
-        assert_eq!(
-            hit_widget_header_part(&engine.sync.view_doc, pause_center, 1.0, None),
-            Some((id.clone(), WidgetHeaderPart::Pause))
-        );
-
-        engine.pointer_down_unified(stylus(screen, 10), 0, false);
-        assert!(engine.is_widget_paused(&id));
-        let vis = engine.visible_widgets(Vec2::new(1280.0, 800.0));
-        assert!(vis.iter().any(|w| w.node_id == id.0 && w.is_paused));
-
-        // Entering interaction auto-resumes paused widget.
-        let session = engine.begin_widget_interaction(&id).expect("session");
-        assert!(!session.is_paused);
-        assert!(!engine.is_widget_paused(&id));
-    }
-
-    #[test]
-    fn drag_pill_hits_widget_and_moves_it_even_when_selected() {
-        let (mut engine, id) = sample_widget_engine();
-        engine.selection.insert(id.clone());
-        let node = engine.sync.view_doc.nodes.get(&id).expect("node");
-        let orig = node.bounds;
-        let layout =
-            widget_header_layout(node, node.bounds, node.rotation_rad, 1.0).expect("header layout");
-        let drag_center = Vec2::new(
-            layout.drag_rect.x + layout.drag_rect.width * 0.5,
-            layout.drag_rect.y + layout.drag_rect.height * 0.5,
-        );
-        let start = engine.camera.world_to_screen(drag_center);
-        let end = Vec2::new(start.x + 40.0, start.y + 25.0);
-        engine.pointer_down_unified(stylus(start, 10), 0, false);
-        engine.pointer_move_unified(&[stylus(end, 20)], 0);
-        engine.pointer_up_unified(stylus(end, 30));
-        let moved = engine.sync.view_doc.nodes.get(&id).expect("moved").bounds;
-        assert!((moved.x - (orig.x + 40.0)).abs() < 1e-6);
-        assert!((moved.y - (orig.y + 25.0)).abs() < 1e-6);
-    }
-
-    #[test]
-    fn hover_cursor_reports_pointer_on_pause_and_grab_on_drag() {
-        let (mut engine, id) = sample_widget_engine();
-        let node = engine.sync.view_doc.nodes.get(&id).expect("node");
-        let layout =
-            widget_header_layout(node, node.bounds, node.rotation_rad, 1.0).expect("header layout");
-        let pause_rect = layout.pause_rect.expect("pause button");
-        let pause_screen = engine.camera.world_to_screen(Vec2::new(
-            pause_rect.x + pause_rect.width * 0.5,
-            pause_rect.y + pause_rect.height * 0.5,
-        ));
-        engine.pointer_hover_unified(pause_screen);
-        assert_eq!(engine.selection_overlay().hover_cursor, "pointer");
-
-        let drag_screen = engine.camera.world_to_screen(Vec2::new(
-            layout.drag_rect.x + layout.drag_rect.width * 0.5,
-            layout.drag_rect.y + layout.drag_rect.height * 0.5,
-        ));
-        engine.pointer_hover_unified(drag_screen);
-        assert_eq!(engine.selection_overlay().hover_cursor, "grab");
-    }
-
-    #[test]
-    fn hover_highlight_matches_rounded_widget_and_selection_stays_square() {
-        let (mut engine, id) = sample_widget_engine();
-        let node = engine.sync.view_doc.nodes.get(&id).expect("node");
-        let center = engine.camera.world_to_screen(Vec2::new(
-            node.bounds.x + node.bounds.width * 0.5,
-            node.bounds.y + node.bounds.height * 0.5,
-        ));
-        engine.pointer_hover_unified(center);
-        let hovered_frame = engine.prepare_frame(Vec2::new(1280.0, 800.0));
-        // Last rect emitted while hovering an unselected widget is the hover box with native 12.0 radius.
-        let hover_rect_start = hovered_frame.rect_floats.len() - crate::RECT_FLOATS_PER_INSTANCE;
-        let hover_radius = hovered_frame.rect_floats.get(hover_rect_start + 8).copied();
-        assert_eq!(hover_radius, Some(12.0));
-
-        // Selecting replaces hover with the square transform box (radius 0.0) + 4 corner handles.
-        engine.selection.insert(id);
-        let selected_frame = engine.prepare_frame(Vec2::new(1280.0, 800.0));
-        // Selection box is followed by 4 handles (2 rects each = 8 rects).
-        let sel_rect_idx = selected_frame.rect_count() - 9;
-        let sel_radius = selected_frame
-            .rect_floats
-            .get(sel_rect_idx * crate::RECT_FLOATS_PER_INSTANCE + 8)
-            .copied();
-        assert_eq!(sel_radius, Some(0.0));
-    }
-}
+#[path = "widget_header_tests.rs"]
+mod tests;

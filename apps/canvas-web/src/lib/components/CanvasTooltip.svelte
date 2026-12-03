@@ -14,10 +14,24 @@
     side?: "top" | "bottom";
     align?: "center" | "start" | "end";
     disabled?: boolean;
+    toggleOnClick?: boolean;
+    tooltipClass?: string;
+    content?: Snippet;
     children: Snippet;
   }
 
-  const { label, copyId, shortcut, side = "top", align = "center", disabled = false, children }: Props = $props();
+  const {
+    label,
+    copyId,
+    shortcut,
+    side = "top",
+    align = "center",
+    disabled = false,
+    toggleOnClick = false,
+    tooltipClass,
+    content,
+    children,
+  }: Props = $props();
 
   const tooltipId = $props.id();
   const anchorName = `--canvas-tt-${tooltipId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -67,13 +81,44 @@
     }
     if (!useCssAnchor) updatePlacement();
     const onDismiss = (): void => canvasTooltipGroup.dismiss(tooltipId);
+    const onOutsidePointerDown = (e: PointerEvent): void => {
+      if (triggerEl && e.target instanceof Node && !triggerEl.contains(e.target)) {
+        canvasTooltipGroup.dismiss(tooltipId);
+      }
+    };
     window.addEventListener("scroll", onDismiss, { capture: true, passive: true });
+    if (toggleOnClick) window.addEventListener("pointerdown", onOutsidePointerDown, { capture: true, passive: true });
     if (!useCssAnchor) window.addEventListener("resize", updatePlacement, { passive: true });
     return () => {
       window.removeEventListener("scroll", onDismiss, true);
+      if (toggleOnClick) window.removeEventListener("pointerdown", onOutsidePointerDown, true);
       if (!useCssAnchor) window.removeEventListener("resize", updatePlacement);
     };
   });
+
+  function observeTriggerClick(
+    node: HTMLElement,
+    enabled: boolean,
+  ): { update: (next: boolean) => void; destroy: () => void } {
+    let active = enabled;
+    const onClick = (): void => {
+      if (!active || disabled) return;
+      if (isOpen) {
+        canvasTooltipGroup.dismiss(tooltipId);
+      } else {
+        canvasTooltipGroup.openImmediate(tooltipId);
+      }
+    };
+    node.addEventListener("click", onClick);
+    return {
+      update(next: boolean) {
+        active = next;
+      },
+      destroy() {
+        node.removeEventListener("click", onClick);
+      },
+    };
+  }
 
   onDestroy(() => {
     canvasTooltipGroup.dismiss(tooltipId);
@@ -94,7 +139,9 @@
   }
 
   function handlePointerDown(): void {
-    canvasTooltipGroup.dismiss(tooltipId);
+    if (!toggleOnClick) {
+      canvasTooltipGroup.dismiss(tooltipId);
+    }
   }
 
   function handleFocusIn(e: FocusEvent): void {
@@ -119,6 +166,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions (wrapper observes hover and focus on its child trigger to show or dismiss the tooltip) -->
 <div
   bind:this={triggerEl}
+  use:observeTriggerClick={toggleOnClick}
   style:anchor-name={anchorName}
   class="relative inline-flex shrink-0"
   onpointerenter={handlePointerEnter}
@@ -148,39 +196,44 @@
         ? `${placement.bottom}px`
         : undefined}
       style:visibility={!useCssAnchor ? (placement && tooltipEl ? "visible" : "hidden") : undefined}
-      class="canvas-tooltip surface-pod-inverted ui-trim pointer-events-none min-h-[26px] items-center gap-1.5 whitespace-nowrap rounded-pod-control px-2.5 py-1 text-xs leading-none font-medium select-none"
+      class="canvas-tooltip surface-pod-inverted pointer-events-none whitespace-nowrap rounded-pod-control px-2.5 text-xs leading-none font-medium select-none {tooltipClass ??
+        'ui-trim min-h-[26px] items-center gap-1.5 py-1'}"
     >
       <span
         aria-hidden="true"
         style:left={!useCssAnchor && placement ? `${placement.caretLeft}px` : undefined}
         class="canvas-tooltip-caret absolute size-1.5 -translate-x-1/2 rotate-45 bg-pod-inverted {caretVerticalClass}"
       ></span>
-      {#if copyId}
-        <Copy id={copyId} />
-      {:else if label}
-        <span>{label}</span>
-      {/if}
-      {#if keys.length > 0}
-        <span data-tooltip-shortcut class="inline-flex shrink-0 items-center gap-0.5">
-          {#each keys as key, i (`${key}-${i}`)}
-            <kbd
-              class="ui-trim inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-sm border border-background/20 bg-background/15 px-1 font-sans text-[10px] leading-none font-medium text-background/95 [&_svg]:size-2.5"
-            >
-              {#if key === "⌘"}
-                <Icon name="command" aria-hidden="true" />
-                <span class="sr-only">Command</span>
-              {:else if key === "⇧"}
-                <Icon name="shift" aria-hidden="true" />
-                <span class="sr-only">Shift</span>
-              {:else if key === "⌥"}
-                <Icon name="option" aria-hidden="true" />
-                <span class="sr-only">Option</span>
-              {:else}
-                <span>{key}</span>
-              {/if}
-            </kbd>
-          {/each}
-        </span>
+      {#if content}
+        {@render content()}
+      {:else}
+        {#if copyId}
+          <Copy id={copyId} />
+        {:else if label}
+          <span>{label}</span>
+        {/if}
+        {#if keys.length > 0}
+          <span data-tooltip-shortcut class="inline-flex shrink-0 items-center gap-0.5">
+            {#each keys as key, i (`${key}-${i}`)}
+              <kbd
+                class="ui-trim inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-sm border border-background/20 bg-background/15 px-1 font-sans text-[10px] leading-none font-medium text-background/95 [&_svg]:size-2.5"
+              >
+                {#if key === "⌘"}
+                  <Icon name="command" aria-hidden="true" />
+                  <span class="sr-only">Command</span>
+                {:else if key === "⇧"}
+                  <Icon name="shift" aria-hidden="true" />
+                  <span class="sr-only">Shift</span>
+                {:else if key === "⌥"}
+                  <Icon name="option" aria-hidden="true" />
+                  <span class="sr-only">Option</span>
+                {:else}
+                  <span>{key}</span>
+                {/if}
+              </kbd>
+            {/each}
+          </span>
+        {/if}
       {/if}
     </div>
   {/if}

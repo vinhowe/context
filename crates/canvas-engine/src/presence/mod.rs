@@ -321,9 +321,11 @@ impl CanvasEngine {
                 Some(node_id.clone())
             }
             _ => self
-                .editing_section
+                .inline_edit
+                .section
                 .clone()
-                .or_else(|| self.editing_connector.clone()),
+                .or_else(|| self.inline_edit.connector.clone())
+                .or_else(|| self.inline_edit.widget.clone()),
         }
     }
 
