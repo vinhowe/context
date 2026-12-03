@@ -4,55 +4,94 @@ import SwiftUI
 import UIKit
 import WebKit
 
-/// Bounded offscreen `WKWebView` pool (max 2 live slots) that rasterizes viewport-clipped crisp Retina tiles
-/// for resting HTML widgets into `MetalImagePass` using `WKWebView.takeSnapshot(with:)` (`rect` + `snapshotWidth`).
+/// Ephemeral offscreen `WKWebView` tile rasterizer for resting HTML widgets rendered on Metal.
+///
+/// Key 120Hz invariants:
+/// - **Zero steady-state offscreen `WKWebView`s:** creates at most ONE ephemeral `WKWebView` while
+///   capturing a static Retina tile and tears it down immediately after `takeSnapshot` publishes,
+///   preventing background WebGL2 / `requestAnimationFrame` loops from competing with Metal.
+/// - **Strictly gated on settled camera (`!isCameraMoving && !isCameraSettling`):** cancels any
+///   in-flight capture immediately when pan/zoom begins and waits 160ms after gesture end before
+///   capturing new slices.
+/// - **Zero per-frame `evaluateJavaScript`:** the target slice transform is baked directly into the
+///   ephemeral `WKWebView`'s HTML at load time.
 @MainActor
 final class LiveWidgetTilePool: NSObject, WKNavigationDelegate {
-  private static let maxLiveSlots = 2
+  private static let maxRetainedTiles = 2
   private static let promoteMinZoom = 0.45
   private static let evictMinZoom = 0.38
   private static let promoteMinW = 140.0
   private static let promoteMinH = 100.0
   private static let evictMinW = 115.0
   private static let evictMinH = 82.0
+  private static let cameraSettleMs = 160
+  private static let postLoadSettleMs = 80
 
-  private final class Slot {
+  private final class TileState {
     let nodeId: String
-    let webView: WKWebView
-    var loadedContentKey = ""
-    var isLoaded = false
-    var desiredSlice: LiveWidgetSlice?
-    var desiredSnapshotKey = ""
+    var widget: CanvasRenderedWidget
+    var desiredSlice: LiveWidgetSlice
+    var desiredSnapshotKey: String
     var completedSnapshotKey = ""
+    var failedAttempts = 0
+
+    init(
+      nodeId: String,
+      widget: CanvasRenderedWidget,
+      desiredSlice: LiveWidgetSlice,
+      desiredSnapshotKey: String
+    ) {
+      self.nodeId = nodeId
+      self.widget = widget
+      self.desiredSlice = desiredSlice
+      self.desiredSnapshotKey = desiredSnapshotKey
+    }
+  }
+
+  private final class ActiveCapture {
+    let nodeId: String
+    let snapshotKey: String
+    let slice: LiveWidgetSlice
+    let webView: WKWebView
     var settleTask: Task<Void, Never>?
 
-    init(nodeId: String, webView: WKWebView) {
+    init(nodeId: String, snapshotKey: String, slice: LiveWidgetSlice, webView: WKWebView) {
       self.nodeId = nodeId
+      self.snapshotKey = snapshotKey
+      self.slice = slice
       self.webView = webView
     }
   }
 
   private weak var hostView: UIView?
   private weak var bridge: CanvasEngineBridge?
-  private var slots: [String: Slot] = [:]
-  private var lru: [String] = []
+  private var states: [String: TileState] = [:]
   private var pendingQueue: [String] = []
-  private var activeSnapshotNodeId: String?
+  private var activeCapture: ActiveCapture?
+  private var isCameraMoving = false
+  private var isCameraSettling = false
   private var settleCameraTask: Task<Void, Never>?
-  private var lastSyncArgs: (widgets: [CanvasRenderedWidget], activeId: String?, viewport: CGSize, dpr: Double)?
   private var disposed = false
   nonisolated(unsafe) private var memoryWarningObserver: NSObjectProtocol?
+
+  var debugActiveWebViewCount: Int { activeCapture == nil ? 0 : 1 }
+  var debugRetainedStateCount: Int { states.count }
+  var debugPendingQueueCount: Int { pendingQueue.count }
+  var requireAttachedWindowForCapture = true
 
   init(bridge: CanvasEngineBridge) {
     self.bridge = bridge
     super.init()
+    bridge.liveWidgetTileBridge.onCameraMovingChange = { [weak self] moving in
+      self?.setCameraMoving(moving)
+    }
     memoryWarningObserver = NotificationCenter.default.addObserver(
       forName: UIApplication.didReceiveMemoryWarningNotification,
       object: nil,
       queue: .main
     ) { [weak self] _ in
       Task { @MainActor [weak self] in
-        self?.evictAllSlots()
+        self?.evictAll()
       }
     }
   }
@@ -65,8 +104,33 @@ final class LiveWidgetTilePool: NSObject, WKNavigationDelegate {
 
   func attachHostView(_ view: UIView) {
     hostView = view
-    for slot in slots.values where slot.webView.superview !== view {
-      view.addSubview(slot.webView)
+    if let webView = activeCapture?.webView, webView.superview !== view {
+      view.addSubview(webView)
+    }
+    if view.window != nil {
+      drainSnapshotQueue()
+    }
+  }
+
+  func setCameraMoving(_ moving: Bool) {
+    guard !disposed else { return }
+    if moving {
+      isCameraMoving = true
+      isCameraSettling = false
+      settleCameraTask?.cancel()
+      settleCameraTask = nil
+      cancelActiveCapture()
+      return
+    }
+    guard isCameraMoving || isCameraSettling else { return }
+    isCameraMoving = false
+    isCameraSettling = true
+    settleCameraTask?.cancel()
+    settleCameraTask = Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .milliseconds(Self.cameraSettleMs))
+      guard !Task.isCancelled, let self, !self.disposed, !self.isCameraMoving else { return }
+      self.isCameraSettling = false
+      self.drainSnapshotQueue()
     }
   }
 
@@ -78,115 +142,96 @@ final class LiveWidgetTilePool: NSObject, WKNavigationDelegate {
     cameraMoving: Bool
   ) {
     guard !disposed, viewportSize.width > 10, viewportSize.height > 10 else { return }
-    lastSyncArgs = (widgets, activeWidgetId, viewportSize, dpr)
-    settleCameraTask?.cancel()
     if cameraMoving {
-      settleCameraTask = Task { @MainActor [weak self] in
-        try? await Task.sleep(for: .milliseconds(160))
-        guard !Task.isCancelled, let self, !self.disposed, let args = self.lastSyncArgs else { return }
-        self.sync(
-          widgets: args.widgets,
-          activeWidgetId: args.activeId,
-          viewportSize: args.viewport,
-          dpr: args.dpr,
-          cameraMoving: false
-        )
-      }
+      setCameraMoving(true)
+      return
     }
     let eligible = selectEligibleWidgets(widgets: widgets, activeWidgetId: activeWidgetId)
     let wantedIds = Set(eligible.map(\.node_id))
 
-    for id in Array(slots.keys) where !wantedIds.contains(id) {
-      removeSlot(nodeId: id)
+    for id in Array(states.keys) where !wantedIds.contains(id) {
+      states.removeValue(forKey: id)
+      pendingQueue.removeAll { $0 == id }
+      if activeCapture?.nodeId == id {
+        cancelActiveCapture()
+      }
+    }
+    if let activeId = activeWidgetId, activeCapture?.nodeId == activeId {
+      cancelActiveCapture()
     }
     bridge?.liveWidgetTileBridge.retainOnly(wantedIds)
 
     for widget in eligible {
-      let slot = ensureSlot(for: widget.node_id)
+      let existing = states[widget.node_id]
       let slice = LiveWidgetSlicePlanner.compute(
         pose: LiveWidgetPose(widget: widget),
         viewportSize: viewportSize,
         dpr: dpr,
-        cameraMoving: cameraMoving,
-        previous: slot.desiredSlice
+        cameraMoving: false,
+        previous: existing?.desiredSlice
       )
-      slot.desiredSlice = slice
-      applySliceLayout(to: slot, slice: slice)
       let contentKey = "\(widget.node_id):\(widget.html ?? ""):\(widget.state_json)"
       let snapKey =
         "\(contentKey)|\(slice.cropX),\(slice.cropY),\(slice.cropW)x\(slice.cropH)@\(slice.rasterScale)"
-      slot.desiredSnapshotKey = snapKey
 
-      if slot.loadedContentKey != contentKey {
-        slot.loadedContentKey = contentKey
-        slot.isLoaded = false
-        slot.completedSnapshotKey = ""
-        slot.settleTask?.cancel()
-        let srcdoc = buildWidgetSrcdoc(widget: widget)
-        slot.webView.loadHTMLString(Self.injectSliceStyle(into: srcdoc, slice: slice), baseURL: nil)
-      } else if slot.isLoaded && slot.completedSnapshotKey != snapKey {
+      if let existing {
+        if existing.desiredSnapshotKey != snapKey {
+          existing.failedAttempts = 0
+        }
+        existing.widget = widget
+        existing.desiredSlice = slice
+        existing.desiredSnapshotKey = snapKey
+      } else {
+        states[widget.node_id] = TileState(
+          nodeId: widget.node_id,
+          widget: widget,
+          desiredSlice: slice,
+          desiredSnapshotKey: snapKey
+        )
+      }
+
+      if let cap = activeCapture, cap.nodeId == widget.node_id, cap.snapshotKey != snapKey {
+        cancelActiveCapture()
+      }
+      if states[widget.node_id]?.completedSnapshotKey != snapKey {
         enqueueSnapshot(nodeId: widget.node_id)
       }
     }
     drainSnapshotQueue()
   }
 
-  private func applySliceLayout(to slot: Slot, slice: LiveWidgetSlice) {
-    let hostSize = CGSize(width: slice.hostPointW, height: slice.hostPointH)
-    if slot.webView.frame.size != hostSize {
-      slot.webView.frame = CGRect(origin: .zero, size: hostSize)
-    }
-    if abs(slot.webView.pageZoom - 1.0) > 1e-4 {
-      slot.webView.pageZoom = 1.0
-    }
-    if slot.isLoaded {
-      slot.webView.evaluateJavaScript(
-        "window.__canvasSetTileSlice&&window.__canvasSetTileSlice(\(slice.worldW),\(slice.worldH),\(slice.cropX),\(slice.cropY),\(slice.rasterScale));",
-        completionHandler: nil
-      )
-    }
-  }
-
-  private static func injectSliceStyle(into srcdoc: String, slice: LiveWidgetSlice) -> String {
-    let patch = """
-    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><style id="__canvas_tile_slice_css">html{width:\(slice.worldW)px!important;height:\(slice.worldH)px!important;margin:0!important;padding:0!important;overflow:hidden!important;transform-origin:0 0!important;transform:scale(\(slice.rasterScale)) translate(\(-slice.cropX)px,\(-slice.cropY)px)!important;-webkit-text-size-adjust:none!important}body{width:\(slice.worldW)px!important;height:\(slice.worldH)px!important;overflow:hidden!important}</style><script>window.__canvasSetTileSlice=function(w,h,cx,cy,s){var r=document.documentElement,b=document.body;r.style.setProperty("width",w+"px","important");r.style.setProperty("height",h+"px","important");r.style.setProperty("transform","scale("+s+") translate("+(-cx)+"px,"+(-cy)+"px)","important");if(b){b.style.setProperty("width",w+"px","important");b.style.setProperty("height",h+"px","important");}};</script>
-    """
-    if let range = srcdoc.range(of: "</head>", options: .caseInsensitive) {
-      return srcdoc.replacingCharacters(in: range, with: "\(patch)</head>")
-    }
-    return patch + srcdoc
-  }
-
   func dispose() {
     guard !disposed else { return }
     disposed = true
+    bridge?.liveWidgetTileBridge.onCameraMovingChange = nil
     settleCameraTask?.cancel()
     settleCameraTask = nil
-    lastSyncArgs = nil
     if let obs = memoryWarningObserver {
       NotificationCenter.default.removeObserver(obs)
       memoryWarningObserver = nil
     }
-    evictAllSlots()
+    evictAll()
     bridge?.liveWidgetTileBridge.retainOnly([])
   }
 
   // MARK: - WKNavigationDelegate
 
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-    guard !disposed, let slot = slots.values.first(where: { $0.webView === webView }) else { return }
-    slot.settleTask?.cancel()
-    let expectedKey = slot.loadedContentKey
-    slot.settleTask = Task { @MainActor [weak self, weak slot] in
-      try? await Task.sleep(for: .milliseconds(45))
-      guard !Task.isCancelled, let self, !self.disposed, let slot, slot.loadedContentKey == expectedKey else {
+    guard !disposed, let capture = activeCapture, capture.webView === webView else { return }
+    capture.settleTask?.cancel()
+    capture.settleTask = Task { @MainActor [weak self, weak capture] in
+      try? await Task.sleep(for: .milliseconds(Self.postLoadSettleMs))
+      guard !Task.isCancelled,
+        let self,
+        !self.disposed,
+        !self.isCameraMoving,
+        !self.isCameraSettling,
+        let capture,
+        self.activeCapture === capture
+      else {
         return
       }
-      slot.isLoaded = true
-      if slot.completedSnapshotKey != slot.desiredSnapshotKey {
-        self.enqueueSnapshot(nodeId: slot.nodeId)
-        self.drainSnapshotQueue()
-      }
+      self.captureSnapshot(for: capture)
     }
   }
 
@@ -202,7 +247,7 @@ final class LiveWidgetTilePool: NSObject, WKNavigationDelegate {
     }
   }
 
-  // MARK: - Eligibility & Pool Management
+  // MARK: - Eligibility & Ephemeral Capture Queue
 
   private func selectEligibleWidgets(
     widgets: [CanvasRenderedWidget],
@@ -217,72 +262,18 @@ final class LiveWidgetTilePool: NSObject, WKNavigationDelegate {
       else {
         return false
       }
-      let alreadyLive = slots[w.node_id] != nil
-      let minZoom = alreadyLive ? Self.evictMinZoom : Self.promoteMinZoom
-      let minW = alreadyLive ? Self.evictMinW : Self.promoteMinW
-      let minH = alreadyLive ? Self.evictMinH : Self.promoteMinH
+      let alreadyTracked = states[w.node_id] != nil
+      let minZoom = alreadyTracked ? Self.evictMinZoom : Self.promoteMinZoom
+      let minW = alreadyTracked ? Self.evictMinW : Self.promoteMinW
+      let minH = alreadyTracked ? Self.evictMinH : Self.promoteMinH
       return w.zoom >= minZoom && w.screen_width >= minW && w.screen_height >= minH
     }
     let sorted = candidates.sorted { a, b in
       if a.is_selected != b.is_selected { return a.is_selected }
       return (a.screen_width * a.screen_height) > (b.screen_width * b.screen_height)
     }
-    return Array(sorted.prefix(Self.maxLiveSlots))
+    return Array(sorted.prefix(Self.maxRetainedTiles))
   }
-
-  private func ensureSlot(for nodeId: String) -> Slot {
-    if let existing = slots[nodeId] {
-      touchLru(nodeId)
-      return existing
-    }
-    let config = WKWebViewConfiguration()
-    config.websiteDataStore = .nonPersistent()
-    config.preferences.javaScriptCanOpenWindowsAutomatically = false
-    config.defaultWebpagePreferences.allowsContentJavaScript = true
-
-    let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 220), configuration: config)
-    webView.navigationDelegate = self
-    webView.isOpaque = false
-    webView.backgroundColor = .clear
-    webView.scrollView.isScrollEnabled = false
-    webView.scrollView.contentInsetAdjustmentBehavior = .never
-    webView.isUserInteractionEnabled = false
-    hostView?.addSubview(webView)
-
-    let slot = Slot(nodeId: nodeId, webView: webView)
-    slots[nodeId] = slot
-    touchLru(nodeId)
-    while lru.count > Self.maxLiveSlots {
-      let oldest = lru.removeFirst()
-      removeSlot(nodeId: oldest)
-    }
-    return slot
-  }
-
-  private func removeSlot(nodeId: String) {
-    guard let slot = slots.removeValue(forKey: nodeId) else { return }
-    slot.settleTask?.cancel()
-    slot.webView.navigationDelegate = nil
-    slot.webView.stopLoading()
-    slot.webView.removeFromSuperview()
-    lru.removeAll { $0 == nodeId }
-    pendingQueue.removeAll { $0 == nodeId }
-  }
-
-  private func evictAllSlots() {
-    for id in Array(slots.keys) {
-      removeSlot(nodeId: id)
-    }
-    pendingQueue.removeAll()
-    activeSnapshotNodeId = nil
-  }
-
-  private func touchLru(_ nodeId: String) {
-    lru.removeAll { $0 == nodeId }
-    lru.append(nodeId)
-  }
-
-  // MARK: - Serialized Snapshot Queue
 
   private func enqueueSnapshot(nodeId: String) {
     if !pendingQueue.contains(nodeId) {
@@ -291,62 +282,169 @@ final class LiveWidgetTilePool: NSObject, WKNavigationDelegate {
   }
 
   private func drainSnapshotQueue() {
-    guard !disposed, activeSnapshotNodeId == nil, !pendingQueue.isEmpty else { return }
-    let nodeId = pendingQueue.removeFirst()
-    guard let slot = slots[nodeId],
-      slot.isLoaded,
-      let slice = slot.desiredSlice,
-      slot.completedSnapshotKey != slot.desiredSnapshotKey
+    guard !disposed,
+      !isCameraMoving,
+      !isCameraSettling,
+      activeCapture == nil,
+      !pendingQueue.isEmpty,
+      let hostView,
+      hostView.window != nil || !requireAttachedWindowForCapture
     else {
-      drainSnapshotQueue()
       return
     }
-    activeSnapshotNodeId = nodeId
-    let capturedKey = slot.desiredSnapshotKey
-    applySliceLayout(to: slot, slice: slice)
+    while !pendingQueue.isEmpty {
+      let nodeId = pendingQueue.removeFirst()
+      guard let state = states[nodeId], state.completedSnapshotKey != state.desiredSnapshotKey else {
+        continue
+      }
+      startCapture(for: state)
+      return
+    }
+  }
+
+  private func startCapture(for state: TileState) {
+    let slice = state.desiredSlice
+    let config = WKWebViewConfiguration()
+    config.websiteDataStore = .nonPersistent()
+    config.preferences.javaScriptCanOpenWindowsAutomatically = false
+    config.defaultWebpagePreferences.allowsContentJavaScript = true
+
+    let webView = WKWebView(
+      frame: CGRect(origin: .zero, size: CGSize(width: slice.hostPointW, height: slice.hostPointH)),
+      configuration: config
+    )
+    webView.navigationDelegate = self
+    webView.isOpaque = false
+    webView.backgroundColor = .clear
+    webView.scrollView.isScrollEnabled = false
+    webView.scrollView.contentInsetAdjustmentBehavior = .never
+    webView.isUserInteractionEnabled = false
+    hostView?.addSubview(webView)
+
+    let capture = ActiveCapture(
+      nodeId: state.nodeId,
+      snapshotKey: state.desiredSnapshotKey,
+      slice: slice,
+      webView: webView
+    )
+    activeCapture = capture
+    let html = Self.injectSliceStyle(into: buildWidgetSrcdoc(widget: state.widget), slice: slice)
+    webView.loadHTMLString(html, baseURL: nil)
+  }
+
+  private func captureSnapshot(for capture: ActiveCapture) {
     let config = WKSnapshotConfiguration()
-    config.rect = CGRect(x: 0, y: 0, width: slice.hostPointW, height: slice.hostPointH)
-    config.snapshotWidth = NSNumber(value: slice.hostPointW)
+    config.rect = CGRect(x: 0, y: 0, width: capture.slice.hostPointW, height: capture.slice.hostPointH)
+    config.snapshotWidth = NSNumber(value: capture.slice.hostPointW)
     config.afterScreenUpdates = true
 
-    slot.webView.takeSnapshot(with: config) { [weak self] image, _ in
-      Task { @MainActor [weak self] in
-        guard let self else { return }
-        self.activeSnapshotNodeId = nil
-        if !self.disposed,
-          let currentSlot = self.slots[nodeId],
-          let cgImage = image?.cgImage
+    capture.webView.takeSnapshot(with: config) { [weak self, weak capture] image, _ in
+      Task { @MainActor [weak self, weak capture] in
+        guard let self, let capture else { return }
+        let isCurrent = self.activeCapture === capture
+        if isCurrent {
+          self.teardownCapture(capture)
+          self.activeCapture = nil
+        }
+        if isCurrent,
+          !self.disposed,
+          let state = self.states[capture.nodeId]
         {
-          currentSlot.completedSnapshotKey = capturedKey
-          self.bridge?.liveWidgetTileBridge.publish(
-            nodeId: nodeId,
-            cgImage: cgImage,
-            uvRect: slice.uvRect
-          )
-          if currentSlot.desiredSnapshotKey != capturedKey {
-            self.enqueueSnapshot(nodeId: nodeId)
+          if let cgImage = image?.cgImage {
+            state.failedAttempts = 0
+            state.completedSnapshotKey = capture.snapshotKey
+            self.bridge?.liveWidgetTileBridge.publish(
+              nodeId: capture.nodeId,
+              cgImage: cgImage,
+              uvRect: capture.slice.uvRect
+            )
+            if state.desiredSnapshotKey != capture.snapshotKey {
+              self.enqueueSnapshot(nodeId: capture.nodeId)
+            }
+          } else if state.failedAttempts < 2 {
+            state.failedAttempts += 1
+            let retryId = capture.nodeId
+            Task { @MainActor [weak self] in
+              try? await Task.sleep(for: .milliseconds(120))
+              guard let self, !self.disposed else { return }
+              self.enqueueSnapshot(nodeId: retryId)
+              self.drainSnapshotQueue()
+            }
           }
         }
         self.drainSnapshotQueue()
       }
     }
   }
+
+  private func cancelActiveCapture() {
+    guard let capture = activeCapture else { return }
+    activeCapture = nil
+    teardownCapture(capture)
+    if let state = states[capture.nodeId], state.completedSnapshotKey != state.desiredSnapshotKey {
+      enqueueSnapshot(nodeId: capture.nodeId)
+    }
+  }
+
+  private func teardownCapture(_ capture: ActiveCapture) {
+    capture.settleTask?.cancel()
+    capture.settleTask = nil
+    capture.webView.navigationDelegate = nil
+    capture.webView.stopLoading()
+    capture.webView.loadHTMLString("", baseURL: nil)
+    capture.webView.removeFromSuperview()
+  }
+
+  private func evictAll() {
+    cancelActiveCapture()
+    states.removeAll()
+    pendingQueue.removeAll()
+  }
+
+  private static func injectSliceStyle(into srcdoc: String, slice: LiveWidgetSlice) -> String {
+    let patch = """
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><style id="__canvas_tile_slice_css">html{width:\(slice.worldW)px!important;height:\(slice.worldH)px!important;margin:0!important;padding:0!important;overflow:hidden!important;transform-origin:0 0!important;transform:scale(\(slice.rasterScale)) translate(\(-slice.cropX)px,\(-slice.cropY)px)!important;-webkit-text-size-adjust:none!important}body{width:\(slice.worldW)px!important;height:\(slice.worldH)px!important;overflow:hidden!important}</style>
+    """
+    if let range = srcdoc.range(of: "</head>", options: .caseInsensitive) {
+      return srcdoc.replacingCharacters(in: range, with: "\(patch)</head>")
+    }
+    return patch + srcdoc
+  }
 }
 
-/// Invisible 1x1 attached UIView host allowing offscreen `WKWebView` slots to paint via WebKit's GPU compositor.
+private final class TileHostContainerView: UIView {
+  var onDidMoveToWindow: (@MainActor (UIView) -> Void)?
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    if window != nil {
+      onDidMoveToWindow?(self)
+    }
+  }
+}
+
+/// Invisible 1x1 attached UIView host allowing an ephemeral offscreen `WKWebView` to paint via WebKit's GPU compositor.
 struct LiveWidgetTileHostView: UIViewRepresentable {
   let pool: LiveWidgetTilePool
 
   func makeUIView(context: Context) -> UIView {
-    let view = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+    let view = TileHostContainerView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
     view.clipsToBounds = true
     view.isUserInteractionEnabled = false
     view.backgroundColor = .clear
+    view.onDidMoveToWindow = { [weak pool] host in
+      pool?.attachHostView(host)
+    }
     pool.attachHostView(view)
     return view
   }
 
   func updateUIView(_ uiView: UIView, context: Context) {
+    if let container = uiView as? TileHostContainerView {
+      container.onDidMoveToWindow = { [weak pool] host in
+        pool?.attachHostView(host)
+      }
+    }
     pool.attachHostView(uiView)
   }
 }

@@ -1,6 +1,7 @@
 mod actions;
 mod editing;
 mod frame;
+mod media;
 mod sync;
 #[cfg(test)]
 mod tests;
@@ -9,6 +10,7 @@ mod widgets_media;
 pub use actions::*;
 pub use editing::*;
 pub use frame::*;
+pub use media::*;
 pub use sync::*;
 pub use widgets_media::*;
 

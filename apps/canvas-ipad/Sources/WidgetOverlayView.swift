@@ -5,43 +5,6 @@ import WebKit
 private let widgetCsp =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none';"
 
-/// Encode a `WKWebView` snapshot `UIImage` into a validated PNG/JPEG data URL guaranteed within the snapshot byte limit.
-func encodeBoundedWidgetSnapshotDataUrl(_ image: UIImage) -> String? {
-  if let png = image.pngData() {
-    let candidate = "data:image/png;base64,\(png.base64EncodedString())"
-    if isSafeSnapshotDataUrl(candidate) { return candidate }
-  }
-  for quality in [CGFloat(0.88), CGFloat(0.72)] {
-    if let jpeg = image.jpegData(compressionQuality: quality) {
-      let candidate = "data:image/jpeg;base64,\(jpeg.base64EncodedString())"
-      if isSafeSnapshotDataUrl(candidate) { return candidate }
-    }
-  }
-  let size = image.size
-  let longest = max(size.width, size.height)
-  guard longest > 0 else { return nil }
-  let format = UIGraphicsImageRendererFormat()
-  format.scale = 1.0
-  format.opaque = false
-  for maxEdge in [CGFloat(1024), CGFloat(768), CGFloat(512)] {
-    let scale = min(1.0, maxEdge / longest)
-    let target = CGSize(
-      width: max(1, floor(size.width * scale)),
-      height: max(1, floor(size.height * scale))
-    )
-    let resized = UIGraphicsImageRenderer(size: target, format: format).image { _ in
-      image.draw(in: CGRect(origin: .zero, size: target))
-    }
-    for quality in [CGFloat(0.82), CGFloat(0.62), CGFloat(0.45)] {
-      if let jpeg = resized.jpegData(compressionQuality: quality) {
-        let candidate = "data:image/jpeg;base64,\(jpeg.base64EncodedString())"
-        if isSafeSnapshotDataUrl(candidate) { return candidate }
-      }
-    }
-  }
-  return nil
-}
-
 private func isSafeSnapshotDataUrl(_ url: String) -> Bool {
   WidgetSnapshotUrlSafety.isSafeSnapshotDataUrl(url)
 }
@@ -358,7 +321,9 @@ struct PooledWidgetWebView: UIViewRepresentable {
       }
       webView.configuration.userContentController.removeScriptMessageHandler(forName: "widgetBridge")
       webView.navigationDelegate = nil
+      webView.stopLoading()
       webView.loadHTMLString("", baseURL: nil)
+      webView.removeFromSuperview()
       activeWebView = nil
       loadedKey = ""
       activeNodeId = ""
@@ -394,9 +359,13 @@ struct PooledWidgetWebView: UIViewRepresentable {
       let config = WKSnapshotConfiguration()
       config.afterScreenUpdates = true
       webView.takeSnapshot(with: config) { image, _ in
-        let dataUrl = image.flatMap { encodeBoundedWidgetSnapshotDataUrl($0) }
-        Task { @MainActor in
-          completion(dataUrl)
+        guard let image else {
+          Task { @MainActor in completion(nil) }
+          return
+        }
+        Task.detached(priority: .userInitiated) {
+          let dataUrl = encodeBoundedWidgetSnapshotDataUrl(image)
+          await MainActor.run { completion(dataUrl) }
         }
       }
     }

@@ -6,11 +6,15 @@ private struct MetalTileSendableBox<T>: @unchecked Sendable {
   let value: T
 }
 
-/// Lightweight @MainActor channel connecting `LiveWidgetTilePool` to `MetalImagePass`.
+/// Lightweight @MainActor channel connecting `LiveWidgetTilePool` to `MetalImagePass` and `CanvasEngineBridge`.
 @MainActor
 final class LiveWidgetTileBridge {
   var onUpload: (@MainActor (_ nodeId: String, _ cgImage: CGImage, _ uvRect: LiveWidgetUvRect) -> Void)?
   var onRetain: (@MainActor (Set<String>) -> Void)?
+  var onCameraMovingChange: (@MainActor (Bool) -> Void)?
+  private var lastCameraMoving = false
+  var lastWidgetRefreshKey: WidgetRefreshKey?
+  var debugWidgetRefreshCount = 0
 
   func publish(nodeId: String, cgImage: CGImage, uvRect: LiveWidgetUvRect) {
     onUpload?(nodeId, cgImage, uvRect)
@@ -20,9 +24,22 @@ final class LiveWidgetTileBridge {
     onRetain?(activeIds)
   }
 
+  func setCameraMoving(_ moving: Bool) {
+    guard moving != lastCameraMoving else { return }
+    lastCameraMoving = moving
+    onCameraMovingChange?(moving)
+  }
+
+  func invalidateWidgetRefreshCache() {
+    lastWidgetRefreshKey = nil
+  }
+
   func detach() {
     onUpload = nil
     onRetain = nil
+    onCameraMovingChange = nil
+    lastCameraMoving = false
+    lastWidgetRefreshKey = nil
   }
 }
 

@@ -557,10 +557,8 @@ final class CanvasEngineBridge {
     } else if !renderedConnectors.isEmpty {
       renderedConnectors = []
     }
+    liveWidgetTileBridge.setCameraMoving(isInteractingForFrameBudget)
     let overlayFlags = canvas_frame_overlay_flags(h)
-    if (overlayFlags & 1) != 0 || !renderedWidgets.isEmpty || activeWidget != nil {
-      refreshRenderedWidgets(viewportW: viewportW, viewportH: viewportH)
-    }
     let hasCachedSelectionChrome = selectionOverlay != .empty || mediaLockState != .none
     if (overlayFlags & 2) != 0 || hasCachedSelectionChrome {
       refreshSelectionOverlay()
@@ -571,6 +569,7 @@ final class CanvasEngineBridge {
     if !isInteractingForFrameBudget {
       refreshSemanticTree()
     }
+    refreshRenderedWidgetsIfNeeded(frame: view, overlayFlags: overlayFlags, viewportW: viewportW, viewportH: viewportH)
     if (step & 1) != 0 {
       refreshRemotePeers()
     }
