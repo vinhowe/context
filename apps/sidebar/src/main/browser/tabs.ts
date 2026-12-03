@@ -3,13 +3,11 @@ import type { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type { BrowserFindResult, BrowserTabSummary, BrowserViewportLayout } from "../../shared/browser-ipc.js";
 import type { BrowserSiteInfo } from "../../shared/browser-overlay.js";
 import type { TabContextTarget } from "./context-menu.js";
-import { computeSplitBounds } from "./devtools.js";
 import { nextZoom, normalizeBrowserUrl } from "./helpers.js";
 import type { CaptureTab } from "./media.js";
 import type { SavedBrowserSession, SavedTabRecord } from "./session-store.js";
 import type { BrowserInputAction } from "./shortcuts.js";
 import {
-  computeTabBounds,
   createDockedDevToolsView,
   createTabView,
   disposeDevToolsView,
@@ -18,6 +16,7 @@ import {
   wireTabWebContents,
   type ManagedTab,
 } from "./tabs-events.js";
+import { BrowserViewHost, type MountableTabViews } from "./view-host.js";
 
 export interface TabPoolDeps {
   readonly browserSession: Session;
@@ -36,9 +35,7 @@ export interface TabPoolDeps {
 
 export class BrowserTabPool {
   private readonly tabs = new Map<number, ManagedTab>();
-  private attachedView: WebContentsView | null = null;
-  private attachedDevToolsView: WebContentsView | null = null;
-  private hostWindow: BaseWindow | null = null;
+  private readonly viewHost: BrowserViewHost;
   private activeId: number | null = null;
   private virtualSeq = 0;
   private layout: BrowserViewportLayout = {
@@ -53,7 +50,9 @@ export class BrowserTabPool {
   };
   private htmlFullscreen = false;
 
-  constructor(private readonly deps: TabPoolDeps) {}
+  constructor(private readonly deps: TabPoolDeps) {
+    this.viewHost = new BrowserViewHost(deps.getShellView);
+  }
 
   get activeTabId(): number | null {
     return this.activeId;
@@ -64,19 +63,12 @@ export class BrowserTabPool {
   }
 
   attachHost(win: BaseWindow): void {
-    if (this.hostWindow === win) return;
-    this.hostWindow = win;
-    this.attachedView = null;
-    this.attachedDevToolsView = null;
-    win.on("resize", () => this.syncBoundsFromHost());
+    if (!this.viewHost.attachHost(win, () => this.viewHost.syncBounds(this.layout, this.htmlFullscreen))) return;
     this.syncMountedView();
   }
 
   detachHost(win: BaseWindow): void {
-    if (this.hostWindow !== win) return;
-    this.hostWindow = null;
-    this.attachedView = null;
-    this.attachedDevToolsView = null;
+    this.viewHost.detachHost(win);
   }
 
   has(id: number): boolean {
@@ -173,7 +165,7 @@ export class BrowserTabPool {
     this.closeTabDevTools(tab, false);
     tab.url = tab.wc.getURL() || tab.url;
     tab.title = tab.wc.getTitle() || tab.title;
-    if (this.attachedView === tab.view) this.detachCurrentView();
+    if (this.viewHost.isAttachedPage(tab.view)) this.viewHost.detachAll();
     const oldWc = tab.wc;
     const newId = --this.virtualSeq;
     tab.wc = null;
@@ -272,7 +264,7 @@ export class BrowserTabPool {
   }
 
   dispose(): void {
-    this.detachCurrentView();
+    this.viewHost.detachAll();
     for (const tab of this.tabs.values()) {
       disposeDevToolsView(tab.devtoolsView);
       tab.devtoolsView = null;
@@ -309,7 +301,7 @@ export class BrowserTabPool {
     if (!tab.devtoolsView) return;
     const dtView = tab.devtoolsView;
     tab.devtoolsView = null;
-    if (this.attachedDevToolsView === dtView) this.detachDevToolsView();
+    if (this.viewHost.isAttachedDevTools(dtView)) this.viewHost.detachDevTools();
     disposeDevToolsView(dtView);
     this.syncMountedView();
     if (notify) this.deps.onTabsChanged();
@@ -365,7 +357,7 @@ export class BrowserTabPool {
     const ids = [...this.tabs.keys()];
     const idx = ids.indexOf(tab.id);
     this.tabs.delete(tab.id);
-    if (this.attachedView === tab.view) this.detachCurrentView();
+    if (this.viewHost.isAttachedPage(tab.view)) this.viewHost.detachAll();
     this.deps.onTabClosed({ url: tab.url, title: tab.title, favicon: tab.favicon });
     if (this.activeId === tab.id) {
       this.activeId = null;
@@ -376,37 +368,7 @@ export class BrowserTabPool {
     this.deps.onTabsChanged();
   }
 
-  private detachDevToolsView(): void {
-    if (this.attachedDevToolsView && this.hostWindow && !this.hostWindow.isDestroyed()) {
-      this.hostWindow.contentView.removeChildView(this.attachedDevToolsView);
-    }
-    this.attachedDevToolsView = null;
-  }
-
-  private detachCurrentView(): void {
-    this.detachDevToolsView();
-    if (this.attachedView && this.hostWindow && !this.hostWindow.isDestroyed()) {
-      this.hostWindow.contentView.removeChildView(this.attachedView);
-    }
-    this.attachedView = null;
-  }
-
-  private syncBoundsFromHost(): void {
-    if (!this.attachedView || !this.hostWindow || this.hostWindow.isDestroyed() || !this.layout.visible) return;
-    const full = computeTabBounds(this.layout, this.hostWindow.getContentBounds(), this.htmlFullscreen);
-    const split = computeSplitBounds(
-      full,
-      this.attachedDevToolsView !== null,
-      this.layout.devtoolsWidth,
-      this.htmlFullscreen,
-    );
-    this.attachedView.setBounds(split.page);
-    if (this.attachedDevToolsView && split.devtools) {
-      this.attachedDevToolsView.setBounds(split.devtools);
-    }
-  }
-
-  private activeMountableTab(): { view: WebContentsView; devtoolsView: WebContentsView | null } | null {
+  private activeMountableTab(): MountableTabViews | null {
     if (!this.layout.visible || this.activeId === null) return null;
     const tab = this.tabs.get(this.activeId);
     if (!tab?.view || !tab.wc || tab.wc.isDestroyed()) return null;
@@ -415,38 +377,7 @@ export class BrowserTabPool {
     return { view: tab.view, devtoolsView: dtView };
   }
 
-  private attachDevToolsChild(win: BaseWindow, target: WebContentsView | null): void {
-    if (this.attachedDevToolsView === target) return;
-    this.detachDevToolsView();
-    if (!target) return;
-    win.contentView.addChildView(target);
-    this.attachedDevToolsView = target;
-  }
-
-  private applyViewZOrder(win: BaseWindow, page: WebContentsView, devtools: WebContentsView | null): void {
-    const shell = this.deps.getShellView();
-    if (this.layout.shellOnTop && shell) {
-      win.contentView.addChildView(shell);
-      return;
-    }
-    win.contentView.addChildView(page);
-    if (devtools) win.contentView.addChildView(devtools);
-  }
-
   private syncMountedView(): void {
-    const win = this.hostWindow && !this.hostWindow.isDestroyed() ? this.hostWindow : null;
-    const target = win ? this.activeMountableTab() : null;
-    if (!win || !target) {
-      this.detachCurrentView();
-      return;
-    }
-    if (this.attachedView !== target.view) {
-      this.detachCurrentView();
-      win.contentView.addChildView(target.view);
-      this.attachedView = target.view;
-    }
-    this.attachDevToolsChild(win, target.devtoolsView);
-    this.applyViewZOrder(win, target.view, target.devtoolsView);
-    this.syncBoundsFromHost();
+    this.viewHost.sync(this.activeMountableTab(), this.layout, this.htmlFullscreen);
   }
 }

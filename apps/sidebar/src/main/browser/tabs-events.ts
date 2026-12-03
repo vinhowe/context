@@ -1,4 +1,5 @@
 import {
+  nativeTheme,
   WebContentsView,
   type BaseWindow,
   type BrowserWindow,
@@ -7,7 +8,7 @@ import {
   type WebContents,
 } from "electron";
 import type { ElectronChromeExtensions } from "electron-chrome-extensions";
-import type { BrowserFindResult, BrowserTabSummary, BrowserViewportLayout } from "../../shared/browser-ipc.js";
+import type { BrowserFindResult, BrowserTabSummary } from "../../shared/browser-ipc.js";
 import type { BrowserSiteInfo } from "../../shared/browser-overlay.js";
 import { buildPageContextMenu } from "./context-menu.js";
 import { shouldForwardDevToolsAction } from "./devtools.js";
@@ -196,6 +197,8 @@ export function wireTabWebContents(tab: ManagedTab, wc: WebContents, cb: TabEven
   wc.once("destroyed", () => cb.onDestroyed(tab, wc));
 }
 
+const tabSurfaceColor = () => (nativeTheme.shouldUseDarkColors ? "#171717" : "#fafafa");
+
 export function createTabView(browserSession: Session): { view: WebContentsView; wc: WebContents } {
   const view = new WebContentsView({
     webPreferences: {
@@ -205,6 +208,7 @@ export function createTabView(browserSession: Session): { view: WebContentsView;
       nodeIntegration: false,
     },
   });
+  view.setBackgroundColor(tabSurfaceColor());
   return { view, wc: view.webContents };
 }
 
@@ -217,6 +221,7 @@ export function createDockedDevToolsView(onInputAction: (action: BrowserInputAct
       nodeIntegration: false,
     },
   });
+  view.setBackgroundColor(tabSurfaceColor());
   view.webContents.on("before-input-event", (event, input) => {
     const action = matchBrowserInput(input);
     if (!action || !shouldForwardDevToolsAction(action)) return;
@@ -231,20 +236,6 @@ export function disposeDevToolsView(view: WebContentsView | null | undefined): v
   if (!view) return;
   const wc = view.webContents;
   if (!wc.isDestroyed()) wc.close();
-}
-
-export function computeTabBounds(
-  layout: BrowserViewportLayout,
-  hostBounds: { readonly width: number; readonly height: number },
-  htmlFullscreen: boolean,
-): Electron.Rectangle {
-  if (htmlFullscreen) return { x: 0, y: 0, width: hostBounds.width, height: hostBounds.height };
-  return {
-    x: Math.round(layout.x),
-    y: Math.round(layout.y),
-    width: Math.max(0, Math.round(hostBounds.width - layout.x - layout.rightInset)),
-    height: Math.max(0, Math.round(hostBounds.height - layout.y - layout.bottomInset)),
-  };
 }
 
 export function exportTabsSession(tabs: Iterable<ManagedTab>, activeId: number | null): SavedBrowserSession {

@@ -50,6 +50,7 @@
   let devtoolsWidth = $state(readSavedDevToolsWidth());
   let draggingDivider = $state(false);
   let domOverlayOpen = $state(false);
+  let lastSentLayoutKey = "";
 
   const HIDDEN_LAYOUT = {
     x: 0,
@@ -68,15 +69,32 @@
   );
   const shellOnTop = $derived(overlayBlocking || domOverlayOpen || store.overlay.kind !== "none" || draggingDivider);
 
+  function sendLayout(next: {
+    x: number;
+    y: number;
+    rightInset: number;
+    bottomInset: number;
+    width: number;
+    height: number;
+    visible: boolean;
+    shellOnTop: boolean;
+    devtoolsWidth?: number;
+  }): void {
+    const key = `${Math.round(next.x)}:${Math.round(next.y)}:${Math.round(next.rightInset)}:${Math.round(next.bottomInset)}:${Math.round(next.width)}:${Math.round(next.height)}:${next.visible}:${next.shellOnTop}:${next.devtoolsWidth ?? 0}`;
+    if (key === lastSentLayoutKey) return;
+    lastSentLayoutKey = key;
+    store.setLayout(next);
+  }
+
   function syncBounds(): void {
     const visible = active && store.snapshot.activeTabId !== null;
     if (!visible || !viewportEl) {
-      store.setLayout(HIDDEN_LAYOUT);
+      sendLayout(HIDDEN_LAYOUT);
       return;
     }
     const r = viewportEl.getBoundingClientRect();
     viewportWidth = r.width;
-    store.setLayout({
+    sendLayout({
       x: r.left,
       y: r.top,
       rightInset: Math.max(0, window.innerWidth - r.right),
@@ -146,7 +164,7 @@
     return () => {
       stopResize();
       window.removeEventListener("resize", syncBounds);
-      store.setLayout(HIDDEN_LAYOUT);
+      sendLayout(HIDDEN_LAYOUT);
     };
   });
 
