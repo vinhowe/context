@@ -66,3 +66,93 @@ fn widget_html_in_canvas_emits_z_ordered_quad_when_enabled() -> Result<(), Strin
     assert!(active_frame.overlay_draw_op_start <= active_frame.draw_ops.len());
     Ok(())
 }
+
+fn seed_six_large_snapshot_widgets(
+    engine: &mut CanvasEngine,
+    payload: &str,
+) -> Result<Vec<canvas_schema::NodeId>, String> {
+    let mut widget_ids = Vec::new();
+    for idx in 0..6_u32 {
+        let col = f64::from(idx % 3);
+        let row = f64::from(idx / 3);
+        let wid = engine
+            .create_widget(
+                Rect::new(40.0 + col * 380.0, 40.0 + row * 280.0, 340.0, 240.0),
+                WidgetCreateSpec {
+                    bundle_id: format!("live.demo.{idx}"),
+                    title: Some(format!("Demo {idx}")),
+                    html: Some("<div>3D demo</div>".to_owned()),
+                    state_json: "{}".to_owned(),
+                    summary: None,
+                },
+            )
+            .map_err(|e| format!("{e:?}"))?;
+        assert!(engine.update_widget_runtime(&wid, Some(payload.to_owned()), None));
+        widget_ids.push(wid);
+    }
+    Ok(widget_ids)
+}
+
+fn assert_zoom_epoch_stability(engine: &mut CanvasEngine, vp: Vec2, html_enabled: bool) {
+    engine.set_html_in_canvas_enabled(html_enabled);
+    engine.camera.origin = Vec2::new(-40.0, -40.0);
+    engine.camera.zoom = 1.0;
+    let baseline_epoch = engine.prepare_frame(vp).image_assets_epoch;
+    assert!(baseline_epoch >= 1);
+
+    for &z in &[0.6, 0.8, 1.0, 1.1] {
+        engine.camera.zoom = z;
+        let frame = engine.prepare_frame(vp);
+        assert_eq!(frame.image_quad_count(), 6);
+        assert_eq!(frame.image_assets_epoch, baseline_epoch);
+    }
+
+    engine.camera.origin = Vec2::new(40.0, 40.0);
+    engine.camera.zoom = 4.0;
+    let deep_epoch = engine.prepare_frame(vp).image_assets_epoch;
+    for &z in &[4.5, 5.0, 6.0] {
+        engine.camera.zoom = z;
+        let frame = engine.prepare_frame(vp);
+        assert_eq!(frame.image_quad_count(), 1);
+        assert_eq!(frame.image_assets_epoch, deep_epoch);
+    }
+}
+
+#[test]
+fn large_widget_snapshots_stay_epoch_stable_across_zoom_and_invalidate_on_update()
+-> Result<(), String> {
+    let mut engine = load_engine_with_fonts("widget-snapshot-zoom-cache");
+    let vp = Vec2::new(1366.0, 1024.0);
+    let large_png = format!("data:image/png;base64,{}", "A".repeat(300_000));
+    let widget_ids = seed_six_large_snapshot_widgets(&mut engine, &large_png)?;
+
+    assert_zoom_epoch_stability(&mut engine, vp, true);
+    assert_zoom_epoch_stability(&mut engine, vp, false);
+
+    // Mutating a widget snapshot bumps doc.revision -> cache invalidates -> epoch bumps.
+    engine.set_html_in_canvas_enabled(true);
+    engine.camera.origin = Vec2::new(-40.0, -40.0);
+    engine.camera.zoom = 1.0;
+    let before_update = engine.prepare_frame(vp).image_assets_epoch;
+    let updated_png = format!("data:image/png;base64,{}", "B".repeat(300_000));
+    if let Some(first_id) = widget_ids.first() {
+        assert!(engine.update_widget_runtime(first_id, Some(updated_png), None));
+    }
+    let after_update = engine.prepare_frame(vp).image_assets_epoch;
+    assert_ne!(after_update, before_update);
+
+    #[expect(clippy::disallowed_methods, reason = "benchmark test timing")]
+    let start = std::time::Instant::now();
+    for step in 0..40_u32 {
+        engine.camera.zoom = 0.70 + f64::from(step) * 0.01;
+        let frame = engine.prepare_frame(vp);
+        assert_eq!(frame.image_assets_epoch, after_update);
+        assert_eq!(frame.image_quad_count(), 6);
+    }
+    let avg_ms = start.elapsed().as_secs_f64() * 1000.0 / 40.0;
+    assert!(
+        avg_ms < 2.0,
+        "cached 6x300KB widget snapshot prepare_frame averaged {avg_ms:.2}ms (expected < 2.0ms)"
+    );
+    Ok(())
+}

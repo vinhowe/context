@@ -407,31 +407,38 @@ final class DeepZoomAndStressTests: XCTestCase {
     )
 
     bridge.liveWidgetTileBridge.debugWidgetRefreshCount = 0
-    _ = bridge.prepareFrame(viewportW: 1024, viewportH: 768)
+    bridge.liveWidgetTileBridge.debugSelectionRefreshCount = 0
+    let baselineFrame = bridge.prepareFrame(viewportW: 1024, viewportH: 768)
     XCTAssertEqual(bridge.liveWidgetTileBridge.debugWidgetRefreshCount, 1)
+    XCTAssertEqual(bridge.liveWidgetTileBridge.debugSelectionRefreshCount, 1)
     XCTAssertNil(
       bridge.renderedWidgets.first?.snapshot_data_url,
       "Overlay widget JSON must omit snapshot_data_url (MetalImagePass reads it via epoch-cached image_assets)"
     )
 
-    // Identical settled frames must not re-decode widget JSON.
+    // Identical settled frames must not re-decode widget or selection JSON.
     _ = bridge.prepareFrame(viewportW: 1024, viewportH: 768)
     _ = bridge.prepareFrame(viewportW: 1024, viewportH: 768)
     XCTAssertEqual(bridge.liveWidgetTileBridge.debugWidgetRefreshCount, 1)
+    XCTAssertEqual(bridge.liveWidgetTileBridge.debugSelectionRefreshCount, 1)
 
-    // Active pan/zoom frames with no active interactive widget must skip widget JSON decode completely.
+    // Active pan/zoom frames must skip widget/selection JSON decode and keep widget image_assets_epoch stable.
     bridge.isInteractingForFrameBudget = true
-    for _ in 0..<10 {
+    for step in 0..<10 {
       bridge.pan(dx: 12, dy: 8)
-      _ = bridge.prepareFrame(viewportW: 1024, viewportH: 768)
+      bridge.zoom(anchorX: 512, anchorY: 384, factor: step.isMultiple(of: 2) ? 1.08 : 0.96)
+      let f = bridge.prepareFrame(viewportW: 1024, viewportH: 768)
+      XCTAssertEqual(f.image_assets_epoch, baselineFrame.image_assets_epoch)
     }
     XCTAssertEqual(bridge.liveWidgetTileBridge.debugWidgetRefreshCount, 1)
+    XCTAssertEqual(bridge.liveWidgetTileBridge.debugSelectionRefreshCount, 1)
 
     // Settling after gesture refreshes once, then stays cached.
     bridge.isInteractingForFrameBudget = false
     _ = bridge.prepareFrame(viewportW: 1024, viewportH: 768)
     _ = bridge.prepareFrame(viewportW: 1024, viewportH: 768)
     XCTAssertEqual(bridge.liveWidgetTileBridge.debugWidgetRefreshCount, 2)
+    XCTAssertEqual(bridge.liveWidgetTileBridge.debugSelectionRefreshCount, 2)
   }
 
   @MainActor

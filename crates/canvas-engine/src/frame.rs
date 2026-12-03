@@ -10,6 +10,7 @@ use crate::pack_media::{
     ImageAssetDedup, MAX_PREFETCH_OFFSCREEN_MEDIA, MediaAssetStatus, finalize_image_assets_epoch,
     pack_prefetch_media,
 };
+pub use crate::pack_media::{ImageAssetDescriptor, ImageAssetKind};
 use crate::pack_viewport::{
     FastGlyphCache, FontCharmapCache, FrameBuffers, InlineTextCache, PackEnv, VisibleNode,
 };
@@ -21,7 +22,6 @@ use crate::state::{CreatingConnectorState, InputModality, ToolMode, ToolState};
 use canvas_math::{Camera, LinearRgb, Oklch, Rect, Vec2};
 use canvas_schema::{ConnectorCap, DraftRectKind, InkStroke, Node, NodeId, NodeKind, TextSizing};
 use canvas_sync::{BoardDoc, TextCrdt};
-use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Mutex;
 
@@ -241,37 +241,6 @@ impl ImageQuadInstance {
     }
 }
 
-/// Texture source classification for `DRAW_OP_IMAGE` descriptors.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ImageAssetKind {
-    MediaImage,
-    MediaPdfPage,
-    WidgetSnapshot,
-    WidgetHtml,
-}
-
-/// Host texture descriptor referenced by `ImageQuadInstance::texture_id_bits`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ImageAssetDescriptor {
-    pub texture_id: u32,
-    pub kind: ImageAssetKind,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub node_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub sha256: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub mime: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub page_index: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub data_url: Option<String>,
-    pub world_width: f64,
-    pub world_height: f64,
-    pub target_px_w: u32,
-    pub target_px_h: u32,
-}
-
 /// Borrowed view over pre-allocated, aligned GPU instance & unified z-ordered draw-op buffers.
 #[derive(Debug)]
 pub struct GpuFrame<'a> {
@@ -478,6 +447,7 @@ impl FrameScratch {
     ) {
         self.spatial_index.sync(doc);
         self.ink_cache.sync_doc(doc);
+        self.image_dedup.sync_doc(doc);
         self.live_override_scratch.clear();
         peers.for_each_active_pose_id(|id| self.live_override_scratch.push(id.clone()));
         self.spatial_index.query_visible_ranks(
@@ -503,8 +473,10 @@ impl FrameScratch {
             ToolState::EditingText { node_id, .. } => Some(node_id),
             _ => None,
         };
-        let memo_backing = core::mem::take(&mut self.text_memo_backing);
-        let memo_text = PerFrameTextMemo::with_backing(input.text, memo_backing);
+        let memo_text = PerFrameTextMemo::with_backing(
+            input.text,
+            core::mem::take(&mut self.text_memo_backing),
+        );
         let scene = match input.layout {
             Some((rt, font_gen)) => {
                 EffectiveScene::live_with_layout(input.doc, input.tool, input.peers, rt, font_gen)

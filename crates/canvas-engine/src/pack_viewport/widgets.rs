@@ -6,7 +6,7 @@ use crate::frame::{
     RectOpSpec, push_rect_op, push_rect_op_with_mode, safe_linear_srgb, surface_oklch,
 };
 use crate::geometry::node_local_to_world;
-use crate::pack_media::{is_safe_raster_snapshot_url, pack_widget_html, pack_widget_snapshot};
+use crate::pack_media::{pack_widget_html, pack_widget_snapshot};
 use crate::state::ToolState;
 use canvas_layout::{RunKind, baseline_from_top_for_font};
 use canvas_math::{Camera, Oklch, Rect, Vec2};
@@ -133,26 +133,22 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let wants_live_html =
             is_live_dom_eligible && w.html.map(str::trim).is_some_and(|h| !h.is_empty());
         if self.env.html_in_canvas_enabled && (wants_live_html || w.bundle_id == "app.frame") {
-            let fallback = w
-                .snapshot_data_url
-                .filter(|u| is_safe_raster_snapshot_url(u));
             pack_widget_html(
                 pose,
-                (&node.id.0, fallback),
+                (&node.id.0, w.snapshot_data_url),
                 alpha,
-                (self.env.camera, self.env.dpr),
+                self.env.camera,
                 self.bufs,
             );
             return true;
         }
-        if let Some(url) = w
-            .snapshot_data_url
-            .filter(|u| is_safe_raster_snapshot_url(u))
-        {
-            pack_widget_snapshot(pose, url, alpha, (self.env.camera, self.env.dpr), self.bufs);
-            return true;
-        }
-        false
+        pack_widget_snapshot(
+            pose,
+            (&node.id.0, w.snapshot_data_url),
+            alpha,
+            self.env.camera,
+            self.bufs,
+        )
     }
 
     fn pack_widget_error_chrome(&mut self, geom: (Rect, f64, f64, f64), title: &str, err: &str) {

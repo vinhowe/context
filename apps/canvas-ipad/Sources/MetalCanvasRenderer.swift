@@ -36,7 +36,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   var hoverPoint: CGPoint?
   var isActivelyInteracting = false
 
-  private static let perfPublishIntervalSec: CFTimeInterval = 0.12
+  private static let perfPublishIntervalSec: CFTimeInterval = 0.25
 
   private let perfTracker = MetalPerfTracker()
   private var lastActivityTime: CFTimeInterval = CACurrentMediaTime()
