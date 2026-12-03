@@ -38,6 +38,9 @@ function makeVirtualClock() {
     clearTimer(id) {
       timers.delete(id as unknown as number);
     },
+    now() {
+      return now;
+    },
   };
 
   function advanceMs(deltaMs: number): void {
@@ -233,14 +236,18 @@ void describe("HTML-in-Canvas native content-visibility scheduler", () => {
     pool.registerLiveElement("w-c", elC);
     pool.setElementTier("w-c", "active");
 
-    // Initial boot uploads keep all 3 visible until boot grace expires.
+    // Initial animated paints (>=3 within 1s) classify all 3 as animated; all stay visible during boot grace.
+    h.dispatchPaint([elA, elB, elC]);
+    clk.advanceMs(32);
+    h.dispatchPaint([elA, elB, elC]);
+    clk.advanceMs(32);
     h.dispatchPaint([elA, elB, elC]);
     assert.equal(elA.style.contentVisibility, "");
     assert.equal(elB.style.contentVisibility, "");
     assert.equal(elC.style.contentVisibility, "");
 
-    // After boot grace: background widgets suspend; active widget stays continuously visible.
-    clk.advanceMs(200);
+    // After boot grace: animated background widgets suspend; active widget stays continuously visible.
+    clk.advanceMs(136);
     assert.equal(elA.style.contentVisibility, "hidden");
     assert.equal(elB.style.contentVisibility, "hidden");
     assert.equal(elC.style.contentVisibility, "");
@@ -418,5 +425,51 @@ void describe("HTML-in-Canvas native content-visibility scheduler", () => {
     const r3 = budget.reconcile([w1, w2], null, { readOnly: false, erroredIds: new Set(), deferNewMounts: false });
     assert.deepEqual([...r3.liveIds], ["w-1", "w-2"]);
     assert.equal(r3.deferredNewcomers, false);
+  });
+
+  void it("leaves static widgets untouched with zero background timers, and auto-promotes/demotes on paint rate", () => {
+    const h = makeCanvasHarness();
+    const gpu = makeFakeGpu();
+    const clk = makeVirtualClock();
+    const pool = new HtmlInCanvasPool({
+      canvas: h.canvas,
+      device: gpu.device,
+      pipeline: gpu.pipeline,
+      sampler: {},
+      maxDim: 4096,
+      scheduler: { clock: clk.clock, bootGraceMs: 200, backgroundIntervalMs: 200, minStaggerMs: 50 },
+    });
+
+    const elStatic = makeFakeElement("static");
+    pool.registerLiveElement("w-static", elStatic);
+    h.dispatchPaint([elStatic]);
+    clk.advanceMs(200);
+
+    // Static widget (only 1 paint) stays visible with zero background pacing timers and zero hide churn on yield.
+    assert.equal(elStatic.style.contentVisibility, "");
+    assert.equal(clk.pendingTimers(), 0);
+    pool.setYielded(true);
+    assert.equal(elStatic.style.contentVisibility, "");
+    pool.setYielded(false);
+    clk.advanceMs(100);
+
+    // Once it starts animating (>=3 paints within 1s), it auto-promotes into staggered background pacing.
+    h.dispatchPaint([elStatic]);
+    clk.advanceMs(50);
+    h.dispatchPaint([elStatic]);
+    clk.advanceMs(50);
+    h.dispatchPaint([elStatic]);
+    assert.equal(elStatic.style.contentVisibility, "hidden");
+    assert.ok(clk.pendingTimers() > 0);
+
+    // Pausing animation while active demotes back to static when returning to background.
+    pool.setElementTier("w-static", "active");
+    assert.equal(elStatic.style.contentVisibility, "");
+    clk.advanceMs(1100);
+    pool.setElementTier("w-static", "background");
+    assert.equal(elStatic.style.contentVisibility, "");
+    assert.equal(clk.pendingTimers(), 0);
+
+    pool.dispose();
   });
 });
