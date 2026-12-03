@@ -121,7 +121,8 @@ pub struct BoardListFilter {
     pub include_archived: bool,
 }
 
-/// Persisted metadata for an issued guest share link (the plaintext token is never stored).
+/// Persisted metadata for an issued guest share link in the owner-only `SQLite` database.
+/// `url` is cleared on revocation and never stored in Cloudflare KV.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ShareLinkRecord {
     pub jti: String,
@@ -134,6 +135,8 @@ pub struct ShareLinkRecord {
     pub revoked_at: Option<u64>,
     #[serde(skip_serializing)]
     pub token_hash: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
 }
 
 /// Metadata for a content-addressed `sha256` media blob stored on disk.

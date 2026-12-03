@@ -47,6 +47,7 @@ export interface ShareLinkItem {
   nickname: string | null;
   iat: number;
   exp: number;
+  url?: string | undefined;
 }
 
 export interface ListSharesResponse {
@@ -253,6 +254,19 @@ export function formatGuestMcpSnippet(mcpUrl: string, token: string): string {
     null,
     2,
   );
+}
+
+/** Derive an MCP client JSON snippet from a persisted share URL (`https://<origin>/s/<token>`). */
+export function mcpSnippetFromShareUrl(shareUrl: string): string | undefined {
+  try {
+    const parsed = new URL(shareUrl);
+    if (!parsed.pathname.startsWith("/s/")) return undefined;
+    const token = decodeURIComponent(parsed.pathname.slice(3));
+    if (!token) return undefined;
+    return formatGuestMcpSnippet(`${parsed.origin}/mcp`, token);
+  } catch {
+    return undefined;
+  }
 }
 
 /** Format a compact relative expiry string (e.g. `7d left`, `5h left`). */

@@ -50,7 +50,8 @@ CREATE TABLE IF NOT EXISTS share_links (
     iat INTEGER NOT NULL,
     exp INTEGER NOT NULL,
     revoked_at INTEGER,
-    token_hash TEXT
+    token_hash TEXT,
+    share_url TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_share_links_board
     ON share_links(board_id, revoked_at, exp);
@@ -121,6 +122,9 @@ fn migrate_share_links_columns(conn: &Connection) -> Result<(), rusqlite::Error>
     }
     if !cols.iter().any(|c| c == "token_hash") {
         conn.execute("ALTER TABLE share_links ADD COLUMN token_hash TEXT", [])?;
+    }
+    if !cols.iter().any(|c| c == "share_url") {
+        conn.execute("ALTER TABLE share_links ADD COLUMN share_url TEXT", [])?;
     }
     Ok(())
 }

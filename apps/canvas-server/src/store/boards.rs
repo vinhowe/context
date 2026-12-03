@@ -321,7 +321,7 @@ impl BoardStore {
         let now_ms = now_unix_ms();
         let now_secs = i64::try_from(now_ms / 1000).unwrap_or(i64::MAX);
         tx.execute(
-            "UPDATE share_links SET revoked_at = COALESCE(revoked_at, ?1) WHERE board_id = ?2",
+            "UPDATE share_links SET revoked_at = COALESCE(revoked_at, ?1), share_url = NULL WHERE board_id = ?2",
             params![now_secs, &board_id.0],
         )
         .map_err(|e| format!("sqlite revoke board shares on delete: {e}"))?;

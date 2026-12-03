@@ -7,6 +7,7 @@
     formatExpiryRemaining,
     formatGuestMcpSnippet,
     listShareLinks,
+    mcpSnippetFromShareUrl,
     revokeShareLink,
     type ShareLinkItem,
     type ShareRole,
@@ -298,6 +299,9 @@
           <div class="flex max-h-44 flex-col gap-1.5 overflow-y-auto">
             {#each links as item (item.jti)}
               {@const creds = sessionCreds[item.jti]}
+              {@const rowUrl = item.url ?? creds?.url}
+              {@const rowMcpSnippet =
+                creds?.mcpSnippet ?? (item.mcp && rowUrl ? mcpSnippetFromShareUrl(rowUrl) : undefined)}
               <div
                 class="flex items-center justify-between gap-2 rounded-control border border-border bg-background/80 px-2.5 py-1.5"
               >
@@ -322,13 +326,12 @@
                   </div>
                 </div>
                 <div class="flex shrink-0 items-center gap-1">
-                  {#if creds?.mcpSnippet}
-                    {@const snippet = creds.mcpSnippet}
+                  {#if rowMcpSnippet}
                     <Button
                       size="icon"
                       variant="ghost"
                       aria-label={copyMcpLabel.text}
-                      onclick={() => copyTextValue(snippet, `${item.jti}:mcp`, "mcp")}
+                      onclick={() => copyTextValue(rowMcpSnippet, `${item.jti}:mcp`, "mcp")}
                     >
                       {#if copiedKey === `${item.jti}:mcp`}
                         <Icon name="check" class="size-3.5" />
@@ -337,13 +340,12 @@
                       {/if}
                     </Button>
                   {/if}
-                  {#if creds?.url}
-                    {@const url = creds.url}
+                  {#if rowUrl}
                     <Button
                       size="icon"
                       variant="ghost"
                       title="Copy link"
-                      onclick={() => copyTextValue(url, `${item.jti}:url`, "url")}
+                      onclick={() => copyTextValue(rowUrl, `${item.jti}:url`, "url")}
                     >
                       {#if copiedKey === `${item.jti}:url`}
                         <Icon name="check" class="size-3.5" />

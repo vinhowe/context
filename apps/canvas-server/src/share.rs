@@ -340,6 +340,10 @@ pub async fn create_share_handler(
         }
     }
 
+    let origin = state.config.share.share_origin.trim_end_matches('/');
+    let url = format!("{origin}/s/{token}");
+    let mcp_url = req.mcp.then(|| format!("{origin}/mcp"));
+
     let record = ShareLinkRecord {
         jti: jti.clone(),
         board_id: req.board_id.clone(),
@@ -350,15 +354,13 @@ pub async fn create_share_handler(
         exp,
         revoked_at: None,
         token_hash: Some(token_hash),
+        url: Some(url.clone()),
     };
     state
         .store
         .insert_share_link(&record)
         .map_err(|e| share_err(StatusCode::INTERNAL_SERVER_ERROR, &e))?;
 
-    let origin = state.config.share.share_origin.trim_end_matches('/');
-    let url = format!("{origin}/s/{token}");
-    let mcp_url = req.mcp.then(|| format!("{origin}/mcp"));
     Ok((
         StatusCode::CREATED,
         Json(CreateShareResponse {
