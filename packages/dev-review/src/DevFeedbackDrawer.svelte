@@ -8,9 +8,9 @@
 
 <div
   data-dev-overlay="true"
-  class="fixed right-2 bottom-14 z-94 w-[min(380px,calc(100vw-16px))] rounded-popover border border-border bg-popover/95 p-3 font-sans text-popover-foreground shadow-xl backdrop-blur-md"
+  class="fixed right-2 bottom-14 z-94 flex max-h-[calc(100dvh-4rem)] w-[min(380px,calc(100vw-16px))] flex-col overflow-y-auto rounded-popover border border-border bg-popover/95 p-3 font-sans text-popover-foreground shadow-xl backdrop-blur-md"
 >
-  <div class="mb-2 flex items-center justify-between gap-1.5 text-xs font-medium">
+  <div class="mb-2 flex shrink-0 items-center justify-between gap-1.5 text-xs font-medium">
     <span>Issues ({devFeedback.openPins.length})</span>
     <div class="flex items-center gap-1.5">
       {#if devFeedback.canOpenTracker}
@@ -45,7 +45,7 @@
       Toggle Inspect ({keyI}) to pin an element, or type above.
     </p>
   {:else}
-    <ul class="m-0 flex max-h-64 list-none flex-col gap-1.5 overflow-y-auto p-0">
+    <ul class="m-0 flex max-h-64 min-h-0 flex-1 list-none flex-col gap-1.5 overflow-y-auto p-0">
       {#each devFeedback.openPins as pin (pin.id)}
         <li class="flex items-start justify-between gap-2 rounded-panel border border-border bg-muted/50 p-2 text-xs">
           <div class="min-w-0">

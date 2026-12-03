@@ -33,9 +33,9 @@
 <div
   data-dev-overlay="true"
   data-build-popover="true"
-  class="fixed right-2 bottom-17.5 z-94 w-[min(336px,calc(100vw-16px))] rounded-popover border border-border bg-popover/95 p-3 font-sans text-popover-foreground shadow-xl backdrop-blur-md"
+  class="fixed right-2 bottom-17.5 z-94 flex max-h-[calc(100dvh-5rem)] w-[min(336px,calc(100vw-16px))] flex-col overflow-y-auto rounded-popover border border-border bg-popover/95 p-3 font-sans text-popover-foreground shadow-xl backdrop-blur-md"
 >
-  <div class="mb-2 flex items-center justify-between gap-1.5">
+  <div class="mb-2 flex shrink-0 items-center justify-between gap-1.5">
     <div class="flex items-center gap-1.5">
       <span class="text-xs font-semibold"><Copy id="dev.build.title" /></span>
       <span
@@ -121,8 +121,8 @@
     </div>
   {/if}
 
-  <div>
-    <div class="mb-1.5 flex items-center justify-between gap-1.5 text-2xs font-medium text-muted-foreground">
+  <div class="flex min-h-0 flex-1 flex-col">
+    <div class="mb-1.5 flex shrink-0 items-center justify-between gap-1.5 text-2xs font-medium text-muted-foreground">
       <span><Copy id="dev.build.included_heading" /></span>
       {#if devFeedback.buildSummary}
         <span class="text-foreground tabular-nums">{devFeedback.buildSummary.includedVerify.length}</span>
@@ -136,7 +136,7 @@
     {:else if devFeedback.buildSummary.includedVerify.length === 0}
       <p class="m-0 text-2xs text-muted-foreground"><Copy id="dev.build.none_included" /></p>
     {:else}
-      <ul class="m-0 flex max-h-45 list-none flex-col gap-1 overflow-y-auto p-0">
+      <ul class="m-0 flex max-h-45 min-h-0 flex-1 list-none flex-col gap-1 overflow-y-auto p-0">
         {#each devFeedback.buildSummary.includedVerify as issue (issue.id)}
           <li class="min-w-0">
             {#if devFeedback.canOpenTracker}
