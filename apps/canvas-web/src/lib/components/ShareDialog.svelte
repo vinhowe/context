@@ -106,8 +106,7 @@
           : undefined;
       sessionCreds = { ...sessionCreds, [created.jti]: { url: created.url, mcpSnippet } };
       nickname = "";
-      if (mcpSnippet) await copyTextValue(mcpSnippet, `${created.jti}:mcp`, "mcp");
-      else await copyTextValue(created.url, `${created.jti}:url`, "url");
+      await copyTextValue(created.url, `${created.jti}:url`, "url");
       await refreshLinks();
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : "Could not create link";
@@ -224,6 +223,11 @@
             </Button>
           </div>
         </div>
+        {#if allowAgent}
+          <p class="text-2xs leading-snug text-muted-foreground">
+            <Copy id="share.agent_webpage_hint" />
+          </p>
+        {/if}
 
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="text-xs font-medium text-muted-foreground"><Copy id="share.ttl_label" /></span>

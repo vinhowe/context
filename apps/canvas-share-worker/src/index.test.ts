@@ -346,5 +346,52 @@ void describe("canvas-share-worker", () => {
       { nowSecs: NOW },
     );
     assert.equal(afterRevoke.status, 401);
+
+    // /api/session exposes mcp boolean without leaking token; /api/session/mcp returns token on demand for same-origin guests.
+    const sessRes = await handleWorkerRequest(
+      new Request("https://share.example.test/api/session", {
+        headers: { Cookie: `${SHARE_COOKIE_NAME}=${pqToken}` },
+      }),
+      env,
+      { nowSecs: NOW },
+    );
+    assert.equal(sessRes.status, 200);
+    const sessBody = (await sessRes.json()) as Record<string, unknown>;
+    assert.equal(sessBody.mcp, true);
+    assert.equal("token" in sessBody, false);
+
+    const mcpCfgRes = await handleWorkerRequest(
+      new Request("https://share.example.test/api/session/mcp", {
+        headers: { Cookie: `${SHARE_COOKIE_NAME}=${pqToken}`, "Sec-Fetch-Site": "same-origin" },
+      }),
+      env,
+      { nowSecs: NOW },
+    );
+    assert.equal(mcpCfgRes.status, 200);
+    assert.deepEqual(await mcpCfgRes.json(), {
+      mcp_url: "https://share.example.test/mcp",
+      token: pqToken,
+      board_id: "board-pq",
+      role: "edit",
+      exp: NOW + 3600,
+    });
+
+    const crossSiteRes = await handleWorkerRequest(
+      new Request("https://share.example.test/api/session/mcp", {
+        headers: { Cookie: `${SHARE_COOKIE_NAME}=${pqToken}`, "Sec-Fetch-Site": "cross-site" },
+      }),
+      env,
+      { nowSecs: NOW },
+    );
+    assert.equal(crossSiteRes.status, 403);
+
+    const noMcpCfgRes = await handleWorkerRequest(
+      new Request("https://share.example.test/api/session/mcp", {
+        headers: { Cookie: `${SHARE_COOKIE_NAME}=${nonMcpToken}`, "Sec-Fetch-Site": "same-origin" },
+      }),
+      env,
+      { nowSecs: NOW },
+    );
+    assert.equal(noMcpCfgRes.status, 403);
   });
 });
