@@ -26,6 +26,22 @@ fn style_schema_json_exports_canonical_presets_and_matches_copy_catalog() {
 }
 
 #[test]
+fn style_schema_json_exports_canonical_typography_voices_and_scales() {
+    let raw = style_schema_json();
+    let parsed: serde_json::Value = serde_json::from_str(&raw).unwrap();
+    assert_eq!(parsed["target_x_height"], STYLE_SCHEMA.target_x_height);
+    assert_eq!(
+        parsed["prose_line_height_em"],
+        STYLE_SCHEMA.prose_line_height_em
+    );
+    assert_eq!(parsed["heading_scales"].as_array().unwrap().len(), 3);
+    let voices = parsed["voices"].as_array().unwrap();
+    assert_eq!(voices.len(), STYLE_SCHEMA.voices.len());
+    assert_eq!(voices[0]["id"], "sans");
+    assert_eq!(voices[1]["id"], "serif");
+}
+
+#[test]
 fn text_size_presets_are_ordered_and_both_card_and_loose_start_on_small() {
     let expected = [
         ("sm", "S", "text_size.preset_sm", 16.0),

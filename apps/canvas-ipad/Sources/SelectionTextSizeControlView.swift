@@ -10,21 +10,50 @@ struct CanvasStyleSchema: Decodable, Sendable {
     let size_px: Double
   }
 
+  struct VoiceSpec: Identifiable, Decodable, Sendable {
+    let id: String
+    let label: String
+    let x_height: Double
+    let cap_height: Double
+    let ascent: Double
+    let descent: Double
+    let bold_weight: Int
+    let heading_tracking_em: Double
+  }
+
   let text_font_size_min_px: Double
   let text_font_size_max_px: Double
   let text_size_presets: [TextSizePreset]
+  let target_x_height: Double
+  let prose_line_height_em: Double
+  let heading_scales: [Double]
+  let voices: [VoiceSpec]
 
   static let shared: CanvasStyleSchema = loadFromRust()
 
+  private static let empty = CanvasStyleSchema(
+    text_font_size_min_px: 10,
+    text_font_size_max_px: 128,
+    text_size_presets: [],
+    target_x_height: 0.52,
+    prose_line_height_em: 1.4,
+    heading_scales: [1.5, 1.25, 1.08],
+    voices: []
+  )
+
+  func voice(_ id: String) -> VoiceSpec? {
+    voices.first { $0.id == id }
+  }
+
   private static func loadFromRust() -> CanvasStyleSchema {
     guard let ptr = canvas_style_schema_json() else {
-      return CanvasStyleSchema(text_font_size_min_px: 10, text_font_size_max_px: 128, text_size_presets: [])
+      return .empty
     }
     defer { canvas_free_string(ptr) }
     guard let data = String(cString: ptr).data(using: .utf8),
       let decoded = try? JSONDecoder().decode(CanvasStyleSchema.self, from: data)
     else {
-      return CanvasStyleSchema(text_font_size_min_px: 10, text_font_size_max_px: 128, text_size_presets: [])
+      return .empty
     }
     return decoded
   }

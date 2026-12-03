@@ -36,13 +36,9 @@ struct SelectionBarView: View {
   let onEditConnectorLabel: () -> Void
   let onRunAction: (String) -> Void
 
-  private let voices: [(id: String, label: String)] = [
-    ("sans", "Sans"),
-    ("serif", "Serif"),
-    ("mono", "Mono"),
-    ("sketch", "Comic"),
-    ("rounded", "Rounded"),
-  ]
+  private var voices: [CanvasStyleSchema.VoiceSpec] {
+    CanvasStyleSchema.shared.voices
+  }
 
   var body: some View {
     HorizontalOverflowBar(maxWidth: maxWidth) {

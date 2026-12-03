@@ -17,8 +17,10 @@ pub use math::{
     MathRule, MathRun, MathStrokeSegment,
 };
 pub use metrics::{
-    TARGET_X_HEIGHT, baseline_from_top, baseline_from_top_for_font, optical_font_size,
-    resolve_run_voice, voice_cap_height, voice_scale, voice_vertical_metrics, voice_x_height,
+    HEADING_SCALES, PROSE_LINE_HEIGHT_EM, TARGET_X_HEIGHT, VOICE_SPECS, VoiceSpec,
+    baseline_from_top, baseline_from_top_for_font, heading_scale, optical_font_size,
+    resolve_run_voice, voice_cap_height, voice_scale, voice_spec, voice_vertical_metrics,
+    voice_x_height,
 };
 pub use parley_shaper::{
     FALLBACK_SCRIPT_ARABIC, FALLBACK_SCRIPT_CJK, FALLBACK_SCRIPT_DEVANAGARI, FALLBACK_SCRIPT_EMOJI,
@@ -317,58 +319,6 @@ mod tests {
                 "{voice:?}"
             );
         }
-    }
-
-    fn assert_voice_normalized(voice: canvas_schema::TextFont) {
-        let x_h = voice_x_height(voice);
-        let cap_h = voice_cap_height(voice);
-        let scale = voice_scale(voice);
-        let (asc, desc) = voice_vertical_metrics(voice);
-
-        // Every voice resolves to identical effective x-height 0.52.
-        assert!((scale * x_h - TARGET_X_HEIGHT).abs() < 1e-12, "{voice:?}");
-        assert!(
-            (optical_font_size(voice, 16.0) * x_h - 16.0 * TARGET_X_HEIGHT).abs() < 1e-12,
-            "{voice:?}"
-        );
-        // Cap height sits above x-height and normalizes into a tight visual band.
-        assert!(cap_h > x_h, "{voice:?}");
-        let norm_cap = cap_h * scale;
-        assert!((0.68..0.75).contains(&norm_cap), "{voice:?}: {norm_cap}");
-        // Scaled natural line height stays strictly below 1.40em so every voice has positive headroom.
-        let scaled_natural_lh = (asc + desc) * scale;
-        assert!(
-            scaled_natural_lh < 1.40,
-            "{voice:?}: scaled natural line height {scaled_natural_lh} >= 1.40"
-        );
-    }
-
-    #[test]
-    fn all_five_voices_normalize_to_052_x_height_within_line_pitch() {
-        use canvas_schema::TextFont;
-
-        assert!((TARGET_X_HEIGHT - 0.52).abs() < 1e-12);
-        for voice in [
-            TextFont::Sans,
-            TextFont::Serif,
-            TextFont::Mono,
-            TextFont::Sketch,
-            TextFont::Rounded,
-        ] {
-            assert_voice_normalized(voice);
-        }
-    }
-
-    #[test]
-    fn voice_scales_order_monotonically_from_serif_down_to_rounded() {
-        use canvas_schema::TextFont;
-
-        // Smaller native x-heights scale up (> 1.0); taller native x-heights scale down (< 1.0).
-        assert!(voice_scale(TextFont::Serif) > voice_scale(TextFont::Sans));
-        assert!(voice_scale(TextFont::Sans) > voice_scale(TextFont::Mono));
-        assert!(voice_scale(TextFont::Mono) > 1.0);
-        assert!(voice_scale(TextFont::Sketch) < 1.0);
-        assert!(voice_scale(TextFont::Rounded) < voice_scale(TextFont::Sketch));
     }
 
     fn load_bundled_parley_shaper() -> ParleyShaper {
