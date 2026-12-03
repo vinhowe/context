@@ -36,91 +36,43 @@
   }
 </script>
 
-<div class="dr-divider"></div>
-<div class="dr-section">
-  <div class="dr-label">Copy Provenance</div>
+<div class="h-px bg-border"></div>
+<div class="flex flex-col gap-2">
+  <div class="text-2xs font-medium text-muted-foreground">Copy Provenance</div>
   {#if copyEntry.variants}
     {#each Object.keys(draftVariants) as key (key)}
-      <label class="dr-variant-field">
+      <label class="flex flex-col gap-1 font-mono text-3xs text-muted-foreground">
         <span>{key}</span>
-        <input type="text" class="dr-input" bind:value={draftVariants[key]} />
+        <input
+          type="text"
+          class="h-7 w-full rounded-control border border-input bg-background px-2.5 font-sans text-xs text-foreground outline-none focus:border-ring"
+          bind:value={draftVariants[key]}
+        />
       </label>
     {/each}
   {:else}
-    <input type="text" class="dr-input" bind:value={draftTemplate} />
+    <input
+      type="text"
+      class="h-7 w-full rounded-control border border-input bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
+      bind:value={draftTemplate}
+    />
   {/if}
-  <div class="dr-actions">
-    <button type="button" disabled={saving} class="dr-btn dr-btn-ghost" onclick={() => void saveCopy("draft")}>
+  <div class="flex justify-end gap-1.5">
+    <button
+      type="button"
+      disabled={saving}
+      class="h-7 cursor-pointer rounded-control border border-border bg-transparent px-2.5 text-xs font-medium text-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
+      onclick={() => void saveCopy("draft")}
+    >
       Save draft
     </button>
-    <button type="button" disabled={saving} class="dr-btn dr-btn-approve" onclick={() => void saveCopy("approved")}>
+    <button
+      type="button"
+      disabled={saving}
+      class="h-7 cursor-pointer rounded-control border border-transparent bg-success px-2.5 text-xs font-medium text-primary-foreground hover:bg-success/90 disabled:opacity-50"
+      onclick={() => void saveCopy("approved")}
+    >
       Approve copy
     </button>
   </div>
 </div>
-
-<style>
-  .dr-divider {
-    height: 1px;
-    background: #27272a;
-  }
-  .dr-section {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .dr-label {
-    font-size: 11px;
-    font-weight: 500;
-    color: #d4d4d8;
-  }
-  .dr-variant-field {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: 10px;
-    color: #a1a1aa;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  }
-  .dr-input {
-    width: 100%;
-    height: 28px;
-    box-sizing: border-box;
-    border-radius: 6px;
-    border: 1px solid #3f3f46;
-    background: #18181b;
-    color: #f4f4f5;
-    font-size: 12px;
-    padding: 0 10px;
-    outline: none;
-  }
-  .dr-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 6px;
-  }
-  .dr-btn {
-    height: 28px;
-    padding: 0 10px;
-    border-radius: 6px;
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-    border: 1px solid transparent;
-  }
-  .dr-btn-ghost {
-    border-color: #3f3f46;
-    background: transparent;
-    color: #e4e4e7;
-  }
-  .dr-btn-ghost:hover {
-    background: #27272a;
-  }
-  .dr-btn-approve {
-    background: #059669;
-    color: #fff;
-  }
-  .dr-btn-approve:hover {
-    background: #10b981;
-  }
-</style>

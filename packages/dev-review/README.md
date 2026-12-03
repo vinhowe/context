@@ -1,10 +1,20 @@
 # `@context/dev-review`
 
-Minimal, zero-CSS-dependency Vercel-style dev inspector, agent feedback pin queue, and optional Copy Provenance components for any **Svelte 5 + Vite** app.
+Minimal Vercel-style dev inspector, agent feedback pin queue, and optional Copy Provenance components for **Svelte 5 + Vite** apps using Tailwind v4 and `@context/ui-theme`.
 
-## Drop-In Usage (2 Lines, No Tailwind Required)
+## Drop-In Usage
 
-1. **`vite.config.ts`**
+1. **CSS entrypoint (`app.css`)**
+
+Ensure `@context/ui-theme/theme.css` is imported and Tailwind scans `@context/dev-review/src`:
+
+```css
+@import "tailwindcss";
+@import "@context/ui-theme/theme.css";
+@source "../../../packages/dev-review/src";
+```
+
+2. **`vite.config.ts`**
 
 ```ts
 import { devReviewPlugin } from "@context/dev-review/vite";
@@ -21,7 +31,7 @@ export default defineConfig({
 });
 ```
 
-2. **Root layout (`+layout.svelte` or `App.svelte`)**
+3. **Root layout (`+layout.svelte` or `App.svelte`)**
 
 ```svelte
 <script lang="ts">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "@context/ui";
   import Copy from "./Copy.svelte";
   import { copyText } from "./copy-ref.ts";
   import { getCopyStore } from "./copy-store.svelte";
@@ -29,36 +30,51 @@
   }
 </script>
 
-<div data-dev-overlay="true" data-build-popover="true" class="dr-build-pop">
-  <div class="dr-build-head">
-    <div class="dr-build-badges">
-      <span class="dr-build-title"><Copy id="dev.build.title" /></span>
-      <span class="dr-build-tag {isMain ? '' : 'dr-build-tag-branch'}">
+<div
+  data-dev-overlay="true"
+  data-build-popover="true"
+  class="fixed right-2 bottom-17.5 z-94 w-[min(336px,calc(100vw-16px))] rounded-popover border border-border bg-popover/95 p-3 font-sans text-popover-foreground shadow-xl backdrop-blur-md"
+>
+  <div class="mb-2 flex items-center justify-between gap-1.5">
+    <div class="flex items-center gap-1.5">
+      <span class="text-xs font-semibold"><Copy id="dev.build.title" /></span>
+      <span
+        class="rounded-full border px-1.5 py-px text-3xs font-medium {isMain
+          ? 'border-border bg-muted text-muted-foreground'
+          : 'border-warning/40 bg-warning/15 text-warning'}"
+      >
         <Copy id={isMain ? "dev.build.main" : "dev.build.branch"} />
       </span>
       {#if devFeedback.buildDirty}
-        <span class="dr-build-tag dr-build-tag-branch"><Copy id="dev.build.dirty" /></span>
+        <span
+          class="rounded-full border border-warning/40 bg-warning/15 px-1.5 py-px text-3xs font-medium text-warning"
+        >
+          <Copy id="dev.build.dirty" />
+        </span>
       {/if}
     </div>
     <button
       type="button"
       aria-label={closeLabel}
-      class="dr-build-close"
+      class="inline-flex size-6 cursor-pointer items-center justify-center rounded-control text-muted-foreground hover:bg-accent hover:text-accent-foreground"
       onclick={() => {
         devFeedback.buildPopoverOpen = false;
       }}
     >
-      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6">
-        <path d="M4 4l8 8M12 4l-8 8" stroke-linecap="round" />
-      </svg>
+      <Icon name="x" size={14} strokeWidth={1.6} />
     </button>
   </div>
 
-  <div class="dr-build-meta">
-    <div class="dr-build-row">
-      <span class="dr-build-branch">{branchLabel}</span>
+  <div class="mb-2.5 rounded-panel border border-border bg-muted/40 px-2.5 py-2">
+    <div class="flex items-center justify-between gap-1.5">
+      <span class="truncate text-xs font-semibold text-foreground">{branchLabel}</span>
       {#if shortSha}
-        <button type="button" class="dr-build-sha" aria-label={copyShaLabel} onclick={() => void copySha()}>
+        <button
+          type="button"
+          class="shrink-0 cursor-pointer rounded-control border border-border bg-card px-1.5 py-0.5 text-2xs text-foreground tabular-nums hover:bg-accent hover:text-accent-foreground"
+          aria-label={copyShaLabel}
+          onclick={() => void copySha()}
+        >
           {#if copiedSha}
             <Copy id="dev.build.copied" />
           {:else}
@@ -68,27 +84,35 @@
       {/if}
     </div>
     {#if devFeedback.buildSummary?.subject}
-      <p class="dr-build-subject">{devFeedback.buildSummary.subject}</p>
+      <p class="mt-1 line-clamp-2 text-2xs leading-snug text-muted-foreground">{devFeedback.buildSummary.subject}</p>
     {/if}
   </div>
 
   {#if devFeedback.pendingUpdate}
     {@const staged = devFeedback.pendingUpdate}
-    <div class="dr-build-staged">
-      <div class="dr-build-row">
-        <div class="dr-build-badges">
-          <span class="dr-build-tag dr-build-tag-branch"><Copy id="dev.build.staged" /></span>
-          <span class="dr-build-branch">{staged.branch ?? staged.sha}</span>
+    <div class="mb-2.5 rounded-panel border border-warning/35 bg-warning/10 px-2.5 py-2">
+      <div class="flex items-center justify-between gap-1.5">
+        <div class="flex min-w-0 items-center gap-1.5">
+          <span
+            class="rounded-full border border-warning/40 bg-warning/15 px-1.5 py-px text-3xs font-medium text-warning"
+          >
+            <Copy id="dev.build.staged" />
+          </span>
+          <span class="truncate text-xs font-semibold text-foreground">{staged.branch ?? staged.sha}</span>
           {#if staged.dirty}
-            <span class="dr-build-tag dr-build-tag-branch"><Copy id="dev.build.dirty" /></span>
+            <span
+              class="rounded-full border border-warning/40 bg-warning/15 px-1.5 py-px text-3xs font-medium text-warning"
+            >
+              <Copy id="dev.build.dirty" />
+            </span>
           {/if}
         </div>
-        <span class="dr-build-sha-static">{staged.sha}</span>
+        <span class="shrink-0 text-2xs text-muted-foreground tabular-nums">{staged.sha}</span>
       </div>
-      <p class="dr-build-subject">{staged.subject}</p>
+      <p class="mt-1 line-clamp-2 text-2xs leading-snug text-muted-foreground">{staged.subject}</p>
       <button
         type="button"
-        class="dr-build-restart"
+        class="mt-2 h-6.5 w-full cursor-pointer rounded-control border border-warning/70 bg-warning text-2xs font-semibold text-primary-foreground hover:bg-warning/90 disabled:opacity-75"
         disabled={devFeedback.restartingUpdate}
         onclick={() => devFeedback.restartToUpdate()}
       >
@@ -97,40 +121,42 @@
     </div>
   {/if}
 
-  <div class="dr-build-section">
-    <div class="dr-build-section-head">
+  <div>
+    <div class="mb-1.5 flex items-center justify-between gap-1.5 text-2xs font-medium text-muted-foreground">
       <span><Copy id="dev.build.included_heading" /></span>
       {#if devFeedback.buildSummary}
-        <span class="dr-build-num">{devFeedback.buildSummary.includedVerify.length}</span>
+        <span class="text-foreground tabular-nums">{devFeedback.buildSummary.includedVerify.length}</span>
       {/if}
     </div>
 
     {#if devFeedback.buildSummaryLoading}
-      <p class="dr-build-muted"><Copy id="dev.build.checking" /></p>
+      <p class="m-0 text-2xs text-muted-foreground"><Copy id="dev.build.checking" /></p>
     {:else if !devFeedback.buildSummary}
-      <p class="dr-build-muted"><Copy id="dev.build.offline" /></p>
+      <p class="m-0 text-2xs text-muted-foreground"><Copy id="dev.build.offline" /></p>
     {:else if devFeedback.buildSummary.includedVerify.length === 0}
-      <p class="dr-build-muted"><Copy id="dev.build.none_included" /></p>
+      <p class="m-0 text-2xs text-muted-foreground"><Copy id="dev.build.none_included" /></p>
     {:else}
-      <ul class="dr-build-list">
+      <ul class="m-0 flex max-h-45 list-none flex-col gap-1 overflow-y-auto p-0">
         {#each devFeedback.buildSummary.includedVerify as issue (issue.id)}
-          <li class="dr-build-item">
+          <li class="min-w-0">
             {#if devFeedback.canOpenTracker}
               <button
                 type="button"
-                class="dr-build-issue-btn"
+                class="flex w-full cursor-pointer items-baseline gap-1.5 rounded-control border border-transparent bg-muted/50 px-2 py-1 text-left text-2xs text-foreground hover:border-border hover:bg-accent"
                 onclick={() => {
                   devFeedback.buildPopoverOpen = false;
                   devFeedback.openTracker(issue.id);
                 }}
               >
-                <span class="dr-build-issue-id">{issue.id}</span>
-                <span class="dr-build-issue-title">{issue.title}</span>
+                <span class="shrink-0 text-3xs font-semibold text-warning tabular-nums">{issue.id}</span>
+                <span class="truncate">{issue.title}</span>
               </button>
             {:else}
-              <div class="dr-build-issue-row">
-                <span class="dr-build-issue-id">{issue.id}</span>
-                <span class="dr-build-issue-title">{issue.title}</span>
+              <div
+                class="flex w-full items-baseline gap-1.5 rounded-control border border-transparent bg-muted/50 px-2 py-1 text-left text-2xs text-foreground"
+              >
+                <span class="shrink-0 text-3xs font-semibold text-warning tabular-nums">{issue.id}</span>
+                <span class="truncate">{issue.title}</span>
               </div>
             {/if}
           </li>
@@ -140,8 +166,8 @@
   </div>
 
   {#if devFeedback.buildSummary && devFeedback.buildSummary.missingVerifyCount > 0}
-    <div class="dr-build-foot">
-      <span class="dr-build-muted">
+    <div class="mt-2.5 flex items-center justify-between gap-1.5 border-t border-border pt-2">
+      <span class="text-2xs text-muted-foreground">
         <Copy
           id={devFeedback.buildSummary.missingVerifyCount === 1 ? "dev.build.missing_one" : "dev.build.missing_other"}
           params={{ count: devFeedback.buildSummary.missingVerifyCount }}
@@ -150,7 +176,7 @@
       {#if devFeedback.canOpenTracker}
         <button
           type="button"
-          class="dr-build-tracker"
+          class="h-5.5 cursor-pointer rounded-control border border-border bg-card px-2 text-2xs font-medium text-foreground hover:bg-accent hover:text-accent-foreground"
           onclick={() => {
             devFeedback.buildPopoverOpen = false;
             devFeedback.openTracker();
@@ -162,232 +188,3 @@
     </div>
   {/if}
 </div>
-
-<style>
-  .dr-build-pop {
-    position: fixed;
-    bottom: 70px;
-    right: 8px;
-    z-index: 94;
-    width: min(336px, calc(100vw - 16px));
-    padding: 12px;
-    border-radius: 14px;
-    border: 1px solid #3f3f46;
-    background: rgba(10, 10, 10, 0.96);
-    color: #f4f4f5;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
-    backdrop-filter: blur(12px);
-    font-family:
-      ui-sans-serif,
-      system-ui,
-      -apple-system,
-      sans-serif;
-    box-sizing: border-box;
-  }
-  .dr-build-head,
-  .dr-build-badges,
-  .dr-build-row,
-  .dr-build-section-head,
-  .dr-build-foot {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .dr-build-head,
-  .dr-build-row,
-  .dr-build-section-head,
-  .dr-build-foot {
-    justify-content: space-between;
-  }
-  .dr-build-head {
-    margin-bottom: 8px;
-  }
-  .dr-build-title {
-    font-size: 12px;
-    font-weight: 600;
-  }
-  .dr-build-tag {
-    padding: 1px 6px;
-    border-radius: 9999px;
-    border: 1px solid #3f3f46;
-    background: #18181b;
-    color: #d4d4d8;
-    font-size: 10px;
-    font-weight: 500;
-  }
-  .dr-build-tag-branch {
-    border-color: rgba(251, 191, 36, 0.45);
-    background: rgba(251, 191, 36, 0.14);
-    color: #fcd34d;
-  }
-  .dr-build-close {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border: none;
-    border-radius: 6px;
-    background: transparent;
-    color: #a1a1aa;
-    cursor: pointer;
-  }
-  .dr-build-close:hover {
-    background: #27272a;
-    color: #f4f4f5;
-  }
-  .dr-build-meta {
-    padding: 8px 10px;
-    border-radius: 8px;
-    border: 1px solid #27272a;
-    background: #141416;
-    margin-bottom: 10px;
-  }
-  .dr-build-branch {
-    font-size: 12px;
-    font-weight: 600;
-    color: #fafafa;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .dr-build-sha {
-    flex-shrink: 0;
-    padding: 2px 6px;
-    border-radius: 6px;
-    border: 1px solid #3f3f46;
-    background: #18181b;
-    color: #d4d4d8;
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
-    cursor: pointer;
-  }
-  .dr-build-sha:hover {
-    background: #27272a;
-    color: #fafafa;
-  }
-  .dr-build-subject {
-    margin: 5px 0 0;
-    font-size: 11px;
-    line-height: 1.4;
-    color: #a1a1aa;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .dr-build-section-head {
-    font-size: 11px;
-    font-weight: 500;
-    color: #a1a1aa;
-    margin-bottom: 6px;
-  }
-  .dr-build-num {
-    font-variant-numeric: tabular-nums;
-    color: #e4e4e7;
-  }
-  .dr-build-muted {
-    margin: 0;
-    font-size: 11px;
-    color: #71717a;
-  }
-  .dr-build-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    max-height: 180px;
-    overflow-y: auto;
-  }
-  .dr-build-item {
-    min-width: 0;
-  }
-  .dr-build-issue-btn,
-  .dr-build-issue-row {
-    width: 100%;
-    display: flex;
-    align-items: baseline;
-    gap: 6px;
-    padding: 5px 7px;
-    border-radius: 7px;
-    border: 1px solid transparent;
-    background: #18181b;
-    color: #e4e4e7;
-    text-align: left;
-    font-size: 11px;
-    box-sizing: border-box;
-  }
-  .dr-build-issue-btn {
-    cursor: pointer;
-  }
-  .dr-build-issue-btn:hover {
-    border-color: #3f3f46;
-    background: #27272a;
-  }
-  .dr-build-issue-id {
-    flex-shrink: 0;
-    font-size: 10px;
-    font-weight: 600;
-    color: #fcd34d;
-    font-variant-numeric: tabular-nums;
-  }
-  .dr-build-issue-title {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .dr-build-foot {
-    margin-top: 10px;
-    padding-top: 8px;
-    border-top: 1px solid #27272a;
-  }
-  .dr-build-tracker {
-    height: 22px;
-    padding: 0 8px;
-    border-radius: 6px;
-    border: 1px solid #3f3f46;
-    background: #18181b;
-    color: #e4e4e7;
-    font-size: 11px;
-    font-weight: 500;
-    cursor: pointer;
-  }
-  .dr-build-tracker:hover {
-    background: #27272a;
-  }
-  .dr-build-staged {
-    padding: 8px 10px;
-    border-radius: 8px;
-    border: 1px solid rgba(251, 191, 36, 0.35);
-    background: rgba(251, 191, 36, 0.08);
-    margin-bottom: 10px;
-  }
-  .dr-build-sha-static {
-    flex-shrink: 0;
-    font-size: 11px;
-    color: #d4d4d8;
-    font-variant-numeric: tabular-nums;
-  }
-  .dr-build-restart {
-    margin-top: 8px;
-    width: 100%;
-    height: 26px;
-    border-radius: 7px;
-    border: 1px solid rgba(251, 191, 36, 0.7);
-    background: #fbbf24;
-    color: #09090b;
-    font-size: 11px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .dr-build-restart:hover {
-    background: #fcd34d;
-  }
-  .dr-build-restart:disabled {
-    opacity: 0.75;
-  }
-</style>

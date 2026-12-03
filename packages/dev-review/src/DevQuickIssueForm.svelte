@@ -1,7 +1,7 @@
 <script lang="ts">
   import { isVideoAssetExt } from "@context/issues/core";
+  import { Icon } from "@context/ui";
   import { onMount } from "svelte";
-  import DrIcon from "./DrIcon.svelte";
   import { devFeedback } from "./feedback.svelte";
   import { bakePendingShots, readImageFiles } from "./pending-shots.ts";
   import { quickDraft } from "./quick-draft.svelte.ts";
@@ -112,7 +112,7 @@
 
 <form
   bind:this={formEl}
-  class="dr-quick"
+  class="mb-2.5 flex flex-col gap-1.5"
   onsubmit={(e) => {
     e.preventDefault();
     void submitQuick();
@@ -125,7 +125,7 @@
     bind:this={inputEl}
     type="text"
     placeholder="File an issue or idea (⌘Enter to add, paste images)"
-    class="dr-input"
+    class="h-7.5 w-full rounded-control border border-input bg-background px-2 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-ring"
     bind:value={quickDraft.note}
     onpaste={(e) => void onPaste(e)}
   />
@@ -134,7 +134,7 @@
     type="file"
     accept="image/*"
     multiple
-    class="dr-file-hidden"
+    class="hidden"
     tabindex={-1}
     aria-hidden="true"
     onchange={(e) => void onFilesPicked(e)}
@@ -161,143 +161,73 @@
         : undefined}
     />
   {/if}
-  <div class="dr-quick-row">
+  <div class="flex items-center gap-1">
     {#if devFeedback.canCapture}
       <button
         type="button"
-        class="dr-chip dr-chip-icon"
+        class="inline-flex h-6 cursor-pointer items-center gap-1 whitespace-nowrap rounded-control border border-border bg-transparent px-1.5 text-2xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
         data-add-shot-btn="true"
         title={quickDraft.count > 0 ? "Capture and attach another screenshot" : "Capture a screenshot of this window"}
         onclick={() => void addWindowShot()}
       >
         {#if quickDraft.count > 0}
-          <DrIcon name="plus" strokeWidth={2.2} />
+          <Icon name="plus" size={12} strokeWidth={2.2} />
           <span>Add shot</span>
         {:else}
-          <DrIcon name="camera" />
+          <Icon name="camera" size={12} />
           <span>Shot</span>
         {/if}
       </button>
       <button
         type="button"
-        class="dr-chip dr-chip-icon"
+        class="inline-flex h-6 cursor-pointer items-center gap-1 whitespace-nowrap rounded-control border border-border bg-transparent px-1.5 text-2xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
         data-add-region-btn="true"
         title="Drag a region on the page to attach a highlighted screenshot"
         onclick={addRegionShot}
       >
-        <DrIcon name="scan" />
+        <Icon name="scan" size={12} />
         <span>Region</span>
       </button>
     {:else}
       <button
         type="button"
-        class="dr-chip dr-chip-icon"
+        class="inline-flex h-6 cursor-pointer items-center gap-1 whitespace-nowrap rounded-control border border-border bg-transparent px-1.5 text-2xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
         data-add-shot-btn="true"
         title="Attach image files (or paste with ⌘V)"
         onclick={() => fileInputEl?.click()}
       >
-        <DrIcon name="plus" strokeWidth={2.2} />
+        <Icon name="plus" size={12} strokeWidth={2.2} />
         <span>{quickDraft.count > 0 ? "Add image" : "Image"}</span>
       </button>
     {/if}
     {#if devFeedback.canCaptureVideo}
       <button
         type="button"
-        class="dr-chip dr-chip-icon"
+        class="inline-flex h-6 cursor-pointer items-center gap-1 whitespace-nowrap rounded-control border border-border bg-transparent px-1.5 text-2xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
         title="Record a short cropped video of an area"
         onclick={addVideoShot}
       >
-        <DrIcon name="video" />
+        <Icon name="video" size={12} />
         <span>Video</span>
       </button>
     {/if}
-    <span class="dr-row-spacer"></span>
+    <span class="flex-1"></span>
     <button
       type="button"
       aria-pressed={quickDraft.later}
-      class="dr-chip {quickDraft.later ? 'dr-chip-active' : ''}"
+      class="h-6 cursor-pointer whitespace-nowrap rounded-control border px-2 text-2xs {quickDraft.later
+        ? 'border-primary bg-primary font-semibold text-primary-foreground'
+        : 'border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground'}"
       onclick={() => (quickDraft.later = !quickDraft.later)}
     >
       Later
     </button>
-    <button type="submit" disabled={saving || !quickDraft.note.trim()} class="dr-add">
+    <button
+      type="submit"
+      disabled={saving || !quickDraft.note.trim()}
+      class="h-6 cursor-pointer rounded-control bg-primary px-2.5 text-2xs font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-default disabled:opacity-40"
+    >
       {quickDraft.later ? "Park" : "Add"}
     </button>
   </div>
 </form>
-
-<style>
-  .dr-quick {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-bottom: 10px;
-  }
-  .dr-file-hidden {
-    display: none;
-  }
-  .dr-input {
-    width: 100%;
-    height: 30px;
-    box-sizing: border-box;
-    border-radius: 6px;
-    border: 1px solid #3f3f46;
-    background: #18181b;
-    color: #f4f4f5;
-    font-size: 12px;
-    padding: 0 8px;
-    outline: none;
-  }
-  .dr-quick-row {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-  }
-  .dr-row-spacer {
-    flex: 1;
-  }
-  .dr-chip {
-    height: 24px;
-    padding: 0 8px;
-    border-radius: 6px;
-    border: 1px solid #3f3f46;
-    background: transparent;
-    color: #d4d4d8;
-    font-family: inherit;
-    font-size: 11px;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .dr-chip:hover {
-    background: #27272a;
-    color: #ffffff;
-  }
-  .dr-chip-icon {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 0 7px;
-  }
-  .dr-chip-active {
-    background: #f4f4f5;
-    color: #09090b;
-    border-color: #f4f4f5;
-    font-weight: 600;
-  }
-  .dr-add {
-    height: 24px;
-    padding: 0 10px;
-    border-radius: 6px;
-    border: none;
-    background: #f4f4f5;
-    color: #09090b;
-    font-family: inherit;
-    font-size: 11px;
-    font-weight: 500;
-    cursor: pointer;
-  }
-  .dr-add:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-</style>

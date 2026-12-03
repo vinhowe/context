@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Minimal zero-CSS-dep Vercel-style dev inspector, agent feedback pin queue, and optional copy provenance overlay for Svelte 5 + Vite apps.",
+  "description": "Dev inspector, agent feedback pin queue, and copy provenance overlay for Svelte 5 + Vite apps (Tailwind v4 + @context/ui-theme + @context/ui).",
   "exports": {
     ".": {
       "svelte": "./src/index.ts",
@@ -17,7 +17,8 @@
     "test:all": "node --test src/*.test.ts"
   },
   "dependencies": {
-    "@context/issues": "workspace:*"
+    "@context/issues": "workspace:*",
+    "@context/ui": "workspace:*"
   },
   "peerDependencies": {
     "svelte": "^5.0.0",

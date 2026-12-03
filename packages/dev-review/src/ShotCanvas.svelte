@@ -66,9 +66,9 @@
   const visibleBoxes = $derived(liveBox ? [...boxes, liveBox] : boxes);
 </script>
 
-<div class="dr-canvas-outer">
+<div class="flex justify-center overflow-hidden rounded-control bg-muted">
   <div
-    class="dr-canvas-stage"
+    class="relative inline-block cursor-crosshair select-none touch-none leading-none"
     role="application"
     aria-label="Drag on screenshot to highlight a region"
     onpointerdown={onDown}
@@ -81,14 +81,19 @@
       src={previewUrl}
       alt="Attached screenshot"
       draggable="false"
-      class="dr-canvas-img"
+      class="pointer-events-none block h-auto max-w-full"
       style="max-height: {maxHeightPx}px;"
     />
     {#if visibleBoxes.length > 0}
-      <svg class="dr-canvas-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <svg
+        class="pointer-events-none absolute inset-0 size-full"
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
         <path
           fill-rule="evenodd"
-          fill={mode === "crop" ? "rgba(0, 0, 0, 0.58)" : "rgba(0, 0, 0, 0.38)"}
+          class={mode === "crop" ? "fill-black/58" : "fill-black/38"}
           d={`M0 0H100V100H0Z ${visibleBoxes.map((b) => `M${String(b.x * 100)} ${String(b.y * 100)}h${String(b.w * 100)}v${String(b.h * 100)}h${String(-b.w * 100)}Z`).join(" ")}`}
         />
         {#each visibleBoxes as b, idx (idx)}
@@ -97,8 +102,7 @@
             y={b.y * 100}
             width={b.w * 100}
             height={b.h * 100}
-            fill="none"
-            stroke="#fbbf24"
+            class="fill-none stroke-warning"
             stroke-width="2"
             vector-effect="non-scaling-stroke"
           />
@@ -107,34 +111,3 @@
     {/if}
   </div>
 </div>
-
-<style>
-  .dr-canvas-outer {
-    display: flex;
-    justify-content: center;
-    background: #141416;
-    border-radius: 6px;
-    overflow: hidden;
-  }
-  .dr-canvas-stage {
-    position: relative;
-    display: inline-block;
-    cursor: crosshair;
-    user-select: none;
-    touch-action: none;
-    line-height: 0;
-  }
-  .dr-canvas-img {
-    display: block;
-    max-width: 100%;
-    height: auto;
-    pointer-events: none;
-  }
-  .dr-canvas-svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-  }
-</style>
