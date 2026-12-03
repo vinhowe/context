@@ -41,7 +41,7 @@ final class ContextLogo3DEngine {
   private static let invSpring = ToolbarSpringParams(k: 180, d: 26, epsV: 1e-3, epsVel: 2e-3)
 
   private static let maxLogoTiltRad: Float = 18.0 * .pi / 180.0
-  private static let restAwake: Float = 0.16
+  private static let restAwake: Float = 0.46
   private static let hoverAwake: Float = 1.0
   private static let shadowOpacity: Float = 0.65
 

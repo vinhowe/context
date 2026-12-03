@@ -90,7 +90,7 @@ class TubeMeshBuilder {
       for (let sl = 0; sl < slices; sl++) {
         const a = base + st * stride + sl;
         const b = a + stride;
-        this.indices.push(a, b, a + 1, a + 1, b, b + 1);
+        this.indices.push(a, a + 1, b, a + 1, b + 1, b);
       }
     }
   }
