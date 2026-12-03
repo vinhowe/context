@@ -30,6 +30,8 @@ export interface LiveDrawableEntry {
   bindGroup: unknown;
   texW: number;
   texH: number;
+  baseTexture: GpuTextureLike | null;
+  baseBindGroup: unknown;
 }
 
 /** True when the browser supports live interactive WebGPU HTML-in-Canvas with `updateElementGeometry`. */
@@ -270,6 +272,8 @@ export class LiveDrawableStore {
       bindGroup: null,
       texW: 0,
       texH: 0,
+      baseTexture: null,
+      baseBindGroup: null,
     };
     this.byId.set(nodeId, entry);
     this.byEl.set(element, entry);
@@ -339,6 +343,9 @@ export class LiveDrawableStore {
   rebindPipeline(device: GpuDeviceLike, pipeline: GpuPipelineLike, sampler: unknown): void {
     for (const entry of this.byId.values()) {
       if (entry.texture) entry.bindGroup = makeImageTextureBindGroup(device, pipeline, sampler, entry.texture);
+      if (entry.baseTexture) {
+        entry.baseBindGroup = makeImageTextureBindGroup(device, pipeline, sampler, entry.baseTexture);
+      }
     }
   }
 
@@ -351,5 +358,8 @@ export class LiveDrawableStore {
     entry.texture?.destroy();
     entry.texture = null;
     entry.bindGroup = null;
+    entry.baseTexture?.destroy();
+    entry.baseTexture = null;
+    entry.baseBindGroup = null;
   }
 }

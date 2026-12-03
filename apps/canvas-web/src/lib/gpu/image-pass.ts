@@ -32,7 +32,7 @@ import {
   IMAGE_STATE_MISSING,
   IMAGE_STATE_TEXTURE,
 } from "./image-shader.ts";
-import type { LiveDrawableUvRect } from "./live-drawable-slice.ts";
+import { collectVisibleQuadUvByTexId, type LiveDrawableUvRect } from "./live-drawable-slice.ts";
 import { selectPhotoLodBucket, upgradePhotoLodBucketIfNeeded } from "./photo-lod.ts";
 import type { FrameView, MediaRenderContext } from "./types.ts";
 import { isLinearSurfaceFormat } from "./webgpu-helpers.ts";
@@ -52,6 +52,7 @@ export class ImagePass {
   private readonly cache: ImageTextureCache;
   private readonly statusReporter = new MediaStatusReporter();
   private readonly slotByTexId = new Map<number, ResolvedSlot>();
+  private readonly visibleUvByTexId = new Map<number, LiveDrawableUvRect>();
   private readonly visibleKeys = new Set<string>();
   private readonly desiredPhotoBucket = new Map<string, number>();
   private readonly inFlightPhotoUpgrade = new Map<string, number>();
@@ -150,6 +151,11 @@ export class ImagePass {
     this.visibleHdrCount = 0;
 
     this.refreshVisibleKeys(frame.imageAssets);
+    if (quadCount > 0 && frame.imageAssets.some((d) => d.kind === "widget_html")) {
+      collectVisibleQuadUvByTexId(frame.imageQuads, quadCount, frame, this.visibleUvByTexId);
+    } else {
+      this.visibleUvByTexId.clear();
+    }
     this.slotByTexId.clear();
     for (const desc of frame.imageAssets) this.slotByTexId.set(desc.texture_id, this.resolveAsset(desc));
     if (quadCount === 0) return;
@@ -197,11 +203,13 @@ export class ImagePass {
     if (desc.kind === "media_image") return this.resolveMediaImage(desc);
     if (desc.kind === "media_pdf_page") return this.resolvePdfPage(desc);
     if (desc.kind === "widget_html") {
-      const slot = this.gpu.liveFrames.resolve(desc.node_id) ?? this.gpu.htmlInCanvas?.resolve(desc);
+      const visibleUv = this.visibleUvByTexId.get(desc.texture_id);
+      const hasSnapshot = Boolean(desc.data_url && isSafeImageDataUrl(desc.data_url));
+      const slot =
+        this.gpu.liveFrames.resolve(desc.node_id, visibleUv, !hasSnapshot) ??
+        this.gpu.htmlInCanvas?.resolve(desc, visibleUv);
       if (slot) return slot;
-      return desc.data_url && isSafeImageDataUrl(desc.data_url)
-        ? this.resolveWidgetSnapshot(desc)
-        : this.fallbackSlot(IMAGE_STATE_LOADING);
+      return hasSnapshot ? this.resolveWidgetSnapshot(desc) : this.fallbackSlot(IMAGE_STATE_LOADING);
     }
     return this.resolveWidgetSnapshot(desc);
   }

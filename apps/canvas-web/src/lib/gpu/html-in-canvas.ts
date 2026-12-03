@@ -1,9 +1,10 @@
 import type { ImageAssetDescriptor } from "../wasm/types.ts";
+import { isSafeImageDataUrl } from "../wasm/widget-types.ts";
 import { type LiveDrawableEntry, LiveDrawableStore } from "./html-in-canvas-live.ts";
 import { captureGpuTextureDataUrl } from "./html-snapshot-capture.ts";
 import { makeImageTextureBindGroup, type ResolvedSlot } from "./image-assets.ts";
 import { IMAGE_STATE_TEXTURE } from "./image-shader.ts";
-import { isFullUvRect, type LiveDrawableUvRect } from "./live-drawable-slice.ts";
+import { isFullUvRect, type LiveDrawableUvRect, uvRectCovers } from "./live-drawable-slice.ts";
 import {
   TEX_USAGE_COPY_DST,
   TEX_USAGE_COPY_SRC,
@@ -132,15 +133,15 @@ export class HtmlInCanvasPool {
     this.live.rebindPipeline(this.deps.device, pipeline, this.deps.sampler);
   }
 
-  resolve(desc: ImageAssetDescriptor): ResolvedSlot | null {
+  resolve(desc: ImageAssetDescriptor, visibleUv?: LiveDrawableUvRect): ResolvedSlot | null {
     if (this.disposed || !desc.node_id) return null;
     const liveEntry = this.live.get(desc.node_id);
     if (!liveEntry?.ready) return null;
     if (liveEntry.awaitingPaintForSlice && liveEntry.texture && liveEntry.bindGroup) {
-      return this.toResolvedSlot(liveEntry);
+      return this.toResolvedSlot(liveEntry, visibleUv, desc.data_url);
     }
     if (this.uploadSlotTexture(liveEntry) && liveEntry.bindGroup) {
-      return this.toResolvedSlot(liveEntry);
+      return this.toResolvedSlot(liveEntry, visibleUv, desc.data_url);
     }
     return null;
   }
@@ -152,10 +153,18 @@ export class HtmlInCanvasPool {
     this.live.dispose();
   }
 
-  private toResolvedSlot(entry: LiveDrawableEntry): ResolvedSlot {
-    return isFullUvRect(entry.uploadedUvRect)
-      ? { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup }
-      : { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup, uvRect: entry.uploadedUvRect };
+  private toResolvedSlot(
+    entry: LiveDrawableEntry,
+    visibleUv?: LiveDrawableUvRect,
+    snapshotUrl?: string | null,
+  ): ResolvedSlot | null {
+    if (isFullUvRect(entry.uploadedUvRect)) return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup };
+    if (!visibleUv || uvRectCovers(entry.uploadedUvRect, visibleUv)) {
+      return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup, uvRect: entry.uploadedUvRect };
+    }
+    if (entry.baseBindGroup) return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.baseBindGroup };
+    if (snapshotUrl && isSafeImageDataUrl(snapshotUrl)) return null;
+    return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup, uvRect: entry.uploadedUvRect };
   }
 
   private uploadDirtyLiveEntries(): void {
@@ -164,7 +173,26 @@ export class HtmlInCanvasPool {
     }
   }
 
-  private ensureSlotTexture(slot: LiveDrawableEntry, w: number, h: number): boolean {
+  private prepareSlotForSliceTransition(slot: LiveDrawableEntry, nextIsFull: boolean): void {
+    if (nextIsFull) {
+      slot.baseTexture?.destroy();
+      slot.baseTexture = null;
+      slot.baseBindGroup = null;
+      return;
+    }
+    if (slot.texture && isFullUvRect(slot.uploadedUvRect)) {
+      slot.baseTexture?.destroy();
+      slot.baseTexture = slot.texture;
+      slot.baseBindGroup = slot.bindGroup;
+      slot.texture = null;
+      slot.bindGroup = null;
+      slot.texW = 0;
+      slot.texH = 0;
+    }
+  }
+
+  private ensureSlotTexture(slot: LiveDrawableEntry, w: number, h: number, nextIsFull: boolean): boolean {
+    this.prepareSlotForSliceTransition(slot, nextIsFull);
     const sizeChanged = slot.texW !== w || slot.texH !== h || slot.texture === null;
     if (!sizeChanged) return false;
     slot.texture?.destroy();
@@ -230,7 +258,7 @@ export class HtmlInCanvasPool {
     const resolved = this.resolveUploadSource(slot.element);
     if (!resolved) return slot.texture !== null && slot.bindGroup !== null;
     try {
-      this.ensureSlotTexture(slot, resolved.size.w, resolved.size.h);
+      this.ensureSlotTexture(slot, resolved.size.w, resolved.size.h, isFullUvRect(slot.pendingUvRect));
       if (!slot.texture) return false;
       drawFn.call(this.deps.device.queue, { source: resolved.source }, { texture: slot.texture });
       slot.needsUpload = false;

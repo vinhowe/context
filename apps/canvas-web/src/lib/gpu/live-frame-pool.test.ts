@@ -273,10 +273,17 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
     assert.equal(pool.resolve("vf1")?.state, IMAGE_STATE_TEXTURE);
     assert.equal(pool.resolve("vf1")?.uvRect, undefined);
 
-    // Clipped VideoFrame uploads attach uvRect atomically to resolved WebGPU slots.
+    // Clipped VideoFrame uploads keep the full-frame base texture intact and serve detail only when covered.
     const clipped = { u0: 0.25, v0: 0.25, u1: 0.75, v1: 0.75 };
     assert.equal(pool.uploadVideoFrame("vf1", fakeFrame, 3, clipped), true);
-    assert.deepEqual(pool.resolve("vf1")?.uvRect, clipped);
+    assert.equal(textures[0].destroyed, false);
+    assert.equal(textures.length, 2);
+    assert.deepEqual(pool.resolve("vf1", { u0: 0.3, v0: 0.3, u1: 0.7, v1: 0.7 })?.uvRect, clipped);
+    // Zooming out past the detail slice falls back instantaneously to the full-frame base (no edge smearing).
+    const zoomedOutSlot = pool.resolve("vf1", { u0: 0, v0: 0, u1: 1, v1: 1 });
+    assert.ok(zoomedOutSlot);
+    assert.equal(zoomedOutSlot.state, IMAGE_STATE_TEXTURE);
+    assert.equal(zoomedOutSlot.uvRect, undefined);
     assert.deepEqual(pool.stats(), {
       activeCount: 1,
       videoUploads: 2,
@@ -284,16 +291,21 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
       lastUploadError: null,
     });
 
+    // Returning to a full-frame paint destroys the temporary detail slice texture and updates base.
+    assert.equal(pool.uploadVideoFrame("vf1", fakeFrame, 4), true);
+    assert.equal(textures[1]?.destroyed, true);
+    assert.equal(pool.resolve("vf1", { u0: 0, v0: 0, u1: 1, v1: 1 })?.uvRect, undefined);
+
     // Stale VideoFrame is closed and dropped without copying.
     assert.equal(pool.uploadVideoFrame("vf1", fakeFrame, 1), false);
-    assert.equal(closed, 3);
-    assert.equal(copies.length, 2);
+    assert.equal(closed, 4);
+    assert.equal(copies.length, 3);
 
     // Failed copy records both failedUploads count and lastUploadError reason.
     device.queue.copyExternalImageToTexture = () => {
       throw new Error("detached VideoFrame");
     };
-    assert.equal(pool.uploadVideoFrame("vf1", fakeFrame, 4), false);
+    assert.equal(pool.uploadVideoFrame("vf1", fakeFrame, 5), false);
     assert.equal(pool.stats().failedUploads, 1);
     assert.equal(pool.stats().lastUploadError, "detached VideoFrame");
 
