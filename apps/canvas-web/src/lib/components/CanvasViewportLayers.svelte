@@ -5,6 +5,7 @@
   import ConnectorLabelLayer from "#lib/components/ConnectorLabelLayer.svelte";
   import SectionLayer from "#lib/components/SectionLayer.svelte";
   import WidgetLayer from "#lib/components/WidgetLayer.svelte";
+  import WidgetTitleOverlay from "#lib/components/WidgetTitleOverlay.svelte";
 
   const { session }: { session: CanvasSessionController } = $props();
   let overlayCanvasEl: HTMLCanvasElement | undefined = $state();
@@ -31,6 +32,12 @@
   editingConnectorId={session.editingConnectorId}
   onCommitLabel={session.commitConnectorLabel}
   onCancelEdit={session.cancelConnectorEdit}
+/>
+<WidgetTitleOverlay
+  widgets={session.widgetView.widgets}
+  editingWidgetId={session.editingWidgetId}
+  onCommitTitle={session.commitWidgetTitle}
+  onCancelEdit={session.cancelWidgetEdit}
 />
 <WidgetLayer
   widgets={session.widgetView.widgets}

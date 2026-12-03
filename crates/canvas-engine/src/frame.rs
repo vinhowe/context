@@ -18,7 +18,7 @@ use crate::presence::PeerTracker;
 use crate::scene::EffectiveScene;
 use crate::slug::SlugGlyphCache;
 use crate::spatial::{InkTessCache, SpatialIndex};
-use crate::state::{CreatingConnectorState, InputModality, ToolMode, ToolState};
+use crate::state::{CreatingConnectorState, InlineEditState, InputModality, ToolMode, ToolState};
 use crate::widget_header::widget_header_intersects;
 use canvas_math::{Camera, LinearRgb, Oklch, Rect, Vec2};
 use canvas_schema::{ConnectorCap, DraftRectKind, InkStroke, Node, NodeId, NodeKind, TextSizing};
@@ -333,11 +333,11 @@ pub(crate) struct ScreenRect {
 }
 
 impl ScreenRect {
-    fn intersects(self, other: Self) -> bool {
-        self.min_x <= other.max_x
-            && self.max_x >= other.min_x
-            && self.min_y <= other.max_y
-            && self.max_y >= other.min_y
+    fn intersects(self, o: Self) -> bool {
+        self.min_x <= o.max_x
+            && self.max_x >= o.min_x
+            && self.min_y <= o.max_y
+            && self.max_y >= o.min_y
     }
 }
 
@@ -374,8 +374,7 @@ pub struct FrameInput<'a, T: TextCrdt> {
     pub hover_screen: Option<Vec2>,
     pub tool_mode: ToolMode,
     pub input_modality: InputModality,
-    pub editing_section: Option<&'a NodeId>,
-    pub editing_connector: Option<&'a NodeId>,
+    pub inline_edit: &'a InlineEditState,
     pub html_in_canvas_enabled: bool,
 }
 
@@ -513,8 +512,7 @@ impl FrameScratch {
             tool_mode: input.tool_mode,
             input_modality: input.input_modality,
             editing_id,
-            editing_section: input.editing_section,
-            editing_connector: input.editing_connector,
+            inline_edit: input.inline_edit,
             html_in_canvas_enabled: input.html_in_canvas_enabled,
         };
         crate::pack_viewport::pack_viewport_frame(
@@ -1212,6 +1210,7 @@ mod tests {
         let media_statuses = HashMap::new();
         let selection = BTreeSet::new();
         let paused_widgets = BTreeSet::new();
+        let inline_edit = InlineEditState::default();
         let mut input = FrameInput {
             doc: &doc,
             text: &text,
@@ -1232,8 +1231,7 @@ mod tests {
             hover_screen: None,
             tool_mode: ToolMode::Select,
             input_modality: InputModality::Fine,
-            editing_section: None,
-            editing_connector: None,
+            inline_edit: &inline_edit,
             html_in_canvas_enabled: false,
         };
 

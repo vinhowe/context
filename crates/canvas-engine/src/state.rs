@@ -287,3 +287,11 @@ pub enum ToolState {
         node_id: NodeId,
     },
 }
+
+/// Active host-shell inline text overlays (hidden from GPU pill rendering while open).
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct InlineEditState {
+    pub section: Option<NodeId>,
+    pub connector: Option<NodeId>,
+    pub widget: Option<NodeId>,
+}

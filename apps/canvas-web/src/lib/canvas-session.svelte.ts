@@ -67,6 +67,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   contextMenu = $state<CanvasContextMenuState | null>(null);
   editingSectionId = $state<string | null>(null);
   editingConnectorId = $state<string | null>(null);
+  editingWidgetId = $state<string | null>(null);
   vimSubMode = $state<VimSubMode | null>(null);
   hud = $state<CanvasHudState>(DEFAULT_HUD_STATE);
   view = $state<CanvasOverlaySnapshot>(EMPTY_OVERLAY_SNAPSHOT);
@@ -193,6 +194,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
     this.view.editSession !== null ||
       this.editingSectionId !== null ||
       this.editingConnectorId !== null ||
+      this.editingWidgetId !== null ||
       this.widgetView.active !== null,
   );
 
@@ -293,6 +295,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
     this.widgetView = EMPTY_WIDGET_VIEW;
     this.setInlineEdit("section", null, false);
     this.setInlineEdit("connector", null, false);
+    this.setInlineEdit("widget", null, false);
     this.contextMenu = null;
     this.hoverPos = null;
     this.vimSubMode = null;
@@ -311,18 +314,10 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   };
   readonly openPalette = (): void => this.togglePalette(true);
   readonly closePalette = (): void => this.togglePalette(false);
-  readonly openSwitcher = (): void => {
-    this.switcherOpen = true;
-  };
-  readonly closeSwitcher = (): void => {
-    this.switcherOpen = false;
-  };
-  readonly openShare = (): void => {
-    this.shareOpen = true;
-  };
-  readonly closeShare = (): void => {
-    this.shareOpen = false;
-  };
+  readonly openSwitcher = (): void => void (this.switcherOpen = true);
+  readonly closeSwitcher = (): void => void (this.switcherOpen = false);
+  readonly openShare = (): void => void (this.shareOpen = true);
+  readonly closeShare = (): void => void (this.shareOpen = false);
 
   readonly runMenuAction = (actionId: string): void => this.runAction(actionId, "menu");
   readonly runPaletteAction = (actionId: string): void => this.runAction(actionId, "palette");
@@ -331,14 +326,11 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   readonly cancelSectionEdit = (): void => this.setInlineEdit("section", null);
   readonly commitConnectorLabel = (id: string, label: string): void => this.commitInlineEdit("connector", id, label);
   readonly cancelConnectorEdit = (): void => this.setInlineEdit("connector", null);
+  readonly commitWidgetTitle = (id: string, title: string): void => this.commitInlineEdit("widget", id, title);
+  readonly cancelWidgetEdit = (): void => this.setInlineEdit("widget", null);
 
-  readonly closeContextMenu = (): void => {
-    this.contextMenu = null;
-  };
-
-  readonly dismissDeletedNotice = (): void => {
-    this.meta = { ...this.meta, deletedNotice: null };
-  };
+  readonly closeContextMenu = (): void => void (this.contextMenu = null);
+  readonly dismissDeletedNotice = (): void => void (this.meta = { ...this.meta, deletedNotice: null });
 
   readonly selectBoard = (boardId: string): void => {
     this.meta = { ...this.meta, deletedNotice: null };
@@ -354,17 +346,29 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   readonly searchPaletteActions = (query: string): ActionDescriptor[] =>
     filterPaletteActions(this.bridge, query, this.isApple);
 
-  readonly setInlineEdit = (kind: "section" | "connector", id: string | null, shouldMarkDirty = true): void => {
+  readonly setInlineEdit = (
+    kind: "section" | "connector" | "widget",
+    id: string | null,
+    shouldMarkDirty = true,
+  ): void => {
     const next = syncInlineEdit(this.bridge, kind, id, shouldMarkDirty ? this.markDirty : undefined);
     if (kind === "section") this.editingSectionId = next;
-    else this.editingConnectorId = next;
+    else if (kind === "connector") this.editingConnectorId = next;
+    else this.editingWidgetId = next;
   };
 
-  readonly commitInlineEdit = (kind: "section" | "connector", id: string, value: string): void => {
-    if ((kind === "section" ? this.editingSectionId : this.editingConnectorId) !== id) return;
+  readonly commitInlineEdit = (kind: "section" | "connector" | "widget", id: string, value: string): void => {
+    const cur =
+      kind === "section"
+        ? this.editingSectionId
+        : kind === "connector"
+          ? this.editingConnectorId
+          : this.editingWidgetId;
+    if (cur !== id) return;
     this.setInlineEdit(kind, null);
     if (kind === "section") this.styleActions.setSectionTitle(id, value);
-    else this.styleActions.setConnectorLabel(id, value);
+    else if (kind === "connector") this.styleActions.setConnectorLabel(id, value);
+    else this.styleActions.setWidgetTitle(id, value);
   };
 
   readonly editSelectedConnectorLabel = (): void => {
@@ -400,6 +404,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
       bridge: this.bridge,
       onEditSection: (id) => this.setInlineEdit("section", id),
       onEditConnector: (id) => this.setInlineEdit("connector", id),
+      onEditWidgetTitle: (id) => this.setInlineEdit("widget", id),
       onActivateWidget: (nodeId) => this.widgetCtrl.activateNode(nodeId),
       onEditSession: (editSession) => {
         this.view = { ...this.view, editSession };

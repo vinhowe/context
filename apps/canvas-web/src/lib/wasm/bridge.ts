@@ -80,6 +80,7 @@ export interface CanvasBridge {
   endWidgetInteraction(): void;
   setWidgetPaused(nodeId: string, paused: boolean): boolean;
   toggleWidgetPaused(nodeId: string): boolean;
+  setWidgetTitle(nodeId: string, title: string): boolean;
   createWidget(specJson: string): string | null;
   resizeNode(nodeId: string, width: number, height: number): boolean;
   updateWidgetState(nodeId: string, stateJson: string, summary?: string | null): boolean;

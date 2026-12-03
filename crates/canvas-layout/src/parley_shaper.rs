@@ -7,12 +7,13 @@
 //! whenever extra fallback fonts are registered).
 
 use crate::markdown::{
-    LayoutPill, LayoutRule, LayoutRun, PROSE_HALF_LEAD_EM, PROSE_LINE_HEIGHT_EM, RunKind,
-    SourceGlyphBox, ceil_char_boundary, floor_char_boundary,
+    LayoutPill, LayoutRule, LayoutRun, RunKind, SourceGlyphBox, ceil_char_boundary,
+    floor_char_boundary,
 };
 use crate::math::{MathGlyphItem, MathLayout, MathPathItem, MathRectItem, MathStrokeSegment};
 use crate::metrics::{
-    FontSpec, baseline_from_top_for_font, measure_text, optical_font_size, resolve_run_voice,
+    FontSpec, PROSE_HALF_LEAD_EM, PROSE_LINE_HEIGHT_EM, baseline_from_top_for_font, measure_text,
+    optical_font_size, resolve_run_voice, voice_spec,
 };
 use canvas_math::Rect;
 use canvas_schema::{CardStyle, TextAlign, TextFont, TextSizing};
@@ -1606,36 +1607,21 @@ fn map_range_to_orig(
 /// Canonical `fontique` family name for a [`TextFont`] voice.
 #[must_use]
 pub const fn voice_family_name(voice: TextFont) -> &'static str {
-    match voice {
-        TextFont::Sans => "DM Sans",
-        TextFont::Serif => "Source Serif Pro",
-        TextFont::Mono => "IBM Plex Mono",
-        TextFont::Sketch => "Comic Relief",
-        TextFont::Rounded => "Allo",
-    }
+    voice_spec(voice).family
 }
 
-const fn weight_for(voice: TextFont, bold: bool) -> FontWeight {
+fn weight_for(voice: TextFont, bold: bool) -> FontWeight {
     if !bold {
         return FontWeight::NORMAL;
     }
-    match voice {
-        TextFont::Sketch => FontWeight::BOLD,
-        TextFont::Sans | TextFont::Serif | TextFont::Mono | TextFont::Rounded => {
-            FontWeight::SEMI_BOLD
-        }
-    }
+    FontWeight::new(f32::from(voice_spec(voice).bold_weight))
 }
 
 fn tracking_px(kind: RunKind, voice: TextFont, nominal_size: f64) -> f64 {
     if kind != RunKind::Heading {
         return 0.0;
     }
-    match voice {
-        TextFont::Sans | TextFont::Serif => -0.025 * nominal_size,
-        TextFont::Rounded => -0.01 * nominal_size,
-        TextFont::Mono | TextFont::Sketch => 0.0,
-    }
+    voice_spec(voice).heading_tracking_em * nominal_size
 }
 
 /// Strip `.ttf` or `.TTF` extension if present.

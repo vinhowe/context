@@ -5,6 +5,7 @@ import type { DecorationSet } from "@codemirror/view";
 import { createMarkdownParser } from "@context/editor";
 import { buildLiveDecorations, type LivePreviewConfig } from "./live-preview.ts";
 import { LiveMathWidget } from "./live-preview-math.ts";
+import { buildLivePreviewTheme } from "./live-preview-theme.ts";
 
 const TEST_CONFIG: LivePreviewConfig = {
   layoutMath: () => null,
@@ -101,5 +102,18 @@ void describe("live-preview AST & math decorations", () => {
       decos.some((d) => d.className === "italic"),
       false,
     );
+  });
+
+  void it("keeps serif headings in the editor's serif voice rather than overriding to sans", () => {
+    const ext = buildLivePreviewTheme(1, {
+      font: "serif",
+      base_font_size: 16,
+      align: "left",
+      chrome: "card",
+      sizing: "auto_height",
+    });
+    const serialized = JSON.stringify(ext);
+    assert.match(serialized, /var\(--font-serif\)/);
+    assert.doesNotMatch(serialized, /var\(--font-sans\)/);
   });
 });

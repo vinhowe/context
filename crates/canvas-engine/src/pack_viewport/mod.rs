@@ -20,7 +20,7 @@ use crate::scene::EffectiveScene;
 use crate::select::{SelectionChromeInput, project_frame_selection_chrome};
 use crate::slug::SlugGlyphCache;
 use crate::spatial::InkTessCache;
-use crate::state::{InputModality, ToolMode, ToolState};
+use crate::state::{InlineEditState, InputModality, ToolMode, ToolState};
 use canvas_layout::{CardLayout, RunKind, baseline_from_top_for_font};
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{Node, NodeId, NodeKind, TextFont};
@@ -78,8 +78,7 @@ pub(crate) struct PackEnv<'a, T: TextCrdt> {
     pub tool_mode: ToolMode,
     pub input_modality: InputModality,
     pub editing_id: Option<&'a NodeId>,
-    pub editing_section: Option<&'a NodeId>,
-    pub editing_connector: Option<&'a NodeId>,
+    pub inline_edit: &'a InlineEditState,
     pub html_in_canvas_enabled: bool,
 }
 
@@ -169,7 +168,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
 
     #[expect(clippy::cast_possible_truncation, reason = "GPU pill f32")]
     fn pack_section_header_pill(&mut self, node: &Node) {
-        if self.env.editing_section == Some(&node.id) {
+        if self.env.inline_edit.section.as_ref() == Some(&node.id) {
             return;
         }
         let NodeKind::Section { title, fill } = &node.kind else {
@@ -302,7 +301,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         );
         if let Some(lbl) = label
             && !lbl.is_empty()
-            && self.env.editing_connector != Some(&node.id)
+            && self.env.inline_edit.connector.as_ref() != Some(&node.id)
         {
             self.pack_connector_label_pill(node, connector_midpoint(&route), lbl);
         }
