@@ -5,7 +5,9 @@
 import { tick } from "svelte";
 import type { Entry, Id } from "$shared/model";
 import { otherParentsOf } from "./crossposts";
-import { isGroup, isRow, type GroupLine, type Row } from "./outline";
+import { isGlance } from "./glance";
+import { enterSection } from "./glancekeys";
+import { isDaySection, isGroup, isRow, type GroupLine, type Row } from "./outline";
 import { outline, selectEntry } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { flash, focusRoot, ui } from "./ui.svelte";
@@ -35,16 +37,31 @@ export async function enterGroup(group: GroupLine): Promise<void> {
   }
 }
 
+/** ⌘.: zoom/focus into the selected bullet (leaf or parent), cross-post group, or glance heading
+ *  as the new parent view. _ / ⌘, zooms back out. */
+export async function zoomSelected(): Promise<void> {
+  const line = outline.selLine;
+  if (line && "heading" in line && isDaySection(line.heading)) {
+    enterSection(line.heading);
+    return;
+  }
+  if (isGroup(line)) return enterGroup(line);
+  const r = outline.selRow;
+  if (r) switchTo(r.entry.id);
+}
+
+const isShownInPlace = (r: Row, thread: Id | undefined): boolean =>
+  !!thread && (thread === view.current?.id || (view.atGlance && isGlance(r.section)));
+
 export async function goToSelected(): Promise<void> {
   const line = outline.selLine;
   if (isGroup(line)) return enterGroup(line);
   const r = outline.selRow;
   if (!r) return;
   const thread = r.context ?? firstThread(r.entry);
-  // Already where it lives: into it, as an outliner zooms into a bullet (docs/outliner.md).
-  if (thread && thread === view.current?.id) switchTo(r.entry.id);
+  if (isShownInPlace(r, thread)) switchTo(r.entry.id);
   else if (thread) await into(thread, r.entry.id);
-  else if (r.thread) flash("A thread of its own, in no other: [[↵]] goes in");
+  else if (r.thread) flash("A thread of its own, in no other: [[⌘.]] zooms in");
   else await toNoThread(r.entry.id);
 }
 

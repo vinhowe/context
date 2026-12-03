@@ -97,7 +97,7 @@ export class KeySeq {
     }
     const hadPrefix = this.buf.length > 0;
     this.reset();
-    return hadPrefix ? this.feed(tok) : false;
+    return hadPrefix && tok === "<Esc>";
   }
 
   reset(): void {

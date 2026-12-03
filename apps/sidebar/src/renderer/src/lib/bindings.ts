@@ -1,6 +1,9 @@
-// The outline's normal mode: vim-style key sequences (keys.ts) and what they do. Editors and
-// inputs handle their own keys; these only see keys meant for the outline.
-import { endRange, splitOff, startRange } from "./threadof";
+// The outline's normal & VISUAL modes: vim-style key sequences (keys.ts) and what they do.
+// Editors and inputs handle their own keys; these only see keys meant for the outline.
+// VISUAL mode (V) has its own explicit keymap: motions extend, `o` swaps cursor/anchor,
+// repositioning batch ops (Tab/⇧Tab, >/<, J/K) keep VISUAL active, action batch ops run in
+// one atomic undo and exit VISUAL, and single-row keys stay in VISUAL without mutating 1 row.
+import { endRange, splitOff, swapRangeEnd, toggleRange } from "./threadof";
 import { popOut } from "./popout";
 import { foldSection, jumpSection } from "./sectionkeys";
 import { writeSelected } from "./writewindow";
@@ -21,12 +24,13 @@ import { indent, outdent } from "./nesting";
 import { editNotes } from "./buffernotes";
 import { clearFilter, startFilter, toggleFilter } from "./filters.svelte";
 import { KeySeq, keyToken, type Binding, type Bindings } from "./keys";
+import type { Row } from "./outline";
 import { halfPage, move, moveTo, outline } from "./selection.svelte";
 import { closeAll, closeFold, openAllVisible, openFold, toggleFold } from "./folding";
 import { fileSelected, moveSelected, openIn, openSwitcher } from "./pickers";
 import { moveToSpan } from "./spankeys";
 import { closePane, glance, movePane, onlyPane, panes, previousPane, splitPane } from "./panes.svelte";
-import { goToOtherParent, goToSelected, goUp } from "./goto";
+import { goToOtherParent, goToSelected, goUp, zoomSelected } from "./goto";
 import { jumpToPin, startPin } from "./pinkeys";
 import { putOnToday, removeSelected, startDone, toggleDoneSelected } from "./daykeys";
 import { moveInThread } from "./orderkeys";
@@ -38,12 +42,82 @@ import { alternate, back, leave, shiftDay, toggleLog, togglePins, toggleThreads 
 
 const on = (f: Feature, run: () => void): Binding => ({ f, run });
 
+/** Batch operator that acts on `outline.selectedRoots` (1 row in NORMAL, minimal roots in VISUAL)
+ *  and exits VISUAL mode cleanly after running. */
+const batch = (f: Feature, run: (rows: readonly Row[]) => void | Promise<void>): Binding =>
+  on(f, () => {
+    const rows = outline.selectedRoots;
+    endRange();
+    void run(rows);
+  });
+
+/** Structural batch operator that keeps VISUAL selection active for repeated Tab/⇧Tab or J/K. */
+const batchKeep = (f: Feature, run: (rows: readonly Row[]) => void | Promise<void>): Binding =>
+  on(f, () => {
+    void run(outline.selectedRoots);
+  });
+
 /** ': everything emotionally relevant, here and inside: any stance, or pinned. */
 const RELEVANT = "#1-5 #pin";
 
 const stanceKeys = Object.fromEntries(
-  ([1, 2, 3, 4, 5] as const).map((n: Stance) => [String(n), on("stance.set", () => setSelectedStance(n))]),
+  ([1, 2, 3, 4, 5] as const).map((n: Stance) => [String(n), batch("stance.set", (rows) => setSelectedStance(n, rows))]),
 );
+
+const MOTION_BINDINGS: Bindings = {
+  j: on("move.line", () => move(1)),
+  "<Down>": on("move.line", () => move(1)),
+  k: on("move.line", () => move(-1)),
+  "<Up>": on("move.line", () => move(-1)),
+  gg: on("move.ends", () => moveTo(0)),
+  G: on("move.ends", () => moveTo(outline.rows.length - 1)),
+  "<C-d>": on("move.half-page", () => move(halfPage())),
+  "<C-u>": on("move.half-page", () => move(-halfPage())),
+  "}": on("move.section", () => {
+    jumpSection(1);
+  }),
+  "{": on("move.section", () => {
+    jumpSection(-1);
+  }),
+};
+
+const SHARED_BATCH_ACTIONS: Bindings = {
+  D: batch("row.delete", deleteSelected),
+  f: batch("file.also", fileSelected),
+  m: batch("file.move", moveSelected),
+  S: batch("thread.split-off", splitOff),
+  F: on("thread.in", openIn),
+  ...stanceKeys,
+  "0": batch("stance.clear", (rows) => setSelectedStance(null, rows)),
+  c: batch("plan.commit", putOnToday),
+  wd: batch("span.move", (rows) => moveToSpan("day", rows)),
+  ww: batch("span.move", (rows) => moveToSpan("week", rows)),
+  wm: batch("span.move", (rows) => moveToSpan("month", rows)),
+  x: batch("plan.done", toggleDoneSelected),
+  J: batchKeep("plan.move", (rows) => moveInThread(1, rows)),
+  K: batchKeep("plan.move", (rows) => moveInThread(-1, rows)),
+  "<Tab>": batchKeep("row.indent", indent),
+  "<S-Tab>": batchKeep("row.indent", outdent),
+};
+
+const UNDO_BINDINGS: Bindings = {
+  u: on("undo", () => {
+    endRange();
+    void undoRedo("undo");
+  }),
+  "<C-r>": on("redo", () => {
+    endRange();
+    void undoRedo("redo");
+  }),
+  "<D-z>": on("undo", () => {
+    endRange();
+    void undoRedo("undo");
+  }),
+  "<D-Z>": on("redo", () => {
+    endRange();
+    void undoRedo("redo");
+  }),
+};
 
 /** ⌃w and a key, as vim's window commands, each also with ⌃ still held (⌃w ⌃w, ⌃w ⌃p). Stacked,
  *  j and k go down and up; wide (gl), h and l go left and right (either pair works either way). */
@@ -81,15 +155,10 @@ function paneKeys(): Bindings {
   };
 }
 
-const BINDINGS: Bindings = {
-  j: on("move.line", () => move(1)),
-  "<Down>": on("move.line", () => move(1)),
-  k: on("move.line", () => move(-1)),
-  "<Up>": on("move.line", () => move(-1)),
-  gg: on("move.ends", () => moveTo(0)),
-  G: on("move.ends", () => moveTo(outline.rows.length - 1)),
-  "<C-d>": on("move.half-page", () => move(halfPage())),
-  "<C-u>": on("move.half-page", () => move(-halfPage())),
+const NORMAL_BINDINGS: Bindings = {
+  ...MOTION_BINDINGS,
+  ...SHARED_BATCH_ACTIONS,
+  ...UNDO_BINDINGS,
   "<CR>": on("row.enter", enterSelected),
   i: on("edit.in-place", () => editRow("start")),
   I: on("edit.in-place", () => editRow("start")),
@@ -109,37 +178,24 @@ const BINDINGS: Bindings = {
   za: on("fold.toggle", toggleFold),
   zR: on("fold.open-all", openAllVisible),
   zf: on("fold.section", foldSection),
-  "}": on("move.section", () => {
-    jumpSection(1);
-  }),
-  "{": on("move.section", () => {
-    jumpSection(-1);
-  }),
   zM: on("fold.close-all", closeAll),
   s: on("capture", () => void capture()),
   "<Space>": on("finder.go", () => openSwitcher({ purpose: "go" })),
   ";": on("finder.go", () => openSwitcher({ purpose: "go" })),
   "<C-6>": on("nav.previous", alternate),
   N: on("thread.new-inside", () => openSwitcher({ purpose: "child" })),
-  S: on("thread.split-off", () => void splitOff()),
-  V: on("range.start", startRange),
+  V: on("range.start", toggleRange),
   "-": on("nav.back", () => back()),
   _: on("nav.up", goUp),
-  F: on("thread.in", openIn),
+  "<D-,>": on("nav.up", goUp),
   H: on("window.hide", () => void setLayout({ hidden: true })),
   q: on("nav.today", () => leave()),
-  f: on("file.also", fileSelected),
-  m: on("file.move", moveSelected),
-  dd: on("row.remove", () => void removeSelected()),
-  D: on("row.delete", () => void deleteSelected()),
-  u: on("undo", () => void undoRedo("undo")),
-  "<C-r>": on("redo", () => void undoRedo("redo")),
-  "<D-z>": on("undo", () => void undoRedo("undo")),
-  "<D-Z>": on("redo", () => void undoRedo("redo")),
-  yy: on("yank", yank),
+  dd: batch("row.remove", removeSelected),
+  yy: batch("yank", yank),
   gx: on("open.image", openAsset),
   gp: on("pin.jump", () => jumpToPin()),
   gd: on("goto.entry", () => void goToSelected()),
+  "<D-.>": on("goto.entry", () => void zoomSelected()),
   gf: on("goto.parent", () => void goToOtherParent()),
   gw: on("write.window", writeSelected),
   ga: on("agents.view", openContext),
@@ -148,25 +204,14 @@ const BINDINGS: Bindings = {
   gA: on("agents.link", openAgentForSelected),
   gi: on("agents.issues", () => openIssues()),
   gv: on("agents.verify", openVerify),
-  ...stanceKeys,
-  "0": on("stance.clear", () => setSelectedStance(null)),
-  c: on("plan.commit", () => void putOnToday()),
   p: on("plan.add", () => {
     compose.today = true;
     focusComposer();
   }),
-  wd: on("span.move", () => void moveToSpan("day")),
-  ww: on("span.move", () => void moveToSpan("week")),
-  wm: on("span.move", () => void moveToSpan("month")),
   L: on("plan.lead", startLead),
-  J: on("plan.move", () => void moveInThread(1)),
-  K: on("plan.move", () => void moveInThread(-1)),
-  x: on("plan.done", () => void toggleDoneSelected()),
   X: on("plan.done-saying", startDone),
-  "<Tab>": on("row.indent", () => void indent()),
-  "<S-Tab>": on("row.indent", () => void outdent()),
-  ">>": on("row.indent", () => void indent()),
-  "<<": on("row.indent", () => void outdent()),
+  ">>": batchKeep("row.indent", indent),
+  "<<": batchKeep("row.indent", outdent),
   P: on("pin.pin", startPin),
   "g'": on("pins.view", togglePins),
   gt: on("threads.view", toggleThreads),
@@ -184,6 +229,23 @@ const BINDINGS: Bindings = {
   "<Esc>": on("escape", escapeOutline),
 };
 
+/** VISUAL mode (V): explicit Vim-proper keymap. Single-key `>`, `<`, `d`, `y` act immediately;
+ *  `o` swaps cursor and anchor; single-row keys stay in VISUAL without silently mutating 1 row. */
+const VISUAL_BINDINGS: Bindings = {
+  ...MOTION_BINDINGS,
+  ...SHARED_BATCH_ACTIONS,
+  ...UNDO_BINDINGS,
+  o: on("move.line", swapRangeEnd),
+  ">": batchKeep("row.indent", indent),
+  "<": batchKeep("row.indent", outdent),
+  d: batch("row.remove", removeSelected),
+  y: batch("yank", yank),
+  V: on("escape", endRange),
+  "<Esc>": on("escape", endRange),
+  ":": on("line.command", () => (ui.overlay = { kind: "command" })),
+  "?": on("help", toggleHelp),
+};
+
 /** Esc in the log: a run of rows (V) let go, else what's open closed, else a filter that's on
  *  cleared, else how to go back to your app. */
 function escapeOutline(): void {
@@ -195,28 +257,11 @@ function escapeOutline(): void {
   } else escape();
 }
 
-/** What a run of rows (V) stays on through: moving, and what acts on it. */
-const KEEPS_RANGE = new Set<Feature>([
-  "move.line",
-  "move.ends",
-  "move.half-page",
-  "move.section",
-  "range.start",
-  "thread.split-off",
-  "thread.in",
-  "line.command",
-  "span.move",
-  "escape",
-]);
-
 // Each binding counts as its feature being used, by the keys that ran it (usage.ts).
 const seq = new KeySeq(
-  () => BINDINGS,
+  () => (outline.inVisual ? VISUAL_BINDINGS : NORMAL_BINDINGS),
   (p) => (ui.pending = p),
-  (b, keys) => {
-    used(b.f, keys);
-    if (!KEEPS_RANGE.has(b.f)) endRange();
-  },
+  (b, keys) => used(b.f, keys),
 );
 
 /** Keys typed into an editor, input, or dev-review overlay are theirs. */
@@ -260,6 +305,9 @@ export function onKeydown(e: KeyboardEvent): void {
     const tok = keyToken(e);
     if (!tok) return;
     if (seq.feed(tok)) e.preventDefault();
-    else used("key.unbound", tok); // what's reached for that isn't there
+    else if (outline.inVisual) {
+      e.preventDefault();
+      flash("VISUAL: Tab/⇧Tab, J/K, d/D, f/m, x, c, 1–5, S, y, o, or Esc");
+    } else used("key.unbound", tok); // what's reached for that isn't there
   }
 }

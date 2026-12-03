@@ -28,8 +28,11 @@ export function editRow(insert: "start" | "end" | false, cursor?: "start" | "end
   } else ui.editing = { kind: "entry", key: r.key, id: r.entry.id, insert, cursor };
 }
 
-/** ↵: into a thread row; on an entry, append to it. On a cross-post GroupLine, into its parent
- *  thread. In the pins view, into the pin's thread. On By area's quiet line, open or fold it. */
+const isDirectoryRow = (r: Row | undefined): boolean => !!r && (r.section === "recent" || r.section === "areas");
+
+/** ↵: on containers/index rows (glance headings, cross-post groups, pins, Recent/By area),
+ *  enter or toggle; on any outline bullet (leaf, parent, or named), edit in place. Use gd / ⌘. to
+ *  zoom into a bullet as the new parent. */
 export function enterSelected(): void {
   const r = outline.selRow;
   const line = outline.selLine;
@@ -46,7 +49,7 @@ export function enterSelected(): void {
     return;
   }
   if (enterPin(r)) return;
-  if (r?.thread) switchTo(r.entry.id);
+  if (isDirectoryRow(r) && r) switchTo(r.entry.id);
   else editRow("end");
 }
 

@@ -5,26 +5,29 @@
 // there is one) and they move into it, in one undo.
 import { titleOf, type Id } from "$shared/model";
 import * as act from "./actions";
-import { isRow, type Row } from "./outline";
+import type { Row } from "./outline";
 import { firstWords } from "./threadname";
 import { outline } from "./selection.svelte";
 import { flash } from "./ui.svelte";
 import { switchTo } from "./view.svelte";
 
-/** V: a run of rows starts at the selected one. */
-export function startRange(): void {
-  if (outline.selRow) outline.anchor = outline.selRow.key;
+/** V: toggle VISUAL selection at the selected row (any nesting depth). */
+export function toggleRange(): void {
+  if (outline.anchor !== null) outline.anchor = null;
+  else if (outline.selRow) outline.anchor = outline.selRow.key;
 }
 
 export function endRange(): void {
   outline.anchor = null;
 }
 
-/** The rows S acts on: the run (its top-level rows), or the selected row. */
-function chosen(): Row[] {
-  const sel = outline.selRow;
-  if (!outline.range.size) return sel ? [sel] : [];
-  return outline.rows.filter((r): r is Row => isRow(r) && outline.range.has(r.key));
+/** o in VISUAL mode (exact Vim proper): swap cursor and anchor so either end can be extended. */
+export function swapRangeEnd(): void {
+  const anchor = outline.anchor;
+  const cur = outline.selectedKey;
+  if (!anchor || !cur) return;
+  outline.anchor = cur;
+  outline.selectedKey = anchor;
 }
 
 /** Where the new thread goes: the thread the rows are shown in, else the one they're all in. */
@@ -38,8 +41,8 @@ function parentOf(rows: readonly Row[]): Id | null {
   return first && ins.every((t) => t.length === 1 && t[0] === first) ? first : null;
 }
 
-export async function splitOff(): Promise<void> {
-  const rows = chosen();
+export async function splitOff(target?: readonly Row[]): Promise<void> {
+  const rows = target ?? outline.selectedRoots;
   const first = rows[0]?.entry;
   endRange();
   if (!first) return;

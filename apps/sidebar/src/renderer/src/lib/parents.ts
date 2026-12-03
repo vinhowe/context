@@ -5,7 +5,6 @@
 // (taskthreads.ts), the most recent first; then the rest.
 import { isThread, titleOf, type Draft, type Entry, type Id, type Model } from "$shared/model";
 import { perform } from "./history";
-import { isRow } from "./outline";
 import { outline } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { likelyParents } from "$shared/taskthreads";
@@ -15,8 +14,8 @@ import { view } from "./view.svelte";
 
 /** The threads F acts on. */
 export function threadsForIn(): Id[] {
-  if (outline.range.size) {
-    return outline.rows.flatMap((r) => (isRow(r) && outline.range.has(r.key) && isThread(r.entry) ? [r.entry.id] : []));
+  if (outline.visual.roots.length) {
+    return outline.visual.roots.filter((r) => isThread(r.entry)).map((r) => r.entry.id);
   }
   const sel = outline.selected;
   if (!view.current && sel && isThread(sel)) return [sel.id];
