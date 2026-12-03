@@ -39,7 +39,7 @@
   const p: Props = $props();
 
   let domIframeEl: HTMLIFrameElement | undefined = $state();
-  let liveHostPair: LiveDrawableHost | undefined = $state();
+  let liveHostPair: LiveDrawableHost | undefined = $state.raw();
   const widgetId = $derived(p.widget.node_id);
   const iframeEl = $derived(p.liveInCanvas ? liveHostPair?.iframe : domIframeEl);
   let isReady = $state(false);
