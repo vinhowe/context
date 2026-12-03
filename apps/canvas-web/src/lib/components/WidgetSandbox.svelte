@@ -10,6 +10,7 @@
   } from "#lib/gpu/html-in-canvas-live";
   import type { DrawableActivityTier } from "#lib/gpu/live-drawable-scheduler";
   import { computeLiveDrawableSlice, type LiveDrawableSlice } from "#lib/gpu/live-drawable-slice";
+  import { getHostRefreshHz, subscribeHostRefreshHz } from "#lib/host-refresh";
   import { parseWidgetPostMessage, type VisibleWidget, type WidgetPostMessage } from "#lib/wasm/widget-types";
   import {
     parseWidgetPointerMessage,
@@ -268,6 +269,7 @@
         widgetId: p.widget.node_id,
         title: p.widget.title ?? p.widget.bundle_id,
         isDark: detectDarkTheme(),
+        maxFps: p.liveInCanvas ? undefined : getHostRefreshHz(),
       }),
     );
     if (useSandboxHostUrl) {
@@ -279,6 +281,15 @@
     }
     watchdog.arm();
   }
+
+  // invariant-ignore: no-unreasoned-effect -- upgrades sandboxed OOPIF rAF cap once the host display refresh probe resolves
+  $effect(() => {
+    const el = p.liveInCanvas ? undefined : domIframeEl;
+    if (!el) return;
+    return subscribeHostRefreshHz((hz) => {
+      el.contentWindow?.postMessage({ type: "widgetFrameRate", maxFps: hz }, "*");
+    });
+  });
 
   // invariant-ignore: no-unreasoned-effect -- loads HTML into the external iframe DOM (`src`/`srcdoc`) and pushes state updates via `postMessage`
   $effect(() => {
