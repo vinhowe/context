@@ -1,10 +1,9 @@
+#[path = "ws_policy.rs"]
+mod policy;
+
 use crate::AppState;
 use crate::hub::{BoardRoom, PeerRegistration, RevokeEvent};
-use crate::share::{
-    MIN_SECRET_LEN, ShareRole, constant_time_eq, is_valid_board_id, now_unix_secs,
-    sanitize_nickname,
-};
-use crate::tailscale::TailscalePeer;
+use crate::share::{is_valid_board_id, now_unix_secs};
 use axum::body::Bytes;
 use axum::extract::connect_info::ConnectInfo;
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
@@ -13,6 +12,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use canvas_schema::{BoardId, ClientId, ClientKind, SyncClientMsg, SyncServerMsg};
 use canvas_sync::PushOutcome;
+pub use policy::{SocketPolicy, resolve_client_kind, resolve_display_name, validate_guest_headers};
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -26,41 +26,6 @@ const PING_INTERVAL_SECS: u64 = 30;
 const CLOSE_CODE_EXPIRED: u16 = 4001;
 const CLOSE_CODE_REVOKED: u16 = 4003;
 const CLOSE_CODE_BOARD_DELETED: u16 = 4004;
-
-/// Per-connection authorization & lifecycle policy (owner vs Cloudflare Worker guest).
-#[derive(Debug, Clone)]
-pub struct SocketPolicy {
-    pub is_guest: bool,
-    pub can_write: bool,
-    pub expires_at_unix: Option<u64>,
-    pub share_jti: Option<String>,
-    pub nickname: Option<String>,
-    pub device_name: Option<String>,
-    #[expect(dead_code, reason = "Tailscale peer identity field")]
-    pub device_id: Option<String>,
-}
-
-impl SocketPolicy {
-    #[must_use]
-    pub fn owner_with_peer(peer: Option<TailscalePeer>) -> Self {
-        let (device_name, device_id) = match peer {
-            Some(p) => (
-                Some(p.device_name),
-                (!p.stable_id.is_empty()).then_some(p.stable_id),
-            ),
-            None => (None, None),
-        };
-        Self {
-            is_guest: false,
-            can_write: true,
-            expires_at_unix: None,
-            share_jti: None,
-            nickname: None,
-            device_name,
-            device_id,
-        }
-    }
-}
 
 struct HelloArgs {
     client_id: ClientId,
@@ -128,20 +93,28 @@ impl SocketSession {
                 if !self.policy.can_write {
                     return;
                 }
+                let effective_turn = if self.policy.is_guest {
+                    None
+                } else {
+                    agent_turn
+                };
                 let cid = self
                     .client_id
                     .clone()
                     .unwrap_or_else(|| ClientId("anon".to_owned()));
                 self.state
                     .hub
-                    .apply_text_update(&self.board_id, cid, update_b64, agent_turn)
+                    .apply_text_update(&self.board_id, cid, update_b64, effective_turn)
                     .await;
             }
         }
     }
 
     async fn on_hello(&mut self, args: HelloArgs) {
-        self.client_id = Some(args.client_id.clone());
+        let effective_cid = self
+            .policy
+            .effective_client_id(self.client_id.as_ref(), args.client_id);
+        self.client_id = Some(effective_cid.clone());
         let effective_agent = !self.policy.is_guest && args.is_agent;
         let effective_kind = resolve_client_kind(&self.policy, args.client_kind, effective_agent);
         let effective_name = resolve_display_name(&self.policy, args.display_name, effective_agent);
@@ -163,7 +136,7 @@ impl SocketSession {
             .register_peer(
                 &self.room,
                 PeerRegistration {
-                    client_id: args.client_id,
+                    client_id: effective_cid,
                     display_name: effective_name,
                     is_agent: effective_agent,
                     client_kind: effective_kind,
@@ -189,7 +162,13 @@ impl SocketSession {
             return;
         }
         if self.policy.is_guest
-            && let Err(reason) = crate::mcp_guest::sanitize_guest_patch(&mut patch)
+            && let Err(reason) =
+                crate::mcp_guest::sanitize_guest_patch_for_board(&mut patch, |sha| {
+                    self.state
+                        .store
+                        .board_references_blob(&self.board_id.0, sha)
+                        .unwrap_or(false)
+                })
         {
             send_direct(&self.direct_tx, &SyncServerMsg::Rejected { op_id, reason }).await;
             return;
@@ -265,112 +244,6 @@ impl SocketSession {
     }
 }
 
-pub fn resolve_display_name(policy: &SocketPolicy, incoming: String, is_agent: bool) -> String {
-    if policy.is_guest {
-        if let Some(nick) = &policy.nickname {
-            return nick.clone();
-        }
-        let trimmed = incoming.trim();
-        if trimmed.is_empty() || trimmed == "Web" {
-            return "Guest".to_owned();
-        }
-        return trimmed.chars().take(48).collect();
-    }
-    if is_agent {
-        return incoming;
-    }
-    if let Some(device_name) = policy
-        .device_name
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        return device_name.to_owned();
-    }
-    incoming
-}
-
-#[must_use]
-pub const fn resolve_client_kind(
-    policy: &SocketPolicy,
-    incoming: ClientKind,
-    is_agent: bool,
-) -> ClientKind {
-    if policy.is_guest {
-        ClientKind::Guest
-    } else if is_agent {
-        ClientKind::Agent
-    } else {
-        match incoming {
-            ClientKind::Ipad => ClientKind::Ipad,
-            ClientKind::Desktop => ClientKind::Desktop,
-            ClientKind::Web | ClientKind::Agent | ClientKind::Guest => ClientKind::Web,
-        }
-    }
-}
-
-/// Validate all Layer-4 Worker-injected headers on the dedicated guest listener.
-///
-/// # Errors
-/// Returns an HTTP error status code if any required header is missing, mismatched, or expired.
-pub fn validate_guest_headers(
-    headers: &HeaderMap,
-    board_id: &str,
-    expected_secret: Option<&str>,
-    now_secs: u64,
-    is_revoked: impl Fn(&str) -> bool,
-) -> Result<SocketPolicy, StatusCode> {
-    if !is_valid_board_id(board_id) {
-        return Err(StatusCode::BAD_REQUEST);
-    }
-    let Some(secret) = expected_secret.filter(|s| s.len() >= MIN_SECRET_LEN) else {
-        return Err(StatusCode::SERVICE_UNAVAILABLE);
-    };
-    let provided_secret =
-        header_str(headers, "x-canvas-origin-secret").ok_or(StatusCode::UNAUTHORIZED)?;
-    if !constant_time_eq(provided_secret.as_bytes(), secret.as_bytes()) {
-        return Err(StatusCode::UNAUTHORIZED);
-    }
-    if header_str(headers, "x-canvas-guest") != Some("1") {
-        return Err(StatusCode::FORBIDDEN);
-    }
-    if header_str(headers, "x-canvas-board-id") != Some(board_id) {
-        return Err(StatusCode::FORBIDDEN);
-    }
-    let role = header_str(headers, "x-canvas-role")
-        .and_then(ShareRole::parse)
-        .ok_or(StatusCode::FORBIDDEN)?;
-    let exp: u64 = header_str(headers, "x-canvas-share-exp")
-        .and_then(|s| s.parse().ok())
-        .ok_or(StatusCode::UNAUTHORIZED)?;
-    if exp <= now_secs {
-        return Err(StatusCode::UNAUTHORIZED);
-    }
-    let jti = header_str(headers, "x-canvas-share-jti")
-        .filter(|s| !s.is_empty() && s.len() <= 64 && is_valid_board_id(s))
-        .ok_or(StatusCode::UNAUTHORIZED)?;
-    if is_revoked(jti) {
-        return Err(StatusCode::FORBIDDEN);
-    }
-    let nickname = sanitize_nickname(header_str(headers, "x-canvas-nickname"));
-    Ok(SocketPolicy {
-        is_guest: true,
-        can_write: role == ShareRole::Edit,
-        expires_at_unix: Some(exp),
-        share_jti: Some(jti.to_owned()),
-        nickname,
-        device_name: None,
-        device_id: None,
-    })
-}
-
-fn header_str<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
-    headers
-        .get(name)
-        .and_then(|v| v.to_str().ok())
-        .map(str::trim)
-}
-
 /// Upgrade owner `/ws/board/{id}` to a live bidirectional `SyncClientMsg` / `SyncServerMsg` socket.
 pub async fn board_ws_handler(
     Path(board_id): Path<String>,
@@ -412,7 +285,9 @@ pub async fn guest_ws_handler(
     if state.hub.is_deleted(&board).await || !state.store.board_exists(&board) {
         return StatusCode::NOT_FOUND.into_response();
     }
-    ws.on_upgrade(move |socket| handle_socket(socket, board, state, policy))
+    ws.max_message_size(512 * 1024)
+        .max_frame_size(512 * 1024)
+        .on_upgrade(move |socket| handle_socket(socket, board, state, policy))
 }
 
 async fn handle_socket(
@@ -425,6 +300,10 @@ async fn handle_socket(
     let room = state.hub.room(&board_id).await;
     if state.hub.is_deleted(&board_id).await || room.deleted.load(Ordering::Acquire) {
         send_close_frame(&mut socket, CLOSE_CODE_BOARD_DELETED, "board deleted").await;
+        return;
+    }
+    if policy.is_revoked_in(&state.store) {
+        send_close_frame(&mut socket, CLOSE_CODE_REVOKED, "share link revoked").await;
         return;
     }
     let mut bcast_rx = room.tx.subscribe();
@@ -545,7 +424,19 @@ async fn handle_revoke(
             }
             true
         }
-        Err(RecvError::Lagged(_)) => true,
+        Err(RecvError::Lagged(_)) => {
+            if session.state.hub.is_deleted(&session.board_id).await
+                || session.room.deleted.load(Ordering::Acquire)
+            {
+                send_close_frame(socket, CLOSE_CODE_BOARD_DELETED, "board deleted").await;
+                return false;
+            }
+            if session.policy.is_revoked_in(&session.state.store) {
+                send_close_frame(socket, CLOSE_CODE_REVOKED, "share link revoked").await;
+                return false;
+            }
+            true
+        }
         Err(RecvError::Closed) => false,
     }
 }

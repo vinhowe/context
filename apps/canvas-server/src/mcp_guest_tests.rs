@@ -1,7 +1,7 @@
 use crate::AppState;
 use crate::hub::BoardHub;
 use crate::mcp::JsonRpcRequest;
-use crate::mcp_guest::{guest_mcp_handler, sanitize_guest_patch};
+use crate::mcp_guest::{guest_mcp_handler, sanitize_guest_patch_for_board};
 use crate::share::{ShareConfig, now_unix_secs};
 use crate::share_kv::{hash_share_token, mint_opaque_v2_token};
 use crate::store::BoardStore;
@@ -211,7 +211,7 @@ fn sanitize_guest_patch_stamps_untrusted_and_rejects_app_frame() {
         inverse: Vec::new(),
         agent_turn: None,
     };
-    assert!(sanitize_guest_patch(&mut ok_patch).is_ok());
+    assert!(sanitize_guest_patch_for_board(&mut ok_patch, |_| true).is_ok());
     let NodeOp::Upsert(ref node) = ok_patch.ops[0] else {
         panic!("expected upsert");
     };
@@ -238,7 +238,7 @@ fn sanitize_guest_patch_stamps_untrusted_and_rejects_app_frame() {
         inverse: Vec::new(),
         agent_turn: None,
     };
-    assert!(sanitize_guest_patch(&mut bad_patch).is_err());
+    assert!(sanitize_guest_patch_for_board(&mut bad_patch, |_| true).is_err());
 }
 
 #[tokio::test]
@@ -351,4 +351,131 @@ async fn share_api_mint_list_and_revoke_supports_opaque_pq_and_mcp_scope() {
         revoke_rx.try_recv().unwrap(),
         crate::hub::RevokeEvent::Jti(created.jti)
     );
+}
+
+#[test]
+fn sanitize_guest_patch_clears_inverse_turn_and_blocks_unattached_media() {
+    use crate::mcp_guest::{sanitize_guest_command_for_board, sanitize_guest_patch_for_board};
+    use canvas_schema::{AgentTurnId, BlobHash, Command, MediaSource};
+
+    let mut patch = AtomicPatch {
+        ops: Vec::new(),
+        inverse: vec![NodeOp::Upsert(Node {
+            id: NodeId("w-inv".to_owned()),
+            parent: None,
+            bounds: Rect::new(0.0, 0.0, 100.0, 100.0),
+            rotation_rad: 0.0,
+            z_order: "a0".to_owned(),
+            kind: NodeKind::Widget {
+                bundle_id: "app.frame".to_owned(),
+                state_json: "{}".to_owned(),
+                title: None,
+                html: None,
+                snapshot_data_url: None,
+                summary: None,
+                error_message: None,
+            },
+            extra: BTreeMap::new(),
+        })],
+        agent_turn: Some(AgentTurnId("guest:jti:evil".to_owned())),
+    };
+    assert!(sanitize_guest_patch_for_board(&mut patch, |_| false).is_ok());
+    assert!(patch.inverse.is_empty());
+    assert!(patch.agent_turn.is_none());
+
+    let foreign_sha = "a".repeat(64);
+    let media_node = Node {
+        id: NodeId("m-probe".to_owned()),
+        parent: None,
+        bounds: Rect::new(0.0, 0.0, 100.0, 100.0),
+        rotation_rad: 0.0,
+        z_order: "a1".to_owned(),
+        kind: NodeKind::Media {
+            source: MediaSource::Image {
+                blob: BlobHash(foreign_sha.clone()),
+                mime: "image/png".to_owned(),
+            },
+            is_locked: false,
+        },
+        extra: BTreeMap::new(),
+    };
+    let mut probe_patch = AtomicPatch {
+        ops: vec![NodeOp::Upsert(media_node.clone())],
+        inverse: Vec::new(),
+        agent_turn: None,
+    };
+    assert!(sanitize_guest_patch_for_board(&mut probe_patch, |_| false).is_err());
+    assert!(sanitize_guest_patch_for_board(&mut probe_patch, |s| s == foreign_sha).is_ok());
+
+    let mut cmd = Command::CreateNode {
+        node: media_node,
+        agent_turn: Some(AgentTurnId("owner-turn".to_owned())),
+    };
+    let scoped = AgentTurnId("guest:jti:t1".to_owned());
+    assert!(sanitize_guest_command_for_board(&mut cmd, Some(&scoped), |_| false).is_err());
+    assert!(
+        sanitize_guest_command_for_board(&mut cmd, Some(&scoped), |s| s == foreign_sha).is_ok()
+    );
+    let Command::CreateNode { agent_turn, .. } = cmd else {
+        panic!("expected CreateNode");
+    };
+    assert_eq!(agent_turn, Some(scoped));
+}
+
+#[tokio::test]
+async fn guest_update_widget_without_html_still_marks_owner_widget_untrusted() {
+    let state = make_test_state().await;
+    let owner_node = Node {
+        id: NodeId("w-owner".to_owned()),
+        parent: None,
+        bounds: Rect::new(0.0, 0.0, 200.0, 120.0),
+        rotation_rad: 0.0,
+        z_order: "a0".to_owned(),
+        kind: NodeKind::Widget {
+            bundle_id: "ai.timer".to_owned(),
+            state_json: "{}".to_owned(),
+            title: Some("Owner".to_owned()),
+            html: Some("<div>owner</div>".to_owned()),
+            snapshot_data_url: None,
+            summary: None,
+            error_message: None,
+        },
+        extra: BTreeMap::new(),
+    };
+    state
+        .hub
+        .dispatch_agent_command(
+            &BoardId("home".to_owned()),
+            &canvas_schema::Command::CreateNode {
+                node: owner_node,
+                agent_turn: None,
+            },
+        )
+        .await
+        .unwrap();
+
+    let req = JsonRpcRequest {
+        jsonrpc: Some("2.0".to_owned()),
+        id: Some(json!(2)),
+        method: "tools/call".to_owned(),
+        params: json!({
+            "name": "canvas_update_widget",
+            "arguments": {
+                "node_id": "w-owner",
+                "state_json": "{\"injected\":true}"
+            }
+        }),
+    };
+    let (status, Json(resp)) = guest_mcp_handler(
+        guest_headers("home", "edit", "jti_update_test"),
+        State(Arc::clone(&state)),
+        Json(req),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(resp.error.is_none());
+    let room = state.hub.room(&BoardId("home".to_owned())).await;
+    let guard = room.state.lock().await;
+    let updated = guard.doc.nodes.get(&NodeId("w-owner".to_owned())).unwrap();
+    assert!(updated.is_untrusted_widget());
 }

@@ -77,7 +77,7 @@ pub(super) fn apply_widget_update_fields(
     if let Some(err) = &spec.error_message {
         *error_message = non_empty_opt(err);
     }
-    if spec.mark_untrusted && spec.html.is_some() {
+    if spec.mark_untrusted {
         node.set_untrusted_widget(true);
     }
     Ok(())

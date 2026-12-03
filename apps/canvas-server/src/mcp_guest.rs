@@ -12,7 +12,9 @@ use crate::share::{
 use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use canvas_schema::{AtomicPatch, BoardId, Command, Node, NodeKind, NodeOp};
+use canvas_schema::{
+    AgentTurnId, AtomicPatch, BoardId, Command, MediaSource, Node, NodeKind, NodeOp,
+};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -47,67 +49,137 @@ pub struct GuestMcpCaller {
     pub nickname: Option<String>,
 }
 
-/// Sanitize a single node submitted by an external guest (blocks `app.frame`, caps HTML, stamps `untrusted_html`).
+/// Sanitize a single node submitted by an external guest (blocks `app.frame`, caps HTML, stamps `untrusted_html`,
+/// and ensures any referenced media blob is already attached to this board).
+///
+/// # Errors
+/// Returns an error message if a guest attempts to create/modify an `app.frame`, oversized HTML widget,
+/// or a media node referencing an unattached/cross-board blob hash.
+pub fn sanitize_guest_node_with_blobs(
+    node: &mut Node,
+    has_blob: impl Fn(&str) -> bool,
+) -> Result<(), String> {
+    match &node.kind {
+        NodeKind::Widget {
+            bundle_id, html, ..
+        } => {
+            if bundle_id.eq_ignore_ascii_case("app.frame") {
+                return Err("guests cannot create or modify live app frames".to_owned());
+            }
+            if html
+                .as_ref()
+                .is_some_and(|h| h.len() > MAX_GUEST_WIDGET_HTML_BYTES)
+            {
+                return Err("guest widget HTML exceeds 256 KB limit".to_owned());
+            }
+            node.set_untrusted_widget(true);
+            Ok(())
+        }
+        NodeKind::Media { source, .. } => {
+            let sha = match source {
+                MediaSource::Image { blob, .. } | MediaSource::PdfPage { blob, .. } => &blob.0,
+            };
+            if !has_blob(sha) {
+                return Err("guests cannot reference unattached media blobs".to_owned());
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Sanitize a single node submitted by an external guest (widget-only checks; use
+/// `sanitize_guest_node_with_blobs` when board blob membership is available).
 ///
 /// # Errors
 /// Returns an error message if a guest attempts to create/modify an `app.frame` or oversized HTML widget.
 pub fn sanitize_guest_node(node: &mut Node) -> Result<(), String> {
-    let NodeKind::Widget {
-        bundle_id, html, ..
-    } = &node.kind
-    else {
-        return Ok(());
-    };
-    if bundle_id.eq_ignore_ascii_case("app.frame") {
-        return Err("guests cannot create or modify live app frames".to_owned());
-    }
-    if html
-        .as_ref()
-        .is_some_and(|h| h.len() > MAX_GUEST_WIDGET_HTML_BYTES)
-    {
-        return Err("guest widget HTML exceeds 256 KB limit".to_owned());
-    }
-    node.set_untrusted_widget(true);
-    Ok(())
+    sanitize_guest_node_with_blobs(node, |_| true)
 }
 
 /// Sanitize a guest WebSocket `AtomicPatch` before applying it to the board room.
+/// Clears client-supplied `agent_turn` and `inverse` so guests cannot bypass sanitization via undo,
+/// and validates every upserted node against widget and board-blob rules.
 ///
 /// # Errors
-/// Returns an error reason if any upserted node violates guest widget rules.
-pub fn sanitize_guest_patch(patch: &mut AtomicPatch) -> Result<(), String> {
+/// Returns an error reason if any upserted node violates guest widget or media-blob rules.
+pub fn sanitize_guest_patch_for_board(
+    patch: &mut AtomicPatch,
+    has_blob: impl Fn(&str) -> bool,
+) -> Result<(), String> {
+    patch.agent_turn = None;
+    patch.inverse.clear();
     for op in &mut patch.ops {
         if let NodeOp::Upsert(node) = op {
-            sanitize_guest_node(node)?;
+            sanitize_guest_node_with_blobs(node, &has_blob)?;
         }
     }
     Ok(())
 }
 
-/// Sanitize a guest MCP `Command` (`CreateNode`, `UpdateNodes`, `ReplaceNodes`).
+/// Sanitize a guest MCP `Command` (`CreateNode`, `UpdateNodes`, `ReplaceNodes`, etc.):
+/// enforces widget/blob rules and rewrites `agent_turn` to the server-scoped guest turn.
 ///
 /// # Errors
-/// Returns an error if the command violates guest widget rules.
-pub fn sanitize_guest_command(cmd: &mut Command) -> Result<(), String> {
+/// Returns an error if the command violates guest widget or media-blob rules.
+pub fn sanitize_guest_command_for_board(
+    cmd: &mut Command,
+    scoped_turn: Option<&AgentTurnId>,
+    has_blob: impl Fn(&str) -> bool,
+) -> Result<(), String> {
+    let next_turn = scoped_turn.cloned();
     match cmd {
-        Command::CreateNode { node, .. } => sanitize_guest_node(node),
-        Command::UpdateNodes { nodes, .. } => {
+        Command::CreateNode { node, agent_turn } => {
+            *agent_turn = next_turn;
+            sanitize_guest_node_with_blobs(node, &has_blob)
+        }
+        Command::UpdateNodes { nodes, agent_turn } => {
+            *agent_turn = next_turn;
             for node in nodes {
-                sanitize_guest_node(node)?;
+                sanitize_guest_node_with_blobs(node, &has_blob)?;
             }
             Ok(())
         }
-        Command::ReplaceNodes { insert, .. } => {
+        Command::ReplaceNodes {
+            insert, agent_turn, ..
+        } => {
+            *agent_turn = next_turn;
             for node in insert {
-                sanitize_guest_node(node)?;
+                sanitize_guest_node_with_blobs(node, &has_blob)?;
             }
             Ok(())
         }
-        Command::DeleteNodes { .. }
-        | Command::TranslateNodes { .. }
-        | Command::TransformNodes { .. }
-        | Command::ReparentNode { .. } => Ok(()),
+        Command::DeleteNodes { agent_turn, .. }
+        | Command::TranslateNodes { agent_turn, .. }
+        | Command::TransformNodes { agent_turn, .. }
+        | Command::ReparentNode { agent_turn, .. } => {
+            *agent_turn = next_turn;
+            Ok(())
+        }
     }
+}
+
+/// Sanitize a guest MCP `canvas_dispatch_command` payload against board media blobs and scoped `agent_turn`.
+///
+/// # Errors
+/// Returns an error if the command violates guest widget or media-blob rules.
+pub fn prepare_guest_dispatch_command(
+    args: &Value,
+    board_id: &str,
+    cmd: &mut Command,
+    state: &AppState,
+) -> Result<(), String> {
+    let scoped_turn = args
+        .get("agent_turn")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(|s| AgentTurnId(s.to_owned()));
+    sanitize_guest_command_for_board(cmd, scoped_turn.as_ref(), |sha| {
+        state
+            .store
+            .board_references_blob(board_id, sha)
+            .unwrap_or(false)
+    })
 }
 
 /// Validate Layer-4 Cloudflare Worker headers for `POST /mcp` on the dedicated guest listener.

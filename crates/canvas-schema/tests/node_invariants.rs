@@ -112,6 +112,8 @@ fn widget_snapshot_url_validator_enforces_safe_schemes_and_size() {
         "data:image/svg+xml,<svg><use href='data:image/svg+xml;base64,PHN2Zz4='/></svg>",
         "data:image/svg+xml,<svg><rect><set attributeName='onmouseover' to='alert(1)'/></rect></svg>",
         "data:image/svg+xml,<svg><rect><animate attributeName='href' to='javascript:alert(1)'/></rect></svg>",
+        "data:image/svg+xml,<svg xmlns:s='http://www.w3.org/2000/svg'><s:script>alert(1)</s:script></svg>",
+        "data:image/svg+xml,<svg><x:foreignObject><body/></x:foreignObject></svg>",
     ];
     for url in unsafe_urls {
         assert!(!is_safe_widget_snapshot_url(url), "expected unsafe: {url}");

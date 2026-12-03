@@ -109,6 +109,22 @@ pub async fn delete_kv_value(http: &reqwest::Client, cfg: &ShareConfig, key: &st
     }
 }
 
+/// Sync board deletion revocations to Cloudflare KV (`board_epoch:<id>` + deleting `tok:<hash>`).
+pub async fn sync_deleted_board_kv(
+    http: &reqwest::Client,
+    cfg: &ShareConfig,
+    board_id: &str,
+    token_hashes: &[String],
+) {
+    let now = crate::share::now_unix_secs();
+    let kv_key = format!("board_epoch:{board_id}");
+    let _ = put_kv_value(http, cfg, &kv_key, &now.to_string(), None).await;
+    for hash in token_hashes {
+        let tok_key = format!("{KV_TOKEN_KEY_PREFIX}{hash}");
+        let _ = delete_kv_value(http, cfg, &tok_key).await;
+    }
+}
+
 fn build_kv_url<'a>(
     cfg: &'a ShareConfig,
     key: &str,

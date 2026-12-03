@@ -352,7 +352,7 @@ async fn call_dispatch_command(
     let mut cmd: Command =
         serde_json::from_value(cmd_val.clone()).map_err(|e| format!("invalid command: {e}"))?;
     if trust == McpTrust::Guest {
-        crate::mcp_guest::sanitize_guest_command(&mut cmd)?;
+        crate::mcp_guest::prepare_guest_dispatch_command(args, &board_id.0, &mut cmd, state)?;
     }
     let (server_seq, ops_applied) = state.hub.dispatch_agent_command(&board_id, &cmd).await?;
     Ok(json!({

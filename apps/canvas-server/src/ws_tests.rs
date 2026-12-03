@@ -1,4 +1,5 @@
 use super::*;
+use crate::tailscale::TailscalePeer;
 use canvas_schema::deterministic_peer_hue;
 
 #[test]

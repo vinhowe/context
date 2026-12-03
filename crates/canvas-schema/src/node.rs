@@ -112,6 +112,30 @@ fn has_event_handler_attr(lower: &str) -> bool {
     false
 }
 
+fn has_xml_ns_prefix_tag(lower: &str) -> bool {
+    let bytes = lower.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes.get(i).copied() == Some(b'<') {
+            let mut j = i + 1;
+            if bytes.get(j).copied() == Some(b'/') {
+                j += 1;
+            }
+            let start = j;
+            while let Some(b) = bytes.get(j).copied()
+                && (b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+            {
+                j += 1;
+            }
+            if j > start && bytes.get(j).copied() == Some(b':') {
+                return true;
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
 fn is_safe_svg_fragment(lower: &str) -> bool {
     !lower.contains("<script")
         && !lower.contains("<foreignobject")
@@ -121,6 +145,8 @@ fn is_safe_svg_fragment(lower: &str) -> bool {
         && !lower.contains("<use")
         && !lower.contains("<set")
         && !lower.contains("<animate")
+        && !lower.contains("xmlns:")
+        && !has_xml_ns_prefix_tag(lower)
         && !lower.contains("&#")
         && !lower.contains("javascript:")
         && !lower.contains("vbscript:")
