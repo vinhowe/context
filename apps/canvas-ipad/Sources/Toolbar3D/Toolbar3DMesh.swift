@@ -319,7 +319,7 @@ enum Toolbar3DMeshBuilder {
       for sl in 0..<UInt32(slices) {
         let a = base + st * stride + sl
         let b = a + stride
-        indices.append(contentsOf: [a, b, a + 1, a + 1, b, b + 1])
+        indices.append(contentsOf: [a, a + 1, b, a + 1, b + 1, b])
       }
     }
   }

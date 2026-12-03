@@ -308,11 +308,11 @@ extension CanvasEngineBridge {
   func pointerHoverUnified(x: Double, y: Double, mods: UInt8 = 0, force: Bool = false) {
     guard let h = handle else { return }
     canvas_pointer_hover_unified(h, x, y, mods)
-    emitPresence(x: x, y: y, visible: true, force: force)
   }
 
   func pointerHoverEnded() {
-    clearPresence()
+    // Cursor presence visibility is owned by `WindowHoverPresenceView` so moving from the
+    // Metal canvas onto an active `WKWebView` or card editor keeps peer presence uninterrupted.
   }
 
   func pointerDownUnified(

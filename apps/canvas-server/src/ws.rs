@@ -70,13 +70,6 @@ struct HelloArgs {
     client_kind: ClientKind,
 }
 
-struct PresenceUpdate {
-    cursor: Option<canvas_math::Vec2>,
-    tool: String,
-    wet_ink: Option<canvas_schema::InkStroke>,
-    ephemeral: Option<canvas_schema::EphemeralScene>,
-}
-
 struct SocketSession {
     board_id: BoardId,
     state: Arc<AppState>,
@@ -127,20 +120,7 @@ impl SocketSession {
             SyncClientMsg::PushPatch { op_id, patch } => {
                 self.on_push_patch(op_id, patch).await;
             }
-            SyncClientMsg::Presence {
-                cursor,
-                tool,
-                wet_ink,
-                ephemeral,
-            } => {
-                self.on_presence(PresenceUpdate {
-                    cursor,
-                    tool,
-                    wet_ink: wet_ink.map(|b| *b),
-                    ephemeral: ephemeral.map(|b| *b),
-                })
-                .await;
-            }
+            msg @ SyncClientMsg::Presence { .. } => self.on_presence(msg).await,
             SyncClientMsg::TextUpdate {
                 update_b64,
                 agent_turn,
@@ -162,11 +142,7 @@ impl SocketSession {
 
     async fn on_hello(&mut self, args: HelloArgs) {
         self.client_id = Some(args.client_id.clone());
-        let effective_agent = if self.policy.is_guest {
-            false
-        } else {
-            args.is_agent
-        };
+        let effective_agent = !self.policy.is_guest && args.is_agent;
         let effective_kind = resolve_client_kind(&self.policy, args.client_kind, effective_agent);
         let effective_name = resolve_display_name(&self.policy, args.display_name, effective_agent);
         let replies = {
@@ -178,6 +154,9 @@ impl SocketSession {
         };
         for reply in &replies {
             send_direct(&self.direct_tx, reply).await;
+        }
+        if let Some(title) = self.state.store.get_board_title(&self.board_id) {
+            send_direct(&self.direct_tx, &SyncServerMsg::BoardMeta { title }).await;
         }
         self.state
             .hub
@@ -193,7 +172,11 @@ impl SocketSession {
             .await;
     }
 
-    async fn on_push_patch(&self, op_id: canvas_schema::OpId, patch: canvas_schema::AtomicPatch) {
+    async fn on_push_patch(
+        &self,
+        op_id: canvas_schema::OpId,
+        mut patch: canvas_schema::AtomicPatch,
+    ) {
         if !self.policy.can_write {
             send_direct(
                 &self.direct_tx,
@@ -203,6 +186,12 @@ impl SocketSession {
                 },
             )
             .await;
+            return;
+        }
+        if self.policy.is_guest
+            && let Err(reason) = crate::mcp_guest::sanitize_guest_patch(&mut patch)
+        {
+            send_direct(&self.direct_tx, &SyncServerMsg::Rejected { op_id, reason }).await;
             return;
         }
         match self
@@ -237,22 +226,14 @@ impl SocketSession {
         }
     }
 
-    async fn on_presence(&self, update: PresenceUpdate) {
+    async fn on_presence(&self, msg: SyncClientMsg) {
         let Some(cid) = self.client_id.as_ref() else {
             return;
-        };
-        let (allowed_wet_ink, allowed_ephemeral, allowed_tool) = if self.policy.can_write {
-            (update.wet_ink, update.ephemeral, update.tool)
-        } else {
-            (None, None, "select".to_owned())
         };
         {
             let mut peers = self.room.peers.lock().await;
             if let Some(entry) = peers.get_mut(cid) {
-                entry.cursor = update.cursor;
-                entry.tool = allowed_tool;
-                entry.wet_ink = allowed_wet_ink;
-                entry.ephemeral = allowed_ephemeral;
+                let _ = entry.apply_client_presence(msg, self.policy.can_write);
             }
         }
         self.room.broadcast_presence().await;
@@ -617,113 +598,5 @@ async fn send_direct(tx: &mpsc::Sender<String>, msg: &SyncServerMsg) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use canvas_schema::deterministic_peer_hue;
-
-    #[test]
-    fn resolve_display_name_and_client_kind_precedence() {
-        let tailnet_owner = SocketPolicy::owner_with_peer(Some(TailscalePeer {
-            device_name: "muon".to_owned(),
-            stable_id: "nMuOn".to_owned(),
-            login_name: Some("user@github".to_owned()),
-        }));
-        // Owner tailnet device overrides generic "iPad" / "Web" with canonical Tailscale name.
-        assert_eq!(
-            resolve_display_name(&tailnet_owner, "iPad".to_owned(), false),
-            "muon"
-        );
-        assert_eq!(
-            resolve_client_kind(&tailnet_owner, ClientKind::Ipad, false),
-            ClientKind::Ipad
-        );
-        assert_eq!(
-            resolve_client_kind(&tailnet_owner, ClientKind::Desktop, false),
-            ClientKind::Desktop
-        );
-        // AI agents keep their explicit display name and ClientKind::Agent.
-        assert_eq!(
-            resolve_display_name(&tailnet_owner, "Claude".to_owned(), true),
-            "Claude"
-        );
-        assert_eq!(
-            resolve_client_kind(&tailnet_owner, ClientKind::Web, true),
-            ClientKind::Agent
-        );
-
-        // Fallback to incoming display_name when Tailscale WhoIs did not resolve.
-        let unresolved_owner = SocketPolicy::owner_with_peer(None);
-        assert_eq!(
-            resolve_display_name(&unresolved_owner, "Web".to_owned(), false),
-            "Web"
-        );
-
-        // Guest policy always resolves to Guest kind and Cloudflare nickname (or "Guest").
-        let guest_named = SocketPolicy {
-            is_guest: true,
-            can_write: false,
-            expires_at_unix: Some(2_000_000_000),
-            share_jti: Some("jti".to_owned()),
-            nickname: Some("Ada".to_owned()),
-            device_name: Some("muon".to_owned()),
-            device_id: None,
-        };
-        assert_eq!(
-            resolve_display_name(&guest_named, "Spoof".to_owned(), false),
-            "Ada"
-        );
-        assert_eq!(
-            resolve_client_kind(&guest_named, ClientKind::Ipad, true),
-            ClientKind::Guest
-        );
-
-        let guest_unnamed = SocketPolicy {
-            nickname: None,
-            ..guest_named
-        };
-        assert_eq!(
-            resolve_display_name(&guest_unnamed, "Web".to_owned(), false),
-            "Guest"
-        );
-    }
-
-    #[test]
-    fn legacy_hello_without_client_kind_defaults_safely_and_sessions_keep_distinct_hues() {
-        let raw_web = r#"{"type":"hello","board_id":"home","client_id":"web-aaa","last_seen_seq":0,"display_name":"Web","is_agent":false}"#;
-        let parsed: SyncClientMsg = serde_json::from_str(raw_web).unwrap();
-        let SyncClientMsg::Hello {
-            client_kind,
-            is_agent,
-            ..
-        } = parsed
-        else {
-            panic!("expected hello");
-        };
-        assert_eq!(client_kind, ClientKind::Web);
-        assert!(!is_agent);
-
-        let raw_agent = r#"{"type":"hello","board_id":"home","client_id":"mcp-1","last_seen_seq":0,"display_name":"Agent","is_agent":true}"#;
-        let parsed_agent: SyncClientMsg = serde_json::from_str(raw_agent).unwrap();
-        let SyncClientMsg::Hello {
-            client_kind: kind_a,
-            is_agent: agent_a,
-            ..
-        } = parsed_agent
-        else {
-            panic!("expected hello");
-        };
-        let policy = SocketPolicy::owner_with_peer(Some(TailscalePeer {
-            device_name: "neutron".to_owned(),
-            stable_id: String::new(),
-            login_name: None,
-        }));
-        assert_eq!(
-            resolve_client_kind(&policy, kind_a, agent_a),
-            ClientKind::Agent
-        );
-
-        let hue1 = deterministic_peer_hue(&ClientId("web-session-1".to_owned()));
-        let hue2 = deterministic_peer_hue(&ClientId("web-session-2".to_owned()));
-        assert!((hue1 - hue2).abs() > 1.0);
-    }
-}
+#[path = "ws_tests.rs"]
+mod tests;

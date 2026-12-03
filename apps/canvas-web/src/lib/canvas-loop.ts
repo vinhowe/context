@@ -9,7 +9,7 @@ interface LoopHooks {
   };
   onDirty: () => void;
   onWake?: ((scheduledAtMs: number, idleSleepMs: number) => void) | undefined;
-  onStep: (dtSecs: number, isDark: boolean) => boolean;
+  onStep: (dtSecs: number, isDark: boolean, frameStartMs?: number) => boolean;
 }
 
 function attachWakeListeners(targetEl: Element | undefined, mediaDark: MediaQueryList, wake: () => void): () => void {
@@ -42,12 +42,13 @@ export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop
     rafId = 0;
     if (!started || hooks.signal.aborted || !active()) return;
     inTick = true;
+    const tickStartMs = getNow();
     const dtSecs = lastTickMs > 0 ? Math.min(Math.max((nowMs - lastTickMs) / 1000, 0), 0.1) : 0;
     lastTickMs = nowMs;
     let keepGoing: boolean;
     try {
       if (hooks.input.flushFrame(nowMs)) hooks.onDirty();
-      keepGoing = hooks.onStep(dtSecs, mediaDark.matches);
+      keepGoing = hooks.onStep(dtSecs, mediaDark.matches, tickStartMs);
     } finally {
       inTick = false;
     }

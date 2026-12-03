@@ -21,6 +21,8 @@ pub enum ImageAssetKind {
 }
 
 /// Host texture descriptor referenced by `ImageQuadInstance::texture_id_bits`.
+/// Serializes metadata only (`data_url_hash` instead of raw base64 `data_url`); callers fetch
+/// `data_url` lazily via `CanvasEngine::image_asset_data_url(texture_id)` on texture cache miss.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ImageAssetDescriptor {
     pub texture_id: u32,
@@ -33,8 +35,10 @@ pub struct ImageAssetDescriptor {
     pub mime: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub page_index: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip)]
     pub data_url: Option<SharedStr>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub data_url_hash: Option<u64>,
     pub world_width: f64,
     pub world_height: f64,
     pub target_px_w: u32,
@@ -42,50 +46,12 @@ pub struct ImageAssetDescriptor {
 }
 
 impl ImageAssetDescriptor {
-    /// Precomputed 64-bit FNV-1a fingerprint of `data_url` (when present) for O(1) host caching.
+    /// Precomputed 53-bit-safe FNV-1a fingerprint of `data_url` (when present) for O(1) host caching.
     #[must_use]
     pub fn data_url_hash(&self) -> Option<u64> {
-        self.data_url.as_ref().map(SharedStr::hash64)
+        self.data_url_hash
+            .or_else(|| self.data_url.as_ref().map(SharedStr::hash64))
     }
-
-    /// Borrowed metadata-only view omitting large base64 `data_url` strings (carrying `data_url_hash`).
-    #[must_use]
-    pub fn meta_view(&self) -> ImageAssetMetaView<'_> {
-        ImageAssetMetaView {
-            texture_id: self.texture_id,
-            kind: self.kind,
-            node_id: self.node_id.as_deref(),
-            sha256: self.sha256.as_deref(),
-            mime: self.mime.as_deref(),
-            page_index: self.page_index,
-            data_url_hash: self.data_url_hash(),
-            world_width: self.world_width,
-            world_height: self.world_height,
-            target_px_w: self.target_px_w,
-            target_px_h: self.target_px_h,
-        }
-    }
-}
-
-/// Metadata-only serializable projection of `ImageAssetDescriptor` without base64 `data_url` payloads.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-pub struct ImageAssetMetaView<'a> {
-    pub texture_id: u32,
-    pub kind: ImageAssetKind,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub node_id: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub sha256: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub mime: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub page_index: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub data_url_hash: Option<u64>,
-    pub world_width: f64,
-    pub world_height: f64,
-    pub target_px_w: u32,
-    pub target_px_h: u32,
 }
 
 const MAX_TEXTURE_ID: u32 = 0x007f_ffff;
@@ -199,11 +165,53 @@ fn fnv1a_opt_str(hash: &mut u64, val: Option<&str>) {
     }
 }
 
-fn fnv1a_str(s: &str) -> u64 {
+const MAX_JS_SAFE_HASH: u64 = 0x001f_ffff_ffff_ffff;
+
+/// Non-zero 53-bit-safe FNV-1a hash: lossless in both Rust/Swift `u64` and JavaScript `number`.
+pub(crate) fn fnv1a_str(s: &str) -> u64 {
     let mut h = 0xcbf2_9ce4_8422_2325_u64;
     fnv1a_step(&mut h, &(s.len() as u64).to_le_bytes());
     fnv1a_step(&mut h, s.as_bytes());
-    if h == 0 { 1 } else { h }
+    let folded = (h ^ (h >> 53)) & MAX_JS_SAFE_HASH;
+    if folded == 0 { 1 } else { folded }
+}
+
+/// Doc-revision-cached `(html_hash, has_snapshot)` lookup for `VisibleWidget` projection
+/// so 120Hz pan/zoom never clones or re-hashes large widget HTML or snapshot strings.
+#[derive(Debug, Default)]
+pub(crate) struct WidgetMetaCache {
+    synced_board: Option<BoardId>,
+    synced_rev: u64,
+    synced_len: usize,
+    entries: FastMap<String, (Option<u64>, bool)>,
+}
+
+impl WidgetMetaCache {
+    pub(crate) fn resolve(
+        &mut self,
+        doc: &BoardDoc,
+        node_id: &str,
+        html: Option<&str>,
+        snapshot_data_url: Option<&str>,
+    ) -> (Option<u64>, bool) {
+        if self.synced_board.as_ref() != Some(&doc.id)
+            || self.synced_rev != doc.revision
+            || self.synced_len != doc.nodes.len()
+        {
+            self.entries.clear();
+            self.synced_board = Some(doc.id.clone());
+            self.synced_rev = doc.revision;
+            self.synced_len = doc.nodes.len();
+        }
+        if let Some(&cached) = self.entries.get(node_id) {
+            return cached;
+        }
+        let html_hash = html.and_then(|raw| (!raw.trim().is_empty()).then(|| fnv1a_str(raw)));
+        let has_snapshot = snapshot_data_url.is_some_and(is_safe_widget_snapshot_url);
+        let entry = (html_hash, has_snapshot);
+        self.entries.insert(node_id.to_owned(), entry);
+        entry
+    }
 }
 
 /// Validate that a widget snapshot URL is a safe raster (`png`/`jpeg`/`webp`/`avif`) base64 payload.
@@ -363,6 +371,7 @@ pub(super) fn allocate_texture_id(
     dedup.used_texture_ids.insert(tid);
 
     let idx = image_assets.len();
+    let data_url_hash = spec.data_url.as_ref().map(SharedStr::hash64);
     image_assets.push(ImageAssetDescriptor {
         texture_id: tid,
         kind: spec.kind,
@@ -371,6 +380,7 @@ pub(super) fn allocate_texture_id(
         mime: spec.mime.map(str::to_owned),
         page_index: spec.page_index,
         data_url: spec.data_url.clone(),
+        data_url_hash,
         world_width: spec.world_width,
         world_height: spec.world_height,
         target_px_w: spec.target_px_w,

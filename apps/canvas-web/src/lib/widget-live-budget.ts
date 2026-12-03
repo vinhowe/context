@@ -1,4 +1,4 @@
-import type { VisibleWidget } from "./wasm/widget-types.ts";
+import { hasWidgetHtml, type VisibleWidget } from "./wasm/widget-types.ts";
 
 /** Hard cap on simultaneously mounted live HTML widget iframes to bound RAM & compositor layers. */
 export const LIVE_WIDGET_MAX_COUNT = 4;
@@ -40,7 +40,7 @@ export function isWidgetLiveEligible(
   alreadyLive = false,
 ): boolean {
   if (readOnly || w.bundle_id === "app.frame") return false;
-  if (!w.html?.trim() || w.error_message || erroredIds.has(w.node_id)) return false;
+  if (!hasWidgetHtml(w) || w.error_message || erroredIds.has(w.node_id)) return false;
   return w.is_interacting || meetsLiveLodThreshold(w, alreadyLive);
 }
 
@@ -118,6 +118,20 @@ export function parseWidgetWheelMessage(raw: unknown): WidgetWheelPayload | null
     meta: r.meta === true,
     shift: r.shift === true,
   };
+}
+
+export interface WidgetPointerPayload {
+  x: number;
+  y: number;
+}
+
+/** Strictly parse a forwarded `{ type: "widgetPointer", x, y }` payload from a sandboxed widget iframe. */
+export function parseWidgetPointerMessage(raw: unknown): WidgetPointerPayload | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  if (r.type !== "widgetPointer") return null;
+  if (!isFiniteNum(r.x) || !isFiniteNum(r.y)) return null;
+  return { x: r.x, y: r.y };
 }
 
 /** Undo Blink's CSS `zoom` division of pixel wheel deltas (`deltaMode === 0`) inside zoomed live iframes. */

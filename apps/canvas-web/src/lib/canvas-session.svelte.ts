@@ -40,6 +40,8 @@ import type { RawKeyEvent, ToolMode } from "#lib/input";
 import type { VimSubMode } from "#lib/live-preview";
 import { saveUserPrefs } from "#lib/prefs-sync";
 import type { CanvasSyncHandle, SyncStatus } from "#lib/sync";
+import type { VisibleWidget } from "#lib/wasm/widget-types";
+import { projectWidgetPointToCanvas, type WidgetPointerPayload } from "#lib/widget-live-budget";
 import {
   type ActionDescriptor,
   type CanvasBridge,
@@ -88,7 +90,13 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   cameraMoving = $state(false);
   dirty = true;
   wakeLoop: () => void = () => undefined;
+  reportEmbeddedPresence?: ((screenX: number, screenY: number) => void) | undefined;
   importMediaFiles: (files: readonly File[]) => void = () => undefined;
+
+  readonly onWidgetPointer = (widget: VisibleWidget, pt: WidgetPointerPayload): void => {
+    const projected = projectWidgetPointToCanvas(widget, pt.x, pt.y);
+    this.reportEmbeddedPresence?.(projected.x, projected.y);
+  };
 
   readonly prefsActions: PrefsActions;
   readonly styleActions: SelectionStyleActions;
@@ -176,7 +184,13 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   }
 
   readonly activeVimSubMode = $derived<VimSubMode | null>(
-    this.toolPrefs.vim_mode && this.view.editSession !== null ? (this.vimSubMode ?? "normal") : null,
+    this.toolPrefs.vim_mode &&
+      (this.view.editSession !== null ||
+        this.editingSectionId !== null ||
+        this.editingConnectorId !== null ||
+        this.editingWidgetId !== null)
+      ? (this.vimSubMode ?? (this.view.editSession !== null ? "normal" : null))
+      : null,
   );
 
   readonly widgetsInteractive = $derived(
@@ -207,11 +221,15 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   }
 
   get editState(): CanvasEditState {
+    const hasDomWidget =
+      this.widgetView.liveIds.size > 0 &&
+      (!this.liveHtmlInCanvas ||
+        this.widgetView.widgets.some((w) => w.untrusted && this.widgetView.liveIds.has(w.node_id)));
     return {
       isEditingAny: this.isEditingAny,
       editingSectionId: this.editingSectionId,
       editingConnectorId: this.editingConnectorId,
-      hasActiveWidget: this.widgetView.active !== null || this.widgetView.liveIds.size > 0,
+      hasActiveWidget: this.widgetView.active !== null || this.editingWidgetId !== null || hasDomWidget,
     };
   }
 

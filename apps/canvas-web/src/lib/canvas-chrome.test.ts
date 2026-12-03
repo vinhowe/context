@@ -33,7 +33,12 @@ void describe("Canvas tight-viewport chrome invariants (i-92bb7a)", () => {
     assert.match(menu, /max-h-\[calc\(100%-16px\)\]/);
     assert.match(menu, /overflow-y-auto/);
 
-    for (const file of ["CommandPalette.svelte", "BoardSwitcher.svelte", "ShareDialog.svelte"]) {
+    for (const file of [
+      "CommandPalette.svelte",
+      "BoardSwitcher.svelte",
+      "ShareDialog.svelte",
+      "GuestAgentDialog.svelte",
+    ]) {
       const src = compileSvelte(file, "client").source;
       assert.match(src, /max-h-full/, `${file} dialog must bound height inside tight viewports`);
     }

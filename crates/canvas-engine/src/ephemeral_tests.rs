@@ -61,6 +61,8 @@ fn sync_all_commits(
                 tool,
                 wet_ink,
                 ephemeral,
+                selected,
+                focused,
             } => {
                 last_presence = Some(PeerPresence {
                     client_id: a.sync.client_id.clone(),
@@ -72,6 +74,8 @@ fn sync_all_commits(
                     hue: 210.0,
                     wet_ink: wet_ink.map(|b| *b),
                     ephemeral: ephemeral.map(|b| *b),
+                    selected,
+                    focused,
                 });
             }
             SyncClientMsg::TextUpdate {
@@ -102,6 +106,8 @@ fn take_presence(engine: &mut CanvasEngine) -> PeerPresence {
                 tool,
                 wet_ink,
                 ephemeral,
+                selected,
+                focused,
             } => Some(PeerPresence {
                 client_id: engine.sync.client_id.clone(),
                 display_name: engine.sync.display_name.clone(),
@@ -112,6 +118,8 @@ fn take_presence(engine: &mut CanvasEngine) -> PeerPresence {
                 hue: 210.0,
                 wet_ink: wet_ink.map(|b| *b),
                 ephemeral: ephemeral.map(|b| *b),
+                selected,
+                focused,
             }),
             _ => None,
         })
@@ -306,41 +314,33 @@ fn pose_spring_converges_monotonically_without_overshoot_and_is_framerate_indepe
             .create_card(Rect::new(100.0, 100.0, 200.0, 120.0), "Hi")
             .unwrap();
         // Register peer first so subsequent drag springs from durable resting position (100 -> 300).
-        let _ = engine.receive_sync_msg(SyncServerMsg::PeerPresence {
-            peers: vec![PeerPresence {
-                client_id: ClientId("p1".to_owned()),
-                display_name: "P1".to_owned(),
-                is_agent: false,
-                client_kind: canvas_schema::ClientKind::Web,
-                cursor: Some(Vec2::new(150.0, 150.0)),
-                tool: "select".to_owned(),
-                hue: 180.0,
-                wet_ink: None,
-                ephemeral: None,
+        let mut p1 = PeerPresence::resting(
+            ClientId("p1".to_owned()),
+            "P1".to_owned(),
+            canvas_schema::ClientKind::Web,
+            180.0,
+        );
+        p1.cursor = Some(Vec2::new(150.0, 150.0));
+        let _ = engine.receive_sync_msg(SyncServerMsg::PeerPresence { peers: vec![p1] });
+        let mut drag = PeerPresence::resting(
+            ClientId("p1".to_owned()),
+            "P1".to_owned(),
+            canvas_schema::ClientKind::Web,
+            180.0,
+        );
+        drag.cursor = Some(Vec2::new(350.0, 150.0));
+        drag.ephemeral = Some(EphemeralScene {
+            gesture_id: 1,
+            poses: vec![LiveNodePose {
+                node_id: id,
+                bounds: Rect::new(300.0, 100.0, 200.0, 120.0),
+                rotation_rad: 0.0,
+                ink_transform: None,
+                connector_endpoints: None,
             }],
+            draft: None,
+            dimmed: Vec::new(),
         });
-        let drag = PeerPresence {
-            client_id: ClientId("p1".to_owned()),
-            display_name: "P1".to_owned(),
-            is_agent: false,
-            client_kind: canvas_schema::ClientKind::Web,
-            cursor: Some(Vec2::new(350.0, 150.0)),
-            tool: "select".to_owned(),
-            hue: 180.0,
-            wet_ink: None,
-            ephemeral: Some(EphemeralScene {
-                gesture_id: 1,
-                poses: vec![LiveNodePose {
-                    node_id: id,
-                    bounds: Rect::new(300.0, 100.0, 200.0, 120.0),
-                    rotation_rad: 0.0,
-                    ink_transform: None,
-                    connector_endpoints: None,
-                }],
-                draft: None,
-                dimmed: Vec::new(),
-            }),
-        };
         let _ = engine.receive_sync_msg(SyncServerMsg::PeerPresence { peers: vec![drag] });
         engine
     };
@@ -423,6 +423,8 @@ fn local_authority_wins_over_remote_ephemeral_pose_on_same_node() {
             draft: None,
             dimmed: Vec::new(),
         }),
+        selected: Vec::new(),
+        focused: None,
     };
     let _ = viewer.receive_sync_msg(SyncServerMsg::PeerPresence {
         peers: vec![remote],
@@ -730,28 +732,25 @@ fn active_edit_session_tracks_concurrent_typing_and_remote_rotation() {
     assert_eq!(after_drop.caret_utf16, next_caret);
 
     // Remote rotation updates `rotation_rad` and switches to upright lens live.
-    let rot_presence = PeerPresence {
-        client_id: ClientId("actor".to_owned()),
-        display_name: "Actor".to_owned(),
-        is_agent: false,
-        client_kind: canvas_schema::ClientKind::Web,
-        cursor: Some(Vec2::new(500.0, 240.0)),
-        tool: "select".to_owned(),
-        hue: 210.0,
-        wet_ink: None,
-        ephemeral: Some(EphemeralScene {
-            gesture_id: 99,
-            poses: vec![LiveNodePose {
-                node_id: card_id,
-                bounds: Rect::new(320.0, 240.0, 200.0, 120.0),
-                rotation_rad: 0.4,
-                ink_transform: None,
-                connector_endpoints: None,
-            }],
-            draft: None,
-            dimmed: Vec::new(),
-        }),
-    };
+    let mut rot_presence = PeerPresence::resting(
+        ClientId("actor".to_owned()),
+        "Actor".to_owned(),
+        canvas_schema::ClientKind::Web,
+        210.0,
+    );
+    rot_presence.cursor = Some(Vec2::new(500.0, 240.0));
+    rot_presence.ephemeral = Some(EphemeralScene {
+        gesture_id: 99,
+        poses: vec![LiveNodePose {
+            node_id: card_id,
+            bounds: Rect::new(320.0, 240.0, 200.0, 120.0),
+            rotation_rad: 0.4,
+            ink_transform: None,
+            connector_endpoints: None,
+        }],
+        draft: None,
+        dimmed: Vec::new(),
+    });
     let _ = viewer.receive_sync_msg(SyncServerMsg::PeerPresence {
         peers: vec![rot_presence],
     });

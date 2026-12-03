@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub use canvas_schema::ClientKind;
-pub use client::{PendingOp, SyncClient};
+pub use client::{PendingOp, PresencePayload, SyncClient};
 pub use crdt::{LoroTextCrdt, PlainTextCrdt, TextCrdt, Utf16Splice};
 pub use server::{CommittedOp, PushOutcome, SyncServerState};
 pub use snapshot_bin::{SNAPSHOT_BIN_MIME, decode_snapshot_bin, encode_snapshot_bin};

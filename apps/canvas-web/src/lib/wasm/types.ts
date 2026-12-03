@@ -278,6 +278,8 @@ export interface PeerCursor {
   screen_y: number | null;
   tool: string;
   hue: number;
+  selected_ids?: string[];
+  focused_node_id?: string | null;
 }
 
 type ImageAssetKind = "media_image" | "media_pdf_page" | "widget_snapshot" | "widget_html";
@@ -290,6 +292,7 @@ export interface ImageAssetDescriptor {
   mime?: string | undefined;
   page_index?: number | undefined;
   data_url?: string | undefined;
+  data_url_hash?: number | undefined;
   world_width: number;
   world_height: number;
   target_px_w: number;

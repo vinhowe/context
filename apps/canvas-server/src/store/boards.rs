@@ -185,6 +185,22 @@ impl BoardStore {
         })
     }
 
+    /// Fetch only a board's display title from `SQLite` without deserializing nodes.
+    #[must_use]
+    pub fn get_board_title(&self, board_id: &BoardId) -> Option<String> {
+        let conn = self.conn.lock().ok()?;
+        let raw: Option<String> = conn
+            .query_row(
+                "SELECT title FROM boards WHERE board_id = ?1",
+                params![&board_id.0],
+                |row| row.get(0),
+            )
+            .optional()
+            .ok()
+            .flatten();
+        raw.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty())
+    }
+
     /// Fetch a single board's metadata summary from `SQLite`.
     ///
     /// # Errors
@@ -305,7 +321,7 @@ impl BoardStore {
         let now_ms = now_unix_ms();
         let now_secs = i64::try_from(now_ms / 1000).unwrap_or(i64::MAX);
         tx.execute(
-            "UPDATE share_links SET revoked_at = COALESCE(revoked_at, ?1) WHERE board_id = ?2",
+            "UPDATE share_links SET revoked_at = COALESCE(revoked_at, ?1), share_url = NULL WHERE board_id = ?2",
             params![now_secs, &board_id.0],
         )
         .map_err(|e| format!("sqlite revoke board shares on delete: {e}"))?;

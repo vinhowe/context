@@ -7,6 +7,10 @@
 
 use crate::AppState;
 use crate::hub::RevokeEvent;
+use crate::share_kv::{
+    KV_TOKEN_KEY_PREFIX, KvShareTokenRecord, delete_kv_value, is_kv_configured,
+    mint_opaque_v2_token, put_kv_value,
+};
 use crate::store::ShareLinkRecord;
 use axum::Json;
 use axum::extract::{Query, State};
@@ -14,11 +18,10 @@ use axum::http::StatusCode;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use canvas_schema::BoardId;
+use ed25519_dalek::SigningKey;
 #[cfg(test)]
-use ed25519_dalek::{Signature, Verifier};
-use ed25519_dalek::{Signer, SigningKey};
+use ed25519_dalek::{Signature, Signer, Verifier};
 use serde::{Deserialize, Serialize};
-use std::fmt::Write as _;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use subtle::ConstantTimeEq;
@@ -95,6 +98,8 @@ pub struct ListSharesResponse {
 pub struct CreateShareRequest {
     pub board_id: String,
     pub role: ShareRole,
+    #[serde(default)]
+    pub mcp: bool,
     pub ttl_secs: Option<u64>,
     pub nickname: Option<String>,
 }
@@ -102,6 +107,10 @@ pub struct CreateShareRequest {
 #[derive(Debug, Serialize)]
 pub struct CreateShareResponse {
     pub url: String,
+    pub token: String,
+    pub mcp: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mcp_url: Option<String>,
     pub jti: String,
     pub board_id: String,
     pub role: ShareRole,
@@ -182,10 +191,11 @@ pub fn parse_signing_key(seed_b64: &str) -> Result<SigningKey, String> {
     Ok(SigningKey::from_bytes(&seed))
 }
 
-/// Sign `ShareClaims` into `<base64url(payload)>.<base64url(ed25519_sig)>`.
+/// Sign `ShareClaims` into `<base64url(payload)>.<base64url(ed25519_sig)>` (legacy v1 test helper).
 ///
 /// # Errors
 /// Returns an error string if serialization fails.
+#[cfg(test)]
 pub fn mint_token(claims: &ShareClaims, signing_key: &SigningKey) -> Result<String, String> {
     let payload_json =
         serde_json::to_vec(claims).map_err(|e| format!("serialize share claims: {e}"))?;
@@ -247,6 +257,14 @@ fn share_err(status: StatusCode, msg: &str) -> (StatusCode, Json<ShareErrorBody>
     )
 }
 
+fn is_share_configured(cfg: &ShareConfig) -> bool {
+    is_kv_configured(cfg)
+        || cfg
+            .signing_key_b64
+            .as_deref()
+            .is_some_and(|k| parse_signing_key(k).is_ok())
+}
+
 /// Owner-only: list active (unrevoked, unexpired) share links for a board.
 pub async fn list_shares_handler(
     Query(query): Query<ListSharesQuery>,
@@ -255,12 +273,7 @@ pub async fn list_shares_handler(
     if !is_valid_board_id(&query.board_id) {
         return Err(share_err(StatusCode::BAD_REQUEST, "invalid board_id"));
     }
-    let configured = state
-        .config
-        .share
-        .signing_key_b64
-        .as_deref()
-        .is_some_and(|k| parse_signing_key(k).is_ok());
+    let configured = is_share_configured(&state.config.share);
     let links = state
         .store
         .list_active_share_links(&query.board_id, now_unix_secs());
@@ -271,7 +284,7 @@ pub async fn list_shares_handler(
     }))
 }
 
-/// Owner-only: mint a new expiring Ed25519 guest share link and persist its metadata.
+/// Owner-only: mint a new expiring post-quantum opaque (`ctx_s2_...`) guest share link and persist its hash.
 pub async fn create_share_handler(
     State(state): State<Arc<AppState>>,
     Json(req): Json<CreateShareRequest>,
@@ -279,14 +292,12 @@ pub async fn create_share_handler(
     if !is_valid_board_id(&req.board_id) {
         return Err(share_err(StatusCode::BAD_REQUEST, "invalid board_id"));
     }
-    let Some(seed_b64) = state.config.share.signing_key_b64.as_deref() else {
+    if !is_share_configured(&state.config.share) {
         return Err(share_err(
             StatusCode::SERVICE_UNAVAILABLE,
-            "share links are not configured on this server (missing CANVAS_SHARE_SIGNING_KEY)",
+            "share links are not configured on this server (missing Cloudflare KV credentials)",
         ));
-    };
-    let signing_key =
-        parse_signing_key(seed_b64).map_err(|e| share_err(StatusCode::SERVICE_UNAVAILABLE, &e))?;
+    }
 
     let ttl = req
         .ttl_secs
@@ -296,38 +307,67 @@ pub async fn create_share_handler(
     let exp = iat.saturating_add(ttl);
     let jti = random_jti().map_err(|e| share_err(StatusCode::INTERNAL_SERVER_ERROR, &e))?;
     let nickname = sanitize_nickname(req.nickname.as_deref());
-    let claims = ShareClaims {
-        v: 1,
-        b: req.board_id.clone(),
-        r: req.role,
-        iat,
-        exp,
-        jti: jti.clone(),
-        kid: state.config.share.active_kid.clone(),
-        n: nickname.clone(),
-    };
-    let token = mint_token(&claims, &signing_key)
-        .map_err(|e| share_err(StatusCode::INTERNAL_SERVER_ERROR, &e))?;
+    let (token, token_hash) =
+        mint_opaque_v2_token().map_err(|e| share_err(StatusCode::INTERNAL_SERVER_ERROR, &e))?;
+
+    if is_kv_configured(&state.config.share) {
+        let kv_record = KvShareTokenRecord {
+            v: 2,
+            b: req.board_id.clone(),
+            r: req.role,
+            mcp: req.mcp,
+            iat,
+            exp,
+            jti: jti.clone(),
+            n: nickname.clone(),
+        };
+        let kv_json = serde_json::to_string(&kv_record)
+            .map_err(|e| share_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?;
+        let kv_key = format!("{KV_TOKEN_KEY_PREFIX}{token_hash}");
+        if !put_kv_value(
+            &state.http_client,
+            &state.config.share,
+            &kv_key,
+            &kv_json,
+            Some(ttl),
+        )
+        .await
+        {
+            return Err(share_err(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "could not sync share token to Cloudflare KV",
+            ));
+        }
+    }
+
+    let origin = state.config.share.share_origin.trim_end_matches('/');
+    let url = format!("{origin}/s/{token}");
+    let mcp_url = req.mcp.then(|| format!("{origin}/mcp"));
+
     let record = ShareLinkRecord {
         jti: jti.clone(),
         board_id: req.board_id.clone(),
         role: req.role.as_str().to_owned(),
+        mcp: req.mcp,
         nickname: nickname.clone(),
         iat,
         exp,
         revoked_at: None,
+        token_hash: Some(token_hash),
+        url: Some(url.clone()),
     };
     state
         .store
         .insert_share_link(&record)
         .map_err(|e| share_err(StatusCode::INTERNAL_SERVER_ERROR, &e))?;
 
-    let origin = state.config.share.share_origin.trim_end_matches('/');
-    let url = format!("{origin}/s/{token}");
     Ok((
         StatusCode::CREATED,
         Json(CreateShareResponse {
             url,
+            token,
+            mcp: req.mcp,
+            mcp_url,
             jti,
             board_id: req.board_id,
             role: req.role,
@@ -351,6 +391,7 @@ pub async fn revoke_share_handler(
                 "board_id is required when revoke_all is true",
             ));
         };
+        let hashes = state.store.list_active_board_token_hashes(board_id);
         let count = state
             .store
             .revoke_all_board_share_links(board_id, now)
@@ -359,7 +400,7 @@ pub async fn revoke_share_handler(
             .hub
             .broadcast_revoke(RevokeEvent::Board(BoardId(board_id.to_owned())));
         let kv_key = format!("board_epoch:{board_id}");
-        let edge_synced = push_kv_revocation(
+        let mut edge_synced = put_kv_value(
             &state.http_client,
             &state.config.share,
             &kv_key,
@@ -367,6 +408,10 @@ pub async fn revoke_share_handler(
             None,
         )
         .await;
+        for hash in hashes {
+            let tok_key = format!("{KV_TOKEN_KEY_PREFIX}{hash}");
+            edge_synced &= delete_kv_value(&state.http_client, &state.config.share, &tok_key).await;
+        }
         return Ok(Json(RevokeShareResponse {
             ok: true,
             revoked_count: count,
@@ -395,72 +440,21 @@ pub async fn revoke_share_handler(
         .as_ref()
         .map_or(DEFAULT_TTL_SECS, |r| r.exp.saturating_sub(now))
         .max(60);
-    let kv_key = format!("jti:{jti}");
-    let edge_synced = push_kv_revocation(
+    let mut edge_synced = put_kv_value(
         &state.http_client,
         &state.config.share,
-        &kv_key,
+        &format!("jti:{jti}"),
         "1",
         Some(remaining_ttl),
     )
     .await;
+    if let Some(hash) = record.as_ref().and_then(|r| r.token_hash.as_deref()) {
+        let tok_key = format!("{KV_TOKEN_KEY_PREFIX}{hash}");
+        edge_synced &= delete_kv_value(&state.http_client, &state.config.share, &tok_key).await;
+    }
     Ok(Json(RevokeShareResponse {
         ok: true,
         revoked_count: usize::from(record.is_some()),
         edge_synced,
     }))
-}
-
-async fn push_kv_revocation(
-    http: &reqwest::Client,
-    cfg: &ShareConfig,
-    key: &str,
-    value: &str,
-    ttl_secs: Option<u64>,
-) -> bool {
-    let (Some(account_id), Some(ns_id), Some(token)) = (
-        cfg.kv_account_id.as_deref(),
-        cfg.kv_namespace_id.as_deref(),
-        cfg.kv_api_token.as_deref(),
-    ) else {
-        return false;
-    };
-    let encoded_key = percent_encode_kv_key(key);
-    let mut url = format!(
-        "https://api.cloudflare.com/client/v4/accounts/{account_id}/storage/kv/namespaces/{ns_id}/values/{encoded_key}"
-    );
-    if let Some(ttl) = ttl_secs {
-        let _ = write!(url, "?expiration_ttl={}", ttl.max(60));
-    }
-    match http
-        .put(&url)
-        .bearer_auth(token)
-        .body(value.to_owned())
-        .send()
-        .await
-    {
-        Ok(resp) if resp.status().is_success() => true,
-        Ok(resp) => {
-            let status = resp.status();
-            let body = resp.text().await.unwrap_or_default();
-            eprintln!("[canvas-server] KV revocation failed for {key} ({status}): {body}");
-            false
-        }
-        Err(err) => {
-            eprintln!("[canvas-server] KV revocation request error for {key}: {err}");
-            false
-        }
-    }
-}
-
-fn percent_encode_kv_key(key: &str) -> String {
-    let mut out = String::with_capacity(key.len() + 8);
-    for b in key.bytes() {
-        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
-            out.push(char::from(b));
-        } else {
-            let _ = write!(out, "%{b:02X}");
-        }
-    }
-    out
 }

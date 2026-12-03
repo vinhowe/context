@@ -1,96 +1,10 @@
 use super::{CanvasHandle, optional_cstr, with_handle};
-use canvas_engine::{CanvasEngine, InkOcrResult, VisibleWidget, WidgetCreateSpec};
+use canvas_engine::{CanvasEngine, InkOcrResult, WidgetCreateSpec};
 use canvas_math::{Camera, Rect, Vec2};
-use canvas_schema::{NodeId, NodeKind};
+use canvas_schema::NodeId;
 use core::ffi::{CStr, c_char};
 use core::ptr;
-use serde::Serialize;
 use std::ffi::CString;
-
-fn without_snapshot(mut w: VisibleWidget) -> VisibleWidget {
-    w.snapshot_data_url = None;
-    w
-}
-
-fn fnv1a_64_nonempty(s: &str) -> u64 {
-    let mut h = 0xcbf2_9ce4_8422_2325_u64;
-    for b in s.as_bytes() {
-        h ^= u64::from(*b);
-        h = h.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    if h == 0 { 1 } else { h }
-}
-
-/// Borrowed metadata-only projection of `VisibleWidget` omitting `snapshot_data_url` and `html`
-/// (mirroring `ImageAssetMetaView`), eliminating per-field `serde_json::Value` heap churn.
-#[derive(Serialize)]
-struct VisibleWidgetMetaView<'a> {
-    node_id: &'a str,
-    bundle_id: &'a str,
-    title: Option<&'a str>,
-    html: Option<&'a str>,
-    html_hash: Option<u64>,
-    state_json: &'a str,
-    snapshot_data_url: Option<&'a str>,
-    summary: Option<&'a str>,
-    error_message: Option<&'a str>,
-    screen_x: f64,
-    screen_y: f64,
-    screen_width: f64,
-    screen_height: f64,
-    rotation_rad: f64,
-    zoom: f64,
-    is_selected: bool,
-    is_interacting: bool,
-}
-
-impl<'a> VisibleWidgetMetaView<'a> {
-    fn from_widget(w: &'a VisibleWidget) -> Self {
-        let html_hash = w
-            .html
-            .as_deref()
-            .and_then(|raw| (!raw.trim().is_empty()).then(|| fnv1a_64_nonempty(raw)));
-        Self {
-            node_id: &w.node_id,
-            bundle_id: &w.bundle_id,
-            title: w.title.as_deref(),
-            html: None,
-            html_hash,
-            state_json: &w.state_json,
-            snapshot_data_url: None,
-            summary: w.summary.as_deref(),
-            error_message: w.error_message.as_deref(),
-            screen_x: w.screen_x,
-            screen_y: w.screen_y,
-            screen_width: w.screen_width,
-            screen_height: w.screen_height,
-            rotation_rad: w.rotation_rad,
-            zoom: w.zoom,
-            is_selected: w.is_selected,
-            is_interacting: w.is_interacting,
-        }
-    }
-}
-
-/// Return visible AI widgets projected to screen coordinates as lightweight JSON omitting both
-/// `snapshot_data_url` and `html` (emitting `html_hash` so callers fetch full HTML lazily via
-/// `canvas_widget_html` only when spawning a `WebView`).
-#[unsafe(no_mangle)]
-pub extern "C" fn canvas_visible_widgets_meta_json(
-    handle: *mut CanvasHandle,
-    viewport_w: f64,
-    viewport_h: f64,
-) -> *mut c_char {
-    let json = with_handle(handle, |eng| {
-        let widgets = eng.visible_widgets(Vec2::new(viewport_w, viewport_h));
-        let views: Vec<VisibleWidgetMetaView<'_>> = widgets
-            .iter()
-            .map(VisibleWidgetMetaView::from_widget)
-            .collect();
-        serde_json::to_string(&views).unwrap_or_else(|_| "[]".to_owned())
-    });
-    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
-}
 
 /// Return the raw `html` payload for one widget `node_id` (or `NULL` if missing/empty).
 /// Caller frees returned non-null string with `canvas_free_string`.
@@ -106,19 +20,13 @@ pub unsafe extern "C" fn canvas_widget_html(
         return ptr::null_mut();
     }
     let id = unsafe { CStr::from_ptr(node_id) }.to_str().unwrap_or("");
-    let html = with_handle(handle, |eng| {
-        let node = eng.sync.view_doc.nodes.get(&NodeId(id.to_owned()))?;
-        let NodeKind::Widget { html, .. } = &node.kind else {
-            return None;
-        };
-        html.clone().filter(|s| !s.trim().is_empty())
-    });
+    let html = with_handle(handle, |eng| eng.widget_html(id).map(str::to_owned));
     html.and_then(|s| CString::new(s).ok())
         .map_or(ptr::null_mut(), CString::into_raw)
 }
 
-/// Return visible AI widgets projected to screen coordinates as JSON (without `snapshot_data_url`,
-/// which `MetalImagePass` already resolves via epoch-cached `canvas_image_assets_json`).
+/// Return visible AI widgets projected to screen coordinates as lightweight metadata JSON
+/// (`html_hash` + `has_snapshot`; callers fetch raw HTML lazily via `canvas_widget_html`).
 #[unsafe(no_mangle)]
 pub extern "C" fn canvas_visible_widgets_json(
     handle: *mut CanvasHandle,
@@ -126,22 +34,17 @@ pub extern "C" fn canvas_visible_widgets_json(
     viewport_h: f64,
 ) -> *mut c_char {
     let json = with_handle(handle, |eng| {
-        let widgets: Vec<VisibleWidget> = eng
-            .visible_widgets(Vec2::new(viewport_w, viewport_h))
-            .into_iter()
-            .map(without_snapshot)
-            .collect();
+        let widgets = eng.visible_widgets(Vec2::new(viewport_w, viewport_h));
         serde_json::to_string(&widgets).unwrap_or_else(|_| "[]".to_owned())
     });
     CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
 }
 
-/// Return active widget interaction session as JSON (`VisibleWidget | null`) without `snapshot_data_url`.
+/// Return active widget interaction session as metadata JSON (`VisibleWidget | null`).
 #[unsafe(no_mangle)]
 pub extern "C" fn canvas_active_widget_session_json(handle: *mut CanvasHandle) -> *mut c_char {
     let json = with_handle(handle, |eng| {
-        let session = eng.active_widget_session().map(without_snapshot);
-        serde_json::to_string(&session).unwrap_or_else(|_| "null".to_owned())
+        serde_json::to_string(&eng.active_widget_session()).unwrap_or_else(|_| "null".to_owned())
     });
     CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
 }
@@ -160,9 +63,7 @@ pub unsafe extern "C" fn canvas_begin_widget_interaction(
     }
     let id = unsafe { CStr::from_ptr(node_id) }.to_str().unwrap_or("");
     let json = with_handle(handle, |eng| {
-        let session = eng
-            .begin_widget_interaction(&NodeId(id.to_owned()))
-            .map(without_snapshot);
+        let session = eng.begin_widget_interaction(&NodeId(id.to_owned()));
         serde_json::to_string(&session).unwrap_or_else(|_| "null".to_owned())
     });
     CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
@@ -176,9 +77,7 @@ pub extern "C" fn canvas_begin_widget_interaction_at(
     world_y: f64,
 ) -> *mut c_char {
     let json = with_handle(handle, |eng| {
-        let session = eng
-            .begin_widget_interaction_at(Vec2::new(world_x, world_y))
-            .map(without_snapshot);
+        let session = eng.begin_widget_interaction_at(Vec2::new(world_x, world_y));
         serde_json::to_string(&session).unwrap_or_else(|_| "null".to_owned())
     });
     CString::new(json).map_or(ptr::null_mut(), CString::into_raw)

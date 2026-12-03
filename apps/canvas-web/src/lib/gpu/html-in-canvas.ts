@@ -59,6 +59,15 @@ function clampTexDim(value: number, maxDim: number): number {
   return Math.max(1, Math.min(maxDim, Math.round(value)));
 }
 
+function hasDescriptorSnapshot(desc: ImageAssetDescriptor): boolean {
+  return (
+    (typeof desc.data_url_hash === "number" && desc.data_url_hash > 0) ||
+    Boolean(desc.data_url && isSafeImageDataUrl(desc.data_url))
+  );
+}
+
+const MAX_BG_DRAWS_PER_PAINT = 1;
+
 /** Manages live drawable host elements (`<div drawable><iframe>`) inside `<canvas content="drawable">` for single-canvas WebGPU compositing. */
 export class HtmlInCanvasPool {
   private readonly deps: HtmlInCanvasPoolDeps;
@@ -66,15 +75,18 @@ export class HtmlInCanvasPool {
   private readonly scheduler: LiveDrawableScheduler;
   private onDirty: (() => void) | undefined;
   private paintScheduled = false;
+  private drainingPacedUploads = false;
   private disposed = false;
 
   private readonly handlePaint = (ev: Event): void => {
     if (this.disposed) return;
     this.paintScheduled = false;
+    const isPacedDrain = this.drainingPacedUploads;
+    this.drainingPacedUploads = false;
     const changed = (ev as PaintEventLike).changedElements;
     const canUpload = (id: string): boolean => this.scheduler.canUpload(id);
     if (Array.isArray(changed) && changed.length > 0) this.live.markChangedElements(changed, canUpload);
-    else this.live.markAllDirty(canUpload);
+    else if (!isPacedDrain) this.live.markAllDirty(canUpload);
     if (this.uploadDirtyLiveEntries()) this.onDirty?.();
   };
 
@@ -188,16 +200,16 @@ export class HtmlInCanvasPool {
     );
   }
 
-  resolve(desc: ImageAssetDescriptor, visibleUv?: LiveDrawableUvRect): ResolvedSlot | null {
+  resolve(desc: ImageAssetDescriptor, visibleUv?: LiveDrawableUvRect, hasFallbackSnap?: boolean): ResolvedSlot | null {
     if (this.disposed || !desc.node_id) return null;
     const liveEntry = this.live.get(desc.node_id);
     if (!liveEntry?.ready) return null;
-    if (this.shouldReuseTexture(liveEntry)) return this.toResolvedSlot(liveEntry, visibleUv, desc.data_url);
+    const hasSafeSnap = hasFallbackSnap ?? hasDescriptorSnapshot(desc);
+    if (this.shouldReuseTexture(liveEntry)) return this.toResolvedSlot(liveEntry, visibleUv, hasSafeSnap);
     if (!this.scheduler.canUpload(liveEntry.nodeId)) return null;
-    if (this.uploadSlotTexture(liveEntry) && liveEntry.bindGroup) {
-      return this.toResolvedSlot(liveEntry, visibleUv, desc.data_url);
-    }
-    return null;
+    return this.uploadSlotTexture(liveEntry) && liveEntry.bindGroup
+      ? this.toResolvedSlot(liveEntry, visibleUv, hasSafeSnap)
+      : null;
   }
 
   dispose(): void {
@@ -211,23 +223,41 @@ export class HtmlInCanvasPool {
   private toResolvedSlot(
     entry: LiveDrawableEntry,
     visibleUv?: LiveDrawableUvRect,
-    snapshotUrl?: string | null,
+    hasFallbackSnap = false,
   ): ResolvedSlot | null {
     if (isFullUvRect(entry.uploadedUvRect)) return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup };
     if (!visibleUv || uvRectCovers(entry.uploadedUvRect, visibleUv)) {
       return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup, uvRect: entry.uploadedUvRect };
     }
     if (entry.baseBindGroup) return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.baseBindGroup };
-    if (snapshotUrl && isSafeImageDataUrl(snapshotUrl)) return null;
+    if (hasFallbackSnap) return null;
     return { state: IMAGE_STATE_TEXTURE, bindGroup: entry.bindGroup, uvRect: entry.uploadedUvRect };
   }
 
+  private isEntryUploadable(entry: LiveDrawableEntry): boolean {
+    return entry.ready && entry.needsUpload && !entry.awaitingPaintForSlice && this.scheduler.canUpload(entry.nodeId);
+  }
+
   private uploadDirtyLiveEntries(): boolean {
+    const canReschedule = typeof this.deps.canvas.requestPaint === "function";
     let uploaded = false;
+    let bgUploaded = 0;
+    let hasRemainingBg = false;
     for (const entry of this.live.values()) {
-      if (!entry.ready || !entry.needsUpload || entry.awaitingPaintForSlice) continue;
-      if (!this.scheduler.canUpload(entry.nodeId)) continue;
-      if (this.uploadSlotTexture(entry)) uploaded = true;
+      if (!this.isEntryUploadable(entry)) continue;
+      const isBg = this.scheduler.isBackgroundBooted(entry.nodeId);
+      if (canReschedule && isBg && bgUploaded >= MAX_BG_DRAWS_PER_PAINT) {
+        hasRemainingBg = true;
+        continue;
+      }
+      if (this.uploadSlotTexture(entry) && !entry.needsUpload) {
+        uploaded = true;
+        if (isBg) bgUploaded += 1;
+      }
+    }
+    if (hasRemainingBg) {
+      this.drainingPacedUploads = true;
+      this.scheduleCanvasPaint(true);
     }
     return uploaded;
   }

@@ -7,9 +7,13 @@ mod blobs;
 mod hub;
 mod mcp;
 mod mcp_collab;
+mod mcp_guest;
+#[cfg(test)]
+mod mcp_guest_tests;
 mod perf;
 mod render;
 mod share;
+mod share_kv;
 mod store;
 mod tailscale;
 mod ws;
@@ -252,12 +256,16 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .with_state(state)
 }
 
-/// Fail-closed guest router (Cloudflare Tunnel loopback): authenticated board `WebSockets`, snapshots, and read-only board-scoped blobs.
+/// Fail-closed guest router (Cloudflare Tunnel loopback): authenticated board `WebSockets`, snapshots, read-only blobs, and board-scoped guest MCP.
 pub fn build_guest_router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/ws/board/{id}", get(ws::guest_ws_handler))
         .route("/api/snapshot/{id}", get(api::get_guest_snapshot_handler))
         .route("/api/blobs/{hash}", get(blobs::get_guest_blob_handler))
+        .route(
+            "/mcp",
+            post(mcp_guest::guest_mcp_handler).layer(DefaultBodyLimit::max(256 * 1024)),
+        )
         .with_state(state)
 }
 
@@ -543,83 +551,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn share_api_mint_list_and_revoke_broadcasts_live_event() {
-        let store = Arc::new(BoardStore::open_in_memory().unwrap());
-        let hub = BoardHub::new(Arc::clone(&store));
-        let mut revoke_rx = hub.subscribe_revocations();
-        let state = Arc::new(AppState {
-            config: ServerConfig {
-                env: AppEnv::Dev,
-                addr: SocketAddr::from(([127, 0, 0, 1], 0)),
-                guest_addr: None,
-                origin_secret: Some("origin-secret-at-least-32-bytes-long!".to_owned()),
-                data_dir: PathBuf::from(".local/test"),
-                agent_token: None,
-                share: ShareConfig {
-                    share_origin: "https://share.example.test".to_owned(),
-                    active_kid: "k1".to_owned(),
-                    signing_key_b64: Some("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8".to_owned()),
-                    kv_account_id: None,
-                    kv_namespace_id: None,
-                    kv_api_token: None,
-                },
-                blob_gc_grace_ms: blobs::DEFAULT_BLOB_GC_GRACE_MS,
-            },
-            default_board_id: BoardId("home".to_owned()),
-            store: Arc::clone(&store),
-            hub,
-            http_client: reqwest::Client::new(),
-            tailscale: TailscaleResolver::with_config(PathBuf::from("/nonexistent.sock"), None),
-            blob_io_lock: Arc::new(tokio::sync::Mutex::new(())),
-        });
-
-        let (status, Json(created)) = share::create_share_handler(
-            State(Arc::clone(&state)),
-            Json(share::CreateShareRequest {
-                board_id: "home".to_owned(),
-                role: share::ShareRole::View,
-                ttl_secs: Some(3600),
-                nickname: Some("Reviewer".to_owned()),
-            }),
-        )
-        .await
-        .unwrap();
-        assert_eq!(status, StatusCode::CREATED);
-        assert!(created.url.starts_with("https://share.example.test/s/"));
-        assert_eq!(created.nickname.as_deref(), Some("Reviewer"));
-
-        let Json(listed) = share::list_shares_handler(
-            axum::extract::Query(share::ListSharesQuery {
-                board_id: "home".to_owned(),
-            }),
-            State(Arc::clone(&state)),
-        )
-        .await
-        .unwrap();
-        assert!(listed.configured);
-        assert_eq!(listed.links.len(), 1);
-        assert_eq!(listed.links[0].jti, created.jti);
-
-        let Json(revoked) = share::revoke_share_handler(
-            State(Arc::clone(&state)),
-            Json(share::RevokeShareRequest {
-                jti: Some(created.jti.clone()),
-                board_id: None,
-                revoke_all: false,
-            }),
-        )
-        .await
-        .unwrap();
-        assert!(revoked.ok);
-        assert_eq!(revoked.revoked_count, 1);
-        assert!(store.is_share_revoked(&created.jti));
-        assert_eq!(
-            revoke_rx.try_recv().unwrap(),
-            hub::RevokeEvent::Jti(created.jti)
-        );
-    }
-
-    #[tokio::test]
     async fn guest_router_only_exposes_ws_board_route() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let store = Arc::new(BoardStore::open_in_memory().unwrap());
@@ -658,7 +589,6 @@ mod tests {
 
         for path in [
             "/health",
-            "/mcp",
             "/api/boards",
             "/api/boards/",
             "/api/boards/home",

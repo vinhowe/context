@@ -120,6 +120,74 @@ template = "Creating..."
 status = "approved"
 template = "Link copied to clipboard"
 
+[entries."share.agent_label"]
+status = "draft"
+template = "Agent access (MCP)"
+
+[entries."share.agent_off"]
+status = "draft"
+template = "Off"
+
+[entries."share.agent_on"]
+status = "draft"
+template = "Allow"
+
+[entries."share.copy_mcp"]
+status = "draft"
+template = "Copy MCP config"
+
+[entries."share.copied_mcp"]
+status = "draft"
+template = "MCP config copied to clipboard"
+
+[entries."share.badge_agent"]
+status = "draft"
+template = "MCP"
+
+[entries."share.agent_webpage_hint"]
+status = "draft"
+template = "Send this single link. Guests can open Connect agent on the board to copy setup instructions."
+
+[entries."guest_mcp.button"]
+status = "draft"
+template = "Connect agent"
+
+[entries."guest_mcp.title"]
+status = "draft"
+template = "Connect an agent to this board"
+
+[entries."guest_mcp.subtitle"]
+status = "draft"
+template = "Copy setup instructions for your AI coding agent. Access stays scoped to this board."
+
+[entries."guest_mcp.close"]
+status = "draft"
+template = "Close agent setup"
+
+[entries."guest_mcp.tab_prompt"]
+status = "draft"
+template = "Prompt"
+
+[entries."guest_mcp.tab_json"]
+status = "draft"
+template = "JSON"
+
+[entries."guest_mcp.tab_cli"]
+status = "draft"
+template = "Claude CLI"
+
+[entries."guest_mcp.copy_button"]
+status = "draft"
+template = "Copy instructions"
+
+[entries."guest_mcp.copied"]
+status = "draft"
+template = "Copied to clipboard"
+
+[entries."guest_mcp.loading"]
+status = "draft"
+template = "Loading agent connection..."
+
 [entries."share.active_links"]
 status = "approved"
 template = "Active links"

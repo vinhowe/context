@@ -265,20 +265,11 @@ impl BoardHub {
                     .unwrap_or("critique")
                     .to_owned();
                 let hue = deterministic_peer_hue(&client_id);
-                peers.insert(
-                    client_id.clone(),
-                    PeerPresence {
-                        client_id: client_id.clone(),
-                        display_name,
-                        is_agent: true,
-                        client_kind: ClientKind::Agent,
-                        cursor: spec.cursor,
-                        tool,
-                        hue,
-                        wet_ink: None,
-                        ephemeral: None,
-                    },
-                );
+                let mut presence =
+                    PeerPresence::resting(client_id.clone(), display_name, ClientKind::Agent, hue);
+                presence.cursor = spec.cursor;
+                presence.tool = tool;
+                peers.insert(client_id.clone(), presence);
                 expiries.insert(client_id, now.saturating_add(ttl));
             } else {
                 peers.remove(&client_id);

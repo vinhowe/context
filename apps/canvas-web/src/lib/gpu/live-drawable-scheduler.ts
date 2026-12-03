@@ -186,6 +186,11 @@ export class LiveDrawableScheduler {
     return !entry || (!entry.suspended && !entry.awaitingWakeFrame);
   }
 
+  isBackgroundBooted(nodeId: string): boolean {
+    const entry = this.entries.get(nodeId);
+    return Boolean(entry && entry.booted && entry.tier === "background");
+  }
+
   setTier(nodeId: string, tier: DrawableActivityTier): void {
     const entry = this.entries.get(nodeId);
     if (this.disposed || !entry || entry.tier === tier) return;

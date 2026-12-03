@@ -153,6 +153,7 @@ struct CanvasIPadApp: App {
                 mediaImport: mediaImport
               )
             }
+            .background(WindowHoverPresenceView(bridge: bridge).ignoresSafeArea())
             .id("\(bridge.boardId)-\(session.boardEpoch)")
           } else {
             emptyOfflineFallbackView

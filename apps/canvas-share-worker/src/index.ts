@@ -1,10 +1,13 @@
 import { handleBlobProxy, handleSnapshotProxy } from "./blobs.ts";
+import { handleGuestMcp } from "./mcp.ts";
 import {
   buildShareCookie,
   clearShareCookie,
   isValidBoardId,
+  OPAQUE_V2_PREFIX,
   readShareCookie,
   type ShareClaims,
+  verifyOpaqueV2Token,
   verifyShareToken,
 } from "./token.ts";
 
@@ -103,8 +106,12 @@ export async function verifyActiveClaims(
   env: WorkerEnv,
   nowSecs: number,
 ): Promise<ShareClaims | null> {
-  if (!token || !env.SHARE_VERIFY_KEYS_JSON) return null;
-  const claims = await verifyShareToken(token, env.SHARE_VERIFY_KEYS_JSON, nowSecs);
+  if (!token) return null;
+  const claims = token.startsWith(OPAQUE_V2_PREFIX)
+    ? await verifyOpaqueV2Token(token, env.SHARE_REVOCATIONS, nowSecs)
+    : env.SHARE_VERIFY_KEYS_JSON
+      ? await verifyShareToken(token, env.SHARE_VERIFY_KEYS_JSON, nowSecs)
+      : null;
   if (!claims) return null;
   return (await isRevoked(env, claims)) ? null : claims;
 }
@@ -139,8 +146,34 @@ async function handleSessionApi(request: Request, env: WorkerEnv, nowSecs: numbe
       guest: true,
       board_id: claims.b,
       role: claims.r,
+      mcp: claims.mcp === true,
       exp: claims.exp,
       nickname: claims.n ?? null,
+    },
+    200,
+  );
+}
+
+async function handleSessionMcpApi(request: Request, url: URL, env: WorkerEnv, nowSecs: number): Promise<Response> {
+  const fetchSite = request.headers.get("Sec-Fetch-Site");
+  if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") {
+    return jsonResponse({ error: "forbidden" }, 403);
+  }
+  const token = readShareCookie(request.headers.get("Cookie"));
+  const claims = await verifyActiveClaims(token, env, nowSecs);
+  if (!token || !claims) {
+    return jsonResponse({ error: "unauthorized" }, 401, token ? { "Set-Cookie": clearShareCookie() } : undefined);
+  }
+  if (claims.mcp !== true) {
+    return jsonResponse({ error: "mcp_not_enabled" }, 403);
+  }
+  return jsonResponse(
+    {
+      mcp_url: `${url.origin}/mcp`,
+      token,
+      board_id: claims.b,
+      role: claims.r,
+      exp: claims.exp,
     },
     200,
   );
@@ -222,6 +255,7 @@ async function dispatchAllowedPath(request: Request, url: URL, ctx: RequestConte
   const shareToken = stripPrefix(path, "/s/");
   if (shareToken) return handleShareEntry(shareToken, ctx.env, ctx.nowSecs);
   if (path === "/api/session") return handleSessionApi(request, ctx.env, ctx.nowSecs);
+  if (path === "/api/session/mcp") return handleSessionMcpApi(request, url, ctx.env, ctx.nowSecs);
   const wsBoard = stripPrefix(path, "/ws/board/");
   if (wsBoard) return handleBoardWs(request, wsBoard, ctx);
   const blobHash = stripPrefix(path, "/api/blobs/");
@@ -239,19 +273,23 @@ export async function handleWorkerRequest(
   env: WorkerEnv,
   opts?: { nowSecs?: number; originFetch?: typeof fetch },
 ): Promise<Response> {
-  if (request.method !== "GET" && request.method !== "HEAD") {
-    return new Response("Method not allowed", { status: 405, headers: noStoreHeaders() });
-  }
   const url = new URL(request.url);
-  if (isBlockedRoute(url.pathname)) {
-    return new Response("Not found", { status: 404, headers: noStoreHeaders() });
-  }
   const originFetch: typeof fetch = opts?.originFetch ?? ((input, init) => fetch(input, init));
-  return dispatchAllowedPath(request, url, {
+  const ctx: RequestContext = {
     env,
     nowSecs: opts?.nowSecs ?? Math.floor(Date.now() / 1000),
     originFetch,
-  });
+  };
+  if (request.method === "POST" && url.pathname === "/mcp") {
+    return handleGuestMcp(request, ctx);
+  }
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new Response("Method not allowed", { status: 405, headers: noStoreHeaders() });
+  }
+  if (isBlockedRoute(url.pathname)) {
+    return new Response("Not found", { status: 404, headers: noStoreHeaders() });
+  }
+  return dispatchAllowedPath(request, url, ctx);
 }
 
 export default {

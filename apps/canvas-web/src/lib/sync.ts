@@ -24,6 +24,7 @@ export interface SyncTransportCallbacks {
   onRemoteUpdate: () => void;
   onAuthError?: (reason: GuestAuthError) => void;
   onBoardDeleted?: () => void;
+  onBoardTitle?: (title: string) => void;
 }
 
 export interface SyncTransportOptions {
@@ -40,6 +41,20 @@ const MAX_BACKOFF_MS = 8_000;
 const CLOSE_CODE_EXPIRED = 4001;
 const CLOSE_CODE_REVOKED = 4003;
 const CLOSE_CODE_BOARD_DELETED = 4004;
+
+function extractBoardMetaTitle(raw: string): string | null {
+  if (!raw.includes('"board_meta"')) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const rec = parsed as { type?: unknown; title?: unknown };
+    if (rec.type !== "board_meta" || typeof rec.title !== "string") return null;
+    const trimmed = rec.title.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  } catch {
+    return null;
+  }
+}
 
 function createSessionClientId(): string {
   try {
@@ -208,6 +223,11 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
       if (this.disposed || this.socket !== ws || typeof event.data !== "string") return;
       this.receivedServerMsg = true;
       this.backoffMs = INITIAL_BACKOFF_MS;
+      const metaTitle = extractBoardMetaTitle(event.data);
+      if (metaTitle !== null) {
+        this.callbacks.onBoardTitle?.(metaTitle);
+        return;
+      }
       const changed = this.bridge.receiveSyncMsg(event.data);
       if (changed && !this.isGuest) {
         const turn = extractAgentTurnFromSyncMsg(event.data);

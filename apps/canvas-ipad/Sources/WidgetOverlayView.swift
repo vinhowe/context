@@ -299,13 +299,16 @@ struct PooledWidgetWebView: UIViewRepresentable {
         }
         self.captureSnapshot(completion: completion)
       }
-      let key = "\(widget.node_id):\(resetToken):\(widget.html ?? "")"
+      let htmlTag = widget.html_hash.map(String.init) ?? (widget.html ?? "")
+      let key = "\(widget.node_id):\(resetToken):\(htmlTag)"
       if key != loadedKey {
         loadedKey = key
         activeNodeId = widget.node_id
         lastKnownStateJson = widget.state_json
         armWatchdog(nodeId: widget.node_id)
-        webView.loadHTMLString(buildWidgetSrcdoc(widget: widget), baseURL: nil)
+        let resolvedHtml = widget.html ?? bridge.widgetHtml(forNodeId: widget.node_id)
+        let srcWidget = resolvedHtml == widget.html ? widget : widget.withHtml(resolvedHtml)
+        webView.loadHTMLString(buildWidgetSrcdoc(widget: srcWidget), baseURL: nil)
         return
       }
       if widget.state_json != lastKnownStateJson {

@@ -35,7 +35,7 @@ const AWAKE_SPRING: SpringParams = { k: 220, d: 26, epsV: 1e-3, epsVel: 2e-3 };
 const INV_SPRING: SpringParams = { k: 180, d: 26, epsV: 1e-3, epsVel: 2e-3 };
 
 const MAX_LOGO_TILT_RAD = (18 * Math.PI) / 180;
-const REST_AWAKE = 0.16;
+const REST_AWAKE = 0.46;
 const HOVER_AWAKE = 1.0;
 const PROXIMITY_RADIUS = 220;
 

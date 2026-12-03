@@ -16,10 +16,12 @@
     remotePeers: PeerCursor[];
     isGuest: boolean;
     readOnly: boolean;
+    mcpAllowed?: boolean | undefined;
     currentBoardTitle: string;
     onOpenBoardSwitcher: () => void;
     onOpenPalette: () => void;
     onOpenShare: () => void;
+    onOpenAgentConnect?: (() => void) | undefined;
     onRunAction: (actionId: string) => void;
   }
 
@@ -32,10 +34,12 @@
     remotePeers,
     isGuest,
     readOnly,
+    mcpAllowed = false,
     currentBoardTitle,
     onOpenBoardSwitcher,
     onOpenPalette,
     onOpenShare,
+    onOpenAgentConnect,
     onRunAction,
   }: Props = $props();
 
@@ -43,6 +47,7 @@
   const syncLabel = $derived(
     copyText(copyStore, "status.sync", { variant: syncStatus, params: { pending: syncPending } }),
   );
+  const connectAgentLabel = $derived(copyText(copyStore, "guest_mcp.button"));
 
   const syncDotClass = $derived(
     syncStatus === "online"
@@ -77,6 +82,15 @@
             <span class="sr-only"><Copy id="boards.switcher_button" /></span>
             <span class="hidden min-w-0 max-w-20 truncate md:inline lg:max-w-28 xl:max-w-36">{currentBoardTitle}</span>
           </Button>
+        </CanvasTooltip>
+      {:else if currentBoardTitle}
+        <CanvasTooltip label={currentBoardTitle} side="bottom" align="start">
+          <span
+            data-guest-board-title
+            class="ui-trim inline-flex h-7 min-w-0 max-w-28 items-center px-2 text-xs font-medium text-foreground sm:max-w-44 md:max-w-60"
+          >
+            <span class="min-w-0 truncate">{currentBoardTitle}</span>
+          </span>
         </CanvasTooltip>
       {/if}
 
@@ -139,6 +153,15 @@
           <Button variant="ghost" class="max-md:size-7 max-md:p-0" onclick={onOpenShare}>
             <Icon name="share" class="size-3.5" />
             <span class="sr-only md:not-sr-only"><Copy id="toolbar.share" /></span>
+          </Button>
+        </CanvasTooltip>
+      </FloatingBar>
+    {:else if isGuest && mcpAllowed && onOpenAgentConnect}
+      <FloatingBar class="min-w-0 shrink-0 gap-0.5">
+        <CanvasTooltip label={connectAgentLabel.text} side="bottom" align="end">
+          <Button variant="ghost" class="max-md:size-7 max-md:p-0" onclick={onOpenAgentConnect}>
+            <Icon name="bot" class="size-3.5" />
+            <span class="sr-only md:not-sr-only"><Copy id="guest_mcp.button" /></span>
           </Button>
         </CanvasTooltip>
       </FloatingBar>

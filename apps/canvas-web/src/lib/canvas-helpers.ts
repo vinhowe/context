@@ -108,7 +108,6 @@ export function buildInputController(el: HTMLCanvasElement, b: InputBindings): C
     },
     onHover: (x, y, mods) => {
       b.setHoverPos({ x, y });
-      b.getSync()?.sendPresence(x, y, true);
       b.getBridge()?.canvas.pointerHoverUnified(x, y, mods);
       if (b.onHoverChanged) b.onHoverChanged();
       else b.onOverlayChanged();
@@ -117,7 +116,6 @@ export function buildInputController(el: HTMLCanvasElement, b: InputBindings): C
     },
     onHoverEnd: () => {
       b.setHoverPos(null);
-      b.getSync()?.sendPresence(0, 0, false);
       b.markDirty();
     },
     isActive: b.isActive,
@@ -172,6 +170,7 @@ interface RenderFrameArgs {
   el: HTMLCanvasElement;
   viewportSize?: { width: number; height: number } | undefined;
   profiler?: CanvasFrameProfiler | undefined;
+  frameStartMs?: number | undefined;
   bridge: CanvasBridge;
   renderer: SurfaceRenderer;
   isDark: boolean;
@@ -182,7 +181,7 @@ interface RenderFrameArgs {
 }
 
 function renderCanvasFrame(args: RenderFrameArgs): void {
-  const tStart = performance.now();
+  const tStart = args.frameStartMs ?? performance.now();
   const reticle = computeHoverReticle({
     bridge: args.bridge,
     hoverPos: args.hoverPos,
@@ -249,6 +248,7 @@ interface StepFrameArgs {
   el: HTMLCanvasElement;
   viewportSize?: { width: number; height: number } | undefined;
   profiler?: CanvasFrameProfiler | undefined;
+  frameStartMs?: number | undefined;
   dtSecs: number;
   isDark: boolean;
   dirty: boolean;

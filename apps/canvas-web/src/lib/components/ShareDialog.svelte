@@ -5,7 +5,9 @@
   import {
     createShareLink,
     formatExpiryRemaining,
+    formatGuestMcpSnippet,
     listShareLinks,
+    mcpSnippetFromShareUrl,
     revokeShareLink,
     type ShareLinkItem,
     type ShareRole,
@@ -27,15 +29,22 @@
 
   const copyStore = getCopyStore();
   const nicknamePlaceholder = $derived(copyText(copyStore, "share.nickname_placeholder"));
+  const copyMcpLabel = $derived(copyText(copyStore, "share.copy_mcp"));
+
+  interface SessionShareCreds {
+    url: string;
+    mcpSnippet?: string | undefined;
+  }
 
   let role = $state<ShareRole>("view");
+  let allowAgent = $state(false);
   let ttlSecs = $state<number>(604_800);
   let nickname = $state("");
   let configured = $state(true);
   let links = $state<ShareLinkItem[]>([]);
-  let sessionUrls = $state<Record<string, string>>({});
+  let sessionCreds = $state<Record<string, SessionShareCreds>>({});
   let busy = $state(false);
-  let copiedJti = $state<string | null>(null);
+  let copiedKey = $state<string | null>(null);
   let errorMsg = $state<string | null>(null);
   let dialogEl: HTMLDialogElement | undefined = $state();
 
@@ -64,13 +73,15 @@
     }
   }
 
-  async function copyUrl(url: string, jti: string): Promise<void> {
+  async function copyTextValue(text: string, key: string, kind: "url" | "mcp"): Promise<void> {
     try {
-      await navigator.clipboard.writeText(url);
-      copiedJti = jti;
-      showCanvasToast({ copy_id: "share.copied", fallback: "Link copied to clipboard", tone: "neutral" });
+      await navigator.clipboard.writeText(text);
+      copiedKey = key;
+      const copyId = kind === "mcp" ? "share.copied_mcp" : "share.copied";
+      const fallback = kind === "mcp" ? "MCP config copied to clipboard" : "Link copied to clipboard";
+      showCanvasToast({ copy_id: copyId, fallback, tone: "neutral" });
       window.setTimeout(() => {
-        if (copiedJti === jti) copiedJti = null;
+        if (copiedKey === key) copiedKey = null;
       }, 2_200);
     } catch {
       errorMsg = "Clipboard permission unavailable";
@@ -86,12 +97,17 @@
       const created = await createShareLink({
         board_id: boardId,
         role,
+        mcp: allowAgent,
         ttl_secs: ttlSecs,
         ...(trimmedNick ? { nickname: trimmedNick } : {}),
       });
-      sessionUrls = { ...sessionUrls, [created.jti]: created.url };
+      const mcpSnippet =
+        created.mcp && created.mcp_url && created.token
+          ? formatGuestMcpSnippet(created.mcp_url, created.token)
+          : undefined;
+      sessionCreds = { ...sessionCreds, [created.jti]: { url: created.url, mcpSnippet } };
       nickname = "";
-      await copyUrl(created.url, created.jti);
+      await copyTextValue(created.url, `${created.jti}:url`, "url");
       await refreshLinks();
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : "Could not create link";
@@ -189,6 +205,32 @@
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-medium text-muted-foreground"><Copy id="share.agent_label" /></span>
+          <div class="inline-flex rounded-panel border border-border bg-background p-1">
+            <Button
+              variant={!allowAgent ? "default" : "ghost"}
+              class="h-6 px-2 text-xs"
+              onclick={() => (allowAgent = false)}
+            >
+              <Copy id="share.agent_off" />
+            </Button>
+            <Button
+              variant={allowAgent ? "default" : "ghost"}
+              class="h-6 px-2 text-xs"
+              onclick={() => (allowAgent = true)}
+            >
+              <Icon name="bot" class="size-3" />
+              <Copy id="share.agent_on" />
+            </Button>
+          </div>
+        </div>
+        {#if allowAgent}
+          <p class="text-2xs leading-snug text-muted-foreground">
+            <Copy id="share.agent_webpage_hint" />
+          </p>
+        {/if}
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="text-xs font-medium text-muted-foreground"><Copy id="share.ttl_label" /></span>
           <div class="inline-flex rounded-panel border border-border bg-background p-1">
             {#each TTL_PRESETS as preset (preset.secs)}
@@ -223,10 +265,14 @@
           {/if}
         </Button>
 
-        {#if copiedJti}
+        {#if copiedKey}
           <div class="flex items-center gap-1.5 text-xs text-foreground">
             <Icon name="check" class="size-3.5" />
-            <Copy id="share.copied" />
+            {#if copiedKey.endsWith(":mcp")}
+              <Copy id="share.copied_mcp" />
+            {:else}
+              <Copy id="share.copied" />
+            {/if}
           </div>
         {/if}
 
@@ -252,7 +298,10 @@
         {:else}
           <div class="flex max-h-44 flex-col gap-1.5 overflow-y-auto">
             {#each links as item (item.jti)}
-              {@const url = sessionUrls[item.jti]}
+              {@const creds = sessionCreds[item.jti]}
+              {@const rowUrl = item.url ?? creds?.url}
+              {@const rowMcpSnippet =
+                creds?.mcpSnippet ?? (item.mcp && rowUrl ? mcpSnippetFromShareUrl(rowUrl) : undefined)}
               <div
                 class="flex items-center justify-between gap-2 rounded-control border border-border bg-background/80 px-2.5 py-1.5"
               >
@@ -268,13 +317,37 @@
                     <span class="rounded bg-muted px-1.5 py-0.25 font-medium text-foreground">
                       {item.role === "edit" ? "Edit" : "View"}
                     </span>
+                    {#if item.mcp}
+                      <span class="rounded bg-muted px-1.5 py-0.25 font-medium text-foreground">
+                        <Copy id="share.badge_agent" />
+                      </span>
+                    {/if}
                     <span class="tabular-nums">{formatExpiryRemaining(item.exp)}</span>
                   </div>
                 </div>
                 <div class="flex shrink-0 items-center gap-1">
-                  {#if url}
-                    <Button size="icon" variant="ghost" title="Copy link" onclick={() => copyUrl(url, item.jti)}>
-                      {#if copiedJti === item.jti}
+                  {#if rowMcpSnippet}
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={copyMcpLabel.text}
+                      onclick={() => copyTextValue(rowMcpSnippet, `${item.jti}:mcp`, "mcp")}
+                    >
+                      {#if copiedKey === `${item.jti}:mcp`}
+                        <Icon name="check" class="size-3.5" />
+                      {:else}
+                        <Icon name="bot" class="size-3.5" />
+                      {/if}
+                    </Button>
+                  {/if}
+                  {#if rowUrl}
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      title="Copy link"
+                      onclick={() => copyTextValue(rowUrl, `${item.jti}:url`, "url")}
+                    >
+                      {#if copiedKey === `${item.jti}:url`}
                         <Icon name="check" class="size-3.5" />
                       {:else}
                         <Icon name="copy" class="size-3.5" />

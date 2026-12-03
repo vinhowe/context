@@ -1,16 +1,27 @@
 <script lang="ts">
   import { CANVAS_Z } from "#lib/canvas-layers";
+  import { inlineTitleEditor } from "#lib/inline-vim-input";
   import { isLiveAppFrameWidget, parseLiveFrameState } from "#lib/live-frames";
+  import type { VimSubMode } from "#lib/live-preview";
   import type { VisibleWidget } from "#lib/wasm/widget-types";
 
   interface Props {
     widgets: VisibleWidget[];
     editingWidgetId: string | null;
+    vimMode?: boolean;
+    onVimSubModeChange?: ((mode: VimSubMode | null) => void) | undefined;
     onCommitTitle: (nodeId: string, title: string) => void;
     onCancelEdit: () => void;
   }
 
-  const { widgets, editingWidgetId, onCommitTitle, onCancelEdit }: Props = $props();
+  const {
+    widgets,
+    editingWidgetId,
+    vimMode = false,
+    onVimSubModeChange,
+    onCommitTitle,
+    onCancelEdit,
+  }: Props = $props();
 
   const LEGACY_LIVE_FRAME_TITLE = "localhost:5175";
 
@@ -48,20 +59,9 @@
 
   const titleMeta = $derived(editingWidget ? resolveTitleMeta(editingWidget) : null);
 
-  let draftTitle = $state("");
-
-  function focusAndSelect(el: HTMLInputElement, initialTitle: string): void {
-    draftTitle = initialTitle;
-    el.value = initialTitle;
-    queueMicrotask(() => {
-      el.focus();
-      el.select();
-    });
-  }
-
-  function commitCurrent(widget: VisibleWidget): void {
+  function commitValue(widget: VisibleWidget, value: string): void {
     const meta = resolveTitleMeta(widget);
-    const trimmed = draftTitle.trim();
+    const trimmed = value.trim();
     if (!meta.hasCustomTitle && trimmed === meta.initialTitle) {
       onCancelEdit();
       return;
@@ -74,19 +74,7 @@
     if (!current) return;
     const mountedId = e.currentTarget.parentElement?.getAttribute("data-widget-title-id");
     if (mountedId === current.node_id) {
-      commitCurrent(current);
-    }
-  }
-
-  function handleKeyDown(e: KeyboardEvent): void {
-    const current = editingWidget;
-    if (!current) return;
-    if (e.key === "Enter") {
-      e.preventDefault();
-      commitCurrent(current);
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      onCancelEdit();
+      commitValue(current, e.currentTarget.value);
     }
   }
 </script>
@@ -104,13 +92,17 @@
         <input
           data-widget-title-input
           type="text"
-          bind:value={draftTitle}
           placeholder={titleMeta.defaultLabel}
-          use:focusAndSelect={titleMeta.initialTitle}
+          use:inlineTitleEditor={{
+            initialValue: titleMeta.initialTitle,
+            vimMode,
+            onCommit: (next) => commitValue(editingWidget, next),
+            onCancel: onCancelEdit,
+            onVimSubModeChange,
+          }}
           class="pointer-events-auto h-full min-w-28 rounded-control border border-foreground bg-surface px-2 font-sans text-2xs font-medium text-foreground shadow-sm outline-none [field-sizing:content]"
           style:max-width="{maxWidthPx}px"
           onblur={handleBlur}
-          onkeydown={handleKeyDown}
         />
       </div>
     {/key}
