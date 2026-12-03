@@ -34,6 +34,7 @@
   const iframeEl = $derived(p.liveInCanvas ? liveHostPair?.iframe : domIframeEl);
   let isReady = $state(false);
   let readyTimer: ReturnType<typeof setTimeout> | null = null;
+  let readyRaf: number | null = null;
   let stopRepaintObs: (() => void) | null = null;
   let dragging = $state(false);
   let dragOrigin: { pointerId: number; clientX: number; clientY: number; sx: number; sy: number } | null = null;
@@ -107,14 +108,25 @@
       clearTimeout(readyTimer);
       readyTimer = null;
     }
+    if (readyRaf !== null && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(readyRaf);
+      readyRaf = null;
+    }
   }
 
   function revealAfterPaint(): void {
     clearReadyTimer();
+    if (typeof requestAnimationFrame === "function") {
+      readyRaf = requestAnimationFrame(() => {
+        readyRaf = null;
+        isReady = true;
+      });
+      return;
+    }
     readyTimer = setTimeout(() => {
       readyTimer = null;
       isReady = true;
-    }, 32);
+    }, 16);
   }
 
   function markWidgetReady(el: HTMLIFrameElement): void {
@@ -124,6 +136,7 @@
       const host = p.liveCanvasHost;
       stopRepaintObs = attachLiveIframeRepaintObservers(el, () => host.notifyRepaint(id));
       isReady = true;
+      host.setElementReady?.(id, true);
       return;
     }
     revealAfterPaint();
@@ -176,7 +189,7 @@
       untrack(() => p.widget.title ?? p.widget.bundle_id),
     );
     canvas.appendChild(pair.hostEl);
-    host.registerElement(id, pair.hostEl);
+    host.registerElement(id, pair.hostEl, { waitForReady: true });
     loadedKey = "";
     activeSlice = null;
     const stopResize = observeCanvasSize(canvas, (w, h) => {
@@ -216,39 +229,46 @@
     if (rasterChanged) host.notifySliceChanged(widgetId, nextSlice.uvRect);
   });
 
+  function detectDarkTheme(): boolean {
+    if (typeof document === "undefined") return false;
+    if (document.documentElement.classList.contains("dark")) return true;
+    return typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  }
+
+  function loadWidgetDocument(el: HTMLIFrameElement, key: string): void {
+    loadedKey = key;
+    clearReadyTimer();
+    isReady = false;
+    if (p.liveInCanvas) p.liveCanvasHost?.setElementReady?.(p.widget.node_id, false);
+    currentNodeId = p.widget.node_id;
+    loadedStateJson = p.widget.state_json;
+    lastKnownStateJson = p.widget.state_json;
+    const docHtml = untrack(() =>
+      buildWidgetSrcdoc({
+        html: p.widget.html ?? "",
+        stateJson: p.widget.state_json,
+        widgetId: p.widget.node_id,
+        title: p.widget.title ?? p.widget.bundle_id,
+        isDark: detectDarkTheme(),
+      }),
+    );
+    if (useSandboxHostUrl) {
+      pendingSrcdoc = docHtml;
+      hostLoadSeq += 1;
+      el.src = `/__widget-sandbox.html?s=${hostLoadSeq}`;
+    } else {
+      el.srcdoc = docHtml;
+    }
+    watchdog.arm();
+  }
+
   // invariant-ignore: no-unreasoned-effect -- loads HTML into the external iframe DOM (`src`/`srcdoc`) and pushes state updates via `postMessage`
   $effect(() => {
     const el = iframeEl;
     const key = `${p.widget.node_id}:${p.nonce}:${p.widget.html ?? ""}`;
     if (!el) return;
     if (key !== loadedKey) {
-      loadedKey = key;
-      clearReadyTimer();
-      isReady = false;
-      currentNodeId = p.widget.node_id;
-      loadedStateJson = p.widget.state_json;
-      lastKnownStateJson = p.widget.state_json;
-      const isDark =
-        typeof document !== "undefined" &&
-        (document.documentElement.classList.contains("dark") ||
-          (typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches));
-      const docHtml = untrack(() =>
-        buildWidgetSrcdoc({
-          html: p.widget.html ?? "",
-          stateJson: p.widget.state_json,
-          widgetId: p.widget.node_id,
-          title: p.widget.title ?? p.widget.bundle_id,
-          isDark,
-        }),
-      );
-      if (useSandboxHostUrl) {
-        pendingSrcdoc = docHtml;
-        hostLoadSeq += 1;
-        el.src = `/__widget-sandbox.html?s=${hostLoadSeq}`;
-      } else {
-        el.srcdoc = docHtml;
-      }
-      watchdog.arm();
+      loadWidgetDocument(el, key);
       return;
     }
     if (p.widget.state_json !== lastKnownStateJson) {
@@ -335,10 +355,10 @@
 
   {#if !p.liveInCanvas}
     <div
-      class="relative h-full w-full overflow-hidden rounded-[inherit] transition-opacity duration-75 {p.interactive &&
+      class="relative h-full w-full overflow-hidden rounded-[inherit] bg-transparent transition-opacity duration-75 {p.interactive &&
       isReady
         ? 'pointer-events-auto'
-        : 'pointer-events-none'} {isReady ? 'bg-surface opacity-100' : 'bg-transparent opacity-0'}"
+        : 'pointer-events-none'} {isReady ? 'opacity-100' : 'opacity-0'}"
     >
       <iframe
         bind:this={domIframeEl}

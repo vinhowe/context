@@ -248,6 +248,31 @@ void describe("live-drawable-slice", () => {
     assert.ok(sAfterPaint);
     assert.deepEqual(sAfterPaint.uvRect, clippedUv);
     assert.equal(pool.captureLiveSnapshot("w-slice"), null);
+
+    // Full-frame rasterScale bump (same FULL_UV_RECT): must still hold previous texture until `paint`.
+    pool.setLiveElementSlice("w-slice", FULL_UV_RECT);
+    for (const fn of listeners.get("paint") ?? []) fn({ changedElements: [hostEl] } as unknown as Event);
+    assert.equal(drawCalls, 3);
+    sizeW = 3840;
+    sizeH = 2760;
+    pool.setLiveElementSlice("w-slice", FULL_UV_RECT);
+    assert.ok(pool.resolve(desc));
+    assert.equal(drawCalls, 3);
+    for (const fn of listeners.get("paint") ?? []) fn({ changedElements: [hostEl] } as unknown as Event);
+    assert.equal(drawCalls, 4);
+
+    // waitForReady keeps resolve() returning null (snapshot fallback) until setLiveElementReady(id, true).
+    const gatedEl = { tagName: "DIV" } as unknown as HTMLElement;
+    const gatedDesc: ImageAssetDescriptor = { ...desc, node_id: "w-gated" };
+    pool.registerLiveElement("w-gated", gatedEl, { waitForReady: true });
+    assert.equal(pool.resolve(gatedDesc), null);
+    for (const fn of listeners.get("paint") ?? []) fn({ changedElements: [gatedEl] } as unknown as Event);
+    assert.equal(drawCalls, 4);
+    assert.equal(pool.resolve(gatedDesc), null);
+
+    pool.setLiveElementReady("w-gated", true);
+    assert.ok(pool.resolve(gatedDesc));
+    assert.equal(drawCalls, 5);
     pool.dispose();
   });
 });

@@ -147,7 +147,8 @@ export interface CanvasWidgetBindingDeps {
 
 export interface LiveHtmlInCanvasHost {
   getCanvasEl: () => HTMLCanvasElement | undefined;
-  registerElement: (nodeId: string, element: HTMLElement) => void;
+  registerElement: (nodeId: string, element: HTMLElement, opts?: { waitForReady?: boolean }) => void;
+  setElementReady?: (nodeId: string, ready: boolean) => void;
   unregisterElement: (nodeId: string, element: HTMLElement) => void;
   notifySliceChanged: (nodeId: string, uvRect: LiveDrawableUvRect) => void;
   notifyRepaint: (nodeId: string) => void;
@@ -246,7 +247,8 @@ function buildBoundWidgetController(
 function buildLiveCanvasHost(deps: CanvasWidgetBindingDeps): LiveHtmlInCanvasHost {
   return {
     getCanvasEl: deps.getCanvasEl,
-    registerElement: (nodeId, element) => deps.getRenderer()?.registerLiveWidgetElement?.(nodeId, element),
+    registerElement: (nodeId, element, opts) => deps.getRenderer()?.registerLiveWidgetElement?.(nodeId, element, opts),
+    setElementReady: (nodeId, ready) => deps.getRenderer()?.setLiveWidgetReady?.(nodeId, ready),
     unregisterElement: (nodeId, element) => deps.getRenderer()?.unregisterLiveWidgetElement?.(nodeId, element),
     notifySliceChanged: (nodeId, uvRect) => deps.getRenderer()?.setLiveWidgetSlice?.(nodeId, uvRect),
     notifyRepaint: (nodeId) => deps.getRenderer()?.notifyLiveWidgetRepaint?.(nodeId),

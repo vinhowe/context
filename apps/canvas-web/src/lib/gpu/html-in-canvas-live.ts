@@ -4,7 +4,6 @@ import {
   type LiveDrawableSlice,
   type LiveDrawableUvRect,
   type LiveWidgetPose,
-  sameUvRect,
 } from "./live-drawable-slice.ts";
 import type { GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
@@ -22,6 +21,7 @@ export interface LiveDrawableHost {
 export interface LiveDrawableEntry {
   nodeId: string;
   element: HTMLElement;
+  ready: boolean;
   needsUpload: boolean;
   pendingUvRect: LiveDrawableUvRect;
   uploadedUvRect: LiveDrawableUvRect;
@@ -250,9 +250,10 @@ export class LiveDrawableStore {
     return this.byId.values();
   }
 
-  register(nodeId: string, element: HTMLElement): LiveDrawableEntry {
+  register(nodeId: string, element: HTMLElement, waitForReady = false): LiveDrawableEntry {
     const prev = this.byId.get(nodeId);
     if (prev?.element === element) {
+      if (!waitForReady) prev.ready = true;
       prev.needsUpload = true;
       return prev;
     }
@@ -260,6 +261,7 @@ export class LiveDrawableStore {
     const entry: LiveDrawableEntry = {
       nodeId,
       element,
+      ready: !waitForReady,
       needsUpload: true,
       pendingUvRect: FULL_UV_RECT,
       uploadedUvRect: FULL_UV_RECT,
@@ -272,6 +274,17 @@ export class LiveDrawableStore {
     this.byId.set(nodeId, entry);
     this.byEl.set(element, entry);
     return entry;
+  }
+
+  setReady(nodeId: string, ready: boolean): boolean {
+    const entry = this.byId.get(nodeId);
+    if (!entry || entry.ready === ready) return false;
+    entry.ready = ready;
+    if (ready) {
+      entry.needsUpload = true;
+      entry.awaitingPaintForSlice = false;
+    }
+    return true;
   }
 
   unregister(nodeId: string, element: HTMLElement, canvas: DrawableCanvasGeometryLike): void {
@@ -291,10 +304,8 @@ export class LiveDrawableStore {
     const entry = this.byId.get(nodeId);
     if (!entry) return false;
     entry.needsUpload = true;
-    if (!sameUvRect(entry.pendingUvRect, uvRect)) {
-      entry.pendingUvRect = uvRect;
-      if (deferUntilPaint) entry.awaitingPaintForSlice = true;
-    }
+    entry.pendingUvRect = uvRect;
+    if (deferUntilPaint && entry.texture !== null) entry.awaitingPaintForSlice = true;
     return true;
   }
 
