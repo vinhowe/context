@@ -194,7 +194,7 @@ DOCK="$8"
 REMOTE_DIR_TMP="$9"
 SETTLE_SECS="${10}"
 
-APP_PATH="$HOME/${REMOTE_DIR}/apps/canvas-ipad/Build/DerivedData/Build/Products/Debug-Dev-iphonesimulator/Canvas Dev.app"
+APP_PATH="$HOME/${REMOTE_DIR}/apps/canvas-ipad/Build/DerivedData/Build/Products/Debug-Dev-iphonesimulator/Context.app"
 UDID=""
 
 cleanup_remote() {

@@ -91,8 +91,8 @@ final class TrackBUITests: XCTestCase {
     let app = launchApp(scene: "media-lock")
     let viewport = app.otherElements["canvas-viewport"]
 
-    let importMenu = app.buttons["media-import-menu"]
-    XCTAssertTrue(importMenu.waitForExistence(timeout: 4), "Expected media-import-menu in bottom chrome")
+    let importMenu = app.buttons["copy:toolbar.tool_media"]
+    XCTAssertTrue(importMenu.waitForExistence(timeout: 4), "Expected Media Island Pod button in bottom dock")
     importMenu.tap()
 
     let photosBtn = app.buttons["media-import-photos"]

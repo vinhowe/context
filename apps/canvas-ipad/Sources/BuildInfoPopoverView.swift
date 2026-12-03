@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Compact build identity chip mounted inside `ReviewFloatingTrigger` for `Canvas Dev`.
+/// Compact build identity chip mounted inside `ReviewFloatingTrigger` for `Context`.
 struct BuildChipButton: View {
   @Environment(ReviewStore.self) private var review
   @Environment(\.colorScheme) private var colorScheme

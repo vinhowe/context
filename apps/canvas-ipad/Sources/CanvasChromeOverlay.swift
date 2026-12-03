@@ -290,16 +290,11 @@ struct CanvasChromeOverlay: View {
   }
 
   private var bottomTrailingUtilities: some View {
-    HStack(spacing: 8) {
-      if let mediaImport {
-        importMediaMenu(mediaImport)
+    ReviewFloatingTrigger(viewportSize: viewportSize, compact: viewportSize.width < 980)
+      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+        guard width > 10, abs(bottomTrailingWidth - width) > 0.5 else { return }
+        bottomTrailingWidth = width
       }
-      ReviewFloatingTrigger(viewportSize: viewportSize, compact: viewportSize.width < 980)
-    }
-    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-      guard width > 10, abs(bottomTrailingWidth - width) > 0.5 else { return }
-      bottomTrailingWidth = width
-    }
   }
 
   @ViewBuilder
@@ -427,66 +422,6 @@ struct CanvasChromeOverlay: View {
       liveDragEdge = nil
       dragRubberOffset = .zero
       isDragging = false
-    }
-  }
-
-  private func importMediaMenu(_ mediaImport: MediaImportCoordinator) -> some View {
-    FloatingBar {
-      Menu {
-        Button {
-          mediaImport.isPhotosPickerPresented = true
-        } label: {
-          Label {
-            CopyText(
-              id: "media.import_photos",
-              fallback: "Photos",
-              exposeAccessibilityIdentifier: false
-            )
-          } icon: {
-            ContextIcon.menuImage(.image)
-          }
-        }
-        .accessibilityIdentifier("media-import-photos")
-
-        Button {
-          mediaImport.isFileImporterPresented = true
-        } label: {
-          Label {
-            CopyText(
-              id: "media.import_files",
-              fallback: "Files",
-              exposeAccessibilityIdentifier: false
-            )
-          } icon: {
-            ContextIcon.menuImage(.folder)
-          }
-        }
-        .accessibilityIdentifier("media-import-files")
-      } label: {
-        HStack(spacing: 6) {
-          if mediaImport.isImporting {
-            ProgressView()
-              .controlSize(.small)
-          } else {
-            ContextIcon(.images, size: 16)
-          }
-          if review?.reviewMode == true {
-            CopyText(
-              id: "media.import_button",
-              fallback: "Import",
-              textStyle: .subheadline,
-              bold: true,
-              exposeAccessibilityIdentifier: false
-            )
-          }
-        }
-        .padding(.horizontal, 10)
-        .frame(minWidth: 36, minHeight: 36)
-        .foregroundStyle(Color.primary)
-        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-      }
-      .accessibilityLabel(review?.text(id: "media.import_button", fallback: "Import") ?? "Import")
-      .accessibilityIdentifier("media-import-menu")
     }
   }
 

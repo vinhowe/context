@@ -106,7 +106,13 @@ struct CanvasToolDockView: View {
   @State private var hoverIdx = -1
   @State private var pressedIdx: Int?
   @State private var pointerPos: CGPoint?
+  private enum PendingMediaPicker {
+    case photos
+    case files
+  }
+
   @State private var isMediaImportChooserPresented = false
+  @State private var pendingMediaPicker: PendingMediaPicker?
 
   nonisolated private static let podsCoordSpace = "toolbarPodsDock"
 
@@ -278,21 +284,18 @@ struct CanvasToolDockView: View {
                 }
               }
             }
+            .popover(
+              isPresented: Binding(
+                get: { spec.idx == 9 && isMediaImportChooserPresented },
+                set: { if spec.idx == 9 { isMediaImportChooserPresented = $0 } }
+              ),
+              arrowEdge: popoverArrowEdge
+            ) {
+              if let mediaImport {
+                mediaImportPopoverContent(mediaImport)
+              }
+            }
           }
-        }
-      }
-    }
-    .confirmationDialog(
-      review?.text(id: "media.import_button", fallback: "Import") ?? "Import",
-      isPresented: $isMediaImportChooserPresented,
-      titleVisibility: .hidden
-    ) {
-      if let mediaImport {
-        Button(review?.text(id: "media.import_photos", fallback: "Photos") ?? "Photos") {
-          mediaImport.isPhotosPickerPresented = true
-        }
-        Button(review?.text(id: "media.import_files", fallback: "Files") ?? "Files") {
-          mediaImport.isFileImporterPresented = true
         }
       }
     }
@@ -313,6 +316,66 @@ struct CanvasToolDockView: View {
         hoverIdx = -1
       }
       syncEngine()
+    }
+  }
+
+  private var popoverArrowEdge: Edge {
+    switch dock.edge {
+    case .bottom: .bottom
+    case .top: .top
+    case .left: .leading
+    case .right: .trailing
+    }
+  }
+
+  private func mediaImportPopoverContent(_ mediaImport: MediaImportCoordinator) -> some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Button {
+        pendingMediaPicker = .photos
+        isMediaImportChooserPresented = false
+      } label: {
+        HStack(spacing: 8) {
+          ContextIcon(.image, size: 15)
+          CopyText(id: "media.import_photos", fallback: "Photos", textStyle: .subheadline, exposeAccessibilityIdentifier: false)
+          Spacer(minLength: 8)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityIdentifier("media-import-photos")
+
+      Button {
+        pendingMediaPicker = .files
+        isMediaImportChooserPresented = false
+      } label: {
+        HStack(spacing: 8) {
+          ContextIcon(.folder, size: 15)
+          CopyText(id: "media.import_files", fallback: "Files", textStyle: .subheadline, exposeAccessibilityIdentifier: false)
+          Spacer(minLength: 8)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityIdentifier("media-import-files")
+    }
+    .padding(6)
+    .frame(minWidth: 148)
+    .presentationCompactAdaptation(.popover)
+    .onDisappear {
+      guard let pending = pendingMediaPicker else { return }
+      pendingMediaPicker = nil
+      Task { @MainActor in
+        switch pending {
+        case .photos:
+          mediaImport.isPhotosPickerPresented = true
+        case .files:
+          mediaImport.isFileImporterPresented = true
+        }
+      }
     }
   }
 

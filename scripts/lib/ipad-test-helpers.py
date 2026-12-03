@@ -78,6 +78,7 @@ def cmd_fingerprint_xcodegen(repo_root: Path) -> int:
         "apps/canvas-ipad/Sources",
         "apps/canvas-ipad/Tests",
         "apps/canvas-ipad/Resources",
+        "apps/sidebar/resources/AppIcon.icon",
         "assets/fonts",
         "assets/fallback-fonts",
     ):
