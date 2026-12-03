@@ -1,4 +1,5 @@
 import { type GpuImageSource, wrapBitmapImageSource } from "../media/hdr-image.ts";
+import { extractLumaGrid } from "./backdrop-luminance.ts";
 import { HdrReconstructor } from "./hdr-reconstruct.ts";
 import { clampAspectDims, uploadReconstructedCicp, uploadReconstructedGainMap } from "./hdr-upload.ts";
 import { HtmlInCanvasPool, supportsHtmlInCanvas } from "./html-in-canvas.ts";
@@ -314,6 +315,7 @@ async function uploadSimpleImageTexture(opts: UploadGpuImageOpts): Promise<Textu
     ...(mipLevelCount > 1 ? { mipLevelCount } : {}),
   });
   const extSrc = src.kind === "image" ? src.element : src.bitmap;
+  const lumaGrid = extractLumaGrid(extSrc);
   const dst = opts.isLinear
     ? { texture, colorSpace: "srgb" as const, premultipliedAlpha: true }
     : { texture, premultipliedAlpha: true };
@@ -326,26 +328,39 @@ async function uploadSimpleImageTexture(opts: UploadGpuImageOpts): Promise<Textu
     estimatedBytes: estimateTextureVramBytes(w, h, format, mipLevelCount),
     lodBucket: opts.targetMaxDim ?? effectiveMax,
     reachedCeiling,
+    ...(lumaGrid ? { lumaGrid } : {}),
     ...(format === "rgba16float" ? { isHdrTexture: true } : {}),
   };
 }
 
+function attachLumaGrid(entry: TextureEntry | null, lumaGrid: Uint8Array | null): TextureEntry | null {
+  return entry && lumaGrid ? { ...entry, lumaGrid } : entry;
+}
+
 export async function uploadGpuImageTexture(opts: UploadGpuImageOpts): Promise<TextureEntry | null> {
   if (opts.hdrReconstructor && opts.source.kind === "gainmap") {
-    return uploadReconstructedGainMap({
-      ...opts,
-      reconstructor: opts.hdrReconstructor,
-      source: opts.source,
-      hdrHeadroom: opts.hdrHeadroom ?? 3.5,
-    });
+    const lumaGrid = extractLumaGrid(opts.source.base);
+    return attachLumaGrid(
+      await uploadReconstructedGainMap({
+        ...opts,
+        reconstructor: opts.hdrReconstructor,
+        source: opts.source,
+        hdrHeadroom: opts.hdrHeadroom ?? 3.5,
+      }),
+      lumaGrid,
+    );
   }
   if (opts.hdrReconstructor && opts.source.kind === "cicp") {
-    return uploadReconstructedCicp({
-      ...opts,
-      reconstructor: opts.hdrReconstructor,
-      source: opts.source,
-      hdrHeadroom: opts.hdrHeadroom ?? 3.5,
-    });
+    const lumaGrid = extractLumaGrid(opts.source.bitmap);
+    return attachLumaGrid(
+      await uploadReconstructedCicp({
+        ...opts,
+        reconstructor: opts.hdrReconstructor,
+        source: opts.source,
+        hdrHeadroom: opts.hdrHeadroom ?? 3.5,
+      }),
+      lumaGrid,
+    );
   }
   return uploadSimpleImageTexture(opts);
 }

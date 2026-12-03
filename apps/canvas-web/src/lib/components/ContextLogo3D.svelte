@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Icon } from "@context/ui";
   import { onMount } from "svelte";
+  import { observeElementBackdrop } from "#lib/gpu/backdrop-luminance";
   import { Logo3DRenderer } from "#lib/gpu/logo-3d-renderer";
 
   interface Props {
@@ -13,6 +14,7 @@
 
   const { size = 42, forceTheme, class: className = "" }: Props = $props();
 
+  let hostEl: HTMLSpanElement | undefined = $state();
   let canvasEl: HTMLCanvasElement | undefined = $state();
   let webgpuReady = $state(false);
   // Pad the WebGPU viewport so 3D parallax tilt and soft cast shadow never clip.
@@ -21,6 +23,14 @@
   onMount(() => {
     let cancelled = false;
     let renderer: Logo3DRenderer | null = null;
+    let latestLum: number | null = null;
+    const unsubBackdrop = forceTheme
+      ? () => undefined
+      : observeElementBackdrop(hostEl, (lum) => {
+          latestLum = lum;
+          renderer?.setBackdropLuminance(lum);
+        });
+
     if (canvasEl) {
       void Logo3DRenderer.create({ canvas: canvasEl, ...(forceTheme ? { forceTheme } : {}) })
         .then((inst) => {
@@ -31,6 +41,7 @@
           if (inst) {
             renderer = inst;
             webgpuReady = true;
+            if (latestLum !== null) inst.setBackdropLuminance(latestLum);
           }
         })
         .catch(() => {
@@ -39,12 +50,14 @@
     }
     return () => {
       cancelled = true;
+      unsubBackdrop();
       renderer?.dispose();
     };
   });
 </script>
 
 <span
+  bind:this={hostEl}
   data-context-logo
   class="relative inline-flex shrink-0 items-center justify-center {className}"
   style:width="{size}px"

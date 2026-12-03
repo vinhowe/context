@@ -1,3 +1,4 @@
+import { notifyBackdropSubscribers } from "./backdrop-luminance";
 import { GpuPassProfiler } from "./gpu-pass-profiler";
 import { ImagePass, type ImagePassOptions } from "./image-pass";
 import { TranslucentStrokeAtlas } from "./ink-atlas";
@@ -230,6 +231,9 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     const tSub = performance.now();
     this.gpuExecTracker.trackSubmit(tSub);
     if (hasQueries) this.passProfiler.scheduleReadback();
+    notifyBackdropSubscribers(this.canvas.parentElement, effectiveFrame, (id, u, v) =>
+      this.imagePass.sampleLumaAt(id, u, v),
+    );
     this.lastSlowPhase = formatSlowRenderPhase({
       ...prep,
       acquireMs: tAcq - prep.tComp,

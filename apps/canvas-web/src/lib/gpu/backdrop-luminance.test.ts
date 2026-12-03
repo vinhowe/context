@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  estimateBackdropLuminance,
+  LUMA_GRID_SIZE,
+  resolveAdaptiveObsidian,
+  sampleLumaGrid,
+} from "./backdrop-luminance.ts";
+import { IMAGE_FLOATS_PER_QUAD } from "./image-shader.ts";
+import { DRAW_OP_IMAGE, DRAW_OP_RECT, type FrameView } from "./types.ts";
+
+function makeFrame(overrides: Partial<FrameView> = {}): FrameView {
+  return {
+    originX: 0,
+    originY: 0,
+    zoom: 1,
+    viewportW: 1280,
+    viewportH: 820,
+    dpr: 2,
+    isDark: true,
+    rects: new Float32Array(0),
+    inkSegments: new Float32Array(0),
+    drawOps: new Float32Array(0),
+    glyphs: new Float32Array(0),
+    slugCurves: new Float32Array(0),
+    slugBands: new Uint32Array(0),
+    slugEpoch: 0n,
+    imageQuads: new Float32Array(0),
+    imageAssets: [],
+    imageAssetsEpoch: 0n,
+    reticle: null,
+    ...overrides,
+  };
+}
+
+void describe("backdrop-luminance", () => {
+  void it("returns canvas background lightness when no content overlaps the probe", () => {
+    const dark = estimateBackdropLuminance(makeFrame({ isDark: true }), { x: 16, y: 16, w: 42, h: 42 }, () => null);
+    const light = estimateBackdropLuminance(makeFrame({ isDark: false }), { x: 16, y: 16, w: 42, h: 42 }, () => null);
+    assert.ok(dark < 0.25, `expected dark canvas lightness, got ${dark}`);
+    assert.ok(light > 0.9, `expected light canvas lightness, got ${light}`);
+  });
+
+  void it("detects bright cards over dark canvas and ignores hollow border-only rects", () => {
+    // Filled white card covering [0..200, 0..200] + hollow black border rect on top
+    const rects = new Float32Array([0, 0, 200, 200, 1, 1, 1, 1, 8, 0, 0, 0, 0, 0, 200, 200, 0, 0, 0, 1, 8, 0, 2, 1]);
+    const drawOps = new Float32Array([DRAW_OP_RECT, 0, 2, 1, 0, 0, 200, 200]);
+    const lum = estimateBackdropLuminance(
+      makeFrame({ isDark: true, rects, drawOps }),
+      { x: 16, y: 16, w: 42, h: 42 },
+      () => null,
+    );
+    assert.ok(lum > 0.95, `expected white card lightness near 1.0, got ${lum}`);
+  });
+
+  void it("samples cached image luma grids at exact UV coordinates inside overlapping image quads", () => {
+    const buf = new ArrayBuffer(IMAGE_FLOATS_PER_QUAD * 4);
+    const f32 = new Float32Array(buf);
+    const u32 = new Uint32Array(buf);
+    f32.set([0, 0, 200, 200, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1]);
+    u32[11] = 42;
+    const grid = new Uint8Array(LUMA_GRID_SIZE * LUMA_GRID_SIZE);
+    // Left half bright white (245), right half near black (20)
+    for (let y = 0; y < LUMA_GRID_SIZE; y++) {
+      for (let x = 0; x < LUMA_GRID_SIZE; x++) {
+        grid[y * LUMA_GRID_SIZE + x] = x < LUMA_GRID_SIZE / 2 ? 245 : 20;
+      }
+    }
+    const drawOps = new Float32Array([DRAW_OP_IMAGE, 0, 1, 1, 0, 0, 200, 200]);
+    const frame = makeFrame({ isDark: true, imageQuads: f32, drawOps });
+    const sampler = (id: number, u: number, v: number) => (id === 42 ? sampleLumaGrid(grid, u, v) : null);
+
+    const leftLum = estimateBackdropLuminance(frame, { x: 16, y: 16, w: 42, h: 42 }, sampler);
+    const rightLum = estimateBackdropLuminance(frame, { x: 140, y: 16, w: 42, h: 42 }, sampler);
+    assert.ok(leftLum > 0.9, `expected bright left region, got ${leftLum}`);
+    assert.ok(rightLum < 0.15, `expected dark right region, got ${rightLum}`);
+  });
+
+  void it("applies hysteresis around mid-gray to prevent Porcelain/Obsidian chatter", () => {
+    assert.equal(resolveAdaptiveObsidian(0.85, false, false), true);
+    assert.equal(resolveAdaptiveObsidian(0.5, true, false), true);
+    assert.equal(resolveAdaptiveObsidian(0.5, false, false), false);
+    assert.equal(resolveAdaptiveObsidian(0.2, true, false), false);
+    assert.equal(resolveAdaptiveObsidian(null, true, false), false);
+    assert.equal(resolveAdaptiveObsidian(null, false, true), true);
+  });
+});

@@ -32,6 +32,7 @@ export interface TextureEntry {
   estimatedBytes?: number | undefined;
   lodBucket?: number | undefined;
   reachedCeiling?: boolean | undefined;
+  lumaGrid?: Uint8Array | undefined;
 }
 
 export interface ResolvedSlot {
@@ -39,6 +40,7 @@ export interface ResolvedSlot {
   bindGroup: unknown;
   isHdr?: boolean | undefined;
   uvRect?: LiveDrawableUvRect | undefined;
+  lumaGrid?: Uint8Array | undefined;
 }
 
 export type FailureOrLoadingState = "loading" | "missing" | "corrupt";

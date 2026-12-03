@@ -2,6 +2,7 @@ import { type GpuImageSource, wrapBitmapImageSource } from "../media/hdr-image.t
 import { computeBucketTargetSize } from "../media/pdf-rasterizer.ts";
 import type { ImageAssetDescriptor } from "../wasm/types.ts";
 import { isSafeImageDataUrl } from "../wasm/widget-types.ts";
+import { sampleLumaGrid } from "./backdrop-luminance.ts";
 import {
   createStagingBuffers,
   hashString64,
@@ -165,6 +166,11 @@ export class ImagePass {
     this.gpu.quadStore.upload(this.staging.f32.subarray(0, prepared.neededFloats));
   }
 
+  sampleLumaAt(texId: number, u: number, v: number): number | null {
+    const grid = this.slotByTexId.get(texId)?.lumaGrid;
+    return grid ? sampleLumaGrid(grid, u, v) : null;
+  }
+
   encode(pass: GpuPassLike, start: number, count: number): void {
     if (this.disposed) return;
     const end = Math.min(this.uploadedQuadCount, start + count);
@@ -269,7 +275,7 @@ export class ImagePass {
         this.schedulePhotoUpgrade(key, desc.sha256, upgradeBucket);
       }
       const isHdr = Boolean(hit.isHdrReconstructed ?? hit.isHdrTexture);
-      return { state: IMAGE_STATE_TEXTURE, bindGroup: hit.bindGroup, isHdr };
+      return { state: IMAGE_STATE_TEXTURE, bindGroup: hit.bindGroup, isHdr, lumaGrid: hit.lumaGrid };
     }
     const status = this.cache.readStatus(key, this.cfg.nowMs());
     if (status) {
@@ -293,7 +299,7 @@ export class ImagePass {
     const exact = this.cache.touch(assetKey);
     if (exact) {
       this.statusReporter.report(this.mediaCtx, ref, "loaded");
-      return { state: IMAGE_STATE_TEXTURE, bindGroup: exact.bindGroup };
+      return { state: IMAGE_STATE_TEXTURE, bindGroup: exact.bindGroup, lumaGrid: exact.lumaGrid };
     }
     const curStatus = this.cache.readStatus(assetKey, this.cfg.nowMs());
     if (!curStatus) {
@@ -309,7 +315,7 @@ export class ImagePass {
     const prev = this.cache.touchLatestPdf(pageKey);
     if (prev) {
       this.statusReporter.report(this.mediaCtx, ref, "loaded");
-      return { state: IMAGE_STATE_TEXTURE, bindGroup: prev.bindGroup };
+      return { state: IMAGE_STATE_TEXTURE, bindGroup: prev.bindGroup, lumaGrid: prev.lumaGrid };
     }
     const status = curStatus ?? "loading";
     this.statusReporter.report(this.mediaCtx, ref, toEngineMediaStatus(status));
@@ -321,7 +327,7 @@ export class ImagePass {
     if (!url || !isSafeImageDataUrl(url)) return this.fallbackSlot(IMAGE_STATE_CORRUPT);
     const key = `widget:${hashString64(url)}:${url.length}`;
     const hit = this.cache.touch(key);
-    if (hit) return { state: IMAGE_STATE_TEXTURE, bindGroup: hit.bindGroup };
+    if (hit) return { state: IMAGE_STATE_TEXTURE, bindGroup: hit.bindGroup, lumaGrid: hit.lumaGrid };
     const status = this.cache.statusByKey.get(key);
     if (status) return this.fallbackSlot(stateToCode(status));
     this.cache.statusByKey.set(key, "loading");

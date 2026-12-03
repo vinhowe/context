@@ -1,3 +1,4 @@
+import { resolveAdaptiveObsidian } from "#lib/gpu/backdrop-luminance";
 import { buildContextLogoAsset } from "#lib/gpu/context-logo-3d-asset";
 import type { ToolbarIconsAsset } from "#lib/gpu/toolbar-3d-curves";
 import { encodeToolbarFrame, ensureMsaaTargets, type MsaaTargets } from "#lib/gpu/toolbar-3d-pass";
@@ -31,6 +32,7 @@ const LIFT_SPRING: SpringParams = { k: 240, d: 21, epsV: 5e-4, epsVel: 2e-3 };
 const LIGHT_SPRING: SpringParams = { k: 180, d: 22, epsV: 1e-3, epsVel: 2e-3 };
 const SH_SPRING: SpringParams = { k: SHADOW_SPRING_K, d: SHADOW_SPRING_D, epsV: 5e-4, epsVel: 2e-3 };
 const AWAKE_SPRING: SpringParams = { k: 220, d: 26, epsV: 1e-3, epsVel: 2e-3 };
+const INV_SPRING: SpringParams = { k: 180, d: 26, epsV: 1e-3, epsVel: 2e-3 };
 
 const MAX_LOGO_TILT_RAD = (18 * Math.PI) / 180;
 const REST_AWAKE = 0.16;
@@ -85,12 +87,15 @@ export class Logo3DRenderer {
   private readonly shLx: SpringAxis = { v: FIX_SH_LX, vel: 0 };
   private readonly shLy: SpringAxis = { v: FIX_SH_LY, vel: 0 };
   private readonly awake: SpringAxis = { v: REST_AWAKE, vel: 0 };
+  private readonly invMix: SpringAxis = { v: 0, vel: 0 };
 
   private msaa: MsaaTargets | null = null;
   private resizeObserver: ResizeObserver;
   private themeObserver: MutationObserver;
   private mediaDark: MediaQueryList | null;
   private isLightTheme = false;
+  private backdropLuminance: number | null = null;
+  private adaptiveObsidian = false;
   private mouseX = -9999;
   private mouseY = -9999;
   private mouseInside = false;
@@ -105,6 +110,7 @@ export class Logo3DRenderer {
     this.forceTheme = opts.forceTheme;
     this.shadowOpacity = opts.shadowOpacity ?? 0.65;
     this.isLightTheme = this.resolveLightTheme();
+    this.adaptiveObsidian = this.isLightTheme;
 
     this.resizeObserver = new ResizeObserver(() => this.syncSize());
     this.resizeObserver.observe(this.canvas);
@@ -149,6 +155,22 @@ export class Logo3DRenderer {
     this.gpu.device.destroy();
   }
 
+  /** Adapt Porcelain <-> Obsidian material smoothly to the actual rendered lightness behind the logo. */
+  setBackdropLuminance(lum: number | null): void {
+    if (this.disposed || this.forceTheme) return;
+    const isInitial = this.backdropLuminance === null;
+    this.backdropLuminance = lum;
+    const nextObs = resolveAdaptiveObsidian(lum, this.adaptiveObsidian, this.isLightTheme);
+    const targetInv = nextObs !== this.isLightTheme ? 1 : 0;
+    if (nextObs === this.adaptiveObsidian && !isInitial) return;
+    this.adaptiveObsidian = nextObs;
+    if (isInitial) {
+      this.invMix.v = targetInv;
+      this.invMix.vel = 0;
+    }
+    this.wake();
+  }
+
   private resolveLightTheme(): boolean {
     if (this.forceTheme === "light") return true;
     if (this.forceTheme === "dark") return false;
@@ -158,7 +180,17 @@ export class Logo3DRenderer {
   private syncTheme(): void {
     const next = this.resolveLightTheme();
     if (next !== this.isLightTheme) {
+      const prevObs = this.adaptiveObsidian;
       this.isLightTheme = next;
+      if (this.backdropLuminance === null) {
+        this.adaptiveObsidian = next;
+        this.invMix.v = 0;
+        this.invMix.vel = 0;
+      } else {
+        // Preserve visual Obsidian/Porcelain continuity when OS theme flips while over content.
+        this.invMix.v = prevObs !== next ? 1 : 0;
+        this.invMix.vel = 0;
+      }
       this.wake();
     }
   }
@@ -260,7 +292,7 @@ export class Logo3DRenderer {
       this.shLy.v / shLen,
       BASE_LZ / shLen,
       0,
-      0,
+      Math.max(0, Math.min(1, this.invMix.v)),
       Math.max(0, Math.min(1, this.awake.v)),
       0,
       0,
@@ -279,6 +311,7 @@ export class Logo3DRenderer {
     const dt = Math.min(0.032, Math.max(0.001, (now - this.lastTs) / 1000));
     this.lastTs = now;
 
+    const targetInv = this.adaptiveObsidian !== this.isLightTheme ? 1 : 0;
     const target = this.computeTargets();
     const active = [
       stepAxis(this.rx, target.rx, ROT_SPRING, dt),
@@ -289,6 +322,7 @@ export class Logo3DRenderer {
       stepAxis(this.shLx, target.shLx, SH_SPRING, dt),
       stepAxis(this.shLy, target.shLy, SH_SPRING, dt),
       stepAxis(this.awake, target.awake, AWAKE_SPRING, dt),
+      stepAxis(this.invMix, targetInv, INV_SPRING, dt),
     ];
 
     this.packAndSubmit();
