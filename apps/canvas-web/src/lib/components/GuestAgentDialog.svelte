@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { untrack } from "svelte";
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { showCanvasToast } from "#lib/canvas-toast-state";
-  import { Button, FloatingSurface, Icon } from "@context/ui";
+  import { Button, FloatingSurface, Icon, watch } from "@context/ui";
   import {
     fetchGuestMcpConfig,
     formatExpiryRemaining,
@@ -18,6 +17,11 @@
   }
 
   type FormatTab = "prompt" | "json" | "cli";
+  type LoadState =
+    | { kind: "idle" }
+    | { kind: "loading" }
+    | { kind: "ready"; config: GuestMcpConfig }
+    | { kind: "error"; message: string };
 
   const { open, onClose }: Props = $props();
   const copyStore = getCopyStore();
@@ -25,17 +29,17 @@
   const closeLabel = $derived(copyText(copyStore, "guest_mcp.close"));
 
   let tab = $state<FormatTab>("prompt");
-  let config = $state<GuestMcpConfig | null>(null);
-  let loading = $state(false);
-  let errorMsg = $state<string | null>(null);
+  let loadState = $state<LoadState>({ kind: "idle" });
+  let clipboardError = $state<string | null>(null);
   let copied = $state(false);
   let dialogEl: HTMLDialogElement | undefined = $state();
 
   const activeText = $derived.by(() => {
-    if (!config) return "";
-    if (tab === "prompt") return formatGuestMcpPrompt(config.mcp_url, config.token, config.role);
-    if (tab === "cli") return formatGuestMcpCliCommand(config.mcp_url, config.token);
-    return formatGuestMcpSnippet(config.mcp_url, config.token);
+    if (loadState.kind !== "ready") return "";
+    const { mcp_url, token, role } = loadState.config;
+    if (tab === "prompt") return formatGuestMcpPrompt(mcp_url, token, role);
+    if (tab === "cli") return formatGuestMcpCliCommand(mcp_url, token);
+    return formatGuestMcpSnippet(mcp_url, token);
   });
 
   // invariant-ignore: no-unreasoned-effect -- syncs native <dialog> top-layer modal state with the open prop
@@ -48,35 +52,36 @@
     };
   });
 
-  // invariant-ignore: no-unreasoned-effect -- fetches guest MCP credentials from /api/session/mcp on demand when opened
-  $effect(() => {
-    if (!open) return;
-    copied = false;
-    errorMsg = null;
-    if (untrack(() => config)) {
-      loading = false;
-      return;
-    }
-    let active = true;
-    loading = true;
-    void fetchGuestMcpConfig()
-      .then((res) => {
-        if (!active) return;
-        config = res;
-        loading = false;
-      })
-      .catch((err: unknown) => {
-        if (!active) return;
-        errorMsg = err instanceof Error ? err.message : "Could not load agent setup";
-        loading = false;
-      });
-    return () => {
-      active = false;
-    };
-  });
+  watch(
+    () => open,
+    (isOpen) => {
+      if (!isOpen) return;
+      copied = false;
+      clipboardError = null;
+      if (loadState.kind === "ready") return;
+      let active = true;
+      loadState = { kind: "loading" };
+      void fetchGuestMcpConfig()
+        .then((res) => {
+          if (active) loadState = { kind: "ready", config: res };
+        })
+        .catch((err: unknown) => {
+          if (active) {
+            loadState = {
+              kind: "error",
+              message: err instanceof Error ? err.message : "Could not load agent setup",
+            };
+          }
+        });
+      return () => {
+        active = false;
+      };
+    },
+  );
 
   async function handleCopy(): Promise<void> {
     if (!activeText) return;
+    clipboardError = null;
     try {
       await navigator.clipboard.writeText(activeText);
       copied = true;
@@ -85,7 +90,7 @@
         copied = false;
       }, 2_200);
     } catch {
-      errorMsg = "Clipboard permission unavailable";
+      clipboardError = "Clipboard permission unavailable";
     }
   }
 
@@ -152,27 +157,33 @@
             <Copy id="guest_mcp.tab_cli" />
           </Button>
         </div>
-        {#if config}
+        {#if loadState.kind === "ready"}
           <div class="flex items-center gap-1.5 text-2xs text-muted-foreground">
             <span class="rounded bg-muted px-1.5 py-0.25 font-medium text-foreground">
-              {config.role === "edit" ? "Edit" : "View"}
+              {loadState.config.role === "edit" ? "Edit" : "View"}
             </span>
-            <span class="tabular-nums">{formatExpiryRemaining(config.exp)}</span>
+            <span class="tabular-nums">{formatExpiryRemaining(loadState.config.exp)}</span>
           </div>
         {/if}
       </div>
 
-      {#if loading}
+      {#if loadState.kind === "loading"}
         <div class="rounded-control border border-border bg-muted/40 px-3 py-4 text-xs text-muted-foreground">
           <Copy id="guest_mcp.loading" />
         </div>
-      {:else if errorMsg}
+      {:else if loadState.kind === "error"}
         <div class="rounded-control border border-border bg-muted px-3 py-2 text-xs text-foreground">
-          {errorMsg}
+          {loadState.message}
         </div>
       {:else if activeText}
         <pre
           class="max-h-52 overflow-auto rounded-control border border-border bg-background px-3 py-2.5 text-xs leading-relaxed break-all whitespace-pre-wrap text-foreground select-all">{activeText}</pre>
+      {/if}
+
+      {#if clipboardError}
+        <div class="rounded-control border border-border bg-muted px-3 py-2 text-xs text-foreground">
+          {clipboardError}
+        </div>
       {/if}
 
       <Button variant="default" disabled={!activeText} class="h-8 w-full" onclick={handleCopy}>

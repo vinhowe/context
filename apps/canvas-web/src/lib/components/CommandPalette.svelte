@@ -2,7 +2,7 @@
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { tick } from "svelte";
   import { type BoardSearchHit, type BoardSummary, searchWorkspace } from "#lib/boards-api";
-  import { FloatingSurface, Icon, Kbd } from "@context/ui";
+  import { FloatingSurface, Icon, Kbd, watch } from "@context/ui";
   import ShortcutHint from "#lib/components/ShortcutHint.svelte";
   import { buildPaletteItems, type PaletteItem, resolvePaletteKeyAction, stepPaletteIndex } from "#lib/palette-model";
   import type { ActionDescriptor } from "#lib/wasm/bridge";
@@ -71,34 +71,36 @@
     }
   });
 
-  $effect(() => {
-    const trimmed = query.trim();
-    if (!open || isGuest || !trimmed) {
-      searchSeq += 1;
-      searchHits = [];
-      searching = false;
-      return;
-    }
-    const seq = ++searchSeq;
-    const ac = new AbortController();
-    searching = true;
-    const timer = window.setTimeout(() => {
-      void searchWorkspace(trimmed, { includeArchived: false }, ac.signal)
-        .then((res) => {
-          if (seq === searchSeq && !ac.signal.aborted) searchHits = res.results;
-        })
-        .catch(() => {
-          if (seq === searchSeq && !ac.signal.aborted) searchHits = [];
-        })
-        .finally(() => {
-          if (seq === searchSeq) searching = false;
-        });
-    }, 150);
-    return () => {
-      window.clearTimeout(timer);
-      ac.abort();
-    };
-  });
+  watch(
+    () => ({ isOpen: open, guest: isGuest, trimmed: query.trim() }),
+    ({ isOpen, guest, trimmed }) => {
+      if (!isOpen || guest || !trimmed) {
+        searchSeq += 1;
+        searchHits = [];
+        searching = false;
+        return;
+      }
+      const seq = ++searchSeq;
+      const ac = new AbortController();
+      searching = true;
+      const timer = window.setTimeout(() => {
+        void searchWorkspace(trimmed, { includeArchived: false }, ac.signal)
+          .then((res) => {
+            if (seq === searchSeq && !ac.signal.aborted) searchHits = res.results;
+          })
+          .catch(() => {
+            if (seq === searchSeq && !ac.signal.aborted) searchHits = [];
+          })
+          .finally(() => {
+            if (seq === searchSeq) searching = false;
+          });
+      }, 150);
+      return () => {
+        window.clearTimeout(timer);
+        ac.abort();
+      };
+    },
+  );
 
   function executeItem(item: PaletteItem | undefined): void {
     if (!item) return;

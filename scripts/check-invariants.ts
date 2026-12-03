@@ -20,9 +20,10 @@
 //   - invariant/no-real-time-wait-in-tests no setTimeout/sleep waits in tests
 //   - invariant/no-polling-loop-in-tests   no ad-hoc while/await polling loops in tests
 //   - invariant/no-test-in-loop            no it()/test() calls inside loops
+//   - invariant/no-async-in-raw-effect     no async/promise work inside raw $effect (use watch, {#await}, or event handler)
 //
 // Ratcheted per-file invariants (only new or worse vs HEAD fail):
-//   - invariant/no-unreasoned-effect, no-frame-waits-in-browser-tests,
+//   - invariant/no-unreasoned-effect, no-effect-self-mutation, no-frame-waits-in-browser-tests,
 //     no-unreasoned-skip-or-timeout, require-suppression-reason, no-low-value-comments
 //
 // Usage:
@@ -67,6 +68,7 @@ const ALWAYS_CLEAN_RULES = new Set([
   "invariant/no-real-time-wait-in-tests",
   "invariant/no-polling-loop-in-tests",
   "invariant/no-test-in-loop",
+  "invariant/no-async-in-raw-effect",
 ]);
 const SKIP = [
   /(^|\/)node_modules\//,
@@ -78,6 +80,7 @@ const SKIP = [
   /^scripts\/invariants-platform-rules\.ts$/,
   /^scripts\/invariants-repo-rules\.ts$/,
   /^scripts\/invariants-rules\.ts$/,
+  /^scripts\/invariants-svelte-rules\.ts$/,
 ];
 
 const git = (...args: string[]): string =>

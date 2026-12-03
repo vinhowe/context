@@ -19,3 +19,4 @@ export {
 } from "./tooltip-state.ts";
 export { topLayerPopover } from "./top-layer-popover.ts";
 export { cn } from "./utils.ts";
+export { watch } from "./watch.svelte.ts";

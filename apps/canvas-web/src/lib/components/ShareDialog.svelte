@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { showCanvasToast } from "#lib/canvas-toast-state";
-  import { Button, FloatingSurface, Icon } from "@context/ui";
+  import { Button, FloatingSurface, Icon, watch } from "@context/ui";
   import {
     createShareLink,
     formatExpiryRemaining,
@@ -57,11 +57,14 @@
     };
   });
 
-  $effect(() => {
-    if (!open) return;
-    errorMsg = null;
-    void refreshLinks();
-  });
+  watch(
+    () => open,
+    (isOpen) => {
+      if (!isOpen) return;
+      errorMsg = null;
+      void refreshLinks();
+    },
+  );
 
   async function refreshLinks(): Promise<void> {
     try {
