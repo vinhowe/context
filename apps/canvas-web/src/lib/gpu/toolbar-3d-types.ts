@@ -96,6 +96,7 @@ export const SHADOW_SOFTNESS = 5.0;
 export const SHADOW_SPRING_K = 240;
 export const SHADOW_SPRING_D = 2 * Math.sqrt(SHADOW_SPRING_K);
 export const SHADOW_ATLAS_SIZE = 512;
+export const SHADOW_ATLAS_GRID = 4;
 
 // Overhead-left base light matching Context app icon (-112 deg)
 const BASE_ANG = (-112 * Math.PI) / 180;

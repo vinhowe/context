@@ -171,7 +171,11 @@
     {/if}
 
     {#if !session.bootSession.readOnly}
-      <CanvasToolButtons toolMode={session.toolMode} onRunAction={session.runAction} />
+      <CanvasToolButtons
+        toolMode={session.toolMode}
+        onRunAction={session.runAction}
+        onImportMediaFiles={session.importMediaFiles}
+      />
     {/if}
   </div>
 

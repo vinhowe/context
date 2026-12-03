@@ -331,8 +331,7 @@ struct CanvasChromeOverlay: View {
 
   private var dockLayer: some View {
     CanvasToolDockView(
-      bridge: bridge,
-      viewportSize: viewportSize,
+      bridge: bridge, viewportSize: viewportSize, mediaImport: mediaImport,
       dock: DockInteraction(
         edge: activeEdge,
         isDragging: isDragging,

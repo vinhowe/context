@@ -97,6 +97,7 @@ struct CanvasToolDockView: View {
 
   let bridge: CanvasEngineBridge
   let viewportSize: CGSize
+  var mediaImport: MediaImportCoordinator? = nil
   let dock: DockInteraction
 
   @GestureState private var isGestureActive = false
@@ -105,26 +106,32 @@ struct CanvasToolDockView: View {
   @State private var hoverIdx = -1
   @State private var pressedIdx: Int?
   @State private var pointerPos: CGPoint?
+  @State private var isMediaImportChooserPresented = false
 
   nonisolated private static let podsCoordSpace = "toolbarPodsDock"
 
   private static let toolSpecs: [IslandPodToolSpec] = [
-    IslandPodToolSpec(idx: 0, id: "toolbar.tool_select", mode: .select, icon: .cursor, fallback: "Select", shortcut: "V"),
-    IslandPodToolSpec(idx: 1, id: "toolbar.tool_lasso", mode: .lasso, icon: .lasso, fallback: "Lasso", shortcut: "L"),
-    IslandPodToolSpec(idx: 2, id: "toolbar.tool_hand", mode: .hand, icon: .hand, fallback: "Hand", shortcut: "H"),
-    IslandPodToolSpec(idx: 3, id: "toolbar.tool_text", mode: .text, icon: .type, fallback: "Text", shortcut: "T"),
-    IslandPodToolSpec(idx: 4, id: "toolbar.tool_card", mode: .card, icon: .stickyNote, fallback: "Card", shortcut: "S"),
-    IslandPodToolSpec(idx: 5, id: "toolbar.tool_section", mode: .section, icon: .section, fallback: "Section", shortcut: "⇧S"),
-    IslandPodToolSpec(idx: 6, id: "toolbar.tool_connector", mode: .connector, icon: .connector, fallback: "Connect", shortcut: "A"),
-    IslandPodToolSpec(idx: 7, id: "toolbar.tool_ink", mode: .ink, icon: .pen, fallback: "Ink", shortcut: "P"),
-    IslandPodToolSpec(idx: 8, id: "toolbar.tool_eraser", mode: .eraser, icon: .eraser, fallback: "Erase", shortcut: "E"),
+    IslandPodToolSpec(idx: 0, id: "toolbar.tool_select", kind: .tool(.select), icon: .cursor, fallback: "Select", shortcut: "V"),
+    IslandPodToolSpec(idx: 1, id: "toolbar.tool_lasso", kind: .tool(.lasso), icon: .lasso, fallback: "Lasso", shortcut: "L"),
+    IslandPodToolSpec(idx: 2, id: "toolbar.tool_hand", kind: .tool(.hand), icon: .hand, fallback: "Hand", shortcut: "H"),
+    IslandPodToolSpec(idx: 3, id: "toolbar.tool_text", kind: .tool(.text), icon: .type, fallback: "Text", shortcut: "T"),
+    IslandPodToolSpec(idx: 4, id: "toolbar.tool_card", kind: .tool(.card), icon: .stickyNote, fallback: "Card", shortcut: "S"),
+    IslandPodToolSpec(idx: 5, id: "toolbar.tool_section", kind: .tool(.section), icon: .section, fallback: "Section", shortcut: "⇧S"),
+    IslandPodToolSpec(idx: 6, id: "toolbar.tool_connector", kind: .tool(.connector), icon: .connector, fallback: "Connect", shortcut: "A"),
+    IslandPodToolSpec(idx: 7, id: "toolbar.tool_ink", kind: .tool(.ink), icon: .pen, fallback: "Ink", shortcut: "P"),
+    IslandPodToolSpec(idx: 8, id: "toolbar.tool_eraser", kind: .tool(.eraser), icon: .eraser, fallback: "Erase", shortcut: "E"),
+    IslandPodToolSpec(idx: 9, id: "toolbar.tool_media", kind: .media, icon: .image, fallback: "Media", shortcut: nil),
+    IslandPodToolSpec(idx: 10, id: "toolbar.tool_website", kind: .stub, icon: .globe, fallback: "Website", shortcut: nil),
+    IslandPodToolSpec(idx: 11, id: "toolbar.tool_plus", kind: .stub, icon: .plus, fallback: "Add", shortcut: nil),
   ]
 
-  // Three semantic Island Pods matching Web: Navigate/Select, Structure, Draw
+  // Five semantic Island Pods matching Web: Navigate/Select, Structure, Draw, Insert (Media/Website), Add
   private static let pods: [[IslandPodToolSpec]] = [
     Array(toolSpecs[0..<3]),
     Array(toolSpecs[3..<7]),
     Array(toolSpecs[7..<9]),
+    Array(toolSpecs[9..<11]),
+    Array(toolSpecs[11..<12]),
   ]
 
   private var isVertical: Bool { dock.edge.isVertical }
@@ -242,7 +249,7 @@ struct CanvasToolDockView: View {
               spec: spec,
               tileSize: tileSize,
               tooltipPlacement: tooltipSide,
-              active: bridge.toolMode == spec.mode,
+              active: spec.mode == bridge.toolMode,
               hovered: hoverIdx == spec.idx,
               engine: engine,
               tooltipEnabled: !dock.isDragging,
@@ -256,9 +263,32 @@ struct CanvasToolDockView: View {
               }
             ) {
               guard !dock.isTapSuppressed() else { return }
-              bridge.setToolMode(spec.mode)
+              switch spec.kind {
+              case .tool(let mode):
+                bridge.setToolMode(mode)
+              case .media:
+                if mediaImport != nil {
+                  isMediaImportChooserPresented = true
+                }
+              case .stub:
+                break
+              }
             }
           }
+        }
+      }
+    }
+    .confirmationDialog(
+      review?.text(id: "media.import_button", fallback: "Import") ?? "Import",
+      isPresented: $isMediaImportChooserPresented,
+      titleVisibility: .hidden
+    ) {
+      if let mediaImport {
+        Button(review?.text(id: "media.import_photos", fallback: "Photos") ?? "Photos") {
+          mediaImport.isPhotosPickerPresented = true
+        }
+        Button(review?.text(id: "media.import_files", fallback: "Files") ?? "Files") {
+          mediaImport.isFileImporterPresented = true
         }
       }
     }
