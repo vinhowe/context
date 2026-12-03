@@ -1,4 +1,6 @@
 import {
+  hasWidgetHtml,
+  hasWidgetSnapshot,
   isSafeImageDataUrl,
   parseWidgetPostMessage,
   type VisibleWidget,
@@ -34,6 +36,7 @@ interface WidgetRasterCaptureRequest {
 interface WidgetBridgeDeps {
   readVisibleWidgets: () => VisibleWidget[];
   readActiveWidgetSession: () => VisibleWidget | null;
+  readWidgetHtml?: ((nodeId: string) => string | null) | undefined;
   beginWidgetInteraction?: (nodeId: string) => VisibleWidget | null;
   beginWidgetInteractionAt: (screenX: number, screenY: number) => VisibleWidget | null;
   endWidgetInteraction: () => void;
@@ -94,7 +97,7 @@ function triggerLiveSnapshotCapture(deps: WidgetBridgeDeps, state: ControllerSta
 
 function triggerAsyncRasterCapture(deps: WidgetBridgeDeps, state: ControllerState, widget: VisibleWidget): boolean {
   if (triggerLiveSnapshotCapture(deps, state, widget.node_id)) return true;
-  const htmlForCapture = widget.html ?? "";
+  const htmlForCapture = widget.html ?? deps.readWidgetHtml?.(widget.node_id) ?? "";
   if (!deps.captureRasterSnapshot || htmlForCapture.trim().length === 0) return false;
   const z = Math.max(0.01, widget.zoom);
   state.captures.enqueue(widget.node_id, {
@@ -127,12 +130,16 @@ function commitSnapshotIfNeeded(
   deps.updateWidgetRuntime({ nodeId: widget.node_id, snapshotDataUrl: snap });
 }
 
+function widgetAutoCaptureKey(w: VisibleWidget): string | null {
+  if (w.bundle_id === "app.frame" || hasWidgetSnapshot(w) || w.error_message || !hasWidgetHtml(w)) return null;
+  return `${w.node_id}:${w.html_hash ?? w.html?.length ?? 0}`;
+}
+
 function captureMissingSnapshots(deps: WidgetBridgeDeps, state: ControllerState, visible: VisibleWidget[]): void {
   if (!deps.captureRasterSnapshot) return;
   for (const w of visible) {
-    if (w.bundle_id === "app.frame" || w.snapshot_data_url || w.error_message || !w.html?.trim()) continue;
-    const key = `${w.node_id}:${w.html.length}`;
-    if (state.autoCapturedKeys.has(key)) continue;
+    const key = widgetAutoCaptureKey(w);
+    if (!key || state.autoCapturedKeys.has(key)) continue;
     state.autoCapturedKeys.add(key);
     triggerAsyncRasterCapture(deps, state, w);
   }

@@ -20,6 +20,7 @@ export interface MediaRenderContext {
   isGuest?: boolean | undefined;
   onAssetReady?: (() => void) | undefined;
   onAssetStatusChange?: ((sha256: string, pageIndex: number | undefined, status: MediaAssetStatus) => void) | undefined;
+  getImageAssetDataUrl?: ((textureId: number) => string | null) | undefined;
 }
 
 export interface FrameView {

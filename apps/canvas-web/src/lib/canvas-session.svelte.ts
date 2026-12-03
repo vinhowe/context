@@ -209,7 +209,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
       isEditingAny: this.isEditingAny,
       editingSectionId: this.editingSectionId,
       editingConnectorId: this.editingConnectorId,
-      hasActiveWidget: this.widgetView.active !== null || this.widgetView.liveIds.size > 0,
+      hasActiveWidget: this.widgetView.active !== null || (!this.liveHtmlInCanvas && this.widgetView.liveIds.size > 0),
     };
   }
 

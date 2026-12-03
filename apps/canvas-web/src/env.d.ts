@@ -45,6 +45,7 @@ declare module "$canvas-wasm" {
     imageQuadFloatCount(): number;
     imageAssetsEpoch(): bigint;
     imageAssetsJson(): string;
+    imageAssetDataUrl(textureId: number): string | undefined;
     setDpr(dpr: number): void;
     setHtmlInCanvasEnabled(enabled: boolean): void;
     setMediaAssetStatus(sha256: string, pageIndex: number | null | undefined, status: string): void;
@@ -149,6 +150,7 @@ declare module "$canvas-wasm" {
     pointerUpUnified(x: number, y: number, tsMs: number, pressure: number): void;
     pointerHoverUnified(screenX: number, screenY: number, mods: number): void;
     visibleWidgetsJson(viewportW: number, viewportH: number): string;
+    widgetHtml(nodeId: string): string | undefined;
     activeWidgetSessionJson(): string;
     beginWidgetInteraction(nodeId: string): string;
     beginWidgetInteractionAt(worldX: number, worldY: number): string;

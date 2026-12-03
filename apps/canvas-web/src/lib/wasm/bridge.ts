@@ -74,6 +74,8 @@ export interface CanvasBridge {
   readVisibleConnectors(viewportW: number, viewportH: number): VisibleConnector[];
   hitTestConnectorAt(screenX: number, screenY: number): string | null;
   readVisibleWidgets(viewportW: number, viewportH: number): VisibleWidget[];
+  readWidgetHtml(nodeId: string): string | null;
+  readImageAssetDataUrl(textureId: number): string | null;
   readActiveWidgetSession(): VisibleWidget | null;
   beginWidgetInteraction(nodeId: string): VisibleWidget | null;
   beginWidgetInteractionAt(screenX: number, screenY: number): VisibleWidget | null;

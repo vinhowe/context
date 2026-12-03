@@ -216,12 +216,19 @@ export class ImagePass {
     return this.resolveWidgetSnapshot(desc);
   }
 
+  private hasDescriptorSnapshot(desc: ImageAssetDescriptor): boolean {
+    return (
+      (typeof desc.data_url_hash === "number" && desc.data_url_hash > 0) ||
+      Boolean(desc.data_url && isSafeImageDataUrl(desc.data_url))
+    );
+  }
+
   private resolveWidgetHtml(desc: ImageAssetDescriptor): ResolvedSlot {
     const visibleUv = this.visibleUvByTexId.get(desc.texture_id);
-    const hasSafeSnap = Boolean(desc.data_url && isSafeImageDataUrl(desc.data_url));
+    const hasSafeSnap = this.hasDescriptorSnapshot(desc);
     const slot =
       this.gpu.liveFrames.resolve(desc.node_id, visibleUv, !hasSafeSnap) ??
-      this.gpu.htmlInCanvas?.resolve(desc, visibleUv);
+      this.gpu.htmlInCanvas?.resolve(desc, visibleUv, hasSafeSnap);
     if (slot) {
       if (!slot.lumaGrid && hasSafeSnap) {
         const snap = this.resolveWidgetSnapshot(desc);
@@ -344,14 +351,26 @@ export class ImagePass {
     return this.fallbackSlot(stateToCode(status));
   }
 
+  private snapshotCacheKey(desc: ImageAssetDescriptor): string | null {
+    if (typeof desc.data_url_hash === "number" && desc.data_url_hash > 0) return `widget:h:${desc.data_url_hash}`;
+    if (desc.data_url && isSafeImageDataUrl(desc.data_url)) {
+      return `widget:${hashString64(desc.data_url)}:${desc.data_url.length}`;
+    }
+    return null;
+  }
+
   private resolveWidgetSnapshot(desc: ImageAssetDescriptor): ResolvedSlot {
-    const url = desc.data_url;
-    if (!url || !isSafeImageDataUrl(url)) return this.fallbackSlot(IMAGE_STATE_CORRUPT);
-    const key = `widget:${hashString64(url)}:${url.length}`;
+    const key = this.snapshotCacheKey(desc);
+    if (!key) return this.fallbackSlot(IMAGE_STATE_CORRUPT);
     const hit = this.cache.touch(key);
     if (hit) return { state: IMAGE_STATE_TEXTURE, bindGroup: hit.bindGroup, lumaGrid: hit.lumaGrid };
     const status = this.cache.statusByKey.get(key);
     if (status) return this.fallbackSlot(stateToCode(status));
+    const url = desc.data_url ?? this.mediaCtx.getImageAssetDataUrl?.(desc.texture_id) ?? null;
+    if (!url || !isSafeImageDataUrl(url)) {
+      if (this.mediaCtx.getImageAssetDataUrl) this.cache.statusByKey.set(key, "corrupt");
+      return this.fallbackSlot(IMAGE_STATE_CORRUPT);
+    }
     this.cache.statusByKey.set(key, "loading");
     void decodeWidgetSnapshotBitmap(url, this.cfg.createBitmapImpl).then((bitmap) =>
       bitmap

@@ -490,8 +490,8 @@ fn insert_widget_action_creates_selectable_html_widget() -> Result<(), String> {
     let [w] = widgets.as_slice() else {
         return Err(format!("expected 1 widget, got {}", widgets.len()));
     };
-    assert!(w.is_selected);
-    assert!(w.html.as_deref().is_some_and(|h| h.contains("HTML Widget")));
+    assert!(w.is_selected && w.html_hash.is_some());
+    assert!(engine.widget_html(&w.node_id).is_some());
     Ok(())
 }
 

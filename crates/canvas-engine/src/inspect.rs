@@ -13,9 +13,7 @@ use crate::select::project_selection_overlay;
 use crate::state::{ResizeHandle, ToolState};
 use canvas_layout::RunKind;
 use canvas_math::{Camera, Rect, Vec2};
-use canvas_schema::{
-    CardChrome, MediaSource, Node, NodeKind, TextFont, is_safe_widget_snapshot_url,
-};
+use canvas_schema::{CardChrome, MediaSource, Node, NodeKind, TextFont};
 use canvas_sync::TextCrdt;
 use serde::Serialize;
 
@@ -620,10 +618,7 @@ fn project_widgets(engine: &CanvasEngine, viewport: Vec2) -> Vec<WidgetInspectio
         .visible_widgets(viewport)
         .into_iter()
         .map(|w| {
-            let has_snapshot = w
-                .snapshot_data_url
-                .as_deref()
-                .is_some_and(is_safe_widget_snapshot_url);
+            let has_snapshot = w.has_snapshot;
             let status = if w.error_message.is_some() {
                 "error"
             } else if has_snapshot {

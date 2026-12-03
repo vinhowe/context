@@ -9,6 +9,7 @@ import {
   projectWidgetPointToCanvas,
   unscaleWidgetWheelDeltas,
 } from "./widget-live-budget.ts";
+import { createWidgetController, type WidgetViewState } from "./widget-session.ts";
 import { buildWidgetSrcdoc } from "./widget-srcdoc.ts";
 
 function makeWidget(id: string, overrides?: Partial<VisibleWidget>): VisibleWidget {
@@ -153,5 +154,50 @@ void describe("LiveWidgetBudget LRU & eligibility", () => {
     // Line/page delta modes (mode 1/2) are not pixel-scaled and stay untouched.
     const lineWheel = { ...pixelWheel, mode: 1 };
     assert.equal(unscaleWidgetWheelDeltas(lineWheel, 8), lineWheel);
+  });
+
+  void it("supports metadata-only VisibleWidget (html_hash + has_snapshot) with lazy readWidgetHtml", () => {
+    const budget = new LiveWidgetBudget(4);
+    const metaWidget: VisibleWidget = makeWidget("w-meta", {
+      html: null,
+      html_hash: 424242,
+      snapshot_data_url: null,
+      has_snapshot: false,
+    });
+    const res = budget.reconcile([metaWidget], null, { readOnly: false, erroredIds: new Set() });
+    assert.equal(res.liveIds.has("w-meta"), true);
+
+    const capturedHtml: string[] = [];
+    let htmlReads = 0;
+    let latestView: WidgetViewState | null = null;
+    const ctrl = createWidgetController({
+      readVisibleWidgets: () => [
+        metaWidget,
+        { ...metaWidget, node_id: "w-snapped", html_hash: 999, has_snapshot: true },
+      ],
+      readActiveWidgetSession: () => null,
+      readWidgetHtml: (id) => {
+        htmlReads += 1;
+        return id === "w-meta" ? "<div>lazy-body</div>" : null;
+      },
+      beginWidgetInteractionAt: () => null,
+      endWidgetInteraction: () => undefined,
+      updateWidgetState: () => true,
+      updateWidgetRuntime: () => true,
+      captureRasterSnapshot: (req) => {
+        capturedHtml.push(req.html);
+        return Promise.resolve("data:image/png;base64,AQID");
+      },
+      onWidgetsUpdated: (view) => {
+        latestView = view;
+      },
+      onCommitUi: () => undefined,
+    });
+
+    ctrl.refresh();
+    assert.equal(latestView!.liveIds.has("w-meta"), true);
+    assert.equal(latestView!.liveIds.has("w-snapped"), true);
+    assert.equal(htmlReads, 1);
+    assert.deepEqual(capturedHtml, ["<div>lazy-body</div>"]);
   });
 });

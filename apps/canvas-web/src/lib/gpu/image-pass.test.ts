@@ -398,4 +398,52 @@ void describe("ImagePass", () => {
     assert.equal(gpu.createdTextures[0]!.destroyed, true);
     assert.equal(gpu.destroyedBuffers, 1);
   });
+
+  void it("keys widget_snapshot by data_url_hash and fetches data_url lazily only on cold cache miss", async () => {
+    const gpu = makeFakeGpu();
+    const closed = { closed: 0 };
+    let dataUrlReads = 0;
+    let decodeCalls = 0;
+
+    const pass = makePass(gpu, {
+      extra: {
+        mediaContext: {
+          getImageAssetDataUrl: (tid: number) => {
+            dataUrlReads += 1;
+            return tid === 7 ? "data:image/png;base64,AQID" : null;
+          },
+        },
+        createImageBitmapImpl: () => {
+          decodeCalls += 1;
+          return Promise.resolve(makeBitmap(64, 48, closed));
+        },
+      },
+    });
+
+    const quads = makeQuadArray([{ texId: 7 }]);
+    const hashOnlyDesc: ImageAssetDescriptor = {
+      texture_id: 7,
+      kind: "widget_snapshot",
+      data_url_hash: 9_007_199_254_740_123,
+      world_width: 240,
+      world_height: 160,
+      target_px_w: 240,
+      target_px_h: 160,
+    };
+
+    pass.prepare(makeFrame(quads, [hashOnlyDesc]));
+    assert.equal(dataUrlReads, 1);
+    assert.equal(decodeCalls, 1);
+    assert.equal(gpu.lastUploadedQuads![10], IMAGE_STATE_LOADING);
+
+    await tick();
+    // Subsequent frames with the same hash hit the GPU cache in O(1) with zero lazy reads.
+    pass.prepare(makeFrame(quads, [hashOnlyDesc]));
+    pass.prepare(makeFrame(quads, [hashOnlyDesc]));
+    assert.equal(dataUrlReads, 1);
+    assert.equal(decodeCalls, 1);
+    assert.equal(gpu.lastUploadedQuads![10], IMAGE_STATE_TEXTURE);
+
+    pass.dispose();
+  });
 });

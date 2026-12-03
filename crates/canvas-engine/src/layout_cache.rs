@@ -195,6 +195,7 @@ pub struct LayoutRuntime {
     pub shaper: ParleyShaper,
     pub math: RatexMathLayouter,
     pub cache: CardLayoutCache,
+    pub(crate) widget_meta: crate::pack_media::WidgetMetaCache,
 }
 
 impl LayoutRuntime {

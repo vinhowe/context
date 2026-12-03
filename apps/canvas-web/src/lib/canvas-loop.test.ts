@@ -294,4 +294,35 @@ void describe("createCanvasRafLoop", () => {
     assert.equal(dom.pendingCount(), 0);
     loop.stop();
   });
+
+  void it("captures frameStartMs before input.flushFrame so profiler accounts for pre-render input work", () => {
+    const dom = installFakeDom();
+    cleanup = dom.restore;
+    const abort = new AbortController();
+    let clock = 500;
+    const seenStarts: (number | undefined)[] = [];
+    const loop = createCanvasRafLoop({
+      signal: abort.signal,
+      now: () => clock,
+      input: {
+        flushFrame: () => {
+          clock += 14; // simulate expensive pre-render flush work
+          return true;
+        },
+        hasPendingFrame: () => false,
+      },
+      onDirty: () => undefined,
+      onStep: (_dt, _dark, frameStartMs) => {
+        seenStarts.push(frameStartMs);
+        return false;
+      },
+    });
+
+    loop.start();
+    clock = 516;
+    assert.equal(dom.flushNext(clock), true);
+    assert.deepEqual(seenStarts, [516]);
+    assert.equal(clock, 530);
+    loop.stop();
+  });
 });

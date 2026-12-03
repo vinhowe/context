@@ -22,6 +22,7 @@
     liveFrameStatuses?: ReadonlyMap<string, LiveAppFrameStatus> | undefined;
     onUpdateWidgetState?: ((nodeId: string, stateJson: string, summary?: string | null) => void) | undefined;
     onResizeWidgetNode?: ((nodeId: string, width: number, height: number) => void) | undefined;
+    getWidgetHtml?: ((nodeId: string) => string | null) | undefined;
     onMessage: (nodeId: string, raw: unknown) => boolean;
     onTimeout: (nodeId: string) => void;
     onDone: () => void;
@@ -36,14 +37,23 @@
     {@const isLiveFrame = isLiveAppFrameWidget(widget)}
     {@const mountLiveHtml = !p.readOnly && !isLiveFrame && (isActive || p.liveIds.has(widget.node_id))}
     {#if (isActive && isLiveFrame) || mountLiveHtml}
-      {@const radiusPx = 12 * widget.zoom}
+      {@const compositorZoom = !isLiveFrame && !p.liveHtmlInCanvas}
+      {@const zoom = Math.max(0.01, widget.zoom)}
+      {@const boxW = compositorZoom ? Math.max(1, Math.round(widget.screen_width / zoom)) : widget.screen_width}
+      {@const boxH = compositorZoom ? Math.max(1, Math.round(widget.screen_height / zoom)) : widget.screen_height}
+      {@const tx = compositorZoom ? widget.screen_x + (widget.screen_width - boxW) * 0.5 : widget.screen_x}
+      {@const ty = compositorZoom ? widget.screen_y + (widget.screen_height - boxH) * 0.5 : widget.screen_y}
+      {@const radiusPx = compositorZoom ? 12 : 12 * widget.zoom}
+      {@const transform = compositorZoom
+        ? `translate3d(${tx}px, ${ty}px, 0) rotate(${widget.rotation_rad}rad) scale(${widget.screen_width / boxW}, ${widget.screen_height / boxH})`
+        : `translate3d(${tx}px, ${ty}px, 0) rotate(${widget.rotation_rad}rad)`}
       <div
         data-widget-id={widget.node_id}
         class="pointer-events-none absolute top-0 left-0 origin-center will-change-transform [contain:layout_style]"
-        style:width="{widget.screen_width}px"
-        style:height="{widget.screen_height}px"
+        style:width="{boxW}px"
+        style:height="{boxH}px"
         style:border-radius="calc({radiusPx}px * var(--squircle-scale))"
-        style:transform="translate3d({widget.screen_x}px, {widget.screen_y}px, 0) rotate({widget.rotation_rad}rad)"
+        style:transform
       >
         {#if isLiveFrame}
           <LiveFrameOverlay
@@ -64,6 +74,7 @@
             yielded={p.yielded}
             liveInCanvas={p.liveHtmlInCanvas}
             liveCanvasHost={p.liveCanvasHost}
+            getWidgetHtml={p.getWidgetHtml}
             onWheel={p.onWidgetWheel}
             onMessage={p.onMessage}
             onTimeout={p.onTimeout}

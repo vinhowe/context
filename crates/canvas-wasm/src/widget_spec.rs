@@ -39,6 +39,26 @@ impl WasmCanvas {
         }))
         .unwrap_or(false)
     }
+
+    /// Fetch non-empty raw HTML for a single widget `node_id` lazily on sandbox mount/reload.
+    #[wasm_bindgen(js_name = widgetHtml)]
+    pub fn widget_html(&self, node_id: &str) -> Option<String> {
+        catch_unwind(AssertUnwindSafe(|| {
+            self.engine.widget_html(node_id).map(str::to_owned)
+        }))
+        .unwrap_or(None)
+    }
+
+    /// Fetch raw `data_url` for a single frame image asset `texture_id` lazily on cold texture miss.
+    #[wasm_bindgen(js_name = imageAssetDataUrl)]
+    pub fn image_asset_data_url(&self, texture_id: u32) -> Option<String> {
+        catch_unwind(AssertUnwindSafe(|| {
+            self.engine
+                .image_asset_data_url(texture_id)
+                .map(str::to_owned)
+        }))
+        .unwrap_or(None)
+    }
 }
 
 pub(crate) fn parse_widget_create_spec(

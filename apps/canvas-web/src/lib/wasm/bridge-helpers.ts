@@ -187,6 +187,8 @@ export function readViewportInspection(
 
 export function buildWidgetMethods(canvas: WasmCanvas): {
   readVisibleWidgets: (viewportW: number, viewportH: number) => VisibleWidget[];
+  readWidgetHtml: (nodeId: string) => string | null;
+  readImageAssetDataUrl: (textureId: number) => string | null;
   readActiveWidgetSession: () => VisibleWidget | null;
   beginWidgetInteraction: (nodeId: string) => VisibleWidget | null;
   beginWidgetInteractionAt: (screenX: number, screenY: number) => VisibleWidget | null;
@@ -201,6 +203,9 @@ export function buildWidgetMethods(canvas: WasmCanvas): {
   return {
     readVisibleWidgets: (viewportW, viewportH) =>
       parseVisibleWidgets(parseJsonCall(() => canvas.visibleWidgetsJson(viewportW, viewportH))),
+    readWidgetHtml: (nodeId) => (typeof canvas.widgetHtml === "function" ? (canvas.widgetHtml(nodeId) ?? null) : null),
+    readImageAssetDataUrl: (textureId) =>
+      typeof canvas.imageAssetDataUrl === "function" ? (canvas.imageAssetDataUrl(textureId) ?? null) : null,
     readActiveWidgetSession: () => parseActiveWidgetSession(parseJsonCall(() => canvas.activeWidgetSessionJson())),
     beginWidgetInteraction: (nodeId) =>
       parseActiveWidgetSession(parseJsonCall(() => canvas.beginWidgetInteraction(nodeId))),
