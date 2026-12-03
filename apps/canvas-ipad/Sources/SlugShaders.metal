@@ -232,7 +232,10 @@ fragment float4 slug_fs(
   float cov = raw_cov;
   if (in.is_linear > 0.5f) {
     float lum = clamp(dot(max(in.color.rgb, float3(0.0f)), float3(0.2126f, 0.7152f, 0.0722f)), 0.0f, 1.0f);
-    cov = pow(raw_cov, mix(0.72f, 1.28f, lum));
+    float percep_l = pow(lum, 1.0f / 2.2f);
+    float cov_dark = 1.0f - pow(max(1.0f - raw_cov, 0.0f), 2.2f);
+    float cov_light = pow(raw_cov, 2.2f);
+    cov = mix(cov_dark, cov_light, percep_l);
   }
 
   float out_a = clamp(in.color.a * cov, 0.0f, 1.0f);

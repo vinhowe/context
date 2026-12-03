@@ -18,6 +18,10 @@ extension CanvasEngineBridge {
     recentHitches = snap.recentHitches
   }
 
+  func hasCachedWidgetSnapshot(nodeId: String) -> Bool {
+    cachedImageAssets.contains { $0.node_id == nodeId && (($0.data_url_hash ?? 0) != 0 || $0.data_url != nil) }
+  }
+
   func imageAssetDataUrl(forTextureId textureId: UInt32) -> String? {
     guard !isDisposed, let h = handle, let ptr = canvas_image_asset_data_url(h, textureId) else {
       return nil

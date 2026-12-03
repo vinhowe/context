@@ -37,7 +37,7 @@ final class CanvasEngineBridge {
   @ObservationIgnored var lastViewportH: Double = 0
   @ObservationIgnored var lastDpr: Double = 0
   @ObservationIgnored private var cachedImageAssetsEpoch: UInt64? = nil
-  @ObservationIgnored private var cachedImageAssets: [CanvasImageAssetDescriptor] = []
+  @ObservationIgnored var cachedImageAssets: [CanvasImageAssetDescriptor] = []
   @ObservationIgnored var captureActiveWidgetSnapshot: (@MainActor (@escaping @MainActor @Sendable (String?) -> Void) -> Void)?
   @ObservationIgnored var captureWidgetSnapshotOwnerId: ObjectIdentifier?
   @ObservationIgnored var isCapturingWidgetSnapshot = false
