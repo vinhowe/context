@@ -190,3 +190,61 @@ pub fn distribute_selection(engine: &mut CanvasEngine, axis: DistributeAxis) {
     }
     commit_root_deltas(engine, deltas);
 }
+
+impl CanvasEngine {
+    /// Resize a single unlocked node's world bounds (keeping top-left origin) via undoable `Command::UpdateNodes`.
+    pub fn resize_node(&mut self, node_id: &NodeId, width: f64, height: f64) -> bool {
+        if !width.is_finite() || !height.is_finite() || width < 32.0 || height < 32.0 {
+            return false;
+        }
+        let Some(mut next) = self.sync.view_doc.nodes.get(node_id).cloned() else {
+            return false;
+        };
+        if next.is_locked() {
+            return false;
+        }
+        if (next.bounds.width - width).abs() < 1e-6 && (next.bounds.height - height).abs() < 1e-6 {
+            return false;
+        }
+        next.bounds.width = width;
+        next.bounds.height = height;
+        self.dispatch(&Command::UpdateNodes {
+            nodes: vec![next],
+            agent_turn: None,
+        })
+        .is_ok()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::WidgetCreateSpec;
+    use canvas_schema::BoardId;
+
+    #[test]
+    fn resize_node_updates_bounds_and_supports_undo() {
+        let mut engine = CanvasEngine::new(BoardId("board-resize".to_owned()));
+        let id = engine
+            .create_widget(
+                Rect::new(10.0, 20.0, 390.0, 700.0),
+                WidgetCreateSpec {
+                    bundle_id: "app.frame".to_owned(),
+                    title: Some("HN".to_owned()),
+                    html: None,
+                    state_json: r#"{"url":"https://news.ycombinator.com"}"#.to_owned(),
+                    summary: None,
+                },
+            )
+            .expect("create widget");
+        assert!(engine.resize_node(&id, 1280.0, 800.0));
+        let bounds = engine.doc().nodes.get(&id).expect("node").bounds;
+        assert_eq!(bounds, Rect::new(10.0, 20.0, 1280.0, 800.0));
+        assert!(!engine.resize_node(&id, 1280.0, 800.0));
+        assert!(!engine.resize_node(&id, 10.0, 800.0));
+        assert!(!engine.resize_node(&id, f64::NAN, 800.0));
+        assert!(engine.undo());
+        let restored = engine.doc().nodes.get(&id).expect("node").bounds;
+        assert_eq!(restored, Rect::new(10.0, 20.0, 390.0, 700.0));
+    }
+}

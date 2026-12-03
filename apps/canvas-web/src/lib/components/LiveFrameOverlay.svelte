@@ -11,6 +11,7 @@
     type LiveAppFrameViewportPreset,
     normalizeLiveFrameUrl,
     parseLiveFrameState,
+    resolveLiveFrameViewport,
   } from "#lib/live-frames";
   import type { VisibleWidget } from "#lib/wasm/widget-types";
   import type { WidgetWheelPayload } from "#lib/widget-live-budget";
@@ -19,6 +20,7 @@
     widget: VisibleWidget;
     status: LiveAppFrameStatus | null;
     onUpdateState: (nodeId: string, stateJson: string, summary?: string | null) => void;
+    onResizeNode?: ((nodeId: string, width: number, height: number) => void) | undefined;
     onWheel?: ((widget: VisibleWidget, wheel: WidgetWheelPayload) => void) | undefined;
     onDone: () => void;
   }
@@ -38,8 +40,10 @@
     const rect = surfaceEl?.getBoundingClientRect();
     if (!rect || rect.width <= 0 || rect.height <= 0) return { x: 0, y: 0 };
     const z = Math.max(0.01, p.widget.zoom);
-    const frameW = p.widget.screen_width / z;
-    const frameH = p.widget.screen_height / z;
+    const { width: frameW, height: frameH } = resolveLiveFrameViewport(
+      p.widget.screen_width / z,
+      p.widget.screen_height / z,
+    );
     return {
       x: Math.round(((e.clientX - rect.left) / rect.width) * frameW),
       y: Math.round(((e.clientY - rect.top) / rect.height) * frameH),
@@ -55,16 +59,11 @@
     }
     urlError = null;
     urlInput = norm;
-    const cur = parseLiveFrameState(p.widget.state_json);
-    const nextJson = JSON.stringify({ url: norm, ...(cur?.viewport ? { viewport: cur.viewport } : {}) });
-    p.onUpdateState(p.widget.node_id, nextJson, norm);
+    p.onUpdateState(p.widget.node_id, JSON.stringify({ url: norm }), norm);
   }
 
   function applyViewportPreset(preset: LiveAppFrameViewportPreset): void {
-    const cur = parseLiveFrameState(p.widget.state_json);
-    const url = cur?.url ?? normalizeLiveFrameUrl(urlInput) ?? "http://localhost:5175";
-    const nextJson = JSON.stringify({ url, viewport: { width: preset.width, height: preset.height } });
-    p.onUpdateState(p.widget.node_id, nextJson, `${url} (${preset.width}×${preset.height})`);
+    p.onResizeNode?.(p.widget.node_id, preset.width, preset.height);
   }
 
   async function runDesignLint(): Promise<void> {

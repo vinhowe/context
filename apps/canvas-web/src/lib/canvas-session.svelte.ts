@@ -94,6 +94,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   readonly widgetActions: WidgetLayerActions;
   readonly widgetTap: CanvasWidgetBindings["widgetTap"];
   readonly updateWidgetState: (id: string, json: string, sum?: string | null) => void;
+  readonly resizeWidgetNode: (id: string, width: number, height: number) => void;
   readonly onKeyDown: (ev: RawKeyEvent) => boolean;
   readonly onKeyUp: (code: string, nowMs: number) => void;
 
@@ -133,6 +134,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
     this.widgetActions = widgetBindings.widgetActions;
     this.widgetTap = widgetBindings.widgetTap;
     this.updateWidgetState = widgetBindings.updateWidgetState;
+    this.resizeWidgetNode = widgetBindings.resizeWidgetNode;
 
     this.prefsActions = createPrefsActions((fn) => {
       if (!this.bridge) return;

@@ -61,8 +61,11 @@ function resolveRawSlice(
 
 /** Normalize an incoming `CanvasLiveFrameSpec` into bounded offscreen texture dimensions and slice parameters. */
 export function resolveFrameSlice(spec: CanvasLiveFrameSpec): ResolvedFrameSlice {
-  const worldW = Math.round(clampFinite(spec.width, 160, 1920, 1280));
-  const worldH = Math.round(clampFinite(spec.height, 160, 1440, 800));
+  const rawW = Number.isFinite(spec.width) && spec.width > 0 ? spec.width : 1280;
+  const rawH = Number.isFinite(spec.height) && spec.height > 0 ? spec.height : 800;
+  const fit = Math.min(1, 1920 / rawW, 1440 / rawH);
+  const worldW = Math.max(160, Math.round(rawW * fit));
+  const worldH = Math.max(160, Math.round(rawH * fit));
   const fallbackScale = clampFinite(spec.zoomFactor, 1, 4, 1);
   const base = spec.slice
     ? resolveRawSlice(worldW, worldH, spec.slice)

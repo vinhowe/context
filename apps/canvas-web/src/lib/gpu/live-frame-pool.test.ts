@@ -11,6 +11,7 @@ import {
   type LiveAppFrameVideo,
   normalizeLiveFrameUrl,
   parseLiveFrameState,
+  resolveLiveFrameViewport,
 } from "../live-frames.ts";
 import type { VisibleWidget, WidgetRuntimeCommit } from "../wasm/widget-types.ts";
 import { IMAGE_STATE_TEXTURE } from "./image-shader.ts";
@@ -88,6 +89,11 @@ void describe("Live App Frame URL validation & state parsing", () => {
     const parsed = parseLiveFrameState('{"url":"http://localhost:5175","viewport":{"width":390,"height":700}}');
     assert.deepEqual(parsed, { url: "http://localhost:5175", viewport: { width: 390, height: 700 } });
     assert.equal(parseLiveFrameState('{"url":"file:///etc/passwd"}'), null);
+
+    // Aspect-preserving viewport derivation from node world bounds.
+    assert.deepEqual(resolveLiveFrameViewport(1635.26, 873.11), { width: 1635, height: 873 });
+    assert.deepEqual(resolveLiveFrameViewport(2400, 1200), { width: 1920, height: 960 });
+    assert.deepEqual(resolveLiveFrameViewport(1000, 2000), { width: 720, height: 1440 });
   });
 });
 
@@ -198,10 +204,11 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
       assert.equal(fake.syncedSpecs[0]!.zoomFactor, 2);
 
       // Deep 8x zoom on a 1280x800 desktop frame emits a viewport-clipped slice with full 8x rasterScale.
+      // Even if legacy state_json.viewport holds stale 390x700 dims, node world bounds (1280x800) win.
       const bigWidget: VisibleWidget = {
         ...widget,
         node_id: "w-live-big",
-        state_json: '{"url":"http://localhost:5175","viewport":{"width":1280,"height":800}}',
+        state_json: '{"url":"http://localhost:5175","viewport":{"width":390,"height":700}}',
         screen_x: 720 - 1280 * 4,
         screen_y: 450 - 800 * 4,
         screen_width: 1280 * 8,
@@ -209,6 +216,8 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
         zoom: 8,
       };
       coord.syncWidgets([bigWidget], null, true, false);
+      assert.equal(fake.syncedSpecs[0]!.width, 1280);
+      assert.equal(fake.syncedSpecs[0]!.height, 800);
       const bigSlice = fake.syncedSpecs[0]!.slice!;
       assert.equal(bigSlice.rasterScale, 8);
       assert.ok(bigSlice.cropW < 1280);

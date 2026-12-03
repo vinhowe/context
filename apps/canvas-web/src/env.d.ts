@@ -154,6 +154,7 @@ declare module "$canvas-wasm" {
     beginWidgetInteractionAt(worldX: number, worldY: number): string;
     endWidgetInteraction(): void;
     createWidgetJson(specJson: string): string;
+    resizeNode(nodeId: string, width: number, height: number): boolean;
     updateWidgetState(nodeId: string, stateJson: string, summary?: string | null): boolean;
     updateWidgetRuntime(nodeId: string, snapshotDataUrl?: string | null, errorMessage?: string | null): boolean;
     pendingOcrStrokesJson(): string;

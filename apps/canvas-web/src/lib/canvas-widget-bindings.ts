@@ -164,6 +164,7 @@ export interface CanvasWidgetBindings {
   setOverlayCanvas: (el: HTMLCanvasElement | null) => void;
   syncOverlayCanvas: (renderer: SurfaceRenderer | null) => void;
   updateWidgetState: (id: string, json: string, sum?: string | null) => void;
+  resizeWidgetNode: (id: string, width: number, height: number) => void;
 }
 
 function createCanvasOriginReader(getCanvasEl: () => HTMLCanvasElement | undefined) {
@@ -290,6 +291,9 @@ export function createCanvasWidgetBindings(deps: CanvasWidgetBindingDeps): Canva
     syncOverlayCanvas: (r) => r?.setOverlayCanvas?.(overlayCanvas),
     updateWidgetState: (id, json, sum) => {
       if (deps.getBridge()?.updateWidgetState(id, json, sum ?? null)) deps.onCommitUi();
+    },
+    resizeWidgetNode: (id, width, height) => {
+      if (deps.getBridge()?.resizeNode(id, width, height)) deps.onCommitUi();
     },
   };
 }

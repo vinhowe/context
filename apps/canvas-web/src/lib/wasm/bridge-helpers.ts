@@ -177,6 +177,7 @@ export function buildWidgetMethods(canvas: WasmCanvas): {
   beginWidgetInteractionAt: (screenX: number, screenY: number) => VisibleWidget | null;
   endWidgetInteraction: () => void;
   createWidget: (specJson: string) => string | null;
+  resizeNode: (nodeId: string, width: number, height: number) => boolean;
   updateWidgetState: (nodeId: string, stateJson: string, summary?: string | null) => boolean;
   updateWidgetRuntime: (commit: WidgetRuntimeCommit) => boolean;
 } {
@@ -202,6 +203,7 @@ export function buildWidgetMethods(canvas: WasmCanvas): {
         return null;
       }
     },
+    resizeNode: (nodeId, width, height) => canvas.resizeNode(nodeId, width, height),
     updateWidgetState: (nodeId, stateJson, summary) => canvas.updateWidgetState(nodeId, stateJson, summary ?? null),
     updateWidgetRuntime: (commit) =>
       canvas.updateWidgetRuntime(commit.nodeId, commit.snapshotDataUrl ?? null, commit.errorMessage ?? null),
