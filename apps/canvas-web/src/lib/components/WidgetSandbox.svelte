@@ -333,9 +333,10 @@
       role="button"
       tabindex="-1"
       aria-label="Move {p.widget.title ?? p.widget.bundle_id}"
+      data-slot="badge"
       data-widget-grip={p.widget.node_id}
       onpointerdown={onGripDown}
-      class="pointer-events-auto absolute -top-6 left-0 inline-flex h-5 max-w-full items-center gap-1 rounded-md border border-border/80 bg-surface/90 px-1.5 text-2xs font-medium text-muted-foreground shadow-xs backdrop-blur-xs transition-opacity {dragging
+      class="ui-trim pointer-events-auto absolute -top-6 left-0 inline-flex h-5 max-w-full items-center gap-1 rounded-md border border-border/80 bg-surface/90 [--btn-px:0.4375rem] [--btn-icon-px:0.25rem] text-2xs font-medium text-muted-foreground shadow-xs backdrop-blur-xs transition-opacity {dragging
         ? 'cursor-grabbing opacity-100 text-foreground'
         : p.widget.is_selected
           ? 'cursor-grab opacity-95 hover:text-foreground'

@@ -90,12 +90,14 @@ struct ConcentricBarButtonStyle: PrimitiveButtonStyle {
   let active: Bool
   var horizontalPadding: CGFloat = 12
   var minWidth: CGFloat = 0
+  var leadingIconOpticalInset: Bool = false
 
   func makeBody(configuration: Configuration) -> some View {
     ConcentricBarButtonBody(
       configuration: configuration,
       active: active,
-      horizontalPadding: horizontalPadding,
+      leadingPadding: leadingIconOpticalInset ? max(0, horizontalPadding - 3) : horizontalPadding,
+      trailingPadding: horizontalPadding,
       minWidth: minWidth
     )
   }
@@ -104,7 +106,8 @@ struct ConcentricBarButtonStyle: PrimitiveButtonStyle {
 private struct ConcentricBarButtonBody: View {
   let configuration: PrimitiveButtonStyle.Configuration
   let active: Bool
-  let horizontalPadding: CGFloat
+  let leadingPadding: CGFloat
+  let trailingPadding: CGFloat
   let minWidth: CGFloat
 
   @Environment(\.colorScheme) private var colorScheme
@@ -122,7 +125,8 @@ private struct ConcentricBarButtonBody: View {
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: DesignTokens.radiusPodControl, style: .continuous)
     configuration.label
-      .padding(.horizontal, horizontalPadding)
+      .padding(.leading, leadingPadding)
+      .padding(.trailing, trailingPadding)
       .frame(minWidth: minWidth, minHeight: 36)
       .fixedSize(horizontal: true, vertical: false)
       .foregroundStyle(

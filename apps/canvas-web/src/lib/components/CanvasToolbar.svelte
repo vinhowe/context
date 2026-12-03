@@ -72,7 +72,7 @@
             variant="ghost"
             data-board-switcher-trigger
             aria-label="Switch board: {currentBoardTitle}"
-            class="size-7 min-w-0 p-0 md:h-7 md:w-auto md:gap-1.5 md:px-2"
+            class="min-w-0 max-md:size-7 max-md:p-0"
             onclick={onOpenBoardSwitcher}
           >
             <Icon name="layers" class="size-3.5 shrink-0" />
@@ -87,14 +87,14 @@
           role="status"
           aria-label={syncLabel.text}
           data-sync-status={syncStatus}
-          class="inline-flex size-5 shrink-0 items-center justify-center"
+          class="relative inline-flex h-5 shrink-0 items-center justify-center pr-0.5 after:absolute after:-inset-x-1.5 after:-inset-y-1"
         >
           <span class="size-1.5 rounded-full {syncDotClass}"></span>
         </span>
       </CanvasTooltip>
 
       <CanvasTooltip label="Command Palette" shortcut={isApple ? "⌘K" : "Ctrl+K"} side="bottom" align="start">
-        <Button variant="ghost" aria-label="Command Palette" class="size-7 p-0" onclick={onOpenPalette}>
+        <Button size="icon" variant="ghost" aria-label="Command Palette" onclick={onOpenPalette}>
           <Icon name="search" class="size-3.5" />
         </Button>
       </CanvasTooltip>
@@ -129,7 +129,7 @@
         </span>
       {:else}
         <CanvasTooltip label="Undo" shortcut={isApple ? "⌘Z" : "Ctrl+Z"} side="bottom" disabled={!canUndo}>
-          <Button variant="ghost" disabled={!canUndo} aria-label="Undo" class="size-7 p-0" onclick={onUndo}>
+          <Button size="icon" variant="ghost" disabled={!canUndo} aria-label="Undo" onclick={onUndo}>
             <Icon name="undo" class="size-3.5" />
           </Button>
         </CanvasTooltip>
@@ -141,7 +141,7 @@
           align={isGuest ? "end" : "center"}
           disabled={!canRedo}
         >
-          <Button variant="ghost" disabled={!canRedo} aria-label="Redo" class="size-7 p-0" onclick={onRedo}>
+          <Button size="icon" variant="ghost" disabled={!canRedo} aria-label="Redo" onclick={onRedo}>
             <Icon name="redo" class="size-3.5" />
           </Button>
         </CanvasTooltip>
@@ -151,7 +151,7 @@
     {#if !readOnly && !isGuest}
       <FloatingBar class="min-w-0 shrink-0 gap-0.5">
         <CanvasTooltip label="Share board" side="bottom" align="end">
-          <Button variant="ghost" class="size-7 p-0 md:h-7 md:w-auto md:px-2.5" onclick={onOpenShare}>
+          <Button variant="ghost" class="max-md:size-7 max-md:p-0" onclick={onOpenShare}>
             <Icon name="share" class="size-3.5" />
             <span class="sr-only md:not-sr-only"><Copy id="toolbar.share" /></span>
           </Button>

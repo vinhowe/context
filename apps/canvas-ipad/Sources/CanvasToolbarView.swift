@@ -73,7 +73,8 @@ struct CanvasTopBarView: View {
             ConcentricBarButtonStyle(
               active: session.isBoardSwitcherOpen,
               horizontalPadding: isNarrow ? 0 : 10,
-              minWidth: 36
+              minWidth: 36,
+              leadingIconOpticalInset: !isNarrow
             )
           )
           .accessibilityLabel(review?.entry(id: "boards.switcher_button")?.template ?? "Boards")
@@ -105,8 +106,10 @@ struct CanvasTopBarView: View {
               .lineLimit(1)
             }
           }
-          .padding(.horizontal, showSyncLabel ? 8 : 6)
+          .padding(.leading, 2)
+          .padding(.trailing, showSyncLabel ? 4 : 0)
           .frame(height: 36)
+          .contentShape(Rectangle())
           .accessibilityLabel(resolvedSyncLabel)
           .accessibilityIdentifier("topbar-sync-status")
           .canvasHoverTooltip(
