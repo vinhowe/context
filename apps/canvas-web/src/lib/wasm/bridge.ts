@@ -78,6 +78,8 @@ export interface CanvasBridge {
   beginWidgetInteraction(nodeId: string): VisibleWidget | null;
   beginWidgetInteractionAt(screenX: number, screenY: number): VisibleWidget | null;
   endWidgetInteraction(): void;
+  setWidgetPaused(nodeId: string, paused: boolean): boolean;
+  toggleWidgetPaused(nodeId: string): boolean;
   createWidget(specJson: string): string | null;
   resizeNode(nodeId: string, width: number, height: number): boolean;
   updateWidgetState(nodeId: string, stateJson: string, summary?: string | null): boolean;

@@ -43,7 +43,6 @@
   yielded={session.liveWidgetsYielded}
   liveHtmlInCanvas={session.liveHtmlInCanvas}
   liveCanvasHost={session.widgetBindings.liveCanvasHost}
-  widgetDrag={session.widgetBindings.widgetDrag}
   onWidgetWheel={session.widgetBindings.onWidgetWheel}
   liveFrameStatuses={session.liveFrameStatuses}
   onUpdateWidgetState={session.updateWidgetState}

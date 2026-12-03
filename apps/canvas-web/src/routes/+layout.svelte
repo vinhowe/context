@@ -18,25 +18,36 @@
   const buildDirty = canvasBuildDirty();
 
   let isNarrowViewport = $state(false);
+  let hasPerfHudRow = $state(true);
   let isShortViewport = $state(false);
 
   const devPillAnchor = $derived(isNarrowViewport ? ("top-right" as const) : ("bottom-right" as const));
-  const devPillOffset = $derived(isNarrowViewport ? { x: 12, y: isShortViewport ? 52 : 58 } : undefined);
+  const devPillOffset = $derived(
+    isNarrowViewport
+      ? hasPerfHudRow
+        ? { x: 16, y: isShortViewport ? 96 : 106 }
+        : { x: 12, y: isShortViewport ? 52 : 58 }
+      : undefined,
+  );
 
   setCopyStore(copyStore);
   onMount(() => {
     if (buildCommit) reportCanvasDeployment(buildCommit, buildBranch);
-    const narrowQuery = window.matchMedia("(max-width: 47.99rem)");
+    const narrowQuery = window.matchMedia("(max-width: 63.99rem)");
+    const perfHudQuery = window.matchMedia("(min-width: 40rem)");
     const shortQuery = window.matchMedia("(max-height: 520px)");
     const syncViewport = (): void => {
       isNarrowViewport = narrowQuery.matches;
+      hasPerfHudRow = perfHudQuery.matches;
       isShortViewport = shortQuery.matches;
     };
     syncViewport();
     narrowQuery.addEventListener("change", syncViewport);
+    perfHudQuery.addEventListener("change", syncViewport);
     shortQuery.addEventListener("change", syncViewport);
     return () => {
       narrowQuery.removeEventListener("change", syncViewport);
+      perfHudQuery.removeEventListener("change", syncViewport);
       shortQuery.removeEventListener("change", syncViewport);
     };
   });

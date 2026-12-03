@@ -5,6 +5,19 @@ import Foundation
 extension CanvasEngineBridge {
   private static let interactingZoomThrottleSec: CFTimeInterval = 0.066
 
+  func applyPerfHudSnapshot(_ snap: PerfHudSnapshot) {
+    frameGapsMs = snap.samples
+    refreshHz = snap.refreshHz
+    budgetMs = snap.budgetMs
+    hitchMsPerSec = snap.hitchMsPerSec
+    worst1sHitchMsPerSec = snap.worst1sHitchMsPerSec
+    p95InputMs = snap.p95InputMs
+    lastGpuMs = snap.lastGpuMs
+    peakFrameMs = snap.peakFrameMs
+    stutterCount = snap.stutterCount
+    recentHitches = snap.recentHitches
+  }
+
   func imageAssetDataUrl(forTextureId textureId: UInt32) -> String? {
     guard !isDisposed, let h = handle, let ptr = canvas_image_asset_data_url(h, textureId) else {
       return nil

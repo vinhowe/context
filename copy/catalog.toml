@@ -2904,10 +2904,6 @@ template = "Widget payload rejected"
 status = "draft"
 template = "Done"
 
-[entries."widget.paused"]
-status = "draft"
-template = "Paused"
-
 [entries."widget.empty_state"]
 status = "draft"
 template = "Double-click to interact"

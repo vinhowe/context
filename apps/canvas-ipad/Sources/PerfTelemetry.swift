@@ -10,14 +10,18 @@ struct MetalFramePhaseTimings: Sendable {
   let imgMs: Double
   let encMs: Double
   let lumMs: Double
+  let dispMs: Double
   let ops: Int
   let quads: Int
+  let semDrops: Int
+  let maxHz: Int
+  let lowPower: Bool
   let interacting: Bool
 
   func formatPhase() -> String {
     String(
-      format: "sem=%.1f drw=%.1f img=%.1f enc=%.1f lum=%.1f op=%d q=%d act=%d",
-      semMs, drwMs, imgMs, encMs, lumMs, ops, quads, interacting ? 1 : 0
+      format: "sem=%.1f drw=%.1f img=%.1f enc=%.1f lum=%.1f disp=%.1f drop=%d hz=%d lp=%d op=%d q=%d act=%d",
+      semMs, drwMs, imgMs, encMs, lumMs, dispMs, semDrops, maxHz, lowPower ? 1 : 0, ops, quads, interacting ? 1 : 0
     )
   }
 }
@@ -308,7 +312,17 @@ final class MetalPerfTracker {
     guard hitch.activeMs >= Self.minActiveMsForBeacon else { return }
 
     let newHitches = hitchLog.filter { $0.id > lastBeaconHitchId }
-    let top = Array(newHitches.sorted { $0.gap_ms > $1.gap_ms }.prefix(5))
+    var top: [PerfHitchSample] = []
+    var pickedIds: Set<UInt64> = []
+    for s in newHitches.filter({ $0.render_phase?.contains("act=1") == true }).sorted(by: { $0.gap_ms > $1.gap_ms }).prefix(2) {
+      top.append(s); pickedIds.insert(s.id)
+    }
+    if let worstCpu = newHitches.filter({ !pickedIds.contains($0.id) }).max(by: { $0.cpu_ms < $1.cpu_ms }) {
+      top.append(worstCpu); pickedIds.insert(worstCpu.id)
+    }
+    for s in newHitches.sorted(by: { $0.gap_ms > $1.gap_ms }) where top.count < 5 && !pickedIds.contains(s.id) {
+      top.append(s); pickedIds.insert(s.id)
+    }
     if let latestId = hitchLog.last?.id {
       lastBeaconHitchId = latestId
     }

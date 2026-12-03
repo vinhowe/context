@@ -19,11 +19,7 @@ struct CanvasChromeOverlay: View {
   @State private var measuredHorizontalSize = CGSize(width: 556, height: 58)
   @State private var topLeadingWidth: CGFloat = 210
   @State private var topTrailingWidth: CGFloat = 170
-  #if DEBUG
-    @State private var bottomLeadingWidth: CGFloat = 220
-  #else
-    @State private var bottomLeadingWidth: CGFloat = 64
-  #endif
+  @State private var bottomLeadingWidth: CGFloat = 64
   @State private var bottomTrailingWidth: CGFloat = 220
   @State private var suppressTapsUntil: Date = .distantPast
   @State private var tooltipCoordinator = CanvasTooltipCoordinator()
@@ -138,6 +134,15 @@ struct CanvasChromeOverlay: View {
       )
       .padding(.horizontal, viewportSize.width < 440 ? 12 : 16)
       .padding(.top, isShortViewport ? 8 : 12)
+
+      if viewportSize.width >= 420 {
+        HStack {
+          Spacer(minLength: 0)
+          PerfHudPillView(bridge: bridge, session: session)
+        }
+        .padding(.horizontal, viewportSize.width < 440 ? 12 : 16)
+        .padding(.top, activeEdge == .top && !topFitsInline ? max(44, measuredHorizontalSize.height) + 8 : 0)
+      }
 
       if let noticeTitle = session.deletedNotice {
         HStack(spacing: 8) {
@@ -276,17 +281,12 @@ struct CanvasChromeOverlay: View {
   }
 
   private var bottomLeadingUtilities: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      if viewportSize.width >= 420 {
-        PerfHudPillView(bridge: bridge, session: session)
+    CanvasZoomPillView(bridge: bridge)
+      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+        let nextWidth = width > 1 ? width : 0
+        guard abs(bottomLeadingWidth - nextWidth) > 0.5 else { return }
+        bottomLeadingWidth = nextWidth
       }
-      CanvasZoomPillView(bridge: bridge)
-    }
-    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-      let nextWidth = width > 1 ? width : 0
-      guard abs(bottomLeadingWidth - nextWidth) > 0.5 else { return }
-      bottomLeadingWidth = nextWidth
-    }
   }
 
   private var bottomTrailingUtilities: some View {

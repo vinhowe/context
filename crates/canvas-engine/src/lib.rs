@@ -8,6 +8,7 @@ mod action_toast;
 mod action_toast_tests;
 mod actions;
 mod align;
+mod canvas_icons;
 mod clipboard;
 mod connector;
 mod double_click;
@@ -44,6 +45,7 @@ mod slug;
 mod spatial;
 mod state;
 mod widget;
+mod widget_header;
 
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{
@@ -166,6 +168,7 @@ pub struct CanvasEngine {
     layout_runtime: Mutex<layout_cache::LayoutRuntime>,
     slug_cache: slug::SlugGlyphCache,
     media_statuses: HashMap<(String, Option<u32>), MediaAssetStatus>,
+    pub(crate) paused_widgets: BTreeSet<NodeId>,
     host_caps: HostRenderCaps,
     needs_redraw: bool,
     scratch: FrameScratch,
@@ -224,6 +227,7 @@ impl CanvasEngine {
             layout_runtime: Mutex::new(layout_cache::LayoutRuntime::default()),
             slug_cache: slug::SlugGlyphCache::new(),
             media_statuses: HashMap::new(),
+            paused_widgets: BTreeSet::new(),
             host_caps: HostRenderCaps::default(),
             needs_redraw: false,
             scratch: FrameScratch::default(),
@@ -1184,18 +1188,8 @@ impl CanvasEngine {
     /// Prepare flat 48-byte aligned camera-relative GPU buffers reusing scratch memory.
     #[must_use]
     pub fn prepare_frame(&mut self, viewport: Vec2) -> GpuFrame<'_> {
-        let safe_vp = Vec2::new(
-            if viewport.x.is_finite() {
-                viewport.x.max(0.0)
-            } else {
-                0.0
-            },
-            if viewport.y.is_finite() {
-                viewport.y.max(0.0)
-            } else {
-                0.0
-            },
-        );
+        let clamp = |v: f64| if v.is_finite() { v.max(0.0) } else { 0.0 };
+        let safe_vp = Vec2::new(clamp(viewport.x), clamp(viewport.y));
         if viewport.is_finite() && viewport.x >= 0.0 && viewport.y >= 0.0 {
             self.viewport = viewport;
         }
@@ -1214,6 +1208,7 @@ impl CanvasEngine {
             fonts: &self.fonts,
             slug_cache: &mut self.slug_cache,
             media_statuses: &self.media_statuses,
+            paused_widgets: &self.paused_widgets,
             selection: &self.selection,
             hovered_node: self.hovered_node.as_ref(),
             hover_screen: self.hover_screen,

@@ -39,6 +39,8 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   private static let perfPublishIntervalSec: CFTimeInterval = 0.25
 
   private let perfTracker = MetalPerfTracker()
+  private var displayLinkDriver: CanvasDisplayLinkDriver?
+  private var semDropCount: Int = 0
   private var lastActivityTime: CFTimeInterval = CACurrentMediaTime()
   private var lastEdrHeadroom: Float = 1.0
   private var edrSettleUntil: CFTimeInterval = 0
@@ -67,32 +69,19 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
 
     let pixelFormat = mtkView.colorPixelFormat
     let redrawRelay = ImageRedrawRelay()
-    guard
-      let sPass = MetalSlugPass(device: device, library: library, pixelFormat: pixelFormat),
+    guard let sPass = MetalSlugPass(device: device, library: library, pixelFormat: pixelFormat),
       let pass = MetalImagePass(
-        device: device,
-        library: library,
-        pixelFormat: pixelFormat,
-        blobCache: blobCache,
-        pdfRasterizer: pdfRasterizer,
+        device: device, library: library, pixelFormat: pixelFormat,
+        blobCache: blobCache, pdfRasterizer: pdfRasterizer,
         onNeedsRedraw: { redrawRelay.fire?() },
-        onAssetStatusChange: { sha256, pageIndex, status in
-          redrawRelay.fireStatus?(sha256, pageIndex, status)
-        }
-      )
-    else {
-      return nil
-    }
+        onAssetStatusChange: { sha256, pageIndex, status in redrawRelay.fireStatus?(sha256, pageIndex, status) }
+      ),
+      let pipelines = MetalCanvasPipelines(device: device, library: library, pixelFormat: pixelFormat)
+    else { return nil }
     self.slugPass = sPass
     self.imagePass = pass
-    guard let pipelines = MetalCanvasPipelines(device: device, library: library, pixelFormat: pixelFormat) else {
-      return nil
-    }
-    gridPipeline = pipelines.grid
-    rectPipeline = pipelines.rect
-    inkPipeline = pipelines.ink
-    reticlePipeline = pipelines.reticle
-    compositePipeline = pipelines.composite
+    gridPipeline = pipelines.grid; rectPipeline = pipelines.rect; inkPipeline = pipelines.ink
+    reticlePipeline = pipelines.reticle; compositePipeline = pipelines.composite
     super.init()
     redrawRelay.fire = { [weak self] in self?.markActive() }
     redrawRelay.fireStatus = { [weak bridge] sha256, pageIndex, status in
@@ -103,6 +92,13 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     bridge.liveWidgetTileBridge.onRetain = { [weak pass] ids in pass?.retainLiveWidgetTiles(ids) }
     pass.setSnapshotDataUrlFetcher { [weak bridge] tid in bridge?.imageAssetDataUrl(forTextureId: tid) }
     bridge.setHtmlInCanvasEnabled(true)
+    mtkView.isPaused = true
+    displayLinkDriver = CanvasDisplayLinkDriver { [weak mtkView] in mtkView?.draw() }
+  }
+
+  func invalidate() {
+    displayLinkDriver?.invalidate()
+    displayLinkDriver = nil
   }
 
   /// Record the hardware input timestamp (`UIEvent.timestamp`) and active gesture for input-to-frame latency.
@@ -119,18 +115,14 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     {
       edrSettleUntil = max(edrSettleUntil, now + 0.85)
     }
-    if let view = mtkView, view.isPaused {
-      view.isPaused = false
+    if let driver = displayLinkDriver, driver.isPaused {
+      driver.wake()
       bridge.resetPresenceStepClock()
-      fpsWindowStart = 0
-      fpsFrameCount = 0
-      prepAccumMs = 0
+      fpsWindowStart = 0; fpsFrameCount = 0; prepAccumMs = 0
       perfTracker.noteWakeFromIdle()
       if bridge.isIdle {
         DispatchQueue.main.async { [weak self] in
-          guard let self, let view = self.mtkView, !view.isPaused, self.bridge.isIdle else {
-            return
-          }
+          guard let self, self.displayLinkDriver?.isPaused == false, self.bridge.isIdle else { return }
           self.bridge.isIdle = false
         }
       }
@@ -147,6 +139,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
 
     let isDark = view.traitCollection.userInterfaceStyle == .dark
     bridge.isInteractingForFrameBudget = isActivelyInteracting
+    displayLinkDriver?.setInteracting(isActivelyInteracting)
     let t0 = CACurrentMediaTime()
     let frame = bridge.prepareFrame(
       viewportW: bounds.width,
@@ -156,7 +149,10 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     )
     let tPrep = CACurrentMediaTime()
     let prepMs = (tPrep - t0) * 1000.0
-    guard frameSemaphore.wait(timeout: .now() + .milliseconds(4)) == .success else { return }
+    guard frameSemaphore.wait(timeout: .now() + .milliseconds(4)) == .success else {
+      semDropCount &+= 1
+      return
+    }
     let tSem = CACurrentMediaTime()
     var committed = false
     defer { if !committed { frameSemaphore.signal() } }
@@ -213,17 +209,20 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
       bridge.logoBackdrop.sampleIfDue(now: t0, frame: frame, isDark: isDark, imagePass: imagePass)
     }
     let tDone = CACurrentMediaTime()
+    let maxHz = max(60, view.window?.screen.maximumFramesPerSecond ?? view.preferredFramesPerSecond)
     let phases = MetalFramePhaseTimings(
       semMs: (tSem - tPrep) * 1000.0, drwMs: (tDrw - tSem) * 1000.0, imgMs: imgMs,
       encMs: max(0.0, (tEnc - tDrw) * 1000.0 - imgMs), lumMs: (tDone - tEnc) * 1000.0,
+      dispMs: displayLinkDriver?.lastTargetDeltaMs ?? 8.33,
       ops: Int(frame.draw_op_float_len) / floatsPerDrawOp, quads: Int(frame.image_quad_float_len) / MetalImagePass.floatsPerQuad,
-      interacting: isActivelyInteracting
+      semDrops: semDropCount, maxHz: maxHz, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled, interacting: isActivelyInteracting
     )
-    recordFrameMetrics(now: t0, prepMs: prepMs, cpuEncodeMs: (tDone - t0) * 1000.0, zoom: Double(frame.zoom), preferredFps: view.preferredFramesPerSecond, phases: phases)
+    semDropCount = 0
+    recordFrameMetrics(now: t0, prepMs: prepMs, cpuEncodeMs: (tDone - t0) * 1000.0, zoom: Double(frame.zoom), preferredFps: maxHz, phases: phases)
 
     let edrSettling = t0 < edrSettleUntil
     if !isActivelyInteracting && !edrSettling && (t0 - lastActivityTime) >= idlePauseDelaySec {
-      view.isPaused = true
+      displayLinkDriver?.pause()
       if bridge.isPerfHudActive {
         publishFrameGapSnapshot()
       }
@@ -496,17 +495,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   }
 
   private func publishFrameGapSnapshot() {
-    let snap = perfTracker.hudSnapshot()
-    bridge.frameGapsMs = snap.samples
-    bridge.refreshHz = snap.refreshHz
-    bridge.budgetMs = snap.budgetMs
-    bridge.hitchMsPerSec = snap.hitchMsPerSec
-    bridge.worst1sHitchMsPerSec = snap.worst1sHitchMsPerSec
-    bridge.p95InputMs = snap.p95InputMs
-    bridge.lastGpuMs = snap.lastGpuMs
-    bridge.peakFrameMs = snap.peakFrameMs
-    bridge.stutterCount = snap.stutterCount
-    bridge.recentHitches = snap.recentHitches
+    bridge.applyPerfHudSnapshot(perfTracker.hudSnapshot())
   }
 
   private func ensureBuffer(_ slot: inout MTLBuffer?, bytes: Int) -> MTLBuffer? {

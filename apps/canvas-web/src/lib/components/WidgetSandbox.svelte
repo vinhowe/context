@@ -1,8 +1,6 @@
 <script lang="ts">
-  import { Copy } from "@context/dev-review";
-  import { Icon } from "@context/ui";
   import { onDestroy, untrack } from "svelte";
-  import type { LiveHtmlInCanvasHost, WidgetDragHandlers } from "#lib/canvas-widget-bindings";
+  import type { LiveHtmlInCanvasHost } from "#lib/canvas-widget-bindings";
   import {
     attachLiveDrawableActivityListeners,
     attachLiveIframeRepaintObservers,
@@ -24,7 +22,6 @@
     yielded?: boolean | undefined;
     liveInCanvas?: boolean | undefined;
     liveCanvasHost?: LiveHtmlInCanvasHost | undefined;
-    dragHandlers?: WidgetDragHandlers | undefined;
     onWheel?: ((widget: VisibleWidget, wheel: WidgetWheelPayload) => void) | undefined;
     onMessage: (nodeId: string, raw: unknown) => boolean;
     onTimeout: (nodeId: string) => void;
@@ -38,12 +35,9 @@
   const iframeEl = $derived(p.liveInCanvas ? liveHostPair?.iframe : domIframeEl);
   let isReady = $state(false);
   let pointerActive = $state(false);
-  let manuallyPaused = $state(false);
-  let wasInteracting = false;
   let readyTimer: ReturnType<typeof setTimeout> | null = null;
   let readyRaf: number | null = null;
   let stopRepaintObs: (() => void) | null = null;
-  let dragging = $state(false);
   let loadedKey = "";
   let currentNodeId = "";
   let loadedStateJson = "";
@@ -54,33 +48,20 @@
   let viewportSize = $state({ w: 1, h: 1 });
   const useSandboxHostUrl = typeof window !== "undefined" && window.location.protocol === "app:";
 
-  function toggleManualPause(e?: Event): void {
-    e?.stopPropagation();
-    manuallyPaused = !manuallyPaused;
-  }
-
   function isEditableTarget(target: EventTarget | null): boolean {
     if (!(target instanceof HTMLElement)) return false;
     return target.isContentEditable || target.tagName === "INPUT" || target.tagName === "TEXTAREA";
   }
 
-  function handleWindowKeyDown(e: KeyboardEvent): void {
-    if (!p.liveInCanvas || !isReady || !p.widget.is_selected) return;
-    if (e.altKey || e.metaKey || e.ctrlKey || !e.shiftKey || e.code !== "KeyP") return;
-    if (isEditableTarget(e.target)) return;
-    e.preventDefault();
-    manuallyPaused = !manuallyPaused;
+  function isPauseShortcut(e: KeyboardEvent): boolean {
+    return e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && e.code === "KeyP";
   }
 
-  function onGripDown(e: PointerEvent): void {
-    if (e.button !== 0 || !p.dragHandlers) return;
-    e.stopPropagation();
+  function handleWindowKeyDown(e: KeyboardEvent): void {
+    if (!p.liveInCanvas || !isReady || !p.widget.is_selected) return;
+    if (!isPauseShortcut(e) || isEditableTarget(e.target)) return;
     e.preventDefault();
-    const sx = p.widget.screen_x + p.widget.screen_width * 0.5;
-    const sy = p.widget.screen_y + Math.min(16, p.widget.screen_height * 0.5);
-    p.dragHandlers.beginGripDrag(sx, sy, e, (active) => {
-      dragging = active;
-    });
+    p.liveCanvasHost?.togglePaused(widgetId);
   }
 
   const watchdog = createWidgetWatchdog(5000, () => {
@@ -198,7 +179,7 @@
         pointerActive = active;
       },
       () => {
-        if (manuallyPaused) manuallyPaused = false;
+        if (p.widget.is_paused) host.setPaused(id, false);
         host.notifyInteracted(id);
       },
     );
@@ -213,7 +194,6 @@
       loadedKey = "";
       activeSlice = null;
       pointerActive = false;
-      manuallyPaused = false;
       if (liveHostPair === pair) liveHostPair = undefined;
     };
   });
@@ -243,19 +223,17 @@
     if (rasterChanged) host.notifySliceChanged(widgetId, nextSlice.uvRect);
   });
 
+  const isPaused = $derived(Boolean(p.widget.is_paused));
   const activityTier = $derived<DrawableActivityTier>(
-    manuallyPaused && !p.widget.is_interacting
+    isPaused && !p.widget.is_interacting
       ? "paused"
       : p.widget.is_interacting || pointerActive
         ? "active"
         : "background",
   );
 
-  // invariant-ignore: no-unreasoned-effect -- syncs active/background/paused scheduling tier and auto-resumes when entering interaction mode
+  // invariant-ignore: no-unreasoned-effect -- syncs active/background/paused scheduling tier to WebGPU HtmlInCanvasPool
   $effect(() => {
-    const interacting = p.widget.is_interacting;
-    if (interacting && !wasInteracting && manuallyPaused) manuallyPaused = false;
-    wasInteracting = interacting;
     const host = p.liveInCanvas ? p.liveCanvasHost : undefined;
     if (!host || !liveHostPair) return;
     host.setElementTier(widgetId, activityTier);
@@ -364,60 +342,9 @@
 <svelte:window onmessage={handleWindowMessage} onkeydown={handleWindowKeyDown} />
 
 <div
-  data-widget-paused={manuallyPaused && p.liveInCanvas && isReady ? "true" : undefined}
-  class="group relative h-full w-full rounded-[inherit] pointer-events-none {manuallyPaused && p.liveInCanvas && isReady
-    ? 'border border-dashed border-foreground/35'
-    : ''}"
+  data-widget-paused={isPaused && p.liveInCanvas && isReady ? "true" : undefined}
+  class="group relative h-full w-full rounded-[inherit] pointer-events-none"
 >
-  {#if isReady}
-    {@const chromeInteractive = p.interactive || dragging}
-    <div class="pointer-events-none absolute -top-6 left-0 inline-flex max-w-full items-center gap-1">
-      <div
-        role="button"
-        tabindex="-1"
-        aria-label="Move {p.widget.title ?? p.widget.bundle_id}"
-        data-slot="badge"
-        data-widget-grip={p.widget.node_id}
-        onpointerdown={onGripDown}
-        class="ui-trim {chromeInteractive
-          ? 'pointer-events-auto'
-          : 'pointer-events-none'} inline-flex h-5 max-w-full items-center gap-1 rounded-md border border-border/80 bg-surface/90 [--btn-px:0.4375rem] [--btn-icon-px:0.25rem] text-2xs font-medium text-muted-foreground shadow-xs backdrop-blur-xs transition-opacity {dragging
-          ? 'cursor-grabbing opacity-100 text-foreground'
-          : p.widget.is_selected || manuallyPaused
-            ? 'cursor-grab opacity-95 hover:text-foreground'
-            : 'cursor-grab opacity-45 hover:opacity-100 hover:text-foreground'}"
-      >
-        <Icon name="grip-horizontal" class="size-3 shrink-0" />
-        <span class="truncate">{p.widget.title ?? p.widget.bundle_id}</span>
-      </div>
-      {#if p.liveInCanvas}
-        <button
-          type="button"
-          data-slot="badge"
-          data-widget-pause={p.widget.node_id}
-          aria-pressed={manuallyPaused}
-          aria-label={manuallyPaused
-            ? `Resume ${p.widget.title ?? p.widget.bundle_id}`
-            : `Pause ${p.widget.title ?? p.widget.bundle_id}`}
-          onpointerdown={(e) => e.stopPropagation()}
-          onclick={toggleManualPause}
-          class="ui-trim {chromeInteractive
-            ? 'pointer-events-auto'
-            : 'pointer-events-none'} inline-flex h-5 shrink-0 items-center gap-1 rounded-md border [--btn-px:0.4375rem] [--btn-icon-px:0.25rem] text-2xs font-medium shadow-xs backdrop-blur-xs transition-opacity {manuallyPaused
-            ? 'border-foreground/30 bg-surface/95 text-foreground opacity-95 hover:bg-surface'
-            : p.widget.is_selected || pointerActive
-              ? 'border-border/80 bg-surface/90 text-muted-foreground opacity-90 hover:text-foreground'
-              : 'border-border/80 bg-surface/90 text-muted-foreground opacity-45 hover:opacity-100 hover:text-foreground'}"
-        >
-          <Icon name={manuallyPaused ? "play" : "pause"} class="size-3 shrink-0" />
-          {#if manuallyPaused}
-            <Copy id="widget.paused" />
-          {/if}
-        </button>
-      {/if}
-    </div>
-  {/if}
-
   {#if !p.liveInCanvas}
     <div
       data-canvas-embed

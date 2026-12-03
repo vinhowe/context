@@ -87,6 +87,13 @@
       onOpenShare={session.openShare}
       onRunAction={session.runAction}
     />
+    <PerfHud
+      active={session.active}
+      activeStressPreset={getStressPresetForBoardId(session.bootSession.boardId)}
+      onOpenStressPreset={session.bootSession.isGuest
+        ? undefined
+        : (preset: StressPresetId) => session.selectBoard(boardIdForStressPreset(preset))}
+    />
   {/if}
   {#if session.meta.deletedNotice}
     <div class="pointer-events-auto flex max-w-full justify-center">
@@ -183,14 +190,6 @@
     data-pod-plane
     class="pointer-events-none absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-20 hidden flex-col items-start gap-2 sm:flex md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:left-[max(1rem,env(safe-area-inset-left))] [@media(max-height:520px)]:bottom-[max(0.5rem,env(safe-area-inset-bottom))]"
   >
-    <PerfHud
-      active={session.active}
-      activeStressPreset={getStressPresetForBoardId(session.bootSession.boardId)}
-      onOpenStressPreset={session.bootSession.isGuest
-        ? undefined
-        : (preset: StressPresetId) => session.selectBoard(boardIdForStressPreset(preset))}
-    />
-
     <FloatingBar class="shrink-0">
       <CanvasTooltip copyId="action.zoom_reset" shortcut={session.isApple ? "⌘0" : "Ctrl+0"} side="top" align="start">
         <Button

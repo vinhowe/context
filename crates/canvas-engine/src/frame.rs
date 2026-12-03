@@ -19,6 +19,7 @@ use crate::scene::EffectiveScene;
 use crate::slug::SlugGlyphCache;
 use crate::spatial::{InkTessCache, SpatialIndex};
 use crate::state::{CreatingConnectorState, InputModality, ToolMode, ToolState};
+use crate::widget_header::widget_header_intersects;
 use canvas_math::{Camera, LinearRgb, Oklch, Rect, Vec2};
 use canvas_schema::{ConnectorCap, DraftRectKind, InkStroke, Node, NodeId, NodeKind, TextSizing};
 use canvas_sync::{BoardDoc, TextCrdt};
@@ -313,7 +314,7 @@ pub struct FrameScratch {
     image_assets_epoch: u64,
     remote_ink_scratch: Vec<canvas_schema::InkPointDelta>,
     text_memo_backing: HashMap<String, String>,
-    inline_cache: InlineTextCache,
+    pub(crate) inline_cache: InlineTextCache,
     charmap_cache: FontCharmapCache,
     fast_glyph_cache: FastGlyphCache,
     ink_cache: InkTessCache,
@@ -367,6 +368,7 @@ pub struct FrameInput<'a, T: TextCrdt> {
     pub fonts: &'a FontRegistry,
     pub slug_cache: &'a mut SlugGlyphCache,
     pub media_statuses: &'a HashMap<(String, Option<u32>), MediaAssetStatus>,
+    pub paused_widgets: &'a BTreeSet<NodeId>,
     pub selection: &'a BTreeSet<NodeId>,
     pub hovered_node: Option<&'a NodeId>,
     pub hover_screen: Option<Vec2>,
@@ -488,7 +490,7 @@ impl FrameScratch {
             &self.spatial_index,
             &self.visible_ranks_scratch,
             &scene,
-            (&memo_text, input.doc, view_world),
+            (&memo_text, input.doc, view_world, zoom),
         );
 
         let mut bufs = self.take_buffers();
@@ -504,6 +506,7 @@ impl FrameScratch {
             is_dark: input.is_dark,
             fonts: input.fonts,
             media_statuses: input.media_statuses,
+            paused_widgets: input.paused_widgets,
             selection: input.selection,
             hovered_node: input.hovered_node,
             hover_screen: input.hover_screen,
@@ -551,9 +554,9 @@ fn collect_frame_nodes<'a, T: TextCrdt>(
     spatial: &SpatialIndex,
     candidate_ranks: &[u32],
     scene: &EffectiveScene<'_>,
-    ctx: (&PerFrameTextMemo<'_, T>, &'a BoardDoc, Rect),
+    ctx: (&PerFrameTextMemo<'_, T>, &'a BoardDoc, Rect, f64),
 ) -> (Vec<VisibleNode<'a>>, Vec<&'a Node>) {
-    let (memo_text, doc, view_world) = ctx;
+    let (memo_text, doc, view_world, zoom) = ctx;
     let mut visible: Vec<VisibleNode<'a>> = Vec::with_capacity(candidate_ranks.len());
     for &rank in candidate_ranks {
         let Some(id) = spatial.node_id_at(rank) else {
@@ -562,7 +565,7 @@ fn collect_frame_nodes<'a, T: TextCrdt>(
         let Some(node) = doc.nodes.get(id) else {
             continue;
         };
-        if let Some(vis) = evaluate_visible_node(node, scene, memo_text, view_world) {
+        if let Some(vis) = evaluate_visible_node(node, scene, memo_text, (view_world, zoom)) {
             visible.push(vis);
         }
     }
@@ -594,18 +597,16 @@ fn evaluate_visible_node<'a, T: TextCrdt>(
     node: &'a Node,
     scene: &EffectiveScene<'_>,
     memo_text: &PerFrameTextMemo<'_, T>,
-    view_world: Rect,
+    view: (Rect, f64),
 ) -> Option<VisibleNode<'a>> {
     let rot = scene.node_rotation(node);
     match &node.kind {
-        NodeKind::Section { .. } => {
-            let hit = scene.node_bounds_raw(node).intersects(view_world)
-                || scene.section_header_rect(node).intersects(view_world);
-            hit.then_some(VisibleNode {
-                node,
-                card_layout: None,
-            })
-        }
+        NodeKind::Section { .. } => (scene.node_bounds_raw(node).intersects(view.0)
+            || scene.section_header_rect(node).intersects(view.0))
+        .then_some(VisibleNode {
+            node,
+            card_layout: None,
+        }),
         NodeKind::Card {
             text_key, style, ..
         } => {
@@ -619,19 +620,20 @@ fn evaluate_visible_node<'a, T: TextCrdt>(
                 Rect::new(raw.x, raw.y, w, h)
             };
             rotated_rect_aabb(eff, rot)
-                .intersects(view_world)
+                .intersects(view.0)
                 .then_some(VisibleNode {
                     node,
                     card_layout: Some((laid, eff)),
                 })
         }
-        _ => scene
+        _ => (scene
             .node_visible_bounds(memo_text, node)
-            .intersects(view_world)
-            .then_some(VisibleNode {
-                node,
-                card_layout: None,
-            }),
+            .intersects(view.0)
+            || widget_header_intersects(node, scene, view))
+        .then_some(VisibleNode {
+            node,
+            card_layout: None,
+        }),
     }
 }
 
@@ -1012,18 +1014,14 @@ pub(crate) fn emit_capsule(
 
 fn sanitize_viewport(viewport: Vec2) -> Vec2 {
     let max_vp = f64::from(f32::MAX);
-    Vec2::new(
-        if viewport.x.is_finite() {
-            viewport.x.clamp(0.0, max_vp)
+    let clamp = |v: f64| {
+        if v.is_finite() {
+            v.clamp(0.0, max_vp)
         } else {
             0.0
-        },
-        if viewport.y.is_finite() {
-            viewport.y.clamp(0.0, max_vp)
-        } else {
-            0.0
-        },
-    )
+        }
+    };
+    Vec2::new(clamp(viewport.x), clamp(viewport.y))
 }
 
 #[expect(clippy::cast_possible_truncation, reason = "clamped to f32::MAX")]
@@ -1213,6 +1211,7 @@ mod tests {
         let mut slug_cache = SlugGlyphCache::new();
         let media_statuses = HashMap::new();
         let selection = BTreeSet::new();
+        let paused_widgets = BTreeSet::new();
         let mut input = FrameInput {
             doc: &doc,
             text: &text,
@@ -1227,6 +1226,7 @@ mod tests {
             fonts: &fonts,
             slug_cache: &mut slug_cache,
             media_statuses: &media_statuses,
+            paused_widgets: &paused_widgets,
             selection: &selection,
             hovered_node: None,
             hover_screen: None,
