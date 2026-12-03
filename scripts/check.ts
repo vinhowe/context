@@ -179,13 +179,20 @@ function buildTasks(plan: ScopePlan, opts: CliOpts): Task[] {
   return tasks;
 }
 
+const GIT_HOOK_ENV_KEYS = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX"] as const;
+
+function taskEnv(name: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env, FORCE_COLOR: "0", NODE_COMPILE_CACHE: COMPILE_CACHE };
+  if (name === "tests" || name === "tests/scripts") {
+    for (const key of GIT_HOOK_ENV_KEYS) delete env[key];
+  }
+  return env;
+}
+
 function runTask([name, command, args]: Task): Promise<Result> {
   const start = performance.now();
   return new Promise((resolve) => {
-    const child = spawn(command, args, {
-      cwd: ROOT,
-      env: { ...process.env, FORCE_COLOR: "0", NODE_COMPILE_CACHE: COMPILE_CACHE },
-    });
+    const child = spawn(command, args, { cwd: ROOT, env: taskEnv(name) });
     let output = "";
     child.stdout.on("data", (d: Buffer) => (output += d.toString()));
     child.stderr.on("data", (d: Buffer) => (output += d.toString()));

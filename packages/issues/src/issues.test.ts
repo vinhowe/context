@@ -230,20 +230,19 @@ describe("IssueStore, assets, CLI, and git plumbing sync across worktrees", () =
   it("shares one universal store across linked worktrees and syncs to refs/heads/issues without dirtying HEAD", () => {
     const repo = makeTemp("issues-git-");
     const wt = join(makeTemp("issues-wt-"), "feature");
-    const gitIn = (cwd: string, ...args: string[]) =>
-      execFileSync("git", args, {
-        cwd,
-        encoding: "utf8",
-        env: {
-          ...process.env,
-          GIT_AUTHOR_NAME: "Test",
-          GIT_AUTHOR_EMAIL: "test@example.com",
-          GIT_COMMITTER_NAME: "Test",
-          GIT_COMMITTER_EMAIL: "test@example.com",
-        },
-      });
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      GIT_AUTHOR_NAME: "Test",
+      GIT_AUTHOR_EMAIL: "test@example.com",
+      GIT_COMMITTER_NAME: "Test",
+      GIT_COMMITTER_EMAIL: "test@example.com",
+    };
+    for (const k of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX"]) delete env[k];
+    const gitIn = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env });
 
     gitIn(repo, "init", "-b", "main");
+    gitIn(repo, "config", "user.name", "Test");
+    gitIn(repo, "config", "user.email", "test@example.com");
     writeFileSync(join(repo, "README.md"), "hello\n");
     gitIn(repo, "add", "README.md");
     gitIn(repo, "commit", "-m", "init");
@@ -375,18 +374,15 @@ describe("IssueStore, assets, CLI, and git plumbing sync across worktrees", () =
 
   it("tracks per-verification commit SHAs across reopen bounces and resolves HEAD", () => {
     const repo = makeTemp("issues-verify-commit-");
-    const gitIn = (...args: string[]) =>
-      execFileSync("git", args, {
-        cwd: repo,
-        encoding: "utf8",
-        env: {
-          ...process.env,
-          GIT_AUTHOR_NAME: "Test",
-          GIT_AUTHOR_EMAIL: "test@example.com",
-          GIT_COMMITTER_NAME: "Test",
-          GIT_COMMITTER_EMAIL: "test@example.com",
-        },
-      }).trim();
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      GIT_AUTHOR_NAME: "Test",
+      GIT_AUTHOR_EMAIL: "test@example.com",
+      GIT_COMMITTER_NAME: "Test",
+      GIT_COMMITTER_EMAIL: "test@example.com",
+    };
+    for (const k of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX"]) delete env[k];
+    const gitIn = (...args: string[]) => execFileSync("git", args, { cwd: repo, encoding: "utf8", env }).trim();
     gitIn("init", "-b", "main");
     writeFileSync(join(repo, "a.txt"), "v1\n");
     gitIn("add", "a.txt");
