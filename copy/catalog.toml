@@ -2147,22 +2147,6 @@ template = "{check} check, {name} name, {leave} leave"
 status = "draft"
 template = "Which of these are names?"
 
-[entries."sidebar.outline.empty"]
-status = "approved"
-template = "Empty"
-
-[entries."sidebar.outline.go_in"]
-status = "draft"
-template = "go in"
-
-[entries."sidebar.outline.go_in_to_write"]
-status = "draft"
-template = "go in to write"
-
-[entries."sidebar.outline.no_threads_in"]
-status = "draft"
-template = "No threads in it"
-
 [entries."sidebar.picker.also_in"]
 status = "draft"
 template = "Also in {title}"

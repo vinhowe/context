@@ -4,12 +4,10 @@
   // or with a filter on, what it finds, as one log), with day and section headings, and the
   // in-place editor.
   import { tick, untrack } from "svelte";
-  import { Copy } from "@context/dev-review";
   import { pinOf } from "$shared/pins";
   import { cancelEdit, handoff, hasNeighbor, keepEditing, saveEdit } from "./edit";
   import type { VimMode } from "./editor";
   import { arrivalKey, isGroup, isPinSection, isRow, type Line, type Row } from "./outline";
-  import { openAndEmpty } from "./openfolds";
   import { termOf } from "./pinview";
   import { keepShown } from "./selection.svelte";
   import { setOpen } from "./folding";
@@ -30,8 +28,6 @@
   import RootMarkLine from "./RootMarkLine.svelte";
   import QuietRow from "./QuietRow.svelte";
   import EmptyHints from "./EmptyHints.svelte";
-  import Keys from "./Keys.svelte";
-  import { INDENT } from "./indent";
   import NewRow from "./NewRow.svelte";
   import { openNew } from "./newrow";
   import { shiftEditing } from "./nesting";
@@ -247,18 +243,6 @@
       editor={here && ui.editing?.kind === "entry" && ui.editing.key === row.key ? entryEditor : undefined}
     />
     {#if row.expanded && row.earlier}<Earlier {row} />{/if}
-    {#if openAndEmpty(outline.rows, i)}
-      <div class="flex pr-1.5 pb-0.5 pl-0.5 text-muted-foreground/60">
-        <div class="flex items-center gap-1" style:padding-left="{(row.visualDepth + 1) * INDENT}px">
-          {#if row.section === "areas"}<span class="mr-1.5 italic">
-              <Copy id="sidebar.outline.no_threads_in" />
-            </span><Keys keys="↵" /><Copy id="sidebar.outline.go_in" />
-          {:else}<span class="mr-1.5 italic"><Copy id="sidebar.outline.empty" /></span><Keys keys="↵" /><Copy
-              id="sidebar.outline.go_in_to_write"
-            />{/if}
-        </div>
-      </div>
-    {/if}
   </div>
 {/snippet}
 
