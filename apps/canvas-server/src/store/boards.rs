@@ -185,6 +185,22 @@ impl BoardStore {
         })
     }
 
+    /// Fetch only a board's display title from `SQLite` without deserializing nodes.
+    #[must_use]
+    pub fn get_board_title(&self, board_id: &BoardId) -> Option<String> {
+        let conn = self.conn.lock().ok()?;
+        let raw: Option<String> = conn
+            .query_row(
+                "SELECT title FROM boards WHERE board_id = ?1",
+                params![&board_id.0],
+                |row| row.get(0),
+            )
+            .optional()
+            .ok()
+            .flatten();
+        raw.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty())
+    }
+
     /// Fetch a single board's metadata summary from `SQLite`.
     ///
     /// # Errors

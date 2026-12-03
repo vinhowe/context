@@ -527,6 +527,7 @@ impl CanvasEngine {
 
     /// Drain outbound sync protocol messages ready for transport transmission.
     pub fn drain_sync_outbox(&mut self) -> Vec<SyncClientMsg> {
+        self.sync_presence_selection_if_changed();
         self.sync.drain_outbox()
     }
 
@@ -941,28 +942,6 @@ impl CanvasEngine {
     /// Advance world-space critically-damped cursor springs and smooth wet-ink playout by `dt_secs`.
     pub fn step_presence(&mut self, dt_secs: f64) -> PresenceStep {
         self.peers.step(dt_secs)
-    }
-
-    /// Queue an ephemeral presence update (cursor + active ephemeral scene overlay) from screen coords.
-    pub fn queue_presence_screen(&mut self, screen_pos: Option<Vec2>) {
-        let cursor_world = screen_pos
-            .filter(|p| p.is_finite())
-            .map(|p| self.camera.screen_to_world(p))
-            .filter(|&w| is_bounded_world(w));
-        let tool = self.tool_mode.as_str();
-        let ephemeral = if ephemeral::tool_has_ephemeral(&self.tool) {
-            let gid = *self.active_gesture_id.get_or_insert_with(|| {
-                let id = self.next_gesture_id;
-                self.next_gesture_id = self.next_gesture_id.saturating_add(1);
-                id
-            });
-            ephemeral::extract_ephemeral_scene(&self.sync.view_doc, &self.tool, gid)
-        } else {
-            self.active_gesture_id = None;
-            None
-        };
-        self.sync
-            .queue_presence(cursor_world, tool.to_owned(), ephemeral);
     }
 
     /// Remote peers with smoothed cursors projected into screen space for thin UI overlays.

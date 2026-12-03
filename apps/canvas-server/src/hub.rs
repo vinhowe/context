@@ -4,54 +4,22 @@ use crate::store::{
     now_unix_ms,
 };
 use canvas_engine::{project_semantic_tree, resolve_command};
-use canvas_math::Rect;
 use canvas_schema::{
     AgentTurnId, AtomicPatch, BoardId, ClientId, ClientKind, Command, NodeId, NodeKind, OpId,
     PeerPresence, SemanticTree, SyncServerMsg, deterministic_peer_hue, is_safe_widget_snapshot_url,
 };
 use canvas_sync::{PushOutcome, SyncServerState, TextCrdt, Utf16Splice};
-use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::sync::{Mutex, broadcast};
 
-/// Payload for updating an existing AI widget node via `BoardHub::update_agent_widget`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct WidgetUpdateSpec {
-    pub node_id: String,
-    pub title: Option<String>,
-    pub html: Option<String>,
-    pub state_json: Option<String>,
-    pub summary: Option<String>,
-    pub snapshot_data_url: Option<String>,
-    pub error_message: Option<String>,
-    pub agent_turn: Option<AgentTurnId>,
-}
+#[path = "hub_widgets.rs"]
+mod widgets;
 
-/// Pure-Rust cached snapshot & state view returned by `BoardHub::widget_snapshots`.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct WidgetSnapshotRecord {
-    pub node_id: String,
-    pub bundle_id: String,
-    pub title: Option<String>,
-    pub summary: Option<String>,
-    pub state_json: String,
-    pub snapshot_data_url: Option<String>,
-    pub error_message: Option<String>,
-    pub bounds: Rect,
-}
-
-/// Handwriting OCR writeback record applied to an existing `NodeKind::Ink` node.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct InkOcrWriteback {
-    pub node_id: String,
-    pub ocr_text: String,
-    pub ocr_confidence: Option<f32>,
-    pub ocr_lang: Option<String>,
-    pub ocr_updated_at_ms: Option<i64>,
-}
+pub use widgets::{InkOcrWriteback, WidgetSnapshotRecord, WidgetUpdateSpec};
+use widgets::{apply_ink_ocr_fields, apply_widget_update_fields};
 
 const ROOM_BROADCAST_CAPACITY: usize = 256;
 const REVOKE_BROADCAST_CAPACITY: usize = 64;
@@ -85,21 +53,15 @@ pub struct BoardRoom {
 }
 
 impl BoardRoom {
-    fn new(state: SyncServerState) -> Self {
+    fn new(state: SyncServerState, deleted: bool) -> Self {
         let (tx, _rx) = broadcast::channel(ROOM_BROADCAST_CAPACITY);
         Self {
             state: Mutex::new(state),
             peers: Mutex::new(BTreeMap::new()),
             agent_peer_expiries: Mutex::new(BTreeMap::new()),
             tx,
-            deleted: AtomicBool::new(false),
+            deleted: AtomicBool::new(deleted),
         }
-    }
-
-    fn new_deleted(state: SyncServerState) -> Self {
-        let room = Self::new(state);
-        room.deleted.store(true, Ordering::Release);
-        room
     }
 
     pub fn broadcast(&self, msg: &SyncServerMsg) {
@@ -109,11 +71,8 @@ impl BoardRoom {
     }
 
     pub async fn broadcast_presence(&self) {
-        let list: Vec<PeerPresence> = {
-            let peers = self.peers.lock().await;
-            peers.values().cloned().collect()
-        };
-        self.broadcast(&SyncServerMsg::PeerPresence { peers: list });
+        let peers: Vec<PeerPresence> = self.peers.lock().await.values().cloned().collect();
+        self.broadcast(&SyncServerMsg::PeerPresence { peers });
     }
 }
 
@@ -174,9 +133,7 @@ impl BoardHub {
     pub async fn room(&self, board_id: &BoardId) -> Arc<BoardRoom> {
         let deleted = self.deleted_boards.lock().await;
         if deleted.contains(board_id) || self.store.is_board_deleted(board_id) {
-            return Arc::new(BoardRoom::new_deleted(SyncServerState::new(
-                board_id.clone(),
-            )));
+            return Arc::new(BoardRoom::new(SyncServerState::new(board_id.clone()), true));
         }
         let mut rooms = self.rooms.lock().await;
         if let Some(existing) = rooms.get(board_id) {
@@ -184,7 +141,7 @@ impl BoardHub {
         }
         let _ = self.store.ensure_board_row(board_id, now_unix_ms());
         let persisted = self.store.load_board(board_id);
-        let room = Arc::new(BoardRoom::new(persisted));
+        let room = Arc::new(BoardRoom::new(persisted, false));
         rooms.insert(board_id.clone(), Arc::clone(&room));
         room
     }
@@ -213,7 +170,7 @@ impl BoardHub {
         let Some(mut summary) = self.store.get_board_summary(board_id)? else {
             return Ok(None);
         };
-        self.merge_active_room_counts(board_id, &mut summary).await;
+        self.sync_room(board_id, &mut summary, false).await;
         Ok(Some(summary))
     }
 
@@ -229,15 +186,16 @@ impl BoardHub {
         if self.is_deleted(board_id).await {
             return Ok(None);
         }
-        let Some(mut summary) = self
+        let Some(mut s) = self
             .store
             .update_board_meta(board_id, patch, now_unix_ms())?
         else {
             return Ok(None);
         };
-        self.merge_active_room_counts(board_id, &mut summary).await;
+        self.sync_room(board_id, &mut s, patch.title.is_some())
+            .await;
         let _ = self.refresh_fts(board_id).await;
-        Ok(Some(summary))
+        Ok(Some(s))
     }
 
     /// Delete a board, evict its live room, revoke share links, and close connected sockets.
@@ -678,27 +636,27 @@ impl BoardHub {
     /// Register or refresh a peer's presence entry when `Hello` arrives.
     pub async fn register_peer(&self, room: &BoardRoom, reg: PeerRegistration) {
         let hue = deterministic_peer_hue(&reg.client_id);
-        let presence = PeerPresence {
-            client_id: reg.client_id.clone(),
-            display_name: reg.display_name,
-            is_agent: reg.is_agent,
-            client_kind: reg.client_kind,
-            cursor: None,
-            tool: "select".to_owned(),
+        let mut presence = PeerPresence::resting(
+            reg.client_id.clone(),
+            reg.display_name,
+            reg.client_kind,
             hue,
-            wet_ink: None,
-            ephemeral: None,
-        };
+        );
+        presence.is_agent = reg.is_agent;
         room.peers.lock().await.insert(reg.client_id, presence);
         room.broadcast_presence().await;
     }
 
-    async fn merge_active_room_counts(&self, board_id: &BoardId, summary: &mut BoardSummary) {
-        let maybe_room = { self.rooms.lock().await.get(board_id).cloned() };
-        if let Some(room) = maybe_room {
+    async fn sync_room(&self, id: &BoardId, s: &mut BoardSummary, notify: bool) {
+        if let Some(room) = self.rooms.lock().await.get(id).cloned() {
             let state = room.state.lock().await;
-            summary.server_seq = state.server_seq;
-            summary.node_count = state.doc.nodes.len();
+            (s.server_seq, s.node_count) = (state.server_seq, state.doc.nodes.len());
+            drop(state);
+            if notify {
+                room.broadcast(&SyncServerMsg::BoardMeta {
+                    title: s.title.clone(),
+                });
+            }
         }
     }
 
@@ -724,72 +682,5 @@ pub(crate) fn finish_agent_outcome(
         PushOutcome::IdempotentAck(_) => Ok(seq),
         PushOutcome::Rejected(SyncServerMsg::Rejected { reason, .. }) => Err(reason),
         PushOutcome::Rejected(_) => Err("rejected".to_owned()),
-    }
-}
-
-fn apply_widget_update_fields(
-    node: &mut canvas_schema::Node,
-    spec: &WidgetUpdateSpec,
-) -> Result<(), String> {
-    let NodeKind::Widget {
-        title,
-        html,
-        state_json,
-        summary,
-        snapshot_data_url,
-        error_message,
-        ..
-    } = &mut node.kind
-    else {
-        return Err(format!("node is not a widget: {}", node.id.0));
-    };
-    if let Some(t) = &spec.title {
-        *title = non_empty_opt(t);
-    }
-    if let Some(h) = &spec.html {
-        *html = non_empty_opt(h);
-    }
-    if let Some(sj) = &spec.state_json {
-        state_json.clone_from(sj);
-    }
-    if let Some(sum) = &spec.summary {
-        *summary = non_empty_opt(sum);
-    }
-    if let Some(snap) = &spec.snapshot_data_url {
-        *snapshot_data_url = non_empty_opt(snap);
-    }
-    if let Some(err) = &spec.error_message {
-        *error_message = non_empty_opt(err);
-    }
-    Ok(())
-}
-
-fn apply_ink_ocr_fields(
-    node: &mut canvas_schema::Node,
-    item: &InkOcrWriteback,
-) -> Result<(), String> {
-    let NodeKind::Ink(stroke) = &mut node.kind else {
-        return Err(format!("node is not an ink stroke: {}", node.id.0));
-    };
-    if item.ocr_text.trim().is_empty()
-        && stroke
-            .ocr_text
-            .as_deref()
-            .is_some_and(|t| !t.trim().is_empty())
-    {
-        return Ok(());
-    }
-    stroke.ocr_text = Some(item.ocr_text.clone());
-    stroke.ocr_confidence = item.ocr_confidence;
-    stroke.ocr_lang = item.ocr_lang.as_deref().and_then(non_empty_opt);
-    stroke.ocr_updated_at_ms = item.ocr_updated_at_ms;
-    Ok(())
-}
-
-fn non_empty_opt(s: &str) -> Option<String> {
-    if s.trim().is_empty() {
-        None
-    } else {
-        Some(s.to_owned())
     }
 }

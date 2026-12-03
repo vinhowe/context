@@ -121,16 +121,19 @@ pub struct BoardListFilter {
     pub include_archived: bool,
 }
 
-/// Persisted metadata for an issued `Ed25519` guest share link (the token itself is never stored).
+/// Persisted metadata for an issued guest share link (the plaintext token is never stored).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ShareLinkRecord {
     pub jti: String,
     pub board_id: String,
     pub role: String,
+    pub mcp: bool,
     pub nickname: Option<String>,
     pub iat: u64,
     pub exp: u64,
     pub revoked_at: Option<u64>,
+    #[serde(skip_serializing)]
+    pub token_hash: Option<String>,
 }
 
 /// Metadata for a content-addressed `sha256` media blob stored on disk.

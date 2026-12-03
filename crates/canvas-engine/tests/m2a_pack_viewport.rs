@@ -468,49 +468,49 @@ fn pack_viewport_converts_ratex_srgb_and_theme_oklch_to_linear_rgb() {
 }
 
 fn build_peer_presence(id: &str) -> PeerPresence {
-    PeerPresence {
-        client_id: ClientId(id.to_owned()),
-        display_name: "Alice".to_owned(),
-        is_agent: false,
-        client_kind: ClientKind::Web,
-        cursor: Some(Vec2::new(620.0, 320.0)),
-        tool: "pen".to_owned(),
-        hue: 210.0,
-        wet_ink: Some(InkStroke {
-            origin: Vec2::new(400.0, 400.0),
-            created_at_ms: 100,
-            color: Oklch {
-                l: 0.55,
-                c: 0.16,
-                h: 210.0,
-                a: 1.0,
+    let mut peer = PeerPresence::resting(
+        ClientId(id.to_owned()),
+        "Alice".to_owned(),
+        ClientKind::Web,
+        210.0,
+    );
+    peer.cursor = Some(Vec2::new(620.0, 320.0));
+    "pen".clone_into(&mut peer.tool);
+    peer.wet_ink = Some(InkStroke {
+        origin: Vec2::new(400.0, 400.0),
+        created_at_ms: 100,
+        color: Oklch {
+            l: 0.55,
+            c: 0.16,
+            h: 210.0,
+            a: 1.0,
+        },
+        base_width: 3.0,
+        points: vec![
+            InkPointDelta {
+                dx: 0.0,
+                dy: 0.0,
+                dt_ms: 0,
+                pressure: 0.5,
+                tilt_x: 0.0,
+                tilt_y: 0.0,
             },
-            base_width: 3.0,
-            points: vec![
-                InkPointDelta {
-                    dx: 0.0,
-                    dy: 0.0,
-                    dt_ms: 0,
-                    pressure: 0.5,
-                    tilt_x: 0.0,
-                    tilt_y: 0.0,
-                },
-                InkPointDelta {
-                    dx: 60.0,
-                    dy: 30.0,
-                    dt_ms: 16,
-                    pressure: 0.5,
-                    tilt_x: 0.0,
-                    tilt_y: 0.0,
-                },
-            ],
-            ocr_text: None,
-            ocr_confidence: None,
-            ocr_lang: None,
-            ocr_updated_at_ms: None,
-        }),
-        ephemeral: Some(EphemeralScene::default()),
-    }
+            InkPointDelta {
+                dx: 60.0,
+                dy: 30.0,
+                dt_ms: 16,
+                pressure: 0.5,
+                tilt_x: 0.0,
+                tilt_y: 0.0,
+            },
+        ],
+        ocr_text: None,
+        ocr_confidence: None,
+        ocr_lang: None,
+        ocr_updated_at_ms: None,
+    });
+    peer.ephemeral = Some(EphemeralScene::default());
+    peer
 }
 
 #[test]

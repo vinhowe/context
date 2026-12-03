@@ -4,7 +4,7 @@
 
 mod cache;
 
-pub(crate) use cache::{ImageAssetDedup, finalize_image_assets_epoch};
+pub(crate) use cache::{ImageAssetDedup, WidgetMetaCache, finalize_image_assets_epoch, fnv1a_str};
 pub use cache::{ImageAssetDescriptor, ImageAssetKind};
 
 use crate::frame::{

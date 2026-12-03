@@ -9,20 +9,23 @@ impl BoardStore {
     pub fn insert_share_link(&self, record: &ShareLinkRecord) -> Result<(), String> {
         let iat = i64::try_from(record.iat).unwrap_or(i64::MAX);
         let exp = i64::try_from(record.exp).unwrap_or(i64::MAX);
+        let mcp = i64::from(record.mcp);
         let conn = self
             .conn
             .lock()
             .map_err(|_| "sqlite mutex poisoned".to_owned())?;
         conn.execute(
-            "INSERT INTO share_links (jti, board_id, role, nickname, iat, exp, revoked_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL)",
+            "INSERT INTO share_links (jti, board_id, role, mcp, nickname, iat, exp, revoked_at, token_hash)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8)",
             params![
                 &record.jti,
                 &record.board_id,
                 &record.role,
+                mcp,
                 &record.nickname,
                 iat,
-                exp
+                exp,
+                &record.token_hash
             ],
         )
         .map(|_| ())
@@ -37,7 +40,7 @@ impl BoardStore {
             return Vec::new();
         };
         let Ok(mut stmt) = conn.prepare(
-            "SELECT jti, board_id, role, nickname, iat, exp, revoked_at
+            "SELECT jti, board_id, role, mcp, nickname, iat, exp, revoked_at, token_hash
              FROM share_links
              WHERE board_id = ?1 AND revoked_at IS NULL AND exp > ?2
              ORDER BY iat DESC",
@@ -66,7 +69,7 @@ impl BoardStore {
             .map_err(|_| "sqlite mutex poisoned".to_owned())?;
         let existing = conn
             .query_row(
-                "SELECT jti, board_id, role, nickname, iat, exp, revoked_at
+                "SELECT jti, board_id, role, mcp, nickname, iat, exp, revoked_at, token_hash
                  FROM share_links WHERE jti = ?1",
                 params![jti],
                 parse_share_row,
@@ -81,6 +84,24 @@ impl BoardStore {
             .map_err(|e| format!("sqlite revoke share link: {e}"))?;
         }
         Ok(existing)
+    }
+
+    /// Collect `token_hash` values for active (unrevoked) share links on `board_id`.
+    #[must_use]
+    pub fn list_active_board_token_hashes(&self, board_id: &str) -> Vec<String> {
+        let Ok(conn) = self.conn.lock() else {
+            return Vec::new();
+        };
+        let Ok(mut stmt) = conn.prepare(
+            "SELECT token_hash FROM share_links
+             WHERE board_id = ?1 AND revoked_at IS NULL AND token_hash IS NOT NULL",
+        ) else {
+            return Vec::new();
+        };
+        let Ok(rows) = stmt.query_map(params![board_id], |r| r.get::<_, String>(0)) else {
+            return Vec::new();
+        };
+        rows.flatten().collect()
     }
 
     /// Mark all active share links for `board_id` as revoked, returning how many were updated.
@@ -124,16 +145,19 @@ impl BoardStore {
 }
 
 fn parse_share_row(r: &rusqlite::Row<'_>) -> Result<ShareLinkRecord, rusqlite::Error> {
-    let iat: i64 = r.get(4)?;
-    let exp: i64 = r.get(5)?;
-    let revoked: Option<i64> = r.get(6)?;
+    let mcp: i64 = r.get(3)?;
+    let iat: i64 = r.get(5)?;
+    let exp: i64 = r.get(6)?;
+    let revoked: Option<i64> = r.get(7)?;
     Ok(ShareLinkRecord {
         jti: r.get(0)?,
         board_id: r.get(1)?,
         role: r.get(2)?,
-        nickname: r.get(3)?,
+        mcp: mcp != 0,
+        nickname: r.get(4)?,
         iat: u64::try_from(iat).unwrap_or(0),
         exp: u64::try_from(exp).unwrap_or(0),
         revoked_at: revoked.and_then(|v| u64::try_from(v).ok()),
+        token_hash: r.get(8)?,
     })
 }

@@ -78,6 +78,15 @@
             <span class="hidden min-w-0 max-w-20 truncate md:inline lg:max-w-28 xl:max-w-36">{currentBoardTitle}</span>
           </Button>
         </CanvasTooltip>
+      {:else if currentBoardTitle}
+        <CanvasTooltip label={currentBoardTitle} side="bottom" align="start">
+          <span
+            data-guest-board-title
+            class="ui-trim inline-flex h-7 min-w-0 max-w-28 items-center px-2 text-xs font-medium text-foreground sm:max-w-44 md:max-w-60"
+          >
+            <span class="min-w-0 truncate">{currentBoardTitle}</span>
+          </span>
+        </CanvasTooltip>
       {/if}
 
       <CanvasTooltip label={syncLabel.text} side="bottom" align="start">

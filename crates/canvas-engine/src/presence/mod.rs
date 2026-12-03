@@ -1,9 +1,10 @@
 use crate::ephemeral::{ResolvedDraft, ResolvedPose};
 use crate::ephemeral_peer::SmoothedPeerScene;
 use crate::ephemeral_spring::{SPRING_OMEGA, step_axis};
+use crate::{CanvasEngine, ToolState, ephemeral, is_bounded_world};
 use canvas_math::{Camera, Vec2};
 use canvas_schema::{ClientId, ClientKind, EphemeralDraft, EphemeralScene, NodeId, PeerPresence};
-use canvas_sync::BoardDoc;
+use canvas_sync::{BoardDoc, PresencePayload};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -41,6 +42,19 @@ pub struct ScreenPeerPresence {
     pub screen_y: Option<f64>,
     pub tool: String,
     pub hue: f32,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub selected_ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub focused_node_id: Option<String>,
+}
+
+/// Borrowed remote peer selection and active-focus snapshot for GPU outline packing.
+#[derive(Debug, Clone, Copy)]
+pub struct PeerSelectionRef<'a> {
+    pub display_name: &'a str,
+    pub hue: f32,
+    pub selected: &'a [NodeId],
+    pub focused: Option<&'a NodeId>,
 }
 
 #[derive(Debug, Clone)]
@@ -57,11 +71,40 @@ struct SmoothedPeer {
 #[derive(Debug, Default)]
 pub struct PeerTracker {
     peers: BTreeMap<ClientId, SmoothedPeer>,
+    last_local_cursor: Option<Vec2>,
+    last_local_selected: Vec<NodeId>,
+    last_local_focused: Option<NodeId>,
 }
 
 impl PeerTracker {
     pub fn clear(&mut self) {
         self.peers.clear();
+        self.last_local_cursor = None;
+        self.last_local_selected.clear();
+        self.last_local_focused = None;
+    }
+
+    /// Record the last locally emitted presence cursor and selection/focus snapshot.
+    pub fn record_local_emit(
+        &mut self,
+        cursor: Option<Vec2>,
+        selected: Vec<NodeId>,
+        focused: Option<NodeId>,
+    ) {
+        self.last_local_cursor = cursor;
+        self.last_local_selected = selected;
+        self.last_local_focused = focused;
+    }
+
+    /// True if `(selected, focused)` differs from the last emitted local presence packet.
+    #[must_use]
+    pub fn local_selection_changed(&self, selected: &[NodeId], focused: Option<&NodeId>) -> bool {
+        self.last_local_selected != selected || self.last_local_focused.as_ref() != focused
+    }
+
+    #[must_use]
+    pub const fn last_local_cursor(&self) -> Option<Vec2> {
+        self.last_local_cursor
     }
 
     /// Replace active peers from a server presence broadcast while preserving spring velocity,
@@ -159,6 +202,22 @@ impl PeerTracker {
             .filter_map(|entry| entry.scene.draft().map(|draft| (entry.presence.hue, draft)))
     }
 
+    /// Iterate remote peers that currently have at least one selected or focused node.
+    pub fn peer_selections(&self) -> impl Iterator<Item = PeerSelectionRef<'_>> {
+        self.peers.values().filter_map(|entry| {
+            let p = &entry.presence;
+            if p.selected.is_empty() && p.focused.is_none() {
+                return None;
+            }
+            Some(PeerSelectionRef {
+                display_name: &p.display_name,
+                hue: p.hue,
+                selected: &p.selected,
+                focused: p.focused.as_ref(),
+            })
+        })
+    }
+
     /// Project smoothed world-space peer cursors into screen coordinates for thin UI overlays.
     #[must_use]
     pub fn project_screen(&self, camera: Camera) -> Vec<ScreenPeerPresence> {
@@ -180,6 +239,13 @@ impl PeerTracker {
                     screen_y: projected.map(|p| p.y),
                     tool: entry.presence.tool.clone(),
                     hue: entry.presence.hue,
+                    selected_ids: entry
+                        .presence
+                        .selected
+                        .iter()
+                        .map(|id| id.0.clone())
+                        .collect(),
+                    focused_node_id: entry.presence.focused.as_ref().map(|id| id.0.clone()),
                 }
             })
             .collect()
@@ -248,156 +314,79 @@ fn step_cursor_spring(peer: &mut SmoothedPeer, dt: f64, exp: f64) -> bool {
     true
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use canvas_schema::InkStroke;
-
-    fn peer(id: &str, cursor: Option<Vec2>) -> PeerPresence {
-        PeerPresence {
-            client_id: ClientId(id.to_owned()),
-            display_name: id.to_owned(),
-            is_agent: false,
-            client_kind: ClientKind::Web,
-            cursor,
-            tool: "ink".to_owned(),
-            hue: 200.0,
-            wet_ink: None,
-            ephemeral: None,
+impl CanvasEngine {
+    fn focused_presence_node(&self) -> Option<NodeId> {
+        match &self.tool {
+            ToolState::EditingText { node_id, .. } | ToolState::InteractingWidget { node_id } => {
+                Some(node_id.clone())
+            }
+            _ => self
+                .inline_edit
+                .section
+                .clone()
+                .or_else(|| self.inline_edit.connector.clone())
+                .or_else(|| self.inline_edit.widget.clone()),
         }
     }
 
-    #[test]
-    fn first_appearance_snaps_without_flying_in_from_origin() {
-        let mut tracker = PeerTracker::default();
-        tracker.apply_peers(
-            vec![peer("p1", Some(Vec2::new(500.0, 300.0)))],
-            &ClientId("me".to_owned()),
-            None,
-        );
-        let screen = tracker.project_screen(Camera::default());
-        assert_eq!(screen.len(), 1);
-        assert_eq!(screen[0].screen_x, Some(500.0));
-        assert_eq!(screen[0].screen_y, Some(300.0));
-        assert_eq!(tracker.step(1.0 / 60.0), PresenceStep::default());
+    fn local_presence_selection(&self) -> (Vec<NodeId>, Option<NodeId>) {
+        let selected: Vec<NodeId> = self
+            .selection
+            .iter()
+            .take(canvas_schema::MAX_PRESENCE_SELECTED_IDS)
+            .cloned()
+            .collect();
+        (selected, self.focused_presence_node())
     }
 
-    #[test]
-    fn critically_damped_spring_converges_monotonically_without_overshoot_and_settles() {
-        let mut tracker = PeerTracker::default();
-        let me = ClientId("me".to_owned());
-        tracker.apply_peers(vec![peer("p1", Some(Vec2::new(0.0, 0.0)))], &me, None);
-        tracker.apply_peers(vec![peer("p1", Some(Vec2::new(100.0, 0.0)))], &me, None);
-
-        let mut prev_x = 0.0_f64;
-        for _ in 0..60 {
-            let _ = tracker.step(1.0 / 120.0);
-            let x = tracker.project_screen(Camera::default())[0]
-                .screen_x
-                .unwrap();
-            assert!(x >= prev_x - 1e-9, "cursor moved backwards: {x} < {prev_x}");
-            assert!(x <= 100.0 + 1e-6, "critically damped spring overshot: {x}");
-            prev_x = x;
+    pub(crate) fn sync_presence_selection_if_changed(&mut self) {
+        if !self.sync.is_connected() {
+            return;
         }
-        assert!((prev_x - 100.0).abs() < 0.25);
-        assert!(!tracker.step(1.0 / 120.0).cursors_moved);
+        let (selected, focused) = self.local_presence_selection();
+        if self
+            .peers
+            .local_selection_changed(&selected, focused.as_ref())
+        {
+            let cursor = self.peers.last_local_cursor();
+            self.queue_presence_world(cursor);
+        }
     }
 
-    #[test]
-    fn remote_wet_ink_unspools_fractionally_and_settles() {
-        let mut tracker = PeerTracker::default();
-        let me = ClientId("me".to_owned());
-        let mut p = peer("p1", Some(Vec2::new(50.0, 50.0)));
-        p.wet_ink = Some(InkStroke {
-            origin: Vec2::new(0.0, 0.0),
-            created_at_ms: 42,
-            color: canvas_math::Oklch::new(0.5, 0.1, 240.0, 1.0),
-            base_width: 4.0,
-            ocr_text: None,
-            ocr_confidence: None,
-            ocr_lang: None,
-            ocr_updated_at_ms: None,
-            points: vec![
-                canvas_schema::InkPointDelta {
-                    dx: 0.0,
-                    dy: 0.0,
-                    dt_ms: 0,
-                    pressure: 0.5,
-                    tilt_x: 0.0,
-                    tilt_y: 0.0,
-                },
-                canvas_schema::InkPointDelta {
-                    dx: 20.0,
-                    dy: 0.0,
-                    dt_ms: 10,
-                    pressure: 0.5,
-                    tilt_x: 0.0,
-                    tilt_y: 0.0,
-                },
-                canvas_schema::InkPointDelta {
-                    dx: 20.0,
-                    dy: 0.0,
-                    dt_ms: 10,
-                    pressure: 0.5,
-                    tilt_x: 0.0,
-                    tilt_y: 0.0,
-                },
-                canvas_schema::InkPointDelta {
-                    dx: 20.0,
-                    dy: 0.0,
-                    dt_ms: 10,
-                    pressure: 0.5,
-                    tilt_x: 0.0,
-                    tilt_y: 0.0,
-                },
-            ],
+    fn queue_presence_world(&mut self, cursor_world: Option<Vec2>) {
+        let tool = self.tool_mode.as_str();
+        let ephemeral = if ephemeral::tool_has_ephemeral(&self.tool) {
+            let gid = *self.active_gesture_id.get_or_insert_with(|| {
+                let id = self.next_gesture_id;
+                self.next_gesture_id = self.next_gesture_id.saturating_add(1);
+                id
+            });
+            ephemeral::extract_ephemeral_scene(&self.sync.view_doc, &self.tool, gid)
+        } else {
+            self.active_gesture_id = None;
+            None
+        };
+        let (selected, focused) = self.local_presence_selection();
+        self.peers
+            .record_local_emit(cursor_world, selected.clone(), focused.clone());
+        self.sync.queue_presence(PresencePayload {
+            cursor: cursor_world,
+            tool: tool.to_owned(),
+            ephemeral,
+            selected,
+            focused,
         });
-        tracker.apply_peers(vec![p], &me, None);
-        let ResolvedDraft::WetInk {
-            revealed: initial, ..
-        } = tracker.remote_drafts().next().unwrap().1
-        else {
-            panic!("expected wet ink draft");
-        };
-        assert!((initial - 1.0).abs() < 1e-6);
-
-        let first = tracker.step(1.0 / 120.0);
-        assert!(first.scene_moved);
-        let ResolvedDraft::WetInk { revealed: mid, .. } = tracker.remote_drafts().next().unwrap().1
-        else {
-            panic!("expected wet ink draft");
-        };
-        assert!(mid > 1.0 && mid < 4.0);
-
-        for _ in 0..40 {
-            let _ = tracker.step(1.0 / 120.0);
-        }
-        let ResolvedDraft::WetInk { revealed: end, .. } = tracker.remote_drafts().next().unwrap().1
-        else {
-            panic!("expected wet ink draft");
-        };
-        assert!((end - 4.0).abs() < 1e-6);
-        assert!(!tracker.step(1.0 / 120.0).scene_moved);
     }
 
-    #[test]
-    fn analytical_spring_is_framerate_independent_between_60hz_and_120hz() {
-        let me = ClientId("me".to_owned());
-        let mut t60 = PeerTracker::default();
-        let mut t120 = PeerTracker::default();
-        for t in [&mut t60, &mut t120] {
-            t.apply_peers(vec![peer("p1", Some(Vec2::new(0.0, 0.0)))], &me, None);
-            t.apply_peers(vec![peer("p1", Some(Vec2::new(200.0, 120.0)))], &me, None);
-        }
-        for _ in 0..6 {
-            let _ = t60.step(1.0 / 60.0);
-        }
-        for _ in 0..12 {
-            let _ = t120.step(1.0 / 120.0);
-        }
-        let p60 = t60.project_screen(Camera::default());
-        let p120 = t120.project_screen(Camera::default());
-        assert!((p60[0].screen_x.unwrap() - p120[0].screen_x.unwrap()).abs() < 1e-6);
-        assert!((p60[0].screen_y.unwrap() - p120[0].screen_y.unwrap()).abs() < 1e-6);
+    /// Queue an ephemeral presence update (cursor + selection/focus + active ephemeral overlay) from screen coords.
+    pub fn queue_presence_screen(&mut self, screen_pos: Option<Vec2>) {
+        let cursor_world = screen_pos
+            .filter(|p| p.is_finite())
+            .map(|p| self.camera.screen_to_world(p))
+            .filter(|&w| is_bounded_world(w));
+        self.queue_presence_world(cursor_world);
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -27,6 +27,7 @@ export interface BoardSessionCallbacks {
   onRemoteUpdate: () => void;
   onAuthError: (reason: GuestAuthError) => void;
   onBoardDeleted: () => void;
+  onBoardTitle?: (title: string) => void;
 }
 
 export interface BoardSessionDeps<

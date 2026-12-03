@@ -10,8 +10,15 @@
   } from "#lib/gpu/html-in-canvas-live";
   import type { DrawableActivityTier } from "#lib/gpu/live-drawable-scheduler";
   import { computeLiveDrawableSlice, type LiveDrawableSlice } from "#lib/gpu/live-drawable-slice";
+  import { getHostRefreshHz, subscribeHostRefreshHz } from "#lib/host-refresh";
   import { parseWidgetPostMessage, type VisibleWidget, type WidgetPostMessage } from "#lib/wasm/widget-types";
-  import { parseWidgetWheelMessage, unscaleWidgetWheelDeltas, type WidgetWheelPayload } from "#lib/widget-live-budget";
+  import {
+    parseWidgetPointerMessage,
+    parseWidgetWheelMessage,
+    unscaleWidgetWheelDeltas,
+    type WidgetPointerPayload,
+    type WidgetWheelPayload,
+  } from "#lib/widget-live-budget";
   import { buildWidgetSrcdoc, createWidgetWatchdog, parseWidgetStateJson } from "#lib/widget-session";
 
   interface Props {
@@ -22,7 +29,9 @@
     yielded?: boolean | undefined;
     liveInCanvas?: boolean | undefined;
     liveCanvasHost?: LiveHtmlInCanvasHost | undefined;
+    getWidgetHtml?: ((nodeId: string) => string | null) | undefined;
     onWheel?: ((widget: VisibleWidget, wheel: WidgetWheelPayload) => void) | undefined;
+    onPointer?: ((widget: VisibleWidget, pt: WidgetPointerPayload) => void) | undefined;
     onMessage: (nodeId: string, raw: unknown) => boolean;
     onTimeout: (nodeId: string) => void;
   }
@@ -255,11 +264,12 @@
     lastKnownStateJson = p.widget.state_json;
     const docHtml = untrack(() =>
       buildWidgetSrcdoc({
-        html: p.widget.html ?? "",
+        html: p.widget.html ?? p.getWidgetHtml?.(p.widget.node_id) ?? "",
         stateJson: p.widget.state_json,
         widgetId: p.widget.node_id,
         title: p.widget.title ?? p.widget.bundle_id,
         isDark: detectDarkTheme(),
+        maxFps: p.liveInCanvas ? undefined : getHostRefreshHz(),
       }),
     );
     if (useSandboxHostUrl) {
@@ -272,10 +282,20 @@
     watchdog.arm();
   }
 
+  // invariant-ignore: no-unreasoned-effect -- upgrades sandboxed OOPIF rAF cap once the host display refresh probe resolves
+  $effect(() => {
+    const el = p.liveInCanvas ? undefined : domIframeEl;
+    if (!el) return;
+    return subscribeHostRefreshHz((hz) => {
+      el.contentWindow?.postMessage({ type: "widgetFrameRate", maxFps: hz }, "*");
+    });
+  });
+
   // invariant-ignore: no-unreasoned-effect -- loads HTML into the external iframe DOM (`src`/`srcdoc`) and pushes state updates via `postMessage`
   $effect(() => {
     const el = iframeEl;
-    const key = `${p.widget.node_id}:${p.nonce}:${p.widget.html ?? ""}`;
+    const htmlTag = p.widget.html_hash != null ? String(p.widget.html_hash) : (p.widget.html ?? "");
+    const key = `${p.widget.node_id}:${p.nonce}:${htmlTag}`;
     if (!el) return;
     if (key !== loadedKey) {
       loadWidgetDocument(el, key);
@@ -305,6 +325,21 @@
     return el && win && event.source === win && event.origin === expectedOrigin ? { el, win } : null;
   }
 
+  function handleEmbeddedInputMessage(data: unknown): boolean {
+    const wheel = parseWidgetWheelMessage(data);
+    if (wheel !== null) {
+      const cssZoom = p.liveInCanvas ? (activeSlice?.rasterScale ?? 1) : 1;
+      p.onWheel?.(p.widget, unscaleWidgetWheelDeltas(wheel, cssZoom));
+      return true;
+    }
+    const ptr = parseWidgetPointerMessage(data);
+    if (ptr !== null) {
+      p.onPointer?.(p.widget, ptr);
+      return true;
+    }
+    return false;
+  }
+
   function handleWindowMessage(event: MessageEvent<unknown>): void {
     const target = matchWidgetWindow(event);
     if (!target) return;
@@ -312,12 +347,7 @@
       flushPendingSrcdoc(target.win);
       return;
     }
-    const wheel = parseWidgetWheelMessage(event.data);
-    if (wheel !== null) {
-      const cssZoom = p.liveInCanvas ? (activeSlice?.rasterScale ?? 1) : 1;
-      p.onWheel?.(p.widget, unscaleWidgetWheelDeltas(wheel, cssZoom));
-      return;
-    }
+    if (handleEmbeddedInputMessage(event.data)) return;
     syncMessageState(target.el, parseWidgetPostMessage(event.data));
     p.onMessage(p.widget.node_id, event.data);
   }
@@ -334,9 +364,6 @@
       else iframeEl.srcdoc = "";
     }
   });
-  const worldZoom = $derived(Math.max(0.01, p.widget.zoom));
-  const worldWidth = $derived(Math.max(1, Math.round(p.widget.screen_width / worldZoom)));
-  const worldHeight = $derived(Math.max(1, Math.round(p.widget.screen_height / worldZoom)));
 </script>
 
 <svelte:window onmessage={handleWindowMessage} onkeydown={handleWindowKeyDown} />
@@ -358,10 +385,7 @@
         title={p.widget.title ?? p.widget.bundle_id}
         sandbox="allow-scripts"
         referrerpolicy="no-referrer"
-        class="block origin-top-left border-0 bg-transparent"
-        style:width="{worldWidth}px"
-        style:height="{worldHeight}px"
-        style:transform="scale({worldZoom})"
+        class="block h-full w-full border-0 bg-transparent"
       ></iframe>
     </div>
   {/if}

@@ -26,6 +26,7 @@ import { BlobCache } from "#lib/media/blob-cache";
 import { attachMediaDropPaste } from "#lib/media/media-import";
 import { resetMediaImportUi } from "#lib/media/media-import-ui";
 import { PdfRasterizer } from "#lib/media/pdf-rasterizer";
+import { attachViewportPresenceTracker } from "#lib/presence-pointer";
 import type { CanvasSyncHandle, SyncStatus } from "#lib/sync";
 import { attachViewportZoomGuard } from "#lib/viewport-zoom-guard";
 import type { ActionDescriptor, CanvasBridge, PeerCursor, ToolPrefsSnapshot } from "#lib/wasm/bridge";
@@ -55,6 +56,7 @@ export interface CanvasRuntimeSession {
   dirty: boolean;
   view: CanvasOverlaySnapshot;
   wakeLoop: () => void;
+  reportEmbeddedPresence?: ((screenX: number, screenY: number) => void) | undefined;
   importMediaFiles?: (files: readonly File[]) => void;
   setResources(res: {
     bridge: CanvasBridge | null;
@@ -82,7 +84,7 @@ export interface CanvasRuntimeSession {
 
 function stepHostFrame(
   el: HTMLCanvasElement,
-  frame: { dtSecs: number; isDark: boolean },
+  frame: { dtSecs: number; isDark: boolean; frameStartMs?: number | undefined },
   session: CanvasRuntimeSession,
   perf: { viewportSize: { width: number; height: number }; profiler: CanvasFrameProfiler },
 ): boolean {
@@ -90,6 +92,7 @@ function stepHostFrame(
     el,
     viewportSize: perf.viewportSize,
     profiler: perf.profiler,
+    frameStartMs: frame.frameStartMs,
     dtSecs: frame.dtSecs,
     isDark: frame.isDark,
     dirty: session.dirty,
@@ -159,6 +162,7 @@ function createRuntimeSession(
       onAssetStatusChange: (sha256, pageIndex, status) => {
         session.bridge?.canvas.setMediaAssetStatus(sha256, pageIndex, status);
       },
+      getImageAssetDataUrl: (textureId) => session.bridge?.readImageAssetDataUrl(textureId) ?? null,
     });
   };
   return (markDirty: () => void, resetInput: () => void) => {
@@ -277,6 +281,18 @@ function createHostCameraScheduler(el: HTMLCanvasElement, session: CanvasRuntime
   });
 }
 
+function mountViewportPresence(el: HTMLCanvasElement, session: CanvasRuntimeSession): () => void {
+  const tracker = attachViewportPresenceTracker(el, {
+    getSync: () => session.syncTransport,
+    isActive: () => session.active,
+  });
+  session.reportEmbeddedPresence = (x, y) => tracker.reportEmbeddedPoint(x, y);
+  return () => {
+    tracker.dispose();
+    session.reportEmbeddedPresence = undefined;
+  };
+}
+
 function mountRuntimeCleanups(
   el: HTMLCanvasElement,
   session: CanvasRuntimeSession,
@@ -291,6 +307,7 @@ function mountRuntimeCleanups(
   return [
     mountLiveFrames(session, ctx.getViewportSize),
     mountPaletteHost(session, ctx.getBoot),
+    mountViewportPresence(el, session),
     mountCanvasDiagnostics(() => session.bridge, ctx.profiler, {
       el,
       getBoot: ctx.getBoot,
@@ -337,7 +354,8 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, session: CanvasRuntime
     input,
     onDirty: markDirty,
     onWake: (scheduledAtMs, idleSleepMs) => profiler.noteWakeFromIdle(scheduledAtMs, idleSleepMs),
-    onStep: (dtSecs, isDark) => stepHostFrame(el, { dtSecs, isDark }, session, { viewportSize: vp.size, profiler }),
+    onStep: (dtSecs, isDark, frameStartMs) =>
+      stepHostFrame(el, { dtSecs, isDark, frameStartMs }, session, { viewportSize: vp.size, profiler }),
   });
   session.wakeLoop = () => loop.schedule();
   void mgr.start(el).then((ok) => {

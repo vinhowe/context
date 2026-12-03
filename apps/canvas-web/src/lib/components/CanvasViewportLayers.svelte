@@ -24,18 +24,24 @@
 <SectionLayer
   sections={session.view.visibleSections}
   editingSectionId={session.editingSectionId}
+  vimMode={session.toolPrefs.vim_mode}
+  onVimSubModeChange={session.setVimSubMode}
   onCommitTitle={session.commitSectionTitle}
   onCancelEdit={session.cancelSectionEdit}
 />
 <ConnectorLabelLayer
   connectors={session.view.visibleConnectors}
   editingConnectorId={session.editingConnectorId}
+  vimMode={session.toolPrefs.vim_mode}
+  onVimSubModeChange={session.setVimSubMode}
   onCommitLabel={session.commitConnectorLabel}
   onCancelEdit={session.cancelConnectorEdit}
 />
 <WidgetTitleOverlay
   widgets={session.widgetView.widgets}
   editingWidgetId={session.editingWidgetId}
+  vimMode={session.toolPrefs.vim_mode}
+  onVimSubModeChange={session.setVimSubMode}
   onCommitTitle={session.commitWidgetTitle}
   onCancelEdit={session.cancelWidgetEdit}
 />
@@ -51,9 +57,11 @@
   liveHtmlInCanvas={session.liveHtmlInCanvas}
   liveCanvasHost={session.widgetBindings.liveCanvasHost}
   onWidgetWheel={session.widgetBindings.onWidgetWheel}
+  onWidgetPointer={session.onWidgetPointer}
   liveFrameStatuses={session.liveFrameStatuses}
   onUpdateWidgetState={session.updateWidgetState}
   onResizeWidgetNode={session.resizeWidgetNode}
+  getWidgetHtml={session.widgetBindings.readWidgetHtml}
   onMessage={session.widgetActions.onMessage}
   onTimeout={session.widgetActions.onTimeout}
   onDone={session.widgetActions.onDone}

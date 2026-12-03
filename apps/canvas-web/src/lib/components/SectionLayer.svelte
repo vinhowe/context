@@ -1,49 +1,37 @@
 <script lang="ts">
   import { CANVAS_Z } from "#lib/canvas-layers";
+  import { inlineTitleEditor } from "#lib/inline-vim-input";
+  import type { VimSubMode } from "#lib/live-preview";
   import type { VisibleSection } from "#lib/wasm/bridge";
 
   interface Props {
     sections: VisibleSection[];
     editingSectionId: string | null;
+    vimMode?: boolean;
+    onVimSubModeChange?: ((mode: VimSubMode | null) => void) | undefined;
     onCommitTitle: (nodeId: string, title: string) => void;
     onCancelEdit: () => void;
   }
 
-  const { sections, editingSectionId, onCommitTitle, onCancelEdit }: Props = $props();
+  const {
+    sections,
+    editingSectionId,
+    vimMode = false,
+    onVimSubModeChange,
+    onCommitTitle,
+    onCancelEdit,
+  }: Props = $props();
 
   const editingSection = $derived(
     editingSectionId ? (sections.find((s) => s.node_id === editingSectionId) ?? null) : null,
   );
-
-  let draftTitle = $state("");
-
-  function focusAndSelect(el: HTMLInputElement, initialTitle: string): void {
-    draftTitle = initialTitle;
-    el.value = initialTitle;
-    queueMicrotask(() => {
-      el.focus();
-      el.select();
-    });
-  }
 
   function handleBlur(e: FocusEvent & { currentTarget: EventTarget & HTMLInputElement }): void {
     const current = editingSection;
     if (!current) return;
     const mountedId = e.currentTarget.parentElement?.getAttribute("data-section-id");
     if (mountedId === current.node_id) {
-      onCommitTitle(current.node_id, draftTitle);
-    }
-  }
-
-  function handleKeyDown(e: KeyboardEvent): void {
-    const current = editingSection;
-    if (!current) return;
-    if (e.key === "Enter") {
-      e.preventDefault();
-      onCommitTitle(current.node_id, draftTitle);
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      onCancelEdit();
+      onCommitTitle(current.node_id, e.currentTarget.value);
     }
   }
 </script>
@@ -63,12 +51,16 @@
         <input
           data-section-title-input
           type="text"
-          bind:value={draftTitle}
-          use:focusAndSelect={editingSection.title}
+          use:inlineTitleEditor={{
+            initialValue: editingSection.title,
+            vimMode,
+            onCommit: (next) => onCommitTitle(editingSection.node_id, next),
+            onCancel: onCancelEdit,
+            onVimSubModeChange,
+          }}
           class="pointer-events-auto h-full min-w-[110px] rounded-[6px] border border-foreground bg-surface px-2 font-sans font-medium text-foreground shadow-sm outline-none"
           style:font-size="{Math.max(10, 12 * z)}px"
           onblur={handleBlur}
-          onkeydown={handleKeyDown}
         />
       </div>
     {/key}

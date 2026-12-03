@@ -349,29 +349,19 @@ fn reloaded_client_even_with_same_id_never_collides_or_drops_strokes() {
 }
 
 fn extract_presence(engine: &mut CanvasEngine) -> canvas_schema::PeerPresence {
-    engine
+    let mut peer = canvas_schema::PeerPresence::resting(
+        engine.sync.client_id.clone(),
+        engine.sync.display_name.clone(),
+        engine.sync.client_kind,
+        200.0,
+    );
+    let msg = engine
         .drain_sync_outbox()
         .into_iter()
-        .find_map(|m| match m {
-            SyncClientMsg::Presence {
-                cursor,
-                tool,
-                wet_ink,
-                ephemeral,
-            } => Some(canvas_schema::PeerPresence {
-                client_id: engine.sync.client_id.clone(),
-                display_name: engine.sync.display_name.clone(),
-                is_agent: false,
-                client_kind: engine.sync.client_kind,
-                cursor,
-                tool,
-                hue: 200.0,
-                wet_ink: wet_ink.map(|b| *b),
-                ephemeral: ephemeral.map(|b| *b),
-            }),
-            _ => None,
-        })
-        .unwrap()
+        .find(|m| matches!(m, SyncClientMsg::Presence { .. }))
+        .unwrap();
+    let _ = peer.apply_client_presence(msg, true);
+    peer
 }
 
 #[test]

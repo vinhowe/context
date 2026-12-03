@@ -1,16 +1,27 @@
 <script lang="ts">
   import { copyText, getCopyStore } from "@context/dev-review";
   import { CANVAS_Z } from "#lib/canvas-layers";
+  import { inlineTitleEditor } from "#lib/inline-vim-input";
+  import type { VimSubMode } from "#lib/live-preview";
   import type { VisibleConnector } from "#lib/wasm/bridge";
 
   interface Props {
     connectors: VisibleConnector[];
     editingConnectorId: string | null;
+    vimMode?: boolean;
+    onVimSubModeChange?: ((mode: VimSubMode | null) => void) | undefined;
     onCommitLabel: (nodeId: string, label: string) => void;
     onCancelEdit: () => void;
   }
 
-  const { connectors, editingConnectorId, onCommitLabel, onCancelEdit }: Props = $props();
+  const {
+    connectors,
+    editingConnectorId,
+    vimMode = false,
+    onVimSubModeChange,
+    onCommitLabel,
+    onCancelEdit,
+  }: Props = $props();
 
   const copyStore = getCopyStore();
   const placeholderCopy = $derived(copyText(copyStore, "connector.label_placeholder"));
@@ -18,35 +29,12 @@
     editingConnectorId ? (connectors.find((c) => c.node_id === editingConnectorId) ?? null) : null,
   );
 
-  let draftLabel = $state("");
-
-  function focusAndSelect(el: HTMLInputElement, initialLabel: string): void {
-    draftLabel = initialLabel;
-    el.value = initialLabel;
-    queueMicrotask(() => {
-      el.focus();
-      el.select();
-    });
-  }
-
   function handleBlur(e: FocusEvent & { currentTarget: EventTarget & HTMLInputElement }): void {
     const current = editingConnector;
     if (!current) return;
     const mountedId = e.currentTarget.parentElement?.getAttribute("data-connector-id");
     if (mountedId === current.node_id) {
-      onCommitLabel(current.node_id, draftLabel);
-    }
-  }
-
-  function handleKeyDown(e: KeyboardEvent): void {
-    const current = editingConnector;
-    if (!current) return;
-    if (e.key === "Enter") {
-      e.preventDefault();
-      onCommitLabel(current.node_id, draftLabel);
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      onCancelEdit();
+      onCommitLabel(current.node_id, e.currentTarget.value);
     }
   }
 </script>
@@ -65,12 +53,16 @@
           data-connector-label-input
           type="text"
           placeholder={placeholderCopy.text}
-          bind:value={draftLabel}
-          use:focusAndSelect={editingConnector.label ?? ""}
+          use:inlineTitleEditor={{
+            initialValue: editingConnector.label ?? "",
+            vimMode,
+            onCommit: (next) => onCommitLabel(editingConnector.node_id, next),
+            onCancel: onCancelEdit,
+            onVimSubModeChange,
+          }}
           class="pointer-events-auto h-6 min-w-[84px] rounded-[6px] border border-foreground bg-surface px-2 text-center font-sans font-medium text-foreground shadow-sm outline-none placeholder:text-muted-foreground"
           style:font-size="{Math.max(10, 12 * z)}px"
           onblur={handleBlur}
-          onkeydown={handleKeyDown}
         />
       </div>
     {/key}

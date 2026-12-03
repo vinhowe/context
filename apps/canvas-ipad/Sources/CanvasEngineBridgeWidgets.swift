@@ -135,7 +135,7 @@ extension CanvasEngineBridge {
     }
     liveWidgetTileBridge.debugWidgetRefreshCount &+= 1
     var visibleHasInteracting = false
-    if let ptr = canvas_visible_widgets_meta_json(h, viewportW, viewportH) {
+    if let ptr = canvas_visible_widgets_json(h, viewportW, viewportH) {
       defer { canvas_free_string(ptr) }
       let json = String(cString: ptr)
       if let data = json.data(using: .utf8) {
@@ -167,6 +167,7 @@ extension CanvasEngineBridge {
     liveWidgetTileBridge.invalidateWidgetRefreshCache()
     refreshSelectionOverlay()
     refreshSemanticTree()
+    flushSyncOutbox()
     onNeedsRedraw?()
     return true
   }
@@ -187,6 +188,7 @@ extension CanvasEngineBridge {
     liveWidgetTileBridge.invalidateWidgetRefreshCache()
     refreshSelectionOverlay()
     refreshSemanticTree()
+    flushSyncOutbox()
     onNeedsRedraw?()
     return true
   }

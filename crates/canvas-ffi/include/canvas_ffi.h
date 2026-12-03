@@ -223,14 +223,12 @@ void canvas_set_media_asset_status(
     const char *status
 );
 char *canvas_image_assets_json(CanvasHandle *handle);
-char *canvas_image_assets_meta_json(CanvasHandle *handle);
 char *canvas_image_asset_data_url(CanvasHandle *handle, uint32_t texture_id);
 char *canvas_inspect_viewport_json(CanvasHandle *handle);
 
 char *canvas_semantic_tree_json(CanvasHandle *handle);
 uint64_t canvas_semantic_hash(CanvasHandle *handle);
 char *canvas_visible_widgets_json(CanvasHandle *handle, double viewport_w, double viewport_h);
-char *canvas_visible_widgets_meta_json(CanvasHandle *handle, double viewport_w, double viewport_h);
 char *canvas_widget_html(CanvasHandle *handle, const char *node_id);
 char *canvas_active_widget_session_json(CanvasHandle *handle);
 char *canvas_begin_widget_interaction(CanvasHandle *handle, const char *node_id);

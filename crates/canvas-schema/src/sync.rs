@@ -156,6 +156,9 @@ impl EphemeralScene {
     }
 }
 
+/// Upper bound on selected node IDs carried on ~30Hz ephemeral presence packets.
+pub const MAX_PRESENCE_SELECTED_IDS: usize = 64;
+
 /// Ephemeral presence state for a connected peer (never persisted to board storage).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PeerPresence {
@@ -171,6 +174,68 @@ pub struct PeerPresence {
     pub wet_ink: Option<InkStroke>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ephemeral: Option<EphemeralScene>,
+    /// Selected node IDs (bounded by `MAX_PRESENCE_SELECTED_IDS`) rendered as peer-colored outlines.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub selected: Vec<NodeId>,
+    /// Actively focused node (card text editing, widget/live-frame interaction, or inline label edit).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub focused: Option<NodeId>,
+}
+
+impl PeerPresence {
+    /// Construct a resting `PeerPresence` with empty ephemeral overlays and selection.
+    #[must_use]
+    pub fn resting(
+        client_id: ClientId,
+        display_name: String,
+        client_kind: ClientKind,
+        hue: f32,
+    ) -> Self {
+        Self {
+            client_id,
+            display_name,
+            is_agent: client_kind == ClientKind::Agent,
+            client_kind,
+            cursor: None,
+            tool: "select".to_owned(),
+            hue,
+            wet_ink: None,
+            ephemeral: None,
+            selected: Vec::new(),
+            focused: None,
+        }
+    }
+
+    /// Apply an incoming `SyncClientMsg::Presence` update, enforcing `can_write` and selection caps.
+    pub fn apply_client_presence(&mut self, msg: SyncClientMsg, can_write: bool) -> bool {
+        let SyncClientMsg::Presence {
+            cursor,
+            tool,
+            wet_ink,
+            ephemeral,
+            mut selected,
+            focused,
+        } = msg
+        else {
+            return false;
+        };
+        self.cursor = cursor;
+        if can_write {
+            selected.truncate(MAX_PRESENCE_SELECTED_IDS);
+            self.tool = tool;
+            self.wet_ink = wet_ink.map(|b| *b);
+            self.ephemeral = ephemeral.map(|b| *b);
+            self.selected = selected;
+            self.focused = focused;
+        } else {
+            "select".clone_into(&mut self.tool);
+            self.wet_ink = None;
+            self.ephemeral = None;
+            self.selected.clear();
+            self.focused = None;
+        }
+        true
+    }
 }
 
 /// Messages sent from a client (Web, iPad, or AI peer) to the authoritative sync server.
@@ -197,6 +262,10 @@ pub enum SyncClientMsg {
         wet_ink: Option<Box<InkStroke>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         ephemeral: Option<Box<EphemeralScene>>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        selected: Vec<NodeId>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        focused: Option<NodeId>,
     },
     /// Live binary `Loro` CRDT text delta (base64-encoded) for concurrent card editing.
     TextUpdate {
@@ -238,6 +307,10 @@ pub enum SyncServerMsg {
     },
     PeerPresence {
         peers: Vec<PeerPresence>,
+    },
+    /// Current board metadata (display title), sent on connect and broadcast live on rename.
+    BoardMeta {
+        title: String,
     },
 }
 
