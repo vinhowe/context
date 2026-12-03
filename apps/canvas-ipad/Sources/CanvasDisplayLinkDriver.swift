@@ -2,14 +2,13 @@ import QuartzCore
 import UIKit
 
 /// Weak proxy target so `CADisplayLink` never retains `CanvasDisplayLinkDriver`.
+@MainActor
 private final class CanvasDisplayLinkProxy: NSObject {
   weak var owner: CanvasDisplayLinkDriver?
   init(owner: CanvasDisplayLinkDriver) { self.owner = owner }
 
   @objc func onFrame(_ link: CADisplayLink) {
-    MainActor.assumeIsolated {
-      owner?.handleTick(link)
-    }
+    owner?.handleTick(link)
   }
 }
 
