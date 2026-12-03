@@ -224,8 +224,8 @@
     if (event.target === event.currentTarget) close();
   }}
 >
-  <FloatingSurface kind="menu" class="flex h-fit max-h-[64vh] w-[min(38rem,92vw)] flex-col overflow-hidden">
-    <div class="flex h-10 shrink-0 items-center gap-2.5 border-b border-pod-border px-2.5">
+  <FloatingSurface kind="palette" class="flex h-fit max-h-[64vh] w-[min(38rem,92vw)] flex-col">
+    <div class="flex h-10 shrink-0 items-center gap-2.5 border-b border-pod-border px-3">
       <Icon name="search" class="size-4 shrink-0 text-muted-foreground" />
       <input
         bind:this={inputEl}
@@ -276,7 +276,7 @@
       <span class="shrink-0 text-[0.6875rem] text-muted-foreground tabular-nums">{rows.length}</span>
     </div>
 
-    <div class="min-h-0 flex-1 overflow-y-auto pt-1" role="listbox" bind:this={listEl}>
+    <div class="min-h-0 flex-1 overflow-y-auto p-1" role="listbox" bind:this={listEl}>
       {#each rows as entry, idx (entry.item.key)}
         {#if grouped && (idx === 0 || rows[idx - 1]?.section !== entry.section)}
           <div

@@ -75,24 +75,32 @@ struct OklchColor: Codable, Equatable, Hashable, Sendable {
   }
 
   var swiftUIColor: Color {
+    let alpha = Double(max(0, min(1, self.a)))
+    if c == 0 {
+      let s = Double(Self.linearToSrgb(l * l * l))
+      return Color(.displayP3, red: s, green: s, blue: s, opacity: alpha)
+    }
     let rad = h * 0.01745329252
-    let a = c * cos(rad)
-    let b = c * sin(rad)
-    let l_ = l + 0.39633778 * a + 0.21580376 * b
-    let m_ = l - 0.10556135 * a - 0.06385417 * b
-    let s_ = l - 0.08948418 * a - 1.2914855 * b
+    let aOk = c * cos(rad)
+    let bOk = c * sin(rad)
+    let l_ = l + 0.39633778 * aOk + 0.21580376 * bOk
+    let m_ = l - 0.10556135 * aOk - 0.06385417 * bOk
+    let s_ = l - 0.08948418 * aOk - 1.2914855 * bOk
     let l3 = l_ * l_ * l_
     let m3 = m_ * m_ * m_
     let s3 = s_ * s_ * s_
-    let rLin = 4.0767417 * l3 - 3.3077116 * m3 + 0.23096994 * s3
-    let gLin = -1.268438 * l3 + 2.6097574 * m3 - 0.34131938 * s3
-    let bLin = -0.0041960863 * l3 - 0.7034186 * m3 + 1.7076147 * s3
+    let rSrgb = 4.0767417 * l3 - 3.3077116 * m3 + 0.23096994 * s3
+    let gSrgb = -1.268438 * l3 + 2.6097574 * m3 - 0.34131938 * s3
+    let bSrgb = -0.0041960863 * l3 - 0.7034186 * m3 + 1.7076147 * s3
+    let rP3 = 0.82246197 * rSrgb + 0.17753803 * gSrgb
+    let gP3 = 0.03319420 * rSrgb + 0.96680580 * gSrgb
+    let bP3 = 0.01708263 * rSrgb + 0.07239744 * gSrgb + 0.91051993 * bSrgb
     return Color(
-      .sRGB,
-      red: Double(Self.linearToSrgb(rLin)),
-      green: Double(Self.linearToSrgb(gLin)),
-      blue: Double(Self.linearToSrgb(bLin)),
-      opacity: 1.0
+      .displayP3,
+      red: Double(Self.linearToSrgb(rP3)),
+      green: Double(Self.linearToSrgb(gP3)),
+      blue: Double(Self.linearToSrgb(bP3)),
+      opacity: alpha
     )
   }
 

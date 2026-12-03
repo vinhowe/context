@@ -498,19 +498,9 @@ struct SelectionBarView: View {
       tooltipCoordinator?.dismiss()
       action()
     } label: {
-      ZStack {
-        if isMatch {
-          Circle()
-            .strokeBorder(Color.primary, lineWidth: 2)
-            .frame(width: 26, height: 26)
-        }
-        Circle()
-          .fill(swatch.swiftUIColor)
-          .overlay(Circle().strokeBorder(Color.primary.opacity(0.18), lineWidth: 0.75))
-          .frame(width: 19, height: 19)
-      }
-      .frame(width: 32, height: 32)
-      .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+      CeramicColorSwatch(color: swatch, selected: isMatch, size: 19)
+        .frame(width: 32, height: 32)
+        .contentShape(RoundedRectangle(cornerRadius: DesignTokens.radiusPodControl, style: .continuous))
     }
     .buttonStyle(NativeTapButtonStyle())
     .accessibilityLabel(accessibilityLabel)

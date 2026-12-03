@@ -1,8 +1,28 @@
 import MetalKit
 
+/// Shared chrome Metal pipeline cache so both the 9-icon dock and the free-floating 3D logo
+/// share one `MTLDevice`, one `MTLCommandQueue`, and one set of compiled render pipelines.
+@MainActor
+private final class Chrome3DPipelineCache {
+  struct Entry {
+    let deviceId: ObjectIdentifier
+    let pixelFormat: MTLPixelFormat
+    let queue: MTLCommandQueue
+    let library: MTLLibrary
+    let shadowPipe: MTLRenderPipelineState
+    let meshDepthPipe: MTLRenderPipelineState
+    let meshColorPipe: MTLRenderPipelineState
+    let depthAlwaysNoWrite: MTLDepthStencilState
+    let depthLessWrite: MTLDepthStencilState
+    let depthEqualNoWrite: MTLDepthStencilState
+  }
+
+  static var cached: Entry?
+}
+
 /// One-time GPU resource creation and startup bake (shadow SDF atlas + per-vertex Bezier crossings)
-/// for `Toolbar3DMetalRenderer`. Never calls `waitUntilCompleted()`; serial `MTLCommandQueue`
-/// execution guarantees bake completion before the first runtime draw command buffer.
+/// for `Toolbar3DMetalEngine` and `ContextLogo3DEngine`. Never calls `waitUntilCompleted()`; serial
+/// `MTLCommandQueue` execution guarantees bake completion before the first runtime draw command buffer.
 struct Toolbar3DMetalResources {
   static let maxInFlightFrames = 3
   static let msaaSampleCount = 4
@@ -23,14 +43,48 @@ struct Toolbar3DMetalResources {
   let asset: ToolbarIconsAsset
   let ranges: [ToolbarIconMeshRange]
 
-  static func create(device: MTLDevice, pixelFormat: MTLPixelFormat) -> Toolbar3DMetalResources? {
+  @MainActor
+  static func create(
+    device: MTLDevice,
+    pixelFormat: MTLPixelFormat,
+    asset providedAsset: ToolbarIconsAsset? = nil
+  ) -> Toolbar3DMetalResources? {
     guard
-      let queue = device.makeCommandQueue(),
-      let library = device.makeDefaultLibrary(),
-      let asset = ToolbarIconsAsset.loadBundled(),
+      let asset = providedAsset ?? ToolbarIconsAsset.loadBundled(),
       !asset.icons.isEmpty
     else {
       return nil
+    }
+
+    let shared: Chrome3DPipelineCache.Entry
+    if let existing = Chrome3DPipelineCache.cached,
+      existing.deviceId == ObjectIdentifier(device),
+      existing.pixelFormat == pixelFormat
+    {
+      shared = existing
+    } else {
+      guard
+        let queue = device.makeCommandQueue(),
+        let library = device.makeDefaultLibrary(),
+        let pipes = buildRenderPipelines(device: device, library: library, pixelFormat: pixelFormat),
+        let depths = buildDepthStates(device: device)
+      else {
+        return nil
+      }
+      let entry = Chrome3DPipelineCache.Entry(
+        deviceId: ObjectIdentifier(device),
+        pixelFormat: pixelFormat,
+        queue: queue,
+        library: library,
+        shadowPipe: pipes.shadow,
+        meshDepthPipe: pipes.depth,
+        meshColorPipe: pipes.color,
+        depthAlwaysNoWrite: depths.alwaysNoWrite,
+        depthLessWrite: depths.lessWrite,
+        depthEqualNoWrite: depths.equalNoWrite
+      )
+      Chrome3DPipelineCache.cached = entry
+      shared = entry
     }
 
     let geo = Toolbar3DMeshBuilder.build(from: asset)
@@ -39,9 +93,7 @@ struct Toolbar3DMetalResources {
       !geo.idxData.isEmpty,
       let meshVertBuf = makeSharedBuffer(device: device, values: geo.vertData),
       let meshIdxBuf = makeSharedBuffer(device: device, values: geo.idxData),
-      let shadowAtlas = makeShadowAtlasTexture(device: device),
-      let pipes = buildRenderPipelines(device: device, library: library, pixelFormat: pixelFormat),
-      let depths = buildDepthStates(device: device)
+      let shadowAtlas = makeShadowAtlasTexture(device: device)
     else {
       return nil
     }
@@ -63,8 +115,8 @@ struct Toolbar3DMetalResources {
 
     guard runStartupBake(
       device: device,
-      queue: queue,
-      library: library,
+      queue: shared.queue,
+      library: shared.library,
       asset: asset,
       shadowAtlas: shadowAtlas,
       meshVertBuf: meshVertBuf,
@@ -75,13 +127,13 @@ struct Toolbar3DMetalResources {
 
     return Toolbar3DMetalResources(
       device: device,
-      commandQueue: queue,
-      shadowPipe: pipes.shadow,
-      meshDepthPipe: pipes.depth,
-      meshColorPipe: pipes.color,
-      depthAlwaysNoWrite: depths.alwaysNoWrite,
-      depthLessWrite: depths.lessWrite,
-      depthEqualNoWrite: depths.equalNoWrite,
+      commandQueue: shared.queue,
+      shadowPipe: shared.shadowPipe,
+      meshDepthPipe: shared.meshDepthPipe,
+      meshColorPipe: shared.meshColorPipe,
+      depthAlwaysNoWrite: shared.depthAlwaysNoWrite,
+      depthLessWrite: shared.depthLessWrite,
+      depthEqualNoWrite: shared.depthEqualNoWrite,
       meshVertBuf: meshVertBuf,
       meshIdxBuf: meshIdxBuf,
       shadowAtlas: shadowAtlas,

@@ -39,6 +39,9 @@ enum MetalTextureUploader {
         mipmapped: wantsMipmaps
       )
     {
+      if let grid = BackdropLuminanceProbe.extractLumaGrid(from: cgImage) {
+        TextureLumaCache.shared.store(grid, for: hdrRes.0)
+      }
       return hdrRes
     }
 
@@ -83,6 +86,9 @@ enum MetalTextureUploader {
     )
     if wantsMipmaps {
       generateMipmapsSync(for: texture, on: uploadQueue)
+    }
+    if let grid = BackdropLuminanceProbe.extractLumaGrid(from: cgImage) {
+      TextureLumaCache.shared.store(grid, for: texture)
     }
     return (texture, 1.0)
   }

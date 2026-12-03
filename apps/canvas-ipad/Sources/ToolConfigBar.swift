@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Concentric contextual tool configuration bar (GoodNotes-style 3 size presets, custom OKLCH palette, eraser mode).
 struct ToolConfigBar: View {
+  @Environment(\.colorScheme) private var colorScheme
   @Environment(ReviewStore.self) private var review: ReviewStore?
   @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
 
@@ -10,6 +11,8 @@ struct ToolConfigBar: View {
   @State private var editingEraserSlot: Int?
   @State private var showAddColor = false
   @State private var draftColor = Color(red: 0.42, green: 0.32, blue: 0.92)
+
+  private var isDark: Bool { colorScheme == .dark }
 
   var body: some View {
     ViewThatFits(in: .horizontal) {
@@ -31,50 +34,50 @@ struct ToolConfigBar: View {
   }
 
   private var inkConfigBar: some View {
-    FloatingBar {
-      ForEach(0..<3, id: \.self) { idx in
-        penPresetButton(idx: idx)
-      }
-
-      Divider().frame(height: 18)
-
-      ForEach(Array(bridge.colors.enumerated()), id: \.offset) { idx, oklch in
-        colorSwatchButton(idx: idx, oklch: oklch)
-      }
-
-      Button {
-        tooltipCoordinator?.dismiss()
-        showAddColor = true
-      } label: {
-        ContextIcon(.plus, size: 16, strokeWidth: 2.25)
-          .frame(width: 36, height: 36)
-          .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-      }
-      .buttonStyle(NativeTapButtonStyle())
-      .accessibilityLabel(review?.entry(id: "tool.add_color")?.template ?? "Add color")
-      .canvasHoverTooltip(
-        id: "tool_config.add_color",
-        label: review?.entry(id: "tool.add_color")?.template ?? "Add color",
-        placement: .top,
-        enabled: !showAddColor
-      )
-      .popover(isPresented: $showAddColor) {
-        VStack(spacing: 12) {
-          ColorPicker("New ink color", selection: $draftColor, supportsOpacity: false)
-            .font(.body.weight(.medium))
-          Button {
-            bridge.addColor(draftColor)
-            showAddColor = false
-          } label: {
-            CopyText(id: "tool.add_color", fallback: "Add color", bold: true, opticalCapTrim: true)
-              .frame(maxWidth: .infinity, minHeight: 36)
-              .foregroundStyle(Color(uiColor: .systemBackground))
-              .background(Color.primary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-          }
-          .buttonStyle(NativeTapButtonStyle())
+    HStack(spacing: 8) {
+      FloatingBar {
+        ForEach(0..<3, id: \.self) { idx in
+          penPresetButton(idx: idx)
         }
-        .padding(16)
-        .frame(width: 240)
+      }
+
+      FloatingBar {
+        ForEach(Array(bridge.colors.enumerated()), id: \.offset) { idx, oklch in
+          colorSwatchButton(idx: idx, oklch: oklch)
+        }
+
+        Button {
+          tooltipCoordinator?.dismiss()
+          showAddColor = true
+        } label: {
+          ContextIcon(.plus, size: 16, strokeWidth: 2.25)
+        }
+        .buttonStyle(ConcentricBarButtonStyle(active: false, horizontalPadding: 0, minWidth: 36))
+        .accessibilityLabel(review?.entry(id: "tool.add_color")?.template ?? "Add color")
+        .canvasHoverTooltip(
+          id: "tool_config.add_color",
+          label: review?.entry(id: "tool.add_color")?.template ?? "Add color",
+          placement: .top,
+          enabled: !showAddColor
+        )
+        .popover(isPresented: $showAddColor) {
+          VStack(spacing: 12) {
+            ColorPicker("New ink color", selection: $draftColor, supportsOpacity: false)
+              .font(.body.weight(.medium))
+            Button {
+              bridge.addColor(draftColor)
+              showAddColor = false
+            } label: {
+              CopyText(id: "tool.add_color", fallback: "Add color", bold: true, opticalCapTrim: true)
+                .frame(maxWidth: .infinity, minHeight: 36)
+                .foregroundStyle(DesignTokens.podActiveFg.color(isDark: isDark))
+                .surfacePodActive(cornerRadius: DesignTokens.radiusPodControl)
+            }
+            .buttonStyle(NativeTapButtonStyle())
+          }
+          .padding(16)
+          .frame(width: 240)
+        }
       }
     }
   }
@@ -91,19 +94,15 @@ struct ToolConfigBar: View {
         bridge.selectPenPreset(idx)
       }
     } label: {
-      ZStack {
-        Circle()
-          .fill(active ? Color(uiColor: .systemBackground) : Color.primary)
-          .frame(width: dotDiameter, height: dotDiameter)
-      }
-      .frame(width: 36, height: 36)
-      .background(
-        active ? Color.primary : Color.clear,
-        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-      )
-      .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+      Circle()
+        .fill(
+          active
+            ? DesignTokens.podActiveFg.color(isDark: isDark)
+            : DesignTokens.foreground.color(isDark: isDark)
+        )
+        .frame(width: dotDiameter, height: dotDiameter)
     }
-    .buttonStyle(NativeTapButtonStyle())
+    .buttonStyle(ConcentricBarButtonStyle(active: active, horizontalPadding: 0, minWidth: 36))
     .accessibilityLabel(String(format: "Pen %.1f pt", width))
     .canvasHoverTooltip(
       id: "tool_config.pen.\(idx)",
@@ -145,19 +144,9 @@ struct ToolConfigBar: View {
       tooltipCoordinator?.dismiss()
       bridge.selectColor(idx)
     } label: {
-      ZStack {
-        if active {
-          Circle()
-            .strokeBorder(Color.primary, lineWidth: 2)
-            .frame(width: 26, height: 26)
-        }
-        Circle()
-          .fill(oklch.swiftUIColor)
-          .overlay(Circle().strokeBorder(Color.primary.opacity(0.18), lineWidth: 0.75))
-          .frame(width: 19, height: 19)
-      }
-      .frame(width: 36, height: 36)
-      .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+      CeramicColorSwatch(color: oklch, selected: active, size: 19)
+        .frame(width: 36, height: 36)
+        .contentShape(RoundedRectangle(cornerRadius: DesignTokens.radiusPodControl, style: .continuous))
     }
     .buttonStyle(NativeTapButtonStyle())
     .accessibilityLabel("Ink color \(idx + 1)")
@@ -169,38 +158,40 @@ struct ToolConfigBar: View {
   }
 
   private var eraserConfigBar: some View {
-    FloatingBar {
-      ForEach(0..<3, id: \.self) { idx in
-        eraserPresetButton(idx: idx)
+    HStack(spacing: 8) {
+      FloatingBar {
+        ForEach(0..<3, id: \.self) { idx in
+          eraserPresetButton(idx: idx)
+        }
       }
 
-      Divider().frame(height: 18)
+      FloatingBar {
+        Button {
+          tooltipCoordinator?.dismiss()
+          bridge.setEraserMode(.vectorSplit)
+        } label: {
+          CopyText(id: "eraser.mode_pixel", fallback: "Pixel", opticalCapTrim: true)
+        }
+        .buttonStyle(ConcentricBarButtonStyle(active: bridge.eraserMode == .vectorSplit))
+        .canvasHoverTooltip(
+          id: "tool_config.eraser.pixel",
+          label: "Erase parts of strokes",
+          placement: .top
+        )
 
-      Button {
-        tooltipCoordinator?.dismiss()
-        bridge.setEraserMode(.vectorSplit)
-      } label: {
-        CopyText(id: "eraser.mode_pixel", fallback: "Pixel", opticalCapTrim: true)
+        Button {
+          tooltipCoordinator?.dismiss()
+          bridge.setEraserMode(.wholeStroke)
+        } label: {
+          CopyText(id: "eraser.mode_stroke", fallback: "Stroke", opticalCapTrim: true)
+        }
+        .buttonStyle(ConcentricBarButtonStyle(active: bridge.eraserMode == .wholeStroke))
+        .canvasHoverTooltip(
+          id: "tool_config.eraser.stroke",
+          label: "Erase whole strokes",
+          placement: .top
+        )
       }
-      .buttonStyle(ConcentricBarButtonStyle(active: bridge.eraserMode == .vectorSplit))
-      .canvasHoverTooltip(
-        id: "tool_config.eraser.pixel",
-        label: "Erase parts of strokes",
-        placement: .top
-      )
-
-      Button {
-        tooltipCoordinator?.dismiss()
-        bridge.setEraserMode(.wholeStroke)
-      } label: {
-        CopyText(id: "eraser.mode_stroke", fallback: "Stroke", opticalCapTrim: true)
-      }
-      .buttonStyle(ConcentricBarButtonStyle(active: bridge.eraserMode == .wholeStroke))
-      .canvasHoverTooltip(
-        id: "tool_config.eraser.stroke",
-        label: "Erase whole strokes",
-        placement: .top
-      )
     }
   }
 
@@ -216,22 +207,16 @@ struct ToolConfigBar: View {
         bridge.selectEraserPreset(idx)
       }
     } label: {
-      ZStack {
-        Circle()
-          .strokeBorder(
-            active ? Color(uiColor: .systemBackground) : Color.primary,
-            lineWidth: 1.75
-          )
-          .frame(width: ringDiameter, height: ringDiameter)
-      }
-      .frame(width: 36, height: 36)
-      .background(
-        active ? Color.primary : Color.clear,
-        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-      )
-      .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+      Circle()
+        .strokeBorder(
+          active
+            ? DesignTokens.podActiveFg.color(isDark: isDark)
+            : DesignTokens.foreground.color(isDark: isDark),
+          lineWidth: 1.75
+        )
+        .frame(width: ringDiameter, height: ringDiameter)
     }
-    .buttonStyle(NativeTapButtonStyle())
+    .buttonStyle(ConcentricBarButtonStyle(active: active, horizontalPadding: 0, minWidth: 36))
     .accessibilityLabel("Eraser \(Int(radius.rounded())) pt")
     .canvasHoverTooltip(
       id: "tool_config.eraser.\(idx)",

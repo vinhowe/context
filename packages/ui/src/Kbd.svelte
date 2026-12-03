@@ -6,9 +6,9 @@
     variants: {
       variant: {
         default:
-          "h-4 min-w-4 gap-0.5 rounded-sm border border-border/75 bg-muted/65 px-1 text-3xs in-data-[slot=button]:ml-0.5 in-data-[variant=default]:border-primary-foreground/20 in-data-[variant=default]:bg-primary-foreground/12 in-data-[variant=default]:text-primary-foreground/80 [&_svg:not([class*='size-'])]:size-2.5",
+          "h-4 min-w-4 gap-0.5 rounded-sm border border-(--separator-color) bg-muted/65 px-1 text-3xs in-data-[slot=button]:ml-0.5 in-data-[variant=default]:border-primary-foreground/20 in-data-[variant=default]:bg-primary-foreground/12 in-data-[variant=default]:text-primary-foreground/80 [&_svg:not([class*='size-'])]:size-2.5",
         keycap:
-          "h-5 min-w-5 rounded-sm border border-border bg-muted/75 px-1.5 text-2xs shadow-[0_1px_0_var(--color-border)] [&_svg:not([class*='size-'])]:size-3",
+          "h-5 min-w-5 rounded-sm border border-(--separator-color) bg-muted/75 px-1.5 text-2xs shadow-[0_1px_0_var(--separator-color)] [&_svg:not([class*='size-'])]:size-3",
         muted: "h-5 min-w-5 gap-1 rounded-xs bg-muted px-1 text-3xs [&_svg:not([class*='size-'])]:size-3",
       },
     },

@@ -176,9 +176,9 @@
   {/if}
 {/snippet}
 
-<FloatingSurface kind="menu" class="flex max-h-full flex-col overflow-hidden">
+<FloatingSurface kind="palette" class="flex max-h-full flex-col">
   {#if cycle !== undefined}
-    <div class="flex items-center gap-1 border-b border-pod-border px-2 py-1 text-[0.625rem] text-muted-foreground">
+    <div class="flex items-center gap-1 border-b border-pod-border px-2.5 py-1 text-[0.625rem] text-muted-foreground">
       <Copy id="sidebar.switcher.cycle_prefix" />
       <Keys keys="⌥" class="h-3.5" />
       <Copy id="sidebar.switcher.cycle_suffix" />
@@ -190,12 +190,12 @@
       {onkeydown}
       placeholder={picker.prompt ? copyPlainRef(picker.prompt) : ""}
       spellcheck="false"
-      class="border-b border-pod-border bg-transparent px-2 py-1.5 text-[13px]/relaxed text-foreground outline-none placeholder:text-muted-foreground {draftPlaceholder(
+      class="border-b border-pod-border bg-transparent px-2.5 py-1.5 text-[13px]/relaxed text-foreground outline-none placeholder:text-muted-foreground {draftPlaceholder(
         picker.prompt?.copy,
       )}"
     />
   {/if}
-  <div bind:this={list} {onscroll} class="scroll-quiet min-h-0 flex-1 overflow-y-auto pt-1">
+  <div bind:this={list} {onscroll} class="scroll-quiet min-h-0 flex-1 overflow-y-auto p-1">
     {#each shown as row, i (row.kind === "thread" ? row.entry.id : row.kind)}
       <button
         type="button"
@@ -227,7 +227,7 @@
   </div>
   {#if picker.alt}
     <div
-      class="flex items-center gap-1 border-t border-pod-border px-2 pt-1 pb-0.5 text-[0.625rem] text-muted-foreground/70"
+      class="flex items-center gap-1 border-t border-pod-border px-2.5 py-1 text-[0.625rem] text-muted-foreground/70"
     >
       <Keys keys="⌥↵" class="h-3.5" /><Copy
         id={picker.alt.hint.copy}

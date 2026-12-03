@@ -146,14 +146,14 @@
   <dialog
     bind:this={dialogEl}
     aria-label="Command Palette"
-    class="fixed inset-0 m-0 hidden h-full max-h-none w-full max-w-none items-start justify-center overflow-hidden border-0 bg-transparent px-3 pt-[max(1rem,min(3.5rem,12dvh),env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-inherit open:flex sm:px-4 backdrop:bg-foreground/15 backdrop:backdrop-blur-[2px]"
+    class="fixed inset-0 m-0 hidden h-full max-h-none w-full max-w-none items-start justify-center overflow-hidden border-0 bg-transparent px-3 pt-[max(1rem,min(3.5rem,12dvh),env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-inherit open:flex sm:px-4 backdrop:bg-background/55 backdrop:backdrop-blur-[2px]"
     oncancel={handleCancel}
     onclose={handleNativeClose}
     onpointerdown={handleBackdropPointerDown}
     onkeydown={handleKeyDown}
   >
-    <FloatingSurface kind="menu" class="flex max-h-full w-full max-w-md flex-col overflow-hidden">
-      <div class="flex h-9 shrink-0 items-center gap-2 border-b border-pod-border px-2.5">
+    <FloatingSurface kind="palette" class="flex max-h-full w-full max-w-md flex-col">
+      <div class="flex h-10 shrink-0 items-center gap-2 border-b border-pod-border px-3">
         <Icon name="search" class="size-3.5 shrink-0 text-muted-foreground" />
         <input
           bind:this={inputEl}
@@ -165,7 +165,7 @@
         <Kbd><span>Esc</span></Kbd>
       </div>
 
-      <div class="min-h-0 max-h-72 flex-1 overflow-y-auto pt-1" role="menu">
+      <div class="min-h-0 max-h-72 flex-1 overflow-y-auto p-1" role="menu">
         {#if items.length === 0}
           <div class="px-3 py-6 text-center text-xs text-muted-foreground">
             <Copy id={searching ? "search.searching" : isGuest ? "palette.empty" : "search.empty"} />

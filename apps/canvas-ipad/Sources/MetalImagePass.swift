@@ -39,7 +39,7 @@ final class MetalImagePass {
   private let liveWidgetTiles = MetalLiveWidgetTileStore()
   private var quadBuffers: [MTLBuffer?] = [nil, nil, nil]
   private var activeQuadSlot: Int = 0
-  private var resolvedTextures: [MTLTexture] = []
+  var resolvedTextures: [MTLTexture] = []
   private var textureHeadrooms: [ObjectIdentifier: Float] = [:]
   private var lastReportedStatuses: [String: String] = [:]
   nonisolated(unsafe) private var memoryWarningObserver: NSObjectProtocol?
@@ -136,9 +136,7 @@ final class MetalImagePass {
       onSetHeadroom: { [weak self] tex, headroom in
         self?.textureHeadrooms[ObjectIdentifier(tex)] = headroom
       },
-      onRemoveHeadroom: { [weak self] tex in
-        self?.textureHeadrooms.removeValue(forKey: ObjectIdentifier(tex))
-      }
+      onRemoveHeadroom: { [weak self] tex in self?.evictTextureMeta(tex) }
     )
 
     self.pdfSnapshotCache = MetalPdfSnapshotCache(
@@ -154,9 +152,7 @@ final class MetalImagePass {
       onSetHeadroom: { [weak self] tex, headroom in
         self?.textureHeadrooms[ObjectIdentifier(tex)] = headroom
       },
-      onRemoveHeadroom: { [weak self] tex in
-        self?.textureHeadrooms.removeValue(forKey: ObjectIdentifier(tex))
-      }
+      onRemoveHeadroom: { [weak self] tex in self?.evictTextureMeta(tex) }
     )
 
     self.memoryWarningObserver = NotificationCenter.default.addObserver(
@@ -194,9 +190,7 @@ final class MetalImagePass {
       isLinearTarget: isLinearTarget
     ) { [weak self] tex, headroom, prevTex in
       guard let self else { return }
-      if let prevTex, ObjectIdentifier(prevTex) != ObjectIdentifier(tex) {
-        self.textureHeadrooms.removeValue(forKey: ObjectIdentifier(prevTex))
-      }
+      if let prevTex, ObjectIdentifier(prevTex) != ObjectIdentifier(tex) { self.evictTextureMeta(prevTex) }
       self.textureHeadrooms[ObjectIdentifier(tex)] = headroom
       self.onNeedsRedraw()
     }
@@ -204,10 +198,13 @@ final class MetalImagePass {
 
   func retainLiveWidgetTiles(_ activeIds: Set<String>) {
     let evicted = liveWidgetTiles.retainOnly(activeIds)
-    for tex in evicted {
-      textureHeadrooms.removeValue(forKey: ObjectIdentifier(tex))
-    }
+    for tex in evicted { evictTextureMeta(tex) }
     if !evicted.isEmpty { onNeedsRedraw() }
+  }
+
+  private func evictTextureMeta(_ tex: MTLTexture) {
+    textureHeadrooms.removeValue(forKey: ObjectIdentifier(tex))
+    TextureLumaCache.shared.remove(for: tex)
   }
 
   func debugStoreLiveWidgetTile(nodeId: String, texture: MTLTexture, uvRect: LiveWidgetUvRect) {

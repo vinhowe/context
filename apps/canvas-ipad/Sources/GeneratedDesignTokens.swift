@@ -109,7 +109,7 @@ enum DesignTokens {
   )
   static let podHover = DesignTokenColor(
     light: .init(r: 0, g: 0, b: 0, a: 0.05),
-    dark: .init(r: 1, g: 1, b: 1, a: 0.07)
+    dark: .init(r: 1, g: 1, b: 1, a: 0.09)
   )
   static let podRimTop = DesignTokenColor(
     light: .init(r: 1, g: 1, b: 1, a: 1),

@@ -55,12 +55,12 @@
   }}
 >
   <FloatingSurface
-    kind="menu"
-    class="flex h-fit max-h-[60vh] w-[min(34rem,92vw)] flex-col overflow-hidden"
+    kind="palette"
+    class="flex h-fit max-h-[60vh] w-[min(34rem,92vw)] flex-col"
     role="listbox"
     aria-label={plain(picker.title)}
   >
-    <div class="flex h-9 shrink-0 items-center gap-2 border-b border-pod-border px-2.5">
+    <div class="flex h-9 shrink-0 items-center gap-2 border-b border-pod-border px-3">
       <Icon name="search" class="size-3.5 text-muted-foreground" />
       <span class="text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase">
         <Text text={picker.title} />
@@ -79,7 +79,7 @@
         </span>
       {/if}
     </div>
-    <div class="min-h-0 overflow-y-auto py-1" bind:this={list}>
+    <div class="min-h-0 overflow-y-auto p-1" bind:this={list}>
       {#each matches as match, at (`${match.item.value}#${at}`)}
         <button
           type="button"
@@ -128,7 +128,7 @@
       {/each}
     </div>
     <div
-      class="flex h-7 shrink-0 items-center gap-3 border-t border-pod-border px-2.5 text-[0.625rem] text-muted-foreground"
+      class="flex h-7 shrink-0 items-center gap-3 border-t border-pod-border px-3 text-[0.625rem] text-muted-foreground"
     >
       <span class="flex items-center gap-1">
         <Kbd><Icon name="arrow-up" /></Kbd><Kbd><Icon name="arrow-down" /></Kbd><Text

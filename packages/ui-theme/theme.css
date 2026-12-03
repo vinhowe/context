@@ -116,7 +116,7 @@
   /* Sculpted floating chrome material ladder (pure achromatic OKLCH, C = 0; Porcelain <-> Obsidian) */
   --color-pod: light-dark(oklch(1 0 0 / 0.94), oklch(0.22 0 0 / 0.88));
   --color-pod-border: light-dark(oklch(0 0 0 / 0.14), oklch(1 0 0 / 0.11));
-  --color-pod-hover: light-dark(oklch(0 0 0 / 0.05), oklch(1 0 0 / 0.07));
+  --color-pod-hover: light-dark(oklch(0 0 0 / 0.05), oklch(1 0 0 / 0.09));
   --color-pod-rim-top: light-dark(oklch(1 0 0), oklch(1 0 0 / 0.09));
   --color-pod-rim-bottom: light-dark(oklch(0 0 0 / 0.04), oklch(0 0 0 / 0));
   --color-pod-shadow-ambient: light-dark(oklch(0 0 0 / 0.1), oklch(0 0 0 / 0.52));

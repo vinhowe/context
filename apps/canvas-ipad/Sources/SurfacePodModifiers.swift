@@ -185,3 +185,52 @@ extension View {
     modifier(SurfacePodInvertedModifier(cornerRadius: cornerRadius))
   }
 }
+
+/// Ceramic color swatch matching Web `<ColorSwatch>` / `.surface-ceramic-swatch`:
+/// Display P3 OKLCH fill, top-left studio radial specular sheen, top/bottom ceramic rim,
+/// grounded shadow, and crisp active selection ring.
+struct CeramicColorSwatch: View {
+  @Environment(\.colorScheme) private var colorScheme
+
+  let color: OklchColor
+  let selected: Bool
+  var size: CGFloat = 19
+
+  private var isDark: Bool { colorScheme == .dark }
+
+  var body: some View {
+    ZStack {
+      if selected {
+        Circle()
+          .strokeBorder(DesignTokens.foreground.color(isDark: isDark), lineWidth: 2)
+          .frame(width: size + 7, height: size + 7)
+      }
+      Circle()
+        .fill(color.swiftUIColor)
+        .overlay {
+          Circle()
+            .fill(
+              RadialGradient(
+                colors: [Color.white.opacity(0.34), Color.white.opacity(0.0)],
+                center: UnitPoint(x: 0.32, y: 0.28),
+                startRadius: 0,
+                endRadius: size * 0.62
+              )
+            )
+        }
+        .overlay {
+          Circle()
+            .strokeBorder(
+              LinearGradient(
+                colors: [Color.white.opacity(0.36), Color.clear, Color.black.opacity(0.24)],
+                startPoint: .top,
+                endPoint: .bottom
+              ),
+              lineWidth: 1
+            )
+        }
+        .shadow(color: Color.black.opacity(0.18), radius: 1.5, y: 1)
+        .frame(width: size, height: size)
+    }
+  }
+}

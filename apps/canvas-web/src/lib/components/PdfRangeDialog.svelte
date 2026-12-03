@@ -84,7 +84,7 @@
     bind:this={dialogEl}
     aria-labelledby={titleId}
     aria-describedby={bodyId}
-    class="fixed inset-0 m-0 hidden h-full max-h-none w-full max-w-none items-start justify-center overflow-y-auto border-0 bg-transparent px-4 pt-[max(2.5rem,12vh,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-inherit open:flex backdrop:bg-foreground/15 backdrop:backdrop-blur-[2px]"
+    class="fixed inset-0 m-0 hidden h-full max-h-none w-full max-w-none items-start justify-center overflow-y-auto border-0 bg-transparent px-4 pt-[max(2.5rem,12vh,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-inherit open:flex backdrop:bg-background/55 backdrop:backdrop-blur-[2px]"
     oncancel={handleCancel}
     onclose={handleNativeClose}
     onpointerdown={handleBackdropPointerDown}

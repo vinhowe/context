@@ -223,15 +223,9 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     cmdBuf.present(drawable)
     committed = true
     cmdBuf.commit()
-
+    bridge.logoBackdrop.sampleIfDue(now: t0, frame: frame, isDark: isDark, imagePass: imagePass)
     let cpuEncodeMs = (CACurrentMediaTime() - t0) * 1000.0
-    recordFrameMetrics(
-      now: t0,
-      prepMs: prepMs,
-      cpuEncodeMs: cpuEncodeMs,
-      zoom: Double(frame.zoom),
-      preferredFps: view.preferredFramesPerSecond
-    )
+    recordFrameMetrics(now: t0, prepMs: prepMs, cpuEncodeMs: cpuEncodeMs, zoom: Double(frame.zoom), preferredFps: view.preferredFramesPerSecond)
 
     let edrSettling = t0 < edrSettleUntil
     if !isActivelyInteracting && !edrSettling && (t0 - lastActivityTime) >= idlePauseDelaySec {
