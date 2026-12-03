@@ -98,6 +98,7 @@ void describe("canvas-share-worker blob proxy", () => {
     assert.equal(getRes.headers.get("Content-Length"), "8");
     assert.equal(getRes.headers.get("Cache-Control"), "private, no-store");
     assert.equal(getRes.headers.get("X-Content-Type-Options"), "nosniff");
+    assert.equal(getRes.headers.get("Content-Security-Policy"), "sandbox; default-src 'none'");
     assert.equal(getRes.headers.get("X-Robots-Tag"), "noindex, nofollow");
     assert.equal(getRes.headers.get("Referrer-Policy"), "no-referrer");
     const bytes = new Uint8Array(await getRes.arrayBuffer());

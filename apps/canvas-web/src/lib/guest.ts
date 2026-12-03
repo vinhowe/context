@@ -160,6 +160,8 @@ export async function resolveBootSession(): Promise<ResolvedBootSession> {
 /** Fetch the guest's board-scoped MCP URL and Bearer token on demand from the edge session endpoint. */
 export async function fetchGuestMcpConfig(): Promise<GuestMcpConfig> {
   const res = await fetch(canvasApiUrl("/api/session/mcp"), {
+    method: "POST",
+    credentials: "same-origin",
     cache: "no-store",
     headers: { Accept: "application/json" },
   });

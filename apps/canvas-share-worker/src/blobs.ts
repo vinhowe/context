@@ -32,6 +32,7 @@ function buildOriginBlobHeaders(claims: ShareClaims, env: WorkerEnv): Headers {
 function buildBlobResponseHeaders(upstreamHeaders: Headers): Headers {
   const headers = noStoreHeaders();
   headers.set("Cache-Control", "private, no-store");
+  headers.set("Content-Security-Policy", "sandbox; default-src 'none'");
   headers.set("Content-Type", upstreamHeaders.get("Content-Type") ?? "application/octet-stream");
   const contentLength = upstreamHeaders.get("Content-Length");
   if (contentLength !== null) {

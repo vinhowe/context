@@ -128,6 +128,8 @@ void describe("canvas-share-worker", () => {
     const env = makeEnv();
     const unauth = await handleWorkerRequest(new Request("https://share.example.test/"), env, { nowSecs: NOW });
     assert.equal(unauth.status, 401);
+    assert.equal(unauth.headers.get("X-Frame-Options"), "DENY");
+    assert.ok(unauth.headers.get("Content-Security-Policy")?.includes("frame-ancestors 'none'"));
 
     const token = await signShareTokenFromSeed(sampleClaims(), TEST_SEED_B64);
     const entry = await handleWorkerRequest(new Request(`https://share.example.test/s/${token}`), env, {
@@ -150,6 +152,8 @@ void describe("canvas-share-worker", () => {
     );
     assert.equal(doc.status, 200);
     assert.equal(doc.headers.get("Cache-Control"), "no-store");
+    assert.equal(doc.headers.get("X-Frame-Options"), "DENY");
+    assert.equal(doc.headers.get("Content-Security-Policy"), "frame-ancestors 'none'");
   });
 
   void it("enforces board scoping, revocation, and strict WS header allowlist", async () => {
@@ -164,11 +168,29 @@ void describe("canvas-share-worker", () => {
       return Promise.resolve(new Response("ok", { status: 200 }));
     };
 
+    // Missing or sibling-subdomain Origin WS rejected with 403 (CSWSH defense).
+    const siblingOriginWs = await handleWorkerRequest(
+      new Request("https://share.example.test/ws/board/board-a", {
+        headers: {
+          Upgrade: "websocket",
+          Origin: "https://other.example.test",
+          "Sec-Fetch-Site": "same-site",
+          Cookie: `${SHARE_COOKIE_NAME}=${token}`,
+        },
+      }),
+      env,
+      { nowSecs: NOW, originFetch: mockFetch },
+    );
+    assert.equal(siblingOriginWs.status, 403);
+    assert.equal(capturedUrl, "");
+
     // Cross-board WS rejected with 403 and never touches originFetch.
     const wrongBoard = await handleWorkerRequest(
       new Request("https://share.example.test/ws/board/board-b", {
         headers: {
           Upgrade: "websocket",
+          Origin: "https://share.example.test",
+          "Sec-Fetch-Site": "same-origin",
           Cookie: `${SHARE_COOKIE_NAME}=${token}`,
         },
       }),
@@ -183,6 +205,8 @@ void describe("canvas-share-worker", () => {
       new Request("https://share.example.test/ws/board/board-a", {
         headers: {
           Upgrade: "websocket",
+          Origin: "https://share.example.test",
+          "Sec-Fetch-Site": "same-origin",
           Connection: "Upgrade",
           "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
           "Sec-WebSocket-Version": "13",
@@ -286,7 +310,7 @@ void describe("canvas-share-worker", () => {
     );
     assert.equal(noScope.status, 403);
 
-    // Oversized body fails with 413 before hitting origin.
+    // Oversized body fails with 413 before hitting origin (both buffered and streaming without Content-Length).
     const huge = await handleWorkerRequest(
       new Request("https://share.example.test/mcp", {
         method: "POST",
@@ -297,6 +321,21 @@ void describe("canvas-share-worker", () => {
       { nowSecs: NOW },
     );
     assert.equal(huge.status, 413);
+
+    const streamedOversize = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(150 * 1024));
+        controller.enqueue(new Uint8Array(150 * 1024));
+        controller.close();
+      },
+    });
+    const streamedReq = new Request("https://share.example.test/mcp", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${pqToken}`, "Content-Type": "application/json" },
+      body: streamedOversize,
+      duplex: "half",
+    });
+    assert.equal((await handleWorkerRequest(streamedReq, env, { nowSecs: NOW })).status, 413);
 
     // Valid Bearer v2 MCP token proxies with strict Layer-4 headers.
     let capturedUrl = "";
@@ -360,9 +399,24 @@ void describe("canvas-share-worker", () => {
     assert.equal(sessBody.mcp, true);
     assert.equal("token" in sessBody, false);
 
+    const getMcpCfgRes = await handleWorkerRequest(
+      new Request("https://share.example.test/api/session/mcp", {
+        method: "GET",
+        headers: { Cookie: `${SHARE_COOKIE_NAME}=${pqToken}`, "Sec-Fetch-Site": "same-origin" },
+      }),
+      env,
+      { nowSecs: NOW },
+    );
+    assert.equal(getMcpCfgRes.status, 405);
+
     const mcpCfgRes = await handleWorkerRequest(
       new Request("https://share.example.test/api/session/mcp", {
-        headers: { Cookie: `${SHARE_COOKIE_NAME}=${pqToken}`, "Sec-Fetch-Site": "same-origin" },
+        method: "POST",
+        headers: {
+          Cookie: `${SHARE_COOKIE_NAME}=${pqToken}`,
+          "Sec-Fetch-Site": "same-origin",
+          Origin: "https://share.example.test",
+        },
       }),
       env,
       { nowSecs: NOW },
@@ -376,8 +430,19 @@ void describe("canvas-share-worker", () => {
       exp: NOW + 3600,
     });
 
+    const missingFetchSiteRes = await handleWorkerRequest(
+      new Request("https://share.example.test/api/session/mcp", {
+        method: "POST",
+        headers: { Cookie: `${SHARE_COOKIE_NAME}=${pqToken}` },
+      }),
+      env,
+      { nowSecs: NOW },
+    );
+    assert.equal(missingFetchSiteRes.status, 403);
+
     const crossSiteRes = await handleWorkerRequest(
       new Request("https://share.example.test/api/session/mcp", {
+        method: "POST",
         headers: { Cookie: `${SHARE_COOKIE_NAME}=${pqToken}`, "Sec-Fetch-Site": "cross-site" },
       }),
       env,
@@ -387,6 +452,7 @@ void describe("canvas-share-worker", () => {
 
     const noMcpCfgRes = await handleWorkerRequest(
       new Request("https://share.example.test/api/session/mcp", {
+        method: "POST",
         headers: { Cookie: `${SHARE_COOKIE_NAME}=${nonMcpToken}`, "Sec-Fetch-Site": "same-origin" },
       }),
       env,

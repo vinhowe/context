@@ -44,6 +44,35 @@ function buildOriginMcpHeaders(claims: ShareClaims, env: WorkerEnv): Headers {
   return headers;
 }
 
+async function readBoundedBody(request: Request, maxBytes: number): Promise<ArrayBuffer | null> {
+  if (!request.body) return new ArrayBuffer(0);
+  const reader = (request.body as ReadableStream<unknown>).getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const step = await reader.read();
+      if (step.done) break;
+      if (!(step.value instanceof Uint8Array)) continue;
+      total += step.value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(step.value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return merged.buffer;
+}
+
 /** Proxy board-scoped `POST /mcp` for Bearer-authenticated share tokens with `mcp: true` (never accepts cookies). */
 export async function handleGuestMcp(request: Request, ctx: RequestContext): Promise<Response> {
   const token = readBearerToken(request.headers.get("Authorization"));
@@ -64,8 +93,8 @@ export async function handleGuestMcp(request: Request, ctx: RequestContext): Pro
   if (Number.isFinite(contentLen) && contentLen > MAX_MCP_BODY_BYTES) {
     return mcpErrorResponse(413, -32000, "request body exceeds 256 KB limit");
   }
-  const bodyBuf = await request.arrayBuffer();
-  if (bodyBuf.byteLength > MAX_MCP_BODY_BYTES) {
+  const bodyBuf = await readBoundedBody(request, MAX_MCP_BODY_BYTES);
+  if (bodyBuf === null) {
     return mcpErrorResponse(413, -32000, "request body exceeds 256 KB limit");
   }
 

@@ -72,7 +72,11 @@ export function noStoreHeaders(extra?: Record<string, string>): Headers {
 }
 
 function unauthorizedPage(message: string, clearCookie = false): Response {
-  const headers = noStoreHeaders({ "Content-Type": "text/html; charset=utf-8" });
+  const headers = noStoreHeaders({
+    "Content-Type": "text/html; charset=utf-8",
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+  });
   if (clearCookie) headers.set("Set-Cookie", clearShareCookie());
   const html = `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Access Required</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#111;color:#eee}main{max-width:26rem;padding:1.5rem;border:1px solid #333;border-radius:12px}h1{font-size:1rem;margin:0 0 .5rem}p{font-size:.875rem;color:#aaa;margin:0}</style><main><h1>Share link required</h1><p>${message}</p></main>`;
   return new Response(html, { status: 401, headers });
@@ -156,7 +160,11 @@ async function handleSessionApi(request: Request, env: WorkerEnv, nowSecs: numbe
 
 async function handleSessionMcpApi(request: Request, url: URL, env: WorkerEnv, nowSecs: number): Promise<Response> {
   const fetchSite = request.headers.get("Sec-Fetch-Site");
-  if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") {
+  if (fetchSite !== "same-origin") {
+    return jsonResponse({ error: "forbidden" }, 403);
+  }
+  const origin = request.headers.get("Origin");
+  if (origin !== null && origin !== url.origin) {
     return jsonResponse({ error: "forbidden" }, 403);
   }
   const token = readShareCookie(request.headers.get("Cookie"));
@@ -207,9 +215,18 @@ export function isOriginConfigured(env: WorkerEnv): boolean {
   return Boolean(env.ORIGIN_HOST && env.CF_ACCESS_CLIENT_ID && env.CF_ACCESS_CLIENT_SECRET && env.ORIGIN_SHARED_SECRET);
 }
 
-async function handleBoardWs(request: Request, boardIdRaw: string, ctx: RequestContext): Promise<Response> {
+function isSameOriginWsRequest(request: Request, url: URL): boolean {
+  if (request.headers.get("Origin") !== url.origin) return false;
+  const fetchSite = request.headers.get("Sec-Fetch-Site");
+  return fetchSite === null || fetchSite === "same-origin";
+}
+
+async function handleBoardWs(request: Request, url: URL, boardIdRaw: string, ctx: RequestContext): Promise<Response> {
   if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
     return new Response("Upgrade required", { status: 426, headers: noStoreHeaders() });
+  }
+  if (!isSameOriginWsRequest(request, url)) {
+    return new Response("Forbidden", { status: 403, headers: noStoreHeaders() });
   }
   if (!isValidBoardId(boardIdRaw)) {
     return new Response("Invalid board", { status: 400, headers: noStoreHeaders() });
@@ -243,6 +260,8 @@ async function handleDocument(request: Request, url: URL, env: WorkerEnv, nowSec
   headers.set("X-Robots-Tag", "noindex, nofollow");
   headers.set("Referrer-Policy", "no-referrer");
   headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("Content-Security-Policy", "frame-ancestors 'none'");
   return new Response(assetResp.body, { status: assetResp.status, headers });
 }
 
@@ -255,9 +274,11 @@ async function dispatchAllowedPath(request: Request, url: URL, ctx: RequestConte
   const shareToken = stripPrefix(path, "/s/");
   if (shareToken) return handleShareEntry(shareToken, ctx.env, ctx.nowSecs);
   if (path === "/api/session") return handleSessionApi(request, ctx.env, ctx.nowSecs);
-  if (path === "/api/session/mcp") return handleSessionMcpApi(request, url, ctx.env, ctx.nowSecs);
+  if (path === "/api/session/mcp") {
+    return new Response("Method not allowed", { status: 405, headers: noStoreHeaders({ Allow: "POST" }) });
+  }
   const wsBoard = stripPrefix(path, "/ws/board/");
-  if (wsBoard) return handleBoardWs(request, wsBoard, ctx);
+  if (wsBoard) return handleBoardWs(request, url, wsBoard, ctx);
   const blobHash = stripPrefix(path, "/api/blobs/");
   if (blobHash) return handleBlobProxy(request, url, blobHash, ctx);
   const snapBoard = stripPrefix(path, "/api/snapshot/");
@@ -266,6 +287,12 @@ async function dispatchAllowedPath(request: Request, url: URL, ctx: RequestConte
     return handleDocument(request, url, ctx.env, ctx.nowSecs);
   }
   return new Response("Not found", { status: 404, headers: noStoreHeaders() });
+}
+
+function dispatchPostPath(request: Request, url: URL, ctx: RequestContext): Promise<Response> | null {
+  if (url.pathname === "/mcp") return handleGuestMcp(request, ctx);
+  if (url.pathname === "/api/session/mcp") return handleSessionMcpApi(request, url, ctx.env, ctx.nowSecs);
+  return null;
 }
 
 export async function handleWorkerRequest(
@@ -280,8 +307,9 @@ export async function handleWorkerRequest(
     nowSecs: opts?.nowSecs ?? Math.floor(Date.now() / 1000),
     originFetch,
   };
-  if (request.method === "POST" && url.pathname === "/mcp") {
-    return handleGuestMcp(request, ctx);
+  if (request.method === "POST") {
+    const postRes = dispatchPostPath(request, url, ctx);
+    if (postRes) return postRes;
   }
   if (request.method !== "GET" && request.method !== "HEAD") {
     return new Response("Method not allowed", { status: 405, headers: noStoreHeaders() });
