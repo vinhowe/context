@@ -1,4 +1,4 @@
-use super::widgets_media::{alloc_monotonic_z_orders, parse_z_suffix};
+use super::media::{alloc_monotonic_z_orders, parse_z_suffix};
 use super::*;
 use canvas_schema::{BlobHash, Command, MediaSource, Node, NodeId, NodeKind};
 use core::ffi::c_char;

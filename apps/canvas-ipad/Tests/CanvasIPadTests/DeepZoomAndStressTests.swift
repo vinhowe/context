@@ -391,4 +391,83 @@ final class DeepZoomAndStressTests: XCTestCase {
     )
     XCTAssertFalse(WidgetSnapshotUrlSafety.isSafeSnapshotDataUrl("data:image/svg+xml;base64,PHN2Zz4="))
   }
+
+  @MainActor
+  func testPrepareFrameSkipsWidgetJsonDecodeDuringPanAndSteadyFrames() {
+    let bridge = CanvasEngineBridge(boardId: "test-widget-120hz-gate", autoStartSync: false)
+    defer { bridge.dispose() }
+    _ = bridge.runAction(id: "insert.widget", viewportW: 1024, viewportH: 768)
+    _ = bridge.prepareFrame(viewportW: 1024, viewportH: 768)
+    XCTAssertEqual(bridge.renderedWidgets.count, 1)
+    let wid = bridge.renderedWidgets[0].node_id
+    bridge.updateWidgetRuntime(
+      nodeId: wid,
+      snapshotDataUrl: "data:image/png;base64,iVBORw0KGgo=",
+      errorMessage: nil
+    )
+
+    bridge.liveWidgetTileBridge.debugWidgetRefreshCount = 0
+    _ = bridge.prepareFrame(viewportW: 1024, viewportH: 768)
+    XCTAssertEqual(bridge.liveWidgetTileBridge.debugWidgetRefreshCount, 1)
+    XCTAssertNil(
+      bridge.renderedWidgets.first?.snapshot_data_url,
+      "Overlay widget JSON must omit snapshot_data_url (MetalImagePass reads it via epoch-cached image_assets)"
+    )
+
+    // Identical settled frames must not re-decode widget JSON.
+    _ = bridge.prepareFrame(viewportW: 1024, viewportH: 768)
+    _ = bridge.prepareFrame(viewportW: 1024, viewportH: 768)
+    XCTAssertEqual(bridge.liveWidgetTileBridge.debugWidgetRefreshCount, 1)
+
+    // Active pan/zoom frames with no active interactive widget must skip widget JSON decode completely.
+    bridge.isInteractingForFrameBudget = true
+    for _ in 0..<10 {
+      bridge.pan(dx: 12, dy: 8)
+      _ = bridge.prepareFrame(viewportW: 1024, viewportH: 768)
+    }
+    XCTAssertEqual(bridge.liveWidgetTileBridge.debugWidgetRefreshCount, 1)
+
+    // Settling after gesture refreshes once, then stays cached.
+    bridge.isInteractingForFrameBudget = false
+    _ = bridge.prepareFrame(viewportW: 1024, viewportH: 768)
+    _ = bridge.prepareFrame(viewportW: 1024, viewportH: 768)
+    XCTAssertEqual(bridge.liveWidgetTileBridge.debugWidgetRefreshCount, 2)
+  }
+
+  @MainActor
+  func testLiveWidgetTilePoolGatesOnCameraMotionAndCancelsOnPan() {
+    let bridge = CanvasEngineBridge(boardId: "test-tile-pool-gate", autoStartSync: false)
+    defer { bridge.dispose() }
+    let pool = LiveWidgetTilePool(bridge: bridge)
+    defer { pool.dispose() }
+    let host = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+    pool.attachHostView(host)
+
+    let widget = makeWidget(id: "w-3d", screenX: 100, screenY: 100, screenW: 640, screenH: 420, zoom: 1.5)
+    let vp = CGSize(width: 1194, height: 834)
+
+    // During active pan/zoom, zero offscreen WKWebViews may be spawned.
+    pool.sync(widgets: [widget], activeWidgetId: nil, viewportSize: vp, dpr: 2.0, cameraMoving: true)
+    XCTAssertEqual(pool.debugActiveWebViewCount, 0)
+
+    // Settled sync begins at most 1 ephemeral capture WKWebView.
+    pool.setCameraMoving(false)
+    pool.sync(widgets: [widget], activeWidgetId: nil, viewportSize: vp, dpr: 2.0, cameraMoving: false)
+    // Still inside 160ms post-gesture settle window -> 0 active WKWebViews.
+    XCTAssertEqual(pool.debugActiveWebViewCount, 0)
+
+    // Fresh pool without an attached UIWindow defers capture until window attaches.
+    let freshPool = LiveWidgetTilePool(bridge: bridge)
+    defer { freshPool.dispose() }
+    freshPool.attachHostView(host)
+    freshPool.sync(widgets: [widget], activeWidgetId: nil, viewportSize: vp, dpr: 2.0, cameraMoving: false)
+    XCTAssertEqual(freshPool.debugActiveWebViewCount, 0)
+
+    // With window requirement satisfied, starts 1 ephemeral capture and tears it down immediately on pan.
+    freshPool.requireAttachedWindowForCapture = false
+    freshPool.sync(widgets: [widget], activeWidgetId: nil, viewportSize: vp, dpr: 2.0, cameraMoving: false)
+    XCTAssertEqual(freshPool.debugActiveWebViewCount, 1)
+    freshPool.setCameraMoving(true)
+    XCTAssertEqual(freshPool.debugActiveWebViewCount, 0)
+  }
 }

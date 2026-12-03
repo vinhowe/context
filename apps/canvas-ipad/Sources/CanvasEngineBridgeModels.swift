@@ -300,6 +300,19 @@ enum CanvasSurfaceColors {
   )
 }
 
+struct WidgetRefreshKey: Equatable, Sendable {
+  let originX: Double
+  let originY: Double
+  let zoom: Double
+  let viewportW: Double
+  let viewportH: Double
+  let imageAssetsEpoch: UInt64
+  let semanticHash: UInt64
+  let overlayFlags: UInt32
+  let nodeCount: Int
+  let hasActiveWidget: Bool
+}
+
 func withOptionalCString<R>(_ value: String?, _ body: (UnsafePointer<CChar>?) -> R) -> R {
   if let value {
     return value.withCString { body($0) }

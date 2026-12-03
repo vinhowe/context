@@ -133,6 +133,7 @@ extension CanvasEngineBridge {
   }
 
   func afterSyncMutation(handle h: OpaquePointer) {
+    liveWidgetTileBridge.invalidateWidgetRefreshCache()
     if activeWidget != nil, let sPtr = canvas_active_widget_session_json(h) {
       defer { canvas_free_string(sPtr) }
       let json = String(cString: sPtr)
