@@ -132,7 +132,10 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         };
         let wants_live_html =
             is_live_dom_eligible && w.html.map(str::trim).is_some_and(|h| !h.is_empty());
-        if self.env.html_in_canvas_enabled && (wants_live_html || w.bundle_id == "app.frame") {
+        if self.env.html_in_canvas_enabled
+            && !node.is_untrusted_widget()
+            && (wants_live_html || w.bundle_id == "app.frame")
+        {
             pack_widget_html(
                 pose,
                 (&node.id.0, w.snapshot_data_url),

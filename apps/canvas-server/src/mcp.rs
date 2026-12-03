@@ -1,18 +1,17 @@
 #[path = "mcp_schema.rs"]
 mod mcp_schema;
+#[path = "mcp_widgets.rs"]
+mod mcp_widgets;
 
-use crate::hub::{InkOcrWriteback, WidgetUpdateSpec};
 use crate::share::{constant_time_eq, is_valid_board_id};
 use crate::store::{BoardListFilter, CreateBoardInput, is_valid_resource_id};
 use crate::{AppEnv, AppState};
 use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use canvas_math::Rect;
-use canvas_schema::{AgentTurnId, BoardId, Command, FolderId, Node, NodeId, NodeKind};
+use canvas_schema::{AgentTurnId, BoardId, Command, FolderId};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::sync::Arc;
 
@@ -90,6 +89,17 @@ pub(crate) fn is_authorized(headers: &HeaderMap, expected: Option<&str>, env: Ap
     constant_time_eq(provided.as_bytes(), token.as_bytes())
 }
 
+/// Caller trust tier for MCP tool execution (`Owner` vs board-scoped `Guest`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum McpTrust {
+    Owner,
+    Guest,
+}
+
+pub(crate) fn tool_definitions() -> Value {
+    mcp_schema::tool_definitions()
+}
+
 async fn handle_tool_call(id: Value, params: &Value, state: &Arc<AppState>) -> JsonRpcResponse {
     let name = params
         .get("name")
@@ -104,7 +114,7 @@ async fn handle_tool_call(id: Value, params: &Value, state: &Arc<AppState>) -> J
         return render_viewport_response(id, &args, state).await;
     }
 
-    match dispatch_json_tool(name, &args, state).await {
+    match dispatch_json_tool(name, &args, state, McpTrust::Owner).await {
         Ok(payload) => ok_response(
             id,
             json!({
@@ -125,19 +135,20 @@ async fn handle_tool_call(id: Value, params: &Value, state: &Arc<AppState>) -> J
     }
 }
 
-async fn dispatch_json_tool(
+pub(crate) async fn dispatch_json_tool(
     name: &str,
     args: &Value,
     state: &Arc<AppState>,
+    trust: McpTrust,
 ) -> Result<Value, String> {
-    if let Some(res) = dispatch_core_tool(name, args, state).await {
+    if let Some(res) = dispatch_core_tool(name, args, state, trust).await {
         return res;
     }
     match name {
-        "canvas_create_widget" => call_create_widget(args, state).await,
-        "canvas_update_widget" => call_update_widget(args, state).await,
-        "canvas_get_widget_snapshot" => call_get_widget_snapshot(args, state).await,
-        "canvas_write_ink_ocr" => call_write_ink_ocr(args, state).await,
+        "canvas_create_widget" => mcp_widgets::call_create_widget(args, state, trust).await,
+        "canvas_update_widget" => mcp_widgets::call_update_widget(args, state, trust).await,
+        "canvas_get_widget_snapshot" => mcp_widgets::call_get_widget_snapshot(args, state).await,
+        "canvas_write_ink_ocr" => mcp_widgets::call_write_ink_ocr(args, state).await,
         other => crate::mcp_collab::dispatch_collab_tool(other, args, state).await,
     }
 }
@@ -146,6 +157,7 @@ async fn dispatch_core_tool(
     name: &str,
     args: &Value,
     state: &Arc<AppState>,
+    trust: McpTrust,
 ) -> Option<Result<Value, String>> {
     match name {
         "canvas_list_boards" => {
@@ -154,7 +166,7 @@ async fn dispatch_core_tool(
         }
         "canvas_create_board" => Some(call_create_board(args, state).await),
         "canvas_get_semantic_tree" => Some(call_semantic_tree(args, state).await),
-        "canvas_dispatch_command" => Some(call_dispatch_command(args, state).await),
+        "canvas_dispatch_command" => Some(call_dispatch_command(args, state, trust).await),
         "canvas_edit_card_text" => Some(call_edit_card_text(args, state).await),
         "canvas_undo_agent_turn" => Some(call_undo_agent_turn(args, state).await),
         _ => None,
@@ -258,7 +270,7 @@ async fn call_semantic_tree(args: &Value, state: &Arc<AppState>) -> Result<Value
     }))
 }
 
-async fn render_viewport_response(
+pub(crate) async fn render_viewport_response(
     id: Value,
     args: &Value,
     state: &Arc<AppState>,
@@ -328,13 +340,20 @@ async fn call_render_viewport(
     crate::render::render_board_viewport(state, &board_id, req).await
 }
 
-async fn call_dispatch_command(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
+async fn call_dispatch_command(
+    args: &Value,
+    state: &Arc<AppState>,
+    trust: McpTrust,
+) -> Result<Value, String> {
     let board_id = resolve_existing_mcp_board_id(args, state).await?;
     let cmd_val = args
         .get("command")
         .ok_or_else(|| "missing `command` argument".to_owned())?;
-    let cmd: Command =
+    let mut cmd: Command =
         serde_json::from_value(cmd_val.clone()).map_err(|e| format!("invalid command: {e}"))?;
+    if trust == McpTrust::Guest {
+        crate::mcp_guest::sanitize_guest_command(&mut cmd)?;
+    }
     let (server_seq, ops_applied) = state.hub.dispatch_agent_command(&board_id, &cmd).await?;
     Ok(json!({
         "board_id": board_id.0,
@@ -406,120 +425,6 @@ async fn call_undo_agent_turn(args: &Value, state: &Arc<AppState>) -> Result<Val
     }))
 }
 
-async fn call_create_widget(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let board_id = resolve_existing_mcp_board_id(args, state).await?;
-    let bundle_id = args
-        .get("bundle_id")
-        .and_then(Value::as_str)
-        .filter(|s| !s.trim().is_empty())
-        .ok_or_else(|| "missing `bundle_id` argument".to_owned())?
-        .to_owned();
-    let node_id = args
-        .get("node_id")
-        .and_then(Value::as_str)
-        .filter(|s| !s.trim().is_empty())
-        .map_or_else(
-            || state.hub.next_agent_node_id("widget"),
-            |s| NodeId(s.to_owned()),
-        );
-    let bounds = parse_widget_bounds(args)?;
-    let state_json = parse_optional_state_json(args)?.unwrap_or_else(|| "{}".to_owned());
-    let agent_turn = parse_agent_turn(args);
-    let node = Node {
-        id: node_id.clone(),
-        parent: None,
-        bounds,
-        rotation_rad: 0.0,
-        z_order: format!("z{}", node_id.0),
-        kind: NodeKind::Widget {
-            bundle_id,
-            state_json,
-            title: opt_str(args, "title"),
-            html: opt_str(args, "html"),
-            snapshot_data_url: None,
-            summary: opt_str(args, "summary"),
-            error_message: None,
-        },
-        extra: BTreeMap::new(),
-    };
-    let (server_seq, _) = state
-        .hub
-        .dispatch_agent_command(&board_id, &Command::CreateNode { node, agent_turn })
-        .await?;
-    Ok(json!({
-        "board_id": board_id.0,
-        "node_id": node_id.0,
-        "server_seq": server_seq
-    }))
-}
-
-async fn call_update_widget(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let board_id = resolve_existing_mcp_board_id(args, state).await?;
-    let node_id = args
-        .get("node_id")
-        .and_then(Value::as_str)
-        .filter(|s| !s.trim().is_empty())
-        .ok_or_else(|| "missing `node_id` argument".to_owned())?
-        .to_owned();
-    let spec = WidgetUpdateSpec {
-        node_id: node_id.clone(),
-        title: opt_str(args, "title"),
-        html: opt_str(args, "html"),
-        state_json: parse_optional_state_json(args)?,
-        summary: opt_str(args, "summary"),
-        snapshot_data_url: opt_str(args, "snapshot_data_url"),
-        error_message: opt_str(args, "error_message"),
-        agent_turn: parse_agent_turn(args),
-    };
-    let server_seq = state.hub.update_agent_widget(&board_id, &spec).await?;
-    Ok(json!({
-        "board_id": board_id.0,
-        "node_id": node_id,
-        "server_seq": server_seq
-    }))
-}
-
-async fn call_get_widget_snapshot(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let board_id = resolve_existing_mcp_board_id(args, state).await?;
-    let target_id = args
-        .get("node_id")
-        .and_then(Value::as_str)
-        .filter(|s| !s.trim().is_empty())
-        .map(|s| NodeId(s.to_owned()));
-    let (seq, tree) = state.hub.semantic_tree(&board_id).await;
-    let (snap_seq, widgets) = state
-        .hub
-        .widget_snapshots(&board_id, target_id.as_ref())
-        .await;
-    Ok(json!({
-        "board_id": board_id.0,
-        "server_seq": snap_seq.max(seq),
-        "semantic_tree": tree,
-        "widgets": widgets
-    }))
-}
-
-async fn call_write_ink_ocr(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let board_id = resolve_existing_mcp_board_id(args, state).await?;
-    let agent_turn = parse_agent_turn(args);
-    let updates: Vec<InkOcrWriteback> = if let Some(arr) = args.get("updates") {
-        serde_json::from_value(arr.clone()).map_err(|e| format!("invalid `updates`: {e}"))?
-    } else {
-        let single: InkOcrWriteback = serde_json::from_value(args.clone())
-            .map_err(|e| format!("invalid OCR payload: {e}"))?;
-        vec![single]
-    };
-    let (server_seq, updated_count) = state
-        .hub
-        .write_ink_ocr(&board_id, &updates, agent_turn)
-        .await?;
-    Ok(json!({
-        "board_id": board_id.0,
-        "server_seq": server_seq,
-        "updated_count": updated_count
-    }))
-}
-
 pub(crate) fn parse_agent_turn(args: &Value) -> Option<AgentTurnId> {
     args.get("agent_turn")
         .and_then(Value::as_str)
@@ -531,34 +436,7 @@ pub(crate) fn opt_str(args: &Value, key: &str) -> Option<String> {
     args.get(key).and_then(Value::as_str).map(str::to_owned)
 }
 
-fn parse_optional_state_json(args: &Value) -> Result<Option<String>, String> {
-    let Some(val) = args.get("state_json") else {
-        return Ok(None);
-    };
-    match val {
-        Value::String(s) => {
-            if serde_json::from_str::<Value>(s).is_err() {
-                return Err("`state_json` string must be valid JSON".to_owned());
-            }
-            Ok(Some(s.clone()))
-        }
-        other => Ok(Some(other.to_string())),
-    }
-}
-
-fn parse_widget_bounds(args: &Value) -> Result<Rect, String> {
-    if let Some(b) = args.get("bounds") {
-        return serde_json::from_value::<Rect>(b.clone())
-            .map_err(|e| format!("invalid `bounds`: {e}"));
-    }
-    let x = args.get("x").and_then(Value::as_f64).unwrap_or(100.0);
-    let y = args.get("y").and_then(Value::as_f64).unwrap_or(100.0);
-    let width = args.get("width").and_then(Value::as_f64).unwrap_or(320.0);
-    let height = args.get("height").and_then(Value::as_f64).unwrap_or(220.0);
-    Ok(Rect::new(x, y, width, height))
-}
-
-fn ok_response(id: Value, result: Value) -> JsonRpcResponse {
+pub(crate) fn ok_response(id: Value, result: Value) -> JsonRpcResponse {
     JsonRpcResponse {
         jsonrpc: "2.0",
         id,
@@ -567,7 +445,7 @@ fn ok_response(id: Value, result: Value) -> JsonRpcResponse {
     }
 }
 
-fn err_response(id: Option<Value>, code: i32, message: &str) -> JsonRpcResponse {
+pub(crate) fn err_response(id: Option<Value>, code: i32, message: &str) -> JsonRpcResponse {
     JsonRpcResponse {
         jsonrpc: "2.0",
         id: id.unwrap_or(Value::Null),
@@ -582,11 +460,12 @@ fn err_response(id: Option<Value>, code: i32, message: &str) -> JsonRpcResponse 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hub::BoardHub;
+    use crate::hub::{BoardHub, InkOcrWriteback, WidgetUpdateSpec};
     use crate::store::BoardStore;
     use crate::{ServerConfig, ShareConfig};
-    use canvas_math::{Oklch, Vec2};
-    use canvas_schema::{InkPointDelta, InkStroke};
+    use canvas_math::{Oklch, Rect, Vec2};
+    use canvas_schema::{InkPointDelta, InkStroke, Node, NodeId, NodeKind};
+    use std::collections::BTreeMap;
     use std::net::SocketAddr;
     use std::path::PathBuf;
 
@@ -953,6 +832,7 @@ mod tests {
                         snapshot_data_url: None,
                         error_message: None,
                         agent_turn: None,
+                        mark_untrusted: false,
                     },
                 )
                 .await

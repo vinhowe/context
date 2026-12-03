@@ -1,17 +1,24 @@
 type ShareRole = "view" | "edit";
 
 export interface ShareClaims {
-  v: 1;
+  v: 1 | 2;
   b: string;
   r: ShareRole;
+  mcp?: boolean;
   iat: number;
   exp: number;
   jti: string;
-  kid: string;
+  kid?: string;
   n?: string;
 }
 
+export interface TokenKvStore {
+  get(key: string): Promise<string | null>;
+}
+
 const BOARD_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+export const OPAQUE_V2_PREFIX = "ctx_s2_";
+const OPAQUE_V2_TOKEN_RE = /^ctx_s2_[A-Za-z0-9_-]{43}$/;
 const MAX_TOKEN_LEN = 4096;
 const ED25519_PUBKEY_LEN = 32;
 const ED25519_SIG_LEN = 64;
@@ -94,23 +101,67 @@ function parseTiming(rec: Record<string, unknown>, nowSecs: number): { iat: numb
   return { iat: Math.floor(rec.iat), exp: Math.floor(rec.exp) };
 }
 
-function parseIdentifiers(rec: Record<string, unknown>): { b: string; jti: string; kid: string } | null {
+function parseIdentifiers(
+  rec: Record<string, unknown>,
+  requireKid: boolean,
+): { b: string; jti: string; kid?: string } | null {
   if (typeof rec.b !== "string" || !isValidBoardId(rec.b)) return null;
   if (typeof rec.jti !== "string" || !isValidBoardId(rec.jti)) return null;
-  if (typeof rec.kid !== "string" || rec.kid.length === 0 || rec.kid.length > 32) return null;
-  return { b: rec.b, jti: rec.jti, kid: rec.kid };
+  if (requireKid) {
+    if (typeof rec.kid !== "string" || rec.kid.length === 0 || rec.kid.length > 32) return null;
+    return { b: rec.b, jti: rec.jti, kid: rec.kid };
+  }
+  return { b: rec.b, jti: rec.jti };
 }
 
-function parseClaims(raw: unknown, nowSecs: number): ShareClaims | null {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
-  const rec = raw as Record<string, unknown>;
-  if (rec.v !== 1) return null;
+function buildClaimsRecord(rec: Record<string, unknown>, expectedVersion: 1 | 2, nowSecs: number): ShareClaims | null {
   const role = parseRole(rec.r);
   const timing = parseTiming(rec, nowSecs);
-  const ids = parseIdentifiers(rec);
+  const ids = parseIdentifiers(rec, expectedVersion === 1);
   if (!role || !timing || !ids) return null;
   const nickname = sanitizeNickname(rec.n);
-  return { v: 1, r: role, ...ids, ...timing, ...(nickname ? { n: nickname } : {}) };
+  const mcp = expectedVersion === 2 && rec.mcp === true;
+  return {
+    v: expectedVersion,
+    r: role,
+    ...(mcp ? { mcp: true } : {}),
+    ...ids,
+    ...timing,
+    ...(nickname ? { n: nickname } : {}),
+  };
+}
+
+function parseClaims(raw: unknown, nowSecs: number, expectedVersion: 1 | 2): ShareClaims | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  const rec = raw as Record<string, unknown>;
+  if (rec.v !== expectedVersion) return null;
+  return buildClaimsRecord(rec, expectedVersion, nowSecs);
+}
+
+/** Compute lowercase hex SHA-256 of an ASCII token string using WebCrypto. */
+export async function sha256Hex(input: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(input)));
+  let hex = "";
+  for (const byte of digest) hex += byte.toString(16).padStart(2, "0");
+  return hex;
+}
+
+/** Verify an opaque 256-bit post-quantum (`ctx_s2_...`) share token against its SHA-256 KV record. */
+export async function verifyOpaqueV2Token(
+  token: string,
+  kv: TokenKvStore,
+  nowSecs = Math.floor(Date.now() / 1000),
+): Promise<ShareClaims | null> {
+  if (!OPAQUE_V2_TOKEN_RE.test(token)) return null;
+  try {
+    const hash = await sha256Hex(token);
+    const raw = await kv.get(`tok:${hash}`);
+    if (raw === null) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return parseClaims(parsed, nowSecs, 2);
+  } catch {
+    return null;
+  }
 }
 
 interface DecodedTokenParts {
@@ -143,8 +194,8 @@ export async function verifyShareToken(
 ): Promise<ShareClaims | null> {
   const decoded = decodeTokenParts(token);
   if (!decoded) return null;
-  const claims = parseClaims(decoded.payload, nowSecs);
-  if (!claims) return null;
+  const claims = parseClaims(decoded.payload, nowSecs, 1);
+  if (!claims?.kid) return null;
   const pubKeyBytes = parsePublicKeysMap(verifyKeysJson)?.[claims.kid];
   if (!pubKeyBytes) return null;
 

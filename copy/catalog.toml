@@ -120,6 +120,30 @@ template = "Creating..."
 status = "approved"
 template = "Link copied to clipboard"
 
+[entries."share.agent_label"]
+status = "draft"
+template = "Agent access (MCP)"
+
+[entries."share.agent_off"]
+status = "draft"
+template = "Off"
+
+[entries."share.agent_on"]
+status = "draft"
+template = "Allow"
+
+[entries."share.copy_mcp"]
+status = "draft"
+template = "Copy MCP config"
+
+[entries."share.copied_mcp"]
+status = "draft"
+template = "MCP config copied to clipboard"
+
+[entries."share.badge_agent"]
+status = "draft"
+template = "MCP"
+
 [entries."share.active_links"]
 status = "approved"
 template = "Active links"

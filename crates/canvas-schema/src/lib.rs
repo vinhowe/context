@@ -17,7 +17,7 @@ pub use connector::{
 pub use input::{InputEvent, StylusSample};
 pub use node::{
     AgentTurnId, BlobHash, BoardId, FolderId, InkPointDelta, InkStroke, MediaSource, Node, NodeId,
-    NodeKind, is_safe_widget_snapshot_url, is_valid_media_mime,
+    NodeKind, UNTRUSTED_WIDGET_EXTRA_KEY, is_safe_widget_snapshot_url, is_valid_media_mime,
 };
 pub use prefs::{EraserMode, ToolPreferences};
 pub use semantic::{SemanticNode, SemanticRole, SemanticTree};

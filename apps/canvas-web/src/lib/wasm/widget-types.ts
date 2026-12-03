@@ -18,6 +18,7 @@ export interface VisibleWidget {
   is_selected: boolean;
   is_interacting: boolean;
   is_paused?: boolean | undefined;
+  untrusted?: boolean | undefined;
 }
 
 /** True when a projected widget has non-empty HTML content (either cached hash or inline string). */
@@ -211,6 +212,7 @@ interface WidgetMetrics {
   is_selected: boolean;
   is_interacting: boolean;
   is_paused?: boolean | undefined;
+  untrusted?: boolean | undefined;
 }
 
 function asOptionalHash(value: unknown): number | null | undefined {
@@ -272,6 +274,7 @@ function parseWidgetMetrics(raw: Record<string, unknown>): WidgetMetrics | null 
     is_selected: raw.is_selected,
     is_interacting: raw.is_interacting,
     is_paused: raw.is_paused === true,
+    ...(raw.untrusted === true ? { untrusted: true } : {}),
   };
 }
 

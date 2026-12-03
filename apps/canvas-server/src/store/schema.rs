@@ -45,10 +45,12 @@ CREATE TABLE IF NOT EXISTS share_links (
     jti TEXT PRIMARY KEY,
     board_id TEXT NOT NULL,
     role TEXT NOT NULL,
+    mcp INTEGER NOT NULL DEFAULT 0,
     nickname TEXT,
     iat INTEGER NOT NULL,
     exp INTEGER NOT NULL,
-    revoked_at INTEGER
+    revoked_at INTEGER,
+    token_hash TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_share_links_board
     ON share_links(board_id, revoked_at, exp);
@@ -97,7 +99,29 @@ pub(super) fn init_schema(conn: &Connection) -> Result<(), rusqlite::Error> {
         )?;
     }
     conn.execute_batch(SCHEMA_SQL)?;
+    migrate_share_links_columns(conn)?;
     backfill_board_blobs(conn)?;
+    Ok(())
+}
+
+fn migrate_share_links_columns(conn: &Connection) -> Result<(), rusqlite::Error> {
+    let mut cols: Vec<String> = Vec::new();
+    {
+        let mut stmt = conn.prepare("PRAGMA table_info(share_links)")?;
+        let rows = stmt.query_map([], |r| r.get::<_, String>(1))?;
+        for name in rows {
+            cols.push(name?);
+        }
+    }
+    if !cols.iter().any(|c| c == "mcp") {
+        conn.execute(
+            "ALTER TABLE share_links ADD COLUMN mcp INTEGER NOT NULL DEFAULT 0",
+            [],
+        )?;
+    }
+    if !cols.iter().any(|c| c == "token_hash") {
+        conn.execute("ALTER TABLE share_links ADD COLUMN token_hash TEXT", [])?;
+    }
     Ok(())
 }
 
