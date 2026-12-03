@@ -8,7 +8,10 @@ use crate::canvas_icons::{CanvasIcon, IconCmd, canvas_icon_commands};
 use crate::frame::{RectOpSpec, push_rect_op_with_mode, safe_linear_srgb, surface_oklch};
 use crate::geometry::node_local_to_world;
 use crate::slug::SlugGlyphKey;
-use crate::widget_header::{WidgetHeaderLayout, widget_header_layout, widget_header_title};
+use crate::widget_header::{
+    WIDGET_HEADER_TITLE_PX, WidgetHeaderLayout, shaped_title_px, widget_header_layout_measured,
+    widget_header_title,
+};
 use canvas_layout::{RunKind, baseline_from_top_for_font};
 use canvas_math::{Camera, LinearRgb, Oklch, Rect, Vec2};
 use canvas_schema::{Node, NodeKind, TextFont};
@@ -16,7 +19,6 @@ use canvas_sync::TextCrdt;
 use ratex_types::path_command::PathCommand;
 
 const PAUSE_ICON_PX: f64 = 12.0;
-const TITLE_FONT_PX: f64 = 11.0;
 const WIDGET_CORNER_RADIUS: f64 = 12.0;
 const ICON_SLUG_HASH_SALT: u64 = 0x4341_4e56_4943_4f4e;
 
@@ -117,7 +119,14 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let bounds = self.env.scene.node_bounds_raw(node);
         let rot = self.env.scene.node_rotation(node);
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
-        let Some(layout) = widget_header_layout(node, bounds, rot, zoom) else {
+        let display_title = widget_header_title(title.as_deref(), bundle_id);
+        let measured_px = self
+            .bufs
+            .inline_cache
+            .get_or_shape(display_title, InlineRole::SansMedium, self.env.fonts)
+            .map(|line| shaped_title_px(line.width_per_px));
+        let Some(layout) = widget_header_layout_measured(node, (bounds, rot), zoom, measured_px)
+        else {
             return;
         };
         let is_dark = self.env.is_dark;
@@ -161,7 +170,6 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         });
         self.emit_canvas_icon(CanvasIcon::GripHorizontal, layout.grip_rect, grip_color);
 
-        let display_title = widget_header_title(title.as_deref(), bundle_id);
         self.emit_widget_header_label(
             layout,
             display_title,
@@ -183,7 +191,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         if layout.label_max_w <= 4.0 / zoom {
             return;
         }
-        let font_world = TITLE_FONT_PX / zoom;
+        let font_world = WIDGET_HEADER_TITLE_PX / zoom;
         let baseline_y = layout.pill.y
             + (layout.pill.height - font_world) * 0.5
             + baseline_from_top_for_font(RunKind::Prose, TextFont::Sans, font_world);

@@ -127,9 +127,12 @@ fn resolve_select_hover_cursor(
     selection_world: Option<(Rect, f64)>,
 ) -> &'static str {
     let world = engine.camera.screen_to_world(pos);
-    if let Some((_, part)) =
-        hit_widget_header_part(&engine.sync.view_doc, world, engine.camera.zoom)
-    {
+    if let Some((_, part)) = hit_widget_header_part(
+        &engine.sync.view_doc,
+        world,
+        engine.camera.zoom,
+        Some(&engine.scratch.inline_cache),
+    ) {
         return match part {
             WidgetHeaderPart::Pause => "pointer",
             WidgetHeaderPart::Drag => "grab",

@@ -194,7 +194,12 @@ fn pointer_down_select(engine: &mut CanvasEngine, screen: Vec2, world: Vec2, mod
 
     // 0. Widget GPU header pills sit 4px above the top edge; handle pause toggle & drag zone
     //    before selection resize/rotate handles so the pill never collides with top/NW handles.
-    let header_hit = hit_widget_header_part(&engine.sync.view_doc, world, engine.camera.zoom);
+    let header_hit = hit_widget_header_part(
+        &engine.sync.view_doc,
+        world,
+        engine.camera.zoom,
+        Some(&engine.scratch.inline_cache),
+    );
     if let Some((widget_id, WidgetHeaderPart::Pause)) = header_hit {
         let _ = engine.toggle_widget_paused(&widget_id);
         return;
@@ -207,13 +212,16 @@ fn pointer_down_select(engine: &mut CanvasEngine, screen: Vec2, world: Vec2, mod
 
     // 2. Hit-test top-most target: `deep` selects the deepest leaf directly; regular click
     //    resolves via `entered_group` while keeping already-selected deep leaves draggable.
-    if let Some(leaf_id) = hit_test_deep_node_with_layout(
-        &engine.sync.view_doc,
-        &engine.sync.text,
-        world,
-        engine.camera.zoom,
-        Some(engine.layout_hook()),
-    ) {
+    let header_drag_id = header_hit.map(|(id, _)| id);
+    if let Some(leaf_id) = header_drag_id.or_else(|| {
+        hit_test_deep_node_with_layout(
+            &engine.sync.view_doc,
+            &engine.sync.text,
+            world,
+            engine.camera.zoom,
+            Some(engine.layout_hook()),
+        )
+    }) {
         let hit_id = if deep || (!shift && engine.selection.contains(&leaf_id)) {
             leaf_id
         } else {

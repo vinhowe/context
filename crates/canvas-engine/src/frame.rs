@@ -314,7 +314,7 @@ pub struct FrameScratch {
     image_assets_epoch: u64,
     remote_ink_scratch: Vec<canvas_schema::InkPointDelta>,
     text_memo_backing: HashMap<String, String>,
-    inline_cache: InlineTextCache,
+    pub(crate) inline_cache: InlineTextCache,
     charmap_cache: FontCharmapCache,
     fast_glyph_cache: FastGlyphCache,
     ink_cache: InkTessCache,

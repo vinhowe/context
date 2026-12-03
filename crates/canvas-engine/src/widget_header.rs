@@ -2,6 +2,7 @@
 
 use crate::CanvasEngine;
 use crate::geometry::rotated_rect_aabb;
+use crate::pack_viewport::{InlineRole, InlineTextCache};
 use crate::scene::EffectiveScene;
 use crate::state::ToolState;
 use canvas_math::{Camera, Rect, Vec2};
@@ -11,14 +12,15 @@ use canvas_sync::BoardDoc;
 pub(crate) const WIDGET_HEADER_HEIGHT_PX: f64 = 24.0;
 pub(crate) const WIDGET_HEADER_GAP_PX: f64 = 4.0;
 pub(crate) const WIDGET_PAUSE_BTN_PX: f64 = 24.0;
+pub(crate) const WIDGET_HEADER_TITLE_PX: f64 = 11.0;
 pub(crate) const WIDGET_HEADER_MIN_ZOOM: f64 = 0.35;
 pub(crate) const WIDGET_HEADER_MIN_SCREEN_W: f64 = 110.0;
 pub(crate) const WIDGET_HEADER_MAX_TOP_WORLD: f64 =
     (WIDGET_HEADER_HEIGHT_PX + WIDGET_HEADER_GAP_PX) / WIDGET_HEADER_MIN_ZOOM;
 
-const PAD_LEFT_PX: f64 = 7.0;
+const PAD_LEFT_PX: f64 = 6.0;
 const GRIP_ICON_PX: f64 = 12.0;
-const GRIP_GAP_PX: f64 = 5.0;
+const GRIP_GAP_PX: f64 = 4.0;
 const PAD_RIGHT_PX: f64 = 8.0;
 const MAX_PILL_PX: f64 = 280.0;
 const MIN_LABEL_PX: f64 = 24.0;
@@ -62,14 +64,22 @@ fn estimate_label_px(text: &str) -> f64 {
     px + 6.0
 }
 
-/// Compute screen-normalized world-space rects for a widget's floating GPU header pill.
+/// Convert a shaped `width_per_px` advance from `InlineTextCache` into pill label screen px.
 #[must_use]
-pub(crate) fn widget_header_layout(
+pub(crate) fn shaped_title_px(width_per_px: f64) -> f64 {
+    (width_per_px * WIDGET_HEADER_TITLE_PX).ceil() + 0.5
+}
+
+/// Compute screen-normalized world-space rects for a widget's floating GPU header pill using an
+/// exact shaped title width when available (falling back to character estimates when unshaped).
+#[must_use]
+pub(crate) fn widget_header_layout_measured(
     node: &Node,
-    bounds: Rect,
-    rot: f64,
+    pose: (Rect, f64),
     zoom: f64,
+    measured_label_px: Option<f64>,
 ) -> Option<WidgetHeaderLayout> {
+    let (bounds, rot) = pose;
     let NodeKind::Widget {
         bundle_id,
         title,
@@ -94,8 +104,8 @@ pub(crate) fn widget_header_layout(
     let chrome_px = PAD_LEFT_PX + GRIP_ICON_PX + GRIP_GAP_PX + PAD_RIGHT_PX;
     let max_pill_px = (aabb.width * z).min(MAX_PILL_PX);
     let min_pill_px = (chrome_px + MIN_LABEL_PX + pause_px).min(max_pill_px);
-    let pill_px =
-        (chrome_px + estimate_label_px(display_title) + pause_px).clamp(min_pill_px, max_pill_px);
+    let text_px = measured_label_px.unwrap_or_else(|| estimate_label_px(display_title));
+    let pill_px = (chrome_px + text_px + pause_px).clamp(min_pill_px, max_pill_px);
     let drag_px = (pill_px - pause_px).max(0.0);
     let label_max_px = (drag_px - chrome_px).max(0.0);
 
@@ -121,6 +131,30 @@ pub(crate) fn widget_header_layout(
     })
 }
 
+/// Compute screen-normalized world-space rects for a widget's floating GPU header pill.
+#[must_use]
+pub(crate) fn widget_header_layout(
+    node: &Node,
+    bounds: Rect,
+    rot: f64,
+    zoom: f64,
+) -> Option<WidgetHeaderLayout> {
+    widget_header_layout_measured(node, (bounds, rot), zoom, None)
+}
+
+fn cached_node_title_px(node: &Node, cache: Option<&InlineTextCache>) -> Option<f64> {
+    let NodeKind::Widget {
+        bundle_id, title, ..
+    } = &node.kind
+    else {
+        return None;
+    };
+    let display = widget_header_title(title.as_deref(), bundle_id);
+    cache?
+        .cached_width_per_px(display, InlineRole::SansMedium)
+        .map(shaped_title_px)
+}
+
 /// True when `node` is a widget whose GPU header pill intersects `view_world` at `zoom`.
 #[must_use]
 pub(crate) fn widget_header_intersects(
@@ -144,6 +178,7 @@ pub(crate) fn hit_widget_header_part(
     doc: &BoardDoc,
     world: Vec2,
     zoom: f64,
+    inline_cache: Option<&InlineTextCache>,
 ) -> Option<(NodeId, WidgetHeaderPart)> {
     let mut widgets: Vec<&Node> = doc
         .nodes
@@ -152,7 +187,10 @@ pub(crate) fn hit_widget_header_part(
         .collect();
     widgets.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
     for node in widgets.into_iter().rev() {
-        let Some(layout) = widget_header_layout(node, node.bounds, node.rotation_rad, zoom) else {
+        let measured = cached_node_title_px(node, inline_cache);
+        let Some(layout) =
+            widget_header_layout_measured(node, (node.bounds, node.rotation_rad), zoom, measured)
+        else {
             continue;
         };
         if !layout.pill.contains_point(world) {
@@ -287,7 +325,7 @@ mod tests {
         );
         let screen = engine.camera.world_to_screen(pause_center);
         assert_eq!(
-            hit_widget_header_part(&engine.sync.view_doc, pause_center, 1.0),
+            hit_widget_header_part(&engine.sync.view_doc, pause_center, 1.0, None),
             Some((id.clone(), WidgetHeaderPart::Pause))
         );
 
@@ -344,5 +382,32 @@ mod tests {
         ));
         engine.pointer_hover_unified(drag_screen);
         assert_eq!(engine.selection_overlay().hover_cursor, "grab");
+    }
+
+    #[test]
+    fn hover_highlight_matches_rounded_widget_and_selection_stays_square() {
+        let (mut engine, id) = sample_widget_engine();
+        let node = engine.sync.view_doc.nodes.get(&id).expect("node");
+        let center = engine.camera.world_to_screen(Vec2::new(
+            node.bounds.x + node.bounds.width * 0.5,
+            node.bounds.y + node.bounds.height * 0.5,
+        ));
+        engine.pointer_hover_unified(center);
+        let hovered_frame = engine.prepare_frame(Vec2::new(1280.0, 800.0));
+        // Last rect emitted while hovering an unselected widget is the hover box with native 12.0 radius.
+        let hover_rect_start = hovered_frame.rect_floats.len() - crate::RECT_FLOATS_PER_INSTANCE;
+        let hover_radius = hovered_frame.rect_floats.get(hover_rect_start + 8).copied();
+        assert_eq!(hover_radius, Some(12.0));
+
+        // Selecting replaces hover with the square transform box (radius 0.0) + 4 corner handles.
+        engine.selection.insert(id);
+        let selected_frame = engine.prepare_frame(Vec2::new(1280.0, 800.0));
+        // Selection box is followed by 4 handles (2 rects each = 8 rects).
+        let sel_rect_idx = selected_frame.rect_count() - 9;
+        let sel_radius = selected_frame
+            .rect_floats
+            .get(sel_rect_idx * crate::RECT_FLOATS_PER_INSTANCE + 8)
+            .copied();
+        assert_eq!(sel_radius, Some(0.0));
     }
 }
