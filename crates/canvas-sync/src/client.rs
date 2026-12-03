@@ -197,7 +197,7 @@ impl SyncClient {
                     false
                 }
             }
-            SyncServerMsg::PeerPresence { .. } => false,
+            SyncServerMsg::PeerPresence { .. } | SyncServerMsg::BoardMeta { .. } => false,
         }
     }
 

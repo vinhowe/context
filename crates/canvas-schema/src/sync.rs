@@ -308,6 +308,10 @@ pub enum SyncServerMsg {
     PeerPresence {
         peers: Vec<PeerPresence>,
     },
+    /// Current board metadata (display title), sent on connect and broadcast live on rename.
+    BoardMeta {
+        title: String,
+    },
 }
 
 /// Deterministic accent hue (degrees in `[0, 360)`) derived from a `ClientId`.

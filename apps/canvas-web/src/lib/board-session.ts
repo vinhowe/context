@@ -52,6 +52,7 @@ class BoardSessionController<
   private renderer: TRenderer | null = null;
   private sync: TSync | null = null;
   private activeBoardId = "home";
+  private lastKnownTitle: string | null = null;
   private switchGen = 0;
   private switchAbort: AbortController | null = null;
   private unsubPopState: (() => void) | null = null;
@@ -183,10 +184,12 @@ class BoardSessionController<
         this.deps.listFolders(),
       ]);
       if (this.isDisposed() || this.boot?.isGuest) return;
+      const currentTitle = resolveBoardTitle(boards, this.activeBoardId);
+      this.lastKnownTitle = currentTitle;
       this.hooks.onMetadataChanged({
         boards,
         folders,
-        currentTitle: resolveBoardTitle(boards, this.activeBoardId),
+        currentTitle,
       });
     } catch {
       // Standalone WASM / offline mode without workspace API.
@@ -292,6 +295,16 @@ class BoardSessionController<
         this.hooks.onSessionResolved(this.boot);
       },
       onBoardDeleted: () => void this.handleDeletedBoard(boardId),
+      onBoardTitle: (title) => {
+        if (this.isDisposed() || boardId !== this.activeBoardId) return;
+        const prev = this.lastKnownTitle;
+        this.lastKnownTitle = title;
+        if (this.boot?.isGuest) {
+          this.hooks.onMetadataChanged({ boards: [], folders: [], currentTitle: title });
+        } else if (prev !== null && prev !== title) {
+          void this.refreshMetadata();
+        }
+      },
     };
   }
 
@@ -346,6 +359,7 @@ class BoardSessionController<
     this.bridge = nextBridge;
     this.sync = nextSync;
     this.activeBoardId = cleanId;
+    this.lastKnownTitle = null;
     this.boot = { ...this.boot, boardId: cleanId };
     this.hooks.onSessionResolved(this.boot);
     this.publishResources();
@@ -354,7 +368,11 @@ class BoardSessionController<
     const writeUrl = this.deps.writeUrlBoardId ?? writeBoardIdToUrl;
     if (opts.updateHistory !== false) writeUrl(cleanId, opts.replaceHistory ?? false);
     this.hooks.onBoardReady();
-    if (!this.boot.isGuest) void this.refreshMetadata();
+    if (this.boot.isGuest) {
+      this.hooks.onMetadataChanged({ boards: [], folders: [], currentTitle: "" });
+    } else {
+      void this.refreshMetadata();
+    }
   }
 }
 

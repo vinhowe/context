@@ -142,11 +142,7 @@ impl SocketSession {
 
     async fn on_hello(&mut self, args: HelloArgs) {
         self.client_id = Some(args.client_id.clone());
-        let effective_agent = if self.policy.is_guest {
-            false
-        } else {
-            args.is_agent
-        };
+        let effective_agent = !self.policy.is_guest && args.is_agent;
         let effective_kind = resolve_client_kind(&self.policy, args.client_kind, effective_agent);
         let effective_name = resolve_display_name(&self.policy, args.display_name, effective_agent);
         let replies = {
@@ -158,6 +154,9 @@ impl SocketSession {
         };
         for reply in &replies {
             send_direct(&self.direct_tx, reply).await;
+        }
+        if let Some(title) = self.state.store.get_board_title(&self.board_id) {
+            send_direct(&self.direct_tx, &SyncServerMsg::BoardMeta { title }).await;
         }
         self.state
             .hub

@@ -53,21 +53,15 @@ pub struct BoardRoom {
 }
 
 impl BoardRoom {
-    fn new(state: SyncServerState) -> Self {
+    fn new(state: SyncServerState, deleted: bool) -> Self {
         let (tx, _rx) = broadcast::channel(ROOM_BROADCAST_CAPACITY);
         Self {
             state: Mutex::new(state),
             peers: Mutex::new(BTreeMap::new()),
             agent_peer_expiries: Mutex::new(BTreeMap::new()),
             tx,
-            deleted: AtomicBool::new(false),
+            deleted: AtomicBool::new(deleted),
         }
-    }
-
-    fn new_deleted(state: SyncServerState) -> Self {
-        let room = Self::new(state);
-        room.deleted.store(true, Ordering::Release);
-        room
     }
 
     pub fn broadcast(&self, msg: &SyncServerMsg) {
@@ -77,11 +71,8 @@ impl BoardRoom {
     }
 
     pub async fn broadcast_presence(&self) {
-        let list: Vec<PeerPresence> = {
-            let peers = self.peers.lock().await;
-            peers.values().cloned().collect()
-        };
-        self.broadcast(&SyncServerMsg::PeerPresence { peers: list });
+        let peers: Vec<PeerPresence> = self.peers.lock().await.values().cloned().collect();
+        self.broadcast(&SyncServerMsg::PeerPresence { peers });
     }
 }
 
@@ -142,9 +133,7 @@ impl BoardHub {
     pub async fn room(&self, board_id: &BoardId) -> Arc<BoardRoom> {
         let deleted = self.deleted_boards.lock().await;
         if deleted.contains(board_id) || self.store.is_board_deleted(board_id) {
-            return Arc::new(BoardRoom::new_deleted(SyncServerState::new(
-                board_id.clone(),
-            )));
+            return Arc::new(BoardRoom::new(SyncServerState::new(board_id.clone()), true));
         }
         let mut rooms = self.rooms.lock().await;
         if let Some(existing) = rooms.get(board_id) {
@@ -152,7 +141,7 @@ impl BoardHub {
         }
         let _ = self.store.ensure_board_row(board_id, now_unix_ms());
         let persisted = self.store.load_board(board_id);
-        let room = Arc::new(BoardRoom::new(persisted));
+        let room = Arc::new(BoardRoom::new(persisted, false));
         rooms.insert(board_id.clone(), Arc::clone(&room));
         room
     }
@@ -181,7 +170,7 @@ impl BoardHub {
         let Some(mut summary) = self.store.get_board_summary(board_id)? else {
             return Ok(None);
         };
-        self.merge_active_room_counts(board_id, &mut summary).await;
+        self.sync_room(board_id, &mut summary, false).await;
         Ok(Some(summary))
     }
 
@@ -197,15 +186,16 @@ impl BoardHub {
         if self.is_deleted(board_id).await {
             return Ok(None);
         }
-        let Some(mut summary) = self
+        let Some(mut s) = self
             .store
             .update_board_meta(board_id, patch, now_unix_ms())?
         else {
             return Ok(None);
         };
-        self.merge_active_room_counts(board_id, &mut summary).await;
+        self.sync_room(board_id, &mut s, patch.title.is_some())
+            .await;
         let _ = self.refresh_fts(board_id).await;
-        Ok(Some(summary))
+        Ok(Some(s))
     }
 
     /// Delete a board, evict its live room, revoke share links, and close connected sockets.
@@ -657,12 +647,16 @@ impl BoardHub {
         room.broadcast_presence().await;
     }
 
-    async fn merge_active_room_counts(&self, board_id: &BoardId, summary: &mut BoardSummary) {
-        let maybe_room = { self.rooms.lock().await.get(board_id).cloned() };
-        if let Some(room) = maybe_room {
+    async fn sync_room(&self, id: &BoardId, s: &mut BoardSummary, notify: bool) {
+        if let Some(room) = self.rooms.lock().await.get(id).cloned() {
             let state = room.state.lock().await;
-            summary.server_seq = state.server_seq;
-            summary.node_count = state.doc.nodes.len();
+            (s.server_seq, s.node_count) = (state.server_seq, state.doc.nodes.len());
+            drop(state);
+            if notify {
+                room.broadcast(&SyncServerMsg::BoardMeta {
+                    title: s.title.clone(),
+                });
+            }
         }
     }
 
