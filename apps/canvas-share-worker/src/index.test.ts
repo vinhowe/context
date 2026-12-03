@@ -4,9 +4,12 @@ import { describe, it } from "node:test";
 import { handleWorkerRequest, type WorkerEnv } from "./index.ts";
 import {
   base64UrlEncode,
+  OPAQUE_V2_PREFIX,
+  sha256Hex,
   SHARE_COOKIE_NAME,
   type ShareClaims,
   signShareTokenFromSeed,
+  verifyOpaqueV2Token,
   verifyShareToken,
 } from "./token.ts";
 
@@ -115,7 +118,8 @@ void describe("canvas-share-worker", () => {
           env,
           { nowSecs: NOW },
         );
-        assert.equal(res.status, 405, `expected 405 for ${method} ${path}`);
+        const expected = path === "/mcp" && method === "POST" ? 401 : 405;
+        assert.equal(res.status, expected, `expected ${expected} for ${method} ${path}`);
       }
     }
   });
@@ -220,5 +224,127 @@ void describe("canvas-share-worker", () => {
       { nowSecs: NOW },
     );
     assert.equal(epochRes.status, 401);
+  });
+
+  void it("verifies opaque 256-bit PQ v2 tokens from KV and enforces Bearer-only MCP scope and body caps", async () => {
+    const pqToken = `${OPAQUE_V2_PREFIX}${"a".repeat(43)}`;
+    const pqHash = await sha256Hex(pqToken);
+    const nonMcpToken = `${OPAQUE_V2_PREFIX}${"b".repeat(43)}`;
+    const nonMcpHash = await sha256Hex(nonMcpToken);
+    const kv = {
+      [`tok:${pqHash}`]: JSON.stringify({
+        v: 2,
+        b: "board-pq",
+        r: "edit",
+        mcp: true,
+        iat: NOW - 10,
+        exp: NOW + 3600,
+        jti: "jti_pq_1",
+        n: "Alex",
+      }),
+      [`tok:${nonMcpHash}`]: JSON.stringify({
+        v: 2,
+        b: "board-pq",
+        r: "edit",
+        mcp: false,
+        iat: NOW - 10,
+        exp: NOW + 3600,
+        jti: "jti_pq_2",
+      }),
+    };
+    const env = makeEnv(kv);
+
+    const parsed = await verifyOpaqueV2Token(pqToken, env.SHARE_REVOCATIONS, NOW);
+    assert.ok(parsed);
+    assert.equal(parsed.v, 2);
+    assert.equal(parsed.b, "board-pq");
+    assert.equal(parsed.mcp, true);
+    assert.equal(await verifyOpaqueV2Token(pqToken, env.SHARE_REVOCATIONS, NOW + 3600), null);
+    assert.equal(await verifyOpaqueV2Token(`${pqToken}x`, env.SHARE_REVOCATIONS, NOW), null);
+
+    // Cookie-only POST /mcp must fail with 401 (CSRF protection).
+    const cookieOnly = await handleWorkerRequest(
+      new Request("https://share.example.test/mcp", {
+        method: "POST",
+        headers: { Cookie: `${SHARE_COOKIE_NAME}=${pqToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
+      }),
+      env,
+      { nowSecs: NOW },
+    );
+    assert.equal(cookieOnly.status, 401);
+
+    // Bearer token without mcp: true fails with 403.
+    const noScope = await handleWorkerRequest(
+      new Request("https://share.example.test/mcp", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${nonMcpToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
+      }),
+      env,
+      { nowSecs: NOW },
+    );
+    assert.equal(noScope.status, 403);
+
+    // Oversized body fails with 413 before hitting origin.
+    const huge = await handleWorkerRequest(
+      new Request("https://share.example.test/mcp", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${pqToken}`, "Content-Type": "application/json" },
+        body: "x".repeat(256 * 1024 + 1),
+      }),
+      env,
+      { nowSecs: NOW },
+    );
+    assert.equal(huge.status, 413);
+
+    // Valid Bearer v2 MCP token proxies with strict Layer-4 headers.
+    let capturedUrl = "";
+    let capturedHeaders: Headers | null = null;
+    const mockFetch: typeof fetch = (input, init) => {
+      capturedUrl = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      capturedHeaders = new Headers(init?.headers);
+      return Promise.resolve(
+        new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { ok: true } }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    };
+    const okMcp = await handleWorkerRequest(
+      new Request("https://share.example.test/mcp", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${pqToken}`,
+          "X-Canvas-Origin-Secret": "spoofed",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      }),
+      env,
+      { nowSecs: NOW, originFetch: mockFetch },
+    );
+    assert.equal(okMcp.status, 200);
+    assert.equal(capturedUrl, "https://canvas-origin.example.test/mcp");
+    assert.equal(capturedHeaders!.get("X-Canvas-Origin-Secret"), env.ORIGIN_SHARED_SECRET);
+    assert.equal(capturedHeaders!.get("X-Canvas-Guest"), "1");
+    assert.equal(capturedHeaders!.get("X-Canvas-Board-Id"), "board-pq");
+    assert.equal(capturedHeaders!.get("X-Canvas-Role"), "edit");
+    assert.equal(capturedHeaders!.get("X-Canvas-Share-Mcp"), "1");
+    assert.equal(capturedHeaders!.get("X-Canvas-Share-Jti"), "jti_pq_1");
+    assert.equal(capturedHeaders!.get("X-Canvas-Nickname"), "Alex");
+
+    // Deleted KV token key immediately revokes access.
+    const deletedEnv = makeEnv({});
+    const afterRevoke = await handleWorkerRequest(
+      new Request("https://share.example.test/mcp", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${pqToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      }),
+      deletedEnv,
+      { nowSecs: NOW },
+    );
+    assert.equal(afterRevoke.status, 401);
   });
 });

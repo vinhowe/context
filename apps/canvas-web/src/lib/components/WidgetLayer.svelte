@@ -38,7 +38,8 @@
     {@const isLiveFrame = isLiveAppFrameWidget(widget)}
     {@const mountLiveHtml = !p.readOnly && !isLiveFrame && (isActive || p.liveIds.has(widget.node_id))}
     {#if (isActive && isLiveFrame) || mountLiveHtml}
-      {@const compositorZoom = !isLiveFrame && !p.liveHtmlInCanvas}
+      {@const liveInCanvas = Boolean(p.liveHtmlInCanvas && !widget.untrusted)}
+      {@const compositorZoom = !isLiveFrame && !liveInCanvas}
       {@const zoom = Math.max(0.01, widget.zoom)}
       {@const boxW = compositorZoom ? Math.max(1, Math.round(widget.screen_width / zoom)) : widget.screen_width}
       {@const boxH = compositorZoom ? Math.max(1, Math.round(widget.screen_height / zoom)) : widget.screen_height}
@@ -73,7 +74,7 @@
             interactive={p.widgetsInteractive}
             cameraMoving={p.cameraMoving}
             yielded={p.yielded}
-            liveInCanvas={p.liveHtmlInCanvas}
+            {liveInCanvas}
             liveCanvasHost={p.liveCanvasHost}
             getWidgetHtml={p.getWidgetHtml}
             onWheel={p.onWidgetWheel}

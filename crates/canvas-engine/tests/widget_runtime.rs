@@ -174,6 +174,36 @@ fn widget_snapshot_descriptor_omits_data_url_blob_and_exposes_53bit_hash_and_laz
 }
 
 #[test]
+fn untrusted_widget_projects_flag_and_skips_same_origin_html_in_canvas_packing() {
+    let mut engine = CanvasEngine::new(BoardId("w-untrusted".to_owned()));
+    engine.set_html_in_canvas_enabled(true);
+    let wid = make_test_widget(&mut engine);
+    let mut node = engine.doc().nodes.get(&wid).cloned().unwrap();
+    node.set_untrusted_widget(true);
+    assert!(
+        engine
+            .dispatch(&canvas_schema::Command::UpdateNodes {
+                nodes: vec![node],
+                agent_turn: None,
+            })
+            .is_ok()
+    );
+
+    let visible = engine.visible_widgets(Vec2::new(1280.0, 800.0));
+    assert_eq!(visible.len(), 1);
+    assert!(visible[0].untrusted);
+
+    let frame = engine.prepare_frame(Vec2::new(1280.0, 800.0));
+    assert!(
+        frame
+            .image_assets
+            .iter()
+            .all(|a| a.kind != canvas_engine::ImageAssetKind::WidgetHtml),
+        "untrusted widgets must never emit same-origin WidgetHtml quads"
+    );
+}
+
+#[test]
 fn ink_ocr_pending_queue_and_writeback_do_not_pollute_undo() {
     let mut engine = CanvasEngine::new(BoardId("ocr".to_owned()));
     engine.set_tool_mode(ToolMode::Ink);

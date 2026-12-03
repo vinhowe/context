@@ -221,14 +221,15 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   }
 
   get editState(): CanvasEditState {
+    const hasDomWidget =
+      this.widgetView.liveIds.size > 0 &&
+      (!this.liveHtmlInCanvas ||
+        this.widgetView.widgets.some((w) => w.untrusted && this.widgetView.liveIds.has(w.node_id)));
     return {
       isEditingAny: this.isEditingAny,
       editingSectionId: this.editingSectionId,
       editingConnectorId: this.editingConnectorId,
-      hasActiveWidget:
-        this.widgetView.active !== null ||
-        this.editingWidgetId !== null ||
-        (!this.liveHtmlInCanvas && this.widgetView.liveIds.size > 0),
+      hasActiveWidget: this.widgetView.active !== null || this.editingWidgetId !== null || hasDomWidget,
     };
   }
 

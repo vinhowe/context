@@ -32,6 +32,7 @@ export interface ShareLinkItem {
   jti: string;
   board_id: string;
   role: ShareRole;
+  mcp?: boolean | undefined;
   nickname: string | null;
   iat: number;
   exp: number;
@@ -46,12 +47,16 @@ export interface ListSharesResponse {
 export interface CreateShareRequest {
   board_id: string;
   role: ShareRole;
+  mcp?: boolean | undefined;
   ttl_secs: number;
   nickname?: string;
 }
 
 export interface CreateShareResponse {
   url: string;
+  token?: string | undefined;
+  mcp?: boolean | undefined;
+  mcp_url?: string | null | undefined;
   jti: string;
   board_id: string;
   role: ShareRole;
@@ -152,6 +157,24 @@ export async function revokeShareLink(body: { jti?: string; board_id?: string; r
   if (!res.ok) {
     throw new Error(`Could not revoke link (${res.status})`);
   }
+}
+
+/** Format a ready-to-paste MCP client JSON snippet for a board-scoped guest share token. */
+export function formatGuestMcpSnippet(mcpUrl: string, token: string): string {
+  return JSON.stringify(
+    {
+      mcpServers: {
+        "context-canvas": {
+          url: mcpUrl,
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      },
+    },
+    null,
+    2,
+  );
 }
 
 /** Format a compact relative expiry string (e.g. `7d left`, `5h left`). */
