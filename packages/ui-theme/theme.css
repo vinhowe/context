@@ -151,14 +151,37 @@
   --radius-xl: var(--radius-popover);
 }
 
-/* Mandate continuous superellipse corners (`corner-shape: squircle`, matching Apple
- * `RoundedRectangle(..., style: .continuous)`) across all rounded rectangles.
- * True circles and full pills (`rounded-full`) opt back into circular arcs. */
-@layer base {
-  *,
-  *::before,
-  *::after {
-    corner-shape: squircle;
+/* Mandate Apple-matched continuous superellipse corners across all rounded rectangles.
+ * Apple's `CALayerCornerCurve.continuous` / SwiftUI `style: .continuous` begins curving
+ * 1.528665x back along the straight edge while keeping the 45 deg apex at 0.2915 * r.
+ * CSS `corner-shape: superellipse(1.7)` (n = 3.25) with 1.5x radius compensation matches
+ * Apple's Bezier curve to ~0.008 * r RMSE (~0.13px on a 16px dock) while preserving exact
+ * concentricity (`R_outer - R_inner = 1.5 * inset` -> diagonal gap = 1.005 * inset).
+ * Scoped behind `@supports` so browsers without `corner-shape` and `export-ipad-tokens.ts`
+ * keep the canonical 1x radius tokens. True circles/pills (`rounded-full`) stay circular. */
+@supports (corner-shape: superellipse(1.7)) {
+  :root,
+  :host {
+    --radius-xs: 3px;
+    --radius-sm: 6px;
+    --radius-control: 9px;
+    --radius-panel: calc((6px + var(--inset-bar)) * 1.5); /* 15px */
+    --radius-popover: 18px;
+    --radius-pod-control: 15px;
+    --radius-pod: calc((10px + var(--inset-bar)) * 1.5); /* 21px */
+    --radius-dock-tile: 16.5px;
+    --radius-dock: calc((11px + var(--inset-dock)) * 1.5); /* 24px */
+    --radius-dialog: calc((6px + var(--inset-panel)) * 1.5); /* 27px */
+    --radius-2xl: 1.5rem;
+    --radius-3xl: 2.25rem;
+  }
+
+  @layer base {
+    *,
+    *::before,
+    *::after {
+      corner-shape: superellipse(1.7);
+    }
   }
 }
 
