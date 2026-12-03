@@ -123,7 +123,7 @@
         {#if sync.state === "offline"}<Icon name="cloud-off" class="size-3" />{:else}<Icon
             name="cloud"
             class="size-3"
-          />{/if}{#if sync.pending && sync.state !== "online"}<span class="font-plain tabular-nums">
+          />{/if}{#if sync.pending && sync.state !== "online"}<span class="font-sans tabular-nums">
             {sync.pending}
           </span>{/if}
       </span>

@@ -2,6 +2,26 @@ import Foundation
 import os
 import UIKit
 
+/// Zero-allocation value bag carrying per-phase CPU timings from `MetalCanvasRenderer.draw(in:)`;
+/// formatted into `PerfHitchSample.render_phase` only when a frame exceeds the hitch budget.
+struct MetalFramePhaseTimings: Sendable {
+  let semMs: Double
+  let drwMs: Double
+  let imgMs: Double
+  let encMs: Double
+  let lumMs: Double
+  let ops: Int
+  let quads: Int
+  let interacting: Bool
+
+  func formatPhase() -> String {
+    String(
+      format: "sem=%.1f drw=%.1f img=%.1f enc=%.1f lum=%.1f op=%d q=%d act=%d",
+      semMs, drwMs, imgMs, encMs, lumMs, ops, quads, interacting ? 1 : 0
+    )
+  }
+}
+
 /// Single slow-frame attribution record (wire-compatible with `POST /api/perf`).
 struct PerfHitchSample: Identifiable, Codable, Sendable, Equatable {
   let id: UInt64
@@ -12,9 +32,10 @@ struct PerfHitchSample: Identifiable, Codable, Sendable, Equatable {
   let gpu_ms: Double
   let gesture: String
   let zoom: Double
+  let render_phase: String?
 
   enum CodingKeys: String, CodingKey {
-    case gap_ms, input_ms, cpu_ms, wasm_ms, gpu_ms, gesture, zoom
+    case gap_ms, input_ms, cpu_ms, wasm_ms, gpu_ms, gesture, zoom, render_phase
   }
 
   init(
@@ -25,7 +46,8 @@ struct PerfHitchSample: Identifiable, Codable, Sendable, Equatable {
     wasmMs: Double,
     gpuMs: Double,
     gesture: String,
-    zoom: Double
+    zoom: Double,
+    renderPhase: String? = nil
   ) {
     self.id = id
     self.gap_ms = (gapMs * 10).rounded() / 10
@@ -35,6 +57,7 @@ struct PerfHitchSample: Identifiable, Codable, Sendable, Equatable {
     self.gpu_ms = (gpuMs * 10).rounded() / 10
     self.gesture = gesture
     self.zoom = (zoom * 100).rounded() / 100
+    self.render_phase = renderPhase
   }
 
   init(from decoder: Decoder) throws {
@@ -47,6 +70,7 @@ struct PerfHitchSample: Identifiable, Codable, Sendable, Equatable {
     self.gpu_ms = try c.decodeIfPresent(Double.self, forKey: .gpu_ms) ?? 0
     self.gesture = try c.decodeIfPresent(String.self, forKey: .gesture) ?? "other"
     self.zoom = try c.decodeIfPresent(Double.self, forKey: .zoom) ?? 1.0
+    self.render_phase = try c.decodeIfPresent(String.self, forKey: .render_phase)
   }
 }
 
@@ -184,7 +208,8 @@ final class MetalPerfTracker {
     prepMs: Double,
     cpuEncodeMs: Double,
     zoom: Double,
-    preferredFps: Int
+    preferredFps: Int,
+    phases: MetalFramePhaseTimings? = nil
   ) {
     let hz = max(60, min(240, preferredFps))
     refreshHz = hz
@@ -219,7 +244,8 @@ final class MetalPerfTracker {
           wasmMs: prepMs,
           gpuMs: gpuMs,
           gesture: activeGesture,
-          zoom: zoom
+          zoom: zoom,
+          renderPhase: phases?.formatPhase()
         )
       )
       if hitchLog.count > Self.hitchRingCapacity {

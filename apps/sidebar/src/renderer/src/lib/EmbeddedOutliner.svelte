@@ -92,7 +92,7 @@
   role="region"
   aria-label="Outliner"
   tabindex="-1"
-  class="relative flex min-h-0 flex-1 flex-col bg-background text-[13px]/relaxed text-foreground outline-none select-none"
+  class="relative flex min-h-0 flex-1 flex-col bg-background text-[13px]/[1.45] text-foreground outline-none select-none"
   onkeydown={handleKeydown}
   onfocusin={() => {
     ui.windowFocused = true;

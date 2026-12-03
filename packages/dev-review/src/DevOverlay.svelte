@@ -203,7 +203,7 @@
     data-dev-overlay="true"
     data-dev-shield="true"
     role="presentation"
-    class="dr-shield"
+    class="fixed inset-0 z-90 cursor-crosshair select-none touch-none"
     onpointerdown={handleOverlayDown}
     onpointermove={handleOverlayMove}
     onpointerup={handleOverlayUp}
@@ -220,7 +220,10 @@
 {#if dragRect}
   <div
     data-dev-overlay="true"
-    class="dr-highlight dr-drag-box {devFeedback.captureMode === 'video' ? 'dr-drag-video' : ''}"
+    class="pointer-events-none fixed z-92 rounded-sm border-2 bg-transparent shadow-[0_0_0_9999px_oklch(0_0_0/0.35)] {devFeedback.captureMode ===
+    'video'
+      ? 'border-destructive'
+      : 'border-warning'}"
     style="left: {dragRect.x}px; top: {dragRect.y}px; width: {dragRect.width}px; height: {dragRect.height}px;"
   ></div>
 {:else if devFeedback.inspecting && (devFeedback.selected ?? devFeedback.hovered)}
@@ -228,14 +231,16 @@
   {#if active}
     <div
       data-dev-overlay="true"
-      class="dr-highlight"
+      class="pointer-events-none fixed z-92 rounded-sm border-2 border-warning bg-warning/10"
       style="left: {active.rect.x - 2}px; top: {active.rect.y - 2}px; width: {active.rect.width + 4}px; height: {active
         .rect.height + 4}px;"
     >
-      <div class="dr-badge">
+      <div
+        class="absolute -top-6 left-0 whitespace-nowrap rounded-sm border border-border bg-popover px-1.5 py-0.5 font-mono text-3xs text-warning shadow-md"
+      >
         {active.copyId ? `copy:${active.copyId}` : active.tag}
         {#if active.svelteLoc}
-          <span class="dr-badge-loc">{active.svelteLoc}</span>
+          <span class="ml-1.5 text-muted-foreground">{active.svelteLoc}</span>
         {/if}
       </div>
     </div>
@@ -281,47 +286,3 @@
   onRestartUpdate={() => devFeedback.restartToUpdate()}
   onCopyPrompt={() => void copyAgentPrompt()}
 />
-
-<style>
-  .dr-shield {
-    position: fixed;
-    inset: 0;
-    z-index: 90;
-    cursor: crosshair;
-    user-select: none;
-    touch-action: none;
-  }
-  .dr-drag-box {
-    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
-    background: transparent;
-  }
-  .dr-drag-video {
-    border-color: #ef4444;
-  }
-  .dr-highlight {
-    pointer-events: none;
-    position: fixed;
-    z-index: 92;
-    border-radius: 5px;
-    border: 2px solid #fbbf24;
-    background: rgba(251, 191, 36, 0.1);
-    box-sizing: border-box;
-  }
-  .dr-badge {
-    position: absolute;
-    top: -24px;
-    left: 0;
-    white-space: nowrap;
-    border-radius: 4px;
-    background: #09090b;
-    padding: 2px 6px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 10px;
-    color: #fcd34d;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-  }
-  .dr-badge-loc {
-    margin-left: 6px;
-    color: #a1a1aa;
-  }
-</style>

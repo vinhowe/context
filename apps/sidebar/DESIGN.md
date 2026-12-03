@@ -526,7 +526,7 @@ The user's principle, applied repeatedly:
   with no name is labelled by its first line, which is prose, so serif even in a picker: named
   and unnamed tell apart at a glance. The interface's own unreviewed copy, which the user didn't write and may change, placeholders
   included, stays in DM Sans (`--font-sans`) with a dotted amber underline (`--color-draft`, plain once approved). Key
-  chips, and what's typed into a finder, a search, `:` or `/`, are DM Sans (`--font-sans` via `@utility font-plain`). So is what's
+  chips, and what's typed into a finder, a search, `:` or `/`, are DM Sans (`--font-sans` via `@utility font-sans`). So is what's
   generated whole, with no wording to choose: dates, times, counts. It isn't copy, so copy review
   doesn't offer it.
 - **Copy review** (`copy/catalog.toml` + `@context/dev-review`): UI copy lives under `sidebar.*` in

@@ -126,6 +126,7 @@ extension CanvasEngineBridge {
   // MARK: - Slice 3A Selection, Transforms & Loose Text Style Controls
 
   func refreshSelectionOverlay() {
+    liveWidgetTileBridge.debugSelectionRefreshCount &+= 1
     guard let h = handle, let ptr = canvas_selection_overlay_json(h) else {
       selectionOverlay = .empty
       if mediaLockState != .none { mediaLockState = .none }
@@ -308,7 +309,6 @@ extension CanvasEngineBridge {
     guard let h = handle else { return }
     canvas_pointer_hover_unified(h, x, y, mods)
     emitPresence(x: x, y: y, visible: true, force: force)
-    refreshSelectionOverlay()
   }
 
   func pointerHoverEnded() {
@@ -341,7 +341,6 @@ extension CanvasEngineBridge {
     let lastX = packed[packed.count - 4]
     let lastY = packed[packed.count - 3]
     emitPresence(x: lastX, y: lastY, visible: true)
-    refreshSelectionOverlay()
     onNeedsRedraw?()
   }
 

@@ -223,6 +223,8 @@ void canvas_set_media_asset_status(
     const char *status
 );
 char *canvas_image_assets_json(CanvasHandle *handle);
+char *canvas_image_assets_meta_json(CanvasHandle *handle);
+char *canvas_image_asset_data_url(CanvasHandle *handle, uint32_t texture_id);
 char *canvas_inspect_viewport_json(CanvasHandle *handle);
 
 char *canvas_semantic_tree_json(CanvasHandle *handle);

@@ -20,7 +20,7 @@
     /** The row's text starts with a name, in sans (namefont.ts): set in that font instead. */
     plain?: boolean;
   } = $props();
-  const font = $derived(plain ? "font-plain" : "font-body");
+  const font = $derived(plain ? "font-sans" : "font-prose");
   const dotTone = $derived(
     mark === "focused"
       ? `size-[7px] bg-primary ${folded ? "ring-[3px] ring-primary/30" : ""}`

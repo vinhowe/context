@@ -1,9 +1,5 @@
 @import "katex/dist/katex.min.css";
 
-@theme {
-  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
-}
-
 /* Agent markdown, on the theme's tokens. */
 @layer components {
   .prose {

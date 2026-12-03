@@ -7,7 +7,7 @@ import type { CardStyle, TextFont } from "#lib/wasm/bridge";
 export function fontClassForVoice(font: TextFont): string {
   switch (font) {
     case "serif":
-      return "font-prose";
+      return "font-serif";
     case "sans":
       return "font-sans";
     case "rounded":
@@ -22,7 +22,7 @@ export function fontClassForVoice(font: TextFont): string {
 function cssFontForVoice(font: TextFont): string {
   switch (font) {
     case "serif":
-      return "var(--font-prose)";
+      return "var(--font-serif)";
     case "sans":
       return "var(--font-sans)";
     case "rounded":

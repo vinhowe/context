@@ -14,7 +14,10 @@ final class LiveWidgetTileBridge {
   var onCameraMovingChange: (@MainActor (Bool) -> Void)?
   private var lastCameraMoving = false
   var lastWidgetRefreshKey: WidgetRefreshKey?
+  var lastSelectionRefreshKey: WidgetRefreshKey?
+  var lastZoomPublishTime: CFTimeInterval = 0
   var debugWidgetRefreshCount = 0
+  var debugSelectionRefreshCount = 0
 
   func publish(nodeId: String, cgImage: CGImage, uvRect: LiveWidgetUvRect) {
     onUpload?(nodeId, cgImage, uvRect)
@@ -32,6 +35,7 @@ final class LiveWidgetTileBridge {
 
   func invalidateWidgetRefreshCache() {
     lastWidgetRefreshKey = nil
+    lastSelectionRefreshKey = nil
   }
 
   func detach() {
@@ -40,6 +44,8 @@ final class LiveWidgetTileBridge {
     onCameraMovingChange = nil
     lastCameraMoving = false
     lastWidgetRefreshKey = nil
+    lastSelectionRefreshKey = nil
+    lastZoomPublishTime = 0
   }
 }
 

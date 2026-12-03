@@ -7,7 +7,7 @@ import type { Entry, Id } from "$shared/model";
 import { store } from "./store.svelte";
 
 /** The font class for an entry's label: sans for its name, serif for a first line. */
-export const nameFont = (e: Entry | undefined): string => (e?.title ? "font-plain" : "font-body");
+export const nameFont = (e: Entry | undefined): string => (e?.title ? "font-sans" : "font-prose");
 
 /** The same, by id. */
 export const nameFontOf = (id: Id): string => nameFont(store.model.get(id));

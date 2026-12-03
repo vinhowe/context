@@ -176,9 +176,8 @@ final class MetalImagePass {
     return stateMissing
   }
 
-  static func isSafeSnapshotDataUrl(_ url: String) -> Bool {
-    WidgetSnapshotUrlSafety.isSafeSnapshotDataUrl(url)
-  }
+  func setSnapshotDataUrlFetcher(_ fetcher: (@MainActor (_ textureId: UInt32) -> String?)?) { pdfSnapshotCache.onFetchSnapshotDataUrl = fetcher }
+  static func isSafeSnapshotDataUrl(_ url: String) -> Bool { WidgetSnapshotUrlSafety.isSafeSnapshotDataUrl(url) }
 
   func uploadLiveWidgetTile(nodeId: String, cgImage: CGImage, uvRect: LiveWidgetUvRect) {
     liveWidgetTiles.upload(
@@ -240,7 +239,7 @@ final class MetalImagePass {
     var resolvedById: [UInt32: (UInt32, MTLTexture?, LiveWidgetUvRect?)] = [:]
     resolvedById.reserveCapacity(assets.count)
     for item in assets {
-      resolvedById[item.texture_id] = resolveAsset(item)
+      resolvedById[item.texture_id] = resolveAsset(item, epoch: frame.image_assets_epoch)
     }
 
     let quadCount = Int(frame.image_quad_float_len) / Self.floatsPerQuad
@@ -459,7 +458,7 @@ final class MetalImagePass {
     onAssetStatusChange?(normSha, pageIndex, status)
   }
 
-  private func resolveAsset(_ asset: CanvasImageAssetDescriptor?) -> (UInt32, MTLTexture?, LiveWidgetUvRect?) {
+  private func resolveAsset(_ asset: CanvasImageAssetDescriptor?, epoch: UInt64) -> (UInt32, MTLTexture?, LiveWidgetUvRect?) {
     guard let asset else {
       return (Self.stateMissing, nil, nil)
     }
@@ -474,10 +473,10 @@ final class MetalImagePass {
       if let nodeId = asset.node_id, let tile = liveWidgetTiles.resolve(nodeId: nodeId) {
         return (Self.stateTexture, tile.texture, tile.uvRect)
       }
-      let (s, t) = pdfSnapshotCache.resolveWidgetSnapshot(asset)
+      let (s, t) = pdfSnapshotCache.resolveWidgetSnapshot(asset, epoch: epoch)
       return (s, t, nil)
     case .widget_snapshot:
-      let (s, t) = pdfSnapshotCache.resolveWidgetSnapshot(asset)
+      let (s, t) = pdfSnapshotCache.resolveWidgetSnapshot(asset, epoch: epoch)
       return (s, t, nil)
     }
   }

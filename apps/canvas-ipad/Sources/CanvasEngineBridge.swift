@@ -357,7 +357,7 @@ final class CanvasEngineBridge {
     if cachedImageAssetsEpoch == epoch {
       return cachedImageAssets
     }
-    guard let ptr = canvas_image_assets_json(h) else {
+    guard let ptr = canvas_image_assets_meta_json(h) else {
       cachedImageAssetsEpoch = epoch
       cachedImageAssets = []
       return []
@@ -528,8 +528,7 @@ final class CanvasEngineBridge {
     lastCameraOriginX = view.origin_x
     lastCameraOriginY = view.origin_y
     lastCameraZoom = view.zoom
-    let nextZoom = Int((view.zoom * 100.0).rounded())
-    if nextZoom != zoomPercent { zoomPercent = nextZoom }
+    updateZoomPercentThrottled(view.zoom, now: now)
     let nextNodes = Int(view.node_count)
     if nextNodes != nodeCount { nodeCount = nextNodes }
     if let nextTool = CanvasToolMode(rawValue: view.tool_mode), nextTool != toolMode {
@@ -559,15 +558,12 @@ final class CanvasEngineBridge {
     }
     liveWidgetTileBridge.setCameraMoving(isInteractingForFrameBudget)
     let overlayFlags = canvas_frame_overlay_flags(h)
-    let hasCachedSelectionChrome = selectionOverlay != .empty || mediaLockState != .none
-    if (overlayFlags & 2) != 0 || hasCachedSelectionChrome {
-      refreshSelectionOverlay()
-    }
-    if (overlayFlags & 4) != 0 || editSession != nil {
-      refreshEditSession()
-    }
     if !isInteractingForFrameBudget {
       refreshSemanticTree()
+    }
+    refreshSelectionOverlayIfNeeded(frame: view, overlayFlags: overlayFlags, viewportW: viewportW, viewportH: viewportH)
+    if (overlayFlags & 4) != 0 || editSession != nil {
+      refreshEditSession()
     }
     refreshRenderedWidgetsIfNeeded(frame: view, overlayFlags: overlayFlags, viewportW: viewportW, viewportH: viewportH)
     if (step & 1) != 0 {

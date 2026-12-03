@@ -37,12 +37,12 @@
     font-family: var(--font-sans, inherit);
   }
   .copy-draft {
-    text-decoration: underline dotted var(--color-draft, #d97706);
+    text-decoration: underline dotted var(--color-draft);
     text-decoration-thickness: 1.5px;
     text-underline-offset: 3px;
   }
   .copy-review-target {
-    text-decoration: underline wavy var(--color-draft, #d97706);
+    text-decoration: underline wavy var(--color-draft);
     text-decoration-thickness: 1.5px;
     text-underline-offset: 3px;
   }

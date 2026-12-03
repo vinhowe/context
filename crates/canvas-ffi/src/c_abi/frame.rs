@@ -127,6 +127,44 @@ pub extern "C" fn canvas_image_assets_json(handle: *mut CanvasHandle) -> *mut c_
     CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
 }
 
+/// Return the current frame's `ImageAssetDescriptor[]` metadata without large base64 `data_url`
+/// payloads (carrying `data_url_hash` instead so native hosts fetch payloads once on cache miss).
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_image_assets_meta_json(handle: *mut CanvasHandle) -> *mut c_char {
+    let json = with_handle(handle, |eng| {
+        let views: Vec<_> = eng
+            .scratch()
+            .image_assets()
+            .iter()
+            .map(canvas_engine::ImageAssetDescriptor::meta_view)
+            .collect();
+        serde_json::to_string(&views).unwrap_or_else(|_| "[]".to_owned())
+    });
+    if json.is_empty() {
+        return CString::new("[]").map_or(ptr::null_mut(), CString::into_raw);
+    }
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
+}
+
+/// Fetch a single descriptor's `data_url` by `texture_id` on cold texture cache miss; returns NULL if absent.
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_image_asset_data_url(
+    handle: *mut CanvasHandle,
+    texture_id: u32,
+) -> *mut c_char {
+    let url = with_handle(handle, |eng| {
+        eng.scratch()
+            .image_assets()
+            .iter()
+            .find(|d| d.texture_id == texture_id)
+            .and_then(|d| d.data_url.as_ref().map(|s| s.as_str().to_owned()))
+    });
+    let Some(s) = url else {
+        return ptr::null_mut();
+    };
+    CString::new(s).map_or(ptr::null_mut(), CString::into_raw)
+}
+
 /// Return typed screen-space viewport inspection JSON (`CanvasViewportInspection`); caller frees with `canvas_free_string`.
 #[unsafe(no_mangle)]
 pub extern "C" fn canvas_inspect_viewport_json(handle: *mut CanvasHandle) -> *mut c_char {

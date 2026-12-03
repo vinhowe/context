@@ -228,6 +228,7 @@ struct CanvasImageAssetDescriptor: Codable, Equatable, Sendable {
   let mime: String?
   let page_index: UInt32?
   let data_url: String?
+  var data_url_hash: UInt64? = nil
   let world_width: Double
   let world_height: Double
   let target_px_w: UInt32

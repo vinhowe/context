@@ -77,7 +77,7 @@
     use:focusIn
     bind:value={words}
     readonly={asking}
-    class="min-w-0 rounded-sm border border-border bg-transparent px-1 py-0.5 font-body text-foreground outline-none placeholder:text-muted-foreground/70 {draftPlaceholder(
+    class="min-w-0 rounded-sm border border-border bg-transparent px-1 py-0.5 font-prose text-foreground outline-none placeholder:text-muted-foreground/70 {draftPlaceholder(
       'sidebar.answer.placeholder',
     )}"
     placeholder={copyPlain("sidebar.answer.placeholder")}
@@ -98,7 +98,7 @@
             void answer(m);
           }}
         >
-          <span class="font-plain">{k}</span>
+          <span class="font-sans">{k}</span>
           <Copy id="sidebar.answer.match" variant={m} />
         </button>
       {/each}

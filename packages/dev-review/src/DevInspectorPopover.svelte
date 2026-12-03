@@ -1,7 +1,7 @@
 <script lang="ts">
+  import { Icon } from "@context/ui";
   import CopyProvenanceSection from "./CopyProvenanceSection.svelte";
   import type { CopyReviewAdapter } from "./copy-store.svelte";
-  import DrIcon from "./DrIcon.svelte";
   import { devFeedback, type FeedbackIntent } from "./feedback.svelte";
   import { computePopoverPosition, paddedCaptureRect, type InspectedTarget } from "./inspect";
   import {
@@ -91,24 +91,24 @@
   role="dialog"
   tabindex="-1"
   aria-label="Dev element review and feedback"
-  class="dr-popover"
+  class="fixed z-95 flex w-[min(360px,calc(100vw-16px))] flex-col gap-2.5 rounded-popover border border-border bg-popover/95 p-3 font-sans text-popover-foreground shadow-xl backdrop-blur-md"
   style="left: {popoverPos.x}px; top: {popoverPos.y}px;"
   onkeydown={onKeydown}
 >
-  <div class="dr-head">
-    <div class="dr-meta">
-      <div class="dr-loc">{target.svelteLoc ?? target.selector}</div>
+  <div class="flex items-start justify-between gap-2">
+    <div class="min-w-0">
+      <div class="truncate font-mono text-2xs text-foreground">{target.svelteLoc ?? target.selector}</div>
       {#if target.copyId}
-        <div class="dr-copy-tag">copy:{target.copyId} ({copyEntry?.status ?? "draft"})</div>
+        <div class="mt-0.5 font-mono text-3xs text-warning">copy:{target.copyId} ({copyEntry?.status ?? "draft"})</div>
       {/if}
     </div>
     <button
       type="button"
       aria-label="Close inspector"
-      class="dr-icon-btn"
+      class="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted-foreground hover:bg-accent hover:text-accent-foreground"
       onclick={() => devFeedback.selectTarget(null)}
     >
-      <DrIcon name="x" size={14} strokeWidth={1.8} />
+      <Icon name="x" size={14} strokeWidth={1.8} />
     </button>
   </div>
 
@@ -116,14 +116,16 @@
     <CopyProvenanceSection copyId={target.copyId} {copyEntry} {copy} onSaved={() => devFeedback.selectTarget(null)} />
   {/if}
 
-  <div class="dr-divider"></div>
-  <div class="dr-section">
-    <div class="dr-label">Agent Feedback</div>
-    <div class="dr-intents">
+  <div class="h-px bg-border"></div>
+  <div class="flex flex-col gap-2">
+    <div class="text-2xs font-medium text-muted-foreground">Agent Feedback</div>
+    <div class="flex flex-wrap gap-1">
       {#each INTENTS as item (item.id)}
         <button
           type="button"
-          class="dr-chip {intent === item.id ? 'dr-chip-active' : ''}"
+          class="h-7 cursor-pointer rounded-control border px-2.5 text-xs {intent === item.id
+            ? 'border-primary bg-primary font-semibold text-primary-foreground'
+            : 'border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground'}"
           onclick={() => {
             intent = item.id;
           }}
@@ -136,18 +138,22 @@
       bind:this={noteEl}
       rows="2"
       placeholder="Describe change or bug (⌘Enter to add, paste images)"
-      class="dr-textarea"
+      class="w-full resize-y rounded-control border border-input bg-background px-2.5 py-2 font-sans text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-ring"
       bind:value={note}
       onpaste={(e) => void onPaste(e)}></textarea>
     <PopoverShotChips
       shots={shotsState.shots}
       onRemove={(id: string) => (shotsState = removePendingShot(shotsState, id))}
     />
-    <div class="dr-actions">
+    <div class="flex justify-end gap-1.5">
       {#if devFeedback.canCapture}
-        <button type="button" class="dr-chip dr-chip-flex" onclick={() => void captureElementShot()}>
+        <button
+          type="button"
+          class="inline-flex h-7 cursor-pointer items-center gap-1 rounded-control border border-border bg-transparent px-2.5 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          onclick={() => void captureElementShot()}
+        >
           {#if shotsState.shots.length > 0}
-            <DrIcon name="plus" size={12} strokeWidth={2.2} />
+            <Icon name="plus" size={12} strokeWidth={2.2} />
             <span>Add shot</span>
           {:else}
             <span>Shot</span>
@@ -157,155 +163,21 @@
       <button
         type="button"
         aria-pressed={later}
-        class="dr-chip {later ? 'dr-chip-active' : ''}"
+        class="h-7 cursor-pointer rounded-control border px-2.5 text-xs {later
+          ? 'border-primary bg-primary font-semibold text-primary-foreground'
+          : 'border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground'}"
         onclick={() => (later = !later)}
       >
         Later
       </button>
-      <button type="button" disabled={saving} class="dr-btn dr-btn-primary" onclick={() => void submitFeedback()}>
+      <button
+        type="button"
+        disabled={saving}
+        class="h-7 cursor-pointer rounded-control border border-transparent bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+        onclick={() => void submitFeedback()}
+      >
         {later ? "Park later" : "Add issue"}
       </button>
     </div>
   </div>
 </div>
-
-<style>
-  .dr-popover {
-    position: fixed;
-    z-index: 95;
-    width: min(360px, calc(100vw - 16px));
-    padding: 12px;
-    border-radius: 14px;
-    border: 1px solid #3f3f46;
-    background: rgba(10, 10, 10, 0.96);
-    color: #f4f4f5;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
-    backdrop-filter: blur(12px);
-    font-family:
-      ui-sans-serif,
-      system-ui,
-      -apple-system,
-      sans-serif;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    box-sizing: border-box;
-  }
-  .dr-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .dr-meta {
-    min-width: 0;
-  }
-  .dr-loc {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 11px;
-    color: #e4e4e7;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .dr-copy-tag {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 10px;
-    color: #fbbf24;
-    margin-top: 2px;
-  }
-  .dr-icon-btn {
-    width: 28px;
-    height: 28px;
-    border-radius: 6px;
-    border: none;
-    background: transparent;
-    color: #a1a1aa;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-  .dr-icon-btn:hover {
-    background: #27272a;
-    color: #fff;
-  }
-  .dr-divider {
-    height: 1px;
-    background: #27272a;
-  }
-  .dr-section {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .dr-label {
-    font-size: 11px;
-    font-weight: 500;
-    color: #d4d4d8;
-  }
-  .dr-textarea {
-    width: 100%;
-    box-sizing: border-box;
-    border-radius: 6px;
-    border: 1px solid #3f3f46;
-    background: #18181b;
-    color: #f4f4f5;
-    font-size: 12px;
-    padding: 8px 10px;
-    resize: vertical;
-    font-family: inherit;
-    outline: none;
-  }
-  .dr-intents {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .dr-chip {
-    height: 28px;
-    padding: 0 10px;
-    border-radius: 6px;
-    border: 1px solid #3f3f46;
-    background: transparent;
-    color: #d4d4d8;
-    font-size: 12px;
-    cursor: pointer;
-  }
-  .dr-chip-flex {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-  .dr-chip:hover {
-    background: #27272a;
-  }
-  .dr-chip-active {
-    background: #f4f4f5;
-    color: #09090b;
-    border-color: #f4f4f5;
-    font-weight: 600;
-  }
-  .dr-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 6px;
-  }
-  .dr-btn {
-    height: 28px;
-    padding: 0 10px;
-    border-radius: 6px;
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-    border: 1px solid transparent;
-  }
-  .dr-btn-primary {
-    background: #f4f4f5;
-    color: #09090b;
-  }
-  .dr-btn-primary:hover {
-    background: #e4e4e7;
-  }
-</style>

@@ -419,7 +419,7 @@ final class TrackBTests: XCTestCase {
     XCTAssertEqual(inspectedWidget.status, "snapshot")
 
     let assets = bridge.imageAssets(forEpoch: snap.imageAssetsEpoch)
-    XCTAssertTrue(assets.contains { $0.kind == .widget_snapshot && $0.data_url == widgetSnapUrl })
+    XCTAssertTrue(assets.contains { $0.kind == .widget_snapshot && $0.data_url == nil && ($0.data_url_hash ?? 0) != 0 && bridge.imageAssetDataUrl(forTextureId: $0.texture_id) == widgetSnapUrl })
   }
 
   func testToggleLockAndDrawInkOverLockedPdf() throws {

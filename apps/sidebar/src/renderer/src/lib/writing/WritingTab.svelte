@@ -161,8 +161,11 @@
     -webkit-app-region: drag;
     user-select: none;
   }
-  /* Larger type for writing at length (the editor's own is the sidebar's 12px). */
+  /* Larger type and relaxed leading for wide-measure long-form writing (the sidebar uses 13px/1.45). */
   .writing :global(.cm-editor) {
     font-size: 15px;
+  }
+  .writing :global(.cm-scroller) {
+    line-height: 1.625;
   }
 </style>

@@ -72,7 +72,9 @@
 
 @theme {
   --font-sans: "DM Sans Variable", "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-prose: "Source Serif Pro", Georgia, serif;
+  --font-serif: "Source Serif Pro", Georgia, serif;
+  /* Temporary experiment: drop the sans/serif prose split while keeping DM Sans size unchanged. */
+  --font-prose: "DM Sans Variable", "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-rounded: "Allo", "DM Sans Variable", ui-sans-serif, sans-serif;
   --font-sketch: "Comic Relief", "DM Sans Variable", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -199,6 +201,11 @@
   font-size-adjust: 0.52;
 }
 
+@utility font-serif {
+  font-family: var(--font-serif);
+  font-size-adjust: 0.52;
+}
+
 @utility font-prose {
   font-family: var(--font-prose);
   font-size-adjust: 0.52;
@@ -256,6 +263,14 @@
   width: 100%;
   height: 1cap;
   vertical-align: baseline;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* Sculpted Porcelain/Obsidian floating glass surface shared by Canvas pods, dock, popovers, menus, and dialogs. */

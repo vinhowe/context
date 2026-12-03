@@ -3,6 +3,56 @@ import Foundation
 /// Widget overlay projection, epoch-cached refresh gating, and interaction lifecycle on `CanvasEngineBridge`.
 @MainActor
 extension CanvasEngineBridge {
+  private static let interactingZoomThrottleSec: CFTimeInterval = 0.066
+
+  func imageAssetDataUrl(forTextureId textureId: UInt32) -> String? {
+    guard !isDisposed, let h = handle, let ptr = canvas_image_asset_data_url(h, textureId) else {
+      return nil
+    }
+    defer { canvas_free_string(ptr) }
+    return String(cString: ptr)
+  }
+
+  func updateZoomPercentThrottled(_ zoom: Double, now: CFTimeInterval) {
+    let nextZoom = Int((zoom * 100.0).rounded())
+    guard nextZoom != zoomPercent else { return }
+    if isInteractingForFrameBudget,
+      now - liveWidgetTileBridge.lastZoomPublishTime < Self.interactingZoomThrottleSec
+    {
+      return
+    }
+    liveWidgetTileBridge.lastZoomPublishTime = now
+    zoomPercent = nextZoom
+  }
+
+  func refreshSelectionOverlayIfNeeded(
+    frame: CanvasFrameView,
+    overlayFlags: UInt32,
+    viewportW: Double,
+    viewportH: Double
+  ) {
+    // Never serialize/decode selection JSON or invalidate SwiftUI chrome during 120Hz gestures;
+    // Metal draws selection outlines and handles directly from Rust GPU buffers.
+    if isInteractingForFrameBudget { return }
+    let hasCachedSelectionChrome = selectionOverlay != .empty || mediaLockState != .none
+    guard (overlayFlags & 2) != 0 || hasCachedSelectionChrome else { return }
+    let key = WidgetRefreshKey(
+      originX: frame.origin_x,
+      originY: frame.origin_y,
+      zoom: frame.zoom,
+      viewportW: viewportW,
+      viewportH: viewportH,
+      imageAssetsEpoch: frame.image_assets_epoch,
+      semanticHash: lastSemanticHash ?? 0,
+      overlayFlags: overlayFlags,
+      nodeCount: Int(frame.node_count),
+      hasActiveWidget: activeWidget != nil
+    )
+    if key == liveWidgetTileBridge.lastSelectionRefreshKey { return }
+    liveWidgetTileBridge.lastSelectionRefreshKey = key
+    refreshSelectionOverlay()
+  }
+
   func refreshRenderedWidgetsIfNeeded(
     frame: CanvasFrameView,
     overlayFlags: UInt32,

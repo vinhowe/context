@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "@context/ui-theme";
 @source "../../../packages/ui/src";
+@source "../../../packages/dev-review/src";
 
 html,
 body {
@@ -25,8 +26,4 @@ body {
   select {
     font-size: max(16px, 1em);
   }
-}
-
-.no-scrollbar {
-  scrollbar-width: none;
 }

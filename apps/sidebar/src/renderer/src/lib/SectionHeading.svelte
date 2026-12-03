@@ -28,7 +28,7 @@
   } = $props();
 </script>
 
-<LineMark {selected} {focused} entry="heading" class={top ? "mt-0" : "mt-1.5"}>
+<LineMark {selected} {focused} entry="heading" class={top ? "mt-0" : "mt-2"}>
   <button
     type="button"
     class="flex w-full items-center gap-1 py-0.5 text-left text-[0.625rem] font-medium text-foreground/70 hover:text-foreground"
@@ -40,7 +40,7 @@
     }}
   >
     <Copy id="sidebar.section.{heading}" />{#if folded}<span
-        class="font-plain font-normal tabular-nums text-muted-foreground/70"
+        class="font-sans font-normal tabular-nums text-muted-foreground/70"
       >
         {folded}
       </span><Icon name="chevron-right" class="size-3 text-muted-foreground/70" />{/if}

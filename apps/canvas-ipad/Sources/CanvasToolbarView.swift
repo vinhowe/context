@@ -46,9 +46,7 @@ struct CanvasTopBarView: View {
     HStack(spacing: isUltraNarrow ? 6 : 8) {
       HStack(spacing: isUltraNarrow ? 6 : 10) {
         if !isUltraNarrow {
-          ContextLogo3DView(backdropLuminance: bridge.logoBackdrop.luminance) { rect in
-            bridge.logoBackdrop.screenRect = rect
-          }
+          TopBarLogoView(logoBackdrop: bridge.logoBackdrop)
         }
 
         FloatingBar {
@@ -203,7 +201,19 @@ struct CanvasTopBarView: View {
   }
 }
 
-/// Bottom-left zoom percentage reset pill matching Web `CanvasChrome.svelte` (PerfHud stacks above it).
+/// Isolated leaf view so 15Hz backdrop luminance updates only touch the 52pt logo, never `CanvasTopBarView`.
+private struct TopBarLogoView: View {
+  let logoBackdrop: LogoBackdropState
+
+  var body: some View {
+    ContextLogo3DView(backdropLuminance: logoBackdrop.luminance) { rect in
+      logoBackdrop.screenRect = rect
+    }
+  }
+}
+
+/// Isolated bottom-left zoom percentage reset pill matching Web `CanvasChrome.svelte`
+/// (PerfHud stacks above it; pinch-zoom `zoomPercent` ticks stay isolated to this leaf view).
 struct CanvasZoomPillView: View {
   @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { assetMimeType, isVideoAssetExt } from "@context/issues/core";
+  import { Icon } from "@context/ui";
   import ShotCanvas from "./ShotCanvas.svelte";
   import type { NormBox, ShotMode } from "./shot-annotate.ts";
   import type { ReviewImageInput } from "./transport.ts";
@@ -78,49 +79,72 @@
 {#if previewUrl && isVideo}
   <VideoShotPreview {previewUrl} video={image} {maxHeightPx} {onRemove} {onReplace} />
 {:else if previewUrl}
-  <div class="dr-shot-card">
+  <div class="flex flex-col gap-1 rounded-control border border-border bg-muted/40 p-1">
     <ShotCanvas {previewUrl} {boxes} {mode} {maxHeightPx} onAddBox={addBox} />
-    <div class="dr-shot-bar">
+    <div class="flex items-center gap-1">
       {#if boxes.length === 0}
-        <span class="dr-shot-hint">Drag on image to highlight</span>
+        <span class="pl-1 text-3xs text-muted-foreground">Drag on image to highlight</span>
       {:else}
         <button
           type="button"
-          class="dr-sbtn {mode === 'highlight' ? 'dr-sbtn-on' : ''}"
+          class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border px-1.5 text-3xs {mode ===
+          'highlight'
+            ? 'border-primary bg-primary font-semibold text-primary-foreground'
+            : 'border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground'}"
           onclick={() => onModeChange("highlight")}
         >
           Highlight
         </button>
         <button
           type="button"
-          class="dr-sbtn {mode === 'crop' ? 'dr-sbtn-on' : ''}"
+          class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border px-1.5 text-3xs {mode ===
+          'crop'
+            ? 'border-primary bg-primary font-semibold text-primary-foreground'
+            : 'border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground'}"
           onclick={() => onModeChange("crop")}
         >
           Crop
         </button>
-        <button type="button" class="dr-sbtn" onclick={undoBox}>Undo</button>
-        <button type="button" class="dr-sbtn" onclick={() => onBoxesChange([])}>Clear</button>
-      {/if}
-      <span class="dr-shot-spacer"></span>
-      {#if onReplace}
-        <button type="button" class="dr-sbtn" title="Replace this screenshot" onclick={onReplace}>Retake</button>
-      {/if}
-      <button type="button" class="dr-sbtn" onclick={() => (expanded = true)}>Expand</button>
-      <button type="button" class="dr-sbtn dr-sbtn-rm" aria-label="Remove screenshot" onclick={onRemove}>
-        <svg
-          viewBox="0 0 24 24"
-          width="11"
-          height="11"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
+        <button
+          type="button"
+          class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border border-border bg-transparent px-1.5 text-3xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          onclick={undoBox}
         >
-          <path d="M18 6 6 18" />
-          <path d="m6 6 12 12" />
-        </svg>
+          Undo
+        </button>
+        <button
+          type="button"
+          class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border border-border bg-transparent px-1.5 text-3xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          onclick={() => onBoxesChange([])}
+        >
+          Clear
+        </button>
+      {/if}
+      <span class="flex-1"></span>
+      {#if onReplace}
+        <button
+          type="button"
+          class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border border-border bg-transparent px-1.5 text-3xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          title="Replace this screenshot"
+          onclick={onReplace}
+        >
+          Retake
+        </button>
+      {/if}
+      <button
+        type="button"
+        class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border border-border bg-transparent px-1.5 text-3xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        onclick={() => (expanded = true)}
+      >
+        Expand
+      </button>
+      <button
+        type="button"
+        class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border border-border bg-transparent px-1.5 text-3xs text-muted-foreground hover:bg-accent hover:text-destructive"
+        aria-label="Remove screenshot"
+        onclick={onRemove}
+      >
+        <Icon name="x" size={11} strokeWidth={2.2} />
       </button>
     </div>
   </div>
@@ -132,129 +156,64 @@
     data-dev-overlay="true"
     data-form-dialog="true"
     aria-label="Highlight screenshot region"
-    class="dr-lightbox"
+    class="fixed inset-0 m-0 size-full max-h-none max-w-none border-0 bg-transparent p-6 outline-none open:grid open:place-items-center backdrop:bg-black/75 backdrop:backdrop-blur-xs"
     oncancel={handleCancel}
     onclose={handleNativeClose}
     onpointerdown={handleBackdropPointerDown}
     onkeydown={onLightboxKey}
   >
-    <div class="dr-lb-card">
-      <div class="dr-lb-head">
+    <div
+      class="flex max-w-[min(92vw,1100px)] flex-col gap-2.5 rounded-popover border border-border bg-popover p-3 font-sans text-popover-foreground shadow-2xl"
+    >
+      <div class="flex items-center justify-between gap-2 text-xs">
         <span>Drag to highlight a subset ({boxes.length} {boxes.length === 1 ? "box" : "boxes"})</span>
-        <div class="dr-lb-tools">
+        <div class="flex items-center gap-1">
           <button
             type="button"
-            class="dr-sbtn {mode === 'highlight' ? 'dr-sbtn-on' : ''}"
+            class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border px-1.5 text-3xs {mode ===
+            'highlight'
+              ? 'border-primary bg-primary font-semibold text-primary-foreground'
+              : 'border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground'}"
             onclick={() => onModeChange("highlight")}
           >
             Highlight
           </button>
           <button
             type="button"
-            class="dr-sbtn {mode === 'crop' ? 'dr-sbtn-on' : ''}"
+            class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border px-1.5 text-3xs {mode ===
+            'crop'
+              ? 'border-primary bg-primary font-semibold text-primary-foreground'
+              : 'border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground'}"
             onclick={() => onModeChange("crop")}
           >
             Crop (c)
           </button>
           {#if boxes.length > 0}
-            <button type="button" class="dr-sbtn" onclick={undoBox}>Undo (z)</button>
-            <button type="button" class="dr-sbtn" onclick={() => onBoxesChange([])}>Clear</button>
+            <button
+              type="button"
+              class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border border-border bg-transparent px-1.5 text-3xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              onclick={undoBox}
+            >
+              Undo (z)
+            </button>
+            <button
+              type="button"
+              class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border border-border bg-transparent px-1.5 text-3xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              onclick={() => onBoxesChange([])}
+            >
+              Clear
+            </button>
           {/if}
-          <button type="button" class="dr-sbtn dr-sbtn-done" onclick={() => (expanded = false)}>Done (Enter)</button>
+          <button
+            type="button"
+            class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border border-primary bg-primary px-1.5 text-3xs font-semibold text-primary-foreground hover:bg-primary/90"
+            onclick={() => (expanded = false)}
+          >
+            Done (Enter)
+          </button>
         </div>
       </div>
       <ShotCanvas {previewUrl} {boxes} {mode} maxHeightPx={Math.round(window.innerHeight * 0.72)} onAddBox={addBox} />
     </div>
   </dialog>
 {/if}
-
-<style>
-  .dr-shot-card {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    border-radius: 7px;
-    border: 1px solid #27272a;
-    background: #141416;
-    padding: 4px;
-  }
-  .dr-shot-bar,
-  .dr-lb-head,
-  .dr-lb-tools {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
-  .dr-shot-hint {
-    font-size: 10px;
-    color: #a1a1aa;
-    padding-left: 4px;
-  }
-  .dr-shot-spacer {
-    flex: 1;
-  }
-  .dr-sbtn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 20px;
-    padding: 0 6px;
-    border-radius: 4px;
-    border: 1px solid #3f3f46;
-    background: transparent;
-    color: #d4d4d8;
-    font-size: 10px;
-    cursor: pointer;
-  }
-  .dr-sbtn:hover {
-    background: #27272a;
-  }
-  .dr-sbtn-on,
-  .dr-sbtn-done {
-    background: #f4f4f5;
-    color: #09090b;
-    border-color: #f4f4f5;
-    font-weight: 600;
-  }
-  .dr-sbtn-rm:hover {
-    color: #f87171;
-  }
-  .dr-lightbox {
-    position: fixed;
-    inset: 0;
-    margin: 0;
-    width: 100%;
-    height: 100%;
-    max-width: none;
-    max-height: none;
-    border: 0;
-    background: transparent;
-    padding: 24px;
-    box-sizing: border-box;
-    outline: none;
-  }
-  .dr-lightbox[open] {
-    display: grid;
-    place-items: center;
-  }
-  .dr-lightbox::backdrop {
-    background: rgba(0, 0, 0, 0.78);
-    backdrop-filter: blur(4px);
-  }
-  .dr-lb-card {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    max-width: min(92vw, 1100px);
-    border-radius: 12px;
-    border: 1px solid #3f3f46;
-    background: #09090b;
-    padding: 12px;
-    color: #f4f4f5;
-    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
-  }
-  .dr-lb-head {
-    justify-content: space-between;
-    font-size: 12px;
-  }
-</style>

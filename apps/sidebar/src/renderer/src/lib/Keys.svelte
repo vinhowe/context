@@ -32,7 +32,7 @@
   });
 </script>
 
-<Kbd variant="muted" class={cn("h-4 gap-px px-1 font-plain", className)}>
+<Kbd variant="muted" class={cn("h-4 gap-px px-1 font-sans", className)}>
   {#each parts as part, i (i)}
     {#if "icon" in part}
       <Icon name={part.icon} class="size-2.5" strokeWidth={2.25} />

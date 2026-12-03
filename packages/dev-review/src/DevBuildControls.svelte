@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "@context/ui";
   import Copy from "./Copy.svelte";
   import { copyText } from "./copy-ref.ts";
   import { getCopyStore } from "./copy-store.svelte";
@@ -41,7 +42,7 @@
 </script>
 
 {#if showBuild || showRestart}
-  <span class="dr-divider" aria-hidden="true"></span>
+  <span class="mx-0.5 h-4 w-px shrink-0 bg-border" aria-hidden="true"></span>
 {/if}
 
 {#if showBuild}
@@ -51,14 +52,18 @@
     data-build-chip="true"
     aria-expanded={open}
     aria-label="Build info ({buildInfoText})"
-    class="dr-build-chip {buildOffMain ? 'dr-build-chip-branch' : ''} {open ? 'dr-build-chip-open' : ''} {showRestart
-      ? 'dr-build-chip-compact'
-      : ''}"
+    class="inline-flex h-6.5 cursor-pointer touch-none items-center gap-1 rounded-full border px-2 text-2xs font-medium tabular-nums {showRestart
+      ? 'max-w-21'
+      : 'max-w-30'} {open
+      ? 'border-border bg-accent text-accent-foreground'
+      : buildOffMain
+        ? 'border-warning/40 bg-warning/15 text-warning hover:bg-warning/25'
+        : 'border-transparent bg-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground'}"
     onclick={onToggleBuild}
   >
-    <span class="dr-build-chip-label">{buildLabel}</span>
+    <span class="truncate">{buildLabel}</span>
     {#if dirty}
-      <span class="dr-build-dirty-dot" aria-hidden="true"></span>
+      <span class="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true"></span>
     {/if}
   </button>
 {/if}
@@ -70,115 +75,15 @@
     data-update-bubble="true"
     disabled={restartingUpdate}
     aria-label={restartAriaLabel}
-    class="dr-restart-btn"
+    class="inline-flex h-6.5 shrink-0 cursor-pointer touch-none items-center gap-1 rounded-full border border-warning/70 bg-warning px-2 text-2xs font-semibold text-primary-foreground hover:bg-warning/90 disabled:opacity-75"
     onclick={onRestartUpdate}
   >
-    <svg
-      viewBox="0 0 16 16"
-      width="12"
-      height="12"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.7"
-      class={restartingUpdate ? "dr-spin" : ""}
-    >
-      <path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7M13.5 2.5v3h-3" stroke-linecap="round" stroke-linejoin="round" />
-    </svg>
+    <Icon
+      name="refresh"
+      size={12}
+      strokeWidth={1.7}
+      class={restartingUpdate ? "animate-spin motion-reduce:animate-none" : ""}
+    />
     <Copy id={restartingUpdate ? "dev.build.restarting" : "dev.build.restart"} />
   </button>
 {/if}
-
-<style>
-  .dr-divider {
-    width: 1px;
-    height: 16px;
-    margin: 0 2px;
-    background: #27272a;
-    flex-shrink: 0;
-  }
-  .dr-build-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 26px;
-    max-width: 120px;
-    padding: 0 8px;
-    border-radius: 9999px;
-    border: 1px solid transparent;
-    background: transparent;
-    color: #a1a1aa;
-    font-size: 11px;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    cursor: pointer;
-    touch-action: none;
-  }
-  .dr-build-chip:hover {
-    background: #27272a;
-    color: #f4f4f5;
-  }
-  .dr-build-chip-branch {
-    border-color: rgba(251, 191, 36, 0.42);
-    background: rgba(251, 191, 36, 0.12);
-    color: #fcd34d;
-  }
-  .dr-build-chip-branch:hover {
-    background: rgba(251, 191, 36, 0.22);
-    color: #fde68a;
-  }
-  .dr-build-chip-open {
-    border-color: #52525b;
-    background: #27272a;
-    color: #fafafa;
-  }
-  .dr-build-chip-compact {
-    max-width: 84px;
-  }
-  .dr-build-chip-label {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .dr-build-dirty-dot {
-    width: 5px;
-    height: 5px;
-    border-radius: 9999px;
-    background: #fbbf24;
-    flex-shrink: 0;
-  }
-  .dr-restart-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 26px;
-    padding: 0 9px;
-    border-radius: 9999px;
-    border: 1px solid rgba(251, 191, 36, 0.7);
-    background: #fbbf24;
-    color: #09090b;
-    font-size: 11px;
-    font-weight: 600;
-    cursor: pointer;
-    touch-action: none;
-    flex-shrink: 0;
-  }
-  .dr-restart-btn:hover {
-    background: #fcd34d;
-  }
-  .dr-restart-btn:disabled {
-    opacity: 0.75;
-  }
-  .dr-spin {
-    animation: dr-spin 0.9s linear infinite;
-  }
-  @keyframes dr-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .dr-spin {
-      animation: none;
-    }
-  }
-</style>

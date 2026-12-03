@@ -55,11 +55,9 @@
     "fast-check": "^4.10.2",
     "node-gyp": "^12",
     "playwright-core": "1.63.0",
-    "shadcn-svelte": "catalog:",
     "svelte": "catalog:",
     "svelte-check": "catalog:",
     "tailwindcss": "catalog:",
-    "tw-animate-css": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
