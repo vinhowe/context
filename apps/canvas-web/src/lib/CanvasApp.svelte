@@ -22,6 +22,12 @@
 
 <div
   data-canvas-root
+  data-canvas-shield={session.toolMode !== "select" ||
+  session.spacePanning ||
+  session.isDrawingInk ||
+  session.bootSession.readOnly
+    ? "active"
+    : undefined}
   class="relative h-full w-full touch-manipulation overflow-hidden bg-background text-foreground select-none"
 >
   <canvas
@@ -35,3 +41,16 @@
   <CanvasViewportLayers {session} />
   <CanvasChrome {session} />
 </div>
+
+<style>
+  :global(
+    [data-canvas-root][data-canvas-gesture="active"]
+      :is([data-widget-drawable], [data-widget-sandbox], [data-canvas-embed], iframe)
+  ),
+  :global(
+    [data-canvas-root][data-canvas-shield="active"]
+      :is([data-widget-drawable], [data-widget-sandbox], [data-canvas-embed], iframe)
+  ) {
+    pointer-events: none !important;
+  }
+</style>

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Icon } from "@context/ui";
   import { Copy } from "@context/dev-review";
-  import { untrack } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { getCanvasHostConfig } from "#lib/host-config";
   import {
     buildLiveFrameLintSummary,
@@ -92,22 +92,83 @@
     }
   }
 
+  let capturedPointer: { id: number; button: "left" | "middle" | "right"; x: number; y: number } | null = null;
+
   function buttonName(b: number): "left" | "middle" | "right" {
     return b === 2 ? "right" : b === 1 ? "middle" : "left";
   }
 
-  function handleMouse(type: "mouseDown" | "mouseUp" | "mouseMove", e: MouseEvent): void {
+  function releaseCapturedPointer(): void {
+    const cap = capturedPointer;
+    if (!cap) return;
+    capturedPointer = null;
+    liveFrames?.sendInput(p.widget.node_id, {
+      type: "mouseUp",
+      x: cap.x,
+      y: cap.y,
+      button: cap.button,
+      clickCount: 1,
+    });
+  }
+
+  function handlePointerDown(e: PointerEvent): void {
     if (!liveFrames) return;
-    if (type === "mouseDown") surfaceEl?.focus({ preventScroll: true });
+    surfaceEl?.focus({ preventScroll: true });
+    try {
+      surfaceEl?.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic pointer capture failures.
+    }
     const pt = toFrameCoords(e);
+    const button = buttonName(e.button);
+    capturedPointer = { id: e.pointerId, button, x: pt.x, y: pt.y };
     liveFrames.sendInput(p.widget.node_id, {
-      type,
+      type: "mouseDown",
       x: pt.x,
       y: pt.y,
-      button: buttonName(e.button),
+      button,
       clickCount: Math.max(1, e.detail || 1),
     });
   }
+
+  function handlePointerMove(e: PointerEvent): void {
+    if (!liveFrames) return;
+    const pt = toFrameCoords(e);
+    if (capturedPointer?.id === e.pointerId) {
+      capturedPointer.x = pt.x;
+      capturedPointer.y = pt.y;
+    }
+    liveFrames.sendInput(p.widget.node_id, {
+      type: "mouseMove",
+      x: pt.x,
+      y: pt.y,
+      button: capturedPointer?.button ?? buttonName(e.button),
+      clickCount: 1,
+    });
+  }
+
+  function handlePointerUp(e: PointerEvent): void {
+    if (!liveFrames) return;
+    const pt = toFrameCoords(e);
+    const button = capturedPointer?.id === e.pointerId ? capturedPointer.button : buttonName(e.button);
+    if (capturedPointer?.id === e.pointerId) capturedPointer = null;
+    try {
+      if (surfaceEl?.hasPointerCapture(e.pointerId)) surfaceEl.releasePointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic release failures.
+    }
+    liveFrames.sendInput(p.widget.node_id, {
+      type: "mouseUp",
+      x: pt.x,
+      y: pt.y,
+      button,
+      clickCount: Math.max(1, e.detail || 1),
+    });
+  }
+
+  onDestroy(() => {
+    releaseCapturedPointer();
+  });
 
   function handleWheel(e: WheelEvent): void {
     e.preventDefault();
@@ -147,6 +208,7 @@
 </script>
 
 <div
+  data-canvas-embed
   class="pointer-events-auto relative flex h-full w-full flex-col overflow-hidden rounded-[inherit] border border-primary/60 shadow-lg"
 >
   <form
@@ -246,9 +308,11 @@
     aria-label="Interactive live app frame"
     tabindex="0"
     class="relative min-h-0 flex-1 outline-none {liveFrames ? 'cursor-default bg-transparent' : 'bg-surface/40'}"
-    onmousedown={(e) => handleMouse("mouseDown", e)}
-    onmouseup={(e) => handleMouse("mouseUp", e)}
-    onmousemove={(e) => handleMouse("mouseMove", e)}
+    onpointerdown={handlePointerDown}
+    onpointermove={handlePointerMove}
+    onpointerup={handlePointerUp}
+    onpointercancel={releaseCapturedPointer}
+    onlostpointercapture={releaseCapturedPointer}
     onwheel={handleWheel}
     onkeydown={(e) => handleKey("keyDown", e)}
     onkeyup={(e) => handleKey("keyUp", e)}

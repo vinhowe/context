@@ -1,3 +1,4 @@
+import { CanvasGestureArbiter } from "#lib/canvas-gesture-arbiter";
 import { buildWidgetActions } from "#lib/canvas-projection";
 import { captureHtmlSnapshotDataUrl } from "#lib/gpu/html-snapshot-capture";
 import type { DrawableActivityTier } from "#lib/gpu/live-drawable-scheduler";
@@ -21,10 +22,7 @@ import {
 } from "#lib/widget-live-budget";
 
 export interface WidgetDragHandlers {
-  onDragStart: (sx: number, sy: number, e: PointerEvent) => void;
-  onDragMove: (sx: number, sy: number, e: PointerEvent) => void;
-  onDragEnd: (sx: number, sy: number, e: PointerEvent) => void;
-  onDragCancel: () => void;
+  beginGripDrag: (sx: number, sy: number, e: PointerEvent, onStateChange?: (dragging: boolean) => void) => void;
 }
 
 const HANDLE_MARGIN_PX = 14;
@@ -56,13 +54,24 @@ function findTapTargetWidget(
   );
 }
 
+function blurActiveWidgetElement(exceptNodeId?: string): void {
+  if (typeof document === "undefined") return;
+  const activeEl = document.activeElement;
+  if (!(activeEl instanceof HTMLElement)) return;
+  const widgetId =
+    activeEl.getAttribute("data-widget-sandbox") ??
+    activeEl.closest("[data-widget-drawable]")?.getAttribute("data-widget-drawable") ??
+    null;
+  if (widgetId && widgetId !== exceptNodeId) activeEl.blur();
+}
+
 function createSelectedWidgetTapActivator(opts: {
   getCanvasEl: () => HTMLCanvasElement | undefined;
   isSelectReady: () => boolean;
   getSelectedIds: () => readonly string[];
   getWidgetView: () => WidgetViewState;
   onActivate: (sx: number, sy: number) => boolean;
-  onCanvasPointerActive?: ((active: boolean) => void) | undefined;
+  arbiter: CanvasGestureArbiter;
 }) {
   let pending: { pointerId: number; sx: number; sy: number } | null = null;
   const toCanvasPoint = (e: PointerEvent): { sx: number; sy: number } | null => {
@@ -72,7 +81,8 @@ function createSelectedWidgetTapActivator(opts: {
   return {
     onpointerdown(e: PointerEvent): void {
       pending = null;
-      opts.onCanvasPointerActive?.(true);
+      blurActiveWidgetElement();
+      opts.arbiter.beginCanvasPointer(e.pointerId);
       if (!opts.isSelectReady() || !isPlainPrimaryPointer(e)) return;
       const view = opts.getWidgetView();
       const pt = view.active === null ? toCanvasPoint(e) : null;
@@ -81,7 +91,7 @@ function createSelectedWidgetTapActivator(opts: {
       }
     },
     onpointerup(e: PointerEvent): void {
-      opts.onCanvasPointerActive?.(false);
+      opts.arbiter.endCanvasPointer(e.pointerId);
       const tap = pending;
       pending = null;
       if (tap?.pointerId !== e.pointerId) return;
@@ -89,45 +99,69 @@ function createSelectedWidgetTapActivator(opts: {
       if (pt && Math.hypot(pt.sx - tap.sx, pt.sy - tap.sy) < TAP_SLOP_PX) opts.onActivate(pt.sx, pt.sy);
     },
     onpointercancel(): void {
-      opts.onCanvasPointerActive?.(false);
+      opts.arbiter.cancelCanvasPointers();
       pending = null;
+    },
+    onlostpointercapture(e: PointerEvent): void {
+      opts.arbiter.endCanvasPointer(e.pointerId);
     },
   };
 }
 
-function createWidgetDragHandlers(deps: {
-  getBridge: () => CanvasBridge | null;
-  isApple: () => boolean;
-  onCanvasPointerActive?: ((active: boolean) => void) | undefined;
-  onOverlayChanged: () => void;
-  onCommitUi: () => void;
-}): WidgetDragHandlers {
+function createWidgetDragHandlers(
+  deps: {
+    getBridge: () => CanvasBridge | null;
+    isApple: () => boolean;
+    onOverlayChanged: () => void;
+    onCommitUi: () => void;
+  },
+  arbiter: CanvasGestureArbiter,
+): WidgetDragHandlers {
   const moveSample = new Float64Array(4);
   return {
-    onDragStart(sx, sy, e) {
-      deps.onCanvasPointerActive?.(true);
+    beginGripDrag(sx, sy, startEvent, onStateChange) {
+      const originClientX = startEvent.clientX;
+      const originClientY = startEvent.clientY;
+      onStateChange?.(true);
+      arbiter.beginWindowGesture({
+        pointerId: startEvent.pointerId,
+        onMove(e) {
+          moveSample[0] = sx + (e.clientX - originClientX);
+          moveSample[1] = sy + (e.clientY - originClientY);
+          moveSample[2] = e.timeStamp;
+          moveSample[3] = e.pressure;
+          deps.getBridge()?.canvas.pointerMoveUnifiedBatch(moveSample, encodePointerMods(e, deps.isApple()));
+          deps.onOverlayChanged();
+        },
+        onEnd(e) {
+          onStateChange?.(false);
+          deps
+            .getBridge()
+            ?.canvas.pointerUpUnified(
+              sx + (e.clientX - originClientX),
+              sy + (e.clientY - originClientY),
+              e.timeStamp,
+              e.pressure,
+            );
+          deps.onCommitUi();
+        },
+        onCancel() {
+          onStateChange?.(false);
+          deps.getBridge()?.canvas.pointerCancel();
+          deps.onCommitUi();
+        },
+      });
       deps
         .getBridge()
-        ?.canvas.pointerDownUnified(sx, sy, e.timeStamp, e.pressure, encodePointerMods(e, deps.isApple()), false);
+        ?.canvas.pointerDownUnified(
+          sx,
+          sy,
+          startEvent.timeStamp,
+          startEvent.pressure,
+          encodePointerMods(startEvent, deps.isApple()),
+          false,
+        );
       deps.onOverlayChanged();
-    },
-    onDragMove(sx, sy, e) {
-      moveSample[0] = sx;
-      moveSample[1] = sy;
-      moveSample[2] = e.timeStamp;
-      moveSample[3] = e.pressure;
-      deps.getBridge()?.canvas.pointerMoveUnifiedBatch(moveSample, encodePointerMods(e, deps.isApple()));
-      deps.onOverlayChanged();
-    },
-    onDragEnd(sx, sy, e) {
-      deps.onCanvasPointerActive?.(false);
-      deps.getBridge()?.canvas.pointerUpUnified(sx, sy, e.timeStamp, e.pressure);
-      deps.onCommitUi();
-    },
-    onDragCancel() {
-      deps.onCanvasPointerActive?.(false);
-      deps.getBridge()?.canvas.pointerCancel();
-      deps.onCommitUi();
     },
   };
 }
@@ -158,6 +192,7 @@ export interface LiveHtmlInCanvasHost {
   setElementTier: (nodeId: string, tier: DrawableActivityTier) => void;
   notifySliceChanged: (nodeId: string, uvRect: LiveDrawableUvRect) => void;
   notifyRepaint: (nodeId: string) => void;
+  notifyInteracted: (nodeId: string) => void;
 }
 
 export interface CanvasWidgetBindings {
@@ -167,6 +202,8 @@ export interface CanvasWidgetBindings {
   widgetTap: ReturnType<typeof createSelectedWidgetTapActivator>;
   onWidgetWheel: (widget: VisibleWidget, payload: WidgetWheelPayload) => void;
   liveCanvasHost: LiveHtmlInCanvasHost;
+  attachGestureRoot: (el: HTMLElement | null) => void;
+  resetGestures: () => void;
   setOverlayCanvas: (el: HTMLCanvasElement | null) => void;
   syncOverlayCanvas: (renderer: SurfaceRenderer | null) => void;
   updateWidgetState: (id: string, json: string, sum?: string | null) => void;
@@ -251,7 +288,10 @@ function buildBoundWidgetController(
   });
 }
 
-function buildLiveCanvasHost(deps: CanvasWidgetBindingDeps): LiveHtmlInCanvasHost {
+function buildLiveCanvasHost(
+  deps: CanvasWidgetBindingDeps,
+  onInteracted: (nodeId: string) => void,
+): LiveHtmlInCanvasHost {
   return {
     getCanvasEl: deps.getCanvasEl,
     registerElement: (nodeId, element, opts) => deps.getRenderer()?.registerLiveWidgetElement?.(nodeId, element, opts),
@@ -260,6 +300,25 @@ function buildLiveCanvasHost(deps: CanvasWidgetBindingDeps): LiveHtmlInCanvasHos
     setElementTier: (nodeId, tier) => deps.getRenderer()?.setLiveWidgetTier?.(nodeId, tier),
     notifySliceChanged: (nodeId, uvRect) => deps.getRenderer()?.setLiveWidgetSlice?.(nodeId, uvRect),
     notifyRepaint: (nodeId) => deps.getRenderer()?.notifyLiveWidgetRepaint?.(nodeId),
+    notifyInteracted: onInteracted,
+  };
+}
+
+function createWidgetInteractionHandler(
+  deps: CanvasWidgetBindingDeps,
+  getLatestView: () => WidgetViewState,
+  widgetCtrl: WidgetController,
+): (nodeId: string) => void {
+  return (nodeId) => {
+    blurActiveWidgetElement(nodeId);
+    const active = getLatestView().active;
+    if (active !== null && active.node_id !== nodeId) widgetCtrl.deactivate();
+    if (!deps.getSelectedIds().some((id) => id !== nodeId)) return;
+    const bridge = deps.getBridge();
+    const el = deps.getCanvasEl();
+    if (!bridge || !el) return;
+    bridge.runActionWithSource("edit.clear_selection", "canvas", el.clientWidth, el.clientHeight);
+    deps.onOverlayChanged();
   };
 }
 
@@ -275,22 +334,26 @@ export function createCanvasWidgetBindings(deps: CanvasWidgetBindingDeps): Canva
       .getLiveFrames()
       ?.syncWidgets(next.widgets, next.active?.node_id ?? null, deps.isActive(), deps.isCameraMoving?.() ?? false);
   });
+  const handleWidgetInteracted = createWidgetInteractionHandler(deps, () => latestView, widgetCtrl);
+  const arbiter = new CanvasGestureArbiter({ onActiveChange: deps.onCanvasPointerActive });
   const widgetTap = createSelectedWidgetTapActivator({
     getCanvasEl: deps.getCanvasEl,
     isSelectReady: deps.isSelectReady,
     getSelectedIds: deps.getSelectedIds,
     getWidgetView: () => latestView,
     onActivate: (sx, sy) => widgetCtrl.activateAt(sx, sy),
-    onCanvasPointerActive: deps.onCanvasPointerActive,
+    arbiter,
   });
-  const widgetDrag = createWidgetDragHandlers(deps);
+  const widgetDrag = createWidgetDragHandlers(deps, arbiter);
   return {
     widgetCtrl,
     widgetActions: buildWidgetActions(widgetCtrl),
     widgetDrag,
     widgetTap,
     onWidgetWheel: (widget, wheel) => forwardWidgetWheel(deps.getCanvasEl(), readOrigin(), widget, wheel),
-    liveCanvasHost: buildLiveCanvasHost(deps),
+    liveCanvasHost: buildLiveCanvasHost(deps, handleWidgetInteracted),
+    attachGestureRoot: (el) => arbiter.attachRoot(el),
+    resetGestures: () => arbiter.reset(),
     setOverlayCanvas: (el) => {
       overlayCanvas = el;
       deps.getRenderer()?.setOverlayCanvas?.(el);

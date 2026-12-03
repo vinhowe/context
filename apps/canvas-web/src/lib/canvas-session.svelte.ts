@@ -120,8 +120,10 @@ export class CanvasSessionController implements CanvasRuntimeSession {
       },
       onCanvasPointerActive: (down) => {
         this.canvasPointerDown = down;
-        if (down) this.widgetCtrl.noteActivity();
-        else this.widgetCtrl.noteIdle();
+        if (down) {
+          this.renderer?.setLiveWidgetsYielded?.(true);
+          this.widgetCtrl.noteActivity();
+        } else this.widgetCtrl.noteIdle();
       },
       onOverlayChanged: () => {
         this.refreshOverlayProjection();
@@ -213,13 +215,15 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   mount(el: HTMLCanvasElement): () => void {
     this.canvasEl = el;
     this.isApple = /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    this.widgetBindings.attachGestureRoot(el.closest<HTMLElement>("[data-canvas-root]"));
     const unmount = mountCanvasRuntime(el, this);
     return () => {
+      this.widgetBindings.resetGestures();
+      this.widgetBindings.attachGestureRoot(null);
       unmount();
       if (this.canvasEl === el) this.canvasEl = undefined;
     };
   }
-
   setActive(isActive: boolean): void {
     this.active = isActive;
     if (isActive) {
@@ -228,6 +232,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
     } else {
       this.contextMenu = null;
       this.spacePanning = false;
+      this.widgetBindings.resetGestures();
       this.widgetCtrl.refresh();
     }
     this.liveFrameCoord?.syncWidgets(
@@ -282,6 +287,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   };
 
   readonly resetOverlays = (): void => {
+    this.widgetBindings.resetGestures();
     this.widgetCtrl.reset();
     this.widgetView = EMPTY_WIDGET_VIEW;
     this.setInlineEdit("section", null, false);
@@ -294,21 +300,16 @@ export class CanvasSessionController implements CanvasRuntimeSession {
     this.shareOpen = false;
     this.isDrawingInk = false;
     this.spacePanning = false;
-    this.canvasPointerDown = false;
     this.view = EMPTY_OVERLAY_SNAPSHOT;
   };
-
   readonly togglePalette = (open?: boolean): void => {
     if (!openHostPalette(open)) this.paletteOpen = open ?? !this.paletteOpen;
   };
-
   readonly toggleUi = (): void => {
     this.uiHidden = !this.uiHidden;
   };
-
   readonly openPalette = (): void => this.togglePalette(true);
   readonly closePalette = (): void => this.togglePalette(false);
-
   readonly openSwitcher = (): void => {
     this.switcherOpen = true;
   };

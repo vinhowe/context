@@ -2,7 +2,7 @@ import toolbarAssetRaw from "#lib/gpu/toolbar-icons-bezier.json";
 import type { ToolbarIconsAsset } from "#lib/gpu/toolbar-3d-mesh";
 import { encodeToolbarFrame, ensureMsaaTargets, type MsaaTargets } from "#lib/gpu/toolbar-3d-pass";
 import { stepAndPackIcon } from "#lib/gpu/toolbar-3d-physics";
-import { createToolbarGpuState, disposeToolbarGpuState } from "#lib/gpu/toolbar-3d-setup";
+import { createToolbarGpuState, disposeToolbarGpuState, watchToolbarGpuRecovery } from "#lib/gpu/toolbar-3d-setup";
 import {
   type ButtonMetric,
   createIconSpring,
@@ -22,7 +22,8 @@ export interface Toolbar3DInitOptions {
 
 export class Toolbar3DRenderer {
   private readonly asset: ToolbarIconsAsset;
-  private readonly gpu: ToolbarGpuState;
+  private gpu: ToolbarGpuState | null;
+  private readonly recovery: { dispose: () => void };
   private readonly canvas: HTMLCanvasElement;
   private readonly dockEl: HTMLElement;
   private readonly getButtons: () => readonly (HTMLButtonElement | null)[];
@@ -58,6 +59,16 @@ export class Toolbar3DRenderer {
     this.dockEl = opts.dockEl;
     this.getButtons = opts.getButtons;
     this.activeIdx = opts.initialActiveIdx;
+    this.recovery = watchToolbarGpuRecovery({
+      canvas: opts.canvas,
+      asset,
+      initialGpu: gpu,
+      onLost: () => this.releaseGpuResources(),
+      onRecovered: (next) => {
+        this.gpu = next;
+        this.wake();
+      },
+    });
 
     const n = asset.icons.length;
     this.instData = new Float32Array(n * 24);
@@ -166,9 +177,18 @@ export class Toolbar3DRenderer {
     window.removeEventListener("pointerup", this.handlePointerUp);
     window.removeEventListener("pointerleave", this.handlePointerLeave);
 
+    this.recovery.dispose();
+    this.releaseGpuResources();
+  }
+
+  private releaseGpuResources(): void {
     this.msaa?.color.destroy();
     this.msaa?.depth.destroy();
-    disposeToolbarGpuState(this.gpu);
+    this.msaa = null;
+    if (this.gpu) {
+      disposeToolbarGpuState(this.gpu);
+      this.gpu = null;
+    }
   }
 
   private measureButton(b: HTMLButtonElement | null, cRect: DOMRect, quadSz: number): ButtonMetric {
@@ -230,14 +250,15 @@ export class Toolbar3DRenderer {
     this.rafId = requestAnimationFrame(this.tick);
   }
 
-  private encodeAndSubmit(): void {
-    this.msaa = ensureMsaaTargets(this.gpu, this.msaa, this.canvas.width, this.canvas.height);
-    encodeToolbarFrame(this.gpu, this.msaa, this.asset.icons.length);
+  private encodeAndSubmit(gpu: ToolbarGpuState): void {
+    this.msaa = ensureMsaaTargets(gpu, this.msaa, this.canvas.width, this.canvas.height);
+    encodeToolbarFrame(gpu, this.msaa, this.asset.icons.length);
   }
 
   private readonly tick = (now: number): void => {
     this.rafId = null;
-    if (this.disposed || this.metrics.length === 0) return;
+    const gpu = this.gpu;
+    if (this.disposed || !gpu || this.metrics.length === 0) return;
 
     const dt = Math.min(0.033, Math.max(0.001, (now - this.lastT) / 1000));
     this.lastT = now;
@@ -247,7 +268,7 @@ export class Toolbar3DRenderer {
     this.globData[0] = this.isLightTheme ? 1.0 : 0.0;
     this.globData[4] = SHADOW_OPACITY;
     this.globData[5] = SHADOW_SOFTNESS;
-    this.gpu.device.queue.writeBuffer(this.gpu.globalsBuf, 0, this.globData);
+    gpu.device.queue.writeBuffer(gpu.globalsBuf, 0, this.globData);
 
     const ptr = {
       mouseX: this.mouseX,
@@ -261,8 +282,8 @@ export class Toolbar3DRenderer {
     };
 
     const moving = this.stepAllIcons(ptr, dt);
-    this.gpu.device.queue.writeBuffer(this.gpu.instBuf, 0, this.instData);
-    this.encodeAndSubmit();
+    gpu.device.queue.writeBuffer(gpu.instBuf, 0, this.instData);
+    this.encodeAndSubmit(gpu);
     if (moving) this.rafId = requestAnimationFrame(this.tick);
   };
 

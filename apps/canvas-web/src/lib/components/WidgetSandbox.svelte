@@ -41,7 +41,6 @@
   let readyRaf: number | null = null;
   let stopRepaintObs: (() => void) | null = null;
   let dragging = $state(false);
-  let dragOrigin: { pointerId: number; clientX: number; clientY: number; sx: number; sy: number } | null = null;
   let loadedKey = "";
   let currentNodeId = "";
   let loadedStateJson = "";
@@ -56,42 +55,11 @@
     if (e.button !== 0 || !p.dragHandlers) return;
     e.stopPropagation();
     e.preventDefault();
-    try {
-      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    } catch {
-      // Ignore synthetic pointer capture failures.
-    }
     const sx = p.widget.screen_x + p.widget.screen_width * 0.5;
     const sy = p.widget.screen_y + Math.min(16, p.widget.screen_height * 0.5);
-    dragOrigin = { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, sx, sy };
-    dragging = true;
-    p.dragHandlers.onDragStart(sx, sy, e);
-  }
-
-  function onGripMove(e: PointerEvent): void {
-    if (dragOrigin?.pointerId !== e.pointerId || !p.dragHandlers) return;
-    e.stopPropagation();
-    p.dragHandlers.onDragMove(
-      dragOrigin.sx + (e.clientX - dragOrigin.clientX),
-      dragOrigin.sy + (e.clientY - dragOrigin.clientY),
-      e,
-    );
-  }
-
-  function onGripUp(e: PointerEvent): void {
-    if (dragOrigin?.pointerId !== e.pointerId || !p.dragHandlers) return;
-    e.stopPropagation();
-    const o = dragOrigin;
-    dragOrigin = null;
-    dragging = false;
-    p.dragHandlers.onDragEnd(o.sx + (e.clientX - o.clientX), o.sy + (e.clientY - o.clientY), e);
-  }
-
-  function onGripCancel(): void {
-    if (!dragOrigin) return;
-    dragOrigin = null;
-    dragging = false;
-    p.dragHandlers?.onDragCancel();
+    p.dragHandlers.beginGripDrag(sx, sy, e, (active) => {
+      dragging = active;
+    });
   }
 
   const watchdog = createWidgetWatchdog(5000, () => {
@@ -138,7 +106,11 @@
       stopRepaintObs?.();
       const id = p.widget.node_id;
       const host = p.liveCanvasHost;
-      stopRepaintObs = attachLiveIframeRepaintObservers(el, () => host.notifyRepaint(id));
+      stopRepaintObs = attachLiveIframeRepaintObservers(
+        el,
+        () => host.notifyRepaint(id),
+        () => host.notifyInteracted(id),
+      );
       isReady = true;
       host.setElementReady?.(id, true);
       return;
@@ -217,6 +189,9 @@
     };
   });
 
+  // Selected-but-not-interacting widgets yield hit-testing to `<canvas>` so resize/rotate handles never slip into the iframe.
+  const surfaceInteractive = $derived(p.interactive && isReady && (!p.widget.is_selected || p.widget.is_interacting));
+
   // invariant-ignore: no-unreasoned-effect -- syncs viewport-clipped slice geometry, hit-test transform, and `canvas.updateElementGeometry` for the imperatively mounted `<div drawable><iframe>`
   $effect(() => {
     const host = p.liveInCanvas ? p.liveCanvasHost : undefined;
@@ -232,7 +207,7 @@
     });
     activeSlice = nextSlice;
     const rasterChanged = syncLiveDrawableGeometry(canvas, liveHostPair, p.widget, {
-      interactive: p.interactive && isReady,
+      interactive: surfaceInteractive,
       slice: nextSlice,
       skipGeometrySync: Boolean(p.yielded ?? p.cameraMoving),
     });
@@ -240,7 +215,7 @@
   });
 
   const activityTier = $derived<DrawableActivityTier>(
-    p.widget.is_interacting || p.widget.is_selected || pointerActive ? "active" : "background",
+    p.widget.is_interacting || pointerActive ? "active" : "background",
   );
 
   // invariant-ignore: no-unreasoned-effect -- updates per-widget active/background scheduling tier in WebGPU HtmlInCanvasPool
@@ -353,16 +328,13 @@
 <svelte:window onmessage={handleWindowMessage} />
 
 <div class="group relative h-full w-full rounded-[inherit] pointer-events-none">
-  {#if p.interactive && isReady}
+  {#if (p.interactive || dragging) && isReady}
     <div
       role="button"
       tabindex="-1"
       aria-label="Move {p.widget.title ?? p.widget.bundle_id}"
       data-widget-grip={p.widget.node_id}
       onpointerdown={onGripDown}
-      onpointermove={onGripMove}
-      onpointerup={onGripUp}
-      onpointercancel={onGripCancel}
       class="pointer-events-auto absolute -top-6 left-0 inline-flex h-5 max-w-full items-center gap-1 rounded-md border border-border/80 bg-surface/90 px-1.5 text-2xs font-medium text-muted-foreground shadow-xs backdrop-blur-xs transition-opacity {dragging
         ? 'cursor-grabbing opacity-100 text-foreground'
         : p.widget.is_selected
@@ -376,8 +348,8 @@
 
   {#if !p.liveInCanvas}
     <div
-      class="relative h-full w-full overflow-hidden rounded-[inherit] bg-transparent transition-opacity duration-75 {p.interactive &&
-      isReady
+      data-canvas-embed
+      class="relative h-full w-full overflow-hidden rounded-[inherit] bg-transparent transition-opacity duration-75 {surfaceInteractive
         ? 'pointer-events-auto'
         : 'pointer-events-none'} {isReady ? 'opacity-100' : 'opacity-0'}"
     >
