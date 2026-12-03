@@ -55,7 +55,9 @@
       ? "bg-muted text-foreground/80"
       : mode === "insert"
         ? "bg-primary text-primary-foreground"
-        : "bg-accent text-primary",
+        : mode === "visual"
+          ? "bg-amber-500 text-black"
+          : "bg-accent text-primary",
   );
   const sync = $derived(store.sync);
   /** A message is showing: what's routine steps aside for it. */
