@@ -3,13 +3,14 @@ import SwiftUI
 private struct DockToolButton: View {
   @Environment(ReviewStore.self) private var review: ReviewStore?
   @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   let spec: IslandPodToolSpec
   let tileSize: CGFloat
   let tooltipPlacement: CanvasTooltipPlacement
   let active: Bool
   let hovered: Bool
-  let metalReady: Bool
+  let hideFallbackIcon: Bool
   var tooltipEnabled = true
   let onPressedChanged: @MainActor (Bool) -> Void
   let action: () -> Void
@@ -42,7 +43,8 @@ private struct DockToolButton: View {
         }
       } else {
         ContextIcon(spec.icon, size: 19)
-          .opacity(metalReady ? 0 : 1)
+          .opacity(hideFallbackIcon ? 0 : 1)
+          .animation(reduceMotion ? nil : .easeInOut(duration: 0.14), value: hideFallbackIcon)
       }
     }
     .buttonStyle(
@@ -92,11 +94,15 @@ struct CanvasToolDockView: View {
   @State private var podsDockSize: CGSize = .zero
   @State private var buttonFrames: [Int: CGRect] = [:]
   @State private var metalReady = false
+  @State private var isDockMorphing = false
+  @State private var morphSettleTask: Task<Void, Never>?
+  @State private var renderEpoch = 0
   @State private var hoverIdx = -1
   @State private var pressedIdx: Int?
   @State private var pointerPos: CGPoint?
 
   nonisolated private static let podsCoordSpace = "toolbarPodsDock"
+  private static let dockMorphSettleMs = 340
 
   private static let toolSpecs: [IslandPodToolSpec] = [
     IslandPodToolSpec(idx: 0, id: "toolbar.tool_select", mode: .select, icon: .cursor, fallback: "Select", shortcut: "V"),
@@ -119,6 +125,7 @@ struct CanvasToolDockView: View {
 
   private var isVertical: Bool { dock.edge.isVertical }
   private var showCopyLabels: Bool { review?.reviewMode ?? false }
+  private var showMetalIcons: Bool { metalReady && !showCopyLabels && !dock.isDragging && !isDockMorphing }
 
   private var tileSize: CGFloat {
     let span = isVertical ? viewportSize.height : viewportSize.width
@@ -202,6 +209,40 @@ struct CanvasToolDockView: View {
         dock.onEvent(.cancelled)
       }
     }
+    .onChange(of: dock.isDragging) { wasDragging, dragging in
+      if dragging {
+        morphSettleTask?.cancel()
+        morphSettleTask = nil
+        hoverIdx = -1
+        pressedIdx = nil
+        pointerPos = nil
+      } else if wasDragging {
+        scheduleMorphSettle()
+      }
+    }
+    .onChange(of: dock.edge) { _, _ in
+      hoverIdx = -1
+      pressedIdx = nil
+      pointerPos = nil
+      scheduleMorphSettle()
+    }
+    .onDisappear {
+      morphSettleTask?.cancel()
+      morphSettleTask = nil
+    }
+  }
+
+  private func scheduleMorphSettle() {
+    morphSettleTask?.cancel()
+    isDockMorphing = true
+    let delayMs = reduceMotion ? 32 : Self.dockMorphSettleMs
+    morphSettleTask = Task { @MainActor in
+      try? await Task.sleep(for: .milliseconds(delayMs))
+      guard !Task.isCancelled else { return }
+      morphSettleTask = nil
+      isDockMorphing = false
+      renderEpoch &+= 1
+    }
   }
 
   @ViewBuilder
@@ -242,8 +283,8 @@ struct CanvasToolDockView: View {
               tooltipPlacement: tooltipSide,
               active: bridge.toolMode == spec.mode,
               hovered: hoverIdx == spec.idx,
-              metalReady: metalReady && !showCopyLabels,
-              tooltipEnabled: !dock.isDragging,
+              hideFallbackIcon: showMetalIcons,
+              tooltipEnabled: !dock.isDragging && !isDockMorphing,
               onPressedChanged: { pressed in
                 if pressed {
                   pressedIdx = spec.idx
@@ -297,12 +338,16 @@ struct CanvasToolDockView: View {
           isLightTheme: colorScheme != .dark,
           reduceMotion: reduceMotion,
           isSceneActive: scenePhase == .active,
+          renderEpoch: renderEpoch,
           onReadyChanged: { ready in
             metalReady = ready
           }
         )
         .frame(width: canvasSize.width, height: canvasSize.height)
         .offset(x: -bleedX, y: -bleedTop)
+        .transaction { $0.animation = nil }
+        .opacity(showMetalIcons ? 1 : 0)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.14), value: showMetalIcons)
         .allowsHitTesting(false)
       }
     }

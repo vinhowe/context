@@ -2,13 +2,21 @@ import MetalKit
 import SwiftUI
 import UIKit
 
-/// Non-interactive `MTKView` host that pauses cleanly on window detachment so zero GPU work runs off-screen.
+/// Non-interactive `MTKView` host that pauses cleanly on window detachment and disables
+/// implicit Core Animation bounds/contents interpolation so Metal drawables never stretch during dock morphs.
 final class Toolbar3DMTKView: MTKView {
   var onWindowChange: (@MainActor (Bool) -> Void)?
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
     onWindowChange?(window != nil)
+  }
+
+  override func layoutSubviews() {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    super.layoutSubviews()
+    CATransaction.commit()
   }
 }
 
@@ -24,6 +32,7 @@ struct Toolbar3DMetalView: UIViewRepresentable {
   let isLightTheme: Bool
   let reduceMotion: Bool
   let isSceneActive: Bool
+  let renderEpoch: Int
   let onReadyChanged: @MainActor (Bool) -> Void
 
   func makeCoordinator() -> Coordinator {
@@ -38,6 +47,13 @@ struct Toolbar3DMetalView: UIViewRepresentable {
     view.isOpaque = false
     view.backgroundColor = .clear
     view.layer.isOpaque = false
+    view.layer.actions = [
+      "bounds": NSNull(),
+      "position": NSNull(),
+      "frame": NSNull(),
+      "contents": NSNull(),
+      "transform": NSNull(),
+    ]
 
     let renderer = Toolbar3DMetalRenderer(
       mtkView: view,
@@ -46,6 +62,7 @@ struct Toolbar3DMetalView: UIViewRepresentable {
       reduceMotion: reduceMotion
     )
     context.coordinator.renderer = renderer
+    context.coordinator.lastRenderEpoch = renderEpoch
 
     let ready = renderer != nil
     if context.coordinator.reportedReady != ready {
@@ -78,6 +95,8 @@ struct Toolbar3DMetalView: UIViewRepresentable {
 
   func updateUIView(_ uiView: Toolbar3DMTKView, context: Context) {
     guard let renderer = context.coordinator.renderer else { return }
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
     renderer.updateLayout(metrics: metrics, canvasPtSize: canvasPtSize)
     renderer.updateState(
       activeIdx: activeIdx,
@@ -88,6 +107,11 @@ struct Toolbar3DMetalView: UIViewRepresentable {
       reduceMotion: reduceMotion,
       isSceneActive: isSceneActive
     )
+    if context.coordinator.lastRenderEpoch != renderEpoch {
+      context.coordinator.lastRenderEpoch = renderEpoch
+      renderer.wake()
+    }
+    CATransaction.commit()
   }
 
   static func dismantleUIView(_ uiView: Toolbar3DMTKView, coordinator: Coordinator) {
@@ -101,5 +125,6 @@ struct Toolbar3DMetalView: UIViewRepresentable {
   final class Coordinator {
     var renderer: Toolbar3DMetalRenderer?
     var reportedReady: Bool?
+    var lastRenderEpoch: Int = 0
   }
 }
