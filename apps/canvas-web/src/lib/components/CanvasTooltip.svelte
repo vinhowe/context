@@ -10,16 +10,40 @@
     side?: "top" | "bottom";
     align?: "center" | "start" | "end";
     disabled?: boolean;
+    toggleOnClick?: boolean;
+    tooltipClass?: string;
+    content?: Snippet;
     children: Snippet;
   }
 
-  const { label, copyId, shortcut, side = "top", align = "center", disabled = false, children }: Props = $props();
+  const {
+    label,
+    copyId,
+    shortcut,
+    side = "top",
+    align = "center",
+    disabled = false,
+    toggleOnClick = false,
+    tooltipClass,
+    content,
+    children,
+  }: Props = $props();
 </script>
 
 {#snippet copyLabel()}
   {#if copyId}<Copy id={copyId} />{/if}
 {/snippet}
 
-<Tooltip {label} labelContent={copyId ? copyLabel : undefined} {shortcut} {side} {align} {disabled}>
+<Tooltip
+  {label}
+  labelContent={copyId ? copyLabel : undefined}
+  {shortcut}
+  {side}
+  {align}
+  {disabled}
+  {toggleOnClick}
+  {tooltipClass}
+  {content}
+>
   {@render children()}
 </Tooltip>

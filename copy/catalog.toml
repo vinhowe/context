@@ -48,6 +48,18 @@ template = "Section"
 status = "approved"
 template = "Connect"
 
+[entries."toolbar.tool_media"]
+status = "draft"
+template = "Media"
+
+[entries."toolbar.tool_website"]
+status = "draft"
+template = "Website"
+
+[entries."toolbar.tool_plus"]
+status = "draft"
+template = "Add"
+
 [entries."toolbar.undo"]
 status = "approved"
 template = "Undo"
@@ -2899,10 +2911,6 @@ template = "Widget payload rejected"
 [entries."widget.done"]
 status = "draft"
 template = "Done"
-
-[entries."widget.paused"]
-status = "draft"
-template = "Paused"
 
 [entries."widget.empty_state"]
 status = "draft"

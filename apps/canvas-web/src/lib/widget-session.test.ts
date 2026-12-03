@@ -139,7 +139,7 @@ void describe("visible widget boundary parsers", () => {
     const valid = makeWidget({ is_interacting: true });
     assert.equal(parseVisibleWidgets("bad").length, 0);
     assert.equal(parseVisibleWidgets([valid, { node_id: "broken" }]).length, 1);
-    assert.deepEqual(parseActiveWidgetSession(valid), valid);
+    assert.deepEqual(parseActiveWidgetSession(valid), { ...valid, is_paused: false });
     assert.equal(parseActiveWidgetSession(null), null);
     assert.equal(parseActiveWidgetSession({ node_id: 123 }), null);
   });

@@ -24,7 +24,7 @@ enum MetalTextureUploader {
     let rawW = cgImage.width
     let rawH = cgImage.height
     guard rawW > 0, rawH > 0 else { return nil }
-    let wideOrHdr = isLinearTarget && BlobCache.isWideOrHdr(cgImage)
+    let wideOrHdr = BlobCache.isWideOrHdr(cgImage)
     let maxDim = wideOrHdr ? BlobCache.maxHdrImageDim : BlobCache.maxWorkingImageDim
     let (w, h) = BlobCache.clampedImageSize(width: rawW, height: rawH, maxDim: maxDim)
     let wantsMipmaps = w > 1 || h > 1
@@ -74,7 +74,7 @@ enum MetalTextureUploader {
       mipmapped: wantsMipmaps
     )
     desc.storageMode = .shared
-    desc.usage = .shaderRead
+    desc.usage = [.shaderRead, .pixelFormatView]
     guard let texture = device.makeTexture(descriptor: desc) else {
       return nil
     }
@@ -149,7 +149,7 @@ enum MetalTextureUploader {
       mipmapped: mipmapped
     )
     desc.storageMode = .shared
-    desc.usage = .shaderRead
+    desc.usage = [.shaderRead, .pixelFormatView]
     guard let texture = device.makeTexture(descriptor: desc) else { return nil }
     texture.replace(
       region: MTLRegionMake2D(0, 0, w, h),

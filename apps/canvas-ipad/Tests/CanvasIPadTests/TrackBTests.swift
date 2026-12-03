@@ -398,7 +398,7 @@ final class TrackBTests: XCTestCase {
       }
     }
     XCTAssertEqual(kinds, [3, 1, 3, 3], "Expected m-img (3) -> ink-mid (1) -> m-pdf (3) -> w-snap (3)")
-    XCTAssertEqual(opKindsAll, [3, 1, 3, 0, 3], "Expected widget surface rect (0) before snapshot quad (3)")
+    XCTAssertEqual(opKindsAll, [3, 1, 3, 0, 3, 0, 2, 0, 2], "Expected widget surface rect (0), snapshot quad (3), then GPU header pills (0) + Slug text/icons (2)")
     XCTAssertEqual(imageOpSpans.map(\.start), [0, 1, 2])
     XCTAssertEqual(imageOpSpans.map(\.count), [1, 1, 1])
 
@@ -706,6 +706,7 @@ final class TrackBTests: XCTestCase {
     let bridge = CanvasEngineBridge(boardId: "test-edr-surface", autoStartSync: false)
     defer { bridge.dispose() }
     let view = CanvasMTKView(bridge: bridge)
+    CanvasSurfaceMode.hdr16.apply(to: view)
     XCTAssertEqual(view.colorPixelFormat, .rgba16Float)
     if let metalLayer = view.layer as? CAMetalLayer {
       XCTAssertEqual(metalLayer.colorspace?.name, CGColorSpace.extendedLinearSRGB)
@@ -715,14 +716,7 @@ final class TrackBTests: XCTestCase {
     guard let device = MTLCreateSystemDefaultDevice(), let library = device.makeDefaultLibrary() else {
       throw XCTSkip("Metal unavailable in test environment")
     }
-    let imagePass = try XCTUnwrap(
-      MetalImagePass(
-        device: device,
-        library: library,
-        pixelFormat: .rgba16Float,
-        onNeedsRedraw: {}
-      )
-    )
+    let imagePass = try XCTUnwrap(MetalImagePass(device: device, library: library, pixelFormat: .rgba16Float, onNeedsRedraw: {}))
     defer { imagePass.dispose() }
 
     // 1. Plain 8-bit sRGB CGImage uploads as .bgra8Unorm_srgb for hardware linearization.

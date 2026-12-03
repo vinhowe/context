@@ -1,6 +1,6 @@
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { TARGET_X_HEIGHT } from "./selection-style.ts";
+import { getStyleSchema, getVoiceSpec } from "./selection-style.ts";
 import type { CardStyle, TextFont } from "#lib/wasm/bridge";
 
 /** Tailwind font utility class matching each curated `TextFont` voice. */
@@ -35,20 +35,25 @@ function cssFontForVoice(font: TextFont): string {
 }
 
 function headingStyle(
-  fontFamily: string,
   px: number,
   lineHeight: string,
+  fontWeight: string,
   letterSpacing: string,
 ): Record<string, string> {
-  return { fontFamily, fontSize: `${px}px`, fontWeight: "600", letterSpacing, lineHeight };
+  return { fontFamily: "inherit", fontSize: `${px}px`, fontWeight, letterSpacing, lineHeight };
 }
 
 /** Zoom-scaled CodeMirror 6 theme matching GPU canvas card typography & pure achromatic tokens. */
 export function buildLivePreviewTheme(zoom: number, style: CardStyle): Extension {
+  const schema = getStyleSchema();
+  const voice = getVoiceSpec(style.font, schema);
+  const [h1Scale, h2Scale, h3Scale] = schema.headingScales;
+  const lineHeight = String(schema.proseLineHeightEm);
+  const headingWeight = String(voice?.boldWeight ?? 600);
+  const headingTracking = `${voice?.headingTrackingEm ?? 0}em`;
   const base = style.base_font_size || 14;
   const padY = (style.chrome === "loose" ? 0 : 14) * zoom;
   const padX = (style.chrome === "loose" ? 2 : 16) * zoom;
-  const headFont = style.font === "serif" ? "var(--font-sans)" : cssFontForVoice(style.font);
   const isFixed = style.sizing === "fixed";
   return EditorView.theme({
     "&": {
@@ -56,8 +61,8 @@ export function buildLivePreviewTheme(zoom: number, style: CardStyle): Extension
       color: "var(--color-foreground)",
       fontFamily: cssFontForVoice(style.font),
       fontSize: `${base * zoom}px`,
-      fontSizeAdjust: String(TARGET_X_HEIGHT),
-      lineHeight: "1.4",
+      fontSizeAdjust: String(schema.targetXHeight),
+      lineHeight,
       textAlign: style.align,
       ...(isFixed ? { height: "100%", maxHeight: "100%" } : {}),
     },
@@ -71,9 +76,9 @@ export function buildLivePreviewTheme(zoom: number, style: CardStyle): Extension
       caretColor: "var(--color-foreground)",
     },
     ".cm-line": { padding: "0" },
-    ".cm-lp-h1": headingStyle(headFont, base * 1.5 * zoom, "1.4", "-0.025em"),
-    ".cm-lp-h2": headingStyle(headFont, base * 1.25 * zoom, "1.4", "-0.025em"),
-    ".cm-lp-h3": headingStyle(headFont, base * 1.08 * zoom, "1.4", "-0.02em"),
+    ".cm-lp-h1": headingStyle(base * h1Scale * zoom, lineHeight, headingWeight, headingTracking),
+    ".cm-lp-h2": headingStyle(base * h2Scale * zoom, lineHeight, headingWeight, headingTracking),
+    ".cm-lp-h3": headingStyle(base * h3Scale * zoom, lineHeight, headingWeight, headingTracking),
     ".cm-lp-syntax": { opacity: "0.42", fontFamily: "var(--font-mono)", fontSize: "0.85em" },
     ".cm-lp-bullet": { opacity: "0.65" },
     ".cm-lp-code": {

@@ -4,10 +4,8 @@
   import SelectionTextSizeControl from "#lib/components/SelectionTextSizeControl.svelte";
   import { Button, Icon, Separator } from "@context/ui";
   import { fontClassForVoice } from "#lib/live-preview-theme";
-  import { capCenteredBaselinePx, FONT_VOICE_OPTIONS, TEXT_SIZING_OPTIONS } from "#lib/selection-style";
+  import { capCenteredBaselinePx, getStyleSchema, TEXT_SIZING_OPTIONS } from "#lib/selection-style";
   import type { TextAlign, TextFont, TextSizing, TextStyleView } from "#lib/wasm/bridge";
-
-  const VOICE_PILL_BASELINE_PX = capCenteredBaselinePx(28, 12);
 
   interface Props {
     textStyle: TextStyleView;
@@ -20,9 +18,11 @@
 
   const p: Props = $props();
   const copyStore = getCopyStore();
+  const styleSchema = $derived(getStyleSchema());
+  const voicePillBaselinePx = $derived(capCenteredBaselinePx(28, 12, styleSchema));
 </script>
 
-{#each FONT_VOICE_OPTIONS as f (f.id)}
+{#each styleSchema.voices as f (f.id)}
   <CanvasTooltip label="{f.label} font" side="top">
     <Button
       data-font-choice={f.id}
@@ -33,7 +33,7 @@
       onclick={() => p.onSetFont(f.id)}
     >
       <span class="inline-flex h-7 items-baseline">
-        <span aria-hidden="true" class="w-0 shrink-0" style:height="{VOICE_PILL_BASELINE_PX}px"></span>
+        <span aria-hidden="true" class="w-0 shrink-0" style:height="{voicePillBaselinePx}px"></span>
         <span class="leading-none {fontClassForVoice(f.id)}">{f.label}</span>
       </span>
     </Button>

@@ -12,6 +12,7 @@ import {
   type GpuDevice,
   type GpuPipeline,
   type GpuTexture,
+  SHADOW_ATLAS_GRID,
   SHADOW_ATLAS_SIZE,
   TEX_BINDING,
   TEX_RENDER_ATTACHMENT,
@@ -205,8 +206,21 @@ function packBezierBuffers(device: GpuDevice, asset: ToolbarIconsAsset): PackedB
   });
 
   const tiles = new Float32Array(asset.icons.length * 8);
+  const invGrid = 1 / SHADOW_ATLAS_GRID;
   asset.icons.forEach((ic, i) => {
-    tiles.set([(i % 3) / 3, Math.floor(i / 3) / 3, 1 / 3, 1 / 3, ic.chunkStart, ic.chunkCount, ic.rEst, 0], i * 8);
+    tiles.set(
+      [
+        (i % SHADOW_ATLAS_GRID) * invGrid,
+        Math.floor(i / SHADOW_ATLAS_GRID) * invGrid,
+        invGrid,
+        invGrid,
+        ic.chunkStart,
+        ic.chunkCount,
+        ic.rEst,
+        0,
+      ],
+      i * 8,
+    );
   });
 
   const bezBuf = device.createBuffer({ size: bezF32.byteLength, usage: BUF_STORAGE | BUF_COPY_DST });

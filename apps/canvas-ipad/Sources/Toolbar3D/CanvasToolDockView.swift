@@ -97,6 +97,7 @@ struct CanvasToolDockView: View {
 
   let bridge: CanvasEngineBridge
   let viewportSize: CGSize
+  var mediaImport: MediaImportCoordinator? = nil
   let dock: DockInteraction
 
   @GestureState private var isGestureActive = false
@@ -105,26 +106,37 @@ struct CanvasToolDockView: View {
   @State private var hoverIdx = -1
   @State private var pressedIdx: Int?
   @State private var pointerPos: CGPoint?
+  private enum PendingMediaPicker {
+    case photos
+    case files
+  }
+
+  @State private var isMediaImportChooserPresented = false
+  @State private var pendingMediaPicker: PendingMediaPicker?
 
   nonisolated private static let podsCoordSpace = "toolbarPodsDock"
 
   private static let toolSpecs: [IslandPodToolSpec] = [
-    IslandPodToolSpec(idx: 0, id: "toolbar.tool_select", mode: .select, icon: .cursor, fallback: "Select", shortcut: "V"),
-    IslandPodToolSpec(idx: 1, id: "toolbar.tool_lasso", mode: .lasso, icon: .lasso, fallback: "Lasso", shortcut: "L"),
-    IslandPodToolSpec(idx: 2, id: "toolbar.tool_hand", mode: .hand, icon: .hand, fallback: "Hand", shortcut: "H"),
-    IslandPodToolSpec(idx: 3, id: "toolbar.tool_text", mode: .text, icon: .type, fallback: "Text", shortcut: "T"),
-    IslandPodToolSpec(idx: 4, id: "toolbar.tool_card", mode: .card, icon: .stickyNote, fallback: "Card", shortcut: "S"),
-    IslandPodToolSpec(idx: 5, id: "toolbar.tool_section", mode: .section, icon: .section, fallback: "Section", shortcut: "⇧S"),
-    IslandPodToolSpec(idx: 6, id: "toolbar.tool_connector", mode: .connector, icon: .connector, fallback: "Connect", shortcut: "A"),
-    IslandPodToolSpec(idx: 7, id: "toolbar.tool_ink", mode: .ink, icon: .pen, fallback: "Ink", shortcut: "P"),
-    IslandPodToolSpec(idx: 8, id: "toolbar.tool_eraser", mode: .eraser, icon: .eraser, fallback: "Erase", shortcut: "E"),
+    IslandPodToolSpec(idx: 0, id: "toolbar.tool_select", kind: .tool(.select), icon: .cursor, fallback: "Select", shortcut: "V"),
+    IslandPodToolSpec(idx: 1, id: "toolbar.tool_lasso", kind: .tool(.lasso), icon: .lasso, fallback: "Lasso", shortcut: "L"),
+    IslandPodToolSpec(idx: 2, id: "toolbar.tool_hand", kind: .tool(.hand), icon: .hand, fallback: "Hand", shortcut: "H"),
+    IslandPodToolSpec(idx: 3, id: "toolbar.tool_text", kind: .tool(.text), icon: .type, fallback: "Text", shortcut: "T"),
+    IslandPodToolSpec(idx: 4, id: "toolbar.tool_card", kind: .tool(.card), icon: .stickyNote, fallback: "Card", shortcut: "S"),
+    IslandPodToolSpec(idx: 5, id: "toolbar.tool_section", kind: .tool(.section), icon: .section, fallback: "Section", shortcut: "⇧S"),
+    IslandPodToolSpec(idx: 6, id: "toolbar.tool_connector", kind: .tool(.connector), icon: .connector, fallback: "Connect", shortcut: "A"),
+    IslandPodToolSpec(idx: 7, id: "toolbar.tool_ink", kind: .tool(.ink), icon: .pen, fallback: "Ink", shortcut: "P"),
+    IslandPodToolSpec(idx: 8, id: "toolbar.tool_eraser", kind: .tool(.eraser), icon: .eraser, fallback: "Erase", shortcut: "E"),
+    IslandPodToolSpec(idx: 9, id: "toolbar.tool_media", kind: .media, icon: .image, fallback: "Media", shortcut: nil),
+    IslandPodToolSpec(idx: 10, id: "toolbar.tool_website", kind: .action("insert.live_frame"), icon: .globe, fallback: "Website", shortcut: nil),
   ]
 
-  // Three semantic Island Pods matching Web: Navigate/Select, Structure, Draw
+  // Four semantic Island Pods matching Web: Navigate/Select, Structure, Draw, Insert (Media/Website).
+  // `plus` remains baked at index 11 in `toolbar-icons-bezier.json` for future use.
   private static let pods: [[IslandPodToolSpec]] = [
     Array(toolSpecs[0..<3]),
     Array(toolSpecs[3..<7]),
     Array(toolSpecs[7..<9]),
+    Array(toolSpecs[9..<11]),
   ]
 
   private var isVertical: Bool { dock.edge.isVertical }
@@ -242,7 +254,7 @@ struct CanvasToolDockView: View {
               spec: spec,
               tileSize: tileSize,
               tooltipPlacement: tooltipSide,
-              active: bridge.toolMode == spec.mode,
+              active: spec.mode == bridge.toolMode,
               hovered: hoverIdx == spec.idx,
               engine: engine,
               tooltipEnabled: !dock.isDragging,
@@ -256,7 +268,32 @@ struct CanvasToolDockView: View {
               }
             ) {
               guard !dock.isTapSuppressed() else { return }
-              bridge.setToolMode(spec.mode)
+              switch spec.kind {
+              case .tool(let mode):
+                bridge.setToolMode(mode)
+              case .action(let actionId):
+                bridge.runAction(
+                  id: actionId,
+                  viewportW: Double(viewportSize.width),
+                  viewportH: Double(viewportSize.height),
+                  source: .toolbar
+                )
+              case .media:
+                if mediaImport != nil {
+                  isMediaImportChooserPresented = true
+                }
+              }
+            }
+            .popover(
+              isPresented: Binding(
+                get: { spec.idx == 9 && isMediaImportChooserPresented },
+                set: { if spec.idx == 9 { isMediaImportChooserPresented = $0 } }
+              ),
+              arrowEdge: popoverArrowEdge
+            ) {
+              if let mediaImport {
+                mediaImportPopoverContent(mediaImport)
+              }
             }
           }
         }
@@ -279,6 +316,66 @@ struct CanvasToolDockView: View {
         hoverIdx = -1
       }
       syncEngine()
+    }
+  }
+
+  private var popoverArrowEdge: Edge {
+    switch dock.edge {
+    case .bottom: .bottom
+    case .top: .top
+    case .left: .leading
+    case .right: .trailing
+    }
+  }
+
+  private func mediaImportPopoverContent(_ mediaImport: MediaImportCoordinator) -> some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Button {
+        pendingMediaPicker = .photos
+        isMediaImportChooserPresented = false
+      } label: {
+        HStack(spacing: 8) {
+          ContextIcon(.image, size: 15)
+          CopyText(id: "media.import_photos", fallback: "Photos", textStyle: .subheadline, exposeAccessibilityIdentifier: false)
+          Spacer(minLength: 8)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityIdentifier("media-import-photos")
+
+      Button {
+        pendingMediaPicker = .files
+        isMediaImportChooserPresented = false
+      } label: {
+        HStack(spacing: 8) {
+          ContextIcon(.folder, size: 15)
+          CopyText(id: "media.import_files", fallback: "Files", textStyle: .subheadline, exposeAccessibilityIdentifier: false)
+          Spacer(minLength: 8)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityIdentifier("media-import-files")
+    }
+    .padding(6)
+    .frame(minWidth: 148)
+    .presentationCompactAdaptation(.popover)
+    .onDisappear {
+      guard let pending = pendingMediaPicker else { return }
+      pendingMediaPicker = nil
+      Task { @MainActor in
+        switch pending {
+        case .photos:
+          mediaImport.isPhotosPickerPresented = true
+        case .files:
+          mediaImport.isFileImporterPresented = true
+        }
+      }
     }
   }
 

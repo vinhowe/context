@@ -4,6 +4,7 @@ use crate::editing::EditSessionView;
 use crate::geometry::{hit_test_deep_node_with_layout, hit_test_leaf_node};
 use crate::select::hit_test_selection_handle;
 use crate::state::{SelectionHandleHit, ToolMode};
+use crate::widget_header::{WidgetHeaderPart, hit_widget_header_part};
 use canvas_math::{Camera, Vec2};
 use canvas_schema::{Node, NodeId, NodeKind};
 use serde::Serialize;
@@ -20,6 +21,7 @@ pub enum DoubleClickOutcome {
     None,
     EditSection { node_id: String },
     EditConnector { node_id: String },
+    EditWidgetTitle { node_id: String },
     ActivateWidget { node_id: String },
     EnteredGroup { group_id: String },
     EditCard { session: EditSessionView },
@@ -139,6 +141,19 @@ impl CanvasEngine {
         }
         if let Some(node_id) = hit_connector_label_at(self, screen_pos) {
             return DoubleClickOutcome::EditConnector { node_id };
+        }
+        if let Some((widget_id, part)) = hit_widget_header_part(
+            &self.sync.view_doc,
+            world,
+            self.camera.zoom,
+            Some(&self.scratch.inline_cache),
+        ) {
+            return match part {
+                WidgetHeaderPart::Drag => DoubleClickOutcome::EditWidgetTitle {
+                    node_id: widget_id.0,
+                },
+                WidgetHeaderPart::Pause => DoubleClickOutcome::None,
+            };
         }
         if let Some(leaf_id) = hit_test_leaf_node(
             &self.sync.view_doc,

@@ -55,14 +55,10 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     self.bridge = bridge
     super.init(frame: .zero, device: MTLCreateSystemDefaultDevice())
     accessibilityIdentifier = "canvas-viewport"
-    colorPixelFormat = .rgba16Float
-    if let metalLayer = layer as? CAMetalLayer {
-      metalLayer.colorspace = CGColorSpace(name: CGColorSpace.extendedLinearSRGB)
-      metalLayer.wantsExtendedDynamicRangeContent = true
-    }
+    CanvasSurfaceMode.sdr8.apply(to: self)
     preferredFramesPerSecond = 120
     enableSetNeedsDisplay = false
-    isPaused = false
+    isPaused = true
     isMultipleTouchEnabled = true
     sampleScratch.reserveCapacity(128)
 
@@ -414,10 +410,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       lastTrackpadScrollTranslation = .zero
       cancelActivePointer()
     } else {
-      if let metalLayer = layer as? CAMetalLayer {
-        metalLayer.colorspace = CGColorSpace(name: CGColorSpace.extendedLinearSRGB)
-        metalLayer.wantsExtendedDynamicRangeContent = true
-      }
+      CanvasSurfaceMode.from(pixelFormat: colorPixelFormat).apply(to: self)
       if brightnessObserver == nil {
         brightnessObserver = NotificationCenter.default.addObserver(
           forName: UIScreen.brightnessDidChangeNotification,
@@ -1249,7 +1242,7 @@ struct MetalCanvasRepresentable: UIViewRepresentable {
   }
 
   static func dismantleUIView(_ uiView: CanvasMTKView, coordinator: ()) {
-    uiView.isPaused = true
+    uiView.isPaused = true; uiView.renderer?.invalidate()
     uiView.delegate = nil
     uiView.renderer = nil
     uiView.resignFirstResponder()

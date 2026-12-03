@@ -1,6 +1,6 @@
 <script lang="ts">
   import { CANVAS_Z } from "#lib/canvas-layers";
-  import type { LiveHtmlInCanvasHost, WidgetDragHandlers } from "#lib/canvas-widget-bindings";
+  import type { LiveHtmlInCanvasHost } from "#lib/canvas-widget-bindings";
   import LiveFrameOverlay from "#lib/components/LiveFrameOverlay.svelte";
   import WidgetSandbox from "#lib/components/WidgetSandbox.svelte";
   import { isLiveAppFrameWidget, type LiveAppFrameStatus } from "#lib/live-frames";
@@ -18,7 +18,6 @@
     yielded?: boolean | undefined;
     liveHtmlInCanvas?: boolean | undefined;
     liveCanvasHost?: LiveHtmlInCanvasHost | undefined;
-    widgetDrag?: WidgetDragHandlers | undefined;
     onWidgetWheel?: ((widget: VisibleWidget, wheel: WidgetWheelPayload) => void) | undefined;
     liveFrameStatuses?: ReadonlyMap<string, LiveAppFrameStatus> | undefined;
     onUpdateWidgetState?: ((nodeId: string, stateJson: string, summary?: string | null) => void) | undefined;
@@ -43,7 +42,7 @@
         class="pointer-events-none absolute top-0 left-0 origin-center will-change-transform [contain:layout_style]"
         style:width="{widget.screen_width}px"
         style:height="{widget.screen_height}px"
-        style:border-radius="{radiusPx}px"
+        style:border-radius="calc({radiusPx}px * var(--squircle-scale))"
         style:transform="translate3d({widget.screen_x}px, {widget.screen_y}px, 0) rotate({widget.rotation_rad}rad)"
       >
         {#if isLiveFrame}
@@ -65,7 +64,6 @@
             yielded={p.yielded}
             liveInCanvas={p.liveHtmlInCanvas}
             liveCanvasHost={p.liveCanvasHost}
-            dragHandlers={p.widgetDrag}
             onWheel={p.onWidgetWheel}
             onMessage={p.onMessage}
             onTimeout={p.onTimeout}

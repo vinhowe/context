@@ -19,6 +19,44 @@ impl WasmCanvas {
         }))
         .unwrap_or(false)
     }
+
+    /// Explicitly pause or resume a live widget. Returns `true` if the pause state changed.
+    #[wasm_bindgen(js_name = setWidgetPaused)]
+    pub fn set_widget_paused(&mut self, node_id: &str, paused: bool) -> bool {
+        catch_unwind(AssertUnwindSafe(|| {
+            self.engine
+                .set_widget_paused(&NodeId(node_id.to_owned()), paused)
+        }))
+        .unwrap_or(false)
+    }
+
+    /// Toggle a live widget's manual pause state and return the resulting `is_paused` value.
+    #[wasm_bindgen(js_name = toggleWidgetPaused)]
+    pub fn toggle_widget_paused(&mut self, node_id: &str) -> bool {
+        catch_unwind(AssertUnwindSafe(|| {
+            self.engine
+                .toggle_widget_paused(&NodeId(node_id.to_owned()))
+        }))
+        .unwrap_or(false)
+    }
+
+    /// Set or clear a Widget's custom header title atomically (empty string reverts to auto label).
+    #[wasm_bindgen(js_name = setWidgetTitle)]
+    pub fn set_widget_title(&mut self, node_id: &str, title: &str) -> bool {
+        catch_unwind(AssertUnwindSafe(|| {
+            self.engine
+                .set_widget_title(&NodeId(node_id.to_owned()), title)
+        }))
+        .unwrap_or(false)
+    }
+
+    /// Record whether a Widget header title is currently being edited inline in the host shell.
+    #[wasm_bindgen(js_name = setEditingWidget)]
+    pub fn set_editing_widget(&mut self, node_id: Option<String>) {
+        let _ = catch_unwind(AssertUnwindSafe(|| {
+            self.engine.set_editing_widget(node_id.map(NodeId));
+        }));
+    }
 }
 
 pub(crate) fn parse_widget_create_spec(

@@ -7,7 +7,7 @@ use crate::select::{FrameSelectionChrome, ScreenBox, ScreenHandle, ScreenSnapGui
 use crate::state::{InputModality, SelectionHandleHit, ToolState};
 use canvas_layout::{RunKind, baseline_from_top_for_font};
 use canvas_math::{Camera, LinearRgb, Oklch, Rect, Vec2};
-use canvas_schema::TextFont;
+use canvas_schema::{CardChrome, Node, NodeKind, TextFont};
 use canvas_sync::TextCrdt;
 use ratex_types::path_command::PathCommand;
 
@@ -32,6 +32,10 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let surf = surface_oklch(self.env.is_dark);
 
         if let Some(hb) = &chrome.hover_box {
+            let hovered = self
+                .env
+                .hovered_node
+                .and_then(|id| self.env.scene.doc.nodes.get(id));
             push_rect_op_with_mode(
                 &mut self.bufs.draw_ops,
                 &mut self.bufs.rect_floats,
@@ -39,7 +43,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                     bounds: screen_box_to_world(hb, self.env.camera, zoom),
                     rotation_rad: hb.rotation_rad,
                     color: safe_linear_srgb(Oklch::new(fg.l, fg.c, fg.h, 0.30)),
-                    corner_radius: (2.0 / zoom) as f32,
+                    corner_radius: hover_box_corner_radius(hovered, zoom),
                     stroke_width: (1.0 / zoom) as f32,
                     stroke_mode: 1.0,
                 },
@@ -439,4 +443,14 @@ fn screen_box_to_world(sb: &ScreenBox, cam: Camera, zoom: f64) -> Rect {
 fn screen_rect_to_world(r: Rect, cam: Camera, zoom: f64) -> Rect {
     let tl = cam.screen_to_world(Vec2::new(r.x, r.y));
     Rect::new(tl.x, tl.y, r.width / zoom, r.height / zoom)
+}
+
+#[expect(clippy::cast_possible_truncation, reason = "GPU corner radius f32")]
+fn hover_box_corner_radius(node: Option<&Node>, zoom: f64) -> f32 {
+    match node.map(|n| &n.kind) {
+        Some(NodeKind::Section { .. }) => 14.0,
+        Some(NodeKind::Widget { .. } | NodeKind::Media { .. }) => 12.0,
+        Some(NodeKind::Card { style, .. }) if style.chrome == CardChrome::Card => 12.0,
+        _ => (2.0 / zoom) as f32,
+    }
 }

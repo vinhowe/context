@@ -1,18 +1,32 @@
 import SwiftUI
 
+enum IslandPodItemKind {
+  case tool(CanvasToolMode)
+  case action(String)
+  case media
+
+  var toolMode: CanvasToolMode? {
+    if case .tool(let mode) = self { return mode }
+    return nil
+  }
+}
+
 struct IslandPodToolSpec: Identifiable {
   let idx: Int
   let id: String
-  let mode: CanvasToolMode
+  let kind: IslandPodItemKind
   let icon: ContextIconName
   let fallback: String
-  let shortcut: String
+  let shortcut: String?
+
+  var mode: CanvasToolMode? { kind.toolMode }
 }
 
-/// Deterministic layout geometry for the 3 semantic Island Pods (`[3, 4, 2]`, `5pt` pod padding,
+/// Deterministic layout geometry for the 4 semantic Island Pods (`[3, 4, 2, 2]`, `5pt` pod padding,
 /// `3pt` intra-pod gap), enabling pointer proximity lighting & hover hit-testing without `onGeometryChange`.
+/// Note: `plus` remains baked at index 11 in `toolbar-icons-bezier.json` for future use.
 enum IslandPodsDockGeometry {
-  static let podCounts: [Int] = [3, 4, 2]
+  static let podCounts: [Int] = [3, 4, 2, 2]
   static let podPadding: CGFloat = 5
   static let intraPodGap: CGFloat = 3
 

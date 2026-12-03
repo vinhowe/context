@@ -67,7 +67,7 @@ struct CanvasIPadApp: App {
   }
 
   var body: some Scene {
-    WindowGroup {
+    WindowGroup("Context") {
       GeometryReader { geo in
         ZStack {
           if let bridge = session.bridge {

@@ -5,25 +5,91 @@ import test from "node:test";
 import {
   capCenteredBaselinePx,
   connectorCapPreset,
-  FONT_VOICE_OPTIONS,
   formatMixedNumber,
   formatTextSizeTrigger,
   getStyleSchema,
+  getVoiceSpec,
   hydrateStyleSchema,
   matchingTextSizePreset,
   parseCustomTextSize,
   parseStyleSchema,
   sameOklchSwatch,
-  TARGET_X_HEIGHT,
   TEXT_SIZING_OPTIONS,
 } from "./selection-style.ts";
 
-void test("TARGET_X_HEIGHT and capCenteredBaselinePx optically center normalized caps", () => {
-  assert.equal(TARGET_X_HEIGHT, 0.52);
+const SAMPLE_RUST_STYLE_SCHEMA = JSON.stringify({
+  text_font_size_min_px: 10,
+  text_font_size_max_px: 128,
+  text_size_presets: [
+    { id: "sm", short_label: "S", copy_id: "text_size.preset_sm", fallback_label: "Small", size_px: 16 },
+    { id: "md", short_label: "M", copy_id: "text_size.preset_md", fallback_label: "Medium", size_px: 24 },
+    { id: "lg", short_label: "L", copy_id: "text_size.preset_lg", fallback_label: "Large", size_px: 40 },
+    { id: "xl", short_label: "XL", copy_id: "text_size.preset_xl", fallback_label: "Extra large", size_px: 64 },
+  ],
+  target_x_height: 0.52,
+  prose_line_height_em: 1.4,
+  heading_scales: [1.5, 1.25, 1.08],
+  voices: [
+    {
+      id: "sans",
+      label: "Sans",
+      x_height: 504 / 1000,
+      cap_height: 700 / 1000,
+      ascent: 0.992,
+      descent: 0.31,
+      bold_weight: 600,
+      heading_tracking_em: -0.025,
+    },
+    {
+      id: "serif",
+      label: "Serif",
+      x_height: 475 / 1000,
+      cap_height: 670 / 1000,
+      ascent: 0.918,
+      descent: 0.335,
+      bold_weight: 600,
+      heading_tracking_em: -0.025,
+    },
+    {
+      id: "mono",
+      label: "Mono",
+      x_height: 516 / 1000,
+      cap_height: 698 / 1000,
+      ascent: 1.025,
+      descent: 0.275,
+      bold_weight: 600,
+      heading_tracking_em: 0,
+    },
+    {
+      id: "sketch",
+      label: "Comic",
+      x_height: 1105 / 2048,
+      cap_height: 1554 / 2048,
+      ascent: 2160 / 2048,
+      descent: 697 / 2048,
+      bold_weight: 700,
+      heading_tracking_em: 0,
+    },
+    {
+      id: "rounded",
+      label: "Rounded",
+      x_height: 1118 / 2048,
+      cap_height: 1490 / 2048,
+      ascent: 1984 / 2048,
+      descent: 494 / 2048,
+      bold_weight: 600,
+      heading_tracking_em: -0.01,
+    },
+  ],
+});
+
+void test("hydrated targetXHeight and capCenteredBaselinePx optically center normalized caps", () => {
+  const schema = hydrateStyleSchema(SAMPLE_RUST_STYLE_SCHEMA);
+  assert.equal(schema.targetXHeight, 0.52);
 
   // Web 28px pill at 12px nominal font: normalized cap height = 12 * 0.7 * (0.52 / 0.504) ≈ 8.667px.
   const webCap = 12 * 0.7 * (0.52 / 0.504);
-  const webBase = capCenteredBaselinePx(28, 12);
+  const webBase = capCenteredBaselinePx(28, 12, schema);
   assert.ok(Math.abs(webBase - 18.333333) < 1e-4);
   assert.ok(Math.abs(webBase - webCap - (28 - webBase)) < 1e-12);
 
@@ -34,7 +100,7 @@ void test("TARGET_X_HEIGHT and capCenteredBaselinePx optically center normalized
 
   // iPad 36pt pill at 15pt nominal font: symmetric margins above caps and below baseline.
   const ipadCap = 15 * 0.7 * (0.52 / 0.504);
-  const ipadBase = capCenteredBaselinePx(36, 15);
+  const ipadBase = capCenteredBaselinePx(36, 15, schema);
   assert.ok(Math.abs(ipadBase - 23.416667) < 1e-4);
   assert.ok(Math.abs(ipadBase - ipadCap - (36 - ipadBase)) < 1e-12);
 });
@@ -68,14 +134,20 @@ void test("optical cap-trim vertical offset matches OpenType font slack directio
   assert.ok(Math.abs(deltaY(1984 / 2048, 1490 / 2048, -494 / 2048)) < 1e-9);
 });
 
-void test("FONT_VOICE_OPTIONS uses frequency order with Rounded label", () => {
-  assert.deepEqual(FONT_VOICE_OPTIONS, [
-    { id: "sans", label: "Sans" },
-    { id: "serif", label: "Serif" },
-    { id: "mono", label: "Mono" },
-    { id: "sketch", label: "Comic" },
-    { id: "rounded", label: "Rounded" },
-  ]);
+void test("hydrated voices use frequency order with Rounded label and canonical metrics", () => {
+  const schema = hydrateStyleSchema(SAMPLE_RUST_STYLE_SCHEMA);
+  assert.deepEqual(
+    schema.voices.map((v) => ({ id: v.id, label: v.label })),
+    [
+      { id: "sans", label: "Sans" },
+      { id: "serif", label: "Serif" },
+      { id: "mono", label: "Mono" },
+      { id: "sketch", label: "Comic" },
+      { id: "rounded", label: "Rounded" },
+    ],
+  );
+  assert.equal(getVoiceSpec("serif", schema)?.boldWeight, 600);
+  assert.equal(getVoiceSpec("sketch", schema)?.boldWeight, 700);
 });
 
 void test("TEXT_SIZING_OPTIONS exposes Auto width, Auto height, and Fixed modes in order", () => {
@@ -84,17 +156,6 @@ void test("TEXT_SIZING_OPTIONS exposes Auto width, Auto height, and Fixed modes 
     { id: "auto_height", copyId: "text_sizing.auto_height" },
     { id: "fixed", copyId: "text_sizing.fixed" },
   ]);
-});
-
-const SAMPLE_RUST_STYLE_SCHEMA = JSON.stringify({
-  text_font_size_min_px: 10,
-  text_font_size_max_px: 128,
-  text_size_presets: [
-    { id: "sm", short_label: "S", copy_id: "text_size.preset_sm", fallback_label: "Small", size_px: 16 },
-    { id: "md", short_label: "M", copy_id: "text_size.preset_md", fallback_label: "Medium", size_px: 24 },
-    { id: "lg", short_label: "L", copy_id: "text_size.preset_lg", fallback_label: "Large", size_px: 40 },
-    { id: "xl", short_label: "XL", copy_id: "text_size.preset_xl", fallback_label: "Extra large", size_px: 64 },
-  ],
 });
 
 void test("parseStyleSchema and hydrateStyleSchema validate Rust runtime metadata and reject malformed payloads", () => {
@@ -109,6 +170,8 @@ void test("parseStyleSchema and hydrateStyleSchema validate Rust runtime metadat
   assert.equal(hydrated.textFontSizeMinPx, 10);
   assert.equal(hydrated.textFontSizeMaxPx, 128);
   assert.equal(hydrated.textSizePresets.length, 4);
+  assert.equal(hydrated.voices.length, 5);
+  assert.deepEqual(hydrated.headingScales, [1.5, 1.25, 1.08]);
   assert.deepEqual(getStyleSchema(), hydrated);
 });
 

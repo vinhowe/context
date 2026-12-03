@@ -148,12 +148,14 @@ enum Toolbar3DMeshBuilder {
     }
 
     var tiles = [Float](repeating: 0, count: asset.icons.count * 8)
+    let grid = Toolbar3DConstants.shadowAtlasGrid
+    let invGrid = 1.0 / Float(grid)
     for (i, ic) in asset.icons.enumerated() {
       let o = i * 8
-      tiles[o + 0] = Float(i % 3) / 3.0
-      tiles[o + 1] = Float(i / 3) / 3.0
-      tiles[o + 2] = 1.0 / 3.0
-      tiles[o + 3] = 1.0 / 3.0
+      tiles[o + 0] = Float(i % grid) * invGrid
+      tiles[o + 1] = Float(i / grid) * invGrid
+      tiles[o + 2] = invGrid
+      tiles[o + 3] = invGrid
       tiles[o + 4] = Float(ic.chunkStart)
       tiles[o + 5] = Float(ic.chunkCount)
       tiles[o + 6] = ic.rEst

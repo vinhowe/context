@@ -25,6 +25,7 @@ export interface AttachMediaDropPasteOptions {
   pdfRasterizer: PdfRasterizer;
   onCommitted: () => void;
   fetchImpl?: typeof fetch | undefined;
+  onReady?: ((importFiles: (files: readonly File[]) => void) => void) | undefined;
 }
 
 export interface MediaImportContext {
@@ -282,6 +283,10 @@ export function attachMediaDropPaste(el: HTMLCanvasElement, opts: AttachMediaDro
     signal,
     fetchImpl: opts.fetchImpl,
   };
+
+  opts.onReady?.((files) => {
+    if (!opts.isReadOnly() && files.length > 0) void importMediaFiles(files, null, ctx);
+  });
 
   el.addEventListener(
     "dragover",

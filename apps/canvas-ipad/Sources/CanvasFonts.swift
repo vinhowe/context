@@ -174,17 +174,17 @@ struct BaselineAlignedVoiceLabel: View {
   }
 }
 
-/// Canonical card typography metrics mirroring Rust `crates/canvas-layout` (`markdown.rs` & `metrics.rs`)
+/// Canonical card typography metrics hydrated from Rust `STYLE_SCHEMA` (`canvas_style_schema_json`)
 /// so `NativeCardTextView` (editing) and Metal GPU rendering (at rest) share the exact same glyph baselines.
 enum CanvasCardMetrics {
   static let cardPadX: Double = 16.0
   static let cardPadY: Double = 14.0
   static let loosePadX: Double = 2.0
   static let loosePadY: Double = 0.0
-  /// Canonical target x-height ratio matching Rust `canvas_layout::TARGET_X_HEIGHT` and CSS `font-size-adjust: 0.52`.
-  static let targetXHeight: Double = 0.52
-  static let proseLineHeightEm: Double = 1.4
-  static let proseHalfLeadEm: Double = (proseLineHeightEm - 1.0) * 0.5
+  /// Canonical target x-height ratio hydrated from Rust `canvas_layout::TARGET_X_HEIGHT`.
+  static var targetXHeight: Double { CanvasStyleSchema.shared.target_x_height }
+  static var proseLineHeightEm: Double { CanvasStyleSchema.shared.prose_line_height_em }
+  static var proseHalfLeadEm: Double { (proseLineHeightEm - 1.0) * 0.5 }
 
   struct EditorLayout {
     let font: UIFont
@@ -198,30 +198,24 @@ enum CanvasCardMetrics {
   }
 
   static func bodyFontSize(for style: CanvasCardStyle) -> Double {
+    let schema = CanvasStyleSchema.shared
     let raw = style.base_font_size > 0 ? style.base_font_size : 14.0
-    return min(128.0, max(10.0, raw))
+    return min(schema.text_font_size_max_px, max(schema.text_font_size_min_px, raw))
   }
 
-  /// Exact OpenType `OS/2` `sxHeight / UPM` matching Rust `canvas_layout::voice_x_height`.
+  private static func voiceSpec(for voice: String) -> CanvasStyleSchema.VoiceSpec? {
+    let schema = CanvasStyleSchema.shared
+    return schema.voice(voice) ?? schema.voice("serif") ?? schema.voices.first
+  }
+
+  /// Exact OpenType `OS/2` `sxHeight / UPM` hydrated from Rust `canvas_layout::VOICE_SPECS`.
   static func voiceXHeight(voice: String) -> Double {
-    switch voice {
-    case "sans": 504.0 / 1000.0
-    case "mono": 516.0 / 1000.0
-    case "sketch": 1105.0 / 2048.0
-    case "rounded": 1118.0 / 2048.0
-    default: 475.0 / 1000.0
-    }
+    voiceSpec(for: voice)?.x_height ?? (475.0 / 1000.0)
   }
 
-  /// Exact OpenType `OS/2` `sCapHeight / UPM` matching Rust `canvas_layout::voice_cap_height`.
+  /// Exact OpenType `OS/2` `sCapHeight / UPM` hydrated from Rust `canvas_layout::VOICE_SPECS`.
   static func voiceCapHeight(voice: String) -> Double {
-    switch voice {
-    case "sans": 700.0 / 1000.0
-    case "mono": 698.0 / 1000.0
-    case "sketch": 1554.0 / 2048.0
-    case "rounded": 1490.0 / 2048.0
-    default: 670.0 / 1000.0
-    }
+    voiceSpec(for: voice)?.cap_height ?? (670.0 / 1000.0)
   }
 
   /// Perceptual font-size scale factor (`targetXHeight / voiceXHeight(voice)`).
@@ -234,39 +228,24 @@ enum CanvasCardMetrics {
     nominalSize * voiceScale(voice: voice)
   }
 
-  /// Normalized DM Sans cap height at `targetXHeight = 0.52` for optical cap-centering in bar controls.
+  /// Normalized DM Sans cap height at `targetXHeight` for optical cap-centering in bar controls.
   static func canonicalCapHeight(fontSize: Double) -> Double {
     opticalFontSize(voice: "sans", nominalSize: fontSize) * voiceCapHeight(voice: "sans")
   }
 
-  /// Resolved font voice matching Rust `canvas_layout::metrics::resolve_run_voice`.
-  static func resolveRunVoice(kind: String, voice: String) -> String {
-    switch kind {
-    case "code", "math_fallback": "mono"
-    case "math": "serif"
-    case "heading": voice == "serif" ? "sans" : voice
-    default: voice
-    }
-  }
-
-  /// Distance from the top of a Rust `LayoutRun` (CSS `leading-none` box) to its typographic baseline,
-  /// honoring the exact OpenType vertical metrics and `targetXHeight = 0.52` scaling of the resolved voice.
-  static func baselineFromTop(kind: String, voice: String, fontSize: Double) -> Double {
-    let resolved = resolveRunVoice(kind: kind, voice: voice)
-    let (asc, desc): (Double, Double) = switch resolved {
-    case "sans": (0.992, 0.310)
-    case "mono": (1.025, 0.275)
-    case "sketch": (2160.0 / 2048.0, 697.0 / 2048.0)
-    case "rounded": (1984.0 / 2048.0, 494.0 / 2048.0)
-    default: (0.918, 0.335)
-    }
-    let effective = opticalFontSize(voice: resolved, nominalSize: fontSize)
+  /// Distance from the top of a Rust prose `LayoutRun` (CSS `leading-none` box) to its baseline,
+  /// honoring the exact OpenType vertical metrics and `targetXHeight` scaling hydrated from Rust.
+  static func proseBaselineFromTop(voice: String, fontSize: Double) -> Double {
+    let spec = voiceSpec(for: voice)
+    let asc = spec?.ascent ?? 0.918
+    let desc = spec?.descent ?? 0.335
+    let effective = opticalFontSize(voice: voice, nominalSize: fontSize)
     return 0.5 * fontSize + 0.5 * (asc - desc) * effective
   }
 
-  /// First-line baseline distance below `padY` in Rust prose layout (`baseline_from_top + 0.20 * fontSize`).
+  /// First-line baseline distance below `padY` in Rust prose layout (`proseBaselineFromTop + halfLead`).
   static func proseFirstLineAscent(voice: String, fontSize: Double) -> Double {
-    baselineFromTop(kind: "prose", voice: voice, fontSize: fontSize) + fontSize * proseHalfLeadEm
+    proseBaselineFromTop(voice: voice, fontSize: fontSize) + fontSize * proseHalfLeadEm
   }
 
   /// Baseline-to-baseline pitch between consecutive prose lines in Rust (`1.40 * fontSize`).

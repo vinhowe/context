@@ -28,12 +28,16 @@ echo "[build-ipad] Syncing canonical 2.5D icons & design tokens -> apps/canvas-i
 node "${REPO_ROOT}/scripts/export-ipad-icons.ts"
 node "${REPO_ROOT}/scripts/export-ipad-tokens.ts"
 
-echo "[build-ipad] Syncing crates + assets/fonts + vector NotoEmoji + 3D toolbar asset + apps/canvas-ipad to photon:~/${REMOTE_DIR}..."
-ssh -o BatchMode=yes photon "mkdir -p ~/${REMOTE_DIR}/apps/canvas-server ~/${REMOTE_DIR}/apps/canvas-ipad ~/${REMOTE_DIR}/apps/canvas-web/src/lib/gpu ~/${REMOTE_DIR}/crates ~/${REMOTE_DIR}/copy ~/${REMOTE_DIR}/assets/fonts ~/${REMOTE_DIR}/assets/fallback-fonts"
+echo "[build-ipad] Syncing crates + assets/fonts + vector NotoEmoji + 3D toolbar asset + AppIcon.icon + apps/canvas-ipad to photon:~/${REMOTE_DIR}..."
+ssh -o BatchMode=yes photon "mkdir -p ~/${REMOTE_DIR}/apps/canvas-server ~/${REMOTE_DIR}/apps/canvas-ipad ~/${REMOTE_DIR}/apps/canvas-web/src/lib/gpu ~/${REMOTE_DIR}/apps/sidebar/resources/AppIcon.icon ~/${REMOTE_DIR}/crates ~/${REMOTE_DIR}/copy ~/${REMOTE_DIR}/assets/fonts ~/${REMOTE_DIR}/assets/fallback-fonts"
 
 rsync -az \
   "${REPO_ROOT}/apps/canvas-web/src/lib/gpu/toolbar-icons-bezier.json" \
   "photon:${REMOTE_DIR}/apps/canvas-web/src/lib/gpu/toolbar-icons-bezier.json"
+
+rsync -az --delete \
+  "${REPO_ROOT}/apps/sidebar/resources/AppIcon.icon/" \
+  "photon:${REMOTE_DIR}/apps/sidebar/resources/AppIcon.icon/"
 
 rsync -az \
   "${REPO_ROOT}/copy/catalog.toml" \
@@ -137,7 +141,7 @@ else
     BUILD_DIRTY="${BUILD_DIRTY}" \
     build | tail -n 25
 
-  APP_PATH=\"Build/DerivedData-Device/Build/Products/Debug-Dev-iphoneos/Canvas Dev.app\"
+  APP_PATH=\"Build/DerivedData-Device/Build/Products/Debug-Dev-iphoneos/Context.app\"
   echo \"[build-ipad] Installing \$APP_PATH onto muon...\"
   xcrun devicectl device install app --device \"${MUON_UDID}\" \"\$APP_PATH\"
 fi

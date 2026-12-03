@@ -1,7 +1,6 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
-  import { onDestroy } from "svelte";
-  import { tooltipGroup } from "@context/ui";
+  import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import PeerKindIcon from "#lib/components/PeerKindIcon.svelte";
   import {
     MAX_VISIBLE_PRESENCE_AVATARS,
@@ -21,60 +20,7 @@
   const { peers }: Props = $props();
 
   const copyStore = getCopyStore();
-  const groupPrefix = $props.id();
-  let activeTooltipId = $state<string | null>(null);
-
-  const unsubscribe = tooltipGroup.subscribe((next) => {
-    activeTooltipId = next;
-  });
-
-  onDestroy(() => {
-    if (activeTooltipId?.startsWith(groupPrefix)) {
-      tooltipGroup.dismiss(activeTooltipId);
-    }
-    unsubscribe();
-  });
-
   const partitioned = $derived(partitionPresencePeers(peers, MAX_VISIBLE_PRESENCE_AVATARS));
-  const overflowTooltipId = $derived(`${groupPrefix}:overflow`);
-
-  function tooltipIdFor(clientId: string): string {
-    return `${groupPrefix}:peer:${clientId}`;
-  }
-
-  function handlePointerEnter(id: string, e: PointerEvent): void {
-    if (e.pointerType === "touch") return;
-    tooltipGroup.enter(id);
-  }
-
-  function handlePointerLeave(id: string): void {
-    tooltipGroup.leave(id);
-  }
-
-  function handleFocusIn(id: string, e: FocusEvent): void {
-    const target = e.target;
-    if (target instanceof HTMLElement && target.matches(":focus-visible")) {
-      tooltipGroup.openImmediate(id);
-    }
-  }
-
-  function handleFocusOut(id: string): void {
-    tooltipGroup.dismiss(id);
-  }
-
-  function handleToggleClick(id: string): void {
-    if (activeTooltipId === id) {
-      tooltipGroup.dismiss(id);
-    } else {
-      tooltipGroup.openImmediate(id);
-    }
-  }
-
-  function handleKeyDown(id: string, e: KeyboardEvent): void {
-    if (e.key === "Escape") {
-      tooltipGroup.dismiss(id);
-    }
-  }
 
   function peerAriaLabel(peer: PeerCursor): string {
     const kindLabel = copyText(copyStore, peerKindCopyId(resolvePeerKind(peer))).text;
@@ -96,44 +42,9 @@
       {@const kindCopyId = peerKindCopyId(kind)}
       {@const kindLabel = copyText(copyStore, kindCopyId).text}
       {@const initial = peerInitial(peer.display_name)}
-      {@const tid = tooltipIdFor(peer.client_id)}
-      {@const isOpen = activeTooltipId === tid}
-      <!-- svelte-ignore a11y_no_static_element_interactions (wrapper tracks hover and focus on the avatar button to toggle its tooltip) -->
-      <div
-        class="relative inline-flex shrink-0"
-        onpointerenter={(e) => handlePointerEnter(tid, e)}
-        onpointerleave={() => handlePointerLeave(tid)}
-        onfocusin={(e) => handleFocusIn(tid, e)}
-        onfocusout={() => handleFocusOut(tid)}
-        onkeydown={(e) => handleKeyDown(tid, e)}
-      >
-        <button
-          type="button"
-          data-presence-avatar={peer.client_id}
-          aria-label={peerAriaLabel(peer)}
-          aria-describedby={isOpen ? tid : undefined}
-          class="inline-flex size-6 items-center justify-center rounded-full text-white ring-2 ring-surface transition-transform hover:z-10 hover:scale-105 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-foreground"
-          style:background-color={peerAvatarColor(peer.hue)}
-          onclick={() => handleToggleClick(tid)}
-        >
-          {#if kind === "agent" || !initial}
-            <PeerKindIcon {kind} class="size-3 shrink-0 text-white" />
-          {:else}
-            <span class="ui-trim text-[11px] leading-none font-semibold text-white">{initial}</span>
-          {/if}
-        </button>
-
-        {#if isOpen}
-          <div
-            id={tid}
-            role="tooltip"
-            data-presence-tooltip={peer.client_id}
-            class="surface-pod-inverted ui-trim pointer-events-none absolute top-full left-1/2 z-50 mt-2 inline-flex min-h-[26px] -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-pod-control px-2.5 py-1 text-xs leading-none font-medium select-none"
-          >
-            <span
-              aria-hidden="true"
-              class="absolute -top-[3px] left-1/2 size-1.5 -translate-x-1/2 rotate-45 bg-pod-inverted"
-            ></span>
+      <CanvasTooltip side="bottom" toggleOnClick>
+        {#snippet content()}
+          <span data-presence-tooltip={peer.client_id} class="contents">
             <PeerKindIcon {kind} class="size-3 shrink-0 opacity-80" />
             <span>{peer.display_name}</span>
             {#if shouldShowPeerKindBadge(peer.display_name, kindLabel)}
@@ -143,47 +54,31 @@
                 <Copy id={kindCopyId} />
               </span>
             {/if}
-          </div>
-        {/if}
-      </div>
+          </span>
+        {/snippet}
+        <button
+          type="button"
+          data-presence-avatar={peer.client_id}
+          aria-label={peerAriaLabel(peer)}
+          class="inline-flex size-6 items-center justify-center rounded-full text-white ring-2 ring-surface transition-transform hover:z-10 hover:scale-105 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-foreground"
+          style:background-color={peerAvatarColor(peer.hue)}
+        >
+          {#if kind === "agent" || !initial}
+            <PeerKindIcon {kind} class="size-3 shrink-0 text-white" />
+          {:else}
+            <span class="ui-trim text-[11px] leading-none font-semibold text-white">{initial}</span>
+          {/if}
+        </button>
+      </CanvasTooltip>
     {/each}
 
     {#if partitioned.overflow.length > 0}
-      {@const isOverflowOpen = activeTooltipId === overflowTooltipId}
       {@const moreLabel = copyText(copyStore, "presence.more_peers", {
         params: { count: partitioned.overflow.length },
       }).text}
-      <!-- svelte-ignore a11y_no_static_element_interactions (wrapper tracks hover and focus on the avatar button to toggle its tooltip) -->
-      <div
-        class="relative inline-flex shrink-0"
-        onpointerenter={(e) => handlePointerEnter(overflowTooltipId, e)}
-        onpointerleave={() => handlePointerLeave(overflowTooltipId)}
-        onfocusin={(e) => handleFocusIn(overflowTooltipId, e)}
-        onfocusout={() => handleFocusOut(overflowTooltipId)}
-        onkeydown={(e) => handleKeyDown(overflowTooltipId, e)}
-      >
-        <button
-          type="button"
-          data-presence-overflow
-          aria-label={moreLabel}
-          aria-describedby={isOverflowOpen ? overflowTooltipId : undefined}
-          class="ui-trim inline-flex size-6 items-center justify-center rounded-full bg-muted text-[10px] leading-none font-semibold tabular-nums text-foreground ring-2 ring-surface transition-transform hover:z-10 hover:scale-105 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-foreground"
-          onclick={() => handleToggleClick(overflowTooltipId)}
-        >
-          <span>+{partitioned.overflow.length}</span>
-        </button>
-
-        {#if isOverflowOpen}
-          <div
-            id={overflowTooltipId}
-            role="tooltip"
-            data-presence-overflow-tooltip
-            class="surface-pod-inverted pointer-events-none absolute top-full left-1/2 z-50 mt-2 flex -translate-x-1/2 flex-col gap-1 whitespace-nowrap rounded-pod-control px-2.5 py-2 text-xs leading-none font-medium select-none"
-          >
-            <span
-              aria-hidden="true"
-              class="absolute -top-[3px] left-1/2 size-1.5 -translate-x-1/2 rotate-45 bg-pod-inverted"
-            ></span>
+      <CanvasTooltip side="bottom" toggleOnClick tooltipClass="flex-col items-start gap-1 py-2">
+        {#snippet content()}
+          <div data-presence-overflow-tooltip class="flex flex-col gap-1">
             {#each partitioned.overflow as peer (peer.client_id)}
               {@const kind = resolvePeerKind(peer)}
               {@const kindCopyId = peerKindCopyId(kind)}
@@ -206,8 +101,16 @@
               </div>
             {/each}
           </div>
-        {/if}
-      </div>
+        {/snippet}
+        <button
+          type="button"
+          data-presence-overflow
+          aria-label={moreLabel}
+          class="ui-trim inline-flex size-6 items-center justify-center rounded-full bg-muted text-[10px] leading-none font-semibold tabular-nums text-foreground ring-2 ring-surface transition-transform hover:z-10 hover:scale-105 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-foreground"
+        >
+          <span>+{partitioned.overflow.length}</span>
+        </button>
+      </CanvasTooltip>
     {/if}
   </div>
 </div>

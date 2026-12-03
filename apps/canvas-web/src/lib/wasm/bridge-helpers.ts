@@ -191,6 +191,9 @@ export function buildWidgetMethods(canvas: WasmCanvas): {
   beginWidgetInteraction: (nodeId: string) => VisibleWidget | null;
   beginWidgetInteractionAt: (screenX: number, screenY: number) => VisibleWidget | null;
   endWidgetInteraction: () => void;
+  setWidgetPaused: (nodeId: string, paused: boolean) => boolean;
+  toggleWidgetPaused: (nodeId: string) => boolean;
+  setWidgetTitle: (nodeId: string, title: string) => boolean;
   createWidget: (specJson: string) => string | null;
   resizeNode: (nodeId: string, width: number, height: number) => boolean;
   updateWidgetState: (nodeId: string, stateJson: string, summary?: string | null) => boolean;
@@ -211,6 +214,9 @@ export function buildWidgetMethods(canvas: WasmCanvas): {
     endWidgetInteraction: () => {
       canvas.endWidgetInteraction();
     },
+    setWidgetPaused: (nodeId, paused) => canvas.setWidgetPaused(nodeId, paused),
+    toggleWidgetPaused: (nodeId) => canvas.toggleWidgetPaused(nodeId),
+    setWidgetTitle: (nodeId, title) => canvas.setWidgetTitle(nodeId, title),
     createWidget: (specJson) => {
       try {
         return canvas.createWidgetJson(specJson);

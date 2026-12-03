@@ -5,6 +5,7 @@
   import ConnectorLabelLayer from "#lib/components/ConnectorLabelLayer.svelte";
   import SectionLayer from "#lib/components/SectionLayer.svelte";
   import WidgetLayer from "#lib/components/WidgetLayer.svelte";
+  import WidgetTitleOverlay from "#lib/components/WidgetTitleOverlay.svelte";
 
   const { session }: { session: CanvasSessionController } = $props();
   let overlayCanvasEl: HTMLCanvasElement | undefined = $state();
@@ -32,6 +33,12 @@
   onCommitLabel={session.commitConnectorLabel}
   onCancelEdit={session.cancelConnectorEdit}
 />
+<WidgetTitleOverlay
+  widgets={session.widgetView.widgets}
+  editingWidgetId={session.editingWidgetId}
+  onCommitTitle={session.commitWidgetTitle}
+  onCancelEdit={session.cancelWidgetEdit}
+/>
 <WidgetLayer
   widgets={session.widgetView.widgets}
   activeWidget={session.widgetView.active}
@@ -43,7 +50,6 @@
   yielded={session.liveWidgetsYielded}
   liveHtmlInCanvas={session.liveHtmlInCanvas}
   liveCanvasHost={session.widgetBindings.liveCanvasHost}
-  widgetDrag={session.widgetBindings.widgetDrag}
   onWidgetWheel={session.widgetBindings.onWidgetWheel}
   liveFrameStatuses={session.liveFrameStatuses}
   onUpdateWidgetState={session.updateWidgetState}

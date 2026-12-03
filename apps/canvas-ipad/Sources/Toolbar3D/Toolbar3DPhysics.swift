@@ -11,6 +11,7 @@ enum Toolbar3DConstants {
   static let shadowSpringK: Float = 240.0
   static let shadowSpringD: Float = 2.0 * sqrt(240.0)
   static let shadowAtlasSize: Int = 512
+  static let shadowAtlasGrid: Int = 4
 
   private static let baseAng: Float = -112.0 * .pi / 180.0
   static let baseLx: Float = cos(baseAng) * 0.66

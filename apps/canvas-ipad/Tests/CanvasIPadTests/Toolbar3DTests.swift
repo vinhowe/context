@@ -5,17 +5,17 @@ import XCTest
 @testable import CanvasIPad
 
 final class Toolbar3DTests: XCTestCase {
-  func testBundledBezierAssetBuildsAllNineIconMeshes() throws {
+  func testBundledBezierAssetBuildsAllTwelveIconMeshes() throws {
     let asset = try XCTUnwrap(ToolbarIconsAsset.loadBundled(), "toolbar-icons-bezier.json must be bundled")
-    XCTAssertEqual(asset.icons.count, 9)
+    XCTAssertEqual(asset.icons.count, 12)
     XCTAssertEqual(
       asset.icons.map(\.id),
-      ["select", "lasso", "hand", "text", "card", "section", "connector", "ink", "eraser"]
+      ["select", "lasso", "hand", "text", "card", "section", "connector", "ink", "eraser", "media", "website", "plus"]
     )
 
     let geo = Toolbar3DMeshBuilder.build(from: asset)
     XCTAssertGreaterThan(geo.vertCount, 5_000)
-    XCTAssertEqual(geo.ranges.count, 9)
+    XCTAssertEqual(geo.ranges.count, 12)
     for rg in geo.ranges {
       XCTAssertGreaterThan(rg.indexCount, 100, "Icon \(rg.id) mesh unexpectedly empty")
     }
@@ -114,28 +114,28 @@ final class Toolbar3DTests: XCTestCase {
     }
     defer { engine.invalidate() }
 
-    XCTAssertEqual(engine.iconCount, 9)
+    XCTAssertEqual(engine.iconCount, 12)
     XCTAssertTrue(engine.ensureMsaaTargets(sidePx: 144), "Shared single-tile MSAA target must allocate")
 
-    // Initial tick marks all 9 icons dirty; step once with no layers attached then clear by simulating settled active switch.
+    // Initial tick marks all 12 icons dirty; step once with no layers attached then clear by simulating settled active switch.
     let initial = engine.computeDirtyIndices(dt: 1.0 / 60.0)
-    XCTAssertEqual(initial.dirty.count, 9)
+    XCTAssertEqual(initial.dirty.count, 12)
 
-    // Register 9 real CAMetalLayers, render initial frame, then confirm idle -> 0 dirty icons.
-    let layers = (0..<9).map { _ in CAMetalLayer() }
+    // Register 12 real CAMetalLayers, render initial frame, then confirm idle -> 0 dirty icons.
+    let layers = (0..<12).map { _ in CAMetalLayer() }
     for (idx, layer) in layers.enumerated() {
       layer.frame = CGRect(x: 0, y: 0, width: 72, height: 72)
       engine.registerLayer(layer, for: idx, scale: 2)
     }
     engine.stepFrame()
-    XCTAssertEqual(engine.lastEncodedIconCount, 9)
+    XCTAssertEqual(engine.lastEncodedIconCount, 12)
 
     // Dock orientation change (horizontal -> vertical) at same tileSize requires 0 Metal redraws.
     engine.updateLayout(tileSize: 48, podGap: 8, isVertical: true)
     let afterEdgeMorph = engine.computeDirtyIndices(dt: 1.0 / 60.0)
     XCTAssertTrue(afterEdgeMorph.dirty.isEmpty, "Orientation morph must trigger 0 Metal icon redraws")
 
-    // Switching active tool from 0 -> 7 marks ONLY [0, 7] dirty (selective redraw, not all 9).
+    // Switching active tool from 0 -> 7 marks ONLY [0, 7] dirty (selective redraw, not all 12).
     engine.updateState(
       activeIdx: 7,
       hoverIdx: -1,
@@ -150,7 +150,7 @@ final class Toolbar3DTests: XCTestCase {
   }
 
   func testIslandPodsDockGeometryMatchesHorizontalAndVerticalSymmetry() {
-    for idx in 0..<9 {
+    for idx in 0..<11 {
       let h = IslandPodsDockGeometry.buttonCenter(index: idx, isVertical: false, tileSize: 48, podGap: 8)
       let v = IslandPodsDockGeometry.buttonCenter(index: idx, isVertical: true, tileSize: 48, podGap: 8)
       XCTAssertEqual(h.x, v.y, accuracy: 0.01)

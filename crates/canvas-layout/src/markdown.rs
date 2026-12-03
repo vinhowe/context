@@ -1,5 +1,8 @@
 use crate::math::{MathGlyphItem, MathLayouter, MathPathItem, MathRectItem, MathStrokeSegment};
-use crate::metrics::{FontSpec, baseline_from_top_for_font, measure_text, measure_text_styled};
+use crate::metrics::{
+    FontSpec, PROSE_HALF_LEAD_EM, PROSE_LINE_HEIGHT_EM, baseline_from_top_for_font, heading_scale,
+    measure_text, measure_text_styled,
+};
 use crate::parley_shaper::{
     BlockShapeParams, FontBlobMap, InlinePiece, ParleyShaper, ShapedGlyph, ShapedOutput,
     script_mask_for_char,
@@ -13,11 +16,6 @@ const CARD_PAD_X: f64 = 16.0;
 const CARD_PAD_Y: f64 = 14.0;
 const LOOSE_PAD_X: f64 = 2.0;
 const LOOSE_PAD_Y: f64 = 0.0;
-/// CSS `line-height: 1.4` shared across Rust layout, Web `CodeMirror`, and iPad `UITextView`
-/// so every voice (including Comic Relief's 1.395em natural line height) gets non-negative
-/// half-leading and identical baselines across edit and at-rest states.
-pub(crate) const PROSE_LINE_HEIGHT_EM: f64 = 1.4;
-pub(crate) const PROSE_HALF_LEAD_EM: f64 = (PROSE_LINE_HEIGHT_EM - 1.0) * 0.5;
 
 /// Exact mapping from UTF-8 byte range in Markdown/LaTeX source to rendered local box.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -642,12 +640,7 @@ impl<'a> LayoutBuilder<'a> {
 
     fn current_font_size(&self) -> f64 {
         let body = self.body_size();
-        match self.heading {
-            Some(1) => body * 1.5,
-            Some(2) => body * 1.25,
-            Some(_) => body * 1.08,
-            None => body,
-        }
+        self.heading.map_or(body, |lvl| body * heading_scale(lvl))
     }
 
     fn current_run_kind(&self) -> RunKind {

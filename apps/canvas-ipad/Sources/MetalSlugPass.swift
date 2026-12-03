@@ -13,7 +13,9 @@ final class MetalSlugPass {
   private static let initialBufferBytes = 4096
 
   private let device: MTLDevice
-  private let pipeline: MTLRenderPipelineState
+  private let library: MTLLibrary
+  private var pixelFormat: MTLPixelFormat
+  private var pipeline: MTLRenderPipelineState
   private var glyphBuffers: [MTLBuffer]
   private var activeGlyphSlot: Int = 0
   private var curveBuffer: MTLBuffer
@@ -29,6 +31,39 @@ final class MetalSlugPass {
   }
 
   init?(device: MTLDevice, library: MTLLibrary, pixelFormat: MTLPixelFormat) {
+    guard
+      let pipelineState = Self.makePipeline(device: device, library: library, pixelFormat: pixelFormat),
+      let gBuf0 = device.makeBuffer(length: Self.initialBufferBytes, options: .storageModeShared),
+      let gBuf1 = device.makeBuffer(length: Self.initialBufferBytes, options: .storageModeShared),
+      let gBuf2 = device.makeBuffer(length: Self.initialBufferBytes, options: .storageModeShared),
+      let cBuf = device.makeBuffer(length: Self.initialBufferBytes, options: .storageModeShared),
+      let bBuf = device.makeBuffer(length: Self.initialBufferBytes, options: .storageModeShared)
+    else {
+      return nil
+    }
+
+    self.device = device
+    self.library = library
+    self.pixelFormat = pixelFormat
+    self.pipeline = pipelineState
+    self.glyphBuffers = [gBuf0, gBuf1, gBuf2]
+    self.curveBuffer = cBuf
+    self.bandBuffer = bBuf
+  }
+
+  func setTargetPixelFormat(_ format: MTLPixelFormat) {
+    guard format != pixelFormat,
+      let next = Self.makePipeline(device: device, library: library, pixelFormat: format)
+    else { return }
+    pixelFormat = format
+    pipeline = next
+  }
+
+  private static func makePipeline(
+    device: MTLDevice,
+    library: MTLLibrary,
+    pixelFormat: MTLPixelFormat
+  ) -> MTLRenderPipelineState? {
     guard
       let vsFunc = library.makeFunction(name: "slug_vs"),
       let fsFunc = library.makeFunction(name: "slug_fs")
@@ -47,23 +82,7 @@ final class MetalSlugPass {
     att?.destinationRGBBlendFactor = .oneMinusSourceAlpha
     att?.sourceAlphaBlendFactor = .one
     att?.destinationAlphaBlendFactor = .oneMinusSourceAlpha
-
-    guard
-      let pipelineState = try? device.makeRenderPipelineState(descriptor: desc),
-      let gBuf0 = device.makeBuffer(length: Self.initialBufferBytes, options: .storageModeShared),
-      let gBuf1 = device.makeBuffer(length: Self.initialBufferBytes, options: .storageModeShared),
-      let gBuf2 = device.makeBuffer(length: Self.initialBufferBytes, options: .storageModeShared),
-      let cBuf = device.makeBuffer(length: Self.initialBufferBytes, options: .storageModeShared),
-      let bBuf = device.makeBuffer(length: Self.initialBufferBytes, options: .storageModeShared)
-    else {
-      return nil
-    }
-
-    self.device = device
-    self.pipeline = pipelineState
-    self.glyphBuffers = [gBuf0, gBuf1, gBuf2]
-    self.curveBuffer = cBuf
-    self.bandBuffer = bBuf
+    return try? device.makeRenderPipelineState(descriptor: desc)
   }
 
   func prepareFrame(frame: CanvasFrameView, slotIndex: Int = 0) {

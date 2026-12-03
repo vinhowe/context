@@ -1,3 +1,6 @@
+use canvas_layout::{
+    HEADING_SCALES, PROSE_LINE_HEIGHT_EM, TARGET_X_HEIGHT, VOICE_SPECS, VoiceSpec,
+};
 use serde::Serialize;
 
 pub const TEXT_FONT_SIZE_MIN_PX: f64 = 10.0;
@@ -51,12 +54,20 @@ pub struct StyleSchema {
     pub text_font_size_min_px: f64,
     pub text_font_size_max_px: f64,
     pub text_size_presets: &'static [TextSizePreset],
+    pub target_x_height: f64,
+    pub prose_line_height_em: f64,
+    pub heading_scales: [f64; 3],
+    pub voices: &'static [VoiceSpec],
 }
 
 pub const STYLE_SCHEMA: StyleSchema = StyleSchema {
     text_font_size_min_px: TEXT_FONT_SIZE_MIN_PX,
     text_font_size_max_px: TEXT_FONT_SIZE_MAX_PX,
     text_size_presets: TEXT_SIZE_PRESETS,
+    target_x_height: TARGET_X_HEIGHT,
+    prose_line_height_em: PROSE_LINE_HEIGHT_EM,
+    heading_scales: HEADING_SCALES,
+    voices: VOICE_SPECS,
 };
 
 /// Serialize canonical `STYLE_SCHEMA` to JSON for Web/iPad runtime hydration.

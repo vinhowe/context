@@ -1,4 +1,5 @@
 use super::ViewportPacker;
+use crate::canvas_icons::CanvasIcon;
 use crate::frame::{
     INK_FLOATS_PER_SEGMENT, RectOpSpec, ScreenRect, emit_capsule, push_ink_op,
     push_rect_op_with_mode, safe_linear_srgb, surface_oklch,
@@ -88,25 +89,11 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         );
     }
 
-    #[expect(clippy::cast_possible_truncation, reason = "GPU icon f32")]
     pub(super) fn emit_warning_icon(&mut self, pose: (Rect, f64), icon: (Vec2, f64, LinearRgb)) {
         let (bounds, rot) = pose;
         let (pos, size, color) = icon;
-        let pt = |u: f64, v: f64| {
-            node_local_to_world(Vec2::new(pos.x + u * size, pos.y + v * size), bounds, rot)
-        };
-        let top = pt(0.5, 0.12);
-        let br = pt(0.90, 0.85);
-        let bl = pt(0.10, 0.85);
-        let segs = [
-            (top, br),
-            (br, bl),
-            (bl, top),
-            (pt(0.5, 0.39), pt(0.5, 0.61)),
-            (pt(0.5, 0.73), pt(0.5, 0.74)),
-        ];
-        let r = (0.65 / Camera::clamped_zoom(self.env.camera.zoom)) as f32;
-        self.emit_solid_ink_segments(&segs, r, color);
+        let origin = node_local_to_world(pos, bounds, rot);
+        self.emit_canvas_icon_pose(CanvasIcon::AlertTriangle, (origin, size, rot), color);
     }
 
     #[expect(clippy::cast_possible_truncation, reason = "GPU icon f32")]

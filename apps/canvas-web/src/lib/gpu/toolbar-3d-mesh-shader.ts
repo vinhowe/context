@@ -58,7 +58,7 @@ fn tile_uv(uv_icon: vec2<f32>, tile: vec2<f32>) -> vec3<f32> {
   let t = (uv_icon + vec2<f32>(0.14)) / 1.28;
   let inside = select(0.0, 1.0, t.x >= 0.0 && t.x <= 1.0 && t.y >= 0.0 && t.y <= 1.0);
   let tc = clamp(t, vec2<f32>(0.003), vec2<f32>(0.997));
-  let auv = (tile + tc) / 3.0;
+  let auv = (tile + tc) / 4.0;
   return vec3<f32>(auv.x, auv.y, inside);
 }
 
@@ -87,7 +87,7 @@ fn fs_shadow(in: QuadVSOut) -> @location(0) vec4<f32> {
   let lift = inst.rot_lift_press.z;
   let press = inst.rot_lift_press.w;
   let iconIdx = u32(inst.shadow_light.w + 0.5);
-  let tile = vec2<f32>(f32(iconIdx % 3u), f32(iconIdx / 3u));
+  let tile = vec2<f32>(f32(iconIdx % 4u), f32(iconIdx / 4u));
   let isLightTheme = globals.flags.x > 0.5;
   let sh_op = globals.shadow.x;
   let sh_soft = globals.shadow.y;

@@ -8,6 +8,7 @@ mod action_toast;
 mod action_toast_tests;
 mod actions;
 mod align;
+mod canvas_icons;
 mod clipboard;
 mod connector;
 mod double_click;
@@ -44,6 +45,7 @@ mod slug;
 mod spatial;
 mod state;
 mod widget;
+mod widget_header;
 
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{
@@ -123,11 +125,8 @@ pub(crate) fn is_safe_camera(cam: Camera) -> bool {
         && cam.origin.y.abs() <= MAX_CAMERA_ORIGIN
 }
 
-/// Host rendering capabilities negotiated at runtime.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-struct HostRenderCaps {
-    html_in_canvas: bool,
-}
+struct HostRenderCaps(bool);
 
 /// Headless, deterministic canvas session owning truth, sync state, camera, undo, and GPU scratch buffers.
 #[derive(Debug)]
@@ -159,13 +158,13 @@ pub struct CanvasEngine {
     is_dark: bool,
     viewport: Vec2,
     dpr: f64,
-    editing_section: Option<NodeId>,
-    editing_connector: Option<NodeId>,
+    pub(crate) inline_edit: state::InlineEditState,
     fonts: FontRegistry,
     loaded_fallback_scripts: u32,
     layout_runtime: Mutex<layout_cache::LayoutRuntime>,
     slug_cache: slug::SlugGlyphCache,
     media_statuses: HashMap<(String, Option<u32>), MediaAssetStatus>,
+    pub(crate) paused_widgets: BTreeSet<NodeId>,
     host_caps: HostRenderCaps,
     needs_redraw: bool,
     scratch: FrameScratch,
@@ -217,14 +216,14 @@ impl CanvasEngine {
             is_dark: true,
             viewport: Vec2::new(1280.0, 800.0),
             dpr: 1.0,
-            editing_section: None,
-            editing_connector: None,
+            inline_edit: state::InlineEditState::default(),
             fonts: FontRegistry::default(),
             loaded_fallback_scripts: 0,
             layout_runtime: Mutex::new(layout_cache::LayoutRuntime::default()),
             slug_cache: slug::SlugGlyphCache::new(),
             media_statuses: HashMap::new(),
-            host_caps: HostRenderCaps::default(),
+            paused_widgets: BTreeSet::new(),
+            host_caps: HostRenderCaps(false),
             needs_redraw: false,
             scratch: FrameScratch::default(),
         }
@@ -238,18 +237,18 @@ impl CanvasEngine {
     /// Update active host device pixel ratio (used by `inspect_viewport`).
     pub fn set_dpr(&mut self, dpr: f64) {
         if dpr.is_finite() && dpr > 0.0 {
-            self.dpr = dpr;
+            self.dpr = dpr.clamp(0.5, 4.0);
         }
     }
 
     /// Enable or disable host HTML-in-Canvas GPU compositing for resting `Widget` nodes.
     pub fn set_html_in_canvas_enabled(&mut self, enabled: bool) {
-        self.host_caps.html_in_canvas = enabled;
+        self.host_caps.0 = enabled;
     }
 
     #[must_use]
     pub const fn html_in_canvas_enabled(&self) -> bool {
-        self.host_caps.html_in_canvas
+        self.host_caps.0
     }
 
     #[must_use]
@@ -264,16 +263,16 @@ impl CanvasEngine {
 
     /// Record whether a `Section` title is currently being edited inline in the host shell.
     pub fn set_editing_section(&mut self, id: Option<NodeId>) {
-        if self.editing_section != id {
-            self.editing_section = id;
+        if self.inline_edit.section != id {
+            self.inline_edit.section = id;
             self.needs_redraw = true;
         }
     }
 
     /// Record whether a `Connector` label is currently being edited inline in the host shell.
     pub fn set_editing_connector(&mut self, id: Option<NodeId>) {
-        if self.editing_connector != id {
-            self.editing_connector = id;
+        if self.inline_edit.connector != id {
+            self.inline_edit.connector = id;
             self.needs_redraw = true;
         }
     }
@@ -1184,18 +1183,8 @@ impl CanvasEngine {
     /// Prepare flat 48-byte aligned camera-relative GPU buffers reusing scratch memory.
     #[must_use]
     pub fn prepare_frame(&mut self, viewport: Vec2) -> GpuFrame<'_> {
-        let safe_vp = Vec2::new(
-            if viewport.x.is_finite() {
-                viewport.x.max(0.0)
-            } else {
-                0.0
-            },
-            if viewport.y.is_finite() {
-                viewport.y.max(0.0)
-            } else {
-                0.0
-            },
-        );
+        let clamp = |v: f64| if v.is_finite() { v.max(0.0) } else { 0.0 };
+        let safe_vp = Vec2::new(clamp(viewport.x), clamp(viewport.y));
         if viewport.is_finite() && viewport.x >= 0.0 && viewport.y >= 0.0 {
             self.viewport = viewport;
         }
@@ -1214,14 +1203,14 @@ impl CanvasEngine {
             fonts: &self.fonts,
             slug_cache: &mut self.slug_cache,
             media_statuses: &self.media_statuses,
+            paused_widgets: &self.paused_widgets,
             selection: &self.selection,
             hovered_node: self.hovered_node.as_ref(),
             hover_screen: self.hover_screen,
             tool_mode: self.tool_mode,
             input_modality: self.input_modality,
-            editing_section: self.editing_section.as_ref(),
-            editing_connector: self.editing_connector.as_ref(),
-            html_in_canvas_enabled: self.host_caps.html_in_canvas,
+            inline_edit: &self.inline_edit,
+            html_in_canvas_enabled: self.host_caps.0,
         })
     }
 

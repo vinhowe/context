@@ -6,14 +6,137 @@
 
 use crate::markdown::RunKind;
 use canvas_schema::TextFont;
+use serde::Serialize;
 
 /// Canonical target x-height ratio (`sxHeight / UPM`) normalizing all 5 typography voices
 /// across Rust `canvas-layout` (including direct-on-canvas GPU text), Web CSS
 /// (`font-size-adjust: 0.52`), and iPad (`CanvasFonts`).
 pub const TARGET_X_HEIGHT: f64 = 0.52;
 
-/// DM Sans Semibold uses `tracking-tight` (`-0.025em`) in `CardLayer.svelte`.
-const HEADING_TRACKING_EM: f64 = -0.025;
+/// CSS `line-height: 1.4` shared across Rust layout, Web `CodeMirror`, and iPad `UITextView`
+/// so every voice (including Comic Relief's 1.395em natural line height) gets non-negative
+/// half-leading and identical baselines across edit and at-rest states.
+pub const PROSE_LINE_HEIGHT_EM: f64 = 1.4;
+pub(crate) const PROSE_HALF_LEAD_EM: f64 = (PROSE_LINE_HEIGHT_EM - 1.0) * 0.5;
+
+/// Canonical heading font-size multipliers `[h1, h2, h3+]` relative to `CardStyle::base_font_size`.
+pub const HEADING_SCALES: [f64; 3] = [1.5, 1.25, 1.08];
+
+/// Heading font-size multiplier for Markdown heading level `1..=6`.
+#[must_use]
+pub const fn heading_scale(level: u8) -> f64 {
+    let [h1, h2, h3] = HEADING_SCALES;
+    match level {
+        1 => h1,
+        2 => h2,
+        _ => h3,
+    }
+}
+
+/// Canonical per-voice typography descriptor shared across Rust layout/shaping, Web, and iPad.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct VoiceSpec {
+    pub id: &'static str,
+    pub label: &'static str,
+    #[serde(skip)]
+    pub font: TextFont,
+    #[serde(skip)]
+    pub family: &'static str,
+    pub x_height: f64,
+    pub cap_height: f64,
+    pub ascent: f64,
+    pub descent: f64,
+    pub bold_weight: u16,
+    pub heading_tracking_em: f64,
+    #[serde(skip)]
+    pub bold_advance_scale: f64,
+}
+
+const SANS_SPEC: VoiceSpec = VoiceSpec {
+    id: "sans",
+    label: "Sans",
+    font: TextFont::Sans,
+    family: "DM Sans",
+    x_height: 504.0 / 1000.0,
+    cap_height: 700.0 / 1000.0,
+    ascent: 0.992,
+    descent: 0.310,
+    bold_weight: 600,
+    heading_tracking_em: -0.025,
+    bold_advance_scale: 1.04,
+};
+
+const SERIF_SPEC: VoiceSpec = VoiceSpec {
+    id: "serif",
+    label: "Serif",
+    font: TextFont::Serif,
+    family: "Source Serif Pro",
+    x_height: 475.0 / 1000.0,
+    cap_height: 670.0 / 1000.0,
+    ascent: 0.918,
+    descent: 0.335,
+    bold_weight: 600,
+    heading_tracking_em: -0.025,
+    bold_advance_scale: 1.0,
+};
+
+const MONO_SPEC: VoiceSpec = VoiceSpec {
+    id: "mono",
+    label: "Mono",
+    font: TextFont::Mono,
+    family: "IBM Plex Mono",
+    x_height: 516.0 / 1000.0,
+    cap_height: 698.0 / 1000.0,
+    ascent: 1.025,
+    descent: 0.275,
+    bold_weight: 600,
+    heading_tracking_em: 0.0,
+    bold_advance_scale: 1.0,
+};
+
+const SKETCH_SPEC: VoiceSpec = VoiceSpec {
+    id: "sketch",
+    label: "Comic",
+    font: TextFont::Sketch,
+    family: "Comic Relief",
+    x_height: 1105.0 / 2048.0,
+    cap_height: 1554.0 / 2048.0,
+    ascent: 2160.0 / 2048.0,
+    descent: 697.0 / 2048.0,
+    bold_weight: 700,
+    heading_tracking_em: 0.0,
+    bold_advance_scale: 1.07,
+};
+
+const ROUNDED_SPEC: VoiceSpec = VoiceSpec {
+    id: "rounded",
+    label: "Rounded",
+    font: TextFont::Rounded,
+    family: "Allo",
+    x_height: 1118.0 / 2048.0,
+    cap_height: 1490.0 / 2048.0,
+    ascent: 1984.0 / 2048.0,
+    descent: 494.0 / 2048.0,
+    bold_weight: 600,
+    heading_tracking_em: -0.01,
+    bold_advance_scale: 1.04,
+};
+
+/// Curated 5-voice typography selector order (most-used first), exported via `STYLE_SCHEMA`.
+pub const VOICE_SPECS: &[VoiceSpec] =
+    &[SANS_SPEC, SERIF_SPEC, MONO_SPEC, SKETCH_SPEC, ROUNDED_SPEC];
+
+/// Canonical typography descriptor for `font`.
+#[must_use]
+pub const fn voice_spec(font: TextFont) -> &'static VoiceSpec {
+    match font {
+        TextFont::Sans => &SANS_SPEC,
+        TextFont::Serif => &SERIF_SPEC,
+        TextFont::Mono => &MONO_SPEC,
+        TextFont::Sketch => &SKETCH_SPEC,
+        TextFont::Rounded => &ROUNDED_SPEC,
+    }
+}
 
 /// Source Serif Pro 400 Normal ASCII `0x20..=0x7E` advances per 1000 UPM.
 const SERIF_REG: [u16; 95] = [
@@ -79,51 +202,27 @@ const COMIC_REG: [u16; 95] = [
 ];
 
 /// Resolved font voice actually rendered for a `(RunKind, TextFont)` pair across Web & iPad.
+/// Prose and headings both honor the user's chosen `TextFont`; only semantic `Code` (`Mono`)
+/// and `Math` (`Serif`) runs keep fixed voices.
 #[must_use]
 pub const fn resolve_run_voice(kind: RunKind, font: TextFont) -> TextFont {
     match kind {
         RunKind::Code | RunKind::MathFallback => TextFont::Mono,
         RunKind::Math => TextFont::Serif,
-        RunKind::Heading => match font {
-            TextFont::Serif => TextFont::Sans,
-            other => other,
-        },
-        RunKind::Prose => font,
+        RunKind::Heading | RunKind::Prose => font,
     }
 }
 
 /// Exact OpenType `OS/2` `sxHeight / unitsPerEm` measured from each bundled `.ttf` font.
 #[must_use]
 pub const fn voice_x_height(font: TextFont) -> f64 {
-    match font {
-        // DM Sans Variable (UPM 1000: sxHeight = 504)
-        TextFont::Sans => 504.0 / 1000.0,
-        // Source Serif Pro (UPM 1000: sxHeight = 475)
-        TextFont::Serif => 475.0 / 1000.0,
-        // IBM Plex Mono (UPM 1000: sxHeight = 516)
-        TextFont::Mono => 516.0 / 1000.0,
-        // Comic Relief (UPM 2048: sxHeight = 1105)
-        TextFont::Sketch => 1105.0 / 2048.0,
-        // Allo Friendly (UPM 2048: sxHeight = 1118)
-        TextFont::Rounded => 1118.0 / 2048.0,
-    }
+    voice_spec(font).x_height
 }
 
 /// Exact OpenType `OS/2` `sCapHeight / unitsPerEm` measured from each bundled `.ttf` font.
 #[must_use]
 pub const fn voice_cap_height(font: TextFont) -> f64 {
-    match font {
-        // DM Sans Variable (UPM 1000: sCapHeight = 700)
-        TextFont::Sans => 700.0 / 1000.0,
-        // Source Serif Pro (UPM 1000: sCapHeight = 670)
-        TextFont::Serif => 670.0 / 1000.0,
-        // IBM Plex Mono (UPM 1000: sCapHeight = 698)
-        TextFont::Mono => 698.0 / 1000.0,
-        // Comic Relief (UPM 2048: sCapHeight = 1554)
-        TextFont::Sketch => 1554.0 / 2048.0,
-        // Allo Friendly (UPM 2048: sCapHeight = 1490)
-        TextFont::Rounded => 1490.0 / 2048.0,
-    }
+    voice_spec(font).cap_height
 }
 
 /// Perceptual font-size scale factor (`TARGET_X_HEIGHT / voice_x_height(font)`) matching CSS
@@ -142,18 +241,8 @@ pub const fn optical_font_size(font: TextFont, nominal_px: f64) -> f64 {
 /// Exact OpenType `hhea` `(ascent_em, descent_em)` extracted from the bundled `.ttf` fonts.
 #[must_use]
 pub const fn voice_vertical_metrics(voice: TextFont) -> (f64, f64) {
-    match voice {
-        // Source Serif Pro (UPM 1000: hhea asc=918, desc=-335)
-        TextFont::Serif => (0.918, 0.335),
-        // DM Sans Variable (UPM 1000: hhea asc=992, desc=-310)
-        TextFont::Sans => (0.992, 0.310),
-        // IBM Plex Mono (UPM 1000: hhea asc=1025, desc=-275)
-        TextFont::Mono => (1.025, 0.275),
-        // Comic Relief (UPM 2048: hhea asc=2160, desc=-697)
-        TextFont::Sketch => (2160.0 / 2048.0, 697.0 / 2048.0),
-        // Allo Friendly (UPM 2048: hhea asc=1984, desc=-494)
-        TextFont::Rounded => (1984.0 / 2048.0, 494.0 / 2048.0),
-    }
+    let spec = voice_spec(voice);
+    (spec.ascent, spec.descent)
 }
 
 /// Distance from the CSS `top` of a `leading-none` (`line-height: 1`) span to its typographic
@@ -201,46 +290,26 @@ pub fn measure_text(text: &str, kind: RunKind, font_size: f64, bold: bool, itali
 /// Measure horizontal advance width of `text` in CSS pixels honoring the curated 5-voice `TextFont`.
 #[must_use]
 pub fn measure_text_styled(text: &str, spec: FontSpec) -> f64 {
-    let FontSpec {
-        kind,
-        font,
-        font_size,
-        bold,
-        italic,
-    } = spec;
-    match kind {
-        RunKind::Code | RunKind::MathFallback => measure_mono(text, font_size),
-        RunKind::Math => measure_serif(text, font_size, false, italic),
-        RunKind::Heading => match font {
-            TextFont::Mono => measure_mono(text, font_size),
-            TextFont::Rounded => measure_table(text, TextFont::Rounded, font_size, (1.04, -0.01)),
-            TextFont::Sketch => measure_table(text, TextFont::Sketch, font_size, (1.07, 0.0)),
-            TextFont::Serif | TextFont::Sans => {
-                measure_table(text, TextFont::Sans, font_size, (1.04, HEADING_TRACKING_EM))
-            }
-        },
-        RunKind::Prose => match font {
-            TextFont::Serif => measure_serif(text, font_size, bold, italic),
-            TextFont::Sans => measure_table(
-                text,
-                TextFont::Sans,
-                font_size,
-                (if bold { 1.04 } else { 1.0 }, 0.0),
-            ),
-            TextFont::Rounded => measure_table(
-                text,
-                TextFont::Rounded,
-                font_size,
-                (if bold { 1.04 } else { 1.0 }, 0.0),
-            ),
-            TextFont::Sketch => measure_table(
-                text,
-                TextFont::Sketch,
-                font_size,
-                (if bold { 1.07 } else { 1.0 }, 0.0),
-            ),
-            TextFont::Mono => measure_mono(text, font_size),
-        },
+    let voice = resolve_run_voice(spec.kind, spec.font);
+    let vs = voice_spec(voice);
+    let is_heading = spec.kind == RunKind::Heading;
+    let is_bold = is_heading || spec.bold;
+    let tracking_em = if is_heading {
+        vs.heading_tracking_em
+    } else {
+        0.0
+    };
+    match voice {
+        TextFont::Mono => measure_mono(text, spec.font_size),
+        TextFont::Serif => {
+            let bold = spec.kind != RunKind::Math && is_bold;
+            let italic = !is_heading && spec.italic;
+            measure_serif(text, spec.font_size, (bold, italic), tracking_em)
+        }
+        TextFont::Sans | TextFont::Rounded | TextFont::Sketch => {
+            let scale = if is_bold { vs.bold_advance_scale } else { 1.0 };
+            measure_table(text, voice, spec.font_size, (scale, tracking_em))
+        }
     }
 }
 
@@ -250,10 +319,18 @@ fn measure_mono(text: &str, font_size: f64) -> f64 {
     count * optical_font_size(TextFont::Mono, font_size) * 0.60
 }
 
-fn measure_serif(text: &str, font_size: f64, bold: bool, italic: bool) -> f64 {
+fn measure_serif(text: &str, font_size: f64, style: (bool, bool), tracking_em: f64) -> f64 {
     let effective = optical_font_size(TextFont::Serif, font_size);
-    let table = serif_table(bold, italic);
-    text.chars().map(|ch| table_char_em(ch, table)).sum::<f64>() * effective
+    let table = serif_table(style.0, style.1);
+    let mut sum = 0.0_f64;
+    let mut n = 0_u32;
+    for ch in text.chars() {
+        sum += table_char_em(ch, table);
+        n = n.saturating_add(1);
+    }
+    let advances = sum * effective;
+    let tracking = f64::from(n.saturating_sub(1)) * tracking_em * font_size;
+    (advances + tracking).max(0.0)
 }
 
 fn measure_table(text: &str, voice: TextFont, font_size: f64, adjust: (f64, f64)) -> f64 {

@@ -28,6 +28,7 @@ pub struct VisibleWidget {
     pub zoom: f64,
     pub is_selected: bool,
     pub is_interacting: bool,
+    pub is_paused: bool,
 }
 
 /// Ink stroke queued for background handwriting OCR with delta points decoded to world coords.
@@ -74,16 +75,8 @@ impl CanvasEngine {
     #[must_use]
     pub fn visible_widgets(&self, viewport: Vec2) -> Vec<VisibleWidget> {
         let z = Camera::clamped_zoom(self.camera.zoom);
-        let vp_w = if viewport.x.is_finite() {
-            viewport.x.max(0.0)
-        } else {
-            0.0
-        };
-        let vp_h = if viewport.y.is_finite() {
-            viewport.y.max(0.0)
-        } else {
-            0.0
-        };
+        let clamp = |v: f64| if v.is_finite() { v.max(0.0) } else { 0.0 };
+        let (vp_w, vp_h) = (clamp(viewport.x), clamp(viewport.y));
         let view_world = Rect::new(
             self.camera.origin.x,
             self.camera.origin.y,
@@ -137,6 +130,7 @@ impl CanvasEngine {
         if matches!(self.tool, ToolState::EditingText { .. }) {
             self.end_editing();
         }
+        self.paused_widgets.remove(node_id);
         self.selection.clear();
         self.selection.insert(node_id.clone());
         self.tool = ToolState::InteractingWidget {
@@ -448,6 +442,7 @@ fn project_visible_widget(
         zoom,
         is_selected: engine.selection.contains(&node.id),
         is_interacting,
+        is_paused: engine.is_widget_paused(&node.id),
     })
 }
 
@@ -801,7 +796,7 @@ mod tests {
         let start = std::time::Instant::now();
         for _ in 0..50 {
             let frame = engine.prepare_frame(vp);
-            assert_eq!(frame.rect_count(), 240);
+            assert_eq!(frame.rect_count(), 360);
         }
         let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0 / 50.0;
         assert!(

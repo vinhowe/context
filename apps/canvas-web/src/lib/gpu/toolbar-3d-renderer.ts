@@ -292,7 +292,12 @@ export class Toolbar3DRenderer {
     for (const [index, icon] of this.asset.icons.entries()) {
       const spring = this.springs[index];
       const metric = this.metrics[index];
-      if (!spring || !metric || metric.quadSz <= 0) continue;
+      if (!spring || !metric || metric.quadSz <= 0) {
+        const o = index * 24;
+        this.instData[o + 2] = 0;
+        this.instData[o + 3] = 0;
+        continue;
+      }
       if (stepAndPackIcon({ index, icon, spring, metric, out: this.instData }, ptr, dt)) {
         moving = true;
       }

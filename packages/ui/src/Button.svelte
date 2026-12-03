@@ -22,14 +22,14 @@
       },
       size: {
         default:
-          "h-7 gap-1.5 px-2.5 text-xs/relaxed has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-        xs: "h-5 gap-1 rounded-sm px-2 text-3xs has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-2.5",
-        sm: "h-6 gap-1.5 px-2 text-xs leading-none has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-        lg: "h-8 gap-1 px-2.5 text-xs/relaxed has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-4",
-        icon: "size-7 p-0 [&_svg:not([class*='size-'])]:size-3.5",
-        "icon-xs": "size-5 rounded-sm p-0 [&_svg:not([class*='size-'])]:size-2.5",
-        "icon-sm": "size-6 p-0 [&_svg:not([class*='size-'])]:size-3",
-        "icon-lg": "size-8 p-0 [&_svg:not([class*='size-'])]:size-4",
+          "h-7 gap-1.5 [--btn-px:0.5rem] [--btn-icon-px:0.375rem] text-xs/relaxed [&_svg:not([class*='size-'])]:size-3.5",
+        xs: "h-5 gap-1 rounded-sm [--btn-px:0.5rem] [--btn-icon-px:0.375rem] text-3xs [&_svg:not([class*='size-'])]:size-2.5",
+        sm: "h-6 gap-1.5 [--btn-px:0.5rem] [--btn-icon-px:0.375rem] text-xs leading-none [&_svg:not([class*='size-'])]:size-3",
+        lg: "h-8 gap-1 [--btn-px:0.625rem] [--btn-icon-px:0.5rem] text-xs/relaxed [&_svg:not([class*='size-'])]:size-4",
+        icon: "size-7 [--btn-px:0px] p-0 [&_svg:not([class*='size-'])]:size-3.5",
+        "icon-xs": "size-5 rounded-sm [--btn-px:0px] p-0 [&_svg:not([class*='size-'])]:size-2.5",
+        "icon-sm": "size-6 [--btn-px:0px] p-0 [&_svg:not([class*='size-'])]:size-3",
+        "icon-lg": "size-8 [--btn-px:0px] p-0 [&_svg:not([class*='size-'])]:size-4",
       },
     },
     defaultVariants: {

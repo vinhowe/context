@@ -20,11 +20,13 @@ final class LiveWidgetTilePool: NSObject, WKNavigationDelegate {
   private static let maxRetainedTiles = 2
   private static let promoteMinZoom = 0.45
   private static let evictMinZoom = 0.38
+  private static let deepZoomPromoteMinZoom = 1.35
+  private static let deepZoomEvictMinZoom = 1.20
   private static let promoteMinW = 140.0
   private static let promoteMinH = 100.0
   private static let evictMinW = 115.0
   private static let evictMinH = 82.0
-  private static let cameraSettleMs = 160
+  private static let cameraSettleMs = 280
   private static let postLoadSettleMs = 80
 
   private final class TileState {
@@ -170,7 +172,8 @@ final class LiveWidgetTilePool: NSObject, WKNavigationDelegate {
         cameraMoving: false,
         previous: existing?.desiredSlice
       )
-      let contentKey = "\(widget.node_id):\(widget.html ?? ""):\(widget.state_json)"
+      let htmlTag = widget.html_hash.map { String($0) } ?? (widget.html ?? "")
+      let contentKey = "\(widget.node_id):\(htmlTag):\(widget.state_json)"
       let snapKey =
         "\(contentKey)|\(slice.cropX),\(slice.cropY),\(slice.cropW)x\(slice.cropH)@\(slice.rasterScale)"
 
@@ -254,16 +257,16 @@ final class LiveWidgetTilePool: NSObject, WKNavigationDelegate {
     activeWidgetId: String?
   ) -> [CanvasRenderedWidget] {
     let candidates = widgets.filter { w in
-      guard w.node_id != activeWidgetId,
-        w.bundle_id != "app.frame",
-        w.error_message == nil,
-        let html = w.html?.trimmingCharacters(in: .whitespacesAndNewlines),
-        !html.isEmpty
-      else {
-        return false
-      }
+      let eligibleWidget = w.node_id != activeWidgetId
+        && w.bundle_id != "app.frame"
+        && w.error_message == nil
+        && w.hasHtmlContent
+      guard eligibleWidget else { return false }
       let alreadyTracked = states[w.node_id] != nil
-      let minZoom = alreadyTracked ? Self.evictMinZoom : Self.promoteMinZoom
+      let hasSnapshot = bridge?.hasCachedWidgetSnapshot(nodeId: w.node_id) ?? false
+      let basePromoteZoom = hasSnapshot ? Self.deepZoomPromoteMinZoom : Self.promoteMinZoom
+      let baseEvictZoom = hasSnapshot ? Self.deepZoomEvictMinZoom : Self.evictMinZoom
+      let minZoom = alreadyTracked ? baseEvictZoom : basePromoteZoom
       let minW = alreadyTracked ? Self.evictMinW : Self.promoteMinW
       let minH = alreadyTracked ? Self.evictMinH : Self.promoteMinH
       return w.zoom >= minZoom && w.screen_width >= minW && w.screen_height >= minH
@@ -328,8 +331,9 @@ final class LiveWidgetTilePool: NSObject, WKNavigationDelegate {
       webView: webView
     )
     activeCapture = capture
-    let html = Self.injectSliceStyle(into: buildWidgetSrcdoc(widget: state.widget), slice: slice)
-    webView.loadHTMLString(html, baseURL: nil)
+    let resolvedHtml = state.widget.html ?? bridge?.widgetHtml(forNodeId: state.nodeId)
+    let srcWidget = resolvedHtml == state.widget.html ? state.widget : state.widget.withHtml(resolvedHtml)
+    webView.loadHTMLString(Self.injectSliceStyle(into: buildWidgetSrcdoc(widget: srcWidget), slice: slice), baseURL: nil)
   }
 
   private func captureSnapshot(for capture: ActiveCapture) {
@@ -389,10 +393,7 @@ final class LiveWidgetTilePool: NSObject, WKNavigationDelegate {
   private func teardownCapture(_ capture: ActiveCapture) {
     capture.settleTask?.cancel()
     capture.settleTask = nil
-    capture.webView.navigationDelegate = nil
-    capture.webView.stopLoading()
-    capture.webView.loadHTMLString("", baseURL: nil)
-    capture.webView.removeFromSuperview()
+    releaseWidgetWebViewResources(capture.webView)
   }
 
   private func evictAll() {

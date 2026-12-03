@@ -170,6 +170,7 @@ struct CanvasRenderedWidget: Codable, Identifiable, Equatable, Sendable {
   let bundle_id: String
   let title: String?
   let html: String?
+  var html_hash: UInt64? = nil
   let state_json: String
   let snapshot_data_url: String?
   let summary: String?
@@ -184,6 +185,34 @@ struct CanvasRenderedWidget: Codable, Identifiable, Equatable, Sendable {
   let is_interacting: Bool
 
   var id: String { node_id }
+
+  var hasHtmlContent: Bool {
+    if let h = html_hash, h != 0 { return true }
+    guard let raw = html else { return false }
+    return !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+  }
+
+  func withHtml(_ resolvedHtml: String?) -> CanvasRenderedWidget {
+    CanvasRenderedWidget(
+      node_id: node_id,
+      bundle_id: bundle_id,
+      title: title,
+      html: resolvedHtml,
+      html_hash: html_hash,
+      state_json: state_json,
+      snapshot_data_url: snapshot_data_url,
+      summary: summary,
+      error_message: error_message,
+      screen_x: screen_x,
+      screen_y: screen_y,
+      screen_width: screen_width,
+      screen_height: screen_height,
+      rotation_rad: rotation_rad,
+      zoom: zoom,
+      is_selected: is_selected,
+      is_interacting: is_interacting
+    )
+  }
 }
 
 struct CanvasPendingOcrStroke: Codable, Identifiable, Equatable, Sendable {

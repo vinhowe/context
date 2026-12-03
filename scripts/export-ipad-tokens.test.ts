@@ -55,7 +55,11 @@ void describe("export-ipad-tokens", () => {
 
   void it("mandates continuous squircle corners across Web CSS and iPad SwiftUI", () => {
     const theme = readFileSync(THEME_CSS, "utf8");
-    assert.match(theme, /corner-shape:\s*squircle;/, "theme.css must enforce corner-shape: squircle globally");
+    assert.match(
+      theme,
+      /@supports\s*\(corner-shape:\s*superellipse\(1\.7\)\)[\s\S]*?corner-shape:\s*superellipse\(1\.7\);/,
+      "theme.css must enforce Apple-matched corner-shape: superellipse(1.7) with @supports radius compensation",
+    );
     assert.match(
       theme,
       /@utility\s+rounded-full\s*\{[\s\S]*?corner-shape:\s*round;/,

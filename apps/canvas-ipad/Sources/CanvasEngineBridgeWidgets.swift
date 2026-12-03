@@ -5,8 +5,35 @@ import Foundation
 extension CanvasEngineBridge {
   private static let interactingZoomThrottleSec: CFTimeInterval = 0.066
 
+  func applyPerfHudSnapshot(_ snap: PerfHudSnapshot) {
+    frameGapsMs = snap.samples
+    refreshHz = snap.refreshHz
+    budgetMs = snap.budgetMs
+    hitchMsPerSec = snap.hitchMsPerSec
+    worst1sHitchMsPerSec = snap.worst1sHitchMsPerSec
+    p95InputMs = snap.p95InputMs
+    lastGpuMs = snap.lastGpuMs
+    peakFrameMs = snap.peakFrameMs
+    stutterCount = snap.stutterCount
+    recentHitches = snap.recentHitches
+  }
+
+  func hasCachedWidgetSnapshot(nodeId: String) -> Bool {
+    cachedImageAssets.contains { $0.node_id == nodeId && (($0.data_url_hash ?? 0) != 0 || $0.data_url != nil) }
+  }
+
   func imageAssetDataUrl(forTextureId textureId: UInt32) -> String? {
     guard !isDisposed, let h = handle, let ptr = canvas_image_asset_data_url(h, textureId) else {
+      return nil
+    }
+    defer { canvas_free_string(ptr) }
+    return String(cString: ptr)
+  }
+
+  func widgetHtml(forNodeId nodeId: String) -> String? {
+    guard !isDisposed, let h = handle,
+      let ptr = nodeId.withCString({ canvas_widget_html(h, $0) })
+    else {
       return nil
     }
     defer { canvas_free_string(ptr) }
@@ -108,7 +135,7 @@ extension CanvasEngineBridge {
     }
     liveWidgetTileBridge.debugWidgetRefreshCount &+= 1
     var visibleHasInteracting = false
-    if let ptr = canvas_visible_widgets_json(h, viewportW, viewportH) {
+    if let ptr = canvas_visible_widgets_meta_json(h, viewportW, viewportH) {
       defer { canvas_free_string(ptr) }
       let json = String(cString: ptr)
       if let data = json.data(using: .utf8) {

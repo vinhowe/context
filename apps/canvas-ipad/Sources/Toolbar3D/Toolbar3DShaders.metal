@@ -310,7 +310,7 @@ static inline float3 tb_tile_uv(float2 uv_icon, float2 tile) {
   float2 t = (uv_icon + float2(0.14f)) / 1.28f;
   float inside = (t.x >= 0.0f && t.x <= 1.0f && t.y >= 0.0f && t.y <= 1.0f) ? 1.0f : 0.0f;
   float2 tc = clamp(t, float2(0.003f), float2(0.997f));
-  float2 auv = (tile + tc) / 3.0f;
+  float2 auv = (tile + tc) / 4.0f;
   return float3(auv.x, auv.y, inside);
 }
 
@@ -347,7 +347,7 @@ fragment float4 fs_toolbar_shadow(
   float lift = inst.rot_lift_press.z;
   float press = inst.rot_lift_press.w;
   uint iconIdx = uint(inst.shadow_light.w + 0.5f);
-  float2 tile = float2(float(iconIdx % 3u), float(iconIdx / 3u));
+  float2 tile = float2(float(iconIdx % 4u), float(iconIdx / 4u));
   bool isLightTheme = globals.flags.x > 0.5f;
   float sh_op = globals.shadow.x;
   float sh_soft = globals.shadow.y;
