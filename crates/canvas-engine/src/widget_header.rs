@@ -230,7 +230,7 @@ impl CanvasEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::canvas_icons::{CanvasIcon, canvas_icon_data};
+    use crate::canvas_icons::{CanvasIcon, canvas_icon_commands};
     use crate::widget::WidgetCreateSpec;
     use canvas_schema::{BoardId, StylusSample};
 
@@ -264,15 +264,14 @@ mod tests {
 
     #[test]
     fn exported_canvas_icons_have_geometry() {
-        assert!(
-            !canvas_icon_data(CanvasIcon::AlertTriangle)
-                .segments
-                .is_empty()
-        );
-        assert!(!canvas_icon_data(CanvasIcon::AlertTriangle).dots.is_empty());
-        assert_eq!(canvas_icon_data(CanvasIcon::GripHorizontal).dots.len(), 6);
-        assert!(!canvas_icon_data(CanvasIcon::Pause).segments.is_empty());
-        assert!(!canvas_icon_data(CanvasIcon::Play).segments.is_empty());
+        for icon in [
+            CanvasIcon::AlertTriangle,
+            CanvasIcon::GripHorizontal,
+            CanvasIcon::Pause,
+            CanvasIcon::Play,
+        ] {
+            assert!(!canvas_icon_commands(icon).is_empty());
+        }
     }
 
     #[test]

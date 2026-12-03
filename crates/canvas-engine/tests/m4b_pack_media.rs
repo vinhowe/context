@@ -873,9 +873,9 @@ fn widget_error_chrome_collapses_to_icon_at_thumbnail_zoom() -> Result<(), Strin
     let readable = engine.prepare_frame(vp);
     assert!(readable.glyph_count() > 10);
 
-    // At 0.2x zoom (64x44px), error chrome collapses to a single centered icon (0 overlapping glyphs).
+    // At 0.2x zoom (64x44px), error chrome collapses to a single centered Slug icon glyph (0 text glyphs).
     engine.camera.zoom = 0.2;
     let thumb = engine.prepare_frame(vp);
-    assert_eq!(thumb.glyph_count(), 0);
+    assert_eq!(thumb.glyph_count(), 1);
     Ok(())
 }

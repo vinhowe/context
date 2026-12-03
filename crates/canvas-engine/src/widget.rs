@@ -796,7 +796,7 @@ mod tests {
         let start = std::time::Instant::now();
         for _ in 0..50 {
             let frame = engine.prepare_frame(vp);
-            assert_eq!(frame.rect_count(), 600);
+            assert_eq!(frame.rect_count(), 360);
         }
         let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0 / 50.0;
         assert!(
