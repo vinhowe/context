@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { showCanvasToast } from "#lib/canvas-toast-state";
   import { Button, FloatingSurface, Icon } from "@context/ui";
@@ -52,18 +53,22 @@
     if (!open) return;
     copied = false;
     errorMsg = null;
-    if (config) return;
+    if (untrack(() => config)) {
+      loading = false;
+      return;
+    }
     let active = true;
     loading = true;
     void fetchGuestMcpConfig()
       .then((res) => {
-        if (active) config = res;
+        if (!active) return;
+        config = res;
+        loading = false;
       })
       .catch((err: unknown) => {
-        if (active) errorMsg = err instanceof Error ? err.message : "Could not load agent setup";
-      })
-      .finally(() => {
-        if (active) loading = false;
+        if (!active) return;
+        errorMsg = err instanceof Error ? err.message : "Could not load agent setup";
+        loading = false;
       });
     return () => {
       active = false;
