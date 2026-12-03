@@ -68,12 +68,13 @@ export interface Layout {
   usable: Rectangle;
 }
 
-/** Breathing margin around the floating rounded sidebar panel (top, bottom, outer, and inner edges). */
+/** Horizontal breathing margin around the floating rounded sidebar panel (outer and inner edges).
+ *  Top and bottom stay flush with `display.workArea` so the panel aligns with adjacent windows. */
 export const PANEL_INSET = 8;
 
-/** The sidebar floats as a rounded panel inset from one edge of the display's work area (menu bar
- *  and Dock excluded); `strip` reserves the panel plus its breathing margin so tiled windows stay
- *  clear on all sides. */
+/** The sidebar floats as a rounded panel inset horizontally from one edge of the display's work
+ *  area (menu bar and Dock excluded) and flush top/bottom with other windows; `strip` reserves the
+ *  panel plus its horizontal breathing margin so tiled windows stay clear beside it. */
 export function computeLayout(display: Display, side: Side, width: number): Layout {
   const wa = display.workArea;
   const maxW = Math.max(240, Math.floor(wa.width / 2) - 2 * PANEL_INSET);
@@ -85,9 +86,9 @@ export function computeLayout(display: Display, side: Side, width: number): Layo
       : { x: wa.x, y: wa.y, width: stripW, height: wa.height };
   const panel = {
     x: side === "right" ? wa.x + wa.width - PANEL_INSET - w : wa.x + PANEL_INSET,
-    y: wa.y + PANEL_INSET,
+    y: wa.y,
     width: w,
-    height: Math.max(200, wa.height - 2 * PANEL_INSET),
+    height: wa.height,
   };
   const usable =
     side === "right"

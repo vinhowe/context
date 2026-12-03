@@ -14,13 +14,13 @@ function makeDisplay(workArea: Display["workArea"]): Display {
 describe("sidebar floating panel geometry", () => {
   const display = makeDisplay({ x: 0, y: 25, width: 1728, height: 1092 });
 
-  it("insets the right-side panel uniformly while reserving strip + gap from usable", () => {
+  it("insets the right-side panel horizontally and keeps top/bottom flush with workArea", () => {
     const layout = computeLayout(display, "right", 300);
     expect(layout.panel).toEqual({
       x: 1728 - PANEL_INSET - 300,
-      y: 25 + PANEL_INSET,
+      y: 25,
       width: 300,
-      height: 1092 - 2 * PANEL_INSET,
+      height: 1092,
     });
     expect(layout.strip).toEqual({
       x: 1728 - (300 + 2 * PANEL_INSET),
@@ -37,13 +37,13 @@ describe("sidebar floating panel geometry", () => {
     expect(layout.panel.x - (layout.usable.x + layout.usable.width)).toBe(PANEL_INSET);
   });
 
-  it("insets the left-side panel symmetrically", () => {
+  it("insets the left-side panel symmetrically while staying vertically flush", () => {
     const layout = computeLayout(display, "left", 300);
     expect(layout.panel).toEqual({
       x: PANEL_INSET,
-      y: 25 + PANEL_INSET,
+      y: 25,
       width: 300,
-      height: 1092 - 2 * PANEL_INSET,
+      height: 1092,
     });
     expect(layout.strip).toEqual({ x: 0, y: 25, width: 300 + 2 * PANEL_INSET, height: 1092 });
     expect(layout.usable.x).toBe(300 + 2 * PANEL_INSET);
