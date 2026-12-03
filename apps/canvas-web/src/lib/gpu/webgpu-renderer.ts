@@ -63,6 +63,8 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   private passProfiler: GpuPassProfiler;
   private lastHdrVisibleAtMs = 0;
   private onSurfaceDirty: (() => void) | undefined;
+  private onDeviceLost: ((reason: string) => void) | null = null;
+  private deviceLost = false;
   private stopWatchingDynamicRange: () => void;
 
   constructor(
@@ -72,7 +74,11 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     cfg: { surface: SurfaceColorConfig; options?: ImagePassOptions | undefined },
   ) {
     this.surfaceConfig = cfg.surface;
-    this.gpuErrors = attachGpuErrorTelemetry(device);
+    this.gpuErrors = attachGpuErrorTelemetry(device, (reason) => {
+      this.deviceLost = true;
+      console.error("[canvas-web] WebGPU device lost:", reason, JSON.stringify(this.diagnostics()));
+      this.onDeviceLost?.(reason);
+    });
     this.gpuExecTracker = createGpuExecTracker(device);
     this.passProfiler = new GpuPassProfiler(device);
     const format = cfg.surface.format;
@@ -141,6 +147,10 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   lastSlowRenderPhase = (): string | null => this.lastSlowPhase;
   lastGpuPassBreakdown = (): string | null => this.passProfiler.lastBreakdown();
   setGpuExecCallback = (cb: ((execMs: number) => void) | null): void => this.gpuExecTracker.setCallback(cb);
+  setOnDeviceLost(cb: ((reason: string) => void) | null): void {
+    this.onDeviceLost = cb;
+  }
+
   setMediaContext(ctx: MediaRenderContext): void {
     this.onSurfaceDirty = ctx.onAssetReady;
     this.imagePass.setMediaContext(ctx);
@@ -191,7 +201,16 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     return { uploadMs: tUp - tImg, imageMs: tImg - t0, slugMs: tSlug - tUp, compMs: tComp - tSlug, tComp };
   }
 
+  private resolveOverlaySplit(frame: FrameView): { split: number; hasOverlayOps: boolean } {
+    const rawSplit = frame.overlayDrawOpStart ?? frame.drawOps.length;
+    const split = this.overlayCtx
+      ? Math.min(frame.drawOps.length, Math.max(0, rawSplit - (rawSplit % DRAW_OP_FLOATS)))
+      : frame.drawOps.length;
+    return { split, hasOverlayOps: this.overlayCtx !== null && split < frame.drawOps.length };
+  }
+
   render(frame: FrameView): void {
+    if (this.deviceLost) return;
     const t0 = performance.now();
     this.passProfiler.beginFrame(t0);
     const { pixelW, pixelH, effectiveDpr } = computeCanvasBackingSize(frame.viewportW, frame.viewportH, frame.dpr);
@@ -202,11 +221,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     const mainView = this.ctx.getCurrentTexture().createView();
     const tAcq = performance.now();
     const encoder = this.device.createCommandEncoder();
-    const rawSplit = frame.overlayDrawOpStart ?? frame.drawOps.length;
-    const split = this.overlayCtx
-      ? Math.min(frame.drawOps.length, Math.max(0, rawSplit - (rawSplit % DRAW_OP_FLOATS)))
-      : frame.drawOps.length;
-    const hasOverlayOps = this.overlayCtx !== null && split < frame.drawOps.length;
+    const { split, hasOverlayOps } = this.resolveOverlaySplit(frame);
     this.lastOverlaySplit = split;
     this.lastDrawOpCount = frame.drawOps.length;
 
@@ -296,6 +311,8 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   }
 
   dispose(): void {
+    this.deviceLost = true;
+    this.onDeviceLost = null;
     this.stopWatchingDynamicRange();
     disposeRendererPasses(this.device, this.passBundle());
   }

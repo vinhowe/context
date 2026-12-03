@@ -78,6 +78,7 @@ export interface SurfaceRenderer {
   setGpuExecCallback?(cb: ((execMs: number) => void) | null): void;
   diagnostics?(): RendererDiagnostics;
   setOverlayCanvas?(canvas: HTMLCanvasElement | null): void;
+  setOnDeviceLost?(cb: ((reason: string) => void) | null): void;
   setMediaContext?(ctx: MediaRenderContext): void;
   registerLiveWidgetElement?(nodeId: string, element: HTMLElement, opts?: { waitForReady?: boolean }): void;
   setLiveWidgetReady?(nodeId: string, ready: boolean): void;

@@ -432,4 +432,68 @@ void describe("createBoardSessionManager lifecycle", () => {
     assert.equal(leakedBridges[1]?.disposed, true);
     prefMgr.destroy();
   });
+
+  void it("recovers bounded WebGPU device.lost events and trips breaker on repeated loss", async () => {
+    const lostHooks: (((reason: string) => void) | null)[] = [];
+    const disposedRenderers: number[] = [];
+    const errors: string[] = [];
+    let recoveredCount = 0;
+    let rendererSeq = 0;
+
+    let onNextRecovered: (() => void) | null = null;
+    let onNextError: (() => void) | null = null;
+    const mgr = createBoardSessionManager(
+      makeOwnerDeps({
+        gpuRecoveryDelayMs: () => 0,
+        createRenderer: () => {
+          const idx = rendererSeq++;
+          return Promise.resolve({
+            setOnDeviceLost: (cb) => {
+              lostHooks[idx] = cb;
+            },
+            dispose: () => {
+              disposedRenderers.push(idx);
+            },
+          });
+        },
+      }),
+      makeBaseHooks({
+        onRendererError: (msg) => {
+          errors.push(msg);
+          onNextError?.();
+        },
+        onRendererRecovered: () => {
+          recoveredCount += 1;
+          onNextRecovered?.();
+        },
+      }),
+    );
+
+    await mgr.start({} as HTMLCanvasElement);
+    assert.equal(rendererSeq, 1);
+
+    // 3 transient losses recover cleanly with backoff.
+    for (let i = 0; i < 3; i++) {
+      const recovered = new Promise<void>((resolve) => {
+        onNextRecovered = resolve;
+      });
+      lostHooks[i]?.("instance dropped");
+      await recovered;
+      assert.equal(recoveredCount, i + 1);
+      assert.equal(rendererSeq, i + 2);
+      assert.ok(disposedRenderers.includes(i));
+    }
+
+    // 4th loss inside the 30s window trips the circuit breaker instead of looping forever.
+    const tripped = new Promise<void>((resolve) => {
+      onNextError = resolve;
+    });
+    lostHooks[3]?.("instance dropped");
+    await tripped;
+    assert.equal(recoveredCount, 3);
+    assert.equal(rendererSeq, 4);
+    assert.equal(errors.length, 1);
+    assert.match(errors[0] ?? "", /repeatedly/i);
+    mgr.destroy();
+  });
 });

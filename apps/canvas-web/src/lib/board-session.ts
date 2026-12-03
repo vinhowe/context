@@ -35,6 +35,10 @@ export {
   writeBoardIdToUrl,
 };
 
+const MAX_GPU_RECOVERIES_IN_WINDOW = 3;
+const GPU_RECOVERY_WINDOW_MS = 30_000;
+const GPU_RECOVERY_BACKOFF_MS = [150, 500, 1500] as const;
+
 class BoardSessionController<
   TBridge extends SessionBridge,
   TRenderer extends SessionRenderer,
@@ -42,6 +46,7 @@ class BoardSessionController<
 > implements BoardSessionManager {
   private readonly deps: BoardSessionDeps<TBridge, TRenderer, TSync>;
   private readonly hooks: BoardSessionHooks<TBridge, TRenderer, TSync>;
+  private canvasEl: HTMLCanvasElement | null = null;
   private boot: ResolvedBootSession | null = null;
   private bridge: TBridge | null = null;
   private renderer: TRenderer | null = null;
@@ -51,6 +56,9 @@ class BoardSessionController<
   private switchAbort: AbortController | null = null;
   private unsubPopState: (() => void) | null = null;
   private readonly handlingDeletes = new Set<string>();
+  private recoveringRenderer = false;
+  private recoveryTimestamps: number[] = [];
+  private recoveryTimer: ReturnType<typeof setTimeout> | null = null;
   private disposed = false;
 
   constructor(deps: BoardSessionDeps<TBridge, TRenderer, TSync>, hooks: BoardSessionHooks<TBridge, TRenderer, TSync>) {
@@ -69,6 +77,9 @@ class BoardSessionController<
         renderer.dispose();
         return null;
       }
+      renderer.setOnDeviceLost?.((reason) => {
+        void this.handleRendererDeviceLost(reason);
+      });
       return renderer;
     } catch (err) {
       if (!this.isDisposed()) this.hooks.onRendererError?.(err instanceof Error ? err.message : String(err));
@@ -76,7 +87,62 @@ class BoardSessionController<
     }
   }
 
+  private claimRecoveryAttempt(reason: string): number | null {
+    const now = Date.now();
+    this.recoveryTimestamps = this.recoveryTimestamps.filter((ts) => now - ts < GPU_RECOVERY_WINDOW_MS);
+    const attempt = this.recoveryTimestamps.length;
+    if (attempt >= MAX_GPU_RECOVERIES_IN_WINDOW) {
+      this.dropRenderer();
+      this.hooks.onRendererError?.(`WebGPU device lost repeatedly: ${reason}`);
+      return null;
+    }
+    this.recoveryTimestamps.push(now);
+    return attempt;
+  }
+
+  private dropRenderer(): void {
+    this.renderer?.dispose();
+    this.renderer = null;
+    this.publishResources();
+  }
+
+  private currentCanvasEl(): HTMLCanvasElement | null {
+    return this.canvasEl;
+  }
+
+  private waitRecoveryBackoff(attempt: number): Promise<void> {
+    const delayMs = this.deps.gpuRecoveryDelayMs?.(attempt) ?? GPU_RECOVERY_BACKOFF_MS[attempt] ?? 1500;
+    if (delayMs <= 0) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      this.recoveryTimer = setTimeout(() => {
+        this.recoveryTimer = null;
+        resolve();
+      }, delayMs);
+    });
+  }
+
+  private async handleRendererDeviceLost(reason: string): Promise<void> {
+    if (this.isDisposed() || this.recoveringRenderer || !this.currentCanvasEl()) return;
+    const attempt = this.claimRecoveryAttempt(reason);
+    if (attempt === null) return;
+    this.recoveringRenderer = true;
+    this.dropRenderer();
+    await this.waitRecoveryBackoff(attempt);
+    const el = this.currentCanvasEl();
+    if (this.isDisposed() || !el) {
+      this.recoveringRenderer = false;
+      return;
+    }
+    const next = await this.initRenderer(el);
+    this.recoveringRenderer = false;
+    if (!next || this.isDisposed()) return;
+    this.renderer = next;
+    this.publishResources();
+    this.hooks.onRendererRecovered?.();
+  }
+
   async start(el: HTMLCanvasElement): Promise<boolean> {
+    this.canvasEl = el;
     const resolved = await this.deps.resolveSession();
     if (this.isDisposed()) return false;
     this.boot = resolved;
@@ -129,6 +195,11 @@ class BoardSessionController<
 
   destroy(): void {
     this.disposed = true;
+    this.canvasEl = null;
+    if (this.recoveryTimer !== null) {
+      clearTimeout(this.recoveryTimer);
+      this.recoveryTimer = null;
+    }
     this.switchAbort?.abort();
     this.switchAbort = null;
     this.unsubPopState?.();
