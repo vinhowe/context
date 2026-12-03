@@ -2,7 +2,7 @@ import { resolveAdaptiveObsidian } from "#lib/gpu/backdrop-luminance";
 import { buildContextLogoAsset } from "#lib/gpu/context-logo-3d-asset";
 import type { ToolbarIconsAsset } from "#lib/gpu/toolbar-3d-curves";
 import { encodeToolbarFrame, ensureMsaaTargets, type MsaaTargets } from "#lib/gpu/toolbar-3d-pass";
-import { createToolbarGpuState } from "#lib/gpu/toolbar-3d-setup";
+import { createToolbarGpuState, disposeToolbarGpuState } from "#lib/gpu/toolbar-3d-setup";
 import {
   BASE_LX,
   BASE_LY,
@@ -147,12 +147,7 @@ export class Logo3DRenderer {
     window.removeEventListener("pointerleave", this.handlePointerLeave);
     this.msaa?.color.destroy();
     this.msaa?.depth.destroy();
-    this.gpu.meshVertBuf.destroy();
-    this.gpu.meshIdxBuf.destroy();
-    this.gpu.instBuf.destroy();
-    this.gpu.globalsBuf.destroy();
-    this.gpu.shadowAtlas.destroy();
-    this.gpu.device.destroy();
+    disposeToolbarGpuState(this.gpu);
   }
 
   /** Adapt Porcelain <-> Obsidian material smoothly to the actual rendered lightness behind the logo. */

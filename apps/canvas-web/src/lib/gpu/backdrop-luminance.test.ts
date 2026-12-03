@@ -97,4 +97,20 @@ void describe("backdrop-luminance", () => {
     );
     assert.ok(lum < 0.25, `expected dark canvas fallback without throwing, got ${lum}`);
   });
+
+  void it("handles rotated cards and coarse AABB culling of off-corner rects accurately", () => {
+    // 100 off-corner white rects far away + 1 rotated white card centered directly over the probe
+    const rects = new Float32Array(101 * 12);
+    for (let i = 0; i < 100; i++) {
+      rects.set([500 + i * 20, 500, 100, 100, 1, 1, 1, 1, 0, 0, 0, 0], i * 12);
+    }
+    rects.set([0, 0, 100, 100, 1, 1, 1, 1, 0, Math.PI / 4, 0, 0], 100 * 12);
+    const drawOps = new Float32Array([DRAW_OP_RECT, 0, 101, 1, 0, 0, 0, 0]);
+    const lum = estimateBackdropLuminance(
+      makeFrame({ isDark: true, rects, drawOps }),
+      { x: 28, y: 28, w: 42, h: 42 },
+      () => null,
+    );
+    assert.ok(lum > 0.95, `expected rotated card over probe to read bright white, got ${lum}`);
+  });
 });

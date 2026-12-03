@@ -2,7 +2,7 @@ import toolbarAssetRaw from "#lib/gpu/toolbar-icons-bezier.json";
 import type { ToolbarIconsAsset } from "#lib/gpu/toolbar-3d-mesh";
 import { encodeToolbarFrame, ensureMsaaTargets, type MsaaTargets } from "#lib/gpu/toolbar-3d-pass";
 import { stepAndPackIcon } from "#lib/gpu/toolbar-3d-physics";
-import { createToolbarGpuState } from "#lib/gpu/toolbar-3d-setup";
+import { createToolbarGpuState, disposeToolbarGpuState } from "#lib/gpu/toolbar-3d-setup";
 import {
   type ButtonMetric,
   createIconSpring,
@@ -168,12 +168,7 @@ export class Toolbar3DRenderer {
 
     this.msaa?.color.destroy();
     this.msaa?.depth.destroy();
-    this.gpu.shadowAtlas.destroy();
-    this.gpu.instBuf.destroy();
-    this.gpu.globalsBuf.destroy();
-    this.gpu.meshVertBuf.destroy();
-    this.gpu.meshIdxBuf.destroy();
-    this.gpu.device.destroy();
+    disposeToolbarGpuState(this.gpu);
   }
 
   private measureButton(b: HTMLButtonElement | null, cRect: DOMRect, quadSz: number): ButtonMetric {

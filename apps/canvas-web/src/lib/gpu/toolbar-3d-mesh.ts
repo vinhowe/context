@@ -9,7 +9,7 @@ import {
   type Vec3,
   vDist,
   vNorm,
-} from "#lib/gpu/toolbar-3d-curves";
+} from "./toolbar-3d-curves.ts";
 
 export type { ToolbarIconsAsset } from "#lib/gpu/toolbar-3d-curves";
 

@@ -1,7 +1,8 @@
 /**
  * Zero-stall local backdrop perceptual-lightness estimator for free-floating Canvas chrome.
- * Evaluates a 5-point center-weighted sample against `FrameView` rects and cached 16x16 image
- * luminance grids in ~5 microseconds, letting floating 3D elements smoothly adapt Porcelain <-> Obsidian.
+ * Evaluates a 5-point center-weighted sample in a single coarse-AABB-culled pass over `FrameView`
+ * rects and cached 16x16 image lightness grids (throttled to ~15Hz during continuous panning),
+ * letting floating 3D elements smoothly adapt Porcelain <-> Obsidian at negligible cost.
  */
 import { IMAGE_FLOATS_PER_QUAD } from "./image-shader.ts";
 import { DRAW_OP_FLOATS, DRAW_OP_IMAGE, DRAW_OP_RECT, type FrameView } from "./types.ts";
@@ -11,6 +12,7 @@ export const LUMA_GRID_SIZE = 16;
 const RECT_FLOATS = 12;
 const HYSTERESIS_HIGH = 0.56;
 const HYSTERESIS_LOW = 0.44;
+const SAMPLE_THROTTLE_MS = 64;
 const SAMPLE_OFFSETS: readonly (readonly [number, number, number])[] = [
   [0.5, 0.5, 0.36],
   [0.28, 0.28, 0.16],
@@ -33,6 +35,12 @@ interface BackdropSubscriber {
   onLuminance: (lum: number) => void;
 }
 
+interface RootProbeState {
+  readonly subscribers: Set<BackdropSubscriber>;
+  lastSampleMs: number;
+  lastIsDark: boolean | null;
+}
+
 interface BoxGeom {
   readonly ox: number;
   readonly oy: number;
@@ -41,15 +49,20 @@ interface BoxGeom {
   readonly rotRad: number;
 }
 
-interface PointSampleCtx {
+interface ProbeBatch {
   readonly frame: FrameView;
   readonly quadsU32: Uint32Array;
   readonly sampleImageLuma: ImageLumaSampler;
-  readonly wx: number;
-  readonly wy: number;
+  readonly px: readonly number[];
+  readonly py: readonly number[];
+  readonly lums: number[];
+  readonly minX: number;
+  readonly minY: number;
+  readonly maxX: number;
+  readonly maxY: number;
 }
 
-const subscribersByRoot = new WeakMap<HTMLElement, Set<BackdropSubscriber>>();
+const stateByRoot = new WeakMap<HTMLElement, RootProbeState>();
 const EMPTY_U32 = new Uint32Array(0);
 let scratchCtx: CanvasRenderingContext2D | null | undefined;
 
@@ -80,7 +93,6 @@ function srgbByteToLinear(v: number): number {
   return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
 }
 
-/** Convert linear sRGB into approximate OKLCH perceptual lightness L in [0, 1]. */
 function linearRgbToPerceptualL(r: number, g: number, b: number): number {
   const y = Math.max(0, 0.2126 * r + 0.7152 * g + 0.0722 * b);
   return Math.min(1, Math.cbrt(y));
@@ -144,8 +156,20 @@ function f32(buf: Float32Array, idx: number, fallback = 0): number {
   return buf[idx] ?? fallback;
 }
 
+function overlapsProbeAabb(box: BoxGeom, batch: ProbeBatch): boolean {
+  if (box.sw <= 0 || box.sh <= 0) return false;
+  if (Math.abs(box.rotRad) <= 1e-4) {
+    return (
+      box.ox <= batch.maxX && box.ox + box.sw >= batch.minX && box.oy <= batch.maxY && box.oy + box.sh >= batch.minY
+    );
+  }
+  const cx = box.ox + box.sw * 0.5;
+  const cy = box.oy + box.sh * 0.5;
+  const rad = Math.hypot(box.sw, box.sh) * 0.5;
+  return cx - rad <= batch.maxX && cx + rad >= batch.minX && cy - rad <= batch.maxY && cy + rad >= batch.minY;
+}
+
 function hitBoxUv(wx: number, wy: number, box: BoxGeom): readonly [number, number] | null {
-  if (box.sw <= 0 || box.sh <= 0) return null;
   const dx = wx - (box.ox + box.sw * 0.5);
   const dy = wy - (box.oy + box.sh * 0.5);
   let lx = dx;
@@ -161,9 +185,9 @@ function hitBoxUv(wx: number, wy: number, box: BoxGeom): readonly [number, numbe
   return u >= 0 && u <= 1 && v >= 0 && v <= 1 ? [u, v] : null;
 }
 
-function blendSingleRect(rects: Float32Array, base: number, ctx: PointSampleCtx, lum: number): number {
+function applyRectToBatch(rects: Float32Array, base: number, batch: ProbeBatch): void {
   const a = f32(rects, base + 7);
-  if (f32(rects, base + 11) >= 0.5 || a <= 0.01) return lum;
+  if (f32(rects, base + 11) >= 0.5 || a <= 0.01) return;
   const box: BoxGeom = {
     ox: f32(rects, base),
     oy: f32(rects, base + 1),
@@ -171,14 +195,18 @@ function blendSingleRect(rects: Float32Array, base: number, ctx: PointSampleCtx,
     sh: f32(rects, base + 3),
     rotRad: f32(rects, base + 9),
   };
-  if (!hitBoxUv(ctx.wx, ctx.wy, box)) return lum;
+  if (!overlapsProbeAabb(box, batch)) return;
   const rectL = linearRgbToPerceptualL(f32(rects, base + 4), f32(rects, base + 5), f32(rects, base + 6));
-  return lum * (1 - a) + rectL * a;
+  for (let p = 0; p < batch.lums.length; p++) {
+    if (hitBoxUv(batch.px[p] ?? 0, batch.py[p] ?? 0, box)) {
+      batch.lums[p] = (batch.lums[p] ?? 0) * (1 - a) + rectL * a;
+    }
+  }
 }
 
-function blendSingleImage(quads: Float32Array, base: number, ctx: PointSampleCtx, lum: number): number {
+function applyImageToBatch(quads: Float32Array, base: number, batch: ProbeBatch): void {
   const a = f32(quads, base + 15, 1);
-  if (a <= 0.01) return lum;
+  if (a <= 0.01) return;
   const box: BoxGeom = {
     ox: f32(quads, base),
     oy: f32(quads, base + 1),
@@ -186,41 +214,55 @@ function blendSingleImage(quads: Float32Array, base: number, ctx: PointSampleCtx
     sh: f32(quads, base + 3),
     rotRad: f32(quads, base + 8),
   };
-  const hit = hitBoxUv(ctx.wx, ctx.wy, box);
-  if (!hit) return lum;
-  const texId = (ctx.quadsU32[base + 11] ?? 0) & 0x007f_ffff;
-  const u = f32(quads, base + 4) + hit[0] * (f32(quads, base + 6, 1) - f32(quads, base + 4));
-  const v = f32(quads, base + 5) + hit[1] * (f32(quads, base + 7, 1) - f32(quads, base + 5));
-  const imgL = ctx.sampleImageLuma(texId, u, v);
-  return imgL === null ? lum : lum * (1 - a) + imgL * a;
+  if (!overlapsProbeAabb(box, batch)) return;
+  const texId = (batch.quadsU32[base + 11] ?? 0) & 0x007f_ffff;
+  const u0 = f32(quads, base + 4);
+  const v0 = f32(quads, base + 5);
+  const du = f32(quads, base + 6, 1) - u0;
+  const dv = f32(quads, base + 7, 1) - v0;
+  for (let p = 0; p < batch.lums.length; p++) {
+    const hit = hitBoxUv(batch.px[p] ?? 0, batch.py[p] ?? 0, box);
+    if (!hit) continue;
+    const imgL = batch.sampleImageLuma(texId, u0 + hit[0] * du, v0 + hit[1] * dv);
+    if (imgL !== null) batch.lums[p] = (batch.lums[p] ?? 0) * (1 - a) + imgL * a;
+  }
 }
 
-function blendOpRange(
+function applyOpRange(
   op: { readonly kind: number; readonly start: number; readonly count: number },
-  ctx: PointSampleCtx,
-  lum: number,
-): number {
-  let out = lum;
-  if (op.kind === DRAW_OP_RECT && isReadableView(ctx.frame.rects)) {
-    const end = Math.min(op.start + op.count, Math.floor(ctx.frame.rects.length / RECT_FLOATS));
-    for (let i = op.start; i < end; i++) out = blendSingleRect(ctx.frame.rects, i * RECT_FLOATS, ctx, out);
-  } else if (op.kind === DRAW_OP_IMAGE && isReadableView(ctx.frame.imageQuads)) {
-    const end = Math.min(op.start + op.count, Math.floor(ctx.frame.imageQuads.length / IMAGE_FLOATS_PER_QUAD));
-    for (let i = op.start; i < end; i++)
-      out = blendSingleImage(ctx.frame.imageQuads, i * IMAGE_FLOATS_PER_QUAD, ctx, out);
+  batch: ProbeBatch,
+): void {
+  if (op.kind === DRAW_OP_RECT && isReadableView(batch.frame.rects)) {
+    const end = Math.min(op.start + op.count, Math.floor(batch.frame.rects.length / RECT_FLOATS));
+    for (let i = op.start; i < end; i++) applyRectToBatch(batch.frame.rects, i * RECT_FLOATS, batch);
+  } else if (op.kind === DRAW_OP_IMAGE && isReadableView(batch.frame.imageQuads)) {
+    const end = Math.min(op.start + op.count, Math.floor(batch.frame.imageQuads.length / IMAGE_FLOATS_PER_QUAD));
+    for (let i = op.start; i < end; i++) applyImageToBatch(batch.frame.imageQuads, i * IMAGE_FLOATS_PER_QUAD, batch);
   }
-  return out;
 }
 
-function samplePointLuminance(ctx: PointSampleCtx): number {
-  let lum = ctx.frame.isDark ? 0.165 : 0.985;
-  if (!isReadableView(ctx.frame.drawOps)) return lum;
-  const ops = ctx.frame.drawOps;
-  for (let off = 0; off + DRAW_OP_FLOATS <= ops.length; off += DRAW_OP_FLOATS) {
-    const op = decodeDrawOp(ops, off);
-    if (op.count > 0) lum = blendOpRange(op, ctx, lum);
+function buildProbeBatch(frame: FrameView, rect: ScreenRect, sampleImageLuma: ImageLumaSampler): ProbeBatch {
+  const zoom = Math.max(frame.zoom, 1e-4);
+  const baseLum = frame.isDark ? 0.165 : 0.985;
+  const px: number[] = [];
+  const py: number[] = [];
+  const lums: number[] = [];
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const [fx, fy] of SAMPLE_OFFSETS) {
+    const wx = (rect.x + rect.w * fx) / zoom;
+    const wy = (rect.y + rect.h * fy) / zoom;
+    px.push(wx);
+    py.push(wy);
+    lums.push(baseLum);
+    if (wx < minX) minX = wx;
+    if (wx > maxX) maxX = wx;
+    if (wy < minY) minY = wy;
+    if (wy > maxY) maxY = wy;
   }
-  return lum;
+  return { frame, quadsU32: safeU32View(frame.imageQuads), sampleImageLuma, px, py, lums, minX, minY, maxX, maxY };
 }
 
 /** Estimate center-weighted perceptual lightness [0, 1] rendered behind `rect` (in canvas CSS px). */
@@ -229,33 +271,36 @@ export function estimateBackdropLuminance(
   rect: ScreenRect,
   sampleImageLuma: ImageLumaSampler,
 ): number {
-  const zoom = Math.max(frame.zoom, 1e-4);
-  const quadsU32 = safeU32View(frame.imageQuads);
+  const batch = buildProbeBatch(frame, rect, sampleImageLuma);
+  if (isReadableView(frame.drawOps)) {
+    const ops = frame.drawOps;
+    for (let off = 0; off + DRAW_OP_FLOATS <= ops.length; off += DRAW_OP_FLOATS) {
+      const op = decodeDrawOp(ops, off);
+      if (op.count > 0) applyOpRange(op, batch);
+    }
+  }
   let total = 0;
-  for (const [fx, fy, weight] of SAMPLE_OFFSETS) {
-    const wx = (rect.x + rect.w * fx) / zoom;
-    const wy = (rect.y + rect.h * fy) / zoom;
-    total += samplePointLuminance({ frame, quadsU32, sampleImageLuma, wx, wy }) * weight;
+  for (let i = 0; i < SAMPLE_OFFSETS.length; i++) {
+    total += (batch.lums[i] ?? 0) * (SAMPLE_OFFSETS[i]?.[2] ?? 0);
   }
   return total;
 }
 
-/** Register a floating chrome element to receive local canvas backdrop lightness updates after each rendered frame. */
 function subscribeBackdropLuminance(
   rootEl: HTMLElement,
   getRect: () => ScreenRect | null,
   onLuminance: (lum: number) => void,
 ): () => void {
-  let set = subscribersByRoot.get(rootEl);
-  if (!set) {
-    set = new Set();
-    subscribersByRoot.set(rootEl, set);
+  let state = stateByRoot.get(rootEl);
+  if (!state) {
+    state = { subscribers: new Set(), lastSampleMs: -Infinity, lastIsDark: null };
+    stateByRoot.set(rootEl, state);
   }
   const sub: BackdropSubscriber = { getRect, onLuminance };
-  set.add(sub);
+  state.subscribers.add(sub);
   return () => {
-    set.delete(sub);
-    if (set.size === 0) subscribersByRoot.delete(rootEl);
+    state.subscribers.delete(sub);
+    if (state.subscribers.size === 0) stateByRoot.delete(rootEl);
   };
 }
 
@@ -282,16 +327,21 @@ export function observeElementBackdrop(el: HTMLElement | undefined, onLuminance:
   };
 }
 
-/** Notify registered floating chrome probes for `rootEl` using the just-rendered `FrameView`. */
+/** Notify registered floating chrome probes for `rootEl` using the just-rendered `FrameView` (throttled ~15Hz during pan). */
 export function notifyBackdropSubscribers(
   rootEl: HTMLElement | null | undefined,
   frame: FrameView,
   sampleImageLuma: ImageLumaSampler,
 ): void {
   if (!rootEl) return;
-  const set = subscribersByRoot.get(rootEl);
-  if (!set || set.size === 0) return;
-  for (const sub of set) {
+  const state = stateByRoot.get(rootEl);
+  if (!state || state.subscribers.size === 0) return;
+  const now = performance.now();
+  const themeFlipped = state.lastIsDark !== frame.isDark;
+  if (!themeFlipped && now - state.lastSampleMs < SAMPLE_THROTTLE_MS) return;
+  state.lastSampleMs = now;
+  state.lastIsDark = frame.isDark;
+  for (const sub of state.subscribers) {
     const rect = sub.getRect();
     if (!rect || rect.w <= 0 || rect.h <= 0) continue;
     sub.onLuminance(estimateBackdropLuminance(frame, rect, sampleImageLuma));

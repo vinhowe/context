@@ -1,6 +1,6 @@
-import { WGSL_TOOLBAR_BAKE } from "#lib/gpu/toolbar-3d-bake-shader";
-import { buildToolbarTubeMeshes, type ToolbarIconsAsset } from "#lib/gpu/toolbar-3d-mesh";
-import { WGSL_TOOLBAR_MESH } from "#lib/gpu/toolbar-3d-mesh-shader";
+import { WGSL_TOOLBAR_BAKE } from "./toolbar-3d-bake-shader.ts";
+import { buildToolbarTubeMeshes, type ToolbarIconsAsset } from "./toolbar-3d-mesh.ts";
+import { WGSL_TOOLBAR_MESH } from "./toolbar-3d-mesh-shader.ts";
 import {
   BUF_COPY_DST,
   BUF_INDEX,
@@ -16,12 +16,155 @@ import {
   TEX_BINDING,
   TEX_RENDER_ATTACHMENT,
   type ToolbarGpuState,
-} from "#lib/gpu/toolbar-3d-types";
+} from "./toolbar-3d-types.ts";
 
 interface PackedBakeBuffers {
   readonly bezBuf: GpuBuffer;
   readonly chBuf: GpuBuffer;
   readonly bakeTileBuf: GpuBuffer;
+}
+
+interface SharedChromeGpu {
+  readonly device: GpuDevice;
+  readonly format: string;
+  readonly bakeShadowPipe: GpuPipeline;
+  readonly bakeVertPipe: GpuPipeline;
+  readonly shadowPipe: GpuPipeline;
+  readonly meshDepthPipe: GpuPipeline;
+  readonly meshPipe: GpuPipeline;
+  readonly shadowSamp: unknown;
+  refCount: number;
+  destroyed: boolean;
+}
+
+interface WebGpuApiLike {
+  requestAdapter(): Promise<{ requestDevice(): Promise<GpuDevice> } | null>;
+  getPreferredCanvasFormat(): string;
+}
+
+let sharedChromeGpu: SharedChromeGpu | null = null;
+let sharedChromePending: Promise<SharedChromeGpu | null> | null = null;
+
+function getWebGpuApi(): WebGpuApiLike | null {
+  return (navigator as unknown as { gpu?: WebGpuApiLike }).gpu ?? null;
+}
+
+function buildBakePipelines(device: GpuDevice): { bakeShadowPipe: GpuPipeline; bakeVertPipe: GpuPipeline } {
+  const bakeMod = device.createShaderModule({ code: WGSL_TOOLBAR_BAKE });
+  const bakeShadowPipe = device.createRenderPipeline({
+    layout: "auto",
+    vertex: { module: bakeMod, entryPoint: "vs_bake" },
+    fragment: { module: bakeMod, entryPoint: "fs_bake_shadow", targets: [{ format: "r8unorm" }] },
+    primitive: { topology: "triangle-list" },
+  });
+  const bakeVertPipe = device.createComputePipeline({
+    layout: "auto",
+    compute: { module: bakeMod, entryPoint: "cs_bake_verts" },
+  });
+  return { bakeShadowPipe, bakeVertPipe };
+}
+
+function buildRenderPipelines(
+  device: GpuDevice,
+  format: string,
+): { shadowPipe: GpuPipeline; meshDepthPipe: GpuPipeline; meshPipe: GpuPipeline } {
+  const meshMod = device.createShaderModule({ code: WGSL_TOOLBAR_MESH });
+  const premulBlend = {
+    color: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
+    alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
+  };
+  const vertLayout = [
+    {
+      arrayStride: 48,
+      attributes: [
+        { shaderLocation: 0, offset: 0, format: "float32x4" },
+        { shaderLocation: 1, offset: 16, format: "float32x4" },
+        { shaderLocation: 2, offset: 32, format: "float32x4" },
+      ],
+    },
+  ];
+  const shadowPipe = device.createRenderPipeline({
+    layout: "auto",
+    vertex: { module: meshMod, entryPoint: "vs_shadow" },
+    fragment: { module: meshMod, entryPoint: "fs_shadow", targets: [{ format, blend: premulBlend }] },
+    primitive: { topology: "triangle-list" },
+    depthStencil: { format: "depth24plus", depthWriteEnabled: false, depthCompare: "always" },
+    multisample: { count: 4 },
+  });
+  const meshDepthPipe = device.createRenderPipeline({
+    layout: "auto",
+    vertex: { module: meshMod, entryPoint: "vs_mesh", buffers: vertLayout },
+    fragment: { module: meshMod, entryPoint: "fs_mesh", targets: [{ format, writeMask: 0 }] },
+    primitive: { topology: "triangle-list", cullMode: "none" },
+    depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
+    multisample: { count: 4 },
+  });
+  const meshPipe = device.createRenderPipeline({
+    layout: "auto",
+    vertex: { module: meshMod, entryPoint: "vs_mesh", buffers: vertLayout },
+    fragment: { module: meshMod, entryPoint: "fs_mesh", targets: [{ format, blend: premulBlend }] },
+    primitive: { topology: "triangle-list", cullMode: "none" },
+    depthStencil: { format: "depth24plus", depthWriteEnabled: false, depthCompare: "equal" },
+    multisample: { count: 4 },
+  });
+  return { shadowPipe, meshDepthPipe, meshPipe };
+}
+
+async function createSharedChromeGpu(): Promise<SharedChromeGpu | null> {
+  const gpu = getWebGpuApi();
+  if (!gpu) return null;
+  const adapter = await gpu.requestAdapter();
+  if (!adapter) return null;
+  const device = await adapter.requestDevice();
+  const format = gpu.getPreferredCanvasFormat();
+  const bakePipes = buildBakePipelines(device);
+  const renderPipes = buildRenderPipelines(device, format);
+  const shadowSamp = device.createSampler({
+    magFilter: "linear",
+    minFilter: "linear",
+    addressModeU: "clamp-to-edge",
+    addressModeV: "clamp-to-edge",
+  });
+  const entry: SharedChromeGpu = {
+    device,
+    format,
+    ...bakePipes,
+    ...renderPipes,
+    shadowSamp,
+    refCount: 0,
+    destroyed: false,
+  };
+  void device.lost?.then(() => {
+    entry.destroyed = true;
+    if (sharedChromeGpu === entry) sharedChromeGpu = null;
+  });
+  return entry;
+}
+
+/** Acquire the single shared WebGPU device + compiled pipelines used by all 3D Canvas chrome (toolbar + logo). */
+async function acquireSharedChromeGpu(): Promise<SharedChromeGpu | null> {
+  if (sharedChromeGpu && !sharedChromeGpu.destroyed) {
+    sharedChromeGpu.refCount += 1;
+    return sharedChromeGpu;
+  }
+  sharedChromePending ??= createSharedChromeGpu().finally(() => {
+    sharedChromePending = null;
+  });
+  const entry = await sharedChromePending;
+  if (!entry || entry.destroyed) return null;
+  sharedChromeGpu = entry;
+  entry.refCount += 1;
+  return entry;
+}
+
+function releaseSharedChromeGpu(entry: SharedChromeGpu): void {
+  if (entry.destroyed) return;
+  entry.refCount = Math.max(0, entry.refCount - 1);
+  if (entry.refCount === 0) {
+    entry.destroyed = true;
+    if (sharedChromeGpu === entry) sharedChromeGpu = null;
+    entry.device.destroy();
+  }
 }
 
 function packBezierBuffers(device: GpuDevice, asset: ToolbarIconsAsset): PackedBakeBuffers {
@@ -67,17 +210,11 @@ function packBezierBuffers(device: GpuDevice, asset: ToolbarIconsAsset): PackedB
 }
 
 function runStartupBake(
-  device: GpuDevice,
+  core: SharedChromeGpu,
   packed: PackedBakeBuffers,
   targets: { shadowAtlas: GpuTexture; meshVertBuf: GpuBuffer; iconCount: number; vertCount: number },
 ): void {
-  const bakeMod = device.createShaderModule({ code: WGSL_TOOLBAR_BAKE });
-  const bakeShadowPipe = device.createRenderPipeline({
-    layout: "auto",
-    vertex: { module: bakeMod, entryPoint: "vs_bake" },
-    fragment: { module: bakeMod, entryPoint: "fs_bake_shadow", targets: [{ format: "r8unorm" }] },
-    primitive: { topology: "triangle-list" },
-  });
+  const { device, bakeShadowPipe, bakeVertPipe } = core;
   const bakeShadowBG = device.createBindGroup({
     layout: bakeShadowPipe.getBindGroupLayout(0),
     entries: [
@@ -85,10 +222,6 @@ function runStartupBake(
       { binding: 1, resource: { buffer: packed.chBuf } },
       { binding: 2, resource: { buffer: packed.bakeTileBuf } },
     ],
-  });
-  const bakeVertPipe = device.createComputePipeline({
-    layout: "auto",
-    compute: { module: bakeMod, entryPoint: "cs_bake_verts" },
   });
   const bakeVertBG0 = device.createBindGroup({
     layout: bakeVertPipe.getBindGroupLayout(0),
@@ -127,141 +260,86 @@ function runStartupBake(
   device.queue.submit([enc.finish()]);
 }
 
-function buildRenderPipelines(
-  device: GpuDevice,
-  format: string,
-): {
-  shadowPipe: GpuPipeline;
-  meshDepthPipe: GpuPipeline;
-  meshPipe: GpuPipeline;
-} {
-  const meshMod = device.createShaderModule({ code: WGSL_TOOLBAR_MESH });
-  const premulBlend = {
-    color: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
-    alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
-  };
-  const vertLayout = [
-    {
-      arrayStride: 48,
-      attributes: [
-        { shaderLocation: 0, offset: 0, format: "float32x4" },
-        { shaderLocation: 1, offset: 16, format: "float32x4" },
-        { shaderLocation: 2, offset: 32, format: "float32x4" },
-      ],
-    },
-  ];
-  const shadowPipe = device.createRenderPipeline({
-    layout: "auto",
-    vertex: { module: meshMod, entryPoint: "vs_shadow" },
-    fragment: { module: meshMod, entryPoint: "fs_shadow", targets: [{ format, blend: premulBlend }] },
-    primitive: { topology: "triangle-list" },
-    depthStencil: { format: "depth24plus", depthWriteEnabled: false, depthCompare: "always" },
-    multisample: { count: 4 },
-  });
-  const meshDepthPipe = device.createRenderPipeline({
-    layout: "auto",
-    vertex: { module: meshMod, entryPoint: "vs_mesh", buffers: vertLayout },
-    fragment: { module: meshMod, entryPoint: "fs_mesh", targets: [{ format, writeMask: 0 }] },
-    primitive: { topology: "triangle-list", cullMode: "none" },
-    depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
-    multisample: { count: 4 },
-  });
-  const meshPipe = device.createRenderPipeline({
-    layout: "auto",
-    vertex: { module: meshMod, entryPoint: "vs_mesh", buffers: vertLayout },
-    fragment: { module: meshMod, entryPoint: "fs_mesh", targets: [{ format, blend: premulBlend }] },
-    primitive: { topology: "triangle-list", cullMode: "none" },
-    depthStencil: { format: "depth24plus", depthWriteEnabled: false, depthCompare: "equal" },
-    multisample: { count: 4 },
-  });
-  return { shadowPipe, meshDepthPipe, meshPipe };
-}
-
 function buildRuntimeBindGroups(
-  device: GpuDevice,
-  pipes: { shadowPipe: GpuPipeline; meshDepthPipe: GpuPipeline; meshPipe: GpuPipeline },
+  core: SharedChromeGpu,
   res: { instBuf: GpuBuffer; globalsBuf: GpuBuffer; shadowAtlas: GpuTexture },
 ): { shadowBG: unknown; meshDepthBG: unknown; meshBG: unknown } {
-  const shadowSamp = device.createSampler({
-    magFilter: "linear",
-    minFilter: "linear",
-    addressModeU: "clamp-to-edge",
-    addressModeV: "clamp-to-edge",
-  });
+  const { device, shadowPipe, meshDepthPipe, meshPipe, shadowSamp } = core;
   const commonEntries = [
     { binding: 0, resource: { buffer: res.instBuf } },
     { binding: 1, resource: { buffer: res.globalsBuf } },
   ];
   return {
     shadowBG: device.createBindGroup({
-      layout: pipes.shadowPipe.getBindGroupLayout(0),
+      layout: shadowPipe.getBindGroupLayout(0),
       entries: [
         ...commonEntries,
         { binding: 2, resource: res.shadowAtlas.createView() },
         { binding: 3, resource: shadowSamp },
       ],
     }),
-    meshDepthBG: device.createBindGroup({ layout: pipes.meshDepthPipe.getBindGroupLayout(0), entries: commonEntries }),
-    meshBG: device.createBindGroup({ layout: pipes.meshPipe.getBindGroupLayout(0), entries: commonEntries }),
+    meshDepthBG: device.createBindGroup({ layout: meshDepthPipe.getBindGroupLayout(0), entries: commonEntries }),
+    meshBG: device.createBindGroup({ layout: meshPipe.getBindGroupLayout(0), entries: commonEntries }),
   };
+}
+
+/** Destroy per-surface buffers/textures and decrement the shared chrome GPU device ref count. */
+export function disposeToolbarGpuState(gpu: ToolbarGpuState): void {
+  gpu.shadowAtlas.destroy();
+  gpu.instBuf.destroy();
+  gpu.globalsBuf.destroy();
+  gpu.meshVertBuf.destroy();
+  gpu.meshIdxBuf.destroy();
+  gpu.releaseDevice();
 }
 
 export async function createToolbarGpuState(
   canvas: HTMLCanvasElement,
   asset: ToolbarIconsAsset,
 ): Promise<ToolbarGpuState | null> {
-  const gpu = (
-    navigator as unknown as {
-      gpu?: {
-        requestAdapter(): Promise<{ requestDevice(): Promise<GpuDevice> } | null>;
-        getPreferredCanvasFormat(): string;
-      };
-    }
-  ).gpu;
-  if (!gpu) return null;
+  const core = await acquireSharedChromeGpu();
+  if (!core) return null;
 
-  const adapter = await gpu.requestAdapter();
-  if (!adapter) return null;
-  const device = await adapter.requestDevice();
-  const format = gpu.getPreferredCanvasFormat();
   const ctx = canvas.getContext("webgpu") as unknown as GpuContext | null;
   if (!ctx) {
-    device.destroy();
+    releaseSharedChromeGpu(core);
     return null;
   }
-  ctx.configure({ device, format, alphaMode: "premultiplied" });
+  ctx.configure({ device: core.device, format: core.format, alphaMode: "premultiplied" });
 
   const geo = buildToolbarTubeMeshes(asset);
-  const meshVertBuf = device.createBuffer({
+  const meshVertBuf = core.device.createBuffer({
     size: geo.vertData.byteLength,
     usage: BUF_VERTEX | BUF_STORAGE | BUF_COPY_DST,
   });
-  device.queue.writeBuffer(meshVertBuf, 0, geo.vertData);
-  const meshIdxBuf = device.createBuffer({ size: geo.idxData.byteLength, usage: BUF_INDEX | BUF_COPY_DST });
-  device.queue.writeBuffer(meshIdxBuf, 0, geo.idxData);
+  core.device.queue.writeBuffer(meshVertBuf, 0, geo.vertData);
+  const meshIdxBuf = core.device.createBuffer({ size: geo.idxData.byteLength, usage: BUF_INDEX | BUF_COPY_DST });
+  core.device.queue.writeBuffer(meshIdxBuf, 0, geo.idxData);
 
-  const shadowAtlas = device.createTexture({
+  const shadowAtlas = core.device.createTexture({
     size: [SHADOW_ATLAS_SIZE, SHADOW_ATLAS_SIZE],
     format: "r8unorm",
     usage: TEX_RENDER_ATTACHMENT | TEX_BINDING,
   });
 
-  const packed = packBezierBuffers(device, asset);
-  runStartupBake(device, packed, { shadowAtlas, meshVertBuf, iconCount: asset.icons.length, vertCount: geo.vertCount });
+  const packed = packBezierBuffers(core.device, asset);
+  runStartupBake(core, packed, { shadowAtlas, meshVertBuf, iconCount: asset.icons.length, vertCount: geo.vertCount });
   packed.bezBuf.destroy();
   packed.chBuf.destroy();
   packed.bakeTileBuf.destroy();
 
-  const instBuf = device.createBuffer({ size: asset.icons.length * 24 * 4, usage: BUF_STORAGE | BUF_COPY_DST });
-  const globalsBuf = device.createBuffer({ size: 32, usage: BUF_UNIFORM | BUF_COPY_DST });
-  const pipes = buildRenderPipelines(device, format);
-  const bgs = buildRuntimeBindGroups(device, pipes, { instBuf, globalsBuf, shadowAtlas });
+  const instBuf = core.device.createBuffer({ size: asset.icons.length * 24 * 4, usage: BUF_STORAGE | BUF_COPY_DST });
+  const globalsBuf = core.device.createBuffer({ size: 32, usage: BUF_UNIFORM | BUF_COPY_DST });
+  const bgs = buildRuntimeBindGroups(core, { instBuf, globalsBuf, shadowAtlas });
 
+  let released = false;
   return {
-    device,
-    format,
+    device: core.device,
+    format: core.format,
     ctx,
-    ...pipes,
+    shadowPipe: core.shadowPipe,
+    meshDepthPipe: core.meshDepthPipe,
+    meshPipe: core.meshPipe,
     ...bgs,
     instBuf,
     globalsBuf,
@@ -269,5 +347,10 @@ export async function createToolbarGpuState(
     meshIdxBuf,
     shadowAtlas,
     ranges: geo.ranges,
+    releaseDevice: () => {
+      if (released) return;
+      released = true;
+      releaseSharedChromeGpu(core);
+    },
   };
 }

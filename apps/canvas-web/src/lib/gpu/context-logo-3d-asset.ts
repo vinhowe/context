@@ -1,4 +1,4 @@
-import type { BezierSegmentData, ToolbarIconsAsset, Vec3 } from "#lib/gpu/toolbar-3d-curves";
+import type { BezierSegmentData, ToolbarIconsAsset, Vec3 } from "./toolbar-3d-curves.ts";
 
 // Exact approved Context app icon curve from render_final_icon.py (commit e4c88cfa):
 // loops=5, size=35.75, depth=0.305, width=0.86, weight=8.0, squash=0.9 (outer-only loopComp),

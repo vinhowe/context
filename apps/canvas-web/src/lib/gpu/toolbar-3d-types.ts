@@ -1,4 +1,4 @@
-import type { IconMeshRange } from "#lib/gpu/toolbar-3d-mesh";
+import type { IconMeshRange } from "./toolbar-3d-mesh.ts";
 
 // Minimal structural WebGPU types (matching repo convention without requiring @webgpu/types)
 export interface GpuBuffer {
@@ -38,6 +38,7 @@ interface GpuCommandEncoder {
   finish(): unknown;
 }
 export interface GpuDevice {
+  readonly lost?: Promise<unknown>;
   queue: {
     writeBuffer(buffer: GpuBuffer, offset: number, data: ArrayBufferView): void;
     submit(commands: unknown[]): void;
@@ -73,6 +74,7 @@ export interface ToolbarGpuState {
   readonly meshIdxBuf: GpuBuffer;
   readonly shadowAtlas: GpuTexture;
   readonly ranges: readonly IconMeshRange[];
+  readonly releaseDevice: () => void;
 }
 
 // WebGPU usage bitflags (standard spec constants)
