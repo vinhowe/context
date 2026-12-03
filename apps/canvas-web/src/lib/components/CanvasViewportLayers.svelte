@@ -24,18 +24,24 @@
 <SectionLayer
   sections={session.view.visibleSections}
   editingSectionId={session.editingSectionId}
+  vimMode={session.toolPrefs.vim_mode}
+  onVimSubModeChange={session.setVimSubMode}
   onCommitTitle={session.commitSectionTitle}
   onCancelEdit={session.cancelSectionEdit}
 />
 <ConnectorLabelLayer
   connectors={session.view.visibleConnectors}
   editingConnectorId={session.editingConnectorId}
+  vimMode={session.toolPrefs.vim_mode}
+  onVimSubModeChange={session.setVimSubMode}
   onCommitLabel={session.commitConnectorLabel}
   onCancelEdit={session.cancelConnectorEdit}
 />
 <WidgetTitleOverlay
   widgets={session.widgetView.widgets}
   editingWidgetId={session.editingWidgetId}
+  vimMode={session.toolPrefs.vim_mode}
+  onVimSubModeChange={session.setVimSubMode}
   onCommitTitle={session.commitWidgetTitle}
   onCancelEdit={session.cancelWidgetEdit}
 />

@@ -184,7 +184,13 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   }
 
   readonly activeVimSubMode = $derived<VimSubMode | null>(
-    this.toolPrefs.vim_mode && this.view.editSession !== null ? (this.vimSubMode ?? "normal") : null,
+    this.toolPrefs.vim_mode &&
+      (this.view.editSession !== null ||
+        this.editingSectionId !== null ||
+        this.editingConnectorId !== null ||
+        this.editingWidgetId !== null)
+      ? (this.vimSubMode ?? (this.view.editSession !== null ? "normal" : null))
+      : null,
   );
 
   readonly widgetsInteractive = $derived(

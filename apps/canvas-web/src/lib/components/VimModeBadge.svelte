@@ -24,7 +24,7 @@
   aria-live="polite"
   aria-atomic="true"
   data-vim-mode={mode}
-  class="pointer-events-none select-none md:absolute md:bottom-[max(1.25rem,env(safe-area-inset-bottom))] md:left-[max(1rem,env(safe-area-inset-left))] md:z-20 [@media(max-height:520px)]:md:bottom-[max(0.625rem,env(safe-area-inset-bottom))]"
+  class="pointer-events-none select-none md:absolute md:bottom-[max(4rem,calc(env(safe-area-inset-bottom)+3rem))] md:left-[max(1rem,env(safe-area-inset-left))] md:z-20 [@media(max-height:520px)]:md:bottom-[max(3.5rem,calc(env(safe-area-inset-bottom)+3rem))]"
 >
   <span
     class="ui-trim inline-flex h-6 items-center rounded-pod-control border px-2 text-2xs leading-none font-semibold uppercase tracking-wider whitespace-nowrap transition-colors {boxClass}"
