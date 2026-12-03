@@ -10,6 +10,7 @@
   import CanvasToolbar from "#lib/components/CanvasToolbar.svelte";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import CommandPalette from "#lib/components/CommandPalette.svelte";
+  import GuestAgentDialog from "#lib/components/GuestAgentDialog.svelte";
   import PdfRangeDialog from "#lib/components/PdfRangeDialog.svelte";
   import PerfHud from "#lib/components/PerfHud.svelte";
   import { boardIdForStressPreset, getStressPresetForBoardId, type StressPresetId } from "#lib/dev-stress-board";
@@ -32,6 +33,7 @@
   let mediaUi = $state<MediaImportUiState>({ noticeCopyId: null, pdfPrompt: null });
   let bottomChromeHeight = $state(0);
   let alertDialogEl: HTMLDialogElement | undefined = $state();
+  let agentConnectOpen = $state(false);
   const fatalError = $derived(session.bootSession.guestError ?? session.meta.gpuError);
 
   function handleAlertCancel(e: Event): void {
@@ -81,10 +83,12 @@
       remotePeers={session.view.remotePeers}
       isGuest={session.bootSession.isGuest}
       readOnly={session.bootSession.readOnly}
+      mcpAllowed={session.bootSession.mcpAllowed}
       currentBoardTitle={session.meta.title}
       onOpenBoardSwitcher={session.openSwitcher}
       onOpenPalette={session.openPalette}
       onOpenShare={session.openShare}
+      onOpenAgentConnect={() => (agentConnectOpen = true)}
       onRunAction={session.runAction}
     />
     <PerfHud
@@ -236,6 +240,8 @@
     onClose={session.closeSwitcher}
   />
   <ShareDialog open={session.shareOpen} boardId={session.bootSession.boardId} onClose={session.closeShare} />
+{:else if session.bootSession.mcpAllowed}
+  <GuestAgentDialog open={agentConnectOpen} onClose={() => (agentConnectOpen = false)} />
 {/if}
 
 {#if !session.bootSession.readOnly}

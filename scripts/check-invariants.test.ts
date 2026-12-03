@@ -224,6 +224,50 @@ void describe("test-hygiene and suppression invariants", () => {
     assert.deepEqual(lintInvariantFile("apps/canvas-web/src/lib/Foo.svelte.test.ts", "$effect(() => {});"), []);
   });
 
+  void it("flags async work and self-mutating $state reads inside raw $effect while allowing watch and untrack", () => {
+    const buggy = `
+      <script lang="ts">
+        let config = $state<string | null>(null);
+        // invariant-ignore: no-unreasoned-effect -- test fixture
+        $effect(() => {
+          if (config) return;
+          void fetch("/api/session/mcp").then((r) => { config = r.url; });
+        });
+      </script>
+    `;
+    const hits = lintInvariantFile("apps/canvas-web/src/lib/Buggy.svelte", buggy);
+    assert.deepEqual(
+      hits.map((p) => [p.rule, p.subject]),
+      [
+        ["invariant/no-async-in-raw-effect", "$effect"],
+        ["invariant/no-effect-self-mutation", "config"],
+      ],
+    );
+
+    const safe = `
+      <script lang="ts">
+        let config = $state<string | null>(null);
+        // invariant-ignore: no-unreasoned-effect -- focuses input after DOM flush
+        $effect(() => {
+          if (untrack(() => config)) return;
+          void tick().then(() => inputEl?.focus());
+        });
+        watch(() => open, (isOpen) => {
+          if (!isOpen || config) return;
+          void fetch("/api/session/mcp").then((r) => { config = r.url; });
+        });
+      </script>
+    `;
+    assert.deepEqual(lintInvariantFile("apps/canvas-web/src/lib/Safe.svelte", safe), []);
+    assert.deepEqual(
+      lintInvariantFile(
+        "packages/ui/src/watch.svelte.ts",
+        "// invariant-ignore: no-unreasoned-effect -- watch wrapper\n$effect(() => { const v = source(); return untrack(() => fn(v)); });",
+      ),
+      [],
+    );
+  });
+
   void it("ratchets per-file findings while keeping always-clean test-hygiene rules strict", () => {
     const oldComment = {
       file: "a.test.ts",
@@ -287,13 +331,14 @@ void describe("test-hygiene and suppression invariants", () => {
 
     // Sanctioned gateways pass cleanly.
     assert.deepEqual(
-      lintInvariantFile("apps/canvas-web/src/lib/top-layer-popover.ts", "node.showPopover(); node.hidePopover();"),
+      lintInvariantFile("packages/ui/src/top-layer-popover.ts", "node.showPopover(); node.hidePopover();"),
       [],
     );
     assert.deepEqual(
       lintInvariantFile("apps/canvas-web/src/lib/components/TopLayerPopover.svelte", '<div popover="manual"></div>'),
       [],
     );
+    assert.deepEqual(lintInvariantFile("packages/ui/src/Tooltip.svelte", '<div popover="manual"></div>'), []);
   });
 
   void it("enforces Metal draw semaphore ordering, off-main-thread waitUntilCompleted, and bounded Swift image decode", () => {

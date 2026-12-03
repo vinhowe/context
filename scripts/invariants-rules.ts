@@ -2,6 +2,7 @@
 // plus project-specific Canvas/Agents/macOS guards). Zero external parser dependencies.
 import { buildLineStarts, lineAt } from "./design-scan.ts";
 import { lintPlatformInvariants } from "./invariants-platform-rules.ts";
+import { lintSvelteEffectSafety } from "./invariants-svelte-rules.ts";
 
 type InvariantRule =
   | "invariant/no-case-collision"
@@ -28,6 +29,8 @@ type InvariantRule =
   | "invariant/no-unreasoned-skip-or-timeout"
   | "invariant/no-test-in-loop"
   | "invariant/no-unreasoned-effect"
+  | "invariant/no-async-in-raw-effect"
+  | "invariant/no-effect-self-mutation"
   | "invariant/require-suppression-reason"
   | "invariant/no-low-value-comments";
 
@@ -67,7 +70,7 @@ const LOW_VALUE_COMMENT_RE =
   /^[ \t]*\/\/[ \t]*(?:return|increment|decrement|set|update|initialize|check if|loop through|iterate over)\s+(?:the\s+)?[a-z0-9_]+\s*\.?\s*$/gim;
 const SVELTE_EFFECT_RE = /(?<![.\w$])\$effect(?:\.(?:pre|root))?\s*\(/g;
 const UNREASONED_EFFECT_MSG =
-  "Stop and reconsider before keeping this `$effect`. Computable from props/state? Use `$derived` (or writable `$derived` for overridable defaults). Responding to a user action? Do it in the event handler. Resetting state on prop change? Use `{#key ...}`. Keep `$effect` only to sync with something outside Svelte (DOM/`<dialog>`, listener, timer, subscription, external store, connection, cleanup) and state why above: `// invariant-ignore: no-unreasoned-effect -- <what it syncs with and why>`.";
+  "Stop and reconsider before keeping this `$effect`. Computable from props/state? Use `$derived` (or writable `$derived` for overridable defaults). Responding to a user action? Do it in the event handler. Resetting state on prop change? Use `{#key ...}`. Need explicit dependencies for async/stateful work? Use `watch(source, fn)` from `@context/ui`. Keep raw `$effect` only to sync with something outside Svelte (DOM/`<dialog>`, listener, timer, subscription, external store, connection, cleanup) and state why above: `// invariant-ignore: no-unreasoned-effect -- <what it syncs with and why>`.";
 
 export function hasIgnoreComment(lines: readonly string[], line: number, rule: InvariantRule): boolean {
   const short = rule.slice("invariant/".length);
@@ -99,7 +102,7 @@ export function maskComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/\/\/[^\n]*/g, blank);
 }
 
-function maskCommentsAndStrings(source: string): string {
+export function maskCommentsAndStrings(source: string): string {
   const blank = (m: string) => {
     if ((m.startsWith('"') || m.startsWith("'")) && m.length >= 2) {
       return `${m[0]}${" ".repeat(m.length - 2)}${m[0]}`;
@@ -400,6 +403,7 @@ export function lintInvariantFile(file: string, source: string): InvariantProble
   lintNoWebgl(ctx);
   lintRawResizeObserver(ctx);
   lintSvelteEffects(ctx);
+  out.push(...lintSvelteEffectSafety(file, source));
   lintTestHygiene(ctx);
   lintSuppressionsAndComments(ctx);
   return out;

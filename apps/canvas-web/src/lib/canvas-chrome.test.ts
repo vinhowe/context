@@ -33,7 +33,12 @@ void describe("Canvas tight-viewport chrome invariants (i-92bb7a)", () => {
     assert.match(menu, /max-h-\[calc\(100%-16px\)\]/);
     assert.match(menu, /overflow-y-auto/);
 
-    for (const file of ["CommandPalette.svelte", "BoardSwitcher.svelte", "ShareDialog.svelte"]) {
+    for (const file of [
+      "CommandPalette.svelte",
+      "BoardSwitcher.svelte",
+      "ShareDialog.svelte",
+      "GuestAgentDialog.svelte",
+    ]) {
       const src = compileSvelte(file, "client").source;
       assert.match(src, /max-h-full/, `${file} dialog must bound height inside tight viewports`);
     }
@@ -74,19 +79,21 @@ void describe("Global Vim mode indicator in Canvas chrome (i-da6ee5)", () => {
 });
 
 void describe("Canvas floating chrome tooltip coverage (i-d304b3)", () => {
-  void it("renders CanvasTooltip in the top layer with Popover API and CSS Anchor Positioning plus fallback", () => {
-    const { source } = compileSvelte("CanvasTooltip.svelte", "client");
+  void it("renders CanvasTooltip via shared @context/ui Tooltip in the top layer with unified geometry-derived caret placement", () => {
+    const { source: wrapper } = compileSvelte("CanvasTooltip.svelte", "client");
+    assert.match(wrapper, /<Tooltip\b/);
+    const uiDir = resolve(import.meta.dirname, "../../../../packages/ui/src");
+    const source = readFileSync(resolve(uiDir, "Tooltip.svelte"), "utf8");
     assert.match(source, /popover="manual"/);
     assert.match(source, /use:topLayerPopover/);
-    assert.match(source, /anchor-name/);
-    assert.match(source, /position-anchor/);
-    assert.match(source, /position-area/);
-    assert.match(source, /position-try-fallbacks/);
     assert.match(source, /prefers-reduced-motion/);
     assert.match(source, /computeTooltipPlacement/);
+    assert.match(source, /placement\.caretLeft/);
+    assert.match(source, /data-side=\{resolvedSide\}/);
+    assert.doesNotMatch(source, /position-try-fallbacks/);
     assert.doesNotMatch(source, /use:portal/);
     assert.doesNotMatch(source, /\bz-50\b/);
-    const action = readFileSync(resolve(import.meta.dirname, "top-layer-popover.ts"), "utf8");
+    const action = readFileSync(resolve(uiDir, "top-layer-popover.ts"), "utf8");
     assert.match(action, /showPopover/);
     assert.match(action, /hidePopover/);
   });

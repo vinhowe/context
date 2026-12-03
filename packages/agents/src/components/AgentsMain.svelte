@@ -72,11 +72,7 @@
     class={cn("flex min-h-0 flex-1 flex-col", !outlinerActive && "hidden")}
     data-embedded-host={outlinerActive ? "active" : undefined}
   >
-    <MainTopbar>
-      <span class="truncate text-xs font-semibold tracking-tight">
-        <Text text={copy("agents.region.outliner")} />
-      </span>
-    </MainTopbar>
+    {#if layout.mainHasLeadingChrome}<MainTopbar />{/if}
     {@render outliner({ active: outlinerActive })}
   </div>
 {/if}
@@ -85,11 +81,7 @@
     class={cn("flex min-h-0 flex-1 flex-col", !canvasActive && "hidden")}
     data-embedded-host={canvasActive ? "active" : undefined}
   >
-    <MainTopbar>
-      <span class="truncate text-xs font-semibold tracking-tight">
-        <Text text={copy("agents.region.canvas")} />
-      </span>
-    </MainTopbar>
+    {#if layout.mainHasLeadingChrome}<MainTopbar />{/if}
     {@render canvas({ active: canvasActive })}
   </div>
 {/if}

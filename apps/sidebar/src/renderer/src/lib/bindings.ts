@@ -295,19 +295,41 @@ function helpKey(e: KeyboardEvent): void {
   closeOverlay();
 }
 
+/** ⌘T (or ⌘K) opens or closes the contextual Command Palette in the standalone sidebar.
+ *  Inside the primary Context window, ⌘T belongs to Context's unified Command Bar (which embeds
+ *  our Outliner actions via outliner-palette-provider.ts), while ⌘K still opens the local palette. */
+function isPaletteShortcut(e: KeyboardEvent): boolean {
+  if (!e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return false;
+  const k = e.key.toLowerCase();
+  if (k === "k") return true;
+  return k === "t" && !ui.inContextWindow;
+}
+
+function handlePaletteShortcut(e: KeyboardEvent): boolean {
+  if (!isPaletteShortcut(e)) return false;
+  e.preventDefault();
+  if (ui.overlay?.kind === "switcher" && ui.overlay.purpose === "command") closeOverlay();
+  else {
+    used("palette", e.key.toLowerCase() === "t" ? "⌘T" : "⌘K");
+    openSwitcher({ purpose: "command" });
+  }
+  return true;
+}
+
+function feedOutlineKey(e: KeyboardEvent): void {
+  const tok = keyToken(e);
+  if (!tok) return;
+  if (seq.feed(tok)) e.preventDefault();
+  else if (outline.inVisual) {
+    e.preventDefault();
+    flash("VISUAL: Tab/⇧Tab, J/K, d/D, f/m, x, c, 1–5, S, y, o, or Esc");
+  } else used("key.unbound", tok); // what's reached for that isn't there
+}
+
 export function onKeydown(e: KeyboardEvent): void {
-  if (notOutlines(e)) return;
+  if (handlePaletteShortcut(e) || notOutlines(e)) return;
   const kind = ui.overlay?.kind;
   if (kind === "names") return; // (NamesPicker.svelte takes its own keys.)
   if (kind === "help") helpKey(e);
-  else if (kind !== "cycle") {
-    // (While ⌥Tab cycles, main drives the overlay.)
-    const tok = keyToken(e);
-    if (!tok) return;
-    if (seq.feed(tok)) e.preventDefault();
-    else if (outline.inVisual) {
-      e.preventDefault();
-      flash("VISUAL: Tab/⇧Tab, J/K, d/D, f/m, x, c, 1–5, S, y, o, or Esc");
-    } else used("key.unbound", tok); // what's reached for that isn't there
-  }
+  else if (kind !== "cycle") feedOutlineKey(e); // (While ⌥Tab cycles, main drives the overlay.)
 }

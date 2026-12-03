@@ -102,15 +102,24 @@
   <div
     bind:this={ui.root}
     tabindex="-1"
-    class="flex min-h-0 flex-1 flex-col outline-none {multiPane ? 'w-full' : 'mx-auto w-full max-w-3xl px-2'}"
+    class="relative flex min-h-0 flex-1 flex-col outline-none {multiPane ? 'w-full' : 'mx-auto w-full max-w-3xl px-2'}"
   >
     <div class="flex min-h-0 flex-1 {multiPane ? 'flex-row' : 'flex-col'}">
       {#each panes.list as pane, i (pane)}
         <Pane {pane} last={i === panes.list.length - 1} horizontal={multiPane} />
       {/each}
     </div>
-    <Composer />
+    <div
+      aria-hidden="true"
+      class="fade-bottom-canvas pointer-events-none absolute inset-x-0 bottom-0 z-10 {ui.composerFocused
+        ? 'h-40'
+        : 'h-24'}"
+    ></div>
+    <div class="pointer-events-none absolute inset-x-2 bottom-2 z-20 flex flex-col gap-1.5">
+      <ModeLine part="toast" />
+      <Composer />
+      <ModeLine part="rail" />
+    </div>
   </div>
-  <ModeLine />
   <Overlays />
 </div>

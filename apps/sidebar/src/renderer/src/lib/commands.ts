@@ -10,7 +10,6 @@ import {
   openOutliner,
   openVerify,
 } from "./context-window.svelte";
-import { renaming } from "$shared/titles";
 import type { Feature } from "$shared/features";
 import { exactMatch } from "$shared/fuzzy";
 import { commandWord } from "$shared/usage";
@@ -28,6 +27,7 @@ import { dueCommand, leadCommand } from "./duekeys";
 import { togglePlain } from "./mdmode.svelte";
 import { flash, setLayout, ui, type Switch } from "./ui.svelte";
 import { store } from "./store.svelte";
+import { deleteThreadEntry, renameThreadEntry, togglePrivateThread } from "./thread-ops";
 import { used } from "./usage";
 import { createAndGo, leave, switchTo, view } from "./view.svelte";
 import { threadsForIn, toggleInAll } from "./parents";
@@ -105,27 +105,16 @@ async function putIn(arg: string): Promise<void> {
 }
 
 async function deleteThread(thread: Entry): Promise<void> {
-  const t = titleOf(thread);
-  // Out of it first, to Today: a visit to a thread that's gone ends with it.
-  if (view.current?.id === thread.id) leave();
-  await act.deleteEntry(thread.id, `delete thread “${t}”`);
-  flash(`Deleted thread “${t}”, u to undo`);
+  await deleteThreadEntry(thread);
 }
 
 async function rename(thread: Entry, arg: string): Promise<void> {
-  if (store.model.buffers.has(thread.id)) flash("Its name is its date's", "warn");
-  else if (arg) await act.rename(renaming(thread, arg));
+  await renameThreadEntry(thread, arg);
 }
 
 /** :private: the thread on screen private, or (if it is) not any more. */
 async function togglePrivate(thread: Entry): Promise<void> {
-  const on = !store.model.privacy.has(thread.id);
-  await act.setPrivate(thread.id, on);
-  flash(
-    on
-      ? "Private: out of sight from everywhere else, and out of screenshots while you're in it ([[u]] to undo)"
-      : "Not private any more",
-  );
+  await togglePrivateThread(thread);
 }
 
 /** A resolve-style change to the thread on screen, then a word about it. */

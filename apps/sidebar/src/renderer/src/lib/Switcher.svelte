@@ -13,10 +13,15 @@
   import { nameKey, sharedNames, whereIn } from "$shared/names";
   import { store } from "./store.svelte";
   import { listStep } from "./keys";
+  import type { OutlinerAction } from "./outliner-actions";
   import type { Picker } from "./pickers";
   import { ago } from "./time";
   import { track } from "./track";
+  import { canModifyThread, deleteThreadEntry } from "./thread-ops";
+  import { closeOverlay } from "./ui.svelte";
+  import { used } from "./usage";
   import Keys from "./Keys.svelte";
+  import SwitcherRowActions from "./SwitcherRowActions.svelte";
 
   const {
     picker,
@@ -45,8 +50,14 @@
   let query = $state(untrack(() => picker.query ?? ""));
   let input = $state<HTMLInputElement>();
   let list = $state<HTMLDivElement>();
+  let actionsEntryId = $state<Id | null>(null);
+  let rowActionsRef = $state<{ handleKeydown: (e: KeyboardEvent) => void } | null>(null);
 
-  type Row = { kind: "thread"; entry: Entry } | { kind: "create"; name: string } | { kind: "none"; count: number };
+  type Row =
+    | { kind: "command"; action: OutlinerAction }
+    | { kind: "thread"; entry: Entry }
+    | { kind: "create"; name: string }
+    | { kind: "none"; count: number };
 
   /** Resolved threads rank below live ones that match as well, and weak matches drop out. */
   // Finished threads sink; threads inside the one you're in rise (kin.ts).
@@ -60,19 +71,33 @@
     return out;
   }
 
-  const rows = $derived.by((): Row[] => {
-    const q = query.trim();
+  function rankCommands(q: string): Row[] {
+    const cmds = picker.commands;
+    if (!cmds?.length) return [];
+    const matched = q ? fuzzyRank(q, cmds, (a) => `${a.title} ${a.category} ${a.keywords}`) : cmds;
+    return matched.map((action) => ({ kind: "command", action }));
+  }
+
+  function rankThreads(q: string): Row[] {
     const secret = q ? exactMatch(q, picker.exactOnly ?? [], titleOf) : undefined;
     const ranked = q ? fuzzyRank(q, picker.items, titleOf, sink) : picker.items;
     const threads: Row[] = (secret ? [secret, ...ranked] : ranked).map((entry) => ({ kind: "thread", entry }));
-    const out = q ? withCreate(threads, q) : threads;
+    return q ? withCreate(threads, q) : threads;
+  }
+
+  const rows = $derived.by((): Row[] => {
+    if (picker.textPrompt) return [];
+    const q = query.trim();
+    const commands = rankCommands(q);
+    if (picker.commands && !q) return commands;
+    const out = [...commands, ...rankThreads(q)];
     const none = picker.noThread;
     return none && (!q || fuzzyScore(q, "no thread") > 0) ? [{ kind: "none", count: none.count }, ...out] : out;
   });
 
   /** Empty query: the first thread, or like ⌘Tab, the one behind the current thread. */
   function startRow(): number {
-    if (query.trim()) return 0;
+    if (query.trim() || picker.commands) return 0;
     const i = rows.findIndex((r) => r.kind === "thread");
     const first = rows[i];
     const behind =
@@ -83,6 +108,40 @@
   // Keys move it; a new query or a change to the list starts it over.
   let sel = $derived(startRow());
   const active = $derived(cycle ?? sel);
+  const actionsEntry = $derived(actionsEntryId ? store.model.get(actionsEntryId) : undefined);
+
+  function activeThread(): Entry | undefined {
+    const row = rows[sel];
+    return row?.kind === "thread" ? row.entry : undefined;
+  }
+
+  function closeRowActions(): void {
+    actionsEntryId = null;
+    void tick().then(() => input?.focus());
+  }
+
+  const isActionMenuKey = (e: KeyboardEvent): boolean =>
+    e.key === "Tab" || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k");
+
+  const isRowDeleteKey = (e: KeyboardEvent): boolean => (e.metaKey || e.ctrlKey) && e.key === "Backspace";
+
+  function handleRowActionKey(e: KeyboardEvent): boolean {
+    if (!picker.rowActions || cycle !== undefined) return false;
+    const thread = activeThread();
+    if (!thread) return false;
+    if (isActionMenuKey(e)) {
+      e.preventDefault();
+      actionsEntryId = thread.id;
+      return true;
+    }
+    if (isRowDeleteKey(e) && canModifyThread(thread)) {
+      e.preventDefault();
+      used("thread.delete", "⌘⌫");
+      void deleteThreadEntry(thread);
+      return true;
+    }
+    return false;
+  }
 
   // A long list renders its rows from the top as far as you've scrolled or walked (and a little
   // past), with the rest as space of their height: opening the finder over hundreds of threads
@@ -103,15 +162,22 @@
 
   function choose(i: number): void {
     const row = rows[i];
-    if (row?.kind === "create") void picker.create(row.name);
+    if (row?.kind === "command") {
+      if (!row.action.opensOverlay) closeOverlay();
+      void row.action.run();
+    } else if (row?.kind === "create") void picker.create(row.name);
     else if (row?.kind === "none") picker.noThread?.choose();
     else if (row) void picker.choose(row.entry.id);
   }
 
   /** ↵ picks the highlighted row; ⇧↵ or ⌘↵ (or ↵ with nothing listed) makes the query a thread. */
   function enter(create: boolean): void {
+    if (picker.textPrompt) {
+      void picker.textPrompt.submit(query);
+      return;
+    }
     const q = query.trim();
-    if (q && (create || !rows.length)) void picker.create(q);
+    if (q && (create || !rows.length) && picker.createLabel) void picker.create(q);
     else if (rows.length) choose(sel);
   }
 
@@ -129,6 +195,11 @@
 
   function onkeydown(e: KeyboardEvent): void {
     e.stopPropagation();
+    if (actionsEntry) {
+      rowActionsRef?.handleKeydown(e);
+      return;
+    }
+    if (handleRowActionKey(e)) return;
     const step = listStep(e);
     if (step) {
       e.preventDefault();
@@ -145,6 +216,7 @@
 
   onMount(() => {
     input?.focus();
+    if (picker.textPrompt) input?.select();
     // (Rows are one line each: the first says how tall the rest are.)
     if (rows.length > AHEAD) rowHeight = list?.querySelector("[data-row]")?.getBoundingClientRect().height ?? rowHeight;
   });
@@ -184,6 +256,20 @@
       <Copy id="sidebar.switcher.cycle_suffix" />
     </div>
   {:else}
+    {#if picker.textPrompt}
+      <div
+        class="flex items-center justify-between gap-2 border-b border-pod-border px-2.5 py-1 text-3xs text-muted-foreground"
+      >
+        <span class="min-w-0 truncate">
+          <Copy
+            id={picker.textPrompt.hint.copy}
+            params={picker.textPrompt.hint.params}
+            variant={picker.textPrompt.hint.variant}
+          />
+        </span>
+        <Keys keys="↵" class="h-3.5 shrink-0" />
+      </div>
+    {/if}
     <input
       bind:this={input}
       bind:value={query}
@@ -195,36 +281,62 @@
       )}"
     />
   {/if}
-  <div bind:this={list} {onscroll} class="scroll-quiet min-h-0 flex-1 overflow-y-auto p-1">
-    {#each shown as row, i (row.kind === "thread" ? row.entry.id : row.kind)}
-      <button
-        type="button"
-        tabindex={-1}
-        data-row={i}
-        class="flex w-full items-center gap-1.5 rounded-control px-2 py-1 text-left transition-colors {i === active
-          ? 'bg-pod-hover text-foreground'
-          : 'text-foreground/80 hover:bg-pod-hover'}"
-        onclick={() => choose(i)}
-      >
-        {#if row.kind === "none"}
-          <span class="min-w-0 flex-1 truncate italic"><Copy id="sidebar.switcher.no_thread" /></span>
-          <span class="shrink-0 text-[0.625rem] font-sans tabular-nums text-muted-foreground/70">{row.count}</span>
-        {:else if row.kind === "create"}
-          {@const label = picker.createLabel?.(row.name)}
-          <Icon name="plus" class="size-3 shrink-0 text-primary" />
-          <span class="min-w-0 flex-1 truncate">
-            {#if label}<Copy id={label.copy} params={label.params} variant={label.variant} />{/if}
-          </span>
-          <Keys keys={picker.createFirst ? "↵" : "⇧↵"} />
-        {:else}
-          {@render thread(row.entry)}
-        {/if}
-      </button>
-    {:else}
-      <div class="px-2 py-1 text-xs text-muted-foreground/70"><Copy id="sidebar.switcher.empty" /></div>
-    {/each}
-    {#if shown.length < rows.length}<div style:height="{(rows.length - shown.length) * rowHeight}px"></div>{/if}
-  </div>
+  {#if actionsEntry}
+    <SwitcherRowActions
+      bind:this={rowActionsRef}
+      entry={actionsEntry}
+      onopen={() => {
+        const id = actionsEntry.id;
+        actionsEntryId = null;
+        void picker.choose(id);
+      }}
+      onback={closeRowActions}
+    />
+  {:else if !picker.textPrompt}
+    <div bind:this={list} {onscroll} class="scroll-quiet min-h-0 flex-1 overflow-y-auto p-1">
+      {#each shown as row, i (row.kind === "thread" ? row.entry.id : row.kind === "command" ? row.action.id : row.kind)}
+        <button
+          type="button"
+          tabindex={-1}
+          data-row={i}
+          class="flex w-full items-center gap-1.5 rounded-control px-2 py-1 text-left transition-colors {i === active
+            ? 'bg-pod-hover text-foreground'
+            : row.kind === 'command' && row.action.danger
+              ? 'text-destructive/90 hover:bg-pod-hover'
+              : 'text-foreground/80 hover:bg-pod-hover'}"
+          onclick={() => choose(i)}
+        >
+          {#if row.kind === "command"}
+            <Icon
+              name={row.action.icon}
+              class="size-3.5 shrink-0 {row.action.danger ? 'text-destructive' : 'text-muted-foreground'}"
+            />
+            <span class="min-w-0 flex-1 truncate">{row.action.title}</span>
+            {#if row.action.shortcut}
+              <Keys keys={row.action.shortcut} class="h-3.5 shrink-0" />
+            {/if}
+          {:else if row.kind === "none"}
+            <span class="min-w-0 flex-1 truncate italic"><Copy id="sidebar.switcher.no_thread" /></span>
+            <span class="shrink-0 text-[0.625rem] font-sans tabular-nums text-muted-foreground/70">{row.count}</span>
+          {:else if row.kind === "create"}
+            {@const label = picker.createLabel?.(row.name)}
+            <Icon name="plus" class="size-3 shrink-0 text-primary" />
+            <span class="min-w-0 flex-1 truncate">
+              {#if label}<Copy id={label.copy} params={label.params} variant={label.variant} />{/if}
+            </span>
+            <Keys keys={picker.createFirst ? "↵" : "⇧↵"} />
+          {:else}
+            {@render thread(row.entry)}
+          {/if}
+        </button>
+      {:else}
+        <div class="px-2 py-1 text-xs text-muted-foreground/70">
+          <Copy id={picker.commands ? "sidebar.palette.empty" : "sidebar.switcher.empty"} />
+        </div>
+      {/each}
+      {#if shown.length < rows.length}<div style:height="{(rows.length - shown.length) * rowHeight}px"></div>{/if}
+    </div>
+  {/if}
   {#if picker.alt}
     <div
       class="flex items-center gap-1 border-t border-pod-border px-2.5 py-1 text-[0.625rem] text-muted-foreground/70"
@@ -234,6 +346,15 @@
         params={picker.alt.hint.params}
         variant={picker.alt.hint.variant}
       />
+    </div>
+  {:else if picker.rowActions && cycle === undefined && !actionsEntry && activeThread()}
+    <div class="flex items-center gap-3 border-t border-pod-border px-2.5 py-1 text-3xs text-muted-foreground/70">
+      <span class="inline-flex items-center gap-1">
+        <Keys keys="⇥" class="h-3.5" /><Copy id="sidebar.switcher.actions_hint" />
+      </span>
+      <span class="inline-flex items-center gap-1">
+        <Keys keys="⌘⌫" class="h-3.5" /><Copy id="sidebar.switcher.delete_hint" />
+      </span>
     </div>
   {/if}
 </FloatingSurface>

@@ -13,11 +13,15 @@ import { enterInsert, type VimMode } from "./editor";
 /** What the thread finder is open for (pickers.ts says what each one lists and does), and what's
  *  typed in it to begin with (a name several threads share, to choose among: names.ts). */
 export type Switch = (
-  | { purpose: "go" | "dest" | "child" | "up" }
+  | { purpose: "go" | "command" | "dest" | "child" | "up" }
   /** F: these threads put in another. */
   | { purpose: "in"; threads: Id[] }
   | { purpose: "file"; entries: Id[] }
   | { purpose: "move"; entries: { id: Id; from: Id }[] }
+  /** Merge a duplicate/overlapping thread into another thread. */
+  | { purpose: "merge"; source: Id }
+  /** Inline rename prompt for a thread inside Switcher.svelte. */
+  | { purpose: "rename"; thread: Id }
   /** gf: switch to another thread this entry is in, with it selected. */
   | { purpose: "parent"; entry: Id; parents: Id[] }
 ) & { query?: string };
@@ -80,7 +84,7 @@ class Ui {
   editing = $state<Editing | null>(null);
   /** The open in-place editor (an entry, or the thread's notes), so it can be saved from outside. */
   editor = $state<{ focus: () => void; commit: () => void } | null>();
-  message = $state<{ text: string; tone: Tone } | null>(null);
+  message = $state<FlashMessage | null>(null);
   status = $state<SidebarStatus | null>(null);
   windowFocused = $state(document.hasFocus());
   /** How far down the content starts: below a notification banner over the window (main says). */
@@ -103,11 +107,33 @@ class Ui {
 
 export const ui = new Ui();
 
+interface FlashOptions {
+  tone?: Tone;
+  /** Promote to a floating toast above the composer (destructive/undoable mutations & real errors). */
+  toast?: boolean;
+  /** Include a clickable Figma-style Undo button on the floating toast. */
+  undo?: boolean;
+}
+
+interface FlashMessage {
+  text: string;
+  tone: Tone;
+  toast: boolean;
+  undo: boolean;
+}
+
 let flashTimer: ReturnType<typeof setTimeout> | undefined;
-export function flash(text: string, tone: Tone = "info"): void {
-  ui.message = { text, tone };
+export function flash(text: string, opts: Tone | FlashOptions = "info"): void {
+  const normalized: FlashOptions = typeof opts === "string" ? { tone: opts } : opts;
+  const isToast = normalized.toast ?? false;
+  ui.message = {
+    text,
+    tone: normalized.tone ?? "info",
+    toast: isToast,
+    undo: normalized.undo ?? false,
+  };
   clearTimeout(flashTimer);
-  flashTimer = setTimeout(() => (ui.message = null), 2600);
+  flashTimer = setTimeout(() => (ui.message = null), isToast ? 4200 : 2600);
 }
 
 export function focusRoot(): void {

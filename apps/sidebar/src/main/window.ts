@@ -25,8 +25,8 @@ const FULLSCREEN_POLL_MS = 1000;
 /** A Space reports its new type only once its transition is over, so look again over a few seconds. */
 const FULLSCREEN_RECHECK_MS = [0, 250, 750, 1500, 3000];
 
-/** shadcn neutral --sidebar: oklch(0.985 0 0) light, oklch(0.205 0 0) dark. */
-const surfaceColor = () => (nativeTheme.shouldUseDarkColors ? "#171717" : "#fafafa");
+/** Tier 0 --color-background: oklch(0.985 0 0) light, oklch(0.165 0 0) dark. */
+const surfaceColor = () => (nativeTheme.shouldUseDarkColors ? "#0e0e0e" : "#fafafa");
 
 export interface WindowOptions {
   prefs: PrefsStore;
@@ -107,7 +107,7 @@ export class SidebarWindow {
 
   private create(): BrowserWindow {
     const w = new BrowserWindow({
-      ...this.layout.strip,
+      ...this.layout.panel,
       show: false,
       frame: false,
       backgroundColor: surfaceColor(),
@@ -117,8 +117,8 @@ export class SidebarWindow {
       maximizable: false,
       fullscreenable: false,
       skipTaskbar: true,
-      hasShadow: false,
-      roundedCorners: false,
+      hasShadow: true,
+      roundedCorners: true,
       // Part of the screen, not a window you manage: Mission Control / Exposé leave it out.
       hiddenInMissionControl: true,
       // Non-activating panel: typing here never activates the app or yanks you across Spaces.
@@ -127,7 +127,7 @@ export class SidebarWindow {
       // most of the time, and a key from there must paint at once.
       webPreferences: { preload: this.o.preload, sandbox: false, backgroundThrottling: false },
     });
-    // Follows the system appearance, matching shadcn's --sidebar in each theme (no flash on load).
+    // Follows the system appearance, matching --color-background in each theme (no flash on load).
     nativeTheme.on("updated", () => {
       if (!w.isDestroyed()) w.setBackgroundColor(surfaceColor());
     });
@@ -191,14 +191,14 @@ export class SidebarWindow {
     if (!this.win.isDestroyed()) this.native?.panelBehavior(this.win.getNativeWindowHandle());
   }
 
-  /** The window fills its strip; what's in it starts below any notification banner over it
-   *  (banners.ts), the strip's own color above, so the desktop never shows through. Using it too:
-   *  a banner never covers what you're working in (the user's call, 2026-10-21). */
+  /** The window floats inset inside its strip; what's in it starts below any notification banner
+   *  over it (banners.ts), the panel's own color above, so a banner never covers what you're
+   *  working in (the user's call, 2026-10-21). */
   private place(): void {
     if (this.win.isDestroyed()) return;
-    const strip = widened(this.layout.strip, this.o.prefs.get().side, this.columns);
-    this.win.setBounds(strip);
-    this.push("win:inset", clearOfBanners(strip, this.banners).y - strip.y);
+    const panel = widened(this.layout.panel, this.o.prefs.get().side, this.columns);
+    this.win.setBounds(panel);
+    this.push("win:inset", clearOfBanners(panel, this.banners).y - panel.y);
   }
 
   /** The renderer's panes on screen: the window as wide as they are, over what's beside it. */

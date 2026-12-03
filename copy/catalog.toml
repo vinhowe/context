@@ -144,6 +144,50 @@ template = "MCP config copied to clipboard"
 status = "draft"
 template = "MCP"
 
+[entries."share.agent_webpage_hint"]
+status = "draft"
+template = "Send this single link. Guests can open Connect agent on the board to copy setup instructions."
+
+[entries."guest_mcp.button"]
+status = "draft"
+template = "Connect agent"
+
+[entries."guest_mcp.title"]
+status = "draft"
+template = "Connect an agent to this board"
+
+[entries."guest_mcp.subtitle"]
+status = "draft"
+template = "Copy setup instructions for your AI coding agent. Access stays scoped to this board."
+
+[entries."guest_mcp.close"]
+status = "draft"
+template = "Close agent setup"
+
+[entries."guest_mcp.tab_prompt"]
+status = "draft"
+template = "Prompt"
+
+[entries."guest_mcp.tab_json"]
+status = "draft"
+template = "JSON"
+
+[entries."guest_mcp.tab_cli"]
+status = "draft"
+template = "Claude CLI"
+
+[entries."guest_mcp.copy_button"]
+status = "draft"
+template = "Copy instructions"
+
+[entries."guest_mcp.copied"]
+status = "draft"
+template = "Copied to clipboard"
+
+[entries."guest_mcp.loading"]
+status = "draft"
+template = "Loading agent connection..."
+
 [entries."share.active_links"]
 status = "approved"
 template = "Active links"
@@ -1438,6 +1482,10 @@ template = "Into {title}"
 status = "draft"
 template = "l / h to open and fold"
 
+[entries."sidebar.composer.choose_dest_title"]
+status = "draft"
+template = "File into thread"
+
 [entries."sidebar.composer.clear_stance_title"]
 status = "approved"
 template = "Clear stance"
@@ -1477,6 +1525,10 @@ template = "Write an entry…"
 [entries."sidebar.composer.remove_dest_title"]
 status = "approved"
 template = "Remove"
+
+[entries."sidebar.composer.save_title"]
+status = "draft"
+template = "Save entry"
 
 [entries."sidebar.composer.stance_chip"]
 status = "draft"
@@ -1572,10 +1624,6 @@ template = "Pinned overall, above any one thread"
 status = "approved"
 template = "show less"
 
-[entries."sidebar.entry.via"]
-status = "draft"
-template = "via {actor}"
-
 [entries."sidebar.filter.clear_title"]
 status = "draft"
 template = "Clear the filter"
@@ -1606,13 +1654,9 @@ open = "Fold it (h or za), ↵ to go in"
 status = "draft"
 template = "in"
 
-[entries."sidebar.header.pins_count"]
-status = "approved"
-[entries."sidebar.header.pins_count".variants]
-many = "{count} pins"
-many_due = "{count} pins, {due} due"
-one = "{count} pin"
-one_due = "{count} pin, {due} due"
+[entries."sidebar.header.find_title"]
+status = "draft"
+template = "Find"
 
 [entries."sidebar.header.private"]
 status = "approved"
@@ -1627,14 +1671,6 @@ status = "draft"
 [entries."sidebar.header.resolved".variants]
 done = "finished"
 let_go = "let go"
-
-[entries."sidebar.header.threads_count"]
-status = "draft"
-[entries."sidebar.header.threads_count".variants]
-many = "{count} threads"
-many_unfiled = "{count} threads, {unfiled} in no thread"
-one = "{count} thread"
-one_unfiled = "{count} thread, {unfiled} in no thread"
 
 [entries."sidebar.header.your_order"]
 status = "draft"
@@ -2159,6 +2195,10 @@ template = "{count} in no thread"
 status = "draft"
 template = "gt: the threads, and what's in no thread"
 
+[entries."sidebar.toast.undo"]
+status = "draft"
+template = "Undo"
+
 [entries."sidebar.names.empty"]
 status = "draft"
 template = "Every thread has a name"
@@ -2174,22 +2214,6 @@ template = "{check} check, {name} name, {leave} leave"
 [entries."sidebar.names.prompt"]
 status = "draft"
 template = "Which of these are names?"
-
-[entries."sidebar.outline.empty"]
-status = "approved"
-template = "Empty"
-
-[entries."sidebar.outline.go_in"]
-status = "draft"
-template = "go in"
-
-[entries."sidebar.outline.go_in_to_write"]
-status = "draft"
-template = "go in to write"
-
-[entries."sidebar.outline.no_threads_in"]
-status = "draft"
-template = "No threads in it"
 
 [entries."sidebar.picker.also_in"]
 status = "draft"
@@ -2242,6 +2266,10 @@ status = "draft"
 [entries."sidebar.picker.in_prompt".variants]
 many = "Put {count} threads in…"
 one = "Put {title} in…"
+
+[entries."sidebar.picker.merge_prompt"]
+status = "draft"
+template = "Merge “{title}” into…"
 
 [entries."sidebar.picker.move_create"]
 status = "draft"
@@ -2412,6 +2440,66 @@ status = "draft"
 [entries."sidebar.stance_preview.heading".variants]
 both = "Your {first} and {second} here"
 one = "Your {range} here"
+
+[entries."sidebar.palette.empty"]
+status = "draft"
+template = "No matching commands"
+
+[entries."sidebar.palette.placeholder"]
+status = "draft"
+template = "Type a command…"
+
+[entries."sidebar.palette.rename_hint"]
+status = "draft"
+template = "Rename “{title}”"
+
+[entries."sidebar.palette.rename_placeholder"]
+status = "draft"
+template = "New thread name…"
+
+[entries."sidebar.switcher.action_delete"]
+status = "draft"
+template = "Delete"
+
+[entries."sidebar.switcher.action_finish"]
+status = "draft"
+template = "Finish"
+
+[entries."sidebar.switcher.action_merge"]
+status = "draft"
+template = "Merge into…"
+
+[entries."sidebar.switcher.action_open"]
+status = "draft"
+template = "Open"
+
+[entries."sidebar.switcher.action_rename"]
+status = "draft"
+template = "Rename…"
+
+[entries."sidebar.switcher.action_reopen"]
+status = "draft"
+template = "Reopen"
+
+[entries."sidebar.switcher.actions_hint"]
+status = "draft"
+template = "actions"
+
+[entries."sidebar.switcher.delete_hint"]
+status = "draft"
+template = "delete"
+
+[entries."sidebar.thread.deleted"]
+status = "draft"
+template = "Deleted thread “{title}”"
+
+[entries."sidebar.thread.merged"]
+status = "draft"
+template = "Merged “{from}” into “{to}”"
+
+[entries."sidebar.thread.renamed"]
+status = "draft"
+template = "Renamed to “{title}”"
 
 [entries."sidebar.switcher.current"]
 status = "approved"

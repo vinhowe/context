@@ -1,12 +1,13 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { showCanvasToast } from "#lib/canvas-toast-state";
-  import { Button, FloatingSurface, Icon } from "@context/ui";
+  import { Button, FloatingSurface, Icon, watch } from "@context/ui";
   import {
     createShareLink,
     formatExpiryRemaining,
     formatGuestMcpSnippet,
     listShareLinks,
+    mcpSnippetFromShareUrl,
     revokeShareLink,
     type ShareLinkItem,
     type ShareRole,
@@ -56,11 +57,14 @@
     };
   });
 
-  $effect(() => {
-    if (!open) return;
-    errorMsg = null;
-    void refreshLinks();
-  });
+  watch(
+    () => open,
+    (isOpen) => {
+      if (!isOpen) return;
+      errorMsg = null;
+      void refreshLinks();
+    },
+  );
 
   async function refreshLinks(): Promise<void> {
     try {
@@ -106,8 +110,7 @@
           : undefined;
       sessionCreds = { ...sessionCreds, [created.jti]: { url: created.url, mcpSnippet } };
       nickname = "";
-      if (mcpSnippet) await copyTextValue(mcpSnippet, `${created.jti}:mcp`, "mcp");
-      else await copyTextValue(created.url, `${created.jti}:url`, "url");
+      await copyTextValue(created.url, `${created.jti}:url`, "url");
       await refreshLinks();
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : "Could not create link";
@@ -224,6 +227,11 @@
             </Button>
           </div>
         </div>
+        {#if allowAgent}
+          <p class="text-2xs leading-snug text-muted-foreground">
+            <Copy id="share.agent_webpage_hint" />
+          </p>
+        {/if}
 
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="text-xs font-medium text-muted-foreground"><Copy id="share.ttl_label" /></span>
@@ -294,6 +302,9 @@
           <div class="flex max-h-44 flex-col gap-1.5 overflow-y-auto">
             {#each links as item (item.jti)}
               {@const creds = sessionCreds[item.jti]}
+              {@const rowUrl = item.url ?? creds?.url}
+              {@const rowMcpSnippet =
+                creds?.mcpSnippet ?? (item.mcp && rowUrl ? mcpSnippetFromShareUrl(rowUrl) : undefined)}
               <div
                 class="flex items-center justify-between gap-2 rounded-control border border-border bg-background/80 px-2.5 py-1.5"
               >
@@ -318,13 +329,12 @@
                   </div>
                 </div>
                 <div class="flex shrink-0 items-center gap-1">
-                  {#if creds?.mcpSnippet}
-                    {@const snippet = creds.mcpSnippet}
+                  {#if rowMcpSnippet}
                     <Button
                       size="icon"
                       variant="ghost"
                       aria-label={copyMcpLabel.text}
-                      onclick={() => copyTextValue(snippet, `${item.jti}:mcp`, "mcp")}
+                      onclick={() => copyTextValue(rowMcpSnippet, `${item.jti}:mcp`, "mcp")}
                     >
                       {#if copiedKey === `${item.jti}:mcp`}
                         <Icon name="check" class="size-3.5" />
@@ -333,13 +343,12 @@
                       {/if}
                     </Button>
                   {/if}
-                  {#if creds?.url}
-                    {@const url = creds.url}
+                  {#if rowUrl}
                     <Button
                       size="icon"
                       variant="ghost"
                       title="Copy link"
-                      onclick={() => copyTextValue(url, `${item.jti}:url`, "url")}
+                      onclick={() => copyTextValue(rowUrl, `${item.jti}:url`, "url")}
                     >
                       {#if copiedKey === `${item.jti}:url`}
                         <Icon name="check" class="size-3.5" />

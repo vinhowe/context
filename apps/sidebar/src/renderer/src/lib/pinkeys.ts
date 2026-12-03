@@ -85,7 +85,7 @@ export async function unpinCommand(opened?: Opened): Promise<void> {
   if (!pinOf(store.model, t.entry, t.thread)) flash(t.thread ? "Not pinned here" : "Not pinned overall", "warn");
   else {
     await keepSelected(() => pinning.unpin(t.entry, t.thread));
-    flash("Unpinned, u to undo");
+    flash("Unpinned", { toast: true, undo: true });
   }
 }
 

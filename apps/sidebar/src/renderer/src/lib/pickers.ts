@@ -8,9 +8,12 @@ import { addDest, compose } from "./compose.svelte";
 import { copyPlain, copyRef, type CopyRef } from "./copy";
 import { into } from "./goto";
 import { perform } from "./history";
+import { canMergeThread, mergeThreadInto } from "./merge";
+import type { OutlinerAction } from "./outliner-actions";
 import type { Row } from "./outline";
 import { outline } from "./selection.svelte";
 import { store } from "./store.svelte";
+import { canModifyThread, renameThreadEntry } from "./thread-ops";
 import { closeOverlay, flash, ui, type Switch } from "./ui.svelte";
 import { used } from "./usage";
 import { createAndGo, switchTo, view } from "./view.svelte";
@@ -37,6 +40,12 @@ export interface Picker {
   detail?: Map<Id, string>;
   /** ⌥↵ on a row: something else to do with it (C's: set the start of something due). */
   alt?: { hint: CopyRef; run: (id: Id) => Promise<void> };
+  /** Contextual command rows shown alongside/above thread rows (⌘T / ⌘K palette). */
+  commands?: readonly OutlinerAction[];
+  /** Inline single-field text prompt (e.g. thread rename) rendered inside Switcher.svelte. */
+  textPrompt?: { hint: CopyRef; submit: (value: string) => Promise<void> | void };
+  /** Show Raycast-style row actions (⇥ / ⌘K) and ⌘⌫ delete on highlighted thread rows. */
+  rowActions?: boolean;
   choose: (id: Id) => Promise<void> | void;
   create: (name: string) => Promise<void>;
 }
@@ -98,8 +107,8 @@ const _samePurposes: [FinderPurpose, Switch["purpose"]] extends [Switch["purpose
 
 /** The finder for what it was opened for; picking or creating closes it. How it ended counts as
  *  used (usage.ts), by purpose; closing it without either is cancelFinder. */
-export function pickerFor(sw: Switch): Picker {
-  const p = basePicker(sw);
+export function pickerFor(sw: Switch, commands?: readonly OutlinerAction[]): Picker {
+  const p = basePicker(sw, commands);
   const none = p.noThread;
   return {
     ...p,
@@ -147,25 +156,25 @@ export function cyclePicker(): Picker {
   return { items: view.stack, prompt: null, choose: () => undefined, create: () => Promise.resolve() };
 }
 
-function basePicker(sw: Switch): Picker {
-  switch (sw.purpose) {
-    case "go":
-      return goPicker();
-    case "dest":
-      return destPicker();
-    case "file":
-      return filePicker(sw.entries);
-    case "move":
-      return movePicker(sw.entries);
-    case "child":
-      return childPicker();
-    case "in":
-      return inPicker(sw.threads);
-    case "up":
-      return upPicker();
-    case "parent":
-      return parentPicker(sw.entry, sw.parents);
-  }
+const PICKER_BUILDERS: {
+  [K in Switch["purpose"]]: (sw: Extract<Switch, { purpose: K }>, commands?: readonly OutlinerAction[]) => Picker;
+} = {
+  go: () => goPicker(),
+  command: (_sw, commands) => commandPicker(commands ?? []),
+  dest: () => destPicker(),
+  file: (sw) => filePicker(sw.entries),
+  move: (sw) => movePicker(sw.entries),
+  merge: (sw) => mergePicker(sw.source),
+  rename: (sw) => renamePicker(sw.thread),
+  child: () => childPicker(),
+  in: (sw) => inPicker(sw.threads),
+  up: () => upPicker(),
+  parent: (sw) => parentPicker(sw.entry, sw.parents),
+};
+
+function basePicker(sw: Switch, commands?: readonly OutlinerAction[]): Picker {
+  const build = PICKER_BUILDERS[sw.purpose] as (arg: Switch, cmds?: readonly OutlinerAction[]) => Picker;
+  return build(sw, commands);
 }
 
 const created = (name: string): void => flash(copyPlain("sidebar.picker.created", { name }));
@@ -180,6 +189,7 @@ function goPicker(): Picker {
     createLabel: newThreadLabel,
     noThread: count && !view.threadsView ? { count, choose: () => (view.over = "threads") } : undefined,
     startBehind: true,
+    rowActions: true,
     choose: switchTo,
     create: async (name) => {
       await createAndGo(name);
@@ -232,6 +242,71 @@ function movePicker(entries: readonly { id: Id; from: Id }[]): Picker {
     // "Moved to …" says it was created.
     create: async (name) => moveEntriesTo(entries, await act.newThread(name)),
   };
+}
+
+/** ⌘T / ⌘K unified Command Bar inside the standalone sidebar: contextual Outliner commands + threads. */
+function commandPicker(commands: readonly OutlinerAction[]): Picker {
+  return {
+    items: view.threads,
+    exactOnly: view.hiddenThreads,
+    commands,
+    prompt: copyRef("sidebar.palette.placeholder"),
+    rowActions: true,
+    choose: switchTo,
+    create: () => Promise.resolve(),
+  };
+}
+
+function renamePicker(threadId: Id): Picker {
+  const entry = store.model.get(threadId);
+  const title = entry ? titleOf(entry) : "";
+  return {
+    items: [],
+    query: title,
+    prompt: copyRef("sidebar.palette.rename_placeholder"),
+    textPrompt: {
+      hint: copyRef("sidebar.palette.rename_hint", { title }),
+      submit: async (value) => {
+        const current = store.model.get(threadId);
+        if (current && (await renameThreadEntry(current, value))) used("thread.rename", "palette");
+        closeOverlay();
+      },
+    },
+    choose: () => undefined,
+    create: () => Promise.resolve(),
+  };
+}
+
+/** Open the inline rename prompt for `thread` inside Switcher.svelte. */
+export function openRename(thread: Entry | undefined): void {
+  if (!canModifyThread(thread)) {
+    flash(copyPlain("sidebar.picker.open_thread_first"), "warn");
+    return;
+  }
+  openSwitcher({ purpose: "rename", thread: thread.id });
+}
+
+function mergePicker(source: Id): Picker {
+  const entry = store.model.get(source);
+  const title = entry ? titleOf(entry) : "";
+  return {
+    items: view.threads.filter((t) => t.id !== source),
+    exactOnly: view.hiddenThreads.filter((t) => t.id !== source),
+    prompt: copyRef("sidebar.picker.merge_prompt", { title }),
+    choose: async (targetId) => {
+      if (await mergeThreadInto(source, targetId)) used("thread.merge");
+    },
+    create: () => Promise.resolve(),
+  };
+}
+
+/** Open the merge picker for `thread` (if mergeable). */
+export function openMerge(thread: Entry | undefined): void {
+  if (!canMergeThread(store.model, thread)) {
+    flash(copyPlain("sidebar.picker.open_thread_first"), "warn");
+    return;
+  }
+  openSwitcher({ purpose: "merge", source: thread.id });
 }
 
 /** N: a new thread inside the one on screen (or an existing one put there, and gone to). */

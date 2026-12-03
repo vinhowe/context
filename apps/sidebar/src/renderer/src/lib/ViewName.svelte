@@ -1,30 +1,27 @@
 <script lang="ts">
-  import { Icon } from "@context/ui";
-  // A view's name in the header (glance, the threads view, the pins view, the log): a view gathers
-  // entries and isn't a thread itself, so its name has a mark saying so and is the interface's own
-  // (not something you wrote, so not in the text's font, and not editable). `detail`: how much is
-  // in it, or which day; `plain` when that's generated whole (a date). The mark is centered on the
-  // name's capitals (centered on the line it sat on the baseline, all its room above it).
-  import type { Snippet } from "svelte";
+  import { Icon, Tooltip, type IconName } from "@context/ui";
+  // A view's name in the header (glance, the threads view, the pins view, the log): rendered
+  // inside the left FloatingBar pod (`h-7`) with `ui-trim` alignment and a 2.5D studio icon.
+  // The view title never collapses; optional compact detail (count or date) sits quietly beside it.
   import { Copy } from "@context/dev-review";
   import { copyPlain } from "./copy";
 
   const {
     name,
+    icon = "layers",
+    count,
     detail,
-    plain,
-    detailSnippet,
-  }: { name: string; detail?: string; plain?: boolean; detailSnippet?: Snippet } = $props();
+  }: { name: string; icon?: IconName; count?: number; detail?: string } = $props();
 </script>
 
-<h1
-  class="flex min-w-0 flex-1 items-center gap-1 font-medium text-muted-foreground"
-  title={copyPlain("sidebar.view.title")}
->
-  <Icon name="list-filter" class="size-3 shrink-0 -translate-y-[0.5px]" /><Copy id={name} />
-</h1>
-{#if detailSnippet}<span class="mt-0.5 text-[0.625rem] text-muted-foreground/70 {plain ? 'font-sans' : ''}">
-    {@render detailSnippet()}
-  </span>{:else if detail}<span class="mt-0.5 text-[0.625rem] text-muted-foreground/70 {plain ? 'font-sans' : ''}">
-    {detail}
-  </span>{/if}
+<Tooltip label={copyPlain("sidebar.view.title")} side="bottom" align="start">
+  <h1 class="ui-trim flex shrink-0 items-center gap-1.5 text-xs font-medium text-foreground">
+    <Icon name={icon} class="size-3.5 shrink-0 text-muted-foreground" />
+    <span><Copy id={name} /></span>
+  </h1>
+</Tooltip>
+{#if count !== undefined}
+  <span class="ui-trim shrink-0 font-sans text-3xs tabular-nums text-muted-foreground">{count}</span>
+{:else if detail}
+  <span class="ui-trim min-w-0 truncate font-sans text-3xs text-muted-foreground">{detail}</span>
+{/if}

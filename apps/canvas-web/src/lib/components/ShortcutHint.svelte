@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { Icon, Kbd, cn } from "@context/ui";
-  import { parseShortcutKeys } from "#lib/shortcut-keys";
+  import { Icon, Kbd, cn, parseShortcutKeys } from "@context/ui";
 
   interface Props {
     shortcut: string;

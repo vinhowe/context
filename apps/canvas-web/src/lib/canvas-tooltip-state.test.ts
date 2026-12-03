@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { computeTooltipPlacement, type TooltipClock, TooltipGroupController } from "./canvas-tooltip-state.ts";
-import { parseShortcutKeys } from "./shortcut-keys.ts";
+import { computeTooltipPlacement, type TooltipClock, TooltipGroupController } from "@context/ui/tooltip-state";
+import { parseShortcutKeys } from "@context/ui/shortcut-keys";
 
 function createFakeClock() {
   let time = 1000;
@@ -149,4 +149,64 @@ void test("computeTooltipPlacement centers fixed tooltip above trigger and clamp
   });
   assert.equal(clampedRight.left, 272);
   assert.equal(clampedRight.caretLeft, 106);
+  assert.equal(clampedRight.side, "top");
+});
+
+void test("computeTooltipPlacement keeps caret locked to trigger center under edge clamping, wide triggers, and vertical flips", () => {
+  // Regression: start-aligned trigger near right edge of a narrow sidebar smoothly clamps left and keeps caret on trigger center.
+  const narrowStart = computeTooltipPlacement({
+    anchor: { left: 190, right: 218, top: 700, bottom: 728, width: 28 },
+    tooltipWidth: 148,
+    tooltipHeight: 26,
+    viewportWidth: 300,
+    viewportHeight: 768,
+    side: "top",
+    align: "start",
+  });
+  assert.equal(narrowStart.left, 144);
+  assert.equal(narrowStart.left + narrowStart.caretLeft, 204);
+  assert.equal(narrowStart.side, "top");
+
+  // Wide trigger: caret points to trigger center, not a fixed 14px icon offset.
+  const wideTrigger = computeTooltipPlacement({
+    anchor: { left: 16, right: 176, top: 700, bottom: 728, width: 160 },
+    tooltipWidth: 140,
+    tooltipHeight: 26,
+    viewportWidth: 300,
+    viewportHeight: 768,
+    side: "top",
+    align: "start",
+  });
+  assert.equal(wideTrigger.left, 16);
+  assert.equal(wideTrigger.left + wideTrigger.caretLeft, 96);
+
+  // Vertical flip: top-clipped tooltip flips to bottom and reports resolved side so caret moves to the top edge.
+  const flippedDown = computeTooltipPlacement({
+    anchor: { left: 100, right: 128, top: 10, bottom: 38, width: 28 },
+    tooltipWidth: 120,
+    tooltipHeight: 26,
+    viewportWidth: 400,
+    viewportHeight: 768,
+    side: "top",
+    align: "center",
+  });
+  assert.equal(flippedDown.side, "bottom");
+  assert.equal(flippedDown.top, 46);
+  assert.equal(flippedDown.bottom, null);
+
+  // Embedded container with non-zero left/top offset clamps within container bounds.
+  const embedded = computeTooltipPlacement({
+    anchor: { left: 250, right: 278, top: 600, bottom: 628, width: 28 },
+    tooltipWidth: 140,
+    tooltipHeight: 26,
+    viewportLeft: 240,
+    viewportTop: 40,
+    viewportWidth: 1040,
+    viewportHeight: 800,
+    windowHeight: 800,
+    side: "top",
+    align: "center",
+  });
+  assert.equal(embedded.left, 248);
+  assert.equal(embedded.left + embedded.caretLeft, 264);
 });

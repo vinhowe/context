@@ -20,7 +20,7 @@ async function moveEntryTo(entry: Id, from: Id, to: Id): Promise<void> {
   if (!e) return;
   if (outline.selRow?.entry.id === entry) selectNeighbor();
   await act.moveEntry(entry, from, to);
-  flash(`Moved to ${titleOf(store.model.get(to))}, u to undo`);
+  flash(`Moved to ${titleOf(store.model.get(to))}`, { toast: true, undo: true });
 }
 
 /** Batch m: move one or more entries out of their shown threads and into `to` in one atomic undo. */
@@ -37,7 +37,7 @@ export async function moveEntriesTo(items: readonly { id: Id; from: Id }[], to: 
   if (!drafts.length) return;
   selectNeighbor();
   await history.perform("move", drafts);
-  flash(`Moved ${String(items.length)} to ${titleOf(store.model.get(to))}, u to undo`);
+  flash(`Moved ${String(items.length)} to ${titleOf(store.model.get(to))}`, { toast: true, undo: true });
 }
 
 /** dd: take the selected row(s) out of the thread(s) they're shown under. One undo. */
@@ -55,7 +55,7 @@ export async function unfileSelected(target?: readonly Row[]): Promise<void> {
     filed.length === 1 && filed[0]
       ? `Removed from ${titleOf(store.model.get(filed[0].context))}`
       : `Removed ${String(filed.length)}`;
-  flash(`${label}, u to undo`);
+  flash(label, { toast: true, undo: true });
 }
 
 /** D: delete the selected row(s) (or threads). One atomic undo; u brings them back. */
@@ -75,14 +75,14 @@ export async function deleteSelected(target?: readonly Row[]): Promise<void> {
     `delete ${what}`,
     ids.map((entry) => ({ type: "delete", data: { entry } })),
   );
-  flash(`Deleted ${what}, u to undo`);
+  flash(`Deleted ${what}`, { toast: true, undo: true });
 }
 
 /** u / ⌃r: the outline's own undo history (inside an editor, u is the editor's text undo). */
 export async function undoRedo(dir: "undo" | "redo"): Promise<void> {
   const res = await (dir === "undo" ? history.undo() : history.redo());
   if (!res) flash(dir === "undo" ? "Nothing to undo" : "Nothing to redo");
-  else if ("blocked" in res) flash(`Can't ${dir} “${res.blocked}”`, "warn");
+  else if ("blocked" in res) flash(`Can't ${dir} “${res.blocked}”`, { toast: true, tone: "warn" });
   else flash(`${dir === "undo" ? "Undid" : "Redid"} ${res.label}`);
 }
 

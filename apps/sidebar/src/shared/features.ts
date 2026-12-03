@@ -51,7 +51,8 @@ export const AREAS = {
     "thread.open": ":open: a finished thread open again",
     "thread.finish": ":finish",
     "thread.let-go": ":letgo :drop",
-    "thread.delete": ":delete",
+    "thread.delete": ":delete, ⌘⌫ in Space switcher, or ⌘T/⌘K palette",
+    "thread.merge": "Merge into… from ⌘T/⌘K palette or Space switcher row actions",
   },
   Writing: {
     "write.new": "o O: a new row, written in place",
@@ -166,6 +167,7 @@ export const AREAS = {
     help: "?, :help, or clicking ?",
     "help.search": "typing in ? to find a key",
     "line.command": ":",
+    palette: "⌘T or ⌘K: contextual command palette",
     "line.cancel": "Esc or ⌫ leaving the : or / line without running it",
     "command.unknown": "a : command that doesn't exist",
     escape: "Esc in normal mode",
@@ -189,9 +191,12 @@ export const AREAS = {
 /** The finder (Switcher), by what it was opened for, and how each opening ended. */
 export const FINDER_PURPOSES = {
   go: "Space",
+  command: "⌘T / ⌘K",
   dest: "⌘T",
   file: "f",
   move: "m",
+  merge: "Merge into…",
+  rename: "Rename…",
   child: "N",
   in: "F",
   up: "_",

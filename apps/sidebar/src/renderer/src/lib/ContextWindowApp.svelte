@@ -29,6 +29,7 @@
   import { copyStore } from "./copy";
   import EmbeddedCanvas from "./EmbeddedCanvas.svelte";
   import EmbeddedOutliner from "./EmbeddedOutliner.svelte";
+  import { createOutlinerPaletteProvider } from "./outliner-palette-provider";
   import { createSidebarReviewTransport } from "./review";
 
   const reviewTransport = createSidebarReviewTransport();
@@ -117,6 +118,10 @@
   function handleBrowserHostCommand(cmd: BrowserHostCommand): void {
     HOST_COMMAND_MAP[cmd]();
   }
+
+  const outlinerPalette = createOutlinerPaletteProvider({
+    isActive: () => agentsRoute.current.view === "outliner",
+  });
 
   const browserPalette = createBrowserPaletteProvider({
     store: browserStore,
@@ -270,7 +275,7 @@
     initialCanvas={targetCanvasSeq}
     initialBrowser={targetBrowserSeq}
     initialExtensions={targetExtensionsSeq}
-    paletteProviders={[canvasPalette.provider, browserPalette]}
+    paletteProviders={[outlinerPalette, canvasPalette.provider, browserPalette]}
     onCaptureScreenshot={() => window.sidebar.reviewCapture()}
     onThreadCreated={handleThreadCreated}
     onRestartToUpdate={() => window.sidebar.restartToUpdate()}

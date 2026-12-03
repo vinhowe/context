@@ -1,6 +1,6 @@
 # `@context/ui` Icons & Primitives
 
-Non-focus-trapping Svelte 5 UI primitives shared across `apps/canvas-web`, `packages/agents`, and `apps/sidebar` (`Badge`, `Button`, `FloatingBar`, `FloatingSurface`, `Icon`, `Kbd`, `Separator`). Never add focus-trapping controls (`Dialog`, `Popover`, `Select`) here; they break vim key ownership (`invariant/agents-ui-primitives`).
+Non-focus-trapping Svelte 5 UI primitives shared across `apps/canvas-web`, `packages/agents`, and `apps/sidebar` (`Badge`, `Button`, `FloatingBar`, `FloatingSurface`, `Icon`, `Kbd`, `Separator`, `Tooltip`). Never add focus-trapping controls (`Dialog`, `Popover`, `Select`) here; they break vim key ownership (`invariant/agents-ui-primitives`).
 
 ## 2.5D Studio Icons (`<Icon>`)
 

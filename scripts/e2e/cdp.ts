@@ -57,14 +57,37 @@ function settleCdpResponse(msg: Record<string, unknown>, id: number, pending: Ma
   else call.settle(null, isRecord(msg.result) ? msg.result : {});
 }
 
+const FRAMEWORK_WARNING_RE =
+  /\[svelte\]|https:\/\/svelte\.dev\/e\/|GPUValidationError|GPUOutOfMemoryError|uncapturederror/i;
+
+function formatConsoleArgs(args: unknown): string {
+  if (!Array.isArray(args)) return "";
+  return args
+    .map((arg) => {
+      if (!isRecord(arg)) return String(arg);
+      if (typeof arg.value === "string" || typeof arg.value === "number" || typeof arg.value === "boolean") {
+        return String(arg.value);
+      }
+      return typeof arg.description === "string" ? arg.description : JSON.stringify(arg);
+    })
+    .join(" ");
+}
+
 function handleCdpEvent(msg: Record<string, unknown>, pending: Map<number, PendingCdpCall>, errors: string[]): void {
   if (isNumber(msg.id)) {
     settleCdpResponse(msg, msg.id, pending);
     return;
   }
-  if (msg.method === "Runtime.exceptionThrown") errors.push(`exception: ${JSON.stringify(msg.params ?? {})}`);
-  else if (msg.method === "Runtime.consoleAPICalled" && isRecord(msg.params) && msg.params.type === "error") {
+  if (msg.method === "Runtime.exceptionThrown") {
+    errors.push(`exception: ${JSON.stringify(msg.params ?? {})}`);
+    return;
+  }
+  if (msg.method !== "Runtime.consoleAPICalled" || !isRecord(msg.params)) return;
+  if (msg.params.type === "error") {
     errors.push(`console.error: ${JSON.stringify(msg.params.args ?? [])}`);
+  } else if (msg.params.type === "warning") {
+    const text = formatConsoleArgs(msg.params.args);
+    if (FRAMEWORK_WARNING_RE.test(text)) errors.push(`console.warn: ${text}`);
   }
 }
 

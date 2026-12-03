@@ -26,7 +26,7 @@
   import { copy, isCopy, plain } from "../lib/copy";
   import { route } from "../lib/route.svelte";
 
-  import { Badge, Button, Icon, Kbd, cn } from "@context/ui";
+  import { Badge, Button, Icon, Kbd, cn, watch } from "@context/ui";
   import Composer from "./Composer.svelte";
   import Item from "./Item.svelte";
   import MainTopbar from "./MainTopbar.svelte";
@@ -135,21 +135,23 @@
   );
 
   // Ctrl+C stops the turn only while one is running.
-  $effect(() => {
-    if (runId === null) return;
-    const run = runId;
-    const unregister = nav.registerGlobal("stop", () => {
-      nav.message = copy("agents.thread.stopping");
-      interrupt(environmentId, threadId, run).catch((cause: unknown) => {
-        const error = cause instanceof Error ? cause.message : String(cause);
-        nav.message = copy("agents.thread.stop_failed", { error });
+  watch(
+    () => runId,
+    (run) => {
+      if (run === null) return;
+      const unregister = nav.registerGlobal("stop", () => {
+        nav.message = copy("agents.thread.stopping");
+        interrupt(environmentId, threadId, run).catch((cause: unknown) => {
+          const error = cause instanceof Error ? cause.message : String(cause);
+          nav.message = copy("agents.thread.stop_failed", { error });
+        });
       });
-    });
-    return () => {
-      unregister();
-      if (isCopy(nav.message, "agents.thread.stopping")) nav.message = copy("agents.thread.stopped");
-    };
-  });
+      return () => {
+        unregister();
+        if (isCopy(nav.message, "agents.thread.stopping")) nav.message = copy("agents.thread.stopped");
+      };
+    },
+  );
 
   async function archive() {
     await archiveThread(environmentId, threadId);

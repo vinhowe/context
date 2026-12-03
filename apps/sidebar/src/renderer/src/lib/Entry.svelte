@@ -59,6 +59,8 @@
     today,
     selected,
     focused,
+    visual = false,
+    radius = "rounded-control",
     editor,
     onselect,
     ontoggle,
@@ -85,6 +87,8 @@
     today: string;
     selected: boolean;
     focused: boolean;
+    visual?: boolean;
+    radius?: string;
     editor?: Snippet;
     onselect: () => void;
     ontoggle: () => void;
@@ -141,7 +145,6 @@
       resolved: entry.state === "resolved" || entry.crossed === true || doneHere(),
       hasText: entry.text.trim() !== "",
       attachments: [...entry.attachments],
-      via: entry.createdBy !== "you" ? entry.createdBy : null,
     };
   });
 
@@ -149,14 +152,13 @@
   /** In the log, the entry the pinned strip holds up: the strip's card is the strong one, so this
    *  row is plain (no stance tint) and says it's pinned (a pin's own row, `term`, keeps its tint). */
   const original = $derived(!!pinned && !term);
-  const tint = $derived(rowTint(stance, selected, focused));
+  const tint = $derived(rowTint(stance, selected, focused, visual));
   const hasAgent = $derived.by(() => {
     track(rev);
     return store.model.agents.has(entry.id);
   });
   const hasNotes = $derived(
     !!stance ||
-      !!meta.via ||
       !!pinned ||
       !!pinThread ||
       hasAgent ||
@@ -165,9 +167,7 @@
       inAreas.length > 0,
   );
   const rowClass = $derived(
-    `group relative flex items-baseline gap-1.5 rounded-sm py-0.5 pr-1.5 pl-0.5 ${tint} ${
-      original ? pinBorder(stance) : ""
-    }`,
+    `group relative flex items-baseline gap-1.5 ${radius} px-1.5 py-0.5 ${tint} ${original ? pinBorder(stance) : ""}`,
   );
   /** At the right: a pin's term. */
   const side = $derived(term ? [term] : []);
@@ -203,8 +203,7 @@
   const onclick = (e: MouseEvent): void => rowClick(e, onselect);
 </script>
 
-{#snippet prose()}
-  {#if nameLed}<div data-name class="font-sans break-words {titleTone}">{entry.title}</div>{/if}
+{#snippet bodyProse()}
   {#if meta.hasText && (!nameLed || html)}
     <div
       bind:this={proseEl}
@@ -241,11 +240,67 @@
   {/if}
 {/snippet}
 
+{#snippet namedTitle()}
+  <span data-name class="font-sans font-medium tracking-tight break-words {titleTone}">{entry.title}</span>
+{/snippet}
+
+{#snippet foldedCount()}
+  {#if threadRow && !expanded && entry.members.size > 0}
+    <span class="font-sans text-3xs font-normal tabular-nums text-muted-foreground/70">{entry.members.size}</span>
+  {/if}
+{/snippet}
+
+{#snippet rowExtras()}
+  <!-- A challenge being answered (X): its answer line, under it. -->
+  {#if ui.answering === entry.id && hasKeys(pane)}<AnswerLine
+      entry={entry.id}
+      day={answerDay(store.model, entry.id, view.today)}
+    />{/if}
+  <Pictures attachments={meta.attachments} />
+  {#if hasNotes}
+    <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground/70">
+      {#if mirror.length}<Mirror others={mirror} {rev} />{/if}
+      {#if inAreas.length}<AreaNames areas={inAreas} {rev} {onjump} />{/if}
+      {#if pinThread && "none" in pinThread}
+        <span class="rounded-sm bg-muted px-1" title={pinThread.title}>
+          <Copy id="sidebar.entry.pin_none" variant={pinThread.none} />
+        </span>
+      {:else if pinThread}
+        {@const t = pinThread}
+        <button
+          type="button"
+          class="max-w-40 truncate rounded-sm bg-muted px-1 {nameFontOf(t.id)} text-foreground/80 hover:bg-accent"
+          title={copyPlain("sidebar.entry.in_thread_title", { title: t.title }, term ? "pinned" : "filed")}
+          use:tally={term ? "click.pin-thread" : "click.row-thread"}
+          onclick={(e) => {
+            e.stopPropagation();
+            onjump(t.id);
+          }}
+        >
+          {t.title}
+        </button>
+      {/if}
+      {#if stance}
+        <Badge class="h-4 rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</Badge>
+      {/if}
+      {#if pinned}<PinMark {pinned} {original} />{/if}
+      <AgentMark id={entry.id} />
+      <WritingMark id={entry.id} />
+    </div>
+  {/if}
+{/snippet}
+
 {#snippet rowBody()}
-  <GutterRow {depth}>
+  <GutterRow
+    {depth}
+    {selected}
+    capsule={nameLed && !editor ? namedTitle : undefined}
+    trailing={nameLed && !editor ? foldedCount : undefined}
+  >
     {#snippet mark()}
       <Bullet
         plain={nameLed}
+        {visual}
         folded={threadRow && !expanded && entry.members.size > 0}
         mark={bulletMark(selected, focused)}
         ontoggle={threadRow ? ontoggle : undefined}
@@ -254,46 +309,9 @@
     {#if editor}
       {@render editor()}
     {:else}
-      {@render prose()}
+      {@render bodyProse()}
     {/if}
-    <!-- A challenge being answered (X): its answer line, under it. -->
-    {#if ui.answering === entry.id && hasKeys(pane)}<AnswerLine
-        entry={entry.id}
-        day={answerDay(store.model, entry.id, view.today)}
-      />{/if}
-    <Pictures attachments={meta.attachments} />
-    {#if hasNotes}
-      <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground/70">
-        {#if mirror.length}<Mirror others={mirror} {rev} />{/if}
-        {#if inAreas.length}<AreaNames areas={inAreas} {rev} {onjump} />{/if}
-        {#if pinThread && "none" in pinThread}
-          <span class="rounded-sm bg-muted px-1" title={pinThread.title}>
-            <Copy id="sidebar.entry.pin_none" variant={pinThread.none} />
-          </span>
-        {:else if pinThread}
-          {@const t = pinThread}
-          <button
-            type="button"
-            class="max-w-40 truncate rounded-sm bg-muted px-1 {nameFontOf(t.id)} text-foreground/80 hover:bg-accent"
-            title={copyPlain("sidebar.entry.in_thread_title", { title: t.title }, term ? "pinned" : "filed")}
-            use:tally={term ? "click.pin-thread" : "click.row-thread"}
-            onclick={(e) => {
-              e.stopPropagation();
-              onjump(t.id);
-            }}
-          >
-            {t.title}
-          </button>
-        {/if}
-        {#if stance}
-          <Badge class="h-4 rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</Badge>
-        {/if}
-        {#if pinned}<PinMark {pinned} {original} />{/if}
-        <AgentMark id={entry.id} />
-        <WritingMark id={entry.id} />
-        {#if meta.via}<span class="italic"><Copy id="sidebar.entry.via" params={{ actor: meta.via }} /></span>{/if}
-      </div>
-    {/if}
+    {@render rowExtras()}
   </GutterRow>
   {#if side.length}
     <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70">
