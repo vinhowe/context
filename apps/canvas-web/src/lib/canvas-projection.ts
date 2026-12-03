@@ -51,15 +51,18 @@ export function readOverlaySnapshot(
   };
 }
 
-/** Sync active section/connector inline-edit target to WASM and optionally mark dirty. */
+export type InlineEditKind = "section" | "connector" | "widget";
+
+/** Sync active section/connector/widget inline-edit target to WASM and optionally mark dirty. */
 export function syncInlineEdit(
   bridge: CanvasBridge | null,
-  kind: "section" | "connector",
+  kind: InlineEditKind,
   id: string | null,
   markDirty?: () => void,
 ): string | null {
   if (kind === "section") bridge?.canvas.setEditingSection(id);
-  else bridge?.canvas.setEditingConnector(id);
+  else if (kind === "connector") bridge?.canvas.setEditingConnector(id);
+  else bridge?.canvas.setEditingWidget(id);
   markDirty?.();
   return id;
 }
@@ -109,6 +112,7 @@ export interface DblClickArgs {
   bridge: CanvasBridge;
   onEditSection: (nodeId: string) => void;
   onEditConnector: (nodeId: string) => void;
+  onEditWidgetTitle?: (nodeId: string) => void;
   onActivateWidget?: (nodeId: string) => boolean;
   onEditSession: (session: EditSessionView) => void;
   refreshProjection: () => void;
@@ -124,6 +128,9 @@ export function runCanvasDoubleClick(args: DblClickArgs): void {
       return;
     case "edit_connector":
       args.onEditConnector(hit.node_id);
+      return;
+    case "edit_widget_title":
+      args.onEditWidgetTitle?.(hit.node_id);
       return;
     case "activate_widget":
       args.onActivateWidget?.(hit.node_id);

@@ -1203,7 +1203,7 @@ fn insert_live_app_frame(engine: &mut CanvasEngine, viewport: Vec2) {
     let bounds = Rect::new(center.x - w * 0.5, center.y - h * 0.5, w, h);
     let spec = WidgetCreateSpec {
         bundle_id: "app.frame".to_owned(),
-        title: Some("localhost:5175".to_owned()),
+        title: None,
         html: None,
         state_json: "{\"url\":\"http://localhost:5175\"}".to_owned(),
         summary: Some("http://localhost:5175".to_owned()),

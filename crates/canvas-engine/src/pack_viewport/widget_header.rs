@@ -9,8 +9,8 @@ use crate::frame::{RectOpSpec, push_rect_op_with_mode, safe_linear_srgb, surface
 use crate::geometry::node_local_to_world;
 use crate::slug::SlugGlyphKey;
 use crate::widget_header::{
-    WIDGET_HEADER_TITLE_PX, WidgetHeaderLayout, shaped_title_px, widget_header_layout_measured,
-    widget_header_title,
+    WIDGET_HEADER_TITLE_PX, WidgetHeaderLayout, shaped_title_px, widget_header_display_title,
+    widget_header_layout_measured,
 };
 use canvas_layout::{RunKind, baseline_from_top_for_font};
 use canvas_math::{Camera, LinearRgb, Oklch, Rect, Vec2};
@@ -110,8 +110,14 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
 
     #[expect(clippy::cast_possible_truncation, reason = "GPU widget pill f32")]
     fn pack_widget_header_pill(&mut self, node: &Node) {
+        if self.env.inline_edit.widget.as_ref() == Some(&node.id) {
+            return;
+        }
         let NodeKind::Widget {
-            bundle_id, title, ..
+            bundle_id,
+            title,
+            state_json,
+            ..
         } = &node.kind
         else {
             return;
@@ -119,11 +125,11 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let bounds = self.env.scene.node_bounds_raw(node);
         let rot = self.env.scene.node_rotation(node);
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
-        let display_title = widget_header_title(title.as_deref(), bundle_id);
+        let display_title = widget_header_display_title(title.as_deref(), bundle_id, state_json);
         let measured_px = self
             .bufs
             .inline_cache
-            .get_or_shape(display_title, InlineRole::SansMedium, self.env.fonts)
+            .get_or_shape(&display_title, InlineRole::SansMedium, self.env.fonts)
             .map(|line| shaped_title_px(line.width_per_px));
         let Some(layout) = widget_header_layout_measured(node, (bounds, rot), zoom, measured_px)
         else {
@@ -172,7 +178,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
 
         self.emit_widget_header_label(
             layout,
-            display_title,
+            &display_title,
             zoom,
             is_selected || is_paused || hover_pill,
         );
