@@ -3,8 +3,10 @@ export interface VisibleWidget {
   bundle_id: string;
   title: string | null;
   html: string | null;
+  html_hash?: number | null | undefined;
   state_json: string;
   snapshot_data_url: string | null;
+  has_snapshot?: boolean | undefined;
   summary: string | null;
   error_message: string | null;
   screen_x: number;
@@ -16,6 +18,16 @@ export interface VisibleWidget {
   is_selected: boolean;
   is_interacting: boolean;
   is_paused?: boolean | undefined;
+}
+
+/** True when a projected widget has non-empty HTML content (either cached hash or inline string). */
+export function hasWidgetHtml(w: Pick<VisibleWidget, "html_hash" | "html">): boolean {
+  return (typeof w.html_hash === "number" && w.html_hash > 0) || Boolean(w.html?.trim());
+}
+
+/** True when a projected widget already has a safe snapshot persisted in Rust. */
+export function hasWidgetSnapshot(w: Pick<VisibleWidget, "has_snapshot" | "snapshot_data_url">): boolean {
+  return w.has_snapshot === true || Boolean(w.snapshot_data_url);
 }
 
 export interface WidgetRuntimeCommit {
@@ -182,7 +194,9 @@ interface WidgetStrings {
   state_json: string;
   title: string | null;
   html: string | null;
+  html_hash?: number | null | undefined;
   snapshot_data_url: string | null;
+  has_snapshot?: boolean | undefined;
   summary: string | null;
   error_message: string | null;
 }
@@ -199,19 +213,31 @@ interface WidgetMetrics {
   is_paused?: boolean | undefined;
 }
 
+function asOptionalHash(value: unknown): number | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
 function parseWidgetDisplayStrings(raw: Record<string, unknown>) {
   const title = asNullableString(raw.title ?? null);
   const html = asNullableString(raw.html ?? null);
   const summary = asNullableString(raw.summary ?? null);
-  return title === undefined || html === undefined || summary === undefined ? null : { title, html, summary };
+  const htmlHash = asOptionalHash(raw.html_hash);
+  if (title === undefined || html === undefined || summary === undefined) return null;
+  return { title, html, ...(htmlHash !== undefined ? { html_hash: htmlHash } : {}), summary };
 }
 
 function parseWidgetRuntimeStrings(raw: Record<string, unknown>) {
   const snapshotDataUrl = asNullableString(raw.snapshot_data_url ?? null);
   const errorMessage = asNullableString(raw.error_message ?? null);
-  return snapshotDataUrl === undefined || errorMessage === undefined
-    ? null
-    : { snapshot_data_url: snapshotDataUrl, error_message: errorMessage };
+  if (snapshotDataUrl === undefined || errorMessage === undefined) return null;
+  const hasSnapshot = typeof raw.has_snapshot === "boolean" ? raw.has_snapshot : undefined;
+  return {
+    snapshot_data_url: snapshotDataUrl,
+    ...(hasSnapshot !== undefined ? { has_snapshot: hasSnapshot } : {}),
+    error_message: errorMessage,
+  };
 }
 
 function parseWidgetStrings(raw: Record<string, unknown>): WidgetStrings | null {

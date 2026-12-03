@@ -28,6 +28,7 @@
     yielded?: boolean | undefined;
     liveInCanvas?: boolean | undefined;
     liveCanvasHost?: LiveHtmlInCanvasHost | undefined;
+    getWidgetHtml?: ((nodeId: string) => string | null) | undefined;
     onWheel?: ((widget: VisibleWidget, wheel: WidgetWheelPayload) => void) | undefined;
     onPointer?: ((widget: VisibleWidget, pt: WidgetPointerPayload) => void) | undefined;
     onMessage: (nodeId: string, raw: unknown) => boolean;
@@ -262,7 +263,7 @@
     lastKnownStateJson = p.widget.state_json;
     const docHtml = untrack(() =>
       buildWidgetSrcdoc({
-        html: p.widget.html ?? "",
+        html: p.widget.html ?? p.getWidgetHtml?.(p.widget.node_id) ?? "",
         stateJson: p.widget.state_json,
         widgetId: p.widget.node_id,
         title: p.widget.title ?? p.widget.bundle_id,
@@ -282,7 +283,8 @@
   // invariant-ignore: no-unreasoned-effect -- loads HTML into the external iframe DOM (`src`/`srcdoc`) and pushes state updates via `postMessage`
   $effect(() => {
     const el = iframeEl;
-    const key = `${p.widget.node_id}:${p.nonce}:${p.widget.html ?? ""}`;
+    const htmlTag = p.widget.html_hash != null ? String(p.widget.html_hash) : (p.widget.html ?? "");
+    const key = `${p.widget.node_id}:${p.nonce}:${htmlTag}`;
     if (!el) return;
     if (key !== loadedKey) {
       loadWidgetDocument(el, key);
@@ -351,9 +353,6 @@
       else iframeEl.srcdoc = "";
     }
   });
-  const worldZoom = $derived(Math.max(0.01, p.widget.zoom));
-  const worldWidth = $derived(Math.max(1, Math.round(p.widget.screen_width / worldZoom)));
-  const worldHeight = $derived(Math.max(1, Math.round(p.widget.screen_height / worldZoom)));
 </script>
 
 <svelte:window onmessage={handleWindowMessage} onkeydown={handleWindowKeyDown} />
@@ -375,10 +374,7 @@
         title={p.widget.title ?? p.widget.bundle_id}
         sandbox="allow-scripts"
         referrerpolicy="no-referrer"
-        class="block origin-top-left border-0 bg-transparent"
-        style:width="{worldWidth}px"
-        style:height="{worldHeight}px"
-        style:transform="scale({worldZoom})"
+        class="block h-full w-full border-0 bg-transparent"
       ></iframe>
     </div>
   {/if}

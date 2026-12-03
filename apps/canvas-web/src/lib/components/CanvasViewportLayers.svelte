@@ -61,6 +61,7 @@
   liveFrameStatuses={session.liveFrameStatuses}
   onUpdateWidgetState={session.updateWidgetState}
   onResizeWidgetNode={session.resizeWidgetNode}
+  getWidgetHtml={session.widgetBindings.readWidgetHtml}
   onMessage={session.widgetActions.onMessage}
   onTimeout={session.widgetActions.onTimeout}
   onDone={session.widgetActions.onDone}

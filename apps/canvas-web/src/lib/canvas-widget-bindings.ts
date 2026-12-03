@@ -146,6 +146,7 @@ export interface CanvasWidgetBindings {
   syncOverlayCanvas: (renderer: SurfaceRenderer | null) => void;
   updateWidgetState: (id: string, json: string, sum?: string | null) => void;
   resizeWidgetNode: (id: string, width: number, height: number) => void;
+  readWidgetHtml: (id: string) => string | null;
 }
 
 function createCanvasOriginReader(getCanvasEl: () => HTMLCanvasElement | undefined) {
@@ -208,6 +209,7 @@ function buildBoundWidgetController(
       return b && el ? b.readVisibleWidgets(el.clientWidth, el.clientHeight) : [];
     },
     readActiveWidgetSession: () => deps.getBridge()?.readActiveWidgetSession() ?? null,
+    readWidgetHtml: (id) => deps.getBridge()?.readWidgetHtml(id) ?? null,
     beginWidgetInteraction: (id) => deps.getBridge()?.beginWidgetInteraction(id) ?? null,
     beginWidgetInteractionAt: (sx, sy) => deps.getBridge()?.beginWidgetInteractionAt(sx, sy) ?? null,
     endWidgetInteraction: () => deps.getBridge()?.endWidgetInteraction(),
@@ -308,5 +310,6 @@ export function createCanvasWidgetBindings(deps: CanvasWidgetBindingDeps): Canva
     resizeWidgetNode: (id, width, height) => {
       if (deps.getBridge()?.resizeNode(id, width, height)) deps.onCommitUi();
     },
+    readWidgetHtml: (id) => deps.getBridge()?.readWidgetHtml(id) ?? null,
   };
 }

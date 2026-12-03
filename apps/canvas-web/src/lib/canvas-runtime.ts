@@ -84,7 +84,7 @@ export interface CanvasRuntimeSession {
 
 function stepHostFrame(
   el: HTMLCanvasElement,
-  frame: { dtSecs: number; isDark: boolean },
+  frame: { dtSecs: number; isDark: boolean; frameStartMs?: number | undefined },
   session: CanvasRuntimeSession,
   perf: { viewportSize: { width: number; height: number }; profiler: CanvasFrameProfiler },
 ): boolean {
@@ -92,6 +92,7 @@ function stepHostFrame(
     el,
     viewportSize: perf.viewportSize,
     profiler: perf.profiler,
+    frameStartMs: frame.frameStartMs,
     dtSecs: frame.dtSecs,
     isDark: frame.isDark,
     dirty: session.dirty,
@@ -161,6 +162,7 @@ function createRuntimeSession(
       onAssetStatusChange: (sha256, pageIndex, status) => {
         session.bridge?.canvas.setMediaAssetStatus(sha256, pageIndex, status);
       },
+      getImageAssetDataUrl: (textureId) => session.bridge?.readImageAssetDataUrl(textureId) ?? null,
     });
   };
   return (markDirty: () => void, resetInput: () => void) => {
@@ -352,7 +354,8 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, session: CanvasRuntime
     input,
     onDirty: markDirty,
     onWake: (scheduledAtMs, idleSleepMs) => profiler.noteWakeFromIdle(scheduledAtMs, idleSleepMs),
-    onStep: (dtSecs, isDark) => stepHostFrame(el, { dtSecs, isDark }, session, { viewportSize: vp.size, profiler }),
+    onStep: (dtSecs, isDark, frameStartMs) =>
+      stepHostFrame(el, { dtSecs, isDark, frameStartMs }, session, { viewportSize: vp.size, profiler }),
   });
   session.wakeLoop = () => loop.schedule();
   void mgr.start(el).then((ok) => {

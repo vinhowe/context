@@ -1,4 +1,4 @@
-import type { VisibleWidget } from "./wasm/widget-types.ts";
+import { hasWidgetHtml, type VisibleWidget } from "./wasm/widget-types.ts";
 
 /** Hard cap on simultaneously mounted live HTML widget iframes to bound RAM & compositor layers. */
 export const LIVE_WIDGET_MAX_COUNT = 4;
@@ -40,7 +40,7 @@ export function isWidgetLiveEligible(
   alreadyLive = false,
 ): boolean {
   if (readOnly || w.bundle_id === "app.frame") return false;
-  if (!w.html?.trim() || w.error_message || erroredIds.has(w.node_id)) return false;
+  if (!hasWidgetHtml(w) || w.error_message || erroredIds.has(w.node_id)) return false;
   return w.is_interacting || meetsLiveLodThreshold(w, alreadyLive);
 }
 

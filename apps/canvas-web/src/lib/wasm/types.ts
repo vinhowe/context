@@ -292,6 +292,7 @@ export interface ImageAssetDescriptor {
   mime?: string | undefined;
   page_index?: number | undefined;
   data_url?: string | undefined;
+  data_url_hash?: number | undefined;
   world_width: number;
   world_height: number;
   target_px_w: number;
