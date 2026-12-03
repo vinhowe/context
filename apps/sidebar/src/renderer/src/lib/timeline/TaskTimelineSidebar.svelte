@@ -1,0 +1,361 @@
+<script lang="ts">
+  import { Copy } from "@context/dev-review";
+  import type { AgentThreadSummary } from "@context/agents";
+  import { Button, Icon, cn } from "@context/ui";
+  import type { BrowserTabSummary } from "$shared/browser-ipc";
+  import { SvelteSet } from "svelte/reactivity";
+  import { copyPlain, draftPlaceholder } from "../copy";
+  import type { BrowserStore } from "../browser/browser.svelte";
+  import TabTaskMenu from "./TabTaskMenu.svelte";
+  import TaskLinkPicker from "./TaskLinkPicker.svelte";
+  import TimelineSessionCard from "./TimelineSessionCard.svelte";
+  import type { TimelineStore } from "./store.svelte";
+  import {
+    taskDotClass,
+    type OutlinerThreadOption,
+    type TaskAgentLink,
+    type TaskOutlinerLink,
+    type TaskTabSnapshot,
+    type TimelineTask,
+  } from "./types";
+
+  const {
+    timeline,
+    browserStore,
+    browserActive,
+    extensionsActive,
+    activeAgentKey,
+    outlinerThreads,
+    agentThreads,
+    onSelectTab,
+    onNewTab,
+    onCloseTab,
+    onOpenExtensions,
+    onOpenOutlinerThread,
+    onCreateOutlinerThread,
+    onOpenAgentThread,
+  }: {
+    timeline: TimelineStore;
+    browserStore: BrowserStore;
+    browserActive: boolean;
+    extensionsActive: boolean;
+    activeAgentKey: string | null;
+    outlinerThreads: readonly OutlinerThreadOption[];
+    agentThreads: readonly AgentThreadSummary[];
+    onSelectTab: (id: number) => void;
+    onNewTab: (url?: string) => void;
+    onCloseTab: (id: number) => void;
+    onOpenExtensions: () => void;
+    onOpenOutlinerThread: (threadId: string) => void;
+    onCreateOutlinerThread: (taskId: string, name: string) => Promise<void>;
+    onOpenAgentThread: (environmentId: string, threadId: string) => void;
+  } = $props();
+
+  let newTaskName = $state("");
+  let unassignedOpen = $state(true);
+  let linkPickerTarget = $state<{ readonly taskId: string; readonly tab: "tabs" | "outliner" | "agents" } | null>(null);
+  let assignTabTarget = $state<BrowserTabSummary | null>(null);
+  const toggledSessions = new SvelteSet<string>();
+
+  const liveTabs = $derived(browserStore.snapshot.tabs);
+  const liveTabsByUid = $derived(new Map(liveTabs.map((t) => [t.uid, t])));
+  const unassigned = $derived(timeline.unassignedTabs(liveTabs));
+  const extCount = $derived(browserStore.snapshot.extensions.length);
+  const linkPickerTask = $derived<TimelineTask | null>(
+    linkPickerTarget ? (timeline.state.tasks.find((t) => t.id === linkPickerTarget?.taskId) ?? null) : null,
+  );
+  const inactiveTasks = $derived(timeline.state.tasks.filter((t) => t.id !== timeline.state.activeTaskId));
+
+  function isSessionExpanded(sessionId: string, active: boolean): boolean {
+    return active ? !toggledSessions.has(sessionId) : toggledSessions.has(sessionId);
+  }
+
+  function toggleSession(sessionId: string): void {
+    if (toggledSessions.has(sessionId)) toggledSessions.delete(sessionId);
+    else toggledSessions.add(sessionId);
+  }
+
+  function handleCreateTask(event: SubmitEvent): void {
+    event.preventDefault();
+    const created = timeline.createTask(newTaskName);
+    if (created) newTaskName = "";
+  }
+
+  function handleNewTabInTask(taskId: string): void {
+    if (timeline.state.activeTaskId !== taskId) timeline.switchTask(taskId);
+    onNewTab();
+  }
+
+  function handleRemoveTabFromTask(taskId: string, tab: BrowserTabSummary, shared: boolean): void {
+    if (shared) timeline.unlinkTab(taskId, tab.uid);
+    else onCloseTab(tab.id);
+  }
+
+  function handleReopenSnapshot(taskId: string, snap: TaskTabSnapshot): void {
+    timeline.expectReopenForTask(taskId, snap);
+    onNewTab(snap.url);
+  }
+
+  function handleOpenOutliner(link: TaskOutlinerLink): void {
+    onOpenOutlinerThread(link.threadId);
+  }
+
+  function handleOpenAgent(link: TaskAgentLink): void {
+    onOpenAgentThread(link.environmentId, link.threadId);
+  }
+</script>
+
+<div class="flex min-h-0 flex-1 flex-col border-t border-sidebar-border" data-task-timeline>
+  <form class="flex items-center gap-1 px-2 pt-2 pb-1.5" onsubmit={handleCreateTask}>
+    <input
+      bind:value={newTaskName}
+      type="text"
+      aria-label={copyPlain("browser.timeline.new_task_placeholder")}
+      placeholder={copyPlain("browser.timeline.new_task_placeholder")}
+      class={cn(
+        "h-7 min-w-0 flex-1 rounded-control border border-sidebar-border bg-background px-2 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/25",
+        draftPlaceholder("browser.timeline.new_task_placeholder"),
+      )}
+    />
+    <Button
+      type="submit"
+      variant="ghost"
+      size="icon-sm"
+      tabindex={-1}
+      disabled={!newTaskName.trim()}
+      aria-label={copyPlain("browser.timeline.start_task")}
+      class="text-muted-foreground"
+    >
+      <Icon name="plus" />
+    </Button>
+  </form>
+
+  {#if inactiveTasks.length > 0}
+    <div class="flex flex-wrap gap-1 px-2 pb-1.5">
+      {#each inactiveTasks as task (task.id)}
+        <button
+          type="button"
+          tabindex={-1}
+          class="inline-flex h-5 max-w-full items-center gap-1 rounded-full border border-sidebar-border bg-background/70 px-1.5 text-2xs text-muted-foreground transition-colors hover:border-border hover:bg-sidebar-accent hover:text-foreground"
+          onclick={() => timeline.switchTask(task.id)}
+        >
+          <span class={cn("size-1.5 shrink-0 rounded-full", taskDotClass(task.color))}></span>
+          <span class="truncate">{task.name}</span>
+        </button>
+      {/each}
+    </div>
+  {/if}
+
+  <div class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1.5 pb-2">
+    {#each timeline.feed as entry (entry.session.id)}
+      <TimelineSessionCard
+        {entry}
+        expanded={isSessionExpanded(entry.session.id, entry.active)}
+        {liveTabsByUid}
+        activeBrowserTabId={browserStore.snapshot.activeTabId}
+        {browserActive}
+        {activeAgentKey}
+        activeDockThreadId={timeline.dockThreadId}
+        dockOpen={timeline.dockOpen}
+        tasksForTab={(uid: string) => timeline.tasksForTab(uid)}
+        tasksForOutliner={(id: string) => timeline.tasksForOutliner(id)}
+        tasksForAgent={(envId: string, tid: string) => timeline.tasksForAgent(envId, tid)}
+        onToggleExpand={() => toggleSession(entry.session.id)}
+        onResumeTask={() => timeline.switchTask(entry.task.id)}
+        onPauseTask={() => timeline.pauseTask()}
+        onSelectTab={(tab: BrowserTabSummary) => onSelectTab(tab.id)}
+        onRemoveTabFromTask={(tab: BrowserTabSummary, shared: boolean) =>
+          handleRemoveTabFromTask(entry.task.id, tab, shared)}
+        onAssignTab={(tab: BrowserTabSummary) => (assignTabTarget = tab)}
+        onReopenSnapshot={(snap: TaskTabSnapshot) => handleReopenSnapshot(entry.task.id, snap)}
+        onDismissSnapshot={(url: string) => timeline.removeClosedTab(entry.task.id, url)}
+        onOpenOutliner={handleOpenOutliner}
+        onUnlinkOutliner={(link: TaskOutlinerLink) => timeline.toggleOutlinerThread(entry.task.id, link)}
+        onOpenAgent={handleOpenAgent}
+        onUnlinkAgent={(link: TaskAgentLink) => timeline.toggleAgentThread(entry.task.id, link)}
+        onOpenLinkPicker={(tab: "tabs" | "outliner" | "agents") => (linkPickerTarget = { taskId: entry.task.id, tab })}
+        onNewTabInTask={() => handleNewTabInTask(entry.task.id)}
+      />
+    {:else}
+      <div
+        class="flex flex-col items-center gap-2 rounded-control border border-dashed border-sidebar-border px-3 py-5 text-center"
+      >
+        <Icon name="clock" class="size-4 text-muted-foreground" />
+        <p class="text-xs text-muted-foreground">
+          <Copy id="browser.timeline.empty_stream" />
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          tabindex={-1}
+          onclick={() => timeline.seedSample(liveTabs, outlinerThreads, agentThreads)}
+        >
+          <Icon name="play" class="size-3" />
+          <Copy id="browser.timeline.seed_sample" />
+        </Button>
+      </div>
+    {/each}
+
+    {#if unassigned.length > 0}
+      <div class="mt-1 border-t border-sidebar-border pt-1.5">
+        <button
+          type="button"
+          tabindex={-1}
+          class="flex h-6 w-full items-center gap-1.5 px-1.5 text-left text-2xs font-medium text-muted-foreground hover:text-foreground"
+          onclick={() => (unassignedOpen = !unassignedOpen)}
+        >
+          <Icon name={unassignedOpen ? "chevron-down" : "chevron-right"} class="size-3" />
+          <Icon name="inbox" class="size-3" />
+          <span class="min-w-0 flex-1 truncate"><Copy id="browser.timeline.unassigned" /></span>
+          <span class="tabular-nums">{unassigned.length}</span>
+        </button>
+        {#if unassignedOpen}
+          <div class="mt-0.5 flex flex-col gap-0.5">
+            {#each unassigned as tab (tab.uid)}
+              {@const selected = browserActive && browserStore.snapshot.activeTabId === tab.id}
+              <div
+                class={cn(
+                  "group/row flex h-6 items-center gap-1 rounded-control px-1.5 text-xs transition-colors",
+                  selected
+                    ? "bg-secondary font-medium text-secondary-foreground"
+                    : "text-sidebar-foreground hover:bg-sidebar-accent",
+                )}
+              >
+                <button
+                  type="button"
+                  tabindex={-1}
+                  class="flex min-w-0 flex-1 items-center gap-1.5 text-left outline-none"
+                  onclick={() => onSelectTab(tab.id)}
+                >
+                  {#if tab.loading}
+                    <Icon
+                      name="loader"
+                      class="size-3 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none"
+                    />
+                  {:else if tab.favicon}
+                    <img src={tab.favicon} alt="" class="size-3 shrink-0 rounded-xs object-contain" />
+                  {:else}
+                    <Icon name="globe" class="size-3 shrink-0 text-muted-foreground" />
+                  {/if}
+                  <span class="min-w-0 flex-1 truncate">{tab.title || tab.url}</span>
+                </button>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  tabindex={-1}
+                  aria-label={copyPlain("browser.timeline.assign_tasks")}
+                  class="opacity-0 transition-opacity group-hover/row:opacity-100"
+                  onclick={(e: MouseEvent) => {
+                    e.stopPropagation();
+                    assignTabTarget = tab;
+                  }}
+                >
+                  <Icon name="tag" class="size-2.5" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  tabindex={-1}
+                  aria-label={copyPlain("browser.sidebar.close_tab")}
+                  class={cn("opacity-0 transition-opacity group-hover/row:opacity-100", selected && "opacity-70")}
+                  onclick={(e: MouseEvent) => {
+                    e.stopPropagation();
+                    onCloseTab(tab.id);
+                  }}
+                >
+                  <Icon name="x" class="size-3" />
+                </Button>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </div>
+    {/if}
+  </div>
+
+  <div class="flex items-center gap-1 border-t border-sidebar-border px-2 py-1.5">
+    <Button
+      variant="ghost"
+      size="sm"
+      tabindex={-1}
+      class="h-6 min-w-0 flex-1 justify-start text-muted-foreground"
+      onclick={() => onNewTab()}
+    >
+      <Icon name="plus" class="size-3" />
+      <span class="truncate"><Copy id="browser.sidebar.new_tab" /></span>
+    </Button>
+    {#if timeline.state.tasks.length > 0}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        tabindex={-1}
+        aria-label={copyPlain("browser.timeline.clear_all")}
+        class="text-muted-foreground"
+        onclick={() => timeline.clearAll()}
+      >
+        <Icon name="trash" class="size-3" />
+      </Button>
+    {:else}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        tabindex={-1}
+        aria-label={copyPlain("browser.timeline.seed_sample")}
+        class="text-muted-foreground"
+        onclick={() => timeline.seedSample(liveTabs, outlinerThreads, agentThreads)}
+      >
+        <Icon name="play" class="size-3" />
+      </Button>
+    {/if}
+    <Button
+      variant={extensionsActive ? "secondary" : "ghost"}
+      size={extCount > 0 ? "sm" : "icon-sm"}
+      tabindex={-1}
+      aria-current={extensionsActive ? "page" : undefined}
+      aria-label={copyPlain("browser.sidebar.extensions")}
+      class={cn("h-6 tabular-nums", !extensionsActive && "text-muted-foreground")}
+      onclick={onOpenExtensions}
+    >
+      <Icon name="puzzle" class="size-3" />
+      {#if extCount > 0}
+        <span class="text-2xs text-muted-foreground">{extCount}</span>
+      {/if}
+    </Button>
+  </div>
+</div>
+
+{#if linkPickerTask && linkPickerTarget}
+  <TaskLinkPicker
+    task={linkPickerTask}
+    {liveTabs}
+    {outlinerThreads}
+    {agentThreads}
+    initialTab={linkPickerTarget.tab}
+    onToggleTab={(uid: string) => timeline.toggleTabTask(linkPickerTask.id, uid)}
+    onToggleOutliner={(thread: OutlinerThreadOption) =>
+      timeline.toggleOutlinerThread(linkPickerTask.id, { threadId: thread.id, title: thread.title })}
+    onToggleAgent={(agent: AgentThreadSummary) =>
+      timeline.toggleAgentThread(linkPickerTask.id, {
+        environmentId: agent.environmentId,
+        threadId: agent.threadId,
+        title: agent.title,
+      })}
+    onCreateOutlinerThread={(name: string) => onCreateOutlinerThread(linkPickerTask.id, name)}
+    onOpenNewTab={() => handleNewTabInTask(linkPickerTask.id)}
+    onClose={() => (linkPickerTarget = null)}
+  />
+{/if}
+
+{#if assignTabTarget}
+  <TabTaskMenu
+    tab={assignTabTarget}
+    tasks={timeline.state.tasks}
+    onToggleTask={(taskId: string) => {
+      if (assignTabTarget) timeline.toggleTabTask(taskId, assignTabTarget.uid);
+    }}
+    onCloseTabEverywhere={() => {
+      if (assignTabTarget) onCloseTab(assignTabTarget.id);
+    }}
+    onClose={() => (assignTabTarget = null)}
+  />
+{/if}

@@ -8,6 +8,16 @@ export interface AgentThreadRef {
   readonly threadId: string;
 }
 
+export interface AgentThreadSummary {
+  readonly key: string;
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly title: string;
+  readonly projectName: string;
+  readonly machineLabel: string;
+  readonly archived: boolean;
+}
+
 export interface AgentDraftSeed {
   readonly text: string;
   readonly entryTitle?: string | undefined;
@@ -81,6 +91,7 @@ export interface AgentsViewProps {
   initialBrowser?: number | null | undefined;
   initialExtensions?: number | null | undefined;
   sidebarNavExtra?: Snippet | undefined;
+  sidebarBody?: Snippet | undefined;
   outliner?: Snippet<[{ active: boolean }]> | undefined;
   canvas?: Snippet<[{ active: boolean }]> | undefined;
   browserHeader?: Snippet | undefined;
@@ -107,9 +118,15 @@ export const mruStore: {
 };
 
 export const agentsRoute: {
-  readonly current: { readonly view: string };
+  readonly current: {
+    readonly view: string;
+    readonly environmentId?: string | null | undefined;
+    readonly threadId?: string | undefined;
+  };
+  openThread(environmentId: string, threadId: string): void;
   openBrowser(): void;
   openExtensions(): void;
 };
 
 export const AgentsView: Component<AgentsViewProps>;
+export function agentThreadSummaries(): readonly AgentThreadSummary[];

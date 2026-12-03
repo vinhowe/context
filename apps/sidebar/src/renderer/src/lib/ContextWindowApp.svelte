@@ -7,6 +7,7 @@
   import {
     agentsLayout,
     agentsRoute,
+    agentThreadSummaries,
     AgentsView,
     mruStore,
     type AgentDraftSeed,
@@ -16,13 +17,13 @@
   import type { CanvasHostConfig, LiveAppFrameBridge } from "@context/canvas-web/host";
   import type { BrowserHostCommand } from "$shared/browser-ipc";
   import type { BuildInfo, ContextOpenTarget } from "$shared/ipc";
-  import type { Id } from "$shared/model";
+  import { titleOf, type Id } from "$shared/model";
+  import { newThread as createOutlinerThread } from "./actions";
   import { BrowserStore } from "./browser/browser.svelte";
   import { createBrowserPaletteProvider } from "./browser/palette";
   import BrowserExtensionsHeader from "./browser/BrowserExtensionsHeader.svelte";
   import BrowserExtensionsView from "./browser/BrowserExtensionsView.svelte";
   import BrowserHeader from "./browser/BrowserHeader.svelte";
-  import BrowserSidebarTabs from "./browser/BrowserSidebarTabs.svelte";
   import BrowserViewport from "./browser/BrowserViewport.svelte";
   import BrowserOverlayLayer from "./browser/overlay/BrowserOverlayLayer.svelte";
   import { createCanvasPaletteBridge } from "./canvas-palette-provider";
@@ -31,6 +32,13 @@
   import EmbeddedOutliner from "./EmbeddedOutliner.svelte";
   import { createOutlinerPaletteProvider } from "./outliner-palette-provider";
   import { createSidebarReviewTransport } from "./review";
+  import { store as outlinerStore } from "./store.svelte";
+  import TaskOutlinerDock from "./timeline/TaskOutlinerDock.svelte";
+  import TaskTimelineSidebar from "./timeline/TaskTimelineSidebar.svelte";
+  import TimelineNavControls from "./timeline/TimelineNavControls.svelte";
+  import { TimelineStore } from "./timeline/store.svelte";
+  import { agentLinkKey, type OutlinerThreadOption } from "./timeline/types";
+  import { track } from "./track";
 
   const reviewTransport = createSidebarReviewTransport();
   setCopyStore(copyStore);
@@ -58,10 +66,32 @@
   let browserNavSeq = 0;
   let extensionsNavSeq = 0;
 
+  let dockTargetThread = $state<{ id: Id; seq: number } | null>(null);
+  let dockNavSeq = 0;
+  let lastDockThreadId: string | null = null;
+
   const browserStore = new BrowserStore();
+  const timeline = new TimelineStore();
   const browserRouteActive = $derived(agentsRoute.current.view === "browser");
+  const outlinerRouteActive = $derived(agentsRoute.current.view === "outliner");
   const browserHole = $derived(browserRouteActive && browserStore.snapshot.activeTabId !== null);
   const extensionsRouteActive = $derived(agentsRoute.current.view === "extensions");
+  const dockVisible = $derived(timeline.dockOpen && !outlinerRouteActive);
+  const agentThreads = $derived(agentThreadSummaries());
+  const activeAgentKey = $derived(
+    agentsRoute.current.view === "thread" && agentsRoute.current.environmentId && agentsRoute.current.threadId
+      ? agentLinkKey(agentsRoute.current.environmentId, agentsRoute.current.threadId)
+      : null,
+  );
+  const outlinerThreads = $derived.by<readonly OutlinerThreadOption[]>(() => {
+    track(outlinerStore.rev);
+    if (!outlinerStore.ready) return [];
+    const hidden = outlinerStore.model.privacy.scope(outlinerStore.model);
+    return outlinerStore.model
+      .threads()
+      .filter((t) => !hidden.has(t.id) && t.state !== "resolved")
+      .map((t) => ({ id: t.id, title: titleOf(t) }));
+  });
 
   // invariant-ignore: no-unreasoned-effect -- syncs document.documentElement.dataset.browserHole so the BaseWindow shellView punches a transparent viewport hole over live browser tabs
   $effect(() => {
@@ -70,6 +100,26 @@
     return () => {
       delete document.documentElement.dataset.browserHole;
     };
+  });
+
+  // invariant-ignore: no-unreasoned-effect -- reconciles live browser tabs with the task timeline store (auto-capture and closed-tab snapshots)
+  $effect(() => {
+    timeline.syncLiveTabs(browserStore.snapshot.tabs);
+  });
+
+  // invariant-ignore: no-unreasoned-effect -- initializes LiveStore lazily when timeline or outliner dock needs real outliner threads
+  $effect(() => {
+    if (timeline.sidebarMode === "timeline" || timeline.dockOpen) {
+      void outlinerStore.init().catch(() => undefined);
+    }
+  });
+
+  // invariant-ignore: no-unreasoned-effect -- forwards task outliner thread selection into the Outliner side pane
+  $effect(() => {
+    const id = timeline.dockThreadId;
+    if (!id || id === lastDockThreadId) return;
+    lastDockThreadId = id;
+    dockTargetThread = { id, seq: ++dockNavSeq };
   });
 
   function openBrowserTab(id: number): void {
@@ -93,6 +143,23 @@
 
   function openExtensionsView(): void {
     agentsRoute.openExtensions();
+  }
+
+  function openOutlinerInDock(threadId: string): void {
+    timeline.openOutlinerThreadInDock(threadId);
+    lastDockThreadId = threadId;
+    dockTargetThread = { id: threadId, seq: ++dockNavSeq };
+  }
+
+  async function handleCreateOutlinerForTask(taskId: string, name: string): Promise<void> {
+    await outlinerStore.init();
+    const id = await createOutlinerThread(name);
+    timeline.toggleOutlinerThread(taskId, { threadId: id, title: name });
+    openOutlinerInDock(id);
+  }
+
+  function openAgentFromTimeline(environmentId: string, threadId: string): void {
+    agentsRoute.openThread(environmentId, threadId);
   }
 
   function dispatchMruKey(shiftKey: boolean): void {
@@ -183,6 +250,12 @@
   function handleThreadCreated(environmentId: string, threadId: string): void {
     const pending = draftFor;
     targetThread = { environmentId, threadId };
+    const matched = agentThreads.find((a) => a.environmentId === environmentId && a.threadId === threadId);
+    timeline.captureNewAgentThread({
+      environmentId,
+      threadId,
+      title: matched?.title ?? pending?.title ?? threadId,
+    });
     if (!pending) return;
     draftFor = null;
     // LiveStore is only needed when linking a newly spawned thread back to a Sidebar entry.
@@ -238,6 +311,7 @@
 
   onMount(() => {
     const disconnectBrowser = browserStore.connect(handleBrowserHostCommand);
+    const stopTimelineClock = timeline.startClock();
     void window.sidebar.storeOptions().then((opts) => {
       issuesUrl = httpBaseFromHub(opts.hub);
       canvasServer = opts.canvasServer ?? null;
@@ -255,75 +329,116 @@
     });
     window.sidebar.onContextNavigate(handleContextNavigate);
     window.sidebar.contextReady();
-    return () => disconnectBrowser();
+    return () => {
+      stopTimelineClock();
+      disconnectBrowser();
+    };
   });
 </script>
 
+{#snippet timelineSidebar()}
+  <TaskTimelineSidebar
+    {timeline}
+    {browserStore}
+    browserActive={browserRouteActive}
+    extensionsActive={extensionsRouteActive}
+    {activeAgentKey}
+    {outlinerThreads}
+    {agentThreads}
+    onSelectTab={openBrowserTab}
+    onNewTab={openNewBrowserTab}
+    onCloseTab={closeBrowserTab}
+    onOpenExtensions={openExtensionsView}
+    onOpenOutlinerThread={openOutlinerInDock}
+    onCreateOutlinerThread={handleCreateOutlinerForTask}
+    onOpenAgentThread={openAgentFromTimeline}
+  />
+{/snippet}
+
 <div
-  class="relative h-screen w-screen overflow-hidden {browserHole ? 'bg-transparent' : 'bg-background'} text-foreground"
+  class="relative flex h-screen w-screen overflow-hidden {browserHole
+    ? 'bg-transparent'
+    : 'bg-background'} text-foreground"
 >
-  <AgentsView
-    embedded={true}
-    {copyStore}
-    defaultSshPeers={["neutron"]}
-    {issuesUrl}
-    {buildInfo}
-    initialThread={targetThread}
-    {initialDraft}
-    initialIssues={targetIssues}
-    initialOutliner={targetOutlinerSeq}
-    initialCanvas={targetCanvasSeq}
-    initialBrowser={targetBrowserSeq}
-    initialExtensions={targetExtensionsSeq}
-    paletteProviders={[outlinerPalette, canvasPalette.provider, browserPalette]}
-    onCaptureScreenshot={() => window.sidebar.reviewCapture()}
-    onThreadCreated={handleThreadCreated}
-    onRestartToUpdate={() => window.sidebar.restartToUpdate()}
-    fetchLinkTitle={(url) => window.sidebar.linkTitle(url)}
-    fetchLinkIcon={(url) => window.sidebar.linkIcon(url)}
-  >
-    {#snippet sidebarNavExtra()}
-      <BrowserSidebarTabs
-        store={browserStore}
-        browserActive={browserRouteActive}
-        extensionsActive={extensionsRouteActive}
-        onSelectTab={openBrowserTab}
-        onNewTab={() => openNewBrowserTab()}
-        onCloseTab={closeBrowserTab}
-        onOpenExtensions={openExtensionsView}
-      />
-    {/snippet}
-    {#snippet outliner({ active })}
-      <EmbeddedOutliner {active} targetThread={targetOutlinerThread} />
-    {/snippet}
-    {#snippet canvas({ active })}
-      {#if storeReady}
-        <EmbeddedCanvas {active} hostConfig={canvasHostConfig} onActiveChange={canvasPalette.setActive} />
-      {/if}
-    {/snippet}
-    {#snippet browserHeader()}
-      <BrowserHeader store={browserStore} onOpenExtensions={openExtensionsView} />
-    {/snippet}
-    {#snippet browser({ active, overlayBlocking })}
-      <BrowserViewport
-        store={browserStore}
-        {active}
-        {overlayBlocking}
-        onNewTab={() => openNewBrowserTab()}
-        onReopenTab={reopenBrowserTab}
-        onCloseActiveTab={() => {
-          const id = browserStore.snapshot.activeTabId;
-          if (id !== null) closeBrowserTab(id);
-        }}
-      />
-    {/snippet}
-    {#snippet extensionsHeader()}
-      <BrowserExtensionsHeader store={browserStore} onOpenUrl={(url: string) => openNewBrowserTab(url)} />
-    {/snippet}
-    {#snippet extensions()}
-      <BrowserExtensionsView store={browserStore} onOpenBrowser={() => agentsRoute.openBrowser()} />
-    {/snippet}
-  </AgentsView>
+  <div class="min-w-0 flex-1">
+    <AgentsView
+      embedded={true}
+      {copyStore}
+      defaultSshPeers={["neutron"]}
+      {issuesUrl}
+      {buildInfo}
+      initialThread={targetThread}
+      {initialDraft}
+      initialIssues={targetIssues}
+      initialOutliner={targetOutlinerSeq}
+      initialCanvas={targetCanvasSeq}
+      initialBrowser={targetBrowserSeq}
+      initialExtensions={targetExtensionsSeq}
+      sidebarBody={timeline.sidebarMode === "timeline" ? timelineSidebar : undefined}
+      paletteProviders={[outlinerPalette, canvasPalette.provider, browserPalette]}
+      onCaptureScreenshot={() => window.sidebar.reviewCapture()}
+      onThreadCreated={handleThreadCreated}
+      onRestartToUpdate={() => window.sidebar.restartToUpdate()}
+      fetchLinkTitle={(url) => window.sidebar.linkTitle(url)}
+      fetchLinkIcon={(url) => window.sidebar.linkIcon(url)}
+    >
+      {#snippet sidebarNavExtra()}
+        <TimelineNavControls
+          {timeline}
+          {browserStore}
+          browserActive={browserRouteActive}
+          extensionsActive={extensionsRouteActive}
+          onSelectTab={openBrowserTab}
+          onNewTab={() => openNewBrowserTab()}
+          onCloseTab={closeBrowserTab}
+          onOpenExtensions={openExtensionsView}
+        />
+      {/snippet}
+      {#snippet outliner({ active })}
+        {#if active || !dockVisible}
+          <EmbeddedOutliner {active} targetThread={targetOutlinerThread} />
+        {/if}
+      {/snippet}
+      {#snippet canvas({ active })}
+        {#if storeReady}
+          <EmbeddedCanvas {active} hostConfig={canvasHostConfig} onActiveChange={canvasPalette.setActive} />
+        {/if}
+      {/snippet}
+      {#snippet browserHeader()}
+        <BrowserHeader store={browserStore} onOpenExtensions={openExtensionsView} />
+      {/snippet}
+      {#snippet browser({ active, overlayBlocking })}
+        <BrowserViewport
+          store={browserStore}
+          {active}
+          {overlayBlocking}
+          onNewTab={() => openNewBrowserTab()}
+          onReopenTab={reopenBrowserTab}
+          onCloseActiveTab={() => {
+            const id = browserStore.snapshot.activeTabId;
+            if (id !== null) closeBrowserTab(id);
+          }}
+        />
+      {/snippet}
+      {#snippet extensionsHeader()}
+        <BrowserExtensionsHeader store={browserStore} onOpenUrl={(url: string) => openNewBrowserTab(url)} />
+      {/snippet}
+      {#snippet extensions()}
+        <BrowserExtensionsView store={browserStore} onOpenBrowser={() => agentsRoute.openBrowser()} />
+      {/snippet}
+    </AgentsView>
+  </div>
+  {#if dockVisible}
+    <TaskOutlinerDock
+      width={timeline.dockWidth}
+      activeTask={timeline.activeTask}
+      selectedThreadId={timeline.dockThreadId}
+      targetThread={dockTargetThread}
+      onSelectThread={openOutlinerInDock}
+      onResize={(w: number) => timeline.setDockWidth(w)}
+      onClose={() => timeline.setDockOpen(false)}
+    />
+  {/if}
   <BrowserOverlayLayer store={browserStore} />
   <DevOverlay
     app="agents"

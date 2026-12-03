@@ -50,6 +50,7 @@
     initialBrowser = null,
     initialExtensions = null,
     sidebarNavExtra,
+    sidebarBody,
     outliner,
     canvas,
     browserHeader,
@@ -265,7 +266,7 @@
   data-sidebar-collapsed={layout.sidebarDocked ? undefined : ""}
   bind:this={root}
 >
-  <Sidebar localId={id} {hasOutliner} {hasCanvas} navExtra={sidebarNavExtra} {onExit} />
+  <Sidebar localId={id} {hasOutliner} {hasCanvas} navExtra={sidebarNavExtra} body={sidebarBody} {onExit} />
   <main class="@container flex min-h-0 min-w-0 flex-col" bind:this={mainEl}>
     <AgentsMain
       {id}

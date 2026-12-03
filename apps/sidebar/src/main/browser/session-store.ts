@@ -6,6 +6,7 @@ const MAX_CLOSED = 25;
 const EMPTY_SESSION: SavedBrowserSession = { tabs: [], activeIndex: -1 };
 
 export interface SavedTabRecord {
+  readonly uid?: string;
   readonly url: string;
   readonly title: string;
   readonly favicon: string;

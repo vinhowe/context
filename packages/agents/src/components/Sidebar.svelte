@@ -33,12 +33,14 @@
     hasOutliner = false,
     hasCanvas = false,
     navExtra,
+    body,
     onExit,
   }: {
     localId: EnvironmentId | null;
     hasOutliner?: boolean | undefined;
     hasCanvas?: boolean | undefined;
     navExtra?: Snippet | undefined;
+    body?: Snippet | undefined;
     onExit?: (() => void) | undefined;
   } = $props();
 
@@ -224,64 +226,70 @@
   >
     <SidebarHeader {onExit} />
     <SidebarNavActions {hasOutliner} {hasCanvas} extra={navExtra} />
-    <div class="min-h-0 flex-1 overflow-y-auto pb-3" bind:this={list}>
-      {#each sections as section (section.machine.id)}
-        <div data-machine={section.machine.id}>
-          {#if several}
-            {@const note = machineNote(section.machine)}
-            {@const meta = section.phase === "connected" ? note : section.phase}
-            <h2
-              class="mt-2 flex items-center gap-1.5 border-y bg-sidebar-accent/40 px-3 py-1 text-[0.6875rem] font-semibold"
-              title={[section.machine.label, note, section.phase].filter(Boolean).join(", ")}
-            >
-              <span
-                class={cn(
-                  "size-1.5 shrink-0",
-                  section.phase === "connected"
-                    ? "bg-emerald-500"
-                    : "animate-pulse motion-reduce:animate-none bg-amber-500",
-                )}
-              ></span>
-              <span class="truncate">{section.machine.label}</span>
-              {#if meta}
-                <span class="ml-auto shrink-0 truncate font-normal text-muted-foreground">{meta}</span>
-              {/if}
-            </h2>
-          {/if}
-          {#each section.groups as group (group.project.id)}
-            <SidebarProject
-              {group}
-              {opened}
-              {cursor}
-              {active}
-              archiveExpanded={expandedArchives.has(group.archiveKey)}
-              {renamingKey}
-              menuTargetKey={contextMenu?.entry.key ?? null}
-              onOpenThread={(entry: SidebarThreadEntry) => {
-                nav.point("sidebar", entry.key);
-                openEntry(entry);
-              }}
-              onToggleArchive={(archiveKey: string) => {
-                nav.point("sidebar", archiveKey);
-                toggleArchiveSection(archiveKey);
-              }}
-              onUnarchive={performUnarchive}
-              onContextMenu={openContextMenu}
-              onCommitRename={commitRename}
-              onCancelRename={() => (renamingKey = null)}
-            />
-          {:else}
-            <p class="px-3 py-2 text-muted-foreground">
-              <Text text={copy(section.status === "live" ? "agents.sidebar.no_projects" : "agents.loading")} />
-            </p>
-          {/each}
-        </div>
-      {:else}
-        <p class="px-3 py-2 text-muted-foreground">
-          <Text text={copy("agents.loading")} />
-        </p>
-      {/each}
-    </div>
+    {#if body}
+      <div class="flex min-h-0 flex-1 flex-col overflow-hidden" bind:this={list}>
+        {@render body()}
+      </div>
+    {:else}
+      <div class="min-h-0 flex-1 overflow-y-auto pb-3" bind:this={list}>
+        {#each sections as section (section.machine.id)}
+          <div data-machine={section.machine.id}>
+            {#if several}
+              {@const note = machineNote(section.machine)}
+              {@const meta = section.phase === "connected" ? note : section.phase}
+              <h2
+                class="mt-2 flex items-center gap-1.5 border-y bg-sidebar-accent/40 px-3 py-1 text-[0.6875rem] font-semibold"
+                title={[section.machine.label, note, section.phase].filter(Boolean).join(", ")}
+              >
+                <span
+                  class={cn(
+                    "size-1.5 shrink-0",
+                    section.phase === "connected"
+                      ? "bg-emerald-500"
+                      : "animate-pulse motion-reduce:animate-none bg-amber-500",
+                  )}
+                ></span>
+                <span class="truncate">{section.machine.label}</span>
+                {#if meta}
+                  <span class="ml-auto shrink-0 truncate font-normal text-muted-foreground">{meta}</span>
+                {/if}
+              </h2>
+            {/if}
+            {#each section.groups as group (group.project.id)}
+              <SidebarProject
+                {group}
+                {opened}
+                {cursor}
+                {active}
+                archiveExpanded={expandedArchives.has(group.archiveKey)}
+                {renamingKey}
+                menuTargetKey={contextMenu?.entry.key ?? null}
+                onOpenThread={(entry: SidebarThreadEntry) => {
+                  nav.point("sidebar", entry.key);
+                  openEntry(entry);
+                }}
+                onToggleArchive={(archiveKey: string) => {
+                  nav.point("sidebar", archiveKey);
+                  toggleArchiveSection(archiveKey);
+                }}
+                onUnarchive={performUnarchive}
+                onContextMenu={openContextMenu}
+                onCommitRename={commitRename}
+                onCancelRename={() => (renamingKey = null)}
+              />
+            {:else}
+              <p class="px-3 py-2 text-muted-foreground">
+                <Text text={copy(section.status === "live" ? "agents.sidebar.no_projects" : "agents.loading")} />
+              </p>
+            {/each}
+          </div>
+        {:else}
+          <p class="px-3 py-2 text-muted-foreground">
+            <Text text={copy("agents.loading")} />
+          </p>
+        {/each}
+      </div>
+    {/if}
     {#if contextMenu}
       <ThreadContextMenu
         entry={contextMenu.entry}

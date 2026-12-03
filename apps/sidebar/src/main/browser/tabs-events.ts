@@ -21,6 +21,7 @@ const ERR_ABORTED = -3;
 
 export interface ManagedTab {
   id: number;
+  readonly uid: string;
   view: WebContentsView | null;
   wc: WebContents | null;
   devtoolsView?: WebContentsView | null;
@@ -55,6 +56,7 @@ export function summarizeTab(
   if (!wc) {
     return {
       id: tab.id,
+      uid: tab.uid,
       title: tab.title || tab.url || "New Tab",
       url: tab.url,
       loading: false,
@@ -73,6 +75,7 @@ export function summarizeTab(
   const url = wc.getURL() || tab.url;
   return {
     id: tab.id,
+    uid: tab.uid,
     title: wc.getTitle() || url || "New Tab",
     url,
     loading: wc.isLoading(),
@@ -242,6 +245,7 @@ export function exportTabsSession(tabs: Iterable<ManagedTab>, activeId: number |
   const list = [...tabs];
   const activeIndex = list.findIndex((t) => t.id === activeId);
   const records: SavedTabRecord[] = list.map((t) => ({
+    uid: t.uid,
     url: t.wc && !t.wc.isDestroyed() ? t.wc.getURL() || t.url : t.url,
     title: t.wc && !t.wc.isDestroyed() ? t.wc.getTitle() || t.title : t.title,
     favicon: t.favicon,

@@ -131,10 +131,10 @@ function onLoadedApart(): void {
   focusRoot();
 }
 
-function onLoaded(apart: boolean): void {
+function onLoaded(apart: boolean, noAutoFocus: boolean): void {
   if (poppedOut) return onLoadedApart();
   if (apart) {
-    focusRoot();
+    if (!noAutoFocus) focusRoot();
     return;
   }
   keepLeftOver();
@@ -144,8 +144,9 @@ function onLoaded(apart: boolean): void {
 }
 
 /** Wire the window to main; the returned function stops the clock and usage's sending. */
-export function connect(opts?: { apart?: boolean }): () => void {
+export function connect(opts?: { apart?: boolean; noAutoFocus?: boolean }): () => void {
   const apart = Boolean(opts?.apart);
+  const noAutoFocus = Boolean(opts?.noAutoFocus);
   const stopUsage = startUsage();
   window.sidebar.onWritingOpen((ids) => (ui.writing = ids));
   if (!apart) {
@@ -160,7 +161,7 @@ export function connect(opts?: { apart?: boolean }): () => void {
     window.sidebar.onCaptured(onCaptured);
     void window.sidebar.status().then((s) => (ui.status = s));
   }
-  void store.init().then(() => onLoaded(apart));
+  void store.init().then(() => onLoaded(apart, noAutoFocus));
   const stopClock = startClock();
   return () => {
     stopClock();

@@ -24,6 +24,7 @@ export function clampDevToolsWidth(viewportWidth: number, requestedWidth?: numbe
 
 export interface BrowserTabSummary {
   readonly id: number;
+  readonly uid: string;
   readonly title: string;
   readonly url: string;
   readonly loading: boolean;

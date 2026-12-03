@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { BaseWindow, Session, WebContents, WebContentsView } from "electron";
 import type { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type { BrowserFindResult, BrowserTabSummary, BrowserViewportLayout } from "../../shared/browser-ipc.js";
@@ -95,7 +96,8 @@ export class BrowserTabPool {
       const rec = saved.tabs[i];
       if (!rec) continue;
       const id = --this.virtualSeq;
-      this.tabs.set(id, { id, view: null, wc: null, url: rec.url, title: rec.title, favicon: rec.favicon });
+      const uid = rec.uid && rec.uid.length > 0 ? rec.uid : randomUUID();
+      this.tabs.set(id, { id, uid, view: null, wc: null, url: rec.url, title: rec.title, favicon: rec.favicon });
       if (i === saved.activeIndex) chosenId = id;
     }
     this.activeId = chosenId ?? [...this.tabs.keys()][0] ?? null;
@@ -106,7 +108,7 @@ export class BrowserTabPool {
     this.attachHost(win);
     const normalized = normalizeBrowserUrl(url);
     const { view, wc } = createTabView(this.deps.browserSession);
-    const tab: ManagedTab = { id: wc.id, view, wc, url: normalized, title: normalized, favicon: "" };
+    const tab: ManagedTab = { id: wc.id, uid: randomUUID(), view, wc, url: normalized, title: normalized, favicon: "" };
     this.tabs.set(tab.id, tab);
     this.wireTab(tab, wc);
     this.deps.getExtensions()?.addTab(wc, win);
@@ -358,7 +360,7 @@ export class BrowserTabPool {
     const idx = ids.indexOf(tab.id);
     this.tabs.delete(tab.id);
     if (this.viewHost.isAttachedPage(tab.view)) this.viewHost.detachAll();
-    this.deps.onTabClosed({ url: tab.url, title: tab.title, favicon: tab.favicon });
+    this.deps.onTabClosed({ uid: tab.uid, url: tab.url, title: tab.title, favicon: tab.favicon });
     if (this.activeId === tab.id) {
       this.activeId = null;
       const fallback = ids[idx + 1] ?? ids[idx - 1];
