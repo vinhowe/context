@@ -21,8 +21,12 @@ private final class LogoDisplayLinkProxy: NSObject {
 /// Smoothly morphs Porcelain <-> Obsidian material polarity against the real-time backdrop lightness.
 @MainActor
 final class ContextLogo3DEngine {
-  static let logoVisualPt: CGFloat = 42
-  static let layerSidePt: CGFloat = 64
+  /// Visual footprint scaled proportionally to iPad's 46pt touch top bar (matching Web's 42px
+  /// logo beside a 38px bar -> ~0.93x rendered-diameter-to-bar ratio).
+  static let logoVisualPt: CGFloat = 52
+  /// Padded Metal layer side (`round(logoVisualPt * 1.38)`, matching Web `ContextLogo3D.svelte`)
+  /// so 3D tilt and soft cast shadow never clip; instance quad fills the full `[0, 0, 1, 1]` layer.
+  static let layerSidePt: CGFloat = 72
 
   private static let rotSpring = ToolbarSpringParams(k: 220, d: 20, epsV: 2e-4, epsVel: 1e-3)
   private static let liftSpring = ToolbarSpringParams(k: 240, d: 21, epsV: 5e-4, epsVel: 2e-3)
@@ -301,18 +305,14 @@ final class ContextLogo3DEngine {
 
   private func packInstance(sidePx: Float) {
     guard let icon = gpu.asset.icons.first else { return }
-    let sidePt = Float(Self.layerSidePt)
-    let quadSz = Float(Self.logoVisualPt) * 1.18
-    let nw = quadSz / sidePt
-    let nh = quadSz / sidePt
     let lz = Toolbar3DConstants.baseLz
     let lLen = sqrt(lx.v * lx.v + ly.v * ly.v + lz * lz)
     let shLen = sqrt(shLx.v * shLx.v + shLy.v * shLy.v + lz * lz)
 
-    instFloats[0] = (sidePt * 0.5 - quadSz * 0.5) / sidePt
-    instFloats[1] = (sidePt * 0.5 - quadSz * 0.5) / sidePt
-    instFloats[2] = nw
-    instFloats[3] = nh
+    instFloats[0] = 0.0
+    instFloats[1] = 0.0
+    instFloats[2] = 1.0
+    instFloats[3] = 1.0
     instFloats[4] = rx.v
     instFloats[5] = ry.v
     instFloats[6] = lift.v
@@ -320,7 +320,7 @@ final class ContextLogo3DEngine {
     instFloats[8] = Float(icon.chunkStart)
     instFloats[9] = Float(icon.chunkCount)
     instFloats[10] = icon.rEst
-    instFloats[11] = 128.0 / max(1.0, nw * sidePx)
+    instFloats[11] = 128.0 / max(1.0, sidePx)
     instFloats[12] = lx.v / max(1e-4, lLen)
     instFloats[13] = ly.v / max(1e-4, lLen)
     instFloats[14] = lz / max(1e-4, lLen)

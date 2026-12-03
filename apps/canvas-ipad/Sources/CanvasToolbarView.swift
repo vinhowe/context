@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Sculpted breathing top-bar Island Pods matching Web `CanvasToolbar.svelte` 1-to-1:
-/// Left: free-floating 42pt 3D adaptive Context logo + single Board/Sync/Search pod (zero dividers).
+/// Left: free-floating 52pt 3D adaptive Context logo + single Board/Sync/Search pod (zero dividers).
 /// Right: 2 breathing pods — [Presence + Zoom %] and [Undo + Redo].
 struct CanvasTopBarView: View {
   @Environment(ReviewStore.self) private var review: ReviewStore?
