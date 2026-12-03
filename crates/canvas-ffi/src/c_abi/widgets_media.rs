@@ -1,7 +1,7 @@
 use super::{CanvasHandle, optional_cstr, with_handle};
 use canvas_engine::{CanvasEngine, InkOcrResult, VisibleWidget, WidgetCreateSpec};
 use canvas_math::{Camera, Rect, Vec2};
-use canvas_schema::NodeId;
+use canvas_schema::{NodeId, NodeKind};
 use core::ffi::{CStr, c_char};
 use core::ptr;
 use std::ffi::CString;
@@ -9,6 +9,71 @@ use std::ffi::CString;
 fn without_snapshot(mut w: VisibleWidget) -> VisibleWidget {
     w.snapshot_data_url = None;
     w
+}
+
+fn fnv1a_64_nonempty(s: &str) -> u64 {
+    let mut h = 0xcbf2_9ce4_8422_2325_u64;
+    for b in s.as_bytes() {
+        h ^= u64::from(*b);
+        h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    if h == 0 { 1 } else { h }
+}
+
+/// Return visible AI widgets projected to screen coordinates as lightweight JSON omitting both
+/// `snapshot_data_url` and `html` (emitting `html_hash` so callers fetch full HTML lazily via
+/// `canvas_widget_html` only when spawning a `WebView`).
+#[unsafe(no_mangle)]
+pub extern "C" fn canvas_visible_widgets_meta_json(
+    handle: *mut CanvasHandle,
+    viewport_w: f64,
+    viewport_h: f64,
+) -> *mut c_char {
+    let json = with_handle(handle, |eng| {
+        let widgets: Vec<serde_json::Value> = eng
+            .visible_widgets(Vec2::new(viewport_w, viewport_h))
+            .into_iter()
+            .filter_map(|mut w| {
+                w.snapshot_data_url = None;
+                let html_hash = w
+                    .html
+                    .take()
+                    .and_then(|raw| (!raw.trim().is_empty()).then(|| fnv1a_64_nonempty(&raw)));
+                let mut val = serde_json::to_value(&w).ok()?;
+                if let Some(obj) = val.as_object_mut() {
+                    obj.insert("html_hash".to_owned(), serde_json::json!(html_hash));
+                }
+                Some(val)
+            })
+            .collect();
+        serde_json::to_string(&widgets).unwrap_or_else(|_| "[]".to_owned())
+    });
+    CString::new(json).map_or(ptr::null_mut(), CString::into_raw)
+}
+
+/// Return the raw `html` payload for one widget `node_id` (or `NULL` if missing/empty).
+/// Caller frees returned non-null string with `canvas_free_string`.
+///
+/// # Safety
+/// `node_id` must be null or a valid NUL-terminated UTF-8 C string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_widget_html(
+    handle: *mut CanvasHandle,
+    node_id: *const c_char,
+) -> *mut c_char {
+    if node_id.is_null() {
+        return ptr::null_mut();
+    }
+    let id = unsafe { CStr::from_ptr(node_id) }.to_str().unwrap_or("");
+    let html = with_handle(handle, |eng| {
+        let node = eng.sync.view_doc.nodes.get(&NodeId(id.to_owned()))?;
+        let NodeKind::Widget { html, .. } = &node.kind else {
+            return None;
+        };
+        html.clone().filter(|s| !s.trim().is_empty())
+    });
+    html.and_then(|s| CString::new(s).ok())
+        .map_or(ptr::null_mut(), CString::into_raw)
 }
 
 /// Return visible AI widgets projected to screen coordinates as JSON (without `snapshot_data_url`,

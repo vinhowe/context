@@ -2,10 +2,13 @@
 //! `DRAW_OP_GLYPH` Slug quadratic Bézier winding shader, `DRAW_OP_IMAGE`) -> PNG bytes.
 //! Zero GPU driver or Chromium dependency; 100% deterministic panic-free Rust.
 
+mod slug;
+#[cfg(test)]
+mod tests;
+
 use crate::frame::{
-    DRAW_OP_FLOATS, DRAW_OP_GLYPH, DRAW_OP_IMAGE, DRAW_OP_INK, DRAW_OP_RECT,
-    GLYPH_FLOATS_PER_INSTANCE, GpuFrame, IMAGE_FLOATS_PER_QUAD, INK_FLOATS_PER_SEGMENT,
-    RECT_FLOATS_PER_INSTANCE, SLUG_FLOATS_PER_CURVE,
+    DRAW_OP_FLOATS, DRAW_OP_GLYPH, DRAW_OP_IMAGE, DRAW_OP_INK, DRAW_OP_RECT, GpuFrame,
+    IMAGE_FLOATS_PER_QUAD, INK_FLOATS_PER_SEGMENT, RECT_FLOATS_PER_INSTANCE,
 };
 use crate::png_encode::encode_rgba_png;
 use canvas_math::{Camera, Rect, Vec2};
@@ -101,7 +104,7 @@ pub fn render_frame_to_png(frame: &GpuFrame<'_>, camera: Camera, opts: RenderOpt
         } else if (kind - DRAW_OP_INK).abs() < 0.5 {
             draw_ink_batch(&mut buf, frame.ink_floats, start, count, opacity);
         } else if (kind - DRAW_OP_GLYPH).abs() < 0.5 {
-            draw_glyph_batch(&mut buf, frame, start, count, opacity);
+            slug::draw_glyph_batch(&mut buf, frame, start, count, opacity);
         } else if (kind - DRAW_OP_IMAGE).abs() < 0.5 {
             draw_image_batch(&mut buf, frame.image_quad_floats, start, count, opacity);
         }
@@ -310,230 +313,6 @@ fn draw_one_ink_seg(buf: &mut CanvasBuf, seg: [f32; 12], opacity: f32) {
     }
 }
 
-fn draw_glyph_batch(
-    buf: &mut CanvasBuf,
-    frame: &GpuFrame<'_>,
-    start: usize,
-    count: usize,
-    opacity: f32,
-) {
-    let lo = start.saturating_mul(GLYPH_FLOATS_PER_INSTANCE);
-    let hi = start
-        .saturating_add(count)
-        .saturating_mul(GLYPH_FLOATS_PER_INSTANCE);
-    let Some(slice) = frame.glyph_floats.get(lo..hi) else {
-        return;
-    };
-    for raw in slice.chunks_exact(GLYPH_FLOATS_PER_INSTANCE) {
-        if let Some(inst) = raw.first_chunk::<16>() {
-            draw_one_slug_glyph(buf, *inst, frame.slug_curves, frame.slug_bands, opacity);
-        }
-    }
-}
-
-fn slug_glyph_pixel_box(
-    buf: &CanvasBuf,
-    origin: [f32; 2],
-    mat: [f32; 4],
-    em_min: [f32; 2],
-    em_max: [f32; 2],
-) -> Option<(usize, usize, usize, usize)> {
-    let [ox, oy] = origin;
-    let [a00, a01, a10, a11] = mat;
-    let corners = [
-        [
-            ox + a00 * em_min[0] + a01 * em_min[1],
-            oy + a10 * em_min[0] + a11 * em_min[1],
-        ],
-        [
-            ox + a00 * em_max[0] + a01 * em_min[1],
-            oy + a10 * em_max[0] + a11 * em_min[1],
-        ],
-        [
-            ox + a00 * em_min[0] + a01 * em_max[1],
-            oy + a10 * em_min[0] + a11 * em_max[1],
-        ],
-        [
-            ox + a00 * em_max[0] + a01 * em_max[1],
-            oy + a10 * em_max[0] + a11 * em_max[1],
-        ],
-    ];
-    let min_x = corners.iter().fold(f32::INFINITY, |m, c| m.min(c[0])) - 1.5;
-    let max_x = corners.iter().fold(f32::NEG_INFINITY, |m, c| m.max(c[0])) + 1.5;
-    let min_y = corners.iter().fold(f32::INFINITY, |m, c| m.min(c[1])) - 1.5;
-    let max_y = corners.iter().fold(f32::NEG_INFINITY, |m, c| m.max(c[1])) + 1.5;
-    clamp_pixel_box(buf, min_x, max_x, min_y, max_y)
-}
-
-#[expect(clippy::cast_precision_loss, reason = "pixel loop coords to f32")]
-fn draw_one_slug_glyph(
-    buf: &mut CanvasBuf,
-    inst: [f32; 16],
-    curves: &[f32],
-    bands: &[u32],
-    opacity: f32,
-) {
-    let band_meta = inst[15].to_bits();
-    let h_bands = band_meta & 0xff;
-    let v_bands = (band_meta >> 8) & 0xff;
-    if h_bands == 0 || v_bands == 0 {
-        return;
-    }
-    let zoom = buf.zoom;
-    let a00 = inst[2] * zoom;
-    let a01 = inst[3] * zoom;
-    let a10 = inst[4] * zoom;
-    let a11 = inst[5] * zoom;
-    let det = a00 * a11 - a01 * a10;
-    if det.abs() < 1e-10 {
-        return;
-    }
-    let em_min = [inst[10], inst[11]];
-    let em_max = [inst[12], inst[13]];
-    if em_max[0] <= em_min[0] || em_max[1] <= em_min[1] {
-        return;
-    }
-    let ox = inst[0] * zoom;
-    let oy = inst[1] * zoom;
-    let Some((x0, x1, y0, y1)) =
-        slug_glyph_pixel_box(buf, [ox, oy], [a00, a01, a10, a11], em_min, em_max)
-    else {
-        return;
-    };
-
-    let inv_det = 1.0 / det;
-    let ppe_x = det.abs() / (a11 * a11 + a01 * a01).sqrt().max(1e-10);
-    let ppe_y = det.abs() / (a10 * a10 + a00 * a00).sqrt().max(1e-10);
-    let band_offset = (inst[14].to_bits() & 0x007f_ffff) as usize;
-    let srgb = linear_to_srgb([inst[6], inst[7], inst[8]]);
-    let base_a = inst[9] * opacity;
-    let em_ext_x = (em_max[0] - em_min[0]).max(1e-6);
-    let em_ext_y = (em_max[1] - em_min[1]).max(1e-6);
-
-    for py in y0..=y1 {
-        let sy = (py as f32 + 0.5) - oy;
-        for px in x0..=x1 {
-            let sx = (px as f32 + 0.5) - ox;
-            let em_x = (a11 * sx - a01 * sy) * inv_det;
-            let em_y = (-a10 * sx + a00 * sy) * inv_det;
-            let nx = ((em_x - em_min[0]) / em_ext_x).clamp(0.0, 0.999_999);
-            let ny = ((em_y - em_min[1]) / em_ext_y).clamp(0.0, 0.999_999);
-            let h_idx = non_neg_usize((ny * (h_bands as f32)).floor()).min(h_bands as usize - 1);
-            let v_idx = non_neg_usize((nx * (v_bands as f32)).floor()).min(v_bands as usize - 1);
-            let xcov = eval_slug_band(
-                [em_x, em_y],
-                ppe_x,
-                band_offset + h_idx * 2,
-                true,
-                (curves, bands),
-            );
-            let ycov = eval_slug_band(
-                [em_x, em_y],
-                ppe_y,
-                band_offset + (h_bands as usize + v_idx) * 2,
-                false,
-                (curves, bands),
-            );
-            let cx = xcov.abs().clamp(0.0, 1.0);
-            let cy = ycov.abs().clamp(0.0, 1.0);
-            let cov = ((cx + cy) * 0.5).max(cx.min(cy)).clamp(0.0, 1.0);
-            if cov > 0.002 {
-                buf.blend_px(px, py, srgb, cov * base_a);
-            }
-        }
-    }
-}
-
-fn eval_slug_band(
-    em: [f32; 2],
-    ppe: f32,
-    hdr_idx: usize,
-    horizontal: bool,
-    geom: (&[f32], &[u32]),
-) -> f32 {
-    let (curves, bands) = geom;
-    let (Some(&list_off), Some(&count)) = (bands.get(hdr_idx), bands.get(hdr_idx + 1)) else {
-        return 0.0;
-    };
-    let mut cov = 0.0_f32;
-    let start = list_off as usize;
-    let end = start.saturating_add(count as usize);
-    let Some(indices) = bands.get(start..end) else {
-        return 0.0;
-    };
-    for &c_idx in indices {
-        let base = (c_idx as usize).saturating_mul(SLUG_FLOATS_PER_CURVE);
-        let Some(c) = curves
-            .get(base..base.saturating_add(6))
-            .and_then(|s| s.first_chunk::<6>())
-        else {
-            continue;
-        };
-        let q0 = [c[0] - em[0], c[1] - em[1]];
-        let q1 = [c[2] - em[0], c[3] - em[1]];
-        let q2 = [c[4] - em[0], c[5] - em[1]];
-        let (p0, p1, p2, o0, o1, o2) = if horizontal {
-            (q0[0], q1[0], q2[0], q0[1], q1[1], q2[1])
-        } else {
-            (q0[1], q1[1], q2[1], q0[0], q1[0], q2[0])
-        };
-        if p0.max(p1).max(p2) * ppe < -0.5 {
-            break;
-        }
-        let code = calc_root_code(o0, o1, o2);
-        if code == 0 {
-            continue;
-        }
-        let ao = o0 - 2.0 * o1 + o2;
-        let bo = o0 - o1;
-        let ap = p0 - 2.0 * p1 + p2;
-        let bp = p0 - p1;
-        let (t1, t2) = solve_quad_roots(ao, bo, o0);
-        if (code & 1) != 0 {
-            let r = (ap * t1 - 2.0 * bp) * t1 + p0;
-            cov -= (r * ppe + 0.5).clamp(0.0, 1.0);
-        }
-        if (code & 2) != 0 {
-            let r = (ap * t2 - 2.0 * bp) * t2 + p0;
-            cov += (r * ppe + 0.5).clamp(0.0, 1.0);
-        }
-    }
-    cov
-}
-
-fn calc_root_code(y0: f32, y1: f32, y2: f32) -> u32 {
-    let shift = u32::from(y0 > 0.0) * 2 + u32::from(y1 > 0.0) * 4 + u32::from(y2 > 0.0) * 8;
-    (0x2E74_u32 >> shift) & 0x3
-}
-
-fn solve_quad_roots(qa: f32, qb: f32, qc: f32) -> (f32, f32) {
-    if qa.abs() < 1e-5 {
-        if qb.abs() > 1e-8 {
-            let lin = qc / (2.0 * qb);
-            return (lin, lin);
-        }
-        if qa.abs() <= 1e-12 {
-            return (0.0, 0.0);
-        }
-    }
-    let disc = qb * qb - qa * qc;
-    if disc < 0.0 {
-        let tan = if qa.abs() > 1e-12 { qb / qa } else { 0.0 };
-        return (tan, tan);
-    }
-    let root_disc = disc.sqrt();
-    if qb >= 0.0 {
-        let sum = qb + root_disc;
-        if sum == 0.0 {
-            return (0.0, 0.0);
-        }
-        (qc / sum, sum / qa)
-    } else {
-        let diff = qb - root_disc;
-        (diff / qa, qc / diff)
-    }
-}
-
 fn draw_image_batch(buf: &mut CanvasBuf, floats: &[f32], start: usize, count: usize, opacity: f32) {
     let lo = start.saturating_mul(IMAGE_FLOATS_PER_QUAD);
     let hi = start
@@ -671,81 +450,5 @@ pub fn compute_fit_camera(doc: &BoardDoc, viewport: Vec2) -> Camera {
     Camera {
         origin: Vec2::new(cx - view_w * 0.5, cy - view_h * 0.5),
         zoom,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::CanvasEngine;
-    use canvas_schema::{BoardId, InputEvent, StylusSample};
-
-    #[test]
-    fn headless_raster_renders_cards_ink_and_slug_glyphs_to_valid_png() {
-        let mut eng = CanvasEngine::new(BoardId("b-raster".to_owned()));
-        let font_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../assets/fonts/dm-sans-latin-wght-normal.ttf");
-        if let Ok(bytes) = std::fs::read(&font_path) {
-            let _ = eng.register_font("dm-sans-latin-wght-normal.ttf".to_owned(), bytes);
-        }
-        let _ = eng.create_card(
-            Rect::new(40.0, 40.0, 280.0, 140.0),
-            "# Architecture\nRender viewport test",
-        );
-        eng.set_tool_mode(crate::ToolMode::Ink);
-        eng.handle_input(&InputEvent::PointerDown(StylusSample {
-            screen: Vec2::new(60.0, 240.0),
-            pressure: 0.7,
-            tilt_x: 0.0,
-            tilt_y: 0.0,
-            timestamp_ms: 10,
-            is_predicted: false,
-        }));
-        eng.handle_input(&InputEvent::PointerMove(vec![StylusSample {
-            screen: Vec2::new(260.0, 290.0),
-            pressure: 0.8,
-            tilt_x: 0.0,
-            tilt_y: 0.0,
-            timestamp_ms: 20,
-            is_predicted: false,
-        }]));
-        eng.handle_input(&InputEvent::PointerUp(StylusSample {
-            screen: Vec2::new(260.0, 290.0),
-            pressure: 0.8,
-            tilt_x: 0.0,
-            tilt_y: 0.0,
-            timestamp_ms: 30,
-            is_predicted: false,
-        }));
-
-        let vp = Vec2::new(400.0, 360.0);
-        eng.camera = compute_fit_camera(eng.doc(), vp);
-        let cam = eng.camera;
-        let frame = eng.prepare_frame(vp);
-        let png = render_frame_to_png(
-            &frame,
-            cam,
-            RenderOptions {
-                width: 400,
-                height: 360,
-                is_dark: false,
-                show_grid: true,
-            },
-        );
-        assert!(png.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]));
-        assert_eq!(&png[12..16], b"IHDR");
-        assert_eq!(
-            u32::from_be_bytes([png[16], png[17], png[18], png[19]]),
-            400
-        );
-        assert_eq!(
-            u32::from_be_bytes([png[20], png[21], png[22], png[23]]),
-            360
-        );
-        assert!(
-            png.len() > 512 && png.len() < 120_000,
-            "png len={}",
-            png.len()
-        );
     }
 }

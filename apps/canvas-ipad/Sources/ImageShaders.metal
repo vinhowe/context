@@ -145,11 +145,12 @@ struct ImageVsOut {
   float4 pos [[position]];
   float2 uv;
   float2 local_pt;
-  float2 half_size_pt;
-  float radius_pt;
-  float stroke_pt;
+  float2 half_size_pt [[flat]];
+  float radius_pt [[flat]];
+  float stroke_pt [[flat]];
   uint flags [[flat]];
-  float4 tint;
+  float4 tint_encoded [[flat]];
+  float3 border_rgb [[flat]];
 };
 
 vertex ImageVsOut image_vs(
@@ -180,6 +181,7 @@ vertex ImageVsOut image_vs(
   );
 
   float2 unit_uv = local / max(size_pt, float2(0.0001f)) + 0.5f;
+  bool dark = cam.is_dark > 0.5f;
 
   ImageVsOut out;
   out.pos = float4(ndc, 0.0f, 1.0f);
@@ -189,7 +191,8 @@ vertex ImageVsOut image_vs(
   out.radius_pt = min(inst.corner_radius * cam.zoom, min(half_pt.x, half_pt.y));
   out.stroke_pt = max(1.0f, min(cam.zoom, 1.5f));
   out.flags = inst.flags_bits;
-  out.tint = inst.tint;
+  out.tint_encoded = float4(img_encode_surface_rgb(inst.tint.rgb, cam.is_linear), clamp(inst.tint.a, 0.0f, 1.0f));
+  out.border_rgb = img_oklch_to_surface(dark ? 0.34f : 0.82f, 0.0f, 0.0f, cam.is_linear);
   return out;
 }
 
@@ -236,8 +239,8 @@ fragment float4 image_fs(
 
   uint state = in.flags & IMAGE_STATE_MASK;
   bool dark = cam.is_dark > 0.5f;
-  float alpha_mul = clamp(in.tint.a, 0.0f, 1.0f);
-  float3 tint_col = img_encode_surface_rgb(in.tint.rgb, cam.is_linear);
+  float alpha_mul = in.tint_encoded.a;
+  float3 tint_col = in.tint_encoded.rgb;
 
   float4 out_col = float4(0.0f);
 
@@ -251,8 +254,7 @@ fragment float4 image_fs(
     // premult_rgb is premultiplied in the target's working space (sRGB for 8-bit SDR, extended linear for 16F HDR).
     out_col = float4(premult_rgb * tint_col * alpha_mul, texel.a * alpha_mul) * fill_cov;
     if ((in.flags & IMAGE_FLAG_BORDER) != 0u) {
-      float3 border_col = img_oklch_to_surface(dark ? 0.34f : 0.82f, 0.0f, 0.0f, cam.is_linear);
-      out_col = img_over_premult(out_col, border_col, border_cov * 0.65f * alpha_mul);
+      out_col = img_over_premult(out_col, in.border_rgb, border_cov * 0.65f * alpha_mul);
     }
   } else {
     out_col = img_eval_fallback_card(

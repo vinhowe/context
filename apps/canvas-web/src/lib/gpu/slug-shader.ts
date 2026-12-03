@@ -122,8 +122,9 @@ fn solve_roots(a: f32, b: f32, c: f32) -> vec2<f32> {
   return vec2<f32>(s / a, c / s);
 }
 
-fn eval_h_band(em: vec2<f32>, ppe_x: f32, list_offset: u32, count: u32) -> f32 {
+fn eval_h_band(em: vec2<f32>, ppe_x: f32, list_offset: u32, count: u32) -> vec2<f32> {
   var xcov = 0.0;
+  var xwgt = 0.0;
   for (var i = 0u; i < count; i++) {
     let c_idx = bands[list_offset + i];
     let c0 = curves[c_idx * 2u];
@@ -142,19 +143,22 @@ fn eval_h_band(em: vec2<f32>, ppe_x: f32, list_offset: u32, count: u32) -> f32 {
     let b = q0 - q1;
     let ts = solve_roots(a.y, b.y, q0.y);
     if ((code & 1u) != 0u) {
-      let rx = (a.x * ts.x - 2.0 * b.x) * ts.x + q0.x;
-      xcov -= clamp(rx * ppe_x + 0.5, 0.0, 1.0);
+      let rx = ((a.x * ts.x - 2.0 * b.x) * ts.x + q0.x) * ppe_x;
+      xcov -= clamp(rx + 0.5, 0.0, 1.0);
+      xwgt = max(xwgt, clamp(1.0 - abs(rx) * 2.0, 0.0, 1.0));
     }
     if ((code & 2u) != 0u) {
-      let rx = (a.x * ts.y - 2.0 * b.x) * ts.y + q0.x;
-      xcov += clamp(rx * ppe_x + 0.5, 0.0, 1.0);
+      let rx = ((a.x * ts.y - 2.0 * b.x) * ts.y + q0.x) * ppe_x;
+      xcov += clamp(rx + 0.5, 0.0, 1.0);
+      xwgt = max(xwgt, clamp(1.0 - abs(rx) * 2.0, 0.0, 1.0));
     }
   }
-  return xcov;
+  return vec2<f32>(xcov, xwgt);
 }
 
-fn eval_v_band(em: vec2<f32>, ppe_y: f32, list_offset: u32, count: u32) -> f32 {
+fn eval_v_band(em: vec2<f32>, ppe_y: f32, list_offset: u32, count: u32) -> vec2<f32> {
   var ycov = 0.0;
+  var ywgt = 0.0;
   for (var i = 0u; i < count; i++) {
     let c_idx = bands[list_offset + i];
     let c0 = curves[c_idx * 2u];
@@ -173,15 +177,17 @@ fn eval_v_band(em: vec2<f32>, ppe_y: f32, list_offset: u32, count: u32) -> f32 {
     let b = q0 - q1;
     let ts = solve_roots(a.x, b.x, q0.x);
     if ((code & 1u) != 0u) {
-      let ry = (a.y * ts.x - 2.0 * b.y) * ts.x + q0.y;
-      ycov -= clamp(ry * ppe_y + 0.5, 0.0, 1.0);
+      let ry = ((a.y * ts.x - 2.0 * b.y) * ts.x + q0.y) * ppe_y;
+      ycov += clamp(ry + 0.5, 0.0, 1.0);
+      ywgt = max(ywgt, clamp(1.0 - abs(ry) * 2.0, 0.0, 1.0));
     }
     if ((code & 2u) != 0u) {
-      let ry = (a.y * ts.y - 2.0 * b.y) * ts.y + q0.y;
-      ycov += clamp(ry * ppe_y + 0.5, 0.0, 1.0);
+      let ry = ((a.y * ts.y - 2.0 * b.y) * ts.y + q0.y) * ppe_y;
+      ycov -= clamp(ry + 0.5, 0.0, 1.0);
+      ywgt = max(ywgt, clamp(1.0 - abs(ry) * 2.0, 0.0, 1.0));
     }
   }
-  return ycov;
+  return vec2<f32>(ycov, ywgt);
 }
 
 @fragment
@@ -203,12 +209,11 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
 
   let h_hdr = band_offset + h_idx * 2u;
   let v_hdr = band_offset + (h_bands + v_idx) * 2u;
-  let xcov = eval_h_band(in.em_pos, in.ppe.x, bands[h_hdr], bands[h_hdr + 1u]);
-  let ycov = eval_v_band(in.em_pos, in.ppe.y, bands[v_hdr], bands[v_hdr + 1u]);
+  let xh = eval_h_band(in.em_pos, in.ppe.x, bands[h_hdr], bands[h_hdr + 1u]);
+  let yv = eval_v_band(in.em_pos, in.ppe.y, bands[v_hdr], bands[v_hdr + 1u]);
 
-  let cx = clamp(abs(xcov), 0.0, 1.0);
-  let cy = clamp(abs(ycov), 0.0, 1.0);
-  let cov = clamp(max((cx + cy) * 0.5, min(cx, cy)), 0.0, 1.0);
+  let weighted = abs(xh.x * xh.y + yv.x * yv.y) / max(xh.y + yv.y, 1.0 / 65536.0);
+  let cov = clamp(max(weighted, min(abs(xh.x), abs(yv.x))), 0.0, 1.0);
 
   let out_a = clamp(in.color.a * cov, 0.0, 1.0);
   if (out_a < 0.002) {

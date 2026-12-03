@@ -33,6 +33,7 @@ private struct PodShadowBackdrop: UIViewRepresentable {
     private let keyLayer = CALayer()
     private var cornerRadius: CGFloat = 14
     private var lastBounds: CGRect = .zero
+    private var lastConfig: (CGFloat, UIColor, CGFloat, CGFloat, UIColor, CGFloat, CGFloat)?
 
     override init(frame: CGRect) {
       super.init(frame: frame)
@@ -56,7 +57,19 @@ private struct PodShadowBackdrop: UIViewRepresentable {
       keyRadius: CGFloat,
       keyY: CGFloat
     ) {
+      if let prev = lastConfig,
+        prev.0 == cornerRadius,
+        prev.1 == ambientColor,
+        prev.2 == ambientRadius,
+        prev.3 == ambientY,
+        prev.4 == keyColor,
+        prev.5 == keyRadius,
+        prev.6 == keyY
+      {
+        return
+      }
       let radiusChanged = self.cornerRadius != cornerRadius
+      lastConfig = (cornerRadius, ambientColor, ambientRadius, ambientY, keyColor, keyRadius, keyY)
       self.cornerRadius = cornerRadius
       layer.shadowColor = ambientColor.cgColor
       layer.shadowRadius = ambientRadius

@@ -172,7 +172,8 @@ final class LiveWidgetTilePool: NSObject, WKNavigationDelegate {
         cameraMoving: false,
         previous: existing?.desiredSlice
       )
-      let contentKey = "\(widget.node_id):\(widget.html ?? ""):\(widget.state_json)"
+      let htmlTag = widget.html_hash.map { String($0) } ?? (widget.html ?? "")
+      let contentKey = "\(widget.node_id):\(htmlTag):\(widget.state_json)"
       let snapKey =
         "\(contentKey)|\(slice.cropX),\(slice.cropY),\(slice.cropW)x\(slice.cropH)@\(slice.rasterScale)"
 
@@ -256,14 +257,11 @@ final class LiveWidgetTilePool: NSObject, WKNavigationDelegate {
     activeWidgetId: String?
   ) -> [CanvasRenderedWidget] {
     let candidates = widgets.filter { w in
-      guard w.node_id != activeWidgetId,
-        w.bundle_id != "app.frame",
-        w.error_message == nil,
-        let html = w.html?.trimmingCharacters(in: .whitespacesAndNewlines),
-        !html.isEmpty
-      else {
-        return false
-      }
+      let eligibleWidget = w.node_id != activeWidgetId
+        && w.bundle_id != "app.frame"
+        && w.error_message == nil
+        && w.hasHtmlContent
+      guard eligibleWidget else { return false }
       let alreadyTracked = states[w.node_id] != nil
       let hasSnapshot = bridge?.hasCachedWidgetSnapshot(nodeId: w.node_id) ?? false
       let basePromoteZoom = hasSnapshot ? Self.deepZoomPromoteMinZoom : Self.promoteMinZoom
@@ -333,8 +331,9 @@ final class LiveWidgetTilePool: NSObject, WKNavigationDelegate {
       webView: webView
     )
     activeCapture = capture
-    let html = Self.injectSliceStyle(into: buildWidgetSrcdoc(widget: state.widget), slice: slice)
-    webView.loadHTMLString(html, baseURL: nil)
+    let resolvedHtml = state.widget.html ?? bridge?.widgetHtml(forNodeId: state.nodeId)
+    let srcWidget = resolvedHtml == state.widget.html ? state.widget : state.widget.withHtml(resolvedHtml)
+    webView.loadHTMLString(Self.injectSliceStyle(into: buildWidgetSrcdoc(widget: srcWidget), slice: slice), baseURL: nil)
   }
 
   private func captureSnapshot(for capture: ActiveCapture) {

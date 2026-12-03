@@ -81,7 +81,7 @@ static inline float2 slug_solve_roots(float a, float b, float c) {
   return float2(s / a, c / s);
 }
 
-static inline float slug_eval_h_band(
+static inline float2 slug_eval_h_band(
   float2 em,
   float ppe_x,
   uint list_offset,
@@ -90,6 +90,7 @@ static inline float slug_eval_h_band(
   const device uint *bands
 ) {
   float xcov = 0.0f;
+  float xwgt = 0.0f;
   float cutoff = -0.5f / max(ppe_x, 1e-4f);
   for (uint i = 0u; i < count; ++i) {
     SlugCurve curve = curves[bands[list_offset + i]];
@@ -108,18 +109,20 @@ static inline float slug_eval_h_band(
     float2 b = p0 - p1;
     float2 ts = slug_solve_roots(a.y, b.y, p0.y);
     if ((code & 1u) != 0u) {
-      float rx = (a.x * ts.x - 2.0f * b.x) * ts.x + p0.x;
-      xcov -= clamp(0.5f + rx * ppe_x, 0.0f, 1.0f);
+      float rx = ((a.x * ts.x - 2.0f * b.x) * ts.x + p0.x) * ppe_x;
+      xcov -= clamp(0.5f + rx, 0.0f, 1.0f);
+      xwgt = max(xwgt, clamp(1.0f - abs(rx) * 2.0f, 0.0f, 1.0f));
     }
     if ((code & 2u) != 0u) {
-      float rx = (a.x * ts.y - 2.0f * b.x) * ts.y + p0.x;
-      xcov += clamp(0.5f + rx * ppe_x, 0.0f, 1.0f);
+      float rx = ((a.x * ts.y - 2.0f * b.x) * ts.y + p0.x) * ppe_x;
+      xcov += clamp(0.5f + rx, 0.0f, 1.0f);
+      xwgt = max(xwgt, clamp(1.0f - abs(rx) * 2.0f, 0.0f, 1.0f));
     }
   }
-  return xcov;
+  return float2(xcov, xwgt);
 }
 
-static inline float slug_eval_v_band(
+static inline float2 slug_eval_v_band(
   float2 em,
   float ppe_y,
   uint list_offset,
@@ -128,6 +131,7 @@ static inline float slug_eval_v_band(
   const device uint *bands
 ) {
   float ycov = 0.0f;
+  float ywgt = 0.0f;
   float cutoff = -0.5f / max(ppe_y, 1e-4f);
   for (uint i = 0u; i < count; ++i) {
     SlugCurve curve = curves[bands[list_offset + i]];
@@ -146,15 +150,17 @@ static inline float slug_eval_v_band(
     float2 b = p0 - p1;
     float2 ts = slug_solve_roots(a.x, b.x, p0.x);
     if ((code & 1u) != 0u) {
-      float ry = (a.y * ts.x - 2.0f * b.y) * ts.x + p0.y;
-      ycov -= clamp(0.5f + ry * ppe_y, 0.0f, 1.0f);
+      float ry = ((a.y * ts.x - 2.0f * b.y) * ts.x + p0.y) * ppe_y;
+      ycov += clamp(0.5f + ry, 0.0f, 1.0f);
+      ywgt = max(ywgt, clamp(1.0f - abs(ry) * 2.0f, 0.0f, 1.0f));
     }
     if ((code & 2u) != 0u) {
-      float ry = (a.y * ts.y - 2.0f * b.y) * ts.y + p0.y;
-      ycov += clamp(0.5f + ry * ppe_y, 0.0f, 1.0f);
+      float ry = ((a.y * ts.y - 2.0f * b.y) * ts.y + p0.y) * ppe_y;
+      ycov -= clamp(0.5f + ry, 0.0f, 1.0f);
+      ywgt = max(ywgt, clamp(1.0f - abs(ry) * 2.0f, 0.0f, 1.0f));
     }
   }
-  return ycov;
+  return float2(ycov, ywgt);
 }
 
 vertex SlugVsOut slug_vs(
@@ -223,12 +229,11 @@ fragment float4 slug_fs(
   uint h_hdr = band_offset + h_idx * 2u;
   uint v_hdr = band_offset + (h_bands + v_idx) * 2u;
 
-  float xcov = slug_eval_h_band(in.em, in.ppe.x, bands[h_hdr], bands[h_hdr + 1u], curves, bands);
-  float ycov = slug_eval_v_band(in.em, in.ppe.y, bands[v_hdr], bands[v_hdr + 1u], curves, bands);
+  float2 xh = slug_eval_h_band(in.em, in.ppe.x, bands[h_hdr], bands[h_hdr + 1u], curves, bands);
+  float2 yv = slug_eval_v_band(in.em, in.ppe.y, bands[v_hdr], bands[v_hdr + 1u], curves, bands);
 
-  float cx = clamp(abs(xcov), 0.0f, 1.0f);
-  float cy = clamp(abs(ycov), 0.0f, 1.0f);
-  float raw_cov = clamp(max((cx + cy) * 0.5f, min(cx, cy)), 0.0f, 1.0f);
+  float weighted = abs(xh.x * xh.y + yv.x * yv.y) / max(xh.y + yv.y, 1.0f / 65536.0f);
+  float raw_cov = clamp(max(weighted, min(abs(xh.x), abs(yv.x))), 0.0f, 1.0f);
   float cov = raw_cov;
   if (in.is_linear > 0.5f) {
     float lum = clamp(dot(max(in.color.rgb, float3(0.0f)), float3(0.2126f, 0.7152f, 0.0722f)), 0.0f, 1.0f);

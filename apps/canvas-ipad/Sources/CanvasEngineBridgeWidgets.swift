@@ -30,6 +30,16 @@ extension CanvasEngineBridge {
     return String(cString: ptr)
   }
 
+  func widgetHtml(forNodeId nodeId: String) -> String? {
+    guard !isDisposed, let h = handle,
+      let ptr = nodeId.withCString({ canvas_widget_html(h, $0) })
+    else {
+      return nil
+    }
+    defer { canvas_free_string(ptr) }
+    return String(cString: ptr)
+  }
+
   func updateZoomPercentThrottled(_ zoom: Double, now: CFTimeInterval) {
     let nextZoom = Int((zoom * 100.0).rounded())
     guard nextZoom != zoomPercent else { return }
@@ -125,7 +135,7 @@ extension CanvasEngineBridge {
     }
     liveWidgetTileBridge.debugWidgetRefreshCount &+= 1
     var visibleHasInteracting = false
-    if let ptr = canvas_visible_widgets_json(h, viewportW, viewportH) {
+    if let ptr = canvas_visible_widgets_meta_json(h, viewportW, viewportH) {
       defer { canvas_free_string(ptr) }
       let json = String(cString: ptr)
       if let data = json.data(using: .utf8) {
