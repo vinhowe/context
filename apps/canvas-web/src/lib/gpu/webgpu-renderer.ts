@@ -8,6 +8,7 @@ import {
   encodeFrameDrawOps,
   formatSlowRenderPhase,
 } from "./ink-batch";
+import type { DrawableActivityTier } from "./live-drawable-scheduler";
 import type { LiveDrawableUvRect } from "./live-drawable-slice";
 import { COMPOSITE_WGSL, RETICLE_WGSL } from "./reticle-shader";
 import { GRID_WGSL, INK_WGSL, RECT_WGSL } from "./shaders";
@@ -127,6 +128,9 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   setLiveWidgetSlice = (nodeId: string, uvRect: LiveDrawableUvRect): void =>
     this.imagePass.setLiveWidgetSlice(nodeId, uvRect);
   notifyLiveWidgetRepaint = (nodeId: string): void => this.imagePass.notifyLiveWidgetRepaint(nodeId);
+  setLiveWidgetsYielded = (yielded: boolean): void => this.imagePass.setLiveWidgetsYielded(yielded);
+  setLiveWidgetTier = (nodeId: string, tier: DrawableActivityTier): void =>
+    this.imagePass.setLiveWidgetTier(nodeId, tier);
   captureLiveWidgetSnapshot = (nodeId: string): Promise<string | null> | null =>
     this.imagePass.captureLiveWidgetSnapshot(nodeId);
   uploadLiveVideoFrame = (id: string, vf: VideoFrame, seq: number, uvRect?: LiveDrawableUvRect): void =>

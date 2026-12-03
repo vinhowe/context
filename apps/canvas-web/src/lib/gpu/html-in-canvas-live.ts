@@ -100,6 +100,7 @@ function doesUpdateElementGeometryTransformBox(doc: Document | null | undefined)
 export interface LiveDrawableGeometryOptions {
   interactive: boolean;
   slice: LiveDrawableSlice;
+  skipGeometrySync?: boolean | undefined;
 }
 
 function buildCssTransform(widget: LiveWidgetPose, slice: LiveDrawableSlice, z: number): string {
@@ -156,6 +157,12 @@ function applyHostSliceStyles(host: LiveDrawableHost, slice: LiveDrawableSlice):
   return changed;
 }
 
+function setHostPointerEvents(host: LiveDrawableHost, interactive: boolean): void {
+  const pe = interactive ? "auto" : "none";
+  if (host.hostEl.style.pointerEvents !== pe) host.hostEl.style.pointerEvents = pe;
+  if (host.iframe.style.pointerEvents !== pe) host.iframe.style.pointerEvents = pe;
+}
+
 /**
  * Align a live `<div drawable><iframe>` child of `<canvas content="drawable">` with its rendered WebGPU quad
  * for native browser hit-testing, focus, text selection, pointer-event gating, and viewport-clipped crisp zoom.
@@ -172,9 +179,8 @@ export function syncLiveDrawableGeometry(
 ): boolean {
   const z = Math.max(0.01, widget.zoom);
   const rasterChanged = applyHostSliceStyles(host, opts.slice);
-  const pe = opts.interactive ? "auto" : "none";
-  host.hostEl.style.pointerEvents = pe;
-  host.iframe.style.pointerEvents = pe;
+  setHostPointerEvents(host, opts.interactive && !opts.skipGeometrySync);
+  if (opts.skipGeometrySync && !rasterChanged) return false;
 
   const nextTransform = doesUpdateElementGeometryTransformBox(canvas.ownerDocument)
     ? ""
@@ -232,6 +238,72 @@ export function attachLiveIframeRepaintObservers(iframe: HTMLIFrameElement, onRe
     ac.abort();
     mo?.disconnect();
     if (rafId !== 0) globalThis.cancelAnimationFrame(rafId);
+  };
+}
+
+const HOVER_COOLDOWN_MS = 180;
+
+/**
+ * Observe hover, focus, and direct taps on a live `<div drawable>` wrapper so sleeping background widgets
+ * wake immediately to 60fps on pointer entry or focus, and return to background pacing shortly after leaving.
+ */
+export function attachLiveDrawableActivityListeners(
+  hostEl: HTMLElement,
+  onActiveChange: (active: boolean) => void,
+): () => void {
+  const ac = new AbortController();
+  const passive = { passive: true, signal: ac.signal } as const;
+  let hovered = false;
+  let focused = false;
+  let lastActive = false;
+  let leaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const emit = (): void => {
+    const next = hovered || focused;
+    if (next === lastActive) return;
+    lastActive = next;
+    onActiveChange(next);
+  };
+  const clearLeave = (): void => {
+    if (leaveTimer === null) return;
+    clearTimeout(leaveTimer);
+    leaveTimer = null;
+  };
+  const wakeHover = (): void => {
+    clearLeave();
+    hovered = true;
+    emit();
+  };
+  const scheduleLeave = (): void => {
+    clearLeave();
+    leaveTimer = setTimeout(() => {
+      leaveTimer = null;
+      hovered = false;
+      emit();
+    }, HOVER_COOLDOWN_MS);
+  };
+
+  const setFocused = (next: boolean): void => {
+    focused = next;
+    emit();
+  };
+  hostEl.addEventListener("pointerenter", wakeHover, passive);
+  hostEl.addEventListener("pointerleave", scheduleLeave, passive);
+  hostEl.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (hostEl.style.contentVisibility === "hidden") e.stopPropagation();
+      wakeHover();
+    },
+    { signal: ac.signal },
+  );
+  hostEl.addEventListener("focusin", () => setFocused(true), passive);
+  hostEl.addEventListener("focusout", () => setFocused(false), passive);
+
+  return () => {
+    ac.abort();
+    clearLeave();
+    if (lastActive) onActiveChange(false);
   };
 }
 
@@ -320,19 +392,22 @@ export class LiveDrawableStore {
     return true;
   }
 
-  markAllDirty(): boolean {
+  markAllDirty(filter?: (nodeId: string) => boolean): boolean {
+    let hit = false;
     for (const entry of this.byId.values()) {
+      if (filter && !filter(entry.nodeId)) continue;
       entry.needsUpload = true;
       entry.awaitingPaintForSlice = false;
+      hit = true;
     }
-    return this.byId.size > 0;
+    return hit;
   }
 
-  markChangedElements(changed: Element[]): boolean {
+  markChangedElements(changed: Element[], filter?: (nodeId: string) => boolean): boolean {
     let hit = false;
     for (const el of changed) {
       const entry = this.byEl.get(el);
-      if (!entry) continue;
+      if (!entry || (filter && !filter(entry.nodeId))) continue;
       entry.needsUpload = true;
       entry.awaitingPaintForSlice = false;
       hit = true;

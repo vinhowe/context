@@ -13,6 +13,11 @@
     session.widgetBindings.setOverlayCanvas(el);
     return () => session.widgetBindings.setOverlayCanvas(null);
   });
+  // invariant-ignore: no-unreasoned-effect -- forwards unified canvas interaction-yield state into the imperative WebGPU HtmlInCanvasPool scheduler
+  $effect(() => {
+    if (!session.canLiveHtmlInCanvas) return;
+    session.renderer?.setLiveWidgetsYielded?.(session.liveWidgetsYielded);
+  });
 </script>
 
 <SectionLayer
@@ -35,6 +40,7 @@
   readOnly={session.bootSession.readOnly}
   widgetsInteractive={session.widgetsInteractive}
   cameraMoving={session.cameraMoving}
+  yielded={session.liveWidgetsYielded}
   liveHtmlInCanvas={session.liveHtmlInCanvas}
   liveCanvasHost={session.widgetBindings.liveCanvasHost}
   widgetDrag={session.widgetBindings.widgetDrag}

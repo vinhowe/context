@@ -32,6 +32,7 @@ import {
   IMAGE_STATE_MISSING,
   IMAGE_STATE_TEXTURE,
 } from "./image-shader.ts";
+import type { DrawableActivityTier } from "./live-drawable-scheduler.ts";
 import { collectVisibleQuadUvByTexId, type LiveDrawableUvRect } from "./live-drawable-slice.ts";
 import { selectPhotoLodBucket, upgradePhotoLodBucketIfNeeded } from "./photo-lod.ts";
 import type { FrameView, MediaRenderContext } from "./types.ts";
@@ -125,6 +126,9 @@ export class ImagePass {
   setLiveWidgetSlice = (nodeId: string, uvRect: LiveDrawableUvRect): void =>
     this.gpu.htmlInCanvas?.setLiveElementSlice(nodeId, uvRect);
   notifyLiveWidgetRepaint = (nodeId: string): void => this.gpu.htmlInCanvas?.notifyLiveRepaint(nodeId);
+  setLiveWidgetsYielded = (yielded: boolean): void => this.gpu.htmlInCanvas?.setYielded(yielded);
+  setLiveWidgetTier = (nodeId: string, tier: DrawableActivityTier): void =>
+    this.gpu.htmlInCanvas?.setElementTier(nodeId, tier);
   captureLiveWidgetSnapshot = (nodeId: string): Promise<string | null> | null =>
     this.gpu.htmlInCanvas?.captureLiveSnapshot(nodeId) ?? null;
   uploadLiveVideoFrame = (id: string, vf: VideoFrame, seq: number, uvRect?: LiveDrawableUvRect): void => {

@@ -72,6 +72,7 @@ interface ControllerState {
   liveCaptureGen: number;
   budget: LiveWidgetBudget;
   lastVisibleById: Map<string, VisibleWidget>;
+  deferredNewMounts: boolean;
 }
 
 function triggerLiveSnapshotCapture(deps: WidgetBridgeDeps, state: ControllerState, nodeId: string): boolean {
@@ -137,21 +138,31 @@ function captureMissingSnapshots(deps: WidgetBridgeDeps, state: ControllerState,
   }
 }
 
+function captureEvictedDirtySnapshots(
+  deps: WidgetBridgeDeps,
+  state: ControllerState,
+  evictedIds: readonly string[],
+): void {
+  for (const id of evictedIds) {
+    if (!state.dirtySnapshotIds.has(id) || state.erroredThisTurn.has(id)) continue;
+    const prev = state.lastVisibleById.get(id);
+    if (prev) triggerAsyncRasterCapture(deps, state, prev);
+  }
+}
+
 function reconcileLivePool(
   deps: WidgetBridgeDeps,
   state: ControllerState,
   visible: VisibleWidget[],
   active: VisibleWidget | null,
 ): ReadonlySet<string> {
-  const { liveIds, evictedIds } = state.budget.reconcile(visible, active?.node_id ?? null, {
+  const { liveIds, evictedIds, deferredNewcomers } = state.budget.reconcile(visible, active?.node_id ?? null, {
     readOnly: deps.isReadOnly?.() ?? false,
     erroredIds: state.erroredThisTurn,
+    deferNewMounts: deps.isCaptureBusy?.() ?? false,
   });
-  for (const id of evictedIds) {
-    if (!state.dirtySnapshotIds.has(id) || state.erroredThisTurn.has(id)) continue;
-    const prev = state.lastVisibleById.get(id);
-    if (prev) triggerAsyncRasterCapture(deps, state, prev);
-  }
+  state.deferredNewMounts = deferredNewcomers;
+  captureEvictedDirtySnapshots(deps, state, evictedIds);
   state.lastVisibleById = new Map(visible.map((w) => [w.node_id, w]));
   return liveIds;
 }
@@ -289,6 +300,7 @@ function createControllerState(deps: WidgetBridgeDeps): ControllerState {
     liveCaptureGen: 0,
     budget: new LiveWidgetBudget(),
     lastVisibleById: new Map(),
+    deferredNewMounts: false,
   };
   return state;
 }
@@ -315,7 +327,10 @@ export function createWidgetController(deps: WidgetBridgeDeps): WidgetController
     handleSandboxMessage: (nodeId, raw) => handleWidgetMessage(deps, state, nodeId, raw),
     handleTimeout: (nodeId) => failActiveWidget(deps, state, nodeId, "Widget timed out before becoming ready"),
     noteActivity: () => state.captures.defer(),
-    noteIdle: () => state.captures.resume(),
+    noteIdle() {
+      state.captures.resume();
+      if (state.deferredNewMounts && !(deps.isCaptureBusy?.() ?? false)) refreshWidgets(deps, state);
+    },
     reset() {
       state.lastActive = null;
       state.sessionSnapshotSet = false;
@@ -326,6 +341,7 @@ export function createWidgetController(deps: WidgetBridgeDeps): WidgetController
       state.liveCaptureGen += 1;
       state.budget.reset();
       state.lastVisibleById.clear();
+      state.deferredNewMounts = false;
       state.sandboxNonce += 1;
       state.resetNonce += 1;
     },

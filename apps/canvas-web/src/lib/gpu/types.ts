@@ -1,4 +1,5 @@
 import type { ImageAssetDescriptor } from "../wasm/types.ts";
+import type { DrawableActivityTier } from "./live-drawable-scheduler.ts";
 import type { LiveDrawableUvRect } from "./live-drawable-slice.ts";
 
 export interface HoverReticle {
@@ -83,6 +84,8 @@ export interface SurfaceRenderer {
   unregisterLiveWidgetElement?(nodeId: string, element: HTMLElement): void;
   setLiveWidgetSlice?(nodeId: string, uvRect: LiveDrawableUvRect): void;
   notifyLiveWidgetRepaint?(nodeId: string): void;
+  setLiveWidgetsYielded?(yielded: boolean): void;
+  setLiveWidgetTier?(nodeId: string, tier: DrawableActivityTier): void;
   captureLiveWidgetSnapshot?(nodeId: string): Promise<string | null> | null;
   uploadLiveVideoFrame?(frameId: string, videoFrame: VideoFrame, seq: number, uvRect?: LiveDrawableUvRect): void;
   evictLiveFrame?(frameId: string): void;

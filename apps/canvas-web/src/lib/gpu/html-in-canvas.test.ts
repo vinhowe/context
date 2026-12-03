@@ -331,24 +331,25 @@ void describe("HtmlInCanvasPool feature detection & WebGPU texture lifecycle", (
     assert.equal(drawCalls.length, 1);
     assert.equal(textures.length, 1);
 
-    // Notify repaint triggers another GPU upload on next resolve.
+    // Notify repaint coalesces into a single requestPaint and reuses existing texture until paint fires.
     pool.notifyLiveRepaint("w-live");
-    assert.equal(paintRequests, 2);
+    pool.notifyLiveRepaint("w-live");
+    assert.equal(paintRequests, 1);
     assert.ok(pool.resolve(makeWidgetHtmlDesc("w-live")));
-    assert.equal(drawCalls.length, 2);
+    assert.equal(drawCalls.length, 1);
 
-    // Transient missing paint record preserves the last valid texture instead of flashing blank.
+    // Transient missing paint record on paint preserves the last valid texture instead of flashing blank.
     failCapture = true;
-    pool.notifyLiveRepaint("w-live");
+    canvasBase.dispatch("paint", { changedElements: [liveIframe] });
     const preserved = pool.resolve(makeWidgetHtmlDesc("w-live"));
     assert.ok(preserved);
     assert.equal(preserved.state, IMAGE_STATE_TEXTURE);
-    assert.equal(drawCalls.length, 2);
+    assert.equal(drawCalls.length, 1);
 
     // Paint event uploads synchronously when Blink has a fresh paint record.
     failCapture = false;
     canvasBase.dispatch("paint", { changedElements: [liveIframe] });
-    assert.equal(drawCalls.length, 3);
+    assert.equal(drawCalls.length, 2);
 
     // Unregister destroys texture and clears canvas element geometry.
     pool.unregisterLiveElement("w-live", liveIframe);

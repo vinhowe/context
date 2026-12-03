@@ -83,7 +83,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   sessionManager: BoardSessionManager | null = null;
   liveFrameCoord: LiveFrameCoordinator | null = null;
   hoverPos: { x: number; y: number } | null = null;
-  isDrawingInk = false;
+  isDrawingInk = $state(false);
   cameraMoving = $state(false);
   dirty = true;
   wakeLoop: () => void = () => undefined;
@@ -182,6 +182,9 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   readonly liveHtmlInCanvas = $derived(
     this.canLiveHtmlInCanvas && !this.bootSession.isGuest && !this.bootSession.readOnly,
   );
+  readonly liveWidgetsYielded = $derived(
+    !this.active || this.cameraMoving || this.canvasPointerDown || this.isDrawingInk || this.spacePanning,
+  );
 
   readonly isEditingAny = $derived(
     this.view.editSession !== null ||
@@ -251,8 +254,10 @@ export class CanvasSessionController implements CanvasRuntimeSession {
 
   readonly setCameraMoving = (moving: boolean): void => {
     this.cameraMoving = moving;
-    if (moving) this.widgetCtrl.noteActivity();
-    else this.widgetCtrl.noteIdle();
+    if (moving) {
+      this.renderer?.setLiveWidgetsYielded?.(true);
+      this.widgetCtrl.noteActivity();
+    } else this.widgetCtrl.noteIdle();
   };
 
   readonly refreshOverlayProjection = (): void => {
@@ -307,15 +312,12 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   readonly openSwitcher = (): void => {
     this.switcherOpen = true;
   };
-
   readonly closeSwitcher = (): void => {
     this.switcherOpen = false;
   };
-
   readonly openShare = (): void => {
     this.shareOpen = true;
   };
-
   readonly closeShare = (): void => {
     this.shareOpen = false;
   };
@@ -440,6 +442,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
     this.renderer = res.renderer;
     this.syncTransport = res.sync;
     this.canLiveHtmlInCanvas = Boolean(res.renderer?.supportsHtmlInCanvas && supportsLiveHtmlInCanvas(this.canvasEl));
+    res.renderer?.setLiveWidgetsYielded?.(this.liveWidgetsYielded);
     this.widgetBindings.syncOverlayCanvas(res.renderer);
   }
 
