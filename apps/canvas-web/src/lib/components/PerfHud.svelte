@@ -182,35 +182,9 @@
           <span>{`Input P95: ${stats.p95InputMs.toFixed(1)}ms`}</span>
           <span>{`Budget: ${stats.budgetMs.toFixed(1)}ms`}</span>
         </div>
-        {#if recentHitches.length === 0}
-          <p class="mt-2 text-2xs text-muted-foreground">No hitches over budget in current window.</p>
-        {:else}
-          <ul class="mt-2 flex max-h-72 flex-col gap-1 overflow-y-auto">
-            {#each recentHitches as h (h.tsMs)}
-              <li class="flex flex-col rounded-sm bg-muted/40 px-1.5 py-1 text-2xs">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="font-medium text-foreground">{h.gesture}</span>
-                  <span class="font-semibold text-destructive">{h.gapMs.toFixed(1)}ms</span>
-                </div>
-                <div class="flex flex-wrap items-center gap-x-2 text-muted-foreground">
-                  <span>{`in ${h.inputMs.toFixed(1)}`}</span>
-                  <span>{`wasm ${h.wasmMs.toFixed(1)}`}</span>
-                  <span>{`gpu ${h.gpuMs.toFixed(1)}`}</span>
-                  <span>{`z${h.zoom.toFixed(1)}`}</span>
-                </div>
-                {#if h.renderPhase}
-                  <div class="truncate text-muted-foreground">GPU: {h.renderPhase}</div>
-                {/if}
-                {#if h.loafScript}
-                  <div class="truncate text-muted-foreground">LoAF: {h.loafScript}</div>
-                {/if}
-              </li>
-            {/each}
-          </ul>
-        {/if}
         <div
           data-perf-popover-footer
-          class="mt-2 flex items-center justify-between gap-2 border-t border-border pt-1.5"
+          class="mt-2 flex items-center justify-between gap-2 border-y border-border py-1.5"
         >
           <div class="flex items-center gap-1">
             {#if onOpenStressPreset}
@@ -252,6 +226,32 @@
             Clear
           </button>
         </div>
+        {#if recentHitches.length === 0}
+          <p class="mt-2 text-2xs text-muted-foreground">No hitches over budget in current window.</p>
+        {:else}
+          <ul class="mt-2 flex max-h-72 flex-col gap-1 overflow-y-auto">
+            {#each recentHitches as h (h.tsMs)}
+              <li class="flex flex-col rounded-sm bg-muted/40 px-1.5 py-1 text-2xs">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-medium text-foreground">{h.gesture}</span>
+                  <span class="font-semibold text-destructive">{h.gapMs.toFixed(1)}ms</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-x-2 text-muted-foreground">
+                  <span>{`in ${h.inputMs.toFixed(1)}`}</span>
+                  <span>{`wasm ${h.wasmMs.toFixed(1)}`}</span>
+                  <span>{`gpu ${h.gpuMs.toFixed(1)}`}</span>
+                  <span>{`z${h.zoom.toFixed(1)}`}</span>
+                </div>
+                {#if h.renderPhase}
+                  <div class="truncate text-muted-foreground">GPU: {h.renderPhase}</div>
+                {/if}
+                {#if h.loafScript}
+                  <div class="truncate text-muted-foreground">LoAF: {h.loafScript}</div>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        {/if}
       </div>
     {/if}
   </div>

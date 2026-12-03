@@ -123,6 +123,34 @@ struct PerfHudPillView: View {
 
       Divider()
 
+      HStack(spacing: 8) {
+        #if DEBUG
+          if let session {
+            stressPresetButton(
+              preset: .standard,
+              label: session.activeStressPreset == .standard ? "Reset 1x" : "Stress 1x",
+              activePreset: session.activeStressPreset,
+              onOpen: { session.openStressPreset($0) }
+            )
+            stressPresetButton(
+              preset: .mega,
+              label: session.activeStressPreset == .mega ? "Reset 10x" : "Mega 10x",
+              activePreset: session.activeStressPreset,
+              onOpen: { session.openStressPreset($0) }
+            )
+          }
+        #endif
+        Spacer()
+        Button("Clear") {
+          bridge.resetPerfMetrics()
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .accessibilityIdentifier("perf-clear-btn")
+      }
+
+      Divider()
+
       if bridge.recentHitches.isEmpty {
         Text("No hitches over \(String(format: "%.1f", bridge.budgetMs))ms budget.")
           .font(.caption)
@@ -156,34 +184,6 @@ struct PerfHudPillView: View {
           }
         }
         .frame(maxHeight: 240)
-      }
-
-      Divider()
-
-      HStack(spacing: 8) {
-        #if DEBUG
-          if let session {
-            stressPresetButton(
-              preset: .standard,
-              label: session.activeStressPreset == .standard ? "Reset 1x" : "Stress 1x",
-              activePreset: session.activeStressPreset,
-              onOpen: { session.openStressPreset($0) }
-            )
-            stressPresetButton(
-              preset: .mega,
-              label: session.activeStressPreset == .mega ? "Reset 10x" : "Mega 10x",
-              activePreset: session.activeStressPreset,
-              onOpen: { session.openStressPreset($0) }
-            )
-          }
-        #endif
-        Spacer()
-        Button("Clear") {
-          bridge.resetPerfMetrics()
-        }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .accessibilityIdentifier("perf-clear-btn")
       }
     }
     .padding(12)
