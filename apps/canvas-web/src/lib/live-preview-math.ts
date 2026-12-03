@@ -19,7 +19,7 @@ function appendMathRuns(box: HTMLElement, laid: MathLayout, zoom: number): void 
       ? "font-mono text-destructive"
       : run.is_mono
         ? "font-mono text-foreground"
-        : "font-prose text-foreground";
+        : "font-serif text-foreground";
     span.className = `pointer-events-none absolute whitespace-pre leading-none ${fontClass}${run.italic ? " italic" : ""}`;
     span.style.left = `${run.x * zoom}px`;
     span.style.top = `${run.y * zoom}px`;
