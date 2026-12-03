@@ -196,20 +196,20 @@ fn fs_mesh(in: MeshVSOut) -> @location(0) vec4<f32> {
   let depth_w = mix(0.86 + 0.14 * z_norm, 0.82 + 0.18 * z_norm, awake);
   let sh_mult_w = clamp(1.0 - mix(0.28, 0.38, awake) * cast_sh - mix(0.12, 0.16, awake) * crease_sh, 0.36, 1.0);
   let over_rim_w = smoothstep(0.45, 0.92, 1.0 - nv) * has_under * mix(0.05, 0.12, awake);
-  // Analytic screen-pixel distance inward from the 3D cylinder silhouette edge (Liquid Glass rim).
+  // Analytic screen-pixel distance inward from the 3D cylinder silhouette edge (shared Liquid Glass rim).
   let sin_t = sqrt(max(0.0, 1.0 - nv * nv));
   let r_px = in.tubeR / max(inst.info.w, 1e-4);
   let edge_px = r_px * (1.0 - sin_t);
   let rim_w_px = max(0.5, min(mix(3.30, 3.80, awake), r_px * 0.44));
-  let glass_lip_w = 1.0 - smoothstep(rim_w_px * 0.10, rim_w_px, edge_px);
+  let glass_lip = 1.0 - smoothstep(rim_w_px * 0.10, rim_w_px, edge_px);
   let n_xy = N.xy / max(length(N.xy), 1e-4);
   let l_xy = normalize(L.xy);
   let diag_align = abs(dot(n_xy, l_xy));
-  let rim_dir_w = 0.52 + 0.48 * pow(diag_align, 1.6);
-  let glass_rim_w = glass_lip_w * rim_dir_w * mix(0.92, 1.00, awake);
+  let rim_dir = 0.52 + 0.48 * pow(diag_align, 1.6);
+  let glass_rim = glass_lip * rim_dir * mix(0.92, 1.00, awake);
   let spec_w_rest = pow(ndoth, 56.0) * 0.18 * (1.0 - awake) * (1.0 - 0.50 * cast_sh);
   let body_w = clamp((diffuse_w + spec_w_satin + spec_w_rest + spec_w_gloss + bounce_w) * depth_w * sh_mult_w + over_rim_w, 0.0, 1.0) * mix(0.76, 1.0, awake);
-  let lum_w = clamp(mix(body_w, 1.0, glass_rim_w * (1.0 - 0.15 * cast_sh)), 0.0, 1.0);
+  let lum_w = clamp(mix(body_w, 1.0, glass_rim * (1.0 - 0.15 * cast_sh)), 0.0, 1.0);
   let under_w = clamp(-z_norm, 0.0, 1.0);
   let alpha_w = clamp(1.0 - 0.14 * (0.30 * under_w + 0.70 * cast_sh), 0.82, 1.0) * (0.96 + 0.04 * awake);
 
@@ -221,17 +221,11 @@ fn fs_mesh(in: MeshVSOut) -> @location(0) vec4<f32> {
   let depth_b = mix(clamp(0.72 + 0.30 * z_norm, 0.34, 1.04), clamp(0.60 + 0.48 * z_norm, 0.14, 1.08), awake);
   let sh_mult_b = clamp(1.0 - mix(0.68, 0.86, awake) * cast_sh - mix(0.22, 0.30, awake) * crease_sh, 0.015, 1.0);
   let over_rim_b = smoothstep(0.42, 0.92, 1.0 - nv) * has_under * mix(0.18, 0.46, awake);
-  let obs_outer_px = max(0.3, min(1.1, r_px * 0.18));
-  let obs_inner_px = max(obs_outer_px + 0.5, min(mix(4.785, 5.51, awake), r_px * 0.58));
-  let obs_mid_px = obs_outer_px + (obs_inner_px - obs_outer_px) * 0.30;
-  let obs_bevel = (1.0 - smoothstep(obs_mid_px, obs_inner_px, edge_px))
-                * smoothstep(0.0, obs_outer_px, edge_px);
-  let obs_rim_dir = 0.35 + 0.65 * pow(diag_align, 1.5);
-  let glass_rim_b = obs_bevel * obs_rim_dir * mix(0.60, 0.76, awake) * (1.0 - 0.35 * cast_sh);
-  let spec_b_rest = pow(ndoth, 52.0) * 0.22 * (1.0 - awake) * (1.0 - 0.85 * cast_sh);
-  let lum_b = clamp((diff_b + spec_b_broad + rim_b) * depth_b * sh_mult_b
-                    + (spec_b_sharp + spec_b_rest) * (0.30 + 0.70 * depth_b) * sh_mult_b
-                    + over_rim_b + glass_rim_b, 0.0, 0.90);
+  let spec_b_rest = pow(ndoth, 52.0) * 0.18 * (1.0 - awake) * (1.0 - 0.85 * cast_sh);
+  let body_b = clamp((diff_b + 0.14 + spec_b_broad + rim_b * 0.45) * depth_b * sh_mult_b
+                     + (spec_b_sharp + spec_b_rest) * (0.30 + 0.70 * depth_b) * sh_mult_b
+                     + over_rim_b * 0.45, 0.0, 0.88);
+  let lum_b = clamp(mix(body_b, 0.0, glass_rim), 0.0, 1.0);
 
   let lum = mix(lum_w, lum_b, obsMix);
   let alpha = mix(alpha_w, 1.0, obsMix);

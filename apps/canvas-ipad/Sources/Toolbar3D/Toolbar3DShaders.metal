@@ -463,15 +463,15 @@ fragment float4 fs_toolbar_mesh(
   float r_px = in.tubeR / max(inst.info.w, 1e-4f);
   float edge_px = r_px * (1.0f - sin_t);
   float rim_w_px = max(0.5f, min(mix(3.30f, 3.80f, awake), r_px * 0.44f));
-  float glass_lip_w = 1.0f - smoothstep(rim_w_px * 0.10f, rim_w_px, edge_px);
+  float glass_lip = 1.0f - smoothstep(rim_w_px * 0.10f, rim_w_px, edge_px);
   float2 n_xy = N.xy / max(length(N.xy), 1e-4f);
   float2 l_xy = normalize(L.xy);
   float diag_align = abs(dot(n_xy, l_xy));
-  float rim_dir_w = 0.52f + 0.48f * pow(diag_align, 1.6f);
-  float glass_rim_w = glass_lip_w * rim_dir_w * mix(0.92f, 1.00f, awake);
+  float rim_dir = 0.52f + 0.48f * pow(diag_align, 1.6f);
+  float glass_rim = glass_lip * rim_dir * mix(0.92f, 1.00f, awake);
   float spec_w_rest = pow(ndoth, 56.0f) * 0.18f * (1.0f - awake) * (1.0f - 0.50f * cast_sh);
   float body_w = clamp((diffuse_w + spec_w_satin + spec_w_rest + spec_w_gloss + bounce_w) * depth_w * sh_mult_w + over_rim_w, 0.0f, 1.0f) * mix(0.76f, 1.0f, awake);
-  float lum_w = clamp(mix(body_w, 1.0f, glass_rim_w * (1.0f - 0.15f * cast_sh)), 0.0f, 1.0f);
+  float lum_w = clamp(mix(body_w, 1.0f, glass_rim * (1.0f - 0.15f * cast_sh)), 0.0f, 1.0f);
   float under_w = clamp(-z_norm, 0.0f, 1.0f);
   float alpha_w = clamp(1.0f - 0.14f * (0.30f * under_w + 0.70f * cast_sh), 0.82f, 1.0f) * (0.96f + 0.04f * awake);
 
@@ -483,16 +483,11 @@ fragment float4 fs_toolbar_mesh(
   float depth_b = mix(clamp(0.72f + 0.30f * z_norm, 0.34f, 1.04f), clamp(0.60f + 0.48f * z_norm, 0.14f, 1.08f), awake);
   float sh_mult_b = clamp(1.0f - mix(0.68f, 0.86f, awake) * cast_sh - mix(0.22f, 0.30f, awake) * crease_sh, 0.015f, 1.0f);
   float over_rim_b = smoothstep(0.42f, 0.92f, 1.0f - nv) * has_under * mix(0.18f, 0.46f, awake);
-  float obs_outer_px = max(0.3f, min(1.1f, r_px * 0.18f));
-  float obs_inner_px = max(obs_outer_px + 0.5f, min(mix(4.785f, 5.51f, awake), r_px * 0.58f));
-  float obs_mid_px = obs_outer_px + (obs_inner_px - obs_outer_px) * 0.30f;
-  float obs_bevel = (1.0f - smoothstep(obs_mid_px, obs_inner_px, edge_px)) * smoothstep(0.0f, obs_outer_px, edge_px);
-  float obs_rim_dir = 0.35f + 0.65f * pow(diag_align, 1.5f);
-  float glass_rim_b = obs_bevel * obs_rim_dir * mix(0.60f, 0.76f, awake) * (1.0f - 0.35f * cast_sh);
-  float spec_b_rest = pow(ndoth, 52.0f) * 0.22f * (1.0f - awake) * (1.0f - 0.85f * cast_sh);
-  float lum_b = clamp((diff_b + spec_b_broad + rim_b) * depth_b * sh_mult_b
-                      + (spec_b_sharp + spec_b_rest) * (0.30f + 0.70f * depth_b) * sh_mult_b
-                      + over_rim_b + glass_rim_b, 0.0f, 0.90f);
+  float spec_b_rest = pow(ndoth, 52.0f) * 0.18f * (1.0f - awake) * (1.0f - 0.85f * cast_sh);
+  float body_b = clamp((diff_b + 0.14f + spec_b_broad + rim_b * 0.45f) * depth_b * sh_mult_b
+                       + (spec_b_sharp + spec_b_rest) * (0.30f + 0.70f * depth_b) * sh_mult_b
+                       + over_rim_b * 0.45f, 0.0f, 0.88f);
+  float lum_b = clamp(mix(body_b, 0.0f, glass_rim), 0.0f, 1.0f);
 
   float lum = mix(lum_w, lum_b, obsMix);
   float alpha = mix(alpha_w, 1.0f, obsMix);
