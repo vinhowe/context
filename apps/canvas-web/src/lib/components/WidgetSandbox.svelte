@@ -106,7 +106,11 @@
       stopRepaintObs?.();
       const id = p.widget.node_id;
       const host = p.liveCanvasHost;
-      stopRepaintObs = attachLiveIframeRepaintObservers(el, () => host.notifyRepaint(id));
+      stopRepaintObs = attachLiveIframeRepaintObservers(
+        el,
+        () => host.notifyRepaint(id),
+        () => host.notifyInteracted(id),
+      );
       isReady = true;
       host.setElementReady?.(id, true);
       return;
@@ -211,7 +215,7 @@
   });
 
   const activityTier = $derived<DrawableActivityTier>(
-    p.widget.is_interacting || p.widget.is_selected || pointerActive ? "active" : "background",
+    p.widget.is_interacting || pointerActive ? "active" : "background",
   );
 
   // invariant-ignore: no-unreasoned-effect -- updates per-widget active/background scheduling tier in WebGPU HtmlInCanvasPool

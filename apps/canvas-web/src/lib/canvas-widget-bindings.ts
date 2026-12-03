@@ -54,6 +54,17 @@ function findTapTargetWidget(
   );
 }
 
+function blurActiveWidgetElement(exceptNodeId?: string): void {
+  if (typeof document === "undefined") return;
+  const activeEl = document.activeElement;
+  if (!(activeEl instanceof HTMLElement)) return;
+  const widgetId =
+    activeEl.getAttribute("data-widget-sandbox") ??
+    activeEl.closest("[data-widget-drawable]")?.getAttribute("data-widget-drawable") ??
+    null;
+  if (widgetId && widgetId !== exceptNodeId) activeEl.blur();
+}
+
 function createSelectedWidgetTapActivator(opts: {
   getCanvasEl: () => HTMLCanvasElement | undefined;
   isSelectReady: () => boolean;
@@ -70,6 +81,7 @@ function createSelectedWidgetTapActivator(opts: {
   return {
     onpointerdown(e: PointerEvent): void {
       pending = null;
+      blurActiveWidgetElement();
       opts.arbiter.beginCanvasPointer(e.pointerId);
       if (!opts.isSelectReady() || !isPlainPrimaryPointer(e)) return;
       const view = opts.getWidgetView();
@@ -180,6 +192,7 @@ export interface LiveHtmlInCanvasHost {
   setElementTier: (nodeId: string, tier: DrawableActivityTier) => void;
   notifySliceChanged: (nodeId: string, uvRect: LiveDrawableUvRect) => void;
   notifyRepaint: (nodeId: string) => void;
+  notifyInteracted: (nodeId: string) => void;
 }
 
 export interface CanvasWidgetBindings {
@@ -275,7 +288,10 @@ function buildBoundWidgetController(
   });
 }
 
-function buildLiveCanvasHost(deps: CanvasWidgetBindingDeps): LiveHtmlInCanvasHost {
+function buildLiveCanvasHost(
+  deps: CanvasWidgetBindingDeps,
+  onInteracted: (nodeId: string) => void,
+): LiveHtmlInCanvasHost {
   return {
     getCanvasEl: deps.getCanvasEl,
     registerElement: (nodeId, element, opts) => deps.getRenderer()?.registerLiveWidgetElement?.(nodeId, element, opts),
@@ -284,6 +300,25 @@ function buildLiveCanvasHost(deps: CanvasWidgetBindingDeps): LiveHtmlInCanvasHos
     setElementTier: (nodeId, tier) => deps.getRenderer()?.setLiveWidgetTier?.(nodeId, tier),
     notifySliceChanged: (nodeId, uvRect) => deps.getRenderer()?.setLiveWidgetSlice?.(nodeId, uvRect),
     notifyRepaint: (nodeId) => deps.getRenderer()?.notifyLiveWidgetRepaint?.(nodeId),
+    notifyInteracted: onInteracted,
+  };
+}
+
+function createWidgetInteractionHandler(
+  deps: CanvasWidgetBindingDeps,
+  getLatestView: () => WidgetViewState,
+  widgetCtrl: WidgetController,
+): (nodeId: string) => void {
+  return (nodeId) => {
+    blurActiveWidgetElement(nodeId);
+    const active = getLatestView().active;
+    if (active !== null && active.node_id !== nodeId) widgetCtrl.deactivate();
+    if (!deps.getSelectedIds().some((id) => id !== nodeId)) return;
+    const bridge = deps.getBridge();
+    const el = deps.getCanvasEl();
+    if (!bridge || !el) return;
+    bridge.runActionWithSource("edit.clear_selection", "canvas", el.clientWidth, el.clientHeight);
+    deps.onOverlayChanged();
   };
 }
 
@@ -299,6 +334,7 @@ export function createCanvasWidgetBindings(deps: CanvasWidgetBindingDeps): Canva
       .getLiveFrames()
       ?.syncWidgets(next.widgets, next.active?.node_id ?? null, deps.isActive(), deps.isCameraMoving?.() ?? false);
   });
+  const handleWidgetInteracted = createWidgetInteractionHandler(deps, () => latestView, widgetCtrl);
   const arbiter = new CanvasGestureArbiter({ onActiveChange: deps.onCanvasPointerActive });
   const widgetTap = createSelectedWidgetTapActivator({
     getCanvasEl: deps.getCanvasEl,
@@ -315,7 +351,7 @@ export function createCanvasWidgetBindings(deps: CanvasWidgetBindingDeps): Canva
     widgetDrag,
     widgetTap,
     onWidgetWheel: (widget, wheel) => forwardWidgetWheel(deps.getCanvasEl(), readOrigin(), widget, wheel),
-    liveCanvasHost: buildLiveCanvasHost(deps),
+    liveCanvasHost: buildLiveCanvasHost(deps, handleWidgetInteracted),
     attachGestureRoot: (el) => arbiter.attachRoot(el),
     resetGestures: () => arbiter.reset(),
     setOverlayCanvas: (el) => {

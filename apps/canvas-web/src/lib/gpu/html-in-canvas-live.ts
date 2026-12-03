@@ -202,7 +202,11 @@ export function syncLiveDrawableGeometry(
  * Observe DOM mutations and pointer/input/scroll events inside a same-origin `<iframe drawable>` so every
  * hover, click, toggle, scroll, or animation schedules a coalesced WebGPU texture repaint.
  */
-export function attachLiveIframeRepaintObservers(iframe: HTMLIFrameElement, onRepaint: () => void): () => void {
+export function attachLiveIframeRepaintObservers(
+  iframe: HTMLIFrameElement,
+  onRepaint: () => void,
+  onPointerDown?: () => void,
+): () => void {
   let doc: Document | null = null;
   let win: Window | null = null;
   try {
@@ -227,6 +231,7 @@ export function attachLiveIframeRepaintObservers(iframe: HTMLIFrameElement, onRe
   for (const type of ["pointerdown", "pointerup", "pointerleave", "input", "change", "keydown", "scroll"]) {
     win.addEventListener(type, schedule, opts);
   }
+  if (onPointerDown) win.addEventListener("pointerdown", onPointerDown, opts);
   let mo: MutationObserver | null = null;
   if (typeof MutationObserver !== "undefined") {
     mo = new MutationObserver(schedule);
