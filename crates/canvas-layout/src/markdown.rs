@@ -121,7 +121,7 @@ impl CardLayout {
         let Some((_, hit)) = best else {
             return markdown.encode_utf16().count();
         };
-        let raw_frac = if hit.rect.width > 1.0 {
+        let raw_frac = if hit.rect.width > 1.0 && local_x.is_finite() && hit.rect.x.is_finite() {
             ((local_x - hit.rect.x) / hit.rect.width).clamp(0.0, 1.0)
         } else {
             0.0

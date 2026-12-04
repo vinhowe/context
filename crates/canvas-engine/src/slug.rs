@@ -606,13 +606,9 @@ fn emit_band_headers(
         } else {
             bucket.sort_by(|a, b| b.max_y.total_cmp(&a.max_y));
         }
-        let offset = u32::try_from(list_base.saturating_add(flat_indices.len())).ok()?;
+        let list_offset = u32::try_from(list_base.saturating_add(flat_indices.len())).ok()?;
         let count = u32::try_from(bucket.len()).ok()?;
-        SlugBand {
-            list_offset: offset,
-            count,
-        }
-        .push_to(slug_bands);
+        SlugBand { list_offset, count }.push_to(slug_bands);
         flat_indices.extend(bucket.iter().map(|b| b.global_idx));
     }
     Some(())
@@ -622,9 +618,13 @@ fn emit_band_headers(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss,
-    reason = "norm clamped 0..1 for band index"
+    reason = "finite norm clamped 0..1 for band index"
 )]
 fn band_index_for(val: f32, min_val: f32, extent: f32, band_count: usize) -> usize {
-    let norm = ((val - min_val) / extent).clamp(0.0, 0.999_999);
+    let raw = (val - min_val) / extent;
+    if !raw.is_finite() {
+        return 0;
+    }
+    let norm = raw.clamp(0.0, 0.999_999);
     ((norm * band_count as f32).floor() as usize).min(band_count.saturating_sub(1))
 }
