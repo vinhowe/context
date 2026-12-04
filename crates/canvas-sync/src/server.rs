@@ -210,7 +210,10 @@ impl SyncServerState {
 
     /// Invert every patch committed under `turn` in reverse order (1-click AI-turn undo).
     pub fn undo_agent_turn(&mut self, op_id: OpId, turn: &AgentTurnId) -> PushOutcome {
-        let Some(patches) = self.agent_turns.remove(turn) else {
+        if let Some(existing) = self.applied_ops.get(&op_id) {
+            return PushOutcome::IdempotentAck(committed_msg(existing));
+        }
+        let Some(patches) = self.agent_turns.get(turn) else {
             return PushOutcome::Rejected(SyncServerMsg::Rejected {
                 op_id,
                 reason: format!("unknown agent turn: {}", turn.0),
@@ -221,7 +224,7 @@ impl SyncServerState {
         for patch in patches.iter().rev() {
             ops.extend(patch.inverse.iter().cloned());
         }
-        for patch in &patches {
+        for patch in patches {
             inverse.extend(patch.ops.iter().cloned());
         }
         let undo_patch = AtomicPatch {
@@ -229,6 +232,10 @@ impl SyncServerState {
             inverse,
             agent_turn: None,
         };
+        if let Err(reason) = validate_patch_geometry(&undo_patch) {
+            return PushOutcome::Rejected(SyncServerMsg::Rejected { op_id, reason });
+        }
+        let _ = self.agent_turns.remove(turn);
         self.handle_push(op_id, undo_patch)
     }
 

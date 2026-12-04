@@ -190,12 +190,14 @@ impl LoroTextCrdt {
             });
 
         let changed = self.import_b64(b64)?;
+        let after_text = self.get_text(active_key);
+        let after_utf16_len: usize = after_text.chars().map(char::len_utf16).sum();
         let next_caret = cursor
             .and_then(|c| self.doc.get_cursor_pos(&c).ok())
-            .map_or(caret_utf16, |pos| {
-                let after_text = self.get_text(active_key);
-                unicode_to_utf16_offset(&after_text, pos.current.pos)
-            });
+            .map_or_else(
+                || caret_utf16.min(after_utf16_len),
+                |pos| unicode_to_utf16_offset(&after_text, pos.current.pos),
+            );
         Ok((changed, next_caret))
     }
 

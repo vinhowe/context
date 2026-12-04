@@ -163,7 +163,7 @@ fn wire_to_node(wire: WireNode) -> Result<Node, String> {
                 serde_json::from_str(&ink.extra_json)
                     .map_err(|e| format!("decode ink extra json failed: {e}"))?
             };
-            Ok(Node {
+            let node = Node {
                 id: NodeId(ink.id),
                 parent: ink.parent.map(NodeId),
                 bounds: Rect::new(ink.bounds[0], ink.bounds[1], ink.bounds[2], ink.bounds[3]),
@@ -181,7 +181,11 @@ fn wire_to_node(wire: WireNode) -> Result<Node, String> {
                     ocr_updated_at_ms: ink.ocr_updated_at_ms,
                 }),
                 extra,
-            })
+            };
+            if !node.has_valid_geometry() {
+                return Err("corrupt binary ink node geometry".to_owned());
+            }
+            Ok(node)
         }
     }
 }
@@ -375,5 +379,58 @@ mod tests {
         bomb.extend_from_slice(&u32::MAX.to_le_bytes());
         bomb.extend_from_slice(&[0u8; 8]);
         assert!(decode_snapshot_bin(&bomb).is_err());
+    }
+
+    #[test]
+    fn canv1_rejects_corrupt_wire_ink_columns_extra_json_and_non_finite_floats() {
+        let pack = |nodes: Vec<WireNode>| {
+            let raw = postcard::to_allocvec(&WireSnapshot {
+                board_id: "b".to_owned(),
+                server_seq: 1,
+                nodes,
+                acked_ops: Vec::new(),
+                text_snapshot_b64: None,
+            })
+            .unwrap();
+            let mut out = Vec::from(&b"CANV\x01"[..]);
+            out.extend_from_slice(&lz4_flex::block::compress_prepend_size(&raw));
+            out
+        };
+        let base_ink = || WireInkNode {
+            id: "i1".to_owned(),
+            parent: None,
+            bounds: [0.0, 0.0, 40.0, 20.0],
+            rotation_rad: 0.0,
+            z_order: "a0".to_owned(),
+            extra_json: String::new(),
+            origin: [0.0, 0.0],
+            created_at_ms: 1,
+            color: [0.2, 0.0, 0.0, 1.0],
+            base_width: 2.0,
+            dx: vec![0.0, 5.0],
+            dy: vec![0.0, 5.0],
+            dt_ms: vec![0, 4],
+            pressure: vec![0.5, 0.5],
+            tilt_x: vec![0.0, 0.0],
+            tilt_y: vec![0.0, 0.0],
+            ocr_text: None,
+            ocr_confidence: None,
+            ocr_lang: None,
+            ocr_updated_at_ms: None,
+        };
+
+        let mut mismatch = base_ink();
+        mismatch.dy.pop();
+        assert!(decode_snapshot_bin(&pack(vec![WireNode::Ink(Box::new(mismatch))])).is_err());
+
+        let mut bad_extra = base_ink();
+        bad_extra.extra_json = "{not-json".to_owned();
+        assert!(decode_snapshot_bin(&pack(vec![WireNode::Ink(Box::new(bad_extra))])).is_err());
+
+        let mut nan_bounds = base_ink();
+        nan_bounds.bounds[0] = f64::NAN;
+        assert!(decode_snapshot_bin(&pack(vec![WireNode::Ink(Box::new(nan_bounds))])).is_err());
+
+        assert!(decode_snapshot_bin(&pack(vec![WireNode::Json("{bad".to_owned())])).is_err());
     }
 }
