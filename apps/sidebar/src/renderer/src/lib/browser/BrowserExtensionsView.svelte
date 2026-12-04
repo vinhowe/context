@@ -23,14 +23,6 @@
     extensions.find((e) => e.id === selectedId) ?? extensions[0] ?? null,
   );
 
-  // invariant-ignore: no-unreasoned-effect -- keeps a valid extension selected when the installed list changes
-  $effect(() => {
-    if (!selectedId && extensions[0]) selectedId = extensions[0].id;
-    else if (selectedId && !extensions.some((e) => e.id === selectedId)) {
-      selectedId = extensions[0]?.id ?? null;
-    }
-  });
-
   async function runBusy(id: string, fn: () => Promise<unknown>): Promise<void> {
     busyId = id;
     try {

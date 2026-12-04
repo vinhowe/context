@@ -20,16 +20,11 @@
   const KINDS: readonly Kind[] = ["tab", "window", "screen"];
 
   let activeKind = $state<Kind>("tab");
-  let selectedId = $state<string | null>(null);
+  let pickedId = $state<string | null>(null);
   let shareAudio = $state(true);
 
   const visible = $derived(items.filter((i) => i.kind === activeKind));
-
-  // invariant-ignore: no-unreasoned-effect -- keeps a valid item selected when switching source category tabs
-  $effect(() => {
-    const first = visible[0]?.id ?? null;
-    if (!visible.some((i) => i.id === selectedId)) selectedId = first;
-  });
+  const selectedId = $derived(visible.some((i) => i.id === pickedId) ? pickedId : (visible[0]?.id ?? null));
 
   function cancel(): void {
     onAction({ type: "display-media", requestId, pick: null });
@@ -104,7 +99,7 @@
               "flex flex-col gap-1.5 overflow-hidden rounded-panel border p-1.5 text-left transition-colors outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30",
               selectedId === item.id ? "border-ring bg-secondary/70" : "border-border bg-background hover:bg-muted/50",
             )}
-            onclick={() => (selectedId = item.id)}
+            onclick={() => (pickedId = item.id)}
             ondblclick={confirmShare}
           >
             <div class="flex h-24 w-full items-center justify-center overflow-hidden rounded-control bg-muted">

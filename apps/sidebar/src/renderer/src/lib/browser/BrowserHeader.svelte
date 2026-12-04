@@ -26,12 +26,7 @@
   const activeDownloads = $derived(store.activeDownloadCount);
   const totalDownloads = $derived(store.snapshot.downloads.length);
   const downloadBadge = $derived(activeDownloads > 0 ? activeDownloads : totalDownloads);
-
-  // invariant-ignore: no-unreasoned-effect -- reflects navigated tab URL into address input when user is not editing
-  $effect(() => {
-    const url = active?.url ?? "";
-    if (!editing) draftUrl = url;
-  });
+  const displayUrl = $derived(editing ? draftUrl : (active?.url ?? ""));
 
   // invariant-ignore: no-unreasoned-effect -- focuses and selects address bar input in response to Cmd+L shortcut signal
   $effect(() => {
@@ -50,7 +45,7 @@
 
   function submitUrl(event: SubmitEvent): void {
     event.preventDefault();
-    store.navigate(draftUrl);
+    store.navigate(displayUrl);
     editing = false;
     addressEl?.blur();
   }
@@ -132,7 +127,7 @@
     </span>
     <input
       bind:this={addressEl}
-      bind:value={draftUrl}
+      value={displayUrl}
       type="text"
       spellcheck="false"
       autocomplete="off"
@@ -142,18 +137,20 @@
         "h-full min-w-0 flex-1 bg-transparent px-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground",
         draftPlaceholder("browser.header.address_placeholder"),
       )}
+      oninput={(e) => {
+        draftUrl = e.currentTarget.value;
+      }}
       onfocus={() => {
+        draftUrl = active?.url ?? "";
         editing = true;
         addressEl?.select();
       }}
       onblur={() => {
         editing = false;
-        draftUrl = active?.url ?? "";
       }}
       onkeydown={(e) => {
         if (e.key === "Escape") {
           editing = false;
-          draftUrl = active?.url ?? "";
           addressEl?.blur();
         }
       }}
