@@ -23,6 +23,14 @@ interface LiveFrameTextureEntry {
   seq: number;
 }
 
+function closeVideoFrame(videoFrame: VideoFrame): void {
+  try {
+    videoFrame.close();
+  } catch {
+    // Ignore close errors on already-closed or detached VideoFrames.
+  }
+}
+
 function destroyEntryTextures(entry: LiveFrameTextureEntry): void {
   entry.base?.texture.destroy();
   entry.base = null;
@@ -103,25 +111,38 @@ export class LiveFrameTexturePool {
 
   /** Zero-copy GPU-to-GPU upload from an Electron `sharedTexture` `VideoFrame` (IOSurface / DXGI / DMA-BUF). */
   uploadVideoFrame(frameId: string, videoFrame: VideoFrame, seq: number, uvRect?: LiveDrawableUvRect): boolean {
+    let createdEntry = false;
     try {
-      const width = videoFrame.displayWidth || videoFrame.codedWidth;
-      const height = videoFrame.displayHeight || videoFrame.codedHeight;
-      if (this.disposed || !this.isValidDims(width, height)) return false;
+      const dims = this.readFrameDims(videoFrame);
+      if (this.disposed || !dims) return false;
       const existing = this.entries.get(frameId);
       if (existing && seq < existing.seq) return false;
+      createdEntry = !existing;
       const entry = this.touchOrCreateEntry(frameId, existing);
-      this.commitVideoFrame(entry, videoFrame, { width, height, uvRect });
+      this.commitVideoFrame(entry, videoFrame, { width: dims.width, height: dims.height, uvRect });
       entry.seq = seq;
       this.videoUploads += 1;
       this.onDirty?.();
       return true;
     } catch (err: unknown) {
+      if (createdEntry) this.deleteIfEmpty(frameId);
       this.failedUploads += 1;
       this.lastUploadError = err instanceof Error ? err.message : String(err);
       return false;
     } finally {
-      videoFrame.close();
+      closeVideoFrame(videoFrame);
     }
+  }
+
+  private readFrameDims(videoFrame: VideoFrame): { width: number; height: number } | null {
+    const width = videoFrame.displayWidth || videoFrame.codedWidth;
+    const height = videoFrame.displayHeight || videoFrame.codedHeight;
+    return this.isValidDims(width, height) ? { width, height } : null;
+  }
+
+  private deleteIfEmpty(frameId: string): void {
+    const current = this.entries.get(frameId);
+    if (current && !current.base && !current.detail) this.entries.delete(frameId);
   }
 
   private commitVideoFrame(
@@ -130,11 +151,18 @@ export class LiveFrameTexturePool {
     meta: { width: number; height: number; uvRect?: LiveDrawableUvRect | undefined },
   ): void {
     const isFull = !meta.uvRect || isFullUvRect(meta.uvRect);
-    const slot = this.ensureTextureSlot(isFull ? entry.base : entry.detail, meta.width, meta.height);
-    this.device.queue.copyExternalImageToTexture({ source: videoFrame }, { texture: slot.texture }, [
-      meta.width,
-      meta.height,
-    ]);
+    const prevSlot = isFull ? entry.base : entry.detail;
+    const { slot, fresh } = this.acquireTextureSlot(prevSlot, meta.width, meta.height);
+    try {
+      this.device.queue.copyExternalImageToTexture({ source: videoFrame }, { texture: slot.texture }, [
+        meta.width,
+        meta.height,
+      ]);
+    } catch (err: unknown) {
+      if (fresh) slot.texture.destroy();
+      throw err;
+    }
+    if (fresh) prevSlot?.texture.destroy();
     if (isFull) {
       entry.base = slot;
       entry.detail?.texture.destroy();
@@ -214,19 +242,23 @@ export class LiveFrameTexturePool {
     return entry;
   }
 
-  private ensureTextureSlot(existing: FrameTextureSlot | null, width: number, height: number): FrameTextureSlot {
-    if (existing?.width === width && existing.height === height) return existing;
-    existing?.texture.destroy();
+  private acquireTextureSlot(
+    existing: FrameTextureSlot | null,
+    width: number,
+    height: number,
+  ): { slot: FrameTextureSlot; fresh: boolean } {
+    if (existing?.width === width && existing.height === height) return { slot: existing, fresh: false };
     const texture = this.device.createTexture({
       size: [width, height],
       format: "rgba8unorm",
       usage: TEX_USAGE_SAMPLED | TEX_USAGE_COPY_DST | TEX_USAGE_RENDER_TARGET,
     });
-    return {
-      texture,
-      bindGroup: makeImageTextureBindGroup(this.device, this.pipeline, this.sampler, texture),
-      width,
-      height,
-    };
+    try {
+      const bindGroup = makeImageTextureBindGroup(this.device, this.pipeline, this.sampler, texture);
+      return { slot: { texture, bindGroup, width, height }, fresh: true };
+    } catch (err: unknown) {
+      texture.destroy();
+      throw err;
+    }
   }
 }

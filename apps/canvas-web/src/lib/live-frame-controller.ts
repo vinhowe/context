@@ -128,6 +128,32 @@ function buildSpecSignature(specs: readonly LiveAppFrameSpec[]): string {
     .join(";");
 }
 
+function closeVideoFrameSafely(videoFrame: VideoFrame): void {
+  try {
+    videoFrame.close();
+  } catch {
+    // Ignore close errors on already-closed VideoFrames.
+  }
+}
+
+function pruneRemovedFrames(
+  activeIds: ReadonlySet<string>,
+  settleTimers: Map<string, ReturnType<typeof setTimeout>>,
+  statuses: Map<string, LiveAppFrameStatus>,
+  onStatusChange: (statuses: ReadonlyMap<string, LiveAppFrameStatus>) => void,
+): void {
+  for (const id of [...settleTimers.keys()]) {
+    if (!activeIds.has(id)) cancelSettleTimer(settleTimers, id);
+  }
+  let removedStatus = false;
+  for (const id of [...statuses.keys()]) {
+    if (activeIds.has(id)) continue;
+    statuses.delete(id);
+    removedStatus = true;
+  }
+  if (removedStatus) onStatusChange(new Map(statuses));
+}
+
 function scheduleFrameAutoSnapshot(
   timers: Map<string, ReturnType<typeof setTimeout>>,
   bridge: LiveAppFrameBridge | null,
@@ -139,11 +165,14 @@ function scheduleFrameAutoSnapshot(
   const timer = setTimeout(() => {
     timers.delete(ctx.frameId);
     if (ctx.isDisposed()) return;
-    void bridge.captureSnapshot(ctx.frameId).then((dataUrl) => {
-      if (ctx.isDisposed() || !dataUrl) return;
-      deps.updateWidgetRuntime({ nodeId: ctx.frameId, snapshotDataUrl: dataUrl });
-      deps.onCommitUi();
-    });
+    void bridge
+      .captureSnapshot(ctx.frameId)
+      .then((dataUrl) => {
+        if (ctx.isDisposed() || !dataUrl) return;
+        deps.updateWidgetRuntime({ nodeId: ctx.frameId, snapshotDataUrl: dataUrl });
+        deps.onCommitUi();
+      })
+      .catch(() => undefined);
   }, SNAPSHOT_SETTLE_MS);
   timers.set(ctx.frameId, timer);
 }
@@ -186,8 +215,16 @@ export function createLiveFrameCoordinator(deps: LiveFrameCoordinatorDeps): Live
 
   const unsubVideo = bridge?.onFrameVideo((frame) => {
     const renderer = deps.getRenderer();
-    if (disposed || !renderer?.uploadLiveVideoFrame) return frame.videoFrame.close();
-    renderer.uploadLiveVideoFrame(frame.frameId, frame.videoFrame, frame.seq, frame.uvRect);
+    if (disposed || !renderer?.uploadLiveVideoFrame) {
+      closeVideoFrameSafely(frame.videoFrame);
+      return;
+    }
+    try {
+      renderer.uploadLiveVideoFrame(frame.frameId, frame.videoFrame, frame.seq, frame.uvRect);
+    } catch {
+      closeVideoFrameSafely(frame.videoFrame);
+      return;
+    }
     if (!frame.uvRect || isFullUvRect(frame.uvRect)) schedule(frame.frameId);
   });
 
@@ -199,6 +236,7 @@ export function createLiveFrameCoordinator(deps: LiveFrameCoordinatorDeps): Live
       const sig = buildSpecSignature(specs);
       if (sig === lastSpecSig) return;
       lastSpecSig = sig;
+      pruneRemovedFrames(ids, settleTimers, statuses, deps.onStatusChange);
       deps.getRenderer()?.retainLiveFrames?.(ids);
       bridge.syncFrames(specs);
     },
@@ -208,6 +246,7 @@ export function createLiveFrameCoordinator(deps: LiveFrameCoordinatorDeps): Live
       disposed = true;
       for (const timer of settleTimers.values()) clearTimeout(timer);
       settleTimers.clear();
+      statuses.clear();
       sliceById.clear();
       unsubVideo?.();
       unsubStatus?.();

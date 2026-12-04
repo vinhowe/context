@@ -349,4 +349,114 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
     assert.equal(mainAtt?.clearValue?.a, 1);
     assert.deepEqual(overlayAtt?.clearValue, { r: 0, g: 0, b: 0, a: 0 });
   });
+
+  void it("preserves prior live texture and destroys newly allocated texture when resize upload or bindGroup throws", () => {
+    const { device, pipeline, textures } = makeFakeDevice();
+    const pool = new LiveFrameTexturePool({ device, pipeline, sampler: {}, maxDim: 4096 });
+    const makeFrame = (w: number, h: number) =>
+      ({
+        displayWidth: w,
+        displayHeight: h,
+        codedWidth: w,
+        codedHeight: h,
+        close: () => undefined,
+      }) as unknown as VideoFrame;
+
+    // 1. First-frame failure must not leak an empty entry or an unowned GPU texture.
+    device.queue.copyExternalImageToTexture = () => {
+      throw new Error("copy boom");
+    };
+    assert.equal(pool.uploadVideoFrame("vf-new", makeFrame(320, 200), 1), false);
+    assert.equal(pool.stats().activeCount, 0);
+    assert.equal(textures.length, 1);
+    assert.equal(textures[0]?.destroyed, true);
+
+    // 2. Establish a valid base texture, then fail on a resized upload:
+    //    the replacement texture must be destroyed and the existing base texture must stay intact.
+    device.queue.copyExternalImageToTexture = () => undefined;
+    assert.equal(pool.uploadVideoFrame("vf-keep", makeFrame(320, 200), 1), true);
+    const baseTex = textures[1]!;
+    assert.equal(baseTex.destroyed, false);
+
+    device.queue.copyExternalImageToTexture = () => {
+      throw new Error("resize copy failed");
+    };
+    assert.equal(pool.uploadVideoFrame("vf-keep", makeFrame(640, 400), 2), false);
+    assert.equal(textures[2]?.destroyed, true);
+    assert.equal(baseTex.destroyed, false);
+    assert.equal(pool.resolve("vf-keep")?.liveTexture, baseTex);
+
+    // 3. Failure in createBindGroup destroys the newly created texture without corrupting baseTex.
+    device.queue.copyExternalImageToTexture = () => undefined;
+    device.createBindGroup = () => {
+      throw new Error("bindGroup failed");
+    };
+    assert.equal(pool.uploadVideoFrame("vf-keep", makeFrame(800, 500), 3), false);
+    assert.equal(textures[3]?.destroyed, true);
+    assert.equal(baseTex.destroyed, false);
+    pool.dispose();
+  });
+
+  void it("closes VideoFrames if renderer upload throws and prunes stale frame statuses when widgets disappear", () => {
+    const fake = makeFakeLiveBridge();
+    fake.bridge.captureSnapshot = () => Promise.reject(new Error("ipc gone"));
+    setCanvasHostConfig({ liveFrames: fake.bridge });
+    try {
+      let closed = 0;
+      let latestStatuses: ReadonlyMap<string, LiveAppFrameStatus> = new Map();
+      const coord = createLiveFrameCoordinator({
+        getRenderer: () =>
+          ({
+            backend: "webgpu",
+            render: () => undefined,
+            dispose: () => undefined,
+            uploadLiveVideoFrame: () => {
+              throw new Error("device lost mid-upload");
+            },
+            retainLiveFrames: () => undefined,
+          }) as const,
+        updateWidgetRuntime: () => true,
+        onStatusChange: (s) => {
+          latestStatuses = s;
+        },
+        onCommitUi: () => undefined,
+      });
+
+      const widget: VisibleWidget = {
+        node_id: "w-gone",
+        bundle_id: LIVE_APP_FRAME_BUNDLE_ID,
+        title: "App",
+        html: null,
+        state_json: '{"url":"http://localhost:5175"}',
+        snapshot_data_url: null,
+        summary: null,
+        error_message: null,
+        screen_x: 0,
+        screen_y: 0,
+        screen_width: 400,
+        screen_height: 300,
+        rotation_rad: 0,
+        zoom: 1,
+        is_selected: false,
+        is_interacting: false,
+      };
+      coord.syncWidgets([widget], null, true, false);
+      fake.hooks.status!({ frameId: "w-gone", url: "http://localhost:5175", phase: "live" });
+      assert.equal(latestStatuses.has("w-gone"), true);
+
+      const vf = {
+        close: () => {
+          closed += 1;
+        },
+      } as unknown as VideoFrame;
+      assert.doesNotThrow(() => fake.hooks.video!({ frameId: "w-gone", videoFrame: vf, seq: 1 }));
+      assert.equal(closed, 1);
+
+      coord.syncWidgets([], null, true, false);
+      assert.equal(latestStatuses.has("w-gone"), false);
+      coord.dispose();
+    } finally {
+      resetCanvasHostConfig();
+    }
+  });
 });
