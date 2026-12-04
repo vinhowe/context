@@ -2,7 +2,7 @@
  * Reactive layout state for `@context/agents`: collapsible sidebar preference, responsive
  * overlay drawer and single-pane issues breakpoints, and global Cmd+S / Ctrl+S / Esc handling.
  */
-import { hasBlockingModal, isEditingTarget } from "../keys/keyScope";
+import { hasBlockingModal, isEditingTarget } from "@context/ui/keys";
 import {
   isCompactIssuesPane,
   isNarrowContainer,

@@ -1,4 +1,5 @@
 // Pure vim key interpreter for the Ctrl+Tab MruSwitcher overlay.
+import { isCountDigit, parseCount } from "@context/ui/keys";
 
 export interface MruKeyInput {
   readonly key: string;
@@ -24,7 +25,6 @@ export type MruKeyOutcome =
   | { readonly kind: "cancel" };
 
 export const MRU_HALF_PAGE = 5;
-const MAX_COUNT = 999;
 
 export const EMPTY_MRU_STATE: MruKeyState = { count: "", pendingG: false };
 
@@ -63,14 +63,6 @@ const PLAIN_PAGE_DELTA: Readonly<Record<string, number>> = {
 
 export function describeMruPending(state: MruKeyState): string {
   return `${state.count}${state.pendingG ? "g" : ""}`;
-}
-
-function parseCount(count: string): number {
-  return count === "" ? 1 : Math.min(Number(count), MAX_COUNT);
-}
-
-function isCountDigit(count: string, key: string): boolean {
-  return /^[0-9]$/.test(key) && (key !== "0" || count !== "");
 }
 
 function stepCtrlG(state: MruKeyState, shiftKey: boolean): MruKeyOutcome {

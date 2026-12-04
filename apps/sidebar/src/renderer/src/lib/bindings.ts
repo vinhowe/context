@@ -23,7 +23,8 @@ import { openNew } from "./newrow";
 import { indent, outdent } from "./nesting";
 import { editNotes } from "./buffernotes";
 import { clearFilter, startFilter, toggleFilter } from "./filters.svelte";
-import { KeySeq, keyToken, type Binding, type Bindings } from "./keys";
+import { hasBlockingModal, isForeignTarget, keyToken } from "@context/ui/keys";
+import { KeySeq, type Binding, type Bindings } from "./keys";
 import type { Row } from "./outline";
 import { halfPage, move, moveTo, outline } from "./selection.svelte";
 import { closeAll, closeFold, openAllVisible, openFold, toggleFold } from "./folding";
@@ -264,16 +265,9 @@ const seq = new KeySeq(
   (b, keys) => used(b.f, keys),
 );
 
-/** Keys typed into an editor, input, or dev-review overlay are theirs. */
+/** Keys typed into an editor, input, modal, or dev-review overlay are theirs. */
 function typing(target: EventTarget | null): boolean {
-  if (document.querySelector("[data-dev-shield]") !== null) return true;
-  if (!(target instanceof Element)) return false;
-  return (
-    !!target.closest(".cm-editor") ||
-    !!target.closest("[data-dev-overlay]:not([data-dev-pill])") ||
-    target.tagName === "INPUT" ||
-    target.tagName === "TEXTAREA"
-  );
+  return hasBlockingModal() || isForeignTarget(target);
 }
 
 /** An editor is open but lost the keyboard (taken some other way than leaving it): give it back,

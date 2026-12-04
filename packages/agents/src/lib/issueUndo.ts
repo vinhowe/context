@@ -2,7 +2,7 @@
  * Bounded in-memory undo stack and Mod-Z shortcut listener for reversible issue actions.
  */
 import type { CopyStatus, Issue, IssueStatus } from "@context/issues/core";
-import { hasBlockingModal, isEditingTarget } from "../keys/keyScope";
+import { hasBlockingModal, isEditingTarget } from "@context/ui/keys";
 
 export type UndoKeyInput = Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey" | "isComposing">;
 

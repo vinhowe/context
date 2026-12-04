@@ -2,7 +2,7 @@
 import type { Issue, IssueStatus } from "@context/issues/core";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 
-import { fuzzyMatch } from "../keys/fuzzy";
+import { fuzzyMatch } from "@context/ui/keys";
 import { isIssueBlocked, issueStatusLabel, tabForIssue, type IssueTab } from "./issues-helpers";
 import type { Machine } from "./machines";
 import {

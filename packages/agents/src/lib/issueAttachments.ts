@@ -7,7 +7,7 @@ import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import type { Issue, IssueAttachment } from "@context/issues/core";
 
-import { fuzzyMatch } from "../keys/fuzzy";
+import { fuzzyMatch } from "@context/ui/keys";
 
 /** Standard content-addressed issue asset URI (`asset:<64-hex>.<ext>`). */
 export const ASSET_URI_RE = /^asset:([a-f0-9]{64}\.[a-z0-9]{1,8})$/i;

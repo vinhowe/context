@@ -3,7 +3,7 @@
   import { Icon, type IconName } from "@context/ui";
   import { Copy } from "@context/dev-review";
   import { titleOf, type Entry } from "$shared/model";
-  import { listStep } from "./keys";
+  import { listStep } from "@context/ui/keys";
   import Keys from "./Keys.svelte";
   import { openMerge, openRename } from "./pickers";
   import { store } from "./store.svelte";

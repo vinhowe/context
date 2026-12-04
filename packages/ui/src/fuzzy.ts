@@ -10,6 +10,13 @@ export interface FuzzyMatch<T> {
   readonly positions: readonly number[];
 }
 
+export interface FuzzyFilterOptions<T> {
+  /** Adjusts each matched item's score (never turns a non-match into a match). */
+  readonly bias?: (item: T) => number;
+  /** Minimum adjusted score required to keep an item (exclusive; e.g. `0` drops `score <= 0`). */
+  readonly minScore?: number;
+}
+
 const WORD_BREAK = /[\s·\-_/.:()]/;
 
 function isWordStart(text: string, index: number): boolean {
@@ -19,6 +26,23 @@ function isWordStart(text: string, index: number): boolean {
   // camelCase and letter-to-digit boundaries
   const current = text.charAt(index);
   return (/[a-z]/.test(previous) && /[A-Z]/.test(current)) || (/[a-zA-Z]/.test(previous) && /[0-9]/.test(current));
+}
+
+/** Word starts and runs score up, gaps down; a match at the very start and a shorter text win ties. */
+function scoreOf(text: string, positions: readonly number[]): number {
+  let score = 0;
+  let previous: number | null = null;
+  for (const position of positions) {
+    score += 1;
+    if (isWordStart(text, position)) score += 6;
+    if (previous !== null) {
+      if (position === previous + 1) score += 4;
+      score -= Math.min(position - previous - 1, 6) * 0.5;
+    }
+    previous = position;
+  }
+  if (positions[0] === 0) score += 3;
+  return score - text.length * 0.01;
 }
 
 /** The best way `query` fits into `text`, or null. Greedy from each start, which is plenty here. */
@@ -47,31 +71,23 @@ export function fuzzyMatch(text: string, query: string): Omit<FuzzyMatch<never>,
   return best;
 }
 
-/** Word starts and runs score up, gaps down; a match at the very start and a shorter text win ties. */
-function scoreOf(text: string, positions: readonly number[]): number {
-  let score = 0;
-  let previous: number | null = null;
-  for (const position of positions) {
-    score += 1;
-    if (isWordStart(text, position)) score += 6;
-    if (previous !== null) {
-      if (position === previous + 1) score += 4;
-      score -= Math.min(position - previous - 1, 6) * 0.5;
-    }
-    previous = position;
-  }
-  if (positions[0] === 0) score += 3;
-  return score - text.length * 0.01;
-}
-
 /** The items that match, best first; with no query, every item in its original order. */
-export function fuzzyFilter<T>(items: readonly T[], query: string, text: (item: T) => string): FuzzyMatch<T>[] {
+export function fuzzyFilter<T>(
+  items: readonly T[],
+  query: string,
+  text: (item: T) => string,
+  options?: FuzzyFilterOptions<T>,
+): FuzzyMatch<T>[] {
+  const hasQuery = query.trim() !== "";
   const matches: (FuzzyMatch<T> & { readonly order: number })[] = [];
   items.forEach((item, order) => {
     const match = fuzzyMatch(text(item), query);
-    if (match) matches.push({ item, order, ...match });
+    if (!match) return;
+    const score = hasQuery && options?.bias ? match.score + options.bias(item) : match.score;
+    if (hasQuery && options?.minScore !== undefined && score <= options.minScore) return;
+    matches.push({ item, order, score, positions: match.positions });
   });
-  if (query.trim() !== "") {
+  if (hasQuery) {
     matches.sort((a, b) => b.score - a.score || a.order - b.order);
   }
   return matches.map(({ item, score, positions }) => ({ item, score, positions }));

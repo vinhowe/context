@@ -7,7 +7,7 @@ import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { normalizeIssueId, type Issue, type IssueStatus } from "@context/issues/core";
 
-import { fuzzyMatch } from "../keys/fuzzy";
+import { fuzzyMatch } from "@context/ui/keys";
 import type { TextEdit } from "./issueAttachments";
 import { issueStatusLabel } from "./issues-helpers";
 

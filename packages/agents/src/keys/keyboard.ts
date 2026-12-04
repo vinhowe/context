@@ -6,10 +6,10 @@
  */
 import { copy } from "../lib/copy";
 import { bindingsFor, shellBindingsFor, type Action, type Binding } from "./keymap";
-import { classifyKeyTarget, hasBlockingModal, isEditorTarget, type TargetLike } from "./keyScope";
+import { classifyKeyTarget, hasBlockingModal, isEditorTarget, type TargetLike } from "@context/ui/keys";
 import { nav } from "./nav.svelte";
-import { keyName } from "./notation";
-import { claims, EMPTY, step, type Pending } from "./sequence";
+import { keyName } from "@context/ui/keys";
+import { claims, EMPTY, step, type Pending } from "@context/ui/keys";
 
 export type { TargetLike };
 
@@ -39,7 +39,7 @@ export function resolveShellKey(bindings: readonly Binding[], pending: Pending, 
   const result = step(bindings, pending, name, false);
   if (result.kind === "pending") return { consumed: true, pending: result.pending };
   if (result.kind === "run") {
-    return { consumed: true, pending: EMPTY, action: result.action, repeat: Boolean(result.binding.repeat) };
+    return { consumed: true, pending: EMPTY, action: result.binding.action, repeat: Boolean(result.binding.repeat) };
   }
   return { consumed: pending.keys.length > 0, pending: EMPTY };
 }
@@ -164,7 +164,7 @@ function sequence(name: string, bindings: readonly Binding[], repeat: boolean) {
   }
   nav.pending = EMPTY;
   if (result.kind === "none" || (repeat && !result.binding.repeat)) return;
-  nav.run(result.action, result.count);
+  nav.run(result.binding.action, result.count);
 }
 
 export function startKeyboard(root: HTMLElement): () => void {

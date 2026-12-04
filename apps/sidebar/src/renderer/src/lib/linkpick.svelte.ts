@@ -5,7 +5,7 @@
 import type { EditorView } from "@codemirror/view";
 import { refTo } from "$shared/refs";
 import { searchEntries, type Found } from "./entrysearch";
-import { listStep } from "./keys";
+import { listStep } from "@context/ui/keys";
 import { store } from "./store.svelte";
 import { track } from "./track";
 import { used } from "./usage";

@@ -4,7 +4,7 @@
  * plain function of the picker and its rows; `Nav` applies the outcome.
  */
 import type { Text } from "../lib/copy";
-import type { FuzzyMatch } from "./fuzzy";
+import type { FuzzyMatch } from "@context/ui/keys";
 
 export interface PickerItem {
   readonly value: string;

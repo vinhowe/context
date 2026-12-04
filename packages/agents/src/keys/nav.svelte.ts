@@ -8,10 +8,10 @@ import { copy, plain, type Text } from "../lib/copy";
 import { SvelteMap } from "svelte/reactivity";
 
 import * as Cursor from "./cursor";
-import { fuzzyFilter, type FuzzyMatch } from "./fuzzy";
+import { fuzzyFilter, type FuzzyMatch } from "@context/ui/keys";
 import type { Action, GlobalAction, ListAction, Region, RegionAction } from "./keymap";
 import { pickerStep, type Picker, type PickerItem, type PickerSpec } from "./picker";
-import { EMPTY, type Pending } from "./sequence";
+import { EMPTY, type Pending } from "@context/ui/keys";
 
 export interface RegionSpec {
   /** The entries in screen order. Read inside the getter so the cursor tracks changes. */

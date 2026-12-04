@@ -9,10 +9,10 @@
   import { CHILD_BIAS } from "./kin";
   import { view } from "./view.svelte";
   import { titleOf, type Entry, type Id } from "$shared/model";
-  import { exactMatch, fuzzyRank, fuzzyScore } from "$shared/fuzzy";
+  import { fuzzyFilter, fuzzyMatch, listStep } from "@context/ui/keys";
+  import { exactMatch } from "$shared/fuzzy";
   import { nameKey, sharedNames, whereIn } from "$shared/names";
   import { store } from "./store.svelte";
-  import { listStep } from "./keys";
   import type { OutlinerAction } from "./outliner-actions";
   import type { Picker } from "./pickers";
   import { ago } from "./time";
@@ -74,13 +74,15 @@
   function rankCommands(q: string): Row[] {
     const cmds = picker.commands;
     if (!cmds?.length) return [];
-    const matched = q ? fuzzyRank(q, cmds, (a) => `${a.title} ${a.category} ${a.keywords}`) : cmds;
+    const matched = q ? fuzzyFilter(cmds, q, (a) => `${a.title} ${a.category} ${a.keywords}`).map((m) => m.item) : cmds;
     return matched.map((action) => ({ kind: "command", action }));
   }
 
   function rankThreads(q: string): Row[] {
     const secret = q ? exactMatch(q, picker.exactOnly ?? [], titleOf) : undefined;
-    const ranked = q ? fuzzyRank(q, picker.items, titleOf, sink) : picker.items;
+    const ranked = q
+      ? fuzzyFilter(picker.items, q, titleOf, { bias: sink, minScore: 0 }).map((m) => m.item)
+      : picker.items;
     const threads: Row[] = (secret ? [secret, ...ranked] : ranked).map((entry) => ({ kind: "thread", entry }));
     return q ? withCreate(threads, q) : threads;
   }
@@ -92,7 +94,7 @@
     if (picker.commands && !q) return commands;
     const out = [...commands, ...rankThreads(q)];
     const none = picker.noThread;
-    return none && (!q || fuzzyScore(q, "no thread") > 0) ? [{ kind: "none", count: none.count }, ...out] : out;
+    return none && (!q || fuzzyMatch("no thread", q) !== null) ? [{ kind: "none", count: none.count }, ...out] : out;
   });
 
   /** Empty query: the first thread, or like ⌘Tab, the one behind the current thread. */

@@ -1,5 +1,5 @@
 // Generic surface command & item provider contract for Context's unified Cmd+T palette.
-import { fuzzyMatch } from "../keys/fuzzy";
+import { fuzzyMatch } from "@context/ui/keys";
 
 export interface PaletteCheckState {
   readonly kind: "checkbox" | "radio";

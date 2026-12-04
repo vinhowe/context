@@ -1,7 +1,7 @@
 /**
  * Canonical keyboard-ownership classifier (`data-key-scope`) shared across Agents, Sidebar, and
  * embedded surfaces:
- * - No `data-key-scope` ancestor -> `"app"` (Agents handles plain vim/nav keys).
+ * - No `data-key-scope` ancestor -> `"app"` (host handles plain vim/nav keys).
  * - `data-key-scope="shell"` -> `"shell"` (embedded surface owns its keys; shell chords still route).
  * - `data-key-scope="exclusive"` -> `"foreign"` (embedded surface owns all keys, including `g`-chords).
  * - `data-key-scope="overlay"` -> host shell overlay (Help / Picker) that pauses embedded surfaces.
@@ -44,6 +44,13 @@ export function isEditingTarget(target: EventTarget | null): boolean {
 /** True when an event target sits inside a CodeMirror editor (`.cm-editor`). */
 export function isEditorTarget(target: EventTarget | null): boolean {
   return typeof Element !== "undefined" && target instanceof Element && target.closest(EDITOR_SELECTOR) !== null;
+}
+
+/** True when an event target belongs to an editor, input, dialog, dev-overlay, or widget control. */
+export function isForeignTarget(target: EventTarget | null): boolean {
+  return (
+    typeof Element !== "undefined" && target instanceof Element && target.closest(FOREIGN_TARGET_SELECTOR) !== null
+  );
 }
 
 /** True when a blocking modal, dev-review shield, or (optionally) form dialog is currently mounted. */

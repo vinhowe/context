@@ -15,7 +15,7 @@ const LEGACY_KEY_SCOPE_ATTR_RE = /\bdata-(?:embedded-surface|shell-overlay)\b/g;
 const AD_HOC_EDITING_SELECTOR_RE =
   /["'`][^"'`]*(?:\.cm-editor[^"'`]*(?:input|textarea|contenteditable)|(?:input|textarea|contenteditable)[^"'`]*\.cm-editor)[^"'`]*["'`]/g;
 
-const CANONICAL_KEY_SCOPE_FILE = "packages/agents/src/keys/keyScope.ts";
+const CANONICAL_KEY_SCOPE_FILE = "packages/ui/src/key-scope.ts";
 const KEY_SCOPE_SCAN_RE = /^(?:packages\/agents|apps\/sidebar|apps\/canvas-web)\/src\/.*\.(?:ts|svelte)$/;
 
 const SANCTIONED_POPOVER_ATTR_FILES = new Set([
@@ -227,7 +227,7 @@ function lintSingleKeyScopeClassifier(ctx: ScanCtx, masked: string): void {
       rule: "invariant/single-key-scope-classifier",
       subject: "ad-hoc-editing-selector",
       message:
-        "Use `isEditingTarget` / `classifyKeyTarget` from `packages/agents/src/keys/keyScope.ts` instead of duplicating `.cm-editor`/input target-classification selectors.",
+        "Use `isEditingTarget` / `classifyKeyTarget` from `@context/ui/keys` (`packages/ui/src/key-scope.ts`) instead of duplicating `.cm-editor`/input target-classification selectors.",
     });
   }
 }

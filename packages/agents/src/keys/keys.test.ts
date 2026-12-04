@@ -4,8 +4,8 @@ import * as Cursor from "./cursor";
 import { initialCatalog } from "virtual:copy-catalog";
 
 import { ALL_REGION_NAMES, BINDINGS, bindingsFor, helpFor, shellBindingsFor } from "./keymap";
-import { keyName, parseKeys, type KeyInput } from "./notation";
-import { claims, EMPTY, step, type Pending } from "./sequence";
+import { keyName, parseKeys, type KeyInput } from "@context/ui/keys";
+import { claims, EMPTY, step, type Pending } from "@context/ui/keys";
 
 const press = (key: string, mods: Partial<KeyInput> = {}): KeyInput => ({
   key,
@@ -138,15 +138,15 @@ describe("step", () => {
   const bindings = bindingsFor("transcript");
   const run = (keys: string, pending: Pending = EMPTY) => {
     let state = pending;
-    let last = null as ReturnType<typeof step> | null;
+    let last: ReturnType<typeof step<(typeof bindings)[number]>> | null = null;
     for (const key of parseKeys(keys)) {
       last = step(bindings, state, key);
       state = last.kind === "pending" ? last.pending : EMPTY;
     }
     return last!;
   };
-  const action = (result: ReturnType<typeof step>) =>
-    result.kind === "run" ? [result.action, result.count] : result.kind;
+  const action = (result: ReturnType<typeof step<(typeof bindings)[number]>>) =>
+    result.kind === "run" ? [result.binding.action, result.count] : result.kind;
 
   it("runs single keys and sequences", () => {
     expect(action(run("j"))).toEqual(["down", 1]);

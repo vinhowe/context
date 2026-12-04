@@ -1,5 +1,5 @@
 // Pure vim key state machine for the QuickSwitcher modal (insert/filter and normal/browse modes).
-import { keyName, type KeyInput } from "../keys/notation";
+import { isCountDigit, keyName, parseCount, type KeyInput } from "@context/ui/keys";
 
 export type QuickVimMode = "insert" | "normal";
 
@@ -24,7 +24,6 @@ export type QuickVimOutcome =
   | { readonly kind: "close" };
 
 export const QUICK_HALF_PAGE = 8;
-const MAX_COUNT = 999;
 
 const INSERT_MOVES = new Map<string, number>([
   ["<Down>", 1],
@@ -98,10 +97,6 @@ function clampIndex(index: number, rowCount: number): number {
   return rowCount <= 0 ? 0 : Math.max(0, Math.min(rowCount - 1, index));
 }
 
-function parseCount(count: string): number {
-  return count === "" ? 1 : Math.min(Number(count), MAX_COUNT);
-}
-
 function settled(state: QuickVimState, selected = state.selected, mode = state.mode): QuickVimState {
   return { mode, selected, count: "", pendingG: false };
 }
@@ -169,10 +164,6 @@ function stepNormalAction(state: QuickVimState, name: string, repeat: boolean, r
   const action = NORMAL_ACTIONS.get(name);
   if (!action || repeat) return { kind: "handled", state: settled(state) };
   return runNormalAction(action, state, rowCount);
-}
-
-function isCountDigit(count: string, name: string): boolean {
-  return /^[0-9]$/.test(name) && (name !== "0" || count !== "");
 }
 
 function stepNormal(state: QuickVimState, name: string, repeat: boolean, rowCount: number): QuickVimOutcome {

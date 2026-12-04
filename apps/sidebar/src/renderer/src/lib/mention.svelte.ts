@@ -12,13 +12,13 @@
 import type { EditorView } from "@codemirror/view";
 import { CHILD_BIAS, childrenFirst } from "./kin";
 import { stanceOf, titleOf, type Entry, type Id, type Stance } from "$shared/model";
-import { exactMatch, fuzzyRank, startsWords } from "$shared/fuzzy";
+import { fuzzyFilter, listStep } from "@context/ui/keys";
+import { exactMatch, startsWords } from "$shared/fuzzy";
 import { named } from "$shared/names";
 import { parseTerm, termLine } from "$shared/when";
 import * as act from "./actions";
 import { addDest, compose, toggleDest } from "./compose.svelte";
 import { chosen, onRow, rowThread } from "./rowchoices";
-import { listStep } from "./keys";
 import { pinOffer } from "./pinview";
 import { store } from "./store.svelte";
 import { track } from "./track";
@@ -134,7 +134,9 @@ function ranked(q: string, words = false): MentionItem[] {
           pool.filter((t) => startsWords(q, titleOf(t))),
           kids,
         )
-      : fuzzyRank(q, pool, titleOf, (t) => (kids.has(t.id) ? CHILD_BIAS : 0));
+      : fuzzyFilter(pool, q, titleOf, { bias: (t) => (kids.has(t.id) ? CHILD_BIAS : 0), minScore: 0 }).map(
+          (m) => m.item,
+        );
   const order = [...exact, ...matches.filter((t) => !exact.includes(t))];
   return order.slice(0, 6).map((entry) => ({ kind: "thread", entry, added: added.includes(entry.id) }));
 }

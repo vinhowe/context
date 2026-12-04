@@ -113,4 +113,3 @@ export const agentsRoute: {
 };
 
 export const AgentsView: Component<AgentsViewProps>;
-export function isEditingTarget(target: EventTarget | null): boolean;

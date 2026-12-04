@@ -1,5 +1,5 @@
 // Global shortcut listener for Agents switchers (Cmd+T / Ctrl+T Arc-style Command Bar and Ctrl+Tab / Ctrl+Shift+Tab).
-import { isEditingTarget } from "../keys/keyScope";
+import { isEditingTarget } from "@context/ui/keys";
 import { nav } from "../keys/nav.svelte";
 import { mruStore } from "./mru.svelte";
 import { describeMruPending, EMPTY_MRU_STATE, stepMruKey, type MruKeyState } from "./mruVim";
