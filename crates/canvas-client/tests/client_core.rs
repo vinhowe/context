@@ -1,0 +1,178 @@
+use canvas_client::{
+    CanvasClientCore, LiveWidgetPose, LiveWidgetSliceRequest, LiveWidgetUvRect, Toolbar3DPointer,
+    Toolbar3DSlotInput, ToolbarIconSpring, build_dev_stress_scene_json, compute_live_widget_slice,
+    compute_live_widget_slice_json, inject_png_cicp_chunk, is_safe_widget_snapshot_url,
+    pq_byte_from_sdr_mult, remap_quad_uvs_for_slice, step_and_pack_toolbar_icon, uv_rect_covers,
+};
+
+#[test]
+fn dev_stress_standard_and_mega_counts_match_contract() {
+    let hashes = format!(
+        r#"["{}","{}","{}"]"#,
+        "a".repeat(64),
+        "b".repeat(64),
+        "c".repeat(64)
+    );
+    let std_val: serde_json::Value =
+        serde_json::from_str(&build_dev_stress_scene_json("standard", &hashes)).unwrap();
+    assert_eq!(std_val["board_id"], "dev:perf-stress");
+    assert_eq!(std_val["texts"].as_array().unwrap().len(), 72);
+    assert_eq!(
+        std_val["nodes"].as_array().unwrap().len(),
+        4 + 72 + 8 + 60 + 24 + 4
+    );
+
+    let mega_val: serde_json::Value =
+        serde_json::from_str(&build_dev_stress_scene_json("mega", &hashes)).unwrap();
+    assert_eq!(mega_val["board_id"], "dev:perf-stress-mega");
+    assert_eq!(mega_val["texts"].as_array().unwrap().len(), 576);
+    assert_eq!(
+        mega_val["nodes"].as_array().unwrap().len(),
+        4 + 576 + 24 + 300 + 160 + 8
+    );
+
+    // Empty blob hashes omits media nodes cleanly without failing.
+    let no_media: serde_json::Value =
+        serde_json::from_str(&build_dev_stress_scene_json("standard", "[]")).unwrap();
+    assert_eq!(
+        no_media["nodes"].as_array().unwrap().len(),
+        4 + 72 + 60 + 24 + 4
+    );
+}
+
+#[test]
+fn pq_and_png_cicp_injection_handles_valid_and_invalid_inputs() {
+    assert_eq!(pq_byte_from_sdr_mult(1.0), 148);
+    assert!(pq_byte_from_sdr_mult(0.5) < pq_byte_from_sdr_mult(1.0));
+    assert!(pq_byte_from_sdr_mult(1.0) < pq_byte_from_sdr_mult(2.0));
+    assert!(pq_byte_from_sdr_mult(2.0) < pq_byte_from_sdr_mult(4.0));
+
+    let mut minimal_png = vec![0_u8; 8 + 25 + 12];
+    minimal_png[..8].copy_from_slice(&[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+    minimal_png[8..16].copy_from_slice(&[0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+    minimal_png[33..41].copy_from_slice(&[0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44]);
+
+    let hdr = inject_png_cicp_chunk(&minimal_png, 12, 16);
+    assert_eq!(hdr.len(), minimal_png.len() + 16);
+    assert_eq!(&hdr[37..41], b"cICP");
+    assert_eq!(hdr[41], 12);
+    assert_eq!(hdr[42], 16);
+
+    // Truncated or non-PNG bytes pass through unchanged.
+    assert_eq!(inject_png_cicp_chunk(b"not-a-png", 12, 16), b"not-a-png");
+}
+
+#[test]
+fn live_widget_slice_deep_zoom_rotation_and_uv_remap() {
+    let deep_pose = LiveWidgetPose {
+        screen_x: -1800.0,
+        screen_y: -1200.0,
+        screen_width: 4800.0,
+        screen_height: 3200.0,
+        zoom: 16.0,
+        rotation_rad: 0.25,
+    };
+    let req = LiveWidgetSliceRequest {
+        widget: deep_pose,
+        viewport_w: 1024.0,
+        viewport_h: 768.0,
+        dpr: 2.0,
+        camera_moving: false,
+        previous: None,
+        max_backing_edge_px: Some(3072.0),
+    };
+    let slice = compute_live_widget_slice(&req);
+    assert!(!slice.is_full);
+    assert!(f64::from(slice.host_w) * 2.0 <= 3076.0);
+    assert!(f64::from(slice.host_h) * 2.0 <= 3076.0);
+
+    let remap = remap_quad_uvs_for_slice(slice.uv_rect);
+    let at_u0 = remap.u_min + slice.uv_rect.u0 * (remap.u_max - remap.u_min);
+    let at_u1 = remap.u_min + slice.uv_rect.u1 * (remap.u_max - remap.u_min);
+    assert!(at_u0.abs() < 1e-6);
+    assert!((at_u1 - 1.0).abs() < 1e-6);
+
+    // Camera moving keeps previous slice when it still covers the viewport.
+    let moving_req = LiveWidgetSliceRequest {
+        widget: LiveWidgetPose {
+            screen_x: deep_pose.screen_x + 12.0,
+            ..deep_pose
+        },
+        camera_moving: true,
+        previous: Some(slice),
+        ..req
+    };
+    assert_eq!(compute_live_widget_slice(&moving_req), slice);
+    assert!(uv_rect_covers(LiveWidgetUvRect::FULL, slice.uv_rect, 0.002));
+    assert_eq!(compute_live_widget_slice_json("not-json"), "null");
+}
+
+#[test]
+fn toolbar3d_step_and_pack_respects_reduce_motion_and_hover() {
+    let mut spring = ToolbarIconSpring::default();
+    let slot = Toolbar3DSlotInput {
+        index: 1,
+        cx: 100.0,
+        cy: 40.0,
+        quad_sz: 52.0,
+        dock_cx: 100.0,
+        dock_cy: 40.0,
+        size: 36.0,
+        chunk_start: 4.0,
+        chunk_count: 8.0,
+        r_est: 0.9,
+    };
+    let ptr = Toolbar3DPointer {
+        pointer_x: 112.0,
+        pointer_y: 44.0,
+        pointer_near: true,
+        active_idx: 1,
+        hover_idx: 1,
+        canvas_pt_w: 400.0,
+        canvas_pt_h: 80.0,
+        canvas_px_w: 800.0,
+        reduce_motion: false,
+    };
+    let (moving, packed) = step_and_pack_toolbar_icon(&mut spring, slot, ptr, 1.0 / 60.0);
+    assert!(moving);
+    assert!((packed[19] - 1.0).abs() < 1e-6);
+    assert!(packed[20] > 0.0);
+
+    let reduced = Toolbar3DPointer {
+        reduce_motion: true,
+        ..ptr
+    };
+    let (still_moving, reduced_packed) =
+        step_and_pack_toolbar_icon(&mut spring, slot, reduced, 1.0 / 60.0);
+    assert!(!still_moving);
+    assert!(reduced_packed[4].abs() < 1e-6);
+    assert!(reduced_packed[5].abs() < 1e-6);
+    assert!((reduced_packed[20] - 1.0).abs() < 1e-6);
+}
+
+#[test]
+fn facade_widget_media_and_snapshot_safety_roundtrip() {
+    assert!(is_safe_widget_snapshot_url(
+        "data:image/png;base64,iVBORw0KGgo="
+    ));
+    assert!(!is_safe_widget_snapshot_url("javascript:alert(1)"));
+    assert!(!is_safe_widget_snapshot_url(
+        "data:image/svg+xml,<svg><script>alert(1)</script></svg>"
+    ));
+
+    let mut core = CanvasClientCore::new("test-board".to_owned());
+    let widget_id = core
+        .create_widget_json(r#"{"bundle_id":"ai.demo","title":"Demo","html":"<p>hi</p>"}"#)
+        .unwrap();
+    assert!(!widget_id.is_empty());
+    assert_eq!(core.widget_html(&widget_id).as_deref(), Some("<p>hi</p>"));
+    assert!(core.set_widget_title(&widget_id, "Renamed"));
+    assert!(core.toggle_widget_paused(&widget_id));
+
+    let media_ids_json = core.create_media_json(&format!(
+        r#"{{"kind":"image","sha256":"{}","mime":"image/png","width":320,"height":200}}"#,
+        "a".repeat(64)
+    ));
+    let ids: Vec<String> = serde_json::from_str(&media_ids_json).unwrap();
+    assert_eq!(ids.len(), 1);
+}

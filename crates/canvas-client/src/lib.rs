@@ -1,0 +1,127 @@
+//! Shared Sans-IO Rust client core used by both `canvas-ffi` (iPad Swift/Metal)
+//! and `canvas-wasm` (Web/Electron WebGPU).
+//!
+//! Owns the unified `CanvasClientCore` facade over `CanvasEngine` plus shared client-side
+//! domain logic (dev stress benchmark scene builder, viewport-clipped live widget slice planner,
+//! 3D toolbar spring physics, and snapshot URL validation) so Web and iPad never duplicate it.
+
+pub mod dev_stress;
+mod facade_core;
+mod facade_editing;
+mod facade_sync_widgets;
+pub mod live_widget_slice;
+pub mod media_create;
+pub mod png_hdr;
+pub mod toolbar_3d;
+pub mod widget_spec;
+
+use canvas_engine::CanvasEngine;
+use canvas_math::{Oklch, Vec2};
+use canvas_schema::{BoardId, StylusSample};
+
+pub use dev_stress::{DevStressPreset, build_dev_stress_scene_json};
+pub use live_widget_slice::{
+    LiveWidgetPose, LiveWidgetSlice, LiveWidgetSliceRequest, LiveWidgetUvRect, QuadUvRemap,
+    compute_live_widget_slice, compute_live_widget_slice_json, compute_visible_quad_uv_rect,
+    remap_quad_uvs_for_slice, remap_quad_uvs_for_slice_json, uv_rect_covers,
+};
+pub use png_hdr::{inject_png_cicp_chunk, pq_byte_from_sdr_mult};
+pub use toolbar_3d::{
+    Toolbar3DPointer, Toolbar3DSlotInput, ToolbarIconSpring, step_and_pack_toolbar_icon,
+};
+
+/// Canonical style schema JSON (`text_size_presets`, font size bounds, 5-voice metrics).
+#[must_use]
+pub fn style_schema_json() -> String {
+    canvas_engine::style_schema_json()
+}
+
+/// Shared validation for widget snapshot data URLs (parity across Rust core, Web, and iPad).
+#[must_use]
+pub fn is_safe_widget_snapshot_url(url: &str) -> bool {
+    canvas_schema::is_safe_widget_snapshot_url(url)
+}
+
+/// Unified client core handle wrapping `CanvasEngine` and shared client marshaling.
+#[derive(Debug)]
+pub struct CanvasClientCore {
+    engine: CanvasEngine,
+    last_viewport: Vec2,
+}
+
+impl CanvasClientCore {
+    /// Construct a new client core bound to `board_id`.
+    #[must_use]
+    pub fn new(board_id: String) -> Self {
+        Self {
+            engine: CanvasEngine::new(BoardId(board_id)),
+            last_viewport: Vec2::new(1280.0, 800.0),
+        }
+    }
+
+    /// Borrow the underlying headless `CanvasEngine`.
+    #[must_use]
+    pub const fn engine(&self) -> &CanvasEngine {
+        &self.engine
+    }
+
+    /// Mutably borrow the underlying headless `CanvasEngine`.
+    pub const fn engine_mut(&mut self) -> &mut CanvasEngine {
+        &mut self.engine
+    }
+
+    /// Last viewport dimensions passed to `prepare_frame`.
+    #[must_use]
+    pub const fn last_viewport(&self) -> Vec2 {
+        self.last_viewport
+    }
+
+    /// Update the cached viewport dimensions and prepare the next GPU frame.
+    pub fn prepare_frame(
+        &mut self,
+        viewport_w: f64,
+        viewport_h: f64,
+    ) -> canvas_engine::GpuFrame<'_> {
+        let vp = Vec2::new(viewport_w, viewport_h);
+        self.last_viewport = vp;
+        self.engine.prepare_frame(vp)
+    }
+}
+
+pub(crate) fn sanitize_oklch(l: f32, c: f32, h: f32, a: f32) -> Option<Oklch> {
+    if !(l.is_finite() && c.is_finite() && h.is_finite() && a.is_finite()) {
+        return None;
+    }
+    Some(Oklch::new(
+        l.clamp(0.0, 1.0),
+        c.clamp(0.0, 1.0),
+        h.rem_euclid(360.0),
+        a.clamp(0.0, 1.0),
+    ))
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "finite ms timestamp fits i64"
+)]
+pub(crate) fn make_sample(x: f64, y: f64, ts_ms: f64, pressure: f32) -> StylusSample {
+    StylusSample {
+        screen: Vec2::new(x, y),
+        timestamp_ms: if ts_ms.is_finite() { ts_ms as i64 } else { 0 },
+        pressure,
+        tilt_x: 0.0,
+        tilt_y: 0.0,
+        is_predicted: false,
+    }
+}
+
+pub(crate) fn decode_packed_samples(packed: &[f64]) -> Vec<StylusSample> {
+    let mut samples = Vec::with_capacity(packed.len() / 4);
+    for chunk in packed.chunks_exact(4) {
+        if let [x, y, ts_ms, pressure] = *chunk {
+            #[expect(clippy::cast_possible_truncation, reason = "stylus pressure is f32")]
+            samples.push(make_sample(x, y, ts_ms, pressure as f32));
+        }
+    }
+    samples
+}
