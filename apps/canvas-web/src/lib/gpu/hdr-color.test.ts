@@ -90,12 +90,17 @@ void describe("HDR Slice 1: unified extended linear sRGB (scRGB) color pipeline 
 
     for (const metalFile of [
       "apps/canvas-ipad/Sources/Shaders.metal",
+      "apps/canvas-ipad/Sources/InkShaders.metal",
       "apps/canvas-ipad/Sources/ImageShaders.metal",
       "apps/canvas-ipad/Sources/SlugShaders.metal",
     ]) {
       const src = readFileSync(resolve(REPO_ROOT, metalFile), "utf8");
       assert.match(src, /float is_linear;/, `${metalFile} must declare float is_linear`);
     }
+    const inkMetal = readFileSync(resolve(REPO_ROOT, "apps/canvas-ipad/Sources/InkShaders.metal"), "utf8");
+    assert.match(inkMetal, /sd_quad_bezier\(/);
+    assert.match(INK_WGSL, /sd_quad_bezier\(/);
+    assert.match(INK_ATLAS_WGSL, /sd_quad_bezier\(/);
     const slugMetal = readFileSync(resolve(REPO_ROOT, "apps/canvas-ipad/Sources/SlugShaders.metal"), "utf8");
     assert.match(slugMetal, /mix\(cov_dark,\s*cov_light,\s*percep_l\)/);
     assert.match(slugMetal, /max\(xh\.y \+ yv\.y,/);

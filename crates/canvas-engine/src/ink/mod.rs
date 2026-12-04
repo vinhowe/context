@@ -20,28 +20,24 @@ pub struct InkSlice<'a> {
     pub transform: Option<InkLiveTransform>,
 }
 
-/// Zoom-adaptive level-of-detail tier for cached world-space ink tessellation.
+/// Zoom-adaptive level-of-detail tier for cached world-space ink quadratic Bezier segments.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum InkLodTier {
-    /// `zoom >= 2.75`: close-up inspection with high-zoom sub-pixel flatness.
-    Ultra = 0,
-    /// `1.25 <= zoom < 2.75`: full curvature detail (matches high-zoom Apple Pencil inspection).
-    High = 1,
-    /// `0.45 <= zoom < 1.25`: standard 100% reading/writing zoom with sub-pixel curve fidelity.
-    Medium = 2,
-    /// `0.16 <= zoom < 0.45`: zoomed-out overview with Douglas-Peucker simplification + light curves.
-    Low = 3,
+    /// `zoom >= 1.25`: full lossless curvature (analytical quadratic Bezier SDF per knot).
+    High = 0,
+    /// `0.45 <= zoom < 1.25`: standard 100% reading/writing zoom with sub-pixel micro-noise filtered.
+    Medium = 1,
+    /// `0.16 <= zoom < 0.45`: zoomed-out overview with Douglas-Peucker simplification + quadratic curves.
+    Low = 2,
     /// `zoom < 0.16`: macro board overview (aggressive simplification preserving stroke silhouette).
-    Macro = 4,
+    Macro = 3,
 }
 
 impl InkLodTier {
     #[must_use]
     pub fn from_zoom(zoom: f64) -> Self {
         let z = Camera::clamped_zoom(zoom);
-        if z >= 2.75 {
-            Self::Ultra
-        } else if z >= 1.25 {
+        if z >= 1.25 {
             Self::High
         } else if z >= 0.45 {
             Self::Medium
@@ -54,41 +50,28 @@ impl InkLodTier {
 
     pub(crate) const fn simplify_tol_world(self) -> f64 {
         match self {
-            Self::Ultra | Self::High => 0.0,
-            Self::Medium => 0.08,
+            Self::High => 0.0,
+            Self::Medium => 0.05,
             Self::Low => 1.5,
             Self::Macro => 4.2,
         }
     }
 
-    pub(crate) const fn ref_zoom(self) -> f64 {
-        match self {
-            Self::Ultra => 6.0,
-            Self::High => 2.75,
-            Self::Medium => 1.25,
-            Self::Low => 0.45,
-            Self::Macro => 0.16,
-        }
-    }
-
-    pub(crate) const fn max_subdiv(self) -> u32 {
-        match self {
-            Self::Ultra => 16,
-            Self::High => 12,
-            Self::Medium => 8,
-            Self::Low => 2,
-            Self::Macro => 1,
-        }
+    pub(crate) const fn use_curves(self) -> bool {
+        !matches!(self, Self::Macro)
     }
 }
 
-/// Camera-independent world-space ink capsule ready for zero-allocation camera-relative projection.
+/// Camera-independent world-space quadratic Bezier ink capsule ready for zero-allocation projection.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CachedInkSeg {
     pub x0: f64,
     pub y0: f64,
     pub x1: f64,
     pub y1: f64,
+    /// Quadratic Bezier control point offset from chord midpoint `0.5 * (p0 + p1)` in world units.
+    pub cx: f64,
+    pub cy: f64,
     pub r0: f32,
     pub r1: f32,
 }

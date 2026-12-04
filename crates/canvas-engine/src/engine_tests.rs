@@ -54,7 +54,7 @@ fn ink_stroke_commits_on_up_and_discards_on_palm_cancel() {
         engine
             .prepare_frame(Vec2::new(800.0, 600.0))
             .ink_segment_count()
-            >= 2
+            >= 1
     );
     engine.handle_input(&InputEvent::PointerCancel);
     assert!(engine.doc().nodes.is_empty());

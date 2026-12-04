@@ -2,6 +2,7 @@
 //! `DRAW_OP_GLYPH` Slug quadratic Bézier winding shader, `DRAW_OP_IMAGE`) -> PNG bytes.
 //! Zero GPU driver or Chromium dependency; 100% deterministic panic-free Rust.
 
+mod bezier;
 mod slug;
 #[cfg(test)]
 mod tests;
@@ -274,38 +275,33 @@ fn draw_ink_batch(buf: &mut CanvasBuf, floats: &[f32], start: usize, count: usiz
 #[expect(clippy::cast_precision_loss, reason = "pixel loop coords to f32")]
 fn draw_one_ink_seg(buf: &mut CanvasBuf, seg: [f32; 12], opacity: f32) {
     let zoom = buf.zoom;
-    let ax = seg[0] * zoom;
-    let ay = seg[1] * zoom;
-    let bx = seg[2] * zoom;
-    let by = seg[3] * zoom;
+    let p0 = (seg[0] * zoom, seg[1] * zoom);
+    let p1 = (seg[2] * zoom, seg[3] * zoom);
+    let ctrl = (
+        (p0.0 + p1.0) * 0.5 + seg[10] * zoom,
+        (p0.1 + p1.1) * 0.5 + seg[11] * zoom,
+    );
     let r0 = (seg[8] * zoom).max(0.6);
     let r1 = (seg[9] * zoom).max(0.6);
     let margin = r0.max(r1) + 1.5;
     let Some((x0, x1, y0, y1)) = clamp_pixel_box(
         buf,
-        ax.min(bx) - margin,
-        ax.max(bx) + margin,
-        ay.min(by) - margin,
-        ay.max(by) + margin,
+        p0.0.min(p1.0).min(ctrl.0) - margin,
+        p0.0.max(p1.0).max(ctrl.0) + margin,
+        p0.1.min(p1.1).min(ctrl.1) - margin,
+        p0.1.max(p1.1).max(ctrl.1) + margin,
     ) else {
         return;
     };
     let srgb = linear_to_srgb([seg[4], seg[5], seg[6]]);
     let base_a = seg[7] * opacity;
-    let span_x = bx - ax;
-    let span_y = by - ay;
-    let denom = (span_x * span_x + span_y * span_y).max(1e-4);
 
     for py in y0..=y1 {
-        let rel_y = (py as f32 + 0.5) - ay;
+        let p_y = py as f32 + 0.5;
         for px in x0..=x1 {
-            let rel_x = (px as f32 + 0.5) - ax;
-            let t = ((rel_x * span_x + rel_y * span_y) / denom).clamp(0.0, 1.0);
-            let dx = rel_x - span_x * t;
-            let dy = rel_y - span_y * t;
-            let dist = (dx * dx + dy * dy).sqrt();
-            let r = r0 + (r1 - r0) * t;
-            let cov = 1.0 - smoothstep(r - 0.85, r + 0.85, dist);
+            let (dist, param_t) = bezier::sd_quad_bezier((px as f32 + 0.5, p_y), p0, ctrl, p1);
+            let radius = r0 + (r1 - r0) * param_t;
+            let cov = 1.0 - smoothstep(radius - 0.65, radius + 0.65, dist);
             if cov > 0.002 {
                 buf.blend_px(px, py, srgb, cov * base_a);
             }

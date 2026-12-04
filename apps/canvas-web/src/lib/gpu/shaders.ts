@@ -3,6 +3,7 @@
 // swapchains expect unclamped signed extended sRGB gamma (`extendedSRGB`), while 8-bit targets encode
 // wide-gamut Display P3 (`surfaceMode = 2`) or clamped sRGB (`surfaceMode = 0`).
 import { COLOR_MATH_WGSL } from "./color-math-wgsl.ts";
+import { SD_QUAD_BEZIER_WGSL } from "./ink-bezier-wgsl.ts";
 import { SD_ROUND_BOX_WGSL } from "./squircle-wgsl.ts";
 
 export { COLOR_MATH_WGSL, SD_ROUND_BOX_WGSL };
@@ -199,6 +200,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
 
 export const INK_WGSL = /* wgsl */ `
 ${COLOR_MATH_WGSL}
+${SD_QUAD_BEZIER_WGSL}
 
 struct CameraUniforms {
   origin: vec2<f32>,
@@ -213,7 +215,7 @@ struct InkSegment {
   p0: vec2<f32>,
   p1: vec2<f32>,
   color: vec4<f32>,
-  radii: vec4<f32>, // x = r0, y = r1
+  radii: vec4<f32>, // x = r0, y = r1, zw = quadratic Bezier control offset from chord midpoint
 };
 
 @group(0) @binding(0) var<uniform> cam: CameraUniforms;
@@ -223,9 +225,10 @@ struct VsOut {
   @builtin(position) pos: vec4<f32>,
   @location(0) screen_px: vec2<f32>,
   @location(1) @interpolate(flat) a_px: vec2<f32>,
-  @location(2) @interpolate(flat) b_px: vec2<f32>,
-  @location(3) @interpolate(flat) radii_px: vec2<f32>,
-  @location(4) @interpolate(flat) color: vec4<f32>,
+  @location(2) @interpolate(flat) ctrl_px: vec2<f32>,
+  @location(3) @interpolate(flat) b_px: vec2<f32>,
+  @location(4) @interpolate(flat) radii_aa: vec3<f32>, // x = r0, y = r1, z = aa_px
+  @location(5) @interpolate(flat) color: vec4<f32>,
 };
 
 @vertex
@@ -240,12 +243,14 @@ fn vs_main(
   let seg = segs[iid];
   let a = seg.p0 * cam.zoom;
   let b = seg.p1 * cam.zoom;
+  let ctrl = (a + b) * 0.5 + seg.radii.zw * cam.zoom;
   let r0 = max(seg.radii.x * cam.zoom, 0.6);
   let r1 = max(seg.radii.y * cam.zoom, 0.6);
-  let pad = max(r0, r1) + 2.5;
+  let aa = 0.65 / max(cam.dpr, 1.0);
+  let pad = max(r0, r1) + aa + 2.0;
 
-  let lo = min(a, b) - vec2<f32>(pad);
-  let hi = max(a, b) + vec2<f32>(pad);
+  let lo = min(min(a, b), ctrl) - vec2<f32>(pad);
+  let hi = max(max(a, b), ctrl) + vec2<f32>(pad);
   let screen = mix(lo, hi, quad[vid]);
 
   let ndc = vec2<f32>(
@@ -257,21 +262,19 @@ fn vs_main(
   out.pos = vec4<f32>(ndc, 0.0, 1.0);
   out.screen_px = screen;
   out.a_px = a;
+  out.ctrl_px = ctrl;
   out.b_px = b;
-  out.radii_px = vec2<f32>(r0, r1);
+  out.radii_aa = vec3<f32>(r0, r1, aa);
   out.color = vec4<f32>(encode_surface_rgb(seg.color.rgb, cam.is_linear), seg.color.a);
   return out;
 }
 
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
-  let pa = in.screen_px - in.a_px;
-  let ba = in.b_px - in.a_px;
-  let denom = max(dot(ba, ba), 0.0001);
-  let t = clamp(dot(pa, ba) / denom, 0.0, 1.0);
-  let dist = length(pa - ba * t);
-  let radius = mix(in.radii_px.x, in.radii_px.y, t);
-  let alpha = (1.0 - smoothstep(radius - 0.85, radius + 0.85, dist)) * in.color.a;
+  let hit = sd_quad_bezier(in.screen_px, in.a_px, in.ctrl_px, in.b_px);
+  let radius = mix(in.radii_aa.x, in.radii_aa.y, hit.y);
+  let aa = in.radii_aa.z;
+  let alpha = (1.0 - smoothstep(radius - aa, radius + aa, hit.x)) * in.color.a;
   if (alpha < 0.002) {
     discard;
   }

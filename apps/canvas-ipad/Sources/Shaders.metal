@@ -17,13 +17,6 @@ struct RectInstance {
   float4 params; // x = corner_radius, y = rotation_rad, z = stroke_width, w = stroke_mode
 };
 
-struct InkSegment {
-  float2 p0;
-  float2 p1;
-  float4 color;
-  float4 radii; // x = r0, y = r1
-};
-
 static inline float linear_channel_to_srgb(float v) {
   float c = clamp(v, 0.0f, 1.0f);
   return (c <= 0.0031308f) ? (c * 12.92f) : (1.055f * pow(c, 1.0f / 2.4f) - 0.055f);
@@ -263,68 +256,7 @@ fragment float4 rect_fs(RectVsOut in [[stage_in]]) {
   return float4(mix(in.fill_color.rgb, in.border_rgb, border_cov), out_a);
 }
 
-// --- 3. Instanced SDF Variable-Width Ink Capsules ---
-
-struct InkVsOut {
-  float4 pos [[position]];
-  float2 screen_pt;
-  float2 a_pt;
-  float2 b_pt;
-  float2 radii_pt;
-  float4 color;
-  float is_linear [[flat]];
-};
-
-vertex InkVsOut ink_vs(
-  uint vid [[vertex_id]],
-  uint iid [[instance_id]],
-  constant CameraUniforms &cam [[buffer(0)]],
-  const device InkSegment *segs [[buffer(1)]]
-) {
-  constexpr float2 quad[6] = {
-    float2(0.0f, 0.0f), float2(1.0f, 0.0f), float2(0.0f, 1.0f),
-    float2(1.0f, 0.0f), float2(1.0f, 1.0f), float2(0.0f, 1.0f)
-  };
-  InkSegment seg = segs[iid];
-  float2 a = seg.p0 * cam.zoom;
-  float2 b = seg.p1 * cam.zoom;
-  float r0 = max(seg.radii.x * cam.zoom, 0.6f);
-  float r1 = max(seg.radii.y * cam.zoom, 0.6f);
-  float pad = max(r0, r1) + 2.5f;
-
-  float2 lo = min(a, b) - float2(pad);
-  float2 hi = max(a, b) + float2(pad);
-  float2 screen = mix(lo, hi, quad[vid]);
-
-  float2 ndc = float2(
-    (screen.x / cam.viewport.x) * 2.0f - 1.0f,
-    1.0f - (screen.y / cam.viewport.y) * 2.0f
-  );
-
-  InkVsOut out;
-  out.pos = float4(ndc, 0.0f, 1.0f);
-  out.screen_pt = screen;
-  out.a_pt = a;
-  out.b_pt = b;
-  out.radii_pt = float2(r0, r1);
-  out.color = seg.color;
-  out.is_linear = cam.is_linear;
-  return out;
-}
-
-fragment float4 ink_fs(InkVsOut in [[stage_in]]) {
-  float2 pa = in.screen_pt - in.a_pt;
-  float2 ba = in.b_pt - in.a_pt;
-  float denom = max(dot(ba, ba), 0.0001f);
-  float t = clamp(dot(pa, ba) / denom, 0.0f, 1.0f);
-  float dist = length(pa - ba * t);
-  float radius = mix(in.radii_pt.x, in.radii_pt.y, t);
-  float alpha = (1.0f - smoothstep(radius - 0.85f, radius + 0.85f, dist)) * in.color.a;
-  if (alpha < 0.002f) {
-    discard_fragment();
-  }
-  return float4(encode_surface_rgb(in.color.rgb, in.is_linear), alpha);
-}
+// --- 3. Instanced SDF Variable-Width Ink Bezier Capsules (see InkShaders.metal) ---
 
 // --- 4. GPU SDF Hover Reticle (Pen dot & Eraser circle) ---
 

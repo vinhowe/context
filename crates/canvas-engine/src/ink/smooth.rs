@@ -4,10 +4,10 @@ use core::f64::consts::TAU;
 
 /// One-Euro-style speed-adaptive low-pass parameters for wet ink position smoothing:
 /// heavy jitter rejection on slow mouse/trackpad drags, near-zero lag on fast arcs.
-const MIN_CUTOFF_HZ: f64 = 2.4;
-const SPEED_BETA: f64 = 0.015;
-const MIN_ALPHA: f64 = 0.38;
-const MAX_ALPHA: f64 = 0.94;
+const MIN_CUTOFF_HZ: f64 = 3.6;
+const SPEED_BETA: f64 = 0.025;
+const MIN_ALPHA: f64 = 0.48;
+const MAX_ALPHA: f64 = 0.96;
 
 /// Maximum neighbor blend weight during endpoint-preserving post-stroke smoothing.
 const COMMIT_MAX_WEIGHT: f64 = 0.22;
