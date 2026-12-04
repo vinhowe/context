@@ -2,8 +2,8 @@
 // its sub-threads' entries, and theirs; containment can loop, so each thread is visited once); at
 // Today, everything: every filing in every thread, every entry in no thread, and every entry
 // pinned overall, as pinned overall. g/: only the thread's own entries (at Today, those in no
-// thread). One row per filing, so an entry filed in two threads in scope is two rows, each with its
-// own thread and stance; they read as one log, oldest first.
+// thread). `matching` deduplicates by entry so an entry filed in multiple threads appears once
+// (preferring a non-buffer thread over a day/week/month buffer or unfiled/overall), oldest first.
 import { isThread, stanceOf, type Entry, type Id, type Model } from "$shared/model";
 import { pinsAll } from "$shared/pins";
 import { hasWords, wordsKey, type Words } from "$shared/fuzzy";
@@ -140,16 +140,41 @@ function tagsOf(m: Model, f: Filter): ((x: Filing) => boolean) | undefined {
   return ({ entry, thread }) => tagsMatch(f, stanceOf(entry), !!pinned?.get(thread ?? "")?.has(entry.id));
 }
 
-/** The filings the filter shows: by stance and pin as filed in each one's thread, and by text. */
+/** Rank a filing's thread for deduplication: non-buffer thread (2) > buffer thread (1) > none (0). */
+function filingPriority(m: Model, thread: Id | null): number {
+  if (!thread) return 0;
+  return m.buffers.has(thread) ? 1 : 2;
+}
+
+/** The filings the filter shows: at most one per entry (preferring a non-buffer thread over a
+ *  day/week/month buffer or unfiled/overall), matched by entry stance, per-filing pin, and text. */
 export function matching(m: Model, f: Filter, scope: readonly Filing[]): Filing[] {
   const tags = tagsOf(m, f);
   const key = hasAnyWords(f) ? wordsKey(f.words) : undefined;
   const out: Filing[] = [];
+  const byEntry = new Map<Id, number>();
   for (const filing of scope) {
     if (tags && !tags(filing)) continue;
-    if (key === undefined || hasTheWords(filing.entry, f.words, key)) out.push(filing);
+    if (key !== undefined && !hasTheWords(filing.entry, f.words, key)) continue;
+    const prevIdx = byEntry.get(filing.entry.id);
+    if (prevIdx === undefined) {
+      byEntry.set(filing.entry.id, out.length);
+      out.push(filing);
+    } else {
+      const prev = out[prevIdx];
+      if (prev && filingPriority(m, filing.thread) > filingPriority(m, prev.thread)) out[prevIdx] = filing;
+    }
   }
   return out;
+}
+
+/** Unique visible entries represented in `scope` (excluding hidden/private entries). */
+export function uniqueEntryCount(scope: readonly Filing[], hidden: ReadonlySet<Id>): number {
+  const ids = new Set<Id>();
+  for (const f of scope) {
+    if (!hidden.has(f.entry.id)) ids.add(f.entry.id);
+  }
+  return ids.size;
 }
 
 /** Where a filter looks, in words, for the mode line (`title`: the thread's; none at Today). */

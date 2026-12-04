@@ -23,7 +23,7 @@ import {
 } from "./outline";
 import { buildRootLayout } from "./rootlayout";
 import { computeVisualRange } from "./range";
-import { filingsAt, matching } from "./scope";
+import { filingsAt, matching, uniqueEntryCount } from "./scope";
 import { track } from "./track";
 import { focusRoot } from "./ui.svelte";
 import { focusedView, type View } from "./view.svelte";
@@ -99,11 +99,12 @@ class Outline {
     const breaks = buildLayout(raw);
     return groupOutline(raw, {
       model: store.model,
-      shut: this.shut,
+      shut: [],
       hasBreak: (i) => breaks.rowDay.has(i) || breaks.rowTime.has(i),
     });
   });
   topCount = $derived(this.allRows.filter((r) => isRow(r) && r.depth === 0).length);
+  scopeCount = $derived.by(() => (this.scope ? uniqueEntryCount(this.scope, this.view.hidden) : this.topCount));
   shownCount = $derived(this.found?.length ?? this.topCount);
   /** A filter's rows show the days and sittings they're from. A thread is an outline
    *  (docs/outliner.md): no days, sittings or time spent among its rows; the day's log says when. */

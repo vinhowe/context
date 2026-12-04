@@ -51,10 +51,7 @@
     </span>
     {#if a}
       <span class="shrink-0 text-[0.625rem] whitespace-nowrap tabular-nums">
-        <Copy
-          id="sidebar.filter.count"
-          params={{ shown: outline.shownCount, total: outline.scope?.length ?? outline.topCount }}
-        />
+        <Copy id="sidebar.filter.count" params={{ shown: outline.shownCount, total: outline.scopeCount }} />
       </span>
       <button
         type="button"
