@@ -142,7 +142,8 @@
     <button
       type="button"
       tabindex={-1}
-      class="flex w-full items-center gap-2 rounded-control px-2 py-1 text-left text-xs transition-colors {i === sel
+      class="flex min-h-7 w-full items-center gap-2 rounded-control px-2 py-1 text-left text-xs transition-colors {i ===
+      sel
         ? 'bg-pod-hover text-foreground'
         : action.danger
           ? 'text-destructive/90 hover:bg-pod-hover'

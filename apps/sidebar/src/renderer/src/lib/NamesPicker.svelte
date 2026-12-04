@@ -57,10 +57,10 @@
 
 <svelte:window {onkeydown} />
 
-<FloatingSurface kind="menu" class="flex max-h-full flex-col px-2 py-2">
-  <div class="mb-1 px-1 text-xs text-muted-foreground"><Copy id="sidebar.names.prompt" /></div>
+<FloatingSurface kind="menu" class="flex max-h-full flex-col">
+  <div class="mb-1 px-2 pt-1 text-xs text-muted-foreground"><Copy id="sidebar.names.prompt" /></div>
   {#if !rows.length}
-    <div class="px-1 py-1 text-xs text-muted-foreground"><Copy id="sidebar.names.empty" /></div>
+    <div class="px-2 py-1 text-xs text-muted-foreground"><Copy id="sidebar.names.empty" /></div>
   {/if}
   <div bind:this={list} class="scroll-quiet min-h-0 overflow-y-auto">
     {#each rows as r, i (r.id)}
@@ -68,7 +68,7 @@
         type="button"
         data-row={i}
         class={[
-          "flex w-full items-start gap-1.5 rounded-control px-1.5 py-1 text-left text-xs/snug transition-colors hover:bg-pod-hover",
+          "flex min-h-7 w-full items-center gap-1.5 rounded-control px-2 py-1 text-left text-xs/snug transition-colors hover:bg-pod-hover",
           i === at && "bg-pod-hover",
         ]}
         onclick={() => {
@@ -76,14 +76,14 @@
           toggle(i);
         }}
       >
-        <span class="mt-0.5 flex size-3 shrink-0 items-center justify-center rounded-sm border">
+        <span class="flex size-3 shrink-0 items-center justify-center rounded-sm border">
           {#if checked.has(r.id)}<Icon name="check" class="size-2.5" />{/if}
         </span>
         <span class={checked.has(r.id) ? "font-medium" : "text-muted-foreground"}>{r.line}</span>
       </button>
     {/each}
   </div>
-  <div class="mt-1 px-1 text-[0.625rem] text-muted-foreground">
+  <div class="mt-1 px-2 pb-1 text-[0.625rem] text-muted-foreground">
     <Copy id="sidebar.names.footer" params={{ check: "x", name: "↵", leave: "Esc" }} />
   </div>
 </FloatingSurface>

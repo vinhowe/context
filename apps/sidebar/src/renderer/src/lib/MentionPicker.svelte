@@ -25,7 +25,7 @@
       {#each mention.items as item, i (item.kind === "thread" ? item.entry.id : item.kind)}
         <!-- svelte-ignore a11y_no_static_element_interactions (keyboard selection stays in the editor input while mousedown picks without stealing focus) -->
         <div
-          class="flex items-center gap-1.5 rounded-control px-1.5 py-0.5 transition-colors {i === mention.sel
+          class="flex min-h-7 items-center gap-1.5 rounded-control px-2 py-1 transition-colors {i === mention.sel
             ? 'bg-pod-hover text-foreground'
             : 'text-foreground/80 hover:bg-pod-hover'}"
           onmousedown={(e) => {

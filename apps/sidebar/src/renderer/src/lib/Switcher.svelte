@@ -299,7 +299,8 @@
           type="button"
           tabindex={-1}
           data-row={i}
-          class="flex w-full items-center gap-1.5 rounded-control px-2 py-1 text-left transition-colors {i === active
+          class="flex min-h-7 w-full items-center gap-1.5 rounded-control px-2 py-1 text-left transition-colors {i ===
+          active
             ? 'bg-pod-hover text-foreground'
             : row.kind === 'command' && row.action.danger
               ? 'text-destructive/90 hover:bg-pod-hover'
