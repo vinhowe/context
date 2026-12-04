@@ -12,6 +12,7 @@ import {
   SHADOW_SOFTNESS,
   type ToolbarGpuState,
 } from "#lib/gpu/toolbar-3d-types";
+import { ensureCanvasWasm } from "#lib/wasm/init";
 
 export interface Toolbar3DInitOptions {
   readonly canvas: HTMLCanvasElement;
@@ -104,7 +105,7 @@ export class Toolbar3DRenderer {
 
   static async create(opts: Toolbar3DInitOptions): Promise<Toolbar3DRenderer | null> {
     const asset = toolbarAssetRaw as unknown as ToolbarIconsAsset;
-    const gpu = await createToolbarGpuState(opts.canvas, asset);
+    const [, gpu] = await Promise.all([ensureCanvasWasm(), createToolbarGpuState(opts.canvas, asset)]);
     return gpu ? new Toolbar3DRenderer(asset, gpu, opts) : null;
   }
 

@@ -88,7 +88,6 @@ export const TEX_BINDING = 0x0004;
 export const TEX_RENDER_ATTACHMENT = 0x0010;
 
 // Approved interactive feel constants
-export const MAX_TILT_RAD = (25 * Math.PI) / 180;
 export const LIGHT_FOLLOW = 0.65;
 export const PERSP_FACTOR = Math.tan(((14 * Math.PI) / 180) * 0.5);
 export const SHADOW_OPACITY = 1.0;

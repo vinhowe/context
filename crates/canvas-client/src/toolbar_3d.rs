@@ -216,7 +216,7 @@ fn snap_reduce_motion(
         vel: 0.0,
     };
     spring.press = SpringAxis {
-        v: if spring.pressed { 1.0 } else { 0.0 },
+        v: if spring.pressed { 0.5 } else { 0.0 },
         vel: 0.0,
     };
     spring.y_off = SpringAxis::default();

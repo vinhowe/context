@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 /// Normalized `[0..1, 0..1]` UV sub-rect of a widget represented by a clipped live tile texture.
-struct LiveWidgetUvRect: Equatable, Sendable {
+struct LiveWidgetUvRect: Equatable, Sendable, Codable {
   let u0: Double
   let v0: Double
   let u1: Double
@@ -94,148 +94,75 @@ struct LiveWidgetSlice: Equatable, Sendable {
   let isFull: Bool
 }
 
-/// Pure viewport-clipped slice & scale calculator for iPad live widgets (parity with Web `live-drawable-slice.ts`).
+/// Thin Swift adapter over canonical Rust `canvas-client::live_widget_slice`.
 enum LiveWidgetSlicePlanner {
   static let defaultMaxBackingEdgePx: Double = 3072
-  private static let zoomBuckets: [Double] = [1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24, 32]
-  private static let maxZoomBucket: Double = 32
-  private static let hysteresisRatio: Double = 0.15
-  private static let promoteThreshold: Double = 0.85
-  private static let overscanFraction: Double = 0.2
-  private static let maxOverscanPt: Double = 240
-  private static let minOverscanPt: Double = 48
 
-  private struct WorldBounds {
-    let minX: Double
-    let minY: Double
-    let maxX: Double
-    let maxY: Double
+  private struct PoseWire: Encodable {
+    let screen_x: Double
+    let screen_y: Double
+    let screen_width: Double
+    let screen_height: Double
+    let zoom: Double
+    let rotation_rad: Double
   }
 
-  private static func computeOverscanPt(vpSpan: Double, z: Double, dpr: Double, maxEdge: Double) -> Double {
-    let maxPtSpan = maxEdge / dpr
-    let budgetPad = (maxPtSpan - vpSpan - 2.0 * z) * 0.4
-    return max(minOverscanPt, min(maxOverscanPt, min(vpSpan * overscanFraction, budgetPad)))
-  }
+  private struct SliceWire: Codable {
+    let world_w: Int
+    let world_h: Int
+    let crop_x: Int
+    let crop_y: Int
+    let crop_w: Int
+    let crop_h: Int
+    let host_w: Int
+    let host_h: Int
+    let raster_scale: Double
+    let uv_rect: LiveWidgetUvRect
+    let is_full: Bool
 
-  private static func projectViewportToWidgetWorld(
-    pose: LiveWidgetPose,
-    worldW: Double,
-    worldH: Double,
-    rect: CGRect
-  ) -> WorldBounds {
-    let z = max(0.01, pose.zoom)
-    let cx = pose.screenX + pose.screenWidth * 0.5
-    let cy = pose.screenY + pose.screenHeight * 0.5
-    let cosR = cos(pose.rotationRad)
-    let sinR = sin(pose.rotationRad)
-    var minX = Double.greatestFiniteMagnitude
-    var minY = Double.greatestFiniteMagnitude
-    var maxX = -Double.greatestFiniteMagnitude
-    var maxY = -Double.greatestFiniteMagnitude
-    let xs = [Double(rect.minX), Double(rect.maxX)]
-    let ys = [Double(rect.minY), Double(rect.maxY)]
-    for px in xs {
-      for py in ys {
-        let dx = px - cx
-        let dy = py - cy
-        let wx = (dx * cosR + dy * sinR) / z + worldW * 0.5
-        let wy = (-dx * sinR + dy * cosR) / z + worldH * 0.5
-        if wx < minX { minX = wx }
-        if wx > maxX { maxX = wx }
-        if wy < minY { minY = wy }
-        if wy > maxY { maxY = wy }
-      }
+    init(_ s: LiveWidgetSlice) {
+      world_w = s.worldW
+      world_h = s.worldH
+      crop_x = s.cropX
+      crop_y = s.cropY
+      crop_w = s.cropW
+      crop_h = s.cropH
+      host_w = s.hostPointW
+      host_h = s.hostPointH
+      raster_scale = s.rasterScale
+      uv_rect = s.uvRect
+      is_full = s.isFull
     }
-    return WorldBounds(
-      minX: max(0.0, min(worldW, minX)),
-      minY: max(0.0, min(worldH, minY)),
-      maxX: max(0.0, min(worldW, maxX)),
-      maxY: max(0.0, min(worldH, maxY))
-    )
-  }
 
-  private static func pickSliceScale(zoom: Double, maxScale: Double, previous: Double?) -> Double {
-    let safeZoom = zoom.isFinite ? zoom : 1.0
-    let desired = max(1.0, min(maxScale, safeZoom))
-    if let prev = previous, prev >= 1.0, prev <= maxScale {
-      if desired >= prev * (1.0 - hysteresisRatio) && desired <= prev * (1.0 + hysteresisRatio) {
-        return prev
-      }
+    var swiftSlice: LiveWidgetSlice {
+      LiveWidgetSlice(
+        worldW: world_w,
+        worldH: world_h,
+        cropX: crop_x,
+        cropY: crop_y,
+        cropW: crop_w,
+        cropH: crop_h,
+        hostPointW: host_w,
+        hostPointH: host_h,
+        rasterScale: raster_scale,
+        uvRect: uv_rect,
+        isFull: is_full
+      )
     }
-    var chosen = 1.0
-    for bucket in zoomBuckets {
-      if bucket > maxScale { break }
-      if desired >= bucket * promoteThreshold { chosen = bucket }
-    }
-    return chosen
   }
 
-  private static func sliceCoversVisible(_ slice: LiveWidgetSlice, visible: WorldBounds) -> Bool {
-    let right = Double(slice.cropX) + Double(slice.hostPointW) / slice.rasterScale
-    let bottom = Double(slice.cropY) + Double(slice.hostPointH) / slice.rasterScale
-    return visible.minX >= Double(slice.cropX) - 0.5
-      && visible.maxX <= right + 0.5
-      && visible.minY >= Double(slice.cropY) - 0.5
-      && visible.maxY <= bottom + 0.5
+  private struct RequestWire: Encodable {
+    let widget: PoseWire
+    let viewport_w: Double
+    let viewport_h: Double
+    let dpr: Double
+    let camera_moving: Bool
+    let previous: SliceWire?
+    let max_backing_edge_px: Double
   }
 
-  private static func makeFullSlice(worldW: Int, worldH: Int, rasterScale: Double) -> LiveWidgetSlice {
-    LiveWidgetSlice(
-      worldW: worldW,
-      worldH: worldH,
-      cropX: 0,
-      cropY: 0,
-      cropW: worldW,
-      cropH: worldH,
-      hostPointW: max(1, Int((Double(worldW) * rasterScale).rounded())),
-      hostPointH: max(1, Int((Double(worldH) * rasterScale).rounded())),
-      rasterScale: rasterScale,
-      uvRect: .full,
-      isFull: true
-    )
-  }
-
-  private static func makeCroppedSlice(
-    worldW: Int,
-    worldH: Int,
-    bounds: WorldBounds,
-    zoom: Double,
-    dpr: Double,
-    maxEdge: Double,
-    prevScale: Double?
-  ) -> LiveWidgetSlice {
-    let cropX = max(0, min(worldW - 1, Int(floor(bounds.minX))))
-    let cropY = max(0, min(worldH - 1, Int(floor(bounds.minY))))
-    let cropRight = max(cropX + 1, min(worldW, Int(ceil(bounds.maxX))))
-    let cropBottom = max(cropY + 1, min(worldH, Int(ceil(bounds.maxY))))
-    let cropW = cropRight - cropX
-    let cropH = cropBottom - cropY
-    let maxScale = max(1.0, maxEdge / (Double(max(cropW, cropH)) * dpr))
-    let rasterScale = pickSliceScale(zoom: zoom, maxScale: maxScale, previous: prevScale)
-    let maxHostW = Int((Double(worldW - cropX) * rasterScale).rounded())
-    let maxHostH = Int((Double(worldH - cropY) * rasterScale).rounded())
-    let hostPointW = min(maxHostW, max(1, Int((Double(cropW) * rasterScale).rounded())))
-    let hostPointH = min(maxHostH, max(1, Int((Double(cropH) * rasterScale).rounded())))
-    let uvRect = LiveWidgetUvRect(
-      u0: Double(cropX) / Double(worldW),
-      v0: Double(cropY) / Double(worldH),
-      u1: min(1.0, (Double(cropX) + Double(hostPointW) / rasterScale) / Double(worldW)),
-      v1: min(1.0, (Double(cropY) + Double(hostPointH) / rasterScale) / Double(worldH))
-    )
-    return LiveWidgetSlice(
-      worldW: worldW,
-      worldH: worldH,
-      cropX: cropX,
-      cropY: cropY,
-      cropW: cropW,
-      cropH: cropH,
-      hostPointW: hostPointW,
-      hostPointH: hostPointH,
-      rasterScale: rasterScale,
-      uvRect: uvRect,
-      isFull: uvRect.isFull
-    )
+  private static func finite(_ v: Double, fallback: Double) -> Double {
+    v.isFinite ? v : fallback
   }
 
   static func compute(
@@ -246,51 +173,44 @@ enum LiveWidgetSlicePlanner {
     previous: LiveWidgetSlice? = nil,
     maxBackingEdgePx: Double = defaultMaxBackingEdgePx
   ) -> LiveWidgetSlice {
-    let z = max(0.01, pose.zoom)
-    let worldW = max(1, Int((pose.screenWidth / z).rounded()))
-    let worldH = max(1, Int((pose.screenHeight / z).rounded()))
-    let safeDpr = max(1.0, dpr.isFinite ? dpr : 1.0)
-    let maxEdge = max(256.0, maxBackingEdgePx)
-    let vpW = max(1.0, Double(viewportSize.width))
-    let vpH = max(1.0, Double(viewportSize.height))
-    let visible = projectViewportToWidgetWorld(
-      pose: pose,
-      worldW: Double(worldW),
-      worldH: Double(worldH),
-      rect: CGRect(x: 0, y: 0, width: vpW, height: vpH)
+    let req = RequestWire(
+      widget: PoseWire(
+        screen_x: finite(pose.screenX, fallback: 0),
+        screen_y: finite(pose.screenY, fallback: 0),
+        screen_width: finite(pose.screenWidth, fallback: 1),
+        screen_height: finite(pose.screenHeight, fallback: 1),
+        zoom: finite(pose.zoom, fallback: 1),
+        rotation_rad: finite(pose.rotationRad, fallback: 0)
+      ),
+      viewport_w: finite(Double(viewportSize.width), fallback: 1),
+      viewport_h: finite(Double(viewportSize.height), fallback: 1),
+      dpr: finite(dpr, fallback: 1),
+      camera_moving: cameraMoving,
+      previous: previous.map(SliceWire.init),
+      max_backing_edge_px: finite(maxBackingEdgePx, fallback: defaultMaxBackingEdgePx)
     )
-    let prev: LiveWidgetSlice? = (previous?.worldW == worldW && previous?.worldH == worldH) ? previous : nil
-    if let prev, cameraMoving, sliceCoversVisible(prev, visible: visible) {
-      return prev
+    if let data = try? JSONEncoder().encode(req),
+      let reqJson = String(data: data, encoding: .utf8),
+      let raw = CanvasClientFFI.computeLiveWidgetSliceJson(requestJson: reqJson),
+      let wire = try? JSONDecoder().decode(SliceWire.self, from: Data(raw.utf8))
+    {
+      return wire.swiftSlice
     }
-    let fullMaxScale = max(1.0, maxEdge / (Double(max(worldW, worldH)) * safeDpr))
-    let desiredBucket = pickSliceScale(zoom: z, maxScale: maxZoomBucket, previous: prev?.rasterScale)
-    if desiredBucket <= fullMaxScale {
-      return makeFullSlice(worldW: worldW, worldH: worldH, rasterScale: desiredBucket)
-    }
-    let padX = computeOverscanPt(vpSpan: vpW, z: z, dpr: safeDpr, maxEdge: maxEdge)
-    let padY = computeOverscanPt(vpSpan: vpH, z: z, dpr: safeDpr, maxEdge: maxEdge)
-    let overscanned = projectViewportToWidgetWorld(
-      pose: pose,
-      worldW: Double(worldW),
-      worldH: Double(worldH),
-      rect: CGRect(x: -padX, y: -padY, width: vpW + padX * 2.0, height: vpH + padY * 2.0)
-    )
-    if overscanned.maxX <= overscanned.minX || overscanned.maxY <= overscanned.minY {
-      return prev ?? makeFullSlice(worldW: worldW, worldH: worldH, rasterScale: min(1.0, fullMaxScale))
-    }
-    let next = makeCroppedSlice(
+    let z = max(0.01, finite(pose.zoom, fallback: 1))
+    let worldW = max(1, Int((finite(pose.screenWidth, fallback: 1) / z).rounded()))
+    let worldH = max(1, Int((finite(pose.screenHeight, fallback: 1) / z).rounded()))
+    return LiveWidgetSlice(
       worldW: worldW,
       worldH: worldH,
-      bounds: overscanned,
-      zoom: z,
-      dpr: safeDpr,
-      maxEdge: maxEdge,
-      prevScale: prev?.rasterScale
+      cropX: 0,
+      cropY: 0,
+      cropW: worldW,
+      cropH: worldH,
+      hostPointW: worldW,
+      hostPointH: worldH,
+      rasterScale: 1.0,
+      uvRect: .full,
+      isFull: true
     )
-    if let prev, !prev.isFull, prev.rasterScale == next.rasterScale, sliceCoversVisible(prev, visible: visible) {
-      return prev
-    }
-    return next
   }
 }

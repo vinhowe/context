@@ -51,22 +51,28 @@ function makeWidget(overrides: Partial<VisibleWidget> = {}): VisibleWidget {
 }
 
 void describe("Web <-> iPad live widget slice, budget, and gesture parity", () => {
-  void it("matches shared zoom bucket, hysteresis, and overscan constants with iPad LiveWidgetSlice.swift", () => {
+  void it("matches shared zoom bucket, hysteresis, and overscan constants with Rust canvas-client and iPad delegate", () => {
     const webSlice = readRepoFile("apps/canvas-web/src/lib/gpu/live-drawable-slice.ts");
+    const rustSlice = readRepoFile("crates/canvas-client/src/live_widget_slice.rs");
     const ipadSlice = readRepoFile("apps/canvas-ipad/Sources/LiveWidgetSlice.swift");
 
     assert.match(webSlice, /SLICE_ZOOM_BUCKETS = \[1, 1\.5, 2, 3, 4, 6, 8, 12, 16, 24, 32\]/);
-    assert.match(ipadSlice, /zoomBuckets:\s*\[Double\]\s*=\s*\[1, 1\.5, 2, 3, 4, 6, 8, 12, 16, 24, 32\]/);
+    assert.match(
+      rustSlice,
+      /SLICE_ZOOM_BUCKETS:\s*\[f64;\s*11\]\s*=\s*\[1\.0, 1\.5, 2\.0, 3\.0, 4\.0, 6\.0, 8\.0, 12\.0, 16\.0, 24\.0, 32\.0\]/,
+    );
     assert.match(webSlice, /HYSTERESIS_RATIO = 0\.15/);
-    assert.match(ipadSlice, /hysteresisRatio:\s*Double\s*=\s*0\.15/);
+    assert.match(rustSlice, /HYSTERESIS_RATIO:\s*f64\s*=\s*0\.15/);
     assert.match(webSlice, /PROMOTE_THRESHOLD = 0\.85/);
-    assert.match(ipadSlice, /promoteThreshold:\s*Double\s*=\s*0\.85/);
+    assert.match(rustSlice, /PROMOTE_THRESHOLD:\s*f64\s*=\s*0\.85/);
     assert.match(webSlice, /OVERSCAN_FRACTION = 0\.2/);
-    assert.match(ipadSlice, /overscanFraction:\s*Double\s*=\s*0\.2/);
+    assert.match(rustSlice, /OVERSCAN_FRACTION:\s*f64\s*=\s*0\.2/);
     assert.match(webSlice, /MAX_OVERSCAN_CSS_PX = 240/);
-    assert.match(ipadSlice, /maxOverscanPt:\s*Double\s*=\s*240/);
+    assert.match(rustSlice, /MAX_OVERSCAN_PX:\s*f64\s*=\s*240\.0/);
     assert.match(webSlice, /MIN_OVERSCAN_CSS_PX = 48/);
-    assert.match(ipadSlice, /minOverscanPt:\s*Double\s*=\s*48/);
+    assert.match(rustSlice, /MIN_OVERSCAN_PX:\s*f64\s*=\s*48\.0/);
+    // iPad delegates directly to Rust canvas-client via generated CanvasClientFFI.
+    assert.match(ipadSlice, /CanvasClientFFI\.computeLiveWidgetSliceJson/);
   });
 
   void it("produces exact UV remapping and bounded backing size at deep zoom and rotation", () => {

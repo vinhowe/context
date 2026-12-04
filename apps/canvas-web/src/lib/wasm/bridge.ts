@@ -1,7 +1,14 @@
-import initCanvasWasm, { styleSchemaJson, WasmCanvas } from "$canvas-wasm";
+import {
+  buildDevStressSceneJson,
+  injectPngCicpChunk,
+  pqByteFromSdrMult,
+  styleSchemaJson,
+  WasmCanvas,
+} from "$canvas-wasm";
 import type { ActionOutcome } from "#lib/canvas-toast-state";
 import type { FrameView } from "#lib/gpu/types";
 import { hydrateStyleSchema } from "#lib/selection-style";
+import { ensureCanvasWasm } from "#lib/wasm/init";
 import {
   buildFrameView,
   buildWidgetMethods,
@@ -99,6 +106,12 @@ export interface CanvasBridge {
   runActionWithSource(actionId: string, source: string, viewportW: number, viewportH: number): ActionOutcome;
   handleKeyDown(input: KeyDownInput): KeyOutcome;
   handleKeyUp(code: string, nowMs: number): KeyOutcome;
+  buildDevStressScene(
+    preset: "standard" | "mega",
+    blobHashes: readonly string[],
+  ): { nodes: readonly unknown[]; texts: readonly { id: string; text: string }[] };
+  pqByteFromSdrMult(sdrMult: number): number;
+  injectPngCicpChunk(pngBytes: Uint8Array, primaries?: number, transfer?: number): Uint8Array;
   dispose(): void;
 }
 
@@ -152,9 +165,22 @@ function createActionMethods(canvas: WasmCanvas) {
   };
 }
 
+function createClientHelperMethods() {
+  return {
+    buildDevStressScene: (preset: "standard" | "mega", blobHashes: readonly string[]) =>
+      parseJson<{ nodes: readonly unknown[]; texts: readonly { id: string; text: string }[] }>(
+        buildDevStressSceneJson(preset, JSON.stringify(blobHashes)),
+        { nodes: [], texts: [] },
+      ),
+    pqByteFromSdrMult: (sdrMult: number) => pqByteFromSdrMult(sdrMult),
+    injectPngCicpChunk: (pngBytes: Uint8Array, primaries = 12, transfer = 16) =>
+      injectPngCicpChunk(pngBytes, primaries, transfer),
+  };
+}
+
 /** Initialize the Rust `canvas-wasm` module and construct a zero-copy board bridge. */
 export async function createCanvasBridge(boardId: string, opts?: BridgeOptions): Promise<CanvasBridge> {
-  const wasm = await initCanvasWasm();
+  const wasm = await ensureCanvasWasm();
   hydrateStyleSchema(styleSchemaJson());
   const canvas = new WasmCanvas(boardId);
   let disposed = false;
@@ -177,6 +203,7 @@ export async function createCanvasBridge(boardId: string, opts?: BridgeOptions):
     ...buildWidgetMethods(canvas),
     ...createSemanticMethods(canvas),
     ...createActionMethods(canvas),
+    ...createClientHelperMethods(),
     readFrameView,
     readToolPrefs: () => parseJson<ToolPrefsSnapshot>(canvas.toolPrefsJson(), DEFAULT_TOOL_PREFS),
     readRemotePeers: () => parseJson<PeerCursor[]>(canvas.remotePeersScreenJson(), []),

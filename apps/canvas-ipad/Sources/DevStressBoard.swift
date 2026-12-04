@@ -10,54 +10,16 @@ enum DevStressBoard {
     let data: Data
   }
 
-  private static let pngSignature: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
   @MainActor private static var cachedBlobs: [ProceduralBlob]?
 
-  /// Encode a linear SDR luminance multiplier (1.0 = 203 nits) as an 8-bit ST 2084 PQ code value.
+  /// Encode a linear SDR luminance multiplier (1.0 = 203 nits) as an 8-bit ST 2084 PQ code value (via Rust `canvas-client`).
   static func pqByteFromSdrMult(_ sdrMult: Double) -> UInt8 {
-    let l = max(0.0, min(1.0, (sdrMult * 203.0) / 10000.0))
-    let lm1 = pow(l, 0.1593017578125)
-    let v = pow((0.8359375 + 18.8515625 * lm1) / (1.0 + 18.6875 * lm1), 78.84375)
-    return UInt8(max(0, min(255, Int((v * 255.0).rounded()))))
+    CanvasClientFFI.pqByteFromSdrMult(sdrMult)
   }
 
-  private static func crc32(_ bytes: [UInt8]) -> UInt32 {
-    var c: UInt32 = 0xFFFF_FFFF
-    for byte in bytes {
-      c ^= UInt32(byte)
-      for _ in 0..<8 {
-        c = (c & 1) != 0 ? (0xEDB8_8320 ^ (c >> 1)) : (c >> 1)
-      }
-    }
-    return c ^ 0xFFFF_FFFF
-  }
-
-  /// Splice a valid 16-byte PNG `cICP` chunk immediately after `IHDR` (default: Display P3 + ST 2084 PQ).
+  /// Splice a valid 16-byte PNG `cICP` chunk immediately after `IHDR` (via Rust `canvas-client`).
   static func injectPngCicpChunk(_ pngData: Data, primaries: UInt8 = 12, transfer: UInt8 = 16) -> Data {
-    guard pngData.count >= 33 else { return pngData }
-    let bytes = [UInt8](pngData)
-    for i in 0..<pngSignature.count where bytes[i] != pngSignature[i] {
-      return pngData
-    }
-    let ihdrLen =
-      (Int(bytes[8]) << 24) | (Int(bytes[9]) << 16) | (Int(bytes[10]) << 8) | Int(bytes[11])
-    let insertAt = 8 + 12 + ihdrLen
-    guard insertAt <= bytes.count else { return pngData }
-
-    let typeAndData: [UInt8] = [0x63, 0x49, 0x43, 0x50, primaries, transfer, 0, 1]
-    let crc = crc32(typeAndData)
-    var chunk: [UInt8] = [0, 0, 0, 4]
-    chunk.append(contentsOf: typeAndData)
-    chunk.append(UInt8((crc >> 24) & 0xFF))
-    chunk.append(UInt8((crc >> 16) & 0xFF))
-    chunk.append(UInt8((crc >> 8) & 0xFF))
-    chunk.append(UInt8(crc & 0xFF))
-
-    var out = Data(capacity: bytes.count + chunk.count)
-    out.append(contentsOf: bytes[0..<insertAt])
-    out.append(contentsOf: chunk)
-    out.append(contentsOf: bytes[insertAt..<bytes.count])
-    return out
+    CanvasClientFFI.injectPngCicpChunk(pngData, primaries: primaries, transfer: transfer)
   }
 
   private static func pqColor(_ r: Double, _ g: Double, _ b: Double) -> UIColor {

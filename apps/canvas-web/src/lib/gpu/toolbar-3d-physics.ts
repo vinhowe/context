@@ -1,29 +1,6 @@
+import { toolbar3dStepAndPack } from "$canvas-wasm";
 import type { ToolbarIconMeta } from "#lib/gpu/toolbar-3d-curves";
-import {
-  BASE_LX,
-  BASE_LY,
-  BASE_LZ,
-  type ButtonMetric,
-  FIX_SH_LX,
-  FIX_SH_LY,
-  type IconSpring,
-  LIGHT_FOLLOW,
-  MAX_TILT_RAD,
-  PERSP_FACTOR,
-  SHADOW_SPRING_D,
-  SHADOW_SPRING_K,
-  type SpringParams,
-  stepAxis,
-} from "#lib/gpu/toolbar-3d-types";
-
-const ROT_SPRING: SpringParams = { k: 230, d: 19, epsV: 2e-4, epsVel: 1e-3 };
-const LIFT_SPRING: SpringParams = { k: 260, d: 20, epsV: 5e-4, epsVel: 2e-3 };
-const PRESS_SPRING: SpringParams = { k: 420, d: 26, epsV: 5e-4, epsVel: 2e-3 };
-const YOFF_SPRING: SpringParams = { k: 250, d: 21, epsV: 1e-2, epsVel: 5e-2 };
-const SCALE_SPRING: SpringParams = { k: 250, d: 21, epsV: 5e-4, epsVel: 2e-3 };
-const SH_SPRING: SpringParams = { k: SHADOW_SPRING_K, d: SHADOW_SPRING_D, epsV: 5e-4, epsVel: 2e-3 };
-const INV_SPRING: SpringParams = { k: 320, d: 36, epsV: 1e-3, epsVel: 5e-3 };
-const AWAKE_SPRING: SpringParams = { k: 260, d: 32, epsV: 1e-3, epsVel: 5e-3 };
+import type { ButtonMetric, IconSpring, SpringAxis } from "#lib/gpu/toolbar-3d-types";
 
 export interface FramePointerState {
   readonly mouseX: number;
@@ -36,47 +13,6 @@ export interface FramePointerState {
   readonly canvasPxW: number;
 }
 
-function clampUnit(x: number): number {
-  return Math.max(-1, Math.min(1, x));
-}
-
-function computeLight(br: ButtonMetric, ptr: FramePointerState): [number, number, number] {
-  if (!ptr.mouseNear) return [BASE_LX, BASE_LY, BASE_LZ];
-  const dx = clampUnit((ptr.mouseX - br.pageCx) / 260);
-  const dy = clampUnit((ptr.mouseY - br.pageCy) / 260);
-  const lx = BASE_LX + dx * LIGHT_FOLLOW * 0.58;
-  const ly = BASE_LY + dy * LIGHT_FOLLOW * 0.58;
-  const len = Math.hypot(lx, ly, BASE_LZ);
-  return [lx / len, ly / len, BASE_LZ / len];
-}
-
-function computePoseTargets(
-  i: number,
-  br: ButtonMetric,
-  ptr: FramePointerState,
-): { rx: number; ry: number; lift: number } {
-  const lift = i === ptr.activeIdx ? 0.16 : 0.0;
-  if (!ptr.mouseNear) return { rx: 0, ry: 0, lift };
-  const dx = (ptr.mouseX - br.pageCx) / (br.size * 0.65);
-  const dy = (ptr.mouseY - br.pageCy) / (br.size * 0.65);
-  const cdx = clampUnit(dx);
-  const cdy = clampUnit(dy);
-  if (i === ptr.hoverIdx) {
-    return { rx: -cdy * MAX_TILT_RAD, ry: cdx * MAX_TILT_RAD, lift: 0.72 };
-  }
-  const dist = Math.hypot(dx, dy);
-  if (dist >= 2.6) return { rx: 0, ry: 0, lift };
-  const fall = Math.pow(1.0 - dist / 2.6, 2.0) * 0.32;
-  return { rx: -cdy * MAX_TILT_RAD * fall, ry: cdx * MAX_TILT_RAD * fall, lift: Math.max(lift, fall * 0.35) };
-}
-
-function computeShadowTarget(br: ButtonMetric, ptr: FramePointerState): [number, number] {
-  if (!ptr.mouseNear) return [FIX_SH_LX, FIX_SH_LY];
-  const dx = clampUnit((ptr.mouseX - br.pageCx) / 260);
-  const dy = clampUnit((ptr.mouseY - br.pageCy) / 260);
-  return [FIX_SH_LX * 0.45 + dx * LIGHT_FOLLOW * 0.62, FIX_SH_LY * 0.45 + dy * LIGHT_FOLLOW * 0.62];
-}
-
 interface PackArgs {
   readonly index: number;
   readonly icon: ToolbarIconMeta;
@@ -85,71 +21,80 @@ interface PackArgs {
   readonly out: Float32Array;
 }
 
-function packIconInstance(args: PackArgs, ptr: FramePointerState): void {
-  const { index, icon, spring: sp, metric: br, out } = args;
-  const qSz = br.quadSz * sp.scale.v;
-  const qCy = br.cy + sp.yOff.v;
-  const nw = qSz / ptr.canvasCssW;
-  const [lx, ly, lz] = computeLight(br, ptr);
-  const shLen = Math.hypot(sp.shLx.v, sp.shLy.v, BASE_LZ);
-  const invClamped = Math.max(0, Math.min(1, sp.inv.v));
-  const awakeClamped = Math.max(0, Math.min(1, sp.awake.v));
+const SPRING_SCRATCH = new Float32Array(21);
+const SLOT_SCRATCH = new Float32Array(10);
+const PTR_SCRATCH = new Float32Array(9);
+const OUT_SCRATCH = new Float32Array(24);
 
-  out.set(
-    [
-      (br.cx - qSz * 0.5) / ptr.canvasCssW,
-      (qCy - qSz * 0.5) / ptr.canvasCssH,
-      nw,
-      qSz / ptr.canvasCssH,
-      sp.rx.v,
-      sp.ry.v,
-      sp.lift.v,
-      sp.press.v,
-      icon.chunkStart,
-      icon.chunkCount,
-      icon.rEst,
-      128.0 / Math.max(1, nw * ptr.canvasPxW),
-      lx,
-      ly,
-      lz,
-      PERSP_FACTOR,
-      sp.shLx.v / shLen,
-      sp.shLy.v / shLen,
-      BASE_LZ / shLen,
-      index,
-      invClamped,
-      awakeClamped,
-      0,
-      0,
-    ],
-    index * 24,
-  );
+function writeSpringToScratch(sp: IconSpring): void {
+  SPRING_SCRATCH[0] = sp.rx.v;
+  SPRING_SCRATCH[1] = sp.rx.vel;
+  SPRING_SCRATCH[2] = sp.ry.v;
+  SPRING_SCRATCH[3] = sp.ry.vel;
+  SPRING_SCRATCH[4] = sp.lift.v;
+  SPRING_SCRATCH[5] = sp.lift.vel;
+  SPRING_SCRATCH[6] = sp.press.v;
+  SPRING_SCRATCH[7] = sp.press.vel;
+  SPRING_SCRATCH[8] = sp.yOff.v;
+  SPRING_SCRATCH[9] = sp.yOff.vel;
+  SPRING_SCRATCH[10] = sp.scale.v;
+  SPRING_SCRATCH[11] = sp.scale.vel;
+  SPRING_SCRATCH[12] = sp.shLx.v;
+  SPRING_SCRATCH[13] = sp.shLx.vel;
+  SPRING_SCRATCH[14] = sp.shLy.v;
+  SPRING_SCRATCH[15] = sp.shLy.vel;
+  SPRING_SCRATCH[16] = sp.inv.v;
+  SPRING_SCRATCH[17] = sp.inv.vel;
+  SPRING_SCRATCH[18] = sp.awake.v;
+  SPRING_SCRATCH[19] = sp.awake.vel;
+  SPRING_SCRATCH[20] = sp.pressed ? 1.0 : 0.0;
 }
 
+function readAxis(axis: SpringAxis, idx: number): void {
+  axis.v = SPRING_SCRATCH[idx] ?? 0;
+  axis.vel = SPRING_SCRATCH[idx + 1] ?? 0;
+}
+
+function readScratchToSpring(sp: IconSpring): void {
+  readAxis(sp.rx, 0);
+  readAxis(sp.ry, 2);
+  readAxis(sp.lift, 4);
+  readAxis(sp.press, 6);
+  readAxis(sp.yOff, 8);
+  readAxis(sp.scale, 10);
+  readAxis(sp.shLx, 12);
+  readAxis(sp.shLy, 14);
+  readAxis(sp.inv, 16);
+  readAxis(sp.awake, 18);
+}
+
+/** Zero-allocation adapter delegating 3D toolbar spring physics & instance packing to Rust `canvas-client`. */
 export function stepAndPackIcon(args: PackArgs, ptr: FramePointerState, dt: number): boolean {
-  const { index, spring: sp, metric: br } = args;
-  const pose = computePoseTargets(index, br, ptr);
-  const isHov = index === ptr.hoverIdx;
-  const isAct = index === ptr.activeIdx;
-  // Keep every icon centered in its slot with zero vertical offset
-  const targetYOff = 0.0;
-  const targetScale = isAct ? 1.02 : isHov ? 1.02 : 0.96;
-  const targetAwake = isAct ? 1.0 : isHov ? 0.88 : 0.0;
-  const [shTgtX, shTgtY] = computeShadowTarget(br, ptr);
+  const { index, icon, spring: sp, metric: br, out } = args;
+  writeSpringToScratch(sp);
+  SLOT_SCRATCH[0] = index;
+  SLOT_SCRATCH[1] = br.cx;
+  SLOT_SCRATCH[2] = br.cy;
+  SLOT_SCRATCH[3] = br.quadSz;
+  SLOT_SCRATCH[4] = br.pageCx;
+  SLOT_SCRATCH[5] = br.pageCy;
+  SLOT_SCRATCH[6] = br.size;
+  SLOT_SCRATCH[7] = icon.chunkStart;
+  SLOT_SCRATCH[8] = icon.chunkCount;
+  SLOT_SCRATCH[9] = icon.rEst;
 
-  const activeAxes = [
-    stepAxis(sp.rx, pose.rx, ROT_SPRING, dt),
-    stepAxis(sp.ry, pose.ry, ROT_SPRING, dt),
-    stepAxis(sp.lift, pose.lift, LIFT_SPRING, dt),
-    stepAxis(sp.press, sp.pressed ? 1 : 0, PRESS_SPRING, dt),
-    stepAxis(sp.yOff, targetYOff, YOFF_SPRING, dt),
-    stepAxis(sp.scale, targetScale, SCALE_SPRING, dt),
-    stepAxis(sp.shLx, shTgtX, SH_SPRING, dt),
-    stepAxis(sp.shLy, shTgtY, SH_SPRING, dt),
-    stepAxis(sp.inv, isAct ? 1 : 0, INV_SPRING, dt),
-    stepAxis(sp.awake, targetAwake, AWAKE_SPRING, dt),
-  ];
+  PTR_SCRATCH[0] = ptr.mouseX;
+  PTR_SCRATCH[1] = ptr.mouseY;
+  PTR_SCRATCH[2] = ptr.mouseNear ? 1.0 : 0.0;
+  PTR_SCRATCH[3] = ptr.activeIdx;
+  PTR_SCRATCH[4] = ptr.hoverIdx;
+  PTR_SCRATCH[5] = ptr.canvasCssW;
+  PTR_SCRATCH[6] = ptr.canvasCssH;
+  PTR_SCRATCH[7] = ptr.canvasPxW;
+  PTR_SCRATCH[8] = 0.0;
 
-  packIconInstance(args, ptr);
-  return activeAxes.some(Boolean);
+  const moving = toolbar3dStepAndPack(SPRING_SCRATCH, SLOT_SCRATCH, PTR_SCRATCH, dt, OUT_SCRATCH);
+  readScratchToSpring(sp);
+  out.set(OUT_SCRATCH, index * 24);
+  return moving;
 }

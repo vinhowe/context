@@ -1,11 +1,10 @@
-import { buildVirtualStressScene, type StressPresetId } from "./dev-stress-scene.ts";
 import { getCanvasHostConfig } from "./host-config.ts";
 import { type BlobCache, computeSha256Hex } from "./media/blob-cache.ts";
 import { isPerfHudDevEnvironment } from "./perf-hud.ts";
 import type { CanvasSyncHandle, SyncTransportCallbacks } from "./sync.ts";
 import type { CanvasBridge } from "./wasm/bridge.ts";
 
-export { buildVirtualStressScene, type StressPresetId } from "./dev-stress-scene.ts";
+export type StressPresetId = "standard" | "mega";
 
 export const PERF_STRESS_BOARD_ID = "dev:perf-stress";
 export const PERF_STRESS_MEGA_BOARD_ID = "dev:perf-stress-mega";
@@ -48,54 +47,15 @@ interface ProceduralBlob {
   bytes: Uint8Array;
 }
 
-const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
+interface HdrEncoder {
+  pqByteFromSdrMult(sdrMult: number): number;
+  injectPngCicpChunk(pngBytes: Uint8Array, primaries?: number, transfer?: number): Uint8Array;
+}
 
 let cachedProceduralBlobs: Promise<readonly ProceduralBlob[]> | null = null;
 
-/** Encode a linear SDR luminance multiplier (1.0 = 203 nits) as an 8-bit ST 2084 PQ code value. */
-export function pqByteFromSdrMult(sdrMult: number): number {
-  const l = Math.max(0, Math.min(1, (sdrMult * 203) / 10000));
-  const lm1 = l ** 0.1593017578125;
-  const v = ((0.8359375 + 18.8515625 * lm1) / (1 + 18.6875 * lm1)) ** 78.84375;
-  return Math.round(Math.max(0, Math.min(1, v)) * 255);
-}
-
-function pqRgb(rMult: number, gMult: number, bMult: number): string {
-  return `rgb(${pqByteFromSdrMult(rMult)}, ${pqByteFromSdrMult(gMult)}, ${pqByteFromSdrMult(bMult)})`;
-}
-
-function crc32(bytes: Uint8Array): number {
-  let c = 0xffff_ffff;
-  for (const byte of bytes) {
-    c ^= byte;
-    for (let k = 0; k < 8; k++) c = (c & 1) !== 0 ? 0xedb8_8320 ^ (c >>> 1) : c >>> 1;
-  }
-  return (c ^ 0xffff_ffff) >>> 0;
-}
-
-/** Splice a valid 16-byte PNG `cICP` chunk immediately after `IHDR` (default: Display P3 + ST 2084 PQ). */
-export function injectPngCicpChunk(pngBytes: Uint8Array, primaries = 12, transfer = 16): Uint8Array {
-  if (pngBytes.byteLength < 33 || PNG_SIG.some((b, i) => pngBytes[i] !== b)) return pngBytes;
-  const ihdrLen =
-    (((pngBytes[8] ?? 0) << 24) | ((pngBytes[9] ?? 0) << 16) | ((pngBytes[10] ?? 0) << 8) | (pngBytes[11] ?? 0)) >>> 0;
-  const insertAt = 8 + 12 + ihdrLen;
-  if (insertAt > pngBytes.byteLength) return pngBytes;
-
-  const typeAndData = new Uint8Array([0x63, 0x49, 0x43, 0x50, primaries, transfer, 0, 1]);
-  const crc = crc32(typeAndData);
-  const chunk = new Uint8Array(16);
-  chunk[3] = 4;
-  chunk.set(typeAndData, 4);
-  chunk[12] = (crc >>> 24) & 0xff;
-  chunk[13] = (crc >>> 16) & 0xff;
-  chunk[14] = (crc >>> 8) & 0xff;
-  chunk[15] = crc & 0xff;
-
-  const out = new Uint8Array(pngBytes.byteLength + chunk.byteLength);
-  out.set(pngBytes.subarray(0, insertAt), 0);
-  out.set(chunk, insertAt);
-  out.set(pngBytes.subarray(insertAt), insertAt + chunk.byteLength);
-  return out;
+function pqRgb(enc: HdrEncoder, rMult: number, gMult: number, bMult: number): string {
+  return `rgb(${enc.pqByteFromSdrMult(rMult)}, ${enc.pqByteFromSdrMult(gMult)}, ${enc.pqByteFromSdrMult(bMult)})`;
 }
 
 async function canvasToPngBytes(canvas: HTMLCanvasElement): Promise<Uint8Array | null> {
@@ -104,8 +64,8 @@ async function canvasToPngBytes(canvas: HTMLCanvasElement): Promise<Uint8Array |
   return new Uint8Array(await blob.arrayBuffer());
 }
 
-function paintHdrPqPattern(ctx: CanvasRenderingContext2D, w: number, h: number): void {
-  ctx.fillStyle = pqRgb(0.06, 0.06, 0.08);
+function paintHdrPqPattern(ctx: CanvasRenderingContext2D, enc: HdrEncoder, w: number, h: number): void {
+  ctx.fillStyle = pqRgb(enc, 0.06, 0.06, 0.08);
   ctx.fillRect(0, 0, w, h);
 
   const stops = [0.5, 1.0, 1.5, 2.0, 3.0, 4.0];
@@ -114,9 +74,9 @@ function paintHdrPqPattern(ctx: CanvasRenderingContext2D, w: number, h: number):
   const barW = Math.floor((w - padX * 2 - gap * (stops.length - 1)) / stops.length);
   stops.forEach((mult, i) => {
     const x = padX + i * (barW + gap);
-    ctx.fillStyle = pqRgb(mult, mult, mult);
+    ctx.fillStyle = pqRgb(enc, mult, mult, mult);
     ctx.fillRect(x, 160, barW, 480);
-    ctx.fillStyle = mult >= 1.0 ? pqRgb(0.05, 0.05, 0.06) : pqRgb(0.95, 0.95, 0.95);
+    ctx.fillStyle = mult >= 1.0 ? pqRgb(enc, 0.05, 0.05, 0.06) : pqRgb(enc, 0.95, 0.95, 0.95);
     ctx.font = "700 36px system-ui, sans-serif";
     ctx.fillText(mult === 1 ? "1.0x SDR" : `${mult.toFixed(1)}x EDR`, x + 20, 608);
   });
@@ -131,14 +91,14 @@ function paintHdrPqPattern(ctx: CanvasRenderingContext2D, w: number, h: number):
   const swW = Math.floor((w - padX * 2 - gap * (swatches.length - 1)) / swatches.length);
   swatches.forEach(([label, r, g, b], i) => {
     const x = padX + i * (swW + gap);
-    ctx.fillStyle = pqRgb(r, g, b);
+    ctx.fillStyle = pqRgb(enc, r, g, b);
     ctx.fillRect(x, 690, swW, 340);
-    ctx.fillStyle = pqRgb(0.05, 0.05, 0.06);
+    ctx.fillStyle = pqRgb(enc, 0.05, 0.05, 0.06);
     ctx.font = "700 30px system-ui, sans-serif";
     ctx.fillText(label, x + 18, 996);
   });
 
-  ctx.fillStyle = pqRgb(1.0, 1.0, 1.0);
+  ctx.fillStyle = pqRgb(enc, 1.0, 1.0, 1.0);
   ctx.font = "600 44px system-ui, sans-serif";
   ctx.fillText(`HDR PQ CALIBRATION (DISPLAY P3, 0.5x TO 4.0x EDR, ${w}x${h})`, padX, 102);
 }
@@ -183,7 +143,7 @@ function paintTestPattern(ctx: CanvasRenderingContext2D, w: number, h: number, v
   ctx.fillText(`MIPMAP LOD PATTERN #${variant + 1} (${w}x${h})`, 64, 96);
 }
 
-async function generateProceduralBlobs(): Promise<readonly ProceduralBlob[]> {
+async function generateProceduralBlobs(enc: HdrEncoder): Promise<readonly ProceduralBlob[]> {
   if (typeof document === "undefined") return [];
   const out: ProceduralBlob[] = [];
   for (let v = 0; v < 3; v++) {
@@ -193,17 +153,17 @@ async function generateProceduralBlobs(): Promise<readonly ProceduralBlob[]> {
     const ctx = canvas.getContext("2d");
     if (!ctx) continue;
     if (v < 2) paintTestPattern(ctx, canvas.width, canvas.height, v);
-    else paintHdrPqPattern(ctx, canvas.width, canvas.height);
+    else paintHdrPqPattern(ctx, enc, canvas.width, canvas.height);
     const raw = await canvasToPngBytes(canvas);
     if (!raw) continue;
-    const bytes = v === 2 ? injectPngCicpChunk(raw, 12, 16) : raw;
+    const bytes = v === 2 ? enc.injectPngCicpChunk(raw, 12, 16) : raw;
     out.push({ sha256: await computeSha256Hex(bytes), bytes });
   }
   return out;
 }
 
-function getProceduralBlobs(): Promise<readonly ProceduralBlob[]> {
-  cachedProceduralBlobs ??= generateProceduralBlobs().catch(() => []);
+function getProceduralBlobs(enc: HdrEncoder): Promise<readonly ProceduralBlob[]> {
+  cachedProceduralBlobs ??= generateProceduralBlobs(enc).catch(() => []);
   return cachedProceduralBlobs;
 }
 
@@ -222,15 +182,15 @@ export function createVirtualStressSync(
   return {
     start(): void {
       void (async () => {
-        const blobs = blobCache ? await getProceduralBlobs() : [];
+        const blobs = blobCache ? await getProceduralBlobs(bridge) : [];
         if (isDisposed()) return;
         if (blobCache) {
           await Promise.all(blobs.map((b) => blobCache.putLocal(b.sha256, "image/png", b.bytes)));
         }
         if (isDisposed()) return;
-        const scene = buildVirtualStressScene(
-          blobs.map((b) => b.sha256),
+        const scene = bridge.buildDevStressScene(
           preset,
+          blobs.map((b) => b.sha256),
         );
         bridge.receiveSyncMsg(
           JSON.stringify({

@@ -20,7 +20,7 @@ registerHooks({
       return {
         format: "module",
         source:
-          'export function styleSchemaJson() { return "{}"; }\nexport class WasmCanvas {}\nexport default async function() { return {}; }',
+          'export function styleSchemaJson() { return "{}"; }\nexport function buildDevStressSceneJson() { return "{}"; }\nexport function pqByteFromSdrMult() { return 0; }\nexport function injectPngCicpChunk(b) { return b; }\nexport class WasmCanvas {}\nexport default async function() { return {}; }',
         shortCircuit: true,
       };
     }

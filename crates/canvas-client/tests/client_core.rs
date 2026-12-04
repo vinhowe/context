@@ -5,8 +5,20 @@ use canvas_client::{
     pq_byte_from_sdr_mult, remap_quad_uvs_for_slice, step_and_pack_toolbar_icon, uv_rect_covers,
 };
 
+fn count_kind(nodes: &[serde_json::Value], kind: &str) -> usize {
+    nodes
+        .iter()
+        .filter(|n| {
+            n.get("kind")
+                .and_then(|k| k.get("type"))
+                .and_then(serde_json::Value::as_str)
+                == Some(kind)
+        })
+        .count()
+}
+
 #[test]
-fn dev_stress_standard_and_mega_counts_match_contract() {
+fn dev_stress_standard_counts_match_contract() {
     let hashes = format!(
         r#"["{}","{}","{}"]"#,
         "a".repeat(64),
@@ -17,18 +29,16 @@ fn dev_stress_standard_and_mega_counts_match_contract() {
         serde_json::from_str(&build_dev_stress_scene_json("standard", &hashes)).unwrap();
     assert_eq!(std_val["board_id"], "dev:perf-stress");
     assert_eq!(std_val["texts"].as_array().unwrap().len(), 72);
+    let std_nodes = std_val["nodes"].as_array().unwrap();
+    assert_eq!(std_nodes.len(), 4 + 72 + 8 + 60 + 24 + 4);
+    assert_eq!(count_kind(std_nodes, "media"), 8);
+    assert_eq!(count_kind(std_nodes, "widget"), 4);
     assert_eq!(
-        std_val["nodes"].as_array().unwrap().len(),
-        4 + 72 + 8 + 60 + 24 + 4
-    );
-
-    let mega_val: serde_json::Value =
-        serde_json::from_str(&build_dev_stress_scene_json("mega", &hashes)).unwrap();
-    assert_eq!(mega_val["board_id"], "dev:perf-stress-mega");
-    assert_eq!(mega_val["texts"].as_array().unwrap().len(), 576);
-    assert_eq!(
-        mega_val["nodes"].as_array().unwrap().len(),
-        4 + 576 + 24 + 300 + 160 + 8
+        std_nodes
+            .iter()
+            .filter(|n| n["kind"]["source"]["blob"] == "c".repeat(64))
+            .count(),
+        2
     );
 
     // Empty blob hashes omits media nodes cleanly without failing.
@@ -37,6 +47,33 @@ fn dev_stress_standard_and_mega_counts_match_contract() {
     assert_eq!(
         no_media["nodes"].as_array().unwrap().len(),
         4 + 72 + 60 + 24 + 4
+    );
+}
+
+#[test]
+fn dev_stress_mega_counts_match_contract() {
+    let hashes = format!(
+        r#"["{}","{}","{}"]"#,
+        "a".repeat(64),
+        "b".repeat(64),
+        "c".repeat(64)
+    );
+    let mega_val: serde_json::Value =
+        serde_json::from_str(&build_dev_stress_scene_json("mega", &hashes)).unwrap();
+    assert_eq!(mega_val["board_id"], "dev:perf-stress-mega");
+    assert_eq!(mega_val["texts"].as_array().unwrap().len(), 576);
+    let mega_nodes = mega_val["nodes"].as_array().unwrap();
+    assert_eq!(mega_nodes.len(), 4 + 576 + 24 + 300 + 160 + 8);
+    assert_eq!(count_kind(mega_nodes, "media"), 24);
+    assert_eq!(count_kind(mega_nodes, "ink"), 300);
+    assert_eq!(count_kind(mega_nodes, "connector"), 160);
+    assert_eq!(count_kind(mega_nodes, "widget"), 8);
+    assert_eq!(
+        mega_nodes
+            .iter()
+            .filter(|n| n["kind"]["source"]["blob"] == "c".repeat(64))
+            .count(),
+        6
     );
 }
 
@@ -138,6 +175,7 @@ fn toolbar3d_step_and_pack_respects_reduce_motion_and_hover() {
     assert!((packed[19] - 1.0).abs() < 1e-6);
     assert!(packed[20] > 0.0);
 
+    spring.pressed = true;
     let reduced = Toolbar3DPointer {
         reduce_motion: true,
         ..ptr
@@ -147,6 +185,7 @@ fn toolbar3d_step_and_pack_respects_reduce_motion_and_hover() {
     assert!(!still_moving);
     assert!(reduced_packed[4].abs() < 1e-6);
     assert!(reduced_packed[5].abs() < 1e-6);
+    assert!((reduced_packed[7] - 0.5).abs() < 1e-6);
     assert!((reduced_packed[20] - 1.0).abs() < 1e-6);
 }
 
