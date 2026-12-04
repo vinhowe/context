@@ -9,6 +9,7 @@ import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { launchChromeSession, waitForCanvasBoot } from "./e2e/cdp.ts";
 import { startIsolatedStack } from "./e2e/harness.ts";
+import { waitForInspect } from "./e2e/inspect.ts";
 import { comparePngRgba, decodePngRgba, type PixelDiffMetrics } from "./lib/png-diff.ts";
 
 const VIEW_W = 960;
@@ -144,12 +145,13 @@ async function runThemeCheck(webUrl: string, serverUrl: string, isDark: boolean)
     await cdp.evalJson<boolean>(
       `(() => {
         const s = document.createElement("style");
-        s.textContent = "body *:not(canvas):not(:has(canvas)) { visibility: hidden !important; opacity: 0 !important; }";
+        s.textContent = "[data-canvas-chrome], [data-canvas-chrome] *, body *:not(canvas):not(:has(canvas)) { visibility: hidden !important; opacity: 0 !important; }";
         document.head.appendChild(s);
         return true;
       })()`,
     );
-    await delay(500);
+    await waitForInspect(cdp, (v) => v.cards.some((c) => c.runs.length > 0), "golden card text runs", 8000);
+    await delay(250);
     const shot = (await cdp.send("Page.captureScreenshot", { format: "png" })) as { data: string };
     const webgpuPng = new Uint8Array(Buffer.from(shot.data, "base64"));
 

@@ -8,6 +8,12 @@
 )]
 #[must_use]
 pub fn pq_byte_from_sdr_mult(sdr_mult: f64) -> u8 {
+    if sdr_mult.is_nan() {
+        return 0;
+    }
+    if sdr_mult.is_infinite() {
+        return if sdr_mult.is_sign_positive() { 255 } else { 0 };
+    }
     let l = ((sdr_mult * 203.0) / 10_000.0).clamp(0.0, 1.0);
     let lm1 = l.powf(0.159_301_757_812_5);
     let v = ((0.835_937_5 + 18.851_562_5 * lm1) / (1.0 + 18.687_5 * lm1)).powf(78.843_75);

@@ -290,4 +290,11 @@ final class WidgetParityAndResilienceTests: XCTestCase {
       XCTAssertNotEqual(bridge.editSession?.text, "Hello")
     }
   }
+
+  func testSnapshotUrlSafetyRejectsEmbeddedNulTruncationBypass() {
+    let cleanSvg = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'></svg>"
+    XCTAssertTrue(WidgetSnapshotUrlSafety.isSafeSnapshotDataUrl(cleanSvg))
+    let nulBypass = "\(cleanSvg)\0<script>alert(1)</script>"
+    XCTAssertFalse(WidgetSnapshotUrlSafety.isSafeSnapshotDataUrl(nulBypass))
+  }
 }

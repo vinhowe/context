@@ -1,8 +1,8 @@
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { emitCHeader, emitFfiRust } from "./bindings-emit-ffi.ts";
-import { emitSwiftFFI, emitWasmRust, emitWebDts } from "./bindings-emit-wasm.ts";
+import { emitSwiftFFI } from "./bindings-emit-swift.ts";
+import { emitWasmRust, emitWebDts } from "./bindings-emit-wasm.ts";
 import { loadBindingsManifest } from "./bindings-spec.ts";
 
 export interface GeneratedTarget {
@@ -10,34 +10,14 @@ export interface GeneratedTarget {
   readonly content: string;
 }
 
-function formatRust(repoRoot: string, raw: string): string {
-  const cfg = resolve(repoRoot, "rustfmt.toml");
-  const args = existsSync(cfg) ? ["--config-path", cfg] : ["--edition", "2024"];
-  return execFileSync("rustfmt", args, {
-    cwd: repoRoot,
-    input: raw,
-    encoding: "utf8",
-    maxBuffer: 16 << 20,
-    stdio: ["pipe", "pipe", "ignore"],
-  });
-}
-
-function formatDts(repoRoot: string, raw: string): string {
-  return execFileSync(
-    resolve(repoRoot, "node_modules/.bin/prettier"),
-    ["--stdin-filepath", "apps/canvas-web/src/env.d.ts"],
-    { cwd: repoRoot, input: raw, encoding: "utf8", maxBuffer: 16 << 20, stdio: ["pipe", "pipe", "ignore"] },
-  );
-}
-
 export function generateAllBindings(repoRoot: string): readonly GeneratedTarget[] {
   const manifest = loadBindingsManifest(repoRoot);
   return [
     { relPath: "crates/canvas-ffi/include/canvas_ffi.h", content: emitCHeader(manifest) },
-    { relPath: "crates/canvas-ffi/src/c_abi/generated.rs", content: formatRust(repoRoot, emitFfiRust(manifest)) },
-    { relPath: "crates/canvas-wasm/src/generated.rs", content: formatRust(repoRoot, emitWasmRust(manifest)) },
-    { relPath: "apps/canvas-web/src/env.d.ts", content: formatDts(repoRoot, emitWebDts(manifest)) },
-    { relPath: "apps/canvas-ipad/Sources/GeneratedCanvasFFI.swift", content: emitSwiftFFI() },
+    { relPath: "crates/canvas-ffi/src/c_abi/generated.rs", content: emitFfiRust(manifest) },
+    { relPath: "crates/canvas-wasm/src/generated.rs", content: emitWasmRust(manifest) },
+    { relPath: "apps/canvas-web/src/env.d.ts", content: emitWebDts(manifest) },
+    { relPath: "apps/canvas-ipad/Sources/GeneratedCanvasFFI.swift", content: emitSwiftFFI(manifest) },
   ];
 }
 

@@ -299,6 +299,7 @@ pub fn step_and_pack_toolbar_icon(
     ptr: Toolbar3DPointer,
     dt: f32,
 ) -> (bool, [f32; 24]) {
+    let dt = if dt.is_finite() && dt > 0.0 { dt } else { 0.0 };
     let pose = compute_pose_targets(slot, ptr);
     let is_hov = slot.index == ptr.hover_idx;
     let is_act = slot.index == ptr.active_idx;

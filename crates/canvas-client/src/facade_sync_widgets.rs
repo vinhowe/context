@@ -186,8 +186,10 @@ impl CanvasClientCore {
     }
 
     pub fn set_editing_widget(&mut self, node_id: Option<&str>) {
-        self.engine
-            .set_editing_widget(node_id.map(|s| NodeId(s.to_owned())));
+        let parsed = node_id
+            .filter(|s| !s.is_empty())
+            .map(|s| NodeId(s.to_owned()));
+        self.engine.set_editing_widget(parsed);
     }
 
     /// Create a widget from JSON (`{ bundle_id, title?, html?, state_json?, summary?, bounds? }`).

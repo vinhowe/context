@@ -6,6 +6,9 @@ let initPromise: Promise<WasmInitOutput> | null = null;
 
 /** Initialize the `canvas-wasm` module once per page lifetime and return its exports. */
 export function ensureCanvasWasm(): Promise<WasmInitOutput> {
-  initPromise ??= initCanvasWasm();
+  initPromise ??= initCanvasWasm().catch((err: unknown) => {
+    initPromise = null;
+    throw err;
+  });
   return initPromise;
 }

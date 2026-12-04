@@ -164,16 +164,14 @@ pub(super) fn to_c_string(s: &str) -> *mut c_char {
 }
 
 pub(super) unsafe fn to_c_bytes(bytes: Vec<u8>, out_len: *mut usize) -> *mut u8 {
-    if bytes.is_empty() {
+    if bytes.is_empty() || out_len.is_null() {
         return ptr::null_mut();
     }
     let mut boxed = bytes.into_boxed_slice();
     let len = boxed.len();
     let ptr = boxed.as_mut_ptr();
     core::mem::forget(boxed);
-    if !out_len.is_null() {
-        unsafe { *out_len = len };
-    }
+    unsafe { *out_len = len };
     ptr
 }
 
@@ -234,7 +232,9 @@ pub unsafe extern "C" fn canvas_free_bytes(ptr: *mut u8, len: usize) {
     if ptr.is_null() || len == 0 {
         return;
     }
-    let _ = unsafe { Vec::from_raw_parts(ptr, len, len) };
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        drop(unsafe { Box::from_raw(ptr::slice_from_raw_parts_mut(ptr, len)) });
+    }));
 }
 
 /// Return whether the engine currently needs a redraw.

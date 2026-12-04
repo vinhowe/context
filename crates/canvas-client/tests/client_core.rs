@@ -214,4 +214,87 @@ fn facade_widget_media_and_snapshot_safety_roundtrip() {
     ));
     let ids: Vec<String> = serde_json::from_str(&media_ids_json).unwrap();
     assert_eq!(ids.len(), 1);
+
+    core.set_editing_widget(Some(&widget_id));
+    let _ = core.take_needs_redraw();
+    core.set_editing_widget(Some(""));
+    assert!(core.take_needs_redraw());
+    core.set_editing_widget(None);
+    assert!(!core.take_needs_redraw());
+}
+
+#[test]
+fn non_finite_inputs_never_panic_in_slice_hdr_or_toolbar() {
+    let nan_slice = compute_live_widget_slice(&LiveWidgetSliceRequest {
+        widget: LiveWidgetPose {
+            screen_x: f64::NAN,
+            screen_y: f64::INFINITY,
+            screen_width: f64::NAN,
+            screen_height: -10.0,
+            zoom: f64::NAN,
+            rotation_rad: f64::NAN,
+        },
+        viewport_w: f64::NAN,
+        viewport_h: -1.0,
+        dpr: f64::NAN,
+        camera_moving: true,
+        previous: Some(canvas_client::LiveWidgetSlice {
+            world_w: 1,
+            world_h: 1,
+            crop_x: 0,
+            crop_y: 0,
+            crop_w: 1,
+            crop_h: 1,
+            host_w: 1,
+            host_h: 1,
+            raster_scale: 0.0,
+            uv_rect: LiveWidgetUvRect::FULL,
+            is_full: true,
+        }),
+        max_backing_edge_px: Some(f64::NAN),
+    });
+    assert!(nan_slice.world_w >= 1);
+    assert!(nan_slice.world_h >= 1);
+    assert!(nan_slice.raster_scale.is_finite() && nan_slice.raster_scale >= 1.0);
+
+    let uv = canvas_client::compute_visible_quad_uv_rect(
+        (f64::NAN, f64::INFINITY, f64::NAN, -5.0, f64::NAN),
+        (f64::NAN, f64::NAN, f64::NEG_INFINITY),
+    );
+    assert!(uv.u0.is_finite() && uv.v0.is_finite() && uv.u1.is_finite() && uv.v1.is_finite());
+    assert!(uv.u0 <= uv.u1 && uv.v0 <= uv.v1);
+
+    assert_eq!(pq_byte_from_sdr_mult(f64::NAN), 0);
+    assert_eq!(pq_byte_from_sdr_mult(f64::NEG_INFINITY), 0);
+    assert_eq!(pq_byte_from_sdr_mult(f64::INFINITY), 255);
+
+    let mut spring = ToolbarIconSpring::default();
+    let slot = Toolbar3DSlotInput {
+        index: 0,
+        cx: 24.0,
+        cy: 24.0,
+        quad_sz: 48.0,
+        dock_cx: 24.0,
+        dock_cy: 24.0,
+        size: 36.0,
+        chunk_start: 0.0,
+        chunk_count: 1.0,
+        r_est: 0.5,
+    };
+    let ptr = Toolbar3DPointer {
+        pointer_x: 24.0,
+        pointer_y: 24.0,
+        pointer_near: true,
+        active_idx: 0,
+        hover_idx: 0,
+        canvas_pt_w: 200.0,
+        canvas_pt_h: 50.0,
+        canvas_px_w: 400.0,
+        reduce_motion: false,
+    };
+    for bad_dt in [f32::NAN, -0.5, f32::INFINITY] {
+        let (_, packed) = step_and_pack_toolbar_icon(&mut spring, slot, ptr, bad_dt);
+        assert!(packed.iter().all(|v| v.is_finite()));
+        assert!(spring.rx.v.is_finite() && spring.scale.v.is_finite());
+    }
 }

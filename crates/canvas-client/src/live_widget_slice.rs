@@ -87,9 +87,22 @@ struct WorldBounds {
     max_y: f64,
 }
 
+fn finite_or(v: f64, fallback: f64) -> f64 {
+    if v.is_finite() { v } else { fallback }
+}
+
+fn clamp_f64(v: f64, lo: f64, hi: f64) -> f64 {
+    let hi = hi.max(lo);
+    if !v.is_finite() {
+        return lo;
+    }
+    v.clamp(lo, hi)
+}
+
 /// True when `outer` completely covers `inner` in normalized quad UV space `[0..1]`.
 #[must_use]
 pub fn uv_rect_covers(outer: LiveWidgetUvRect, inner: LiveWidgetUvRect, eps: f64) -> bool {
+    let eps = finite_or(eps, 0.0).max(0.0);
     outer.u0 <= inner.u0 + eps
         && outer.v0 <= inner.v0 + eps
         && outer.u1 >= inner.u1 - eps
@@ -102,9 +115,14 @@ pub fn compute_visible_quad_uv_rect(
     quad: (f64, f64, f64, f64, f64),
     camera: (f64, f64, f64),
 ) -> LiveWidgetUvRect {
-    let (origin_rel_x, origin_rel_y, world_w, world_h, rotation_rad) = quad;
-    let (zoom, viewport_w, viewport_h) = camera;
-    let z = zoom.max(0.01);
+    let origin_rel_x = finite_or(quad.0, 0.0);
+    let origin_rel_y = finite_or(quad.1, 0.0);
+    let world_w = finite_or(quad.2, 1.0).max(0.0);
+    let world_h = finite_or(quad.3, 1.0).max(0.0);
+    let rotation_rad = finite_or(quad.4, 0.0);
+    let z = finite_or(camera.0, 1.0).max(0.01);
+    let viewport_w = finite_or(camera.1, 1.0).max(0.0);
+    let viewport_h = finite_or(camera.2, 1.0).max(0.0);
     let size_px_x = (world_w * z).max(1e-4);
     let size_px_y = (world_h * z).max(1e-4);
     let center_x = (origin_rel_x + world_w * 0.5) * z;
@@ -117,41 +135,51 @@ pub fn compute_visible_quad_uv_rect(
             let (dx, dy) = (sx - center_x, sy - center_y);
             let u = 0.5 + (dx * cos_r + dy * sin_r) / size_px_x;
             let v = 0.5 + (-dx * sin_r + dy * cos_r) / size_px_y;
-            min_u = min_u.min(u);
-            max_u = max_u.max(u);
-            min_v = min_v.min(v);
-            max_v = max_v.max(v);
+            if u.is_finite() {
+                min_u = min_u.min(u);
+                max_u = max_u.max(u);
+            }
+            if v.is_finite() {
+                min_v = min_v.min(v);
+                max_v = max_v.max(v);
+            }
         }
     }
-    let u0 = min_u.clamp(0.0, 1.0);
-    let v0 = min_v.clamp(0.0, 1.0);
+    let u0 = clamp_f64(min_u, 0.0, 1.0);
+    let v0 = clamp_f64(min_v, 0.0, 1.0);
     LiveWidgetUvRect {
         u0,
         v0,
-        u1: max_u.clamp(u0, 1.0),
-        v1: max_v.clamp(v0, 1.0),
+        u1: clamp_f64(max_u, u0, 1.0),
+        v1: clamp_f64(max_v, v0, 1.0),
     }
 }
 
 /// Remap quad `uv_min`/`uv_max` so a clipped slice texture covering `[u0..u1, v0..v1]` renders at its exact sub-region.
 #[must_use]
 pub fn remap_quad_uvs_for_slice(uv: LiveWidgetUvRect) -> QuadUvRemap {
-    let u_span = (uv.u1 - uv.u0).max(1e-6);
-    let v_span = (uv.v1 - uv.v0).max(1e-6);
+    let u0 = finite_or(uv.u0, 0.0);
+    let v0 = finite_or(uv.v0, 0.0);
+    let u1 = finite_or(uv.u1, 1.0);
+    let v1 = finite_or(uv.v1, 1.0);
+    let u_span = (u1 - u0).max(1e-6);
+    let v_span = (v1 - v0).max(1e-6);
     QuadUvRemap {
-        u_min: if uv.u0 == 0.0 { 0.0 } else { -uv.u0 / u_span },
-        v_min: if uv.v0 == 0.0 { 0.0 } else { -uv.v0 / v_span },
-        u_max: (1.0 - uv.u0) / u_span,
-        v_max: (1.0 - uv.v0) / v_span,
+        u_min: if u0 == 0.0 { 0.0 } else { -u0 / u_span },
+        v_min: if v0 == 0.0 { 0.0 } else { -v0 / v_span },
+        u_max: (1.0 - u0) / u_span,
+        v_max: (1.0 - v0) / v_span,
     }
 }
 
 fn compute_overscan(vp_span: f64, z: f64, dpr: f64, max_edge: f64) -> f64 {
     let max_span = max_edge / dpr;
     let budget_pad = (max_span - vp_span - 2.0 * z) * 0.4;
-    (vp_span * OVERSCAN_FRACTION)
-        .min(budget_pad)
-        .clamp(MIN_OVERSCAN_PX, MAX_OVERSCAN_PX)
+    clamp_f64(
+        (vp_span * OVERSCAN_FRACTION).min(budget_pad),
+        MIN_OVERSCAN_PX,
+        MAX_OVERSCAN_PX,
+    )
 }
 
 fn project_viewport_to_widget_world(
@@ -160,10 +188,10 @@ fn project_viewport_to_widget_world(
     world_h: f64,
     rect: (f64, f64, f64, f64),
 ) -> WorldBounds {
-    let z = pose.zoom.max(0.01);
-    let cx = pose.screen_x + pose.screen_width * 0.5;
-    let cy = pose.screen_y + pose.screen_height * 0.5;
-    let (sin_r, cos_r) = pose.rotation_rad.sin_cos();
+    let z = finite_or(pose.zoom, 1.0).max(0.01);
+    let cx = finite_or(pose.screen_x, 0.0) + finite_or(pose.screen_width, 1.0) * 0.5;
+    let cy = finite_or(pose.screen_y, 0.0) + finite_or(pose.screen_height, 1.0) * 0.5;
+    let (sin_r, cos_r) = finite_or(pose.rotation_rad, 0.0).sin_cos();
     let (mut min_x, mut min_y) = (f64::INFINITY, f64::INFINITY);
     let (mut max_x, mut max_y) = (f64::NEG_INFINITY, f64::NEG_INFINITY);
     for px in [rect.0, rect.2] {
@@ -171,24 +199,32 @@ fn project_viewport_to_widget_world(
             let (dx, dy) = (px - cx, py - cy);
             let wx = (dx * cos_r + dy * sin_r) / z + world_w * 0.5;
             let wy = (-dx * sin_r + dy * cos_r) / z + world_h * 0.5;
-            min_x = min_x.min(wx);
-            max_x = max_x.max(wx);
-            min_y = min_y.min(wy);
-            max_y = max_y.max(wy);
+            if wx.is_finite() {
+                min_x = min_x.min(wx);
+                max_x = max_x.max(wx);
+            }
+            if wy.is_finite() {
+                min_y = min_y.min(wy);
+                max_y = max_y.max(wy);
+            }
         }
     }
+    let ww = world_w.max(0.0);
+    let wh = world_h.max(0.0);
     WorldBounds {
-        min_x: min_x.clamp(0.0, world_w),
-        min_y: min_y.clamp(0.0, world_h),
-        max_x: max_x.clamp(0.0, world_w),
-        max_y: max_y.clamp(0.0, world_h),
+        min_x: clamp_f64(min_x, 0.0, ww),
+        min_y: clamp_f64(min_y, 0.0, wh),
+        max_x: clamp_f64(max_x, 0.0, ww),
+        max_y: clamp_f64(max_y, 0.0, wh),
     }
 }
 
 fn pick_slice_scale(zoom: f64, max_scale: f64, previous: Option<f64>) -> f64 {
-    let desired = if zoom.is_finite() { zoom } else { 1.0 }.clamp(1.0, max_scale);
+    let max_s = finite_or(max_scale, 1.0).max(1.0);
+    let desired = clamp_f64(finite_or(zoom, 1.0), 1.0, max_s);
     if let Some(prev) = previous
-        && (1.0..=max_scale).contains(&prev)
+        && prev.is_finite()
+        && (1.0..=max_s).contains(&prev)
         && desired >= prev * (1.0 - HYSTERESIS_RATIO)
         && desired <= prev * (1.0 + HYSTERESIS_RATIO)
     {
@@ -196,7 +232,7 @@ fn pick_slice_scale(zoom: f64, max_scale: f64, previous: Option<f64>) -> f64 {
     }
     let mut chosen = 1.0;
     for bucket in SLICE_ZOOM_BUCKETS {
-        if bucket > max_scale {
+        if bucket > max_s {
             break;
         }
         if desired >= bucket * PROMOTE_THRESHOLD {
@@ -207,6 +243,9 @@ fn pick_slice_scale(zoom: f64, max_scale: f64, previous: Option<f64>) -> f64 {
 }
 
 fn slice_covers_visible(slice: LiveWidgetSlice, visible: WorldBounds) -> bool {
+    if !slice.raster_scale.is_finite() || slice.raster_scale <= 0.0 {
+        return false;
+    }
     let right = f64::from(slice.crop_x) + f64::from(slice.host_w) / slice.raster_scale;
     let bottom = f64::from(slice.crop_y) + f64::from(slice.host_h) / slice.raster_scale;
     visible.min_x >= f64::from(slice.crop_x) - 0.5
@@ -220,6 +259,9 @@ fn slice_covers_visible(slice: LiveWidgetSlice, visible: WorldBounds) -> bool {
     reason = "clamped positive pixel dimension fits i32"
 )]
 fn round_pos_i32(v: f64) -> i32 {
+    if !v.is_finite() {
+        return 1;
+    }
     v.round().clamp(1.0, f64::from(i32::MAX)) as i32
 }
 
@@ -285,24 +327,30 @@ fn make_cropped_slice(
 /// Compute the viewport-clipped live widget slice & rasterization scale.
 #[must_use]
 pub fn compute_live_widget_slice(req: &LiveWidgetSliceRequest) -> LiveWidgetSlice {
-    let z = req.widget.zoom.max(0.01);
-    let world_w = round_pos_i32(req.widget.screen_width / z);
-    let world_h = round_pos_i32(req.widget.screen_height / z);
-    let dpr = if req.dpr.is_finite() { req.dpr } else { 1.0 }.max(1.0);
-    let max_edge = req
-        .max_backing_edge_px
-        .unwrap_or(DEFAULT_MAX_BACKING_EDGE_PX)
-        .max(256.0);
-    let (vp_w, vp_h) = (req.viewport_w.max(1.0), req.viewport_h.max(1.0));
+    let z = finite_or(req.widget.zoom, 1.0).max(0.01);
+    let world_w = round_pos_i32(finite_or(req.widget.screen_width, 1.0) / z);
+    let world_h = round_pos_i32(finite_or(req.widget.screen_height, 1.0) / z);
+    let dpr = finite_or(req.dpr, 1.0).max(1.0);
+    let max_edge = finite_or(
+        req.max_backing_edge_px
+            .unwrap_or(DEFAULT_MAX_BACKING_EDGE_PX),
+        DEFAULT_MAX_BACKING_EDGE_PX,
+    )
+    .max(256.0);
+    let vp_w = finite_or(req.viewport_w, 1.0).max(1.0);
+    let vp_h = finite_or(req.viewport_h, 1.0).max(1.0);
     let visible = project_viewport_to_widget_world(
         req.widget,
         f64::from(world_w),
         f64::from(world_h),
         (0.0, 0.0, vp_w, vp_h),
     );
-    let prev = req
-        .previous
-        .filter(|p| p.world_w == world_w && p.world_h == world_h);
+    let prev = req.previous.filter(|p| {
+        p.world_w == world_w
+            && p.world_h == world_h
+            && p.raster_scale.is_finite()
+            && p.raster_scale > 0.0
+    });
     if let Some(p) = prev
         && req.camera_moving
         && slice_covers_visible(p, visible)

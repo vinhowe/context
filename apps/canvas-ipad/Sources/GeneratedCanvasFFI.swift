@@ -20,66 +20,56 @@ enum CanvasClientFFI {
   }
 
   static func isSafeWidgetSnapshotUrl(_ url: String) -> Bool {
-    url.withCString { canvas_is_safe_widget_snapshot_url($0) }
+    guard !url.utf8.contains(0) else { return false }
+    return url.withCString { urlPtr in
+      canvas_is_safe_widget_snapshot_url(urlPtr)
+    }
   }
 
   static func pqByteFromSdrMult(_ sdrMult: Double) -> UInt8 {
     canvas_pq_byte_from_sdr_mult(sdrMult)
   }
 
-  static func injectPngCicpChunk(_ pngData: Data, primaries: UInt8 = 12, transfer: UInt8 = 16) -> Data {
+  static func injectPngCicpChunk(_ pngBytes: Data, primaries: UInt8, transfer: UInt8) -> Data {
     var outLen: Int = 0
-    let ptr: UnsafeMutablePointer<UInt8>? = pngData.withUnsafeBytes { buf in
-      guard let base = buf.bindMemory(to: UInt8.self).baseAddress else { return nil }
-      return canvas_inject_png_cicp_chunk(base, buf.count, primaries, transfer, &outLen)
+    let ptr: UnsafeMutablePointer<UInt8>? = pngBytes.withUnsafeBytes { pngBytesBuf in
+      guard let pngBytesBase = pngBytesBuf.bindMemory(to: UInt8.self).baseAddress else { return nil }
+      return canvas_inject_png_cicp_chunk(pngBytesBase, pngBytesBuf.count, primaries, transfer, &outLen)
     }
-    guard let ptr, outLen > 0 else { return pngData }
+    guard let ptr, outLen > 0 else { return pngBytes }
     defer { canvas_free_bytes(ptr, outLen) }
     return Data(bytes: ptr, count: outLen)
   }
 
   static func buildDevStressSceneJson(preset: String, blobHashesJson: String) -> String {
-    let raw = preset.withCString { pPtr in
-      blobHashesJson.withCString { bPtr in
-        canvas_build_dev_stress_scene_json(pPtr, bPtr)
+    guard !preset.utf8.contains(0), !blobHashesJson.utf8.contains(0) else { return #"{"board_id":"","nodes":[],"texts":[]}"# }
+    let raw = preset.withCString { presetPtr in
+      blobHashesJson.withCString { blobHashesJsonPtr in
+        canvas_build_dev_stress_scene_json(presetPtr, blobHashesJsonPtr)
       }
     }
     return takeString(raw) ?? #"{"board_id":"","nodes":[],"texts":[]}"#
   }
 
   static func computeLiveWidgetSliceJson(requestJson: String) -> String? {
-    let raw = requestJson.withCString { canvas_compute_live_widget_slice_json($0) }
+    guard !requestJson.utf8.contains(0) else { return nil }
+    let raw = requestJson.withCString { requestJsonPtr in
+      canvas_compute_live_widget_slice_json(requestJsonPtr)
+    }
     return takeString(raw)
   }
 
-  static func remapQuadUvsForSliceJson(u0: Double, v0: Double, u1: Double, v1: Double) -> String? {
-    takeString(canvas_remap_quad_uvs_for_slice_json(u0, v0, u1, v1))
+  static func remapQuadUvsForSliceJson(u0: Double, v0: Double, u1: Double, v1: Double) -> String {
+    takeString(canvas_remap_quad_uvs_for_slice_json(u0, v0, u1, v1)) ?? "{}"
   }
 
   static func stepAndPackToolbarIcon(
-    spring: inout [Float],
-    slot: [Float],
-    ptr: [Float],
+    spring: UnsafeMutablePointer<Float>,
+    slot: UnsafePointer<Float>,
+    ptr: UnsafePointer<Float>,
     dt: Float,
-    out: inout [Float]
+    out: UnsafeMutablePointer<Float>
   ) -> Bool {
-    guard spring.count == 21, slot.count == 10, ptr.count == 9, out.count == 24 else {
-      return false
-    }
-    return spring.withUnsafeMutableBufferPointer { sBuf in
-      slot.withUnsafeBufferPointer { slotBuf in
-        ptr.withUnsafeBufferPointer { ptrBuf in
-          out.withUnsafeMutableBufferPointer { outBuf in
-            canvas_toolbar3d_step_and_pack(
-              sBuf.baseAddress,
-              slotBuf.baseAddress,
-              ptrBuf.baseAddress,
-              dt,
-              outBuf.baseAddress
-            )
-          }
-        }
-      }
-    }
+    canvas_toolbar3d_step_and_pack(spring, slot, ptr, dt, out)
   }
 }
