@@ -60,7 +60,7 @@
   <div class="flex min-w-0 items-center justify-between gap-2">
     <!-- Left 38px FloatingBar pod: current thread or view + semantic sync dot -->
     <FloatingBar class="min-w-0 shrink gap-0.5">
-      <div class="flex h-7 min-w-0 items-center gap-1.5 rounded-pod-control pr-1 pl-2">
+      <div class="flex h-7 min-w-0 items-center gap-1.5 rounded-pod-control pr-1 pl-1.5">
         {#if view.head}
           <Icon name="layers" class="size-3.5 shrink-0 text-muted-foreground" />
           <h1
@@ -97,7 +97,7 @@
             aria-label={syncTitle(sync, ui.now)}
             data-pending={sync.pending || undefined}
             data-offline={sync.state === "offline" || undefined}
-            class="inline-flex h-7 min-w-5 shrink-0 items-center justify-center gap-0.5 px-1"
+            class="inline-flex h-7 shrink-0 items-center justify-center gap-1 pr-1.5 pl-0.5"
           >
             <span class="size-1.5 rounded-full {syncDotClass}"></span>
             {#if sync.pending && sync.state !== "online"}
@@ -123,7 +123,7 @@
               size="default"
               aria-label={copyPlain("sidebar.mode.unfiled", { count: view.unfiledCount })}
               tabindex={-1}
-              class="gap-1 px-2 text-muted-foreground tabular-nums hover:text-foreground"
+              class="gap-1 text-muted-foreground tabular-nums hover:text-foreground"
               onclick={() => {
                 used("threads.view", "click");
                 toggleThreads();
