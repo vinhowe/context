@@ -6,6 +6,7 @@ mod math;
 mod metrics;
 mod parley_shaper;
 mod ratex_adapter;
+mod source_lines;
 
 pub use markdown::{
     CardLayout, LayoutPill, LayoutRule, LayoutRun, RunKind, SourceGlyphBox, layout_card_markdown,

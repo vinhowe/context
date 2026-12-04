@@ -70,7 +70,9 @@ export function buildLivePreviewTheme(zoom: number, style: CardStyle): Extension
     ".cm-scroller": {
       ...(isFixed ? { overflowX: "hidden", overflowY: "auto" } : { overflow: "visible" }),
       fontFamily: "inherit",
+      lineHeight: "inherit",
     },
+    ".cm-lineWrapping": { whiteSpace: "pre-wrap", wordBreak: "normal" },
     ".cm-content": {
       padding: `${padY}px ${padX}px`,
       caretColor: "var(--color-foreground)",

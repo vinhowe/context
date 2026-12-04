@@ -7,6 +7,12 @@ use crate::parley_shaper::{
     BlockShapeParams, FontBlobMap, InlinePiece, ParleyShaper, ShapedGlyph, ShapedOutput,
     script_mask_for_char,
 };
+use crate::source_lines::{
+    TextFrag, byte_to_utf16, count_intervening_blank_lines, count_trailing_blank_lines,
+    map_frag_subrange, map_frags_range, map_non_one_to_one_slice, skip_leading_whitespace,
+    trim_trailing_line_breaks,
+};
+pub(crate) use crate::source_lines::{ceil_char_boundary, floor_char_boundary};
 use canvas_math::Rect;
 use canvas_schema::{CardChrome, CardStyle, TextAlign, TextFont, TextSizing};
 use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag, TagEnd};
@@ -255,6 +261,7 @@ struct PendingItemMarker {
     text: String,
     parent_indent: f64,
     indent: f64,
+    marker_byte: usize,
 }
 
 #[derive(Default)]
@@ -275,20 +282,6 @@ struct LineState {
     start_math_stroke: usize,
 }
 
-#[derive(Clone, Copy)]
-struct TextFrag {
-    buf_start: usize,
-    buf_end: usize,
-    orig_start: usize,
-    orig_end: usize,
-}
-
-impl TextFrag {
-    const fn is_one_to_one(self) -> bool {
-        self.buf_end.saturating_sub(self.buf_start) == self.orig_end.saturating_sub(self.orig_start)
-    }
-}
-
 struct LayoutBuilder<'a> {
     source: &'a str,
     inner_w: f64,
@@ -301,7 +294,7 @@ struct LayoutBuilder<'a> {
     cursor_x: f64,
     cursor_y: f64,
     max_content_x: f64,
-    pending_block_gap: f64,
+    last_content_end: Option<usize>,
     has_emitted_content: bool,
     indent: f64,
     list_stack: Vec<ListLevel>,
@@ -349,7 +342,7 @@ impl<'a> LayoutBuilder<'a> {
             cursor_x: pad_x,
             cursor_y: pad_y,
             max_content_x: pad_x,
-            pending_block_gap: 0.0,
+            last_content_end: None,
             has_emitted_content: false,
             indent: 0.0,
             list_stack: Vec::new(),
@@ -425,21 +418,12 @@ impl<'a> LayoutBuilder<'a> {
         }
         self.flush_pending_text();
         match event {
-            Event::Start(tag) => self.on_start(tag),
+            Event::Start(tag) => self.on_start(tag, byte_start),
             Event::End(tag) => self.on_end(*tag),
             Event::InlineMath(latex) => self.emit_math(latex.as_ref(), false, byte_start, byte_end),
             Event::DisplayMath(latex) => self.emit_math(latex.as_ref(), true, byte_start, byte_end),
             Event::Code(code) => self.emit_inline_code(code.as_ref(), byte_start, byte_end),
-            Event::SoftBreak => {
-                if self.style.sizing == TextSizing::AutoWidth {
-                    self.flush_active_block(0.0);
-                } else if self.use_parley {
-                    self.push_parley_space(byte_start, byte_end);
-                } else {
-                    self.emit_space();
-                }
-            }
-            Event::HardBreak => self.flush_active_block(0.0),
+            Event::SoftBreak | Event::HardBreak => self.flush_active_block(),
             Event::TaskListMarker(checked) => {
                 let marker = if *checked { "[x]" } else { "[ ]" };
                 if let Some(pending) = &mut self.pending_item_marker {
@@ -454,8 +438,9 @@ impl<'a> LayoutBuilder<'a> {
                 }
             }
             Event::Rule => {
-                self.flush_active_block(4.0);
-                self.apply_pending_block_gap();
+                self.flush_active_block();
+                self.advance_for_source_position(byte_start);
+                let line_h = self.body_size() * PROSE_LINE_HEIGHT_EM;
                 let rule_w = if self.style.sizing == TextSizing::AutoWidth {
                     (self.max_content_x - self.pad_x).max(80.0)
                 } else {
@@ -463,12 +448,13 @@ impl<'a> LayoutBuilder<'a> {
                 };
                 self.rules.push(LayoutRule {
                     x: self.pad_x,
-                    y: self.cursor_y + 4.0,
+                    y: self.cursor_y + line_h * 0.5,
                     width: rule_w,
                     thickness: 1.0,
                 });
-                self.cursor_y += 12.0;
+                self.cursor_y += line_h;
                 self.has_emitted_content = true;
+                self.note_content_end(byte_end);
                 self.line.start_rule = self.rules.len();
             }
             _ => {}
@@ -489,31 +475,32 @@ impl<'a> LayoutBuilder<'a> {
         self.pending_frags = frags;
     }
 
-    fn flush_open_block_line(&mut self, gap: f64) {
+    fn flush_open_block_line(&mut self) {
         if self.use_parley {
             if !self.pending_pieces.is_empty() || self.pending_item_marker.is_some() {
-                self.flush_parley_block(gap);
+                self.flush_parley_block();
             }
         } else {
             self.ensure_item_marker_emitted();
             if self.line.has_content {
-                self.flush_line(gap);
+                self.flush_line();
             }
         }
     }
 
-    fn flush_block_if_open(&mut self, gap: f64) {
+    fn flush_block_if_open(&mut self) {
         if self.use_parley {
             if !self.pending_pieces.is_empty() {
-                self.flush_parley_block(gap);
+                self.flush_parley_block();
             }
         } else if self.line.has_content {
-            self.flush_line(gap);
+            self.flush_line();
         }
     }
 
-    fn start_list_item(&mut self) {
-        self.flush_open_block_line(3.0);
+    fn start_list_item(&mut self, byte_start: usize) {
+        self.flush_open_block_line();
+        let marker_byte = skip_leading_whitespace(self.source, byte_start);
         let (marker_text, parent_indent) = match self.list_stack.last_mut() {
             Some(level) => {
                 let text = match &mut level.kind {
@@ -532,14 +519,15 @@ impl<'a> LayoutBuilder<'a> {
             text: marker_text,
             parent_indent,
             indent: self.indent,
+            marker_byte,
         });
     }
 
-    fn on_start(&mut self, tag: &Tag<'_>) {
+    fn on_start(&mut self, tag: &Tag<'_>, byte_start: usize) {
         match tag {
-            Tag::Paragraph => self.flush_block_if_open(8.0),
+            Tag::Paragraph | Tag::BlockQuote(_) | Tag::CodeBlock(_) => self.flush_block_if_open(),
             Tag::Heading { level, .. } => {
-                self.flush_block_if_open(8.0);
+                self.flush_block_if_open();
                 let lvl = heading_num(*level);
                 self.heading = Some(lvl);
                 if self.first_heading.is_none() {
@@ -547,11 +535,10 @@ impl<'a> LayoutBuilder<'a> {
                 }
                 self.inline_flags.bold = true;
             }
-            Tag::BlockQuote(_) | Tag::CodeBlock(_) => self.flush_block_if_open(6.0),
             Tag::Strong => self.inline_flags.bold = true,
             Tag::Emphasis => self.inline_flags.italic = true,
             Tag::List(start_num) => {
-                self.flush_open_block_line(3.0);
+                self.flush_open_block_line();
                 let (kind, step) = match start_num {
                     Some(start) => (ListKind::Ordered { next_index: *start }, 24.0),
                     None => (ListKind::Unordered, 16.0),
@@ -564,7 +551,7 @@ impl<'a> LayoutBuilder<'a> {
                 self.indent += step;
                 self.cursor_x = self.pad_x + self.indent;
             }
-            Tag::Item => self.start_list_item(),
+            Tag::Item => self.start_list_item(byte_start),
             _ => {}
         }
     }
@@ -577,8 +564,10 @@ impl<'a> LayoutBuilder<'a> {
 
     fn emit_item_marker(&mut self, marker: PendingItemMarker) {
         if self.line.has_content {
-            self.flush_line(3.0);
+            self.flush_line();
         }
+        self.advance_for_source_position(marker.marker_byte);
+        self.note_content_end(marker.marker_byte);
         let body = self.body_size();
         let base = baseline_from_top_for_font(RunKind::Prose, self.style.font, body);
         let line_ascent = base + body * PROSE_HALF_LEAD_EM;
@@ -625,16 +614,17 @@ impl<'a> LayoutBuilder<'a> {
     fn on_end(&mut self, tag: TagEnd) {
         match tag {
             TagEnd::Heading(_) => {
-                self.flush_active_block(8.0);
+                self.flush_active_block();
                 self.heading = None;
                 self.inline_flags.bold = false;
             }
-            TagEnd::Paragraph => self.flush_active_block(8.0),
-            TagEnd::BlockQuote(_) | TagEnd::CodeBlock => self.flush_active_block(6.0),
+            TagEnd::Paragraph | TagEnd::BlockQuote(_) | TagEnd::CodeBlock | TagEnd::Item => {
+                self.flush_active_block();
+            }
             TagEnd::Strong => self.inline_flags.bold = false,
             TagEnd::Emphasis => self.inline_flags.italic = false,
             TagEnd::List(_) => {
-                self.flush_active_block(4.0);
+                self.flush_active_block();
                 if let Some(level) = self.list_stack.pop() {
                     self.indent = level.parent_indent;
                 } else {
@@ -642,7 +632,6 @@ impl<'a> LayoutBuilder<'a> {
                 }
                 self.cursor_x = self.pad_x + self.indent;
             }
-            TagEnd::Item => self.flush_active_block(3.0),
             _ => {}
         }
     }
@@ -673,28 +662,41 @@ impl<'a> LayoutBuilder<'a> {
         )
     }
 
-    fn apply_pending_block_gap(&mut self) {
-        if self.has_emitted_content && self.pending_block_gap > 0.0 {
-            self.cursor_y += self.pending_block_gap;
+    const fn has_open_line(&self) -> bool {
+        !self.pending_pieces.is_empty() || self.line.has_content
+    }
+
+    #[expect(clippy::cast_precision_loss, reason = "blank line count in card")]
+    fn advance_for_source_position(&mut self, byte_start: usize) {
+        if self.has_open_line() {
+            return;
         }
-        self.pending_block_gap = 0.0;
+        let blanks = count_intervening_blank_lines(self.source, self.last_content_end, byte_start);
+        if blanks > 0 {
+            self.cursor_y += self.body_size() * PROSE_LINE_HEIGHT_EM * blanks as f64;
+        }
+    }
+
+    fn note_content_end(&mut self, byte_end: usize) {
+        let trimmed = trim_trailing_line_breaks(self.source, byte_end);
+        self.last_content_end = Some(
+            self.last_content_end
+                .map_or(trimmed, |prev| prev.max(trimmed)),
+        );
     }
 
     fn record_line_metrics(&mut self, ascent: f64, descent: f64) {
-        if !self.line.has_content {
-            self.apply_pending_block_gap();
-        }
         self.line.ascent = self.line.ascent.max(ascent);
         self.line.descent = self.line.descent.max(descent);
         self.line.has_content = true;
     }
 
-    fn flush_active_block(&mut self, extra_gap: f64) {
+    fn flush_active_block(&mut self) {
         if self.use_parley {
-            self.flush_parley_block(extra_gap);
+            self.flush_parley_block();
         } else {
             self.ensure_item_marker_emitted();
-            self.flush_line(extra_gap);
+            self.flush_line();
         }
     }
 
@@ -712,17 +714,19 @@ impl<'a> LayoutBuilder<'a> {
         }
     }
 
-    fn flush_parley_block(&mut self, extra_gap: f64) {
+    fn flush_parley_block(&mut self) {
         let mut pieces = core::mem::take(&mut self.pending_pieces);
         let marker = self.pending_item_marker.take();
         if pieces.is_empty() && marker.is_none() {
             self.pending_pieces = pieces;
-            if extra_gap > 0.0 && self.has_emitted_content {
-                self.pending_block_gap = self.pending_block_gap.max(extra_gap);
-            }
             return;
         }
-        self.apply_pending_block_gap();
+        if pieces.is_empty()
+            && let Some(ref m) = marker
+        {
+            self.advance_for_source_position(m.marker_byte);
+            self.note_content_end(m.marker_byte);
+        }
         let params = BlockShapeParams {
             style: self.style,
             base_font_size: self.body_size(),
@@ -762,9 +766,6 @@ impl<'a> LayoutBuilder<'a> {
             self.cursor_y = res.next_y;
             self.max_content_x = self.max_content_x.max(res.max_right_x);
             self.has_emitted_content = true;
-            self.pending_block_gap = self.pending_block_gap.max(extra_gap);
-        } else if extra_gap > 0.0 && self.has_emitted_content {
-            self.pending_block_gap = self.pending_block_gap.max(extra_gap);
         }
         self.cursor_x = self.pad_x + self.indent;
         self.reset_line_start_indices();
@@ -817,7 +818,7 @@ impl<'a> LayoutBuilder<'a> {
         self.line.start_math_stroke = self.math_strokes.len();
     }
 
-    fn flush_line(&mut self, extra_gap: f64) {
+    fn flush_line(&mut self) {
         if self.line.has_content {
             self.max_content_x = self.max_content_x.max(self.cursor_x);
             let baseline_y = self.cursor_y + self.line.ascent;
@@ -825,9 +826,6 @@ impl<'a> LayoutBuilder<'a> {
             self.shift_line_items(align_dx, baseline_y);
             self.cursor_y += self.line.ascent + self.line.descent;
             self.has_emitted_content = true;
-            self.pending_block_gap = self.pending_block_gap.max(extra_gap);
-        } else if extra_gap > 0.0 && self.has_emitted_content {
-            self.pending_block_gap = self.pending_block_gap.max(extra_gap);
         }
         self.cursor_x = self.pad_x + self.indent;
         self.line = LineState::default();
@@ -907,6 +905,8 @@ impl<'a> LayoutBuilder<'a> {
     }
 
     fn emit_inline_code(&mut self, code: &str, byte_start: usize, byte_end: usize) {
+        self.advance_for_source_position(byte_start);
+        self.note_content_end(byte_end);
         self.ensure_item_marker_emitted();
         let font_size = (self.current_font_size() * 0.88).max(11.0);
         if self.use_parley {
@@ -1008,14 +1008,17 @@ impl<'a> LayoutBuilder<'a> {
     }
 
     fn emit_plain_words(&mut self, text: &str, base_offset: usize, end_offset: usize) {
+        self.advance_for_source_position(base_offset);
+        self.note_content_end(end_offset);
         let font_size = self.current_font_size();
         let kind = self.current_run_kind();
+        let trimmed_trailing_nl = text.strip_suffix('\n').unwrap_or(text);
         if self.use_parley {
-            if !text.is_empty() {
+            if !trimmed_trailing_nl.is_empty() {
                 self.pending_pieces.push(InlinePiece::Text {
-                    text: text.to_owned(),
+                    text: trimmed_trailing_nl.to_owned(),
                     byte_start: base_offset,
-                    byte_end: end_offset,
+                    byte_end: trim_trailing_line_breaks(self.source, end_offset),
                     font_size,
                     kind,
                     bold: self.inline_flags.bold,
@@ -1026,11 +1029,14 @@ impl<'a> LayoutBuilder<'a> {
         }
         let is_one_to_one = end_offset.saturating_sub(base_offset) == text.len();
         let mut line_offset = 0_usize;
-        let trimmed_trailing_nl = text.strip_suffix('\n').unwrap_or(text);
 
         for (line_idx, raw_line) in trimmed_trailing_nl.split('\n').enumerate() {
             if line_idx > 0 {
-                self.flush_line(0.0);
+                if self.line.has_content {
+                    self.flush_line();
+                } else {
+                    self.cursor_y += self.body_size() * PROSE_LINE_HEIGHT_EM;
+                }
             }
             let mut cursor = 0_usize;
             for word in raw_line.split_inclusive(' ') {
@@ -1162,6 +1168,8 @@ impl<'a> LayoutBuilder<'a> {
             .math
             .layout_math_sized(latex, display, self.current_font_size());
         if !display && self.use_parley {
+            self.advance_for_source_position(byte_start);
+            self.note_content_end(byte_end);
             self.pending_pieces.push(InlinePiece::InlineMath {
                 laid,
                 byte_start,
@@ -1170,8 +1178,10 @@ impl<'a> LayoutBuilder<'a> {
             return;
         }
         if display {
-            self.flush_active_block(6.0);
+            self.flush_active_block();
+            self.advance_for_source_position(byte_start);
         } else {
+            self.advance_for_source_position(byte_start);
             self.ensure_item_marker_emitted();
             let space_w = if self.line.pending_space {
                 self.current_space_width() + 1.5
@@ -1181,6 +1191,7 @@ impl<'a> LayoutBuilder<'a> {
             self.wrap_if_needed(space_w + laid.width);
             self.consume_pending_space(1.5);
         }
+        self.note_content_end(byte_end);
 
         let origin_x = if display {
             if self.style.sizing == TextSizing::AutoWidth {
@@ -1200,7 +1211,7 @@ impl<'a> LayoutBuilder<'a> {
         self.line.has_body_content = true;
         if display {
             self.max_content_x = self.max_content_x.max(origin_x + laid_width);
-            self.flush_line(8.0);
+            self.flush_line();
         } else {
             self.cursor_x = origin_x + laid_width + 1.5;
         }
@@ -1329,13 +1340,18 @@ impl<'a> LayoutBuilder<'a> {
         }
         let right_edge = self.pad_x + self.inner_w;
         if self.line.has_body_content && self.cursor_x + next_w > right_edge {
-            self.flush_line(0.0);
+            self.flush_line();
         }
     }
 
+    #[expect(clippy::cast_precision_loss, reason = "trailing newline count in card")]
     fn finish(mut self, max_width: f64) -> CardLayout {
         self.flush_pending_text();
-        self.flush_active_block(0.0);
+        self.flush_active_block();
+        let trailing = count_trailing_blank_lines(self.source, self.last_content_end);
+        if trailing > 0 {
+            self.cursor_y += self.body_size() * PROSE_LINE_HEIGHT_EM * trailing as f64;
+        }
         let max_y = self
             .runs
             .iter()
@@ -1554,116 +1570,4 @@ fn heading_num(level: HeadingLevel) -> u8 {
         HeadingLevel::H5 => 5,
         HeadingLevel::H6 => 6,
     }
-}
-
-pub(crate) fn floor_char_boundary(text: &str, idx: usize) -> usize {
-    let mut safe = idx.min(text.len());
-    while safe > 0 && !text.is_char_boundary(safe) {
-        safe -= 1;
-    }
-    safe
-}
-
-pub(crate) fn ceil_char_boundary(text: &str, idx: usize) -> usize {
-    let mut safe = idx.min(text.len());
-    while safe < text.len() && !text.is_char_boundary(safe) {
-        safe += 1;
-    }
-    safe
-}
-
-fn map_non_one_to_one_slice(
-    source: &str,
-    orig_bounds: (usize, usize),
-    buf_len: usize,
-    sub_bounds: (usize, usize),
-) -> (usize, usize) {
-    let (orig_start, orig_end) = orig_bounds;
-    let (rel_start, rel_end) = sub_bounds;
-    if rel_start == 0 && rel_end >= buf_len {
-        return (orig_start, orig_end);
-    }
-    let orig_len = orig_end.saturating_sub(orig_start);
-    let est_start = if buf_len > 0 {
-        orig_start.saturating_add(rel_start.saturating_mul(orig_len) / buf_len)
-    } else {
-        orig_start
-    };
-    let est_end = if buf_len > 0 {
-        orig_start.saturating_add(rel_end.saturating_mul(orig_len).div_ceil(buf_len))
-    } else {
-        orig_end
-    };
-    let bs = floor_char_boundary(source, est_start).clamp(orig_start, orig_end);
-    let be = ceil_char_boundary(source, est_end).clamp(bs, orig_end);
-    (bs, be)
-}
-
-fn map_frag_subrange(
-    source: &str,
-    frag: TextFrag,
-    sub_buf_start: usize,
-    sub_buf_end: usize,
-) -> (usize, usize) {
-    if frag.is_one_to_one() {
-        let rel_start = sub_buf_start.saturating_sub(frag.buf_start);
-        let rel_end = sub_buf_end.saturating_sub(frag.buf_start);
-        let os = frag.orig_start.saturating_add(rel_start).min(frag.orig_end);
-        let oe = frag
-            .orig_start
-            .saturating_add(rel_end)
-            .min(frag.orig_end)
-            .max(os);
-        return (os, oe);
-    }
-    let buf_len = frag.buf_end.saturating_sub(frag.buf_start);
-    let rel_start = sub_buf_start.saturating_sub(frag.buf_start);
-    let rel_end = sub_buf_end.saturating_sub(frag.buf_start);
-    map_non_one_to_one_slice(
-        source,
-        (frag.orig_start, frag.orig_end),
-        buf_len,
-        (rel_start, rel_end),
-    )
-}
-
-fn map_frags_range(
-    source: &str,
-    frags: &[TextFrag],
-    buf_start: usize,
-    buf_end: usize,
-) -> (usize, usize) {
-    let start_frag = frags
-        .iter()
-        .find(|f| f.buf_end > buf_start)
-        .or_else(|| frags.last());
-    let end_frag = frags
-        .iter()
-        .rfind(|f| f.buf_start < buf_end)
-        .or_else(|| frags.first());
-    let os = start_frag.map_or(0, |f| {
-        if f.is_one_to_one() {
-            f.orig_start
-                .saturating_add(buf_start.saturating_sub(f.buf_start))
-                .min(f.orig_end)
-        } else {
-            floor_char_boundary(source, f.orig_start)
-        }
-    });
-    let oe = end_frag.map_or(os, |f| {
-        if f.is_one_to_one() {
-            f.orig_start
-                .saturating_add(buf_end.saturating_sub(f.buf_start))
-                .min(f.orig_end)
-        } else {
-            ceil_char_boundary(source, f.orig_end)
-        }
-    });
-    (os, oe.max(os))
-}
-
-fn byte_to_utf16(text: &str, byte_idx: usize) -> usize {
-    let safe = floor_char_boundary(text, byte_idx);
-    text.get(..safe)
-        .map_or(0, |prefix| prefix.encode_utf16().count())
 }

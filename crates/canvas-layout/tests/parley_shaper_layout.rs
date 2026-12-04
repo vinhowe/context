@@ -144,3 +144,31 @@ fn parley_shaper_scopes_strikethrough_and_mixed_unicode_without_duplication() {
     );
     assert_glyph_boxes_hit_test(&mixed_laid, mixed, "mixed");
 }
+
+#[test]
+fn parley_shaper_preserves_one_to_one_source_line_vertical_rhythm_across_blocks() {
+    use canvas_schema::{CardStyle, TextFont, TextSizing};
+
+    let mut shaper = load_bundled_parley_shaper();
+    let style = CardStyle {
+        font: TextFont::Sans,
+        base_font_size: 16.0,
+        sizing: TextSizing::AutoHeight,
+        ..CardStyle::loose(TextSizing::AutoHeight)
+    };
+    let line_h = 16.0 * PROSE_LINE_HEIGHT_EM;
+    let h1_h = 16.0 * heading_scale(1) * PROSE_LINE_HEIGHT_EM;
+    let mut height_of = |md: &str| {
+        layout_card_styled_with_context(md, 300.0, &style, Some(&mut shaper), &RatexMathLayouter)
+            .size_height
+    };
+
+    assert!((height_of("Line one\nLine two") - line_h * 2.0).abs() < 0.05);
+    assert!((height_of("Para 1\n\nPara 2") - line_h * 3.0).abs() < 0.05);
+    assert!((height_of("Para 1\n\n\nPara 2") - line_h * 4.0).abs() < 0.05);
+    assert!((height_of("# Title\nBody") - (h1_h + line_h)).abs() < 0.05);
+    assert!((height_of("# Title\n\nBody") - (h1_h + line_h * 2.0)).abs() < 0.05);
+    assert!((height_of("- First\n- Second\n- Third") - line_h * 3.0).abs() < 0.05);
+    assert!((height_of("- First\n\n- Second") - line_h * 3.0).abs() < 0.05);
+    assert!((height_of("\nMiddle\n") - line_h * 3.0).abs() < 0.05);
+}

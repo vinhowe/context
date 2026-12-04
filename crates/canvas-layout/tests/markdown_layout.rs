@@ -193,9 +193,14 @@ fn loose_text_bounds_hug_single_line_and_multiline_without_trailing_gap() {
     let two_lines = layout_card_styled("Line one\nLine two", 300.0, &style);
     assert!((two_lines.size_height - single.size_height * 2.0).abs() < 1e-4);
 
-    // Two paragraphs keep the 8px gap BETWEEN paragraphs, with zero gap after the last one.
+    // Two paragraphs separated by a blank line occupy 3 exact source lines (Para 1, blank, Para 2),
+    // matching CodeMirror / UITextView 1:1 vertical rhythm with zero focus-swap jump.
     let two_paras = layout_card_styled("Para 1\n\nPara 2", 300.0, &style);
-    assert!((two_paras.size_height - (single.size_height * 2.0 + 8.0)).abs() < 1e-4);
+    assert!((two_paras.size_height - single.size_height * 3.0).abs() < 1e-4);
+
+    // Two consecutive blank lines preserve both empty lines (4 exact source lines).
+    let wide_gap = layout_card_styled("Para 1\n\n\nPara 2", 300.0, &style);
+    assert!((wide_gap.size_height - single.size_height * 4.0).abs() < 1e-4);
 
     // Sketch (Comic Relief) uses its real OpenType table instead of overestimating widths.
     let mut sketch = style;
