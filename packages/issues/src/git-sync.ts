@@ -1,7 +1,7 @@
 // Pure Git plumbing sync for the append-only ops.jsonl onto an orphan ref (default: refs/heads/issues).
 // Never touches HEAD, the index, or any working tree across linked worktrees.
 import { execFileSync } from "node:child_process";
-import type { IssueStore } from "./store.ts";
+import { cleanGitEnv, type IssueStore } from "./store.ts";
 import type { IssueOp } from "./types.ts";
 import { parseIssueOp } from "./validate.ts";
 
@@ -25,6 +25,7 @@ export interface GitSyncResult {
 
 function git(gitDir: string, args: string[], input?: string): string {
   return execFileSync("git", ["--git-dir", gitDir, ...args], {
+    env: cleanGitEnv(),
     encoding: "utf8",
     input,
     stdio: ["pipe", "pipe", "pipe"],

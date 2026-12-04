@@ -23,11 +23,29 @@ export const newOpId = (): string => `op-${Date.now().toString(36)}-${randomByte
 export const defaultDevice = (): string => hostname().replace(/\.local$/, "");
 export const defaultActor = (env: NodeJS.ProcessEnv = process.env): string => detectActor(env).actor;
 
+const GIT_HOOK_ENV_VARS = [
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_INDEX_FILE",
+  "GIT_COMMON_DIR",
+  "GIT_PREFIX",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+] as const;
+
+/** Return a copy of `base` stripped of git hook/repo override vars so `cwd` or `--git-dir` is authoritative. */
+export function cleanGitEnv(base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...base };
+  for (const key of GIT_HOOK_ENV_VARS) delete env[key];
+  return env;
+}
+
 /** Resolve the shared git common directory for `cwd` (same across all linked worktrees), or null. */
 export function resolveGitCommonDir(cwd = process.cwd()): string | null {
   try {
     const out = execFileSync("git", ["rev-parse", "--git-common-dir"], {
       cwd,
+      env: cleanGitEnv(),
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
@@ -50,6 +68,7 @@ export function currentGitBranch(cwd = process.cwd()): string | undefined {
   try {
     const branch = execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], {
       cwd,
+      env: cleanGitEnv(),
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
@@ -66,6 +85,7 @@ export function currentGitCommit(cwd = process.cwd()): string | undefined {
   try {
     const sha = execFileSync("git", ["rev-parse", "HEAD"], {
       cwd,
+      env: cleanGitEnv(),
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
@@ -82,6 +102,7 @@ export function resolveGitCommit(ref: string, cwd = process.cwd()): string {
   try {
     const sha = execFileSync("git", ["rev-parse", "--verify", `${clean}^{commit}`], {
       cwd,
+      env: cleanGitEnv(),
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
@@ -96,9 +117,11 @@ export function resolveGitCommit(ref: string, cwd = process.cwd()): string {
  * Returns `null` outside git or when `refs/heads/main` does not exist so non-git fixtures stay unaffected.
  */
 export function isGitCommitOnMain(commit: string, cwd = process.cwd()): boolean | null {
+  const env = cleanGitEnv();
   try {
     execFileSync("git", ["rev-parse", "--verify", "refs/heads/main^{commit}"], {
       cwd,
+      env,
       stdio: ["ignore", "ignore", "ignore"],
     });
   } catch {
@@ -107,6 +130,7 @@ export function isGitCommitOnMain(commit: string, cwd = process.cwd()): boolean 
   try {
     execFileSync("git", ["merge-base", "--is-ancestor", commit, "refs/heads/main"], {
       cwd,
+      env,
       stdio: ["ignore", "ignore", "ignore"],
     });
     return true;

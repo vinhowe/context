@@ -9,7 +9,7 @@ import { runCli } from "./cli.ts";
 import { syncIssuesWithGit } from "./git-sync.ts";
 import { affectedDependents, readyIssues, upstreamProblems, verifyQueue, wouldCreateCycle } from "./graph.ts";
 import { projectIssues } from "./project.ts";
-import { IssueStore, resolveIssuesDir } from "./store.ts";
+import { cleanGitEnv, currentGitCommit, isGitCommitOnMain, IssueStore, resolveIssuesDir } from "./store.ts";
 import { ISSUE_ID_PREFIX, type IssueOp } from "./types.ts";
 import { parseIssueOp } from "./validate.ts";
 
@@ -425,5 +425,37 @@ describe("IssueStore, assets, CLI, and git plumbing sync across worktrees", () =
 
     expect(run("show", id)).toBe(0);
     expect(outputs.at(-1)).toContain(`verified: ${projected.verifiedAt} (${sha2}) [round 2]`);
+  });
+
+  it("ignores inherited GIT_DIR/GIT_INDEX_FILE hook env vars when inspecting a target repo cwd", () => {
+    const repo = makeTemp("issues-hook-env-");
+    const env: NodeJS.ProcessEnv = {
+      ...cleanGitEnv(),
+      GIT_AUTHOR_NAME: "Test",
+      GIT_AUTHOR_EMAIL: "test@example.com",
+      GIT_COMMITTER_NAME: "Test",
+      GIT_COMMITTER_EMAIL: "test@example.com",
+    };
+    const gitIn = (...args: string[]) => execFileSync("git", args, { cwd: repo, encoding: "utf8", env }).trim();
+    gitIn("init", "-b", "main");
+    writeFileSync(join(repo, "a.txt"), "hook\n");
+    gitIn("add", "a.txt");
+    gitIn("commit", "-m", "init");
+    const sha = gitIn("rev-parse", "HEAD");
+
+    const prevDir = process.env.GIT_DIR;
+    const prevIndex = process.env.GIT_INDEX_FILE;
+    process.env.GIT_DIR = "/nonexistent-parent-git";
+    process.env.GIT_INDEX_FILE = "/nonexistent-parent-index";
+    try {
+      expect(currentGitCommit(repo)).toBe(sha);
+      expect(isGitCommitOnMain(sha, repo)).toBe(true);
+      expect(resolveIssuesDir(repo, {})).toBe(join(repo, ".git", "issues"));
+    } finally {
+      if (prevDir === undefined) delete process.env.GIT_DIR;
+      else process.env.GIT_DIR = prevDir;
+      if (prevIndex === undefined) delete process.env.GIT_INDEX_FILE;
+      else process.env.GIT_INDEX_FILE = prevIndex;
+    }
   });
 });
