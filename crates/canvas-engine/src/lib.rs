@@ -55,7 +55,7 @@ use canvas_schema::{
 };
 use canvas_sync::{BoardDoc, InvariantViolation, SyncClient, UndoStack, Utf16Splice};
 use eraser::{begin_erase, cancel_erase, finalize_erase_patch, sweep_erase};
-use ink::{begin_wet_stroke, finalize_wet_stroke, push_wet_sample};
+use ink::{begin_wet_stroke, finalize_wet_stroke, finish_wet_sample, push_wet_sample};
 use presence::PeerTracker;
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
@@ -1392,7 +1392,7 @@ impl CanvasEngine {
         let prev = core::mem::take(&mut self.tool);
         match prev {
             ToolState::DrawingInk(mut wet) => {
-                push_wet_sample(&mut wet, self.camera, sample);
+                finish_wet_sample(&mut wet, self.camera, sample);
                 let z_order = self.alloc_foreground_z_order();
                 let node = finalize_wet_stroke(wet, z_order);
                 let _ = self.dispatch(&Command::CreateNode {
