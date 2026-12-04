@@ -18,14 +18,6 @@ import WebKit
 @MainActor
 final class LiveWidgetTilePool: NSObject, WKNavigationDelegate {
   private static let maxRetainedTiles = 2
-  private static let promoteMinZoom = 0.45
-  private static let evictMinZoom = 0.38
-  private static let deepZoomPromoteMinZoom = 1.35
-  private static let deepZoomEvictMinZoom = 1.20
-  private static let promoteMinW = 140.0
-  private static let promoteMinH = 100.0
-  private static let evictMinW = 115.0
-  private static let evictMinH = 82.0
   private static let cameraSettleMs = 280
   private static let postLoadSettleMs = 80
 
@@ -262,29 +254,39 @@ final class LiveWidgetTilePool: NSObject, WKNavigationDelegate {
     activeWidgetId: String?,
     readOnly: Bool
   ) -> [CanvasRenderedWidget] {
-    guard !readOnly else { return [] }
-    let candidates = widgets.filter { w in
-      let eligibleWidget = w.node_id != activeWidgetId
-        && w.bundle_id != "app.frame"
-        && !w.untrusted
-        && !w.is_paused
-        && w.error_message == nil
-        && w.hasHtmlContent
-      guard eligibleWidget else { return false }
-      let alreadyTracked = states[w.node_id] != nil
-      let hasSnapshot = w.has_snapshot || (bridge?.hasCachedWidgetSnapshot(nodeId: w.node_id) ?? false)
-      let basePromoteZoom = hasSnapshot ? Self.deepZoomPromoteMinZoom : Self.promoteMinZoom
-      let baseEvictZoom = hasSnapshot ? Self.deepZoomEvictMinZoom : Self.evictMinZoom
-      let minZoom = alreadyTracked ? baseEvictZoom : basePromoteZoom
-      let minW = alreadyTracked ? Self.evictMinW : Self.promoteMinW
-      let minH = alreadyTracked ? Self.evictMinH : Self.promoteMinH
-      return w.zoom >= minZoom && w.screen_width >= minW && w.screen_height >= minH
+    guard !readOnly, !widgets.isEmpty else { return [] }
+    let candidates: [[String: Any]] = widgets.map { w in
+      [
+        "node_id": w.node_id,
+        "bundle_id": w.bundle_id,
+        "has_html": w.hasHtmlContent,
+        "has_error": w.error_message != nil,
+        "has_snapshot": w.has_snapshot || (bridge?.hasCachedWidgetSnapshot(nodeId: w.node_id) ?? false),
+        "is_selected": w.is_selected,
+        "is_interacting": w.is_interacting,
+        "is_paused": w.is_paused,
+        "untrusted": w.untrusted,
+        "zoom": w.zoom,
+        "screen_width": w.screen_width,
+        "screen_height": w.screen_height,
+      ]
     }
-    let sorted = candidates.sorted { a, b in
-      if a.is_selected != b.is_selected { return a.is_selected }
-      return (a.screen_width * a.screen_height) > (b.screen_width * b.screen_height)
-    }
-    return Array(sorted.prefix(Self.maxRetainedTiles))
+    var req: [String: Any] = [
+      "max_count": Self.maxRetainedTiles,
+      "mode": "ipad_resting_tiles",
+      "read_only": readOnly,
+      "current_live": Array(states.keys),
+      "widgets": candidates,
+    ]
+    if let activeWidgetId { req["active_id"] = activeWidgetId }
+    guard let reqData = try? JSONSerialization.data(withJSONObject: req),
+      let reqJson = String(data: reqData, encoding: .utf8),
+      let outData = CanvasClientFFI.reconcileLiveWidgetPoolJson(reqJson).data(using: .utf8),
+      let outObj = try? JSONSerialization.jsonObject(with: outData) as? [String: Any],
+      let liveIds = outObj["live_ids"] as? [String]
+    else { return [] }
+    let byId = Dictionary(uniqueKeysWithValues: widgets.map { ($0.node_id, $0) })
+    return liveIds.compactMap { byId[$0] }
   }
 
   private func enqueueSnapshot(nodeId: String) {

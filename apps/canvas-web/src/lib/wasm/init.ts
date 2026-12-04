@@ -15,6 +15,8 @@ function bindDelegates(): void {
     looksLikeSyncEnvelope: wasmMod.looksLikeSyncEnvelope,
     syncFsmInitJson: wasmMod.syncFsmInitJson,
     syncFsmStepJson: wasmMod.syncFsmStepJson,
+    isWidgetLiveEligibleJson: wasmMod.isWidgetLiveEligibleJson,
+    reconcileLiveWidgetPoolJson: wasmMod.reconcileLiveWidgetPoolJson,
     computeLiveWidgetSliceJson: wasmMod.computeLiveWidgetSliceJson,
   });
 }

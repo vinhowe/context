@@ -12,6 +12,8 @@ export interface CanvasClientDelegates {
   readonly looksLikeSyncEnvelope: (text: string) => boolean;
   readonly syncFsmInitJson: (configJson: string) => string;
   readonly syncFsmStepJson: (stateJson: string, eventJson: string) => string;
+  readonly isWidgetLiveEligibleJson: (requestJson: string) => boolean;
+  readonly reconcileLiveWidgetPoolJson: (requestJson: string) => string;
   readonly computeLiveWidgetSliceJson: (requestJson: string) => string;
 }
 

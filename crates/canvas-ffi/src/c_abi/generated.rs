@@ -28,6 +28,8 @@ ffi_bindings! {
   unsafe_static canvas_extract_agent_turn_json(str raw) -> json("null") => { canvas_client::extract_agent_turn_json(raw) };
   unsafe_static canvas_sync_fsm_init_json(str config_json) -> json("{}") => { canvas_client::sync_fsm_init_json(config_json) };
   unsafe_static canvas_sync_fsm_step_json(str state_json, str event_json) -> json("{\"state\":null,\"effects\":[]}") => { canvas_client::sync_fsm_step_json(state_json, event_json) };
+  unsafe_static canvas_is_widget_live_eligible_json(str request_json) -> bool => { canvas_client::is_widget_live_eligible_json(request_json) };
+  unsafe_static canvas_reconcile_live_widget_pool_json(str request_json) -> json("{\"live_ids\":[],\"evicted_ids\":[],\"deferred_newcomers\":false}") => { canvas_client::reconcile_live_widget_pool_json(request_json) };
   method canvas_set_tool_mode(u8 mode) -> void => |c| { c.set_tool_mode_u8(mode) };
   method canvas_set_primary_input_coarse(bool coarse) -> void => |c| { c.set_primary_input_coarse(coarse) };
   method canvas_set_theme_dark(bool is_dark) -> void => |c| { c.set_theme_dark(is_dark) };

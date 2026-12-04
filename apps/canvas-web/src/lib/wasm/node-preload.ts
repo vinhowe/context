@@ -28,5 +28,7 @@ registerCanvasClientDelegates({
   looksLikeSyncEnvelope: mod.looksLikeSyncEnvelope,
   syncFsmInitJson: mod.syncFsmInitJson,
   syncFsmStepJson: mod.syncFsmStepJson,
+  isWidgetLiveEligibleJson: mod.isWidgetLiveEligibleJson,
+  reconcileLiveWidgetPoolJson: mod.reconcileLiveWidgetPoolJson,
   computeLiveWidgetSliceJson: mod.computeLiveWidgetSliceJson,
 });

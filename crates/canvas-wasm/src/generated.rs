@@ -29,6 +29,8 @@ mod inner {
       static #[wasm_bindgen(js_name = extractAgentTurnJson)] extract_agent_turn_json(str raw) -> json { canvas_client::extract_agent_turn_json(raw) };
       static #[wasm_bindgen(js_name = syncFsmInitJson)] sync_fsm_init_json(str config_json) -> json { canvas_client::sync_fsm_init_json(config_json) };
       static #[wasm_bindgen(js_name = syncFsmStepJson)] sync_fsm_step_json(str state_json, str event_json) -> json { canvas_client::sync_fsm_step_json(state_json, event_json) };
+      static #[wasm_bindgen(js_name = isWidgetLiveEligibleJson)] is_widget_live_eligible_json(str request_json) -> bool { canvas_client::is_widget_live_eligible_json(request_json) };
+      static #[wasm_bindgen(js_name = reconcileLiveWidgetPoolJson)] reconcile_live_widget_pool_json(str request_json) -> json { canvas_client::reconcile_live_widget_pool_json(request_json) };
       mut #[wasm_bindgen(js_name = setToolMode)] set_tool_mode(str mode) -> void |c| { c.set_tool_mode_str(mode) };
       ref #[wasm_bindgen(js_name = toolMode)] tool_mode() -> str |c| { c.tool_mode_str() };
       mut #[wasm_bindgen(js_name = setPrimaryInputCoarse)] set_primary_input_coarse(bool coarse) -> void |c| { c.set_primary_input_coarse(coarse) };

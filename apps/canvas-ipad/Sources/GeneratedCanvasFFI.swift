@@ -64,6 +64,8 @@ enum CanvasClientFFI {
   static func extractAgentTurnJson(_ raw: String) -> String? { withC(raw, nil) { p0 in takeString(canvas_extract_agent_turn_json(p0)) } }
   static func syncFsmInitJson(configJson: String) -> String { withC(configJson, "{}") { p0 in takeString(canvas_sync_fsm_init_json(p0)) ?? "{}" } }
   static func syncFsmStepJson(stateJson: String, eventJson: String) -> String { withC(stateJson, #"{"state":null,"effects":[]}"#) { p0 in withC(eventJson, #"{"state":null,"effects":[]}"#) { p1 in takeString(canvas_sync_fsm_step_json(p0, p1)) ?? #"{"state":null,"effects":[]}"# } } }
+  static func isWidgetLiveEligibleJson(requestJson: String) -> Bool { withC(requestJson, false) { p0 in canvas_is_widget_live_eligible_json(p0) } }
+  static func reconcileLiveWidgetPoolJson(requestJson: String) -> String { withC(requestJson, #"{"live_ids":[],"evicted_ids":[],"deferred_newcomers":false}"#) { p0 in takeString(canvas_reconcile_live_widget_pool_json(p0)) ?? #"{"live_ids":[],"evicted_ids":[],"deferred_newcomers":false}"# } }
   static func stepAndPackToolbarIcon(
     spring: UnsafeMutablePointer<Float>,
     slot: UnsafePointer<Float>,

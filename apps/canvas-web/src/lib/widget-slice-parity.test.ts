@@ -227,14 +227,18 @@ void describe("Web <-> iPad live widget slice, budget, and gesture parity", () =
     assert.equal(uvRectCovers(slice.uvRect, slice.uvRect), true);
   });
 
-  void it("matches LOD promotion/eviction thresholds with iPad LiveWidgetTilePool and enforces untrusted/read-only safety", () => {
+  void it("delegates Web and iPad live-widget LOD thresholds and security gates to Rust canvas-client", () => {
+    const rustPool = readRepoFile("crates/canvas-client/src/widget_pool.rs");
+    const webPool = readRepoFile("apps/canvas-web/src/lib/widget-live-budget.ts");
     const ipadPool = readRepoFile("apps/canvas-ipad/Sources/LiveWidgetTilePool.swift");
-    assert.match(ipadPool, /promoteMinZoom\s*=\s*0\.45/);
-    assert.match(ipadPool, /evictMinZoom\s*=\s*0\.38/);
-    assert.match(ipadPool, /promoteMinW\s*=\s*140\.0/);
-    assert.match(ipadPool, /promoteMinH\s*=\s*100\.0/);
-    assert.match(ipadPool, /evictMinW\s*=\s*115\.0/);
-    assert.match(ipadPool, /evictMinH\s*=\s*82\.0/);
+    assert.match(rustPool, /LIVE_WIDGET_PROMOTE_MIN_ZOOM:\s*f64\s*=\s*0\.45/);
+    assert.match(rustPool, /LIVE_WIDGET_EVICT_MIN_ZOOM:\s*f64\s*=\s*0\.38/);
+    assert.match(rustPool, /LIVE_WIDGET_PROMOTE_MIN_W:\s*f64\s*=\s*140\.0/);
+    assert.match(rustPool, /LIVE_WIDGET_PROMOTE_MIN_H:\s*f64\s*=\s*100\.0/);
+    assert.match(rustPool, /LIVE_WIDGET_EVICT_MIN_W:\s*f64\s*=\s*115\.0/);
+    assert.match(rustPool, /LIVE_WIDGET_EVICT_MIN_H:\s*f64\s*=\s*82\.0/);
+    assert.match(webPool, /reconcileLiveWidgetPoolJson/);
+    assert.match(ipadPool, /CanvasClientFFI\.reconcileLiveWidgetPoolJson/);
 
     const none = new Set<string>();
     assert.equal(isWidgetLiveEligible(makeWidget({ zoom: 0.44 }), false, none, false), false);

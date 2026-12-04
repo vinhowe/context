@@ -16,6 +16,7 @@ pub mod sync_fsm;
 pub mod sync_protocol;
 pub mod toolbar_3d;
 pub mod widget_doc;
+pub mod widget_pool;
 pub mod widget_spec;
 
 use canvas_engine::CanvasEngine;
@@ -49,6 +50,14 @@ pub use widget_doc::{
     WidgetSrcdocSpec, build_widget_srcdoc, build_widget_srcdoc_json, escape_html,
     escape_inline_json, escape_valid_inline_state_json, parse_widget_post_message_json,
     validate_widget_state_json,
+};
+pub use widget_pool::{
+    LIVE_WIDGET_DEEP_ZOOM_EVICT_MIN_ZOOM, LIVE_WIDGET_DEEP_ZOOM_PROMOTE_MIN_ZOOM,
+    LIVE_WIDGET_EVICT_MIN_H, LIVE_WIDGET_EVICT_MIN_W, LIVE_WIDGET_EVICT_MIN_ZOOM,
+    LIVE_WIDGET_PROMOTE_MIN_H, LIVE_WIDGET_PROMOTE_MIN_W, LIVE_WIDGET_PROMOTE_MIN_ZOOM,
+    LiveWidgetCandidate, LiveWidgetEligibilityRequest, LiveWidgetPoolMode,
+    LiveWidgetPoolReconcileRequest, LiveWidgetPoolReconcileResult, is_widget_live_eligible,
+    is_widget_live_eligible_json, reconcile_live_widget_pool, reconcile_live_widget_pool_json,
 };
 
 /// Canonical style schema JSON (`text_size_presets`, font size bounds, 5-voice metrics).

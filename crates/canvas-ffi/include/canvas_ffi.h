@@ -80,6 +80,8 @@ char *canvas_extract_board_meta_title(const char *raw);
 char *canvas_extract_agent_turn_json(const char *raw);
 char *canvas_sync_fsm_init_json(const char *config_json);
 char *canvas_sync_fsm_step_json(const char *state_json, const char *event_json);
+bool canvas_is_widget_live_eligible_json(const char *request_json);
+char *canvas_reconcile_live_widget_pool_json(const char *request_json);
 
 void canvas_set_tool_mode(CanvasHandle *handle, uint8_t mode);
 void canvas_set_primary_input_coarse(CanvasHandle *handle, bool coarse);

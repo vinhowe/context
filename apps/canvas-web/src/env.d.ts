@@ -41,6 +41,8 @@ declare module "$canvas-wasm" {
   export function extractAgentTurnJson(raw: string): string;
   export function syncFsmInitJson(configJson: string): string;
   export function syncFsmStepJson(stateJson: string, eventJson: string): string;
+  export function isWidgetLiveEligibleJson(requestJson: string): boolean;
+  export function reconcileLiveWidgetPoolJson(requestJson: string): string;
   export function toolbar3dStepAndPack(
     spring21: Float32Array,
     slot10: Float32Array,
