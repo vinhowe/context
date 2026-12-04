@@ -89,6 +89,7 @@ struct CanvasIPadApp: App {
 
               SectionOverlayView(bridge: bridge)
               ConnectorLabelOverlayView(bridge: bridge)
+              WidgetTitleOverlayView(bridge: bridge)
               WidgetOverlayView(bridge: bridge, viewportSize: geo.size)
 
               if let editSession = bridge.editSession {

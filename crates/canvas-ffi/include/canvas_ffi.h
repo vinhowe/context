@@ -248,6 +248,8 @@ bool canvas_update_widget_runtime(
     const char *snapshot_data_url,
     const char *error_message
 );
+void canvas_set_editing_widget(CanvasHandle *handle, const char *node_id);
+bool canvas_set_widget_title(CanvasHandle *handle, const char *node_id, const char *title);
 char *canvas_pending_ocr_strokes_json(CanvasHandle *handle);
 size_t canvas_pending_ocr_count(CanvasHandle *handle);
 char *canvas_pending_ocr_strokes_limited_json(CanvasHandle *handle, size_t max_strokes);

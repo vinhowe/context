@@ -338,6 +338,7 @@ extension CanvasEngineBridge {
       _ = canvas_undo(h)
     }
     refreshSelectionOverlay()
+    refreshEditSession()
     refreshSemanticTree()
     scheduleOcrIfNeeded()
     flushSyncOutbox()
@@ -356,6 +357,7 @@ extension CanvasEngineBridge {
       _ = canvas_redo(h)
     }
     refreshSelectionOverlay()
+    refreshEditSession()
     refreshSemanticTree()
     scheduleOcrIfNeeded()
     flushSyncOutbox()

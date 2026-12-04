@@ -193,4 +193,101 @@ final class WidgetParityAndResilienceTests: XCTestCase {
     XCTAssertEqual(floats[7], 0.85, accuracy: 1e-5)
     XCTAssertEqual(floats[8], 6.0 * 0.42, accuracy: 1e-5)
   }
+
+  func testSyncProtocolClassifiesAuthCloseCodesAndBoardMeta() {
+    XCTAssertTrue(CanvasSyncProtocol.isTerminalAuthCloseCode(4001))
+    XCTAssertTrue(CanvasSyncProtocol.isTerminalAuthCloseCode(4003))
+    XCTAssertFalse(CanvasSyncProtocol.isTerminalAuthCloseCode(1006))
+    XCTAssertFalse(CanvasSyncProtocol.isTerminalAuthCloseCode(4004))
+
+    XCTAssertTrue(CanvasSyncProtocol.isTerminalAuthHTTPStatus(401))
+    XCTAssertTrue(CanvasSyncProtocol.isTerminalAuthHTTPStatus(403))
+    XCTAssertFalse(CanvasSyncProtocol.isTerminalAuthHTTPStatus(404))
+
+    XCTAssertEqual(
+      CanvasSyncProtocol.extractBoardMetaTitle(#"{"type":"board_meta","title":"  Physics Notes  "}"#),
+      "Physics Notes"
+    )
+    XCTAssertNil(CanvasSyncProtocol.extractBoardMetaTitle(#"{"type":"board_meta","title":"   "}"#))
+    XCTAssertNil(CanvasSyncProtocol.extractBoardMetaTitle(#"{"type":"committed","seq":1}"#))
+  }
+
+  @MainActor
+  func testWidgetStatePayloadEnforces256KiBCap() {
+    let ok = PooledWidgetWebView.Coordinator.extractStateJson(from: ["state": ["count": 3]])
+    XCTAssertNotNil(ok)
+
+    let bigStr = String(repeating: "a", count: PooledWidgetWebView.Coordinator.maxWidgetStateBytes + 64)
+    let oversizedJson = "{\"payload\":\"\(bigStr)\"}"
+    XCTAssertNil(PooledWidgetWebView.Coordinator.extractStateJson(from: ["stateJson": oversizedJson]))
+    XCTAssertNil(PooledWidgetWebView.Coordinator.extractStateJson(from: ["state": ["payload": bigStr]]))
+  }
+
+  func testKeyboardMapCoversFullKeymapPhysicalCodes() {
+    XCTAssertEqual(CanvasKeyboardMap.physicalCode(forUsage: .keyboardZ), "KeyZ")
+    XCTAssertEqual(CanvasKeyboardMap.physicalCode(forUsage: .keyboardY), "KeyY")
+    XCTAssertEqual(CanvasKeyboardMap.physicalCode(forUsage: .keyboardK), "KeyK")
+    XCTAssertEqual(CanvasKeyboardMap.physicalCode(forUsage: .keyboardM), "KeyM")
+    XCTAssertEqual(CanvasKeyboardMap.physicalCode(forUsage: .keyboard0), "Digit0")
+    XCTAssertEqual(CanvasKeyboardMap.physicalCode(forUsage: .keyboardHyphen), "Minus")
+    XCTAssertEqual(CanvasKeyboardMap.physicalCode(forUsage: .keyboardEqualSign), "Equal")
+    XCTAssertEqual(CanvasKeyboardMap.physicalCode(forUsage: .keyboardBackslash), "Backslash")
+    XCTAssertEqual(CanvasKeyboardMap.physicalCode(forUsage: .keyboardSlash), "Slash")
+  }
+
+  func testLiveWidgetSliceMatchesWebSubPixelUvFormula() {
+    // Odd crop width at 1.5x scale exercises rounding between cropW and hostPointW / rasterScale.
+    let pose = LiveWidgetPose(
+      screenX: -450,
+      screenY: -300,
+      screenWidth: 1600 * 1.5,
+      screenHeight: 1200 * 1.5,
+      zoom: 1.5,
+      rotationRad: 0
+    )
+    let slice = LiveWidgetSlicePlanner.compute(
+      pose: pose,
+      viewportSize: CGSize(width: 900, height: 700),
+      dpr: 2.0,
+      cameraMoving: false
+    )
+    XCTAssertFalse(slice.isFull)
+    let expectedU1 = min(1.0, (Double(slice.cropX) + Double(slice.hostPointW) / slice.rasterScale) / Double(slice.worldW))
+    let expectedV1 = min(1.0, (Double(slice.cropY) + Double(slice.hostPointH) / slice.rasterScale) / Double(slice.worldH))
+    XCTAssertEqual(slice.uvRect.u1, expectedU1, accuracy: 1e-9)
+    XCTAssertEqual(slice.uvRect.v1, expectedV1, accuracy: 1e-9)
+  }
+
+  @MainActor
+  func testWidgetTitleRenameAndUndoRefreshesEditSession() {
+    let bridge = CanvasEngineBridge(boardId: "test-widget-title-undo", autoStartSync: false)
+    defer { bridge.dispose() }
+    _ = bridge.runAction(id: "insert.widget", viewportW: 1024, viewportH: 768)
+    _ = bridge.prepareFrame(viewportW: 1024, viewportH: 768)
+    let wid = bridge.renderedWidgets.first?.node_id ?? ""
+    XCTAssertFalse(wid.isEmpty)
+
+    bridge.setEditingWidgetTitle(wid)
+    XCTAssertEqual(bridge.editingWidgetTitleId, wid)
+    XCTAssertTrue(bridge.isInlineTextEditing)
+
+    bridge.setWidgetTitle(nodeId: wid, title: "Graph Explorer")
+    XCTAssertNil(bridge.editingWidgetTitleId)
+    _ = bridge.prepareFrame(viewportW: 1024, viewportH: 768)
+    XCTAssertEqual(bridge.renderedWidgets.first?.title, "Graph Explorer")
+
+    // Undo restores prior title and keeps editSession synced cleanly when editing a card.
+    bridge.undo()
+    _ = bridge.prepareFrame(viewportW: 1024, viewportH: 768)
+    XCTAssertNotEqual(bridge.renderedWidgets.first?.title, "Graph Explorer")
+
+    bridge.createCardCentered(viewportW: 1024, viewportH: 768)
+    XCTAssertNotNil(bridge.editSession)
+    if let sid = bridge.editSession?.node_id {
+      bridge.applyTextSplice(nodeId: sid, start: 0, delLen: 0, insert: "Hello", nextCaret: 5)
+      XCTAssertEqual(bridge.editSession?.text, "Hello")
+      bridge.undo()
+      XCTAssertNotEqual(bridge.editSession?.text, "Hello")
+    }
+  }
 }

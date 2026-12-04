@@ -161,6 +161,39 @@ pub unsafe extern "C" fn canvas_update_widget_runtime(
     })
 }
 
+/// Set or clear the widget currently undergoing inline header-title editing (hides GPU header pill).
+///
+/// # Safety
+/// `node_id` must be null or a valid NUL-terminated UTF-8 C string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_set_editing_widget(
+    handle: *mut CanvasHandle,
+    node_id: *const c_char,
+) {
+    let id_opt = optional_cstr(node_id).map(NodeId);
+    with_handle(handle, |eng| eng.set_editing_widget(id_opt));
+}
+
+/// Rename a widget's header title via undoable `Command::UpdateNodes`.
+///
+/// # Safety
+/// `node_id` and `title` must be null or valid NUL-terminated UTF-8 C strings.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_set_widget_title(
+    handle: *mut CanvasHandle,
+    node_id: *const c_char,
+    title: *const c_char,
+) -> bool {
+    if node_id.is_null() || title.is_null() {
+        return false;
+    }
+    let id = unsafe { CStr::from_ptr(node_id) }.to_str().unwrap_or("");
+    let title_s = unsafe { CStr::from_ptr(title) }.to_str().unwrap_or("");
+    with_handle(handle, |eng| {
+        eng.set_widget_title(&NodeId(id.to_owned()), title_s)
+    })
+}
+
 /// Return ink strokes pending background OCR as JSON; caller frees with `canvas_free_string`.
 #[unsafe(no_mangle)]
 pub extern "C" fn canvas_pending_ocr_strokes_json(handle: *mut CanvasHandle) -> *mut c_char {

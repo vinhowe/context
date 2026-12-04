@@ -428,8 +428,7 @@ struct CanvasChromeOverlay: View {
   private var selectionBar: some View {
     let contextualInsets = ToolbarDockGeometry.contextualBarPadding(for: activeEdge)
     let availableBarWidth = max(120, viewportSize.width - contextualInsets.leading - contextualInsets.trailing)
-    let inlineEditing =
-      bridge.editSession != nil || bridge.editingSectionId != nil || bridge.editingConnectorId != nil
+    let inlineEditing = bridge.isInlineTextEditing
     let hasMediaSelection = bridge.selectionOverlay.context_actions.contains {
       $0.id == "arrange.toggle_lock"
     }

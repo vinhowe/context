@@ -1,53 +1,6 @@
 import Foundation
 import UIKit
 
-/// Mirror of Rust `canvas_engine::ScreenPeerPresence` returned by `canvas_remote_peers_screen_json`.
-struct ScreenPeerPresence: Codable, Identifiable, Equatable, Sendable {
-  let client_id: String
-  let display_name: String
-  let is_agent: Bool
-  let client_kind: String
-  let screen_x: Double?
-  let screen_y: Double?
-  let tool: String
-  let hue: Float
-
-  var id: String { client_id }
-
-  var clientKindIcon: ContextIconName {
-    switch client_kind {
-    case "ipad": return .tablet
-    case "desktop": return .laptop
-    case "agent": return .cpu
-    case "guest": return .user
-    default: return .globe
-    }
-  }
-
-  enum CodingKeys: String, CodingKey {
-    case client_id, display_name, is_agent, client_kind, screen_x, screen_y, tool, hue
-  }
-
-  init(from decoder: Decoder) throws {
-    let container = try decoder.container(keyedBy: CodingKeys.self)
-    client_id = try container.decode(String.self, forKey: .client_id)
-    display_name = try container.decode(String.self, forKey: .display_name)
-    is_agent = try container.decode(Bool.self, forKey: .is_agent)
-    client_kind =
-      try container.decodeIfPresent(String.self, forKey: .client_kind)
-      ?? (is_agent ? "agent" : "web")
-    screen_x = try container.decodeIfPresent(Double.self, forKey: .screen_x)
-    screen_y = try container.decodeIfPresent(Double.self, forKey: .screen_y)
-    tool = try container.decode(String.self, forKey: .tool)
-    hue = try container.decode(Float.self, forKey: .hue)
-  }
-}
-
-enum CanvasSyncStatus: Equatable, Sendable {
-  case offline
-  case online
-}
-
 private final class WebSocketSessionDelegate: NSObject, URLSessionWebSocketDelegate,
   @unchecked Sendable
 {
@@ -97,7 +50,7 @@ private final class WebSocketSessionDelegate: NSObject, URLSessionWebSocketDeleg
 /// plus HTTP `/api/prefs` preference synchronization with `canvas-server`.
 @MainActor
 final class CanvasSyncClient {
-  private static let boardDeletedCloseCode = 4004
+  private static let boardDeletedCloseCode = CanvasSyncProtocol.boardDeletedCloseCode
   nonisolated static let snapshotBinMime = "application/vnd.canvas.snapshot+lz4"
   /// 64 MiB frame ceiling matching Axum/tungstenite's default so large imported boards
   /// (>1 MB Foundation default `URLSessionWebSocketTask.maximumMessageSize`) hydrate cleanly.
@@ -112,6 +65,7 @@ final class CanvasSyncClient {
   private let initialBackoffSec: Double
   private let maxBackoffSec: Double
   private let onBoardDeleted: (@MainActor (String) -> Void)?
+  private let onBoardTitleChanged: (@MainActor (String) -> Void)?
   private var session: URLSession?
   private var task: URLSessionWebSocketTask?
   private var activeTaskId: ObjectIdentifier?
@@ -130,6 +84,7 @@ final class CanvasSyncClient {
   private(set) var reconnectCount: Int = 0
   private(set) var scheduledBackoffsSec: [Double] = []
   private(set) var lastDisconnectError: String?
+  private(set) var terminalAuthCloseCode: Int?
   private(set) var diskCacheHydrationCount: Int = 0
   private(set) var httpSnapshotFetchCount: Int = 0
   private(set) var httpSnapshotNotModifiedCount: Int = 0
@@ -142,7 +97,8 @@ final class CanvasSyncClient {
     maximumMessageSize: Int = CanvasSyncClient.defaultMaxWebSocketMessageBytes,
     initialBackoffSec: Double = 0.5,
     maxBackoffSec: Double = 8.0,
-    onBoardDeleted: (@MainActor (String) -> Void)? = nil
+    onBoardDeleted: (@MainActor (String) -> Void)? = nil,
+    onBoardTitleChanged: (@MainActor (String) -> Void)? = nil
   ) {
     self.boardId = bridge.boardId
     self.bridge = bridge
@@ -154,6 +110,7 @@ final class CanvasSyncClient {
     self.maxBackoffSec = max(maxBackoffSec, self.initialBackoffSec)
     self.backoffSec = self.initialBackoffSec
     self.onBoardDeleted = onBoardDeleted
+    self.onBoardTitleChanged = onBoardTitleChanged
     let clientId = "ipad-\(UUID().uuidString.prefix(12).lowercased())"
     bridge.setClientIdentity(
       clientId: clientId,
@@ -285,33 +242,6 @@ final class CanvasSyncClient {
     }
   }
 
-  private static func normalizeWSBase(_ raw: String) -> String {
-    let base = raw.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-    if base.hasPrefix("https://") {
-      return "wss://" + base.dropFirst("https://".count)
-    }
-    if base.hasPrefix("http://") {
-      return "ws://" + base.dropFirst("http://".count)
-    }
-    return base
-  }
-
-  private static func normalizeHTTPBase(_ raw: String) -> String {
-    let base = raw.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-    if base.hasPrefix("wss://") {
-      return "https://" + base.dropFirst("wss://".count)
-    }
-    if base.hasPrefix("ws://") {
-      return "http://" + base.dropFirst("ws://".count)
-    }
-    return base
-  }
-
-  private static func looksLikeSyncEnvelope(_ text: String) -> Bool {
-    let head = text.prefix(64)
-    return head.contains("\"type\":") || head.contains("\"type\" :")
-  }
-
   private func encodedBoardPathSegment(_ id: String) -> String {
     var allowed = CharacterSet.urlPathAllowed
     allowed.remove(charactersIn: "/")
@@ -319,12 +249,12 @@ final class CanvasSyncClient {
   }
 
   private func socketURL(boardId: String) -> URL? {
-    let trimmed = serverBaseURLOverride.map(Self.normalizeWSBase) ?? Self.wsBaseString()
+    let trimmed = serverBaseURLOverride.map(CanvasSyncProtocol.normalizeWSBase) ?? Self.wsBaseString()
     return URL(string: "\(trimmed)/ws/board/\(encodedBoardPathSegment(boardId))")
   }
 
   private func snapshotHTTPURL(boardId: String) -> URL? {
-    let trimmed = serverBaseURLOverride.map(Self.normalizeHTTPBase) ?? Self.httpBaseString()
+    let trimmed = serverBaseURLOverride.map(CanvasSyncProtocol.normalizeHTTPBase) ?? Self.httpBaseString()
     return URL(string: "\(trimmed)/api/snapshot/\(encodedBoardPathSegment(boardId))")
   }
 
@@ -448,7 +378,15 @@ final class CanvasSyncClient {
       do {
         let message = try await ws.receive()
         if case .string(let text) = message {
-          let isSyncFrame = Self.looksLikeSyncEnvelope(text)
+          if let title = CanvasSyncProtocol.extractBoardMetaTitle(text) {
+            if let onBoardTitleChanged {
+              onBoardTitleChanged(title)
+            } else {
+              bridge?.onBoardTitleChanged?(title)
+            }
+            continue
+          }
+          let isSyncFrame = CanvasSyncProtocol.looksLikeSyncEnvelope(text)
           if let bridge, isSyncFrame {
             if !hasReceivedValidMessage {
               hasReceivedValidMessage = true
@@ -472,15 +410,40 @@ final class CanvasSyncClient {
   }
 
   private func handleDelegateCloseCode(taskId: ObjectIdentifier, closeCode: Int) {
-    guard !isStopped, taskId == activeTaskId, closeCode == Self.boardDeletedCloseCode else {
-      return
+    guard !isStopped, taskId == activeTaskId else { return }
+    if closeCode == Self.boardDeletedCloseCode {
+      handleBoardDeletedSignal()
+    } else if CanvasSyncProtocol.isTerminalAuthCloseCode(closeCode) {
+      handleTerminalAuthClose(code: closeCode)
     }
-    handleBoardDeletedSignal()
   }
 
   private func handleDelegateHTTPStatus(taskId: ObjectIdentifier, statusCode: Int) {
-    guard !isStopped, taskId == activeTaskId, statusCode == 404 else { return }
-    handleBoardDeletedSignal()
+    guard !isStopped, taskId == activeTaskId else { return }
+    if statusCode == 404 {
+      handleBoardDeletedSignal()
+    } else if CanvasSyncProtocol.isTerminalAuthHTTPStatus(statusCode) {
+      handleTerminalAuthClose(code: statusCode == 401 ? CanvasSyncProtocol.expiredCloseCode : CanvasSyncProtocol.revokedCloseCode)
+    }
+  }
+
+  private func handleTerminalAuthClose(code: Int) {
+    guard !isStopped else { return }
+    terminalAuthCloseCode = code
+    isStopped = true
+    isSocketOpen = false
+    hasReceivedValidMessage = false
+    activeTaskId = nil
+    startupTask?.cancel(); startupTask = nil
+    persistTask?.cancel(); persistTask = nil
+    reconnectTask?.cancel(); reconnectTask = nil
+    receiveTask?.cancel(); receiveTask = nil
+    task?.cancel(with: .normalClosure, reason: nil)
+    task = nil
+    bridge?.syncDisconnected()
+    bridge?.syncStatus = .offline
+    bridge?.remotePeers = []
+    bridge?.onNeedsRedraw?()
   }
 
   private func handleBoardDeletedSignal() {
@@ -518,10 +481,20 @@ final class CanvasSyncClient {
 
   private func handleDisconnect(ws: URLSessionWebSocketTask, error: Error? = nil) {
     guard !isStopped, task === ws else { return }
-    if ws.closeCode.rawValue == Self.boardDeletedCloseCode
-      || (ws.response as? HTTPURLResponse)?.statusCode == 404
-    {
+    let rawClose = ws.closeCode.rawValue
+    let httpStatus = (ws.response as? HTTPURLResponse)?.statusCode
+    if rawClose == Self.boardDeletedCloseCode || httpStatus == 404 {
       handleBoardDeletedSignal()
+      return
+    }
+    if CanvasSyncProtocol.isTerminalAuthCloseCode(rawClose) {
+      handleTerminalAuthClose(code: rawClose)
+      return
+    }
+    if let httpStatus, CanvasSyncProtocol.isTerminalAuthHTTPStatus(httpStatus) {
+      handleTerminalAuthClose(
+        code: httpStatus == 401 ? CanvasSyncProtocol.expiredCloseCode : CanvasSyncProtocol.revokedCloseCode
+      )
       return
     }
     let wasOpen = isSocketOpen

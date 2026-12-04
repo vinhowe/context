@@ -30,6 +30,32 @@ extension CanvasEngineBridge {
     onNeedsRedraw?()
   }
 
+  func setEditingWidgetTitle(_ id: String?) {
+    editingWidgetTitleId = id
+    if !isDisposed, let h = handle {
+      withOptionalCString(id) { canvas_set_editing_widget(h, $0) }
+    }
+    if id != nil, lastViewportW > 0, lastViewportH > 0 {
+      refreshRenderedWidgets(viewportW: lastViewportW, viewportH: lastViewportH)
+    }
+    onNeedsRedraw?()
+  }
+
+  func setWidgetTitle(nodeId: String, title: String) {
+    setEditingWidgetTitle(nil)
+    guard !isDisposed, let h = handle else { return }
+    nodeId.withCString { nid in
+      title.withCString { t in
+        _ = canvas_set_widget_title(h, nid, t)
+      }
+    }
+    liveWidgetTileBridge.invalidateWidgetRefreshCache()
+    refreshSelectionOverlay()
+    refreshSemanticTree()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+  }
+
   @discardableResult
   func beginEditing(atX x: Double, y: Double) -> Bool {
     if activeWidget != nil || isCapturingWidgetSnapshot {
@@ -51,6 +77,9 @@ extension CanvasEngineBridge {
     case "edit_connector":
       guard let id = outcome.node_id else { return false }
       setEditingConnector(id); return true
+    case "edit_widget_title":
+      guard let id = outcome.node_id else { return false }
+      setEditingWidgetTitle(id); return true
     case "activate_widget":
       return outcome.node_id.map { beginWidgetInteraction(nodeId: $0) } ?? false
     case "edit_card":

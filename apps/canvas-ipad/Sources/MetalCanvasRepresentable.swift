@@ -325,9 +325,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     if !isFirstResponder
       && !hasModal
       && !bridge.isPaletteOpen
-      && bridge.editSession == nil
-      && bridge.editingSectionId == nil
-      && bridge.editingConnectorId == nil
+      && !bridge.isInlineTextEditing
       && bridge.activeWidget == nil
       && window != nil
     {
@@ -439,9 +437,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
         let hasModal = window.rootViewController?.presentedViewController != nil
         if !hasModal
           && !self.bridge.isPaletteOpen
-          && self.bridge.editSession == nil
-          && self.bridge.editingSectionId == nil
-          && self.bridge.editingConnectorId == nil
+          && !self.bridge.isInlineTextEditing
           && self.bridge.activeWidget == nil
           && !self.isFirstResponder
         {
@@ -551,8 +547,8 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       }
       if uiKey.modifierFlags.contains(.shift) { mods |= 2 }
       if uiKey.modifierFlags.contains(.alternate) { mods |= 4 }
-      let code = Self.physicalCode(for: uiKey)
-      let keyStr = Self.logicalKey(for: uiKey, fallbackCode: code)
+      let code = CanvasKeyboardMap.physicalCode(for: uiKey)
+      let keyStr = CanvasKeyboardMap.logicalKey(for: uiKey, fallbackCode: code)
       if bridge.handleKeyDown(
         key: keyStr,
         code: code,
@@ -574,62 +570,12 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     for press in presses {
       guard let uiKey = press.key else { continue }
       refreshHoverIfCommandKey(uiKey, pressed: false)
-      if bridge.handleKeyUp(code: Self.physicalCode(for: uiKey), nowMs: press.timestamp * 1000.0) {
+      if bridge.handleKeyUp(code: CanvasKeyboardMap.physicalCode(for: uiKey), nowMs: press.timestamp * 1000.0) {
         handledAny = true
       }
     }
     if !handledAny {
       super.pressesEnded(presses, with: event)
-    }
-  }
-
-  private static func logicalKey(for key: UIKey, fallbackCode: String) -> String {
-    switch key.keyCode {
-    case .keyboardReturnOrEnter, .keypadEnter: return "Enter"
-    case .keyboardEscape: return "Escape"
-    case .keyboardTab: return "Tab"
-    case .keyboardDeleteOrBackspace: return "Backspace"
-    case .keyboardDeleteForward: return "Delete"
-    case .keyboardLeftArrow: return "ArrowLeft"
-    case .keyboardRightArrow: return "ArrowRight"
-    case .keyboardUpArrow: return "ArrowUp"
-    case .keyboardDownArrow: return "ArrowDown"
-    case .keyboardSpacebar: return " "
-    default:
-      return key.charactersIgnoringModifiers.isEmpty ? fallbackCode : key.charactersIgnoringModifiers
-    }
-  }
-
-  private static func physicalCode(for key: UIKey) -> String {
-    switch key.keyCode {
-    case .keyboardSpacebar: return "Space"
-    case .keyboardTab: return "Tab"
-    case .keyboard1: return "Digit1"
-    case .keyboard2: return "Digit2"
-    case .keyboard3: return "Digit3"
-    case .keyboardOpenBracket: return "BracketLeft"
-    case .keyboardCloseBracket: return "BracketRight"
-    case .keyboardC: return "KeyC"
-    case .keyboardE: return "KeyE"
-    case .keyboardP: return "KeyP"
-    case .keyboardV: return "KeyV"
-    case .keyboardH: return "KeyH"
-    case .keyboardT: return "KeyT"
-    case .keyboardS: return "KeyS"
-    case .keyboardA: return "KeyA"
-    case .keyboardD: return "KeyD"
-    case .keyboardL: return "KeyL"
-    case .keyboardG: return "KeyG"
-    case .keyboardX: return "KeyX"
-    case .keyboardDeleteOrBackspace: return "Backspace"
-    case .keyboardDeleteForward: return "Delete"
-    case .keyboardEscape: return "Escape"
-    case .keyboardReturnOrEnter, .keypadEnter: return "Enter"
-    case .keyboardLeftArrow: return "ArrowLeft"
-    case .keyboardRightArrow: return "ArrowRight"
-    case .keyboardUpArrow: return "ArrowUp"
-    case .keyboardDownArrow: return "ArrowDown"
-    default: return key.charactersIgnoringModifiers
     }
   }
 
@@ -760,22 +706,20 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     }
 
     // Clicking/tapping anywhere outside an active editor commits text cleanly (Figma semantics).
-    if bridge.editSession != nil || bridge.editingSectionId != nil || bridge.editingConnectorId != nil {
+    if bridge.isInlineTextEditing {
       let hadSection = bridge.editingSectionId != nil
       let hadConnector = bridge.editingConnectorId != nil
+      let hadWidgetTitle = bridge.editingWidgetTitleId != nil
       window?.endEditing(true)
       if bridge.editSession != nil {
         bridge.endEditing()
       }
-      if hadSection || hadConnector {
+      if hadSection || hadConnector || hadWidgetTitle {
         DispatchQueue.main.async { [weak self] in
           guard let self else { return }
-          if hadSection && self.bridge.editingSectionId != nil {
-            self.bridge.setEditingSection(nil)
-          }
-          if hadConnector && self.bridge.editingConnectorId != nil {
-            self.bridge.setEditingConnector(nil)
-          }
+          if hadSection && self.bridge.editingSectionId != nil { self.bridge.setEditingSection(nil) }
+          if hadConnector && self.bridge.editingConnectorId != nil { self.bridge.setEditingConnector(nil) }
+          if hadWidgetTitle && self.bridge.editingWidgetTitleId != nil { self.bridge.setEditingWidgetTitle(nil) }
         }
       }
       if bridge.toolMode == .text || bridge.toolMode == .card {
@@ -786,9 +730,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     if !isFirstResponder
       && !hasModal
       && !bridge.isPaletteOpen
-      && bridge.editSession == nil
-      && bridge.editingSectionId == nil
-      && bridge.editingConnectorId == nil
+      && !bridge.isInlineTextEditing
       && bridge.activeWidget == nil
       && window != nil
     {
@@ -1230,9 +1172,7 @@ struct MetalCanvasRepresentable: UIViewRepresentable {
       let hasModal = uiView.window?.rootViewController?.presentedViewController != nil
       if !hasModal
         && !bridge.isPaletteOpen
-        && bridge.editSession == nil
-        && bridge.editingSectionId == nil
-        && bridge.editingConnectorId == nil
+        && !bridge.isInlineTextEditing
         && bridge.activeWidget == nil
         && uiView.window != nil
         && !uiView.isFirstResponder

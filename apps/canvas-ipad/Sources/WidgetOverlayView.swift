@@ -402,7 +402,7 @@ struct PooledWidgetWebView: UIViewRepresentable {
           bridge.updateWidgetRuntime(nodeId: nodeId, snapshotDataUrl: nil, errorMessage: "")
         }
       case "widgetState", "state":
-        guard let stateJson = extractStateJson(from: dict) else {
+        guard let stateJson = Self.extractStateJson(from: dict) else {
           watchdogTask?.cancel()
           bridge.failWidget(nodeId: nodeId, message: "Invalid widget state payload")
           return
@@ -427,16 +427,20 @@ struct PooledWidgetWebView: UIViewRepresentable {
       }
     }
 
-    private func extractStateJson(from dict: [String: Any]) -> String? {
-      if let rawJson = dict["stateJson"] as? String,
-         let data = rawJson.data(using: .utf8),
-         (try? JSONSerialization.jsonObject(with: data)) != nil
-      {
+    static let maxWidgetStateBytes = 256 * 1024
+
+    static func extractStateJson(from dict: [String: Any]) -> String? {
+      if let rawJson = dict["stateJson"] as? String {
+        let data = Data(rawJson.utf8)
+        guard data.count <= maxWidgetStateBytes,
+              (try? JSONSerialization.jsonObject(with: data)) != nil
+        else { return nil }
         return rawJson
       }
       if let stateObj = dict["state"],
          JSONSerialization.isValidJSONObject(stateObj),
          let data = try? JSONSerialization.data(withJSONObject: stateObj),
+         data.count <= maxWidgetStateBytes,
          let encoded = String(data: data, encoding: .utf8)
       {
         return encoded

@@ -172,8 +172,8 @@ enum LiveWidgetSlicePlanner {
   }
 
   private static func sliceCoversVisible(_ slice: LiveWidgetSlice, visible: WorldBounds) -> Bool {
-    let right = Double(slice.cropX) + Double(slice.cropW)
-    let bottom = Double(slice.cropY) + Double(slice.cropH)
+    let right = Double(slice.cropX) + Double(slice.hostPointW) / slice.rasterScale
+    let bottom = Double(slice.cropY) + Double(slice.hostPointH) / slice.rasterScale
     return visible.minX >= Double(slice.cropX) - 0.5
       && visible.maxX <= right + 0.5
       && visible.minY >= Double(slice.cropY) - 0.5
@@ -213,13 +213,15 @@ enum LiveWidgetSlicePlanner {
     let cropH = cropBottom - cropY
     let maxScale = max(1.0, maxEdge / (Double(max(cropW, cropH)) * dpr))
     let rasterScale = pickSliceScale(zoom: zoom, maxScale: maxScale, previous: prevScale)
-    let hostPointW = max(1, Int((Double(cropW) * rasterScale).rounded()))
-    let hostPointH = max(1, Int((Double(cropH) * rasterScale).rounded()))
+    let maxHostW = Int((Double(worldW - cropX) * rasterScale).rounded())
+    let maxHostH = Int((Double(worldH - cropY) * rasterScale).rounded())
+    let hostPointW = min(maxHostW, max(1, Int((Double(cropW) * rasterScale).rounded())))
+    let hostPointH = min(maxHostH, max(1, Int((Double(cropH) * rasterScale).rounded())))
     let uvRect = LiveWidgetUvRect(
       u0: Double(cropX) / Double(worldW),
       v0: Double(cropY) / Double(worldH),
-      u1: min(1.0, Double(cropRight) / Double(worldW)),
-      v1: min(1.0, Double(cropBottom) / Double(worldH))
+      u1: min(1.0, (Double(cropX) + Double(hostPointW) / rasterScale) / Double(worldW)),
+      v1: min(1.0, (Double(cropY) + Double(hostPointH) / rasterScale) / Double(worldH))
     )
     return LiveWidgetSlice(
       worldW: worldW,

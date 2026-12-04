@@ -17,6 +17,7 @@ final class CanvasEngineBridge {
   @ObservationIgnored nonisolated(unsafe) var handle: OpaquePointer?
   @ObservationIgnored var onNeedsRedraw: (@MainActor () -> Void)?
   @ObservationIgnored var onBoardDeleted: (@MainActor (String) -> Void)?
+  @ObservationIgnored var onBoardTitleChanged: (@MainActor (String) -> Void)?
   @ObservationIgnored var isDisposed = false
   @ObservationIgnored var hasStartedSync = false
   @ObservationIgnored private var kbObservers: [NSObjectProtocol] = []
@@ -61,11 +62,16 @@ final class CanvasEngineBridge {
   var editingSectionId: String? = nil
   var renderedConnectors: [CanvasVisibleConnector] = []
   var editingConnectorId: String? = nil
+  var editingWidgetTitleId: String? = nil
   var selectionOverlay: CanvasSelectionOverlay = .empty
   var mediaLockState: CanvasMediaLockState = .none
   var aspectLockState: CanvasMediaLockState = .none
   var editSession: CanvasEditSession? = nil
   var activeAgentTurn: ActiveAgentTurnState? = nil
+
+  var isInlineTextEditing: Bool {
+    editSession != nil || editingSectionId != nil || editingConnectorId != nil || editingWidgetTitleId != nil
+  }
 
   var activeMediaLock: Bool? {
     switch mediaLockState {
@@ -265,9 +271,11 @@ final class CanvasEngineBridge {
     kbObservers.removeAll()
     onNeedsRedraw = nil
     onBoardDeleted = nil
+    onBoardTitleChanged = nil
     editSession = nil
     editingSectionId = nil
     editingConnectorId = nil
+    editingWidgetTitleId = nil
     isPaletteOpen = false
     isUiHidden = false
     isSpacePanning = false
