@@ -17,6 +17,7 @@ pub mod png_hdr;
 pub mod sync_fsm;
 pub mod sync_protocol;
 pub mod toolbar_3d;
+pub mod toolbar_3d_mesh;
 pub mod widget_doc;
 pub mod widget_pool;
 pub mod widget_spec;
@@ -54,6 +55,11 @@ pub use sync_protocol::{
 pub use toolbar_3d::{
     Toolbar3DPointer, Toolbar3DSlotInput, ToolbarIconSpring, step_and_pack_toolbar_icon,
     step_and_pack_toolbar_icon_flat,
+};
+pub use toolbar_3d_mesh::{
+    IconMeshRange, TOOLBAR_MESH_PACK_MAGIC, ToolbarBezierChunk, ToolbarBezierSegment,
+    ToolbarIconMeta, ToolbarIconsAsset, build_context_logo_asset, build_context_logo_mesh_pack,
+    build_toolbar_mesh_pack,
 };
 pub use widget_doc::{
     MAX_WIDGET_ERROR_CHARS, MAX_WIDGET_STATE_BYTES, WIDGET_CSP, WIDGET_RESTING_CSP,

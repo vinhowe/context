@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { buildContextLogoAsset } from "./context-logo-3d-asset.ts";
-import type { ToolbarIconsAsset } from "./toolbar-3d-curves.ts";
+import { buildContextLogoMeshPack, buildToolbarMeshPack } from "./toolbar-3d-mesh.ts";
 import { createToolbarGpuState, disposeToolbarGpuState, watchToolbarGpuRecovery } from "./toolbar-3d-setup.ts";
 import { SHADOW_ATLAS_GRID, type ToolbarGpuState } from "./toolbar-3d-types.ts";
 
@@ -94,10 +93,10 @@ void describe("shared chrome WebGPU device (toolbar-3d-setup)", () => {
   void it("coalesces concurrent toolbar + logo creation onto one GPUDevice and ref-counts disposal", async () => {
     const mock = installMockWebGpu();
     try {
-      const asset = buildContextLogoAsset();
+      const pack = buildContextLogoMeshPack();
       const [g1, g2] = await Promise.all([
-        createToolbarGpuState(makeMockCanvas(), asset),
-        createToolbarGpuState(makeMockCanvas(), asset),
+        createToolbarGpuState(makeMockCanvas(), pack),
+        createToolbarGpuState(makeMockCanvas(), pack),
       ]);
       assert.ok(g1 && g2, "both surfaces should acquire GPU state");
       assert.equal(g1.device, g2.device, "toolbar and logo must share one GPUDevice");
@@ -122,12 +121,12 @@ void describe("shared chrome WebGPU device (toolbar-3d-setup)", () => {
     const prevErr = console.error;
     console.error = () => undefined;
     try {
-      const asset = buildContextLogoAsset();
+      const pack = buildContextLogoMeshPack();
       const c1 = makeMockCanvas();
       const c2 = makeMockCanvas();
       const state: { g1: ToolbarGpuState | null; g2: ToolbarGpuState | null } = {
-        g1: await createToolbarGpuState(c1, asset),
-        g2: await createToolbarGpuState(c2, asset),
+        g1: await createToolbarGpuState(c1, pack),
+        g2: await createToolbarGpuState(c2, pack),
       };
       assert.ok(state.g1 && state.g2);
 
@@ -137,7 +136,7 @@ void describe("shared chrome WebGPU device (toolbar-3d-setup)", () => {
       let lost2 = 0;
       const r1 = watchToolbarGpuRecovery({
         canvas: c1,
-        asset,
+        pack,
         initialGpu: state.g1,
         delayMs: () => 0,
         onLost: () => {
@@ -152,7 +151,7 @@ void describe("shared chrome WebGPU device (toolbar-3d-setup)", () => {
       });
       const r2 = watchToolbarGpuRecovery({
         canvas: c2,
-        asset,
+        pack,
         initialGpu: state.g2,
         delayMs: () => 0,
         onLost: () => {
@@ -201,14 +200,15 @@ void describe("shared chrome WebGPU device (toolbar-3d-setup)", () => {
 
   void it("fits all 12 toolbar-icons-bezier.json icons inside the 4x4 shadow atlas grid", () => {
     const raw = readFileSync(new URL("./toolbar-icons-bezier.json", import.meta.url), "utf8");
-    const asset = JSON.parse(raw) as ToolbarIconsAsset;
+    const pack = buildToolbarMeshPack(raw);
     assert.deepEqual(
-      asset.icons.map((ic) => ic.id),
+      pack.icons.map((ic) => ic.id),
       ["select", "lasso", "hand", "text", "card", "section", "connector", "ink", "eraser", "media", "website", "plus"],
     );
+    assert.ok(pack.vertCount > 5_000, "bundled toolbar mesh should generate > 5000 vertices");
     assert.ok(
-      asset.icons.length <= SHADOW_ATLAS_GRID * SHADOW_ATLAS_GRID,
-      `atlas ${SHADOW_ATLAS_GRID}x${SHADOW_ATLAS_GRID} must fit all ${asset.icons.length} icons`,
+      pack.icons.length <= SHADOW_ATLAS_GRID * SHADOW_ATLAS_GRID,
+      `atlas ${SHADOW_ATLAS_GRID}x${SHADOW_ATLAS_GRID} must fit all ${pack.icons.length} icons`,
     );
   });
 });

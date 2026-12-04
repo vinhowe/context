@@ -36,6 +36,8 @@ mod inner {
       static #[wasm_bindgen(js_name = resolveAdaptiveObsidian)] resolve_adaptive_obsidian(f64 luminance, bool current_obsidian, bool fallback_light_theme) -> bool { canvas_client::resolve_adaptive_obsidian(luminance, current_obsidian, fallback_light_theme) };
       static #[wasm_bindgen(js_name = rgbaToLumaGrid32)] rgba_to_luma_grid_32(bytes rgba, bool premultiplied) -> bytes { canvas_client::rgba_to_luma_grid_32(rgba, premultiplied) };
       static #[wasm_bindgen(js_name = sampleLumaGrid32)] sample_luma_grid_32(bytes grid, f64 u, f64 v) -> f64 { canvas_client::sample_luma_grid_32(grid, u, v) };
+      static #[wasm_bindgen(js_name = buildToolbarMeshPack)] build_toolbar_mesh_pack(str asset_json) -> bytes { canvas_client::build_toolbar_mesh_pack(asset_json) };
+      static #[wasm_bindgen(js_name = buildContextLogoMeshPack)] build_context_logo_mesh_pack() -> bytes { canvas_client::build_context_logo_mesh_pack() };
       mut #[wasm_bindgen(js_name = setToolMode)] set_tool_mode(str mode) -> void |c| { c.set_tool_mode_str(mode) };
       ref #[wasm_bindgen(js_name = toolMode)] tool_mode() -> str |c| { c.tool_mode_str() };
       mut #[wasm_bindgen(js_name = setPrimaryInputCoarse)] set_primary_input_coarse(bool coarse) -> void |c| { c.set_primary_input_coarse(coarse) };

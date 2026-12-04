@@ -1,5 +1,5 @@
 import { WGSL_TOOLBAR_BAKE } from "./toolbar-3d-bake-shader.ts";
-import { buildToolbarTubeMeshes, type ToolbarIconsAsset } from "./toolbar-3d-mesh.ts";
+import type { ToolbarMeshPack } from "./toolbar-3d-mesh.ts";
 import { WGSL_TOOLBAR_MESH } from "./toolbar-3d-mesh-shader.ts";
 import {
   BUF_COPY_DST,
@@ -12,7 +12,6 @@ import {
   type GpuDevice,
   type GpuPipeline,
   type GpuTexture,
-  SHADOW_ATLAS_GRID,
   SHADOW_ATLAS_SIZE,
   TEX_BINDING,
   TEX_RENDER_ATTACHMENT,
@@ -177,58 +176,13 @@ function releaseSharedChromeGpu(entry: SharedChromeGpu): void {
   }
 }
 
-function packBezierBuffers(device: GpuDevice, asset: ToolbarIconsAsset): PackedBakeBuffers {
-  const bezF32 = new Float32Array(asset.beziers.length * 12);
-  asset.beziers.forEach((bz, i) => {
-    const [Ax, Ay, Az] = bz.A;
-    const [Bx, By, Bz] = bz.B;
-    const [Cx, Cy, Cz] = bz.C;
-    const bx = Ax - 2 * Bx + Cx;
-    const by = Ay - 2 * By + Cy;
-    const bz_ = Az - 2 * Bz + Cz;
-    const bb = bx * bx + by * by + bz_ * bz_;
-    const o = i * 12;
-    bezF32.set([Ax, Ay, Az, bz.r, Bx - Ax, By - Ay, Bz - Az, bb], o);
-    if (bb >= 1e-4) {
-      bezF32.set([bx, by, bz_, 1.0 / bb], o + 8);
-    } else {
-      const bax = Cx - Ax;
-      const bay = Cy - Ay;
-      const baz = Cz - Az;
-      const ba2 = bax * bax + bay * bay + baz * baz;
-      bezF32.set([bax, bay, baz, ba2 > 1e-10 ? 1.0 / ba2 : 0.0], o + 8);
-    }
-  });
-
-  const chF32 = new Float32Array(asset.chunks.length * 8);
-  asset.chunks.forEach((c, i) => {
-    chF32.set([c.bmin[0], c.bmin[1], c.bmin[2], c.start, c.bmax[0], c.bmax[1], c.bmax[2], c.count], i * 8);
-  });
-
-  const tiles = new Float32Array(asset.icons.length * 8);
-  const invGrid = 1 / SHADOW_ATLAS_GRID;
-  asset.icons.forEach((ic, i) => {
-    tiles.set(
-      [
-        (i % SHADOW_ATLAS_GRID) * invGrid,
-        Math.floor(i / SHADOW_ATLAS_GRID) * invGrid,
-        invGrid,
-        invGrid,
-        ic.chunkStart,
-        ic.chunkCount,
-        ic.rEst,
-        0,
-      ],
-      i * 8,
-    );
-  });
-
-  const bezBuf = device.createBuffer({ size: bezF32.byteLength, usage: BUF_STORAGE | BUF_COPY_DST });
-  device.queue.writeBuffer(bezBuf, 0, bezF32);
-  const chBuf = device.createBuffer({ size: chF32.byteLength, usage: BUF_STORAGE | BUF_COPY_DST });
-  device.queue.writeBuffer(chBuf, 0, chF32);
-  const bakeTileBuf = device.createBuffer({ size: tiles.byteLength, usage: BUF_STORAGE | BUF_COPY_DST });
-  device.queue.writeBuffer(bakeTileBuf, 0, tiles);
+function uploadBakeBuffers(device: GpuDevice, pack: ToolbarMeshPack): PackedBakeBuffers {
+  const bezBuf = device.createBuffer({ size: pack.bezData.byteLength, usage: BUF_STORAGE | BUF_COPY_DST });
+  device.queue.writeBuffer(bezBuf, 0, pack.bezData);
+  const chBuf = device.createBuffer({ size: pack.chunkData.byteLength, usage: BUF_STORAGE | BUF_COPY_DST });
+  device.queue.writeBuffer(chBuf, 0, pack.chunkData);
+  const bakeTileBuf = device.createBuffer({ size: pack.tileData.byteLength, usage: BUF_STORAGE | BUF_COPY_DST });
+  device.queue.writeBuffer(bakeTileBuf, 0, pack.tileData);
   return { bezBuf, chBuf, bakeTileBuf };
 }
 
@@ -328,7 +282,7 @@ export function disposeToolbarGpuState(gpu: ToolbarGpuState): void {
 
 export async function createToolbarGpuState(
   canvas: HTMLCanvasElement,
-  asset: ToolbarIconsAsset,
+  pack: ToolbarMeshPack,
 ): Promise<ToolbarGpuState | null> {
   const core = await acquireSharedChromeGpu();
   if (!core) return null;
@@ -340,14 +294,13 @@ export async function createToolbarGpuState(
   }
   ctx.configure({ device: core.device, format: core.format, alphaMode: "premultiplied" });
 
-  const geo = buildToolbarTubeMeshes(asset);
   const meshVertBuf = core.device.createBuffer({
-    size: geo.vertData.byteLength,
+    size: pack.vertData.byteLength,
     usage: BUF_VERTEX | BUF_STORAGE | BUF_COPY_DST,
   });
-  core.device.queue.writeBuffer(meshVertBuf, 0, geo.vertData);
-  const meshIdxBuf = core.device.createBuffer({ size: geo.idxData.byteLength, usage: BUF_INDEX | BUF_COPY_DST });
-  core.device.queue.writeBuffer(meshIdxBuf, 0, geo.idxData);
+  core.device.queue.writeBuffer(meshVertBuf, 0, pack.vertData);
+  const meshIdxBuf = core.device.createBuffer({ size: pack.idxData.byteLength, usage: BUF_INDEX | BUF_COPY_DST });
+  core.device.queue.writeBuffer(meshIdxBuf, 0, pack.idxData);
 
   const shadowAtlas = core.device.createTexture({
     size: [SHADOW_ATLAS_SIZE, SHADOW_ATLAS_SIZE],
@@ -355,13 +308,13 @@ export async function createToolbarGpuState(
     usage: TEX_RENDER_ATTACHMENT | TEX_BINDING,
   });
 
-  const packed = packBezierBuffers(core.device, asset);
-  runStartupBake(core, packed, { shadowAtlas, meshVertBuf, iconCount: asset.icons.length, vertCount: geo.vertCount });
+  const packed = uploadBakeBuffers(core.device, pack);
+  runStartupBake(core, packed, { shadowAtlas, meshVertBuf, iconCount: pack.icons.length, vertCount: pack.vertCount });
   packed.bezBuf.destroy();
   packed.chBuf.destroy();
   packed.bakeTileBuf.destroy();
 
-  const instBuf = core.device.createBuffer({ size: asset.icons.length * 24 * 4, usage: BUF_STORAGE | BUF_COPY_DST });
+  const instBuf = core.device.createBuffer({ size: pack.icons.length * 24 * 4, usage: BUF_STORAGE | BUF_COPY_DST });
   const globalsBuf = core.device.createBuffer({ size: 32, usage: BUF_UNIFORM | BUF_COPY_DST });
   const bgs = buildRuntimeBindGroups(core, { instBuf, globalsBuf, shadowAtlas });
 
@@ -379,7 +332,7 @@ export async function createToolbarGpuState(
     meshVertBuf,
     meshIdxBuf,
     shadowAtlas,
-    ranges: geo.ranges,
+    ranges: pack.ranges,
     onDeviceLost: subscribeChromeDeviceLost(core),
     releaseDevice: () => {
       if (released) return;
@@ -395,7 +348,7 @@ const CHROME_RECOVERY_BACKOFF_MS = [150, 500, 1500] as const;
 
 export interface ToolbarGpuRecoveryOpts {
   canvas: HTMLCanvasElement;
-  asset: ToolbarIconsAsset;
+  pack: ToolbarMeshPack;
   initialGpu: ToolbarGpuState;
   onLost: () => void;
   onRecovered: (gpu: ToolbarGpuState) => void;
@@ -441,7 +394,7 @@ export function watchToolbarGpuRecovery(opts: ToolbarGpuRecoveryOpts): { dispose
     recovering = true;
     await waitDelay(attempt);
     if (isDisposed()) return;
-    const next = await createToolbarGpuState(opts.canvas, opts.asset).catch(() => null);
+    const next = await createToolbarGpuState(opts.canvas, opts.pack).catch(() => null);
     recovering = false;
     if (!next) return;
     if (isDisposed()) {

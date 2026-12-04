@@ -35,6 +35,8 @@ ffi_bindings! {
   static canvas_resolve_adaptive_obsidian(f64 luminance, bool current_obsidian, bool fallback_light_theme) -> bool => { canvas_client::resolve_adaptive_obsidian(luminance, current_obsidian, fallback_light_theme) };
   unsafe_static canvas_rgba_to_luma_grid_32(bytes rgba rgba_len, bool premultiplied) -> bytes => { canvas_client::rgba_to_luma_grid_32(rgba, premultiplied) };
   unsafe_static canvas_sample_luma_grid_32(bytes grid grid_len, f64 u, f64 v) -> f64 => { canvas_client::sample_luma_grid_32(grid, u, v) };
+  unsafe_static canvas_build_toolbar_mesh_pack(str asset_json) -> bytes => { canvas_client::build_toolbar_mesh_pack(asset_json) };
+  unsafe_static canvas_build_context_logo_mesh_pack() -> bytes => { canvas_client::build_context_logo_mesh_pack() };
   method canvas_set_tool_mode(u8 mode) -> void => |c| { c.set_tool_mode_u8(mode) };
   method canvas_set_primary_input_coarse(bool coarse) -> void => |c| { c.set_primary_input_coarse(coarse) };
   method canvas_set_theme_dark(bool is_dark) -> void => |c| { c.set_theme_dark(is_dark) };

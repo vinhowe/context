@@ -52,6 +52,8 @@ declare module "$canvas-wasm" {
   ): boolean;
   export function rgbaToLumaGrid32(rgba: Uint8Array | number[], premultiplied: boolean): Uint8Array;
   export function sampleLumaGrid32(grid: Uint8Array | number[], u: number, v: number): number;
+  export function buildToolbarMeshPack(assetJson: string): Uint8Array;
+  export function buildContextLogoMeshPack(): Uint8Array;
   export function toolbar3dStepAndPack(
     spring21: Float32Array,
     slot10: Float32Array,

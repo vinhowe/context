@@ -71,6 +71,8 @@ enum CanvasClientFFI {
   static func resolveAdaptiveObsidian(luminance: Double, currentObsidian: Bool, fallbackLightTheme: Bool) -> Bool { canvas_resolve_adaptive_obsidian(luminance, currentObsidian, fallbackLightTheme) }
   static func rgbaToLumaGrid32(_ rgba: Data, premultiplied: Bool) -> Data { var outLen = 0; return withBytes(rgba, rgba) { p0, n0 in takeBytes(canvas_rgba_to_luma_grid_32(p0, n0, premultiplied, &outLen), len: outLen) ?? rgba } }
   static func sampleLumaGrid32(_ grid: Data, u: Double, v: Double) -> Double { withBytes(grid, 0) { p0, n0 in canvas_sample_luma_grid_32(p0, n0, u, v) } }
+  static func buildToolbarMeshPack(assetJson: String) -> Data { var outLen = 0; return withC(assetJson, Data()) { p0 in takeBytes(canvas_build_toolbar_mesh_pack(p0, &outLen), len: outLen) ?? Data() } }
+  static func buildContextLogoMeshPack() -> Data { var outLen = 0; return takeBytes(canvas_build_context_logo_mesh_pack(&outLen), len: outLen) ?? Data() }
   static func stepAndPackToolbarIcon(
     spring: UnsafeMutablePointer<Float>,
     slot: UnsafePointer<Float>,

@@ -1,8 +1,8 @@
 import { resolveAdaptiveObsidian } from "#lib/gpu/backdrop-luminance";
-import { buildContextLogoAsset } from "#lib/gpu/context-logo-3d-asset";
-import type { ToolbarIconsAsset } from "#lib/gpu/toolbar-3d-curves";
+import { buildContextLogoMeshPack, type ToolbarMeshPack } from "#lib/gpu/toolbar-3d-mesh";
 import { encodeToolbarFrame, ensureMsaaTargets, type MsaaTargets } from "#lib/gpu/toolbar-3d-pass";
 import { createToolbarGpuState, disposeToolbarGpuState, watchToolbarGpuRecovery } from "#lib/gpu/toolbar-3d-setup";
+import { ensureCanvasWasm } from "#lib/wasm/init";
 import {
   BASE_LX,
   BASE_LY,
@@ -72,7 +72,7 @@ function clampUnit(x: number): number {
  * studio relighting (especially expressive on Light Mode Obsidian) that settles to 0 FPS at idle.
  */
 export class Logo3DRenderer {
-  private readonly asset: ToolbarIconsAsset;
+  private readonly asset: ToolbarMeshPack;
   private gpu: ToolbarGpuState | null;
   private readonly recovery: { dispose: () => void };
   private readonly canvas: HTMLCanvasElement;
@@ -104,7 +104,7 @@ export class Logo3DRenderer {
   private lastTs = 0;
   private disposed = false;
 
-  private constructor(asset: ToolbarIconsAsset, gpu: ToolbarGpuState, opts: Logo3DInitOptions) {
+  private constructor(asset: ToolbarMeshPack, gpu: ToolbarGpuState, opts: Logo3DInitOptions) {
     this.asset = asset;
     this.gpu = gpu;
     this.canvas = opts.canvas;
@@ -114,7 +114,7 @@ export class Logo3DRenderer {
     this.adaptiveObsidian = this.isLightTheme;
     this.recovery = watchToolbarGpuRecovery({
       canvas: opts.canvas,
-      asset,
+      pack: asset,
       initialGpu: gpu,
       onLost: () => this.releaseGpuResources(),
       onRecovered: (next) => {
@@ -142,9 +142,10 @@ export class Logo3DRenderer {
   }
 
   static async create(opts: Logo3DInitOptions): Promise<Logo3DRenderer | null> {
-    const asset = buildContextLogoAsset();
-    const gpu = await createToolbarGpuState(opts.canvas, asset);
-    return gpu ? new Logo3DRenderer(asset, gpu, opts) : null;
+    await ensureCanvasWasm();
+    const pack = buildContextLogoMeshPack();
+    const gpu = await createToolbarGpuState(opts.canvas, pack);
+    return gpu ? new Logo3DRenderer(pack, gpu, opts) : null;
   }
 
   dispose(): void {

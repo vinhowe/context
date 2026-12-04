@@ -40,17 +40,17 @@ struct Toolbar3DMetalResources {
   let shadowAtlas: MTLTexture
   let instBuffers: [MTLBuffer]
   let globalsBuffers: [MTLBuffer]
-  let asset: ToolbarIconsAsset
+  let asset: ToolbarMeshPack
   let ranges: [ToolbarIconMeshRange]
 
   @MainActor
   static func create(
     device: MTLDevice,
     pixelFormat: MTLPixelFormat,
-    asset providedAsset: ToolbarIconsAsset? = nil
+    asset providedAsset: ToolbarMeshPack? = nil
   ) -> Toolbar3DMetalResources? {
     guard
-      let asset = providedAsset ?? ToolbarIconsAsset.loadBundled(),
+      let asset = providedAsset ?? ToolbarMeshPack.loadBundled(),
       !asset.icons.isEmpty
     else {
       return nil
@@ -87,12 +87,11 @@ struct Toolbar3DMetalResources {
       shared = entry
     }
 
-    let geo = Toolbar3DMeshBuilder.build(from: asset)
     guard
-      !geo.vertData.isEmpty,
-      !geo.idxData.isEmpty,
-      let meshVertBuf = makeSharedBuffer(device: device, values: geo.vertData),
-      let meshIdxBuf = makeSharedBuffer(device: device, values: geo.idxData),
+      !asset.vertByteRange.isEmpty,
+      !asset.idxByteRange.isEmpty,
+      let meshVertBuf = makeSharedBuffer(device: device, data: asset.data, range: asset.vertByteRange),
+      let meshIdxBuf = makeSharedBuffer(device: device, data: asset.data, range: asset.idxByteRange),
       let shadowAtlas = makeShadowAtlasTexture(device: device)
     else {
       return nil
@@ -120,7 +119,7 @@ struct Toolbar3DMetalResources {
       asset: asset,
       shadowAtlas: shadowAtlas,
       meshVertBuf: meshVertBuf,
-      vertCount: geo.vertCount
+      vertCount: asset.vertCount
     ) else {
       return nil
     }
@@ -140,16 +139,16 @@ struct Toolbar3DMetalResources {
       instBuffers: instBufs,
       globalsBuffers: globBufs,
       asset: asset,
-      ranges: geo.ranges
+      ranges: asset.ranges
     )
   }
 
-  private static func makeSharedBuffer<T>(device: MTLDevice, values: [T]) -> MTLBuffer? {
-    let byteCount = values.count * MemoryLayout<T>.stride
-    guard byteCount > 0 else { return nil }
-    return values.withUnsafeBytes { raw in
+  private static func makeSharedBuffer(device: MTLDevice, data: Data, range: Range<Int>) -> MTLBuffer? {
+    let byteCount = range.count
+    guard byteCount > 0, range.lowerBound >= 0, range.upperBound <= data.count else { return nil }
+    return data.withUnsafeBytes { raw in
       guard let base = raw.baseAddress else { return nil }
-      return device.makeBuffer(bytes: base, length: byteCount, options: .storageModeShared)
+      return device.makeBuffer(bytes: base.advanced(by: range.lowerBound), length: byteCount, options: .storageModeShared)
     }
   }
 
@@ -169,16 +168,15 @@ struct Toolbar3DMetalResources {
     device: MTLDevice,
     queue: MTLCommandQueue,
     library: MTLLibrary,
-    asset: ToolbarIconsAsset,
+    asset: ToolbarMeshPack,
     shadowAtlas: MTLTexture,
     meshVertBuf: MTLBuffer,
     vertCount: Int
   ) -> Bool {
-    let packed = Toolbar3DMeshBuilder.packBakeData(from: asset)
     guard
-      let bezBuf = makeSharedBuffer(device: device, values: packed.bezierFloats),
-      let chBuf = makeSharedBuffer(device: device, values: packed.chunkFloats),
-      let tileBuf = makeSharedBuffer(device: device, values: packed.tileFloats),
+      let bezBuf = makeSharedBuffer(device: device, data: asset.data, range: asset.bezByteRange),
+      let chBuf = makeSharedBuffer(device: device, data: asset.data, range: asset.chunkByteRange),
+      let tileBuf = makeSharedBuffer(device: device, data: asset.data, range: asset.tileByteRange),
       let vsBake = library.makeFunction(name: "vs_toolbar_bake"),
       let fsBake = library.makeFunction(name: "fs_toolbar_bake_shadow"),
       let csBake = library.makeFunction(name: "cs_toolbar_bake_verts")

@@ -1,5 +1,5 @@
 import toolbarAssetRaw from "#lib/gpu/toolbar-icons-bezier.json";
-import type { ToolbarIconsAsset } from "#lib/gpu/toolbar-3d-mesh";
+import { buildToolbarMeshPack, type ToolbarMeshPack } from "#lib/gpu/toolbar-3d-mesh";
 import { encodeToolbarFrame, ensureMsaaTargets, type MsaaTargets } from "#lib/gpu/toolbar-3d-pass";
 import { stepAndPackIcon } from "#lib/gpu/toolbar-3d-physics";
 import { createToolbarGpuState, disposeToolbarGpuState, watchToolbarGpuRecovery } from "#lib/gpu/toolbar-3d-setup";
@@ -22,7 +22,7 @@ export interface Toolbar3DInitOptions {
 }
 
 export class Toolbar3DRenderer {
-  private readonly asset: ToolbarIconsAsset;
+  private readonly asset: ToolbarMeshPack;
   private gpu: ToolbarGpuState | null;
   private readonly recovery: { dispose: () => void };
   private readonly canvas: HTMLCanvasElement;
@@ -53,7 +53,7 @@ export class Toolbar3DRenderer {
   private readonly themeObserver: MutationObserver;
   private readonly mediaDark: MediaQueryList | null;
 
-  private constructor(asset: ToolbarIconsAsset, gpu: ToolbarGpuState, opts: Toolbar3DInitOptions) {
+  private constructor(asset: ToolbarMeshPack, gpu: ToolbarGpuState, opts: Toolbar3DInitOptions) {
     this.asset = asset;
     this.gpu = gpu;
     this.canvas = opts.canvas;
@@ -62,7 +62,7 @@ export class Toolbar3DRenderer {
     this.activeIdx = opts.initialActiveIdx;
     this.recovery = watchToolbarGpuRecovery({
       canvas: opts.canvas,
-      asset,
+      pack: asset,
       initialGpu: gpu,
       onLost: () => this.releaseGpuResources(),
       onRecovered: (next) => {
@@ -104,9 +104,10 @@ export class Toolbar3DRenderer {
   }
 
   static async create(opts: Toolbar3DInitOptions): Promise<Toolbar3DRenderer | null> {
-    const asset = toolbarAssetRaw as unknown as ToolbarIconsAsset;
-    const [, gpu] = await Promise.all([ensureCanvasWasm(), createToolbarGpuState(opts.canvas, asset)]);
-    return gpu ? new Toolbar3DRenderer(asset, gpu, opts) : null;
+    await ensureCanvasWasm();
+    const pack = buildToolbarMeshPack(JSON.stringify(toolbarAssetRaw));
+    const gpu = await createToolbarGpuState(opts.canvas, pack);
+    return gpu ? new Toolbar3DRenderer(pack, gpu, opts) : null;
   }
 
   setActiveIndex(idx: number): void {

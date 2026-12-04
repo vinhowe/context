@@ -82,10 +82,11 @@ final class ContextLogo3DEngine {
   init?(isLightTheme: Bool, reduceMotion: Bool) {
     guard
       let device = MTLCreateSystemDefaultDevice(),
+      let logoPack = ToolbarMeshPack.loadContextLogo(),
       let gpu = Toolbar3DMetalResources.create(
         device: device,
         pixelFormat: .bgra8Unorm,
-        asset: ContextLogo3DMesh.buildAsset()
+        asset: logoPack
       )
     else {
       return nil

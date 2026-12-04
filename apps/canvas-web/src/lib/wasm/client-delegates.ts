@@ -24,6 +24,8 @@ export interface CanvasClientDelegates {
   readonly rgbaToLumaGrid32: (rgba: Uint8Array, premultiplied: boolean) => Uint8Array;
   readonly sampleLumaGrid32: (grid: Uint8Array, u: number, v: number) => number;
   readonly computeLiveWidgetSliceJson: (requestJson: string) => string;
+  readonly buildToolbarMeshPack: (assetJson: string) => Uint8Array;
+  readonly buildContextLogoMeshPack: () => Uint8Array;
 }
 
 let activeDelegates: CanvasClientDelegates | null = null;

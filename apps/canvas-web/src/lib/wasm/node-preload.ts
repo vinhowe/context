@@ -36,4 +36,6 @@ registerCanvasClientDelegates({
   rgbaToLumaGrid32: mod.rgbaToLumaGrid32,
   sampleLumaGrid32: mod.sampleLumaGrid32,
   computeLiveWidgetSliceJson: mod.computeLiveWidgetSliceJson,
+  buildToolbarMeshPack: mod.buildToolbarMeshPack,
+  buildContextLogoMeshPack: mod.buildContextLogoMeshPack,
 });

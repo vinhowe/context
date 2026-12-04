@@ -87,6 +87,8 @@ char *canvas_infer_display_refresh_json(const char *samples_json);
 bool canvas_resolve_adaptive_obsidian(double luminance, bool current_obsidian, bool fallback_light_theme);
 uint8_t *canvas_rgba_to_luma_grid_32(const uint8_t *rgba_ptr, size_t rgba_len, bool premultiplied, size_t *out_len);
 double canvas_sample_luma_grid_32(const uint8_t *grid_ptr, size_t grid_len, double u, double v);
+uint8_t *canvas_build_toolbar_mesh_pack(const char *asset_json, size_t *out_len);
+uint8_t *canvas_build_context_logo_mesh_pack(size_t *out_len);
 
 void canvas_set_tool_mode(CanvasHandle *handle, uint8_t mode);
 void canvas_set_primary_input_coarse(CanvasHandle *handle, bool coarse);

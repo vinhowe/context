@@ -23,6 +23,8 @@ function bindDelegates(): void {
     rgbaToLumaGrid32: wasmMod.rgbaToLumaGrid32,
     sampleLumaGrid32: wasmMod.sampleLumaGrid32,
     computeLiveWidgetSliceJson: wasmMod.computeLiveWidgetSliceJson,
+    buildToolbarMeshPack: wasmMod.buildToolbarMeshPack,
+    buildContextLogoMeshPack: wasmMod.buildContextLogoMeshPack,
   });
 }
 
