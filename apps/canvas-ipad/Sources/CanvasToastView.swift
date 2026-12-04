@@ -10,38 +10,6 @@ enum CanvasInvocationSource: UInt8, Sendable {
   case toolbar = 3
 }
 
-/// Mirror of Rust `canvas_engine::ToastTone`.
-enum CanvasToastTone: String, Codable, Equatable, Sendable {
-  case neutral
-  case blocked
-}
-
-/// Mirror of Rust `canvas_engine::ActionToast` emitted by the Feedback Delta policy.
-struct CanvasActionToast: Codable, Equatable, Sendable {
-  let copy_id: String
-  let variant: String?
-  let fallback: String
-  let tone: CanvasToastTone
-}
-
-/// Mirror of Rust `canvas_engine::ActionOutcome` returned by `canvas_run_action_with_source_json`.
-struct CanvasActionOutcome: Decodable, Equatable, Sendable {
-  let effect: String
-  let handled: Bool
-  let prefs_changed: Bool
-  let toast: CanvasActionToast?
-}
-
-/// Mirror of Rust `canvas_engine::KeyOutcome` returned by `canvas_handle_key_down_json`.
-struct CanvasKeyOutcome: Decodable, Equatable, Sendable {
-  let handled: Bool
-  let effect: String
-  let action_id: String?
-  let space_pan: Bool?
-  let prefs_changed: Bool
-  let toast: CanvasActionToast?
-}
-
 /// Mirror of Rust `canvas_engine::DoubleClickOutcome` returned by `canvas_resolve_double_click_at_json`.
 struct CanvasDoubleClickOutcome: Decodable, Equatable, Sendable {
   let kind: String

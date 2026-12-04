@@ -18,7 +18,10 @@ export interface CanvasPaletteAction {
   readonly shortcut: string | null;
   readonly enabled: boolean;
   readonly disabled_reason_copy_id?: string | null | undefined;
-  readonly check?: { readonly kind: "checkbox" | "radio"; readonly checked: boolean; readonly mixed?: boolean } | null;
+  readonly check?:
+    | { readonly kind: "checkbox" | "radio"; readonly checked: boolean; readonly mixed?: boolean | undefined }
+    | null
+    | undefined;
 }
 
 export interface CanvasPaletteBoard {

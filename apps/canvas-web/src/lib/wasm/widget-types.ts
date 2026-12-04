@@ -1,27 +1,7 @@
 import { requireCanvasClientDelegates } from "./client-delegates.ts";
+import type { VisibleWidget } from "./generated-dtos.ts";
 
-export interface VisibleWidget {
-  node_id: string;
-  bundle_id: string;
-  title: string | null;
-  html: string | null;
-  html_hash?: number | null | undefined;
-  state_json: string;
-  snapshot_data_url: string | null;
-  has_snapshot?: boolean | undefined;
-  summary: string | null;
-  error_message: string | null;
-  screen_x: number;
-  screen_y: number;
-  screen_width: number;
-  screen_height: number;
-  rotation_rad: number;
-  zoom: number;
-  is_selected: boolean;
-  is_interacting: boolean;
-  is_paused?: boolean | undefined;
-  untrusted?: boolean | undefined;
-}
+export type { VisibleWidget };
 
 /** True when a projected widget has non-empty HTML content (either cached hash or inline string). */
 export function hasWidgetHtml(w: Pick<VisibleWidget, "html_hash" | "html">): boolean {

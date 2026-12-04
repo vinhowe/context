@@ -1,0 +1,702 @@
+{
+  "groups": {
+    "core": {
+      "tsHeader": "import type { OklchColor } from \"../color.ts\";\n",
+      "swiftHeader": "import Foundation\n",
+      "enums": [
+        { "name": "CardChrome", "tsExport": false, "swift": false, "cases": ["card", "loose"] },
+        { "name": "TextSizing", "tsExport": true, "swift": false, "cases": ["auto_height", "auto_width", "fixed"] },
+        { "name": "TextAlign", "tsExport": true, "swift": false, "cases": ["left", "center", "right"] },
+        { "name": "TextFont", "tsExport": true, "swift": false, "cases": ["serif", "sans", "rounded", "sketch", "mono"] },
+        { "name": "ResizeHandle", "tsExport": false, "swift": false, "cases": ["nw", "n", "ne", "e", "se", "s", "sw", "w"] },
+        { "name": "ConnectorCap", "tsExport": true, "swift": false, "cases": ["none", "arrow"] },
+        { "name": "EraserMode", "tsExport": true, "swift": false, "cases": ["vector_split", "whole_stroke"] },
+        { "name": "ClientKind", "tsExport": true, "swift": false, "cases": ["web", "ipad", "desktop", "agent", "guest"] },
+        { "name": "ActionCheckKind", "swiftName": "CanvasActionCheckKind", "tsExport": false, "swift": true, "cases": ["checkbox", "radio"] },
+        { "name": "ToastTone", "swiftName": "CanvasToastTone", "ts": false, "swift": true, "cases": ["neutral", "blocked"] },
+        {
+          "name": "ImageAssetKind",
+          "swiftName": "CanvasImageAssetKind",
+          "tsExport": false,
+          "swift": true,
+          "cases": ["media_image", "media_pdf_page", "widget_snapshot", "widget_html"]
+        }
+      ],
+      "structs": [
+        {
+          "name": "ScreenPoint",
+          "swiftName": "CanvasScreenPoint",
+          "tsExport": false,
+          "fields": [
+            { "name": "x", "ty": "f64" },
+            { "name": "y", "ty": "f64" }
+          ]
+        },
+        {
+          "name": "ScreenRect",
+          "swiftName": "CanvasScreenRect",
+          "tsExport": false,
+          "fields": [
+            { "name": "x", "ty": "f64" },
+            { "name": "y", "ty": "f64" },
+            { "name": "width", "ty": "f64" },
+            { "name": "height", "ty": "f64" }
+          ]
+        },
+        {
+          "name": "ScreenBox",
+          "swiftName": "CanvasScreenBox",
+          "tsExport": false,
+          "fields": [
+            { "name": "x", "ty": "f64" },
+            { "name": "y", "ty": "f64" },
+            { "name": "width", "ty": "f64" },
+            { "name": "height", "ty": "f64" },
+            { "name": "rotation_rad", "ty": "f64" }
+          ]
+        },
+        {
+          "name": "ScreenHandle",
+          "swiftName": "CanvasScreenHandle",
+          "swiftId": "kind",
+          "tsExport": false,
+          "fields": [
+            { "name": "kind", "tsTy": "ResizeHandle", "swiftTy": "String" },
+            { "name": "x", "ty": "f64" },
+            { "name": "y", "ty": "f64" }
+          ]
+        },
+        {
+          "name": "ScreenSnapGuide",
+          "swiftName": "CanvasSnapGuide",
+          "tsExport": false,
+          "fields": [
+            { "name": "x1", "ty": "f64" },
+            { "name": "y1", "ty": "f64" },
+            { "name": "x2", "ty": "f64" },
+            { "name": "y2", "ty": "f64" },
+            { "name": "is_gap", "ty": "bool" }
+          ]
+        },
+        {
+          "name": "CardStyle",
+          "swiftName": "CanvasCardStyle",
+          "fields": [
+            { "name": "chrome", "tsTy": "CardChrome", "swiftTy": "String" },
+            { "name": "sizing", "tsTy": "TextSizing", "swiftTy": "String" },
+            { "name": "align", "tsTy": "TextAlign", "swiftTy": "String" },
+            { "name": "font", "tsTy": "TextFont", "swiftTy": "String" },
+            { "name": "base_font_size", "ty": "f64" },
+            { "name": "text_color", "ty": "OklchColor", "optional": true, "nullable": true, "swiftDefault": "nil" }
+          ]
+        },
+        {
+          "name": "TextStyleView",
+          "swiftName": "CanvasTextStyle",
+          "fields": [
+            { "name": "sizing", "tsTy": "TextSizing", "swiftTy": "String", "nullable": true },
+            { "name": "align", "tsTy": "TextAlign", "swiftTy": "String", "nullable": true },
+            { "name": "font", "tsTy": "TextFont", "swiftTy": "String", "nullable": true },
+            { "name": "base_font_size", "ty": "f64", "nullable": true }
+          ]
+        },
+        {
+          "name": "InkStyleView",
+          "swiftName": "CanvasInkStyle",
+          "fields": [
+            { "name": "color", "ty": "OklchColor", "nullable": true },
+            { "name": "base_width", "ty": "f32", "nullable": true }
+          ]
+        },
+        {
+          "name": "ConnectorHandlesView",
+          "swiftName": "CanvasConnectorHandles",
+          "tsExport": false,
+          "fields": [
+            { "name": "start", "ty": "ScreenPoint" },
+            { "name": "end", "ty": "ScreenPoint" },
+            { "name": "start_bound", "ty": "bool" },
+            { "name": "end_bound", "ty": "bool" }
+          ]
+        },
+        {
+          "name": "SectionStyleView",
+          "swiftName": "CanvasSectionStyle",
+          "fields": [
+            { "name": "fill", "ty": "OklchColor", "nullable": true }
+          ]
+        },
+        {
+          "name": "ConnectorStyleView",
+          "swiftName": "CanvasConnectorStyle",
+          "fields": [
+            { "name": "color", "ty": "OklchColor", "nullable": true },
+            { "name": "width", "ty": "f32", "nullable": true },
+            { "name": "start_cap", "tsTy": "ConnectorCap", "swiftTy": "String", "nullable": true },
+            { "name": "end_cap", "tsTy": "ConnectorCap", "swiftTy": "String", "nullable": true }
+          ]
+        },
+        {
+          "name": "VisibleSection",
+          "swiftName": "CanvasVisibleSection",
+          "swiftId": "node_id",
+          "fields": [
+            { "name": "node_id", "ty": "string" },
+            { "name": "title", "ty": "string" },
+            { "name": "fill", "ty": "OklchColor" },
+            { "name": "header_x", "ty": "f64" },
+            { "name": "header_y", "ty": "f64" },
+            { "name": "header_width", "ty": "f64" },
+            { "name": "header_height", "ty": "f64" },
+            { "name": "screen_x", "ty": "f64" },
+            { "name": "screen_y", "ty": "f64" },
+            { "name": "screen_width", "ty": "f64" },
+            { "name": "screen_height", "ty": "f64" },
+            { "name": "zoom", "ty": "f64" },
+            { "name": "is_selected", "ty": "bool" }
+          ]
+        },
+        {
+          "name": "VisibleConnector",
+          "swiftName": "CanvasVisibleConnector",
+          "swiftId": "node_id",
+          "fields": [
+            { "name": "node_id", "ty": "string" },
+            { "name": "label", "ty": "string", "nullable": true },
+            { "name": "mid_x", "ty": "f64" },
+            { "name": "mid_y", "ty": "f64" },
+            { "name": "color", "ty": "OklchColor" },
+            { "name": "zoom", "ty": "f64" },
+            { "name": "is_selected", "ty": "bool" }
+          ]
+        },
+        {
+          "name": "ContextAction",
+          "swiftName": "CanvasContextAction",
+          "swiftId": "id",
+          "fields": [
+            { "name": "id", "ty": "string" },
+            { "name": "copy_id", "ty": "string" },
+            { "name": "fallback_title", "ty": "string" },
+            { "name": "shortcut", "ty": "string", "nullable": true },
+            { "name": "destructive", "ty": "bool" }
+          ]
+        },
+        {
+          "name": "SelectionOverlayView",
+          "swiftName": "CanvasSelectionOverlay",
+          "fields": [
+            { "name": "selected_ids", "ty": "string[]" },
+            { "name": "selection_box", "ty": "ScreenBox", "nullable": true },
+            { "name": "handles", "ty": "ScreenHandle[]" },
+            { "name": "rotate_handle", "ty": "ScreenPoint", "nullable": true },
+            { "name": "hover_box", "ty": "ScreenBox", "nullable": true },
+            { "name": "marquee", "ty": "ScreenRect", "nullable": true },
+            { "name": "lasso_polygon", "ty": "ScreenPoint[]" },
+            { "name": "creating_text", "ty": "ScreenRect", "nullable": true },
+            { "name": "creating_card", "ty": "ScreenRect", "nullable": true },
+            { "name": "creating_section", "ty": "ScreenRect", "nullable": true },
+            { "name": "connector_handles", "ty": "ConnectorHandlesView", "nullable": true },
+            { "name": "connector_snap_point", "ty": "ScreenPoint", "nullable": true },
+            { "name": "snap_guides", "ty": "ScreenSnapGuide[]" },
+            { "name": "active_text_style", "ty": "TextStyleView", "nullable": true },
+            { "name": "active_ink_style", "ty": "InkStyleView", "nullable": true },
+            { "name": "active_section_style", "ty": "SectionStyleView", "nullable": true },
+            { "name": "active_connector_style", "ty": "ConnectorStyleView", "nullable": true },
+            { "name": "active_media_lock", "ty": "bool", "nullable": true },
+            { "name": "active_aspect_lock", "ty": "bool", "nullable": true },
+            { "name": "can_group", "ty": "bool" },
+            { "name": "can_ungroup", "ty": "bool" },
+            { "name": "context_actions", "ty": "ContextAction[]" },
+            { "name": "hover_cursor", "ty": "string" }
+          ]
+        },
+        {
+          "name": "EditSessionView",
+          "swiftName": "CanvasEditSession",
+          "fields": [
+            { "name": "node_id", "ty": "string" },
+            { "name": "screen_x", "ty": "f64" },
+            { "name": "screen_y", "ty": "f64" },
+            { "name": "screen_width", "ty": "f64" },
+            { "name": "screen_height", "ty": "f64" },
+            { "name": "rotation_rad", "ty": "f64" },
+            { "name": "use_upright_lens", "ty": "bool" },
+            { "name": "zoom", "ty": "f64" },
+            { "name": "text", "ty": "string" },
+            { "name": "caret_utf16", "ty": "int" },
+            { "name": "style", "ty": "CardStyle" }
+          ]
+        },
+        {
+          "name": "ActionCheckState",
+          "swiftName": "CanvasActionCheckState",
+          "tsExport": false,
+          "fields": [
+            { "name": "kind", "ty": "ActionCheckKind" },
+            { "name": "checked", "ty": "bool" },
+            { "name": "mixed", "ty": "bool", "optional": true }
+          ]
+        },
+        {
+          "name": "ActionDescriptor",
+          "swiftName": "CanvasActionDescriptor",
+          "swiftId": "id",
+          "fields": [
+            { "name": "id", "ty": "string" },
+            { "name": "copy_id", "ty": "string" },
+            { "name": "fallback_title", "ty": "string" },
+            { "name": "category", "ty": "string" },
+            { "name": "shortcut", "ty": "string", "nullable": true },
+            { "name": "enabled", "ty": "bool" },
+            { "name": "disabled_reason_copy_id", "ty": "string", "nullable": true },
+            { "name": "check", "ty": "ActionCheckState", "optional": true, "nullable": true },
+            { "name": "ui_key_input", "ty": "string", "optional": true, "nullable": true, "swiftDefault": "nil" },
+            { "name": "ui_key_mods", "ty": "u8", "optional": true, "swiftDefault": "0" }
+          ]
+        },
+        {
+          "name": "ActionToast",
+          "swiftName": "CanvasActionToast",
+          "ts": false,
+          "fields": [
+            { "name": "copy_id", "ty": "string" },
+            { "name": "variant", "ty": "string", "nullable": true },
+            { "name": "fallback", "ty": "string" },
+            { "name": "tone", "ty": "ToastTone" }
+          ]
+        },
+        {
+          "name": "ActionOutcome",
+          "swiftName": "CanvasActionOutcome",
+          "ts": false,
+          "fields": [
+            { "name": "effect", "ty": "string" },
+            { "name": "handled", "ty": "bool" },
+            { "name": "prefs_changed", "ty": "bool" },
+            { "name": "toast", "ty": "ActionToast", "nullable": true }
+          ]
+        },
+        {
+          "name": "KeyOutcome",
+          "swiftName": "CanvasKeyOutcome",
+          "ts": false,
+          "fields": [
+            { "name": "handled", "ty": "bool" },
+            { "name": "effect", "ty": "string" },
+            { "name": "action_id", "ty": "string", "nullable": true },
+            { "name": "space_pan", "ty": "bool", "nullable": true },
+            { "name": "prefs_changed", "ty": "bool" },
+            { "name": "toast", "ty": "ActionToast", "nullable": true }
+          ]
+        },
+        {
+          "name": "ToolPrefsSnapshot",
+          "swiftName": "CanvasToolPrefsSnapshot",
+          "fields": [
+            { "name": "pen_presets", "tsTy": "[number, number, number]", "swiftTy": "[Float]" },
+            { "name": "active_pen_preset", "ty": "int" },
+            { "name": "eraser_presets", "tsTy": "[number, number, number]", "swiftTy": "[Float]" },
+            { "name": "active_eraser_preset", "ty": "int" },
+            { "name": "eraser_mode", "tsTy": "EraserMode", "swiftTy": "String" },
+            { "name": "color_presets", "ty": "OklchColor[]" },
+            { "name": "active_color_index", "ty": "int" },
+            { "name": "vim_mode", "ty": "bool", "swiftDefault": "false" }
+          ]
+        },
+        {
+          "name": "SemanticNode",
+          "swiftName": "CanvasSemanticNode",
+          "swiftId": "id",
+          "fields": [
+            { "name": "id", "ty": "string" },
+            { "name": "role", "ty": "string" },
+            { "name": "label", "ty": "string" },
+            { "name": "screen_rect", "ty": "ScreenRect", "tsOptional": true },
+            { "name": "children", "ty": "string[]", "tsOptional": true },
+            { "name": "source_id", "ty": "string", "optional": true, "nullable": true, "swiftDefault": "nil" },
+            { "name": "target_id", "ty": "string", "optional": true, "nullable": true, "swiftDefault": "nil" },
+            { "name": "heading_level", "ty": "u8", "optional": true, "nullable": true, "swiftDefault": "nil" },
+            { "name": "spoken_math", "ty": "string", "optional": true, "nullable": true, "swiftDefault": "nil" },
+            { "name": "math_ml", "ty": "string", "optional": true, "nullable": true, "swiftDefault": "nil" },
+            { "name": "markdown_source", "ty": "string", "optional": true, "nullable": true, "swiftDefault": "nil" }
+          ]
+        },
+        {
+          "name": "SemanticTree",
+          "swiftName": "CanvasSemanticTree",
+          "fields": [
+            { "name": "reading_order", "ty": "SemanticNode[]" },
+            { "name": "raw_ink_stroke_count", "ty": "int", "optional": true, "swiftDefault": "0" }
+          ]
+        },
+        {
+          "name": "VisibleWidget",
+          "swiftName": "CanvasRenderedWidget",
+          "swiftId": "node_id",
+          "fields": [
+            { "name": "node_id", "ty": "string" },
+            { "name": "bundle_id", "ty": "string" },
+            { "name": "title", "ty": "string", "nullable": true },
+            { "name": "html", "ty": "string", "nullable": true },
+            { "name": "html_hash", "ty": "u64", "optional": true, "nullable": true, "swiftDefault": "nil" },
+            { "name": "state_json", "ty": "string" },
+            { "name": "has_snapshot", "ty": "bool", "optional": true, "swiftDefault": "false" },
+            { "name": "snapshot_data_url", "ty": "string", "nullable": true },
+            { "name": "summary", "ty": "string", "nullable": true },
+            { "name": "error_message", "ty": "string", "nullable": true },
+            { "name": "screen_x", "ty": "f64" },
+            { "name": "screen_y", "ty": "f64" },
+            { "name": "screen_width", "ty": "f64" },
+            { "name": "screen_height", "ty": "f64" },
+            { "name": "rotation_rad", "ty": "f64" },
+            { "name": "zoom", "ty": "f64" },
+            { "name": "is_selected", "ty": "bool" },
+            { "name": "is_interacting", "ty": "bool" },
+            { "name": "is_paused", "ty": "bool", "optional": true, "swiftDefault": "false" },
+            { "name": "untrusted", "ty": "bool", "optional": true, "swiftDefault": "false" }
+          ]
+        },
+        {
+          "name": "PeerCursor",
+          "swiftName": "ScreenPeerPresence",
+          "swiftId": "client_id",
+          "fields": [
+            { "name": "client_id", "ty": "string" },
+            { "name": "display_name", "ty": "string" },
+            { "name": "is_agent", "ty": "bool" },
+            { "name": "client_kind", "tsTy": "ClientKind", "swiftTy": "String", "optional": true, "swiftDefault": "\"web\"" },
+            { "name": "screen_x", "ty": "f64", "nullable": true },
+            { "name": "screen_y", "ty": "f64", "nullable": true },
+            { "name": "tool", "ty": "string" },
+            { "name": "hue", "ty": "f32" },
+            { "name": "selected_ids", "ty": "string[]", "optional": true, "swiftDefault": "[]" },
+            { "name": "focused_node_id", "ty": "string", "optional": true, "nullable": true, "swiftDefault": "nil" }
+          ]
+        },
+        {
+          "name": "ImageAssetDescriptor",
+          "swiftName": "CanvasImageAssetDescriptor",
+          "fields": [
+            { "name": "texture_id", "ty": "u32" },
+            { "name": "kind", "ty": "ImageAssetKind" },
+            { "name": "node_id", "ty": "string", "optional": true, "swiftDefault": "nil" },
+            { "name": "sha256", "ty": "string", "optional": true },
+            { "name": "mime", "ty": "string", "optional": true },
+            { "name": "page_index", "ty": "u32", "optional": true },
+            { "name": "data_url", "ty": "string", "optional": true },
+            { "name": "data_url_hash", "ty": "u64", "optional": true, "swiftDefault": "nil" },
+            { "name": "world_width", "ty": "f64" },
+            { "name": "world_height", "ty": "f64" },
+            { "name": "target_px_w", "ty": "u32" },
+            { "name": "target_px_h", "ty": "u32" }
+          ]
+        },
+        {
+          "name": "BoardSummary",
+          "swiftHashable": true,
+          "swiftId": "id",
+          "fields": [
+            { "name": "id", "ty": "string" },
+            { "name": "title", "ty": "string" },
+            { "name": "parent_folder_id", "ty": "string", "nullable": true },
+            { "name": "tags", "ty": "string[]" },
+            { "name": "archived", "ty": "bool" },
+            { "name": "server_seq", "ty": "int" },
+            { "name": "node_count", "ty": "int" },
+            { "name": "created_at_ms", "ty": "i64" },
+            { "name": "updated_at_ms", "ty": "i64" }
+          ]
+        },
+        {
+          "name": "FolderSummary",
+          "swiftHashable": true,
+          "swiftId": "id",
+          "fields": [
+            { "name": "id", "ty": "string" },
+            { "name": "name", "ty": "string" },
+            { "name": "parent_folder_id", "ty": "string", "nullable": true },
+            { "name": "sort_order", "ty": "int" },
+            { "name": "board_count", "ty": "int" },
+            { "name": "created_at_ms", "ty": "i64" },
+            { "name": "updated_at_ms", "ty": "i64" }
+          ]
+        },
+        {
+          "name": "BoardSearchHit",
+          "swiftHashable": true,
+          "swiftId": "board_id",
+          "fields": [
+            { "name": "board_id", "ty": "string" },
+            { "name": "board_title", "ty": "string" },
+            { "name": "parent_folder_id", "ty": "string", "nullable": true },
+            { "name": "tags", "ty": "string[]" },
+            { "name": "archived", "ty": "bool" },
+            { "name": "snippet", "ty": "string" },
+            { "name": "rank", "ty": "f64" }
+          ]
+        },
+        {
+          "name": "DeleteResult",
+          "ts": false,
+          "fields": [
+            { "name": "ok", "ty": "bool" },
+            { "name": "deleted_id", "ty": "string" }
+          ]
+        },
+        {
+          "name": "ApiErrorBody",
+          "ts": false,
+          "fields": [
+            { "name": "error", "ty": "string" }
+          ]
+        }
+      ]
+    },
+    "inspect": {
+      "tsHeader": "",
+      "swiftHeader": "import Foundation\n",
+      "enums": [
+        { "name": "InspectRunKind", "tsExport": false, "swift": false, "cases": ["prose", "heading", "code", "math", "math_fallback"] },
+        { "name": "InspectCardChrome", "tsExport": false, "swift": false, "cases": ["card", "loose"] },
+        { "name": "InspectTextFont", "tsExport": false, "swift": false, "cases": ["serif", "sans", "rounded", "sketch", "mono"] },
+        { "name": "InspectResizeHandle", "tsExport": false, "swift": false, "cases": ["nw", "n", "ne", "e", "se", "s", "sw", "w"] }
+      ],
+      "structs": [
+        {
+          "name": "ViewportInspection",
+          "swiftName": "CanvasInspectViewport",
+          "tsExport": false,
+          "fields": [
+            { "name": "width", "ty": "f64" },
+            { "name": "height", "ty": "f64" },
+            { "name": "dpr", "ty": "f64" }
+          ]
+        },
+        {
+          "name": "CameraInspection",
+          "swiftName": "CanvasInspectCamera",
+          "tsExport": false,
+          "fields": [
+            { "name": "x", "ty": "f64" },
+            { "name": "y", "ty": "f64" },
+            { "name": "zoom", "ty": "f64" }
+          ]
+        },
+        {
+          "name": "CardRunInspection",
+          "swiftName": "CanvasInspectCardRun",
+          "tsExport": false,
+          "fields": [
+            { "name": "left", "ty": "f64" },
+            { "name": "top", "ty": "f64" },
+            { "name": "right", "ty": "f64" },
+            { "name": "bottom", "ty": "f64" },
+            { "name": "kind", "tsTy": "InspectRunKind", "swiftTy": "String" },
+            { "name": "text", "ty": "string" }
+          ]
+        },
+        {
+          "name": "CardInspection",
+          "swiftName": "CanvasInspectCard",
+          "swiftId": "id",
+          "tsExport": false,
+          "fields": [
+            { "name": "id", "ty": "string" },
+            { "name": "left", "ty": "f64" },
+            { "name": "top", "ty": "f64" },
+            { "name": "right", "ty": "f64" },
+            { "name": "bottom", "ty": "f64" },
+            { "name": "width", "ty": "f64" },
+            { "name": "height", "ty": "f64" },
+            { "name": "rotationRad", "ty": "f64" },
+            { "name": "chrome", "tsTy": "InspectCardChrome", "swiftTy": "String" },
+            { "name": "font", "tsTy": "InspectTextFont", "swiftTy": "String" },
+            { "name": "isEditing", "ty": "bool" },
+            { "name": "isLocked", "ty": "bool" },
+            { "name": "runs", "ty": "CardRunInspection[]" }
+          ]
+        },
+        {
+          "name": "SectionInspection",
+          "swiftName": "CanvasInspectSection",
+          "swiftId": "id",
+          "tsExport": false,
+          "fields": [
+            { "name": "id", "ty": "string" },
+            { "name": "left", "ty": "f64" },
+            { "name": "top", "ty": "f64" },
+            { "name": "width", "ty": "f64" },
+            { "name": "height", "ty": "f64" },
+            { "name": "title", "ty": "string" },
+            { "name": "pillLeft", "ty": "f64" },
+            { "name": "pillTop", "ty": "f64" },
+            { "name": "pillWidth", "ty": "f64" },
+            { "name": "pillHeight", "ty": "f64" },
+            { "name": "isEditing", "ty": "bool" }
+          ]
+        },
+        {
+          "name": "ConnectorInspection",
+          "swiftName": "CanvasInspectConnector",
+          "swiftId": "id",
+          "tsExport": false,
+          "fields": [
+            { "name": "id", "ty": "string" },
+            { "name": "startX", "ty": "f64" },
+            { "name": "startY", "ty": "f64" },
+            { "name": "endX", "ty": "f64" },
+            { "name": "endY", "ty": "f64" },
+            { "name": "label", "ty": "string" },
+            { "name": "labelLeft", "ty": "f64", "optional": true },
+            { "name": "labelTop", "ty": "f64", "optional": true },
+            { "name": "labelWidth", "ty": "f64", "optional": true },
+            { "name": "labelHeight", "ty": "f64", "optional": true },
+            { "name": "isEditing", "ty": "bool" }
+          ]
+        },
+        {
+          "name": "SelectionBoxInspection",
+          "swiftName": "CanvasInspectSelectionBox",
+          "tsExport": false,
+          "fields": [
+            { "name": "left", "ty": "f64" },
+            { "name": "top", "ty": "f64" },
+            { "name": "width", "ty": "f64" },
+            { "name": "height", "ty": "f64" },
+            { "name": "rotationRad", "ty": "f64" }
+          ]
+        },
+        {
+          "name": "RectInspection",
+          "swiftName": "CanvasInspectRect",
+          "tsExport": false,
+          "fields": [
+            { "name": "left", "ty": "f64" },
+            { "name": "top", "ty": "f64" },
+            { "name": "width", "ty": "f64" },
+            { "name": "height", "ty": "f64" }
+          ]
+        },
+        {
+          "name": "PointInspection",
+          "swiftName": "CanvasInspectPoint",
+          "tsExport": false,
+          "fields": [
+            { "name": "x", "ty": "f64" },
+            { "name": "y", "ty": "f64" }
+          ]
+        },
+        {
+          "name": "PointHandleInspection",
+          "swiftName": "CanvasInspectHandle",
+          "tsExport": false,
+          "fields": [
+            { "name": "kind", "tsTy": "InspectResizeHandle", "swiftTy": "String" },
+            { "name": "x", "ty": "f64" },
+            { "name": "y", "ty": "f64" }
+          ]
+        },
+        {
+          "name": "SnapGuideInspection",
+          "swiftName": "CanvasInspectSnapGuide",
+          "tsExport": false,
+          "fields": [
+            { "name": "axis", "tsTy": "\"x\" | \"y\" | \"gap_x\" | \"gap_y\"", "swiftTy": "String" },
+            { "name": "pos", "ty": "f64" }
+          ]
+        },
+        {
+          "name": "ConnectorHandleInspection",
+          "swiftName": "CanvasInspectConnectorHandle",
+          "tsExport": false,
+          "fields": [
+            { "name": "kind", "tsTy": "\"start\" | \"end\"", "swiftTy": "String" },
+            { "name": "x", "ty": "f64" },
+            { "name": "y", "ty": "f64" },
+            { "name": "bound", "ty": "bool", "optional": true }
+          ]
+        },
+        {
+          "name": "SelectionInspection",
+          "swiftName": "CanvasInspectSelection",
+          "tsExport": false,
+          "fields": [
+            { "name": "selectedCount", "ty": "int", "optional": true },
+            { "name": "selectedIds", "ty": "string[]", "optional": true },
+            { "name": "box", "ty": "SelectionBoxInspection", "optional": true },
+            { "name": "handles", "ty": "PointHandleInspection[]" },
+            { "name": "rotateHandle", "ty": "PointInspection", "optional": true },
+            { "name": "hoverBox", "ty": "RectInspection", "optional": true },
+            { "name": "marquee", "ty": "RectInspection", "optional": true },
+            { "name": "lassoPoints", "ty": "PointInspection[]" },
+            { "name": "snapGuides", "ty": "SnapGuideInspection[]" },
+            { "name": "connectorHandles", "ty": "ConnectorHandleInspection[]" },
+            { "name": "connectorSnapPoint", "ty": "PointInspection", "optional": true }
+          ]
+        },
+        {
+          "name": "MediaInspection",
+          "swiftName": "CanvasInspectMedia",
+          "swiftId": "id",
+          "tsExport": false,
+          "fields": [
+            { "name": "id", "ty": "string" },
+            { "name": "left", "ty": "f64" },
+            { "name": "top", "ty": "f64" },
+            { "name": "width", "ty": "f64" },
+            { "name": "height", "ty": "f64" },
+            { "name": "kind", "tsTy": "\"image\" | \"pdf_page\"", "swiftTy": "String" },
+            { "name": "sha256", "ty": "string" },
+            { "name": "pageIndex", "ty": "u32", "optional": true },
+            { "name": "isLocked", "ty": "bool" },
+            { "name": "status", "ty": "string" }
+          ]
+        },
+        {
+          "name": "WidgetInspection",
+          "swiftName": "CanvasInspectWidget",
+          "swiftId": "id",
+          "tsExport": false,
+          "fields": [
+            { "name": "id", "ty": "string" },
+            { "name": "left", "ty": "f64" },
+            { "name": "top", "ty": "f64" },
+            { "name": "width", "ty": "f64" },
+            { "name": "height", "ty": "f64" },
+            { "name": "active", "ty": "bool" },
+            { "name": "hasSnapshot", "ty": "bool" },
+            { "name": "status", "tsTy": "\"error\" | \"snapshot\" | \"preview\"", "swiftTy": "String" }
+          ]
+        },
+        {
+          "name": "PeerInspection",
+          "swiftName": "CanvasInspectPeer",
+          "swiftId": "peerId",
+          "tsExport": false,
+          "fields": [
+            { "name": "peerId", "ty": "string" },
+            { "name": "name", "ty": "string" },
+            { "name": "x", "ty": "f64" },
+            { "name": "y", "ty": "f64" }
+          ]
+        },
+        {
+          "name": "CanvasViewportInspection",
+          "fields": [
+            { "name": "viewport", "ty": "ViewportInspection" },
+            { "name": "camera", "ty": "CameraInspection" },
+            { "name": "fontGeneration", "ty": "u64" },
+            { "name": "cards", "ty": "CardInspection[]" },
+            { "name": "sections", "ty": "SectionInspection[]" },
+            { "name": "connectors", "ty": "ConnectorInspection[]" },
+            { "name": "selection", "ty": "SelectionInspection" },
+            { "name": "media", "ty": "MediaInspection[]" },
+            { "name": "widgets", "ty": "WidgetInspection[]" },
+            { "name": "peers", "ty": "PeerInspection[]" }
+          ]
+        }
+      ]
+    }
+  }
+}

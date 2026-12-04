@@ -1,21 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// Mirror of Rust `canvas_engine::EditSessionView` for native `UITextView` Focus-Swap.
-struct CanvasEditSession: Codable, Equatable, Sendable {
-  let node_id: String
-  let screen_x: Double
-  let screen_y: Double
-  let screen_width: Double
-  let screen_height: Double
-  let rotation_rad: Double
-  let use_upright_lens: Bool
-  let zoom: Double
-  let text: String
-  let caret_utf16: Int
-  let style: CanvasCardStyle
-}
-
 /// Native `UITextView` subclass adding Figma-style hardware keyboard exit (`Escape`, `⌘Return`, `Ctrl+Return`)
 /// while preserving Apple Pencil Scribble, iPadOS loupe, IME composition, and system spellcheck.
 final class CanvasCardTextView: UITextView {

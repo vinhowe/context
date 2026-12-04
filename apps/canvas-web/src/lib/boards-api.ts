@@ -1,36 +1,7 @@
 import { canvasApiUrl } from "./host-config.ts";
+import type { BoardSearchHit, BoardSummary, FolderSummary } from "./wasm/generated-dtos.ts";
 
-export interface BoardSummary {
-  id: string;
-  title: string;
-  parent_folder_id: string | null;
-  tags: string[];
-  archived: boolean;
-  server_seq: number;
-  node_count: number;
-  created_at_ms: number;
-  updated_at_ms: number;
-}
-
-export interface FolderSummary {
-  id: string;
-  name: string;
-  parent_folder_id: string | null;
-  sort_order: number;
-  board_count: number;
-  created_at_ms: number;
-  updated_at_ms: number;
-}
-
-export interface BoardSearchHit {
-  board_id: string;
-  board_title: string;
-  parent_folder_id: string | null;
-  tags: string[];
-  archived: boolean;
-  snippet: string;
-  rank: number;
-}
+export type { BoardSearchHit, BoardSummary, FolderSummary };
 
 export interface SearchResponse {
   query: string;

@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { emitSwiftDtos, emitTsDtos, loadDtoManifest } from "./bindings-emit-dtos.ts";
 import { emitCHeader, emitFfiRust } from "./bindings-emit-ffi.ts";
 import { emitSwiftFFI } from "./bindings-emit-swift.ts";
 import { emitWasmRust, emitWebDts } from "./bindings-emit-wasm.ts";
@@ -12,12 +13,22 @@ export interface GeneratedTarget {
 
 export function generateAllBindings(repoRoot: string): readonly GeneratedTarget[] {
   const manifest = loadBindingsManifest(repoRoot);
+  const dtos = loadDtoManifest(repoRoot);
+  const coreDtos = dtos.groups.core;
+  const inspectDtos = dtos.groups.inspect;
+  if (!coreDtos || !inspectDtos) {
+    throw new Error("crates/canvas-client/dtos.json must define core and inspect groups");
+  }
   return [
     { relPath: "crates/canvas-ffi/include/canvas_ffi.h", content: emitCHeader(manifest) },
     { relPath: "crates/canvas-ffi/src/c_abi/generated.rs", content: emitFfiRust(manifest) },
     { relPath: "crates/canvas-wasm/src/generated.rs", content: emitWasmRust(manifest) },
     { relPath: "apps/canvas-web/src/env.d.ts", content: emitWebDts(manifest) },
     { relPath: "apps/canvas-ipad/Sources/GeneratedCanvasFFI.swift", content: emitSwiftFFI(manifest) },
+    { relPath: "apps/canvas-web/src/lib/wasm/generated-dtos.ts", content: emitTsDtos(coreDtos) },
+    { relPath: "apps/canvas-web/src/lib/wasm/generated-inspect-dtos.ts", content: emitTsDtos(inspectDtos) },
+    { relPath: "apps/canvas-ipad/Sources/GeneratedCanvasDTOs.swift", content: emitSwiftDtos(coreDtos) },
+    { relPath: "apps/canvas-ipad/Sources/GeneratedInspectDTOs.swift", content: emitSwiftDtos(inspectDtos) },
   ];
 }
 
