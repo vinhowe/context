@@ -2165,11 +2165,11 @@ floating = "floating"
 
 [entries."sidebar.mode.dock_title"]
 status = "draft"
-template = "Dock to the side or float (Option-P)"
+template = "Dock to the side or float"
 
 [entries."sidebar.mode.help_title"]
-status = "approved"
-template = "Keys (?)"
+status = "draft"
+template = "Keys"
 
 [entries."sidebar.mode.loading"]
 status = "approved"
@@ -2647,8 +2647,8 @@ status = "draft"
 template = "Open linked agent session (gA)"
 
 [entries."sidebar.mode.agents_title"]
-status = "approved"
-template = "Context (ga)"
+status = "draft"
+template = "Context"
 
 [entries."agents.switcher.title"]
 status = "approved"

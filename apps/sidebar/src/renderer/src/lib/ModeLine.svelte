@@ -93,7 +93,7 @@
     {#if !ui.bare}
       <div class="flex shrink-0 items-center gap-2">
         {#if !ui.inContextWindow}
-          <Tooltip label={copyPlain("sidebar.mode.dock_title")} side="top" align="end">
+          <Tooltip label={copyPlain("sidebar.mode.dock_title")} shortcut="⌥P" side="top" align="end">
             <button
               type="button"
               aria-label={copyPlain("sidebar.mode.dock_title")}
@@ -105,7 +105,7 @@
             </button>
           </Tooltip>
         {/if}
-        <Tooltip label={copyPlain("sidebar.mode.help_title")} side="top" align="end">
+        <Tooltip label={copyPlain("sidebar.mode.help_title")} shortcut="?" side="top" align="end">
           <button
             type="button"
             aria-label={copyPlain("sidebar.mode.help_title")}

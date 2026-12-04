@@ -181,9 +181,9 @@ S(
 );
 S("Esc out", k("Escape"), k("Escape"));
 S("click row", js(`document.querySelector("main [data-entry]")?.click()`));
-S("help button", { click: "button[aria-label='Keys (?)']" });
-S("help button again", { click: "button[aria-label='Keys (?)']" });
-S("dock button", { click: "button[aria-label$='(Option-P)']" });
+S("help button", { click: "button[aria-label='Keys']" });
+S("help button again", { click: "button[aria-label='Keys']" });
+S("dock button", { click: "button[aria-label='Dock to the side or float']" });
 S("status push", emit("wm:changed", { pinned: true, side: "left", native: true, trusted: false }));
 // (The sync's state was told by main here; it's the store's now: the hub out of reach and back, at
 // the end of the script, outliner.ts.)

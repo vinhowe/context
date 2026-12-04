@@ -136,7 +136,7 @@
           <Separator orientation="vertical" class="mx-0.5 h-4" />
         {/if}
         {#if !ui.inContextWindow}
-          <Tooltip label={copyPlain("sidebar.mode.agents_title")} side="bottom" align="end">
+          <Tooltip label={copyPlain("sidebar.mode.agents_title")} shortcut="ga" side="bottom" align="end">
             <Button
               variant="ghost"
               size="icon"
