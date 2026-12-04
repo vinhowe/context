@@ -78,9 +78,11 @@ void describe("gen-canvas-bindings", () => {
     assert.match(emitWebDts(synthetic), /export function probeSafeToken\(token: string\): boolean;/);
     assert.match(emitWebDts(synthetic), /probePing\(code: number\): boolean;/);
     const swift = emitSwiftFFI(synthetic);
-    assert.match(swift, /static func probeSafeToken\(_ token: String\) -> Bool/);
-    assert.match(swift, /guard !token\.utf8\.contains\(0\) else \{ return false \}/);
-    assert.match(swift, /canvas_probe_safe_token\(tokenPtr\)/);
+    assert.match(swift, /guard !s\.utf8\.contains\(0\) else \{ return fb\(\) \}/);
+    assert.match(
+      swift,
+      /static func probeSafeToken\(_ token: String\) -> Bool \{ withC\(token, false\) \{ p0 in canvas_probe_safe_token\(p0\) \} \}/,
+    );
     assert.match(swift, /struct CanvasHandleFFI/);
     assert.match(swift, /func probePing\(_ code: UInt32\) -> Bool \{ canvas_probe_ping\(raw, code\) \}/);
     assert.match(
@@ -97,8 +99,7 @@ void describe("gen-canvas-bindings", () => {
     assert.match(swift, /CanvasClientFFI\.takeBytes\(canvas_probe_export\(raw, p0, n0, &outLen\), len: outLen\)/);
   });
 
-  void it("keeps all iPad Swift sources off raw C-ABI canvas_* calls outside GeneratedCanvasFFI.swift", () => {
-    const sourcesDir = resolve(REPO_ROOT, "apps/canvas-ipad/Sources");
+  void it("keeps all iPad Swift sources and tests off raw C-ABI canvas_* calls outside GeneratedCanvasFFI.swift", () => {
     const rawCallRe = /\b(?:canvas_[a-z0-9_]+\s*\(|withOptionalCString\b)/;
     const violations: string[] = [];
     const scanDir = (dir: string): void => {
@@ -111,7 +112,8 @@ void describe("gen-canvas-bindings", () => {
         }
       }
     };
-    scanDir(sourcesDir);
+    scanDir(resolve(REPO_ROOT, "apps/canvas-ipad/Sources"));
+    scanDir(resolve(REPO_ROOT, "apps/canvas-ipad/Tests"));
     assert.deepEqual(
       violations,
       [],

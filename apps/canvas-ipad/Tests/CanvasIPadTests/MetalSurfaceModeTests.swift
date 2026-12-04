@@ -30,13 +30,7 @@ final class MetalSurfaceModeTests: XCTestCase {
     let spec = """
     {"bundle_id":"demo.three","title":"Black Hole","html":"<canvas id=bh></canvas>","state_json":"{}","x":10,"y":10,"width":320,"height":240}
     """
-    let nodeId: String = try XCTUnwrap(
-      spec.withCString { ptr in
-        guard let h = bridge.handle, let out = canvas_create_widget_json(h, ptr) else { return nil }
-        defer { canvas_free_string(out) }
-        return String(cString: out)
-      }
-    )
+    let nodeId: String = try XCTUnwrap(bridge.ffi?.createWidgetJson(specJson: spec))
     bridge.refreshRenderedWidgets(viewportW: 1024, viewportH: 768)
     let w = try XCTUnwrap(bridge.renderedWidgets.first { $0.node_id == nodeId })
     XCTAssertNil(w.html, "visible widgets meta FFI should omit bulky html strings")

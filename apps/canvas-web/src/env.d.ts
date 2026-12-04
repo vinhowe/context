@@ -30,7 +30,6 @@ declare module "$canvas-wasm" {
   export function computeLiveWidgetSliceJson(requestJson: string): string;
   export function remapQuadUvsForSliceJson(u0: number, v0: number, u1: number, v1: number): string;
   export function buildWidgetSrcdocJson(specJson: string): string;
-  export function validateWidgetStateJson(raw: string): string | undefined;
   export function escapeValidInlineStateJson(raw: string): string | undefined;
   export function parseWidgetPostMessageJson(rawJson: string): string;
   export function classifySyncCloseCode(code: number): number;

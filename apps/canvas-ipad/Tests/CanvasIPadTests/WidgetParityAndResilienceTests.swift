@@ -297,4 +297,83 @@ final class WidgetParityAndResilienceTests: XCTestCase {
     let nulBypass = "\(cleanSvg)\0<script>alert(1)</script>"
     XCTAssertFalse(WidgetSnapshotUrlSafety.isSafeSnapshotDataUrl(nulBypass))
   }
+
+  @MainActor
+  func testWidgetScriptMessageHandlesScalarsNullsNaNUnicodeAndNul() {
+    typealias Coord = PooledWidgetWebView.Coordinator
+
+    // Ready succeeds even when an irrelevant debug field contains Double.nan.
+    XCTAssertEqual(Coord.parseScriptMessage(["type": "ready", "debug": Double.nan]), .ready)
+
+    // Scalar JSON states and NSNull work identically across parseScriptMessage and extractStateJson.
+    XCTAssertEqual(Coord.extractStateJson(from: ["state": 42]), "42")
+    XCTAssertEqual(Coord.extractStateJson(from: ["state": "ok"]), "\"ok\"")
+    XCTAssertEqual(Coord.extractStateJson(from: ["state": true]), "true")
+    XCTAssertEqual(Coord.extractStateJson(from: ["state": NSNull()]), "null")
+    XCTAssertEqual(
+      Coord.parseScriptMessage(["type": "state", "state": 42, "summary": "  done  "]),
+      .widgetState(stateJson: "42", summary: "done")
+    )
+
+    // Nested NaN in state is rejected with the specific state failure reason.
+    XCTAssertEqual(
+      Coord.parseScriptMessage(["type": "widgetState", "state": ["x": Double.nan]]),
+      .rejected(reason: "Invalid widget state payload")
+    )
+
+    // Multibyte UTF-8 exceeding 256 KiB bytes (even when scalar count < 256 KiB) is rejected.
+    let multibyteOver = String(repeating: "é", count: 150_000)
+    XCTAssertNil(Coord.extractStateJson(from: ["state": multibyteOver]))
+
+    // Unsafe snapshot and embedded-NUL snapshot return the specific snapshot error.
+    XCTAssertEqual(
+      Coord.parseScriptMessage(["type": "snapshot", "dataUrl": "data:text/html,<script>"]),
+      .rejected(reason: "Unsafe widget snapshot payload")
+    )
+    XCTAssertEqual(
+      Coord.parseScriptMessage(["type": "snapshot", "dataUrl": "data:image/svg+xml,<svg></svg>\0<script>"]),
+      .rejected(reason: "Unsafe widget snapshot payload")
+    )
+
+    // Emoji error strings truncate on Unicode scalar boundaries (240 scalars), never splitting surrogates.
+    let emojiErr = "a" + String(repeating: "🔥", count: 250)
+    if case .error(let truncated) = Coord.parseScriptMessage(["type": "error", "message": emojiErr]) {
+      XCTAssertEqual(truncated.unicodeScalars.count, 240)
+      XCTAssertTrue(truncated.hasPrefix("a🔥"))
+    } else {
+      XCTFail("Expected truncated error message")
+    }
+  }
+
+  @MainActor
+  func testHandleFfiRejectsEmbeddedNulAcrossInstanceMethods() throws {
+    let bridge = CanvasEngineBridge(boardId: "test-handle-nul", autoStartSync: false)
+    defer { bridge.dispose() }
+    let ffi = try XCTUnwrap(bridge.ffi)
+
+    let spec = """
+    {"bundle_id":"demo.nul","title":"Original","html":"<p>ok</p>","state_json":"{}","x":10,"y":10,"width":320,"height":240}
+    """
+    XCTAssertNil(ffi.createWidgetJson(specJson: "\(spec)\0extra"))
+    let wid = try XCTUnwrap(ffi.createWidgetJson(specJson: spec))
+
+    XCTAssertFalse(ffi.setWidgetTitle(nodeId: wid, title: "Safe\0Injected"))
+    XCTAssertFalse(ffi.updateWidgetState(nodeId: wid, stateJson: "{\"n\":1}\0", summary: nil))
+    XCTAssertFalse(ffi.updateWidgetState(nodeId: wid, stateJson: "{\"n\":1}", summary: "ok\0tail"))
+    XCTAssertFalse(
+      ffi.updateWidgetRuntime(
+        nodeId: wid,
+        snapshotDataUrl: "data:image/svg+xml,<svg></svg>\0<script>",
+        errorMessage: nil
+      )
+    )
+
+    bridge.createCardCentered(viewportW: 1024, viewportH: 768)
+    let cardId = try XCTUnwrap(bridge.editSession?.node_id)
+    XCTAssertFalse(
+      ffi.applyTextSplice(nodeId: cardId, utf16Start: 0, utf16DeleteLen: 0, insertText: "Hi\0Hidden", nextCaret: 2)
+    )
+    bridge.refreshEditSession()
+    XCTAssertEqual(bridge.editSession?.text ?? "", "")
+  }
 }

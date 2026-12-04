@@ -69,7 +69,6 @@ char *canvas_build_dev_stress_scene_json(const char *preset, const char *blob_ha
 char *canvas_compute_live_widget_slice_json(const char *request_json);
 char *canvas_remap_quad_uvs_for_slice_json(double u0, double v0, double u1, double v1);
 char *canvas_build_widget_srcdoc_json(const char *spec_json);
-char *canvas_validate_widget_state_json(const char *raw);
 char *canvas_escape_valid_inline_state_json(const char *raw);
 char *canvas_parse_widget_post_message_json(const char *raw_json);
 uint8_t canvas_classify_sync_close_code(uint32_t code);

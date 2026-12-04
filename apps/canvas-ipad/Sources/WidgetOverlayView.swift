@@ -315,64 +315,96 @@ struct PooledWidgetWebView: UIViewRepresentable {
       }
     }
 
-    func handleScriptMessage(_ message: WKScriptMessage) {
-      guard message.name == "widgetBridge", !activeNodeId.isEmpty else { return }
-      let nodeId = activeNodeId
-      guard let dict = message.body as? [String: Any],
-        JSONSerialization.isValidJSONObject(dict),
-        let rawData = try? JSONSerialization.data(withJSONObject: dict),
+    enum ParsedScriptMessage: Equatable {
+      case ready
+      case widgetState(stateJson: String, summary: String?)
+      case snapshot(dataUrl: String)
+      case error(message: String)
+      case rejected(reason: String)
+    }
+
+    static func parseScriptMessage(_ body: Any) -> ParsedScriptMessage {
+      guard let dict = body as? [String: Any], let msgType = dict["type"] as? String else {
+        return .rejected(reason: "Malformed widget message payload")
+      }
+      var wire: [String: Any] = ["type": msgType]
+      switch msgType {
+      case "ready":
+        break
+      case "widgetState", "state":
+        if let rawJson = dict["stateJson"] as? String {
+          wire["stateJson"] = rawJson
+        } else if let stateVal = dict["state"] {
+          wire["state"] = stateVal
+        }
+        if let summary = dict["summary"] as? String { wire["summary"] = summary }
+      case "snapshot":
+        if let dataUrl = dict["dataUrl"] as? String { wire["dataUrl"] = dataUrl }
+      case "error":
+        if let message = dict["message"] as? String { wire["message"] = message }
+      default:
+        return .rejected(reason: "Unsupported widget message type")
+      }
+      guard JSONSerialization.isValidJSONObject(wire),
+        let rawData = try? JSONSerialization.data(withJSONObject: wire),
         let rawJson = String(data: rawData, encoding: .utf8),
         let parsed = CanvasClientFFI.decodeJSON(
           ParsedWidgetMessageWire.self,
           from: CanvasClientFFI.parseWidgetPostMessageJson(rawJson: rawJson)
         )
       else {
-        watchdogTask?.cancel()
-        bridge.failWidget(nodeId: nodeId, message: "Malformed widget message payload")
-        return
+        switch msgType {
+        case "widgetState", "state": return .rejected(reason: "Invalid widget state payload")
+        case "snapshot": return .rejected(reason: "Unsafe widget snapshot payload")
+        default: return .rejected(reason: "Malformed widget message payload")
+        }
       }
       switch parsed.type {
       case "ready":
+        return .ready
+      case "widgetState":
+        guard let stateJson = parsed.stateJson else { return .rejected(reason: "Invalid widget state payload") }
+        return .widgetState(stateJson: stateJson, summary: parsed.summary)
+      case "snapshot":
+        guard let dataUrl = parsed.dataUrl else { return .rejected(reason: "Unsafe widget snapshot payload") }
+        return .snapshot(dataUrl: dataUrl)
+      case "error":
+        return .error(message: parsed.message ?? "Widget runtime error")
+      default:
+        return .rejected(reason: "Unsupported widget message type")
+      }
+    }
+
+    func handleScriptMessage(_ message: WKScriptMessage) {
+      guard message.name == "widgetBridge", !activeNodeId.isEmpty else { return }
+      let nodeId = activeNodeId
+      switch Self.parseScriptMessage(message.body) {
+      case .rejected(let reason):
+        watchdogTask?.cancel()
+        bridge.failWidget(nodeId: nodeId, message: reason)
+      case .ready:
         watchdogTask?.cancel()
         if bridge.activeWidget?.node_id == nodeId, bridge.activeWidget?.error_message != nil {
           bridge.updateWidgetRuntime(nodeId: nodeId, snapshotDataUrl: nil, errorMessage: "")
         }
-      case "widgetState":
-        guard let stateJson = parsed.stateJson else {
-          watchdogTask?.cancel()
-          bridge.failWidget(nodeId: nodeId, message: "Invalid widget state payload")
-          return
-        }
+      case .widgetState(let stateJson, let summary):
         lastKnownStateJson = stateJson
-        bridge.updateWidgetState(nodeId: nodeId, stateJson: stateJson, summary: parsed.summary)
-      case "snapshot":
-        guard let dataUrl = parsed.dataUrl else {
-          watchdogTask?.cancel()
-          bridge.failWidget(nodeId: nodeId, message: "Unsafe widget snapshot payload")
-          return
-        }
+        bridge.updateWidgetState(nodeId: nodeId, stateJson: stateJson, summary: summary)
+      case .snapshot(let dataUrl):
         bridge.updateWidgetRuntime(nodeId: nodeId, snapshotDataUrl: dataUrl, errorMessage: nil)
-      case "error":
+      case .error(let errorMsg):
         watchdogTask?.cancel()
-        bridge.failWidget(nodeId: nodeId, message: parsed.message ?? "Widget runtime error")
-      default:
-        watchdogTask?.cancel()
-        bridge.failWidget(nodeId: nodeId, message: "Unsupported widget message type")
+        bridge.failWidget(nodeId: nodeId, message: errorMsg)
       }
     }
 
     static let maxWidgetStateBytes = 256 * 1024
 
     static func extractStateJson(from dict: [String: Any]) -> String? {
-      if let rawJson = dict["stateJson"] as? String {
-        return CanvasClientFFI.validateWidgetStateJson(rawJson)
-      }
-      if let stateObj = dict["state"],
-         JSONSerialization.isValidJSONObject(stateObj),
-         let data = try? JSONSerialization.data(withJSONObject: stateObj),
-         let encoded = String(data: data, encoding: .utf8)
-      {
-        return CanvasClientFFI.validateWidgetStateJson(encoded)
+      var payload = dict
+      payload["type"] = "widgetState"
+      if case .widgetState(let stateJson, _) = parseScriptMessage(payload) {
+        return stateJson
       }
       return nil
     }

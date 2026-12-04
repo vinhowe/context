@@ -48,6 +48,11 @@ export type WidgetPostMessage =
 const MAX_WIDGET_SNAPSHOT_BYTES = 512 * 1024;
 const MAX_WIDGET_STATE_BYTES = 256 * 1024;
 const MAX_WIDGET_ERROR_CHARS = 240;
+const UTF8_ENCODER = new TextEncoder();
+
+function utf8ByteLength(raw: string): number {
+  return UTF8_ENCODER.encode(raw).byteLength;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -131,7 +136,7 @@ function hasSafeSvgPayload(payload: string): boolean {
 export function isSafeImageDataUrl(url: string): boolean {
   const wasmCheck = getCanvasClientDelegates().isSafeWidgetSnapshotUrl;
   if (wasmCheck) return wasmCheck(url);
-  if (url.length === 0 || url.length > MAX_WIDGET_SNAPSHOT_BYTES) {
+  if (url.length === 0 || utf8ByteLength(url) > MAX_WIDGET_SNAPSHOT_BYTES) {
     return false;
   }
   const comma = url.indexOf(",");
@@ -150,7 +155,7 @@ function parseStateObjectJson(value: unknown): string | null {
   if (value === undefined || typeof value === "function" || typeof value === "symbol") return null;
   try {
     const encoded = JSON.stringify(value);
-    return typeof encoded === "string" && encoded.length <= MAX_WIDGET_STATE_BYTES ? encoded : null;
+    return typeof encoded === "string" && utf8ByteLength(encoded) <= MAX_WIDGET_STATE_BYTES ? encoded : null;
   } catch {
     return null;
   }
@@ -159,7 +164,7 @@ function parseStateObjectJson(value: unknown): string | null {
 function extractWidgetStateJson(raw: Record<string, unknown>): string | null {
   const rawStateJson = asString(raw.stateJson);
   if (rawStateJson === null) return parseStateObjectJson(raw.state);
-  if (rawStateJson.length > MAX_WIDGET_STATE_BYTES) return null;
+  if (utf8ByteLength(rawStateJson) > MAX_WIDGET_STATE_BYTES) return null;
   try {
     JSON.parse(rawStateJson);
     return rawStateJson;
@@ -178,7 +183,7 @@ function parseStatePostMessage(raw: Record<string, unknown>): WidgetPostMessage 
 
 function parseErrorPostMessage(raw: Record<string, unknown>): WidgetPostMessage {
   const msg = asString(raw.message)?.trim() ?? "";
-  const message = msg.length > 0 ? msg.slice(0, MAX_WIDGET_ERROR_CHARS) : "Widget runtime error";
+  const message = msg.length > 0 ? Array.from(msg).slice(0, MAX_WIDGET_ERROR_CHARS).join("") : "Widget runtime error";
   return { type: "error", message };
 }
 
@@ -190,18 +195,42 @@ function parseSnapshotOrErrorMessage(kind: string, raw: Record<string, unknown>)
   return kind === "error" ? parseErrorPostMessage(raw) : null;
 }
 
+function pickStateMessageWireFields(kind: string, raw: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { type: kind };
+  if (typeof raw.stateJson === "string") out.stateJson = raw.stateJson;
+  else if (raw.state !== undefined) out.state = raw.state;
+  if (typeof raw.summary === "string") out.summary = raw.summary;
+  return out;
+}
+
+function pickWidgetMessageWireFields(kind: string, raw: Record<string, unknown>): Record<string, unknown> {
+  if (kind === "widgetState" || kind === "state") return pickStateMessageWireFields(kind, raw);
+  if (kind === "snapshot") {
+    return typeof raw.dataUrl === "string" ? { type: "snapshot", dataUrl: raw.dataUrl } : { type: "snapshot" };
+  }
+  if (kind === "error") {
+    return typeof raw.message === "string" ? { type: "error", message: raw.message } : { type: "error" };
+  }
+  return { type: kind };
+}
+
 function parseWidgetPostMessageViaWasm(
+  kind: string,
   raw: Record<string, unknown>,
   wasmParse: (rawJson: string) => string,
 ): WidgetPostMessage | null {
   let encoded: string;
   try {
-    encoded = JSON.stringify(raw);
+    encoded = JSON.stringify(pickWidgetMessageWireFields(kind, raw));
   } catch {
     return null;
   }
   try {
-    return JSON.parse(wasmParse(encoded)) as WidgetPostMessage | null;
+    const parsed = JSON.parse(wasmParse(encoded)) as WidgetPostMessage | null;
+    if (parsed?.type === "widgetState") {
+      return { type: "widgetState", stateJson: parsed.stateJson, summary: parsed.summary };
+    }
+    return parsed;
   } catch {
     return null;
   }
@@ -210,10 +239,10 @@ function parseWidgetPostMessageViaWasm(
 /** Parse and validate an untrusted `postMessage` payload from a sandboxed widget iframe. */
 export function parseWidgetPostMessage(raw: unknown): WidgetPostMessage | null {
   if (!isRecord(raw)) return null;
-  const wasmParse = getCanvasClientDelegates().parseWidgetPostMessageJson;
-  if (wasmParse) return parseWidgetPostMessageViaWasm(raw, wasmParse);
   const kind = asString(raw.type);
   if (kind === null) return null;
+  const wasmParse = getCanvasClientDelegates().parseWidgetPostMessageJson;
+  if (wasmParse) return parseWidgetPostMessageViaWasm(kind, raw, wasmParse);
   if (kind === "ready") return { type: "ready" };
   if (kind === "widgetState" || kind === "state") return parseStatePostMessage(raw);
   return parseSnapshotOrErrorMessage(kind, raw);

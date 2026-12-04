@@ -115,7 +115,7 @@ void describe("Rust <-> Web TS <-> iPad Swift cross-layer contracts", () => {
     assert.equal(rustCsp, WIDGET_CSP);
     assert.match(ipadWidget, /CanvasClientFFI\.buildWidgetSrcdocJson/);
     assert.match(ipadWidget, /CanvasClientFFI\.parseWidgetPostMessageJson/);
-    assert.match(ipadWidget, /CanvasClientFFI\.validateWidgetStateJson/);
+    assert.match(ipadWidget, /CanvasClientFFI\.escapeValidInlineStateJson/);
     assert.match(ipadSyncProto, /CanvasClientFFI\.classifySyncCloseCode/);
     assert.match(ipadSyncProto, /CanvasClientFFI\.extractBoardMetaTitle/);
 
@@ -127,6 +127,13 @@ void describe("Rust <-> Web TS <-> iPad Swift cross-layer contracts", () => {
     assert.equal(isSafeImageDataUrl(`data:image/png;base64,${"A".repeat(512 * 1024 + 1)}`), false);
 
     assert.equal(parseWidgetPostMessage({ type: "widgetState", stateJson: "x".repeat(256 * 1024 + 1) }), null);
+    assert.equal(parseWidgetPostMessage({ type: "widgetState", stateJson: JSON.stringify("é".repeat(150_000)) }), null);
+    assert.equal(isSafeImageDataUrl(`data:image/svg+xml;charset=utf-8,${"é".repeat(300_000)}`), false);
+    assert.deepEqual(parseWidgetPostMessage({ type: "widgetState", state: { n: 7 } }), {
+      type: "widgetState",
+      stateJson: '{"n":7}',
+      summary: undefined,
+    });
     assert.deepEqual(parseWidgetPostMessage({ type: "widgetState", state: { n: 7 }, summary: "ok" }), {
       type: "widgetState",
       stateJson: '{"n":7}',
@@ -151,17 +158,35 @@ void describe("Rust <-> Web TS <-> iPad Swift cross-layer contracts", () => {
       isDark: true,
       maxFps: 60,
     };
+    const lowFpsArgs = { ...srcdocArgs, maxFps: 0.4 };
+    const highFpsArgs = { ...srcdocArgs, maxFps: 2000 };
+    const emojiErr = { type: "error", message: `a${"🔥".repeat(250)}` };
     const tsSrcdoc = buildWidgetSrcdoc(srcdocArgs);
+    const tsLowFps = buildWidgetSrcdoc(lowFpsArgs);
+    const tsHighFps = buildWidgetSrcdoc(highFpsArgs);
     const tsMsg = parseWidgetPostMessage({ type: "state", state: { n: 7 }, summary: " ok " });
+    const tsNoSummary = parseWidgetPostMessage({ type: "state", state: { n: 7 } });
+    const tsEmojiErr = parseWidgetPostMessage(emojiErr);
+    const tsBigIntReady = parseWidgetPostMessage({ type: "ready", extra: 1n });
     const tsTurn = extractAgentTurnFromSyncMsg('{"type":"committed","ops":[{},{},{}],"agent_turn":"t-9"}');
 
     try {
       registerCanvasClientDelegates(mod);
       assert.equal(buildWidgetSrcdoc(srcdocArgs), tsSrcdoc);
+      assert.equal(buildWidgetSrcdoc(lowFpsArgs), tsLowFps);
+      assert.equal(buildWidgetSrcdoc(highFpsArgs), tsHighFps);
       assert.deepEqual(parseWidgetPostMessage({ type: "state", state: { n: 7 }, summary: " ok " }), tsMsg);
+      assert.deepEqual(parseWidgetPostMessage({ type: "state", state: { n: 7 } }), tsNoSummary);
+      assert.deepEqual(parseWidgetPostMessage(emojiErr), tsEmojiErr);
+      assert.deepEqual(parseWidgetPostMessage({ type: "ready", extra: 1n }), tsBigIntReady);
+      assert.equal(
+        parseWidgetPostMessage({ type: "widgetState", stateJson: JSON.stringify("é".repeat(150_000)) }),
+        null,
+      );
       assert.equal(parseWidgetPostMessage({ type: "snapshot", dataUrl: "data:text/html,<script>" }), null);
       assert.equal(isSafeImageDataUrl("data:image/png;base64,iVBORw0KGgo="), true);
       assert.equal(isSafeImageDataUrl("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="), false);
+      assert.equal(isSafeImageDataUrl(`data:image/svg+xml;charset=utf-8,${"é".repeat(300_000)}`), false);
       assert.deepEqual(extractAgentTurnFromSyncMsg('{"type":"committed","ops":[{},{},{}],"agent_turn":"t-9"}'), tsTurn);
       assert.equal(mod.extractBoardMetaTitle?.('{"type":"board_meta","title":"  Notes  "}'), "Notes");
     } finally {

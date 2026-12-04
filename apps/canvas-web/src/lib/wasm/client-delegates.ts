@@ -12,7 +12,6 @@ export interface CanvasClientDelegates {
   readonly classifySyncCloseCode?: ((code: number) => number) | undefined;
   readonly classifySyncHttpStatus?: ((status: number) => number) | undefined;
   readonly computeLiveWidgetSliceJson?: ((requestJson: string) => string) | undefined;
-  readonly remapQuadUvsForSliceJson?: ((u0: number, v0: number, u1: number, v1: number) => string) | undefined;
 }
 
 let activeDelegates: CanvasClientDelegates = {};

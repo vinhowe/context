@@ -98,16 +98,6 @@
       "swift": true
     },
     {
-      "name": "validate_widget_state_json",
-      "js": "validateWidgetStateJson",
-      "args": [{ "name": "raw", "ty": "str" }],
-      "ret": "opt_str",
-      "body": "canvas_client::validate_widget_state_json(raw)",
-      "ffi": true,
-      "wasm": true,
-      "swift": true
-    },
-    {
       "name": "escape_valid_inline_state_json",
       "js": "escapeValidInlineStateJson",
       "args": [{ "name": "raw", "ty": "str" }],

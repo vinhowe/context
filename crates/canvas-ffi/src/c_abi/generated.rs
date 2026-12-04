@@ -17,7 +17,6 @@ ffi_bindings! {
   unsafe_static canvas_compute_live_widget_slice_json(str request_json) -> json("null") => { canvas_client::compute_live_widget_slice_json(request_json) };
   static canvas_remap_quad_uvs_for_slice_json(f64 u0, f64 v0, f64 u1, f64 v1) -> json("{}") => { canvas_client::remap_quad_uvs_for_slice_json(u0, v0, u1, v1) };
   unsafe_static canvas_build_widget_srcdoc_json(str spec_json) -> json("") => { canvas_client::build_widget_srcdoc_json(spec_json) };
-  unsafe_static canvas_validate_widget_state_json(str raw) -> opt_str => { canvas_client::validate_widget_state_json(raw) };
   unsafe_static canvas_escape_valid_inline_state_json(str raw) -> opt_str => { canvas_client::escape_valid_inline_state_json(raw) };
   unsafe_static canvas_parse_widget_post_message_json(str raw_json) -> json("null") => { canvas_client::parse_widget_post_message_json(raw_json) };
   static canvas_classify_sync_close_code(u32 code) -> u8 => { canvas_client::classify_sync_close_code(code) };

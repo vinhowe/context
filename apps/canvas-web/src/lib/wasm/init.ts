@@ -12,7 +12,6 @@ const DELEGATE_KEYS: readonly (keyof CanvasClientDelegates)[] = [
   "classifySyncCloseCode",
   "classifySyncHttpStatus",
   "computeLiveWidgetSliceJson",
-  "remapQuadUvsForSliceJson",
 ];
 
 let initPromise: Promise<WasmInitOutput> | null = null;

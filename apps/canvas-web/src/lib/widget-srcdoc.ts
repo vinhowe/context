@@ -198,8 +198,8 @@ function buildPointerForwardSnippet(): string {
 }
 
 function buildRafCapSnippet(maxFps?: number): string {
-  const initialFps = typeof maxFps === "number" && Number.isFinite(maxFps) && maxFps > 0 ? Math.round(maxFps) : 0;
-  if (initialFps <= 0) return "";
+  if (typeof maxFps !== "number" || !Number.isFinite(maxFps) || maxFps <= 0) return "";
+  const initialFps = Math.min(1000, Math.max(1, Math.round(maxFps)));
   return (
     `var origRaf=window.requestAnimationFrame;var origCaf=window.cancelAnimationFrame;` +
     `var capMinGap=Math.max(0,1000/${initialFps}-1.5);var capLast=0;var capNextId=1;var capNativeId=0;var capQ={};var capSize=0;` +

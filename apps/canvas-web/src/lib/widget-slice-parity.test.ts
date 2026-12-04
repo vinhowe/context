@@ -166,6 +166,29 @@ void describe("Web <-> iPad live widget slice, budget, and gesture parity", () =
         assert.ok(Math.abs(actual.uMax - u.expected.u_max) < 1e-12, `${label}:${u.name}:uMax`);
         assert.ok(Math.abs(actual.vMax - u.expected.v_max) < 1e-12, `${label}:${u.name}:vMax`);
       }
+
+      // Non-finite inputs must stay finite and match across TS fallback and Rust WASM.
+      const nanSlice = computeLiveDrawableSlice({
+        widget: {
+          screen_x: Number.NaN,
+          screen_y: 0,
+          screen_width: 300,
+          screen_height: 200,
+          zoom: Number.NaN,
+          rotation_rad: Number.NaN,
+        },
+        viewportW: Number.NaN,
+        viewportH: 800,
+        dpr: Number.NaN,
+        cameraMoving: false,
+        maxBackingEdgePx: Number.NaN,
+      });
+      assert.equal(nanSlice.worldW, 300, `${label}:nan:worldW`);
+      assert.equal(nanSlice.hostCssW, 300, `${label}:nan:hostCssW`);
+      assert.equal(nanSlice.rasterScale, 1, `${label}:nan:rasterScale`);
+      assert.equal(nanSlice.isFull, true, `${label}:nan:isFull`);
+      const nanUv = remapQuadUvsForSlice({ u0: Number.NaN, v0: 0, u1: Number.NaN, v1: 1 });
+      assert.deepEqual(nanUv, { uMin: 0, vMin: 0, uMax: 1, vMax: 1 }, `${label}:nan:uv`);
     };
 
     assertAllVectors("ts-fallback");
