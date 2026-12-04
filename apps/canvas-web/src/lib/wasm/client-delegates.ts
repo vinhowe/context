@@ -14,6 +14,15 @@ export interface CanvasClientDelegates {
   readonly syncFsmStepJson: (stateJson: string, eventJson: string) => string;
   readonly isWidgetLiveEligibleJson: (requestJson: string) => boolean;
   readonly reconcileLiveWidgetPoolJson: (requestJson: string) => string;
+  readonly computeHitchMetricsJson: (samplesJson: string, budgetMs: number) => string;
+  readonly inferDisplayRefreshJson: (samplesJson: string) => string;
+  readonly resolveAdaptiveObsidian: (
+    luminance: number,
+    currentObsidian: boolean,
+    fallbackLightTheme: boolean,
+  ) => boolean;
+  readonly rgbaToLumaGrid32: (rgba: Uint8Array, premultiplied: boolean) => Uint8Array;
+  readonly sampleLumaGrid32: (grid: Uint8Array, u: number, v: number) => number;
   readonly computeLiveWidgetSliceJson: (requestJson: string) => string;
 }
 

@@ -31,6 +31,11 @@ mod inner {
       static #[wasm_bindgen(js_name = syncFsmStepJson)] sync_fsm_step_json(str state_json, str event_json) -> json { canvas_client::sync_fsm_step_json(state_json, event_json) };
       static #[wasm_bindgen(js_name = isWidgetLiveEligibleJson)] is_widget_live_eligible_json(str request_json) -> bool { canvas_client::is_widget_live_eligible_json(request_json) };
       static #[wasm_bindgen(js_name = reconcileLiveWidgetPoolJson)] reconcile_live_widget_pool_json(str request_json) -> json { canvas_client::reconcile_live_widget_pool_json(request_json) };
+      static #[wasm_bindgen(js_name = computeHitchMetricsJson)] compute_hitch_metrics_json(str samples_json, f64 budget_ms) -> json { canvas_client::compute_hitch_metrics_json(samples_json, budget_ms) };
+      static #[wasm_bindgen(js_name = inferDisplayRefreshJson)] infer_display_refresh_json(str samples_json) -> json { canvas_client::infer_display_refresh_json(samples_json) };
+      static #[wasm_bindgen(js_name = resolveAdaptiveObsidian)] resolve_adaptive_obsidian(f64 luminance, bool current_obsidian, bool fallback_light_theme) -> bool { canvas_client::resolve_adaptive_obsidian(luminance, current_obsidian, fallback_light_theme) };
+      static #[wasm_bindgen(js_name = rgbaToLumaGrid32)] rgba_to_luma_grid_32(bytes rgba, bool premultiplied) -> bytes { canvas_client::rgba_to_luma_grid_32(rgba, premultiplied) };
+      static #[wasm_bindgen(js_name = sampleLumaGrid32)] sample_luma_grid_32(bytes grid, f64 u, f64 v) -> f64 { canvas_client::sample_luma_grid_32(grid, u, v) };
       mut #[wasm_bindgen(js_name = setToolMode)] set_tool_mode(str mode) -> void |c| { c.set_tool_mode_str(mode) };
       ref #[wasm_bindgen(js_name = toolMode)] tool_mode() -> str |c| { c.tool_mode_str() };
       mut #[wasm_bindgen(js_name = setPrimaryInputCoarse)] set_primary_input_coarse(bool coarse) -> void |c| { c.set_primary_input_coarse(coarse) };

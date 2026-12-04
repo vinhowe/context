@@ -66,6 +66,11 @@ enum CanvasClientFFI {
   static func syncFsmStepJson(stateJson: String, eventJson: String) -> String { withC(stateJson, #"{"state":null,"effects":[]}"#) { p0 in withC(eventJson, #"{"state":null,"effects":[]}"#) { p1 in takeString(canvas_sync_fsm_step_json(p0, p1)) ?? #"{"state":null,"effects":[]}"# } } }
   static func isWidgetLiveEligibleJson(requestJson: String) -> Bool { withC(requestJson, false) { p0 in canvas_is_widget_live_eligible_json(p0) } }
   static func reconcileLiveWidgetPoolJson(requestJson: String) -> String { withC(requestJson, #"{"live_ids":[],"evicted_ids":[],"deferred_newcomers":false}"#) { p0 in takeString(canvas_reconcile_live_widget_pool_json(p0)) ?? #"{"live_ids":[],"evicted_ids":[],"deferred_newcomers":false}"# } }
+  static func computeHitchMetricsJson(samplesJson: String, budgetMs: Double) -> String { withC(samplesJson, #"{"active_ms":0,"hitch_ms_per_sec":0,"worst_1s_hitch_ms_per_sec":0,"hitch_frames":0}"#) { p0 in takeString(canvas_compute_hitch_metrics_json(p0, budgetMs)) ?? #"{"active_ms":0,"hitch_ms_per_sec":0,"worst_1s_hitch_ms_per_sec":0,"hitch_frames":0}"# } }
+  static func inferDisplayRefreshJson(samplesJson: String) -> String { withC(samplesJson, #"{"refresh_hz":60,"budget_ms":16.67}"#) { p0 in takeString(canvas_infer_display_refresh_json(p0)) ?? #"{"refresh_hz":60,"budget_ms":16.67}"# } }
+  static func resolveAdaptiveObsidian(luminance: Double, currentObsidian: Bool, fallbackLightTheme: Bool) -> Bool { canvas_resolve_adaptive_obsidian(luminance, currentObsidian, fallbackLightTheme) }
+  static func rgbaToLumaGrid32(_ rgba: Data, premultiplied: Bool) -> Data { var outLen = 0; return withBytes(rgba, rgba) { p0, n0 in takeBytes(canvas_rgba_to_luma_grid_32(p0, n0, premultiplied, &outLen), len: outLen) ?? rgba } }
+  static func sampleLumaGrid32(_ grid: Data, u: Double, v: Double) -> Double { withBytes(grid, 0) { p0, n0 in canvas_sample_luma_grid_32(p0, n0, u, v) } }
   static func stepAndPackToolbarIcon(
     spring: UnsafeMutablePointer<Float>,
     slot: UnsafePointer<Float>,

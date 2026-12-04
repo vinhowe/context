@@ -5,12 +5,14 @@
 //! domain logic (dev stress benchmark scene builder, viewport-clipped live widget slice planner,
 //! 3D toolbar spring physics, and snapshot URL validation) so Web and iPad never duplicate it.
 
+pub mod backdrop_luma;
 pub mod dev_stress;
 mod facade_core;
 mod facade_editing;
 mod facade_sync_widgets;
 pub mod live_widget_slice;
 pub mod media_create;
+pub mod perf_metrics;
 pub mod png_hdr;
 pub mod sync_fsm;
 pub mod sync_protocol;
@@ -23,11 +25,19 @@ use canvas_engine::CanvasEngine;
 use canvas_math::{Oklch, Vec2};
 use canvas_schema::{BoardId, StylusSample};
 
+pub use backdrop_luma::{
+    BACKDROP_HYSTERESIS_HIGH, BACKDROP_HYSTERESIS_LOW, LUMA_GRID_SIZE, linear_rgb_to_perceptual_l,
+    resolve_adaptive_obsidian, rgba_to_luma_grid_32, sample_luma_grid_32,
+};
 pub use dev_stress::{DevStressPreset, build_dev_stress_scene_json};
 pub use live_widget_slice::{
     LiveWidgetPose, LiveWidgetSlice, LiveWidgetSliceRequest, LiveWidgetUvRect, QuadUvRemap,
     compute_live_widget_slice, compute_live_widget_slice_json, compute_visible_quad_uv_rect,
     remap_quad_uvs_for_slice, remap_quad_uvs_for_slice_json, uv_rect_covers,
+};
+pub use perf_metrics::{
+    DisplayRefreshBudget, HITCH_TOLERANCE_MS, HitchMetrics, compute_hitch_metrics,
+    compute_hitch_metrics_json, infer_display_refresh, infer_display_refresh_json,
 };
 pub use png_hdr::{inject_png_cicp_chunk, pq_byte_from_sdr_mult};
 pub use sync_fsm::{

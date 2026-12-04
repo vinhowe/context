@@ -30,5 +30,10 @@ registerCanvasClientDelegates({
   syncFsmStepJson: mod.syncFsmStepJson,
   isWidgetLiveEligibleJson: mod.isWidgetLiveEligibleJson,
   reconcileLiveWidgetPoolJson: mod.reconcileLiveWidgetPoolJson,
+  computeHitchMetricsJson: mod.computeHitchMetricsJson,
+  inferDisplayRefreshJson: mod.inferDisplayRefreshJson,
+  resolveAdaptiveObsidian: mod.resolveAdaptiveObsidian,
+  rgbaToLumaGrid32: mod.rgbaToLumaGrid32,
+  sampleLumaGrid32: mod.sampleLumaGrid32,
   computeLiveWidgetSliceJson: mod.computeLiveWidgetSliceJson,
 });

@@ -17,6 +17,11 @@ function bindDelegates(): void {
     syncFsmStepJson: wasmMod.syncFsmStepJson,
     isWidgetLiveEligibleJson: wasmMod.isWidgetLiveEligibleJson,
     reconcileLiveWidgetPoolJson: wasmMod.reconcileLiveWidgetPoolJson,
+    computeHitchMetricsJson: wasmMod.computeHitchMetricsJson,
+    inferDisplayRefreshJson: wasmMod.inferDisplayRefreshJson,
+    resolveAdaptiveObsidian: wasmMod.resolveAdaptiveObsidian,
+    rgbaToLumaGrid32: wasmMod.rgbaToLumaGrid32,
+    sampleLumaGrid32: wasmMod.sampleLumaGrid32,
     computeLiveWidgetSliceJson: wasmMod.computeLiveWidgetSliceJson,
   });
 }

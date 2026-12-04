@@ -30,6 +30,11 @@ ffi_bindings! {
   unsafe_static canvas_sync_fsm_step_json(str state_json, str event_json) -> json("{\"state\":null,\"effects\":[]}") => { canvas_client::sync_fsm_step_json(state_json, event_json) };
   unsafe_static canvas_is_widget_live_eligible_json(str request_json) -> bool => { canvas_client::is_widget_live_eligible_json(request_json) };
   unsafe_static canvas_reconcile_live_widget_pool_json(str request_json) -> json("{\"live_ids\":[],\"evicted_ids\":[],\"deferred_newcomers\":false}") => { canvas_client::reconcile_live_widget_pool_json(request_json) };
+  unsafe_static canvas_compute_hitch_metrics_json(str samples_json, f64 budget_ms) -> json("{\"active_ms\":0,\"hitch_ms_per_sec\":0,\"worst_1s_hitch_ms_per_sec\":0,\"hitch_frames\":0}") => { canvas_client::compute_hitch_metrics_json(samples_json, budget_ms) };
+  unsafe_static canvas_infer_display_refresh_json(str samples_json) -> json("{\"refresh_hz\":60,\"budget_ms\":16.67}") => { canvas_client::infer_display_refresh_json(samples_json) };
+  static canvas_resolve_adaptive_obsidian(f64 luminance, bool current_obsidian, bool fallback_light_theme) -> bool => { canvas_client::resolve_adaptive_obsidian(luminance, current_obsidian, fallback_light_theme) };
+  unsafe_static canvas_rgba_to_luma_grid_32(bytes rgba rgba_len, bool premultiplied) -> bytes => { canvas_client::rgba_to_luma_grid_32(rgba, premultiplied) };
+  unsafe_static canvas_sample_luma_grid_32(bytes grid grid_len, f64 u, f64 v) -> f64 => { canvas_client::sample_luma_grid_32(grid, u, v) };
   method canvas_set_tool_mode(u8 mode) -> void => |c| { c.set_tool_mode_u8(mode) };
   method canvas_set_primary_input_coarse(bool coarse) -> void => |c| { c.set_primary_input_coarse(coarse) };
   method canvas_set_theme_dark(bool is_dark) -> void => |c| { c.set_theme_dark(is_dark) };

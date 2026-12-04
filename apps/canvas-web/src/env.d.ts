@@ -43,6 +43,15 @@ declare module "$canvas-wasm" {
   export function syncFsmStepJson(stateJson: string, eventJson: string): string;
   export function isWidgetLiveEligibleJson(requestJson: string): boolean;
   export function reconcileLiveWidgetPoolJson(requestJson: string): string;
+  export function computeHitchMetricsJson(samplesJson: string, budgetMs: number): string;
+  export function inferDisplayRefreshJson(samplesJson: string): string;
+  export function resolveAdaptiveObsidian(
+    luminance: number,
+    currentObsidian: boolean,
+    fallbackLightTheme: boolean,
+  ): boolean;
+  export function rgbaToLumaGrid32(rgba: Uint8Array | number[], premultiplied: boolean): Uint8Array;
+  export function sampleLumaGrid32(grid: Uint8Array | number[], u: number, v: number): number;
   export function toolbar3dStepAndPack(
     spring21: Float32Array,
     slot10: Float32Array,

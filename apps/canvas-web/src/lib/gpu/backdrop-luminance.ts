@@ -3,6 +3,7 @@
  * Evaluates a 5-point center-weighted sample in a coarse-AABB-culled pass over `FrameView`
  * rects, 32x32 image lightness grids, and async live-widget probes (~15Hz + trailing settle).
  */
+import { requireCanvasClientDelegates } from "../wasm/client-delegates.ts";
 import { IMAGE_FLOATS_PER_QUAD } from "./image-shader.ts";
 import type { LiveProbeStatus, LiveSamplePoint, LiveTextureSlot } from "./live-luma-probe.ts";
 import { linearRgbToPerceptualL } from "./luma-grid.ts";
@@ -10,8 +11,6 @@ import { DRAW_OP_FLOATS, DRAW_OP_IMAGE, DRAW_OP_RECT, type FrameView } from "./t
 import { decodeDrawOp } from "./webgpu-helpers.ts";
 
 const RECT_FLOATS = 12;
-const HYSTERESIS_HIGH = 0.56;
-const HYSTERESIS_LOW = 0.44;
 const SAMPLE_THROTTLE_MS = 64;
 const SAMPLE_OFFSETS: readonly (readonly [number, number, number])[] = [
   [0.5, 0.5, 0.36],
@@ -101,16 +100,17 @@ function safeU32View(arr: Float32Array): Uint32Array {
   return new Uint32Array(arr.buffer, arr.byteOffset, arr.byteLength >>> 2);
 }
 
-/** Decide Obsidian (dark ink) vs Porcelain (bright white) using hysteresis so mid-gray never chatters. */
+/** Decide Obsidian (dark ink) vs Porcelain (bright white) using canonical Rust hysteresis so mid-gray never chatters. */
 export function resolveAdaptiveObsidian(
   luminance: number | null,
   currentObsidian: boolean,
   fallbackLightTheme: boolean,
 ): boolean {
-  if (luminance === null || !Number.isFinite(luminance)) return fallbackLightTheme;
-  if (luminance > HYSTERESIS_HIGH) return true;
-  if (luminance < HYSTERESIS_LOW) return false;
-  return currentObsidian;
+  return requireCanvasClientDelegates().resolveAdaptiveObsidian(
+    luminance ?? Number.NaN,
+    currentObsidian,
+    fallbackLightTheme,
+  );
 }
 
 function f32(buf: Float32Array, idx: number, fallback = 0): number {
