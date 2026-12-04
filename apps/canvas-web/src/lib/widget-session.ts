@@ -143,7 +143,7 @@ function commitSnapshotIfNeeded(
     deps.updateWidgetRuntime({ nodeId: widget.node_id, snapshotDataUrl: captured });
     return;
   }
-  if (state.sessionSnapshotSet || triggerAsyncRasterCapture(deps, state, widget)) return;
+  if (state.sessionSnapshotSet || triggerAsyncRasterCapture(deps, state, widget) || hasWidgetSnapshot(widget)) return;
   const snap = synthesizeWidgetSnapshotDataUrl({
     title: widget.title ?? widget.bundle_id,
     summary: widget.summary,

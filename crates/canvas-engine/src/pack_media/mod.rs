@@ -4,7 +4,10 @@
 
 mod cache;
 
-pub(crate) use cache::{ImageAssetDedup, WidgetMetaCache, finalize_image_assets_epoch, fnv1a_str};
+pub(crate) use cache::{
+    ImageAssetDedup, WidgetMetaCache, finalize_image_assets_epoch, fnv1a_str,
+    is_safe_raster_snapshot_url,
+};
 pub use cache::{ImageAssetDescriptor, ImageAssetKind};
 
 use crate::frame::{

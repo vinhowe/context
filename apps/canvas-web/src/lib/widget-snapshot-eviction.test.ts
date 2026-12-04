@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { VisibleWidget, WidgetRuntimeCommit } from "./wasm/widget-types.ts";
+import { hasWidgetSnapshot, type VisibleWidget, type WidgetRuntimeCommit } from "./wasm/widget-types.ts";
 import { createWidgetController, widgetRequiresLiveCapture } from "./widget-session.ts";
 
 function makeWebglWidget(overrides: Partial<VisibleWidget> = {}): VisibleWidget {
@@ -122,5 +122,55 @@ void describe("widget snapshot capture and zoom-out eviction", () => {
     for (let i = 0; i < 4; i++) await Promise.resolve();
     assert.equal(committed.length, 1);
     assert.equal(committed[0]?.snapshotDataUrl, "data:image/webp;base64,UklGRkY8A");
+  });
+
+  void it("upgrades synthetic SVG placeholders to WebP on idle and preserves existing WebP snapshots on deactivate", async () => {
+    const svgSnap = "data:image/svg+xml;charset=utf-8,%3Csvg%2F%3E";
+    const webpSnap = "data:image/webp;base64,UklGRkY8A";
+    assert.equal(hasWidgetSnapshot({ has_snapshot: false, snapshot_data_url: svgSnap }), false);
+    assert.equal(hasWidgetSnapshot({ has_snapshot: false, snapshot_data_url: webpSnap }), true);
+
+    const committed: WidgetRuntimeCommit[] = [];
+    const widget = makeWebglWidget({ node_id: "w_bh", snapshot_data_url: svgSnap, has_snapshot: false });
+    let active: VisibleWidget | null = null;
+    let canLiveCapture = true;
+
+    const ctrl = createWidgetController({
+      readVisibleWidgets: () => [widget],
+      readActiveWidgetSession: () => active,
+      beginWidgetInteractionAt: () => {
+        active = { ...widget, is_interacting: true };
+        return active;
+      },
+      endWidgetInteraction: () => {
+        active = null;
+      },
+      updateWidgetState: () => true,
+      updateWidgetRuntime: (commit) => {
+        committed.push(commit);
+        if (commit.snapshotDataUrl) {
+          widget.snapshot_data_url = commit.snapshotDataUrl;
+          widget.has_snapshot = hasWidgetSnapshot({ snapshot_data_url: commit.snapshotDataUrl });
+        }
+        return true;
+      },
+      captureLiveSnapshot: () => (canLiveCapture ? Promise.resolve(webpSnap) : null),
+      onWidgetsUpdated: () => undefined,
+      onCommitUi: () => undefined,
+    });
+
+    // Synthetic SVG placeholder gets upgraded to WebP on idle.
+    ctrl.refresh();
+    ctrl.noteIdle();
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+    assert.equal(committed.length, 1);
+    assert.equal(widget.snapshot_data_url, webpSnap);
+
+    // Activating & deactivating without live capture must NOT overwrite the existing WebP with a synthetic SVG.
+    canLiveCapture = false;
+    assert.equal(ctrl.activateAt(100, 100), true);
+    ctrl.deactivate();
+    assert.equal(committed.length, 1);
+    assert.equal(widget.snapshot_data_url, webpSnap);
   });
 });

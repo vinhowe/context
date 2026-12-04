@@ -28,9 +28,14 @@ export function hasWidgetHtml(w: Pick<VisibleWidget, "html_hash" | "html">): boo
   return (typeof w.html_hash === "number" && w.html_hash > 0) || Boolean(w.html?.trim());
 }
 
-/** True when a projected widget already has a safe snapshot persisted in Rust. */
+const RASTER_SNAPSHOT_PREFIX = /^data:image\/(?:png|jpeg|webp|avif);base64,/i;
+
+/** True when a projected widget already has a renderable raster snapshot persisted in Rust. */
 export function hasWidgetSnapshot(w: Pick<VisibleWidget, "has_snapshot" | "snapshot_data_url">): boolean {
-  return w.has_snapshot === true || Boolean(w.snapshot_data_url);
+  return (
+    w.has_snapshot === true ||
+    (typeof w.snapshot_data_url === "string" && RASTER_SNAPSHOT_PREFIX.test(w.snapshot_data_url))
+  );
 }
 
 export interface WidgetRuntimeCommit {

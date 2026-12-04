@@ -326,7 +326,7 @@ fn project_visible_widget(
                 .and_then(|s| (!s.trim().is_empty()).then(|| crate::pack_media::fnv1a_str(s)));
             let hs = snapshot_data_url
                 .as_deref()
-                .is_some_and(is_safe_widget_snapshot_url);
+                .is_some_and(crate::pack_media::is_safe_raster_snapshot_url);
             (hh, hs)
         },
         |mut rt| {

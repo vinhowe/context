@@ -174,6 +174,24 @@ fn widget_snapshot_descriptor_omits_data_url_blob_and_exposes_53bit_hash_and_laz
 }
 
 #[test]
+fn synthetic_svg_widget_snapshot_reports_has_snapshot_false_until_raster_replaces_it() {
+    let mut engine = CanvasEngine::new(BoardId("w-svg-snap".to_owned()));
+    let wid = make_counter_widget(&mut engine);
+    let svg_url = "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%2F%3E";
+    assert!(engine.update_widget_runtime(&wid, Some(svg_url.to_owned()), None));
+
+    let visible_svg = engine.visible_widgets(Vec2::new(1280.0, 800.0));
+    assert_eq!(visible_svg.len(), 1);
+    assert!(!visible_svg[0].has_snapshot);
+
+    let webp_url = "data:image/webp;base64,UklGRkY8A";
+    assert!(engine.update_widget_runtime(&wid, Some(webp_url.to_owned()), None));
+    let visible_webp = engine.visible_widgets(Vec2::new(1280.0, 800.0));
+    assert_eq!(visible_webp.len(), 1);
+    assert!(visible_webp[0].has_snapshot);
+}
+
+#[test]
 fn untrusted_widget_projects_flag_and_skips_same_origin_html_in_canvas_packing() {
     let mut engine = CanvasEngine::new(BoardId("w-untrusted".to_owned()));
     engine.set_html_in_canvas_enabled(true);

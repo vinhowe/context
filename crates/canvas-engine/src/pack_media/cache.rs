@@ -207,7 +207,7 @@ impl WidgetMetaCache {
             return cached;
         }
         let html_hash = html.and_then(|raw| (!raw.trim().is_empty()).then(|| fnv1a_str(raw)));
-        let has_snapshot = snapshot_data_url.is_some_and(is_safe_widget_snapshot_url);
+        let has_snapshot = snapshot_data_url.is_some_and(is_safe_raster_snapshot_url);
         let entry = (html_hash, has_snapshot);
         self.entries.insert(node_id.to_owned(), entry);
         entry
