@@ -1,6 +1,8 @@
 // Which windows have the side panel open (panel.ts stays connected while it's open), for the watched
 // sites, which stay covered until it is (gate.ts); opening it, from the cover's button or the toolbar
 // icon; and passing it the pages worth a link (sawPage).
+import { HUB_HTTP_URL } from "./config";
+
 const open = new Set<number>();
 
 chrome.runtime.onConnect.addListener((port) => {
@@ -20,7 +22,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 function tellHub(url: string, title: string, said: unknown): void {
   if (!isRecord(said) || (typeof said.description !== "string" && typeof said.image !== "string")) return;
   const body = { url, title, description: said.description, image: said.image };
-  fetch("http://neutron:9330/preview", {
+  fetch(`${HUB_HTTP_URL}/preview`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),

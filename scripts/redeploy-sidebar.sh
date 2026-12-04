@@ -8,8 +8,11 @@ NOW=0
 if [ "${1:-}" = "--now" ]; then
   NOW=1
 fi
-REMOTE=photon
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=scripts/lib/load-env.sh
+source "${ROOT}/scripts/lib/load-env.sh"
+context_load_env "${ROOT}"
+REMOTE="${DEPLOY_MAC_HOST:?Set DEPLOY_MAC_HOST in .env}"
 SHA="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo "")"
 BRANCH="$(git -C "$ROOT" symbolic-ref --short HEAD 2>/dev/null || git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"

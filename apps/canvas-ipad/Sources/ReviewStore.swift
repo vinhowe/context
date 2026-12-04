@@ -25,7 +25,10 @@ enum ReviewSyncState: Equatable, Sendable {
 @MainActor
 @Observable
 final class ReviewStore {
-  static let defaultHubURL = "https://neutron.tailnet.ts.net:9430"
+  static let defaultHubURL: String = {
+    let raw = (Bundle.main.object(forInfoDictionaryKey: "CanvasDefaultHubURL") as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    return raw.isEmpty ? "http://127.0.0.1:9330" : raw
+  }()
   private static let hubDefaultsKey = "context.review.hubURL"
 
   var reviewMode: Bool = false

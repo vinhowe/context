@@ -17,7 +17,7 @@ const USAGE = [
   "Canvas profiling & A/B optimization loop:",
   "  1. Baseline:  pnpm perf --board <id>   (or open ?board=dev:perf-stress / ?board=dev:perf-stress-mega)",
   "  2. Live HUD:  window.__canvasPerf.summary() / .snapshot() / .hitches() + window.__canvasGpu()",
-  "  3. A/B slot:  just canvas-dev-use <worktree> --build   (swap canvas-dev.example.test to this worktree)",
+  "  3. A/B slot:  just canvas-dev-use <worktree> --build   (swap canvas-dev.tailnet.ts.net to this worktree)",
   "  4. Drive/CDP: node scripts/cdp.ts <port> ... on photon, or interact on physical iPad",
   "  5. Compare:   pnpm perf --board <id>   (beacons auto-flush on idle to /api/perf)",
 ].join("\n");

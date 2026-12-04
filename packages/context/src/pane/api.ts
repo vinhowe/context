@@ -6,16 +6,17 @@
 // what's the Mac's alone (the screen, the window, notifications) is quietly nothing.
 import type { SidebarApi } from "../../../../apps/sidebar/src/preload/index";
 import type { Pushes, SidebarStatus, StoreOptions } from "$shared/ipc";
+import { HUB_HTTP_URL, HUB_WS_URL } from "../config";
 import { storeAsset } from "./assets";
 import { previewOf } from "./preview";
 
-const HUB = "http://neutron:9330";
+const HUB = HUB_HTTP_URL;
 
 /** The real store ("prod", as the Mac's is named), this browser's own copy of it. */
 const STORE: StoreOptions = {
   device: "chrome-panel",
   store: "prod",
-  hub: "ws://neutron:9330/sync",
+  hub: HUB_WS_URL,
   storage: "opfs",
 };
 

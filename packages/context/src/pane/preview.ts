@@ -1,7 +1,9 @@
 // A link's preview, from the hub's cache (hub/src/previews.ts: GET /preview?url=), for the panes:
 // the icon before a link, a link's title, and the off-ramp's cards. Pictures come back as data URLs:
 // a page Context draws on (an https site) can't show the hub's plain-http ones. Asked once each.
-const HUB = "http://neutron:9330";
+import { HUB_HTTP_URL } from "../config";
+
+const HUB = HUB_HTTP_URL;
 /** Pictures larger than this aren't shown on a card (they'd crawl through the messages). */
 const MAX_IMAGE = 800 * 1024;
 

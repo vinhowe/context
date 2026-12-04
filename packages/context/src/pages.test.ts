@@ -66,7 +66,6 @@ describe("pages worth keeping a link to", () => {
       "https://www.youtube.com/results?search_query=a",
       "https://www.instagram.com/natgeo/",
       "https://www.linkedin.com/feed/",
-      "https://rag.example.test/",
       "https://news.ycombinator.com/",
     ];
     const not = ["https://www.youtube.com/watch?v=a", "https://x.com/DarioAmodei/status/1834", "https://example.com/"];

@@ -3,7 +3,9 @@
 // it holds; a picture in an entry (`![](asset:<name>)`, which the sidebar's md.ts draws as
 // `asset://<name>`, the Mac's own scheme) is drawn from there.
 
-const HUB = "http://neutron:9330";
+import { HUB_HTTP_URL } from "../config";
+
+const HUB = HUB_HTTP_URL;
 /** The most a picture pasted may be (bytes), as on the Mac. */
 const MAX = 25 * 1024 * 1024;
 

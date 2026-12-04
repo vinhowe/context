@@ -7,12 +7,10 @@ import adapter from "@sveltejs/adapter-static";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(here, "../..");
-const CANVAS_SERVER = process.env.CANVAS_SERVER_URL ?? "http://127.0.0.1:4511";
-const ISSUES_HUB = process.env.CONTEXT_HUB_URL ?? process.env.NOTE_HUB_URL ?? "http://127.0.0.1:9330";
 const readGit = (args: string[]): string => {
   try {
     return execFileSync("git", args, {
@@ -24,6 +22,22 @@ const readGit = (args: string[]): string => {
     return "";
   }
 };
+const primaryRoot = (() => {
+  const common = readGit(["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+  return common ? dirname(common) : REPO_ROOT;
+})();
+const repoEnv = { ...loadEnv("", primaryRoot, ""), ...loadEnv("", REPO_ROOT, "") };
+const allowedHosts = [
+  ...new Set([
+    ".ts.net",
+    ...(process.env.CANVAS_ALLOWED_HOSTS ?? repoEnv.CANVAS_ALLOWED_HOSTS ?? "")
+      .split(",")
+      .map((h) => h.trim())
+      .filter(Boolean),
+  ]),
+];
+const CANVAS_SERVER = process.env.CANVAS_SERVER_URL ?? "http://127.0.0.1:4511";
+const ISSUES_HUB = process.env.CONTEXT_HUB_URL ?? process.env.NOTE_HUB_URL ?? "http://127.0.0.1:9330";
 const firstNonEmpty = (...values: (string | undefined)[]): string => {
   for (const v of values) {
     const trimmed = v?.trim();
@@ -69,7 +83,7 @@ export default defineConfig({
     },
   },
   server: {
-    allowedHosts: [".ts.net", ".example.test"],
+    allowedHosts,
     fs: {
       allow: [REPO_ROOT],
     },

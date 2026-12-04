@@ -20,9 +20,13 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=scripts/lib/load-env.sh
+source "${REPO_ROOT}/scripts/lib/load-env.sh"
+context_load_env "${REPO_ROOT}"
+MAC_HOST="${DEPLOY_MAC_HOST:?Set DEPLOY_MAC_HOST in .env}"
 REMOTE_DIR="dev/canvas-ipad-build"
-BUNDLE_ID="dev.vin.canvas.dev"
-PREFERRED_UDID="00000000-0000-0000-0000-000000000000"
+BUNDLE_ID="${IOS_BUNDLE_ID_DEV:-com.example.context.canvas.dev}"
+PREFERRED_UDID="${IPAD_SIM_UDID:-}"
 
 SCENE="default"
 QUERY=""
@@ -160,7 +164,7 @@ source "${REPO_ROOT}/scripts/lib/photon-ipad-lock.sh"
 REMOTE_DIR_TMP="/tmp/canvas-ipad-shots-$$-$(date +%s)"
 
 cleanup_local() {
-  ssh -o BatchMode=yes photon "rm -rf '${REMOTE_DIR_TMP}'" 2>/dev/null || true
+  ssh -o BatchMode=yes "${MAC_HOST}" "rm -rf '${REMOTE_DIR_TMP}'" 2>/dev/null || true
   photon_ipad_release_lock
 }
 trap cleanup_local EXIT INT TERM HUP
@@ -180,7 +184,7 @@ echo "[shot-ipad] Capturing ${#SCENES[@]} headless iPad screenshot(s) (scenes=${
 
 q() { printf '%q' "$1"; }
 
-ssh -o BatchMode=yes photon "bash -s -- $(q "$REMOTE_DIR") $(q "$BUNDLE_ID") $(q "$PREFERRED_UDID") $(q "$DEVICE_UDID") $(q "$SCENES_CSV") $(q "$QUERY") $(q "$APPEARANCE") $(q "$DOCK") $(q "$REMOTE_DIR_TMP") $(q "$SETTLE_SECS")" <<'REMOTE_EOF'
+ssh -o BatchMode=yes "${MAC_HOST}" "bash -s -- $(q "$REMOTE_DIR") $(q "$BUNDLE_ID") $(q "$PREFERRED_UDID") $(q "$DEVICE_UDID") $(q "$SCENES_CSV") $(q "$QUERY") $(q "$APPEARANCE") $(q "$DOCK") $(q "$REMOTE_DIR_TMP") $(q "$SETTLE_SECS")" <<'REMOTE_EOF'
 set -euo pipefail
 
 REMOTE_DIR="$1"
@@ -308,8 +312,8 @@ REMOTE_EOF
 
 for i in "${!OUT_PATHS[@]}"; do
   OUT_P="${OUT_PATHS[$i]}"
-  scp -o BatchMode=yes -q "photon:${REMOTE_DIR_TMP}/shot-${i}.png" "$OUT_P"
+  scp -o BatchMode=yes -q "${MAC_HOST}:${REMOTE_DIR_TMP}/shot-${i}.png" "$OUT_P"
   BYTES="$(wc -c < "$OUT_P" | tr -d ' ')"
   echo "[shot-ipad] Saved ${OUT_P} (${BYTES} bytes)"
 done
-ssh -o BatchMode=yes photon "rm -rf '${REMOTE_DIR_TMP}'" 2>/dev/null || true
+ssh -o BatchMode=yes "${MAC_HOST}" "rm -rf '${REMOTE_DIR_TMP}'" 2>/dev/null || true

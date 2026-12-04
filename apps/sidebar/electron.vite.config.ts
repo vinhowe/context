@@ -10,7 +10,7 @@ const repoRoot = resolve(__dirname, "../..");
 const shared = resolve(__dirname, "src/shared");
 const catalogPath = resolve(repoRoot, "copy/catalog.toml");
 const canvasWasmEntry = resolve(repoRoot, "crates/canvas-wasm/pkg/canvas_wasm.js");
-const canvasServer = process.env.CANVAS_SERVER_URL ?? "https://canvas-dev.example.test";
+const canvasServer = process.env.CANVAS_SERVER_URL ?? "http://127.0.0.1:4511";
 const readGit = (args: string[]): string => {
   try {
     return execFileSync("git", args, {

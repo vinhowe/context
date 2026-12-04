@@ -291,7 +291,7 @@ describe("hub deployments & git-ancestry verify status", () => {
       });
 
     // Canonical Tailscale HTTPS origin updates canvas-web cleanly.
-    const canonical = await postWithOrigin({ app: "canvas-web", runningSha: c4 }, "https://canvas-dev.example.test");
+    const canonical = await postWithOrigin({ app: "canvas-web", runningSha: c4 }, "https://canvas-dev.tailnet.ts.net");
     expect(canonical.status).toBe(200);
     expect(await canonical.json()).toMatchObject({ ok: true, deployment: { app: "canvas-web", runningSha: c4 } });
 

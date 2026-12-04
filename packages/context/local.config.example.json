@@ -1,0 +1,5 @@
+{
+  "hubHttpUrl": "http://127.0.0.1:9330",
+  "hubWsUrl": "ws://127.0.0.1:9330/sync",
+  "extraSites": [{ "app": "Example", "hosts": ["example.test"], "match": "https://example.test/*" }]
+}

@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Context, the Chrome extension: the way off the sites that pull you in, and the threads beside them.",
   "scripts": {
-    "build": "vite build && CONTEXT_SCRIPT=content vite build && CONTEXT_SCRIPT=watch vite build",
+    "build": "vite build && CONTEXT_SCRIPT=content vite build",
     "test": "vitest run --since-last-run",
     "test:all": "vitest run",
     "typecheck": "svelte-check --tsconfig ./tsconfig.json --tsgo --incremental"

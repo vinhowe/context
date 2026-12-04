@@ -99,7 +99,7 @@ Because Rust owns the scene graph, exact screen-space bounding boxes, Markdown/L
 | **Commit-over-commit telemetry** | `pnpm perf --help`, `scripts/perf-report.ts`, `apps/canvas-server/src/perf.rs` | Query `GET /api/perf/summary` by `--board`, `--platform`, and `--commit` (`hitch ms/s`, `p95`, `wasm`, `gpu`, `gpuExec`, LoAF script, pass breakdown). |
 | **In-page frame & GPU profiler** | `apps/canvas-web/src/lib/perf-profiler.ts`, `apps/canvas-web/src/lib/gpu/gpu-pass-profiler.ts` | Live `window.__canvasPerf` (`.summary()`, `.snapshot()`, `.hitches()`) + `window.__canvasGpu()` WebGPU timestamp-query pass timings; auto-flushes beacons on idle. |
 | **Virtual stress boards** | `apps/canvas-web/src/lib/dev-stress-board.ts` | Ephemeral `?board=dev:perf-stress` and `?board=dev:perf-stress-mega` boards for repeatable dense-scene stress runs without polluting SQLite. |
-| **Live hardware A/B slot** | `scripts/canvas-dev-use.sh`, `scripts/cdp.ts` | Swap `canvas-dev.example.test` to a worktree (`just canvas-dev-use <worktree> --build`), exercise on `photon` / physical iPad, and compare commits via `pnpm perf`. |
+| **Live hardware A/B slot** | `scripts/canvas-dev-use.sh`, `scripts/cdp.ts` | Swap `canvas-dev.tailnet.ts.net` to a worktree (`just canvas-dev-use <worktree> --build`), exercise on `photon` / physical iPad, and compare commits via `pnpm perf`. |
 
 ---
 

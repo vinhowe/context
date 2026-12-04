@@ -114,13 +114,8 @@ fn load_config() -> Result<ServerConfig, String> {
         );
     }
     let agent_token = env_non_empty("CANVAS_AGENT_TOKEN");
-    let default_share_origin = match env {
-        AppEnv::Prod => "https://share.example.test",
-        AppEnv::Dev => "https://share-dev.example.test",
-    };
     let share = ShareConfig {
-        share_origin: env_non_empty("CANVAS_SHARE_ORIGIN")
-            .unwrap_or_else(|| default_share_origin.to_owned()),
+        share_origin: env_non_empty("CANVAS_SHARE_ORIGIN").unwrap_or_default(),
         active_kid: env_non_empty("CANVAS_SHARE_KID").unwrap_or_else(|| "k1".to_owned()),
         signing_key_b64: env_non_empty("CANVAS_SHARE_SIGNING_KEY"),
         kv_account_id: env_non_empty("CANVAS_CF_ACCOUNT_ID"),

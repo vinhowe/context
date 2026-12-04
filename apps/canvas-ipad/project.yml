@@ -1,6 +1,6 @@
 name: CanvasIPad
 options:
-  bundleIdPrefix: dev.vin
+  bundleIdPrefix: com.example.context
   deploymentTarget:
     iOS: "26.0"
   usesTabs: false
@@ -12,6 +12,12 @@ configs:
   Release-Dev: release
   Debug-Prod: debug
   Release-Prod: release
+
+configFiles:
+  Debug-Dev: Configs/Base.xcconfig
+  Release-Dev: Configs/Base.xcconfig
+  Debug-Prod: Configs/Base.xcconfig
+  Release-Prod: Configs/Base.xcconfig
 
 targets:
   CanvasIPad:
@@ -35,6 +41,8 @@ targets:
         BuildCommit: "$(BUILD_COMMIT)"
         BuildBranch: "$(BUILD_BRANCH)"
         BuildDirty: "$(BUILD_DIRTY)"
+        CanvasDefaultWsURL: "$(CANVAS_DEFAULT_WS_URL)"
+        CanvasDefaultHubURL: "$(CANVAS_DEFAULT_HUB_URL)"
     settings:
       base:
         BUILD_COMMIT: ""
@@ -43,7 +51,6 @@ targets:
         PRODUCT_MODULE_NAME: CanvasIPad
         TARGETED_DEVICE_FAMILY: "2"
         SWIFT_VERSION: "6.0"
-        DEVELOPMENT_TEAM: YOUR_TEAM_ID
         CODE_SIGN_STYLE: Automatic
         SWIFT_OBJC_BRIDGING_HEADER: Sources/CanvasBridgingHeader.h
         HEADER_SEARCH_PATHS:
@@ -65,16 +72,16 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
       configs:
         Debug-Dev:
-          PRODUCT_BUNDLE_IDENTIFIER: dev.vin.canvas.dev
+          PRODUCT_BUNDLE_IDENTIFIER: "$(CANVAS_BUNDLE_ID_PREFIX).canvas.dev"
           PRODUCT_NAME: Context
         Release-Dev:
-          PRODUCT_BUNDLE_IDENTIFIER: dev.vin.canvas.dev
+          PRODUCT_BUNDLE_IDENTIFIER: "$(CANVAS_BUNDLE_ID_PREFIX).canvas.dev"
           PRODUCT_NAME: Context
         Debug-Prod:
-          PRODUCT_BUNDLE_IDENTIFIER: dev.vin.canvas
+          PRODUCT_BUNDLE_IDENTIFIER: "$(CANVAS_BUNDLE_ID_PREFIX).canvas"
           PRODUCT_NAME: Context
         Release-Prod:
-          PRODUCT_BUNDLE_IDENTIFIER: dev.vin.canvas
+          PRODUCT_BUNDLE_IDENTIFIER: "$(CANVAS_BUNDLE_ID_PREFIX).canvas"
           PRODUCT_NAME: Context
 
   CanvasIPadTests:
@@ -88,7 +95,6 @@ targets:
       base:
         TARGETED_DEVICE_FAMILY: "2"
         SWIFT_VERSION: "6.0"
-        DEVELOPMENT_TEAM: YOUR_TEAM_ID
         CODE_SIGN_STYLE: Automatic
         HEADER_SEARCH_PATHS:
           - "$(inherited)"
@@ -116,7 +122,6 @@ targets:
       base:
         TARGETED_DEVICE_FAMILY: "2"
         SWIFT_VERSION: "6.0"
-        DEVELOPMENT_TEAM: YOUR_TEAM_ID
         CODE_SIGN_STYLE: Automatic
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: CanvasIPad

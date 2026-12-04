@@ -914,7 +914,7 @@ mod tests {
         assert!(is_allowed_live_frame_url("http://localhost:5175"));
         assert!(is_allowed_live_frame_url("http://127.0.0.1:3000/app"));
         assert!(is_allowed_live_frame_url("http://[::1]:8080/"));
-        assert!(is_allowed_live_frame_url("https://canvas-dev.example.test"));
+        assert!(is_allowed_live_frame_url("https://canvas.example.test"));
         assert!(!is_allowed_live_frame_url("http://example.com"));
         assert!(!is_allowed_live_frame_url("file:///etc/passwd"));
         assert!(!is_allowed_live_frame_url("javascript:alert(1)"));

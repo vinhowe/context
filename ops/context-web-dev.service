@@ -1,5 +1,5 @@
 [Unit]
-Description=Context Dev Web (127.0.0.1:5175 -> canvas-dev.example.test)
+Description=Context Dev Web (127.0.0.1:5175 -> canvas-dev.tailnet.ts.net)
 After=network-online.target context-server-dev.service
 
 [Service]

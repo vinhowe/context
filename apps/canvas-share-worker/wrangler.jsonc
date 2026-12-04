@@ -1,6 +1,9 @@
+// Template Cloudflare Worker configuration for local dev (`wrangler dev`).
+// For production deploys, copy to `wrangler.local.jsonc` (gitignored), fill in your custom domain,
+// KV namespace ID, and origin host, then run `wrangler deploy -c wrangler.local.jsonc`.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "canvas-share-dev",
+  "name": "canvas-share",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-27",
   "compatibility_flags": ["global_fetch_strictly_public"],
@@ -14,7 +17,7 @@
   },
   "routes": [
     {
-      "pattern": "share-dev.example.test",
+      "pattern": "share.example.test",
       "custom_domain": true,
     },
   ],

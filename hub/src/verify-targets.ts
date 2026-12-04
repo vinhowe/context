@@ -25,10 +25,21 @@ function parseOriginUrl(raw: string): URL | null {
   }
 }
 
+function configuredCanonicalHostSuffixes(): readonly string[] {
+  const raw = process.env.CONTEXT_CANONICAL_HOST_SUFFIXES?.trim();
+  const extra = raw
+    ? raw
+        .split(",")
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean)
+    : [];
+  return [".ts.net", ...extra];
+}
+
 function isCanonicalHttpsOrigin(url: URL): boolean {
   const defaultPort = url.port === "" || url.port === "443";
   const host = url.hostname.toLowerCase();
-  return defaultPort && (host.endsWith(".example.test") || host.endsWith(".ts.net"));
+  return defaultPort && configuredCanonicalHostSuffixes().some((suffix) => host.endsWith(suffix));
 }
 
 function isCanonicalLoopbackOrigin(url: URL, canonicalWebPorts: ReadonlySet<string>): boolean {

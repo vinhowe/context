@@ -1,12 +1,12 @@
 // Where this Mac's sidebar keeps what's its own (assets, usage, what's kept of the screen), and the
-// hub it syncs with: neutron's. A test's data dir (SIDEBAR_DATA) is a place of its own, synced only
-// with SIDEBAR_HUB.
+// hub / canvas server it syncs with (configured via SIDEBAR_HUB and CANVAS_SERVER_URL, e.g. in
+// ~/.context.env). A test's data dir (SIDEBAR_DATA) is a place of its own.
 import { hostname } from "node:os";
 import { join } from "node:path";
 import type { StoreOptions } from "$shared/ipc";
 
-const HUB = "ws://neutron:9330/sync";
-const CANVAS_SERVER = "https://canvas-dev.example.test";
+const DEFAULT_HUB = "";
+const DEFAULT_CANVAS_SERVER = "";
 
 export interface Place {
   /** A test's data dir (SIDEBAR_DATA). */
@@ -35,8 +35,8 @@ export function placeOf(dirs: { userData: string; logs: string }, env = process.
     test: false,
     data: dirs.userData,
     usage: join(dirs.logs, "usage"),
-    hub: env.SIDEBAR_HUB ?? HUB,
-    canvasServer: env.CANVAS_SERVER_URL ?? CANVAS_SERVER,
+    hub: env.SIDEBAR_HUB ?? DEFAULT_HUB,
+    canvasServer: env.CANVAS_SERVER_URL ?? DEFAULT_CANVAS_SERVER,
   };
 }
 

@@ -76,8 +76,9 @@ PY_EOF
   local out_fifo="${_PHOTON_LOCK_TMPDIR}/out.fifo"
   mkfifo "$in_fifo" "$out_fifo"
 
+  local remote_host="${DEPLOY_MAC_HOST:-photon}"
   # Fork ssh BEFORE opening FD 9 so the parent shell is the SOLE writer of in_fifo.
-  ssh -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 photon \
+  ssh -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "${remote_host}" \
     "python3 -u -c 'import base64,sys; exec(base64.b64decode(sys.argv[1]).decode())' ${py_b64} ${lock_b64} ${holder_b64}" \
     <"$in_fifo" >"$out_fifo" &
   _PHOTON_LOCK_SSH_PID=$!

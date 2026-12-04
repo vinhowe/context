@@ -1,0 +1,7 @@
+// Copy to Local.xcconfig (gitignored) to override Apple signing team and default server URLs.
+// Note: use `:/$()/` instead of `://` because `//` starts a comment in xcconfig files.
+
+DEVELOPMENT_TEAM = YOUR_APPLE_TEAM_ID
+CANVAS_BUNDLE_ID_PREFIX = com.example.context
+CANVAS_DEFAULT_WS_URL = wss:/$()/your-host.tailnet.ts.net:6175
+CANVAS_DEFAULT_HUB_URL = https:/$()/your-host.tailnet.ts.net:9430

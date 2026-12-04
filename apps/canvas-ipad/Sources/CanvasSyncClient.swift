@@ -182,9 +182,9 @@ final class CanvasSyncClient {
   }
 
   nonisolated static func serverBaseString() -> String {
-    let custom = UserDefaults.standard.string(forKey: "canvas_server_ws_url")?
-      .trimmingCharacters(in: .whitespacesAndNewlines)
-    let base = (custom?.isEmpty == false ? custom! : "wss://neutron.tailnet.ts.net:6175")
+    let custom = UserDefaults.standard.string(forKey: "canvas_server_ws_url")?.trimmingCharacters(in: .whitespacesAndNewlines)
+    let fallback = (Bundle.main.object(forInfoDictionaryKey: "CanvasDefaultWsURL") as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+    let base = custom?.isEmpty == false ? custom! : (fallback?.isEmpty == false ? fallback! : "ws://127.0.0.1:4511")
     return base.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
   }
 

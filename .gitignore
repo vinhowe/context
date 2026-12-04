@@ -34,3 +34,10 @@ apps/canvas-ipad/Build/
 .claude/*
 !.claude/settings.json
 .env
+.env.*
+!.env.example
+apps/canvas-ipad/Configs/Local.xcconfig
+apps/canvas-share-worker/wrangler.local.jsonc
+apps/canvas-share-worker/.dev.vars
+apps/canvas-share-worker/.wrangler/
+packages/context/local.config.json

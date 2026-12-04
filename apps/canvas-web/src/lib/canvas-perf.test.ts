@@ -186,17 +186,20 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
   });
 
   void it("resolves dev defaults, localStorage overrides, and spike bar colors", () => {
-    assert.equal(isPerfHudDevEnvironment({ dev: true, hostname: "canvas.example.test" }), true);
-    assert.equal(isPerfHudDevEnvironment({ dev: false, hostname: "canvas-dev.example.test" }), true);
+    assert.equal(isPerfHudDevEnvironment({ dev: true, hostname: "ctx.example.test" }), true);
+    assert.equal(isPerfHudDevEnvironment({ dev: false, hostname: "ctx-dev.example.test" }), true);
     assert.equal(isPerfHudDevEnvironment({ dev: false, hostname: "localhost" }), true);
-    assert.equal(isPerfHudDevEnvironment({ dev: false, hostname: "", apiBaseUrl: "https://canvas-dev.example.test" }), true);
+    assert.equal(
+      isPerfHudDevEnvironment({ dev: false, hostname: "", apiBaseUrl: "https://ctx-dev.example.test" }),
+      true,
+    );
     assert.equal(
       isPerfHudDevEnvironment({
         dev: false,
         hostname: "sidebar",
         protocol: "https:",
         apiBaseUrl: "/canvas-proxy",
-        wsBaseUrl: "wss://canvas-dev.example.test",
+        wsBaseUrl: "wss://ctx-dev.example.test",
       }),
       true,
     );
@@ -204,9 +207,9 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     assert.equal(
       isPerfHudDevEnvironment({
         dev: false,
-        hostname: "canvas.example.test",
+        hostname: "ctx.example.test",
         protocol: "https:",
-        apiBaseUrl: "https://canvas.example.test",
+        apiBaseUrl: "https://ctx.example.test",
       }),
       false,
     );

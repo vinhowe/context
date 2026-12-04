@@ -392,7 +392,7 @@ private struct ReviewDrawerSheet: View {
   private var syncTab: some View {
     Form {
       Section("context-hub Endpoint") {
-        TextField("https://neutron.tailnet.ts.net:9430", text: Bindable(review).hubURL)
+        TextField("https://hub.tailnet.ts.net:9430", text: Bindable(review).hubURL)
           .textInputAutocapitalization(.never)
           .autocorrectionDisabled()
           .font(.system(size: 14).monospaced())

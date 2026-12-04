@@ -1,6 +1,7 @@
 // Pages worth keeping a link to from Scrolling (the user: a video watched, a post looked at): a
 // YouTube video or short, an X post, an Instagram post, reel, video or story. Each by its address with only what says which it is (no
 // timestamps, playlists or trackers), and its title without the site's name and unread count.
+import { EXTRA_SITES } from "./config";
 
 /** A YouTube video or short, by its id. */
 function youTube(u: URL): string | null {
@@ -67,8 +68,8 @@ const RAMPED = new Set([
   "youtube.com",
   "instagram.com",
   "linkedin.com",
-  "rag.example.test",
   "news.ycombinator.com",
+  ...EXTRA_SITES.flatMap((s) => s.hosts),
 ]);
 
 const hostOf = (href: string): string | null => {

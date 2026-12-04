@@ -1,0 +1,10 @@
+// Shared defaults for open-source CanvasIPad builds.
+// Copy Local.xcconfig.example -> Local.xcconfig (gitignored) for local signing & server endpoints.
+// Note: `:/$()/` escapes `//` in xcconfig URL values so Xcode does not treat it as a comment.
+
+DEVELOPMENT_TEAM =
+CANVAS_BUNDLE_ID_PREFIX = com.example.context
+CANVAS_DEFAULT_WS_URL = ws:/$()/127.0.0.1:4511
+CANVAS_DEFAULT_HUB_URL = http:/$()/127.0.0.1:9330
+
+#include? "Local.xcconfig"

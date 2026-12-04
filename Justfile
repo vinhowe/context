@@ -74,7 +74,7 @@ restart-context-dev:
     cargo build -p canvas-server
     systemctl --user restart context-server-dev.service
 
-# Switch the live canvas-dev.example.test workbench slot to main or a worktree (with isolated SQLite DB)
+# Switch the live canvas-dev.tailnet.ts.net workbench slot to main or a worktree (with isolated SQLite DB)
 canvas-dev-use target="status" *flags="":
     bash scripts/canvas-dev-use.sh "{{target}}" {{flags}}
 

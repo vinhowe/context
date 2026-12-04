@@ -55,7 +55,7 @@ export interface CanvasPaletteHost {
 export interface CanvasHostConfig {
   /** URL prefix prepended before `/api/*` paths (default `""` for same-origin `/api/*`). */
   apiBaseUrl?: string | undefined;
-  /** Explicit WebSocket base URL (e.g. `wss://canvas-dev.example.test`) when not same-origin. */
+  /** Explicit WebSocket base URL (e.g. `wss://canvas-dev.tailnet.ts.net`) when not same-origin. */
   wsBaseUrl?: string | undefined;
   /** Base URL for the 34 bundled `.ttf` fonts (default `"/assets/fonts"`). */
   fontsBaseUrl?: string | undefined;

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Switch the live canvas-dev.example.test workbench slot (context-server-dev + context-web-dev)
-# between main (/home/user/dev/note-agent) and any git worktree with an isolated SQLite DB.
+# Switch the live Canvas dev workbench slot (context-server-dev + context-web-dev)
+# between main and any git worktree with an isolated SQLite DB.
 #
 # Usage:
 #   scripts/canvas-dev-use.sh status
@@ -8,7 +8,13 @@
 #   scripts/canvas-dev-use.sh <worktree-name|path> [--build]
 set -euo pipefail
 
-MAIN_REPO="${HOME}/dev/note-agent"
+SCRIPT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=scripts/lib/load-env.sh
+source "${SCRIPT_ROOT}/scripts/lib/load-env.sh"
+context_load_env "${SCRIPT_ROOT}"
+
+MAIN_REPO="$(context_primary_repo_root "${SCRIPT_ROOT}")"
+DEV_HOST="${CANVAS_DEV_HOST:-canvas-dev.local}"
 WORKTREE_ROOT="${HOME}/.gemini/antigravity/worktrees/note-agent"
 SYSTEMD_DIR="${HOME}/.config/systemd/user"
 SRV_DROPIN="${SYSTEMD_DIR}/context-server-dev.service.d/slot.conf"
@@ -28,7 +34,7 @@ show_status() {
   local srv_state web_state
   srv_state="$(systemctl --user is-active context-server-dev.service 2>/dev/null || true)"
   web_state="$(systemctl --user is-active context-web-dev.service 2>/dev/null || true)"
-  echo "canvas-dev.example.test workbench slot:"
+  echo "${DEV_HOST} workbench slot:"
   echo "  target:  ${target}"
   echo "  branch:  ${branch}"
   echo "  db dir:  ${db}"

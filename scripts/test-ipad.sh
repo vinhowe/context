@@ -20,12 +20,17 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=scripts/lib/load-env.sh
+source "${REPO_ROOT}/scripts/lib/load-env.sh"
+context_load_env "${REPO_ROOT}"
+PRIMARY_ROOT="$(context_primary_repo_root "${REPO_ROOT}")"
 BUILD_COMMIT="$(git -C "${REPO_ROOT}" rev-parse HEAD 2>/dev/null || echo "")"
 BUILD_BRANCH="$(git -C "${REPO_ROOT}" symbolic-ref --short HEAD 2>/dev/null || git -C "${REPO_ROOT}" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
 BUILD_DIRTY="$(git -C "${REPO_ROOT}" status --porcelain 2>/dev/null | head -n 1 | grep -q . && echo 1 || echo 0)"
+MAC_HOST="${DEPLOY_MAC_HOST:?Set DEPLOY_MAC_HOST in .env}"
 REMOTE_DIR="dev/canvas-ipad-build"
-BUNDLE_ID="dev.vin.canvas.dev"
-PREFERRED_UDID="00000000-0000-0000-0000-000000000000"
+BUNDLE_ID="${IOS_BUNDLE_ID_DEV:-com.example.context.canvas.dev}"
+PREFERRED_UDID="${IPAD_SIM_UDID:-}"
 
 UNIT_ONLY=0
 UI_ONLY=0
@@ -77,25 +82,29 @@ source "${REPO_ROOT}/scripts/lib/photon-ipad-lock.sh"
 trap 'photon_ipad_release_lock' EXIT INT TERM HUP
 photon_ipad_acquire_lock "test-ipad:unit=${UNIT_ONLY}:ui=${UI_ONLY}:only=${#ONLY_SPECS[@]}:skip=${SKIP_BUILD}:keep=${KEEP_SIM}"
 
-ssh -o BatchMode=yes photon "mkdir -p ~/${REMOTE_DIR}/scripts/lib ~/${REMOTE_DIR}/apps/canvas-server ~/${REMOTE_DIR}/apps/canvas-ipad ~/${REMOTE_DIR}/apps/canvas-web/src/lib/gpu ~/${REMOTE_DIR}/apps/sidebar/resources/AppIcon.icon ~/${REMOTE_DIR}/crates ~/${REMOTE_DIR}/copy ~/${REMOTE_DIR}/assets/fonts ~/${REMOTE_DIR}/assets/fallback-fonts"
-rsync -az "${REPO_ROOT}/scripts/lib/ipad-test-helpers.py" "photon:${REMOTE_DIR}/scripts/lib/ipad-test-helpers.py"
+ssh -o BatchMode=yes "${MAC_HOST}" "mkdir -p ~/${REMOTE_DIR}/scripts/lib ~/${REMOTE_DIR}/apps/canvas-server ~/${REMOTE_DIR}/apps/canvas-ipad ~/${REMOTE_DIR}/apps/canvas-web/src/lib/gpu ~/${REMOTE_DIR}/apps/sidebar/resources/AppIcon.icon ~/${REMOTE_DIR}/crates ~/${REMOTE_DIR}/copy ~/${REMOTE_DIR}/assets/fonts ~/${REMOTE_DIR}/assets/fallback-fonts"
+rsync -az "${REPO_ROOT}/scripts/lib/ipad-test-helpers.py" "${MAC_HOST}:${REMOTE_DIR}/scripts/lib/ipad-test-helpers.py"
 
 if [[ "$SKIP_BUILD" -eq 0 ]]; then
-  echo "[test-ipad] Syncing crates + assets/fonts + vector NotoEmoji + 3D toolbar asset + AppIcon.icon + apps/canvas-ipad to photon:~/${REMOTE_DIR}..."
+  echo "[test-ipad] Syncing crates + assets/fonts + vector NotoEmoji + 3D toolbar asset + AppIcon.icon + apps/canvas-ipad to ${MAC_HOST}:~/${REMOTE_DIR}..."
   rsync -az "${REPO_ROOT}/apps/canvas-web/src/lib/gpu/toolbar-icons-bezier.json" \
-    "photon:${REMOTE_DIR}/apps/canvas-web/src/lib/gpu/toolbar-icons-bezier.json"
+    "${MAC_HOST}:${REMOTE_DIR}/apps/canvas-web/src/lib/gpu/toolbar-icons-bezier.json"
   rsync -az --delete "${REPO_ROOT}/apps/sidebar/resources/AppIcon.icon/" \
-    "photon:${REMOTE_DIR}/apps/sidebar/resources/AppIcon.icon/"
-  rsync -az "${REPO_ROOT}/copy/catalog.toml" "photon:${REMOTE_DIR}/copy/catalog.toml"
-  rsync -az --delete "${REPO_ROOT}/assets/fonts/" "photon:${REMOTE_DIR}/assets/fonts/"
+    "${MAC_HOST}:${REMOTE_DIR}/apps/sidebar/resources/AppIcon.icon/"
+  rsync -az "${REPO_ROOT}/copy/catalog.toml" "${MAC_HOST}:${REMOTE_DIR}/copy/catalog.toml"
+  rsync -az --delete "${REPO_ROOT}/assets/fonts/" "${MAC_HOST}:${REMOTE_DIR}/assets/fonts/"
   rsync -az --delete --include='NotoEmoji-VariableFont_wght.ttf' --exclude='*' \
-    "${REPO_ROOT}/assets/fallback-fonts/" "photon:${REMOTE_DIR}/assets/fallback-fonts/"
+    "${REPO_ROOT}/assets/fallback-fonts/" "${MAC_HOST}:${REMOTE_DIR}/assets/fallback-fonts/"
   rsync -az --delete --exclude 'target/' --exclude 'Build/' --exclude '*.xcodeproj/' --exclude 'pkg/' \
-    "${REPO_ROOT}/Cargo.toml" "${REPO_ROOT}/Cargo.lock" "photon:${REMOTE_DIR}/"
-  rsync -az --delete --exclude 'pkg/' "${REPO_ROOT}/crates/" "photon:${REMOTE_DIR}/crates/"
-  rsync -az --delete "${REPO_ROOT}/apps/canvas-server/" "photon:${REMOTE_DIR}/apps/canvas-server/"
+    "${REPO_ROOT}/Cargo.toml" "${REPO_ROOT}/Cargo.lock" "${MAC_HOST}:${REMOTE_DIR}/"
+  rsync -az --delete --exclude 'pkg/' "${REPO_ROOT}/crates/" "${MAC_HOST}:${REMOTE_DIR}/crates/"
+  rsync -az --delete "${REPO_ROOT}/apps/canvas-server/" "${MAC_HOST}:${REMOTE_DIR}/apps/canvas-server/"
   rsync -az --delete --exclude 'Build/' --exclude '*.xcodeproj/' \
-    "${REPO_ROOT}/apps/canvas-ipad/" "photon:${REMOTE_DIR}/apps/canvas-ipad/"
+    "${REPO_ROOT}/apps/canvas-ipad/" "${MAC_HOST}:${REMOTE_DIR}/apps/canvas-ipad/"
+  if [[ ! -f "${REPO_ROOT}/apps/canvas-ipad/Configs/Local.xcconfig" && -f "${PRIMARY_ROOT}/apps/canvas-ipad/Configs/Local.xcconfig" ]]; then
+    rsync -az "${PRIMARY_ROOT}/apps/canvas-ipad/Configs/Local.xcconfig" \
+      "${MAC_HOST}:${REMOTE_DIR}/apps/canvas-ipad/Configs/Local.xcconfig"
+  fi
 fi
 
 q() { printf '%q' "$1"; }
@@ -105,8 +114,8 @@ for spec in ${ONLY_SPECS[@]+"${ONLY_SPECS[@]}"}; do
   REMOTE_ARGS+=" $(q "$spec")"
 done
 
-echo "[test-ipad] Running headless iPad test suite on photon (unit_only=${UNIT_ONLY}, ui_only=${UI_ONLY}, only=${#ONLY_SPECS[@]}, skip_build=${SKIP_BUILD}, force_build=${FORCE_BUILD}, keep_sim=${KEEP_SIM}, fresh_sim=${FRESH_SIM})..."
-ssh -o BatchMode=yes photon "bash -s -- ${REMOTE_ARGS}" <<'REMOTE_EOF'
+echo "[test-ipad] Running headless iPad test suite on ${MAC_HOST} (unit_only=${UNIT_ONLY}, ui_only=${UI_ONLY}, only=${#ONLY_SPECS[@]}, skip_build=${SKIP_BUILD}, force_build=${FORCE_BUILD}, keep_sim=${KEEP_SIM}, fresh_sim=${FRESH_SIM})..."
+ssh -o BatchMode=yes "${MAC_HOST}" "bash -s -- ${REMOTE_ARGS}" <<'REMOTE_EOF'
 set -euo pipefail
 
 export PATH="/opt/homebrew/bin:$HOME/.cargo/bin:$PATH"

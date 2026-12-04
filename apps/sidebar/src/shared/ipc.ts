@@ -40,7 +40,7 @@ export interface StoreOptions {
   store: string;
   /** The hub's websocket ("ws://host:port/sync"); null: none, the log stays here. */
   hub: string | null;
-  /** The Canvas HTTP origin (e.g. "https://canvas-dev.example.test"); null: disabled. */
+  /** The Canvas HTTP origin (e.g. "https://canvas-dev.tailnet.ts.net"); null: disabled. */
   canvasServer?: string | null;
   /** Kept in the page's own storage (OPFS, shared by its windows), or in memory only (a test). */
   storage: "opfs" | "memory";
