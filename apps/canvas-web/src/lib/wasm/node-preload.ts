@@ -38,4 +38,11 @@ registerCanvasClientDelegates({
   computeLiveWidgetSliceJson: mod.computeLiveWidgetSliceJson,
   buildToolbarMeshPack: mod.buildToolbarMeshPack,
   buildContextLogoMeshPack: mod.buildContextLogoMeshPack,
+  detectMediaMime: mod.detectMediaMime,
+  parsePdfPageRangeJson: mod.parsePdfPageRangeJson,
+  clampMediaWorldSizeJson: mod.clampMediaWorldSizeJson,
+  clampPdfPageSizeJson: mod.clampPdfPageSizeJson,
+  parseTagsInputJson: mod.parseTagsInputJson,
+  queryBoardSwitcherJson: mod.queryBoardSwitcherJson,
+  pickFallbackBoardJson: mod.pickFallbackBoardJson,
 });

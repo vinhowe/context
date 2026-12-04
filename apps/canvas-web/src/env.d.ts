@@ -54,6 +54,13 @@ declare module "$canvas-wasm" {
   export function sampleLumaGrid32(grid: Uint8Array | number[], u: number, v: number): number;
   export function buildToolbarMeshPack(assetJson: string): Uint8Array;
   export function buildContextLogoMeshPack(): Uint8Array;
+  export function detectMediaMime(header: Uint8Array | number[]): string | undefined;
+  export function parsePdfPageRangeJson(raw: string, maxPages: number): string;
+  export function clampMediaWorldSizeJson(naturalW: number, naturalH: number): string;
+  export function clampPdfPageSizeJson(widthPt: number, heightPt: number): string;
+  export function parseTagsInputJson(raw: string): string;
+  export function queryBoardSwitcherJson(requestJson: string): string;
+  export function pickFallbackBoardJson(boardsJson: string, deletedId: string): string;
   export function toolbar3dStepAndPack(
     spring21: Float32Array,
     slot10: Float32Array,
@@ -180,6 +187,7 @@ declare module "$canvas-wasm" {
     setWidgetTitle(nodeId: string, title: string): boolean;
     setEditingWidget(nodeId?: string | null): void;
     createWidgetJson(specJson: string): string;
+    createMediaJson(specJson: string): string;
     resizeNode(nodeId: string, width: number, height: number): boolean;
     updateWidgetState(nodeId: string, stateJson: string, summary?: string | null): boolean;
     updateWidgetRuntime(nodeId: string, snapshotDataUrl?: string | null, errorMessage?: string | null): boolean;

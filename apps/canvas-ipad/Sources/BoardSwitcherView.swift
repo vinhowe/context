@@ -25,16 +25,37 @@ enum BoardSwitcherRow: Identifiable, Equatable, Sendable {
 }
 
 enum BoardSwitcherModel {
+  private struct SwitcherFilterDTO: Encodable {
+    let kind: String
+    let folderId: String?
+  }
+
+  private struct SwitcherQueryReqDTO: Encodable {
+    let boards: [BoardSummary]
+    let folders: [FolderSummary]
+    let query: String
+    let folderFilter: SwitcherFilterDTO
+    let showArchived: Bool
+  }
+
+  private struct SwitcherSectionDTO: Decodable {
+    let kind: String
+    let folder: FolderSummary?
+    let boards: [BoardSummary]
+  }
+
+  private struct SwitcherQueryResDTO: Decodable {
+    let sections: [SwitcherSectionDTO]
+  }
+
   static func parseTagsInput(_ raw: String) -> [String] {
-    var seen: Set<String> = []
-    var result: [String] = []
-    for part in raw.split(separator: ",") {
-      let trimmed = part.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard !trimmed.isEmpty, !seen.contains(trimmed) else { continue }
-      seen.insert(trimmed)
-      result.append(trimmed)
+    let json = CanvasClientFFI.parseTagsInputJson(raw)
+    guard let data = json.data(using: .utf8),
+      let parsed = try? JSONDecoder().decode([String].self, from: data)
+    else {
+      return []
     }
-    return result
+    return parsed
   }
 
   static func formatTagsInput(_ tags: [String]) -> String {
@@ -64,52 +85,31 @@ enum BoardSwitcherModel {
     folderFilter: BoardSwitcherFolderFilter,
     showArchived: Bool
   ) -> [BoardSwitcherGroup] {
-    let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-    let filtered = boards.filter { board in
-      if !showArchived && board.archived {
-        return false
-      }
-      switch folderFilter {
-      case .all:
-        break
-      case .rootOnly:
-        if board.parent_folder_id != nil { return false }
-      case .folder(let targetFolderId):
-        if board.parent_folder_id != targetFolderId { return false }
-      }
-      if !needle.isEmpty {
-        let titleMatch = board.title.lowercased().contains(needle)
-        let idMatch = board.id.lowercased().contains(needle)
-        let tagMatch = board.tags.contains { $0.lowercased().contains(needle) }
-        if !titleMatch && !idMatch && !tagMatch {
-          return false
-        }
-      }
-      return true
+    let wireFilter: SwitcherFilterDTO = switch folderFilter {
+    case .all: SwitcherFilterDTO(kind: "all", folderId: nil)
+    case .rootOnly: SwitcherFilterDTO(kind: "unfiled", folderId: nil)
+    case .folder(let fid): SwitcherFilterDTO(kind: "folder", folderId: fid)
     }
-
-    var byFolder: [String: [BoardSummary]] = [:]
-    var unfiled: [BoardSummary] = []
-    let folderIds = Set(folders.map(\.id))
-
-    for board in filtered {
-      if let fid = board.parent_folder_id, folderIds.contains(fid) {
-        byFolder[fid, default: []].append(board)
-      } else {
-        unfiled.append(board)
+    let req = SwitcherQueryReqDTO(
+      boards: boards,
+      folders: folders,
+      query: query,
+      folderFilter: wireFilter,
+      showArchived: showArchived
+    )
+    guard let reqData = try? JSONEncoder().encode(req),
+      let reqStr = String(data: reqData, encoding: .utf8),
+      let resData = CanvasClientFFI.queryBoardSwitcherJson(requestJson: reqStr).data(using: .utf8),
+      let res = try? JSONDecoder().decode(SwitcherQueryResDTO.self, from: resData)
+    else {
+      return []
+    }
+    return res.sections.compactMap { sec in
+      if sec.kind == "folder", let folder = sec.folder {
+        return sec.boards.isEmpty ? nil : BoardSwitcherGroup(id: folder.id, folder: folder, boards: sec.boards)
       }
+      return sec.boards.isEmpty ? nil : BoardSwitcherGroup(id: "__unfiled__", folder: nil, boards: sec.boards)
     }
-
-    var groups: [BoardSwitcherGroup] = []
-    for folder in folders {
-      if let list = byFolder[folder.id], !list.isEmpty {
-        groups.append(BoardSwitcherGroup(id: folder.id, folder: folder, boards: list))
-      }
-    }
-    if !unfiled.isEmpty {
-      groups.append(BoardSwitcherGroup(id: "__unfiled__", folder: nil, boards: unfiled))
-    }
-    return groups
   }
 
   static func flattenRows(from groups: [BoardSwitcherGroup]) -> [BoardSwitcherRow] {

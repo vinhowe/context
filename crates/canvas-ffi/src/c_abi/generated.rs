@@ -37,6 +37,13 @@ ffi_bindings! {
   unsafe_static canvas_sample_luma_grid_32(bytes grid grid_len, f64 u, f64 v) -> f64 => { canvas_client::sample_luma_grid_32(grid, u, v) };
   unsafe_static canvas_build_toolbar_mesh_pack(str asset_json) -> bytes => { canvas_client::build_toolbar_mesh_pack(asset_json) };
   unsafe_static canvas_build_context_logo_mesh_pack() -> bytes => { canvas_client::build_context_logo_mesh_pack() };
+  unsafe_static canvas_detect_media_mime(bytes header header_len) -> opt_str => { canvas_client::detect_media_mime(header).map(str::to_owned) };
+  unsafe_static canvas_parse_pdf_page_range_json(str raw, u32 max_pages) -> json("null") => { canvas_client::parse_pdf_page_range_json(raw, max_pages) };
+  static canvas_clamp_media_world_size_json(f64 natural_w, f64 natural_h) -> json("{\"width\":320,\"height\":240}") => { canvas_client::clamp_media_world_size_json(natural_w, natural_h) };
+  static canvas_clamp_pdf_page_size_json(f64 width_pt, f64 height_pt) -> json("{\"width\":459,\"height\":594}") => { canvas_client::clamp_pdf_page_size_json(width_pt, height_pt) };
+  unsafe_static canvas_parse_tags_input_json(str raw) -> json("[]") => { canvas_client::parse_tags_input_json(raw) };
+  unsafe_static canvas_query_board_switcher_json(str request_json) -> json("{\"filtered\":[],\"sections\":[],\"nextFolderFilter\":{\"kind\":\"all\"}}") => { canvas_client::query_board_switcher_json(request_json) };
+  unsafe_static canvas_pick_fallback_board_json(str boards_json, str deleted_id) -> json("null") => { canvas_client::pick_fallback_board_json(boards_json, deleted_id) };
   method canvas_set_tool_mode(u8 mode) -> void => |c| { c.set_tool_mode_u8(mode) };
   method canvas_set_primary_input_coarse(bool coarse) -> void => |c| { c.set_primary_input_coarse(coarse) };
   method canvas_set_theme_dark(bool is_dark) -> void => |c| { c.set_theme_dark(is_dark) };

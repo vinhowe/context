@@ -52,23 +52,6 @@ function readU16Be(bytes: Uint8Array, offset: number): number {
   return (((bytes[offset] ?? 0) << 8) | (bytes[offset + 1] ?? 0)) >>> 0;
 }
 
-function isAvifBrandAt(bytes: Uint8Array, offset: number): boolean {
-  return asciiAt(bytes, offset, "avif") || asciiAt(bytes, offset, "avis");
-}
-
-/** Detect ISO BMFF AVIF container headers (`ftypavif`, `ftypavis`, or compatible brand in `ftyp` box). */
-export function isAvifMagic(bytes: Uint8Array): boolean {
-  if (bytes.byteLength < 12 || !asciiAt(bytes, 4, "ftyp")) return false;
-  const boxSize = readU32Be(bytes, 0);
-  if (boxSize < 12) return false;
-  if (isAvifBrandAt(bytes, 8)) return true;
-  const end = Math.min(boxSize, bytes.byteLength, 64);
-  for (let off = 16; off + 4 <= end; off += 4) {
-    if (isAvifBrandAt(bytes, off)) return true;
-  }
-  return false;
-}
-
 function containsAscii(bytes: Uint8Array, start: number, end: number, needle: string): boolean {
   const len = needle.length;
   if (len === 0 || end - start < len) return false;

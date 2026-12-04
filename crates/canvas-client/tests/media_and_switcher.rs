@@ -1,0 +1,79 @@
+use canvas_client::{
+    clamp_media_world_size, clamp_pdf_page_size, detect_media_mime, parse_pdf_page_range,
+    parse_tags_input, pick_fallback_board_json, query_board_switcher_json,
+};
+
+#[test]
+fn detect_media_mime_handles_all_supported_formats() {
+    assert_eq!(
+        detect_media_mime(&[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0]),
+        Some("image/png")
+    );
+    assert_eq!(
+        detect_media_mime(&[0xFF, 0xD8, 0xFF, 0xE0]),
+        Some("image/jpeg")
+    );
+    assert_eq!(
+        detect_media_mime(b"RIFF\x00\x00\x00\x00WEBP"),
+        Some("image/webp")
+    );
+    assert_eq!(detect_media_mime(b"%PDF-1.7"), Some("application/pdf"));
+    assert_eq!(
+        detect_media_mime(b"\x00\x00\x00\x18ftypmif1\x00\x00\x00\x00avif"),
+        Some("image/avif")
+    );
+    assert_eq!(detect_media_mime(b"not-a-media-file"), None);
+}
+
+#[test]
+fn pdf_page_range_and_sizing_match_web_and_ipad_contract() {
+    assert_eq!(parse_pdf_page_range("all", 3), Some(vec![0, 1, 2]));
+    assert_eq!(
+        parse_pdf_page_range(" 4 - 6 , 2 , 3-4 ", 8),
+        Some(vec![1, 2, 3, 4, 5])
+    );
+    assert_eq!(parse_pdf_page_range("0-2", 5), None);
+    assert_eq!(parse_pdf_page_range("1-6", 5), None);
+    assert_eq!(parse_pdf_page_range("1", 0), None);
+
+    let big = clamp_media_world_size(1280.0, 720.0);
+    assert!((big.width - 640.0).abs() < 1e-6);
+    assert!((big.height - 360.0).abs() < 1e-6);
+
+    let tiny = clamp_media_world_size(12.0, 8.0);
+    assert!((tiny.width - 36.0).abs() < 1e-6);
+    assert!((tiny.height - 24.0).abs() < 1e-6);
+
+    let pdf_default = clamp_pdf_page_size(1000.0, -50.0);
+    assert!((pdf_default.width - 459.0).abs() < 1e-6);
+    assert!((pdf_default.height - 594.0).abs() < 1e-6);
+}
+
+#[test]
+fn board_switcher_treats_orphaned_folder_boards_as_unfiled_and_dedups_tags() {
+    assert_eq!(
+        parse_tags_input(" design, dev, design , , roadmap "),
+        vec!["design", "dev", "roadmap"]
+    );
+    let req = r#"{
+      "boards": [
+        {"id":"b1","title":"Active","parent_folder_id":"f1","tags":["ux"],"archived":false},
+        {"id":"b2","title":"Orphan","parent_folder_id":"deleted-folder","tags":[],"archived":false},
+        {"id":"b3","title":"Archived","parent_folder_id":null,"tags":[],"archived":true}
+      ],
+      "folders": [{"id":"f1","name":"Work","parent_folder_id":null}],
+      "query": "",
+      "folderFilter": {"kind":"unfiled"},
+      "showArchived": false
+    }"#;
+    let out = query_board_switcher_json(req);
+    assert!(out.contains(r#""id":"b2""#));
+    assert!(!out.contains(r#""id":"b1""#));
+    assert!(!out.contains(r#""id":"b3""#));
+
+    let fallback = pick_fallback_board_json(
+        r#"[{"id":"b1","title":"A","parent_folder_id":null,"tags":[],"archived":false},{"id":"b2","title":"B","parent_folder_id":null,"tags":[],"archived":false}]"#,
+        "b1",
+    );
+    assert!(fallback.contains(r#""id":"b2""#));
+}

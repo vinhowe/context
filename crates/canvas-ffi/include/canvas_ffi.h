@@ -89,6 +89,13 @@ uint8_t *canvas_rgba_to_luma_grid_32(const uint8_t *rgba_ptr, size_t rgba_len, b
 double canvas_sample_luma_grid_32(const uint8_t *grid_ptr, size_t grid_len, double u, double v);
 uint8_t *canvas_build_toolbar_mesh_pack(const char *asset_json, size_t *out_len);
 uint8_t *canvas_build_context_logo_mesh_pack(size_t *out_len);
+char *canvas_detect_media_mime(const uint8_t *header_ptr, size_t header_len);
+char *canvas_parse_pdf_page_range_json(const char *raw, uint32_t max_pages);
+char *canvas_clamp_media_world_size_json(double natural_w, double natural_h);
+char *canvas_clamp_pdf_page_size_json(double width_pt, double height_pt);
+char *canvas_parse_tags_input_json(const char *raw);
+char *canvas_query_board_switcher_json(const char *request_json);
+char *canvas_pick_fallback_board_json(const char *boards_json, const char *deleted_id);
 
 void canvas_set_tool_mode(CanvasHandle *handle, uint8_t mode);
 void canvas_set_primary_input_coarse(CanvasHandle *handle, bool coarse);

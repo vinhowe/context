@@ -1,6 +1,7 @@
 import type { BoardSummary } from "./boards-api.ts";
 import { getVirtualStressBoardTitle, isVirtualStressBoardId } from "./dev-stress-board.ts";
 import { getCanvasHostConfig } from "./host-config.ts";
+import { requireCanvasClientDelegates } from "./wasm/client-delegates.ts";
 
 const LAST_BOARD_STORAGE_KEY = "canvas:last-board-id";
 
@@ -55,13 +56,15 @@ export function listenPopState(onBoardChange: (boardId: string) => void): () => 
   return () => window.removeEventListener("popstate", handler);
 }
 
-/** Pick the first non-archived remaining board (excluding `deletedId`), or `null` if none remain. */
+/** Pick the first non-archived remaining board (excluding `deletedId`) via canonical Rust `canvas-client`. */
 export function pickFallbackBoard(
   boards: readonly BoardSummary[],
   deletedId: string,
 ): { id: string; title: string } | null {
-  const next = boards.find((b) => !b.archived && b.id !== deletedId);
-  return next ? { id: next.id, title: next.title } : null;
+  const found = JSON.parse(
+    requireCanvasClientDelegates().pickFallbackBoardJson(JSON.stringify(boards), deletedId),
+  ) as BoardSummary | null;
+  return found ? { id: found.id, title: found.title } : null;
 }
 
 /** Resolve a board title for HUD display with a clean fallback when metadata has not loaded. */

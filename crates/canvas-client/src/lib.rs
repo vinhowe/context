@@ -6,12 +6,14 @@
 //! 3D toolbar spring physics, and snapshot URL validation) so Web and iPad never duplicate it.
 
 pub mod backdrop_luma;
+pub mod board_switcher;
 pub mod dev_stress;
 mod facade_core;
 mod facade_editing;
 mod facade_sync_widgets;
 pub mod live_widget_slice;
 pub mod media_create;
+pub mod media_import;
 pub mod perf_metrics;
 pub mod png_hdr;
 pub mod sync_fsm;
@@ -30,11 +32,20 @@ pub use backdrop_luma::{
     BACKDROP_HYSTERESIS_HIGH, BACKDROP_HYSTERESIS_LOW, LUMA_GRID_SIZE, linear_rgb_to_perceptual_l,
     resolve_adaptive_obsidian, rgba_to_luma_grid_32, sample_luma_grid_32,
 };
+pub use board_switcher::{
+    BoardSwitcherQueryRequest, BoardSwitcherQueryResult, SwitcherBoard, SwitcherFolder,
+    SwitcherFolderFilter, SwitcherSection, parse_tags_input, parse_tags_input_json,
+    pick_fallback_board_json, query_board_switcher, query_board_switcher_json,
+};
 pub use dev_stress::{DevStressPreset, build_dev_stress_scene_json};
 pub use live_widget_slice::{
     LiveWidgetPose, LiveWidgetSlice, LiveWidgetSliceRequest, LiveWidgetUvRect, QuadUvRemap,
     compute_live_widget_slice, compute_live_widget_slice_json, compute_visible_quad_uv_rect,
     remap_quad_uvs_for_slice, remap_quad_uvs_for_slice_json, uv_rect_covers,
+};
+pub use media_import::{
+    WorldSize, clamp_media_world_size, clamp_media_world_size_json, clamp_pdf_page_size,
+    clamp_pdf_page_size_json, detect_media_mime, parse_pdf_page_range, parse_pdf_page_range_json,
 };
 pub use perf_metrics::{
     DisplayRefreshBudget, HITCH_TOLERANCE_MS, HitchMetrics, compute_hitch_metrics,

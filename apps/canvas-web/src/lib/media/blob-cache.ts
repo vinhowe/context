@@ -1,6 +1,7 @@
 import { getCanvasHostConfig } from "../host-config.ts";
+import { requireCanvasClientDelegates } from "../wasm/client-delegates.ts";
 import { deleteIdbBlob, openBlobDatabase, readIdbBlob, writeIdbBlob } from "./blob-idb.ts";
-import { decodeBlobImageSource, type GpuImageSource, isAvifMagic } from "./hdr-image.ts";
+import { decodeBlobImageSource, type GpuImageSource } from "./hdr-image.ts";
 
 export type MediaMime = "image/png" | "image/jpeg" | "image/webp" | "image/avif" | "application/pdf";
 
@@ -31,31 +32,13 @@ interface MemoryEntry {
 const DEFAULT_MAX_MEMORY_BYTES = 64 * 1024 * 1024;
 const DEFAULT_MAX_MEMORY_ENTRIES = 32;
 
-const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const JPEG_MAGIC = [0xff, 0xd8, 0xff];
-const RIFF_MAGIC = [0x52, 0x49, 0x46, 0x46];
-const WEBP_MAGIC = [0x57, 0x45, 0x42, 0x50];
-const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d];
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 
-function matchesBytesAt(bytes: Uint8Array, offset: number, expected: readonly number[]): boolean {
-  if (bytes.byteLength < offset + expected.length) return false;
-  for (let i = 0; i < expected.length; i++) {
-    if (bytes[offset + i] !== expected[i]) return false;
-  }
-  return true;
-}
-
-/** Validate leading magic bytes matching `canvas-server/src/blobs.rs`. */
+/** Validate leading magic bytes via canonical Rust `canvas-client::detect_media_mime`. */
 export function validateMediaMagic(bytes: Uint8Array): MediaMime | null {
-  if (matchesBytesAt(bytes, 0, PNG_MAGIC)) return "image/png";
-  if (matchesBytesAt(bytes, 0, JPEG_MAGIC)) return "image/jpeg";
-  if (bytes.byteLength >= 12 && matchesBytesAt(bytes, 0, RIFF_MAGIC) && matchesBytesAt(bytes, 8, WEBP_MAGIC)) {
-    return "image/webp";
-  }
-  if (matchesBytesAt(bytes, 0, PDF_MAGIC)) return "application/pdf";
-  if (isAvifMagic(bytes)) return "image/avif";
-  return null;
+  const header = bytes.byteLength > 64 ? bytes.subarray(0, 64) : bytes;
+  const mime = requireCanvasClientDelegates().detectMediaMime(header);
+  return (mime as MediaMime | undefined) ?? null;
 }
 
 /** Compute lowercase 64-character hex SHA-256 digest of `bytes`. */

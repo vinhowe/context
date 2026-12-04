@@ -73,6 +73,13 @@ enum CanvasClientFFI {
   static func sampleLumaGrid32(_ grid: Data, u: Double, v: Double) -> Double { withBytes(grid, 0) { p0, n0 in canvas_sample_luma_grid_32(p0, n0, u, v) } }
   static func buildToolbarMeshPack(assetJson: String) -> Data { var outLen = 0; return withC(assetJson, Data()) { p0 in takeBytes(canvas_build_toolbar_mesh_pack(p0, &outLen), len: outLen) ?? Data() } }
   static func buildContextLogoMeshPack() -> Data { var outLen = 0; return takeBytes(canvas_build_context_logo_mesh_pack(&outLen), len: outLen) ?? Data() }
+  static func detectMediaMime(_ header: Data) -> String? { withBytes(header, nil) { p0, n0 in takeString(canvas_detect_media_mime(p0, n0)) } }
+  static func parsePdfPageRangeJson(raw: String, maxPages: UInt32) -> String? { withC(raw, nil) { p0 in takeString(canvas_parse_pdf_page_range_json(p0, maxPages)) } }
+  static func clampMediaWorldSizeJson(naturalW: Double, naturalH: Double) -> String { takeString(canvas_clamp_media_world_size_json(naturalW, naturalH)) ?? #"{"width":320,"height":240}"# }
+  static func clampPdfPageSizeJson(widthPt: Double, heightPt: Double) -> String { takeString(canvas_clamp_pdf_page_size_json(widthPt, heightPt)) ?? #"{"width":459,"height":594}"# }
+  static func parseTagsInputJson(_ raw: String) -> String { withC(raw, "[]") { p0 in takeString(canvas_parse_tags_input_json(p0)) ?? "[]" } }
+  static func queryBoardSwitcherJson(requestJson: String) -> String { withC(requestJson, #"{"filtered":[],"sections":[],"nextFolderFilter":{"kind":"all"}}"#) { p0 in takeString(canvas_query_board_switcher_json(p0)) ?? #"{"filtered":[],"sections":[],"nextFolderFilter":{"kind":"all"}}"# } }
+  static func pickFallbackBoardJson(boardsJson: String, deletedId: String) -> String? { withC(boardsJson, nil) { p0 in withC(deletedId, nil) { p1 in takeString(canvas_pick_fallback_board_json(p0, p1)) } } }
   static func stepAndPackToolbarIcon(
     spring: UnsafeMutablePointer<Float>,
     slot: UnsafePointer<Float>,

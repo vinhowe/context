@@ -38,6 +38,13 @@ mod inner {
       static #[wasm_bindgen(js_name = sampleLumaGrid32)] sample_luma_grid_32(bytes grid, f64 u, f64 v) -> f64 { canvas_client::sample_luma_grid_32(grid, u, v) };
       static #[wasm_bindgen(js_name = buildToolbarMeshPack)] build_toolbar_mesh_pack(str asset_json) -> bytes { canvas_client::build_toolbar_mesh_pack(asset_json) };
       static #[wasm_bindgen(js_name = buildContextLogoMeshPack)] build_context_logo_mesh_pack() -> bytes { canvas_client::build_context_logo_mesh_pack() };
+      static #[wasm_bindgen(js_name = detectMediaMime)] detect_media_mime(bytes header) -> opt_str { canvas_client::detect_media_mime(header).map(str::to_owned) };
+      static #[wasm_bindgen(js_name = parsePdfPageRangeJson)] parse_pdf_page_range_json(str raw, u32 max_pages) -> json { canvas_client::parse_pdf_page_range_json(raw, max_pages) };
+      static #[wasm_bindgen(js_name = clampMediaWorldSizeJson)] clamp_media_world_size_json(f64 natural_w, f64 natural_h) -> json { canvas_client::clamp_media_world_size_json(natural_w, natural_h) };
+      static #[wasm_bindgen(js_name = clampPdfPageSizeJson)] clamp_pdf_page_size_json(f64 width_pt, f64 height_pt) -> json { canvas_client::clamp_pdf_page_size_json(width_pt, height_pt) };
+      static #[wasm_bindgen(js_name = parseTagsInputJson)] parse_tags_input_json(str raw) -> json { canvas_client::parse_tags_input_json(raw) };
+      static #[wasm_bindgen(js_name = queryBoardSwitcherJson)] query_board_switcher_json(str request_json) -> json { canvas_client::query_board_switcher_json(request_json) };
+      static #[wasm_bindgen(js_name = pickFallbackBoardJson)] pick_fallback_board_json(str boards_json, str deleted_id) -> json { canvas_client::pick_fallback_board_json(boards_json, deleted_id) };
       mut #[wasm_bindgen(js_name = setToolMode)] set_tool_mode(str mode) -> void |c| { c.set_tool_mode_str(mode) };
       ref #[wasm_bindgen(js_name = toolMode)] tool_mode() -> str |c| { c.tool_mode_str() };
       mut #[wasm_bindgen(js_name = setPrimaryInputCoarse)] set_primary_input_coarse(bool coarse) -> void |c| { c.set_primary_input_coarse(coarse) };
@@ -147,6 +154,7 @@ mod inner {
       mut #[wasm_bindgen(js_name = setWidgetTitle)] set_widget_title(str node_id, str title) -> bool |c| { c.set_widget_title(node_id, title) };
       mut #[wasm_bindgen(js_name = setEditingWidget)] set_editing_widget(opt_str node_id) -> void |c| { c.set_editing_widget(node_id.as_deref()) };
       mut #[wasm_bindgen(js_name = createWidgetJson)] create_widget_json(str spec_json) -> result_str |c| { c.create_widget_json(spec_json) };
+      mut #[wasm_bindgen(js_name = createMediaJson)] create_media_json(str spec_json) -> str |c| { c.create_media_json(spec_json) };
       mut #[wasm_bindgen(js_name = resizeNode)] resize_node(str node_id, f64 width, f64 height) -> bool |c| { c.resize_node(node_id, width, height) };
       mut #[wasm_bindgen(js_name = updateWidgetState)] update_widget_state(str node_id, str state_json, opt_str summary) -> bool |c| { c.update_widget_state(node_id, state_json, summary) };
       mut #[wasm_bindgen(js_name = updateWidgetRuntime)] update_widget_runtime(str node_id, opt_str snapshot_data_url, opt_str error_message) -> bool |c| { c.update_widget_runtime(node_id, snapshot_data_url, error_message) };

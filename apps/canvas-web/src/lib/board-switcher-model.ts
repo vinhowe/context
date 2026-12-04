@@ -1,4 +1,5 @@
 import type { BoardSummary, FolderSummary } from "./boards-api.ts";
+import { requireCanvasClientDelegates } from "./wasm/client-delegates.ts";
 
 export type SwitcherFormState =
   | { kind: "create_board"; title: string; folderId: string | null; tagsText: string }
@@ -26,17 +27,9 @@ export interface SwitcherKeyInput {
   isButtonTarget?: boolean;
 }
 
-/** Parse a comma-separated tag list into unique trimmed tags. */
+/** Parse a comma-separated tag list into unique trimmed tags via canonical Rust `canvas-client`. */
 export function parseTagsInput(raw: string): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const part of raw.split(",")) {
-    const tag = part.trim();
-    if (!tag || seen.has(tag)) continue;
-    seen.add(tag);
-    out.push(tag);
-  }
-  return out;
+  return JSON.parse(requireCanvasClientDelegates().parseTagsInputJson(raw)) as string[];
 }
 
 /** Format tags into an editable comma-separated string. */
@@ -62,79 +55,45 @@ export function formFocusKey(form: SwitcherFormState): string {
   return form.kind;
 }
 
-function matchesBoardQuery(board: BoardSummary, needle: string): boolean {
-  if (!needle) return true;
-  if (board.title.toLowerCase().includes(needle)) return true;
-  if (board.id.toLowerCase().includes(needle)) return true;
-  return board.tags.some((t) => t.toLowerCase().includes(needle));
+interface BoardSwitcherQueryResponse {
+  filtered: BoardSummary[];
+  sections: BoardSection[];
+  nextFolderFilter: FolderFilter;
 }
 
-function matchesFolderFilter(board: BoardSummary, filter: FolderFilter, knownFolderIds: Set<string>): boolean {
-  if (filter.kind === "all") return true;
-  if (filter.kind === "unfiled") {
-    return board.parent_folder_id === null || !knownFolderIds.has(board.parent_folder_id);
-  }
-  return board.parent_folder_id === filter.folderId;
+function queryBoardSwitcherRust(
+  boards: readonly BoardSummary[],
+  folders: readonly FolderSummary[],
+  opts: { query: string; folderFilter: FolderFilter; showArchived: boolean },
+): BoardSwitcherQueryResponse {
+  const raw = requireCanvasClientDelegates().queryBoardSwitcherJson(
+    JSON.stringify({
+      boards,
+      folders,
+      query: opts.query,
+      folderFilter: opts.folderFilter,
+      showArchived: opts.showArchived,
+    }),
+  );
+  return JSON.parse(raw) as BoardSwitcherQueryResponse;
 }
 
-/** Filter boards by archived flag, selected folder scope, and search query. */
+/** Filter boards by archived flag, selected folder scope, and search query via canonical Rust `canvas-client`. */
 export function filterBoards(
   boards: readonly BoardSummary[],
   folders: readonly FolderSummary[],
   opts: { query: string; folderFilter: FolderFilter; showArchived: boolean },
 ): BoardSummary[] {
-  const needle = opts.query.trim().toLowerCase();
-  const knownIds = new Set(folders.map((f) => f.id));
-  return boards.filter((board) => {
-    if (!opts.showArchived && board.archived) return false;
-    if (!matchesFolderFilter(board, opts.folderFilter, knownIds)) return false;
-    return matchesBoardQuery(board, needle);
-  });
+  return queryBoardSwitcherRust(boards, folders, opts).filtered;
 }
 
-function bucketBoardsByFolder(
-  boards: readonly BoardSummary[],
-  folderIds: Set<string>,
-): { byFolder: Map<string, BoardSummary[]>; unfiled: BoardSummary[] } {
-  const byFolder = new Map<string, BoardSummary[]>();
-  const unfiled: BoardSummary[] = [];
-  for (const board of boards) {
-    const fid = board.parent_folder_id;
-    if (fid && folderIds.has(fid)) {
-      const bucket = byFolder.get(fid);
-      if (bucket) bucket.push(board);
-      else byFolder.set(fid, [board]);
-    } else {
-      unfiled.push(board);
-    }
-  }
-  return { byFolder, unfiled };
-}
-
-function includesFolder(filter: FolderFilter, folderId: string): boolean {
-  if (filter.kind === "unfiled") return false;
-  return filter.kind !== "folder" || filter.folderId === folderId;
-}
-
-/** Group filtered boards under folder headings plus an unfiled section. */
+/** Group filtered boards under folder headings plus an unfiled section via canonical Rust `canvas-client`. */
 export function groupBoardsByFolder(
   filteredBoards: readonly BoardSummary[],
   folders: readonly FolderSummary[],
   folderFilter: FolderFilter,
 ): BoardSection[] {
-  const { byFolder, unfiled } = bucketBoardsByFolder(filteredBoards, new Set(folders.map((f) => f.id)));
-  const sections: BoardSection[] = [];
-  for (const folder of folders) {
-    if (!includesFolder(folderFilter, folder.id)) continue;
-    const list = byFolder.get(folder.id) ?? [];
-    if (list.length > 0 || folderFilter.kind === "folder") {
-      sections.push({ kind: "folder", folder, boards: list });
-    }
-  }
-  if (unfiled.length > 0 && folderFilter.kind !== "folder") {
-    sections.push({ kind: "unfiled", boards: unfiled });
-  }
-  return sections;
+  return queryBoardSwitcherRust(filteredBoards, folders, { query: "", folderFilter, showArchived: true }).sections;
 }
 
 /** Flatten grouped sections into linear row order matching keyboard navigation. */

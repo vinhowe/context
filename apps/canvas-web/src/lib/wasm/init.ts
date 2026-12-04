@@ -25,6 +25,13 @@ function bindDelegates(): void {
     computeLiveWidgetSliceJson: wasmMod.computeLiveWidgetSliceJson,
     buildToolbarMeshPack: wasmMod.buildToolbarMeshPack,
     buildContextLogoMeshPack: wasmMod.buildContextLogoMeshPack,
+    detectMediaMime: wasmMod.detectMediaMime,
+    parsePdfPageRangeJson: wasmMod.parsePdfPageRangeJson,
+    clampMediaWorldSizeJson: wasmMod.clampMediaWorldSizeJson,
+    clampPdfPageSizeJson: wasmMod.clampPdfPageSizeJson,
+    parseTagsInputJson: wasmMod.parseTagsInputJson,
+    queryBoardSwitcherJson: wasmMod.queryBoardSwitcherJson,
+    pickFallbackBoardJson: wasmMod.pickFallbackBoardJson,
   });
 }
 

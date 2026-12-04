@@ -1,21 +1,12 @@
 import { canvasApiUrl } from "../host-config.ts";
 import type { CanvasBridge } from "../wasm/bridge.ts";
+import { requireCanvasClientDelegates } from "../wasm/client-delegates.ts";
 import { type BlobCache, computeSha256Hex, type MediaMime } from "./blob-cache.ts";
 import { decodeHtmlImageSource } from "./hdr-image.ts";
 import type { MediaNoticeId } from "./media-import-ui.ts";
 
 export const MAX_AUTO_PDF_PAGES = 10;
 export const PDF_COLUMN_GAP = 24;
-
-const MIN_IMAGE_SIDE = 24;
-const MAX_IMAGE_SIDE = 640;
-const PDF_PT_TO_WORLD = 0.75;
-const PDF_MIN_WORLD_W = 160;
-const PDF_MAX_WORLD_W = 560;
-const PDF_MIN_WORLD_H = 24;
-const DEFAULT_PDF_PT_W = 612;
-const DEFAULT_PDF_PT_H = 792;
-const RANGE_TOKEN_RE = /^(\d+)(?:\s*-\s*(\d+))?$/;
 
 let lastZMs = 0;
 let lastZSeq = 0;
@@ -42,69 +33,24 @@ export type MediaNodePayload =
   | { kind: "image"; sha256: string; mime: MediaMime; bounds: WorldRect }
   | { kind: "pdf_page"; sha256: string; pageIndex: number; bounds: WorldRect };
 
-function parseRangeToken(token: string, maxPages: number, out: Set<number>): boolean {
-  const match = RANGE_TOKEN_RE.exec(token);
-  if (!match?.[1]) return false;
-  const start = Number(match[1]);
-  const end = match[2] !== undefined ? Number(match[2]) : start;
-  if (!Number.isInteger(start) || !Number.isInteger(end)) return false;
-  if (start < 1 || end < start || end > maxPages) return false;
-  for (let p = start; p <= end; p++) {
-    out.add(p - 1);
-  }
-  return true;
-}
-
-/** Parse 1-based page range string (`"all"`, `"1-3"`, `"2, 4-6"`) into sorted unique 0-based indices, or `null`. */
+/** Parse 1-based page range string (`"all"`, `"1-3"`, `"2, 4-6"`) via canonical Rust `canvas-client`. */
 export function parsePdfPageRange(raw: string, maxPages: number): number[] | null {
   if (!Number.isInteger(maxPages) || maxPages < 1) return null;
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  if (trimmed.toLowerCase() === "all") {
-    return Array.from({ length: maxPages }, (_, idx) => idx);
-  }
-  const pages = new Set<number>();
-  for (const part of trimmed.split(",")) {
-    const token = part.trim();
-    if (!token || !parseRangeToken(token, maxPages, pages)) return null;
-  }
-  return pages.size > 0 ? [...pages].sort((a, b) => a - b) : null;
+  return JSON.parse(requireCanvasClientDelegates().parsePdfPageRangeJson(raw, maxPages)) as number[] | null;
 }
 
-/** Clamp raster image natural dimensions to `[24..640]` world units while preserving aspect ratio. */
+/** Clamp raster image natural dimensions to `[24..640]` world units via canonical Rust `canvas-client`. */
 export function clampMediaWorldSize(naturalW: number, naturalH: number): { width: number; height: number } {
-  if (!Number.isFinite(naturalW) || !Number.isFinite(naturalH) || naturalW <= 0 || naturalH <= 0) {
-    return { width: 320, height: 240 };
-  }
-  let width = naturalW;
-  let height = naturalH;
-  const maxSide = Math.max(width, height);
-  if (maxSide > MAX_IMAGE_SIDE) {
-    const scale = MAX_IMAGE_SIDE / maxSide;
-    width *= scale;
-    height *= scale;
-  }
-  const minSide = Math.min(width, height);
-  if (minSide < MIN_IMAGE_SIDE) {
-    const scale = MIN_IMAGE_SIDE / minSide;
-    width = Math.min(MAX_IMAGE_SIDE, width * scale);
-    height = Math.min(MAX_IMAGE_SIDE, height * scale);
-  }
-  return { width, height };
+  return JSON.parse(requireCanvasClientDelegates().clampMediaWorldSizeJson(naturalW, naturalH)) as {
+    width: number;
+    height: number;
+  };
 }
 
 function clampPdfPageSize(page: { widthPt: number; heightPt: number } | undefined): { width: number; height: number } {
-  const valid =
-    page !== undefined &&
-    Number.isFinite(page.widthPt) &&
-    page.widthPt > 0 &&
-    Number.isFinite(page.heightPt) &&
-    page.heightPt > 0;
-  const widthPt = valid ? page.widthPt : DEFAULT_PDF_PT_W;
-  const heightPt = valid ? page.heightPt : DEFAULT_PDF_PT_H;
-  const width = Math.min(PDF_MAX_WORLD_W, Math.max(PDF_MIN_WORLD_W, widthPt * PDF_PT_TO_WORLD));
-  const height = Math.max(PDF_MIN_WORLD_H, width * (heightPt / widthPt));
-  return { width, height };
+  return JSON.parse(
+    requireCanvasClientDelegates().clampPdfPageSizeJson(page?.widthPt ?? Number.NaN, page?.heightPt ?? Number.NaN),
+  ) as { width: number; height: number };
 }
 
 /** Compute vertical column placements stacked downward with `PDF_COLUMN_GAP`, centered on `anchorWorld`. */

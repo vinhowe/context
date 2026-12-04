@@ -541,34 +541,25 @@ final class MediaImportCoordinator {
     }
   }
 
+  private struct WorldSizeDTO: Decodable {
+    let width: Double
+    let height: Double
+  }
+
   nonisolated static func scaledPdfPageSize(widthPt: Double, heightPt: Double) -> CGSize {
-    let valid = widthPt.isFinite && widthPt > 0 && heightPt.isFinite && heightPt > 0
-    let safeW = valid ? widthPt : 612.0
-    let safeH = valid ? heightPt : 792.0
-    let width = min(pdfMaxWidthWorld, max(pdfMinWidthWorld, safeW * pdfPtToWorld))
-    let height = max(pdfMinHeightWorld, width * (safeH / safeW))
-    return CGSize(width: width, height: height)
+    let json = CanvasClientFFI.clampPdfPageSizeJson(widthPt: widthPt, heightPt: heightPt)
+    if let data = json.data(using: .utf8), let sz = try? JSONDecoder().decode(WorldSizeDTO.self, from: data) {
+      return CGSize(width: sz.width, height: sz.height)
+    }
+    return CGSize(width: 459.0, height: 594.0)
   }
 
   nonisolated static func scaledWorldImageSize(pxW: Double, pxH: Double) -> CGSize {
-    guard pxW.isFinite && pxH.isFinite && pxW > 0 && pxH > 0 else {
-      return CGSize(width: 320.0, height: 240.0)
+    let json = CanvasClientFFI.clampMediaWorldSizeJson(naturalW: pxW, naturalH: pxH)
+    if let data = json.data(using: .utf8), let sz = try? JSONDecoder().decode(WorldSizeDTO.self, from: data) {
+      return CGSize(width: sz.width, height: sz.height)
     }
-    var width = pxW
-    var height = pxH
-    let maxSide = max(width, height)
-    if maxSide > maxDefaultImageEdgeWorld {
-      let scale = maxDefaultImageEdgeWorld / maxSide
-      width *= scale
-      height *= scale
-    }
-    let minSide = min(width, height)
-    if minSide < minDefaultImageEdgeWorld {
-      let scale = minDefaultImageEdgeWorld / minSide
-      width = min(maxDefaultImageEdgeWorld, width * scale)
-      height = min(maxDefaultImageEdgeWorld, height * scale)
-    }
-    return CGSize(width: width, height: height)
+    return CGSize(width: 320.0, height: 240.0)
   }
 
   nonisolated static func hasAlphaChannel(_ image: CGImage) -> Bool {
@@ -581,42 +572,14 @@ final class MediaImportCoordinator {
   }
 
   nonisolated static func parsePdfPageRange(_ raw: String, maxPage: Int) -> [Int]? {
-    guard maxPage >= 1 else { return nil }
-    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmed.isEmpty else { return nil }
-
-    var seen = Set<Int>()
-    var ordered: [Int] = []
-    let tokens = trimmed.split(separator: ",", omittingEmptySubsequences: false)
-    for token in tokens {
-      let part = token.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard !part.isEmpty else { return nil }
-      if part.contains("-") {
-        let bounds = part.split(separator: "-", omittingEmptySubsequences: false)
-        guard bounds.count == 2,
-          let start = Int(bounds[0].trimmingCharacters(in: .whitespaces)),
-          let end = Int(bounds[1].trimmingCharacters(in: .whitespaces)),
-          start >= 1, end >= start, end <= maxPage
-        else {
-          return nil
-        }
-        for pageOneBased in start...end {
-          let zeroBased = pageOneBased - 1
-          if seen.insert(zeroBased).inserted {
-            ordered.append(zeroBased)
-          }
-        }
-      } else {
-        guard let single = Int(part), single >= 1, single <= maxPage else {
-          return nil
-        }
-        let zeroBased = single - 1
-        if seen.insert(zeroBased).inserted {
-          ordered.append(zeroBased)
-        }
-      }
+    guard maxPage >= 1,
+      let json = CanvasClientFFI.parsePdfPageRangeJson(raw: raw, maxPages: UInt32(maxPage)),
+      json != "null",
+      let data = json.data(using: .utf8)
+    else {
+      return nil
     }
-    return ordered.isEmpty ? nil : ordered
+    return try? JSONDecoder().decode([Int].self, from: data)
   }
 }
 

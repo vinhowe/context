@@ -26,6 +26,13 @@ export interface CanvasClientDelegates {
   readonly computeLiveWidgetSliceJson: (requestJson: string) => string;
   readonly buildToolbarMeshPack: (assetJson: string) => Uint8Array;
   readonly buildContextLogoMeshPack: () => Uint8Array;
+  readonly detectMediaMime: (header: Uint8Array) => string | undefined;
+  readonly parsePdfPageRangeJson: (raw: string, maxPages: number) => string;
+  readonly clampMediaWorldSizeJson: (naturalW: number, naturalH: number) => string;
+  readonly clampPdfPageSizeJson: (widthPt: number, heightPt: number) => string;
+  readonly parseTagsInputJson: (raw: string) => string;
+  readonly queryBoardSwitcherJson: (requestJson: string) => string;
+  readonly pickFallbackBoardJson: (boardsJson: string, deletedId: string) => string;
 }
 
 let activeDelegates: CanvasClientDelegates | null = null;
