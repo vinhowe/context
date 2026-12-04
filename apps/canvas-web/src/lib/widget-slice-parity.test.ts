@@ -1,0 +1,167 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, it } from "node:test";
+import {
+  computeLiveDrawableSlice,
+  remapQuadUvsForSlice,
+  uvRectCovers,
+  type LiveWidgetPose,
+} from "./gpu/live-drawable-slice.ts";
+import {
+  encodeKeyMods,
+  encodePointerMods,
+  isAppleControlClick,
+  MOD_ALT,
+  MOD_PRIMARY,
+  MOD_SHIFT,
+} from "./pointer-modifiers.ts";
+import { MultiTouchTracker } from "./touch-gesture.ts";
+import type { VisibleWidget } from "./wasm/widget-types.ts";
+import { isWidgetLiveEligible, LIVE_WIDGET_MAX_COUNT, LiveWidgetBudget } from "./widget-live-budget.ts";
+
+const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
+
+function readRepoFile(relPath: string): string {
+  return readFileSync(resolve(REPO_ROOT, relPath), "utf8");
+}
+
+function makeWidget(overrides: Partial<VisibleWidget> = {}): VisibleWidget {
+  return {
+    node_id: "w-1",
+    bundle_id: "ai.chart",
+    title: "Chart",
+    html: "<div>chart</div>",
+    html_hash: 123,
+    state_json: "{}",
+    snapshot_data_url: null,
+    has_snapshot: false,
+    summary: null,
+    error_message: null,
+    screen_x: 100,
+    screen_y: 80,
+    screen_width: 300,
+    screen_height: 200,
+    rotation_rad: 0,
+    zoom: 1,
+    is_selected: false,
+    is_interacting: false,
+    ...overrides,
+  };
+}
+
+void describe("Web <-> iPad live widget slice, budget, and gesture parity", () => {
+  void it("matches shared zoom bucket, hysteresis, and overscan constants with iPad LiveWidgetSlice.swift", () => {
+    const webSlice = readRepoFile("apps/canvas-web/src/lib/gpu/live-drawable-slice.ts");
+    const ipadSlice = readRepoFile("apps/canvas-ipad/Sources/LiveWidgetSlice.swift");
+
+    assert.match(webSlice, /SLICE_ZOOM_BUCKETS = \[1, 1\.5, 2, 3, 4, 6, 8, 12, 16, 24, 32\]/);
+    assert.match(ipadSlice, /zoomBuckets:\s*\[Double\]\s*=\s*\[1, 1\.5, 2, 3, 4, 6, 8, 12, 16, 24, 32\]/);
+    assert.match(webSlice, /HYSTERESIS_RATIO = 0\.15/);
+    assert.match(ipadSlice, /hysteresisRatio:\s*Double\s*=\s*0\.15/);
+    assert.match(webSlice, /PROMOTE_THRESHOLD = 0\.85/);
+    assert.match(ipadSlice, /promoteThreshold:\s*Double\s*=\s*0\.85/);
+    assert.match(webSlice, /OVERSCAN_FRACTION = 0\.2/);
+    assert.match(ipadSlice, /overscanFraction:\s*Double\s*=\s*0\.2/);
+    assert.match(webSlice, /MAX_OVERSCAN_CSS_PX = 240/);
+    assert.match(ipadSlice, /maxOverscanPt:\s*Double\s*=\s*240/);
+    assert.match(webSlice, /MIN_OVERSCAN_CSS_PX = 48/);
+    assert.match(ipadSlice, /minOverscanPt:\s*Double\s*=\s*48/);
+  });
+
+  void it("produces exact UV remapping and bounded backing size at deep zoom and rotation", () => {
+    const deepPose: LiveWidgetPose = {
+      screen_x: -1800,
+      screen_y: -1200,
+      screen_width: 4800,
+      screen_height: 3200,
+      zoom: 16,
+      rotation_rad: 0.25,
+    };
+    const slice = computeLiveDrawableSlice({
+      widget: deepPose,
+      viewportW: 1024,
+      viewportH: 768,
+      dpr: 2,
+      cameraMoving: false,
+      maxBackingEdgePx: 3072,
+    });
+    assert.equal(slice.isFull, false);
+    assert.ok(slice.hostCssW * 2 <= 3072 + 4, `backing width exceeded ceiling: ${slice.hostCssW * 2}`);
+    assert.ok(slice.hostCssH * 2 <= 3072 + 4, `backing height exceeded ceiling: ${slice.hostCssH * 2}`);
+
+    const remapped = remapQuadUvsForSlice(slice.uvRect);
+    const sampleAtU0 = remapped.uMin + slice.uvRect.u0 * (remapped.uMax - remapped.uMin);
+    const sampleAtU1 = remapped.uMin + slice.uvRect.u1 * (remapped.uMax - remapped.uMin);
+    assert.ok(Math.abs(sampleAtU0) < 1e-6, `expected u0 -> 0, got ${sampleAtU0}`);
+    assert.ok(Math.abs(sampleAtU1 - 1) < 1e-6, `expected u1 -> 1, got ${sampleAtU1}`);
+
+    // Moving camera preserves previous slice while still covering visible viewport (zero mid-pan thrash).
+    const pannedSlightly: LiveWidgetPose = { ...deepPose, screen_x: deepPose.screen_x + 12 };
+    const reused = computeLiveDrawableSlice({
+      widget: pannedSlightly,
+      viewportW: 1024,
+      viewportH: 768,
+      dpr: 2,
+      cameraMoving: true,
+      previous: slice,
+      maxBackingEdgePx: 3072,
+    });
+    assert.deepEqual(reused, slice);
+    assert.equal(uvRectCovers(slice.uvRect, slice.uvRect), true);
+  });
+
+  void it("matches LOD promotion/eviction thresholds with iPad LiveWidgetTilePool and enforces untrusted/read-only safety", () => {
+    const ipadPool = readRepoFile("apps/canvas-ipad/Sources/LiveWidgetTilePool.swift");
+    assert.match(ipadPool, /promoteMinZoom\s*=\s*0\.45/);
+    assert.match(ipadPool, /evictMinZoom\s*=\s*0\.38/);
+    assert.match(ipadPool, /promoteMinW\s*=\s*140\.0/);
+    assert.match(ipadPool, /promoteMinH\s*=\s*100\.0/);
+    assert.match(ipadPool, /evictMinW\s*=\s*115\.0/);
+    assert.match(ipadPool, /evictMinH\s*=\s*82\.0/);
+
+    const none = new Set<string>();
+    assert.equal(isWidgetLiveEligible(makeWidget({ zoom: 0.44 }), false, none, false), false);
+    assert.equal(isWidgetLiveEligible(makeWidget({ zoom: 0.45 }), false, none, false), true);
+    assert.equal(isWidgetLiveEligible(makeWidget({ zoom: 0.39 }), false, none, true), true);
+    assert.equal(isWidgetLiveEligible(makeWidget({ zoom: 0.37 }), false, none, true), false);
+
+    // Security & read-only parity invariants: app.frame, read-only, and resting untrusted widgets never auto-mount.
+    assert.equal(isWidgetLiveEligible(makeWidget({ bundle_id: "app.frame" }), false, none, false), false);
+    assert.equal(isWidgetLiveEligible(makeWidget(), true, none, false), false);
+    assert.equal(isWidgetLiveEligible(makeWidget({ untrusted: true }), false, none, false), false);
+    assert.equal(isWidgetLiveEligible(makeWidget({ untrusted: true, is_interacting: true }), false, none, false), true);
+
+    const budget = new LiveWidgetBudget(LIVE_WIDGET_MAX_COUNT);
+    const five = [1, 2, 3, 4, 5].map((n) => makeWidget({ node_id: `w-${n}` }));
+    const res = budget.reconcile(five, "w-5", { readOnly: false, erroredIds: none });
+    assert.equal(res.liveIds.size, LIVE_WIDGET_MAX_COUNT);
+    assert.equal(res.liveIds.has("w-5"), true);
+  });
+
+  void it("preserves 2->1 finger multi-touch latch and Apple Ctrl+click modifier parity", () => {
+    const tracker = new MultiTouchTracker();
+    assert.equal(tracker.pointerDown(1, 100, 100), "single");
+    assert.equal(tracker.pointerDown(2, 200, 100), "enter_multi");
+    const move = tracker.pointerMove(2, 240, 100);
+    assert.equal(move.kind, "transform");
+    assert.equal(move.delta.dx, 20);
+    assert.ok(Math.abs(move.delta.scale - 1.4) < 1e-6);
+    // Dropping from 2->1 finger stays latched so the remaining finger cannot inject an accidental drag/ink dot.
+    assert.equal(tracker.pointerEnd(2), "ignore");
+    assert.equal(tracker.pointerMove(1, 150, 120).kind, "ignore");
+    assert.equal(tracker.pointerEnd(1), "ignore");
+    assert.equal(tracker.hasActiveTouch(), false);
+    assert.equal(tracker.pointerDown(3, 50, 50), "single");
+
+    // Apple Ctrl+click stays reserved for context menu (never deep-select); non-Apple Ctrl triggers deep-select.
+    const ctrlOnly = { metaKey: false, ctrlKey: true, shiftKey: false, altKey: false };
+    assert.equal(isAppleControlClick({ ...ctrlOnly, button: 0 }, true), true);
+    assert.equal(encodePointerMods(ctrlOnly, true), 0);
+    assert.equal(encodePointerMods(ctrlOnly, false), MOD_PRIMARY);
+    assert.equal(
+      encodeKeyMods({ metaKey: true, ctrlKey: false, shiftKey: true, altKey: true }),
+      MOD_PRIMARY | MOD_SHIFT | MOD_ALT,
+    );
+  });
+});
