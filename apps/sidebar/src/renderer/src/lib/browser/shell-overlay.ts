@@ -3,7 +3,7 @@
 export const SHELL_OVERLAY_SELECTOR = [
   "[data-modal-dialog]",
   "[data-form-dialog]",
-  "[data-shell-overlay]",
+  '[data-key-scope="overlay"]',
   "[data-sidebar-backdrop]",
   "[data-dev-shield]",
   "[data-dev-overlay]:not([data-dev-pill]):not([data-dev-nonblocking])",
@@ -13,7 +13,7 @@ export const SHELL_OVERLAY_SELECTOR = [
 const OBSERVED_ATTRIBUTES = [
   "data-modal-dialog",
   "data-form-dialog",
-  "data-shell-overlay",
+  "data-key-scope",
   "data-sidebar-backdrop",
   "data-dev-shield",
   "data-dev-overlay",
