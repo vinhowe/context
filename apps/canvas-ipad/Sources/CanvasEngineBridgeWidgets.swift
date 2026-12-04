@@ -151,7 +151,7 @@ extension CanvasEngineBridge {
 
   @discardableResult
   func beginWidgetInteraction(atX x: Double, y: Double) -> Bool {
-    guard !isDisposed, let h = handle else { return false }
+    guard !isDisposed, !isReadOnly, let h = handle else { return false }
     let z = max(0.02, min(32.0, lastCameraZoom))
     let worldX = lastCameraOriginX + x / z
     let worldY = lastCameraOriginY + y / z
@@ -174,7 +174,7 @@ extension CanvasEngineBridge {
 
   @discardableResult
   func beginWidgetInteraction(nodeId: String) -> Bool {
-    guard !isDisposed, let h = handle, let ptr = nodeId.withCString({ canvas_begin_widget_interaction(h, $0) }) else {
+    guard !isDisposed, !isReadOnly, let h = handle, let ptr = nodeId.withCString({ canvas_begin_widget_interaction(h, $0) }) else {
       return false
     }
     defer { canvas_free_string(ptr) }

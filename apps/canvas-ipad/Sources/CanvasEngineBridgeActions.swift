@@ -140,7 +140,13 @@ extension CanvasEngineBridge {
 
   func setReadOnly(_ readOnly: Bool) {
     guard !isDisposed, let h = handle else { return }
+    if isReadOnly != readOnly {
+      isReadOnly = readOnly
+    }
     canvas_set_read_only(h, readOnly)
+    if readOnly, activeWidget != nil {
+      endWidgetInteraction()
+    }
   }
 
   func hitTestSelectionHandle(atX x: Double, y: Double) -> Bool {

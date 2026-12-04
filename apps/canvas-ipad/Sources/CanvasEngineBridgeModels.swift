@@ -172,6 +172,7 @@ struct CanvasRenderedWidget: Codable, Identifiable, Equatable, Sendable {
   let html: String?
   var html_hash: UInt64? = nil
   let state_json: String
+  var has_snapshot: Bool = false
   let snapshot_data_url: String?
   let summary: String?
   let error_message: String?
@@ -183,6 +184,83 @@ struct CanvasRenderedWidget: Codable, Identifiable, Equatable, Sendable {
   let zoom: Double
   let is_selected: Bool
   let is_interacting: Bool
+  var is_paused: Bool = false
+  var untrusted: Bool = false
+
+  enum CodingKeys: String, CodingKey {
+    case node_id, bundle_id, title, html, html_hash, state_json, has_snapshot
+    case snapshot_data_url, summary, error_message
+    case screen_x, screen_y, screen_width, screen_height, rotation_rad, zoom
+    case is_selected, is_interacting, is_paused, untrusted
+  }
+
+  init(
+    node_id: String,
+    bundle_id: String,
+    title: String?,
+    html: String?,
+    html_hash: UInt64? = nil,
+    state_json: String,
+    has_snapshot: Bool = false,
+    snapshot_data_url: String?,
+    summary: String?,
+    error_message: String?,
+    screen_x: Double,
+    screen_y: Double,
+    screen_width: Double,
+    screen_height: Double,
+    rotation_rad: Double,
+    zoom: Double,
+    is_selected: Bool,
+    is_interacting: Bool,
+    is_paused: Bool = false,
+    untrusted: Bool = false
+  ) {
+    self.node_id = node_id
+    self.bundle_id = bundle_id
+    self.title = title
+    self.html = html
+    self.html_hash = html_hash
+    self.state_json = state_json
+    self.has_snapshot = has_snapshot
+    self.snapshot_data_url = snapshot_data_url
+    self.summary = summary
+    self.error_message = error_message
+    self.screen_x = screen_x
+    self.screen_y = screen_y
+    self.screen_width = screen_width
+    self.screen_height = screen_height
+    self.rotation_rad = rotation_rad
+    self.zoom = zoom
+    self.is_selected = is_selected
+    self.is_interacting = is_interacting
+    self.is_paused = is_paused
+    self.untrusted = untrusted
+  }
+
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    node_id = try c.decode(String.self, forKey: .node_id)
+    bundle_id = try c.decode(String.self, forKey: .bundle_id)
+    title = try c.decodeIfPresent(String.self, forKey: .title)
+    html = try c.decodeIfPresent(String.self, forKey: .html)
+    html_hash = try c.decodeIfPresent(UInt64.self, forKey: .html_hash)
+    state_json = try c.decode(String.self, forKey: .state_json)
+    has_snapshot = try c.decodeIfPresent(Bool.self, forKey: .has_snapshot) ?? false
+    snapshot_data_url = try c.decodeIfPresent(String.self, forKey: .snapshot_data_url)
+    summary = try c.decodeIfPresent(String.self, forKey: .summary)
+    error_message = try c.decodeIfPresent(String.self, forKey: .error_message)
+    screen_x = try c.decode(Double.self, forKey: .screen_x)
+    screen_y = try c.decode(Double.self, forKey: .screen_y)
+    screen_width = try c.decode(Double.self, forKey: .screen_width)
+    screen_height = try c.decode(Double.self, forKey: .screen_height)
+    rotation_rad = try c.decode(Double.self, forKey: .rotation_rad)
+    zoom = try c.decode(Double.self, forKey: .zoom)
+    is_selected = try c.decode(Bool.self, forKey: .is_selected)
+    is_interacting = try c.decode(Bool.self, forKey: .is_interacting)
+    is_paused = try c.decodeIfPresent(Bool.self, forKey: .is_paused) ?? false
+    untrusted = try c.decodeIfPresent(Bool.self, forKey: .untrusted) ?? false
+  }
 
   var id: String { node_id }
 
@@ -200,6 +278,7 @@ struct CanvasRenderedWidget: Codable, Identifiable, Equatable, Sendable {
       html: resolvedHtml,
       html_hash: html_hash,
       state_json: state_json,
+      has_snapshot: has_snapshot,
       snapshot_data_url: snapshot_data_url,
       summary: summary,
       error_message: error_message,
@@ -210,7 +289,9 @@ struct CanvasRenderedWidget: Codable, Identifiable, Equatable, Sendable {
       rotation_rad: rotation_rad,
       zoom: zoom,
       is_selected: is_selected,
-      is_interacting: is_interacting
+      is_interacting: is_interacting,
+      is_paused: is_paused,
+      untrusted: untrusted
     )
   }
 }

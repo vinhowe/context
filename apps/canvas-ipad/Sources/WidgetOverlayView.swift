@@ -140,7 +140,7 @@ struct WidgetOverlayView: View {
           .opacity(0.001)
           .allowsHitTesting(false)
       }
-      if let widget = bridge.activeWidget, widget.is_interacting {
+      if !bridge.isReadOnly, let widget = bridge.activeWidget, widget.is_interacting {
         let layout = ActiveWidgetViewportRect.compute(widget: widget, viewportSize: viewportSize)
         let cornerR = 12.0 * layout.zoom
         activeWidgetFrame(widget: widget, layout: layout, cornerRadius: cornerR)
@@ -151,7 +151,7 @@ struct WidgetOverlayView: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .ignoresSafeArea()
-    .allowsHitTesting(bridge.activeWidget?.is_interacting == true)
+    .allowsHitTesting(!bridge.isReadOnly && bridge.activeWidget?.is_interacting == true)
     .onAppear {
       let pool = tilePool ?? LiveWidgetTilePool(bridge: bridge)
       tilePool = pool
@@ -167,6 +167,9 @@ struct WidgetOverlayView: View {
     .onChange(of: bridge.activeWidget?.node_id) { _, _ in
       if let pool = tilePool { syncTilePool(pool) }
     }
+    .onChange(of: bridge.isReadOnly) { _, _ in
+      if let pool = tilePool { syncTilePool(pool) }
+    }
     .onChange(of: viewportSize) { _, _ in
       if let pool = tilePool { syncTilePool(pool) }
     }
@@ -178,7 +181,8 @@ struct WidgetOverlayView: View {
       activeWidgetId: bridge.activeWidget?.is_interacting == true ? bridge.activeWidget?.node_id : nil,
       viewportSize: viewportSize,
       dpr: Double(max(1.0, displayScale)),
-      cameraMoving: bridge.isInteractingForFrameBudget
+      cameraMoving: bridge.isInteractingForFrameBudget,
+      readOnly: bridge.isReadOnly
     )
   }
 

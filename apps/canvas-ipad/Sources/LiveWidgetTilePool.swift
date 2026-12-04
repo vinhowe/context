@@ -141,14 +141,19 @@ final class LiveWidgetTilePool: NSObject, WKNavigationDelegate {
     activeWidgetId: String?,
     viewportSize: CGSize,
     dpr: Double,
-    cameraMoving: Bool
+    cameraMoving: Bool,
+    readOnly: Bool = false
   ) {
     guard !disposed, viewportSize.width > 10, viewportSize.height > 10 else { return }
     if cameraMoving {
       setCameraMoving(true)
       return
     }
-    let eligible = selectEligibleWidgets(widgets: widgets, activeWidgetId: activeWidgetId)
+    let eligible = selectEligibleWidgets(
+      widgets: widgets,
+      activeWidgetId: activeWidgetId,
+      readOnly: readOnly
+    )
     let wantedIds = Set(eligible.map(\.node_id))
 
     for id in Array(states.keys) where !wantedIds.contains(id) {
@@ -254,16 +259,20 @@ final class LiveWidgetTilePool: NSObject, WKNavigationDelegate {
 
   private func selectEligibleWidgets(
     widgets: [CanvasRenderedWidget],
-    activeWidgetId: String?
+    activeWidgetId: String?,
+    readOnly: Bool
   ) -> [CanvasRenderedWidget] {
+    guard !readOnly else { return [] }
     let candidates = widgets.filter { w in
       let eligibleWidget = w.node_id != activeWidgetId
         && w.bundle_id != "app.frame"
+        && !w.untrusted
+        && !w.is_paused
         && w.error_message == nil
         && w.hasHtmlContent
       guard eligibleWidget else { return false }
       let alreadyTracked = states[w.node_id] != nil
-      let hasSnapshot = bridge?.hasCachedWidgetSnapshot(nodeId: w.node_id) ?? false
+      let hasSnapshot = w.has_snapshot || (bridge?.hasCachedWidgetSnapshot(nodeId: w.node_id) ?? false)
       let basePromoteZoom = hasSnapshot ? Self.deepZoomPromoteMinZoom : Self.promoteMinZoom
       let baseEvictZoom = hasSnapshot ? Self.deepZoomEvictMinZoom : Self.evictMinZoom
       let minZoom = alreadyTracked ? baseEvictZoom : basePromoteZoom
