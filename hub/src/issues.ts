@@ -53,26 +53,29 @@ class IssueStreamHub {
     });
     const initial = this.store.opsAfter(after);
     const client: StreamClient = { res, cursor: initial.cursor };
-    res.write(`event: ops\ndata: ${JSON.stringify(initial)}\n\n`);
     this.clients.add(client);
+    if (!this.writeClient(client, `event: ops\ndata: ${JSON.stringify(initial)}\n\n`)) return;
     this.ensureWatching();
-    req.on("close", () => {
-      this.clients.delete(client);
+    const cleanup = (): void => {
+      if (!this.clients.delete(client)) return;
       if (this.clients.size === 0) this.stopWatching();
-    });
+    };
+    req.on("close", cleanup);
+    res.on("close", cleanup);
+    res.on("error", cleanup);
   }
 
   notify(): void {
     if (this.clients.size === 0) return;
     for (const client of [...this.clients]) {
-      if (client.res.writableEnded) {
+      if (client.res.writableEnded || client.res.destroyed) {
         this.clients.delete(client);
         continue;
       }
       const next = this.store.opsAfter(client.cursor);
       if (next.ops.length === 0) continue;
       client.cursor = next.cursor;
-      client.res.write(`event: ops\ndata: ${JSON.stringify(next)}\n\n`);
+      this.writeClient(client, `event: ops\ndata: ${JSON.stringify(next)}\n\n`);
     }
     if (this.clients.size === 0) this.stopWatching();
   }
@@ -81,10 +84,38 @@ class IssueStreamHub {
     if (this.clients.size === 0) return;
     const frame = `event: deployments\ndata: ${JSON.stringify({ deployments })}\n\n`;
     for (const client of [...this.clients]) {
-      if (client.res.writableEnded) this.clients.delete(client);
-      else client.res.write(frame);
+      this.writeClient(client, frame);
     }
     if (this.clients.size === 0) this.stopWatching();
+  }
+
+  close(): void {
+    this.stopWatching();
+    for (const client of [...this.clients]) {
+      this.clients.delete(client);
+      if (!client.res.writableEnded && !client.res.destroyed) {
+        try {
+          client.res.end();
+        } catch {
+          // Ignore shutdown write errors.
+        }
+      }
+    }
+  }
+
+  private writeClient(client: StreamClient, frame: string): boolean {
+    if (client.res.writableEnded || client.res.destroyed) {
+      this.clients.delete(client);
+      return false;
+    }
+    try {
+      client.res.write(frame);
+      return true;
+    } catch {
+      this.clients.delete(client);
+      client.res.destroy();
+      return false;
+    }
   }
 
   private scheduleNotify(): void {
@@ -102,6 +133,10 @@ class IssueStreamHub {
         this.watcher = watch(this.store.dir, (_event, name) => {
           if (!name || name === "ops.jsonl") this.scheduleNotify();
         });
+        this.watcher.on("error", () => {
+          this.watcher?.close();
+          this.watcher = null;
+        });
         this.watcher.unref();
       } catch {
         this.watcher = null;
@@ -109,9 +144,10 @@ class IssueStreamHub {
     }
     if (!this.keepaliveTimer) {
       this.keepaliveTimer = setInterval(() => {
-        for (const client of this.clients) {
-          if (!client.res.writableEnded) client.res.write(": keepalive\n\n");
+        for (const client of [...this.clients]) {
+          this.writeClient(client, ": keepalive\n\n");
         }
+        if (this.clients.size === 0) this.stopWatching();
       }, KEEPALIVE_MS);
       this.keepaliveTimer.unref();
     }
@@ -142,6 +178,14 @@ function streamFor(store: IssueStore): IssueStreamHub {
     streams.set(store, hub);
   }
   return hub;
+}
+
+/** Tear down any active SSE clients, watchers, and keepalive timers for `store`. */
+export function closeIssueStream(store: IssueStore): void {
+  const hub = streams.get(store);
+  if (!hub) return;
+  hub.close();
+  streams.delete(store);
 }
 
 function sendJson(res: ServerResponse, code: number, payload: unknown): void {

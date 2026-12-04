@@ -1,7 +1,7 @@
 // The hub's two stores: events (SQLite, numbered in arrival order: an event's seq is its rowid) and
 // assets (content-addressed files).
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isEvent, type HubEvent } from "./protocol.ts";
 import { DatabaseSync, type Db } from "./sqlite.ts";
@@ -135,8 +135,14 @@ export class AssetStore {
   put(name: string, bytes: Buffer): boolean {
     if (createHash("sha256").update(bytes).digest("hex") !== name.split(".")[0]) return false;
     if (!this.has(name)) {
-      writeFileSync(`${this.path(name)}.tmp`, bytes);
-      renameSync(`${this.path(name)}.tmp`, this.path(name));
+      const tmp = `${this.path(name)}.${String(process.pid)}.${randomUUID()}.tmp`;
+      try {
+        writeFileSync(tmp, bytes);
+        renameSync(tmp, this.path(name));
+      } catch (err) {
+        rmSync(tmp, { force: true });
+        throw err;
+      }
     }
     return true;
   }

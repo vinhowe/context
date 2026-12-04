@@ -17,10 +17,27 @@ export type Fetcher = (url: string, max: number) => Promise<Fetched | null>;
 /** Nothing that says it's larger than this is read at all. */
 const TOO_BIG = 8 * 1024 * 1024;
 
-/** The body, up to `max` bytes of it (one that says it's huge: nothing). */
+/** The body, up to `max` bytes of it (one that says it's huge: nothing; chunked streams stop at `max`). */
 async function capped(res: Response, max: number): Promise<Buffer> {
   if (Number(res.headers.get("content-length") ?? 0) > TOO_BIG) return Buffer.alloc(0);
-  return Buffer.from(await res.arrayBuffer()).subarray(0, max);
+  const body = res.body as ReadableStream<Uint8Array> | null;
+  const reader = body?.getReader();
+  if (!reader) return Buffer.from(await res.arrayBuffer()).subarray(0, max);
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (size < max) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      const value = chunk.value;
+      const take = Math.min(value.byteLength, max - size);
+      parts.push(take === value.byteLength ? value : value.subarray(0, take));
+      size += take;
+    }
+  } finally {
+    void reader.cancel().catch(() => undefined);
+  }
+  return Buffer.concat(parts, size);
 }
 
 /** From the network. */

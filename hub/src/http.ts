@@ -7,6 +7,7 @@ import type { DeploymentTracker } from "./deployments.ts";
 import { handleIssuesHttp } from "./issues.ts";
 import { ASSET_NAME, olderEnvelope } from "./protocol.ts";
 import type { Previews, Said } from "./previews.ts";
+import { pipeFileStream } from "./range.ts";
 import type { AssetStore, EventStore } from "./store.ts";
 import type { TailscaleResolver } from "./tailscale.ts";
 
@@ -51,17 +52,30 @@ function body(req: IncomingMessage): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const parts: Buffer[] = [];
     let size = 0;
+    let settled = false;
+    const ok = (buf: Buffer): void => {
+      if (settled) return;
+      settled = true;
+      resolve(buf);
+    };
+    const fail = (err: Error): void => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
     req.on("data", (c: Buffer) => {
+      if (settled) return;
       size += c.length;
       if (size > MAX_BODY) {
-        reject(new Error("too large"));
+        fail(new Error("too large"));
         req.destroy();
       } else parts.push(c);
     });
-    req.on("end", () => {
-      resolve(Buffer.concat(parts));
+    req.on("end", () => ok(Buffer.concat(parts)));
+    req.on("error", fail);
+    req.on("close", () => {
+      if (!req.complete) fail(new Error("request aborted"));
     });
-    req.on("error", reject);
   });
 }
 
@@ -83,7 +97,7 @@ async function asset(ctx: HttpContext, req: IncomingMessage, res: ServerResponse
   const type = TYPES[name.slice(name.lastIndexOf(".") + 1).toLowerCase()] ?? "application/octet-stream";
   res.writeHead(200, { "content-type": type, "content-length": statSync(path).size });
   if (req.method === "HEAD") return void res.end();
-  createReadStream(path).pipe(res);
+  pipeFileStream(createReadStream(path), res);
 }
 
 async function postEvents(ctx: HttpContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -182,6 +196,7 @@ export function handler(ctx: HttpContext, say: (line: string) => void) {
       const message = e instanceof Error ? e.message : String(e);
       say(`http error: ${message}`);
       if (!res.headersSent) json(res, 400, { error: message });
+      else if (!res.writableEnded) res.end();
     });
   };
 }

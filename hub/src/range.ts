@@ -1,5 +1,5 @@
 // Single-range HTTP byte serving (`206 Partial Content` / `416`) for issue media playback.
-import { createReadStream, statSync } from "node:fs";
+import { createReadStream, statSync, type ReadStream } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 export interface ByteRange {
@@ -39,6 +39,22 @@ export interface ServeFileOptions {
   headers?: Record<string, string>;
 }
 
+/** Pipe a file ReadStream to an HTTP response, destroying the stream on client abort and catching read errors. */
+export function pipeFileStream(stream: ReadStream, res: ServerResponse): void {
+  res.on("close", () => {
+    if (!stream.destroyed) stream.destroy();
+  });
+  stream.on("error", () => {
+    if (!res.headersSent) {
+      res.writeHead(404, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "no such asset" }));
+    } else if (!res.writableEnded) {
+      res.destroy();
+    }
+  });
+  stream.pipe(res);
+}
+
 /** Stream a file over HTTP with `Accept-Ranges: bytes` and RFC 9110 `Range` support. */
 export function serveFileWithRange(req: IncomingMessage, res: ServerResponse, opts: ServeFileOptions): void {
   const size = statSync(opts.path).size;
@@ -64,11 +80,11 @@ export function serveFileWithRange(req: IncomingMessage, res: ServerResponse, op
       "content-length": length,
     });
     if (req.method === "HEAD") return void res.end();
-    createReadStream(opts.path, { start: parsed.start, end: parsed.end }).pipe(res);
+    pipeFileStream(createReadStream(opts.path, { start: parsed.start, end: parsed.end }), res);
     return;
   }
 
   res.writeHead(200, { ...baseHeaders, "content-length": size });
   if (req.method === "HEAD") return void res.end();
-  createReadStream(opts.path).pipe(res);
+  pipeFileStream(createReadStream(opts.path), res);
 }

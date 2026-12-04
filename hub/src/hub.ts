@@ -27,6 +27,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { IssueStore } from "@context/issues";
 import { DeploymentTracker } from "./deployments.ts";
 import { handler, MAX_BODY, type HttpContext } from "./http.ts";
+import { closeIssueStream } from "./issues.ts";
 import type { Fetcher } from "./pagefetch.ts";
 import { Previews } from "./previews.ts";
 import { parseClientMessage, type HubEvent, type HubMessage } from "./protocol.ts";
@@ -57,6 +58,7 @@ export interface Hub {
 
 const CHUNK = 1000;
 const HEARTBEAT_MS = 30_000;
+const MAX_BUFFERED_BYTES = 16 * 1024 * 1024;
 
 interface Peer {
   device?: string;
@@ -65,8 +67,31 @@ interface Peer {
   alive: boolean;
 }
 
-function send(ws: WebSocket, msg: HubMessage): void {
-  if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
+function send(ws: WebSocket, msg: HubMessage, say?: (line: string) => void): void {
+  if (ws.readyState !== ws.OPEN) return;
+  if (ws.bufferedAmount > MAX_BUFFERED_BYTES) {
+    say?.("dropping slow peer (send buffer exceeded)");
+    ws.terminate();
+    return;
+  }
+  try {
+    ws.send(JSON.stringify(msg), (err) => {
+      if (!err) return;
+      say?.(`ws send error: ${err.message}`);
+      ws.terminate();
+    });
+  } catch (err) {
+    say?.(`ws send error: ${err instanceof Error ? err.message : String(err)}`);
+    ws.terminate();
+  }
+}
+
+function upgradePathname(rawUrl: string | undefined): string | null {
+  try {
+    return new URL(rawUrl ?? "/", "http://hub").pathname;
+  } catch {
+    return null;
+  }
 }
 
 /** The WebSocket side: catch-up on hello, live relay, acks. */
@@ -90,16 +115,16 @@ class Relay {
   /** A push that says where it follows: whole, or `behind` (or refused), nothing stored. */
   private acceptAfter(ws: WebSocket, after: number, incoming: unknown[], from: string): void {
     const r = this.events.acceptAfter(after, incoming);
-    if ("behind" in r) return send(ws, { t: "behind", seq: r.behind, after });
-    if ("refused" in r) return send(ws, { t: "error", message: r.refused });
-    send(ws, { t: "ack", ids: r.fresh.map((e) => e.id) });
+    if ("behind" in r) return send(ws, { t: "behind", seq: r.behind, after }, this.say);
+    if ("refused" in r) return send(ws, { t: "error", message: r.refused }, this.say);
+    send(ws, { t: "ack", ids: r.fresh.map((e) => e.id) }, this.say);
     this.tell(r.fresh, from);
   }
 
   private tell(fresh: HubEvent[], from: string): void {
     if (fresh.length) {
       const msg: HubMessage = { t: "events", events: fresh, seq: this.events.seq, hub: this.events.hub };
-      for (const [ws, p] of this.peers) if (p.ready) send(ws, msg);
+      for (const [ws, p] of this.peers) if (p.ready) send(ws, msg, this.say);
       this.say(`+${fresh.length} from ${from} (seq ${this.events.seq})`);
     }
   }
@@ -108,8 +133,17 @@ class Relay {
     const peer: Peer = { ready: false, alive: true };
     this.peers.set(ws, peer);
     ws.on("pong", () => (peer.alive = true));
+    ws.on("error", (err) => {
+      this.peers.delete(ws);
+      this.say(`ws error (${peer.device ?? "?"}): ${err.message}`);
+    });
     ws.on("message", (raw: Buffer) => {
-      this.receive(ws, peer, raw.toString());
+      try {
+        this.receive(ws, peer, raw.toString());
+      } catch (err) {
+        this.say(`ws message error: ${err instanceof Error ? err.message : String(err)}`);
+        send(ws, { t: "error", message: "internal error" }, this.say);
+      }
     });
     ws.on("close", () => {
       this.peers.delete(ws);
@@ -119,27 +153,53 @@ class Relay {
 
   private receive(ws: WebSocket, peer: Peer, raw: string): void {
     const msg = parseClientMessage(raw);
-    if (!msg) return send(ws, { t: "error", message: "not a message" });
+    if (!msg) return send(ws, { t: "error", message: "not a message" }, this.say);
     if (msg.t === "push" && msg.after !== undefined)
       return this.acceptAfter(ws, msg.after, msg.events, peer.device ?? "?");
-    if (msg.t === "push") return send(ws, { t: "ack", ids: this.accept(msg.events, peer.device ?? "?") });
+    if (msg.t === "push") return send(ws, { t: "ack", ids: this.accept(msg.events, peer.device ?? "?") }, this.say);
     peer.device = msg.device;
     this.say(`${msg.device} connected, has ${msg.after} of ${this.events.seq}`);
-    for (const batch of this.events.catchUp(msg.after, CHUNK)) send(ws, { t: "events", ...batch });
+    for (const batch of this.events.catchUp(msg.after, CHUNK)) send(ws, { t: "events", ...batch }, this.say);
     peer.ready = true;
   }
 
   /** Drop connections that stopped answering (a laptop that went to sleep mid-connection). */
   sweep(): void {
-    for (const [ws, peer] of this.peers) {
+    for (const [ws, peer] of [...this.peers]) {
+      if (ws.readyState !== ws.OPEN) {
+        this.peers.delete(ws);
+        continue;
+      }
       if (!peer.alive) {
         ws.terminate();
         continue;
       }
       peer.alive = false;
-      ws.ping();
+      try {
+        ws.ping(undefined, undefined, (err?: Error) => {
+          if (err) ws.terminate();
+        });
+      } catch {
+        ws.terminate();
+      }
     }
   }
+}
+
+function listenServer(server: ReturnType<typeof createServer>, port: number, host: string): Promise<number> {
+  return new Promise<number>((resolve, reject) => {
+    const onError = (err: Error): void => {
+      server.off("listening", onListening);
+      reject(err);
+    };
+    const onListening = (): void => {
+      server.off("error", onError);
+      resolve((server.address() as AddressInfo).port);
+    };
+    server.once("error", onError);
+    server.once("listening", onListening);
+    server.listen(port, host);
+  });
 }
 
 export async function createHub(opts: HubOptions): Promise<Hub> {
@@ -164,7 +224,7 @@ export async function createHub(opts: HubOptions): Promise<Hub> {
   const server = createServer(handler(ctx, say));
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_BODY });
   server.on("upgrade", (req, socket, head) => {
-    if (new URL(req.url ?? "/", "http://hub").pathname !== "/sync") return socket.destroy();
+    if (upgradePathname(req.url) !== "/sync") return socket.destroy();
     wss.handleUpgrade(req, socket, head, (ws) => {
       relay.connect(ws);
     });
@@ -174,8 +234,15 @@ export async function createHub(opts: HubOptions): Promise<Hub> {
   }, HEARTBEAT_MS);
 
   const host = opts.host ?? "0.0.0.0";
-  await new Promise<void>((resolve) => server.listen(opts.port ?? 9330, host, resolve));
-  const port = (server.address() as AddressInfo).port;
+  let port: number;
+  try {
+    port = await listenServer(server, opts.port ?? 9330, host);
+  } catch (err) {
+    clearInterval(heartbeat);
+    wss.close();
+    events.close();
+    throw err;
+  }
   say(`listening on ${host}:${port}`);
 
   let closing: Promise<void> | null = null;
@@ -185,6 +252,7 @@ export async function createHub(opts: HubOptions): Promise<Hub> {
     close: () =>
       (closing ??= new Promise<void>((resolve) => {
         clearInterval(heartbeat);
+        closeIssueStream(issues);
         for (const ws of relay.peers.keys()) ws.terminate();
         wss.close();
         server.close(() => {
