@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Context",
-  "version": "0.7.0",
-  "description": "Context: the way off X, YouTube, Instagram, LinkedIn, and Hacker News, with threads beside them in a side panel.",
+  "version": "0.8.0",
+  "description": "Context: the way off X, YouTube, Instagram, LinkedIn, and Hacker News.",
   "background": {
     "service_worker": "background.js",
     "type": "module"
@@ -26,7 +26,7 @@
       "run_at": "document_idle"
     }
   ],
-  "permissions": ["alarms", "notifications", "scripting", "sidePanel", "storage"],
+  "permissions": ["alarms", "scripting", "storage"],
   "host_permissions": [
     "*://x.com/*",
     "*://*.x.com/*",
@@ -44,25 +44,13 @@
     "page": "settings.html",
     "open_in_tab": true
   },
-  "side_panel": {
-    "default_path": "panel.html"
-  },
   "action": {
-    "default_title": "Context",
+    "default_title": "Context Settings",
     "default_icon": {
       "128": "icon.png"
     }
   },
   "icons": {
     "128": "icon.png"
-  },
-  "commands": {
-    "_execute_action": {
-      "suggested_key": {
-        "default": "Ctrl+Shift+Y",
-        "mac": "Command+Shift+Y"
-      },
-      "description": "Open the side panel"
-    }
   }
 }

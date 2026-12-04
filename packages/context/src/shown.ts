@@ -2,7 +2,7 @@
 // process: the entry's words cut at their links, its first link, what the link's preview has
 // (description, site, picture and icon as data URLs), and the list it's in.
 import { isPieces } from "./linked";
-import type { Piece } from "./pane/words";
+import type { Piece } from "./words";
 
 export interface Shown {
   id: string;

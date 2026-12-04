@@ -109,7 +109,7 @@
     </FloatingBar>
 
     <!-- Right 38px FloatingBar pod: unfiled inbox count + Context agents + quick switcher -->
-    {#if !ui.bare && primaryPane}
+    {#if primaryPane}
       <FloatingBar class="shrink-0 gap-0.5">
         {#if view.unfiledCount && !view.threadsView}
           <Tooltip

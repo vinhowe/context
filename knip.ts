@@ -31,8 +31,8 @@ const config: KnipConfig = {
       ignoreDependencies: ["oxlint", "oxlint-tsgolint", "@typescript/native-preview"],
     },
     "packages/context": {
-      // Built separately via CONTEXT_SCRIPT=content|watch in vite.config.ts.
-      entry: ["src/content.ts!", "src/watch.ts!"],
+      // Built separately via CONTEXT_SCRIPT=content in vite.config.ts.
+      entry: ["src/content.ts!"],
     },
     "apps/canvas-web": {
       entry: ["src/lib/wasm/node-preload.ts"],

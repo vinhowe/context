@@ -80,7 +80,7 @@
   <Overlays />
   <DevOverlay app="sidebar" transport={reviewTransport} anchor="bottom-right" offset={{ x: 10, y: 72 }} />
   <!-- Has the keyboard: a frame round the whole window, so typing here is never a surprise. -->
-  {#if ui.windowFocused && !ui.bare}
+  {#if ui.windowFocused}
     <div
       aria-hidden="true"
       class="pointer-events-none absolute inset-0 z-50 rounded-window ring-2 ring-primary ring-inset"

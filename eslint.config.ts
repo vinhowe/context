@@ -198,12 +198,8 @@ export default defineConfig(
   },
   {
     // Legacy exception: the Chrome extension (packages/context) still reaches directly into
-    // apps/sidebar/src/{shared,preload} until those contracts move into a shared @context/* package.
-    files: [
-      "packages/context/src/background.ts",
-      "packages/context/src/watching.ts",
-      "packages/context/src/pane/api.ts",
-    ],
+    // apps/sidebar/src/shared until those contracts move into a shared @context/* package.
+    files: ["packages/context/src/hub.ts"],
     rules: { "no-restricted-imports": "off" },
   },
   {

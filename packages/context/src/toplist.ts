@@ -3,7 +3,7 @@
 // (linked.ts); its chevrons or [ ] turn the page.
 import { icon } from "./icons";
 import { isPieces, linked } from "./linked";
-import type { Piece } from "./pane/words";
+import type { Piece } from "./words";
 
 interface Item {
   words: Piece[];

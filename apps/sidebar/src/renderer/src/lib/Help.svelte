@@ -8,7 +8,7 @@
   import { hasWords, readWords } from "$shared/fuzzy";
   import { onMount } from "svelte";
   import { copyPlain, draftPlaceholder } from "./copy";
-  import { closeOverlay, ui } from "./ui.svelte";
+  import { closeOverlay } from "./ui.svelte";
   import { used } from "./usage";
   import Keys from "./Keys.svelte";
 
@@ -165,42 +165,13 @@
     ],
   ];
 
-  /** In a pane of Context's side panel (ui.bare): not what's the Mac window's or Today's, nor the
-   *  keys that would take the pane somewhere else. */
-  const NOT_IN_A_PANE = new Set(["anywhere", "today", "window"]);
-  const GOES_ELSEWHERE = new Set([
-    "Space",
-    "⌃6",
-    "-",
-    "_",
-    "T",
-    "t",
-    ":e name",
-    "gp",
-    "gd",
-    "gf",
-    "g'",
-    "gt",
-    "gL",
-    "gl",
-  ]);
-  const here = ui.bare
-    ? groups
-        .filter(([id]) => !NOT_IN_A_PANE.has(id))
-        .map(([id, nameId, rows]): HelpGroup => [
-          id,
-          nameId,
-          rows.filter(([keys]) => !GOES_ELSEWHERE.has(keys[0] ?? "")),
-        ])
-    : groups;
-
   let query = $state("");
   let input = $state<HTMLInputElement>();
   let searched = false;
 
   const words = $derived(readWords(query.split(/\s+/)));
   const shown = $derived(
-    here
+    groups
       .map(([id, nameId, rows]): HelpGroup => {
         const groupName = copyPlain(nameId);
         return [
