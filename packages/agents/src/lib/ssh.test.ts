@@ -16,7 +16,7 @@ describe("parseSshTarget", () => {
     expect(parseSshTarget(" user@box.local:2222 ")).toEqual({
       alias: "box.local",
       hostname: "box.local",
-      username: "vin",
+      username: "user",
       port: 2222,
     });
     expect(parseSshTarget("me@[::1]:22")).toMatchObject({

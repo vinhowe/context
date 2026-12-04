@@ -42,7 +42,7 @@ export function fuzzyRank<T>(
 }
 
 /** A name typed word by word: each word starts one of the text's words, in order ("skill pr" is
- *  "skill practice"; "spring pro", "Spring 2027 project roadmap"). Stricter than fuzzy, so prose
+ *  "skill practice"; "spring road", "Spring 2027 project roadmap"). Stricter than fuzzy, so prose
  *  after a # doesn't keep matching. */
 export function startsWords(query: string, text: string): boolean {
   const want = query.toLowerCase().split(/\s+/).filter(Boolean);
