@@ -9,8 +9,9 @@ export interface CanvasClientDelegates {
   readonly parseWidgetPostMessageJson: (rawJson: string) => string;
   readonly extractBoardMetaTitle: (raw: string) => string | undefined;
   readonly extractAgentTurnJson: (raw: string) => string;
-  readonly classifySyncCloseCode: (code: number) => number;
-  readonly classifySyncHttpStatus: (status: number) => number;
+  readonly looksLikeSyncEnvelope: (text: string) => boolean;
+  readonly syncFsmInitJson: (configJson: string) => string;
+  readonly syncFsmStepJson: (stateJson: string, eventJson: string) => string;
   readonly computeLiveWidgetSliceJson: (requestJson: string) => string;
 }
 

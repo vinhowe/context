@@ -46,11 +46,18 @@ private final class WebSocketSessionDelegate: NSObject, URLSessionWebSocketDeleg
   }
 }
 
-/// Thin native `URLSessionWebSocketTask` transport driving Rust's sans-IO `SyncClient`
+private struct SyncFsmEffectWire: Decodable {
+  let type: String
+  let socket_gen: UInt64?
+  let status: String?
+  let delay_ms: UInt64?
+  let close_code: UInt32?
+}
+
+/// Thin native `URLSessionWebSocketTask` adapter executing Rust's sans-IO `SyncTransportFsm`
 /// plus HTTP `/api/prefs` preference synchronization with `canvas-server`.
 @MainActor
 final class CanvasSyncClient {
-  private static let boardDeletedCloseCode = CanvasSyncProtocol.boardDeletedCloseCode
   nonisolated static let snapshotBinMime = "application/vnd.canvas.snapshot+lz4"
   /// 64 MiB frame ceiling matching Axum/tungstenite's default so large imported boards
   /// (>1 MB Foundation default `URLSessionWebSocketTask.maximumMessageSize`) hydrate cleanly.
@@ -62,23 +69,18 @@ final class CanvasSyncClient {
   private let snapshotCache: BoardSnapshotCache?
   private let enableHttpSnapshotHydration: Bool
   private let maximumMessageSize: Int
-  private let initialBackoffSec: Double
-  private let maxBackoffSec: Double
   private let onBoardDeleted: (@MainActor (String) -> Void)?
   private let onBoardTitleChanged: (@MainActor (String) -> Void)?
+  private var fsmJson: String
   private var session: URLSession?
   private var task: URLSessionWebSocketTask?
   private var activeTaskId: ObjectIdentifier?
+  private var activeSocketGen: UInt64 = 0
+  private var isSocketOpen = false
   private var startupTask: Task<Void, Never>?
   private var persistTask: Task<Void, Never>?
   private var reconnectTask: Task<Void, Never>?
   private var receiveTask: Task<Void, Never>?
-  private var backoffSec: Double
-  private var lastPersistedSeq: UInt64 = 0
-  private var isSocketOpen = false
-  private var hasReceivedValidMessage = false
-  private var isStopped = false
-  private var didNotifyBoardDeleted = false
 
   private(set) var connectAttemptCount: Int = 0
   private(set) var reconnectCount: Int = 0
@@ -106,11 +108,15 @@ final class CanvasSyncClient {
     self.snapshotCache = snapshotCache
     self.enableHttpSnapshotHydration = enableHttpSnapshotHydration
     self.maximumMessageSize = max(maximumMessageSize, 1024)
-    self.initialBackoffSec = max(initialBackoffSec, 0.01)
-    self.maxBackoffSec = max(maxBackoffSec, self.initialBackoffSec)
-    self.backoffSec = self.initialBackoffSec
     self.onBoardDeleted = onBoardDeleted
     self.onBoardTitleChanged = onBoardTitleChanged
+
+    let initMs = max(UInt64((initialBackoffSec * 1000.0).rounded()), 10)
+    let maxMs = max(UInt64((maxBackoffSec * 1000.0).rounded()), initMs)
+    let canHydrate = snapshotCache != nil || enableHttpSnapshotHydration
+    let cfg = "{\"is_guest\":false,\"can_hydrate\":\(canHydrate),\"initial_backoff_ms\":\(initMs),\"max_backoff_ms\":\(maxMs)}"
+    self.fsmJson = CanvasClientFFI.syncFsmInitJson(cfg)
+
     let clientId = "ipad-\(UUID().uuidString.prefix(12).lowercased())"
     bridge.setClientIdentity(
       clientId: clientId,
@@ -120,19 +126,13 @@ final class CanvasSyncClient {
 
     let delegate = WebSocketSessionDelegate(
       onOpen: { [weak self] taskId in
-        Task { @MainActor [weak self] in
-          self?.handleDelegateOpen(taskId: taskId)
-        }
+        Task { @MainActor [weak self] in self?.handleDelegateOpen(taskId: taskId) }
       },
       onCloseCode: { [weak self] taskId, code in
-        Task { @MainActor [weak self] in
-          self?.handleDelegateCloseCode(taskId: taskId, closeCode: code)
-        }
+        Task { @MainActor [weak self] in self?.handleDelegateCloseCode(taskId: taskId, closeCode: code) }
       },
       onHTTPStatus: { [weak self] taskId, status in
-        Task { @MainActor [weak self] in
-          self?.handleDelegateHTTPStatus(taskId: taskId, statusCode: status)
-        }
+        Task { @MainActor [weak self] in self?.handleDelegateHTTPStatus(taskId: taskId, statusCode: status) }
       }
     )
     self.session = URLSession(configuration: .default, delegate: delegate, delegateQueue: nil)
@@ -146,25 +146,11 @@ final class CanvasSyncClient {
   }
 
   nonisolated static func wsBaseString() -> String {
-    let base = serverBaseString()
-    if base.hasPrefix("https://") {
-      return "wss://" + base.dropFirst("https://".count)
-    }
-    if base.hasPrefix("http://") {
-      return "ws://" + base.dropFirst("http://".count)
-    }
-    return base
+    CanvasSyncProtocol.normalizeWSBase(serverBaseString())
   }
 
   nonisolated static func httpBaseString() -> String {
-    let base = serverBaseString()
-    if base.hasPrefix("wss://") {
-      return "https://" + base.dropFirst("wss://".count)
-    }
-    if base.hasPrefix("ws://") {
-      return "http://" + base.dropFirst("ws://".count)
-    }
-    return base
+    CanvasSyncProtocol.normalizeHTTPBase(serverBaseString())
   }
 
   nonisolated static func prefsURL() -> URL? {
@@ -202,35 +188,13 @@ final class CanvasSyncClient {
 
   func start() {
     guard session != nil else { return }
-    isStopped = false
-    if snapshotCache == nil && !enableHttpSnapshotHydration {
-      connect()
-      return
-    }
-    startupTask?.cancel()
-    startupTask = Task { [weak self] in
-      await self?.hydrateThenConnect()
-    }
+    stepFsm(["type": "start"])
   }
 
   func stop() {
-    if !didNotifyBoardDeleted {
-      persistSnapshotImmediately()
-    }
-    isStopped = true
-    isSocketOpen = false
-    hasReceivedValidMessage = false
-    activeTaskId = nil
-    startupTask?.cancel()
-    startupTask = nil
-    persistTask?.cancel()
-    persistTask = nil
-    reconnectTask?.cancel()
-    reconnectTask = nil
-    receiveTask?.cancel()
-    receiveTask = nil
-    task?.cancel(with: .goingAway, reason: nil)
-    task = nil
+    stepFsm(["type": "stop", "current_seq": bridge?.lastSeenSeq() ?? 0])
+    startupTask?.cancel(); startupTask = nil
+    receiveTask?.cancel(); receiveTask = nil
     session?.invalidateAndCancel()
     session = nil
   }
@@ -239,6 +203,71 @@ final class CanvasSyncClient {
     guard let bridge, let ws = task, isSocketOpen else { return }
     for raw in bridge.drainSyncOutbox() {
       ws.send(.string(raw)) { _ in }
+    }
+  }
+
+  private func stepFsm(_ event: [String: Any]) {
+    guard let evData = try? JSONSerialization.data(withJSONObject: event),
+      let evJson = String(data: evData, encoding: .utf8)
+    else { return }
+    let outRaw = CanvasClientFFI.syncFsmStepJson(fsmJson, evJson)
+    guard let outData = outRaw.data(using: .utf8),
+      let root = try? JSONSerialization.jsonObject(with: outData) as? [String: Any]
+    else { return }
+    if let stateObj = root["state"], !(stateObj is NSNull),
+      let stateData = try? JSONSerialization.data(withJSONObject: stateObj),
+      let nextState = String(data: stateData, encoding: .utf8)
+    {
+      fsmJson = nextState
+    }
+    guard let fxArray = root["effects"],
+      let fxData = try? JSONSerialization.data(withJSONObject: fxArray),
+      let effects = try? JSONDecoder().decode([SyncFsmEffectWire].self, from: fxData)
+    else { return }
+    for fx in effects { applyEffect(fx) }
+  }
+
+  private func applyEffect(_ fx: SyncFsmEffectWire) {
+    switch fx.type {
+    case "start_hydration":
+      startupTask?.cancel()
+      startupTask = Task { [weak self] in await self?.hydrateThenNotifyFsm() }
+    case "open_socket":
+      if let gen = fx.socket_gen { openSocket(gen: gen) }
+    case "close_socket":
+      if let gen = fx.socket_gen, gen == activeSocketGen { closeActiveSocket() }
+    case "bridge_sync_connected":
+      bridge?.syncConnected()
+    case "bridge_sync_disconnected":
+      bridge?.syncDisconnected()
+      bridge?.remotePeers = []
+    case "flush_outbox":
+      flushOutbox()
+    case "notify_status":
+      bridge?.syncStatus = (fx.status == "online" || fx.status == "syncing") ? .online : .offline
+    case "notify_remote_update":
+      bridge?.refreshRemotePeers()
+      bridge?.onNeedsRedraw?()
+    case "schedule_reconnect":
+      if let delayMs = fx.delay_ms { scheduleReconnect(delayMs: delayMs) }
+    case "cancel_reconnect_timer":
+      reconnectTask?.cancel(); reconnectTask = nil
+    case "schedule_persist":
+      if let delayMs = fx.delay_ms { schedulePersist(delayMs: delayMs) }
+    case "cancel_persist_timer":
+      persistTask?.cancel(); persistTask = nil
+    case "persist_snapshot_now":
+      persistSnapshotImmediately()
+    case "remove_cached_snapshot":
+      removeCachedSnapshot()
+    case "notify_board_deleted":
+      startupTask?.cancel(); startupTask = nil
+      if let onBoardDeleted { onBoardDeleted(boardId) } else { bridge?.notifyBoardDeleted() }
+    case "notify_auth_error":
+      startupTask?.cancel(); startupTask = nil
+      terminalAuthCloseCode = fx.close_code.map(Int.init)
+    default:
+      break
     }
   }
 
@@ -258,18 +287,13 @@ final class CanvasSyncClient {
     return URL(string: "\(trimmed)/api/snapshot/\(encodedBoardPathSegment(boardId))")
   }
 
-  /// Production hydration pipeline:
-  /// 1. Instant local disk cache (`BoardSnapshotCache`) off main thread (<30ms cold open, offline-ready).
-  /// 2. Conditional HTTP `GET /api/snapshot/{id}` with `CANV1` (`postcard` + `lz4_flex`) and `ETag` `304`.
-  /// 3. WebSocket delta stream sending `Hello { last_seen_seq: N }` (0-byte snapshot on WS!).
-  private func hydrateThenConnect() async {
-    guard !isStopped, !Task.isCancelled else { return }
-
+  private func hydrateThenNotifyFsm() async {
+    var persistedSeq: UInt64? = nil
     if let cache = snapshotCache, let cached = await cache.load(boardId: boardId) {
-      guard !isStopped, !Task.isCancelled, let bridge else { return }
+      guard !Task.isCancelled, let bridge else { return }
       if bridge.receiveSnapshotBin(cached) {
         diskCacheHydrationCount += 1
-        lastPersistedSeq = bridge.lastSeenSeq()
+        persistedSeq = bridge.lastSeenSeq()
       }
     }
 
@@ -283,34 +307,28 @@ final class CanvasSyncClient {
       }
       do {
         let (data, resp) = try await session.data(for: req)
-        guard !isStopped, !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return }
         if let http = resp as? HTTPURLResponse {
           if http.statusCode == 404 {
             let ct = http.value(forHTTPHeaderField: "Content-Type")?.lowercased() ?? ""
             if ct.contains("application/json") {
-              handleBoardDeletedSignal()
+              stepFsm(["type": "hydration_finished", "outcome": "deleted"])
               return
             }
-            // Older server without `/api/snapshot/{id}` route; fall through to WS.
           } else if http.statusCode == 304 {
             httpSnapshotNotModifiedCount += 1
           } else if http.statusCode == 200, !data.isEmpty, let bridge {
             if data.count >= 5, data[0] == 0x43, data[1] == 0x41, data[2] == 0x4E, data[3] == 0x56 {
               if bridge.receiveSnapshotBin(data) {
                 httpSnapshotFetchCount += 1
-                lastPersistedSeq = bridge.lastSeenSeq()
+                persistedSeq = bridge.lastSeenSeq()
                 if let cache = snapshotCache {
                   let id = boardId
-                  Task.detached(priority: .utility) {
-                    await cache.save(boardId: id, data: data)
-                  }
+                  Task.detached(priority: .utility) { await cache.save(boardId: id, data: data) }
                 }
               }
-            } else if let text = String(data: data, encoding: .utf8),
-              bridge.receiveSyncMsg(text)
-            {
+            } else if let text = String(data: data, encoding: .utf8), bridge.receiveSyncMsg(text) {
               httpSnapshotFetchCount += 1
-              schedulePersistSnapshot()
             }
           }
         }
@@ -319,86 +337,103 @@ final class CanvasSyncClient {
       }
     }
 
-    guard !isStopped, !Task.isCancelled else { return }
-    connect()
+    guard !Task.isCancelled else { return }
+    var ev: [String: Any] = [
+      "type": "hydration_finished",
+      "outcome": "ready",
+      "current_seq": bridge?.lastSeenSeq() ?? 0,
+    ]
+    if let persistedSeq { ev["persisted_seq"] = persistedSeq }
+    stepFsm(ev)
   }
 
-  private func schedulePersistSnapshot() {
-    guard snapshotCache != nil, !isStopped else { return }
+  private func scheduleReconnect(delayMs: UInt64) {
+    let delaySec = Double(delayMs) / 1000.0
+    reconnectCount += 1
+    scheduledBackoffsSec.append(delaySec)
+    reconnectTask?.cancel()
+    reconnectTask = Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(Int(delayMs)))
+      guard !Task.isCancelled else { return }
+      self?.stepFsm(["type": "reconnect_timer_fired"])
+    }
+  }
+
+  private func schedulePersist(delayMs: UInt64) {
+    guard snapshotCache != nil else { return }
     persistTask?.cancel()
     persistTask = Task { [weak self] in
-      try? await Task.sleep(for: .seconds(2.0))
-      guard !Task.isCancelled, let self, !self.isStopped else { return }
-      self.persistSnapshotImmediately()
+      try? await Task.sleep(for: .milliseconds(Int(delayMs)))
+      guard !Task.isCancelled, let self else { return }
+      self.stepFsm(["type": "persist_timer_fired", "current_seq": self.bridge?.lastSeenSeq() ?? 0])
     }
   }
 
   private func persistSnapshotImmediately() {
     guard let cache = snapshotCache, let bridge else { return }
     let seq = bridge.lastSeenSeq()
-    guard seq > 0, seq != lastPersistedSeq else { return }
-    guard let bin = bridge.exportSnapshotBin() else { return }
-    lastPersistedSeq = seq
+    guard seq > 0, let bin = bridge.exportSnapshotBin() else { return }
+    stepFsm(["type": "persist_completed", "seq": seq])
     let id = boardId
-    Task.detached(priority: .utility) {
-      await cache.save(boardId: id, data: bin)
-    }
+    Task.detached(priority: .utility) { await cache.save(boardId: id, data: bin) }
   }
 
-  private func connect() {
-    guard !isStopped, let session, bridge != nil, let url = socketURL(boardId: boardId) else {
+  private func removeCachedSnapshot() {
+    guard let cache = snapshotCache else { return }
+    let id = boardId
+    Task.detached(priority: .utility) { await cache.remove(boardId: id) }
+  }
+
+  private func openSocket(gen: UInt64) {
+    guard let session, bridge != nil, let url = socketURL(boardId: boardId) else {
+      stepFsm(["type": "ws_construct_failed", "socket_gen": gen])
       return
     }
+    closeActiveSocket()
     connectAttemptCount += 1
-    isSocketOpen = false
-    hasReceivedValidMessage = false
-
     let ws = session.webSocketTask(with: url)
     ws.maximumMessageSize = maximumMessageSize
     task = ws
     activeTaskId = ObjectIdentifier(ws)
+    activeSocketGen = gen
+    isSocketOpen = false
     ws.resume()
+    receiveTask = Task { [weak self] in await self?.receiveLoop(ws: ws, gen: gen) }
+  }
 
-    receiveTask?.cancel()
-    receiveTask = Task { [weak self] in
-      await self?.receiveLoop(ws: ws)
-    }
+  private func closeActiveSocket() {
+    isSocketOpen = false
+    activeTaskId = nil
+    receiveTask?.cancel(); receiveTask = nil
+    task?.cancel(with: .normalClosure, reason: nil)
+    task = nil
   }
 
   private func handleDelegateOpen(taskId: ObjectIdentifier) {
-    guard !isStopped, taskId == activeTaskId, let bridge else { return }
+    guard taskId == activeTaskId else { return }
     isSocketOpen = true
-    bridge.syncConnected()
-    flushOutbox()
+    stepFsm(["type": "ws_opened", "socket_gen": activeSocketGen])
   }
 
-  private func receiveLoop(ws: URLSessionWebSocketTask) async {
+  private func receiveLoop(ws: URLSessionWebSocketTask, gen: UInt64) async {
     var disconnectError: Error?
-    while !Task.isCancelled && !isStopped {
+    while !Task.isCancelled {
       do {
         let message = try await ws.receive()
         if case .string(let text) = message {
           if let title = CanvasSyncProtocol.extractBoardMetaTitle(text) {
-            if let onBoardTitleChanged {
-              onBoardTitleChanged(title)
-            } else {
-              bridge?.onBoardTitleChanged?(title)
-            }
+            if let onBoardTitleChanged { onBoardTitleChanged(title) } else { bridge?.onBoardTitleChanged?(title) }
             continue
           }
-          let isSyncFrame = CanvasSyncProtocol.looksLikeSyncEnvelope(text)
-          if let bridge, isSyncFrame {
-            if !hasReceivedValidMessage {
-              hasReceivedValidMessage = true
-              backoffSec = initialBackoffSec
-              bridge.syncStatus = .online
-            }
-            if bridge.receiveSyncMsg(text) {
-              bridge.refreshRemotePeers()
-              bridge.onNeedsRedraw?()
-              schedulePersistSnapshot()
-            }
-            flushOutbox()
+          if let bridge, CanvasSyncProtocol.looksLikeSyncEnvelope(text) {
+            let changed = bridge.receiveSyncMsg(text)
+            stepFsm([
+              "type": "ws_sync_frame_applied",
+              "socket_gen": gen,
+              "changed": changed,
+              "current_seq": bridge.lastSeenSeq(),
+              "pending_count": 0,
+            ])
           }
         }
       } catch {
@@ -406,118 +441,24 @@ final class CanvasSyncClient {
         break
       }
     }
-    handleDisconnect(ws: ws, error: disconnectError)
+    guard activeSocketGen == gen, task === ws else { return }
+    lastDisconnectError = disconnectError?.localizedDescription
+    var ev: [String: Any] = ["type": "ws_closed", "socket_gen": gen, "close_code": ws.closeCode.rawValue]
+    if let httpStatus = (ws.response as? HTTPURLResponse)?.statusCode { ev["http_status"] = httpStatus }
+    stepFsm(ev)
   }
 
   private func handleDelegateCloseCode(taskId: ObjectIdentifier, closeCode: Int) {
-    guard !isStopped, taskId == activeTaskId else { return }
-    if closeCode == Self.boardDeletedCloseCode {
-      handleBoardDeletedSignal()
-    } else if CanvasSyncProtocol.isTerminalAuthCloseCode(closeCode) {
-      handleTerminalAuthClose(code: closeCode)
+    guard taskId == activeTaskId else { return }
+    if closeCode == CanvasSyncProtocol.boardDeletedCloseCode || CanvasSyncProtocol.isTerminalAuthCloseCode(closeCode) {
+      stepFsm(["type": "ws_closed", "socket_gen": activeSocketGen, "close_code": closeCode])
     }
   }
 
   private func handleDelegateHTTPStatus(taskId: ObjectIdentifier, statusCode: Int) {
-    guard !isStopped, taskId == activeTaskId else { return }
-    if statusCode == 404 {
-      handleBoardDeletedSignal()
-    } else if CanvasSyncProtocol.isTerminalAuthHTTPStatus(statusCode) {
-      handleTerminalAuthClose(code: statusCode == 401 ? CanvasSyncProtocol.expiredCloseCode : CanvasSyncProtocol.revokedCloseCode)
-    }
-  }
-
-  private func handleTerminalAuthClose(code: Int) {
-    guard !isStopped else { return }
-    terminalAuthCloseCode = code
-    isStopped = true
-    isSocketOpen = false
-    hasReceivedValidMessage = false
-    activeTaskId = nil
-    startupTask?.cancel(); startupTask = nil
-    persistTask?.cancel(); persistTask = nil
-    reconnectTask?.cancel(); reconnectTask = nil
-    receiveTask?.cancel(); receiveTask = nil
-    task?.cancel(with: .normalClosure, reason: nil)
-    task = nil
-    bridge?.syncDisconnected()
-    bridge?.syncStatus = .offline
-    bridge?.remotePeers = []
-    bridge?.onNeedsRedraw?()
-  }
-
-  private func handleBoardDeletedSignal() {
-    guard !didNotifyBoardDeleted else { return }
-    didNotifyBoardDeleted = true
-    isStopped = true
-    isSocketOpen = false
-    hasReceivedValidMessage = false
-    activeTaskId = nil
-    startupTask?.cancel()
-    startupTask = nil
-    persistTask?.cancel()
-    persistTask = nil
-    reconnectTask?.cancel()
-    reconnectTask = nil
-    receiveTask?.cancel()
-    receiveTask = nil
-    task?.cancel(with: .normalClosure, reason: nil)
-    task = nil
-    if let cache = snapshotCache {
-      let id = boardId
-      Task.detached(priority: .utility) {
-        await cache.remove(boardId: id)
-      }
-    }
-    bridge?.syncDisconnected()
-    bridge?.syncStatus = .offline
-    bridge?.remotePeers = []
-    if let onBoardDeleted {
-      onBoardDeleted(boardId)
-    } else {
-      bridge?.notifyBoardDeleted()
-    }
-  }
-
-  private func handleDisconnect(ws: URLSessionWebSocketTask, error: Error? = nil) {
-    guard !isStopped, task === ws else { return }
-    let rawClose = ws.closeCode.rawValue
-    let httpStatus = (ws.response as? HTTPURLResponse)?.statusCode
-    if rawClose == Self.boardDeletedCloseCode || httpStatus == 404 {
-      handleBoardDeletedSignal()
-      return
-    }
-    if CanvasSyncProtocol.isTerminalAuthCloseCode(rawClose) {
-      handleTerminalAuthClose(code: rawClose)
-      return
-    }
-    if let httpStatus, CanvasSyncProtocol.isTerminalAuthHTTPStatus(httpStatus) {
-      handleTerminalAuthClose(
-        code: httpStatus == 401 ? CanvasSyncProtocol.expiredCloseCode : CanvasSyncProtocol.revokedCloseCode
-      )
-      return
-    }
-    let wasOpen = isSocketOpen
-    isSocketOpen = false
-    hasReceivedValidMessage = false
-    activeTaskId = nil
-    task = nil
-    lastDisconnectError = error?.localizedDescription
-    if wasOpen {
-      bridge?.syncDisconnected()
-    }
-    bridge?.syncStatus = .offline
-    bridge?.remotePeers = []
-    bridge?.onNeedsRedraw?()
-    guard !isStopped else { return }
-    let delay = backoffSec
-    backoffSec = min(backoffSec * 2.0, maxBackoffSec)
-    reconnectCount += 1
-    scheduledBackoffsSec.append(delay)
-    reconnectTask?.cancel()
-    reconnectTask = Task { [weak self] in
-      try? await Task.sleep(for: .seconds(delay))
-      self?.connect()
+    guard taskId == activeTaskId else { return }
+    if statusCode == 404 || CanvasSyncProtocol.isTerminalAuthHTTPStatus(statusCode) {
+      stepFsm(["type": "ws_closed", "socket_gen": activeSocketGen, "http_status": statusCode])
     }
   }
 }

@@ -27,6 +27,8 @@ mod inner {
       static #[wasm_bindgen(js_name = looksLikeSyncEnvelope)] looks_like_sync_envelope(str text) -> bool { canvas_client::looks_like_sync_envelope(text) };
       static #[wasm_bindgen(js_name = extractBoardMetaTitle)] extract_board_meta_title(str raw) -> opt_str { canvas_client::extract_board_meta_title(raw) };
       static #[wasm_bindgen(js_name = extractAgentTurnJson)] extract_agent_turn_json(str raw) -> json { canvas_client::extract_agent_turn_json(raw) };
+      static #[wasm_bindgen(js_name = syncFsmInitJson)] sync_fsm_init_json(str config_json) -> json { canvas_client::sync_fsm_init_json(config_json) };
+      static #[wasm_bindgen(js_name = syncFsmStepJson)] sync_fsm_step_json(str state_json, str event_json) -> json { canvas_client::sync_fsm_step_json(state_json, event_json) };
       mut #[wasm_bindgen(js_name = setToolMode)] set_tool_mode(str mode) -> void |c| { c.set_tool_mode_str(mode) };
       ref #[wasm_bindgen(js_name = toolMode)] tool_mode() -> str |c| { c.tool_mode_str() };
       mut #[wasm_bindgen(js_name = setPrimaryInputCoarse)] set_primary_input_coarse(bool coarse) -> void |c| { c.set_primary_input_coarse(coarse) };

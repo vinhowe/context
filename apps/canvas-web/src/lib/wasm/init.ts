@@ -12,8 +12,9 @@ function bindDelegates(): void {
     parseWidgetPostMessageJson: wasmMod.parseWidgetPostMessageJson,
     extractBoardMetaTitle: wasmMod.extractBoardMetaTitle,
     extractAgentTurnJson: wasmMod.extractAgentTurnJson,
-    classifySyncCloseCode: wasmMod.classifySyncCloseCode,
-    classifySyncHttpStatus: wasmMod.classifySyncHttpStatus,
+    looksLikeSyncEnvelope: wasmMod.looksLikeSyncEnvelope,
+    syncFsmInitJson: wasmMod.syncFsmInitJson,
+    syncFsmStepJson: wasmMod.syncFsmStepJson,
     computeLiveWidgetSliceJson: wasmMod.computeLiveWidgetSliceJson,
   });
 }

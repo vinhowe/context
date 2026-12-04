@@ -62,6 +62,8 @@ enum CanvasClientFFI {
   static func looksLikeSyncEnvelope(_ text: String) -> Bool { withC(text, false) { p0 in canvas_looks_like_sync_envelope(p0) } }
   static func extractBoardMetaTitle(_ raw: String) -> String? { withC(raw, nil) { p0 in takeString(canvas_extract_board_meta_title(p0)) } }
   static func extractAgentTurnJson(_ raw: String) -> String? { withC(raw, nil) { p0 in takeString(canvas_extract_agent_turn_json(p0)) } }
+  static func syncFsmInitJson(configJson: String) -> String { withC(configJson, "{}") { p0 in takeString(canvas_sync_fsm_init_json(p0)) ?? "{}" } }
+  static func syncFsmStepJson(stateJson: String, eventJson: String) -> String { withC(stateJson, #"{"state":null,"effects":[]}"#) { p0 in withC(eventJson, #"{"state":null,"effects":[]}"#) { p1 in takeString(canvas_sync_fsm_step_json(p0, p1)) ?? #"{"state":null,"effects":[]}"# } } }
   static func stepAndPackToolbarIcon(
     spring: UnsafeMutablePointer<Float>,
     slot: UnsafePointer<Float>,

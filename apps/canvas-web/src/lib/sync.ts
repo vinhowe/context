@@ -35,23 +35,32 @@ export interface SyncTransportOptions {
   fetchFn?: typeof fetch | undefined;
 }
 
+type SyncFsmEffect =
+  | { type: "start_hydration" }
+  | { type: "open_socket"; socket_gen: number }
+  | { type: "close_socket"; socket_gen: number }
+  | { type: "bridge_sync_connected" }
+  | { type: "bridge_sync_disconnected" }
+  | { type: "flush_outbox" }
+  | { type: "notify_status"; status: "offline" | "syncing" | "online"; pending: number }
+  | { type: "notify_remote_update" }
+  | { type: "schedule_reconnect"; delay_ms: number }
+  | { type: "cancel_reconnect_timer" }
+  | { type: "schedule_persist"; delay_ms: number }
+  | { type: "cancel_persist_timer" }
+  | { type: "persist_snapshot_now" }
+  | { type: "remove_cached_snapshot" }
+  | { type: "probe_guest_auth" }
+  | { type: "notify_board_deleted" }
+  | { type: "notify_auth_error"; reason: GuestAuthError; close_code: number };
+
+interface SyncFsmStepEnvelope {
+  state: unknown;
+  effects: SyncFsmEffect[];
+}
+
 const PRESENCE_THROTTLE_MS = 33;
 const PRESENCE_DEADBAND_PX = 1.5;
-const INITIAL_BACKOFF_MS = 500;
-const MAX_BACKOFF_MS = 8_000;
-
-function extractBoardMetaTitle(raw: string): string | null {
-  return requireCanvasClientDelegates().extractBoardMetaTitle(raw) ?? null;
-}
-
-function classifyCloseDisposition(code: number): number {
-  return requireCanvasClientDelegates().classifySyncCloseCode(code);
-}
-
-function isTerminalAuthHttp(status: number): boolean {
-  const d = requireCanvasClientDelegates().classifySyncHttpStatus(status);
-  return d === 1 || d === 2;
-}
 
 function createSessionClientId(): string {
   try {
@@ -61,17 +70,18 @@ function createSessionClientId(): string {
   }
 }
 
-function buildSocketUrl(boardId: string, isGuest: boolean): string {
-  return canvasWsUrl(boardId, isGuest);
-}
-
 function resolveDisplayName(options: SyncTransportOptions | undefined, isGuest: boolean): string {
   const trimmed = options?.displayName?.trim();
   if (trimmed) return trimmed;
   return isGuest ? "Guest" : "Web";
 }
 
-/** Thin browser WebSocket transport driving Rust's sans-IO `SyncClient`. */
+function toSafeSeqNumber(seq: bigint): number {
+  const max = BigInt(Number.MAX_SAFE_INTEGER);
+  return Number(seq > max ? max : seq < 0n ? 0n : seq);
+}
+
+/** Thin browser WebSocket adapter executing Rust's sans-IO `SyncTransportFsm`. */
 export class CanvasSyncTransport implements CanvasSyncHandle {
   private readonly bridge: CanvasBridge;
   private readonly boardId: string;
@@ -79,15 +89,13 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
   private readonly isGuest: boolean;
   private readonly snapshotCache: SnapshotCacheAdapter;
   private readonly fetchFn: typeof fetch | undefined;
+  private fsmJson: string;
   private socket: WebSocket | null = null;
+  private socketGen = 0;
   private reconnectTimer: number | null = null;
   private persistTimer: number | null = null;
-  private lastPersistedSeq = 0n;
-  private backoffMs = INITIAL_BACKOFF_MS;
-  private receivedServerMsg = false;
   private lastPresenceMs = 0;
   private lastPresencePos: { x: number; y: number } | null = null;
-  private started = false;
   private disposed = false;
 
   constructor(
@@ -102,6 +110,13 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
     this.isGuest = Boolean(options?.isGuest);
     this.snapshotCache = options?.snapshotCache ?? DEFAULT_SNAPSHOT_CACHE;
     this.fetchFn = options?.fetchFn;
+    const canHydrate =
+      this.fetchFn !== undefined ||
+      (typeof window !== "undefined" && typeof window.fetch === "function") ||
+      typeof indexedDB !== "undefined";
+    this.fsmJson = requireCanvasClientDelegates().syncFsmInitJson(
+      JSON.stringify({ is_guest: this.isGuest, can_hydrate: canHydrate }),
+    );
     bridge.canvas.setClientIdentity(
       createSessionClientId(),
       resolveDisplayName(options, this.isGuest),
@@ -110,72 +125,25 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
   }
 
   start(): void {
-    if (this.disposed || this.started) return;
-    this.started = true;
-    const canHydrate =
-      this.fetchFn !== undefined || typeof window.fetch === "function" || typeof indexedDB !== "undefined";
-    if (!canHydrate) {
-      this.connect();
-      return;
-    }
-    void this.hydrateAndConnect();
-  }
-
-  private async hydrateAndConnect(): Promise<void> {
-    let outcome = "skipped";
-    try {
-      outcome = await hydrateBoardSnapshot({
-        bridge: this.bridge,
-        boardId: this.boardId,
-        isGuest: this.isGuest,
-        isDisposed: () => this.disposed,
-        onRemoteUpdate: this.callbacks.onRemoteUpdate,
-        cache: this.snapshotCache,
-        fetchFn: this.fetchFn,
-      });
-    } catch {
-      // Never wedge WebSocket connection on unexpected hydration failure.
-    }
-    if (this.disposed) return;
-    if (outcome === "deleted") {
-      this.disposed = true;
-      this.callbacks.onBoardDeleted?.();
-      return;
-    }
-    this.lastPersistedSeq = readBridgeLastSeenSeq(this.bridge);
-    this.connect();
-  }
-
-  private schedulePersistSnapshot(): void {
-    if (this.disposed || this.persistTimer !== null) return;
-    const seq = readBridgeLastSeenSeq(this.bridge);
-    if (seq <= 0n || seq === this.lastPersistedSeq) return;
-    this.persistTimer = window.setTimeout(() => {
-      this.persistTimer = null;
-      if (this.disposed) return;
-      void persistBridgeSnapshot(this.bridge, this.boardId, this.snapshotCache).then((saved) => {
-        if (saved > 0n) this.lastPersistedSeq = saved;
-      });
-    }, 2000);
+    this.step({ type: "start" });
   }
 
   flushOutbox(): void {
     const ws = this.socket;
+    const pending = (): number => this.bridge.canvas.syncPendingCount();
     if (ws?.readyState !== WebSocket.OPEN) {
-      this.emitStatus(false);
+      this.step({ type: "outbox_flushed", pending_count: pending() });
       return;
     }
-    const messages = this.bridge.drainSyncOutbox();
-    for (const raw of messages) {
+    for (const raw of this.bridge.drainSyncOutbox()) {
       try {
         ws.send(raw);
       } catch {
-        this.closeSocketSafely(ws);
-        this.emitStatus(false);
+        this.step({ type: "ws_send_failed", socket_gen: this.socketGen, pending_count: pending() });
         return;
       }
     }
-    this.emitStatus(this.receivedServerMsg);
+    this.step({ type: "outbox_flushed", pending_count: pending() });
   }
 
   sendPresence(screenX: number, screenY: number, visible: boolean, force = false): void {
@@ -200,24 +168,175 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
   }
 
   dispose(): void {
-    if (!this.disposed && readBridgeLastSeenSeq(this.bridge) > this.lastPersistedSeq) {
-      void persistBridgeSnapshot(this.bridge, this.boardId, this.snapshotCache);
-    }
+    const currentSeq = toSafeSeqNumber(readBridgeLastSeenSeq(this.bridge));
     this.disposed = true;
-    if (this.reconnectTimer !== null) {
-      window.clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-    }
-    if (this.persistTimer !== null) {
-      window.clearTimeout(this.persistTimer);
-      this.persistTimer = null;
-    }
+    this.step({ type: "stop", current_seq: currentSeq });
     dismissAgentTurn();
-    this.socket?.close();
-    this.socket = null;
   }
 
-  private closeSocketSafely(ws: WebSocket | null): void {
+  private step(event: Record<string, unknown>): void {
+    const raw = requireCanvasClientDelegates().syncFsmStepJson(this.fsmJson, JSON.stringify(event));
+    const parsed = JSON.parse(raw) as SyncFsmStepEnvelope;
+    if (parsed.state !== null && parsed.state !== undefined) {
+      this.fsmJson = JSON.stringify(parsed.state);
+    }
+    for (const fx of parsed.effects) this.applyEffect(fx);
+  }
+
+  private applyEffect(fx: SyncFsmEffect): void {
+    const handlers: { [K in SyncFsmEffect["type"]]: (e: Extract<SyncFsmEffect, { type: K }>) => void } = {
+      start_hydration: () => void this.runHydration(),
+      open_socket: (e) => this.openSocket(e.socket_gen),
+      close_socket: (e) => {
+        if (this.socketGen === e.socket_gen) this.closeActiveSocket();
+      },
+      bridge_sync_connected: () => this.bridge.canvas.syncConnected(),
+      bridge_sync_disconnected: () => this.bridge.canvas.syncDisconnected(),
+      flush_outbox: () => this.flushOutbox(),
+      notify_status: (e) => this.callbacks.onStatusChange(e.status, e.pending),
+      notify_remote_update: () => this.callbacks.onRemoteUpdate(),
+      schedule_reconnect: (e) => this.scheduleReconnect(e.delay_ms),
+      cancel_reconnect_timer: () => this.clearReconnectTimer(),
+      schedule_persist: (e) => this.schedulePersist(e.delay_ms),
+      cancel_persist_timer: () => this.clearPersistTimer(),
+      persist_snapshot_now: () => this.persistSnapshotNow(),
+      remove_cached_snapshot: () => void this.snapshotCache.remove(this.boardId).catch(() => undefined),
+      probe_guest_auth: () => void this.probeGuestAuth(),
+      notify_board_deleted: () => {
+        this.disposed = true;
+        this.callbacks.onBoardDeleted?.();
+      },
+      notify_auth_error: (e) => {
+        this.disposed = true;
+        this.callbacks.onAuthError?.(e.reason);
+      },
+    };
+    const fn = handlers[fx.type] as (e: SyncFsmEffect) => void;
+    fn(fx);
+  }
+
+  private scheduleReconnect(delayMs: number): void {
+    this.clearReconnectTimer();
+    this.reconnectTimer = window.setTimeout(() => {
+      this.reconnectTimer = null;
+      this.step({ type: "reconnect_timer_fired" });
+    }, delayMs);
+  }
+
+  private schedulePersist(delayMs: number): void {
+    this.clearPersistTimer();
+    this.persistTimer = window.setTimeout(() => {
+      this.persistTimer = null;
+      this.step({
+        type: "persist_timer_fired",
+        current_seq: toSafeSeqNumber(readBridgeLastSeenSeq(this.bridge)),
+      });
+    }, delayMs);
+  }
+
+  private persistSnapshotNow(): void {
+    void persistBridgeSnapshot(this.bridge, this.boardId, this.snapshotCache).then((saved) => {
+      if (saved > 0n) this.step({ type: "persist_completed", seq: toSafeSeqNumber(saved) });
+    });
+  }
+
+  private async runHydration(): Promise<void> {
+    let outcome = "skipped";
+    try {
+      outcome = await hydrateBoardSnapshot({
+        bridge: this.bridge,
+        boardId: this.boardId,
+        isGuest: this.isGuest,
+        isDisposed: () => this.disposed,
+        onRemoteUpdate: this.callbacks.onRemoteUpdate,
+        cache: this.snapshotCache,
+        fetchFn: this.fetchFn,
+      });
+    } catch {
+      // Never wedge WebSocket connection on unexpected hydration failure.
+    }
+    const seq = toSafeSeqNumber(readBridgeLastSeenSeq(this.bridge));
+    this.step({
+      type: "hydration_finished",
+      outcome: outcome === "deleted" ? "deleted" : "ready",
+      current_seq: seq,
+      persisted_seq: seq > 0 ? seq : null,
+    });
+  }
+
+  private openSocket(gen: number): void {
+    this.closeActiveSocket();
+    let ws: WebSocket;
+    try {
+      ws = new WebSocket(canvasWsUrl(this.boardId, this.isGuest));
+    } catch {
+      this.step({ type: "ws_construct_failed", socket_gen: gen });
+      return;
+    }
+    this.socket = ws;
+    this.socketGen = gen;
+
+    ws.addEventListener("open", () => {
+      this.step({ type: "ws_opened", socket_gen: gen });
+    });
+
+    ws.addEventListener("message", (event) => {
+      if (this.socket !== ws || typeof event.data !== "string") return;
+      this.handleMessage(gen, event.data);
+    });
+
+    ws.addEventListener("close", (event) => {
+      if (this.socket === ws) this.socket = null;
+      this.step({
+        type: "ws_closed",
+        socket_gen: gen,
+        close_code: event.code,
+        pending_count: this.bridge.canvas.syncPendingCount(),
+      });
+    });
+
+    ws.addEventListener("error", () => {
+      if (this.socket === ws) this.closeActiveSocket();
+    });
+  }
+
+  private handleMessage(gen: number, raw: string): void {
+    const delegates = requireCanvasClientDelegates();
+    const metaTitle = delegates.extractBoardMetaTitle(raw);
+    if (metaTitle !== undefined) {
+      this.callbacks.onBoardTitle?.(metaTitle);
+      return;
+    }
+    if (!delegates.looksLikeSyncEnvelope(raw)) return;
+    const changed = this.bridge.receiveSyncMsg(raw);
+    if (changed && !this.isGuest) {
+      const turn = extractAgentTurnFromSyncMsg(raw);
+      if (turn) notifyAgentTurnCommitted(this.boardId, turn.turnId, turn.opCount);
+    }
+    this.step({
+      type: "ws_sync_frame_applied",
+      socket_gen: gen,
+      changed,
+      current_seq: toSafeSeqNumber(readBridgeLastSeenSeq(this.bridge)),
+      pending_count: this.bridge.canvas.syncPendingCount(),
+    });
+  }
+
+  private async probeGuestAuth(): Promise<void> {
+    let httpStatus: number | null = null;
+    try {
+      const fetchImpl = this.fetchFn ?? fetch;
+      const res = await fetchImpl(canvasApiUrl("/api/session"), { cache: "no-store" });
+      httpStatus = res.status;
+    } catch {
+      // Transient network hiccup; FSM retries with backoff.
+    }
+    this.step({ type: "guest_auth_probe_result", http_status: httpStatus });
+  }
+
+  private closeActiveSocket(): void {
+    const ws = this.socket;
+    this.socket = null;
     if (!ws) return;
     try {
       ws.close();
@@ -226,122 +345,17 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
     }
   }
 
-  private removeCachedSnapshot(): void {
-    void this.snapshotCache.remove(this.boardId).catch(() => undefined);
-  }
-
-  private connect(): void {
-    if (this.disposed) return;
-    if (this.socket) {
-      const stale = this.socket;
-      this.socket = null;
-      this.closeSocketSafely(stale);
-    }
-    this.receivedServerMsg = false;
-    this.emitStatus(false);
-    let ws: WebSocket;
-    try {
-      ws = new WebSocket(buildSocketUrl(this.boardId, this.isGuest));
-    } catch {
-      this.scheduleReconnect();
-      return;
-    }
-    this.socket = ws;
-
-    ws.addEventListener("open", () => {
-      if (this.disposed || this.socket !== ws) return;
-      this.bridge.canvas.syncConnected();
-      this.flushOutbox();
-    });
-
-    ws.addEventListener("message", (event) => {
-      if (this.disposed || this.socket !== ws || typeof event.data !== "string") return;
-      this.receivedServerMsg = true;
-      this.backoffMs = INITIAL_BACKOFF_MS;
-      const metaTitle = extractBoardMetaTitle(event.data);
-      if (metaTitle !== null) {
-        this.callbacks.onBoardTitle?.(metaTitle);
-        return;
-      }
-      const changed = this.bridge.receiveSyncMsg(event.data);
-      if (changed && !this.isGuest) {
-        const turn = extractAgentTurnFromSyncMsg(event.data);
-        if (turn) notifyAgentTurnCommitted(this.boardId, turn.turnId, turn.opCount);
-      }
-      this.flushOutbox();
-      if (changed) {
-        this.callbacks.onRemoteUpdate();
-        this.schedulePersistSnapshot();
-      }
-    });
-
-    ws.addEventListener("close", (event) => {
-      if (this.socket !== ws) return;
-      this.socket = null;
-      this.receivedServerMsg = false;
-      if (this.disposed) return;
-      this.bridge.canvas.syncDisconnected();
-      this.emitStatus(false);
-      this.callbacks.onRemoteUpdate();
-      this.handleCloseCode(event.code);
-    });
-
-    ws.addEventListener("error", () => {
-      this.closeSocketSafely(ws);
-    });
-  }
-
-  private handleCloseCode(code: number): void {
-    const disposition = classifyCloseDisposition(code);
-    if (disposition === 3) {
-      this.disposed = true;
-      this.removeCachedSnapshot();
-      this.callbacks.onBoardDeleted?.();
-      return;
-    }
-    if (disposition === 1 || disposition === 2) {
-      this.disposed = true;
-      this.removeCachedSnapshot();
-      this.callbacks.onAuthError?.(disposition === 1 ? "expired" : "revoked");
-      return;
-    }
-    if (this.isGuest && code === 1006) {
-      void this.probeGuestAuthBeforeReconnect();
-      return;
-    }
-    this.scheduleReconnect();
-  }
-
-  private async probeGuestAuthBeforeReconnect(): Promise<void> {
-    try {
-      const fetchImpl = this.fetchFn ?? fetch;
-      const res = await fetchImpl(canvasApiUrl("/api/session"), { cache: "no-store" });
-      if (this.disposed) return;
-      if (isTerminalAuthHttp(res.status)) {
-        this.disposed = true;
-        this.removeCachedSnapshot();
-        this.callbacks.onAuthError?.("revoked");
-        return;
-      }
-    } catch {
-      // Transient network hiccup; retry with normal backoff.
-    }
-    if (!this.disposed) this.scheduleReconnect();
-  }
-
-  private scheduleReconnect(): void {
-    if (this.disposed || this.reconnectTimer !== null) return;
-    const delay = this.backoffMs;
-    this.backoffMs = Math.min(this.backoffMs * 2, MAX_BACKOFF_MS);
-    this.reconnectTimer = window.setTimeout(() => {
+  private clearReconnectTimer(): void {
+    if (this.reconnectTimer !== null) {
+      window.clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
-      this.connect();
-    }, delay);
+    }
   }
 
-  private emitStatus(isOpen: boolean): void {
-    const pending = this.bridge.canvas.syncPendingCount();
-    const status: SyncStatus = !isOpen ? "offline" : pending > 0 ? "syncing" : "online";
-    this.callbacks.onStatusChange(status, pending);
+  private clearPersistTimer(): void {
+    if (this.persistTimer !== null) {
+      window.clearTimeout(this.persistTimer);
+      this.persistTimer = null;
+    }
   }
 }

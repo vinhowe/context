@@ -12,6 +12,7 @@ mod facade_sync_widgets;
 pub mod live_widget_slice;
 pub mod media_create;
 pub mod png_hdr;
+pub mod sync_fsm;
 pub mod sync_protocol;
 pub mod toolbar_3d;
 pub mod widget_doc;
@@ -28,6 +29,11 @@ pub use live_widget_slice::{
     remap_quad_uvs_for_slice, remap_quad_uvs_for_slice_json, uv_rect_covers,
 };
 pub use png_hdr::{inject_png_cicp_chunk, pq_byte_from_sdr_mult};
+pub use sync_fsm::{
+    SyncAuthErrorReason, SyncHydrationOutcome, SyncTerminalReason, SyncTransportConfig,
+    SyncTransportEffect, SyncTransportEvent, SyncTransportFsm, SyncTransportPhase,
+    SyncTransportStepOutput, SyncUiStatus, sync_fsm_init_json, sync_fsm_step_json,
+};
 pub use sync_protocol::{
     SYNC_CLOSE_BOARD_DELETED, SYNC_CLOSE_EXPIRED, SYNC_CLOSE_REVOKED, SYNC_DISPOSITION_DELETED,
     SYNC_DISPOSITION_EXPIRED, SYNC_DISPOSITION_RETRY, SYNC_DISPOSITION_REVOKED,

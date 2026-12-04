@@ -25,7 +25,8 @@ registerCanvasClientDelegates({
   parseWidgetPostMessageJson: mod.parseWidgetPostMessageJson,
   extractBoardMetaTitle: mod.extractBoardMetaTitle,
   extractAgentTurnJson: mod.extractAgentTurnJson,
-  classifySyncCloseCode: mod.classifySyncCloseCode,
-  classifySyncHttpStatus: mod.classifySyncHttpStatus,
+  looksLikeSyncEnvelope: mod.looksLikeSyncEnvelope,
+  syncFsmInitJson: mod.syncFsmInitJson,
+  syncFsmStepJson: mod.syncFsmStepJson,
   computeLiveWidgetSliceJson: mod.computeLiveWidgetSliceJson,
 });
