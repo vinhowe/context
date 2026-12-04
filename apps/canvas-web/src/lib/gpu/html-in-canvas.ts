@@ -54,6 +54,19 @@ export function supportsHtmlInCanvas(canvas: HTMLCanvasElement | null | undefine
   );
 }
 
+/**
+ * Detect Chromium 156 / Electron 45's legacy `captureElementImage` path (prior to Chrome 158's
+ * `getElementImageDefaultSize` API), where nested `<canvas>` backing stores paint at 1:1 device
+ * pixels and need the iframe CSS transform compensation shim.
+ */
+export function needsCaptureElementCanvasScaleShim(canvas: HTMLCanvasElement | null | undefined): boolean {
+  if (!canvas) return false;
+  const drawable = canvas as DrawableCanvasLike;
+  return (
+    typeof drawable.captureElementImage === "function" && typeof drawable.getElementImageDefaultSize !== "function"
+  );
+}
+
 function clampTexDim(value: number, maxDim: number): number {
   if (!Number.isFinite(value) || value < 1) return 1;
   return Math.max(1, Math.min(maxDim, Math.round(value)));

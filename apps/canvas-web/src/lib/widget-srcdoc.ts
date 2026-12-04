@@ -1,3 +1,5 @@
+import { buildCanvasCaptureScaleShimSnippet } from "./widget-canvas-capture-shim.ts";
+
 export const WIDGET_CSP =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none';";
 
@@ -12,6 +14,8 @@ interface BuildWidgetSrcdocArgs {
   isDark?: boolean | undefined;
   /** Optional host-synced FPS cap (Hz) for sandboxed OOPIF widgets whose rAF can desync from display VSync. */
   maxFps?: number | undefined;
+  /** Enable Chromium 156 / Electron 45 `captureElementImage` `<canvas>` scale compensation inside live widgets. */
+  shimCanvasCaptureScale?: boolean | undefined;
 }
 
 interface BuildRestingWidgetSrcdocArgs {
@@ -209,10 +213,11 @@ function buildRafCapSnippet(maxFps?: number): string {
   );
 }
 
-function buildBootstrapScript(widgetId: string, stateJson: string, maxFps?: number): string {
-  const safeId = escapeInlineJson(JSON.stringify(widgetId));
-  const safeState = normalizeStateJson(stateJson);
-  const rafCap = buildRafCapSnippet(maxFps);
+function buildBootstrapScript(args: BuildWidgetSrcdocArgs): string {
+  const safeId = escapeInlineJson(JSON.stringify(args.widgetId));
+  const safeState = normalizeStateJson(args.stateJson);
+  const rafCap = buildRafCapSnippet(args.maxFps);
+  const canvasShim = args.shimCanvasCaptureScale ? buildCanvasCaptureScaleShimSnippet() : "";
   const rafReady = rafCap ? "origRaf" : "requestAnimationFrame";
   const frameRateHandler = rafCap
     ? 'if(ev.data.type==="widgetFrameRate"&&ev.source===window.parent){setRafCap(ev.data.maxFps);return;}'
@@ -221,6 +226,7 @@ function buildBootstrapScript(widgetId: string, stateJson: string, maxFps?: numb
     `<script>(function(){var bootFailed=false;var stateListeners=[];window.__WIDGET_ID__=${safeId};window.__WIDGET_STATE__=${safeState};` +
     'function post(p){try{window.parent.postMessage(p,"*");}catch(_e){}}' +
     rafCap +
+    canvasShim +
     buildWheelForwardSnippet() +
     buildPointerForwardSnippet() +
     'function applyExternalState(s){window.__WIDGET_STATE__=s;for(var i=0;i<stateListeners.length;i++){try{stateListeners[i](s);}catch(_e){}}try{window.dispatchEvent(new CustomEvent("widgetStateUpdate",{detail:s}));}catch(_e){}}' +
@@ -238,7 +244,7 @@ function buildBootstrapScript(widgetId: string, stateJson: string, maxFps?: numb
 export function buildWidgetSrcdoc(args: BuildWidgetSrcdocArgs): string {
   const titleText = escapeHtml(nonEmptyOr(args.title, "Widget"));
   const bodyHtml = args.html.trim().length > 0 ? args.html : `<div class="empty">${titleText}</div>`;
-  const bootstrap = buildBootstrapScript(args.widgetId, args.stateJson, args.maxFps);
+  const bootstrap = buildBootstrapScript(args);
   const themeAttr = args.isDark === undefined ? "" : ` data-theme="${args.isDark ? "dark" : "light"}"`;
   return `<!doctype html><html lang="en"${themeAttr}><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${WIDGET_CSP}"><title>${titleText}</title><style>${WIDGET_THEME_CSS}</style>${bootstrap}</head><body>${bodyHtml}</body></html>`;
 }

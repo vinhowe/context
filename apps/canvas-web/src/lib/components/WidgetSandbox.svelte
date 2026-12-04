@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import type { LiveHtmlInCanvasHost } from "#lib/canvas-widget-bindings";
+  import { needsCaptureElementCanvasScaleShim } from "#lib/gpu/html-in-canvas";
   import {
     attachLiveDrawableActivityListeners,
     attachLiveIframeRepaintObservers,
@@ -281,6 +282,8 @@
         title: p.widget.title ?? p.widget.bundle_id,
         isDark: detectDarkTheme(),
         maxFps: p.liveInCanvas ? undefined : getHostRefreshHz(),
+        shimCanvasCaptureScale:
+          Boolean(p.liveInCanvas) && needsCaptureElementCanvasScaleShim(p.liveCanvasHost?.getCanvasEl()),
       }),
     );
     if (useSandboxHostUrl) {
