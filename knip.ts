@@ -19,7 +19,7 @@ const config: KnipConfig = {
         "scripts/format-staged.ts",
         "scripts/perf-report.ts",
         "scripts/seed-perf-stress-board.ts",
-        "scripts/verify-{canvas-e2e,canvas-web,html-in-canvas,render-parity,slice5-e2e}.ts",
+        "scripts/verify-{canvas-web,html-in-canvas,render-parity}.ts",
         "scripts/**/*.test.ts",
       ],
       // Root holds repo scripts only (no production runtime); non-`!` project keeps scripts out of `--production`.

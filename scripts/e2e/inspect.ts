@@ -13,7 +13,7 @@ import {
   type InspectWidget,
   parseViewportInspection,
 } from "./inspect-parse.ts";
-import { assertOk, type CdpSession, isRecord } from "./types.ts";
+import { assertOk, type CdpSession } from "./types.ts";
 
 export {
   type CanvasViewportInspection,
@@ -35,13 +35,6 @@ export interface CardRunReport {
   cardCount: number;
   runCount: number;
   overlaps: string[];
-}
-
-export interface ZeroDomOpts {
-  allowSectionInput?: boolean;
-  allowConnectorInput?: boolean;
-  allowActiveWidget?: boolean;
-  allowCardEditor?: boolean;
 }
 
 function runPairOverlap(a: InspectCardRun, b: InspectCardRun): string | null {
@@ -206,10 +199,6 @@ export function waitForInspect(
   return waitInspect(cdp, (v) => (pred(v) ? v : null), label, timeoutMs);
 }
 
-export function waitForFontsLoaded(cdp: InspectCdp, minGen = 1): Promise<CanvasViewportInspection> {
-  return waitForInspect(cdp, (ins) => ins.fontGeneration >= minGen, `fontGeneration >= ${minGen}`, 12_000);
-}
-
 export function waitForInspectCards(cdp: InspectCdp, minCount: number, timeoutMs = 6000): Promise<InspectCard[]> {
   return waitInspect(cdp, (v) => (v.cards.length >= minCount ? v.cards : null), `cards >= ${minCount}`, timeoutMs);
 }
@@ -319,57 +308,4 @@ export async function assertZeroRestingWidgetDom(cdp: InspectCdp): Promise<void>
   if (count !== 0) {
     throw new Error(`Expected 0 resting widget DOM nodes, found ${count}`);
   }
-}
-
-const RESTING_DOM_SELECTORS = [
-  "[data-card-id]",
-  "[data-card-run]",
-  "[data-section-id]",
-  "[data-connector-id]",
-  "[data-selection-hover]",
-  "[data-selection-box]",
-  "[data-selection-handle]",
-  "[data-selection-rotate]",
-  "[data-selection-marquee]",
-  "[data-creating-text-box]",
-  "[data-creating-card-box]",
-  "[data-creating-section-box]",
-  "[data-selection-lasso]",
-  "[data-connector-handle]",
-  "[data-connector-snap-point]",
-  "[data-snap-guide]",
-  "[data-peer-cursor]",
-  "[data-widget-snapshot]",
-  "[data-widget-preview]",
-  "[data-widget-fallback]",
-] as const;
-
-function assertActiveDomCounts(counts: Record<string, number>, opts: ZeroDomOpts): void {
-  if (!opts.allowSectionInput) assertOk((counts.sectionInputs ?? 0) === 0, "Unexpected section title input");
-  if (!opts.allowConnectorInput) assertOk((counts.connectorInputs ?? 0) === 0, "Unexpected connector label input");
-  if (!opts.allowCardEditor) assertOk((counts.cardEditors ?? 0) === 0, "Unexpected active card editor");
-  const maxIframes = opts.allowActiveWidget ? 1 : 0;
-  assertOk((counts.iframes ?? 0) <= maxIframes, `Unexpected iframe count: ${counts.iframes}`);
-  assertOk((counts.srApp ?? 0) === 1, "Missing .sr-only[role='application'] ARIA container");
-}
-
-export async function assertZeroRestingDom(cdp: InspectCdp, opts: ZeroDomOpts = {}): Promise<void> {
-  const counts = await cdp.evalJson<Record<string, number>>(
-    `(() => {
-      const sels = ${JSON.stringify(RESTING_DOM_SELECTORS)};
-      const out = {};
-      for (const s of sels) out[s] = document.querySelectorAll(s).length;
-      out.sectionInputs = document.querySelectorAll("[data-section-title-input]").length;
-      out.connectorInputs = document.querySelectorAll("[data-connector-label-input]").length;
-      out.cardEditors = document.querySelectorAll("[data-card-editor]").length;
-      out.iframes = document.querySelectorAll("iframe").length;
-      out.srApp = document.querySelectorAll('.sr-only[role="application"]').length;
-      return out;
-    })()`,
-    (v): v is Record<string, number> => isRecord(v),
-  );
-  for (const sel of RESTING_DOM_SELECTORS) {
-    assertOk((counts[sel] ?? 0) === 0, `Expected 0 resting DOM nodes for ${sel}, got ${counts[sel]}`);
-  }
-  assertActiveDomCounts(counts, opts);
 }

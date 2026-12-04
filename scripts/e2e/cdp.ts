@@ -1,6 +1,4 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { mkDiskTempDir } from "../disk-tmp.ts";
 import { resolveChromeBin } from "./chrome.ts";
@@ -270,7 +268,7 @@ export async function launchChromeSession(opts: PageLaunchOpts & { url: string }
   throw lastErr;
 }
 
-export async function waitForCondition(
+async function waitForCondition(
   fn: () => Promise<boolean>,
   label: string,
   timeoutMs = 5000,
@@ -331,20 +329,4 @@ export async function waitForCanvasBoot(cdp: CdpSession, timeoutMs = 20_000): Pr
   }
   const snippet = await cdp.evalJson<string>(`(document.body?.innerText ?? "").slice(0, 200)`);
   throw new Error(`Timed out waiting for WASM boot (body=${JSON.stringify(snippet)}); errors=${cdp.errors.join("; ")}`);
-}
-
-export async function reloadAndWaitCanvas(cdp: CdpSession): Promise<void> {
-  await cdp.send("Page.reload");
-  await delay(200);
-  await waitForCanvasBoot(cdp);
-}
-
-export async function captureScreenshot(cdp: CdpSession, outPath: string): Promise<string> {
-  mkdirSync(dirname(outPath), { recursive: true });
-  const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
-  if (!isString(shot.data) || shot.data.length < 100) {
-    throw new Error(`CDP Page.captureScreenshot returned empty payload for ${outPath}`);
-  }
-  writeFileSync(outPath, Buffer.from(shot.data, "base64"));
-  return outPath;
 }

@@ -174,8 +174,6 @@ function isTestFile(file: string): boolean {
 }
 
 function isBrowserScript(file: string): boolean {
-  // Raw node:http transport helper (not a browser test), analogous to scripts/e2e/*.ts.
-  if (file === "scripts/e2e-slice5/blob-http.ts") return false;
   return /^scripts\/(?:e2e|verify)-.*\.ts$/.test(file);
 }
 
