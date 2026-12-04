@@ -1,3 +1,4 @@
+import { getCanvasClientDelegates } from "../wasm/client-delegates.ts";
 import type { VisibleWidget } from "../wasm/widget-types.ts";
 
 const SLICE_ZOOM_BUCKETS = [1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24, 32] as const;
@@ -309,12 +310,96 @@ function computeOverscannedSlice(
   return next;
 }
 
+interface RustSliceWire {
+  readonly world_w: number;
+  readonly world_h: number;
+  readonly crop_x: number;
+  readonly crop_y: number;
+  readonly crop_w: number;
+  readonly crop_h: number;
+  readonly host_w: number;
+  readonly host_h: number;
+  readonly raster_scale: number;
+  readonly uv_rect: LiveDrawableUvRect;
+  readonly is_full: boolean;
+}
+
+function sameSliceAsPrevious(wire: RustSliceWire, prev: LiveDrawableSlice): boolean {
+  return (
+    wire.world_w === prev.worldW &&
+    wire.world_h === prev.worldH &&
+    wire.crop_x === prev.cropX &&
+    wire.crop_y === prev.cropY &&
+    wire.host_w === prev.hostCssW &&
+    wire.host_h === prev.hostCssH &&
+    wire.raster_scale === prev.rasterScale &&
+    wire.is_full === prev.isFull
+  );
+}
+
+function encodePreviousSlice(prev: LiveDrawableSlice): RustSliceWire {
+  return {
+    world_w: prev.worldW,
+    world_h: prev.worldH,
+    crop_x: prev.cropX,
+    crop_y: prev.cropY,
+    crop_w: Math.max(1, Math.round(prev.hostCssW / Math.max(1e-6, prev.rasterScale))),
+    crop_h: Math.max(1, Math.round(prev.hostCssH / Math.max(1e-6, prev.rasterScale))),
+    host_w: prev.hostCssW,
+    host_h: prev.hostCssH,
+    raster_scale: prev.rasterScale,
+    uv_rect: prev.uvRect,
+    is_full: prev.isFull,
+  };
+}
+
+function computeLiveDrawableSliceViaWasm(
+  args: ComputeLiveSliceArgs,
+  wasmCompute: (requestJson: string) => string,
+): LiveDrawableSlice | null {
+  const raw = wasmCompute(
+    JSON.stringify({
+      widget: args.widget,
+      viewport_w: args.viewportW,
+      viewport_h: args.viewportH,
+      dpr: args.dpr,
+      camera_moving: args.cameraMoving,
+      previous: args.previous ? encodePreviousSlice(args.previous) : null,
+      max_backing_edge_px: args.maxBackingEdgePx ?? null,
+    }),
+  );
+  let wire: RustSliceWire | null;
+  try {
+    wire = JSON.parse(raw) as RustSliceWire | null;
+  } catch {
+    return null;
+  }
+  if (!wire) return null;
+  if (args.previous && sameSliceAsPrevious(wire, args.previous)) return args.previous;
+  return {
+    worldW: wire.world_w,
+    worldH: wire.world_h,
+    cropX: wire.crop_x,
+    cropY: wire.crop_y,
+    hostCssW: wire.host_w,
+    hostCssH: wire.host_h,
+    rasterScale: wire.raster_scale,
+    uvRect: wire.is_full ? FULL_UV_RECT : wire.uv_rect,
+    isFull: wire.is_full,
+  };
+}
+
 /**
  * Compute the viewport-clipped drawable slice and vector rasterization scale for a live HTML-in-Canvas widget.
- * Returns the full widget `[0..1, 0..1]` whenever it fits in `maxBackingEdgePx`, and smoothly switches to
- * an overscanned viewport-clipped slice at deep zoom so text/SVG stays crisp up to 32x within bounded VRAM.
+ * Delegates to canonical Rust `canvas-client` when WASM is initialized, with an algorithmically locked TS fallback
+ * for Node tests without prebuilt WASM.
  */
 export function computeLiveDrawableSlice(args: ComputeLiveSliceArgs): LiveDrawableSlice {
+  const wasmCompute = getCanvasClientDelegates().computeLiveWidgetSliceJson;
+  if (wasmCompute) {
+    const delegated = computeLiveDrawableSliceViaWasm(args, wasmCompute);
+    if (delegated) return delegated;
+  }
   const z = Math.max(0.01, args.widget.zoom);
   const worldW = Math.max(1, Math.round(args.widget.screen_width / z));
   const worldH = Math.max(1, Math.round(args.widget.screen_height / z));

@@ -144,6 +144,106 @@ fn live_widget_slice_deep_zoom_rotation_and_uv_remap() {
     assert_eq!(compute_live_widget_slice_json("not-json"), "null");
 }
 
+#[derive(serde::Deserialize)]
+struct SliceVectorCase {
+    name: String,
+    request: LiveWidgetSliceRequest,
+    expected: canvas_client::LiveWidgetSlice,
+}
+
+#[derive(serde::Deserialize)]
+struct UvRemapVectorCase {
+    name: String,
+    uv: LiveWidgetUvRect,
+    expected: canvas_client::QuadUvRemap,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SliceVectorFixture {
+    slice_cases: Vec<SliceVectorCase>,
+    uv_remap_cases: Vec<UvRemapVectorCase>,
+}
+
+fn assert_slice_eq(
+    name: &str,
+    actual: canvas_client::LiveWidgetSlice,
+    expected: canvas_client::LiveWidgetSlice,
+) {
+    assert_eq!(
+        (
+            actual.world_w,
+            actual.world_h,
+            actual.crop_x,
+            actual.crop_y,
+            actual.crop_w,
+            actual.crop_h,
+            actual.host_w,
+            actual.host_h,
+            actual.is_full,
+        ),
+        (
+            expected.world_w,
+            expected.world_h,
+            expected.crop_x,
+            expected.crop_y,
+            expected.crop_w,
+            expected.crop_h,
+            expected.host_w,
+            expected.host_h,
+            expected.is_full,
+        ),
+        "{name}"
+    );
+    let pairs = [
+        (actual.raster_scale, expected.raster_scale),
+        (actual.uv_rect.u0, expected.uv_rect.u0),
+        (actual.uv_rect.v0, expected.uv_rect.v0),
+        (actual.uv_rect.u1, expected.uv_rect.u1),
+        (actual.uv_rect.v1, expected.uv_rect.v1),
+    ];
+    for (a, e) in pairs {
+        assert!((a - e).abs() < 1e-12, "{name}: {a} != {e}");
+    }
+}
+
+#[test]
+fn live_widget_slice_matches_shared_golden_vectors() {
+    let fixture: SliceVectorFixture =
+        serde_json::from_str(include_str!("live_widget_slice_vectors.json")).unwrap();
+    assert!(fixture.slice_cases.len() >= 10);
+    for case in &fixture.slice_cases {
+        assert_slice_eq(
+            &case.name,
+            compute_live_widget_slice(&case.request),
+            case.expected,
+        );
+    }
+    for case in &fixture.uv_remap_cases {
+        let actual = remap_quad_uvs_for_slice(case.uv);
+        assert!(
+            (actual.u_min - case.expected.u_min).abs() < 1e-12,
+            "{}",
+            case.name
+        );
+        assert!(
+            (actual.v_min - case.expected.v_min).abs() < 1e-12,
+            "{}",
+            case.name
+        );
+        assert!(
+            (actual.u_max - case.expected.u_max).abs() < 1e-12,
+            "{}",
+            case.name
+        );
+        assert!(
+            (actual.v_max - case.expected.v_max).abs() < 1e-12,
+            "{}",
+            case.name
+        );
+    }
+}
+
 #[test]
 fn toolbar3d_step_and_pack_respects_reduce_motion_and_hover() {
     let mut spring = ToolbarIconSpring::default();

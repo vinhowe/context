@@ -1,0 +1,506 @@
+{
+  "sliceCases": [
+    {
+      "name": "full_1x_fits",
+      "request": {
+        "widget": {
+          "screen_x": 80,
+          "screen_y": 0,
+          "screen_width": 1280,
+          "screen_height": 920,
+          "zoom": 1,
+          "rotation_rad": 0
+        },
+        "viewport_w": 1440,
+        "viewport_h": 900,
+        "dpr": 2,
+        "camera_moving": false,
+        "previous": null,
+        "max_backing_edge_px": null
+      },
+      "expected": {
+        "world_w": 1280,
+        "world_h": 920,
+        "crop_x": 0,
+        "crop_y": 0,
+        "crop_w": 1280,
+        "crop_h": 920,
+        "host_w": 1280,
+        "host_h": 920,
+        "raster_scale": 1,
+        "uv_rect": {
+          "u0": 0,
+          "v0": 0,
+          "u1": 1,
+          "v1": 1
+        },
+        "is_full": true
+      }
+    },
+    {
+      "name": "deep_zoom_8x_center",
+      "request": {
+        "widget": {
+          "screen_x": -4400,
+          "screen_y": -3230,
+          "screen_width": 10240,
+          "screen_height": 7360,
+          "zoom": 8,
+          "rotation_rad": 0
+        },
+        "viewport_w": 1440,
+        "viewport_h": 900,
+        "dpr": 2,
+        "camera_moving": false,
+        "previous": {
+          "world_w": 1280,
+          "world_h": 920,
+          "crop_x": 0,
+          "crop_y": 0,
+          "crop_w": 1280,
+          "crop_h": 920,
+          "host_w": 1280,
+          "host_h": 920,
+          "raster_scale": 1,
+          "uv_rect": {
+            "u0": 0,
+            "v0": 0,
+            "u1": 1,
+            "v1": 1
+          },
+          "is_full": true
+        },
+        "max_backing_edge_px": null
+      },
+      "expected": {
+        "world_w": 1280,
+        "world_h": 920,
+        "crop_x": 526,
+        "crop_y": 381,
+        "crop_w": 228,
+        "crop_h": 158,
+        "host_w": 1824,
+        "host_h": 1264,
+        "raster_scale": 8,
+        "uv_rect": {
+          "u0": 0.4109375,
+          "v0": 0.4141304347826087,
+          "u1": 0.5890625,
+          "v1": 0.5858695652173913
+        },
+        "is_full": false
+      }
+    },
+    {
+      "name": "retina_14_8x",
+      "request": {
+        "widget": {
+          "screen_x": -4364,
+          "screen_y": -3189,
+          "screen_width": 10240,
+          "screen_height": 7360,
+          "zoom": 8,
+          "rotation_rad": 0
+        },
+        "viewport_w": 1512,
+        "viewport_h": 982,
+        "dpr": 2,
+        "camera_moving": false,
+        "previous": null,
+        "max_backing_edge_px": null
+      },
+      "expected": {
+        "world_w": 1280,
+        "world_h": 920,
+        "crop_x": 525,
+        "crop_y": 374,
+        "crop_w": 230,
+        "crop_h": 172,
+        "host_w": 1840,
+        "host_h": 1376,
+        "raster_scale": 8,
+        "uv_rect": {
+          "u0": 0.41015625,
+          "v0": 0.40652173913043477,
+          "u1": 0.58984375,
+          "v1": 0.5934782608695652
+        },
+        "is_full": false
+      }
+    },
+    {
+      "name": "small_pan_reuses_previous",
+      "request": {
+        "widget": {
+          "screen_x": -4300,
+          "screen_y": -3230,
+          "screen_width": 10240,
+          "screen_height": 7360,
+          "zoom": 8,
+          "rotation_rad": 0
+        },
+        "viewport_w": 1440,
+        "viewport_h": 900,
+        "dpr": 2,
+        "camera_moving": true,
+        "previous": {
+          "world_w": 1280,
+          "world_h": 920,
+          "crop_x": 526,
+          "crop_y": 381,
+          "crop_w": 228,
+          "crop_h": 158,
+          "host_w": 1824,
+          "host_h": 1264,
+          "raster_scale": 8,
+          "uv_rect": {
+            "u0": 0.4109375,
+            "v0": 0.4141304347826087,
+            "u1": 0.5890625,
+            "v1": 0.5858695652173913
+          },
+          "is_full": false
+        },
+        "max_backing_edge_px": null
+      },
+      "expected": {
+        "world_w": 1280,
+        "world_h": 920,
+        "crop_x": 526,
+        "crop_y": 381,
+        "crop_w": 228,
+        "crop_h": 158,
+        "host_w": 1824,
+        "host_h": 1264,
+        "raster_scale": 8,
+        "uv_rect": {
+          "u0": 0.4109375,
+          "v0": 0.4141304347826087,
+          "u1": 0.5890625,
+          "v1": 0.5858695652173913
+        },
+        "is_full": false
+      }
+    },
+    {
+      "name": "large_pan_recenters",
+      "request": {
+        "widget": {
+          "screen_x": -4000,
+          "screen_y": -3230,
+          "screen_width": 10240,
+          "screen_height": 7360,
+          "zoom": 8,
+          "rotation_rad": 0
+        },
+        "viewport_w": 1440,
+        "viewport_h": 900,
+        "dpr": 2,
+        "camera_moving": true,
+        "previous": {
+          "world_w": 1280,
+          "world_h": 920,
+          "crop_x": 526,
+          "crop_y": 381,
+          "crop_w": 228,
+          "crop_h": 158,
+          "host_w": 1824,
+          "host_h": 1264,
+          "raster_scale": 8,
+          "uv_rect": {
+            "u0": 0.4109375,
+            "v0": 0.4141304347826087,
+            "u1": 0.5890625,
+            "v1": 0.5858695652173913
+          },
+          "is_full": false
+        },
+        "max_backing_edge_px": null
+      },
+      "expected": {
+        "world_w": 1280,
+        "world_h": 920,
+        "crop_x": 476,
+        "crop_y": 381,
+        "crop_w": 228,
+        "crop_h": 158,
+        "host_w": 1824,
+        "host_h": 1264,
+        "raster_scale": 8,
+        "uv_rect": {
+          "u0": 0.371875,
+          "v0": 0.4141304347826087,
+          "u1": 0.55,
+          "v1": 0.5858695652173913
+        },
+        "is_full": false
+      }
+    },
+    {
+      "name": "rotated_16x_ipad_ceiling",
+      "request": {
+        "widget": {
+          "screen_x": -1800,
+          "screen_y": -1200,
+          "screen_width": 4800,
+          "screen_height": 3200,
+          "zoom": 16,
+          "rotation_rad": 0.25
+        },
+        "viewport_w": 1024,
+        "viewport_h": 768,
+        "dpr": 2,
+        "camera_moving": false,
+        "previous": null,
+        "max_backing_edge_px": 3072
+      },
+      "expected": {
+        "world_w": 300,
+        "world_h": 200,
+        "crop_x": 93,
+        "crop_y": 56,
+        "crop_w": 103,
+        "crop_h": 88,
+        "host_w": 1236,
+        "host_h": 1056,
+        "raster_scale": 12,
+        "uv_rect": {
+          "u0": 0.31,
+          "v0": 0.28,
+          "u1": 0.6533333333333333,
+          "v1": 0.72
+        },
+        "is_full": false
+      }
+    },
+    {
+      "name": "odd_crop_1_5x_rounding",
+      "request": {
+        "widget": {
+          "screen_x": -450,
+          "screen_y": -300,
+          "screen_width": 2400,
+          "screen_height": 1800,
+          "zoom": 1.5,
+          "rotation_rad": 0
+        },
+        "viewport_w": 900,
+        "viewport_h": 700,
+        "dpr": 2,
+        "camera_moving": false,
+        "previous": null,
+        "max_backing_edge_px": 3072
+      },
+      "expected": {
+        "world_w": 1600,
+        "world_h": 1200,
+        "crop_x": 180,
+        "crop_y": 106,
+        "crop_w": 840,
+        "crop_h": 654,
+        "host_w": 1260,
+        "host_h": 981,
+        "raster_scale": 1.5,
+        "uv_rect": {
+          "u0": 0.1125,
+          "v0": 0.08833333333333333,
+          "u1": 0.6375,
+          "v1": 0.6333333333333333
+        },
+        "is_full": false
+      }
+    },
+    {
+      "name": "hysteresis_hold_within_band",
+      "request": {
+        "widget": {
+          "screen_x": 0,
+          "screen_y": 0,
+          "screen_width": 880,
+          "screen_height": 660,
+          "zoom": 2.2,
+          "rotation_rad": 0
+        },
+        "viewport_w": 1440,
+        "viewport_h": 900,
+        "dpr": 2,
+        "camera_moving": false,
+        "previous": {
+          "world_w": 400,
+          "world_h": 300,
+          "crop_x": 0,
+          "crop_y": 0,
+          "crop_w": 400,
+          "crop_h": 300,
+          "host_w": 800,
+          "host_h": 600,
+          "raster_scale": 2,
+          "uv_rect": {
+            "u0": 0,
+            "v0": 0,
+            "u1": 1,
+            "v1": 1
+          },
+          "is_full": true
+        },
+        "max_backing_edge_px": null
+      },
+      "expected": {
+        "world_w": 400,
+        "world_h": 300,
+        "crop_x": 0,
+        "crop_y": 0,
+        "crop_w": 400,
+        "crop_h": 300,
+        "host_w": 800,
+        "host_h": 600,
+        "raster_scale": 2,
+        "uv_rect": {
+          "u0": 0,
+          "v0": 0,
+          "u1": 1,
+          "v1": 1
+        },
+        "is_full": true
+      }
+    },
+    {
+      "name": "hysteresis_promote_above_band",
+      "request": {
+        "widget": {
+          "screen_x": 0,
+          "screen_y": 0,
+          "screen_width": 1040,
+          "screen_height": 780,
+          "zoom": 2.6,
+          "rotation_rad": 0
+        },
+        "viewport_w": 1440,
+        "viewport_h": 900,
+        "dpr": 2,
+        "camera_moving": false,
+        "previous": {
+          "world_w": 400,
+          "world_h": 300,
+          "crop_x": 0,
+          "crop_y": 0,
+          "crop_w": 400,
+          "crop_h": 300,
+          "host_w": 800,
+          "host_h": 600,
+          "raster_scale": 2,
+          "uv_rect": {
+            "u0": 0,
+            "v0": 0,
+            "u1": 1,
+            "v1": 1
+          },
+          "is_full": true
+        },
+        "max_backing_edge_px": null
+      },
+      "expected": {
+        "world_w": 400,
+        "world_h": 300,
+        "crop_x": 0,
+        "crop_y": 0,
+        "crop_w": 400,
+        "crop_h": 300,
+        "host_w": 1200,
+        "host_h": 900,
+        "raster_scale": 3,
+        "uv_rect": {
+          "u0": 0,
+          "v0": 0,
+          "u1": 1,
+          "v1": 1
+        },
+        "is_full": true
+      }
+    },
+    {
+      "name": "offscreen_widget_falls_back",
+      "request": {
+        "widget": {
+          "screen_x": 9000,
+          "screen_y": 9000,
+          "screen_width": 10240,
+          "screen_height": 7360,
+          "zoom": 8,
+          "rotation_rad": 0
+        },
+        "viewport_w": 1440,
+        "viewport_h": 900,
+        "dpr": 2,
+        "camera_moving": false,
+        "previous": null,
+        "max_backing_edge_px": null
+      },
+      "expected": {
+        "world_w": 1280,
+        "world_h": 920,
+        "crop_x": 0,
+        "crop_y": 0,
+        "crop_w": 1280,
+        "crop_h": 920,
+        "host_w": 1280,
+        "host_h": 920,
+        "raster_scale": 1,
+        "uv_rect": {
+          "u0": 0,
+          "v0": 0,
+          "u1": 1,
+          "v1": 1
+        },
+        "is_full": true
+      }
+    }
+  ],
+  "uvRemapCases": [
+    {
+      "name": "full_uv",
+      "uv": {
+        "u0": 0,
+        "v0": 0,
+        "u1": 1,
+        "v1": 1
+      },
+      "expected": {
+        "u_min": 0,
+        "v_min": 0,
+        "u_max": 1,
+        "v_max": 1
+      }
+    },
+    {
+      "name": "partial_uv",
+      "uv": {
+        "u0": 0.25,
+        "v0": 0.5,
+        "u1": 0.75,
+        "v1": 1
+      },
+      "expected": {
+        "u_min": -0.5,
+        "v_min": -1,
+        "u_max": 1.5,
+        "v_max": 1
+      }
+    },
+    {
+      "name": "zero_origin_uv",
+      "uv": {
+        "u0": 0,
+        "v0": 0,
+        "u1": 0.5,
+        "v1": 0.25
+      },
+      "expected": {
+        "u_min": 0,
+        "v_min": 0,
+        "u_max": 2,
+        "v_max": 4
+      }
+    }
+  ]
+}
