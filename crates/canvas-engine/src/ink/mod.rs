@@ -105,14 +105,18 @@ pub fn begin_wet_stroke(
         origin,
         created_at_ms: sample.timestamp_ms,
         last_world: origin,
+        prev_raw_world: origin,
+        last_raw_world: origin,
         last_ts_ms: sample.timestamp_ms,
+        is_stylus: false,
         color,
         base_width,
         points: vec![initial],
     }
 }
 
-/// Append a coalesced sample into an active wet-ink stroke with speed-adaptive position smoothing.
+/// Append a coalesced sample into an active wet-ink stroke (turn/speed-adaptive smoothing for
+/// mouse/trackpad; zero-lag raw pass-through for hardware stylus / Apple Pencil).
 pub fn push_wet_sample(wet: &mut WetInkStroke, camera: Camera, sample: StylusSample) {
     append_wet_sample(wet, camera, sample, true);
 }
@@ -139,8 +143,17 @@ fn append_wet_sample(
     let dt_ms = u32::try_from(sample.timestamp_ms.saturating_sub(wet.last_ts_ms).max(0))
         .unwrap_or(u32::MAX);
     let zoom = Camera::clamped_zoom(camera.zoom);
-    let world = if apply_smoothing {
-        smooth::smooth_wet_position(wet.last_world, raw_world, dt_ms, zoom)
+    let world = if apply_smoothing && !wet.is_stylus {
+        smooth::smooth_wet_position(
+            smooth::WetMotion {
+                prev_raw: wet.prev_raw_world,
+                last_raw: wet.last_raw_world,
+                last_smooth: wet.last_world,
+                raw: raw_world,
+            },
+            dt_ms,
+            zoom,
+        )
     } else {
         raw_world
     };
@@ -158,14 +171,19 @@ fn append_wet_sample(
         tilt_x: sample.tilt_x,
         tilt_y: sample.tilt_y,
     });
+    wet.prev_raw_world = wet.last_raw_world;
+    wet.last_raw_world = raw_world;
     wet.last_world = world;
     wet.last_ts_ms = sample.timestamp_ms;
 }
 
-/// Finalize a wet-ink stroke into a scene-graph `Node` with endpoint-preserving curve smoothing.
+/// Finalize a wet-ink stroke into a scene-graph `Node` (endpoint-preserving commit smoothing for
+/// mouse/trackpad; raw zero-shift fidelity for hardware stylus / Apple Pencil).
 #[must_use]
 pub fn finalize_wet_stroke(mut wet: WetInkStroke, z_order: String) -> Node {
-    smooth::smooth_committed_deltas(wet.origin, &mut wet.points);
+    if !wet.is_stylus {
+        smooth::smooth_committed_deltas(wet.origin, &mut wet.points);
+    }
     let stroke = InkStroke {
         origin: wet.origin,
         created_at_ms: wet.created_at_ms,

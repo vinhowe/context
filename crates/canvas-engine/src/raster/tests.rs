@@ -70,3 +70,65 @@ fn headless_raster_renders_cards_ink_and_slug_glyphs_to_valid_png() {
         png.len()
     );
 }
+
+#[test]
+fn translucent_c1_bezier_join_has_zero_overlap_and_zero_crack() {
+    // Two C1-continuous quadratic Beziers meeting at knot (50, 40) with shared tangent (10, -6).
+    let start_pt = (20.0_f32, 52.0_f32);
+    let ctrl0 = (40.0_f32, 46.0_f32);
+    let knot = (50.0_f32, 40.0_f32);
+    let ctrl1 = (60.0_f32, 34.0_f32);
+    let end_pt = (80.0_f32, 48.0_f32);
+    let radius = 6.0_f32;
+    let alpha = 0.45_f32;
+
+    let make_seg = |p0: (f32, f32), ctrl: (f32, f32), p1: (f32, f32), r0: f32, r1: f32| {
+        [
+            p0.0,
+            p0.1,
+            p1.0,
+            p1.1,
+            1.0,
+            1.0,
+            1.0,
+            alpha,
+            r0,
+            r1,
+            ctrl.0 - (p0.0 + p1.0) * 0.5,
+            ctrl.1 - (p0.1 + p1.1) * 0.5,
+        ]
+    };
+
+    let mut buf = CanvasBuf::new(100, 80, 1.0, true);
+    let bg = buf.rgba[0];
+    draw_one_ink_seg(
+        &mut buf,
+        make_seg(start_pt, ctrl0, knot, radius, -radius),
+        1.0,
+    );
+    draw_one_ink_seg(
+        &mut buf,
+        make_seg(knot, ctrl1, end_pt, -radius, radius),
+        1.0,
+    );
+
+    // Expected single-layer blended channel for pure white at alpha = 0.45 over dark bg.
+    let single_blend = clamped_u8(255.0 * alpha + f32::from(bg) * (1.0 - alpha) + 0.5);
+    let mut max_near_join = 0_u8;
+    for py in 30..50_usize {
+        for px in 40..60_usize {
+            let luma = buf.rgba[(py * 100 + px) * 4];
+            max_near_join = max_near_join.max(luma);
+        }
+    }
+    assert!(
+        max_near_join <= single_blend + 1,
+        "knot overlap detected: max={max_near_join} > single_blend={single_blend}"
+    );
+    // Centerline right through the knot must be fully covered (no pinhole crack on normal plane).
+    let at_knot = buf.rgba[(40 * 100 + 50) * 4];
+    assert!(
+        at_knot >= single_blend.saturating_sub(1),
+        "knot pinhole crack detected: at_knot={at_knot} < single_blend={single_blend}"
+    );
+}

@@ -69,3 +69,32 @@ fn eval_dist_sq(dd: (f32, f32), cc: (f32, f32), bb: (f32, f32), param_t: f32) ->
     let qy = dd.1 + (cc.1 + bb.1 * param_t) * param_t;
     qx * qx + qy * qy
 }
+
+/// Mirror of `ink_join_clipped` in WGSL and Metal: clips protruding semicircular endcaps at
+/// interior C1 midpoint joins (`clip_start` / `clip_end`) with zero overlap or gap.
+#[must_use]
+pub(super) fn ink_join_clipped(
+    pos: (f32, f32),
+    curve: ((f32, f32), (f32, f32), (f32, f32)),
+    param_t: f32,
+    clip: (bool, bool),
+) -> bool {
+    let (p0, ctrl, p1) = curve;
+    let (clip_start, clip_end) = clip;
+    let chord = (p1.0 - p0.0, p1.1 - p0.1);
+    if clip_start && param_t <= 1e-4 {
+        let ts = (ctrl.0 - p0.0, ctrl.1 - p0.1);
+        let t_start = if dot2(ts, ts) > 1e-6 { ts } else { chord };
+        if dot2((pos.0 - p0.0, pos.1 - p0.1), t_start) <= 0.0 {
+            return true;
+        }
+    }
+    if clip_end && param_t >= 1.0 - 1e-4 {
+        let te = (p1.0 - ctrl.0, p1.1 - ctrl.1);
+        let t_end = if dot2(te, te) > 1e-6 { te } else { chord };
+        if dot2((pos.0 - p1.0, pos.1 - p1.1), t_end) > 0.0 {
+            return true;
+        }
+    }
+    false
+}

@@ -281,8 +281,9 @@ fn draw_one_ink_seg(buf: &mut CanvasBuf, seg: [f32; 12], opacity: f32) {
         (p0.0 + p1.0) * 0.5 + seg[10] * zoom,
         (p0.1 + p1.1) * 0.5 + seg[11] * zoom,
     );
-    let r0 = (seg[8] * zoom).max(0.6);
-    let r1 = (seg[9] * zoom).max(0.6);
+    let r0 = (seg[8].abs() * zoom).max(0.6);
+    let r1 = (seg[9].abs() * zoom).max(0.6);
+    let clip = (seg[8] < 0.0, seg[9] < 0.0);
     let margin = r0.max(r1) + 1.5;
     let Some((x0, x1, y0, y1)) = clamp_pixel_box(
         buf,
@@ -299,7 +300,11 @@ fn draw_one_ink_seg(buf: &mut CanvasBuf, seg: [f32; 12], opacity: f32) {
     for py in y0..=y1 {
         let p_y = py as f32 + 0.5;
         for px in x0..=x1 {
-            let (dist, param_t) = bezier::sd_quad_bezier((px as f32 + 0.5, p_y), p0, ctrl, p1);
+            let pos = (px as f32 + 0.5, p_y);
+            let (dist, param_t) = bezier::sd_quad_bezier(pos, p0, ctrl, p1);
+            if bezier::ink_join_clipped(pos, (p0, ctrl, p1), param_t, clip) {
+                continue;
+            }
             let radius = r0 + (r1 - r0) * param_t;
             let cov = 1.0 - smoothstep(radius - 0.65, radius + 0.65, dist);
             if cov > 0.002 {

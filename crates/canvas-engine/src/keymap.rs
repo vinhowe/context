@@ -7,6 +7,8 @@ use serde::Serialize;
 pub const MOD_PRIMARY: u8 = 1;
 pub const MOD_SHIFT: u8 = 2;
 pub const MOD_ALT: u8 = 4;
+/// Hardware stylus / Apple Pencil pointer bit (`pointerType === "pen"` on Web, `.pencil` on iPad).
+pub const MOD_STYLUS: u8 = 8;
 
 const SPRING_HOLD_THRESHOLD_MS: i64 = 180;
 

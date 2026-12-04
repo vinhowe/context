@@ -62,4 +62,36 @@ fn sd_quad_bezier(pos: vec2<f32>, a: vec2<f32>, b: vec2<f32>, c: vec2<f32>) -> v
   }
   return vec2<f32>(sqrt(max(best_d, 0.0)), best_t);
 }
+
+// Clip protruding semicircular endcaps at interior C1 midpoint joins so adjacent Bézier spans
+// partition the shared normal plane with zero AA-fringe or translucent double-blending.
+fn ink_join_clipped(
+  pos: vec2<f32>,
+  a: vec2<f32>,
+  ctrl: vec2<f32>,
+  b: vec2<f32>,
+  t: f32,
+  clip_flags: f32,
+) -> bool {
+  if (clip_flags < 0.5) {
+    return false;
+  }
+  let clip_start = (clip_flags < 1.5) || (clip_flags >= 2.5);
+  let clip_end = clip_flags >= 1.5;
+  if (clip_start && t <= 1e-4) {
+    let ts = ctrl - a;
+    let t_start = select(b - a, ts, dot(ts, ts) > 1e-6);
+    if (dot(pos - a, t_start) <= 0.0) {
+      return true;
+    }
+  }
+  if (clip_end && t >= 1.0 - 1e-4) {
+    let te = b - ctrl;
+    let t_end = select(b - a, te, dot(te, te) > 1e-6);
+    if (dot(pos - b, t_end) > 0.0) {
+      return true;
+    }
+  }
+  return false;
+}
 `;

@@ -88,9 +88,13 @@ void describe("HDR Slice 1: unified extended linear sRGB (scRGB) color pipeline 
     }
     assert.doesNotMatch(SLUG_WGSL, /pow\(raw_cov,\s*mix\(0\.72,\s*1\.28,\s*lum\)\)/);
 
+    const metalCommon = readFileSync(resolve(REPO_ROOT, "apps/canvas-ipad/Sources/ShaderCommon.h"), "utf8");
+    assert.match(metalCommon, /float is_linear;/, "ShaderCommon.h must declare float is_linear");
+    for (const metalFile of ["apps/canvas-ipad/Sources/Shaders.metal", "apps/canvas-ipad/Sources/InkShaders.metal"]) {
+      const src = readFileSync(resolve(REPO_ROOT, metalFile), "utf8");
+      assert.match(src, /#include "ShaderCommon\.h"/, `${metalFile} must include ShaderCommon.h`);
+    }
     for (const metalFile of [
-      "apps/canvas-ipad/Sources/Shaders.metal",
-      "apps/canvas-ipad/Sources/InkShaders.metal",
       "apps/canvas-ipad/Sources/ImageShaders.metal",
       "apps/canvas-ipad/Sources/SlugShaders.metal",
     ]) {
@@ -99,8 +103,11 @@ void describe("HDR Slice 1: unified extended linear sRGB (scRGB) color pipeline 
     }
     const inkMetal = readFileSync(resolve(REPO_ROOT, "apps/canvas-ipad/Sources/InkShaders.metal"), "utf8");
     assert.match(inkMetal, /sd_quad_bezier\(/);
+    assert.match(inkMetal, /ink_join_clipped\(/);
     assert.match(INK_WGSL, /sd_quad_bezier\(/);
+    assert.match(INK_WGSL, /ink_join_clipped\(/);
     assert.match(INK_ATLAS_WGSL, /sd_quad_bezier\(/);
+    assert.match(INK_ATLAS_WGSL, /ink_join_clipped\(/);
     const slugMetal = readFileSync(resolve(REPO_ROOT, "apps/canvas-ipad/Sources/SlugShaders.metal"), "utf8");
     assert.match(slugMetal, /mix\(cov_dark,\s*cov_light,\s*percep_l\)/);
     assert.match(slugMetal, /max\(xh\.y \+ yv\.y,/);

@@ -517,9 +517,9 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     )
   }
 
-  private static func pointerMods(from flags: UIKeyModifierFlags?) -> UInt8 {
-    guard let flags else { return 0 }
-    var mods: UInt8 = 0
+  private static func pointerMods(from flags: UIKeyModifierFlags?, isStylus: Bool = false) -> UInt8 {
+    var mods: UInt8 = isStylus ? 8 : 0
+    guard let flags else { return mods }
     if flags.contains(.command) { mods |= 1 }
     if flags.contains(.shift) { mods |= 2 }
     if flags.contains(.alternate) { mods |= 4 }
@@ -737,7 +737,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       becomeFirstResponder()
     }
 
-    let mods = Self.pointerMods(from: event?.modifierFlags)
+    let mods = Self.pointerMods(from: event?.modifierFlags, isStylus: touch.type == .pencil)
 
     if touch.type == .pencil {
       seenApplePencil = true
@@ -818,7 +818,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     if bridge.toolMode == .eraser {
       renderer?.hoverPoint = currentPt
     }
-    let mods = Self.pointerMods(from: event?.modifierFlags)
+    let mods = Self.pointerMods(from: event?.modifierFlags, isStylus: active.type == .pencil)
     bridge.pointerMoveUnifiedBatch(sampleScratch, mods: mods)
     updatePredictedTip(from: active, event: event)
   }

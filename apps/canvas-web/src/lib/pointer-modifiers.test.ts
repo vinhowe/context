@@ -9,6 +9,7 @@ import {
   MOD_ALT,
   MOD_PRIMARY,
   MOD_SHIFT,
+  MOD_STYLUS,
 } from "./pointer-modifiers.ts";
 
 const NONE = { metaKey: false, ctrlKey: false, shiftKey: false, altKey: false };
@@ -33,6 +34,8 @@ void describe("pointer-modifiers", () => {
     assert.equal(encodePointerMods({ ...NONE, ctrlKey: true, shiftKey: true }, false), MOD_PRIMARY | MOD_SHIFT);
     assert.equal(encodePointerMods({ ...NONE, altKey: true }, false), MOD_ALT);
     assert.equal(encodePointerMods({ ...NONE, metaKey: true }, false), MOD_PRIMARY);
+    assert.equal(encodePointerMods({ ...NONE, pointerType: "pen" }, true), MOD_STYLUS);
+    assert.equal(encodePointerMods({ ...NONE, pointerType: "mouse" }, true), 0);
   });
 
   void it("guards Apple Ctrl+click context-menu presses without blocking non-Apple Ctrl+click", () => {

@@ -1,49 +1,11 @@
-#include <metal_stdlib>
-using namespace metal;
-
-struct InkCameraUniforms {
-  float2 origin;
-  float2 viewport;
-  float zoom;
-  float dpr;
-  float is_dark;
-  float is_linear;
-};
+#include "ShaderCommon.h"
 
 struct InkSegment {
   float2 p0;
   float2 p1;
   float4 color;
-  float4 radii; // x = r0, y = r1, zw = quadratic Bezier control offset from chord midpoint
+  float4 radii; // x = r0 (neg = clipped start join), y = r1 (neg = clipped end join), zw = quadratic control offset
 };
-
-static inline float ink_linear_channel_to_srgb(float v) {
-  float c = clamp(v, 0.0f, 1.0f);
-  return (c <= 0.0031308f) ? (c * 12.92f) : (1.055f * pow(c, 1.0f / 2.4f) - 0.055f);
-}
-
-static inline float3 ink_encode_surface_rgb(float3 lin, float is_linear) {
-  if (is_linear > 1.5f) {
-    float3 p3 = float3(
-      0.82246197f * lin.r + 0.17753803f * lin.g,
-      0.03319420f * lin.r + 0.96680580f * lin.g,
-      0.01708263f * lin.r + 0.07239744f * lin.g + 0.91051993f * lin.b
-    );
-    return float3(
-      ink_linear_channel_to_srgb(p3.r),
-      ink_linear_channel_to_srgb(p3.g),
-      ink_linear_channel_to_srgb(p3.b)
-    );
-  }
-  if (is_linear > 0.5f) {
-    return lin;
-  }
-  return float3(
-    ink_linear_channel_to_srgb(lin.r),
-    ink_linear_channel_to_srgb(lin.g),
-    ink_linear_channel_to_srgb(lin.b)
-  );
-}
 
 static inline float ink_cbrt_signed(float v) {
   return (fabs(v) < 1e-12f) ? 0.0f : copysign(pow(fabs(v), 1.0f / 3.0f), v);
@@ -105,20 +67,50 @@ static inline float2 sd_quad_bezier(float2 pos, float2 a, float2 b, float2 c) {
   return float2(sqrt(max(best_d, 0.0f)), best_t);
 }
 
+static inline bool ink_join_clipped(
+  float2 pos,
+  float2 a,
+  float2 ctrl,
+  float2 b,
+  float t,
+  float clip_flags
+) {
+  if (clip_flags < 0.5f) {
+    return false;
+  }
+  bool clip_start = (clip_flags < 1.5f) || (clip_flags >= 2.5f);
+  bool clip_end = clip_flags >= 1.5f;
+  if (clip_start && t <= 1e-4f) {
+    float2 ts = ctrl - a;
+    float2 t_start = (dot(ts, ts) > 1e-6f) ? ts : (b - a);
+    if (dot(pos - a, t_start) <= 0.0f) {
+      return true;
+    }
+  }
+  if (clip_end && t >= 1.0f - 1e-4f) {
+    float2 te = b - ctrl;
+    float2 t_end = (dot(te, te) > 1e-6f) ? te : (b - a);
+    if (dot(pos - b, t_end) > 0.0f) {
+      return true;
+    }
+  }
+  return false;
+}
+
 struct InkVsOut {
   float4 pos [[position]];
   float2 screen_pt;
   float2 a_pt [[flat]];
   float2 ctrl_pt [[flat]];
   float2 b_pt [[flat]];
-  float3 radii_aa [[flat]];
+  float4 radii_aa [[flat]]; // x = r0, y = r1, z = aa_pt, w = join clip flags
   float4 color [[flat]];
 };
 
 vertex InkVsOut ink_vs(
   uint vid [[vertex_id]],
   uint iid [[instance_id]],
-  constant InkCameraUniforms &cam [[buffer(0)]],
+  constant CameraUniforms &cam [[buffer(0)]],
   const device InkSegment *segs [[buffer(1)]]
 ) {
   constexpr float2 quad[6] = {
@@ -129,8 +121,9 @@ vertex InkVsOut ink_vs(
   float2 a = seg.p0 * cam.zoom;
   float2 b = seg.p1 * cam.zoom;
   float2 ctrl = (a + b) * 0.5f + seg.radii.zw * cam.zoom;
-  float r0 = max(seg.radii.x * cam.zoom, 0.6f);
-  float r1 = max(seg.radii.y * cam.zoom, 0.6f);
+  float r0 = max(fabs(seg.radii.x) * cam.zoom, 0.6f);
+  float r1 = max(fabs(seg.radii.y) * cam.zoom, 0.6f);
+  float clip_flags = ((seg.radii.x < 0.0f) ? 1.0f : 0.0f) + ((seg.radii.y < 0.0f) ? 2.0f : 0.0f);
   float aa = 0.65f / max(cam.dpr, 1.0f);
   float pad = max(r0, r1) + aa + 2.0f;
 
@@ -149,13 +142,16 @@ vertex InkVsOut ink_vs(
   out.a_pt = a;
   out.ctrl_pt = ctrl;
   out.b_pt = b;
-  out.radii_aa = float3(r0, r1, aa);
-  out.color = float4(ink_encode_surface_rgb(seg.color.rgb, cam.is_linear), seg.color.a);
+  out.radii_aa = float4(r0, r1, aa, clip_flags);
+  out.color = float4(encode_surface_rgb(seg.color.rgb, cam.is_linear), seg.color.a);
   return out;
 }
 
 fragment float4 ink_fs(InkVsOut in [[stage_in]]) {
   float2 hit = sd_quad_bezier(in.screen_pt, in.a_pt, in.ctrl_pt, in.b_pt);
+  if (ink_join_clipped(in.screen_pt, in.a_pt, in.ctrl_pt, in.b_pt, hit.y, in.radii_aa.w)) {
+    discard_fragment();
+  }
   float radius = mix(in.radii_aa.x, in.radii_aa.y, hit.y);
   float aa = in.radii_aa.z;
   float alpha = (1.0f - smoothstep(radius - aa, radius + aa, hit.x)) * in.color.a;

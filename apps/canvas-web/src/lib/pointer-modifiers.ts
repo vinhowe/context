@@ -25,12 +25,14 @@ export interface SafariGestureEvent extends UIEvent {
 export const MOD_PRIMARY = 1;
 export const MOD_SHIFT = 2;
 export const MOD_ALT = 4;
+export const MOD_STYLUS = 8;
 
 export interface ModifierFlagsLike {
   metaKey: boolean;
   ctrlKey: boolean;
   shiftKey: boolean;
   altKey: boolean;
+  pointerType?: string;
 }
 
 /** Detect Apple platforms (macOS, iPadOS, iOS) where ⌘ is primary and Ctrl+click opens the context menu. */
@@ -44,14 +46,16 @@ export function encodeKeyMods(e: ModifierFlagsLike): number {
 }
 
 /**
- * Encode pointer modifier flags into Rust's canonical `u8` bitmask (`1 = deep-select, 2 = shift, 4 = alt`).
+ * Encode pointer modifier flags into Rust's canonical `u8` bitmask
+ * (`1 = deep-select, 2 = shift, 4 = alt, 8 = hardware stylus`).
  *
  * On Apple platforms only `metaKey` (⌘) triggers deep-select so `Ctrl+click` stays reserved for the
  * native context menu. On non-Apple platforms `ctrlKey` (or `metaKey`) triggers deep-select.
  */
 export function encodePointerMods(e: ModifierFlagsLike, isApple: boolean): number {
   const primary = isApple ? e.metaKey : e.ctrlKey || e.metaKey;
-  return (primary ? MOD_PRIMARY : 0) | (e.shiftKey ? MOD_SHIFT : 0) | (e.altKey ? MOD_ALT : 0);
+  const stylus = e.pointerType === "pen" ? MOD_STYLUS : 0;
+  return (primary ? MOD_PRIMARY : 0) | (e.shiftKey ? MOD_SHIFT : 0) | (e.altKey ? MOD_ALT : 0) | stylus;
 }
 
 /** True when a primary mouse press on macOS/iPadOS is a `Ctrl+click` context-menu gesture. */

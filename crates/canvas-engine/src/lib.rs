@@ -79,7 +79,7 @@ pub use inspect::{
     SelectionBoxInspection, SelectionInspection, SnapGuideInspection, ViewportInspection,
     WidgetInspection,
 };
-pub use keymap::{KeyOutcome, KeyPress, MOD_ALT, MOD_PRIMARY, MOD_SHIFT, SpringHold};
+pub use keymap::{KeyOutcome, KeyPress, MOD_ALT, MOD_PRIMARY, MOD_SHIFT, MOD_STYLUS, SpringHold};
 pub use layout_cache::{CardLayoutCache, DEFAULT_LAYOUT_CACHE_CAPACITY, LayoutCacheKey};
 pub use pack_media::{
     IMAGE_FLAG_BORDER, IMAGE_FLAG_LOCKED, MAX_PREFETCH_OFFSCREEN_MEDIA, MediaAssetStatus,
@@ -828,7 +828,12 @@ impl CanvasEngine {
             | ToolMode::Lasso
             | ToolMode::Section
             | ToolMode::Connector => select::pointer_down(self, sample.screen, mods),
-            ToolMode::Ink | ToolMode::Eraser => self.handle_input(&InputEvent::PointerDown(sample)),
+            ToolMode::Ink | ToolMode::Eraser => {
+                self.handle_input(&InputEvent::PointerDown(sample));
+                if let ToolState::DrawingInk(wet) = &mut self.tool {
+                    wet.is_stylus = (mods & MOD_STYLUS) != 0;
+                }
+            }
             ToolMode::Hand => {}
         }
     }
@@ -1309,13 +1314,8 @@ impl CanvasEngine {
                     return;
                 }
                 let id = self.alloc_node_id("ink");
-                let wet = begin_wet_stroke(
-                    id,
-                    self.camera,
-                    sample,
-                    self.prefs.active_color(),
-                    self.prefs.active_pen_width(),
-                );
+                let (color, width) = (self.prefs.active_color(), self.prefs.active_pen_width());
+                let wet = begin_wet_stroke(id, self.camera, sample, color, width);
                 self.tool = ToolState::DrawingInk(wet);
             }
             ToolMode::Eraser => {

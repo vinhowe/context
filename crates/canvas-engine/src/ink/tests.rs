@@ -1,4 +1,4 @@
-use super::smooth::{smooth_committed_deltas, smooth_wet_position};
+use super::smooth::{WetMotion, smooth_committed_deltas, smooth_wet_position};
 use super::{
     InkLodTier, begin_wet_stroke, finalize_wet_stroke, finish_wet_sample, push_wet_sample,
     tessellate_world_segments,
@@ -29,18 +29,91 @@ fn delta_pt(dx: f32, dy: f32) -> InkPointDelta {
 }
 
 #[test]
-fn adaptive_wet_smoothing_dampens_slow_staircase_and_tracks_fast_sweeps() {
+fn adaptive_wet_smoothing_dampens_slow_staircase_tracks_fast_and_snaps_sharp_turns() {
     let prev = Vec2::new(100.0, 100.0);
-    // Slow 1px staircase step at 60Hz (~62 px/s) is noticeably smoothed.
-    let slow = smooth_wet_position(prev, Vec2::new(101.0, 100.0), 16, 1.0);
+    // Slow 1px straight step at 60Hz (~62 px/s) is noticeably smoothed.
+    let slow = smooth_wet_position(
+        WetMotion {
+            prev_raw: Vec2::new(99.0, 100.0),
+            last_raw: prev,
+            last_smooth: prev,
+            raw: Vec2::new(101.0, 100.0),
+        },
+        16,
+        1.0,
+    );
     let slow_alpha = slow.x - prev.x;
     // Fast 40px sweep at 60Hz (~2500 px/s) tracks tightly with minimal lag.
-    let fast = smooth_wet_position(prev, Vec2::new(140.0, 100.0), 16, 1.0);
+    let fast = smooth_wet_position(
+        WetMotion {
+            prev_raw: Vec2::new(60.0, 100.0),
+            last_raw: prev,
+            last_smooth: prev,
+            raw: Vec2::new(140.0, 100.0),
+        },
+        16,
+        1.0,
+    );
     let fast_alpha = (fast.x - prev.x) / 40.0;
+    // Sharp 150-degree V-reversal boosts alpha toward 1.0 even at low speed.
+    let reversal = smooth_wet_position(
+        WetMotion {
+            prev_raw: Vec2::new(96.0, 90.0),
+            last_raw: prev,
+            last_smooth: prev,
+            raw: Vec2::new(101.0, 96.0),
+        },
+        16,
+        1.0,
+    );
+    let rev_alpha = (reversal.x - prev.x) / 1.0;
 
-    assert!(slow_alpha < 0.55, "slow alpha={slow_alpha}");
-    assert!(fast_alpha > 0.80, "fast alpha={fast_alpha}");
-    assert!(fast_alpha > slow_alpha + 0.25);
+    assert!(slow_alpha < 0.62, "slow alpha={slow_alpha}");
+    assert!(fast_alpha > 0.85, "fast alpha={fast_alpha}");
+    assert!(
+        rev_alpha > 0.85,
+        "sharp reversal must snap cleanly without EMA lag: rev_alpha={rev_alpha}"
+    );
+}
+
+#[test]
+fn stylus_strokes_bypass_mouse_ema_and_commit_mutation() {
+    let cam = Camera::default();
+    let mut wet = begin_wet_stroke(
+        NodeId("ink-stylus".to_owned()),
+        cam,
+        sample(10.0, 20.0, 0),
+        Oklch::new(0.6, 0.15, 250.0, 1.0),
+        5.0,
+    );
+    wet.is_stylus = true;
+    let raw_pts = [
+        (12.0, 20.0, 4),
+        (15.0, 23.0, 8),
+        (18.0, 21.0, 12),
+        (22.0, 25.0, 16),
+    ];
+    for (x, y, ts) in raw_pts {
+        push_wet_sample(&mut wet, cam, sample(x, y, ts));
+    }
+    let node = finalize_wet_stroke(wet, "a0".to_owned());
+    let NodeKind::Ink(stroke) = &node.kind else {
+        panic!("expected ink node");
+    };
+    let mut cur = stroke.origin;
+    let mut abs = Vec::new();
+    for pt in &stroke.points {
+        cur = Vec2::new(cur.x + f64::from(pt.dx), cur.y + f64::from(pt.dy));
+        abs.push(cur);
+    }
+    assert_eq!(abs.len(), 5);
+    for (idx, (ex, ey, _)) in raw_pts.iter().enumerate() {
+        let p = abs[idx + 1];
+        assert!(
+            (p.x - ex).abs() < 1e-4 && (p.y - ey).abs() < 1e-4,
+            "stylus sample {idx} shifted: got {p:?}, expected ({ex}, {ey})"
+        );
+    }
 }
 
 #[test]
@@ -87,7 +160,7 @@ fn commit_smoothing_preserves_endpoints_and_sharp_corners_while_softening_jitter
 }
 
 #[test]
-fn quadratic_beziers_are_c1_continuous_at_every_knot_including_curved_end_span() {
+fn quadratic_beziers_are_c1_continuous_and_mark_interior_joins_via_radius_signs() {
     let cam = Camera::default();
     let mut wet = begin_wet_stroke(
         NodeId("ink-arc".to_owned()),
@@ -110,7 +183,8 @@ fn quadratic_beziers_are_c1_continuous_at_every_knot_including_curved_end_span()
     let segs = tessellate_world_segments(stroke, InkLodTier::High);
     assert_eq!(segs.len(), stroke.points.len().saturating_sub(2));
 
-    // Endpoints stay exact on release, and even the final span carries nonzero quadratic curvature.
+    // Outer caps stay positive (round), interior joins carry negative radii for zero-overlap clipping.
+    assert_interior_join_signs(&segs);
     let first = segs.first().expect("first seg");
     let last = segs.last().expect("last seg");
     assert!((first.x0 - 0.0).abs() < 1e-4 && (first.y0 - 100.0).abs() < 1e-4);
@@ -139,8 +213,18 @@ fn quadratic_beziers_are_c1_continuous_at_every_knot_including_curved_end_span()
     }
 }
 
+fn assert_interior_join_signs(segs: &[super::CachedInkSeg]) {
+    let first = segs.first().expect("first seg");
+    let last = segs.last().expect("last seg");
+    assert!(first.r0 > 0.0 && first.r1 < 0.0);
+    assert!(last.r0 < 0.0 && last.r1 > 0.0);
+    for mid in &segs[1..segs.len().saturating_sub(1)] {
+        assert!(mid.r0 < 0.0 && mid.r1 < 0.0);
+    }
+}
+
 #[test]
-fn three_point_stroke_emits_single_exact_quadratic_bezier() {
+fn three_point_stroke_emits_single_exact_quadratic_bezier_with_round_caps() {
     let stroke = InkStroke {
         origin: Vec2::new(0.0, 0.0),
         created_at_ms: 0,
@@ -158,6 +242,7 @@ fn three_point_stroke_emits_single_exact_quadratic_bezier() {
     };
     let segs = tessellate_world_segments(&stroke, InkLodTier::High);
     assert_eq!(segs.len(), 1);
+    assert!(segs[0].r0 > 0.0 && segs[0].r1 > 0.0);
     assert!((segs[0].x0 - 0.0).abs() < 1e-6 && (segs[0].y0 - 0.0).abs() < 1e-6);
     assert!((segs[0].x1 - 60.0).abs() < 1e-6 && (segs[0].y1 - 0.0).abs() < 1e-6);
     assert!((segs[0].cx - 0.0).abs() < 1e-6 && (segs[0].cy - (-20.0)).abs() < 1e-6);

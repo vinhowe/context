@@ -185,7 +185,7 @@ struct VsOut {
   @location(1) @interpolate(flat) a_px: vec2<f32>,
   @location(2) @interpolate(flat) ctrl_px: vec2<f32>,
   @location(3) @interpolate(flat) b_px: vec2<f32>,
-  @location(4) @interpolate(flat) radii_aa: vec3<f32>,
+  @location(4) @interpolate(flat) radii_aa: vec4<f32>,
   @location(5) @interpolate(flat) color: vec4<f32>,
 };
 
@@ -203,8 +203,9 @@ fn vs_main(
   let a = seg.p0 * cam.zoom;
   let b = seg.p1 * cam.zoom;
   let ctrl = (a + b) * 0.5 + seg.radii.zw * cam.zoom;
-  let r0 = max(seg.radii.x * cam.zoom, 0.6);
-  let r1 = max(seg.radii.y * cam.zoom, 0.6);
+  let r0 = max(abs(seg.radii.x) * cam.zoom, 0.6);
+  let r1 = max(abs(seg.radii.y) * cam.zoom, 0.6);
+  let clip_flags = select(0.0, 1.0, seg.radii.x < 0.0) + select(0.0, 2.0, seg.radii.y < 0.0);
   let aa = 0.65 / max(cam.dpr, 1.0);
   let pad = max(r0, r1) + aa + 2.0;
 
@@ -222,7 +223,7 @@ fn vs_main(
   out.a_px = a;
   out.ctrl_px = ctrl;
   out.b_px = b;
-  out.radii_aa = vec3<f32>(r0, r1, aa);
+  out.radii_aa = vec4<f32>(r0, r1, aa, clip_flags);
   out.color = vec4<f32>(encode_surface_rgb(seg.color.rgb, cam.is_linear), seg.color.a);
   return out;
 }
@@ -230,6 +231,9 @@ fn vs_main(
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   let hit = sd_quad_bezier(in.screen_px, in.a_px, in.ctrl_px, in.b_px);
+  if (ink_join_clipped(in.screen_px, in.a_px, in.ctrl_px, in.b_px, hit.y, in.radii_aa.w)) {
+    discard;
+  }
   let radius = mix(in.radii_aa.x, in.radii_aa.y, hit.y);
   let aa = in.radii_aa.z;
   let alpha = (1.0 - smoothstep(radius - aa, radius + aa, hit.x)) * in.color.a;
