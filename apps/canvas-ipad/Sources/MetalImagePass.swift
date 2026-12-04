@@ -48,6 +48,8 @@ final class MetalImagePass {
   private(set) var hasVisibleHdr: Bool = false
   private var textureHeadrooms: [ObjectIdentifier: Float] = [:]
   private var lastReportedStatuses: [String: String] = [:]
+  private var visibleImagesScratch = Set<String>()
+  private var resolvedByIdScratch: [UInt32: (UInt32, MTLTexture?, LiveWidgetUvRect?)] = [:]
   nonisolated(unsafe) private var memoryWarningObserver: NSObjectProtocol?
 
   deinit {
@@ -219,21 +221,13 @@ final class MetalImagePass {
   func prepareFrame(frame: CanvasFrameView, assets: [CanvasImageAssetDescriptor], slotIndex: Int = 0) {
     let slot = ((slotIndex % Self.maxInFlightSlots) + Self.maxInFlightSlots) % Self.maxInFlightSlots
     activeQuadSlot = slot
-
-    var visibleImages = Set<String>()
-    visibleImages.reserveCapacity(assets.count)
-    for item in assets where item.kind == .media_image {
-      if let sha = item.sha256?.lowercased(), !sha.isEmpty {
-        visibleImages.insert(sha)
-      }
-    }
-    imageCache.beginFrame(visibleImageShas: visibleImages)
-
-    var resolvedById: [UInt32: (UInt32, MTLTexture?, LiveWidgetUvRect?)] = [:]
-    resolvedById.reserveCapacity(assets.count)
+    visibleImagesScratch.removeAll(keepingCapacity: true)
+    resolvedByIdScratch.removeAll(keepingCapacity: true)
     for item in assets {
-      resolvedById[item.texture_id] = resolveAsset(item, epoch: frame.image_assets_epoch)
+      if item.kind == .media_image, let sha = item.sha256, !sha.isEmpty { visibleImagesScratch.insert(sha.lowercased()) }
+      resolvedByIdScratch[item.texture_id] = resolveAsset(item, epoch: frame.image_assets_epoch)
     }
+    imageCache.beginFrame(visibleImageShas: visibleImagesScratch)
 
     let quadCount = Int(frame.image_quad_float_len) / Self.floatsPerQuad
     guard quadCount > 0, let srcPtr = frame.image_quad_ptr else {
@@ -265,7 +259,7 @@ final class MetalImagePass {
       let rawFlags = rawContents.load(fromByteOffset: flagsOffset, as: UInt32.self)
       let texId = rawContents.load(fromByteOffset: texIdOffset, as: UInt32.self) & 0x007f_ffff
 
-      let resolved = resolvedById[texId]
+      let resolved = resolvedByIdScratch[texId]
       let state = Self.resolveQuadState(rawFlags: rawFlags, texId: texId, resolvedState: resolved?.0)
       let effectiveFlags = (rawFlags & ~Self.stateMask) | (state & Self.stateMask)
       rawContents.storeBytes(of: effectiveFlags, toByteOffset: flagsOffset, as: UInt32.self)

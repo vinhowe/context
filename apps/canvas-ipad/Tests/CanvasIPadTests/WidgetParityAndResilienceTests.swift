@@ -164,4 +164,33 @@ final class WidgetParityAndResilienceTests: XCTestCase {
     XCTAssertNil(bridge.activeWidget)
     XCTAssertFalse(bridge.beginWidgetInteraction(nodeId: wid))
   }
+
+  @MainActor
+  func testPredictedInkUsesCachedFrameScalarsWithoutPrepareFrame() {
+    let bridge = CanvasEngineBridge(boardId: "test-predicted-ink-cache", autoStartSync: false)
+    defer { bridge.dispose() }
+    let frame = bridge.prepareFrame(viewportW: 1024, viewportH: 768, isDark: true)
+    XCTAssertEqual(bridge.lastActivePenWidth, frame.active_pen_width, accuracy: 1e-5)
+    XCTAssertEqual(bridge.lastActiveColorRgba.x, frame.active_color_r, accuracy: 1e-5)
+    XCTAssertEqual(bridge.lastActiveColorRgba.y, frame.active_color_g, accuracy: 1e-5)
+    XCTAssertEqual(bridge.lastActiveColorRgba.z, frame.active_color_b, accuracy: 1e-5)
+    XCTAssertEqual(bridge.lastActiveColorRgba.w, frame.active_color_a, accuracy: 1e-5)
+
+    var floats: [Float] = []
+    CanvasMTKView.appendPredictedInkSegment(
+      into: &floats,
+      from: CGPoint(x: 20, y: 40),
+      to: CGPoint(x: 60, y: 80),
+      zoom: 2.0,
+      penWidth: 6.0,
+      colorRgba: SIMD4<Float>(0.2, 0.4, 0.8, 1.0)
+    )
+    XCTAssertEqual(floats.count, 12)
+    XCTAssertEqual(floats[0], 10.0, accuracy: 1e-5)
+    XCTAssertEqual(floats[1], 20.0, accuracy: 1e-5)
+    XCTAssertEqual(floats[2], 30.0, accuracy: 1e-5)
+    XCTAssertEqual(floats[3], 40.0, accuracy: 1e-5)
+    XCTAssertEqual(floats[7], 0.85, accuracy: 1e-5)
+    XCTAssertEqual(floats[8], 6.0 * 0.42, accuracy: 1e-5)
+  }
 }

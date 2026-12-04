@@ -30,6 +30,9 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   private var frameSlot: Int = 0
   private var rectBuffers: [MTLBuffer?] = [nil, nil, nil]
   private var inkBuffers: [MTLBuffer?] = [nil, nil, nil]
+  private let mainPassDesc = MTLRenderPassDescriptor()
+  private let scratchPassDesc = MTLRenderPassDescriptor()
+  private let resumePassDesc = MTLRenderPassDescriptor()
   private var scratchTexture: MTLTexture?
   var predictedInkFloats: [Float] = []
   var hoverPoint: CGPoint?
@@ -181,11 +184,10 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     else { return }
     let targetFormat = drawable.texture.pixelFormat
     syncPipelineFormat(to: targetFormat)
-    let descriptor = MTLRenderPassDescriptor()
-    descriptor.colorAttachments[0].texture = drawable.texture
-    descriptor.colorAttachments[0].loadAction = .dontCare
-    descriptor.colorAttachments[0].storeAction = .store
-    guard var enc = cmdBuf.makeRenderCommandEncoder(descriptor: descriptor) else { return }
+    mainPassDesc.colorAttachments[0].texture = drawable.texture
+    mainPassDesc.colorAttachments[0].loadAction = .dontCare; mainPassDesc.colorAttachments[0].storeAction = .store
+    defer { mainPassDesc.colorAttachments[0].texture = nil }
+    guard var enc = cmdBuf.makeRenderCommandEncoder(descriptor: mainPassDesc) else { return }
     let tDrw = CACurrentMediaTime()
     let slot = frameSlot
     frameSlot = (frameSlot + 1) % Self.maxInFlightFrames
@@ -399,25 +401,20 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
 
     enc.endEncoding()
 
-    let scratchDesc = MTLRenderPassDescriptor()
-    scratchDesc.colorAttachments[0].texture = scratch
-    scratchDesc.colorAttachments[0].loadAction = .clear
-    scratchDesc.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
-    scratchDesc.colorAttachments[0].storeAction = .store
-
-    if let scratchEnc = cmdBuf.makeRenderCommandEncoder(descriptor: scratchDesc) {
+    scratchPassDesc.colorAttachments[0].texture = scratch
+    scratchPassDesc.colorAttachments[0].loadAction = .clear; scratchPassDesc.colorAttachments[0].storeAction = .store
+    scratchPassDesc.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+    defer { scratchPassDesc.colorAttachments[0].texture = nil; resumePassDesc.colorAttachments[0].texture = nil }
+    if let scratchEnc = cmdBuf.makeRenderCommandEncoder(descriptor: scratchPassDesc) {
       scratchEnc.setRenderPipelineState(pipelines.ink)
       scratchEnc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
       scratchEnc.setVertexBuffer(inkBuf, offset: 0, index: 1)
       scratchEnc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: segCount, baseInstance: startSeg)
       scratchEnc.endEncoding()
     }
-
-    let resumeDesc = MTLRenderPassDescriptor()
-    resumeDesc.colorAttachments[0].texture = drawableTex
-    resumeDesc.colorAttachments[0].loadAction = .load
-    resumeDesc.colorAttachments[0].storeAction = .store
-    guard let resumed = cmdBuf.makeRenderCommandEncoder(descriptor: resumeDesc) else { return }
+    resumePassDesc.colorAttachments[0].texture = drawableTex
+    resumePassDesc.colorAttachments[0].loadAction = .load; resumePassDesc.colorAttachments[0].storeAction = .store
+    guard let resumed = cmdBuf.makeRenderCommandEncoder(descriptor: resumePassDesc) else { return }
     enc = resumed
 
     var comp = CompositeUniforms(minPt: minPt, maxPt: maxPt, viewport: uniforms.viewport, opacity: opacity)

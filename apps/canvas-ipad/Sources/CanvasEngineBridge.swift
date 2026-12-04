@@ -33,6 +33,8 @@ final class CanvasEngineBridge {
   @ObservationIgnored var lastCameraOriginX: Double = 0
   @ObservationIgnored var lastCameraOriginY: Double = 0
   @ObservationIgnored var lastCameraZoom: Double = 1.0
+  @ObservationIgnored var lastActivePenWidth: Float = 4.0
+  @ObservationIgnored var lastActiveColorRgba: SIMD4<Float> = SIMD4<Float>(0.25, 0.45, 0.95, 1.0)
   @ObservationIgnored var lastViewportW: Double = 0
   @ObservationIgnored var lastViewportH: Double = 0
   @ObservationIgnored var lastDpr: Double = 0
@@ -399,6 +401,13 @@ final class CanvasEngineBridge {
     lastCameraOriginX = view.origin_x
     lastCameraOriginY = view.origin_y
     lastCameraZoom = view.zoom
+    lastActivePenWidth = view.active_pen_width
+    lastActiveColorRgba = SIMD4<Float>(
+      view.active_color_r,
+      view.active_color_g,
+      view.active_color_b,
+      view.active_color_a
+    )
     updateZoomPercentThrottled(view.zoom, now: now)
     let nextNodes = Int(view.node_count)
     if nextNodes != nodeCount { nodeCount = nextNodes }

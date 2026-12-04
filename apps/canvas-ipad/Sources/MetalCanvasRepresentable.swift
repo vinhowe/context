@@ -921,27 +921,28 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     cancelActivePointer()
   }
 
+  static func appendPredictedInkSegment(
+    into out: inout [Float], from p0: CGPoint, to p1: CGPoint, zoom: Double, penWidth: Float, colorRgba: SIMD4<Float>
+  ) {
+    let z = max(Float(zoom), 0.02); let r = max(penWidth * 0.42, 0.8)
+    out.append(Float(p0.x) / z); out.append(Float(p0.y) / z); out.append(Float(p1.x) / z); out.append(Float(p1.y) / z)
+    out.append(colorRgba.x); out.append(colorRgba.y); out.append(colorRgba.z); out.append(colorRgba.w * 0.85)
+    out.append(r); out.append(r); out.append(0.0); out.append(0.0)
+  }
+
   private func updatePredictedTip(from active: UITouch, event: UIEvent?) {
     guard let renderer else { return }
     renderer.predictedInkFloats.removeAll(keepingCapacity: true)
     guard bridge.toolMode == .ink, active.type == .pencil || !seenApplePencil else { return }
     guard let predicted = event?.predictedTouches(for: active), !predicted.isEmpty else { return }
-    let isDark = traitCollection.userInterfaceStyle == .dark
-    let frame = bridge.prepareFrame(viewportW: bounds.width, viewportH: bounds.height, isDark: isDark)
-    let zoom = max(Float(frame.zoom), 0.02)
-    let r = max(frame.active_pen_width * 0.42, 0.8)
+    renderer.predictedInkFloats.reserveCapacity(predicted.count * 12)
     var prev = active.location(in: self)
     for nextTouch in predicted {
       let next = nextTouch.location(in: self)
-      let p0x = Float(prev.x) / zoom
-      let p0y = Float(prev.y) / zoom
-      let p1x = Float(next.x) / zoom
-      let p1y = Float(next.y) / zoom
-      renderer.predictedInkFloats.append(contentsOf: [
-        p0x, p0y, p1x, p1y,
-        frame.active_color_r, frame.active_color_g, frame.active_color_b, frame.active_color_a * 0.85,
-        r, r, 0.0, 0.0,
-      ])
+      Self.appendPredictedInkSegment(
+        into: &renderer.predictedInkFloats, from: prev, to: next,
+        zoom: bridge.lastCameraZoom, penWidth: bridge.lastActivePenWidth, colorRgba: bridge.lastActiveColorRgba
+      )
       prev = next
     }
   }
