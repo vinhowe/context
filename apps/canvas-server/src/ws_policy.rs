@@ -17,20 +17,12 @@ pub struct SocketPolicy {
     pub share_jti: Option<String>,
     pub nickname: Option<String>,
     pub device_name: Option<String>,
-    #[expect(dead_code, reason = "Tailscale peer identity field")]
-    pub device_id: Option<String>,
 }
 
 impl SocketPolicy {
     #[must_use]
     pub fn owner_with_peer(peer: Option<TailscalePeer>) -> Self {
-        let (device_name, device_id) = match peer {
-            Some(p) => (
-                Some(p.device_name),
-                (!p.stable_id.is_empty()).then_some(p.stable_id),
-            ),
-            None => (None, None),
-        };
+        let device_name = peer.map(|p| p.device_name);
         Self {
             is_guest: false,
             can_write: true,
@@ -38,7 +30,6 @@ impl SocketPolicy {
             share_jti: None,
             nickname: None,
             device_name,
-            device_id,
         }
     }
 
@@ -159,7 +150,6 @@ pub fn validate_guest_headers(
         share_jti: Some(jti.to_owned()),
         nickname,
         device_name: None,
-        device_id: None,
     })
 }
 

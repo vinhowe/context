@@ -17,8 +17,6 @@ use std::sync::Arc;
 
 #[derive(Debug, Deserialize)]
 pub struct JsonRpcRequest {
-    #[expect(dead_code, reason = "deserialized JSON-RPC wire field")]
-    pub jsonrpc: Option<String>,
     pub id: Option<Value>,
     pub method: String,
     #[serde(default)]
@@ -507,7 +505,6 @@ mod tests {
             HeaderMap::new(),
             State(Arc::clone(state)),
             Json(JsonRpcRequest {
-                jsonrpc: Some("2.0".to_owned()),
                 id: Some(json!(1)),
                 method: "tools/call".to_owned(),
                 params: json!({ "name": name, "arguments": arguments }),
@@ -524,7 +521,6 @@ mod tests {
             HeaderMap::new(),
             State(Arc::clone(&state)),
             Json(JsonRpcRequest {
-                jsonrpc: Some("2.0".to_owned()),
                 id: Some(json!(1)),
                 method: "tools/list".to_owned(),
                 params: Value::Null,

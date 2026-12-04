@@ -83,7 +83,6 @@ async fn call_guest(
         headers,
         State(Arc::clone(state)),
         Json(JsonRpcRequest {
-            jsonrpc: Some("2.0".to_owned()),
             id: Some(json!(1)),
             method: method.to_owned(),
             params,
@@ -455,7 +454,6 @@ async fn guest_update_widget_without_html_still_marks_owner_widget_untrusted() {
         .unwrap();
 
     let req = JsonRpcRequest {
-        jsonrpc: Some("2.0".to_owned()),
         id: Some(json!(2)),
         method: "tools/call".to_owned(),
         params: json!({

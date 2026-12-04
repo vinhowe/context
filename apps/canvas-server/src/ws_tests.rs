@@ -47,7 +47,6 @@ fn resolve_display_name_and_client_kind_precedence() {
         share_jti: Some("jti".to_owned()),
         nickname: Some("Ada".to_owned()),
         device_name: Some("muon".to_owned()),
-        device_id: None,
     };
     assert_eq!(
         resolve_display_name(&guest_named, "Spoof".to_owned(), false),
