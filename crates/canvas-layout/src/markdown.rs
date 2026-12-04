@@ -383,6 +383,11 @@ impl<'a> LayoutBuilder<'a> {
             .shaper
             .as_deref_mut()
             .is_some_and(|s| s.ready_for_style(style));
+        if self.use_parley && !self.source.is_empty() {
+            self.shaped_glyphs.reserve(self.source.len().min(4096));
+            self.glyph_boxes
+                .reserve((self.source.len() / 8).clamp(4, 1024));
+        }
     }
 
     fn body_size(&self) -> f64 {
@@ -475,9 +480,13 @@ impl<'a> LayoutBuilder<'a> {
             self.pending_frags.clear();
             return;
         }
-        let text = core::mem::take(&mut self.pending_text);
-        let frags = core::mem::take(&mut self.pending_frags);
+        let mut text = core::mem::take(&mut self.pending_text);
+        let mut frags = core::mem::take(&mut self.pending_frags);
         self.emit_text_with_math(&text, &frags);
+        text.clear();
+        frags.clear();
+        self.pending_text = text;
+        self.pending_frags = frags;
     }
 
     fn flush_open_block_line(&mut self, gap: f64) {
@@ -704,9 +713,10 @@ impl<'a> LayoutBuilder<'a> {
     }
 
     fn flush_parley_block(&mut self, extra_gap: f64) {
-        let pieces = core::mem::take(&mut self.pending_pieces);
+        let mut pieces = core::mem::take(&mut self.pending_pieces);
         let marker = self.pending_item_marker.take();
         if pieces.is_empty() && marker.is_none() {
+            self.pending_pieces = pieces;
             if extra_gap > 0.0 && self.has_emitted_content {
                 self.pending_block_gap = self.pending_block_gap.max(extra_gap);
             }
@@ -740,8 +750,12 @@ impl<'a> LayoutBuilder<'a> {
             };
             shaper.shape_paragraph(self.source, &pieces, params, &mut out)
         } else {
+            pieces.clear();
+            self.pending_pieces = pieces;
             return;
         };
+        pieces.clear();
+        self.pending_pieces = pieces;
         self.shape_fallback_pill_glyphs(pill_start_idx);
         self.needed_fallback_scripts |= res.needed_fallback_scripts;
         if res.emitted_content {
@@ -816,108 +830,54 @@ impl<'a> LayoutBuilder<'a> {
             self.pending_block_gap = self.pending_block_gap.max(extra_gap);
         }
         self.cursor_x = self.pad_x + self.indent;
-        self.line = LineState {
-            pending_space: false,
-            has_content: false,
-            has_body_content: false,
-            ascent: 0.0,
-            descent: 0.0,
-            start_run: self.runs.len(),
-            start_rule: self.rules.len(),
-            start_pill: self.pills.len(),
-            start_box: self.glyph_boxes.len(),
-            start_shaped_glyph: self.shaped_glyphs.len(),
-            start_math_glyph: self.math_glyphs.len(),
-            start_math_path: self.math_paths.len(),
-            start_math_rect: self.math_rects.len(),
-            start_math_stroke: self.math_strokes.len(),
-        };
+        self.line = LineState::default();
+        self.reset_line_start_indices();
     }
 
     fn shift_line_items(&mut self, align_dx: f64, baseline_y: f64) {
-        for run in self
-            .runs
-            .get_mut(self.line.start_run..)
-            .into_iter()
-            .flatten()
-        {
-            run.x += align_dx;
-            run.y += baseline_y;
+        fn shift_tail<T>(items: &mut [T], start: usize, mut f: impl FnMut(&mut T)) {
+            for item in items.get_mut(start..).into_iter().flatten() {
+                f(item);
+            }
         }
-        for rule in self
-            .rules
-            .get_mut(self.line.start_rule..)
-            .into_iter()
-            .flatten()
-        {
-            rule.x += align_dx;
-            rule.y += baseline_y;
-        }
-        for pill in self
-            .pills
-            .get_mut(self.line.start_pill..)
-            .into_iter()
-            .flatten()
-        {
-            pill.rect.x += align_dx;
-            pill.rect.y += baseline_y;
-        }
-        for b in self
-            .glyph_boxes
-            .get_mut(self.line.start_box..)
-            .into_iter()
-            .flatten()
-        {
-            b.rect.x += align_dx;
-            b.rect.y += baseline_y;
-        }
-        for g in self
-            .shaped_glyphs
-            .get_mut(self.line.start_shaped_glyph..)
-            .into_iter()
-            .flatten()
-        {
-            g.x += align_dx;
-            g.y += baseline_y;
-        }
-        for g in self
-            .math_glyphs
-            .get_mut(self.line.start_math_glyph..)
-            .into_iter()
-            .flatten()
-        {
-            g.x += align_dx;
-            g.y += baseline_y;
-        }
-        for p in self
-            .math_paths
-            .get_mut(self.line.start_math_path..)
-            .into_iter()
-            .flatten()
-        {
-            p.x += align_dx;
-            p.y += baseline_y;
-        }
-        for r in self
-            .math_rects
-            .get_mut(self.line.start_math_rect..)
-            .into_iter()
-            .flatten()
-        {
+        shift_tail(&mut self.runs, self.line.start_run, |r| {
             r.x += align_dx;
             r.y += baseline_y;
-        }
-        for s in self
-            .math_strokes
-            .get_mut(self.line.start_math_stroke..)
-            .into_iter()
-            .flatten()
-        {
+        });
+        shift_tail(&mut self.rules, self.line.start_rule, |r| {
+            r.x += align_dx;
+            r.y += baseline_y;
+        });
+        shift_tail(&mut self.pills, self.line.start_pill, |p| {
+            p.rect.x += align_dx;
+            p.rect.y += baseline_y;
+        });
+        shift_tail(&mut self.glyph_boxes, self.line.start_box, |b| {
+            b.rect.x += align_dx;
+            b.rect.y += baseline_y;
+        });
+        shift_tail(&mut self.shaped_glyphs, self.line.start_shaped_glyph, |g| {
+            g.x += align_dx;
+            g.y += baseline_y;
+        });
+        shift_tail(&mut self.math_glyphs, self.line.start_math_glyph, |g| {
+            g.x += align_dx;
+            g.y += baseline_y;
+        });
+        shift_tail(&mut self.math_paths, self.line.start_math_path, |p| {
+            p.x += align_dx;
+            p.y += baseline_y;
+        });
+        shift_tail(&mut self.math_rects, self.line.start_math_rect, |r| {
+            r.x += align_dx;
+            r.y += baseline_y;
+        });
+        shift_tail(&mut self.math_strokes, self.line.start_math_stroke, |s| {
             s.x0 += align_dx;
             s.y0 += baseline_y;
             s.x1 += align_dx;
             s.y1 += baseline_y;
-        }
+        });
     }
 
     fn line_align_dx(&self) -> f64 {
@@ -1002,22 +962,14 @@ impl<'a> LayoutBuilder<'a> {
     }
 
     fn emit_text_with_math(&mut self, text: &str, frags: &[TextFrag]) {
+        if !text.as_bytes().contains(&b'$') {
+            self.emit_text_frags_range(text, frags, 0, text.len());
+            return;
+        }
         for seg in split_math_segments(text, frags, self.source) {
             match seg.kind {
                 SegmentKind::Text => {
-                    for frag in frags {
-                        if frag.buf_end <= seg.rel_start || frag.buf_start >= seg.rel_end {
-                            continue;
-                        }
-                        let sub_buf_start = frag.buf_start.max(seg.rel_start);
-                        let sub_buf_end = frag.buf_end.min(seg.rel_end);
-                        let Some(sub_text) = text.get(sub_buf_start..sub_buf_end) else {
-                            continue;
-                        };
-                        let (orig_start, orig_end) =
-                            map_frag_subrange(self.source, *frag, sub_buf_start, sub_buf_end);
-                        self.emit_plain_words(sub_text, orig_start, orig_end);
-                    }
+                    self.emit_text_frags_range(text, frags, seg.rel_start, seg.rel_end);
                 }
                 SegmentKind::InlineMath | SegmentKind::DisplayMath => {
                     let (seg_start, seg_end) =
@@ -1030,6 +982,28 @@ impl<'a> LayoutBuilder<'a> {
                     );
                 }
             }
+        }
+    }
+
+    fn emit_text_frags_range(
+        &mut self,
+        text: &str,
+        frags: &[TextFrag],
+        rel_start: usize,
+        rel_end: usize,
+    ) {
+        for frag in frags {
+            if frag.buf_end <= rel_start || frag.buf_start >= rel_end {
+                continue;
+            }
+            let sub_buf_start = frag.buf_start.max(rel_start);
+            let sub_buf_end = frag.buf_end.min(rel_end);
+            let Some(sub_text) = text.get(sub_buf_start..sub_buf_end) else {
+                continue;
+            };
+            let (orig_start, orig_end) =
+                map_frag_subrange(self.source, *frag, sub_buf_start, sub_buf_end);
+            self.emit_plain_words(sub_text, orig_start, orig_end);
         }
     }
 
@@ -1252,21 +1226,6 @@ impl<'a> LayoutBuilder<'a> {
         } else {
             RunKind::Math
         };
-        for run in &laid.runs {
-            self.runs.push(LayoutRun {
-                x: origin_x + run.x,
-                y: rel_top + run.y,
-                width: run.width,
-                height: run.height,
-                font_size: run.font_size,
-                bold: false,
-                italic: run.italic,
-                kind: run_kind,
-                text: run.text.clone(),
-                byte_start,
-                byte_end,
-            });
-        }
         if laid.is_fallback
             && let Some(shaper) = self.shaper.as_deref_mut()
             && let Some(first_run) = laid.runs.first()
@@ -1290,6 +1249,21 @@ impl<'a> LayoutBuilder<'a> {
             ) {
                 self.shaped_glyphs.extend(glyphs);
             }
+        }
+        for run in laid.runs {
+            self.runs.push(LayoutRun {
+                x: origin_x + run.x,
+                y: rel_top + run.y,
+                width: run.width,
+                height: run.height,
+                font_size: run.font_size,
+                bold: false,
+                italic: run.italic,
+                kind: run_kind,
+                text: run.text,
+                byte_start,
+                byte_end,
+            });
         }
         for rule in laid.rules {
             self.rules.push(LayoutRule {

@@ -72,37 +72,18 @@ pub fn script_mask_for_char(ch: char) -> u32 {
 const fn is_emoji_codepoint(cp: u32) -> bool {
     matches!(
         cp,
-        0x1F300..=0x1F64F
-            | 0x1F680..=0x1F6FF
-            | 0x1F900..=0x1F9FF
-            | 0x1FA70..=0x1FAFF
-            | 0x1F1E6..=0x1F1FF
-            | 0x2600..=0x27BF
-            | 0x231A..=0x23FA
-            | 0x2B50
-            | 0x2B55
-            | 0x203C
-            | 0x2049
-            | 0x2139
-            | 0x2194..=0x21AA
-            | 0x25AA..=0x25FE
-            | 0x2934..=0x2935
-            | 0x3297
-            | 0x3299
+        0x1F300..=0x1F64F | 0x1F680..=0x1F6FF | 0x1F900..=0x1F9FF | 0x1FA70..=0x1FAFF
+            | 0x1F1E6..=0x1F1FF | 0x2600..=0x27BF | 0x231A..=0x23FA | 0x2B50 | 0x2B55
+            | 0x203C | 0x2049 | 0x2139 | 0x2194..=0x21AA | 0x25AA..=0x25FE
+            | 0x2934..=0x2935 | 0x3297 | 0x3299
     )
 }
 
 const fn is_cjk_codepoint(cp: u32) -> bool {
     matches!(
         cp,
-        0x1100..=0x11FF
-            | 0x2E80..=0x33FF
-            | 0x3400..=0x4DBF
-            | 0x4E00..=0x9FFF
-            | 0xA960..=0xA97F
-            | 0xAC00..=0xD7FF
-            | 0xF900..=0xFAFF
-            | 0xFF01..=0xFFEF
+        0x1100..=0x11FF | 0x2E80..=0x33FF | 0x3400..=0x4DBF | 0x4E00..=0x9FFF
+            | 0xA960..=0xA97F | 0xAC00..=0xD7FF | 0xF900..=0xFAFF | 0xFF01..=0xFFEF
             | 0x20000..=0x2FFFF
     )
 }
@@ -115,27 +96,22 @@ pub fn detect_font_script_mask(bytes: &[u8]) -> u32 {
     };
     let charmap = font.charmap();
     let has = |ch: char| charmap.map(ch).is_some_and(|gid| gid.to_u32() != 0);
-    let mut mask = 0_u32;
-    if has('中') || has('あ') || has('한') {
-        mask |= FALLBACK_SCRIPT_CJK;
-    }
-    if has('م') {
-        mask |= FALLBACK_SCRIPT_ARABIC;
-    }
-    if has('🚀') {
-        mask |= FALLBACK_SCRIPT_EMOJI;
-    }
-    if has('Д') {
-        mask |= FALLBACK_SCRIPT_OTHER_NON_LATIN;
-    }
-    if has('א') {
-        mask |= FALLBACK_SCRIPT_HEBREW;
-    }
-    if has('ก') {
-        mask |= FALLBACK_SCRIPT_THAI;
-    }
-    if has('अ') {
-        mask |= FALLBACK_SCRIPT_DEVANAGARI;
+    let mut mask = if has('中') || has('あ') || has('한') {
+        FALLBACK_SCRIPT_CJK
+    } else {
+        0
+    };
+    for (ch, bit) in [
+        ('م', FALLBACK_SCRIPT_ARABIC),
+        ('🚀', FALLBACK_SCRIPT_EMOJI),
+        ('Д', FALLBACK_SCRIPT_OTHER_NON_LATIN),
+        ('א', FALLBACK_SCRIPT_HEBREW),
+        ('ก', FALLBACK_SCRIPT_THAI),
+        ('अ', FALLBACK_SCRIPT_DEVANAGARI),
+    ] {
+        if has(ch) {
+            mask |= bit;
+        }
     }
     mask
 }
@@ -204,12 +180,59 @@ impl PartialEq for FontBlobMap {
     }
 }
 
+/// Inline-first variable-font normalized axis coordinates (zero heap allocation for ≤ 4 axes).
+#[derive(Debug, Clone)]
+pub enum NormalizedCoords {
+    Inline { data: [i16; 4], len: u8 },
+    Heap(std::sync::Arc<[i16]>),
+}
+
+impl NormalizedCoords {
+    #[must_use]
+    pub const fn is_inline(&self) -> bool {
+        matches!(self, Self::Inline { .. })
+    }
+
+    fn from_bits_iter(iter: impl ExactSizeIterator<Item = i16>) -> Self {
+        let len = iter.len();
+        if len > 4 {
+            return Self::Heap(iter.collect());
+        }
+        let mut data = [0_i16; 4];
+        for (dst, bits) in data.iter_mut().zip(iter) {
+            *dst = bits;
+        }
+        #[expect(clippy::cast_possible_truncation, reason = "len <= 4 fits u8")]
+        Self::Inline {
+            data,
+            len: len as u8,
+        }
+    }
+}
+
+impl core::ops::Deref for NormalizedCoords {
+    type Target = [i16];
+
+    fn deref(&self) -> &[i16] {
+        match self {
+            Self::Inline { data, len } => data.get(..usize::from(*len)).unwrap_or(&[]),
+            Self::Heap(arc) => arc,
+        }
+    }
+}
+
+impl PartialEq for NormalizedCoords {
+    fn eq(&self, other: &Self) -> bool {
+        **self == **other
+    }
+}
+
 /// Single shaped glyph emitted by `parley` in card-local coordinates.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ShapedGlyph {
     pub blob_id: u64,
     pub font_index: u32,
-    pub normalized_coords: Vec<i16>,
+    pub normalized_coords: NormalizedCoords,
     pub glyph_id: u32,
     /// Card-local baseline-origin X (px).
     pub x: f64,
@@ -291,7 +314,9 @@ pub struct ParleyShaper {
     registered_voice_blobs: usize,
     registered_extra_families: Vec<String>,
     native_fallback_families: Vec<String>,
-    extra_fallback_families: Vec<String>,
+    voice_families: [Vec<FontFamilyName<'static>>; 5],
+    parley_text_scratch: String,
+    spans_scratch: Vec<SpanRecord>,
     registered_fallback_scripts: u32,
     needed_fallback_scripts: u32,
 }
@@ -442,7 +467,9 @@ impl ParleyShaper {
             registered_voice_blobs: 0,
             registered_extra_families: Vec::new(),
             native_fallback_families: Vec::new(),
-            extra_fallback_families: Vec::new(),
+            voice_families: core::array::from_fn(|_| Vec::new()),
+            parley_text_scratch: String::new(),
+            spans_scratch: Vec::new(),
             registered_fallback_scripts: 0,
             needed_fallback_scripts: 0,
         };
@@ -463,15 +490,27 @@ impl ParleyShaper {
     }
 
     fn sync_extra_fallback_families(&mut self) {
-        self.extra_fallback_families.clear();
-        for fam in &self.registered_extra_families {
-            if !self.extra_fallback_families.contains(fam) {
-                self.extra_fallback_families.push(fam.clone());
+        let mut fallbacks: Vec<FontFamilyName<'static>> = Vec::with_capacity(
+            self.registered_extra_families.len() + self.native_fallback_families.len(),
+        );
+        let all = self
+            .registered_extra_families
+            .iter()
+            .chain(&self.native_fallback_families);
+        for fam in all {
+            let entry = FontFamilyName::Named(Cow::Owned(fam.clone()));
+            if !fallbacks.contains(&entry) {
+                fallbacks.push(entry);
             }
         }
-        for fam in &self.native_fallback_families {
-            if !self.extra_fallback_families.contains(fam) {
-                self.extra_fallback_families.push(fam.clone());
+        for (voice, slot) in ALL_VOICES.iter().zip(&mut self.voice_families) {
+            slot.clear();
+            if !fallbacks.is_empty() {
+                slot.reserve(1 + fallbacks.len());
+                slot.push(FontFamilyName::Named(Cow::Borrowed(voice_family_name(
+                    *voice,
+                ))));
+                slot.extend(fallbacks.iter().cloned());
             }
         }
     }
@@ -498,7 +537,7 @@ impl ParleyShaper {
         self.registered_voice_blobs = 0;
         self.registered_extra_families.clear();
         self.native_fallback_families.clear();
-        self.extra_fallback_families.clear();
+        self.voice_families.iter_mut().for_each(Vec::clear);
         self.registered_fallback_scripts = 0;
         self.needed_fallback_scripts = 0;
         for (key, blob) in entries {
@@ -593,7 +632,7 @@ impl ParleyShaper {
         }
         let resolved = resolve_run_voice(kind, voice);
         let opt_px = optical_font_size(resolved, font_size) as f32;
-        let family = voice_font_family(resolved, &self.extra_fallback_families);
+        let family = voice_font_family(resolved, &self.voice_families);
         let mut builder = self
             .layout_cx
             .ranged_builder(&mut self.font_cx, text, 1.0, false);
@@ -616,7 +655,7 @@ impl ParleyShaper {
 
         let line = layout.lines().next()?;
         let line_base = f64::from(line.metrics().baseline);
-        let mut out = Vec::new();
+        let mut out = Vec::with_capacity(text.len());
         for item in line.items() {
             if let PositionedLayoutItem::GlyphRun(gr) = item {
                 let run = gr.run();
@@ -624,11 +663,9 @@ impl ParleyShaper {
                 blobs.insert(&font_data.data);
                 let blob_id = font_data.data.id();
                 let font_index = font_data.index;
-                let coords: Vec<i16> = run
-                    .normalized_coords()
-                    .iter()
-                    .map(|c| c.to_bits())
-                    .collect();
+                let coords = NormalizedCoords::from_bits_iter(
+                    run.normalized_coords().iter().map(|c| c.to_bits()),
+                );
                 let fsize = run.font_size();
                 for g in gr.positioned_glyphs() {
                     out.push(ShapedGlyph {
@@ -669,13 +706,14 @@ impl ParleyShaper {
         let PreparedParagraph {
             parley_text,
             spans,
-            inline_boxes,
+            mut inline_boxes,
             default_nominal,
             default_kind,
         } = self.prepare_paragraph(pieces, params.style, params.base_font_size);
         let inline_needed = self.needed_fallback_scripts & !prev_needed;
 
         if parley_text.is_empty() {
+            self.restore_paragraph_scratch(parley_text, spans);
             let mut max_right = params.pad_x + params.indent;
             if let Some(marker) = params.marker {
                 let base = baseline_from_top_for_font(
@@ -713,65 +751,57 @@ impl ParleyShaper {
 
         let mut res = emit_parley_lines(
             self,
-            &ParleyEmitInput {
+            &mut ParleyEmitInput {
                 layout: &layout,
                 source,
                 parley_text: &parley_text,
                 spans: &spans,
-                inline_boxes: &inline_boxes,
+                inline_boxes: &mut inline_boxes,
                 params,
             },
             out,
         );
+        self.restore_paragraph_scratch(parley_text, spans);
         res.needed_fallback_scripts |= needed_fallback_scripts;
         res
     }
 
-    fn prepare_paragraph(
-        &mut self,
-        pieces: &[InlinePiece],
-        style: CardStyle,
-        base_font_size: f64,
-    ) -> PreparedParagraph {
-        let mut parley_text = String::new();
-        let mut spans = Vec::new();
-        let mut inline_boxes = Vec::new();
-        let mut default_nominal = base_font_size;
-        let mut default_kind = RunKind::Prose;
-        let mut saw_text = false;
-
-        for piece in pieces {
-            self.push_prepared_piece(
-                piece,
-                style,
-                &mut parley_text,
-                &mut spans,
-                &mut inline_boxes,
-                &mut default_nominal,
-                &mut default_kind,
-                &mut saw_text,
-            );
-        }
-
-        PreparedParagraph {
-            parley_text,
-            spans,
-            inline_boxes,
-            default_nominal,
-            default_kind,
-        }
+    fn restore_paragraph_scratch(&mut self, mut text: String, mut spans: Vec<SpanRecord>) {
+        text.clear();
+        spans.clear();
+        self.parley_text_scratch = text;
+        self.spans_scratch = spans;
     }
 
-    #[expect(clippy::too_many_arguments, reason = "prepared piece buffers")]
-    fn push_prepared_piece(
+    fn prepare_paragraph<'a>(
         &mut self,
-        piece: &InlinePiece,
+        pieces: &'a [InlinePiece],
         style: CardStyle,
-        parley_text: &mut String,
-        spans: &mut Vec<SpanRecord>,
-        inline_boxes: &mut Vec<InlineBoxRecord>,
-        default_nominal: &mut f64,
-        default_kind: &mut RunKind,
+        base_font_size: f64,
+    ) -> PreparedParagraph<'a> {
+        let mut parley_text = core::mem::take(&mut self.parley_text_scratch);
+        parley_text.clear();
+        let mut spans = core::mem::take(&mut self.spans_scratch);
+        spans.clear();
+        let mut prep = PreparedParagraph {
+            parley_text,
+            spans,
+            inline_boxes: Vec::new(),
+            default_nominal: base_font_size,
+            default_kind: RunKind::Prose,
+        };
+        let mut saw_text = false;
+        for piece in pieces {
+            self.push_prepared_piece(piece, style, &mut prep, &mut saw_text);
+        }
+        prep
+    }
+
+    fn push_prepared_piece<'a>(
+        &mut self,
+        piece: &'a InlinePiece,
+        style: CardStyle,
+        prep: &mut PreparedParagraph<'a>,
         saw_text: &mut bool,
     ) {
         match piece {
@@ -788,16 +818,15 @@ impl ParleyShaper {
                     return;
                 }
                 if !*saw_text {
-                    *default_nominal = *font_size;
-                    *default_kind = *kind;
+                    prep.default_nominal = *font_size;
+                    prep.default_kind = *kind;
                     *saw_text = true;
                 }
-                let p_start = parley_text.len();
-                parley_text.push_str(text);
-                let p_end = parley_text.len();
-                spans.push(SpanRecord {
+                let p_start = prep.parley_text.len();
+                prep.parley_text.push_str(text);
+                prep.spans.push(SpanRecord {
                     p_start,
-                    p_end,
+                    p_end: prep.parley_text.len(),
                     orig_start: *byte_start,
                     orig_end: *byte_end,
                     font_size: *font_size,
@@ -813,19 +842,17 @@ impl ParleyShaper {
                 font_size,
             } => {
                 let (code_w, code_glyphs, code_blobs) = self.measure_inline_code(code, *font_size);
-                let width = code_w + 10.0;
-                let height = *font_size + 5.0;
                 let base = baseline_from_top_for_font(RunKind::Code, style.font, *font_size);
-                let p_index = parley_text.len();
-                parley_text.push('\u{FFFC}');
-                inline_boxes.push(InlineBoxRecord::Code {
+                let p_index = prep.parley_text.len();
+                prep.parley_text.push('\u{FFFC}');
+                prep.inline_boxes.push(InlineBoxRecord::Code {
                     p_index,
-                    width,
+                    width: code_w + 10.0,
                     text_w: code_w,
-                    height,
+                    height: *font_size + 5.0,
                     baseline_from_top: base + 2.0,
                     font_size: *font_size,
-                    code: code.clone(),
+                    code: code.as_str(),
                     byte_start: *byte_start,
                     byte_end: *byte_end,
                     glyphs: code_glyphs,
@@ -837,11 +864,11 @@ impl ParleyShaper {
                 byte_start,
                 byte_end,
             } => {
-                let p_index = parley_text.len();
-                parley_text.push('\u{FFFC}');
-                inline_boxes.push(InlineBoxRecord::Math {
+                let p_index = prep.parley_text.len();
+                prep.parley_text.push('\u{FFFC}');
+                prep.inline_boxes.push(InlineBoxRecord::Math {
                     p_index,
-                    laid: laid.clone(),
+                    laid,
                     byte_start: *byte_start,
                     byte_end: *byte_end,
                 });
@@ -884,8 +911,7 @@ impl ParleyShaper {
         params: BlockShapeParams<'_>,
     ) -> parley::Layout<u32> {
         let def_voice = resolve_run_voice(input.default_kind, params.style.font);
-        let def_family = voice_font_family(def_voice, &self.extra_fallback_families);
-        let extra_fallbacks = self.extra_fallback_families.clone();
+        let def_family = voice_font_family(def_voice, &self.voice_families);
         let mut builder =
             self.layout_cx
                 .ranged_builder(&mut self.font_cx, input.parley_text, 1.0, false);
@@ -903,7 +929,7 @@ impl ParleyShaper {
             &mut builder,
             input.spans,
             params.style.font,
-            &extra_fallbacks,
+            &self.voice_families,
         );
         push_inline_box_placeholders(&mut builder, input.inline_boxes);
 
@@ -995,22 +1021,37 @@ impl ParleyShaper {
 struct PreparedBuildInput<'a> {
     parley_text: &'a str,
     spans: &'a [SpanRecord],
-    inline_boxes: &'a [InlineBoxRecord],
+    inline_boxes: &'a [InlineBoxRecord<'a>],
     default_nominal: f64,
     default_kind: RunKind,
 }
 
-fn voice_font_family<'a>(voice: TextFont, extra_fallbacks: &[String]) -> FontFamily<'a> {
-    let primary = voice_family_name(voice);
-    if extra_fallbacks.is_empty() {
-        return FontFamily::named(primary);
+const ALL_VOICES: [TextFont; 5] = [
+    TextFont::Serif,
+    TextFont::Sans,
+    TextFont::Mono,
+    TextFont::Sketch,
+    TextFont::Rounded,
+];
+
+const fn voice_index(voice: TextFont) -> usize {
+    match voice {
+        TextFont::Serif => 0,
+        TextFont::Sans => 1,
+        TextFont::Mono => 2,
+        TextFont::Sketch => 3,
+        TextFont::Rounded => 4,
     }
-    let mut list = Vec::with_capacity(1 + extra_fallbacks.len());
-    list.push(FontFamilyName::Named(Cow::Owned(primary.to_owned())));
-    for name in extra_fallbacks {
-        list.push(FontFamilyName::Named(Cow::Owned(name.clone())));
+}
+
+fn voice_font_family<'a>(
+    voice: TextFont,
+    stacks: &'a [Vec<FontFamilyName<'static>>; 5],
+) -> FontFamily<'a> {
+    match stacks.get(voice_index(voice)).filter(|s| s.len() > 1) {
+        Some(list) => FontFamily::List(Cow::Borrowed(list.as_slice())),
+        None => FontFamily::named(voice_family_name(voice)),
     }
-    FontFamily::List(Cow::Owned(list))
 }
 
 #[expect(clippy::cast_possible_truncation, reason = "parley uses f32")]
@@ -1018,13 +1059,13 @@ fn push_span_styles(
     builder: &mut parley::RangedBuilder<'_, u32>,
     spans: &[SpanRecord],
     base_font: TextFont,
-    extra_fallbacks: &[String],
+    voice_families: &[Vec<FontFamilyName<'static>>; 5],
 ) {
     for (idx, span) in spans.iter().enumerate() {
         let voice = resolve_run_voice(span.kind, base_font);
         let range = span.p_start..span.p_end;
         builder.push(
-            StyleProperty::FontFamily(voice_font_family(voice, extra_fallbacks)),
+            StyleProperty::FontFamily(voice_font_family(voice, voice_families)),
             range.clone(),
         );
         builder.push(
@@ -1062,7 +1103,7 @@ fn push_span_styles(
 #[expect(clippy::cast_possible_truncation, reason = "parley uses f32")]
 fn push_inline_box_placeholders(
     builder: &mut parley::RangedBuilder<'_, u32>,
-    inline_boxes: &[InlineBoxRecord],
+    inline_boxes: &[InlineBoxRecord<'_>],
 ) {
     for (box_id, ibox) in inline_boxes.iter().enumerate() {
         let (index, width, height, baseline) = match ibox {
@@ -1100,7 +1141,7 @@ struct SpanRecord {
     italic: bool,
 }
 
-enum InlineBoxRecord {
+enum InlineBoxRecord<'a> {
     Code {
         p_index: usize,
         width: f64,
@@ -1108,7 +1149,7 @@ enum InlineBoxRecord {
         height: f64,
         baseline_from_top: f64,
         font_size: f64,
-        code: String,
+        code: &'a str,
         byte_start: usize,
         byte_end: usize,
         glyphs: Vec<ShapedGlyph>,
@@ -1116,26 +1157,26 @@ enum InlineBoxRecord {
     },
     Math {
         p_index: usize,
-        laid: MathLayout,
+        laid: &'a MathLayout,
         byte_start: usize,
         byte_end: usize,
     },
 }
 
-struct PreparedParagraph {
+struct PreparedParagraph<'a> {
     parley_text: String,
     spans: Vec<SpanRecord>,
-    inline_boxes: Vec<InlineBoxRecord>,
+    inline_boxes: Vec<InlineBoxRecord<'a>>,
     default_nominal: f64,
     default_kind: RunKind,
 }
 
-struct ParleyEmitInput<'a> {
+struct ParleyEmitInput<'a, 'b> {
     layout: &'a parley::Layout<u32>,
     source: &'a str,
     parley_text: &'a str,
     spans: &'a [SpanRecord],
-    inline_boxes: &'a [InlineBoxRecord],
+    inline_boxes: &'a mut [InlineBoxRecord<'b>],
     params: BlockShapeParams<'a>,
 }
 
@@ -1146,7 +1187,7 @@ struct EmitTarget<'a, 'b> {
 
 fn emit_parley_lines(
     shaper: &mut ParleyShaper,
-    input: &ParleyEmitInput<'_>,
+    input: &mut ParleyEmitInput<'_, '_>,
     out: &mut ShapedOutput<'_>,
 ) -> BlockShapeResult {
     let params = input.params;
@@ -1155,6 +1196,7 @@ fn emit_parley_lines(
     let mut next_y = para_top;
     let mut max_right_x = origin_x;
     let mut emitted_content = false;
+    out.shaped_glyphs.reserve(input.parley_text.len());
     let mut para_spoken: Vec<(usize, String)> = Vec::new();
     let mut target = EmitTarget {
         out,
@@ -1186,14 +1228,25 @@ fn emit_parley_lines(
                 }
                 PositionedLayoutItem::InlineBox(ibox) => {
                     if let Ok(idx) = usize::try_from(ibox.id)
-                        && let Some(rec) = input.inline_boxes.get(idx)
+                        && let Some(rec) = input.inline_boxes.get_mut(idx)
                     {
-                        emit_inline_box(
-                            rec,
-                            origin_x + f64::from(ibox.x),
-                            para_top + f64::from(ibox.y),
-                            &mut target,
-                        );
+                        let (bx, by) = (origin_x + f64::from(ibox.x), para_top + f64::from(ibox.y));
+                        match rec {
+                            InlineBoxRecord::Code { .. } => {
+                                emit_inline_code_box(rec, bx, by, &mut target);
+                            }
+                            InlineBoxRecord::Math {
+                                laid,
+                                byte_start,
+                                byte_end,
+                                ..
+                            } => emit_inline_math_box(
+                                laid,
+                                (*byte_start, *byte_end),
+                                (bx, by),
+                                &mut target,
+                            ),
+                        }
                         emitted_content = true;
                     }
                 }
@@ -1207,7 +1260,9 @@ fn emit_parley_lines(
         max_right_x = max_right_x.max(line_right);
         next_y = next_y.max(para_top + f64::from(metrics.block_max_coord));
     }
-    para_spoken.sort_by_key(|(bs, _)| *bs);
+    if !para_spoken.is_sorted_by_key(|(bs, _)| *bs) {
+        para_spoken.sort_by_key(|(bs, _)| *bs);
+    }
     out.spoken_parts
         .extend(para_spoken.into_iter().map(|(_, part)| part));
     if input.layout.lines().len() > 0 {
@@ -1243,11 +1298,8 @@ fn emit_glyph_run(
     target.out.glyph_blobs.insert(&font_data.data);
     let blob_id = font_data.data.id();
     let font_index = font_data.index;
-    let norm_coords: Vec<i16> = run
-        .normalized_coords()
-        .iter()
-        .map(|c| c.to_bits())
-        .collect();
+    let norm_coords =
+        NormalizedCoords::from_bits_iter(run.normalized_coords().iter().map(|c| c.to_bits()));
     let glyph_font_size = run.font_size();
 
     for g in gr.positioned_glyphs() {
@@ -1407,20 +1459,8 @@ fn emit_word_glyph_boxes(
     flush_word(word_start_x, cur_x, word_p_start.take(), word_p_end, target);
 }
 
-fn emit_inline_box(rec: &InlineBoxRecord, box_x: f64, box_y: f64, target: &mut EmitTarget<'_, '_>) {
-    match rec {
-        InlineBoxRecord::Code { .. } => emit_inline_code_box(rec, box_x, box_y, target),
-        InlineBoxRecord::Math {
-            laid,
-            byte_start,
-            byte_end,
-            ..
-        } => emit_inline_math_box(laid, (*byte_start, *byte_end), (box_x, box_y), target),
-    }
-}
-
 fn emit_inline_code_box(
-    rec: &InlineBoxRecord,
+    rec: &mut InlineBoxRecord<'_>,
     box_x: f64,
     box_y: f64,
     target: &mut EmitTarget<'_, '_>,
@@ -1441,7 +1481,7 @@ fn emit_inline_code_box(
     else {
         return;
     };
-    for g in glyphs {
+    for g in glyphs.iter() {
         if let Some(blob) = blobs.get(g.blob_id) {
             target.out.glyph_blobs.insert(blob);
         }
@@ -1463,12 +1503,11 @@ fn emit_inline_code_box(
         bold: false,
         italic: false,
         kind: RunKind::Code,
-        text: code.clone(),
+        text: (*code).to_owned(),
         byte_start: *byte_start,
         byte_end: *byte_end,
     });
-    for g in glyphs {
-        let mut shifted = g.clone();
+    for mut shifted in core::mem::take(glyphs) {
         shifted.x += text_x;
         shifted.y += baseline_y;
         target.out.shaped_glyphs.push(shifted);
@@ -1479,7 +1518,7 @@ fn emit_inline_code_box(
         rect,
         is_rtl: false,
     });
-    target.spoken.push((*byte_start, code.clone()));
+    target.spoken.push((*byte_start, (*code).to_owned()));
 }
 
 fn emit_inline_math_box(
@@ -1526,32 +1565,24 @@ fn emit_inline_math_box(
             thickness: rule.thickness,
         });
     }
-    for g in &laid.glyphs {
-        let mut shifted = g.clone();
-        shifted.x += origin_x;
-        shifted.y += rel_top;
-        target.out.math_glyphs.push(shifted);
-    }
-    for p in &laid.paths {
-        let mut shifted = p.clone();
-        shifted.x += origin_x;
-        shifted.y += rel_top;
-        target.out.math_paths.push(shifted);
-    }
-    for r in &laid.rects {
-        let mut shifted = r.clone();
-        shifted.x += origin_x;
-        shifted.y += rel_top;
-        target.out.math_rects.push(shifted);
-    }
-    for s in &laid.strokes {
-        let mut shifted = s.clone();
-        shifted.x0 += origin_x;
-        shifted.y0 += rel_top;
-        shifted.x1 += origin_x;
-        shifted.y1 += rel_top;
-        target.out.math_strokes.push(shifted);
-    }
+    extend_shifted(target.out.math_glyphs, &laid.glyphs, |g| {
+        g.x += origin_x;
+        g.y += rel_top;
+    });
+    extend_shifted(target.out.math_paths, &laid.paths, |p| {
+        p.x += origin_x;
+        p.y += rel_top;
+    });
+    extend_shifted(target.out.math_rects, &laid.rects, |r| {
+        r.x += origin_x;
+        r.y += rel_top;
+    });
+    extend_shifted(target.out.math_strokes, &laid.strokes, |s| {
+        s.x0 += origin_x;
+        s.y0 += rel_top;
+        s.x1 += origin_x;
+        s.y1 += rel_top;
+    });
     target.out.glyph_boxes.push(SourceGlyphBox {
         byte_start,
         byte_end,
@@ -1560,6 +1591,15 @@ fn emit_inline_math_box(
     });
     target.spoken.push((byte_start, laid.spoken_label.clone()));
     target.out.math_mls.push(laid.math_ml.clone());
+}
+
+fn extend_shifted<T: Clone>(dst: &mut Vec<T>, src: &[T], mut shift: impl FnMut(&mut T)) {
+    dst.reserve(src.len());
+    for item in src {
+        let mut copy = item.clone();
+        shift(&mut copy);
+        dst.push(copy);
+    }
 }
 
 fn map_range_to_orig(
@@ -1651,88 +1691,55 @@ pub fn is_math_font_key(stem: &str) -> bool {
 /// Explicit `fontique` metadata override for the 14 bundled voice `.ttf` files.
 #[must_use]
 pub fn voice_font_override(stem: &str) -> Option<FontInfoOverride<'static>> {
-    let clean = strip_ttf_suffix(stem).to_ascii_lowercase();
-    match clean.as_str() {
-        "dm-sans-latin-wght-normal" => Some(FontInfoOverride {
-            family_name: Some("DM Sans"),
-            style: Some(FontStyle::Normal),
+    const W4: Option<FontWeight> = Some(FontWeight::NORMAL);
+    const W6: Option<FontWeight> = Some(FontWeight::SEMI_BOLD);
+    const W7: Option<FontWeight> = Some(FontWeight::BOLD);
+    const N: FontStyle = FontStyle::Normal;
+    const I: FontStyle = FontStyle::Italic;
+    const O: FontStyle = FontStyle::Oblique(None);
+    const TABLE: &[(&str, &str, Option<FontWeight>, FontStyle)] = &[
+        ("dm-sans-latin-wght-normal", "DM Sans", None, N),
+        ("dm-sans-latin-wght-italic", "DM Sans", None, I),
+        (
+            "source-serif-pro-latin-400-normal",
+            "Source Serif Pro",
+            W4,
+            N,
+        ),
+        (
+            "source-serif-pro-latin-400-italic",
+            "Source Serif Pro",
+            W4,
+            I,
+        ),
+        (
+            "source-serif-pro-latin-600-normal",
+            "Source Serif Pro",
+            W6,
+            N,
+        ),
+        (
+            "source-serif-pro-latin-600-italic",
+            "Source Serif Pro",
+            W6,
+            I,
+        ),
+        ("ibm-plex-mono-latin-400-normal", "IBM Plex Mono", W4, N),
+        ("ibm-plex-mono-latin-400-italic", "IBM Plex Mono", W4, I),
+        ("ibm-plex-mono-latin-600-normal", "IBM Plex Mono", W6, N),
+        ("ibm-plex-mono-latin-600-italic", "IBM Plex Mono", W6, I),
+        ("comic-relief-latin-400-normal", "Comic Relief", W4, N),
+        ("comic-relief-latin-700-normal", "Comic Relief", W7, N),
+        ("allovariablefriendly", "Allo", None, N),
+        ("allo-oblique", "Allo", None, O),
+    ];
+    let clean = strip_ttf_suffix(stem);
+    TABLE.iter().find_map(|&(key, family, weight, style)| {
+        clean.eq_ignore_ascii_case(key).then_some(FontInfoOverride {
+            family_name: Some(family),
+            weight,
+            style: Some(style),
             ..Default::default()
-        }),
-        "dm-sans-latin-wght-italic" => Some(FontInfoOverride {
-            family_name: Some("DM Sans"),
-            style: Some(FontStyle::Italic),
-            ..Default::default()
-        }),
-        "source-serif-pro-latin-400-normal" => Some(FontInfoOverride {
-            family_name: Some("Source Serif Pro"),
-            weight: Some(FontWeight::NORMAL),
-            style: Some(FontStyle::Normal),
-            ..Default::default()
-        }),
-        "source-serif-pro-latin-400-italic" => Some(FontInfoOverride {
-            family_name: Some("Source Serif Pro"),
-            weight: Some(FontWeight::NORMAL),
-            style: Some(FontStyle::Italic),
-            ..Default::default()
-        }),
-        "source-serif-pro-latin-600-normal" => Some(FontInfoOverride {
-            family_name: Some("Source Serif Pro"),
-            weight: Some(FontWeight::SEMI_BOLD),
-            style: Some(FontStyle::Normal),
-            ..Default::default()
-        }),
-        "source-serif-pro-latin-600-italic" => Some(FontInfoOverride {
-            family_name: Some("Source Serif Pro"),
-            weight: Some(FontWeight::SEMI_BOLD),
-            style: Some(FontStyle::Italic),
-            ..Default::default()
-        }),
-        "ibm-plex-mono-latin-400-normal" => Some(FontInfoOverride {
-            family_name: Some("IBM Plex Mono"),
-            weight: Some(FontWeight::NORMAL),
-            style: Some(FontStyle::Normal),
-            ..Default::default()
-        }),
-        "ibm-plex-mono-latin-400-italic" => Some(FontInfoOverride {
-            family_name: Some("IBM Plex Mono"),
-            weight: Some(FontWeight::NORMAL),
-            style: Some(FontStyle::Italic),
-            ..Default::default()
-        }),
-        "ibm-plex-mono-latin-600-normal" => Some(FontInfoOverride {
-            family_name: Some("IBM Plex Mono"),
-            weight: Some(FontWeight::SEMI_BOLD),
-            style: Some(FontStyle::Normal),
-            ..Default::default()
-        }),
-        "ibm-plex-mono-latin-600-italic" => Some(FontInfoOverride {
-            family_name: Some("IBM Plex Mono"),
-            weight: Some(FontWeight::SEMI_BOLD),
-            style: Some(FontStyle::Italic),
-            ..Default::default()
-        }),
-        "comic-relief-latin-400-normal" => Some(FontInfoOverride {
-            family_name: Some("Comic Relief"),
-            weight: Some(FontWeight::NORMAL),
-            style: Some(FontStyle::Normal),
-            ..Default::default()
-        }),
-        "comic-relief-latin-700-normal" => Some(FontInfoOverride {
-            family_name: Some("Comic Relief"),
-            weight: Some(FontWeight::BOLD),
-            style: Some(FontStyle::Normal),
-            ..Default::default()
-        }),
-        "allovariablefriendly" => Some(FontInfoOverride {
-            family_name: Some("Allo"),
-            style: Some(FontStyle::Normal),
-            ..Default::default()
-        }),
-        "allo-oblique" => Some(FontInfoOverride {
-            family_name: Some("Allo"),
-            style: Some(FontStyle::Oblique(None)),
-            ..Default::default()
-        }),
-        _ => None,
-    }
+        })
+    })
 }
