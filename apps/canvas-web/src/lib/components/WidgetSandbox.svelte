@@ -56,7 +56,7 @@
   let hostLoadSeq = 0;
   let iframeLoadCount = 0;
   let activeSlice: LiveDrawableSlice | null = null;
-  let viewportSize = $state({ w: 1, h: 1 });
+  let viewportSize = $state.raw({ w: 1, h: 1 });
   const useSandboxHostUrl = typeof window !== "undefined" && window.location.protocol === "app:";
 
   function isEditableTarget(target: EventTarget | null): boolean {
@@ -181,9 +181,12 @@
     host.registerElement(id, pair.hostEl, { waitForReady: true });
     loadedKey = "";
     activeSlice = null;
-    const stopResize = observeCanvasSize(canvas, (w, h) => {
-      if (w !== viewportSize.w || h !== viewportSize.h) viewportSize = { w, h };
-    });
+    const stopResize = untrack(() =>
+      observeCanvasSize(canvas, (w, h) => {
+        const cur = untrack(() => viewportSize);
+        if (w !== cur.w || h !== cur.h) viewportSize = { w, h };
+      }),
+    );
     const stopActivity = attachLiveDrawableActivityListeners(
       pair.hostEl,
       (active) => {
