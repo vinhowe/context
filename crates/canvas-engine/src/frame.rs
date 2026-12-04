@@ -567,8 +567,10 @@ fn collect_frame_nodes<'a, T: TextCrdt>(
             visible.push(vis);
         }
     }
-    let mut offscreen_media: Vec<&'a Node> = Vec::new();
-    for &rank in spatial.media_ranks() {
+    let media_ranks = spatial.media_ranks();
+    let mut offscreen_media: Vec<&'a Node> =
+        Vec::with_capacity(media_ranks.len().min(MAX_PREFETCH_OFFSCREEN_MEDIA));
+    for &rank in media_ranks {
         if offscreen_media.len() >= MAX_PREFETCH_OFFSCREEN_MEDIA {
             break;
         }
@@ -609,6 +611,15 @@ fn evaluate_visible_node<'a, T: TextCrdt>(
             text_key, style, ..
         } => {
             let raw = scene.node_bounds_raw(node);
+            if style.sizing == TextSizing::Fixed {
+                if !rotated_rect_aabb(raw, rot).intersects(view.0) {
+                    return None;
+                }
+            } else if rot.abs() < 1e-6
+                && (raw.x > view.0.x + view.0.width || raw.y > view.0.y + view.0.height)
+            {
+                return None;
+            }
             let body = memo_text.get_text(text_key);
             let laid = layout_card_cached(&body, raw.width, style, scene.layout);
             let eff = if style.sizing == TextSizing::Fixed {
@@ -617,8 +628,7 @@ fn evaluate_visible_node<'a, T: TextCrdt>(
                 let (w, h) = effective_card_size(raw, *style, &laid);
                 Rect::new(raw.x, raw.y, w, h)
             };
-            rotated_rect_aabb(eff, rot)
-                .intersects(view.0)
+            (style.sizing == TextSizing::Fixed || rotated_rect_aabb(eff, rot).intersects(view.0))
                 .then_some(VisibleNode {
                     node,
                     card_layout: Some((laid, eff)),
@@ -655,43 +665,35 @@ pub(crate) fn pack_ephemeral_stroke(
     }
     let full = (revealed_f.floor() as usize).clamp(1, stroke.points.len());
     let frac = (revealed_f - full as f64).clamp(0.0, 1.0) as f32;
-    if let (Some(prefix), Some(next)) = (stroke.points.get(..full), stroke.points.get(full))
+    let mut pts = core::mem::take(&mut bufs.remote_ink_scratch);
+    pts.clear();
+    let slice = if let (Some(prefix), Some(next)) =
+        (stroke.points.get(..full), stroke.points.get(full))
         && frac > 1e-4
     {
-        let prev_pressure = prefix.last().map_or(next.pressure, |p| p.pressure);
-        bufs.remote_ink_scratch.clear();
-        bufs.remote_ink_scratch.extend_from_slice(prefix);
-        bufs.remote_ink_scratch.push(canvas_schema::InkPointDelta {
+        let prev_p = prefix.last().map_or(next.pressure, |p| p.pressure);
+        pts.extend_from_slice(prefix);
+        pts.push(canvas_schema::InkPointDelta {
             dx: next.dx * frac,
             dy: next.dy * frac,
-            dt_ms: next.dt_ms,
-            pressure: prev_pressure + (next.pressure - prev_pressure) * frac,
-            tilt_x: next.tilt_x,
-            tilt_y: next.tilt_y,
+            pressure: prev_p + (next.pressure - prev_p) * frac,
+            ..*next
         });
-        let mut pts = core::mem::take(&mut bufs.remote_ink_scratch);
-        pack_wet_slice(
-            stroke.origin,
-            stroke.color,
-            stroke.base_width,
-            &pts,
-            (camera, viewport),
-            bufs,
-            isolated_passes,
-        );
-        pts.clear();
-        bufs.remote_ink_scratch = pts;
-    } else if let Some(prefix) = stroke.points.get(..full) {
-        pack_wet_slice(
-            stroke.origin,
-            stroke.color,
-            stroke.base_width,
-            prefix,
-            (camera, viewport),
-            bufs,
-            isolated_passes,
-        );
-    }
+        pts.as_slice()
+    } else {
+        stroke.points.get(..full).unwrap_or(&[])
+    };
+    pack_wet_slice(
+        stroke.origin,
+        stroke.color,
+        stroke.base_width,
+        slice,
+        (camera, viewport),
+        bufs,
+        isolated_passes,
+    );
+    pts.clear();
+    bufs.remote_ink_scratch = pts;
 }
 
 #[expect(clippy::too_many_arguments, reason = "wet ink GPU packing helper")]
@@ -836,13 +838,23 @@ pub(crate) fn pack_connector_route(
         color.a = 1.0;
     }
     let radius = (width * 0.5).max(0.75);
-    for win in trim_route_for_caps(route, start_cap, end_cap, width).windows(2) {
+    let has_caps = start_cap != ConnectorCap::None || end_cap != ConnectorCap::None;
+    let trimmed;
+    let shaft: &[Vec2] = if has_caps {
+        trimmed = trim_route_for_caps(route, start_cap, end_cap, width);
+        &trimmed
+    } else {
+        &route.points
+    };
+    for win in shaft.windows(2) {
         if let [a, b] = *win {
             emit_capsule((a, b), color, radius, camera, &mut bufs.ink_floats);
         }
     }
-    for seg in connector_cap_segments(route, start_cap, end_cap, width) {
-        emit_capsule(seg, color, radius, camera, &mut bufs.ink_floats);
+    if has_caps {
+        for seg in connector_cap_segments(route, start_cap, end_cap, width) {
+            emit_capsule(seg, color, radius, camera, &mut bufs.ink_floats);
+        }
     }
     let seg_count = bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT - start_seg;
     let world_bounds = crate::connector::polyline_bounds(&route.points, f64::from(width) * 3.0);
@@ -868,8 +880,7 @@ pub(crate) fn pack_ink_node(
     let (bufs, isolated_passes) = bufs;
     let start_seg = bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT;
     let mut color = safe_linear_srgb(stroke.color);
-    let is_dimmed = scene.is_dimmed(&node.id);
-    let opacity = if is_dimmed {
+    let opacity = if scene.is_dimmed(&node.id) {
         color.a * DIMMED_ERASE_OPACITY
     } else {
         color.a
@@ -896,8 +907,7 @@ pub(crate) fn pack_ink_node(
     }
     let seg_count = bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT - start_seg;
     let pad = f64::from(stroke.base_width) * Camera::clamped_zoom(camera.zoom) + 6.0;
-    let eff_bounds = scene.node_bounds_raw(node);
-    let bounds = project_screen_bounds(eff_bounds, camera, viewport, pad);
+    let bounds = project_screen_bounds(scene.node_bounds_raw(node), camera, viewport, pad);
     push_ink_op(
         &mut bufs.draw_ops,
         (start_seg, seg_count),
@@ -971,11 +981,7 @@ impl FrameScratch {
 }
 
 pub(crate) fn surface_oklch(is_dark: bool) -> Oklch {
-    if is_dark {
-        Oklch::new(0.205, 0.0, 0.0, 1.0)
-    } else {
-        Oklch::new(1.0, 0.0, 0.0, 1.0)
-    }
+    Oklch::new(if is_dark { 0.205 } else { 1.0 }, 0.0, 0.0, 1.0)
 }
 
 pub(crate) fn safe_linear_srgb(color: Oklch) -> LinearRgb {
@@ -987,13 +993,18 @@ pub(crate) fn safe_linear_srgb(color: Oklch) -> LinearRgb {
             a: 1.0,
         };
     }
-    Oklch::new(
-        color.l.clamp(0.0, 1.0),
-        color.c.clamp(0.0, 0.5),
-        color.h.rem_euclid(360.0),
-        color.a.clamp(0.0, 1.0),
-    )
-    .to_extended_linear_srgb()
+    let l = color.l.clamp(0.0, 1.0);
+    let a = color.a.clamp(0.0, 1.0);
+    if color.c <= 0.0 {
+        let v = l * l * l;
+        return LinearRgb {
+            r: v,
+            g: v,
+            b: v,
+            a,
+        };
+    }
+    Oklch::new(l, color.c.clamp(0.0, 0.5), color.h.rem_euclid(360.0), a).to_extended_linear_srgb()
 }
 
 pub(crate) fn emit_capsule(
@@ -1011,10 +1022,9 @@ pub(crate) fn emit_capsule(
 }
 
 fn sanitize_viewport(viewport: Vec2) -> Vec2 {
-    let max_vp = f64::from(f32::MAX);
     let clamp = |v: f64| {
         if v.is_finite() {
-            v.clamp(0.0, max_vp)
+            v.clamp(0.0, f64::from(f32::MAX))
         } else {
             0.0
         }
@@ -1167,20 +1177,13 @@ mod tests {
 
     #[test]
     fn gpu_abi_pod_structs_match_frozen_byte_sizes_and_strides() {
-        assert_eq!(size_of::<GlyphInstance>(), GLYPH_FLOATS_PER_INSTANCE * 4);
-        assert_eq!(size_of::<GlyphInstance>(), 64);
-        assert_eq!(align_of::<GlyphInstance>(), 4);
-
-        assert_eq!(size_of::<SlugCurve>(), SLUG_FLOATS_PER_CURVE * 4);
-        assert_eq!(size_of::<SlugCurve>(), 32);
-        assert_eq!(align_of::<SlugCurve>(), 4);
-
-        assert_eq!(size_of::<SlugBand>(), 8);
-        assert_eq!(align_of::<SlugBand>(), 4);
-
-        assert_eq!(size_of::<ImageQuadInstance>(), IMAGE_FLOATS_PER_QUAD * 4);
-        assert_eq!(size_of::<ImageQuadInstance>(), 64);
-        assert_eq!(align_of::<ImageQuadInstance>(), 4);
+        fn check<T>(bytes: usize, exact: usize) {
+            assert_eq!((size_of::<T>(), align_of::<T>(), bytes), (exact, 4, exact));
+        }
+        check::<GlyphInstance>(GLYPH_FLOATS_PER_INSTANCE * 4, 64);
+        check::<SlugCurve>(SLUG_FLOATS_PER_CURVE * 4, 32);
+        check::<SlugBand>(8, 8);
+        check::<ImageQuadInstance>(IMAGE_FLOATS_PER_QUAD * 4, 64);
     }
 
     #[test]
@@ -1252,19 +1255,11 @@ mod tests {
         for raw in [0_u32, 1, 42, 0x007f_ffff, 0x7f80_0001, u32::MAX] {
             let packed = pack_u23_bits(raw);
             assert!(packed.is_finite());
-            assert_eq!(packed.to_bits(), raw & 0x007f_ffff);
-            assert_eq!(
-                GlyphInstance::pack_band_offset(raw).to_bits(),
-                packed.to_bits()
-            );
-            assert_eq!(
-                ImageQuadInstance::pack_flags(raw).to_bits(),
-                packed.to_bits()
-            );
-            assert_eq!(
-                ImageQuadInstance::pack_texture_id(raw).to_bits(),
-                packed.to_bits()
-            );
+            let want = raw & 0x007f_ffff;
+            assert_eq!(packed.to_bits(), want);
+            assert_eq!(GlyphInstance::pack_band_offset(raw).to_bits(), want);
+            assert_eq!(ImageQuadInstance::pack_flags(raw).to_bits(), want);
+            assert_eq!(ImageQuadInstance::pack_texture_id(raw).to_bits(), want);
         }
     }
 
