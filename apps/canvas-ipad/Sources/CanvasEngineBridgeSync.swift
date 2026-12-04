@@ -5,31 +5,22 @@ extension CanvasEngineBridge {
   // MARK: - Authoritative Sync & Presence
 
   func setClientIdentity(clientId: String, displayName: String, clientKind: String = "ipad") {
-    guard let h = handle else { return }
-    clientId.withCString { cid in
-      displayName.withCString { name in
-        clientKind.withCString { kind in
-          canvas_set_client_identity(h, cid, name, kind)
-        }
-      }
-    }
+    ffi?.setClientIdentity(clientId: clientId, displayName: displayName, clientKind: clientKind)
   }
 
   func syncConnected() {
-    if let h = handle { canvas_sync_connected(h) }
+    ffi?.syncConnected()
   }
 
   func syncDisconnected() {
     lastPresencePos = nil
     lastPresenceTool = nil
-    if let h = handle { canvas_sync_disconnected(h) }
+    ffi?.syncDisconnected()
   }
 
   func drainSyncOutbox() -> [String] {
-    guard let h = handle, let ptr = canvas_drain_sync_outbox_json(h) else { return [] }
-    defer { canvas_free_string(ptr) }
-    let json = String(cString: ptr)
-    guard let data = json.data(using: .utf8),
+    guard let ffi,
+      let data = ffi.drainSyncOutboxJson().data(using: .utf8),
       let array = try? JSONSerialization.jsonObject(with: data) as? [Any]
     else { return [] }
     return array.compactMap { item in
@@ -41,10 +32,10 @@ extension CanvasEngineBridge {
   }
 
   func receiveSyncMsg(_ raw: String) -> Bool {
-    guard let h = handle else { return false }
-    let changed = raw.withCString { canvas_receive_sync_msg_json(h, $0) }
+    guard let ffi else { return false }
+    let changed = ffi.receiveSyncMsgJson(msgJson: raw)
     if changed {
-      afterSyncMutation(handle: h)
+      afterSyncMutation(ffi: ffi)
       recordAgentTurnIfPresent(in: raw)
     }
     return changed
@@ -105,13 +96,10 @@ extension CanvasEngineBridge {
   /// Decode and apply a `CANV1` (`postcard` + `lz4_flex`) binary board snapshot.
   @discardableResult
   func receiveSnapshotBin(_ data: Data) -> Bool {
-    guard !isDisposed, let h = handle, !data.isEmpty else { return false }
-    let changed = data.withUnsafeBytes { raw -> Bool in
-      guard let base = raw.bindMemory(to: UInt8.self).baseAddress else { return false }
-      return canvas_receive_snapshot_bin(h, base, raw.count)
-    }
+    guard let ffi, !data.isEmpty else { return false }
+    let changed = ffi.receiveSnapshotBin(data)
     if changed {
-      afterSyncMutation(handle: h)
+      afterSyncMutation(ffi: ffi)
       refreshRemotePeers()
       onNeedsRedraw?()
     }
@@ -120,35 +108,26 @@ extension CanvasEngineBridge {
 
   /// Export the current synced authoritative board state as `CANV1` binary bytes for disk caching.
   func exportSnapshotBin() -> Data? {
-    guard !isDisposed, let h = handle else { return nil }
-    var outLen: Int = 0
-    guard let ptr = canvas_export_snapshot_bin(h, &outLen), outLen > 0 else { return nil }
-    defer { canvas_free_bytes(ptr, outLen) }
-    return Data(bytes: ptr, count: outLen)
+    ffi?.exportSnapshotBin()
   }
 
   func lastSeenSeq() -> UInt64 {
-    guard !isDisposed, let h = handle else { return 0 }
-    return canvas_last_seen_seq(h)
+    ffi?.lastSeenSeq() ?? 0
   }
 
-  func afterSyncMutation(handle h: OpaquePointer) {
+  func afterSyncMutation(ffi: CanvasHandleFFI) {
     liveWidgetTileBridge.invalidateWidgetRefreshCache()
-    if activeWidget != nil, let sPtr = canvas_active_widget_session_json(h) {
-      defer { canvas_free_string(sPtr) }
-      let json = String(cString: sPtr)
-      if let data = json.data(using: .utf8) {
-        do {
-          let decoded = try JSONDecoder().decode(CanvasRenderedWidget?.self, from: data)
-          if decoded != activeWidget {
-            activeWidget = decoded
-            if decoded == nil {
-              widgetSandboxResetToken &+= 1
-              isCapturingWidgetSnapshot = false
-            }
+    if activeWidget != nil, let json = ffi.activeWidgetSessionJson(), let data = json.data(using: .utf8) {
+      do {
+        let decoded = try JSONDecoder().decode(CanvasRenderedWidget?.self, from: data)
+        if decoded != activeWidget {
+          activeWidget = decoded
+          if decoded == nil {
+            widgetSandboxResetToken &+= 1
+            isCapturingWidgetSnapshot = false
           }
-        } catch {}
-      }
+        }
+      } catch {}
     }
     if editSession != nil {
       refreshEditSession()
@@ -158,14 +137,11 @@ extension CanvasEngineBridge {
   }
 
   func refreshRemotePeers() {
-    guard let h = handle, let ptr = canvas_remote_peers_screen_json(h) else {
+    guard let ffi else {
       remotePeers = []
       return
     }
-    defer { canvas_free_string(ptr) }
-    let json = String(cString: ptr)
-    guard let data = json.data(using: .utf8) else { return }
-    remotePeers = (try? JSONDecoder().decode([ScreenPeerPresence].self, from: data)) ?? []
+    remotePeers = CanvasClientFFI.decodeJSON([ScreenPeerPresence].self, from: ffi.remotePeersScreenJson()) ?? []
   }
 
   func flushSyncOutbox() {
@@ -173,7 +149,7 @@ extension CanvasEngineBridge {
   }
 
   func emitPresence(x: Double, y: Double, visible: Bool, force: Bool = false) {
-    guard let h = handle else { return }
+    guard let ffi else { return }
     let now = CACurrentMediaTime()
     if visible {
       let toolChanged = lastPresenceTool != toolMode
@@ -191,7 +167,7 @@ extension CanvasEngineBridge {
       lastPresenceTool = nil
     }
     lastPresenceSendTime = now
-    canvas_queue_presence(h, x, y, visible)
+    ffi.queuePresence(screenX: x, screenY: y, visible: visible)
     flushSyncOutbox()
   }
 
@@ -212,41 +188,31 @@ extension CanvasEngineBridge {
   // MARK: - Background Chunked Vision OCR
 
   func pendingOcrCount() -> Int {
-    guard !isDisposed, let h = handle else { return 0 }
-    return Int(canvas_pending_ocr_count(h))
+    ffi?.pendingOcrCount() ?? 0
   }
 
   func pendingOcrStrokes(limit: Int = 32) -> [CanvasPendingOcrStroke] {
-    guard !isDisposed, let h = handle,
-      let ptr = canvas_pending_ocr_strokes_limited_json(h, max(0, limit))
-    else {
-      return []
-    }
-    defer { canvas_free_string(ptr) }
-    let json = String(cString: ptr)
-    guard let data = json.data(using: .utf8) else { return [] }
-    return (try? JSONDecoder().decode([CanvasPendingOcrStroke].self, from: data)) ?? []
+    guard let ffi else { return [] }
+    return CanvasClientFFI.decodeJSON([CanvasPendingOcrStroke].self, from: ffi.pendingOcrStrokesLimitedJson(max(0, limit))) ?? []
   }
 
   @discardableResult
   func applyInkOcr(_ payload: CanvasInkOcrPayload) -> Bool {
-    guard !isDisposed,
-      let h = handle,
+    guard let ffi,
       let data = try? JSONEncoder().encode(payload),
       let json = String(data: data, encoding: .utf8)
     else { return false }
-    return json.withCString { canvas_apply_ink_ocr_json(h, $0) }
+    return ffi.applyInkOcrJson(payloadJson: json)
   }
 
   @discardableResult
   func applyInkOcrBatch(_ payloads: [CanvasInkOcrPayload]) -> Int {
-    guard !isDisposed,
-      !payloads.isEmpty,
-      let h = handle,
+    guard !payloads.isEmpty,
+      let ffi,
       let data = try? JSONEncoder().encode(payloads),
       let json = String(data: data, encoding: .utf8)
     else { return 0 }
-    return Int(json.withCString { canvas_apply_ink_ocr_batch_json(h, $0) })
+    return ffi.applyInkOcrBatchJson(payloadJson: json)
   }
 
   /// Schedule bounded background Vision OCR in small chunks (<=32 strokes per atomic patch).

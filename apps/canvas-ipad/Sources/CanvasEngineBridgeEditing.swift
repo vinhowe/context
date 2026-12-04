@@ -6,9 +6,7 @@ extension CanvasEngineBridge {
 
   func setEditingSection(_ id: String?) {
     editingSectionId = id
-    if !isDisposed, let h = handle {
-      withOptionalCString(id) { canvas_set_editing_section(h, $0) }
-    }
+    ffi?.setEditingSection(id)
     if id != nil, lastViewportW > 0, lastViewportH > 0 {
       refreshRenderedSections(viewportW: lastViewportW, viewportH: lastViewportH)
     } else if id == nil, !renderedSections.isEmpty {
@@ -19,9 +17,7 @@ extension CanvasEngineBridge {
 
   func setEditingConnector(_ id: String?) {
     editingConnectorId = id
-    if !isDisposed, let h = handle {
-      withOptionalCString(id) { canvas_set_editing_connector(h, $0) }
-    }
+    ffi?.setEditingConnector(id)
     if id != nil, lastViewportW > 0, lastViewportH > 0 {
       refreshRenderedConnectors(viewportW: lastViewportW, viewportH: lastViewportH)
     } else if id == nil, !renderedConnectors.isEmpty {
@@ -32,9 +28,7 @@ extension CanvasEngineBridge {
 
   func setEditingWidgetTitle(_ id: String?) {
     editingWidgetTitleId = id
-    if !isDisposed, let h = handle {
-      withOptionalCString(id) { canvas_set_editing_widget(h, $0) }
-    }
+    ffi?.setEditingWidget(id)
     if id != nil, lastViewportW > 0, lastViewportH > 0 {
       refreshRenderedWidgets(viewportW: lastViewportW, viewportH: lastViewportH)
     }
@@ -43,12 +37,8 @@ extension CanvasEngineBridge {
 
   func setWidgetTitle(nodeId: String, title: String) {
     setEditingWidgetTitle(nil)
-    guard !isDisposed, let h = handle else { return }
-    nodeId.withCString { nid in
-      title.withCString { t in
-        _ = canvas_set_widget_title(h, nid, t)
-      }
-    }
+    guard let ffi else { return }
+    _ = ffi.setWidgetTitle(nodeId: nodeId, title: title)
     liveWidgetTileBridge.invalidateWidgetRefreshCache()
     refreshSelectionOverlay()
     refreshSemanticTree()
@@ -63,12 +53,8 @@ extension CanvasEngineBridge {
       isCapturingWidgetSnapshot = false
       endWidgetInteraction()
     }
-    guard let h = handle, let ptr = canvas_resolve_double_click_at_json(h, x, y) else {
-      return false
-    }
-    defer { canvas_free_string(ptr) }
-    guard let data = String(cString: ptr).data(using: .utf8),
-      let outcome = try? JSONDecoder().decode(CanvasDoubleClickOutcome.self, from: data)
+    guard let ffi,
+      let outcome = CanvasClientFFI.decodeJSON(CanvasDoubleClickOutcome.self, from: ffi.resolveDoubleClickAtJson(screenX: x, screenY: y))
     else { return false }
     switch outcome.kind {
     case "edit_section":
@@ -94,7 +80,7 @@ extension CanvasEngineBridge {
   }
 
   func endEditing() {
-    if let h = handle { canvas_end_editing(h) }
+    ffi?.endEditing()
     if editSession != nil { editSession = nil }
     refreshSelectionOverlay()
     flushSyncOutbox()
@@ -102,70 +88,50 @@ extension CanvasEngineBridge {
   }
 
   func applyTextSplice(nodeId: String, start: Int, delLen: Int, insert: String, nextCaret: Int) {
-    guard let h = handle else { return }
-    _ = nodeId.withCString { nid in
-      insert.withCString { ins in
-        canvas_apply_text_splice(h, nid, start, delLen, ins, nextCaret)
-      }
-    }
+    guard let ffi else { return }
+    _ = ffi.applyTextSplice(nodeId: nodeId, utf16Start: start, utf16DeleteLen: delLen, insertText: insert, nextCaret: nextCaret)
     refreshEditSession()
     flushSyncOutbox()
     onNeedsRedraw?()
   }
 
   func refreshEditSession() {
-    guard let h = handle, let ptr = canvas_active_edit_session_json(h) else {
+    guard let ffi, let json = ffi.activeEditSessionJson(), let data = json.data(using: .utf8) else {
       if editSession != nil { editSession = nil }
       return
     }
-    defer { canvas_free_string(ptr) }
-    let json = String(cString: ptr)
-    if let data = json.data(using: .utf8) {
-      let decoded = try? JSONDecoder().decode(CanvasEditSession?.self, from: data)
-      if decoded != editSession { editSession = decoded }
-    }
+    let decoded = try? JSONDecoder().decode(CanvasEditSession?.self, from: data)
+    if decoded != editSession { editSession = decoded }
   }
 
   func refreshRenderedSections(viewportW: Double, viewportH: Double) {
-    guard let h = handle, let ptr = canvas_visible_sections_json(h, viewportW, viewportH) else {
+    guard let ffi else {
       renderedSections = []
       return
     }
-    defer { canvas_free_string(ptr) }
-    let json = String(cString: ptr)
-    if let data = json.data(using: .utf8) {
-      let decoded = (try? JSONDecoder().decode([CanvasVisibleSection].self, from: data)) ?? []
-      if decoded != renderedSections { renderedSections = decoded }
-    }
+    let decoded = CanvasClientFFI.decodeJSON([CanvasVisibleSection].self, from: ffi.visibleSectionsJson(viewportW: viewportW, viewportH: viewportH)) ?? []
+    if decoded != renderedSections { renderedSections = decoded }
   }
 
   func refreshRenderedConnectors(viewportW: Double, viewportH: Double) {
-    guard let h = handle, let ptr = canvas_visible_connectors_json(h, viewportW, viewportH) else {
+    guard let ffi else {
       renderedConnectors = []
       return
     }
-    defer { canvas_free_string(ptr) }
-    let json = String(cString: ptr)
-    if let data = json.data(using: .utf8) {
-      let decoded = (try? JSONDecoder().decode([CanvasVisibleConnector].self, from: data)) ?? []
-      if decoded != renderedConnectors { renderedConnectors = decoded }
-    }
+    let decoded = CanvasClientFFI.decodeJSON([CanvasVisibleConnector].self, from: ffi.visibleConnectorsJson(viewportW: viewportW, viewportH: viewportH)) ?? []
+    if decoded != renderedConnectors { renderedConnectors = decoded }
   }
 
   // MARK: - Slice 3A Selection, Transforms & Loose Text Style Controls
 
   func refreshSelectionOverlay() {
     liveWidgetTileBridge.debugSelectionRefreshCount &+= 1
-    guard let h = handle, let ptr = canvas_selection_overlay_json(h) else {
+    guard let ffi else {
       selectionOverlay = .empty
       if mediaLockState != .none { mediaLockState = .none }
       return
     }
-    defer { canvas_free_string(ptr) }
-    let json = String(cString: ptr)
-    if let data = json.data(using: .utf8),
-      let decoded = try? JSONDecoder().decode(CanvasSelectionOverlay.self, from: data)
-    {
+    if let decoded = CanvasClientFFI.decodeJSON(CanvasSelectionOverlay.self, from: ffi.selectionOverlayJson()) {
       if decoded != selectionOverlay { selectionOverlay = decoded }
       let hasMediaToggle = decoded.context_actions.contains { $0.id == "arrange.toggle_lock" }
       let nextLockState: CanvasMediaLockState
@@ -191,8 +157,8 @@ extension CanvasEngineBridge {
   }
 
   func setSelectionFont(_ font: String) {
-    guard let h = handle else { return }
-    font.withCString { canvas_set_selection_font(h, $0) }
+    guard let ffi else { return }
+    ffi.setSelectionFont(font)
     refreshSelectionOverlay()
     refreshEditSession()
     flushSyncOutbox()
@@ -200,8 +166,8 @@ extension CanvasEngineBridge {
   }
 
   func setSelectionAlign(_ align: String) {
-    guard let h = handle else { return }
-    align.withCString { canvas_set_selection_align(h, $0) }
+    guard let ffi else { return }
+    ffi.setSelectionAlign(align)
     refreshSelectionOverlay()
     refreshEditSession()
     flushSyncOutbox()
@@ -209,8 +175,8 @@ extension CanvasEngineBridge {
   }
 
   func setSelectedTextSizing(_ sizing: String) {
-    guard let h = handle else { return }
-    sizing.withCString { canvas_set_selected_text_sizing(h, $0) }
+    guard let ffi else { return }
+    ffi.setSelectedTextSizing(sizing)
     refreshSelectionOverlay()
     refreshEditSession()
     flushSyncOutbox()
@@ -218,8 +184,8 @@ extension CanvasEngineBridge {
   }
 
   func setSelectedTextSize(_ sizePx: Double) {
-    guard let h = handle else { return }
-    canvas_set_selected_text_size(h, sizePx)
+    guard let ffi else { return }
+    ffi.setSelectedTextSize(sizePx)
     refreshSelectionOverlay()
     refreshEditSession()
     flushSyncOutbox()
@@ -227,8 +193,8 @@ extension CanvasEngineBridge {
   }
 
   func adjustSelectionFontSize(_ deltaPx: Double) {
-    guard let h = handle else { return }
-    canvas_adjust_selection_font_size(h, deltaPx)
+    guard let ffi else { return }
+    ffi.adjustSelectionFontSize(deltaPx)
     refreshSelectionOverlay()
     refreshEditSession()
     flushSyncOutbox()
@@ -236,16 +202,16 @@ extension CanvasEngineBridge {
   }
 
   func setSelectionInkColor(_ color: OklchColor) {
-    guard let h = handle else { return }
-    canvas_set_selection_ink_color(h, color.l, color.c, color.h)
+    guard let ffi else { return }
+    ffi.setSelectionInkColor(l: color.l, c: color.c, h: color.h)
     refreshSelectionOverlay()
     flushSyncOutbox()
     onNeedsRedraw?()
   }
 
   func adjustSelectionInkWidth(_ delta: Float) {
-    guard let h = handle else { return }
-    canvas_adjust_selection_ink_width(h, delta)
+    guard let ffi else { return }
+    ffi.adjustSelectionInkWidth(delta)
     refreshSelectionOverlay()
     flushSyncOutbox()
     onNeedsRedraw?()
@@ -253,56 +219,48 @@ extension CanvasEngineBridge {
 
   func setSectionTitle(nodeId: String, title: String) {
     setEditingSection(nil)
-    guard let h = handle else { return }
-    nodeId.withCString { nid in
-      title.withCString { t in
-        _ = canvas_set_section_title(h, nid, t)
-      }
-    }
+    guard let ffi else { return }
+    _ = ffi.setSectionTitle(nodeId: nodeId, title: title)
     refreshSelectionOverlay()
     flushSyncOutbox()
     onNeedsRedraw?()
   }
 
   func setSelectionSectionFill(_ color: OklchColor) {
-    guard let h = handle else { return }
-    canvas_set_selection_section_fill(h, color.l, color.c, color.h)
+    guard let ffi else { return }
+    ffi.setSelectionSectionFill(l: color.l, c: color.c, h: color.h)
     refreshSelectionOverlay()
     flushSyncOutbox()
     onNeedsRedraw?()
   }
 
   func setSelectionConnectorColor(_ color: OklchColor) {
-    guard let h = handle else { return }
-    canvas_set_selection_connector_color(h, color.l, color.c, color.h)
+    guard let ffi else { return }
+    ffi.setSelectionConnectorColor(l: color.l, c: color.c, h: color.h)
     refreshSelectionOverlay()
     flushSyncOutbox()
     onNeedsRedraw?()
   }
 
   func adjustSelectionConnectorWidth(_ delta: Float) {
-    guard let h = handle else { return }
-    canvas_adjust_selection_connector_width(h, delta)
+    guard let ffi else { return }
+    ffi.adjustSelectionConnectorWidth(delta)
     refreshSelectionOverlay()
     flushSyncOutbox()
     onNeedsRedraw?()
   }
 
   func setSelectionConnectorCaps(startCap: String, endCap: String) {
-    guard let h = handle else { return }
-    startCap.withCString { sPtr in
-      endCap.withCString { ePtr in
-        canvas_set_selection_connector_caps(h, sPtr, ePtr)
-      }
-    }
+    guard let ffi else { return }
+    ffi.setSelectionConnectorCaps(startCap: startCap, endCap: endCap)
     refreshSelectionOverlay()
     flushSyncOutbox()
     onNeedsRedraw?()
   }
 
   func cycleSelectionConnectorCaps() {
-    guard let h = handle else { return }
-    canvas_cycle_selection_connector_caps(h)
+    guard let ffi else { return }
+    ffi.cycleSelectionConnectorCaps()
     refreshSelectionOverlay()
     flushSyncOutbox()
     onNeedsRedraw?()
@@ -310,33 +268,24 @@ extension CanvasEngineBridge {
 
   func setConnectorLabel(nodeId: String, label: String) {
     setEditingConnector(nil)
-    guard let h = handle else { return }
-    nodeId.withCString { nid in
-      label.withCString { lbl in
-        _ = canvas_set_connector_label(h, nid, lbl)
-      }
-    }
+    guard let ffi else { return }
+    _ = ffi.setConnectorLabel(nodeId: nodeId, label: label)
     refreshSelectionOverlay()
     flushSyncOutbox()
     onNeedsRedraw?()
   }
 
   func prepareContextMenu(atX x: Double, y: Double) -> [CanvasContextAction] {
-    guard let h = handle, let ptr = canvas_prepare_context_menu_at_json(h, x, y, true) else {
-      return []
-    }
-    defer { canvas_free_string(ptr) }
+    guard let ffi else { return [] }
+    let json = ffi.prepareContextMenuAtJson(screenX: x, screenY: y, isApple: true)
     refreshSelectionOverlay()
     refreshEditSession()
     onNeedsRedraw?()
-    let json = String(cString: ptr)
-    guard let data = json.data(using: .utf8) else { return [] }
-    return (try? JSONDecoder().decode([CanvasContextAction].self, from: data)) ?? []
+    return CanvasClientFFI.decodeJSON([CanvasContextAction].self, from: json) ?? []
   }
 
   func pointerHoverUnified(x: Double, y: Double, mods: UInt8 = 0, force: Bool = false) {
-    guard let h = handle else { return }
-    canvas_pointer_hover_unified(h, x, y, mods)
+    ffi?.pointerHoverUnified(screenX: x, screenY: y, mods: mods)
   }
 
   func pointerHoverEnded() {
@@ -352,8 +301,8 @@ extension CanvasEngineBridge {
     mods: UInt8 = 0,
     forcePan: Bool = false
   ) {
-    guard let h = handle else { return }
-    canvas_pointer_down_unified(h, x, y, tsMs, pressure, mods, forcePan)
+    guard let ffi else { return }
+    ffi.pointerDownUnified(x: x, y: y, tsMs: tsMs, pressure: pressure, mods: mods, forcePan: forcePan)
     emitPresence(x: x, y: y, visible: true, force: true)
     refreshSelectionOverlay()
     refreshEditSession()
@@ -361,12 +310,8 @@ extension CanvasEngineBridge {
   }
 
   func pointerMoveUnifiedBatch(_ packed: [Double], mods: UInt8 = 0) {
-    guard let h = handle, packed.count >= 4 else { return }
-    packed.withUnsafeBufferPointer { buf in
-      if let base = buf.baseAddress {
-        canvas_pointer_move_unified_batch(h, base, buf.count, mods)
-      }
-    }
+    guard let ffi, packed.count >= 4 else { return }
+    ffi.pointerMoveUnifiedBatch(packedXyTsP: packed, mods: mods)
     let lastX = packed[packed.count - 4]
     let lastY = packed[packed.count - 3]
     emitPresence(x: lastX, y: lastY, visible: true)
@@ -374,8 +319,8 @@ extension CanvasEngineBridge {
   }
 
   func pointerUpUnified(x: Double, y: Double, tsMs: Double, pressure: Float) {
-    guard let h = handle else { return }
-    canvas_pointer_up_unified(h, x, y, tsMs, pressure)
+    guard let ffi else { return }
+    ffi.pointerUpUnified(x: x, y: y, tsMs: tsMs, pressure: pressure)
     emitPresence(x: x, y: y, visible: true, force: true)
     refreshSelectionOverlay()
     refreshEditSession()
@@ -388,14 +333,14 @@ extension CanvasEngineBridge {
   // MARK: - Slice 4 Semantic Tree, Sandboxed Widgets & Background Vision OCR
 
   func refreshSemanticTree() {
-    guard !isDisposed, let h = handle else {
+    guard let ffi else {
       lastSemanticHash = nil
       if !semanticTree.reading_order.isEmpty {
         semanticTree = CanvasSemanticTree(reading_order: [])
       }
       return
     }
-    let hash = canvas_semantic_hash(h)
+    let hash = ffi.semanticHash()
     if hash == lastSemanticHash {
       return
     }
@@ -406,17 +351,9 @@ extension CanvasEngineBridge {
       }
       return
     }
-    guard let ptr = canvas_semantic_tree_json(h) else {
-      if !semanticTree.reading_order.isEmpty {
-        semanticTree = CanvasSemanticTree(reading_order: [])
-      }
+    guard let decoded = CanvasClientFFI.decodeJSON(CanvasSemanticTree.self, from: ffi.semanticTreeJson()) else {
       return
     }
-    defer { canvas_free_string(ptr) }
-    let json = String(cString: ptr)
-    guard let data = json.data(using: .utf8),
-          let decoded = try? JSONDecoder().decode(CanvasSemanticTree.self, from: data)
-    else { return }
     if decoded != semanticTree {
       semanticTree = decoded
     }

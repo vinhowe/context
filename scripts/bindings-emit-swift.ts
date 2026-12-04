@@ -5,6 +5,7 @@ import {
   type RetTy,
   snakeToCamel,
   type StaticSpec,
+  type TargetMethodSpec,
 } from "./bindings-spec.ts";
 
 const SWIFT_ARG_MAP: Record<ArgTy, string> = {
@@ -57,12 +58,14 @@ const SWIFT_RET_TYPE_MAP: Partial<Record<RetTy, string>> = {
   void: "Void",
 };
 
-function swiftRetType(s: StaticSpec): string {
+type SwiftCallableSpec = Pick<StaticSpec | TargetMethodSpec, "args" | "ret" | "fallback">;
+
+function swiftRetType(s: SwiftCallableSpec): string {
   if (s.ret === "json") return s.fallback === "null" ? "String?" : "String";
   return SWIFT_RET_TYPE_MAP[s.ret] ?? "Void";
 }
 
-function swiftFallbackExpr(s: StaticSpec): string {
+function swiftFallbackExpr(s: SwiftCallableSpec): string {
   if (s.ret === "json") {
     return s.fallback === "null" ? "nil" : swiftStringLiteral(s.fallback ?? "{}");
   }
@@ -172,9 +175,44 @@ enum CanvasClientFFI {
     return String(cString: ptr)
   }
 
+  static func takeBytes(_ raw: UnsafeMutablePointer<UInt8>?, len: Int) -> Data? {
+    guard let ptr = raw, len > 0 else { return nil }
+    defer { canvas_free_bytes(ptr, len) }
+    return Data(bytes: ptr, count: len)
+  }
+
   static func decodeJSON<T: Decodable>(_ type: T.Type, from raw: UnsafeMutablePointer<CChar>?) -> T? {
-    guard let json = takeString(raw), let data = json.data(using: .utf8) else { return nil }
+    decodeJSON(type, from: takeString(raw))
+  }
+
+  static func decodeJSON<T: Decodable>(_ type: T.Type, from json: String?) -> T? {
+    guard let json, let data = json.data(using: .utf8) else { return nil }
     return try? JSONDecoder().decode(type, from: data)
+  }
+
+  static func withC<R>(_ s: String, _ fb: @autoclosure () -> R, _ body: (UnsafePointer<CChar>) -> R) -> R {
+    guard !s.utf8.contains(0) else { return fb() }
+    return s.withCString(body)
+  }
+
+  static func withOptC<R>(_ s: String?, _ fb: @autoclosure () -> R, _ body: (UnsafePointer<CChar>?) -> R) -> R {
+    guard let s else { return body(nil) }
+    guard !s.utf8.contains(0) else { return fb() }
+    return s.withCString(body)
+  }
+
+  static func withBytes<R>(_ d: Data, _ fb: @autoclosure () -> R, _ body: (UnsafePointer<UInt8>, Int) -> R) -> R {
+    d.withUnsafeBytes { buf in
+      guard let base = buf.bindMemory(to: UInt8.self).baseAddress else { return fb() }
+      return body(base, buf.count)
+    }
+  }
+
+  static func withDoubles<R>(_ v: [Double], _ fb: @autoclosure () -> R, _ body: (UnsafePointer<Double>, Int) -> R) -> R {
+    v.withUnsafeBufferPointer { buf in
+      guard let base = buf.baseAddress else { return fb() }
+      return body(base, buf.count)
+    }
   }`;
 
 const SWIFT_TOOLBAR_HELPER = `  static func stepAndPackToolbarIcon(
@@ -187,6 +225,77 @@ const SWIFT_TOOLBAR_HELPER = `  static func stepAndPackToolbarIcon(
     canvas_toolbar3d_step_and_pack(spring, slot, ptr, dt, out)
   }`;
 
+const SWIFT_HANDLE_HEADER = `/// Safe non-owning Swift view over a Rust \`CanvasHandle\` (\`crates/canvas-ffi\`).
+struct CanvasHandleFFI {
+  let raw: OpaquePointer
+
+  init(_ raw: OpaquePointer) { self.raw = raw }
+  static func create(boardId: String) -> OpaquePointer? { CanvasClientFFI.withC(boardId, nil) { canvas_create($0) } }
+  static func destroy(_ handle: OpaquePointer) { canvas_destroy(handle) }
+  var needsRedraw: Bool { canvas_needs_redraw(raw) }
+  func takeNeedsRedraw() -> Bool { canvas_take_needs_redraw(raw) }
+  func prepareFrame(viewportW: Double, viewportH: Double) -> CanvasFrameView { canvas_prepare_frame(raw, viewportW, viewportH) }`;
+
+function isScopedArg(ty: ArgTy): boolean {
+  return ty === "str" || ty === "str_lossy" || ty === "opt_str" || ty === "bytes" || ty === "f64_slice";
+}
+
+function buildMethodCArgs(args: readonly ArgSpec[], ret: RetTy): { cArgs: string[]; scoped: ArgSpec[] } {
+  const cArgs: string[] = ["raw"];
+  const scoped: ArgSpec[] = [];
+  for (const arg of args) {
+    if (isScopedArg(arg.ty)) {
+      const idx = scoped.length;
+      scoped.push(arg);
+      if (arg.ty === "bytes" || arg.ty === "f64_slice") cArgs.push(`p${idx}`, `n${idx}`);
+      else cArgs.push(`p${idx}`);
+    } else {
+      cArgs.push(snakeToCamel(arg.name));
+    }
+  }
+  if (ret === "bytes" || ret === "opt_bytes") cArgs.push("&outLen");
+  return { cArgs, scoped };
+}
+
+function formatMethodInnerExpr(call: string, spec: TargetMethodSpec): string {
+  if (spec.ret === "opt_str") return `CanvasClientFFI.takeString(${call})`;
+  if (spec.ret === "json") {
+    const taken = `CanvasClientFFI.takeString(${call})`;
+    return spec.fallback === "null" ? taken : `${taken} ?? ${swiftFallbackExpr(spec)}`;
+  }
+  if (spec.ret === "opt_bytes") return `CanvasClientFFI.takeBytes(${call}, len: outLen)`;
+  if (spec.ret === "bytes") return `CanvasClientFFI.takeBytes(${call}, len: outLen) ?? ${swiftFallbackExpr(spec)}`;
+  return call;
+}
+
+function wrapInlineScoped(scoped: readonly ArgSpec[], fb: string, inner: string): string {
+  let expr = inner;
+  for (let idx = scoped.length - 1; idx >= 0; idx--) {
+    const arg = scoped[idx];
+    if (!arg) continue;
+    const camel = snakeToCamel(arg.name);
+    if (arg.ty === "opt_str") expr = `CanvasClientFFI.withOptC(${camel}, ${fb}) { p${idx} in ${expr} }`;
+    else if (arg.ty === "bytes") expr = `CanvasClientFFI.withBytes(${camel}, ${fb}) { p${idx}, n${idx} in ${expr} }`;
+    else if (arg.ty === "f64_slice")
+      expr = `CanvasClientFFI.withDoubles(${camel}, ${fb}) { p${idx}, n${idx} in ${expr} }`;
+    else expr = `CanvasClientFFI.withC(${camel}, ${fb}) { p${idx} in ${expr} }`;
+  }
+  return expr;
+}
+
+function emitSwiftHandleMethod(name: string, spec: TargetMethodSpec): string {
+  const swiftName = snakeToCamel(name);
+  const params = spec.args.map((a, i) => swiftParamDecl(a, i, spec.args.length)).join(", ");
+  const retSig = spec.ret === "void" ? "" : ` -> ${swiftRetType(spec)}`;
+  const { cArgs, scoped } = buildMethodCArgs(spec.args, spec.ret);
+  const call = `canvas_${name}(${cArgs.join(", ")})`;
+  const inner = formatMethodInnerExpr(call, spec);
+  const fb = swiftFallbackExpr(spec);
+  const bodyExpr = wrapInlineScoped(scoped, fb, inner);
+  const body = spec.ret === "bytes" || spec.ret === "opt_bytes" ? `var outLen = 0; return ${bodyExpr}` : bodyExpr;
+  return `  func ${swiftName}(${params})${retSig} { ${body} }`;
+}
+
 export function emitSwiftFFI(manifest: BindingsManifest): string {
   const sections: string[] = [SWIFT_HEADER];
   for (const s of manifest.statics) {
@@ -195,5 +304,11 @@ export function emitSwiftFFI(manifest: BindingsManifest): string {
     }
   }
   sections.push(SWIFT_TOOLBAR_HELPER);
-  return `${sections.join("\n\n")}\n}\n`;
+  const handleLines: string[] = [SWIFT_HANDLE_HEADER];
+  for (const m of manifest.methods) {
+    const spec = m.ffi ?? m.shared;
+    if (spec) handleLines.push(emitSwiftHandleMethod(m.name, spec));
+  }
+  handleLines.push("}");
+  return `${sections.join("\n\n")}\n}\n\n${handleLines.join("\n")}\n`;
 }

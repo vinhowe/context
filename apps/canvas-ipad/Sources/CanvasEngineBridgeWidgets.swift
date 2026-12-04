@@ -23,21 +23,11 @@ extension CanvasEngineBridge {
   }
 
   func imageAssetDataUrl(forTextureId textureId: UInt32) -> String? {
-    guard !isDisposed, let h = handle, let ptr = canvas_image_asset_data_url(h, textureId) else {
-      return nil
-    }
-    defer { canvas_free_string(ptr) }
-    return String(cString: ptr)
+    ffi?.imageAssetDataUrl(textureId)
   }
 
   func widgetHtml(forNodeId nodeId: String) -> String? {
-    guard !isDisposed, let h = handle,
-      let ptr = nodeId.withCString({ canvas_widget_html(h, $0) })
-    else {
-      return nil
-    }
-    defer { canvas_free_string(ptr) }
-    return String(cString: ptr)
+    ffi?.widgetHtml(nodeId)
   }
 
   func updateZoomPercentThrottled(_ zoom: Double, now: CFTimeInterval) {
@@ -114,36 +104,26 @@ extension CanvasEngineBridge {
   }
 
   func refreshActiveWidgetSessionOnly() {
-    guard !isDisposed, let h = handle else {
+    guard let ffi else {
       if activeWidget != nil { activeWidget = nil }
       return
     }
-    guard let sPtr = canvas_active_widget_session_json(h) else { return }
-    defer { canvas_free_string(sPtr) }
-    let json = String(cString: sPtr)
-    guard let data = json.data(using: .utf8),
+    guard let json = ffi.activeWidgetSessionJson(), let data = json.data(using: .utf8),
       let decoded = try? JSONDecoder().decode(CanvasRenderedWidget?.self, from: data)
     else { return }
     if decoded != activeWidget { activeWidget = decoded }
   }
 
   func refreshRenderedWidgets(viewportW: Double, viewportH: Double) {
-    guard !isDisposed, let h = handle else {
+    guard let ffi else {
       if !renderedWidgets.isEmpty { renderedWidgets = [] }
       if activeWidget != nil { activeWidget = nil }
       return
     }
     liveWidgetTileBridge.debugWidgetRefreshCount &+= 1
-    var visibleHasInteracting = false
-    if let ptr = canvas_visible_widgets_json(h, viewportW, viewportH) {
-      defer { canvas_free_string(ptr) }
-      let json = String(cString: ptr)
-      if let data = json.data(using: .utf8) {
-        let decoded = (try? JSONDecoder().decode([CanvasRenderedWidget].self, from: data)) ?? []
-        visibleHasInteracting = decoded.contains(where: \.is_interacting)
-        if decoded != renderedWidgets { renderedWidgets = decoded }
-      }
-    }
+    let decoded = CanvasClientFFI.decodeJSON([CanvasRenderedWidget].self, from: ffi.visibleWidgetsJson(viewportW: viewportW, viewportH: viewportH)) ?? []
+    let visibleHasInteracting = decoded.contains(where: \.is_interacting)
+    if decoded != renderedWidgets { renderedWidgets = decoded }
     if activeWidget != nil || visibleHasInteracting {
       refreshActiveWidgetSessionOnly()
     }
@@ -151,16 +131,13 @@ extension CanvasEngineBridge {
 
   @discardableResult
   func beginWidgetInteraction(atX x: Double, y: Double) -> Bool {
-    guard !isDisposed, !isReadOnly, let h = handle else { return false }
+    guard !isReadOnly, let ffi else { return false }
     let z = max(0.02, min(32.0, lastCameraZoom))
     let worldX = lastCameraOriginX + x / z
     let worldY = lastCameraOriginY + y / z
-    guard let ptr = canvas_begin_widget_interaction_at(h, worldX, worldY) else { return false }
-    defer { canvas_free_string(ptr) }
-    let json = String(cString: ptr)
-    guard let data = json.data(using: .utf8),
-      let session = try? JSONDecoder().decode(CanvasRenderedWidget.self, from: data)
-    else { return false }
+    guard let session = CanvasClientFFI.decodeJSON(CanvasRenderedWidget.self, from: ffi.beginWidgetInteractionAt(worldX: worldX, worldY: worldY)) else {
+      return false
+    }
     activeWidget = session
     widgetSandboxResetToken &+= 1
     isCapturingWidgetSnapshot = false
@@ -174,13 +151,8 @@ extension CanvasEngineBridge {
 
   @discardableResult
   func beginWidgetInteraction(nodeId: String) -> Bool {
-    guard !isDisposed, !isReadOnly, let h = handle, let ptr = nodeId.withCString({ canvas_begin_widget_interaction(h, $0) }) else {
-      return false
-    }
-    defer { canvas_free_string(ptr) }
-    let json = String(cString: ptr)
-    guard let data = json.data(using: .utf8),
-      let session = try? JSONDecoder().decode(CanvasRenderedWidget.self, from: data)
+    guard !isReadOnly, let ffi,
+      let session = CanvasClientFFI.decodeJSON(CanvasRenderedWidget.self, from: ffi.beginWidgetInteraction(nodeId))
     else { return false }
     activeWidget = session
     widgetSandboxResetToken &+= 1
@@ -195,9 +167,7 @@ extension CanvasEngineBridge {
 
   func endWidgetInteraction() {
     guard !isDisposed else { return }
-    if let h = handle {
-      canvas_end_widget_interaction(h)
-    }
+    ffi?.endWidgetInteraction()
     if activeWidget != nil { activeWidget = nil }
     widgetSandboxResetToken &+= 1
     isCapturingWidgetSnapshot = false
@@ -235,15 +205,8 @@ extension CanvasEngineBridge {
   }
 
   func updateWidgetState(nodeId: String, stateJson: String, summary: String?) {
-    guard !isDisposed, let h = handle else { return }
-    let updated = nodeId.withCString { nid in
-      stateJson.withCString { sJson in
-        withOptionalCString(summary) { sumPtr in
-          canvas_update_widget_state(h, nid, sJson, sumPtr)
-        }
-      }
-    }
-    if updated {
+    guard let ffi else { return }
+    if ffi.updateWidgetState(nodeId: nodeId, stateJson: stateJson, summary: summary) {
       liveWidgetTileBridge.invalidateWidgetRefreshCache()
       refreshSemanticTree()
       flushSyncOutbox()
@@ -252,15 +215,8 @@ extension CanvasEngineBridge {
   }
 
   func updateWidgetRuntime(nodeId: String, snapshotDataUrl: String?, errorMessage: String?) {
-    guard !isDisposed, let h = handle else { return }
-    let updated = nodeId.withCString { nid in
-      withOptionalCString(snapshotDataUrl) { snapPtr in
-        withOptionalCString(errorMessage) { errPtr in
-          canvas_update_widget_runtime(h, nid, snapPtr, errPtr)
-        }
-      }
-    }
-    if updated {
+    guard let ffi else { return }
+    if ffi.updateWidgetRuntime(nodeId: nodeId, snapshotDataUrl: snapshotDataUrl, errorMessage: errorMessage) {
       liveWidgetTileBridge.invalidateWidgetRefreshCache()
       refreshSemanticTree()
       flushSyncOutbox()

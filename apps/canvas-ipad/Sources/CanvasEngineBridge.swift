@@ -15,6 +15,7 @@ struct ActiveAgentTurnState: Equatable, Sendable {
 @Observable
 final class CanvasEngineBridge {
   @ObservationIgnored nonisolated(unsafe) var handle: OpaquePointer?
+  var ffi: CanvasHandleFFI? { isDisposed ? nil : handle.map(CanvasHandleFFI.init) }
   @ObservationIgnored var onNeedsRedraw: (@MainActor () -> Void)?
   @ObservationIgnored var onBoardDeleted: (@MainActor (String) -> Void)?
   @ObservationIgnored var onBoardTitleChanged: (@MainActor (String) -> Void)?
@@ -155,7 +156,7 @@ final class CanvasEngineBridge {
 
   init(boardId: String = "home", autoStartSync: Bool = true) {
     self.boardId = boardId
-    handle = boardId.withCString { canvas_create($0) }
+    handle = CanvasHandleFFI.create(boardId: boardId)
     registerBundledFonts()
     setPrimaryInputCoarse(Self.detectPrimaryInputCoarse())
     hydratePrefsFromRust()
@@ -178,7 +179,7 @@ final class CanvasEngineBridge {
 
   deinit {
     if let h = handle {
-      canvas_destroy(h)
+      CanvasHandleFFI.destroy(h)
     }
   }
 
@@ -211,13 +212,8 @@ final class CanvasEngineBridge {
   }
 
   private func registerFontRaw(key: String, data: Data) -> Bool {
-    guard !isDisposed, let h = handle, !key.isEmpty, !data.isEmpty else { return false }
-    return key.withCString { keyPtr in
-      data.withUnsafeBytes { raw -> Bool in
-        guard let base = raw.bindMemory(to: UInt8.self).baseAddress else { return false }
-        return canvas_register_font(h, keyPtr, base, data.count)
-      }
-    }
+    guard let ffi, !key.isEmpty, !data.isEmpty else { return false }
+    return ffi.registerFont(key: key, bytes: data)
   }
 
   func startSync() {
@@ -232,8 +228,8 @@ final class CanvasEngineBridge {
 
   @discardableResult
   func applyToolPrefsJson(_ json: String) -> Bool {
-    guard !isDisposed, let h = handle else { return false }
-    let applied = json.withCString { canvas_apply_tool_prefs_json(h, $0) }
+    guard let ffi else { return false }
+    let applied = ffi.applyToolPrefsJson(prefsJson: json)
     if applied {
       hydratePrefsFromRust()
       onNeedsRedraw?()
@@ -297,21 +293,18 @@ final class CanvasEngineBridge {
     let h = handle
     handle = nil
     if let h {
-      canvas_destroy(h)
+      CanvasHandleFFI.destroy(h)
     }
   }
 
   func readToolPrefsJson() -> String? {
-    guard let h = handle, let ptr = canvas_tool_prefs_json(h) else { return nil }
-    defer { canvas_free_string(ptr) }
-    return String(cString: ptr)
+    ffi?.toolPrefsJson()
   }
 
   func hydratePrefsFromRust() {
-    guard let json = readToolPrefsJson(),
-      let data = json.data(using: .utf8),
-      let snap = try? JSONDecoder().decode(CanvasToolPrefsSnapshot.self, from: data)
-    else { return }
+    guard let snap = CanvasClientFFI.decodeJSON(CanvasToolPrefsSnapshot.self, from: readToolPrefsJson()) else {
+      return
+    }
     if snap.pen_presets.count >= 3 { penPresets = Array(snap.pen_presets.prefix(3)) }
     activePenPreset = max(0, min(2, snap.active_pen_preset))
     if snap.eraser_presets.count >= 3 { eraserPresets = Array(snap.eraser_presets.prefix(3)) }
@@ -341,14 +334,12 @@ final class CanvasEngineBridge {
 
 
   var needsRedraw: Bool {
-    guard !isDisposed, let h = handle else { return false }
-    return canvas_needs_redraw(h)
+    ffi?.needsRedraw ?? false
   }
 
   @discardableResult
   func takeNeedsRedraw() -> Bool {
-    guard !isDisposed, let h = handle else { return false }
-    return canvas_take_needs_redraw(h)
+    ffi?.takeNeedsRedraw() ?? false
   }
 
   func requestRedraw() {
@@ -361,7 +352,7 @@ final class CanvasEngineBridge {
     dpr: Double? = nil,
     isDark: Bool = true
   ) -> CanvasFrameView {
-    guard let h = handle else {
+    guard let ffi else {
       return CanvasFrameView(
         origin_x: 0,
         origin_y: 0,
@@ -398,14 +389,14 @@ final class CanvasEngineBridge {
     if let dpr {
       setDpr(dpr)
     }
-    canvas_set_theme_dark(h, isDark)
+    ffi.setThemeDark(isDark)
     let now = CACurrentMediaTime()
     let dt = min(max(now - lastPresenceStepTime, 0.0), 0.1)
     lastPresenceStepTime = now
     lastViewportW = viewportW
     lastViewportH = viewportH
-    let step = canvas_step_presence(h, dt)
-    let view = canvas_prepare_frame(h, viewportW, viewportH)
+    let step = ffi.stepPresence(dt)
+    let view = ffi.prepareFrame(viewportW: viewportW, viewportH: viewportH)
     lastCameraOriginX = view.origin_x
     lastCameraOriginY = view.origin_y
     lastCameraZoom = view.zoom
@@ -445,7 +436,7 @@ final class CanvasEngineBridge {
       renderedConnectors = []
     }
     liveWidgetTileBridge.setCameraMoving(isInteractingForFrameBudget)
-    let overlayFlags = canvas_frame_overlay_flags(h)
+    let overlayFlags = ffi.frameOverlayFlags()
     if !isInteractingForFrameBudget {
       refreshSemanticTree()
     }
@@ -457,7 +448,7 @@ final class CanvasEngineBridge {
     if (step & 1) != 0 {
       refreshRemotePeers()
     }
-    let rustNeedsRedraw = canvas_take_needs_redraw(h)
+    let rustNeedsRedraw = ffi.takeNeedsRedraw()
     if (step & 1) != 0 || (step & 2) != 0 || rustNeedsRedraw {
       onNeedsRedraw?()
     }

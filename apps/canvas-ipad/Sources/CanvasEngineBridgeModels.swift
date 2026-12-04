@@ -424,10 +424,4 @@ struct WidgetRefreshKey: Equatable, Sendable {
   let hasActiveWidget: Bool
 }
 
-func withOptionalCString<R>(_ value: String?, _ body: (UnsafePointer<CChar>?) -> R) -> R {
-  if let value {
-    return value.withCString { body($0) }
-  }
-  return body(nil)
-}
 

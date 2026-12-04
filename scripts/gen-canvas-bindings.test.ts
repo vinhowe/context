@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
 import { emitCHeader, emitFfiRust } from "./bindings-emit-ffi.ts";
@@ -45,6 +45,27 @@ void describe("gen-canvas-bindings", () => {
             body: "c.probe_ping(code)",
           },
         },
+        {
+          name: "probe_update",
+          ffi: {
+            args: [
+              { name: "node_id", ty: "str" },
+              { name: "summary", ty: "opt_str" },
+              { name: "payload", ty: "bytes" },
+            ],
+            ret: "json",
+            fallback: "{}",
+            body: "c.probe_update(node_id, summary, payload)",
+          },
+        },
+        {
+          name: "probe_export",
+          ffi: {
+            args: [{ name: "coords", ty: "f64_slice" }],
+            ret: "opt_bytes",
+            body: "c.probe_export(coords)",
+          },
+        },
       ],
     };
 
@@ -60,6 +81,42 @@ void describe("gen-canvas-bindings", () => {
     assert.match(swift, /static func probeSafeToken\(_ token: String\) -> Bool/);
     assert.match(swift, /guard !token\.utf8\.contains\(0\) else \{ return false \}/);
     assert.match(swift, /canvas_probe_safe_token\(tokenPtr\)/);
+    assert.match(swift, /struct CanvasHandleFFI/);
+    assert.match(swift, /func probePing\(_ code: UInt32\) -> Bool \{ canvas_probe_ping\(raw, code\) \}/);
+    assert.match(
+      swift,
+      /func probeUpdate\(nodeId: String, summary: String\?, payload: Data\) -> String \{ CanvasClientFFI\.withC\(nodeId, "\{\}"\)/,
+    );
+    assert.match(swift, /CanvasClientFFI\.withOptC\(summary, "\{\}"\)/);
+    assert.match(swift, /CanvasClientFFI\.withBytes\(payload, "\{\}"\)/);
+    assert.match(swift, /CanvasClientFFI\.takeString\(canvas_probe_update\(raw, p0, p1, p2, n2\)\) \?\? "\{\}"/);
+    assert.match(
+      swift,
+      /func probeExport\(_ coords: \[Double\]\) -> Data\? \{ var outLen = 0; return CanvasClientFFI\.withDoubles\(coords, nil\)/,
+    );
+    assert.match(swift, /CanvasClientFFI\.takeBytes\(canvas_probe_export\(raw, p0, n0, &outLen\), len: outLen\)/);
+  });
+
+  void it("keeps all iPad Swift sources off raw C-ABI canvas_* calls outside GeneratedCanvasFFI.swift", () => {
+    const sourcesDir = resolve(REPO_ROOT, "apps/canvas-ipad/Sources");
+    const rawCallRe = /\b(?:canvas_[a-z0-9_]+\s*\(|withOptionalCString\b)/;
+    const violations: string[] = [];
+    const scanDir = (dir: string): void => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = resolve(dir, entry.name);
+        if (entry.isDirectory()) scanDir(full);
+        else if (entry.name.endsWith(".swift") && entry.name !== "GeneratedCanvasFFI.swift") {
+          const src = readFileSync(full, "utf8");
+          if (rawCallRe.test(src)) violations.push(entry.name);
+        }
+      }
+    };
+    scanDir(sourcesDir);
+    assert.deepEqual(
+      violations,
+      [],
+      `Raw C-ABI calls found outside GeneratedCanvasFFI.swift: ${violations.join(", ")}`,
+    );
   });
 
   void it("contains unique manifest names and matches every C header symbol in Rust FFI", () => {

@@ -10,9 +10,44 @@ enum CanvasClientFFI {
     return String(cString: ptr)
   }
 
+  static func takeBytes(_ raw: UnsafeMutablePointer<UInt8>?, len: Int) -> Data? {
+    guard let ptr = raw, len > 0 else { return nil }
+    defer { canvas_free_bytes(ptr, len) }
+    return Data(bytes: ptr, count: len)
+  }
+
   static func decodeJSON<T: Decodable>(_ type: T.Type, from raw: UnsafeMutablePointer<CChar>?) -> T? {
-    guard let json = takeString(raw), let data = json.data(using: .utf8) else { return nil }
+    decodeJSON(type, from: takeString(raw))
+  }
+
+  static func decodeJSON<T: Decodable>(_ type: T.Type, from json: String?) -> T? {
+    guard let json, let data = json.data(using: .utf8) else { return nil }
     return try? JSONDecoder().decode(type, from: data)
+  }
+
+  static func withC<R>(_ s: String, _ fb: @autoclosure () -> R, _ body: (UnsafePointer<CChar>) -> R) -> R {
+    guard !s.utf8.contains(0) else { return fb() }
+    return s.withCString(body)
+  }
+
+  static func withOptC<R>(_ s: String?, _ fb: @autoclosure () -> R, _ body: (UnsafePointer<CChar>?) -> R) -> R {
+    guard let s else { return body(nil) }
+    guard !s.utf8.contains(0) else { return fb() }
+    return s.withCString(body)
+  }
+
+  static func withBytes<R>(_ d: Data, _ fb: @autoclosure () -> R, _ body: (UnsafePointer<UInt8>, Int) -> R) -> R {
+    d.withUnsafeBytes { buf in
+      guard let base = buf.bindMemory(to: UInt8.self).baseAddress else { return fb() }
+      return body(base, buf.count)
+    }
+  }
+
+  static func withDoubles<R>(_ v: [Double], _ fb: @autoclosure () -> R, _ body: (UnsafePointer<Double>, Int) -> R) -> R {
+    v.withUnsafeBufferPointer { buf in
+      guard let base = buf.baseAddress else { return fb() }
+      return body(base, buf.count)
+    }
   }
 
   static func styleSchemaJson() -> String {
@@ -72,4 +107,117 @@ enum CanvasClientFFI {
   ) -> Bool {
     canvas_toolbar3d_step_and_pack(spring, slot, ptr, dt, out)
   }
+}
+
+/// Safe non-owning Swift view over a Rust `CanvasHandle` (`crates/canvas-ffi`).
+struct CanvasHandleFFI {
+  let raw: OpaquePointer
+
+  init(_ raw: OpaquePointer) { self.raw = raw }
+  static func create(boardId: String) -> OpaquePointer? { CanvasClientFFI.withC(boardId, nil) { canvas_create($0) } }
+  static func destroy(_ handle: OpaquePointer) { canvas_destroy(handle) }
+  var needsRedraw: Bool { canvas_needs_redraw(raw) }
+  func takeNeedsRedraw() -> Bool { canvas_take_needs_redraw(raw) }
+  func prepareFrame(viewportW: Double, viewportH: Double) -> CanvasFrameView { canvas_prepare_frame(raw, viewportW, viewportH) }
+  func setToolMode(_ mode: UInt8) { canvas_set_tool_mode(raw, mode) }
+  func setPrimaryInputCoarse(_ coarse: Bool) { canvas_set_primary_input_coarse(raw, coarse) }
+  func setThemeDark(_ isDark: Bool) { canvas_set_theme_dark(raw, isDark) }
+  func registerFont(key: String, bytes: Data) -> Bool { CanvasClientFFI.withC(key, false) { p0 in CanvasClientFFI.withBytes(bytes, false) { p1, n1 in canvas_register_font(raw, p0, p1, n1) } } }
+  func toggleEraser() -> UInt8 { canvas_toggle_eraser(raw) }
+  func togglePreviousTool() -> UInt8 { canvas_toggle_previous_tool(raw) }
+  func selectPenPreset(_ index: UInt8) { canvas_select_pen_preset(raw, index) }
+  func setPenPresetWidth(index: UInt8, width: Float) { canvas_set_pen_preset_width(raw, index, width) }
+  func selectEraserPreset(_ index: UInt8) { canvas_select_eraser_preset(raw, index) }
+  func setEraserPresetRadius(index: UInt8, radius: Float) { canvas_set_eraser_preset_radius(raw, index, radius) }
+  func setEraserMode(_ mode: UInt8) { canvas_set_eraser_mode(raw, mode) }
+  func selectColor(_ index: Int) { canvas_select_color(raw, index) }
+  func addColorOklch(l: Float, c: Float, h: Float) -> Int { canvas_add_color_oklch(raw, l, c, h) }
+  func applyToolPrefsJson(prefsJson: String) -> Bool { CanvasClientFFI.withC(prefsJson, false) { p0 in canvas_apply_tool_prefs_json(raw, p0) } }
+  func toolPrefsJson() -> String { CanvasClientFFI.takeString(canvas_tool_prefs_json(raw)) ?? "{}" }
+  func pan(dx: Double, dy: Double) { canvas_pan(raw, dx, dy) }
+  func zoom(anchorX: Double, anchorY: Double, factor: Double) { canvas_zoom(raw, anchorX, anchorY, factor) }
+  func resetCamera() { canvas_reset_camera(raw) }
+  func pointerDown(x: Double, y: Double, tsMs: Double, pressure: Float) { canvas_pointer_down(raw, x, y, tsMs, pressure) }
+  func pointerMoveBatch(_ packedXyTsP: [Double]) { CanvasClientFFI.withDoubles(packedXyTsP, ()) { p0, n0 in canvas_pointer_move_batch(raw, p0, n0) } }
+  func pointerUp(x: Double, y: Double, tsMs: Double, pressure: Float) { canvas_pointer_up(raw, x, y, tsMs, pressure) }
+  func pointerCancel() { canvas_pointer_cancel(raw) }
+  func createCardCentered(viewportW: Double, viewportH: Double) -> Bool { canvas_create_card_centered(raw, viewportW, viewportH) }
+  func undo() -> Bool { canvas_undo(raw) }
+  func redo() -> Bool { canvas_redo(raw) }
+  func dispatchJson(commandJson: String) -> Bool { CanvasClientFFI.withC(commandJson, false) { p0 in canvas_dispatch_json(raw, p0) } }
+  func searchActionsJson(query: String, isApple: Bool) -> String { CanvasClientFFI.withC(query, "[]") { p0 in CanvasClientFFI.takeString(canvas_search_actions_json(raw, p0, isApple)) ?? "[]" } }
+  func runAction(actionId: String, viewportW: Double, viewportH: Double) -> UInt8 { CanvasClientFFI.withC(actionId, 0) { p0 in canvas_run_action(raw, p0, viewportW, viewportH) } }
+  func runActionWithSourceJson(actionId: String, source: UInt8, viewportW: Double, viewportH: Double) -> String { CanvasClientFFI.withC(actionId, #"{"effect":"ignored","handled":false,"prefs_changed":false,"toast":null}"#) { p0 in CanvasClientFFI.takeString(canvas_run_action_with_source_json(raw, p0, source, viewportW, viewportH)) ?? #"{"effect":"ignored","handled":false,"prefs_changed":false,"toast":null}"# } }
+  func handleKeyDown(key: String, code: String, mods: UInt8, nowMs: Double, viewportW: Double, viewportH: Double) -> UInt8 { CanvasClientFFI.withC(key, 0) { p0 in CanvasClientFFI.withC(code, 0) { p1 in canvas_handle_key_down(raw, p0, p1, mods, nowMs, viewportW, viewportH) } } }
+  func handleKeyDownJson(key: String, code: String, mods: UInt8, nowMs: Double, viewportW: Double, viewportH: Double) -> String { CanvasClientFFI.withC(key, #"{"handled":false,"effect":"ignored","action_id":null,"space_pan":null,"prefs_changed":false,"toast":null}"#) { p0 in CanvasClientFFI.withC(code, #"{"handled":false,"effect":"ignored","action_id":null,"space_pan":null,"prefs_changed":false,"toast":null}"#) { p1 in CanvasClientFFI.takeString(canvas_handle_key_down_json(raw, p0, p1, mods, nowMs, viewportW, viewportH)) ?? #"{"handled":false,"effect":"ignored","action_id":null,"space_pan":null,"prefs_changed":false,"toast":null}"# } } }
+  func handleKeyUp(code: String, nowMs: Double) -> UInt8 { CanvasClientFFI.withC(code, 0) { p0 in canvas_handle_key_up(raw, p0, nowMs) } }
+  func setReadOnly(_ readOnly: Bool) { canvas_set_read_only(raw, readOnly) }
+  func hitTestSelectionHandle(screenX: Double, screenY: Double) -> UInt8 { canvas_hit_test_selection_handle(raw, screenX, screenY) }
+  func resolveDoubleClickAtJson(screenX: Double, screenY: Double) -> String { CanvasClientFFI.takeString(canvas_resolve_double_click_at_json(raw, screenX, screenY)) ?? #"{"kind":"none"}"# }
+  func setClientIdentity(clientId: String, displayName: String, clientKind: String) { CanvasClientFFI.withC(clientId, ()) { p0 in CanvasClientFFI.withC(displayName, ()) { p1 in CanvasClientFFI.withC(clientKind, ()) { p2 in canvas_set_client_identity(raw, p0, p1, p2) } } } }
+  func syncConnected() { canvas_sync_connected(raw) }
+  func syncDisconnected() { canvas_sync_disconnected(raw) }
+  func drainSyncOutboxJson() -> String { CanvasClientFFI.takeString(canvas_drain_sync_outbox_json(raw)) ?? "[]" }
+  func receiveSyncMsgJson(msgJson: String) -> Bool { CanvasClientFFI.withC(msgJson, false) { p0 in canvas_receive_sync_msg_json(raw, p0) } }
+  func receiveSnapshotBin(_ ptr: Data) -> Bool { CanvasClientFFI.withBytes(ptr, false) { p0, n0 in canvas_receive_snapshot_bin(raw, p0, n0) } }
+  func exportSnapshotBin() -> Data? { var outLen = 0; return CanvasClientFFI.takeBytes(canvas_export_snapshot_bin(raw, &outLen), len: outLen) }
+  func lastSeenSeq() -> UInt64 { canvas_last_seen_seq(raw) }
+  func queuePresence(screenX: Double, screenY: Double, visible: Bool) { canvas_queue_presence(raw, screenX, screenY, visible) }
+  func stepPresence(_ dtSecs: Double) -> UInt8 { canvas_step_presence(raw, dtSecs) }
+  func remotePeersScreenJson() -> String { CanvasClientFFI.takeString(canvas_remote_peers_screen_json(raw)) ?? "[]" }
+  func beginEditingAt(screenX: Double, screenY: Double) -> String? { CanvasClientFFI.takeString(canvas_begin_editing_at(raw, screenX, screenY)) }
+  func endEditing() { canvas_end_editing(raw) }
+  func activeEditSessionJson() -> String? { CanvasClientFFI.takeString(canvas_active_edit_session_json(raw)) }
+  func applyTextSplice(nodeId: String, utf16Start: Int, utf16DeleteLen: Int, insertText: String, nextCaret: Int) -> Bool { CanvasClientFFI.withC(nodeId, false) { p0 in CanvasClientFFI.withC(insertText, false) { p1 in canvas_apply_text_splice(raw, p0, utf16Start, utf16DeleteLen, p1, nextCaret) } } }
+  func selectionOverlayJson() -> String { CanvasClientFFI.takeString(canvas_selection_overlay_json(raw)) ?? "{}" }
+  func setSelectionFont(_ font: String) { CanvasClientFFI.withC(font, ()) { p0 in canvas_set_selection_font(raw, p0) } }
+  func setSelectionAlign(_ align: String) { CanvasClientFFI.withC(align, ()) { p0 in canvas_set_selection_align(raw, p0) } }
+  func setSelectedTextSizing(_ sizing: String) { CanvasClientFFI.withC(sizing, ()) { p0 in canvas_set_selected_text_sizing(raw, p0) } }
+  func setSelectedTextSize(_ sizePx: Double) { canvas_set_selected_text_size(raw, sizePx) }
+  func adjustSelectionFontSize(_ deltaPx: Double) { canvas_adjust_selection_font_size(raw, deltaPx) }
+  func setSelectionInkColor(l: Float, c: Float, h: Float) { canvas_set_selection_ink_color(raw, l, c, h) }
+  func adjustSelectionInkWidth(_ delta: Float) { canvas_adjust_selection_ink_width(raw, delta) }
+  func visibleSectionsJson(viewportW: Double, viewportH: Double) -> String { CanvasClientFFI.takeString(canvas_visible_sections_json(raw, viewportW, viewportH)) ?? "[]" }
+  func setSectionTitle(nodeId: String, title: String) -> Bool { CanvasClientFFI.withC(nodeId, false) { p0 in CanvasClientFFI.withC(title, false) { p1 in canvas_set_section_title(raw, p0, p1) } } }
+  func setEditingSection(_ nodeId: String?) { CanvasClientFFI.withOptC(nodeId, ()) { p0 in canvas_set_editing_section(raw, p0) } }
+  func setSelectionSectionFill(l: Float, c: Float, h: Float) { canvas_set_selection_section_fill(raw, l, c, h) }
+  func setSelectionConnectorColor(l: Float, c: Float, h: Float) { canvas_set_selection_connector_color(raw, l, c, h) }
+  func adjustSelectionConnectorWidth(_ delta: Float) { canvas_adjust_selection_connector_width(raw, delta) }
+  func setSelectionConnectorCaps(startCap: String, endCap: String) { CanvasClientFFI.withC(startCap, ()) { p0 in CanvasClientFFI.withC(endCap, ()) { p1 in canvas_set_selection_connector_caps(raw, p0, p1) } } }
+  func cycleSelectionConnectorCaps() { canvas_cycle_selection_connector_caps(raw) }
+  func visibleConnectorsJson(viewportW: Double, viewportH: Double) -> String { CanvasClientFFI.takeString(canvas_visible_connectors_json(raw, viewportW, viewportH)) ?? "[]" }
+  func setConnectorLabel(nodeId: String, label: String) -> Bool { CanvasClientFFI.withC(nodeId, false) { p0 in CanvasClientFFI.withC(label, false) { p1 in canvas_set_connector_label(raw, p0, p1) } } }
+  func setEditingConnector(_ nodeId: String?) { CanvasClientFFI.withOptC(nodeId, ()) { p0 in canvas_set_editing_connector(raw, p0) } }
+  func hitTestConnectorAt(screenX: Double, screenY: Double) -> String? { CanvasClientFFI.takeString(canvas_hit_test_connector_at(raw, screenX, screenY)) }
+  func prepareContextMenuAtJson(screenX: Double, screenY: Double, isApple: Bool) -> String { CanvasClientFFI.takeString(canvas_prepare_context_menu_at_json(raw, screenX, screenY, isApple)) ?? "[]" }
+  func pointerDownUnified(x: Double, y: Double, tsMs: Double, pressure: Float, mods: UInt8, forcePan: Bool) { canvas_pointer_down_unified(raw, x, y, tsMs, pressure, mods, forcePan) }
+  func pointerMoveUnifiedBatch(packedXyTsP: [Double], mods: UInt8) { CanvasClientFFI.withDoubles(packedXyTsP, ()) { p0, n0 in canvas_pointer_move_unified_batch(raw, p0, n0, mods) } }
+  func pointerUpUnified(x: Double, y: Double, tsMs: Double, pressure: Float) { canvas_pointer_up_unified(raw, x, y, tsMs, pressure) }
+  func pointerHoverUnified(screenX: Double, screenY: Double, mods: UInt8) { canvas_pointer_hover_unified(raw, screenX, screenY, mods) }
+  func setDpr(_ dpr: Double) { canvas_set_dpr(raw, dpr) }
+  func setHtmlInCanvasEnabled(_ enabled: Bool) { canvas_set_html_in_canvas_enabled(raw, enabled) }
+  func setMediaAssetStatus(sha256: String, hasPageIndex: Bool, pageIndex: UInt32, status: String) { CanvasClientFFI.withC(sha256, ()) { p0 in CanvasClientFFI.withC(status, ()) { p1 in canvas_set_media_asset_status(raw, p0, hasPageIndex, pageIndex, p1) } } }
+  func imageAssetsJson() -> String { CanvasClientFFI.takeString(canvas_image_assets_json(raw)) ?? "[]" }
+  func imageAssetDataUrl(_ textureId: UInt32) -> String? { CanvasClientFFI.takeString(canvas_image_asset_data_url(raw, textureId)) }
+  func inspectViewportJson() -> String { CanvasClientFFI.takeString(canvas_inspect_viewport_json(raw)) ?? "{}" }
+  func semanticTreeJson() -> String { CanvasClientFFI.takeString(canvas_semantic_tree_json(raw)) ?? #"{"reading_order":[]}"# }
+  func semanticHash() -> UInt64 { canvas_semantic_hash(raw) }
+  func frameOverlayFlags() -> UInt32 { canvas_frame_overlay_flags(raw) }
+  func visibleWidgetsJson(viewportW: Double, viewportH: Double) -> String { CanvasClientFFI.takeString(canvas_visible_widgets_json(raw, viewportW, viewportH)) ?? "[]" }
+  func widgetHtml(_ nodeId: String) -> String? { CanvasClientFFI.withC(nodeId, nil) { p0 in CanvasClientFFI.takeString(canvas_widget_html(raw, p0)) } }
+  func activeWidgetSessionJson() -> String? { CanvasClientFFI.takeString(canvas_active_widget_session_json(raw)) }
+  func beginWidgetInteraction(_ nodeId: String) -> String? { CanvasClientFFI.withC(nodeId, nil) { p0 in CanvasClientFFI.takeString(canvas_begin_widget_interaction(raw, p0)) } }
+  func beginWidgetInteractionAt(worldX: Double, worldY: Double) -> String? { CanvasClientFFI.takeString(canvas_begin_widget_interaction_at(raw, worldX, worldY)) }
+  func endWidgetInteraction() { canvas_end_widget_interaction(raw) }
+  func setWidgetTitle(nodeId: String, title: String) -> Bool { CanvasClientFFI.withC(nodeId, false) { p0 in CanvasClientFFI.withC(title, false) { p1 in canvas_set_widget_title(raw, p0, p1) } } }
+  func setEditingWidget(_ nodeId: String?) { CanvasClientFFI.withOptC(nodeId, ()) { p0 in canvas_set_editing_widget(raw, p0) } }
+  func createWidgetJson(specJson: String) -> String? { CanvasClientFFI.withC(specJson, nil) { p0 in CanvasClientFFI.takeString(canvas_create_widget_json(raw, p0)) } }
+  func createMediaJson(specJson: String) -> String? { CanvasClientFFI.withC(specJson, nil) { p0 in CanvasClientFFI.takeString(canvas_create_media_json(raw, p0)) } }
+  func updateWidgetState(nodeId: String, stateJson: String, summary: String?) -> Bool { CanvasClientFFI.withC(nodeId, false) { p0 in CanvasClientFFI.withC(stateJson, false) { p1 in CanvasClientFFI.withOptC(summary, false) { p2 in canvas_update_widget_state(raw, p0, p1, p2) } } } }
+  func updateWidgetRuntime(nodeId: String, snapshotDataUrl: String?, errorMessage: String?) -> Bool { CanvasClientFFI.withC(nodeId, false) { p0 in CanvasClientFFI.withOptC(snapshotDataUrl, false) { p1 in CanvasClientFFI.withOptC(errorMessage, false) { p2 in canvas_update_widget_runtime(raw, p0, p1, p2) } } } }
+  func pendingOcrStrokesJson() -> String { CanvasClientFFI.takeString(canvas_pending_ocr_strokes_json(raw)) ?? "[]" }
+  func pendingOcrCount() -> Int { canvas_pending_ocr_count(raw) }
+  func pendingOcrStrokesLimitedJson(_ maxStrokes: Int) -> String { CanvasClientFFI.takeString(canvas_pending_ocr_strokes_limited_json(raw, maxStrokes)) ?? "[]" }
+  func applyInkOcrJson(payloadJson: String) -> Bool { CanvasClientFFI.withC(payloadJson, false) { p0 in canvas_apply_ink_ocr_json(raw, p0) } }
+  func applyInkOcrBatchJson(payloadJson: String) -> Int { CanvasClientFFI.withC(payloadJson, 0) { p0 in canvas_apply_ink_ocr_batch_json(raw, p0) } }
 }
