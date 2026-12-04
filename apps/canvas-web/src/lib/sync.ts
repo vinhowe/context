@@ -7,7 +7,7 @@ import {
   type SnapshotCacheAdapter,
 } from "./sync-hydrate.ts";
 import type { CanvasBridge } from "#lib/wasm/bridge";
-import { getCanvasClientDelegates } from "./wasm/client-delegates.ts";
+import { requireCanvasClientDelegates } from "./wasm/client-delegates.ts";
 import { dismissAgentTurn, extractAgentTurnFromSyncMsg, notifyAgentTurnCommitted } from "./agent-turn-state.ts";
 import { canvasApiUrl, canvasWsUrl } from "./host-config.ts";
 
@@ -39,42 +39,18 @@ const PRESENCE_THROTTLE_MS = 33;
 const PRESENCE_DEADBAND_PX = 1.5;
 const INITIAL_BACKOFF_MS = 500;
 const MAX_BACKOFF_MS = 8_000;
-const CLOSE_CODE_EXPIRED = 4001;
-const CLOSE_CODE_REVOKED = 4003;
-const CLOSE_CODE_BOARD_DELETED = 4004;
 
 function extractBoardMetaTitle(raw: string): string | null {
-  const wasmExtract = getCanvasClientDelegates().extractBoardMetaTitle;
-  if (wasmExtract) return wasmExtract(raw) ?? null;
-  if (!raw.includes('"board_meta"')) return null;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== "object" || parsed === null) return null;
-    const rec = parsed as { type?: unknown; title?: unknown };
-    if (rec.type !== "board_meta" || typeof rec.title !== "string") return null;
-    const trimmed = rec.title.trim();
-    return trimmed.length > 0 ? trimmed : null;
-  } catch {
-    return null;
-  }
+  return requireCanvasClientDelegates().extractBoardMetaTitle(raw) ?? null;
 }
 
 function classifyCloseDisposition(code: number): number {
-  const wasmClassify = getCanvasClientDelegates().classifySyncCloseCode;
-  if (wasmClassify) return wasmClassify(code);
-  if (code === CLOSE_CODE_EXPIRED) return 1;
-  if (code === CLOSE_CODE_REVOKED) return 2;
-  if (code === CLOSE_CODE_BOARD_DELETED) return 3;
-  return 0;
+  return requireCanvasClientDelegates().classifySyncCloseCode(code);
 }
 
 function isTerminalAuthHttp(status: number): boolean {
-  const wasmClassify = getCanvasClientDelegates().classifySyncHttpStatus;
-  if (wasmClassify) {
-    const d = wasmClassify(status);
-    return d === 1 || d === 2;
-  }
-  return status === 401 || status === 403;
+  const d = requireCanvasClientDelegates().classifySyncHttpStatus(status);
+  return d === 1 || d === 2;
 }
 
 function createSessionClientId(): string {

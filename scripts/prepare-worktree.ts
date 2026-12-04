@@ -74,5 +74,16 @@ function hydrateSubmoduleInWorktree(): void {
   rmSync(join(ROOT, "node_modules/.cache/eslint"), { recursive: true, force: true });
 }
 
+function linkWasmPkgInWorktree(): void {
+  const mainRoot = mainCheckoutRoot();
+  if (!mainRoot) return;
+  const srcPkg = join(mainRoot, "crates/canvas-wasm/pkg");
+  const dstPkg = join(ROOT, "crates/canvas-wasm/pkg");
+  if (existsSync(join(srcPkg, "canvas_wasm_bg.wasm")) && !existsSync(dstPkg)) {
+    symlinkSync(srcPkg, dstPkg, "dir");
+  }
+}
+
 configureHooks();
 hydrateSubmoduleInWorktree();
+linkWasmPkgInWorktree();

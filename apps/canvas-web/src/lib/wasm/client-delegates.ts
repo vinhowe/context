@@ -1,22 +1,27 @@
 /**
- * Runtime delegate registry populated once `ensureCanvasWasm()` initializes `$canvas-wasm`.
- * Keeps pure Node unit tests CI-compatible without requiring a prebuilt `crates/canvas-wasm/pkg`,
- * while ensuring browser runtime executes the canonical Rust `canvas-client` implementations.
+ * Runtime delegate registry populated once `ensureCanvasWasm()` (browser) or
+ * `node-preload.ts` (Node test runner) initializes `canvas-wasm`.
+ * All pure client logic lives canonically in Rust `crates/canvas-client` with zero TS fallback copies.
  */
 export interface CanvasClientDelegates {
-  readonly isSafeWidgetSnapshotUrl?: ((url: string) => boolean) | undefined;
-  readonly buildWidgetSrcdocJson?: ((specJson: string) => string) | undefined;
-  readonly parseWidgetPostMessageJson?: ((rawJson: string) => string) | undefined;
-  readonly extractBoardMetaTitle?: ((raw: string) => string | undefined) | undefined;
-  readonly extractAgentTurnJson?: ((raw: string) => string) | undefined;
-  readonly classifySyncCloseCode?: ((code: number) => number) | undefined;
-  readonly classifySyncHttpStatus?: ((status: number) => number) | undefined;
-  readonly computeLiveWidgetSliceJson?: ((requestJson: string) => string) | undefined;
+  readonly isSafeWidgetSnapshotUrl: (url: string) => boolean;
+  readonly buildWidgetSrcdocJson: (specJson: string) => string;
+  readonly parseWidgetPostMessageJson: (rawJson: string) => string;
+  readonly extractBoardMetaTitle: (raw: string) => string | undefined;
+  readonly extractAgentTurnJson: (raw: string) => string;
+  readonly classifySyncCloseCode: (code: number) => number;
+  readonly classifySyncHttpStatus: (status: number) => number;
+  readonly computeLiveWidgetSliceJson: (requestJson: string) => string;
 }
 
-let activeDelegates: CanvasClientDelegates = {};
+let activeDelegates: CanvasClientDelegates | null = null;
 
-export function getCanvasClientDelegates(): CanvasClientDelegates {
+export function requireCanvasClientDelegates(): CanvasClientDelegates {
+  if (!activeDelegates) {
+    throw new Error(
+      "canvas-wasm client delegates not initialized (call ensureCanvasWasm() in browser or preload via node-preload.ts)",
+    );
+  }
   return activeDelegates;
 }
 

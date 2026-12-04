@@ -1,4 +1,4 @@
-import { getCanvasClientDelegates } from "./client-delegates.ts";
+import { requireCanvasClientDelegates } from "./client-delegates.ts";
 
 export interface VisibleWidget {
   node_id: string;
@@ -50,15 +50,6 @@ export type WidgetPostMessage =
   | { type: "snapshot"; dataUrl: string }
   | { type: "error"; message: string };
 
-const MAX_WIDGET_SNAPSHOT_BYTES = 512 * 1024;
-const MAX_WIDGET_STATE_BYTES = 256 * 1024;
-const MAX_WIDGET_ERROR_CHARS = 240;
-const UTF8_ENCODER = new TextEncoder();
-
-function utf8ByteLength(raw: string): number {
-  return UTF8_ENCODER.encode(raw).byteLength;
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -76,128 +67,9 @@ function asFiniteNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-const SAFE_RASTER_HEADERS = new Set([
-  "data:image/png;base64",
-  "data:image/jpeg;base64",
-  "data:image/webp;base64",
-  "data:image/avif;base64",
-]);
-const EVENT_HANDLER_ATTR_RE = /(?:^|[^a-z0-9_-])on[a-z]+\s*=/i;
-
-function safePercentDecode(raw: string): string {
-  try {
-    return decodeURIComponent(raw);
-  } catch {
-    return raw.replace(/%[0-9a-f]{2}/gi, (hex) => String.fromCharCode(Number.parseInt(hex.slice(1), 16)));
-  }
-}
-
-const BLOCKED_SVG_TOKENS = [
-  "<script",
-  "<foreignobject",
-  "<iframe",
-  "<object",
-  "<embed",
-  "<use",
-  "<set",
-  "<animate",
-  "xmlns:",
-  "&#",
-  "javascript:",
-  "vbscript:",
-  "data:text/html",
-  "text/html",
-];
-
-const XML_NS_PREFIX_TAG_RE = /<\/?[a-z0-9_-]+:/i;
-
-function isSafeSvgFragment(lower: string): boolean {
-  return (
-    !BLOCKED_SVG_TOKENS.some((token) => lower.includes(token)) &&
-    !XML_NS_PREFIX_TAG_RE.test(lower) &&
-    !EVENT_HANDLER_ATTR_RE.test(lower)
-  );
-}
-
-function isSafeInlineSvgHeader(headerLower: string): boolean {
-  const parts = headerLower.split(";").map((part) => part.trim());
-  if (parts[0] !== "data:image/svg+xml") return false;
-  return parts.slice(1).every((param) => !param.includes("base64") && (param === "charset=utf-8" || param === "utf8"));
-}
-
-function hasSafeSvgPayload(payload: string): boolean {
-  if (!isSafeSvgFragment(payload.toLowerCase())) return false;
-  let cur = payload;
-  for (let pass = 0; pass < 3; pass += 1) {
-    const next = safePercentDecode(cur);
-    if (next === cur) break;
-    if (!isSafeSvgFragment(next.toLowerCase())) return false;
-    cur = next;
-  }
-  return true;
-}
-
 /** Validate that a widget snapshot data URL is a safe, bounded PNG/JPEG/WEBP or non-script inline SVG payload. */
 export function isSafeImageDataUrl(url: string): boolean {
-  const wasmCheck = getCanvasClientDelegates().isSafeWidgetSnapshotUrl;
-  if (wasmCheck) return wasmCheck(url);
-  if (url.length === 0 || utf8ByteLength(url) > MAX_WIDGET_SNAPSHOT_BYTES) {
-    return false;
-  }
-  const comma = url.indexOf(",");
-  if (comma <= 0 || comma === url.length - 1) {
-    return false;
-  }
-  const headerLower = url.slice(0, comma).toLowerCase();
-  const payload = url.slice(comma + 1);
-  if (SAFE_RASTER_HEADERS.has(headerLower)) {
-    return /^[A-Za-z0-9+/=]+$/.test(payload);
-  }
-  return isSafeInlineSvgHeader(headerLower) && hasSafeSvgPayload(payload);
-}
-
-function parseStateObjectJson(value: unknown): string | null {
-  if (value === undefined || typeof value === "function" || typeof value === "symbol") return null;
-  try {
-    const encoded = JSON.stringify(value);
-    return typeof encoded === "string" && utf8ByteLength(encoded) <= MAX_WIDGET_STATE_BYTES ? encoded : null;
-  } catch {
-    return null;
-  }
-}
-
-function extractWidgetStateJson(raw: Record<string, unknown>): string | null {
-  const rawStateJson = asString(raw.stateJson);
-  if (rawStateJson === null) return parseStateObjectJson(raw.state);
-  if (utf8ByteLength(rawStateJson) > MAX_WIDGET_STATE_BYTES) return null;
-  try {
-    JSON.parse(rawStateJson);
-    return rawStateJson;
-  } catch {
-    return null;
-  }
-}
-
-function parseStatePostMessage(raw: Record<string, unknown>): WidgetPostMessage | null {
-  const stateJson = extractWidgetStateJson(raw);
-  if (stateJson === null) return null;
-  const summaryTrimmed = asString(raw.summary)?.trim() ?? "";
-  const summary = summaryTrimmed.length > 0 ? summaryTrimmed : undefined;
-  return { type: "widgetState", stateJson, summary };
-}
-
-function parseErrorPostMessage(raw: Record<string, unknown>): WidgetPostMessage {
-  const msg = asString(raw.message)?.trim() ?? "";
-  const message = msg.length > 0 ? Array.from(msg).slice(0, MAX_WIDGET_ERROR_CHARS).join("") : "Widget runtime error";
-  return { type: "error", message };
-}
-
-function parseSnapshotOrErrorMessage(kind: string, raw: Record<string, unknown>): WidgetPostMessage | null {
-  if (kind === "snapshot") {
-    const dataUrl = asString(raw.dataUrl);
-    return dataUrl !== null && isSafeImageDataUrl(dataUrl) ? { type: "snapshot", dataUrl } : null;
-  }
-  return kind === "error" ? parseErrorPostMessage(raw) : null;
+  return requireCanvasClientDelegates().isSafeWidgetSnapshotUrl(url);
 }
 
 function pickStateMessageWireFields(kind: string, raw: Record<string, unknown>): Record<string, unknown> {
@@ -219,11 +91,11 @@ function pickWidgetMessageWireFields(kind: string, raw: Record<string, unknown>)
   return { type: kind };
 }
 
-function parseWidgetPostMessageViaWasm(
-  kind: string,
-  raw: Record<string, unknown>,
-  wasmParse: (rawJson: string) => string,
-): WidgetPostMessage | null {
+/** Parse and validate an untrusted `postMessage` payload from a sandboxed widget iframe via canonical Rust `canvas-client`. */
+export function parseWidgetPostMessage(raw: unknown): WidgetPostMessage | null {
+  if (!isRecord(raw)) return null;
+  const kind = asString(raw.type);
+  if (kind === null) return null;
   let encoded: string;
   try {
     encoded = JSON.stringify(pickWidgetMessageWireFields(kind, raw));
@@ -231,7 +103,9 @@ function parseWidgetPostMessageViaWasm(
     return null;
   }
   try {
-    const parsed = JSON.parse(wasmParse(encoded)) as WidgetPostMessage | null;
+    const parsed = JSON.parse(
+      requireCanvasClientDelegates().parseWidgetPostMessageJson(encoded),
+    ) as WidgetPostMessage | null;
     if (parsed?.type === "widgetState") {
       return { type: "widgetState", stateJson: parsed.stateJson, summary: parsed.summary };
     }
@@ -239,18 +113,6 @@ function parseWidgetPostMessageViaWasm(
   } catch {
     return null;
   }
-}
-
-/** Parse and validate an untrusted `postMessage` payload from a sandboxed widget iframe. */
-export function parseWidgetPostMessage(raw: unknown): WidgetPostMessage | null {
-  if (!isRecord(raw)) return null;
-  const kind = asString(raw.type);
-  if (kind === null) return null;
-  const wasmParse = getCanvasClientDelegates().parseWidgetPostMessageJson;
-  if (wasmParse) return parseWidgetPostMessageViaWasm(kind, raw, wasmParse);
-  if (kind === "ready") return { type: "ready" };
-  if (kind === "widgetState" || kind === "state") return parseStatePostMessage(raw);
-  return parseSnapshotOrErrorMessage(kind, raw);
 }
 
 interface WidgetStrings {

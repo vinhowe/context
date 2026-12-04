@@ -1,6 +1,6 @@
 import { showCanvasToast } from "./canvas-toast-state.ts";
 import { canvasApiUrl } from "./host-config.ts";
-import { getCanvasClientDelegates } from "./wasm/client-delegates.ts";
+import { requireCanvasClientDelegates } from "./wasm/client-delegates.ts";
 
 export interface ActiveAgentTurn {
   readonly boardId: string;
@@ -27,39 +27,18 @@ function clearTimer(): void {
   }
 }
 
-function extractAgentTurnViaWasm(
-  raw: string,
-  wasmExtract: (input: string) => string,
-): { turnId: string; opCount: number } | null {
+/** Fast-path extractor for incoming `SyncServerMsg::Committed` / `TextUpdate` frames carrying an `agent_turn`. */
+export function extractAgentTurnFromSyncMsg(raw: string): { turnId: string; opCount: number } | null {
+  if (!raw.includes('"agent_turn"')) return null;
   try {
-    const res = JSON.parse(wasmExtract(raw)) as { turn_id: string; op_count: number } | null;
+    const res = JSON.parse(requireCanvasClientDelegates().extractAgentTurnJson(raw)) as {
+      turn_id: string;
+      op_count: number;
+    } | null;
     return res ? { turnId: res.turn_id, opCount: res.op_count } : null;
   } catch {
     return null;
   }
-}
-
-function extractAgentTurnFallback(raw: string): { turnId: string; opCount: number } | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw) as unknown;
-  } catch {
-    return null;
-  }
-  if (typeof parsed !== "object" || parsed === null) return null;
-  const rec = parsed as Record<string, unknown>;
-  if (rec.type !== "committed" && rec.type !== "text_update") return null;
-  const turn = rec.agent_turn;
-  if (typeof turn !== "string" || turn.trim().length === 0) return null;
-  const opsLen = Array.isArray(rec.ops) ? Math.max(1, rec.ops.length) : 1;
-  return { turnId: turn, opCount: opsLen };
-}
-
-/** Fast-path extractor for incoming `SyncServerMsg::Committed` / `TextUpdate` frames carrying an `agent_turn`. */
-export function extractAgentTurnFromSyncMsg(raw: string): { turnId: string; opCount: number } | null {
-  if (!raw.includes('"agent_turn"')) return null;
-  const wasmExtract = getCanvasClientDelegates().extractAgentTurnJson;
-  return wasmExtract ? extractAgentTurnViaWasm(raw, wasmExtract) : extractAgentTurnFallback(raw);
 }
 
 /** Subscribe to active undoable AI agent turn notifications; returns an unsubscribe callback. */

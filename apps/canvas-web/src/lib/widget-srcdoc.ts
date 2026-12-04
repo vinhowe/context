@@ -1,4 +1,4 @@
-import { getCanvasClientDelegates } from "./wasm/client-delegates.ts";
+import { requireCanvasClientDelegates } from "./wasm/client-delegates.ts";
 import { buildCanvasCaptureScaleShimSnippet } from "./widget-canvas-capture-shim.ts";
 
 export const WIDGET_CSP =
@@ -41,25 +41,6 @@ function escapeHtml(raw: string): string {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
-}
-
-function escapeInlineJson(raw: string): string {
-  return raw
-    .replaceAll("&", "\\u0026")
-    .replaceAll("<", "\\u003c")
-    .replaceAll(">", "\\u003e")
-    .replaceAll("\u2028", "\\u2028")
-    .replaceAll("\u2029", "\\u2029");
-}
-
-function normalizeStateJson(stateJson: string): string {
-  try {
-    const parsed: unknown = JSON.parse(stateJson);
-    const reserialized = JSON.stringify(parsed);
-    return typeof reserialized === "string" ? escapeInlineJson(reserialized) : "{}";
-  } catch {
-    return "{}";
-  }
 }
 
 function nonEmptyOr(raw: string | null | undefined, fallback: string): string {
@@ -170,100 +151,20 @@ export function sanitizeRestingWidgetHtml(rawHtml: string): string {
   return sanitizeRestingHtmlFallback(rawHtml);
 }
 
-function buildWheelForwardSnippet(): string {
-  return (
-    'var wheelOwner="";var wheelTimer=null;' +
-    "function canScrollEl(el,dx,dy){var st=getComputedStyle(el);" +
-    "if(dy&&/(auto|scroll|overlay)/.test(st.overflowY)&&el.scrollHeight>el.clientHeight+1){" +
-    "if((dy<0&&el.scrollTop>0)||(dy>0&&el.scrollTop+el.clientHeight<el.scrollHeight-1))return true;}" +
-    "if(dx&&/(auto|scroll|overlay)/.test(st.overflowX)&&el.scrollWidth>el.clientWidth+1){" +
-    "if((dx<0&&el.scrollLeft>0)||(dx>0&&el.scrollLeft+el.clientWidth<el.scrollWidth-1))return true;}return false;}" +
-    "function canScrollAncestor(t,dx,dy){var el=t&&t.nodeType===1?t:t&&t.parentElement;while(el){if(canScrollEl(el,dx,dy))return true;el=el.parentElement;}return false;}" +
-    'function sendWheel(ev){ev.preventDefault();post({type:"widgetWheel",x:ev.clientX,y:ev.clientY,dx:ev.deltaX,dy:ev.deltaY,mode:ev.deltaMode||0,ctrl:!!ev.ctrlKey,meta:!!ev.metaKey,shift:!!ev.shiftKey});}' +
-    "function onWheelFallback(ev){if(ev.defaultPrevented)return;" +
-    'if(wheelTimer!==null)clearTimeout(wheelTimer);wheelTimer=setTimeout(function(){wheelOwner="";wheelTimer=null;},150);' +
-    "if(ev.ctrlKey||ev.metaKey){sendWheel(ev);return;}" +
-    'if(wheelOwner==="widget")return;' +
-    'if(wheelOwner===""){if(canScrollAncestor(ev.target,ev.deltaX,ev.deltaY)){wheelOwner="widget";return;}wheelOwner="canvas";}' +
-    "sendWheel(ev);}" +
-    'function attachWheelFallback(){window.addEventListener("wheel",onWheelFallback,{passive:false});}'
-  );
-}
-
-function buildPointerForwardSnippet(): string {
-  return (
-    "var lastPtrMs=0;" +
-    'window.addEventListener("pointermove",function(ev){var now=Date.now();if(now-lastPtrMs<33)return;lastPtrMs=now;post({type:"widgetPointer",x:ev.clientX,y:ev.clientY});},{passive:true,capture:true});'
-  );
-}
-
-function buildRafCapSnippet(maxFps?: number): string {
-  if (typeof maxFps !== "number" || !Number.isFinite(maxFps) || maxFps <= 0) return "";
-  const initialFps = Math.min(1000, Math.max(1, Math.round(maxFps)));
-  return (
-    `var origRaf=window.requestAnimationFrame;var origCaf=window.cancelAnimationFrame;` +
-    `var capMinGap=Math.max(0,1000/${initialFps}-1.5);var capLast=0;var capNextId=1;var capNativeId=0;var capQ={};var capSize=0;` +
-    `function setRafCap(hz){if(typeof hz==="number"&&isFinite(hz)&&hz>0){capMinGap=Math.max(0,1000/hz-1.5);}}` +
-    `function capFlush(ts){capNativeId=0;if(capSize===0)return;` +
-    `if(capMinGap>0&&capLast>0&&ts-capLast<capMinGap){capNativeId=origRaf.call(window,capFlush);return;}` +
-    `capLast=ts;var batch=capQ;capQ={};capSize=0;` +
-    `for(var k in batch){if(Object.prototype.hasOwnProperty.call(batch,k)){try{batch[k](ts);}catch(err){setTimeout(function(){throw err;},0);}}}}` +
-    `if(typeof origRaf==="function"){` +
-    `window.requestAnimationFrame=function(cb){var id=capNextId++;capQ[id]=cb;capSize++;if(capNativeId===0){capNativeId=origRaf.call(window,capFlush);}return id;};` +
-    `window.cancelAnimationFrame=function(id){if(Object.prototype.hasOwnProperty.call(capQ,id)){delete capQ[id];capSize--;if(capSize===0&&capNativeId!==0&&typeof origCaf==="function"){origCaf.call(window,capNativeId);capNativeId=0;}}};}`
-  );
-}
-
-function buildBootstrapScript(args: BuildWidgetSrcdocArgs): string {
-  const safeId = escapeInlineJson(JSON.stringify(args.widgetId));
-  const safeState = normalizeStateJson(args.stateJson);
-  const rafCap = buildRafCapSnippet(args.maxFps);
-  const canvasShim = args.shimCanvasCaptureScale ? buildCanvasCaptureScaleShimSnippet() : "";
-  const rafReady = rafCap ? "origRaf" : "requestAnimationFrame";
-  const frameRateHandler = rafCap
-    ? 'if(ev.data.type==="widgetFrameRate"&&ev.source===window.parent){setRafCap(ev.data.maxFps);return;}'
-    : "";
-  return (
-    `<script>(function(){var bootFailed=false;var stateListeners=[];window.__WIDGET_ID__=${safeId};window.__WIDGET_STATE__=${safeState};` +
-    'function post(p){try{window.parent.postMessage(p,"*");}catch(_e){}}' +
-    rafCap +
-    canvasShim +
-    buildWheelForwardSnippet() +
-    buildPointerForwardSnippet() +
-    'function applyExternalState(s){window.__WIDGET_STATE__=s;for(var i=0;i<stateListeners.length;i++){try{stateListeners[i](s);}catch(_e){}}try{window.dispatchEvent(new CustomEvent("widgetStateUpdate",{detail:s}));}catch(_e){}}' +
-    'window.widgetBridge={setState:function(s,sum){post({type:"widgetState",state:s,summary:sum});},onStateUpdate:function(fn){if(typeof fn==="function"){stateListeners.push(fn);}},reportSnapshot:function(u){post({type:"snapshot",dataUrl:u});},reportError:function(m){bootFailed=true;post({type:"error",message:String(m||"Widget error")});}};' +
-    'window.addEventListener("error",function(ev){bootFailed=true;post({type:"error",message:(ev&&ev.message)||"Widget script error"});});' +
-    'window.addEventListener("unhandledrejection",function(ev){bootFailed=true;var r=ev&&ev.reason;post({type:"error",message:r?String(r.message||r):"Unhandled rejection"});});' +
-    `window.addEventListener("message",function(ev){if(!ev||!ev.data)return;${frameRateHandler}if(ev.data.type==="widgetStateUpdate"&&ev.source===window.parent){applyExternalState(ev.data.state);return;}if(ev.data.type!=="captureSnapshot")return;var svg=document.querySelector("svg");if(svg&&typeof XMLSerializer!=="undefined"){var xml=new XMLSerializer().serializeToString(svg);if(xml.toLowerCase().indexOf("<script")===-1){post({type:"snapshot",dataUrl:"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(xml)});}}});` +
-    `function notifyReady(){setTimeout(attachWheelFallback,0);if(bootFailed)return;var sent=false;function emit(){if(sent||bootFailed)return;sent=true;post({type:"ready"});}if(typeof ${rafReady}==="function"&&document.visibilityState!=="hidden"){${rafReady}(function(){${rafReady}(emit);});setTimeout(emit,250);}else{setTimeout(emit,0);}}` +
-    'if(document.readyState==="loading"){window.addEventListener("DOMContentLoaded",notifyReady);}else{notifyReady();}' +
-    "})();</script>"
-  );
-}
-
 /** Build an offline-safe, CSP-locked HTML5 `srcdoc` document for a single sandboxed interactive widget. */
 export function buildWidgetSrcdoc(args: BuildWidgetSrcdocArgs): string {
-  const wasmBuild = getCanvasClientDelegates().buildWidgetSrcdocJson;
-  if (wasmBuild) {
-    const out = wasmBuild(
-      JSON.stringify({
-        host: "web",
-        widget_id: args.widgetId,
-        title: args.title ?? null,
-        html: args.html,
-        state_json: args.stateJson,
-        is_dark: args.isDark ?? null,
-        max_fps: args.maxFps ?? null,
-        extra_bootstrap_js: args.shimCanvasCaptureScale ? buildCanvasCaptureScaleShimSnippet() : null,
-      }),
-    );
-    if (out.length > 0) return out;
-  }
-  const titleText = escapeHtml(nonEmptyOr(args.title, "Widget"));
-  const bodyHtml = args.html.trim().length > 0 ? args.html : `<div class="empty">${titleText}</div>`;
-  const bootstrap = buildBootstrapScript(args);
-  const themeAttr = args.isDark === undefined ? "" : ` data-theme="${args.isDark ? "dark" : "light"}"`;
-  return `<!doctype html><html lang="en"${themeAttr}><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${WIDGET_CSP}"><title>${titleText}</title><style>${WIDGET_THEME_CSS}</style>${bootstrap}</head><body>${bodyHtml}</body></html>`;
+  return requireCanvasClientDelegates().buildWidgetSrcdocJson(
+    JSON.stringify({
+      host: "web",
+      widget_id: args.widgetId,
+      title: args.title ?? null,
+      html: args.html,
+      state_json: args.stateJson,
+      is_dark: args.isDark ?? null,
+      max_fps: args.maxFps ?? null,
+      extra_bootstrap_js: args.shimCanvasCaptureScale ? buildCanvasCaptureScaleShimSnippet() : null,
+    }),
+  );
 }
 
 /** Build a scriptless, CSP-locked `srcdoc` document for resting WebGPU HTML-in-Canvas compositing. */

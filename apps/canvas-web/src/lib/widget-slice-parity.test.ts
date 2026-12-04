@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
-import { pathToFileURL } from "node:url";
 import {
   computeLiveDrawableSlice,
   type LiveDrawableSlice,
@@ -20,7 +19,6 @@ import {
   MOD_SHIFT,
 } from "./pointer-modifiers.ts";
 import { MultiTouchTracker } from "./touch-gesture.ts";
-import { type CanvasClientDelegates, registerCanvasClientDelegates } from "./wasm/client-delegates.ts";
 import type { VisibleWidget } from "./wasm/widget-types.ts";
 import { isWidgetLiveEligible, LIVE_WIDGET_MAX_COUNT, LiveWidgetBudget } from "./widget-live-budget.ts";
 
@@ -55,33 +53,26 @@ function makeWidget(overrides: Partial<VisibleWidget> = {}): VisibleWidget {
 }
 
 void describe("Web <-> iPad live widget slice, budget, and gesture parity", () => {
-  void it("matches shared zoom bucket, hysteresis, and overscan constants with Rust canvas-client and iPad delegate", () => {
+  void it("delegates Web and iPad live-widget slicing directly to Rust canvas-client constants", () => {
     const webSlice = readRepoFile("apps/canvas-web/src/lib/gpu/live-drawable-slice.ts");
     const rustSlice = readRepoFile("crates/canvas-client/src/live_widget_slice.rs");
     const ipadSlice = readRepoFile("apps/canvas-ipad/Sources/LiveWidgetSlice.swift");
 
-    assert.match(webSlice, /SLICE_ZOOM_BUCKETS = \[1, 1\.5, 2, 3, 4, 6, 8, 12, 16, 24, 32\]/);
     assert.match(
       rustSlice,
       /SLICE_ZOOM_BUCKETS:\s*\[f64;\s*11\]\s*=\s*\[1\.0, 1\.5, 2\.0, 3\.0, 4\.0, 6\.0, 8\.0, 12\.0, 16\.0, 24\.0, 32\.0\]/,
     );
-    assert.match(webSlice, /HYSTERESIS_RATIO = 0\.15/);
     assert.match(rustSlice, /HYSTERESIS_RATIO:\s*f64\s*=\s*0\.15/);
-    assert.match(webSlice, /PROMOTE_THRESHOLD = 0\.85/);
     assert.match(rustSlice, /PROMOTE_THRESHOLD:\s*f64\s*=\s*0\.85/);
-    assert.match(webSlice, /OVERSCAN_FRACTION = 0\.2/);
     assert.match(rustSlice, /OVERSCAN_FRACTION:\s*f64\s*=\s*0\.2/);
-    assert.match(webSlice, /MAX_OVERSCAN_CSS_PX = 240/);
     assert.match(rustSlice, /MAX_OVERSCAN_PX:\s*f64\s*=\s*240\.0/);
-    assert.match(webSlice, /MIN_OVERSCAN_CSS_PX = 48/);
     assert.match(rustSlice, /MIN_OVERSCAN_PX:\s*f64\s*=\s*48\.0/);
-    // iPad delegates directly to Rust canvas-client via generated CanvasClientFFI.
+    // Both iPad and Web delegate directly to Rust canvas-client with zero pure-TS/Swift fallback math.
     assert.match(ipadSlice, /CanvasClientFFI\.computeLiveWidgetSliceJson/);
-    // Web delegates to Rust canvas-client at runtime when WASM is initialized.
-    assert.match(webSlice, /computeLiveWidgetSliceJson/);
+    assert.match(webSlice, /requireCanvasClientDelegates\(\)\.computeLiveWidgetSliceJson/);
   });
 
-  void it("matches Rust-verified golden slice and UV remap vectors across TS fallback and WASM delegate", async () => {
+  void it("matches Rust-verified golden slice and UV remap vectors via preloaded WASM delegate", () => {
     interface GoldenSlice {
       world_w: number;
       world_h: number;
@@ -191,21 +182,7 @@ void describe("Web <-> iPad live widget slice, budget, and gesture parity", () =
       assert.deepEqual(nanUv, { uMin: 0, vMin: 0, uMax: 1, vMax: 1 }, `${label}:nan:uv`);
     };
 
-    assertAllVectors("ts-fallback");
-
-    const wasmJs = resolve(REPO_ROOT, "crates/canvas-wasm/pkg/canvas_wasm.js");
-    const wasmBin = resolve(REPO_ROOT, "crates/canvas-wasm/pkg/canvas_wasm_bg.wasm");
-    if (!existsSync(wasmJs) || !existsSync(wasmBin)) return;
-    const mod = (await import(pathToFileURL(wasmJs).href)) as CanvasClientDelegates & {
-      default: (opts: { module_or_path: Uint8Array }) => Promise<unknown>;
-    };
-    await mod.default({ module_or_path: readFileSync(wasmBin) });
-    try {
-      registerCanvasClientDelegates(mod);
-      assertAllVectors("wasm-delegate");
-    } finally {
-      registerCanvasClientDelegates({});
-    }
+    assertAllVectors("wasm-delegate");
   });
 
   void it("produces exact UV remapping and bounded backing size at deep zoom and rotation", () => {

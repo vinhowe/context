@@ -35,6 +35,7 @@ const config: KnipConfig = {
       entry: ["src/content.ts!", "src/watch.ts!"],
     },
     "apps/canvas-web": {
+      entry: ["src/lib/wasm/node-preload.ts"],
       // Built by `just build-wasm` (gitignored); typed in src/env.d.ts so JS-only worktrees stay green.
       ignoreUnresolved: [/^\$canvas-wasm$/],
     },
