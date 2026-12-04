@@ -10,7 +10,7 @@ export interface SemanticNode {
   markdown_source?: string | null;
   source_id?: string | null;
   target_id?: string | null;
-  children?: SemanticNode[];
+  children?: string[];
 }
 
 export interface TextSpliceInput {

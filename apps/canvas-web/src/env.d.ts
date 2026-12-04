@@ -107,6 +107,9 @@ declare module "$canvas-wasm" {
     syncDisconnected(): void;
     drainSyncOutboxJson(): string;
     receiveSyncMsgJson(msgJson: string): boolean;
+    receiveSnapshotBin?(bytes: Uint8Array): boolean;
+    exportSnapshotBin?(): Uint8Array;
+    lastSeenSeq?(): bigint;
     queuePresence(screenX: number, screenY: number, visible: boolean): void;
     stepPresence(dtSecs: number): number;
     remotePeersScreenJson(): string;

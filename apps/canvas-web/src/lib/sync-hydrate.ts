@@ -18,16 +18,6 @@ export const DEFAULT_SNAPSHOT_CACHE: SnapshotCacheAdapter = {
   remove: deleteCachedSnapshot,
 };
 
-interface BinarySnapshotCanvas {
-  receiveSnapshotBin?: (bytes: Uint8Array) => boolean;
-  exportSnapshotBin?: () => Uint8Array;
-  lastSeenSeq?: () => bigint;
-}
-
-function asBinCanvas(bridge: CanvasBridge): BinarySnapshotCanvas {
-  return bridge.canvas as unknown as BinarySnapshotCanvas;
-}
-
 function isCanv1Payload(bytes: Uint8Array): boolean {
   return bytes.byteLength >= 9 && bytes[0] === 0x43 && bytes[1] === 0x41 && bytes[2] === 0x4e && bytes[3] === 0x56;
 }
@@ -62,7 +52,7 @@ export interface HydrateSnapshotArgs {
 /** Read current `last_seen_seq` from the WASM canvas if supported. */
 export function readBridgeLastSeenSeq(bridge: CanvasBridge): bigint {
   try {
-    return asBinCanvas(bridge).lastSeenSeq?.() ?? 0n;
+    return bridge.canvas.lastSeenSeq?.() ?? 0n;
   } catch {
     return 0n;
   }
@@ -77,7 +67,7 @@ export async function persistBridgeSnapshot(
   const seq = readBridgeLastSeenSeq(bridge);
   if (seq <= 0n) return 0n;
   try {
-    const bytes = asBinCanvas(bridge).exportSnapshotBin?.();
+    const bytes = bridge.canvas.exportSnapshotBin?.();
     if (bytes && isCanv1Payload(bytes)) {
       await cache.save(boardId, bytes);
       return seq;
@@ -95,7 +85,7 @@ async function applyBinaryBody(
 ): Promise<HydrationOutcome> {
   const bytes = new Uint8Array(await res.arrayBuffer());
   if (args.isDisposed() || !isCanv1Payload(bytes)) return "skipped";
-  if (!asBinCanvas(args.bridge).receiveSnapshotBin?.(bytes)) return "skipped";
+  if (!args.bridge.canvas.receiveSnapshotBin?.(bytes)) return "skipped";
   args.onRemoteUpdate();
   void cache.save(args.boardId, bytes).catch(() => undefined);
   return "hydrated";
@@ -140,7 +130,7 @@ async function hydrateFromLocalCache(args: HydrateSnapshotArgs, cache: SnapshotC
   }
   if (args.isDisposed() || !cached) return false;
   try {
-    if (asBinCanvas(args.bridge).receiveSnapshotBin?.(cached)) {
+    if (args.bridge.canvas.receiveSnapshotBin?.(cached)) {
       args.onRemoteUpdate();
       return true;
     }
