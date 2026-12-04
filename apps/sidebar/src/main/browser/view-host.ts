@@ -33,6 +33,7 @@ function sameRect(a: Rectangle | null, b: Rectangle | null): boolean {
 
 export class BrowserViewHost {
   private hostWindow: BaseWindow | null = null;
+  private resizeListener: (() => void) | null = null;
   private attachedPage: WebContentsView | null = null;
   private attachedDevTools: WebContentsView | null = null;
   private topLayer: TopLayer | null = null;
@@ -43,7 +44,9 @@ export class BrowserViewHost {
 
   attachHost(win: BaseWindow, onResize: () => void): boolean {
     if (this.hostWindow === win) return false;
+    if (this.hostWindow) this.detachHost(this.hostWindow);
     this.hostWindow = win;
+    this.resizeListener = onResize;
     this.resetAttached();
     win.on("resize", onResize);
     return true;
@@ -51,6 +54,10 @@ export class BrowserViewHost {
 
   detachHost(win: BaseWindow): void {
     if (this.hostWindow !== win) return;
+    if (this.resizeListener && !win.isDestroyed()) {
+      win.removeListener("resize", this.resizeListener);
+    }
+    this.resizeListener = null;
     this.hostWindow = null;
     this.resetAttached();
   }

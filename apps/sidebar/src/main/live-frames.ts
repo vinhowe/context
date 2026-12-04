@@ -44,6 +44,7 @@ interface ManagedFrame {
   usingEmulation: boolean;
   applyingSlice: boolean;
   sliceGen: number;
+  loadGen: number;
   scrollTimer: ReturnType<typeof setTimeout> | null;
   win: BrowserWindow;
   owner: WebContents;
@@ -53,10 +54,18 @@ interface ManagedFrame {
   consoleErrors: string[];
 }
 
+function isAbortedLoadError(err: unknown): boolean {
+  if (typeof err !== "object" || err === null) return false;
+  const rec = err as { code?: unknown; errno?: unknown };
+  return rec.code === "ERR_ABORTED" || rec.errno === -3;
+}
+
 export class LiveFrameManager {
   private readonly frames = new Map<string, ManagedFrame>();
+  private readonly watchedOwners = new WeakSet<WebContents>();
 
   syncFrames(owner: WebContents, specs: readonly CanvasLiveFrameSpec[]): void {
+    this.watchOwner(owner);
     const wanted = new Set<string>();
     for (const raw of specs) {
       if (!isAllowedElectronLiveFrameUrl(raw.url)) continue;
@@ -66,6 +75,7 @@ export class LiveFrameManager {
       if (existing && !existing.win.isDestroyed()) {
         this.updateExistingFrame(existing, owner, { url: raw.url, slice, active: raw.active });
       } else {
+        if (existing) detachFrameDebugger(existing);
         this.spawnFrame(owner, { frameId: raw.frameId, url: raw.url, slice, active: raw.active });
       }
     }
@@ -73,6 +83,12 @@ export class LiveFrameManager {
       if (!wanted.has(id)) this.destroyFrame(id, entry);
     }
     this.enforcePoolLimit();
+  }
+
+  private watchOwner(owner: WebContents): void {
+    if (owner.isDestroyed() || this.watchedOwners.has(owner)) return;
+    this.watchedOwners.add(owner);
+    owner.once("destroyed", () => this.disposeOwner(owner));
   }
 
   sendInput(frameId: string, event: CanvasLiveFrameInput): void {
@@ -167,6 +183,7 @@ export class LiveFrameManager {
       usingEmulation: false,
       applyingSlice: false,
       sliceGen: 0,
+      loadGen: 0,
       scrollTimer: null,
       win,
       owner,
@@ -179,8 +196,17 @@ export class LiveFrameManager {
     if (typeof win.webContents.setZoomMode === "function") win.webContents.setZoomMode("isolated");
     this.attachFrameListeners(entry, win.webContents);
     if (slice.needsEmulation) void applyOffscreenFrameSlice(entry, slice);
+    this.loadFrameUrl(entry, spec.url);
+  }
+
+  private loadFrameUrl(entry: ManagedFrame, url: string): void {
+    const gen = ++entry.loadGen;
+    entry.url = url;
+    entry.failed = false;
+    entry.consoleErrors = [];
     this.pushStatus(entry, "loading");
-    void win.webContents.loadURL(spec.url).catch((err: unknown) => {
+    void entry.win.webContents.loadURL(url).catch((err: unknown) => {
+      if (gen !== entry.loadGen || entry.win.isDestroyed() || isAbortedLoadError(err)) return;
       entry.failed = true;
       this.pushStatus(entry, "offline", undefined, err instanceof Error ? err.message : String(err));
     });
@@ -206,8 +232,17 @@ export class LiveFrameManager {
       entry.failed = true;
       this.pushStatus(entry, "offline", undefined, desc);
     });
+    wc.on("render-process-gone", (_ev, details) => {
+      if (details.reason === "clean-exit") return;
+      entry.failed = true;
+      this.pushStatus(entry, "error", undefined, `Renderer exited: ${details.reason}`);
+    });
     wc.on("console-message", (_ev, level, message) => {
       if (level >= 3 && entry.consoleErrors.length < 20) entry.consoleErrors.push(message);
+    });
+    entry.win.once("closed", () => {
+      if (this.frames.get(entry.frameId) === entry) this.frames.delete(entry.frameId);
+      detachFrameDebugger(entry);
     });
   }
 
@@ -224,16 +259,7 @@ export class LiveFrameManager {
     if (!sameResolvedSlice(entry.slice, next.slice)) {
       void applyOffscreenFrameSlice(entry, next.slice);
     }
-    if (entry.url !== next.url) {
-      entry.url = next.url;
-      entry.failed = false;
-      entry.consoleErrors = [];
-      this.pushStatus(entry, "loading");
-      void entry.win.webContents.loadURL(next.url).catch((err: unknown) => {
-        entry.failed = true;
-        this.pushStatus(entry, "offline", undefined, err instanceof Error ? err.message : String(err));
-      });
-    }
+    if (entry.url !== next.url) this.loadFrameUrl(entry, next.url);
   }
 
   private scheduleScrollResync(entry: ManagedFrame): void {
@@ -247,9 +273,15 @@ export class LiveFrameManager {
   }
 
   private handleSharedPaint(entry: ManagedFrame, shared: OffscreenSharedTexture): void {
+    if (entry.owner.isDestroyed()) {
+      shared.release();
+      this.destroyFrame(entry.frameId, entry);
+      return;
+    }
+    const mainFrame = entry.owner.mainFrame as WebContents["mainFrame"] | null;
     const now = Date.now();
     const minInterval = entry.active ? ACTIVE_PAINT_INTERVAL_MS : RESTING_PAINT_INTERVAL_MS;
-    if (entry.failed || entry.applyingSlice || entry.owner.isDestroyed() || now - entry.lastPaintMs < minInterval) {
+    if (entry.failed || entry.applyingSlice || !mainFrame || now - entry.lastPaintMs < minInterval) {
       shared.release();
       return;
     }
@@ -261,19 +293,22 @@ export class LiveFrameManager {
       released = true;
       shared.release();
     };
+    let imported: ReturnType<typeof sharedTexture.importSharedTexture> | null = null;
     try {
-      const imported = sharedTexture.importSharedTexture({
+      imported = sharedTexture.importSharedTexture({
         textureInfo: shared.textureInfo,
         allReferencesReleased: releaseSource,
       });
+      const handle = imported;
       void sharedTexture
         .sendSharedTexture(
-          { frame: entry.owner.mainFrame, importedSharedTexture: imported },
+          { frame: mainFrame, importedSharedTexture: handle },
           { frameId: entry.frameId, seq: entry.seq, uvRect: entry.committedUvRect },
         )
         .catch(() => undefined)
-        .finally(() => imported.release());
+        .finally(() => handle.release());
     } catch {
+      imported?.release();
       releaseSource();
     }
   }
@@ -298,6 +333,7 @@ export class LiveFrameManager {
   }
 
   private destroyFrame(id: string, entry: ManagedFrame): void {
+    entry.loadGen += 1;
     this.frames.delete(id);
     detachFrameDebugger(entry);
     if (!entry.win.isDestroyed()) entry.win.destroy();

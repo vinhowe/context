@@ -31,6 +31,7 @@ import type {
 import { writeAtomic } from "./files.js";
 
 const RETRY_MS = 60_000;
+const SYNC_TIMEOUT_MS = 10_000;
 const INTENTS = new Set<ReviewIntent>(["remove", "change", "move", "style", "note"]);
 
 const intentOf = (issue: Issue): ReviewIntent =>
@@ -294,14 +295,18 @@ export class ReviewSync {
     const path = this.store.assets.path(name);
     if (!existsSync(path)) return true;
     const url = `${this.hub}/issues/assets/${name}`;
-    if ((await fetch(url, { method: "HEAD" })).ok) return true;
-    return (await fetch(url, { method: "PUT", body: readFileSync(path) })).ok;
+    if ((await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(SYNC_TIMEOUT_MS) })).ok) return true;
+    return (await fetch(url, { method: "PUT", body: readFileSync(path), signal: AbortSignal.timeout(SYNC_TIMEOUT_MS) }))
+      .ok;
   }
 
   private async flushAssets(): Promise<void> {
     if (!this.unsentAssets.length) return;
-    const sent = await Promise.all(this.unsentAssets.map((n) => this.uploadAsset(n).catch(() => false)));
-    this.unsentAssets = this.unsentAssets.filter((_, i) => !sent[i]);
+    const batch = [...this.unsentAssets];
+    const results = await Promise.all(batch.map((n) => this.uploadAsset(n).catch(() => false)));
+    const uploaded = new Set(batch.filter((_, i) => results[i]));
+    if (uploaded.size === 0) return;
+    this.unsentAssets = this.unsentAssets.filter((n) => !uploaded.has(n));
     writeAtomic(this.unsentFile, JSON.stringify(this.unsentAssets));
   }
 
@@ -316,9 +321,12 @@ export class ReviewSync {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ ops: localOps }),
+          signal: AbortSignal.timeout(SYNC_TIMEOUT_MS),
         });
       }
-      const res = await fetch(`${this.hub}/issues/ops?after=${String(this.cursor)}`);
+      const res = await fetch(`${this.hub}/issues/ops?after=${String(this.cursor)}`, {
+        signal: AbortSignal.timeout(SYNC_TIMEOUT_MS),
+      });
       if (!res.ok) return;
       const data = (await res.json()) as { ops?: unknown[]; cursor?: number };
       if (Array.isArray(data.ops) && data.ops.length) this.store.append(data.ops);

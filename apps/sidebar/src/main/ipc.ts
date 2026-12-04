@@ -56,8 +56,10 @@ export function registerLiveFrameIpc(frames: LiveFrameManager): void {
   ipcMain.on("canvas-frame:sync", (e, specs: Commands["canvas-frame:sync"][0]) => {
     if (Array.isArray(specs)) frames.syncFrames(e.sender, specs);
   });
-  ipcMain.on("canvas-frame:input", (_e, frameId: string, event: Commands["canvas-frame:input"][1]) => {
-    if (typeof frameId === "string" && typeof event === "object") frames.sendInput(frameId, event);
+  ipcMain.on("canvas-frame:input", (_e, frameId: unknown, event: unknown) => {
+    if (typeof frameId === "string" && typeof event === "object" && event !== null) {
+      frames.sendInput(frameId, event as Commands["canvas-frame:input"][1]);
+    }
   });
   ipcMain.on("canvas-frame:reload", (_e, frameId: string) => {
     if (typeof frameId === "string") frames.reload(frameId);

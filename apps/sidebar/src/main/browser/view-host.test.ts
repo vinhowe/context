@@ -16,6 +16,7 @@ function fakeWindow(log: string[], size = { width: 1200, height: 800 }): BaseWin
   return {
     isDestroyed: () => false,
     on: () => undefined,
+    removeListener: () => undefined,
     getContentBounds: () => ({ x: 0, y: 0, ...size }),
     contentView: {
       addChildView: (view: { name?: string }) => {
@@ -89,5 +90,35 @@ describe("BrowserViewHost", () => {
 
     host.sync({ view: page, devtoolsView: null }, { ...VISIBLE_LAYOUT, shellOnTop: true }, false);
     expect(log).toEqual(["bounds:page1:240,44,960x756", "add:page1", "add:shell"]);
+  });
+
+  it("removes the resize listener from the previous host window on detachHost and host switch", () => {
+    const added: { win: string; cb: () => void }[] = [];
+    const removed: { win: string; cb: () => void }[] = [];
+    const makeTrackedWin = (name: string): BaseWindow =>
+      ({
+        isDestroyed: () => false,
+        on: (_ev: string, cb: () => void) => added.push({ win: name, cb }),
+        removeListener: (_ev: string, cb: () => void) => removed.push({ win: name, cb }),
+        getContentBounds: () => ({ x: 0, y: 0, width: 1200, height: 800 }),
+        contentView: { addChildView: () => undefined, removeChildView: () => undefined },
+      }) as unknown as BaseWindow;
+
+    const host = new BrowserViewHost(() => null);
+    const w1 = makeTrackedWin("w1");
+    const w2 = makeTrackedWin("w2");
+    const onResize1 = () => undefined;
+    const onResize2 = () => undefined;
+
+    host.attachHost(w1, onResize1);
+    host.attachHost(w2, onResize2);
+    expect(removed).toEqual([{ win: "w1", cb: onResize1 }]);
+
+    host.detachHost(w2);
+    expect(removed).toEqual([
+      { win: "w1", cb: onResize1 },
+      { win: "w2", cb: onResize2 },
+    ]);
+    expect(added).toHaveLength(2);
   });
 });

@@ -226,18 +226,19 @@ export class ContextWindow {
     win.contentView.addChildView(shell);
     this.syncShellBounds(win, shell);
     if (this.pinned) win.setAlwaysOnTop(true, "floating");
-    nativeTheme.on("updated", () => {
+    const onTheme = () => {
       if (!win.isDestroyed()) win.setBackgroundColor(surfaceColor());
-    });
-    this.watch(win, shell);
+    };
+    nativeTheme.on("updated", onTheme);
+    this.watch(win, shell, onTheme);
     this.o.onWindowCreated?.(win);
-    void shell.webContents.loadURL(`${this.o.page}#context`);
+    void shell.webContents.loadURL(`${this.o.page}#context`).catch(() => undefined);
     this.win = win;
     this.shell = shell;
     return win;
   }
 
-  private watch(win: BaseWindow, shell: WebContentsView): void {
+  private watch(win: BaseWindow, shell: WebContentsView, onTheme: () => void): void {
     const wc = shell.webContents;
     watchRenderer(wc, "context", () => {
       if (this.win === win) this.rendererReady = false;
@@ -265,6 +266,7 @@ export class ContextWindow {
       win.hide();
     });
     win.on("closed", () => {
+      nativeTheme.removeListener("updated", onTheme);
       if (this.win === win) this.resetWindow();
     });
     win.on("minimize", () => {

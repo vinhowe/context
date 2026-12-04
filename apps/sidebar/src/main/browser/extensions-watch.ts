@@ -19,6 +19,7 @@ export class ExtensionWatchManager {
     this.stop(extensionId);
     try {
       const watcher = watch(dir, { recursive: true }, () => this.schedule(extensionId, onReload));
+      watcher.on("error", () => this.stop(extensionId));
       this.watchers.set(extensionId, watcher);
       return { ok: true, id: extensionId };
     } catch (err) {

@@ -55,6 +55,11 @@ export class BrowserManager {
 
   private readonly sessionStore: BrowserSessionStore;
   private hostWindow: BaseWindow | null = null;
+  private hostListeners: {
+    win: BaseWindow;
+    onSwipe: (_e: Electron.Event, dir: string) => void;
+    onClosed: () => void;
+  } | null = null;
   private chromeExtensions: ElectronChromeExtensions | null = null;
   private readyPromise: Promise<void> | null = null;
   private bootTimer: ReturnType<typeof setTimeout> | null = null;
@@ -163,27 +168,48 @@ export class BrowserManager {
       clearTimeout(this.bootTimer);
       this.bootTimer = null;
     }
-    this.readyPromise ??= this.extensions.init().then(() => {
-      this.push("browser:extensions", this.extensions.listExtensions());
-      this.push("browser:ext-logs", this.extensions.listLogs());
-    });
+    this.readyPromise ??= this.extensions
+      .init()
+      .then(() => {
+        this.push("browser:extensions", this.extensions.listExtensions());
+        this.push("browser:ext-logs", this.extensions.listLogs());
+      })
+      .catch((err: unknown) => {
+        this.readyPromise = null;
+        throw err;
+      });
     return this.readyPromise;
+  }
+
+  private detachHostListeners(): void {
+    if (!this.hostListeners) return;
+    const { win, onSwipe, onClosed } = this.hostListeners;
+    this.hostListeners = null;
+    if (!win.isDestroyed()) {
+      win.removeListener("swipe", onSwipe);
+      win.removeListener("closed", onClosed);
+    }
   }
 
   attachHost(win: BaseWindow): void {
     if (this.hostWindow === win) return;
+    this.detachHostListeners();
     this.hostWindow = win;
     this.pool.attachHost(win);
     this.scheduleBoot();
-    win.on("swipe", (_e, direction) => {
+    const onSwipe = (_e: Electron.Event, direction: string): void => {
       if (this.pool.visible) applySwipeNavigation(this.pool.activeWebContents(), direction);
-    });
-    win.on("closed", () => {
+    };
+    const onClosed = (): void => {
       if (this.hostWindow === win) {
+        this.detachHostListeners();
         this.hostWindow = null;
         this.pool.detachHost(win);
       }
-    });
+    };
+    this.hostListeners = { win, onSwipe, onClosed };
+    win.on("swipe", onSwipe);
+    win.on("closed", onClosed);
   }
 
   snapshot(): BrowserStateSnapshot {
@@ -227,10 +253,10 @@ export class BrowserManager {
   navigate(input: string): void {
     const wc = this.pool.activeWebContents();
     if (!wc) {
-      void this.createTab(input, true);
+      void this.createTab(input, true).catch(() => undefined);
       return;
     }
-    void wc.loadURL(normalizeBrowserUrl(input));
+    void wc.loadURL(normalizeBrowserUrl(input)).catch(() => undefined);
   }
 
   navAction(action: "back" | "forward" | "reload" | "reload-hard" | "stop"): void {
@@ -310,7 +336,12 @@ export class BrowserManager {
   }
 
   dispose(): void {
-    if (this.bootTimer) clearTimeout(this.bootTimer);
+    if (this.bootTimer) {
+      clearTimeout(this.bootTimer);
+      this.bootTimer = null;
+    }
+    this.detachHostListeners();
+    this.hostWindow = null;
     this.sessionStore.flush();
     this.stopDialogs?.();
     this.stopDialogs = null;

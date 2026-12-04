@@ -149,7 +149,7 @@ function wireNavigationEvents(tab: ManagedTab, wc: WebContents, cb: TabEventCall
   wc.on("did-fail-load", (...args) => {
     const [, code, desc, validatedUrl, isMainFrame] = args;
     if (!isMainFrame || code === ERR_ABORTED || validatedUrl.startsWith("data:")) return;
-    void wc.loadURL(buildLoadErrorUrl(validatedUrl, code, desc));
+    void wc.loadURL(buildLoadErrorUrl(validatedUrl, code, desc)).catch(() => undefined);
   });
 }
 

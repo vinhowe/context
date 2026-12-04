@@ -361,4 +361,18 @@ describe("ContextWindow pre-warm and readiness lifecycle", () => {
       { channel: "context:navigate", payload: { kind: "canvas", boardId: "brd_demo" } },
     ]);
   });
+
+  it("removes its nativeTheme listener when the window closes so recreating never leaks listeners", () => {
+    const { context } = makeContextWindow();
+    context.warm();
+    const first = FakeBaseWindow.instances[0]!;
+    expect(themeBus.listenerCount("updated")).toBe(1);
+
+    first.destroyed = true;
+    first.emit("closed");
+    expect(themeBus.listenerCount("updated")).toBe(0);
+
+    context.warm();
+    expect(themeBus.listenerCount("updated")).toBe(1);
+  });
 });

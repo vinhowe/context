@@ -114,7 +114,7 @@ export class BrowserTabPool {
       this.activeId = tab.id;
       this.deps.getExtensions()?.selectTab(wc);
     }
-    void wc.loadURL(normalized);
+    void wc.loadURL(normalized).catch(() => undefined);
     this.syncMountedView();
     this.deps.onTabsChanged();
     return { id: tab.id, wc };
@@ -347,7 +347,7 @@ export class BrowserTabPool {
     for (const [k, v] of ordered) this.tabs.set(k === oldId ? wc.id : k, v);
     this.wireTab(tab, wc);
     this.deps.getExtensions()?.addTab(wc, host);
-    void wc.loadURL(normalizeBrowserUrl(tab.url));
+    void wc.loadURL(normalizeBrowserUrl(tab.url)).catch(() => undefined);
     return tab;
   }
 
