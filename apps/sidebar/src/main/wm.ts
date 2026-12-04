@@ -17,6 +17,8 @@ export interface NativeWM {
   yieldKey(): string;
   keyState(): unknown;
   panelBehavior(handle: Buffer): number;
+  /** Tune a macOS 26+ window's corner radius (pt) to stay concentric with its top-left chrome. */
+  setWindowCornerRadius?(handle: Buffer, radius: number): boolean;
   /** Is that display showing an app's fullscreen Space? (`how`: which check answered.) */
   fullscreenSpace(displayId: number): { fullscreen: boolean; how: "spaces" | "ax" };
   /** Debug: the window manager's counts (null: its thread was busy). */

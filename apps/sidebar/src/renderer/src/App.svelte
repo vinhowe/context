@@ -83,7 +83,7 @@
   {#if ui.windowFocused && !ui.bare}
     <div
       aria-hidden="true"
-      class="pointer-events-none absolute inset-0 z-50 rounded-dock ring-2 ring-primary ring-inset"
+      class="pointer-events-none absolute inset-0 z-50 rounded-window ring-2 ring-primary ring-inset"
     ></div>
   {/if}
 </div>

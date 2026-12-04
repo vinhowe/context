@@ -150,6 +150,7 @@
   --radius-dock-tile: 11px;
   --radius-dock: calc(11px + var(--inset-dock)); /* 16px */
   --radius-dialog: calc(6px + var(--inset-panel)); /* 18px */
+  --radius-window: 22px; /* 8px outer pod inset + 14px pod radius (concentric sidebar panel) */
   --radius-sm: 4px;
   --radius-md: var(--radius-control);
   --radius-lg: var(--radius-panel);
@@ -178,6 +179,7 @@
     --radius-dock-tile: 16.5px;
     --radius-dock: calc((11px + var(--inset-dock)) * 1.5); /* 24px */
     --radius-dialog: calc((6px + var(--inset-panel)) * 1.5); /* 27px */
+    --radius-window: 33px; /* 22px * 1.5 Apple-continuous superellipse match */
     --radius-2xl: 1.5rem;
     --radius-3xl: 2.25rem;
   }

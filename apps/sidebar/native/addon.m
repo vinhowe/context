@@ -131,6 +131,27 @@ static napi_value YieldKey(napi_env env, napi_callback_info info) {
   return toJs(env, @"activate-then-deactivate");
 }
 
+extern BOOL setWindowCornerRadius(NSWindow *win, CGFloat radius);
+
+/** setWindowCornerRadius(nativeWindowHandle, radius) — tune a macOS 26+ window's corner radius
+ *  to stay concentric with its top-left chrome (e.g. inset + inner widget radius). */
+static napi_value SetWindowCornerRadius(napi_env env, napi_callback_info info) {
+  size_t argc = 2;
+  napi_value argv[2];
+  napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+  void *data = NULL;
+  size_t len = 0;
+  double radius = 0;
+  if (argc < 2 || napi_get_buffer_info(env, argv[0], &data, &len) != napi_ok || len < sizeof(void *) ||
+      napi_get_value_double(env, argv[1], &radius) != napi_ok) {
+    return toJs(env, @NO);
+  }
+  NSView *view = (__bridge NSView *)(*(void **)data);
+  NSWindow *win = view.window;
+  BOOL ok = setWindowCornerRadius(win, (CGFloat)radius);
+  return toJs(env, @(ok));
+}
+
 /** panelBehavior(nativeWindowHandle) — make the sidebar behave like part of the screen rather
  *  than a window you manage: on every Space, hidden by Mission Control / Exposé (not tiled there),
  *  and out of window cycling. Allowed over fullscreen apps too, so ⌥Space can bring it up there
@@ -243,6 +264,7 @@ static napi_value Init(napi_env env, napi_value exports) {
       {"pin", NULL, Pin, NULL, NULL, NULL, napi_default, NULL},
       {"unpin", NULL, Unpin, NULL, NULL, NULL, napi_default, NULL},
       {"panelBehavior", NULL, PanelBehavior, NULL, NULL, NULL, napi_default, NULL},
+      {"setWindowCornerRadius", NULL, SetWindowCornerRadius, NULL, NULL, NULL, napi_default, NULL},
       {"fullscreenSpace", NULL, FullscreenSpace, NULL, NULL, NULL, napi_default, NULL},
       {"keyState", NULL, KeyState, NULL, NULL, NULL, napi_default, NULL},
       {"yieldKey", NULL, YieldKey, NULL, NULL, NULL, napi_default, NULL},

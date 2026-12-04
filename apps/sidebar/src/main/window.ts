@@ -25,6 +25,8 @@ const TRUST_POLL_MS = 2000;
 const FULLSCREEN_POLL_MS = 1000;
 /** A Space reports its new type only once its transition is over, so look again over a few seconds. */
 const FULLSCREEN_RECHECK_MS = [0, 250, 750, 1500, 3000];
+/** Concentric macOS 26 window corner radius: 8pt pod inset (px-2 pt-2) + 14pt --radius-pod = 22pt. */
+const SIDEBAR_CORNER_RADIUS = 22;
 
 /** Tier 0 --color-background: oklch(0.985 0 0) light, oklch(0.165 0 0) dark. */
 const surfaceColor = () => (nativeTheme.shouldUseDarkColors ? "#0e0e0e" : "#fafafa");
@@ -138,6 +140,7 @@ export class SidebarWindow {
     w.setContentProtection(true);
     w.setAlwaysOnTop(true, "floating");
     this.native?.panelBehavior(w.getNativeWindowHandle());
+    this.native?.setWindowCornerRadius?.(w.getNativeWindowHandle(), SIDEBAR_CORNER_RADIUS);
     watchRenderer(w.webContents, "sidebar");
     // ⌘W (the default menu's Close Window) would destroy it for good: it's part of the screen, so
     // it never closes, except as the app quits.

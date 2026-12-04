@@ -159,6 +159,9 @@ function isOpenInDock(win: { isVisible(): boolean; isMinimized(): boolean } | nu
   return win !== null && (win.isVisible() || win.isMinimized());
 }
 
+/** Concentric macOS 26 corner radius for hiddenInset windows (12pt traffic-light inset + 6pt radius). */
+const HIDDEN_INSET_CORNER_RADIUS = 18;
+
 /** The primary Context window, the Writing window, the embedded browser host, and the local T3 backend. */
 function startAppWindows(sidebar: SidebarWindow, test: boolean): { writing: WritingWindows; context: ContextWindow } {
   let writing: WritingWindows | null = null;
@@ -176,13 +179,17 @@ function startAppWindows(sidebar: SidebarWindow, test: boolean): { writing: Writ
     dir,
     changed: (entries) => sidebar.push("write:open", entries),
     onVisibilityChange: syncDock,
+    onWindowCreated: (win) => native?.setWindowCornerRadius?.(win.getNativeWindowHandle(), HIDDEN_INSET_CORNER_RADIUS),
   });
   const context = new ContextWindow({
     preload,
     page: pageUrl(),
     dir,
     onVisibilityChange: syncDock,
-    onWindowCreated: (win) => sidebar.watchWindow(win),
+    onWindowCreated: (win) => {
+      sidebar.watchWindow(win);
+      native?.setWindowCornerRadius?.(win.getNativeWindowHandle(), HIDDEN_INSET_CORNER_RADIUS);
+    },
   });
   contextWin = context;
   agentsBackend = new AgentsBackend({

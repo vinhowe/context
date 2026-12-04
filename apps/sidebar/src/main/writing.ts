@@ -76,6 +76,7 @@ export class WritingWindows {
       /** Which entries are open in a tab now (for the sidebar). */
       changed: (entries: string[]) => void;
       onVisibilityChange?: () => void;
+      onWindowCreated?: (win: BrowserWindow) => void;
     },
   ) {
     this.session = new SessionStore(join(o.dir, "writing.json"), "writing", () => this.snapshot());
@@ -167,6 +168,7 @@ export class WritingWindows {
       e.preventDefault();
     });
     this.watch(win);
+    this.o.onWindowCreated?.(win);
     watchRenderer(win.webContents, "writing");
     void win.loadURL(`${this.o.page}#write`);
     win.webContents.on("did-finish-load", () => {
