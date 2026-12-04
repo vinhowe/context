@@ -413,7 +413,7 @@ final class MetalPerfTracker {
     let doubles = samples.map(Double.init)
     guard let reqData = try? JSONEncoder().encode(doubles),
       let reqJson = String(data: reqData, encoding: .utf8),
-      let outData = CanvasClientFFI.computeHitchMetricsJson(reqJson, budgetMs).data(using: .utf8),
+      let outData = CanvasClientFFI.computeHitchMetricsJson(samplesJson: reqJson, budgetMs: budgetMs).data(using: .utf8),
       let m = try? JSONDecoder().decode(MetricsWire.self, from: outData)
     else {
       return (0, 0, 0, 0)

@@ -30,7 +30,11 @@ enum BackdropLuminanceProbe {
     currentObsidian: Bool,
     isLightTheme: Bool
   ) -> Bool {
-    CanvasClientFFI.resolveAdaptiveObsidian(luminance ?? .nan, currentObsidian, isLightTheme)
+    CanvasClientFFI.resolveAdaptiveObsidian(
+      luminance: luminance ?? .nan,
+      currentObsidian: currentObsidian,
+      fallbackLightTheme: isLightTheme
+    )
   }
 
   private nonisolated static func linearRgbToPerceptualL(r: Double, g: Double, b: Double) -> Double {
@@ -65,12 +69,12 @@ enum BackdropLuminanceProbe {
       return true
     }
     guard ok else { return nil }
-    return Array(CanvasClientFFI.rgbaToLumaGrid32(Data(rgba), true))
+    return Array(CanvasClientFFI.rgbaToLumaGrid32(Data(rgba), premultiplied: true))
   }
 
   /// Bilinear lookup into a 32x32 perceptual lightness grid at normalized UV coordinates via Rust `canvas-client`.
   static func sampleLumaGrid(_ grid: [UInt8], u: Float, v: Float) -> Double {
-    CanvasClientFFI.sampleLumaGrid32(Data(grid), Double(u), Double(v))
+    CanvasClientFFI.sampleLumaGrid32(Data(grid), u: Double(u), v: Double(v))
   }
 
   private static func localUv(
