@@ -135,8 +135,8 @@ function emitSwiftStringBody(s: StaticSpec, call: string, hasScopes: boolean): s
   const suffix = s.ret === "json" && s.fallback !== "null" ? ` ?? ${swiftFallbackExpr(s)}` : "";
   if (!hasScopes) return [`    takeString(${call})${suffix}`];
   const wrapped = wrapPointerScopes(s.args, call, "    ");
-  wrapped[0] = `    let raw = ${wrapped[0]?.trimStart() ?? ""}`;
-  return [...wrapped, `    return takeString(raw)${suffix}`];
+  wrapped[0] = `    let cPtr = ${wrapped[0]?.trimStart() ?? ""}`;
+  return [...wrapped, `    return takeString(cPtr)${suffix}`];
 }
 
 function emitSwiftValueBody(s: StaticSpec, call: string, hasScopes: boolean): string[] {

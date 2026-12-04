@@ -78,24 +78,103 @@ enum CanvasClientFFI {
 
   static func buildDevStressSceneJson(preset: String, blobHashesJson: String) -> String {
     guard !preset.utf8.contains(0), !blobHashesJson.utf8.contains(0) else { return #"{"board_id":"","nodes":[],"texts":[]}"# }
-    let raw = preset.withCString { presetPtr in
+    let cPtr = preset.withCString { presetPtr in
       blobHashesJson.withCString { blobHashesJsonPtr in
         canvas_build_dev_stress_scene_json(presetPtr, blobHashesJsonPtr)
       }
     }
-    return takeString(raw) ?? #"{"board_id":"","nodes":[],"texts":[]}"#
+    return takeString(cPtr) ?? #"{"board_id":"","nodes":[],"texts":[]}"#
   }
 
   static func computeLiveWidgetSliceJson(requestJson: String) -> String? {
     guard !requestJson.utf8.contains(0) else { return nil }
-    let raw = requestJson.withCString { requestJsonPtr in
+    let cPtr = requestJson.withCString { requestJsonPtr in
       canvas_compute_live_widget_slice_json(requestJsonPtr)
     }
-    return takeString(raw)
+    return takeString(cPtr)
   }
 
   static func remapQuadUvsForSliceJson(u0: Double, v0: Double, u1: Double, v1: Double) -> String {
     takeString(canvas_remap_quad_uvs_for_slice_json(u0, v0, u1, v1)) ?? "{}"
+  }
+
+  static func buildWidgetSrcdocJson(specJson: String) -> String {
+    guard !specJson.utf8.contains(0) else { return "" }
+    let cPtr = specJson.withCString { specJsonPtr in
+      canvas_build_widget_srcdoc_json(specJsonPtr)
+    }
+    return takeString(cPtr) ?? ""
+  }
+
+  static func validateWidgetStateJson(_ raw: String) -> String? {
+    guard !raw.utf8.contains(0) else { return nil }
+    let cPtr = raw.withCString { rawPtr in
+      canvas_validate_widget_state_json(rawPtr)
+    }
+    return takeString(cPtr)
+  }
+
+  static func escapeValidInlineStateJson(_ raw: String) -> String? {
+    guard !raw.utf8.contains(0) else { return nil }
+    let cPtr = raw.withCString { rawPtr in
+      canvas_escape_valid_inline_state_json(rawPtr)
+    }
+    return takeString(cPtr)
+  }
+
+  static func parseWidgetPostMessageJson(rawJson: String) -> String? {
+    guard !rawJson.utf8.contains(0) else { return nil }
+    let cPtr = rawJson.withCString { rawJsonPtr in
+      canvas_parse_widget_post_message_json(rawJsonPtr)
+    }
+    return takeString(cPtr)
+  }
+
+  static func classifySyncCloseCode(_ code: UInt32) -> UInt8 {
+    canvas_classify_sync_close_code(code)
+  }
+
+  static func classifySyncHttpStatus(_ status: UInt32) -> UInt8 {
+    canvas_classify_sync_http_status(status)
+  }
+
+  static func normalizeWsBase(_ raw: String) -> String {
+    guard !raw.utf8.contains(0) else { return "" }
+    let cPtr = raw.withCString { rawPtr in
+      canvas_normalize_ws_base(rawPtr)
+    }
+    return takeString(cPtr) ?? ""
+  }
+
+  static func normalizeHttpBase(_ raw: String) -> String {
+    guard !raw.utf8.contains(0) else { return "" }
+    let cPtr = raw.withCString { rawPtr in
+      canvas_normalize_http_base(rawPtr)
+    }
+    return takeString(cPtr) ?? ""
+  }
+
+  static func looksLikeSyncEnvelope(_ text: String) -> Bool {
+    guard !text.utf8.contains(0) else { return false }
+    return text.withCString { textPtr in
+      canvas_looks_like_sync_envelope(textPtr)
+    }
+  }
+
+  static func extractBoardMetaTitle(_ raw: String) -> String? {
+    guard !raw.utf8.contains(0) else { return nil }
+    let cPtr = raw.withCString { rawPtr in
+      canvas_extract_board_meta_title(rawPtr)
+    }
+    return takeString(cPtr)
+  }
+
+  static func extractAgentTurnJson(_ raw: String) -> String? {
+    guard !raw.utf8.contains(0) else { return nil }
+    let cPtr = raw.withCString { rawPtr in
+      canvas_extract_agent_turn_json(rawPtr)
+    }
+    return takeString(cPtr)
   }
 
   static func stepAndPackToolbarIcon(

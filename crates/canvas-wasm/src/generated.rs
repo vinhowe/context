@@ -17,6 +17,17 @@ mod inner {
       static #[wasm_bindgen(js_name = buildDevStressSceneJson)] build_dev_stress_scene_json(str preset, str blob_hashes_json) -> json { canvas_client::build_dev_stress_scene_json(preset, blob_hashes_json) };
       static #[wasm_bindgen(js_name = computeLiveWidgetSliceJson)] compute_live_widget_slice_json(str request_json) -> json { canvas_client::compute_live_widget_slice_json(request_json) };
       static #[wasm_bindgen(js_name = remapQuadUvsForSliceJson)] remap_quad_uvs_for_slice_json(f64 u0, f64 v0, f64 u1, f64 v1) -> json { canvas_client::remap_quad_uvs_for_slice_json(u0, v0, u1, v1) };
+      static #[wasm_bindgen(js_name = buildWidgetSrcdocJson)] build_widget_srcdoc_json(str spec_json) -> json { canvas_client::build_widget_srcdoc_json(spec_json) };
+      static #[wasm_bindgen(js_name = validateWidgetStateJson)] validate_widget_state_json(str raw) -> opt_str { canvas_client::validate_widget_state_json(raw) };
+      static #[wasm_bindgen(js_name = escapeValidInlineStateJson)] escape_valid_inline_state_json(str raw) -> opt_str { canvas_client::escape_valid_inline_state_json(raw) };
+      static #[wasm_bindgen(js_name = parseWidgetPostMessageJson)] parse_widget_post_message_json(str raw_json) -> json { canvas_client::parse_widget_post_message_json(raw_json) };
+      static #[wasm_bindgen(js_name = classifySyncCloseCode)] classify_sync_close_code(u32 code) -> u8 { canvas_client::classify_sync_close_code(code) };
+      static #[wasm_bindgen(js_name = classifySyncHttpStatus)] classify_sync_http_status(u32 status) -> u8 { canvas_client::classify_sync_http_status(status) };
+      static #[wasm_bindgen(js_name = normalizeWsBase)] normalize_ws_base(str raw) -> json { canvas_client::normalize_ws_base(raw) };
+      static #[wasm_bindgen(js_name = normalizeHttpBase)] normalize_http_base(str raw) -> json { canvas_client::normalize_http_base(raw) };
+      static #[wasm_bindgen(js_name = looksLikeSyncEnvelope)] looks_like_sync_envelope(str text) -> bool { canvas_client::looks_like_sync_envelope(text) };
+      static #[wasm_bindgen(js_name = extractBoardMetaTitle)] extract_board_meta_title(str raw) -> opt_str { canvas_client::extract_board_meta_title(raw) };
+      static #[wasm_bindgen(js_name = extractAgentTurnJson)] extract_agent_turn_json(str raw) -> json { canvas_client::extract_agent_turn_json(raw) };
       mut #[wasm_bindgen(js_name = setToolMode)] set_tool_mode(str mode) -> void |c| { c.set_tool_mode_str(mode) };
       ref #[wasm_bindgen(js_name = toolMode)] tool_mode() -> str |c| { c.tool_mode_str() };
       mut #[wasm_bindgen(js_name = setPrimaryInputCoarse)] set_primary_input_coarse(bool coarse) -> void |c| { c.set_primary_input_coarse(coarse) };

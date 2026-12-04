@@ -12,7 +12,9 @@ mod facade_sync_widgets;
 pub mod live_widget_slice;
 pub mod media_create;
 pub mod png_hdr;
+pub mod sync_protocol;
 pub mod toolbar_3d;
+pub mod widget_doc;
 pub mod widget_spec;
 
 use canvas_engine::CanvasEngine;
@@ -26,9 +28,21 @@ pub use live_widget_slice::{
     remap_quad_uvs_for_slice, remap_quad_uvs_for_slice_json, uv_rect_covers,
 };
 pub use png_hdr::{inject_png_cicp_chunk, pq_byte_from_sdr_mult};
+pub use sync_protocol::{
+    SYNC_CLOSE_BOARD_DELETED, SYNC_CLOSE_EXPIRED, SYNC_CLOSE_REVOKED, SYNC_DISPOSITION_DELETED,
+    SYNC_DISPOSITION_EXPIRED, SYNC_DISPOSITION_RETRY, SYNC_DISPOSITION_REVOKED,
+    classify_sync_close_code, classify_sync_http_status, extract_agent_turn_json,
+    extract_board_meta_title, looks_like_sync_envelope, normalize_http_base, normalize_ws_base,
+};
 pub use toolbar_3d::{
     Toolbar3DPointer, Toolbar3DSlotInput, ToolbarIconSpring, step_and_pack_toolbar_icon,
     step_and_pack_toolbar_icon_flat,
+};
+pub use widget_doc::{
+    MAX_WIDGET_ERROR_CHARS, MAX_WIDGET_STATE_BYTES, WIDGET_CSP, WIDGET_RESTING_CSP,
+    WidgetSrcdocSpec, build_widget_srcdoc, build_widget_srcdoc_json, escape_html,
+    escape_inline_json, escape_valid_inline_state_json, parse_widget_post_message_json,
+    validate_widget_state_json,
 };
 
 /// Canonical style schema JSON (`text_size_presets`, font size bounds, 5-voice metrics).

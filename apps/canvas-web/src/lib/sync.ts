@@ -7,6 +7,7 @@ import {
   type SnapshotCacheAdapter,
 } from "./sync-hydrate.ts";
 import type { CanvasBridge } from "#lib/wasm/bridge";
+import { getCanvasClientDelegates } from "./wasm/client-delegates.ts";
 import { dismissAgentTurn, extractAgentTurnFromSyncMsg, notifyAgentTurnCommitted } from "./agent-turn-state.ts";
 import { canvasApiUrl, canvasWsUrl } from "./host-config.ts";
 
@@ -43,6 +44,8 @@ const CLOSE_CODE_REVOKED = 4003;
 const CLOSE_CODE_BOARD_DELETED = 4004;
 
 function extractBoardMetaTitle(raw: string): string | null {
+  const wasmExtract = getCanvasClientDelegates().extractBoardMetaTitle;
+  if (wasmExtract) return wasmExtract(raw) ?? null;
   if (!raw.includes('"board_meta"')) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -54,6 +57,24 @@ function extractBoardMetaTitle(raw: string): string | null {
   } catch {
     return null;
   }
+}
+
+function classifyCloseDisposition(code: number): number {
+  const wasmClassify = getCanvasClientDelegates().classifySyncCloseCode;
+  if (wasmClassify) return wasmClassify(code);
+  if (code === CLOSE_CODE_EXPIRED) return 1;
+  if (code === CLOSE_CODE_REVOKED) return 2;
+  if (code === CLOSE_CODE_BOARD_DELETED) return 3;
+  return 0;
+}
+
+function isTerminalAuthHttp(status: number): boolean {
+  const wasmClassify = getCanvasClientDelegates().classifySyncHttpStatus;
+  if (wasmClassify) {
+    const d = wasmClassify(status);
+    return d === 1 || d === 2;
+  }
+  return status === 401 || status === 403;
 }
 
 function createSessionClientId(): string {
@@ -295,16 +316,17 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
   }
 
   private handleCloseCode(code: number): void {
-    if (code === CLOSE_CODE_BOARD_DELETED) {
+    const disposition = classifyCloseDisposition(code);
+    if (disposition === 3) {
       this.disposed = true;
       this.removeCachedSnapshot();
       this.callbacks.onBoardDeleted?.();
       return;
     }
-    if (code === CLOSE_CODE_EXPIRED || code === CLOSE_CODE_REVOKED) {
+    if (disposition === 1 || disposition === 2) {
       this.disposed = true;
       this.removeCachedSnapshot();
-      this.callbacks.onAuthError?.(code === CLOSE_CODE_EXPIRED ? "expired" : "revoked");
+      this.callbacks.onAuthError?.(disposition === 1 ? "expired" : "revoked");
       return;
     }
     if (this.isGuest && code === 1006) {
@@ -319,7 +341,7 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
       const fetchImpl = this.fetchFn ?? fetch;
       const res = await fetchImpl(canvasApiUrl("/api/session"), { cache: "no-store" });
       if (this.disposed) return;
-      if (res.status === 401 || res.status === 403) {
+      if (isTerminalAuthHttp(res.status)) {
         this.disposed = true;
         this.removeCachedSnapshot();
         this.callbacks.onAuthError?.("revoked");

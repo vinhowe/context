@@ -192,13 +192,6 @@ export function buildWidgetMethods(canvas: WasmCanvas): {
   readActiveWidgetSession: () => VisibleWidget | null;
   beginWidgetInteraction: (nodeId: string) => VisibleWidget | null;
   beginWidgetInteractionAt: (screenX: number, screenY: number) => VisibleWidget | null;
-  endWidgetInteraction: () => void;
-  setWidgetPaused: (nodeId: string, paused: boolean) => boolean;
-  toggleWidgetPaused: (nodeId: string) => boolean;
-  setWidgetTitle: (nodeId: string, title: string) => boolean;
-  createWidget: (specJson: string) => string | null;
-  resizeNode: (nodeId: string, width: number, height: number) => boolean;
-  updateWidgetState: (nodeId: string, stateJson: string, summary?: string | null) => boolean;
   updateWidgetRuntime: (commit: WidgetRuntimeCommit) => boolean;
 } {
   return {
@@ -216,21 +209,6 @@ export function buildWidgetMethods(canvas: WasmCanvas): {
       const worldY = canvas.cameraOriginY() + screenY / z;
       return parseActiveWidgetSession(parseJsonCall(() => canvas.beginWidgetInteractionAt(worldX, worldY)));
     },
-    endWidgetInteraction: () => {
-      canvas.endWidgetInteraction();
-    },
-    setWidgetPaused: (nodeId, paused) => canvas.setWidgetPaused(nodeId, paused),
-    toggleWidgetPaused: (nodeId) => canvas.toggleWidgetPaused(nodeId),
-    setWidgetTitle: (nodeId, title) => canvas.setWidgetTitle(nodeId, title),
-    createWidget: (specJson) => {
-      try {
-        return canvas.createWidgetJson(specJson);
-      } catch {
-        return null;
-      }
-    },
-    resizeNode: (nodeId, width, height) => canvas.resizeNode(nodeId, width, height),
-    updateWidgetState: (nodeId, stateJson, summary) => canvas.updateWidgetState(nodeId, stateJson, summary ?? null),
     updateWidgetRuntime: (commit) =>
       canvas.updateWidgetRuntime(commit.nodeId, commit.snapshotDataUrl ?? null, commit.errorMessage ?? null),
   };

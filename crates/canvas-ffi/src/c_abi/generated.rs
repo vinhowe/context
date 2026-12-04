@@ -16,6 +16,17 @@ ffi_bindings! {
   unsafe_static canvas_build_dev_stress_scene_json(str preset, str blob_hashes_json) -> json("{\"board_id\":\"\",\"nodes\":[],\"texts\":[]}") => { canvas_client::build_dev_stress_scene_json(preset, blob_hashes_json) };
   unsafe_static canvas_compute_live_widget_slice_json(str request_json) -> json("null") => { canvas_client::compute_live_widget_slice_json(request_json) };
   static canvas_remap_quad_uvs_for_slice_json(f64 u0, f64 v0, f64 u1, f64 v1) -> json("{}") => { canvas_client::remap_quad_uvs_for_slice_json(u0, v0, u1, v1) };
+  unsafe_static canvas_build_widget_srcdoc_json(str spec_json) -> json("") => { canvas_client::build_widget_srcdoc_json(spec_json) };
+  unsafe_static canvas_validate_widget_state_json(str raw) -> opt_str => { canvas_client::validate_widget_state_json(raw) };
+  unsafe_static canvas_escape_valid_inline_state_json(str raw) -> opt_str => { canvas_client::escape_valid_inline_state_json(raw) };
+  unsafe_static canvas_parse_widget_post_message_json(str raw_json) -> json("null") => { canvas_client::parse_widget_post_message_json(raw_json) };
+  static canvas_classify_sync_close_code(u32 code) -> u8 => { canvas_client::classify_sync_close_code(code) };
+  static canvas_classify_sync_http_status(u32 status) -> u8 => { canvas_client::classify_sync_http_status(status) };
+  unsafe_static canvas_normalize_ws_base(str raw) -> json("") => { canvas_client::normalize_ws_base(raw) };
+  unsafe_static canvas_normalize_http_base(str raw) -> json("") => { canvas_client::normalize_http_base(raw) };
+  unsafe_static canvas_looks_like_sync_envelope(str text) -> bool => { canvas_client::looks_like_sync_envelope(text) };
+  unsafe_static canvas_extract_board_meta_title(str raw) -> opt_str => { canvas_client::extract_board_meta_title(raw) };
+  unsafe_static canvas_extract_agent_turn_json(str raw) -> json("null") => { canvas_client::extract_agent_turn_json(raw) };
   method canvas_set_tool_mode(u8 mode) -> void => |c| { c.set_tool_mode_u8(mode) };
   method canvas_set_primary_input_coarse(bool coarse) -> void => |c| { c.set_primary_input_coarse(coarse) };
   method canvas_set_theme_dark(bool is_dark) -> void => |c| { c.set_theme_dark(is_dark) };

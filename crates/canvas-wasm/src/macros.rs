@@ -63,6 +63,13 @@ macro_rules! wasm_emit_fn {
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| { $($body)* })).unwrap_or_default()
         }
     };
+    (kind: static, js: $js:ident, name: $name:ident, ret: opt_str, core: [], body: { $($body:tt)* }, params: [$($p:tt)*]) => {
+        #[wasm_bindgen(js_name = $js)]
+        #[must_use]
+        pub fn $name($($p)*) -> Option<String> {
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| { $($body)* })).unwrap_or(None)
+        }
+    };
     (kind: static, js: $js:ident, name: $name:ident, ret: bytes, core: [], body: { $($body:tt)* }, params: [$($p:tt)*]) => {
         #[wasm_bindgen(js_name = $js)]
         #[must_use]

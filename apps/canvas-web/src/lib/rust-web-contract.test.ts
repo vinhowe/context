@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
+import { pathToFileURL } from "node:url";
 import { extractAgentTurnFromSyncMsg } from "./agent-turn-state.ts";
 import { IMAGE_FLAG_BORDER, IMAGE_FLAG_LOCKED, IMAGE_FLOATS_PER_QUAD } from "./gpu/image-shader.ts";
 import { GLYPH_FLOATS_PER_INSTANCE, SLUG_FLOATS_PER_CURVE } from "./gpu/slug-shader.ts";
 import { DRAW_OP_FLOATS, DRAW_OP_GLYPH, DRAW_OP_IMAGE, DRAW_OP_INK, DRAW_OP_RECT } from "./gpu/types.ts";
 import { MOD_ALT, MOD_PRIMARY, MOD_SHIFT } from "./pointer-modifiers.ts";
+import { type CanvasClientDelegates, registerCanvasClientDelegates } from "./wasm/client-delegates.ts";
 import { isSafeImageDataUrl, parseWidgetPostMessage } from "./wasm/widget-types.ts";
-import { WIDGET_CSP } from "./widget-srcdoc.ts";
+import { buildWidgetSrcdoc, WIDGET_CSP } from "./widget-srcdoc.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 
@@ -105,10 +107,17 @@ void describe("Rust <-> Web TS <-> iPad Swift cross-layer contracts", () => {
     assert.equal(ipadMime, rustMime);
   });
 
-  void it("keeps sandboxed Widget CSP identical across Web and iPad and enforces snapshot/state safety", () => {
+  void it("keeps sandboxed Widget CSP identical across Rust canvas-client, Web, and iPad delegate", () => {
+    const rustWidgetDoc = readRepoFile("crates/canvas-client/src/widget_doc.rs");
     const ipadWidget = readRepoFile("apps/canvas-ipad/Sources/WidgetOverlayView.swift");
-    const swiftCsp = /private let widgetCsp\s*=\s*"([^"]+)"/.exec(ipadWidget)?.[1];
-    assert.equal(swiftCsp, WIDGET_CSP);
+    const ipadSyncProto = readRepoFile("apps/canvas-ipad/Sources/CanvasSyncProtocol.swift");
+    const rustCsp = /pub const WIDGET_CSP:\s*&str\s*=\s*"([^"]+)"/.exec(rustWidgetDoc)?.[1];
+    assert.equal(rustCsp, WIDGET_CSP);
+    assert.match(ipadWidget, /CanvasClientFFI\.buildWidgetSrcdocJson/);
+    assert.match(ipadWidget, /CanvasClientFFI\.parseWidgetPostMessageJson/);
+    assert.match(ipadWidget, /CanvasClientFFI\.validateWidgetStateJson/);
+    assert.match(ipadSyncProto, /CanvasClientFFI\.classifySyncCloseCode/);
+    assert.match(ipadSyncProto, /CanvasClientFFI\.extractBoardMetaTitle/);
 
     assert.equal(isSafeImageDataUrl("data:image/png;base64,iVBORw0KGgo="), true);
     assert.equal(isSafeImageDataUrl("data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C/svg%3E"), true);
@@ -123,6 +132,41 @@ void describe("Rust <-> Web TS <-> iPad Swift cross-layer contracts", () => {
       stateJson: '{"n":7}',
       summary: "ok",
     });
+  });
+
+  void it("matches Rust WASM widget srcdoc, postMessage, snapshot safety, and sync protocol when WASM pkg is built", async () => {
+    const wasmJs = resolve(REPO_ROOT, "crates/canvas-wasm/pkg/canvas_wasm.js");
+    const wasmBin = resolve(REPO_ROOT, "crates/canvas-wasm/pkg/canvas_wasm_bg.wasm");
+    if (!existsSync(wasmJs) || !existsSync(wasmBin)) return;
+    const mod = (await import(pathToFileURL(wasmJs).href)) as CanvasClientDelegates & {
+      default: (opts: { module_or_path: Uint8Array }) => Promise<unknown>;
+    };
+    await mod.default({ module_or_path: readFileSync(wasmBin) });
+
+    const srcdocArgs = {
+      widgetId: "w-parity",
+      title: "<b>Chart</b>",
+      html: "<div>ok</div>",
+      stateJson: '{"x":"</script>"}',
+      isDark: true,
+      maxFps: 60,
+    };
+    const tsSrcdoc = buildWidgetSrcdoc(srcdocArgs);
+    const tsMsg = parseWidgetPostMessage({ type: "state", state: { n: 7 }, summary: " ok " });
+    const tsTurn = extractAgentTurnFromSyncMsg('{"type":"committed","ops":[{},{},{}],"agent_turn":"t-9"}');
+
+    try {
+      registerCanvasClientDelegates(mod);
+      assert.equal(buildWidgetSrcdoc(srcdocArgs), tsSrcdoc);
+      assert.deepEqual(parseWidgetPostMessage({ type: "state", state: { n: 7 }, summary: " ok " }), tsMsg);
+      assert.equal(parseWidgetPostMessage({ type: "snapshot", dataUrl: "data:text/html,<script>" }), null);
+      assert.equal(isSafeImageDataUrl("data:image/png;base64,iVBORw0KGgo="), true);
+      assert.equal(isSafeImageDataUrl("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="), false);
+      assert.deepEqual(extractAgentTurnFromSyncMsg('{"type":"committed","ops":[{},{},{}],"agent_turn":"t-9"}'), tsTurn);
+      assert.equal(mod.extractBoardMetaTitle?.('{"type":"board_meta","title":"  Notes  "}'), "Notes");
+    } finally {
+      registerCanvasClientDelegates({});
+    }
   });
 
   void it("aligns SyncServerMsg wire tags with extractAgentTurnFromSyncMsg", () => {

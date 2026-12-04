@@ -29,6 +29,17 @@ declare module "$canvas-wasm" {
   export function buildDevStressSceneJson(preset: string, blobHashesJson: string): string;
   export function computeLiveWidgetSliceJson(requestJson: string): string;
   export function remapQuadUvsForSliceJson(u0: number, v0: number, u1: number, v1: number): string;
+  export function buildWidgetSrcdocJson(specJson: string): string;
+  export function validateWidgetStateJson(raw: string): string | undefined;
+  export function escapeValidInlineStateJson(raw: string): string | undefined;
+  export function parseWidgetPostMessageJson(rawJson: string): string;
+  export function classifySyncCloseCode(code: number): number;
+  export function classifySyncHttpStatus(status: number): number;
+  export function normalizeWsBase(raw: string): string;
+  export function normalizeHttpBase(raw: string): string;
+  export function looksLikeSyncEnvelope(text: string): boolean;
+  export function extractBoardMetaTitle(raw: string): string | undefined;
+  export function extractAgentTurnJson(raw: string): string;
   export function toolbar3dStepAndPack(
     spring21: Float32Array,
     slot10: Float32Array,

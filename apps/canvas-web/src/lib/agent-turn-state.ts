@@ -1,5 +1,6 @@
 import { showCanvasToast } from "./canvas-toast-state.ts";
 import { canvasApiUrl } from "./host-config.ts";
+import { getCanvasClientDelegates } from "./wasm/client-delegates.ts";
 
 export interface ActiveAgentTurn {
   readonly boardId: string;
@@ -26,9 +27,19 @@ function clearTimer(): void {
   }
 }
 
-/** Fast-path extractor for incoming `SyncServerMsg::Committed` / `TextUpdate` frames carrying an `agent_turn`. */
-export function extractAgentTurnFromSyncMsg(raw: string): { turnId: string; opCount: number } | null {
-  if (!raw.includes('"agent_turn"')) return null;
+function extractAgentTurnViaWasm(
+  raw: string,
+  wasmExtract: (input: string) => string,
+): { turnId: string; opCount: number } | null {
+  try {
+    const res = JSON.parse(wasmExtract(raw)) as { turn_id: string; op_count: number } | null;
+    return res ? { turnId: res.turn_id, opCount: res.op_count } : null;
+  } catch {
+    return null;
+  }
+}
+
+function extractAgentTurnFallback(raw: string): { turnId: string; opCount: number } | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw) as unknown;
@@ -42,6 +53,13 @@ export function extractAgentTurnFromSyncMsg(raw: string): { turnId: string; opCo
   if (typeof turn !== "string" || turn.trim().length === 0) return null;
   const opsLen = Array.isArray(rec.ops) ? Math.max(1, rec.ops.length) : 1;
   return { turnId: turn, opCount: opsLen };
+}
+
+/** Fast-path extractor for incoming `SyncServerMsg::Committed` / `TextUpdate` frames carrying an `agent_turn`. */
+export function extractAgentTurnFromSyncMsg(raw: string): { turnId: string; opCount: number } | null {
+  if (!raw.includes('"agent_turn"')) return null;
+  const wasmExtract = getCanvasClientDelegates().extractAgentTurnJson;
+  return wasmExtract ? extractAgentTurnViaWasm(raw, wasmExtract) : extractAgentTurnFallback(raw);
 }
 
 /** Subscribe to active undoable AI agent turn notifications; returns an unsubscribe callback. */

@@ -68,6 +68,17 @@ uint8_t *canvas_inject_png_cicp_chunk(const uint8_t *png_bytes_ptr, size_t png_b
 char *canvas_build_dev_stress_scene_json(const char *preset, const char *blob_hashes_json);
 char *canvas_compute_live_widget_slice_json(const char *request_json);
 char *canvas_remap_quad_uvs_for_slice_json(double u0, double v0, double u1, double v1);
+char *canvas_build_widget_srcdoc_json(const char *spec_json);
+char *canvas_validate_widget_state_json(const char *raw);
+char *canvas_escape_valid_inline_state_json(const char *raw);
+char *canvas_parse_widget_post_message_json(const char *raw_json);
+uint8_t canvas_classify_sync_close_code(uint32_t code);
+uint8_t canvas_classify_sync_http_status(uint32_t status);
+char *canvas_normalize_ws_base(const char *raw);
+char *canvas_normalize_http_base(const char *raw);
+bool canvas_looks_like_sync_envelope(const char *text);
+char *canvas_extract_board_meta_title(const char *raw);
+char *canvas_extract_agent_turn_json(const char *raw);
 
 void canvas_set_tool_mode(CanvasHandle *handle, uint8_t mode);
 void canvas_set_primary_input_coarse(CanvasHandle *handle, bool coarse);

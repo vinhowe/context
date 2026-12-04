@@ -2,106 +2,37 @@ import SwiftUI
 import UIKit
 import WebKit
 
-private let widgetCsp =
-  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none';"
-
-private func isSafeSnapshotDataUrl(_ url: String) -> Bool {
-  WidgetSnapshotUrlSafety.isSafeSnapshotDataUrl(url)
+private struct WidgetSrcdocSpecWire: Encodable {
+  let host: String
+  let widget_id: String
+  let title: String?
+  let html: String?
+  let state_json: String
 }
 
-private func escapeHtml(_ raw: String) -> String {
-  raw
-    .replacingOccurrences(of: "&", with: "&amp;")
-    .replacingOccurrences(of: "<", with: "&lt;")
-    .replacingOccurrences(of: ">", with: "&gt;")
-    .replacingOccurrences(of: "\"", with: "&quot;")
-    .replacingOccurrences(of: "'", with: "&#39;")
-}
-
-private func escapeInlineJson(_ raw: String) -> String {
-  raw
-    .replacingOccurrences(of: "&", with: "\\u0026")
-    .replacingOccurrences(of: "<", with: "\\u003c")
-    .replacingOccurrences(of: ">", with: "\\u003e")
-    .replacingOccurrences(of: "\u{2028}", with: "\\u2028")
-    .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
+private struct ParsedWidgetMessageWire: Decodable {
+  let type: String
+  let stateJson: String?
+  let summary: String?
+  let dataUrl: String?
+  let message: String?
 }
 
 func buildWidgetSrcdoc(widget: CanvasRenderedWidget) -> String {
-  let titleText = escapeHtml(widget.title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty ?? widget.bundle_id)
-  let bodyHtml = (widget.html?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty) ?? "<div class=\"empty\">\(titleText)</div>"
-  let safeIdData = (try? JSONSerialization.data(withJSONObject: [widget.node_id])) ?? Data("[\"\"]".utf8)
-  let safeIdArray = String(data: safeIdData, encoding: .utf8) ?? "[\"\"]"
-  let normalizedState: String
-  if let stateData = widget.state_json.data(using: .utf8),
-     (try? JSONSerialization.jsonObject(with: stateData)) != nil
-  {
-    normalizedState = escapeInlineJson(widget.state_json)
-  } else {
-    normalizedState = "{}"
+  let title = widget.title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty ?? widget.bundle_id
+  let spec = WidgetSrcdocSpecWire(
+    host: "ipad",
+    widget_id: widget.node_id,
+    title: title,
+    html: widget.html,
+    state_json: widget.state_json
+  )
+  guard let data = try? JSONEncoder().encode(spec),
+    let json = String(data: data, encoding: .utf8)
+  else {
+    return ""
   }
-
-  let script = """
-  <script>
-  (function(){
-    var bootFailed=false;
-    var stateListeners=[];
-    window.__WIDGET_ID__=\(escapeInlineJson(safeIdArray))[0];
-    window.__WIDGET_STATE__=\(normalizedState);
-    function post(p){
-      try{
-        if(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.widgetBridge){
-          window.webkit.messageHandlers.widgetBridge.postMessage(p);
-        }
-      }catch(_e){}
-    }
-    window.__widgetApplyStateUpdate=function(s){
-      window.__WIDGET_STATE__=s;
-      for(var i=0;i<stateListeners.length;i++){try{stateListeners[i](s);}catch(_e){}}
-      try{window.dispatchEvent(new CustomEvent("widgetStateUpdate",{detail:s}));}catch(_e){}
-      try{window.postMessage({type:"widgetStateUpdate",state:s},"*");}catch(_e){}
-    };
-    window.widgetBridge={
-      setState:function(s,sum){post({type:"widgetState",state:s,summary:sum});},
-      onStateUpdate:function(fn){if(typeof fn==="function"){stateListeners.push(fn);}},
-      reportSnapshot:function(u){post({type:"snapshot",dataUrl:u});},
-      reportError:function(m){bootFailed=true;post({type:"error",message:String(m||"Widget error")});}
-    };
-    window.addEventListener("error",function(ev){
-      bootFailed=true;
-      post({type:"error",message:(ev&&ev.message)||"Widget script error"});
-    });
-    window.addEventListener("unhandledrejection",function(ev){
-      bootFailed=true;
-      var r=ev&&ev.reason;
-      post({type:"error",message:r?String(r.message||r):"Unhandled rejection"});
-    });
-    window.addEventListener("DOMContentLoaded",function(){
-      if(!bootFailed){post({type:"ready"});}
-    });
-  })();
-  </script>
-  """
-
-  return """
-  <!doctype html>
-  <html lang="en">
-  <head>
-  <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="\(widgetCsp)">
-  <title>\(titleText)</title>
-  <style>
-  :root{color-scheme:light dark;--ctx-bg:oklch(0.985 0 0);--ctx-surface:oklch(1 0 0);--ctx-fg:oklch(0.205 0 0);--ctx-muted:oklch(0.556 0 0);--ctx-border:oklch(0.922 0 0);--ctx-accent:oklch(0.546 0.215 262.88)}
-  @media(prefers-color-scheme:dark){:root{--ctx-bg:oklch(0.145 0 0);--ctx-surface:oklch(0.205 0 0);--ctx-fg:oklch(0.985 0 0);--ctx-muted:oklch(0.708 0 0);--ctx-border:oklch(0.32 0 0);--ctx-accent:oklch(0.68 0.18 262.88)}}
-  *,*::before,*::after{box-sizing:border-box}
-  html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:-apple-system,system-ui,sans-serif;background:var(--ctx-surface);color:var(--ctx-fg)}
-  .empty{display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:13px;color:var(--ctx-muted)}
-  </style>
-  \(script)
-  </head>
-  <body>\(bodyHtml)</body>
-  </html>
-  """
+  return CanvasClientFFI.buildWidgetSrcdocJson(specJson: json)
 }
 
 /// Explicitly release WebGL/WebGL2 GPU contexts, media playback, and `requestAnimationFrame` loops before detaching a `WKWebView`.
@@ -322,10 +253,7 @@ struct PooledWidgetWebView: UIViewRepresentable {
     }
 
     private func pushStateUpdate(to webView: WKWebView, stateJson: String) {
-      guard let stateData = stateJson.data(using: .utf8),
-            (try? JSONSerialization.jsonObject(with: stateData)) != nil
-      else { return }
-      let safeState = escapeInlineJson(stateJson)
+      guard let safeState = CanvasClientFFI.escapeValidInlineStateJson(stateJson) else { return }
       webView.evaluateJavaScript(
         "window.__widgetApplyStateUpdate && window.__widgetApplyStateUpdate(\(safeState));",
         completionHandler: nil
@@ -390,28 +318,35 @@ struct PooledWidgetWebView: UIViewRepresentable {
     func handleScriptMessage(_ message: WKScriptMessage) {
       guard message.name == "widgetBridge", !activeNodeId.isEmpty else { return }
       let nodeId = activeNodeId
-      guard let dict = message.body as? [String: Any], let msgType = dict["type"] as? String else {
+      guard let dict = message.body as? [String: Any],
+        JSONSerialization.isValidJSONObject(dict),
+        let rawData = try? JSONSerialization.data(withJSONObject: dict),
+        let rawJson = String(data: rawData, encoding: .utf8),
+        let parsed = CanvasClientFFI.decodeJSON(
+          ParsedWidgetMessageWire.self,
+          from: CanvasClientFFI.parseWidgetPostMessageJson(rawJson: rawJson)
+        )
+      else {
         watchdogTask?.cancel()
         bridge.failWidget(nodeId: nodeId, message: "Malformed widget message payload")
         return
       }
-      switch msgType {
+      switch parsed.type {
       case "ready":
         watchdogTask?.cancel()
         if bridge.activeWidget?.node_id == nodeId, bridge.activeWidget?.error_message != nil {
           bridge.updateWidgetRuntime(nodeId: nodeId, snapshotDataUrl: nil, errorMessage: "")
         }
-      case "widgetState", "state":
-        guard let stateJson = Self.extractStateJson(from: dict) else {
+      case "widgetState":
+        guard let stateJson = parsed.stateJson else {
           watchdogTask?.cancel()
           bridge.failWidget(nodeId: nodeId, message: "Invalid widget state payload")
           return
         }
         lastKnownStateJson = stateJson
-        let summary = (dict["summary"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-        bridge.updateWidgetState(nodeId: nodeId, stateJson: stateJson, summary: summary)
+        bridge.updateWidgetState(nodeId: nodeId, stateJson: stateJson, summary: parsed.summary)
       case "snapshot":
-        guard let dataUrl = dict["dataUrl"] as? String, isSafeSnapshotDataUrl(dataUrl) else {
+        guard let dataUrl = parsed.dataUrl else {
           watchdogTask?.cancel()
           bridge.failWidget(nodeId: nodeId, message: "Unsafe widget snapshot payload")
           return
@@ -419,8 +354,7 @@ struct PooledWidgetWebView: UIViewRepresentable {
         bridge.updateWidgetRuntime(nodeId: nodeId, snapshotDataUrl: dataUrl, errorMessage: nil)
       case "error":
         watchdogTask?.cancel()
-        let raw = (dict["message"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-        bridge.failWidget(nodeId: nodeId, message: raw.map { String($0.prefix(240)) } ?? "Widget runtime error")
+        bridge.failWidget(nodeId: nodeId, message: parsed.message ?? "Widget runtime error")
       default:
         watchdogTask?.cancel()
         bridge.failWidget(nodeId: nodeId, message: "Unsupported widget message type")
@@ -431,19 +365,14 @@ struct PooledWidgetWebView: UIViewRepresentable {
 
     static func extractStateJson(from dict: [String: Any]) -> String? {
       if let rawJson = dict["stateJson"] as? String {
-        let data = Data(rawJson.utf8)
-        guard data.count <= maxWidgetStateBytes,
-              (try? JSONSerialization.jsonObject(with: data)) != nil
-        else { return nil }
-        return rawJson
+        return CanvasClientFFI.validateWidgetStateJson(rawJson)
       }
       if let stateObj = dict["state"],
          JSONSerialization.isValidJSONObject(stateObj),
          let data = try? JSONSerialization.data(withJSONObject: stateObj),
-         data.count <= maxWidgetStateBytes,
          let encoded = String(data: data, encoding: .utf8)
       {
-        return encoded
+        return CanvasClientFFI.validateWidgetStateJson(encoded)
       }
       return nil
     }

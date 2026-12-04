@@ -79,25 +79,16 @@ export interface CanvasBridge {
   inspectViewport(dpr?: number): CanvasViewportInspection;
   readVisibleSections(viewportW: number, viewportH: number): VisibleSection[];
   readVisibleConnectors(viewportW: number, viewportH: number): VisibleConnector[];
-  hitTestConnectorAt(screenX: number, screenY: number): string | null;
   readVisibleWidgets(viewportW: number, viewportH: number): VisibleWidget[];
   readWidgetHtml(nodeId: string): string | null;
   readImageAssetDataUrl(textureId: number): string | null;
   readActiveWidgetSession(): VisibleWidget | null;
   beginWidgetInteraction(nodeId: string): VisibleWidget | null;
   beginWidgetInteractionAt(screenX: number, screenY: number): VisibleWidget | null;
-  endWidgetInteraction(): void;
-  setWidgetPaused(nodeId: string, paused: boolean): boolean;
-  toggleWidgetPaused(nodeId: string): boolean;
-  setWidgetTitle(nodeId: string, title: string): boolean;
-  createWidget(specJson: string): string | null;
-  resizeNode(nodeId: string, width: number, height: number): boolean;
-  updateWidgetState(nodeId: string, stateJson: string, summary?: string | null): boolean;
   updateWidgetRuntime(commit: WidgetRuntimeCommit): boolean;
   readSelectionOverlay(): SelectionOverlayView;
   prepareContextMenuAt(screenX: number, screenY: number, isApple: boolean): ContextAction[];
   readActiveEditSession(): EditSessionView | null;
-  beginEditingAt(screenX: number, screenY: number): EditSessionView | null;
   resolveDoubleClickAt(screenX: number, screenY: number): DoubleClickOutcome;
   layoutMath(latex: string, displayMode: boolean): MathLayout | null;
   drainSyncOutbox(): string[];
@@ -212,13 +203,10 @@ export async function createCanvasBridge(boardId: string, opts?: BridgeOptions):
       parseJson<VisibleSection[]>(canvas.visibleSectionsJson(viewportW, viewportH), []),
     readVisibleConnectors: (viewportW, viewportH) =>
       parseJson<VisibleConnector[]>(canvas.visibleConnectorsJson(viewportW, viewportH), []),
-    hitTestConnectorAt: (screenX, screenY) => canvas.hitTestConnectorAt(screenX, screenY) ?? null,
     readSelectionOverlay: () => parseJson<SelectionOverlayView>(canvas.selectionOverlayJson(), EMPTY_SELECTION_OVERLAY),
     prepareContextMenuAt: (screenX, screenY, isApple) =>
       parseJson<ContextAction[]>(canvas.prepareContextMenuAtJson(screenX, screenY, isApple), []),
     readActiveEditSession: () => parseJson<EditSessionView | null>(canvas.activeEditSessionJson(), null),
-    beginEditingAt: (screenX, screenY) =>
-      parseJson<EditSessionView | null>(canvas.beginEditingAt(screenX, screenY), null),
     resolveDoubleClickAt: (screenX, screenY) =>
       parseJson<DoubleClickOutcome>(canvas.resolveDoubleClickAtJson(screenX, screenY), { kind: "none" }),
     layoutMath: (latex, displayMode) => parseJson<MathLayout | null>(canvas.layoutMathJson(latex, displayMode), null),

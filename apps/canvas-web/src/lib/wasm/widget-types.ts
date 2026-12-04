@@ -1,3 +1,5 @@
+import { getCanvasClientDelegates } from "./client-delegates.ts";
+
 export interface VisibleWidget {
   node_id: string;
   bundle_id: string;
@@ -127,6 +129,8 @@ function hasSafeSvgPayload(payload: string): boolean {
 
 /** Validate that a widget snapshot data URL is a safe, bounded PNG/JPEG/WEBP or non-script inline SVG payload. */
 export function isSafeImageDataUrl(url: string): boolean {
+  const wasmCheck = getCanvasClientDelegates().isSafeWidgetSnapshotUrl;
+  if (wasmCheck) return wasmCheck(url);
   if (url.length === 0 || url.length > MAX_WIDGET_SNAPSHOT_BYTES) {
     return false;
   }
@@ -186,9 +190,28 @@ function parseSnapshotOrErrorMessage(kind: string, raw: Record<string, unknown>)
   return kind === "error" ? parseErrorPostMessage(raw) : null;
 }
 
+function parseWidgetPostMessageViaWasm(
+  raw: Record<string, unknown>,
+  wasmParse: (rawJson: string) => string,
+): WidgetPostMessage | null {
+  let encoded: string;
+  try {
+    encoded = JSON.stringify(raw);
+  } catch {
+    return null;
+  }
+  try {
+    return JSON.parse(wasmParse(encoded)) as WidgetPostMessage | null;
+  } catch {
+    return null;
+  }
+}
+
 /** Parse and validate an untrusted `postMessage` payload from a sandboxed widget iframe. */
 export function parseWidgetPostMessage(raw: unknown): WidgetPostMessage | null {
   if (!isRecord(raw)) return null;
+  const wasmParse = getCanvasClientDelegates().parseWidgetPostMessageJson;
+  if (wasmParse) return parseWidgetPostMessageViaWasm(raw, wasmParse);
   const kind = asString(raw.type);
   if (kind === null) return null;
   if (kind === "ready") return { type: "ready" };

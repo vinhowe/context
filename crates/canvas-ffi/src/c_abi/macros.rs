@@ -151,6 +151,16 @@ macro_rules! ffi_emit_fn {
             to_c_string(&s)
         }
     };
+    (kind: unsafe_static, name: $name:ident, ret: opt_str, core: [], body: { $($body:tt)* }, params: [$($p:tt)*], convs: [$($conv:tt)*]) => {
+        #[unsafe(no_mangle)]
+        #[expect(clippy::missing_safety_doc, reason = "generated C-ABI wrapper with null guards")]
+        pub unsafe extern "C" fn $name($($p)*) -> *mut c_char {
+            $($conv)*
+            let opt: Option<String> = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| { $($body)* }))
+                .unwrap_or(None);
+            opt.map_or(ptr::null_mut(), |s| to_c_string(&s))
+        }
+    };
     (kind: unsafe_static, name: $name:ident, ret: bytes, core: [], body: { $($body:tt)* }, params: [$($p:tt)*], convs: [$($conv:tt)*]) => {
         #[unsafe(no_mangle)]
         #[expect(clippy::missing_safety_doc, reason = "generated C-ABI wrapper with null guards")]

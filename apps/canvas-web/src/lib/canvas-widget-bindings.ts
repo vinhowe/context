@@ -216,8 +216,9 @@ function buildBoundWidgetController(
     readWidgetHtml: (id) => deps.getBridge()?.readWidgetHtml(id) ?? null,
     beginWidgetInteraction: (id) => deps.getBridge()?.beginWidgetInteraction(id) ?? null,
     beginWidgetInteractionAt: (sx, sy) => deps.getBridge()?.beginWidgetInteractionAt(sx, sy) ?? null,
-    endWidgetInteraction: () => deps.getBridge()?.endWidgetInteraction(),
-    updateWidgetState: (id, json, summary) => deps.getBridge()?.updateWidgetState(id, json, summary) ?? false,
+    endWidgetInteraction: () => deps.getBridge()?.canvas.endWidgetInteraction(),
+    updateWidgetState: (id, json, summary) =>
+      deps.getBridge()?.canvas.updateWidgetState(id, json, summary ?? null) ?? false,
     updateWidgetRuntime: (commit) => deps.getBridge()?.updateWidgetRuntime(commit) ?? false,
     isReadOnly: () => deps.isReadOnly() || !deps.isActive(),
     captureLiveSnapshot: (nodeId) => deps.getRenderer()?.captureLiveWidgetSnapshot?.(nodeId) ?? null,
@@ -266,10 +267,10 @@ function buildLiveCanvasHost(
     notifyInteracted: onInteracted,
     ...hoverBridge,
     setPaused: (nodeId, paused) => {
-      if (deps.getBridge()?.setWidgetPaused(nodeId, paused)) deps.onOverlayChanged();
+      if (deps.getBridge()?.canvas.setWidgetPaused(nodeId, paused)) deps.onOverlayChanged();
     },
     togglePaused: (nodeId) => {
-      deps.getBridge()?.toggleWidgetPaused(nodeId);
+      deps.getBridge()?.canvas.toggleWidgetPaused(nodeId);
       deps.onOverlayChanged();
     },
   };
@@ -329,10 +330,10 @@ export function createCanvasWidgetBindings(deps: CanvasWidgetBindingDeps): Canva
     },
     syncOverlayCanvas: (r) => r?.setOverlayCanvas?.(overlayCanvas),
     updateWidgetState: (id, json, sum) => {
-      if (deps.getBridge()?.updateWidgetState(id, json, sum ?? null)) deps.onCommitUi();
+      if (deps.getBridge()?.canvas.updateWidgetState(id, json, sum ?? null)) deps.onCommitUi();
     },
     resizeWidgetNode: (id, width, height) => {
-      if (deps.getBridge()?.resizeNode(id, width, height)) deps.onCommitUi();
+      if (deps.getBridge()?.canvas.resizeNode(id, width, height)) deps.onCommitUi();
     },
     readWidgetHtml: (id) => deps.getBridge()?.readWidgetHtml(id) ?? null,
   };

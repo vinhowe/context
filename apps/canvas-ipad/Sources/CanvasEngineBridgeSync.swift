@@ -41,16 +41,17 @@ extension CanvasEngineBridge {
     return changed
   }
 
+  private struct AgentTurnWire: Decodable {
+    let turn_id: String
+    let op_count: Int
+  }
+
   private func recordAgentTurnIfPresent(in raw: String) {
     guard raw.contains("\"agent_turn\""),
-      let data = raw.data(using: .utf8),
-      let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-      let msgType = obj["type"] as? String,
-      msgType == "committed" || msgType == "text_update",
-      let turnId = obj["agent_turn"] as? String,
-      !turnId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      let parsed = CanvasClientFFI.decodeJSON(AgentTurnWire.self, from: CanvasClientFFI.extractAgentTurnJson(raw))
     else { return }
-    let opsLen = max(1, (obj["ops"] as? [Any])?.count ?? 1)
+    let turnId = parsed.turn_id
+    let opsLen = max(1, parsed.op_count)
     let nextCount = activeAgentTurn?.turnId == turnId ? (activeAgentTurn?.opCount ?? 0) + opsLen : opsLen
     activeAgentTurn = ActiveAgentTurnState(turnId: turnId, opCount: nextCount, undoing: false)
     agentTurnDismissTask?.cancel()

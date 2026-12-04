@@ -47,58 +47,38 @@ enum CanvasSyncStatus: Equatable, Sendable {
   case online
 }
 
-/// Pure wire-protocol helpers shared by `CanvasSyncClient` (parity with Web `sync.ts`).
+/// Pure wire-protocol helpers shared by `CanvasSyncClient` (delegates to canonical Rust `canvas-client`).
 enum CanvasSyncProtocol {
   static let expiredCloseCode = 4001
   static let revokedCloseCode = 4003
   static let boardDeletedCloseCode = 4004
 
   static func isTerminalAuthCloseCode(_ code: Int) -> Bool {
-    code == expiredCloseCode || code == revokedCloseCode
+    guard code >= 0, let u32 = UInt32(exactly: code) else { return false }
+    let disposition = CanvasClientFFI.classifySyncCloseCode(u32)
+    return disposition == 1 || disposition == 2
   }
 
   static func isTerminalAuthHTTPStatus(_ status: Int) -> Bool {
-    status == 401 || status == 403
+    guard status >= 0, let u32 = UInt32(exactly: status) else { return false }
+    let disposition = CanvasClientFFI.classifySyncHttpStatus(u32)
+    return disposition == 1 || disposition == 2
   }
 
   static func normalizeWSBase(_ raw: String) -> String {
-    let base = raw.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-    if base.hasPrefix("https://") {
-      return "wss://" + base.dropFirst("https://".count)
-    }
-    if base.hasPrefix("http://") {
-      return "ws://" + base.dropFirst("http://".count)
-    }
-    return base
+    CanvasClientFFI.normalizeWsBase(raw)
   }
 
   static func normalizeHTTPBase(_ raw: String) -> String {
-    let base = raw.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-    if base.hasPrefix("wss://") {
-      return "https://" + base.dropFirst("wss://".count)
-    }
-    if base.hasPrefix("ws://") {
-      return "http://" + base.dropFirst("ws://".count)
-    }
-    return base
+    CanvasClientFFI.normalizeHttpBase(raw)
   }
 
   static func looksLikeSyncEnvelope(_ text: String) -> Bool {
-    let head = text.prefix(64)
-    return head.contains("\"type\":") || head.contains("\"type\" :")
+    CanvasClientFFI.looksLikeSyncEnvelope(text)
   }
 
   /// Extract non-empty board title from a server `{"type":"board_meta","title":"..."}` broadcast.
   static func extractBoardMetaTitle(_ raw: String) -> String? {
-    guard raw.contains("\"board_meta\""),
-      let data = raw.data(using: .utf8),
-      let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-      (obj["type"] as? String) == "board_meta",
-      let title = obj["title"] as? String
-    else {
-      return nil
-    }
-    let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-    return trimmed.isEmpty ? nil : trimmed
+    CanvasClientFFI.extractBoardMetaTitle(raw)
   }
 }

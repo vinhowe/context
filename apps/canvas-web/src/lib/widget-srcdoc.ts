@@ -1,3 +1,4 @@
+import { getCanvasClientDelegates } from "./wasm/client-delegates.ts";
 import { buildCanvasCaptureScaleShimSnippet } from "./widget-canvas-capture-shim.ts";
 
 export const WIDGET_CSP =
@@ -242,6 +243,22 @@ function buildBootstrapScript(args: BuildWidgetSrcdocArgs): string {
 
 /** Build an offline-safe, CSP-locked HTML5 `srcdoc` document for a single sandboxed interactive widget. */
 export function buildWidgetSrcdoc(args: BuildWidgetSrcdocArgs): string {
+  const wasmBuild = getCanvasClientDelegates().buildWidgetSrcdocJson;
+  if (wasmBuild) {
+    const out = wasmBuild(
+      JSON.stringify({
+        host: "web",
+        widget_id: args.widgetId,
+        title: args.title ?? null,
+        html: args.html,
+        state_json: args.stateJson,
+        is_dark: args.isDark ?? null,
+        max_fps: args.maxFps ?? null,
+        extra_bootstrap_js: args.shimCanvasCaptureScale ? buildCanvasCaptureScaleShimSnippet() : null,
+      }),
+    );
+    if (out.length > 0) return out;
+  }
   const titleText = escapeHtml(nonEmptyOr(args.title, "Widget"));
   const bodyHtml = args.html.trim().length > 0 ? args.html : `<div class="empty">${titleText}</div>`;
   const bootstrap = buildBootstrapScript(args);
