@@ -9,6 +9,7 @@ publish.workspace = true
 crate-type = ["staticlib", "rlib"]
 
 [dependencies]
+canvas-client = { workspace = true }
 canvas-engine = { workspace = true }
 canvas-math = { workspace = true }
 canvas-schema = { workspace = true }

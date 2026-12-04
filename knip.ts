@@ -17,6 +17,7 @@ const config: KnipConfig = {
         "scripts/export-ipad-icons.ts",
         "scripts/export-ipad-tokens.ts",
         "scripts/format-staged.ts",
+        "scripts/gen-canvas-bindings.ts",
         "scripts/perf-report.ts",
         "scripts/seed-perf-stress-board.ts",
         "scripts/verify-{canvas-web,html-in-canvas,render-parity}.ts",

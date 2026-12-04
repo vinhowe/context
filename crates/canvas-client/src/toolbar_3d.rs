@@ -340,3 +340,95 @@ pub fn step_and_pack_toolbar_icon(
     };
     (moving, pack_icon_instance(spring, slot, ptr))
 }
+
+impl ToolbarIconSpring {
+    fn from_flat(a: &[f32; 21]) -> Self {
+        let ax = |i: usize| SpringAxis {
+            v: a.get(i).copied().unwrap_or(0.0),
+            vel: a.get(i + 1).copied().unwrap_or(0.0),
+        };
+        Self {
+            rx: ax(0),
+            ry: ax(2),
+            lift: ax(4),
+            press: ax(6),
+            y_off: ax(8),
+            scale: ax(10),
+            sh_lx: ax(12),
+            sh_ly: ax(14),
+            inv: ax(16),
+            awake: ax(18),
+            pressed: a.get(20).copied().unwrap_or(0.0) > 0.5,
+        }
+    }
+
+    const fn to_flat(self) -> [f32; 21] {
+        [
+            self.rx.v,
+            self.rx.vel,
+            self.ry.v,
+            self.ry.vel,
+            self.lift.v,
+            self.lift.vel,
+            self.press.v,
+            self.press.vel,
+            self.y_off.v,
+            self.y_off.vel,
+            self.scale.v,
+            self.scale.vel,
+            self.sh_lx.v,
+            self.sh_lx.vel,
+            self.sh_ly.v,
+            self.sh_ly.vel,
+            self.inv.v,
+            self.inv.vel,
+            self.awake.v,
+            self.awake.vel,
+            if self.pressed { 1.0 } else { 0.0 },
+        ]
+    }
+}
+
+/// Zero-allocation flat-float entrypoint for 120Hz FFI/WASM callers.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "toolbar slot indices fit in i32"
+)]
+pub fn step_and_pack_toolbar_icon_flat(
+    spring_inout: &mut [f32; 21],
+    slot_in: &[f32; 10],
+    ptr_in: &[f32; 9],
+    dt: f32,
+    out_24: &mut [f32; 24],
+) -> bool {
+    let mut spring = ToolbarIconSpring::from_flat(spring_inout);
+    let s = |i: usize| slot_in.get(i).copied().unwrap_or(0.0);
+    let p = |i: usize| ptr_in.get(i).copied().unwrap_or(0.0);
+    let slot = Toolbar3DSlotInput {
+        index: s(0) as i32,
+        cx: s(1),
+        cy: s(2),
+        quad_sz: s(3),
+        dock_cx: s(4),
+        dock_cy: s(5),
+        size: s(6),
+        chunk_start: s(7),
+        chunk_count: s(8),
+        r_est: s(9),
+    };
+    let ptr = Toolbar3DPointer {
+        pointer_x: p(0),
+        pointer_y: p(1),
+        pointer_near: p(2) > 0.5,
+        active_idx: p(3) as i32,
+        hover_idx: p(4) as i32,
+        canvas_pt_w: p(5),
+        canvas_pt_h: p(6),
+        canvas_px_w: p(7),
+        reduce_motion: p(8) > 0.5,
+    };
+    let (moving, packed) = step_and_pack_toolbar_icon(&mut spring, slot, ptr, dt);
+    *spring_inout = spring.to_flat();
+    *out_24 = packed;
+    moving
+}

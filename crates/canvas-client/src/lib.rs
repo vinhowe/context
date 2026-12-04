@@ -28,6 +28,7 @@ pub use live_widget_slice::{
 pub use png_hdr::{inject_png_cicp_chunk, pq_byte_from_sdr_mult};
 pub use toolbar_3d::{
     Toolbar3DPointer, Toolbar3DSlotInput, ToolbarIconSpring, step_and_pack_toolbar_icon,
+    step_and_pack_toolbar_icon_flat,
 };
 
 /// Canonical style schema JSON (`text_size_presets`, font size bounds, 5-voice metrics).
@@ -45,8 +46,8 @@ pub fn is_safe_widget_snapshot_url(url: &str) -> bool {
 /// Unified client core handle wrapping `CanvasEngine` and shared client marshaling.
 #[derive(Debug)]
 pub struct CanvasClientCore {
-    engine: CanvasEngine,
-    last_viewport: Vec2,
+    pub engine: CanvasEngine,
+    pub last_viewport: Vec2,
 }
 
 impl CanvasClientCore {
@@ -76,14 +77,17 @@ impl CanvasClientCore {
         self.last_viewport
     }
 
-    /// Update the cached viewport dimensions and prepare the next GPU frame.
+    /// Update the cached viewport dimensions (when finite and positive) and prepare the next GPU frame.
     pub fn prepare_frame(
         &mut self,
         viewport_w: f64,
         viewport_h: f64,
     ) -> canvas_engine::GpuFrame<'_> {
         let vp = Vec2::new(viewport_w, viewport_h);
-        self.last_viewport = vp;
+        if viewport_w.is_finite() && viewport_h.is_finite() && viewport_w > 0.0 && viewport_h > 0.0
+        {
+            self.last_viewport = vp;
+        }
         self.engine.prepare_frame(vp)
     }
 }

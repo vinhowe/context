@@ -253,6 +253,7 @@ dependencies = [
 name = "canvas-ffi"
 version = "0.1.0"
 dependencies = [
+ "canvas-client",
  "canvas-engine",
  "canvas-math",
  "canvas-schema",
@@ -334,6 +335,7 @@ dependencies = [
 name = "canvas-wasm"
 version = "0.1.0"
 dependencies = [
+ "canvas-client",
  "canvas-engine",
  "canvas-layout",
  "canvas-math",
