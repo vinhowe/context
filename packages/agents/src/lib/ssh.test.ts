@@ -49,8 +49,8 @@ describe("sshRows", () => {
   const hosts = [
     {
       alias: "neutron",
-      hostname: "neutron.local",
-      username: "vin",
+      hostname: "host.local",
+      username: "user",
       port: null,
       source: "ssh-config" as const,
     },

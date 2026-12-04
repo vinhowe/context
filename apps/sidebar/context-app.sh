@@ -81,7 +81,7 @@ SWIFT
   iconutil --convert icns "$T/AppIcon.iconset" -o "$R/AppIcon.icns"
 fi
 /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$PL" 2>/dev/null || true
-/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier example.teste.context" -c "Set :CFBundleName Context" \
+/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier ${APP_BUNDLE_ID:-vin.howe.context}" -c "Set :CFBundleName Context" \
   -c "Set :CFBundleDisplayName Context" -c "Set :CFBundleIconFile AppIcon" -c "Add :CFBundleIconName string AppIcon" "$PL"
 
 # ssh can use the key only while its keychain is the default (and first): put both back after.
