@@ -79,7 +79,3 @@ export function parseJsonUnknown(raw: string, label: string): unknown {
     throw new Error(`Invalid JSON for ${label}: ${msg}`, { cause: err });
   }
 }
-
-export function assertOk(cond: boolean, message: string): void {
-  if (!cond) throw new Error(message);
-}

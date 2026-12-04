@@ -2,25 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   analyzeCardRuns,
-  assertZeroRestingWidgetDom,
   assertZeroRetiredDom,
   type CanvasViewportInspection,
-  cardText,
-  centerOf,
-  checkCardRunsLayout,
-  connectorLabelBox,
   type InspectCard,
   type InspectCdp,
-  type InspectConnector,
   type InspectSection,
   type InspectSelection,
   inspectViewport,
   parseViewportInspection,
   queryInspectCards,
-  queryInspectConnectors,
   queryInspectSections,
-  queryInspectWidgets,
-  queryLabeledConnectors,
   sectionHeaderBox,
   selectionCount,
   waitForInspect,
@@ -29,8 +20,6 @@ import {
   waitForInspectConnectorLabel,
   waitForInspectSection,
   waitForInspectSelectionBox,
-  waitForInspectWidget,
-  widgetBox,
 } from "./inspect.ts";
 
 function samplePayload(): CanvasViewportInspection {
@@ -181,7 +170,7 @@ void test("parseViewportInspection rejects malformed payloads strictly", () => {
   assert.throws(() => parseViewportInspection(badSelIds), /Expected string for selection.selectedId/);
 });
 
-void test("analyzeCardRuns and checkCardRunsLayout detect overlaps accurately without false positives", () => {
+void test("analyzeCardRuns detects overlaps accurately without false positives", () => {
   const baseCard: InspectCard = {
     id: "c1",
     left: 0,
@@ -206,7 +195,6 @@ void test("analyzeCardRuns and checkCardRunsLayout detect overlaps accurately wi
   assert.equal(clean.cardCount, 1);
   assert.equal(clean.runCount, 4);
   assert.deepEqual(clean.overlaps, []);
-  checkCardRunsLayout(baseCard);
 
   const overlapping: InspectCard = {
     ...baseCard,
@@ -218,7 +206,6 @@ void test("analyzeCardRuns and checkCardRunsLayout detect overlaps accurately wi
   const bad = analyzeCardRuns([overlapping]);
   assert.equal(bad.overlaps.length, 1);
   assert.ok(bad.overlaps[0]?.includes("c1[0,1]: Alpha <-> Beta (5.0px)"));
-  assert.throws(() => checkCardRunsLayout(overlapping), /Overlapping runs in c1/);
 
   const duplicateCard: InspectCard = { ...baseCard, id: "c2" };
   const stackedClean = analyzeCardRuns([baseCard, duplicateCard]);
@@ -233,14 +220,8 @@ void test("analyzeCardRuns and checkCardRunsLayout detect overlaps accurately wi
   assert.ok(stackedWithBad.overlaps[0]?.includes("c2[0,1]: Alpha <-> Beta (5.0px)"));
 });
 
-void test("cardText, centerOf, selectionCount, sectionHeaderBox, and connectorLabelBox behave as specified", () => {
+void test("selectionCount and sectionHeaderBox behave as specified", () => {
   const payload = samplePayload();
-  const card = payload.cards[0];
-  assert.ok(card);
-  assert.equal(cardText(card), "Hello World");
-  assert.equal(cardText({ ...card, runs: [] }), "");
-  assert.deepEqual(centerOf(card), { x: 210, y: 180 });
-
   const selWithCount: InspectSelection = {
     box: { left: 0, top: 0, width: 10, height: 10, rotationRad: 0 },
     handles: [],
@@ -264,12 +245,6 @@ void test("cardText, centerOf, selectionCount, sectionHeaderBox, and connectorLa
   const sec: InspectSection | undefined = payload.sections[0];
   assert.ok(sec);
   assert.deepEqual(sectionHeaderBox(sec), { left: 80, top: 66, right: 200, bottom: 94, width: 120, height: 28 });
-
-  const labeled: InspectConnector | undefined = payload.connectors[0];
-  const unlabeled: InspectConnector | undefined = payload.connectors[1];
-  assert.ok(labeled && unlabeled);
-  assert.deepEqual(connectorLabelBox(labeled), { left: 390, top: 168, right: 430, bottom: 192, width: 40, height: 24 });
-  assert.equal(connectorLabelBox(unlabeled), null);
 });
 
 void test("InspectCdp query and wait helpers work against mock CDP", async () => {
@@ -287,15 +262,13 @@ void test("InspectCdp query and wait helpers work against mock CDP", async () =>
   assert.equal((await waitForInspect(mockCdp, (ins) => ins.fontGeneration >= 3, "fonts")).fontGeneration, 3);
   assert.equal((await queryInspectCards(mockCdp)).length, 1);
   assert.equal((await queryInspectSections(mockCdp)).length, 1);
-  assert.equal((await queryInspectConnectors(mockCdp)).length, 2);
-  assert.equal((await queryLabeledConnectors(mockCdp)).length, 1);
   assert.equal((await waitForInspectCards(mockCdp, 1)).length, 1);
   assert.equal((await waitForInspectSection(mockCdp, "Architecture")).id, "s1");
   assert.equal((await waitForInspectConnectorHandle(mockCdp, "start")).bound, true);
   assert.equal((await waitForInspectConnectorLabel(mockCdp, "RPC")).id, "k1");
   assert.equal((await waitForInspectSelectionBox(mockCdp)).box?.rotationRad, 0.25);
   await assertZeroRetiredDom(mockCdp);
-  assert.ok(calls >= 12);
+  assert.ok(calls >= 10);
 
   const nullCdp: InspectCdp = { evalJson: <T>(): Promise<T> => Promise.resolve(null as T) };
   await assert.rejects(() => inspectViewport(nullCdp), /returned null\/undefined/);
@@ -361,62 +334,5 @@ void test("waitForInspect helpers retry across transient null and bridge errors"
   await assert.rejects(
     () => waitForInspectSelectionBox(alwaysErrCdp, 50),
     /Timed out waiting for inspect: selection\.box: Canvas bridge not ready/,
-  );
-});
-
-void test("widget inspect helpers query, match, box, and enforce zero resting widget DOM", async () => {
-  const resting = samplePayload();
-  const errored = samplePayload();
-  if (errored.widgets[0]) errored.widgets[0] = { ...errored.widgets[0], status: "error" };
-
-  let polls = 0;
-  let capturedSelector = "";
-  const cdp: InspectCdp = {
-    evalJson: <T>(expr: string): Promise<T> => {
-      if (expr.includes("querySelectorAll")) {
-        capturedSelector = expr;
-        return Promise.resolve(0 as T);
-      }
-      polls += 1;
-      return Promise.resolve((polls === 1 ? resting : errored) as T);
-    },
-  };
-
-  const list = await queryInspectWidgets(cdp);
-  assert.equal(list.length, 1);
-  const w0 = list[0];
-  assert.ok(w0);
-  assert.equal(w0.id, "w1");
-  assert.deepEqual(widgetBox(w0), { left: 400, top: 400, right: 600, bottom: 550, width: 200, height: 150 });
-
-  const matched = await waitForInspectWidget(cdp, "w1", {
-    match: (w) => !w.active && w.status === "error",
-    timeoutMs: 1000,
-    label: "w1 error",
-  });
-  assert.equal(matched.status, "error");
-
-  await assertZeroRestingWidgetDom(cdp);
-  for (const attr of [
-    "[data-widget-id]",
-    "[data-widget-snapshot]",
-    "[data-widget-preview]",
-    "[data-widget-fallback]",
-  ]) {
-    assert.ok(capturedSelector.includes(attr), `Missing ${attr} in assertZeroRestingWidgetDom`);
-  }
-
-  const badWidgetDomCdp: InspectCdp = { evalJson: <T>(): Promise<T> => Promise.resolve(1 as T) };
-  await assert.rejects(
-    () => assertZeroRestingWidgetDom(badWidgetDomCdp),
-    /Expected 0 resting widget DOM nodes, found 1/,
-  );
-
-  await assert.rejects(
-    () =>
-      waitForInspectWidget({ evalJson: <T>(): Promise<T> => Promise.resolve(resting as T) }, "missing", {
-        timeoutMs: 50,
-      }),
-    /Timed out waiting for inspect: widget "missing"/,
   );
 });

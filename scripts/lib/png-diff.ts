@@ -63,14 +63,26 @@ function concatBytes(parts: Uint8Array[]): Uint8Array {
   return out;
 }
 
+const PNG_SIG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+
 function readChunkType(bytes: Uint8Array, off: number): string {
   return String.fromCharCode(bytes[off] ?? 0, bytes[off + 1] ?? 0, bytes[off + 2] ?? 0, bytes[off + 3] ?? 0);
 }
 
-function parsePngChunks(bytes: Uint8Array): { width: number; height: number; colorType: number; idat: Uint8Array } {
+function parsePngChunks(bytes: Uint8Array): {
+  width: number;
+  height: number;
+  bitDepth: number;
+  colorType: number;
+  idat: Uint8Array;
+} {
+  if (bytes.byteLength < 8 || PNG_SIG.some((v, i) => bytes[i] !== v)) {
+    throw new Error("Invalid PNG signature");
+  }
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let width = 0;
   let height = 0;
+  let bitDepth = 0;
   let colorType = 6;
   const idatParts: Uint8Array[] = [];
   let off = 8;
@@ -80,6 +92,7 @@ function parsePngChunks(bytes: Uint8Array): { width: number; height: number; col
     if (kind === "IHDR") {
       width = view.getUint32(off + 8);
       height = view.getUint32(off + 12);
+      bitDepth = bytes[off + 16] ?? 0;
       colorType = bytes[off + 17] ?? 6;
     } else if (kind === "IDAT") {
       idatParts.push(bytes.subarray(off + 8, off + 8 + len));
@@ -88,7 +101,7 @@ function parsePngChunks(bytes: Uint8Array): { width: number; height: number; col
     }
     off += 12 + len;
   }
-  return { width, height, colorType, idat: concatBytes(idatParts) };
+  return { width, height, bitDepth, colorType, idat: concatBytes(idatParts) };
 }
 
 function copyRowToRgba(curr: Uint8Array, rgba: Uint8Array, rowIndex: number, bpp: number): void {
@@ -106,10 +119,10 @@ function copyRowToRgba(curr: Uint8Array, rgba: Uint8Array, rowIndex: number, bpp
 
 /** Decode an 8-bit RGB (type 2) or RGBA (type 6) PNG buffer into raw RGBA8 bytes. */
 export function decodePngRgba(bytes: Uint8Array): DecodedPng {
-  const { width, height, colorType, idat } = parsePngChunks(bytes);
+  const { width, height, bitDepth, colorType, idat } = parsePngChunks(bytes);
   const bpp = colorType === 6 ? 4 : colorType === 2 ? 3 : 0;
-  if (width <= 0 || height <= 0 || bpp === 0) {
-    throw new Error(`Unsupported PNG (${width}x${height}, colorType=${colorType})`);
+  if (width <= 0 || height <= 0 || bitDepth !== 8 || bpp === 0) {
+    throw new Error(`Unsupported PNG (${width}x${height}, depth=${bitDepth}, colorType=${colorType})`);
   }
   const inflated = inflateSync(idat);
   const stride = width * bpp;

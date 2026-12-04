@@ -9,12 +9,12 @@ export interface InspectBox extends RectBox {
   height: number;
 }
 
-export interface InspectPoint {
+interface InspectPoint {
   x: number;
   y: number;
 }
 
-export interface InspectRect {
+interface InspectRect {
   left: number;
   top: number;
   width: number;
@@ -105,7 +105,7 @@ interface InspectMedia extends InspectRect {
   status: string;
 }
 
-export interface InspectWidget extends InspectRect {
+interface InspectWidget extends InspectRect {
   id: string;
   active: boolean;
   hasSnapshot: boolean;

@@ -6,14 +6,11 @@ import {
   type InspectCardRun,
   type InspectConnector,
   type InspectConnectorHandle,
-  type InspectPoint,
-  type InspectRect,
   type InspectSection,
   type InspectSelection,
-  type InspectWidget,
   parseViewportInspection,
 } from "./inspect-parse.ts";
-import { assertOk, type CdpSession } from "./types.ts";
+import type { CdpSession } from "./types.ts";
 
 export {
   type CanvasViewportInspection,
@@ -21,11 +18,8 @@ export {
   type InspectCard,
   type InspectConnector,
   type InspectConnectorHandle,
-  type InspectPoint,
-  type InspectRect,
   type InspectSection,
   type InspectSelection,
-  type InspectWidget,
   parseViewportInspection,
 } from "./inspect-parse.ts";
 
@@ -69,24 +63,6 @@ export function analyzeCardRuns(cards: readonly InspectCard[]): CardRunReport {
   return { cardCount: cards.length, runCount, overlaps };
 }
 
-export function checkCardRunsLayout(card: InspectCard): void {
-  assertOk(card.width > 10 && card.height > 10, `Invalid card bounds for ${card.id}`);
-  for (const run of card.runs) {
-    assertOk(Number.isFinite(run.left) && Number.isFinite(run.top), `Non-finite run coords in ${card.id}`);
-    assertOk(run.right >= run.left && run.bottom >= run.top, `Inverted run rect in ${card.id}`);
-  }
-  const report = analyzeCardRuns([card]);
-  assertOk(report.overlaps.length === 0, `Overlapping runs in ${card.id}: ${report.overlaps.join("; ")}`);
-}
-
-export function cardText(card: InspectCard): string {
-  return card.runs.map((r) => r.text).join(" ");
-}
-
-export function centerOf(rect: InspectRect): InspectPoint {
-  return { x: rect.left + rect.width * 0.5, y: rect.top + rect.height * 0.5 };
-}
-
 export function selectionCount(sel: InspectSelection): number {
   return sel.selectedCount ?? sel.selectedIds?.length ?? (sel.box ? 1 : 0);
 }
@@ -99,36 +75,6 @@ export function sectionHeaderBox(sec: InspectSection): InspectBox {
     bottom: sec.pillTop + sec.pillHeight,
     width: sec.pillWidth,
     height: sec.pillHeight,
-  };
-}
-
-export function connectorLabelBox(conn: InspectConnector): InspectBox | null {
-  if (
-    conn.labelLeft === undefined ||
-    conn.labelTop === undefined ||
-    conn.labelWidth === undefined ||
-    conn.labelHeight === undefined
-  ) {
-    return null;
-  }
-  return {
-    left: conn.labelLeft,
-    top: conn.labelTop,
-    right: conn.labelLeft + conn.labelWidth,
-    bottom: conn.labelTop + conn.labelHeight,
-    width: conn.labelWidth,
-    height: conn.labelHeight,
-  };
-}
-
-export function widgetBox(widget: InspectWidget): InspectBox {
-  return {
-    left: widget.left,
-    top: widget.top,
-    right: widget.left + widget.width,
-    bottom: widget.top + widget.height,
-    width: widget.width,
-    height: widget.height,
   };
 }
 
@@ -148,18 +94,6 @@ export async function queryInspectCards(cdp: InspectCdp): Promise<InspectCard[]>
 
 export async function queryInspectSections(cdp: InspectCdp): Promise<InspectSection[]> {
   return (await inspectViewport(cdp)).sections;
-}
-
-export async function queryInspectConnectors(cdp: InspectCdp): Promise<InspectConnector[]> {
-  return (await inspectViewport(cdp)).connectors;
-}
-
-export async function queryLabeledConnectors(cdp: InspectCdp): Promise<InspectConnector[]> {
-  return (await queryInspectConnectors(cdp)).filter((c) => c.label.length > 0 && c.labelWidth !== undefined);
-}
-
-export async function queryInspectWidgets(cdp: InspectCdp): Promise<InspectWidget[]> {
-  return (await inspectViewport(cdp)).widgets;
 }
 
 function errorDetail(err: unknown): string {
@@ -245,19 +179,6 @@ export function waitForInspectSelectionBox(cdp: InspectCdp, timeoutMs = 5000): P
   return waitInspect(cdp, (v) => (v.selection.box !== undefined ? v.selection : null), "selection.box", timeoutMs);
 }
 
-export function waitForInspectWidget(
-  cdp: InspectCdp,
-  id: string,
-  opts: { match?: (w: InspectWidget) => boolean; timeoutMs?: number; label?: string } = {},
-): Promise<InspectWidget> {
-  return waitInspect(
-    cdp,
-    (v) => v.widgets.find((w) => w.id === id && (opts.match === undefined || opts.match(w))) ?? null,
-    opts.label ?? `widget "${id}"`,
-    opts.timeoutMs ?? 5000,
-  );
-}
-
 const RETIRED_ATTR_SUFFIXES = [
   "card-id",
   "card-run",
@@ -292,20 +213,5 @@ export async function assertZeroRetiredDom(cdp: InspectCdp): Promise<void> {
   const count = await cdp.evalJson<number>(`document.querySelectorAll(${JSON.stringify(selectors)}).length`);
   if (count > 0) {
     throw new Error(`Expected 0 retired resting DOM nodes, found ${count}`);
-  }
-}
-
-const RESTING_WIDGET_SELECTORS = [
-  "[data-widget-id]",
-  "[data-widget-snapshot]",
-  "[data-widget-preview]",
-  "[data-widget-fallback]",
-];
-
-export async function assertZeroRestingWidgetDom(cdp: InspectCdp): Promise<void> {
-  const selectors = RESTING_WIDGET_SELECTORS.join(", ");
-  const count = await cdp.evalJson<number>(`document.querySelectorAll(${JSON.stringify(selectors)}).length`);
-  if (count !== 0) {
-    throw new Error(`Expected 0 resting widget DOM nodes, found ${count}`);
   }
 }

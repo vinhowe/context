@@ -11,6 +11,7 @@ import { CORE_ICONS } from "../packages/ui/src/icons/core-icons.ts";
 import { STATUS_ICONS } from "../packages/ui/src/icons/status-icons.ts";
 import type { IconDef } from "../packages/ui/src/icons/types.ts";
 import { WORKSPACE_ICONS } from "../packages/ui/src/icons/workspace-icons.ts";
+import { parseSvgSubpaths, type SvgPoint as Point, type SvgSubpath as Subpath } from "./lib/svg-path.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT_FILE = join(ROOT, "crates/canvas-engine/src/canvas_icons.rs");
@@ -19,28 +20,11 @@ const ICON_VIEWBOX = 256;
 // Canonical optical stroke weight matching packages/ui/src/Icon.svelte (strokeWidth=2 -> 21.33px in 256 viewBox).
 const HALF_STROKE = 2 * (ICON_VIEWBOX / 24) * 0.5;
 
-type Point = readonly [number, number];
 type ContourCmd =
   | readonly ["M", number, number]
   | readonly ["L", number, number]
   | readonly ["Q", number, number, number, number]
   | readonly ["Z"];
-
-interface Subpath {
-  readonly pts: Point[];
-  closed: boolean;
-}
-
-interface PathState {
-  readonly tokens: readonly string[];
-  idx: number;
-  x: number;
-  y: number;
-  sx: number;
-  sy: number;
-  current: Subpath | null;
-  readonly subpaths: Subpath[];
-}
 
 const ALL_ICONS: Readonly<Record<string, IconDef>> = {
   ...CORE_ICONS,
@@ -62,190 +46,6 @@ function fmtF32(n: number): string {
   const val = Object.is(rounded, -0) ? 0 : rounded;
   const s = val.toString();
   return s.includes(".") ? s : `${s}.0`;
-}
-
-function tokenizeSvgPath(d: string): string[] {
-  const tokens: string[] = [];
-  const re = /([a-zA-Z])|([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)/g;
-  for (const match of d.matchAll(re)) tokens.push(match[0]);
-  return tokens;
-}
-
-function pushPoint(s: PathState, pt: Point): void {
-  if (!s.current) {
-    s.current = { pts: [pt], closed: false };
-    s.subpaths.push(s.current);
-    return;
-  }
-  const last = s.current.pts[s.current.pts.length - 1];
-  if (last && Math.hypot(pt[0] - last[0], pt[1] - last[1]) < 0.05) return;
-  s.current.pts.push(pt);
-}
-
-function appendCubic(s: PathState, pts: readonly [Point, Point, Point, Point]): void {
-  const [p0, p1, p2, p3] = pts;
-  const steps = 10;
-  for (let i = 1; i <= steps; i++) {
-    const t = i / steps;
-    const mt = 1 - t;
-    pushPoint(s, [
-      mt * mt * mt * p0[0] + 3 * mt * mt * t * p1[0] + 3 * mt * t * t * p2[0] + t * t * t * p3[0],
-      mt * mt * mt * p0[1] + 3 * mt * mt * t * p1[1] + 3 * mt * t * t * p2[1] + t * t * t * p3[1],
-    ]);
-  }
-}
-
-function appendQuad(s: PathState, pts: readonly [Point, Point, Point]): void {
-  const [p0, p1, p2] = pts;
-  const steps = 8;
-  for (let i = 1; i <= steps; i++) {
-    const t = i / steps;
-    const mt = 1 - t;
-    pushPoint(s, [
-      mt * mt * p0[0] + 2 * mt * t * p1[0] + t * t * p2[0],
-      mt * mt * p0[1] + 2 * mt * t * p1[1] + t * t * p2[1],
-    ]);
-  }
-}
-
-function vectorAngle(u: Point, v: Point): number {
-  const sign = u[0] * v[1] - u[1] * v[0] < 0 ? -1 : 1;
-  const dot = (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1]) || 1);
-  return sign * Math.acos(Math.max(-1, Math.min(1, dot)));
-}
-
-function computeArcCenter(
-  endpoints: readonly [Point, Point],
-  radii: Point,
-  flags: readonly [number, number, number],
-): { cx: number; cy: number; rx: number; ry: number; theta1: number; dTheta: number; phi: number } | null {
-  const [from, to] = endpoints;
-  let [rx, ry] = [Math.abs(radii[0]), Math.abs(radii[1])];
-  if (rx < 1e-6 || ry < 1e-6) return null;
-  const phi = (flags[0] * Math.PI) / 180;
-  const [cosP, sinP] = [Math.cos(phi), Math.sin(phi)];
-  const [dx2, dy2] = [(from[0] - to[0]) * 0.5, (from[1] - to[1]) * 0.5];
-  const x1p = cosP * dx2 + sinP * dy2;
-  const y1p = -sinP * dx2 + cosP * dy2;
-  const lambda = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry);
-  if (lambda > 1) {
-    const sc = Math.sqrt(lambda);
-    rx *= sc;
-    ry *= sc;
-  }
-  const num = Math.max(0, rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p);
-  const den = rx * rx * y1p * y1p + ry * ry * x1p * x1p || 1;
-  const coef = (flags[1] === flags[2] ? -1 : 1) * Math.sqrt(num / den);
-  const [cxp, cyp] = [(coef * rx * y1p) / ry, (-coef * ry * x1p) / rx];
-  const cx = cosP * cxp - sinP * cyp + (from[0] + to[0]) * 0.5;
-  const cy = sinP * cxp + cosP * cyp + (from[1] + to[1]) * 0.5;
-  const theta1 = vectorAngle([1, 0], [(x1p - cxp) / rx, (y1p - cyp) / ry]);
-  let dTheta = vectorAngle([(x1p - cxp) / rx, (y1p - cyp) / ry], [(-x1p - cxp) / rx, (-y1p - cyp) / ry]);
-  if (flags[2] === 0 && dTheta > 0) dTheta -= Math.PI * 2;
-  if (flags[2] === 1 && dTheta < 0) dTheta += Math.PI * 2;
-  return { cx, cy, rx, ry, theta1, dTheta, phi };
-}
-
-function appendArc(
-  s: PathState,
-  endpoints: readonly [Point, Point],
-  radii: Point,
-  flags: readonly [number, number, number],
-): void {
-  const arc = computeArcCenter(endpoints, radii, flags);
-  if (!arc) {
-    pushPoint(s, endpoints[1]);
-    return;
-  }
-  const steps = Math.max(4, Math.ceil(Math.abs(arc.dTheta) / (Math.PI / 12)));
-  const [cosP, sinP] = [Math.cos(arc.phi), Math.sin(arc.phi)];
-  for (let i = 1; i <= steps; i++) {
-    const theta = arc.theta1 + (arc.dTheta * i) / steps;
-    const [ex, ey] = [arc.rx * Math.cos(theta), arc.ry * Math.sin(theta)];
-    pushPoint(s, [cosP * ex - sinP * ey + arc.cx, sinP * ex + cosP * ey + arc.cy]);
-  }
-}
-
-function readNum(s: PathState): number {
-  const raw = s.tokens[s.idx++];
-  if (raw === undefined) throw new Error("Unexpected end of SVG path");
-  const n = Number(raw);
-  if (!Number.isFinite(n)) throw new Error(`Invalid SVG number token: ${raw}`);
-  return n;
-}
-
-type PathStepFn = (s: PathState, origin: Point) => void;
-
-const PATH_STEPS: Readonly<Record<string, PathStepFn>> = {
-  M(s, [ox, oy]) {
-    s.x = ox + readNum(s);
-    s.y = oy + readNum(s);
-    s.sx = s.x;
-    s.sy = s.y;
-    s.current = { pts: [[s.x, s.y]], closed: false };
-    s.subpaths.push(s.current);
-  },
-  L(s, [ox, oy]) {
-    const to: Point = [ox + readNum(s), oy + readNum(s)];
-    pushPoint(s, to);
-    [s.x, s.y] = to;
-  },
-  H(s, [ox]) {
-    s.x = ox + readNum(s);
-    pushPoint(s, [s.x, s.y]);
-  },
-  V(s, [, oy]) {
-    s.y = oy + readNum(s);
-    pushPoint(s, [s.x, s.y]);
-  },
-  C(s, [ox, oy]) {
-    const p1: Point = [ox + readNum(s), oy + readNum(s)];
-    const p2: Point = [ox + readNum(s), oy + readNum(s)];
-    const p3: Point = [ox + readNum(s), oy + readNum(s)];
-    appendCubic(s, [[s.x, s.y], p1, p2, p3]);
-    [s.x, s.y] = p3;
-  },
-  Q(s, [ox, oy]) {
-    const p1: Point = [ox + readNum(s), oy + readNum(s)];
-    const p2: Point = [ox + readNum(s), oy + readNum(s)];
-    appendQuad(s, [[s.x, s.y], p1, p2]);
-    [s.x, s.y] = p2;
-  },
-  A(s, [ox, oy]) {
-    const radii: Point = [readNum(s), readNum(s)];
-    const flags: [number, number, number] = [readNum(s), readNum(s), readNum(s)];
-    const to: Point = [ox + readNum(s), oy + readNum(s)];
-    appendArc(s, [[s.x, s.y], to], radii, flags);
-    [s.x, s.y] = to;
-  },
-  Z(s) {
-    if (s.current) s.current.closed = true;
-    [s.x, s.y] = [s.sx, s.sy];
-  },
-};
-
-function stepPathCommand(cmd: string, s: PathState): void {
-  const step = PATH_STEPS[cmd.toUpperCase()];
-  if (!step) throw new Error(`Unsupported SVG path command in canvas icon: ${cmd}`);
-  step(s, cmd === cmd.toLowerCase() ? [s.x, s.y] : [0, 0]);
-}
-
-function parseSvgSubpaths(d: string): Subpath[] {
-  const s: PathState = { tokens: tokenizeSvgPath(d), idx: 0, x: 0, y: 0, sx: 0, sy: 0, current: null, subpaths: [] };
-  let cmd = "";
-  while (s.idx < s.tokens.length) {
-    const tok = s.tokens[s.idx];
-    if (tok && /^[a-zA-Z]$/.test(tok)) {
-      cmd = tok;
-      s.idx++;
-      if (cmd === "Z" || cmd === "z") stepPathCommand(cmd, s);
-      continue;
-    }
-    stepPathCommand(cmd, s);
-    if (cmd === "M") cmd = "L";
-    if (cmd === "m") cmd = "l";
-  }
-  return s.subpaths;
 }
 
 function signedAreaYDown(pts: readonly Point[]): number {
