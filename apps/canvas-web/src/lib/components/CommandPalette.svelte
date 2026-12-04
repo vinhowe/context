@@ -243,7 +243,9 @@
                   <Icon name="layers" class="size-3.5 shrink-0 text-muted-foreground" />
                   <span class="truncate font-medium">{item.board.title}</span>
                   {#if item.board.id === activeBoardId}
-                    <span class="rounded-sm border border-border bg-surface px-1 py-0.5 text-[10px]">
+                    <span
+                      class="shrink-0 whitespace-nowrap rounded-sm border border-border bg-surface px-1 py-0.5 text-3xs"
+                    >
                       <Copy id="boards.current_badge" />
                     </span>
                   {/if}

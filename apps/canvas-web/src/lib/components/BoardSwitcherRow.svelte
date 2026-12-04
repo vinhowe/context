@@ -34,19 +34,23 @@
     onfocus={onHover}
     onclick={onOpen}
   >
-    <span class="truncate font-medium">{board.title}</span>
+    <span class="min-w-0 truncate font-medium">{board.title}</span>
     {#if isCurrent}
-      <span class="rounded-sm border border-border bg-surface px-1.5 py-0.5 text-[10px] font-medium">
+      <span
+        class="shrink-0 whitespace-nowrap rounded-sm border border-border bg-surface px-1.5 py-0.5 text-3xs font-medium"
+      >
         <Copy id="boards.current_badge" />
       </span>
     {/if}
     {#if board.archived}
-      <span class="rounded-sm bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+      <span class="shrink-0 whitespace-nowrap rounded-sm bg-muted px-1.5 py-0.5 text-3xs text-muted-foreground">
         <Copy id="boards.archived_badge" />
       </span>
     {/if}
     {#each board.tags as tag (tag)}
-      <span class="rounded-sm border border-border px-1.5 py-0.5 text-[10px] text-muted-foreground">
+      <span
+        class="max-w-28 shrink-0 truncate whitespace-nowrap rounded-sm border border-border px-1.5 py-0.5 text-3xs text-muted-foreground"
+      >
         {tag}
       </span>
     {/each}
