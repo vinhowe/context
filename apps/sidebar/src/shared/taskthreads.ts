@@ -1,12 +1,11 @@
 // A named task is a thread: its name is the thread's. The sidebar starts no tasks now (its time
-// tracking went, 2026-11-23); what's left is the gateway's switch when Claude is messaged in a
-// thread (gateway/go.ts), and where a thread likely belongs, for F (parents.ts). A task named
-// before names were threads, whose name is an entry of its own and not a thread, becomes one when
-// it's gone back to: the thread called the same, if there is one, else its name made a thread.
-// Nothing earlier is rewritten; it's said as it happens.
+// tracking went, 2026-11-23, and the remote threads gateway went, 2026-12-04); what's left is
+// reading historical task threads for F (parents.ts) and capture (hereNow). A task named before
+// names were threads, whose name is an entry of its own and not a thread, can be promoted via
+// `asThread` when replayed. Nothing earlier is rewritten.
 import { isThread, titleOf, type Draft, type Entry, type Id, type Model } from "./model";
 import { named } from "./names";
-import { freshColor, type Task } from "./tasks";
+import type { Task } from "./tasks";
 
 /** The live thread called `name` (of several, the most recently active: nothing's offered here). */
 const threadNamed = (m: Model, name: string, besides?: Id): Entry | undefined =>
@@ -37,27 +36,8 @@ export function likelyParents(m: Model, thread: Id): Id[] {
   return out;
 }
 
-/** The latest task in a thread (the most recently current). */
-const latestIn = (m: Model, thread: Id): Task | undefined =>
-  m.tasks.recent().find((t) => threadOf(m, t)?.id === thread);
-
-/** Chance from the moment of a message, well mixed: as good as random to the eye (a new task's
- *  color). */
-const pressChance = (): number => (Math.imul(Date.now() % 2 ** 31, 2654435761) >>> 0) / 2 ** 32;
-
-/** A switch to `thread` (a message to Claude, the gateway's): the facts that make it the task,
- *  its latest back, else one begun in it and named by it, in one; none if it's the task's own
- *  already. `from`: the thread you were in. */
 /** Where you are now: the current task's thread (none current: nowhere). */
 export function hereNow(m: Model): Entry | undefined {
   const t = m.tasks.current;
   return t ? threadOf(m, t) : undefined;
-}
-
-export function taskDraftsFor(m: Model, thread: Id, from: Id | null): Draft[] {
-  const current = m.tasks.current;
-  if (current && threadOf(m, current)?.id === thread) return [];
-  const latest = latestIn(m, thread);
-  if (latest) return [{ type: "back", data: { task: latest.id } }, ...asThread(m, latest)];
-  return [{ type: "task", data: { color: freshColor(m.tasks, pressChance), from, name: thread } }];
 }

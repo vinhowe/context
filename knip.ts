@@ -41,13 +41,8 @@ const config: KnipConfig = {
     },
     "apps/sidebar": {
       // Production CLIs (`!`) and test-only perf entry; `src/**!` keeps `tests/**` out of `--production`.
-      entry: [
-        "tests/perf/check.ts",
-        "src/gateway/main.ts!",
-        "src/gateway/client/{hook,setup}.ts!",
-        "src/report/{cli,crashes-cli}.ts!",
-      ],
-      project: ["src/**!", "tests/**"],
+      entry: ["tests/perf/check.ts", "src/report/{cli,crashes-cli}.ts!"],
+      project: ["src/**!", "!src/shared/livestore/local.ts!", "src/shared/livestore/local.ts", "tests/**"],
       // Resolved dynamically via nodeRequire.resolve("t3/package.json") in agents-backend.ts.
       ignoreDependencies: ["t3"],
     },
