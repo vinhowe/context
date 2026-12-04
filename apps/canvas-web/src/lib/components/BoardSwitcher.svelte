@@ -57,8 +57,8 @@
   let wasOpen = false;
   let wasFormOpen = false;
 
-  const filtered = $derived(filterBoards(boards, folders, { query, folderFilter, showArchived }));
-  const sections = $derived(groupBoardsByFolder(filtered, folders, folderFilter));
+  const filtered = $derived(open ? filterBoards(boards, folders, { query, folderFilter, showArchived }) : []);
+  const sections = $derived(open ? groupBoardsByFolder(filtered, folders, folderFilter) : []);
   const flatRows = $derived(flattenBoardRows(sections));
   const rowIndexMap = $derived(new Map(flatRows.map((b, i) => [b.id, i])));
 
