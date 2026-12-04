@@ -5,6 +5,7 @@
  */
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
+import { issueAssetUrl as buildIssueAssetUrl } from "@context/issues/client";
 import type { Issue, IssueAttachment } from "@context/issues/core";
 
 import { fuzzyMatch } from "@context/ui/keys";
@@ -80,8 +81,7 @@ export function issueAssetUrl(
   if (!parsed) return undefined;
   const local = localUrls?.get(parsed.name);
   if (local) return local;
-  const cleanBase = baseUrl.trim().replace(/\/+$/, "");
-  return `${cleanBase}/issues/assets/${parsed.name}`;
+  return buildIssueAssetUrl(baseUrl.trim(), parsed.name);
 }
 
 /** Strip brackets and newlines from a caption so it stays valid inside `![caption](...)`. */

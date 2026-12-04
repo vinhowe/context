@@ -1,16 +1,16 @@
 // Universal local issue store (<git-common-dir>/issues/ops.jsonl) + isolated content-addressed
 // attachment folder (<git-common-dir>/issues/assets/<sha256>.<ext>).
 import { execFileSync } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { detectActor } from "./actor.ts";
+import { newIssueId, newOpId } from "./ids.ts";
 import { projectCopy, projectIssues } from "./project.ts";
 import {
   ISSUE_ASSET_EXT,
   ISSUE_ASSET_NAME,
-  ISSUE_ID_PREFIX,
   type CopyDecision,
   type Issue,
   type IssueAttachment,
@@ -18,8 +18,7 @@ import {
 } from "./types.ts";
 import { parseIssueOp } from "./validate.ts";
 
-export const newIssueId = (): string => `${ISSUE_ID_PREFIX}${randomBytes(3).toString("hex")}`;
-export const newOpId = (): string => `op-${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`;
+export { newIssueId, newOpId };
 export const defaultDevice = (): string => hostname().replace(/\.local$/, "");
 export const defaultActor = (env: NodeJS.ProcessEnv = process.env): string => detectActor(env).actor;
 

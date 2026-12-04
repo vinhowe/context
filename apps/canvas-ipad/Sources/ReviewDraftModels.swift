@@ -93,7 +93,7 @@ enum CaptureSessionTarget: Equatable, Sendable {
 
 enum ReviewAttachmentFormatting {
   static func isVideoExt(_ ext: String) -> Bool {
-    ["mp4", "webm", "mov", "m4v"].contains(ext.lowercased())
+    ["mp4", "webm", "mov", "m4v", "ogv"].contains(ext.lowercased())
   }
 
   static func formatDuration(_ seconds: Int) -> String {

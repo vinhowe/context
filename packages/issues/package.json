@@ -6,7 +6,8 @@
   "description": "Offline-first, append-only dependency-aware issue tracker for note-agent worktrees and devices.",
   "exports": {
     ".": "./src/index.ts",
-    "./core": "./src/core.ts"
+    "./core": "./src/core.ts",
+    "./client": "./src/client.ts"
   },
   "bin": {
     "context-issue": "./src/cli.ts"

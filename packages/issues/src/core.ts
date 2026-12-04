@@ -39,6 +39,7 @@ export { parseIssueOp } from "./validate.ts";
 export { projectCopy, projectIssues } from "./project.ts";
 export {
   affectedDependents,
+  isIssueBlocked,
   isUnblocking,
   listIssues,
   readyIssues,
@@ -48,3 +49,11 @@ export {
   wouldCreateCycle,
   type IssueFilter,
 } from "./graph.ts";
+export {
+  copyDecisionsToCatalog,
+  parseCatalogToml,
+  serializeCatalogToml,
+  type CopyCatalog,
+  type CopyEntry,
+} from "./copy-catalog.ts";
+export { dedupAttachments, mimeToAssetExt, newIssueId, newOpId, sha256Hex } from "./ids.ts";

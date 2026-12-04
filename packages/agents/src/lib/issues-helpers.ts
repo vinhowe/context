@@ -1,15 +1,20 @@
 // Pure non-reactive helpers for the Agents issues view (kept out of .svelte.ts to avoid Svelte reactivity lint rules).
 import {
-  ISSUE_ID_PREFIX,
   attachmentName,
-  isUnblocking,
+  isIssueBlocked,
+  mimeToAssetExt,
+  newIssueId,
+  newOpId,
   parseIssueOp,
+  sha256Hex,
   type CreateIssueOp,
   type Issue,
   type IssueAttachment,
   type IssueOp,
   type IssueStatus,
 } from "@context/issues/core";
+
+export { isIssueBlocked, newOpId, sha256Hex };
 
 import { issueAppOf, type IssueAppId } from "./issueApps";
 import { extractAssetRefs } from "./issueAttachments";
@@ -94,16 +99,6 @@ export function issueStatusLabel(status: IssueStatus): string {
   return ISSUE_STATUS_LABELS[status];
 }
 
-export function isIssueBlocked(
-  issue: Pick<Issue, "blockedBy">,
-  byId: ReadonlyMap<string, Pick<Issue, "status">>,
-): boolean {
-  return issue.blockedBy.some((id) => {
-    const blocker = byId.get(id);
-    return blocker !== undefined && !isUnblocking(blocker.status);
-  });
-}
-
 export function blockedIssues(byId: ReadonlyMap<string, Issue>): Issue[] {
   const out: Issue[] = [];
   for (const issue of byId.values()) {
@@ -127,14 +122,6 @@ export function tabForIssue(
   return tabForStatus(issue.status, isIssueBlocked(issue, byId));
 }
 
-function randHex(bytes: number): string {
-  const arr = new Uint8Array(bytes);
-  crypto.getRandomValues(arr);
-  return [...arr].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-const newIssueId = (): string => `${ISSUE_ID_PREFIX}${randHex(3)}`;
-export const newOpId = (): string => `op-${Date.now().toString(36)}-${randHex(4)}`;
 export const nowIso = (): string => new Date().toISOString();
 export const normalizeHubBase = (url: string): string => url.trim().replace(/\/+$/, "");
 
@@ -197,17 +184,8 @@ export interface PromptImage {
   readonly ext: string;
 }
 
-export async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const copy = new Uint8Array(bytes);
-  const digest = await crypto.subtle.digest("SHA-256", copy);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
 export async function readImageFile(file: File): Promise<PromptImage> {
-  const rawExt = file.type.startsWith("image/")
-    ? file.type.slice("image/".length).toLowerCase().replace("jpeg", "jpg").replace("svg+xml", "svg")
-    : "png";
-  const ext = /^[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : "png";
+  const ext = file.type.startsWith("image/") ? mimeToAssetExt(file.type) : "png";
   return { bytes: new Uint8Array(await file.arrayBuffer()), ext };
 }
 

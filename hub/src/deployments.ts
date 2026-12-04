@@ -3,6 +3,14 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { resolveGitCommonDir, type Issue } from "@context/issues";
+import type {
+  BuildIncludedIssue,
+  BuildInfoSummary,
+  DeploymentRecord,
+  VerifyBuildState,
+  VerifyBuildStatus,
+  VerifyTargetStatus,
+} from "@context/issues/client";
 import { resolveDeploymentDevice, type TailscalePeer } from "./tailscale.ts";
 import {
   deriveTargetApps,
@@ -12,55 +20,9 @@ import {
   pickPrimaryTarget,
   readCommitApps,
   readCommitSubject,
-  type VerifyBuildState,
 } from "./verify-targets.ts";
 
-export type { VerifyBuildState };
-
-export interface DeploymentRecord {
-  app: string;
-  device?: string;
-  runningSha: string;
-  runningBranch?: string;
-  stagedSha?: string | null;
-  stagedBranch?: string | null;
-  updatedAt: string;
-}
-
-interface BuildIncludedIssue {
-  readonly id: string;
-  readonly title: string;
-  readonly app?: string;
-  readonly fixSha: string;
-}
-
-export interface BuildInfoSummary {
-  readonly sha: string;
-  readonly subject?: string;
-  readonly onMain?: boolean;
-  readonly includedVerify: readonly BuildIncludedIssue[];
-  readonly missingVerifyCount: number;
-}
-
-interface VerifyTargetStatus {
-  readonly app: string;
-  readonly state: VerifyBuildState;
-  readonly runningSha?: string | undefined;
-  readonly stagedSha?: string | null | undefined;
-  readonly device?: string | undefined;
-  readonly updatedAt?: string | undefined;
-}
-
-export interface VerifyBuildStatus {
-  state: VerifyBuildState;
-  targetApp: string;
-  fixSha?: string | undefined;
-  runningSha?: string | undefined;
-  stagedSha?: string | null | undefined;
-  device?: string | undefined;
-  updatedAt?: string | undefined;
-  readonly targets?: readonly VerifyTargetStatus[] | undefined;
-}
+export type { BuildInfoSummary, DeploymentRecord, VerifyBuildState, VerifyBuildStatus };
 
 export type DeploymentUpsertResult =
   | { readonly status: "updated"; readonly deployment: DeploymentRecord }
@@ -211,7 +173,9 @@ function buildTargetStatus(app: string, state: VerifyBuildState, dep: Deployment
   return out;
 }
 
-function copyPrimaryMeta(out: VerifyBuildStatus, primary: VerifyTargetStatus | undefined): void {
+type MutableVerifyBuildStatus = { -readonly [K in keyof VerifyBuildStatus]: VerifyBuildStatus[K] };
+
+function copyPrimaryMeta(out: MutableVerifyBuildStatus, primary: VerifyTargetStatus | undefined): void {
   if (!primary) return;
   if (primary.runningSha) out.runningSha = primary.runningSha;
   if (primary.stagedSha !== undefined) out.stagedSha = primary.stagedSha;
@@ -225,7 +189,7 @@ function assembleVerifyStatus(
   fixSha: string | null,
   targets: readonly VerifyTargetStatus[],
 ): VerifyBuildStatus {
-  const out: VerifyBuildStatus = { state, targetApp: primary?.app ?? "sidebar", targets };
+  const out: MutableVerifyBuildStatus = { state, targetApp: primary?.app ?? "sidebar", targets };
   if (fixSha) out.fixSha = fixSha;
   copyPrimaryMeta(out, primary);
   return out;

@@ -4,6 +4,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { buildCreatePinOp, buildPinContext, copyDecisionsToCatalog, issueToPin } from "@context/dev-review/issues";
 import {
   defaultActor,
   ISSUE_ASSET_EXT,
@@ -11,19 +12,14 @@ import {
   IssueStore,
   newIssueId,
   newOpId,
-  type CopyDecision,
   type CopyReviewOp,
-  type CreateIssueOp,
-  type Issue,
   type IssueAttachment,
-  type IssueContext,
 } from "@context/issues";
+import { fetchBuildInfo, issueAssetUrl } from "@context/issues/client";
 import type {
-  ReviewBuildIssue,
   ReviewBuildSummary,
   ReviewCopyEntry,
   ReviewCopyUpdate,
-  ReviewIntent,
   ReviewLoadResult,
   ReviewPin,
   ReviewPinCreate,
@@ -32,47 +28,6 @@ import { writeAtomic } from "./files.js";
 
 const RETRY_MS = 60_000;
 const SYNC_TIMEOUT_MS = 10_000;
-const INTENTS = new Set<ReviewIntent>(["remove", "change", "move", "style", "note"]);
-
-const intentOf = (issue: Issue): ReviewIntent =>
-  issue.tags.find((t): t is ReviewIntent => INTENTS.has(t as ReviewIntent)) ?? "note";
-
-function pinContextFields(ctx: IssueContext | undefined) {
-  const c = ctx ?? {};
-  return {
-    ...(c.branch ? { branch: c.branch } : {}),
-    ...(c.commit ? { commit: c.commit } : {}),
-    copyId: c.copyId ?? null,
-    svelteLoc: c.svelteLoc ?? null,
-    selector: c.selector ?? "",
-    text: c.text ?? "",
-  };
-}
-
-function toPin(issue: Issue): ReviewPin {
-  return {
-    id: issue.id,
-    createdAt: issue.createdAt,
-    status: issue.status,
-    ...(issue.app ? { app: issue.app } : {}),
-    intent: intentOf(issue),
-    note: issue.title,
-    ...pinContextFields(issue.context),
-    ...(issue.attachments.length ? { attachmentCount: issue.attachments.length } : {}),
-  };
-}
-
-function toCopyMap(decisions: ReadonlyMap<string, CopyDecision>): Record<string, ReviewCopyEntry> {
-  const out: Record<string, ReviewCopyEntry> = {};
-  for (const d of decisions.values()) {
-    out[d.copyId] = {
-      status: d.status,
-      ...(d.template !== undefined ? { template: d.template } : {}),
-      ...(d.variants ? { variants: { ...d.variants } } : {}),
-    };
-  }
-  return out;
-}
 
 function readJson<T>(path: string, fallback: T): T {
   try {
@@ -91,57 +46,6 @@ export interface ReviewBuildMeta {
 function normalizeBuildMeta(raw: string | null | ReviewBuildMeta): ReviewBuildMeta {
   if (typeof raw === "string" || raw === null) return { commit: raw };
   return raw;
-}
-
-function parseBuildIssue(raw: unknown): ReviewBuildIssue | null {
-  if (typeof raw !== "object" || raw === null) return null;
-  const r = raw as Record<string, unknown>;
-  if (typeof r.id !== "string" || typeof r.title !== "string" || typeof r.fixSha !== "string") return null;
-  const app = typeof r.app === "string" && r.app.length > 0 ? r.app : undefined;
-  return { id: r.id, title: r.title, fixSha: r.fixSha, ...(app ? { app } : {}) };
-}
-
-function nonEmptyText(v: unknown): string | undefined {
-  return typeof v === "string" && v.length > 0 ? v : undefined;
-}
-
-function parseMissingVerifyCount(v: unknown): number {
-  return typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0;
-}
-
-function parseBuildSummary(raw: unknown): ReviewBuildSummary | null {
-  if (typeof raw !== "object" || raw === null) return null;
-  const r = raw as Record<string, unknown>;
-  const sha = nonEmptyText(r.sha);
-  if (!sha || !Array.isArray(r.includedVerify)) return null;
-  const subject = nonEmptyText(r.subject);
-  const onMain = typeof r.onMain === "boolean" ? r.onMain : undefined;
-  const includedVerify = r.includedVerify.map(parseBuildIssue).filter((i): i is ReviewBuildIssue => i !== null);
-  return {
-    sha,
-    ...(subject ? { subject } : {}),
-    ...(onMain !== undefined ? { onMain } : {}),
-    includedVerify,
-    missingVerifyCount: parseMissingVerifyCount(r.missingVerifyCount),
-  };
-}
-
-type ContextTextKey = "branch" | "commit" | "svelteLoc" | "selector" | "copyId" | "text";
-
-function buildContext(input: ReviewPinCreate, fallback: ReviewBuildMeta): IssueContext | undefined {
-  const fields: readonly (readonly [ContextTextKey, string | null | undefined])[] = [
-    ["branch", input.branch ?? fallback.branch],
-    ["commit", input.commit ?? fallback.commit],
-    ["svelteLoc", input.svelteLoc],
-    ["selector", input.selector],
-    ["copyId", input.copyId],
-    ["text", input.text],
-  ];
-  const ctx: IssueContext = {};
-  for (const [key, val] of fields) {
-    if (val) ctx[key] = val;
-  }
-  return Object.keys(ctx).length ? ctx : undefined;
 }
 
 export class ReviewSync {
@@ -174,8 +78,8 @@ export class ReviewSync {
   async load(): Promise<ReviewLoadResult> {
     if (this.hub) await this.sync();
     return {
-      pins: [...this.store.project().values()].map(toPin),
-      copy: toCopyMap(this.store.projectCopy()),
+      pins: [...this.store.project().values()].map(issueToPin),
+      copy: copyDecisionsToCatalog(this.store.projectCopy()),
       ...(this.buildMeta.branch ? { branch: this.buildMeta.branch } : {}),
       ...(this.buildMeta.commit ? { commit: this.buildMeta.commit } : {}),
       ...(this.buildMeta.dirty ? { dirty: true } : {}),
@@ -185,17 +89,7 @@ export class ReviewSync {
 
   async fetchBuildInfo(sha: string, app?: string): Promise<ReviewBuildSummary | null> {
     if (!this.hub || !sha) return null;
-    try {
-      const params = new URLSearchParams({ sha });
-      if (app) params.set("app", app);
-      const res = await fetch(`${this.hub}/issues/build-info?${params.toString()}`, {
-        signal: AbortSignal.timeout(5000),
-      });
-      if (!res.ok) return null;
-      return parseBuildSummary((await res.json()) as unknown);
-    } catch {
-      return null;
-    }
+    return fetchBuildInfo(this.hub, sha, { app, signal: AbortSignal.timeout(5000) });
   }
 
   private storeImage(image: ReviewPinCreate["image"]): IssueAttachment | null {
@@ -224,30 +118,14 @@ export class ReviewSync {
 
   createPin(input: ReviewPinCreate): ReviewPin | null {
     const id = newIssueId();
-    const intent = INTENTS.has(input.intent) ? input.intent : "note";
-    const title = input.note.trim() || `${intent} this control`;
-    const detail = input.body?.trim();
     const attachments = this.storeImages(input);
-    const context = buildContext(input, this.buildMeta);
-    const op: CreateIssueOp = {
-      opId: newOpId(),
-      at: new Date().toISOString(),
-      actor: defaultActor(),
-      device: this.device,
-      issueId: id,
-      type: "create",
-      title,
-      ...(detail ? { body: detail } : {}),
-      status: input.status === "later" ? "later" : "open",
-      ...(input.app ? { app: input.app } : {}),
-      tags: [intent],
-      ...(context ? { context } : {}),
-      ...(attachments.length > 0 ? { attachments } : {}),
-    };
+    const context = buildPinContext(input, this.buildMeta);
+    const { image: _img, images: _imgs, ...pinBody } = input;
+    const op = buildCreatePinOp(id, pinBody, { attachments, context, device: this.device });
     this.store.append([op]);
     void this.sync();
     const created = this.store.project().get(id);
-    return created ? toPin(created) : null;
+    return created ? issueToPin(created) : null;
   }
 
   dismissPin(id: string): boolean {
@@ -294,7 +172,7 @@ export class ReviewSync {
     if (!this.hub) return false;
     const path = this.store.assets.path(name);
     if (!existsSync(path)) return true;
-    const url = `${this.hub}/issues/assets/${name}`;
+    const url = issueAssetUrl(this.hub, name);
     if ((await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(SYNC_TIMEOUT_MS) })).ok) return true;
     return (await fetch(url, { method: "PUT", body: readFileSync(path), signal: AbortSignal.timeout(SYNC_TIMEOUT_MS) }))
       .ok;

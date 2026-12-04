@@ -1,4 +1,5 @@
 // Pure immutable state helpers for multi-attachment screenshot/video drafts in @context/dev-review.
+import { mimeToAssetExt } from "@context/issues/core";
 import { renderAnnotatedShot, type NormBox, type ShotMode } from "./shot-annotate.ts";
 import type { ReviewImageInput } from "./transport.ts";
 
@@ -124,9 +125,7 @@ export async function readImageFiles(files: FileList | readonly File[]): Promise
   const out: ReviewImageInput[] = [];
   for (const file of files) {
     if (!file.type.startsWith("image/")) continue;
-    const rawExt = file.type.slice("image/".length).toLowerCase().replace("jpeg", "jpg").replace("svg+xml", "svg");
-    const ext = /^[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : "png";
-    out.push({ bytes: new Uint8Array(await file.arrayBuffer()), ext });
+    out.push({ bytes: new Uint8Array(await file.arrayBuffer()), ext: mimeToAssetExt(file.type) });
   }
   return out;
 }

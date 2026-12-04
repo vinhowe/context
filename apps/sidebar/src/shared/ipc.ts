@@ -2,6 +2,8 @@
 // Requests are asked by the renderer and answered by main (invoke/handle); commands are told to
 // main (send/on); pushes go from main to the renderer. Channels are named "<area>:<what>".
 // Main and preload both go through the typed helpers built on these maps, so they can't drift.
+import type { BuildInfoSummary } from "@context/issues/client";
+import type { CopyEntry, CopyStatus, IssueStatus } from "@context/issues/core";
 import type { BrowserCommands, BrowserPushes, BrowserRequests } from "./browser-ipc";
 import type { Attachment, Id } from "./model";
 import type { Count } from "./usage";
@@ -74,29 +76,22 @@ interface ProblemReport {
   where?: string;
 }
 
-type ReviewCopyStatus = "draft" | "approved";
-
-export interface ReviewCopyEntry {
-  status: ReviewCopyStatus;
-  template?: string;
-  variants?: Record<string, string>;
-}
+export type ReviewCopyEntry = CopyEntry;
 
 export interface ReviewCopyUpdate {
   id: string;
-  status: ReviewCopyStatus;
+  status: CopyStatus;
   template?: string;
   variants?: Record<string, string>;
   app?: string;
 }
 
-export type ReviewIntent = "remove" | "change" | "move" | "style" | "note";
-type ReviewStatus = "later" | "open" | "in_progress" | "verify" | "closed" | "dismissed";
+type ReviewIntent = "remove" | "change" | "move" | "style" | "note";
 
 export interface ReviewPin {
   id: string;
   createdAt: string;
-  status: ReviewStatus;
+  status: IssueStatus;
   app?: string;
   branch?: string;
   commit?: string;
@@ -138,20 +133,7 @@ interface ReviewCaptureRect {
   height: number;
 }
 
-export interface ReviewBuildIssue {
-  readonly id: string;
-  readonly title: string;
-  readonly app?: string;
-  readonly fixSha: string;
-}
-
-export interface ReviewBuildSummary {
-  readonly sha: string;
-  readonly subject?: string;
-  readonly onMain?: boolean;
-  readonly includedVerify: readonly ReviewBuildIssue[];
-  readonly missingVerifyCount: number;
-}
+export type ReviewBuildSummary = BuildInfoSummary;
 
 export interface ReviewLoadResult {
   pins: ReviewPin[];

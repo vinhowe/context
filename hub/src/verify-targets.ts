@@ -1,8 +1,9 @@
 // Pure multi-platform target derivation and AND-conjunction aggregation for verify statuses.
 import { execFileSync } from "node:child_process";
 import type { Issue } from "@context/issues";
+import type { VerifyBuildState } from "@context/issues/client";
 
-export type VerifyBuildState = "live" | "staged" | "not_deployed" | "unknown";
+export type { VerifyBuildState };
 
 const APP_ORDER = ["sidebar", "canvas-web", "canvas-ipad"] as const;
 const DEFAULT_CANONICAL_WEB_PORTS = new Set(["5175"]);

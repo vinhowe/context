@@ -135,6 +135,25 @@ struct ProjectedIssue: Identifiable, Equatable, Sendable {
 
 /// Deterministic projection matching `packages/issues/src/project.ts`.
 enum ReviewProjection {
+  /// Canonicalizes legacy `i-<6 hex>` issue IDs to `ctx-<6 hex>` (matching `normalizeIssueId` in `@context/issues/core`).
+  static func normalizeIssueId(_ id: String) -> String {
+    guard id.count == 8, id.lowercased().hasPrefix("i-") else { return id }
+    let hex = id.dropFirst(2)
+    guard hex.allSatisfy(\.isHexDigit) else { return id }
+    return "ctx-\(hex.lowercased())"
+  }
+
+  private static func opTypeOrder(_ type: String) -> Int {
+    switch type {
+    case "create": 0
+    case "attach": 1
+    case "link", "unlink", "note": 2
+    case "update": 3
+    case "copy": 4
+    default: 5
+    }
+  }
+
   static func project(
     ops: [IssueOp],
     baseCatalog: [String: CopyEntry]
@@ -144,7 +163,11 @@ enum ReviewProjection {
       unique[op.opId] = op
     }
     let ordered = unique.values.sorted {
-      $0.at != $1.at ? $0.at < $1.at : $0.opId < $1.opId
+      if $0.at != $1.at { return $0.at < $1.at }
+      let lhsOrder = opTypeOrder($0.type)
+      let rhsOrder = opTypeOrder($1.type)
+      if lhsOrder != rhsOrder { return lhsOrder < rhsOrder }
+      return $0.opId < $1.opId
     }
 
     var issuesById: [String: ProjectedIssue] = [:]
@@ -155,9 +178,12 @@ enum ReviewProjection {
         applyCopyOp(op, into: &catalog)
       } else if op.type == "create" {
         applyCreateOp(op, into: &issuesById)
-      } else if let issueId = op.issueId, var issue = issuesById[issueId] {
-        applyExistingOp(op, to: &issue)
-        issuesById[issueId] = issue
+      } else if let rawId = op.issueId {
+        let issueId = normalizeIssueId(rawId)
+        if var issue = issuesById[issueId] {
+          applyExistingOp(op, to: &issue)
+          issuesById[issueId] = issue
+        }
       }
     }
 
@@ -187,7 +213,9 @@ enum ReviewProjection {
   }
 
   private static func applyCreateOp(_ op: IssueOp, into issues: inout [String: ProjectedIssue]) {
-    guard let id = op.issueId, issues[id] == nil, let title = op.title else { return }
+    guard let rawId = op.issueId else { return }
+    let id = normalizeIssueId(rawId)
+    guard issues[id] == nil, let title = op.title else { return }
     let status = op.status.flatMap(IssueStatus.init(rawValue:)) ?? .open
     issues[id] = ProjectedIssue(
       id: id,

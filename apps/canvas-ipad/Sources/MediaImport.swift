@@ -19,13 +19,7 @@ struct PdfRangePrompt: Identifiable, Sendable {
 @Observable
 final class MediaImportCoordinator {
   static let maxPdfAutoPages = 10
-  nonisolated static let pdfPtToWorld = 0.75
-  nonisolated static let pdfMinWidthWorld = 160.0
-  nonisolated static let pdfMaxWidthWorld = 560.0
-  nonisolated static let pdfMinHeightWorld = 24.0
   static let pdfPageGapWorld = 24.0
-  nonisolated static let maxDefaultImageEdgeWorld = 640.0
-  nonisolated static let minDefaultImageEdgeWorld = 24.0
 
   let blobCache: BlobCache
   @ObservationIgnored weak var bridge: CanvasEngineBridge?

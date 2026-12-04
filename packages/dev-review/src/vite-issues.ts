@@ -6,7 +6,6 @@ import {
   ISSUE_ASSET_EXT,
   newIssueId,
   newOpId,
-  type CopyDecision,
   type CopyReviewOp,
   type CreateIssueOp,
   type Issue,
@@ -14,8 +13,10 @@ import {
   type IssueContext,
   type IssueStore,
 } from "@context/issues";
-import type { CopyEntry } from "./toml.js";
+import { copyDecisionsToCatalog } from "@context/issues/core";
 import type { FeedbackIntent, FeedbackPin } from "./transport.ts";
+
+export { copyDecisionsToCatalog };
 
 const INTENTS = new Set<FeedbackIntent>(["remove", "change", "move", "style", "note"]);
 
@@ -50,19 +51,6 @@ export function issueToPin(issue: Issue): FeedbackPin {
   };
 }
 
-/** Project CopyDecision map into a plain Record<copyId, CopyEntry> for DevOverlay hydration. */
-export function copyDecisionsToCatalog(decisions: ReadonlyMap<string, CopyDecision>): Record<string, CopyEntry> {
-  const out: Record<string, CopyEntry> = {};
-  for (const d of decisions.values()) {
-    out[d.copyId] = {
-      status: d.status,
-      ...(d.template !== undefined ? { template: d.template } : {}),
-      ...(d.variants ? { variants: { ...d.variants } } : {}),
-    };
-  }
-  return out;
-}
-
 interface CreatePinImageBody {
   base64?: string;
   ext?: string;
@@ -86,8 +74,8 @@ export interface CreatePinBody {
 }
 
 export interface PinFallbackMeta {
-  branch?: string | undefined;
-  commit?: string | undefined;
+  branch?: string | null | undefined;
+  commit?: string | null | undefined;
 }
 
 function storeBase64Image(store: IssueStore, img: CreatePinImageBody | undefined): IssueAttachment | null {
@@ -113,7 +101,10 @@ function storeBase64Images(store: IssueStore, body: CreatePinBody): IssueAttachm
 
 type ContextTextKey = "branch" | "commit" | "svelteLoc" | "selector" | "copyId" | "text";
 
-function buildPinContext(body: CreatePinBody, fallback?: PinFallbackMeta): IssueContext | undefined {
+export function buildPinContext(
+  body: Pick<CreatePinBody, ContextTextKey>,
+  fallback?: PinFallbackMeta,
+): IssueContext | undefined {
   const fields: readonly (readonly [ContextTextKey, string | null | undefined])[] = [
     ["branch", body.branch ?? fallback?.branch],
     ["commit", body.commit ?? fallback?.commit],
@@ -134,37 +125,46 @@ function nonEmptyTrimmed(value: string | undefined): string | undefined {
   return s && s.length > 0 ? s : undefined;
 }
 
-function buildCreatePinOp(
-  id: string,
-  body: CreatePinBody,
-  attachments: readonly IssueAttachment[],
-  context: IssueContext | undefined,
-): CreateIssueOp {
-  const intent: FeedbackIntent = body.intent && INTENTS.has(body.intent) ? body.intent : "note";
-  const title = nonEmptyTrimmed(body.note) ?? `${intent} this control`;
+export interface CreatePinOpOptions {
+  readonly attachments?: readonly IssueAttachment[];
+  readonly context?: IssueContext | undefined;
+  readonly device?: string;
+}
+
+function normalizePinIntent(intent: FeedbackIntent | undefined): FeedbackIntent {
+  return intent && INTENTS.has(intent) ? intent : "note";
+}
+
+function applyPinOpOptionals(op: CreateIssueOp, body: CreatePinBody, opts: CreatePinOpOptions): void {
   const detail = nonEmptyTrimmed(body.body);
-  return {
+  if (detail) op.body = detail;
+  if (body.app) op.app = body.app;
+  if (opts.context) op.context = opts.context;
+  if (opts.attachments && opts.attachments.length > 0) op.attachments = [...opts.attachments];
+}
+
+export function buildCreatePinOp(id: string, body: CreatePinBody, opts: CreatePinOpOptions = {}): CreateIssueOp {
+  const intent = normalizePinIntent(body.intent);
+  const op: CreateIssueOp = {
     opId: newOpId(),
     at: new Date().toISOString(),
     actor: defaultActor(),
-    device: defaultDevice(),
+    device: opts.device ?? defaultDevice(),
     issueId: id,
     type: "create",
-    title,
-    ...(detail ? { body: detail } : {}),
+    title: nonEmptyTrimmed(body.note) ?? `${intent} this control`,
     status: body.status === "later" ? "later" : "open",
-    ...(body.app ? { app: body.app } : {}),
     tags: [intent],
-    ...(context ? { context } : {}),
-    ...(attachments.length > 0 ? { attachments: [...attachments] } : {}),
   };
+  applyPinOpOptionals(op, body, opts);
+  return op;
 }
 
 /** Append a new UI pin / quick issue op to `store` and return its FeedbackPin projection. */
 export function appendPinToStore(store: IssueStore, body: CreatePinBody, fallback?: PinFallbackMeta): FeedbackPin {
   const id = newIssueId();
   const attachments = storeBase64Images(store, body);
-  const op = buildCreatePinOp(id, body, attachments, buildPinContext(body, fallback));
+  const op = buildCreatePinOp(id, body, { attachments, context: buildPinContext(body, fallback) });
   store.append([op]);
   const created = store.project().get(id);
   if (created) return issueToPin(created);

@@ -1,7 +1,7 @@
 /**
  * Action helpers for `IssuesView`: issue approval/parking/dismissal and prompt submission.
  */
-import type { IssueAttachment } from "@context/issues/core";
+import { dedupAttachments, type IssueAttachment } from "@context/issues/core";
 
 import { nav } from "../keys/nav.svelte";
 import type { IssueAppId } from "./issueApps";
@@ -163,13 +163,7 @@ async function collectSubmitAttachments(payload: IssuePromptSubmitPayload): Prom
     const uploaded = await issuesStore.uploadAsset(payload.image.bytes, payload.image.ext);
     if (uploaded) list.push(uploaded);
   }
-  const seen = new Set<string>();
-  return list.filter((att) => {
-    const key = `${att.sha}.${att.ext}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  return dedupAttachments(list);
 }
 
 async function createNewIssue(
