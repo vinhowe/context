@@ -10,6 +10,12 @@ function isCanv1Bytes(bytes: Uint8Array): boolean {
 function openSnapshotDb(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === "undefined") return Promise.resolve(null);
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (db: IDBDatabase | null): void => {
+      if (settled) return;
+      settled = true;
+      resolve(db);
+    };
     try {
       const req = indexedDB.open(DB_NAME, 1);
       req.onupgradeneeded = () => {
@@ -18,32 +24,78 @@ function openSnapshotDb(): Promise<IDBDatabase | null> {
           db.createObjectStore(STORE_NAME);
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onversionchange = () => db.close();
+        finish(db);
+      };
+      req.onerror = () => finish(null);
+      req.onblocked = () => finish(null);
     } catch {
-      resolve(null);
+      finish(null);
     }
   });
+}
+
+function decodeCachedValue(val: unknown): { bytes: Uint8Array | null; corrupt: boolean } {
+  if (val === undefined || val === null) return { bytes: null, corrupt: false };
+  const bytes = val instanceof Uint8Array ? val : val instanceof ArrayBuffer ? new Uint8Array(val) : null;
+  if (bytes && isCanv1Bytes(bytes)) return { bytes, corrupt: false };
+  return { bytes: null, corrupt: true };
 }
 
 /** Load a cached `CANV1` binary snapshot for `boardId`, or `null` if missing/corrupt. */
 export async function loadCachedSnapshot(boardId: string): Promise<Uint8Array | null> {
   const db = await openSnapshotDb();
   if (!db) return null;
-  return new Promise((resolve) => {
+  const result = await new Promise<{ bytes: Uint8Array | null; corrupt: boolean }>((resolve) => {
+    let settled = false;
+    const finish = (out: { bytes: Uint8Array | null; corrupt: boolean }): void => {
+      if (settled) return;
+      settled = true;
+      try {
+        db.close();
+      } catch {
+        // Ignore close errors on already-closed connections.
+      }
+      resolve(out);
+    };
     try {
       const tx = db.transaction(STORE_NAME, "readonly");
       const req = tx.objectStore(STORE_NAME).get(boardId);
-      req.onsuccess = () => {
-        const val: unknown = req.result;
-        const bytes = val instanceof Uint8Array ? val : val instanceof ArrayBuffer ? new Uint8Array(val) : null;
-        resolve(bytes && isCanv1Bytes(bytes) ? bytes : null);
-      };
-      req.onerror = () => resolve(null);
+      req.onsuccess = () => finish(decodeCachedValue(req.result));
+      req.onerror = () => finish({ bytes: null, corrupt: false });
+      tx.onabort = () => finish({ bytes: null, corrupt: false });
+      tx.onerror = () => finish({ bytes: null, corrupt: false });
     } catch {
-      resolve(null);
-    } finally {
-      db.close();
+      finish({ bytes: null, corrupt: false });
+    }
+  });
+  if (result.corrupt) void deleteCachedSnapshot(boardId);
+  return result.bytes;
+}
+
+function runWriteTransaction(db: IDBDatabase, op: (store: IDBObjectStore) => void): Promise<void> {
+  return new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = (): void => {
+      if (settled) return;
+      settled = true;
+      try {
+        db.close();
+      } catch {
+        // Ignore close errors on already-closed connections.
+      }
+      resolve();
+    };
+    try {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      op(tx.objectStore(STORE_NAME));
+      tx.oncomplete = finish;
+      tx.onerror = finish;
+      tx.onabort = finish;
+    } catch {
+      finish();
     }
   });
 }
@@ -53,18 +105,8 @@ export async function saveCachedSnapshot(boardId: string, bytes: Uint8Array): Pr
   if (!isCanv1Bytes(bytes)) return;
   const db = await openSnapshotDb();
   if (!db) return;
-  await new Promise<void>((resolve) => {
-    try {
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      tx.objectStore(STORE_NAME).put(bytes, boardId);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-      tx.onabort = () => resolve();
-    } catch {
-      resolve();
-    } finally {
-      db.close();
-    }
+  await runWriteTransaction(db, (store) => {
+    store.put(bytes, boardId);
   });
 }
 
@@ -72,17 +114,7 @@ export async function saveCachedSnapshot(boardId: string, bytes: Uint8Array): Pr
 export async function deleteCachedSnapshot(boardId: string): Promise<void> {
   const db = await openSnapshotDb();
   if (!db) return;
-  await new Promise<void>((resolve) => {
-    try {
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      tx.objectStore(STORE_NAME).delete(boardId);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-      tx.onabort = () => resolve();
-    } catch {
-      resolve();
-    } finally {
-      db.close();
-    }
+  await runWriteTransaction(db, (store) => {
+    store.delete(boardId);
   });
 }

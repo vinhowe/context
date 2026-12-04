@@ -97,14 +97,14 @@ async function applyBinaryBody(
   if (args.isDisposed() || !isCanv1Payload(bytes)) return "skipped";
   if (!asBinCanvas(args.bridge).receiveSnapshotBin?.(bytes)) return "skipped";
   args.onRemoteUpdate();
-  void cache.save(args.boardId, bytes);
+  void cache.save(args.boardId, bytes).catch(() => undefined);
   return "hydrated";
 }
 
 async function handleNotFound(res: Response, boardId: string, cache: SnapshotCacheAdapter): Promise<HydrationOutcome> {
   const ct = res.headers.get("Content-Type")?.toLowerCase() ?? "";
   if (!ct.includes("application/json")) return "skipped";
-  await cache.remove(boardId);
+  await cache.remove(boardId).catch(() => undefined);
   return "deleted";
 }
 
@@ -132,12 +132,23 @@ function resolveFetchFn(args: HydrateSnapshotArgs): typeof fetch | null {
 }
 
 async function hydrateFromLocalCache(args: HydrateSnapshotArgs, cache: SnapshotCacheAdapter): Promise<boolean> {
-  const cached = await cache.load(args.boardId);
-  if (args.isDisposed() || !cached) return false;
-  if (asBinCanvas(args.bridge).receiveSnapshotBin?.(cached)) {
-    args.onRemoteUpdate();
+  let cached: Uint8Array | null;
+  try {
+    cached = await cache.load(args.boardId);
+  } catch {
+    return false;
   }
-  return true;
+  if (args.isDisposed() || !cached) return false;
+  try {
+    if (asBinCanvas(args.bridge).receiveSnapshotBin?.(cached)) {
+      args.onRemoteUpdate();
+      return true;
+    }
+  } catch {
+    // Corrupt cached snapshot payload: evict and fall back to server hydration.
+  }
+  void cache.remove(args.boardId).catch(() => undefined);
+  return false;
 }
 
 /** Hydrate board from local IndexedDB cache + conditional HTTP `CANV1` snapshot before WS connect. */

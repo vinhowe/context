@@ -60,6 +60,7 @@ class BoardSessionController<
   private recoveringRenderer = false;
   private recoveryTimestamps: number[] = [];
   private recoveryTimer: ReturnType<typeof setTimeout> | null = null;
+  private cancelRecoveryWait: (() => void) | null = null;
   private disposed = false;
 
   constructor(deps: BoardSessionDeps<TBridge, TRenderer, TSync>, hooks: BoardSessionHooks<TBridge, TRenderer, TSync>) {
@@ -115,10 +116,16 @@ class BoardSessionController<
     const delayMs = this.deps.gpuRecoveryDelayMs?.(attempt) ?? GPU_RECOVERY_BACKOFF_MS[attempt] ?? 1500;
     if (delayMs <= 0) return Promise.resolve();
     return new Promise<void>((resolve) => {
-      this.recoveryTimer = setTimeout(() => {
-        this.recoveryTimer = null;
+      const finish = (): void => {
+        if (this.recoveryTimer !== null) {
+          clearTimeout(this.recoveryTimer);
+          this.recoveryTimer = null;
+        }
+        if (this.cancelRecoveryWait === finish) this.cancelRecoveryWait = null;
         resolve();
-      }, delayMs);
+      };
+      this.cancelRecoveryWait = finish;
+      this.recoveryTimer = setTimeout(finish, delayMs);
     });
   }
 
@@ -127,19 +134,19 @@ class BoardSessionController<
     const attempt = this.claimRecoveryAttempt(reason);
     if (attempt === null) return;
     this.recoveringRenderer = true;
-    this.dropRenderer();
-    await this.waitRecoveryBackoff(attempt);
-    const el = this.currentCanvasEl();
-    if (this.isDisposed() || !el) {
+    try {
+      this.dropRenderer();
+      await this.waitRecoveryBackoff(attempt);
+      const el = this.currentCanvasEl();
+      if (this.isDisposed() || !el) return;
+      const next = await this.initRenderer(el);
+      if (!next || this.isDisposed()) return;
+      this.renderer = next;
+      this.publishResources();
+      this.hooks.onRendererRecovered?.();
+    } finally {
       this.recoveringRenderer = false;
-      return;
     }
-    const next = await this.initRenderer(el);
-    this.recoveringRenderer = false;
-    if (!next || this.isDisposed()) return;
-    this.renderer = next;
-    this.publishResources();
-    this.hooks.onRendererRecovered?.();
   }
 
   async start(el: HTMLCanvasElement): Promise<boolean> {
@@ -199,7 +206,10 @@ class BoardSessionController<
   destroy(): void {
     this.disposed = true;
     this.canvasEl = null;
-    if (this.recoveryTimer !== null) {
+    if (this.cancelRecoveryWait) {
+      this.cancelRecoveryWait();
+      this.cancelRecoveryWait = null;
+    } else if (this.recoveryTimer !== null) {
       clearTimeout(this.recoveryTimer);
       this.recoveryTimer = null;
     }
@@ -269,6 +279,7 @@ class BoardSessionController<
     if (this.isDisposed() || deletedId !== this.activeBoardId || !this.boot) return;
     if (this.handlingDeletes.has(deletedId)) return;
     if (this.boot.isGuest) {
+      this.teardownBoard();
       this.boot = { ...this.boot, guestError: "revoked" };
       this.hooks.onSessionResolved(this.boot);
       return;
@@ -286,17 +297,22 @@ class BoardSessionController<
   }
 
   private buildSyncCallbacks(boardId: string): BoardSessionCallbacks {
+    const isCurrent = (): boolean => !this.isDisposed() && boardId === this.activeBoardId;
     return {
-      onStatusChange: this.hooks.onStatusChange,
-      onRemoteUpdate: this.hooks.onRemoteUpdate,
+      onStatusChange: (status, pending) => {
+        if (isCurrent()) this.hooks.onStatusChange(status, pending);
+      },
+      onRemoteUpdate: () => {
+        if (isCurrent()) this.hooks.onRemoteUpdate();
+      },
       onAuthError: (reason) => {
-        if (!this.boot) return;
+        if (!isCurrent() || !this.boot) return;
         this.boot = { ...this.boot, guestError: reason };
         this.hooks.onSessionResolved(this.boot);
       },
       onBoardDeleted: () => void this.handleDeletedBoard(boardId),
       onBoardTitle: (title) => {
-        if (this.isDisposed() || boardId !== this.activeBoardId) return;
+        if (!isCurrent()) return;
         const prev = this.lastKnownTitle;
         this.lastKnownTitle = title;
         if (this.boot?.isGuest) {

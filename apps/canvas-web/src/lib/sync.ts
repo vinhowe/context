@@ -90,6 +90,7 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
   private receivedServerMsg = false;
   private lastPresenceMs = 0;
   private lastPresencePos: { x: number; y: number } | null = null;
+  private started = false;
   private disposed = false;
 
   constructor(
@@ -112,6 +113,8 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
   }
 
   start(): void {
+    if (this.disposed || this.started) return;
+    this.started = true;
     const canHydrate =
       this.fetchFn !== undefined || typeof window.fetch === "function" || typeof indexedDB !== "undefined";
     if (!canHydrate) {
@@ -122,15 +125,20 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
   }
 
   private async hydrateAndConnect(): Promise<void> {
-    const outcome = await hydrateBoardSnapshot({
-      bridge: this.bridge,
-      boardId: this.boardId,
-      isGuest: this.isGuest,
-      isDisposed: () => this.disposed,
-      onRemoteUpdate: this.callbacks.onRemoteUpdate,
-      cache: this.snapshotCache,
-      fetchFn: this.fetchFn,
-    });
+    let outcome = "skipped";
+    try {
+      outcome = await hydrateBoardSnapshot({
+        bridge: this.bridge,
+        boardId: this.boardId,
+        isGuest: this.isGuest,
+        isDisposed: () => this.disposed,
+        onRemoteUpdate: this.callbacks.onRemoteUpdate,
+        cache: this.snapshotCache,
+        fetchFn: this.fetchFn,
+      });
+    } catch {
+      // Never wedge WebSocket connection on unexpected hydration failure.
+    }
     if (this.disposed) return;
     if (outcome === "deleted") {
       this.disposed = true;
@@ -162,7 +170,13 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
     }
     const messages = this.bridge.drainSyncOutbox();
     for (const raw of messages) {
-      ws.send(raw);
+      try {
+        ws.send(raw);
+      } catch {
+        this.closeSocketSafely(ws);
+        this.emitStatus(false);
+        return;
+      }
     }
     this.emitStatus(this.receivedServerMsg);
   }
@@ -206,11 +220,35 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
     this.socket = null;
   }
 
+  private closeSocketSafely(ws: WebSocket | null): void {
+    if (!ws) return;
+    try {
+      ws.close();
+    } catch {
+      // Ignore close races on already-closing/closed sockets.
+    }
+  }
+
+  private removeCachedSnapshot(): void {
+    void this.snapshotCache.remove(this.boardId).catch(() => undefined);
+  }
+
   private connect(): void {
     if (this.disposed) return;
+    if (this.socket) {
+      const stale = this.socket;
+      this.socket = null;
+      this.closeSocketSafely(stale);
+    }
     this.receivedServerMsg = false;
     this.emitStatus(false);
-    const ws = new WebSocket(buildSocketUrl(this.boardId, this.isGuest));
+    let ws: WebSocket;
+    try {
+      ws = new WebSocket(buildSocketUrl(this.boardId, this.isGuest));
+    } catch {
+      this.scheduleReconnect();
+      return;
+    }
     this.socket = ws;
 
     ws.addEventListener("open", () => {
@@ -241,10 +279,9 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
     });
 
     ws.addEventListener("close", (event) => {
-      if (this.socket === ws) {
-        this.socket = null;
-        this.receivedServerMsg = false;
-      }
+      if (this.socket !== ws) return;
+      this.socket = null;
+      this.receivedServerMsg = false;
       if (this.disposed) return;
       this.bridge.canvas.syncDisconnected();
       this.emitStatus(false);
@@ -253,20 +290,20 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
     });
 
     ws.addEventListener("error", () => {
-      ws.close();
+      this.closeSocketSafely(ws);
     });
   }
 
   private handleCloseCode(code: number): void {
     if (code === CLOSE_CODE_BOARD_DELETED) {
       this.disposed = true;
-      void this.snapshotCache.remove(this.boardId);
+      this.removeCachedSnapshot();
       this.callbacks.onBoardDeleted?.();
       return;
     }
     if (code === CLOSE_CODE_EXPIRED || code === CLOSE_CODE_REVOKED) {
       this.disposed = true;
-      void this.snapshotCache.remove(this.boardId);
+      this.removeCachedSnapshot();
       this.callbacks.onAuthError?.(code === CLOSE_CODE_EXPIRED ? "expired" : "revoked");
       return;
     }
@@ -279,17 +316,19 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
 
   private async probeGuestAuthBeforeReconnect(): Promise<void> {
     try {
-      const res = await fetch(canvasApiUrl("/api/session"), { cache: "no-store" });
+      const fetchImpl = this.fetchFn ?? fetch;
+      const res = await fetchImpl(canvasApiUrl("/api/session"), { cache: "no-store" });
+      if (this.disposed) return;
       if (res.status === 401 || res.status === 403) {
         this.disposed = true;
-        void this.snapshotCache.remove(this.boardId);
+        this.removeCachedSnapshot();
         this.callbacks.onAuthError?.("revoked");
         return;
       }
     } catch {
       // Transient network hiccup; retry with normal backoff.
     }
-    this.scheduleReconnect();
+    if (!this.disposed) this.scheduleReconnect();
   }
 
   private scheduleReconnect(): void {

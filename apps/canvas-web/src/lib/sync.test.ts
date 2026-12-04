@@ -248,4 +248,165 @@ void describe("CanvasSyncTransport close code handling", () => {
     assert.equal(FakeWebSocket.instances.length, 1);
     transport.dispose();
   });
+
+  void it("evicts corrupt cached snapshots and still connects when cache load or decode fails", async () => {
+    const timers: number[] = [];
+    installGlobals(timers);
+    const corruptCanv1 = new Uint8Array([0x43, 0x41, 0x4e, 0x56, 9, 9, 9, 9, 9]);
+    const removed: string[] = [];
+    const seenInm: (string | null)[] = [];
+    const bridge = {
+      canvas: {
+        setClientIdentity: noop,
+        syncConnected: noop,
+        syncDisconnected: noop,
+        syncPendingCount: () => 0,
+        queuePresence: noop,
+        lastSeenSeq: () => 0n,
+        receiveSnapshotBin: () => {
+          throw new Error("lz4 decode failed");
+        },
+      },
+      drainSyncOutbox: () => [],
+      receiveSyncMsg: () => false,
+    } as unknown as CanvasBridge;
+
+    const fetchMock: typeof fetch = (_input, init) => {
+      seenInm.push(new Headers(init?.headers).get("If-None-Match"));
+      return Promise.resolve(new Response(null, { status: 500 }));
+    };
+
+    const t1 = new CanvasSyncTransport(
+      bridge,
+      "brd_corrupt",
+      { onStatusChange: noop, onRemoteUpdate: noop },
+      {
+        snapshotCache: {
+          load: () => Promise.resolve(corruptCanv1),
+          save: () => Promise.resolve(),
+          remove: (id) => {
+            removed.push(id);
+            return Promise.resolve();
+          },
+        },
+        fetchFn: fetchMock,
+      },
+    );
+    t1.start();
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+    assert.deepEqual(removed, ["brd_corrupt"]);
+    assert.deepEqual(seenInm, [null]);
+    assert.equal(FakeWebSocket.instances.length, 1);
+    t1.dispose();
+
+    const t2 = new CanvasSyncTransport(
+      makeFakeBridge(),
+      "brd_cache_throw",
+      { onStatusChange: noop, onRemoteUpdate: noop },
+      {
+        snapshotCache: {
+          load: () => Promise.reject(new Error("idb unavailable")),
+          save: () => Promise.resolve(),
+          remove: () => Promise.resolve(),
+        },
+        fetchFn: () => Promise.reject(new Error("offline")),
+      },
+    );
+    t2.start();
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+    assert.equal(FakeWebSocket.instances.length, 2);
+    t2.dispose();
+  });
+
+  void it("ignores duplicate start, stale socket closes, send throws, and disposed guest probes", async () => {
+    const timers: number[] = [];
+    const callbacks: (() => void)[] = [];
+    installGlobals(timers, callbacks);
+    let disconnected = 0;
+    let shouldSendThrow = false;
+    const bridge = {
+      canvas: {
+        setClientIdentity: noop,
+        syncConnected: noop,
+        syncDisconnected: () => {
+          disconnected += 1;
+        },
+        syncPendingCount: () => 0,
+        queuePresence: noop,
+      },
+      drainSyncOutbox: () => (shouldSendThrow ? ['{"type":"op"}'] : []),
+      receiveSyncMsg: () => false,
+    } as unknown as CanvasBridge;
+
+    const statuses: string[] = [];
+    const transport = new CanvasSyncTransport(bridge, "brd_guard", {
+      onStatusChange: (status) => statuses.push(status),
+      onRemoteUpdate: noop,
+    });
+    transport.start();
+    transport.start();
+    assert.equal(FakeWebSocket.instances.length, 1);
+
+    const first = FakeWebSocket.instances[0]!;
+    first.emitClose(1006);
+    assert.equal(disconnected, 1);
+    callbacks[0]?.();
+    assert.equal(FakeWebSocket.instances.length, 2);
+
+    // Late close from superseded socket must not disrupt the live replacement socket.
+    first.emitClose(1006);
+    assert.equal(disconnected, 1);
+    assert.equal(timers.length, 1);
+
+    // Throwing ws.send must close socket cleanly and emit offline without throwing.
+    const second = FakeWebSocket.instances[1]!;
+    second.send = () => {
+      throw new Error("InvalidStateError");
+    };
+    shouldSendThrow = true;
+    assert.doesNotThrow(() => transport.flushOutbox());
+    assert.equal(second.closed, true);
+    assert.equal(statuses.at(-1), "offline");
+    transport.dispose();
+
+    // Guest auth probe after dispose must not fire onAuthError or schedule reconnect.
+    let resolveProbe!: (res: Response) => void;
+    const authErrors: string[] = [];
+    const guest = new CanvasSyncTransport(
+      makeFakeBridge(),
+      "brd_guest",
+      {
+        onStatusChange: noop,
+        onRemoteUpdate: noop,
+        onAuthError: (reason) => authErrors.push(reason),
+      },
+      {
+        isGuest: true,
+        snapshotCache: {
+          load: () => Promise.resolve(null),
+          save: () => Promise.resolve(),
+          remove: () => Promise.resolve(),
+        },
+        fetchFn: (input) => {
+          const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+          if (url.includes("/api/session")) {
+            return new Promise<Response>((r) => {
+              resolveProbe = r;
+            });
+          }
+          return Promise.resolve(new Response(null, { status: 500 }));
+        },
+      },
+    );
+    guest.start();
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+    const guestWs = FakeWebSocket.instances.at(-1)!;
+    const timersBefore = timers.length;
+    guestWs.emitClose(1006);
+    guest.dispose();
+    resolveProbe(new Response(null, { status: 403 }));
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+    assert.deepEqual(authErrors, []);
+    assert.equal(timers.length, timersBefore);
+  });
 });
