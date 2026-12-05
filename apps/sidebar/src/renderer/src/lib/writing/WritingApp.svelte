@@ -88,7 +88,7 @@
               <div class="truncate text-[0.8125rem] leading-5">
                 {#if r.untitled}<Copy id="sidebar.writing.untitled" />{:else}{r.title}{/if}
               </div>
-              <div class="truncate text-[0.6875rem] leading-4 text-muted-foreground">
+              <div class="truncate text-2xs text-muted-foreground">
                 {#if r.threads.length}{r.threads.join(", ")}{:else}<Copy id="sidebar.writing.no_thread" />{/if}
               </div>
             </div>

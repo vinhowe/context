@@ -12,7 +12,7 @@
   const { row }: { row: Row } = $props();
 </script>
 
-<div class="flex pr-1.5 pb-0.5 pl-0.5 text-[0.625rem] text-muted-foreground/70">
+<div class="flex pr-1.5 pb-0.5 pl-0.5 text-2xs text-muted-foreground/70">
   <button
     type="button"
     class="flex items-center gap-1 hover:text-foreground"

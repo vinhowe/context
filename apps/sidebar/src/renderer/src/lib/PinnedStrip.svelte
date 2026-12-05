@@ -42,7 +42,7 @@
 
 {#if lines.length}
   <section class="flex shrink-0 flex-col gap-1 border-t border-border/50 px-2 pt-1.5 pb-1.5 text-[13px]">
-    <div class="flex items-center gap-1 px-0.5 text-3xs font-medium text-foreground/70">
+    <div class="flex items-center gap-1 px-0.5 text-2xs font-medium text-foreground/70">
       <Copy id="sidebar.pinned_strip.heading" /><span class="flex-1"></span><Keys keys="gp" class="h-3.5 font-normal" />
     </div>
     {#each lines as l (l.id)}
@@ -69,7 +69,7 @@
           {@html l.html}
         </div>
         <span
-          class="mt-px shrink-0 text-[0.625rem] tabular-nums {l.term.warn
+          class="mt-px shrink-0 text-3xs tabular-nums {l.term.warn
             ? 'text-amber-600 dark:text-amber-400'
             : 'text-muted-foreground/70'}"
         >
@@ -80,7 +80,7 @@
     {#if more > 0}
       <button
         type="button"
-        class="self-start rounded-sm px-1 text-[0.625rem] text-muted-foreground hover:bg-muted hover:text-foreground"
+        class="self-start rounded-sm px-1 text-2xs text-muted-foreground hover:bg-muted hover:text-foreground"
         title={copyPlain("sidebar.pinned_strip.more_title")}
         use:tally={"pins.view"}
         onclick={togglePins}

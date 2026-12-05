@@ -218,7 +218,7 @@
     {#if overflowing || (whole && long)}
       <button
         type="button"
-        class="mt-0.5 flex items-center gap-1 text-[0.625rem] text-muted-foreground hover:text-foreground"
+        class="mt-0.5 flex items-center gap-1 text-3xs text-muted-foreground hover:text-foreground"
         use:tally={"fold.toggle"}
         onclick={(e) => {
           e.stopPropagation();
@@ -258,7 +258,7 @@
     />{/if}
   <Pictures attachments={meta.attachments} />
   {#if hasNotes}
-    <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground/70">
+    <div class="mt-0.5 flex flex-wrap items-center gap-1 text-3xs text-muted-foreground/70">
       {#if mirror.length}<Mirror others={mirror} {rev} />{/if}
       {#if inAreas.length}<AreaNames areas={inAreas} {rev} {onjump} />{/if}
       {#if pinThread && "none" in pinThread}

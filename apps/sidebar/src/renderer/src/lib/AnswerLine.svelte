@@ -87,7 +87,7 @@
     }}
   />
   {#if asking}
-    <div class="flex flex-wrap items-center gap-1.5 text-[0.625rem] text-muted-foreground">
+    <div class="flex flex-wrap items-center gap-1.5 text-3xs text-muted-foreground">
       <Copy id="sidebar.answer.prompt" />
       {#each Object.entries(MATCHED) as [k, m] (k)}
         <button

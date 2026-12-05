@@ -59,11 +59,11 @@
           {:else}
             <span class="min-w-0 flex-1 truncate {nameFont(item.entry)}">{titleOf(item.entry)}</span>
             {#if twins.has(nameKey(titleOf(item.entry)))}<span
-                class="max-w-[55%] shrink-0 truncate text-[0.625rem] text-muted-foreground/80"
+                class="max-w-[55%] shrink-0 truncate text-3xs text-muted-foreground/80"
               >
                 {nameContext(store.model, item.entry, Date.now())}
               </span>{/if}
-            {#if item.added}<span class="flex shrink-0 items-center gap-0.5 text-[0.625rem] text-muted-foreground">
+            {#if item.added}<span class="flex shrink-0 items-center gap-0.5 text-3xs text-muted-foreground">
                 <Icon name="x" class="size-3" /><Copy id="sidebar.mention.remove" />
               </span>{/if}
           {/if}
@@ -71,7 +71,7 @@
       {/each}
       {#if activeThread}
         <div
-          class="mt-1 flex items-center gap-3 border-t border-pod-border px-2 pt-1.5 pb-1 text-3xs text-muted-foreground/70"
+          class="mt-1 flex items-center gap-3 border-t border-pod-border px-2 pt-1.5 pb-1 text-2xs text-muted-foreground/70"
         >
           <span class="inline-flex items-center gap-1">
             <Keys keys="↵" class="h-3.5" /><Copy id="sidebar.mention.link_hint" />
@@ -82,7 +82,7 @@
         </div>
       {:else if !mention.at.query}
         <div
-          class="mt-1 flex items-center gap-1 border-t border-pod-border px-2 pt-1.5 pb-1 text-3xs text-muted-foreground/70"
+          class="mt-1 flex items-center gap-1 border-t border-pod-border px-2 pt-1.5 pb-1 text-2xs text-muted-foreground/70"
         >
           <Keys keys="#1" class="h-3.5" /><Copy id="sidebar.mention.stance_to" /><Keys keys="#5" class="h-3.5" /><Copy
             id="sidebar.mention.set_stance"

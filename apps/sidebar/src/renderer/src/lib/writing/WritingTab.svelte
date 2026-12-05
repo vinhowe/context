@@ -124,7 +124,7 @@
 <div class="h-full flex-col {active ? 'flex' : 'hidden'}">
   <!-- Its header: dragged from, as the window's frame. -->
   <header
-    class="drag flex h-10 shrink-0 items-center gap-1.5 overflow-hidden border-b border-border px-4 text-[0.6875rem] whitespace-nowrap text-muted-foreground"
+    class="drag flex h-10 shrink-0 items-center gap-1.5 overflow-hidden border-b border-border px-4 text-2xs whitespace-nowrap text-muted-foreground"
   >
     <span class="min-w-0 truncate font-medium text-foreground/80">{current ? titleOf(current) : ""}</span>
     {#each threads as t (t)}<span class="max-w-40 min-w-0 truncate rounded-sm bg-muted px-1">{t}</span>{:else}<span
@@ -140,7 +140,7 @@
   </header>
   {#if saving.elsewhere !== null}
     <div
-      class="flex shrink-0 items-center gap-2 bg-amber-500/10 px-4 py-1.5 text-[0.6875rem] whitespace-nowrap text-amber-700 dark:text-amber-400"
+      class="flex shrink-0 items-center gap-2 bg-amber-500/10 px-4 py-1.5 text-2xs whitespace-nowrap text-amber-700 dark:text-amber-400"
     >
       <span class="min-w-0 flex-1 truncate"><Copy id="sidebar.writing.conflict" /></span>
       <button type="button" class="rounded-sm px-1 hover:bg-amber-500/20" onclick={() => saving.resolve(true)}>

@@ -218,7 +218,7 @@
     </div>{/if}
   {#each shown as [id, nameId, rows] (id)}
     <div class="mb-2 last:mb-0">
-      <div class="mb-0.5 text-[0.625rem] font-medium tracking-wide text-muted-foreground uppercase">
+      <div class="mb-0.5 text-2xs font-medium tracking-wide text-muted-foreground uppercase">
         <Copy id={nameId} />
       </div>
       {#each rows as [keys, copyId] (keys.join())}
@@ -233,5 +233,5 @@
       {/each}
     </div>
   {/each}
-  <div class="mt-1 text-[0.625rem] text-muted-foreground"><Copy id="sidebar.help.close" /></div>
+  <div class="mt-1 text-2xs text-muted-foreground"><Copy id="sidebar.help.close" /></div>
 </FloatingSurface>
