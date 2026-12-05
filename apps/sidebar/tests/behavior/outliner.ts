@@ -83,7 +83,7 @@ S("⇧Tab: out again, still being written; Esc Esc: kept", k("Shift+Tab", "Escap
 S("i, Tab: saved, a level in, still editing it", k("i", "Tab"));
 S("Esc Esc, u: out a level again", k("Escape", "Escape", "u"));
 
-// ---- At glance too: the row above isn't a thread yet, and glance's folds aren't open by default.
+// ---- At glance too: the row above isn't a thread yet, and glance's folds open by default.
 S("q, Tab on Morning run: under the row above it, its fold open", k("q"), row("Morning run"), k("Tab"));
 S("⇧Tab: out again, right after it", k("Shift+Tab"));
 
