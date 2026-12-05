@@ -4,7 +4,7 @@ use super::{BoardStore, default_title_for_id, is_board_deleted_tx, now_unix_ms, 
 use canvas_engine::project_semantic_tree;
 use canvas_schema::{BoardId, Node};
 use canvas_sync::{CommittedOp, SyncServerState};
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, params};
 
 const MAX_PERSISTED_OPS_PER_BOARD: i64 = 2_048;
 
@@ -49,68 +49,7 @@ impl BoardStore {
         state: &SyncServerState,
         entry: &CommittedOp,
     ) -> Result<(), String> {
-        let nodes: Vec<&Node> = state.doc.nodes.values().collect();
-        let nodes_json =
-            serde_json::to_string(&nodes).map_err(|e| format!("serialize nodes: {e}"))?;
-        let text_snap = state.text.export_snapshot();
-        let op_json = serde_json::to_string(entry).map_err(|e| format!("serialize op: {e}"))?;
-        let content =
-            extract_searchable_content(&project_semantic_tree(&state.doc, &state.text, None));
-        let seq_i64 = i64::try_from(state.server_seq).unwrap_or(i64::MAX);
-        let entry_seq_i64 = i64::try_from(entry.server_seq).unwrap_or(i64::MAX);
-        let now_ms = now_unix_ms();
-        let now_i64 = to_i64_ms(now_ms);
-        let desired_blobs = extract_board_blob_hashes(state.doc.nodes.values());
-        let default_title = default_title_for_id(&state.doc.id.0);
-
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|_| "sqlite mutex poisoned".to_owned())?;
-        let tx = conn
-            .transaction()
-            .map_err(|e| format!("sqlite tx begin: {e}"))?;
-        if is_board_deleted_tx(&tx, &state.doc.id.0)
-            .map_err(|e| format!("sqlite check tombstone: {e}"))?
-        {
-            return Ok(());
-        }
-        tx.execute(
-            "INSERT INTO boards (
-                board_id, title, parent_folder_id, tags_json, archived,
-                created_at_ms, updated_at_ms, server_seq, nodes_json, text_snapshot
-             ) VALUES (?1, ?2, NULL, '[]', 0, ?3, ?3, ?4, ?5, ?6)
-             ON CONFLICT(board_id) DO UPDATE SET
-               updated_at_ms = excluded.updated_at_ms,
-               server_seq = excluded.server_seq,
-               nodes_json = excluded.nodes_json,
-               text_snapshot = excluded.text_snapshot",
-            params![
-                &state.doc.id.0,
-                default_title,
-                now_i64,
-                seq_i64,
-                nodes_json,
-                text_snap
-            ],
-        )
-        .map_err(|e| format!("sqlite upsert board: {e}"))?;
-        tx.execute(
-            "INSERT OR REPLACE INTO board_ops (board_id, server_seq, op_json)
-             VALUES (?1, ?2, ?3)",
-            params![&state.doc.id.0, entry_seq_i64, op_json],
-        )
-        .map_err(|e| format!("sqlite insert op: {e}"))?;
-        let cutoff = entry_seq_i64.saturating_sub(MAX_PERSISTED_OPS_PER_BOARD);
-        if cutoff > 0 {
-            let _ = tx.execute(
-                "DELETE FROM board_ops WHERE board_id = ?1 AND server_seq <= ?2",
-                params![&state.doc.id.0, cutoff],
-            );
-        }
-        sync_fts_for_existing_board_tx(&tx, &state.doc.id.0, &content)?;
-        sync_board_blobs_tx(&tx, &state.doc.id.0, &desired_blobs, now_ms)?;
-        tx.commit().map_err(|e| format!("sqlite tx commit: {e}"))
+        self.persist_board_state(state, Some(entry))
     }
 
     /// Persist the updated `Loro` text snapshot and update `FTS5` content atomically.
@@ -118,52 +57,119 @@ impl BoardStore {
     /// # Errors
     /// Returns an error string if the `SQLite` upsert fails.
     pub fn persist_text_snapshot(&self, state: &SyncServerState) -> Result<(), String> {
-        let nodes: Vec<&Node> = state.doc.nodes.values().collect();
-        let nodes_json =
-            serde_json::to_string(&nodes).map_err(|e| format!("serialize nodes: {e}"))?;
+        self.persist_board_state(state, None)
+    }
+
+    /// Persist a board's text snapshot and, when `op` is `Some`, its node JSON, op log entry, and blob refs.
+    ///
+    /// # Errors
+    /// Returns an error string if serialization or `SQLite` commit fails.
+    pub fn persist_board_state(
+        &self,
+        state: &SyncServerState,
+        op: Option<&CommittedOp>,
+    ) -> Result<(), String> {
+        let board_id = &state.doc.id.0;
         let text_snap = state.text.export_snapshot();
         let content =
             extract_searchable_content(&project_semantic_tree(&state.doc, &state.text, None));
-        let seq_i64 = i64::try_from(state.server_seq).unwrap_or(i64::MAX);
         let now_ms = now_unix_ms();
-        let now_i64 = to_i64_ms(now_ms);
-        let desired_blobs = extract_board_blob_hashes(state.doc.nodes.values());
-        let default_title = default_title_for_id(&state.doc.id.0);
+        let op_payload = match op {
+            Some(entry) => Some((
+                serialize_nodes(state)?,
+                serde_json::to_string(entry).map_err(|e| format!("serialize op: {e}"))?,
+                i64::try_from(entry.server_seq).unwrap_or(i64::MAX),
+                extract_board_blob_hashes(state.doc.nodes.values()),
+            )),
+            None => None,
+        };
 
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|_| "sqlite mutex poisoned".to_owned())?;
-        let tx = conn
-            .transaction()
-            .map_err(|e| format!("sqlite tx begin: {e}"))?;
-        if is_board_deleted_tx(&tx, &state.doc.id.0)
-            .map_err(|e| format!("sqlite check tombstone: {e}"))?
-        {
-            return Ok(());
-        }
-        tx.execute(
-            "INSERT INTO boards (
-                board_id, title, parent_folder_id, tags_json, archived,
-                created_at_ms, updated_at_ms, server_seq, nodes_json, text_snapshot
-             ) VALUES (?1, ?2, NULL, '[]', 0, ?3, ?3, ?4, ?5, ?6)
-             ON CONFLICT(board_id) DO UPDATE SET
-               updated_at_ms = excluded.updated_at_ms,
-               text_snapshot = excluded.text_snapshot",
-            params![
-                &state.doc.id.0,
-                default_title,
-                now_i64,
-                seq_i64,
-                nodes_json,
-                text_snap
-            ],
-        )
-        .map_err(|e| format!("sqlite persist text snapshot: {e}"))?;
-        sync_fts_for_existing_board_tx(&tx, &state.doc.id.0, &content)?;
-        sync_board_blobs_tx(&tx, &state.doc.id.0, &desired_blobs, now_ms)?;
-        tx.commit().map_err(|e| format!("sqlite tx commit: {e}"))
+        self.with_tx(|tx| {
+            if is_board_deleted_tx(tx, board_id)
+                .map_err(|e| format!("sqlite check tombstone: {e}"))?
+            {
+                return Ok(());
+            }
+            if let Some((nodes_json, op_json, entry_seq_i64, desired_blobs)) = op_payload {
+                upsert_board_full_tx(tx, state, &nodes_json, &text_snap, now_ms)?;
+                persist_op_entry_tx(tx, board_id, entry_seq_i64, &op_json)?;
+                sync_fts_for_existing_board_tx(tx, board_id, &content)?;
+                sync_board_blobs_tx(tx, board_id, &desired_blobs, now_ms)?;
+            } else {
+                let updated = tx
+                    .execute(
+                        "UPDATE boards SET updated_at_ms = ?1, text_snapshot = ?2 WHERE board_id = ?3",
+                        params![to_i64_ms(now_ms), &text_snap, board_id],
+                    )
+                    .map_err(|e| format!("sqlite persist text snapshot: {e}"))?;
+                if updated == 0 {
+                    let nodes_json = serialize_nodes(state)?;
+                    let desired_blobs = extract_board_blob_hashes(state.doc.nodes.values());
+                    upsert_board_full_tx(tx, state, &nodes_json, &text_snap, now_ms)?;
+                    sync_board_blobs_tx(tx, board_id, &desired_blobs, now_ms)?;
+                }
+                sync_fts_for_existing_board_tx(tx, board_id, &content)?;
+            }
+            Ok(())
+        })
     }
+}
+
+fn serialize_nodes(state: &SyncServerState) -> Result<String, String> {
+    let nodes: Vec<&Node> = state.doc.nodes.values().collect();
+    serde_json::to_string(&nodes).map_err(|e| format!("serialize nodes: {e}"))
+}
+
+fn upsert_board_full_tx(
+    tx: &Transaction<'_>,
+    state: &SyncServerState,
+    nodes_json: &str,
+    text_snap: &[u8],
+    now_ms: u64,
+) -> Result<(), String> {
+    let board_id = &state.doc.id.0;
+    tx.execute(
+        "INSERT INTO boards (
+            board_id, title, parent_folder_id, tags_json, archived,
+            created_at_ms, updated_at_ms, server_seq, nodes_json, text_snapshot
+         ) VALUES (?1, ?2, NULL, '[]', 0, ?3, ?3, ?4, ?5, ?6)
+         ON CONFLICT(board_id) DO UPDATE SET
+           updated_at_ms = excluded.updated_at_ms,
+           server_seq = excluded.server_seq,
+           nodes_json = excluded.nodes_json,
+           text_snapshot = excluded.text_snapshot",
+        params![
+            board_id,
+            default_title_for_id(board_id),
+            to_i64_ms(now_ms),
+            i64::try_from(state.server_seq).unwrap_or(i64::MAX),
+            nodes_json,
+            text_snap,
+        ],
+    )
+    .map(|_| ())
+    .map_err(|e| format!("sqlite upsert board: {e}"))
+}
+
+fn persist_op_entry_tx(
+    tx: &Transaction<'_>,
+    board_id: &str,
+    entry_seq_i64: i64,
+    op_json: &str,
+) -> Result<(), String> {
+    tx.execute(
+        "INSERT OR REPLACE INTO board_ops (board_id, server_seq, op_json) VALUES (?1, ?2, ?3)",
+        params![board_id, entry_seq_i64, op_json],
+    )
+    .map_err(|e| format!("sqlite insert op: {e}"))?;
+    let cutoff = entry_seq_i64.saturating_sub(MAX_PERSISTED_OPS_PER_BOARD);
+    if cutoff > 0 {
+        let _ = tx.execute(
+            "DELETE FROM board_ops WHERE board_id = ?1 AND server_seq <= ?2",
+            params![board_id, cutoff],
+        );
+    }
+    Ok(())
 }
 
 fn load_op_log(conn: &Connection, board_id: &str) -> Vec<CommittedOp> {

@@ -1,9 +1,7 @@
 //! Per-connection WebSocket authorization, peer identity resolution, and Layer-4 guest header validation.
 
-use crate::share::{
-    MIN_SECRET_LEN, ShareRole, constant_time_eq, is_valid_board_id, sanitize_nickname,
-};
-use crate::store::BoardStore;
+use crate::share::{ShareRole, validate_guest_claims};
+use crate::store::{BoardStore, is_valid_resource_id};
 use crate::tailscale::TailscalePeer;
 use axum::http::{HeaderMap, StatusCode};
 use canvas_schema::{ClientId, ClientKind};
@@ -108,54 +106,21 @@ pub fn validate_guest_headers(
     board_id: &str,
     expected_secret: Option<&str>,
     now_secs: u64,
-    is_revoked: impl Fn(&str) -> bool,
+    is_revoked: impl FnOnce(&str) -> bool,
 ) -> Result<SocketPolicy, StatusCode> {
-    if !is_valid_board_id(board_id) {
+    if !is_valid_resource_id(board_id) {
         return Err(StatusCode::BAD_REQUEST);
     }
-    let Some(secret) = expected_secret.filter(|s| s.len() >= MIN_SECRET_LEN) else {
-        return Err(StatusCode::SERVICE_UNAVAILABLE);
-    };
-    let provided_secret =
-        header_str(headers, "x-canvas-origin-secret").ok_or(StatusCode::UNAUTHORIZED)?;
-    if !constant_time_eq(provided_secret.as_bytes(), secret.as_bytes()) {
-        return Err(StatusCode::UNAUTHORIZED);
-    }
-    if header_str(headers, "x-canvas-guest") != Some("1") {
+    let claims = validate_guest_claims(headers, expected_secret, now_secs, is_revoked)?;
+    if claims.board_id.0 != board_id {
         return Err(StatusCode::FORBIDDEN);
     }
-    if header_str(headers, "x-canvas-board-id") != Some(board_id) {
-        return Err(StatusCode::FORBIDDEN);
-    }
-    let role = header_str(headers, "x-canvas-role")
-        .and_then(ShareRole::parse)
-        .ok_or(StatusCode::FORBIDDEN)?;
-    let exp: u64 = header_str(headers, "x-canvas-share-exp")
-        .and_then(|s| s.parse().ok())
-        .ok_or(StatusCode::UNAUTHORIZED)?;
-    if exp <= now_secs {
-        return Err(StatusCode::UNAUTHORIZED);
-    }
-    let jti = header_str(headers, "x-canvas-share-jti")
-        .filter(|s| !s.is_empty() && s.len() <= 64 && is_valid_board_id(s))
-        .ok_or(StatusCode::UNAUTHORIZED)?;
-    if is_revoked(jti) {
-        return Err(StatusCode::FORBIDDEN);
-    }
-    let nickname = sanitize_nickname(header_str(headers, "x-canvas-nickname"));
     Ok(SocketPolicy {
         is_guest: true,
-        can_write: role == ShareRole::Edit,
-        expires_at_unix: Some(exp),
-        share_jti: Some(jti.to_owned()),
-        nickname,
+        can_write: claims.role == ShareRole::Edit,
+        expires_at_unix: Some(claims.exp),
+        share_jti: Some(claims.jti),
+        nickname: claims.nickname,
         device_name: None,
     })
-}
-
-fn header_str<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
-    headers
-        .get(name)
-        .and_then(|v| v.to_str().ok())
-        .map(str::trim)
 }

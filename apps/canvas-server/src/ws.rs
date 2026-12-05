@@ -3,7 +3,7 @@ mod policy;
 
 use crate::AppState;
 use crate::hub::{BoardRoom, PeerRegistration, RevokeEvent};
-use crate::share::{is_valid_board_id, now_unix_secs};
+use crate::share::now_unix_secs;
 use axum::body::Bytes;
 use axum::extract::connect_info::ConnectInfo;
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
@@ -250,7 +250,7 @@ pub async fn board_ws_handler(
     ws: WebSocketUpgrade,
     State(state): State<Arc<AppState>>,
 ) -> Response {
-    if !is_valid_board_id(&board_id) {
+    if !crate::store::is_valid_resource_id(&board_id) {
         return (StatusCode::BAD_REQUEST, "invalid board_id").into_response();
     }
     let board = BoardId(board_id);

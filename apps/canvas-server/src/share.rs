@@ -4,15 +4,16 @@
 //! `tok:<sha256_hex(token)>`, with instant revocation via KV delete + `jti:<jti>` / `board_epoch:<id>`.
 
 use crate::AppState;
+use crate::api::{ApiError, api_err};
 use crate::hub::RevokeEvent;
 use crate::share_kv::{
     KV_TOKEN_KEY_PREFIX, KvShareTokenRecord, delete_kv_value, is_kv_configured,
     mint_opaque_v2_token, put_kv_value,
 };
-use crate::store::ShareLinkRecord;
+use crate::store::{ShareLinkRecord, is_valid_resource_id};
 use axum::Json;
 use axum::extract::{Query, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use canvas_schema::BoardId;
@@ -115,9 +116,15 @@ pub struct RevokeShareResponse {
     pub edge_synced: bool,
 }
 
-#[derive(Debug, Serialize)]
-pub struct ShareErrorBody {
-    pub error: String,
+/// Verified Layer-4 guest share claims extracted from Cloudflare Worker origin headers.
+#[derive(Debug, Clone)]
+pub struct GuestClaims {
+    pub board_id: BoardId,
+    pub role: ShareRole,
+    pub exp: u64,
+    pub jti: String,
+    pub nickname: Option<String>,
+    pub mcp: bool,
 }
 
 #[must_use]
@@ -131,15 +138,6 @@ pub fn now_unix_secs() -> u64 {
 #[must_use]
 pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && bool::from(a.ct_eq(b))
-}
-
-#[must_use]
-pub fn is_valid_board_id(id: &str) -> bool {
-    !id.is_empty()
-        && id.len() <= 64
-        && id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
 #[must_use]
@@ -158,19 +156,68 @@ pub fn sanitize_nickname(raw: Option<&str>) -> Option<String> {
     }
 }
 
+fn header_str<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+    headers
+        .get(name)
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+}
+
+/// Validate Layer-4 Worker-injected guest origin headers (origin secret, guest flag, board ID, role, expiry, revocation).
+///
+/// # Errors
+/// Returns `503` if origin secret is unconfigured, `401` on invalid secret/expired/missing jti,
+/// `400` on invalid board ID, or `403` on missing/invalid guest flag, role, or revoked share link.
+pub fn validate_guest_claims(
+    headers: &HeaderMap,
+    expected_secret: Option<&str>,
+    now_secs: u64,
+    is_revoked: impl FnOnce(&str) -> bool,
+) -> Result<GuestClaims, StatusCode> {
+    let Some(secret) = expected_secret.filter(|s| s.len() >= MIN_SECRET_LEN) else {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    };
+    let provided = header_str(headers, "x-canvas-origin-secret").ok_or(StatusCode::UNAUTHORIZED)?;
+    if !constant_time_eq(provided.as_bytes(), secret.as_bytes()) {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+    if header_str(headers, "x-canvas-guest") != Some("1") {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    let board_raw = header_str(headers, "x-canvas-board-id").ok_or(StatusCode::FORBIDDEN)?;
+    if !is_valid_resource_id(board_raw) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let role = header_str(headers, "x-canvas-role")
+        .and_then(ShareRole::parse)
+        .ok_or(StatusCode::FORBIDDEN)?;
+    let exp: u64 = header_str(headers, "x-canvas-share-exp")
+        .and_then(|s| s.parse().ok())
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    if exp <= now_secs {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+    let jti = header_str(headers, "x-canvas-share-jti")
+        .filter(|s| is_valid_resource_id(s))
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    if is_revoked(jti) {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    Ok(GuestClaims {
+        board_id: BoardId(board_raw.to_owned()),
+        role,
+        exp,
+        jti: jti.to_owned(),
+        nickname: sanitize_nickname(header_str(headers, "x-canvas-nickname")),
+        mcp: header_str(headers, "x-canvas-share-mcp") == Some("1"),
+    })
+}
+
 fn random_jti() -> Result<String, String> {
     let mut buf = [0_u8; 16];
     getrandom::fill(&mut buf).map_err(|e| format!("csprng failed: {e}"))?;
     Ok(URL_SAFE_NO_PAD.encode(buf))
-}
-
-fn share_err(status: StatusCode, msg: &str) -> (StatusCode, Json<ShareErrorBody>) {
-    (
-        status,
-        Json(ShareErrorBody {
-            error: msg.to_owned(),
-        }),
-    )
 }
 
 const fn is_share_configured(cfg: &ShareConfig) -> bool {
@@ -185,9 +232,9 @@ const fn is_share_configured(cfg: &ShareConfig) -> bool {
 pub async fn list_shares_handler(
     Query(query): Query<ListSharesQuery>,
     State(state): State<Arc<AppState>>,
-) -> Result<Json<ListSharesResponse>, (StatusCode, Json<ShareErrorBody>)> {
-    if !is_valid_board_id(&query.board_id) {
-        return Err(share_err(StatusCode::BAD_REQUEST, "invalid board_id"));
+) -> Result<Json<ListSharesResponse>, ApiError> {
+    if !is_valid_resource_id(&query.board_id) {
+        return Err(api_err(StatusCode::BAD_REQUEST, "invalid board_id"));
     }
     let configured = is_share_configured(&state.config.share);
     let links = state
@@ -204,12 +251,12 @@ pub async fn list_shares_handler(
 pub async fn create_share_handler(
     State(state): State<Arc<AppState>>,
     Json(req): Json<CreateShareRequest>,
-) -> Result<(StatusCode, Json<CreateShareResponse>), (StatusCode, Json<ShareErrorBody>)> {
-    if !is_valid_board_id(&req.board_id) {
-        return Err(share_err(StatusCode::BAD_REQUEST, "invalid board_id"));
+) -> Result<(StatusCode, Json<CreateShareResponse>), ApiError> {
+    if !is_valid_resource_id(&req.board_id) {
+        return Err(api_err(StatusCode::BAD_REQUEST, "invalid board_id"));
     }
     if !is_share_configured(&state.config.share) {
-        return Err(share_err(
+        return Err(api_err(
             StatusCode::SERVICE_UNAVAILABLE,
             "share links are not configured on this server (missing Cloudflare KV credentials)",
         ));
@@ -221,10 +268,10 @@ pub async fn create_share_handler(
         .clamp(MIN_TTL_SECS, MAX_TTL_SECS);
     let iat = now_unix_secs();
     let exp = iat.saturating_add(ttl);
-    let jti = random_jti().map_err(|e| share_err(StatusCode::INTERNAL_SERVER_ERROR, &e))?;
+    let jti = random_jti().map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, e))?;
     let nickname = sanitize_nickname(req.nickname.as_deref());
     let (token, token_hash) =
-        mint_opaque_v2_token().map_err(|e| share_err(StatusCode::INTERNAL_SERVER_ERROR, &e))?;
+        mint_opaque_v2_token().map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
     if is_kv_configured(&state.config.share) {
         let kv_record = KvShareTokenRecord {
@@ -238,7 +285,7 @@ pub async fn create_share_handler(
             n: nickname.clone(),
         };
         let kv_json = serde_json::to_string(&kv_record)
-            .map_err(|e| share_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?;
+            .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
         let kv_key = format!("{KV_TOKEN_KEY_PREFIX}{token_hash}");
         if !put_kv_value(
             &state.http_client,
@@ -249,7 +296,7 @@ pub async fn create_share_handler(
         )
         .await
         {
-            return Err(share_err(
+            return Err(api_err(
                 StatusCode::SERVICE_UNAVAILABLE,
                 "could not sync share token to Cloudflare KV",
             ));
@@ -275,7 +322,7 @@ pub async fn create_share_handler(
     state
         .store
         .insert_share_link(&record)
-        .map_err(|e| share_err(StatusCode::INTERNAL_SERVER_ERROR, &e))?;
+        .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
     Ok((
         StatusCode::CREATED,
@@ -298,11 +345,15 @@ pub async fn create_share_handler(
 pub async fn revoke_share_handler(
     State(state): State<Arc<AppState>>,
     Json(req): Json<RevokeShareRequest>,
-) -> Result<Json<RevokeShareResponse>, (StatusCode, Json<ShareErrorBody>)> {
+) -> Result<Json<RevokeShareResponse>, ApiError> {
     let now = now_unix_secs();
     if req.revoke_all {
-        let Some(board_id) = req.board_id.as_deref().filter(|id| is_valid_board_id(id)) else {
-            return Err(share_err(
+        let Some(board_id) = req
+            .board_id
+            .as_deref()
+            .filter(|id| is_valid_resource_id(id))
+        else {
+            return Err(api_err(
                 StatusCode::BAD_REQUEST,
                 "board_id is required when revoke_all is true",
             ));
@@ -311,7 +362,7 @@ pub async fn revoke_share_handler(
         let count = state
             .store
             .revoke_all_board_share_links(board_id, now)
-            .map_err(|e| share_err(StatusCode::INTERNAL_SERVER_ERROR, &e))?;
+            .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, e))?;
         state
             .hub
             .broadcast_revoke(RevokeEvent::Board(BoardId(board_id.to_owned())));
@@ -339,9 +390,9 @@ pub async fn revoke_share_handler(
         .jti
         .as_deref()
         .map(str::trim)
-        .filter(|s| !s.is_empty() && s.len() <= 64 && is_valid_board_id(s))
+        .filter(|s| is_valid_resource_id(s))
     else {
-        return Err(share_err(
+        return Err(api_err(
             StatusCode::BAD_REQUEST,
             "valid jti or revoke_all+board_id is required",
         ));
@@ -350,7 +401,7 @@ pub async fn revoke_share_handler(
     let record = state
         .store
         .revoke_share_link(jti, now)
-        .map_err(|e| share_err(StatusCode::INTERNAL_SERVER_ERROR, &e))?;
+        .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, e))?;
     state.hub.broadcast_revoke(RevokeEvent::Jti(jti.to_owned()));
     let remaining_ttl = record
         .as_ref()

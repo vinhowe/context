@@ -3,16 +3,20 @@ mod mcp_schema;
 #[path = "mcp_widgets.rs"]
 mod mcp_widgets;
 
-use crate::share::{constant_time_eq, is_valid_board_id};
-use crate::store::{BoardListFilter, CreateBoardInput, is_valid_resource_id};
+use crate::api::CreateBoardRequest;
+use crate::mcp_guest::{GuestMcpCaller, filtered_guest_tools, prepare_guest_call};
+use crate::render::{ViewportRenderRequest, render_board_viewport};
+use crate::share::constant_time_eq;
+use crate::store::{BoardListFilter, is_valid_resource_id};
 use crate::{AppEnv, AppState};
 use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use canvas_schema::{AgentTurnId, BoardId, Command, FolderId};
+use canvas_math::Rect;
+use canvas_schema::{AgentTurnId, BoardId, Command};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::fmt::Write as _;
 use std::sync::Arc;
 
 #[derive(Debug, Deserialize)]
@@ -39,6 +43,87 @@ pub struct JsonRpcError {
     pub message: String,
 }
 
+/// Caller identity & trust tier for unified owner/guest MCP JSON-RPC handling.
+#[derive(Debug, Clone)]
+pub(crate) enum McpCaller {
+    Owner,
+    Guest(GuestMcpCaller),
+}
+
+/// Caller trust tier passed into tool handlers (`Owner` vs board-scoped `Guest`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum McpTrust {
+    Owner,
+    Guest,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct BoundsArgs {
+    pub(crate) bounds: Option<Rect>,
+    pub(crate) x: Option<f64>,
+    pub(crate) y: Option<f64>,
+    pub(crate) width: Option<f64>,
+    pub(crate) height: Option<f64>,
+}
+
+impl BoundsArgs {
+    pub(crate) fn resolve(&self, default_w: f64, default_h: f64) -> Rect {
+        self.bounds.unwrap_or_else(|| {
+            Rect::new(
+                self.x.unwrap_or(100.0),
+                self.y.unwrap_or(100.0),
+                self.width.unwrap_or(default_w),
+                self.height.unwrap_or(default_h),
+            )
+        })
+    }
+}
+
+#[derive(Deserialize)]
+struct ToolCallParams {
+    #[serde(default)]
+    name: String,
+    #[serde(default = "default_empty_object")]
+    arguments: Value,
+}
+
+#[derive(Deserialize)]
+struct RenderViewportArgs {
+    board_id: Option<String>,
+    #[serde(flatten)]
+    req: ViewportRenderRequest,
+}
+
+#[derive(Deserialize)]
+struct DispatchCommandArgs {
+    board_id: Option<String>,
+    command: Command,
+    agent_turn: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct EditCardTextArgs {
+    board_id: Option<String>,
+    node_id: String,
+    #[serde(default)]
+    utf16_start: usize,
+    #[serde(default)]
+    utf16_delete_len: usize,
+    #[serde(default)]
+    insert_text: String,
+    agent_turn: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct UndoAgentTurnArgs {
+    board_id: Option<String>,
+    agent_turn: String,
+}
+
+fn default_empty_object() -> Value {
+    json!({})
+}
+
 /// Streamable HTTP MCP JSON-RPC 2.0 endpoint (`POST /mcp`) for AI peer reads & command writes.
 pub async fn mcp_handler(
     headers: HeaderMap,
@@ -55,20 +140,40 @@ pub async fn mcp_handler(
             Json(err_response(req.id, -32001, "unauthorized")),
         );
     }
+    handle_mcp_rpc(req, &McpCaller::Owner, &state).await
+}
 
+/// Unified JSON-RPC 2.0 MCP handler shared by owner (`POST /mcp`) and guest (`POST /mcp`) endpoints.
+pub(crate) async fn handle_mcp_rpc(
+    req: JsonRpcRequest,
+    caller: &McpCaller,
+    state: &Arc<AppState>,
+) -> (StatusCode, Json<JsonRpcResponse>) {
     let id = req.id.unwrap_or(Value::Null);
     let resp = match req.method.as_str() {
-        "initialize" => ok_response(
-            id,
-            json!({
-                "protocolVersion": "2024-11-05",
-                "capabilities": { "tools": {} },
-                "serverInfo": { "name": "context-canvas", "version": "0.1.0" }
-            }),
-        ),
+        "initialize" => {
+            let server_name = match caller {
+                McpCaller::Owner => "context-canvas",
+                McpCaller::Guest(_) => "context-canvas-guest",
+            };
+            ok_response(
+                id,
+                json!({
+                    "protocolVersion": "2024-11-05",
+                    "capabilities": { "tools": {} },
+                    "serverInfo": { "name": server_name, "version": "0.1.0" }
+                }),
+            )
+        }
         "notifications/initialized" => ok_response(id, json!({})),
-        "tools/list" => ok_response(id, json!({ "tools": mcp_schema::tool_definitions() })),
-        "tools/call" => handle_tool_call(id, &req.params, &state).await,
+        "tools/list" => {
+            let tools = match caller {
+                McpCaller::Owner => mcp_schema::tool_definitions(),
+                McpCaller::Guest(guest) => filtered_guest_tools(guest.can_write),
+            };
+            ok_response(id, json!({ "tools": tools }))
+        }
+        "tools/call" => handle_tool_call(id, req.params, caller, state).await,
         other => err_response(Some(id), -32601, &format!("method not found: {other}")),
     };
     (StatusCode::OK, Json(resp))
@@ -87,32 +192,33 @@ pub(crate) fn is_authorized(headers: &HeaderMap, expected: Option<&str>, env: Ap
     constant_time_eq(provided.as_bytes(), token.as_bytes())
 }
 
-/// Caller trust tier for MCP tool execution (`Owner` vs board-scoped `Guest`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum McpTrust {
-    Owner,
-    Guest,
-}
-
 pub(crate) fn tool_definitions() -> Value {
     mcp_schema::tool_definitions()
 }
 
-async fn handle_tool_call(id: Value, params: &Value, state: &Arc<AppState>) -> JsonRpcResponse {
-    let name = params
-        .get("name")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    let args = params
-        .get("arguments")
-        .cloned()
-        .unwrap_or_else(|| json!({}));
+async fn handle_tool_call(
+    id: Value,
+    params: Value,
+    caller: &McpCaller,
+    state: &Arc<AppState>,
+) -> JsonRpcResponse {
+    let call: ToolCallParams = serde_json::from_value(params).unwrap_or(ToolCallParams {
+        name: String::new(),
+        arguments: json!({}),
+    });
+    let (args, trust) = match caller {
+        McpCaller::Owner => (call.arguments, McpTrust::Owner),
+        McpCaller::Guest(guest) => match prepare_guest_call(&call.name, call.arguments, guest) {
+            Ok(scoped) => (scoped, McpTrust::Guest),
+            Err(msg) => return tool_error(id, &msg),
+        },
+    };
 
-    if name == "canvas_render_viewport" {
+    if call.name == "canvas_render_viewport" {
         return render_viewport_response(id, &args, state).await;
     }
 
-    match dispatch_json_tool(name, &args, state, McpTrust::Owner).await {
+    match dispatch_json_tool(&call.name, &args, state, trust).await {
         Ok(payload) => ok_response(
             id,
             json!({
@@ -123,121 +229,64 @@ async fn handle_tool_call(id: Value, params: &Value, state: &Arc<AppState>) -> J
                 "structuredContent": payload
             }),
         ),
-        Err(message) => ok_response(
-            id,
-            json!({
-                "isError": true,
-                "content": [{ "type": "text", "text": message }]
-            }),
-        ),
+        Err(message) => tool_error(id, &message),
     }
 }
 
-pub(crate) async fn dispatch_json_tool(
+async fn dispatch_json_tool(
     name: &str,
     args: &Value,
     state: &Arc<AppState>,
     trust: McpTrust,
 ) -> Result<Value, String> {
-    if let Some(res) = dispatch_core_tool(name, args, state, trust).await {
-        return res;
-    }
-    match name {
-        "canvas_create_widget" => mcp_widgets::call_create_widget(args, state, trust).await,
-        "canvas_update_widget" => mcp_widgets::call_update_widget(args, state, trust).await,
-        "canvas_get_widget_snapshot" => mcp_widgets::call_get_widget_snapshot(args, state).await,
-        "canvas_write_ink_ocr" => mcp_widgets::call_write_ink_ocr(args, state).await,
-        other => crate::mcp_collab::dispatch_collab_tool(other, args, state).await,
-    }
-}
-
-async fn dispatch_core_tool(
-    name: &str,
-    args: &Value,
-    state: &Arc<AppState>,
-    trust: McpTrust,
-) -> Option<Result<Value, String>> {
     match name {
         "canvas_list_boards" => {
             let boards = state.hub.list_boards(&BoardListFilter::default()).await;
-            Some(Ok(json!({ "boards": boards })))
+            Ok(json!({ "boards": boards }))
         }
-        "canvas_create_board" => Some(call_create_board(args, state).await),
-        "canvas_get_semantic_tree" => Some(call_semantic_tree(args, state).await),
-        "canvas_dispatch_command" => Some(call_dispatch_command(args, state, trust).await),
-        "canvas_edit_card_text" => Some(call_edit_card_text(args, state).await),
-        "canvas_undo_agent_turn" => Some(call_undo_agent_turn(args, state).await),
-        _ => None,
+        "canvas_create_board" => call_create_board(args, state).await,
+        "canvas_get_semantic_tree" => call_semantic_tree(args, state).await,
+        "canvas_dispatch_command" => call_dispatch_command(args, state, trust).await,
+        "canvas_edit_card_text" => call_edit_card_text(args, state).await,
+        "canvas_undo_agent_turn" => call_undo_agent_turn(args, state).await,
+        other => mcp_widgets::dispatch_widget_or_collab_tool(other, args, state, trust).await,
     }
 }
 
-async fn resolve_mcp_board_id(args: &Value, state: &AppState) -> Result<BoardId, String> {
-    let raw = args
-        .get("board_id")
-        .and_then(Value::as_str)
-        .unwrap_or(state.default_board_id.0.as_str());
-    if !is_valid_board_id(raw) {
-        return Err("invalid board_id".to_owned());
-    }
-    let board_id = BoardId(raw.to_owned());
-    if state.hub.is_deleted(&board_id).await {
-        return Err("board deleted".to_owned());
-    }
-    Ok(board_id)
+pub(crate) fn parse_args<T: DeserializeOwned>(args: &Value) -> Result<T, String> {
+    serde_json::from_value(args.clone()).map_err(|e| format!("invalid arguments: {e}"))
 }
 
-pub(crate) async fn resolve_existing_mcp_board_id(
-    args: &Value,
+pub(crate) fn non_empty_trimmed(raw: Option<String>) -> Option<String> {
+    raw.filter(|s| !s.trim().is_empty())
+}
+
+pub(crate) fn to_agent_turn(raw: Option<String>) -> Option<AgentTurnId> {
+    raw.filter(|s| !s.is_empty()).map(AgentTurnId)
+}
+
+pub(crate) async fn resolve_existing_board_id(
+    board_id: Option<&str>,
     state: &AppState,
 ) -> Result<BoardId, String> {
-    let board_id = resolve_mcp_board_id(args, state).await?;
-    if !state.store.board_exists(&board_id) {
+    let raw = board_id.unwrap_or(state.default_board_id.0.as_str());
+    if !is_valid_resource_id(raw) {
+        return Err("invalid board_id".to_owned());
+    }
+    let id = BoardId(raw.to_owned());
+    if state.hub.is_deleted(&id).await {
+        return Err("board deleted".to_owned());
+    }
+    if !state.store.board_exists(&id) {
         return Err("board not found".to_owned());
     }
-    Ok(board_id)
+    Ok(id)
 }
 
 async fn call_create_board(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let id = match opt_str(args, "id") {
-        Some(raw) => {
-            let trimmed = raw.trim();
-            if !is_valid_resource_id(trimmed) {
-                return Err("invalid board id".to_owned());
-            }
-            trimmed.to_owned()
-        }
-        None => generate_board_id()?,
-    };
-    let title = opt_str(args, "title")
-        .map(|s| s.trim().to_owned())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "Untitled Board".to_owned());
-    let parent_folder_id = match opt_str(args, "parent_folder_id") {
-        Some(raw) if !raw.trim().is_empty() => {
-            let trimmed = raw.trim();
-            if !is_valid_resource_id(trimmed) {
-                return Err("invalid parent_folder_id".to_owned());
-            }
-            Some(FolderId(trimmed.to_owned()))
-        }
-        _ => None,
-    };
-    let tags: Vec<String> = args
-        .get("tags")
-        .and_then(Value::as_array)
-        .map(|arr| {
-            arr.iter()
-                .filter_map(Value::as_str)
-                .map(str::to_owned)
-                .collect()
-        })
-        .unwrap_or_default();
-    let input = CreateBoardInput {
-        board_id: BoardId(id),
-        title,
-        parent_folder_id,
-        tags,
-    };
+    let input = parse_args::<CreateBoardRequest>(args)?
+        .into_input(true)
+        .map_err(|(_, Json(body))| body.error)?;
     let board = state
         .hub
         .create_board(&input)
@@ -246,19 +295,9 @@ async fn call_create_board(args: &Value, state: &Arc<AppState>) -> Result<Value,
     Ok(json!({ "board": board }))
 }
 
-fn generate_board_id() -> Result<String, String> {
-    let mut bytes = [0_u8; 8];
-    getrandom::fill(&mut bytes).map_err(|e| format!("rng failed: {e}"))?;
-    let mut out = String::with_capacity(20);
-    out.push_str("brd_");
-    for b in bytes {
-        let _ = write!(out, "{b:02x}");
-    }
-    Ok(out)
-}
-
 async fn call_semantic_tree(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let board_id = resolve_existing_mcp_board_id(args, state).await?;
+    let board_id =
+        resolve_existing_board_id(args.get("board_id").and_then(Value::as_str), state).await?;
     let (server_seq, tree) = state.hub.semantic_tree(&board_id).await;
     Ok(json!({
         "board_id": board_id.0,
@@ -268,7 +307,7 @@ async fn call_semantic_tree(args: &Value, state: &Arc<AppState>) -> Result<Value
     }))
 }
 
-pub(crate) async fn render_viewport_response(
+async fn render_viewport_response(
     id: Value,
     args: &Value,
     state: &Arc<AppState>,
@@ -294,13 +333,7 @@ pub(crate) async fn render_viewport_response(
                 }),
             )
         }
-        Err(message) => ok_response(
-            id,
-            json!({
-                "isError": true,
-                "content": [{ "type": "text", "text": message }]
-            }),
-        ),
+        Err(message) => tool_error(id, &message),
     }
 }
 
@@ -308,34 +341,9 @@ async fn call_render_viewport(
     args: &Value,
     state: &Arc<AppState>,
 ) -> Result<crate::render::RenderedViewport, String> {
-    let board_id = resolve_existing_mcp_board_id(args, state).await?;
-    let defaults = crate::render::ViewportRenderRequest::default();
-    let width = args
-        .get("width")
-        .and_then(Value::as_u64)
-        .and_then(|v| u32::try_from(v).ok())
-        .unwrap_or(defaults.width);
-    let height = args
-        .get("height")
-        .and_then(Value::as_u64)
-        .and_then(|v| u32::try_from(v).ok())
-        .unwrap_or(defaults.height);
-    let req = crate::render::ViewportRenderRequest {
-        width,
-        height,
-        camera_x: args.get("camera_x").and_then(Value::as_f64),
-        camera_y: args.get("camera_y").and_then(Value::as_f64),
-        zoom: args.get("zoom").and_then(Value::as_f64),
-        is_dark: args
-            .get("is_dark")
-            .and_then(Value::as_bool)
-            .unwrap_or(defaults.is_dark),
-        show_grid: args
-            .get("show_grid")
-            .and_then(Value::as_bool)
-            .unwrap_or(defaults.show_grid),
-    };
-    crate::render::render_board_viewport(state, &board_id, req).await
+    let parsed: RenderViewportArgs = parse_args(args)?;
+    let board_id = resolve_existing_board_id(parsed.board_id.as_deref(), state).await?;
+    render_board_viewport(state, &board_id, parsed.req).await
 }
 
 async fn call_dispatch_command(
@@ -343,16 +351,21 @@ async fn call_dispatch_command(
     state: &Arc<AppState>,
     trust: McpTrust,
 ) -> Result<Value, String> {
-    let board_id = resolve_existing_mcp_board_id(args, state).await?;
-    let cmd_val = args
-        .get("command")
-        .ok_or_else(|| "missing `command` argument".to_owned())?;
-    let mut cmd: Command =
-        serde_json::from_value(cmd_val.clone()).map_err(|e| format!("invalid command: {e}"))?;
+    let mut parsed: DispatchCommandArgs = parse_args(args)?;
+    let board_id = resolve_existing_board_id(parsed.board_id.as_deref(), state).await?;
     if trust == McpTrust::Guest {
-        crate::mcp_guest::prepare_guest_dispatch_command(args, &board_id.0, &mut cmd, state)?;
+        let scoped_turn = to_agent_turn(parsed.agent_turn);
+        crate::mcp_guest::prepare_guest_dispatch_command(
+            scoped_turn.as_ref(),
+            &board_id.0,
+            &mut parsed.command,
+            state,
+        )?;
     }
-    let (server_seq, ops_applied) = state.hub.dispatch_agent_command(&board_id, &cmd).await?;
+    let (server_seq, ops_applied) = state
+        .hub
+        .dispatch_agent_command(&board_id, &parsed.command)
+        .await?;
     Ok(json!({
         "board_id": board_id.0,
         "server_seq": server_seq,
@@ -361,77 +374,56 @@ async fn call_dispatch_command(
 }
 
 async fn call_edit_card_text(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let board_id = resolve_existing_mcp_board_id(args, state).await?;
-    let node_id = args
-        .get("node_id")
-        .and_then(Value::as_str)
-        .filter(|s| !s.is_empty())
-        .ok_or_else(|| "missing `node_id` argument".to_owned())?;
-    let utf16_start =
-        usize::try_from(args.get("utf16_start").and_then(Value::as_u64).unwrap_or(0)).unwrap_or(0);
-    let utf16_delete_len = usize::try_from(
-        args.get("utf16_delete_len")
-            .and_then(Value::as_u64)
-            .unwrap_or(0),
-    )
-    .unwrap_or(0);
-    let insert_text = args
-        .get("insert_text")
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_owned();
-    let agent_turn = args
-        .get("agent_turn")
-        .and_then(Value::as_str)
-        .filter(|s| !s.is_empty())
-        .map(|s| AgentTurnId(s.to_owned()));
+    let parsed: EditCardTextArgs = parse_args(args)?;
+    let board_id = resolve_existing_board_id(parsed.board_id.as_deref(), state).await?;
+    if parsed.node_id.is_empty() {
+        return Err("missing `node_id` argument".to_owned());
+    }
     let text = state
         .hub
         .edit_agent_card_text(
             &board_id,
-            node_id,
+            &parsed.node_id,
             &canvas_sync::Utf16Splice {
-                utf16_start,
-                utf16_delete_len,
-                insert_text,
+                utf16_start: parsed.utf16_start,
+                utf16_delete_len: parsed.utf16_delete_len,
+                insert_text: parsed.insert_text,
             },
-            agent_turn,
+            to_agent_turn(parsed.agent_turn),
         )
         .await?;
     Ok(json!({
         "board_id": board_id.0,
-        "node_id": node_id,
+        "node_id": parsed.node_id,
         "text": text
     }))
 }
 
 async fn call_undo_agent_turn(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let board_id = resolve_existing_mcp_board_id(args, state).await?;
-    let turn = args
-        .get("agent_turn")
-        .and_then(Value::as_str)
-        .filter(|s| !s.is_empty())
-        .ok_or_else(|| "missing `agent_turn` argument".to_owned())?;
+    let parsed: UndoAgentTurnArgs = parse_args(args)?;
+    let board_id = resolve_existing_board_id(parsed.board_id.as_deref(), state).await?;
+    if parsed.agent_turn.is_empty() {
+        return Err("missing `agent_turn` argument".to_owned());
+    }
     let server_seq = state
         .hub
-        .undo_agent_turn(&board_id, &AgentTurnId(turn.to_owned()))
+        .undo_agent_turn(&board_id, &AgentTurnId(parsed.agent_turn.clone()))
         .await?;
     Ok(json!({
         "board_id": board_id.0,
-        "agent_turn": turn,
+        "agent_turn": parsed.agent_turn,
         "server_seq": server_seq
     }))
 }
 
-pub(crate) fn parse_agent_turn(args: &Value) -> Option<AgentTurnId> {
-    args.get("agent_turn")
-        .and_then(Value::as_str)
-        .filter(|s| !s.is_empty())
-        .map(|s| AgentTurnId(s.to_owned()))
-}
-
-pub(crate) fn opt_str(args: &Value, key: &str) -> Option<String> {
-    args.get(key).and_then(Value::as_str).map(str::to_owned)
+fn tool_error(id: Value, message: &str) -> JsonRpcResponse {
+    ok_response(
+        id,
+        json!({
+            "isError": true,
+            "content": [{ "type": "text", "text": message }]
+        }),
+    )
 }
 
 pub(crate) fn ok_response(id: Value, result: Value) -> JsonRpcResponse {

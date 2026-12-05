@@ -179,12 +179,12 @@ async function handleSessionMcpApi(request: Request, url: URL, env: WorkerEnv, n
   );
 }
 
-function buildOriginWsHeaders(request: Request, claims: ShareClaims, env: WorkerEnv): Headers {
-  const headers = new Headers();
-  for (const name of WS_ALLOWED_HEADERS) {
-    const val = request.headers.get(name);
-    if (val !== null) headers.set(name, val);
-  }
+export function buildOriginHeaders(
+  claims: ShareClaims,
+  env: WorkerEnv,
+  opts?: { includeNickname?: boolean; extra?: Record<string, string> },
+): Headers {
+  const headers = new Headers(opts?.extra);
   headers.set("CF-Access-Client-Id", env.CF_ACCESS_CLIENT_ID);
   headers.set("CF-Access-Client-Secret", env.CF_ACCESS_CLIENT_SECRET);
   headers.set("X-Canvas-Origin-Secret", env.ORIGIN_SHARED_SECRET);
@@ -193,7 +193,16 @@ function buildOriginWsHeaders(request: Request, claims: ShareClaims, env: Worker
   headers.set("X-Canvas-Role", claims.r);
   headers.set("X-Canvas-Share-Jti", claims.jti);
   headers.set("X-Canvas-Share-Exp", String(claims.exp));
-  if (claims.n) headers.set("X-Canvas-Nickname", claims.n);
+  if (opts?.includeNickname && claims.n) headers.set("X-Canvas-Nickname", claims.n);
+  return headers;
+}
+
+function buildOriginWsHeaders(request: Request, claims: ShareClaims, env: WorkerEnv): Headers {
+  const headers = buildOriginHeaders(claims, env, { includeNickname: true });
+  for (const name of WS_ALLOWED_HEADERS) {
+    const val = request.headers.get(name);
+    if (val !== null) headers.set(name, val);
+  }
   return headers;
 }
 

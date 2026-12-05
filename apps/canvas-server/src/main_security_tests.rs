@@ -1,7 +1,7 @@
 use crate::hub::BoardHub;
 use crate::store::BoardStore;
-use crate::test_support::make_test_state;
-use crate::{AppEnv, build_guest_router, mcp, resolve_prefs_user, share, ws};
+use crate::test_support::{TestStateBuilder, spawn_guest};
+use crate::{AppEnv, mcp, resolve_prefs_user, share, ws};
 use axum::http::{HeaderMap, StatusCode};
 use canvas_math::{Oklch, Rect};
 use canvas_schema::{AgentTurnId, BoardId, Command, Node, NodeId, NodeKind, ToolPreferences};
@@ -155,12 +155,7 @@ fn mcp_fails_closed_in_prod_without_token() {
 #[tokio::test]
 async fn guest_router_only_exposes_ws_board_route() {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    let state = make_test_state(false);
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    let server_task = tokio::spawn(async move {
-        let _ = axum::serve(listener, build_guest_router(state)).await;
-    });
+    let (addr, server_task) = spawn_guest(TestStateBuilder::new().build()).await;
 
     for path in [
         "/health",
@@ -216,17 +211,8 @@ async fn guest_router_only_exposes_ws_board_route() {
 #[tokio::test]
 async fn guest_ws_accepts_existing_board_and_rejects_missing_board() {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    let state = make_test_state(false);
-    state
-        .hub
-        .bootstrap_default_board(&state.default_board_id)
-        .await
-        .unwrap();
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    let server_task = tokio::spawn(async move {
-        let _ = axum::serve(listener, build_guest_router(state)).await;
-    });
+    let state = TestStateBuilder::new().build_bootstrapped().await;
+    let (addr, server_task) = spawn_guest(state).await;
 
     let send_guest_ws = |board: &str| {
         let req = format!(
