@@ -62,7 +62,7 @@ rsync -az --delete --exclude node_modules --exclude dist \
   vendor/t3code/oxlint-plugin-t3code/package.json vendor/t3code/scripts/package.json \
   "$REMOTE":dev/note-agent/ )
 ( cd "$ROOT" && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json copy/catalog.toml scripts/cdp.ts scripts/prepare-worktree.ts \
-  hub/package.json hub/src/protocol.ts packages/*/package.json apps/*/package.json "$REMOTE":dev/note-agent/ )
+  hub/package.json hub/src/protocol.ts hub/src/pagemeta.ts hub/src/pagefetch.ts packages/*/package.json apps/*/package.json "$REMOTE":dev/note-agent/ )
 
 UPDATE_JSON="$(node -e '
   const [sha, commit, branch, dirty, subject, builtAt] = process.argv.slice(1);

@@ -50,7 +50,7 @@ export default defineConfig({
     define: buildDefine,
     resolve: { alias: { $shared: shared }, dedupe: ["effect"] },
     build: {
-      externalizeDeps: { exclude: ["@context/agents", "@context/dev-review", "@context/issues"] },
+      externalizeDeps: { exclude: ["@context/agents", "@context/dev-review", "@context/hub", "@context/issues"] },
       rolldownOptions: { input: resolve(__dirname, "src/main/index.ts") },
     },
   },
