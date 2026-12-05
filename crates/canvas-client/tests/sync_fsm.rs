@@ -1,7 +1,7 @@
 use canvas_client::{
     SyncAuthErrorReason, SyncHydrationOutcome, SyncTerminalReason, SyncTransportConfig,
     SyncTransportEffect, SyncTransportEvent, SyncTransportFsm, SyncTransportPhase,
-    SyncTransportStepOutput, SyncUiStatus, sync_fsm_init_json, sync_fsm_step_json,
+    SyncTransportStepOutput, SyncUiStatus, static_call_json,
 };
 
 fn step_drop_cycle(fsm: &mut SyncTransportFsm, socket_gen: u64) -> Option<u64> {
@@ -167,16 +167,26 @@ fn terminal_close_and_guest_probe_invariants() {
 
 #[test]
 fn hydration_and_json_ffi_roundtrip() {
-    let state0 = sync_fsm_init_json(
-        r#"{"can_hydrate":true,"initial_backoff_ms":500,"max_backoff_ms":8000}"#,
+    let step_rpc = |state_json: &str, event_json: &str| -> SyncTransportStepOutput {
+        let out = static_call_json(
+            &serde_json::json!({"op":"sync_fsm_step","state_json":state_json,"event_json":event_json})
+                .to_string(),
+        );
+        serde_json::from_str(&out).unwrap()
+    };
+    let state0 = static_call_json(
+        &serde_json::json!({
+            "op": "sync_fsm_init",
+            "config_json": r#"{"can_hydrate":true,"initial_backoff_ms":500,"max_backoff_ms":8000}"#
+        })
+        .to_string(),
     );
-    let out1: SyncTransportStepOutput =
-        serde_json::from_str(&sync_fsm_step_json(&state0, r#"{"type":"start"}"#)).unwrap();
+    let out1 = step_rpc(&state0, r#"{"type":"start"}"#);
     assert_eq!(out1.state.phase, SyncTransportPhase::Hydrating);
     assert_eq!(out1.effects, vec![SyncTransportEffect::StartHydration]);
 
     let state1 = serde_json::to_string(&out1.state).unwrap();
-    let out2: SyncTransportStepOutput = serde_json::from_str(&sync_fsm_step_json(
+    let out2 = step_rpc(
         &state1,
         &serde_json::to_string(&SyncTransportEvent::HydrationFinished {
             outcome: SyncHydrationOutcome::Ready,
@@ -184,8 +194,7 @@ fn hydration_and_json_ffi_roundtrip() {
             persisted_seq: Some(24),
         })
         .unwrap(),
-    ))
-    .unwrap();
+    );
     assert_eq!(
         out2.state.phase,
         SyncTransportPhase::Connecting { socket_gen: 1 }
@@ -200,11 +209,7 @@ fn hydration_and_json_ffi_roundtrip() {
 
     // Stop when seq advanced past persisted_seq must emit PersistSnapshotNow.
     let state2 = serde_json::to_string(&out2.state).unwrap();
-    let out3: SyncTransportStepOutput = serde_json::from_str(&sync_fsm_step_json(
-        &state2,
-        r#"{"type":"stop","current_seq":30}"#,
-    ))
-    .unwrap();
+    let out3 = step_rpc(&state2, r#"{"type":"stop","current_seq":30}"#);
     assert!(
         out3.effects
             .contains(&SyncTransportEffect::PersistSnapshotNow)

@@ -1,6 +1,6 @@
 use canvas_client::{
     clamp_media_world_size, clamp_pdf_page_size, detect_media_mime, parse_pdf_page_range,
-    parse_tags_input, pick_fallback_board_json, query_board_switcher_json,
+    parse_tags_input, static_call_json,
 };
 
 #[test]
@@ -66,8 +66,10 @@ fn board_switcher_treats_orphaned_folder_boards_as_unfiled_and_dedups_tags() {
       "query": "",
       "folderFilter": {"kind":"unfiled"}
     }"#;
-    let parsed: serde_json::Value =
-        serde_json::from_str(&query_board_switcher_json(req)).expect("valid switcher json");
+    let out = static_call_json(
+        &serde_json::json!({"op":"query_board_switcher","request_json":req}).to_string(),
+    );
+    let parsed: serde_json::Value = serde_json::from_str(&out).expect("valid switcher json");
     let active_ids: Vec<&str> = parsed["filtered"]
         .as_array()
         .expect("filtered array")
@@ -83,9 +85,13 @@ fn board_switcher_treats_orphaned_folder_boards_as_unfiled_and_dedups_tags() {
     assert_eq!(active_ids, vec!["b2"]);
     assert_eq!(archived_ids, vec!["b3"]);
 
-    let fallback = pick_fallback_board_json(
-        r#"[{"id":"b1","title":"A","parent_folder_id":null,"tags":[],"archived":false},{"id":"b2","title":"B","parent_folder_id":null,"tags":[],"archived":false}]"#,
-        "b1",
+    let fallback = static_call_json(
+        &serde_json::json!({
+            "op": "pick_fallback_board",
+            "boards_json": r#"[{"id":"b1","title":"A","parent_folder_id":null,"tags":[],"archived":false},{"id":"b2","title":"B","parent_folder_id":null,"tags":[],"archived":false}]"#,
+            "deleted_id": "b1"
+        })
+        .to_string(),
     );
     assert!(fallback.contains(r#""id":"b2""#));
 }

@@ -4,7 +4,12 @@
 //! binary/120Hz helpers (`inject_png_cicp_chunk`, `rgba_to_luma_grid_32`, `sample_luma_grid_32`,
 //! mesh packs, `detect_media_mime`) stay direct zero-copy bindings.
 
-use serde::Deserialize;
+use crate::{
+    LiveWidgetEligibilityRequest, LiveWidgetUvRect, SwitcherBoard, SyncTransportEvent,
+    SyncTransportFsm, SyncTransportStepOutput,
+};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
@@ -108,92 +113,125 @@ enum StaticCall {
     },
 }
 
-fn to_json<T: serde::Serialize>(val: &T) -> String {
+fn to_json<T: Serialize>(val: &T) -> String {
     serde_json::to_string(val).unwrap_or_else(|_| "null".to_owned())
+}
+
+fn to_json_or<T: Serialize>(val: &T, fallback: &str) -> String {
+    serde_json::to_string(val).unwrap_or_else(|_| fallback.to_owned())
+}
+
+fn json_call<Req: DeserializeOwned, Res: Serialize>(
+    raw: &str,
+    fallback: &str,
+    f: impl FnOnce(&Req) -> Res,
+) -> String {
+    serde_json::from_str::<Req>(raw)
+        .map_or_else(|_| fallback.to_owned(), |r| to_json_or(&f(&r), fallback))
 }
 
 /// Dispatch any cold stateless helper via a tagged JSON request (`{"op":"..."}`) and return JSON.
 #[must_use]
 pub fn static_call_json(req_json: &str) -> String {
-    let Ok(req) = serde_json::from_str::<StaticCall>(req_json) else {
-        return "null".to_owned();
-    };
-    dispatch_static(req)
+    serde_json::from_str::<StaticCall>(req_json).map_or_else(|_| "null".to_owned(), dispatch_static)
 }
 
 fn dispatch_static(req: StaticCall) -> String {
+    use StaticCall as S;
     match req {
-        StaticCall::StyleSchema => crate::style_schema_json(),
-        StaticCall::IsSafeWidgetSnapshotUrl { url } => {
-            to_json(&crate::is_safe_widget_snapshot_url(&url))
+        S::StyleSchema => canvas_engine::style_schema_json(),
+        S::IsSafeWidgetSnapshotUrl { url } => {
+            to_json(&canvas_schema::is_safe_widget_snapshot_url(&url))
         }
-        StaticCall::PqByteFromSdrMult { sdr_mult } => {
+        S::PqByteFromSdrMult { sdr_mult } => {
             to_json(&crate::pq_byte_from_sdr_mult(sdr_mult.unwrap_or(f64::NAN)))
         }
-        StaticCall::BuildDevStressScene {
+        S::BuildDevStressScene {
             preset,
             blob_hashes_json,
         } => crate::build_dev_stress_scene_json(&preset, &blob_hashes_json),
-        StaticCall::ComputeLiveWidgetSlice { request_json } => {
-            crate::compute_live_widget_slice_json(&request_json)
+        S::ComputeLiveWidgetSlice { request_json } => {
+            json_call(&request_json, "null", crate::compute_live_widget_slice)
         }
-        StaticCall::RemapQuadUvsForSlice { u0, v0, u1, v1 } => {
-            crate::remap_quad_uvs_for_slice_json(
-                u0.unwrap_or(f64::NAN),
-                v0.unwrap_or(f64::NAN),
-                u1.unwrap_or(f64::NAN),
-                v1.unwrap_or(f64::NAN),
-            )
+        S::RemapQuadUvsForSlice { u0, v0, u1, v1 } => to_json_or(
+            &crate::remap_quad_uvs_for_slice(LiveWidgetUvRect {
+                u0: u0.unwrap_or(f64::NAN),
+                v0: v0.unwrap_or(f64::NAN),
+                u1: u1.unwrap_or(f64::NAN),
+                v1: v1.unwrap_or(f64::NAN),
+            }),
+            "{}",
+        ),
+        S::BuildWidgetSrcdoc { spec_json } => {
+            json_call(&spec_json, "\"\"", crate::build_widget_srcdoc)
         }
-        StaticCall::BuildWidgetSrcdoc { spec_json } => {
-            to_json(&crate::build_widget_srcdoc_json(&spec_json))
-        }
-        StaticCall::EscapeValidInlineState { raw } => {
-            to_json(&crate::escape_valid_inline_state_json(&raw))
-        }
-        StaticCall::ParseWidgetPostMessage { raw_json } => {
-            crate::parse_widget_post_message_json(&raw_json)
-        }
-        StaticCall::ClassifySyncCloseCode { code } => {
-            to_json(&crate::classify_sync_close_code(code))
-        }
-        StaticCall::ClassifySyncHttpStatus { status } => {
-            to_json(&crate::classify_sync_http_status(status))
-        }
-        StaticCall::NormalizeWsBase { raw } => to_json(&crate::normalize_ws_base(&raw)),
-        StaticCall::NormalizeHttpBase { raw } => to_json(&crate::normalize_http_base(&raw)),
-        StaticCall::LooksLikeSyncEnvelope { text } => {
-            to_json(&crate::looks_like_sync_envelope(&text))
-        }
-        StaticCall::ExtractBoardMetaTitle { raw } => {
-            to_json(&crate::extract_board_meta_title(&raw))
-        }
-        StaticCall::ExtractAgentTurn { raw } => crate::extract_agent_turn_json(&raw),
+        S::EscapeValidInlineState { raw } => to_json(&crate::escape_valid_inline_state_json(&raw)),
+        S::ParseWidgetPostMessage { raw_json } => crate::parse_widget_post_message_json(&raw_json),
+        S::ClassifySyncCloseCode { code } => to_json(&crate::classify_sync_close_code(code)),
+        S::ClassifySyncHttpStatus { status } => to_json(&crate::classify_sync_http_status(status)),
+        S::NormalizeWsBase { raw } => to_json(&crate::normalize_ws_base(&raw)),
+        S::NormalizeHttpBase { raw } => to_json(&crate::normalize_http_base(&raw)),
+        S::LooksLikeSyncEnvelope { text } => to_json(&crate::looks_like_sync_envelope(&text)),
+        S::ExtractBoardMetaTitle { raw } => to_json(&crate::extract_board_meta_title(&raw)),
+        S::ExtractAgentTurn { raw } => crate::extract_agent_turn_json(&raw),
+        S::SyncFsmInit { config_json } => to_json_or(
+            &SyncTransportFsm::new(serde_json::from_str(&config_json).unwrap_or_default()),
+            "{}",
+        ),
+        S::SyncFsmStep {
+            state_json,
+            event_json,
+        } => json_call(
+            &state_json,
+            r#"{"state":null,"effects":[]}"#,
+            |s: &SyncTransportFsm| {
+                let mut state = s.clone();
+                let effects = serde_json::from_str::<SyncTransportEvent>(&event_json)
+                    .map_or_else(|_| Vec::new(), |ev| state.step(ev));
+                SyncTransportStepOutput { state, effects }
+            },
+        ),
+        S::IsWidgetLiveEligible { request_json } => json_call(
+            &request_json,
+            "false",
+            |r: &LiveWidgetEligibilityRequest| {
+                crate::is_widget_live_eligible(
+                    &r.widget,
+                    r.read_only,
+                    r.already_live,
+                    r.use_deep_zoom_for_snapshot,
+                )
+            },
+        ),
         other => dispatch_static_tail(other),
     }
 }
 
 fn dispatch_static_tail(req: StaticCall) -> String {
+    use StaticCall as S;
     match req {
-        StaticCall::SyncFsmInit { config_json } => crate::sync_fsm_init_json(&config_json),
-        StaticCall::SyncFsmStep {
-            state_json,
-            event_json,
-        } => crate::sync_fsm_step_json(&state_json, &event_json),
-        StaticCall::IsWidgetLiveEligible { request_json } => {
-            to_json(&crate::is_widget_live_eligible_json(&request_json))
-        }
-        StaticCall::ReconcileLiveWidgetPool { request_json } => {
-            crate::reconcile_live_widget_pool_json(&request_json)
-        }
-        StaticCall::ComputeHitchMetrics {
+        S::ReconcileLiveWidgetPool { request_json } => json_call(
+            &request_json,
+            r#"{"live_ids":[],"evicted_ids":[],"deferred_newcomers":false}"#,
+            crate::reconcile_live_widget_pool,
+        ),
+        S::ComputeHitchMetrics {
             samples_json,
             budget_ms,
-        } => crate::compute_hitch_metrics_json(&samples_json, budget_ms.unwrap_or(f64::NAN)),
-        StaticCall::InferDisplayRefresh { samples_json } => {
-            crate::infer_display_refresh_json(&samples_json)
-        }
-        StaticCall::ResolveAdaptiveObsidian {
+        } => to_json_or(
+            &crate::compute_hitch_metrics(
+                &serde_json::from_str::<Vec<f64>>(&samples_json).unwrap_or_default(),
+                budget_ms.unwrap_or(f64::NAN),
+            ),
+            r#"{"active_ms":0,"hitch_ms_per_sec":0,"worst_1s_hitch_ms_per_sec":0,"hitch_frames":0}"#,
+        ),
+        S::InferDisplayRefresh { samples_json } => to_json_or(
+            &crate::infer_display_refresh(
+                &serde_json::from_str::<Vec<f64>>(&samples_json).unwrap_or_default(),
+            ),
+            r#"{"refresh_hz":60,"budget_ms":16.67}"#,
+        ),
+        S::ResolveAdaptiveObsidian {
             luminance,
             current_obsidian,
             fallback_light_theme,
@@ -202,31 +240,44 @@ fn dispatch_static_tail(req: StaticCall) -> String {
             current_obsidian,
             fallback_light_theme,
         )),
-        StaticCall::ParsePdfPageRange { raw, max_pages } => {
-            crate::parse_pdf_page_range_json(&raw, max_pages)
+        S::ParsePdfPageRange { raw, max_pages } => {
+            to_json(&crate::parse_pdf_page_range(&raw, max_pages))
         }
-        StaticCall::ClampMediaWorldSize {
+        S::ClampMediaWorldSize {
             natural_w,
             natural_h,
-        } => crate::clamp_media_world_size_json(
-            natural_w.unwrap_or(f64::NAN),
-            natural_h.unwrap_or(f64::NAN),
+        } => to_json_or(
+            &crate::clamp_media_world_size(
+                natural_w.unwrap_or(f64::NAN),
+                natural_h.unwrap_or(f64::NAN),
+            ),
+            r#"{"width":320.0,"height":240.0}"#,
         ),
-        StaticCall::ClampPdfPageSize {
+        S::ClampPdfPageSize {
             width_pt,
             height_pt,
-        } => crate::clamp_pdf_page_size_json(
-            width_pt.unwrap_or(f64::NAN),
-            height_pt.unwrap_or(f64::NAN),
+        } => to_json_or(
+            &crate::clamp_pdf_page_size(
+                width_pt.unwrap_or(f64::NAN),
+                height_pt.unwrap_or(f64::NAN),
+            ),
+            r#"{"width":459.0,"height":594.0}"#,
         ),
-        StaticCall::ParseTagsInput { raw } => crate::parse_tags_input_json(&raw),
-        StaticCall::QueryBoardSwitcher { request_json } => {
-            crate::query_board_switcher_json(&request_json)
-        }
-        StaticCall::PickFallbackBoard {
+        S::ParseTagsInput { raw } => to_json_or(&crate::parse_tags_input(&raw), "[]"),
+        S::QueryBoardSwitcher { request_json } => json_call(
+            &request_json,
+            r#"{"filtered":[],"sections":[],"archivedBoards":[],"nextFolderFilter":{"kind":"all"}}"#,
+            crate::query_board_switcher,
+        ),
+        S::PickFallbackBoard {
             boards_json,
             deleted_id,
-        } => crate::pick_fallback_board_json(&boards_json, &deleted_id),
+        } => json_call(&boards_json, "null", |boards: &Vec<SwitcherBoard>| {
+            boards
+                .iter()
+                .find(|b| b.id != deleted_id && !b.archived)
+                .cloned()
+        }),
         _ => "null".to_owned(),
     }
 }

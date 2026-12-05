@@ -2,6 +2,35 @@
 
 use canvas_engine::WidgetCreateSpec;
 use canvas_math::{Camera, Rect, Vec2};
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum StateJsonArg {
+    Str(String),
+    Json(serde_json::Value),
+}
+
+impl Default for StateJsonArg {
+    fn default() -> Self {
+        Self::Str("{}".to_owned())
+    }
+}
+
+#[derive(Deserialize)]
+struct RawWidgetSpec {
+    bundle_id: String,
+    title: Option<String>,
+    html: Option<String>,
+    summary: Option<String>,
+    #[serde(default)]
+    state_json: StateJsonArg,
+    bounds: Option<Rect>,
+    x: Option<f64>,
+    y: Option<f64>,
+    width: Option<f64>,
+    height: Option<f64>,
+}
 
 /// Parse a JSON widget creation payload (`{ bundle_id, title?, html?, state_json?, summary?, bounds? }`).
 ///
@@ -12,72 +41,40 @@ pub fn parse_widget_create_spec(
     viewport: Vec2,
     camera: Camera,
 ) -> Result<(Rect, WidgetCreateSpec), String> {
-    let val: serde_json::Value =
+    let raw: RawWidgetSpec =
         serde_json::from_str(spec_json).map_err(|e| format!("invalid widget spec JSON: {e}"))?;
-    let bundle_id = val
-        .get("bundle_id")
-        .and_then(serde_json::Value::as_str)
-        .filter(|s| !s.trim().is_empty())
-        .ok_or_else(|| "missing `bundle_id`".to_owned())?
-        .to_owned();
-    let title = val
-        .get("title")
-        .and_then(serde_json::Value::as_str)
-        .map(str::to_owned);
-    let html = val
-        .get("html")
-        .and_then(serde_json::Value::as_str)
-        .map(str::to_owned);
-    let summary = val
-        .get("summary")
-        .and_then(serde_json::Value::as_str)
-        .map(str::to_owned);
-    let state_json = match val.get("state_json") {
-        Some(serde_json::Value::String(s)) => s.clone(),
-        Some(other) => other.to_string(),
-        None => "{}".to_owned(),
+    if raw.bundle_id.trim().is_empty() {
+        return Err("missing `bundle_id`".to_owned());
+    }
+    let state_json = match raw.state_json {
+        StateJsonArg::Str(s) => s,
+        StateJsonArg::Json(v) => v.to_string(),
     };
-    let bounds = resolve_widget_bounds(&val, viewport, camera)?;
+    let bounds = if let Some(rect) = raw.bounds {
+        rect
+    } else {
+        let width = raw.width.unwrap_or(320.0);
+        let height = raw.height.unwrap_or(220.0);
+        if let (Some(x), Some(y)) = (raw.x, raw.y) {
+            Rect::new(x, y, width, height)
+        } else {
+            let center = camera.screen_to_world(Vec2::new(viewport.x * 0.5, viewport.y * 0.5));
+            Rect::new(
+                center.x - width * 0.5,
+                center.y - height * 0.5,
+                width,
+                height,
+            )
+        }
+    };
     Ok((
         bounds,
         WidgetCreateSpec {
-            bundle_id,
-            title,
-            html,
+            bundle_id: raw.bundle_id,
+            title: raw.title,
+            html: raw.html,
             state_json,
-            summary,
+            summary: raw.summary,
         },
-    ))
-}
-
-fn resolve_widget_bounds(
-    val: &serde_json::Value,
-    viewport: Vec2,
-    camera: Camera,
-) -> Result<Rect, String> {
-    if let Some(b) = val.get("bounds") {
-        return serde_json::from_value::<Rect>(b.clone())
-            .map_err(|e| format!("invalid widget bounds: {e}"));
-    }
-    let width = val
-        .get("width")
-        .and_then(serde_json::Value::as_f64)
-        .unwrap_or(320.0);
-    let height = val
-        .get("height")
-        .and_then(serde_json::Value::as_f64)
-        .unwrap_or(220.0);
-    if let (Some(x), Some(y)) = (
-        val.get("x").and_then(serde_json::Value::as_f64),
-        val.get("y").and_then(serde_json::Value::as_f64),
-    ) {
-        return Ok(Rect::new(x, y, width, height));
-    }
-    let center = camera.screen_to_world(Vec2::new(viewport.x * 0.5, viewport.y * 0.5));
-    Ok(Rect::new(
-        center.x - width * 0.5,
-        center.y - height * 0.5,
-        width,
-        height,
     ))
 }

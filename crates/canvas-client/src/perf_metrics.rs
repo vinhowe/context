@@ -133,24 +133,6 @@ pub fn compute_hitch_metrics(samples: &[f64], budget_ms: f64) -> HitchMetrics {
     }
 }
 
-/// JSON FFI/WASM entrypoint for [`compute_hitch_metrics`].
-#[must_use]
-pub fn compute_hitch_metrics_json(samples_json: &str, budget_ms: f64) -> String {
-    let samples = serde_json::from_str::<Vec<f64>>(samples_json).unwrap_or_default();
-    serde_json::to_string(&compute_hitch_metrics(&samples, budget_ms)).unwrap_or_else(|_| {
-        "{\"active_ms\":0,\"hitch_ms_per_sec\":0,\"worst_1s_hitch_ms_per_sec\":0,\"hitch_frames\":0}"
-            .to_owned()
-    })
-}
-
-/// JSON FFI/WASM entrypoint for [`infer_display_refresh`].
-#[must_use]
-pub fn infer_display_refresh_json(samples_json: &str) -> String {
-    let samples = serde_json::from_str::<Vec<f64>>(samples_json).unwrap_or_default();
-    serde_json::to_string(&infer_display_refresh(&samples))
-        .unwrap_or_else(|_| "{\"refresh_hz\":60,\"budget_ms\":16.67}".to_owned())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

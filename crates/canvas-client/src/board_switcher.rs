@@ -91,12 +91,6 @@ pub fn parse_tags_input(raw: &str) -> Vec<String> {
     out
 }
 
-/// Parse comma-separated tags and serialize as JSON string array.
-#[must_use]
-pub fn parse_tags_input_json(raw: &str) -> String {
-    serde_json::to_string(&parse_tags_input(raw)).unwrap_or_else(|_| "[]".to_owned())
-}
-
 fn matches_folder_filter(
     board: &SwitcherBoard,
     filter: &SwitcherFolderFilter,
@@ -205,27 +199,4 @@ pub fn query_board_switcher(req: &BoardSwitcherQueryRequest) -> BoardSwitcherQue
         archived_boards,
         next_folder_filter,
     }
-}
-
-/// JSON FFI/WASM entrypoint for `query_board_switcher`.
-#[must_use]
-pub fn query_board_switcher_json(request_json: &str) -> String {
-    const EMPTY: &str =
-        r#"{"filtered":[],"sections":[],"archivedBoards":[],"nextFolderFilter":{"kind":"all"}}"#;
-    let Ok(req) = serde_json::from_str::<BoardSwitcherQueryRequest>(request_json) else {
-        return EMPTY.to_owned();
-    };
-    serde_json::to_string(&query_board_switcher(&req)).unwrap_or_else(|_| EMPTY.to_owned())
-}
-
-/// Pick the first non-archived, non-deleted fallback board ID (or `"null"` if none remain).
-#[must_use]
-pub fn pick_fallback_board_json(boards_json: &str, deleted_id: &str) -> String {
-    let Ok(boards) = serde_json::from_str::<Vec<SwitcherBoard>>(boards_json) else {
-        return "null".to_owned();
-    };
-    let found = boards
-        .into_iter()
-        .find(|b| b.id != deleted_id && !b.archived);
-    serde_json::to_string(&found).unwrap_or_else(|_| "null".to_owned())
 }

@@ -90,15 +90,15 @@
     },
     {
       "name": "set_theme_dark",
-      "shared": { "js": "setThemeDark", "mut": true, "args": [{ "name": "is_dark", "ty": "bool" }], "ret": "void", "body": "c.set_theme_dark(is_dark)" }
+      "shared": { "js": "setThemeDark", "mut": true, "args": [{ "name": "is_dark", "ty": "bool" }], "ret": "void", "body": "c.engine.set_theme_dark(is_dark)" }
     },
     {
       "name": "register_font",
-      "shared": { "js": "registerFont", "mut": true, "args": [{ "name": "key", "ty": "str" }, { "name": "bytes", "ty": "bytes" }], "ret": "bool", "body": "c.register_font(key.to_owned(), bytes.to_vec())" }
+      "shared": { "js": "registerFont", "mut": true, "args": [{ "name": "key", "ty": "str" }, { "name": "bytes", "ty": "bytes" }], "ret": "bool", "body": "c.engine.register_font(key.to_owned(), bytes.to_vec())" }
     },
     {
       "name": "take_needs_redraw",
-      "wasm": { "js": "takeNeedsRedraw", "mut": true, "args": [], "ret": "bool", "body": "c.take_needs_redraw()" }
+      "wasm": { "js": "takeNeedsRedraw", "mut": true, "args": [], "ret": "bool", "body": "c.engine.take_needs_redraw()" }
     },
     {
       "name": "active_pen_width",
@@ -122,17 +122,17 @@
     },
     {
       "name": "receive_snapshot_bin",
-      "ffi": { "args": [{ "name": "ptr", "ty": "bytes" }], "ret": "bool", "body": "c.receive_snapshot_bin(ptr).unwrap_or(false)" },
-      "wasm": { "js": "receiveSnapshotBin", "mut": true, "args": [{ "name": "bytes", "ty": "bytes" }], "ret": "result_bool", "body": "c.receive_snapshot_bin(bytes)" }
+      "ffi": { "args": [{ "name": "ptr", "ty": "bytes" }], "ret": "bool", "body": "c.engine.receive_snapshot_bin(ptr).unwrap_or(false)" },
+      "wasm": { "js": "receiveSnapshotBin", "mut": true, "args": [{ "name": "bytes", "ty": "bytes" }], "ret": "result_bool", "body": "c.engine.receive_snapshot_bin(bytes)" }
     },
     {
       "name": "export_snapshot_bin",
-      "ffi": { "args": [], "ret": "opt_bytes", "body": "c.export_snapshot_bin().ok()" },
-      "wasm": { "js": "exportSnapshotBin", "mut": false, "args": [], "ret": "result_bytes", "body": "c.export_snapshot_bin()" }
+      "ffi": { "args": [], "ret": "opt_bytes", "body": "c.engine.export_snapshot_bin().ok()" },
+      "wasm": { "js": "exportSnapshotBin", "mut": false, "args": [], "ret": "result_bytes", "body": "c.engine.export_snapshot_bin()" }
     },
     {
       "name": "last_seen_seq",
-      "shared": { "js": "lastSeenSeq", "mut": false, "args": [], "ret": "u64", "body": "c.last_seen_seq()" }
+      "shared": { "js": "lastSeenSeq", "mut": false, "args": [], "ret": "u64", "body": "c.engine.last_seen_seq()" }
     },
     {
       "name": "queue_presence",
@@ -140,11 +140,11 @@
     },
     {
       "name": "step_presence",
-      "shared": { "js": "stepPresence", "mut": true, "args": [{ "name": "dt_secs", "ty": "f64" }], "ret": "u8", "body": "c.step_presence(dt_secs)" }
+      "shared": { "js": "stepPresence", "mut": true, "args": [{ "name": "dt_secs", "ty": "f64" }], "ret": "u8", "body": "c.engine.step_presence(dt_secs).to_bits()" }
     },
     {
       "name": "sync_pending_count",
-      "wasm": { "js": "syncPendingCount", "mut": false, "args": [], "ret": "usize", "body": "c.sync_pending_count()" }
+      "wasm": { "js": "syncPendingCount", "mut": false, "args": [], "ret": "usize", "body": "c.engine.sync.pending_count()" }
     },
     {
       "name": "pointer_down_unified",
@@ -164,23 +164,23 @@
     },
     {
       "name": "clear_hover",
-      "wasm": { "js": "clearHover", "mut": true, "args": [], "ret": "void", "body": "c.clear_hover()" }
+      "wasm": { "js": "clearHover", "mut": true, "args": [], "ret": "void", "body": "c.engine.clear_hover()" }
     },
     {
       "name": "set_dpr",
-      "shared": { "js": "setDpr", "mut": true, "args": [{ "name": "dpr", "ty": "f64" }], "ret": "void", "body": "c.set_dpr(dpr)" }
+      "shared": { "js": "setDpr", "mut": true, "args": [{ "name": "dpr", "ty": "f64" }], "ret": "void", "body": "c.engine.set_dpr(dpr)" }
     },
     {
       "name": "semantic_hash",
-      "shared": { "js": "semanticHash", "mut": false, "args": [], "ret": "u64", "body": "c.semantic_hash()" }
+      "shared": { "js": "semanticHash", "mut": false, "args": [], "ret": "u64", "body": "c.engine.semantic_tree_hash()" }
     },
     {
       "name": "frame_overlay_flags",
-      "ffi": { "args": [], "ret": "u32", "body": "c.frame_overlay_flags()" }
+      "ffi": { "args": [], "ret": "u32", "body": "c.engine.frame_overlay_flags()" }
     },
     {
       "name": "needs_redraw",
-      "wasm": { "js": "needsRedraw", "mut": false, "args": [], "ret": "bool", "body": "c.needs_redraw()" }
+      "wasm": { "js": "needsRedraw", "mut": false, "args": [], "ret": "bool", "body": "c.engine.needs_redraw()" }
     },
     {
       "name": "font_generation",

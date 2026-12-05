@@ -124,15 +124,6 @@ pub fn parse_pdf_page_range(raw: &str, max_pages: u32) -> Option<Vec<u32>> {
     }
 }
 
-/// Parse PDF page range and serialize as JSON array of 0-based indices, or `"null"`.
-#[must_use]
-pub fn parse_pdf_page_range_json(raw: &str, max_pages: u32) -> String {
-    match parse_pdf_page_range(raw, max_pages) {
-        Some(pages) => serde_json::to_string(&pages).unwrap_or_else(|_| "null".to_owned()),
-        None => "null".to_owned(),
-    }
-}
-
 /// Clamp raster image natural dimensions to `[24..640]` world units while preserving aspect ratio.
 #[must_use]
 pub fn clamp_media_world_size(natural_w: f64, natural_h: f64) -> WorldSize {
@@ -159,13 +150,6 @@ pub fn clamp_media_world_size(natural_w: f64, natural_h: f64) -> WorldSize {
     WorldSize { width, height }
 }
 
-/// Clamp raster image natural dimensions and return JSON `{ "width": ..., "height": ... }`.
-#[must_use]
-pub fn clamp_media_world_size_json(natural_w: f64, natural_h: f64) -> String {
-    serde_json::to_string(&clamp_media_world_size(natural_w, natural_h))
-        .unwrap_or_else(|_| r#"{"width":320.0,"height":240.0}"#.to_owned())
-}
-
 /// Scale PDF point dimensions to bounded canvas world size (`[160..560]` width, `>= 24` height).
 #[must_use]
 pub fn clamp_pdf_page_size(width_pt: f64, height_pt: f64) -> WorldSize {
@@ -175,11 +159,4 @@ pub fn clamp_pdf_page_size(width_pt: f64, height_pt: f64) -> WorldSize {
     let width = (safe_w * PDF_PT_TO_WORLD).clamp(PDF_MIN_WORLD_W, PDF_MAX_WORLD_W);
     let height = (width * (safe_h / safe_w)).max(PDF_MIN_WORLD_H);
     WorldSize { width, height }
-}
-
-/// Scale PDF point dimensions and return JSON `{ "width": ..., "height": ... }`.
-#[must_use]
-pub fn clamp_pdf_page_size_json(width_pt: f64, height_pt: f64) -> String {
-    serde_json::to_string(&clamp_pdf_page_size(width_pt, height_pt))
-        .unwrap_or_else(|_| r#"{"width":459.0,"height":594.0}"#.to_owned())
 }
