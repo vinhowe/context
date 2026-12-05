@@ -160,9 +160,16 @@ function installStatsApi(): void {
   const test = window.__test;
   const empty = {
     disks: [],
+    memories: [],
     availableHosts: [],
     slocs: [],
-    config: { defaultWarn: { unit: "pct" as const, value: 85 }, overrides: {}, targets: [], repos: [] },
+    config: {
+      defaultWarn: { unit: "pct" as const, value: 85 },
+      overrides: {},
+      targets: [],
+      repos: [],
+      memoryHosts: [],
+    },
     polling: false,
   };
   test.coreApi = {

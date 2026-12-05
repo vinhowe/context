@@ -1,20 +1,17 @@
 // Main-process micro-dashboard stats collector: polls local disk space via native `fs.statfs`,
-// polls ONLY explicitly configured SSH disk & repo SLOC targets (reads `~/.ssh/config` locally as
-// an opt-in catalog without connecting to unconfigured hosts), downsamples disk history into
-// 30-minute buckets, and persists commit-gated SLOC history in `userData`.
-import { execFile } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { statfs } from "node:fs/promises";
-import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { promisify } from "node:util";
+// polls ONLY explicitly configured SSH disk, memory+swap, and repo SLOC targets (reads `~/.ssh/config`
+// locally as an opt-in catalog without connecting to unconfigured hosts), downsamples disk/memory
+// history into 30-minute buckets, and persists commit-gated SLOC history in `userData`.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   DEFAULT_STATS_CONFIG,
   DISK_BUCKET_MS,
   diskTargetId,
   diskTargetLabel,
   MAX_DISK_BUCKETS,
-  normalizeMount,
+  memoryTargetId,
+  memoryTargetLabel,
   recordBucketedSample,
   repoTargetId,
   sanitizeStatsConfig,
@@ -22,26 +19,34 @@ import {
   type DiskMachine,
   type DiskSample,
   type DiskTargetConfig,
+  type MemoryMachine,
+  type MemorySample,
   type SlocReport,
   type StatsConfig,
   type StatsSnapshot,
 } from "$shared/stats";
-import { parseMultiMountProbe, parseSshConfigText, type ParsedDf } from "$shared/stats-parse";
+import type { ParsedDf, ParsedMemory } from "$shared/stats-parse";
 import { writeAtomic } from "./files.js";
+import {
+  buildAllowlistPlan,
+  mapPool,
+  probeLocalMemory,
+  probeLocalMount,
+  probeSshHost,
+  readConfiguredSshAliases,
+  type HostPlanEntry,
+} from "./probe.js";
 import { deviceName } from "./server.js";
 import { collectRepoSloc } from "./sloc.js";
-
-const execFileAsync = promisify(execFile);
 
 const DISK_POLL_MS = 60_000;
 const SLOC_POLL_MS = 2 * 60_000;
 const STARTUP_DELAY_MS = 600;
-const SSH_TIMEOUT_MS = 5_000;
 const MAX_SSH_CONCURRENCY = 4;
-const BYTES_PER_GIB = 1024 * 1024 * 1024;
 
 interface HistoryFile {
   disks: Record<string, DiskSample[]>;
+  memories?: Record<string, MemorySample[]>;
   slocs?: Record<string, SlocReport>;
 }
 
@@ -60,148 +65,13 @@ function readJson<T>(file: string): T | null {
   }
 }
 
-function expandHome(p: string): string {
-  return p.startsWith("~/") ? join(homedir(), p.slice(2)) : p;
-}
-
-function expandIncludePattern(pattern: string, baseDir: string): string[] {
-  const target = pattern.startsWith("~") || pattern.startsWith("/") ? expandHome(pattern) : resolve(baseDir, pattern);
-  if (!target.includes("*")) return existsSync(target) ? [target] : [];
-  const dir = dirname(target);
-  const glob = target.slice(dir.length + 1);
-  const regex = new RegExp(`^${glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`);
-  try {
-    return readdirSync(dir)
-      .filter((name) => regex.test(name))
-      .map((name) => join(dir, name));
-  } catch {
-    return [];
-  }
-}
-
-/** Read concrete SSH aliases locally from `~/.ssh/config` (zero network traffic; UI opt-in list only). */
-function readConfiguredSshAliases(sshConfigPath = join(homedir(), ".ssh", "config")): string[] {
-  const aliases: string[] = [];
-  const seen = new Set<string>();
-  const visitedFiles = new Set<string>();
-  const visit = (file: string): void => {
-    const abs = resolve(file);
-    if (visitedFiles.has(abs) || !existsSync(abs)) return;
-    visitedFiles.add(abs);
-    let text = "";
-    try {
-      text = readFileSync(abs, "utf8");
-    } catch {
-      return;
-    }
-    const parsed = parseSshConfigText(text);
-    for (const host of parsed.hosts) {
-      if (!seen.has(host)) {
-        seen.add(host);
-        aliases.push(host);
-      }
-    }
-    const base = dirname(abs);
-    for (const inc of parsed.includes) {
-      for (const child of expandIncludePattern(inc, base)) visit(child);
-    }
-  };
-  visit(sshConfigPath);
-  return aliases;
-}
-
-async function probeLocalMount(mount: string): Promise<ParsedDf | null> {
-  try {
-    const st = await statfs(mount);
-    const totalBytes = st.blocks * st.bsize;
-    const availBytes = st.bavail * st.bsize;
-    if (!Number.isFinite(totalBytes) || totalBytes <= 0 || availBytes < 0) return null;
-    const totalGb = Number((totalBytes / BYTES_PER_GIB).toFixed(2));
-    const availGb = Number((availBytes / BYTES_PER_GIB).toFixed(2));
-    const usedPct = Number(Math.min(100, Math.max(0, ((totalBytes - availBytes) / totalBytes) * 100)).toFixed(1));
-    return { totalGb, availGb, usedPct };
-  } catch {
-    return null;
-  }
-}
-
-function buildRemoteDfCommand(mounts: readonly string[]): string {
-  const parts = ["hostname -s 2>/dev/null || hostname"];
-  for (const mount of mounts) {
-    const safe = normalizeMount(mount);
-    parts.push(`printf '===MOUNT:%s\\n' '${safe}'`, `df -kP '${safe}' 2>/dev/null || true`);
-  }
-  return parts.join("; ");
-}
-
-async function probeSshMounts(
-  alias: string,
-  mounts: readonly string[],
-): Promise<{ alias: string; hostname: string; mounts: Record<string, ParsedDf> } | null> {
-  try {
-    const { stdout } = await execFileAsync(
-      "ssh",
-      [
-        "-o",
-        "BatchMode=yes",
-        "-o",
-        "ConnectTimeout=3",
-        "-o",
-        "RequestTTY=no",
-        "-o",
-        "RemoteCommand=none",
-        "-T",
-        "-n",
-        alias,
-        buildRemoteDfCommand(mounts),
-      ],
-      { timeout: SSH_TIMEOUT_MS, killSignal: "SIGKILL", maxBuffer: 512 * 1024 },
-    );
-    const parsed = parseMultiMountProbe(stdout);
-    if (!parsed) return null;
-    return { alias, hostname: parsed.hostname, mounts: parsed.mounts };
-  } catch {
-    return null;
-  }
-}
-
-async function mapPool<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const results = new Array<R>(items.length);
-  let nextIndex = 0;
-  const worker = async (): Promise<void> => {
-    while (nextIndex < items.length) {
-      const idx = nextIndex++;
-      const item = items[idx];
-      if (item !== undefined) results[idx] = await fn(item);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return results;
-}
-
-function buildAllowlistPlan(
-  targets: readonly DiskTargetConfig[],
-): { host: string; mounts: string[]; labels: Map<string, string> }[] {
-  const byHost = new Map<string, { mounts: Set<string>; labels: Map<string, string> }>();
-  for (const target of targets) {
-    if (target.host === "local") continue;
-    let entry = byHost.get(target.host);
-    if (!entry) {
-      entry = { mounts: new Set<string>(), labels: new Map<string, string>() };
-      byHost.set(target.host, entry);
-    }
-    entry.mounts.add(target.mount);
-    if (target.label) entry.labels.set(target.mount, target.label);
-  }
-  return [...byHost.entries()].map(([host, v]) => ({ host, mounts: [...v.mounts], labels: v.labels }));
-}
-
 export class StatsService {
   private readonly configFile: string;
   private readonly historyFile: string;
   private config: StatsConfig;
   private history: HistoryFile;
   private disks: DiskMachine[] = [];
+  private memories: MemoryMachine[] = [];
   private slocs: SlocReport[] = [];
   private availableHosts: string[] = [];
   private polling = false;
@@ -220,6 +90,7 @@ export class StatsService {
     const saved = readJson<HistoryFile>(this.historyFile);
     this.history = {
       disks: saved && typeof saved.disks === "object" ? saved.disks : {},
+      memories: saved && typeof saved.memories === "object" ? saved.memories : {},
       slocs: saved && typeof saved.slocs === "object" ? saved.slocs : {},
     };
     this.slocs = this.config.repos
@@ -253,6 +124,7 @@ export class StatsService {
   snapshot(): StatsSnapshot {
     return {
       disks: sortDiskMachines(this.disks, this.config),
+      memories: sortDiskMachines(this.memories, this.config),
       slocs: this.slocs,
       config: this.config,
       availableHosts: this.availableHosts,
@@ -261,7 +133,7 @@ export class StatsService {
   }
 
   setConfig(raw: unknown): StatsSnapshot {
-    const prevTargets = JSON.stringify(this.config.targets);
+    const prevHostsKey = JSON.stringify([this.config.targets, this.config.memoryHosts]);
     const prevRepos = JSON.stringify(this.config.repos);
     this.config = sanitizeStatsConfig(raw);
     this.availableHosts = this.collectAvailableHosts();
@@ -272,7 +144,7 @@ export class StatsService {
     }
     const snap = this.snapshot();
     this.opts.onSnapshot(snap);
-    if (this.opts.enabled && JSON.stringify(this.config.targets) !== prevTargets) {
+    if (this.opts.enabled && JSON.stringify([this.config.targets, this.config.memoryHosts]) !== prevHostsKey) {
       if (this.inflightDisk) this.diskReschedule = true;
       else void this.refreshDisks();
     }
@@ -293,6 +165,9 @@ export class StatsService {
     const known = new Set<string>();
     for (const t of this.config.targets) {
       if (t.host !== "local") known.add(t.host);
+    }
+    for (const host of this.config.memoryHosts) {
+      if (host !== "local") known.add(host);
     }
     for (const r of this.config.repos) {
       if (r.host !== "local") known.add(r.host);
@@ -319,18 +194,83 @@ export class StatsService {
     return next;
   }
 
-  private async collectLocalMachines(now: number, localName: string, localHostKey: string): Promise<DiskMachine[]> {
+  private recordMemory(id: string, sample: MemorySample): MemorySample[] {
+    const memMap = (this.history.memories ??= {});
+    const next = recordBucketedSample(memMap[id] ?? [], sample, DISK_BUCKET_MS, MAX_DISK_BUCKETS);
+    memMap[id] = next;
+    return next;
+  }
+
+  private buildMemoryMachine(opts: {
+    host: string;
+    label: string;
+    local: boolean;
+    hostname: string;
+    mem: ParsedMemory;
+    now: number;
+  }): MemoryMachine {
+    const id = memoryTargetId(opts.host);
+    const { usedPct, availGb, totalGb, ramAvailGb, swapFreeGb } = opts.mem;
+    const samples = this.recordMemory(id, { at: opts.now, usedPct, availGb, totalGb, ramAvailGb, swapFreeGb });
+    return {
+      id,
+      host: opts.host,
+      label: opts.label,
+      local: opts.local,
+      hostname: opts.hostname,
+      status: "ok",
+      ...opts.mem,
+      samples,
+      updatedAt: opts.now,
+    };
+  }
+
+  private buildOfflineMemory(host: string, local: boolean, label: string, now: number): MemoryMachine {
+    const id = memoryTargetId(host);
+    const prevSamples = this.history.memories?.[id] ?? [];
+    const last = prevSamples[prevSamples.length - 1] ?? {
+      ramAvailGb: 0,
+      swapFreeGb: 0,
+      usedPct: 0,
+      availGb: 0,
+      totalGb: 0,
+    };
+    return {
+      id,
+      host,
+      label,
+      local,
+      hostname: host.toLowerCase(),
+      status: "offline",
+      error: local ? "Memory unavailable" : "SSH unreachable",
+      ramTotalGb: 0,
+      ramAvailGb: last.ramAvailGb,
+      swapTotalGb: 0,
+      swapFreeGb: last.swapFreeGb,
+      usedPct: last.usedPct,
+      availGb: last.availGb,
+      totalGb: last.totalGb,
+      samples: prevSamples,
+      updatedAt: now,
+    };
+  }
+
+  private async collectLocalMachines(
+    now: number,
+    localName: string,
+    localHostKey: string,
+  ): Promise<{ disks: DiskMachine[]; memories: MemoryMachine[] }> {
     const localTargets: DiskTargetConfig[] = [
       { host: "local", mount: "/", label: localName },
       ...this.config.targets.filter((t) => t.host === "local" && t.mount !== "/"),
     ];
-    const out: DiskMachine[] = [];
+    const disks: DiskMachine[] = [];
     for (const target of localTargets) {
       const df = await probeLocalMount(target.mount);
       if (!df) continue;
       const id = diskTargetId("local", target.mount);
       const samples = this.recordDisk(id, { at: now, ...df });
-      out.push({
+      disks.push({
         id,
         host: "local",
         mount: target.mount,
@@ -343,10 +283,20 @@ export class StatsService {
         updatedAt: now,
       });
     }
-    return out;
+    const memories: MemoryMachine[] = [];
+    if (this.config.memoryHosts.includes("local")) {
+      const label = memoryTargetLabel("local", localName);
+      const mem = await probeLocalMemory();
+      memories.push(
+        mem
+          ? this.buildMemoryMachine({ host: "local", label, local: true, hostname: localHostKey, mem, now })
+          : this.buildOfflineMemory("local", true, label, now),
+      );
+    }
+    return { disks, memories };
   }
 
-  private buildRemoteMachine(opts: {
+  private buildRemoteDisk(opts: {
     alias: string;
     mount: string;
     label?: string;
@@ -370,7 +320,7 @@ export class StatsService {
     };
   }
 
-  private buildOfflineTarget(alias: string, mount: string, label: string | undefined, now: number): DiskMachine {
+  private buildOfflineDisk(alias: string, mount: string, label: string | undefined, now: number): DiskMachine {
     const id = diskTargetId(alias, mount);
     const prevSamples = this.history.disks[id] ?? [];
     const last = prevSamples[prevSamples.length - 1];
@@ -391,18 +341,29 @@ export class StatsService {
     };
   }
 
-  private async collectRemoteMachines(now: number, localHostKey: string): Promise<DiskMachine[]> {
+  private appendOfflineEntry(entry: HostPlanEntry, now: number, disks: DiskMachine[], memories: MemoryMachine[]): void {
+    for (const mount of entry.mounts) {
+      disks.push(this.buildOfflineDisk(entry.host, mount, entry.labels.get(mount), now));
+    }
+    if (entry.includeMemory) {
+      memories.push(this.buildOfflineMemory(entry.host, false, memoryTargetLabel(entry.host), now));
+    }
+  }
+
+  private async collectRemoteMachines(
+    now: number,
+    localHostKey: string,
+  ): Promise<{ disks: DiskMachine[]; memories: MemoryMachine[] }> {
     this.availableHosts = this.collectAvailableHosts();
-    const plan = buildAllowlistPlan(this.config.targets);
-    if (plan.length === 0) return [];
-    const probed = await mapPool(plan, MAX_SSH_CONCURRENCY, (p) => probeSshMounts(p.host, p.mounts));
-    const out: DiskMachine[] = [];
+    const plan = buildAllowlistPlan(this.config.targets, this.config.memoryHosts);
+    if (plan.length === 0) return { disks: [], memories: [] };
+    const probed = await mapPool(plan, MAX_SSH_CONCURRENCY, (p) => probeSshHost(p.host, p.mounts, p.includeMemory));
+    const disks: DiskMachine[] = [];
+    const memories: MemoryMachine[] = [];
     for (const [i, entry] of plan.entries()) {
       const res = probed[i];
       if (!res) {
-        for (const mount of entry.mounts) {
-          out.push(this.buildOfflineTarget(entry.host, mount, entry.labels.get(mount), now));
-        }
+        this.appendOfflineEntry(entry, now, disks, memories);
         continue;
       }
       const hostKey = res.hostname || res.alias.toLowerCase();
@@ -410,14 +371,22 @@ export class StatsService {
       for (const mount of entry.mounts) {
         const df = res.mounts[mount];
         const label = entry.labels.get(mount);
-        out.push(
+        disks.push(
           df
-            ? this.buildRemoteMachine({ alias: res.alias, mount, label, hostname: hostKey, df, now })
-            : this.buildOfflineTarget(entry.host, mount, label, now),
+            ? this.buildRemoteDisk({ alias: res.alias, mount, label, hostname: hostKey, df, now })
+            : this.buildOfflineDisk(entry.host, mount, label, now),
+        );
+      }
+      if (entry.includeMemory) {
+        const label = memoryTargetLabel(res.alias);
+        memories.push(
+          res.memory
+            ? this.buildMemoryMachine({ host: res.alias, label, local: false, hostname: hostKey, mem: res.memory, now })
+            : this.buildOfflineMemory(entry.host, false, label, now),
         );
       }
     }
-    return out;
+    return { disks, memories };
   }
 
   private async runDiskRefresh(): Promise<void> {
@@ -428,12 +397,14 @@ export class StatsService {
       const localName = deviceName();
       const localHostKey = localName.toLowerCase();
       const locals = await this.collectLocalMachines(now, localName, localHostKey);
-      if (locals.length && this.disks.length === 0) {
-        this.disks = locals;
+      if (locals.disks.length && this.disks.length === 0) {
+        this.disks = locals.disks;
+        this.memories = locals.memories;
         this.emit();
       }
       const remotes = await this.collectRemoteMachines(now, localHostKey);
-      this.disks = [...locals, ...remotes];
+      this.disks = [...locals.disks, ...remotes.disks];
+      this.memories = [...locals.memories, ...remotes.memories];
       this.saveHistory();
     } finally {
       this.polling = false;

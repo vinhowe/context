@@ -13,6 +13,8 @@
 
   const canAdd = $derived(isValidHost(hostDraft) && isValidMount(mountDraft));
   const activeHosts = $derived(new Set(statsStore.config.targets.map((t) => t.host)));
+  const activeMemoryHosts = $derived(new Set(statsStore.config.memoryHosts));
+  const memoryHostChoices = $derived(["local", ...statsStore.availableHosts]);
 
   function submitTarget(): void {
     if (!canAdd) return;
@@ -140,5 +142,23 @@
     >
       <Icon name="plus" class="size-3" />
     </button>
+  </div>
+
+  <div class="flex flex-col gap-1 border-t border-pod-border/50 pt-1">
+    <span class="text-muted-foreground"><Copy id="sidebar.stats.memory_label" /></span>
+    <div class="scroll-quiet flex max-h-14 flex-wrap gap-1 overflow-y-auto">
+      {#each memoryHostChoices as host (host)}
+        {@const enabled = activeMemoryHosts.has(host)}
+        <button
+          type="button"
+          class="cursor-pointer rounded-sm border px-1.5 py-0.5 transition-colors {enabled
+            ? 'border-pod-border bg-accent font-medium text-foreground'
+            : 'border-transparent text-muted-foreground/70 hover:bg-background/60 hover:text-foreground'}"
+          onclick={() => void statsStore.toggleMemoryHost(host)}
+        >
+          {host}
+        </button>
+      {/each}
+    </div>
   </div>
 </div>

@@ -2770,6 +2770,18 @@ template = "No history yet, tracks commits"
 status = "approved"
 template = "{count} commits sampled"
 
+[entries."sidebar.stats.memory_label"]
+status = "approved"
+template = "Memory"
+
+[entries."sidebar.stats.ram_label"]
+status = "approved"
+template = "RAM"
+
+[entries."sidebar.stats.swap_label"]
+status = "approved"
+template = "Swap"
+
 [entries."agents.switcher.title"]
 status = "approved"
 template = "Quick switch"

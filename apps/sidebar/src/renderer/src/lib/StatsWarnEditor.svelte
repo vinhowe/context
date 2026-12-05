@@ -9,7 +9,11 @@
 
   const target = $derived(statsStore.editingTarget ?? "default");
   const isDefault = $derived(target === "default");
-  const targetMachine = $derived(isDefault ? null : (statsStore.disks.find((d) => d.id === target) ?? null));
+  const targetMachine = $derived(
+    isDefault
+      ? null
+      : (statsStore.disks.find((d) => d.id === target) ?? statsStore.memories.find((m) => m.id === target) ?? null),
+  );
   const hasOverride = $derived(!isDefault && Boolean(statsStore.config.overrides[target]));
   const activeRule = $derived<WarnRule>(
     isDefault ? statsStore.config.defaultWarn : ruleForMachine(statsStore.config, target),

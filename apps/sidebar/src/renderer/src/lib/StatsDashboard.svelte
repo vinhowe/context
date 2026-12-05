@@ -15,6 +15,7 @@
     warnRuleAsUsedPct,
     type DiskMachine,
     type DiskSeverity,
+    type MemoryMachine,
     type SlocReport,
   } from "$shared/stats";
   import { copyPlain } from "./copy";
@@ -33,10 +34,12 @@
   });
 
   const slocs = $derived(statsStore.slocs);
-  const maxCompactDisks = $derived(Math.max(1, COMPACT_MAX_TILES - slocs.length));
+  const memories = $derived(statsStore.memories);
+  const reservedCompact = $derived(slocs.length + memories.length);
+  const maxCompactDisks = $derived(Math.max(1, COMPACT_MAX_TILES - reservedCompact));
   const visibleDisks = $derived(statsStore.expanded ? statsStore.disks : statsStore.disks.slice(0, maxCompactDisks));
   const hiddenCount = $derived(statsStore.expanded ? 0 : Math.max(0, statsStore.disks.length - maxCompactDisks));
-  const tileCount = $derived(visibleDisks.length + slocs.length);
+  const tileCount = $derived(visibleDisks.length + memories.length + slocs.length);
   const gridCols = $derived(Math.max(1, Math.min(tileCount, statsStore.expanded ? 3 : 5)));
 
   function tileTone(sev: DiskSeverity): "neutral" | "warn" | "critical" {
@@ -45,9 +48,9 @@
     return "neutral";
   }
 
-  function diskValue(disk: DiskMachine): string {
-    if (disk.status === "offline") return copyPlain("sidebar.stats.offline");
-    return formatGb(disk.availGb);
+  function diskValue(machine: { status: string; availGb: number }): string {
+    if (machine.status === "offline") return copyPlain("sidebar.stats.offline");
+    return formatGb(machine.availGb);
   }
 
   function diskAriaLabel(disk: DiskMachine): string {
@@ -56,12 +59,17 @@
     return `${place}, ${formatGb(disk.availGb)} free of ${formatGb(disk.totalGb)}, ${Math.round(disk.usedPct)}%`;
   }
 
+  function memoryAriaLabel(mem: MemoryMachine): string {
+    if (mem.status === "offline") return `${mem.label}, ${mem.error ?? copyPlain("sidebar.stats.offline")}`;
+    return `${mem.label}, ${formatGb(mem.availGb)} free of ${formatGb(mem.totalGb)}, ${Math.round(mem.usedPct)}%`;
+  }
+
   function slocAriaLabel(sloc: SlocReport): string {
     return `${sloc.repo}, ${formatSloc(sloc.total)} lines across ${sloc.files} files`;
   }
 
-  function sparkValues(disk: DiskMachine): number[] {
-    return disk.samples.length > 0 ? disk.samples.map((s) => s.usedPct) : [disk.usedPct];
+  function sparkValues(machine: { samples: readonly { usedPct: number }[]; usedPct: number }): number[] {
+    return machine.samples.length > 0 ? machine.samples.map((s) => s.usedPct) : [machine.usedPct];
   }
 
   function editMachine(id: string): void {
@@ -75,7 +83,7 @@
 
 <aside aria-label={copyPlain("sidebar.stats.title")} data-stats-dashboard class="shrink-0 px-2 pb-2 select-none">
   <div data-surface="pod" class="surface-pod rounded-pod border p-1.5">
-    {#if statsStore.disks.length === 0 && slocs.length === 0}
+    {#if statsStore.disks.length === 0 && memories.length === 0 && slocs.length === 0}
       <div class="flex h-6 items-center justify-between px-1.5 text-2xs text-muted-foreground/80">
         <span><Copy id="sidebar.stats.scanning" /></span>
         <Tooltip label={copyPlain("sidebar.stats.refresh_title")} side="top" align="end">
@@ -115,6 +123,31 @@
           >
             {#snippet tooltipBody()}
               <StatTooltipBody {disk} config={statsStore.config} />
+            {/snippet}
+          </StatTile>
+        {/each}
+
+        {#each memories as memory (memory.id)}
+          {@const sev = evaluateDiskSeverity(memory, statsStore.config)}
+          {@const rule = ruleForMachine(statsStore.config, memory.id)}
+          {@const warnPct = warnRuleAsUsedPct(rule, memory.totalGb)}
+          {@const vals = sparkValues(memory)}
+          {@const range = diskSparkRange(vals, warnPct)}
+          <StatTile
+            label={memory.label}
+            value={diskValue(memory)}
+            ariaLabel={memoryAriaLabel(memory)}
+            values={vals}
+            min={range.min}
+            max={range.max}
+            threshold={memory.status === "offline" ? null : warnPct}
+            tone={tileTone(sev)}
+            compact={!statsStore.expanded}
+            active={statsStore.editingTarget === memory.id}
+            onclick={() => editMachine(memory.id)}
+          >
+            {#snippet tooltipBody()}
+              <StatTooltipBody {memory} config={statsStore.config} />
             {/snippet}
           </StatTile>
         {/each}

@@ -7,6 +7,7 @@ import {
   repoTargetId,
   type DiskMachine,
   type DiskTargetConfig,
+  type MemoryMachine,
   type RepoTargetConfig,
   type SlocReport,
   type StatsConfig,
@@ -26,6 +27,7 @@ function readExpanded(): boolean {
 
 class StatsStore {
   disks = $state<DiskMachine[]>([]);
+  memories = $state<MemoryMachine[]>([]);
   availableHosts = $state<string[]>([]);
   slocs = $state<SlocReport[]>([]);
   config = $state<StatsConfig>({
@@ -33,6 +35,7 @@ class StatsStore {
     overrides: {},
     targets: [],
     repos: [],
+    memoryHosts: [],
   });
   polling = $state(false);
   /** false: ultra-compact 5-col value+sparkline grid (names in tooltip); true: expanded 3-col labeled grid. */
@@ -52,6 +55,7 @@ class StatsStore {
 
   apply(snap: StatsSnapshot): void {
     this.disks = snap.disks;
+    this.memories = snap.memories;
     this.availableHosts = snap.availableHosts;
     this.slocs = snap.slocs;
     this.config = snap.config;
@@ -79,6 +83,7 @@ class StatsStore {
     const srcOverrides = patch.overrides ?? this.config.overrides;
     const srcTargets = patch.targets ?? this.config.targets;
     const srcRepos = patch.repos ?? this.config.repos;
+    const srcMemoryHosts = patch.memoryHosts ?? this.config.memoryHosts;
     const overrides: Record<string, WarnRule> = {};
     for (const [k, v] of Object.entries(srcOverrides)) {
       overrides[k] = { unit: v.unit, value: v.value };
@@ -94,6 +99,7 @@ class StatsStore {
       overrides,
       targets,
       repos,
+      memoryHosts: [...srcMemoryHosts],
     };
   }
 
@@ -106,6 +112,17 @@ class StatsStore {
     if (rule !== null) entries.push([machineId, { unit: rule.unit, value: rule.value }]);
     const overrides = Object.fromEntries(entries) as Record<string, WarnRule>;
     this.apply(await window.sidebar.statsSetConfig(this.plainConfig({ overrides })));
+  }
+
+  /** Opt a host's RAM + swap tile in or out. */
+  async toggleMemoryHost(host: string): Promise<void> {
+    const cleanHost = host.trim();
+    if (!cleanHost) return;
+    const enabled = this.config.memoryHosts.includes(cleanHost);
+    const memoryHosts = enabled
+      ? this.config.memoryHosts.filter((h) => h !== cleanHost)
+      : [...this.config.memoryHosts, cleanHost];
+    this.apply(await window.sidebar.statsSetConfig(this.plainConfig({ memoryHosts })));
   }
 
   /** Opt a host in (adds `/` target) or opt it out (removes all targets for that host). */

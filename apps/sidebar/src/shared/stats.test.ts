@@ -7,6 +7,8 @@ import {
   evaluateDiskSeverity,
   formatGb,
   formatSloc,
+  memoryTargetId,
+  memoryTargetLabel,
   recordBucketedSample,
   recordCommitSlocSample,
   repoTargetId,
@@ -21,6 +23,7 @@ import {
   classifySourceFile,
   countSourceLines,
   parseDfOutput,
+  parseMemOutput,
   parseMultiMountProbe,
   parseSshConfigText,
 } from "./stats-parse";
@@ -72,6 +75,65 @@ describe("df and ssh parsers", () => {
     expect(formatGb(parsed?.mounts["/mnt/pccfs2"]?.availGb ?? 0)).toBe("3.4TB");
   });
 
+  it("parses Linux /proc/meminfo including swap", () => {
+    const out = [
+      "MemTotal:       16174364 kB",
+      "MemFree:         5506364 kB",
+      "MemAvailable:    7402820 kB",
+      "SwapTotal:      16777208 kB",
+      "SwapFree:        8572128 kB",
+    ].join("\n");
+    const parsed = parseMemOutput(out);
+    expect(parsed).not.toBeNull();
+    expect(parsed?.ramTotalGb).toBeCloseTo(15.43, 1);
+    expect(parsed?.ramAvailGb).toBeCloseTo(7.06, 1);
+    expect(parsed?.swapTotalGb).toBeCloseTo(16.0, 1);
+    expect(parsed?.swapFreeGb).toBeCloseTo(8.18, 1);
+    expect(parsed?.totalGb).toBeCloseTo(31.43, 1);
+    expect(parsed?.availGb).toBeCloseTo(15.24, 1);
+    expect(parsed?.usedPct).toBeCloseTo(51.5, 1);
+  });
+
+  it("parses macOS hw.memsize + vm.swapusage + vm_stat including swap", () => {
+    const out = [
+      "MEMSIZE:17179869184",
+      "SWAP:total = 12288.00M  used = 10722.50M  free = 1565.50M  (encrypted)",
+      "Mach Virtual Memory Statistics: (page size of 16384 bytes)",
+      "Pages free:                                     6042.",
+      "Pages active:                                 193833.",
+      "Pages inactive:                               184586.",
+      "Pages wired down:                             371616.",
+      "Pages purgeable:                                1914.",
+      "Anonymous pages:                              241462.",
+      "Pages occupied by compressor:                 229296.",
+    ].join("\n");
+    const parsed = parseMemOutput(out);
+    expect(parsed).not.toBeNull();
+    expect(parsed?.ramTotalGb).toBeCloseTo(16.0, 1);
+    expect(parsed?.ramAvailGb).toBeCloseTo(3.18, 1);
+    expect(parsed?.swapTotalGb).toBeCloseTo(12.0, 1);
+    expect(parsed?.swapFreeGb).toBeCloseTo(1.53, 1);
+    expect(parsed?.totalGb).toBeCloseTo(28.0, 1);
+    expect(parsed?.availGb).toBeCloseTo(4.71, 1);
+  });
+
+  it("parses memory-only and combined mount+memory SSH probes", () => {
+    const out = [
+      "neutron",
+      "===MEM",
+      "MemTotal:       16777216 kB",
+      "MemAvailable:    8388608 kB",
+      "SwapTotal:       8388608 kB",
+      "SwapFree:        4194304 kB",
+    ].join("\n");
+    const parsed = parseMultiMountProbe(out);
+    expect(parsed?.hostname).toBe("neutron");
+    expect(parsed?.mounts).toEqual({});
+    expect(parsed?.memory?.totalGb).toBe(24);
+    expect(parsed?.memory?.availGb).toBe(12);
+    expect(parsed?.memory?.usedPct).toBe(50);
+  });
+
   it("extracts concrete Host aliases and Include entries from ssh config", () => {
     const cfg = `
       Include ~/.ssh/extra.conf
@@ -99,6 +161,7 @@ describe("warning rules, bucketed history, and sparkline math", () => {
       },
       targets: [],
       repos: [],
+      memoryHosts: [],
     };
     expect(evaluateDiskSeverity(makeMachine({ id: "ok", usedPct: 70 }), cfg)).toBe("ok");
     expect(evaluateDiskSeverity(makeMachine({ id: "hot", usedPct: 88 }), cfg)).toBe("warn");
@@ -149,17 +212,22 @@ describe("warning rules, bucketed history, and sparkline math", () => {
         { host: "neutron", path: "~/dev/note-agent/" },
         { host: "neutron", path: "relative/unsafe" },
       ],
+      memoryHosts: ["local", "neutron", "neutron", "bad;host"],
     });
     expect(clean.defaultWarn).toEqual({ unit: "gb", value: 1 });
     expect(clean.overrides.neutron).toEqual({ unit: "pct", value: 99 });
     expect(clean.targets).toEqual([{ host: "dw-2-2", mount: "/mnt/pccfs2" }]);
     expect(clean.repos).toEqual([{ host: "neutron", path: "~/dev/note-agent" }]);
+    expect(clean.memoryHosts).toEqual(["local", "neutron"]);
     expect(DEFAULT_STATS_CONFIG.targets).toEqual([]);
     expect(DEFAULT_STATS_CONFIG.repos).toEqual([]);
+    expect(DEFAULT_STATS_CONFIG.memoryHosts).toEqual([]);
     expect(diskTargetId("dw-2-2", "/mnt/pccfs2")).toBe("dw-2-2:/mnt/pccfs2");
     expect(diskTargetLabel("dw-2-2", "/mnt/pccfs2")).toBe("pccfs2");
     expect(repoTargetId("neutron", "~/dev/note-agent")).toBe("neutron:~/dev/note-agent");
     expect(repoTargetLabel("~/dev/note-agent")).toBe("note-agent");
+    expect(memoryTargetId("neutron")).toBe("mem:neutron");
+    expect(memoryTargetLabel("local", "photon")).toBe("photon mem");
   });
 
   it("sorts local first, neutron second, then warnings before healthy", () => {

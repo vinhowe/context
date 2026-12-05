@@ -30,12 +30,14 @@ export interface RepoTargetConfig {
 export interface StatsConfig {
   /** Fallback rule for machines without an explicit per-target override. */
   defaultWarn: WarnRule;
-  /** Optional per-target overrides keyed by target id ("local", "neutron", "dw-2-2:/mnt/pccfs2"). */
+  /** Optional per-target overrides keyed by target id ("local", "neutron", "dw-2-2:/mnt/pccfs2", "mem:neutron"). */
   overrides: Record<string, WarnRule>;
   /** Explicit allowlist of remote (and extra local) (host, mount) disk targets to poll. */
   targets: DiskTargetConfig[];
   /** Explicit allowlist of git repositories (local or SSH) to track SLOC on commit changes. */
   repos: RepoTargetConfig[];
+  /** Explicit allowlist of hosts ("local" or SSH alias) to track RAM + swap headroom. */
+  memoryHosts: string[];
 }
 
 export interface DiskSample {
@@ -47,24 +49,43 @@ export interface DiskSample {
   totalGb: number;
 }
 
-export interface DiskMachine {
-  /** Stable id: "local" or SSH alias for "/", or "<host>:<mount>" for non-root mounts. */
+export interface MemorySample {
+  /** Unix ms timestamp. */
+  at: number;
+  /** 0..100 percentage of combined RAM + swap used. */
+  usedPct: number;
+  availGb: number;
+  totalGb: number;
+  ramAvailGb: number;
+  swapFreeGb: number;
+}
+
+export interface StatMachineBase {
   id: string;
-  /** Host identifier ("local" or SSH alias). */
   host: string;
-  /** Mountpoint path ("/" or e.g. "/mnt/pccfs2"). */
-  mount: string;
   label: string;
   local: boolean;
-  /** Canonical remote hostname used for deduplication. */
   hostname?: string;
   status: "ok" | "offline" | "loading";
   error?: string;
   usedPct: number;
   availGb: number;
   totalGb: number;
-  samples: DiskSample[];
   updatedAt: number;
+}
+
+export interface DiskMachine extends StatMachineBase {
+  /** Mountpoint path ("/" or e.g. "/mnt/pccfs2"). */
+  mount: string;
+  samples: DiskSample[];
+}
+
+export interface MemoryMachine extends StatMachineBase {
+  ramTotalGb: number;
+  ramAvailGb: number;
+  swapTotalGb: number;
+  swapFreeGb: number;
+  samples: MemorySample[];
 }
 
 export interface SlocLang {
@@ -100,6 +121,7 @@ export interface SlocReport {
 
 export interface StatsSnapshot {
   disks: DiskMachine[];
+  memories: MemoryMachine[];
   slocs: SlocReport[];
   config: StatsConfig;
   /** SSH host aliases read locally from `~/.ssh/config` (plus any configured custom hosts). */
@@ -114,6 +136,7 @@ export const DEFAULT_STATS_CONFIG: StatsConfig = {
   overrides: {},
   targets: [],
   repos: [],
+  memoryHosts: [],
 };
 
 /** 30-minute time buckets × 48 = 24 hours of disk history, with the current bucket updated live. */
@@ -156,6 +179,15 @@ export function diskTargetId(host: string, mount: string): string {
 
 export function repoTargetId(host: string, repoPath: string): string {
   return `${host}:${normalizeRepoPath(repoPath)}`;
+}
+
+export function memoryTargetId(host: string): string {
+  return `mem:${host}`;
+}
+
+export function memoryTargetLabel(host: string, localName?: string): string {
+  const base = host === "local" ? (localName ?? "local") : host;
+  return `${base} mem`;
 }
 
 export function diskTargetLabel(host: string, mount: string, custom?: string): string {
@@ -211,8 +243,10 @@ export function warnRuleAsUsedPct(rule: WarnRule, totalGb: number): number | nul
   return clamp((1 - rule.value / totalGb) * 100, 0, 100);
 }
 
-/** Evaluate whether a disk breaches its configured warning point (or critical >=95% / <5 GB). */
-export function evaluateDiskSeverity(machine: DiskMachine, config: StatsConfig): DiskSeverity {
+export type SeverityTarget = Pick<DiskMachine, "id" | "status" | "usedPct" | "availGb">;
+
+/** Evaluate whether a disk or memory tile breaches its configured warning point (or critical >=95% / <35% rule). */
+export function evaluateDiskSeverity(machine: SeverityTarget, config: StatsConfig): DiskSeverity {
   if (machine.status === "offline") return "offline";
   if (machine.status === "loading") return "ok";
   const rule = ruleForMachine(config, machine.id);
@@ -272,11 +306,32 @@ function dedupeById<T>(items: readonly T[], idOf: (item: T) => string): T[] {
   return out;
 }
 
+function sanitizeMemoryHosts(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const hosts = raw
+    .filter((x): x is string => typeof x === "string")
+    .map((h) => h.trim())
+    .filter(isValidHost);
+  return dedupeById(hosts, (h) => h);
+}
+
 export function sanitizeStatsConfig(raw: unknown): StatsConfig {
   if (!raw || typeof raw !== "object") {
-    return { defaultWarn: { ...DEFAULT_STATS_CONFIG.defaultWarn }, overrides: {}, targets: [], repos: [] };
+    return {
+      defaultWarn: { ...DEFAULT_STATS_CONFIG.defaultWarn },
+      overrides: {},
+      targets: [],
+      repos: [],
+      memoryHosts: [],
+    };
   }
-  const obj = raw as { defaultWarn?: unknown; overrides?: unknown; targets?: unknown; repos?: unknown };
+  const obj = raw as {
+    defaultWarn?: unknown;
+    overrides?: unknown;
+    targets?: unknown;
+    repos?: unknown;
+    memoryHosts?: unknown;
+  };
   const defaultWarn = sanitizeWarnRule(obj.defaultWarn, DEFAULT_STATS_CONFIG.defaultWarn);
   const overrides: Record<string, WarnRule> = {};
   if (obj.overrides && typeof obj.overrides === "object") {
@@ -297,7 +352,8 @@ export function sanitizeStatsConfig(raw: unknown): StatsConfig {
         (r) => repoTargetId(r.host, r.path),
       )
     : [];
-  return { defaultWarn, overrides, targets, repos };
+  const memoryHosts = sanitizeMemoryHosts(obj.memoryHosts);
+  return { defaultWarn, overrides, targets, repos, memoryHosts };
 }
 
 export function formatGb(gb: number): string {
@@ -369,11 +425,12 @@ export function buildSparkline(
 }
 
 /** Sort machines: local first, neutron second, then highest severity / usedPct. */
-export function sortDiskMachines(machines: readonly DiskMachine[], config: StatsConfig): DiskMachine[] {
+export function sortDiskMachines<T extends StatMachineBase>(machines: readonly T[], config: StatsConfig): T[] {
   const severityRank: Record<DiskSeverity, number> = { critical: 0, warn: 1, offline: 2, ok: 3 };
+  const isNeutron = (m: StatMachineBase): boolean => m.host === "neutron" || m.id === "neutron";
   return [...machines].sort((a, b) => {
     if (a.local !== b.local) return a.local ? -1 : 1;
-    if ((a.id === "neutron") !== (b.id === "neutron")) return a.id === "neutron" ? -1 : 1;
+    if (isNeutron(a) !== isNeutron(b)) return isNeutron(a) ? -1 : 1;
     const sa = severityRank[evaluateDiskSeverity(a, config)];
     const sb = severityRank[evaluateDiskSeverity(b, config)];
     if (sa !== sb) return sa - sb;
