@@ -1,31 +1,16 @@
 // The hub's HTTP side, for scripts and agents (and asset transfer for devices), and link previews
 // (GET /preview?url=, POST /preview: previews.ts).
-import { createReadStream, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { IssueStore } from "@context/issues";
 import type { DeploymentTracker } from "./deployments.ts";
 import { handleIssuesHttp } from "./issues.ts";
 import { ASSET_NAME } from "./protocol.ts";
 import type { Previews, Said } from "./previews.ts";
-import { pipeFileStream } from "./range.ts";
+import { handleAssetRoute } from "./range.ts";
 import type { AssetStore, EventStore } from "./store.ts";
 import type { TailscaleResolver } from "./tailscale.ts";
 
 export const MAX_BODY = 50 * 1024 * 1024;
-const TYPES: Partial<Record<string, string>> = {
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  gif: "image/gif",
-  webp: "image/webp",
-  avif: "image/avif",
-  heic: "image/heic",
-  heif: "image/heif",
-  jxl: "image/jxl",
-  tiff: "image/tiff",
-  ico: "image/x-icon",
-  svg: "image/svg+xml",
-};
 
 export interface HttpContext {
   events: EventStore;
@@ -77,27 +62,6 @@ function body(req: IncomingMessage): Promise<Buffer> {
       if (!req.complete) fail(new Error("request aborted"));
     });
   });
-}
-
-async function asset(ctx: HttpContext, req: IncomingMessage, res: ServerResponse, name: string): Promise<void> {
-  if (req.method === "PUT") {
-    const ok = ctx.assets.put(name, await body(req));
-    json(res, ok ? 201 : 400, ok ? { ok: true } : { error: "hash mismatch" });
-    return;
-  }
-  if (req.method !== "GET" && req.method !== "HEAD") {
-    json(res, 405, { error: "method" });
-    return;
-  }
-  if (!ctx.assets.has(name)) {
-    json(res, 404, { error: "no such asset" });
-    return;
-  }
-  const path = ctx.assets.path(name);
-  const type = TYPES[name.slice(name.lastIndexOf(".") + 1).toLowerCase()] ?? "application/octet-stream";
-  res.writeHead(200, { "content-type": type, "content-length": statSync(path).size });
-  if (req.method === "HEAD") return void res.end();
-  pipeFileStream(createReadStream(path), res);
 }
 
 async function postEvents(ctx: HttpContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -173,12 +137,12 @@ async function handle(ctx: HttpContext, req: IncomingMessage, res: ServerRespons
   )
     return;
   if (url.pathname.startsWith("/assets/")) {
-    const name = url.pathname.slice("/assets/".length);
-    if (!ASSET_NAME.test(name)) {
-      json(res, 404, { error: "not found" });
-      return;
-    }
-    return asset(ctx, req, res, name);
+    return handleAssetRoute(req, res, {
+      assets: ctx.assets,
+      name: url.pathname.slice("/assets/".length),
+      validName: ASSET_NAME,
+      readBody: () => body(req),
+    });
   }
   const route = ROUTES[`${req.method ?? "GET"} ${url.pathname}`];
   if (route) await route(ctx, req, res, url);

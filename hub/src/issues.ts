@@ -7,9 +7,9 @@
 // Completely separate from hub.db (personal notes) and personal AssetStore.
 import { watch, type FSWatcher } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { assetMimeType, ISSUE_ASSET_NAME, type IssueStore } from "@context/issues";
+import { ISSUE_ASSET_NAME, type IssueStore } from "@context/issues";
 import type { DeploymentRecord, DeploymentTracker, ViewerBuildHint } from "./deployments.ts";
-import { serveFileWithRange } from "./range.ts";
+import { handleAssetRoute } from "./range.ts";
 import { normalizeOpDevice, type TailscaleResolver } from "./tailscale.ts";
 
 export interface IssuesHttpContext {
@@ -193,42 +193,6 @@ function sendJson(res: ServerResponse, code: number, payload: unknown): void {
   res.end(JSON.stringify(payload));
 }
 
-function serveIssueAsset(store: IssueStore, name: string, req: IncomingMessage, res: ServerResponse): void {
-  if (!store.assets.has(name)) {
-    sendJson(res, 404, { error: "no such asset" });
-    return;
-  }
-  const ext = name.slice(name.lastIndexOf(".") + 1);
-  serveFileWithRange(req, res, {
-    path: store.assets.path(name),
-    contentType: assetMimeType(ext),
-    headers: CORS_HEADERS,
-  });
-}
-
-async function handleIssueAsset(
-  store: IssueStore,
-  req: IncomingMessage,
-  res: ServerResponse,
-  readBody: () => Promise<Buffer>,
-): Promise<void> {
-  const name = new URL(req.url ?? "/", "http://hub").pathname.slice("/issues/assets/".length);
-  if (!ISSUE_ASSET_NAME.test(name)) {
-    sendJson(res, 404, { error: "not found" });
-    return;
-  }
-  if (req.method === "PUT") {
-    const ok = store.assets.put(name, await readBody());
-    sendJson(res, ok ? 201 : 400, ok ? { ok: true } : { error: "hash mismatch" });
-    return;
-  }
-  if (req.method === "GET" || req.method === "HEAD") {
-    serveIssueAsset(store, name, req, res);
-    return;
-  }
-  sendJson(res, 405, { error: "method" });
-}
-
 async function postOps(
   ctx: IssuesHttpContext,
   req: IncomingMessage,
@@ -394,7 +358,13 @@ export async function handleIssuesHttp(
     return true;
   }
   if (url.pathname.startsWith("/issues/assets/")) {
-    await handleIssueAsset(ctx.store, req, res, readBody);
+    await handleAssetRoute(req, res, {
+      assets: ctx.store.assets,
+      name: url.pathname.slice("/issues/assets/".length),
+      validName: ISSUE_ASSET_NAME,
+      readBody,
+      headers: CORS_HEADERS,
+    });
     return true;
   }
   await dispatchIssuesRoute(ctx, req, res, readBody);

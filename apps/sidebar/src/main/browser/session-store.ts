@@ -1,8 +1,9 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { readJson, writeJson } from "../files.js";
 
 const SESSION_FILE = "browser-tabs.json";
 const MAX_CLOSED = 25;
+const EMPTY_SESSION: SavedBrowserSession = { tabs: [], activeIndex: -1 };
 
 export interface SavedTabRecord {
   readonly url: string;
@@ -22,33 +23,24 @@ function isSavedTab(value: unknown): value is SavedTabRecord {
 }
 
 export function loadSavedSession(userDataDir: string): SavedBrowserSession {
-  const path = join(userDataDir, SESSION_FILE);
-  if (!existsSync(path)) return { tabs: [], activeIndex: -1 };
-  try {
-    const parsed = JSON.parse(readFileSync(path, "utf8")) as { tabs?: unknown; activeIndex?: unknown };
+  return readJson(join(userDataDir, SESSION_FILE), EMPTY_SESSION, (raw) => {
+    const parsed = (typeof raw === "object" && raw !== null ? raw : {}) as { tabs?: unknown; activeIndex?: unknown };
     const tabs = Array.isArray(parsed.tabs) ? parsed.tabs.filter(isSavedTab) : [];
     const rawIdx = typeof parsed.activeIndex === "number" ? parsed.activeIndex : 0;
     const activeIndex = tabs.length === 0 ? -1 : Math.max(0, Math.min(rawIdx, tabs.length - 1));
     return { tabs, activeIndex };
-  } catch {
-    return { tabs: [], activeIndex: -1 };
-  }
+  });
 }
 
 export function saveBrowserSession(userDataDir: string, session: SavedBrowserSession): void {
-  try {
-    mkdirSync(userDataDir, { recursive: true });
-    writeFileSync(join(userDataDir, SESSION_FILE), JSON.stringify(session, null, 2) + "\n", "utf8");
-  } catch {
-    /* ignore transient write errors */
-  }
+  writeJson(join(userDataDir, SESSION_FILE), session, { pretty: true });
 }
 
 /** Tracks debounced tab persistence and a bounded recently-closed stack for Cmd+Shift+T. */
 export class BrowserSessionStore {
   private readonly closed: SavedTabRecord[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
-  private latest: SavedBrowserSession = { tabs: [], activeIndex: -1 };
+  private latest: SavedBrowserSession = EMPTY_SESSION;
 
   constructor(private readonly userDataDir: string) {}
 

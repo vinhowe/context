@@ -13,15 +13,10 @@ import type { Ev } from "../shared/model";
 import { dayOf } from "../shared/plan";
 import { outcomesOf } from "./outcomes";
 import { printEvents, printUsage } from "./print";
-import { fetchFrom, parseUsage, readEvents, readFolder, type Fetched } from "./source";
+import { fetchFrom, option, parseUsage, readEvents, readFolder, type Fetched } from "./source";
 import { summarize } from "./summary";
 
 const HUB_EVENTS = join(homedir(), ".local/share/context-hub/hub.db");
-
-function option(argv: string[], name: string): string | undefined {
-  const i = argv.indexOf(name);
-  return i >= 0 ? argv[i + 1] : undefined;
-}
 
 /** `where`: the device, or the folder the counts were read from. */
 function usagePart(got: Fetched, where: string, all: boolean): string[] {

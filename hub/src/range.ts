@@ -1,6 +1,8 @@
-// Single-range HTTP byte serving (`206 Partial Content` / `416`) for issue media playback.
+// Single-range HTTP byte serving (`206 Partial Content` / `416`) and shared content-addressed
+// asset route handling for personal `/assets/*` and isolated `/issues/assets/*`.
 import { createReadStream, statSync, type ReadStream } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { assetMimeType } from "@context/issues";
 
 export interface ByteRange {
   start: number;
@@ -33,7 +35,7 @@ export function parseByteRange(header: string | undefined, size: number): ByteRa
   return rawStart ? parseBoundedRange(rawStart, rawEnd, size) : parseSuffixRange(rawEnd, size);
 }
 
-export interface ServeFileOptions {
+interface ServeFileOptions {
   path: string;
   contentType: string;
   headers?: Record<string, string>;
@@ -56,7 +58,7 @@ export function pipeFileStream(stream: ReadStream, res: ServerResponse): void {
 }
 
 /** Stream a file over HTTP with `Accept-Ranges: bytes` and RFC 9110 `Range` support. */
-export function serveFileWithRange(req: IncomingMessage, res: ServerResponse, opts: ServeFileOptions): void {
+function serveFileWithRange(req: IncomingMessage, res: ServerResponse, opts: ServeFileOptions): void {
   const size = statSync(opts.path).size;
   const baseHeaders: Record<string, string | number> = {
     ...opts.headers,
@@ -87,4 +89,55 @@ export function serveFileWithRange(req: IncomingMessage, res: ServerResponse, op
   res.writeHead(200, { ...baseHeaders, "content-length": size });
   if (req.method === "HEAD") return void res.end();
   pipeFileStream(createReadStream(opts.path), res);
+}
+
+interface AssetRouteOptions {
+  readonly assets: {
+    has(name: string): boolean;
+    path(name: string): string;
+    put(name: string, bytes: Buffer): boolean;
+  };
+  readonly name: string;
+  readonly validName: RegExp;
+  readonly readBody: () => Promise<Buffer>;
+  readonly headers?: Record<string, string>;
+}
+
+const assetContentType = (name: string): string => {
+  const ext = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
+  return ext === "ico" ? "image/x-icon" : assetMimeType(ext);
+};
+
+/** Shared PUT/GET/HEAD handler for content-addressed asset stores. */
+export async function handleAssetRoute(
+  req: IncomingMessage,
+  res: ServerResponse,
+  opts: AssetRouteOptions,
+): Promise<void> {
+  const send = (code: number, payload: unknown): void => {
+    res.writeHead(code, { ...opts.headers, "content-type": "application/json" });
+    res.end(JSON.stringify(payload));
+  };
+  if (!opts.validName.test(opts.name)) {
+    send(404, { error: "not found" });
+    return;
+  }
+  if (req.method === "PUT") {
+    if (opts.assets.put(opts.name, await opts.readBody())) send(201, { ok: true });
+    else send(400, { error: "hash mismatch" });
+    return;
+  }
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    send(405, { error: "method" });
+    return;
+  }
+  if (!opts.assets.has(opts.name)) {
+    send(404, { error: "no such asset" });
+    return;
+  }
+  serveFileWithRange(req, res, {
+    path: opts.assets.path(opts.name),
+    contentType: assetContentType(opts.name),
+    ...(opts.headers ? { headers: opts.headers } : {}),
+  });
 }

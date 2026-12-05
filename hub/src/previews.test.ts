@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Fetched, Fetcher } from "./pagefetch.ts";
-import { metaOfPage } from "./pagemeta.ts";
+import { iconOfPage, metaOfPage, titleOfPage } from "./pagemeta.ts";
 import { Previews } from "./previews.ts";
 import { AssetStore } from "./store.ts";
 
@@ -78,5 +78,11 @@ describe("link previews", () => {
       site: "arXiv",
       icon: "https://arxiv.org/favicon.png",
     });
+    expect(titleOfPage("<head><title>\n  Tom &amp; Jerry&#39;s   page </title></head>")).toBe("Tom & Jerry's page");
+    expect(titleOfPage(`<meta name='twitter:title' content='Tweeted'>`)).toBe("Tweeted");
+    expect(titleOfPage("<p>no title</p>")).toBeUndefined();
+    expect(iconOfPage(`<link rel="stylesheet" href="s.css">`, "https://ex.example/a/b")).toBe(
+      "https://ex.example/favicon.ico",
+    );
   });
 });

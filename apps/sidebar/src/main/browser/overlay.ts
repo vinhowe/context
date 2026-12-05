@@ -23,20 +23,22 @@ export interface OverlayHostDeps {
   readonly onCertRevoke: (host: string) => void;
 }
 
-interface PendingBasicAuth {
-  readonly id: string;
-  readonly resolve: (creds: { username: string; password: string } | null) => void;
+interface PromptResults {
+  auth: { username: string; password: string } | null;
+  media: DisplayMediaPick | null;
+  perm: { decision: BrowserPermissionDecision; remember: boolean };
 }
 
-interface PendingDisplayMedia {
-  readonly id: string;
-  readonly resolve: (pick: DisplayMediaPick | null) => void;
-}
+type PromptKind = keyof PromptResults;
 
-interface PendingPermission {
-  readonly id: string;
-  readonly resolve: (res: { decision: BrowserPermissionDecision; remember: boolean }) => void;
-}
+type PendingPrompt = {
+  [K in PromptKind]: {
+    readonly kind: K;
+    readonly id: string;
+    readonly resolve: (value: PromptResults[K]) => void;
+    readonly cancel: () => void;
+  };
+}[PromptKind];
 
 const DEFAULT_PERMISSION_ANCHOR: OverlayRect = { x: 256, y: 40, width: 28, height: 28 };
 
@@ -44,9 +46,7 @@ const DEFAULT_PERMISSION_ANCHOR: OverlayRect = { x: 256, y: 40, width: 28, heigh
 export class BrowserOverlayHost {
   private spec: BrowserOverlaySpec = { kind: "none" };
   private seq = 0;
-  private pendingAuth: PendingBasicAuth | null = null;
-  private pendingMedia: PendingDisplayMedia | null = null;
-  private pendingPermission: PendingPermission | null = null;
+  private pending: PendingPrompt | null = null;
 
   constructor(private readonly deps: OverlayHostDeps) {}
 
@@ -55,74 +55,59 @@ export class BrowserOverlayHost {
   }
 
   openAnchored(kind: "downloads" | "site-info", anchor: OverlayRect): void {
-    if (this.spec.kind === kind) {
-      this.close();
-      return;
-    }
-    if (kind === "downloads") {
-      this.show({ kind: "downloads", anchor }, true);
-      return;
-    }
+    if (this.spec.kind === kind) return this.close();
+    if (kind === "downloads") return this.show({ kind: "downloads", anchor }, true);
     const info = this.deps.getSiteInfo();
-    if (!info) return;
-    this.show({ kind: "site-info", anchor, info }, true);
+    if (info) this.show({ kind: "site-info", anchor, info }, true);
   }
 
-  requestBasicAuth(host: string, realm: string): Promise<{ username: string; password: string } | null> {
-    this.cancelPending();
-    const requestId = `auth-${++this.seq}`;
-    return new Promise((resolve) => {
-      this.pendingAuth = { id: requestId, resolve };
-      this.show({ kind: "basic-auth", requestId, host, realm }, true);
-    });
+  requestBasicAuth(host: string, realm: string): Promise<PromptResults["auth"]> {
+    return this.requestPrompt("auth", null, (requestId) => ({ kind: "basic-auth", requestId, host, realm }));
   }
 
-  requestDisplayMedia(items: readonly DisplayMediaItem[], desktopError: string): Promise<DisplayMediaPick | null> {
-    this.cancelPending();
-    const requestId = `media-${++this.seq}`;
-    return new Promise((resolve) => {
-      this.pendingMedia = { id: requestId, resolve };
-      this.show({ kind: "display-media", requestId, items, desktopError }, true);
-    });
+  requestDisplayMedia(items: readonly DisplayMediaItem[], desktopError: string): Promise<PromptResults["media"]> {
+    return this.requestPrompt("media", null, (requestId) => ({
+      kind: "display-media",
+      requestId,
+      items,
+      desktopError,
+    }));
   }
 
   requestPermission(
     prompt: Omit<BrowserPermissionPrompt, "requestId">,
     anchor: OverlayRect = DEFAULT_PERMISSION_ANCHOR,
-  ): Promise<{ decision: BrowserPermissionDecision; remember: boolean }> {
-    this.cancelPending();
-    const requestId = `perm-${++this.seq}`;
-    return new Promise((resolve) => {
-      this.pendingPermission = { id: requestId, resolve };
-      this.show({ kind: "permission", anchor, prompt: { ...prompt, requestId } }, true);
-    });
+  ): Promise<PromptResults["perm"]> {
+    return this.requestPrompt("perm", { decision: "block", remember: false }, (requestId) => ({
+      kind: "permission",
+      anchor,
+      prompt: { ...prompt, requestId },
+    }));
   }
 
   handleAction(action: BrowserOverlayAction): void {
-    if (action.type === "dismiss") {
-      this.close();
-      return;
+    switch (action.type) {
+      case "dismiss":
+        return this.close();
+      case "basic-auth":
+        return this.settle("auth", action.requestId, { username: action.username, password: action.password });
+      case "basic-auth-cancel":
+        return this.settle("auth", action.requestId, null);
+      case "display-media":
+        return this.settle("media", action.requestId, action.pick);
+      case "permission-decide":
+        return this.settle("perm", action.requestId, { decision: action.decision, remember: action.remember });
+      case "permission-set":
+      case "cert-revoke":
+      case "download-action":
+      case "clear-downloads":
+        return this.handleSiteOrDownloadAction(action);
     }
-    if (action.type === "basic-auth" || action.type === "basic-auth-cancel") {
-      this.resolveAuth(action);
-      return;
-    }
-    if (action.type === "display-media") {
-      this.resolveMedia(action.requestId, action.pick);
-      return;
-    }
-    if (action.type === "permission-decide") {
-      this.resolvePermission(action.requestId, action.decision, action.remember);
-      return;
-    }
-    this.handleSiteOrDownloadAction(action);
   }
 
   close(): void {
     this.cancelPending();
-    if (this.spec.kind === "none") return;
-    this.spec = { kind: "none" };
-    this.deps.onStateChanged(this.spec, false);
+    if (this.spec.kind !== "none") this.show({ kind: "none" }, false);
   }
 
   dispose(): void {
@@ -130,31 +115,25 @@ export class BrowserOverlayHost {
     this.spec = { kind: "none" };
   }
 
-  private resolveAuth(action: Extract<BrowserOverlayAction, { type: "basic-auth" | "basic-auth-cancel" }>): void {
-    const pending = this.pendingAuth;
-    if (pending?.id !== action.requestId) return;
-    this.pendingAuth = null;
-    this.spec = { kind: "none" };
-    this.deps.onStateChanged(this.spec, false);
-    pending.resolve(action.type === "basic-auth" ? { username: action.username, password: action.password } : null);
+  private requestPrompt<K extends PromptKind>(
+    kind: K,
+    cancelValue: PromptResults[K],
+    makeSpec: (requestId: string) => BrowserOverlaySpec,
+  ): Promise<PromptResults[K]> {
+    this.cancelPending();
+    const id = `${kind}-${++this.seq}`;
+    return new Promise<PromptResults[K]>((resolve) => {
+      this.pending = { kind, id, resolve, cancel: () => resolve(cancelValue) } as PendingPrompt;
+      this.show(makeSpec(id), true);
+    });
   }
 
-  private resolveMedia(requestId: string, pick: DisplayMediaPick | null): void {
-    const pending = this.pendingMedia;
-    if (pending?.id !== requestId) return;
-    this.pendingMedia = null;
-    this.spec = { kind: "none" };
-    this.deps.onStateChanged(this.spec, false);
-    pending.resolve(pick);
-  }
-
-  private resolvePermission(requestId: string, decision: BrowserPermissionDecision, remember: boolean): void {
-    const pending = this.pendingPermission;
-    if (pending?.id !== requestId) return;
-    this.pendingPermission = null;
-    this.spec = { kind: "none" };
-    this.deps.onStateChanged(this.spec, false);
-    pending.resolve({ decision, remember });
+  private settle<K extends PromptKind>(kind: K, requestId: string, value: PromptResults[K]): void {
+    const pending = this.pending;
+    if (pending?.kind !== kind || pending.id !== requestId) return;
+    this.pending = null;
+    this.show({ kind: "none" }, false);
+    (pending.resolve as (v: PromptResults[K]) => void)(value);
   }
 
   private handleSiteOrDownloadAction(
@@ -163,14 +142,8 @@ export class BrowserOverlayHost {
       { type: "permission-set" | "cert-revoke" | "download-action" | "clear-downloads" }
     >,
   ): void {
-    if (action.type === "download-action") {
-      this.deps.onDownloadAction(action.id, action.action);
-      return;
-    }
-    if (action.type === "clear-downloads") {
-      this.deps.onClearDownloads();
-      return;
-    }
+    if (action.type === "download-action") return this.deps.onDownloadAction(action.id, action.action);
+    if (action.type === "clear-downloads") return this.deps.onClearDownloads();
     if (action.type === "permission-set") {
       this.deps.onPermissionSet(action.origin, action.permission, action.decision);
     } else {
@@ -178,10 +151,7 @@ export class BrowserOverlayHost {
     }
     if (this.spec.kind === "site-info") {
       const info = this.deps.getSiteInfo();
-      if (info) {
-        this.spec = { ...this.spec, info };
-        this.deps.onStateChanged(this.spec, false);
-      }
+      if (info) this.show({ ...this.spec, info }, false);
     }
   }
 
@@ -191,20 +161,9 @@ export class BrowserOverlayHost {
   }
 
   private cancelPending(): void {
-    if (this.pendingAuth) {
-      const p = this.pendingAuth;
-      this.pendingAuth = null;
-      p.resolve(null);
-    }
-    if (this.pendingMedia) {
-      const p = this.pendingMedia;
-      this.pendingMedia = null;
-      p.resolve(null);
-    }
-    if (this.pendingPermission) {
-      const p = this.pendingPermission;
-      this.pendingPermission = null;
-      p.resolve({ decision: "block", remember: false });
-    }
+    const pending = this.pending;
+    if (!pending) return;
+    this.pending = null;
+    pending.cancel();
   }
 }

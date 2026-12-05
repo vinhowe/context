@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type {
   BrowserExtensionInfo,
@@ -6,6 +6,7 @@ import type {
   ExtensionLogLevel,
   ExtensionLogSource,
 } from "../../shared/browser-ipc.js";
+import { readJson, writeJson } from "../files.js";
 
 const STORE_FILE = "browser-unpacked-extensions.json";
 const MAX_LOGS = 400;
@@ -71,12 +72,11 @@ function isDisabledRecord(value: unknown): value is DisabledExtensionRecord {
   return typeof r.id === "string" && typeof r.name === "string" && typeof r.path === "string";
 }
 
+const EMPTY_CONFIG: PersistedExtensionConfig = { unpackedPaths: [], disabled: [] };
+
 export function loadExtensionConfig(userDataDir: string): PersistedExtensionConfig {
-  const file = join(userDataDir, STORE_FILE);
-  if (!existsSync(file)) return { unpackedPaths: [], disabled: [] };
-  try {
-    const raw = JSON.parse(readFileSync(file, "utf8")) as unknown;
-    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return { unpackedPaths: [], disabled: [] };
+  return readJson(join(userDataDir, STORE_FILE), EMPTY_CONFIG, (raw) => {
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return EMPTY_CONFIG;
     const obj = raw as { unpackedPaths?: unknown; disabled?: unknown };
     const unpackedPaths = Array.isArray(obj.unpackedPaths)
       ? [
@@ -87,20 +87,12 @@ export function loadExtensionConfig(userDataDir: string): PersistedExtensionConf
       : [];
     const disabled = Array.isArray(obj.disabled) ? obj.disabled.filter(isDisabledRecord) : [];
     return { unpackedPaths, disabled };
-  } catch {
-    return { unpackedPaths: [], disabled: [] };
-  }
+  });
 }
 
 export function saveExtensionConfig(userDataDir: string, config: PersistedExtensionConfig): void {
-  const file = join(userDataDir, STORE_FILE);
-  mkdirSync(userDataDir, { recursive: true });
   const uniquePaths = [...new Set(config.unpackedPaths.map((p) => resolve(p)))];
-  writeFileSync(
-    file,
-    JSON.stringify({ unpackedPaths: uniquePaths, disabled: config.disabled }, null, 2) + "\n",
-    "utf8",
-  );
+  writeJson(join(userDataDir, STORE_FILE), { unpackedPaths: uniquePaths, disabled: config.disabled }, { pretty: true });
 }
 
 export function disabledToInfo(rec: DisabledExtensionRecord, logs: ExtensionLogStore): BrowserExtensionInfo {

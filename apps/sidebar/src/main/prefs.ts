@@ -1,9 +1,8 @@
 // Per-machine window preferences (prefs.json in userData). Not part of the log: they describe
 // this screen, not you.
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { LayoutChange, Side } from "$shared/ipc";
-import { writeAtomic } from "./files.js";
+import { readJson, writeJson } from "./files.js";
 
 export interface Prefs {
   pinned: boolean;
@@ -22,7 +21,7 @@ export class PrefsStore {
 
   constructor(dir: string) {
     this.file = join(dir, "prefs.json");
-    this.current = { ...DEFAULTS, ...read(this.file) };
+    this.current = { ...DEFAULTS, ...readJson<Partial<Prefs>>(this.file, {}) };
   }
 
   get(): Prefs {
@@ -31,19 +30,7 @@ export class PrefsStore {
 
   update(change: LayoutChange): Prefs {
     this.current = { ...this.current, ...change };
-    try {
-      writeAtomic(this.file, JSON.stringify(this.current, null, 2));
-    } catch (e) {
-      console.warn("[prefs] save failed", e);
-    }
+    writeJson(this.file, this.current, { pretty: true, onError: (e) => console.warn("[prefs] save failed", e) });
     return this.current;
-  }
-}
-
-function read(file: string): Partial<Prefs> {
-  try {
-    return JSON.parse(readFileSync(file, "utf8")) as Partial<Prefs>;
-  } catch {
-    return {}; // first run
   }
 }

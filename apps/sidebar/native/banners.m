@@ -4,8 +4,7 @@
 // each time (a moment later, so a burst is one look) the banners' frames are read and reported.
 // All of it on the Accessibility thread (axloop.m): reading Notification Center's tree is slow.
 #include <node_api.h>
-#import <AppKit/AppKit.h>
-#import <ApplicationServices/ApplicationServices.h>
+#import "ax.h"
 #import "axloop.h"
 #import "banners.h"
 #import "tsfn.h"
@@ -14,8 +13,6 @@ static NSString *const kCenter = @"com.apple.notificationcenterui";
 static const int64_t kSettleNs = 50 * NSEC_PER_MSEC;
 static const int64_t kLandedNs = 600 * NSEC_PER_MSEC;
 static const int kMaxDepth = 6;
-/** Seconds Notification Center is given to answer each call. */
-static const float kAnswerSecs = 0.25;
 
 static NativeTsfn *gBanners = NULL;
 static id gLaunchObserver = nil;
@@ -25,25 +22,14 @@ static BOOL gPending = NO;
 
 /** A banner's frame, as [x, y, width, height] (top-left origin, points). */
 static NSArray *frameOf(AXUIElementRef el) {
-  CFTypeRef pv = NULL, sv = NULL;
-  CGPoint p = CGPointZero;
-  CGSize s = CGSizeZero;
-  BOOL ok = AXUIElementCopyAttributeValue(el, kAXPositionAttribute, &pv) == kAXErrorSuccess &&
-            AXUIElementCopyAttributeValue(el, kAXSizeAttribute, &sv) == kAXErrorSuccess &&
-            AXValueGetValue(pv, kAXValueCGPointType, &p) && AXValueGetValue(sv, kAXValueCGSizeType, &s);
-  if (pv) CFRelease(pv);
-  if (sv) CFRelease(sv);
-  return ok ? @[ @(p.x), @(p.y), @(s.width), @(s.height) ] : nil;
+  CGRect r;
+  return axGetFrame(el, &r) ? @[ @(r.origin.x), @(r.origin.y), @(r.size.width), @(r.size.height) ] : nil;
 }
 
 /** Is this element the open panel's own (its heading, or a widget)? Banners alone have neither. */
 static BOOL panelPart(AXUIElementRef el) {
-  CFTypeRef role = NULL;
-  if (AXUIElementCopyAttributeValue(el, kAXRoleAttribute, &role) != kAXErrorSuccess || !role) return NO;
-  NSString *r = CFGetTypeID(role) == CFStringGetTypeID() ? (__bridge NSString *)role : @"";
-  BOOL part = [r isEqual:@"AXHeading"] || [r isEqual:@"AXOpaqueProviderGroup"];
-  CFRelease(role);
-  return part;
+  NSString *r = axString(el, kAXRoleAttribute);
+  return [r isEqual:@"AXHeading"] || [r isEqual:@"AXOpaqueProviderGroup"];
 }
 
 /** The banners (and alerts) under an element, each one's frame; `panel` set when it's the open
@@ -54,16 +40,11 @@ static void collect(AXUIElementRef el, int depth, NSMutableArray *out, BOOL *pan
     *panel = YES;
     return;
   }
-  CFTypeRef sub = NULL;
-  if (AXUIElementCopyAttributeValue(el, kAXSubroleAttribute, &sub) == kAXErrorSuccess && sub) {
-    NSString *s = CFGetTypeID(sub) == CFStringGetTypeID() ? (__bridge NSString *)sub : @"";
-    BOOL banner = [s hasPrefix:@"AXNotificationCenterBanner"] || [s hasPrefix:@"AXNotificationCenterAlert"];
-    CFRelease(sub);
-    if (banner) {
-      NSArray *f = frameOf(el);
-      if (f) [out addObject:f];
-      return;
-    }
+  NSString *sub = axString(el, kAXSubroleAttribute);
+  if ([sub hasPrefix:@"AXNotificationCenterBanner"] || [sub hasPrefix:@"AXNotificationCenterAlert"]) {
+    NSArray *f = frameOf(el);
+    if (f) [out addObject:f];
+    return;
   }
   CFTypeRef kids = NULL;
   if (AXUIElementCopyAttributeValue(el, kAXChildrenAttribute, &kids) != kAXErrorSuccess || !kids) return;
@@ -99,7 +80,7 @@ static void look(void) {
   BOOL panel = NO;
   if (gPid) {
     AXUIElementRef app = AXUIElementCreateApplication(gPid);
-    AXUIElementSetMessagingTimeout(app, kAnswerSecs);
+    AXUIElementSetMessagingTimeout(app, (float)kAXTimeout);
     CFTypeRef wins = NULL;
     if (AXUIElementCopyAttributeValue(app, kAXWindowsAttribute, &wins) == kAXErrorSuccess && wins) {
       for (id w in (__bridge_transfer NSArray *)wins) collect((__bridge AXUIElementRef)w, 0, out, &panel);
@@ -131,13 +112,16 @@ static void changed(AXObserverRef observer, AXUIElementRef el, CFStringRef note,
   soon();
 }
 
+static void clearObserver(void) {
+  if (!gObserver) return;
+  CFRunLoopRemoveSource(axLoop(), AXObserverGetRunLoopSource(gObserver), kCFRunLoopCommonModes);
+  CFRelease(gObserver);
+  gObserver = NULL;
+}
+
 /** Watch Notification Center (again, if it was relaunched). On the Accessibility thread. */
 static void watchCenter(pid_t pid) {
-  if (gObserver) {
-    CFRunLoopRemoveSource(axLoop(), AXObserverGetRunLoopSource(gObserver), kCFRunLoopCommonModes);
-    CFRelease(gObserver);
-    gObserver = NULL;
-  }
+  clearObserver();
   gPid = pid;
   if (!pid || AXObserverCreate(pid, changed, &gObserver) != kAXErrorSuccess) return;
   AXUIElementRef app = AXUIElementCreateApplication(pid);
@@ -158,11 +142,7 @@ static void stopBannerObservers(void) {
     gLaunchObserver = nil;
   }
   axAsync(@"banners stop", ^{
-    if (gObserver) {
-      CFRunLoopRemoveSource(axLoop(), AXObserverGetRunLoopSource(gObserver), kCFRunLoopCommonModes);
-      CFRelease(gObserver);
-      gObserver = NULL;
-    }
+    clearObserver();
     gPid = 0;
   });
 }
