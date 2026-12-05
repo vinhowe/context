@@ -263,7 +263,19 @@
     "status": "draft",
     "template": "Archive"
   },
+  "boards.archive_current": {
+    "status": "draft",
+    "template": "Archive board"
+  },
   "boards.archived_badge": {
+    "status": "draft",
+    "template": "Archived"
+  },
+  "boards.archived_notice": {
+    "status": "draft",
+    "template": "Archived “{title}”"
+  },
+  "boards.archived_section": {
     "status": "draft",
     "template": "Archived"
   },
@@ -299,6 +311,10 @@
     "status": "draft",
     "template": "Active board was deleted. Switched to {title}."
   },
+  "boards.dismiss_notice": {
+    "status": "draft",
+    "template": "Dismiss notice"
+  },
   "boards.empty": {
     "status": "draft",
     "template": "No boards match"
@@ -319,6 +335,10 @@
     "status": "draft",
     "template": "Rename board"
   },
+  "boards.restore_action": {
+    "status": "draft",
+    "template": "Restore"
+  },
   "boards.root_folder": {
     "status": "draft",
     "template": "Root (Unfiled)"
@@ -326,10 +346,6 @@
   "boards.save": {
     "status": "draft",
     "template": "Save"
-  },
-  "boards.show_archived": {
-    "status": "draft",
-    "template": "Show archived"
   },
   "boards.switcher_button": {
     "status": "draft",
@@ -351,9 +367,25 @@
     "status": "draft",
     "template": "Unarchive"
   },
+  "boards.unarchive_current": {
+    "status": "draft",
+    "template": "Unarchive board"
+  },
+  "boards.unarchived_notice": {
+    "status": "draft",
+    "template": "Restored “{title}”"
+  },
+  "boards.undo_action": {
+    "status": "draft",
+    "template": "Undo"
+  },
   "boards.unfiled_section": {
     "status": "draft",
     "template": "Unfiled"
+  },
+  "boards.viewing_archived_notice": {
+    "status": "draft",
+    "template": "This board is archived"
   },
   "browser.auth.cancel": {
     "status": "draft",

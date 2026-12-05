@@ -142,59 +142,7 @@ struct CanvasChromeOverlay: View {
         .padding(.top, activeEdge == .top && !topFitsInline ? max(44, measuredHorizontalSize.height) + 8 : 0)
       }
 
-      if let noticeTitle = session.deletedNotice {
-        HStack(spacing: 8) {
-          ContextIcon(.info, size: 15)
-            .foregroundStyle(.secondary)
-          CopyText(
-            id: "boards.deleted_notice",
-            fallback: "Active board was deleted. Switched to {title}.",
-            params: ["title": noticeTitle],
-            textStyle: .subheadline
-          )
-          .lineLimit(2)
-          Button {
-            session.deletedNotice = nil
-          } label: {
-            ContextIcon(.x, size: 12, strokeWidth: 2.25)
-              .foregroundStyle(.secondary)
-              .frame(width: 24, height: 24)
-              .contentShape(Rectangle())
-          }
-          .buttonStyle(NativeTapButtonStyle())
-          .accessibilityLabel("Dismiss notice")
-          .accessibilityIdentifier("chrome-deleted-notice-dismiss")
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .surfacePod(cornerRadius: DesignTokens.radiusPod)
-        .padding(.horizontal, 16)
-      }
-
-      if let errorMsg = mediaImport?.importErrorMessage {
-        HStack(spacing: 8) {
-          ContextIcon(.alertTriangle, size: 15)
-            .foregroundStyle(.orange)
-          Text(errorMsg)
-            .font(.subheadline)
-            .lineLimit(2)
-          Button {
-            mediaImport?.dismissError()
-          } label: {
-            ContextIcon(.x, size: 12, strokeWidth: 2.25)
-              .foregroundStyle(.secondary)
-              .frame(width: 24, height: 24)
-              .contentShape(Rectangle())
-          }
-          .buttonStyle(NativeTapButtonStyle())
-          .accessibilityLabel("Dismiss import error")
-          .accessibilityIdentifier("chrome-import-error-dismiss")
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .surfacePod(cornerRadius: DesignTokens.radiusPod, borderOverride: Color.orange.opacity(0.35))
-        .padding(.horizontal, 16)
-      }
+      BoardStatusBannersView(session: session, mediaImport: mediaImport)
 
       Spacer(minLength: 0)
 

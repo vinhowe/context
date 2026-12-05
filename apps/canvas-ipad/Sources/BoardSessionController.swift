@@ -2,16 +2,26 @@ import Foundation
 import Observation
 import UIKit
 
+struct BoardArchiveNotice: Equatable, Sendable {
+  let boardId: String
+  let title: String
+  let archived: Bool
+  let switchedFromActive: Bool
+}
+
 /// Coordinates active board lifecycle, synchronous teardown/re-init, workspace metadata,
 /// and WS `4004` / `404` deleted-board recovery across the iPad shell.
 @MainActor
 @Observable
 final class BoardSessionController {
   private static let activeBoardDefaultsKey = "canvas_active_board_id"
+  static let archiveActionId = "board.archive"
+  static let unarchiveActionId = "board.unarchive"
 
   @ObservationIgnored let api: WorkspaceAPIClient
   @ObservationIgnored private var switchGen: Int = 0
   @ObservationIgnored private var recoveryTask: Task<Void, Never>?
+  @ObservationIgnored private var archiveNoticeTask: Task<Void, Never>?
   @ObservationIgnored private var handlingDeletes: Set<String> = []
   @ObservationIgnored private var didBootstrap = false
 
@@ -22,6 +32,7 @@ final class BoardSessionController {
   var folders: [FolderSummary] = []
   var isBoardSwitcherOpen = false
   var deletedNotice: String?
+  var archiveNotice: BoardArchiveNotice?
   var emptyOfflineNotice: String?
   var isRecovering = false
 
@@ -60,6 +71,100 @@ final class BoardSessionController {
 
   var activeBoards: [BoardSummary] {
     boards.filter { !$0.archived }
+  }
+
+  var currentBoard: BoardSummary? {
+    guard !DevStressPreset.isVirtualBoardId(activeBoardId) else { return nil }
+    return boards.first(where: { $0.id == activeBoardId })
+  }
+
+  var isCurrentBoardArchived: Bool {
+    currentBoard?.archived == true
+  }
+
+  func isBoardArchiveAction(_ id: String) -> Bool {
+    id == Self.archiveActionId || id == Self.unarchiveActionId
+  }
+
+  func paletteBoardArchiveActions(query: String) -> [CanvasActionDescriptor] {
+    guard let board = currentBoard else { return [] }
+    let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    let terms = board.archived
+      ? [Self.unarchiveActionId, "unarchive board", "restore board", "boards"]
+      : [Self.archiveActionId, "archive board", "boards"]
+    if !needle.isEmpty && !terms.contains(where: { $0.contains(needle) }) {
+      return []
+    }
+    return [
+      CanvasActionDescriptor(
+        id: board.archived ? Self.unarchiveActionId : Self.archiveActionId,
+        copy_id: board.archived ? "boards.unarchive_current" : "boards.archive_current",
+        fallback_title: board.archived ? "Unarchive board" : "Archive board",
+        category: "Boards",
+        enabled: true
+      )
+    ]
+  }
+
+  func dismissArchiveNotice() {
+    archiveNoticeTask?.cancel()
+    archiveNoticeTask = nil
+    archiveNotice = nil
+  }
+
+  private func showArchiveNotice(_ notice: BoardArchiveNotice?) {
+    archiveNoticeTask?.cancel()
+    archiveNoticeTask = nil
+    archiveNotice = notice
+    guard notice != nil else { return }
+    archiveNoticeTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(8))
+      guard !Task.isCancelled else { return }
+      self?.archiveNotice = nil
+      self?.archiveNoticeTask = nil
+    }
+  }
+
+  func toggleArchive(_ board: BoardSummary) async throws {
+    let nextArchived = !board.archived
+    _ = try await api.updateBoard(id: board.id, UpdateBoardRequest(archived: nextArchived))
+    if nextArchived && board.id == activeBoardId {
+      isBoardSwitcherOpen = false
+      if let fallback = boards.first(where: { $0.id != board.id && !$0.archived }) {
+        switchToBoard(fallback.id, preserveArchiveNotice: true)
+        showArchiveNotice(
+          BoardArchiveNotice(boardId: board.id, title: board.title, archived: true, switchedFromActive: true)
+        )
+        return
+      }
+      await refreshWorkspaceMetadata()
+      dismissArchiveNotice()
+      return
+    }
+    await refreshWorkspaceMetadata()
+    showArchiveNotice(
+      BoardArchiveNotice(boardId: board.id, title: board.title, archived: nextArchived, switchedFromActive: false)
+    )
+  }
+
+  func toggleArchiveForCurrentBoard() async {
+    guard let board = currentBoard else { return }
+    try? await toggleArchive(board)
+  }
+
+  func undoArchiveNotice() async {
+    guard let notice = archiveNotice else { return }
+    dismissArchiveNotice()
+    do {
+      _ = try await api.updateBoard(id: notice.boardId, UpdateBoardRequest(archived: !notice.archived))
+      if notice.switchedFromActive && notice.archived {
+        switchToBoard(notice.boardId)
+      } else {
+        await refreshWorkspaceMetadata()
+      }
+    } catch {
+      // Keep current workspace state if undo fails offline.
+    }
   }
 
   func bootstrapWorkspace() async {
@@ -116,8 +221,11 @@ final class BoardSessionController {
     boardEpoch &+= 1
   }
 
-  func switchToBoard(_ targetId: String, deletedNoticeTitle: String? = nil) {
+  func switchToBoard(_ targetId: String, deletedNoticeTitle: String? = nil, preserveArchiveNotice: Bool = false) {
     let stressPreset = DevStressPreset.from(boardId: targetId)
+    if !preserveArchiveNotice {
+      dismissArchiveNotice()
+    }
     if stressPreset == nil && targetId == activeBoardId && bridge != nil && emptyOfflineNotice == nil && !isRecovering {
       isBoardSwitcherOpen = false
       if let deletedNoticeTitle {

@@ -18,7 +18,11 @@ export type BoardSection =
 export type SwitcherKeyMode = "list" | "filter" | "form";
 
 export type SwitcherNavAction =
-  { kind: "move"; delta: 1 | -1 } | { kind: "open" } | { kind: "escape" } | { kind: "none" };
+  | { kind: "move"; delta: 1 | -1 }
+  | { kind: "open" }
+  | { kind: "toggle_archive" }
+  | { kind: "escape" }
+  | { kind: "none" };
 
 export interface SwitcherKeyInput extends ListNavKeyInput {
   isButtonTarget?: boolean;
@@ -52,50 +56,37 @@ export function formFocusKey(form: SwitcherFormState): string {
   return form.kind;
 }
 
-interface BoardSwitcherQueryResponse {
+export interface BoardSwitcherQueryResult {
   filtered: BoardSummary[];
   sections: BoardSection[];
+  archivedBoards: BoardSummary[];
   nextFolderFilter: FolderFilter;
 }
 
-function queryBoardSwitcherRust(
+/** Filter and partition boards into active folder/unfiled sections plus matching archived boards via Rust. */
+export function queryBoardSwitcher(
   boards: readonly BoardSummary[],
   folders: readonly FolderSummary[],
-  opts: { query: string; folderFilter: FolderFilter; showArchived: boolean },
-): BoardSwitcherQueryResponse {
-  return staticCall<BoardSwitcherQueryResponse>("query_board_switcher", {
+  opts: { query: string; folderFilter: FolderFilter },
+): BoardSwitcherQueryResult {
+  return staticCall<BoardSwitcherQueryResult>("query_board_switcher", {
     request_json: JSON.stringify({
       boards,
       folders,
       query: opts.query,
       folderFilter: opts.folderFilter,
-      showArchived: opts.showArchived,
     }),
   });
 }
 
-/** Filter boards by archived flag, selected folder scope, and search query via canonical Rust `canvas-client`. */
-export function filterBoards(
-  boards: readonly BoardSummary[],
-  folders: readonly FolderSummary[],
-  opts: { query: string; folderFilter: FolderFilter; showArchived: boolean },
+/** Flatten active sections and optional visible archived boards into linear row order for keyboard nav. */
+export function flattenBoardRows(
+  sections: readonly BoardSection[],
+  archivedBoards: readonly BoardSummary[] = [],
 ): BoardSummary[] {
-  return queryBoardSwitcherRust(boards, folders, opts).filtered;
-}
-
-/** Group filtered boards under folder headings plus an unfiled section via canonical Rust `canvas-client`. */
-export function groupBoardsByFolder(
-  filteredBoards: readonly BoardSummary[],
-  folders: readonly FolderSummary[],
-  folderFilter: FolderFilter,
-): BoardSection[] {
-  return queryBoardSwitcherRust(filteredBoards, folders, { query: "", folderFilter, showArchived: true }).sections;
-}
-
-/** Flatten grouped sections into linear row order matching keyboard navigation. */
-export function flattenBoardRows(sections: readonly BoardSection[]): BoardSummary[] {
   const rows: BoardSummary[] = [];
   for (const section of sections) rows.push(...section.boards);
+  if (archivedBoards.length > 0) rows.push(...archivedBoards);
   return rows;
 }
 
@@ -116,9 +107,12 @@ export function resolveNextFolderFilter(current: FolderFilter, folders: readonly
   return folders.some((f) => f.id === current.folderId) ? current : { kind: "all" };
 }
 
-/** Resolve keyboard/Vim navigation action without breaking typing in inputs or native button Enter. */
+/** Resolve keyboard/Vim navigation and archive shortcut without breaking typing in inputs or native button Enter. */
 export function resolveSwitcherKeyAction(ev: SwitcherKeyInput, mode: SwitcherKeyMode): SwitcherNavAction {
   if (ev.key === "Escape") return { kind: "escape" };
   if (mode === "form" || (ev.key === "Enter" && ev.isButtonTarget)) return { kind: "none" };
+  if (mode === "list" && !ev.ctrlKey && !ev.metaKey && !ev.altKey && ev.key.toLowerCase() === "a") {
+    return { kind: "toggle_archive" };
+  }
   return SWITCHER_ACTIONS[resolveListNavKey(ev, mode === "list")];
 }

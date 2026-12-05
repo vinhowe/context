@@ -1,153 +1,5 @@
 import SwiftUI
 
-enum BoardSwitcherFolderFilter: Equatable, Hashable, Sendable {
-  case all
-  case rootOnly
-  case folder(String)
-}
-
-struct BoardSwitcherGroup: Identifiable, Equatable, Sendable {
-  let id: String
-  let folder: FolderSummary?
-  let boards: [BoardSummary]
-}
-
-enum ListKeyNavigator {
-  static func handleListKey(
-    _ press: KeyPress,
-    hasItems: Bool,
-    step: (Int) -> Void,
-    confirm: () -> Void
-  ) -> KeyPress.Result {
-    if press.key == .return {
-      guard hasItems else { return .ignored }
-      confirm()
-      return .handled
-    }
-    if press.modifiers.isEmpty {
-      let ch = press.characters.lowercased()
-      if press.key == KeyEquivalent("j") || ch == "j" {
-        step(1)
-        return .handled
-      }
-      if press.key == KeyEquivalent("k") || ch == "k" {
-        step(-1)
-        return .handled
-      }
-    }
-    return .ignored
-  }
-
-  static func handleRootKey(
-    _ press: KeyPress,
-    isInputFocused: Bool,
-    step: (Int) -> Void,
-    blurInputToList: () -> Void,
-    dismiss: () -> Void
-  ) -> KeyPress.Result {
-    let hasCtrl = press.modifiers.contains(.control)
-    if press.key == .downArrow || (hasCtrl && (press.key == KeyEquivalent("j") || press.key == KeyEquivalent("n"))) {
-      step(1)
-      return .handled
-    }
-    if press.key == .upArrow || (hasCtrl && (press.key == KeyEquivalent("k") || press.key == KeyEquivalent("p"))) {
-      step(-1)
-      return .handled
-    }
-    if press.key == .escape {
-      if isInputFocused { blurInputToList() } else { dismiss() }
-      return .handled
-    }
-    return .ignored
-  }
-}
-
-enum BoardSwitcherModel {
-  private struct SwitcherFilterDTO: Encodable {
-    let kind: String
-    let folderId: String?
-  }
-
-  private struct SwitcherQueryReqDTO: Encodable {
-    let boards: [BoardSummary]
-    let folders: [FolderSummary]
-    let query: String
-    let folderFilter: SwitcherFilterDTO
-    let showArchived: Bool
-  }
-
-  private struct SwitcherSectionDTO: Decodable {
-    let kind: String
-    let folder: FolderSummary?
-    let boards: [BoardSummary]
-  }
-
-  private struct SwitcherQueryResDTO: Decodable {
-    let sections: [SwitcherSectionDTO]
-  }
-
-  static func parseTagsInput(_ raw: String) -> [String] {
-    CanvasClientFFI.staticCall("parse_tags_input", ["raw": raw]) ?? []
-  }
-
-  static func formatTagsInput(_ tags: [String]) -> String {
-    tags.joined(separator: ", ")
-  }
-
-  static func resolveNextFolderFilter(
-    current: BoardSwitcherFolderFilter,
-    deletedFolderId: String
-  ) -> BoardSwitcherFolderFilter {
-    if current == .folder(deletedFolderId) {
-      return .all
-    }
-    return current
-  }
-
-  static func stepIndex(current: Int, delta: Int, count: Int) -> Int {
-    guard count > 0 else { return 0 }
-    let clamped = max(0, min(count - 1, current))
-    return ((clamped + delta) % count + count) % count
-  }
-
-  static func filterAndGroupBoards(
-    boards: [BoardSummary],
-    folders: [FolderSummary],
-    query: String,
-    folderFilter: BoardSwitcherFolderFilter,
-    showArchived: Bool
-  ) -> [BoardSwitcherGroup] {
-    let wireFilter: SwitcherFilterDTO = switch folderFilter {
-    case .all: SwitcherFilterDTO(kind: "all", folderId: nil)
-    case .rootOnly: SwitcherFilterDTO(kind: "unfiled", folderId: nil)
-    case .folder(let fid): SwitcherFilterDTO(kind: "folder", folderId: fid)
-    }
-    let req = SwitcherQueryReqDTO(
-      boards: boards,
-      folders: folders,
-      query: query,
-      folderFilter: wireFilter,
-      showArchived: showArchived
-    )
-    guard let reqData = try? JSONEncoder().encode(req),
-      let reqStr = String(data: reqData, encoding: .utf8),
-      let res = CanvasClientFFI.staticCall("query_board_switcher", ["request_json": reqStr], as: SwitcherQueryResDTO.self)
-    else {
-      return []
-    }
-    return res.sections.compactMap { sec in
-      if sec.kind == "folder", let folder = sec.folder {
-        return sec.boards.isEmpty ? nil : BoardSwitcherGroup(id: folder.id, folder: folder, boards: sec.boards)
-      }
-      return sec.boards.isEmpty ? nil : BoardSwitcherGroup(id: "__unfiled__", folder: nil, boards: sec.boards)
-    }
-  }
-
-  static func flattenBoards(from groups: [BoardSwitcherGroup]) -> [BoardSummary] {
-    groups.flatMap(\.boards)
-  }
-}
-
 private enum SwitcherFormMode: Identifiable, Equatable {
   case createBoard(defaultFolderId: String?)
   case editBoard(BoardSummary)
@@ -185,7 +37,7 @@ struct BoardSwitcherView: View {
 
   @State private var query = ""
   @State private var folderFilter: BoardSwitcherFolderFilter = .all
-  @State private var showArchived = false
+  @State private var archiveExpanded: Bool?
   @State private var selectedIndex = 0
   @State private var activeForm: SwitcherFormMode?
   @State private var pendingDelete: PendingDeleteTarget?
@@ -195,18 +47,24 @@ struct BoardSwitcherView: View {
   @FocusState private var filterFocused: Bool
   @FocusState private var listFocused: Bool
 
-  private var groups: [BoardSwitcherGroup] {
-    BoardSwitcherModel.filterAndGroupBoards(
+  private var queryOutput: BoardSwitcherQueryOutput {
+    BoardSwitcherModel.queryBoards(
       boards: session.boards,
       folders: session.folders,
       query: query,
-      folderFilter: folderFilter,
-      showArchived: showArchived
+      folderFilter: folderFilter
     )
   }
 
+  private var groups: [BoardSwitcherGroup] { queryOutput.groups }
+  private var archivedBoards: [BoardSummary] { queryOutput.archivedBoards }
+  private var activeRowCount: Int { groups.reduce(0) { $0 + $1.boards.count } }
+  private var showArchivedRows: Bool {
+    archiveExpanded ?? (session.isCurrentBoardArchived || (!query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && activeRowCount == 0))
+  }
+
   private var flatBoards: [BoardSummary] {
-    BoardSwitcherModel.flattenBoards(from: groups)
+    BoardSwitcherModel.flattenBoards(from: groups, archivedBoards: showArchivedRows ? archivedBoards : [])
   }
 
   private var clampedSelectedIndex: Int {
@@ -285,6 +143,57 @@ struct BoardSwitcherView: View {
           .padding(.horizontal, 16)
         }
 
+        if let notice = session.archiveNotice {
+          HStack(spacing: 8) {
+            ContextIcon(notice.archived ? .archive : .archiveRestore, size: 14)
+              .foregroundStyle(.secondary)
+            CopyText(
+              id: notice.archived ? "boards.archived_notice" : "boards.unarchived_notice",
+              fallback: notice.archived ? "Archived “{title}”" : "Restored “{title}”",
+              params: ["title": notice.title],
+              textStyle: .footnote
+            )
+            .lineLimit(1)
+            Spacer()
+            if notice.archived {
+              Button {
+                Task { await session.undoArchiveNotice() }
+              } label: {
+                HStack(spacing: 4) {
+                  ContextIcon(.undo, size: 12)
+                  CopyText(id: "boards.undo_action", fallback: "Undo", textStyle: .caption)
+                    .fontWeight(.medium)
+                }
+                .padding(.horizontal, 8)
+                .frame(height: 24)
+                .background(
+                  Color.primary.opacity(0.08),
+                  in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                )
+              }
+              .buttonStyle(.plain)
+            }
+            Button {
+              session.dismissArchiveNotice()
+            } label: {
+              ContextIcon(.x, size: 12, strokeWidth: 2.25)
+                .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+          }
+          .padding(.horizontal, 12)
+          .padding(.vertical, 8)
+          .background(
+            Color(uiColor: .secondarySystemBackground),
+            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+          )
+          .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+              .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+          )
+          .padding(.horizontal, 16)
+        }
+
         boardListContainer
       }
       .padding(.top, 8)
@@ -337,7 +246,7 @@ struct BoardSwitcherView: View {
     .onChange(of: folderFilter) { _, _ in
       selectedIndex = 0
     }
-    .onChange(of: showArchived) { _, _ in
+    .onChange(of: archiveExpanded) { _, _ in
       selectedIndex = 0
     }
     .sheet(item: $activeForm) { mode in
@@ -396,53 +305,41 @@ struct BoardSwitcherView: View {
       .foregroundStyle(.secondary)
       .padding(.horizontal, 16)
 
-      HStack(spacing: 10) {
-        HStack(spacing: 8) {
-          ContextIcon(.search, size: 16)
-            .foregroundStyle(.secondary)
+      HStack(spacing: 8) {
+        ContextIcon(.search, size: 16)
+          .foregroundStyle(.secondary)
 
-          TextField(
-            copy("boards.filter_placeholder", fallback: "Filter boards or tags..."),
-            text: $query
-          )
-          .textFieldStyle(.plain)
-          .font(.body)
-          .focused($filterFocused)
-          .onSubmit {
-            openHighlightedBoard()
-          }
-
-          if !query.isEmpty {
-            Button {
-              query = ""
-            } label: {
-              ContextIcon(.circleX, size: 16)
-                .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.plain)
-          }
+        TextField(
+          copy("boards.filter_placeholder", fallback: "Filter boards or tags..."),
+          text: $query
+        )
+        .textFieldStyle(.plain)
+        .font(.body)
+        .focused($filterFocused)
+        .onSubmit {
+          openHighlightedBoard()
         }
-        .padding(.horizontal, 12)
-        .frame(minHeight: 36)
-        .background(
-          Color(uiColor: .secondarySystemBackground),
-          in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-        )
-        .overlay(
-          RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
-        )
 
-        Toggle(isOn: $showArchived) {
-          CopyText(id: "boards.show_archived", fallback: "Show archived", textStyle: .subheadline)
+        if !query.isEmpty {
+          Button {
+            query = ""
+          } label: {
+            ContextIcon(.circleX, size: 16)
+              .foregroundStyle(.secondary)
+          }
+          .buttonStyle(.plain)
         }
-        .toggleStyle(.button)
-        .buttonStyle(ConcentricBarButtonStyle(active: showArchived))
-        .overlay(
-          RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
-        )
       }
+      .padding(.horizontal, 12)
+      .frame(minHeight: 36)
+      .background(
+        Color(uiColor: .secondarySystemBackground),
+        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+      )
+      .overlay(
+        RoundedRectangle(cornerRadius: 8, style: .continuous)
+          .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+      )
       .padding(.horizontal, 16)
 
       folderFilterBar
@@ -543,7 +440,7 @@ struct BoardSwitcherView: View {
                 .padding(.vertical, 32)
               Spacer()
             }
-          } else if flatBoards.isEmpty {
+          } else if activeRowCount == 0 && archivedBoards.isEmpty {
             VStack(spacing: 12) {
               ContextIcon(.layers, size: 24, strokeWidth: 1.85)
                 .foregroundStyle(.secondary)
@@ -558,6 +455,41 @@ struct BoardSwitcherView: View {
               ForEach(group.boards) { board in
                 boardRow(board: board, highlighted: board.id == highlightedBoardId)
                   .id(board.id)
+              }
+            }
+
+            if !archivedBoards.isEmpty {
+              if activeRowCount > 0 {
+                Divider()
+                  .padding(.horizontal, 8)
+                  .padding(.top, 6)
+              }
+              Button {
+                archiveExpanded = !showArchivedRows
+              } label: {
+                HStack(spacing: 6) {
+                  ContextIcon(.chevronRight, size: 12)
+                    .rotationEffect(.degrees(showArchivedRows ? 90 : 0))
+                  ContextIcon(.archive, size: 13)
+                  CopyText(id: "boards.archived_section", fallback: "Archived", textStyle: .footnote)
+                    .fontWeight(.semibold)
+                  Spacer()
+                  Text("\(archivedBoards.count)")
+                    .font(.caption.monospacedDigit())
+                }
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 10)
+                .frame(minHeight: 32)
+                .contentShape(Rectangle())
+              }
+              .buttonStyle(.plain)
+              .accessibilityIdentifier("switcher-archived-section-toggle")
+
+              if showArchivedRows {
+                ForEach(archivedBoards) { board in
+                  boardRow(board: board, highlighted: board.id == highlightedBoardId)
+                    .id(board.id)
+                }
               }
             }
           }
@@ -800,13 +732,20 @@ struct BoardSwitcherView: View {
     dismiss()
   }
 
+  private func toggleHighlightedArchive() {
+    guard activeForm == nil, pendingDelete == nil, !flatBoards.isEmpty else { return }
+    let board = flatBoards[clampedSelectedIndex]
+    Task { await toggleArchive(board) }
+  }
+
   private func handleListKeyPress(_ press: KeyPress) -> KeyPress.Result {
     guard activeForm == nil && pendingDelete == nil else { return .ignored }
     return ListKeyNavigator.handleListKey(
       press,
       hasItems: !flatBoards.isEmpty,
       step: { stepSelection(delta: $0) },
-      confirm: openHighlightedBoard
+      confirm: openHighlightedBoard,
+      toggleArchive: toggleHighlightedArchive
     )
   }
 
@@ -842,8 +781,15 @@ struct BoardSwitcherView: View {
   }
 
   private func toggleArchive(_ board: BoardSummary) async {
-    await runWorkspaceAction {
-      _ = try await session.api.updateBoard(id: board.id, UpdateBoardRequest(archived: !board.archived))
+    let archivingActive = !board.archived && board.id == session.activeBoardId
+    do {
+      try await session.toggleArchive(board)
+      actionError = nil
+      if archivingActive {
+        dismiss()
+      }
+    } catch {
+      actionError = error.localizedDescription
     }
   }
 

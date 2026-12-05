@@ -54,7 +54,6 @@ pub struct BoardSwitcherQueryRequest {
     pub folders: Vec<SwitcherFolder>,
     pub query: String,
     pub folder_filter: SwitcherFolderFilter,
-    pub show_archived: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -74,6 +73,7 @@ pub enum SwitcherSection {
 pub struct BoardSwitcherQueryResult {
     pub filtered: Vec<SwitcherBoard>,
     pub sections: Vec<SwitcherSection>,
+    pub archived_boards: Vec<SwitcherBoard>,
     pub next_folder_filter: SwitcherFolderFilter,
 }
 
@@ -123,31 +123,36 @@ fn matches_board_query(board: &SwitcherBoard, needle: &str) -> bool {
         || board.tags.iter().any(|t| t.to_lowercase().contains(needle))
 }
 
-/// Filter, group by folder (treating orphaned folder IDs as unfiled), and resolve stale folder filter.
-#[must_use]
-pub fn query_board_switcher(req: &BoardSwitcherQueryRequest) -> BoardSwitcherQueryResult {
-    let known_ids: BTreeSet<&str> = req.folders.iter().map(|f| f.id.as_str()).collect();
-    let next_folder_filter = match &req.folder_filter {
-        SwitcherFolderFilter::Folder { folder_id } if !known_ids.contains(folder_id.as_str()) => {
-            SwitcherFolderFilter::All
-        }
-        other => other.clone(),
-    };
+fn partition_matching_boards(
+    req: &BoardSwitcherQueryRequest,
+    known_ids: &BTreeSet<&str>,
+) -> (Vec<SwitcherBoard>, Vec<SwitcherBoard>) {
     let needle = req.query.trim().to_lowercase();
-    let filtered: Vec<SwitcherBoard> = req
-        .boards
-        .iter()
-        .filter(|b| {
-            (req.show_archived || !b.archived)
-                && matches_folder_filter(b, &req.folder_filter, &known_ids)
-                && matches_board_query(b, &needle)
-        })
-        .cloned()
-        .collect();
+    let mut filtered = Vec::new();
+    let mut archived_boards = Vec::new();
+    for board in &req.boards {
+        if !matches_folder_filter(board, &req.folder_filter, known_ids)
+            || !matches_board_query(board, &needle)
+        {
+            continue;
+        }
+        if board.archived {
+            archived_boards.push(board.clone());
+        } else {
+            filtered.push(board.clone());
+        }
+    }
+    (filtered, archived_boards)
+}
 
+fn group_active_sections(
+    filtered: &[SwitcherBoard],
+    req: &BoardSwitcherQueryRequest,
+    known_ids: &BTreeSet<&str>,
+) -> Vec<SwitcherSection> {
     let mut by_folder: BTreeMap<&str, Vec<SwitcherBoard>> = BTreeMap::new();
     let mut unfiled = Vec::new();
-    for board in &filtered {
+    for board in filtered {
         if let Some(fid) = board.parent_folder_id.as_deref()
             && known_ids.contains(fid)
         {
@@ -178,10 +183,26 @@ pub fn query_board_switcher(req: &BoardSwitcherQueryRequest) -> BoardSwitcherQue
     if !unfiled.is_empty() && !matches!(req.folder_filter, SwitcherFolderFilter::Folder { .. }) {
         sections.push(SwitcherSection::Unfiled { boards: unfiled });
     }
+    sections
+}
+
+/// Filter, partition active/archived, group active by folder, and resolve stale folder filter.
+#[must_use]
+pub fn query_board_switcher(req: &BoardSwitcherQueryRequest) -> BoardSwitcherQueryResult {
+    let known_ids: BTreeSet<&str> = req.folders.iter().map(|f| f.id.as_str()).collect();
+    let next_folder_filter = match &req.folder_filter {
+        SwitcherFolderFilter::Folder { folder_id } if !known_ids.contains(folder_id.as_str()) => {
+            SwitcherFolderFilter::All
+        }
+        other => other.clone(),
+    };
+    let (filtered, archived_boards) = partition_matching_boards(req, &known_ids);
+    let sections = group_active_sections(&filtered, req, &known_ids);
 
     BoardSwitcherQueryResult {
         filtered,
         sections,
+        archived_boards,
         next_folder_filter,
     }
 }
@@ -189,12 +210,12 @@ pub fn query_board_switcher(req: &BoardSwitcherQueryRequest) -> BoardSwitcherQue
 /// JSON FFI/WASM entrypoint for `query_board_switcher`.
 #[must_use]
 pub fn query_board_switcher_json(request_json: &str) -> String {
+    const EMPTY: &str =
+        r#"{"filtered":[],"sections":[],"archivedBoards":[],"nextFolderFilter":{"kind":"all"}}"#;
     let Ok(req) = serde_json::from_str::<BoardSwitcherQueryRequest>(request_json) else {
-        return r#"{"filtered":[],"sections":[],"nextFolderFilter":{"kind":"all"}}"#.to_owned();
+        return EMPTY.to_owned();
     };
-    serde_json::to_string(&query_board_switcher(&req)).unwrap_or_else(|_| {
-        r#"{"filtered":[],"sections":[],"nextFolderFilter":{"kind":"all"}}"#.to_owned()
-    })
+    serde_json::to_string(&query_board_switcher(&req)).unwrap_or_else(|_| EMPTY.to_owned())
 }
 
 /// Pick the first non-archived, non-deleted fallback board ID (or `"null"` if none remain).

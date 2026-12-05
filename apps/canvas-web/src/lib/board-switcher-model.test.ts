@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  filterBoards,
   flattenBoardRows,
   formFocusKey,
   formatTagsInput,
-  groupBoardsByFolder,
   makeEditBoardForm,
   parseTagsInput,
+  queryBoardSwitcher,
   resolveNextFolderFilter,
   resolveSwitcherKeyAction,
   stepSwitcherIndex,
@@ -53,66 +52,72 @@ void describe("board-switcher-model", () => {
     makeBoard("b3", "Orphan Board", { folder: "fld_deleted" }),
   ];
 
-  void it("filters archived, folder scope, and query across title/id/tags", () => {
-    const active = filterBoards(boards, folders, {
-      query: "",
-      folderFilter: { kind: "all" },
-      showArchived: false,
-    });
+  void it("partitions active sections and archived boards across folder scope and query", () => {
+    const all = queryBoardSwitcher(boards, folders, { query: "", folderFilter: { kind: "all" } });
     assert.deepEqual(
-      active.map((b) => b.id),
+      all.filtered.map((b) => b.id),
       ["home", "b1", "b3"],
     );
+    assert.deepEqual(
+      all.archivedBoards.map((b) => b.id),
+      ["b2"],
+    );
 
-    const withArch = filterBoards(boards, folders, {
+    const work = queryBoardSwitcher(boards, folders, {
       query: "",
       folderFilter: { kind: "folder", folderId: "fld_work" },
-      showArchived: true,
     });
     assert.deepEqual(
-      withArch.map((b) => b.id),
-      ["b1", "b2"],
+      work.filtered.map((b) => b.id),
+      ["b1"],
+    );
+    assert.deepEqual(
+      work.archivedBoards.map((b) => b.id),
+      ["b2"],
     );
 
-    const unfiled = filterBoards(boards, folders, {
-      query: "",
-      folderFilter: { kind: "unfiled" },
-      showArchived: false,
-    });
+    const unfiled = queryBoardSwitcher(boards, folders, { query: "", folderFilter: { kind: "unfiled" } });
     assert.deepEqual(
-      unfiled.map((b) => b.id),
+      unfiled.filtered.map((b) => b.id),
       ["home", "b3"],
     );
+    assert.deepEqual(unfiled.archivedBoards, []);
 
-    const byTag = filterBoards(boards, folders, {
-      query: "PLANNING",
-      folderFilter: { kind: "all" },
-      showArchived: false,
-    });
+    const byTag = queryBoardSwitcher(boards, folders, { query: "PLANNING", folderFilter: { kind: "all" } });
     assert.deepEqual(
-      byTag.map((b) => b.id),
+      byTag.filtered.map((b) => b.id),
       ["b1"],
+    );
+    assert.deepEqual(byTag.archivedBoards, []);
+
+    const archivedMatch = queryBoardSwitcher(boards, folders, { query: "old plan", folderFilter: { kind: "all" } });
+    assert.deepEqual(archivedMatch.filtered, []);
+    assert.deepEqual(
+      archivedMatch.archivedBoards.map((b) => b.id),
+      ["b2"],
     );
   });
 
-  void it("groups boards by folder and flattens rows in display order", () => {
-    const filtered = filterBoards(boards, folders, {
-      query: "",
-      folderFilter: { kind: "all" },
-      showArchived: false,
-    });
-    const sections = groupBoardsByFolder(filtered, folders, { kind: "all" });
-    assert.equal(sections.length, 2);
-    assert.equal(sections[0]?.kind, "folder");
-    assert.equal(sections[1]?.kind, "unfiled");
+  void it("groups active boards by folder and flattens optional archived rows in display order", () => {
+    const res = queryBoardSwitcher(boards, folders, { query: "", folderFilter: { kind: "all" } });
+    assert.equal(res.sections.length, 2);
+    assert.equal(res.sections[0]?.kind, "folder");
+    assert.equal(res.sections[1]?.kind, "unfiled");
     assert.deepEqual(
-      flattenBoardRows(sections).map((b) => b.id),
+      flattenBoardRows(res.sections).map((b) => b.id),
       ["b1", "home", "b3"],
     );
+    assert.deepEqual(
+      flattenBoardRows(res.sections, res.archivedBoards).map((b) => b.id),
+      ["b1", "home", "b3", "b2"],
+    );
 
-    const emptyFolderSections = groupBoardsByFolder([], folders, { kind: "folder", folderId: "fld_life" });
-    assert.equal(emptyFolderSections.length, 1);
-    assert.equal(emptyFolderSections[0]?.boards.length, 0);
+    const emptyFolder = queryBoardSwitcher([], folders, {
+      query: "",
+      folderFilter: { kind: "folder", folderId: "fld_life" },
+    });
+    assert.equal(emptyFolder.sections.length, 1);
+    assert.equal(emptyFolder.sections[0]?.boards.length, 0);
   });
 
   void it("parses and formats tags cleanly", () => {
@@ -152,6 +157,15 @@ void describe("board-switcher-model", () => {
       resolveSwitcherKeyAction({ key: "Escape", ctrlKey: false, metaKey: false, altKey: false }, "form"),
       { kind: "escape" },
     );
+    assert.deepEqual(resolveSwitcherKeyAction({ key: "a", ctrlKey: false, metaKey: false, altKey: false }, "list"), {
+      kind: "toggle_archive",
+    });
+    assert.deepEqual(resolveSwitcherKeyAction({ key: "a", ctrlKey: false, metaKey: false, altKey: false }, "filter"), {
+      kind: "none",
+    });
+    assert.deepEqual(resolveSwitcherKeyAction({ key: "a", ctrlKey: true, metaKey: false, altKey: false }, "list"), {
+      kind: "none",
+    });
     assert.equal(stepSwitcherIndex(0, -1, 3), 2);
     assert.equal(stepSwitcherIndex(2, 1, 3), 0);
   });

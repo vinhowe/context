@@ -1,3 +1,9 @@
+import {
+  type BoardArchiveController,
+  buildBoardArchivePaletteActions,
+  createBoardArchiveController,
+  isBoardArchiveActionId,
+} from "#lib/board-archive";
 import { type BoardMetaState, type BoardSessionManager, EMPTY_BOARD_META } from "#lib/board-session";
 import type { BoardSummary, FolderSummary } from "#lib/boards-api";
 import {
@@ -12,6 +18,7 @@ import {
   type PrefsActions,
   type SelectionStyleActions,
 } from "#lib/canvas-actions";
+import { CanvasInlineEditController } from "#lib/canvas-inline-edit.svelte";
 import { resolveCanvasCursor } from "#lib/canvas-helpers";
 import type { CanvasEditState } from "#lib/canvas-perf";
 import {
@@ -21,7 +28,6 @@ import {
   readOverlaySnapshot,
   readSyncUiSlice,
   runCanvasDoubleClick,
-  syncInlineEdit,
 } from "#lib/canvas-projection";
 import {
   type CanvasRuntimeSession,
@@ -67,9 +73,6 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   shareOpen = $state(false);
   isApple = $state(false);
   contextMenu = $state<CanvasContextMenuState | null>(null);
-  editingSectionId = $state<string | null>(null);
-  editingConnectorId = $state<string | null>(null);
-  editingWidgetId = $state<string | null>(null);
   vimSubMode = $state<VimSubMode | null>(null);
   hud = $state<CanvasHudState>(DEFAULT_HUD_STATE);
   view = $state<CanvasOverlaySnapshot>(EMPTY_OVERLAY_SNAPSHOT);
@@ -100,6 +103,12 @@ export class CanvasSessionController implements CanvasRuntimeSession {
 
   readonly prefsActions: PrefsActions;
   readonly styleActions: SelectionStyleActions;
+  readonly inlineEdit = new CanvasInlineEditController({
+    getBridge: () => this.bridge,
+    getStyleActions: () => this.styleActions,
+    markDirty: () => this.markDirty(),
+  });
+  readonly archiveCtrl: BoardArchiveController;
   readonly widgetBindings: CanvasWidgetBindings;
   readonly widgetActions: WidgetLayerActions;
   readonly widgetTap: CanvasWidgetBindings["widgetTap"];
@@ -112,35 +121,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
 
   constructor(initialActive = true) {
     this.active = initialActive;
-
-    const widgetBindings = createCanvasWidgetBindings({
-      getBridge: () => this.bridge,
-      getCanvasEl: () => this.canvasEl,
-      getRenderer: () => this.renderer,
-      getLiveFrames: () => this.liveFrameCoord,
-      isActive: () => this.active,
-      isReadOnly: () => this.bootSession.readOnly,
-      isApple: () => this.isApple,
-      isSelectReady: () => !this.bootSession.readOnly && this.toolMode === "select",
-      isCaptureBusy: () => this.cameraMoving || this.canvasPointerDown || this.isDrawingInk,
-      isCameraMoving: () => this.cameraMoving,
-      getSelectedIds: () => this.view.selectionOverlay.selected_ids,
-      setWidgetView: (next) => {
-        this.widgetView = next;
-      },
-      onCanvasPointerActive: (down) => {
-        this.canvasPointerDown = down;
-        if (down) {
-          this.renderer?.setLiveWidgetsYielded?.(true);
-          this.widgetCtrl.noteActivity();
-        } else this.widgetCtrl.noteIdle();
-      },
-      onOverlayChanged: () => {
-        this.refreshOverlayProjection();
-        this.markDirty();
-      },
-      onCommitUi: this.commitAndDirty,
-    });
+    const widgetBindings = this.initWidgetBindings();
     this.widgetBindings = widgetBindings;
     this.widgetCtrl = widgetBindings.widgetCtrl;
     this.widgetActions = widgetBindings.widgetActions;
@@ -164,31 +145,60 @@ export class CanvasSessionController implements CanvasRuntimeSession {
       this.markDirty();
     });
 
-    const keyHandlers = this.buildKeyHandlers();
-    this.onKeyDown = keyHandlers.onKeyDown;
-    this.onKeyUp = keyHandlers.onKeyUp;
-  }
+    this.archiveCtrl = createBoardArchiveController({
+      getActiveBoardId: () => this.bootSession.boardId,
+      getBoards: () => this.meta.boards,
+      getNotice: () => this.meta.archiveNotice,
+      setNotice: (archiveNotice) => void (this.meta = { ...this.meta, archiveNotice }),
+      closeSwitcher: () => void (this.switcherOpen = false),
+      switchBoard: (id) => this.sessionManager?.switchBoard(id),
+      refreshMetadata: () => this.refreshMetadata(),
+    });
 
-  private buildKeyHandlers(): ReturnType<typeof createKeyHandlers> {
-    return createKeyHandlers({
+    const keyHandlers = createKeyHandlers({
       getBridge: () => this.bridge,
       togglePalette: () => this.togglePalette(),
       toggleUi: this.toggleUi,
       onEditConnectorLabel: this.editSelectedConnectorLabel,
-      setSpacePanning: (on) => {
-        this.spacePanning = on;
-      },
+      setSpacePanning: (on) => void (this.spacePanning = on),
       syncUiSlice: this.syncUiSlice,
       markDirty: this.markDirty,
+    });
+    this.onKeyDown = keyHandlers.onKeyDown;
+    this.onKeyUp = keyHandlers.onKeyUp;
+  }
+
+  private initWidgetBindings(): CanvasWidgetBindings {
+    return createCanvasWidgetBindings({
+      getBridge: () => this.bridge,
+      getCanvasEl: () => this.canvasEl,
+      getRenderer: () => this.renderer,
+      getLiveFrames: () => this.liveFrameCoord,
+      isActive: () => this.active,
+      isReadOnly: () => this.bootSession.readOnly,
+      isApple: () => this.isApple,
+      isSelectReady: () => !this.bootSession.readOnly && this.toolMode === "select",
+      isCaptureBusy: () => this.cameraMoving || this.canvasPointerDown || this.isDrawingInk,
+      isCameraMoving: () => this.cameraMoving,
+      getSelectedIds: () => this.view.selectionOverlay.selected_ids,
+      setWidgetView: (next) => void (this.widgetView = next),
+      onCanvasPointerActive: (down) => {
+        this.canvasPointerDown = down;
+        if (down) {
+          this.renderer?.setLiveWidgetsYielded?.(true);
+          this.widgetCtrl.noteActivity();
+        } else this.widgetCtrl.noteIdle();
+      },
+      onOverlayChanged: () => {
+        this.refreshOverlayProjection();
+        this.markDirty();
+      },
+      onCommitUi: this.commitAndDirty,
     });
   }
 
   readonly activeVimSubMode = $derived<VimSubMode | null>(
-    this.toolPrefs.vim_mode &&
-      (this.view.editSession !== null ||
-        this.editingSectionId !== null ||
-        this.editingConnectorId !== null ||
-        this.editingWidgetId !== null)
+    this.toolPrefs.vim_mode && (this.view.editSession !== null || this.inlineEdit.isActive)
       ? (this.vimSubMode ?? (this.view.editSession !== null ? "normal" : null))
       : null,
   );
@@ -208,11 +218,11 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   );
 
   readonly isEditingAny = $derived(
-    this.view.editSession !== null ||
-      this.editingSectionId !== null ||
-      this.editingConnectorId !== null ||
-      this.editingWidgetId !== null ||
-      this.widgetView.active !== null,
+    this.view.editSession !== null || this.inlineEdit.isActive || this.widgetView.active !== null,
+  );
+
+  readonly activeBoard = $derived<BoardSummary | null>(
+    this.bootSession.isGuest ? null : (this.meta.boards.find((b) => b.id === this.bootSession.boardId) ?? null),
   );
 
   readonly canvasCursor = $derived(
@@ -230,9 +240,9 @@ export class CanvasSessionController implements CanvasRuntimeSession {
         this.widgetView.widgets.some((w) => w.untrusted && this.widgetView.liveIds.has(w.node_id)));
     return {
       isEditingAny: this.isEditingAny,
-      editingSectionId: this.editingSectionId,
-      editingConnectorId: this.editingConnectorId,
-      hasActiveWidget: this.widgetView.active !== null || this.editingWidgetId !== null || hasDomWidget,
+      editingSectionId: this.inlineEdit.sectionId,
+      editingConnectorId: this.inlineEdit.connectorId,
+      hasActiveWidget: this.widgetView.active !== null || this.inlineEdit.widgetId !== null || hasDomWidget,
     };
   }
 
@@ -242,6 +252,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
     this.widgetBindings.attachGestureRoot(el.closest<HTMLElement>("[data-canvas-root]"));
     const unmount = mountCanvasRuntime(el, this);
     return () => {
+      this.archiveCtrl.dispose();
       this.widgetBindings.resetGestures();
       this.widgetBindings.attachGestureRoot(null);
       unmount();
@@ -314,9 +325,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
     this.widgetBindings.resetGestures();
     this.widgetCtrl.reset();
     this.widgetView = EMPTY_WIDGET_VIEW;
-    this.setInlineEdit("section", null, false);
-    this.setInlineEdit("connector", null, false);
-    this.setInlineEdit("widget", null, false);
+    this.inlineEdit.reset();
     this.contextMenu = null;
     this.hoverPos = null;
     this.vimSubMode = null;
@@ -343,63 +352,41 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   readonly runMenuAction = (actionId: string): void => this.runAction(actionId, "menu");
   readonly runPaletteAction = (actionId: string): void => this.runAction(actionId, "palette");
   readonly editConnectorLabelAction = (): void => this.runAction("connector.edit_label");
-  readonly commitSectionTitle = (id: string, title: string): void => this.commitInlineEdit("section", id, title);
-  readonly cancelSectionEdit = (): void => this.setInlineEdit("section", null);
-  readonly commitConnectorLabel = (id: string, label: string): void => this.commitInlineEdit("connector", id, label);
-  readonly cancelConnectorEdit = (): void => this.setInlineEdit("connector", null);
-  readonly commitWidgetTitle = (id: string, title: string): void => this.commitInlineEdit("widget", id, title);
-  readonly cancelWidgetEdit = (): void => this.setInlineEdit("widget", null);
 
   readonly closeContextMenu = (): void => void (this.contextMenu = null);
   readonly dismissDeletedNotice = (): void => void (this.meta = { ...this.meta, deletedNotice: null });
 
   readonly selectBoard = (boardId: string): void => {
+    this.archiveCtrl.dismiss();
     this.meta = { ...this.meta, deletedNotice: null };
     void this.sessionManager?.switchBoard(boardId);
   };
 
-  readonly handleDeletedActiveBoard = (boardId: string): void => {
-    void this.sessionManager?.handleDeletedBoard(boardId);
-  };
-
+  readonly handleDeletedActiveBoard = (boardId: string): void => void this.sessionManager?.handleDeletedBoard(boardId);
   readonly refreshMetadata = (): Promise<void> => this.sessionManager?.refreshMetadata() ?? Promise.resolve();
 
-  readonly searchPaletteActions = (query: string): ActionDescriptor[] =>
-    filterPaletteActions(this.bridge, query, this.isApple);
-
-  readonly setInlineEdit = (
-    kind: "section" | "connector" | "widget",
-    id: string | null,
-    shouldMarkDirty = true,
-  ): void => {
-    const next = syncInlineEdit(this.bridge, kind, id, shouldMarkDirty ? this.markDirty : undefined);
-    if (kind === "section") this.editingSectionId = next;
-    else if (kind === "connector") this.editingConnectorId = next;
-    else this.editingWidgetId = next;
-  };
-
-  readonly commitInlineEdit = (kind: "section" | "connector" | "widget", id: string, value: string): void => {
-    const cur =
-      kind === "section"
-        ? this.editingSectionId
-        : kind === "connector"
-          ? this.editingConnectorId
-          : this.editingWidgetId;
-    if (cur !== id) return;
-    this.setInlineEdit(kind, null);
-    if (kind === "section") this.styleActions.setSectionTitle(id, value);
-    else if (kind === "connector") this.styleActions.setConnectorLabel(id, value);
-    else this.styleActions.setWidgetTitle(id, value);
-  };
+  readonly searchPaletteActions = (query: string): ActionDescriptor[] => [
+    ...filterPaletteActions(this.bridge, query, this.isApple),
+    ...buildBoardArchivePaletteActions({
+      query,
+      isGuest: this.bootSession.isGuest,
+      readOnly: this.bootSession.readOnly,
+      activeBoard: this.activeBoard,
+    }),
+  ];
 
   readonly editSelectedConnectorLabel = (): void => {
     const id = this.view.selectionOverlay.selected_ids[0];
-    if (id) this.setInlineEdit("connector", id);
+    if (id) this.inlineEdit.set("connector", id);
   };
 
   readonly runAction = (actionId: string, source: InvocationSource = "toolbar"): void => {
-    if (!this.bridge || !this.canvasEl) return;
     this.contextMenu = null;
+    if (isBoardArchiveActionId(actionId)) {
+      if (!this.bootSession.isGuest && !this.bootSession.readOnly) void this.archiveCtrl.toggleActiveBoard();
+      return;
+    }
+    if (!this.bridge || !this.canvasEl) return;
     executeCanvasAction(
       actionId,
       {
@@ -423,9 +410,9 @@ export class CanvasSessionController implements CanvasRuntimeSession {
       e,
       canvasEl: this.canvasEl,
       bridge: this.bridge,
-      onEditSection: (id) => this.setInlineEdit("section", id),
-      onEditConnector: (id) => this.setInlineEdit("connector", id),
-      onEditWidgetTitle: (id) => this.setInlineEdit("widget", id),
+      onEditSection: (id) => this.inlineEdit.set("section", id),
+      onEditConnector: (id) => this.inlineEdit.set("connector", id),
+      onEditWidgetTitle: (id) => this.inlineEdit.set("widget", id),
       onActivateWidget: (nodeId) => this.widgetCtrl.activateNode(nodeId),
       onEditSession: (editSession) => {
         this.view = { ...this.view, editSession };
@@ -477,24 +464,17 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   setMetadata(meta: { boards: BoardSummary[]; folders: FolderSummary[]; currentTitle: string }): void {
     this.meta = { ...this.meta, boards: meta.boards, folders: meta.folders, title: meta.currentTitle };
   }
-
   setSyncStatus(syncStatus: SyncStatus, syncPending: number): void {
     this.hud = { ...this.hud, syncStatus, syncPending };
   }
-
   setZoomPercent(zoomPercent: number): void {
     this.hud = { ...this.hud, zoomPercent };
   }
-
   setBoardDeletedNotice(title: string): void {
     this.meta = { ...this.meta, deletedNotice: title };
   }
-
   setGpuError(message: string): void {
     this.meta = { ...this.meta, gpuError: message };
   }
-
-  readonly setPeers = (remotePeers: PeerCursor[]): void => {
-    this.view = { ...this.view, remotePeers };
-  };
+  readonly setPeers = (remotePeers: PeerCursor[]): void => void (this.view = { ...this.view, remotePeers });
 }

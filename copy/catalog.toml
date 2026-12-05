@@ -2824,9 +2824,9 @@ template = "Root (Unfiled)"
 status = "draft"
 template = "Unfiled"
 
-[entries."boards.show_archived"]
+[entries."boards.archived_section"]
 status = "draft"
-template = "Show archived"
+template = "Archived"
 
 [entries."boards.archive"]
 status = "draft"
@@ -2836,9 +2836,41 @@ template = "Archive"
 status = "draft"
 template = "Unarchive"
 
+[entries."boards.archive_current"]
+status = "draft"
+template = "Archive board"
+
+[entries."boards.unarchive_current"]
+status = "draft"
+template = "Unarchive board"
+
 [entries."boards.archived_badge"]
 status = "draft"
 template = "Archived"
+
+[entries."boards.archived_notice"]
+status = "draft"
+template = "Archived “{title}”"
+
+[entries."boards.unarchived_notice"]
+status = "draft"
+template = "Restored “{title}”"
+
+[entries."boards.viewing_archived_notice"]
+status = "draft"
+template = "This board is archived"
+
+[entries."boards.restore_action"]
+status = "draft"
+template = "Restore"
+
+[entries."boards.undo_action"]
+status = "draft"
+template = "Undo"
+
+[entries."boards.dismiss_notice"]
+status = "draft"
+template = "Dismiss notice"
 
 [entries."boards.delete"]
 status = "draft"

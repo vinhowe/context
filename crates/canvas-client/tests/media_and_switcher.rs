@@ -59,17 +59,29 @@ fn board_switcher_treats_orphaned_folder_boards_as_unfiled_and_dedups_tags() {
       "boards": [
         {"id":"b1","title":"Active","parent_folder_id":"f1","tags":["ux"],"archived":false},
         {"id":"b2","title":"Orphan","parent_folder_id":"deleted-folder","tags":[],"archived":false},
-        {"id":"b3","title":"Archived","parent_folder_id":null,"tags":[],"archived":true}
+        {"id":"b3","title":"Archived Unfiled","parent_folder_id":null,"tags":[],"archived":true},
+        {"id":"b4","title":"Archived Work","parent_folder_id":"f1","tags":[],"archived":true}
       ],
       "folders": [{"id":"f1","name":"Work","parent_folder_id":null}],
       "query": "",
-      "folderFilter": {"kind":"unfiled"},
-      "showArchived": false
+      "folderFilter": {"kind":"unfiled"}
     }"#;
-    let out = query_board_switcher_json(req);
-    assert!(out.contains(r#""id":"b2""#));
-    assert!(!out.contains(r#""id":"b1""#));
-    assert!(!out.contains(r#""id":"b3""#));
+    let parsed: serde_json::Value =
+        serde_json::from_str(&query_board_switcher_json(req)).expect("valid switcher json");
+    let active_ids: Vec<&str> = parsed["filtered"]
+        .as_array()
+        .expect("filtered array")
+        .iter()
+        .filter_map(|v| v["id"].as_str())
+        .collect();
+    let archived_ids: Vec<&str> = parsed["archivedBoards"]
+        .as_array()
+        .expect("archivedBoards array")
+        .iter()
+        .filter_map(|v| v["id"].as_str())
+        .collect();
+    assert_eq!(active_ids, vec!["b2"]);
+    assert_eq!(archived_ids, vec!["b3"]);
 
     let fallback = pick_fallback_board_json(
         r#"[{"id":"b1","title":"A","parent_folder_id":null,"tags":[],"archived":false},{"id":"b2","title":"B","parent_folder_id":null,"tags":[],"archived":false}]"#,

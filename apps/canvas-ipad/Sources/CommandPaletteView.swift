@@ -34,7 +34,7 @@ struct CommandPaletteView: View {
   @FocusState private var listFocused: Bool
 
   private var actionItems: [CanvasActionDescriptor] {
-    bridge.searchActions(query: query)
+    bridge.searchActions(query: query) + session.paletteBoardArchiveActions(query: query)
   }
 
   private var boardItems: [BoardSummary] {
@@ -518,12 +518,12 @@ struct CommandPaletteView: View {
 
   private func executeAction(_ item: CanvasActionDescriptor) {
     guard item.enabled else { return }
-    bridge.runAction(
-      id: item.id,
-      viewportW: viewportSize.width,
-      viewportH: viewportSize.height,
-      source: .palette
-    )
+    if session.isBoardArchiveAction(item.id) {
+      closePalette()
+      Task { await session.toggleArchiveForCurrentBoard() }
+      return
+    }
+    bridge.runAction(id: item.id, viewportW: viewportSize.width, viewportH: viewportSize.height, source: .palette)
     closePalette()
   }
 

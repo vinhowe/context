@@ -1,13 +1,5 @@
 import { parseTagsInput, type SwitcherFormState } from "./board-switcher-model.ts";
-import {
-  type BoardSummary,
-  createBoard,
-  createFolder,
-  deleteBoard,
-  deleteFolder,
-  updateBoard,
-  updateFolder,
-} from "./boards-api.ts";
+import { createBoard, createFolder, deleteBoard, deleteFolder, updateBoard, updateFolder } from "./boards-api.ts";
 
 export interface SwitcherSubmitOutcome {
   switchedBoardId?: string;
@@ -51,9 +43,4 @@ export async function submitSwitcherForm(
   }
   await deleteFolder(form.folder.id);
   return {};
-}
-
-/** Toggle archive state on a board. */
-export async function toggleBoardArchived(board: BoardSummary): Promise<BoardSummary> {
-  return updateBoard(board.id, { archived: !board.archived });
 }

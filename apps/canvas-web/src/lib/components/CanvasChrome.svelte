@@ -1,8 +1,9 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
-  import { Button, FloatingBar, FloatingSurface, Icon } from "@context/ui";
+  import { Button, FloatingBar, FloatingSurface } from "@context/ui";
   import type { CanvasSessionController } from "#lib/canvas-session.svelte";
   import AgentTurnBanner from "#lib/components/AgentTurnBanner.svelte";
+  import BoardStatusBanners from "#lib/components/BoardStatusBanners.svelte";
   import BoardSwitcher from "#lib/components/BoardSwitcher.svelte";
   import CanvasContextMenu from "#lib/components/CanvasContextMenu.svelte";
   import CanvasToast from "#lib/components/CanvasToast.svelte";
@@ -99,41 +100,18 @@
         : (preset: StressPresetId) => session.selectBoard(boardIdForStressPreset(preset))}
     />
   {/if}
-  {#if session.meta.deletedNotice}
-    <div class="pointer-events-auto flex max-w-full justify-center">
-      <div
-        role="status"
-        class="surface-pod inline-flex max-w-full min-w-0 items-center gap-2 rounded-pod border px-3 py-1.5 text-xs text-foreground"
-      >
-        <span class="min-w-0 truncate">
-          <Copy id="boards.deleted_notice" params={{ title: session.meta.deletedNotice }} />
-        </span>
-        <Button
-          size="icon"
-          variant="ghost"
-          class="size-5 shrink-0"
-          aria-label="Dismiss notice"
-          onclick={session.dismissDeletedNotice}
-        >
-          <Icon name="x" class="size-3" />
-        </Button>
-      </div>
-    </div>
-  {/if}
-  {#if mediaUi.noticeCopyId}
-    <div class="pointer-events-auto flex justify-center">
-      <div
-        role="status"
-        data-media-notice={mediaUi.noticeCopyId}
-        class="surface-pod inline-flex items-center gap-2 rounded-pod border px-3 py-1.5 text-xs text-foreground"
-      >
-        <Copy id={mediaUi.noticeCopyId} />
-        <Button size="icon" variant="ghost" class="size-5" aria-label="Dismiss notice" onclick={dismissMediaNotice}>
-          <Icon name="x" class="size-3" />
-        </Button>
-      </div>
-    </div>
-  {/if}
+  <BoardStatusBanners
+    deletedNotice={session.meta.deletedNotice}
+    archiveNotice={session.meta.archiveNotice}
+    activeBoardId={session.bootSession.boardId}
+    isActiveBoardArchived={Boolean(session.activeBoard?.archived)}
+    mediaNoticeCopyId={mediaUi.noticeCopyId}
+    onDismissDeleted={session.dismissDeletedNotice}
+    onUndoArchive={() => void session.archiveCtrl.undo()}
+    onDismissArchive={session.archiveCtrl.dismiss}
+    onRestoreActiveBoard={() => void session.archiveCtrl.toggleActiveBoard()}
+    onDismissMedia={dismissMediaNotice}
+  />
 </header>
 
 {#if !session.uiHidden}
@@ -234,7 +212,11 @@
     activeBoardId={session.bootSession.boardId}
     boards={session.meta.boards}
     folders={session.meta.folders}
+    archiveNotice={session.meta.archiveNotice}
     onSelectBoard={session.selectBoard}
+    onToggleArchiveBoard={session.archiveCtrl.toggleBoard}
+    onUndoArchive={session.archiveCtrl.undo}
+    onDismissArchiveNotice={session.archiveCtrl.dismiss}
     onDeletedActiveBoard={session.handleDeletedActiveBoard}
     onRefreshMetadata={session.refreshMetadata}
     onClose={session.closeSwitcher}
