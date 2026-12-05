@@ -1,8 +1,6 @@
 // Offline-first issue & copy-review store for Electron main (`photon`):
 // keeps a local @context/issues store in `place.data/issues/` and syncs ops + image attachments
 // to context-hub's `/issues/*` doorway whenever `hub` is configured and reachable.
-import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildCreatePinOp, buildPinContext, copyDecisionsToCatalog, issueToPin } from "@context/dev-review/issues";
 import {
@@ -24,18 +22,11 @@ import type {
   ReviewPin,
   ReviewPinCreate,
 } from "$shared/ipc";
-import { writeAtomic } from "./files.js";
+import { AssetUploadQueue, sha256 } from "./asset-queue.js";
+import { readJson, writeJson } from "./files.js";
 
 const RETRY_MS = 60_000;
 const SYNC_TIMEOUT_MS = 10_000;
-
-function readJson<T>(path: string, fallback: T): T {
-  try {
-    return JSON.parse(readFileSync(path, "utf8")) as T;
-  } catch {
-    return fallback;
-  }
-}
 
 export interface ReviewBuildMeta {
   readonly commit: string | null;
@@ -44,16 +35,14 @@ export interface ReviewBuildMeta {
 }
 
 function normalizeBuildMeta(raw: string | null | ReviewBuildMeta): ReviewBuildMeta {
-  if (typeof raw === "string" || raw === null) return { commit: raw };
-  return raw;
+  return typeof raw === "string" || raw === null ? { commit: raw } : raw;
 }
 
 export class ReviewSync {
   private readonly store: IssueStore;
   private readonly buildMeta: ReviewBuildMeta;
-  private readonly unsentFile: string;
+  private readonly queue: AssetUploadQueue | null;
   private readonly cursorFile: string;
-  private unsentAssets: string[];
   private cursor: number;
   private syncing = false;
 
@@ -65,10 +54,15 @@ export class ReviewSync {
   ) {
     this.buildMeta = normalizeBuildMeta(buildMeta);
     this.store = new IssueStore(dir);
-    this.unsentFile = join(dir, "unsent-assets.json");
     this.cursorFile = join(dir, "sync-cursor.json");
-    this.unsentAssets = readJson<string[]>(this.unsentFile, []).filter((n) => ISSUE_ASSET_NAME.test(n));
-    this.cursor = readJson<number>(this.cursorFile, 0);
+    this.cursor = readJson(this.cursorFile, 0, (raw) => (typeof raw === "number" ? raw : 0));
+    this.queue = hub
+      ? new AssetUploadQueue(join(dir, "unsent-assets.json"), ISSUE_ASSET_NAME, {
+          pathOf: (n) => this.store.assets.path(n),
+          urlOf: (n) => issueAssetUrl(hub, n),
+          timeoutMs: SYNC_TIMEOUT_MS,
+        })
+      : null;
     if (hub) {
       setInterval(() => void this.sync(), RETRY_MS).unref();
       void this.sync();
@@ -96,13 +90,10 @@ export class ReviewSync {
     if (!image?.bytes.byteLength) return null;
     const bytes = Buffer.from(image.bytes);
     const ext = ISSUE_ASSET_EXT.test(image.ext) ? image.ext : "png";
-    const sha = createHash("sha256").update(bytes).digest("hex");
+    const sha = sha256(bytes);
     const name = `${sha}.${ext}`;
     this.store.assets.put(name, bytes);
-    if (this.hub && !this.unsentAssets.includes(name)) {
-      this.unsentAssets.push(name);
-      writeAtomic(this.unsentFile, JSON.stringify(this.unsentAssets));
-    }
+    this.queue?.enqueue(name);
     return image.caption ? { sha, ext, caption: image.caption } : { sha, ext };
   }
 
@@ -168,31 +159,11 @@ export class ReviewSync {
     };
   }
 
-  private async uploadAsset(name: string): Promise<boolean> {
-    if (!this.hub) return false;
-    const path = this.store.assets.path(name);
-    if (!existsSync(path)) return true;
-    const url = issueAssetUrl(this.hub, name);
-    if ((await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(SYNC_TIMEOUT_MS) })).ok) return true;
-    return (await fetch(url, { method: "PUT", body: readFileSync(path), signal: AbortSignal.timeout(SYNC_TIMEOUT_MS) }))
-      .ok;
-  }
-
-  private async flushAssets(): Promise<void> {
-    if (!this.unsentAssets.length) return;
-    const batch = [...this.unsentAssets];
-    const results = await Promise.all(batch.map((n) => this.uploadAsset(n).catch(() => false)));
-    const uploaded = new Set(batch.filter((_, i) => results[i]));
-    if (uploaded.size === 0) return;
-    this.unsentAssets = this.unsentAssets.filter((n) => !uploaded.has(n));
-    writeAtomic(this.unsentFile, JSON.stringify(this.unsentAssets));
-  }
-
   private async sync(): Promise<void> {
-    if (!this.hub || this.syncing) return;
+    if (!this.hub || !this.queue || this.syncing) return;
     this.syncing = true;
     try {
-      await this.flushAssets();
+      await this.queue.flush();
       const localOps = this.store.readOps();
       if (localOps.length) {
         await fetch(`${this.hub}/issues/ops`, {
@@ -202,20 +173,24 @@ export class ReviewSync {
           signal: AbortSignal.timeout(SYNC_TIMEOUT_MS),
         });
       }
-      const res = await fetch(`${this.hub}/issues/ops?after=${String(this.cursor)}`, {
-        signal: AbortSignal.timeout(SYNC_TIMEOUT_MS),
-      });
-      if (!res.ok) return;
-      const data = (await res.json()) as { ops?: unknown[]; cursor?: number };
-      if (Array.isArray(data.ops) && data.ops.length) this.store.append(data.ops);
-      if (typeof data.cursor === "number" && data.cursor > this.cursor) {
-        this.cursor = data.cursor;
-        writeAtomic(this.cursorFile, JSON.stringify(this.cursor));
-      }
+      await this.pullRemoteOps(this.hub);
     } catch {
       // Offline on photon is normal; retry timer picks up once neutron is back.
     } finally {
       this.syncing = false;
+    }
+  }
+
+  private async pullRemoteOps(hub: string): Promise<void> {
+    const res = await fetch(`${hub}/issues/ops?after=${String(this.cursor)}`, {
+      signal: AbortSignal.timeout(SYNC_TIMEOUT_MS),
+    });
+    if (!res.ok) return;
+    const data = (await res.json()) as { ops?: unknown[]; cursor?: number };
+    if (Array.isArray(data.ops) && data.ops.length) this.store.append(data.ops);
+    if (typeof data.cursor === "number" && data.cursor > this.cursor) {
+      this.cursor = data.cursor;
+      writeJson(this.cursorFile, this.cursor);
     }
   }
 }

@@ -6,7 +6,8 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { net } from "electron";
-import { iconOfPage, titleOfPage } from "$shared/pagemeta";
+import { capped } from "@context/hub/pagefetch";
+import { iconOfPage, titleOfPage } from "@context/hub/pagemeta";
 
 const TIMEOUT_MS = 6000;
 /** A page's title can come late (YouTube's is 700KB in), but reading stops once it's been seen. */
@@ -34,44 +35,19 @@ const TITLE_END = Buffer.from("</title>");
 const endsTitle = (chunk: Uint8Array): boolean =>
   Buffer.from(chunk.buffer, chunk.byteOffset, chunk.length).includes(TITLE_END);
 
-/** A response's body, at most `max` bytes of it, and no further than a title's end. */
-async function bodyOf(res: Response, max: number): Promise<Uint8Array> {
-  const reader = res.body?.getReader();
-  const parts: Uint8Array[] = [];
-  let size = 0;
-  while (reader && size < max) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-    size += value.length;
-    if (endsTitle(value)) break;
-  }
-  void reader?.cancel();
-  const out = new Uint8Array(Math.min(size, max));
-  let at = 0;
-  for (const p of parts) {
-    out.set(p.subarray(0, out.length - at), at);
-    at += p.length;
-    if (at >= out.length) break;
-  }
-  return out;
-}
-
 /** GET, giving up after a few seconds: the final URL, its type, and up to `max` bytes. */
-async function get(url: string, max: number): Promise<{ url: string; type: string; body: Uint8Array } | null> {
-  const abort = new AbortController();
-  const timer = setTimeout(() => {
-    abort.abort();
-  }, TIMEOUT_MS);
+async function get(url: string, max: number): Promise<{ url: string; type: string; body: Buffer } | null> {
   try {
-    const res = await net.fetch(url, { signal: abort.signal });
+    const res = await net.fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!res.ok) return null;
     // (Electron's fetch can leave the final URL empty: then it's the one asked for.)
-    return { url: res.url || url, type: res.headers.get("content-type") ?? "", body: await bodyOf(res, max) };
+    return {
+      url: res.url || url,
+      type: res.headers.get("content-type") ?? "",
+      body: await capped(res, max, endsTitle),
+    };
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 

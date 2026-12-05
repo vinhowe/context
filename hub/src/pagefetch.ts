@@ -17,27 +17,33 @@ export type Fetcher = (url: string, max: number) => Promise<Fetched | null>;
 /** Nothing that says it's larger than this is read at all. */
 const TOO_BIG = 8 * 1024 * 1024;
 
-/** The body, up to `max` bytes of it (one that says it's huge: nothing; chunked streams stop at `max`). */
-async function capped(res: Response, max: number): Promise<Buffer> {
-  if (Number(res.headers.get("content-length") ?? 0) > TOO_BIG) return Buffer.alloc(0);
-  const body = res.body as ReadableStream<Uint8Array> | null;
-  const reader = body?.getReader();
-  if (!reader) return Buffer.from(await res.arrayBuffer()).subarray(0, max);
+async function readStream(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  max: number,
+  stop?: (chunk: Uint8Array) => boolean,
+): Promise<Buffer> {
   const parts: Uint8Array[] = [];
   let size = 0;
   try {
     while (size < max) {
-      const chunk = await reader.read();
-      if (chunk.done) break;
-      const value = chunk.value;
+      const { done, value } = await reader.read();
+      if (done) break;
       const take = Math.min(value.byteLength, max - size);
       parts.push(take === value.byteLength ? value : value.subarray(0, take));
       size += take;
+      if (stop?.(value)) break;
     }
   } finally {
     void reader.cancel().catch(() => undefined);
   }
   return Buffer.concat(parts, size);
+}
+
+/** The body, up to `max` bytes of it (huge responses are skipped unless `stop` bounds streaming; chunked streams stop at `max` or `stop`). */
+export async function capped(res: Response, max: number, stop?: (chunk: Uint8Array) => boolean): Promise<Buffer> {
+  if (!stop && Number(res.headers.get("content-length") ?? 0) > TOO_BIG) return Buffer.alloc(0);
+  const reader = (res.body as ReadableStream<Uint8Array> | null)?.getReader();
+  return reader ? readStream(reader, max, stop) : Buffer.from(await res.arrayBuffer()).subarray(0, max);
 }
 
 /** From the network. */

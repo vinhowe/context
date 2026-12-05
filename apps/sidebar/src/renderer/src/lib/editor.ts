@@ -12,8 +12,10 @@ import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { createVimExtension, isAtVisualBoundary } from "@context/editor";
 import { getCM, Vim, type vimState as VimState } from "@replit/codemirror-vim";
 import { dropImage, pasteImage } from "./imagepaste";
+import { linkKey } from "./linkpick.svelte";
 import { pasteLink } from "./linktitle";
 import { markdownEditing } from "./mdmode.svelte";
+import { mention, mentionKey } from "./mention.svelte";
 import { refAt, refChips } from "./refwidget";
 
 export type VimMode = "normal" | "insert" | "visual" | "replace";
@@ -315,4 +317,26 @@ export function exitInsert(view: EditorView): void {
 export function setDoc(view: EditorView, text: string): void {
   const end = vimState(view)?.insertMode ? text.length : Math.max(0, text.length - 1);
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: end } });
+}
+
+export const isPlainKey = (e: KeyboardEvent): boolean => !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey;
+
+/** Capture-phase keydown wiring for the inline `[[` and `#` pickers plus editor-specific fallbacks. */
+export function attachEditorPickers(
+  el: HTMLElement,
+  getView: () => EditorView | undefined,
+  opts: { scopedMention?: boolean; extra?: (e: KeyboardEvent) => boolean } = {},
+): void {
+  el.addEventListener(
+    "keydown",
+    (e) => {
+      const v = getView();
+      const tookLink = Boolean(v && linkKey(e, v));
+      const tookMention = !tookLink && (!opts.scopedMention || mention.target?.editor === v) && mentionKey(e);
+      if (!tookLink && !tookMention && !opts.extra?.(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    { capture: true },
+  );
 }

@@ -1,5 +1,13 @@
 <script lang="ts">
-  import { assertNeverOverlay, type BrowserOverlayAction } from "$shared/browser-overlay";
+  import { FloatingSurface } from "@context/ui";
+  import {
+    assertNeverOverlay,
+    clampPopoverPosition,
+    OVERLAY_META,
+    type BrowserOverlayAction,
+    type BrowserOverlaySpec,
+  } from "$shared/browser-overlay";
+  import { copyPlain } from "../../copy";
   import type { BrowserStore } from "../browser.svelte";
   import OverlayBasicAuth from "./OverlayBasicAuth.svelte";
   import OverlayDisplayMedia from "./OverlayDisplayMedia.svelte";
@@ -11,24 +19,44 @@
 
   const spec = $derived(store.overlay);
 
+  type ActiveOverlaySpec = Exclude<BrowserOverlaySpec, { kind: "none" }>;
+
+  const SURFACE_CLASS: Record<ActiveOverlaySpec["kind"], string> = {
+    "basic-auth": "w-full max-w-sm",
+    "display-media": "flex max-h-full w-full max-w-2xl flex-col overflow-hidden p-0",
+    downloads: "fixed flex w-90 flex-col gap-2.5 outline-none",
+    "site-info": "fixed flex w-80 flex-col gap-3 outline-none",
+    permission: "fixed flex w-85 flex-col justify-between gap-3 outline-none",
+  };
+
   function dispatch(action: BrowserOverlayAction): void {
     store.overlayAction(action);
   }
 
   // Compile-time exhaustiveness guard: adding a new BrowserOverlaySpec kind without updating this file fails typecheck.
-  const isKnownKind = $derived.by((): boolean => {
-    switch (spec.kind) {
-      case "none":
+  function overlayLabel(active: ActiveOverlaySpec): string {
+    switch (active.kind) {
       case "basic-auth":
+        return copyPlain("browser.auth.title", { host: active.host });
       case "display-media":
+        return copyPlain("browser.share.title");
       case "downloads":
+        return copyPlain("browser.downloads.title");
       case "site-info":
+        return copyPlain("browser.site_info.title");
       case "permission":
-        return true;
+        return copyPlain("browser.permission.title");
       default:
-        return assertNeverOverlay(spec);
+        return assertNeverOverlay(active);
     }
-  });
+  }
+
+  function dismissBackdrop(active: ActiveOverlaySpec): void {
+    if (active.kind === "basic-auth") dispatch({ type: "basic-auth-cancel", requestId: active.requestId });
+    else if (active.kind === "display-media")
+      dispatch({ type: "display-media", requestId: active.requestId, pick: null });
+    else dispatch({ type: "dismiss" });
+  }
 
   function onKeydown(event: KeyboardEvent): void {
     if (event.key === "Escape" && spec.kind !== "none") {
@@ -41,19 +69,52 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-{#if isKnownKind && spec.kind === "basic-auth"}
-  <OverlayBasicAuth requestId={spec.requestId} host={spec.host} realm={spec.realm} onAction={dispatch} />
-{:else if spec.kind === "display-media"}
-  <OverlayDisplayMedia
-    requestId={spec.requestId}
-    items={spec.items}
-    desktopError={spec.desktopError}
-    onAction={dispatch}
-  />
-{:else if spec.kind === "downloads"}
-  <OverlayDownloads anchor={spec.anchor} downloads={store.snapshot.downloads} onAction={dispatch} />
-{:else if spec.kind === "site-info"}
-  <OverlaySiteInfo anchor={spec.anchor} info={spec.info} onAction={dispatch} />
-{:else if spec.kind === "permission"}
-  <OverlayPermissionPrompt anchor={spec.anchor} prompt={spec.prompt} onAction={dispatch} />
+{#if spec.kind !== "none"}
+  {@const anchored = spec.kind === "downloads" || spec.kind === "site-info" || spec.kind === "permission"}
+  {@const label = overlayLabel(spec)}
+  {@const pos = anchored
+    ? clampPopoverPosition(spec.anchor, OVERLAY_META[spec.kind].width, {
+        width: window.innerWidth,
+        height: window.innerHeight,
+      })
+    : null}
+  <div
+    class={anchored
+      ? "fixed inset-0 z-50"
+      : "fixed inset-0 z-50 grid place-items-center bg-background/55 p-4 outline-none"}
+    role={anchored ? "presentation" : "dialog"}
+    aria-modal={anchored ? undefined : true}
+    aria-label={anchored ? undefined : label}
+    tabindex={anchored ? undefined : -1}
+    data-modal-dialog="true"
+    onpointerdown={(e) => {
+      if (e.target === e.currentTarget) dismissBackdrop(spec);
+    }}
+  >
+    <FloatingSurface
+      kind="dialog"
+      role={anchored ? "dialog" : undefined}
+      aria-label={anchored ? label : undefined}
+      tabindex={anchored ? -1 : undefined}
+      class={SURFACE_CLASS[spec.kind]}
+      style={pos ? `left: ${pos.left}px; top: ${pos.top}px;` : undefined}
+    >
+      {#if spec.kind === "basic-auth"}
+        <OverlayBasicAuth requestId={spec.requestId} host={spec.host} realm={spec.realm} onAction={dispatch} />
+      {:else if spec.kind === "display-media"}
+        <OverlayDisplayMedia
+          requestId={spec.requestId}
+          items={spec.items}
+          desktopError={spec.desktopError}
+          onAction={dispatch}
+        />
+      {:else if spec.kind === "downloads"}
+        <OverlayDownloads downloads={store.snapshot.downloads} onAction={dispatch} />
+      {:else if spec.kind === "site-info"}
+        <OverlaySiteInfo info={spec.info} onAction={dispatch} />
+      {:else}
+        <OverlayPermissionPrompt prompt={spec.prompt} onAction={dispatch} />
+      {/if}
+    </FloatingSurface>
+  </div>
 {/if}

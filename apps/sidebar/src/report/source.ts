@@ -32,18 +32,30 @@ export interface Usage {
 
 export type Fetched = { text: string } | { missing: string } | { failed: string };
 
+export const option = (argv: readonly string[], name: string): string | undefined => {
+  const i = argv.indexOf(name);
+  return i >= 0 ? argv[i + 1] : undefined;
+};
+
+/** Run a read-only bash script on `host` over batch SSH (photon's login shell is fish). */
+export function runSshBash(
+  host: string,
+  script: string,
+  opts?: { connectTimeout?: number; maxBuffer?: number },
+): { ok: true; stdout: string } | { ok: false; reason: string } {
+  const args = ["-o", "BatchMode=yes", "-o", `ConnectTimeout=${String(opts?.connectTimeout ?? 4)}`, host, "bash", "-s"];
+  const r = spawnSync("ssh", args, { input: script, encoding: "utf8", timeout: 30_000, maxBuffer: opts?.maxBuffer });
+  if (r.error) return { ok: false, reason: r.error.message };
+  if (r.status !== 0) return { ok: false, reason: r.stderr.trim() || "ssh failed" };
+  return { ok: true, stdout: r.stdout };
+}
+
 /** photon's usage files, over ssh (read only; photon's login shell is fish, so bash runs it). */
 export function fetchFrom(host: string): Fetched {
   const script = `d=${USAGE_DIR.replace("~", "$HOME")}; [ -d "$d" ] || { echo "@@none"; exit 0; }
 for f in "$d"/*.jsonl; do [ -f "$f" ] && cat "$f"; done; exit 0`;
-  const r = spawnSync("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=3", host, "bash", "-s"], {
-    input: script,
-    encoding: "utf8",
-    timeout: 30_000,
-  });
-  // (When ssh can't even start, there's an error and no output at all.)
-  if (r.error) return { failed: r.error.message };
-  if (r.status !== 0) return { failed: r.stderr.trim() || "ssh failed" };
+  const r = runSshBash(host, script, { connectTimeout: 3 });
+  if (!r.ok) return { failed: r.reason };
   if (r.stdout.startsWith("@@none")) return { missing: `${host}:${USAGE_DIR}` };
   return { text: r.stdout };
 }

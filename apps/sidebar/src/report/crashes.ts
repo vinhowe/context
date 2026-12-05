@@ -6,10 +6,10 @@
 //   pnpm crashes --from <dir>     read from a local logs dir (expects crashes/, errors.jsonl, ips/)
 //   pnpm crashes --host <name>    read from another macOS host
 //   pnpm crashes --limit <n>      number of recent crashes to display (default 10)
-import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { matchesAppIps, parseCrashBundle, parseIpsReport, type BuildMeta, type CrashBundle } from "$shared/crashes";
+import { option, runSshBash } from "./source";
 
 interface ErrorLine {
   readonly at: string;
@@ -30,11 +30,6 @@ type FetchResult = { readonly ok: true; readonly data: CrashData } | { readonly 
 
 const DEFAULT_LIMIT = 10;
 const SEP = "@@CTX_CRASH_SEP@@";
-
-function option(argv: readonly string[], name: string): string | undefined {
-  const i = argv.indexOf(name);
-  return i >= 0 ? argv[i + 1] : undefined;
-}
 
 function parseErrorLine(line: string): ErrorLine | null {
   try {
@@ -155,15 +150,8 @@ function parseRemoteSections(stdout: string): CrashData {
 }
 
 function fetchRemote(host: string, limit: number): FetchResult {
-  const r = spawnSync("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=4", host, "bash", "-s"], {
-    input: remoteScript(limit),
-    encoding: "utf8",
-    timeout: 30_000,
-    maxBuffer: 16 << 20,
-  });
-  if (r.error) return { ok: false, reason: r.error.message };
-  if (r.status !== 0) return { ok: false, reason: r.stderr.trim() || "ssh failed" };
-  return { ok: true, data: parseRemoteSections(r.stdout) };
+  const r = runSshBash(host, remoteScript(limit), { maxBuffer: 16 << 20 });
+  return r.ok ? { ok: true, data: parseRemoteSections(r.stdout) } : r;
 }
 
 function formatBuild(build?: BuildMeta): string {
