@@ -250,7 +250,7 @@ impl<'a, T: TextCrdt> ViewportPacker<'a, T> {
             let outline_col = safe_linear_srgb(Oklch::new(1.0, 0.0, 0.0, 0.92));
             self.emit_peer_dart_outline(tip_world, dart_sz, (0.5 / zoom) as f32, outline_col);
             if let Some(cached) = self.slug_cache.get_or_insert_path(
-                self.scratch,
+                self.slug,
                 PEER_DART_PATH_HASH,
                 &peer_dart_commands(),
             ) && !cached.is_empty()

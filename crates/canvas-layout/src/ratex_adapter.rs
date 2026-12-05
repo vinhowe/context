@@ -639,29 +639,17 @@ fn explicit_color_rgba(color: Color) -> Option<[f32; 4]> {
 
 fn hash_path_commands(commands: &[PathCommand]) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-    let mix = |h: &mut u64, v: u64| {
-        *h ^= v;
-        *h = h.wrapping_mul(0x0100_0000_01b3);
+    let mut mix = |tag: u64, coords: &[f64]| {
+        hash = (hash ^ tag).wrapping_mul(0x0100_0000_01b3);
+        for &c in coords {
+            hash = (hash ^ c.to_bits()).wrapping_mul(0x0100_0000_01b3);
+        }
     };
     for cmd in commands {
         match *cmd {
-            PathCommand::MoveTo { x, y } => {
-                mix(&mut hash, 1);
-                mix(&mut hash, x.to_bits());
-                mix(&mut hash, y.to_bits());
-            }
-            PathCommand::LineTo { x, y } => {
-                mix(&mut hash, 2);
-                mix(&mut hash, x.to_bits());
-                mix(&mut hash, y.to_bits());
-            }
-            PathCommand::QuadTo { x1, y1, x, y } => {
-                mix(&mut hash, 3);
-                mix(&mut hash, x1.to_bits());
-                mix(&mut hash, y1.to_bits());
-                mix(&mut hash, x.to_bits());
-                mix(&mut hash, y.to_bits());
-            }
+            PathCommand::MoveTo { x, y } => mix(1, &[x, y]),
+            PathCommand::LineTo { x, y } => mix(2, &[x, y]),
+            PathCommand::QuadTo { x1, y1, x, y } => mix(3, &[x1, y1, x, y]),
             PathCommand::CubicTo {
                 x1,
                 y1,
@@ -669,18 +657,8 @@ fn hash_path_commands(commands: &[PathCommand]) -> u64 {
                 y2,
                 x,
                 y,
-            } => {
-                mix(&mut hash, 4);
-                mix(&mut hash, x1.to_bits());
-                mix(&mut hash, y1.to_bits());
-                mix(&mut hash, x2.to_bits());
-                mix(&mut hash, y2.to_bits());
-                mix(&mut hash, x.to_bits());
-                mix(&mut hash, y.to_bits());
-            }
-            PathCommand::Close => {
-                mix(&mut hash, 5);
-            }
+            } => mix(4, &[x1, y1, x2, y2, x, y]),
+            PathCommand::Close => mix(5, &[]),
         }
     }
     hash

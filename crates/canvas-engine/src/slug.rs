@@ -6,12 +6,12 @@
 //! contour winding to CCW, packs `1..=16` H/V acceleration bands, and appends incrementally
 //! into `FrameScratch::slug_curves` / `FrameScratch::slug_bands` without bumping `slug_epoch`.
 
-use crate::frame::{FrameScratch, SLUG_FLOATS_PER_CURVE, SlugBand, SlugCurve};
+use crate::frame::{SLUG_FLOATS_PER_CURVE, SlugBand, SlugCurve, SlugStorage};
+use crate::pack_viewport::cache::{FastMap, fnv1a_i16s};
 use ratex_types::path_command::PathCommand;
 use skrifa::instance::{LocationRef, NormalizedCoord, Size};
 use skrifa::outline::{DrawSettings, OutlinePen};
 use skrifa::{FontRef, GlyphId, MetadataProvider};
-use std::collections::BTreeMap;
 
 const MAX_CUBIC_SUBDIV_DEPTH: usize = 10;
 const MAX_BANDS: usize = 16;
@@ -76,21 +76,17 @@ impl CachedSlugGlyph {
 #[must_use]
 pub fn coords_hash(coords: &[i16]) -> u64 {
     if coords.is_empty() {
-        return 0;
+        0
+    } else {
+        fnv1a_i16s(coords)
     }
-    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-    for &c in coords {
-        let v = u64::from(c.cast_unsigned());
-        hash ^= v;
-        hash = hash.wrapping_mul(0x0100_0000_01b3);
-    }
-    hash
 }
 
-/// Append-only CPU index mirroring `FrameScratch::slug_curves` & `FrameScratch::slug_bands`.
+/// Append-only CPU index mirroring `FrameScratch::slug` curves & bands.
 #[derive(Debug, Default)]
 pub struct SlugGlyphCache {
-    entries: BTreeMap<SlugGlyphKey, CachedSlugGlyph>,
+    entries: FastMap<SlugGlyphKey, CachedSlugGlyph>,
+    pub(crate) math_glyphs: FastMap<(u64, char), CachedSlugGlyph>,
 }
 
 impl SlugGlyphCache {
@@ -111,6 +107,7 @@ impl SlugGlyphCache {
 
     pub fn clear(&mut self) {
         self.entries.clear();
+        self.math_glyphs.clear();
     }
 
     #[must_use]
@@ -118,11 +115,11 @@ impl SlugGlyphCache {
         self.entries.get(key).copied()
     }
 
-    /// Look up or extract + pack a font glyph from `font_bytes` into `scratch` without bumping `slug_epoch`.
+    /// Look up or extract + pack a font glyph from `font_bytes` into `target` without bumping `slug_epoch`.
     #[expect(clippy::too_many_arguments, reason = "flat glyph cache key")]
     pub fn get_or_insert_font_glyph(
         &mut self,
-        scratch: &mut FrameScratch,
+        target: &mut impl SlugStorage,
         font_bytes: &[u8],
         font_blob_id: u64,
         font_index: u32,
@@ -140,15 +137,15 @@ impl SlugGlyphCache {
         }
         let curves =
             extract_font_glyph_curves(font_bytes, font_index, normalized_coords, glyph_id)?;
-        let cached = pack_curves_into_scratch(scratch, &curves)?;
+        let cached = pack_curves_into_slug(target, &curves)?;
         self.entries.insert(key, cached);
         Some(cached)
     }
 
-    /// Look up or extract + pack a filled `RaTeX` `PathCommand` contour into `scratch`.
+    /// Look up or extract + pack a filled `RaTeX` `PathCommand` contour into `target`.
     pub fn get_or_insert_path(
         &mut self,
-        scratch: &mut FrameScratch,
+        target: &mut impl SlugStorage,
         path_hash: u64,
         commands: &[PathCommand],
     ) -> Option<CachedSlugGlyph> {
@@ -157,7 +154,7 @@ impl SlugGlyphCache {
             return Some(hit);
         }
         let curves = extract_ratex_path_curves(commands);
-        let cached = pack_curves_into_scratch(scratch, &curves)?;
+        let cached = pack_curves_into_slug(target, &curves)?;
         self.entries.insert(key, cached);
         Some(cached)
     }
@@ -486,14 +483,14 @@ struct CurveBound {
 }
 
 #[expect(clippy::cast_possible_truncation, reason = "Slug offsets fit u32")]
-fn pack_curves_into_scratch(
-    scratch: &mut FrameScratch,
+fn pack_curves_into_slug(
+    target: &mut impl SlugStorage,
     curves: &[SlugCurve],
 ) -> Option<CachedSlugGlyph> {
     if curves.is_empty() {
         return Some(CachedSlugGlyph::empty());
     }
-    let (slug_curves, slug_bands) = scratch.slug_buffers_mut();
+    let (slug_curves, slug_bands) = target.slug_buffers_mut();
     let base_curve_idx = slug_curves.len() / SLUG_FLOATS_PER_CURVE;
     let band_offset = slug_bands.len();
     if band_offset > MAX_U23_BAND_OFFSET {

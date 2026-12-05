@@ -1,10 +1,10 @@
 //! Multi-select Align and Distribute commands using atomic `Command::UpdateNodes`.
 
 use crate::CanvasEngine;
-use crate::clipboard::detach_external_connector_endpoints;
-use crate::geometry::{descendants_of, is_descendant_or_self, node_world_aabb, translate_node};
+use crate::clipboard::{detach_external_connector_endpoints, expand_unlocked_descendants};
+use crate::geometry::{is_descendant_or_self, node_world_aabb, translate_node};
 use canvas_math::{Rect, Vec2};
-use canvas_schema::{Command, Node, NodeId, NodeKind};
+use canvas_schema::{Command, Node, NodeId};
 use std::collections::BTreeSet;
 
 /// Alignment mode for multi-select (`>= 2` items).
@@ -65,20 +65,11 @@ fn commit_root_deltas(engine: &mut CanvasEngine, deltas: Vec<(NodeId, Vec2)>) {
         if moving_ids.insert(root_id.clone()) {
             per_node_delta.push((root_id.clone(), delta));
         }
-        if let Some(node) = engine.sync.view_doc.nodes.get(&root_id)
-            && matches!(node.kind, NodeKind::Group | NodeKind::Section { .. })
-        {
-            for desc in descendants_of(&engine.sync.view_doc, &root_id) {
-                if engine
-                    .sync
-                    .view_doc
-                    .nodes
-                    .get(&desc)
-                    .is_some_and(|n| !n.is_locked())
-                    && moving_ids.insert(desc.clone())
-                {
-                    per_node_delta.push((desc, delta));
-                }
+        let mut desc_ids = BTreeSet::new();
+        expand_unlocked_descendants(&engine.sync.view_doc, &root_id, true, &mut desc_ids);
+        for desc in desc_ids {
+            if moving_ids.insert(desc.clone()) {
+                per_node_delta.push((desc, delta));
             }
         }
     }

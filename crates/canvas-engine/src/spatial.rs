@@ -2,19 +2,16 @@
 
 use crate::geometry::{SECTION_HEADER_GAP, SECTION_HEADER_HEIGHT, rotated_rect_aabb};
 use crate::ink::{CachedInkSeg, InkLodTier, tessellate_world_segments};
-use crate::pack_viewport::FxHasher;
+use crate::pack_viewport::cache::{FastMap, FxHasher};
 use canvas_math::Rect;
 use canvas_schema::{BoardId, InkStroke, Node, NodeId, NodeKind, TextSizing};
 use canvas_sync::BoardDoc;
-use core::hash::{BuildHasherDefault, Hasher};
-use std::collections::HashMap;
+use core::hash::Hasher;
 
 const CELL_SIZE: f64 = 512.0;
 const MAX_CELLS_PER_NODE: usize = 16;
 const MAX_QUERY_CELLS: usize = 512;
 const MAX_CACHED_INK_SEGMENTS: usize = 1_500_000;
-
-type FastMap<K, V> = HashMap<K, V, BuildHasherDefault<FxHasher>>;
 
 #[derive(Debug, Clone)]
 struct IndexedNode {

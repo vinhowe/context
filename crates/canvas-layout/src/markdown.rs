@@ -1,4 +1,6 @@
-use crate::math::{MathGlyphItem, MathLayouter, MathPathItem, MathRectItem, MathStrokeSegment};
+use crate::math::{
+    MathGlyphItem, MathLayout, MathLayouter, MathPathItem, MathRectItem, MathStrokeSegment,
+};
 use crate::metrics::{FontSpec, PROSE_LINE_HEIGHT_EM, baseline_from_top_for_font, heading_scale};
 use crate::parley_shaper::{
     BlockShapeParams, FontBlobMap, InlinePiece, ParleyShaper, ShapedGlyph, ShapedOutput,
@@ -620,7 +622,6 @@ impl<'a> LayoutBuilder<'a> {
             cursor_y: self.cursor_y,
             marker: marker.as_ref().map(|m| (m.text.as_str(), m.parent_indent)),
         };
-        let pill_start_idx = self.pills.len();
         let mut out = ShapedOutput {
             runs: &mut self.runs,
             rules: &mut self.rules,
@@ -637,47 +638,14 @@ impl<'a> LayoutBuilder<'a> {
         };
         let res = self
             .shaper
-            .shape_paragraph(self.source, &pieces, params, &mut out);
+            .shape_paragraph(self.source, &mut pieces, params, &mut out);
         pieces.clear();
         self.pending_pieces = pieces;
-        self.shape_fallback_pill_glyphs(pill_start_idx);
         self.needed_fallback_scripts |= res.needed_fallback_scripts;
         if res.emitted_content {
             self.cursor_y = res.next_y;
             self.max_content_x = self.max_content_x.max(res.max_right_x);
             self.has_emitted_content = true;
-        }
-    }
-
-    fn shape_fallback_pill_glyphs(&mut self, pill_start_idx: usize) {
-        for pill in self.pills.get(pill_start_idx..).unwrap_or(&[]) {
-            if pill.is_error
-                && let Some(run) = self.runs.iter().find(|r| {
-                    r.kind == RunKind::MathFallback
-                        && (r.x - (pill.rect.x + 6.0)).abs() < 0.5
-                        && (r.y - (pill.rect.y + 2.0)).abs() < 0.5
-                })
-            {
-                let base = baseline_from_top_for_font(
-                    RunKind::MathFallback,
-                    self.style.font,
-                    run.font_size,
-                );
-                if let Some((_, glyphs)) = self.shaper.shape_inline_fragment_with_blobs(
-                    &run.text,
-                    FontSpec {
-                        kind: RunKind::MathFallback,
-                        font: TextFont::Mono,
-                        font_size: run.font_size,
-                        bold: false,
-                        italic: false,
-                    },
-                    (run.x, run.y + base),
-                    &mut self.glyph_blobs,
-                ) {
-                    self.shaped_glyphs.extend(glyphs);
-                }
-            }
         }
     }
 
@@ -759,7 +727,7 @@ impl<'a> LayoutBuilder<'a> {
     }
 
     fn emit_math(&mut self, latex: &str, display: bool, byte_start: usize, byte_end: usize) {
-        let laid = self
+        let mut laid = self
             .math
             .layout_math_sized(latex, display, self.current_font_size());
         if !display {
@@ -785,127 +753,33 @@ impl<'a> LayoutBuilder<'a> {
         let laid_height = laid.height;
         let laid_baseline = laid.baseline;
         let top_y = self.cursor_y + 2.0;
-        self.push_display_math(laid, (origin_x, top_y), (byte_start, byte_end));
+        let prev_needed = self.shaper.needed_fallback_scripts();
+        let mut out = ShapedOutput {
+            runs: &mut self.runs,
+            rules: &mut self.rules,
+            pills: &mut self.pills,
+            glyph_boxes: &mut self.glyph_boxes,
+            shaped_glyphs: &mut self.shaped_glyphs,
+            glyph_blobs: &mut self.glyph_blobs,
+            math_glyphs: &mut self.math_glyphs,
+            math_paths: &mut self.math_paths,
+            math_rects: &mut self.math_rects,
+            math_strokes: &mut self.math_strokes,
+            spoken_parts: &mut self.spoken_parts,
+            math_mls: &mut self.math_mls,
+        };
+        emit_math_layout(
+            self.shaper,
+            &mut laid,
+            (origin_x, top_y, self.style.font),
+            (byte_start, byte_end),
+            (&mut out, None),
+        );
+        self.needed_fallback_scripts |= self.shaper.needed_fallback_scripts() & !prev_needed;
         let descent = (laid_height - laid_baseline).max(self.body_size() * 0.35);
         self.cursor_y += laid_baseline + 2.0 + descent;
         self.max_content_x = self.max_content_x.max(origin_x + laid_width);
         self.has_emitted_content = true;
-    }
-
-    fn push_display_math(
-        &mut self,
-        laid: crate::math::MathLayout,
-        origin: (f64, f64),
-        byte_range: (usize, usize),
-    ) {
-        let (origin_x, top_y) = origin;
-        let (byte_start, byte_end) = byte_range;
-        let rect = Rect::new(origin_x, top_y, laid.width, laid.height);
-        if laid.is_fallback {
-            self.pills.push(LayoutPill {
-                rect,
-                is_error: true,
-            });
-        }
-        let run_kind = if laid.is_fallback {
-            RunKind::MathFallback
-        } else {
-            RunKind::Math
-        };
-        if laid.is_fallback
-            && let Some(first_run) = laid.runs.first()
-        {
-            let base = baseline_from_top_for_font(
-                RunKind::MathFallback,
-                self.style.font,
-                first_run.font_size,
-            );
-            if let Some((_, glyphs)) = self.shaper.shape_inline_fragment_with_blobs(
-                &first_run.text,
-                FontSpec {
-                    kind: RunKind::MathFallback,
-                    font: TextFont::Mono,
-                    font_size: first_run.font_size,
-                    bold: false,
-                    italic: false,
-                },
-                (origin_x + first_run.x, top_y + first_run.y + base),
-                &mut self.glyph_blobs,
-            ) {
-                self.shaped_glyphs.extend(glyphs);
-            }
-        }
-        for run in laid.runs {
-            self.runs.push(LayoutRun {
-                x: origin_x + run.x,
-                y: top_y + run.y,
-                width: run.width,
-                height: run.height,
-                font_size: run.font_size,
-                bold: false,
-                italic: run.italic,
-                kind: run_kind,
-                text: run.text,
-                byte_start,
-                byte_end,
-            });
-        }
-        for rule in laid.rules {
-            self.rules.push(LayoutRule {
-                x: origin_x + rule.x,
-                y: top_y + rule.y,
-                width: rule.width,
-                thickness: rule.thickness,
-            });
-        }
-        self.push_laid_math_vectors(
-            (origin_x, top_y),
-            (laid.glyphs, laid.paths, laid.rects, laid.strokes),
-        );
-        self.glyph_boxes.push(SourceGlyphBox {
-            byte_start,
-            byte_end,
-            rect,
-            is_rtl: false,
-        });
-        self.spoken_parts.push(laid.spoken_label);
-        self.math_mls.push(laid.math_ml);
-    }
-
-    fn push_laid_math_vectors(
-        &mut self,
-        offset: (f64, f64),
-        vectors: (
-            Vec<MathGlyphItem>,
-            Vec<MathPathItem>,
-            Vec<MathRectItem>,
-            Vec<MathStrokeSegment>,
-        ),
-    ) {
-        let (origin_x, top_y) = offset;
-        let (glyphs, paths, rects, strokes) = vectors;
-        for mut g in glyphs {
-            g.x += origin_x;
-            g.y += top_y;
-            self.math_glyphs.push(g);
-        }
-        for mut p in paths {
-            p.x += origin_x;
-            p.y += top_y;
-            self.math_paths.push(p);
-        }
-        for mut r in rects {
-            r.x += origin_x;
-            r.y += top_y;
-            self.math_rects.push(r);
-        }
-        for mut s in strokes {
-            s.x0 += origin_x;
-            s.y0 += top_y;
-            s.x1 += origin_x;
-            s.y1 += top_y;
-            self.math_strokes.push(s);
-        }
     }
 
     #[expect(clippy::cast_precision_loss, reason = "trailing newline count in card")]
@@ -1127,4 +1001,118 @@ fn heading_num(level: HeadingLevel) -> u8 {
         HeadingLevel::H5 => 5,
         HeadingLevel::H6 => 6,
     }
+}
+
+/// Emit a laid-out math expression (inline or display) into `out`, draining its owned vectors
+/// with zero cloning and shaping any malformed-LaTeX fallback pill glyphs in place.
+pub(crate) fn emit_math_layout(
+    shaper: &mut ParleyShaper,
+    laid: &mut MathLayout,
+    origin_voice: (f64, f64, TextFont),
+    bytes: (usize, usize),
+    target: (&mut ShapedOutput<'_>, Option<&mut Vec<(usize, String)>>),
+) {
+    let (origin_x, top_y, voice) = origin_voice;
+    let (byte_start, byte_end) = bytes;
+    let (out, spoken_sink) = target;
+    let rect = Rect::new(origin_x, top_y, laid.width, laid.height);
+    if laid.is_fallback {
+        emit_math_fallback_pill(shaper, laid, rect, (origin_x, top_y, voice), out);
+    }
+    let run_kind = if laid.is_fallback {
+        RunKind::MathFallback
+    } else {
+        RunKind::Math
+    };
+    for run in core::mem::take(&mut laid.runs) {
+        out.runs.push(LayoutRun {
+            x: origin_x + run.x,
+            y: top_y + run.y,
+            width: run.width,
+            height: run.height,
+            font_size: run.font_size,
+            bold: false,
+            italic: run.italic,
+            kind: run_kind,
+            text: run.text,
+            byte_start,
+            byte_end,
+        });
+    }
+    for rule in core::mem::take(&mut laid.rules) {
+        out.rules.push(LayoutRule {
+            x: origin_x + rule.x,
+            y: top_y + rule.y,
+            width: rule.width,
+            thickness: rule.thickness,
+        });
+    }
+    push_shifted(out.math_glyphs, &mut laid.glyphs, |g| {
+        g.x += origin_x;
+        g.y += top_y;
+    });
+    push_shifted(out.math_paths, &mut laid.paths, |p| {
+        p.x += origin_x;
+        p.y += top_y;
+    });
+    push_shifted(out.math_rects, &mut laid.rects, |r| {
+        r.x += origin_x;
+        r.y += top_y;
+    });
+    push_shifted(out.math_strokes, &mut laid.strokes, |s| {
+        s.x0 += origin_x;
+        s.y0 += top_y;
+        s.x1 += origin_x;
+        s.y1 += top_y;
+    });
+    out.glyph_boxes.push(SourceGlyphBox {
+        byte_start,
+        byte_end,
+        rect,
+        is_rtl: false,
+    });
+    let spoken = core::mem::take(&mut laid.spoken_label);
+    match spoken_sink {
+        Some(sink) => sink.push((byte_start, spoken)),
+        None => out.spoken_parts.push(spoken),
+    }
+    out.math_mls.push(core::mem::take(&mut laid.math_ml));
+}
+
+fn emit_math_fallback_pill(
+    shaper: &mut ParleyShaper,
+    laid: &MathLayout,
+    rect: Rect,
+    origin_voice: (f64, f64, TextFont),
+    out: &mut ShapedOutput<'_>,
+) {
+    let (origin_x, top_y, voice) = origin_voice;
+    out.pills.push(LayoutPill {
+        rect,
+        is_error: true,
+    });
+    if let Some(first_run) = laid.runs.first() {
+        let base = baseline_from_top_for_font(RunKind::MathFallback, voice, first_run.font_size);
+        if let Some((_, glyphs)) = shaper.shape_inline_fragment_with_blobs(
+            &first_run.text,
+            FontSpec {
+                kind: RunKind::MathFallback,
+                font: TextFont::Mono,
+                font_size: first_run.font_size,
+                bold: false,
+                italic: false,
+            },
+            (origin_x + first_run.x, top_y + first_run.y + base),
+            out.glyph_blobs,
+        ) {
+            out.shaped_glyphs.extend(glyphs);
+        }
+    }
+}
+
+fn push_shifted<T>(dst: &mut Vec<T>, src: &mut Vec<T>, mut shift: impl FnMut(&mut T)) {
+    dst.extend(core::mem::take(src).into_iter().map(|mut item| {
+        shift(&mut item);
+        item
+    }));
 }

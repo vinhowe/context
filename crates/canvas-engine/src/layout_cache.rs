@@ -4,11 +4,13 @@
 //! CRDT traversals across pan/zoom frames and multi-caller bounds queries (`scene.rs`, `editing.rs`,
 //! `semantic.rs`, `inspect.rs`) so `prepare_frame` stays within the `<= 2.0ms` budget.
 
+use crate::pack_viewport::cache::{BoundedLru, Fnv1aHasher, fnv1a_bytes};
 use canvas_layout::{
     CardLayout, MathLayouter, ParleyShaper, RatexMathLayouter, layout_card_styled_with_context,
 };
-use canvas_schema::{CardChrome, CardStyle, TextAlign, TextFont, TextSizing};
+use canvas_schema::CardStyle;
 use canvas_sync::{TextCrdt, Utf16Splice};
+use core::hash::{Hash, Hasher};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -30,17 +32,14 @@ struct CacheEntry {
     text: String,
     style: CardStyle,
     layout: Arc<CardLayout>,
-    last_used: u64,
 }
 
 /// Bounded LRU cache of shaped `CardLayout`s keyed by `(text_hash, style_hash, width_bits, font_generation)`
 /// with exact `(text, style)` verification and automatic invalidation on `font_generation` bumps.
 #[derive(Debug)]
 pub struct CardLayoutCache {
-    entries: HashMap<LayoutCacheKey, CacheEntry>,
-    capacity: usize,
+    entries: BoundedLru<LayoutCacheKey, CacheEntry>,
     font_generation: u64,
-    access_clock: u64,
     hits: u64,
     misses: u64,
 }
@@ -55,10 +54,8 @@ impl CardLayoutCache {
     #[must_use]
     pub fn new(capacity: usize) -> Self {
         Self {
-            entries: HashMap::with_capacity(capacity.min(256)),
-            capacity: capacity.max(1),
+            entries: BoundedLru::new(capacity),
             font_generation: 0,
-            access_clock: 0,
             hits: 0,
             misses: 0,
         }
@@ -107,16 +104,11 @@ impl CardLayoutCache {
             return None;
         }
         let key = make_cache_key(text, style, width, font_generation);
-        let clock = self.next_clock();
-        if let Some(entry) = self.entries.get_mut(&key)
-            && entry.text == text
-            && entry.style == *style
-        {
-            entry.last_used = clock;
-            self.hits = self.hits.saturating_add(1);
-            return Some(Arc::clone(&entry.layout));
-        }
-        None
+        let entry = self
+            .entries
+            .get_if(&key, |e| e.text == text && e.style == *style)?;
+        self.hits = self.hits.saturating_add(1);
+        Some(Arc::clone(&entry.layout))
     }
 
     /// Insert or replace a cached layout for `(text, style, width, font_generation)`.
@@ -131,17 +123,12 @@ impl CardLayoutCache {
             self.entries.clear();
             self.font_generation = key.font_generation;
         }
-        if !self.entries.contains_key(&key) && self.entries.len() >= self.capacity {
-            self.evict_lru();
-        }
-        let clock = self.next_clock();
         self.entries.insert(
             key,
             CacheEntry {
                 text: text.to_owned(),
                 style: *style,
                 layout,
-                last_used: clock,
             },
         );
     }
@@ -170,22 +157,6 @@ impl CardLayoutCache {
         let key = make_cache_key(text, style, width, font_generation);
         self.insert(key, text, style, Arc::clone(&computed));
         computed
-    }
-
-    fn next_clock(&mut self) -> u64 {
-        self.access_clock = self.access_clock.saturating_add(1);
-        self.access_clock
-    }
-
-    fn evict_lru(&mut self) {
-        let oldest = self
-            .entries
-            .iter()
-            .min_by_key(|(_, entry)| entry.last_used)
-            .map(|(k, _)| *k);
-        if let Some(k) = oldest {
-            self.entries.remove(&k);
-        }
     }
 }
 
@@ -266,7 +237,7 @@ pub fn make_cache_key(
     font_generation: u64,
 ) -> LayoutCacheKey {
     LayoutCacheKey {
-        text_hash: hash_bytes_fnv1a(text.as_bytes()),
+        text_hash: fnv1a_bytes(text.as_bytes()),
         style_hash: hash_card_style(style),
         width_bits: canonical_width_bits(width),
         font_generation,
@@ -281,55 +252,18 @@ fn canonical_width_bits(width: f64) -> u64 {
     }
 }
 
-fn hash_bytes_fnv1a(bytes: &[u8]) -> u64 {
-    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-    for &b in bytes {
-        hash ^= u64::from(b);
-        hash = hash.wrapping_mul(0x0100_0000_01b3);
-    }
-    hash
-}
-
 fn hash_card_style(style: &CardStyle) -> u64 {
-    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-    let mix = |h: &mut u64, v: u64| {
-        *h ^= v;
-        *h = h.wrapping_mul(0x0100_0000_01b3);
-    };
-    let chrome_tag = match style.chrome {
-        CardChrome::Card => 1,
-        CardChrome::Loose => 2,
-    };
-    let sizing_tag = match style.sizing {
-        TextSizing::AutoHeight => 1,
-        TextSizing::AutoWidth => 2,
-        TextSizing::Fixed => 3,
-    };
-    let align_tag = match style.align {
-        TextAlign::Left => 1,
-        TextAlign::Center => 2,
-        TextAlign::Right => 3,
-    };
-    let font_tag = match style.font {
-        TextFont::Serif => 1,
-        TextFont::Sans => 2,
-        TextFont::Mono => 3,
-        TextFont::Sketch => 4,
-        TextFont::Rounded => 5,
-    };
-    mix(&mut hash, chrome_tag);
-    mix(&mut hash, sizing_tag);
-    mix(&mut hash, align_tag);
-    mix(&mut hash, font_tag);
-    mix(&mut hash, style.base_font_size.to_bits());
-    if let Some(c) = style.text_color {
-        mix(&mut hash, 1);
-        mix(&mut hash, u64::from(c.l.to_bits()));
-        mix(&mut hash, u64::from(c.c.to_bits()));
-        mix(&mut hash, u64::from(c.h.to_bits()));
-        mix(&mut hash, u64::from(c.a.to_bits()));
-    } else {
-        mix(&mut hash, 0);
-    }
-    hash
+    let mut h = Fnv1aHasher::new();
+    (
+        style.chrome,
+        style.sizing,
+        style.align,
+        style.font,
+        style.base_font_size.to_bits(),
+        style
+            .text_color
+            .map(|c| (c.l.to_bits(), c.c.to_bits(), c.h.to_bits(), c.a.to_bits())),
+    )
+        .hash(&mut h);
+    h.finish()
 }

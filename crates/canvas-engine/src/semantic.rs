@@ -2,6 +2,7 @@
 //! and server AI MCP (`apps/canvas-server`).
 
 use crate::layout_cache::{LayoutRuntime, PerFrameTextMemo};
+use crate::pack_viewport::cache::Fnv1aHasher;
 use crate::scene::EffectiveScene;
 use canvas_layout::{RatexMathLayouter, layout_card_styled_with_context};
 use canvas_math::{Camera, Rect, Vec2};
@@ -9,6 +10,7 @@ use canvas_schema::{
     MediaSource, Node, NodeId, NodeKind, SemanticNode, SemanticRole, SemanticTree,
 };
 use canvas_sync::{BoardDoc, TextCrdt};
+use core::hash::{Hash, Hasher};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
 
@@ -40,34 +42,6 @@ pub fn is_semantic_leaf(node: &Node) -> bool {
 }
 
 type SemanticChildrenMap = BTreeMap<NodeId, Vec<(f64, f64, NodeId)>>;
-
-struct FnvHasher(u64);
-
-impl FnvHasher {
-    const OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
-    const PRIME: u64 = 0x0100_0000_01b3;
-
-    const fn new() -> Self {
-        Self(Self::OFFSET_BASIS)
-    }
-
-    fn bytes(&mut self, data: &[u8]) {
-        for &b in data {
-            self.0 ^= u64::from(b);
-            self.0 = self.0.wrapping_mul(Self::PRIME);
-        }
-        self.0 ^= 0xff;
-        self.0 = self.0.wrapping_mul(Self::PRIME);
-    }
-
-    fn int(&mut self, value: u64) {
-        self.bytes(&value.to_le_bytes());
-    }
-
-    fn float(&mut self, value: f64) {
-        self.int(if value == 0.0 { 0 } else { value.to_bits() });
-    }
-}
 
 fn collect_semantic_children(
     scene: &EffectiveScene<'_>,
@@ -180,7 +154,7 @@ pub fn semantic_tree_hash(doc: &BoardDoc, text: &impl TextCrdt, camera: Option<C
         layout: None,
     };
     let (children_map, _) = collect_semantic_children(&scene, text);
-    let mut hasher = FnvHasher::new();
+    let mut h = Fnv1aHasher::new();
     let mut semantic_count = 0u64;
 
     for n in doc.nodes.values() {
@@ -188,17 +162,12 @@ pub fn semantic_tree_hash(doc: &BoardDoc, text: &impl TextCrdt, camera: Option<C
             continue;
         }
         semantic_count += 1;
-        hasher.bytes(n.id.0.as_bytes());
-        if let Some(p) = &n.parent {
-            hasher.bytes(p.0.as_bytes());
-        } else {
-            hasher.int(0);
+        n.id.0.hash(&mut h);
+        n.parent.as_ref().map(|p| p.0.as_str()).hash(&mut h);
+        for v in [n.bounds.x, n.bounds.y, n.bounds.width, n.bounds.height] {
+            h.write_f64(v);
         }
-        hasher.float(n.bounds.x);
-        hasher.float(n.bounds.y);
-        hasher.float(n.bounds.width);
-        hasher.float(n.bounds.height);
-        hash_node_kind(&mut hasher, text, n, &children_map);
+        hash_node_kind(&mut h, text, n, &children_map);
     }
 
     if semantic_count == 0 {
@@ -206,16 +175,16 @@ pub fn semantic_tree_hash(doc: &BoardDoc, text: &impl TextCrdt, camera: Option<C
     }
 
     if let Some(cam) = camera {
-        hasher.float(cam.origin.x.round());
-        hasher.float(cam.origin.y.round());
-        hasher.float((Camera::clamped_zoom(cam.zoom) * 1000.0).round());
+        h.write_f64(cam.origin.x.round());
+        h.write_f64(cam.origin.y.round());
+        h.write_f64((Camera::clamped_zoom(cam.zoom) * 1000.0).round());
     }
-    hasher.int(semantic_count);
-    hasher.0
+    h.write_u64(semantic_count);
+    h.finish()
 }
 
 fn hash_node_kind(
-    hasher: &mut FnvHasher,
+    h: &mut Fnv1aHasher,
     text: &impl TextCrdt,
     n: &Node,
     children_map: &SemanticChildrenMap,
@@ -224,55 +193,34 @@ fn hash_node_kind(
         NodeKind::Card {
             text_key, style, ..
         } => {
-            hasher.int(1);
-            hasher.bytes(text.get_text(text_key).as_bytes());
-            hasher.float(style.base_font_size);
+            (1_u8, text.get_text(text_key)).hash(h);
+            h.write_f64(style.base_font_size);
         }
         NodeKind::Ink(stroke) => {
-            hasher.int(2);
-            if let Some(t) = stroke.ocr_text.as_deref() {
-                hasher.bytes(t.trim().as_bytes());
-            }
+            (2_u8, stroke.ocr_text.as_deref().map(str::trim)).hash(h);
         }
         NodeKind::Group => {
-            hasher.int(3);
-            let count = children_map.get(&n.id).map_or(0, Vec::len);
-            hasher.int(count as u64);
+            (3_u8, children_map.get(&n.id).map_or(0, Vec::len)).hash(h);
         }
         NodeKind::Section { title, .. } => {
-            hasher.int(4);
-            hasher.bytes(title.as_bytes());
-            let count = children_map.get(&n.id).map_or(0, Vec::len);
-            hasher.int(count as u64);
+            (4_u8, title, children_map.get(&n.id).map_or(0, Vec::len)).hash(h);
         }
         NodeKind::Connector {
             start, end, label, ..
         } => {
-            hasher.int(5);
-            if let Some(id) = start.bound_node_id() {
-                hasher.bytes(id.0.as_bytes());
-            }
-            if let Some(id) = end.bound_node_id() {
-                hasher.bytes(id.0.as_bytes());
-            }
-            if let Some(l) = label.as_deref() {
-                hasher.bytes(l.as_bytes());
-            }
+            (
+                5_u8,
+                start.bound_node_id().map(|id| id.0.as_str()),
+                end.bound_node_id().map(|id| id.0.as_str()),
+                label.as_deref(),
+            )
+                .hash(h);
         }
         NodeKind::Media { source, is_locked } => {
-            hasher.int(6);
-            hasher.int(u64::from(*is_locked));
+            (6_u8, is_locked).hash(h);
             match source {
-                MediaSource::Image { blob, mime } => {
-                    hasher.int(1);
-                    hasher.bytes(blob.0.as_bytes());
-                    hasher.bytes(mime.as_bytes());
-                }
-                MediaSource::PdfPage { blob, page_index } => {
-                    hasher.int(2);
-                    hasher.bytes(blob.0.as_bytes());
-                    hasher.int(u64::from(*page_index));
-                }
+                MediaSource::Image { blob, mime } => (1_u8, &blob.0, mime).hash(h),
+                MediaSource::PdfPage { blob, page_index } => (2_u8, &blob.0, page_index).hash(h),
             }
         }
         NodeKind::Widget {
@@ -283,18 +231,15 @@ fn hash_node_kind(
             error_message,
             ..
         } => {
-            hasher.int(7);
-            hasher.bytes(bundle_id.as_bytes());
-            hasher.bytes(state_json.as_bytes());
-            if let Some(t) = title.as_deref() {
-                hasher.bytes(t.as_bytes());
-            }
-            if let Some(s) = summary.as_deref() {
-                hasher.bytes(s.as_bytes());
-            }
-            if let Some(e) = error_message.as_deref() {
-                hasher.bytes(e.as_bytes());
-            }
+            (
+                7_u8,
+                bundle_id,
+                state_json,
+                title.as_deref(),
+                summary.as_deref(),
+                error_message.as_deref(),
+            )
+                .hash(h);
         }
     }
 }

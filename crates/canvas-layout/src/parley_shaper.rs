@@ -13,7 +13,7 @@ use crate::font_assets::{
 };
 use crate::markdown::{
     LayoutPill, LayoutRule, LayoutRun, RunKind, SourceGlyphBox, ceil_char_boundary,
-    floor_char_boundary,
+    emit_math_layout, floor_char_boundary,
 };
 use crate::math::{MathGlyphItem, MathLayout, MathPathItem, MathRectItem, MathStrokeSegment};
 use crate::metrics::{
@@ -483,7 +483,7 @@ impl ParleyShaper {
     pub fn shape_paragraph(
         &mut self,
         source: &str,
-        pieces: &[InlinePiece],
+        pieces: &mut [InlinePiece],
         params: BlockShapeParams<'_>,
         out: &mut ShapedOutput<'_>,
     ) -> BlockShapeResult {
@@ -504,9 +504,9 @@ impl ParleyShaper {
             default_nominal,
             default_kind,
         } = self.prepare_paragraph(pieces, params.style, params.base_font_size);
-        let inline_needed = self.needed_fallback_scripts & !prev_needed;
 
         if parley_text.is_empty() {
+            let inline_needed = self.needed_fallback_scripts & !prev_needed;
             self.restore_paragraph_scratch(parley_text, spans);
             let mut max_right = params.pad_x + params.indent;
             if let Some(marker) = params.marker {
@@ -547,8 +547,6 @@ impl ParleyShaper {
         );
         let para_needed = needed_scripts_in_parley_layout(&parley_text, &layout)
             & !self.registered_fallback_scripts;
-        let needed_fallback_scripts = inline_needed | para_needed;
-        self.needed_fallback_scripts |= needed_fallback_scripts;
 
         let mut res = emit_parley_lines(
             self,
@@ -563,6 +561,8 @@ impl ParleyShaper {
             out,
         );
         self.restore_paragraph_scratch(parley_text, spans);
+        let needed_fallback_scripts = (self.needed_fallback_scripts & !prev_needed) | para_needed;
+        self.needed_fallback_scripts |= para_needed;
         res.needed_fallback_scripts |= needed_fallback_scripts;
         res
     }
@@ -576,7 +576,7 @@ impl ParleyShaper {
 
     fn prepare_paragraph<'a>(
         &mut self,
-        pieces: &'a [InlinePiece],
+        pieces: &'a mut [InlinePiece],
         style: CardStyle,
         base_font_size: f64,
     ) -> PreparedParagraph<'a> {
@@ -600,7 +600,7 @@ impl ParleyShaper {
 
     fn push_prepared_piece<'a>(
         &mut self,
-        piece: &'a InlinePiece,
+        piece: &'a mut InlinePiece,
         style: CardStyle,
         prep: &mut PreparedParagraph<'a>,
         saw_text: &mut bool,
@@ -981,7 +981,7 @@ enum InlineBoxRecord<'a> {
     },
     Math {
         p_index: usize,
-        laid: &'a MathLayout,
+        laid: &'a mut MathLayout,
         byte_start: usize,
         byte_end: usize,
     },
@@ -1069,11 +1069,12 @@ fn emit_parley_lines(
                                 byte_start,
                                 byte_end,
                                 ..
-                            } => emit_inline_math_box(
+                            } => emit_math_layout(
+                                shaper,
                                 laid,
+                                (bx + 1.5, by, params.style.font),
                                 (*byte_start, *byte_end),
-                                (bx, by),
-                                &mut target,
+                                (target.out, Some(target.spoken)),
                             ),
                         }
                         emitted_content = true;
@@ -1344,87 +1345,6 @@ fn emit_inline_code_box(
         is_rtl: false,
     });
     target.spoken.push((*byte_start, (*code).to_owned()));
-}
-
-fn emit_inline_math_box(
-    laid: &MathLayout,
-    bytes: (usize, usize),
-    box_pos: (f64, f64),
-    target: &mut EmitTarget<'_, '_>,
-) {
-    let (byte_start, byte_end) = bytes;
-    let origin_x = box_pos.0 + 1.5;
-    let rel_top = box_pos.1;
-    let rect = Rect::new(origin_x, rel_top, laid.width, laid.height);
-    if laid.is_fallback {
-        target.out.pills.push(LayoutPill {
-            rect,
-            is_error: true,
-        });
-    }
-    let run_kind = if laid.is_fallback {
-        RunKind::MathFallback
-    } else {
-        RunKind::Math
-    };
-    for run in &laid.runs {
-        target.out.runs.push(LayoutRun {
-            x: origin_x + run.x,
-            y: rel_top + run.y,
-            width: run.width,
-            height: run.height,
-            font_size: run.font_size,
-            bold: false,
-            italic: run.italic,
-            kind: run_kind,
-            text: run.text.clone(),
-            byte_start,
-            byte_end,
-        });
-    }
-    for rule in &laid.rules {
-        target.out.rules.push(LayoutRule {
-            x: origin_x + rule.x,
-            y: rel_top + rule.y,
-            width: rule.width,
-            thickness: rule.thickness,
-        });
-    }
-    extend_shifted(target.out.math_glyphs, &laid.glyphs, |g| {
-        g.x += origin_x;
-        g.y += rel_top;
-    });
-    extend_shifted(target.out.math_paths, &laid.paths, |p| {
-        p.x += origin_x;
-        p.y += rel_top;
-    });
-    extend_shifted(target.out.math_rects, &laid.rects, |r| {
-        r.x += origin_x;
-        r.y += rel_top;
-    });
-    extend_shifted(target.out.math_strokes, &laid.strokes, |s| {
-        s.x0 += origin_x;
-        s.y0 += rel_top;
-        s.x1 += origin_x;
-        s.y1 += rel_top;
-    });
-    target.out.glyph_boxes.push(SourceGlyphBox {
-        byte_start,
-        byte_end,
-        rect,
-        is_rtl: false,
-    });
-    target.spoken.push((byte_start, laid.spoken_label.clone()));
-    target.out.math_mls.push(laid.math_ml.clone());
-}
-
-fn extend_shifted<T: Clone>(dst: &mut Vec<T>, src: &[T], mut shift: impl FnMut(&mut T)) {
-    dst.reserve(src.len());
-    for item in src {
-        let mut copy = item.clone();
-        shift(&mut copy);
-        dst.push(copy);
-    }
 }
 
 fn map_range_to_orig(

@@ -13,8 +13,8 @@ use crate::hierarchy::{
 };
 use crate::select::{delete_selection, duplicate_selection, nudge_selection, reorder_selection};
 use crate::selection_style::{
-    PropertyState, cycle_selection_connector_caps, selected_aspect_lock, selected_media_lock,
-    selected_style_target_ids,
+    PropertyState, cycle_selection_connector_caps, mutate_selected_nodes, selected_aspect_lock,
+    selected_media_lock, selected_style_target_ids,
 };
 use crate::widget::WidgetCreateSpec;
 use crate::{CanvasEngine, ToolMode, ToolState};
@@ -545,25 +545,16 @@ fn toggle_selection_lock(engine: &mut CanvasEngine) {
         return;
     };
     let next_locked = !matches!(state, PropertyState::Same(true));
-    let mut updated = Vec::new();
-    for id in selected_style_target_ids(engine) {
-        let Some(existing) = engine.sync.view_doc.nodes.get(&id) else {
-            continue;
-        };
-        if matches!(existing.kind, NodeKind::Media { .. }) {
-            let mut next = existing.clone();
+    mutate_selected_nodes(
+        engine,
+        |n| matches!(n.kind, NodeKind::Media { .. }),
+        |_, next| {
             if let NodeKind::Media { is_locked, .. } = &mut next.kind {
                 *is_locked = next_locked;
             }
-            updated.push(next);
-        }
-    }
-    if !updated.is_empty() {
-        let _ = engine.dispatch(&Command::UpdateNodes {
-            nodes: updated,
-            agent_turn: None,
-        });
-    }
+            true
+        },
+    );
 }
 
 fn toggle_selection_aspect_lock(engine: &mut CanvasEngine) {
@@ -571,23 +562,14 @@ fn toggle_selection_aspect_lock(engine: &mut CanvasEngine) {
         return;
     };
     let next_locked = !matches!(state, PropertyState::Same(true));
-    let mut updated = Vec::new();
-    for id in selected_style_target_ids(engine) {
-        let Some(existing) = engine.sync.view_doc.nodes.get(&id) else {
-            continue;
-        };
-        if !existing.is_locked() && existing.supports_aspect_lock() {
-            let mut next = existing.clone();
+    mutate_selected_nodes(
+        engine,
+        |n| !n.is_locked() && n.supports_aspect_lock(),
+        |_, next| {
             next.set_aspect_locked(next_locked);
-            updated.push(next);
-        }
-    }
-    if !updated.is_empty() {
-        let _ = engine.dispatch(&Command::UpdateNodes {
-            nodes: updated,
-            agent_turn: None,
-        });
-    }
+            true
+        },
+    );
 }
 
 fn unlock_all_media(engine: &mut CanvasEngine) {
