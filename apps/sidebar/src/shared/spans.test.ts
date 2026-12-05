@@ -4,7 +4,7 @@ import { type Model, type Draft, type Ev } from "./model";
 import { inverseOf } from "./undo";
 import { isOn, moveDrafts } from "./spans";
 import { bufferOf, queueOf } from "./buffers";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 
 let clock = Date.parse("2026-11-18T15:00:00Z");
 const stamp = (d: Draft): Ev => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type Model, type Draft } from "$shared/model";
 import { namesFor, unnamed } from "./naming";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 
 const run = (...drafts: Draft[]): Model => {
   const m = localModel();

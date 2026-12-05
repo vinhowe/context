@@ -4,7 +4,7 @@
 // go. Pins stay few by upkeep, not by a rule, and nothing drops out unless you say so. The facts
 // are pin and unpin (events.ts); per entry and thread, the latest stands. The queries take the day
 // explicitly, so they're plain functions of the log and the clock.
-import type { Id } from "./events";
+import type { EventData, Id } from "./events";
 import type { Model } from "./model";
 
 export interface Pin {
@@ -19,50 +19,28 @@ export interface Pin {
 
 const key = (thread: Id | null, entry: Id) => `${thread ?? ""} ${entry}`;
 
-/** A row of the pins table (livestore/pinned.ts), checked. */
-function pinFrom(v: unknown): Pin | null {
-  if (typeof v !== "object" || v === null) return null;
-  const r = v as Record<string, unknown>;
-  if (typeof r.entry !== "string" || typeof r.thread !== "string" || typeof r.since !== "string") return null;
-  return {
-    entry: r.entry,
-    thread: r.thread || null,
-    until: typeof r.until === "string" ? r.until : null,
-    since: r.since,
-  };
-}
-
-/** The pins as the table has them, read when asked (again after a pin or an unpin: `stale`). */
+/** The pins as the log has them, in the order first pinned. */
 export class Pins {
-  private kept: Map<string, Pin> | null = null;
+  private readonly byKey = new Map<string, Pin>();
 
-  private readonly rows: () => readonly unknown[];
-
-  constructor(rows: () => readonly unknown[]) {
-    this.rows = rows;
+  pin(d: EventData["pin"], at: string): void {
+    const k = key(d.thread, d.entry);
+    const prev = this.byKey.get(k);
+    if (prev) prev.until = d.until;
+    else this.byKey.set(k, { entry: d.entry, thread: d.thread, until: d.until, since: at });
   }
 
-  stale(): void {
-    this.kept = null;
-  }
-
-  private all(): Map<string, Pin> {
-    if (this.kept) return this.kept;
-    const out = new Map<string, Pin>();
-    for (const r of this.rows()) {
-      const p = pinFrom(r);
-      if (p) out.set(key(p.thread, p.entry), p);
-    }
-    return (this.kept = out);
+  unpin(d: EventData["unpin"]): void {
+    this.byKey.delete(key(d.thread, d.entry));
   }
 
   get(thread: Id | null, entry: Id): Pin | undefined {
-    return this.all().get(key(thread, entry));
+    return this.byKey.get(key(thread, entry));
   }
 
   /** Every pin, held or not (see `pinsAll`), in the order first pinned. */
   list(): Pin[] {
-    return [...this.all().values()];
+    return [...this.byKey.values()];
   }
 }
 

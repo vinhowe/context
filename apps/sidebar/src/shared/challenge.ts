@@ -3,19 +3,19 @@
 // answering it, are daythreads.ts's. The phone keeps the same rules.
 import type { EventData, Id } from "./events";
 import type { Draft, Model } from "./model";
-import type { Standing } from "./livestore/standing";
 
-/** Each challenge's prediction, as it stands (livestore/standing.ts). */
+/** Each challenge's prediction, as it stands. */
 export class Predictions {
-  private readonly said: Standing<string>;
+  private readonly byEntry = new Map<Id, string>();
 
-  constructor(said: Standing<string>) {
-    this.said = said;
+  set(entry: Id, words: string): void {
+    if (words) this.byEntry.set(entry, words);
+    else this.byEntry.delete(entry);
   }
 
   /** Its prediction now ("": none). */
   of(entry: Id): string {
-    return this.said.get(entry) ?? "";
+    return this.byEntry.get(entry) ?? "";
   }
 }
 

@@ -2,7 +2,7 @@
 // (Tab/⇧Tab, J/K, dd, D, x, 1-5, yy), single-undo atomicity, and leaf/parent shape invariance.
 import fc from "fast-check";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 import { stanceOf, type Draft, type Entry, type Id, type Model } from "$shared/model";
 import { inThreadOrder } from "$shared/threadorder";
 import { groupOutline } from "./crossposts";

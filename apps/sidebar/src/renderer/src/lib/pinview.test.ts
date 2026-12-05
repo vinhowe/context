@@ -3,7 +3,7 @@ import { newId } from "$shared/ids";
 import { type Model, type Draft, type Stance } from "$shared/model";
 import { pinOf } from "$shared/pins";
 import { pinCount, pinGroups, pinnedWords, pinOffer, stripPins, termOf } from "./pinview";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 
 const SAT = "2026-10-03";
 let clock = Date.parse("2026-09-20T15:00:00Z");

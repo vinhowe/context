@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type Model, bodyOf, isThread, stanceOf, titleOf, withTitle, type Draft, type Ev } from "./model";
 import { newId } from "./ids";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 
 let clock = Date.parse("2026-10-02T09:00:00Z");
 function stamp(d: Draft): Ev {

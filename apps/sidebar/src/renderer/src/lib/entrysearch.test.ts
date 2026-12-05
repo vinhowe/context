@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { newId } from "$shared/ids";
 import { type Model, type Draft } from "$shared/model";
 import { searchEntries } from "./entrysearch";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 
 let clock = Date.parse("2026-10-14T12:00:00.000Z");
 function log(...drafts: Draft[]): Model {

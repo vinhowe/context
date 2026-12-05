@@ -3,7 +3,7 @@
 // over both targeted regressions and random fast-check command sequences.
 import fc from "fast-check";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 import type { Draft, Entry, Id, Model } from "$shared/model";
 import { inThreadOrder } from "$shared/threadorder";
 import { groupOutline, newRowPreview, otherParentsOf, sameParents } from "./crossposts";

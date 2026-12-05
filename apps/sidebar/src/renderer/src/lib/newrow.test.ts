@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 import type { Draft, Entry, Id, Model } from "$shared/model";
 import { inThreadOrder } from "$shared/threadorder";
 import { FOLDED_ON_ARRIVAL, GLANCE, glanceSaid, glanceTop } from "./glance";

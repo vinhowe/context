@@ -6,7 +6,7 @@ import { buildRows, isRow, type Line } from "./outline";
 import { heldOf, holdOf } from "./held";
 import { activityOf, RECENT_MAX, RECENT_MIN, recentOf } from "./recency";
 import { threadsTop, type DayAt } from "./today";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 
 const SAT = "2026-10-03";
 const NOW = new Date(2026, 9, 3, 12, 0).getTime();
