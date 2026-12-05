@@ -1,9 +1,9 @@
 // Workspace graph, changed-file scoping, and fingerprint caching for `pnpm check`.
 // Zero external dependencies; pure planning logic is unit-tested in scripts/check-scope.test.ts.
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
+import { changedFiles as dirtyWorkingTreeFiles, nonEmptyLines, tryGit } from "./lib/check-git.ts";
 
 export interface WorkspaceInfo {
   readonly dir: string;
@@ -212,55 +212,25 @@ export function planCheckScope(input: PlanInput): ScopePlan {
   };
 }
 
-function git(root: string, args: readonly string[]): string {
-  return execFileSync("git", ["-c", "core.quotePath=false", ...args], {
-    cwd: root,
-    encoding: "utf8",
-    maxBuffer: 64 << 20,
-    stdio: ["ignore", "pipe", "ignore"],
-  });
-}
-
-function tryGit(root: string, args: readonly string[]): string | null {
-  try {
-    return git(root, args);
-  } catch {
-    return null;
-  }
-}
-
-function nonEmptyLines(text: string): string[] {
-  return [...new Set(text.split("\n").filter(Boolean))].sort();
-}
-
-function gitTrim(root: string, args: readonly string[]): string {
-  return tryGit(root, args)?.trim() ?? "";
-}
+const gitTrim = (root: string, ...args: string[]): string => tryGit(root, ...args)?.trim() ?? "";
 
 function resolveBranchBase(root: string, explicitRef: string | null): { ref: string; label: string } | null {
   if (explicitRef) {
-    const base = gitTrim(root, ["merge-base", "HEAD", explicitRef]);
+    const base = gitTrim(root, "merge-base", "HEAD", explicitRef);
     return { ref: base || explicitRef, label: `since ${explicitRef}` };
   }
-  const upstream = gitTrim(root, ["rev-parse", "--verify", "-q", "@{u}"]);
+  const upstream = gitTrim(root, "rev-parse", "--verify", "-q", "@{u}");
   if (upstream) return { ref: upstream, label: "since @{u}" };
-  const mainBase = gitTrim(root, ["merge-base", "HEAD", "main"]);
-  const head = gitTrim(root, ["rev-parse", "HEAD"]);
+  const mainBase = gitTrim(root, "merge-base", "HEAD", "main");
+  const head = gitTrim(root, "rev-parse", "HEAD");
   if (mainBase && mainBase !== head) return { ref: mainBase, label: "branch vs main" };
-  const parent = gitTrim(root, ["rev-parse", "--verify", "-q", "HEAD~1"]);
+  const parent = gitTrim(root, "rev-parse", "--verify", "-q", "HEAD~1");
   return parent ? { ref: parent, label: "HEAD~1..HEAD" } : null;
-}
-
-function dirtyWorkingTreeFiles(root: string): string[] {
-  const modified = tryGit(root, ["diff", "--name-only", "HEAD"]) ?? "";
-  const untracked = tryGit(root, ["ls-files", "--others", "--exclude-standard"]) ?? "";
-  return nonEmptyLines(`${modified}\n${untracked}`);
 }
 
 /** True when the working tree has any staged, unstaged, or untracked changes vs HEAD. */
 export function hasDirtyWorkingTree(root: string): boolean {
-  const status = tryGit(root, ["status", "--porcelain"]);
-  return Boolean(status && status.trim().length > 0);
+  return gitTrim(root, "status", "--porcelain").length > 0;
 }
 
 /** Detect changed files: staged-only when `staged` is true, working tree if dirty, else since branch base. */
@@ -270,13 +240,13 @@ export function detectChangedFiles(
   staged = false,
 ): { files: string[]; reason: string } {
   if (staged) {
-    return { files: nonEmptyLines(tryGit(root, ["diff", "--cached", "--name-only"]) ?? ""), reason: "staged vs HEAD" };
+    return { files: nonEmptyLines(tryGit(root, "diff", "--cached", "--name-only") ?? ""), reason: "staged vs HEAD" };
   }
   const dirty = dirtyWorkingTreeFiles(root);
   if (!explicitRef && dirty.length > 0) return { files: dirty, reason: "working tree vs HEAD" };
   const base = resolveBranchBase(root, explicitRef);
   if (!base) return { files: [], reason: "clean tree" };
-  const committed = nonEmptyLines(tryGit(root, ["diff", "--name-only", `${base.ref}..HEAD`]) ?? "");
+  const committed = nonEmptyLines(tryGit(root, "diff", "--name-only", `${base.ref}..HEAD`) ?? "");
   return { files: [...new Set([...committed, ...dirty])].sort(), reason: base.label };
 }
 
@@ -292,13 +262,13 @@ function readHashableFile(abs: string): Buffer | string {
 /** Compute a deterministic fingerprint of HEAD, changed files, and root check config. */
 export function computeCheckFingerprint(root: string, changedFiles: readonly string[], staged = false): string {
   const hash = createHash("sha256");
-  hash.update(`HEAD:${tryGit(root, ["rev-parse", "HEAD"])?.trim() ?? "none"}\n`);
-  const partial = staged ? new Set(nonEmptyLines(tryGit(root, ["diff", "--name-only"]) ?? "")) : null;
+  hash.update(`HEAD:${gitTrim(root, "rev-parse", "HEAD") || "none"}\n`);
+  const partial = staged ? new Set(nonEmptyLines(tryGit(root, "diff", "--name-only") ?? "")) : null;
   const inputs = new Set<string>([...changedFiles, ...ROOT_FULL_SCOPE_FILES]);
   for (const rel of [...inputs].sort()) {
     hash.update(`F:${rel}\0`);
     hash.update(readHashableFile(join(root, rel)));
-    if (partial?.has(rel)) hash.update(`\0S:${tryGit(root, ["show", `:${rel}`]) ?? "<deleted>"}`);
+    if (partial?.has(rel)) hash.update(`\0S:${tryGit(root, "show", `:${rel}`) ?? "<deleted>"}`);
     hash.update("\n");
   }
   return hash.digest("hex");
@@ -329,7 +299,7 @@ export function writeCheckCache(cacheFile: string, entry: CheckCacheEntry): void
 
 /** Keep Knip's `--cache` valid only while the repo file list and resolution manifests are unchanged. */
 export function syncKnipCache(root: string, cacheDir: string): boolean {
-  const listed = tryGit(root, ["ls-files", "--cached", "--others", "--deleted", "--exclude-standard", "-z"]);
+  const listed = tryGit(root, "ls-files", "--cached", "--others", "--deleted", "--exclude-standard", "-z");
   if (listed === null) return false;
   const hash = createHash("sha256");
   hash.update(listed);

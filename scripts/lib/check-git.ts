@@ -1,4 +1,4 @@
-// Shared git-ref reading, changed-file discovery, and baseline ratcheting for check-{design,invariants,size}.ts.
+// Shared git-ref reading, changed-file discovery, baseline ratcheting, and CLI formatting for check scripts.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -12,35 +12,43 @@ export interface RatchetFinding {
   readonly subject: string;
 }
 
-export const git = (root: string, ...args: string[]): string =>
-  execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "ignore"] });
+export const COMMON_SKIP_RE =
+  /(^|\/)(?:node_modules|dist|out|build|release|target|vendor|\.svelte-kit|\.svelte-check|\.claude)\//;
 
-export function readGitRef(root: string, spec: string): string | null {
+export const git = (root: string, ...args: string[]): string =>
+  execFileSync("git", ["-c", "core.quotePath=false", ...args], {
+    cwd: root,
+    encoding: "utf8",
+    maxBuffer: 64 << 20,
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+
+export function tryGit(root: string, ...args: string[]): string | null {
   try {
-    return git(root, "show", spec);
+    return git(root, ...args);
   } catch {
     return null;
   }
 }
 
+export const readGitRef = (root: string, spec: string): string | null => tryGit(root, "show", spec);
+
 export const readDisk = (root: string, path: string): string | null =>
   existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : null;
 
-export function hasMergeHead(root: string): boolean {
-  try {
-    git(root, "rev-parse", "--verify", "-q", "MERGE_HEAD");
-    return true;
-  } catch {
-    return false;
-  }
-}
+export const hasMergeHead = (root: string): boolean =>
+  tryGit(root, "rev-parse", "--verify", "-q", "MERGE_HEAD") !== null;
 
 const baselineRefs = (root: string): string[] => (hasMergeHead(root) ? ["HEAD", "MERGE_HEAD"] : ["HEAD"]);
 
+export function nonEmptyLines(text: string): string[] {
+  return [...new Set(text.split("\n").filter(Boolean))].sort();
+}
+
 export function changedFiles(root: string): string[] {
-  const tracked = git(root, "diff", "--name-only", "HEAD").split("\n");
-  const untracked = git(root, "ls-files", "--others", "--exclude-standard").split("\n");
-  return [...tracked, ...untracked].filter(Boolean);
+  const tracked = tryGit(root, "diff", "--name-only", "HEAD") ?? "";
+  const untracked = tryGit(root, "ls-files", "--others", "--exclude-standard") ?? "";
+  return nonEmptyLines(`${tracked}\n${untracked}`);
 }
 
 export function pathsFor(
@@ -110,4 +118,20 @@ export function runRatchetedCheck<T extends RatchetFinding>(opts: {
     found.push(...remaining);
   }
   return found;
+}
+
+export function runFindingCli<T extends RatchetFinding & { readonly message: string }>(
+  argv: readonly string[],
+  run: (mode: CheckMode, files: string[]) => T[],
+  lead: (count: number, mode: CheckMode) => string,
+): number {
+  const mode = parseCheckMode(argv);
+  const found = run(
+    mode,
+    argv.filter((a) => !a.startsWith("--")),
+  ).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+  if (!found.length) return 0;
+  const lines = [lead(found.length, mode), ...found.map((p) => `  ${p.file}:${p.line}  ${p.rule}  ${p.message}`)];
+  console.error(lines.join("\n"));
+  return 1;
 }

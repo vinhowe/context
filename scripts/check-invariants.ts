@@ -1,31 +1,5 @@
 // Repo-wide and ratcheted invariant checker (zero external dependencies; runs in milliseconds).
 //
-// Always-clean repo invariants:
-//   - invariant/no-case-collision          zero macOS case-insensitive path collisions
-//   - invariant/agents-ui-primitives       packages/ui & packages/agents UI keep only non-focus-trapping primitives
-//   - invariant/copy-catalog-keys          every static Copy/Text/copy()/variant() key exists in copy/catalog.toml
-//   - invariant/no-dom-test-env            no jsdom/happy-dom in unit tests
-//   - invariant/no-canvas2d-in-gpu         no Canvas 2D fallback inside apps/canvas-web/src/lib/gpu/
-//   - invariant/no-webgl                   no WebGL/WebGL2 contexts or APIs (WebGPU/Metal only)
-//   - invariant/no-raw-popover-api         no raw showPopover()/popover="manual"/fixed-in-FloatingBar outside TopLayerPopover
-//   - invariant/no-window-viewport-in-embedded-canvas  use getCanvasContainerBounds() instead of window.innerWidth/Height
-//   - invariant/no-raw-focusout-close      use isFocusWithinEditorScope() in Canvas onfocusout handlers inspecting relatedTarget
-//   - invariant/single-key-scope-classifier  use data-key-scope + packages/agents/src/keys/keyScope.ts instead of ad-hoc selectors
-//   - invariant/no-main-thread-metal-wait  no waitUntilCompleted() outside MetalTextureUploader; bounded frameSemaphore before drawable
-//   - invariant/no-unbounded-image-decode  route image decoding through BlobImageDecode.swift
-//   - invariant/no-per-frame-json-ffi      no *_json FFI calls inside MetalCanvasRenderer.draw(in:)
-//   - invariant/broken-doc-paths           no broken backticked repo paths in active docs
-//   - invariant/agent-context-budget       root AGENTS.md+CLAUDE.md <= 8KB, scoped CLAUDE.md/AGENTS.md <= 3KB
-//   - invariant/no-wall-clock-in-tests     no Date.now()/new Date() in unit tests
-//   - invariant/no-real-time-wait-in-tests no setTimeout/sleep waits in tests
-//   - invariant/no-polling-loop-in-tests   no ad-hoc while/await polling loops in tests
-//   - invariant/no-test-in-loop            no it()/test() calls inside loops
-//   - invariant/no-async-in-raw-effect     no async/promise work inside raw $effect (use watch, {#await}, or event handler)
-//
-// Ratcheted per-file invariants (only new or worse vs HEAD fail):
-//   - invariant/no-unreasoned-effect, no-effect-self-mutation, no-frame-waits-in-browser-tests,
-//     no-unreasoned-skip-or-timeout, require-suppression-reason, no-low-value-comments
-//
 // Usage:
 //   node scripts/check-invariants.ts [files...]  repo checks + changed working-tree files vs HEAD
 //   node scripts/check-invariants.ts --staged    repo checks + staged files vs HEAD (pre-commit hook)
@@ -45,17 +19,19 @@ import { type InvariantProblem, lintInvariantFile } from "./invariants-rules.ts"
 import {
   changedFiles,
   type CheckMode,
+  COMMON_SKIP_RE,
   git,
-  parseCheckMode,
   pathsFor,
   ratchetFindings,
   readDisk,
   readGitRef,
+  runFindingCli,
   runRatchetedCheck,
 } from "./lib/check-git.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const EXTENSIONS = new Set([".ts", ".mts", ".cts", ".svelte", ".rs", ".swift"]);
+const SELF_RULES_RE = /^scripts\/(?:check-invariants\.test|invariants-[^/]+)\.ts$/;
 const ALWAYS_CLEAN_RULES = new Set([
   "invariant/no-case-collision",
   "invariant/agents-ui-primitives",
@@ -80,22 +56,9 @@ const ALWAYS_CLEAN_RULES = new Set([
   "invariant/no-test-in-loop",
   "invariant/no-async-in-raw-effect",
 ]);
-const SKIP = [
-  /(^|\/)node_modules\//,
-  /(^|\/)(dist|out|build|release|target|vendor)\//,
-  /(^|\/)\.svelte-kit\//,
-  /(^|\/)\.svelte-check\//,
-  /(^|\/)\.claude\//,
-  /^scripts\/check-invariants\.test\.ts$/,
-  /^scripts\/invariants-platform-rules\.ts$/,
-  /^scripts\/invariants-repo-rules\.ts$/,
-  /^scripts\/invariants-rules\.ts$/,
-  /^scripts\/invariants-svelte-rules\.ts$/,
-];
 
-function wanted(path: string): boolean {
-  return EXTENSIONS.has(extname(path)) && !SKIP.some((re) => re.test(path));
-}
+const wanted = (path: string): boolean =>
+  EXTENSIONS.has(extname(path)) && !COMMON_SKIP_RE.test(path) && !SELF_RULES_RE.test(path);
 
 const readFileForMode = (path: string, mode: CheckMode): string | null =>
   (mode === "staged" ? readGitRef(ROOT, `:${path}`) : null) ?? readDisk(ROOT, path);
@@ -108,12 +71,16 @@ export function ratchetInvariants(
   return ratchetFindings(before, after, ALWAYS_CLEAN_RULES);
 }
 
-function isActiveDocFile(path: string): boolean {
-  if (!path.endsWith(".md") || path.includes("/archive/")) return false;
-  if (path === "AGENTS.md" || path === "CLAUDE.md") return true;
-  if (/^docs\/[^/]+\.md$/.test(path)) return true;
-  return /^(?:apps|packages)\/[^/]+\/(?:CLAUDE|DESIGN|README)\.md$/.test(path);
-}
+const isActiveDocFile = (p: string): boolean =>
+  p.endsWith(".md") &&
+  !p.includes("/archive/") &&
+  (p === "AGENTS.md" ||
+    p === "CLAUDE.md" ||
+    /^docs\/[^/]+\.md$/.test(p) ||
+    /^(?:apps|packages)\/[^/]+\/(?:CLAUDE|DESIGN|README)\.md$/.test(p));
+
+const isAgentContextFile = (p: string): boolean =>
+  p === "AGENTS.md" || p === "CLAUDE.md" || /^(?:apps|packages|crates|hub)\/[^/]+\/(?:AGENTS|CLAUDE)\.md$/.test(p);
 
 function runDocPathChecks(tracked: readonly string[], mode: CheckMode): InvariantProblem[] {
   const out: InvariantProblem[] = [];
@@ -123,11 +90,6 @@ function runDocPathChecks(tracked: readonly string[], mode: CheckMode): Invarian
     if (text !== null) out.push(...checkDocPaths(path, text, pathExists));
   }
   return out;
-}
-
-function isAgentContextFile(path: string): boolean {
-  if (path === "AGENTS.md" || path === "CLAUDE.md") return true;
-  return /^(?:apps|packages|crates|hub)\/[^/]+\/(?:AGENTS|CLAUDE)\.md$/.test(path);
 }
 
 function runAgentContextBudget(tracked: readonly string[], mode: CheckMode): InvariantProblem[] {
@@ -144,11 +106,12 @@ function runAgentContextBudget(tracked: readonly string[], mode: CheckMode): Inv
 }
 
 function runRepoWideChecks(mode: CheckMode): InvariantProblem[] {
-  const out: InvariantProblem[] = [];
   const tracked = git(ROOT, "ls-files").split("\n").filter(Boolean);
-  out.push(...checkCaseCollisions(tracked));
-  out.push(...runDocPathChecks(tracked, mode));
-  out.push(...runAgentContextBudget(tracked, mode));
+  const out: InvariantProblem[] = [
+    ...checkCaseCollisions(tracked),
+    ...runDocPathChecks(tracked, mode),
+    ...runAgentContextBudget(tracked, mode),
+  ];
 
   for (const relUiDir of [
     "packages/ui/src",
@@ -163,8 +126,7 @@ function runRepoWideChecks(mode: CheckMode): InvariantProblem[] {
     out.push(...checkAgentsUiPrimitives(entries, relUiDir));
   }
 
-  const catalogText = readFileForMode("copy/catalog.toml", mode) ?? "";
-  const catalogKeys = parseCatalogKeys(catalogText);
+  const catalogKeys = parseCatalogKeys(readFileForMode("copy/catalog.toml", mode) ?? "");
   const copyCandidates = tracked.filter(
     (p) =>
       ((p.startsWith("apps/") || p.startsWith("packages/")) && (p.endsWith(".svelte") || p.endsWith(".ts"))) ||
@@ -178,8 +140,8 @@ function runRepoWideChecks(mode: CheckMode): InvariantProblem[] {
 }
 
 function check(mode: CheckMode, args: string[]): InvariantProblem[] {
-  const out = runRepoWideChecks(mode);
-  out.push(
+  return [
+    ...runRepoWideChecks(mode),
     ...runRatchetedCheck({
       root: ROOT,
       mode,
@@ -187,24 +149,11 @@ function check(mode: CheckMode, args: string[]): InvariantProblem[] {
       lint: lintInvariantFile,
       alwaysClean: ALWAYS_CLEAN_RULES,
     }),
+  ];
+}
+
+if (process.argv[1] === import.meta.filename) {
+  process.exitCode = runFindingCli(process.argv.slice(2), check, (n, mode) =>
+    mode === "all" ? `${n} invariant lint findings:` : `${n} invariant violation(s):`,
   );
-  return out.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 }
-
-function formatProblems(found: readonly InvariantProblem[], mode: CheckMode): string {
-  const lead = mode === "all" ? `${found.length} invariant lint findings:` : `${found.length} invariant violation(s):`;
-  return [lead, ...found.map((p) => `  ${p.file}:${p.line}  ${p.rule}  ${p.message}`)].join("\n");
-}
-
-function main(argv: string[]): number {
-  const mode = parseCheckMode(argv);
-  const found = check(
-    mode,
-    argv.filter((a) => !a.startsWith("--")),
-  );
-  if (!found.length) return 0;
-  console.error(formatProblems(found, mode));
-  return 1;
-}
-
-if (process.argv[1] === import.meta.filename) process.exitCode = main(process.argv.slice(2));
