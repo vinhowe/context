@@ -1,5 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForSelector } from "./e2e/cdp.ts";
+import { dragMouse, pressKey } from "./e2e/cdp-input.ts";
 import { queryInspectCards, waitForInspectConnectorLabel } from "./e2e/inspect.ts";
 import type { CdpSession } from "./e2e/types.ts";
 
@@ -24,11 +25,9 @@ async function verifyAlignTop(cdp: CdpSession): Promise<number> {
 
 async function verifyClipboardPaste(cdp: CdpSession): Promise<number> {
   const before = (await queryInspectCards(cdp)).length;
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "c", code: "KeyC", modifiers: 2 });
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "c", code: "KeyC", modifiers: 2 });
+  await pressKey(cdp, "c", "KeyC", { modifiers: 2 });
   await delay(100);
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "v", code: "KeyV", modifiers: 2 });
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "v", code: "KeyV", modifiers: 2 });
+  await pressKey(cdp, "v", "KeyV", { modifiers: 2 });
   await delay(180);
   const after = (await queryInspectCards(cdp)).length;
   const delta = after - before;
@@ -41,30 +40,18 @@ async function verifyConnectorLabel(cdp: CdpSession): Promise<string> {
   const a = boxes[0];
   const b = boxes[1];
   if (!a || !b) throw new Error("Need 2 cards to create labeled connector");
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "a", code: "KeyA", text: "a" });
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA" });
+  await pressKey(cdp, "a", "KeyA", { text: "a" });
   await delay(80);
-  await cdp.send("Input.dispatchMouseEvent", {
-    type: "mousePressed",
-    x: a.right,
-    y: a.top + 16,
-    button: "left",
-    clickCount: 1,
-  });
-  await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: b.left, y: b.top + 16, buttons: 1 });
-  await cdp.send("Input.dispatchMouseEvent", {
-    type: "mouseReleased",
-    x: b.left,
-    y: b.top + 16,
-    button: "left",
-    clickCount: 1,
-  });
-  await delay(150);
+  await dragMouse(cdp, [
+    { x: a.right, y: a.top + 16 },
+    { x: b.left, y: b.top + 16 },
+  ]);
+  await delay(50);
   await waitForSelector(cdp, "[data-connector-edit-label]", 5000);
   await cdp.evalJson(`document.querySelector("[data-connector-edit-label]")?.click()`);
   await waitForSelector(cdp, "[data-connector-label-input]", 5000);
   await cdp.send("Input.insertText", { text: "RPC" });
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter" });
+  await pressKey(cdp, "Enter", "Enter", { keyUp: false });
   await waitForInspectConnectorLabel(cdp, "RPC");
   return "RPC";
 }

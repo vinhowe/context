@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { launchChromeSession, waitForCanvasBoot, waitForSelector } from "./e2e/cdp.ts";
-import { checkCardRunsNoOverlap } from "./e2e/cdp-input.ts";
+import { checkCardRunsNoOverlap, clickMouse, pressKey } from "./e2e/cdp-input.ts";
 import { startIsolatedStack } from "./e2e/harness.ts";
 import {
   type InspectCard,
@@ -49,14 +49,12 @@ async function verifyLivePreviewAndOverlap(cdp: CdpSession): Promise<{
   );
   if (!clicked) throw new Error("Card tool button not found");
   await delay(100);
-  await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 480, y: 320, button: "left", clickCount: 1 });
-  await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 480, y: 320, button: "left", clickCount: 1 });
+  await clickMouse(cdp, 480, 320);
   await waitForSelector(cdp, "[data-card-editor] .cm-content", 6000);
 
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "a", code: "KeyA", modifiers: 2 });
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA", modifiers: 2 });
+  await pressKey(cdp, "a", "KeyA", { modifiers: 2 });
   await cdp.send("Input.insertText", { text: SAMPLE_CARD });
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowUp", code: "ArrowUp" });
+  await pressKey(cdp, "ArrowUp", "ArrowUp", { keyUp: false });
   await delay(250);
 
   const liveMathWidgets = await cdp.evalJson<number>(`document.querySelectorAll("[data-live-math]").length`);
@@ -64,7 +62,7 @@ async function verifyLivePreviewAndOverlap(cdp: CdpSession): Promise<{
     throw new Error(`Expected Obsidian Live Preview math widgets while editing, got ${liveMathWidgets}`);
   }
 
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" });
+  await pressKey(cdp, "Escape", "Escape", { keyUp: false });
   await waitForRestingCard(cdp);
   await delay(300);
 
@@ -77,12 +75,11 @@ async function verifyLivePreviewAndOverlap(cdp: CdpSession): Promise<{
 
 async function verifyVimModeFlow(cdp: CdpSession): Promise<string> {
   // Toggle Vim mode via Command Palette (Ctrl+K -> "Toggle Vim Mode" -> Enter).
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "k", code: "KeyK", modifiers: 2 });
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "k", code: "KeyK", modifiers: 2 });
+  await pressKey(cdp, "k", "KeyK", { modifiers: 2 });
   await waitForSelector(cdp, "input[placeholder]");
   await cdp.send("Input.insertText", { text: "vim" });
   await delay(150);
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter" });
+  await pressKey(cdp, "Enter", "Enter", { keyUp: false });
   await delay(200);
 
   const firstCard = (await queryInspectCards(cdp))[0];
@@ -97,18 +94,17 @@ async function verifyVimModeFlow(cdp: CdpSession): Promise<string> {
   if (initialMode !== "normal") throw new Error(`Expected Vim normal mode on open, got ${initialMode}`);
 
   // Press 'i' to enter insert mode, Escape -> back to normal (card stays open!), Escape -> closes card.
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "i", code: "KeyI", text: "i" });
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "i", code: "KeyI" });
+  await pressKey(cdp, "i", "KeyI", { text: "i" });
   await delay(150);
   const afterI = await cdp.evalJson<string>(`document.querySelector("[data-vim-mode]")?.dataset.vimMode ?? ""`);
   if (afterI !== "insert") throw new Error(`Expected Vim insert mode after 'i', got ${afterI}`);
 
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" });
+  await pressKey(cdp, "Escape", "Escape", { keyUp: false });
   await delay(150);
   const afterFirstEsc = await cdp.evalJson<string>(`document.querySelector("[data-vim-mode]")?.dataset.vimMode ?? ""`);
   if (afterFirstEsc !== "normal") throw new Error(`First Escape must drop to normal, got ${afterFirstEsc}`);
 
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" });
+  await pressKey(cdp, "Escape", "Escape", { keyUp: false });
   await waitForRestingCard(cdp);
   return `${initialMode}->${afterI}->${afterFirstEsc}->closed`;
 }
@@ -117,20 +113,7 @@ async function verifySelectAndLooseText(cdp: CdpSession): Promise<{ handles: num
   const firstCard = (await queryInspectCards(cdp))[0];
   if (!firstCard) throw new Error("Missing card for selection flow");
   const center = { x: firstCard.left + firstCard.width * 0.5, y: firstCard.top + firstCard.height * 0.5 };
-  await cdp.send("Input.dispatchMouseEvent", {
-    type: "mousePressed",
-    x: center.x,
-    y: center.y,
-    button: "left",
-    clickCount: 1,
-  });
-  await cdp.send("Input.dispatchMouseEvent", {
-    type: "mouseReleased",
-    x: center.x,
-    y: center.y,
-    button: "left",
-    clickCount: 1,
-  });
+  await clickMouse(cdp, center.x, center.y);
   const sel = await waitForInspectSelectionBox(cdp);
   const handles = sel.handles.length;
   if (handles !== 4) throw new Error(`Expected 4 corner resize handles, got ${handles}`);
@@ -141,20 +124,18 @@ async function verifySelectAndLooseText(cdp: CdpSession): Promise<{ handles: num
     `document.querySelector("canvas").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: ${center.x}, clientY: ${center.y} }))`,
   );
   await waitForSelector(cdp, '[data-canvas-context-menu] [data-context-action="edit.delete_selection"]');
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" });
+  await pressKey(cdp, "Escape", "Escape", { keyUp: false });
   await delay(100);
 
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "t", code: "KeyT", text: "t" });
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "t", code: "KeyT" });
+  await pressKey(cdp, "t", "KeyT", { text: "t" });
   await delay(100);
-  await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 110, y: 180, button: "left", clickCount: 1 });
-  await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 110, y: 180, button: "left", clickCount: 1 });
+  await clickMouse(cdp, 110, 180);
   await waitForSelector(cdp, '[data-card-editor][data-card-chrome="loose"]');
   await cdp.send("Input.insertText", { text: "Loose IBM Plex Mono" });
   await delay(120);
   await cdp.evalJson(`document.querySelector('[data-font-choice="mono"]')?.click()`);
   await delay(120);
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" });
+  await pressKey(cdp, "Escape", "Escape", { keyUp: false });
   const looseCard = await waitForRestingCard(cdp, (c) => !c.isEditing && c.chrome === "loose" && c.font === "mono");
   await delay(200);
   const looseFont = looseCard.font;

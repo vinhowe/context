@@ -3,12 +3,13 @@
 // Starts an ephemeral Vite dev server on a free port when targeting `agents` or `canvas`,
 // renders in headless Chrome via playwright-core, and saves a crisp PNG for `pnpm issue done --attach`.
 import { spawn, type ChildProcess } from "node:child_process";
-import { accessSync, constants, existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { createServer } from "node:net";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
+import { findPlaywrightChrome, isExecutableFile, WEBGPU_LAUNCH_ARGS } from "./e2e/chrome.ts";
+import { freePort, stopChildProcess as stopChild } from "./e2e/harness.ts";
 import {
   COLLECT_CHROME_TARGETS_EXPR,
   decodePng,
@@ -16,6 +17,8 @@ import {
   inspectPillInk,
   type ChromeTarget,
 } from "./shot-inspect.ts";
+
+export { stopChild };
 
 interface ShotOptions {
   target: string;
@@ -51,13 +54,6 @@ interface PwBrowser {
 interface PwModule {
   chromium: { launch(opts: { headless: boolean; executablePath?: string; args?: string[] }): Promise<PwBrowser> };
 }
-
-const WEBGPU_LAUNCH_ARGS = [
-  "--enable-unsafe-webgpu",
-  "--use-gl=angle",
-  "--use-angle=swiftshader",
-  "--enable-features=Vulkan",
-];
 
 const USAGE = [
   "Usage: pnpm shot <agents|canvas|http://...> [options]",
@@ -123,19 +119,6 @@ export function parseShotArgs(argv: readonly string[]): ShotOptions | null {
   return opts.target ? opts : null;
 }
 
-function freePort(): Promise<number> {
-  return new Promise((ok, fail) => {
-    const srv = createServer();
-    srv.unref();
-    srv.on("error", fail);
-    srv.listen(0, "127.0.0.1", () => {
-      const addr = srv.address();
-      const port = typeof addr === "object" && addr ? addr.port : 0;
-      srv.close(() => ok(port));
-    });
-  });
-}
-
 function resolvePlaywright(root: string): string {
   const pnpmDir = join(root, "node_modules/.pnpm");
   const entry = existsSync(pnpmDir)
@@ -143,32 +126,6 @@ function resolvePlaywright(root: string): string {
     : undefined;
   if (!entry) throw new Error("playwright-core not found in node_modules/.pnpm");
   return join(pnpmDir, entry, "node_modules/playwright-core/index.mjs");
-}
-
-function isExecutableFile(filePath: string): boolean {
-  try {
-    const resolved = realpathSync(filePath);
-    if (!statSync(resolved).isFile()) return false;
-    accessSync(resolved, constants.X_OK);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function findPlaywrightCachedBrowsers(cacheDir: string): string[] {
-  if (!existsSync(cacheDir)) return [];
-  const entries = readdirSync(cacheDir);
-  const pick = (prefix: string, rel: string): string[] =>
-    entries
-      .filter((n) => n.startsWith(prefix))
-      .sort((a, b) => (Number(b.slice(prefix.length)) || 0) - (Number(a.slice(prefix.length)) || 0))
-      .map((n) => join(cacheDir, n, rel))
-      .filter(isExecutableFile);
-  return [
-    ...pick("chromium_headless_shell-", "chrome-headless-shell-linux64/chrome-headless-shell"),
-    ...pick("chromium-", "chrome-linux64/chrome"),
-  ];
 }
 
 export interface BrowserLaunchAttempt {
@@ -201,7 +158,7 @@ export function buildLaunchAttempts(
   // Prefer Playwright's modern Chromium (supports corner-shape, text-box-trim, WebGPU)
   // over potentially older system Chrome binaries, falling back to system installs last.
   pushAttempt(attempts, seen, undefined, true);
-  for (const p of findPlaywrightCachedBrowsers(cacheDir)) pushAttempt(attempts, seen, p, true);
+  for (const p of findPlaywrightChrome(cacheDir)) pushAttempt(attempts, seen, p, true);
   for (const p of ["/usr/local/bin/google-chrome", "/usr/bin/google-chrome", "/usr/bin/chromium"])
     pushAttempt(attempts, seen, p, false);
   return attempts;
@@ -239,25 +196,6 @@ async function waitForHttp(url: string, child: ChildProcess, timeoutMs = 20_000)
     await delay(200);
   }
   throw new Error(`timed out waiting for ${url}`);
-}
-
-function signalGroup(child: ChildProcess, sig: NodeJS.Signals): void {
-  if (!child.pid) return;
-  try {
-    process.kill(-child.pid, sig);
-  } catch {
-    child.kill(sig);
-  }
-}
-
-export async function stopChild(child: ChildProcess | null): Promise<void> {
-  if (!child?.pid) return;
-  signalGroup(child, "SIGTERM");
-  for (let i = 0; i < 10 && isChildRunning(child); i++) await delay(50);
-  if (isChildRunning(child)) {
-    signalGroup(child, "SIGKILL");
-    for (let i = 0; i < 6 && isChildRunning(child); i++) await delay(50);
-  }
 }
 
 export async function startTargetServer(

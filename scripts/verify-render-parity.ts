@@ -8,28 +8,13 @@ import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { launchChromeSession, waitForCanvasBoot } from "./e2e/cdp.ts";
-import { startIsolatedStack } from "./e2e/harness.ts";
+import { mcpCall, seedBoardNodes, startIsolatedStack } from "./e2e/harness.ts";
 import { waitForInspect } from "./e2e/inspect.ts";
 import { comparePngRgba, decodePngRgba, type PixelDiffMetrics } from "./lib/png-diff.ts";
 
 const VIEW_W = 960;
 const VIEW_H = 640;
 const BOARD_ID = `parity-${Date.now()}`;
-
-async function mcpCall(serverUrl: string, name: string, args: Record<string, unknown>): Promise<unknown> {
-  const res = await fetch(`${serverUrl}/mcp`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
-  });
-  const body = (await res.json()) as {
-    result?: { isError?: boolean; content?: { data?: string; text?: string }[] };
-  };
-  if (!res.ok || body.result?.isError) {
-    throw new Error(`MCP ${name} failed: ${JSON.stringify(body)}`);
-  }
-  return body.result;
-}
 
 const GOLDEN_NODES = [
   {
@@ -84,19 +69,7 @@ const GOLDEN_NODES = [
 ];
 
 async function seedGoldenBoard(serverUrl: string): Promise<void> {
-  const createRes = await fetch(`${serverUrl}/api/boards`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ id: BOARD_ID, title: "Render Parity Golden" }),
-  });
-  if (!createRes.ok) throw new Error(`Failed creating board: ${createRes.status}`);
-
-  for (const node of GOLDEN_NODES) {
-    await mcpCall(serverUrl, "canvas_dispatch_command", {
-      board_id: BOARD_ID,
-      command: { cmd: "create_node", node },
-    });
-  }
+  await seedBoardNodes(serverUrl, BOARD_ID, "Render Parity Golden", GOLDEN_NODES);
   await mcpCall(serverUrl, "canvas_edit_card_text", {
     board_id: BOARD_ID,
     node_id: "card-parity",

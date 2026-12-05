@@ -9,7 +9,8 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { launchChromeSession, waitForCanvasBoot } from "./e2e/cdp.ts";
-import { startIsolatedStack } from "./e2e/harness.ts";
+import { clickMouse } from "./e2e/cdp-input.ts";
+import { seedBoardNodes, startIsolatedStack } from "./e2e/harness.ts";
 import type { CdpSession } from "./e2e/types.ts";
 import { decodePngRgba } from "./lib/png-diff.ts";
 
@@ -30,17 +31,6 @@ function ensureHtmlInCanvasChromeEnv(): void {
   if (existsSync(candidate)) process.env.CHROME_BIN = candidate;
 }
 
-async function mcpCall(serverUrl: string, name: string, args: Record<string, unknown>): Promise<unknown> {
-  const res = await fetch(`${serverUrl}/mcp`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
-  });
-  const body = (await res.json()) as { result?: { isError?: boolean } };
-  if (!res.ok || body.result?.isError) throw new Error(`MCP ${name} failed: ${JSON.stringify(body)}`);
-  return body.result;
-}
-
 function sampleRgba(
   png: { width: number; height: number; rgba: Uint8Array },
   x: number,
@@ -53,13 +43,6 @@ function sampleRgba(
 }
 
 async function seedWidgetAndInk(serverUrl: string): Promise<void> {
-  const createRes = await fetch(`${serverUrl}/api/boards`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ id: BOARD_ID, title: "HTML-in-Canvas E2E" }),
-  });
-  if (!createRes.ok) throw new Error(`Failed creating board: ${createRes.status}`);
-
   const nodes = [
     {
       id: "w-hic",
@@ -96,12 +79,7 @@ async function seedWidgetAndInk(serverUrl: string): Promise<void> {
       },
     },
   ];
-  for (const node of nodes) {
-    await mcpCall(serverUrl, "canvas_dispatch_command", {
-      board_id: BOARD_ID,
-      command: { cmd: "create_node", node },
-    });
-  }
+  await seedBoardNodes(serverUrl, BOARD_ID, "HTML-in-Canvas E2E", nodes);
 }
 
 async function waitForDrawableIframe(cdp: CdpSession): Promise<Record<string, unknown>> {
@@ -168,22 +146,7 @@ async function verifyDeactivateRasterSnapshot(cdp: CdpSession): Promise<void> {
     const r = c.getBoundingClientRect();
     return { x: r.left + 220, y: r.top + 175 };
   })()`);
-  for (const count of [1, 2]) {
-    await cdp.send("Input.dispatchMouseEvent", {
-      type: "mousePressed",
-      x: pt.x,
-      y: pt.y,
-      button: "left",
-      clickCount: count,
-    });
-    await cdp.send("Input.dispatchMouseEvent", {
-      type: "mouseReleased",
-      x: pt.x,
-      y: pt.y,
-      button: "left",
-      clickCount: count,
-    });
-  }
+  for (const count of [1, 2]) await clickMouse(cdp, pt.x, pt.y, count);
   await delay(450);
   const activeState = await cdp.evalJson<{ hasSandbox: boolean; insp: unknown }>(`({
     hasSandbox: Boolean(document.querySelector('iframe[data-widget-sandbox="w-hic"]')),

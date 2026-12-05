@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForSelector } from "./e2e/cdp.ts";
-import { dragMouse } from "./e2e/cdp-input.ts";
+import { dragMouse, pressKey } from "./e2e/cdp-input.ts";
 import {
   inspectViewport,
   queryInspectCards,
@@ -22,8 +22,7 @@ export interface Slice3BReport {
 }
 
 async function verifySection(cdp: CdpSession): Promise<string> {
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "S", code: "KeyS", modifiers: 8 });
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "S", code: "KeyS", modifiers: 8 });
+  await pressKey(cdp, "S", "KeyS", { modifiers: 8 });
   await delay(80);
   await dragMouse(cdp, [
     { x: 540, y: 120 },
@@ -40,7 +39,7 @@ async function verifySection(cdp: CdpSession): Promise<string> {
   );
   await waitForSelector(cdp, "[data-section-title-input]", 5000);
   await cdp.send("Input.insertText", { text: "Architecture" });
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter" });
+  await pressKey(cdp, "Enter", "Enter", { keyUp: false });
   await delay(150);
 
   const title = (await queryInspectSections(cdp))[0]?.title ?? "";
@@ -54,8 +53,7 @@ async function verifyConnector(cdp: CdpSession): Promise<{ start: boolean; end: 
   const b = boxes[1];
   if (!a || !b) throw new Error(`Need at least 2 cards for connector verification, found ${boxes.length}`);
 
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "a", code: "KeyA", text: "a" });
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA" });
+  await pressKey(cdp, "a", "KeyA", { text: "a" });
   await delay(80);
 
   const startPt = { x: a.left, y: (a.top + a.bottom) * 0.5 };
@@ -80,8 +78,7 @@ async function verifyLassoAndGroup(cdp: CdpSession): Promise<{ count: number; gr
     maxX: Math.max(...rs.map((r) => r.right)) + 18,
     maxY: Math.max(...rs.map((r) => r.bottom)) + 18,
   };
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "l", code: "KeyL", text: "l" });
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "l", code: "KeyL" });
+  await pressKey(cdp, "l", "KeyL", { text: "l" });
   await delay(80);
   await dragMouse(cdp, [
     { x: union.minX, y: union.minY },

@@ -3,13 +3,29 @@ import { accessSync, constants, existsSync, readdirSync, realpathSync, statSync 
 import { homedir } from "node:os";
 import { join } from "node:path";
 
+export const WEBGPU_LAUNCH_ARGS = [
+  "--enable-unsafe-webgpu",
+  "--use-gl=angle",
+  "--use-angle=swiftshader",
+  "--enable-features=Vulkan",
+] as const;
+
 let cachedChromeBin: { key: string; bin: string } | null = null;
 
-function isWorkingChrome(binPath: string): boolean {
+export function isExecutableFile(filePath: string): boolean {
   try {
-    const resolved = realpathSync(binPath);
+    const resolved = realpathSync(filePath);
     if (!statSync(resolved).isFile()) return false;
     accessSync(resolved, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isWorkingChrome(binPath: string): boolean {
+  if (!isExecutableFile(binPath)) return false;
+  try {
     execFileSync(binPath, ["--version"], { timeout: 3000, stdio: "ignore" });
     return true;
   } catch {
@@ -17,7 +33,7 @@ function isWorkingChrome(binPath: string): boolean {
   }
 }
 
-function findPlaywrightChrome(cacheDir: string): string[] {
+export function findPlaywrightChrome(cacheDir: string): string[] {
   if (!existsSync(cacheDir)) return [];
   const entries = readdirSync(cacheDir);
   const pick = (prefix: string, rel: string): string[] =>

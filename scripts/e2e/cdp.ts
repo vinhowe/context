@@ -1,8 +1,8 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { mkDiskTempDir } from "../disk-tmp.ts";
-import { resolveChromeBin } from "./chrome.ts";
-import { freePort } from "./harness.ts";
+import { resolveChromeBin, WEBGPU_LAUNCH_ARGS } from "./chrome.ts";
+import { freePort, stopChildProcess } from "./harness.ts";
 import {
   asRecord,
   type CdpSession,
@@ -148,36 +148,8 @@ async function openCdpWebSocket(wsUrl: string, onCleanup: () => Promise<void>): 
   };
 }
 
-function signalGroup(proc: ChildProcess, sig: NodeJS.Signals): void {
-  try {
-    if (proc.pid) process.kill(-proc.pid, sig);
-    else proc.kill(sig);
-  } catch {
-    proc.kill(sig);
-  }
-}
-
-function waitForExit(proc: ChildProcess, timeoutMs: number): Promise<void> {
-  if (proc.exitCode !== null) return Promise.resolve();
-  return new Promise((resolve) => {
-    const onExit = (): void => {
-      clearTimeout(timer);
-      resolve();
-    };
-    const timer = setTimeout(() => {
-      proc.removeListener("exit", onExit);
-      resolve();
-    }, timeoutMs);
-    proc.once("exit", onExit);
-  });
-}
-
 async function stopChrome(proc: ChildProcess, cleanupUserDataDir: () => void): Promise<void> {
-  for (const sig of ["SIGTERM", "SIGKILL"] as const) {
-    if (proc.exitCode !== null) break;
-    signalGroup(proc, sig);
-    await waitForExit(proc, 400);
-  }
+  await stopChildProcess(proc);
   cleanupUserDataDir();
 }
 
@@ -223,10 +195,7 @@ async function launchChromeSessionOnce(opts: PageLaunchOpts & { url: string }): 
   const { dir: userDataDir, cleanup: cleanupUserDataDir } = mkDiskTempDir("canvas-e2e-chrome-");
   const args = [
     "--headless=new",
-    "--enable-unsafe-webgpu",
-    "--use-gl=angle",
-    "--use-angle=swiftshader",
-    "--enable-features=Vulkan",
+    ...WEBGPU_LAUNCH_ARGS,
     "--no-sandbox",
     "--no-first-run",
     "--no-default-browser-check",

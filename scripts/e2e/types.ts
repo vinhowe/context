@@ -20,10 +20,6 @@ export interface PageLaunchOpts {
   dpr?: number;
   mobile?: boolean;
   dark?: boolean;
-  url?: string;
-  guestQuery?: boolean;
-  guestRole?: "view" | "edit";
-  waitForFonts?: boolean;
 }
 
 export function isRecord(v: unknown): v is Record<string, unknown> {
