@@ -51,4 +51,13 @@ describe("finding an entry by what it says", () => {
     );
     expect(ids(m, "", "G")).toEqual(["b", "a"]);
   });
+  it("ranks named threads ahead of unnamed bullets at the same match tier", () => {
+    const m = log(
+      { type: "create", data: { entry: "res", text: "research" } },
+      { type: "title", data: { entry: "res", title: "research" } },
+      ...entry("note", "research notes from today"),
+      ...entry("exact_bullet", "research"),
+    );
+    expect(ids(m, "research")).toEqual(["res", "exact_bullet", "note"]);
+  });
 });

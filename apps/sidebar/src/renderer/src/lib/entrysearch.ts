@@ -17,11 +17,13 @@ export interface Found {
   thread?: Entry;
 }
 
-/** How well the words match: its first line exactly, all in its first line, or somewhere in it. */
+/** How well the words match: its first line exactly, all in its first line, or somewhere in it
+ *  (named threads rank ahead of unnamed bullets at the same match tier). */
 function wordScore(e: Entry, w: Words, q: string): number {
   const title = titleOf(e).toLowerCase();
-  if (title === q) return 6;
-  if (hasWords(w, title)) return 4;
+  const named = e.title ? 2 : 0;
+  if (title === q) return 6 + named;
+  if (hasWords(w, title)) return 4 + named;
   return hasWords(w, e.text.toLowerCase()) ? 1 : 0;
 }
 

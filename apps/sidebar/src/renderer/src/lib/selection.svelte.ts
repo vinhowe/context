@@ -72,7 +72,12 @@ class Outline {
       : !this.view.over && !this.view.atGlance
         ? built
         : headed(built);
-    return groupOutline(raw, { model: store.model, shut: this.shut, atGlance: this.view.atGlance });
+    return groupOutline(raw, {
+      model: store.model,
+      shut: this.shut,
+      atGlance: this.view.atGlance,
+      today: this.view.today,
+    });
   });
   /** The filter on screen: the thread's, or Today's, over everything (none in the pins view,
    *  which is every pin). */

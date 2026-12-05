@@ -2100,6 +2100,14 @@ template = "No matches"
 status = "approved"
 template = "Clear stance"
 
+[entries."sidebar.mention.file_hint"]
+status = "draft"
+template = "file"
+
+[entries."sidebar.mention.link_hint"]
+status = "draft"
+template = "link"
+
 [entries."sidebar.mention.new_thread"]
 status = "draft"
 template = "New thread “{name}”"
@@ -2274,6 +2282,10 @@ template = "Merge “{title}” into…"
 [entries."sidebar.picker.move_create"]
 status = "draft"
 template = "New thread “{name}”, and move this there"
+
+[entries."sidebar.picker.moved_here"]
+status = "draft"
+template = "Moved to {title}, u to undo"
 
 [entries."sidebar.picker.move_prompt"]
 status = "draft"

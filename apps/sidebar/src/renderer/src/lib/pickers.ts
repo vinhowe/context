@@ -11,7 +11,7 @@ import { perform } from "./history";
 import { canMergeThread, mergeThreadInto } from "./merge";
 import type { OutlinerAction } from "./outliner-actions";
 import type { Row } from "./outline";
-import { outline } from "./selection.svelte";
+import { outline, selectEntry } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { canModifyThread, renameThreadEntry } from "./thread-ops";
 import { closeOverlay, flash, ui, type Switch } from "./ui.svelte";
@@ -66,15 +66,53 @@ export function openIn(): void {
   else flash(copyPlain("sidebar.picker.in_need_thread"), "warn");
 }
 
+const allLinks = (rows: readonly Row[]): boolean => rows.length > 0 && rows.every((r) => r.section === "links");
+
+function landOnMoved(first: Id | undefined): void {
+  outline.anchor = null;
+  if (first) selectEntry(first);
+}
+
+/** File backlink(s) into the current thread and drop selection on the first at its new position. */
+async function fileFromLinks(entries: readonly Id[], thread: Id): Promise<void> {
+  await fileAllInto(
+    entries,
+    thread,
+    copyPlain("sidebar.picker.filed_here", { title: titleOf(store.model.get(thread)) }),
+  );
+  landOnMoved(entries[0]);
+}
+
+/** Move backlink(s) out of their origin day/threads into the current thread and follow selection. */
+async function moveFromLinks(entries: readonly Id[], thread: Id): Promise<void> {
+  const unique = [...new Set(entries)];
+  const drafts: Draft[] = [];
+  for (const id of unique) {
+    if (id === thread) continue;
+    const e = store.model.get(id);
+    if (!e) continue;
+    if (!e.filings.has(thread)) drafts.push({ type: "file", data: { entry: id, thread } });
+    for (const from of e.filings.keys()) {
+      if (from !== thread && store.model.get(from)?.deleted !== true)
+        drafts.push({ type: "unfile", data: { entry: id, thread: from } });
+    }
+  }
+  if (drafts.length) await perform("move", drafts);
+  landOnMoved(unique[0]);
+  flash(copyPlain("sidebar.picker.moved_here", { title: titleOf(store.model.get(thread)) }), {
+    toast: true,
+    undo: true,
+  });
+}
+
 /** f: also file the selected row(s) into another thread. One atomic undo. */
 export function fileSelected(target?: readonly Row[]): void {
   const rows = target ?? outline.selectedRoots;
   if (!rows.length) return;
-  if (view.current && rows.every((r) => r.section === "links")) {
-    void fileAllInto(
+  if (view.current && allLinks(rows)) {
+    void fileFromLinks(
       rows.map((r) => r.entry.id),
       view.current.id,
-      copyPlain("sidebar.picker.filed_here", { title: titleOf(view.current) }),
     );
     return;
   }
@@ -94,6 +132,13 @@ async function fileAllInto(entries: readonly Id[], thread: Id, message?: string)
 export function moveSelected(target?: readonly Row[]): void {
   const rows = target ?? outline.selectedRoots;
   if (!rows.length) return;
+  if (view.current && allLinks(rows)) {
+    void moveFromLinks(
+      rows.map((r) => r.entry.id),
+      view.current.id,
+    );
+    return;
+  }
   const movable = rows
     .filter((r): r is Row & { context: Id } => !!r.context)
     .map((r) => ({ id: r.entry.id, from: r.context }));

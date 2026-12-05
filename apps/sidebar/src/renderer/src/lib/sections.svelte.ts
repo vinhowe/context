@@ -12,7 +12,7 @@ function load(key: string): Section[] {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
     const all = Array.isArray(v) ? v.filter((s): s is Section => typeof s === "string") : [];
-    return all.filter((s) => !isDaySection(s));
+    return all.filter((s) => !isDaySection(s) && s !== "links");
   } catch {
     return [];
   }
@@ -29,10 +29,12 @@ function keep(key: string, list: Section[]): void {
 class Folds {
   private shut = $state<Section[]>(load(KEY));
   private glance = $state<Section[]>([...FOLDED_ON_ARRIVAL]);
+  /** Linked from starts folded on thread arrival so a thread opens cleanly to its curated outline. */
+  private linksFolded = $state(true);
 
   /** Every folded section. */
   get folded(): Section[] {
-    return [...this.shut, ...this.glance];
+    return [...this.shut, ...this.glance, ...(this.linksFolded ? (["links"] as const) : [])];
   }
 
   has(s: Section | null): boolean {
@@ -41,6 +43,10 @@ class Folds {
 
   set(s: Section, fold: boolean): void {
     const add = (list: Section[]) => (fold ? [...new Set([...list, s])] : list.filter((x) => x !== s));
+    if (s === "links") {
+      this.linksFolded = fold;
+      return;
+    }
     if (isDaySection(s)) {
       this.glance = add(this.glance);
       return;
@@ -52,6 +58,11 @@ class Folds {
   /** Arriving at glance: the week and the day open, the rest folded. */
   arrive(): void {
     this.glance = [...FOLDED_ON_ARRIVAL];
+  }
+
+  /** Arriving in a thread: Linked from folded so the curated outline comes first. */
+  arriveThread(): void {
+    this.linksFolded = true;
   }
 }
 

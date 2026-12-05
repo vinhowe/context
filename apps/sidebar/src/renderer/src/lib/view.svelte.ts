@@ -220,6 +220,7 @@ export function focusView(v: View): void {
 /** Go somewhere (null = Today). */
 function goTo(id: Id | null): void {
   view.id = id;
+  if (id !== null) folds.arriveThread();
 }
 
 /** Into a thread (from the pins view too). */

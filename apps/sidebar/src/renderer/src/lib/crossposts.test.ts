@@ -233,4 +233,35 @@ describe("groupOutline", () => {
     expect(childWithCross.rowDepth).toBe(3);
     expect(childWithCross.previewParents.map((p) => p.id)).toEqual(["des"]);
   });
+
+  it("surfaces day-buffer origins as group headers in Linked from while skipping buffers on normal rows", () => {
+    const model = seed([
+      { type: "create", data: { entry: "day1", text: "Saturday, December 5, 2026" } },
+      { type: "buffer", data: { thread: "day1", span: "day", of: "2026-12-05" } },
+      { type: "create", data: { entry: "day0", text: "Thursday, December 3, 2026" } },
+      { type: "buffer", data: { thread: "day0", span: "day", of: "2026-12-03" } },
+      { type: "create", data: { entry: "res", text: "research" } },
+      { type: "create", data: { entry: "a", text: "read paper [[res]]" } },
+      { type: "file", data: { entry: "a", thread: "day1" } },
+      { type: "create", data: { entry: "b", text: "older note [[res]]" } },
+      { type: "file", data: { entry: "b", thread: "day0" } },
+    ]);
+    const linked = groupOutline(
+      [
+        rowOf(model, "a", null, { key: "links/a", depth: 0, section: "links" }),
+        rowOf(model, "b", null, { key: "links/b", depth: 0, section: "links" }),
+      ],
+      { model, shut: [], today: "2026-12-05" },
+    );
+    const groups = linked.filter((l) => "parents" in l);
+    expect(groups.map((g) => g.parents.map((p) => p.title))).toEqual([["Today, Sat Dec 5"], ["Thu Dec 3"]]);
+
+    // Normal outline rows still skip buffers:
+    const normal = groupOutline([rowOf(model, "a", "res", { key: "res/a", depth: 0 })], {
+      model,
+      shut: [],
+      today: "2026-12-05",
+    });
+    expect(normal.filter((l) => "parents" in l)).toEqual([]);
+  });
 });
