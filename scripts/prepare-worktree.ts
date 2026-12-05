@@ -2,7 +2,8 @@
 // Configures git hooks and hydrates the read-only `vendor/t3code` submodule inside linked worktrees
 // by borrowing the main checkout's local git objects and node_modules (zero network, clean git status).
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -84,6 +85,22 @@ function linkWasmPkgInWorktree(): void {
   }
 }
 
+function linkCargoTargetInWorktree(): void {
+  if (!mainCheckoutRoot()) return;
+  const dstTarget = join(ROOT, "target");
+  try {
+    lstatSync(dstTarget);
+    return;
+  } catch {
+    // Missing: link to a single shared worktree Cargo target dir (isolated from main's target/).
+  }
+  const envTarget = process.env.CARGO_TARGET_DIR?.trim();
+  const sharedTarget = envTarget?.length ? envTarget : join(homedir(), ".cache/note-agent-worktree-target");
+  mkdirSync(sharedTarget, { recursive: true });
+  symlinkSync(sharedTarget, dstTarget, "dir");
+}
+
 configureHooks();
 hydrateSubmoduleInWorktree();
 linkWasmPkgInWorktree();
+linkCargoTargetInWorktree();
