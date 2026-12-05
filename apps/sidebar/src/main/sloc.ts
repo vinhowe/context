@@ -1,36 +1,40 @@
-// Repository SLOC collector for the sidebar micro dashboard.
-// Prefers a local git checkout when present; on photon (synced without `.git`), queries the
-// canonical `~/dev/note-agent` git repo on `neutron` over non-interactive SSH.
+// Commit-gated repository SLOC collector (local or over SSH for any configured repo target).
+// Checks `main` (falling back to `HEAD`) commit SHA first; skips file scanning when unchanged.
+// Uses the shared extension/ignore spec from `$shared/stats-parse` as the single source of truth.
 import { execFile } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, join, relative, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import type { SlocLang, SlocReport, SlocSample } from "$shared/stats";
-import { classifySourceFile, countSourceLines, reconstructSlocHistory } from "$shared/stats-parse";
+import {
+  recordCommitSlocSample,
+  repoTargetId,
+  repoTargetLabel,
+  type RepoTargetConfig,
+  type SlocLang,
+  type SlocReport,
+} from "$shared/stats";
+import {
+  classifySourceFile,
+  countSourceLines,
+  SLOC_EXT_LANGS,
+  SLOC_IGNORED_FILE_SOURCE,
+  SLOC_IGNORED_PATH_SOURCE,
+} from "$shared/stats-parse";
 
 const execFileAsync = promisify(execFile);
 const SLOC_TIMEOUT_MS = 8_000;
 const MAX_FILE_BYTES = 512 * 1024;
-const SKIP_DIRS = new Set(["node_modules", "vendor", ".git", "out", "out.next", "dist", "build", "target", "pkg"]);
 
-export interface SlocCollectOptions {
-  readonly appPath: string;
-  readonly sshHost?: string;
-  readonly remoteRepoDir?: string;
+interface SlocMeasurement {
+  sha: string;
+  total: number;
+  files: number;
+  languages: SlocLang[];
 }
 
-/** Find a local git repository root by walking up from `appPath`, or checking `~/dev/note-agent`. */
-function findLocalGitRepo(appPath: string): string | null {
-  let cur = resolve(appPath);
-  for (let i = 0; i < 6; i++) {
-    if (existsSync(join(cur, ".git"))) return cur;
-    const parent = resolve(cur, "..");
-    if (parent === cur) break;
-    cur = parent;
-  }
-  const fallback = join(homedir(), "dev", "note-agent");
-  return existsSync(join(fallback, ".git")) ? fallback : null;
+function expandHome(p: string): string {
+  return p.startsWith("~/") ? join(homedir(), p.slice(2)) : p;
 }
 
 function summarizeLangMap(map: Map<string, { files: number; lines: number }>): {
@@ -54,11 +58,7 @@ function summarizeLangMap(map: Map<string, { files: number; lines: number }>): {
 function countFilesInRoot(
   root: string,
   relPaths: readonly string[],
-): {
-  total: number;
-  files: number;
-  languages: SlocLang[];
-} {
+): { total: number; files: number; languages: SlocLang[] } {
   const byLang = new Map<string, { files: number; lines: number }>();
   for (const rel of relPaths) {
     const spec = classifySourceFile(rel);
@@ -79,57 +79,54 @@ function countFilesInRoot(
   return summarizeLangMap(byLang);
 }
 
-async function collectLocalGitSloc(repoDir: string, now: number): Promise<SlocReport> {
-  const { stdout: lsOut } = await execFileAsync("git", ["-C", repoDir, "ls-files"], {
+async function resolveLocalSha(repoDir: string): Promise<string | null> {
+  for (const ref of ["main", "HEAD"]) {
+    try {
+      const { stdout } = await execFileAsync("git", ["-C", repoDir, "rev-parse", "--verify", ref], {
+        timeout: SLOC_TIMEOUT_MS,
+      });
+      const sha = stdout.trim();
+      if (sha) return sha;
+    } catch {
+      // Try next ref.
+    }
+  }
+  return null;
+}
+
+async function measureLocalRepo(repoPath: string, prevSha?: string): Promise<SlocMeasurement | "unchanged" | null> {
+  const dir = resolve(expandHome(repoPath));
+  const sha = await resolveLocalSha(dir);
+  if (!sha) return null;
+  if (prevSha && sha === prevSha) return "unchanged";
+  const { stdout } = await execFileAsync("git", ["-C", dir, "ls-files"], {
     timeout: SLOC_TIMEOUT_MS,
     maxBuffer: 16 * 1024 * 1024,
   });
-  const tracked = lsOut.split(/\r?\n/).filter(Boolean);
-  const summary = countFilesInRoot(repoDir, tracked);
-  let samples: SlocSample[] = [{ at: now, total: summary.total }];
-  try {
-    const { stdout: logOut } = await execFileAsync(
-      "git",
-      ["-C", repoDir, "log", "-n", "20", "--numstat", "--format=@@@%ct"],
-      { timeout: SLOC_TIMEOUT_MS, maxBuffer: 8 * 1024 * 1024 },
-    );
-    samples = reconstructSlocHistory(summary.total, now, logOut, 18);
-  } catch {
-    // Keep single-point fallback if git log fails.
-  }
-  return {
-    repo: basename(repoDir),
-    source: "local",
-    status: "ok",
-    total: summary.total,
-    files: summary.files,
-    languages: summary.languages,
-    samples,
-    updatedAt: now,
-  };
+  const summary = countFilesInRoot(dir, stdout.split(/\r?\n/).filter(Boolean));
+  return { sha, ...summary };
 }
 
-/** Remote node one-liner run over SSH on `neutron` against `~/dev/note-agent`: outputs compact JSON. */
-const REMOTE_SLOC_SCRIPT = `
+/** Remote runner fed the shared spec JSON from `$shared/stats-parse` via argv (single source of truth). */
+const REMOTE_SLOC_RUNNER = `
 const fs = require("node:fs");
 const cp = require("node:child_process");
 const path = require("node:path");
-const root = path.resolve(process.argv[1].replace(/^~(?=$|\\/)/, process.env.HOME || ""));
-const EXTS = {
-  ".ts": ["TypeScript", "//"], ".mts": ["TypeScript", "//"], ".cts": ["TypeScript", "//"], ".tsx": ["TypeScript", "//"],
-  ".js": ["JavaScript", "//"], ".mjs": ["JavaScript", "//"], ".cjs": ["JavaScript", "//"],
-  ".rs": ["Rust", "//"], ".svelte": ["Svelte", "//"], ".swift": ["Swift", "//"],
-  ".wgsl": ["Shaders", "//"], ".metal": ["Shaders", "//"],
-  ".m": ["Obj-C", "//"], ".mm": ["Obj-C", "//"], ".h": ["Obj-C", "//"], ".c": ["C", "//"],
-  ".css": ["CSS", ""], ".sh": ["Shell", "#"], ".py": ["Python", "#"]
-};
-const skipPath = /(?:^|\\/)(?:vendor|node_modules|dist|out|build|target|pkg|fixtures|__snapshots__)\\//;
-const skipFile = /(?:\\.min\\.js|\\.d\\.ts|lock\\.yaml|package-lock\\.json|golden\\.json)$/;
+const cfg = JSON.parse(process.argv[1]);
+const root = path.resolve(cfg.path.replace(/^~(?=$|\\/)/, process.env.HOME || ""));
+let sha = "";
+for (const ref of ["main", "HEAD"]) {
+  try { sha = cp.execFileSync("git", ["-C", root, "rev-parse", "--verify", ref], { encoding: "utf8" }).trim(); if (sha) break; } catch {}
+}
+if (!sha) { console.log(JSON.stringify({ err: "not_git" })); process.exit(0); }
+if (cfg.prevSha && sha === cfg.prevSha) { console.log(JSON.stringify({ unchanged: true, sha })); process.exit(0); }
+const skipPath = new RegExp(cfg.skipPath);
+const skipFile = new RegExp(cfg.skipFile);
 const tracked = cp.execFileSync("git", ["-C", root, "ls-files"], { encoding: "utf8", maxBuffer: 16e6 }).split(/\\r?\\n/).filter(Boolean);
 const byLang = Object.create(null);
 for (const rel of tracked) {
   if (skipPath.test(rel) || skipFile.test(rel)) continue;
-  const spec = EXTS[path.extname(rel).toLowerCase()];
+  const spec = cfg.exts[path.extname(rel).toLowerCase()];
   if (!spec) continue;
   const full = path.join(root, rel);
   let st; try { st = fs.statSync(full); } catch { continue; }
@@ -141,17 +138,15 @@ for (const rel of tracked) {
     if (!l) continue;
     if (blk) { if (l.includes("*/") || l.includes("-->")) blk = false; continue; }
     if (l.startsWith("/*") || l.startsWith("<!--")) { if (!l.includes("*/") && !l.includes("-->")) blk = true; continue; }
-    if (spec[1] && l.startsWith(spec[1])) continue;
-    if (l.startsWith("*") && (spec[1] === "//" || spec[0] === "CSS")) continue;
+    if (spec.lineComment && l.startsWith(spec.lineComment)) continue;
+    if (l.startsWith("*") && (spec.lineComment === "//" || spec.name === "CSS")) continue;
     n++;
   }
-  const cur = byLang[spec[0]] || (byLang[spec[0]] = { name: spec[0], files: 0, lines: 0 });
+  const cur = byLang[spec.name] || (byLang[spec.name] = { name: spec.name, files: 0, lines: 0 });
   cur.files++; cur.lines += n;
 }
-let log = "";
-try { log = cp.execFileSync("git", ["-C", root, "log", "-n", "20", "--numstat", "--format=@@@%ct"], { encoding: "utf8", maxBuffer: 8e6 }); } catch {}
 const languages = Object.values(byLang).filter((x) => x.lines > 0).sort((a, b) => b.lines - a.lines);
-console.log(JSON.stringify({ repo: path.basename(root), languages, log }));
+console.log(JSON.stringify({ sha, languages }));
 `.trim();
 
 function parseLangEntry(item: unknown): SlocLang | null {
@@ -161,24 +156,37 @@ function parseLangEntry(item: unknown): SlocLang | null {
   return { name: r.name, files: r.files, lines: r.lines };
 }
 
-function parseRemoteSlocPayload(stdout: string, now: number): SlocReport | null {
+function parseRemotePayload(stdout: string): SlocMeasurement | "unchanged" | null {
   try {
-    const raw = JSON.parse(stdout.trim()) as { repo?: unknown; languages?: unknown; log?: unknown };
-    if (typeof raw.repo !== "string" || !Array.isArray(raw.languages)) return null;
+    const raw = JSON.parse(stdout.trim()) as { unchanged?: unknown; sha?: unknown; languages?: unknown };
+    if (raw.unchanged === true) return "unchanged";
+    if (typeof raw.sha !== "string" || !Array.isArray(raw.languages)) return null;
     const languages = raw.languages.map(parseLangEntry).filter((x): x is SlocLang => x !== null);
     const total = languages.reduce((sum, l) => sum + l.lines, 0);
     const files = languages.reduce((sum, l) => sum + l.files, 0);
-    const logText = typeof raw.log === "string" ? raw.log : "";
-    const samples = logText ? reconstructSlocHistory(total, now, logText, 18) : [{ at: now, total }];
-    return { repo: raw.repo, source: "ssh", status: "ok", total, files, languages, samples, updatedAt: now };
+    return { sha: raw.sha, total, files, languages };
   } catch {
     return null;
   }
 }
 
-async function collectRemoteGitSloc(host: string, remoteRepoDir: string, now: number): Promise<SlocReport | null> {
-  const b64 = Buffer.from(REMOTE_SLOC_SCRIPT, "utf8").toString("base64");
-  const remoteCmd = `node -e "$(printf '%s' '${b64}' | base64 -d)" '${remoteRepoDir}'`;
+async function measureRemoteRepo(
+  host: string,
+  repoPath: string,
+  prevSha?: string,
+): Promise<SlocMeasurement | "unchanged" | null> {
+  const runnerB64 = Buffer.from(REMOTE_SLOC_RUNNER, "utf8").toString("base64");
+  const payloadB64 = Buffer.from(
+    JSON.stringify({
+      path: repoPath,
+      prevSha: prevSha ?? "",
+      exts: SLOC_EXT_LANGS,
+      skipPath: SLOC_IGNORED_PATH_SOURCE,
+      skipFile: SLOC_IGNORED_FILE_SOURCE,
+    }),
+    "utf8",
+  ).toString("base64");
+  const cmd = `node -e "$(printf '%s' '${runnerB64}' | base64 -d)" "$(printf '%s' '${payloadB64}' | base64 -d)"`;
   const { stdout } = await execFileAsync(
     "ssh",
     [
@@ -193,74 +201,71 @@ async function collectRemoteGitSloc(host: string, remoteRepoDir: string, now: nu
       "-T",
       "-n",
       host,
-      remoteCmd,
+      cmd,
     ],
     { timeout: SLOC_TIMEOUT_MS, killSignal: "SIGKILL", maxBuffer: 8 * 1024 * 1024 },
   );
-  return parseRemoteSlocPayload(stdout, now);
+  return parseRemotePayload(stdout);
 }
 
-function walkLocalDir(root: string, dir: string, out: string[]): void {
-  let entries;
-  try {
-    entries = readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return;
-  }
-  for (const entry of entries) {
-    if (SKIP_DIRS.has(entry.name)) continue;
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) walkLocalDir(root, full, out);
-    else if (entry.isFile()) out.push(relative(root, full));
-  }
+interface RepoMeta {
+  id: string;
+  host: string;
+  path: string;
+  repo: string;
+  source: "local" | "ssh";
+  now: number;
 }
 
-function collectLocalWalkSloc(repoDir: string, now: number): SlocReport {
-  const files: string[] = [];
-  walkLocalDir(repoDir, repoDir, files);
-  const summary = countFilesInRoot(repoDir, files);
+function buildOkReport(meta: RepoMeta, res: SlocMeasurement, prev?: SlocReport): SlocReport {
+  const samples = recordCommitSlocSample(prev?.samples ?? [], { at: meta.now, total: res.total, sha: res.sha });
   return {
-    repo: basename(repoDir),
-    source: "local",
+    id: meta.id,
+    host: meta.host,
+    path: meta.path,
+    repo: meta.repo,
+    source: meta.source,
     status: "ok",
-    total: summary.total,
-    files: summary.files,
-    languages: summary.languages,
-    samples: [{ at: now, total: summary.total }],
-    updatedAt: now,
+    sha: res.sha,
+    total: res.total,
+    files: res.files,
+    languages: res.languages,
+    samples,
+    updatedAt: meta.now,
   };
 }
 
-export async function collectSlocReport(opts: SlocCollectOptions): Promise<SlocReport> {
-  const now = Date.now();
-  const localGit = findLocalGitRepo(opts.appPath);
-  if (localGit) {
-    try {
-      return await collectLocalGitSloc(localGit, now);
-    } catch {
-      // Fall through to remote or local walk.
-    }
+function buildOfflineReport(meta: RepoMeta, prev?: SlocReport): SlocReport {
+  const error = meta.source === "ssh" ? "SSH or git repo unreachable" : "Git repo not found";
+  const base = prev ?? { total: 0, files: 0, languages: [], samples: [] };
+  return { ...base, ...meta, status: "offline", error, updatedAt: meta.now };
+}
+
+async function runMeasurement(source: "local" | "ssh", target: RepoTargetConfig, prevSha?: string) {
+  try {
+    return source === "local"
+      ? await measureLocalRepo(target.path, prevSha)
+      : await measureRemoteRepo(target.host, target.path, prevSha);
+  } catch {
+    return null;
   }
-  if (opts.sshHost) {
-    const remoteDir = opts.remoteRepoDir ?? "~/dev/note-agent";
-    try {
-      const remote = await collectRemoteGitSloc(opts.sshHost, remoteDir, now);
-      if (remote) return remote;
-    } catch {
-      // Fall through to local synced directory walk if offline.
-    }
-  }
-  const syncedDir = join(homedir(), "dev", "note-agent");
-  if (existsSync(syncedDir)) return collectLocalWalkSloc(syncedDir, now);
-  return {
-    repo: "note-agent",
-    source: "ssh",
-    status: "offline",
-    error: "Repository unreachable",
-    total: 0,
-    files: 0,
-    languages: [],
-    samples: [],
-    updatedAt: now,
+}
+
+/** Measure a single configured repo target, skipping file scanning if its `main`/`HEAD` commit SHA
+ *  has not changed since `prev`. Records real commit-keyed SLOC samples without fabricating history. */
+export async function collectRepoSloc(target: RepoTargetConfig, prev?: SlocReport): Promise<SlocReport> {
+  const source: "local" | "ssh" = target.host === "local" ? "local" : "ssh";
+  const meta: RepoMeta = {
+    id: repoTargetId(target.host, target.path),
+    host: target.host,
+    path: target.path,
+    repo: repoTargetLabel(target.path, target.label),
+    source,
+    now: Date.now(),
   };
+  const prevSha = prev?.status === "ok" ? prev.sha : undefined;
+  const res = await runMeasurement(source, target, prevSha);
+  if (res === "unchanged" && prev) return { ...prev, ...meta, updatedAt: meta.now };
+  if (res && res !== "unchanged") return buildOkReport(meta, res, prev);
+  return buildOfflineReport(meta, prev);
 }

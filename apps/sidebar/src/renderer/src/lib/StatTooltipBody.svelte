@@ -111,5 +111,16 @@
         {/each}
       </div>
     {/if}
+
+    <div class="flex items-center justify-between gap-2 text-2xs font-normal opacity-65 tabular-nums">
+      {#if sloc.samples.length < 2}
+        <span>{copyPlain("sidebar.stats.sloc_no_history")}</span>
+      {:else}
+        <span>{copyPlain("sidebar.stats.sloc_commits", { count: sloc.samples.length })}</span>
+      {/if}
+      {#if sloc.sha}
+        <span>{sloc.sha.slice(0, 7)}</span>
+      {/if}
+    </div>
   </div>
 {/if}

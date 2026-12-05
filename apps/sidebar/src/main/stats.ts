@@ -1,7 +1,7 @@
 // Main-process micro-dashboard stats collector: polls local disk space via native `fs.statfs`,
-// polls ONLY explicitly configured SSH remotes & mountpoints (reads `~/.ssh/config` locally as an
-// opt-in catalog without connecting to unconfigured hosts), persists sparkline history & warning
-// thresholds in `userData`, and collects the repo SLOC report.
+// polls ONLY explicitly configured SSH disk & repo SLOC targets (reads `~/.ssh/config` locally as
+// an opt-in catalog without connecting to unconfigured hosts), downsamples disk history into
+// 30-minute buckets, and persists commit-gated SLOC history in `userData`.
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { statfs } from "node:fs/promises";
@@ -10,10 +10,13 @@ import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import {
   DEFAULT_STATS_CONFIG,
+  DISK_BUCKET_MS,
   diskTargetId,
   diskTargetLabel,
-  MAX_DISK_SAMPLES,
+  MAX_DISK_BUCKETS,
   normalizeMount,
+  recordBucketedSample,
+  repoTargetId,
   sanitizeStatsConfig,
   sortDiskMachines,
   type DiskMachine,
@@ -26,12 +29,12 @@ import {
 import { parseMultiMountProbe, parseSshConfigText, type ParsedDf } from "$shared/stats-parse";
 import { writeAtomic } from "./files.js";
 import { deviceName } from "./server.js";
-import { collectSlocReport } from "./sloc.js";
+import { collectRepoSloc } from "./sloc.js";
 
 const execFileAsync = promisify(execFile);
 
 const DISK_POLL_MS = 60_000;
-const SLOC_POLL_MS = 5 * 60_000;
+const SLOC_POLL_MS = 2 * 60_000;
 const STARTUP_DELAY_MS = 600;
 const SSH_TIMEOUT_MS = 5_000;
 const MAX_SSH_CONCURRENCY = 4;
@@ -39,6 +42,7 @@ const BYTES_PER_GIB = 1024 * 1024 * 1024;
 
 interface HistoryFile {
   disks: Record<string, DiskSample[]>;
+  slocs?: Record<string, SlocReport>;
 }
 
 export interface StatsServiceOptions {
@@ -175,13 +179,6 @@ async function mapPool<T, R>(items: readonly T[], limit: number, fn: (item: T) =
   return results;
 }
 
-function appendSample(history: Record<string, DiskSample[]>, id: string, sample: DiskSample): DiskSample[] {
-  const prev = history[id] ?? [];
-  const next = [...prev, sample].slice(-MAX_DISK_SAMPLES);
-  history[id] = next;
-  return next;
-}
-
 function buildAllowlistPlan(
   targets: readonly DiskTargetConfig[],
 ): { host: string; mounts: string[]; labels: Map<string, string> }[] {
@@ -205,8 +202,8 @@ export class StatsService {
   private config: StatsConfig;
   private history: HistoryFile;
   private disks: DiskMachine[] = [];
+  private slocs: SlocReport[] = [];
   private availableHosts: string[] = [];
-  private sloc: SlocReport | null = null;
   private polling = false;
   private diskTimer: NodeJS.Timeout | null = null;
   private slocTimer: NodeJS.Timeout | null = null;
@@ -218,8 +215,14 @@ export class StatsService {
     this.configFile = join(opts.userData, "stats-config.json");
     this.historyFile = join(opts.userData, "stats-history.json");
     this.config = sanitizeStatsConfig(readJson<unknown>(this.configFile) ?? DEFAULT_STATS_CONFIG);
-    const savedHistory = readJson<HistoryFile>(this.historyFile);
-    this.history = savedHistory && typeof savedHistory.disks === "object" ? savedHistory : { disks: {} };
+    const saved = readJson<HistoryFile>(this.historyFile);
+    this.history = {
+      disks: saved && typeof saved.disks === "object" ? saved.disks : {},
+      slocs: saved && typeof saved.slocs === "object" ? saved.slocs : {},
+    };
+    this.slocs = this.config.repos
+      .map((r) => this.history.slocs?.[repoTargetId(r.host, r.path)])
+      .filter((x): x is SlocReport => Boolean(x));
     this.availableHosts = this.collectAvailableHosts();
   }
 
@@ -248,7 +251,7 @@ export class StatsService {
   snapshot(): StatsSnapshot {
     return {
       disks: sortDiskMachines(this.disks, this.config),
-      sloc: this.sloc,
+      slocs: this.slocs,
       config: this.config,
       availableHosts: this.availableHosts,
       polling: this.polling,
@@ -257,6 +260,7 @@ export class StatsService {
 
   setConfig(raw: unknown): StatsSnapshot {
     const prevTargets = JSON.stringify(this.config.targets);
+    const prevRepos = JSON.stringify(this.config.repos);
     this.config = sanitizeStatsConfig(raw);
     this.availableHosts = this.collectAvailableHosts();
     try {
@@ -266,10 +270,8 @@ export class StatsService {
     }
     const snap = this.snapshot();
     this.opts.onSnapshot(snap);
-    if (this.opts.enabled && JSON.stringify(this.config.targets) !== prevTargets) {
-      void this.refreshDisks();
-      void this.refreshSloc();
-    }
+    if (this.opts.enabled && JSON.stringify(this.config.targets) !== prevTargets) void this.refreshDisks();
+    if (this.opts.enabled && JSON.stringify(this.config.repos) !== prevRepos) void this.refreshSloc();
     return snap;
   }
 
@@ -283,6 +285,9 @@ export class StatsService {
     const known = new Set<string>();
     for (const t of this.config.targets) {
       if (t.host !== "local") known.add(t.host);
+    }
+    for (const r of this.config.repos) {
+      if (r.host !== "local") known.add(r.host);
     }
     for (const alias of readConfiguredSshAliases()) known.add(alias);
     return [...known];
@@ -300,6 +305,12 @@ export class StatsService {
     }
   }
 
+  private recordDisk(id: string, sample: DiskSample): DiskSample[] {
+    const next = recordBucketedSample(this.history.disks[id] ?? [], sample, DISK_BUCKET_MS, MAX_DISK_BUCKETS);
+    this.history.disks[id] = next;
+    return next;
+  }
+
   private async collectLocalMachines(now: number, localName: string, localHostKey: string): Promise<DiskMachine[]> {
     const localTargets: DiskTargetConfig[] = [
       { host: "local", mount: "/", label: localName },
@@ -310,7 +321,7 @@ export class StatsService {
       const df = await probeLocalMount(target.mount);
       if (!df) continue;
       const id = diskTargetId("local", target.mount);
-      const samples = appendSample(this.history.disks, id, { at: now, ...df });
+      const samples = this.recordDisk(id, { at: now, ...df });
       out.push({
         id,
         host: "local",
@@ -336,7 +347,7 @@ export class StatsService {
     now: number;
   }): DiskMachine {
     const id = diskTargetId(opts.alias, opts.mount);
-    const samples = appendSample(this.history.disks, id, { at: opts.now, ...opts.df });
+    const samples = this.recordDisk(id, { at: opts.now, ...opts.df });
     return {
       id,
       host: opts.alias,
@@ -432,8 +443,19 @@ export class StatsService {
     if (this.inflightSloc) return this.inflightSloc;
     const run = (async () => {
       try {
-        const sshHost = this.config.targets.some((t) => t.host === "neutron") ? "neutron" : undefined;
-        this.sloc = await collectSlocReport({ appPath: this.opts.appPath, ...(sshHost ? { sshHost } : {}) });
+        const repos = this.config.repos;
+        if (repos.length === 0) {
+          this.slocs = [];
+          this.emit();
+          return;
+        }
+        const slocMap = (this.history.slocs ??= {});
+        const reports = await mapPool(repos, MAX_SSH_CONCURRENCY, (repo) =>
+          collectRepoSloc(repo, slocMap[repoTargetId(repo.host, repo.path)]),
+        );
+        for (const rep of reports) slocMap[rep.id] = rep;
+        this.slocs = reports;
+        this.saveHistory();
         this.emit();
       } finally {
         this.inflightSloc = null;

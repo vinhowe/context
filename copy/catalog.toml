@@ -2710,10 +2710,6 @@ template = "Show machine names"
 status = "approved"
 template = "Collapse to compact grid"
 
-[entries."sidebar.stats.sloc_label"]
-status = "approved"
-template = "SLOC"
-
 [entries."sidebar.stats.scanning"]
 status = "approved"
 template = "Checking machines"
@@ -2749,6 +2745,30 @@ template = "Remove mountpoint"
 [entries."sidebar.stats.free"]
 status = "approved"
 template = "{amount} free"
+
+[entries."sidebar.stats.tab_repos"]
+status = "approved"
+template = "Repos"
+
+[entries."sidebar.stats.repo_placeholder"]
+status = "approved"
+template = "~/dev/repo"
+
+[entries."sidebar.stats.add_repo_title"]
+status = "approved"
+template = "Add repo SLOC target"
+
+[entries."sidebar.stats.remove_repo_title"]
+status = "approved"
+template = "Remove repo target"
+
+[entries."sidebar.stats.sloc_no_history"]
+status = "approved"
+template = "No history yet, tracks commits"
+
+[entries."sidebar.stats.sloc_commits"]
+status = "approved"
+template = "{count} commits sampled"
 
 [entries."agents.switcher.title"]
 status = "approved"

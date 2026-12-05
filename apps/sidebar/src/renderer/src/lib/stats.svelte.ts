@@ -3,8 +3,11 @@ import {
   DEFAULT_STATS_CONFIG,
   diskTargetId,
   normalizeMount,
+  normalizeRepoPath,
+  repoTargetId,
   type DiskMachine,
   type DiskTargetConfig,
+  type RepoTargetConfig,
   type SlocReport,
   type StatsConfig,
   type StatsSnapshot,
@@ -24,16 +27,17 @@ function readExpanded(): boolean {
 class StatsStore {
   disks = $state<DiskMachine[]>([]);
   availableHosts = $state<string[]>([]);
-  sloc = $state<SlocReport | null>(null);
+  slocs = $state<SlocReport[]>([]);
   config = $state<StatsConfig>({
     defaultWarn: { ...DEFAULT_STATS_CONFIG.defaultWarn },
     overrides: {},
     targets: [],
+    repos: [],
   });
   polling = $state(false);
   /** false: ultra-compact 5-col value+sparkline grid (names in tooltip); true: expanded 3-col labeled grid. */
   expanded = $state(readExpanded());
-  /** null: closed; "default" or target id: warn editor; "hosts": remotes & mountpoints editor. */
+  /** null: closed; "default" or target id: warn editor; "hosts": disk targets; "repos": SLOC repos. */
   editingTarget = $state<string | null>(null);
   private started = false;
 
@@ -49,7 +53,7 @@ class StatsStore {
   apply(snap: StatsSnapshot): void {
     this.disks = snap.disks;
     this.availableHosts = snap.availableHosts;
-    this.sloc = snap.sloc;
+    this.slocs = snap.slocs;
     this.config = snap.config;
     this.polling = snap.polling;
   }
@@ -74,6 +78,7 @@ class StatsStore {
     const srcDefault = patch.defaultWarn ?? this.config.defaultWarn;
     const srcOverrides = patch.overrides ?? this.config.overrides;
     const srcTargets = patch.targets ?? this.config.targets;
+    const srcRepos = patch.repos ?? this.config.repos;
     const overrides: Record<string, WarnRule> = {};
     for (const [k, v] of Object.entries(srcOverrides)) {
       overrides[k] = { unit: v.unit, value: v.value };
@@ -81,10 +86,14 @@ class StatsStore {
     const targets: DiskTargetConfig[] = srcTargets.map((t) =>
       t.label ? { host: t.host, mount: t.mount, label: t.label } : { host: t.host, mount: t.mount },
     );
+    const repos: RepoTargetConfig[] = srcRepos.map((r) =>
+      r.label ? { host: r.host, path: r.path, label: r.label } : { host: r.host, path: r.path },
+    );
     return {
       defaultWarn: { unit: srcDefault.unit, value: srcDefault.value },
       overrides,
       targets,
+      repos,
     };
   }
 
@@ -113,8 +122,7 @@ class StatsStore {
     const cleanMount = normalizeMount(mount);
     if (!cleanHost) return;
     const id = diskTargetId(cleanHost, cleanMount);
-    const exists = this.config.targets.some((t) => diskTargetId(t.host, t.mount) === id);
-    if (exists) return;
+    if (this.config.targets.some((t) => diskTargetId(t.host, t.mount) === id)) return;
     const targets = [...this.config.targets, { host: cleanHost, mount: cleanMount }];
     this.apply(await window.sidebar.statsSetConfig(this.plainConfig({ targets })));
   }
@@ -123,6 +131,22 @@ class StatsStore {
     const id = diskTargetId(host, mount);
     const targets = this.config.targets.filter((t) => diskTargetId(t.host, t.mount) !== id);
     this.apply(await window.sidebar.statsSetConfig(this.plainConfig({ targets })));
+  }
+
+  async addRepo(host: string, repoPath: string): Promise<void> {
+    const cleanHost = host.trim();
+    const cleanPath = normalizeRepoPath(repoPath);
+    if (!cleanHost || !cleanPath) return;
+    const id = repoTargetId(cleanHost, cleanPath);
+    if (this.config.repos.some((r) => repoTargetId(r.host, r.path) === id)) return;
+    const repos = [...this.config.repos, { host: cleanHost, path: cleanPath }];
+    this.apply(await window.sidebar.statsSetConfig(this.plainConfig({ repos })));
+  }
+
+  async removeRepo(host: string, repoPath: string): Promise<void> {
+    const id = repoTargetId(host, repoPath);
+    const repos = this.config.repos.filter((r) => repoTargetId(r.host, r.path) !== id);
+    this.apply(await window.sidebar.statsSetConfig(this.plainConfig({ repos })));
   }
 }
 

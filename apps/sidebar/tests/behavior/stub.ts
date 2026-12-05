@@ -161,8 +161,8 @@ function installStatsApi(): void {
   const empty = {
     disks: [],
     availableHosts: [],
-    sloc: null,
-    config: { defaultWarn: { unit: "pct" as const, value: 85 }, overrides: {}, targets: [] },
+    slocs: [],
+    config: { defaultWarn: { unit: "pct" as const, value: 85 }, overrides: {}, targets: [], repos: [] },
     polling: false,
   };
   test.coreApi = {

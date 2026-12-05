@@ -21,20 +21,22 @@
   import StatTile from "./StatTile.svelte";
   import StatTooltipBody from "./StatTooltipBody.svelte";
   import StatsHostsEditor from "./StatsHostsEditor.svelte";
+  import StatsReposEditor from "./StatsReposEditor.svelte";
   import StatsWarnEditor from "./StatsWarnEditor.svelte";
   import { statsStore } from "./stats.svelte";
 
-  /** Compact view fits 9 disks + 1 SLOC tile = 10 tiles in 2 crisp 5-column rows. */
-  const COMPACT_MAX_DISKS = 9;
+  /** Compact view fits up to 10 tiles across 2 crisp 5-column rows. */
+  const COMPACT_MAX_TILES = 10;
 
   onMount(() => {
     statsStore.connect();
   });
 
-  const visibleDisks = $derived(statsStore.expanded ? statsStore.disks : statsStore.disks.slice(0, COMPACT_MAX_DISKS));
-  const hiddenCount = $derived(statsStore.expanded ? 0 : Math.max(0, statsStore.disks.length - COMPACT_MAX_DISKS));
-  const slocValues = $derived(statsStore.sloc?.samples.map((s) => s.total) ?? []);
-  const tileCount = $derived(visibleDisks.length + (statsStore.sloc?.status === "ok" ? 1 : 0));
+  const okSlocs = $derived(statsStore.slocs.filter((s) => s.status === "ok"));
+  const maxCompactDisks = $derived(Math.max(1, COMPACT_MAX_TILES - okSlocs.length));
+  const visibleDisks = $derived(statsStore.expanded ? statsStore.disks : statsStore.disks.slice(0, maxCompactDisks));
+  const hiddenCount = $derived(statsStore.expanded ? 0 : Math.max(0, statsStore.disks.length - maxCompactDisks));
+  const tileCount = $derived(visibleDisks.length + okSlocs.length);
   const gridCols = $derived(Math.max(1, Math.min(tileCount, statsStore.expanded ? 3 : 5)));
 
   function tileTone(sev: DiskSeverity): "neutral" | "warn" | "critical" {
@@ -73,7 +75,7 @@
 
 <aside aria-label={copyPlain("sidebar.stats.title")} data-stats-dashboard class="shrink-0 px-2 pb-2 select-none">
   <div data-surface="pod" class="surface-pod rounded-pod border p-1.5">
-    {#if statsStore.disks.length === 0 && statsStore.sloc?.status !== "ok"}
+    {#if statsStore.disks.length === 0 && okSlocs.length === 0}
       <div class="flex h-6 items-center justify-between px-1.5 text-2xs text-muted-foreground/80">
         <span><Copy id="sidebar.stats.scanning" /></span>
         <Tooltip label={copyPlain("sidebar.stats.refresh_title")} side="top" align="end">
@@ -117,25 +119,28 @@
           </StatTile>
         {/each}
 
-        {#if statsStore.sloc?.status === "ok"}
-          {@const sloc = statsStore.sloc}
+        {#each okSlocs as sloc (sloc.id)}
           <StatTile
-            label={copyPlain("sidebar.stats.sloc_label")}
+            label={sloc.repo}
             value={formatSloc(sloc.total)}
             ariaLabel={slocAriaLabel(sloc)}
-            values={slocValues}
+            values={sloc.samples.map((s) => s.total)}
             compact={!statsStore.expanded}
-            interactive={false}
+            onclick={() => {
+              statsStore.editingTarget = statsStore.editingTarget === "repos" ? null : "repos";
+            }}
           >
             {#snippet tooltipBody()}
               <StatTooltipBody {sloc} />
             {/snippet}
           </StatTile>
-        {/if}
+        {/each}
       </div>
 
       {#if statsStore.editingTarget === "hosts"}
         <StatsHostsEditor />
+      {:else if statsStore.editingTarget === "repos"}
+        <StatsReposEditor />
       {:else if statsStore.editingTarget !== null}
         <StatsWarnEditor />
       {/if}

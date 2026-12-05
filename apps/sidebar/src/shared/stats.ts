@@ -1,5 +1,5 @@
-// Shared types, warning evaluation, formatting, and SVG sparkline geometry for the sidebar's
-// bottom micro dashboard (local + SSH disk space across configurable remotes/mountpoints + SLOC).
+// Shared types, warning evaluation, bucketed history, formatting, and SVG sparkline geometry for
+// the sidebar's bottom micro dashboard (local + SSH disk space and repo SLOC).
 
 export type WarnUnit = "pct" | "gb";
 
@@ -18,13 +18,24 @@ export interface DiskTargetConfig {
   label?: string;
 }
 
+export interface RepoTargetConfig {
+  /** SSH host alias (e.g. "neutron") or "local". */
+  host: string;
+  /** Repository directory path (e.g. "~/dev/note-agent" or "/Users/vin/dev/foo"). */
+  path: string;
+  /** Optional short display label for the tile. */
+  label?: string;
+}
+
 export interface StatsConfig {
-  /** Fallback rule for machines without an explicit per-machine override. */
+  /** Fallback rule for machines without an explicit per-target override. */
   defaultWarn: WarnRule;
   /** Optional per-target overrides keyed by target id ("local", "neutron", "dw-2-2:/mnt/pccfs2"). */
   overrides: Record<string, WarnRule>;
-  /** Explicit allowlist of remote (and extra local) (host, mount) targets to poll. */
+  /** Explicit allowlist of remote (and extra local) (host, mount) disk targets to poll. */
   targets: DiskTargetConfig[];
+  /** Explicit allowlist of git repositories (local or SSH) to track SLOC on commit changes. */
+  repos: RepoTargetConfig[];
 }
 
 export interface DiskSample {
@@ -65,13 +76,21 @@ export interface SlocLang {
 export interface SlocSample {
   at: number;
   total: number;
+  /** Git commit SHA measured for this sample. */
+  sha?: string;
 }
 
 export interface SlocReport {
+  /** Stable id: "<host>:<path>". */
+  id: string;
+  host: string;
+  path: string;
   repo: string;
   source: "local" | "ssh";
   status: "ok" | "offline" | "loading";
   error?: string;
+  /** Commit SHA of the measured ref (`main` if present, else `HEAD`). */
+  sha?: string;
   total: number;
   files: number;
   languages: SlocLang[];
@@ -81,9 +100,9 @@ export interface SlocReport {
 
 export interface StatsSnapshot {
   disks: DiskMachine[];
-  sloc: SlocReport | null;
+  slocs: SlocReport[];
   config: StatsConfig;
-  /** Discovered SSH host aliases from `~/.ssh/config` (plus any configured custom hosts). */
+  /** SSH host aliases read locally from `~/.ssh/config` (plus any configured custom hosts). */
   availableHosts: string[];
   polling: boolean;
 }
@@ -94,18 +113,28 @@ export const DEFAULT_STATS_CONFIG: StatsConfig = {
   defaultWarn: { unit: "pct", value: 85 },
   overrides: {},
   targets: [],
+  repos: [],
 };
 
-export const MAX_DISK_SAMPLES = 48;
+/** 30-minute time buckets × 48 = 24 hours of disk history, with the current bucket updated live. */
+export const DISK_BUCKET_MS = 30 * 60_000;
+export const MAX_DISK_BUCKETS = 48;
+const MAX_SLOC_SAMPLES = 48;
 
 const SAFE_HOST_RE = /^[A-Za-z0-9._@:-]{1,64}$/;
 const SAFE_MOUNT_RE = /^\/[A-Za-z0-9._/@:+-]{0,200}$/;
+const SAFE_REPO_PATH_RE = /^(?:~\/|\/)[A-Za-z0-9._/@:+-]{1,200}$/;
 
 export function normalizeMount(mount: string): string {
   const trimmed = mount.trim();
   if (!trimmed || trimmed === "/") return "/";
   const collapsed = trimmed.replace(/\/+$/, "");
   return collapsed.startsWith("/") ? collapsed : `/${collapsed}`;
+}
+
+export function normalizeRepoPath(repoPath: string): string {
+  const trimmed = repoPath.trim().replace(/\/+$/, "");
+  return trimmed;
 }
 
 export function isValidHost(host: string): boolean {
@@ -116,9 +145,17 @@ export function isValidMount(mount: string): boolean {
   return SAFE_MOUNT_RE.test(normalizeMount(mount));
 }
 
+export function isValidRepoPath(repoPath: string): boolean {
+  return SAFE_REPO_PATH_RE.test(normalizeRepoPath(repoPath));
+}
+
 export function diskTargetId(host: string, mount: string): string {
   const m = normalizeMount(mount);
   return m === "/" ? host : `${host}:${m}`;
+}
+
+export function repoTargetId(host: string, repoPath: string): string {
+  return `${host}:${normalizeRepoPath(repoPath)}`;
 }
 
 export function diskTargetLabel(host: string, mount: string, custom?: string): string {
@@ -127,6 +164,40 @@ export function diskTargetLabel(host: string, mount: string, custom?: string): s
   if (m === "/") return host;
   const seg = m.split("/").filter(Boolean).pop();
   return seg ?? host;
+}
+
+export function repoTargetLabel(repoPath: string, custom?: string): string {
+  if (custom?.trim()) return custom.trim();
+  const seg = normalizeRepoPath(repoPath).split("/").filter(Boolean).pop();
+  return seg ?? "repo";
+}
+
+/** Simple time-bucketed downsampling: updates the active bucket in place and appends on boundary. */
+export function recordBucketedSample<T extends { at: number }>(
+  samples: readonly T[],
+  sample: T,
+  bucketMs: number,
+  maxBuckets: number,
+): T[] {
+  const bucket = Math.floor(sample.at / bucketMs);
+  const last = samples[samples.length - 1];
+  if (last && Math.floor(last.at / bucketMs) === bucket) {
+    return [...samples.slice(0, -1), sample];
+  }
+  return [...samples, sample].slice(-maxBuckets);
+}
+
+/** Append a SLOC sample only when the commit SHA changed (or update in place if same SHA). */
+export function recordCommitSlocSample(
+  samples: readonly SlocSample[],
+  sample: SlocSample,
+  maxSamples = MAX_SLOC_SAMPLES,
+): SlocSample[] {
+  const last = samples[samples.length - 1];
+  if (last && sample.sha && last.sha === sample.sha) {
+    return [...samples.slice(0, -1), sample];
+  }
+  return [...samples, sample].slice(-maxSamples);
 }
 
 export function ruleForMachine(config: StatsConfig, machineId: string): WarnRule {
@@ -178,30 +249,34 @@ function sanitizeTarget(raw: unknown): DiskTargetConfig | null {
   return label ? { host, mount, label } : { host, mount };
 }
 
-function sanitizeTargets(raw: unknown): DiskTargetConfig[] {
-  if (!Array.isArray(raw)) return DEFAULT_STATS_CONFIG.targets.map((t) => ({ ...t }));
-  const out: DiskTargetConfig[] = [];
+function sanitizeRepoTarget(raw: unknown): RepoTargetConfig | null {
+  if (!raw || typeof raw !== "object") return null;
+  const t = raw as { host?: unknown; path?: unknown; label?: unknown };
+  if (typeof t.host !== "string" || typeof t.path !== "string") return null;
+  const host = t.host.trim();
+  const path = normalizeRepoPath(t.path);
+  if (!isValidHost(host) || !isValidRepoPath(path)) return null;
+  const label = typeof t.label === "string" && t.label.trim() ? t.label.trim().slice(0, 32) : undefined;
+  return label ? { host, path, label } : { host, path };
+}
+
+function dedupeById<T>(items: readonly T[], idOf: (item: T) => string): T[] {
   const seen = new Set<string>();
-  for (const item of raw) {
-    const clean = sanitizeTarget(item);
-    if (!clean) continue;
-    const id = diskTargetId(clean.host, clean.mount);
+  const out: T[] = [];
+  for (const item of items) {
+    const id = idOf(item);
     if (seen.has(id)) continue;
     seen.add(id);
-    out.push(clean);
+    out.push(item);
   }
   return out;
 }
 
 export function sanitizeStatsConfig(raw: unknown): StatsConfig {
   if (!raw || typeof raw !== "object") {
-    return {
-      defaultWarn: { ...DEFAULT_STATS_CONFIG.defaultWarn },
-      overrides: {},
-      targets: DEFAULT_STATS_CONFIG.targets.map((t) => ({ ...t })),
-    };
+    return { defaultWarn: { ...DEFAULT_STATS_CONFIG.defaultWarn }, overrides: {}, targets: [], repos: [] };
   }
-  const obj = raw as { defaultWarn?: unknown; overrides?: unknown; targets?: unknown };
+  const obj = raw as { defaultWarn?: unknown; overrides?: unknown; targets?: unknown; repos?: unknown };
   const defaultWarn = sanitizeWarnRule(obj.defaultWarn, DEFAULT_STATS_CONFIG.defaultWarn);
   const overrides: Record<string, WarnRule> = {};
   if (obj.overrides && typeof obj.overrides === "object") {
@@ -210,11 +285,19 @@ export function sanitizeStatsConfig(raw: unknown): StatsConfig {
       overrides[key] = sanitizeWarnRule(val, defaultWarn);
     }
   }
-  return {
-    defaultWarn,
-    overrides,
-    targets: sanitizeTargets(obj.targets),
-  };
+  const targets = Array.isArray(obj.targets)
+    ? dedupeById(
+        obj.targets.map(sanitizeTarget).filter((x): x is DiskTargetConfig => x !== null),
+        (t) => diskTargetId(t.host, t.mount),
+      )
+    : [];
+  const repos = Array.isArray(obj.repos)
+    ? dedupeById(
+        obj.repos.map(sanitizeRepoTarget).filter((x): x is RepoTargetConfig => x !== null),
+        (r) => repoTargetId(r.host, r.path),
+      )
+    : [];
+  return { defaultWarn, overrides, targets, repos };
 }
 
 export function formatGb(gb: number): string {

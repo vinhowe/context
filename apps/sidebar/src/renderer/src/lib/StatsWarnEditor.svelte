@@ -85,6 +85,15 @@
       >
         <Copy id="sidebar.stats.tab_hosts" />
       </button>
+      <button
+        type="button"
+        class="cursor-pointer rounded-sm px-1 py-0.5 text-muted-foreground transition-colors hover:text-foreground"
+        onclick={() => {
+          statsStore.editingTarget = "repos";
+        }}
+      >
+        <Copy id="sidebar.stats.tab_repos" />
+      </button>
     </div>
     <button
       type="button"

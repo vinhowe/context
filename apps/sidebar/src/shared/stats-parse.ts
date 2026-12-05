@@ -19,8 +19,6 @@ export function parseDfOutput(stdout: string): ParsedDf | null {
     const line = lines[i];
     if (!line || line.startsWith("Filesystem")) continue;
     const parts = line.split(/\s+/);
-    // Standard POSIX `df -kP`: Filesystem 1024-blocks Used Available Capacity Mounted-on
-    // (macOS `df -k` adds iused ifree %iused before Mounted-on, but columns 1,2,3 are identical!)
     if (parts.length < 5) continue;
     const totalKb = Number(parts[1]);
     const availKb = Number(parts[3]);
@@ -32,20 +30,6 @@ export function parseDfOutput(stdout: string): ParsedDf | null {
     return { totalGb, availGb, usedPct };
   }
   return null;
-}
-
-/** Parse combined `hostname -s; df -kP /` output from an SSH probe. */
-export function parseRemoteDiskProbe(stdout: string): { hostname: string; df: ParsedDf } | null {
-  const lines = stdout
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  if (lines.length < 2) return null;
-  const rawHost = lines[0] ?? "";
-  const hostname = rawHost.replace(/\.local$/, "").toLowerCase();
-  const df = parseDfOutput(lines.slice(1).join("\n"));
-  if (!df) return null;
-  return { hostname, df };
 }
 
 const MOUNT_MARKER = "===MOUNT:";
@@ -115,7 +99,8 @@ export interface LangSpec {
   lineComment?: string;
 }
 
-const EXT_LANGS: Readonly<Record<string, LangSpec>> = {
+/** Single source of truth for SLOC language classification (also passed as JSON to remote SSH runners). */
+export const SLOC_EXT_LANGS: Readonly<Record<string, LangSpec>> = {
   ".ts": { name: "TypeScript", lineComment: "//" },
   ".mts": { name: "TypeScript", lineComment: "//" },
   ".cts": { name: "TypeScript", lineComment: "//" },
@@ -137,15 +122,19 @@ const EXT_LANGS: Readonly<Record<string, LangSpec>> = {
   ".py": { name: "Python", lineComment: "#" },
 };
 
-const IGNORED_PATH_RE = /(?:^|\/)(?:vendor|node_modules|dist|out|build|target|pkg|fixtures|__snapshots__)\//;
-const IGNORED_FILE_RE = /(?:\.min\.js|\.d\.ts|lock\.yaml|package-lock\.json|golden\.json)$/;
+export const SLOC_IGNORED_PATH_SOURCE =
+  "(?:^|/)(?:vendor|node_modules|dist|out|build|target|pkg|fixtures|__snapshots__)/";
+export const SLOC_IGNORED_FILE_SOURCE = "(?:\\.min\\.js|\\.d\\.ts|lock\\.yaml|package-lock\\.json|golden\\.json)$";
+
+const IGNORED_PATH_RE = new RegExp(SLOC_IGNORED_PATH_SOURCE);
+const IGNORED_FILE_RE = new RegExp(SLOC_IGNORED_FILE_SOURCE);
 
 export function classifySourceFile(relPath: string): LangSpec | null {
   if (IGNORED_PATH_RE.test(relPath) || IGNORED_FILE_RE.test(relPath)) return null;
   const dot = relPath.lastIndexOf(".");
   if (dot < 0) return null;
   const ext = relPath.slice(dot).toLowerCase();
-  return EXT_LANGS[ext] ?? null;
+  return SLOC_EXT_LANGS[ext] ?? null;
 }
 
 function isBlockEnd(line: string): boolean {
@@ -175,45 +164,4 @@ export function countSourceLines(content: string, spec: LangSpec): number {
     if (!isSingleLineComment(line, spec)) count++;
   }
   return count;
-}
-
-function parseNumstatDelta(line: string): number {
-  const parts = line.split("\t");
-  const added = Number(parts[0]);
-  const deleted = Number(parts[1]);
-  const filePath = parts[2] ?? "";
-  if (!Number.isFinite(added) || !Number.isFinite(deleted) || !classifySourceFile(filePath)) return 0;
-  return added - deleted;
-}
-
-/** Reconstruct historical SLOC sparkline points by walking backwards from `currentTotal` over
- *  `git log --numstat --format=@@@%ct` output (newest commit first). */
-export function reconstructSlocHistory(
-  currentTotal: number,
-  nowMs: number,
-  gitLogOutput: string,
-  maxPoints = 16,
-): { at: number; total: number }[] {
-  const commits: { at: number; net: number }[] = [];
-  let cur: { at: number; net: number } | null = null;
-  for (const raw of gitLogOutput.split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line) continue;
-    if (line.startsWith("@@@")) {
-      const sec = Number(line.slice(3));
-      if (Number.isFinite(sec)) {
-        cur = { at: sec * 1000, net: 0 };
-        commits.push(cur);
-      }
-      continue;
-    }
-    if (cur) cur.net += parseNumstatDelta(line);
-  }
-  const points: { at: number; total: number }[] = [{ at: nowMs, total: currentTotal }];
-  let running = currentTotal;
-  for (const commit of commits.slice(0, maxPoints - 1)) {
-    running = Math.max(0, running - commit.net);
-    points.unshift({ at: commit.at, total: running });
-  }
-  return points;
 }

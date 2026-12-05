@@ -7,6 +7,10 @@ import {
   evaluateDiskSeverity,
   formatGb,
   formatSloc,
+  recordBucketedSample,
+  recordCommitSlocSample,
+  repoTargetId,
+  repoTargetLabel,
   sanitizeStatsConfig,
   sortDiskMachines,
   warnRuleAsUsedPct,
@@ -18,9 +22,7 @@ import {
   countSourceLines,
   parseDfOutput,
   parseMultiMountProbe,
-  parseRemoteDiskProbe,
   parseSshConfigText,
-  reconstructSlocHistory,
 } from "./stats-parse";
 
 function makeMachine(overrides: Partial<DiskMachine>): DiskMachine {
@@ -51,18 +53,6 @@ describe("df and ssh parsers", () => {
     expect(parsed?.usedPct).toBeCloseTo(86.7, 1);
     expect(parsed?.availGb).toBeCloseTo(122.98, 1);
     expect(parsed?.totalGb).toBeCloseTo(926.35, 1);
-  });
-
-  it("parses Linux df -kP output and remote hostname probe", () => {
-    const out = [
-      "neutron",
-      "Filesystem     1024-blocks      Used Available Capacity Mounted on",
-      "/dev/nvme0n1p2   960558692 836230012  80648204      92% /",
-    ].join("\n");
-    const parsed = parseRemoteDiskProbe(out);
-    expect(parsed?.hostname).toBe("neutron");
-    expect(parsed?.df.usedPct).toBeCloseTo(91.6, 1);
-    expect(parsed?.df.availGb).toBeCloseTo(76.91, 1);
   });
 
   it("parses multi-mount SSH probe output cleanly", () => {
@@ -100,7 +90,7 @@ describe("df and ssh parsers", () => {
   });
 });
 
-describe("warning rules and sparkline math", () => {
+describe("warning rules, bucketed history, and sparkline math", () => {
   it("evaluates pct and gb warning points including per-machine overrides", () => {
     const cfg: StatsConfig = {
       defaultWarn: { unit: "pct", value: 85 },
@@ -108,6 +98,7 @@ describe("warning rules and sparkline math", () => {
         neutron: { unit: "gb", value: 100 },
       },
       targets: [],
+      repos: [],
     };
     expect(evaluateDiskSeverity(makeMachine({ id: "ok", usedPct: 70 }), cfg)).toBe("ok");
     expect(evaluateDiskSeverity(makeMachine({ id: "hot", usedPct: 88 }), cfg)).toBe("warn");
@@ -121,13 +112,32 @@ describe("warning rules and sparkline math", () => {
     expect(warnRuleAsUsedPct({ unit: "gb", value: 100 }, 500)).toBe(80);
   });
 
+  it("downsamples samples into fixed time buckets, updating the active bucket in place", () => {
+    const bucket = 30 * 60_000;
+    const s1 = recordBucketedSample([], { at: bucket * 10 + 1000, v: 1 }, bucket, 3);
+    const s2 = recordBucketedSample(s1, { at: bucket * 10 + 60_000, v: 2 }, bucket, 3);
+    const s3 = recordBucketedSample(s2, { at: bucket * 11 + 1000, v: 3 }, bucket, 3);
+    const s4 = recordBucketedSample(s3, { at: bucket * 12 + 1000, v: 4 }, bucket, 3);
+    const s5 = recordBucketedSample(s4, { at: bucket * 13 + 1000, v: 5 }, bucket, 3);
+    expect(s2.map((x) => x.v)).toEqual([2]);
+    expect(s5.map((x) => x.v)).toEqual([3, 4, 5]);
+  });
+
+  it("records SLOC samples only on new commits", () => {
+    const s1 = recordCommitSlocSample([], { at: 1, sha: "aaa", total: 100 });
+    const s2 = recordCommitSlocSample(s1, { at: 2, sha: "aaa", total: 100 });
+    const s3 = recordCommitSlocSample(s2, { at: 3, sha: "bbb", total: 120 });
+    expect(s2).toHaveLength(1);
+    expect(s3.map((x) => x.total)).toEqual([100, 120]);
+  });
+
   it("builds valid SVG sparkline paths even with a single sample", () => {
     const geom = buildSparkline([88], { width: 52, height: 14, min: 0, max: 100, threshold: 85 });
     expect(geom.linePath).toMatch(/^M0 [\d.]+ L52 [\d.]+$/);
     expect(geom.thresholdY).not.toBeNull();
   });
 
-  it("sanitizes invalid config values and targets safely with empty default targets", () => {
+  it("sanitizes invalid config values, targets, and repos safely with empty defaults", () => {
     const clean = sanitizeStatsConfig({
       defaultWarn: { unit: "gb", value: -5 },
       overrides: { neutron: { unit: "pct", value: 150 } },
@@ -135,13 +145,21 @@ describe("warning rules and sparkline math", () => {
         { host: "dw-2-2", mount: "/mnt/pccfs2/" },
         { host: "bad;rm -rf /", mount: "/mnt/x" },
       ],
+      repos: [
+        { host: "neutron", path: "~/dev/note-agent/" },
+        { host: "neutron", path: "relative/unsafe" },
+      ],
     });
     expect(clean.defaultWarn).toEqual({ unit: "gb", value: 1 });
     expect(clean.overrides.neutron).toEqual({ unit: "pct", value: 99 });
     expect(clean.targets).toEqual([{ host: "dw-2-2", mount: "/mnt/pccfs2" }]);
+    expect(clean.repos).toEqual([{ host: "neutron", path: "~/dev/note-agent" }]);
     expect(DEFAULT_STATS_CONFIG.targets).toEqual([]);
+    expect(DEFAULT_STATS_CONFIG.repos).toEqual([]);
     expect(diskTargetId("dw-2-2", "/mnt/pccfs2")).toBe("dw-2-2:/mnt/pccfs2");
     expect(diskTargetLabel("dw-2-2", "/mnt/pccfs2")).toBe("pccfs2");
+    expect(repoTargetId("neutron", "~/dev/note-agent")).toBe("neutron:~/dev/note-agent");
+    expect(repoTargetLabel("~/dev/note-agent")).toBe("note-agent");
   });
 
   it("sorts local first, neutron second, then warnings before healthy", () => {
@@ -168,7 +186,7 @@ describe("warning rules and sparkline math", () => {
   });
 });
 
-describe("SLOC classification and history", () => {
+describe("SLOC classification", () => {
   it("classifies source files and skips vendor/generated files", () => {
     expect(classifySourceFile("apps/sidebar/src/App.svelte")?.name).toBe("Svelte");
     expect(classifySourceFile("crates/canvas-core/src/lib.rs")?.name).toBe("Rust");
@@ -185,17 +203,5 @@ describe("SLOC classification and history", () => {
       export const y = 2;
     `;
     expect(countSourceLines(sample, { name: "TypeScript", lineComment: "//" })).toBe(2);
-  });
-
-  it("reconstructs SLOC history from git numstat log", () => {
-    const log = [
-      "@@@1700000200",
-      "50\t10\tapps/sidebar/src/a.ts",
-      "100\t0\tvendor/skip.ts",
-      "@@@1700000100",
-      "20\t30\tcrates/core/src/b.rs",
-    ].join("\n");
-    const hist = reconstructSlocHistory(1000, 1700000300_000, log);
-    expect(hist.map((p) => p.total)).toEqual([970, 960, 1000]);
   });
 });
