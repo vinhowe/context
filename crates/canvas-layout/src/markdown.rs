@@ -1,27 +1,27 @@
 use crate::math::{MathGlyphItem, MathLayouter, MathPathItem, MathRectItem, MathStrokeSegment};
-use crate::metrics::{
-    FontSpec, PROSE_HALF_LEAD_EM, PROSE_LINE_HEIGHT_EM, baseline_from_top_for_font, heading_scale,
-    measure_text, measure_text_styled,
-};
+use crate::metrics::{FontSpec, PROSE_LINE_HEIGHT_EM, baseline_from_top_for_font, heading_scale};
 use crate::parley_shaper::{
     BlockShapeParams, FontBlobMap, InlinePiece, ParleyShaper, ShapedGlyph, ShapedOutput,
-    script_mask_for_char,
 };
 use crate::source_lines::{
     TextFrag, byte_to_utf16, count_intervening_blank_lines, count_trailing_blank_lines,
-    map_frag_subrange, map_frags_range, map_non_one_to_one_slice, skip_leading_whitespace,
-    trim_trailing_line_breaks,
+    map_frag_subrange, map_frags_range, skip_leading_whitespace, trim_trailing_line_breaks,
 };
 pub(crate) use crate::source_lines::{ceil_char_boundary, floor_char_boundary};
 use canvas_math::Rect;
-use canvas_schema::{CardChrome, CardStyle, TextAlign, TextFont, TextSizing};
+use canvas_schema::{CardChrome, CardStyle, TextFont, TextSizing};
 use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 use serde::{Deserialize, Serialize};
+use std::cell::RefCell;
 
 const CARD_PAD_X: f64 = 16.0;
 const CARD_PAD_Y: f64 = 14.0;
 const LOOSE_PAD_X: f64 = 2.0;
 const LOOSE_PAD_Y: f64 = 0.0;
+
+thread_local! {
+    static DEFAULT_SHAPER: RefCell<ParleyShaper> = RefCell::new(ParleyShaper::new());
+}
 
 /// Exact mapping from UTF-8 byte range in Markdown/LaTeX source to rendered local box.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -153,7 +153,7 @@ impl CardLayout {
     }
 }
 
-/// Lay out a Markdown + LaTeX card deterministically using `pulldown-cmark` + `BuiltInMathLayouter`.
+/// Lay out a Markdown + LaTeX card deterministically using `pulldown-cmark` + `parley` + `RaTeX`.
 #[must_use]
 pub fn layout_card_markdown(markdown: &str, max_width: f64) -> CardLayout {
     layout_card_styled(markdown, max_width, &CardStyle::default())
@@ -200,15 +200,36 @@ pub fn layout_card_styled_with_math(
 
 /// Lay out a styled Card or Loose Text node using an optional [`ParleyShaper`] and [`MathLayouter`].
 ///
-/// When `shaper` has the card's voice fonts registered, prose, headings, lists, and inline code
-/// are shaped with `parley 0.13.0` (`harfrust` + `skrifa`), emitting GPU-ready [`ShapedGlyph`]
-/// runs alongside exact `SourceGlyphBox` caret mappings and Focus-Swap bounds.
+/// Prose, headings, lists, and inline code are always shaped with `parley 0.13.0` (`harfrust` +
+/// `skrifa`), emitting GPU-ready [`ShapedGlyph`] runs alongside exact `SourceGlyphBox` caret
+/// mappings and Focus-Swap bounds. When `shaper` is `None`, a thread-local default shaper backed
+/// by the embedded fallback font is used.
 #[must_use]
 pub fn layout_card_styled_with_context(
     markdown: &str,
     max_width: f64,
     style: &CardStyle,
     shaper: Option<&mut ParleyShaper>,
+    math: &dyn MathLayouter,
+) -> CardLayout {
+    if let Some(s) = shaper {
+        return layout_card_with_shaper(markdown, max_width, style, s, math);
+    }
+    DEFAULT_SHAPER.with(|cell| {
+        if let Ok(mut guard) = cell.try_borrow_mut() {
+            layout_card_with_shaper(markdown, max_width, style, &mut guard, math)
+        } else {
+            let mut local = ParleyShaper::new();
+            layout_card_with_shaper(markdown, max_width, style, &mut local, math)
+        }
+    })
+}
+
+fn layout_card_with_shaper(
+    markdown: &str,
+    max_width: f64,
+    style: &CardStyle,
+    shaper: &mut ParleyShaper,
     math: &dyn MathLayouter,
 ) -> CardLayout {
     let (pad_x, pad_y) = match style.chrome {
@@ -227,7 +248,6 @@ pub fn layout_card_styled_with_context(
         (effective_max_w - pad_x * 2.0).max(40.0)
     };
     let mut ctx = LayoutBuilder::new(markdown, (inner_w, pad_x, pad_y), *style, shaper, math);
-    ctx.refresh_parley_ready();
     let parser = Parser::new_ext(
         markdown,
         Options::ENABLE_STRIKETHROUGH | Options::ENABLE_MATH | Options::ENABLE_TASKLISTS,
@@ -264,34 +284,14 @@ struct PendingItemMarker {
     marker_byte: usize,
 }
 
-#[derive(Default)]
-struct LineState {
-    pending_space: bool,
-    has_content: bool,
-    has_body_content: bool,
-    ascent: f64,
-    descent: f64,
-    start_run: usize,
-    start_rule: usize,
-    start_pill: usize,
-    start_box: usize,
-    start_shaped_glyph: usize,
-    start_math_glyph: usize,
-    start_math_path: usize,
-    start_math_rect: usize,
-    start_math_stroke: usize,
-}
-
 struct LayoutBuilder<'a> {
     source: &'a str,
     inner_w: f64,
     pad_x: f64,
     pad_y: f64,
     style: CardStyle,
-    shaper: Option<&'a mut ParleyShaper>,
-    use_parley: bool,
+    shaper: &'a mut ParleyShaper,
     math: &'a dyn MathLayouter,
-    cursor_x: f64,
     cursor_y: f64,
     max_content_x: f64,
     last_content_end: Option<usize>,
@@ -302,7 +302,6 @@ struct LayoutBuilder<'a> {
     inline_flags: InlineStyleFlags,
     heading: Option<u8>,
     first_heading: Option<u8>,
-    line: LineState,
     pending_text: String,
     pending_frags: Vec<TextFrag>,
     pending_pieces: Vec<InlinePiece>,
@@ -326,10 +325,16 @@ impl<'a> LayoutBuilder<'a> {
         source: &'a str,
         dims: (f64, f64, f64),
         style: CardStyle,
-        shaper: Option<&'a mut ParleyShaper>,
+        shaper: &'a mut ParleyShaper,
         math: &'a dyn MathLayouter,
     ) -> Self {
         let (inner_w, pad_x, pad_y) = dims;
+        let mut shaped_glyphs = Vec::new();
+        let mut glyph_boxes = Vec::new();
+        if !source.is_empty() {
+            shaped_glyphs.reserve(source.len().min(4096));
+            glyph_boxes.reserve((source.len() / 8).clamp(4, 1024));
+        }
         Self {
             source,
             inner_w,
@@ -337,9 +342,7 @@ impl<'a> LayoutBuilder<'a> {
             pad_y,
             style,
             shaper,
-            use_parley: false,
             math,
-            cursor_x: pad_x,
             cursor_y: pad_y,
             max_content_x: pad_x,
             last_content_end: None,
@@ -350,15 +353,14 @@ impl<'a> LayoutBuilder<'a> {
             inline_flags: InlineStyleFlags::default(),
             heading: None,
             first_heading: None,
-            line: LineState::default(),
             pending_text: String::new(),
             pending_frags: Vec::new(),
             pending_pieces: Vec::new(),
             runs: Vec::new(),
             rules: Vec::new(),
             pills: Vec::new(),
-            glyph_boxes: Vec::new(),
-            shaped_glyphs: Vec::new(),
+            glyph_boxes,
+            shaped_glyphs,
             glyph_blobs: FontBlobMap::default(),
             math_glyphs: Vec::new(),
             math_paths: Vec::new(),
@@ -367,19 +369,6 @@ impl<'a> LayoutBuilder<'a> {
             spoken_parts: Vec::new(),
             math_mls: Vec::new(),
             needed_fallback_scripts: 0,
-        }
-    }
-
-    fn refresh_parley_ready(&mut self) {
-        let style = self.style;
-        self.use_parley = self
-            .shaper
-            .as_deref_mut()
-            .is_some_and(|s| s.ready_for_style(style));
-        if self.use_parley && !self.source.is_empty() {
-            self.shaped_glyphs.reserve(self.source.len().min(4096));
-            self.glyph_boxes
-                .reserve((self.source.len() / 8).clamp(4, 1024));
         }
     }
 
@@ -423,22 +412,18 @@ impl<'a> LayoutBuilder<'a> {
             Event::InlineMath(latex) => self.emit_math(latex.as_ref(), false, byte_start, byte_end),
             Event::DisplayMath(latex) => self.emit_math(latex.as_ref(), true, byte_start, byte_end),
             Event::Code(code) => self.emit_inline_code(code.as_ref(), byte_start, byte_end),
-            Event::SoftBreak | Event::HardBreak => self.flush_active_block(),
+            Event::SoftBreak | Event::HardBreak => self.flush_parley_block(),
             Event::TaskListMarker(checked) => {
                 let marker = if *checked { "[x]" } else { "[ ]" };
                 if let Some(pending) = &mut self.pending_item_marker {
                     marker.clone_into(&mut pending.text);
                 } else {
                     self.emit_plain_words(marker, byte_start, byte_end);
-                    if self.use_parley {
-                        self.push_parley_space(byte_end, byte_end);
-                    } else {
-                        self.emit_space();
-                    }
+                    self.push_parley_space(byte_end, byte_end);
                 }
             }
             Event::Rule => {
-                self.flush_active_block();
+                self.flush_parley_block();
                 self.advance_for_source_position(byte_start);
                 let line_h = self.body_size() * PROSE_LINE_HEIGHT_EM;
                 let rule_w = if self.style.sizing == TextSizing::AutoWidth {
@@ -455,7 +440,6 @@ impl<'a> LayoutBuilder<'a> {
                 self.cursor_y += line_h;
                 self.has_emitted_content = true;
                 self.note_content_end(byte_end);
-                self.line.start_rule = self.rules.len();
             }
             _ => {}
         }
@@ -476,25 +460,14 @@ impl<'a> LayoutBuilder<'a> {
     }
 
     fn flush_open_block_line(&mut self) {
-        if self.use_parley {
-            if !self.pending_pieces.is_empty() || self.pending_item_marker.is_some() {
-                self.flush_parley_block();
-            }
-        } else {
-            self.ensure_item_marker_emitted();
-            if self.line.has_content {
-                self.flush_line();
-            }
+        if !self.pending_pieces.is_empty() || self.pending_item_marker.is_some() {
+            self.flush_parley_block();
         }
     }
 
     fn flush_block_if_open(&mut self) {
-        if self.use_parley {
-            if !self.pending_pieces.is_empty() {
-                self.flush_parley_block();
-            }
-        } else if self.line.has_content {
-            self.flush_line();
+        if !self.pending_pieces.is_empty() {
+            self.flush_parley_block();
         }
     }
 
@@ -549,88 +522,31 @@ impl<'a> LayoutBuilder<'a> {
                     parent_indent,
                 });
                 self.indent += step;
-                self.cursor_x = self.pad_x + self.indent;
             }
             Tag::Item => self.start_list_item(byte_start),
             _ => {}
         }
     }
 
-    fn ensure_item_marker_emitted(&mut self) {
-        if let Some(marker) = self.pending_item_marker.take() {
-            self.emit_item_marker(marker);
-        }
-    }
-
-    fn emit_item_marker(&mut self, marker: PendingItemMarker) {
-        if self.line.has_content {
-            self.flush_line();
-        }
-        self.advance_for_source_position(marker.marker_byte);
-        self.note_content_end(marker.marker_byte);
-        let body = self.body_size();
-        let base = baseline_from_top_for_font(RunKind::Prose, self.style.font, body);
-        let line_ascent = base + body * PROSE_HALF_LEAD_EM;
-        let line_descent = body * PROSE_LINE_HEIGHT_EM - line_ascent;
-        let marker_w = if marker.text == "•" {
-            8.0
-        } else {
-            measure_text_styled(
-                &marker.text,
-                FontSpec {
-                    kind: RunKind::Prose,
-                    font: self.style.font,
-                    font_size: body,
-                    bold: false,
-                    italic: false,
-                },
-            )
-        };
-        let gap = 4.0;
-        let x = if marker.text == "•" {
-            self.pad_x + marker.indent - 12.0
-        } else {
-            let preferred = self.pad_x + marker.indent - marker_w - gap;
-            preferred.max(self.pad_x + marker.parent_indent)
-        };
-        self.record_line_metrics(line_ascent, line_descent);
-        self.runs.push(LayoutRun {
-            x,
-            y: -base,
-            width: marker_w,
-            height: body,
-            font_size: body,
-            bold: false,
-            italic: false,
-            kind: RunKind::Prose,
-            text: marker.text,
-            byte_start: 0,
-            byte_end: 0,
-        });
-        self.cursor_x = (x + marker_w + gap).max(self.pad_x + marker.indent);
-        self.line.pending_space = false;
-    }
-
     fn on_end(&mut self, tag: TagEnd) {
         match tag {
             TagEnd::Heading(_) => {
-                self.flush_active_block();
+                self.flush_parley_block();
                 self.heading = None;
                 self.inline_flags.bold = false;
             }
             TagEnd::Paragraph | TagEnd::BlockQuote(_) | TagEnd::CodeBlock | TagEnd::Item => {
-                self.flush_active_block();
+                self.flush_parley_block();
             }
             TagEnd::Strong => self.inline_flags.bold = false,
             TagEnd::Emphasis => self.inline_flags.italic = false,
             TagEnd::List(_) => {
-                self.flush_active_block();
+                self.flush_parley_block();
                 if let Some(level) = self.list_stack.pop() {
                     self.indent = level.parent_indent;
                 } else {
                     self.indent = (self.indent - 16.0).max(0.0);
                 }
-                self.cursor_x = self.pad_x + self.indent;
             }
             _ => {}
         }
@@ -649,26 +565,9 @@ impl<'a> LayoutBuilder<'a> {
         }
     }
 
-    fn current_space_width(&self) -> f64 {
-        measure_text_styled(
-            " ",
-            FontSpec {
-                kind: self.current_run_kind(),
-                font: self.style.font,
-                font_size: self.current_font_size(),
-                bold: self.inline_flags.bold,
-                italic: self.inline_flags.italic,
-            },
-        )
-    }
-
-    const fn has_open_line(&self) -> bool {
-        !self.pending_pieces.is_empty() || self.line.has_content
-    }
-
     #[expect(clippy::cast_precision_loss, reason = "blank line count in card")]
     fn advance_for_source_position(&mut self, byte_start: usize) {
-        if self.has_open_line() {
+        if !self.pending_pieces.is_empty() {
             return;
         }
         let blanks = count_intervening_blank_lines(self.source, self.last_content_end, byte_start);
@@ -683,21 +582,6 @@ impl<'a> LayoutBuilder<'a> {
             self.last_content_end
                 .map_or(trimmed, |prev| prev.max(trimmed)),
         );
-    }
-
-    fn record_line_metrics(&mut self, ascent: f64, descent: f64) {
-        self.line.ascent = self.line.ascent.max(ascent);
-        self.line.descent = self.line.descent.max(descent);
-        self.line.has_content = true;
-    }
-
-    fn flush_active_block(&mut self) {
-        if self.use_parley {
-            self.flush_parley_block();
-        } else {
-            self.ensure_item_marker_emitted();
-            self.flush_line();
-        }
     }
 
     fn push_parley_space(&mut self, byte_start: usize, byte_end: usize) {
@@ -737,27 +621,23 @@ impl<'a> LayoutBuilder<'a> {
             marker: marker.as_ref().map(|m| (m.text.as_str(), m.parent_indent)),
         };
         let pill_start_idx = self.pills.len();
-        let res = if let Some(shaper) = self.shaper.as_deref_mut() {
-            let mut out = ShapedOutput {
-                runs: &mut self.runs,
-                rules: &mut self.rules,
-                pills: &mut self.pills,
-                glyph_boxes: &mut self.glyph_boxes,
-                shaped_glyphs: &mut self.shaped_glyphs,
-                glyph_blobs: &mut self.glyph_blobs,
-                math_glyphs: &mut self.math_glyphs,
-                math_paths: &mut self.math_paths,
-                math_rects: &mut self.math_rects,
-                math_strokes: &mut self.math_strokes,
-                spoken_parts: &mut self.spoken_parts,
-                math_mls: &mut self.math_mls,
-            };
-            shaper.shape_paragraph(self.source, &pieces, params, &mut out)
-        } else {
-            pieces.clear();
-            self.pending_pieces = pieces;
-            return;
+        let mut out = ShapedOutput {
+            runs: &mut self.runs,
+            rules: &mut self.rules,
+            pills: &mut self.pills,
+            glyph_boxes: &mut self.glyph_boxes,
+            shaped_glyphs: &mut self.shaped_glyphs,
+            glyph_blobs: &mut self.glyph_blobs,
+            math_glyphs: &mut self.math_glyphs,
+            math_paths: &mut self.math_paths,
+            math_rects: &mut self.math_rects,
+            math_strokes: &mut self.math_strokes,
+            spoken_parts: &mut self.spoken_parts,
+            math_mls: &mut self.math_mls,
         };
+        let res = self
+            .shaper
+            .shape_paragraph(self.source, &pieces, params, &mut out);
         pieces.clear();
         self.pending_pieces = pieces;
         self.shape_fallback_pill_glyphs(pill_start_idx);
@@ -767,14 +647,9 @@ impl<'a> LayoutBuilder<'a> {
             self.max_content_x = self.max_content_x.max(res.max_right_x);
             self.has_emitted_content = true;
         }
-        self.cursor_x = self.pad_x + self.indent;
-        self.reset_line_start_indices();
     }
 
     fn shape_fallback_pill_glyphs(&mut self, pill_start_idx: usize) {
-        let Some(shaper) = self.shaper.as_deref_mut() else {
-            return;
-        };
         for pill in self.pills.get(pill_start_idx..).unwrap_or(&[]) {
             if pill.is_error
                 && let Some(run) = self.runs.iter().find(|r| {
@@ -788,7 +663,7 @@ impl<'a> LayoutBuilder<'a> {
                     self.style.font,
                     run.font_size,
                 );
-                if let Some((_, glyphs)) = shaper.shape_inline_fragment_with_blobs(
+                if let Some((_, glyphs)) = self.shaper.shape_inline_fragment_with_blobs(
                     &run.text,
                     FontSpec {
                         kind: RunKind::MathFallback,
@@ -806,159 +681,16 @@ impl<'a> LayoutBuilder<'a> {
         }
     }
 
-    fn reset_line_start_indices(&mut self) {
-        self.line.start_run = self.runs.len();
-        self.line.start_rule = self.rules.len();
-        self.line.start_pill = self.pills.len();
-        self.line.start_box = self.glyph_boxes.len();
-        self.line.start_shaped_glyph = self.shaped_glyphs.len();
-        self.line.start_math_glyph = self.math_glyphs.len();
-        self.line.start_math_path = self.math_paths.len();
-        self.line.start_math_rect = self.math_rects.len();
-        self.line.start_math_stroke = self.math_strokes.len();
-    }
-
-    fn flush_line(&mut self) {
-        if self.line.has_content {
-            self.max_content_x = self.max_content_x.max(self.cursor_x);
-            let baseline_y = self.cursor_y + self.line.ascent;
-            let align_dx = self.line_align_dx();
-            self.shift_line_items(align_dx, baseline_y);
-            self.cursor_y += self.line.ascent + self.line.descent;
-            self.has_emitted_content = true;
-        }
-        self.cursor_x = self.pad_x + self.indent;
-        self.line = LineState::default();
-        self.reset_line_start_indices();
-    }
-
-    fn shift_line_items(&mut self, align_dx: f64, baseline_y: f64) {
-        fn shift_tail<T>(items: &mut [T], start: usize, mut f: impl FnMut(&mut T)) {
-            for item in items.get_mut(start..).into_iter().flatten() {
-                f(item);
-            }
-        }
-        shift_tail(&mut self.runs, self.line.start_run, |r| {
-            r.x += align_dx;
-            r.y += baseline_y;
-        });
-        shift_tail(&mut self.rules, self.line.start_rule, |r| {
-            r.x += align_dx;
-            r.y += baseline_y;
-        });
-        shift_tail(&mut self.pills, self.line.start_pill, |p| {
-            p.rect.x += align_dx;
-            p.rect.y += baseline_y;
-        });
-        shift_tail(&mut self.glyph_boxes, self.line.start_box, |b| {
-            b.rect.x += align_dx;
-            b.rect.y += baseline_y;
-        });
-        shift_tail(&mut self.shaped_glyphs, self.line.start_shaped_glyph, |g| {
-            g.x += align_dx;
-            g.y += baseline_y;
-        });
-        shift_tail(&mut self.math_glyphs, self.line.start_math_glyph, |g| {
-            g.x += align_dx;
-            g.y += baseline_y;
-        });
-        shift_tail(&mut self.math_paths, self.line.start_math_path, |p| {
-            p.x += align_dx;
-            p.y += baseline_y;
-        });
-        shift_tail(&mut self.math_rects, self.line.start_math_rect, |r| {
-            r.x += align_dx;
-            r.y += baseline_y;
-        });
-        shift_tail(&mut self.math_strokes, self.line.start_math_stroke, |s| {
-            s.x0 += align_dx;
-            s.y0 += baseline_y;
-            s.x1 += align_dx;
-            s.y1 += baseline_y;
-        });
-    }
-
-    fn line_align_dx(&self) -> f64 {
-        if self.style.sizing == TextSizing::AutoWidth {
-            return 0.0;
-        }
-        let line_w = (self.cursor_x - (self.pad_x + self.indent)).max(0.0);
-        let avail = (self.inner_w - self.indent).max(0.0);
-        match self.style.align {
-            TextAlign::Left => 0.0,
-            TextAlign::Center => ((avail - line_w) * 0.5).max(0.0),
-            TextAlign::Right => (avail - line_w).max(0.0),
-        }
-    }
-
-    fn emit_space(&mut self) {
-        if self.line.has_content {
-            self.line.pending_space = true;
-        }
-    }
-
-    fn consume_pending_space(&mut self, extra_pad: f64) {
-        if self.line.pending_space {
-            self.cursor_x += self.current_space_width() + extra_pad;
-            self.line.pending_space = false;
-        }
-    }
-
     fn emit_inline_code(&mut self, code: &str, byte_start: usize, byte_end: usize) {
         self.advance_for_source_position(byte_start);
         self.note_content_end(byte_end);
-        self.ensure_item_marker_emitted();
         let font_size = (self.current_font_size() * 0.88).max(11.0);
-        if self.use_parley {
-            self.pending_pieces.push(InlinePiece::InlineCode {
-                code: code.to_owned(),
-                byte_start,
-                byte_end,
-                font_size,
-            });
-            return;
-        }
-        let text_w = measure_text(code, RunKind::Code, font_size, false, false);
-        let width = text_w + 10.0;
-        let space_w = if self.line.pending_space {
-            self.current_space_width()
-        } else {
-            0.0
-        };
-        self.wrap_if_needed(space_w + width);
-        self.consume_pending_space(0.0);
-
-        let base = baseline_from_top_for_font(RunKind::Code, self.style.font, font_size);
-        let pill_top = -(base + 2.0);
-        let pill_h = font_size + 5.0;
-        let rect = Rect::new(self.cursor_x, pill_top, width, pill_h);
-        self.record_line_metrics(base + 3.0, (pill_h - base).max(font_size * 0.35));
-        self.line.has_body_content = true;
-        self.pills.push(LayoutPill {
-            rect,
-            is_error: false,
-        });
-        self.runs.push(LayoutRun {
-            x: self.cursor_x + 5.0,
-            y: -base,
-            width: text_w,
-            height: font_size,
+        self.pending_pieces.push(InlinePiece::InlineCode {
+            code: code.to_owned(),
+            byte_start,
+            byte_end,
             font_size,
-            bold: false,
-            italic: false,
-            kind: RunKind::Code,
-            text: code.to_owned(),
-            byte_start,
-            byte_end,
         });
-        self.glyph_boxes.push(SourceGlyphBox {
-            byte_start,
-            byte_end,
-            rect,
-            is_rtl: false,
-        });
-        self.spoken_parts.push(code.to_owned());
-        self.cursor_x += width + 1.5;
     }
 
     fn emit_text_with_math(&mut self, text: &str, frags: &[TextFrag]) {
@@ -1013,161 +745,24 @@ impl<'a> LayoutBuilder<'a> {
         let font_size = self.current_font_size();
         let kind = self.current_run_kind();
         let trimmed_trailing_nl = text.strip_suffix('\n').unwrap_or(text);
-        if self.use_parley {
-            if !trimmed_trailing_nl.is_empty() {
-                self.pending_pieces.push(InlinePiece::Text {
-                    text: trimmed_trailing_nl.to_owned(),
-                    byte_start: base_offset,
-                    byte_end: trim_trailing_line_breaks(self.source, end_offset),
-                    font_size,
-                    kind,
-                    bold: self.inline_flags.bold,
-                    italic: self.inline_flags.italic,
-                });
-            }
-            return;
-        }
-        let is_one_to_one = end_offset.saturating_sub(base_offset) == text.len();
-        let mut line_offset = 0_usize;
-
-        for (line_idx, raw_line) in trimmed_trailing_nl.split('\n').enumerate() {
-            if line_idx > 0 {
-                if self.line.has_content {
-                    self.flush_line();
-                } else {
-                    self.cursor_y += self.body_size() * PROSE_LINE_HEIGHT_EM;
-                }
-            }
-            let mut cursor = 0_usize;
-            for word in raw_line.split_inclusive(' ') {
-                let trimmed = word.trim_end_matches(' ');
-                if !trimmed.is_empty() {
-                    let rel_start = line_offset.saturating_add(cursor);
-                    let rel_end = rel_start.saturating_add(trimmed.len());
-                    let bytes = if is_one_to_one {
-                        (
-                            base_offset.saturating_add(rel_start),
-                            base_offset.saturating_add(rel_end),
-                        )
-                    } else {
-                        map_non_one_to_one_slice(
-                            self.source,
-                            (base_offset, end_offset),
-                            text.len(),
-                            (rel_start, rel_end),
-                        )
-                    };
-                    self.emit_single_plain_word(trimmed, font_size, kind, bytes);
-                }
-                if word.len() > trimmed.len() {
-                    self.emit_space();
-                }
-                cursor = cursor.saturating_add(word.len());
-            }
-            line_offset = line_offset.saturating_add(raw_line.len()).saturating_add(1);
-        }
-    }
-
-    fn emit_single_plain_word(
-        &mut self,
-        trimmed: &str,
-        font_size: f64,
-        kind: RunKind,
-        (b_start, b_end): (usize, usize),
-    ) {
-        self.ensure_item_marker_emitted();
-        let base = baseline_from_top_for_font(kind, self.style.font, font_size);
-        let line_ascent = base + font_size * PROSE_HALF_LEAD_EM;
-        let line_descent = font_size * PROSE_LINE_HEIGHT_EM - line_ascent;
-        let width = measure_text_styled(
-            trimmed,
-            FontSpec {
-                kind,
-                font: self.style.font,
+        if !trimmed_trailing_nl.is_empty() {
+            self.pending_pieces.push(InlinePiece::Text {
+                text: trimmed_trailing_nl.to_owned(),
+                byte_start: base_offset,
+                byte_end: trim_trailing_line_breaks(self.source, end_offset),
                 font_size,
+                kind,
                 bold: self.inline_flags.bold,
                 italic: self.inline_flags.italic,
-            },
-        );
-        let space_w = if self.line.pending_space {
-            self.current_space_width()
-        } else {
-            0.0
-        };
-        self.wrap_if_needed(space_w + width);
-        let had_space = self.line.pending_space;
-        let word_x = if had_space {
-            self.cursor_x + self.current_space_width()
-        } else {
-            self.cursor_x
-        };
-        self.push_or_coalesce_word(
-            trimmed,
-            (word_x, width, font_size),
-            (b_start, b_end),
-            (kind, base, had_space),
-        );
-        self.record_line_metrics(line_ascent, line_descent);
-        self.line.has_body_content = true;
-        self.glyph_boxes.push(SourceGlyphBox {
-            byte_start: b_start,
-            byte_end: b_end,
-            rect: Rect::new(word_x, -base, width, font_size * 1.25),
-            is_rtl: false,
-        });
-        self.spoken_parts.push(trimmed.to_owned());
-        self.cursor_x = word_x + width;
-        self.line.pending_space = false;
-    }
-
-    fn push_or_coalesce_word(
-        &mut self,
-        trimmed: &str,
-        geom: (f64, f64, f64),
-        bytes: (usize, usize),
-        style: (RunKind, f64, bool),
-    ) {
-        let (word_x, width, font_size) = geom;
-        let (byte_start, byte_end) = bytes;
-        let (kind, base, had_space) = style;
-
-        if self.runs.len() > self.line.start_run
-            && let Some(last) = self.runs.last_mut()
-            && last.kind == kind
-            && last.bold == self.inline_flags.bold
-            && last.italic == self.inline_flags.italic
-            && (last.font_size - font_size).abs() < 0.01
-            && (self.cursor_x - (last.x + last.width)).abs() < 0.5
-        {
-            if had_space {
-                last.text.push(' ');
-            }
-            last.text.push_str(trimmed);
-            last.width = (word_x + width) - last.x;
-            last.byte_end = byte_end;
-            return;
+            });
         }
-
-        self.runs.push(LayoutRun {
-            x: word_x,
-            y: -base,
-            width,
-            height: font_size,
-            font_size,
-            bold: self.inline_flags.bold,
-            italic: self.inline_flags.italic,
-            kind,
-            text: trimmed.to_owned(),
-            byte_start,
-            byte_end,
-        });
     }
 
     fn emit_math(&mut self, latex: &str, display: bool, byte_start: usize, byte_end: usize) {
         let laid = self
             .math
             .layout_math_sized(latex, display, self.current_font_size());
-        if !display && self.use_parley {
+        if !display {
             self.advance_for_source_position(byte_start);
             self.note_content_end(byte_end);
             self.pending_pieces.push(InlinePiece::InlineMath {
@@ -1177,55 +772,35 @@ impl<'a> LayoutBuilder<'a> {
             });
             return;
         }
-        if display {
-            self.flush_active_block();
-            self.advance_for_source_position(byte_start);
-        } else {
-            self.advance_for_source_position(byte_start);
-            self.ensure_item_marker_emitted();
-            let space_w = if self.line.pending_space {
-                self.current_space_width() + 1.5
-            } else {
-                0.0
-            };
-            self.wrap_if_needed(space_w + laid.width);
-            self.consume_pending_space(1.5);
-        }
+        self.flush_parley_block();
+        self.advance_for_source_position(byte_start);
         self.note_content_end(byte_end);
 
-        let origin_x = if display {
-            if self.style.sizing == TextSizing::AutoWidth {
-                self.pad_x
-            } else {
-                self.pad_x + ((self.inner_w - laid.width) * 0.5).max(0.0)
-            }
+        let origin_x = if self.style.sizing == TextSizing::AutoWidth {
+            self.pad_x
         } else {
-            self.cursor_x
+            self.pad_x + ((self.inner_w - laid.width) * 0.5).max(0.0)
         };
         let laid_width = laid.width;
         let laid_height = laid.height;
         let laid_baseline = laid.baseline;
-        self.push_laid_math(laid, origin_x, (byte_start, byte_end));
+        let top_y = self.cursor_y + 2.0;
+        self.push_display_math(laid, (origin_x, top_y), (byte_start, byte_end));
         let descent = (laid_height - laid_baseline).max(self.body_size() * 0.35);
-        self.record_line_metrics(laid_baseline + 2.0, descent);
-        self.line.has_body_content = true;
-        if display {
-            self.max_content_x = self.max_content_x.max(origin_x + laid_width);
-            self.flush_line();
-        } else {
-            self.cursor_x = origin_x + laid_width + 1.5;
-        }
+        self.cursor_y += laid_baseline + 2.0 + descent;
+        self.max_content_x = self.max_content_x.max(origin_x + laid_width);
+        self.has_emitted_content = true;
     }
 
-    fn push_laid_math(
+    fn push_display_math(
         &mut self,
         laid: crate::math::MathLayout,
-        origin_x: f64,
+        origin: (f64, f64),
         byte_range: (usize, usize),
     ) {
+        let (origin_x, top_y) = origin;
         let (byte_start, byte_end) = byte_range;
-        let rel_top = -laid.baseline;
-        let rect = Rect::new(origin_x, rel_top, laid.width, laid.height);
+        let rect = Rect::new(origin_x, top_y, laid.width, laid.height);
         if laid.is_fallback {
             self.pills.push(LayoutPill {
                 rect,
@@ -1238,7 +813,6 @@ impl<'a> LayoutBuilder<'a> {
             RunKind::Math
         };
         if laid.is_fallback
-            && let Some(shaper) = self.shaper.as_deref_mut()
             && let Some(first_run) = laid.runs.first()
         {
             let base = baseline_from_top_for_font(
@@ -1246,7 +820,7 @@ impl<'a> LayoutBuilder<'a> {
                 self.style.font,
                 first_run.font_size,
             );
-            if let Some((_, glyphs)) = shaper.shape_inline_fragment_with_blobs(
+            if let Some((_, glyphs)) = self.shaper.shape_inline_fragment_with_blobs(
                 &first_run.text,
                 FontSpec {
                     kind: RunKind::MathFallback,
@@ -1255,7 +829,7 @@ impl<'a> LayoutBuilder<'a> {
                     bold: false,
                     italic: false,
                 },
-                (origin_x + first_run.x, rel_top + first_run.y + base),
+                (origin_x + first_run.x, top_y + first_run.y + base),
                 &mut self.glyph_blobs,
             ) {
                 self.shaped_glyphs.extend(glyphs);
@@ -1264,7 +838,7 @@ impl<'a> LayoutBuilder<'a> {
         for run in laid.runs {
             self.runs.push(LayoutRun {
                 x: origin_x + run.x,
-                y: rel_top + run.y,
+                y: top_y + run.y,
                 width: run.width,
                 height: run.height,
                 font_size: run.font_size,
@@ -1279,13 +853,13 @@ impl<'a> LayoutBuilder<'a> {
         for rule in laid.rules {
             self.rules.push(LayoutRule {
                 x: origin_x + rule.x,
-                y: rel_top + rule.y,
+                y: top_y + rule.y,
                 width: rule.width,
                 thickness: rule.thickness,
             });
         }
         self.push_laid_math_vectors(
-            (origin_x, rel_top),
+            (origin_x, top_y),
             (laid.glyphs, laid.paths, laid.rects, laid.strokes),
         );
         self.glyph_boxes.push(SourceGlyphBox {
@@ -1308,46 +882,36 @@ impl<'a> LayoutBuilder<'a> {
             Vec<MathStrokeSegment>,
         ),
     ) {
-        let (origin_x, rel_top) = offset;
+        let (origin_x, top_y) = offset;
         let (glyphs, paths, rects, strokes) = vectors;
         for mut g in glyphs {
             g.x += origin_x;
-            g.y += rel_top;
+            g.y += top_y;
             self.math_glyphs.push(g);
         }
         for mut p in paths {
             p.x += origin_x;
-            p.y += rel_top;
+            p.y += top_y;
             self.math_paths.push(p);
         }
         for mut r in rects {
             r.x += origin_x;
-            r.y += rel_top;
+            r.y += top_y;
             self.math_rects.push(r);
         }
         for mut s in strokes {
             s.x0 += origin_x;
-            s.y0 += rel_top;
+            s.y0 += top_y;
             s.x1 += origin_x;
-            s.y1 += rel_top;
+            s.y1 += top_y;
             self.math_strokes.push(s);
-        }
-    }
-
-    fn wrap_if_needed(&mut self, next_w: f64) {
-        if self.style.sizing == TextSizing::AutoWidth {
-            return;
-        }
-        let right_edge = self.pad_x + self.inner_w;
-        if self.line.has_body_content && self.cursor_x + next_w > right_edge {
-            self.flush_line();
         }
     }
 
     #[expect(clippy::cast_precision_loss, reason = "trailing newline count in card")]
     fn finish(mut self, max_width: f64) -> CardLayout {
         self.flush_pending_text();
-        self.flush_active_block();
+        self.flush_parley_block();
         let trailing = count_trailing_blank_lines(self.source, self.last_content_end);
         if trailing > 0 {
             self.cursor_y += self.body_size() * PROSE_LINE_HEIGHT_EM * trailing as f64;
@@ -1392,13 +956,6 @@ impl<'a> LayoutBuilder<'a> {
             TextSizing::AutoHeight => max_width.max(content_width),
             TextSizing::Fixed => max_width.max(min_w),
         };
-        let needed_fallback_scripts = if self.use_parley {
-            self.needed_fallback_scripts
-        } else {
-            self.source
-                .chars()
-                .fold(0_u32, |mask, ch| mask | script_mask_for_char(ch))
-        };
         CardLayout {
             size_width,
             size_height: (max_y + self.pad_y).max(min_h),
@@ -1415,7 +972,7 @@ impl<'a> LayoutBuilder<'a> {
             math_paths: self.math_paths,
             math_rects: self.math_rects,
             math_strokes: self.math_strokes,
-            needed_fallback_scripts,
+            needed_fallback_scripts: self.needed_fallback_scripts,
         }
     }
 }

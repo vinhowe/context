@@ -214,10 +214,10 @@ fn mixed_ordered_bullet_and_task_lists_render_markers_without_collision() {
         );
     }
 
-    // Outer numbering resumes at `2.` on the exact same x column as `1.`.
+    // Outer numbering resumes at `2.` right-aligned to the exact same column as `1.`.
     let m1 = layout.runs.iter().find(|r| r.text == "1.").unwrap();
     let m2 = layout.runs.iter().find(|r| r.text == "2.").unwrap();
-    assert!((m1.x - m2.x).abs() < 1.5);
+    assert!(((m1.x + m1.width) - (m2.x + m2.width)).abs() < 0.5);
     assert!(m2.y > m1.y);
 }
 

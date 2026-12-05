@@ -2,7 +2,7 @@
 
 use crate::{CanvasClientCore, sanitize_oklch};
 use canvas_engine::MediaAssetStatus;
-use canvas_layout::{BuiltInMathLayouter, MathLayouter};
+use canvas_layout::{MathLayouter, RatexMathLayouter};
 use canvas_math::Vec2;
 use canvas_schema::{ConnectorCap, NodeId, TextAlign, TextFont, TextSizing};
 use canvas_sync::Utf16Splice;
@@ -104,7 +104,7 @@ impl CanvasClientCore {
 
     #[must_use]
     pub fn layout_math_json(latex: &str, display_mode: bool) -> String {
-        let layouter = BuiltInMathLayouter;
+        let layouter = RatexMathLayouter;
         serde_json::to_string(&layouter.layout_math(latex, display_mode))
             .unwrap_or_else(|_| "{}".to_owned())
     }

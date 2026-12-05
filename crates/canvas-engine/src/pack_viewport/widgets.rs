@@ -249,7 +249,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             (inner_w / body_font_w, max_lines),
             (
                 InlineRole::SansRegular,
-                self.env.fonts,
+                self.env.scene.layout,
                 &mut self.bufs.inline_cache,
             ),
         );
@@ -298,7 +298,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let badge_text_w = self
             .bufs
             .inline_cache
-            .get_or_shape("Widget", InlineRole::SansMedium, self.env.fonts)
+            .get_or_shape("Widget", InlineRole::SansMedium, self.env.scene.layout)
             .map_or(badge_font_px * 3.4, |l| l.width_per_px * badge_font_px);
         let badge_w = badge_text_w + badge_pad_x * 2.0;
         let icon_sz = 14.0;
@@ -397,7 +397,11 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let lines = wrap_inline_lines(
             &body_text,
             (inner_w / body_px, max_lines),
-            (body_role, self.env.fonts, &mut self.bufs.inline_cache),
+            (
+                body_role,
+                self.env.scene.layout,
+                &mut self.bufs.inline_cache,
+            ),
         );
         let mut y = (bounds.height - pad - lines.len() as f64 * line_step).max(body_top);
         let base_off = baseline_from_top_for_font(RunKind::Prose, voice, body_px);

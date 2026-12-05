@@ -1,9 +1,9 @@
 use super::inline_cache::{CanonicalGlyph, InlineRole, InlineTextCache};
 use super::{FrameBuffers, PackEnv, ViewportPacker};
-use crate::fonts::FontRegistry;
 use crate::frame::{
     DRAW_OP_FLOATS, DRAW_OP_GLYPH, FrameScratch, GLYPH_FLOATS_PER_INSTANCE, GlyphInstance,
 };
+use crate::geometry::LayoutHook;
 use crate::slug::{CachedSlugGlyph, SlugGlyphCache, SlugGlyphKey, coords_hash};
 use canvas_layout::FontBlobMap;
 use canvas_math::{LinearRgb, Vec2};
@@ -58,10 +58,10 @@ pub(super) struct InlineDraw<'a> {
 impl<T: TextCrdt> ViewportPacker<'_, T> {
     #[expect(clippy::cast_possible_truncation, reason = "GPU glyph f32")]
     pub(super) fn emit_inline_text(&mut self, draw: &InlineDraw<'_>) {
-        let Some(line) = self
-            .bufs
-            .inline_cache
-            .get_or_shape(draw.text, draw.role, self.env.fonts)
+        let Some(line) =
+            self.bufs
+                .inline_cache
+                .get_or_shape(draw.text, draw.role, self.env.scene.layout)
         else {
             return;
         };
@@ -82,7 +82,10 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         }
 
         let max_w = draw.max_width_world.unwrap_or(total_w);
-        let ellipsis = self.bufs.inline_cache.ellipsis(draw.role, self.env.fonts);
+        let ellipsis = self
+            .bufs
+            .inline_cache
+            .ellipsis(draw.role, self.env.scene.layout);
         let ell_w = ellipsis
             .as_ref()
             .map_or(0.0, |e| e.width_per_px * draw.font_world);
@@ -242,16 +245,16 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
 pub(super) fn wrap_inline_lines(
     text: &str,
     limits: (f64, usize),
-    shaper: (InlineRole, &FontRegistry, &mut InlineTextCache),
+    shaper: (InlineRole, Option<LayoutHook<'_>>, &mut InlineTextCache),
 ) -> Vec<String> {
     let (max_em, max_lines) = limits;
-    let (role, fonts, cache) = shaper;
+    let (role, layout, cache) = shaper;
     let trimmed = text.trim();
     if trimmed.is_empty() || max_lines == 0 {
         return Vec::new();
     }
     let full_w = cache
-        .get_or_shape(trimmed, role, fonts)
+        .get_or_shape(trimmed, role, layout)
         .map_or(trimmed.chars().count() as f64 * 0.55, |l| l.width_per_px);
     if full_w <= max_em || max_em <= 1.0 {
         return vec![trimmed.to_owned()];
@@ -265,7 +268,7 @@ pub(super) fn wrap_inline_lines(
             format!("{current} {word}")
         };
         let cw = cache
-            .get_or_shape(&candidate, role, fonts)
+            .get_or_shape(&candidate, role, layout)
             .map_or(candidate.chars().count() as f64 * 0.55, |l| l.width_per_px);
         if cw <= max_em || current.is_empty() {
             current = candidate;

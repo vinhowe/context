@@ -147,25 +147,22 @@ fn dimmed_stroke_preserves_z_order_between_opaque_strokes() {
 #[test]
 fn draw_ops_interleave_cards_and_ink_in_exact_z_order_and_respect_theme() {
     let mut engine = CanvasEngine::new(BoardId("z-interleave".to_owned()));
-    let _c1 = engine
+    engine
         .create_card(Rect::new(40.0, 40.0, 220.0, 120.0), "Bottom Card")
         .unwrap();
     engine.set_tool_mode(ToolMode::Ink);
     engine.handle_input(&InputEvent::PointerDown(sample(60.0, 60.0, 10)));
     engine.handle_input(&InputEvent::PointerMove(vec![sample(180.0, 120.0, 20)]));
     engine.handle_input(&InputEvent::PointerUp(sample(180.0, 120.0, 30)));
-    let _c2 = engine
+    engine
         .create_card(Rect::new(120.0, 80.0, 220.0, 120.0), "Top Card")
         .unwrap();
 
     engine.set_theme_dark(false);
     let frame = engine.prepare_frame(Vec2::new(800.0, 600.0));
-    let kinds: Vec<f32> = frame
-        .draw_ops
-        .chunks_exact(DRAW_OP_FLOATS)
-        .map(|c| c[0])
-        .collect();
-    assert_eq!(kinds, vec![DRAW_OP_RECT, DRAW_OP_INK, DRAW_OP_RECT]);
+    let (r, g, i) = (DRAW_OP_RECT, DRAW_OP_GLYPH, DRAW_OP_INK);
+    let ops = frame.draw_ops.chunks_exact(DRAW_OP_FLOATS).map(|c| c[0]);
+    assert!(ops.eq([r, g, i, r, g]));
     assert_eq!(frame.rect_count(), 2);
     // Light mode card surface is bright white (linear RGB ~ 1.0).
     assert!(frame.rect_floats[4] > 0.95);

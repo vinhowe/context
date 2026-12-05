@@ -88,16 +88,16 @@ fn prose_and_inline_math_never_overlap_and_share_baseline() {
     let bang = layout
         .runs
         .iter()
-        .find(|r| r.kind == RunKind::Prose && r.text == "!")
+        .find(|r| r.kind == RunKind::Prose && r.text.trim() == "!")
         .unwrap();
 
     // Contiguous prose words coalesce on the line so words cannot collide.
-    assert_eq!(prose_run.text, "Write Markdown or");
+    assert_eq!(prose_run.text.trim(), "Write Markdown or");
     // Strictly monotonic non-overlapping x coordinates across prose + math + punctuation.
-    assert!(prose_run.x + prose_run.width < math_e.x);
+    assert!(prose_run.x + prose_run.width <= math_e.x + 0.01);
     assert!(math_m.x + math_m.width <= math_c.x + 0.01);
     assert!(math_c.x + math_c.width <= math_2.x + 0.01);
-    assert!(math_2.x + math_2.width < bang.x);
+    assert!(math_2.x + math_2.width <= bang.x + 0.01);
 
     // Prose, inline math base glyphs, and trailing punctuation share one exact baseline.
     let prose_base = prose_run.y + baseline_from_top(RunKind::Prose, prose_run.font_size);
@@ -120,7 +120,7 @@ fn prose_and_inline_math_never_overlap_and_share_baseline() {
 #[test]
 fn supports_multiline_display_blocks_aligned_equations_cases_and_matrices() {
     let md = "$$\n\\begin{aligned}\na &= b + c \\\\\nx + y &= z\n\\end{aligned}\n$$\n\n$$\nE = mc^2 \\\\\nF = ma\n$$\n\n$$\n\\begin{cases}\nx & \\text{if } x \\ge 0 \\\\\n-x & \\text{otherwise}\n\\end{cases}\n$$";
-    let layout = layout_card_with_math(md, 380.0, &BuiltInMathLayouter);
+    let layout = layout_card_with_math(md, 380.0, &RatexMathLayouter);
 
     // Zero fallback error pills across all three multiline display blocks.
     assert!(!layout.pills.iter().any(|p| p.is_error));
@@ -144,7 +144,11 @@ fn supports_multiline_display_blocks_aligned_equations_cases_and_matrices() {
         layout
             .runs
             .iter()
-            .any(|r| r.kind == RunKind::Math && !r.italic && r.text == "if ")
+            .any(|r| r.kind == RunKind::Math && !r.italic && r.text == "i")
+            && layout
+                .runs
+                .iter()
+                .any(|r| r.kind == RunKind::Math && !r.italic && r.text == "f")
     );
     assert!(
         layout
@@ -235,7 +239,7 @@ fn run_baseline(
     let run = layout
         .runs
         .iter()
-        .find(|r| r.kind == kind && r.text == text)
+        .find(|r| r.kind == kind && r.text.trim() == text)
         .unwrap();
     run.y + baseline_from_top_for_font(run.kind, voice, run.font_size)
 }

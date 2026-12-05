@@ -185,7 +185,7 @@ impl<'a, T: TextCrdt> ViewportPacker<'a, T> {
         let text_w_px = self
             .bufs
             .inline_cache
-            .get_or_shape(name, InlineRole::SansMedium, self.env.fonts)
+            .get_or_shape(name, InlineRole::SansMedium, self.env.scene.layout)
             .map_or(name.chars().count() as f64 * 6.0, |l| {
                 l.width_per_px * PEER_PILL_FONT_PX
             });

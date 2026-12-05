@@ -6,13 +6,18 @@
 //! fallback families after the primary voice stack (so `wasm32` can also shape non-Latin scripts
 //! whenever extra fallback fonts are registered).
 
+use crate::font_assets::{
+    DEFAULT_FALLBACK_FAMILY, detect_font_script_mask, embedded_default_font_blob, is_math_font_key,
+    native_fallback_blobs, needed_scripts_in_parley_layout, register_fallback_blob_checked,
+    strip_ttf_suffix, voice_family_name, voice_font_override,
+};
 use crate::markdown::{
     LayoutPill, LayoutRule, LayoutRun, RunKind, SourceGlyphBox, ceil_char_boundary,
     floor_char_boundary,
 };
 use crate::math::{MathGlyphItem, MathLayout, MathPathItem, MathRectItem, MathStrokeSegment};
 use crate::metrics::{
-    FontSpec, PROSE_HALF_LEAD_EM, PROSE_LINE_HEIGHT_EM, baseline_from_top_for_font, measure_text,
+    FontSpec, PROSE_HALF_LEAD_EM, PROSE_LINE_HEIGHT_EM, baseline_from_top_for_font, measure_mono,
     optical_font_size, resolve_run_voice, voice_spec,
 };
 use canvas_math::Rect;
@@ -23,128 +28,9 @@ use parley::{
     InlineBox, InlineBoxKind, LayoutContext, LineHeight, PositionedLayoutItem, StyleProperty,
     VerticalAlign,
 };
-use ratex_font::FontId;
-use skrifa::{FontRef, MetadataProvider};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
-
-/// Bitmask flags for unfulfilled non-Latin / emoji script classes requiring fallback fonts.
-pub const FALLBACK_SCRIPT_CJK: u32 = 1 << 0;
-pub const FALLBACK_SCRIPT_ARABIC: u32 = 1 << 1;
-pub const FALLBACK_SCRIPT_EMOJI: u32 = 1 << 2;
-pub const FALLBACK_SCRIPT_OTHER_NON_LATIN: u32 = 1 << 3;
-pub const FALLBACK_SCRIPT_HEBREW: u32 = 1 << 4;
-pub const FALLBACK_SCRIPT_THAI: u32 = 1 << 5;
-pub const FALLBACK_SCRIPT_DEVANAGARI: u32 = 1 << 6;
-
-/// Classify a Unicode scalar into the fallback script bitmask (`0` for ASCII/Latin/punctuation/control).
-#[must_use]
-pub fn script_mask_for_char(ch: char) -> u32 {
-    if ch.is_ascii() || matches!(ch, '\u{200D}' | '\u{FE0E}' | '\u{FE0F}') {
-        return 0;
-    }
-    let cp = u32::from(ch);
-    if is_emoji_codepoint(cp) {
-        return FALLBACK_SCRIPT_EMOJI;
-    }
-    if is_cjk_codepoint(cp) {
-        return FALLBACK_SCRIPT_CJK;
-    }
-    match cp {
-        0x0600..=0x06FF | 0x0750..=0x077F | 0x0870..=0x08FF | 0xFB50..=0xFDFF | 0xFE70..=0xFEFF => {
-            FALLBACK_SCRIPT_ARABIC
-        }
-        0x0590..=0x05FF => FALLBACK_SCRIPT_HEBREW,
-        0x0E00..=0x0E7F => FALLBACK_SCRIPT_THAI,
-        0x0900..=0x097F => FALLBACK_SCRIPT_DEVANAGARI,
-        0x0370..=0x058F
-        | 0x0700..=0x074F
-        | 0x0780..=0x07BF
-        | 0x0980..=0x0DFF
-        | 0x0E80..=0x10FF
-        | 0x1200..=0x137F
-        | 0x1780..=0x17FF => FALLBACK_SCRIPT_OTHER_NON_LATIN,
-        _ => 0,
-    }
-}
-
-const fn is_emoji_codepoint(cp: u32) -> bool {
-    matches!(
-        cp,
-        0x1F300..=0x1F64F | 0x1F680..=0x1F6FF | 0x1F900..=0x1F9FF | 0x1FA70..=0x1FAFF
-            | 0x1F1E6..=0x1F1FF | 0x2600..=0x27BF | 0x231A..=0x23FA | 0x2B50 | 0x2B55
-            | 0x203C | 0x2049 | 0x2139 | 0x2194..=0x21AA | 0x25AA..=0x25FE
-            | 0x2934..=0x2935 | 0x3297 | 0x3299
-    )
-}
-
-const fn is_cjk_codepoint(cp: u32) -> bool {
-    matches!(
-        cp,
-        0x1100..=0x11FF | 0x2E80..=0x33FF | 0x3400..=0x4DBF | 0x4E00..=0x9FFF
-            | 0xA960..=0xA97F | 0xAC00..=0xD7FF | 0xF900..=0xFAFF | 0xFF01..=0xFFEF
-            | 0x20000..=0x2FFFF
-    )
-}
-
-/// Inspect a TrueType/OpenType font binary's `cmap` to determine which fallback script classes it covers.
-#[must_use]
-pub fn detect_font_script_mask(bytes: &[u8]) -> u32 {
-    let Ok(font) = FontRef::from_index(bytes, 0) else {
-        return 0;
-    };
-    let charmap = font.charmap();
-    let has = |ch: char| charmap.map(ch).is_some_and(|gid| gid.to_u32() != 0);
-    let mut mask = if has('中') || has('あ') || has('한') {
-        FALLBACK_SCRIPT_CJK
-    } else {
-        0
-    };
-    for (ch, bit) in [
-        ('م', FALLBACK_SCRIPT_ARABIC),
-        ('🚀', FALLBACK_SCRIPT_EMOJI),
-        ('Д', FALLBACK_SCRIPT_OTHER_NON_LATIN),
-        ('א', FALLBACK_SCRIPT_HEBREW),
-        ('ก', FALLBACK_SCRIPT_THAI),
-        ('अ', FALLBACK_SCRIPT_DEVANAGARI),
-    ] {
-        if has(ch) {
-            mask |= bit;
-        }
-    }
-    mask
-}
-
-/// Scan a shaped `parley::Layout` for `.notdef` (`glyph_id == 0`) clusters and return the bitmask
-/// of non-Latin / emoji scripts that lacked glyph coverage.
-#[must_use]
-pub fn needed_scripts_in_parley_layout(text: &str, layout: &parley::Layout<u32>) -> u32 {
-    let mut mask = 0_u32;
-    for line in layout.lines() {
-        for item in line.items() {
-            let PositionedLayoutItem::GlyphRun(gr) = item else {
-                continue;
-            };
-            let style_idx = gr.style_index();
-            for cluster in gr.run().visual_clusters() {
-                if cluster.style_index() != style_idx {
-                    continue;
-                }
-                if !cluster.glyphs().any(|g| g.id == 0) {
-                    continue;
-                }
-                let range = cluster.text_range();
-                if let Some(slice) = text.get(range.start..range.end) {
-                    for ch in slice.chars() {
-                        mask |= script_mask_for_char(ch);
-                    }
-                }
-            }
-        }
-    }
-    mask
-}
 
 /// Refcounted font blob table keyed by `fontique::Blob::id()` for system/fallback glyph lookup.
 #[derive(Clone, Default)]
@@ -336,122 +222,6 @@ impl fmt::Debug for ParleyShaper {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-static NATIVE_FALLBACK_BLOBS: std::sync::OnceLock<Vec<(String, Blob<u8>)>> =
-    std::sync::OnceLock::new();
-
-#[cfg(not(target_arch = "wasm32"))]
-#[must_use]
-pub fn native_fallback_blobs() -> &'static [(String, Blob<u8>)] {
-    NATIVE_FALLBACK_BLOBS
-        .get_or_init(|| {
-            const MANIFEST_VECTOR_EMOJI: &str = concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../assets/fallback-fonts/NotoEmoji-VariableFont_wght.ttf"
-            );
-            const MANIFEST_ARABIC: &str = concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../assets/fallback-fonts/NotoSansArabic-Regular.ttf"
-            );
-            const MANIFEST_CJK: &str = concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../assets/fallback-fonts/DroidSansFallbackFull.ttf"
-            );
-            const SCRIPT_GROUPS: &[&[&str]] = &[
-                &[
-                    "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
-                    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-                    "/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc",
-                    "/usr/share/fonts/noto-cjk/NotoSerifCJK-Regular.ttc",
-                    "/System/Library/Fonts/PingFang.ttc",
-                    "/System/Library/Fonts/STHeiti Medium.ttc",
-                    "/System/Library/Fonts/Hiragino Sans GB.ttc",
-                    "assets/fallback-fonts/DroidSansFallbackFull.ttf",
-                    "../../assets/fallback-fonts/DroidSansFallbackFull.ttf",
-                    MANIFEST_CJK,
-                ],
-                &[
-                    "/usr/share/fonts/noto/NotoSansArabic-Regular.ttf",
-                    "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
-                    "/usr/share/fonts/google-noto/NotoSansArabic-Regular.ttf",
-                    "/System/Library/Fonts/Core/GeezaPro.ttc",
-                    "/System/Library/Fonts/GeezaPro.ttc",
-                    "/System/Library/Fonts/Supplemental/Damascus.ttc",
-                    "assets/fallback-fonts/NotoSansArabic-Regular.ttf",
-                    "../../assets/fallback-fonts/NotoSansArabic-Regular.ttf",
-                    MANIFEST_ARABIC,
-                ],
-                &[
-                    "/usr/share/fonts/TTF/DejaVuSans.ttf",
-                    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-                    "/usr/share/fonts/noto/NotoSans-Regular.ttf",
-                    "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-                    "/System/Library/Fonts/Helvetica.ttc",
-                ],
-                &[
-                    "assets/fallback-fonts/NotoEmoji-VariableFont_wght.ttf",
-                    "../../assets/fallback-fonts/NotoEmoji-VariableFont_wght.ttf",
-                    MANIFEST_VECTOR_EMOJI,
-                ],
-            ];
-            let mut out = Vec::new();
-            for candidates in SCRIPT_GROUPS {
-                for path in *candidates {
-                    if let Ok(bytes) = std::fs::read(path)
-                        && !bytes.is_empty()
-                    {
-                        out.push(((*path).to_owned(), Blob::new(std::sync::Arc::new(bytes))));
-                        break;
-                    }
-                }
-            }
-            out
-        })
-        .as_slice()
-}
-
-#[cfg(target_arch = "wasm32")]
-#[must_use]
-pub fn native_fallback_blobs() -> &'static [(String, Blob<u8>)] {
-    &[]
-}
-
-/// Register one extra/fallback font blob into `collection` and append its family name(s) to `fallbacks`.
-pub fn register_fallback_blob_into(
-    collection: &mut Collection,
-    fallbacks: &mut Vec<String>,
-    key: &str,
-    blob: Blob<u8>,
-) {
-    let _ = register_fallback_blob_checked(collection, fallbacks, key, blob);
-}
-
-fn register_fallback_blob_checked(
-    collection: &mut Collection,
-    fallbacks: &mut Vec<String>,
-    key: &str,
-    blob: Blob<u8>,
-) -> bool {
-    let is_emoji = key.to_ascii_lowercase().contains("emoji")
-        || (detect_font_script_mask(blob.data()) & FALLBACK_SCRIPT_EMOJI) != 0;
-    let added = collection.register_fonts(blob, None);
-    if added.is_empty() {
-        return false;
-    }
-    for (fid, _) in &added {
-        if is_emoji {
-            collection.append_generic_families(parley::GenericFamily::Emoji, [*fid].into_iter());
-        }
-        if let Some(name) = collection.family_name(*fid) {
-            let owned = name.to_owned();
-            if !fallbacks.contains(&owned) {
-                fallbacks.push(owned);
-            }
-        }
-    }
-    true
-}
-
 impl ParleyShaper {
     #[must_use]
     pub fn new() -> Self {
@@ -473,8 +243,19 @@ impl ParleyShaper {
             registered_fallback_scripts: 0,
             needed_fallback_scripts: 0,
         };
+        shaper.register_embedded_default_font();
         shaper.register_native_fallback_fonts();
         shaper
+    }
+
+    fn register_embedded_default_font(&mut self) {
+        let _ = self.font_cx.collection.register_fonts(
+            embedded_default_font_blob(),
+            Some(FontInfoOverride {
+                family_name: Some(DEFAULT_FALLBACK_FAMILY),
+                ..Default::default()
+            }),
+        );
     }
 
     /// Bitmask of non-Latin / emoji script classes that hit `.notdef` during shaping
@@ -491,8 +272,11 @@ impl ParleyShaper {
 
     fn sync_extra_fallback_families(&mut self) {
         let mut fallbacks: Vec<FontFamilyName<'static>> = Vec::with_capacity(
-            self.registered_extra_families.len() + self.native_fallback_families.len(),
+            1 + self.registered_extra_families.len() + self.native_fallback_families.len(),
         );
+        fallbacks.push(FontFamilyName::Named(Cow::Borrowed(
+            DEFAULT_FALLBACK_FAMILY,
+        )));
         let all = self
             .registered_extra_families
             .iter()
@@ -505,13 +289,11 @@ impl ParleyShaper {
         }
         for (voice, slot) in ALL_VOICES.iter().zip(&mut self.voice_families) {
             slot.clear();
-            if !fallbacks.is_empty() {
-                slot.reserve(1 + fallbacks.len());
-                slot.push(FontFamilyName::Named(Cow::Borrowed(voice_family_name(
-                    *voice,
-                ))));
-                slot.extend(fallbacks.iter().cloned());
-            }
+            slot.reserve(1 + fallbacks.len());
+            slot.push(FontFamilyName::Named(Cow::Borrowed(voice_family_name(
+                *voice,
+            ))));
+            slot.extend(fallbacks.iter().cloned());
         }
     }
 
@@ -540,6 +322,7 @@ impl ParleyShaper {
         self.voice_families.iter_mut().for_each(Vec::clear);
         self.registered_fallback_scripts = 0;
         self.needed_fallback_scripts = 0;
+        self.register_embedded_default_font();
         for (key, blob) in entries {
             let _ = self.register_voice_blob(key, blob);
         }
@@ -589,30 +372,29 @@ impl ParleyShaper {
                 .is_some()
     }
 
-    /// Return `true` if all voices needed for `style` (including heading fallback to Sans) are registered.
-    pub fn ready_for_style(&mut self, style: CardStyle) -> bool {
-        if self.registered_voice_blobs == 0 {
-            return false;
-        }
-        let prose_ok = self.has_voice(style.font);
-        let heading_voice = resolve_run_voice(RunKind::Heading, style.font);
-        let heading_ok = self.has_voice(heading_voice);
-        prose_ok && heading_ok
-    }
-
-    /// Shape a standalone string (e.g. list bullet `"•"` or fallback pill text) at `(origin_x, baseline_y)`.
-    pub fn shape_inline_fragment(
+    /// Shape a standalone single-line label at `unit_px` (returning width, glyphs, blobs, and
+    /// missing fallback scripts) when `voice` is registered. Used by GPU inline chrome labels.
+    pub fn shape_inline_label(
         &mut self,
         text: &str,
-        spec: FontSpec,
-        origin: (f64, f64),
-    ) -> Option<(f64, Vec<ShapedGlyph>)> {
-        let mut ignored = FontBlobMap::default();
-        self.shape_inline_fragment_with_blobs(text, spec, origin, &mut ignored)
+        voice: TextFont,
+        weight: u16,
+        unit_px: f64,
+    ) -> Option<(f64, Vec<ShapedGlyph>, FontBlobMap, u32)> {
+        if text.is_empty() || !self.has_voice(voice) {
+            return None;
+        }
+        let mut blobs = FontBlobMap::default();
+        let (w, glyphs, missing) = self.shape_line_raw(
+            text,
+            (voice, unit_px, FontWeight::new(f32::from(weight)), false),
+            (RunKind::Prose, (0.0, 0.0)),
+            &mut blobs,
+        )?;
+        Some((w, glyphs, blobs, missing))
     }
 
     /// Shape a standalone string and record all referenced `Blob<u8>`s (including fallback fonts).
-    #[expect(clippy::cast_possible_truncation, reason = "parley uses f32 sizes")]
     pub fn shape_inline_fragment_with_blobs(
         &mut self,
         text: &str,
@@ -620,17 +402,31 @@ impl ParleyShaper {
         origin: (f64, f64),
         blobs: &mut FontBlobMap,
     ) -> Option<(f64, Vec<ShapedGlyph>)> {
-        let FontSpec {
-            kind,
-            font: voice,
-            font_size,
-            bold,
-            italic,
-        } = spec;
-        if text.is_empty() || !self.has_voice(voice) {
+        if text.is_empty() {
             return None;
         }
-        let resolved = resolve_run_voice(kind, voice);
+        let resolved = resolve_run_voice(spec.kind, spec.font);
+        let weight = weight_for(resolved, spec.bold);
+        let (w, glyphs, missing) = self.shape_line_raw(
+            text,
+            (resolved, spec.font_size, weight, spec.italic),
+            (spec.kind, origin),
+            blobs,
+        )?;
+        self.needed_fallback_scripts |= missing;
+        Some((w, glyphs))
+    }
+
+    #[expect(clippy::cast_possible_truncation, reason = "parley uses f32 sizes")]
+    fn shape_line_raw(
+        &mut self,
+        text: &str,
+        style: (TextFont, f64, FontWeight, bool),
+        emit: (RunKind, (f64, f64)),
+        blobs: &mut FontBlobMap,
+    ) -> Option<(f64, Vec<ShapedGlyph>, u32)> {
+        let (resolved, font_size, weight, italic) = style;
+        let (kind, origin) = emit;
         let opt_px = optical_font_size(resolved, font_size) as f32;
         let family = voice_font_family(resolved, &self.voice_families);
         let mut builder = self
@@ -638,7 +434,7 @@ impl ParleyShaper {
             .ranged_builder(&mut self.font_cx, text, 1.0, false);
         builder.push_default(StyleProperty::FontFamily(family));
         builder.push_default(StyleProperty::FontSize(opt_px));
-        builder.push_default(StyleProperty::FontWeight(weight_for(resolved, bold)));
+        builder.push_default(StyleProperty::FontWeight(weight));
         builder.push_default(StyleProperty::FontStyle(if italic {
             FontStyle::Italic
         } else {
@@ -651,8 +447,6 @@ impl ParleyShaper {
         layout.break_all_lines(None);
         let missing =
             needed_scripts_in_parley_layout(text, &layout) & !self.registered_fallback_scripts;
-        self.needed_fallback_scripts |= missing;
-
         let line = layout.lines().next()?;
         let line_base = f64::from(line.metrics().baseline);
         let mut out = Vec::with_capacity(text.len());
@@ -682,7 +476,7 @@ impl ParleyShaper {
                 }
             }
         }
-        Some((f64::from(layout.width()), out))
+        Some((f64::from(layout.width()), out, missing))
     }
 
     /// Shape a Markdown paragraph / heading / list item via `parley` with inline math & inline code.
@@ -734,6 +528,13 @@ impl ParleyShaper {
             };
         }
 
+        let mut effective_params = params;
+        if let Some(marker) = params.marker {
+            let marker_right = self.measure_list_marker_right_edge(marker, params);
+            let min_indent = marker_right + 4.0 - params.pad_x;
+            effective_params.indent = effective_params.indent.max(min_indent);
+        }
+
         let layout = self.build_parley_layout(
             &PreparedBuildInput {
                 parley_text: &parley_text,
@@ -742,7 +543,7 @@ impl ParleyShaper {
                 default_nominal,
                 default_kind,
             },
-            params,
+            effective_params,
         );
         let para_needed = needed_scripts_in_parley_layout(&parley_text, &layout)
             & !self.registered_fallback_scripts;
@@ -757,7 +558,7 @@ impl ParleyShaper {
                 parley_text: &parley_text,
                 spans: &spans,
                 inline_boxes: &mut inline_boxes,
-                params,
+                params: effective_params,
             },
             out,
         );
@@ -896,11 +697,7 @@ impl ParleyShaper {
         ) {
             (w, glyphs, blobs)
         } else {
-            (
-                measure_text(code, RunKind::Code, font_size, false, false),
-                Vec::new(),
-                blobs,
-            )
+            (measure_mono(code, font_size), Vec::new(), blobs)
         }
     }
 
@@ -957,6 +754,34 @@ impl ParleyShaper {
         layout
     }
 
+    fn measure_list_marker_right_edge(
+        &mut self,
+        marker: (&str, f64),
+        params: BlockShapeParams<'_>,
+    ) -> f64 {
+        let (marker_text, parent_indent) = marker;
+        if marker_text == "•" {
+            return params.pad_x + params.indent - 4.0;
+        }
+        let spec = FontSpec {
+            kind: RunKind::Prose,
+            font: params.style.font,
+            font_size: params.base_font_size,
+            bold: false,
+            italic: false,
+        };
+        let mut ignored = FontBlobMap::default();
+        let marker_w = self
+            .shape_inline_fragment_with_blobs(marker_text, spec, (0.0, 0.0), &mut ignored)
+            .map_or_else(
+                || measure_mono(marker_text, params.base_font_size),
+                |(w, _)| w,
+            );
+        let gap = 4.0;
+        let x = (params.pad_x + params.indent - marker_w - gap).max(params.pad_x + parent_indent);
+        x + marker_w
+    }
+
     fn emit_list_marker(
         &mut self,
         marker: (&str, f64),
@@ -984,10 +809,9 @@ impl ParleyShaper {
         let marker_w = if marker_text == "•" {
             8.0
         } else {
-            shaped.as_ref().map_or_else(
-                || crate::metrics::measure_text_styled(marker_text, spec),
-                |(w, _)| *w,
-            )
+            shaped
+                .as_ref()
+                .map_or_else(|| measure_mono(marker_text, body_size), |(w, _)| *w)
         };
         let gap = 4.0;
         let x = if marker_text == "•" {
@@ -1206,6 +1030,11 @@ fn emit_parley_lines(
     for (line_idx, line) in input.layout.lines().enumerate() {
         let metrics = line.metrics();
         let line_baseline_y = para_top + f64::from(metrics.baseline);
+        let visual_advance = (metrics.advance - metrics.hanging_advance).max(0.0);
+        let line_right = origin_x
+            + f64::from(metrics.offset)
+            + f64::from(metrics.inline_min_coord)
+            + f64::from(visual_advance);
 
         if line_idx == 0
             && let Some(marker) = params.marker
@@ -1220,7 +1049,7 @@ fn emit_parley_lines(
                     emit_glyph_run(
                         &gr,
                         (input.source, input.parley_text, input.spans),
-                        (origin_x, para_top, line_baseline_y),
+                        (origin_x, para_top, line_baseline_y, line_right),
                         params.style.font,
                         &mut target,
                     );
@@ -1253,10 +1082,6 @@ fn emit_parley_lines(
             }
         }
 
-        let line_right = origin_x
-            + f64::from(metrics.offset)
-            + f64::from(metrics.inline_min_coord)
-            + f64::from(metrics.advance);
         max_right_x = max_right_x.max(line_right);
         next_y = next_y.max(para_top + f64::from(metrics.block_max_coord));
     }
@@ -1280,12 +1105,12 @@ fn emit_parley_lines(
 fn emit_glyph_run(
     gr: &parley::GlyphRun<'_, u32>,
     source: (&str, &str, &[SpanRecord]),
-    coords: (f64, f64, f64),
+    coords: (f64, f64, f64, f64),
     voice: TextFont,
     target: &mut EmitTarget<'_, '_>,
 ) {
     let (orig_source, parley_text, spans) = source;
-    let (origin_x, line_top, line_baseline_y) = coords;
+    let (origin_x, line_top, line_baseline_y, line_right) = coords;
     let span_idx = usize::try_from(gr.style().brush).unwrap_or(0);
     let span = spans.get(span_idx);
     let kind = span.map_or(RunKind::Prose, |s| s.kind);
@@ -1334,7 +1159,7 @@ fn emit_glyph_run(
 
     let base = baseline_from_top_for_font(kind, voice, nominal_size);
     let run_x = origin_x + f64::from(gr.offset());
-    let run_w = f64::from(gr.advance());
+    let run_w = f64::from(gr.advance()).min((line_right - run_x).max(0.0));
     let trimmed_end = sub_start.saturating_add(trimmed.len()).min(sub_end);
     let (byte_start, byte_end) = map_range_to_orig(orig_source, span, sub_start, trimmed_end);
 
@@ -1644,12 +1469,6 @@ fn map_range_to_orig(
     (bs, be)
 }
 
-/// Canonical `fontique` family name for a [`TextFont`] voice.
-#[must_use]
-pub const fn voice_family_name(voice: TextFont) -> &'static str {
-    voice_spec(voice).family
-}
-
 fn weight_for(voice: TextFont, bold: bool) -> FontWeight {
     if !bold {
         return FontWeight::NORMAL;
@@ -1662,84 +1481,4 @@ fn tracking_px(kind: RunKind, voice: TextFont, nominal_size: f64) -> f64 {
         return 0.0;
     }
     voice_spec(voice).heading_tracking_em * nominal_size
-}
-
-/// Strip `.ttf` or `.TTF` extension if present.
-#[must_use]
-pub fn strip_ttf_suffix(key: &str) -> &str {
-    key.strip_suffix(".ttf")
-        .or_else(|| key.strip_suffix(".TTF"))
-        .unwrap_or(key)
-}
-
-/// Return `true` if `stem` corresponds to a bundled `KaTeX_*` math font (kept separate from prose).
-#[must_use]
-pub fn is_math_font_key(stem: &str) -> bool {
-    let clean = strip_ttf_suffix(stem);
-    if clean.starts_with("KaTeX_") {
-        return true;
-    }
-    matches!(
-        FontId::parse(clean),
-        Some(fid) if !matches!(
-            fid,
-            FontId::CjkRegular | FontId::CjkFallback | FontId::EmojiFallback
-        )
-    )
-}
-
-/// Explicit `fontique` metadata override for the 14 bundled voice `.ttf` files.
-#[must_use]
-pub fn voice_font_override(stem: &str) -> Option<FontInfoOverride<'static>> {
-    const W4: Option<FontWeight> = Some(FontWeight::NORMAL);
-    const W6: Option<FontWeight> = Some(FontWeight::SEMI_BOLD);
-    const W7: Option<FontWeight> = Some(FontWeight::BOLD);
-    const N: FontStyle = FontStyle::Normal;
-    const I: FontStyle = FontStyle::Italic;
-    const O: FontStyle = FontStyle::Oblique(None);
-    const TABLE: &[(&str, &str, Option<FontWeight>, FontStyle)] = &[
-        ("dm-sans-latin-wght-normal", "DM Sans", None, N),
-        ("dm-sans-latin-wght-italic", "DM Sans", None, I),
-        (
-            "source-serif-pro-latin-400-normal",
-            "Source Serif Pro",
-            W4,
-            N,
-        ),
-        (
-            "source-serif-pro-latin-400-italic",
-            "Source Serif Pro",
-            W4,
-            I,
-        ),
-        (
-            "source-serif-pro-latin-600-normal",
-            "Source Serif Pro",
-            W6,
-            N,
-        ),
-        (
-            "source-serif-pro-latin-600-italic",
-            "Source Serif Pro",
-            W6,
-            I,
-        ),
-        ("ibm-plex-mono-latin-400-normal", "IBM Plex Mono", W4, N),
-        ("ibm-plex-mono-latin-400-italic", "IBM Plex Mono", W4, I),
-        ("ibm-plex-mono-latin-600-normal", "IBM Plex Mono", W6, N),
-        ("ibm-plex-mono-latin-600-italic", "IBM Plex Mono", W6, I),
-        ("comic-relief-latin-400-normal", "Comic Relief", W4, N),
-        ("comic-relief-latin-700-normal", "Comic Relief", W7, N),
-        ("allovariablefriendly", "Allo", None, N),
-        ("allo-oblique", "Allo", None, O),
-    ];
-    let clean = strip_ttf_suffix(stem);
-    TABLE.iter().find_map(|&(key, family, weight, style)| {
-        clean.eq_ignore_ascii_case(key).then_some(FontInfoOverride {
-            family_name: Some(family),
-            weight,
-            style: Some(style),
-            ..Default::default()
-        })
-    })
 }
