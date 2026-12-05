@@ -30,9 +30,8 @@
 //   node scripts/check-invariants.ts [files...]  repo checks + changed working-tree files vs HEAD
 //   node scripts/check-invariants.ts --staged    repo checks + staged files vs HEAD (pre-commit hook)
 //   node scripts/check-invariants.ts --all       report every finding across the repo
-import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { extname, join, relative, resolve } from "node:path";
+import { existsSync, readdirSync } from "node:fs";
+import { extname, join, resolve } from "node:path";
 import {
   type AgentContextFile,
   checkAgentContextBudget,
@@ -43,6 +42,17 @@ import {
   parseCatalogKeys,
 } from "./invariants-repo-rules.ts";
 import { type InvariantProblem, lintInvariantFile } from "./invariants-rules.ts";
+import {
+  changedFiles,
+  type CheckMode,
+  git,
+  parseCheckMode,
+  pathsFor,
+  ratchetFindings,
+  readDisk,
+  readGitRef,
+  runRatchetedCheck,
+} from "./lib/check-git.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const EXTENSIONS = new Set([".ts", ".mts", ".cts", ".svelte", ".rs", ".swift"]);
@@ -83,78 +93,19 @@ const SKIP = [
   /^scripts\/invariants-svelte-rules\.ts$/,
 ];
 
-const git = (...args: string[]): string =>
-  execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "ignore"] });
-
 function wanted(path: string): boolean {
   return EXTENSIONS.has(extname(path)) && !SKIP.some((re) => re.test(path));
 }
 
-function readIndex(path: string): string | null {
-  try {
-    return git("show", `:${path}`);
-  } catch {
-    return null;
-  }
-}
-
-function readRef(ref: string, path: string): string | null {
-  try {
-    return git("show", `${ref}:${path}`);
-  } catch {
-    return null;
-  }
-}
-
-function baselineRefs(): string[] {
-  try {
-    git("rev-parse", "--verify", "-q", "MERGE_HEAD");
-    return ["HEAD", "MERGE_HEAD"];
-  } catch {
-    return ["HEAD"];
-  }
-}
-
-const readDisk = (path: string): string | null =>
-  existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : null;
+const readFileForMode = (path: string, mode: CheckMode): string | null =>
+  (mode === "staged" ? readGitRef(ROOT, `:${path}`) : null) ?? readDisk(ROOT, path);
 
 /** Keep only ratcheted violations that exceed HEAD's count for `(file, rule, subject)`. */
 export function ratchetInvariants(
   before: readonly InvariantProblem[],
   after: readonly InvariantProblem[],
 ): InvariantProblem[] {
-  const key = (p: InvariantProblem) => `${p.file}\0${p.rule}\0${p.subject}`;
-  const budget = new Map<string, number>();
-  for (const p of before) budget.set(key(p), (budget.get(key(p)) ?? 0) + 1);
-  return after.filter((p) => {
-    if (ALWAYS_CLEAN_RULES.has(p.rule)) return true;
-    const left = budget.get(key(p)) ?? 0;
-    if (left > 0) {
-      budget.set(key(p), left - 1);
-      return false;
-    }
-    return true;
-  });
-}
-
-type Mode = "all" | "staged" | "files";
-
-function changedFiles(): string[] {
-  const tracked = git("diff", "--name-only", "HEAD").split("\n");
-  const untracked = git("ls-files", "--others", "--exclude-standard").split("\n");
-  return [...tracked, ...untracked].filter(Boolean);
-}
-
-function pathsFor(mode: Mode, args: string[]): string[] {
-  const raw =
-    mode === "all"
-      ? git("ls-files").split("\n")
-      : mode === "staged"
-        ? git("diff", "--cached", "--name-only", "--diff-filter=ACMR").split("\n")
-        : args.length
-          ? args.map((a) => relative(ROOT, resolve(a)))
-          : changedFiles();
-  return raw.filter((p) => p && !p.startsWith("..") && wanted(p));
+  return ratchetFindings(before, after, ALWAYS_CLEAN_RULES);
 }
 
 function isActiveDocFile(path: string): boolean {
@@ -164,11 +115,11 @@ function isActiveDocFile(path: string): boolean {
   return /^(?:apps|packages)\/[^/]+\/(?:CLAUDE|DESIGN|README)\.md$/.test(path);
 }
 
-function runDocPathChecks(tracked: readonly string[], mode: Mode): InvariantProblem[] {
+function runDocPathChecks(tracked: readonly string[], mode: CheckMode): InvariantProblem[] {
   const out: InvariantProblem[] = [];
   const pathExists = (relPath: string): boolean => existsSync(join(ROOT, relPath));
   for (const path of tracked.filter(isActiveDocFile)) {
-    const text = (mode === "staged" ? readIndex(path) : null) ?? readDisk(path);
+    const text = readFileForMode(path, mode);
     if (text !== null) out.push(...checkDocPaths(path, text, pathExists));
   }
   return out;
@@ -179,22 +130,22 @@ function isAgentContextFile(path: string): boolean {
   return /^(?:apps|packages|crates|hub)\/[^/]+\/(?:AGENTS|CLAUDE)\.md$/.test(path);
 }
 
-function runAgentContextBudget(tracked: readonly string[], mode: Mode): InvariantProblem[] {
+function runAgentContextBudget(tracked: readonly string[], mode: CheckMode): InvariantProblem[] {
   const candidates = new Set(tracked.filter(isAgentContextFile));
   if (mode !== "staged") {
-    for (const p of changedFiles().filter(isAgentContextFile)) candidates.add(p);
+    for (const p of changedFiles(ROOT).filter(isAgentContextFile)) candidates.add(p);
   }
   const files: AgentContextFile[] = [];
   for (const path of candidates) {
-    const text = (mode === "staged" ? readIndex(path) : null) ?? readDisk(path);
+    const text = readFileForMode(path, mode);
     if (text !== null) files.push({ path, bytes: Buffer.byteLength(text, "utf8") });
   }
   return checkAgentContextBudget(files);
 }
 
-function runRepoWideChecks(mode: Mode): InvariantProblem[] {
+function runRepoWideChecks(mode: CheckMode): InvariantProblem[] {
   const out: InvariantProblem[] = [];
-  const tracked = git("ls-files").split("\n").filter(Boolean);
+  const tracked = git(ROOT, "ls-files").split("\n").filter(Boolean);
   out.push(...checkCaseCollisions(tracked));
   out.push(...runDocPathChecks(tracked, mode));
   out.push(...runAgentContextBudget(tracked, mode));
@@ -212,8 +163,7 @@ function runRepoWideChecks(mode: Mode): InvariantProblem[] {
     out.push(...checkAgentsUiPrimitives(entries, relUiDir));
   }
 
-  const readNow = mode === "staged" ? readIndex : readDisk;
-  const catalogText = readNow("copy/catalog.toml") ?? readDisk("copy/catalog.toml") ?? "";
+  const catalogText = readFileForMode("copy/catalog.toml", mode) ?? "";
   const catalogKeys = parseCatalogKeys(catalogText);
   const copyCandidates = tracked.filter(
     (p) =>
@@ -221,42 +171,33 @@ function runRepoWideChecks(mode: Mode): InvariantProblem[] {
       (p.startsWith("apps/canvas-ipad/Sources/") && p.endsWith(".swift")),
   );
   for (const path of copyCandidates) {
-    const text = (mode === "staged" ? readIndex(path) : null) ?? readDisk(path);
+    const text = readFileForMode(path, mode);
     if (text !== null) out.push(...checkCopyCatalogRefs(path, text, catalogKeys));
   }
   return out;
 }
 
-function check(mode: Mode, args: string[]): InvariantProblem[] {
+function check(mode: CheckMode, args: string[]): InvariantProblem[] {
   const out = runRepoWideChecks(mode);
-  const paths = pathsFor(mode, args);
-  const readNow = mode === "staged" ? readIndex : readDisk;
-  const refs = mode === "all" ? [] : baselineRefs();
-  for (const path of paths) {
-    const afterText = readNow(path);
-    if (afterText === null) continue;
-    const after = lintInvariantFile(path, afterText);
-    if (mode === "all") {
-      out.push(...after);
-      continue;
-    }
-    let remaining = after;
-    for (const ref of refs) {
-      const beforeText = readRef(ref, path);
-      if (beforeText !== null) remaining = ratchetInvariants(lintInvariantFile(path, beforeText), remaining);
-    }
-    out.push(...remaining);
-  }
+  out.push(
+    ...runRatchetedCheck({
+      root: ROOT,
+      mode,
+      paths: pathsFor(ROOT, mode, args, wanted),
+      lint: lintInvariantFile,
+      alwaysClean: ALWAYS_CLEAN_RULES,
+    }),
+  );
   return out.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 }
 
-function formatProblems(found: readonly InvariantProblem[], mode: Mode): string {
+function formatProblems(found: readonly InvariantProblem[], mode: CheckMode): string {
   const lead = mode === "all" ? `${found.length} invariant lint findings:` : `${found.length} invariant violation(s):`;
   return [lead, ...found.map((p) => `  ${p.file}:${p.line}  ${p.rule}  ${p.message}`)].join("\n");
 }
 
 function main(argv: string[]): number {
-  const mode: Mode = argv.includes("--all") ? "all" : argv.includes("--staged") ? "staged" : "files";
+  const mode = parseCheckMode(argv);
   const found = check(
     mode,
     argv.filter((a) => !a.startsWith("--")),

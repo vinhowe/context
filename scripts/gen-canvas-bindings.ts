@@ -1,17 +1,12 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 import { emitSwiftDtos, emitTsDtos, loadDtoManifest } from "./bindings-emit-dtos.ts";
 import { emitCHeader, emitFfiRust } from "./bindings-emit-ffi.ts";
 import { emitSwiftFFI } from "./bindings-emit-swift.ts";
 import { emitWasmRust, emitWebDts } from "./bindings-emit-wasm.ts";
 import { loadBindingsManifest } from "./bindings-spec.ts";
+import { type GeneratedFile, runGeneratedCli, syncGeneratedFiles } from "./lib/sync-generated.ts";
 
-export interface GeneratedTarget {
-  readonly relPath: string;
-  readonly content: string;
-}
-
-export function generateAllBindings(repoRoot: string): readonly GeneratedTarget[] {
+export function generateAllBindings(repoRoot: string): readonly GeneratedFile[] {
   const manifest = loadBindingsManifest(repoRoot);
   const dtos = loadDtoManifest(repoRoot);
   const coreDtos = dtos.groups.core;
@@ -33,30 +28,16 @@ export function generateAllBindings(repoRoot: string): readonly GeneratedTarget[
 }
 
 export function checkOrWriteBindings(repoRoot: string, checkOnly: boolean): string[] {
-  const targets = generateAllBindings(repoRoot);
-  const drifted: string[] = [];
-  for (const target of targets) {
-    const abs = resolve(repoRoot, target.relPath);
-    const current = existsSync(abs) ? readFileSync(abs, "utf8") : null;
-    if (current === target.content) continue;
-    drifted.push(target.relPath);
-    if (!checkOnly) {
-      mkdirSync(dirname(abs), { recursive: true });
-      writeFileSync(abs, target.content, "utf8");
-    }
-  }
-  return drifted;
+  return syncGeneratedFiles(repoRoot, generateAllBindings(repoRoot), checkOnly);
 }
 
 if (process.argv[1] === import.meta.filename) {
-  const repoRoot = resolve(import.meta.dirname, "..");
-  const checkOnly = process.argv.includes("--check");
-  const drifted = checkOrWriteBindings(repoRoot, checkOnly);
-  if (checkOnly && drifted.length > 0) {
-    console.error(
-      `Canvas bindings out of date (${drifted.length}):\n  ${drifted.join("\n  ")}\nRun: node scripts/gen-canvas-bindings.ts`,
-    );
-    process.exit(1);
-  }
-  console.log(checkOnly ? "Canvas bindings up to date." : `Generated ${drifted.length} updated binding file(s).`);
+  const root = resolve(import.meta.dirname, "..");
+  process.exitCode = runGeneratedCli({
+    root,
+    files: generateAllBindings(root),
+    checkOnly: process.argv.includes("--check"),
+    label: "Canvas bindings",
+    runCmd: "node scripts/gen-canvas-bindings.ts",
+  });
 }

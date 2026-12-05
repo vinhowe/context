@@ -17,6 +17,15 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { runSizeHook } from "./check-size-hook.ts";
+import {
+  type CheckMode,
+  git as gitAt,
+  hasMergeHead,
+  parseCheckMode,
+  pathsFor,
+  readDisk,
+  readGitRef,
+} from "./lib/check-git.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OXLINT = join(ROOT, "node_modules/.bin/oxlint");
@@ -47,8 +56,7 @@ interface Problem {
   message: string;
 }
 
-const git = (...args: string[]): string =>
-  execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "ignore"] });
+const git = (...args: string[]): string => gitAt(ROOT, ...args);
 
 export function wanted(path: string): boolean {
   return COUNTED.has(extname(path)) && !SKIP.some((re) => re.test(path));
@@ -212,15 +220,6 @@ function refBlobs(paths: string[], ref: string): Map<string, string> {
   return blobs;
 }
 
-function hasMergeHead(): boolean {
-  try {
-    git("rev-parse", "--verify", "-q", "MERGE_HEAD");
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 const cacheFile = (blob: string, path: string) => join(CACHE, `${FINGERPRINT}-${blob}${extname(path)}.json`);
 
 function cached(blob: string, path: string): Problem[] | null {
@@ -240,14 +239,6 @@ function remember(blob: string, path: string, found: Problem[]): void {
     /* a cache, nothing more */
   }
 }
-const fromIndex = (p: string): string | null => {
-  try {
-    return git("show", `:${p}`);
-  } catch {
-    return null;
-  }
-};
-const fromDisk = (p: string): string | null => (existsSync(join(ROOT, p)) ? readFileSync(join(ROOT, p), "utf8") : null);
 
 /** What's new or worse than before: per file, rule and subject, compare the worst value. */
 export function ratchet(before: Problem[], after: Problem[]): Problem[] {
@@ -262,26 +253,6 @@ export function ratchet(before: Problem[], after: Problem[]): Problem[] {
     const v = worst.get(key(p))?.shift(); // match each "after" against one "before" of the same subject
     return v === undefined || p.value > v;
   });
-}
-
-function changedFiles(): string[] {
-  const tracked = git("diff", "--name-only", "HEAD").split("\n");
-  const untracked = git("ls-files", "--others", "--exclude-standard").split("\n");
-  return [...tracked, ...untracked].filter(Boolean);
-}
-
-type Mode = "all" | "staged" | "files";
-
-function pathsFor(mode: Mode, args: string[]): string[] {
-  const list =
-    mode === "all"
-      ? git("ls-files").split("\n")
-      : mode === "staged"
-        ? git("diff", "--cached", "--name-only", "--diff-filter=ACMR").split("\n")
-        : args.length
-          ? args.map((a) => relative(ROOT, resolve(a)))
-          : changedFiles();
-  return list.filter((p) => p && !p.startsWith("..") && wanted(p));
 }
 
 function versions(paths: string[], read: (p: string) => string | null): Version[] {
@@ -367,28 +338,28 @@ async function worseThanFormattedHead(worse: Problem[], found: Problem[]): Promi
 }
 
 /** Problems to report: everything (--all), or what's new or worse than HEAD. */
-async function check(mode: Mode, args: string[]): Promise<Problem[]> {
-  const paths = pathsFor(mode, args);
+async function check(mode: CheckMode, args: string[]): Promise<Problem[]> {
+  const paths = pathsFor(ROOT, mode, args, wanted);
   if (!paths.length) return [];
-  const now = versions(paths, mode === "staged" ? fromIndex : fromDisk);
+  const now = versions(paths, mode === "staged" ? (p) => readGitRef(ROOT, `:${p}`) : (p) => readDisk(ROOT, p));
   const byPlace = (a: Problem, b: Problem) => a.file.localeCompare(b.file) || a.line - b.line;
   if (mode === "all") return (problemsOf([now])[0] ?? []).sort(byPlace);
   const [found, before] = nowAndBefore(paths, now);
   let worse = await worseThanFormattedHead(ratchet(before, found), found);
-  if (worse.length && hasMergeHead()) {
+  if (worse.length && hasMergeHead(ROOT)) {
     const mergeFiles = [...new Set(worse.map((p) => p.file))];
     worse = ratchet(baselineForRef(mergeFiles, "MERGE_HEAD"), worse);
   }
   return worse.sort(byPlace);
 }
 
-export function formatProblems(found: readonly Problem[], mode: Mode): string {
+export function formatProblems(found: readonly Problem[], mode: CheckMode): string {
   const lead =
     mode === "all" ? `${found.length} over the limits:` : `${found.length} new or worse than HEAD (${REMEDIATION}):`;
   return [lead, ...found.map((p) => `  ${p.file}:${p.line}  ${p.rule}  ${p.message}`)].join("\n");
 }
 
-function report(found: readonly Problem[], mode: Mode): void {
+function report(found: readonly Problem[], mode: CheckMode): void {
   console.error(formatProblems(found, mode));
 }
 
@@ -401,7 +372,7 @@ async function main(argv: string[]): Promise<number> {
       (found) => formatProblems(found, "files"),
     );
   }
-  const mode: Mode = argv.includes("--all") ? "all" : argv.includes("--staged") ? "staged" : "files";
+  const mode = parseCheckMode(argv);
   const found = await check(
     mode,
     argv.filter((a) => !a.startsWith("--")),

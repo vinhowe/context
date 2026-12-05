@@ -4,17 +4,13 @@
 // Usage:
 //   node scripts/export-canvas-icons.ts         # generate Rust canvas icon Slug contour table
 //   node scripts/export-canvas-icons.ts --check # exit non-zero if generated Rust file is out of sync
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { CANVAS_ICONS } from "../packages/ui/src/icons/canvas-icons.ts";
-import { CORE_ICONS } from "../packages/ui/src/icons/core-icons.ts";
-import { STATUS_ICONS } from "../packages/ui/src/icons/status-icons.ts";
+import { resolve } from "node:path";
+import { ICONS } from "../packages/ui/src/icons/registry.ts";
 import type { IconDef } from "../packages/ui/src/icons/types.ts";
-import { WORKSPACE_ICONS } from "../packages/ui/src/icons/workspace-icons.ts";
 import { parseSvgSubpaths, type SvgPoint as Point, type SvgSubpath as Subpath } from "./lib/svg-path.ts";
+import { runGeneratedCli } from "./lib/sync-generated.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
-const OUT_FILE = join(ROOT, "crates/canvas-engine/src/canvas_icons.rs");
 const CANVAS_ICON_NAMES = ["alert-triangle", "grip-horizontal", "pause", "play"] as const;
 const ICON_VIEWBOX = 256;
 // Canonical optical stroke weight matching packages/ui/src/Icon.svelte (strokeWidth=2 -> 21.33px in 256 viewBox).
@@ -26,12 +22,7 @@ type ContourCmd =
   | readonly ["Q", number, number, number, number]
   | readonly ["Z"];
 
-const ALL_ICONS: Readonly<Record<string, IconDef>> = {
-  ...CORE_ICONS,
-  ...CANVAS_ICONS,
-  ...STATUS_ICONS,
-  ...WORKSPACE_ICONS,
-};
+const ALL_ICONS: Readonly<Record<string, IconDef>> = ICONS;
 
 function toPascalCase(name: string): string {
   return name.replace(/(^|-)([a-z0-9])/g, (_, _sep: string, ch: string) => ch.toUpperCase());
@@ -253,23 +244,12 @@ export function generateRustCanvasIcons(): string {
   ].join("\n");
 }
 
-function runCli(checkOnly: boolean): number {
-  const content = generateRustCanvasIcons();
-  const existing = existsSync(OUT_FILE) ? readFileSync(OUT_FILE, "utf8") : null;
-  if (existing === content) {
-    if (!checkOnly) console.log("Rust canvas icons already up to date -> crates/canvas-engine/src/canvas_icons.rs");
-    return 0;
-  }
-  if (checkOnly) {
-    console.error("crates/canvas-engine/src/canvas_icons.rs is out of sync with packages/ui/src/icons/.");
-    console.error("Run: node scripts/export-canvas-icons.ts");
-    return 1;
-  }
-  writeFileSync(OUT_FILE, content, "utf8");
-  console.log(`Exported ${CANVAS_ICON_NAMES.length} canvas icons -> crates/canvas-engine/src/canvas_icons.rs`);
-  return 0;
-}
-
 if (process.argv[1] === import.meta.filename) {
-  process.exitCode = runCli(process.argv.includes("--check"));
+  process.exitCode = runGeneratedCli({
+    root: ROOT,
+    files: [{ relPath: "crates/canvas-engine/src/canvas_icons.rs", content: generateRustCanvasIcons() }],
+    checkOnly: process.argv.includes("--check"),
+    label: "Rust canvas icons",
+    runCmd: "node scripts/export-canvas-icons.ts",
+  });
 }

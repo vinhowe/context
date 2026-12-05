@@ -22,10 +22,9 @@
 //   node scripts/check-design.ts [files...]  ratchet changed working-tree files vs HEAD
 //   node scripts/check-design.ts --staged    ratchet staged files vs HEAD (pre-commit hook)
 //   node scripts/check-design.ts --all       report every violation across the repo
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { extname, join, relative, resolve } from "node:path";
+import { extname, resolve } from "node:path";
 import { collectKnownTokens, type DesignProblem, lintDesignFile } from "./design-rules.ts";
+import { type CheckMode, parseCheckMode, pathsFor, ratchetFindings, runRatchetedCheck } from "./lib/check-git.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const EXTENSIONS = new Set([".svelte", ".css"]);
@@ -52,9 +51,6 @@ const SKIP = [
   /(^|\/)\.claude\//,
 ];
 
-const git = (...args: string[]): string =>
-  execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "ignore"] });
-
 function isRustSource(path: string): boolean {
   return path.endsWith(".rs") && !path.includes("/tests/") && /^(?:crates|apps\/canvas-server\/src)\//.test(path);
 }
@@ -72,96 +68,26 @@ function wanted(path: string): boolean {
   return EXTENSIONS.has(extname(path)) || isUiCodeFile(path);
 }
 
-function readIndex(path: string): string | null {
-  try {
-    return git("show", `:${path}`);
-  } catch {
-    return null;
-  }
-}
-
-function readRef(ref: string, path: string): string | null {
-  try {
-    return git("show", `${ref}:${path}`);
-  } catch {
-    return null;
-  }
-}
-
-function baselineRefs(): string[] {
-  try {
-    git("rev-parse", "--verify", "-q", "MERGE_HEAD");
-    return ["HEAD", "MERGE_HEAD"];
-  } catch {
-    return ["HEAD"];
-  }
-}
-
-const readDisk = (path: string): string | null =>
-  existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : null;
-
 /** Keep always-clean violations and any ratcheted violations exceeding HEAD's count for `(file, rule, subject)`. */
 export function ratchetDesign(before: readonly DesignProblem[], after: readonly DesignProblem[]): DesignProblem[] {
-  const key = (p: DesignProblem) => `${p.file}\0${p.rule}\0${p.subject}`;
-  const budget = new Map<string, number>();
-  for (const p of before) budget.set(key(p), (budget.get(key(p)) ?? 0) + 1);
-  return after.filter((p) => {
-    if (ALWAYS_CLEAN_DESIGN_RULES.has(p.rule)) return true;
-    const left = budget.get(key(p)) ?? 0;
-    if (left > 0) {
-      budget.set(key(p), left - 1);
-      return false;
-    }
-    return true;
-  });
+  return ratchetFindings(before, after, ALWAYS_CLEAN_DESIGN_RULES);
 }
 
-type Mode = "all" | "staged" | "files";
-
-function changedFiles(): string[] {
-  const tracked = git("diff", "--name-only", "HEAD").split("\n");
-  const untracked = git("ls-files", "--others", "--exclude-standard").split("\n");
-  return [...tracked, ...untracked].filter(Boolean);
-}
-
-function pathsFor(mode: Mode, args: string[]): string[] {
-  const raw =
-    mode === "all"
-      ? git("ls-files").split("\n")
-      : mode === "staged"
-        ? git("diff", "--cached", "--name-only", "--diff-filter=ACMR").split("\n")
-        : args.length
-          ? args.map((a) => relative(ROOT, resolve(a)))
-          : changedFiles();
-  return raw.filter((p) => p && !p.startsWith("..") && wanted(p));
-}
-
-function check(mode: Mode, args: string[]): DesignProblem[] {
-  const paths = pathsFor(mode, args);
+function check(mode: CheckMode, args: string[]): DesignProblem[] {
+  const paths = pathsFor(ROOT, mode, args, wanted);
   if (!paths.length) return [];
   const knownTokens = collectKnownTokens(ROOT);
-  const readNow = mode === "staged" ? readIndex : readDisk;
-  const refs = mode === "all" ? [] : baselineRefs();
-  const found: DesignProblem[] = [];
-  for (const path of paths) {
-    const afterText = readNow(path);
-    if (afterText === null) continue;
-    const after = lintDesignFile(path, afterText, knownTokens);
-    if (mode === "all") {
-      found.push(...after);
-      continue;
-    }
-    let remaining = after;
-    for (const ref of refs) {
-      const beforeText = readRef(ref, path);
-      if (beforeText !== null) remaining = ratchetDesign(lintDesignFile(path, beforeText, knownTokens), remaining);
-    }
-    found.push(...remaining);
-  }
+  const found = runRatchetedCheck({
+    root: ROOT,
+    mode,
+    paths,
+    lint: (path, text) => lintDesignFile(path, text, knownTokens),
+    alwaysClean: ALWAYS_CLEAN_DESIGN_RULES,
+  });
   return found.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 }
 
-function formatProblems(found: readonly DesignProblem[], mode: Mode): string {
+function formatProblems(found: readonly DesignProblem[], mode: CheckMode): string {
   const lead =
     mode === "all"
       ? `${found.length} design-system lint findings:`
@@ -170,7 +96,7 @@ function formatProblems(found: readonly DesignProblem[], mode: Mode): string {
 }
 
 function main(argv: string[]): number {
-  const mode: Mode = argv.includes("--all") ? "all" : argv.includes("--staged") ? "staged" : "files";
+  const mode = parseCheckMode(argv);
   const found = check(
     mode,
     argv.filter((a) => !a.startsWith("--")),
