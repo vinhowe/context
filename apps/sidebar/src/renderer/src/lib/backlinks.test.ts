@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newId } from "$shared/ids";
-import { localModel } from "$shared/livestore/local";
-import type { Draft, Model } from "$shared/model";
+import { localModel, type Draft, type Model } from "$shared/model";
 import { linksOf } from "./backlinks";
 
 let clock = Date.parse("2026-12-01T12:00:00.000Z");

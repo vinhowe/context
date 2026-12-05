@@ -7317,7 +7317,7 @@
  {
   "i": 579,
   "label": "⇧Tab: out again, still being written; Esc Esc: kept",
-  "scroll": "0,1088",
+  "scroll": "0,1073",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nGroceries\n\nscreenshot\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nNothing above it at its level to go under\ndocked\n?",
   "focus": "div",
   "selected": [
@@ -7326,12 +7326,12 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id54>\",\"text\":\"salt\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id54>\",\"thread\":\"groc\"}}]"
   ],
-  "dom": "25211df4d107"
+  "dom": "a93949b7d919"
  },
  {
   "i": 580,
   "label": "i, Tab: saved, a level in, still editing it",
-  "scroll": "0,1088",
+  "scroll": "0,1073",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nGroceries\n\nscreenshot\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nNothing above it at its level to go under\ndocked\n?",
   "focus": "div in cm @outline",
   "selected": [
@@ -7340,12 +7340,12 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id54>\",\"thread\":\"<id53>\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id54>\",\"thread\":\"groc\"}},{\"type\":\"order\",\"data\":{\"thread\":\"<id53>\",\"order\":[\"<id54>\"]}}]"
   ],
-  "dom": "ae3125c333f8"
+  "dom": "38dd48c3137c"
  },
  {
   "i": 581,
   "label": "Esc Esc, u: out a level again",
-  "scroll": "0,1088",
+  "scroll": "0,1073",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nGroceries\n\nscreenshot\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nUndid in a level\ndocked\n?",
   "focus": "div",
   "selected": [
@@ -7354,7 +7354,7 @@
   "calls": [
    "append [{\"type\":\"order\",\"data\":{\"thread\":\"<id53>\",\"order\":[]}},{\"type\":\"file\",\"data\":{\"entry\":\"<id54>\",\"thread\":\"groc\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id54>\",\"thread\":\"<id53>\"}}]"
   ],
-  "dom": "22cfdc57efa5"
+  "dom": "346a81165f65"
  },
  {
   "i": 582,
@@ -7387,43 +7387,43 @@
  {
   "i": 584,
   "label": "into Groceries, G, o, words and #reci: Recipes offered",
-  "scroll": "0,1133",
+  "scroll": "0,1118",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nGroceries\n\nscreenshot\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\nReceipts\nNew thread “reci”\nlink\nfile\nflour for the bread #reci\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nToday,\n-\nto go back\ndocked\n?",
   "focus": "div in cm @outline",
   "selected": [
    "new"
   ],
   "calls": [],
-  "dom": "059fe0321583"
+  "dom": "53dd8c2a2d7e"
  },
  {
   "i": 585,
   "label": "⇧↵: Recipes chosen to file, a chip under the row, #reci gone from its words",
-  "scroll": "0,1133",
+  "scroll": "0,1118",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nsteady now\n\n3\npinned\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nGroceries\n\nscreenshot\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\nflour for the bread\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nToday,\n-\nto go back\ndocked\n?",
   "focus": "div in cm @outline",
   "selected": [
    "new"
   ],
   "calls": [],
-  "dom": "0cdfe22b8d6e"
+  "dom": "774747b752d7"
  },
  {
   "i": 586,
   "label": "#3 ↵: stance 3; #pin 2w ↵: a pin",
-  "scroll": "0,1133",
+  "scroll": "0,1118",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nsteady now\n\n3\npinned\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nGroceries\n\nscreenshot\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\nflour for the bread\nstance 3\npin 2w\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?",
   "focus": "div in cm @outline",
   "selected": [
    "new"
   ],
   "calls": [],
-  "dom": "699396ff1cd8"
+  "dom": "5d14309e3351"
  },
  {
   "i": 587,
   "label": "Esc Esc: kept, in Groceries and Recipes, felt, pinned",
-  "scroll": "0,1200",
+  "scroll": "0,1184",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nGroceries\n\nscreenshot\n\nbuy flour\n\nGroceries\n\nflour for the bread\n\n3\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
@@ -7432,36 +7432,36 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id55>\",\"text\":\"flour for the bread\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id55>\",\"thread\":\"groc\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id55>\",\"thread\":\"reci\"}},{\"type\":\"feel\",\"data\":{\"entry\":\"<id55>\",\"stance\":3}},{\"type\":\"pin\",\"data\":{\"entry\":\"<id55>\",\"thread\":\"groc\",\"until\":\"2027-02-13\"}}]"
   ],
-  "dom": "3520fe125308"
+  "dom": "1c987243e6d5"
  },
  {
   "i": 588,
   "label": "the hub out of reach: offline in the mode line",
-  "scroll": "0,1200",
+  "scroll": "0,1184",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nGroceries\n\nscreenshot\n\nbuy flour\n\nGroceries\n\nflour for the bread\n\n3\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id55>"
   ],
   "calls": [],
-  "dom": "011b54253346"
+  "dom": "aefa69cd12c8"
  },
  {
   "i": 589,
   "label": "a line written meanwhile: kept here, one not confirmed",
-  "scroll": "0,1289",
+  "scroll": "0,1274",
   "text": "Groceries\n2\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\npasta recipe\n\nboil water\n\nGroceries\n\nscreenshot\n\nbuy flour\n\nGroceries\n\nflour for the bread\n\n3\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id56>"
   ],
   "calls": [],
-  "dom": "be4fc2108019"
+  "dom": "dd5919e51f57"
  },
  {
   "i": 590,
   "label": "the hub back: it goes, and the count with it",
-  "scroll": "0,1289",
+  "scroll": "0,1274",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\npasta recipe\n\nboil water\n\nGroceries\n\nscreenshot\n\nbuy flour\n\nGroceries\n\nflour for the bread\n\n3\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
@@ -7470,36 +7470,36 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id56>\",\"text\":\"written offline\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id56>\",\"thread\":\"groc\"}}]"
   ],
-  "dom": "fb9640b6bb28"
+  "dom": "8cba4fdf0866"
  },
  {
   "i": 591,
   "label": "O: new row above is active/selected, previous row not highlighted",
-  "scroll": "0,1289",
+  "scroll": "0,1274",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\npasta recipe\n\nboil water\n\nGroceries\n\nscreenshot\n\nbuy flour\n\nGroceries\n\nflour for the bread\n\n3\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\n\n\nwritten offline\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?",
   "focus": "div in cm @outline",
   "selected": [
    "new"
   ],
   "calls": [],
-  "dom": "479c87e7bea4"
+  "dom": "a595f93f1e84"
  },
  {
   "i": 592,
   "label": "Esc with nothing written: highlight returns to previous row",
-  "scroll": "0,1289",
+  "scroll": "0,1274",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\npasta recipe\n\nboil water\n\nGroceries\n\nscreenshot\n\nbuy flour\n\nGroceries\n\nflour for the bread\n\n3\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id56>"
   ],
   "calls": [],
-  "dom": "fb9640b6bb28"
+  "dom": "8cba4fdf0866"
  },
  {
   "i": 593,
   "label": "Tab on a saved plain row below a Recipes row: joins Recipes",
-  "scroll": "0,1312",
+  "scroll": "0,1297",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\npasta recipe\n\nboil water\n\nGroceries\n\nscreenshot\n\nbuy flour\n\nGroceries\n\nflour for the bread\n\n3\n\nwritten offline\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAlso in Recipes, u to undo\ndocked\n?",
   "focus": "div",
   "selected": [
@@ -7508,12 +7508,12 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id56>\",\"thread\":\"reci\"}}]"
   ],
-  "dom": "3beba4e9d5af"
+  "dom": "3bb9aafed887"
  },
  {
   "i": 594,
   "label": "⇧Tab on that saved cross-posted row: unfiles Recipes, stays in Groceries",
-  "scroll": "0,1289",
+  "scroll": "0,1274",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\npasta recipe\n\nboil water\n\nGroceries\n\nscreenshot\n\nbuy flour\n\nGroceries\n\nflour for the bread\n\n3\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nNo longer in Recipes, u to undo\ndocked\n?",
   "focus": "div",
   "selected": [
@@ -7522,12 +7522,12 @@
   "calls": [
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"<id56>\",\"thread\":\"reci\"}}]"
   ],
-  "dom": "2e64e70a207d"
+  "dom": "64d3a069a27c"
  },
  {
   "i": 595,
   "label": "o, #reci ⇧↵, ↵: kept in Groceries and Recipes; next row inherits Recipes under the same header",
-  "scroll": "0,1306",
+  "scroll": "0,1291",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nbuy flour\n\nGroceries\n\nflour for the bread\n\n3\n\nyeast\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\n\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nNo longer in Recipes, u to undo\ndocked\n?",
   "focus": "div in cm @outline",
   "selected": [
@@ -7536,12 +7536,12 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id57>\",\"text\":\"yeast\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id57>\",\"thread\":\"groc\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id57>\",\"thread\":\"reci\"}}]"
   ],
-  "dom": "afe8f3fbb7ef"
+  "dom": "9f9763d8b141"
  },
  {
   "i": 596,
   "label": "words, ↵, ↵ (empty): second row joins under one Recipes header; empty ↵ steps out to plain Groceries",
-  "scroll": "0,1323",
+  "scroll": "0,1308",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nflour for the bread\n\n3\n\nyeast\n\nolive oil\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\n\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nNo longer in Recipes, u to undo\ndocked\n?",
   "focus": "div in cm @outline",
   "selected": [
@@ -7550,12 +7550,12 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id58>\",\"text\":\"olive oil\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id58>\",\"thread\":\"groc\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id58>\",\"thread\":\"reci\"}}]"
   ],
-  "dom": "5d817ca6b73b"
+  "dom": "260602f412a9"
  },
  {
   "i": 597,
   "label": "words, Esc Esc: kept in Groceries alone",
-  "scroll": "0,1323",
+  "scroll": "0,1308",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nflour for the bread\n\n3\n\nyeast\n\nolive oil\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nNo longer in Recipes, u to undo\ndocked\n?",
   "focus": "div",
   "selected": [
@@ -7564,12 +7564,12 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id59>\",\"text\":\"napkins\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id59>\",\"thread\":\"groc\"}}]"
   ],
-  "dom": "505693aa11ec"
+  "dom": "a522e0aab737"
  },
  {
   "i": 598,
   "label": "k, o (inherits Recipes directly), words, Esc Esc: grouped under the same Recipes header",
-  "scroll": "0,1346",
+  "scroll": "0,1331",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nyeast\n\nolive oil\n\ngarlic\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\ngarlic\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nNo longer in Recipes, u to undo\ndocked\n?",
   "focus": "div",
   "selected": [
@@ -7578,24 +7578,24 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id60>\",\"text\":\"garlic\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"groc\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"reci\"}},{\"type\":\"order\",\"data\":{\"thread\":\"groc\",\"order\":[\"blog\",\"reci\",\"e3\",\"e4\",\"e9\",\"g1\",\"g2\",\"g3\",\"g4\",\"g5\",\"g6\",\"g7\",\"g8\",\"<id31>\",\"<id39>\",\"<id49>\",\"<id50>\",\"<id53>\",\"<id54>\",\"<id55>\",\"<id56>\",\"<id57>\",\"<id58>\",\"<id60>\",\"<id59>\"]}}]"
   ],
-  "dom": "e76b5e063b2c"
+  "dom": "26cd891d4fd3"
  },
  {
   "i": 599,
   "label": "O on a cross-posted row inherits Recipes; ⇧Tab steps out to plain Groceries; empty ↵ exits",
-  "scroll": "0,1346",
+  "scroll": "0,1331",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nyeast\n\nolive oil\n\ngarlic\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\ngarlic\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nNo longer in Recipes, u to undo\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id60>"
   ],
   "calls": [],
-  "dom": "e76b5e063b2c"
+  "dom": "26cd891d4fd3"
  },
  {
   "i": 600,
   "label": "Tab on garlic under Recipes: Recipes GroupLine stays visible while garlic nests under olive oil",
-  "scroll": "0,1346",
+  "scroll": "0,1331",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nyeast\n\nolive oil\n\ngarlic\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\ngarlic\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
@@ -7604,12 +7604,12 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"<id58>\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"groc\"}},{\"type\":\"order\",\"data\":{\"thread\":\"<id58>\",\"order\":[\"<id60>\"]}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"reci\"}}]"
   ],
-  "dom": "5384b380e75b"
+  "dom": "5625a1e88ba2"
  },
  {
   "i": 601,
   "label": "⇧Tab on nested garlic: steps back out into the Recipes GroupLine",
-  "scroll": "0,1346",
+  "scroll": "0,1331",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nyeast\n\nolive oil\n\ngarlic\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\ngarlic\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
@@ -7618,36 +7618,36 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"groc\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"<id58>\"}},{\"type\":\"order\",\"data\":{\"thread\":\"groc\",\"order\":[\"blog\",\"reci\",\"e3\",\"e4\",\"e9\",\"g1\",\"g2\",\"g3\",\"g4\",\"g5\",\"g6\",\"g7\",\"g8\",\"<id31>\",\"<id39>\",\"<id49>\",\"<id50>\",\"<id53>\",\"<id54>\",\"<id55>\",\"<id56>\",\"<id57>\",\"<id58>\",\"<id60>\",\"<id59>\"]}},{\"type\":\"file\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"reci\"}}]"
   ],
-  "dom": "79eabfc01368"
+  "dom": "c51d3ca5fbf1"
  },
  {
   "i": 602,
   "label": "k up to Recipes GroupLine and zc: folds the entire Recipes run with its count",
-  "scroll": "0,1352",
+  "scroll": "0,1337",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nGroceries\n\nflour for the bread\n\n3\n\nyeast\n\nolive oil\n\ngarlic\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n3\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
    "group"
   ],
   "calls": [],
-  "dom": "accc4956798e"
+  "dom": "c9539dd9c4b1"
  },
  {
   "i": 603,
   "label": "zo on folded Recipes GroupLine: reopens the entire Recipes run",
-  "scroll": "0,1346",
+  "scroll": "0,1331",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nyeast\n\nolive oil\n\ngarlic\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\ngarlic\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
    "group"
   ],
   "calls": [],
-  "dom": "0ccfee79f053"
+  "dom": "919c63d215c1"
  },
  {
   "i": 604,
   "label": "V on olive oil..garlic, Tab: batch nests both under yeast in one undo while keeping VISUAL active",
-  "scroll": "0,1346",
+  "scroll": "0,1331",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nyeast\n\nolive oil\n\ngarlic\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\ngarlic\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
@@ -7657,12 +7657,12 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id58>\",\"thread\":\"<id57>\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id58>\",\"thread\":\"groc\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"<id57>\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"groc\"}},{\"type\":\"order\",\"data\":{\"thread\":\"<id57>\",\"order\":[\"<id58>\",\"<id60>\"]}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id58>\",\"thread\":\"reci\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"reci\"}}]"
   ],
-  "dom": "b1668b6ab4bd"
+  "dom": "c5ae6a8d4112"
  },
  {
   "i": 605,
   "label": "⇧Tab in VISUAL: steps both back into Recipes; o swaps ends; Esc exits VISUAL",
-  "scroll": "0,1346",
+  "scroll": "0,1331",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nyeast\n\nolive oil\n\ngarlic\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\ngarlic\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
@@ -7671,7 +7671,7 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id58>\",\"thread\":\"groc\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id58>\",\"thread\":\"<id57>\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"groc\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"<id57>\"}},{\"type\":\"order\",\"data\":{\"thread\":\"groc\",\"order\":[\"blog\",\"reci\",\"e3\",\"e4\",\"e9\",\"g1\",\"g2\",\"g3\",\"g4\",\"g5\",\"g6\",\"g7\",\"g8\",\"<id31>\",\"<id39>\",\"<id49>\",\"<id50>\",\"<id53>\",\"<id54>\",\"<id55>\",\"<id56>\",\"<id57>\",\"<id58>\",\"<id60>\",\"<id59>\"]}},{\"type\":\"file\",\"data\":{\"entry\":\"<id58>\",\"thread\":\"reci\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"reci\"}}]"
   ],
-  "dom": "c16f67fa3910"
+  "dom": "9d71cda9b641"
  },
  {
   "i": 606,
@@ -7681,24 +7681,24 @@
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "a42a5ef277f9"
+  "dom": "d752b8b6b5ad"
  },
  {
   "i": 607,
   "label": "⌘, zooms back out to the parent thread",
-  "scroll": "0,1463",
+  "scroll": "0,1448",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nyeast\n\nolive oil\n\ngarlic\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\ngarlic\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "2134dc2bc038"
+  "dom": "81b00ced50f5"
  },
  {
   "i": 608,
   "label": "↵ on a parent bullet enters edit mode (uniform with leaf bullets)",
-  "scroll": "0,1463",
+  "scroll": "0,1448",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nyeast\n\nolive oil\n\ngarlic\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\nyeast\n\nolive oil\n\ngarlic\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?",
   "focus": "div in cm @outline",
   "selected": [
@@ -7707,24 +7707,24 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id58>\",\"thread\":\"<id57>\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id58>\",\"thread\":\"groc\"}},{\"type\":\"order\",\"data\":{\"thread\":\"<id57>\",\"order\":[\"<id58>\"]}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id58>\",\"thread\":\"reci\"}}]"
   ],
-  "dom": "f02196e1c901"
+  "dom": "baad34e58f66"
  },
  {
   "i": 609,
   "label": "Esc Esc exits edit mode back to normal mode",
-  "scroll": "0,1463",
+  "scroll": "0,1448",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nyeast\n\nolive oil\n\ngarlic\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\ngarlic\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
    "<id57>"
   ],
   "calls": [],
-  "dom": "13d9c96014ee"
+  "dom": "03eeb77cd548"
  },
  {
   "i": 610,
   "label": "o, ⌘B, words, Esc Esc: wraps in **bold** and renders bold in the outline",
-  "scroll": "0,1486",
+  "scroll": "0,1471",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\ngarlic\n\nimportant\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\nimportant\n\ngarlic\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?",
   "focus": "div",
   "selected": [
@@ -7733,6 +7733,6 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id61>\",\"text\":\"**important**\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id61>\",\"thread\":\"groc\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id61>\",\"thread\":\"reci\"}},{\"type\":\"order\",\"data\":{\"thread\":\"groc\",\"order\":[\"blog\",\"reci\",\"e3\",\"e4\",\"e9\",\"g1\",\"g2\",\"g3\",\"g4\",\"g5\",\"g6\",\"g7\",\"g8\",\"<id31>\",\"<id39>\",\"<id49>\",\"<id50>\",\"<id53>\",\"<id54>\",\"<id55>\",\"<id56>\",\"<id57>\",\"<id61>\",\"<id60>\",\"<id59>\"]}}]"
   ],
-  "dom": "4bea987093bc"
+  "dom": "ed0ed3867626"
  }
 ]
