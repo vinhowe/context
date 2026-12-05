@@ -4,19 +4,19 @@
 use serde::{Deserialize, Serialize};
 
 const MAX_TILT_RAD: f32 = 25.0 * std::f32::consts::PI / 180.0;
-const LIGHT_FOLLOW: f32 = 0.65;
+pub(crate) const LIGHT_FOLLOW: f32 = 0.65;
 const BASE_ANG_RAD: f32 = -112.0 * std::f32::consts::PI / 180.0;
-const BASE_LZ: f32 = 0.75;
-const FIX_SH_LX: f32 = 0.0;
-const FIX_SH_LY: f32 = -0.56;
-const SHADOW_SPRING_K: f32 = 240.0;
+pub(crate) const BASE_LZ: f32 = 0.75;
+pub(crate) const FIX_SH_LX: f32 = 0.0;
+pub(crate) const FIX_SH_LY: f32 = -0.56;
+pub(crate) const SHADOW_SPRING_K: f32 = 240.0;
 
 #[derive(Debug, Clone, Copy)]
-struct SpringParams {
-    k: f32,
-    d: f32,
-    eps_v: f32,
-    eps_vel: f32,
+pub(crate) struct SpringParams {
+    pub(crate) k: f32,
+    pub(crate) d: f32,
+    pub(crate) eps_v: f32,
+    pub(crate) eps_vel: f32,
 }
 
 const ROT_SPRING: SpringParams = SpringParams {
@@ -69,11 +69,16 @@ pub struct SpringAxis {
 }
 
 impl SpringAxis {
-    fn step(&mut self, target: f32, p: SpringParams, dt: f32) -> bool {
+    pub(crate) fn step(&mut self, target: f32, p: SpringParams, dt: f32) -> bool {
         let a = (target - self.v) * p.k - self.vel * p.d;
         self.vel += a * dt;
         self.v += self.vel * dt;
-        (self.v - target).abs() > p.eps_v || self.vel.abs() > p.eps_vel
+        if (self.v - target).abs() <= p.eps_v && self.vel.abs() <= p.eps_vel {
+            self.v = target;
+            self.vel = 0.0;
+            return false;
+        }
+        true
     }
 }
 
@@ -143,7 +148,7 @@ pub struct Toolbar3DSlotInput {
     pub r_est: f32,
 }
 
-fn base_light() -> (f32, f32, f32) {
+pub(crate) fn base_light() -> (f32, f32, f32) {
     let (sin_a, cos_a) = BASE_ANG_RAD.sin_cos();
     (cos_a * 0.66, sin_a * 0.66, BASE_LZ)
 }

@@ -70,6 +70,12 @@ bool canvas_toolbar3d_step_and_pack(
     float dt,
     float *out_24
 );
+bool canvas_logo3d_step_and_pack(
+    float *spring_18,
+    const float *input_12,
+    float dt,
+    float *out_24
+);
 `;
 
 const C_ARG_MAP: Record<ArgTy, (name: string) => string[]> = {

@@ -139,6 +139,14 @@ const SWIFT_TOOLBAR_HELPER = `  static func stepAndPackToolbarIcon(
     out: UnsafeMutablePointer<Float>
   ) -> Bool {
     canvas_toolbar3d_step_and_pack(spring, slot, ptr, dt, out)
+  }
+  static func stepAndPackLogo3D(
+    spring: UnsafeMutablePointer<Float>,
+    input: UnsafePointer<Float>,
+    dt: Float,
+    out: UnsafeMutablePointer<Float>
+  ) -> Bool {
+    canvas_logo3d_step_and_pack(spring, input, dt, out)
   }`;
 
 const SWIFT_HANDLE_HEADER = `/// Safe non-owning Swift view over a Rust \`CanvasHandle\` (\`crates/canvas-ffi\`).

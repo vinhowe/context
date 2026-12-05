@@ -1,25 +1,10 @@
+import { logo3dStepAndPack } from "$canvas-wasm";
 import { resolveAdaptiveObsidian } from "#lib/gpu/backdrop-luminance";
 import { buildContextLogoMeshPack, type ToolbarMeshPack } from "#lib/gpu/toolbar-3d-mesh";
 import { encodeToolbarFrame, ensureMsaaTargets, type MsaaTargets } from "#lib/gpu/toolbar-3d-pass";
 import { createToolbarGpuState, disposeToolbarGpuState, watchToolbarGpuRecovery } from "#lib/gpu/toolbar-3d-setup";
+import { detectLightTheme, SHADOW_SOFTNESS, type ToolbarGpuState } from "#lib/gpu/toolbar-3d-types";
 import { ensureCanvasWasm } from "#lib/wasm/init";
-import {
-  BASE_LX,
-  BASE_LY,
-  BASE_LZ,
-  detectLightTheme,
-  FIX_SH_LX,
-  FIX_SH_LY,
-  LIGHT_FOLLOW,
-  PERSP_FACTOR,
-  SHADOW_SOFTNESS,
-  SHADOW_SPRING_D,
-  SHADOW_SPRING_K,
-  type SpringAxis,
-  type SpringParams,
-  stepAxis,
-  type ToolbarGpuState,
-} from "#lib/gpu/toolbar-3d-types";
 
 export interface Logo3DInitOptions {
   readonly canvas: HTMLCanvasElement;
@@ -27,49 +12,12 @@ export interface Logo3DInitOptions {
   readonly shadowOpacity?: number;
 }
 
-const ROT_SPRING: SpringParams = { k: 220, d: 20, epsV: 2e-4, epsVel: 1e-3 };
-const LIFT_SPRING: SpringParams = { k: 240, d: 21, epsV: 5e-4, epsVel: 2e-3 };
-const LIGHT_SPRING: SpringParams = { k: 180, d: 22, epsV: 1e-3, epsVel: 2e-3 };
-const SH_SPRING: SpringParams = { k: SHADOW_SPRING_K, d: SHADOW_SPRING_D, epsV: 5e-4, epsVel: 2e-3 };
-const AWAKE_SPRING: SpringParams = { k: 220, d: 26, epsV: 1e-3, epsVel: 2e-3 };
-const INV_SPRING: SpringParams = { k: 180, d: 26, epsV: 1e-3, epsVel: 2e-3 };
-
-const MAX_LOGO_TILT_RAD = (18 * Math.PI) / 180;
-const REST_AWAKE = 0.46;
-const HOVER_AWAKE = 1.0;
 const PROXIMITY_RADIUS = 220;
-
-interface LogoTargets {
-  readonly rx: number;
-  readonly ry: number;
-  readonly lift: number;
-  readonly lx: number;
-  readonly ly: number;
-  readonly shLx: number;
-  readonly shLy: number;
-  readonly awake: number;
-}
-
-const REST_TARGETS: LogoTargets = {
-  rx: 0,
-  ry: 0,
-  lift: 0,
-  lx: BASE_LX,
-  ly: BASE_LY,
-  shLx: FIX_SH_LX,
-  shLy: FIX_SH_LY,
-  awake: REST_AWAKE,
-};
-
-function clampUnit(x: number): number {
-  return Math.max(-1, Math.min(1, x));
-}
 
 /**
  * 3D WebGPU renderer for the unboxed Context 5-loop logo.
- * Reuses the exact 3D tube mesh + GPU crossing-shadow bake + 4x MSAA Porcelain/Obsidian
- * PBR shader from the 3D toolbar, with tasteful 3D parallax tilt and vivid cursor-driven
- * studio relighting (especially expressive on Light Mode Obsidian) that settles to 0 FPS at idle.
+ * Delegates spring physics, cursor relighting, and 24-float GPU instance packing to
+ * Rust `canvas-client::logo_3d` and reuses the 3D toolbar WebGPU pipelines.
  */
 export class Logo3DRenderer {
   private readonly asset: ToolbarMeshPack;
@@ -78,17 +26,10 @@ export class Logo3DRenderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly forceTheme: "dark" | "light" | undefined;
   private readonly shadowOpacity: number;
+  private readonly spring = new Float32Array(18);
+  private readonly input = new Float32Array(12);
   private readonly instData = new Float32Array(24);
   private readonly globalsData = new Float32Array(8);
-  private readonly rx: SpringAxis = { v: 0, vel: 0 };
-  private readonly ry: SpringAxis = { v: 0, vel: 0 };
-  private readonly lift: SpringAxis = { v: 0, vel: 0 };
-  private readonly lx: SpringAxis = { v: BASE_LX, vel: 0 };
-  private readonly ly: SpringAxis = { v: BASE_LY, vel: 0 };
-  private readonly shLx: SpringAxis = { v: FIX_SH_LX, vel: 0 };
-  private readonly shLy: SpringAxis = { v: FIX_SH_LY, vel: 0 };
-  private readonly awake: SpringAxis = { v: REST_AWAKE, vel: 0 };
-  private readonly invMix: SpringAxis = { v: 0, vel: 0 };
 
   private msaa: MsaaTargets | null = null;
   private resizeObserver: ResizeObserver;
@@ -97,6 +38,7 @@ export class Logo3DRenderer {
   private isLightTheme = false;
   private backdropLuminance: number | null = null;
   private adaptiveObsidian = false;
+  private initialized = false;
   private mouseX = -9999;
   private mouseY = -9999;
   private mouseInside = false;
@@ -177,12 +119,11 @@ export class Logo3DRenderer {
     const isInitial = this.backdropLuminance === null;
     this.backdropLuminance = lum;
     const nextObs = resolveAdaptiveObsidian(lum, this.adaptiveObsidian, this.isLightTheme);
-    const targetInv = nextObs !== this.isLightTheme ? 1 : 0;
     if (nextObs === this.adaptiveObsidian && !isInitial) return;
     this.adaptiveObsidian = nextObs;
     if (isInitial) {
-      this.invMix.v = targetInv;
-      this.invMix.vel = 0;
+      this.spring[16] = nextObs !== this.isLightTheme ? 1 : 0;
+      this.spring[17] = 0;
     }
     this.wake();
   }
@@ -195,20 +136,18 @@ export class Logo3DRenderer {
 
   private syncTheme(): void {
     const next = this.resolveLightTheme();
-    if (next !== this.isLightTheme) {
-      const prevObs = this.adaptiveObsidian;
-      this.isLightTheme = next;
-      if (this.backdropLuminance === null) {
-        this.adaptiveObsidian = next;
-        this.invMix.v = 0;
-        this.invMix.vel = 0;
-      } else {
-        // Preserve visual Obsidian/Porcelain continuity when OS theme flips while over content.
-        this.invMix.v = prevObs !== next ? 1 : 0;
-        this.invMix.vel = 0;
-      }
-      this.wake();
+    if (next === this.isLightTheme) return;
+    const prevObs = this.adaptiveObsidian;
+    this.isLightTheme = next;
+    if (this.backdropLuminance === null) {
+      this.adaptiveObsidian = next;
+      this.spring[16] = 0;
+    } else {
+      // Preserve visual Obsidian/Porcelain continuity when OS theme flips while over content.
+      this.spring[16] = prevObs !== next ? 1 : 0;
     }
+    this.spring[17] = 0;
+    this.wake();
   }
 
   private syncSize(): void {
@@ -246,103 +185,51 @@ export class Logo3DRenderer {
     this.wake();
   };
 
-  private computeTargets(): LogoTargets {
-    if (!this.mouseInside) return REST_TARGETS;
-    const rect = this.canvas.getBoundingClientRect();
-    if (rect.width < 1 || rect.height < 1) return REST_TARGETS;
-
-    const cx = rect.left + rect.width * 0.5;
-    const cy = rect.top + rect.height * 0.5;
-    const rawDx = this.mouseX - cx;
-    const rawDy = this.mouseY - cy;
-    const dist = Math.hypot(rawDx, rawDy);
-    if (dist >= PROXIMITY_RADIUS * 1.5) return REST_TARGETS;
-
-    const near = Math.max(0, 1 - dist / (PROXIMITY_RADIUS * 1.5));
-    const hoverSpan = Math.max(28, rect.width * 0.85);
-    const ndx = clampUnit(rawDx / hoverSpan);
-    const ndy = clampUnit(rawDy / hoverSpan);
-    const ldx = clampUnit(rawDx / (PROXIMITY_RADIUS * 0.75));
-    const ldy = clampUnit(rawDy / (PROXIMITY_RADIUS * 0.75));
-
-    const tiltWeight = Math.pow(near, 1.35);
-    const awakeWeight = Math.min(1, Math.pow(near, 0.75) * 1.15);
-    return {
-      rx: -ndy * MAX_LOGO_TILT_RAD * tiltWeight,
-      ry: ndx * MAX_LOGO_TILT_RAD * tiltWeight,
-      lift: 0.38 * Math.pow(near, 1.6),
-      lx: BASE_LX * (1 - 0.55 * near) + ldx * LIGHT_FOLLOW * 1.25 * near,
-      ly: BASE_LY * (1 - 0.55 * near) + ldy * LIGHT_FOLLOW * 1.25 * near,
-      shLx: FIX_SH_LX * (1 - 0.55 * near) + ldx * LIGHT_FOLLOW * 0.75 * near,
-      shLy: FIX_SH_LY * (1 - 0.55 * near) + ldy * LIGHT_FOLLOW * 0.75 * near,
-      awake: REST_AWAKE + (HOVER_AWAKE - REST_AWAKE) * awakeWeight,
-    };
-  }
-
-  private packAndSubmit(): void {
-    const gpu = this.gpu;
-    const icon = this.asset.icons[0];
-    if (!gpu || !icon || this.canvas.width < 2 || this.canvas.height < 2) return;
-
-    const lLen = Math.hypot(this.lx.v, this.ly.v, BASE_LZ);
-    const shLen = Math.hypot(this.shLx.v, this.shLy.v, BASE_LZ);
-    const pxWorld = 128.0 / Math.max(1, this.canvas.width);
-
-    this.instData.set([
+  private fillInput(icon: ToolbarMeshPack["icons"][number]): void {
+    const rect = this.mouseInside ? this.canvas.getBoundingClientRect() : null;
+    const hasPtr = rect !== null && rect.width >= 1 && rect.height >= 1;
+    let dx = 0;
+    let dy = 0;
+    let span = 28;
+    if (hasPtr) {
+      dx = this.mouseX - (rect.left + rect.width * 0.5);
+      dy = this.mouseY - (rect.top + rect.height * 0.5);
+      span = Math.max(28, rect.width * 0.85);
+    }
+    this.input.set([
+      hasPtr ? 1 : 0,
+      dx,
+      dy,
+      span,
+      PROXIMITY_RADIUS,
       0,
-      0,
-      1,
-      1,
-      this.rx.v,
-      this.ry.v,
-      this.lift.v,
-      0,
+      this.adaptiveObsidian !== this.isLightTheme ? 1 : 0,
+      this.initialized ? 0 : 1,
       icon.chunkStart,
       icon.chunkCount,
       icon.rEst,
-      pxWorld,
-      this.lx.v / lLen,
-      this.ly.v / lLen,
-      BASE_LZ / lLen,
-      PERSP_FACTOR,
-      this.shLx.v / shLen,
-      this.shLy.v / shLen,
-      BASE_LZ / shLen,
-      0,
-      Math.max(0, Math.min(1, this.invMix.v)),
-      Math.max(0, Math.min(1, this.awake.v)),
-      0,
-      0,
+      this.canvas.width,
     ]);
+  }
+
+  private readonly tick = (now: number): void => {
+    this.rafId = null;
+    const gpu = this.gpu;
+    const icon = this.asset.icons[0];
+    if (this.disposed || !gpu || !icon || this.canvas.width < 2 || this.canvas.height < 2) return;
+
+    const dt = Math.min(0.032, Math.max(0.001, (now - this.lastTs) / 1000));
+    this.lastTs = now;
+    this.fillInput(icon);
+    const moving = logo3dStepAndPack(this.spring, this.input, dt, this.instData);
+    this.initialized = true;
 
     this.globalsData.set([this.isLightTheme ? 1 : 0, 0, 0, 0, this.shadowOpacity, SHADOW_SOFTNESS, 0, 0]);
     gpu.device.queue.writeBuffer(gpu.globalsBuf, 0, this.globalsData);
     gpu.device.queue.writeBuffer(gpu.instBuf, 0, this.instData);
     this.msaa = ensureMsaaTargets(gpu, this.msaa, this.canvas.width, this.canvas.height);
     encodeToolbarFrame(gpu, this.msaa, 1);
-  }
 
-  private readonly tick = (now: number): void => {
-    this.rafId = null;
-    if (this.disposed) return;
-    const dt = Math.min(0.032, Math.max(0.001, (now - this.lastTs) / 1000));
-    this.lastTs = now;
-
-    const targetInv = this.adaptiveObsidian !== this.isLightTheme ? 1 : 0;
-    const target = this.computeTargets();
-    const active = [
-      stepAxis(this.rx, target.rx, ROT_SPRING, dt),
-      stepAxis(this.ry, target.ry, ROT_SPRING, dt),
-      stepAxis(this.lift, target.lift, LIFT_SPRING, dt),
-      stepAxis(this.lx, target.lx, LIGHT_SPRING, dt),
-      stepAxis(this.ly, target.ly, LIGHT_SPRING, dt),
-      stepAxis(this.shLx, target.shLx, SH_SPRING, dt),
-      stepAxis(this.shLy, target.shLy, SH_SPRING, dt),
-      stepAxis(this.awake, target.awake, AWAKE_SPRING, dt),
-      stepAxis(this.invMix, targetInv, INV_SPRING, dt),
-    ];
-
-    this.packAndSubmit();
-    if (active.some(Boolean)) this.rafId = requestAnimationFrame(this.tick);
+    if (moving) this.rafId = requestAnimationFrame(this.tick);
   };
 }

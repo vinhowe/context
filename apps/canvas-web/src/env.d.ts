@@ -68,6 +68,12 @@ declare module "$canvas-wasm" {
     dt: number,
     out24: Float32Array,
   ): boolean;
+  export function logo3dStepAndPack(
+    spring18: Float32Array,
+    input12: Float32Array,
+    dt: number,
+    out24: Float32Array,
+  ): boolean;
 
   export class WasmCanvas {
     constructor(boardId: string);

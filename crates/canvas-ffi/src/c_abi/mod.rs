@@ -345,3 +345,26 @@ pub unsafe extern "C" fn canvas_toolbar3d_step_and_pack(
     }))
     .unwrap_or(false)
 }
+
+/// Zero-allocation 120Hz 3D Context logo spring step & 24-float GPU instance packer.
+///
+/// # Safety
+/// `spring_18`, `input_12`, and `out_24` must be valid pointers for 18, 12, and 24 `f32`s.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_logo3d_step_and_pack(
+    spring_18: *mut f32,
+    input_12: *const f32,
+    dt: f32,
+    out_24: *mut f32,
+) -> bool {
+    if spring_18.is_null() || input_12.is_null() || out_24.is_null() {
+        return false;
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        let spring = unsafe { &mut *spring_18.cast::<[f32; 18]>() };
+        let input = unsafe { &*input_12.cast::<[f32; 12]>() };
+        let out = unsafe { &mut *out_24.cast::<[f32; 24]>() };
+        canvas_client::step_and_pack_logo_3d_flat(spring, input, dt, out)
+    }))
+    .unwrap_or(false)
+}

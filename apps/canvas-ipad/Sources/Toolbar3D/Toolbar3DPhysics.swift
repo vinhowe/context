@@ -3,20 +3,10 @@ import Foundation
 
 /// Approved interactive feel constants matching `crates/canvas-client/src/toolbar_3d.rs`.
 enum Toolbar3DConstants {
-  static let maxTiltRad: Float = 25.0 * .pi / 180.0
-  static let lightFollow: Float = 0.65
-  static let perspFactor: Float = tan((14.0 * .pi / 180.0) * 0.5)
   static let shadowOpacity: Float = 1.0
   static let shadowSoftness: Float = 5.0
-  static let shadowSpringK: Float = 240.0
-  static let shadowSpringD: Float = 2.0 * sqrt(240.0)
   static let shadowAtlasSize: Int = 512
   static let shadowAtlasGrid: Int = 4
-
-  private static let baseAng: Float = -112.0 * .pi / 180.0
-  static let baseLx: Float = cos(baseAng) * 0.66
-  static let baseLy: Float = sin(baseAng) * 0.66
-  static let baseLz: Float = 0.75
   static let fixShLx: Float = 0.0
   static let fixShLy: Float = -0.56
 }
@@ -24,13 +14,6 @@ enum Toolbar3DConstants {
 struct ToolbarSpringAxis: Sendable {
   var v: Float
   var vel: Float = 0
-}
-
-struct ToolbarSpringParams: Sendable {
-  let k: Float
-  let d: Float
-  let epsV: Float
-  let epsVel: Float
 }
 
 struct ToolbarIconSpring: Sendable {

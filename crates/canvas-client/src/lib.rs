@@ -12,6 +12,7 @@ mod facade_core;
 mod facade_editing;
 mod facade_sync_widgets;
 pub mod live_widget_slice;
+pub mod logo_3d;
 pub mod media_create;
 pub mod media_import;
 pub mod perf_metrics;
@@ -43,6 +44,7 @@ pub use live_widget_slice::{
     compute_live_widget_slice, compute_live_widget_slice_json, compute_visible_quad_uv_rect,
     remap_quad_uvs_for_slice, remap_quad_uvs_for_slice_json, uv_rect_covers,
 };
+pub use logo_3d::step_and_pack_logo_3d_flat;
 pub use media_import::{
     WorldSize, clamp_media_world_size, clamp_media_world_size_json, clamp_pdf_page_size,
     clamp_pdf_page_size_json, detect_media_mime, parse_pdf_page_range, parse_pdf_page_range_json,

@@ -86,33 +86,17 @@ export const TEX_BINDING = 0x0004;
 export const TEX_RENDER_ATTACHMENT = 0x0010;
 
 // Approved interactive feel constants
-export const LIGHT_FOLLOW = 0.65;
-export const PERSP_FACTOR = Math.tan(((14 * Math.PI) / 180) * 0.5);
 export const SHADOW_OPACITY = 1.0;
 export const SHADOW_SOFTNESS = 5.0;
-export const SHADOW_SPRING_K = 240;
-export const SHADOW_SPRING_D = 2 * Math.sqrt(SHADOW_SPRING_K);
 export const SHADOW_ATLAS_SIZE = 512;
 export const SHADOW_ATLAS_GRID = 4;
 
-// Overhead-left base light matching Context app icon (-112 deg)
-const BASE_ANG = (-112 * Math.PI) / 180;
-export const BASE_LX = Math.cos(BASE_ANG) * 0.66;
-export const BASE_LY = Math.sin(BASE_ANG) * 0.66;
-export const BASE_LZ = 0.75;
-export const FIX_SH_LX = 0.0;
-export const FIX_SH_LY = -0.56;
+const FIX_SH_LX = 0.0;
+const FIX_SH_LY = -0.56;
 
 export interface SpringAxis {
   v: number;
   vel: number;
-}
-
-export interface SpringParams {
-  readonly k: number;
-  readonly d: number;
-  readonly epsV: number;
-  readonly epsVel: number;
 }
 
 export interface IconSpring {
@@ -136,13 +120,6 @@ export interface ButtonMetric {
   pageCx: number;
   pageCy: number;
   size: number;
-}
-
-export function stepAxis(axis: SpringAxis, target: number, p: SpringParams, dt: number): boolean {
-  const a = (target - axis.v) * p.k - axis.vel * p.d;
-  axis.vel += a * dt;
-  axis.v += axis.vel * dt;
-  return Math.abs(axis.v - target) > p.epsV || Math.abs(axis.vel) > p.epsVel;
 }
 
 export function createIconSpring(): IconSpring {
