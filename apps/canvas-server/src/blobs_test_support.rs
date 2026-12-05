@@ -50,11 +50,7 @@ pub(super) fn make_disk_state(data_dir: &StdPath, grace_ms: u64) -> Arc<AppState
             agent_token: None,
             share: ShareConfig {
                 share_origin: "https://share.example.test".to_owned(),
-                active_kid: "k1".to_owned(),
-                signing_key_b64: None,
-                kv_account_id: None,
-                kv_namespace_id: None,
-                kv_api_token: None,
+                ..ShareConfig::default()
             },
             blob_gc_grace_ms: grace_ms,
         },

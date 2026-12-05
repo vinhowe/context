@@ -13,7 +13,6 @@ canvas-layout = { workspace = true }
 canvas-math = { workspace = true }
 canvas-schema = { workspace = true }
 canvas-sync = { workspace = true }
-ed25519-dalek = { workspace = true }
 futures-util = { version = "0.3", default-features = false }
 getrandom = { workspace = true }
 reqwest = { workspace = true }

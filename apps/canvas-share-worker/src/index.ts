@@ -4,11 +4,9 @@ import {
   buildShareCookie,
   clearShareCookie,
   isValidBoardId,
-  OPAQUE_V2_PREFIX,
   readShareCookie,
   type ShareClaims,
   verifyOpaqueV2Token,
-  verifyShareToken,
 } from "./token.ts";
 
 export interface KvStore {
@@ -23,8 +21,6 @@ export interface WorkerEnv {
   ASSETS: AssetFetcher;
   SHARE_REVOCATIONS: KvStore;
   ORIGIN_HOST: string;
-  /** JSON map of `{ kid: base64url(ed25519_public_key_32b) }` — public keys only! */
-  SHARE_VERIFY_KEYS_JSON: string;
   CF_ACCESS_CLIENT_ID: string;
   CF_ACCESS_CLIENT_SECRET: string;
   ORIGIN_SHARED_SECRET: string;
@@ -111,11 +107,7 @@ export async function verifyActiveClaims(
   nowSecs: number,
 ): Promise<ShareClaims | null> {
   if (!token) return null;
-  const claims = token.startsWith(OPAQUE_V2_PREFIX)
-    ? await verifyOpaqueV2Token(token, env.SHARE_REVOCATIONS, nowSecs)
-    : env.SHARE_VERIFY_KEYS_JSON
-      ? await verifyShareToken(token, env.SHARE_VERIFY_KEYS_JSON, nowSecs)
-      : null;
+  const claims = await verifyOpaqueV2Token(token, env.SHARE_REVOCATIONS, nowSecs);
   if (!claims) return null;
   return (await isRevoked(env, claims)) ? null : claims;
 }

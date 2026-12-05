@@ -81,35 +81,6 @@ fn user_prefs_persist_per_user_and_isolate_share_guests() {
 }
 
 #[test]
-fn ed25519_share_token_roundtrip_and_tamper_rejection() {
-    let seed_b64 = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
-    let signing_key = share::parse_signing_key(seed_b64).unwrap();
-    let verifying_key = signing_key.verifying_key();
-    let other_key = share::parse_signing_key("f359f359f359f359f359f359f359f359f359f359f34")
-        .unwrap()
-        .verifying_key();
-    let claims = share::ShareClaims {
-        v: 1,
-        b: "home".to_owned(),
-        r: share::ShareRole::View,
-        iat: 1_700_000_000,
-        exp: 1_700_604_800,
-        jti: "abc123jti".to_owned(),
-        kid: "k1".to_owned(),
-        n: Some("Alice".to_owned()),
-    };
-    let token = share::mint_token(&claims, &signing_key).unwrap();
-    let verified = share::verify_token(&token, &verifying_key, 1_700_000_100).unwrap();
-    assert_eq!(verified, claims);
-
-    assert!(share::verify_token(&token, &verifying_key, 1_700_604_800).is_err());
-    assert!(share::verify_token(&token, &other_key, 1_700_000_100).is_err());
-    let mut tampered = token.clone();
-    tampered.push('x');
-    assert!(share::verify_token(&tampered, &verifying_key, 1_700_000_100).is_err());
-}
-
-#[test]
 fn guest_ws_header_validation_fails_closed() {
     let secret = "super-secret-origin-key-at-least-32-bytes";
     let now = 1_700_000_000;

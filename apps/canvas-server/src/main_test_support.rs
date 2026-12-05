@@ -17,7 +17,7 @@ impl Drop for TempDirGuard {
     }
 }
 
-pub(crate) fn make_test_state(with_signing_key: bool) -> Arc<AppState> {
+pub(crate) fn make_test_state(allow_local_shares: bool) -> Arc<AppState> {
     let store = Arc::new(BoardStore::open_in_memory().unwrap());
     let hub = BoardHub::new(Arc::clone(&store));
     Arc::new(AppState {
@@ -30,12 +30,8 @@ pub(crate) fn make_test_state(with_signing_key: bool) -> Arc<AppState> {
             agent_token: None,
             share: ShareConfig {
                 share_origin: "https://share.example.test".to_owned(),
-                active_kid: "k1".to_owned(),
-                signing_key_b64: with_signing_key
-                    .then(|| "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8".to_owned()),
-                kv_account_id: None,
-                kv_namespace_id: None,
-                kv_api_token: None,
+                allow_local_only: allow_local_shares,
+                ..ShareConfig::default()
             },
             blob_gc_grace_ms: blobs::DEFAULT_BLOB_GC_GRACE_MS,
         },
@@ -61,11 +57,7 @@ pub(crate) fn make_disk_test_state(db_path: &Path) -> Arc<AppState> {
             agent_token: None,
             share: ShareConfig {
                 share_origin: "https://share.example.test".to_owned(),
-                active_kid: "k1".to_owned(),
-                signing_key_b64: None,
-                kv_account_id: None,
-                kv_namespace_id: None,
-                kv_api_token: None,
+                ..ShareConfig::default()
             },
             blob_gc_grace_ms: blobs::DEFAULT_BLOB_GC_GRACE_MS,
         },

@@ -1,9 +1,7 @@
-//! Asymmetric Ed25519 guest share link minting, verification, revocation, and owner-only HTTP API.
+//! Opaque 256-bit post-quantum (`ctx_s2_...`) guest share link minting, revocation, and owner-only HTTP API.
 //!
-//! Asymmetric key contract shared with `apps/canvas-share-worker`:
-//! - Neutron holds ONLY the 32-byte Ed25519 private seed (`CANVAS_SHARE_SIGNING_KEY`, base64url no-pad).
-//! - Cloudflare Worker holds ONLY the derived 32-byte Ed25519 public key (`SHARE_VERIFY_KEYS_JSON`),
-//!   verified via `WebCrypto` `Ed25519` over the ASCII bytes of `<base64url(payload_json)>`.
+//! Each share link is backed by a 256-bit CSPRNG opaque token indexed in Cloudflare KV under
+//! `tok:<sha256_hex(token)>`, with instant revocation via KV delete + `jti:<jti>` / `board_epoch:<id>`.
 
 use crate::AppState;
 use crate::hub::RevokeEvent;
@@ -18,9 +16,6 @@ use axum::http::StatusCode;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use canvas_schema::BoardId;
-use ed25519_dalek::SigningKey;
-#[cfg(test)]
-use ed25519_dalek::{Signature, Signer, Verifier};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -58,28 +53,14 @@ impl ShareRole {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ShareClaims {
-    pub v: u8,
-    pub b: String,
-    pub r: ShareRole,
-    pub iat: u64,
-    pub exp: u64,
-    pub jti: String,
-    pub kid: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub n: Option<String>,
-}
-
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ShareConfig {
     pub share_origin: String,
-    pub active_kid: String,
-    /// Base64url-encoded 32-byte Ed25519 private signing seed (never leaves Neutron).
-    pub signing_key_b64: Option<String>,
     pub kv_account_id: Option<String>,
     pub kv_namespace_id: Option<String>,
     pub kv_api_token: Option<String>,
+    #[cfg(test)]
+    pub allow_local_only: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -177,71 +158,6 @@ pub fn sanitize_nickname(raw: Option<&str>) -> Option<String> {
     }
 }
 
-/// Decode a base64url-encoded 32-byte Ed25519 private signing seed.
-///
-/// # Errors
-/// Returns an error string if the input is not valid base64url or not 32 bytes.
-pub fn parse_signing_key(seed_b64: &str) -> Result<SigningKey, String> {
-    let raw = URL_SAFE_NO_PAD
-        .decode(seed_b64.trim())
-        .map_err(|_| "CANVAS_SHARE_SIGNING_KEY must be base64url (no padding)".to_owned())?;
-    let seed: [u8; 32] = raw
-        .try_into()
-        .map_err(|_| "CANVAS_SHARE_SIGNING_KEY must decode to exactly 32 bytes".to_owned())?;
-    Ok(SigningKey::from_bytes(&seed))
-}
-
-/// Sign `ShareClaims` into `<base64url(payload)>.<base64url(ed25519_sig)>` (legacy v1 test helper).
-///
-/// # Errors
-/// Returns an error string if serialization fails.
-#[cfg(test)]
-pub fn mint_token(claims: &ShareClaims, signing_key: &SigningKey) -> Result<String, String> {
-    let payload_json =
-        serde_json::to_vec(claims).map_err(|e| format!("serialize share claims: {e}"))?;
-    let payload_b64 = URL_SAFE_NO_PAD.encode(payload_json);
-    let sig = signing_key.sign(payload_b64.as_bytes());
-    let sig_b64 = URL_SAFE_NO_PAD.encode(sig.to_bytes());
-    Ok(format!("{payload_b64}.{sig_b64}"))
-}
-
-/// Verify an Ed25519 share token against a 32-byte public verifying key and `now_secs`.
-///
-/// # Errors
-/// Returns an error string if the token format, signature, version, or expiry is invalid.
-#[cfg(test)]
-pub fn verify_token(
-    token: &str,
-    verifying_key: &ed25519_dalek::VerifyingKey,
-    now_secs: u64,
-) -> Result<ShareClaims, String> {
-    let (payload_b64, sig_b64) = token
-        .split_once('.')
-        .ok_or_else(|| "malformed token".to_owned())?;
-    if sig_b64.contains('.') {
-        return Err("malformed token".to_owned());
-    }
-    let sig_raw = URL_SAFE_NO_PAD
-        .decode(sig_b64)
-        .map_err(|_| "invalid signature encoding".to_owned())?;
-    let sig_arr: [u8; 64] = sig_raw
-        .try_into()
-        .map_err(|_| "invalid signature length".to_owned())?;
-    let sig = Signature::from_bytes(&sig_arr);
-    verifying_key
-        .verify(payload_b64.as_bytes(), &sig)
-        .map_err(|_| "invalid signature".to_owned())?;
-    let payload_bytes = URL_SAFE_NO_PAD
-        .decode(payload_b64)
-        .map_err(|_| "invalid payload encoding".to_owned())?;
-    let claims: ShareClaims =
-        serde_json::from_slice(&payload_bytes).map_err(|_| "invalid claims json".to_owned())?;
-    if claims.v != 1 || !is_valid_board_id(&claims.b) || claims.exp <= now_secs {
-        return Err("expired or invalid claims".to_owned());
-    }
-    Ok(claims)
-}
-
 fn random_jti() -> Result<String, String> {
     let mut buf = [0_u8; 16];
     getrandom::fill(&mut buf).map_err(|e| format!("csprng failed: {e}"))?;
@@ -257,12 +173,12 @@ fn share_err(status: StatusCode, msg: &str) -> (StatusCode, Json<ShareErrorBody>
     )
 }
 
-fn is_share_configured(cfg: &ShareConfig) -> bool {
+const fn is_share_configured(cfg: &ShareConfig) -> bool {
+    #[cfg(test)]
+    if cfg.allow_local_only {
+        return true;
+    }
     is_kv_configured(cfg)
-        || cfg
-            .signing_key_b64
-            .as_deref()
-            .is_some_and(|k| parse_signing_key(k).is_ok())
 }
 
 /// Owner-only: list active (unrevoked, unexpired) share links for a board.

@@ -23,11 +23,7 @@ pub(super) fn test_state() -> Arc<AppState> {
             agent_token: None,
             share: ShareConfig {
                 share_origin: "https://share.example.test".to_owned(),
-                active_kid: "k1".to_owned(),
-                signing_key_b64: None,
-                kv_account_id: None,
-                kv_namespace_id: None,
-                kv_api_token: None,
+                ..ShareConfig::default()
             },
             blob_gc_grace_ms: crate::blobs::DEFAULT_BLOB_GC_GRACE_MS,
         },

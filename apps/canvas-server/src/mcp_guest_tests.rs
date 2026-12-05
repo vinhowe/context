@@ -37,11 +37,7 @@ async fn make_test_state() -> Arc<AppState> {
             agent_token: None,
             share: ShareConfig {
                 share_origin: "https://share-dev.example.test".to_owned(),
-                active_kid: "k1".to_owned(),
-                signing_key_b64: None,
-                kv_account_id: None,
-                kv_namespace_id: None,
-                kv_api_token: None,
+                ..ShareConfig::default()
             },
             blob_gc_grace_ms: crate::blobs::DEFAULT_BLOB_GC_GRACE_MS,
         },
@@ -278,11 +274,8 @@ async fn share_api_mint_list_and_revoke_supports_opaque_pq_and_mcp_scope() {
             agent_token: None,
             share: ShareConfig {
                 share_origin: "https://share.example.test".to_owned(),
-                active_kid: "k1".to_owned(),
-                signing_key_b64: Some("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8".to_owned()),
-                kv_account_id: None,
-                kv_namespace_id: None,
-                kv_api_token: None,
+                allow_local_only: true,
+                ..ShareConfig::default()
             },
             blob_gc_grace_ms: crate::blobs::DEFAULT_BLOB_GC_GRACE_MS,
         },

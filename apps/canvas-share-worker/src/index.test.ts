@@ -1,32 +1,9 @@
 import assert from "node:assert/strict";
-import { createPrivateKey, createPublicKey } from "node:crypto";
 import { describe, it } from "node:test";
 import { handleWorkerRequest, type WorkerEnv } from "./index.ts";
-import {
-  base64UrlEncode,
-  OPAQUE_V2_PREFIX,
-  sha256Hex,
-  SHARE_COOKIE_NAME,
-  type ShareClaims,
-  signShareTokenFromSeed,
-  verifyOpaqueV2Token,
-  verifyShareToken,
-} from "./token.ts";
+import { OPAQUE_V2_PREFIX, sha256Hex, SHARE_COOKIE_NAME, type ShareClaims, verifyOpaqueV2Token } from "./token.ts";
 
-// Deterministic 32-byte Ed25519 test seed (matching Rust unit test `AAECAwQ...`).
-const TEST_SEED_B64 = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
 const NOW = 1_700_000_000;
-
-function derivePublicKeyB64(seedB64: string): string {
-  const seed = Buffer.from(seedB64, "base64url");
-  const pkcs8Prefix = Buffer.from("302e020100300506032b657004220420", "hex");
-  const priv = createPrivateKey({ key: Buffer.concat([pkcs8Prefix, seed]), format: "der", type: "pkcs8" });
-  const spki = createPublicKey(priv).export({ format: "der", type: "spki" });
-  // Last 32 bytes of Ed25519 SPKI DER are the raw compressed public key.
-  return base64UrlEncode(new Uint8Array(spki.subarray(spki.length - 32)));
-}
-
-const TEST_PUBKEY_B64 = derivePublicKeyB64(TEST_SEED_B64);
 
 function makeEnv(kvEntries: Record<string, string> = {}): WorkerEnv {
   return {
@@ -43,7 +20,6 @@ function makeEnv(kvEntries: Record<string, string> = {}): WorkerEnv {
       get: (key) => Promise.resolve(kvEntries[key] ?? null),
     },
     ORIGIN_HOST: "canvas-origin.example.test",
-    SHARE_VERIFY_KEYS_JSON: JSON.stringify({ k1: TEST_PUBKEY_B64 }),
     CF_ACCESS_CLIENT_ID: "cf-client-id",
     CF_ACCESS_CLIENT_SECRET: "cf-client-secret",
     ORIGIN_SHARED_SECRET: "origin-secret-at-least-32-bytes-long!!",
@@ -52,35 +28,40 @@ function makeEnv(kvEntries: Record<string, string> = {}): WorkerEnv {
 
 function sampleClaims(overrides: Partial<ShareClaims> = {}): ShareClaims {
   return {
-    v: 1,
+    v: 2,
     b: "home",
     r: "view",
     iat: NOW - 10,
     exp: NOW + 3600,
     jti: "jti_test_1",
-    kid: "k1",
     n: "Ada",
     ...overrides,
   };
 }
 
+async function mintTestV2(
+  overrides: Partial<ShareClaims> = {},
+  fillChar = "z",
+  extraKv: Record<string, string> = {},
+): Promise<{ token: string; claims: ShareClaims; env: WorkerEnv; kv: Record<string, string> }> {
+  const token = `${OPAQUE_V2_PREFIX}${fillChar.repeat(43)}`;
+  const hash = await sha256Hex(token);
+  const claims = sampleClaims(overrides);
+  const kv: Record<string, string> = { [`tok:${hash}`]: JSON.stringify(claims), ...extraKv };
+  return { token, claims, env: makeEnv(kv), kv };
+}
+
 void describe("canvas-share-worker", () => {
-  void it("verifies valid Ed25519 token with public key only and rejects tampered or expired tokens", async () => {
-    const claims = sampleClaims();
-    const token = await signShareTokenFromSeed(claims, TEST_SEED_B64);
-    const verified = await verifyShareToken(token, JSON.stringify({ k1: TEST_PUBKEY_B64 }), NOW);
-    assert.deepEqual(verified, claims);
-
-    const expired = await verifyShareToken(token, JSON.stringify({ k1: TEST_PUBKEY_B64 }), NOW + 3600);
-    assert.equal(expired, null);
-
-    const tampered = await verifyShareToken(`${token}x`, JSON.stringify({ k1: TEST_PUBKEY_B64 }), NOW);
-    assert.equal(tampered, null);
+  void it("verifies opaque v2 KV tokens and rejects legacy dot tokens, expired, or tampered tokens", async () => {
+    const { token, claims, env } = await mintTestV2();
+    assert.deepEqual(await verifyOpaqueV2Token(token, env.SHARE_REVOCATIONS, NOW), claims);
+    assert.equal(await verifyOpaqueV2Token(token, env.SHARE_REVOCATIONS, NOW + 3600), null);
+    assert.equal(await verifyOpaqueV2Token(`${token}x`, env.SHARE_REVOCATIONS, NOW), null);
+    assert.equal(await verifyOpaqueV2Token("eyJ2IjoxfQ.legacySig", env.SHARE_REVOCATIONS, NOW), null);
   });
 
   void it("blocks owner-only routes even with a valid guest cookie", async () => {
-    const token = await signShareTokenFromSeed(sampleClaims(), TEST_SEED_B64);
-    const env = makeEnv();
+    const { token, env } = await mintTestV2();
     for (const path of [
       "/mcp",
       "/mcp/call",
@@ -125,13 +106,12 @@ void describe("canvas-share-worker", () => {
   });
 
   void it("returns 401 on / without cookie and sets HttpOnly cookie on /s/<token>", async () => {
-    const env = makeEnv();
+    const { token, env } = await mintTestV2();
     const unauth = await handleWorkerRequest(new Request("https://share.example.test/"), env, { nowSecs: NOW });
     assert.equal(unauth.status, 401);
     assert.equal(unauth.headers.get("X-Frame-Options"), "DENY");
     assert.ok(unauth.headers.get("Content-Security-Policy")?.includes("frame-ancestors 'none'"));
 
-    const token = await signShareTokenFromSeed(sampleClaims(), TEST_SEED_B64);
     const entry = await handleWorkerRequest(new Request(`https://share.example.test/s/${token}`), env, {
       nowSecs: NOW,
     });
@@ -157,8 +137,7 @@ void describe("canvas-share-worker", () => {
   });
 
   void it("enforces board scoping, revocation, and strict WS header allowlist", async () => {
-    const token = await signShareTokenFromSeed(sampleClaims({ b: "board-a", r: "edit", n: "Grace" }), TEST_SEED_B64);
-    const env = makeEnv();
+    const { token, env, kv } = await mintTestV2({ b: "board-a", r: "edit", n: "Grace" });
 
     let capturedUrl = "";
     let capturedHeaders: Headers | null = null;
@@ -228,7 +207,7 @@ void describe("canvas-share-worker", () => {
     assert.equal(capturedHeaders!.get("X-Canvas-Nickname"), "Grace");
 
     // Revoked JTI rejected with 401.
-    const revokedEnv = makeEnv({ "jti:jti_test_1": "1" });
+    const revokedEnv = makeEnv({ ...kv, "jti:jti_test_1": "1" });
     const revokedRes = await handleWorkerRequest(
       new Request("https://share.example.test/api/session", {
         headers: { Cookie: `${SHARE_COOKIE_NAME}=${token}` },
@@ -239,7 +218,7 @@ void describe("canvas-share-worker", () => {
     assert.equal(revokedRes.status, 401);
 
     // Revoked board_epoch >= iat rejected with 401.
-    const epochEnv = makeEnv({ "board_epoch:board-a": String(NOW - 10) });
+    const epochEnv = makeEnv({ ...kv, "board_epoch:board-a": String(NOW - 10) });
     const epochRes = await handleWorkerRequest(
       new Request("https://share.example.test/api/session", {
         headers: { Cookie: `${SHARE_COOKIE_NAME}=${token}` },

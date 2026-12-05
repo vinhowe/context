@@ -116,11 +116,11 @@ fn load_config() -> Result<ServerConfig, String> {
     let agent_token = env_non_empty("CANVAS_AGENT_TOKEN");
     let share = ShareConfig {
         share_origin: env_non_empty("CANVAS_SHARE_ORIGIN").unwrap_or_default(),
-        active_kid: env_non_empty("CANVAS_SHARE_KID").unwrap_or_else(|| "k1".to_owned()),
-        signing_key_b64: env_non_empty("CANVAS_SHARE_SIGNING_KEY"),
         kv_account_id: env_non_empty("CANVAS_CF_ACCOUNT_ID"),
         kv_namespace_id: env_non_empty("CANVAS_CF_KV_NAMESPACE_ID"),
         kv_api_token: env_non_empty("CANVAS_CF_KV_TOKEN"),
+        #[cfg(test)]
+        allow_local_only: false,
     };
     let blob_gc_grace_ms = env_non_empty("CANVAS_BLOB_GC_GRACE_MS")
         .and_then(|v| v.parse().ok())
