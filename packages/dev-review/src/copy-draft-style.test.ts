@@ -29,9 +29,6 @@ void describe("draft copy dotted-amber styling without Comic Relief font swap (c
     const copySwift = readFileSync(resolve(REPO_ROOT, "apps/canvas-ipad/Sources/CopyText.swift"), "utf8");
     assert.equal(copySwift.includes("ComicRelief"), false, "CopyText.swift must not swap to ComicRelief");
     assert.equal(copySwift.includes("0.94"), false, "CopyText.swift must not apply 0.94x Comic Relief scaling");
-    assert.match(
-      copySwift,
-      /\.underline\(status == \.draft,\s*pattern:\s*inReviewMode \? \.solid : \.dot,\s*color:\s*\.orange\)/,
-    );
+    assert.match(copySwift, /\.underline\(status == \.draft,\s*pattern:\s*\.dot,\s*color:\s*\.orange\)/);
   });
 });

@@ -24,7 +24,7 @@ jobs:
 
       - uses: taiki-e/install-action@v2
         with:
-          tool: wasm-bindgen-cli
+          tool: wasm-bindgen-cli@0.2.130
 
       - run: RUSTFLAGS="" cargo build --release --target wasm32-unknown-unknown -p canvas-wasm
 
@@ -43,7 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
+          submodules: true
 
       - uses: actions/download-artifact@v4
         with:
