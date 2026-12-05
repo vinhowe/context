@@ -276,93 +276,116 @@ struct CommandPaletteView: View {
       .padding(.bottom, 2)
   }
 
+  private func paletteRow<Content: View>(
+    index: Int,
+    highlighted: Bool,
+    verticalPadding: CGFloat = 6,
+    enabled: Bool = true,
+    identifier: String,
+    action: @escaping () -> Void,
+    @ViewBuilder content: () -> Content
+  ) -> some View {
+    Button(action: action) {
+      HStack(spacing: 10, content: content)
+        .padding(.horizontal, 10)
+        .padding(.vertical, verticalPadding)
+        .frame(minHeight: 38)
+        .background(
+          highlighted ? Color.primary.opacity(0.1) : Color.clear,
+          in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .opacity(enabled ? 1.0 : 0.42)
+    }
+    .buttonStyle(.plain)
+    .disabled(!enabled)
+    .onHover { if $0 { selectedIndex = index } }
+    .accessibilityIdentifier(identifier)
+  }
+
+  private func paletteBadge(id: String, fallback: String, inverted: Bool = false) -> some View {
+    CopyText(id: id, fallback: fallback, textStyle: .caption, exposeAccessibilityIdentifier: false)
+      .fontWeight(inverted ? .semibold : .regular)
+      .padding(.horizontal, 6)
+      .padding(.vertical, 2)
+      .foregroundStyle(inverted ? Color(uiColor: .systemBackground) : .secondary)
+      .background(inverted ? Color.primary : Color.primary.opacity(0.08), in: Capsule())
+  }
+
   private func actionRow(item: CanvasActionDescriptor, index: Int, highlighted: Bool) -> some View {
     let check = item.check
-    return Button {
-      executeAction(item)
-    } label: {
-      HStack(spacing: 10) {
-        if let check {
-          switch check.kind {
-          case .checkbox:
-            let filled = check.checked || check.isMixed
-            ZStack {
-              RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .fill(filled ? Color.primary : Color.clear)
-                .overlay(
-                  RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(filled ? 1.0 : 0.32), lineWidth: 1)
-                )
-              if check.isMixed {
-                ContextIcon(.minus, size: 10, strokeWidth: 2.75)
-                  .foregroundStyle(Color(uiColor: .systemBackground))
-              } else if check.checked {
-                ContextIcon(.check, size: 10, strokeWidth: 2.75)
-                  .foregroundStyle(Color(uiColor: .systemBackground))
-              }
-            }
-            .frame(width: 15, height: 15)
-            .accessibilityHidden(true)
-
-          case .radio:
-            if check.checked {
-              ContextIcon(.check, size: 14, strokeWidth: 2.25)
-                .foregroundStyle(Color.primary)
+    return paletteRow(
+      index: index,
+      highlighted: highlighted,
+      verticalPadding: 0,
+      enabled: item.enabled,
+      identifier: "palette-action-\(item.id)",
+      action: { executeAction(item) }
+    ) {
+      if let check {
+        switch check.kind {
+        case .checkbox:
+          let filled = check.checked || check.isMixed
+          ZStack {
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+              .fill(filled ? Color.primary : Color.clear)
+              .overlay(
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                  .strokeBorder(Color.primary.opacity(filled ? 1.0 : 0.32), lineWidth: 1)
+              )
+            if check.isMixed {
+              ContextIcon(.minus, size: 10, strokeWidth: 2.75)
+                .foregroundStyle(Color(uiColor: .systemBackground))
+            } else if check.checked {
+              ContextIcon(.check, size: 10, strokeWidth: 2.75)
+                .foregroundStyle(Color(uiColor: .systemBackground))
             }
           }
-        }
+          .frame(width: 15, height: 15)
+          .accessibilityHidden(true)
 
+        case .radio:
+          if check.checked {
+            ContextIcon(.check, size: 14, strokeWidth: 2.25)
+              .foregroundStyle(Color.primary)
+          }
+        }
+      }
+
+      CopyText(
+        id: item.copy_id,
+        fallback: item.fallback_title,
+        opticalCapTrim: true,
+        exposeAccessibilityIdentifier: false
+      )
+      .fontWeight(.medium)
+      .lineLimit(1)
+
+      if !item.enabled, let reasonCopyId = item.disabled_reason_copy_id {
         CopyText(
-          id: item.copy_id,
-          fallback: item.fallback_title,
+          id: reasonCopyId,
+          fallback: "",
+          textStyle: .caption,
           opticalCapTrim: true,
           exposeAccessibilityIdentifier: false
         )
-          .fontWeight(.medium)
-          .lineLimit(1)
-
-        if !item.enabled, let reasonCopyId = item.disabled_reason_copy_id {
-          CopyText(
-            id: reasonCopyId,
-            fallback: "",
-            textStyle: .caption,
-            opticalCapTrim: true,
-            exposeAccessibilityIdentifier: false
-          )
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-        }
-
-        Spacer(minLength: 8)
-
-        Text(item.category)
-          .font(.footnote)
-          .opticalCapTrim(textStyle: .footnote)
-          .foregroundStyle(.secondary)
-
-        if bridge.hasHardwareKeyboard, let shortcut = item.shortcut, !shortcut.isEmpty {
-          ShortcutKeycapsView(shortcut: shortcut)
-        }
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
       }
-      .padding(.horizontal, 10)
-      .frame(minHeight: 38)
-      .background(
-        highlighted ? Color.primary.opacity(0.1) : Color.clear,
-        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-      )
-      .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-      .opacity(item.enabled ? 1.0 : 0.42)
-    }
-    .buttonStyle(.plain)
-    .disabled(!item.enabled)
-    .onHover { hovering in
-      if hovering {
-        selectedIndex = index
+
+      Spacer(minLength: 8)
+
+      Text(item.category)
+        .font(.footnote)
+        .opticalCapTrim(textStyle: .footnote)
+        .foregroundStyle(.secondary)
+
+      if bridge.hasHardwareKeyboard, let shortcut = item.shortcut, !shortcut.isEmpty {
+        ShortcutKeycapsView(shortcut: shortcut)
       }
     }
     .accessibilityValue(accessibilityValue(for: check))
     .accessibilityAddTraits(check?.kind == .radio && check?.checked == true ? .isSelected : [])
-    .accessibilityIdentifier("palette-action-\(item.id)")
   }
 
   private func accessibilityValue(for check: CanvasActionCheckState?) -> String {
@@ -377,119 +400,45 @@ struct CommandPaletteView: View {
   }
 
   private func boardRow(board: BoardSummary, index: Int, highlighted: Bool) -> some View {
-    Button {
-      openBoard(board.id)
-    } label: {
-      HStack(spacing: 10) {
-        ContextIcon(.layers, size: 15)
-          .foregroundStyle(.secondary)
-
-        VStack(alignment: .leading, spacing: 2) {
-          Text(board.title)
-            .font(.body.weight(.medium))
-            .lineLimit(1)
-          if !board.tags.isEmpty {
-            Text(board.tags.joined(separator: ", "))
-              .font(.caption)
-              .foregroundStyle(.secondary)
-              .lineLimit(1)
-          }
-        }
-
-        Spacer()
-
-        if board.id == session.activeBoardId {
-          CopyText(
-            id: "boards.current_badge",
-            fallback: "Current",
-            textStyle: .caption,
-            exposeAccessibilityIdentifier: false
-          )
-            .fontWeight(.semibold)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .foregroundStyle(Color(uiColor: .systemBackground))
-            .background(Color.primary, in: Capsule())
-        } else {
-          CopyText(
-            id: "search.board_badge",
-            fallback: "Board",
-            textStyle: .caption,
-            exposeAccessibilityIdentifier: false
-          )
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(Color.primary.opacity(0.08), in: Capsule())
+    paletteRow(
+      index: index,
+      highlighted: highlighted,
+      identifier: "palette-board-\(board.id)",
+      action: { openBoard(board.id) }
+    ) {
+      ContextIcon(.layers, size: 15).foregroundStyle(.secondary)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(board.title).font(.body.weight(.medium)).lineLimit(1)
+        if !board.tags.isEmpty {
+          Text(board.tags.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
       }
-      .padding(.horizontal, 10)
-      .padding(.vertical, 6)
-      .frame(minHeight: 38)
-      .background(
-        highlighted ? Color.primary.opacity(0.1) : Color.clear,
-        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-      )
-      .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-    }
-    .buttonStyle(.plain)
-    .onHover { hovering in
-      if hovering {
-        selectedIndex = index
+      Spacer()
+      if board.id == session.activeBoardId {
+        paletteBadge(id: "boards.current_badge", fallback: "Current", inverted: true)
+      } else {
+        paletteBadge(id: "search.board_badge", fallback: "Board")
       }
     }
-    .accessibilityIdentifier("palette-board-\(board.id)")
   }
 
   private func contentHitRow(hit: BoardSearchHit, index: Int, highlighted: Bool) -> some View {
-    Button {
-      openBoard(hit.board_id)
-    } label: {
-      HStack(spacing: 10) {
-        ContextIcon(.fileSearch, size: 15)
-          .foregroundStyle(.secondary)
-
-        VStack(alignment: .leading, spacing: 2) {
-          Text(hit.board_title)
-            .font(.body.weight(.medium))
-            .lineLimit(1)
-          if !hit.snippet.isEmpty {
-            Text(hit.snippet)
-              .font(.footnote)
-              .foregroundStyle(.secondary)
-              .lineLimit(2)
-          }
+    paletteRow(
+      index: index,
+      highlighted: highlighted,
+      identifier: "palette-hit-\(hit.board_id)",
+      action: { openBoard(hit.board_id) }
+    ) {
+      ContextIcon(.fileSearch, size: 15).foregroundStyle(.secondary)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(hit.board_title).font(.body.weight(.medium)).lineLimit(1)
+        if !hit.snippet.isEmpty {
+          Text(hit.snippet).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
         }
-
-        Spacer()
-
-        CopyText(
-          id: "search.hit_badge",
-          fallback: "Content",
-          textStyle: .caption,
-          exposeAccessibilityIdentifier: false
-        )
-          .foregroundStyle(.secondary)
-          .padding(.horizontal, 6)
-          .padding(.vertical, 2)
-          .background(Color.primary.opacity(0.08), in: Capsule())
       }
-      .padding(.horizontal, 10)
-      .padding(.vertical, 6)
-      .frame(minHeight: 38)
-      .background(
-        highlighted ? Color.primary.opacity(0.1) : Color.clear,
-        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-      )
-      .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+      Spacer()
+      paletteBadge(id: "search.hit_badge", fallback: "Content")
     }
-    .buttonStyle(.plain)
-    .onHover { hovering in
-      if hovering {
-        selectedIndex = index
-      }
-    }
-    .accessibilityIdentifier("palette-hit-\(hit.board_id)")
   }
 
   private func scheduleContentSearch(for rawQuery: String) {
@@ -524,49 +473,25 @@ struct CommandPaletteView: View {
   }
 
   private func handleListKeyPress(_ press: KeyPress) -> KeyPress.Result {
-    if press.key == .return {
-      guard !allEntries.isEmpty else { return .ignored }
-      runSelected()
-      return .handled
-    }
-    if press.modifiers.isEmpty {
-      if press.key == KeyEquivalent("j") || press.characters.lowercased() == "j" {
-        stepSelection(delta: 1)
-        return .handled
-      }
-      if press.key == KeyEquivalent("k") || press.characters.lowercased() == "k" {
-        stepSelection(delta: -1)
-        return .handled
-      }
-    }
-    return .ignored
+    ListKeyNavigator.handleListKey(
+      press,
+      hasItems: !allEntries.isEmpty,
+      step: { stepSelection(delta: $0) },
+      confirm: runSelected
+    )
   }
 
   private func handleRootKeyPress(_ press: KeyPress) -> KeyPress.Result {
-    let hasCtrl = press.modifiers.contains(.control)
-
-    if press.key == .downArrow
-      || (hasCtrl && (press.key == KeyEquivalent("j") || press.key == KeyEquivalent("n")))
-    {
-      stepSelection(delta: 1)
-      return .handled
-    }
-    if press.key == .upArrow
-      || (hasCtrl && (press.key == KeyEquivalent("k") || press.key == KeyEquivalent("p")))
-    {
-      stepSelection(delta: -1)
-      return .handled
-    }
-    if press.key == .escape {
-      if searchFocused {
+    ListKeyNavigator.handleRootKey(
+      press,
+      isInputFocused: searchFocused,
+      step: { stepSelection(delta: $0) },
+      blurInputToList: {
         searchFocused = false
         listFocused = true
-        return .handled
-      }
-      closePalette()
-      return .handled
-    }
-    return .ignored
+      },
+      dismiss: closePalette
+    )
   }
 
   private func stepSelection(delta: Int) {

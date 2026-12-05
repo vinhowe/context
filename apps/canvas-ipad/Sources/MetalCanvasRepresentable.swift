@@ -321,19 +321,33 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     pendingEditMenuActions = actions
     pendingEditMenuPoint = origin
     touchEditMenuPresented = true
-    let hasModal = window?.rootViewController?.presentedViewController != nil
-    if !isFirstResponder
-      && !hasModal
-      && !bridge.isPaletteOpen
-      && !bridge.isInlineTextEditing
-      && bridge.activeWidget == nil
-      && window != nil
-    {
-      becomeFirstResponder()
-    }
+    becomeFirstResponderIfEligible()
     UIImpactFeedbackGenerator(style: .light, view: self).impactOccurred(at: origin)
     let config = UIEditMenuConfiguration(identifier: menuId as NSString, sourcePoint: origin)
     editMenuInteraction?.presentEditMenu(with: config)
+  }
+
+  func becomeFirstResponderIfEligible() {
+    guard let window, !isFirstResponder else { return }
+    let hasModal = window.rootViewController?.presentedViewController != nil
+    if !hasModal && !bridge.isPaletteOpen && !bridge.isInlineTextEditing && bridge.activeWidget == nil {
+      becomeFirstResponder()
+    }
+  }
+
+  private func deactivateWidgetIfBlocking() -> Bool {
+    guard bridge.activeWidget != nil || bridge.isCapturingWidgetSnapshot else { return false }
+    if bridge.activeWidget != nil {
+      bridge.requestWidgetDeactivateWithSnapshot()
+    }
+    return true
+  }
+
+  private func beginNavigationGesture() {
+    cancelPendingLongPress()
+    dismissTouchEditMenu()
+    syncInteractionState()
+    if activePointerTouch?.type != .pencil { cancelActivePointer() }
   }
 
   private func pruneEndedTrackedTouches(event: UIEvent?) {
@@ -433,16 +447,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       }
       renderer?.markActive()
       DispatchQueue.main.async { [weak self] in
-        guard let self, let window = self.window else { return }
-        let hasModal = window.rootViewController?.presentedViewController != nil
-        if !hasModal
-          && !self.bridge.isPaletteOpen
-          && !self.bridge.isInlineTextEditing
-          && self.bridge.activeWidget == nil
-          && !self.isFirstResponder
-        {
-          self.becomeFirstResponder()
-        }
+        self?.becomeFirstResponderIfEligible()
       }
     }
   }
@@ -580,13 +585,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   }
 
   @objc private func handleDoubleTap(_ recognizer: UITapGestureRecognizer) {
-    guard recognizer.state == .ended else { return }
-    if bridge.activeWidget != nil || bridge.isCapturingWidgetSnapshot {
-      if bridge.activeWidget != nil {
-        bridge.requestWidgetDeactivateWithSnapshot()
-      }
-      return
-    }
+    guard recognizer.state == .ended, !deactivateWidgetIfBlocking() else { return }
     guard bridge.toolMode == .select else { return }
     dismissTouchEditMenu()
     cancelActivePointer()
@@ -684,12 +683,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     {
       cancelActivePointer()
     }
-    if bridge.activeWidget != nil || bridge.isCapturingWidgetSnapshot {
-      if bridge.activeWidget != nil {
-        bridge.requestWidgetDeactivateWithSnapshot()
-      }
-      return
-    }
+    if deactivateWidgetIfBlocking() { return }
     let allCount = event?.allTouches?.count ?? touches.count
     if allCount > 1 {
       cancelPendingLongPress()
@@ -726,16 +720,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
         bridge.setToolMode(.select)
       }
     }
-    let hasModal = window?.rootViewController?.presentedViewController != nil
-    if !isFirstResponder
-      && !hasModal
-      && !bridge.isPaletteOpen
-      && !bridge.isInlineTextEditing
-      && bridge.activeWidget == nil
-      && window != nil
-    {
-      becomeFirstResponder()
-    }
+    becomeFirstResponderIfEligible()
 
     let mods = Self.pointerMods(from: event?.modifierFlags, isStylus: touch.type == .pencil)
 
@@ -892,10 +877,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   // MARK: - Simultaneous 2-Finger Touch Pan, Trackpad Scroll & Pinch Gestures
 
   @objc private func handlePan(_ recognizer: UIPanGestureRecognizer) {
-    guard bridge.activeWidget == nil && !bridge.isCapturingWidgetSnapshot else {
-      if bridge.activeWidget != nil {
-        bridge.requestWidgetDeactivateWithSnapshot()
-      }
+    if deactivateWidgetIfBlocking() {
       panActive = false
       lastPanTouchCount = 0
       syncInteractionState()
@@ -905,10 +887,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     switch recognizer.state {
     case .began:
       panActive = true
-      cancelPendingLongPress()
-      dismissTouchEditMenu()
-      syncInteractionState()
-      if activePointerTouch?.type != .pencil { cancelActivePointer() }
+      beginNavigationGesture()
       lastPanPoint = recognizer.location(in: self)
       lastPanTouchCount = touches
       renderer?.markActive()
@@ -934,10 +913,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   }
 
   @objc private func handleTrackpadScroll(_ recognizer: UIPanGestureRecognizer) {
-    guard bridge.activeWidget == nil && !bridge.isCapturingWidgetSnapshot else {
-      if bridge.activeWidget != nil {
-        bridge.requestWidgetDeactivateWithSnapshot()
-      }
+    if deactivateWidgetIfBlocking() {
       trackpadScrollActive = false
       lastTrackpadScrollTranslation = .zero
       syncInteractionState()
@@ -946,10 +922,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     switch recognizer.state {
     case .began:
       trackpadScrollActive = true
-      cancelPendingLongPress()
-      dismissTouchEditMenu()
-      syncInteractionState()
-      if activePointerTouch?.type != .pencil { cancelActivePointer() }
+      beginNavigationGesture()
       lastTrackpadScrollTranslation = .zero
       applyTrackpadScrollDelta(from: recognizer)
       renderer?.markActive()
@@ -999,10 +972,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   }
 
   @objc private func handlePinch(_ recognizer: UIPinchGestureRecognizer) {
-    guard bridge.activeWidget == nil && !bridge.isCapturingWidgetSnapshot else {
-      if bridge.activeWidget != nil {
-        bridge.requestWidgetDeactivateWithSnapshot()
-      }
+    if deactivateWidgetIfBlocking() {
       pinchActive = false
       pinchStartedWithTrackpad = false
       lastPinchScale = recognizer.scale
@@ -1019,10 +989,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       }
       pinchStartedWithTrackpad = (touches == 0)
       pinchActive = true
-      cancelPendingLongPress()
-      dismissTouchEditMenu()
-      syncInteractionState()
-      if activePointerTouch?.type != .pencil { cancelActivePointer() }
+      beginNavigationGesture()
       lastPinchScale = recognizer.scale
       renderer?.noteInput(timestamp: CACurrentMediaTime(), gesture: "pan_zoom")
       renderer?.markActive()
@@ -1167,18 +1134,8 @@ struct MetalCanvasRepresentable: UIViewRepresentable {
   func updateUIView(_ uiView: CanvasMTKView, context: Context) {
     uiView.onDropProviders = onDropProviders
     uiView.updateSemanticAccessibility(tree: semanticTree)
-    DispatchQueue.main.async { [weak uiView, weak bridge] in
-      guard let uiView, let bridge else { return }
-      let hasModal = uiView.window?.rootViewController?.presentedViewController != nil
-      if !hasModal
-        && !bridge.isPaletteOpen
-        && !bridge.isInlineTextEditing
-        && bridge.activeWidget == nil
-        && uiView.window != nil
-        && !uiView.isFirstResponder
-      {
-        uiView.becomeFirstResponder()
-      }
+    DispatchQueue.main.async { [weak uiView] in
+      uiView?.becomeFirstResponderIfEligible()
     }
   }
 

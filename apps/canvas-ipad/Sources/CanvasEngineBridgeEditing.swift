@@ -156,123 +156,67 @@ extension CanvasEngineBridge {
     }
   }
 
-  func setSelectionFont(_ font: String) {
+  private func mutateSelection(refreshEdit: Bool = false, _ apply: (CanvasHandleFFI) -> Void) {
     guard let ffi else { return }
-    ffi.setSelectionFont(font)
+    apply(ffi)
     refreshSelectionOverlay()
-    refreshEditSession()
+    if refreshEdit { refreshEditSession() }
     flushSyncOutbox()
     onNeedsRedraw?()
+  }
+
+  func setSelectionFont(_ font: String) {
+    mutateSelection(refreshEdit: true) { $0.setSelectionFont(font) }
   }
 
   func setSelectionAlign(_ align: String) {
-    guard let ffi else { return }
-    ffi.setSelectionAlign(align)
-    refreshSelectionOverlay()
-    refreshEditSession()
-    flushSyncOutbox()
-    onNeedsRedraw?()
+    mutateSelection(refreshEdit: true) { $0.setSelectionAlign(align) }
   }
 
   func setSelectedTextSizing(_ sizing: String) {
-    guard let ffi else { return }
-    ffi.setSelectedTextSizing(sizing)
-    refreshSelectionOverlay()
-    refreshEditSession()
-    flushSyncOutbox()
-    onNeedsRedraw?()
+    mutateSelection(refreshEdit: true) { $0.setSelectedTextSizing(sizing) }
   }
 
   func setSelectedTextSize(_ sizePx: Double) {
-    guard let ffi else { return }
-    ffi.setSelectedTextSize(sizePx)
-    refreshSelectionOverlay()
-    refreshEditSession()
-    flushSyncOutbox()
-    onNeedsRedraw?()
+    mutateSelection(refreshEdit: true) { $0.setSelectedTextSize(sizePx) }
   }
 
   func adjustSelectionFontSize(_ deltaPx: Double) {
-    guard let ffi else { return }
-    ffi.adjustSelectionFontSize(deltaPx)
-    refreshSelectionOverlay()
-    refreshEditSession()
-    flushSyncOutbox()
-    onNeedsRedraw?()
+    mutateSelection(refreshEdit: true) { $0.adjustSelectionFontSize(deltaPx) }
   }
 
   func setSelectionInkColor(_ color: OklchColor) {
-    guard let ffi else { return }
-    ffi.setSelectionInkColor(l: color.l, c: color.c, h: color.h)
-    refreshSelectionOverlay()
-    flushSyncOutbox()
-    onNeedsRedraw?()
+    mutateSelection { $0.setSelectionInkColor(l: color.l, c: color.c, h: color.h) }
   }
 
   func adjustSelectionInkWidth(_ delta: Float) {
-    guard let ffi else { return }
-    ffi.adjustSelectionInkWidth(delta)
-    refreshSelectionOverlay()
-    flushSyncOutbox()
-    onNeedsRedraw?()
+    mutateSelection { $0.adjustSelectionInkWidth(delta) }
   }
 
   func setSectionTitle(nodeId: String, title: String) {
     setEditingSection(nil)
-    guard let ffi else { return }
-    _ = ffi.setSectionTitle(nodeId: nodeId, title: title)
-    refreshSelectionOverlay()
-    flushSyncOutbox()
-    onNeedsRedraw?()
+    mutateSelection { _ = $0.setSectionTitle(nodeId: nodeId, title: title) }
   }
 
   func setSelectionSectionFill(_ color: OklchColor) {
-    guard let ffi else { return }
-    ffi.setSelectionSectionFill(l: color.l, c: color.c, h: color.h)
-    refreshSelectionOverlay()
-    flushSyncOutbox()
-    onNeedsRedraw?()
+    mutateSelection { $0.setSelectionSectionFill(l: color.l, c: color.c, h: color.h) }
   }
 
   func setSelectionConnectorColor(_ color: OklchColor) {
-    guard let ffi else { return }
-    ffi.setSelectionConnectorColor(l: color.l, c: color.c, h: color.h)
-    refreshSelectionOverlay()
-    flushSyncOutbox()
-    onNeedsRedraw?()
+    mutateSelection { $0.setSelectionConnectorColor(l: color.l, c: color.c, h: color.h) }
   }
 
   func adjustSelectionConnectorWidth(_ delta: Float) {
-    guard let ffi else { return }
-    ffi.adjustSelectionConnectorWidth(delta)
-    refreshSelectionOverlay()
-    flushSyncOutbox()
-    onNeedsRedraw?()
+    mutateSelection { $0.adjustSelectionConnectorWidth(delta) }
   }
 
   func setSelectionConnectorCaps(startCap: String, endCap: String) {
-    guard let ffi else { return }
-    ffi.setSelectionConnectorCaps(startCap: startCap, endCap: endCap)
-    refreshSelectionOverlay()
-    flushSyncOutbox()
-    onNeedsRedraw?()
-  }
-
-  func cycleSelectionConnectorCaps() {
-    guard let ffi else { return }
-    ffi.cycleSelectionConnectorCaps()
-    refreshSelectionOverlay()
-    flushSyncOutbox()
-    onNeedsRedraw?()
+    mutateSelection { $0.setSelectionConnectorCaps(startCap: startCap, endCap: endCap) }
   }
 
   func setConnectorLabel(nodeId: String, label: String) {
     setEditingConnector(nil)
-    guard let ffi else { return }
-    _ = ffi.setConnectorLabel(nodeId: nodeId, label: label)
-    refreshSelectionOverlay()
-    flushSyncOutbox()
-    onNeedsRedraw?()
+    mutateSelection { _ = $0.setConnectorLabel(nodeId: nodeId, label: label) }
   }
 
   func prepareContextMenu(atX x: Double, y: Double) -> [CanvasContextAction] {

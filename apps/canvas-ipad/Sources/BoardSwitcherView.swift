@@ -12,15 +12,53 @@ struct BoardSwitcherGroup: Identifiable, Equatable, Sendable {
   let boards: [BoardSummary]
 }
 
-enum BoardSwitcherRow: Identifiable, Equatable, Sendable {
-  case header(id: String, folder: FolderSummary?)
-  case board(BoardSummary)
-
-  var id: String {
-    switch self {
-    case .header(let id, _): return "header:\(id)"
-    case .board(let board): return "board:\(board.id)"
+enum ListKeyNavigator {
+  static func handleListKey(
+    _ press: KeyPress,
+    hasItems: Bool,
+    step: (Int) -> Void,
+    confirm: () -> Void
+  ) -> KeyPress.Result {
+    if press.key == .return {
+      guard hasItems else { return .ignored }
+      confirm()
+      return .handled
     }
+    if press.modifiers.isEmpty {
+      let ch = press.characters.lowercased()
+      if press.key == KeyEquivalent("j") || ch == "j" {
+        step(1)
+        return .handled
+      }
+      if press.key == KeyEquivalent("k") || ch == "k" {
+        step(-1)
+        return .handled
+      }
+    }
+    return .ignored
+  }
+
+  static func handleRootKey(
+    _ press: KeyPress,
+    isInputFocused: Bool,
+    step: (Int) -> Void,
+    blurInputToList: () -> Void,
+    dismiss: () -> Void
+  ) -> KeyPress.Result {
+    let hasCtrl = press.modifiers.contains(.control)
+    if press.key == .downArrow || (hasCtrl && (press.key == KeyEquivalent("j") || press.key == KeyEquivalent("n"))) {
+      step(1)
+      return .handled
+    }
+    if press.key == .upArrow || (hasCtrl && (press.key == KeyEquivalent("k") || press.key == KeyEquivalent("p"))) {
+      step(-1)
+      return .handled
+    }
+    if press.key == .escape {
+      if isInputFocused { blurInputToList() } else { dismiss() }
+      return .handled
+    }
+    return .ignored
   }
 }
 
@@ -110,17 +148,6 @@ enum BoardSwitcherModel {
       }
       return sec.boards.isEmpty ? nil : BoardSwitcherGroup(id: "__unfiled__", folder: nil, boards: sec.boards)
     }
-  }
-
-  static func flattenRows(from groups: [BoardSwitcherGroup]) -> [BoardSwitcherRow] {
-    var rows: [BoardSwitcherRow] = []
-    for group in groups {
-      rows.append(.header(id: group.id, folder: group.folder))
-      for board in group.boards {
-        rows.append(.board(board))
-      }
-    }
-    return rows
   }
 
   static func flattenBoards(from groups: [BoardSwitcherGroup]) -> [BoardSummary] {
@@ -781,109 +808,66 @@ struct BoardSwitcherView: View {
   }
 
   private func handleListKeyPress(_ press: KeyPress) -> KeyPress.Result {
-    if activeForm != nil || pendingDelete != nil {
-      return .ignored
-    }
-    if press.key == .return {
-      guard !flatBoards.isEmpty else { return .ignored }
-      openHighlightedBoard()
-      return .handled
-    }
-    if press.modifiers.isEmpty {
-      if press.key == KeyEquivalent("j") || press.characters.lowercased() == "j" {
-        stepSelection(delta: 1)
-        return .handled
-      }
-      if press.key == KeyEquivalent("k") || press.characters.lowercased() == "k" {
-        stepSelection(delta: -1)
-        return .handled
-      }
-    }
-    return .ignored
+    guard activeForm == nil && pendingDelete == nil else { return .ignored }
+    return ListKeyNavigator.handleListKey(
+      press,
+      hasItems: !flatBoards.isEmpty,
+      step: { stepSelection(delta: $0) },
+      confirm: openHighlightedBoard
+    )
   }
 
   private func handleRootKeyPress(_ press: KeyPress) -> KeyPress.Result {
-    if activeForm != nil || pendingDelete != nil {
-      return .ignored
-    }
-    let hasCtrl = press.modifiers.contains(.control)
-
-    if press.key == .downArrow
-      || (hasCtrl && (press.key == KeyEquivalent("j") || press.key == KeyEquivalent("n")))
-    {
-      stepSelection(delta: 1)
-      return .handled
-    }
-    if press.key == .upArrow
-      || (hasCtrl && (press.key == KeyEquivalent("k") || press.key == KeyEquivalent("p")))
-    {
-      stepSelection(delta: -1)
-      return .handled
-    }
-    if press.key == .escape {
-      if filterFocused {
+    guard activeForm == nil && pendingDelete == nil else { return .ignored }
+    return ListKeyNavigator.handleRootKey(
+      press,
+      isInputFocused: filterFocused,
+      step: { stepSelection(delta: $0) },
+      blurInputToList: {
         filterFocused = false
         listFocused = true
-        return .handled
-      }
-      dismiss()
-      return .handled
+      },
+      dismiss: { dismiss() }
+    )
+  }
+
+  private func runWorkspaceAction(_ work: () async throws -> Void) async {
+    do {
+      try await work()
+      actionError = nil
+      await session.refreshWorkspaceMetadata()
+    } catch {
+      actionError = error.localizedDescription
     }
-    return .ignored
   }
 
   private func moveBoard(_ board: BoardSummary, toFolderId: String?) async {
     let patch: PatchParentFolder = toFolderId.map { .folder($0) } ?? .clear
-    do {
-      _ = try await session.api.updateBoard(
-        id: board.id,
-        UpdateBoardRequest(parent_folder_id: patch)
-      )
-      actionError = nil
-      await session.refreshWorkspaceMetadata()
-    } catch {
-      actionError = error.localizedDescription
+    await runWorkspaceAction {
+      _ = try await session.api.updateBoard(id: board.id, UpdateBoardRequest(parent_folder_id: patch))
     }
   }
 
   private func toggleArchive(_ board: BoardSummary) async {
-    do {
-      _ = try await session.api.updateBoard(
-        id: board.id,
-        UpdateBoardRequest(archived: !board.archived)
-      )
-      actionError = nil
-      await session.refreshWorkspaceMetadata()
-    } catch {
-      actionError = error.localizedDescription
+    await runWorkspaceAction {
+      _ = try await session.api.updateBoard(id: board.id, UpdateBoardRequest(archived: !board.archived))
     }
   }
 
   private func deleteBoard(_ board: BoardSummary) async {
     let wasActive = (board.id == session.activeBoardId)
-    do {
+    await runWorkspaceAction {
       _ = try await session.api.deleteBoard(id: board.id)
-      actionError = nil
       if wasActive && session.activeBoardId == board.id {
         session.handleDeletedBoard(board.id)
       }
-      await session.refreshWorkspaceMetadata()
-    } catch {
-      actionError = error.localizedDescription
     }
   }
 
   private func deleteFolder(_ folder: FolderSummary) async {
-    do {
+    await runWorkspaceAction {
       _ = try await session.api.deleteFolder(id: folder.id)
-      actionError = nil
-      folderFilter = BoardSwitcherModel.resolveNextFolderFilter(
-        current: folderFilter,
-        deletedFolderId: folder.id
-      )
-      await session.refreshWorkspaceMetadata()
-    } catch {
-      actionError = error.localizedDescription
+      folderFilter = BoardSwitcherModel.resolveNextFolderFilter(current: folderFilter, deletedFolderId: folder.id)
     }
   }
 }
@@ -997,57 +981,38 @@ private struct SwitcherFormSheet: View {
     }
   }
 
+  private var primaryPlaceholder: String {
+    switch mode {
+    case .createBoard: return copy("boards.create_placeholder", fallback: "Board title")
+    case .editBoard: return copy("boards.rename_placeholder", fallback: "Rename board")
+    case .createFolder: return copy("folders.create_placeholder", fallback: "Folder name")
+    case .renameFolder: return copy("folders.rename_placeholder", fallback: "Rename folder")
+    }
+  }
+
+  private var showsTagsField: Bool {
+    if case .createBoard = mode { return true }
+    if case .editBoard = mode { return true }
+    return false
+  }
+
+  private var showsFolderPicker: Bool {
+    if case .renameFolder = mode { return false }
+    return true
+  }
+
   var body: some View {
     NavigationStack {
       Form {
         Section {
-          switch mode {
-          case .createBoard:
-            TextField(
-              copy("boards.create_placeholder", fallback: "Board title"),
-              text: $primaryText
-            )
-            .font(.body)
-          case .editBoard:
-            TextField(
-              copy("boards.rename_placeholder", fallback: "Rename board"),
-              text: $primaryText
-            )
-            .font(.body)
-          case .createFolder:
-            TextField(
-              copy("folders.create_placeholder", fallback: "Folder name"),
-              text: $primaryText
-            )
-            .font(.body)
-          case .renameFolder:
-            TextField(
-              copy("folders.rename_placeholder", fallback: "Rename folder"),
-              text: $primaryText
-            )
-            .font(.body)
-          }
-
-          if case .createBoard = mode {
-            TextField(
-              copy("boards.tags_placeholder", fallback: "Tags (comma separated)"),
-              text: $tagsText
-            )
-            .font(.body)
-          } else if case .editBoard = mode {
-            TextField(
-              copy("boards.tags_placeholder", fallback: "Tags (comma separated)"),
-              text: $tagsText
-            )
-            .font(.body)
+          TextField(primaryPlaceholder, text: $primaryText).font(.body)
+          if showsTagsField {
+            TextField(copy("boards.tags_placeholder", fallback: "Tags (comma separated)"), text: $tagsText)
+              .font(.body)
           }
         }
 
-        if case .createBoard = mode {
-          folderPickerSection
-        } else if case .editBoard = mode {
-          folderPickerSection
-        } else if case .createFolder = mode {
+        if showsFolderPicker {
           folderPickerSection
         }
 

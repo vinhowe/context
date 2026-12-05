@@ -168,55 +168,41 @@ extension CanvasEngineBridge {
     onNeedsRedraw?()
   }
 
-  func selectPenPreset(_ index: Int) {
-    ffi?.selectPenPreset(UInt8(max(0, min(2, index))))
+  private func mutatePrefs(_ apply: (CanvasHandleFFI) -> Void) {
+    if let ffi { apply(ffi) }
     hydratePrefsFromRust()
     scheduleSavePrefs()
     onNeedsRedraw?()
+  }
+
+  func selectPenPreset(_ index: Int) {
+    mutatePrefs { $0.selectPenPreset(UInt8(max(0, min(2, index)))) }
   }
 
   func setPenPresetWidth(_ index: Int, width: Float) {
-    ffi?.setPenPresetWidth(index: UInt8(max(0, min(2, index))), width: max(1.0, min(24.0, width)))
-    hydratePrefsFromRust()
-    scheduleSavePrefs()
-    onNeedsRedraw?()
+    mutatePrefs { $0.setPenPresetWidth(index: UInt8(max(0, min(2, index))), width: max(1.0, min(24.0, width))) }
   }
 
   func selectEraserPreset(_ index: Int) {
-    ffi?.selectEraserPreset(UInt8(max(0, min(2, index))))
-    hydratePrefsFromRust()
-    scheduleSavePrefs()
-    onNeedsRedraw?()
+    mutatePrefs { $0.selectEraserPreset(UInt8(max(0, min(2, index)))) }
   }
 
   func setEraserPresetRadius(_ index: Int, radius: Float) {
-    ffi?.setEraserPresetRadius(index: UInt8(max(0, min(2, index))), radius: max(4.0, min(64.0, radius)))
-    hydratePrefsFromRust()
-    scheduleSavePrefs()
-    onNeedsRedraw?()
+    mutatePrefs { $0.setEraserPresetRadius(index: UInt8(max(0, min(2, index))), radius: max(4.0, min(64.0, radius))) }
   }
 
   func setEraserMode(_ mode: CanvasEraserMode) {
-    ffi?.setEraserMode(mode.rawValue)
-    hydratePrefsFromRust()
-    scheduleSavePrefs()
-    onNeedsRedraw?()
+    mutatePrefs { $0.setEraserMode(mode.rawValue) }
   }
 
   func selectColor(_ index: Int) {
     guard index >= 0, index < colors.count else { return }
-    ffi?.selectColor(index)
-    hydratePrefsFromRust()
-    scheduleSavePrefs()
-    onNeedsRedraw?()
+    mutatePrefs { $0.selectColor(index) }
   }
 
   func addColor(_ color: Color) {
     let oklch = OklchColor.fromUIColor(UIColor(color))
-    _ = ffi?.addColorOklch(l: oklch.l, c: oklch.c, h: oklch.h)
-    hydratePrefsFromRust()
-    scheduleSavePrefs()
-    onNeedsRedraw?()
+    mutatePrefs { _ = $0.addColorOklch(l: oklch.l, c: oklch.c, h: oklch.h) }
   }
 
   func pan(dx: Double, dy: Double) {
@@ -232,32 +218,6 @@ extension CanvasEngineBridge {
   func resetCamera() {
     ffi?.resetCamera()
     zoomPercent = 100
-    onNeedsRedraw?()
-  }
-
-  func pointerDown(x: Double, y: Double, tsMs: Double, pressure: Float) {
-    guard let ffi else { return }
-    ffi.pointerDown(x: x, y: y, tsMs: tsMs, pressure: pressure)
-    emitPresence(x: x, y: y, visible: true, force: true)
-    onNeedsRedraw?()
-  }
-
-  func pointerMoveBatch(_ packed: [Double]) {
-    guard let ffi, packed.count >= 4 else { return }
-    ffi.pointerMoveBatch(packed)
-    let lastX = packed[packed.count - 4]
-    let lastY = packed[packed.count - 3]
-    emitPresence(x: lastX, y: lastY, visible: true)
-    onNeedsRedraw?()
-  }
-
-  func pointerUp(x: Double, y: Double, tsMs: Double, pressure: Float) {
-    guard let ffi else { return }
-    ffi.pointerUp(x: x, y: y, tsMs: tsMs, pressure: pressure)
-    emitPresence(x: x, y: y, visible: true, force: true)
-    refreshSemanticTree()
-    scheduleOcrIfNeeded()
-    flushSyncOutbox()
     onNeedsRedraw?()
   }
 
