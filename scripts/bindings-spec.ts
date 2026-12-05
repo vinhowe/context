@@ -1,20 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-export type ArgTy =
-  | "bool"
-  | "u8"
-  | "u32"
-  | "u64"
-  | "usize"
-  | "f32"
-  | "f64"
-  | "str"
-  | "str_lossy"
-  | "opt_str"
-  | "opt_u32"
-  | "bytes"
-  | "f64_slice";
+export type ArgTy = "bool" | "u8" | "u32" | "u64" | "usize" | "f32" | "f64" | "str" | "bytes" | "f64_slice";
 
 export type RetTy =
   | "void"
@@ -25,14 +12,11 @@ export type RetTy =
   | "usize"
   | "f32"
   | "f64"
-  | "str"
   | "opt_str"
   | "json"
   | "bytes"
   | "opt_bytes"
-  | "result_void"
   | "result_bool"
-  | "result_str"
   | "result_bytes";
 
 export interface ArgSpec {
@@ -59,7 +43,6 @@ export interface TargetMethodSpec {
   readonly ret: RetTy;
   readonly fallback?: string;
   readonly body: string;
-  readonly renameArgs?: Readonly<Record<string, string>>;
 }
 
 interface MethodEntry {
@@ -76,10 +59,6 @@ export interface BindingsManifest {
 
 export function snakeToCamel(s: string): string {
   return s.replace(/_([a-z0-9])/g, (_, ch: string) => ch.toUpperCase());
-}
-
-export function resolveArgVar(arg: ArgSpec, spec: { renameArgs?: Readonly<Record<string, string>> }): string {
-  return spec.renameArgs?.[arg.name] ?? arg.name;
 }
 
 export function loadBindingsManifest(repoRoot: string): BindingsManifest {

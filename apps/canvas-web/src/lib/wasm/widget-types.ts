@@ -1,4 +1,4 @@
-import { requireCanvasClientDelegates } from "./client-delegates.ts";
+import { staticCall } from "./client-delegates.ts";
 import type { VisibleWidget } from "./generated-dtos.ts";
 
 export type { VisibleWidget };
@@ -49,7 +49,7 @@ function asFiniteNumber(value: unknown): number | null {
 
 /** Validate that a widget snapshot data URL is a safe, bounded PNG/JPEG/WEBP or non-script inline SVG payload. */
 export function isSafeImageDataUrl(url: string): boolean {
-  return requireCanvasClientDelegates().isSafeWidgetSnapshotUrl(url);
+  return staticCall<boolean>("is_safe_widget_snapshot_url", { url });
 }
 
 function pickStateMessageWireFields(kind: string, raw: Record<string, unknown>): Record<string, unknown> {
@@ -83,9 +83,7 @@ export function parseWidgetPostMessage(raw: unknown): WidgetPostMessage | null {
     return null;
   }
   try {
-    const parsed = JSON.parse(
-      requireCanvasClientDelegates().parseWidgetPostMessageJson(encoded),
-    ) as WidgetPostMessage | null;
+    const parsed = staticCall<WidgetPostMessage | null>("parse_widget_post_message", { raw_json: encoded });
     if (parsed?.type === "widgetState") {
       return { type: "widgetState", stateJson: parsed.stateJson, summary: parsed.summary };
     }

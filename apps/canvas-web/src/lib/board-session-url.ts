@@ -1,7 +1,7 @@
 import type { BoardSummary } from "./boards-api.ts";
 import { getVirtualStressBoardTitle, isVirtualStressBoardId } from "./dev-stress-board.ts";
 import { getCanvasHostConfig } from "./host-config.ts";
-import { requireCanvasClientDelegates } from "./wasm/client-delegates.ts";
+import { staticCall } from "./wasm/client-delegates.ts";
 
 const LAST_BOARD_STORAGE_KEY = "canvas:last-board-id";
 
@@ -61,9 +61,10 @@ export function pickFallbackBoard(
   boards: readonly BoardSummary[],
   deletedId: string,
 ): { id: string; title: string } | null {
-  const found = JSON.parse(
-    requireCanvasClientDelegates().pickFallbackBoardJson(JSON.stringify(boards), deletedId),
-  ) as BoardSummary | null;
+  const found = staticCall<BoardSummary | null>("pick_fallback_board", {
+    boards_json: JSON.stringify(boards),
+    deleted_id: deletedId,
+  });
   return found ? { id: found.id, title: found.title } : null;
 }
 

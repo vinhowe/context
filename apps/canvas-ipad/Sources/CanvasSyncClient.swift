@@ -115,7 +115,7 @@ final class CanvasSyncClient {
     let maxMs = max(UInt64((maxBackoffSec * 1000.0).rounded()), initMs)
     let canHydrate = snapshotCache != nil || enableHttpSnapshotHydration
     let cfg = "{\"is_guest\":false,\"can_hydrate\":\(canHydrate),\"initial_backoff_ms\":\(initMs),\"max_backoff_ms\":\(maxMs)}"
-    self.fsmJson = CanvasClientFFI.syncFsmInitJson(configJson: cfg)
+    self.fsmJson = CanvasClientFFI.staticCallRaw("sync_fsm_init", ["config_json": cfg]) ?? "{}"
 
     let clientId = "ipad-\(UUID().uuidString.prefix(12).lowercased())"
     bridge.setClientIdentity(
@@ -210,7 +210,7 @@ final class CanvasSyncClient {
     guard let evData = try? JSONSerialization.data(withJSONObject: event),
       let evJson = String(data: evData, encoding: .utf8)
     else { return }
-    let outRaw = CanvasClientFFI.syncFsmStepJson(stateJson: fsmJson, eventJson: evJson)
+    let outRaw = CanvasClientFFI.staticCallRaw("sync_fsm_step", ["state_json": fsmJson, "event_json": evJson]) ?? "{}"
     guard let outData = outRaw.data(using: .utf8),
       let root = try? JSONSerialization.jsonObject(with: outData) as? [String: Any]
     else { return }

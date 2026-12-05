@@ -21,7 +21,7 @@ interface MockSync extends SessionSync {
 function makeBridge(): SessionBridge & { disposed: boolean } {
   const b = {
     disposed: false,
-    canvas: { applyToolPrefsJson: noop, setReadOnly: noop, setToolMode: noop },
+    canvas: { callJson: () => "null" },
     dispose: () => {
       b.disposed = true;
     },

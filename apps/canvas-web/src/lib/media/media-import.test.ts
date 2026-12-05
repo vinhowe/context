@@ -27,8 +27,13 @@ function makeFakeBridge(opts: { originX?: number; originY?: number; zoom?: numbe
       cameraOriginX: () => opts.originX ?? 0,
       cameraOriginY: () => opts.originY ?? 0,
       cameraZoom: () => opts.zoom ?? 1,
-      dispatchJson: (raw: string) => {
-        dispatched.push(JSON.parse(raw) as Record<string, unknown>);
+      callJson: (raw: string) => {
+        const req = JSON.parse(raw) as { op: string; command_json?: string };
+        if (req.op === "dispatch" && req.command_json) {
+          dispatched.push(JSON.parse(req.command_json) as Record<string, unknown>);
+          return "true";
+        }
+        return "null";
       },
     },
   } as unknown as CanvasBridge;

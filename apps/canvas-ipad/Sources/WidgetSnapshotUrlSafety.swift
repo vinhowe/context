@@ -7,7 +7,7 @@ enum WidgetSnapshotUrlSafety {
   static let preferredPngMaxBytes = 96 * 1024
 
   static func isSafeSnapshotDataUrl(_ url: String) -> Bool {
-    CanvasClientFFI.isSafeWidgetSnapshotUrl(url)
+    CanvasClientFFI.staticCall("is_safe_widget_snapshot_url", ["url": url]) ?? false
   }
 }
 

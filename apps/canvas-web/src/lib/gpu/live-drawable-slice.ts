@@ -1,4 +1,4 @@
-import { requireCanvasClientDelegates } from "../wasm/client-delegates.ts";
+import { staticCall } from "../wasm/client-delegates.ts";
 import type { VisibleWidget } from "../wasm/widget-types.ts";
 
 export type LiveWidgetPose = Pick<
@@ -195,8 +195,8 @@ function encodePreviousSlice(prev: LiveDrawableSlice): RustSliceWire {
  * via canonical Rust `canvas-client::live_widget_slice`.
  */
 export function computeLiveDrawableSlice(args: ComputeLiveSliceArgs): LiveDrawableSlice {
-  const raw = requireCanvasClientDelegates().computeLiveWidgetSliceJson(
-    JSON.stringify({
+  const wire = staticCall<RustSliceWire | null>("compute_live_widget_slice", {
+    request_json: JSON.stringify({
       widget: sanitizePose(args.widget),
       viewport_w: finiteOr(args.viewportW, 1),
       viewport_h: finiteOr(args.viewportH, 1),
@@ -206,10 +206,9 @@ export function computeLiveDrawableSlice(args: ComputeLiveSliceArgs): LiveDrawab
       max_backing_edge_px:
         args.maxBackingEdgePx !== undefined && Number.isFinite(args.maxBackingEdgePx) ? args.maxBackingEdgePx : null,
     }),
-  );
-  const wire = JSON.parse(raw) as RustSliceWire | null;
+  });
   if (!wire) {
-    throw new Error("canvas-client computeLiveWidgetSliceJson returned null");
+    throw new Error("canvas-client compute_live_widget_slice returned null");
   }
   if (args.previous && sameSliceAsPrevious(wire, args.previous)) return args.previous;
   return {

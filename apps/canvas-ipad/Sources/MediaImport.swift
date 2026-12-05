@@ -541,16 +541,22 @@ final class MediaImportCoordinator {
   }
 
   nonisolated static func scaledPdfPageSize(widthPt: Double, heightPt: Double) -> CGSize {
-    let json = CanvasClientFFI.clampPdfPageSizeJson(widthPt: widthPt, heightPt: heightPt)
-    if let data = json.data(using: .utf8), let sz = try? JSONDecoder().decode(WorldSizeDTO.self, from: data) {
+    if let sz = CanvasClientFFI.staticCall(
+      "clamp_pdf_page_size",
+      ["width_pt": widthPt, "height_pt": heightPt],
+      as: WorldSizeDTO.self
+    ) {
       return CGSize(width: sz.width, height: sz.height)
     }
     return CGSize(width: 459.0, height: 594.0)
   }
 
   nonisolated static func scaledWorldImageSize(pxW: Double, pxH: Double) -> CGSize {
-    let json = CanvasClientFFI.clampMediaWorldSizeJson(naturalW: pxW, naturalH: pxH)
-    if let data = json.data(using: .utf8), let sz = try? JSONDecoder().decode(WorldSizeDTO.self, from: data) {
+    if let sz = CanvasClientFFI.staticCall(
+      "clamp_media_world_size",
+      ["natural_w": pxW, "natural_h": pxH],
+      as: WorldSizeDTO.self
+    ) {
       return CGSize(width: sz.width, height: sz.height)
     }
     return CGSize(width: 320.0, height: 240.0)
@@ -566,14 +572,8 @@ final class MediaImportCoordinator {
   }
 
   nonisolated static func parsePdfPageRange(_ raw: String, maxPage: Int) -> [Int]? {
-    guard maxPage >= 1,
-      let json = CanvasClientFFI.parsePdfPageRangeJson(raw: raw, maxPages: UInt32(maxPage)),
-      json != "null",
-      let data = json.data(using: .utf8)
-    else {
-      return nil
-    }
-    return try? JSONDecoder().decode([Int].self, from: data)
+    guard maxPage >= 1 else { return nil }
+    return CanvasClientFFI.staticCall("parse_pdf_page_range", ["raw": raw, "max_pages": UInt32(maxPage)])
   }
 }
 

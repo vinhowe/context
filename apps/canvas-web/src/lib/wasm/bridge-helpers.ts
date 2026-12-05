@@ -1,6 +1,7 @@
 import type { WasmCanvas } from "$canvas-wasm";
 import type { ActionOutcome, ActionToast } from "#lib/canvas-toast-state";
 import type { FrameView, HoverReticle } from "#lib/gpu/types";
+import { canvasCall, canvasCallRaw, canvasCallVoid } from "./client-delegates.ts";
 import { ensureFallbackFonts } from "#lib/wasm/fallback-fonts";
 import type { CanvasViewportInspection } from "#lib/wasm/inspect-types";
 import type { ImageAssetDescriptor, ToolPrefsSnapshot } from "#lib/wasm/types";
@@ -63,19 +64,13 @@ export const IGNORED_KEY: KeyOutcome = {
   toast: null,
 };
 
+export { canvasCall, canvasCallRaw, canvasCallVoid };
+
 export function parseJson<T>(raw: string, fallback: T): T {
   try {
     return JSON.parse(raw) as T;
   } catch {
     return fallback;
-  }
-}
-
-function parseJsonCall(read: () => string): unknown {
-  try {
-    return JSON.parse(read()) as unknown;
-  } catch {
-    return null;
   }
 }
 
@@ -104,7 +99,7 @@ function readImageAssets(
 ): readonly ImageAssetDescriptor[] {
   if (quadLen === 0 && epoch === 0n) return [];
   if (epoch > 0n && epoch === cache.epoch) return cache.assets;
-  const raw = parseJsonCall(() => canvas.imageAssetsJson());
+  const raw = canvasCall<unknown>(canvas, "image_assets", undefined, []);
   const parsed = Array.isArray(raw) ? (raw as ImageAssetDescriptor[]) : [];
   cache.epoch = epoch;
   cache.assets = parsed;
@@ -182,7 +177,7 @@ export function readViewportInspection(
     assetCache.lastDpr = resolvedDpr;
     canvas.setDpr(resolvedDpr);
   }
-  return JSON.parse(canvas.inspectViewportJson()) as CanvasViewportInspection;
+  return JSON.parse(canvasCallRaw(canvas, "inspect_viewport")) as CanvasViewportInspection;
 }
 
 export function buildWidgetMethods(canvas: WasmCanvas): {
@@ -196,20 +191,34 @@ export function buildWidgetMethods(canvas: WasmCanvas): {
 } {
   return {
     readVisibleWidgets: (viewportW, viewportH) =>
-      parseVisibleWidgets(parseJsonCall(() => canvas.visibleWidgetsJson(viewportW, viewportH))),
-    readWidgetHtml: (nodeId) => (typeof canvas.widgetHtml === "function" ? (canvas.widgetHtml(nodeId) ?? null) : null),
+      parseVisibleWidgets(
+        canvasCall<unknown>(canvas, "visible_widgets", { viewport_w: viewportW, viewport_h: viewportH }, []),
+      ),
+    readWidgetHtml: (nodeId) => canvasCall<string | null>(canvas, "widget_html", { node_id: nodeId }, null),
     readImageAssetDataUrl: (textureId) =>
-      typeof canvas.imageAssetDataUrl === "function" ? (canvas.imageAssetDataUrl(textureId) ?? null) : null,
-    readActiveWidgetSession: () => parseActiveWidgetSession(parseJsonCall(() => canvas.activeWidgetSessionJson())),
+      canvasCall<string | null>(canvas, "image_asset_data_url", { texture_id: textureId }, null),
+    readActiveWidgetSession: () =>
+      parseActiveWidgetSession(canvasCall<unknown>(canvas, "active_widget_session", undefined, null)),
     beginWidgetInteraction: (nodeId) =>
-      parseActiveWidgetSession(parseJsonCall(() => canvas.beginWidgetInteraction(nodeId))),
+      parseActiveWidgetSession(canvasCall<unknown>(canvas, "begin_widget_interaction", { node_id: nodeId }, null)),
     beginWidgetInteractionAt: (screenX, screenY) => {
       const z = Math.min(Math.max(canvas.cameraZoom(), 0.02), 32.0);
       const worldX = canvas.cameraOriginX() + screenX / z;
       const worldY = canvas.cameraOriginY() + screenY / z;
-      return parseActiveWidgetSession(parseJsonCall(() => canvas.beginWidgetInteractionAt(worldX, worldY)));
+      return parseActiveWidgetSession(
+        canvasCall<unknown>(canvas, "begin_widget_interaction_at", { world_x: worldX, world_y: worldY }, null),
+      );
     },
     updateWidgetRuntime: (commit) =>
-      canvas.updateWidgetRuntime(commit.nodeId, commit.snapshotDataUrl ?? null, commit.errorMessage ?? null),
+      canvasCall<boolean>(
+        canvas,
+        "update_widget_runtime",
+        {
+          node_id: commit.nodeId,
+          snapshot_data_url: commit.snapshotDataUrl ?? null,
+          error_message: commit.errorMessage ?? null,
+        },
+        false,
+      ),
   };
 }

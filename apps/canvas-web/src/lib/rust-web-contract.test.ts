@@ -7,7 +7,7 @@ import { IMAGE_FLAG_BORDER, IMAGE_FLAG_LOCKED, IMAGE_FLOATS_PER_QUAD } from "./g
 import { GLYPH_FLOATS_PER_INSTANCE, SLUG_FLOATS_PER_CURVE } from "./gpu/slug-shader.ts";
 import { DRAW_OP_FLOATS, DRAW_OP_GLYPH, DRAW_OP_IMAGE, DRAW_OP_INK, DRAW_OP_RECT } from "./gpu/types.ts";
 import { MOD_ALT, MOD_PRIMARY, MOD_SHIFT } from "./pointer-modifiers.ts";
-import { requireCanvasClientDelegates } from "./wasm/client-delegates.ts";
+import { staticCall } from "./wasm/client-delegates.ts";
 import { isSafeImageDataUrl, parseWidgetPostMessage } from "./wasm/widget-types.ts";
 import { buildWidgetSrcdoc, WIDGET_CSP } from "./widget-srcdoc.ts";
 
@@ -80,7 +80,7 @@ void describe("Rust <-> Web TS <-> iPad Swift cross-layer contracts", () => {
     const envDts = readRepoFile("apps/canvas-web/src/env.d.ts");
     const exported = parseWasmExportedJsNames(wasmRs);
     const declared = parseEnvDtsWasmMethods(envDts);
-    assert.ok(declared.length > 50, `Expected >50 WasmCanvas declarations, saw ${declared.length}`);
+    assert.ok(declared.length > 35, `Expected >35 WasmCanvas declarations, saw ${declared.length}`);
 
     // Catch real drift: any method declared in env.d.ts must exist as a Rust js_name export
     // (explicitly allow simple camelCase=snake_case single-word exports like pan/zoom/undo/redo).
@@ -112,11 +112,11 @@ void describe("Rust <-> Web TS <-> iPad Swift cross-layer contracts", () => {
     const ipadSyncProto = readRepoFile("apps/canvas-ipad/Sources/CanvasSyncProtocol.swift");
     const rustCsp = /pub const WIDGET_CSP:\s*&str\s*=\s*"([^"]+)"/.exec(rustWidgetDoc)?.[1];
     assert.equal(rustCsp, WIDGET_CSP);
-    assert.match(ipadWidget, /CanvasClientFFI\.buildWidgetSrcdocJson/);
-    assert.match(ipadWidget, /CanvasClientFFI\.parseWidgetPostMessageJson/);
-    assert.match(ipadWidget, /CanvasClientFFI\.escapeValidInlineStateJson/);
-    assert.match(ipadSyncProto, /CanvasClientFFI\.classifySyncCloseCode/);
-    assert.match(ipadSyncProto, /CanvasClientFFI\.extractBoardMetaTitle/);
+    assert.match(ipadWidget, /CanvasClientFFI\.staticCall\(\s*"build_widget_srcdoc"/);
+    assert.match(ipadWidget, /CanvasClientFFI\.staticCall\(\s*"parse_widget_post_message"/);
+    assert.match(ipadWidget, /CanvasClientFFI\.staticCall\(\s*"escape_valid_inline_state"/);
+    assert.match(ipadSyncProto, /CanvasClientFFI\.staticCall\(\s*"classify_sync_close_code"/);
+    assert.match(ipadSyncProto, /CanvasClientFFI\.staticCall\(\s*"extract_board_meta_title"/);
 
     assert.equal(isSafeImageDataUrl("data:image/png;base64,iVBORw0KGgo="), true);
     assert.equal(isSafeImageDataUrl("data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C/svg%3E"), true);
@@ -186,7 +186,7 @@ void describe("Rust <-> Web TS <-> iPad Swift cross-layer contracts", () => {
       opCount: 3,
     });
     assert.equal(
-      requireCanvasClientDelegates().extractBoardMetaTitle('{"type":"board_meta","title":"  Notes  "}'),
+      staticCall<string | null>("extract_board_meta_title", { raw: '{"type":"board_meta","title":"  Notes  "}' }),
       "Notes",
     );
   });

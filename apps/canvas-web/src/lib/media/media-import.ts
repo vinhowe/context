@@ -1,4 +1,5 @@
 import { isTypingTarget } from "../pointer-modifiers.ts";
+import { canvasCall } from "../wasm/client-delegates.ts";
 import type { CanvasBridge } from "../wasm/bridge.ts";
 import { type BlobCache, MAX_BLOB_BYTES, type MediaMime, validateMediaMagic } from "./blob-cache.ts";
 import {
@@ -78,7 +79,16 @@ function commitMediaPayloads(
 ): void {
   if (!isContextActive(ctx, startBridge) || payloads.length === 0) return;
   try {
-    startBridge.canvas.dispatchJson(buildMediaDispatchJson(payloads));
+    const ok = canvasCall<boolean>(
+      startBridge.canvas,
+      "dispatch",
+      { command_json: buildMediaDispatchJson(payloads) },
+      false,
+    );
+    if (!ok) {
+      notify("media.import_failed");
+      return;
+    }
     ctx.onCommitted();
   } catch {
     notify("media.import_failed");

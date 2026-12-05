@@ -1,6 +1,6 @@
 import type { BoardSummary, FolderSummary } from "./boards-api.ts";
 import { type ListNavAction, type ListNavKeyInput, resolveListNavKey, stepListIndex } from "./list-nav-keys.ts";
-import { requireCanvasClientDelegates } from "./wasm/client-delegates.ts";
+import { staticCall } from "./wasm/client-delegates.ts";
 
 export type SwitcherFormState =
   | { kind: "create_board"; title: string; folderId: string | null; tagsText: string }
@@ -26,7 +26,7 @@ export interface SwitcherKeyInput extends ListNavKeyInput {
 
 /** Parse a comma-separated tag list into unique trimmed tags via canonical Rust `canvas-client`. */
 export function parseTagsInput(raw: string): string[] {
-  return JSON.parse(requireCanvasClientDelegates().parseTagsInputJson(raw)) as string[];
+  return staticCall<string[]>("parse_tags_input", { raw });
 }
 
 /** Format tags into an editable comma-separated string. */
@@ -63,16 +63,15 @@ function queryBoardSwitcherRust(
   folders: readonly FolderSummary[],
   opts: { query: string; folderFilter: FolderFilter; showArchived: boolean },
 ): BoardSwitcherQueryResponse {
-  const raw = requireCanvasClientDelegates().queryBoardSwitcherJson(
-    JSON.stringify({
+  return staticCall<BoardSwitcherQueryResponse>("query_board_switcher", {
+    request_json: JSON.stringify({
       boards,
       folders,
       query: opts.query,
       folderFilter: opts.folderFilter,
       showArchived: opts.showArchived,
     }),
-  );
-  return JSON.parse(raw) as BoardSwitcherQueryResponse;
+  });
 }
 
 /** Filter boards by archived flag, selected folder scope, and search query via canonical Rust `canvas-client`. */

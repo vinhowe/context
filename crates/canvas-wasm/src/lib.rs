@@ -83,12 +83,5 @@ pub fn logo3d_step_and_pack(
 }
 
 #[cfg(test)]
-impl WasmCanvas {
-    pub(crate) fn create_widget_inner(&mut self, spec_json: &str) -> Result<String, String> {
-        self.core.create_widget_json(spec_json)
-    }
-}
-
-#[cfg(test)]
 #[path = "lib_tests.rs"]
 mod tests;

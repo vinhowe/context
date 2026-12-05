@@ -1,6 +1,6 @@
 import { canvasApiUrl } from "../host-config.ts";
 import type { CanvasBridge } from "../wasm/bridge.ts";
-import { requireCanvasClientDelegates } from "../wasm/client-delegates.ts";
+import { staticCall } from "../wasm/client-delegates.ts";
 import { type BlobCache, computeSha256Hex, type MediaMime } from "./blob-cache.ts";
 import { decodeHtmlImageSource } from "./hdr-image.ts";
 import type { MediaNoticeId } from "./media-import-ui.ts";
@@ -36,21 +36,22 @@ export type MediaNodePayload =
 /** Parse 1-based page range string (`"all"`, `"1-3"`, `"2, 4-6"`) via canonical Rust `canvas-client`. */
 export function parsePdfPageRange(raw: string, maxPages: number): number[] | null {
   if (!Number.isInteger(maxPages) || maxPages < 1) return null;
-  return JSON.parse(requireCanvasClientDelegates().parsePdfPageRangeJson(raw, maxPages)) as number[] | null;
+  return staticCall<number[] | null>("parse_pdf_page_range", { raw, max_pages: maxPages });
 }
 
 /** Clamp raster image natural dimensions to `[24..640]` world units via canonical Rust `canvas-client`. */
 export function clampMediaWorldSize(naturalW: number, naturalH: number): { width: number; height: number } {
-  return JSON.parse(requireCanvasClientDelegates().clampMediaWorldSizeJson(naturalW, naturalH)) as {
-    width: number;
-    height: number;
-  };
+  return staticCall<{ width: number; height: number }>("clamp_media_world_size", {
+    natural_w: naturalW,
+    natural_h: naturalH,
+  });
 }
 
 function clampPdfPageSize(page: { widthPt: number; heightPt: number } | undefined): { width: number; height: number } {
-  return JSON.parse(
-    requireCanvasClientDelegates().clampPdfPageSizeJson(page?.widthPt ?? Number.NaN, page?.heightPt ?? Number.NaN),
-  ) as { width: number; height: number };
+  return staticCall<{ width: number; height: number }>("clamp_pdf_page_size", {
+    width_pt: page?.widthPt ?? Number.NaN,
+    height_pt: page?.heightPt ?? Number.NaN,
+  });
 }
 
 /** Compute vertical column placements stacked downward with `PDF_COLUMN_GAP`, centered on `anchorWorld`. */

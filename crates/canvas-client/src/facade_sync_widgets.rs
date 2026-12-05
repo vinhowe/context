@@ -5,7 +5,7 @@ use crate::media_create::create_media_from_json;
 use crate::widget_spec::parse_widget_create_spec;
 use canvas_engine::InkOcrResult;
 use canvas_math::Vec2;
-use canvas_schema::{AgentTurnId, ClientId, ClientKind, NodeId, SyncServerMsg, ToolPreferences};
+use canvas_schema::{ClientId, ClientKind, NodeId, SyncServerMsg, ToolPreferences};
 
 #[expect(clippy::cast_possible_truncation, reason = "OCR confidence fits f32")]
 fn parse_ocr_value(val: &serde_json::Value) -> Option<(NodeId, InkOcrResult)> {
@@ -107,11 +107,6 @@ impl CanvasClientCore {
     #[must_use]
     pub fn sync_pending_count(&self) -> usize {
         self.engine.sync.pending_count()
-    }
-
-    pub fn undo_agent_turn(&mut self, turn_id: &str) -> bool {
-        self.engine
-            .undo_agent_turn(&AgentTurnId(turn_id.to_owned()))
     }
 
     #[must_use]
@@ -238,12 +233,6 @@ impl CanvasClientCore {
     }
 
     #[must_use]
-    pub fn pending_ocr_strokes_json(&self) -> String {
-        serde_json::to_string(&self.engine.pending_ocr_strokes())
-            .unwrap_or_else(|_| "[]".to_owned())
-    }
-
-    #[must_use]
     pub fn pending_ocr_count(&self) -> usize {
         self.engine.pending_ocr_count()
     }
@@ -252,34 +241,6 @@ impl CanvasClientCore {
     pub fn pending_ocr_strokes_limited_json(&self, max_strokes: usize) -> String {
         serde_json::to_string(&self.engine.pending_ocr_strokes_limited(max_strokes))
             .unwrap_or_else(|_| "[]".to_owned())
-    }
-
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "finite ms timestamp fits i64"
-    )]
-    pub fn apply_ink_ocr(
-        &mut self,
-        node_and_text: (&str, &str),
-        confidence: f32,
-        lang: Option<String>,
-        updated_at_ms: f64,
-    ) -> bool {
-        let (node_id, ocr_text) = node_and_text;
-        let ts = if updated_at_ms.is_finite() {
-            updated_at_ms as i64
-        } else {
-            0
-        };
-        self.engine.apply_ink_ocr(
-            &NodeId(node_id.to_owned()),
-            InkOcrResult {
-                ocr_text: ocr_text.to_owned(),
-                confidence,
-                lang,
-                updated_at_ms: ts,
-            },
-        )
     }
 
     pub fn apply_ink_ocr_json(&mut self, payload_json: &str) -> bool {

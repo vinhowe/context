@@ -2,16 +2,18 @@ import { type InvocationSource, showCanvasToast } from "#lib/canvas-toast-state"
 import type { RawKeyEvent } from "#lib/input";
 import { saveUserPrefs } from "#lib/prefs-sync";
 import type { SyncStatus } from "#lib/sync";
-import type {
-  ActionDescriptor,
-  CanvasBridge,
-  ConnectorCap,
-  EraserMode,
-  TextAlign,
-  TextFont,
-  TextSizing,
-  TextSpliceInput,
-  ToolPrefsSnapshot,
+import {
+  type ActionDescriptor,
+  type CanvasBridge,
+  canvasCallRaw,
+  canvasCallVoid,
+  type ConnectorCap,
+  type EraserMode,
+  type TextAlign,
+  type TextFont,
+  type TextSizing,
+  type TextSpliceInput,
+  type ToolPrefsSnapshot,
 } from "#lib/wasm/bridge";
 
 export interface CanvasHudState {
@@ -35,7 +37,7 @@ export const DEFAULT_HUD_STATE: CanvasHudState = {
 /** Trigger a browser download of the Flight Recorder JSON trace. */
 function downloadFlightTrace(bridge: CanvasBridge | null): void {
   if (!bridge) return;
-  const json = bridge.canvas.exportFlightTraceJson();
+  const json = canvasCallRaw(bridge.canvas, "export_flight_trace");
   const blob = new Blob([json], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -193,13 +195,14 @@ export interface SelectionStyleActions {
 /** Bind tool-preference mutations through a single persistence & redraw callback. */
 export function createPrefsActions(update: (fn: (c: CanvasBridge["canvas"]) => void) => void): PrefsActions {
   return {
-    selectPenPreset: (i) => update((c) => c.selectPenPreset(i)),
-    setPenPresetWidth: (i, w) => update((c) => c.setPenPresetWidth(i, w)),
-    selectEraserPreset: (i) => update((c) => c.selectEraserPreset(i)),
-    setEraserPresetRadius: (i, r) => update((c) => c.setEraserPresetRadius(i, r)),
-    setEraserMode: (m) => update((c) => c.setEraserMode(m)),
-    selectColor: (i) => update((c) => c.selectColor(i)),
-    addColorOklch: (l, ch, h) => update((c) => c.addColorOklch(l, ch, h)),
+    selectPenPreset: (index) => update((c) => canvasCallVoid(c, "select_pen_preset", { index })),
+    setPenPresetWidth: (index, width) => update((c) => canvasCallVoid(c, "set_pen_preset_width", { index, width })),
+    selectEraserPreset: (index) => update((c) => canvasCallVoid(c, "select_eraser_preset", { index })),
+    setEraserPresetRadius: (index, radius) =>
+      update((c) => canvasCallVoid(c, "set_eraser_preset_radius", { index, radius })),
+    setEraserMode: (mode) => update((c) => canvasCallVoid(c, "set_eraser_mode", { mode })),
+    selectColor: (index) => update((c) => canvasCallVoid(c, "select_color", { index })),
+    addColorOklch: (l, ch, h) => update((c) => canvasCallVoid(c, "add_color_oklch", { l, c: ch, h })),
   };
 }
 
@@ -208,20 +211,23 @@ export function createSelectionStyleActions(
   mutate: (fn: (c: CanvasBridge["canvas"]) => void) => void,
 ): SelectionStyleActions {
   return {
-    setFont: (f) => mutate((c) => c.setSelectionFont(f)),
-    setAlign: (a) => mutate((c) => c.setSelectionAlign(a)),
-    setTextSizing: (s) => mutate((c) => c.setSelectedTextSizing(s)),
-    setTextSize: (px) => mutate((c) => c.setSelectedTextSize(px)),
-    adjustSize: (d) => mutate((c) => c.adjustSelectionFontSize(d)),
-    setInkColor: (l, ch, h) => mutate((c) => c.setSelectionInkColor(l, ch, h)),
-    adjustInkWidth: (d) => mutate((c) => c.adjustSelectionInkWidth(d)),
-    setSectionTitle: (id, title) => mutate((c) => c.setSectionTitle(id, title)),
-    setSectionFill: (l, ch, h) => mutate((c) => c.setSelectionSectionFill(l, ch, h)),
-    setConnectorColor: (l, ch, h) => mutate((c) => c.setSelectionConnectorColor(l, ch, h)),
-    adjustConnectorWidth: (d) => mutate((c) => c.adjustSelectionConnectorWidth(d)),
-    setConnectorCaps: (s, e) => mutate((c) => c.setSelectionConnectorCaps(s, e)),
-    setConnectorLabel: (id, label) => mutate((c) => c.setConnectorLabel(id, label)),
-    setWidgetTitle: (id, title) => mutate((c) => c.setWidgetTitle(id, title)),
+    setFont: (font) => mutate((c) => canvasCallVoid(c, "set_selection_font", { font })),
+    setAlign: (align) => mutate((c) => canvasCallVoid(c, "set_selection_align", { align })),
+    setTextSizing: (sizing) => mutate((c) => canvasCallVoid(c, "set_selected_text_sizing", { sizing })),
+    setTextSize: (sizePx) => mutate((c) => canvasCallVoid(c, "set_selected_text_size", { size_px: sizePx })),
+    adjustSize: (deltaPx) => mutate((c) => canvasCallVoid(c, "adjust_selection_font_size", { delta_px: deltaPx })),
+    setInkColor: (l, ch, h) => mutate((c) => canvasCallVoid(c, "set_selection_ink_color", { l, c: ch, h })),
+    adjustInkWidth: (delta) => mutate((c) => canvasCallVoid(c, "adjust_selection_ink_width", { delta })),
+    setSectionTitle: (nodeId, title) =>
+      mutate((c) => canvasCallVoid(c, "set_section_title", { node_id: nodeId, title })),
+    setSectionFill: (l, ch, h) => mutate((c) => canvasCallVoid(c, "set_selection_section_fill", { l, c: ch, h })),
+    setConnectorColor: (l, ch, h) => mutate((c) => canvasCallVoid(c, "set_selection_connector_color", { l, c: ch, h })),
+    adjustConnectorWidth: (delta) => mutate((c) => canvasCallVoid(c, "adjust_selection_connector_width", { delta })),
+    setConnectorCaps: (startCap, endCap) =>
+      mutate((c) => canvasCallVoid(c, "set_selection_connector_caps", { start_cap: startCap, end_cap: endCap })),
+    setConnectorLabel: (nodeId, label) =>
+      mutate((c) => canvasCallVoid(c, "set_connector_label", { node_id: nodeId, label })),
+    setWidgetTitle: (nodeId, title) => mutate((c) => canvasCallVoid(c, "set_widget_title", { node_id: nodeId, title })),
   };
 }
 
@@ -238,6 +244,12 @@ export function applyCardTextSplice(
   onCommitted: () => void,
 ): void {
   if (readOnly || !bridge) return;
-  bridge.canvas.applyTextSplice(splice.nodeId, splice.start, splice.delLen, splice.insert, splice.nextCaret);
+  canvasCallVoid(bridge.canvas, "apply_text_splice", {
+    node_id: splice.nodeId,
+    utf16_start: splice.start,
+    utf16_delete_len: splice.delLen,
+    insert_text: splice.insert,
+    next_caret: splice.nextCaret,
+  });
   onCommitted();
 }

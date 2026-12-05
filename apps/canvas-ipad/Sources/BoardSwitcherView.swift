@@ -87,13 +87,7 @@ enum BoardSwitcherModel {
   }
 
   static func parseTagsInput(_ raw: String) -> [String] {
-    let json = CanvasClientFFI.parseTagsInputJson(raw)
-    guard let data = json.data(using: .utf8),
-      let parsed = try? JSONDecoder().decode([String].self, from: data)
-    else {
-      return []
-    }
-    return parsed
+    CanvasClientFFI.staticCall("parse_tags_input", ["raw": raw]) ?? []
   }
 
   static func formatTagsInput(_ tags: [String]) -> String {
@@ -137,8 +131,7 @@ enum BoardSwitcherModel {
     )
     guard let reqData = try? JSONEncoder().encode(req),
       let reqStr = String(data: reqData, encoding: .utf8),
-      let resData = CanvasClientFFI.queryBoardSwitcherJson(requestJson: reqStr).data(using: .utf8),
-      let res = try? JSONDecoder().decode(SwitcherQueryResDTO.self, from: resData)
+      let res = CanvasClientFFI.staticCall("query_board_switcher", ["request_json": reqStr], as: SwitcherQueryResDTO.self)
     else {
       return []
     }

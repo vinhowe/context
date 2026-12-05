@@ -30,11 +30,14 @@ enum BackdropLuminanceProbe {
     currentObsidian: Bool,
     isLightTheme: Bool
   ) -> Bool {
-    CanvasClientFFI.resolveAdaptiveObsidian(
-      luminance: luminance ?? .nan,
-      currentObsidian: currentObsidian,
-      fallbackLightTheme: isLightTheme
-    )
+    CanvasClientFFI.staticCall(
+      "resolve_adaptive_obsidian",
+      [
+        "luminance": luminance ?? Double.nan,
+        "current_obsidian": currentObsidian,
+        "fallback_light_theme": isLightTheme,
+      ]
+    ) ?? isLightTheme
   }
 
   private nonisolated static func linearRgbToPerceptualL(r: Double, g: Double, b: Double) -> Double {

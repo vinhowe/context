@@ -30,9 +30,7 @@ let currentDpr = 1;
 
 const MOCK_MODULES: Record<string, string> = {
   "$canvas-wasm": `
-export function styleSchemaJson() { return "{}"; }
-export function buildDevStressSceneJson() { return "{}"; }
-export function pqByteFromSdrMult() { return 0; }
+export function staticCallJson() { return "{}"; }
 export function injectPngCicpChunk(b) { return b; }
 export class WasmCanvas {
   constructor() {}
@@ -59,11 +57,15 @@ export class WasmCanvas {
   imageQuadDataPtr() { return 0; }
   imageQuadFloatCount() { return 0; }
   imageAssetsEpoch() { return 0n; }
-  imageAssetsJson() { return "[]"; }
   registerFont() { return true; }
-  inspectViewportJson() { return globalThis.__mockWasmHooks.inspectJson(); }
-  setEditingSection(id) { globalThis.__mockWasmHooks.onEditingSection(id); }
-  setEditingConnector(id) { globalThis.__mockWasmHooks.onEditingConnector(id); }
+  callJson(raw) {
+    const req = JSON.parse(raw);
+    if (req.op === "image_assets") return "[]";
+    if (req.op === "inspect_viewport") return globalThis.__mockWasmHooks.inspectJson();
+    if (req.op === "set_editing_section") globalThis.__mockWasmHooks.onEditingSection(req.node_id);
+    if (req.op === "set_editing_connector") globalThis.__mockWasmHooks.onEditingConnector(req.node_id);
+    return "null";
+  }
 }
 export default async function init() {
   return { memory: new WebAssembly.Memory({ initial: 1 }) };

@@ -23,6 +23,7 @@ import type { RawKeyEvent, ToolMode } from "#lib/input";
 import { createLiveFrameCoordinator, type LiveFrameCoordinator } from "#lib/live-frame-controller";
 import type { LiveAppFrameStatus } from "#lib/live-frames";
 import { BlobCache } from "#lib/media/blob-cache";
+import { canvasCallVoid } from "#lib/wasm/client-delegates";
 import { attachMediaDropPaste } from "#lib/media/media-import";
 import { resetMediaImportUi } from "#lib/media/media-import-ui";
 import { PdfRasterizer } from "#lib/media/pdf-rasterizer";
@@ -159,9 +160,8 @@ function createRuntimeSession(
       boardId: boot.boardId,
       isGuest: boot.isGuest,
       onAssetReady: markDirty,
-      onAssetStatusChange: (sha256, pageIndex, status) => {
-        session.bridge?.canvas.setMediaAssetStatus(sha256, pageIndex, status);
-      },
+      onAssetStatusChange: (sha256, pageIndex, status) =>
+        canvasCallVoid(session.bridge?.canvas, "set_media_asset_status", { sha256, page_index: pageIndex, status }),
       getImageAssetDataUrl: (textureId) => session.bridge?.readImageAssetDataUrl(textureId) ?? null,
     });
   };
@@ -178,7 +178,9 @@ function createRuntimeSession(
         session.bootSession = boot;
       },
       onResourcesChanged: (res) => {
-        res.bridge?.canvas.setHtmlInCanvasEnabled(Boolean(res.renderer?.supportsHtmlInCanvas));
+        canvasCallVoid(res.bridge?.canvas, "set_html_in_canvas_enabled", {
+          enabled: Boolean(res.renderer?.supportsHtmlInCanvas),
+        });
         res.renderer?.setGpuExecCallback?.(hooks.onGpuExec ?? null);
         syncMedia(res.renderer, markDirty);
         session.setResources(res);

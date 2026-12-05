@@ -7,7 +7,7 @@ import {
   type SnapshotCacheAdapter,
 } from "./sync-hydrate.ts";
 import type { CanvasBridge } from "#lib/wasm/bridge";
-import { requireCanvasClientDelegates } from "./wasm/client-delegates.ts";
+import { canvasCallVoid, staticCall, staticCallRaw } from "./wasm/client-delegates.ts";
 import { dismissAgentTurn, extractAgentTurnFromSyncMsg, notifyAgentTurnCommitted } from "./agent-turn-state.ts";
 import { canvasApiUrl, canvasWsUrl } from "./host-config.ts";
 
@@ -114,14 +114,14 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
       this.fetchFn !== undefined ||
       (typeof window !== "undefined" && typeof window.fetch === "function") ||
       typeof indexedDB !== "undefined";
-    this.fsmJson = requireCanvasClientDelegates().syncFsmInitJson(
-      JSON.stringify({ is_guest: this.isGuest, can_hydrate: canHydrate }),
-    );
-    bridge.canvas.setClientIdentity(
-      createSessionClientId(),
-      resolveDisplayName(options, this.isGuest),
-      this.isGuest ? "guest" : "web",
-    );
+    this.fsmJson = staticCallRaw("sync_fsm_init", {
+      config_json: JSON.stringify({ is_guest: this.isGuest, can_hydrate: canHydrate }),
+    });
+    canvasCallVoid(bridge.canvas, "set_client_identity", {
+      client_id: createSessionClientId(),
+      display_name: resolveDisplayName(options, this.isGuest),
+      client_kind: this.isGuest ? "guest" : "web",
+    });
   }
 
   start(): void {
@@ -175,8 +175,10 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
   }
 
   private step(event: Record<string, unknown>): void {
-    const raw = requireCanvasClientDelegates().syncFsmStepJson(this.fsmJson, JSON.stringify(event));
-    const parsed = JSON.parse(raw) as SyncFsmStepEnvelope;
+    const parsed = staticCall<SyncFsmStepEnvelope>("sync_fsm_step", {
+      state_json: this.fsmJson,
+      event_json: JSON.stringify(event),
+    });
     if (parsed.state !== null && parsed.state !== undefined) {
       this.fsmJson = JSON.stringify(parsed.state);
     }
@@ -190,8 +192,8 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
       close_socket: (e) => {
         if (this.socketGen === e.socket_gen) this.closeActiveSocket();
       },
-      bridge_sync_connected: () => this.bridge.canvas.syncConnected(),
-      bridge_sync_disconnected: () => this.bridge.canvas.syncDisconnected(),
+      bridge_sync_connected: () => canvasCallVoid(this.bridge.canvas, "sync_connected"),
+      bridge_sync_disconnected: () => canvasCallVoid(this.bridge.canvas, "sync_disconnected"),
       flush_outbox: () => this.flushOutbox(),
       notify_status: (e) => this.callbacks.onStatusChange(e.status, e.pending),
       notify_remote_update: () => this.callbacks.onRemoteUpdate(),
@@ -301,13 +303,12 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
   }
 
   private handleMessage(gen: number, raw: string): void {
-    const delegates = requireCanvasClientDelegates();
-    const metaTitle = delegates.extractBoardMetaTitle(raw);
-    if (metaTitle !== undefined) {
+    const metaTitle = staticCall<string | null>("extract_board_meta_title", { raw });
+    if (metaTitle !== null) {
       this.callbacks.onBoardTitle?.(metaTitle);
       return;
     }
-    if (!delegates.looksLikeSyncEnvelope(raw)) return;
+    if (!staticCall<boolean>("looks_like_sync_envelope", { text: raw })) return;
     const changed = this.bridge.receiveSyncMsg(raw);
     if (changed && !this.isGuest) {
       const turn = extractAgentTurnFromSyncMsg(raw);
