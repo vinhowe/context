@@ -1826,7 +1826,7 @@ template = "a level in, under the row above, or out (>> <<; writing too)"
 
 [entries."sidebar.help.item.entries_move"]
 status = "draft"
-template = "move to another thread"
+template = "move to another thread (Linked from: move here)"
 
 [entries."sidebar.help.item.entries_new_row"]
 status = "draft"
