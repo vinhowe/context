@@ -1,4 +1,5 @@
 import type { BoardSummary, FolderSummary } from "./boards-api.ts";
+import { type ListNavAction, type ListNavKeyInput, resolveListNavKey, stepListIndex } from "./list-nav-keys.ts";
 import { requireCanvasClientDelegates } from "./wasm/client-delegates.ts";
 
 export type SwitcherFormState =
@@ -19,11 +20,7 @@ export type SwitcherKeyMode = "list" | "filter" | "form";
 export type SwitcherNavAction =
   { kind: "move"; delta: 1 | -1 } | { kind: "open" } | { kind: "escape" } | { kind: "none" };
 
-export interface SwitcherKeyInput {
-  key: string;
-  ctrlKey: boolean;
-  metaKey: boolean;
-  altKey: boolean;
+export interface SwitcherKeyInput extends ListNavKeyInput {
   isButtonTarget?: boolean;
 }
 
@@ -104,28 +101,14 @@ export function flattenBoardRows(sections: readonly BoardSection[]): BoardSummar
 }
 
 /** Wrap-around index stepping for list navigation. */
-export function stepSwitcherIndex(current: number, delta: 1 | -1, length: number): number {
-  if (length <= 0) return 0;
-  const clamped = Math.max(0, Math.min(current, length - 1));
-  return (clamped + delta + length) % length;
-}
+export const stepSwitcherIndex = stepListIndex;
 
-const CTRL_NAV_MAP: Record<string, SwitcherNavAction> = {
-  j: { kind: "move", delta: 1 },
-  n: { kind: "move", delta: 1 },
-  k: { kind: "move", delta: -1 },
-  p: { kind: "move", delta: -1 },
-};
-
-const DIRECT_NAV_MAP: Record<string, SwitcherNavAction> = {
-  ArrowDown: { kind: "move", delta: 1 },
-  ArrowUp: { kind: "move", delta: -1 },
-  Enter: { kind: "open" },
-};
-
-const LIST_VIM_MAP: Record<string, SwitcherNavAction> = {
-  j: { kind: "move", delta: 1 },
-  k: { kind: "move", delta: -1 },
+const SWITCHER_ACTIONS: Record<ListNavAction, SwitcherNavAction> = {
+  close: { kind: "escape" },
+  next: { kind: "move", delta: 1 },
+  prev: { kind: "move", delta: -1 },
+  select: { kind: "open" },
+  none: { kind: "none" },
 };
 
 /** Reset folder filter to `"all"` when its target folder no longer exists. */
@@ -134,18 +117,9 @@ export function resolveNextFolderFilter(current: FolderFilter, folders: readonly
   return folders.some((f) => f.id === current.folderId) ? current : { kind: "all" };
 }
 
-function resolveNavKey(ev: SwitcherKeyInput, mode: SwitcherKeyMode): SwitcherNavAction {
-  const direct = DIRECT_NAV_MAP[ev.key];
-  if (direct) return direct;
-  if (ev.metaKey || ev.altKey) return { kind: "none" };
-  if (ev.ctrlKey) return CTRL_NAV_MAP[ev.key.toLowerCase()] ?? { kind: "none" };
-  if (mode !== "list") return { kind: "none" };
-  return LIST_VIM_MAP[ev.key] ?? { kind: "none" };
-}
-
 /** Resolve keyboard/Vim navigation action without breaking typing in inputs or native button Enter. */
 export function resolveSwitcherKeyAction(ev: SwitcherKeyInput, mode: SwitcherKeyMode): SwitcherNavAction {
   if (ev.key === "Escape") return { kind: "escape" };
   if (mode === "form" || (ev.key === "Enter" && ev.isButtonTarget)) return { kind: "none" };
-  return resolveNavKey(ev, mode);
+  return SWITCHER_ACTIONS[resolveListNavKey(ev, mode === "list")];
 }
