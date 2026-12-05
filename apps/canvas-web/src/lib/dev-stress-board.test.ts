@@ -136,9 +136,10 @@ void describe("dev-stress-board (virtual ephemeral benchmark)", () => {
         return [];
       },
       canvas: {
-        applyTextSplice: (id: string) => {
-          splices.push(id);
-          return true;
+        callJson: (raw: string) => {
+          const req = JSON.parse(raw) as { op: string; node_id?: string };
+          if (req.op === "apply_text_splice" && req.node_id) splices.push(req.node_id);
+          return "true";
         },
       },
     } as unknown as CanvasBridge;

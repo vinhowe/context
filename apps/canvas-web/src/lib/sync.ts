@@ -7,7 +7,7 @@ import {
   type SnapshotCacheAdapter,
 } from "./sync-hydrate.ts";
 import type { CanvasBridge } from "#lib/wasm/bridge";
-import { staticCall, staticCallRaw } from "./wasm/client-delegates.ts";
+import { canvasCallVoid, staticCall, staticCallRaw } from "./wasm/client-delegates.ts";
 import { dismissAgentTurn, extractAgentTurnFromSyncMsg, notifyAgentTurnCommitted } from "./agent-turn-state.ts";
 import { canvasApiUrl, canvasWsUrl } from "./host-config.ts";
 
@@ -117,11 +117,11 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
     this.fsmJson = staticCallRaw("sync_fsm_init", {
       config_json: JSON.stringify({ is_guest: this.isGuest, can_hydrate: canHydrate }),
     });
-    bridge.canvas.setClientIdentity(
-      createSessionClientId(),
-      resolveDisplayName(options, this.isGuest),
-      this.isGuest ? "guest" : "web",
-    );
+    canvasCallVoid(bridge.canvas, "set_client_identity", {
+      client_id: createSessionClientId(),
+      display_name: resolveDisplayName(options, this.isGuest),
+      client_kind: this.isGuest ? "guest" : "web",
+    });
   }
 
   start(): void {
@@ -192,8 +192,8 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
       close_socket: (e) => {
         if (this.socketGen === e.socket_gen) this.closeActiveSocket();
       },
-      bridge_sync_connected: () => this.bridge.canvas.syncConnected(),
-      bridge_sync_disconnected: () => this.bridge.canvas.syncDisconnected(),
+      bridge_sync_connected: () => canvasCallVoid(this.bridge.canvas, "sync_connected"),
+      bridge_sync_disconnected: () => canvasCallVoid(this.bridge.canvas, "sync_disconnected"),
       flush_outbox: () => this.flushOutbox(),
       notify_status: (e) => this.callbacks.onStatusChange(e.status, e.pending),
       notify_remote_update: () => this.callbacks.onRemoteUpdate(),

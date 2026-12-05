@@ -12,7 +12,7 @@ extension CanvasEngineBridge {
 
   func setMediaAssetStatus(sha256: String, pageIndex: UInt32?, status: String) {
     guard let ffi, !sha256.isEmpty else { return }
-    ffi.setMediaAssetStatus(sha256: sha256, hasPageIndex: pageIndex != nil, pageIndex: pageIndex ?? 0, status: status)
+    ffi.callVoid("set_media_asset_status", ["sha256": sha256, "page_index": pageIndex, "status": status])
   }
 
   func imageAssets(forEpoch epoch: UInt64) -> [CanvasImageAssetDescriptor] {
@@ -20,14 +20,14 @@ extension CanvasEngineBridge {
     if cachedImageAssetsEpoch == epoch {
       return cachedImageAssets
     }
-    let decoded = CanvasClientFFI.decodeJSON([CanvasImageAssetDescriptor].self, from: ffi.imageAssetsJson()) ?? []
+    let decoded = ffi.call("image_assets", as: [CanvasImageAssetDescriptor].self) ?? []
     cachedImageAssetsEpoch = epoch
     cachedImageAssets = decoded
     return decoded
   }
 
   func inspectViewportJson() -> String? {
-    ffi?.inspectViewportJson()
+    ffi?.callRaw("inspect_viewport")
   }
 
   func inspectViewport() -> CanvasViewportInspection? {
@@ -37,7 +37,7 @@ extension CanvasEngineBridge {
   @discardableResult
   func dispatchJson(_ commandJson: String) -> Bool {
     guard let ffi else { return false }
-    let ok = ffi.dispatchJson(commandJson: commandJson)
+    let ok = ffi.call("dispatch", ["command_json": commandJson], as: Bool.self) ?? false
     if ok {
       refreshSelectionOverlay()
       refreshEditSession()
@@ -65,7 +65,7 @@ extension CanvasEngineBridge {
     )
     guard let payloadData = try? JSONEncoder().encode(req),
       let payloadJson = String(data: payloadData, encoding: .utf8),
-      let createdIds = CanvasClientFFI.decodeJSON([String].self, from: ffi.createMediaJson(specJson: payloadJson)),
+      let createdIds = ffi.call("create_media", ["spec_json": payloadJson], as: [String].self),
       !createdIds.isEmpty
     else {
       return []

@@ -5,7 +5,7 @@ import type { DrawableActivityTier } from "#lib/gpu/live-drawable-scheduler";
 import type { LiveDrawableUvRect } from "#lib/gpu/live-drawable-slice";
 import type { SurfaceRenderer } from "#lib/gpu/types";
 import type { LiveFrameCoordinator } from "#lib/live-frame-controller";
-import type { CanvasBridge } from "#lib/wasm/bridge";
+import { type CanvasBridge, canvasCall, canvasCallVoid } from "#lib/wasm/bridge";
 import type { VisibleWidget } from "#lib/wasm/widget-types";
 import {
   createWidgetController,
@@ -216,9 +216,21 @@ function buildBoundWidgetController(
     readWidgetHtml: (id) => deps.getBridge()?.readWidgetHtml(id) ?? null,
     beginWidgetInteraction: (id) => deps.getBridge()?.beginWidgetInteraction(id) ?? null,
     beginWidgetInteractionAt: (sx, sy) => deps.getBridge()?.beginWidgetInteractionAt(sx, sy) ?? null,
-    endWidgetInteraction: () => deps.getBridge()?.canvas.endWidgetInteraction(),
-    updateWidgetState: (id, json, summary) =>
-      deps.getBridge()?.canvas.updateWidgetState(id, json, summary ?? null) ?? false,
+    endWidgetInteraction: () => {
+      const b = deps.getBridge();
+      if (b) canvasCallVoid(b.canvas, "end_widget_interaction");
+    },
+    updateWidgetState: (id, json, summary) => {
+      const b = deps.getBridge();
+      return b
+        ? canvasCall<boolean>(
+            b.canvas,
+            "update_widget_state",
+            { node_id: id, state_json: json, summary: summary ?? null },
+            false,
+          )
+        : false;
+    },
     updateWidgetRuntime: (commit) => deps.getBridge()?.updateWidgetRuntime(commit) ?? false,
     isReadOnly: () => deps.isReadOnly() || !deps.isActive(),
     captureLiveSnapshot: (nodeId) => deps.getRenderer()?.captureLiveWidgetSnapshot?.(nodeId) ?? null,
@@ -267,10 +279,14 @@ function buildLiveCanvasHost(
     notifyInteracted: onInteracted,
     ...hoverBridge,
     setPaused: (nodeId, paused) => {
-      if (deps.getBridge()?.canvas.setWidgetPaused(nodeId, paused)) deps.onOverlayChanged();
+      const b = deps.getBridge();
+      if (b && canvasCall<boolean>(b.canvas, "set_widget_paused", { node_id: nodeId, paused }, false)) {
+        deps.onOverlayChanged();
+      }
     },
     togglePaused: (nodeId) => {
-      deps.getBridge()?.canvas.toggleWidgetPaused(nodeId);
+      const b = deps.getBridge();
+      if (b) canvasCallVoid(b.canvas, "toggle_widget_paused", { node_id: nodeId });
       deps.onOverlayChanged();
     },
   };
@@ -330,10 +346,22 @@ export function createCanvasWidgetBindings(deps: CanvasWidgetBindingDeps): Canva
     },
     syncOverlayCanvas: (r) => r?.setOverlayCanvas?.(overlayCanvas),
     updateWidgetState: (id, json, sum) => {
-      if (deps.getBridge()?.canvas.updateWidgetState(id, json, sum ?? null)) deps.onCommitUi();
+      const b = deps.getBridge();
+      if (
+        b &&
+        canvasCall<boolean>(
+          b.canvas,
+          "update_widget_state",
+          { node_id: id, state_json: json, summary: sum ?? null },
+          false,
+        )
+      ) {
+        deps.onCommitUi();
+      }
     },
     resizeWidgetNode: (id, width, height) => {
-      if (deps.getBridge()?.canvas.resizeNode(id, width, height)) deps.onCommitUi();
+      const b = deps.getBridge();
+      if (b && canvasCall<boolean>(b.canvas, "resize_node", { node_id: id, width, height }, false)) deps.onCommitUi();
     },
     readWidgetHtml: (id) => deps.getBridge()?.readWidgetHtml(id) ?? null,
   };

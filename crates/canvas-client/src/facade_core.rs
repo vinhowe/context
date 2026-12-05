@@ -61,18 +61,8 @@ impl CanvasClientCore {
         self.engine.toggle_eraser().to_u8()
     }
 
-    pub fn toggle_eraser_str(&mut self) -> String {
-        let _ = self.engine.toggle_eraser();
-        self.tool_mode_str()
-    }
-
     pub fn toggle_previous_tool_u8(&mut self) -> u8 {
         self.engine.toggle_previous_tool().to_u8()
-    }
-
-    pub fn toggle_previous_tool_str(&mut self) -> String {
-        let _ = self.engine.toggle_previous_tool();
-        self.tool_mode_str()
     }
 
     pub fn select_pen_preset(&mut self, index: u8) {
@@ -114,10 +104,6 @@ impl CanvasClientCore {
         self.engine.prefs.add_color(clean)
     }
 
-    pub const fn set_vim_mode(&mut self, enabled: bool) {
-        self.engine.prefs.vim_mode = enabled;
-    }
-
     pub fn pan(&mut self, dx: f64, dy: f64) {
         self.engine.handle_input(&InputEvent::Pan {
             delta: Vec2::new(dx, dy),
@@ -133,23 +119,6 @@ impl CanvasClientCore {
 
     pub fn reset_camera(&mut self) {
         self.engine.reset_camera();
-    }
-
-    pub fn pointer_down(&mut self, x: f64, y: f64, ts_ms: f64, pressure: f32) {
-        self.engine
-            .handle_input(&InputEvent::PointerDown(make_sample(x, y, ts_ms, pressure)));
-    }
-
-    pub fn pointer_move_batch(&mut self, packed: &[f64]) {
-        let samples = decode_packed_samples(packed);
-        if !samples.is_empty() {
-            self.engine.handle_input(&InputEvent::PointerMove(samples));
-        }
-    }
-
-    pub fn pointer_up(&mut self, x: f64, y: f64, ts_ms: f64, pressure: f32) {
-        self.engine
-            .handle_input(&InputEvent::PointerUp(make_sample(x, y, ts_ms, pressure)));
     }
 
     pub fn pointer_cancel(&mut self) {
@@ -249,15 +218,6 @@ impl CanvasClientCore {
             .unwrap_or_else(|_| "[]".to_owned())
     }
 
-    pub fn run_action_u8(&mut self, action_id: &str, viewport_w: f64, viewport_h: f64) -> u8 {
-        let Some(id) = ActionId::from_key(action_id) else {
-            return 0;
-        };
-        self.engine
-            .run_action(id, Vec2::new(viewport_w, viewport_h))
-            .to_u8()
-    }
-
     pub fn run_action_str(&mut self, action_id: &str, viewport_w: f64, viewport_h: f64) -> String {
         let Some(id) = ActionId::from_key(action_id) else {
             return "ignored".to_owned();
@@ -338,54 +298,6 @@ impl CanvasClientCore {
         clippy::cast_possible_truncation,
         reason = "finite ms timestamp fits i64"
     )]
-    pub fn handle_key_down_u8(
-        &mut self,
-        key_and_code: (&str, &str),
-        mods: u8,
-        now_ms: f64,
-        viewport: Vec2,
-    ) -> u8 {
-        let (key, code) = key_and_code;
-        let ts = if now_ms.is_finite() { now_ms as i64 } else { 0 };
-        let out = self.engine.handle_key_down(
-            &KeyPress {
-                key,
-                code,
-                mods,
-                now_ms: ts,
-            },
-            viewport,
-        );
-        if out.space_pan == Some(true) {
-            return 4;
-        }
-        match out.effect {
-            "handled" => 1,
-            "open_palette" => 2,
-            "export_trace" => 3,
-            "edit_connector_label" => 6,
-            "toggle_ui" => 7,
-            _ => 0,
-        }
-    }
-
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "finite ms timestamp fits i64"
-    )]
-    pub fn handle_key_up_u8(&mut self, code: &str, now_ms: f64) -> u8 {
-        let ts = if now_ms.is_finite() { now_ms as i64 } else { 0 };
-        let out = self.engine.handle_key_up(code, ts);
-        if out.space_pan == Some(false) {
-            return 5;
-        }
-        u8::from(out.handled)
-    }
-
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "finite ms timestamp fits i64"
-    )]
     pub fn handle_key_up_json(&mut self, code: &str, now_ms: f64) -> String {
         let ts = if now_ms.is_finite() { now_ms as i64 } else { 0 };
         serde_json::to_string(&self.engine.handle_key_up(code, ts))
@@ -402,13 +314,6 @@ impl CanvasClientCore {
     }
 
     #[must_use]
-    pub fn hit_test_selection_handle_u8(&self, screen_x: f64, screen_y: f64) -> u8 {
-        self.engine
-            .hit_test_selection_handle(Vec2::new(screen_x, screen_y))
-            .map_or(0, SelectionHandleHit::to_u8)
-    }
-
-    #[must_use]
     pub fn hit_test_selection_handle_str(&self, screen_x: f64, screen_y: f64) -> Option<String> {
         self.engine
             .hit_test_selection_handle(Vec2::new(screen_x, screen_y))
@@ -422,16 +327,5 @@ impl CanvasClientCore {
                 .resolve_double_click_at(Vec2::new(screen_x, screen_y)),
         )
         .unwrap_or_else(|_| r#"{"kind":"none"}"#.to_owned())
-    }
-
-    pub fn set_keybind_override(&mut self, action_id: &str, chord: &str) {
-        if chord.trim().is_empty() {
-            self.engine.prefs.keybind_overrides.remove(action_id);
-        } else {
-            self.engine
-                .prefs
-                .keybind_overrides
-                .insert(action_id.to_owned(), chord.trim().to_owned());
-        }
     }
 }

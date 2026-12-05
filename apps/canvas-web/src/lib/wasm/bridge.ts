@@ -6,6 +6,7 @@ import { ensureCanvasWasm } from "#lib/wasm/init";
 import {
   buildFrameView,
   buildWidgetMethods,
+  canvasCall,
   DEFAULT_TOOL_PREFS,
   type FrameQuery,
   IGNORED_ACTION,
@@ -35,7 +36,13 @@ import {
 } from "#lib/wasm/types";
 import { type VisibleWidget, type WidgetRuntimeCommit } from "#lib/wasm/widget-types";
 
-export { DEFAULT_TOOL_PREFS, type FrameQuery } from "#lib/wasm/bridge-helpers";
+export {
+  canvasCall,
+  canvasCallRaw,
+  canvasCallVoid,
+  DEFAULT_TOOL_PREFS,
+  type FrameQuery,
+} from "#lib/wasm/bridge-helpers";
 export type { CanvasViewportInspection } from "#lib/wasm/inspect-types";
 export type {
   ActionDescriptor,
@@ -127,13 +134,13 @@ export function createFrameViewReader(
 function createSemanticMethods(canvas: WasmCanvas) {
   let lastSemanticHash: bigint | null = null;
   return {
-    readSemanticTree: () => parseJson<SemanticTree>(canvas.semanticTreeJson(), { reading_order: [] }),
+    readSemanticTree: () => canvasCall<SemanticTree>(canvas, "semantic_tree", undefined, { reading_order: [] }),
     readSemanticNodesIfChanged: (prev: SemanticNode[]) => {
       const hash = canvas.semanticHash();
       if (hash === lastSemanticHash) return prev;
       lastSemanticHash = hash;
       if (hash === 0n) return prev.length === 0 ? prev : [];
-      return parseJson<SemanticTree>(canvas.semanticTreeJson(), { reading_order: [] }).reading_order;
+      return canvasCall<SemanticTree>(canvas, "semantic_tree", undefined, { reading_order: [] }).reading_order;
     },
   };
 }
@@ -141,12 +148,23 @@ function createSemanticMethods(canvas: WasmCanvas) {
 function createActionMethods(canvas: WasmCanvas) {
   return {
     searchActions: (query: string, isApple: boolean) =>
-      parseJson<ActionDescriptor[]>(canvas.searchActionsJson(query, isApple), []),
+      canvasCall<ActionDescriptor[]>(canvas, "search_actions", { query, is_apple: isApple }, []),
     runActionWithSource: (actionId: string, source: string, viewportW: number, viewportH: number) =>
-      parseJson<ActionOutcome>(canvas.runActionWithSourceJson(actionId, source, viewportW, viewportH), IGNORED_ACTION),
+      canvasCall<ActionOutcome>(
+        canvas,
+        "run_action_with_source",
+        { action_id: actionId, source, viewport_w: viewportW, viewport_h: viewportH },
+        IGNORED_ACTION,
+      ),
     handleKeyDown: (input: KeyDownInput) =>
-      parseJson<KeyOutcome>(canvas.handleKeyDown(input.key, input.code, input.mods, input.nowMs), IGNORED_KEY),
-    handleKeyUp: (code: string, nowMs: number) => parseJson<KeyOutcome>(canvas.handleKeyUp(code, nowMs), IGNORED_KEY),
+      canvasCall<KeyOutcome>(
+        canvas,
+        "handle_key_down",
+        { key: input.key, code: input.code, mods: input.mods, now_ms: input.nowMs },
+        IGNORED_KEY,
+      ),
+    handleKeyUp: (code: string, nowMs: number) =>
+      canvasCall<KeyOutcome>(canvas, "handle_key_up", { code, now_ms: nowMs }, IGNORED_KEY),
   };
 }
 
@@ -163,6 +181,28 @@ function createClientHelperMethods() {
       parseJson<number>(staticCallJson(JSON.stringify({ op: "pq_byte_from_sdr_mult", sdr_mult: sdrMult })), 0),
     injectPngCicpChunk: (pngBytes: Uint8Array, primaries = 12, transfer = 16) =>
       injectPngCicpChunk(pngBytes, primaries, transfer),
+  };
+}
+
+function createOverlayAndSyncMethods(canvas: WasmCanvas) {
+  const call = <T>(op: string, args: Record<string, unknown> | undefined, fb: T) => canvasCall(canvas, op, args, fb);
+  return {
+    readToolPrefs: () => call<ToolPrefsSnapshot>("tool_prefs", undefined, DEFAULT_TOOL_PREFS),
+    readRemotePeers: () => call<PeerCursor[]>("remote_peers_screen", undefined, []),
+    readVisibleSections: (viewportW: number, viewportH: number) =>
+      call<VisibleSection[]>("visible_sections", { viewport_w: viewportW, viewport_h: viewportH }, []),
+    readVisibleConnectors: (viewportW: number, viewportH: number) =>
+      call<VisibleConnector[]>("visible_connectors", { viewport_w: viewportW, viewport_h: viewportH }, []),
+    readSelectionOverlay: () => call<SelectionOverlayView>("selection_overlay", undefined, EMPTY_SELECTION_OVERLAY),
+    prepareContextMenuAt: (screenX: number, screenY: number, isApple: boolean) =>
+      call<ContextAction[]>("prepare_context_menu_at", { screen_x: screenX, screen_y: screenY, is_apple: isApple }, []),
+    readActiveEditSession: () => call<EditSessionView | null>("active_edit_session", undefined, null),
+    resolveDoubleClickAt: (screenX: number, screenY: number) =>
+      call<DoubleClickOutcome>("resolve_double_click_at", { screen_x: screenX, screen_y: screenY }, { kind: "none" }),
+    layoutMath: (latex: string, displayMode: boolean) =>
+      call<MathLayout | null>("layout_math", { latex, display_mode: displayMode }, null),
+    drainSyncOutbox: () => call<unknown[]>("drain_sync_outbox", undefined, []).map((m) => JSON.stringify(m)),
+    receiveSyncMsg: (rawJson: string) => call<boolean>("receive_sync_msg", { msg_json: rawJson }, false),
   };
 }
 
@@ -192,32 +232,9 @@ export async function createCanvasBridge(boardId: string, opts?: BridgeOptions):
     ...createSemanticMethods(canvas),
     ...createActionMethods(canvas),
     ...createClientHelperMethods(),
+    ...createOverlayAndSyncMethods(canvas),
     readFrameView,
-    readToolPrefs: () => parseJson<ToolPrefsSnapshot>(canvas.toolPrefsJson(), DEFAULT_TOOL_PREFS),
-    readRemotePeers: () => parseJson<PeerCursor[]>(canvas.remotePeersScreenJson(), []),
     inspectViewport: (dpr) => readViewportInspection(canvas, assetCache, dpr),
-    readVisibleSections: (viewportW, viewportH) =>
-      parseJson<VisibleSection[]>(canvas.visibleSectionsJson(viewportW, viewportH), []),
-    readVisibleConnectors: (viewportW, viewportH) =>
-      parseJson<VisibleConnector[]>(canvas.visibleConnectorsJson(viewportW, viewportH), []),
-    readSelectionOverlay: () => parseJson<SelectionOverlayView>(canvas.selectionOverlayJson(), EMPTY_SELECTION_OVERLAY),
-    prepareContextMenuAt: (screenX, screenY, isApple) =>
-      parseJson<ContextAction[]>(canvas.prepareContextMenuAtJson(screenX, screenY, isApple), []),
-    readActiveEditSession: () => parseJson<EditSessionView | null>(canvas.activeEditSessionJson(), null),
-    resolveDoubleClickAt: (screenX, screenY) =>
-      parseJson<DoubleClickOutcome>(canvas.resolveDoubleClickAtJson(screenX, screenY), { kind: "none" }),
-    layoutMath: (latex, displayMode) => parseJson<MathLayout | null>(canvas.layoutMathJson(latex, displayMode), null),
-    drainSyncOutbox: () => {
-      const msgs = parseJson<unknown[]>(canvas.drainSyncOutboxJson(), []);
-      return msgs.map((m) => JSON.stringify(m));
-    },
-    receiveSyncMsg: (rawJson) => {
-      try {
-        return canvas.receiveSyncMsgJson(rawJson);
-      } catch {
-        return false;
-      }
-    },
     dispose: () => {
       if (disposed) return;
       disposed = true;

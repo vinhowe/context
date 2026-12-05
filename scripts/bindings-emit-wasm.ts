@@ -1,13 +1,4 @@
-import {
-  type ArgSpec,
-  type ArgTy,
-  type BindingsManifest,
-  resolveArgVar,
-  type RetTy,
-  snakeToCamel,
-  type StaticSpec,
-  type TargetMethodSpec,
-} from "./bindings-spec.ts";
+import { type ArgSpec, type ArgTy, type BindingsManifest, type RetTy, snakeToCamel } from "./bindings-spec.ts";
 
 const TS_ARG_MAP: Record<ArgTy, string> = {
   bool: "boolean",
@@ -18,16 +9,8 @@ const TS_ARG_MAP: Record<ArgTy, string> = {
   f32: "number",
   f64: "number",
   str: "string",
-  str_lossy: "string",
-  opt_str: "string | null | undefined",
-  opt_u32: "number | null | undefined",
   bytes: "Uint8Array | number[]",
   f64_slice: "Float64Array",
-};
-
-const TS_OPT_ARG_MAP: Partial<Record<ArgTy, string>> = {
-  opt_str: "string | null",
-  opt_u32: "number | null",
 };
 
 const TS_RET_MAP: Record<RetTy, string> = {
@@ -39,20 +22,16 @@ const TS_RET_MAP: Record<RetTy, string> = {
   usize: "number",
   f32: "number",
   f64: "number",
-  str: "string",
   opt_str: "string | undefined",
   json: "string",
   bytes: "Uint8Array",
   opt_bytes: "Uint8Array | undefined",
-  result_void: "void",
   result_bool: "boolean",
-  result_str: "string",
   result_bytes: "Uint8Array",
 };
 
-function wasmArgPair(arg: ArgSpec, spec: TargetMethodSpec | StaticSpec): string {
-  const v = resolveArgVar(arg, "renameArgs" in spec ? spec : {});
-  return `${arg.ty} ${v}`;
+function wasmArgPair(arg: ArgSpec): string {
+  return `${arg.ty} ${arg.name}`;
 }
 
 export function emitWasmRust(manifest: BindingsManifest): string {
@@ -72,7 +51,7 @@ export function emitWasmRust(manifest: BindingsManifest): string {
   ];
   for (const s of manifest.statics) {
     if (!s.wasm) continue;
-    const args = s.args.map((a) => wasmArgPair(a, s)).join(", ");
+    const args = s.args.map(wasmArgPair).join(", ");
     lines.push(`      static #[wasm_bindgen(js_name = ${s.js})] ${s.name}(${args}) -> ${s.ret} { ${s.body} };`);
   }
   for (const m of manifest.methods) {
@@ -80,7 +59,7 @@ export function emitWasmRust(manifest: BindingsManifest): string {
     if (!spec) continue;
     const js = spec.js ?? snakeToCamel(m.name);
     const mutTag = spec.mut === false ? "ref" : "mut";
-    const args = spec.args.map((a) => wasmArgPair(a, spec)).join(", ");
+    const args = spec.args.map(wasmArgPair).join(", ");
     lines.push(
       `      ${mutTag} #[wasm_bindgen(js_name = ${js})] ${m.name}(${args}) -> ${spec.ret} |c| { ${spec.body} };`,
     );
@@ -89,16 +68,8 @@ export function emitWasmRust(manifest: BindingsManifest): string {
   return lines.join("\n");
 }
 
-function isOptTy(ty: ArgTy): boolean {
-  return ty === "opt_str" || ty === "opt_u32";
-}
-
 function tsParams(args: readonly ArgSpec[]): string[] {
-  return args.map((a, idx) => {
-    const canBeOpt = isOptTy(a.ty) && args.slice(idx + 1).every((rest) => isOptTy(rest.ty));
-    const ty = canBeOpt ? (TS_OPT_ARG_MAP[a.ty] ?? TS_ARG_MAP[a.ty]) : TS_ARG_MAP[a.ty];
-    return `${snakeToCamel(a.name)}${canBeOpt ? "?" : ""}: ${ty}`;
-  });
+  return args.map((a) => `${snakeToCamel(a.name)}: ${TS_ARG_MAP[a.ty]}`);
 }
 
 function formatTsDecl(indent: string, prefix: string, params: readonly string[], ret: string): string[] {

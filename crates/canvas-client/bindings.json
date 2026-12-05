@@ -85,17 +85,8 @@
   ],
   "methods": [
     {
-      "name": "set_tool_mode",
-      "ffi": { "args": [{ "name": "mode", "ty": "u8" }], "ret": "void", "body": "c.set_tool_mode_u8(mode)" },
-      "wasm": { "js": "setToolMode", "mut": true, "args": [{ "name": "mode", "ty": "str" }], "ret": "void", "body": "c.set_tool_mode_str(mode)" }
-    },
-    {
-      "name": "tool_mode",
-      "wasm": { "js": "toolMode", "mut": false, "args": [], "ret": "str", "body": "c.tool_mode_str()" }
-    },
-    {
-      "name": "set_primary_input_coarse",
-      "shared": { "js": "setPrimaryInputCoarse", "mut": true, "args": [{ "name": "coarse", "ty": "bool" }], "ret": "void", "body": "c.set_primary_input_coarse(coarse)" }
+      "name": "call_json",
+      "shared": { "js": "callJson", "mut": true, "args": [{ "name": "req_json", "ty": "str" }], "ret": "json", "fallback": "null", "body": "c.call_json(req_json)" }
     },
     {
       "name": "set_theme_dark",
@@ -108,57 +99,6 @@
     {
       "name": "take_needs_redraw",
       "wasm": { "js": "takeNeedsRedraw", "mut": true, "args": [], "ret": "bool", "body": "c.take_needs_redraw()" }
-    },
-    {
-      "name": "toggle_eraser",
-      "ffi": { "args": [], "ret": "u8", "body": "c.toggle_eraser_u8()" },
-      "wasm": { "js": "toggleEraser", "mut": true, "args": [], "ret": "str", "body": "c.toggle_eraser_str()" }
-    },
-    {
-      "name": "toggle_previous_tool",
-      "ffi": { "args": [], "ret": "u8", "body": "c.toggle_previous_tool_u8()" },
-      "wasm": { "js": "togglePreviousTool", "mut": true, "args": [], "ret": "str", "body": "c.toggle_previous_tool_str()" }
-    },
-    {
-      "name": "select_pen_preset",
-      "shared": { "js": "selectPenPreset", "mut": true, "args": [{ "name": "index", "ty": "u8" }], "ret": "void", "body": "c.select_pen_preset(index)" }
-    },
-    {
-      "name": "set_pen_preset_width",
-      "shared": { "js": "setPenPresetWidth", "mut": true, "args": [{ "name": "index", "ty": "u8" }, { "name": "width", "ty": "f32" }], "ret": "void", "body": "c.set_pen_preset_width(index, width)" }
-    },
-    {
-      "name": "select_eraser_preset",
-      "shared": { "js": "selectEraserPreset", "mut": true, "args": [{ "name": "index", "ty": "u8" }], "ret": "void", "body": "c.select_eraser_preset(index)" }
-    },
-    {
-      "name": "set_eraser_preset_radius",
-      "shared": { "js": "setEraserPresetRadius", "mut": true, "args": [{ "name": "index", "ty": "u8" }, { "name": "radius", "ty": "f32" }], "ret": "void", "body": "c.set_eraser_preset_radius(index, radius)" }
-    },
-    {
-      "name": "set_eraser_mode",
-      "ffi": { "args": [{ "name": "mode", "ty": "u8" }], "ret": "void", "body": "c.set_eraser_mode_u8(mode)" },
-      "wasm": { "js": "setEraserMode", "mut": true, "args": [{ "name": "mode", "ty": "str" }], "ret": "void", "body": "c.set_eraser_mode_str(mode)" }
-    },
-    {
-      "name": "select_color",
-      "shared": { "js": "selectColor", "mut": true, "args": [{ "name": "index", "ty": "usize" }], "ret": "void", "body": "c.select_color(index)" }
-    },
-    {
-      "name": "add_color_oklch",
-      "shared": { "js": "addColorOklch", "mut": true, "args": [{ "name": "l", "ty": "f32" }, { "name": "c", "ty": "f32" }, { "name": "h", "ty": "f32" }], "ret": "usize", "body": "c.add_color_oklch(l, c_arg, h)", "renameArgs": { "c": "c_arg" } }
-    },
-    {
-      "name": "set_vim_mode",
-      "wasm": { "js": "setVimMode", "mut": true, "args": [{ "name": "enabled", "ty": "bool" }], "ret": "void", "body": "c.set_vim_mode(enabled)" }
-    },
-    {
-      "name": "apply_tool_prefs_json",
-      "shared": { "js": "applyToolPrefsJson", "mut": true, "args": [{ "name": "prefs_json", "ty": "str" }], "ret": "bool", "body": "c.apply_tool_prefs_json(prefs_json)" }
-    },
-    {
-      "name": "tool_prefs_json",
-      "shared": { "js": "toolPrefsJson", "mut": false, "args": [], "ret": "json", "fallback": "{}", "body": "c.tool_prefs_json()" }
     },
     {
       "name": "active_pen_width",
@@ -177,125 +117,8 @@
       "shared": { "js": "zoom", "mut": true, "args": [{ "name": "anchor_x", "ty": "f64" }, { "name": "anchor_y", "ty": "f64" }, { "name": "factor", "ty": "f64" }], "ret": "void", "body": "c.zoom(anchor_x, anchor_y, factor)" }
     },
     {
-      "name": "reset_camera",
-      "shared": { "js": "resetCamera", "mut": true, "args": [], "ret": "void", "body": "c.reset_camera()" }
-    },
-    {
-      "name": "pointer_down",
-      "shared": { "js": "pointerDown", "mut": true, "args": [{ "name": "x", "ty": "f64" }, { "name": "y", "ty": "f64" }, { "name": "ts_ms", "ty": "f64" }, { "name": "pressure", "ty": "f32" }], "ret": "void", "body": "c.pointer_down(x, y, ts_ms, pressure)" }
-    },
-    {
-      "name": "pointer_move_batch",
-      "shared": { "js": "pointerMoveBatch", "mut": true, "args": [{ "name": "packed_xy_ts_p", "ty": "f64_slice" }], "ret": "void", "body": "c.pointer_move_batch(packed_xy_ts_p)" }
-    },
-    {
-      "name": "pointer_up",
-      "shared": { "js": "pointerUp", "mut": true, "args": [{ "name": "x", "ty": "f64" }, { "name": "y", "ty": "f64" }, { "name": "ts_ms", "ty": "f64" }, { "name": "pressure", "ty": "f32" }], "ret": "void", "body": "c.pointer_up(x, y, ts_ms, pressure)" }
-    },
-    {
       "name": "pointer_cancel",
       "shared": { "js": "pointerCancel", "mut": true, "args": [], "ret": "void", "body": "c.pointer_cancel()" }
-    },
-    {
-      "name": "create_card_centered",
-      "ffi": { "args": [{ "name": "viewport_w", "ty": "f64" }, { "name": "viewport_h", "ty": "f64" }], "ret": "bool", "body": "c.create_card_centered_with_label(viewport_w, viewport_h, \"\").is_ok()" },
-      "wasm": { "js": "createCardCentered", "mut": true, "args": [{ "name": "viewport_w", "ty": "f64" }, { "name": "viewport_h", "ty": "f64" }, { "name": "label", "ty": "str" }], "ret": "result_str", "body": "c.create_card_centered_with_label(viewport_w, viewport_h, label)" }
-    },
-    {
-      "name": "undo",
-      "shared": { "js": "undo", "mut": true, "args": [], "ret": "bool", "body": "c.undo()" }
-    },
-    {
-      "name": "redo",
-      "shared": { "js": "redo", "mut": true, "args": [], "ret": "bool", "body": "c.redo()" }
-    },
-    {
-      "name": "can_undo",
-      "wasm": { "js": "canUndo", "mut": false, "args": [], "ret": "bool", "body": "c.engine().undo.can_undo()" }
-    },
-    {
-      "name": "can_redo",
-      "wasm": { "js": "canRedo", "mut": false, "args": [], "ret": "bool", "body": "c.engine().undo.can_redo()" }
-    },
-    {
-      "name": "node_count",
-      "wasm": { "js": "nodeCount", "mut": false, "args": [], "ret": "usize", "body": "c.engine().doc().nodes.len()" }
-    },
-    {
-      "name": "dispatch_json",
-      "ffi": { "args": [{ "name": "command_json", "ty": "str" }], "ret": "bool", "body": "c.dispatch_json(command_json).is_ok()" },
-      "wasm": { "js": "dispatchJson", "mut": true, "args": [{ "name": "command_json", "ty": "str" }], "ret": "result_void", "body": "c.dispatch_json(command_json)" }
-    },
-    {
-      "name": "search_actions_json",
-      "shared": { "js": "searchActionsJson", "mut": false, "args": [{ "name": "query", "ty": "str_lossy" }, { "name": "is_apple", "ty": "bool" }], "ret": "json", "fallback": "[]", "body": "c.search_actions_json(query, is_apple)" }
-    },
-    {
-      "name": "run_action",
-      "ffi": { "args": [{ "name": "action_id", "ty": "str" }, { "name": "viewport_w", "ty": "f64" }, { "name": "viewport_h", "ty": "f64" }], "ret": "u8", "body": "c.run_action_u8(action_id, viewport_w, viewport_h)" },
-      "wasm": { "js": "runAction", "mut": true, "args": [{ "name": "action_id", "ty": "str" }, { "name": "viewport_w", "ty": "f64" }, { "name": "viewport_h", "ty": "f64" }], "ret": "str", "body": "c.run_action_str(action_id, viewport_w, viewport_h)" }
-    },
-    {
-      "name": "run_action_with_source_json",
-      "ffi": { "args": [{ "name": "action_id", "ty": "str_lossy" }, { "name": "source", "ty": "u8" }, { "name": "viewport_w", "ty": "f64" }, { "name": "viewport_h", "ty": "f64" }], "ret": "json", "fallback": "{\"effect\":\"ignored\",\"handled\":false,\"prefs_changed\":false,\"toast\":null}", "body": "c.run_action_with_source_u8_json(action_id, source, viewport_w, viewport_h)" },
-      "wasm": { "js": "runActionWithSourceJson", "mut": true, "args": [{ "name": "action_id", "ty": "str" }, { "name": "source", "ty": "str" }, { "name": "viewport_w", "ty": "f64" }, { "name": "viewport_h", "ty": "f64" }], "ret": "json", "fallback": "{\"effect\":\"ignored\",\"handled\":false,\"prefs_changed\":false,\"toast\":null}", "body": "c.run_action_with_source_str_json(action_id, source, viewport_w, viewport_h)" }
-    },
-    {
-      "name": "handle_key_down",
-      "ffi": { "args": [{ "name": "key", "ty": "str_lossy" }, { "name": "code", "ty": "str_lossy" }, { "name": "mods", "ty": "u8" }, { "name": "now_ms", "ty": "f64" }, { "name": "viewport_w", "ty": "f64" }, { "name": "viewport_h", "ty": "f64" }], "ret": "u8", "body": "c.handle_key_down_u8((key, code), mods, now_ms, canvas_math::Vec2::new(viewport_w, viewport_h))" },
-      "wasm": { "js": "handleKeyDown", "mut": true, "args": [{ "name": "key", "ty": "str" }, { "name": "code", "ty": "str" }, { "name": "mods", "ty": "u8" }, { "name": "now_ms", "ty": "f64" }], "ret": "json", "fallback": "{\"handled\":false}", "body": "{ let vp = c.last_viewport(); c.handle_key_down_json((key, code), mods, now_ms, vp) }" }
-    },
-    {
-      "name": "handle_key_down_json",
-      "ffi": { "args": [{ "name": "key", "ty": "str_lossy" }, { "name": "code", "ty": "str_lossy" }, { "name": "mods", "ty": "u8" }, { "name": "now_ms", "ty": "f64" }, { "name": "viewport_w", "ty": "f64" }, { "name": "viewport_h", "ty": "f64" }], "ret": "json", "fallback": "{\"handled\":false,\"effect\":\"ignored\",\"action_id\":null,\"space_pan\":null,\"prefs_changed\":false,\"toast\":null}", "body": "c.handle_key_down_json((key, code), mods, now_ms, canvas_math::Vec2::new(viewport_w, viewport_h))" }
-    },
-    {
-      "name": "handle_key_up",
-      "ffi": { "args": [{ "name": "code", "ty": "str_lossy" }, { "name": "now_ms", "ty": "f64" }], "ret": "u8", "body": "c.handle_key_up_u8(code, now_ms)" },
-      "wasm": { "js": "handleKeyUp", "mut": true, "args": [{ "name": "code", "ty": "str" }, { "name": "now_ms", "ty": "f64" }], "ret": "json", "fallback": "{\"handled\":false}", "body": "c.handle_key_up_json(code, now_ms)" }
-    },
-    {
-      "name": "set_read_only",
-      "shared": { "js": "setReadOnly", "mut": true, "args": [{ "name": "read_only", "ty": "bool" }], "ret": "void", "body": "c.set_read_only(read_only)" }
-    },
-    {
-      "name": "is_read_only",
-      "wasm": { "js": "isReadOnly", "mut": false, "args": [], "ret": "bool", "body": "c.is_read_only()" }
-    },
-    {
-      "name": "hit_test_selection_handle",
-      "ffi": { "args": [{ "name": "screen_x", "ty": "f64" }, { "name": "screen_y", "ty": "f64" }], "ret": "u8", "body": "c.hit_test_selection_handle_u8(screen_x, screen_y)" },
-      "wasm": { "js": "hitTestSelectionHandle", "mut": false, "args": [{ "name": "screen_x", "ty": "f64" }, { "name": "screen_y", "ty": "f64" }], "ret": "opt_str", "body": "c.hit_test_selection_handle_str(screen_x, screen_y)" }
-    },
-    {
-      "name": "resolve_double_click_at_json",
-      "shared": { "js": "resolveDoubleClickAtJson", "mut": true, "args": [{ "name": "screen_x", "ty": "f64" }, { "name": "screen_y", "ty": "f64" }], "ret": "json", "fallback": "{\"kind\":\"none\"}", "body": "c.resolve_double_click_at_json(screen_x, screen_y)" }
-    },
-    {
-      "name": "set_keybind_override",
-      "wasm": { "js": "setKeybindOverride", "mut": true, "args": [{ "name": "action_id", "ty": "str" }, { "name": "chord", "ty": "str" }], "ret": "void", "body": "c.set_keybind_override(action_id, chord)" }
-    },
-    {
-      "name": "set_client_identity",
-      "ffi": { "args": [{ "name": "client_id", "ty": "str_lossy" }, { "name": "display_name", "ty": "str_lossy" }, { "name": "client_kind", "ty": "str_lossy" }], "ret": "void", "body": "c.set_client_identity(if client_id.is_empty() { \"ipad\" } else { client_id }, if display_name.is_empty() { \"iPad\" } else { display_name }, if client_kind.is_empty() { \"ipad\" } else { client_kind })" },
-      "wasm": { "js": "setClientIdentity", "mut": true, "args": [{ "name": "client_id", "ty": "str" }, { "name": "display_name", "ty": "str" }, { "name": "client_kind", "ty": "str" }], "ret": "void", "body": "c.set_client_identity(client_id, display_name, client_kind)" }
-    },
-    {
-      "name": "sync_connected",
-      "shared": { "js": "syncConnected", "mut": true, "args": [], "ret": "void", "body": "c.sync_connected()" }
-    },
-    {
-      "name": "sync_disconnected",
-      "shared": { "js": "syncDisconnected", "mut": true, "args": [], "ret": "void", "body": "c.sync_disconnected()" }
-    },
-    {
-      "name": "drain_sync_outbox_json",
-      "shared": { "js": "drainSyncOutboxJson", "mut": true, "args": [], "ret": "json", "fallback": "[]", "body": "c.drain_sync_outbox_json()" }
-    },
-    {
-      "name": "receive_sync_msg_json",
-      "ffi": { "args": [{ "name": "msg_json", "ty": "str" }], "ret": "bool", "body": "c.receive_sync_msg_json(msg_json).unwrap_or(false)" },
-      "wasm": { "js": "receiveSyncMsgJson", "mut": true, "args": [{ "name": "msg_json", "ty": "str" }], "ret": "result_bool", "body": "c.receive_sync_msg_json(msg_json)" }
     },
     {
       "name": "receive_snapshot_bin",
@@ -320,124 +143,8 @@
       "shared": { "js": "stepPresence", "mut": true, "args": [{ "name": "dt_secs", "ty": "f64" }], "ret": "u8", "body": "c.step_presence(dt_secs)" }
     },
     {
-      "name": "remote_peers_screen_json",
-      "shared": { "js": "remotePeersScreenJson", "mut": false, "args": [], "ret": "json", "fallback": "[]", "body": "c.remote_peers_screen_json()" }
-    },
-    {
       "name": "sync_pending_count",
       "wasm": { "js": "syncPendingCount", "mut": false, "args": [], "ret": "usize", "body": "c.sync_pending_count()" }
-    },
-    {
-      "name": "undo_agent_turn",
-      "wasm": { "js": "undoAgentTurn", "mut": true, "args": [{ "name": "turn_id", "ty": "str" }], "ret": "bool", "body": "c.undo_agent_turn(turn_id)" }
-    },
-    {
-      "name": "begin_editing_at",
-      "shared": { "js": "beginEditingAt", "mut": true, "args": [{ "name": "screen_x", "ty": "f64" }, { "name": "screen_y", "ty": "f64" }], "ret": "json", "fallback": "null", "body": "c.begin_editing_at_json(screen_x, screen_y)" }
-    },
-    {
-      "name": "begin_editing_node",
-      "wasm": { "js": "beginEditingNode", "mut": true, "args": [{ "name": "node_id", "ty": "str" }], "ret": "json", "fallback": "null", "body": "c.begin_editing_node_json(node_id)" }
-    },
-    {
-      "name": "end_editing",
-      "shared": { "js": "endEditing", "mut": true, "args": [], "ret": "void", "body": "c.end_editing()" }
-    },
-    {
-      "name": "active_edit_session_json",
-      "shared": { "js": "activeEditSessionJson", "mut": false, "args": [], "ret": "json", "fallback": "null", "body": "c.active_edit_session_json()" }
-    },
-    {
-      "name": "apply_text_splice",
-      "shared": { "js": "applyTextSplice", "mut": true, "args": [{ "name": "node_id", "ty": "str" }, { "name": "utf16_start", "ty": "usize" }, { "name": "utf16_delete_len", "ty": "usize" }, { "name": "insert_text", "ty": "str_lossy" }, { "name": "next_caret", "ty": "usize" }], "ret": "bool", "body": "c.apply_text_splice(node_id, (utf16_start, utf16_delete_len), insert_text, next_caret)" }
-    },
-    {
-      "name": "layout_math_json",
-      "wasm": { "js": "layoutMathJson", "mut": false, "args": [{ "name": "latex", "ty": "str" }, { "name": "display_mode", "ty": "bool" }], "ret": "json", "fallback": "{}", "body": "{ let _ = c; canvas_client::CanvasClientCore::layout_math_json(latex, display_mode) }" }
-    },
-    {
-      "name": "selection_overlay_json",
-      "shared": { "js": "selectionOverlayJson", "mut": false, "args": [], "ret": "json", "fallback": "{}", "body": "c.selection_overlay_json()" }
-    },
-    {
-      "name": "set_selection_font",
-      "shared": { "js": "setSelectionFont", "mut": true, "args": [{ "name": "font", "ty": "str" }], "ret": "void", "body": "c.set_selection_font(font)" }
-    },
-    {
-      "name": "set_selection_align",
-      "shared": { "js": "setSelectionAlign", "mut": true, "args": [{ "name": "align", "ty": "str" }], "ret": "void", "body": "c.set_selection_align(align)" }
-    },
-    {
-      "name": "set_selected_text_sizing",
-      "shared": { "js": "setSelectedTextSizing", "mut": true, "args": [{ "name": "sizing", "ty": "str" }], "ret": "void", "body": "c.set_selected_text_sizing(sizing)" }
-    },
-    {
-      "name": "set_selected_text_size",
-      "shared": { "js": "setSelectedTextSize", "mut": true, "args": [{ "name": "size_px", "ty": "f64" }], "ret": "void", "body": "c.set_selected_text_size(size_px)" }
-    },
-    {
-      "name": "adjust_selection_font_size",
-      "shared": { "js": "adjustSelectionFontSize", "mut": true, "args": [{ "name": "delta_px", "ty": "f64" }], "ret": "void", "body": "c.adjust_selection_font_size(delta_px)" }
-    },
-    {
-      "name": "set_selection_ink_color",
-      "shared": { "js": "setSelectionInkColor", "mut": true, "args": [{ "name": "l", "ty": "f32" }, { "name": "c", "ty": "f32" }, { "name": "h", "ty": "f32" }], "ret": "void", "body": "c.set_selection_ink_color(l, c_arg, h)", "renameArgs": { "c": "c_arg" } }
-    },
-    {
-      "name": "adjust_selection_ink_width",
-      "shared": { "js": "adjustSelectionInkWidth", "mut": true, "args": [{ "name": "delta", "ty": "f32" }], "ret": "void", "body": "c.adjust_selection_ink_width(delta)" }
-    },
-    {
-      "name": "visible_sections_json",
-      "shared": { "js": "visibleSectionsJson", "mut": false, "args": [{ "name": "viewport_w", "ty": "f64" }, { "name": "viewport_h", "ty": "f64" }], "ret": "json", "fallback": "[]", "body": "c.visible_sections_json(viewport_w, viewport_h)" }
-    },
-    {
-      "name": "set_section_title",
-      "shared": { "js": "setSectionTitle", "mut": true, "args": [{ "name": "node_id", "ty": "str" }, { "name": "title", "ty": "str" }], "ret": "bool", "body": "c.set_section_title(node_id, title)" }
-    },
-    {
-      "name": "set_editing_section",
-      "shared": { "js": "setEditingSection", "mut": true, "args": [{ "name": "node_id", "ty": "opt_str" }], "ret": "void", "body": "c.set_editing_section(node_id.as_deref())" }
-    },
-    {
-      "name": "set_selection_section_fill",
-      "shared": { "js": "setSelectionSectionFill", "mut": true, "args": [{ "name": "l", "ty": "f32" }, { "name": "c", "ty": "f32" }, { "name": "h", "ty": "f32" }], "ret": "void", "body": "c.set_selection_section_fill(l, c_arg, h)", "renameArgs": { "c": "c_arg" } }
-    },
-    {
-      "name": "set_selection_connector_color",
-      "shared": { "js": "setSelectionConnectorColor", "mut": true, "args": [{ "name": "l", "ty": "f32" }, { "name": "c", "ty": "f32" }, { "name": "h", "ty": "f32" }], "ret": "void", "body": "c.set_selection_connector_color(l, c_arg, h)", "renameArgs": { "c": "c_arg" } }
-    },
-    {
-      "name": "adjust_selection_connector_width",
-      "shared": { "js": "adjustSelectionConnectorWidth", "mut": true, "args": [{ "name": "delta", "ty": "f32" }], "ret": "void", "body": "c.adjust_selection_connector_width(delta)" }
-    },
-    {
-      "name": "set_selection_connector_caps",
-      "shared": { "js": "setSelectionConnectorCaps", "mut": true, "args": [{ "name": "start_cap", "ty": "str" }, { "name": "end_cap", "ty": "str" }], "ret": "void", "body": "c.set_selection_connector_caps(start_cap, end_cap)" }
-    },
-    {
-      "name": "cycle_selection_connector_caps",
-      "shared": { "js": "cycleSelectionConnectorCaps", "mut": true, "args": [], "ret": "void", "body": "c.cycle_selection_connector_caps()" }
-    },
-    {
-      "name": "visible_connectors_json",
-      "shared": { "js": "visibleConnectorsJson", "mut": false, "args": [{ "name": "viewport_w", "ty": "f64" }, { "name": "viewport_h", "ty": "f64" }], "ret": "json", "fallback": "[]", "body": "c.visible_connectors_json(viewport_w, viewport_h)" }
-    },
-    {
-      "name": "set_connector_label",
-      "shared": { "js": "setConnectorLabel", "mut": true, "args": [{ "name": "node_id", "ty": "str" }, { "name": "label", "ty": "str" }], "ret": "bool", "body": "c.set_connector_label(node_id, label)" }
-    },
-    {
-      "name": "set_editing_connector",
-      "shared": { "js": "setEditingConnector", "mut": true, "args": [{ "name": "node_id", "ty": "opt_str" }], "ret": "void", "body": "c.set_editing_connector(node_id.as_deref())" }
-    },
-    {
-      "name": "hit_test_connector_at",
-      "shared": { "js": "hitTestConnectorAt", "mut": false, "args": [{ "name": "screen_x", "ty": "f64" }, { "name": "screen_y", "ty": "f64" }], "ret": "opt_str", "body": "c.hit_test_connector_at(screen_x, screen_y)" }
-    },
-    {
-      "name": "prepare_context_menu_at_json",
-      "shared": { "js": "prepareContextMenuAtJson", "mut": true, "args": [{ "name": "screen_x", "ty": "f64" }, { "name": "screen_y", "ty": "f64" }, { "name": "is_apple", "ty": "bool" }], "ret": "json", "fallback": "[]", "body": "c.prepare_context_menu_at_json(screen_x, screen_y, is_apple)" }
     },
     {
       "name": "pointer_down_unified",
@@ -464,127 +171,12 @@
       "shared": { "js": "setDpr", "mut": true, "args": [{ "name": "dpr", "ty": "f64" }], "ret": "void", "body": "c.set_dpr(dpr)" }
     },
     {
-      "name": "set_html_in_canvas_enabled",
-      "shared": { "js": "setHtmlInCanvasEnabled", "mut": true, "args": [{ "name": "enabled", "ty": "bool" }], "ret": "void", "body": "c.set_html_in_canvas_enabled(enabled)" }
-    },
-    {
-      "name": "set_media_asset_status",
-      "ffi": { "args": [{ "name": "sha256", "ty": "str" }, { "name": "has_page_index", "ty": "bool" }, { "name": "page_index", "ty": "u32" }, { "name": "status", "ty": "str" }], "ret": "void", "body": "c.set_media_asset_status(sha256, has_page_index.then_some(page_index), status)" },
-      "wasm": { "js": "setMediaAssetStatus", "mut": true, "args": [{ "name": "sha256", "ty": "str" }, { "name": "page_index", "ty": "opt_u32" }, { "name": "status", "ty": "str" }], "ret": "void", "body": "c.set_media_asset_status(sha256, page_index, status)" }
-    },
-    {
-      "name": "image_assets_json",
-      "shared": { "js": "imageAssetsJson", "mut": false, "args": [], "ret": "json", "fallback": "[]", "body": "c.image_assets_json()" }
-    },
-    {
-      "name": "image_asset_data_url",
-      "shared": { "js": "imageAssetDataUrl", "mut": false, "args": [{ "name": "texture_id", "ty": "u32" }], "ret": "opt_str", "body": "c.image_asset_data_url(texture_id)" }
-    },
-    {
-      "name": "inspect_viewport_json",
-      "shared": { "js": "inspectViewportJson", "mut": false, "args": [], "ret": "json", "fallback": "{}", "body": "c.inspect_viewport_json()" }
-    },
-    {
-      "name": "semantic_tree_json",
-      "shared": { "js": "semanticTreeJson", "mut": false, "args": [], "ret": "json", "fallback": "{\"reading_order\":[]}", "body": "c.semantic_tree_json()" }
-    },
-    {
       "name": "semantic_hash",
       "shared": { "js": "semanticHash", "mut": false, "args": [], "ret": "u64", "body": "c.semantic_hash()" }
     },
     {
       "name": "frame_overlay_flags",
       "ffi": { "args": [], "ret": "u32", "body": "c.frame_overlay_flags()" }
-    },
-    {
-      "name": "export_flight_trace_json",
-      "wasm": { "js": "exportFlightTraceJson", "mut": false, "args": [], "ret": "json", "fallback": "[]", "body": "c.export_flight_trace_json()" }
-    },
-    {
-      "name": "visible_widgets_json",
-      "shared": { "js": "visibleWidgetsJson", "mut": false, "args": [{ "name": "viewport_w", "ty": "f64" }, { "name": "viewport_h", "ty": "f64" }], "ret": "json", "fallback": "[]", "body": "c.visible_widgets_json(viewport_w, viewport_h)" }
-    },
-    {
-      "name": "widget_html",
-      "shared": { "js": "widgetHtml", "mut": false, "args": [{ "name": "node_id", "ty": "str" }], "ret": "opt_str", "body": "c.widget_html(node_id)" }
-    },
-    {
-      "name": "active_widget_session_json",
-      "shared": { "js": "activeWidgetSessionJson", "mut": false, "args": [], "ret": "json", "fallback": "null", "body": "c.active_widget_session_json()" }
-    },
-    {
-      "name": "begin_widget_interaction",
-      "shared": { "js": "beginWidgetInteraction", "mut": true, "args": [{ "name": "node_id", "ty": "str_lossy" }], "ret": "json", "fallback": "null", "body": "c.begin_widget_interaction_json(node_id)" }
-    },
-    {
-      "name": "begin_widget_interaction_at",
-      "shared": { "js": "beginWidgetInteractionAt", "mut": true, "args": [{ "name": "world_x", "ty": "f64" }, { "name": "world_y", "ty": "f64" }], "ret": "json", "fallback": "null", "body": "c.begin_widget_interaction_at_json(world_x, world_y)" }
-    },
-    {
-      "name": "end_widget_interaction",
-      "shared": { "js": "endWidgetInteraction", "mut": true, "args": [], "ret": "void", "body": "c.end_widget_interaction()" }
-    },
-    {
-      "name": "set_widget_paused",
-      "wasm": { "js": "setWidgetPaused", "mut": true, "args": [{ "name": "node_id", "ty": "str" }, { "name": "paused", "ty": "bool" }], "ret": "bool", "body": "c.set_widget_paused(node_id, paused)" }
-    },
-    {
-      "name": "toggle_widget_paused",
-      "wasm": { "js": "toggleWidgetPaused", "mut": true, "args": [{ "name": "node_id", "ty": "str" }], "ret": "bool", "body": "c.toggle_widget_paused(node_id)" }
-    },
-    {
-      "name": "set_widget_title",
-      "shared": { "js": "setWidgetTitle", "mut": true, "args": [{ "name": "node_id", "ty": "str" }, { "name": "title", "ty": "str" }], "ret": "bool", "body": "c.set_widget_title(node_id, title)" }
-    },
-    {
-      "name": "set_editing_widget",
-      "shared": { "js": "setEditingWidget", "mut": true, "args": [{ "name": "node_id", "ty": "opt_str" }], "ret": "void", "body": "c.set_editing_widget(node_id.as_deref())" }
-    },
-    {
-      "name": "create_widget_json",
-      "ffi": { "args": [{ "name": "spec_json", "ty": "str" }], "ret": "opt_str", "body": "c.create_widget_json(spec_json).ok()" },
-      "wasm": { "js": "createWidgetJson", "mut": true, "args": [{ "name": "spec_json", "ty": "str" }], "ret": "result_str", "body": "c.create_widget_json(spec_json)" }
-    },
-    {
-      "name": "create_media_json",
-      "ffi": { "args": [{ "name": "spec_json", "ty": "str" }], "ret": "opt_str", "body": "{ let s = c.create_media_json(spec_json); (!s.is_empty()).then_some(s) }" },
-      "wasm": { "js": "createMediaJson", "mut": true, "args": [{ "name": "spec_json", "ty": "str" }], "ret": "str", "body": "c.create_media_json(spec_json)" }
-    },
-    {
-      "name": "resize_node",
-      "wasm": { "js": "resizeNode", "mut": true, "args": [{ "name": "node_id", "ty": "str" }, { "name": "width", "ty": "f64" }, { "name": "height", "ty": "f64" }], "ret": "bool", "body": "c.resize_node(node_id, width, height)" }
-    },
-    {
-      "name": "update_widget_state",
-      "shared": { "js": "updateWidgetState", "mut": true, "args": [{ "name": "node_id", "ty": "str" }, { "name": "state_json", "ty": "str" }, { "name": "summary", "ty": "opt_str" }], "ret": "bool", "body": "c.update_widget_state(node_id, state_json, summary)" }
-    },
-    {
-      "name": "update_widget_runtime",
-      "shared": { "js": "updateWidgetRuntime", "mut": true, "args": [{ "name": "node_id", "ty": "str" }, { "name": "snapshot_data_url", "ty": "opt_str" }, { "name": "error_message", "ty": "opt_str" }], "ret": "bool", "body": "c.update_widget_runtime(node_id, snapshot_data_url, error_message)" }
-    },
-    {
-      "name": "pending_ocr_strokes_json",
-      "shared": { "js": "pendingOcrStrokesJson", "mut": false, "args": [], "ret": "json", "fallback": "[]", "body": "c.pending_ocr_strokes_json()" }
-    },
-    {
-      "name": "pending_ocr_count",
-      "ffi": { "args": [], "ret": "usize", "body": "c.pending_ocr_count()" }
-    },
-    {
-      "name": "pending_ocr_strokes_limited_json",
-      "ffi": { "args": [{ "name": "max_strokes", "ty": "usize" }], "ret": "json", "fallback": "[]", "body": "c.pending_ocr_strokes_limited_json(max_strokes)" }
-    },
-    {
-      "name": "apply_ink_ocr_json",
-      "ffi": { "args": [{ "name": "payload_json", "ty": "str" }], "ret": "bool", "body": "c.apply_ink_ocr_json(payload_json)" }
-    },
-    {
-      "name": "apply_ink_ocr_batch_json",
-      "ffi": { "args": [{ "name": "payload_json", "ty": "str" }], "ret": "usize", "body": "c.apply_ink_ocr_batch_json(payload_json)" }
-    },
-    {
-      "name": "apply_ink_ocr",
-      "wasm": { "js": "applyInkOcr", "mut": true, "args": [{ "name": "node_id", "ty": "str" }, { "name": "ocr_text", "ty": "str" }, { "name": "confidence", "ty": "f32" }, { "name": "lang", "ty": "opt_str" }, { "name": "updated_at_ms", "ty": "f64" }], "ret": "bool", "body": "c.apply_ink_ocr((node_id, ocr_text), confidence, lang, updated_at_ms)" }
     },
     {
       "name": "needs_redraw",

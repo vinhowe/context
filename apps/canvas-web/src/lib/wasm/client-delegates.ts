@@ -36,3 +36,36 @@ export function staticCallRaw(op: string, args?: Record<string, unknown>): strin
 export function staticCall<T>(op: string, args?: Record<string, unknown>): T {
   return JSON.parse(staticCallRaw(op, args)) as T;
 }
+
+export interface CanvasRpcTarget {
+  callJson(reqJson: string): string;
+}
+
+/** Invoke a cold stateful `WasmCanvas` RPC op and return its raw JSON string. */
+export function canvasCallRaw(canvas: CanvasRpcTarget, op: string, args?: Record<string, unknown>): string {
+  return canvas.callJson(JSON.stringify(args ? { op, ...args } : { op }));
+}
+
+/** Invoke a cold stateful `WasmCanvas` RPC op and parse its JSON response (returning `fallback` on error). */
+export function canvasCall<T>(
+  canvas: CanvasRpcTarget,
+  op: string,
+  args: Record<string, unknown> | undefined,
+  fallback: T,
+): T {
+  try {
+    return JSON.parse(canvasCallRaw(canvas, op, args)) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+/** Invoke a fire-and-forget cold stateful `WasmCanvas` RPC op (no-op if `canvas` is null/undefined). */
+export function canvasCallVoid(
+  canvas: CanvasRpcTarget | null | undefined,
+  op: string,
+  args?: Record<string, unknown>,
+): void {
+  if (!canvas) return;
+  canvasCallRaw(canvas, op, args);
+}

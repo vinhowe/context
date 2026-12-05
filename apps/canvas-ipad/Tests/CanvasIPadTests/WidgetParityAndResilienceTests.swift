@@ -354,24 +354,34 @@ final class WidgetParityAndResilienceTests: XCTestCase {
     let spec = """
     {"bundle_id":"demo.nul","title":"Original","html":"<p>ok</p>","state_json":"{}","x":10,"y":10,"width":320,"height":240}
     """
-    XCTAssertNil(ffi.createWidgetJson(specJson: "\(spec)\0extra"))
-    let wid = try XCTUnwrap(ffi.createWidgetJson(specJson: spec))
+    XCTAssertNil(ffi.call("create_widget", ["spec_json": "\(spec)\0extra"], as: String.self))
+    let wid = try XCTUnwrap(ffi.call("create_widget", ["spec_json": spec], as: String.self))
 
-    XCTAssertFalse(ffi.setWidgetTitle(nodeId: wid, title: "Safe\0Injected"))
-    XCTAssertFalse(ffi.updateWidgetState(nodeId: wid, stateJson: "{\"n\":1}\0", summary: nil))
-    XCTAssertFalse(ffi.updateWidgetState(nodeId: wid, stateJson: "{\"n\":1}", summary: "ok\0tail"))
+    XCTAssertFalse(ffi.call("set_widget_title", ["node_id": wid, "title": "Safe\0Injected"], as: Bool.self) ?? false)
     XCTAssertFalse(
-      ffi.updateWidgetRuntime(
-        nodeId: wid,
-        snapshotDataUrl: "data:image/svg+xml,<svg></svg>\0<script>",
-        errorMessage: nil
-      )
+      ffi.call("update_widget_state", ["node_id": wid, "state_json": "{\"n\":1}\0", "summary": nil], as: Bool.self)
+        ?? false
+    )
+    XCTAssertFalse(
+      ffi.call("update_widget_state", ["node_id": wid, "state_json": "{\"n\":1}", "summary": "ok\0tail"], as: Bool.self)
+        ?? false
+    )
+    XCTAssertFalse(
+      ffi.call(
+        "update_widget_runtime",
+        ["node_id": wid, "snapshot_data_url": "data:image/svg+xml,<svg></svg>\0<script>", "error_message": nil],
+        as: Bool.self
+      ) ?? false
     )
 
     bridge.createCardCentered(viewportW: 1024, viewportH: 768)
     let cardId = try XCTUnwrap(bridge.editSession?.node_id)
     XCTAssertFalse(
-      ffi.applyTextSplice(nodeId: cardId, utf16Start: 0, utf16DeleteLen: 0, insertText: "Hi\0Hidden", nextCaret: 2)
+      ffi.call(
+        "apply_text_splice",
+        ["node_id": cardId, "utf16_start": 0, "utf16_delete_len": 0, "insert_text": "Hi\0Hidden", "next_caret": 2],
+        as: Bool.self
+      ) ?? false
     )
     bridge.refreshEditSession()
     XCTAssertEqual(bridge.editSession?.text ?? "", "")

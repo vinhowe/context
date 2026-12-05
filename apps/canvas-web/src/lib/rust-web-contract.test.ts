@@ -80,7 +80,7 @@ void describe("Rust <-> Web TS <-> iPad Swift cross-layer contracts", () => {
     const envDts = readRepoFile("apps/canvas-web/src/env.d.ts");
     const exported = parseWasmExportedJsNames(wasmRs);
     const declared = parseEnvDtsWasmMethods(envDts);
-    assert.ok(declared.length > 50, `Expected >50 WasmCanvas declarations, saw ${declared.length}`);
+    assert.ok(declared.length > 35, `Expected >35 WasmCanvas declarations, saw ${declared.length}`);
 
     // Catch real drift: any method declared in env.d.ts must exist as a Rust js_name export
     // (explicitly allow simple camelCase=snake_case single-word exports like pan/zoom/undo/redo).

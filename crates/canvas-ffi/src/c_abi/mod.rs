@@ -139,26 +139,6 @@ pub(super) unsafe fn str_from_c<'a>(ptr: *const c_char) -> Option<&'a str> {
     unsafe { CStr::from_ptr(ptr) }.to_str().ok()
 }
 
-pub(super) unsafe fn str_lossy_from_c<'a>(ptr: *const c_char) -> &'a str {
-    if ptr.is_null() {
-        return "";
-    }
-    unsafe { CStr::from_ptr(ptr) }.to_str().unwrap_or("")
-}
-
-pub(super) fn optional_cstr(ptr: *const c_char) -> Option<String> {
-    if ptr.is_null() {
-        None
-    } else {
-        Some(
-            unsafe { CStr::from_ptr(ptr) }
-                .to_str()
-                .unwrap_or("")
-                .to_owned(),
-        )
-    }
-}
-
 pub(super) fn to_c_string(s: &str) -> *mut c_char {
     CString::new(s).map_or(ptr::null_mut(), CString::into_raw)
 }

@@ -63,16 +63,6 @@ impl CanvasClientCore {
             .unwrap_or_else(|_| "[]".to_owned())
     }
 
-    pub fn begin_editing_at_json(&mut self, screen_x: f64, screen_y: f64) -> String {
-        serde_json::to_string(&self.engine.begin_editing_at(Vec2::new(screen_x, screen_y)))
-            .unwrap_or_else(|_| "null".to_owned())
-    }
-
-    pub fn begin_editing_node_json(&mut self, node_id: &str) -> String {
-        serde_json::to_string(&self.engine.begin_editing_node(&NodeId(node_id.to_owned())))
-            .unwrap_or_else(|_| "null".to_owned())
-    }
-
     pub fn end_editing(&mut self) {
         self.engine.end_editing();
     }
@@ -209,10 +199,6 @@ impl CanvasClientCore {
             .set_selection_connector_caps(parse_cap(start_cap), parse_cap(end_cap));
     }
 
-    pub fn cycle_selection_connector_caps(&mut self) {
-        self.engine.cycle_selection_connector_caps();
-    }
-
     #[must_use]
     pub fn visible_connectors_json(&self, viewport_w: f64, viewport_h: f64) -> String {
         serde_json::to_string(
@@ -233,13 +219,6 @@ impl CanvasClientCore {
             .filter(|s| !s.is_empty())
             .map(|s| NodeId(s.to_owned()));
         self.engine.set_editing_connector(parsed);
-    }
-
-    #[must_use]
-    pub fn hit_test_connector_at(&self, screen_x: f64, screen_y: f64) -> Option<String> {
-        self.engine
-            .hit_test_connector_at(Vec2::new(screen_x, screen_y))
-            .map(|id| id.0)
     }
 
     pub fn prepare_context_menu_at_json(

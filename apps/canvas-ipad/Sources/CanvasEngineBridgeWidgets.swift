@@ -23,11 +23,11 @@ extension CanvasEngineBridge {
   }
 
   func imageAssetDataUrl(forTextureId textureId: UInt32) -> String? {
-    ffi?.imageAssetDataUrl(textureId)
+    ffi?.call("image_asset_data_url", ["texture_id": textureId])
   }
 
   func widgetHtml(forNodeId nodeId: String) -> String? {
-    ffi?.widgetHtml(nodeId)
+    ffi?.call("widget_html", ["node_id": nodeId])
   }
 
   func updateZoomPercentThrottled(_ zoom: Double, now: CFTimeInterval) {
@@ -108,7 +108,7 @@ extension CanvasEngineBridge {
       if activeWidget != nil { activeWidget = nil }
       return
     }
-    guard let json = ffi.activeWidgetSessionJson(), let data = json.data(using: .utf8),
+    guard let json = ffi.callRaw("active_widget_session"), let data = json.data(using: .utf8),
       let decoded = try? JSONDecoder().decode(CanvasRenderedWidget?.self, from: data)
     else { return }
     if decoded != activeWidget { activeWidget = decoded }
@@ -121,7 +121,9 @@ extension CanvasEngineBridge {
       return
     }
     liveWidgetTileBridge.debugWidgetRefreshCount &+= 1
-    let decoded = CanvasClientFFI.decodeJSON([CanvasRenderedWidget].self, from: ffi.visibleWidgetsJson(viewportW: viewportW, viewportH: viewportH)) ?? []
+    let decoded =
+      ffi.call("visible_widgets", ["viewport_w": viewportW, "viewport_h": viewportH], as: [CanvasRenderedWidget].self)
+      ?? []
     let visibleHasInteracting = decoded.contains(where: \.is_interacting)
     if decoded != renderedWidgets { renderedWidgets = decoded }
     if activeWidget != nil || visibleHasInteracting {
@@ -135,7 +137,13 @@ extension CanvasEngineBridge {
     let z = max(0.02, min(32.0, lastCameraZoom))
     let worldX = lastCameraOriginX + x / z
     let worldY = lastCameraOriginY + y / z
-    guard let session = CanvasClientFFI.decodeJSON(CanvasRenderedWidget.self, from: ffi.beginWidgetInteractionAt(worldX: worldX, worldY: worldY)) else {
+    guard
+      let session = ffi.call(
+        "begin_widget_interaction_at",
+        ["world_x": worldX, "world_y": worldY],
+        as: CanvasRenderedWidget.self
+      )
+    else {
       return false
     }
     activeWidget = session
@@ -152,7 +160,7 @@ extension CanvasEngineBridge {
   @discardableResult
   func beginWidgetInteraction(nodeId: String) -> Bool {
     guard !isReadOnly, let ffi,
-      let session = CanvasClientFFI.decodeJSON(CanvasRenderedWidget.self, from: ffi.beginWidgetInteraction(nodeId))
+      let session = ffi.call("begin_widget_interaction", ["node_id": nodeId], as: CanvasRenderedWidget.self)
     else { return false }
     activeWidget = session
     widgetSandboxResetToken &+= 1
@@ -167,7 +175,7 @@ extension CanvasEngineBridge {
 
   func endWidgetInteraction() {
     guard !isDisposed else { return }
-    ffi?.endWidgetInteraction()
+    ffi?.callVoid("end_widget_interaction")
     if activeWidget != nil { activeWidget = nil }
     widgetSandboxResetToken &+= 1
     isCapturingWidgetSnapshot = false
@@ -206,7 +214,9 @@ extension CanvasEngineBridge {
 
   func updateWidgetState(nodeId: String, stateJson: String, summary: String?) {
     guard let ffi else { return }
-    if ffi.updateWidgetState(nodeId: nodeId, stateJson: stateJson, summary: summary) {
+    if ffi.call("update_widget_state", ["node_id": nodeId, "state_json": stateJson, "summary": summary], as: Bool.self)
+      == true
+    {
       liveWidgetTileBridge.invalidateWidgetRefreshCache()
       refreshSemanticTree()
       flushSyncOutbox()
@@ -216,7 +226,11 @@ extension CanvasEngineBridge {
 
   func updateWidgetRuntime(nodeId: String, snapshotDataUrl: String?, errorMessage: String?) {
     guard let ffi else { return }
-    if ffi.updateWidgetRuntime(nodeId: nodeId, snapshotDataUrl: snapshotDataUrl, errorMessage: errorMessage) {
+    if ffi.call(
+      "update_widget_runtime",
+      ["node_id": nodeId, "snapshot_data_url": snapshotDataUrl, "error_message": errorMessage],
+      as: Bool.self
+    ) == true {
       liveWidgetTileBridge.invalidateWidgetRefreshCache()
       refreshSemanticTree()
       flushSyncOutbox()

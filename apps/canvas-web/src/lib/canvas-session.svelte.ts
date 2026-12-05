@@ -443,7 +443,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
 
   readonly closeEditor = (): void => {
     if (!this.bridge || !this.view.editSession) return;
-    this.bridge.canvas.endEditing();
+    this.bridge.canvas.callJson('{"op":"end_editing"}');
     this.vimSubMode = null;
     this.view = { ...this.view, editSession: null };
     this.syncUiSlice();

@@ -48,9 +48,7 @@ class FakeWebSocket {
 function makeFakeBridge(): CanvasBridge {
   return {
     canvas: {
-      setClientIdentity: noop,
-      syncConnected: noop,
-      syncDisconnected: noop,
+      callJson: () => "null",
       syncPendingCount: () => 0,
       queuePresence: noop,
     },
@@ -189,9 +187,7 @@ void describe("CanvasSyncTransport close code handling", () => {
     const receivedBins: Uint8Array[] = [];
     const bridge = {
       canvas: {
-        setClientIdentity: noop,
-        syncConnected: noop,
-        syncDisconnected: noop,
+        callJson: () => "null",
         syncPendingCount: () => 0,
         queuePresence: noop,
         lastSeenSeq: () => seq,
@@ -257,9 +253,7 @@ void describe("CanvasSyncTransport close code handling", () => {
     const seenInm: (string | null)[] = [];
     const bridge = {
       canvas: {
-        setClientIdentity: noop,
-        syncConnected: noop,
-        syncDisconnected: noop,
+        callJson: () => "null",
         syncPendingCount: () => 0,
         queuePresence: noop,
         lastSeenSeq: () => 0n,
@@ -326,10 +320,9 @@ void describe("CanvasSyncTransport close code handling", () => {
     let shouldSendThrow = false;
     const bridge = {
       canvas: {
-        setClientIdentity: noop,
-        syncConnected: noop,
-        syncDisconnected: () => {
-          disconnected += 1;
+        callJson: (raw: string) => {
+          if ((JSON.parse(raw) as { op: string }).op === "sync_disconnected") disconnected += 1;
+          return "null";
         },
         syncPendingCount: () => 0,
         queuePresence: noop,
