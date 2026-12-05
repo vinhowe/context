@@ -22,6 +22,8 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=scripts/lib/load-env.sh
 source "${REPO_ROOT}/scripts/lib/load-env.sh"
+# shellcheck source=scripts/lib/ipad-common.sh
+source "${REPO_ROOT}/scripts/lib/ipad-common.sh"
 context_load_env "${REPO_ROOT}"
 MAC_HOST="${DEPLOY_MAC_HOST:?Set DEPLOY_MAC_HOST in .env}"
 REMOTE_DIR="dev/canvas-ipad-build"
@@ -159,16 +161,16 @@ if ! awk -v s="$SETTLE_SECS" 'BEGIN { if (s ~ /^([0-9]+(\.[0-9]+)?|\.[0-9]+)$/ &
 fi
 
 # Serialize all photon iPad operations across concurrent agents/worktrees.
-# shellcheck source=scripts/lib/photon-ipad-lock.sh
-source "${REPO_ROOT}/scripts/lib/photon-ipad-lock.sh"
+# shellcheck source=scripts/lib/photon-lock.sh
+source "${REPO_ROOT}/scripts/lib/photon-lock.sh"
 REMOTE_DIR_TMP="/tmp/canvas-ipad-shots-$$-$(date +%s)"
 
 cleanup_local() {
   ssh -o BatchMode=yes "${MAC_HOST}" "rm -rf '${REMOTE_DIR_TMP}'" 2>/dev/null || true
-  photon_ipad_release_lock
+  photon_release_lock
 }
 trap cleanup_local EXIT INT TERM HUP
-photon_ipad_acquire_lock "shot-ipad:${SCENES[*]}"
+photon_acquire_lock "canvas-ipad" "shot-ipad:${SCENES[*]}"
 
 if [[ "$SKIP_BUILD" -eq 0 ]]; then
   echo "[shot-ipad] Building Canvas-Dev for iPad Simulator..."
@@ -184,7 +186,10 @@ echo "[shot-ipad] Capturing ${#SCENES[@]} headless iPad screenshot(s) (scenes=${
 
 q() { printf '%q' "$1"; }
 
-ssh -o BatchMode=yes "${MAC_HOST}" "bash -s -- $(q "$REMOTE_DIR") $(q "$BUNDLE_ID") $(q "$PREFERRED_UDID") $(q "$DEVICE_UDID") $(q "$SCENES_CSV") $(q "$QUERY") $(q "$APPEARANCE") $(q "$DOCK") $(q "$REMOTE_DIR_TMP") $(q "$SETTLE_SECS")" <<'REMOTE_EOF'
+REMOTE_ARGS="$(q "$REMOTE_DIR") $(q "$BUNDLE_ID") $(q "$PREFERRED_UDID") $(q "$DEVICE_UDID") $(q "$SCENES_CSV") $(q "$QUERY") $(q "$APPEARANCE") $(q "$DOCK") $(q "$REMOTE_DIR_TMP") $(q "$SETTLE_SECS")"
+{
+  ipad_sim_remote_lib
+  cat <<'REMOTE_EOF'
 set -euo pipefail
 
 REMOTE_DIR="$1"
@@ -220,71 +225,16 @@ if [[ ! -d "$APP_PATH" ]]; then
   exit 1
 fi
 
-if [[ -n "$REQUESTED_UDID" ]]; then
-  UDID="$REQUESTED_UDID"
-else
-  UDID="$(
-    xcrun simctl list devices available -j | python3 -c '
-import json, sys
-preferred = sys.argv[1]
-data = json.load(sys.stdin)
-devices = [
-    dev
-    for runtime, devs in data.get("devices", {}).items()
-    if "iOS" in runtime
-    for dev in devs
-    if dev.get("isAvailable", True)
-]
-for dev in devices:
-    if dev.get("udid") == preferred:
-        print(dev["udid"])
-        sys.exit(0)
-for pattern in ("iPad Pro 11-inch (M4)", "iPad Pro", "iPad"):
-    for dev in devices:
-        if pattern in dev.get("name", ""):
-            print(dev["udid"])
-            sys.exit(0)
-sys.exit(1)
-' "$PREFERRED_UDID"
-  )" || {
-    echo "[shot-ipad] ERROR: No available iPad Simulator found on photon." >&2
-    exit 1
-  }
-fi
-
-DEVICE_INFO="$(
-  xcrun simctl list devices -j | python3 -c '
-import json, sys
-uid = sys.argv[1]
-data = json.load(sys.stdin)
-for devs in data.get("devices", {}).values():
-    for dev in devs:
-        if dev.get("udid") == uid:
-            print(dev.get("state", "") + "\t" + dev.get("name", ""))
-            sys.exit(0)
-sys.exit(1)
-' "$UDID"
-)" || {
-  echo "[shot-ipad] ERROR: Simulator UDID not found on photon: $UDID" >&2
-  exit 1
-}
-
-DEVICE_STATE="${DEVICE_INFO%%$'\t'*}"
-DEVICE_NAME="${DEVICE_INFO#*$'\t'}"
+ipad_resolve_sim "shot-ipad" "$PREFERRED_UDID" "$REQUESTED_UDID"
 
 echo "[shot-ipad] Booting headless simulator (audio/media daemons disabled): ${DEVICE_NAME} (${UDID})..."
 if [[ "$DEVICE_STATE" != "Booted" ]]; then
   # Enforce <= 1 booted simulator on photon before booting our target.
   xcrun simctl shutdown all 2>/dev/null || true
-  # Disable CoreAudio/telephony/media LaunchDaemons so headless Simulator boots never disrupt
-  # Mac system audio or AirPods on photon.
-  xcrun simctl boot "$UDID" \
-    --disabledJob=com.apple.audio.systemsoundserver-simd \
-    --disabledJob=com.apple.telephonyutilities.callservicesd \
-    --disabledJob=com.apple.avconferenced \
-    --disabledJob=com.apple.mediaremoted
+  ipad_boot_sim_headless "$UDID"
+else
+  xcrun simctl bootstatus "$UDID" -b >/dev/null
 fi
-xcrun simctl bootstatus "$UDID" -b >/dev/null
 
 xcrun simctl ui "$UDID" appearance "$APPEARANCE"
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" 2>/dev/null || true
@@ -309,6 +259,7 @@ for i in "${!SCENE_LIST[@]}"; do
 done
 echo "[shot-ipad] Shutting down simulator..."
 REMOTE_EOF
+} | ssh -o BatchMode=yes "${MAC_HOST}" "bash -s -- ${REMOTE_ARGS}"
 
 for i in "${!OUT_PATHS[@]}"; do
   OUT_P="${OUT_PATHS[$i]}"

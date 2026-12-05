@@ -22,11 +22,11 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=scripts/lib/load-env.sh
 source "${REPO_ROOT}/scripts/lib/load-env.sh"
+# shellcheck source=scripts/lib/ipad-common.sh
+source "${REPO_ROOT}/scripts/lib/ipad-common.sh"
 context_load_env "${REPO_ROOT}"
 PRIMARY_ROOT="$(context_primary_repo_root "${REPO_ROOT}")"
-BUILD_COMMIT="$(git -C "${REPO_ROOT}" rev-parse HEAD 2>/dev/null || echo "")"
-BUILD_BRANCH="$(git -C "${REPO_ROOT}" symbolic-ref --short HEAD 2>/dev/null || git -C "${REPO_ROOT}" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
-BUILD_DIRTY="$(git -C "${REPO_ROOT}" status --porcelain 2>/dev/null | head -n 1 | grep -q . && echo 1 || echo 0)"
+ipad_load_git_meta "${REPO_ROOT}"
 MAC_HOST="${DEPLOY_MAC_HOST:?Set DEPLOY_MAC_HOST in .env}"
 REMOTE_DIR="dev/canvas-ipad-build"
 BUNDLE_ID="${IOS_BUNDLE_ID_DEV:-com.example.context.canvas.dev}"
@@ -77,34 +77,17 @@ if [[ "${#ONLY_SPECS[@]}" -gt 0 && ( "$UNIT_ONLY" -eq 1 || "$UI_ONLY" -eq 1 ) ]]
 fi
 
 # Serialize all photon iPad operations across concurrent agents/worktrees.
-# shellcheck source=scripts/lib/photon-ipad-lock.sh
-source "${REPO_ROOT}/scripts/lib/photon-ipad-lock.sh"
-trap 'photon_ipad_release_lock' EXIT INT TERM HUP
-photon_ipad_acquire_lock "test-ipad:unit=${UNIT_ONLY}:ui=${UI_ONLY}:only=${#ONLY_SPECS[@]}:skip=${SKIP_BUILD}:keep=${KEEP_SIM}"
+# shellcheck source=scripts/lib/photon-lock.sh
+source "${REPO_ROOT}/scripts/lib/photon-lock.sh"
+trap 'photon_release_lock' EXIT INT TERM HUP
+photon_acquire_lock "canvas-ipad" "test-ipad:unit=${UNIT_ONLY}:ui=${UI_ONLY}:only=${#ONLY_SPECS[@]}:skip=${SKIP_BUILD}:keep=${KEEP_SIM}"
 
-ssh -o BatchMode=yes "${MAC_HOST}" "mkdir -p ~/${REMOTE_DIR}/scripts/lib ~/${REMOTE_DIR}/apps/canvas-server ~/${REMOTE_DIR}/apps/canvas-ipad ~/${REMOTE_DIR}/apps/canvas-web/src/lib/gpu ~/${REMOTE_DIR}/apps/sidebar/resources/AppIcon.icon ~/${REMOTE_DIR}/crates ~/${REMOTE_DIR}/assets/fonts ~/${REMOTE_DIR}/assets/fallback-fonts"
+ssh -o BatchMode=yes "${MAC_HOST}" "mkdir -p ~/${REMOTE_DIR}/scripts/lib"
 rsync -az "${REPO_ROOT}/scripts/lib/ipad-test-helpers.py" "${MAC_HOST}:${REMOTE_DIR}/scripts/lib/ipad-test-helpers.py"
 
 if [[ "$SKIP_BUILD" -eq 0 ]]; then
   node "${REPO_ROOT}/scripts/export-ipad-tokens.ts"
-  echo "[test-ipad] Syncing crates + assets/fonts + vector NotoEmoji + 3D toolbar asset + AppIcon.icon + apps/canvas-ipad to ${MAC_HOST}:~/${REMOTE_DIR}..."
-  rsync -az "${REPO_ROOT}/apps/canvas-web/src/lib/gpu/toolbar-icons-bezier.json" \
-    "${MAC_HOST}:${REMOTE_DIR}/apps/canvas-web/src/lib/gpu/toolbar-icons-bezier.json"
-  rsync -az --delete "${REPO_ROOT}/apps/sidebar/resources/AppIcon.icon/" \
-    "${MAC_HOST}:${REMOTE_DIR}/apps/sidebar/resources/AppIcon.icon/"
-  rsync -az --delete "${REPO_ROOT}/assets/fonts/" "${MAC_HOST}:${REMOTE_DIR}/assets/fonts/"
-  rsync -az --delete --include='NotoEmoji-VariableFont_wght.ttf' --exclude='*' \
-    "${REPO_ROOT}/assets/fallback-fonts/" "${MAC_HOST}:${REMOTE_DIR}/assets/fallback-fonts/"
-  rsync -az --delete --exclude 'target/' --exclude 'Build/' --exclude '*.xcodeproj/' --exclude 'pkg/' \
-    "${REPO_ROOT}/Cargo.toml" "${REPO_ROOT}/Cargo.lock" "${MAC_HOST}:${REMOTE_DIR}/"
-  rsync -az --delete --exclude 'pkg/' "${REPO_ROOT}/crates/" "${MAC_HOST}:${REMOTE_DIR}/crates/"
-  rsync -az --delete "${REPO_ROOT}/apps/canvas-server/" "${MAC_HOST}:${REMOTE_DIR}/apps/canvas-server/"
-  rsync -az --delete --exclude 'Build/' --exclude '*.xcodeproj/' \
-    "${REPO_ROOT}/apps/canvas-ipad/" "${MAC_HOST}:${REMOTE_DIR}/apps/canvas-ipad/"
-  if [[ ! -f "${REPO_ROOT}/apps/canvas-ipad/Configs/Local.xcconfig" && -f "${PRIMARY_ROOT}/apps/canvas-ipad/Configs/Local.xcconfig" ]]; then
-    rsync -az "${PRIMARY_ROOT}/apps/canvas-ipad/Configs/Local.xcconfig" \
-      "${MAC_HOST}:${REMOTE_DIR}/apps/canvas-ipad/Configs/Local.xcconfig"
-  fi
+  ipad_sync_workspace "${REPO_ROOT}" "${PRIMARY_ROOT}" "${MAC_HOST}" "${REMOTE_DIR}" "test-ipad"
 fi
 
 q() { printf '%q' "$1"; }
@@ -115,7 +98,9 @@ for spec in ${ONLY_SPECS[@]+"${ONLY_SPECS[@]}"}; do
 done
 
 echo "[test-ipad] Running headless iPad test suite on ${MAC_HOST} (unit_only=${UNIT_ONLY}, ui_only=${UI_ONLY}, only=${#ONLY_SPECS[@]}, skip_build=${SKIP_BUILD}, force_build=${FORCE_BUILD}, keep_sim=${KEEP_SIM}, fresh_sim=${FRESH_SIM})..."
-ssh -o BatchMode=yes "${MAC_HOST}" "bash -s -- ${REMOTE_ARGS}" <<'REMOTE_EOF'
+{
+  ipad_sim_remote_lib
+  cat <<'REMOTE_EOF'
 set -euo pipefail
 
 export PATH="/opt/homebrew/bin:$HOME/.cargo/bin:$PATH"
@@ -195,41 +180,7 @@ else
   cd apps/canvas-ipad
 fi
 
-if [[ -n "$REQUESTED_UDID" ]]; then
-  UDID="$REQUESTED_UDID"
-else
-  UDID="$(
-    xcrun simctl list devices available -j | python3 -c '
-import json, sys
-preferred = sys.argv[1]
-data = json.load(sys.stdin)
-devices = [d for rt, ds in data.get("devices", {}).items() if "iOS" in rt for d in ds if d.get("isAvailable", True)]
-for d in devices:
-    if d.get("udid") == preferred:
-        print(d["udid"]); sys.exit(0)
-for pat in ("iPad Pro 11-inch (M4)", "iPad Pro", "iPad"):
-    for d in devices:
-        if pat in d.get("name", ""):
-            print(d["udid"]); sys.exit(0)
-sys.exit(1)
-' "$PREFERRED_UDID"
-  )" || { echo "[test-ipad] ERROR: No available iPad Simulator found on photon." >&2; exit 1; }
-fi
-
-DEVICE_INFO="$(
-  xcrun simctl list devices -j | python3 -c '
-import json, sys
-uid = sys.argv[1]
-for ds in json.load(sys.stdin).get("devices", {}).values():
-    for d in ds:
-        if d.get("udid") == uid:
-            print(d.get("state", "") + "\t" + d.get("name", "")); sys.exit(0)
-sys.exit(1)
-' "$UDID"
-)" || { echo "[test-ipad] ERROR: Simulator UDID not found on photon: $UDID" >&2; exit 1; }
-
-DEVICE_STATE="${DEVICE_INFO%%$'\t'*}"
-DEVICE_NAME="${DEVICE_INFO#*$'\t'}"
+ipad_resolve_sim "test-ipad" "$PREFERRED_UDID" "$REQUESTED_UDID"
 WARM_MARKER="/tmp/canvas-ipad-sim-safe-${UDID}"
 
 if [[ "$SKIP_BUILD" -eq 0 ]]; then
@@ -261,12 +212,7 @@ else
   xcrun simctl shutdown all 2>/dev/null || true
   killall -9 com.apple.CoreSimulator.CoreSimulatorService 2>/dev/null || true
   sleep 1
-  xcrun simctl boot "$UDID" \
-    --disabledJob=com.apple.audio.systemsoundserver-simd \
-    --disabledJob=com.apple.telephonyutilities.callservicesd \
-    --disabledJob=com.apple.avconferenced \
-    --disabledJob=com.apple.mediaremoted
-  xcrun simctl bootstatus "$UDID" -b >/dev/null
+  ipad_boot_sim_headless "$UDID"
   touch "$WARM_MARKER"
 fi
 
@@ -314,3 +260,4 @@ fi
 
 TEST_PASSED=1
 REMOTE_EOF
+} | ssh -o BatchMode=yes "${MAC_HOST}" "bash -s -- ${REMOTE_ARGS}"
