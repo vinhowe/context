@@ -109,6 +109,7 @@
           {@const vals = sparkValues(disk)}
           {@const range = diskSparkRange(vals, warnPct)}
           <StatTile
+            icon="hard-drive"
             label={disk.label}
             value={diskValue(disk)}
             ariaLabel={diskAriaLabel(disk)}
@@ -134,7 +135,8 @@
           {@const vals = sparkValues(memory)}
           {@const range = diskSparkRange(vals, warnPct)}
           <StatTile
-            label={memory.label}
+            icon="memory"
+            label={memory.label.replace(/ mem$/, "")}
             value={diskValue(memory)}
             ariaLabel={memoryAriaLabel(memory)}
             values={vals}
@@ -154,6 +156,7 @@
 
         {#each slocs as sloc (sloc.id)}
           <StatTile
+            icon="code"
             label={sloc.repo}
             value={sloc.status === "offline" ? copyPlain("sidebar.stats.offline") : formatSloc(sloc.total)}
             ariaLabel={slocAriaLabel(sloc)}

@@ -3,7 +3,7 @@
   // remote SSH disks, and the repo SLOC metric. Supports ultra-compact value-only mode (rich
   // breakdown on tooltip hover) and expanded labeled mode.
   import type { Snippet } from "svelte";
-  import { Tooltip } from "@context/ui";
+  import { Icon, Tooltip, type IconName } from "@context/ui";
   import Sparkline from "./Sparkline.svelte";
 
   interface Props {
@@ -11,6 +11,7 @@
     value: string;
     ariaLabel: string;
     tooltipBody: Snippet;
+    icon?: IconName;
     values: readonly number[];
     min?: number;
     max?: number;
@@ -27,6 +28,7 @@
     value,
     ariaLabel,
     tooltipBody,
+    icon,
     values,
     min,
     max,
@@ -71,21 +73,29 @@
     aria-label={ariaLabel}
     disabled={!interactive}
     class="flex w-full min-w-0 flex-col items-stretch gap-1 rounded-lg py-1.5 transition-colors {compact
-      ? 'px-1.5 text-center'
+      ? 'px-1 text-center'
       : 'px-2 text-left'} {interactive ? 'cursor-pointer' : 'cursor-default'} {surfaceClass}"
     {onclick}
   >
     {#if compact}
-      <div class="w-full truncate text-center text-3xs font-semibold leading-none tabular-nums {toneTextClass}">
-        {value}
+      <div class="flex w-full items-center justify-center gap-0.5 leading-none {toneTextClass}">
+        {#if icon}
+          <Icon name={icon} class="size-2.5 shrink-0 opacity-65" />
+        {/if}
+        <span class="min-w-0 truncate text-3xs font-semibold tabular-nums">{value}</span>
       </div>
       <Sparkline {values} width={48} height={11} {min} {max} {threshold} toneClass={sparkToneClass} />
     {:else}
-      <div class="flex w-full items-baseline justify-between gap-1 leading-none">
+      <div class="flex w-full items-center justify-between gap-1 leading-none">
         <span
-          class="min-w-0 truncate text-3xs font-medium {tone === 'neutral' ? 'text-muted-foreground' : toneTextClass}"
+          class="flex min-w-0 items-center gap-1 text-3xs font-medium {tone === 'neutral'
+            ? 'text-muted-foreground'
+            : toneTextClass}"
         >
-          {label}
+          {#if icon}
+            <Icon name={icon} class="size-2.5 shrink-0 opacity-75" />
+          {/if}
+          <span class="truncate">{label}</span>
         </span>
         <span class="shrink-0 text-3xs font-semibold tabular-nums {toneTextClass}">
           {value}

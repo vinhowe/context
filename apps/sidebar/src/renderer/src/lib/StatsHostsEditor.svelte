@@ -14,6 +14,7 @@
   const canAdd = $derived(isValidHost(hostDraft) && isValidMount(mountDraft));
   const activeHosts = $derived(new Set(statsStore.config.targets.map((t) => t.host)));
   const activeMemoryHosts = $derived(new Set(statsStore.config.memoryHosts));
+  const localName = $derived(statsStore.disks.find((d) => d.local)?.label ?? "local");
   const memoryHostChoices = $derived(["local", ...statsStore.availableHosts]);
 
   function submitTarget(): void {
@@ -145,7 +146,10 @@
   </div>
 
   <div class="flex flex-col gap-1 border-t border-pod-border/50 pt-1">
-    <span class="text-muted-foreground"><Copy id="sidebar.stats.memory_label" /></span>
+    <span class="inline-flex items-center gap-1 text-muted-foreground">
+      <Icon name="memory" class="size-2.5 shrink-0 opacity-75" />
+      <Copy id="sidebar.stats.memory_label" />
+    </span>
     <div class="scroll-quiet flex max-h-14 flex-wrap gap-1 overflow-y-auto">
       {#each memoryHostChoices as host (host)}
         {@const enabled = activeMemoryHosts.has(host)}
@@ -156,7 +160,7 @@
             : 'border-transparent text-muted-foreground/70 hover:bg-background/60 hover:text-foreground'}"
           onclick={() => void statsStore.toggleMemoryHost(host)}
         >
-          {host}
+          {host === "local" ? localName : host}
         </button>
       {/each}
     </div>

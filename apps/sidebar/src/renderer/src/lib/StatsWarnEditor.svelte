@@ -9,6 +9,7 @@
 
   const target = $derived(statsStore.editingTarget ?? "default");
   const isDefault = $derived(target === "default");
+  const targetIsMemory = $derived(target.startsWith("mem:"));
   const targetMachine = $derived(
     isDefault
       ? null
@@ -67,8 +68,11 @@
         <Copy id="sidebar.stats.warn_default" />
       </button>
       {#if targetMachine}
-        <span class="truncate rounded-sm bg-accent px-1 py-0.5 font-medium text-foreground">
-          {targetMachine.label}
+        <span
+          class="inline-flex min-w-0 items-center gap-1 rounded-sm bg-accent px-1 py-0.5 font-medium text-foreground"
+        >
+          <Icon name={targetIsMemory ? "memory" : "hard-drive"} class="size-2.5 shrink-0 opacity-75" />
+          <span class="truncate">{targetMachine.label}</span>
         </span>
       {/if}
       {#if hasOverride}

@@ -1,5 +1,6 @@
 <script lang="ts">
   // Rich, zero-overflow breakdown rendered inside a stat tile's inverted tooltip card.
+  import { Icon } from "@context/ui";
   import {
     formatGb,
     formatSloc,
@@ -45,8 +46,9 @@
 
 {#if disk}
   <div class="flex w-full min-w-0 flex-col gap-1.5">
-    <div class="flex items-baseline justify-between gap-2">
-      <div class="flex min-w-0 items-baseline gap-1">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex min-w-0 items-center gap-1">
+        <Icon name="hard-drive" class="size-3 shrink-0 opacity-75" />
         <span class="truncate font-semibold">{disk.local ? disk.label : disk.host}</span>
         {#if disk.mount !== "/"}
           <span class="truncate text-2xs font-normal opacity-70">{disk.mount}</span>
@@ -86,8 +88,9 @@
   </div>
 {:else if memory}
   <div class="flex w-full min-w-0 flex-col gap-1.5">
-    <div class="flex items-baseline justify-between gap-2">
-      <div class="flex min-w-0 items-baseline gap-1">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex min-w-0 items-center gap-1">
+        <Icon name="memory" class="size-3 shrink-0 opacity-75" />
         <span class="truncate font-semibold">{memory.label}</span>
       </div>
       {#if memory.status === "ok"}
@@ -132,8 +135,11 @@
   </div>
 {:else if sloc}
   <div class="flex w-full min-w-0 flex-col gap-1.5">
-    <div class="flex items-baseline justify-between gap-2">
-      <span class="truncate font-semibold">{sloc.repo}</span>
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex min-w-0 items-center gap-1">
+        <Icon name="code" class="size-3 shrink-0 opacity-75" />
+        <span class="truncate font-semibold">{sloc.repo}</span>
+      </div>
       {#if sloc.status === "ok"}
         <span class="shrink-0 text-2xs tabular-nums">
           <span class="font-semibold">{formatSloc(sloc.total)}</span>
