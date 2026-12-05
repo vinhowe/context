@@ -5,15 +5,6 @@ enum CopyStatus: String, Codable, Sendable, CaseIterable {
   case approved
 }
 
-enum IssueStatus: String, Codable, Sendable, CaseIterable {
-  case later
-  case open
-  case in_progress
-  case verify
-  case closed
-  case dismissed
-}
-
 enum FeedbackIntent: String, Codable, Sendable, CaseIterable {
   case change
   case remove
@@ -41,11 +32,6 @@ struct IssueContext: Codable, Equatable, Sendable {
   var device: String?
   var branch: String?
   var commit: String?
-  var url: String?
-  var svelteLoc: String?
-  var selector: String?
-  var copyId: String?
-  var text: String?
   var viewport: IssueViewport?
 }
 
@@ -57,43 +43,27 @@ struct IssueAttachment: Codable, Equatable, Sendable {
   var fileName: String { "\(sha).\(ext)" }
 }
 
-/// Wire-compatible Codable mirror of `@context/issues` append-only ops (`ops.jsonl` / `/issues/ops`).
-struct IssueOp: Codable, Equatable, Sendable {
+/// Wire-compatible Codable mirror of `@context/issues` `CreateIssueOp` (`POST /issues/ops`).
+struct CreateIssueOp: Codable, Equatable, Sendable {
   let opId: String
   let at: String
   let actor: String
   let device: String
   let type: String
-
-  var issueId: String?
-  var title: String?
+  let issueId: String
+  let title: String
   var body: String?
-  var status: String?
-  var app: String?
-  var tags: [String]?
-  var addTags: [String]?
-  var removeTags: [String]?
-  var blockedBy: [String]?
-  var parent: String?
-  var from: String?
-  var context: IssueContext?
+  let status: String
+  let app: String
+  let tags: [String]
+  let context: IssueContext
   var attachments: [IssueAttachment]?
-  var attachment: IssueAttachment?
-  var note: String?
-  var text: String?
-  var commit: String?
-  var kind: String?
-  var targetId: String?
-
-  var copyId: String?
-  var template: String?
-  var variants: [String: String]?
 }
 
 struct CopyEntry: Decodable, Equatable, Sendable {
-  var status: CopyStatus
-  var template: String?
-  var variants: [String: String]?
+  let status: CopyStatus
+  let template: String?
+  let variants: [String: String]?
 }
 
 struct BuildIncludedIssue: Identifiable, Decodable, Equatable, Sendable {
@@ -109,147 +79,4 @@ struct BuildInfoSummary: Decodable, Equatable, Sendable {
   let onMain: Bool?
   let includedVerify: [BuildIncludedIssue]
   let missingVerifyCount: Int
-}
-
-struct ProjectedIssue: Identifiable, Equatable, Sendable {
-  let id: String
-  var title: String
-  var status: IssueStatus
-  var app: String?
-  var tags: [String]
-  var copyId: String?
-  var attachments: [IssueAttachment]
-  var createdAt: String
-  var updatedAt: String
-  var reopenNote: String?
-
-  var intent: FeedbackIntent {
-    for tag in tags {
-      if let found = FeedbackIntent(rawValue: tag) {
-        return found
-      }
-    }
-    return .note
-  }
-}
-
-/// Deterministic projection matching `packages/issues/src/project.ts`.
-enum ReviewProjection {
-  /// Canonicalizes legacy `i-<6 hex>` issue IDs to `ctx-<6 hex>` (matching `normalizeIssueId` in `@context/issues/core`).
-  static func normalizeIssueId(_ id: String) -> String {
-    guard id.count == 8, id.lowercased().hasPrefix("i-") else { return id }
-    let hex = id.dropFirst(2)
-    guard hex.allSatisfy(\.isHexDigit) else { return id }
-    return "ctx-\(hex.lowercased())"
-  }
-
-  private static func opTypeOrder(_ type: String) -> Int {
-    switch type {
-    case "create": 0
-    case "attach": 1
-    case "link", "unlink", "note": 2
-    case "update": 3
-    case "copy": 4
-    default: 5
-    }
-  }
-
-  static func project(
-    ops: [IssueOp],
-    baseCatalog: [String: CopyEntry]
-  ) -> (issues: [ProjectedIssue], copy: [String: CopyEntry]) {
-    var unique: [String: IssueOp] = [:]
-    for op in ops where unique[op.opId] == nil {
-      unique[op.opId] = op
-    }
-    let ordered = unique.values.sorted {
-      if $0.at != $1.at { return $0.at < $1.at }
-      let lhsOrder = opTypeOrder($0.type)
-      let rhsOrder = opTypeOrder($1.type)
-      if lhsOrder != rhsOrder { return lhsOrder < rhsOrder }
-      return $0.opId < $1.opId
-    }
-
-    var issuesById: [String: ProjectedIssue] = [:]
-    var catalog = baseCatalog
-
-    for op in ordered {
-      if op.type == "copy" {
-        applyCopyOp(op, into: &catalog)
-      } else if op.type == "create" {
-        applyCreateOp(op, into: &issuesById)
-      } else if let rawId = op.issueId {
-        let issueId = normalizeIssueId(rawId)
-        if var issue = issuesById[issueId] {
-          applyExistingOp(op, to: &issue)
-          issuesById[issueId] = issue
-        }
-      }
-    }
-
-    let sortedIssues = issuesById.values.sorted {
-      $0.updatedAt != $1.updatedAt ? $0.updatedAt > $1.updatedAt : $0.id < $1.id
-    }
-    return (sortedIssues, catalog)
-  }
-
-  private static func applyCopyOp(_ op: IssueOp, into catalog: inout [String: CopyEntry]) {
-    guard let copyId = op.copyId,
-      let rawStatus = op.status,
-      let status = CopyStatus(rawValue: rawStatus)
-    else { return }
-    let prev = catalog[copyId]
-    var mergedVariants = prev?.variants
-    if let incoming = op.variants {
-      var next = mergedVariants ?? [:]
-      for (k, v) in incoming { next[k] = v }
-      mergedVariants = next
-    }
-    catalog[copyId] = CopyEntry(
-      status: status,
-      template: op.template ?? prev?.template,
-      variants: mergedVariants
-    )
-  }
-
-  private static func applyCreateOp(_ op: IssueOp, into issues: inout [String: ProjectedIssue]) {
-    guard let rawId = op.issueId else { return }
-    let id = normalizeIssueId(rawId)
-    guard issues[id] == nil, let title = op.title else { return }
-    let status = op.status.flatMap(IssueStatus.init(rawValue:)) ?? .open
-    issues[id] = ProjectedIssue(
-      id: id,
-      title: title,
-      status: status,
-      app: op.app,
-      tags: op.tags ?? [],
-      copyId: op.context?.copyId,
-      attachments: op.attachments ?? [],
-      createdAt: op.at,
-      updatedAt: op.at,
-      reopenNote: nil
-    )
-  }
-
-  private static func applyExistingOp(_ op: IssueOp, to issue: inout ProjectedIssue) {
-    if op.type == "update" {
-      if let title = op.title { issue.title = title }
-      if let app = op.app { issue.app = app }
-      if let rawStatus = op.status, let next = IssueStatus(rawValue: rawStatus) {
-        let prev = issue.status
-        issue.status = next
-        if next == .open && (prev == .verify || prev == .closed) {
-          issue.reopenNote = op.note
-        } else if next == .verify || next == .closed {
-          issue.reopenNote = nil
-        }
-      }
-      issue.updatedAt = op.at
-    } else if op.type == "attach", let att = op.attachment {
-      if !issue.attachments.contains(where: { $0.fileName == att.fileName }) {
-        issue.attachments.append(att)
-      }
-      issue.updatedAt = op.at
-    }
-  }
 }

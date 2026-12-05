@@ -1,41 +1,38 @@
 import CryptoKit
 import Foundation
 import Observation
-import SwiftUI
 import UIKit
 
 enum ReviewSyncState: Equatable, Sendable {
   case idle
   case syncing
   case offline
-  case error(String)
 
   var label: String {
     switch self {
     case .idle: "Synced"
     case .syncing: "Syncing..."
     case .offline: "Offline"
-    case .error: "Sync error"
     }
   }
 }
 
-/// Offline-first SwiftUI store synced with `context-hub` (`/issues/ops` and `/issues/assets/<sha>.<ext>`).
-/// Keeps local `ops.jsonl` + content-addressed images in Application Support so capture works offline.
+/// Slim offline-outbox store for filing iPad issues (`POST /issues/ops` + `HEAD`/`PUT /issues/assets`),
+/// reading the bundled copy catalog (`Catalog.json`), and inspecting running build ancestry (`GET /issues/build-info`).
 @MainActor
 @Observable
 final class ReviewStore {
   static let defaultHubURL: String = {
-    let raw = (Bundle.main.object(forInfoDictionaryKey: "CanvasDefaultHubURL") as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let raw =
+      (Bundle.main.object(forInfoDictionaryKey: "CanvasDefaultHubURL") as? String)?
+      .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     return raw.isEmpty ? "http://127.0.0.1:9330" : raw
   }()
   private static let hubDefaultsKey = "context.review.hubURL"
 
-  var reviewMode: Bool = false
   var isSheetOpen: Bool = false
   var isCapturingRegion: Bool = false
   var startRegionCaptureInVideoMode: Bool = false
-  var selectedCopyId: String?
 
   // Persistent issue draft state (survives sheet dismiss/reopen across multi-shot captures).
   var draftTitle: String = ""
@@ -57,12 +54,15 @@ final class ReviewStore {
     videoRecorder.isRecording
   }
 
-  private(set) var issues: [ProjectedIssue] = []
-  private(set) var catalog: [String: CopyEntry] = [:]
+  private(set) var outboxOps: [CreateIssueOp] = []
   private(set) var syncState: ReviewSyncState = .idle
   private(set) var lastSyncAt: Date?
   private(set) var buildSummary: BuildInfoSummary?
   private(set) var buildSummaryLoading: Bool = false
+
+  var pendingOutboxCount: Int {
+    outboxOps.count
+  }
 
   var hubURL: String {
     didSet {
@@ -70,16 +70,13 @@ final class ReviewStore {
     }
   }
 
-  @ObservationIgnored private let baseDir: URL
-  @ObservationIgnored private let opsURL: URL
+  @ObservationIgnored private let outboxOpsURL: URL
   @ObservationIgnored private let assetsDir: URL
   @ObservationIgnored private let unsentAssetsURL: URL
-  @ObservationIgnored private let cursorURL: URL
-  @ObservationIgnored private let baseCatalog: [String: CopyEntry]
-  @ObservationIgnored private var ops: [IssueOp] = []
+  @ObservationIgnored private let catalog: [String: CopyEntry]
   @ObservationIgnored private var unsentAssets: [String] = []
-  @ObservationIgnored private var cursor: Int = 0
   @ObservationIgnored private var syncing: Bool = false
+  @ObservationIgnored private var needsResync: Bool = false
   @ObservationIgnored var deferredCaptureTask: Task<Void, Never>?
   @ObservationIgnored var perfContextProvider: (@MainActor () -> String?)?
 
@@ -112,36 +109,15 @@ final class ReviewStore {
     self.hubURL = (savedHub?.isEmpty == false ? savedHub : nil) ?? Self.defaultHubURL
 
     let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-    self.baseDir = appSupport.appendingPathComponent("context-issues", isDirectory: true)
-    self.opsURL = baseDir.appendingPathComponent("ops.jsonl")
+    let baseDir = appSupport.appendingPathComponent("context-issues", isDirectory: true)
+    self.outboxOpsURL = baseDir.appendingPathComponent("outbox-ops.json")
     self.assetsDir = baseDir.appendingPathComponent("assets", isDirectory: true)
     self.unsentAssetsURL = baseDir.appendingPathComponent("unsent-assets.json")
-    self.cursorURL = baseDir.appendingPathComponent("sync-cursor.json")
-    self.baseCatalog = Self.loadBundledCatalog()
+    self.catalog = Self.loadBundledCatalog()
 
     try? FileManager.default.createDirectory(at: assetsDir, withIntermediateDirectories: true)
-    self.ops = Self.readLocalOps(from: opsURL)
+    self.outboxOps = Self.readJSON([CreateIssueOp].self, from: outboxOpsURL) ?? []
     self.unsentAssets = Self.readJSON([String].self, from: unsentAssetsURL) ?? []
-    self.cursor = Self.readJSON(Int.self, from: cursorURL) ?? 0
-    reproject()
-  }
-
-  var openIssues: [ProjectedIssue] {
-    issues.filter { $0.status == .open || $0.status == .in_progress || $0.status == .later || $0.status == .verify }
-  }
-
-  var ipadOpenCount: Int {
-    issues.filter { $0.app == "canvas-ipad" && ($0.status == .open || $0.status == .in_progress) }.count
-  }
-
-  var canvasCopyIds: [String] {
-    catalog.keys
-      .filter { !$0.hasPrefix("sidebar.") && !$0.hasPrefix("agents.") }
-      .sorted { a, b in
-        let da = (catalog[a]?.status ?? .draft) == .draft
-        let db = (catalog[b]?.status ?? .draft) == .draft
-        return da != db ? da : a < b
-      }
   }
 
   func entry(id: String) -> CopyEntry? {
@@ -162,17 +138,12 @@ final class ReviewStore {
     return out
   }
 
-  func localAssetURL(for attachment: IssueAttachment) -> URL {
-    assetsDir.appendingPathComponent(attachment.fileName)
-  }
-
-  // MARK: - Local Mutations (Offline-First)
+  // MARK: - Local Outbox Mutations (Offline-First)
 
   func createIssue(
     title: String,
     intent: FeedbackIntent,
     later: Bool,
-    copyId: String? = nil,
     attachments encoded: [EncodedReviewAttachment] = [],
     viewport: CGSize? = nil
   ) {
@@ -183,66 +154,29 @@ final class ReviewStore {
       return storeLocalAsset(data: item.data, ext: item.ext)
     }
     let vp = viewport.map { IssueViewport(w: Int($0.width.rounded()), h: Int($0.height.rounded())) }
-    let ctx = IssueContext(
-      device: deviceName,
-      branch: buildBranch,
-      commit: buildCommit,
-      copyId: copyId,
-      viewport: vp
-    )
-    var op = IssueOp(
+    let op = CreateIssueOp(
       opId: Self.newOpId(),
       at: Self.isoNow(),
       actor: actorName,
       device: deviceName,
-      type: "create"
+      type: "create",
+      issueId: Self.newIssueId(),
+      title: cleanTitle,
+      body: perfContextProvider?(),
+      status: later ? "later" : "open",
+      app: "canvas-ipad",
+      tags: [intent.rawValue],
+      context: IssueContext(
+        device: deviceName,
+        branch: buildBranch,
+        commit: buildCommit,
+        viewport: vp
+      ),
+      attachments: storedAttachments.isEmpty ? nil : storedAttachments
     )
-    op.issueId = Self.newIssueId()
-    op.title = cleanTitle
-    op.body = perfContextProvider?()
-    op.status = later ? IssueStatus.later.rawValue : IssueStatus.open.rawValue
-    op.app = "canvas-ipad"
-    op.tags = [intent.rawValue]
-    op.context = ctx
-    op.attachments = storedAttachments.isEmpty ? nil : storedAttachments
 
-    appendOps([op])
-    Task { await sync() }
-  }
-
-  func dismissIssue(id: String) {
-    var op = IssueOp(
-      opId: Self.newOpId(),
-      at: Self.isoNow(),
-      actor: actorName,
-      device: deviceName,
-      type: "update"
-    )
-    op.issueId = id
-    op.status = IssueStatus.dismissed.rawValue
-    appendOps([op])
-    Task { await sync() }
-  }
-
-  func saveCopy(
-    id: String,
-    status: CopyStatus,
-    template: String? = nil,
-    variants: [String: String]? = nil
-  ) {
-    var op = IssueOp(
-      opId: Self.newOpId(),
-      at: Self.isoNow(),
-      actor: actorName,
-      device: deviceName,
-      type: "copy"
-    )
-    op.copyId = id
-    op.status = status.rawValue
-    op.template = template
-    op.variants = variants
-    op.app = "canvas-ipad"
-    appendOps([op])
+    outboxOps.append(op)
+    Self.writeJSON(outboxOps, to: outboxOpsURL)
     Task { await sync() }
   }
 
@@ -258,32 +192,37 @@ final class ReviewStore {
     return image.pngData()
   }
 
-  // MARK: - Sync with context-hub (/issues/ops & /issues/assets)
+  // MARK: - Outbox Flush to context-hub (/issues/ops & /issues/assets)
 
   func sync() async {
-    let trimmedBase = hubURL.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-    guard !syncing, !trimmedBase.isEmpty else { return }
+    let trimmedBase = hubURL.trimmingCharacters(in: .whitespacesAndNewlines)
+      .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    guard !trimmedBase.isEmpty else { return }
+    if syncing {
+      needsResync = true
+      return
+    }
     syncing = true
     syncState = .syncing
     defer { syncing = false }
 
     do {
-      await reportDeployment(baseURL: trimmedBase)
-      try await flushUnsentAssets(baseURL: trimmedBase)
-      if !ops.isEmpty {
-        try await pushOps(baseURL: trimmedBase, batch: ops)
-      }
-      let pulled = try await pullOps(baseURL: trimmedBase, after: cursor)
-      if !pulled.ops.isEmpty {
-        appendOps(pulled.ops)
-      }
-      if pulled.cursor > cursor {
-        cursor = pulled.cursor
-        Self.writeJSON(cursor, to: cursorURL)
-      }
+      repeat {
+        needsResync = false
+        await reportDeployment(baseURL: trimmedBase)
+        try await flushUnsentAssets(baseURL: trimmedBase)
+        let batch = outboxOps
+        if !batch.isEmpty {
+          try await pushOps(baseURL: trimmedBase, batch: batch)
+          let sentIds = Set(batch.map(\.opId))
+          outboxOps.removeAll { sentIds.contains($0.opId) }
+          Self.writeJSON(outboxOps, to: outboxOpsURL)
+        }
+      } while needsResync
       lastSyncAt = Date()
       syncState = .idle
     } catch {
+      needsResync = false
       syncState = .offline
     }
   }
@@ -294,7 +233,7 @@ final class ReviewStore {
     let cleanExt = ext.lowercased().filter { $0.isLetter || $0.isNumber }
     let finalExt = cleanExt.isEmpty ? "png" : String(cleanExt.prefix(8))
     let att = IssueAttachment(sha: sha, ext: finalExt)
-    let dest = localAssetURL(for: att)
+    let dest = assetsDir.appendingPathComponent(att.fileName)
     if !FileManager.default.fileExists(atPath: dest.path) {
       try? data.write(to: dest, options: .atomic)
     }
@@ -306,18 +245,27 @@ final class ReviewStore {
   }
 
   private func flushUnsentAssets(baseURL: String) async throws {
-    guard !unsentAssets.isEmpty else { return }
-    var remaining: [String] = []
-    for name in unsentAssets {
+    let batch = unsentAssets
+    guard !batch.isEmpty else { return }
+    var uploaded: Set<String> = []
+    defer { removeUploadedAssets(uploaded) }
+    for name in batch {
       let fileURL = assetsDir.appendingPathComponent(name)
-      guard let bytes = try? Data(contentsOf: fileURL) else { continue }
+      guard let bytes = try? Data(contentsOf: fileURL) else {
+        uploaded.insert(name)
+        continue
+      }
       guard let url = URL(string: "\(baseURL)/issues/assets/\(name)") else { continue }
 
       var headReq = URLRequest(url: url)
       headReq.httpMethod = "HEAD"
       headReq.timeoutInterval = 8
       let (_, headResp) = try await URLSession.shared.data(for: headReq)
-      if (headResp as? HTTPURLResponse)?.statusCode == 200 { continue }
+      if (headResp as? HTTPURLResponse)?.statusCode == 200 {
+        uploaded.insert(name)
+        try? FileManager.default.removeItem(at: fileURL)
+        continue
+      }
 
       var putReq = URLRequest(url: url)
       putReq.httpMethod = "PUT"
@@ -325,11 +273,17 @@ final class ReviewStore {
       putReq.timeoutInterval = 60
       let (_, putResp) = try await URLSession.shared.data(for: putReq)
       let code = (putResp as? HTTPURLResponse)?.statusCode ?? 500
-      if code != 200 && code != 201 {
-        remaining.append(name)
+      guard code == 200 || code == 201 else {
+        throw URLError(.badServerResponse)
       }
+      uploaded.insert(name)
+      try? FileManager.default.removeItem(at: fileURL)
     }
-    unsentAssets = remaining
+  }
+
+  private func removeUploadedAssets(_ uploaded: Set<String>) {
+    guard !uploaded.isEmpty else { return }
+    unsentAssets.removeAll { uploaded.contains($0) }
     Self.writeJSON(unsentAssets, to: unsentAssetsURL)
   }
 
@@ -359,7 +313,8 @@ final class ReviewStore {
       buildSummary = nil
       return
     }
-    let base = hubURL.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    let base = hubURL.trimmingCharacters(in: .whitespacesAndNewlines)
+      .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     guard !base.isEmpty,
       var comps = URLComponents(string: "\(base)/issues/build-info")
     else {
@@ -388,15 +343,10 @@ final class ReviewStore {
   }
 
   private struct PushBody: Encodable {
-    let ops: [IssueOp]
+    let ops: [CreateIssueOp]
   }
 
-  private struct PullResponse: Decodable {
-    let ops: [IssueOp]
-    let cursor: Int
-  }
-
-  private func pushOps(baseURL: String, batch: [IssueOp]) async throws {
+  private func pushOps(baseURL: String, batch: [CreateIssueOp]) async throws {
     guard let url = URL(string: "\(baseURL)/issues/ops") else { return }
     var req = URLRequest(url: url)
     req.httpMethod = "POST"
@@ -409,39 +359,6 @@ final class ReviewStore {
     }
   }
 
-  private func pullOps(baseURL: String, after: Int) async throws -> PullResponse {
-    guard let url = URL(string: "\(baseURL)/issues/ops?after=\(after)") else {
-      return PullResponse(ops: [], cursor: after)
-    }
-    var req = URLRequest(url: url)
-    req.timeoutInterval = 10
-    let (data, resp) = try await URLSession.shared.data(for: req)
-    guard let code = (resp as? HTTPURLResponse)?.statusCode, (200..<300).contains(code) else {
-      throw URLError(.badServerResponse)
-    }
-    return try JSONDecoder().decode(PullResponse.self, from: data)
-  }
-
-  private func appendOps(_ incoming: [IssueOp]) {
-    let seen = Set(ops.map(\.opId))
-    var fresh: [IssueOp] = []
-    var localSeen = seen
-    for op in incoming where !localSeen.contains(op.opId) {
-      localSeen.insert(op.opId)
-      fresh.append(op)
-    }
-    guard !fresh.isEmpty else { return }
-    ops.append(contentsOf: fresh)
-    Self.persistOps(ops, to: opsURL)
-    reproject()
-  }
-
-  private func reproject() {
-    let projected = ReviewProjection.project(ops: ops, baseCatalog: baseCatalog)
-    issues = projected.issues
-    catalog = projected.copy
-  }
-
   // MARK: - Helpers
 
   private static func loadBundledCatalog() -> [String: CopyEntry] {
@@ -450,31 +367,6 @@ final class ReviewStore {
       let decoded = try? JSONDecoder().decode([String: CopyEntry].self, from: data)
     else { return [:] }
     return decoded
-  }
-
-  private static func readLocalOps(from url: URL) -> [IssueOp] {
-    guard let raw = try? String(contentsOf: url, encoding: .utf8) else { return [] }
-    let decoder = JSONDecoder()
-    var out: [IssueOp] = []
-    for line in raw.components(separatedBy: .newlines) {
-      let trimmed = line.trimmingCharacters(in: .whitespaces)
-      guard !trimmed.isEmpty,
-        let data = trimmed.data(using: .utf8),
-        let op = try? decoder.decode(IssueOp.self, from: data)
-      else { continue }
-      out.append(op)
-    }
-    return out
-  }
-
-  private static func persistOps(_ ops: [IssueOp], to url: URL) {
-    let encoder = JSONEncoder()
-    let lines = ops.compactMap { op -> String? in
-      guard let data = try? encoder.encode(op) else { return nil }
-      return String(data: data, encoding: .utf8)
-    }
-    let text = lines.isEmpty ? "" : lines.joined(separator: "\n") + "\n"
-    try? text.data(using: .utf8)?.write(to: url, options: .atomic)
   }
 
   private static func readJSON<T: Decodable>(_ type: T.Type, from url: URL) -> T? {

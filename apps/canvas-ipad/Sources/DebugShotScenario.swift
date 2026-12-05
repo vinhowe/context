@@ -113,7 +113,7 @@
         bridge.isPaletteOpen = true
       case .review:
         populateSampleBoard(bridge: bridge, viewport: viewport, selectCard: false)
-        review.reviewMode = true
+        review.isSheetOpen = true
       case .editing:
         populateSampleBoard(bridge: bridge, viewport: viewport, selectCard: false)
         if let card = bridge.inspectViewport()?.cards.first {

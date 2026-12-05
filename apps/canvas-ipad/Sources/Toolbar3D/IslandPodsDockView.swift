@@ -114,7 +114,6 @@ struct IslandPodButtonStyle: PrimitiveButtonStyle {
   let active: Bool
   let hovered: Bool
   let tileSize: CGFloat
-  let showCopyLabel: Bool
   let onPressedChanged: @MainActor (Bool) -> Void
 
   func makeBody(configuration: Configuration) -> some View {
@@ -123,7 +122,6 @@ struct IslandPodButtonStyle: PrimitiveButtonStyle {
       active: active,
       hovered: hovered,
       tileSize: tileSize,
-      showCopyLabel: showCopyLabel,
       onPressedChanged: onPressedChanged
     )
   }
@@ -134,7 +132,6 @@ private struct IslandPodButtonBody: View {
   let active: Bool
   let hovered: Bool
   let tileSize: CGFloat
-  let showCopyLabel: Bool
   let onPressedChanged: @MainActor (Bool) -> Void
 
   @Environment(\.colorScheme) private var colorScheme
@@ -148,9 +145,7 @@ private struct IslandPodButtonBody: View {
 
   var body: some View {
     configuration.label
-      .padding(.horizontal, showCopyLabel ? 10 : 0)
       .frame(minWidth: tileSize, minHeight: tileSize)
-      .fixedSize(horizontal: showCopyLabel, vertical: false)
       .foregroundStyle(
         active
           ? DesignTokens.podActiveFg.color(isDark: isDark)

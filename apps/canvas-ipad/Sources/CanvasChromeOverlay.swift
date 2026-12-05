@@ -3,8 +3,6 @@ import SwiftUI
 /// Complete floating chrome overlay: top bar, contextual tool/selection bars, utility pills,
 /// and the live magnetic edge-snapping `CanvasToolDockView`.
 struct CanvasChromeOverlay: View {
-  @Environment(ReviewStore.self) private var review: ReviewStore?
-
   let bridge: CanvasEngineBridge
   let session: BoardSessionController
   let viewportSize: CGSize

@@ -14,10 +14,6 @@ private struct DockToolButton: View {
   let onPressedChanged: @MainActor (Bool) -> Void
   let action: () -> Void
 
-  private var showCopyLabel: Bool {
-    review?.reviewMode ?? false
-  }
-
   private var resolvedLabel: String {
     review?.entry(id: spec.id)?.template ?? spec.fallback
   }
@@ -31,36 +27,20 @@ private struct DockToolButton: View {
       tooltipCoordinator?.dismiss()
       action()
     } label: {
-      if showCopyLabel {
-        HStack(spacing: 6) {
-          ContextIcon(spec.icon, size: 17)
-          CopyText(
-            id: spec.id,
-            fallback: spec.fallback,
-            textStyle: .subheadline,
-            opticalCapTrim: true,
-            exposeAccessibilityIdentifier: false
-          )
-          .lineLimit(1)
-          .fixedSize(horizontal: true, vertical: false)
-        }
-      } else {
-        // Fallback 2.5D icon is rendered ONLY when Metal failed to initialize.
-        ContextIcon(spec.icon, size: 19)
-          .opacity(engine != nil ? 0 : 1)
-      }
+      // Fallback 2.5D icon is rendered ONLY when Metal failed to initialize.
+      ContextIcon(spec.icon, size: 19)
+        .opacity(engine != nil ? 0 : 1)
     }
     .buttonStyle(
       IslandPodButtonStyle(
         active: active,
         hovered: hovered,
         tileSize: tileSize,
-        showCopyLabel: showCopyLabel,
         onPressedChanged: onPressedChanged
       )
     )
     .overlay {
-      if let engine, !showCopyLabel {
+      if let engine {
         Toolbar3DIconLayerView(engine: engine, iconIndex: spec.idx)
           .frame(width: layerSidePt, height: layerSidePt)
           .allowsHitTesting(false)
@@ -81,7 +61,7 @@ private struct DockToolButton: View {
       label: resolvedLabel,
       shortcut: spec.shortcut,
       placement: tooltipPlacement,
-      enabled: tooltipEnabled && !showCopyLabel
+      enabled: tooltipEnabled
     )
   }
 }
@@ -93,7 +73,6 @@ struct CanvasToolDockView: View {
   @Environment(\.colorScheme) private var colorScheme
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.scenePhase) private var scenePhase
-  @Environment(ReviewStore.self) private var review: ReviewStore?
 
   let bridge: CanvasEngineBridge
   let viewportSize: CGSize
@@ -140,7 +119,6 @@ struct CanvasToolDockView: View {
   ]
 
   private var isVertical: Bool { dock.edge.isVertical }
-  private var showCopyLabels: Bool { review?.reviewMode ?? false }
 
   private var tileSize: CGFloat {
     let span = isVertical ? viewportSize.height : viewportSize.width
@@ -164,7 +142,6 @@ struct CanvasToolDockView: View {
   }
 
   private var needsScroll: Bool {
-    guard !showCopyLabels else { return true }
     let span = IslandPodsDockGeometry.totalPrimarySpan(tileSize: tileSize, podGap: podGap)
     return span > maxToolsSpan + 0.5
   }
