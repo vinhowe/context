@@ -57,7 +57,7 @@ Every device keeps its own full log and syncs it through the hub on neutron (`hu
 unit `ops/context-hub.service`, `ws://neutron:9330/sync`).
 
 - This device's events are pushed until the hub acknowledges them, by the renderer's store
-  (`src/shared/livestore/hubsync.ts`); the ones still waiting stay in the store and survive
+  (`src/shared/synclog.ts`); the ones still waiting stay in the store and survive
   restarts. Offline works: they wait. What main makes (a capture, a reminder's answer) it hands to
   the renderer to commit.
 - Everything else comes down into the store, and updates the window like any other event. Images

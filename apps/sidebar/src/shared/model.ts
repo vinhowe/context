@@ -6,24 +6,21 @@
 // Readers tolerate the unexpected: unknown event types and events naming unknown entries are
 // skipped, never fatal, so older clients survive newer logs. Anything this projection doesn't
 // keep can be added later and rebuilt from the log; nothing is lost by leaving it out.
-import type { Attachment, Ev, Id, Outcome } from "./events";
-import { Pins } from "./pins";
-import { Privacy } from "./privacy";
-import type { Felt } from "./feel";
-import { Tasks } from "./tasks";
-import { Plans } from "./plan";
-import { Dues, type Said } from "./due";
-import { Rankings } from "./ranking";
+import { AgentLinks } from "./agents";
+import { Buffers, nameOf } from "./buffers";
 import { Predictions } from "./challenge";
-import { reminderFrom, reportFrom, Reports } from "./report";
-import { ThreadOrders } from "./threadorder";
-import { Buffers } from "./buffers";
+import { Dues } from "./due";
+import type { Attachment, Envelope, Ev, EventType, Id, Outcome } from "./events";
+import type { Felt } from "./feel";
+import { Pins } from "./pins";
+import { Plans } from "./plan";
+import { Privacy } from "./privacy";
+import { Rankings } from "./ranking";
 import { Backlinks } from "./refs";
-import { loadEntries, type Projection } from "./livestore/projection";
-import { touched } from "./livestore/touched";
-import { Standing, type Kind } from "./livestore/standing";
-import { tablesOf } from "./livestore/ops";
-import { AgentLinks, agentSessionFrom } from "./agents";
+import { Reports } from "./report";
+import { Tasks } from "./tasks";
+import { ThreadOrders } from "./threadorder";
+import { checkFact } from "./validate";
 
 export type * from "./events";
 export { bodyOf, titleOf, withBody, withTitle } from "./titles";
@@ -62,134 +59,211 @@ export interface Entry {
   crossed?: true;
 }
 
-/** How each fact changes the picture. */
+type Applier<K extends EventType> = (m: Model, ev: Envelope<K>) => void;
 
-/** The tables the lists kept here are worked out from (threads, members, no thread). */
-const LISTED = ["entries", "filings", "buffers", "task_facts"];
+function applyCreate(m: Model, ev: Envelope<"create">): void {
+  const { entry, text, attachments } = ev.data;
+  if (m.entries.has(entry)) return;
+  m.entries.set(entry, {
+    id: entry,
+    text,
+    attachments: attachments ? [...attachments] : [],
+    createdAt: ev.at,
+    createdBy: ev.actor,
+    versions: 1,
+    filings: new Map(),
+    members: new Set(),
+    state: "none",
+    activeAt: ev.at,
+  });
+  m.backlinks.set(entry, text);
+  m.invalidateLists();
+}
 
-/** More entries touched than this, and they're all read again (one query, not many). */
-const MANY = 200;
+function applyFile(m: Model, ev: Envelope<"file">): void {
+  const { entry, thread, day } = ev.data;
+  const e = m.entries.get(entry);
+  const t = m.entries.get(thread);
+  if (!e || !t || entry === thread) return;
+  if (!e.filings.has(thread)) {
+    e.filings.set(thread, { thread, at: ev.at, ...(day !== undefined ? { day } : {}) });
+    t.members.add(entry);
+  }
+  t.activeAt = ev.at;
+  m.invalidateLists();
+}
 
-/** Each kind's values, checked (what comes from the tables is checked too). */
-const isIds = (v: unknown): v is Id[] => Array.isArray(v) && v.every((x) => typeof x === "string");
-const isSaid = (v: unknown): v is Said =>
-  typeof v === "object" &&
-  v !== null &&
-  ["day", "lead"].every(
-    (k) => !(k in v) || typeof (v as Record<string, unknown>)[k] === (k === "day" ? "string" : "number"),
-  );
+function applyFeel(m: Model, ev: Envelope<"feel">): void {
+  const e = m.entries.get(ev.data.entry);
+  if (!e) return;
+  if (e.stance?.felt === undefined) {
+    if (ev.data.stance !== null) e.stance = { felt: ev.data.stance };
+  } else {
+    e.stance = { felt: e.stance.felt, read: ev.data.stance };
+  }
+}
+
+function applyBuffer(m: Model, ev: Envelope<"buffer">): void {
+  if (ev.data.thread) {
+    const t = m.entries.get(ev.data.thread);
+    if (t && t.title === undefined) t.title = nameOf(ev.data.span, ev.data.of);
+  }
+  m.buffers.apply(ev.data);
+  m.invalidateLists();
+}
+
+type TaskEv = Extract<Ev, { type: "task" | "back" | "leave" | "name" | "drop" }>;
+
+function applyTask(m: Model, ev: TaskEv): void {
+  if (ev.type === "name" && !m.entries.has(ev.data.entry)) return;
+  m.tasks.apply(ev);
+  m.invalidateLists();
+}
+
+const APPLIERS: { [K in EventType]?: Applier<K> } = {
+  create: applyCreate,
+  edit: (m, ev) => {
+    const e = m.entries.get(ev.data.entry);
+    if (!e) return;
+    e.text = ev.data.text;
+    e.versions += 1;
+    e.activeAt = ev.at;
+    m.backlinks.set(e.id, ev.data.text);
+    m.invalidateLists();
+  },
+  title: (m, ev) => {
+    const e = m.entries.get(ev.data.entry);
+    if (!e) return;
+    const t = ev.data.title?.trim();
+    if (t?.length) e.title = t;
+    else delete e.title;
+  },
+  file: applyFile,
+  unfile: (m, ev) => {
+    m.entries.get(ev.data.entry)?.filings.delete(ev.data.thread);
+    m.entries.get(ev.data.thread)?.members.delete(ev.data.entry);
+    m.invalidateLists();
+  },
+  open: (m, ev) => {
+    const e = m.entries.get(ev.data.entry);
+    if (!e) return;
+    e.state = "open";
+    delete e.outcome;
+    e.activeAt = ev.at;
+    m.invalidateLists();
+  },
+  resolve: (m, ev) => {
+    const e = m.entries.get(ev.data.entry);
+    if (!e) return;
+    e.state = "resolved";
+    e.outcome = ev.data.outcome;
+    e.activeAt = ev.at;
+    m.invalidateLists();
+  },
+  cross: (m, ev) => {
+    const e = m.entries.get(ev.data.entry);
+    if (!e) return;
+    if (ev.data.on) e.crossed = true;
+    else delete e.crossed;
+  },
+  delete: (m, ev) => {
+    const e = m.entries.get(ev.data.entry);
+    if (!e) return;
+    e.deleted = true;
+    m.invalidateLists();
+  },
+  restore: (m, ev) => {
+    const e = m.entries.get(ev.data.entry);
+    if (!e) return;
+    delete e.deleted;
+    m.invalidateLists();
+  },
+  feel: applyFeel,
+  buffer: applyBuffer,
+  pin: (m, ev) => {
+    if (!m.entries.has(ev.data.entry)) return;
+    if (ev.data.thread !== null && !m.entries.has(ev.data.thread)) return;
+    m.pins.pin(ev.data, ev.at);
+  },
+  unpin: (m, ev) => m.pins.unpin(ev.data),
+  commit: (m, ev) => {
+    if (m.entries.has(ev.data.entry)) m.plans.commit(ev.data, ev.at);
+  },
+  decline: (m, ev) => {
+    if (m.entries.has(ev.data.entry)) m.plans.decline(ev.data, ev.at);
+  },
+  uncommit: (m, ev) => m.plans.uncommit(ev.data),
+  mark: (m, ev) => m.plans.mark(ev.data, ev.at),
+  schedule: (m, ev) => {
+    if (ev.data.opens === null || m.entries.has(ev.data.entry)) m.plans.schedule(ev.data.entry, ev.data.opens);
+  },
+  predict: (m, ev) => {
+    if (!ev.data.words || m.entries.has(ev.data.entry)) m.predictions.set(ev.data.entry, ev.data.words);
+  },
+  report: (m, ev) => {
+    if (!ev.data.words || m.entries.has(ev.data.entry)) m.reports.report(ev.data, m.predictions.of(ev.data.entry));
+  },
+  remind: (m, ev) => {
+    if (!ev.data.at || m.entries.has(ev.data.entry)) m.reports.remind(ev.data, ev.device);
+  },
+  private: (m, ev) => m.privacy.set(ev.data.thread, ev.data.on),
+  order: (m, ev) => m.orders.set(ev.data.thread, ev.data.order),
+  due: (m, ev) => m.dues.apply(ev.data),
+  agent: (m, ev) => m.agents.set(ev.data.entry, ev.data.session),
+  compare: (m, ev) => m.rankings.add(ev.data.thread, { items: ev.data.items, picks: ev.data.picks }),
+  task: applyTask,
+  back: applyTask,
+  leave: applyTask,
+  name: applyTask,
+  drop: applyTask,
+};
 
 export class Model {
   readonly entries = new Map<Id, Entry>();
-  /** What stands, per kind (livestore/standing.ts): read when asked, again after a fact of it. */
-  private readonly said = (kind: Kind) =>
-    this.projection.rows("select key, value from standing where kind = $kind", { kind });
-  private readonly stands = {
-    predict: new Standing("predict", this.said, (v) => (typeof v === "string" ? v : null)),
-    private: new Standing("private", this.said, (v) => (v === true ? true : null)),
-    order: new Standing("order", this.said, (v) => (isIds(v) ? v : null)),
-    due: new Standing("due", this.said, (v) => (isSaid(v) ? v : null)),
-    report: new Standing("report", this.said, reportFrom),
-    remind: new Standing("remind", this.said, reminderFrom),
-    schedule: new Standing("schedule", this.said, (v) => (typeof v === "string" ? v : null)),
-    agent: new Standing("agent", this.said, agentSessionFrom),
-  };
   /** Day plans and what's waiting for a later day (plan.ts). */
-  readonly plans = new Plans(
-    (table) => this.projection.rows(`select * from ${table} order by rowid`, {}),
-    this.stands.schedule,
-  );
+  readonly plans = new Plans();
   /** What's pinned where, and until when (pins.ts). */
-  readonly pins = new Pins(() => this.projection.rows("select * from pins order by rowid", {}));
+  readonly pins = new Pins();
   /** Tasks, and which are under way (tasks.ts). */
-  readonly tasks = new Tasks(() => this.projection.rows("select * from task_facts order by rowid", {}));
+  readonly tasks = new Tasks();
   /** Which threads are private (privacy.ts). */
-  readonly privacy = new Privacy(this.stands.private);
+  readonly privacy = new Privacy();
   /** What you've said is due, and when you'd start (due.ts). */
-  readonly dues = new Dues(this.stands.due);
+  readonly dues = new Dues();
   /** Each list's scores, from its sittings' choices (ranking.ts). */
-  readonly rankings = new Rankings((thread) =>
-    this.projection.rows("select items, picks from sittings where thread = $t order by rowid", { t: thread }),
-  );
+  readonly rankings = new Rankings();
   /** Each challenge's prediction (challenge.ts). */
-  readonly predictions = new Predictions(this.stands.predict);
+  readonly predictions = new Predictions();
   /** How the cards went, and when to be asked (report.ts). */
-  readonly reports = new Reports(this.stands.report, this.stands.remind);
+  readonly reports = new Reports();
   /** Threads put in your order (threadorder.ts). */
-  readonly orders = new ThreadOrders(this.stands.order);
+  readonly orders = new ThreadOrders();
   /** Which entries refer to which (refs.ts): backlinks. */
   readonly backlinks = new Backlinks();
   /** The day's, the week's and the month's buffers (buffers.ts). */
-  readonly buffers = new Buffers(() => this.projection.rows("select * from buffers order by rowid", {}));
+  readonly buffers = new Buffers();
   /** Agent sessions linked to entries (agents.ts). */
-  readonly agents = new AgentLinks(this.stands.agent);
+  readonly agents = new AgentLinks();
 
   /** Lists worked out from the model, kept until the next fact (every view asks again on every
    *  revision, several times over). */
   private readonly kept = new Map<string, readonly Entry[]>();
 
-  private readonly projection: Projection;
-
-  /** The entries as the projection has them now (it has every fact so far: the renderer's
-   *  LiveStore), and the facts' other parts as they're applied. */
-  constructor(projection: Projection) {
-    this.projection = projection;
-    this.refresh(loadEntries(projection));
+  invalidateLists(): void {
+    this.kept.clear();
   }
 
-  /** A fact: into the projection, then the parts kept here; the entries it touched read again. */
+  /** Apply one fact directly into the projection; unknown or invalid facts are ignored. */
   apply(ev: Ev): void {
-    this.applyAll([ev]);
+    const checked = checkFact(ev);
+    if (!checked) return;
+    const fn = APPLIERS[checked.type] as ((m: Model, e: Ev) => void) | undefined;
+    fn?.(this, checked);
   }
 
-  /** Facts, in order; the entries they touched read again once, at the end (all of them, if
-   *  that's most: a log loaded). */
+  /** Apply facts in order. */
   applyAll(evs: readonly Ev[]): void {
-    const tables = new Set<string>();
-    const ids = new Set<Id>();
-    for (const ev of evs) {
-      this.projection.put(ev);
-      for (const t of tablesOf(ev.type, ev.data, ev)) tables.add(t);
-      for (const id of touched(ev.type, ev.data)) ids.add(id);
-    }
-    this.changed(tables, ids.size > MANY ? undefined : [...ids]);
-  }
-
-  /** These tables changed: what's kept of them let go, and the entries read again (those named, or
-   *  all: a change from elsewhere says only that the table changed). */
-  changed(tables: ReadonlySet<string>, ids?: readonly Id[]): void {
-    for (const [table, stale] of this.parts) if (tables.has(table)) stale();
-    if (!tables.has("entries") && !tables.has("filings")) return;
-    if (ids) this.refresh(loadEntries(this.projection, ids), ids);
-    else this.refresh(loadEntries(this.projection));
-  }
-
-  /** What each table's change lets go of. */
-  private readonly parts: [string, () => void][] = [
-    ...LISTED.map((t): [string, () => void] => [t, () => this.kept.clear()]),
-    ["standing", () => Object.values(this.stands).forEach((s) => s.stale())],
-    ["pins", () => this.pins.stale()],
-    ["buffers", () => this.buffers.stale()],
-    ["sittings", () => this.rankings.stale()],
-    ["plan_items", () => this.plans.stale()],
-    ["outcomes", () => this.plans.stale()],
-    ["task_facts", () => this.tasks.stale()],
-  ];
-
-  /** Entries read from the projection: these replace what was kept of them (`ids`: those asked
-   *  for, one gone from the tables going here too). */
-  private refresh(fresh: Map<Id, Entry>, ids: readonly Id[] = [...fresh.keys()]): void {
-    for (const id of ids) {
-      const e = fresh.get(id);
-      if (!e) continue;
-      // (In place, as entries always changed here: what holds one sees it as it is.)
-      const was = this.entries.get(id) as Record<string, unknown> | undefined;
-      if (was) {
-        for (const k of Object.keys(was)) Reflect.deleteProperty(was, k);
-        Object.assign(was, e);
-      } else this.entries.set(id, e);
-      this.backlinks.set(id, e.text);
-    }
+    for (const ev of evs) this.apply(ev);
   }
 
   private keep(key: string, make: () => readonly Entry[]): readonly Entry[] {
@@ -248,6 +322,16 @@ export class Model {
         .sort((a, b) => cmpAsc(a.createdAt, b.createdAt)),
     );
   }
+}
+
+/** A fresh empty model (apply facts with `apply`). */
+export const localModel = (): Model => new Model();
+
+/** The model of `evs`, applied in the order they come (the hub's). */
+export function modelOf(evs: Iterable<Ev>): Model {
+  const m = new Model();
+  for (const e of evs) m.apply(e);
+  return m;
 }
 
 export function isThread(e: Entry): boolean {

@@ -4,7 +4,6 @@
 // (challenge.ts), so saying it differently later never changes what an old answer answered.
 import type { EventData, Id, Matched } from "./events";
 import type { Draft, Model } from "./model";
-import type { Standing } from "./livestore/standing";
 import { dayOf } from "./plan";
 
 export interface Report {
@@ -21,24 +20,36 @@ export interface Reminder {
   device: string;
 }
 
-/** Each challenge's answers and reminders, as they stand (livestore/standing.ts: an answer per
- *  entry and day, the latest said whole, with the prediction it answered; a reminder per entry). */
+/** Each challenge's answers and reminders, as they stand. */
 export class Reports {
-  private readonly answers: Standing<Report>;
-  private readonly reminders: Standing<Reminder>;
+  private readonly answers = new Map<string, Report>();
+  private readonly reminders = new Map<Id, Reminder>();
 
-  constructor(answers: Standing<Report>, reminders: Standing<Reminder>) {
-    this.answers = answers;
-    this.reminders = reminders;
+  report(d: EventData["report"], predicted: string): void {
+    const k = `${d.entry} ${d.day}`;
+    if (d.words) {
+      this.answers.set(k, {
+        day: d.day,
+        words: d.words,
+        predicted,
+        ...(d.matched ? { matched: d.matched } : {}),
+      });
+    } else {
+      this.answers.delete(k);
+    }
+  }
+
+  remind(d: EventData["remind"], device: string): void {
+    if (d.at) this.reminders.set(d.entry, { at: d.at, device });
+    else this.reminders.delete(d.entry);
   }
 
   /** Its answers, the latest day first. */
   of(entry: Id): Report[] {
-    return this.answers
-      .entries()
-      .filter(([k]) => k.startsWith(`${entry} `))
-      .map(([, r]) => r)
-      .sort((a, b) => b.day.localeCompare(a.day));
+    const prefix = `${entry} `;
+    const out: Report[] = [];
+    for (const [k, r] of this.answers) if (k.startsWith(prefix)) out.push(r);
+    return out.sort((a, b) => b.day.localeCompare(a.day));
   }
 
   /** That day's answer, if there's one. */
@@ -53,30 +64,8 @@ export class Reports {
 
   /** Every reminder standing. */
   allReminders(): [Id, Reminder][] {
-    return this.reminders.entries();
+    return [...this.reminders];
   }
-}
-
-const MATCHED = new Set<unknown>(["yes", "partly", "no"]);
-
-/** An answer as the table holds it, checked. */
-export function reportFrom(v: unknown): Report | null {
-  if (typeof v !== "object" || v === null) return null;
-  const r = v as Record<string, unknown>;
-  if (typeof r.day !== "string" || typeof r.words !== "string" || typeof r.predicted !== "string") return null;
-  return {
-    day: r.day,
-    words: r.words,
-    predicted: r.predicted,
-    ...(MATCHED.has(r.matched) ? { matched: r.matched as Matched } : {}),
-  };
-}
-
-/** A reminder as the table holds it, checked. */
-export function reminderFrom(v: unknown): Reminder | null {
-  if (typeof v !== "object" || v === null) return null;
-  const r = v as Record<string, unknown>;
-  return typeof r.at === "string" && typeof r.device === "string" ? { at: r.at, device: r.device } : null;
 }
 
 /** How its answers went against their predictions: how many said each. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { localModel } from "./livestore/local";
+import { localModel } from "./model";
 import type { Draft, Ev, Model } from "./model";
 import { pinOf } from "./pins";
 import { mergeThreadDrafts } from "./merge";

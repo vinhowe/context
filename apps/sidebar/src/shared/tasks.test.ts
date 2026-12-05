@@ -3,7 +3,7 @@ import type { Draft } from "./events";
 import { type Model } from "./model";
 import { timeIn, type Task } from "./tasks";
 import { inverseOf, isUndoable } from "./undo";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 
 let n = 0;
 function apply(m: Model, ...drafts: Draft[]): string[] {

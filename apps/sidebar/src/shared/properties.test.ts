@@ -7,7 +7,7 @@ import { type Model, stanceOf, type Draft, type Ev, type Stance } from "./model"
 import { pinsAll } from "./pins";
 import { suggestions } from "./plan";
 import { inverseOf } from "./undo";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 
 // 100 random histories per property by default (milliseconds); FC_RUNS=20000 searches deeper.
 fc.configureGlobal({ numRuns: Number(process.env.FC_RUNS ?? 100) });

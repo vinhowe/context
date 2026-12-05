@@ -3,7 +3,7 @@ import { type Model, type Draft, type Ev } from "./model";
 import { addDays, dayOf, suggestions, waitingUntil, type DayItem } from "./plan";
 import { inverseOf } from "./undo";
 import { newId } from "./ids";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 
 let clock = Date.parse("2026-10-03T09:00:00Z");
 function stamp(d: Draft): Ev {

@@ -5,19 +5,19 @@
 // the end. An empty order: back to the order they were written in.
 import type { EventData, Id } from "./events";
 import type { Draft, Entry, Model } from "./model";
-import type { Standing } from "./livestore/standing";
 
-/** Each thread's order, as last said (livestore/standing.ts). */
+/** Each thread's order, as last said. */
 export class ThreadOrders {
-  private readonly said: Standing<readonly Id[]>;
+  private readonly byThread = new Map<Id, readonly Id[]>();
 
-  constructor(said: Standing<readonly Id[]>) {
-    this.said = said;
+  set(thread: Id, order: readonly Id[]): void {
+    if (order.length) this.byThread.set(thread, [...order]);
+    else this.byThread.delete(thread);
   }
 
   /** The thread's order, if one's been said. */
   of(thread: Id): readonly Id[] | undefined {
-    return this.said.get(thread);
+    return this.byThread.get(thread);
   }
 }
 

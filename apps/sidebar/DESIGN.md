@@ -349,7 +349,7 @@ The user's principle, applied repeatedly:
   everything after a sequence number. It never interprets events, so the vocabulary can grow
   without touching it.
 - **Devices push their own events until the hub acknowledges them.** The sidebar's store
-  (LiveStore, `src/shared/livestore/hubsync.ts`) says where each push follows, and the hub takes it
+  (`src/shared/synclog.ts`) says where each push follows, and the hub takes it
   whole or says it's `behind`; then the store pulls what came between and pushes again. What's
   waiting is in the store and survives restarts; the mode line counts it while the hub's out of
   reach.

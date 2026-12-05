@@ -15,7 +15,7 @@ import {
 } from "./outline";
 import { buildRootLayout } from "./rootlayout";
 import { closedUnder } from "./openfolds";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 
 /** Entries written at the given times. */
 function modelAt(written: [string, string][]): Model {

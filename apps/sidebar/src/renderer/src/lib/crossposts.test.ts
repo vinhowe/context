@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 import type { Draft, Id } from "$shared/model";
 import { crossPostsOf, groupOutline, newRowPreview } from "./crossposts";
 import { isGroup, isRow, type GroupLine, type Line, type Row } from "./outline";

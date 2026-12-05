@@ -6,7 +6,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { type Model, type Draft, type Ev, type Id } from "./model";
-import { localModel, modelOf } from "$shared/livestore/local";
+import { localModel, modelOf } from "$shared/model";
 
 fc.configureGlobal({ numRuns: Number(process.env.FC_RUNS ?? 100) });
 

@@ -1,9 +1,11 @@
 // What the hub says over its websocket (hub/src/protocol.ts), checked: it's from outside.
-import type { HubFact } from "./wire";
+
+/** A fact the hub sent: an object with an id, a time and a type, at least (the hub checks). */
+export type HubFact = { id: string; at: string; type: string } & Record<string, unknown>;
 
 export type HubSaid =
   | { t: "events"; events: HubFact[]; seq: number; hub?: string; head?: number }
-  | { t: "ack" }
+  | { t: "ack"; ids: string[] }
   | { t: "behind"; seq: number }
   | { t: "error"; message: string };
 
@@ -36,7 +38,10 @@ export function parseHub(raw: unknown): HubSaid | null {
   }
   if (!isRecord(m)) return null;
   if (m.t === "events") return events(m);
-  if (m.t === "ack") return { t: "ack" };
+  if (m.t === "ack") {
+    const ids = Array.isArray(m.ids) ? m.ids.filter((x): x is string => typeof x === "string") : [];
+    return { t: "ack", ids };
+  }
   if (m.t === "behind" && typeof m.seq === "number") return { t: "behind", seq: m.seq };
   if (m.t === "error") return { t: "error", message: String(m.message) };
   return null;

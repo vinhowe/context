@@ -45,8 +45,7 @@ const isPair = (v: unknown): v is [Id, Id] =>
 class HubProjection {
   readonly entries = new Map<Id, LightEntry>();
   readonly priv = new Set<Id>();
-  readonly sittings = new Map<Id, { items: string; picks: string }[]>();
-  readonly rankings = new Rankings((t) => this.sittings.get(t) ?? []);
+  readonly rankings = new Rankings();
   seq = 0;
   hubId: string | null = null;
 
@@ -97,18 +96,14 @@ class HubProjection {
       else this.priv.delete(ev.data.thread);
     },
     compare: (ev) => {
-      const list = this.sittings.get(ev.data.thread) ?? [];
-      list.push({ items: JSON.stringify(ev.data.items), picks: JSON.stringify(ev.data.picks) });
-      this.sittings.set(ev.data.thread, list);
-      this.rankings.stale();
+      this.rankings.add(ev.data.thread, { items: ev.data.items, picks: ev.data.picks });
     },
   };
 
   reset(hubId: string | null): void {
     this.entries.clear();
     this.priv.clear();
-    this.sittings.clear();
-    this.rankings.stale();
+    this.rankings.clear();
     this.seq = 0;
     this.hubId = hubId;
   }

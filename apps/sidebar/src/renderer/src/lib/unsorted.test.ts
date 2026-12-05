@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { newId } from "$shared/ids";
 import { type Model, stanceOf, type Draft } from "$shared/model";
 import { unsortedOf } from "./unsorted";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 
 let clock = new Date(2026, 9, 9, 9).getTime();
 function apply(m: Model, ...drafts: Draft[]): void {

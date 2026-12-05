@@ -8,7 +8,6 @@
 // last few tasks', marks it on screen. A name is an entry linked to it (`name`): a named task is a
 // thread, and a row of the day's plan runs while a task named by it is current (dayrows.ts).
 import type { Draft, Envelope, Ev, Id } from "./events";
-import { checkFact } from "./livestore/facts";
 
 /** A stretch of time (ms). */
 interface Span {
@@ -60,7 +59,7 @@ function spansOf(marks: readonly Mark[]): { spans: Span[]; since?: number } {
 export const timeIn = (t: Task): number => t.spans.reduce((ms, s) => ms + s.to - s.from, 0);
 
 /** How the tasks stand, from their facts in order. */
-class TaskState {
+export class Tasks {
   private readonly byId = new Map<Id, Task>();
   private readonly names = new Set<Id>();
   private readonly dropped = new Set<Id>();
@@ -124,6 +123,7 @@ class TaskState {
   }
 
   start({ id, at, data }: Envelope<"task">): void {
+    if (this.byId.has(id)) return;
     this.byId.set(id, {
       id,
       at,
@@ -178,76 +178,5 @@ class TaskState {
         data: { task, at, alongside: true },
       })),
     ];
-  }
-}
-
-/** A task fact's row as the fact it was (its data parsed; checked after). */
-function factFrom(r: unknown): unknown {
-  if (typeof r !== "object" || r === null) return null;
-  const row = r as Record<string, unknown>;
-  try {
-    return { ...row, data: JSON.parse(String(row.data)) as unknown };
-  } catch {
-    return null;
-  }
-}
-
-/** The tasks as their facts say (livestore/tasklog.ts), worked out when asked (again after a task
- *  fact: `stale`). */
-export class Tasks {
-  private kept: TaskState | null = null;
-
-  private readonly rows: () => readonly unknown[];
-
-  constructor(rows: () => readonly unknown[]) {
-    this.rows = rows;
-  }
-
-  stale(): void {
-    this.kept = null;
-  }
-
-  private get s(): TaskState {
-    if (this.kept) return this.kept;
-    const s = new TaskState();
-    for (const r of this.rows()) {
-      const e = checkFact(factFrom(r));
-      if (e) s.apply(e);
-    }
-    return (this.kept = s);
-  }
-
-  get(id: Id): Task | undefined {
-    return this.s.get(id);
-  }
-
-  /** Where you are: the first of the current tasks. */
-  get current(): Task | undefined {
-    return this.s.current;
-  }
-
-  /** Every current task, where you are first, then those alongside. */
-  get currents(): Task[] {
-    return this.s.currents;
-  }
-
-  /** Does this entry name a task? */
-  isName(entry: Id): boolean {
-    return this.s.isName(entry);
-  }
-
-  /** Every task (not dropped), oldest first. */
-  list(): Task[] {
-    return this.s.list();
-  }
-
-  /** Every task (not dropped), the most recently current first. */
-  recent(): Task[] {
-    return this.s.recent();
-  }
-
-  /** What puts the tasks back as they are now, from `at` (ISO) on: undo's (W14). */
-  asNow(at: string): Extract<Draft, { type: "back" }>[] {
-    return this.s.asNow(at);
   }
 }

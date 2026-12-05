@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 import type { Entry, Id, Model } from "$shared/model";
 import { inThreadOrder, movedIn } from "$shared/threadorder";
 import { buildRows, isRow, type Row, type Seen } from "./outline";

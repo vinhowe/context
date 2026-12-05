@@ -5,9 +5,8 @@
 //
 // Each entry shows in at most one place in Today: on the plan (or declined), else offered from
 // yesterday (yesterday.ts), else suggested because the day it was put off until has come.
-import type { DayOutcome, Id } from "./events";
+import type { DayOutcome, EventData, Id } from "./events";
 import type { Entry, Model } from "./model";
-import type { Standing } from "./livestore/standing";
 
 /** A day starts at 4am: late nights belong to the day they began. */
 const DAY_STARTS_AT = 4;
@@ -34,111 +33,137 @@ export interface DayItem {
   since: string;
 }
 
-type Row = Record<string, unknown>;
-const OUTCOMES = new Set<unknown>(["done", "skipped", "slipped"]);
-const isRow = (v: unknown): v is Row => typeof v === "object" && v !== null;
-const text = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
-
-/** What a day's item has only sometimes, from its row. */
-const details = (r: Row): Partial<DayItem> => ({
-  ...(typeof r.limitMin === "number" ? { limit: r.limitMin } : {}),
-  ...(text(r.at) ? { at: text(r.at) } : {}),
-  ...(text(r.aim) ? { aim: text(r.aim) } : {}),
-  ...(text(r.part) ? { part: text(r.part) } : {}),
-  ...(text(r.alongside) ? { with: text(r.alongside) } : {}),
-  ...(OUTCOMES.has(r.outcome) ? { outcome: r.outcome as DayOutcome } : {}),
-  ...(text(r.doneAt) ? { doneAt: text(r.doneAt) } : {}),
-  ...(typeof r.early === "number" ? { early: r.early === 1 } : {}),
-  ...(text(r.markedAt) ? { markedAt: text(r.markedAt) } : {}),
+const commitDetails = (d: EventData["commit"]): Partial<DayItem> => ({
+  ...(d.limit !== undefined ? { limit: d.limit } : {}),
+  ...(d.at !== undefined ? { at: d.at } : {}),
+  ...(d.aim !== undefined ? { aim: d.aim } : {}),
+  ...(d.part !== undefined ? { part: d.part } : {}),
+  ...(d.with !== undefined ? { with: d.with } : {}),
 });
 
-/** A day's item from its row (livestore/planned.ts), checked. */
-function itemFrom(r: unknown): (DayItem & { day: string }) | null {
-  if (!isRow(r) || typeof r.day !== "string" || typeof r.entry !== "string" || typeof r.since !== "string") return null;
-  return { day: r.day, entry: r.entry, choice: r.choice === "out" ? "out" : "in", since: r.since, ...details(r) };
-}
+const keptOutcome = (prev: DayItem | undefined): Partial<DayItem> => ({
+  ...(prev?.outcome !== undefined ? { outcome: prev.outcome } : {}),
+  ...(prev?.doneAt !== undefined ? { doneAt: prev.doneAt } : {}),
+  ...(prev?.early !== undefined ? { early: prev.early } : {}),
+  ...(prev?.markedAt !== undefined ? { markedAt: prev.markedAt } : {}),
+});
 
-interface Kept {
-  /** day → entry → choice and outcome */
-  days: Map<string, Map<Id, DayItem>>;
-  /** entry → the days it has a choice on: `days` the other way round */
-  byEntry: Map<Id, Map<string, DayItem>>;
-  /** entry → day → how it went that day, whether or not it had a choice on it (a day's thread
-   *  holds its lines by filing, daythreads.ts: a `mark` stands on its own) */
-  outcomes: Map<Id, Map<string, DayOutcome>>;
-}
-
-/** Each entry's outcomes, from the outcomes table, checked. */
-function outcomesFrom(rows: readonly unknown[]): Map<Id, Map<string, DayOutcome>> {
-  const out = new Map<Id, Map<string, DayOutcome>>();
-  for (const r of rows) {
-    if (!isRow(r) || typeof r.entry !== "string" || typeof r.day !== "string" || !OUTCOMES.has(r.outcome)) continue;
-    if (!out.has(r.entry)) out.set(r.entry, new Map());
-    out.get(r.entry)?.set(r.day, r.outcome as DayOutcome);
-  }
-  return out;
-}
-
-/** The plans as the tables have them (livestore/planned.ts), read when asked (again after a plan
- *  fact: `stale`); what's put off until a day, as it stands (`schedule`). */
+/** The plans as the log has them, plus what's put off until a day (`schedule`). */
 export class Plans {
-  private kept: Kept | null = null;
+  private readonly _days = new Map<string, Map<Id, DayItem>>();
+  private readonly byEntry = new Map<Id, Map<string, DayItem>>();
+  private readonly outcomes = new Map<Id, Map<string, DayOutcome>>();
+  private readonly _waiting = new Map<Id, string>();
 
-  private readonly rows: (table: "plan_items" | "outcomes") => readonly unknown[];
-  private readonly opens: Standing<string>;
-
-  constructor(rows: (table: "plan_items" | "outcomes") => readonly unknown[], opens: Standing<string>) {
-    this.rows = rows;
-    this.opens = opens;
-  }
-
-  stale(): void {
-    this.kept = null;
-  }
-
-  private get all(): Kept {
-    if (this.kept) return this.kept;
-    const k: Kept = { days: new Map(), byEntry: new Map(), outcomes: outcomesFrom(this.rows("outcomes")) };
-    for (const r of this.rows("plan_items")) {
-      const i = itemFrom(r);
-      if (!i) continue;
-      const { day, ...item } = i;
-      if (!k.days.has(day)) k.days.set(day, new Map());
-      k.days.get(day)?.set(item.entry, item);
-      if (!k.byEntry.has(item.entry)) k.byEntry.set(item.entry, new Map());
-      k.byEntry.get(item.entry)?.set(day, item);
+  private putItem(day: string, item: DayItem): void {
+    let forDay = this._days.get(day);
+    if (!forDay) {
+      forDay = new Map<Id, DayItem>();
+      this._days.set(day, forDay);
     }
-    return (this.kept = k);
+    forDay.set(item.entry, item);
+    let forEntry = this.byEntry.get(item.entry);
+    if (!forEntry) {
+      forEntry = new Map<string, DayItem>();
+      this.byEntry.set(item.entry, forEntry);
+    }
+    forEntry.set(day, item);
+  }
+
+  commit(d: EventData["commit"], at: string): void {
+    const prev = this._days.get(d.day)?.get(d.entry);
+    this.putItem(d.day, {
+      entry: d.entry,
+      choice: "in",
+      since: prev?.since ?? at,
+      ...keptOutcome(prev),
+      ...commitDetails(d),
+    });
+  }
+
+  decline(d: EventData["decline"], at: string): void {
+    const prev = this._days.get(d.day)?.get(d.entry);
+    this.putItem(d.day, { entry: d.entry, choice: "out", since: prev?.since ?? at, ...keptOutcome(prev) });
+  }
+
+  uncommit(d: EventData["uncommit"]): void {
+    const forDay = this._days.get(d.day);
+    if (forDay) {
+      forDay.delete(d.entry);
+      if (forDay.size === 0) this._days.delete(d.day);
+    }
+    const forEntry = this.byEntry.get(d.entry);
+    if (forEntry) {
+      forEntry.delete(d.day);
+      if (forEntry.size === 0) this.byEntry.delete(d.entry);
+    }
+  }
+
+  mark(d: EventData["mark"], at: string): void {
+    if (d.outcome) {
+      let byDay = this.outcomes.get(d.entry);
+      if (!byDay) {
+        byDay = new Map<string, DayOutcome>();
+        this.outcomes.set(d.entry, byDay);
+      }
+      byDay.set(d.day, d.outcome);
+    } else {
+      const byDay = this.outcomes.get(d.entry);
+      if (byDay) {
+        byDay.delete(d.day);
+        if (byDay.size === 0) this.outcomes.delete(d.entry);
+      }
+    }
+    const item = this._days.get(d.day)?.get(d.entry);
+    if (!item) return;
+    if (d.outcome === null) {
+      delete item.outcome;
+      delete item.doneAt;
+      delete item.early;
+      delete item.markedAt;
+      return;
+    }
+    item.outcome = d.outcome;
+    item.markedAt = at;
+    if (d.at !== undefined) item.doneAt = d.at;
+    else delete item.doneAt;
+    if (d.early !== undefined) item.early = d.early;
+    else delete item.early;
+  }
+
+  schedule(entry: Id, opens: string | null): void {
+    if (opens === null) this._waiting.delete(entry);
+    else this._waiting.set(entry, opens);
   }
 
   /** day → entry → choice and outcome */
   get days(): ReadonlyMap<string, ReadonlyMap<Id, DayItem>> {
-    return this.all.days;
+    return this._days;
   }
 
   /** Entries put off until a day (`opens`). */
   get waiting(): ReadonlyMap<Id, string> {
-    return new Map(this.opens.entries());
+    return this._waiting;
   }
 
   /** How it went on that day, if said. */
   outcomeOn(day: string, entry: Id): DayOutcome | undefined {
-    return this.all.outcomes.get(entry)?.get(day);
+    return this.outcomes.get(entry)?.get(day);
   }
 
   /** Every day it was marked done on (whether it's still on that day: daythreads.ts doneDays). */
   markedDone(entry: Id): string[] {
-    return [...(this.all.outcomes.get(entry) ?? [])].filter(([, o]) => o === "done").map(([d]) => d);
+    return [...(this.outcomes.get(entry) ?? [])].filter(([, o]) => o === "done").map(([d]) => d);
   }
 
   /** An entry's choice for a day. */
   item(day: string, entry: Id): DayItem | undefined {
-    return this.all.days.get(day)?.get(entry);
+    return this._days.get(day)?.get(entry);
   }
 
   /** Every day an entry has a choice on (in or out), and the choice, in no particular order. */
   daysOf(entry: Id): ReadonlyMap<string, DayItem> {
-    return this.all.byEntry.get(entry) ?? new Map<string, DayItem>();
+    return this.byEntry.get(entry) ?? new Map<string, DayItem>();
   }
 }
 

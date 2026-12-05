@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { answerDay, answerDrafts, daysOf, doneDrafts, doneOn, linesOn, offDay, onDay } from "./daythreads";
 import { type Model, type Draft, type Ev } from "./model";
 import { inverseOf } from "./undo";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 
 const TODAY = "2026-11-18";
 const DAYS = ["2026-11-16", "2026-11-17", TODAY, "2026-11-19"];

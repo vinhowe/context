@@ -3,7 +3,7 @@ import { type Model, stanceOf, type Draft, type Ev } from "./model";
 import { hereNow } from "./taskthreads";
 import { inverseOf, isUndoable } from "./undo";
 import { newId } from "./ids";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 
 let clock = Date.parse("2026-10-03T09:00:00Z");
 const stamp = (d: Draft): Ev => {

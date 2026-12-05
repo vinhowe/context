@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { type Entry, type Ev, type Model } from "$shared/model";
 import { areasIn, type Areas } from "./areas";
 import { threadsTop } from "./today";
-import { modelOf } from "$shared/livestore/local";
+import { modelOf } from "$shared/model";
 
 interface Out {
   activity: Record<string, string>;
